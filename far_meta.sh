@@ -1,0 +1,7 @@
+SEAT=game
+ID=game-142005344-28176
+LIMIT=10
+APT=''
+GET=platform
+TMPS=''
+PY=

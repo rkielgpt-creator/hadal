@@ -1,0 +1,3 @@
+#!/bin/bash
+# tools/world.sh WxH '[[pos,look,fov],...]' -> shots/w_000.jpg ...
+cd "$(dirname "$(readlink -f "$0")")/.."; sed "s#SHOTS#$2#" /tmp/w.js > /tmp/w2.js; node tools/shot.mjs studio.html shots/w.jpg $1 /tmp/w2.js 2>&1 | grep -vE "agent-proxy|404|allowed|Allowed|Use the Read|accounts.google"

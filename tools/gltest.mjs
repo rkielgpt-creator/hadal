@@ -1,0 +1,10 @@
+import { createRequire } from 'module';
+const require = createRequire('/opt/npm-tools/node_modules/');
+const { chromium } = require('playwright');
+const b = await chromium.launch({ executablePath:'/usr/bin/google-chrome', args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const p = await b.newPage({viewport:{width:640,height:360}});
+await p.setContent('<canvas id=c width=640 height=360></canvas>');
+console.log(await p.evaluate(()=>{const g=document.getElementById('c').getContext('webgl2');if(!g)return 'no webgl2';
+ const e=g.getSupportedExtensions();const i=g.getExtension('WEBGL_debug_renderer_info');
+ return JSON.stringify({r:g.getParameter(i?i.UNMASKED_RENDERER_WEBGL:g.RENDERER),cbf:e.includes('EXT_color_buffer_float'),maxv:g.getParameter(g.MAX_VARYING_VECTORS),layers:g.getParameter(g.MAX_ARRAY_TEXTURE_LAYERS),ms:g.getParameter(g.MAX_SAMPLES),t:g.getParameter(g.MAX_TEXTURE_IMAGE_UNITS)})}));
+await b.close();

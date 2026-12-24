@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hadal, the interface alone</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="../src/ui/style.css"></head><body>
+<!-- the screens without the game behind them: starts at once, needs no graphics. Used by tools/uiview.mjs -->
+<div id="stage"><canvas id="c" tabindex="0"></canvas></div>
+<script src="ui_stub.js"></script>
+<script>{const x=new XMLHttpRequest();x.open('GET','../src/manifest.json',false);x.send();for(const s of JSON.parse(x.responseText).scripts)if(/^(core\/(math|registry|save)|actors\/growth|story\/|ui\/)/.test(s))document.write('<script src="../src/'+s+'.js"><\/script>');}</script>
+<script>Stub.start();</script></body></html>
