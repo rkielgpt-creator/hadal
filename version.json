@@ -1,0 +1,35 @@
+{
+ "name": "Hadal",
+ "version": "0.2",
+ "date": "24 December 2026",
+ "memo": [
+  "The game now tells you when there is something new, says what it is, and installs it here if you say yes. Everything you have lit is kept.",
+  "Your descent saves itself, in three places you can choose from, and can be kept as a file.",
+  "The hero moves with more weight, has many new blows, and can throw the anchor on its chain and haul.",
+  "Ondrel lands like something enormous. Creatures stagger, fall and die according to the blow.",
+  "The cape is whole at the shoulders and torn at the hem, as it always should have been."
+ ],
+ "build": 2,
+ "hash": "46dcf82d4c",
+ "site": "https://rkielgpt-creator.github.io/hadal/",
+ "saves": 1,
+ "shell": 1,
+ "past": [
+  {
+   "version": "0.1",
+   "date": "24 December 2026",
+   "memo": [
+    "The prologue: the Shoal of the First Fathom, the Choristers, the Tolling Hermit and Ondrel, the Hadal Abbess.",
+    "Plays in the browser on phones and computers, and keeps working without a connection."
+   ]
+  }
+ ],
+ "size": 15194266,
+ "wire": 11359756,
+ "list": "e8f288cea77c4ef5b7bc9c91e3923cb3a31e64e437a1da92c10e5112881565c0",
+ "whole": [
+  16098125,
+  "7bab1d73b96d92bfe79d27efa613dd8f682953f25a21e7310da9ab3d8ac96f9d",
+  11352166
+ ]
+}

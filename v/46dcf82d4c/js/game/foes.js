@@ -1,0 +1,196 @@
+// ───────────────────────── creatures on the stage: standing them up, keeping them going, taking them away ─────────────────────────
+// A *spot* is where a creature belongs: { id, o, foe, dead }. It outlives the creature, so after a death the director stands a new one there.
+const FAR = 46; // metres beyond which a creature neither moves nor is drawn (keepers always do)
+const listDrop = (l, x) => {
+  const i = l.indexOf(x);
+  if (i >= 0) l.splice(i, 1);
+};
+Object.assign(G, {
+  spots: [],
+  queue: [], // spots waiting for their pack, or for a bone row
+  fell: {}, // names of spots whose creature stays dead until the next rest
+  slain: {}, // and of those that stay dead
+  marks: [null, null, null],
+  // Puts creature `id` into the world and hands back its spot at once, even if its pack is still on the way. `await` the spot for the creature.
+  // o goes to the creature (x, z, yaw, elite, seed, …). The director reads: once (never returns when killed), guest (gone at the next rest or
+  // death, for helpers a keeper calls in), key (its name in the save), far (its own FAR)
+  spawnFoe(id, o = {}) {
+    const s = { id, o, foe: null, dead: !!(o.key && (this.slain[o.key] || this.fell[o.key])) };
+    s.ready = new Promise(r => (s.ok = r));
+    s.then = (a, b) => s.ready.then(a, b);
+    this.spots.push(s);
+    if (s.dead) s.ok(null);
+    else if (!this.fill(s)) this.queue.push(s);
+    return s;
+  },
+  // a creature or its spot, standing or still on its way
+  removeFoe(x) {
+    const s = x && (x.spot || x);
+    if (!s) return;
+    if (s.foe) this.clearFoe(s.foe);
+    listDrop(this.spots, s);
+    listDrop(this.queue, s);
+    if (s.ok) s.ok(null);
+  },
+  // stands the creature up if all it needs is here; true when the spot needs no more waiting
+  fill(s) {
+    const d = Bestiary.get(s.id),
+      packs = (d && d.packs) || [];
+    if (!d || packs.some(n => Assets.absent(n))) {
+      console.warn(`no creature "${s.id}" to put at ${s.o.x},${s.o.z}`);
+      listDrop(this.spots, s);
+      s.ok(null);
+      return true;
+    }
+    if (!Assets.want(packs)) return false;
+    const row = R.takeRow();
+    if (row < 0) return false;
+    let f;
+    try {
+      f = new d.cls(Assets.all, row, { ...s.o });
+    } catch (e) {
+      R.freeRow(row);
+      listDrop(this.spots, s);
+      s.ok(null);
+      console.error(`[${s.id}] could not be made:`, e.stack || e);
+      return true;
+    }
+    f.spot = s;
+    f.def = d;
+    f.row = row;
+    f.name = f.name || d.name;
+    f.keeper = !!(d.tags && d.tags.includes('keeper'));
+    s.foe = f;
+    this.foes.push(f);
+    s.ok(f);
+    return true;
+  },
+  // Gives back all a creature held: its bone row, the trails, cloths and flames it keeps in its own fields, and whatever its dispose() knows of
+  clearFoe(f) {
+    if (this.player.lock === f) this.unlock();
+    if (this.token === f) this.token = null;
+    if (this.bossF === f) this.bossDone(f);
+    try {
+      if (f.dispose) f.dispose();
+    } catch (e) {
+      console.error(`[${f.spot.id}] dispose:`, e.stack || e);
+    }
+    const held = new Set();
+    for (const k in f) for (const q of Array.isArray(f[k]) ? f[k] : [f[k]]) if (q && typeof q === 'object') held.add(q);
+    for (const q of held) if (q instanceof Cloth) q.free();
+    FX.trails = FX.trails.filter(t => !held.has(t));
+    FX.flames = FX.flames.filter(t => !held.has(t));
+    R.freeRow(f.row);
+    f.row = -1;
+    f.gone = true;
+    if (f.spot && f.spot.foe === f) f.spot.foe = null;
+    listDrop(this.foes, f);
+  },
+  // Everyone back to where they belong. all: after a death the living start afresh too. The fallen return, unless they were only ever there once
+  restage(all) {
+    for (const s of this.spots.slice()) {
+      if (s.o.guest) {
+        this.removeFoe(s);
+        continue;
+      }
+      if (s.o.once && (s.dead || !all)) continue;
+      if (s.foe) this.clearFoe(s.foe);
+      s.dead = false;
+      if (!this.queue.includes(s) && !this.fill(s)) this.queue.push(s);
+    }
+    this.fell = {};
+    this.token = null;
+    R.rings.fill(0);
+  },
+  // everybody off, for good: the region is being left
+  clearFoes() {
+    for (const s of this.spots.slice()) this.removeFoe(s);
+    for (const f of this.foes.slice()) this.clearFoe(f); // any that were made without a spot
+    this.marks.fill(null);
+  },
+  stepFoes(dt) {
+    const p = this.player,
+      act = p.body.actors.slice(),
+      cloth = p.body.cloths.slice();
+    if (this.queue.length) this.queue = this.queue.filter(s => !this.fill(s));
+    let gone = 0;
+    for (const f of this.foes.slice()) {
+      if (f.gone) {
+        gone++;
+        continue;
+      }
+      f.far = !f.keeper && !f.dormant && dist2(f.pos, p.pos) > (f.spot && f.spot.o.far ? f.spot.o.far : FAR);
+      if (f.far) continue;
+      try {
+        f.update(dt);
+      } catch (e) {
+        // one broken creature must not end the descent
+        console.error(`[${f.spot ? f.spot.id : f.name}] left the stage:`, e.stack || e);
+        f.gone = true;
+        gone++;
+        continue;
+      }
+      if (f.acts) act.push(...f.acts);
+      else if (f.act) act.push(f.act);
+      if (f.cloths && !f.dormant) cloth.push(...f.cloths);
+      if (f.dead || f.dormant) continue;
+      if (p.lock === f && this.mode === 'play' && !this.cut) {
+        const q = f.lockP();
+        FX.glows.push({ p: q, s: 0.055, c: [2.4, 2.2, 1.8] }, { p: q, s: 0.2, c: [0.35, 0.3, 0.2], t: 6, r: this.time * 0.6 });
+      }
+      if (f.open > 0) {
+        const q = f.core();
+        FX.glows.push({ p: q, s: 0.5 + 0.06 * sin(this.time * 9), c: [0.85, 0.42, 0.12], t: 6, r: this.time * 0.4 });
+      }
+    }
+    if (gone) for (const f of this.foes.filter(f => f.gone)) this.clearFoe(f);
+    for (const b of this.beacons) if (b.act && dist2(b.p, p.pos) < 60) act.push(b.act);
+    R.actors = act;
+    R.cloths = cloth;
+  },
+  onKill(f) {
+    const s = f.spot;
+    this.kills++;
+    if (this.player.lock === f) this.unlock();
+    this.slowmo(0.35, 0.5);
+    this.shake(0.4);
+    if (s) {
+      s.dead = true;
+      if (s.o.key) (s.o.once ? this.slain : this.fell)[s.o.key] = 1;
+    }
+    const great = this.bossF === f;
+    if (great) this.bossDone(f);
+    Bus.emit('kill', { foe: f });
+    if (great) Bus.emit('boss', { foe: f, phase: 'end' });
+  },
+  // ───── great foes: their bar, the lock, and word to everyone else (music, voices)
+  bossBegin(f) {
+    this.bossF = f;
+    UI.boss(f);
+    Bus.emit('boss', { foe: f, phase: 'start' });
+    if (Input.auto) this.lockOn(f);
+  },
+  // the fight turns: n is the act that begins
+  bossPhase(f, n = 2) {
+    Bus.emit('boss', { foe: f, phase: 'phase', n });
+  },
+  bossDone(f) {
+    if (this.bossF !== f) return;
+    this.bossF = null;
+    UI.boss(null);
+  },
+  // up to three creatures with a small life bar over them; each keeps its place among the three
+  marked() {
+    const M = this.marks,
+      on = f => this.awake(f) && !f.gone && !f.far && f !== this.bossF && (f.seen > 0 || this.player.lock === f);
+    for (let i = 0; i < 3; i++) if (!on(M[i])) M[i] = null;
+    for (const f of this.foes)
+      if (on(f) && !M.includes(f)) {
+        const i = M.indexOf(null);
+        if (i < 0) break;
+        M[i] = f;
+      }
+    return M;
+  },
+  headOf: f => (f.headP ? f.headP() : f.rig ? f.rig.P[5] : f.lockP()),
+});

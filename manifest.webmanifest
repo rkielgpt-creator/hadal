@@ -1,10 +1,12 @@
 {
+ "id": "./",
  "name": "Hadal",
  "short_name": "Hadal",
- "description": "The sea did not drain. It rose.",
+ "description": "The sea did not drain. It rose. A drowned knight, the last lantern, and a sea that hangs overhead. An action game that plays in your browser, on a phone or a computer.",
+ "lang": "en",
+ "dir": "ltr",
  "start_url": "./",
  "scope": "./",
- "id": "./",
  "display": "fullscreen",
  "display_override": [
   "fullscreen",
@@ -14,7 +16,8 @@
  "background_color": "#04090b",
  "theme_color": "#04090b",
  "categories": [
-  "games"
+  "games",
+  "entertainment"
  ],
  "icons": [
   {
@@ -36,7 +39,13 @@
    "purpose": "any"
   },
   {
-   "src": "icons/icon512.png",
+   "src": "icons/mask192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icons/mask512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
