@@ -1,0 +1,16 @@
+name: far
+on:
+  push:
+    branches: ['far/**']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out; (nproc; free -m | sed -n 2p; google-chrome --version; node --version; g++ --version | head -1; python3 --version; lscpu | grep "Model name") > out/hello.txt; cat out/hello.txt
+      - run: |
+          git config user.name far; git config user.email far@users.noreply.github.com
+          git checkout -q --orphan out; git rm -rfq --cached .; git add -f out; git commit -qm out; git push -qf origin HEAD:refs/heads/farout/hello
