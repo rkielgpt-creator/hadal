@@ -1,0 +1,487 @@
+// ───────────────────────── the cast: Fluke thrown on its chain, and what comes of it ─────────────────────────
+// Things in the world the anchor can bite. kind 'pull' brings something down or over; 'go' takes the hero to it (to: where he lands).
+// Hooks.add({p:[x,y,z], r:.6, kind:'pull', on(player){…}}) gives back the hook with remove(). once: true removes it after one use.
+const Hooks = {
+  list: [],
+  add(h) {
+    h = { r: 0.6, kind: 'pull', ...h };
+    h.remove = () => {
+      const i = this.list.indexOf(h);
+      if (i >= 0) this.list.splice(i, 1);
+    };
+    this.list.push(h);
+    return h;
+  },
+  clear() {
+    this.list.length = 0;
+  },
+};
+const heftOf = f => (f.heft !== undefined ? f.heft : f.r > 0.6 ? 1 : 0);
+class Cast {
+  constructor(p) {
+    this.p = p;
+    this.phase = '';
+  }
+  get on() {
+    return this.phase !== '';
+  }
+  get flying() {
+    return this.phase === 'go';
+  }
+  get reach() {
+    return 9.5 * this.p.mods.cast;
+  }
+  // while the anchor is out, only letting go is possible; the rest waits for the hand to be full again
+  can(a) {
+    return a === 'roll' && this.phase !== 'wind' && this.phase !== 'go';
+  }
+  press(a, I) {
+    if (a !== 'roll') return;
+    this.drop();
+    this.p.start(I.mag > 0.2 ? 'roll' : 'back', 18);
+    if (I.mag > 0.2) this.p.moveYaw = this.p.rollTurn = I.yaw;
+    Snd.play('roll', { p: this.p.pos });
+  }
+  begin(I) {
+    const p = this.p;
+    this.choose(I);
+    p.start('castW', 15);
+    p.last = null;
+    this.phase = 'wind';
+    this.t = 0;
+    this.f = this.h = null;
+    this.a0 = null;
+    Snd.play('castWhirl', { p: p.pos });
+    Growth.fire('cast');
+  }
+  // the lock, or whatever lies nearest the line he is looking along: near things and centred things first
+  choose(I) {
+    const p = this.p,
+      lk = p.lock && !p.lock.dead ? p.lock : null,
+      y0 = I.mag > 0.25 ? I.yaw : abs(wrapA(G.cam.yaw - p.yaw)) < 1.9 ? G.cam.yaw : p.yaw;
+    let best = null,
+      bs = 1e9;
+    const see = (at, o, bias) => {
+      const d = dist2(at, p.pos);
+      if (d > this.reach + 1 || d < 1.2) return;
+      const a = abs(wrapA(yawOf(p.pos, at) - y0)),
+        s = a * 7 + d * 0.3 - bias;
+      if (a < 0.62 && s < bs) {
+        bs = s;
+        best = o;
+      }
+    };
+    if (lk && dist2(lk.pos, p.pos) < this.reach + 2.5) best = { f: lk };
+    else {
+      for (const f of G.foes) if (!f.dead && !f.dormant && !f.gone) see(f.pos, { f }, 0.6);
+      for (const h of Hooks.list) see(h.p, { h }, 0.9);
+    }
+    this.want = best;
+    this.y0 = y0;
+    p.aimF = best && best.f ? best.f : null;
+    p.aimYaw = best ? yawOf(p.pos, best.f ? best.f.pos : best.h.p) : y0;
+  }
+  goal() {
+    const w = this.want;
+    if (!w) return null;
+    if (w.f) return w.f.dead || w.f.gone ? null : w.f.core();
+    return w.h.p;
+  }
+  step(dt, I) {
+    const p = this.p,
+      b = p.body,
+      hand = p.rig.swordP;
+    this.t += dt;
+    if (this.phase === 'wind') this.wind(dt, hand);
+    else if (this.phase === 'fly') this.fly(dt, hand);
+    else if (this.phase === 'bite') this.bitten(dt);
+    else if (this.phase === 'come') this.come(dt);
+    else if (this.phase === 'go') this.go(dt);
+    else if (this.phase === 'strain') this.strain(dt);
+    else if (this.phase === 'back') this.back(dt, hand);
+    if (!this.on) return;
+    if (this.phase !== 'wind' || this.whirl) {
+      b.swordFree = b.swordFree && b.swordFree.k === 1 ? b.swordFree : { k: 1 };
+      b.swordFree.p = this.o;
+      b.swordFree.q = this.q;
+      this.rope(dt, hand);
+    }
+  }
+  // once round the head on a short length of chain, and away
+  wind(dt, hand) {
+    const p = this.p,
+      c = p.clip,
+      t = p.ct;
+    if (!c || p.state !== 'castW') {
+      this.drop();
+      return;
+    }
+    p.yaw = dampA(p.yaw, p.aimYaw, 13, dt);
+    if (t < c.whirl[0]) return;
+    if (!this.whirl) {
+      this.whirl = 1;
+      const d = p.rig.swordD;
+      this.a0 = atan2(d[0], d[2]);
+      this.o = hand.slice();
+      this.q = p.rig.swordQ.slice();
+      this.slack = 0;
+    }
+    const u = sat((t - c.whirl[0]) / (c.throw - c.whirl[0])),
+      e = u * u * 0.75 + u * 0.25,
+      out = lerp(0, 0.85, smooth(0, 0.55, u)),
+      a1 = p.yaw - TAU,
+      a = this.a0 + (a1 - this.a0 + (a1 - this.a0 > -3 ? -TAU : 0)) * e,
+      d = vnorm([sin(a), 0.22 * sin(PI * u) + 0.05, cos(a)]);
+    this.o = vmad(hand, d, 0.35 + out);
+    this.d = d;
+    this.q = qlookZ(d, [0, 1, 0]);
+    if (t >= c.throw) this.release(hand);
+  }
+  release(hand) {
+    const p = this.p,
+      g = this.goal(),
+      from = vadd(hand, [0, 0.12, 0]);
+    let d = dirY(p.yaw);
+    if (g) {
+      const w = vnorm(vsub(g, from));
+      if (abs(wrapA(atan2(w[0], w[2]) - p.yaw)) < 0.7) d = w;
+    } else d = vnorm([d[0], -0.02 - clamp(G.cam.pitch - 0.12, -0.4, 0.4) * 0.5, d[2]]);
+    this.whirl = 0;
+    this.phase = 'fly';
+    this.t = 0;
+    this.run = 0;
+    this.d = d;
+    this.roll = 0;
+    this.o = vmad(from, d, 0.9);
+    this.wave = 1;
+    p.moveYaw = p.yaw;
+    Snd.play('castThrow', { p: p.pos });
+    Snd.play('chainRun', { p: p.pos, v: 0.7 });
+    G.shake(0.12);
+  }
+  fly(dt, hand) {
+    const p = this.p,
+      g = this.goal(),
+      sp = 25,
+      o0 = this.o.slice(),
+      d0 = this.d.slice();
+    // it leans toward what it was thrown at, but it can be stepped out of
+    if (g) {
+      const w = vnorm(vsub(g, this.o)),
+        a = acos(clamp(vdot(w, this.d), -1, 1));
+      if (a > 1e-3 && a < 0.6) this.d = vnorm(vlerp(this.d, w, min(1, (2.4 * dt) / a)));
+    } else this.d = vnorm([this.d[0], this.d[1] - 0.25 * dt, this.d[2]]);
+    this.o = vmad(this.o, this.d, sp * dt);
+    this.run += sp * dt;
+    this.roll += dt * 16;
+    this.q = qmul(qlookZ(this.d, [0, 1, 0]), qaxis(0, 0, 1, this.roll));
+    this.wave = max(0.25, this.wave - dt * 1.6);
+    p.trail.add(vmad(this.o, this.d, 0.9), vmad(this.o, this.d, 1.32), 0.5);
+    const a0 = vmad(o0, d0, 0.5),
+      b0 = vmad(o0, d0, 1.35),
+      a1 = vmad(this.o, this.d, 0.5),
+      b1 = vmad(this.o, this.d, 1.35);
+    let hit = null;
+    for (const f of G.foes) {
+      if (f.dead || f.dormant || f.gone) continue;
+      const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
+      if (h && (!hit || dist2(f.pos, p.pos) < dist2(hit.f.pos, p.pos))) hit = { f, h };
+    }
+    if (hit) {
+      this.biteFoe(hit.f, hit.h);
+      return;
+    }
+    for (const h of Hooks.list) {
+      const u = sat(vdot(vsub(h.p, a0), this.d) / max(0.01, vdist(a0, b1)));
+      if (vdist(vlerp(a0, b1, u), h.p) < h.r + 0.22) {
+        this.biteHook(h);
+        return;
+      }
+    }
+    const tip = b1,
+      fl = World.height(tip[0], tip[2]),
+      [cx, cz] = World.collide(tip[0], tip[2], 0.08, -1e4, 1e4),
+      wall = hypot(cx - tip[0], cz - tip[2]) > 0.06;
+    if (tip[1] < fl + 0.02 || wall || this.run > this.reach) this.miss(tip, wall || tip[1] < fl + 0.02);
+  }
+  miss(tip, struck) {
+    const p = this.p;
+    if (struck) {
+      const g = World.height(tip[0], tip[2]);
+      if (g < -0.01 && tip[1] < 0.3) FX.splash([tip[0], 0, tip[2]], 0.7, 14);
+      else FX.sparks(tip, 20, vmul(this.d, -1), [3.2, 1.7, 0.6], 6);
+      G.shake(0.12);
+    }
+    Snd.play('castMiss', { p: tip });
+    this.phase = 'back';
+    this.t = 0;
+    this.from = this.o.slice();
+    this.hold = struck ? 0.16 : 0.07;
+    p.start('castB', 14);
+  }
+  biteFoe(f, h) {
+    const p = this.p,
+      M = p.mods,
+      say = f.onHook ? f.onHook({ by: p, p: h.p, dir: this.d, part: h.part }) : null;
+    const res = f.hurt(9 * M.dmg * p.row * p.low, 24 * M.poise, {
+      p: h.p,
+      dir: this.d,
+      swing: this.d,
+      part: h.part,
+      by: p,
+      move: 'cast',
+      hook: true,
+    });
+    G.hitstop(0.07);
+    G.shake(0.3);
+    G.kick(0.03);
+    Input.buzz(30);
+    this.t = 0;
+    this.f = f;
+    if (say === 'slip' || (res === 'metal' && !say)) {
+      Snd.play('castMiss', { p: h.p });
+      FX.sparks(h.p, 24, vmul(this.d, -1), [3.2, 1.8, 0.8], 7);
+      this.f = null;
+      this.miss(h.p, false);
+      return;
+    }
+    Snd.play('castBite', { p: h.p });
+    Growth.fire('bite', { foe: f });
+    this.off = vsub(this.o, f.core());
+    // drive it in: the point ends inside, the arms outside
+    const deep = max(0, vdot(vsub(h.p, this.o), this.d) - 0.85);
+    this.off = vmad(this.off, this.d, deep * 0.6);
+    this.mode = say || (heftOf(f) ? 'go' : 'come');
+    this.phase = 'bite';
+    this.wave = 0.2;
+    p.start('castH', 16);
+  }
+  biteHook(h) {
+    const p = this.p;
+    this.h = h;
+    this.o = vmad(h.p, this.d, -1.15);
+    this.off = null;
+    this.t = 0;
+    this.wave = 0.2;
+    Snd.play('castBite', { p: h.p });
+    FX.sparks(h.p, 14, vmul(this.d, -1), [3, 1.6, 0.6], 5);
+    G.shake(0.2);
+    this.mode = h.kind === 'go' ? 'go' : 'pull';
+    this.phase = 'bite';
+    p.start('castH', 16);
+  }
+  hang() {
+    // the anchor stays where it bit
+    const f = this.f;
+    if (f && this.off) this.o = vadd(f.core(), this.off);
+    const hand = this.p.rig.swordP,
+      w = vnorm(vsub(vmad(this.o, this.d, 1), hand));
+    this.d = vnorm(vlerp(this.d, w, 0.25));
+    this.q = qmul(qlookZ(this.d, [0, 1, 0]), qaxis(0, 0, 1, this.roll || 0));
+  }
+  bitten() {
+    this.hang();
+    if (this.f && (this.f.dead || this.f.gone)) {
+      this.free();
+      return;
+    }
+    if (this.t < 0.17) return;
+    const p = this.p;
+    this.t = 0;
+    Snd.play('haul', { p: p.pos });
+    Growth.fire('hauled', { foe: this.f });
+    if (this.mode === 'pull') {
+      this.phase = 'strain';
+      return;
+    }
+    if (this.mode === 'come') {
+      const f = this.f,
+        y = yawOf(p.pos, f.pos),
+        near = f.r + p.r + 0.72;
+      this.phase = 'come';
+      this.a = f.pos.slice();
+      this.b = [p.pos[0] + sin(y) * near, 0, p.pos[2] + cos(y) * near];
+      const d = dist2(this.a, this.b);
+      this.dur = clamp(d / 12.5, 0.16, 0.55);
+      if (dist2(f.pos, p.pos) < near) this.dur = 0.05;
+      p.yaw = y;
+      return;
+    }
+    // he goes to it
+    this.phase = 'go';
+    const to = this.f ? this.f.pos : this.h.to || this.h.p,
+      y = yawOf(p.pos, to),
+      near = this.f ? this.f.r + p.r + 0.62 : this.h.to ? 0 : 0.5;
+    this.a = p.pos.slice();
+    this.b = [to[0] - sin(y) * near, 0, to[2] - cos(y) * near];
+    const d = dist2(this.a, this.b);
+    this.dur = clamp(d / 13, 0.18, 0.72);
+    this.arc = this.h && !this.h.to ? max(0.4, this.h.p[1] - 1.6) : 0.3 + d * 0.085;
+    p.yaw = p.moveYaw = y;
+    p.start('castG', 20);
+    p.inv = max(p.inv, this.dur * 0.7);
+    FX.splashOrDust(p.pos, 0.7);
+  }
+  come(dt) {
+    const f = this.f,
+      p = this.p,
+      u = min(1, this.t / this.dur),
+      e = u * u * (2.2 - 1.2 * u),
+      x = lerp(this.a[0], this.b[0], e),
+      z = lerp(this.a[2], this.b[2], e),
+      [cx, cz] = World.collide(x, z, f.r, f.zMin || -1e4, f.zMax || 1e4);
+    if (f.dead || f.gone) {
+      this.free();
+      return;
+    }
+    const was = [f.pos[0], f.pos[2]];
+    f.pos[0] = cx;
+    f.pos[2] = cz;
+    f.pos[1] = World.height(cx, cz) + 0.16 * sin(PI * u);
+    if (f.v) f.v[0] = f.v[1] = 0;
+    if (f.onHaul)
+      f.onHaul(dt, { dir: vnorm([p.pos[0] - cx, 0, p.pos[2] - cz]), speed: dt > 0 ? hypot(cx - was[0], cz - was[1]) / dt : 0, t: u, by: p });
+    if (random() < dt * 40) FX.splashOrDust([cx, 0, cz], 0.25);
+    this.hang();
+    p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
+    if (u >= 1) this.rip();
+  }
+  go(dt) {
+    const p = this.p,
+      u = min(1, this.t / this.dur),
+      e = u * u * (2 - u) * 0.6 + u * 0.4;
+    if (this.f && !this.f.dead) {
+      // it may have moved
+      const f = this.f,
+        y = yawOf(this.a, f.pos),
+        n = f.r + p.r + 0.62;
+      this.b = [f.pos[0] - sin(y) * n, 0, f.pos[2] - cos(y) * n];
+      p.yaw = p.moveYaw = dampA(p.yaw, y, 14, dt);
+    }
+    p.pos[0] = lerp(this.a[0], this.b[0], e);
+    p.pos[2] = lerp(this.a[2], this.b[2], e);
+    const g0 = this.a[1],
+      g1 = World.height(this.b[0], this.b[2]);
+    p.pos[1] = lerp(g0, g1, e) + this.arc * 4 * u * (1 - u);
+    p.v[0] = p.v[1] = 0;
+    this.hang();
+    if (u >= 1) {
+      p.pos[1] = g1;
+      if (this.f) this.rip();
+      else {
+        const h = this.h;
+        this.phase = 'back';
+        this.t = 0;
+        this.hold = 0;
+        this.from = this.o.slice();
+        p.start('landH', 18);
+        p.mo.drop(1.6);
+        Impact.land(p.pos, 1.1, { snd: 'landHeavy' });
+        if (h.on) h.on(p);
+        if (h.once) h.remove();
+      }
+    }
+  }
+  strain(dt) {
+    this.hang();
+    if (random() < dt * 30) FX.sparks(this.h.p, 1, [0, 1, 0], [2.4, 1.3, 0.5], 2);
+    if (this.t > 0.3) {
+      const h = this.h;
+      G.shake(0.35);
+      if (h.on) h.on(this.p);
+      if (h.once) h.remove();
+      this.free();
+    }
+  }
+  // the grip is within reach: take it in both hands and tear it out
+  rip() {
+    const p = this.p,
+      f = this.f;
+    this.end(0.1);
+    p.start('castR', 18);
+    p.last = HC.castR;
+    p.aimF = f;
+    p.aimYaw = yawOf(p.pos, f.pos);
+    p.haulK = p.mods.haul;
+    p.mo.drop(1.3);
+    Snd.play('catch', { p: p.pos });
+    FX.splashOrDust(p.pos, 0.5);
+  }
+  free() {
+    this.phase = 'back';
+    this.t = 0;
+    this.hold = 0.04;
+    this.from = this.o.slice();
+    if (this.p.state !== 'landH') this.p.start('castB', 14);
+  }
+  back(dt, hand) {
+    if (this.t < this.hold) {
+      this.wave = min(0.7, this.wave + dt * 4);
+      return;
+    }
+    const d = vdist(this.from, hand),
+      T = clamp(d / 21, 0.14, 0.5),
+      u = min(1, (this.t - this.hold) / T),
+      e = u * u * 0.6 + u * 0.4,
+      q = vlerp(this.from, hand, e);
+    q[1] += sin(PI * u) * (0.25 + d * 0.05);
+    const g = World.height(q[0], q[2]) + 0.12;
+    if (q[1] < g) q[1] = g;
+    this.o = q;
+    this.roll += dt * 9;
+    const w = vnorm(vsub(q, hand));
+    this.d = vnorm(vlerp(this.d, vdist(q, hand) > 0.3 ? w : this.p.rig.swordD, 1 - exp(-12 * dt)));
+    this.q = qmul(qlookZ(this.d, [0, 1, 0]), qaxis(0, 0, 1, this.roll * (1 - u)));
+    this.wave = 0.35 * (1 - u);
+    if (u >= 1) {
+      this.end(0.07);
+      Snd.play('catch', { p: this.p.pos });
+      this.p.mo.recoil.v -= 4;
+      if (this.p.state === 'castB') this.p.start('castC', 20);
+    }
+  }
+  // give the anchor back to the hand
+  end(back) {
+    const b = this.p.body;
+    this.phase = '';
+    this.whirl = 0;
+    this.f = this.h = null;
+    b.line = null;
+    if (b.swordFree) {
+      b.swordFree.k = 0.999;
+      b.swordFree.back = back;
+    }
+  }
+  drop() {
+    if (this.on) this.end(0.2);
+  }
+  // the chain from hand to pommel: it sags when slack, ripples when it runs, and goes straight under load
+  rope(dt, hand) {
+    const b = this.p.body,
+      E = vadd(this.o, qrot(this.q, [0, 0, -0.223])),
+      L = vdist(hand, E),
+      taut = this.phase === 'bite' || this.phase === 'come' || this.phase === 'go' || this.phase === 'strain';
+    this.tight = damp(this.tight || 0, taut ? 1 : this.phase === 'fly' ? 0.55 : 0, taut ? 18 : 7, dt);
+    const n = 15,
+      l = (b.line = b.line || []),
+      d = L > 1e-4 ? vmul(vsub(E, hand), 1 / L) : [0, 0, 1],
+      s = vnorm(vcross(d, [0, 1, 0])),
+      w = vcross(s, d),
+      sag = (1 - this.tight) * min(0.5, 0.05 * L),
+      A =
+        (this.wave || 0) * min(0.28, 0.045 * L) * (1 - this.tight * 0.75) +
+        (taut ? 0.012 * (0.5 + 0.5 * sin(this.t * 90)) * exp(-this.t * 7) * L * 0.3 : 0),
+      t = this.p.t;
+    l.length = n;
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1),
+        k = sin(PI * u),
+        a = u * (5 + L * 0.5) - t * 34;
+      const q = vmad(vlerp(hand, E, u), s, A * k * sin(a));
+      q[0] += w[0] * A * k * cos(a * 0.8);
+      q[1] += w[1] * A * k * cos(a * 0.8) - sag * k;
+      q[2] += w[2] * A * k * cos(a * 0.8);
+      l[i] = q;
+    }
+  }
+}

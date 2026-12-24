@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>studio</title><style>body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style><canvas id=c></canvas>
+<script>{const x=new XMLHttpRequest();x.open('GET','src/manifest.json',false);x.send();for(const s of JSON.parse(x.responseText).scripts)if(!/^sys\//.test(s))document.write('<script src="src/'+s+'.js"><\/script>');}</script>
+<script>
+const cv=document.getElementById('c');
+async function pack(n){const j=await (await fetch('build/'+n+'.json')).json(),b=await (await fetch('build/'+n+'.bin')).arrayBuffer();const o={};for(const k in j)o[k]=j[k]&&j[k].v?new Mesh(decodeMesh(new Uint8Array(b),j[k])):j[k];return o;}
+async function start(q=2){cv.width=innerWidth;cv.height=innerHeight;if(!initGL(cv))throw 'no gl';R.init(q);for(const p of R.allPrograms())p.check();R.resize(cv.width,cv.height);R.MS=R.lightMatrix([-30,-2,-30],[30,20,30]);R.buildStaticShadow([-30,-2,-30],[30,20,30]);R.updateEnv();}
+const snap=()=>cv.toDataURL('image/jpeg',.92);
+// neutral stage in the game's light: open sky, shallow wet ground, a warm lantern at the front left
+function stage(){R.Q.px=1e9;R.fogD=.004;R.god=.25;R.vis=texture({w:1,h:1,d:1,target:gl.TEXTURE_3D,ifmt:gl.R8,fmt:gl.RED,type:gl.UNSIGNED_BYTE,data:new Uint8Array([255])});R.hgt=texture({w:1,h:1,ifmt:gl.R16F,fmt:gl.RED,type:gl.FLOAT,data:new Float32Array([-.03])});R.ambU=[.3,.45,.46];R.ambD=[.1,.12,.12];R.LC=[4,5,5];R.t=9;}
+</script>

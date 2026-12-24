@@ -1,0 +1,14 @@
+## 0:0.1 n=1 numbers
+// every move from a standing start and out of a run: nothing may be NaN, no planted sole may slide, no joint may jump
+const bad=[],I0={mag:0,yaw:0};let worst=['',0],jump=['',0],low=['',9];
+const names=Object.keys(HC).filter(n=>!/^i_/.test(n));
+for(const mode of ['stand','run','strafe'])for(const n of names){const c=HC[n];P.reset([0,0,0],0);const f=foe(0,2.2);if(mode==='strafe')P.lock=f;
+ for(let i=0;i<50;i++)P.update(1/60,mode==='stand'?I0:{mag:1,yaw:mode==='run'?.3:PI/2,run:mode==='run'});
+ P.aimF=null;P.aimYaw=null;P.rf=f;P.snap={a:P.pos.slice(),b:P.pos.slice(),t:0};if(/^cast/.test(n))P.cast.phase='';P.start(n,16);let L=null;const N=Math.min(150,Math.ceil((c.loop?1:c.dur)*60)+20);
+ for(let i=0;i<N;i++){P.held=null;P.update(1/60,I0);const F=P.mo.steps.f.map(q=>[q.x,q.z,q.lift,q.air,q.hop]),J=P.rig.P.map(p=>p.slice());
+  for(const j of J)if(!(Math.abs(j[0])+Math.abs(j[1])+Math.abs(j[2])<1e4)){bad.push(mode+' '+n+' NaN');i=N;break;}
+  if(L){for(let k=0;k<2;k++){if(F[k][2]<.004&&L.F[k][2]<.004){const s=Math.hypot(F[k][0]-L.F[k][0],F[k][1]-L.F[k][1])*60;if(s>worst[1])worst=[mode+' '+n+' '+P.state+' '+P.ct.toFixed(2),s];if(s>.6&&bad.length<14)bad.push(mode+' '+n+' foot'+k+' slides '+s.toFixed(1)+' m/s at '+P.state+' '+P.ct.toFixed(2));}}
+   const rx=P.pos[0]-L.p[0],ry=P.pos[1]-L.p[1],rz=P.pos[2]-L.p[2];for(const q of [1,3,5,8,12,15,19]){const d=Math.hypot(J[q][0]-L.J[q][0]-rx,J[q][1]-L.J[q][1]-ry,J[q][2]-L.J[q][2]-rz)*60;if(d>jump[1])jump=[mode+' '+n+' joint '+q+' '+P.state+' '+P.ct.toFixed(2),d];}}
+  L={F,J,p:P.pos.slice()};}
+ G.foes=[];}
+say('worst slide',worst[0],worst[1],'| fastest joint',jump[0],jump[1]);say(bad.length?bad.join('\n'):'all clean, '+names.length+' clips x3');

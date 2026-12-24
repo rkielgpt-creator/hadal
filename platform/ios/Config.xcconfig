@@ -1,0 +1,16 @@
+// The few things that may ever need changing. Everything else is in the project.
+
+// The app's identity at Apple. It can never change once the app has been uploaded.
+PRODUCT_BUNDLE_IDENTIFIER = io.github.rkielgpt-creator.hadal
+
+// What people see. The GitHub workflow sets both from docs/CHANGES.md and its own run number.
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+
+// YES: the app may fetch newer releases of the game itself, after asking (see store/review.md). NO: only through the App Store.
+HADAL_UPDATES = YES
+
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+
+// The self-test only travels in simulator builds.
+EXCLUDED_SOURCE_FILE_NAMES[sdk=iphoneos*] = trial.js

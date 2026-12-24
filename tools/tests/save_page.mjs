@@ -1,0 +1,9 @@
+// node tools/pg.mjs dev.html 844x390 tools/tests/save_page.mjs shots/save_ --touch     plays, leaves, comes back: is everything where it was?
+export default async ({ p, shot, js, sleep }) => {
+  const up = async () => { for (let i = 0; i < 600; i++) { if (await js(`return typeof App!=='undefined'&&!!App.ready`)) break; await sleep(200); } await js(`App.loop=()=>{};window.step=(n,dt=1/60)=>{for(let i=0;i<n;i++)G.update(dt);};window.draw=()=>{R.render(G.focus||G.player.pos);gl.finish();};`); await sleep(900); };
+  const where = () => js(`const p=G.player;return JSON.stringify({mode:G.mode,pos:p.pos.map(v=>+v.toFixed(2)),hp:Math.ceil(p.hp),flask:p.flask,on:G.beacons.map(b=>b.on),dead:G.spots.map(s=>+s.dead),deaths:G.deaths,secs:Math.round(Save.secs),slot:Save.live})`);
+  await up(); console.log('cupboards', await js(`await Save.ready;return Save.cups.map(c=>c.name).join()`), '| best', await js(`return Save.best()`));
+  await js(`UI.start(true);step(520);G.player.reset([-.5,0,3.0],0);step(20);G.use();step(260);Shoal.c1.foe.hp=0;Shoal.c1.foe.die();step(200);G.player.reset([1.1,0,24.5],.7);step(30);G.player.hp=61;G.player.flask=2;step(2)`); const a = await where(); console.log('before ', a); await js(`await Save.now('test')`);
+  await p.reload(); await up(); await js(`draw()`); await shot('title'); console.log('title  ', await js(`return JSON.stringify({best:Save.best(),card:{...Save.slots[0].card,pic:undefined},cont:!document.querySelector('#cont').hidden})`));
+  await js(`UI.start();step(3)`); const b = await where(); console.log('after  ', b); await js(`step(40);draw()`); await sleep(1500); await shot('resumed'); const same = k => JSON.stringify(JSON.parse(a)[k]) === JSON.stringify(JSON.parse(b)[k]); console.log(['pos', 'hp', 'flask', 'on', 'dead', 'slot'].map(k => k + ' ' + (same(k) ? 'same' : 'DIFFERENT')).join(', '), '| err', await js(`return App.err||null`));
+};

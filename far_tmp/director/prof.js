@@ -1,0 +1,1 @@
+const T=[],t0=performance.now(),mark=n=>T.push(n+' '+Math.round(performance.now()-t0));window.FORCE_Q=0;await App.boot();mark('boot');R.render(G.player.pos);gl.finish();mark('render');return T.join(', ');
