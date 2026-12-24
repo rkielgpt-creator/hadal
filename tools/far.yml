@@ -1,0 +1,16 @@
+name: far
+on:
+  push:
+    branches: ['far/**']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/far_run.sh
+        env:
+          TOKEN: ${{ github.token }}
+          SLOT: ${{ github.ref_name }}

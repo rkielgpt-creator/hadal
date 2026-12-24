@@ -1,0 +1,8 @@
+#!/bin/bash
+# tools/tests/webkit_shaders.sh   compiles every shader and paints every texture in real WebKit, at all three tiers; prints what failed
+cd "$(dirname "$(readlink -f "$0")")/../.."; python3 tools/manifest.py >/dev/null; [ -z "$IN_SLOT" ] && IN_SLOT=1 exec tools/slot.sh gpu "$0" "$@"
+python3 -m http.server 0 --bind 127.0.0.1 > /tmp/wks_$$.log 2>&1 & S=$!; trap "kill $S" EXIT; for i in 1 2 3 4 5 6 7 8 9 10; do P=$(grep -oE "port [0-9]+" /tmp/wks_$$.log | head -1 | cut -d' ' -f2); [ -n "$P" ] && break; sleep .3; done
+cat > /tmp/wks_$$.py <<EOT
+r=ajs("""const out=[];for(const q of [0,1,2]){TEX.det=null;Program.cur=null;cv.width=320;cv.height=180;if(!gl)initGL(cv);R.init(q);const bad=[];for(const k in R.P){try{R.P[k].check()}catch(e){bad.push(e.message.slice(0,400))}}R.resize(320,180);R.MS=R.lightMatrix([-30,-2,-30],[30,20,30]);R.buildStaticShadow([-30,-2,-30],[30,20,30]);R.updateEnv();stage();FX.init();R.transp=[c=>FX.draw(c)];R.lights=[{p:[1,1,1],c:[3,2,1],r:9}];R.setCamera([0,1.5,4],[0,1,0],[0,1,0],.8,16/9);const t=performance.now();R.render([0,0,0]);const px=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(160,60,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);out.push('tier '+q+': '+Object.keys(R.P).length+' programs, '+(bad.length?'BAD '+bad.join(' || '):'all fine')+', gl error '+gl.getError()+', pixel '+[...px]+', '+(performance.now()-t).toFixed(0)+' ms');}return out.join('\\\\n');""");print(r)
+EOT
+LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 xvfb-run -a -s "-screen 0 1280x900x24" python3 tools/webkit.py "http://127.0.0.1:$P/studio.html" 640x480 /tmp/wks_$$.py 2>&1 | tail -12; rm -f /tmp/wks_$$.*

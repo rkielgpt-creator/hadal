@@ -1,0 +1,867 @@
+// ───────────────────────── the graph of one region: which rooms exist, where they lie, what the silt offers next ─────────────────────────
+// A node is a room with the way that leads to it. Once decided, its record never changes; everything else is worked out from it.
+// Records are rounded to the centimetre, so tiny differences between browsers can never add up to a different world.
+const LOCK = 12, // metres of ground round every walkable edge that are fixed together with it
+  SOFT = 4, // and the band beyond, where later ground may still blend in
+  NOTCH = 18, // half-width of the open cut in that ring at the end of a way out
+  DOORLEN = 9.5,
+  APRON = 6.4; // where a fork opens out
+const cm = v => Math.round(v * 100) / 100,
+  mr = v => Math.round(wrapA(v) * 1000) / 1000;
+const KINDS = ['fight', 'quiet', 'vista', 'treasure'];
+
+// distance from a point to the simple outline of a node: discs and lanes, five numbers each [ax, az, bx, bz, radius], as a list of lists
+// or, much faster, laid end to end in one array (quick)
+function hullD(h, x, z) {
+  if (h.quick) return flatD(h.quick, x, z);
+  let d = 1e9;
+  for (let i = 0; i < h.length; i++) {
+    const s = h[i],
+      e = segD(x, z, s[0], s[1], s[2], s[3]) - s[4];
+    if (e < d) d = e;
+  }
+  return d;
+}
+function flatD(h, x, z) {
+  let d = 1e9;
+  for (let i = 0; i < h.length; i += 6) {
+    const px = x - h[i],
+      pz = z - h[i + 1],
+      bx = h[i + 2],
+      bz = h[i + 3],
+      r = h[i + 4];
+    let t = (px * bx + pz * bz) * h[i + 5];
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = px - bx * t,
+      dz = pz - bz * t,
+      q = dx * dx + dz * dz,
+      m = d + r;
+    if (m > 0 && q < m * m) d = Math.sqrt(q) - r;
+  }
+  return d;
+}
+const flatten = h => {
+  const f = new Float64Array(h.length * 6);
+  h.forEach((s, i) => {
+    const bx = s[2] - s[0],
+      bz = s[3] - s[1],
+      l = bx * bx + bz * bz;
+    f.set([s[0], s[1], bx, bz, s[4], l > 0 ? 1 / l : 0], i * 6);
+  });
+  h.quick = f;
+  return h;
+};
+// how firmly a node holds the ground at a point: 1 fixed for ever, 0 free. d is hullD there
+function lockAt(n, d, x, z) {
+  if (d >= LOCK + SOFT) return 0;
+  let m = 1 - smooth(LOCK, LOCK + SOFT, d);
+  for (const o of n.doors) {
+    const dx = x - o.ex,
+      dz = z - o.ez,
+      s = dx * o.ux + dz * o.uz;
+    if (s <= -SOFT) continue;
+    const t = Math.abs(dx * o.uz - dz * o.ux);
+    if (t >= NOTCH + 8) continue;
+    m *= 1 - smooth(-SOFT, 0, s) * (1 - smooth(NOTCH, NOTCH + 8, t));
+    if (m <= 0) return 0;
+  }
+  return m;
+}
+// a smooth way from one point and heading to another, as points about 1.3 m apart
+function wayLine(ax, az, aa, bx, bz, ba, k) {
+  const L = Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2),
+    t = L * k,
+    x1 = ax + sin(aa) * t,
+    z1 = az + cos(aa) * t,
+    x2 = bx - sin(ba) * t,
+    z2 = bz - cos(ba) * t,
+    n = max(3, Math.ceil(L / 1.3)),
+    out = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n,
+      v = 1 - u,
+      a = v * v * v,
+      b = 3 * v * v * u,
+      c = 3 * v * u * u,
+      d = u * u * u;
+    out.push([a * ax + b * x1 + c * x2 + d * bx, a * az + b * z1 + c * z2 + d * bz]);
+  }
+  return out;
+}
+
+class Realm {
+  constructor(id, seed, saved) {
+    this.id = id;
+    this.def = Regions.get(id);
+    this.seed = seed >>> 0;
+    this.nodes = [];
+    this.axis = this.def.axis || 0;
+    this.plan();
+    if (saved) this.restore(saved);
+    else this.begin();
+  }
+  // a tiny region of a plain start and one chosen room, for trying rooms out
+  static lone(id, seed, room) {
+    const d = Regions.get(id),
+      M = Object.create(Realm.prototype);
+    Object.assign(M, {
+      id,
+      lone: true,
+      def: { ...d, base: null, fork: 0 },
+      seed: seed >>> 0,
+      nodes: [],
+      axis: 0,
+      slots: ['any.start', room, null, null],
+    });
+    if (Rooms.defs[room] && Rooms.defs[room].kind === 'lair') M.slots.length = 3;
+    M.begin();
+    return M;
+  }
+  // the chain written out one entry a room: a template id, or null for a free choice
+  plan() {
+    const R0 = new Chance(gmix(this.seed, 11)),
+      s = [];
+    for (const c of this.def.chain || [6])
+      if (typeof c === 'string') s.push(c);
+      else for (let n = typeof c === 'number' ? c : R0.int(c[0], c[1]); n > 0; n--) s.push(null);
+    this.slots = s;
+  }
+  begin() {
+    const b = this.def.base;
+    if (b) {
+      // a region that starts with hand-made ground: it counts as the first node
+      this.add({
+        tpl: '',
+        kind: 'base',
+        seed: 1,
+        x: b.x,
+        z: b.z,
+        yaw: 0,
+        r: b.r,
+        y: 0,
+        slot: -1,
+        from: -1,
+        fd: 0,
+        way: null,
+        hull: b.hull,
+        far: b.far || [],
+        doors: [this.door({ ...b.door, main: true })],
+      });
+      return;
+    }
+    const R0 = new Chance(gmix(this.seed, 12)),
+      t = Rooms.get(this.slots[0] || 'any.glade'),
+      r = cm(R0.of(t.r));
+    this.add(
+      this.finish(
+        {
+          tpl: t.id,
+          kind: t.kind,
+          seed: (R0.next() * 4294967296) >>> 0,
+          x: 0,
+          z: 0,
+          yaw: mr(this.axis),
+          r,
+          y: cm(this.levelFor(t, R0, 0.4, 0, 99)),
+          slot: 0,
+          from: -1,
+          fd: 0,
+          way: null,
+        },
+        t,
+        R0,
+      ),
+    );
+  }
+  add(n) {
+    n.id = this.nodes.length;
+    for (const o of n.doors) {
+      o.ux = sin(o.yaw);
+      o.uz = cos(o.yaw);
+      if (o.to === undefined) o.to = -1;
+    }
+    n.hull = flatten((n.hull || Realm.hull(n)).slice());
+    let x0 = 1e9,
+      z0 = 1e9,
+      x1 = -1e9,
+      z1 = -1e9;
+    for (const s of n.hull) {
+      x0 = min(x0, s[0] - s[4], s[2] - s[4]);
+      z0 = min(z0, s[1] - s[4], s[3] - s[4]);
+      x1 = max(x1, s[0] + s[4], s[2] + s[4]);
+      z1 = max(z1, s[1] + s[4], s[3] + s[4]);
+    }
+    n.box = [x0, z0, x1, z1];
+    this.nodes.push(n);
+    if (n.slot >= 0 || n.kind === 'base') {
+      const k = n.doors.findIndex(o => o.main);
+      this.lead = k >= 0 ? [n.id, k] : null;
+    }
+    if (n.from >= 0) this.nodes[n.from].doors[n.fd].to = n.id;
+    if (n.join) this.nodes[n.join[0]].doors[n.join[1]].to = n.id;
+    return n;
+  }
+  static hull(n) {
+    const h = [];
+    if (n.r) h.push([n.x, n.z, n.x, n.z, n.r + 0.4]);
+    if (n.way) {
+      const p = Realm.line(n);
+      for (let i = 1; i < p.length; i++) h.push([p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], n.way.w + 0.5]);
+    }
+    for (const o of n.doors) {
+      h.push([o.x, o.z, o.ex, o.ez, o.w + 0.5]);
+      if (o.fork) h.push([o.ax, o.az, o.ax, o.az, APRON]);
+    }
+    return h;
+  }
+  static line(n) {
+    const w = n.way;
+    return n.line || (n.line = wayLine(w.a[0], w.a[1], w.a[2], w.b[0], w.b[1], w.b[2], w.k));
+  }
+  // where the next way sets out from, a little inside the ground already fixed
+  static mouth(o) {
+    return o.fork ? [o.ax, o.az] : [cm(o.ex - o.ux * (SOFT + 1)), cm(o.ez - o.uz * (SOFT + 1))];
+  }
+  door(o) {
+    const L = o.len || (o.fork ? DOORLEN + 1.5 : DOORLEN);
+    o.yaw = mr(o.yaw);
+    o.x = cm(o.x);
+    o.z = cm(o.z);
+    if (o.fork) {
+      o.ax = cm(o.x + sin(o.yaw) * L);
+      o.az = cm(o.z + cos(o.yaw) * L);
+    }
+    o.ex = cm(o.x + sin(o.yaw) * (o.fork ? L + 1.5 : L));
+    o.ez = cm(o.z + cos(o.yaw) * (o.fork ? L + 1.5 : L));
+    o.ux = sin(o.yaw);
+    o.uz = cos(o.yaw);
+    o.w = cm(o.w);
+    o.y = cm(o.y);
+    return o;
+  }
+
+  // ───── is there room for it? h: outline of the new piece as sample points
+  // kin: the nodes it grows out of or joins, which it may touch
+  free(pts, ...kin) {
+    for (const p of pts)
+      for (const n of this.nodes) {
+        const b = n.box,
+          m = LOCK + SOFT;
+        if (p[0] < b[0] - m || p[1] < b[1] - m || p[0] > b[2] + m || p[1] > b[3] + m) continue;
+        const d = hullD(n.hull, p[0], p[1]);
+        if ((d < 3.4 && !kin.includes(n.id) && n.kind !== 'base') || lockAt(n, d, p[0], p[1]) > 0.002) return false;
+      }
+    for (const p of pts)
+      for (const n of this.nodes)
+        for (const s of n.far || []) {
+          const dx = p[0] - s[0],
+            dz = p[1] - s[1],
+            r = 7 + 4 * s[2];
+          if (dx * dx + dz * dz < r * r) return false;
+        }
+    return true;
+  }
+  static ring(x, z, r, n) {
+    const out = [[x, z]];
+    for (let i = 0; i < n; i++) out.push([x + sin((i / n) * TAU) * r, z + cos((i / n) * TAU) * r]);
+    return out;
+  }
+  // where the main line will go next must stay free of side rooms
+  reserved(pts, more = 5) {
+    const f = this.front();
+    if (!f) return false;
+    const o = f[1],
+      h = [[o.x, o.z, o.ex + o.ux * 36, o.ez + o.uz * 36, 17]];
+    return pts.some(p => hullD(h, p[0], p[1]) < more);
+  }
+  // the open end of the main line: [node, door], or null once the last room exists.
+  // A door's own `main` says what it was when its room was decided and never changes; which door leads the line now is kept here
+  front() {
+    const l = this.lead;
+    if (l) {
+      const n = this.nodes[l[0]],
+        o = n && n.doors[l[1]];
+      if (o && o.to < 0) return [n, o];
+    }
+    return null;
+  }
+
+  // ───── pacing: what kind of place comes next
+  past(n, k) {
+    const out = [];
+    while (n && out.length < k) {
+      if (n.r) out.push(n);
+      n = this.nodes[n.from];
+    }
+    return out;
+  }
+  // how wound up the player should be by now: fights add, quiet takes away
+  tension(from) {
+    let t = 0;
+    for (const n of this.past(from, 5).reverse())
+      t = n.kind === 'fight' || n.kind === 'lair' ? t + 1 : n.kind === 'base' ? 1 : n.kind === 'treasure' ? t * 0.7 : t * 0.25;
+    return t;
+  }
+  kindWeight(kind, from, side, hurt) {
+    const w = (this.def.rooms || { fight: 3, quiet: 2, vista: 1, treasure: 1 })[kind] || 0,
+      t = this.tension(from),
+      last = this.past(from, 4),
+      l0 = last[0] && last[0].kind;
+    if (kind === 'fight') return w * (t < 0.6 ? 2.2 : t < 1.5 ? 0.9 : 0.12) * (1 - 0.3 * hurt) * (side ? 0.5 : 1);
+    if (kind === 'quiet') return w * (l0 === 'quiet' || l0 === 'refuge' ? 0.04 : t > 1.4 ? 2.4 : 0.8) * (1 + 1.2 * hurt) * (side ? 0.6 : 1);
+    if (kind === 'vista') return w * (last.some(n => n.kind === 'vista') ? 0 : this.nodes.length < 3 ? 0.3 : 1) * (side ? 0.7 : 1);
+    return w * (l0 === 'treasure' ? 0 : 1) * (side ? 4 : 0.15);
+  }
+  pool(kind) {
+    const here = Rooms.where(d => d.region === this.id && d.kind === kind && !d.anchor),
+      any = Rooms.where(d => d.region === '*' && d.kind === kind && !d.anchor);
+    return here.length >= 3 ? here.concat(any.filter(d => d.always)) : here.concat(any);
+  }
+  roomWeight(d, from, outs, taken) {
+    const e = d.exits || [1, 3];
+    if (outs < e[0] || outs > e[1] || (taken && taken.includes(d.id))) return 0;
+    if (d.once && this.nodes.some(n => n.tpl === d.id)) return 0;
+    let w = d.weight === undefined ? 1 : d.weight;
+    const N = this.nodes.length;
+    for (let i = N - 1; i >= 0; i--)
+      if (this.nodes[i].tpl === d.id) {
+        const ago = N - i;
+        w *= ago <= 3 ? 0.01 : ago <= 7 ? 0.2 : 0.6;
+      }
+    return w * (d.region === '*' ? 0.35 : 1);
+  }
+  choose(from, side, hurt, R0, outs, taken, avoidKinds) {
+    const kinds = KINDS.map(k => [
+      k,
+      avoidKinds && avoidKinds.includes(k) ? 0.15 * this.kindWeight(k, from, side, hurt) : this.kindWeight(k, from, side, hurt),
+    ]);
+    for (let tries = 0; tries < 8; tries++) {
+      const k = R0.weigh(kinds, a => a[1]);
+      if (!k) break;
+      for (const o of [outs, outs + 1, max(0, outs - 1), 1]) {
+        const t = R0.weigh(this.pool(k[0]), d => this.roomWeight(d, from, o, taken));
+        if (t) return [t, o];
+      }
+      k[1] = 0;
+    }
+    const any = R0.weigh(this.pool('fight').concat(this.pool('quiet')), d => (taken && taken.includes(d.id) ? 0.01 : 1));
+    return [any || Rooms.get('any.glade'), clamp(outs, any ? (any.exits ? any.exits[0] : 0) : 0, 3)];
+  }
+
+  // floor height for a room: some at the water, some in between, some high; never steeper than its way allows
+  levelFor(t, R0, u, y0, reach) {
+    const L = t.level || (this.def.terrain && this.def.terrain.level) || [-0.1, 5],
+      a = L[0],
+      b = L[1],
+      low = max(a, min(b, 0.16 + 0.16 * u));
+    let y = t.level
+      ? lerp(a, b, u)
+      : u < 0.42
+        ? low
+        : u < 0.78
+          ? lerp(min(b, 0.6), min(b, 2.2), (u - 0.42) / 0.36)
+          : lerp(min(b, 2.2), b, (u - 0.78) / 0.22);
+    y = clamp(y, y0 - reach, y0 + reach);
+    // just above the water looks like a mistake, so be in it or clear of it
+    return y > 0.02 && y < 0.14 ? 0.16 : y;
+  }
+
+  // ───── one candidate: a room of template t at the end of a way from door o
+  propose(n, o, t, outs, R0, opt) {
+    const W = this.def.way || {},
+      len = opt.len || t.wayLen || W.len || [15, 26],
+      width = W.w || [2.0, 2.8],
+      bend = W.bend === undefined ? 0.7 : W.bend,
+      main = !!opt.main,
+      a0 = o.yaw + (opt.turn || 0),
+      S = Realm.mouth(o);
+    for (let i = 0; i < (opt.tries || 60); i++) {
+      const late = i / (opt.tries || 60),
+        r = cm(R0.of(t.r) * (late > 0.7 ? 0.9 : 1)),
+        L = R0.rnd(len[0], len[1] * (1 + late * 0.8)) - (o.fork ? -3 : DOORLEN - SOFT - 1); // len counts from room edge to room edge
+      let b = R0.rnd(-1, 1) * (0.35 + bend * 1.05);
+      if (main) {
+        // keep the main line generally going the region's way
+        const e = wrapA(a0 + b - this.axis);
+        if (abs(e) > 1.0) b -= (abs(e) - 1.0) * sign(e);
+      }
+      const a1 = a0 + b,
+        ch = a0 + b * R0.rnd(0.4, 0.62),
+        ex = S[0] + sin(ch) * L,
+        ez = S[1] + cos(ch) * L,
+        x = cm(ex + sin(a1) * r),
+        z = cm(ez + cos(a1) * r);
+      let yaw;
+      if (t.ways) yaw = a1 + PI - (t.ways[0] * PI) / 180;
+      else {
+        let q = R0.rnd(-0.85, 0.85);
+        if (main) q = clamp(q - 0.35 * wrapA(a1 + q - this.axis), -0.9, 0.9);
+        yaw = a1 + q;
+      }
+      const w = cm(R0.rnd(width[0], width[1])),
+        reach = max(0, L - 4) * 0.27,
+        y = cm(this.levelFor(t, R0, R0.rnd(), o.y, reach));
+      const c = {
+        tpl: t.id,
+        kind: t.kind,
+        seed: (R0.next() * 4294967296) >>> 0,
+        x,
+        z,
+        yaw: mr(yaw),
+        r,
+        y,
+        slot: main ? (opt.lead ? opt.lead.slot : n.slot) + 1 : -1,
+        deep: main ? 0 : (n.deep || 0) + 1,
+        from: n.id,
+        fd: n.doors.indexOf(o),
+        way: { a: [cm(S[0]), cm(S[1]), mr(a0)], b: [cm(ex), cm(ez), mr(a1)], k: cm(R0.rnd(0.3, 0.42)), w, y0: o.y, y1: y },
+      };
+      // the way itself, then the room
+      const line = Realm.line(c),
+        pts = [];
+      let go = 0;
+      for (let k = 1; k < line.length; k++) {
+        const dx = line[k][0] - line[k - 1][0],
+          dz = line[k][1] - line[k - 1][1],
+          l = hypot(dx, dz) || 1;
+        go += l;
+        if (go < (o.fork ? 5.5 : 7.5)) continue;
+        const px = (-dz / l) * (w + 1.5),
+          pz = (dx / l) * (w + 1.5);
+        if (k % 2 === 0) pts.push([line[k][0] + px, line[k][1] + pz], [line[k][0] - px, line[k][1] - pz]);
+      }
+      if (o.fork && pts.some(p => hypot(p[0] - n.x, p[1] - n.z) < n.r + 4)) continue;
+      const ring = Realm.ring(x, z, r + 1.5, 14);
+      if (!this.free(pts, n.id) || !this.free(ring, n.id)) continue;
+      // the way must not run back through its own room
+      if (line.some((p, k) => k < line.length - 4 && hypot(p[0] - x, p[1] - z) < r + 2.2)) continue;
+      if (!main && this.reserved(pts.concat(ring))) continue;
+      c.line = line;
+      const f = this.finish(c, t, R0, outs, late > 0.6);
+      if (f) return f;
+    }
+    return null;
+  }
+  // ways out, forks, things on the horizon
+  finish(c, t, R0, outs = 1, lax) {
+    const isMain = c.slot >= 0,
+      last = isMain && c.slot >= this.slots.length - 1,
+      next = isMain && !last ? this.slots[c.slot + 1] : undefined,
+      inn = c.way ? c.way.b[2] + PI : c.yaw + PI,
+      doors = [],
+      W = this.def.way || {},
+      width = W.w || [2.0, 2.8],
+      rise = t.rise ? cm(R0.of(t.rise) || 0) : 0;
+    c.rise = rise;
+    const put = (yaw, main, fork) => {
+      const f = main ? rise : rise * smooth(-0.6, 0.6, cos(yaw - c.yaw));
+      return this.door({
+        yaw,
+        x: c.x + sin(yaw) * c.r,
+        z: c.z + cos(yaw) * c.r,
+        w: R0.rnd(width[0], width[1]) + (fork ? 0.4 : 0),
+        y: c.y + f,
+        main: main || undefined,
+        fork: fork || undefined,
+      });
+    };
+    // samples of a way out that must be free, with enough beyond it to go on
+    const clearAhead = (o, far, wide) => {
+      const e = o.fork ? [o.ax, o.az] : [o.ex, o.ez],
+        q = [[e[0], e[1]]];
+      for (const p of Realm.ring(e[0] + o.ux * far, e[1] + o.uz * far, wide, 8)) q.push(p);
+      return this.free(q, c.from);
+    };
+    const fixed = t.ways && t.ways.map(d => (d * PI) / 180);
+    if (isMain && !last) {
+      const fork = !t.anchor && next === null && this.forkHere(c, R0) && t.kind !== 'lair';
+      const yaw = fixed ? c.yaw + (fixed[1] || 0) : c.yaw,
+        o = put(yaw, true, fork);
+      if (!clearAhead(o, 17, 13)) return null;
+      doors.push(o);
+    }
+    // side ways, if there is ground for them
+    const e = t.exits || [1, 3],
+      sideP = this.def.side === undefined ? 0.6 : this.def.side;
+    let want = fixed ? max(0, fixed.length - 2) : isMain ? (R0.chance(sideP) ? (R0.chance(0.3) ? 2 : 1) : 0) : c.deep < 2 && R0.chance(0.7) ? 1 : 0;
+    const taken = [inn].concat(doors.map(o => o.yaw)),
+      aims = fixed ? [] : this.aims(c, isMain);
+    if (isMain && aims.length && !want && R0.chance(0.75)) want = 1; // a chance to close a loop is worth a door
+    want = clamp(want, max(0, e[0] - doors.length), max(0, e[1] - doors.length));
+    for (let k = 0; k < 16 && want > 0; k++) {
+      const yaw = fixed
+        ? c.yaw + fixed[2 + (k % max(1, fixed.length - 2))]
+        : k < aims.length
+          ? aims[k] + R0.rnd(-0.12, 0.12)
+          : isMain
+            ? c.yaw + (R0.chance(0.5) ? 1 : -1) * (R0.chance(0.65) ? R0.rnd(0.95, 1.45) : R0.rnd(1.45, 2.3))
+            : inn + PI + R0.rnd(-1.5, 1.5);
+      if (taken.some(a => abs(wrapA(a - yaw)) < (fixed ? 0.3 : 0.92))) continue;
+      const o = put(yaw, false, false);
+      if (!clearAhead(o, 14, 10)) continue;
+      // two ways out must not run into each other
+      if (doors.some(p => hypot(p.ex - o.ex, p.ez - o.ez) < 15)) continue;
+      if (
+        !isMain &&
+        this.reserved(
+          [
+            [o.ex, o.ez],
+            [o.ex + o.ux * 14, o.ez + o.uz * 14],
+          ],
+          7,
+        )
+      )
+        continue;
+      doors.push(o);
+      taken.push(yaw);
+      want--;
+    }
+    if (doors.length < e[0] && !last && isMain && !lax) return null;
+    c.doors = doors;
+    c.last = last || undefined;
+    this.pace(c, t, R0);
+    this.horizon(c, R0);
+    return c;
+  }
+  // headings towards open ways nearby, so that side ways tend to join up into loops
+  aims(c, isMain) {
+    const out = [],
+      f = this.front();
+    for (const n of this.nodes)
+      for (const q of n.doors) {
+        if (q.to >= 0 || n.id === c.from || (f && q === f[1] && !isMain)) continue;
+        const dx = q.ex - c.x,
+          dz = q.ez - c.z,
+          d = hypot(dx, dz);
+        if (d < c.r + 14 || d > c.r + 62) continue;
+        if (-(dx * q.ux + dz * q.uz) / d < 0.3) continue;
+        out.push([d, atan2(dx, dz)]);
+      }
+    out.sort((a, b) => a[0] - b[0]);
+    const l = out.slice(0, 3).map(a => a[1]);
+    if (!isMain) {
+      // a side room looks for the main line, beside where it is about to pass
+      if (f) l.push(atan2(f[1].ex + f[1].ux * 34 - c.x, f[1].ez + f[1].uz * 34 - c.z));
+      l.push(this.axis);
+    }
+    return l;
+  }
+  forkHere(c, R0) {
+    const p = this.def.fork === undefined ? 0.45 : this.def.fork,
+      last = this.past(this.nodes[c.from], 1)[0];
+    return R0.chance(last && last.doors.some(o => o.fork) ? p * 0.35 : p * 1.25);
+  }
+  // a place to rest, and how much may live here
+  pace(c, t, R0) {
+    let since = 0;
+    for (const n of this.past(this.nodes[c.from], 9)) {
+      if (n.rest || n.kind === 'base') break;
+      since++;
+    }
+    const next = this.slots[c.slot + 1],
+      before = next && Rooms.defs[next] && Rooms.defs[next].kind === 'lair';
+    c.rest =
+      t.kind === 'refuge' ||
+      t.kind === 'gate' ||
+      (t.kind !== 'lair' && c.slot >= 0 && (since >= 4 || (since >= 2 && t.kind === 'quiet') || before)) ||
+      undefined;
+    const far = this.slots.length > 1 ? max(0, c.slot) / (this.slots.length - 1) : 0,
+      f = t.foes || (t.kind === 'fight' ? [2, 4] : t.kind === 'treasure' ? [1, 2] : [0, 0]);
+    c.cost = Math.round(lerp(f[0], f[1], sat(far * 0.7 + R0.rnd(0, 0.45))) * 10) / 10;
+  }
+  // black shapes in the distance, set down where nothing will be built on them
+  horizon(c, R0) {
+    c.far = [];
+    const has = (this.def.kit || []).some(k => k.role === 'spire' || (k.role.includes && k.role.includes('spire')));
+    if (!has) return;
+    for (let i = 0; i < 10 && c.far.length < 3; i++) {
+      const a = c.yaw + R0.rnd(0.5, TAU - 0.5),
+        d = c.r + R0.rnd(26, 42),
+        x = cm(c.x + sin(a) * d),
+        z = cm(c.z + cos(a) * d),
+        s = cm(R0.rnd(0.8, 1.6));
+      if (
+        hullD(Realm.hull(c), x, z) < 20 ||
+        c.doors.some(o => hullD([[o.x, o.z, o.ex + o.ux * 60, o.ez + o.uz * 60, o.main ? 22 : 14]], x, z) < 6 * s)
+      )
+        continue;
+      if (this.nodes.some(n => hullD(n.hull, x, z) < 20 || (n.far || []).some(q => hypot(q[0] - x, q[1] - z) < 20))) continue;
+      const f = this.front();
+      if (
+        f &&
+        !(f[0].id === c.from && f[0].doors[c.fd] === f[1]) &&
+        hullD([[f[1].ex, f[1].ez, f[1].ex + f[1].ux * 60, f[1].ez + f[1].uz * 60, 22]], x, z) < 6 * s
+      )
+        continue;
+      c.far.push([x, z, s]);
+    }
+  }
+
+  // a side way may take over the main line, as long as the player has not gone on past the room it branched from:
+  // the old way on is then left as a second road to the same place, which is how most loops come about
+  leads(n, o) {
+    const f = this.front();
+    if (!f || f[1] === o || n.slot >= 0) return null;
+    // only if it heads the region's way and has not fallen behind, or the line could wind back into itself
+    if (abs(wrapA(o.yaw - this.axis)) > 1.1 || (o.ex - f[1].ex) * sin(this.axis) + (o.ez - f[1].ez) * cos(this.axis) < -12) return null;
+    for (let m = n, k = 0; m && k < 4; m = this.nodes[m.from], k++) if (m === f[0]) return f[0];
+    return null;
+  }
+  // ───── what the silt offers at an undecided way: one place, or two or three at a fork
+  offer(n, o, hurt = 0) {
+    const f = this.front(),
+      first = !!f && f[1] === o;
+    if (o.heads && !o.heads.some(c => c.slot >= 0 && !(first || this.leads(n, o)))) return o.heads;
+    const k = n.doors.indexOf(o),
+      R0 = new Chance(gmix(gmix(this.seed, 1000 + n.id), 77 + k)),
+      lead = this.leads(n, o);
+    let out = [];
+    if (first || lead) out = this.onward(n, o, hurt, R0, lead);
+    if (!out.length) {
+      const c = this.loop(n, o, R0);
+      if (c) out.push(c);
+      else {
+        const [t, outs] = this.choose(n, true, hurt, R0, R0.chance(0.35) ? 1 : 0),
+          c = this.propose(n, o, t, outs, R0, { tries: 40 }) || this.nook(n, o, R0);
+        out.push(c || this.blind(n, o));
+      }
+    }
+    for (const c of out) c.hurt = hurt || undefined;
+    o.heads = out;
+    return out;
+  }
+  // the next room of the main line, or a choice of them
+  onward(n, o, hurt, R0, lead) {
+    const slot = this.slots[(lead ? lead.slot : n.slot) + 1];
+    if (slot) return [this.force(n, o, Rooms.get(slot) || Rooms.get('any.glade'), 1, R0, lead)].filter(c => c);
+    const out = [],
+      names = [],
+      kinds = [],
+      sideP = this.def.side === undefined ? 0.6 : this.def.side,
+      want = o.fork ? (R0.chance(0.4) ? 3 : 2) : 1,
+      turns = want === 3 ? [-0.78, 0, 0.78] : want === 2 ? [-0.6, 0.6] : [0];
+    for (const turn of turns)
+      for (let q = 0; q < 3; q++) {
+        const [t, outs] = this.choose(n, false, hurt, R0, 1 + (R0.chance(sideP) ? 1 : 0), names, kinds),
+          c = this.propose(n, o, t, outs, R0, { turn: turn + R0.rnd(-0.1, 0.1), tries: 30, lead, main: true });
+        if (!c) continue;
+        names.push(t.id);
+        kinds.push(t.kind);
+        out.push(c);
+        break;
+      }
+    if (!out.length) {
+      const [t, outs] = this.choose(n, false, hurt, R0, 1);
+      out.push(this.force(n, o, t, outs, R0, lead));
+    }
+    return out.filter(c => c);
+  }
+  // the main line must always be able to go on: look further and further out until there is room
+  force(n, o, t, outs, R0, lead) {
+    for (let k = 0; k < 6; k++) {
+      const c = this.propose(n, o, t, outs, R0, { tries: 60, lead, main: true });
+      if (c) return c;
+    }
+    const len = (this.def.way && this.def.way.len) || [15, 26];
+    for (let k = 1; k < 12; k++) {
+      const c = this.propose(n, o, t, 1, R0, { tries: 80, len: [len[0] + k * 6, len[1] + k * 12], lead, main: true });
+      if (c) return c;
+    }
+    return null;
+  }
+  // a way that turns out to lead nowhere: a few steps more, and rock
+  blind(n, o) {
+    const S = Realm.mouth(o),
+      end = [2.2, 1.2, 0.2, -1.4].find(e => {
+        const x = o.ex + o.ux * (e + o.w + 0.5),
+          z = o.ez + o.uz * (e + o.w + 0.5);
+        return this.nodes.every(m => m === n || hullD(m.hull, x, z) > 2.6);
+      }),
+      e = end === undefined ? -2.4 : end;
+    return {
+      tpl: '',
+      kind: 'end',
+      seed: gmix(n.seed, 40 + n.doors.indexOf(o)),
+      x: cm(o.ex),
+      z: cm(o.ez),
+      yaw: o.yaw,
+      r: 0,
+      y: o.y,
+      slot: -1,
+      deep: 9,
+      from: n.id,
+      fd: n.doors.indexOf(o),
+      way: { a: [S[0], S[1], o.yaw], b: [cm(o.ex + o.ux * e), cm(o.ez + o.uz * e), o.yaw], k: 0.33, w: o.w, y0: o.y, y1: o.y },
+      doors: [],
+      far: [],
+    };
+  }
+  // a small round end to a way that has no room to lead anywhere
+  nook(n, o, R0) {
+    const t = R0.weigh(this.pool('treasure').concat(Rooms.where(d => d.id === 'any.nook')), d => (d.id === 'any.nook' ? 1 : 0));
+    if (!t) return null;
+    const len = t.wayLen;
+    return this.propose(n, o, t, 0, R0, { tries: 40, len });
+  }
+  // two open side ways that face each other become one: a short cut
+  loop(n, o, R0) {
+    const f = this.front();
+    let best = null;
+    for (const m of this.nodes) {
+      if (m === n) continue;
+      for (const q of m.doors) {
+        if (q.to >= 0 || (f && q === f[1])) continue;
+        const dx = q.ex - o.ex,
+          dz = q.ez - o.ez,
+          d = hypot(dx, dz);
+        if (d < 7 || d > 55 || abs(q.y - o.y) > d * 0.25) continue;
+        const f0 = (dx * o.ux + dz * o.uz) / d,
+          f1 = -(dx * q.ux + dz * q.uz) / d;
+        if (f0 < 0.25 || f1 < 0.25) continue;
+        const w = cm(min(o.w, q.w)),
+          c = {
+            tpl: '',
+            kind: 'loop',
+            seed: (R0.next() * 4294967296) >>> 0,
+            x: cm((o.ex + q.ex) / 2),
+            z: cm((o.ez + q.ez) / 2),
+            yaw: 0,
+            r: 0,
+            y: cm((o.y + q.y) / 2),
+            slot: -1,
+            deep: 9,
+            from: n.id,
+            fd: n.doors.indexOf(o),
+            join: [m.id, m.doors.indexOf(q)],
+            way: { a: [...Realm.mouth(o), o.yaw], b: [...Realm.mouth(q), mr(q.yaw + PI)], k: 0.4, w, y0: o.y, y1: q.y },
+            doors: [],
+            far: [],
+          },
+          line = Realm.line(c),
+          pts = [];
+        let go = 0,
+          total = 0;
+        for (let k = 1; k < line.length; k++) total += hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]);
+        for (let k = 1; k < line.length; k++) {
+          const ax = line[k][0] - line[k - 1][0],
+            az = line[k][1] - line[k - 1][1],
+            l = hypot(ax, az) || 1;
+          go += l;
+          if (go < 7.5 || total - go < 7.5) continue;
+          pts.push(
+            [line[k][0] - (az / l) * (w + 1.5), line[k][1] + (ax / l) * (w + 1.5)],
+            [line[k][0] + (az / l) * (w + 1.5), line[k][1] - (ax / l) * (w + 1.5)],
+          );
+        }
+        if (!this.free(pts, n.id, m.id) || this.reserved(pts)) continue;
+        const s = d * (2 - f0 - f1);
+        if (!best || s < best.s) best = { s, c };
+      }
+    }
+    return best && best.c;
+  }
+  // make one of the offers real
+  decide(n, o, k = 0, hurt = 0) {
+    const l = this.offer(n, o, hurt);
+    let c = l[min(k, l.length - 1)];
+    // something else may have been decided here since the offer was made
+    if (c && c.way && !this.stillFree(c)) {
+      o.heads = null;
+      c = this.offer(n, o, hurt)[0];
+    }
+    if (!c) return null;
+    delete o.heads;
+    return this.add(c);
+  }
+  stillFree(c) {
+    const pts = [];
+    if (c.join && this.nodes[c.join[0]].doors[c.join[1]].to >= 0) return false;
+    if (c.r) pts.push(...Realm.ring(c.x, c.z, c.r + 1, 12));
+    const L = Realm.line(c);
+    for (let i = 7; i < L.length - (c.join ? 7 : 0); i += 2) pts.push(L[i]);
+    return this.free(pts, c.from, c.join ? c.join[0] : -1);
+  }
+
+  // ───── saving: the records themselves, nothing that can be worked out again
+  static record(n) {
+    const D = o => ({
+      yaw: o.yaw,
+      x: o.x,
+      z: o.z,
+      w: o.w,
+      y: o.y,
+      len: o.len,
+      main: o.main,
+      fork: o.fork,
+      to: o.to,
+      heads: o.heads ? o.heads.map(Realm.record) : undefined,
+    });
+    const r = { doors: n.doors.map(D) };
+    for (const k of RECORD) if (n[k]) r[k] = n[k];
+    return r;
+  }
+  records(from = 0) {
+    return this.nodes.slice(from).map(Realm.record);
+  }
+  save() {
+    return { seed: this.seed, slots: this.slots, lead: this.lead, nodes: this.records() };
+  }
+  // a kept record made whole again
+  whole(r) {
+    const c = {
+      x: 0,
+      z: 0,
+      yaw: 0,
+      r: 0,
+      y: 0,
+      from: 0,
+      fd: 0,
+      slot: 0,
+      ...r, // zeros are left out of a record
+      way: r.way || null,
+      far: r.far || [],
+      doors: r.doors.map(o => this.door({ ...o })),
+    };
+    if (c.kind === 'base') Object.assign(c, { hull: this.def.base.hull, far: this.def.base.far || [] });
+    for (const o of c.doors) if (o.heads) o.heads = o.heads.map(h => this.whole(h));
+    return c;
+  }
+  adopt(list) {
+    for (const r of list) {
+      const c = this.whole(r),
+        to = c.doors.map(o => o.to);
+      this.add(c);
+      c.doors.forEach((o, i) => (o.to = to[i]));
+    }
+  }
+  restore(s) {
+    this.slots = s.slots;
+    this.adopt(s.nodes);
+    if (s.lead !== undefined) this.lead = s.lead;
+  }
+}
+const RECORD = [
+  'tpl',
+  'kind',
+  'seed',
+  'x',
+  'z',
+  'yaw',
+  'r',
+  'y',
+  'slot',
+  'deep',
+  'from',
+  'fd',
+  'join',
+  'way',
+  'rise',
+  'rest',
+  'cost',
+  'hurt',
+  'last',
+  'far',
+  'flags',
+  'seen',
+  'been',
+];
