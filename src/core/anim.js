@@ -1,0 +1,1083 @@
+// ───────────────────────── animation: control-rig channels, splined clips, IK solve, cloth, strands ─────────────────────────
+// Channels. Character space: +Z forward, +X the character's left, angles in degrees when authored, radians at runtime.
+const CH = {};
+let NCH = 0;
+const GROUPS = {};
+[
+  ['hip', 3],
+  ['hipR', 3, 1],
+  ['ch', 3, 1],
+  ['hd', 3, 1],
+  ['rh', 3],
+  ['sw', 2, 1],
+  ['lh', 3],
+  ['la', 2, 1],
+  ['lf', 3],
+  ['lfR', 2, 1],
+  ['rf', 3],
+  ['rfR', 2, 1],
+  ['re', 1, 1],
+  ['le', 1, 1],
+  ['body', 1, 1],
+  ['cy', 1],
+  ['air', 1],
+  ['x1', 1],
+  ['x2', 1],
+].forEach(([n, k, ang]) => {
+  GROUPS[n] = { o: NCH, k, ang };
+  NCH += k;
+});
+// hip: offset from stand; ch: spine bend (pitch,yaw,roll); rh/lh: grip centre relative to chest; sw: blade yaw,pitch; la: lantern grip yaw,pitch
+// lf/rf: ankle-sole position on ground; lfR/rfR: yaw,heel pitch; re/le: elbow swing; body: whole-body pitch; cy: body centre drop; air: feet follow pelvis; x1,x2 spare (jaw, hood)
+const D2R = PI / 180;
+const mkPose = o => {
+  const a = new Float32Array(NCH);
+  for (const k in o) {
+    const g = GROUPS[k],
+      v = [].concat(o[k]);
+    for (let i = 0; i < g.k; i++) a[g.o + i] = (v[i] || 0) * (g.ang ? D2R : 1);
+  }
+  return a;
+};
+// each group leads or lags a little so the hips start a move and the blade finishes it
+const LAG = { hip: -0.03, hipR: -0.04, ch: -0.012, hd: -0.03, rh: 0, sw: 0.022, lh: 0.02, la: 0.03, re: 0, le: 0 };
+class Clip {
+  constructor(name, dur, base, keys, o = {}) {
+    this.name = name;
+    this.dur = dur;
+    Object.assign(this, o);
+    this.tr = [];
+    const by = {};
+    for (const [t, p, hold] of keys) for (const k in p) (by[k] = by[k] || []).push([t, [].concat(p[k]), hold]);
+    this.base = base;
+    const Gs = o.dials ? o.dials.G : GROUPS;
+    for (const k in by) {
+      const g = Gs[k];
+      if (!g) throw 'bad channel ' + k;
+      const lag = (LAG[k] || 0) * (o.lag === undefined ? 1 : o.lag);
+      for (let i = 0; i < g.k; i++) {
+        const T = [],
+          Y = [],
+          M = [];
+        by[k].forEach(([t, v, h]) => {
+          const tt = t <= 0 || t >= dur ? t : clamp(t + lag, 0.001, dur - 0.001);
+          T.push(tt);
+          Y.push((v[i] === undefined ? 0 : v[i]) * (g.ang ? D2R : 1));
+          M.push(h ? 0 : null);
+        });
+        const n = T.length;
+        for (let j = 0; j < n; j++)
+          if (M[j] === null) {
+            if (j === 0 || j === n - 1) M[j] = 0;
+            else {
+              const a = (Y[j] - Y[j - 1]) / max(1e-4, T[j] - T[j - 1]),
+                b = (Y[j + 1] - Y[j]) / max(1e-4, T[j + 1] - T[j]),
+                ha = T[j] - T[j - 1],
+                hb = T[j + 1] - T[j];
+              M[j] = a * b <= 0 ? (a + b) * 0.12 : (a * hb + b * ha) / (ha + hb);
+              const lim = 3 * min(abs(a), abs(b));
+              if (a * b > 0) M[j] = clamp(M[j], -lim, lim);
+            }
+          }
+        this.tr.push({ c: g.o + i, T, Y, M });
+      }
+    }
+  }
+  eval(t, out) {
+    if (this.base) out.set(this.base);
+    if (this.loop) t = t % this.dur;
+    else t = clamp(t, 0, this.dur);
+    for (const { c, T, Y, M } of this.tr) {
+      const n = T.length;
+      if (t <= T[0]) {
+        out[c] = Y[0];
+        continue;
+      }
+      if (t >= T[n - 1]) {
+        out[c] = Y[n - 1];
+        continue;
+      }
+      let i = 0;
+      while (T[i + 1] < t) i++;
+      const h = T[i + 1] - T[i],
+        s = (t - T[i]) / h,
+        s2 = s * s,
+        s3 = s2 * s;
+      out[c] = (2 * s3 - 3 * s2 + 1) * Y[i] + (s3 - 2 * s2 + s) * h * M[i] + (3 * s2 - 2 * s3) * Y[i + 1] + (s3 - s2) * h * M[i + 1];
+    }
+    return out;
+  }
+  // forward root displacement at time t: root:[[t,z],...] smooth
+  rootAt(t) {
+    return this.along(this.root, t);
+  }
+  // how far it has turned by then, degrees: spin:[[t,deg],...]
+  spinAt(t) {
+    return this.along(this.spin, t);
+  }
+  along(r, t) {
+    if (!r) return 0;
+    if (t <= r[0][0]) return r[0][1];
+    for (let i = 0; i + 1 < r.length; i++)
+      if (t < r[i + 1][0]) {
+        const u = (t - r[i][0]) / (r[i + 1][0] - r[i][0]);
+        return lerp(r[i][1], r[i + 1][1], u * u * (3 - 2 * u));
+      }
+    return r[r.length - 1][1];
+  }
+}
+// continues whatever motion was happening when the target changes, and lets it die away (critically damped)
+class Blender {
+  // n: how many numbers in a pose. turns: which of them are angles that may wrap round
+  constructor(n = NCH, turns = ['sw', 'la', 'lfR', 'rfR'].map(g => GROUPS[g].o)) {
+    this.n = n;
+    this.turns = turns;
+    this.off = new Float32Array(n);
+    this.vel = new Float32Array(n);
+    this.last = new Float32Array(n);
+    this.lv = new Float32Array(n);
+    this.w = 14;
+    this.fresh = true;
+  }
+  switch(w = 14) {
+    this.w = w;
+    this.pend = true;
+  }
+  apply(p, dt) {
+    if (this.fresh) {
+      this.fresh = false;
+      this.last.set(p);
+      this.pend = false;
+      this.off.fill(0);
+      this.vel.fill(0);
+    }
+    if (this.pend) {
+      this.pend = false;
+      for (let i = 0; i < this.n; i++) {
+        this.off[i] = this.last[i] - p[i];
+        this.vel[i] = clamp(this.lv[i], -14, 14);
+      }
+      for (const o of this.turns) this.off[o] = wrapA(this.off[o]);
+    }
+    const w = this.w,
+      e = exp(-w * dt);
+    for (let i = 0; i < this.n; i++) {
+      const x = this.off[i],
+        v = this.vel[i],
+        a = (v + w * x) * dt;
+      this.off[i] = (x + a) * e;
+      this.vel[i] = (v - w * a) * e;
+      const y = p[i] + this.off[i];
+      this.lv[i] = dt > 0 ? (y - this.last[i]) / dt : 0;
+      this.last[i] = y;
+      p[i] = y;
+    }
+    return p;
+  }
+}
+const B = {
+  ROOT: 0,
+  PEL: 1,
+  SP: 2,
+  CH: 3,
+  NK: 4,
+  HD: 5,
+  CLL: 6,
+  UAL: 7,
+  FAL: 8,
+  HNL: 9,
+  CLR: 10,
+  UAR: 11,
+  FAR: 12,
+  HNR: 13,
+  THL: 14,
+  SHL: 15,
+  FTL: 16,
+  TOL: 17,
+  THR: 18,
+  SHR: 19,
+  FTR: 20,
+  TOR: 21,
+};
+// The same bones and the same mesh with other proportions: long thin arms, a broad back, short legs. o: multipliers, all 1 unless given:
+// arm leg spine neck (lengths), girth (body, sideways and through), thick (limbs), shoulder (width), head hand tool foot (sizes; tool is the right hand and what it holds)
+function proportion(bones, o) {
+  const n = bones.length,
+    k = { arm: 1, leg: 1, spine: 1, neck: 1, girth: 1, thick: 1, shoulder: 1, head: 1, hand: 1, foot: 1, ...o },
+    S = new Float32Array(n * 6),
+    put = (i, a, along, across) => {
+      // stretch `along` in direction a and `across` in the others
+      const d = along - across;
+      S.set([across + d * a[0] * a[0], d * a[0] * a[1], d * a[0] * a[2], across + d * a[1] * a[1], d * a[1] * a[2], across + d * a[2] * a[2]], i * 6);
+    },
+    to = (a, b) => vnorm(vsub(bones[b], bones[a])),
+    up = [0, 1, 0];
+  if (k.tool === undefined) k.tool = k.hand;
+  put(0, up, 1, 1);
+  for (const i of [1, 2, 3]) put(i, up, k.spine, k.girth);
+  put(4, up, k.neck, lerp(1, k.girth, 0.4));
+  put(5, up, k.head, k.head);
+  for (const i of [6, 10]) put(i, [1, 0, 0], k.shoulder, k.girth);
+  put(7, to(7, 8), k.arm, k.thick);
+  put(8, to(8, 9), k.arm, k.thick);
+  put(9, up, k.hand, k.hand);
+  put(11, to(11, 12), k.arm, k.thick);
+  put(12, to(12, 13), k.arm, k.thick);
+  put(13, up, k.tool, k.tool);
+  for (const i of [14, 18]) {
+    put(i, to(i, i + 1), k.leg, k.thick);
+    put(i + 1, to(i + 1, i + 2), k.leg, k.thick);
+    put(i + 2, up, k.foot, k.foot);
+    put(i + 3, up, k.foot, k.foot);
+  }
+  for (let i = 22; i < n; i++) S.set(S.subarray(bones[i][3] * 6, bones[i][3] * 6 + 6), i * 6);
+  const b = bones.map(q => q.slice());
+  for (let i = 1; i < n; i++) {
+    const p = bones[i][3],
+      d = symTo(S, p, vsub(bones[i], bones[p]));
+    for (let c = 0; c < 3; c++) b[i][c] = b[p][c] + (i === 1 ? bones[1][c] : d[c]);
+  }
+  // stand it on the ground again
+  const dy = bones[16][1] * k.foot - b[16][1];
+  for (let i = 1; i < n; i++) b[i][1] += dy;
+  return { bones: b, S };
+}
+const symTo = (S, i, v) => {
+  const o = i * 6;
+  return [
+    S[o] * v[0] + S[o + 1] * v[1] + S[o + 2] * v[2],
+    S[o + 1] * v[0] + S[o + 3] * v[1] + S[o + 4] * v[2],
+    S[o + 2] * v[0] + S[o + 4] * v[1] + S[o + 5] * v[2],
+  ];
+};
+class Humanoid {
+  // o.shape: proportions, see above
+  constructor(bones, o = {}) {
+    this.bind = bones; // as modelled
+    this.S = null;
+    if (o.shape) {
+      const w = proportion(bones, o.shape);
+      this.S = w.S;
+      bones = w.bones;
+    }
+    this.b = bones;
+    this.n = bones.length;
+    this.P = bones.map(b => [b[0], b[1], b[2]]);
+    this.R = bones.map(() => Q());
+    this.pos = [0, 0, 0];
+    this.yaw = 0;
+    this.o = o;
+    this.scale = o.scale || 1;
+    this.gripR = this.rest(13, o.gripR || [-0.632, 0.995, 0.03]);
+    this.gripL = this.rest(9, o.gripL || [0.632, 0.995, 0.03]);
+    const J = i => [bones[i][0], bones[i][1], bones[i][2]],
+      d = (a, b) => vsub(J(b), J(a));
+    this.len = { ua: vlen(d(7, 8)), fa: vlen(d(8, 9)), th: vlen(d(14, 15)), sh: vlen(d(15, 16)) };
+    this.hipH = bones[1][1];
+    const arm = (u, f, h) => {
+      const a = vnorm(d(u, f)),
+        b = vnorm(d(f, h)),
+        n = vnorm(vcross(a, [0, 0, 1]));
+      return {
+        a,
+        b,
+        qa: qconj(qbasis(a, n, vcross(a, n))),
+        qb: qconj(qbasis(b, vnorm(vsub(n, vmul(b, vdot(n, b)))), vcross(b, vnorm(vsub(n, vmul(b, vdot(n, b))))))),
+      };
+    };
+    const leg = (u, f, h) => {
+      const a = vnorm(d(u, f)),
+        b = vnorm(d(f, h)),
+        n = vnorm(vcross(a, [0, 0, -1])),
+        nb = vnorm(vsub(n, vmul(b, vdot(n, b))));
+      return { a, b, qa: qconj(qbasis(a, n, vcross(a, n))), qb: qconj(qbasis(b, nb, vcross(b, nb))) };
+    };
+    this.arms = [arm(7, 8, 9), arm(11, 12, 13)];
+    this.legs = [leg(14, 15, 16), leg(18, 19, 20)];
+    this.edge = [0, 1, 0];
+    this.swordQ = Q();
+    this.swordP = [0, 0, 0];
+    this.lampP = [0, 0, 0];
+    this.foot = [
+      { lock: null, off: [0, 0, 0] },
+      { lock: null, off: [0, 0, 0] },
+    ];
+    this.fDir = [
+      [0, -1, 0],
+      [0, -1, 0],
+    ];
+    this.ground = o.ground || ((x, z) => 0);
+    this.react = { q: Q(), p: [0, 0, 0] };
+    this.look = null;
+    this.lookW = 0;
+    this.lookYaw = 0;
+    this.lookPit = 0;
+  }
+  bind(i) {
+    return this.b[i];
+  }
+  toW(p) {
+    const s = sin(this.yaw),
+      c = cos(this.yaw);
+    return [this.pos[0] + c * p[0] + s * p[2], this.pos[1] + p[1], this.pos[2] - s * p[0] + c * p[2]];
+  }
+  ik(S, W, l1, l2, pole, rig, iu, il) {
+    let d = vsub(W, S),
+      L = vlen(d);
+    const mx = (l1 + l2) * 0.9985;
+    if (L > mx) {
+      W = vmad(S, d, mx / L);
+      d = vsub(W, S);
+      L = mx;
+    }
+    L = max(L, abs(l1 - l2) + 0.02);
+    const dn = vmul(d, 1 / max(vlen(d), 1e-6));
+    const a = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
+      h = sqrt(max(0, l1 * l1 - a * a));
+    let p = vsub(pole, vmul(dn, vdot(pole, dn)));
+    p = vnorm(p);
+    const E = vadd(vmad(S, dn, a), vmul(p, h)),
+      a1 = vnorm(vsub(E, S)),
+      b1 = vnorm(vsub(W, E));
+    let n = vcross(a1, vmul(p, -1));
+    n = vnorm(n);
+    const nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
+    this.R[iu] = qmul(qbasis(a1, n, vcross(a1, n)), rig.qa);
+    this.R[il] = qmul(qbasis(b1, nb, vcross(b1, nb)), rig.qb);
+    this.P[iu] = S;
+    this.P[il] = E;
+    return W;
+  }
+  solve(p, dt) {
+    const g = GROUPS,
+      at = (k, i = 0) => p[g[k].o + i],
+      qy = qaxis(0, 1, 0, this.yaw),
+      J = this.b,
+      P = this.P,
+      Rr = this.R,
+      H = this.hipH;
+    const air = clamp(at('air'), 0, 1),
+      bp = at('body');
+    // body frame: pitch the whole figure about its centre (rolls, falls)
+    const C0 = [0, H, 0],
+      cy = H - at('cy'),
+      qb = qaxis(1, 0, 0, bp),
+      body = v => {
+        const r = abs(bp) > 1e-4 ? qrot(qb, vsub(v, C0)) : vsub(v, C0);
+        return this.toW([r[0], r[1] + cy, r[2]]);
+      },
+      qB = qmul(qy, qb);
+    const rq = this.react.q,
+      rp = this.react.p;
+    let gl_ = 0;
+    const F = [],
+      X = this.ext && air < 0.02 && abs(bp) < 0.02 ? this.ext : null;
+    // feet first, so the pelvis can settle onto uneven ground
+    for (let s = 0; s < 2; s++) {
+      const k = s ? 'rf' : 'lf',
+        sx = s ? -1 : 1,
+        f = this.foot[s];
+      if (X) {
+        // feet placed by somebody else (creatures use Steps): world places, already on the ground
+        const e = X[s];
+        f.lock = null;
+        f.off = [0, 0, 0];
+        gl_ += (e.p[1] - this.pos[1]) * 0.5;
+        F.push({ w: [e.p[0], e.p[1] + e.up, e.p[2]], gy: e.p[1], lift: e.up, yaw: e.yaw - this.yaw, pit: e.pit });
+        continue;
+      }
+      const loc = [at(k, 0), at(k, 1), at(k, 2)];
+      let w = this.toW(loc);
+      const wb = body([loc[0], loc[1], loc[2]]);
+      const planted = loc[1] < 0.012 && air < 0.02 && abs(bp) < 0.02;
+      if (planted) {
+        if (!f.lock) f.lock = [w[0] + f.off[0], 0, w[2] + f.off[2]];
+        const ex = f.lock[0] - w[0],
+          ez = f.lock[2] - w[2],
+          e = hypot(ex, ez),
+          M = this.o.slack || 0.2;
+        if (e > M * 2.6) {
+          f.lock = null;
+          f.off = [0, 0, 0];
+        } else {
+          if (e > M) {
+            f.lock[0] = w[0] + (ex / e) * M;
+            f.lock[2] = w[2] + (ez / e) * M;
+          }
+          f.off = [f.lock[0] - w[0], 0, f.lock[2] - w[2]];
+        }
+      } else {
+        f.lock = null;
+        const k2 = exp(-15 * dt);
+        f.off[0] *= k2;
+        f.off[2] *= k2;
+      }
+      w[0] += f.off[0];
+      w[2] += f.off[2];
+      const gy = this.ground(w[0], w[2]);
+      w[1] = gy + loc[1];
+      gl_ += (gy - this.pos[1]) * 0.5;
+      if (air > 0) w = vlerp(w, wb, air);
+      F.push({ w, gy, lift: loc[1], yaw: at(k + 'R', 0), pit: at(k + 'R', 1) });
+    }
+    const hip = [at('hip', 0), H + at('hip', 1) + clamp(gl_, -0.25, 0.25) * (1 - air), at('hip', 2)];
+    P[1] = vadd(body(hip), rp);
+    Rr[1] = qmul(rq, qmul(qB, qeuler(at('hipR', 0), at('hipR', 1), at('hipR', 2))));
+    P[0] = this.pos.slice();
+    Rr[0] = qy;
+    const fk = (i, par, q) => {
+      P[i] = vadd(P[par], qrot(Rr[par], vsub(J[i], J[par])));
+      Rr[i] = q;
+    };
+    const sp = [at('ch', 0), at('ch', 1), at('ch', 2)];
+    fk(2, 1, qmul(Rr[1], qeuler(sp[0] * 0.42, sp[1] * 0.42, sp[2] * 0.42)));
+    fk(3, 2, qmul(Rr[2], qeuler(sp[0] * 0.58, sp[1] * 0.58, sp[2] * 0.58)));
+    // head: authored pose plus a smoothed look-at
+    let ly = 0,
+      lp = 0;
+    if (this.look) {
+      const hp = vadd(P[3], qrot(Rr[3], vsub(J[5], J[3]))),
+        dl = vsub(this.look, hp),
+        l = qrot(qconj(Rr[3]), dl);
+      ly = clamp(atan2(l[0], l[2]), -1.15, 1.15);
+      lp = clamp(-atan2(l[1], hypot(l[0], l[2])), -0.6, 0.6);
+      if (abs(atan2(l[0], l[2])) > 2.2) ly = lp = 0;
+    }
+    this.lookYaw = damp(this.lookYaw, ly * this.lookW, 7, dt);
+    this.lookPit = damp(this.lookPit, lp * this.lookW, 7, dt);
+    const hq = qeuler((at('hd', 0) + this.lookPit) * 0.5, (at('hd', 1) + this.lookYaw) * 0.5, at('hd', 2) * 0.5);
+    fk(4, 3, qmul(Rr[3], hq));
+    fk(5, 4, qmul(Rr[4], hq));
+    // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
+    const chN = body([0, J[3][1], 0]),
+      chD = vsub(P[3], chN);
+    for (let s = 0; s < 2; s++) {
+      const R_ = s === 1,
+        k = R_ ? 'rh' : 'lh',
+        cl = R_ ? 10 : 6,
+        ua = cl + 1,
+        fa = cl + 2,
+        hn = cl + 3,
+        rig = this.arms[s],
+        gb = R_ ? this.gripR : this.gripL,
+        sx = R_ ? -1 : 1;
+      let G = body([at(k, 0), J[3][1] + at(k, 1), at(k, 2)]);
+      G = vadd(G, vmul(chD, 0.85));
+      if (rq[3] < 0.99999) G = vadd(P[1], qrot(rq, vsub(G, P[1])));
+      const an = R_ ? 'sw' : 'la',
+        ay = at(an, 0),
+        ap = at(an, 1);
+      let dir = [sin(ay) * cos(ap), sin(ap), cos(ay) * cos(ap)];
+      dir = qrot(qmul(rq, qB), dir);
+      // shoulder rises and rolls toward where the hand goes
+      const S0 = vadd(P[3], qrot(Rr[3], vsub(J[ua], J[3]))),
+        aim = vnorm(vsub(G, S0)),
+        bindA = qrot(Rr[3], rig.a),
+        qs = qslerp(Q(), qfromTo(bindA, aim), 0.24);
+      P[cl] = vadd(P[3], qrot(Rr[3], vsub(J[cl], J[3])));
+      Rr[cl] = qmul(qs, Rr[3]);
+      const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
+      const el = at(R_ ? 're' : 'le');
+      let pole = [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)];
+      pole = qrot(qmul(rq, qB), pole);
+      let fd = this.fDir[s],
+        q = Q(),
+        W = G;
+      const go = vsub(gb, J[hn]),
+        f0 = vnorm([go[0], go[1], 0]);
+      for (let it = 0; it < 2; it++) {
+        let o1 = vsub(fd, vmul(dir, vdot(fd, dir)));
+        if (vlen(o1) < 0.12) o1 = vsub(vmul(pole, -1), vmul(dir, vdot(vmul(pole, -1), dir)));
+        o1 = vnorm(o1);
+        q = qmul(qbasis(o1, vcross(dir, o1), dir), qconj(qbasis(f0, vcross([0, 0, 1], f0), [0, 0, 1])));
+        W = vsub(G, qrot(q, go));
+        W = this.ik(S, W, this.len.ua, this.len.fa, pole, rig, ua, fa);
+        fd = vnorm(vsub(W, P[fa]));
+      }
+      this.fDir[s] = fd;
+      P[hn] = W;
+      Rr[hn] = q;
+      const Ga = vadd(W, qrot(q, go));
+      if (R_) {
+        // blade: edge turns into the direction of travel
+        const od = this._pd || dir,
+          v = vsub(dir, od);
+        this._pd = dir;
+        let e = vsub(v, vmul(dir, vdot(v, dir)));
+        const sp_ = vlen(e) / max(dt, 1e-3);
+        let e0 = this.edge;
+        if (sp_ > 0.4) {
+          e = vnorm(e);
+          if (vdot(e, e0) < 0) e = vmul(e, -1);
+          e0 = vlerp(e0, e, 1 - exp(-min(sp_ * 3, 30) * dt));
+        } else {
+          let u = [0, 1, 0];
+          if (abs(dir[1]) > 0.9) u = qrot(qy, [1, 0, 0]);
+          if (vdot(u, e0) < 0) u = vmul(u, -1);
+          e0 = vlerp(e0, u, 1 - exp(-2.5 * dt));
+        }
+        e0 = vsub(e0, vmul(dir, vdot(e0, dir)));
+        this.edge = vnorm(e0);
+        this.swordQ = qlookZ(dir, this.edge);
+        this.swordP = Ga;
+        this.swordD = dir;
+      } else {
+        this.lampP = Ga;
+        this.lampD = dir;
+      }
+    }
+    // legs
+    for (let s = 0; s < 2; s++) {
+      const th = s ? 18 : 14,
+        sh = th + 1,
+        ft = th + 2,
+        to = th + 3,
+        f = F[s],
+        sx = s ? -1 : 1;
+      const fq0 = qaxis(0, 1, 0, this.yaw + f.yaw),
+        pq = qaxis(1, 0, 0, f.pit);
+      let fq = qmul(fq0, pq);
+      if (air > 0) fq = qslerp(fq, qmul(qmul(qB, qaxis(0, 1, 0, f.yaw)), pq), air);
+      // pivot heel-lift about the ball of the foot
+      const ball = [J[to][0], 0, J[to][2]],
+        ank = J[ft];
+      const cx = [J[ft][0], 0, J[ft][2]];
+      const bw = vadd(f.w, qrot(fq0, vsub(ball, cx)));
+      let A = f.pit > 0 ? vadd(bw, qrot(fq, vsub(ank, ball))) : vadd(f.w, qrot(fq, [0, ank[1], 0]));
+      if (air > 0) A = vlerp(A, f.w, air);
+      const T = vadd(P[1], qrot(Rr[1], vsub(J[th], J[1])));
+      let pole = qrot(fq0, [sx * 0.16, 0.12, 1]);
+      if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
+      A = this.ik(T, A, this.len.th, this.len.sh, pole, this.legs[s], th, sh);
+      P[ft] = A;
+      Rr[ft] = fq;
+      P[to] = vadd(A, qrot(fq, vsub(J[to], J[ft])));
+      Rr[to] = f.pit > 0 ? qmul(fq0, qaxis(1, 0, 0, f.pit * 0.15)) : fq;
+      f.a = A;
+    }
+    this.feet = F;
+  }
+  upload(row) {
+    if (this.S) for (let i = 0; i < this.n; i++) setBoneShaped(row, i, this.R[i], this.P[i], this.bind[i], this.S);
+    else for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
+  }
+  // world position of a point of the model (as it was sculpted) riding on bone i
+  attach(i, p) {
+    const b = this.bind[i],
+      S = this.S;
+    if (!S) return vadd(this.P[i], qrot(this.R[i], vsub(p, b)));
+    return vadd(this.P[i], qrot(this.R[i], symTo(S, i, vsub(p, b))));
+  }
+  // where a point of the model on bone i is in this figure's own rest pose
+  rest(i, p) {
+    return this.S ? vadd(this.b[i], symTo(this.S, i, vsub(p, this.bind[i]))) : p.slice();
+  }
+}
+// R.setBone for bones that are also stretched
+function setBoneShaped(row, i, q, p, b, S) {
+  R.setBone(row, i, q, p, b);
+  const o = (row * MAXB + i) * 12,
+    s = i * 6,
+    B = R.bones,
+    a = S[s],
+    c = S[s + 1],
+    d = S[s + 2],
+    e = S[s + 3],
+    f = S[s + 4],
+    g = S[s + 5];
+  for (let r = 0; r < 12; r += 4) {
+    const x = B[o + r],
+      y = B[o + r + 1],
+      z = B[o + r + 2],
+      X = x * a + y * c + z * d,
+      Y = x * c + y * e + z * f,
+      Z = x * d + y * f + z * g;
+    B[o + r] = X;
+    B[o + r + 1] = Y;
+    B[o + r + 2] = Z;
+    B[o + r + 3] = p[r >> 2] - (X * b[0] + Y * b[1] + Z * b[2]);
+  }
+}
+// ───────── locomotion: feet follow the real ground speed so they never slide
+function locomotion(out, st, phase, vx, vz, o) {
+  const s = hypot(vx, vz),
+    G = GROUPS,
+    W = smooth(0.05, 0.5, s);
+  out.set(st);
+  if (W <= 0) return out;
+  const L = strideLen(s, o),
+    duty = lerp(0.62, o.dutyRun || 0.38, smooth(1.8, 4.6, s)),
+    A = L * duty * 0.5,
+    run = smooth(2.2, 4.6, s),
+    dx = vx / (s || 1),
+    dz = vz / (s || 1),
+    back = dz < -0.3 ? 1 : 0;
+  const lift = lerp(0.075, 0.2, run) * (o.lift || 1),
+    wd = lerp(o.width || 0.125, 0.085, run);
+  for (let f = 0; f < 2; f++) {
+    const ph = (phase + (f ? 0.5 : 0)) % 1,
+      k = f ? 'rf' : 'lf',
+      sx = f ? -1 : 1;
+    let a, y, pit;
+    if (ph < duty) {
+      const u = ph / duty;
+      a = lerp(A, -A, u);
+      y = 0;
+      pit = u > 0.62 ? pow((u - 0.62) / 0.38, 1.5) * lerp(0.55, 0.85, run) : u < 0.14 ? (-(0.14 - u) / 0.14) * 0.22 : 0;
+      if (back) pit = u < 0.3 ? (0.3 - u) * 1.6 : 0;
+    } else {
+      const u = (ph - duty) / (1 - duty),
+        e = u * u * (3 - 2 * u) * 0.62 + u * 0.38;
+      a = lerp(-A, A, e);
+      y = lift * pow(sin(PI * pow(u, 0.82)), 1.15) + 0.013;
+      pit = lerp(lerp(0.55, 1.15, run), -0.22, smooth(0, 0.8, u));
+      if (back) pit = lerp(-0.1, 0.5, u);
+    }
+    const O = G[k].o;
+    out[O] = lerp(st[O], sx * wd + dx * a, W);
+    out[O + 1] = y * W;
+    out[O + 2] = lerp(st[O + 2], dz * a + run * 0.02, W);
+    const r = G[k + 'R'].o;
+    out[r] = lerp(st[r], sx * 0.1 + clamp(dx * dz, -1, 1) * 0.35 * (1 - back), W);
+    out[r + 1] = pit * W;
+  }
+  const c2 = cos(phase * 2 * TAU),
+    s1 = sin(phase * TAU),
+    c1 = cos(phase * TAU),
+    hp = G.hip.o,
+    hr = G.hipR.o,
+    ch = G.ch.o,
+    hd = G.hd.o;
+  out[hp] += -s1 * lerp(0.022, 0.012, run) * W;
+  out[hp + 1] += (lerp(-0.028, -0.075, run) + lerp(-0.016, 0.03, run) * cos((phase - duty * 0.5) * 2 * TAU) * -1) * W;
+  out[hp + 2] += run * 0.03 * W;
+  const lean = lerp(0.05, o.leanRun || 0.2, run) * dz,
+    side = lerp(0.03, 0.1, run) * dx;
+  out[hr] += lean * 0.55 * W;
+  out[hr + 1] += (c1 * lerp(0.1, 0.17, run) + dx * 0.3 * (1 - run * 0.3)) * W;
+  out[hr + 2] += (-s1 * lerp(0.045, 0.03, run) - side) * W;
+  out[ch] += (lean * 0.75 + 0.03 * c2 * run) * W;
+  out[ch + 1] += (-c1 * lerp(0.16, 0.3, run) - dx * 0.3) * W;
+  out[ch + 2] += (s1 * 0.035 - side * 0.3) * W;
+  out[hd] -= lean * 1.0 * W;
+  out[hd + 1] += c1 * lerp(0.05, 0.1, run) * W;
+  const rh = G.rh.o,
+    lh = G.lh.o,
+    sw = lerp(0.035, 0.1, run);
+  out[rh + 2] += -c1 * sw * W;
+  out[rh + 1] += (abs(c1) * 0.02 + 0.025 * c2 * run) * W;
+  out[lh + 2] += c1 * sw * 0.7 * W;
+  out[lh + 1] += 0.022 * c2 * run * W;
+  out[G.sw.o + 1] += (c2 * 0.05 * run + s1 * 0.03) * W;
+  return out;
+}
+const strideLen = (s, o) => (s < 1.8 ? lerp(0.9, 1.5, smooth(0.3, 1.8, s)) : lerp(1.5, o.strideRun || 3.0, smooth(1.8, 5.2, s))) * (o.stride || 1);
+// ───────────────────────── cloth: verlet sheet with body colliders, drawn as a refined mesh ─────────────────────────
+// The solver's inner loops stand alone and stay small: WebKit only compiles them well that way, and the cape is the busiest code in the game.
+function clothMove(p, q, n0, n, NX, ny, dr, wx, wz, g, h2, t) {
+  for (let i = n0; i < n; i++) {
+    const k = i * 3,
+      r = Math.floor(i / NX) / ny,
+      x = p[k],
+      y = p[k + 1],
+      z = p[k + 2],
+      vx = (x - q[k]) * dr,
+      vy = (y - q[k + 1]) * dr,
+      vz = (z - q[k + 2]) * dr,
+      gu = n1(t * 1.1 + x * 1.3 + y * 0.9 + i * 0.02);
+    q[k] = x;
+    q[k + 1] = y;
+    q[k + 2] = z;
+    p[k] = x + vx + (wx + gu * 0.8) * r * h2 * 3.2;
+    p[k + 1] = y + vy + (g + gu * 1.2 * r) * h2;
+    p[k + 2] = z + vz + (wz + gu * 0.6) * r * h2 * 3.2;
+  }
+}
+function clothSolve(p, a, b, l, w, u, m) {
+  // w, u: how far each end of a thread may move (0 when pinned)
+  for (let c = 0; c < m; c++) {
+    const i = a[c],
+      j = b[c],
+      dx = p[j] - p[i],
+      dy = p[j + 1] - p[i + 1],
+      dz = p[j + 2] - p[i + 2],
+      d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9,
+      f = (d - l[c]) / d,
+      fi = f * w[c],
+      fj = f * u[c];
+    p[i] += dx * fi;
+    p[i + 1] += dy * fi;
+    p[i + 2] += dz * fi;
+    p[j] -= dx * fj;
+    p[j + 1] -= dy * fj;
+    p[j + 2] -= dz * fj;
+  }
+}
+function clothPush(p, q, n0, n, C, nc) {
+  // keep the cloth outside the body's capsules
+  for (let c = 0; c < nc; c++) {
+    const o = c * 8,
+      ax = C[o],
+      ay = C[o + 1],
+      az = C[o + 2],
+      bx = C[o + 3],
+      by = C[o + 4],
+      bz = C[o + 5],
+      r = C[o + 6],
+      il = C[o + 7],
+      r2 = r * r;
+    for (let k = n0 * 3, e = n * 3; k < e; k += 3) {
+      const px = p[k] - ax,
+        py = p[k + 1] - ay,
+        pz = p[k + 2] - az;
+      let u = (px * bx + py * by + pz * bz) * il;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const dx = px - bx * u,
+        dy = py - by * u,
+        dz = pz - bz * u,
+        d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < r2 && d2 > 1e-10) {
+        const f = r / Math.sqrt(d2) - 1;
+        p[k] += dx * f;
+        p[k + 1] += dy * f;
+        p[k + 2] += dz * f;
+        q[k] += (p[k] - q[k]) * 0.12;
+        q[k + 1] += (p[k + 1] - q[k + 1]) * 0.12;
+        q[k + 2] += (p[k + 2] - q[k + 2]) * 0.12;
+      }
+    }
+  }
+}
+function clothFloor(p, q, n0, n, gy) {
+  // false when a value has gone bad
+  let ok = true;
+  for (let k = n0 * 3, e = n * 3; k < e; k += 3) {
+    if (p[k + 1] < gy) {
+      p[k + 1] = gy;
+      q[k] += (p[k] - q[k]) * 0.5;
+      q[k + 2] += (p[k + 2] - q[k + 2]) * 0.5;
+    }
+    if (p[k] !== p[k]) ok = false;
+  }
+  return ok;
+}
+class Cloth {
+  constructor(o) {
+    // {nx,ny,w,h, pin(i)->world pos, flare, layer, cl:[w,h,seed,_], colliders()->[[a,b,r]], stiff}
+    Object.assign(this, o);
+    const n = o.nx * o.ny;
+    this.p = new Float32Array(n * 3);
+    this.q = new Float32Array(n * 3);
+    this.sub = o.sub || 2;
+    this.rx = (o.nx - 1) * this.sub + 1;
+    this.ry = (o.ny - 1) * this.sub + 1;
+    this.pr = o.pr || 1;
+    this.C = [];
+    const id = (i, j) => j * o.nx + i,
+      W = o.wj || (j => (o.w + ((o.flare || 0) * j) / (o.ny - 1)) / (o.nx - 1)),
+      hh = o.h / (o.ny - 1);
+    this.hh = hh;
+    for (let j = 0; j < o.ny; j++)
+      for (let i = 0; i < o.nx; i++) {
+        if (i + 1 < o.nx) this.C.push([id(i, j), id(i + 1, j), W(j), 1]);
+        if (j + 1 < o.ny) this.C.push([id(i, j), id(i, j + 1), hh, 1]);
+        if (i + 1 < o.nx && j + 1 < o.ny) {
+          const d = hypot(W(j), hh);
+          this.C.push([id(i, j), id(i + 1, j + 1), d, 0.35], [id(i + 1, j), id(i, j + 1), d, 0.35]);
+        }
+        if (i + 2 < o.nx) this.C.push([id(i, j), id(i + 2, j), W(j) * 2, 0.1]);
+        if (j + 2 < o.ny) this.C.push([id(i, j), id(i, j + 2), hh * 2, 0.14]);
+      }
+    {
+      const np = o.nx * this.pr,
+        C = this.C.filter(c => c[0] >= np || c[1] >= np),
+        m = C.length;
+      this.a = new Int32Array(m);
+      this.b = new Int32Array(m);
+      this.l = new Float32Array(m);
+      this.wa = new Float32Array(m);
+      this.wb = new Float32Array(m);
+      C.forEach((c, i) => {
+        const wi = c[0] < np ? 0 : 1,
+          wj = c[1] < np ? 0 : 1;
+        this.a[i] = c[0] * 3;
+        this.b[i] = c[1] * 3;
+        this.l[i] = c[2];
+        this.wa[i] = (c[3] * wi) / (wi + wj);
+        this.wb[i] = (c[3] * wj) / (wi + wj);
+      });
+      this.C = null;
+      this.cb = new Float32Array(8 * 24);
+    }
+    this.reset();
+    this.vd = new Float32Array(this.rx * this.ry * 11);
+    const ix = [];
+    for (let j = 0; j + 1 < this.ry; j++)
+      for (let i = 0; i + 1 < this.rx; i++) {
+        const a = j * this.rx + i;
+        ix.push(a, a + this.rx, a + 1, a + 1, a + this.rx, a + this.rx + 1);
+      }
+    this.ni = ix.length;
+    this.vb = gl.createBuffer();
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, this.vd.byteLength, gl.DYNAMIC_DRAW);
+    [
+      [0, 3, 0],
+      [1, 3, 12],
+      [2, 3, 24],
+      [3, 2, 36],
+    ].forEach(([l, n, o]) => {
+      gl.enableVertexAttribArray(l);
+      gl.vertexAttribPointer(l, n, gl.FLOAT, false, 44, o);
+    });
+    const ib = (this.ib = gl.createBuffer());
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+  }
+  free() {
+    gl.deleteVertexArray(this.vao);
+    gl.deleteBuffer(this.vb);
+    gl.deleteBuffer(this.ib);
+    this.vao = this.vb = this.ib = null;
+  }
+  reset() {
+    this.la = null;
+    for (let j = 0; j < this.ny; j++)
+      for (let i = 0; i < this.nx; i++) {
+        const a = this.pin(i, min(j, this.pr - 1)),
+          k = (j * this.nx + i) * 3;
+        if (j < this.pr) {
+          for (let c = 0; c < 3; c++) this.p[k + c] = this.q[k + c] = a[c];
+          continue;
+        }
+        const y = this.anchor ? this.anchor()[3] : 0,
+          bk = (this.bk === undefined ? 0.1 : this.bk) * min(1, (j - this.pr + 1) * 0.5) + j * 0.012;
+        this.p[k] = this.q[k] = a[0] - sin(y) * bk;
+        this.p[k + 1] = this.q[k + 1] = a[1] - (j - this.pr + 1) * this.hh * 0.96;
+        this.p[k + 2] = this.q[k + 2] = a[2] - cos(y) * bk;
+      }
+  }
+  step(dt, t, ground) {
+    const { p, q, ny } = this,
+      NX = this.nx,
+      nx = NX * this.pr,
+      n = NX * ny,
+      N = 2,
+      h = min(dt, 0.033) / N,
+      G = this.grav || -9,
+      dr = exp(-(this.drag || 3.2) * h);
+    const col = this.colliders();
+    const pins = [];
+    for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins.push(this.pin(i, j));
+    // most of the wearer's own travel is inherited, so the cloth trails instead of whipping
+    const an = this.anchor ? this.anchor() : null;
+    if (an) {
+      const L = this.la || an;
+      const kx = (an[0] - L[0]) * this.inh,
+        ky = (an[1] - L[1]) * this.inh,
+        kz = (an[2] - L[2]) * this.inh,
+        da = wrapA(an[3] - L[3]) * this.inh,
+        ca = cos(da),
+        sa = sin(da);
+      this.la = an;
+      if (hypot(kx, kz) < 1)
+        for (let i = nx * 3; i < n * 3; i += 3)
+          for (const A of [p, q]) {
+            const X = A[i] - L[0],
+              Z = A[i + 2] - L[2];
+            A[i] = L[0] + ca * X + sa * Z + kx;
+            A[i + 1] += ky;
+            A[i + 2] = L[2] - sa * X + ca * Z + kz;
+          }
+    }
+    // teleport guard
+    if (hypot(pins[0][0] - p[0], pins[0][2] - p[2]) > 1.5) {
+      this.reset();
+      return;
+    }
+    const cb = this.cb,
+      nc = min(24, col.length);
+    for (let c = 0; c < nc; c++) {
+      const A = col[c][0],
+        B = col[c][1],
+        o = c * 8,
+        bx = B[0] - A[0],
+        by = B[1] - A[1],
+        bz = B[2] - A[2];
+      cb[o] = A[0];
+      cb[o + 1] = A[1];
+      cb[o + 2] = A[2];
+      cb[o + 3] = bx;
+      cb[o + 4] = by;
+      cb[o + 5] = bz;
+      cb[o + 6] = col[c][2];
+      cb[o + 7] = 1 / (bx * bx + by * by + bz * bz + 1e-9);
+    }
+    const its = this.it || 4,
+      wd = this.wind,
+      m = this.a.length;
+    for (let s = 0; s < N; s++) {
+      clothMove(p, q, nx, n, NX, ny, dr, n1(t * 0.43 + 7) * 0.9 + (wd ? wd[0] : 0), n1(t * 0.37 + 31) * 0.9 + (wd ? wd[2] : 0), G, h * h, t);
+      const f = (s + 1) / N;
+      for (let i = 0; i < nx; i++) {
+        const k = i * 3,
+          a = pins[i];
+        q[k] = p[k] = lerp(p[k], a[0], f);
+        q[k + 1] = p[k + 1] = lerp(p[k + 1], a[1], f);
+        q[k + 2] = p[k + 2] = lerp(p[k + 2], a[2], f);
+      }
+      for (let it = 0; it < its; it++) {
+        clothSolve(p, this.a, this.b, this.l, this.wa, this.wb, m);
+        if (it >= its - 2) clothPush(p, q, nx, n, cb, nc);
+      }
+      if (!clothFloor(p, q, nx, n, ground + 0.015)) {
+        this.reset();
+        return;
+      }
+    }
+  }
+  upload() {
+    const { p, nx, ny, sub, rx, ry, vd } = this,
+      g = (i, j, c) => p[(clamp(j, 0, ny - 1) * nx + clamp(i, 0, nx - 1)) * 3 + c];
+    const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+    for (let j = 0; j < ry; j++)
+      for (let i = 0; i < rx; i++) {
+        const u = i / sub,
+          v = j / sub,
+          a = min(floor(u), nx - 2),
+          b = min(floor(v), ny - 2),
+          fu = u - a,
+          fv = v - b,
+          o = (j * rx + i) * 11;
+        for (let c = 0; c < 3; c++) {
+          let r = [0, 0, 0, 0];
+          for (let k = 0; k < 4; k++) r[k] = cr(g(a - 1, b - 1 + k, c), g(a, b - 1 + k, c), g(a + 1, b - 1 + k, c), g(a + 2, b - 1 + k, c), fu);
+          vd[o + c] = cr(r[0], r[1], r[2], r[3], fv);
+        }
+        vd[o + 9] = i / (rx - 1);
+        vd[o + 10] = 1 - j / (ry - 1);
+      }
+    for (let j = 0; j < ry; j++)
+      for (let i = 0; i < rx; i++) {
+        const o = (j * rx + i) * 11,
+          l = (j * rx + max(i - 1, 0)) * 11,
+          r = (j * rx + min(i + 1, rx - 1)) * 11,
+          u = (max(j - 1, 0) * rx + i) * 11,
+          d = (min(j + 1, ry - 1) * rx + i) * 11;
+        const tx = vd[r] - vd[l],
+          ty = vd[r + 1] - vd[l + 1],
+          tz = vd[r + 2] - vd[l + 2],
+          bx = vd[d] - vd[u],
+          by = vd[d + 1] - vd[u + 1],
+          bz = vd[d + 2] - vd[u + 2];
+        vd[o + 3] = by * tz - bz * ty;
+        vd[o + 4] = bz * tx - bx * tz;
+        vd[o + 5] = bx * ty - by * tx;
+        vd[o + 6] = tx;
+        vd[o + 7] = ty;
+        vd[o + 8] = tz;
+      }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, vd);
+  }
+  draw() {
+    gl.bindVertexArray(this.vao);
+    gl.drawElements(gl.TRIANGLES, this.ni, gl.UNSIGNED_SHORT, 0);
+  }
+}
+// ───────────────────────── strands: chains for tentacles, straps, trailing flesh ─────────────────────────
+class Strand {
+  constructor(n, len, o = {}) {
+    this.n = n;
+    this.l = len / (n - 1);
+    this.p = [];
+    this.q = [];
+    for (let i = 0; i < n; i++) {
+      this.p.push([0, -i * this.l, 0]);
+      this.q.push([0, -i * this.l, 0]);
+    }
+    this.o = o;
+    this.fresh = true;
+  }
+  // root position and direction, plus target curve function(i)->world point the muscles pull toward
+  step(dt, root, dir, target, k, ground, grav = -4, drag = 3) {
+    const { n, l, p, q } = this;
+    if (this.fresh || vdist(root, p[0]) > 3) {
+      this.fresh = false;
+      for (let i = 0; i < n; i++) {
+        p[i] = vmad(root, dir, i * l);
+        q[i] = p[i].slice();
+      }
+    }
+    const N = 2,
+      h = min(dt, 0.033) / N,
+      dr = exp(-drag * h);
+    for (let s = 0; s < N; s++) {
+      for (let i = 1; i < n; i++) {
+        const a = p[i],
+          b = q[i],
+          v = [(a[0] - b[0]) * dr, (a[1] - b[1]) * dr, (a[2] - b[2]) * dr];
+        vcopy(b, a);
+        a[0] += v[0];
+        a[1] += v[1] + grav * h * h;
+        a[2] += v[2];
+        if (target) {
+          const t = target(i),
+            f = 1 - exp(-k * h);
+          a[0] += (t[0] - a[0]) * f;
+          a[1] += (t[1] - a[1]) * f;
+          a[2] += (t[2] - a[2]) * f;
+        }
+      }
+      vcopy(p[0], root);
+      if (n > 1) {
+        const g = vmad(root, dir, l);
+        p[1] = vlerp(p[1], g, 0.5);
+      }
+      for (let it = 0; it < 3; it++)
+        for (let i = 1; i < n; i++) {
+          const a = p[i - 1],
+            b = p[i],
+            d = vsub(b, a),
+            L = vlen(d) || 1e-6,
+            f = (L - l) / L;
+          if (i === 1) {
+            b[0] -= d[0] * f;
+            b[1] -= d[1] * f;
+            b[2] -= d[2] * f;
+          } else {
+            a[0] += d[0] * f * 0.35;
+            a[1] += d[1] * f * 0.35;
+            a[2] += d[2] * f * 0.35;
+            b[0] -= d[0] * f * 0.65;
+            b[1] -= d[1] * f * 0.65;
+            b[2] -= d[2] * f * 0.65;
+          }
+        }
+      vcopy(p[0], root);
+      for (let i = 1; i < n; i++) {
+        const r = this.o.r ? this.o.r * (1 - i / n) + 0.02 : 0.03;
+        if (p[i][1] < ground + r) {
+          p[i][1] = ground + r;
+          q[i][0] = lerp(q[i][0], p[i][0], 0.15);
+          q[i][2] = lerp(q[i][2], p[i][2], 0.15);
+        }
+      }
+    }
+  }
+  // bone frames along the chain: local +Y runs along the strand (bind pose: straight up from bind root)
+  frames(hint, cb) {
+    const { n, p } = this;
+    let z = hint;
+    for (let i = 0; i < n; i++) {
+      const d = i + 1 < n ? vsub(p[i + 1], p[i]) : vsub(p[i], p[i - 1]),
+        e = i > 0 && i + 1 < n ? vsub(p[i + 1], p[i - 1]) : d,
+        qn = qlookY(vnorm(e), z);
+      z = qrot(qn, [0, 0, 1]);
+      cb(i, qn, p[i]);
+    }
+  }
+}
