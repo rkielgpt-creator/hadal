@@ -1,0 +1,10 @@
+122 scripts
+.018737844 s: python3 tools/manifest.py
+[error] Failed to load resource: the server responded with a status of 404 (Not Found)
+=> boot 4986, render 4987
+time 5.5s
+13.628394415 s: node tools/shot.mjs dev.html?manual - 640x360 /tmp/director/prof.js
+[error] Failed to load resource: the server responded with a status of 404 (Not Found)
+=> boot 4412, render 4414
+time 4.7s
+5.156257810 s: node tools/shot.mjs dev.html?manual - 640x360 /tmp/director/prof.js
