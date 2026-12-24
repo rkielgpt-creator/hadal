@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hadal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04090b">
+<base href="v/43ebb5ce1c/">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../../icons/icon180.png">
+<link rel="icon" href="../../icons/icon192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hadal">
+<meta name="description" content="A drowned knight, the last lantern, and a sea that hangs overhead. A short action game that plays in your browser.">
+<meta property="og:title" content="Hadal"><meta property="og:description" content="The sea did not drain. It rose."><meta property="og:image" content="https://rkielgpt-creator.github.io/hadal/icons/icon1024.png">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="0" aria-label="Game view"></canvas></div>
+<div id="load" class="lay"><svg class="mark" viewBox="0 -150 860 372" role="img" aria-label="Hadal"><defs><linearGradient id="mk0g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset="1" stop-color="#fff" stop-opacity=".42"/></linearGradient><mask id="mk0"><rect x="-10" y="-150" width="880" height="122" fill="url(#mk0g)"/></mask></defs><g id="mk0l"><path d="M2.5,0Q17.5,5 17.5,36V164Q17.5,195 2.5,200Q30,193 57.5,200Q42.5,195 42.5,164V36Q42.5,5 57.5,0Q30,7 2.5,0ZM114.5,0Q129.5,5 129.5,36V164Q129.5,195 114.5,200Q142,193 169.5,200Q154.5,195 154.5,164V36Q154.5,5 169.5,0Q142,7 114.5,0ZM44,100Q72,99 86,89Q100,99 128,100Q100,101 86,111Q72,101 44,100Z"/><path d="M256,-16 L332,172Q338,194 354,200Q324,193 290,200Q308,192 302,174L248,34 L202,166Q194,192 218,200Q194,194 170,200Q184,192 193,168Z M252,118a10.500,10.500 0 1 0 .1,0Z M250.8,66h2.400v52h-2.400Z"/><path fill-rule="evenodd" d="M352,0Q372,4 372,36V164Q372,196 352,200H424C492,200 524,156 524,100S492,0 424,0Z M398,10H420C466,10 494,46 494,100S466,190 420,190H398Z M440,40Q462,100 440,160Q418,100 440,40Z"/><path d="M616,-16 L692,172Q698,194 714,200Q684,193 650,200Q668,192 662,174L608,34 L562,166Q554,192 578,200Q554,194 530,200Q544,192 553,168Z M612,118a10.500,10.500 0 1 0 .1,0Z M610.8,66h2.400v52h-2.400Z"/><path d="M720.5,0Q735.5,5 735.5,36V164Q735.5,195 720.5,200Q748,193 775.5,200Q760.5,195 760.5,164V36Q760.5,5 775.5,0Q748,7 720.5,0ZM756,200Q796,196 830,190Q846,178 852,146Q856,180 848,206Q800,199 748,200Z"/></g><g mask="url(#mk0)"><g transform="translate(0,-32) scale(1,-.62)" fill="#8fded8"><path d="M2.5,0Q17.5,5 17.5,36V164Q17.5,195 2.5,200Q30,193 57.5,200Q42.5,195 42.5,164V36Q42.5,5 57.5,0Q30,7 2.5,0ZM114.5,0Q129.5,5 129.5,36V164Q129.5,195 114.5,200Q142,193 169.5,200Q154.5,195 154.5,164V36Q154.5,5 169.5,0Q142,7 114.5,0ZM44,100Q72,99 86,89Q100,99 128,100Q100,101 86,111Q72,101 44,100Z"/><path d="M256,-16 L332,172Q338,194 354,200Q324,193 290,200Q308,192 302,174L248,34 L202,166Q194,192 218,200Q194,194 170,200Q184,192 193,168Z M252,118a10.500,10.500 0 1 0 .1,0Z M250.8,66h2.400v52h-2.400Z"/><path fill-rule="evenodd" d="M352,0Q372,4 372,36V164Q372,196 352,200H424C492,200 524,156 524,100S492,0 424,0Z M398,10H420C466,10 494,46 494,100S466,190 420,190H398Z M440,40Q462,100 440,160Q418,100 440,40Z"/><path d="M616,-16 L692,172Q698,194 714,200Q684,193 650,200Q668,192 662,174L608,34 L562,166Q554,192 578,200Q554,194 530,200Q544,192 553,168Z M612,118a10.500,10.500 0 1 0 .1,0Z M610.8,66h2.400v52h-2.400Z"/><path d="M720.5,0Q735.5,5 735.5,36V164Q735.5,195 720.5,200Q748,193 775.5,200Q760.5,195 760.5,164V36Q760.5,5 775.5,0Q748,7 720.5,0ZM756,200Q796,196 830,190Q846,178 852,146Q856,180 848,206Q800,199 748,200Z"/></g></g><path d="M-4,-25Q215,-29 430,-24T864,-25Q650,-22 430,-21T-4,-25Z" fill="#8fded8" opacity=".75"/></svg><p role="status">Lowering the line</p><i><b></b></i><noscript>This game needs JavaScript.</noscript></div>
+<script>addEventListener('error', e => { const p = document.querySelector('#load p'); if (p && !window.LOADED) p.textContent = 'The descent failed on this device. ' + (e.message || 'A file did not arrive.'); }, true);</script>
+<script defer src="js/core/math.js"></script>
+<script defer src="js/core/registry.js"></script>
+<script defer src="js/core/gl.js"></script>
+<script defer src="js/core/textures.js"></script>
+<script defer src="js/core/shaders.js"></script>
+<script defer src="js/core/render.js"></script>
+<script defer src="js/core/fx.js"></script>
+<script defer src="js/core/anim.js"></script>
+<script defer src="js/world/world.js"></script>
+<script defer src="js/actors/clips.js"></script>
+<script defer src="js/actors/herobody.js"></script>
+<script defer src="js/actors/player.js"></script>
+<script defer src="js/foes/foe.js"></script>
+<script defer src="js/foes/abbess.js"></script>
+<script defer src="js/foes/chorister.js"></script>
+<script defer src="js/foes/hermit.js"></script>
+<script defer src="js/game/game.js"></script>
+<script defer src="js/ui/letters.js"></script>
+<script defer src="js/ui/input.js"></script>
+<script defer src="js/ui/ui.js"></script>
+<script defer src="js/audio/audio.js"></script>
+<script defer src="js/sys/data.js"></script>
+<script defer src="js/sys/main.js"></script>
+<script>addEventListener('DOMContentLoaded', () => { if (!/[?&]manual/.test(location.search)) App.start(); else window.MANUAL = 1; });</script>
+<style>#keep{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;gap:14px;align-items:center;width:min(94vw,430px);padding:12px 8px 12px 16px;background:#0a1719f2;border:1px solid #f3ad5870;color:#e9e2d0;font:16px/1.35 var(--serif);box-shadow:0 8px 40px #000a}#keep svg{flex:none;width:26px;height:26px;fill:none;stroke:#8fded8;stroke-width:1.8}#keep button{flex:none;min-width:44px;min-height:44px;font-size:24px;color:#ddd6c4}</style>
+<script>
+// installable: offline copy, and a small note on iPhones about the Home Screen
+addEventListener('load', () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('../../sw.js', document.baseURI), { scope: new URL('../../', document.baseURI).pathname }).catch(() => { });
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => { }); } catch (e) { }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), alone = navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches; let seen = 0; try { seen = localStorage.getItem('hadal.keep'); } catch (e) { }
+  if (!ios || alone || seen) return; const d = document.createElement('div'); d.id = 'keep'; d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 15V3M8 6.500 12 2.500l4 4M6 10H4.500v11h15V10H18"/></svg><span>Keep it on your phone: tap <b>Share</b>, then <b>Add to Home Screen</b>. It gets its own icon and fills the screen.</span><button aria-label="Close">×</button>';
+  const gone = () => { d.remove(); try { localStorage.setItem('hadal.keep', 1); } catch (e) { } }; d.lastChild.onclick = gone; const t = setInterval(() => { if (window.App === undefined && typeof App === 'undefined') return; if (!App.ready) return; clearInterval(t); if (G.mode === 'title') { document.body.appendChild(d); document.querySelector('#go').addEventListener('click', () => d.remove()); } }, 500);
+});
+</script>
+</body>
+</html>
