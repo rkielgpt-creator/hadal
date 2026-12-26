@@ -18,6 +18,7 @@ World.chart = function (id = this.region) {
       box[3] = max(box[3], z + r);
     };
   for (const r of D.rooms) r.id = 'base.' + r.id;
+  D.seals = [];
   if (baked) D.bakedBounds = box.slice();
   for (const n of realm.nodes) {
     const base = n.kind === 'base';
@@ -27,7 +28,7 @@ World.chart = function (id = this.region) {
       const def = Rooms.defs[n.tpl], site = new Site(realm, n);
       D.rooms.push({
         id: n.id, kind: n.kind, name: def?.name || '', x: n.x, z: n.z, r: n.r,
-        seen: true, fathom: 1 + round(hypot(n.x, n.z) / 13),
+        seen: true, side: n.slot < 0, fathom: 1 + round(hypot(n.x, n.z) / 13),
         distance(x, z) {
           const dx = x - n.x, dz = z - n.z;
           return site.roomD(dx * site.cos - dz * site.sin, dx * site.sin + dz * site.cos);
@@ -38,9 +39,12 @@ World.chart = function (id = this.region) {
         for (const [list, kind] of [['signs', 'sign'], ['npcs', 'npc'], ['items', 'item']]) {
           site.c[list].forEach((p, i) => {
             if (kind === 'item' && n.flags?.['i' + i]) return;
-            D.marks.push({ kind, x: site.wx(p.x, p.z), z: site.wz(p.x, p.z) });
+            const name = kind === 'npc' && p.id === 'wick' ? 'Wick' : undefined;
+            D.marks.push({ kind, name, room: n.id, x: site.wx(p.x, p.z), z: site.wz(p.x, p.z) });
           });
         }
+        const mark = Logbook.mark(realm, n);
+        if (mark) D.marks.push({ ...mark, room: n.id });
       }
     }
     if (n.way) {
@@ -50,15 +54,18 @@ World.chart = function (id = this.region) {
     }
     for (const o of n.doors) {
       const next = realm.nodes[o.to], joined = next?.seen || next?.been;
+      if (this.shut(n)) D.seals.push(o);
       if (base && !joined && (D.bakedBounds[3] < 108 || this.shut(n))) continue;
       D.ways.push({ line: [[o.x, o.z], [o.ex, o.ez]], w: o.w });
       include(o.ex, o.ez, o.w);
       if (o.fork) D.rooms.push({ kind: 'way', x: o.ax, z: o.az, r: APRON - 0.5 });
-      if (!joined && !this.shut(n)) D.open.push({ x: o.ex, z: o.ez, yaw: o.yaw });
+      if (!joined && !this.shut(n)) D.open.push({
+        x: o.ex, z: o.ez, yaw: o.yaw, room: n.id, door: n.doors.indexOf(o), side: !o.main, fork: !!o.fork,
+      });
     }
   }
   for (const b of Object.values(G.lit)) {
-    if (b.region === id && b.p && b.node != null) D.marks.push({ kind: 'beacon', x: b.p[0], z: b.p[2] });
+    if (b.region === id && b.p && b.node != null) D.marks.push({ kind: 'beacon', name: b.name, room: b.node, x: b.p[0], z: b.p[2] });
   }
   const area = (box[2] - box[0] + 30) * (box[3] - box[1] + 30);
   D.cell = max(0.45, sqrt(area / 520000));

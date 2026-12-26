@@ -10,15 +10,7 @@ const Life = {
     // The authored point may be occupied by a prop, or beyond an irregular
     // shoreline. Test the actual generated collision field before placing life.
     const avoid = World.live.get(n.id).r.solids.slice();
-    const clear = (p, margin, yaw = 0) => {
-      for (let k = 0; k <= 180; ++k) {
-        const a = yaw + k * 2.399963, d = 0.58 * sqrt(k),
-          x = p[0] + sin(a) * d, z = p[2] + cos(a) * d;
-        if (World.walk(x, z) > -margin || avoid.some(s => hypot(s[0] - x, s[1] - z) < s[2] + margin)) continue;
-        return [x, World.height(x, z), z];
-      }
-      return p;
-    };
+    const clear = (p, margin, yaw) => this.clearSpot(p, avoid, margin, yaw);
     n.beacons.forEach((q, i) => {
       const key = id + '.b' + i, saved = G.lit[key];
       const p = saved?.p || clear(q.p, 1.1);
@@ -60,8 +52,11 @@ const Life = {
       out.push(() => l.remove());
     }
     n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
+    Logbook.place(n);
+    Ferry.place(n, out);
     n.signs.forEach((q, i) => {
-      const o = G.offer({ p: q.p, r: 1.9, text: 'Read', run: () => Bus.emit('read', { text: q.text, node: n, i, p: q.p }) });
+      const text = q.text === 'parish.pegs' ? 'Examine the low peg' : q.text === 'parish.whistle' ? 'Read the tag' : 'Read';
+      const o = G.offer({ p: q.p, r: 1.9, text, run: () => Bus.emit('read', { text: q.text, node: n, i, p: q.p }) });
       out.push(() => o.remove());
     });
     n.npcs.forEach(q => Bus.emit('npc', { id: q.id, p: q.p, yaw: q.yaw, node: n, out }));
@@ -71,19 +66,32 @@ const Life = {
       out.push(() => h.remove());
     });
   },
+  clearSpot(p, avoid, margin, yaw = 0) {
+    for (let k = 0; k <= 180; ++k) {
+      const a = yaw + k * 2.399963, d = 0.58 * sqrt(k),
+        x = p[0] + sin(a) * d, z = p[2] + cos(a) * d;
+      if (World.walk(x, z) > -margin || avoid.some(s => hypot(s[0] - x, s[1] - z) < s[2] + margin)) continue;
+      return [x, World.height(x, z), z];
+    }
+    return p;
+  },
   // something to pick up: a small light over it until it is taken
   lay(n, q, k, out) {
     if (n.flags[k]) return;
-    const t = { p: [q.p[0], q.p[1] + 0.35, q.p[2]], s: 0.09, cold: 0, still: 1, col: [1.5, 1.2, 0.7] },
+    const page = q.id.startsWith('page.'),
+      t = { p: vadd(q.p, [0, page ? 0.68 : 0.35, 0]), s: page ? 0.24 : 0.09, cold: page, still: !page, col: page ? [0.45, 1.3, 2.8] : [1.5, 1.2, 0.7] },
+      lamp = page && G.addLamp({ p: t.p, c: [0.25, 0.78, 1.9], r: 4.5 }),
       o = G.offer({
         p: q.p,
         r: 1.7,
-        text: 'Take it up',
+        text: page ? 'Take the folded page' : 'Take it up',
+        over: page ? 2 : 0,
         run: () => {
           if (n.flags[k]) return;
           n.flags[k] = 1;
           gone();
-          FX.embers(t.p, 16, 1.4);
+          if (page) FX.flash(t.p, 4, t.col, 0.65);
+          else FX.embers(t.p, 16, 1.4);
           if (q.id === 'nacre') Growth.earn(q.amount || 30);
           if (q.id === 'flask') {
             if (G.player.flask < G.player.maxFlask) {
@@ -91,11 +99,13 @@ const Life = {
               UI.note({ title: 'One more drink of light' });
             } else Growth.earn(35);
           }
-          Bus.emit('pickup', { item: q.id === 'sinker' ? '*' : q.id, amount: q.amount, node: n, p: q.p });
+          const item = q.id === 'sinker' ? '*' : q.id;
+          Bus.emit('pickup', { item, seed: item === '*' ? gmix(n.seed, gname(k)) : undefined, amount: q.amount, node: n, p: q.p });
         },
       }),
       gone = () => {
         o.remove();
+        if (lamp) lamp.remove();
         FX.flames = FX.flames.filter(f => f !== t);
       };
     FX.flames.push(t);

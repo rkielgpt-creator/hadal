@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hadal-updates-'));
@@ -66,7 +67,7 @@ const serviceWorker = {
   controller: { postMessage(data) { retire({ source: clients[0], data, waitUntil: p => { cleanup = p; } }); } },
 };
 const local = new Map();
-const localStorage = { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v), removeItem: k => local.delete(k) };
+const localStorage = { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) };
 
 const native = new Map(), saves = new Map();
 let state = '{}';
@@ -209,8 +210,21 @@ async function life(a, b, app) {
   assert.ok((await u.store.have(b.info.hash)).includes('zone.json'));
   const resumed = await phone(a, app);
   resumed.env.current = b;
-  resumed.env.G.mode = 'play';
+  // Pause before inspecting the partial download. The player should see
+  // progress immediately instead of a second request for permission.
+  const have = resumed.Update.store.have;
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
+  resumed.Update.store.have = async (hash, files) => {
+    if (files) await gate;
+    return have(hash, files);
+  };
   resumed.emit('DOMContentLoaded');
+  await wait(() => resumed.Update.state === 'coming');
+  assert.equal(resumed.layer.top.face.title, 'Installing');
+  resumed.layer.tap('Play meanwhile');
+  resumed.env.G.mode = 'play';
+  resume();
   await wait(() => resumed.Update.state === 'ready');
   const paths = resumed.requests.map(p => path.basename(p));
   assert.ok(paths.includes('hero.json') && paths.includes('map.json') && !paths.includes('zone.json'), paths.join(', '));
@@ -247,6 +261,121 @@ async function life(a, b, app) {
   console.log((app ? 'Native bridge' : 'Web worker') + ': consent, reconnect, damage, resume, delayed restart, save continuity and release selection passed.');
 }
 
+async function retries(a, b, app) {
+  local.clear();
+  caches.clear();
+  native.delete(b.info.hash);
+  state = '{}';
+  const m = await phone(a, app);
+  const { env, Update: u, emit, doc, layer, timers } = m;
+  env.current = b;
+  const fetch = env.fetch, put = u.store.put;
+  let issue = 'lost', attempts = 0;
+  env.fetch = async url => {
+    if (!url.endsWith('/zone.json')) return fetch(url);
+    attempts++;
+    if (issue === 'lost') throw Error('Wi-Fi is connected, but the server is unreachable');
+    if (issue === 'damaged') return new Response(new Uint8Array(b.files['zone.json'][0]));
+    return fetch(url);
+  };
+  u.store.put = async (...args) => {
+    if (issue === 'full' && args[1] === 'zone.json') throw Error('quota exceeded');
+    return put(...args);
+  };
+  emit('DOMContentLoaded');
+  await wait(() => u.state === 'asking');
+  layer.tap('Install now');
+  await wait(() => u.state === 'stuck');
+  const wake = () => app ? env.HOST._wake() : doc.dispatchEvent(new Event('visibilitychange'));
+  const tick = () => timers.at(-1)();
+  doc.hidden = true;
+  emit('online');
+  assert.equal(u.state, 'stuck', 'resumed in the background');
+  doc.hidden = false;
+  for (const start of [wake, tick, () => emit('online')]) {
+    const count = attempts;
+    start();
+    assert.equal(u.state, 'coming');
+    assert.equal(layer.top.face.title, 'Installing');
+    emit('online'); // a redundant signal must not start a second transfer
+    await wait(() => u.state === 'stuck');
+    assert.equal(attempts - count, 4, 'overlapping transfers');
+  }
+  for (issue of ['damaged', 'full']) {
+    layer.tap('Try again');
+    await wait(() => u.state === 'stuck');
+    assert.match(layer.top.face.say, issue === 'full' ? /room/ : /damaged/);
+    const count = attempts;
+    wake();
+    tick();
+    emit('online');
+    assert.equal(u.state, 'stuck', 'retried a non-network failure');
+    assert.equal(attempts, count);
+  }
+  const fresh = await phone(a, app);
+  fresh.env.current = b;
+  fresh.emit('DOMContentLoaded');
+  await wait(() => fresh.Update.state === 'stuck');
+  assert.equal(fresh.layer.top.face.title, 'It did not arrive');
+  fresh.layer.tap('Try again');
+  await wait(() => fresh.reloads() === 1);
+  assert.equal((await fresh.Update.store.state()).now.hash, b.info.hash);
+  assert.equal(local.get('hadal.retryByHand'), undefined);
+  console.log((app ? 'Native' : 'Web') + ': accepted downloads recover on wake, timer and reconnect. Damage and full storage wait for manual retry.');
+}
+
+async function docking(a) {
+  local.clear();
+  // Run the Home Screen script with a controlled dock iframe. The offline
+  // installer is independent of the transfer, so hold registration open.
+  async function open(jar, prepare = () => {}) {
+    const { env, doc, Save } = await phone(a);
+    Object.assign(env, {
+      Blob, DecompressionStream, TextDecoder, atob, location: { origin: new URL(root).origin },
+      Snd: {}, UI: { say() {} },
+    });
+    Object.assign(env.navigator, {
+      userAgent: 'iPhone', standalone: true,
+      serviceWorker: { register: () => new Promise(() => {}), ready: Promise.resolve(), controller: {} },
+    });
+    doc.head = { insertAdjacentHTML() {} };
+    doc.createElement = () => ({ contentWindow: {}, remove() {} });
+    doc.body = { appendChild(f) {
+      if (jar !== null) queueMicrotask(() => env.dispatchEvent(Object.assign(new Event('message'), {
+        source: f.contentWindow, origin: env.location.origin, data: { dock: jar },
+      })));
+    } };
+    await prepare(Save);
+    vm.runInContext(read('platform/web/shell.js').replace('if (alone) pick()', 'if (alone) window.testDock = pick()'), env);
+    await env.testDock;
+    return Save;
+  }
+  const { Save } = await phone(a);
+  const seal = run => Save.seal({ run, parts: {}, seq: 2 });
+  const pack = texts => {
+    const t = deflateRawSync(JSON.stringify(texts)).toString('base64url');
+    return 'hadaln=1.' + t.length + '; hadal0=' + t;
+  };
+  const jar = pack([seal('first'), seal('second')]);
+  for (const broken of [null, jar.slice(0, -2), pack([seal('first'), 'torn'])]) {
+    const bad = await open(broken);
+    assert.equal(local.get('hadal.docked'), undefined);
+    assert.ok(!bad.slots.some(Boolean), 'partial import of invalid packet');
+  }
+  const partial = await open(jar, async s => {
+    s.begin(0);
+    await s.leave();
+    const put = s.put;
+    s.put = (i, body) => body.run === 'second' ? Promise.resolve(false) : put(i, body);
+  });
+  assert.equal(partial.slots[1].run, 'first');
+  assert.equal(local.get('hadal.docked'), undefined, 'handoff marked complete after a failed write');
+  const done = await open(jar);
+  assert.deepEqual(Array.from(done.slots, s => s.run), [partial.slots[0].run, 'first', 'second']);
+  assert.equal(local.get('hadal.docked'), '1');
+  console.log('Home Screen handoff survives a timeout, damaged packet and interrupted write without replacing or duplicating descents.');
+}
+
 try {
   const a = release(1);
   run('platform/game.py', site, '--output', tmp + '/www');
@@ -272,6 +401,9 @@ try {
   }
   await life(a, b, false);
   await life(a, b, true);
+  await retries(a, b, false);
+  await retries(a, b, true);
+  await docking(a);
   fs.writeFileSync(b.dir + '/hero.json', 'broken');
   assert.throws(() => run('platform/game.py', site, '--output', tmp + '/www'), /file does not match release/);
   assert.equal(digest(fs.readFileSync(tmp + '/www/files.json')), a.info.list);

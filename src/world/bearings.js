@@ -4,9 +4,11 @@ Object.assign(World, {
     if (this.fork?.heads === heads) return;
     this.closeFork();
     const options = heads.map((c, index) => {
-      const a = c.way.a[2];
+      const a = c.way.a[2], road = Realm.line(c);
+      let metres = 0;
+      for (let i = 1; i < road.length; i++) metres += hypot(road[i][0] - road[i - 1][0], road[i][1] - road[i - 1][1]);
       return {
-        id: c.seed, index, region: this.region, kind: c.kind, tpl: c.tpl, rest: c.rest,
+        id: c.seed, index, metres: round(metres), rise: round(c.y - o.y), region: this.region, kind: c.kind, tpl: c.tpl, rest: c.rest,
         x: o.ax + 9 * sin(a), y: o.y, z: o.az + 9 * cos(a), angle: wrapA(a - o.yaw),
       };
     }).sort((a, b) => b.angle - a.angle); // facing +z, positive x is on the left

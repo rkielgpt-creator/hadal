@@ -1,40 +1,22 @@
 // ───────────────────────── how much of the sea overhead each point can see: a coarse box of air round the player ─────────────────────────
 // Cells sit on a fixed grid of the world, so moving the box never changes the value at a place.
 const AIRBOX = { w: 48, h: 14, d: 48, cell: 2, y0: -1 };
-// squares: walking squares {tx, tz, h}; posts: [x, z, r, top] of everything tall. ground(x, z) answers where no square does
-function* skyVolume(cx, cz, squares, posts, ground) {
+// Centres of the same half-metre samples already used for the water.
+function skyFloor(depth) {
+  const N = 128, top = new Float32Array(N * N);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) top[j * N + i] = depth[(j * 2 + 1) * N * 2 + i * 2 + 1];
+  return top;
+}
+// posts: [x, z, r, top] of everything tall
+function* skyVolume(cx, cz, top, posts) {
   const A = AIRBOX,
     N = 128, // the ground under and around, one height a metre
     x0 = Math.round(cx / 8) * 8 - (A.w * A.cell) / 2,
     z0 = Math.round(cz / 8) * 8 - (A.d * A.cell) / 2,
     gx = x0 - 16,
     gz = z0 - 16,
-    top = new Float32Array(N * N).fill(DEEP);
-  if (ground) {
-    for (let j = 0; j < N; j++) {
-      for (let i = 0; i < N; i++) {
-        const v = ground(gx + i + 0.5, gz + j + 0.5);
-        if (v === v) top[j * N + i] = v;
-      }
-      if (j % 16 === 15) yield;
-    }
-  }
-  for (const s of squares) {
-    const ox = s.tx * 16 - gx,
-      oz = s.tz * 16 - gz;
-    for (let j = 0; j < 16; j++) {
-      const z = oz + j;
-      if (z < 0 || z >= N) continue;
-      for (let i = 0; i < 16; i++) {
-        const x = ox + i;
-        if (x < 0 || x >= N) continue;
-        const v = s.h[(j * 2 + 1) * 33 + i * 2 + 1];
-        if (v === v) top[z * N + x] = v;
-      }
-    }
-  }
-  yield;
-  const solid = top.slice();
+    solid = top.slice();
   for (const p of posts) {
     const r = p[2],
       i0 = Math.floor(p[0] - r - gx),
@@ -65,9 +47,23 @@ function* skyVolume(cx, cz, squares, posts, ground) {
     for (let i = 0; i < A.w; i++) {
       const c = (k * A.cell + 16 + 1) * N + i * A.cell + 16 + 1,
         g = top[c];
-      for (let q = 0; q < DIR * S; q++) tops[q] = solid[c + oz[q] * N + ox[q]];
+      let highest = -Infinity, lastY, value;
+      for (let q = 0; q < DIR * S; q++) {
+        tops[q] = solid[c + oz[q] * N + ox[q]];
+        if (tops[q] > highest) highest = tops[q];
+      }
       for (let j = 0; j < A.h; j++) {
-        const y = max(A.y0 + (j + 0.5) * A.cell, g + 0.3);
+        const y = max(A.y0 + (j + 0.5) * A.cell, g + 0.3), o = i + A.w * (j + A.h * k);
+        // No ray can hit a blocker lower than the eye. Samples buried
+        // under the same floor all ask about the same height.
+        if (y >= highest) {
+          out[o] = 255;
+          continue;
+        }
+        if (y === lastY) {
+          out[o] = value;
+          continue;
+        }
         let v = 0;
         for (let a = 0; a < DIR; a++) {
           let t = 0;
@@ -77,7 +73,8 @@ function* skyVolume(cx, cz, squares, posts, ground) {
           }
           v += 1 / (1 + t * t);
         }
-        out[i + A.w * (j + A.h * k)] = clamp(Math.pow(v / DIR, 1.25) * 255, 0, 255);
+        lastY = y;
+        out[o] = value = clamp(Math.pow(v / DIR, 1.25) * 255, 0, 255);
       }
     }
     if (k % 3 === 2) yield;

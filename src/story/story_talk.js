@@ -45,7 +45,7 @@ Object.assign(Story, {
     if (n.offer) return this.offered(t, n);
     if (!n.ask) return n.go || 'end';
     const list = n.ask.filter(a => this.test(a.needs)),
-      a = list[max(0, await t.ask(list.map(a => a.t)))];
+      a = list[max(0, await t.ask(list.map(a => typeof a.t === 'function' ? a.t() : a.t)))];
     if (!a) return 'end';
     this.sets(a.set);
     if (a.cue) Bus.emit('cue', { id: a.cue });
@@ -127,10 +127,12 @@ Object.assign(Story, {
     async paged(t, said) {
       const S = Story,
         k = S.held()[0],
-        did = !!S.H['page.' + k];
-      S.set('page.back.' + k);
+        did = !!S.H['page.' + k],
+        text = Logbook.handOver(k);
+      if (!text) return 'hub';
       const n = S.held.back();
       await S.words(t, [`wick.pg.${said ? 'y' : 'n'}${did ? 'y' : 'n'}`, ...(n > 1 ? ['wick.pg.' + n] : [])]);
+      await t.say({ who: '', text }, 4.6);
       return 'hub';
     },
     async corrowBye(t) {
@@ -140,8 +142,8 @@ Object.assign(Story, {
     },
   },
   // pages of his log you have and have not given back
-  held: Object.assign(() => ['parish', 'kelp', 'vents'].filter(k => Story.F['page.' + k] && !Story.F['page.back.' + k]), {
-    back: () => ['parish', 'kelp', 'vents'].filter(k => Story.F['page.back.' + k]).length,
+  held: Object.assign(() => Logbook.leaves.map(l => l.key).filter(k => Story.F['page.' + k] && !Story.F['page.back.' + k]), {
+    back: () => Logbook.leaves.filter(l => Story.F['page.back.' + l.key]).length,
   }),
 
   // anything on paper, held up until it is put away
@@ -204,21 +206,30 @@ Object.assign(Story, {
   // a page of the log, found: read it, or fold it away. He will ask
   async page(id) {
     if (typeof Layer === 'undefined') return;
-    let yes = false;
-    this.busy++;
-    await new Promise(done =>
-      Layer.card({
-        title: 'A page in small square writing',
-        say: 'Folded twice. Somebody was careful with it.',
-        acts: [
-          { t: 'Read it', f: () => ((yes = true), done()) },
-          { t: 'Put it away', f: done },
-        ],
-        back: done,
-      }),
-    );
-    this.busy--;
-    if (yes) await this.read(id);
+    const leaf = Logbook.leaves.find(l => 'page.' + l.key === id),
+      was = App.paused;
+    const busy = this.busy++;
+    App.paused = true;
+    Input.let();
+    try {
+      const read = await new Promise(done =>
+        Layer.card({
+          title: 'A page in small square writing',
+          say: leaf ? leaf.name + '. Folded twice. Return it to Wick at any of his tables.' : 'Folded twice. Somebody was careful with it.',
+          acts: [
+            { t: 'Read it', f: () => done(true) },
+            { t: 'Put it away', f: () => done(false) },
+          ],
+          back: () => done(false),
+        }),
+      );
+      if (read) await this.read(id);
+    } finally {
+      this.busy = busy;
+      App.paused = was;
+      App.last = performance.now();
+    }
+    Save.soon('page');
   },
 
   // ───── scenes. A string is a line, a number a silence; { cue } goes out on the Bus; { wait: x } holds until Story.cue(x);
@@ -266,7 +277,7 @@ Object.assign(Story, {
   const S = Story,
     DO = {
       wick: () => (S.F['wick.met'] ? 'Sit down with Wick' : 'Knock'),
-      corrow: () => (S.F['corrow.at'] === G.region && !S.F['corrow.after'] ? null : 'Ring the bell'), // he does not answer yet
+      corrow: () => (Ferry.quiet() ? 'Check the empty basket' : 'Ring Corrow’s bell'),
     };
   Bus.on('read', ({ text, node, i }) => {
     const id = S.signAt(`${node.region || G.region}:${node.id}:${i}`, text || '*', node.region || G.region);
@@ -274,7 +285,24 @@ Object.assign(Story, {
   });
   Bus.on('npc', ({ id, p, out }) => {
     if (!DO[id]) return;
-    const o = G.offer({ p, r: 2.8, over: 1, text: DO[id], run: () => S.talk(id) });
+    // Another creature can wake up while the player is choosing a reply.
+    // Keep the usual scene protection until the last answer has closed.
+    const o = G.offer({
+      p, r: 2.8, over: 1, text: DO[id],
+      async run() {
+        if (id === 'corrow') {
+          if (Ferry.quiet()) return UI.note({ icon: 'ear', title: 'No answer', text: 'Ring his bell in another region.' });
+          Snd.play('bell', { p, r: 1.7, v: 0.45 });
+        }
+        const cut = G.cut;
+        G.cut = true;
+        try {
+          await S.talk(id);
+        } finally {
+          G.cut = cut;
+        }
+      },
+    });
     if (out) out.push(() => o.remove());
   });
   // the fixed level has places of its own

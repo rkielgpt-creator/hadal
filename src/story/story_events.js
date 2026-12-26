@@ -303,11 +303,11 @@ Object.assign(Story, {
         }),
     });
   },
-  got(item) {
+  got(item, seed) {
     const id = item && (item.id || item);
     if (!id) return;
     if (id === '*') {
-      this.relic();
+      this.relic(seed);
       return;
     }
     this.set(id);
@@ -317,11 +317,14 @@ Object.assign(Story, {
   },
 });
 // something precious, and the room did not say what: a sinker that belongs to this region, or if they are all found, nacre
-Story.relic = function () {
+Story.relic = function (seed) {
   if (typeof Growth === 'undefined' || typeof Sinkers === 'undefined') return;
-  const free = Sinkers.where(s => !Growth.own.includes(s.id) && (s.where === G.region || s.where === 'any')),
+  // The same unopened cache, with the same inventory, gives the same
+  // sinker even if the game was quit or its particles used extra randomness.
+  const free = Sinkers.where(s => !s.found && !Growth.own.includes(s.id) && (s.where === G.region || s.where === 'any')),
     here = free.filter(s => s.where === G.region),
-    s = (here.length ? here : free)[floor(random() * (here.length || free.length))];
+    pool = here.length ? here : free,
+    s = seed === undefined ? pool[floor(random() * pool.length)] : new Chance(seed).pick(pool);
   if (s) Growth.give(s.id);
   else Growth.earn(90);
 };
@@ -367,7 +370,7 @@ Story.fresh();
   on('rest', () => random() < 0.7 && S.moment('rest', { wait: 2 }));
   on('death', S.died);
   on('respawn', () => S.moment('again', { wait: 1.5, ttl: 6 }));
-  on('pickup', d => S.got(d.item));
+  on('pickup', d => S.got(d.item, d.seed));
   on('teach', d => S.moment('teach:' + d.what, { ttl: 5 })); // the screens show a prompt; she says it as well, once
   on('nacre', () => S.moment('teach:nacre', { wait: 2.5, ttl: 20 }));
   on('growth', d => S.moment('growth:' + d.stat, { wait: 1 }));

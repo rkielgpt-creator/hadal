@@ -367,6 +367,7 @@ const Update = (() => {
   const title = () => typeof App !== 'undefined' && App.ready && G.mode === 'title';
   let card = null,
     stop = null, // stops what is coming
+    failure = null,
     no = false, // "Not now" holds until the next launch
     hidden = 0;
   const to = state => {
@@ -416,8 +417,17 @@ const Update = (() => {
     if (card) card.close();
     to('asking');
     card = UI.updateCard({ version: v.version, memo: v.memo, size: v.need, onYes: install, onNo: later });
-    // said yes before and was cut off: go on without asking twice
-    if (store && recall('agreed') === v.hash) install();
+    // Recover an interrupted transfer. A full device or damaged file needs
+    // an explicit retry, even if the app was closed while showing the error.
+    if (store && recall('agreed') === v.hash) {
+      const [hash, why] = (recall('retryByHand') || '').split(':');
+      if (hash === v.hash && Object.hasOwn(WHY, why) && why !== 'lost') {
+        failure = why;
+        Object.assign(U, { got: 0, total: v.need || 0 });
+        to('stuck');
+        card.fail(WHY[why]());
+      } else install();
+    }
     return 'found';
   }
   // "Check for updates". Answers 'found', 'none', 'offline' or 'cannot'
@@ -435,7 +445,15 @@ const Update = (() => {
   async function check(byHand = true) {
     if (kind === 'none') return 'cannot';
     if (byHand && U.state === 'ready' && store && card) card.ready(go);
-    if (!byHand && (no || document.hidden || U.state !== 'quiet')) return 'none';
+    if (!byHand && (no || document.hidden)) return 'none';
+    // Waking from suspension may be the only indication that the connection
+    // returned. Only retry the exact release the player already accepted.
+    if (!byHand && U.state === 'stuck' && failure === 'lost' && navigator.onLine !== false &&
+        store && recall('agreed') === U.next?.hash) {
+      install();
+      return 'found';
+    }
+    if (!byHand && U.state !== 'quiet') return 'none';
     if (checking) {
       const result = await checking;
       if (!byHand || !no) return result;
@@ -452,6 +470,7 @@ const Update = (() => {
     no = true;
     if (stop) stop.abort();
     remember('agreed', null);
+    remember('retryByHand', null);
     to('quiet');
   }
   async function install() {
@@ -467,7 +486,9 @@ const Update = (() => {
       card.progress(total ? got / total : 1);
     };
     Object.assign(U, { got: 0, total: v.need || 0 });
+    failure = null;
     to('coming');
+    card.progress(0); // copying unchanged files can take time before the first download
     try {
       if (v.shell > shell) throw trouble('app');
       if (!store) {
@@ -479,6 +500,7 @@ const Update = (() => {
         return Layer.whenQuiet(gift);
       }
       remember('agreed', v.hash);
+      remember('retryByHand', null);
       await bring(v, tell, ac.signal, title() ? 4 : 2);
       await aside(v);
       await use(v);
@@ -491,8 +513,10 @@ const Update = (() => {
     } catch (e) {
       if (e.why === 'stopped') return;
       console.warn('[update]', e.why || '', e.from || e);
+      failure = e.why || 'shelf';
+      if (store && failure !== 'lost' && recall('agreed') === v.hash) remember('retryByHand', v.hash + ':' + failure);
       to('stuck');
-      card.fail((WHY[e.why] || WHY.shelf)());
+      card.fail((WHY[failure] || WHY.shelf)());
     }
   }
   // a second copy of every descent, taken before anything newer may touch them
@@ -573,10 +597,7 @@ const Update = (() => {
       check(false);
     });
     if (kind === 'app') addEventListener('hadal:active', () => check(false));
-    addEventListener('online', () => {
-      if (U.state === 'stuck' && recall('agreed') === U.next?.hash) install();
-      else check(false);
-    });
+    addEventListener('online', () => check(false));
     setInterval(() => { if (title() && navigator.onLine !== false) check(false); }, 15 * 60e3);
     await check(false);
   }

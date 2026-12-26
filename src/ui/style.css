@@ -408,3 +408,34 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .seedbox small{display:block;color:#aebbb5;font-size:.95rem;line-height:1.28;max-width:31em}
 .seedbox input{width:8em;min-height:44px;max-width:42%;padding:.5em;font:normal max(16px,1rem) Georgia,serif;color:var(--light);background:#0a171973;border:1px solid #ddd6c455;text-align:center;user-select:text;-webkit-user-select:text}
 .seedbox input:focus{outline:1px solid var(--light)}
+
+/* Wick's chart and the brass needle */
+.charted .setcourse{position:absolute;left:50%;top:max(.65rem,var(--it));transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;max-width:84%;background:#052027ee;color:#ffdc98;box-shadow:0 2px 8px #08191d55;border:1px solid #c5a57999;min-height:44px;padding:.4rem .9rem;font-size:1.04rem}
+.setcourse svg{flex:none;width:1.1rem;height:1.1rem;color:var(--pale)}
+.setcourse span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.charted .tools .sq{min-width:clamp(3.2rem,14vw,5.5rem);min-height:max(44px,3.3rem)}
+.port .charted>footer{gap:.1rem}
+.port .charted .tools{flex:1;justify-content:space-evenly}
+.port .charted .back{padding:0 .35rem 0 0;gap:.25rem;font-size:1rem}
+.port .charted .tools .sq{font-size:.89rem}
+.gazette h3{font:italic 1.08rem/1.4 var(--serif);color:var(--sea);padding:.8rem 0 .3rem}
+.gazette h3:first-child{padding-top:0}
+.gazette .main button{width:100%;min-height:3.7rem;padding:.55rem .4rem;display:flex;align-items:center;gap:.85rem;text-align:left;color:var(--pale);border-top:1px solid #cfdee32e;font-size:1.12rem}
+.gazette .main button:not(:disabled):hover{background:#8cd1c818}
+.gazette .main button:disabled{opacity:.62}
+.gazette .main svg{width:1.4rem;height:1.4rem;flex:none;color:var(--light)}
+.gazette small{display:block;font-size:.92rem;color:#b6c4bd;font-style:italic}
+.gazette em{margin-left:auto;white-space:nowrap;color:var(--hot);font-size:1rem}
+#needle{position:absolute;left:50%;transform:translateX(-50%);top:max(12px,calc(var(--it) + 6px));color:#ffe1ac;display:grid;justify-items:center;gap:1px;font-size:.88rem;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000,0 0 6px #020d10}
+#needle svg{width:2.35rem;height:2.35rem;filter:drop-shadow(0 1px 3px #0009)}
+#needle circle{fill:#001519bc;stroke:#e1cb98;stroke-width:1.2}
+#needle path{fill:#ffca78;stroke:#ffedc9;stroke-width:1.25}
+.port #needle{left:auto;right:calc(var(--ir) + 66px);top:max(10px,calc(var(--it) + 3px));transform:none;text-align:center;min-width:48px}
+.port #hud:has(#needle:not([hidden])) #me{width:min(57%,calc(100% - 158px))}
+.port .charted .tools .sq{min-width:44px}
+.port.small .charted .back{padding-right:0}
+.port.small .charted .tools .sq{font-size:min(.9rem,15px)}
+.fork span{overflow-wrap:anywhere;background:radial-gradient(ellipse at center,#04101583 12%,transparent 74%)}
+.port .fork span{font-size:.95rem;padding:.1rem .25rem}
+/* Keep the short save receipt clear of the needle and the two upper buttons. */
+.touch.port #kept{top:auto;bottom:max(8px,var(--ib));right:auto;left:50%;transform:translateX(-50%);font-size:.9rem;min-width:max-content}

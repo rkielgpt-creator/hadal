@@ -14,7 +14,7 @@ UI.bearings = function (f) {
     say: 'Your lantern will hold one path in place.',
     cls: 'bearings',
     acts: f.options.map((q, k) => ({
-      t: `<b>${bearings[k]}</b> ${esc(Story.heading(q))}<small>${hints[q.kind] || 'Passage'}${q.rest ? ' · Beacon' : ''}</small>`,
+      t: `<b>${bearings[k]}</b> ${esc(Story.heading(q))}<small>${hints[q.kind] || 'Passage'}${q.rest ? ' · Beacon' : ''} · ${q.metres} m${abs(q.rise) > 1 ? (q.rise > 0 ? ' uphill' : ' downhill') : ''}</small>`,
       f: () => {
         leave();
         World.takeBearing(f, q.index);

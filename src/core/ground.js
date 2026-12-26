@@ -76,6 +76,15 @@ Object.assign(R, {
     else if (t.b.cap > 1) t.b.sh = 1; // its shadows follow once enough of it stands
     return t;
   },
+  // A roll, sprint or beacon jump can otherwise arrive before the reveal
+  // wave. Keep its noisy edge beyond the player's feet, even on frame one.
+  revealFloor(p) {
+    for (const t of this.tiles.values()) {
+      const b = t.b;
+      if (t.floor && b && !b.out && b.cap > 1)
+        b.r = max(b.r, hypot(p[0] - b.x, p[2] - b.z) + max(0, p[1]) * 0.35 + b.band + 5);
+    }
+  },
   // has the ground at this point set? 0 still silt, 1 yes. Flames and lights that stand on new ground wait for this
   stood(p) {
     let k = 1;
@@ -119,11 +128,11 @@ Object.assign(R, {
   // Release it before the region's packs go, along with any pending blends.
   resetGround() {
     for (const key of this.tiles.keys()) this.cutTile(key);
-    if (this.hgt2) this.hgt2.free();
-    if (this.vis2) this.vis2.free();
-    this.hgt2 = this.vis2 = null;
+    for (const t of [this.hgt2, this.vis2, this.spareHgt, this.spareVis]) if (t) t.free();
+    this.hgt2 = this.vis2 = this.spareHgt = this.spareVis = null;
     this.hgtK = this.visK = 0;
     this.banks?.clear();
+    this._groups?.clear();
     this.nearBanks = [];
     this.front = this.seaAt = null;
     this.frontK = this._rf = this.glowNext = 0;
@@ -215,16 +224,36 @@ Object.assign(R, {
     }
   },
   // ───── two windows that fade: how much sea light reaches each point, and the height of the ground for the water
+  // Ping-pong the two texture allocations used for each moving window.
+  // Never overwrite the sample that the outgoing half of a fade still reads.
+  windowTexture(o, old) {
+    const { w, h, d, data } = o;
+    if (old?.stream && old.w === w && old.h === h && old.d === d) {
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(old.target, old.t);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      if (d) gl.texSubImage3D(old.target, 0, 0, 0, 0, w, h, d, gl.RED, gl.UNSIGNED_BYTE, data);
+      else gl.texSubImage2D(old.target, 0, 0, 0, w, h, gl.RED, gl.FLOAT, data);
+      return old;
+    }
+    if (old) old.free();
+    const t = d
+      ? texture({ w, h, d, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data })
+      : texture({ w, h, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data });
+    t.stream = true;
+    t.d = d;
+    return t;
+  },
   setSky(o) {
-    const t = texture({ w: o.w, h: o.h, d: o.d, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: o.data });
     if (this.vis2) this.endSky();
-    if (!this.skySet || o.now) {
-      this.vis.free();
+    const now = !this.skySet || o.now, t = this.windowTexture(o, now ? this.vis : this.spareVis);
+    if (now) {
       this.vis = t;
       this.vLo = o.lo;
       this.vSz = o.size;
       this.skySet = 1;
     } else {
+      this.spareVis = null;
       this.vis2 = t;
       this.vLo2 = o.lo;
       this.vSz2 = o.size;
@@ -232,7 +261,8 @@ Object.assign(R, {
     }
   },
   endSky() {
-    this.vis.free();
+    if (this.vis.stream) this.spareVis = this.vis;
+    else this.vis.free();
     this.vis = this.vis2;
     this.vLo = this.vLo2;
     this.vSz = this.vSz2;
@@ -240,22 +270,23 @@ Object.assign(R, {
     this.visK = 0;
   },
   setGround(o) {
-    const t = texture({ w: o.w, h: o.h, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: o.data }),
-      r = [o.x0, o.z0, o.sx, o.sz];
     if (this.hgt2) this.endGround();
-    if (!this.hgtSet || o.now) {
-      this.hgt.free();
+    const now = !this.hgtSet || o.now, t = this.windowTexture(o, now ? this.hgt : this.spareHgt),
+      r = [o.x0, o.z0, o.sx, o.sz];
+    if (now) {
       this.hgt = t;
       this.hr = r;
       this.hgtSet = 1;
     } else {
+      this.spareHgt = null;
       this.hgt2 = t;
       this.hr2 = r;
       this.hgtK = 0.001;
     }
   },
   endGround() {
-    this.hgt.free();
+    if (this.hgt.stream) this.spareHgt = this.hgt;
+    else this.hgt.free();
     this.hgt = this.hgt2;
     this.hr = this.hr2;
     this.hgt2 = null;

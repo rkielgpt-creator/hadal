@@ -1,11 +1,4 @@
 // ───────────────────────── the other end: listens in the worker, builds, and hands everything over without copying ─────────────────────────
-// the land of a region's hand-made part, as a plain question; null without one
-function baseGround(realm) {
-  const n = realm.nodes[0];
-  if (!n || n.kind !== 'base' || !realm.baseField) return null;
-  const s = realm.baseSite || (realm.baseSite = new BaseSite(realm, n));
-  return (x, z) => (lockAt(n, hullD(n.hull, x, z), x, z) >= 1 ? s.base(x, z) : NaN);
-}
 function genServe(port) {
   const realms = new Map(),
     // random numbers from the browser would make a different world every time
@@ -39,7 +32,7 @@ function genServe(port) {
         }
         port.postMessage({ n: m.n, r }, move);
       } else if (m.op === 'air') {
-        const r = runAll(skyVolume(m.cx, m.cz, m.squares, m.posts, baseGround(realms.get(m.key))));
+        const r = runAll(skyVolume(m.cx, m.cz, m.top, m.posts));
         port.postMessage({ n: m.n, r }, [r.data.buffer]);
       }
     } catch (err) {

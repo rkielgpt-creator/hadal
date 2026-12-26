@@ -29,6 +29,7 @@ Object.assign(UI, {
         best = f;
       }
     }
+    const shown = [];
     for (const f of this.forks) {
       const v = m4pt(R.cam.VP, [f.o.x, (f.o.y || 0) + 2.6, f.o.z]),
         vis = on && v[3] > 0 && abs(v[0]) < 1.25,
@@ -39,9 +40,23 @@ Object.assign(UI, {
       const x = clamp((v[0] * 0.5 + 0.5) * Stage.w, 70, Stage.w - 70),
         y = clamp((0.5 - v[1] * 0.5) * Stage.h, Stage.h * (Stage.w > Stage.h ? 0.34 : 0.3), Stage.h * 0.52);
       f.e.style.opacity = f.k.toFixed(2);
-      if (vis) f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      if (vis) shown.push({ f, x, y });
       f.e.classList.toggle('near', f === best);
     }
+    // Keep the threads at the projected positions. Slide the captions along
+    // the horizon in screen order, including when looking back at the fork.
+    if (!shown.length) return;
+    shown.sort((a, b) => a.x - b.x);
+    const column = min(184, (Stage.w - 16) / shown.length);
+    let left = 8;
+    shown.forEach(({ f, x, y }, i) => {
+      const centre = clamp(x, left + column / 2, Stage.w - 8 - column * (shown.length - i - 0.5));
+      left = centre + column / 2;
+      f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      const span = f.e.lastElementChild;
+      span.style.maxWidth = column + 'px';
+      span.style.left = (centre - x).toFixed(1) + 'px';
+    });
   },
   // ───── the way there, if it takes longer than a breath
   between(dt) {

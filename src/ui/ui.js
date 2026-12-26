@@ -65,7 +65,7 @@ const UI = {
 <div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
         .map(a => `<button data-a="${a}" class="${a}" aria-label="${this.NAME[a]}">${ico(a)}</button>`)
         .join('')}</div>
-<div id="hud" class="lay off"><div id="me"><div class="gauge" id="hp" role="meter" aria-label="Breath"><span><u></u><b></b></span></div><div id="st"><b></b><i></i></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div></div><div id="boss" class="off"><div></div><div class="gauge cold"><span><u></u><b></b></span></div><em></em></div>${'<div class="foe gauge off"><span><u></u><b></b></span></div>'.repeat(3)}</div>
+<div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div class="gauge" id="hp" role="meter" aria-label="Breath"><span><u></u><b></b></span></div><div id="st"><b></b><i></i></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div></div><div id="boss" class="off"><div></div><div class="gauge cold"><span><u></u><b></b></span></div><em></em></div>${'<div class="foe gauge off"><span><u></u><b></b></span></div>'.repeat(3)}</div>
 <div class="cb t"></div><div class="cb b"></div>
 <div class="lay" id="forks"></div><div class="lay" id="msgs"><button id="use" class="off"></button><div id="place" class="off"></div><div id="name" class="off"></div><div id="ban" class="off"></div><div id="big" class="off"></div><div id="kept" class="off">Written down</div></div>
 <button id="skip" class="off">Skip</button><button id="cz" class="off" aria-label="Chart">${ico('chart')}</button><button id="pz" class="off" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
@@ -486,7 +486,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     if (Save.live >= 0 && G.mode === 'play') Save.secs += raw;
     this.speak(raw);
     Plates.watch(raw);
-    if (G.region === 'shoal' && G.mode === 'play' && G.player.pos[2] > (Chart.far || 0)) Chart.far = G.player.pos[2];
+    if (G.region === 'shoal' && G.mode === 'play' && !Shoal.beyond && G.player.pos[2] <= 114 && G.player.pos[2] > (Chart.far || 0)) Chart.far = G.player.pos[2];
     const p = G.player,
       E = this.el,
       s = (e, v) => {
@@ -528,6 +528,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     }
     this.foeBars(s);
     this.drift(raw);
+    this.needle(raw);
     this.between(raw);
     const sk = !!(G.cine && G.cine.skip && G.cine.t > 0.8);
     if (sk !== this._sk) this.vis('skip', (this._sk = sk));

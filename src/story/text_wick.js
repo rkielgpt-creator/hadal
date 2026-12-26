@@ -211,17 +211,20 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 9 }, [
 Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house log', fixed: 1 }, [
   {
     id: 'page.parish',
+    title: 'Winch-house log, the cat',
     where: 'parish',
     text: 'Wind light. K.S. down at nine, up at four, forty fathom, all well. New mark at fifty, a teaspoon. There are now five.\nKettle (cat) has been sick in the tallow. I.M. says it was not the cat. The clerk observes that there were only three of us in the room.',
   },
   {
     id: 'page.kelp',
+    title: 'Winch-house log, the tune',
     where: 'kelp',
     text: 'Wind fresh. K.S. down at eight. In a stiff breeze the line hums. It is a short tune, always the same, and comes out nicely at the end.\nI.M. wishes it recorded that the humming is the rope. The clerk had not supposed otherwise. I.M. does not hum.',
   },
   {
     id: 'page.vents',
-    where: 'vents',
+    title: 'Winch-house log, the rule',
+    where: 'shoal',
     text: 'Weighed K.S. by the rule. Going down, sixteen stone four, with coat. Coming up, the same, less breakfast. Coat alone, five stone two.\nThe rule: if what comes up is not the weight that went down, the tender is to cut, and no blame.\nK.S. asked who thought of that. I.M. said, somebody who never had to.',
   },
   {
@@ -349,7 +352,11 @@ Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house log', fixed: 
       id: 'hub',
       ask: [
         { t: 'Hold up your lamp', needs: 'region:unsounded wick.best !wick.lit', go: 'gate1' },
-        { t: 'Put the page on the table', needs: 'page.held', go: 'page' },
+        {
+          t: () => 'Give him the ' + Logbook.leaves.find(l => l.key === Story.held()[0]).short + ' page',
+          needs: 'page.held',
+          go: 'page',
+        },
         { t: 'Turn your collar to him', needs: 'wick.told !collar', go: 'collar' },
         { t: 'Tap the chart', needs: '!cut !wick.chart1', set: { 'wick.chart1': 1 }, say: ['wick.t.chart1'], go: 'hub' },
         { t: 'Tap the chart', needs: '!cut wick.chart1 wick.two !wick.chart2', set: { 'wick.chart2': 1 }, say: ['wick.t.chart2'], go: 'hub' },

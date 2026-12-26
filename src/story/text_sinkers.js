@@ -102,11 +102,28 @@ if (typeof Sinkers !== 'undefined') {
     where: 'ossuary',
     mods: { roll: 1.2, iframe: 0.05, poise: 0.85 },
   });
+  add('dividers', {
+    name: 'Brass Dividers',
+    text: 'One foot stays at home. The other goes as far as it can.',
+    rule: 'Your cast reaches a fifth further. Turn a blow with the lantern to recover a tenth of your life.',
+    where: 'wick',
+    found: 1,
+    bound: 1,
+    mods: { cast: 1.2 },
+    on: {
+      parry(d, p) {
+        if (p.hp >= p.maxHp) return;
+        p.hp = min(p.maxHp, p.hp + round(p.maxHp / 10));
+        UI.healPulse();
+      },
+    },
+  });
   add('ticket', {
     name: 'Ticket, Child, One Way',
     text: 'He never clipped it.',
     rule: 'Foes leave more nacre.',
     where: 'corrow',
+    bound: 1,
     found: 1, // never for sale: he gives it, once he has looked
     mods: { nacre: 1.2 },
   });

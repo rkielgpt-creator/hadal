@@ -1,4 +1,964 @@
-{% raw %}0.26], sw: [4, -4] }],
+{% raw %} },
+    use: { near: 0.4, far: 2.8, arc: 0.4, w: 0.7, cost: 30, cool: 9, tags: ['patient', 'punish'] },
+  });
+  H('hook', 'H2', { peak: 0.17, slow: 2.3, hold: 0.3, dmg: 30, kind: 'heavy', heavy: 1, reach: 1.1, next: { drop: 0.6 } });
+  H('round', 'H3', {
+    peak: 0.2,
+    slow: 2.6,
+    hold: 0.15,
+    dmg: [20, 28],
+    kind: ['light', 'heavy'],
+    heavy: 1,
+    armour: true,
+    whirl: HC.H3 && HC.H3.spin,
+    reach: 1.0,
+    use: { near: 0, far: 2.2, arc: 1.6, w: 0.5, cost: 30, cool: 10, tags: ['answer', 'behind'] },
+  });
+  H('rip', 'U1', { peak: 0.14, slow: 2.2, hold: 0.1, dmg: 24, reach: 1.1, next: { falls: 1 } });
+  H('falls', 'D2', { peak: 0.13, slow: 2.1, hold: 0.2, dmg: 22, reach: 1.1, next: { lunge: 0.8 } });
+  H('low', 'RO', { peak: 0.1, slow: 2, hold: 0, dmg: 18, reach: 1.1, next: { cross: 0.8 } });
+  H('spring', 'BA', { peak: 0.12, slow: 2.1, hold: 0.2, dmg: 25, kind: 'heavy', reach: 1.5, most: 1.5 });
+  H('leap', 'RH', {
+    peak: 0.13,
+    slow: 1.7,
+    hold: 0.1,
+    dmg: 40,
+    kind: 'slam',
+    heavy: 1,
+    armour: true,
+    reach: 1.1,
+    most: 1.35,
+    use: { near: 3, far: 5.4, arc: 0.35, w: 0.7, cost: 34, cool: 12, tags: ['chase', 'opener'] },
+  });
+  H('reap', 'L3w', {
+    peak: 0.2,
+    slow: 2.2,
+    hold: 0.2,
+    dmg: 24,
+    reach: 1.0,
+    use: { near: 0, far: 2.2, arc: 1.2, w: 0.6, cost: 22, cool: 7, tags: ['answer'] },
+  });
+  // ───── the anchor brought along the floor behind him, and up. You hear it before you see it
+  K(
+    'drag',
+    2.2,
+    [
+      [0, all],
+      [
+        0.24,
+        {
+          rh: [-0.46, -0.44, -0.12],
+          sw: [-158, -17],
+          ch: [18, -42, 5],
+          hipR: [10, -28, 2],
+          hip: [0, -0.17, -0.02],
+          hd: [-10, 58, 0],
+          lh: [0.24, 0.02, 0.44],
+        },
+      ],
+      [
+        0.6,
+        {
+          rh: [-0.45, -0.45, -0.16],
+          sw: [-164, -17],
+          ch: [21, -36, 7],
+          hipR: [12, -22, 3],
+          hip: [0, -0.15, 0.03],
+          hd: [-12, 50, 0],
+          lh: [0.28, -0.04, 0.4],
+        },
+      ],
+      [
+        0.92,
+        {
+          rh: [-0.48, -0.45, -0.18],
+          sw: [-160, -18],
+          ch: [22, -52, 6],
+          hipR: [12, -38, 3],
+          hip: [-0.02, -0.22, -0.02],
+          hd: [-12, 72, 0],
+          lh: [0.18, 0.02, 0.52],
+        },
+      ],
+      [
+        1.02,
+        {
+          rh: [-0.38, -0.36, 0.34],
+          sw: [-60, -17],
+          ch: [24, -12, 2],
+          hipR: [15, 0, 0],
+          hip: [0, -0.25, 0.11],
+          rf: [-0.14, 0.08, 0.12],
+          rfR: [-10, -6],
+          lh: [0.4, -0.04, 0.2],
+          hd: [-10, 12, 0],
+        },
+      ],
+      [
+        1.08,
+        {
+          rh: [-0.02, -0.14, 0.62],
+          sw: [2, 4],
+          ch: [15, 20, -1],
+          hipR: [11, 22, -1],
+          hip: [0.01, -0.2, 0.18],
+          rf: [-0.14, 0, 0.42],
+          rfR: [-4, 0],
+          lf: [0.16, 0, -0.26],
+          lfR: [16, 24],
+          lh: [0.47, -0.08, -0.12],
+          hd: [-7, -14, 0],
+        },
+      ],
+      [
+        1.16,
+        {
+          rh: [0.33, 0.16, 0.42],
+          sw: [70, 32],
+          ch: [4, 46, -5],
+          hipR: [6, 36, -2],
+          hip: [0.02, -0.14, 0.2],
+          hd: [-4, -36, 0],
+          lf: [0.17, 0, -0.42],
+          lfR: [22, 42],
+          lh: [0.5, -0.1, -0.24],
+        },
+      ],
+      [1.28, { rh: [0.4, 0.34, 0.1], sw: [130, 50], ch: [-3, 62, -7], hipR: [2, 42, -2], hip: [0.03, -0.1, 0.17], hd: [-2, -50, 0] }],
+      [
+        1.55,
+        { rh: [0.37, 0.26, 0.1], sw: [128, 40], ch: [2, 54, -6], hipR: [4, 36, -2], hip: [0.02, -0.11, 0.12], hd: [-2, -44, 0], rf: [-0.14, 0, 0.4] },
+      ],
+      [2.2, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.24, 0.05],
+        [0.92, 1.9],
+        [1.16, 2.8],
+        [1.32, 2.95],
+      ],
+      reach: 1.2,
+      least: 0.2,
+      peak: 0.92,
+      release: 0.98,
+      hold: 0.12,
+      hit: [[1.02, 1.2]],
+      dmg: 30,
+      kind: 'heavy',
+      heavy: 1,
+      scrape: [0.2, 1.04],
+      next: { falls: 0.7, drop: 0.3 },
+      link: 1.3,
+      use: { near: 2.0, far: 5.6, arc: 0.6, w: 1, cost: 26, cool: 8, tags: ['chase', 'opener'] },
+    },
+  );
+  // you are behind him. He looks at you over his shoulder first
+  K(
+    'turn',
+    1.75,
+    [
+      [0, all],
+      [
+        0.3,
+        {
+          rh: [0.32, -0.16, 0.08],
+          sw: [148, -8],
+          ch: [12, 56, -6],
+          hipR: [6, 34, -2],
+          hip: [0.03, -0.14, 0.02],
+          hd: [0, 20, 0],
+          lh: [0.44, -0.08, -0.14],
+        },
+      ],
+      [
+        0.64,
+        {
+          rh: [0.33, -0.14, 0.04],
+          sw: [158, -4],
+          ch: [14, 64, -8],
+          hipR: [8, 40, -3],
+          hip: [0.04, -0.19, 0.0],
+          hd: [0, 4, 0],
+          lh: [0.42, -0.04, -0.2],
+        },
+      ],
+      [0.74, { rh: [0.1, -0.1, 0.52], sw: [40, -2], ch: [12, 10, 2], hipR: [8, 6, 0], hip: [0, -0.2, 0.08], hd: [-2, 0, 0], lf: [0.16, 0.05, 0.1] }],
+      [
+        0.82,
+        {
+          rh: [-0.34, -0.05, 0.42],
+          sw: [-62, 1],
+          ch: [10, -26, 5],
+          hipR: [6, -20, 2],
+          hip: [-0.02, -0.19, 0.12],
+          hd: [-2, 26, 0],
+          lf: [0.15, 0, 0.34],
+          rf: [-0.17, 0, -0.14],
+          lh: [0.4, -0.04, 0.2],
+        },
+      ],
+      [
+        0.93,
+        {
+          rh: [-0.53, -0.02, 0.04],
+          sw: [-138, 9],
+          ch: [8, -54, 8],
+          hipR: [5, -40, 3],
+          hip: [-0.04, -0.16, 0.1],
+          hd: [-2, 58, 0],
+          lh: [0.26, 0.02, 0.4],
+          rfR: [-40, 18],
+        },
+      ],
+      [1.2, { rh: [-0.49, -0.08, 0.04], sw: [-130, 2], ch: [8, -44, 6], hipR: [5, -32, 2], hip: [-0.03, -0.12, 0.06], hd: [-3, 48, 0] }],
+      [1.75, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.62, -0.04],
+        [0.86, 0.4],
+        [1, 0.45],
+      ],
+      reach: 1.15,
+      track: 2.6,
+      peak: 0.64,
+      release: 0.69,
+      hold: 0.2,
+      hit: [[0.69, 0.91]],
+      dmg: 24,
+      kind: 'heavy',
+      link: 0.95,
+      next: { cut: 0.9 },
+      use: { near: 0, far: 2.3, arc: 3.2, w: 1, cost: 20, cool: 3, tags: ['behind'] },
+    },
+  );
+  // shoulder first. It hardly hurts; it moves you to where the next one is
+  K(
+    'shove',
+    1.15,
+    [
+      [0, all],
+      [
+        0.3,
+        {
+          hip: [-0.03, -0.18, -0.1],
+          hipR: [8, -16, 0],
+          ch: [14, -10, 5],
+          hd: [-6, 26, 0],
+          rh: [-0.46, -0.3, -0.08],
+          sw: [-120, -14],
+          lh: [0.26, -0.04, 0.18],
+          la: [40, 10],
+          le: [30],
+        },
+      ],
+      [
+        0.41,
+        {
+          hip: [0.02, -0.21, 0.2],
+          hipR: [15, -44, -2],
+          ch: [20, -40, 8],
+          hd: [-8, 72, 0],
+          rh: [-0.5, -0.3, -0.12],
+          sw: [-134, -16],
+          lh: [0.2, 0, 0.3],
+          lf: [0.14, 0.03, 0.46],
+          rf: [-0.18, 0, -0.3],
+          rfR: [-40, 40],
+        },
+      ],
+      [
+        0.49,
+        {
+          hip: [0.03, -0.21, 0.28],
+          hipR: [16, -50, -3],
+          ch: [21, -46, 10],
+          hd: [-8, 80, 0],
+          lh: [0.17, 0.02, 0.36],
+          lf: [0.14, 0, 0.54],
+          rf: [-0.18, 0, -0.42],
+          rfR: [-40, 50],
+        },
+      ],
+      [
+        0.66,
+        {
+          hip: [0.02, -0.18, 0.2],
+          hipR: [12, -44, -2],
+          ch: [16, -40, 6],
+          hd: [-8, 70, 0],
+          rh: [-0.45, -0.32, -0.06],
+          sw: [-120, -18],
+          lh: [0.22, -0.02, 0.34],
+          lf: [0.14, 0, 0.48],
+          rf: [-0.18, 0, -0.34],
+        },
+      ],
+      [1.15, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.3, -0.06],
+        [0.48, 0.85],
+        [0.6, 0.92],
+      ],
+      reach: 0.45,
+      stop: 0.05,
+      hit: [[0.36, 0.52]],
+      dmg: 9,
+      kind: 'heavy',
+      body: 1,
+      trail: false,
+      swing: false,
+      link: 0.6,
+      next: { cut: 0.7, drop: 0.7, latch: 0.5 },
+      use: { near: 0, far: 1.5, arc: 0.6, w: 0.7, cost: 12, cool: 6, tags: ['punish'] },
+    },
+  );
+  // the dead lantern swung on its ring
+  K(
+    'bash',
+    1.2,
+    [
+      [0, all],
+      [
+        0.34,
+        {
+          lh: [0.4, 0.3, -0.08],
+          la: [30, 40],
+          ch: [-3, 36, 5],
+          hipR: [1, 24, 2],
+          hip: [0.02, -0.08, -0.07],
+          hd: [2, -30, 0],
+          rh: [-0.36, -0.36, 0.2],
+          sw: [4, -20],
+        },
+      ],
+      [0.47, { lh: [0.2, 0.2, 0.46], ch: [14, 0, 0], hipR: [8, 0, 0], hip: [0, -0.14, 0.1], hd: [-2, 0, 0], lf: [0.15, 0, 0.34] }],
+      [
+        0.55,
+        {
+          lh: [-0.1, -0.2, 0.5],
+          la: [-20, -20],
+          ch: [24, -26, -4],
+          hipR: [12, -20, 0],
+          hip: [-0.01, -0.2, 0.14],
+          hd: [-6, 30, 0],
+          rh: [-0.44, -0.3, -0.06],
+          sw: [-60, -20],
+        },
+      ],
+      [0.7, { lh: [-0.14, -0.26, 0.4], ch: [22, -30, -4], hip: [-0.01, -0.18, 0.12] }],
+      [1.2, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.34, -0.05],
+        [0.55, 0.5],
+      ],
+      reach: 0.75,
+      hit: [[0.41, 0.58]],
+      dmg: 13,
+      lamp: 1,
+      trail: false,
+      swing: 'swing',
+      link: 0.64,
+      next: { cut: 1, shove: 0.4 },
+      use: { near: 0, far: 1.6, arc: 0.8, w: 0.6, cost: 10, cool: 6 },
+    },
+  );
+  // no blade in it at all. The arms open and the mouth comes
+  K(
+    'latch',
+    2.1,
+    [
+      [0, all],
+      [
+        0.34,
+        {
+          ch: [-14, 0, 0],
+          hipR: [-4, 0, 0],
+          hip: [0, -0.04, -0.12],
+          hd: [-8, 0, 0],
+          rh: [-0.62, 0.0, -0.08],
+          sw: [-110, 4],
+          lh: [0.62, 0.04, -0.06],
+          re: [20],
+          le: [20],
+        },
+      ],
+      [
+        0.74,
+        {
+          ch: [-20, 0, 0],
+          hipR: [-6, 0, 0],
+          hip: [0, -0.1, -0.18],
+          hd: [-12, 0, 0],
+          rh: [-0.66, 0.08, -0.14],
+          sw: [-118, 14],
+          lh: [0.66, 0.12, -0.12],
+        },
+      ],
+      [
+        0.86,
+        {
+          ch: [18, 0, 0],
+          hipR: [10, 0, 0],
+          hip: [0, -0.18, 0.12],
+          hd: [-16, 0, 0],
+          rh: [-0.52, 0.0, 0.3],
+          sw: [-60, 0],
+          lh: [0.52, 0.02, 0.32],
+          rf: [-0.16, 0.06, 0.2],
+        },
+      ],
+      [
+        0.95,
+        {
+          ch: [38, 0, 0],
+          hipR: [20, 0, 0],
+          hip: [0, -0.24, 0.26],
+          hd: [-28, 0, 0],
+          rh: [-0.34, -0.06, 0.46],
+          sw: [-30, -14],
+          lh: [0.34, -0.04, 0.46],
+          rf: [-0.15, 0, 0.46],
+          lf: [0.16, 0, -0.26],
+          lfR: [16, 36],
+        },
+      ],
+      [
+        1.3,
+        {
+          ch: [36, 0, 0],
+          hipR: [18, 0, 0],
+          hip: [0, -0.25, 0.24],
+          hd: [-26, 0, 0],
+          rh: [-0.36, -0.1, 0.42],
+          sw: [-30, -20],
+          lh: [0.36, -0.08, 0.42],
+        },
+      ],
+      [2.1, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.74, -0.15],
+        [0.96, 1.5],
+        [1.1, 1.62],
+      ],
+      reach: 0.7,
+      most: 1.25,
+      stop: 0.1,
+      peak: 0.74,
+      release: 0.8,
+      hold: 0.4,
+      hit: [[0.84, 1.02]],
+      dmg: 24,
+      kind: 'heavy',
+      parry: false,
+      mouth: 1,
+      steals: 1,
+      trail: false,
+      swing: false,
+      use: { near: 0.6, far: 3.0, arc: 0.4, w: 0.45, cost: 26, cool: 13, tags: ['patient'] },
+    },
+  );
+  // the neck alone: draws up, and stabs down
+  K(
+    'peck',
+    1.2,
+    [
+      [0, all],
+      [0.4, { ch: [-10, 10, 0], hip: [0, -0.06, -0.1], hipR: [-2, 6, 0], rh: [-0.5, -0.2, 0.0], sw: [-70, -10], lh: [0.5, -0.16, 0.02] }],
+      [0.54, { ch: [30, -6, 0], hip: [0, -0.18, 0.14], hipR: [14, -4, 0], rh: [-0.46, -0.24, 0.16], lh: [0.46, -0.2, 0.18], rf: [-0.16, 0, 0.24] }],
+      [0.7, { ch: [30, -6, 0], hip: [0, -0.18, 0.13] }],
+      [1.2, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.4, -0.08],
+        [0.56, 0.6],
+      ],
+      reach: 1.0,
+      peak: 0.4,
+      hold: 0.35,
+      hit: [[0.46, 0.62]],
+      dmg: 16,
+      parry: false,
+      mouth: 1,
+      trail: false,
+      swing: false,
+      link: 0.72,
+      next: { peck: 0.6, jab: 0.8, shove: 0.4 },
+      use: { near: 0.4, far: 2.5, arc: 0.6, w: 1, cost: 12, cool: 3, tags: ['punish'] },
+    },
+  );
+  // the first cut, as far as the top of it. Then he waits to see what you do
+  K(
+    'feint',
+    0.95,
+    [
+      [0, all],
+      [
+        0.22,
+        {
+          rh: [-0.45, 0.02, -0.04],
+          sw: [-100, 30],
+          ch: [0, -34, 5],
+          hipR: [1, -34, 3],
+          hip: [-0.04, -0.1, -0.09],
+          lh: [0.27, 0.02, 0.43],
+          hd: [-3, 56, 0],
+        },
+      ],
+      [
+        0.42,
+        {
+          rh: [-0.33, 0.24, -0.16],
+          sw: [-150, 48],
+          ch: [-5, -48, 8],
+          hipR: [0, -40, 4],
+          hip: [-0.05, -0.08, -0.12],
+          lh: [0.21, 0.06, 0.49],
+          hd: [-2, 68, 0],
+        },
+      ],
+      [0.6, { rh: [-0.35, 0.18, -0.12], sw: [-144, 42], ch: [-1, -44, 6], hip: [-0.04, -0.09, -0.08], hd: [-2, 62, 0] }],
+      [0.95, { rh: [-0.42, -0.1, -0.1], sw: [-90, 12], ch: [8, -44, 3], hipR: [6, -36, 1], hip: [-0.03, -0.15, -0.06], hd: [-2, 62, 0] }],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.4, 0.15],
+        [0.6, 0.3],
+      ],
+      reach: 1.3,
+      hit: [[0.5, 0.501]],
+      fake: 1,
+      trail: false,
+      swing: false,
+      hold: 0.2,
+      link: 0.62,
+      next: { lunge: 1.6, shove: 1, drop: 0.7 },
+      use: { near: 0.6, far: 2.6, w: 0.5, cost: 8, cool: 8, tags: ['patient'] },
+    },
+  );
+  // whirled once overhead on its chain, and let go. The rest is in Hollow.anchor()
+  K(
+    'cast',
+    2.9,
+    [
+      [0, all],
+      [
+        0.22,
+        {
+          rh: [-0.36, 0.1, 0.02],
+          sw: [-70, 20],
+          ch: [2, -26, 4],
+          hipR: [2, -18, 0],
+          hip: [-0.02, -0.08, -0.06],
+          lh: [0.28, 0.04, 0.4],
+          hd: [-2, 44, 0],
+        },
+      ],
+      [
+        0.5,
+        {
+          rh: [-0.2, 0.46, -0.04],
+          sw: [120, 34],
+          ch: [-8, -10, 4],
+          hipR: [-2, -10, 0],
+          hip: [0, -0.04, -0.06],
+          lh: [0.3, 0.02, 0.38],
+          hd: [-4, 20, 0],
+        },
+      ],
+      [
+        0.84,
+        {
+          rh: [-0.3, 0.42, -0.14],
+          sw: [-120, 30],
+          ch: [-10, -40, 6],
+          hipR: [-2, -30, 0],
+          hip: [-0.02, -0.06, -0.12],
+          lh: [0.22, 0.06, 0.48],
+          hd: [-2, 58, 0],
+        },
+      ],
+      [
+        0.98,
+        {
+          rh: [-0.08, 0.14, 0.6],
+          sw: [0, 8],
+          ch: [18, 14, 0],
+          hipR: [12, 12, 0],
+          hip: [0, -0.2, 0.18],
+          lh: [0.44, -0.06, -0.06],
+          hd: [-8, -8, 0],
+          rf: [-0.15, 0, 0.4],
+          lf: [0.16, 0, -0.3],
+          lfR: [18, 34],
+        },
+      ],
+      [
+        1.5,
+        { rh: [-0.06, 0.08, 0.62], sw: [0, 4], ch: [20, 16, 0], hipR: [12, 14, 0], hip: [0, -0.2, 0.18], lh: [0.4, -0.08, 0.0], hd: [-8, -10, 0] },
+      ],
+      [
+        1.72,
+        {
+          rh: [-0.3, -0.1, 0.08],
+          sw: [10, 0],
+          lh: [0.02, -0.12, 0.3],
+          ch: [-6, -20, 4],
+          hipR: [-2, -16, 0],
+          hip: [0, -0.16, -0.16],
+          hd: [-2, 30, 0],
+          x1: [0],
+        },
+      ],
+      [2.2, { rh: [-0.32, -0.14, 0.1], sw: [10, -4], lh: [0.16, -0.12, 0.3], ch: [2, -16, 2], hip: [0, -0.12, -0.08], hd: [-4, 26, 0] }],
+      [2.9, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.84, -0.1],
+        [1.0, 0.35],
+      ],
+      reach: 5,
+      peak: 0.84,
+      release: 0.9,
+      hold: 0.25,
+      hit: [[0.98, 0.981]],
+      dmg: 16,
+      thrown: 0.95,
+      fake: 1,
+      trail: false,
+      swing: false,
+      use: { near: 3.0, far: 7.5, arc: 0.35, w: 0.8, cost: 24, cool: 9, tags: ['chase', 'opener', 'punish'] },
+    },
+  );
+  // ───── the anchor on a haft
+  K(
+    'rake',
+    2.3,
+    [
+      [0, all],
+      [0.42, { rh: [-0.48, -0.04, -0.12], sw: [-146, 8], ch: [6, -60, 6], hipR: [6, -46, 3], hip: [-0.05, -0.15, -0.1], hd: [-3, 82, 0], x1: [1] }],
+      [0.86, { rh: [-0.5, 0.0, -0.2], sw: [-160, 12], ch: [6, -70, 8], hipR: [6, -54, 4], hip: [-0.06, -0.18, -0.13], hd: [-3, 92, 0], x1: [1] }],
+      [
+        0.98,
+        {
+          rh: [-0.36, -0.08, 0.42],
+          sw: [-70, -2],
+          ch: [14, -14, 0],
+          hipR: [10, 0, 0],
+          hip: [0, -0.2, 0.08],
+          hd: [-4, 14, 0],
+          rf: [-0.17, 0.05, 0.2],
+          x1: [1],
+        },
+      ],
+      [
+        1.06,
+        {
+          rh: [0.04, -0.12, 0.58],
+          sw: [8, -5],
+          ch: [20, 18, 0],
+          hipR: [12, 20, -2],
+          hip: [0.02, -0.24, 0.15],
+          hd: [-5, -10, 0],
+          rf: [-0.16, 0, 0.4],
+          lf: [0.17, 0, -0.26],
+          lfR: [24, 28],
+          x1: [1],
+        },
+      ],
+      [1.16, { rh: [0.36, -0.12, 0.34], sw: [88, -4], ch: [18, 50, -4], hipR: [11, 40, -3], hip: [0.04, -0.23, 0.16], hd: [-4, -44, 0], x1: [1] }],
+      [1.32, { rh: [0.42, -0.08, 0.04], sw: [150, 2], ch: [16, 68, -6], hipR: [9, 52, -3], hip: [0.05, -0.2, 0.13], hd: [-3, -58, 0], x1: [1] }],
+      [1.7, { rh: [0.38, -0.16, 0.08], sw: [146, -6], ch: [14, 58, -6], hipR: [8, 44, -3], hip: [0.04, -0.17, 0.09], hd: [-3, -46, 0], x1: [1] }],
+      [2.3, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.86, -0.06],
+        [1.12, 0.95],
+        [1.32, 1.05],
+      ],
+      reach: 1.3,
+      peak: 0.86,
+      hold: 0.4,
+      hit: [[0.95, 1.2]],
+      dmg: 32,
+      kind: 'heavy',
+      heavy: 1,
+      armour: true,
+      swing: 'swingBig',
+      link: 1.4,
+      next: { pound: 0.8, haft: 0.4 },
+      use: { near: 0.3, far: 2.8, arc: 1.0, w: 1.1, cost: 26, cool: 5, tags: ['answer'] },
+    },
+  );
+  K(
+    'pound',
+    2.0,
+    [
+      [0, all],
+      [0.4, { rh: [-0.08, 0.4, -0.02], sw: [-10, 120], ch: [-12, -20, 2], hipR: [-3, -18, 0], hip: [-0.02, -0.04, -0.1], hd: [6, 34, 0], x1: [1] }],
+      [
+        0.72,
+        { rh: [-0.06, 0.46, -0.14], sw: [-6, 150], ch: [-22, -14, 0], hipR: [-8, -16, 0], hip: [-0.02, -0.01, -0.13], hd: [10, 28, 0], x1: [1] },
+      ],
+      [
+        0.82,
+        {
+          rh: [-0.05, 0.48, 0.18],
+          sw: [-4, 100],
+          ch: [-8, -6, 0],
+          hipR: [2, -8, 0],
+          hip: [0, -0.04, 0.06],
+          lf: [0.15, 0.06, 0.34],
+          hd: [2, 14, 0],
+          x1: [1],
+        },
+      ],
+      [
+        0.89,
+        {
+          rh: [-0.03, 0.16, 0.6],
+          sw: [0, 36],
+          ch: [22, 3, 0],
+          hipR: [14, 2, 0],
+          hip: [0, -0.18, 0.18],
+          lf: [0.15, 0, 0.44],
+          rf: [-0.18, 0, -0.34],
+          rfR: [-28, 28],
+          hd: [-8, -3, 0],
+          x1: [1],
+        },
+      ],
+      [
+        0.945,
+        {
+          rh: [-0.01, -0.4, 0.56],
+          sw: [1, -19],
+          ch: [42, 5, 0],
+          hipR: [27, 3, 0],
+          hip: [0.01, -0.38, 0.24],
+          rf: [-0.18, 0, -0.44],
+          rfR: [-26, 54],
+          hd: [-24, -6, 0],
+          x1: [1],
+        },
+      ],
+      [1.35, { rh: [-0.01, -0.42, 0.55], sw: [1, -20], ch: [43, 5, 0], hipR: [28, 3, 0], hip: [0.01, -0.38, 0.23], hd: [-20, -6, 0], x1: [1] }],
+      [2.0, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.72, -0.05],
+        [0.93, 0.95],
+        [1.1, 1.0],
+      ],
+      reach: 1.25,
+      peak: 0.72,
+      hold: 0.8,
+      hit: [[0.84, 0.98]],
+      slam: 0.945,
+      dmg: 38,
+      kind: 'slam',
+      heavy: 1,
+      armour: true,
+      swing: 'swingBig',
+      link: 1.4,
+      next: { heave: 1 },
+      use: { near: 0.4, far: 2.8, arc: 0.45, w: 0.9, cost: 30, cool: 6, tags: ['patient', 'punish'] },
+    },
+  );
+  // straight up out of the hole it made, and over again
+  K(
+    'heave',
+    1.75,
+    [
+      [
+        0,
+        {
+          ...all,
+          rh: [-0.01, -0.42, 0.55],
+          sw: [1, -20],
+          ch: [43, 5, 0],
+          hipR: [28, 3, 0],
+          hip: [0.01, -0.38, 0.23],
+          hd: [-20, -6, 0],
+          x1: [1],
+          lf: [0.15, 0, 0.44],
+          rf: [-0.18, 0, -0.44],
+          rfR: [-26, 54],
+        },
+      ],
+      [0.3, { rh: [-0.2, 0.0, 0.3], sw: [-20, 70], ch: [8, -10, 2], hip: [0, -0.2, 0.05], hd: [-6, 14, 0], x1: [1] }],
+      [0.5, { rh: [-0.06, 0.44, -0.12], sw: [-4, 146], ch: [-20, -10, 0], hipR: [-6, -12, 0], hip: [0, -0.02, -0.1], hd: [10, 20, 0], x1: [1] }],
+      [
+        0.68,
+        {
+          rh: [-0.03, 0.16, 0.6],
+          sw: [0, 36],
+          ch: [22, 3, 0],
+          hipR: [14, 2, 0],
+          hip: [0, -0.18, 0.18],
+          rf: [-0.17, 0, 0.3],
+          hd: [-8, -3, 0],
+          x1: [1],
+        },
+      ],
+      [
+        0.735,
+        {
+          rh: [-0.01, -0.4, 0.56],
+          sw: [1, -19],
+          ch: [42, 5, 0],
+          hipR: [27, 3, 0],
+          hip: [0.01, -0.38, 0.24],
+          rf: [-0.16, 0, 0.42],
+          lf: [0.17, 0, -0.34],
+          lfR: [20, 50],
+          hd: [-24, -6, 0],
+          x1: [1],
+        },
+      ],
+      [1.15, { rh: [-0.01, -0.42, 0.55], sw: [1, -20], ch: [43, 5, 0], hip: [0.01, -0.38, 0.23], hd: [-20, -6, 0], x1: [1] }],
+      [1.75, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.5, 0.1],
+        [0.72, 1.0],
+        [0.9, 1.05],
+      ],
+      reach: 1.25,
+      peak: 0.5,
+      hold: 0.5,
+      hit: [[0.63, 0.77]],
+      slam: 0.735,
+      dmg: 34,
+      kind: 'slam',
+      heavy: 1,
+      armour: true,
+      swing: 'swingBig',
+    },
+  );
+  // the other end of it, in the ribs
+  K(
+    'haft',
+    1.05,
+    [
+      [0, all],
+      [
+        0.26,
+        { rh: [-0.34, -0.08, -0.12], sw: [-176, 16], ch: [4, -40, 2], hipR: [4, -30, 0], hip: [-0.02, -0.11, -0.08], hd: [-2, 60, 0], x1: [0.4] },
+      ],
+      [
+        0.37,
+        {
+          rh: [-0.14, -0.1, 0.36],
+          sw: [-178, 8],
+          ch: [16, 14, 0],
+          hipR: [10, 10, 0],
+          hip: [0, -0.17, 0.14],
+          hd: [-4, -4, 0],
+          rf: [-0.16, 0, 0.3],
+          x1: [0.2],
+        },
+      ],
+      [0.5, { rh: [-0.14, -0.12, 0.34], sw: [-178, 6], ch: [16, 14, 0], hip: [0, -0.17, 0.13], x1: [0.2] }],
+      [1.05, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.26, -0.04],
+        [0.4, 0.5],
+      ],
+      reach: 0.75,
+      hit: [[0.31, 0.44]],
+      dmg: 11,
+      butt: 1,
+      trail: false,
+      link: 0.55,
+      next: { rake: 1, pound: 0.6 },
+      use: { near: 0, far: 1.5, w: 0.8, cost: 10, cool: 5, tags: ['answer'] },
+    },
+  );
+  // ───── the sounding pole
+  const back = {
+      rh: [-0.31, -0.26, -0.3],
+      sw: [5, 5],
+      ch: [6, -50, 0],
+      hipR: [6, -42, 0],
+      hip: [-0.03, -0.17, -0.13],
+      hd: [-2, 78, 0],
+      x1: [1],
+      lf: [0.15, 0, 0.3],
+      rf: [-0.18, 0, -0.26],
+    },
+    out = {
+      rh: [-0.13, -0.16, 0.36],
+      sw: [0, 2],
+      ch: [18, 12, 0],
+      hipR: [12, 4, 0],
+      hip: [0, -0.22, 0.2],
+      hd: [-8, -4, 0],
+      x1: [1],
+      lf: [0.15, 0, 0.56],
+      rf: [-0.18, 0, -0.44],
+      rfR: [-34, 44],
+    };
+  K(
+    'poke',
+    1.35,
+    [
+      [0, all],
+      [0.36, back],
+      [0.5, { ...back, rh: [-0.32, -0.25, -0.34] }],
+      [0.6, out],
+      [0.72, out],
+      [1.35, all],
+    ],
+    {
+      root: [
+        [0, 0],
+        [0.48, -0.1],
+        [0.62, 0.5],
+        [0.75, 0.55],
+      ],
+      reach: 1.95,
+      peak: 0.5,
+      hold: 0.35,
+      hit: [[0.55, 0.7]],
+      dmg: 20,
+      link: 0.8,
+      next: { poke2: 1.4, sweep: 0.5 },
+      use: { near: 1.0, far: 3.2, arc: 0.4, w: 1.2, cost: 14, cool: 3, tags: ['punish'] },
+    },
+  );
+  K(
+    'poke2',
+    1.2,
+    [
+      [0, out],
+      [0.24, { ...back, rh: [-0.3, -0.16, -0.26], sw: [4, -4] }],
       [0.34, { ...back, rh: [-0.3, -0.14, -0.3], sw: [4, -6] }],
       [0.44, { ...out, sw: [0, -12], rh: [-0.13, -0.2, 0.36] }],
       [0.56, { ...out, sw: [0, -12], rh: [-0.13, -0.2, 0.36] }],
@@ -6826,6 +7786,185 @@ Rooms.add('parish.causeway', {
   },
 });
 </script>
+<script data-js="js/rooms/seaways.js">
+// On the return roads. Turn a place's long axis into the widest gap between
+// its doors. P(d,s) lies d metres along it and s metres across it.
+function leeFrame(c) {
+  const a = leeOf(c), u = sin(a), v = cos(a);
+  return { a, P: (d, s = 0) => [d * u + s * v, d * v - s * u] };
+}
+
+// A sounding line so heavy that it has pulled the capstones inwards.
+// The well cuts right through the floor. Either arc reaches the other side.
+Rooms.add('shoal.sounding', {
+  name: 'The Chain Well', region: 'shoal', kind: 'quiet',
+  r: [12.5, 14], exits: [1, 3], outline: 'round', level: [0.45, 1.25],
+  build(c) {
+    const { a, P } = leeFrame(c), r = c.rnd(2, 2.7), R = c.r * 0.52;
+    c.hole(0, 0, r);
+    c.floor(0.38, r + 1, 2);
+    c.paveRing(0, 0, r + 0.9, r + 3.2);
+    c.ring('slab0', 16, r + 0.5, { from: a, to: a + TAU, s: 1.1, y: 0.05 });
+    for (const s of [-1, 1]) {
+      const [x, z] = P(0, s * R), h = c.rnd(0.96, 1.12);
+      c.place('pillarA', x, z, { yaw: a, s: h, lean: -0.04, roll: s * 0.06 });
+      c.strand('link', [x, 6.1 * h, z], [0, 4.2, 0], { s: 1.1, sag: 0.09 });
+      c.place('candles', ...P(0.9, s * (R - 1.1)), { yaw: a + s, s: 1.2 });
+    }
+    c.strand('link', [0, 4.4, 0], [0, -c.level - 1.6, 0], { s: 1.48, sag: 0 });
+    c.open(a, 1.8);
+    c.focus(0, 0);
+    const [x, z] = P(r + 1.3);
+    c.light([x, 0.55, z], [0.3, 0.95, 1.45], 5.5);
+    c.sign('shoal.sounding', ...P(r + 1.4, 0.8), a + PI);
+    if (c.rest) c.beacon(...P(R + 0.5, -1.4), a + PI);
+    else c.nacre(c.int(22, 39), ...P(R + 0.5, -1.4));
+  },
+});
+
+// Two weights share the same chain. The smaller one hangs impossibly low.
+Rooms.add('shoal.scales', {
+  name: 'The Weighing Stone', region: 'shoal', kind: 'treasure',
+  r: [10, 11.5], exits: [0, 1], foes: [0, 0], level: [0.16, 0.36], outline: 'none',
+  build(c) {
+    const { a, P } = leeFrame(c), hand = c.pick([-1, 1]);
+    c.disc(0, 0, c.r * 0.58);
+    c.box(...P(4), 6.6, 3.2, a);
+    c.flood(0.16, 3.5);
+    c.terrace(0.55, ...P(4.6), 5.8, 1.9, a, 2.8);
+    c.pave(c.in.x, c.in.z, ...P(4.6), 1.25);
+    for (const s of [-1, 1]) {
+      const [x, z] = P(4.8, s * 4.5), [u, v] = P(4.8, s * 2.5);
+      const high = s === hand, y = high ? 4.2 : 2.9, scale = high ? 0.85 : 0.54;
+      c.place('pillarA', x, z, { yaw: a, lean: c.rnd(-0.07, 0.07) });
+      c.strand('link', [x, 7.15, z], [u, 6.7, v], { sag: 0.06 });
+      c.strand('link', [u, 6.7, v], [u, y + scale * 0.82, v], { sag: 0 });
+      c.place('rock0', u, v, { air: true, solid: false, y, yaw: a + s, s: scale });
+      c.place('candles', ...P(4.5, s * 2.45), { yaw: a + s });
+    }
+    const [x, z] = P(4.8, -2.5), [u, v] = P(4.8, 2.5);
+    c.strand('link', [x, 6.7, z], [u, 6.7, v], { sag: 0.1 });
+    c.focus(...P(4.8));
+    c.item('*', ...P(4.3, hand * 0.7));
+    c.sign('shoal.scales', ...P(3.7, -hand * 2.3), a + PI);
+    if (c.rest) c.beacon(...P(-1.7, hand * 3.8), a);
+    c.light([x, 1.6, z], [1.7, 0.94, 0.5], 6);
+  },
+});
+
+// An oar for each hour, with gaps where the roads have come through.
+Rooms.add('parish.tideclock', {
+  name: 'The Tide Clock', region: 'parish', kind: 'quiet',
+  r: [12.5, 14], exits: [1, 3], level: [0.18, 0.4], outline: 'round',
+  build(c) {
+    const { a, P } = leeFrame(c), R = c.r * 0.54, hour = c.int(0, 11);
+    c.flood(0.24, R - 2.4, 2.5);
+    c.floor(0.44, 1.75, 1.8);
+    c.landmark('par_mast', 0, 0, { yaw: a + hour * TAU / 12, lean: 0.27, solid: [[0, 0, 0.45]] });
+    c.paveRing(0, 0, R - 1.35, R + 1);
+    for (let i = 0; i < 12; i++) {
+      const t = a + i * TAU / 12, x = sin(t) * R, z = cos(t) * R;
+      c.pave(x * 0.27, z * 0.27, x, z, i === hour ? 0.85 : 0.42);
+      if (c.inWay(x, z, 0.45)) continue;
+      c.place('par_oar', x, z, { yaw: t + PI, s: i === hour ? 1.6 : 0.78 + i * 0.046, lean: -0.12 });
+      if (!(i % 3)) c.place('par_candles', x * 0.88, z * 0.88, { yaw: t, s: 1.2 });
+    }
+    c.sign('parish.tideclock', ...P(R - 1.35), a + PI);
+    c.place('par_chart', ...P(R + 2.4), { yaw: a + PI, s: 1.18 });
+    if (c.rest) c.beacon(...P(3, 2.8), a + PI);
+    else c.nacre(36, ...P(3, 2.8));
+    c.open(a + PI, 1.5);
+  },
+});
+
+// The shipping desk still faces seaward. A last cargo has been counted and sealed.
+Rooms.add('parish.customs', {
+  name: 'The Customs House', region: 'parish', kind: 'treasure',
+  r: [10.5, 12], exits: [0, 1], foes: [0, 0], outline: 'none',
+  build(c) {
+    const { a, P } = leeFrame(c), hand = c.pick([-1, 1]);
+    c.disc(0, 0, c.r * 0.55);
+    c.box(...P(3.1), 6, 5.1, a);
+    c.terrace(0.68, ...P(4.8), 5.4, 2.7, a, 2.7);
+    c.shut(a, 2.4);
+    c.landmark('par_stern', ...P(7.7), { yaw: a + PI, s: 0.86 });
+    c.place('par_table', ...P(4), { yaw: a + PI / 2 });
+    for (const s of [-1, 1]) {
+      const n = s === hand ? 3 : 2;
+      for (let j = 0; j < n; j++) {
+        const [x, z] = P(2.1 + 1.53 * j, s * 4.1);
+        if (!c.inWay(x, z, 1.2)) c.place(j ? 'par_cask' : 'par_creels', x, z, { yaw: a + s * c.rnd(0.25, 0.6) });
+      }
+      c.place('par_lamp', ...P(1, s * 2.9), { yaw: a + PI });
+    }
+    c.pave(c.in.x, c.in.z, ...P(2.6), 1.5);
+    c.sign('parish.customs', ...P(2.85, -hand * 0.9), a + PI);
+    c.item('*', ...P(2.7, hand * 1.4));
+    if (c.rest) c.beacon(...P(-2.1, -hand * 2.7), a);
+  },
+});
+
+// A seed bed wound from the tallest stalk down to the smallest lamp.
+Rooms.add('kelp.nursery', {
+  name: 'The Lantern Nursery', region: 'kelp', kind: 'quiet',
+  r: [12, 14], exits: [1, 3], level: [0.18, 0.32], outline: 'round', dress: { hang: 0 },
+  build(c) {
+    const { a, P } = leeFrame(c), hand = c.pick([-1, 1]), R = c.r * 0.68;
+    c.open(a, 2.3);
+    c.flood(0.18, R - 1, 2.5);
+    c.floor(0.54, 2.1, 2.5);
+    c.paveRing(0, 0, 2.5, 3.55);
+    for (let i = 0; i < 14; i++) {
+      const t = a + hand * i * 0.49, r = R - i * 0.36;
+      const x = r * sin(t), z = r * cos(t), s = 1.28 - i * 0.055;
+      if (c.inWay(x, z, 0.66)) continue;
+      c.floor(0.06, 0.65, 1.3, x, z);
+      c.place(i < 5 ? 'kel_bull' : 'kel_bullb', x, z, { yaw: t + PI, s });
+      Kelp.tuft(c, x, z, i < 5 ? 4 : 2, 1.1);
+      if (!(i % 3)) Kelp.lamp(c, x * 0.91, z * 0.91, 8.4 - 0.39 * i);
+    }
+    c.focus(...P(R));
+    c.place('kel_tally', ...P(1.4, -1.2), { yaw: a + PI, s: 0.78 });
+    c.sign('kelp.nursery', ...P(0.5, -1.2), a + PI);
+    c.light([0, 2.5, 0], [0.52, 1.45, 1.24], 8);
+    if (c.rest) c.beacon(...P(0, 1.35), a);
+    else c.nacre(31, ...P(0, 1.35));
+  },
+});
+
+// Four evaporation pans, the last still wet, separated by a dry crosswalk.
+Rooms.add('kelp.salt', {
+  name: 'The Salt Pans', region: 'kelp', kind: 'treasure',
+  r: [10, 11.5], exits: [0, 1], level: [0.22, 0.4], foes: [0, 0], outline: 'none',
+  build(c) {
+    const { a, P } = leeFrame(c), wet = c.pick([-1, 1]);
+    c.box(0, 0, 6.65, 6.65, a);
+    c.box(...P(5.7), 3.8, 2.9, a);
+    c.pave(...P(-6), ...P(6), 1.12);
+    c.pave(...P(0, -6), ...P(0, 6), 1.12);
+    c.open(a + PI / 2 * wet, 1.8);
+    for (const s of [-1, 1]) {
+      for (const h of [-1, 1]) {
+        const [x, z] = P(h * 3.4, s * 3.4);
+        c.terrace(-0.48, x, z, 1.55, 1.8, a, 1.45);
+        if (h < 0 && s === wet) c.place('kel_urchins', x, z, { yaw: a, s: 1.3 });
+        else c.place('kel_crust', x, z, { yaw: a + c.rnd(-0.08, 0.08), y: 0.09 });
+      }
+      c.place('kel_trestle', ...P(3.6, s * 5.3), { yaw: a });
+      Kelp.lamp(c, ...P(3.4, s * 3.4), 3.5);
+    }
+    c.landmark('kel_kiln', ...P(6.2), { yaw: a + PI, s: 0.83 });
+    c.terrace(0.3, ...P(5.4), 1.48, 2.6, a, 1.6);
+    c.item('*', ...P(2.65));
+    c.place('kel_mat', ...P(2.65), { yaw: a });
+    c.place('kel_things', ...P(0, 2.4 * wet), { yaw: a });
+    c.sign('kelp.salt', ...P(-0.9, 0.95 * wet), a + PI);
+    if (c.rest) c.beacon(...P(0, -3.5 * wet), a);
+    const [x, z] = P(4);
+    c.light([x, 1.1, z], [2.36, 0.88, 0.3], 5);
+  },
+});
+</script>
 <script data-js="js/rooms/shoal.js">
 // ───────────────────────── what happens on the Shoal: the first lessons, the hermit under his bell, the gate of water, Ondrel ─────────────────────────
 const Shoal = {
@@ -8543,11 +9682,11 @@ Object.assign(Story, {
         }),
     });
   },
-  got(item) {
+  got(item, seed) {
     const id = item && (item.id || item);
     if (!id) return;
     if (id === '*') {
-      this.relic();
+      this.relic(seed);
       return;
     }
     this.set(id);
@@ -8557,11 +9696,14 @@ Object.assign(Story, {
   },
 });
 // something precious, and the room did not say what: a sinker that belongs to this region, or if they are all found, nacre
-Story.relic = function () {
+Story.relic = function (seed) {
   if (typeof Growth === 'undefined' || typeof Sinkers === 'undefined') return;
-  const free = Sinkers.where(s => !Growth.own.includes(s.id) && (s.where === G.region || s.where === 'any')),
+  // The same unopened cache, with the same inventory, gives the same
+  // sinker even if the game was quit or its particles used extra randomness.
+  const free = Sinkers.where(s => !s.found && !Growth.own.includes(s.id) && (s.where === G.region || s.where === 'any')),
     here = free.filter(s => s.where === G.region),
-    s = (here.length ? here : free)[floor(random() * (here.length || free.length))];
+    pool = here.length ? here : free,
+    s = seed === undefined ? pool[floor(random() * pool.length)] : new Chance(seed).pick(pool);
   if (s) Growth.give(s.id);
   else Growth.earn(90);
 };
@@ -8607,7 +9749,7 @@ Story.fresh();
   on('rest', () => random() < 0.7 && S.moment('rest', { wait: 2 }));
   on('death', S.died);
   on('respawn', () => S.moment('again', { wait: 1.5, ttl: 6 }));
-  on('pickup', d => S.got(d.item));
+  on('pickup', d => S.got(d.item, d.seed));
   on('teach', d => S.moment('teach:' + d.what, { ttl: 5 })); // the screens show a prompt; she says it as well, once
   on('nacre', () => S.moment('teach:nacre', { wait: 2.5, ttl: 20 }));
   on('growth', d => S.moment('growth:' + d.stat, { wait: 1 }));
@@ -8683,7 +9825,7 @@ Object.assign(Story, {
     if (n.offer) return this.offered(t, n);
     if (!n.ask) return n.go || 'end';
     const list = n.ask.filter(a => this.test(a.needs)),
-      a = list[max(0, await t.ask(list.map(a => a.t)))];
+      a = list[max(0, await t.ask(list.map(a => typeof a.t === 'function' ? a.t() : a.t)))];
     if (!a) return 'end';
     this.sets(a.set);
     if (a.cue) Bus.emit('cue', { id: a.cue });
@@ -8765,10 +9907,12 @@ Object.assign(Story, {
     async paged(t, said) {
       const S = Story,
         k = S.held()[0],
-        did = !!S.H['page.' + k];
-      S.set('page.back.' + k);
+        did = !!S.H['page.' + k],
+        text = Logbook.handOver(k);
+      if (!text) return 'hub';
       const n = S.held.back();
       await S.words(t, [`wick.pg.${said ? 'y' : 'n'}${did ? 'y' : 'n'}`, ...(n > 1 ? ['wick.pg.' + n] : [])]);
+      await t.say({ who: '', text }, 4.6);
       return 'hub';
     },
     async corrowBye(t) {
@@ -8778,8 +9922,8 @@ Object.assign(Story, {
     },
   },
   // pages of his log you have and have not given back
-  held: Object.assign(() => ['parish', 'kelp', 'vents'].filter(k => Story.F['page.' + k] && !Story.F['page.back.' + k]), {
-    back: () => ['parish', 'kelp', 'vents'].filter(k => Story.F['page.back.' + k]).length,
+  held: Object.assign(() => Logbook.leaves.map(l => l.key).filter(k => Story.F['page.' + k] && !Story.F['page.back.' + k]), {
+    back: () => Logbook.leaves.filter(l => Story.F['page.back.' + l.key]).length,
   }),
 
   // anything on paper, held up until it is put away
@@ -8842,21 +9986,30 @@ Object.assign(Story, {
   // a page of the log, found: read it, or fold it away. He will ask
   async page(id) {
     if (typeof Layer === 'undefined') return;
-    let yes = false;
-    this.busy++;
-    await new Promise(done =>
-      Layer.card({
-        title: 'A page in small square writing',
-        say: 'Folded twice. Somebody was careful with it.',
-        acts: [
-          { t: 'Read it', f: () => ((yes = true), done()) },
-          { t: 'Put it away', f: done },
-        ],
-        back: done,
-      }),
-    );
-    this.busy--;
-    if (yes) await this.read(id);
+    const leaf = Logbook.leaves.find(l => 'page.' + l.key === id),
+      was = App.paused;
+    const busy = this.busy++;
+    App.paused = true;
+    Input.let();
+    try {
+      const read = await new Promise(done =>
+        Layer.card({
+          title: 'A page in small square writing',
+          say: leaf ? leaf.name + '. Folded twice. Return it to Wick at any of his tables.' : 'Folded twice. Somebody was careful with it.',
+          acts: [
+            { t: 'Read it', f: () => done(true) },
+            { t: 'Put it away', f: () => done(false) },
+          ],
+          back: () => done(false),
+        }),
+      );
+      if (read) await this.read(id);
+    } finally {
+      this.busy = busy;
+      App.paused = was;
+      App.last = performance.now();
+    }
+    Save.soon('page');
   },
 
   // ───── scenes. A string is a line, a number a silence; { cue } goes out on the Bus; { wait: x } holds until Story.cue(x);
@@ -8904,7 +10057,7 @@ Object.assign(Story, {
   const S = Story,
     DO = {
       wick: () => (S.F['wick.met'] ? 'Sit down with Wick' : 'Knock'),
-      corrow: () => (S.F['corrow.at'] === G.region && !S.F['corrow.after'] ? null : 'Ring the bell'), // he does not answer yet
+      corrow: () => (Ferry.quiet() ? 'Check the empty basket' : 'Ring Corrow’s bell'),
     };
   Bus.on('read', ({ text, node, i }) => {
     const id = S.signAt(`${node.region || G.region}:${node.id}:${i}`, text || '*', node.region || G.region);
@@ -8912,7 +10065,24 @@ Object.assign(Story, {
   });
   Bus.on('npc', ({ id, p, out }) => {
     if (!DO[id]) return;
-    const o = G.offer({ p, r: 2.8, over: 1, text: DO[id], run: () => S.talk(id) });
+    // Another creature can wake up while the player is choosing a reply.
+    // Keep the usual scene protection until the last answer has closed.
+    const o = G.offer({
+      p, r: 2.8, over: 1, text: DO[id],
+      async run() {
+        if (id === 'corrow') {
+          if (Ferry.quiet()) return UI.note({ icon: 'ear', title: 'No answer', text: 'Ring his bell in another region.' });
+          Snd.play('bell', { p, r: 1.7, v: 0.45 });
+        }
+        const cut = G.cut;
+        G.cut = true;
+        try {
+          await S.talk(id);
+        } finally {
+          G.cut = cut;
+        }
+      },
+    });
     if (out) out.push(() => o.remove());
   });
   // the fixed level has places of its own
@@ -11994,6 +13164,38 @@ Story.add({ who: 'voices', on: 'overheard', pri: 1, how: 'through a wall, going 
   { id: 'over.unsounded.2', where: 'unsounded', text: '…whose foot is that? We say late.' },
   { id: 'over.unsounded.3', where: 'unsounded', text: '…leave it on the table. Which table? The lit one.' },
 ]);
+
+// The working shore. Each mark belongs to the tool or room it describes.
+Story.add({ who: '', on: 'read', fixed: 1 }, [
+  {
+    id: 'shoal.past', where: 'shoal', kind: 'post', title: 'The ferry notice',
+    text: 'THREE LIGHTS IN A ROW. RING FOR THE FERRY.\nCorrow takes goods and leaves nacre. No passengers at present.',
+  },
+  {
+    id: 'shoal.sounding', where: 'shoal', kind: 'stone', title: 'The lip of the well',
+    text: 'COUNT THE LINKS AS THEY GO DOWN.\nA smaller hand has cut a row of strokes all the way round. The last three are on the inside.',
+  },
+  {
+    id: 'shoal.scales', where: 'shoal', kind: 'brass', title: 'The weighman’s plate',
+    text: 'BOTH WEIGHTS TRUE.\nIF ONE HANGS LOW, ASK WHO IS HOLDING ON.',
+  },
+  {
+    id: 'parish.tideclock', where: 'parish', kind: 'post', title: 'Notches on the mast',
+    text: 'FIRST OAR, BRING IN THE WASH.\nSECOND OAR, BRING IN THE CHILDREN.\nHigh above the others, one small nick. Someone stood on the roof to make it.',
+  },
+  {
+    id: 'parish.customs', where: 'parish', kind: 'paper', title: 'Goods declared at the slip',
+    text: 'Three casks of lamp oil. A sewing machine. A little rain from home, in a bottle.\nDuty on the rain remitted. The officer asked for a smell of it.',
+  },
+  {
+    id: 'kelp.nursery', where: 'kelp', kind: 'tag', title: 'Tied to the smallest light',
+    text: 'Leave this one for Tom.\nHe planted it upside down and it came round the long way. He’ll want to see.',
+  },
+  {
+    id: 'kelp.salt', where: 'kelp', kind: 'slate', title: 'The salt rake',
+    text: 'Eight pans scraped. Seven sacks filled.\nThe eighth has set in the shape of a shirt. I’ve hung it up to see whose it is.',
+  },
+]);
 </script>
 <script data-js="js/story/text_sinkers.js">
 // ───────────────────────── sinkers: relics tied to the line ─────────────────────────
@@ -12100,11 +13302,28 @@ if (typeof Sinkers !== 'undefined') {
     where: 'ossuary',
     mods: { roll: 1.2, iframe: 0.05, poise: 0.85 },
   });
+  add('dividers', {
+    name: 'Brass Dividers',
+    text: 'One foot stays at home. The other goes as far as it can.',
+    rule: 'Your cast reaches a fifth further. Turn a blow with the lantern to recover a tenth of your life.',
+    where: 'wick',
+    found: 1,
+    bound: 1,
+    mods: { cast: 1.2 },
+    on: {
+      parry(d, p) {
+        if (p.hp >= p.maxHp) return;
+        p.hp = min(p.maxHp, p.hp + round(p.maxHp / 10));
+        UI.healPulse();
+      },
+    },
+  });
   add('ticket', {
     name: 'Ticket, Child, One Way',
     text: 'He never clipped it.',
     rule: 'Foes leave more nacre.',
     where: 'corrow',
+    bound: 1,
     found: 1, // never for sale: he gives it, once he has looked
     mods: { nacre: 1.2 },
   });
@@ -12463,17 +13682,20 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 9 }, [
 Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house log', fixed: 1 }, [
   {
     id: 'page.parish',
+    title: 'Winch-house log, the cat',
     where: 'parish',
     text: 'Wind light. K.S. down at nine, up at four, forty fathom, all well. New mark at fifty, a teaspoon. There are now five.\nKettle (cat) has been sick in the tallow. I.M. says it was not the cat. The clerk observes that there were only three of us in the room.',
   },
   {
     id: 'page.kelp',
+    title: 'Winch-house log, the tune',
     where: 'kelp',
     text: 'Wind fresh. K.S. down at eight. In a stiff breeze the line hums. It is a short tune, always the same, and comes out nicely at the end.\nI.M. wishes it recorded that the humming is the rope. The clerk had not supposed otherwise. I.M. does not hum.',
   },
   {
     id: 'page.vents',
-    where: 'vents',
+    title: 'Winch-house log, the rule',
+    where: 'shoal',
     text: 'Weighed K.S. by the rule. Going down, sixteen stone four, with coat. Coming up, the same, less breakfast. Coat alone, five stone two.\nThe rule: if what comes up is not the weight that went down, the tender is to cut, and no blame.\nK.S. asked who thought of that. I.M. said, somebody who never had to.',
   },
   {
@@ -12601,7 +13823,11 @@ Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house log', fixed: 
       id: 'hub',
       ask: [
         { t: 'Hold up your lamp', needs: 'region:unsounded wick.best !wick.lit', go: 'gate1' },
-        { t: 'Put the page on the table', needs: 'page.held', go: 'page' },
+        {
+          t: () => 'Give him the ' + Logbook.leaves.find(l => l.key === Story.held()[0]).short + ' page',
+          needs: 'page.held',
+          go: 'page',
+        },
         { t: 'Turn your collar to him', needs: 'wick.told !collar', go: 'collar' },
         { t: 'Tap the chart', needs: '!cut !wick.chart1', set: { 'wick.chart1': 1 }, say: ['wick.t.chart1'], go: 'hub' },
         { t: 'Tap the chart', needs: '!cut wick.chart1 wick.two !wick.chart2', set: { 'wick.chart2': 1 }, say: ['wick.t.chart2'], go: 'hub' },
@@ -13149,6 +14375,53 @@ Object.assign(G, {
   });
   Bus.on('respawn', () => G.curtains.filter(c => !c.manual).forEach(c => c.shut(false)));
 }
+</script>
+<script data-js="js/game/ferry.js">
+// Corrow lowers his line at the three landings. His basket is a conversation,
+// like Wick's table. Three beads of amber show where the line comes down.
+const Ferry = {
+  landings: { 'shoal.past': [3.4, -1.5], 'parish.gate': [3.2, -5.6], 'kelp.lead': [3.6, 0.6] },
+  quiet() {
+    return Story.F['corrow.at'] === G.region && !Story.F['corrow.after'];
+  },
+  place(n, out) {
+    const at = this.landings[n.tpl];
+    if (!at) return;
+    const avoid = World.live.get(n.id).r.solids.slice();
+    for (const b of G.beacons) if (b.node === n.id) avoid.push([b.p[0], b.p[2], 4]);
+    for (const q of n.signs) avoid.push([q.p[0], q.p[2], 3]);
+    const p = Life.clearSpot(n.world(...at), avoid, 0.65);
+    n.flags.ferry = [cm(p[0]), cm(p[2])];
+    Bus.emit('npc', { id: 'corrow', p, node: n, out });
+    const beads = [0.9, 1.34, 1.74].map((y, i) => ({
+      p: vadd(p, [0, y, 0]), s: 0.15 - i * 0.035, still: 1, col: [2.2, 1.1, 0.28],
+    }));
+    FX.flames.push(...beads);
+    out.push(() => { FX.flames = FX.flames.filter(t => !beads.includes(t)); });
+  },
+  mark(n) {
+    if (!n.been || !this.landings[n.tpl]) return null;
+    const [u, v] = this.landings[n.tpl],
+      [x, z] = n.flags?.ferry || [n.x + u * cos(n.yaw) + v * sin(n.yaw), n.z - u * sin(n.yaw) + v * cos(n.yaw)];
+    return { kind: 'npc', name: 'Corrow’s bell', x, z };
+  },
+};
+
+// The lodge can be absent from a particular descent. In that case the
+// bearers have left the whistle on the low peg in the House of Knots.
+Bus.on('wasread', ({ id }) => {
+  if (Story.F.tinwhistle || Story.F['corrow.told']) return;
+  if (id === 'parish.whistle' || id === 'parish.pegs') {
+    Bus.emit('pickup', { item: 'tinwhistle' });
+    Save.soon('whistle');
+  }
+});
+Bus.on('talk', ({ who, id }) => {
+  if (who !== 'corrow' || id !== 'close') return;
+  if (Ferry.quiet()) UI.note({ icon: 'ear', title: 'The basket is empty', text: 'Ring his bell at a landing in another region.', secs: 8 });
+  else if (!Story.F.tinwhistle && !Story.F['corrow.told'])
+    UI.note({ icon: 'ear', title: 'Corrow’s whistle', text: 'Look among the pegs in the House of Knots, in the Drowned Parish.', secs: 8 });
+});
 </script>
 <script data-js="js/game/foes.js">
 // ───────────────────────── creatures on the stage: standing them up, keeping them going, taking them away ─────────────────────────
@@ -13895,6 +15168,94 @@ Object.assign(G, {
     Snd.play('leviathan', {});
   },
 });
+</script>
+<script data-js="js/game/logbook.js">
+// Wick lost three pages. Follow the decisions in the saved graph, never
+// the order the worker happens to finish building its rooms in.
+const Logbook = {
+  // The weighbridge leaf drifted all the way up to the Shoal. Keep its
+  // original story key so read, folded and returned all refer to one page.
+  leaves: [
+    { region: 'shoal', key: 'vents', name: 'The Shoal', short: 'Shoal', refuge: 'shoal.hull' },
+    { region: 'parish', key: 'parish', name: 'The Drowned Parish', short: 'Parish', refuge: 'parish.refuge' },
+    { region: 'kelp', key: 'kelp', name: 'The Long Kelp', short: 'Kelp', refuge: 'kelp.hand' },
+  ],
+  count: () => Story.held.back(),
+  side: n => n.slot < 0 && n.r > 0 && n.kind !== 'base',
+  site(realm) {
+    const leaf = this.leaves.find(l => l.region === realm?.id);
+    if (!leaf || realm.lone) return;
+    const side = realm.nodes.find(this.side);
+    if (side) return side;
+    // A short descent can have nothing but loops and blind cuts. Only
+    // when there can be no more rooms does the tide carry it to his door.
+    if (realm.nodes.every(n => n.doors.every(d => d.to >= 0)))
+      return realm.nodes.find(n => n.tpl === leaf.refuge);
+  },
+  // A mark comes off the chart the instant the item leaves the floor.
+  // Positions survive eviction. A pre-log save gets an approximate mark
+  // until the player returns and the collision field becomes available.
+  mark(realm, n) {
+    if (Ferry.landings[n.tpl]) return Ferry.mark(n);
+    if (!n.been || !n.way || n.flags?.salvaged) return null;
+    const page = this.site(realm) === n;
+    if (page) {
+      const leaf = this.leaves.find(l => l.region === realm.id);
+      if (Story.F['page.' + leaf.key]) return null;
+    } else if (!this.side(n) || !n.flags?.drift) return null;
+    const [x, z] = n.flags?.drift || this.shore(n);
+    return { kind: page ? 'page' : 'item', x, z };
+  },
+  // Just inside the mouth of the room, to one side of the open road.
+  shore(n) {
+    const [x, z, yaw] = n.way.b,
+      side = n.seed & 1 ? 1.05 : -1.05;
+    return [lerp(x, n.x, 0.3) + side * cos(yaw), lerp(z, n.z, 0.3) - side * sin(yaw)];
+  },
+  place(n) {
+    const realm = World.realm,
+      leaf = this.leaves.find(l => l.region === realm?.id);
+    if (!leaf || realm.lone) return;
+    const site = this.site(realm);
+    if (this.side(n) && n !== site && !n.items.length) this.lay(n);
+    // The refuge may already be loaded when the final branch is decided.
+    if (site && (site === n || site.slot >= 0) && !Story.F['page.' + leaf.key]) this.lay(site, leaf.key);
+  },
+  lay(n, key) {
+    const out = Life.on.get(n.id);
+    if (!out || !n.way || n.flags.salvaged || n.driftUp) return;
+    const [x, z] = this.shore(n),
+      avoid = World.live.get(n.id).r.solids.slice();
+    for (const b of G.beacons) if (b.node === n.id) avoid.push([b.p[0], b.p[2], 1.35]);
+    for (const q of [...n.items, ...n.npcs, ...n.signs]) avoid.push([q.p[0], q.p[2], 1.8]);
+    const p = Life.clearSpot([x, World.height(x, z), z], avoid, 0.6);
+    p[0] = cm(p[0]);
+    p[2] = cm(p[2]);
+    n.flags.drift = [p[0], p[2]];
+    n.driftUp = true;
+    out.push(() => { n.driftUp = false; });
+    // A pocket of nacre, or a spare drink on the rougher roads.
+    const id = key ? 'page.' + key : n.kind === 'fight' ? 'flask' : 'nacre';
+    Life.lay(n, { id, p, amount: key ? undefined : 35 }, 'salvaged', out);
+  },
+  // Reward at the same instant as the page changes hands. Setting an
+  // answer down and then quitting mid-sentence must not lose the reward.
+  handOver(key) {
+    if (!Story.held().includes(key)) return;
+    Story.set('page.back.' + key);
+    const count = this.count();
+    let text;
+    if (count === 3) {
+      Growth.give('dividers');
+      text = 'He folds your fingers round his brass dividers. Tie them to your line at a beacon.';
+    } else {
+      const n = Growth.earn(count === 1 ? 90 : 150);
+      text = 'He slips ' + n + ' nacre into your palm. ' + (count === 1 ? 'One page sewn in.' : 'Two pages sewn in.');
+    }
+    Save.soon('log');
+    return text;
+  },
+};
 </script>
 <script data-js="js/game/offers.js">
 // ───────────────────────── what can be done here: beacons, doors, talk, things to pick up ─────────────────────────
@@ -15759,7 +17120,7 @@ const UI = {
 <div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
         .map(a => `<button data-a="${a}" class="${a}" aria-label="${this.NAME[a]}">${ico(a)}</button>`)
         .join('')}</div>
-<div id="hud" class="lay off"><div id="me"><div class="gauge" id="hp" role="meter" aria-label="Breath"><span><u></u><b></b></span></div><div id="st"><b></b><i></i></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div></div><div id="boss" class="off"><div></div><div class="gauge cold"><span><u></u><b></b></span></div><em></em></div>${'<div class="foe gauge off"><span><u></u><b></b></span></div>'.repeat(3)}</div>
+<div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div class="gauge" id="hp" role="meter" aria-label="Breath"><span><u></u><b></b></span></div><div id="st"><b></b><i></i></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div></div><div id="boss" class="off"><div></div><div class="gauge cold"><span><u></u><b></b></span></div><em></em></div>${'<div class="foe gauge off"><span><u></u><b></b></span></div>'.repeat(3)}</div>
 <div class="cb t"></div><div class="cb b"></div>
 <div class="lay" id="forks"></div><div class="lay" id="msgs"><button id="use" class="off"></button><div id="place" class="off"></div><div id="name" class="off"></div><div id="ban" class="off"></div><div id="big" class="off"></div><div id="kept" class="off">Written down</div></div>
 <button id="skip" class="off">Skip</button><button id="cz" class="off" aria-label="Chart">${ico('chart')}</button><button id="pz" class="off" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
@@ -16180,7 +17541,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     if (Save.live >= 0 && G.mode === 'play') Save.secs += raw;
     this.speak(raw);
     Plates.watch(raw);
-    if (G.region === 'shoal' && G.mode === 'play' && G.player.pos[2] > (Chart.far || 0)) Chart.far = G.player.pos[2];
+    if (G.region === 'shoal' && G.mode === 'play' && !Shoal.beyond && G.player.pos[2] <= 114 && G.player.pos[2] > (Chart.far || 0)) Chart.far = G.player.pos[2];
     const p = G.player,
       E = this.el,
       s = (e, v) => {
@@ -16222,6 +17583,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     }
     this.foeBars(s);
     this.drift(raw);
+    this.needle(raw);
     this.between(raw);
     const sk = !!(G.cine && G.cine.skip && G.cine.t > 0.8);
     if (sk !== this._sk) this.vis('skip', (this._sk = sk));
@@ -16284,6 +17646,7 @@ const RELIC = {
     'M8 21v-6L5.500 11c-1-1.600 1-2.600 2-1.200L9 12V5a1.200 1.200 0 0 1 2.400 0v5V4a1.200 1.200 0 0 1 2.400 0v6V5a1.200 1.200 0 0 1 2.400 0v8c0 3-1 4-1.200 8zM8 18h7',
   earbone: 'M9 4c5-2 9 2 7 7-1.500 4-5 4-5 8 0 2-4 1.500-4-1 0-3 2-4 1-7S6 5.500 9 4zM11 8c2-.5 3 1 2 3',
   feather: 'M5 21C8 14 10 6 19 3c1 8-5 13-12 14M8.500 14.500l5-1M10.500 11l5-1.500M12.500 7.500l4-1.500',
+  dividers: 'M12 2v3M9 8a3 3 0 1 1 6 0a3 3 0 1 1-6 0M10 10 4 21M14 10l6 11M6 14q6 3 12 0M12 7v2',
   ticket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM9 7v10M12 10.500h5M12 13.500h3',
 };
 const relic = id =>
@@ -16349,6 +17712,7 @@ Object.assign(UI, {
           ['Sinkers', '', () => this.sinkers()],
           others ? ['Another light', '', () => this.travel(b, up)] : null,
           ['The chart', '', () => this.chart()],
+          ['Wick’s log', Logbook.count() + ' of 3 returned', () => this.wickLog()],
           this.book && ['The book', '', () => this.book()],
         ].filter(Boolean);
         m.innerHTML = `<nav class="hang">${list.map(([t, s]) => `<button><span>${t}</span>${s ? `<small>${s}</small>` : ''}</button>`).join('')}</nav>`;
@@ -16552,7 +17916,7 @@ Object.assign(UI, {
       });
       const bark = () => typeof Story !== 'undefined' && Story.moment && Story.moment('trade', { pri: 9 });
       const draw = () => {
-        const mine = Growth.own.filter(id => !Growth.worn.includes(id));
+        const mine = Growth.own.filter(id => Sinkers.defs[id] && !Growth.worn.includes(id) && !Sinkers.defs[id].bound);
         S.main.innerHTML =
           `<i class="hook" aria-hidden="true"></i><div class="relics">${B.sink
             .map(([id, c]) => {
@@ -16616,7 +17980,7 @@ UI.bearings = function (f) {
     say: 'Your lantern will hold one path in place.',
     cls: 'bearings',
     acts: f.options.map((q, k) => ({
-      t: `<b>${bearings[k]}</b> ${esc(Story.heading(q))}<small>${hints[q.kind] || 'Passage'}${q.rest ? ' · Beacon' : ''}</small>`,
+      t: `<b>${bearings[k]}</b> ${esc(Story.heading(q))}<small>${hints[q.kind] || 'Passage'}${q.rest ? ' · Beacon' : ''} · ${q.metres} m${abs(q.rise) > 1 ? (q.rise > 0 ? ' uphill' : ' downhill') : ''}</small>`,
       f: () => {
         leave();
         World.takeBearing(f, q.index);
@@ -17069,7 +18433,7 @@ const Chart = {
   },
   // the first level was built by hand and has no rooms: its ground is asked for directly, as far as you have been
   shoal() {
-    const far = max(this.far || 0, G.region === 'shoal' || !G.region ? G.player.pos[2] : 0) + 10,
+    const far = round(max(this.far || 0, (G.region === 'shoal' || !G.region) && !Shoal.beyond && G.player.pos[2] <= 114 ? G.player.pos[2] : 0)) + 10,
       R0 = [
         ['beacon', 'Where the line comes down', 0, 3],
         ['saint', 'The lamp saints', 0, 26],
@@ -17086,10 +18450,10 @@ const Chart = {
       walk: (x, z) => max(World.old.walk.call(World, x, z), z - far),
       rooms: R0.map(([kind, name, x, z], i) => ({ id: i, kind, name, x, z, r: 6, seen: true, fathom: 1 + round(z / 13) })),
       ways: [],
-      open: far < 108 ? [{ x: 0, z: far - 1, yaw: 0 }] : [],
+      open: far < 108 ? [{ x: World.pathX(far - 1), z: far - 1, yaw: 0, room: 'base', door: round(far) }] : [],
       marks: [
-        { x: 0.6, z: 3.5, kind: 'beacon' },
-        { x: -3.9, z: 66, kind: 'beacon' },
+        { x: 0.6, z: 3.5, kind: 'beacon', name: 'The first fathom' },
+        { x: -3.9, z: 66, kind: 'beacon', name: 'Under the silent bell' },
       ].filter(m => m.z < far),
     };
   },
@@ -17103,9 +18467,9 @@ const Chart = {
     return D;
   },
   // ───── the ground as one field of distances: below 0 is lit ground, above it how far off the dark is
-  field(D) {
+  field(D, floorOnly = false) {
     const c = D.cell || 0.5,
-      M = 15,
+      M = floorOnly ? 3 : 15,
       [x0, z0, x1, z1] = D.bounds,
       gx = x0 - M,
       gz = z0 - M,
@@ -17220,7 +18584,7 @@ const Chart = {
     this.soundings(T);
     this.rooms(T);
     dress({ ...T, rnd: Stuff.rnd(11) });
-    return { canvas: C, bare: B, at: (x, z) => [X(x), Y(z)], s, u, D };
+    return { canvas: C, bare: B, F, at: (x, z) => [X(x), Y(z)], s, u, D };
   },
   // ───── paper: laid, foxed, folded twice and carried about
   paper({ g, Wp, Hp, u, rnd }) {
@@ -17809,6 +19173,7 @@ const Chart = {
     bell: 'M-9 7Q-6 5 -6 -2Q-6 -9 0 -9Q6 -9 6 -2Q6 5 9 7ZM-2 7Q0 11 2 7M0 -9V-12M-6 1H6',
     npc: 'M0 -4A3 3 0 1 0 .1 -4M-5 9Q-5 1 0 1Q5 1 5 9M0 -10Q1.200 -12 0 -13.500Q-1.200 -12 0 -10',
     sign: 'M-7 -7H7V3H-7ZM0 3V10M-4 -4H4M-4 -1H2',
+    page: 'M-7 -10H3L7 -6V10H-7ZM3 -10V-6H7M-4 -3H4M-4 1H4M-4 5H1',
     item: 'M0 -6L4 0L0 6L-4 0Z',
     hook: 'M0 -9V2A4 4 0 1 1 -4 -1M0 -9A1.500 1.500 0 1 0 .1 -9',
     way: '',
@@ -18312,11 +19677,13 @@ Object.assign(UI, {
     e.className = 'scr charted';
     e.setAttribute('role', 'dialog');
     e.setAttribute('aria-label', 'The chart');
-    e.innerHTML = `<canvas tabindex="0" aria-label="${esc(D.name)}, as far as you have lit it"></canvas><p class="wait">Wick is drawing</p><footer><button class="back">${ico('back')}<span>Back</span></button><span class="tools"><button class="sq near">${ico('flare')}<span>Here</span></button><button class="sq all">${ico('chart')}<span>All of it</span></button><button class="sq keep">${ico('copy')}<span>Keep</span></button></span></footer>`;
+    e.innerHTML = `<canvas tabindex="0" aria-label="${esc(D.name)}, as far as you have lit it. Press to choose a place."></canvas><button class="setcourse" hidden aria-label="Clear course"><span></span>${ico('close')}</button><p class="wait">Wick is drawing</p><footer><button class="back">${ico('back')}<span>Back</span></button><span class="tools"><button class="sq places">${ico('whole')}<span>Places</span></button><button class="sq near">${ico('flare')}<span>Here</span></button><button class="sq all">${ico('chart')}<span>All of it</span></button><button class="sq keep">${ico('copy')}<span>Keep</span></button></span></footer>`;
     let alive = true,
-      S = null;
+      S = null, watcher, tap;
     const shut = () => {
       alive = false;
+      watcher?.disconnect();
+      clearTimeout(tap);
       Layer.close(e);
       if (quiet) {
         App.paused = false;
@@ -18329,6 +19696,8 @@ Object.assign(UI, {
       this.tick();
       shut();
     });
+    const list = e.querySelector('.places');
+    list.hidden = D.region !== G.region;
     Snd.play('page', { v: 0.7 });
     Layer.open(e, { back: shut, focus: 'canvas' });
     const count = D.rooms.length + (D.marks || []).length + (D.plate ? 1 : 0),
@@ -18343,7 +19712,7 @@ Object.assign(UI, {
     }
     e.classList.add('ready');
     // ── where the eye is: a place on the sheet and how close
-    const dpr = min(devicePixelRatio || 1, 2.5);
+    const dpr = min(devicePixelRatio || 1, 2.5, sqrt(4e6 / max(1, Stage.w * Stage.h)));
     let vw = 1,
       vh = 1,
       foot = 0;
@@ -18351,7 +19720,7 @@ Object.assign(UI, {
       sc = S.canvas,
       eye = { x: here[0], y: here[1], k: 1, to: null };
     const fit = () => {
-        const q = Stage.r ? [e.clientWidth, e.clientHeight] : [e.clientWidth, e.clientHeight];
+        const q = [e.clientWidth, e.clientHeight];
         vw = q[0];
         vh = q[1];
         foot = e.querySelector('footer').offsetHeight;
@@ -18379,14 +19748,15 @@ Object.assign(UI, {
       T0 = performance.now(),
       calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
       ink = calm || !S.bare ? 0 : fresh.length ? min(7, 1.6 + fresh.length * 0.8) : 0.9,
-      mask = document.createElement('canvas'),
-      soft = document.createElement('canvas');
+      mask = document.createElement('canvas');
     drawn[D.region] = D.rooms.length;
-    const mg = mask.getContext('2d'),
-      sg = soft.getContext('2d');
+    const mg = mask.getContext('2d');
     const paint = t => {
       if (!alive) return;
       requestAnimationFrame(paint);
+      if (Layer.top?.el !== e) return;
+      if (!eye.to && !eye.v && t - T0 > ink * 1000 + 100 && paint.last && t - paint.last < 50) return;
+      paint.last = t;
       const age = (t - T0) / 1000,
         inking = age < ink;
       if (eye.to) {
@@ -18410,9 +19780,9 @@ Object.assign(UI, {
       g.shadowColor = '#000';
       if (inking) {
         g.drawImage(S.bare, 0, 0);
-        if (mask.width !== V.width >> 2) {
-          mask.width = soft.width = V.width >> 2;
-          mask.height = soft.height = V.height >> 2;
+        if (mask.width !== V.width >> 2 || mask.height !== V.height >> 2) {
+          mask.width = V.width >> 2;
+          mask.height = V.height >> 2;
         }
         // light runs along the ways; ink follows it
         mg.setTransform(1, 0, 0, 1, 0, 0);
@@ -18432,7 +19802,6 @@ Object.assign(UI, {
           fresh.forEach((r, i) => blob(...S.at(r.x, r.z), smooth(0, 1, (age - 0.25 - i * ((ink - 1.6) / fresh.length)) / 1.3) * (r.r + 30) * S.s, 1));
         }
         // the inked sheet, seen only through the mask
-        sg.setTransform(1, 0, 0, 1, 0, 0);
         if (!paint.full) {
           paint.full = document.createElement('canvas');
         }
@@ -18456,6 +19825,7 @@ Object.assign(UI, {
         g.drawImage(sc, 0, 0);
         if (S.bare) S.bare = paint.full = null;
       }
+      course?.paint(g, eye.k);
       // you are here
       if (!region || region === G.region) {
         const p = 0.5 + 0.5 * sin(t * 0.0024),
@@ -18489,7 +19859,7 @@ Object.assign(UI, {
     requestAnimationFrame(paint);
     // ── hands
     const P = new Map();
-    let last = null;
+    let last = null, touch = null;
     const go = to => (eye.to = clampEye({ x: eye.x, y: eye.y, k: eye.k, ...to })),
       point = ev => {
         const [x, y] = Stage.pt(ev),
@@ -18506,7 +19876,14 @@ Object.assign(UI, {
         eye.y = py - (y - (vh - foot) / 2) / eye.k;
         clampEye(eye);
       };
+    const course = list.hidden ? null : this.course(e, S, D, here, ([x, y]) => {
+      eye.v = null;
+      const k = max(whole, min(close, (vw - 80) / max(1, abs(x - here[0])), (vh - foot - 140) / max(1, abs(y - here[1]))));
+      go({ x: (x + here[0]) / 2, y: (y + here[1]) / 2 - 30 / k, k });
+    });
     V.addEventListener('pointerdown', ev => {
+      clearTimeout(tap);
+      touch = null;
       P.set(ev.pointerId, point(ev));
       eye.to = eye.v = null;
       try {
@@ -18514,18 +19891,20 @@ Object.assign(UI, {
       } catch (x) {}
       const t = performance.now(),
         q = point(ev);
+      if (P.size > 1) last = null;
       if (P.size === 1) {
         if (last && t - last.t < 320 && hypot(q[0] - last.p[0], q[1] - last.p[1]) < 30) {
           const k = eye.k > close * 0.9 ? whole : close;
           go({ x: eye.x + (q[0] - vw / 2) / eye.k, y: eye.y + (q[1] - (vh - foot) / 2) / eye.k, k });
           last = null;
-        } else last = { t, p: q };
+        } else touch = last = { t, p: q };
       }
     });
     V.addEventListener('pointermove', ev => {
       if (!P.has(ev.pointerId)) return;
       const a = P.get(ev.pointerId),
         b = point(ev);
+      if (touch && hypot(b[0] - touch.p[0], b[1] - touch.p[1]) > 7) touch = last = null;
       if (P.size === 1) {
         const d = [(a[0] - b[0]) / eye.k, (a[1] - b[1]) / eye.k];
         if (!eye.to) {
@@ -18545,6 +19924,12 @@ Object.assign(UI, {
       P.set(ev.pointerId, b);
     });
     const up = ev => {
+      if (touch && ev.type === 'pointerup' && P.size === 1 && course) {
+        const [x, y] = touch.p, k = eye.k, u = eye.x + (x - vw / 2) / k, v = eye.y + (y - (vh - foot) / 2) / k;
+        tap = setTimeout(() => { if (alive && Layer.top?.el === e) course.tap(u, v, k); }, 320);
+        eye.w = null;
+      }
+      touch = null;
       if (P.delete(ev.pointerId) && !P.size && eye.w && !eye.to) eye.v = eye.w;
       eye.w = null;
     };
@@ -18564,7 +19949,7 @@ Object.assign(UI, {
       go({ x: (eye.to || eye).x + (dx * vw * 0.24) / eye.k, y: (eye.to || eye).y + (dy * vh * 0.24) / eye.k });
       return true;
     };
-    V.addEventListener('click', ev => ev.detail === 0 && go({ k: eye.k > close * 0.9 ? whole : close }));
+    V.addEventListener('click', ev => ev.detail === 0 && (course ? list.click() : go({ k: eye.k > close * 0.9 ? whole : close })));
     e.querySelector('.near').addEventListener('click', () => {
       this.tick();
       go({ x: here[0], y: here[1], k: close });
@@ -18586,7 +19971,137 @@ Object.assign(UI, {
           ),
       );
     });
-    if (window.ResizeObserver) new ResizeObserver(() => alive && (fit(), clampEye(eye))).observe(e);
+    if (window.ResizeObserver) {
+      watcher = new ResizeObserver(() => alive && (fit(), clampEye(eye)));
+      watcher.observe(e);
+    }
+  },
+});
+</script>
+<script data-js="js/ui/course.js">
+// A brass needle in play and an erasable course on the chart. Keep the
+// engraving pristine so the player can still take a clean copy away.
+Object.assign(UI, {
+  needle(dt) {
+    const e = this.el.needle, tip = Guide.step(dt);
+    if (!tip || this.bf || G.combat || G.player.dead || G.player.lock || !this.el.place.classList.contains('off')) {
+      if (!e.hidden) e.hidden = true;
+      return;
+    }
+    e.hidden = false;
+    const a = wrapA(G.cam.yaw - yawOf(G.player.pos, [tip.x, 0, tip.z]));
+    e.firstElementChild.style.transform = 'rotate(' + a.toFixed(3) + 'rad)';
+    if (tip !== e._tip) {
+      e._tip = tip;
+      e.lastElementChild.textContent = tip.m + ' m';
+      e.setAttribute('aria-label', tip.name + ', ' + tip.m + ' metres');
+    }
+  },
+  places(plan, select) {
+    const groups = [
+      ['On the line', ['active']], ['Beyond the ink', ['open']], ['Lights', ['beacon']],
+      ['Finds', ['page', 'item', 'npc', 'sign']], ['Landmarks', ['room']], ['No open route', ['blocked']],
+    ];
+    const glyph = { page: 'book', item: 'pearl', beacon: 'flare', open: 'rise', npc: 'ear', sign: 'kept' };
+    this.screen({
+      title: 'Places',
+      say: 'Choose a place to set your course. The needle turns with you.',
+      cls: 'gazette',
+      build(main, s) {
+        const data = plan.places.slice().sort((a, b) => a.m - b.m);
+        for (const [group, kinds] of groups) {
+          const items = data.filter(q => kinds.includes(!Number.isFinite(q.m) ? 'blocked' :
+            q.key === Guide.pin?.key ? 'active' : q.kind));
+          if (!items.length) continue;
+          const h = document.createElement('h3');
+          h.textContent = group;
+          main.appendChild(h);
+          for (const q of items) {
+            const b = document.createElement('button'), current = q.key === Guide.pin?.key;
+            b.disabled = !Number.isFinite(q.m);
+            b.innerHTML = ico(current ? 'close' : glyph[q.kind] || 'chart') +
+              '<span>' + esc(q.name) + '<small>' + esc(q.detail) + '</small></span><em>' +
+              (b.disabled ? 'Closed' : current ? 'Clear' : q.m < 2 ? 'Here' : Math.ceil(q.m) + ' m') + '</em>';
+            b.onclick = () => {
+              s.close();
+              select(current ? null : q);
+            };
+            main.appendChild(b);
+          }
+        }
+      },
+    });
+  },
+  course(e, S, D, here, go) {
+    const plan = Guide.plan(D, S.F), button = e.querySelector('.setcourse'), list = e.querySelector('.places');
+    if (Guide.pin?.region === D.region) Guide.restore(plan);
+    let path = [], pin = null;
+    const draw = () => {
+      pin = Guide.field?.q;
+      button.hidden = !pin;
+      if (!pin) return;
+      button.querySelector('span').textContent = pin.name + ' · ' + Math.ceil(pin.m) + ' m';
+      path = Guide.field.flood.path(plan.here).map(p => S.at(...p));
+    };
+    const select = q => {
+      if (q && !Number.isFinite(q.m)) {
+        Layer.card({ title: q.name, say: 'There is no open way from here. Look for a beacon or a sealed passage.', acts: [{ t: 'Back' }] });
+        return;
+      }
+      if (q) {
+        if (!Guide.set(plan, q)) return;
+        go(S.at(q.x, q.z));
+      } else Guide.clear();
+      draw();
+      this.tick();
+      Save.soon('chart');
+    };
+    draw();
+    button.onclick = () => select(null);
+    list.onclick = () => { this.tick(); this.places(plan, select); };
+    return {
+      tap(x, y, k) {
+        let best, d = 23;
+        for (const q of plan.places) {
+          const [u, v] = S.at(q.x, q.z), a = k * hypot(x - u, y - v);
+          if (a < d) { best = q; d = a; }
+        }
+        if (best) select(best);
+      },
+      paint(g, k) {
+        if (!pin || !path.length) return;
+        g.save();
+        g.lineCap = g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(...here);
+        for (const p of path) g.lineTo(...p);
+        g.strokeStyle = 'rgba(255,242,191,.9)';
+        g.lineWidth = 4.8 / k;
+        g.stroke();
+        g.strokeStyle = '#004453';
+        g.lineWidth = 2.5 / k;
+        g.setLineDash([4 / k, 4 / k]);
+        g.stroke();
+        g.setLineDash([]);
+        g.translate(...S.at(pin.x, pin.z));
+        g.scale(1 / k, 1 / k);
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(-6.7, -11);
+        g.arc(0, -15, 8, 2.6, 6.83);
+        g.closePath();
+        g.fillStyle = '#003e49';
+        g.strokeStyle = '#fff0bf';
+        g.lineWidth = 1.6;
+        g.fill();
+        g.stroke();
+        g.beginPath();
+        g.arc(0, -15, 3.2, 0, 7);
+        g.fillStyle = '#ffce72';
+        g.fill();
+        g.restore();
+      },
+    };
   },
 });
 </script>
@@ -18983,6 +20498,7 @@ Object.assign(UI, {
         best = f;
       }
     }
+    const shown = [];
     for (const f of this.forks) {
       const v = m4pt(R.cam.VP, [f.o.x, (f.o.y || 0) + 2.6, f.o.z]),
         vis = on && v[3] > 0 && abs(v[0]) < 1.25,
@@ -18993,9 +20509,23 @@ Object.assign(UI, {
       const x = clamp((v[0] * 0.5 + 0.5) * Stage.w, 70, Stage.w - 70),
         y = clamp((0.5 - v[1] * 0.5) * Stage.h, Stage.h * (Stage.w > Stage.h ? 0.34 : 0.3), Stage.h * 0.52);
       f.e.style.opacity = f.k.toFixed(2);
-      if (vis) f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      if (vis) shown.push({ f, x, y });
       f.e.classList.toggle('near', f === best);
     }
+    // Keep the threads at the projected positions. Slide the captions along
+    // the horizon in screen order, including when looking back at the fork.
+    if (!shown.length) return;
+    shown.sort((a, b) => a.x - b.x);
+    const column = min(184, (Stage.w - 16) / shown.length);
+    let left = 8;
+    shown.forEach(({ f, x, y }, i) => {
+      const centre = clamp(x, left + column / 2, Stage.w - 8 - column * (shown.length - i - 0.5));
+      left = centre + column / 2;
+      f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      const span = f.e.lastElementChild;
+      span.style.maxWidth = column + 'px';
+      span.style.left = (centre - x).toFixed(1) + 'px';
+    });
   },
   // ───── the way there, if it takes longer than a breath
   between(dt) {
@@ -20347,6 +21877,79 @@ UI.updateCard = ({ version, memo = [], size = 0, onYes, onNo }) => {
   draw();
   return h;
 };
+</script>
+<script data-js="js/ui/wick.js">
+// A folded page stays unread until the player chooses to open it. Once
+// returned, only pages actually read can be revisited, just as in the book.
+UI.wickLog = function () {
+  const count = Logbook.count(),
+    entry = leaf => {
+      const id = 'page.' + leaf.key,
+        returned = Story.F['page.back.' + leaf.key],
+        held = Story.F[id],
+        read = Story.H[id];
+      if (returned) return { status: 'Returned', hint: read ? 'You kept a copy in the book.' : 'You gave it back with both folds still good.', read };
+      if (held) return {
+        status: read ? 'Read' : 'Folded',
+        hint: 'Find Wick at ' + Rooms.get(leaf.refuge).name + '. He takes pages at any of his tables.',
+        read, open: !read,
+      };
+      const realm = World.realms[leaf.region],
+        site = Logbook.site(realm);
+      if (site && (site.been || site.slot >= 0)) return {
+        status: site.been ? 'On the chart' : 'Washed ashore',
+        hint: (site.slot >= 0 ? 'The tide brought it to Wick’s doorstep. ' : '') +
+          'Look for a blue flame just inside ' + (Rooms.get(site.tpl).name || 'the clearing') + '.',
+      };
+      const fork = site ? realm.nodes[site.from] : realm?.nodes.find(n => n.been && n.doors.some(o => !o.main && o.to < 0));
+      if (fork?.been && Rooms.defs[fork.tpl]?.name) return {
+        status: 'Missing',
+        hint: 'Try the side road out of ' + Rooms.get(fork.tpl).name + '. Look for a blue flame in the next room.',
+      };
+      return {
+        status: 'Missing',
+        hint: (leaf.region === 'shoal' ? 'Follow the current at the first light. ' : 'Cross to ' + leaf.name + ' from the Sounding Stair. ') +
+          'Explore the side roads. Look for a page burning blue.',
+      };
+    },
+    show = (leaf, button) => {
+      const q = entry(leaf), id = 'page.' + leaf.key;
+      const open = async () => {
+        if (q.read) await this.read(Story.get(id));
+        else {
+          await Story.read(id);
+          button.querySelector('strong').textContent = entry(leaf).status;
+          Save.soon('page');
+        }
+      };
+      Layer.card({
+        title: leaf.name,
+        say: esc(q.hint),
+        acts: [
+          ...(q.read || q.open ? [{ t: q.read ? 'Read again' : 'Unfold and read', f: open }] : []),
+          { t: 'Back' },
+        ],
+      });
+    };
+  this.screen({
+    title: "Wick's log",
+    say: count + ' of 3 returned. ' + (count === 3 ? 'The three leaves are sewn back in.' : 'One page washed up in each region.'),
+    build: m => {
+      const s = Sinkers.defs.dividers;
+      m.innerHTML = '<div class="lights">' + Logbook.leaves.map(leaf =>
+        '<button>' + ico('last') + '<span>' + esc(leaf.name) + '</span><strong>' + entry(leaf).status + '</strong></button>'
+      ).join('') + '</div><h4 class="reg">' + (count === 3 ? 'Yours to tie' : 'In return') + '</h4><p class="small">' +
+        (count === 3 ? 'Brass Dividers. ' + esc(s.rule) : 'Wick pays nacre for the first two pages. For the third, he gives you his brass dividers.') + '</p>';
+      m.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => {
+        this.tick();
+        show(Logbook.leaves[i], b);
+      }));
+    },
+  });
+};
+
+// The handbell is lowered at every landing, including the first one.
+UI.ITEM.tinwhistle = ['breath', 'A tin whistle', 'Ring Corrow’s bell by the three amber lights at any landing.'];
 </script>
 <script data-js="js/ui/words.js">
 // ───────────────────────── words: what is said, what is written down, and the few things you may answer ─────────────────────────
@@ -22996,6 +24599,7 @@ const Update = (() => {
   const title = () => typeof App !== 'undefined' && App.ready && G.mode === 'title';
   let card = null,
     stop = null, // stops what is coming
+    failure = null,
     no = false, // "Not now" holds until the next launch
     hidden = 0;
   const to = state => {
@@ -23045,8 +24649,17 @@ const Update = (() => {
     if (card) card.close();
     to('asking');
     card = UI.updateCard({ version: v.version, memo: v.memo, size: v.need, onYes: install, onNo: later });
-    // said yes before and was cut off: go on without asking twice
-    if (store && recall('agreed') === v.hash) install();
+    // Recover an interrupted transfer. A full device or damaged file needs
+    // an explicit retry, even if the app was closed while showing the error.
+    if (store && recall('agreed') === v.hash) {
+      const [hash, why] = (recall('retryByHand') || '').split(':');
+      if (hash === v.hash && Object.hasOwn(WHY, why) && why !== 'lost') {
+        failure = why;
+        Object.assign(U, { got: 0, total: v.need || 0 });
+        to('stuck');
+        card.fail(WHY[why]());
+      } else install();
+    }
     return 'found';
   }
   // "Check for updates". Answers 'found', 'none', 'offline' or 'cannot'
@@ -23064,7 +24677,15 @@ const Update = (() => {
   async function check(byHand = true) {
     if (kind === 'none') return 'cannot';
     if (byHand && U.state === 'ready' && store && card) card.ready(go);
-    if (!byHand && (no || document.hidden || U.state !== 'quiet')) return 'none';
+    if (!byHand && (no || document.hidden)) return 'none';
+    // Waking from suspension may be the only indication that the connection
+    // returned. Only retry the exact release the player already accepted.
+    if (!byHand && U.state === 'stuck' && failure === 'lost' && navigator.onLine !== false &&
+        store && recall('agreed') === U.next?.hash) {
+      install();
+      return 'found';
+    }
+    if (!byHand && U.state !== 'quiet') return 'none';
     if (checking) {
       const result = await checking;
       if (!byHand || !no) return result;
@@ -23081,6 +24702,7 @@ const Update = (() => {
     no = true;
     if (stop) stop.abort();
     remember('agreed', null);
+    remember('retryByHand', null);
     to('quiet');
   }
   async function install() {
@@ -23096,7 +24718,9 @@ const Update = (() => {
       card.progress(total ? got / total : 1);
     };
     Object.assign(U, { got: 0, total: v.need || 0 });
+    failure = null;
     to('coming');
+    card.progress(0); // copying unchanged files can take time before the first download
     try {
       if (v.shell > shell) throw trouble('app');
       if (!store) {
@@ -23108,6 +24732,7 @@ const Update = (() => {
         return Layer.whenQuiet(gift);
       }
       remember('agreed', v.hash);
+      remember('retryByHand', null);
       await bring(v, tell, ac.signal, title() ? 4 : 2);
       await aside(v);
       await use(v);
@@ -23120,8 +24745,10 @@ const Update = (() => {
     } catch (e) {
       if (e.why === 'stopped') return;
       console.warn('[update]', e.why || '', e.from || e);
+      failure = e.why || 'shelf';
+      if (store && failure !== 'lost' && recall('agreed') === v.hash) remember('retryByHand', v.hash + ':' + failure);
       to('stuck');
-      card.fail((WHY[e.why] || WHY.shelf)());
+      card.fail((WHY[failure] || WHY.shelf)());
     }
   }
   // a second copy of every descent, taken before anything newer may touch them
@@ -23202,10 +24829,7 @@ const Update = (() => {
       check(false);
     });
     if (kind === 'app') addEventListener('hadal:active', () => check(false));
-    addEventListener('online', () => {
-      if (U.state === 'stuck' && recall('agreed') === U.next?.hash) install();
-      else check(false);
-    });
+    addEventListener('online', () => check(false));
     setInterval(() => { if (title() && navigator.onLine !== false) check(false); }, 15 * 60e3);
     await check(false);
   }

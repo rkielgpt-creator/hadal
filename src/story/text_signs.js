@@ -515,3 +515,35 @@ Story.add({ who: 'voices', on: 'overheard', pri: 1, how: 'through a wall, going 
   { id: 'over.unsounded.2', where: 'unsounded', text: '…whose foot is that? We say late.' },
   { id: 'over.unsounded.3', where: 'unsounded', text: '…leave it on the table. Which table? The lit one.' },
 ]);
+
+// The working shore. Each mark belongs to the tool or room it describes.
+Story.add({ who: '', on: 'read', fixed: 1 }, [
+  {
+    id: 'shoal.past', where: 'shoal', kind: 'post', title: 'The ferry notice',
+    text: 'THREE LIGHTS IN A ROW. RING FOR THE FERRY.\nCorrow takes goods and leaves nacre. No passengers at present.',
+  },
+  {
+    id: 'shoal.sounding', where: 'shoal', kind: 'stone', title: 'The lip of the well',
+    text: 'COUNT THE LINKS AS THEY GO DOWN.\nA smaller hand has cut a row of strokes all the way round. The last three are on the inside.',
+  },
+  {
+    id: 'shoal.scales', where: 'shoal', kind: 'brass', title: 'The weighman’s plate',
+    text: 'BOTH WEIGHTS TRUE.\nIF ONE HANGS LOW, ASK WHO IS HOLDING ON.',
+  },
+  {
+    id: 'parish.tideclock', where: 'parish', kind: 'post', title: 'Notches on the mast',
+    text: 'FIRST OAR, BRING IN THE WASH.\nSECOND OAR, BRING IN THE CHILDREN.\nHigh above the others, one small nick. Someone stood on the roof to make it.',
+  },
+  {
+    id: 'parish.customs', where: 'parish', kind: 'paper', title: 'Goods declared at the slip',
+    text: 'Three casks of lamp oil. A sewing machine. A little rain from home, in a bottle.\nDuty on the rain remitted. The officer asked for a smell of it.',
+  },
+  {
+    id: 'kelp.nursery', where: 'kelp', kind: 'tag', title: 'Tied to the smallest light',
+    text: 'Leave this one for Tom.\nHe planted it upside down and it came round the long way. He’ll want to see.',
+  },
+  {
+    id: 'kelp.salt', where: 'kelp', kind: 'slate', title: 'The salt rake',
+    text: 'Eight pans scraped. Seven sacks filled.\nThe eighth has set in the shape of a shirt. I’ve hung it up to see whose it is.',
+  },
+]);

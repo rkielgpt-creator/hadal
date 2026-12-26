@@ -27,6 +27,7 @@ const RELIC = {
     'M8 21v-6L5.500 11c-1-1.600 1-2.600 2-1.200L9 12V5a1.200 1.200 0 0 1 2.400 0v5V4a1.200 1.200 0 0 1 2.400 0v6V5a1.200 1.200 0 0 1 2.400 0v8c0 3-1 4-1.200 8zM8 18h7',
   earbone: 'M9 4c5-2 9 2 7 7-1.500 4-5 4-5 8 0 2-4 1.500-4-1 0-3 2-4 1-7S6 5.500 9 4zM11 8c2-.5 3 1 2 3',
   feather: 'M5 21C8 14 10 6 19 3c1 8-5 13-12 14M8.500 14.500l5-1M10.500 11l5-1.500M12.500 7.500l4-1.500',
+  dividers: 'M12 2v3M9 8a3 3 0 1 1 6 0a3 3 0 1 1-6 0M10 10 4 21M14 10l6 11M6 14q6 3 12 0M12 7v2',
   ticket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM9 7v10M12 10.500h5M12 13.500h3',
 };
 const relic = id =>
@@ -92,6 +93,7 @@ Object.assign(UI, {
           ['Sinkers', '', () => this.sinkers()],
           others ? ['Another light', '', () => this.travel(b, up)] : null,
           ['The chart', '', () => this.chart()],
+          ['Wick’s log', Logbook.count() + ' of 3 returned', () => this.wickLog()],
           this.book && ['The book', '', () => this.book()],
         ].filter(Boolean);
         m.innerHTML = `<nav class="hang">${list.map(([t, s]) => `<button><span>${t}</span>${s ? `<small>${s}</small>` : ''}</button>`).join('')}</nav>`;
@@ -295,7 +297,7 @@ Object.assign(UI, {
       });
       const bark = () => typeof Story !== 'undefined' && Story.moment && Story.moment('trade', { pri: 9 });
       const draw = () => {
-        const mine = Growth.own.filter(id => !Growth.worn.includes(id));
+        const mine = Growth.own.filter(id => Sinkers.defs[id] && !Growth.worn.includes(id) && !Sinkers.defs[id].bound);
         S.main.innerHTML =
           `<i class="hook" aria-hidden="true"></i><div class="relics">${B.sink
             .map(([id, c]) => {

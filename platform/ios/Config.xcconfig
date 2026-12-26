@@ -4,8 +4,8 @@
 PRODUCT_BUNDLE_IDENTIFIER = io.github.rkielgpt-creator.hadal
 
 // What people see. Set these for the signed app release.
-MARKETING_VERSION = 0.3
-CURRENT_PROJECT_VERSION = 3
+MARKETING_VERSION = 0.4
+CURRENT_PROJECT_VERSION = 4
 
 // YES: the app may fetch newer releases of the game itself, after asking (see store/review.md). NO: only through the App Store.
 HADAL_UPDATES = YES

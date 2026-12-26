@@ -10,6 +10,7 @@ Object.assign(World, {
   live: new Map(), // node id -> what stands of it
   sq: new Map(), // walking squares
   jobs: new Map(),
+  uploads: new Set(), // partially uploaded tiles, not yet owned by the renderer
   node: null,
   room: null,
   near: { load: 58, drop: 92 },
@@ -75,7 +76,7 @@ Object.assign(World, {
   baseOf(r) {
     if (!r || !r.base || !r.chain) return null;
     const o = Realm.prototype.door({ ...r.base.door });
-    return { hull: r.base.hull, doors: [o], def: { shut: () => false, ...r.base } };
+    return { hull: flatten(r.base.hull.slice()), doors: [o], def: { shut: () => false, ...r.base } };
   },
   // baked scenery that would stand on decided ground stays away
   unwanted(name, x, z) {
@@ -114,7 +115,7 @@ Object.assign(World, {
   realms: {}, // region id -> its Realm, for as long as this descent lasts
   // o: {node, beacon, seed, room}. Resolves when the ground under the arrival stands
   async grow(r, o = {}) {
-    const id = r.id;
+    const id = r.id, run = this.run;
     KIT.cache = {};
     this.sizes();
     this.realm = o.room
@@ -129,23 +130,30 @@ Object.assign(World, {
     this.node = this.room = null;
     const at = this.start(o.node);
     this.winAt = null;
+    if (this.baseNode && this.h && !this.coast) {
+      // Sample the fixed shore just once behind the loading screen.
+      await Work.add(this.sampleCoast(run), 0);
+      if (run !== this.run) return;
+    }
     await this.settle(at.p, false);
-    this.open = true;
+    if (run === this.run) this.open = true;
   },
   shrink() {
     this.open = false;
+    this.settling = this.winDirty = false;
     this.closeFork();
     if (this.realm) Gen.forget(this.realm);
     this.airRun = (this.airRun || 0) + 1;
     this.run = (this.run || 0) + 1;
+    this.sq.clear(); // none of the mixed squares will survive, so don't recompute them
+    for (const release of this.uploads) release();
     for (const id of [...this.live.keys()]) this.unbuild(id, true);
     this.dropFar();
     R.resetGround();
-    this.sq.clear();
     this.jobs.clear();
     this.realm = null;
-    this.baked = this.winAt = null;
-    if (!this.keepBase) this.baseNode = null;
+    this.pos = this.baked = this.winAt = this.airBusy = null;
+    if (!this.keepBase) this.baseNode = this.coast = this.h = this.hd = null;
     this.node = this.room = null;
     this.nodes = [];
   },
@@ -159,7 +167,9 @@ Object.assign(World, {
     this.shrink();
     this.keepBase = false;
     if (baked) this.solids = baked;
+    const run = this.run;
     await this.grow(r, o);
+    if (run !== this.run) return;
     // A new descent can start back at the baked Shoal while the water and
     // light textures still cover a distant room from the previous descent.
     if (streamed && this.baseNode && !this.winAt) await this.windows(this.start(o?.node).p, true);
@@ -174,9 +184,13 @@ Object.assign(World, {
   // does ground stand at this place? (a beacon, a saved position, [x, y, z])
   ready(at) {
     if (!this.realm || !at) return true;
-    const p = at.p || at,
-      n = this.at(p[0], p[2]);
-    return !n || n.kind === 'base' || this.live.has(n.id);
+    const p = at.p || at;
+    // A distant beacon can already be standing while water and lighting
+    // still cover the departure point. Refresh them behind the fade.
+    if (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 32) return false;
+    // On a seam both owners must be present, even if the closest is the
+    // baked shore. A room outline may also extend beyond its coarse hull.
+    return this.nodes.every(n => n.kind === 'base' || this.live.has(n.id) || this.away(n, p) > 4);
   },
   // the decided piece at a point, or null
   at(x, z) {
@@ -204,13 +218,23 @@ Object.assign(World, {
   async settle(p, born) {
     if (!this.realm) return;
     this.pos = p;
-    const n = this.at(p[0], p[2]);
-    // the piece itself first, then its neighbours without waiting
-    if (n && n.kind !== 'base') await this.build(n.id, born);
-    const near = this.wanted(p, 26);
-    for (const m of near) await this.build(m.id, born);
-    if (!this.live.size && this.h) return; // the hand-made level brings its own windows
-    await this.windows(p, true);
+    const run = this.run, n = this.at(p[0], p[2]);
+    // The landing and its neighbours share one water and sky update.
+    this.settling = true;
+    try {
+      if (n && n.kind !== 'base') await this.build(n.id, born);
+      if (run !== this.run) return;
+      for (const m of this.wanted(p, 26)) {
+        await this.build(m.id, born);
+        if (run !== this.run) return;
+      }
+      this.gather(p);
+      if (!this.live.size && this.h && !this.winAt) return; // the hand-made level brings its own windows
+      R.revealFloor(p);
+      await this.windows(p, true);
+    } finally {
+      if (run === this.run) this.settling = false;
+    }
   },
   wanted(p, d = this.near.load) {
     return this.nodes.filter(n => n.kind !== 'base' && this.away(n, p) < d).sort((a, b) => this.away(a, p) - this.away(b, p));
@@ -224,7 +248,7 @@ Object.assign(World, {
     if (this.jobs.has(id)) return this.jobs.get(id);
     if (this.live.has(id)) return Promise.resolve();
     const run = this.run,
-      j = Gen.build(this.realm, id).then(r => {
+      j = Gen.build(this.realm, id, () => run === this.run).then(r => {
         if (run !== this.run) return;
         return Work.add(this.raise(r, born, run), 0);
       });
@@ -233,10 +257,7 @@ Object.assign(World, {
     return j;
   },
   // turns what the generator made into things the renderer can draw, a few at a time
-  *raise(r, born, run) {
-    const n = this.nodes[r.id],
-      statics = [],
-      bufs = [];
+  *upload(r, statics, bufs, run) {
     if (r.terr && r.terr.n) {
       const mesh = new Mesh(r.terr),
         c = [(mesh.lo[0] + mesh.hi[0]) / 2, (mesh.lo[1] + mesh.hi[1]) / 2, (mesh.lo[2] + mesh.hi[2]) / 2];
@@ -246,6 +267,7 @@ Object.assign(World, {
       yield;
     }
     for (const g of r.inst) {
+      if (run !== this.run) return;
       const mesh = Assets.all[g.name];
       if (!mesh || !mesh.instanced) continue;
       const I = mesh.instanced(g.data),
@@ -270,25 +292,39 @@ Object.assign(World, {
       });
       yield;
     }
-    if (run !== this.run) {
-      for (const b of bufs) b.free && b.free();
-      return;
+  },
+  *raise(r, born, run) {
+    if (run !== this.run) return;
+    const n = this.nodes[r.id], first = !n.seen, statics = [], bufs = [], key = 'n' + r.id;
+    const release = () => {
+      this.uploads.delete(release);
+      for (const b of bufs) b.free();
+      bufs.length = 0;
+    };
+    this.uploads.add(release);
+    try {
+      yield* this.upload(r, statics, bufs, run);
+      if (run !== this.run) return;
+      const p = this.pos || [n.x, 0, n.z];
+      R.addTile({
+        key, statics, floor: true,
+        born: born === undefined ? (first ? 'new' : 'back') : born,
+        from: [p[0], p[2]],
+        done: release,
+      });
+      this.uploads.delete(release); // R.cutTile owns it now
+      R.revealFloor(p);
+    } finally {
+      if (this.uploads.has(release)) release();
     }
-    const first = !n.seen;
+    // The GPU owns the mesh and instance buffers. Keep only gameplay data.
+    const { grids, solids, posts, flames } = r;
+    const L = { n, r: { grids, solids, posts, flames }, statics, key };
     n.first = first;
     n.seen = 1;
-    const L = { n, r, statics, key: 'n' + r.id };
     this.live.set(r.id, L);
     this.plant(L);
-    const p = this.pos || [n.x, 0, n.z];
-    R.addTile({
-      key: L.key,
-      statics,
-      born: born === undefined ? (first ? 'new' : 'back') : born,
-      from: [p[0], p[2]],
-      done: () => bufs.forEach(b => b.free && b.free()),
-    });
-    this.windows(this.pos || [n.x, 0, n.z]);
+    this.winDirty = true;
     n.world = (x, z) => {
       const a = [n.x + x * cos(n.yaw) + z * sin(n.yaw), 0, n.z - x * sin(n.yaw) + z * cos(n.yaw)];
       a[1] = this.height(a[0], a[2]);
@@ -324,6 +360,15 @@ Object.assign(World, {
   },
   // older pieces fixed their points first; younger ones only fill what was left
   mix(s) {
+    if (s.from.size === 1) {
+      // A lone owner needs no merged copy. Keep provisional cells separate
+      // from its immutable source, so a later neighbour can claim them.
+      const g = s.from.values().next().value;
+      s.w = g.w;
+      s.h = g.p ? g.h.slice() : g.h;
+      if (g.p) for (let i = 0; i < s.h.length; i++) if (s.h[i] !== s.h[i]) s.h[i] = g.p[i];
+      return;
+    }
     const N = SQ * SQ,
       h = new Float32Array(N).fill(NaN),
       w = new Float32Array(N).fill(99);
@@ -367,13 +412,38 @@ Object.assign(World, {
   },
 
   // ───── windows on the ground for the renderer
+  *sampleCoast(run) {
+    // Every moving water window snaps to the same half-metre grid. A
+    // compact rectangle is enough, as lockAt cannot reach beyond this rim.
+    const b = this.nodes[0].box, m = LOCK + SOFT,
+      x0 = floor(b[0] - m), z0 = floor(b[1] - m),
+      w = (Math.ceil(b[2] + m) - x0) * 2, h = (Math.ceil(b[3] + m) - z0) * 2,
+      data = new Float32Array(w * h).fill(DEEP);
+    for (let j = 0; j < h; j++) {
+      if (run !== this.run) return;
+      for (let i = 0; i < w; i++) {
+        const x = x0 + i / 2, z = z0 + j / 2;
+        if (this.fixedAt(x, z)) data[j * w + i] = this.old.height.call(this, x, z);
+      }
+      if (j % 8 === 7) yield;
+    }
+    if (run === this.run) this.coast = { x0, z0, w, h, data };
+  },
   windows(p, now) {
     if (!this.realm) return;
     const S = 128,
       N = S * 2,
       x0 = Math.round(p[0] / 8) * 8 - S / 2,
       z0 = Math.round(p[2] / 8) * 8 - S / 2,
-      d = new Float32Array(N * N).fill(DEEP);
+      d = (this.depth || (this.depth = new Float32Array(N * N))).fill(DEEP),
+      deep = Math.fround(DEEP), a = this.coast;
+    this.winDirty = false;
+    if (a) {
+      const x = (x0 - a.x0) * 2, z = (z0 - a.z0) * 2,
+        left = max(0, x), right = min(a.w, x + N);
+      if (right > left) for (let j = max(0, z); j < min(a.h, z + N); j++)
+        d.set(a.data.subarray(j * a.w + left, j * a.w + right), (j - z) * N + left - x);
+    }
     for (const s of this.sq.values()) {
       const ox = (s.tx * 16 - x0) * 2,
         oz = (s.tz * 16 - z0) * 2;
@@ -385,33 +455,35 @@ Object.assign(World, {
           const xx = ox + i;
           if (xx < 0 || xx >= N) continue;
           const v = s.h[j * SQ + i];
-          if (v === v) d[zz * N + xx] = v;
+          if (v === v && v !== deep) d[zz * N + xx] = v;
         }
       }
     }
-    if (this.baseNode && this.h)
-      for (let j = 0; j < N; j++)
-        for (let i = 0; i < N; i++) {
-          const x = x0 + i / 2,
-            z = z0 + j / 2;
-          if (d[j * N + i] === Math.fround(DEEP) && this.fixedAt(x, z)) d[j * N + i] = this.old.height.call(this, x, z);
-        }
     // a point of the grid is the middle of its texel
     R.setGround({ data: d, w: N, h: N, x0: x0 - 0.25, z0: z0 - 0.25, sx: S, sz: S, now });
     R.water = [p[0] - 130, p[2] - 130, p[0] + 130, p[2] + 130];
     this.winAt = [x0 + S / 2, z0 + S / 2];
-    return this.air(p, now);
+    return this.air(now);
   },
   // the box of air that knows how much sea light gets in; made in the background, newest wish wins
-  air(p, now) {
-    const run = (this.airRun = (this.airRun || 0) + 1),
-      posts = [];
-    for (const L of this.live.values()) posts.push(...L.r.posts);
-    const base = this.baseNode && this.h;
-    if (base && this.baked) for (const s of this.baked) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
-    return Gen.air(this.realm, p[0], p[2], [...this.sq.values()], posts, now ? 0 : 1).then(v => {
-      if (run === this.airRun && this.realm) R.setSky({ ...v, now });
-    });
+  async air(now) {
+    const run = this.airRun = (this.airRun || 0) + 1,
+      current = () => run === this.airRun,
+      cx = this.winAt[0], cz = this.winAt[1];
+    // One worker request in flight. Coalesce any intermediate positions.
+    if (this.airBusy) await this.airBusy;
+    if (!current()) return;
+    const posts = [], near = s => abs(s[0] - cx) <= 64 + s[2] && abs(s[1] - cz) <= 64 + s[2];
+    for (const L of this.live.values()) for (const s of L.r.posts) if (near(s)) posts.push(s);
+    if (this.baseNode && this.h && this.baked)
+      for (const s of this.baked) if (near(s)) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
+    const task = this.airBusy = Gen.air(cx, cz, this.depth, posts, now ? 0 : 1, current);
+    try {
+      const v = await task;
+      if (current()) R.setSky({ ...v, now });
+    } finally {
+      if (this.airBusy === task) this.airBusy = null;
+    }
   },
 
   // ───── every frame
@@ -419,8 +491,8 @@ Object.assign(World, {
     if (!this.realm) return;
     this.pos = p;
     if (!this.solidsAt || hypot(p[0] - this.solidsAt[0], p[2] - this.solidsAt[1]) > 8) this.gather(p);
-    if (this.live.size && !this.winAt) this.windows(p);
-    if (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 14) this.windows(p);
+    R.revealFloor(p);
+    if (!this.settling && (this.winDirty || (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 14))) this.windows(p);
     this.clock = (this.clock || 0) - dt;
     if (this.clock > 0) return;
     this.clock = 0.15;

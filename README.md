@@ -22,9 +22,15 @@ Light the first beacon and rest there. Choose **Follow the current** to reach th
 
 At a fork, approach the silt and use **Choose a bearing**. The hints tell you which way promises a fight, shelter or a cache. **Step back** leaves the choice open. The chart records the ground you have lit. At a beacon, **Another light** takes you back to a known resting place.
 
+**Set a course.** Tap a landmark on the chart or open **Places**. On a keyboard or gamepad, press Enter or A while the chart has focus. Choose a site, a find or the start of an unexplored road. Follow the brass needle, which turns with the camera. It goes quiet during a duel. Tap the destination name above the chart to clear the course. **Keep** saves the engraving without the route.
+
+**Take a side road.** Find one blue page in each region and return the pages to Wick for his brass dividers. His log at a beacon tracks what you have found. Look for Corrow’s three amber lights at each landing and his missing whistle in the Drowned Parish.
+
 Follow the lamps to the Sounding Stair. The outer arch on the left leads to the Drowned Parish, the middle one to the Long Kelp. Bring both sounding weights to the home arch. The ending leaves the chart open for further exploration.
 
 For a repeatable starting point, open **Descents**, enter a number from 0 through 4294967295 and start in an empty slot. Leave it blank for a random seed. Each save records its own seed. Different choices, exploration order and health can change what you find, even with the same seed.
+
+[A course on the chart](docs/wayfinding.jpg) · [The Lantern Nursery](docs/lantern-nursery.jpg) · [The Tide Clock](docs/tide-clock.jpg)
 
 These example charts show explored routes and contain spoilers.
 

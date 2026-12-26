@@ -45,6 +45,7 @@ const menu = f => {
     const b = buttons[i];
     check(q.id === f.heads[q.index].seed && b.textContent.includes(Story.heading(q)), 'wrong heading');
     check(b.querySelector('b').textContent === directions[i] && (!i || f.options[i - 1].angle > q.angle), 'reversed bearings');
+    check(q.metres > 0 && Number.isFinite(q.rise) && b.querySelector('small').textContent.includes(q.metres + ' m'), 'no distance');
     check(b.querySelector('small').textContent.includes('Beacon') === !!q.rest, 'wrong beacon hint');
   });
   return buttons;

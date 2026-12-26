@@ -20,14 +20,23 @@ const view = () => {
     if (s.c) check(s.c.every(Number.isFinite) && s.rad >= 0, 'invalid bounds ' + s.name);
   }
 };
+// Observe transfer data before upload. Live tiles intentionally release the
+// CPU copy of their vertices and triangles after WebGL accepts them.
+const upload = World.upload, meshes = new Map();
+World.upload = function* (r, ...args) {
+  meshes.set(r.id, r.terr);
+  yield* upload.call(this, r, ...args);
+};
 const region = async id => {
+  meshes.clear();
   check(await G.travel(id, { seed: 351, quiet: true }), 'travel failed ' + id);
   await App.follow;
   step(3);
   view();
   for (const k of Regions.get(id).kit) check(Assets.all[k.m], 'missing scenery ' + k.m);
-  for (const { r } of World.live.values()) {
-    const t = r.terr;
+  for (const [key, { r }] of World.live) {
+    check(!r.terr && !r.inst, 'retained a CPU copy of uploaded geometry');
+    const t = meshes.get(key);
     check(t?.k > 0 && t.k % 3 === 0, 'empty generated mesh');
     const p = new Uint16Array(t.ab), st = t.st >> 1;
     for (let i = 0; i < t.k; i += 3) {

@@ -17,7 +17,7 @@ const Chart = {
   },
   // the first level was built by hand and has no rooms: its ground is asked for directly, as far as you have been
   shoal() {
-    const far = max(this.far || 0, G.region === 'shoal' || !G.region ? G.player.pos[2] : 0) + 10,
+    const far = round(max(this.far || 0, (G.region === 'shoal' || !G.region) && !Shoal.beyond && G.player.pos[2] <= 114 ? G.player.pos[2] : 0)) + 10,
       R0 = [
         ['beacon', 'Where the line comes down', 0, 3],
         ['saint', 'The lamp saints', 0, 26],
@@ -34,10 +34,10 @@ const Chart = {
       walk: (x, z) => max(World.old.walk.call(World, x, z), z - far),
       rooms: R0.map(([kind, name, x, z], i) => ({ id: i, kind, name, x, z, r: 6, seen: true, fathom: 1 + round(z / 13) })),
       ways: [],
-      open: far < 108 ? [{ x: 0, z: far - 1, yaw: 0 }] : [],
+      open: far < 108 ? [{ x: World.pathX(far - 1), z: far - 1, yaw: 0, room: 'base', door: round(far) }] : [],
       marks: [
-        { x: 0.6, z: 3.5, kind: 'beacon' },
-        { x: -3.9, z: 66, kind: 'beacon' },
+        { x: 0.6, z: 3.5, kind: 'beacon', name: 'The first fathom' },
+        { x: -3.9, z: 66, kind: 'beacon', name: 'Under the silent bell' },
       ].filter(m => m.z < far),
     };
   },
@@ -51,9 +51,9 @@ const Chart = {
     return D;
   },
   // ───── the ground as one field of distances: below 0 is lit ground, above it how far off the dark is
-  field(D) {
+  field(D, floorOnly = false) {
     const c = D.cell || 0.5,
-      M = 15,
+      M = floorOnly ? 3 : 15,
       [x0, z0, x1, z1] = D.bounds,
       gx = x0 - M,
       gz = z0 - M,
@@ -168,7 +168,7 @@ const Chart = {
     this.soundings(T);
     this.rooms(T);
     dress({ ...T, rnd: Stuff.rnd(11) });
-    return { canvas: C, bare: B, at: (x, z) => [X(x), Y(z)], s, u, D };
+    return { canvas: C, bare: B, F, at: (x, z) => [X(x), Y(z)], s, u, D };
   },
   // ───── paper: laid, foxed, folded twice and carried about
   paper({ g, Wp, Hp, u, rnd }) {
@@ -757,6 +757,7 @@ const Chart = {
     bell: 'M-9 7Q-6 5 -6 -2Q-6 -9 0 -9Q6 -9 6 -2Q6 5 9 7ZM-2 7Q0 11 2 7M0 -9V-12M-6 1H6',
     npc: 'M0 -4A3 3 0 1 0 .1 -4M-5 9Q-5 1 0 1Q5 1 5 9M0 -10Q1.200 -12 0 -13.500Q-1.200 -12 0 -10',
     sign: 'M-7 -7H7V3H-7ZM0 3V10M-4 -4H4M-4 -1H2',
+    page: 'M-7 -10H3L7 -6V10H-7ZM3 -10V-6H7M-4 -3H4M-4 1H4M-4 5H1',
     item: 'M0 -6L4 0L0 6L-4 0Z',
     hook: 'M0 -9V2A4 4 0 1 1 -4 -1M0 -9A1.500 1.500 0 1 0 .1 -9',
     way: '',
@@ -1260,11 +1261,13 @@ Object.assign(UI, {
     e.className = 'scr charted';
     e.setAttribute('role', 'dialog');
     e.setAttribute('aria-label', 'The chart');
-    e.innerHTML = `<canvas tabindex="0" aria-label="${esc(D.name)}, as far as you have lit it"></canvas><p class="wait">Wick is drawing</p><footer><button class="back">${ico('back')}<span>Back</span></button><span class="tools"><button class="sq near">${ico('flare')}<span>Here</span></button><button class="sq all">${ico('chart')}<span>All of it</span></button><button class="sq keep">${ico('copy')}<span>Keep</span></button></span></footer>`;
+    e.innerHTML = `<canvas tabindex="0" aria-label="${esc(D.name)}, as far as you have lit it. Press to choose a place."></canvas><button class="setcourse" hidden aria-label="Clear course"><span></span>${ico('close')}</button><p class="wait">Wick is drawing</p><footer><button class="back">${ico('back')}<span>Back</span></button><span class="tools"><button class="sq places">${ico('whole')}<span>Places</span></button><button class="sq near">${ico('flare')}<span>Here</span></button><button class="sq all">${ico('chart')}<span>All of it</span></button><button class="sq keep">${ico('copy')}<span>Keep</span></button></span></footer>`;
     let alive = true,
-      S = null;
+      S = null, watcher, tap;
     const shut = () => {
       alive = false;
+      watcher?.disconnect();
+      clearTimeout(tap);
       Layer.close(e);
       if (quiet) {
         App.paused = false;
@@ -1277,6 +1280,8 @@ Object.assign(UI, {
       this.tick();
       shut();
     });
+    const list = e.querySelector('.places');
+    list.hidden = D.region !== G.region;
     Snd.play('page', { v: 0.7 });
     Layer.open(e, { back: shut, focus: 'canvas' });
     const count = D.rooms.length + (D.marks || []).length + (D.plate ? 1 : 0),
@@ -1291,7 +1296,7 @@ Object.assign(UI, {
     }
     e.classList.add('ready');
     // ── where the eye is: a place on the sheet and how close
-    const dpr = min(devicePixelRatio || 1, 2.5);
+    const dpr = min(devicePixelRatio || 1, 2.5, sqrt(4e6 / max(1, Stage.w * Stage.h)));
     let vw = 1,
       vh = 1,
       foot = 0;
@@ -1299,7 +1304,7 @@ Object.assign(UI, {
       sc = S.canvas,
       eye = { x: here[0], y: here[1], k: 1, to: null };
     const fit = () => {
-        const q = Stage.r ? [e.clientWidth, e.clientHeight] : [e.clientWidth, e.clientHeight];
+        const q = [e.clientWidth, e.clientHeight];
         vw = q[0];
         vh = q[1];
         foot = e.querySelector('footer').offsetHeight;
@@ -1327,14 +1332,15 @@ Object.assign(UI, {
       T0 = performance.now(),
       calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
       ink = calm || !S.bare ? 0 : fresh.length ? min(7, 1.6 + fresh.length * 0.8) : 0.9,
-      mask = document.createElement('canvas'),
-      soft = document.createElement('canvas');
+      mask = document.createElement('canvas');
     drawn[D.region] = D.rooms.length;
-    const mg = mask.getContext('2d'),
-      sg = soft.getContext('2d');
+    const mg = mask.getContext('2d');
     const paint = t => {
       if (!alive) return;
       requestAnimationFrame(paint);
+      if (Layer.top?.el !== e) return;
+      if (!eye.to && !eye.v && t - T0 > ink * 1000 + 100 && paint.last && t - paint.last < 50) return;
+      paint.last = t;
       const age = (t - T0) / 1000,
         inking = age < ink;
       if (eye.to) {
@@ -1358,9 +1364,9 @@ Object.assign(UI, {
       g.shadowColor = '#000';
       if (inking) {
         g.drawImage(S.bare, 0, 0);
-        if (mask.width !== V.width >> 2) {
-          mask.width = soft.width = V.width >> 2;
-          mask.height = soft.height = V.height >> 2;
+        if (mask.width !== V.width >> 2 || mask.height !== V.height >> 2) {
+          mask.width = V.width >> 2;
+          mask.height = V.height >> 2;
         }
         // light runs along the ways; ink follows it
         mg.setTransform(1, 0, 0, 1, 0, 0);
@@ -1380,7 +1386,6 @@ Object.assign(UI, {
           fresh.forEach((r, i) => blob(...S.at(r.x, r.z), smooth(0, 1, (age - 0.25 - i * ((ink - 1.6) / fresh.length)) / 1.3) * (r.r + 30) * S.s, 1));
         }
         // the inked sheet, seen only through the mask
-        sg.setTransform(1, 0, 0, 1, 0, 0);
         if (!paint.full) {
           paint.full = document.createElement('canvas');
         }
@@ -1404,6 +1409,7 @@ Object.assign(UI, {
         g.drawImage(sc, 0, 0);
         if (S.bare) S.bare = paint.full = null;
       }
+      course?.paint(g, eye.k);
       // you are here
       if (!region || region === G.region) {
         const p = 0.5 + 0.5 * sin(t * 0.0024),
@@ -1437,7 +1443,7 @@ Object.assign(UI, {
     requestAnimationFrame(paint);
     // ── hands
     const P = new Map();
-    let last = null;
+    let last = null, touch = null;
     const go = to => (eye.to = clampEye({ x: eye.x, y: eye.y, k: eye.k, ...to })),
       point = ev => {
         const [x, y] = Stage.pt(ev),
@@ -1454,7 +1460,14 @@ Object.assign(UI, {
         eye.y = py - (y - (vh - foot) / 2) / eye.k;
         clampEye(eye);
       };
+    const course = list.hidden ? null : this.course(e, S, D, here, ([x, y]) => {
+      eye.v = null;
+      const k = max(whole, min(close, (vw - 80) / max(1, abs(x - here[0])), (vh - foot - 140) / max(1, abs(y - here[1]))));
+      go({ x: (x + here[0]) / 2, y: (y + here[1]) / 2 - 30 / k, k });
+    });
     V.addEventListener('pointerdown', ev => {
+      clearTimeout(tap);
+      touch = null;
       P.set(ev.pointerId, point(ev));
       eye.to = eye.v = null;
       try {
@@ -1462,18 +1475,20 @@ Object.assign(UI, {
       } catch (x) {}
       const t = performance.now(),
         q = point(ev);
+      if (P.size > 1) last = null;
       if (P.size === 1) {
         if (last && t - last.t < 320 && hypot(q[0] - last.p[0], q[1] - last.p[1]) < 30) {
           const k = eye.k > close * 0.9 ? whole : close;
           go({ x: eye.x + (q[0] - vw / 2) / eye.k, y: eye.y + (q[1] - (vh - foot) / 2) / eye.k, k });
           last = null;
-        } else last = { t, p: q };
+        } else touch = last = { t, p: q };
       }
     });
     V.addEventListener('pointermove', ev => {
       if (!P.has(ev.pointerId)) return;
       const a = P.get(ev.pointerId),
         b = point(ev);
+      if (touch && hypot(b[0] - touch.p[0], b[1] - touch.p[1]) > 7) touch = last = null;
       if (P.size === 1) {
         const d = [(a[0] - b[0]) / eye.k, (a[1] - b[1]) / eye.k];
         if (!eye.to) {
@@ -1493,6 +1508,12 @@ Object.assign(UI, {
       P.set(ev.pointerId, b);
     });
     const up = ev => {
+      if (touch && ev.type === 'pointerup' && P.size === 1 && course) {
+        const [x, y] = touch.p, k = eye.k, u = eye.x + (x - vw / 2) / k, v = eye.y + (y - (vh - foot) / 2) / k;
+        tap = setTimeout(() => { if (alive && Layer.top?.el === e) course.tap(u, v, k); }, 320);
+        eye.w = null;
+      }
+      touch = null;
       if (P.delete(ev.pointerId) && !P.size && eye.w && !eye.to) eye.v = eye.w;
       eye.w = null;
     };
@@ -1512,7 +1533,7 @@ Object.assign(UI, {
       go({ x: (eye.to || eye).x + (dx * vw * 0.24) / eye.k, y: (eye.to || eye).y + (dy * vh * 0.24) / eye.k });
       return true;
     };
-    V.addEventListener('click', ev => ev.detail === 0 && go({ k: eye.k > close * 0.9 ? whole : close }));
+    V.addEventListener('click', ev => ev.detail === 0 && (course ? list.click() : go({ k: eye.k > close * 0.9 ? whole : close })));
     e.querySelector('.near').addEventListener('click', () => {
       this.tick();
       go({ x: here[0], y: here[1], k: close });
@@ -1534,6 +1555,9 @@ Object.assign(UI, {
           ),
       );
     });
-    if (window.ResizeObserver) new ResizeObserver(() => alive && (fit(), clampEye(eye))).observe(e);
+    if (window.ResizeObserver) {
+      watcher = new ResizeObserver(() => alive && (fit(), clampEye(eye)));
+      watcher.observe(e);
+    }
   },
 });

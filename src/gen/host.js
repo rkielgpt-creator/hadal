@@ -82,12 +82,18 @@ const Gen = {
     this.up = Promise.resolve(null);
     for (const a of this.ask.values()) a.no(new Error('worker lost'));
     this.ask.clear();
+    this.told.clear();
   },
   send(m, move) {
     return new Promise((ok, no) => {
       m.n = ++this.n;
       this.ask.set(m.n, { ok, no });
-      this.w.postMessage(m, move || []);
+      try {
+        this.w.postMessage(m, move || []);
+      } catch (e) {
+        this.ask.delete(m.n);
+        no(e);
+      }
     });
   },
   // tells the worker what it does not know yet about this realm
@@ -116,30 +122,49 @@ const Gen = {
     const t = this.told.get(realm);
     if (t && this.w) this.w.postMessage({ op: 'forget', key: t.key });
     this.told.delete(realm);
+    // A saved realm keeps its decisions, not the room builders or the
+    // decoded height field of a pack which has now been unloaded.
+    realm.sites = realm.baseSite = realm.baseField = null;
+  },
+  // In the main-thread fallback abandon obsolete work between slices.
+  *whileCurrent(g, current) {
+    while (current()) {
+      const r = g.next();
+      if (r.done) return r.value;
+      yield;
+    }
   },
   // builds one node of a realm; resolves with what buildNode returns
-  async build(realm, id) {
+  async build(realm, id, current = () => true) {
     await this.start();
+    if (!current()) return;
     if (this.w)
       try {
         return await this.send({ op: 'build', key: this.brief(realm), id });
       } catch (e) {
         console.warn('worker could not build ' + id + ': ' + e.message);
       }
-    const r = await Work.add(buildNode(realm, id), 0);
+    const r = await Work.add(this.whileCurrent(buildNode(realm, id), current), 0);
+    if (!r) return;
     delete r.lat;
     delete r.puts;
     return r;
   },
-  async air(realm, cx, cz, squares, posts, order) {
+  async air(cx, cz, depth, posts, order, current) {
     await this.start();
+    if (!current()) return;
+    // Sample the water window at metre centres instead of cloning every
+    // live walking square and repeating the shore interpolation in the worker.
+    let top = skyFloor(depth);
     if (this.w)
       try {
-        return await this.send({ op: 'air', key: this.brief(realm), cx, cz, posts, squares: squares.map(s => ({ tx: s.tx, tz: s.tz, h: s.h })) });
+        return await this.send({ op: 'air', cx, cz, posts, top }, [top.buffer]);
       } catch (e) {
+        if (!current()) return;
         console.warn('worker could not see the sky: ' + e.message);
+        if (!top.byteLength) top = skyFloor(depth);
       }
-    return Work.add(skyVolume(cx, cz, squares, posts, baseGround(realm)), order);
+    return Work.add(this.whileCurrent(skyVolume(cx, cz, top, posts), current), order);
   },
 };
 // what scripts written for the page may touch while they load, made harmless

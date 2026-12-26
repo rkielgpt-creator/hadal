@@ -344,6 +344,7 @@ class Realm {
   choose(from, side, hurt, R0, outs, taken = [], avoidKinds = []) {
     const recent = this.past(from, 3),
       history = this.nodes.map(n => n.tpl),
+      spine = !side && new Set(this.nodes.filter(n => n.slot >= 0).map(n => n.tpl)),
       deck = KINDS.map(kind => {
         const pool = this.pool(kind).filter(t =>
           t.id !== from.tpl && !taken.includes(t.id) && (!t.once || !history.includes(t.id)) && (side || !t.exits || t.exits[1]),
@@ -352,19 +353,46 @@ class Realm {
           const at = history.lastIndexOf(t.id),
             ago = history.length - at,
             cold = at < 0 ? 1 : recent.some(n => n.tpl === t.id) || ago < 3 ? 0.01 : ago < 6 ? 0.12 : 0.35,
+            rank = spine && spine.has(t.id) ? cold * 0.2 : cold,
             [lo, hi] = t.exits || [0, 3],
             fit = outs >= lo && outs <= hi ? 1 : 0.6;
-          return { t, cold, weight: cold * fit * (t.weight === undefined ? 1 : t.weight) * (t.region === '*' ? 0.35 : 1) };
+          return { t, rank, weight: fit * (t.weight === undefined ? 1 : t.weight) * (t.region === '*' ? 0.35 : 1) };
         });
-        let w = this.kindWeight(kind, from, side, hurt) * max(0, ...choices.map(q => q.cold));
+        const rank = max(0, ...choices.map(q => q.rank));
+        let w = this.kindWeight(kind, from, side, hurt) * rank;
         if (kind === 'fight' && recent.length >= 2 && recent.slice(0, 2).every(n => n.kind === 'fight')) w = 0;
-        return { kind, choices, w };
+        return { kind, choices: choices.filter(q => q.rank === rank), w, rank };
       });
-    // A fork poses a question: a fight or a refuge, a view or a reward.
+    // Exhaust the unseen rooms first, preserving distinct choices at a fork.
+    // Never let an unused fight overrule a breather after two fights.
     const fresh = deck.filter(q => q.w && !avoidKinds.includes(q.kind)),
-      k = R0.weigh(fresh.length ? fresh : deck, q => q.w) || deck.find(q => q.choices.length),
+      unseen = fresh.filter(q => q.rank === 1),
+      k = R0.weigh(unseen.length ? unseen : fresh.length ? fresh : deck, q => q.w) || deck.find(q => q.choices.length),
       pick = k && R0.weigh(k.choices, q => q.weight);
     return pick ? pick.t : null;
+  }
+
+  // Scout the same tide channels as the ground renderer, in world space.
+  // The Parish streets run along high banks, the Kelp follows the deepest
+  // channels, and the Shoal traces their edges. Keep an independent sampler
+  // so a preview can never disturb the ground being built.
+  course(o, a) {
+    const sea = this.sea || (this.sea = new Current(this));
+    let best = -Infinity, turn = 0;
+    for (const b of [0, -0.52, 0.52, -1, 1]) {
+      const dx = sin(a + b), dz = cos(a + b);
+      let score = -0.12 * abs(b);
+      for (const d of [19, 34, 53]) {
+        sea.sample(o.ex + dx * d, o.ez + dz * d);
+        score += this.id === 'parish' ? sea.shelf - 0.6 * sea.bed
+          : this.id === 'kelp' ? sea.bed - 0.45 * sea.shelf : -abs(sea.bed - 0.38) + 0.35 * sea.shelf;
+      }
+      if (score > best) {
+        best = score;
+        turn = b;
+      }
+    }
+    return turn;
   }
 
   // floor height for a room: some at the water, some in between, some high; never steeper than its way allows
@@ -393,12 +421,20 @@ class Realm {
       bend = W.bend === undefined ? 0.7 : W.bend,
       main = !!opt.main,
       a0 = o.yaw + (opt.turn || 0),
+      target = opt.target,
+      scout = !this.probing && !this.lone && !t.anchor,
+      turn = scout ? this.course(o, a0) : 0,
       S = Realm.mouth(o);
     for (let i = 0; i < (opt.tries || 60); i++) {
       const late = i / (opt.tries || 60),
         r = cm(R0.of(t.r) * (late > 0.7 ? 0.9 : 1)),
         L = R0.rnd(len[0], len[1] * (1 + late * 0.8)) - (o.fork ? -3 : DOORLEN - SOFT - 1); // len counts from room edge to room edge
       let b = R0.rnd(-1, 1) * (0.35 + bend * 1.05);
+      if (target && !main) {
+        // Leave room on the other bank for the second half of the trip.
+        const a = atan2(target.ex + 23 * target.ux - o.ex, target.ez + 23 * target.uz - o.ez);
+        b = clamp(wrapA(a - a0) + b * (0.35 + late), -1.2, 1.2);
+      } else if (scout && late < 0.5) b = lerp(b, turn, (0.5 - late) * 0.95);
       if (main) {
         // Fixed streets (the right turn in the Long Kelp) also have to go
         // forward at their far end. Start steering before entering them.
@@ -424,8 +460,13 @@ class Realm {
         yaw = a1 + q;
       }
       const w = cm(R0.rnd(width[0], width[1])),
-        reach = max(0, L - 4) * 0.27,
-        y = cm(this.levelFor(t, R0, R0.rnd(), o.y, reach));
+        reach = max(0, L - 4) * 0.27;
+      let u = R0.rnd();
+      if (scout) {
+        this.sea.sample(x, z);
+        u = sat(u + this.sea.shelf * 0.36 - this.sea.bed * 0.33 + 0.09);
+      }
+      const y = cm(this.levelFor(t, R0, u, o.y, reach));
       const c = {
         tpl: t.id,
         kind: t.kind,
@@ -464,13 +505,13 @@ class Realm {
       if (line.some((p, k) => k < line.length - 4 && hypot(p[0] - x, p[1] - z) < r + 2.2)) continue;
       if (!main && this.reserved(pts.concat(ring))) continue;
       c.line = line;
-      const f = this.finish(c, t, R0, late > 0.6);
-      if (f) return f;
+      const f = this.finish(c, t, R0, late > 0.6, target);
+      if (f && (!target || this.rejoins(f, target))) return f;
     }
     return null;
   }
   // ways out, forks, things on the horizon
-  finish(c, t, R0, lax) {
+  finish(c, t, R0, lax, target) {
     const isMain = c.slot >= 0,
       last = isMain && c.slot >= this.slots.length - 1,
       next = isMain && !last ? this.slots[c.slot + 1] : undefined,
@@ -521,7 +562,11 @@ class Realm {
     let want = fixed ? max(0, fixed.length - 2) : isMain ? (R0.chance(sideP) ? (R0.chance(0.3) ? 2 : 1) : 0) : c.deep < 2 && R0.chance(0.7) ? 1 : 0;
     const taken = [inn].concat(doors.map(o => o.yaw)),
       aims = fixed ? [] : this.aims(c, isMain);
-    if (isMain && aims.length && !want && R0.chance(0.75)) want = 1; // a chance to close a loop is worth a door
+    if (target) {
+      want = 1;
+      aims.unshift(...[13, 28, 6, 42].map(s => atan2(target.ex + s * target.ux - c.x, target.ez + s * target.uz - c.z)));
+    } else if (isMain && aims.length && !want && R0.chance(0.9)) want = 1;
+    else if (isMain && !fixed && !aims.length && !want && R0.chance(0.5)) want = 1;
     // Side paths can continue once. Minimum exits apply to the main route only.
     want = last ? 0 : isMain ? clamp(want, max(0, e[0] - doors.length), max(0, e[1] - doors.length)) : c.deep < 2 && e[1] ? want : 0;
     if (fixed) want = min(want, max(0, fixed.length - 2));
@@ -531,7 +576,7 @@ class Realm {
         : k < aims.length
           ? aims[k] + R0.rnd(-0.12, 0.12)
           : isMain
-            ? c.yaw + (R0.chance(0.5) ? 1 : -1) * (R0.chance(0.65) ? R0.rnd(0.95, 1.45) : R0.rnd(1.45, 2.3))
+            ? c.yaw + (R0.chance(0.5) ? 1 : -1) * (k === 0 ? R0.rnd(1.26, 1.65) : R0.rnd(0.95, 2.3))
             : inn + PI + R0.rnd(-1.5, 1.5);
       if (taken.some(a => abs(wrapA(a - yaw)) < (fixed ? 0.3 : 0.92))) continue;
       const o = put(yaw, false, false);
@@ -553,6 +598,7 @@ class Realm {
       taken.push(yaw);
       want--;
     }
+    if (target && !doors.some(o => !o.main)) return null;
     if (doors.length < e[0] && !last && isMain && !lax) return null;
     c.doors = doors;
     c.last = last || undefined;
@@ -571,8 +617,11 @@ class Realm {
         const dx = q.ex - c.x,
           dz = q.ez - c.z,
           d = hypot(dx, dz);
-        if (d < c.r + 15 || d > c.r + 76 || (dx * q.ux + dz * q.uz) / d > 0.66) continue;
-        for (const extra of [21, 39, 8]) out.push([d, atan2(dx + q.ux * extra, dz + q.uz * extra)]);
+        if (d < c.r + 15 || d > c.r + (isMain ? 98 : 76) || (dx * q.ux + dz * q.uz) / d > 0.66) continue;
+        // A gap across a bend can cut out several rooms. Prefer that to
+        // doubling back to the room we just came from.
+        const score = d + (n.id === c.from ? 43 : 0);
+        for (const extra of [45, 22, 8]) out.push([score, atan2(dx + q.ux * extra, dz + q.uz * extra)]);
       }
     out.sort((a, b) => a[0] - b[0]);
     const l = out.slice(0, 6).map(a => a[1]);
@@ -585,7 +634,10 @@ class Realm {
   forkHere(c, R0) {
     const p = this.def.fork === undefined ? 0.45 : this.def.fork,
       last = this.past(this.nodes[c.from], 1)[0];
-    if (p && !this.nodes.some(n => n.doors.some(o => o.fork)) && !this.slots.slice(c.slot + 2).includes(null)) return true;
+    // A single free room between anchors cannot host a choice. Save the
+    // last guaranteed fork for a pair of remaining free slots.
+    if (p && !this.nodes.some(n => n.doors.some(o => o.fork)) &&
+        !this.slots.some((s, i) => i > c.slot && s === null && this.slots[i + 1] === null)) return true;
     return R0.chance(last && last.doors.some(o => o.fork) ? p * 0.35 : p * 1.25);
   }
   // a place to rest, and how much may live here
@@ -663,9 +715,18 @@ class Realm {
       else throw new Error('No onward road in ' + this.id + ' at room ' + n.id);
     }
     if (!out.length) {
-      const c = this.loop(n, o, R0);
-      if (c && (!f || this.route(c))) out.push(c);
-      else {
+      // For two neighbouring rooms a parallel lane buys very little. Try
+      // threading it through a third place worth a visit. Keep direct cuts
+      // between distant branches, where they can save a long walk.
+      const c = this.loop(n, o, R0),
+        other = c && this.nodes[c.join[0]],
+        adjacent = other && (other.id === n.from || n.id === other.from);
+      if (n.slot >= 0 && (!c || adjacent)) {
+        const stop = this.detour(n, o, hurt, R0.fork(220));
+        if (stop && (!f || this.route(stop))) out.push(stop);
+      }
+      if (!out.length && c && (!f || this.route(c))) out.push(c);
+      if (!out.length) {
         const t = this.choose(n, true, hurt, R0, R0.chance(0.35) ? 1 : 0),
           c = (t && this.propose(n, o, t, R0, { tries: 24 })) || this.nook(n, o, R0);
         out.push(c && (!f || this.route(c)) ? c : this.blind(n, o));
@@ -678,6 +739,38 @@ class Realm {
     o.offeredAt = this.nodes.length;
     o.heads = out;
     return out;
+  }
+  // Scout a relay between two open banks. A private copy tests the second
+  // road against the first, its spires and the onward reserve. Only the
+  // first room is offered. Both ends remain ordinary decisions afterwards.
+  detour(n, o, hurt, R0) {
+    const f = this.front(), banks = [];
+    for (const m of this.nodes) {
+      if (m === n) continue;
+      for (const q of m.doors) {
+        if (q.to >= 0 || (f && q === f[1])) continue;
+        const dx = q.ex - o.ex, dz = q.ez - o.ez, d = hypot(dx, dz);
+        if (d < 18 || d > 96 || dx * o.ux + dz * o.uz < -d * 0.6 || dx * q.ux + dz * q.uz > d * 0.6) continue;
+        banks.push({ q, score: d + (m.id === n.from || m.from === n.id ? 36 : 0) });
+      }
+    }
+    if (!banks.length) return null;
+    const t = this.choose(n, true, hurt, R0, 1);
+    if (!t || t.ways || (t.exits && !t.exits[1])) return null;
+    banks.sort((a, b) => a.score - b.score);
+    for (const { q } of banks.slice(0, 2)) {
+      const c = this.propose(n, o, t, R0, { tries: 14, target: q });
+      if (c) return c;
+    }
+    return null;
+  }
+  rejoins(c, target) {
+    const M = Object.create(this);
+    M.nodes = this.nodes.slice();
+    const probe = M.add({ ...c }, true),
+      door = probe.doors.find(q => !q.main),
+      back = M.loop(probe, door, new Chance(c.seed), target);
+    return back && (!M.front() || M.route(back));
   }
   // Streets have a separate stream of chance. Adding a style never changes
   // which doors exist or what a room contains. Record the selection so an
@@ -711,7 +804,11 @@ class Realm {
       for (let q = 0; q < 3; q++) {
         const t = this.choose(n, false, hurt, R0, 1 + (R0.chance(sideP) ? 1 : 0), names, kinds);
         if (!t) break;
-        const c = this.propose(n, o, t, R0, { turn: turn + R0.rnd(-0.1, 0.1), tries: 30, lead, main: true });
+        const opt = { turn: turn + R0.rnd(-0.1, 0.1), tries: 30, lead, main: true },
+          // If a branch takes over the main road, leave a way back to
+          // the original crossroads whenever both banks permit it.
+          back = lead && !t.ways && (!t.exits || t.exits[1] > 1) && this.front()[1],
+          c = (back && this.propose(n, o, t, R0.fork(221), { ...opt, tries: 8, target: back })) || this.propose(n, o, t, R0, opt);
         if (!c) continue;
         names.push(t.id);
         kinds.push(t.kind);
@@ -793,13 +890,13 @@ class Realm {
   // Bring two open roads together. An arching return can join even
   // parallel roads. The straight section at each end keeps the join level
   // and prevents the bend from cutting into an already built bank.
-  loop(n, o, R0) {
+  loop(n, o, R0, target) {
     const f = this.front();
     let best = null;
     for (const m of this.nodes) {
       if (m === n) continue;
       for (const q of m.doors) {
-        if (q.to >= 0 || (f && q === f[1])) continue;
+        if (q.to >= 0 || (f && q === f[1]) || (target && q !== target)) continue;
         const dx = q.ex - o.ex,
           dz = q.ez - o.ez,
           d = hypot(dx, dz);

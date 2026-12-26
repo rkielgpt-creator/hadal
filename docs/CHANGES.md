@@ -1,5 +1,14 @@
 # Hadal
 
+## 0.4 (25 December 2026)
+
+- Find six new places, from the Chain Well to the Lantern Nursery. More side roads circle back to distant rooms.
+- Tap the chart or choose Places. A brass needle guides you along roads you know. Tap the name on the chart to clear your course.
+- Search the side chambers for three blue pages. Return them to Wick for nacre and his brass dividers.
+- Ring for Corrow at the three landings. Look for his whistle in the Drowned Parish.
+- Old descents keep their roads and unfinished choices. New ground stays visible as you run and uses less memory.
+- If the connection drops during an update you accepted, the game can resume the download when you come back.
+
 ## 0.3 (25 December 2026)
 
 - Rest at the first beacon and choose Follow the current to explore now, or fight through the original Shoal and walk beyond Ondrel.

@@ -14,10 +14,12 @@ Open [the development game](http://127.0.0.1:8000/dev.html). After adding script
 
 The route planner stores its seed, mandatory stops, actual choices and unfinished previews. Each room and road rebuilds from its recorded geometry and independent streams of random numbers. The approach to an unopened fork is already solid. A road can only enter the part of an older room left free for it. The chart uses those records even after the renderer unloads distant terrain.
 
+- Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the six new rooms. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
+- Run `node tests/atlas.mjs 150` to trace return routes in complete charts. Use `node tools/dry.mjs tests/course.js --seed 112` to check locked gates, holes, chart controls and save restoration.
 - Run `node tests/routes.mjs 1000` for three exploration orders in each region. Run `node tests/seams.mjs` to check road ownership.
 - Run `node tools/tests/gen_rules.mjs shoal,parish,kelp 500 20` to check clearance, fixed destinations, slopes, shared heights, choice replay and rebuilding from a save. The final number controls how many seeds per region build every mesh twice.
 - Run `node tools/tests/gen_worker.mjs 1` to compare worker and main-thread terrain and placements. Run `node tools/tests/gen_names.mjs` for script conflicts and `node tools/tests/glsl.mjs` with Mesa EGL and GLES to compile the shaders.
-- Run `node tools/dry.mjs tests/navigation.js --seed 112` and repeat with 99. Use the same command with `seeds.js`, `crossings.js`, `journey_shoal.js`, `journey.js` and `render.js` in the tests directory. These tests use the actual game scripts and a simulated display. The journey tests skip long walks and script finishing blows. The crossing test checks movement-sized paths through the streamed collision field.
+- Run `node tools/dry.mjs tests/navigation.js --seed 112` and repeat with 99. Use the same command with `seeds.js`, `ferry.js`, `logbook.js`, `streaming.js`, `crossings.js`, `journey_shoal.js`, `journey.js` and `render.js` in the tests directory. These tests use the actual game scripts and a simulated display. The journey tests skip long walks and script finishing blows. The crossing test checks movement-sized paths through the streamed collision field.
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.
 
 ## Making a web release

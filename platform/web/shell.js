@@ -291,7 +291,7 @@
   }
   async function pick() {
     await Save.ready;
-    if (recall('docked') || Save.slots.some(Boolean)) return;
+    if (recall('docked')) return;
     await navigator.serviceWorker.ready;
     for (let i = 0; i < 40 && !navigator.serviceWorker.controller; i++) await wait(250);
     if (!navigator.serviceWorker.controller) return; // then it would be asked of the server, so rather not at all
@@ -300,27 +300,38 @@
       f.hidden = true;
       f.src = DOCK;
       const end = v => {
+        clearTimeout(timer);
         removeEventListener('message', hear);
         f.remove();
         yes(v || '');
       };
       const hear = e => e.source === f.contentWindow && e.origin === location.origin && end(e.data && e.data.dock);
       addEventListener('message', hear);
-      setTimeout(end, 5000);
+      const timer = setTimeout(end, 5000);
       document.body.appendChild(f);
     });
     const got = Object.fromEntries(jar.split(/;\s*/).map(c => [c.slice(0, c.indexOf('=')), c.slice(c.indexOf('=') + 1)])),
       [n, len] = (got.hadaln || '').split('.').map(Number);
-    remember('docked', 1);
     if (!Number.isInteger(n) || n < 1 || n > 12) return;
     const t = Array.from({ length: n }, (_, i) => got['hadal' + i] || '').join('');
     if (t.length !== len) return;
     const texts = JSON.parse(new TextDecoder().decode(await through(un64(t), DecompressionStream)));
-    let k = 0;
-    for (const x of texts) {
-      const { body } = Save.unseal(x);
-      if (body && !Save.slots[k]) await Save.put(k++, body);
+    if (!Array.isArray(texts) || !texts.length || texts.length > Save.slots.length) return;
+    const bodies = texts.map(x => typeof x === 'string' && Save.unseal(x).body);
+    if (bodies.some(b => !b)) return;
+    // A first launch may end between writes, or the player may have begun
+    // a descent while the dock was loading. Never replace it on a retry.
+    let k = 0, complete = true;
+    for (const body of bodies) {
+      if (Save.slots.some(s => s?.run === body.run) || Save.note('graves')?.[body.run]) continue;
+      const slot = Save.slots.findIndex((s, i) => !s && i !== Save.live);
+      if (slot < 0 || !(await Save.put(slot, body))) {
+        complete = false;
+        break;
+      }
+      k++;
     }
+    if (complete && Save.lasting) remember('docked', 1);
     if (k) UI.say(k > 1 ? 'Your descents came along.' : 'Your descent came along.', 6);
   }
   if (ios && kind === 'web') {
