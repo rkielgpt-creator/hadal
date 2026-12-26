@@ -454,3 +454,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .low.wide .release .newer{padding:1rem;gap:1rem}
 .low.wide .release .newer .acts{flex:0 0 41%;border-top:0;padding-top:0;justify-content:center}
 .low.wide .release .newer .go{font-size:min(1.3rem,20px)}
+
+#frame-rate{position:absolute;top:100%;left:0;font:600 12px/18px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#ebeadb;text-shadow:0 1px 3px #000;pointer-events:none}
+.set .relight{margin:.25rem 0 .8rem;color:var(--light);font-size:1rem}
+.set .relight button{margin:.5rem 0 0;display:block}

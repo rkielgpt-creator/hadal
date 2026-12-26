@@ -36,6 +36,8 @@ class HeroRig {
       return { a, b, qa: qconj(qbasis(a, n, vcross(a, n))), qb: qconj(qbasis(b, nb, vcross(b, nb))) };
     };
     this.arms = [limb(7, 8, 9, [0, 0, 1]), limb(11, 12, 13, [0, 0, 1])];
+    bindGrip(this.arms[0], bones[9], this.gripL);
+    bindGrip(this.arms[1], bones[13], this.gripR);
     this.legs = [limb(14, 15, 16, [0, 0, -1]), limb(18, 19, 20, [0, 0, -1])];
     this.edge = [0, 1, 0];
     this.swordQ = Q();
@@ -70,41 +72,12 @@ class HeroRig {
     this.P[i] = vadd(this.P[par], qrot(this.R[par], vsub(this.b[i], this.b[par])));
     this.R[i] = q;
   }
-  // two-bone reach from S to W; returns where the wrist or ankle really got to
-  ik(S, W, l1, l2, pole, rig, iu, il) {
-    let d = vsub(W, S),
-      L = vlen(d);
-    const mx = (l1 + l2) * 0.9985;
-    if (L > mx) {
-      W = vmad(S, d, mx / L);
-      d = vsub(W, S);
-      L = mx;
-    }
-    L = max(L, abs(l1 - l2) + 0.02);
-    const dn = vmul(d, 1 / max(vlen(d), 1e-6)),
-      a = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
-      h = sqrt(max(0, l1 * l1 - a * a)),
-      p = vnorm(vsub(pole, vmul(dn, vdot(pole, dn)))),
-      E = vadd(vmad(S, dn, a), vmul(p, h)),
-      a1 = vnorm(vsub(E, S)),
-      b1 = vnorm(vsub(W, E)),
-      n = vnorm(vcross(a1, vmul(p, -1))),
-      nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
-    this.R[iu] = qmul(qbasis(a1, n, vcross(a1, n)), rig.qa);
-    this.R[il] = qmul(qbasis(b1, nb, vcross(b1, nb)), rig.qb);
-    this.P[iu] = S;
-    this.P[il] = E;
-    return W;
-  }
   // s: 0 left, 1 right. G: where the grip should be, dir: where the fist's tunnel points
   arm(s, G, dir, el, qA) {
     const { P, R: Rr, b: J } = this,
       cl = s ? 10 : 6,
       ua = cl + 1,
-      fa = cl + 2,
-      hn = cl + 3,
       rig = this.arms[s],
-      gb = s ? this.gripR : this.gripL,
       sx = s ? -1 : 1;
     // the shoulder rises and rolls toward where the hand goes, more so when it goes up
     const S0 = vadd(P[3], qrot(Rr[3], vsub(J[ua], J[3]))),
@@ -115,24 +88,7 @@ class HeroRig {
     Rr[cl] = qmul(qmul(qs, Rr[3]), qaxis(0, 0, 1, sx * this.breath * 0.05));
     const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
     const pole = qrot(qA, [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)]);
-    let fd = this.fDir[s],
-      q = Q(),
-      W = G;
-    const go = vsub(gb, J[hn]),
-      f0 = vnorm([go[0], go[1], 0]);
-    for (let it = 0; it < 2; it++) {
-      let o1 = vsub(fd, vmul(dir, vdot(fd, dir)));
-      if (vlen(o1) < 0.12) o1 = vsub(vmul(pole, -1), vmul(dir, vdot(vmul(pole, -1), dir)));
-      o1 = vnorm(o1);
-      q = qmul(qbasis(o1, vcross(dir, o1), dir), qconj(qbasis(f0, vcross([0, 0, 1], f0), [0, 0, 1])));
-      W = vsub(G, qrot(q, go));
-      W = this.ik(S, W, this.len.ua, this.len.fa, pole, rig, ua, fa);
-      fd = vnorm(vsub(W, P[fa]));
-    }
-    this.fDir[s] = fd;
-    P[hn] = W;
-    Rr[hn] = q;
-    return vadd(W, qrot(q, go));
+    return reachGrip(this, s, G, S, dir, pole, ua);
   }
   // F: two feet {w, gy, lift, yaw, pit, sp, sr}
   solve(p, dt, F = this.feet) {
@@ -273,7 +229,7 @@ class HeroRig {
       const T = vadd(P[1], qrot(Rr[1], vsub(J[th], J[1])));
       let pole = qrot(fq0, [sx * 0.2, 0.12, 1]);
       if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
-      P[ft] = this.ik(T, a, this.len.th, this.len.sh, pole, this.legs[s], th, th + 1);
+      P[ft] = limbIK(this, T, a, this.len.th, this.len.sh, pole, this.legs[s], th, th + 1);
       Rr[ft] = fq;
       P[to] = vadd(P[ft], qrot(fq, vsub(J[to], J[ft])));
       Rr[to] = f.pit > 0 ? qmul(fq0, qaxis(1, 0, 0, f.pit * 0.15)) : fq;

@@ -467,7 +467,7 @@ class BodyPiece {
         B[o + 8 + k] = g * p + h * r + i * s + t * X[2];
       }
     }
-    R.rowNew[this.bones.row] = 1;
+    R.rowNew[this.bones.row] = max(R.rowNew[this.bones.row], this.bones.from + this.map.length);
   }
   step(dt) {
     this.t += dt;

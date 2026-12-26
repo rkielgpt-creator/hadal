@@ -18,15 +18,17 @@ Object.assign(World, {
 
   // ───── questions
   height(x, z) {
-    if (this.realm && !this.fixedAt(x, z)) {
-      const tx = Math.floor(x / 16),
-        tz = Math.floor(z / 16),
-        s = this.sq.get(sqKey(tx, tz));
-      if (s) {
+    if (this.realm) {
+      const tx = floor(x / 16),
+        tz = floor(z / 16),
+        s = this.sq.size && this.sq.get(sqKey(tx, tz));
+      // With no streamed square the baked answer wins even outside
+      // the fixed coast. Only test the seam if both fields exist.
+      if (s && !(this.baseNode && this.fixedAt(x, z))) {
         const u = (x - tx * 16) * 2,
           v = (z - tz * 16) * 2,
-          i = min(Math.floor(u), 31),
-          j = min(Math.floor(v), 31),
+          i = min(floor(u), 31),
+          j = min(floor(v), 31),
           a = u - i,
           b = v - j,
           o = j * SQ + i,
@@ -41,29 +43,36 @@ Object.assign(World, {
   },
   // signed distance to the edge of the walkable ground, negative inside
   walk(x, z) {
-    let d = 99;
-    if (this.h && (!this.realm || this.baseNode)) {
-      d = this.old.walk.call(this, x, z);
-      if (this.baseNode && !this.baseNode.def.shut()) {
-        const o = this.baseNode.doors[0];
-        d = min(d, segD(x, z, o.x - o.ux * 3, o.z - o.uz * 3, o.ex, o.ez) - o.w);
-      }
-    }
-    if (this.realm) {
-      const tx = Math.floor(x / 16),
-        tz = Math.floor(z / 16),
+    let d = Infinity;
+    if (this.realm && this.sq.size) {
+      const tx = floor(x / 16),
+        tz = floor(z / 16),
         s = this.sq.get(sqKey(tx, tz));
       if (s) {
         const u = (x - tx * 16) * 2,
           v = (z - tz * 16) * 2,
-          i = min(Math.floor(u), 31),
-          j = min(Math.floor(v), 31),
+          i = min(floor(u), 31),
+          j = min(floor(v), 31),
           a = u - i,
           b = v - j,
           o = j * SQ + i,
           w = s.w;
-        d = min(d, (w[o] * (1 - a) + w[o + 1] * a) * (1 - b) + (w[o + SQ] * (1 - a) + w[o + SQ + 1] * a) * b);
+        d = (w[o] * (1 - a) + w[o + 1] * a) * (1 - b) + (w[o + SQ] * (1 - a) + w[o + SQ + 1] * a) * b;
       }
+    }
+    if (!this.h || (this.realm && !this.baseNode)) return min(d, 99);
+    // The baked outline and the short lane out of its last gate lie
+    // inside the base hull. Beyond its box, use the streamed distance
+    // alone if even the nearest edge of the box is farther away.
+    const base = this.nodes[0];
+    if (d < Infinity && base?.kind === 'base') {
+      const b = base.box;
+      if (max(b[0] - x, b[1] - z, x - b[2], z - b[3]) > max(d, 0)) return d;
+    }
+    d = min(d, this.old.walk.call(this, x, z));
+    if (this.baseNode && !this.baseNode.def.shut()) {
+      const o = this.baseNode.doors[0];
+      d = min(d, segD(x, z, o.x - o.ux * 3, o.z - o.uz * 3, o.ex, o.ez) - o.w);
     }
     return d;
   },
@@ -197,6 +206,9 @@ Object.assign(World, {
     let best = null,
       bd = 0.8;
     for (const n of this.nodes) {
+      // Even the 3 m room preference cannot win outside this margin.
+      const b = n.box;
+      if (x < b[0] - 4 || z < b[1] - 4 || x > b[2] + 4 || z > b[3] + 4) continue;
       const d = hullD(n.hull, x, z) - (n.r && hypot(n.x - x, n.z - z) < n.r ? 3 : 0);
       if (d < bd) {
         bd = d;
@@ -236,8 +248,16 @@ Object.assign(World, {
       if (run === this.run) this.settling = false;
     }
   },
-  wanted(p, d = this.near.load) {
-    return this.nodes.filter(n => n.kind !== 'base' && this.away(n, p) < d).sort((a, b) => this.away(a, p) - this.away(b, p));
+  wanted(p, d = this.near.load, missing = false) {
+    const close = [];
+    for (const n of this.nodes) {
+      if (n.kind === 'base' || (missing && (this.live.has(n.id) || this.jobs.has(n.id)))) continue;
+      const b = n.box;
+      if (p[0] < b[0] - d || p[2] < b[1] - d || p[0] > b[2] + d || p[2] > b[3] + d) continue;
+      const distance = this.away(n, p);
+      if (distance < d) close.push({ n, distance });
+    }
+    return close.sort((a, b) => a.distance - b.distance).map(q => q.n);
   },
   away(n, p) {
     return hullD(n.hull, p[0], p[2]);
@@ -507,7 +527,7 @@ Object.assign(World, {
       this.hook(best, 'onEnter');
     }
     this.choose(p);
-    for (const n of this.wanted(p)) if (!this.live.has(n.id) && !this.jobs.has(n.id)) this.build(n.id);
+    for (const n of this.wanted(p, this.near.load, true)) this.build(n.id);
     for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop) this.unbuild(id);
   },
   // ways that stay shut for now: out of the hand-made level until its keeper has fallen, and out of a lair likewise
@@ -551,6 +571,7 @@ Object.assign(World, {
     for (const L of this.live.values())
       if (this.away(L.n, p) < 48) for (const s of L.r.solids) if (abs(s[0] - p[0]) < 48 && abs(s[1] - p[2]) < 48) l.push(s);
     this.solids = l;
+    this.solidIndex = l.length >= 96 ? { all: l, n: l.length, cells: new Map() } : null;
     this.solidsAt = [p[0], p[2]];
   },
   // the great landmark ahead; comes with a later step

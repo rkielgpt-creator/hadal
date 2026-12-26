@@ -505,7 +505,7 @@ Object.assign(UI, {
         F.pick([
           'q',
           'Detail',
-          'By itself, the game watches how smoothly it runs and gives up detail before it gives up speed.',
+          '“By itself” adjusts detail as you play. Rich keeps full lighting, shadows and reflections.',
           [
             ['auto', 'By itself'],
             [0, 'Light'],
@@ -513,6 +513,8 @@ Object.assign(UI, {
             [2, 'Rich'],
           ],
         ]),
+        '<div class="relight" hidden></div>',
+        F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
         sl(['shake', 'Shaking', 'How far the view is thrown by a blow.', 0, 1, 0.1]),
         F.pick([
@@ -599,6 +601,22 @@ Object.assign(UI, {
           this.tick();
           m.scrollTo({ top: m.children[i].offsetTop - m.offsetTop, behavior: 'smooth' });
         });
+        const lighting = () => {
+          const note = m.querySelector('.relight');
+          note.hidden = App.q === R.q;
+          if (note.hidden) return;
+          note.textContent = 'Resolution changed. The new lighting and shadows take effect when you reopen Hadal.';
+          if (G.mode === 'title' && Save.live < 0 && Save.lasting) {
+            const b = document.createElement('button');
+            b.className = 'alt';
+            b.textContent = 'Restart to apply';
+            b.addEventListener('click', () => {
+              if (G.mode === 'title' && Save.live < 0) location.reload();
+            });
+            note.appendChild(b);
+          }
+        };
+        lighting();
         const k01 = i => i.style.setProperty('--k', (i.value - i.min) / (i.max - i.min));
         m.querySelectorAll('input[type=range]').forEach(k01);
         m.addEventListener('input', e => {
@@ -616,6 +634,7 @@ Object.assign(UI, {
           const k = b.dataset.k;
           if (b.dataset.v !== undefined) {
             Opt.set(k, JSON.parse(b.dataset.v));
+            if (k === 'q') lighting();
             b.parentElement.querySelectorAll('button').forEach(q => q.setAttribute('aria-checked', q === b));
           } else {
             const v = Opt.get(k) ? 0 : 1;

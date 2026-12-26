@@ -32,6 +32,7 @@ const App = {
     R.Q.px = QUALITY[q].px;
     FX.q = [0.6, 0.85, 1.2][q];
     this.fail.fill(0);
+    this.good = 0;
     this.capped = 0;
     this.goal = 1 / 47;
     this.cap0 = undefined;
@@ -43,8 +44,9 @@ const App = {
       w = max(2, round(Stage.w * dpr)),
       h = max(2, round(Stage.h * dpr));
     if (force || this.cv.width !== w || this.cv.height !== h) {
-      this.cv.width = w;
-      this.cv.height = h;
+      // Assigning even the same sizes discards the browser's backing store.
+      if (this.cv.width !== w) this.cv.width = w;
+      if (this.cv.height !== h) this.cv.height = h;
       R.resize(w, h);
     }
   },
@@ -146,7 +148,17 @@ const App = {
       this.prog(0, 'This browser cannot open a WebGL 2 picture, so the descent has to wait for another device.');
       return;
     }
-    this.auto0 = this.q = window.FORCE_Q !== undefined ? FORCE_Q : this.detect();
+    // When local storage is unavailable the settings may arrive from
+    // IndexedDB or the native app. Save.ready already has a bounded wait.
+    if (!Save.note('opt')) {
+      await Save.ready;
+      if (Save.note('opt')) Opt.init();
+    }
+    // Compile the requested lighting, shadow, texture and AA variants.
+    // A later resolution change alone cannot add a missing shader.
+    this.auto0 = window.FORCE_Q !== undefined ? FORCE_Q : this.detect();
+    this.qmode = Opt.get('q');
+    this.q = this.qmode === 'auto' ? this.auto0 : this.qmode;
     UI.build();
     Input.init(cv);
     // the files travel while the picture is being made ready
@@ -252,9 +264,36 @@ const App = {
       dt = min(0.1, raw);
     if (dt < 0.0065) return;
     this.last = t;
-    if (this.paused) return;
+    if (this.paused) {
+      this.meterFrames = this.meterTime = 0;
+      return;
+    }
     this.frame(dt);
-    if (raw < 0.5) this.adapt(raw);
+    if (this.meter) this.measure(raw);
+    if (raw < 0.5 && G.mode !== 'away' && !document.hidden) this.adapt(raw);
+  },
+  // Count frames actually submitted during play, including slow frames.
+  // A menu or background gap must never be part of a fresh reading.
+  showRate(on) {
+    this.meterTime = this.meterFrames = 0;
+    const el = $('#frame-rate');
+    if (!el) return;
+    el.textContent = '';
+    el.hidden = !on;
+    this.meter = on ? el : null;
+  },
+  measure(dt) {
+    if (G.mode !== 'play' || G.cut || document.hidden || Layer.top) {
+      this.meterTime = this.meterFrames = 0;
+      if (this.meter.textContent) this.meter.textContent = '';
+      return;
+    }
+    if (this.meterFrames++) this.meterTime += dt;
+    if (this.meterTime < 1) return;
+    const fps = round((this.meterFrames - 1) / this.meterTime);
+    this.meterTime = 0;
+    this.meterFrames = 1;
+    this.meter.textContent = fps + ' fps';
   },
   frame(dt) {
     try {

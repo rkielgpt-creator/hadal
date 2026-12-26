@@ -72,15 +72,24 @@ Object.assign(G, {
       rt = [-cos(c.yaw), 0, sin(c.yaw)];
     const F = vmad(c.f, rt, c.side);
     let dd = c.dist;
-    const lights = this.beacons.filter(b => b.act && dist2(b.p, F) < c.dist + 1.2).map(b => [b.p[0], b.p[2], 0.79]);
-    for (const s of lights.length ? World.solids.concat(lights) : World.solids) {
-      const ox = F[0] - s[0],
-        oz = F[2] - s[1],
-        dx = -dir[0],
-        dz = -dir[2],
-        r = s[2] + 0.22,
-        A = dx * dx + dz * dz,
-        Bq = ox * dx + oz * dz,
+    const nearby = World.blockers(F[0], F[2], dd + 0.22),
+      count = nearby.length,
+      dx = -dir[0], dz = -dir[2], A = dx * dx + dz * dz;
+    for (let i = 0; i < count + this.beacons.length; i++) {
+      let ox, oz, r;
+      if (i < count) {
+        const s = nearby[i];
+        ox = F[0] - s[0];
+        oz = F[2] - s[1];
+        r = s[2] + 0.22;
+      } else {
+        const b = this.beacons[i - count];
+        if (!b.act || dist2(b.p, F) >= c.dist + 1.2) continue;
+        ox = F[0] - b.p[0];
+        oz = F[2] - b.p[2];
+        r = 0.79 + 0.22;
+      }
+      const Bq = ox * dx + oz * dz,
         C = ox * ox + oz * oz - r * r;
       if (C < 0) continue;
       const D = Bq * Bq - A * C;

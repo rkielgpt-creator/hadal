@@ -99,20 +99,25 @@ class HeroChain {
           y[2] -= dz * k * wb;
         }
       }
-      for (let i = 1; i < n - 1; i++) {
-        const x = p[i];
-        for (const c of col || []) {
-          const ba = vsub(c[1], c[0]),
-            u = sat(vdot(vsub(x, c[0]), ba) / (vdot(ba, ba) + 1e-9)),
-            d = vsub(x, vmad(c[0], ba, u)),
-            L = vlen(d),
-            r = c[2] + 0.014;
+      // A joint depends on the order of capsules but not on the other
+      // joints in this pass. Calculate each capsule axis once per substep.
+      if (col) for (const [A, B, radius] of col) {
+        const bx = B[0] - A[0], by = B[1] - A[1], bz = B[2] - A[2],
+          den = bx * bx + by * by + bz * bz + 1e-9, r = radius + 0.014;
+        for (let i = 1; i < n - 1; i++) {
+          const x = p[i],
+            u = sat(((x[0] - A[0]) * bx + (x[1] - A[1]) * by + (x[2] - A[2]) * bz) / den),
+            dx = x[0] - (A[0] + bx * u), dy = x[1] - (A[1] + by * u), dz = x[2] - (A[2] + bz * u),
+            L = sqrt(dx * dx + dy * dy + dz * dz);
           if (L < r && L > 1e-5) {
-            x[0] += (d[0] / L) * (r - L);
-            x[1] += (d[1] / L) * (r - L);
-            x[2] += (d[2] / L) * (r - L);
+            x[0] += (dx / L) * (r - L);
+            x[1] += (dy / L) * (r - L);
+            x[2] += (dz / L) * (r - L);
           }
         }
+      }
+      for (let i = 1; i < n - 1; i++) {
+        const x = p[i];
         if (x[1] < gy + 0.012) {
           x[1] = gy + 0.012;
           q[i][0] = lerp(q[i][0], x[0], 0.3);
@@ -133,6 +138,9 @@ class HeroChain {
       pitch = total / max_;
       k = min(1.6, pitch / HLINK);
     }
+    const even = qaxis(0, 0, 1, 0.35 + spin),
+      odd = qaxis(0, 0, 1, PI / 2 + 0.35 + spin),
+      width = k > 1 ? 1 + (k - 1) * 0.5 : 1;
     let m = 0,
       up = [0.3, 0.9, 0.2],
       left = pitch * 0.5;
@@ -147,9 +155,8 @@ class HeroChain {
         while (s < L && m < max_) {
           const e = vnorm(vsub(up, vmul(t, vdot(up, t))));
           up = e;
-          let q = qlookZ(t, e);
-          q = qmul(q, qaxis(0, 0, 1, (m & 1 ? PI / 2 : 0) + 0.35 + spin));
-          setBoneS(this.row, CHAIN0 + m, q, vmad(A, t, s), k > 1 ? 1 + (k - 1) * 0.5 : 1, k > 1 ? 1 + (k - 1) * 0.5 : 1, k * 1.03);
+          const q = qmul(qlookZ(t, e), m & 1 ? odd : even);
+          setBoneS(this.row, CHAIN0 + m, q, vmad(A, t, s), width, width, k * 1.03);
           m++;
           s += pitch;
         }
@@ -324,18 +331,24 @@ class HeroBody {
         return g.attach(3, [0.03 - u * 0.225, 1.485 - 0.035 * u * u, -0.152 + 0.075 * u * u]);
       },
       colliders: col,
-      back: j => {
-        // upper rows answer to the ribs, lower ones to the hips and the way he faces
-        const v = j / (NY - 1),
-          k = smooth(0.25, 0.7, v),
-          O = g.attach(3, [0, 1.485, -0.1]),
-          C = [0, 1, 2].map(a => qrot(g.R[3], [a === 0 ? 1 : 0, a === 1 ? 1 : 0, a === 2 ? 1 : 0])),
-          fy = dirY(g.yaw),
-          Y = vnorm(vlerp(C[1], [0, 1, 0], k)),
-          Z = vnorm(vlerp(C[2], fy, k)),
-          o = vlerp(O, [g.P[1][0], O[1], g.P[1][2]], k * 0.8);
-        const X = vnorm(vcross(Y, Z));
-        return [o[0], o[1], o[2], X[0], X[2], Y[0], Y[1], Y[2], Z[0], Z[1], Z[2], 0.06 - v * 0.5, lerp(-0.02, 0.1, v), lerp(0.16, 0.12, v)];
+      back: F => {
+        // The chest origin and axes are common to every row of the cape.
+        const O = g.attach(3, [0, 1.485, -0.1]), hips = [g.P[1][0], O[1], g.P[1][2]],
+          up = qrot(g.R[3], [0, 1, 0]), forward = qrot(g.R[3], [0, 0, 1]), fy = dirY(g.yaw);
+        for (let j = 1; j < NY; j++) {
+          // Upper rows answer to the ribs, lower ones to the hips.
+          const v = j / (NY - 1), k = smooth(0.25, 0.7, v), r = j * 14,
+            Y = vnorm(vlerp(up, [0, 1, 0], k)),
+            Z = vnorm(vlerp(forward, fy, k)),
+            o = vlerp(O, hips, k * 0.8), X = vnorm(vcross(Y, Z));
+          F[r] = o[0]; F[r + 1] = o[1]; F[r + 2] = o[2];
+          F[r + 3] = X[0]; F[r + 4] = X[2];
+          F[r + 5] = Y[0]; F[r + 6] = Y[1]; F[r + 7] = Y[2];
+          F[r + 8] = Z[0]; F[r + 9] = Z[1]; F[r + 10] = Z[2];
+          F[r + 11] = 0.06 - v * 0.5;
+          F[r + 12] = lerp(-0.02, 0.1, v);
+          F[r + 13] = lerp(0.16, 0.12, v);
+        }
       },
       layer: 5,
       cl: [0.7, 1.16, 0, 0],
@@ -370,11 +383,13 @@ class HeroBody {
         return g.attach(1, [-u * 0.135, 1.03, -0.205 + 0.03 * u * u]);
       },
       colliders: low,
-      back: j => {
-        const v = j / 8,
-          f = dirY(g.yaw),
-          o = g.P[1];
-        return [o[0], o[1], o[2], f[2], -f[0], 0, 1, 0, -f[0], 0, -f[2], 0.3, 0.2 + v * 0.1, 9];
+      back: F => {
+        const f = dirY(g.yaw), o = g.P[1];
+        F.set([o[0], o[1], o[2], f[2], -f[0], 0, 1, 0, -f[0], 0, -f[2], 0.3, 0, 9], 14);
+        for (let j = 1; j < 9; j++) {
+          if (j > 1) F.copyWithin(j * 14, 14, 28);
+          F[j * 14 + 12] = 0.2 + (j / 8) * 0.1;
+        }
       },
       layer: 5,
       cl: [0.27, 0.62, 0.71, 0],

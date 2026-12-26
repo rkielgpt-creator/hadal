@@ -29,7 +29,7 @@ function capeBehind(p, q, n0, n, NX, F, k) {
   }
 }
 class HeroCloth extends Cloth {
-  // on top of Cloth's fields: cut(i, j) → [x, y] in metres on the table; slits: [[column, from row], …]; back(j) → frame, or nothing
+  // on top of Cloth's fields: cut(i, j) → [x, y] in metres on the table; slits: [[column, from row], …]; back(F) fills one frame per free row
   constructor(o) {
     super(o);
     const { nx, ny } = o,
@@ -82,8 +82,8 @@ class HeroCloth extends Cloth {
       N = 2,
       h = min(dt, 0.033) / N;
     if (h <= 0) return;
-    const pins = [];
-    for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins.push(this.pin(i, j));
+    const pins = this.pins;
+    for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins[j * NX + i] = this.pin(i, j);
     if (hypot(pins[0][0] - p[0], pins[0][1] - p[1], pins[0][2] - p[2]) > 1.6) {
       this.reset();
       return;
@@ -98,35 +98,12 @@ class HeroCloth extends Cloth {
       ca = cos(da),
       sa = sin(da);
     this.la = an;
-    if (hypot(kx, kz) < 1)
-      for (let i = np * 3; i < n * 3; i += 3)
-        for (const A of [p, q]) {
-          const X = A[i] - L[0],
-            Z = A[i + 2] - L[2];
-          A[i] = L[0] + ca * X + sa * Z + kx;
-          A[i + 1] += ky;
-          A[i + 2] = L[2] - sa * X + ca * Z + kz;
-        }
+    if (hypot(kx, kz) < 1) clothCarry(p, q, np, L, ca, sa, kx, ky, kz);
     const col = this.colliders(),
       cb = this.cb,
       nc = min(24, col.length);
-    for (let c = 0; c < nc; c++) {
-      const A = col[c][0],
-        B_ = col[c][1],
-        o = c * 8,
-        bx = B_[0] - A[0],
-        by = B_[1] - A[1],
-        bz = B_[2] - A[2];
-      cb[o] = A[0];
-      cb[o + 1] = A[1];
-      cb[o + 2] = A[2];
-      cb[o + 3] = bx;
-      cb[o + 4] = by;
-      cb[o + 5] = bz;
-      cb[o + 6] = col[c][2];
-      cb[o + 7] = 1 / (bx * bx + by * by + bz * bz + 1e-9);
-    }
-    if (this.F) for (let j = this.pr; j < ny; j++) this.F.set(this.back(j), j * 14);
+    this.packColliders(col, nc);
+    if (this.F) this.back(this.F);
     const its = this.it || 4,
       w = this.wind,
       m = this.a.length,

@@ -52,38 +52,45 @@ const G = {
   // closest approach of a swept blade against capsules
   sweep(a0, b0, a1, b1, caps, r) {
     let best = null;
-    const seg = (p1, q1, p2, q2) => {
-      const d1 = vsub(q1, p1),
-        d2 = vsub(q2, p2),
-        rr = vsub(p1, p2),
-        a = vdot(d1, d1),
-        e = vdot(d2, d2),
-        f = vdot(d2, rr),
-        c = vdot(d1, rr),
-        b = vdot(d1, d2),
-        den = a * e - b * b;
-      let s = den > 1e-9 ? sat((b * f - c * e) / den) : 0,
-        t = (b * s + f) / (e || 1e-9);
-      if (t < 0) {
-        t = 0;
-        s = sat(-c / (a || 1e-9));
-      } else if (t > 1) {
-        t = 1;
-        s = sat((b - c) / (a || 1e-9));
-      }
-      const x = vmad(p1, d1, s),
-        y = vmad(p2, d2, t);
-      return [vdist(x, y), x, y];
-    };
-    for (let k = 0; k <= 3; k++) {
+    // Preserve sample and capsule order so simultaneous contacts, including
+    // bells, choose the same hit. Only a winning contact needs a point array.
+    const last = a0 === a1 && b0 === b1 ? 0 : 3;
+    for (let k = 0; k <= last; k++) {
       const u = k / 3,
-        a = vlerp(a0, a1, u),
-        b = vlerp(b0, b1, u);
-      for (const c of caps) {
-        const [d, x, y] = seg(a, b, c[0], c[1]);
-        if (d < c[2] + r) {
-          const s = d - c[2] + (c[3] === 'bell' ? 0.6 : 0);
-          if (!best || s < best.s) best = { s, p: vlerp(y, x, min(1, c[2] / max(d, 1e-3))), part: c[3] };
+        ax = lerp(a0[0], a1[0], u), ay = lerp(a0[1], a1[1], u), az = lerp(a0[2], a1[2], u),
+        dx = lerp(b0[0], b1[0], u) - ax,
+        dy = lerp(b0[1], b1[1], u) - ay,
+        dz = lerp(b0[2], b1[2], u) - az,
+        a = dx * dx + dy * dy + dz * dz;
+      for (const cap of caps) {
+        const p = cap[0], q = cap[1],
+          ix = q[0] - p[0], iy = q[1] - p[1], iz = q[2] - p[2],
+          rx = ax - p[0], ry = ay - p[1], rz = az - p[2],
+          e = ix * ix + iy * iy + iz * iz,
+          f = ix * rx + iy * ry + iz * rz,
+          c = dx * rx + dy * ry + dz * rz,
+          b = dx * ix + dy * iy + dz * iz,
+          den = a * e - b * b;
+        let s = den > 1e-9 ? sat((b * f - c * e) / den) : 0,
+          t = (b * s + f) / (e || 1e-9);
+        if (t < 0) {
+          t = 0;
+          s = sat(-c / (a || 1e-9));
+        } else if (t > 1) {
+          t = 1;
+          s = sat((b - c) / (a || 1e-9));
+        }
+        const x = p[0] + ix * t, y = p[1] + iy * t, z = p[2] + iz * t,
+          vx = ax + dx * s - x, vy = ay + dy * s - y, vz = az + dz * s - z,
+          reach = cap[2] + r;
+        if (abs(vx) >= reach || abs(vy) >= reach || abs(vz) >= reach) continue;
+        const d = hypot(vx, vy, vz);
+        if (d < reach) {
+          const score = d - cap[2] + (cap[3] === 'bell' ? 0.6 : 0);
+          if (!best || score < best.s) {
+            const w = min(1, cap[2] / max(d, 1e-3));
+            best = { s: score, p: [x + vx * w, y + vy * w, z + vz * w], part: cap[3] };
+          }
         }
       }
     }

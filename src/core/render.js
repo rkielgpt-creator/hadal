@@ -35,7 +35,7 @@ const R = {
   transp: [],
   bones: new Float32Array(MAXB * 3 * 4 * MAXROW),
   rowUsed: new Uint8Array(MAXROW).fill(1, 0, 1), // row 0 is always the hero's
-  rowNew: new Uint8Array(MAXROW), // written since the last upload
+  rowNew: new Uint16Array(MAXROW), // end of the dirty bone prefix in each row
   drops: [],
   t: 0,
   frame: 0,
@@ -155,6 +155,7 @@ const R = {
     if (this.Q.taa) {
       this.hisA = new Target(w, h);
       this.hisB = new Target(w, h);
+      this.dual = this.resolveTargets();
     }
     this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
     this.vol = new Target(w / this.Q.vd, h / this.Q.vd);
@@ -168,6 +169,31 @@ const R = {
       b = max(2, b >> 1);
       this.chain.push(new Target(a, b));
     }
+  },
+  // Once the composite has consumed main.c, the original scene colour is
+  // dead. Write the resolved image there AND into the next history in one
+  // pass. Then mask off history before adding the transparent effects.
+  // The scene depth texture stays on the original FBO for sampling.
+  resolveTargets() {
+    const both = this.both = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
+    this.onlyColor = [gl.COLOR_ATTACHMENT0];
+    for (const t of [this.hisA, this.hisB]) {
+      t.bind();
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.main.c.t, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t.c.t, 0);
+      gl.drawBuffers(both);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        // Keep the single-output path available for limited drivers.
+        for (const target of [this.hisA, this.hisB]) {
+          target.bind();
+          gl.drawBuffers(this.onlyColor);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.c.t, 0);
+        }
+        return false;
+      }
+    }
+    return true;
   },
   setCamera(pos, look, up, fov, aspect) {
     const c = (this.cam = this.cam || {});
@@ -308,7 +334,8 @@ const R = {
   },
   vis_(pl, s) {
     if (!s.c) return true;
-    for (const p of pl) if (p[0] * s.c[0] + p[1] * s.c[1] + p[2] * s.c[2] + p[3] < -s.rad) return false;
+    const radius = s.drift ? s.restRadius + s.drift * abs(this.sway[1]) : s.rad;
+    for (const p of pl) if (p[0] * s.c[0] + p[1] * s.c[1] + p[2] * s.c[2] + p[3] < -radius) return false;
     return true;
   },
   // what each pass of the last picture cost: [triangles, draw calls]
@@ -325,6 +352,8 @@ const R = {
     const pl = this.frustum(VP),
       P = this.P,
       Z = [0, 0, 0, 0];
+    // Only the part above the waterline survives the reflection shader.
+    if (pre === 'r') pl.push([0, 1, 0, -clip]);
     let last = null;
     const main = pre === '';
     const use = p => {
@@ -335,7 +364,10 @@ const R = {
         if (pre !== 'd') {
           this.lit(p, eye);
           if (p.u.uBorn) p.set('uBorn', Z).set('uBorn2', Z).set('uSilt', this.silt);
-          p.set('uMK', LAYER_K).set('uMT', LAYER_T);
+          if (!p.materials) {
+            p.set('uMK', LAYER_K).set('uMT', LAYER_T);
+            p.materials = true;
+          }
           Gore.ground(p);
           if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
@@ -350,6 +382,10 @@ const R = {
     gl.cullFace(gl.BACK);
     for (const a of this.actors) {
       if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
+      // Keep the original history slot even if this draw is rejected.
+      // The shadow and reflected eye use independent planes.
+      const owner = main ? (a.still ? 1 : this.follow(a)) : 0;
+      if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
         cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
         p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
@@ -358,7 +394,7 @@ const R = {
       if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', 0);
       else p.set('uM', a.m);
       this.mesh(p, a.mesh);
-      if (main) p.set('uOwn', a.still ? 1 : this.follow(a));
+      if (main) p.set('uOwn', owner);
       if (pre !== 'd')
         p.set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
           .set('uFlash', a.flash || Z)
@@ -520,14 +556,14 @@ const R = {
     this.comp.bind(1);
     P.comp.use().set('uC', this.main.c).set('uO', this.occ.c).set('uV', this.vol2.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
     fsTri();
-    this.addUp(c, J);
+    const color = this.addUp(c, J);
     // 5 transparent layers: sprites, trails, veils
     for (const f of this.transp) f(c);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     // 6 bloom
-    let src = this.comp.c;
+    let src = color;
     this.chain.forEach((t, i) => {
       t.bind(1);
       P.down
@@ -549,7 +585,7 @@ const R = {
     // 7 grade, antialias, present
     this.ldr.bind(1);
     const g = P.grade.use();
-    g.set('uC', this.comp.c)
+    g.set('uC', color)
       .set('uB', this.chain[1].c)
       .set('uB2', this.chain[0].c)
       .set('uZ', this.main.d)
@@ -653,9 +689,13 @@ const R = {
     return id;
   },
   addUp(c, J) {
-    if (!this.hisA || this.noTaa) return;
+    if (!this.hisA || this.noTaa) return this.comp.c;
     const cut = !this._pVP || vdist(this._pE, c.pos) > 2.5 || vdot(this._pF, c.fwd) < 0.6; // a cut in the film: start afresh
-    this.hisB.bind(1);
+    this.hisB.bind(!this.dual);
+    if (this.dual) {
+      gl.drawBuffers(this.both);
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.both);
+    }
     this.P.taa
       .use()
       .set('uC', this.comp.c)
@@ -670,13 +710,17 @@ const R = {
     fsTri();
     this.hisOk = 1;
     [this.hisA, this.hisB] = [this.hisB, this.hisA];
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.hisA.f);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.comp.f);
-    gl.blitFramebuffer(0, 0, this.comp.w, this.comp.h, 0, 0, this.comp.w, this.comp.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.comp.f);
+    if (this.dual) gl.drawBuffers(this.onlyColor);
+    else {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.hisA.f);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.comp.f);
+      gl.blitFramebuffer(0, 0, this.comp.w, this.comp.h, 0, 0, this.comp.w, this.comp.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.comp.f);
+    }
     this._pVP = c.VP;
     this._pE = c.pos.slice();
     this._pF = c.fwd.slice();
+    return this.dual ? this.main.c : this.comp.c;
   },
   sky(I, eye) {
     const p = this.P.sky.use();
@@ -688,7 +732,8 @@ const R = {
   takeRow() {
     for (let r = 1; r < MAXROW; r++)
       if (!this.rowUsed[r]) {
-        this.rowUsed[r] = this.rowNew[r] = 1;
+        this.rowUsed[r] = 1;
+        this.rowNew[r] = MAXB;
         this.bones.fill(0, r * MAXB * 12, (r + 1) * MAXB * 12); // so nothing of the last owner shows before the first pose
         return r;
       }
@@ -704,18 +749,32 @@ const R = {
     return n;
   },
   uploadBones() {
-    // only the rows somebody posed since the last picture, neighbours in one go
+    // Skip unused tails of short rigs. Coalesce adjacent rows with a
+    // similar width. UNPACK_ROW_LENGTH keeps the original CPU stride.
     const D = this.rowNew;
-    gl.activeTexture(gl.TEXTURE15);
-    gl.bindTexture(gl.TEXTURE_2D, this.boneTex.t);
-    for (let a = 0, b; a < MAXROW; a = b + 1) {
-      for (b = a; b < MAXROW && D[b]; b++) D[b] = 0;
-      if (b > a) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, MAXB * 3, b - a, gl.RGBA, gl.FLOAT, this.bones, a * MAXB * 12);
+    let active = false, strided = false;
+    for (let a = 0; a < MAXROW;) {
+      if (!D[a]) { a++; continue; }
+      if (!active) {
+        gl.activeTexture(gl.TEXTURE15);
+        gl.bindTexture(gl.TEXTURE_2D, this.boneTex.t);
+        active = true;
+      }
+      let width = D[a], b = a + 1;
+      while (b < MAXROW && D[b] && (D[b] <= MAXB / 2) === (width <= MAXB / 2)) width = max(width, D[b++]);
+      if (!strided && b > a + 1 && width < MAXB) {
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, MAXB * 3);
+        strided = true;
+      }
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, width * 3, b - a, gl.RGBA, gl.FLOAT, this.bones, a * MAXB * 12);
+      D.fill(0, a, b);
+      a = b;
     }
+    if (strided) gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
   },
   setBone(row, i, q, p, b) {
     // rotation q about bind point b, moved to p
-    this.rowNew[row] = 1;
+    if (this.rowNew[row] <= i) this.rowNew[row] = i + 1;
     const o = (row * MAXB + i) * 12,
       B = this.bones,
       x = q[0],

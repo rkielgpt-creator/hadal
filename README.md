@@ -16,6 +16,14 @@ That link is all anybody needs. Nothing to install, no account, no advertising.
 
 **Take it with you as one file.** [Hadal.html](https://rkielgpt-creator.github.io/hadal/Hadal.html) is the whole game. Save it, then open it from your downloads in any browser, with or without a connection.
 
+## Picture on a phone
+
+In **Settings → Picture → Detail**, choose **Rich** for the highest detail, full lighting and shadows. Changes to resolution take effect immediately. If the game asks you to reopen it, choose **Restart to apply** at the title or close and reopen Hadal to load the new lighting. During a descent, save before closing.
+
+**By itself** adjusts detail as you play. **Show frame rate** displays the number of frames the game draws per second during play. The display, power settings and temperature of the phone can affect the reading.
+
+[The Shoal with Rich lighting at 1704 × 786](docs/rich-shoal.png)
+
 ## Beyond the Shoal
 
 Light the first beacon and rest there. Choose **Follow the current** to reach the changing coast now. You can also follow the original road through the Shoal and walk beyond Ondrel after the battle.

@@ -13,7 +13,7 @@ float levi(vec2 p,vec4 L,float b){if(L.w<=0.)return 1.;vec2 q=r2(L.z)*(p-L.xy)/L
  float w=x<0.?0.:7.4*pow(clamp(x,0.,1.),.42)*pow(clamp(1.-x,0.,1.),.85)*1.35+.55*(1.-smoothstep(.9,1.25,x));float d=abs(q.y)-w;if(x<0.)d=length(vec2(q.x+26.,q.y));
  vec2 f=vec2(q.x+9.,abs(q.y)-5.);f=r2(-.62+.16*sin(ph*1.3))*f;d=min(d,(length(f*vec2(.21,1.)-vec2(1.6,0.))-1.75));
  vec2 g=vec2(q.x-8.,abs(q.y)-2.6);g=r2(-.5)*g;d=min(d,length(g*vec2(.3,1.)-vec2(1.,0.))-1.);
- for(int i=0;i<4;i++){float k=float(i)-1.5;float yy=q.y-k*.9-sin(q.x*.23-ph*1.6+k*1.9)*(q.x-18.)*.16-k*(q.x-20.)*.11;float t=clamp((q.x-20.)/21.,0.,1.);if(q.x>18.&&q.x<41.)d=min(d,abs(yy)-.75*(1.-t)-.06);}
+ if(q.x>18.&&q.x<41.)for(int i=0;i<4;i++){float k=float(i)-1.5;float yy=q.y-k*.9-sin(q.x*.23-ph*1.6+k*1.9)*(q.x-18.)*.16-k*(q.x-20.)*.11;float t=clamp((q.x-20.)/21.,0.,1.);d=min(d,abs(yy)-.75*(1.-t)-.06);}
  return smoothstep(-b,b,d*L.w);}
 vec2 seaP(vec3 p){return p.xz+uL.xz/uL.y*(SEA-p.y);}
 float web(vec2 s){float a=texture(uCau,s*.050+vec2(.010,.006)*uT).r,b=texture(uCau,s.yx*.067-vec2(.008,.011)*uT).r;return min(a,b);}
@@ -49,6 +49,15 @@ bool inBox(vec3 s){return all(greaterThan(s.xy,vec2(.002)))&&all(lessThan(s,vec3
 float seaSh1(vec3 p,float b){vec3 s=(uMS*vec4(p,1.)).xyz*.5+.5;float a=inBox(s)?texture(uShS,vec3(s.xy,s.z-b)):1.;if(uShK>0.){s=(uMS2*vec4(p,1.)).xyz*.5+.5;a=mix(a,inBox(s)?texture(uShS2,vec3(s.xy,s.z-b)):1.,uShK);}return a;}
 float visAt(vec3 p){float a=texture(uVis,clamp((p-uVLo)/uVSz,.01,.99)).r;if(uVisK>0.)a=mix(a,texture(uVis2,clamp((p-uVLo2)/uVSz2,.01,.99)).r,uVisK);return a;}
 `;
+// Rotate one fixed disk per pixel. Emit literal offsets to avoid both
+// dynamic array indexing and a trigonometric call for each shadow tap.
+function shadowTaps(n, spiral) {
+  return Array.from({ length: n }, (_, i) => {
+    const a = Math.fround(i * Math.fround(spiral ? 2.39996 : 1.5708)), r = spiral ? Math.sqrt((i + 0.5) / n) : 1.5;
+    const v = 'vec2(' + (r * Math.cos(a)).toFixed(10) + ',' + (r * Math.sin(a)).toFixed(10) + ')';
+    return 'r+=texture(tex,vec3(s.xy+' + v + '*spin,s.z));';
+  }).join('\n');
+}
 const GLSL_LIGHT = `
 #ifdef GLOW
 // every small flame round the player, gathered into one coarse box of coloured light (R.stepGlow)
@@ -63,17 +72,35 @@ vec3 fsch(vec3 f0,float u){float f=pow(clamp(1.-u,0.,1.),5.);return f+f0*(1.-f);
 #ifdef BALLS
 // the lantern has no shadow map; the bodies near it are a few balls, and a ball between here and the flame is easy to see
 uniform vec4 uBall[BALLS];uniform int uBn;
-float ballSh(vec3 p,vec3 f){vec3 d=f-p;float T=length(d);d/=T;float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];vec3 c=b.xyz-p;float t=dot(c,d);if(t<=.0||t>=T)continue;float w=.02+.16*t/max(T-t,.12);s=min(s,mix(.10,1.,smoothstep(b.w*.72-w,b.w+w,length(c-d*t))));}return s;}
+float ballSh(vec3 p,vec3 d,float T){float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];vec3 c=b.xyz-p;float t=dot(c,d);if(t<=.0||t>=T)continue;float w=.02+.16*t/max(T-t,.12);s=min(s,mix(.10,1.,smoothstep(b.w*.72-w,b.w+w,length(c-d*t))));}return s;}
 #endif
-float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){vec3 q=p+n*(.035+.05*(1.-nl));vec3 s=(uMS*vec4(q,1.)).xyz*.5+.5;float r=0.;
+float shadowDisk(sampler2DShadow tex,vec3 s,mat2 spin){
+ float r=0.;
  #ifdef HQ
- const int K=8;
+ ${shadowTaps(8,true)}
+ return r*.125;
  #else
- const int K=4;
+ ${shadowTaps(4,true)}
+ return r*.25;
  #endif
- float an=(ign(fc)+uFrm)*TAU;float sh=1.;if(inBox(s)){for(int i=0;i<K;i++){float t=(float(i)+.5)/float(K);vec2 o=vec2(cos(an+float(i)*2.39996),sin(an+float(i)*2.39996))*sqrt(t)*2.2*uShT.x;r+=texture(uShS,vec3(s.xy+o,s.z-.0008));}sh=r/float(K);}
- if(uShK>0.){s=(uMS2*vec4(q,1.)).xyz*.5+.5;r=0.;float s2=1.;if(inBox(s)){for(int i=0;i<4;i++){vec2 o=vec2(cos(an+float(i)*1.5708),sin(an+float(i)*1.5708))*1.5*uShT.x;r+=texture(uShS2,vec3(s.xy+o,s.z-.0008));}s2=r*.25;}sh=mix(sh,s2,uShK);}
- s=(uMD*vec4(p+n*.018,1.)).xyz*.5+.5;if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997)))){r=0.;for(int i=0;i<K;i++){float t=(float(i)+.5)/float(K);vec2 o=vec2(cos(an+float(i)*2.39996),sin(an+float(i)*2.39996))*sqrt(t)*1.9*uShT.y;r+=texture(uShD,vec3(s.xy+o,s.z-.0012));}sh*=r/float(K);}
+}
+float shadowFade(sampler2DShadow tex,vec3 s,mat2 spin){
+ float r=0.;
+ ${shadowTaps(4,false)}
+ return r*.25;
+}
+float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
+ vec3 q=p+n*(.035+.05*(1.-nl)),s=(uMS*vec4(q,1.)).xyz*.5+.5;
+ mat2 spin=r2((ign(fc)+uFrm)*TAU);float sh=1.;
+ if(inBox(s))sh=shadowDisk(uShS,vec3(s.xy,s.z-.0008),spin*(2.2*uShT.x));
+ if(uShK>0.){
+  s=(uMS2*vec4(q,1.)).xyz*.5+.5;
+  float s2=inBox(s)?shadowFade(uShS2,vec3(s.xy,s.z-.0008),spin*uShT.x):1.;
+  sh=mix(sh,s2,uShK);
+ }
+ s=(uMD*vec4(p+n*.018,1.)).xyz*.5+.5;
+ if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997))))
+  sh*=shadowDisk(uShD,vec3(s.xy,s.z-.0012),spin*(1.9*uShT.y));
  return sh;}
 `;
 // ─── uber vertex shader: SKIN | INST | plain, REFL / DEPTH variants
@@ -282,10 +309,14 @@ ${GORE.g}
  #endif
  // local lights
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=1./(d2+.09);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);at*=wn*wn;
+  // On an opaque uncoated surface a back light cannot add diffuse,
+  // specular, fuzz or transmission. Skip even the lantern's blockers.
+  float n2=dot(N,l);
+  if(n2<=0.&&sss==0.&&thr==0.&&coat==0.)continue;
   #if defined(BALLS)&&!defined(SKIN)&&!defined(CLOTH)
-  if(i==0)at*=ballSh(vP,uPL[0].xyz);
+  if(i==0)at*=ballSh(vP,l,d);
   #endif
-  float n2=dot(N,l);vec3 dd=clamp((n2+wr3)/((1.+wr3)*(1.+wr3)),0.,1.);vec3 h=normalize(l+V);
+  vec3 dd=clamp((n2+wr3)/((1.+wr3)*(1.+wr3)),0.,1.);vec3 h=normalize(l+V);
   float gs=smoothstep(-.12,.2,dot(Ng,l));col+=uPC[i].rgb*at*(df*dd*.32+gs*max(n2,0.)*dggx(clamp(dot(N,h),0.,1.),max(a,.02))*vsm(nv,max(n2,0.),a)*fsch(f0,clamp(dot(V,h),0.,1.))+sss*alb*.35*pow(clamp(dot(V,-normalize(l+N*.4)),0.,1.),2.)+alb*(fzr*dd.g*.8+thr*(.30*max(-n2,0.)+1.2*pow(clamp(dot(-V,l),0.,1.),6.)*max(-n2,0.))));
   if(coat>0.){float n1c=max(dot(Nc,l),0.);col+=uPC[i].rgb*at*coat*gs*n1c*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.03))*vsm(nvc,n1c,ac)*fsch(vec3(.04),clamp(dot(V,h),0.,1.));}}
  // ambient
@@ -502,7 +533,10 @@ void main(){float z=texture(uZ,uv).r;vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 
  float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d);float pt=0.;
  for(int i=0;i<N;i++){float u=(float(i)+j)/float(N);float t=M*u*u*.55+M*u*.45;float dt=t-pt;pt=t;vec3 q=uEye+d*t;float den=uFogD*(uMist.x+uMist.y*exp(-max(q.y,0.)*uMist.z));den*=.45+1.1*texture(uCau,q.xz*.021+vec2(q.y*.013,-q.y*.02)+vec2(.004,.002)*uT).g;
   float sh=seaSh1(q,.0008);float vis=visAt(q);
-  vec3 S=fc*(.25+.75*vis)*.72+uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21;
+  // No caustic taps in full shade. Keep roof() in uniform control flow
+  // when a canopy is active because its mip selection uses derivatives.
+  vec3 S=fc*(.25+.75*vis)*.72;
+  if(uCur.w>0.||sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21;
   #ifdef GLOW
   {vec3 u=(q-uGLo)/uGSz;if(all(greaterThan(u,vec3(0.)))&&all(lessThan(u,vec3(1.)))){vec3 g=texture(uGlow,u).rgb;S+=g*g*.55;}}
   #endif
@@ -531,10 +565,10 @@ const FS_COMP = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO
 void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float z=lz(texture(uZ,uv).r);vec4 s=vec4(0);float w=0.;for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;float zz=lz(texture(uZ,c).r);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(zz-z)/max(z,.1)*6.);s+=texture(uV,c)*k;w+=k;}s/=w;vec4 c=texture(uC,uv);if(c.a>.99)c.rgb*=texture(uO,uv).r;o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
 // ─── several pictures into one: each is shaken by less than a pixel, the last ones are carried along with the camera and kept while they agree.
 // Alpha says whose pixel it is: 1 the world; a number over 32 a body, whose own movement is taken off as well; 0 nobody's, keep nothing
-const FS_TAA = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
+const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
 vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
 vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
-void main(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,uv);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a;
+void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,uv);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a;
  #ifdef HQ
  const int K=8;vec2 D[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),vec2(1,1),vec2(-1,1),vec2(1,-1),vec2(-1,-1));
  #else
@@ -554,13 +588,29 @@ void main(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,uv);vec3 m=
  h=texture(uH,v).rgb;
  #endif
  vec3 y=a_(h),a=max(lo,m1-sd*mix(1.15,.85,body)),b=min(hi,m1+sd*mix(1.15,.85,body)),cc=(a+b)*.5,e=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/e);float mx=max(r.x,max(r.y,r.z));if(mx>1.)y=cc+d/mx;
- float mv=length((v-uv)*n),k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,.80,body);o=vec4(b_(mix(m,y,k)),1.);if(!(o.r>=0.))o=vec4(c.rgb,1.);}`;
+ float mv=length((v-uv)*n),k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,.80,body);o=vec4(b_(mix(m,y,k)),1.);if(!(o.r>=0.))o=vec4(c.rgb,1.);}
+// Preserve identical history while the transparent pass edits only the display.
+void main(){resolveHistory();history=o;}`;
 // ─── bloom
 const FS_DOWN = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uFirst;vec3 s(vec2 p){return min(texture(uC,p).rgb,vec3(40.));}
-void main(){vec2 e=1./vec2(textureSize(uC,0));vec3 a=s(uv+e*vec2(-1,-1)),b=s(uv+e*vec2(1,-1)),c=s(uv+e*vec2(-1,1)),d=s(uv+e*vec2(1,1)),m=s(uv);vec3 f=s(uv+e*vec2(-2,0)),g=s(uv+e*vec2(2,0)),h=s(uv+e*vec2(0,-2)),i=s(uv+e*vec2(0,2));vec3 r;
- if(uFirst>.5){a/=1.+max(a.r,max(a.g,a.b));b/=1.+max(b.r,max(b.g,b.b));c/=1.+max(c.r,max(c.g,c.b));d/=1.+max(d.r,max(d.g,d.b));r=(a+b+c+d)*.25;r/=max(1.-max(r.r,max(r.g,r.b)),.02);}else r=(a+b+c+d)*.125+m*.125+(f+g+h+i)*.09375;
+void main(){vec2 e=1./vec2(textureSize(uC,0));vec3 a=s(uv+e*vec2(-1,-1)),b=s(uv+e*vec2(1,-1)),c=s(uv+e*vec2(-1,1)),d=s(uv+e*vec2(1,1));vec3 r;
+ if(uFirst>.5){a/=1.+max(a.r,max(a.g,a.b));b/=1.+max(b.r,max(b.g,b.b));c/=1.+max(c.r,max(c.g,c.b));d/=1.+max(d.r,max(d.g,d.b));r=(a+b+c+d)*.25;r/=max(1.-max(r.r,max(r.g,r.b)),.02);}else{
+  vec3 m=s(uv),f=s(uv+e*vec2(-2,0)),g=s(uv+e*vec2(2,0)),h=s(uv+e*vec2(0,-2)),i=s(uv+e*vec2(0,2));
+  r=(a+b+c+d)*.125+m*.125+(f+g+h+i)*.09375;
+ }
  if(!(r.r>=0.&&r.g>=0.&&r.b>=0.))r=vec3(0);o=vec4(r,1.);}`;
-const FS_UP = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uK;void main(){vec2 e=1./vec2(textureSize(uC,0));vec3 r=texture(uC,uv).rgb*4.;r+=(texture(uC,uv+e*vec2(1,0)).rgb+texture(uC,uv-e*vec2(1,0)).rgb+texture(uC,uv+e*vec2(0,1)).rgb+texture(uC,uv-e*vec2(0,1)).rgb)*2.;r+=texture(uC,uv+e).rgb+texture(uC,uv-e).rgb+texture(uC,uv+e*vec2(1,-1)).rgb+texture(uC,uv+e*vec2(-1,1)).rgb;o=vec4(r/16.*uK,1.);}`;
+// A separable 1:2:1 tent on a linearly sampled image gives the four
+// texels around the fractional position f weights (1-f, 2-f, 1+f, f)/4.
+// Pair adjacent weights into one bilinear fetch along each axis. This
+// keeps the same footprint even for odd sizes and clamped borders.
+const FS_UP = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uK;
+void main(){
+ vec2 n=vec2(textureSize(uC,0)),p=uv*n-.5,f=fract(p),center=floor(p)+.5;
+ vec2 a=3.-2.*f,b=1.+2.*f,lo=(center-(1.-f)/a)/n,hi=(center+1.+f/b)/n;
+ vec3 top=texture(uC,lo).rgb*a.x+texture(uC,vec2(hi.x,lo.y)).rgb*b.x;
+ vec3 bot=texture(uC,vec2(lo.x,hi.y)).rgb*a.x+texture(uC,hi).rgb*b.x;
+ o=vec4((top*a.y+bot*b.y)/16.*uK,1.);
+}`;
 // ─── grade + tonemap, then FXAA + sharpen to screen
 const FS_GRADE = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uB;uniform sampler2D uB2;uniform sampler2D uZ;uniform vec2 uNF;uniform float uExp;uniform vec4 uDof;uniform float uSat;uniform vec4 uFade;uniform float uHurt;uniform float uT;uniform float uAb;uniform vec3 uRad;uniform float uBK;uniform float uHeat;uniform sampler2D uCau;uniform float uCon;uniform vec3 uTs;uniform vec3 uTh;
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}

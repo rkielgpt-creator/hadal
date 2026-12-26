@@ -59,6 +59,12 @@ Object.assign(R, {
     } else {
       t.c = vlerp(lo, hi, 0.5);
       t.rad = vdist(lo, hi) / 2;
+      for (const s of t.statics) if (s.kind === 'sway') {
+        Batches.enclose(s);
+        if (!s.drift) continue;
+        t.restRadius = max(t.restRadius || t.rad, vdist(t.c, s.c) + s.restRadius);
+        t.drift = max(t.drift || 0, s.drift);
+      }
     }
     const how = t.born === true ? 'new' : t.born || false,
       b = BECOME[how],
@@ -600,8 +606,8 @@ Object.assign(R, {
         le = -1,
         lb = null,
         lf = -1;
-      for (const s of l) {
-        const far = s.vao2 || s.n ? s.far || 0 : 0;
+      for (let j = 0; j < l.length; j++) {
+        const s = l[j], far = s.vao2 || s.n ? s.far || 0 : 0;
         if (far !== lf) p.set('uFar', (lf = far));
         if (s.mesh !== lm) this.mesh(p, (lm = s.mesh));
         if (s.m) p.set('uM', s.m);
@@ -611,7 +617,8 @@ Object.assign(R, {
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
         if (s.two) gl.disable(gl.CULL_FACE);
         const lod = s.vao2 && (refl || s.d > (s.lod || 24) * lk) ? 1 : 0;
-        s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
+        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lod, lk);
+        else s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
         if (s.two) gl.enable(gl.CULL_FACE);
       }
     }

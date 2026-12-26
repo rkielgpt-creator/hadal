@@ -29,6 +29,7 @@ const World = {
     for (const s of this.statics) if (s.free) s.free();
     this.statics = R.statics = [];
     this.solids = [];
+    this.solidIndex = null;
     this.flames = [];
     this.region = null;
   },
@@ -179,6 +180,7 @@ const World = {
       }
     }
     statics.push({ name: 'terrain', kind: 'terr', mesh: this.meshes.terrain, m: m4() });
+    for (const s of statics) if (s.kind === 'sway') Batches.enclose(s);
     this.statics = statics;
     // nearest first helps early depth rejection
     return statics;
@@ -210,10 +212,33 @@ const World = {
     ar = min(ar, max(abs(x) - 4, abs(z - 80) - 3));
     return min(d, ar);
   },
+  // The body, camera and nearby creatures often share one 8 m square.
+  // Build its candidate list once per gather, only for occupied squares.
+  // Eight metres of padding covers the reach of the query from any
+  // point in the square. Longer casts and appended breakables use all props.
+  blockers(x, z, reach) {
+    const index = this.solidIndex;
+    if (!index || reach > 8 || index.all !== this.solids || index.n !== this.solids.length) return this.solids;
+    const tx = floor(x / 8), tz = floor(z / 8), key = sqKey(tx, tz);
+    let nearby = index.cells.get(key);
+    if (!nearby) {
+      const cx = tx * 8 + 4, cz = tz * 8 + 4;
+      nearby = [];
+      for (const s of this.solids) {
+        const limit = s[2] + 12;
+        if (abs(s[0] - cx) <= limit && abs(s[1] - cz) <= limit) nearby.push(s);
+      }
+      index.cells.set(key, nearby);
+    }
+    return nearby;
+  },
   // push a body of radius r out of walls and props; returns corrected [x,z]
   collide(x, z, r, zMin = -1e9, zMax = 1e9) {
-    for (const s of this.solids) {
-      const dx = x - s[0],
+    const x0 = x, z0 = z;
+    let nearby = this.blockers(x, z, r);
+    for (let i = 0; i < nearby.length; i++) {
+      const s = nearby[i],
+        dx = x - s[0],
         dz = z - s[1],
         m = s[2] + r,
         q = dx * dx + dz * dz;
@@ -221,6 +246,12 @@ const World = {
         const l = sqrt(q);
         x = s[0] + (dx / l) * m;
         z = s[1] + (dz / l) * m;
+        // A chain of pushes can leave the padded square. Continue in
+        // original order from this point to avoid dropping a later contact.
+        if (nearby !== this.solids && (abs(x - x0) > 8 - r || abs(z - z0) > 8 - r)) {
+          nearby = this.solids;
+          i = nearby.indexOf(s);
+        }
       }
     }
     for (let k = 0; k < 3; k++) {

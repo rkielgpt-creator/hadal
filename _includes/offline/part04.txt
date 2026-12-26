@@ -1,4 +1,589 @@
-{% raw %}oing
+{% raw %} sin(t * 1.3)));
+    if (!long) P[HB.MW0] = vadd(g.attach(5, b[HB.MW0]), qrot(H, [0, 0, X[1] * 0.25]));
+    R_[HB.MW0] = r0;
+    P[HB.MW1] = vadd(P[HB.MW0], qrot(r0, vadd(vsub(b[HB.MW1], b[HB.MW0]), [0, 0, X[1] * 0.35])));
+    R_[HB.MW1] = r1;
+    P[HB.MW2] = vadd(P[HB.MW1], qrot(r1, vadd(vsub(b[HB.MW2], b[HB.MW1]), [0, 0, X[1] * 0.4])));
+    R_[HB.MW2] = r2;
+    const k = X[13];
+    for (let i = 0; i < 8; i++) {
+      const a = (i * TAU) / 8,
+        j = HB.LIP + i,
+        d = vsub(b[j], b[HB.MW2]);
+      P[j] = vadd(P[HB.MW2], qrot(r2, vmul(d, k)));
+      R_[j] = qmul(r2, qaxis(-cos(a), sin(a), 0, -X[4 + i]));
+    }
+    P[HB.TNG] = vadd(P[HB.MW2], qrot(r2, vadd(vmul(vsub(b[HB.TNG], b[HB.MW2]), k), [0, 0, X[12]])));
+    R_[HB.TNG] = r2;
+    this.size = k;
+  }
+  // no helm, only neck: it stands up out of the collar in a bow and bends down over you. Returns which way the mouth faces when at rest
+  rear(dt, t, w) {
+    const { g, s, sd } = this,
+      P = g.P,
+      R_ = g.R,
+      b = g.b,
+      k = sat(this.reach / 0.4), // striking: the bow goes straight
+      up = this.up || 0,
+      A = [-0.34, -0.12, 0.62, 1.22],
+      Z = [0.55, 0.95, 1.2, 1.4];
+    let yw = 0;
+    if (this.aim) yw = clamp(wrapA(yawOf(P[3], this.aim) - g.yaw), -1.3, 1.3) * (0.35 + 0.65 * w);
+    this.ny = damp(this.ny || 0, yw, 6, dt);
+    P[HB.EEL] = g.attach(3, b[HB.EEL]);
+    let q = null;
+    for (let i = 0; i < 4; i++) {
+      const j = HB.EEL + i,
+        u = (i + 1) / 4,
+        a = lerp(
+          lerp(A[i], Z[i], k) + 0.13 * sin(t * 1.5 - i * 0.8 + sd) * (1 - k) + n1(t * 0.5 + sd + i) * 0.14 - up * (0.25 + 0.2 * i),
+          1.42 + 0.06 * i,
+          this.limp || 0,
+        ),
+        y = g.yaw + this.ny * u + 0.2 * sin(t * 1.05 - i * 0.7 + sd) * u * (1 - k),
+        r = 0.16 * sin(t * 0.8 - i * 0.6) * (1 - k) * (1 - (this.limp || 0));
+      q = qslerp(qmul(R_[3], qaxis(1, 0, 0, a * 0.3)), qmul(qaxis(0, 1, 0, y), qeuler(a, 0, r)), 0.35 + 0.65 * u);
+      R_[j] = q;
+      const n = vmul(i < 3 ? vsub(b[j + 1], b[j]) : vsub(b[j], b[j - 1]), 1 + 0.55 * k);
+      P[i < 3 ? j + 1 : HB.MW0] = vadd(P[j], qrot(q, n));
+    }
+    return qmul(qaxis(0, 1, 0, g.yaw + this.ny * 1.1), qaxis(1, 0, 0, 0.12 - up * 0.8 + 0.5 * (this.limp || 0)));
+  }
+  // the middle of the mouth, and which way it faces
+  at() {
+    return this.g.P[HB.MW2];
+  }
+  dir() {
+    return qrot(this.g.R[HB.MW2], [0, 0, 1]);
+  }
+}
+// like R.setBone, for bones that also grow and shrink
+function setBoneK(row, i, q, p, b, k) {
+  R.setBone(row, i, q, p, b);
+  if (k === 1) return;
+  const o = (row * MAXB + i) * 12,
+    B = R.bones;
+  for (let r = 0; r < 3; r++) {
+    const a = o + r * 4;
+    B[a] *= k;
+    B[a + 1] *= k;
+    B[a + 2] *= k;
+    B[a + 3] = p[r] - (B[a] * b[0] + B[a + 1] * b[1] + B[a + 2] * b[2]);
+  }
+}
+// a small thing on a short line: swings from bone `par` at the bind point `p`, length l. up: it floats
+class Dangle {
+  constructor(i, par, p, l, o = {}) {
+    Object.assign(this, { i, par, p, l, k: 3, d: 1.8, m: 1, up: 0, t: null, o: null }, o);
+  }
+  step(g, p, k, dt) {
+    const A = g.attach(this.par, p),
+      rest = qrot(g.R[this.par], [0, this.up ? 1 : -1, 0]),
+      L = this.l * k,
+      N = 2,
+      h = min(dt, 0.04) / N;
+    if (!this.t || vdist(this.t, A) > 1) {
+      this.t = vmad(A, rest, L);
+      this.o = this.t.slice();
+    }
+    if (h > 0) {
+      const dr = exp(-this.d * h),
+        kr = 1 - exp(-this.k * h),
+        gr = this.up ? 3.2 : -9.8;
+      for (let n = 0; n < N; n++) {
+        const T = this.t,
+          O = this.o,
+          x = T[0],
+          y = T[1],
+          z = T[2];
+        T[0] += (x - O[0]) * dr;
+        T[1] += (y - O[1]) * dr + gr * h * h;
+        T[2] += (z - O[2]) * dr;
+        O[0] = x;
+        O[1] = y;
+        O[2] = z;
+        for (let c = 0; c < 3; c++) T[c] += (A[c] + rest[c] * L - T[c]) * kr;
+        let d = vnorm(vsub(T, A));
+        const c = vdot(d, rest);
+        if (c < cos(this.m)) d = vadd(vmul(rest, cos(this.m)), vmul(vnorm(vsub(d, vmul(rest, c))), sin(this.m)));
+        vcopy(T, vmad(A, d, L));
+      }
+    }
+    g.R[this.i] = qmul(qfromTo(rest, vnorm(vsub(this.t, A))), g.R[this.par]);
+    g.P[this.i] = A;
+  }
+}
+// ───────── capes, painted once each when their owner appears
+const CAPES = {
+  // base: the wool; hem: what it has faded to; stripe: stitched border or null; rot: how torn, 0..1
+  oxblood: { base: [82, 30, 26], hem: [146, 138, 122], stripe: [150, 118, 62], rot: 0.35, w: 0.5, fl: 0.6, h: 1.2 },
+  black: { base: [30, 29, 27], hem: [92, 92, 84], stripe: null, rot: 0.25, w: 0.5, fl: 0.42, h: 1.14, wet: 1 },
+  slate: { base: [58, 64, 66], hem: [128, 138, 134], stripe: [120, 116, 96], rot: 0.55, w: 0.48, fl: 0.5, h: 1.1 },
+  white: { base: [150, 146, 130], hem: [84, 82, 66], stripe: [96, 40, 34], rot: 0.3, w: 0.5, fl: 0.7, h: 1.26 },
+  sail: { base: [122, 104, 78], hem: [74, 64, 50], stripe: null, rot: 0.5, w: 0.56, fl: 0.3, h: 1.0, patch: 1 },
+  kelp: { base: [44, 50, 30], hem: [112, 108, 78], stripe: null, rot: 0.8, w: 0.44, fl: 0.4, h: 1.05 },
+  rust: { base: [92, 56, 38], hem: [66, 58, 48], stripe: [44, 40, 34], rot: 0.6, w: 0.46, fl: 0.5, h: 0.92, patch: 1 },
+  blue: { base: [36, 44, 56], hem: [120, 128, 128], stripe: [156, 140, 90], rot: 0.15, w: 0.52, fl: 0.62, h: 1.24 },
+};
+const seeded = s => () => ((s = (s * 16807 + 11) % 2147483647) & 0xffffff) / 0xffffff;
+function capeArt(c, seed) {
+  const W = 192,
+    H = 256,
+    r = seeded(1 + floor(abs(seed) * 977) + 3),
+    mk = () => {
+      const e = document.createElement('canvas');
+      e.width = W;
+      e.height = H;
+      return e;
+    },
+    A = mk(),
+    a = A.getContext('2d'),
+    B_ = mk(),
+    b = B_.getContext('2d'),
+    rgb = (q, k = 1, o = 1) => `rgba(${q.map(v => min(255, v * k) | 0)},${o})`;
+  a.fillStyle = rgb(c.base);
+  a.fillRect(0, 0, W, H);
+  b.fillStyle = `rgba(${c.wet ? 96 : 226},0,0,1)`;
+  b.fillRect(0, 0, W, H);
+  // cloudy wear, then threads
+  for (let i = 0; i < 90; i++) {
+    const x = r() * W,
+      y = r() * H,
+      s = 10 + r() * 46,
+      g = a.createRadialGradient(x, y, 0, x, y, s),
+      k = r() < 0.5 ? [0, 0, 0] : c.hem;
+    g.addColorStop(0, rgb(k, 1, 0.05 + 0.1 * r()));
+    g.addColorStop(1, rgb(k, 1, 0));
+    a.fillStyle = g;
+    a.fillRect(x - s, y - s, 2 * s, 2 * s);
+  }
+  for (let i = 0; i < 700; i++) {
+    const x = r() * W,
+      y = r() * H,
+      l = 6 + r() * 30;
+    a.fillStyle = r() < 0.5 ? 'rgba(0,0,0,.10)' : rgb(c.hem, 1, 0.07);
+    if (r() < 0.6) a.fillRect(x, y, 1, l);
+    else a.fillRect(x, y, l, 1);
+  }
+  // it has stood in the tide: bleached upward from the hem, with a line at each high water
+  const g = a.createLinearGradient(0, H, 0, H * 0.45);
+  g.addColorStop(0, rgb(c.hem, 1, 0.85));
+  g.addColorStop(0.35, rgb(c.hem, 1, 0.4));
+  g.addColorStop(1, rgb(c.hem, 1, 0));
+  a.fillStyle = g;
+  a.fillRect(0, 0, W, H);
+  for (let k = 0; k < 4; k++) {
+    a.strokeStyle = rgb(c.hem, 1.15, 0.3);
+    a.lineWidth = 1 + r();
+    a.beginPath();
+    const y0 = H * (0.62 + 0.09 * k + 0.03 * r()),
+      f = 2 + r() * 3,
+      p = r() * 6;
+    for (let x = 0; x <= W; x += 4) a.lineTo(x, y0 + sin((x / W) * f * TAU + p) * 4 + (r() - 0.5) * 2);
+    a.stroke();
+  }
+  if (c.patch)
+    for (let i = 0; i < 4; i++) {
+      const x = r() * W * 0.75,
+        y = H * (0.12 + r() * 0.6),
+        w = 22 + r() * 30,
+        h = 22 + r() * 34,
+        k = 0.65 + r() * 0.7;
+      a.save();
+      a.translate(x + w / 2, y + h / 2);
+      a.rotate((r() - 0.5) * 0.3);
+      a.fillStyle = rgb(c.base, k, 0.9);
+      a.fillRect(-w / 2, -h / 2, w, h);
+      a.setLineDash([3, 3]);
+      a.strokeStyle = rgb(c.hem, 1.1, 0.75);
+      a.strokeRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4);
+      a.restore();
+    }
+  if (c.stripe) {
+    // a sounding line's marks sewn down both edges
+    a.strokeStyle = rgb(c.stripe, 1, 0.85);
+    b.strokeStyle = 'rgba(110,160,0,1)';
+    for (const x of [9, W - 9])
+      for (const q of [a, b]) {
+        q.lineWidth = 1.6;
+        q.beginPath();
+        q.moveTo(x, 6);
+        q.lineTo(x, H);
+        for (let y = 10; y < H; y += 12) {
+          q.moveTo(x, y);
+          q.lineTo(x + (x < W / 2 ? 1 : -1) * (y % 60 < 12 ? 11 : 6), y);
+        }
+        q.stroke();
+      }
+  }
+  // folds sewn in at the neck
+  for (let i = 0; i < 9; i++) {
+    const x = ((i + 0.5) / 9) * W,
+      q = a.createLinearGradient(0, 0, 0, H * 0.3);
+    q.addColorStop(0, 'rgba(0,0,0,.4)');
+    q.addColorStop(1, 'rgba(0,0,0,0)');
+    a.fillStyle = q;
+    a.fillRect(x - 2, 0, 5, H * 0.3);
+  }
+  // what the water took
+  a.globalCompositeOperation = 'destination-out';
+  a.fillStyle = '#000';
+  a.beginPath();
+  a.moveTo(0, H);
+  let y = H - 10 * r();
+  for (let x = 0; x <= W;) {
+    const s = 5 + r() * 12,
+      deep = r() < 0.3 + 0.4 * c.rot ? 18 + r() * 90 * c.rot : 3 + r() * 14;
+    a.lineTo(x, y);
+    a.lineTo(x + s * 0.5, H - deep);
+    x += s;
+    y = H - r() * 9;
+  }
+  a.lineTo(W, H);
+  a.fill();
+  for (let i = 0; i < 16 * c.rot; i++) {
+    const x = 14 + r() * (W - 28),
+      yy = H * (0.3 + 0.65 * sqrt(r())),
+      s = 2 + r() * 9 * c.rot;
+    a.beginPath();
+    for (let k = 0; k < 9; k++) {
+      const t = (k / 9) * TAU,
+        q = s * (0.6 + 0.7 * r());
+      a.lineTo(x + cos(t) * q * 0.7, yy + sin(t) * q * 1.5);
+    }
+    a.fill();
+  }
+  return { art: canvasTexture(A, { flip: 1 }), art2: canvasTexture(B_, { flip: 1 }) }; // the top row of the canvas is the neck
+}
+// ───────── the armour when there is nobody in it: every piece still hangs together, nothing holds it up. It goes down like clothes off a hook
+class HollowHeap {
+  constructor(rig, k, ground) {
+    this.g = rig;
+    this.k = k;
+    this.ground = ground;
+    this.t = 0;
+    const P = rig.P,
+      R_ = rig.R;
+    // point, parent, how thick it lies, how much of its length it may lose
+    this.J = [
+      [1, -1, 0.11, 0],
+      [2, 1, 0.12, 0.8],
+      [3, 2, 0.15, 0.75],
+      [5, 3, 0.11, 0],
+      [7, 3, 0.1, 0.3],
+      [8, 7, 0.05, 0.15],
+      [9, 8, 0.045, 0.1],
+      [11, 3, 0.1, 0.3],
+      [12, 11, 0.05, 0.15],
+      [13, 12, 0.045, 0.1],
+      [14, 1, 0.09, 0.4],
+      [15, 14, 0.07, 0.2],
+      [16, 15, 0.08, 0.2],
+      [18, 1, 0.09, 0.4],
+      [19, 18, 0.07, 0.2],
+      [20, 19, 0.08, 0.2],
+    ].map(([i, p, r, s]) => ({ i, p, r: r * k, s, l: p < 0 ? 0 : vdist(rig.b[i], rig.b[p]), q: P[i].slice(), R0: R_[i].slice() }));
+    this.at = {};
+    this.J.forEach(j => (this.at[j.i] = j));
+    const y = rig.yaw,
+      f = random() < 0.6 ? 1 : -1; // it folds over its own knees, or sits down backwards
+    this.tip = qmul(qaxis(cos(y), 0, -sin(y), f * rnd(1.05, 1.45)), qaxis(0, 1, 0, rnd(-0.5, 0.5)));
+    this.fwd = vmul(dirY(y), f);
+    this.C0 = R_[3].slice();
+    this.S0 = R_[2].slice();
+    this.L0 = R_[1].slice();
+    this.H0 = R_[5].slice();
+    this.roll = 0;
+    this.spin = rnd(3, 6);
+    this.hv = vadd(vmul(this.fwd, rnd(0.7, 1.2)), [rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4)]);
+    this.ax = vnorm([this.hv[2], 0, -this.hv[0]]);
+    this.hit = 0;
+  }
+  step(dt) {
+    const { J, at, g } = this,
+      N = 3,
+      h = min(dt, 0.04) / N;
+    this.t += dt;
+    const loose = this.t > 0.12;
+    for (let n = 0; n < N; n++) {
+      for (const j of J) {
+        const p = g.P[j.i],
+          x = p[0],
+          y = p[1],
+          z = p[2],
+          dr = exp(-2.5 * h);
+        p[0] += (x - j.q[0]) * dr;
+        p[1] += (y - j.q[1]) * dr - 9.8 * h * h;
+        p[2] += (z - j.q[2]) * dr;
+        j.w = p[1] - y;
+        j.q[0] = x;
+        j.q[1] = y;
+        j.q[2] = z;
+      }
+      for (let it = 0; it < 4; it++)
+        for (const j of J) {
+          if (j.p < 0 || (loose && j.i === 5)) continue;
+          const a = g.P[j.p],
+            b = g.P[j.i],
+            d = vsub(b, a),
+            L = vlen(d) + 1e-6,
+            lo = j.l * (1 - j.s),
+            w = L > j.l ? j.l : L < lo ? lo : L;
+          if (w === L) continue;
+          // the nearer piece drags the further one; pushed together, they only ease apart
+          const f = (L - w) / L,
+            u = L > w ? 0.3 : 0.06,
+            v = L > w ? 0.7 : 0.1;
+          for (let c = 0; c < 3; c++) {
+            a[c] += d[c] * f * u;
+            b[c] -= d[c] * f * v;
+          }
+        }
+      for (const j of J) {
+        const p = g.P[j.i],
+          y = this.ground(p[0], p[2]) + j.r;
+        if (p[1] < y) {
+          const v = j.w; // how fast it was going before anything else pulled at it
+          p[1] = y;
+          j.q[1] = y + (j.i === 5 ? v * 0.3 : 0);
+          j.q[0] = lerp(j.q[0], p[0], 0.5);
+          j.q[2] = lerp(j.q[2], p[2], 0.5);
+          if (v < -0.006 && !j.down) {
+            j.down = 1;
+            this.hit++;
+            if (j.i === 5 || j.i === 3 || j.i === 1 || random() < 0.3)
+              Snd.play(j.i === 5 ? 'hollowHelm' : 'hollowPlate', { p, v: j.i === 3 ? 1 : 0.6, r: rnd(0.85, 1.15) });
+            if (j.i === 3 || j.i === 1) FX.splashOrDust([p[0], 0, p[2]], 0.3);
+          }
+        }
+      }
+    }
+    // plates turn with the line between their two ends
+    const lie = smooth(0.02, 0.62, this.t),
+      bump = 0.09 * sin(min(1, max(0, this.t - 0.5) * 3) * PI);
+    g.R[3] = qmul(qslerp(Q(), this.tip, lie * (1 - bump)), this.C0);
+    g.R[2] = qslerp(this.S0, g.R[3], 0.5);
+    g.R[1] = qmul(qslerp(Q(), this.tip, lie * 0.3), this.L0);
+    for (const i of [6, 10]) {
+      g.R[i] = g.R[3];
+      g.P[i] = vadd(g.P[3], qrot(g.R[3], vsub(g.b[i], g.b[3])));
+    }
+    for (const [i, c] of [
+      [7, 8],
+      [8, 9],
+      [11, 12],
+      [12, 13],
+      [14, 15],
+      [15, 16],
+      [18, 19],
+      [19, 20],
+    ]) {
+      const j = at[i],
+        rest = qrot(j.R0, vnorm(vsub(g.b[c], g.b[i]))),
+        d = vsub(g.P[c], g.P[i]);
+      g.R[i] = vlen(d) > 0.03 ? qmul(qfromTo(rest, vnorm(d)), j.R0) : g.R[i];
+    }
+    g.R[9] = qmul(qmul(g.R[8], qconj(at[8].R0)), at[9].R0);
+    g.R[13] = qmul(qmul(g.R[12], qconj(at[12].R0)), at[13].R0);
+    for (const [a, b] of [
+      [16, 15],
+      [20, 19],
+    ]) {
+      g.R[a] = qmul(qslerp(Q(), qmul(g.R[b], qconj(at[b].R0)), 0.8), at[a].R0);
+      g.R[a + 1] = g.R[a];
+      g.P[a + 1] = vadd(g.P[a], qrot(g.R[a], vsub(g.b[a + 1], g.b[a])));
+    }
+    // the helm rolls a little way by itself
+    if (loose) {
+      const p = g.P[5];
+      const s = exp(-1.6 * dt);
+      this.hv[0] *= s;
+      this.hv[2] *= s;
+      p[0] += this.hv[0] * dt;
+      p[2] += this.hv[2] * dt;
+      at[5].q[0] += this.hv[0] * dt;
+      at[5].q[2] += this.hv[2] * dt;
+      this.roll += hypot(this.hv[0], this.hv[2]) * 6.5 * dt;
+      g.R[5] = qmul(qaxis(this.ax[0], 0, this.ax[2], this.roll), this.H0);
+    } else g.R[5] = g.R[3];
+    g.R[4] = g.R[5];
+    g.P[4] = vadd(g.P[5], qrot(g.R[5], vsub(g.b[4], g.b[5])));
+  }
+}
+// ───────── a chain between two points, laid as short stiff lengths (the mesh `hol_chain`, one bone each)
+class HollowChain {
+  constructor(assets, row) {
+    this.n = 36;
+    this.l = 0.2;
+    this.act = { mesh: assets.hol_chain, skin: 1, row, em: 0, rim: 0.2, hide: true };
+    this.row = row;
+    this.p = null;
+    this.wave = 0;
+  }
+  hide() {
+    this.act.hide = true;
+    this.p = null;
+  }
+  // from a to b; slack 0 taut .. 1; gy the floor
+  lay(a, b, slack, gy, t) {
+    if (!this.act.mesh) return;
+    this.act.hide = false;
+    const L = vdist(a, b),
+      want = L * (1 + 0.16 * slack) + 0.05,
+      n = clamp(Math.ceil(want / this.l), 1, this.n),
+      d = vnorm(vsub(b, a)),
+      s = vnorm(vcross(d, [0, 1, 0])),
+      sag = slack * min(0.9, 0.2 * L);
+    const at = u => {
+      const k = sin(PI * u),
+        p = vlerp(a, b, u);
+      p[1] = max(gy + 0.03, p[1] - sag * k * 1.1);
+      const w = 0.07 * slack * k * sin(u * 17 - t * 21) * min(1, L * 0.4);
+      p[0] += s[0] * w;
+      p[2] += s[2] * w;
+      return p;
+    };
+    let q = at(0),
+      up = [0, 1, 0];
+    for (let i = 0; i < this.n; i++) {
+      const b0 = [0, 0, i * this.l];
+      if (i >= n) {
+        setBoneK(this.row, 60 + i, Q(), a, b0, 0.0001);
+        continue;
+      }
+      const e = at((i + 1) / n),
+        v = vsub(e, q),
+        l = vlen(v) || 1e-4;
+      setBoneK(this.row, 60 + i, qlookZ(vmul(v, 1 / l), up), q, b0, max(0.4, l / this.l));
+      q = e;
+    }
+  }
+}
+</script>
+<script data-js="js/foes/hollow_mind.js">
+// ───────────────────────── the Hollow Fathomer, part 4: how he makes up his mind ─────────────────────────
+// The kit's Mind chooses blows and ground. This adds what a duellist has: eyes that notice what you begin, hands that answer a moment late
+// (never sooner than a person could), a stamina line that runs out like yours, and for each of the fourteen a habit you can learn.
+
+// ───────── what you do, remembered. The last of them goes by it
+const Mimic = {
+  n: {}, // after this → that, how often
+  was: '',
+  last: 0,
+  total: 0,
+  // the hero's state in words that a Hollow could also do
+  word(p) {
+    const s = p.state;
+    if (/^(L1|D2|RO)$/.test(s)) return 'cut';
+    if (/^L2$/.test(s)) return 'cross';
+    if (/^(L3|BA)$/.test(s)) return 'lunge';
+    if (/^(H1|H2|PL)/.test(s)) return 'drop';
+    if (/^(H3|L3w)$/.test(s)) return 'round';
+    if (/^(RA|RH)$/.test(s)) return 'drag';
+    if (/^SH$/.test(s)) return 'shove';
+    if (/^cast/.test(s)) return 'cast';
+    if (s === 'roll' || s === 'back') return 'roll';
+    if (s === 'flare') return 'flare';
+    if (s === 'drink') return 'drink';
+    return '';
+  },
+  see() {
+    const p = G.player,
+      s = p && p.state;
+    if (!p || p.dead) return;
+    if (s !== this.st) {
+      this.st = s;
+      const w = this.word(p);
+      if (!w || (w === this.was && /^cast/.test(s))) return;
+      if (!G.foes.some(f => !f.dead && !f.dormant && !f.gone && f.roused !== false && dist2(f.pos, p.pos) < 9)) return;
+      const from = G.time - this.last < 1.4 ? this.was : 'rest',
+        N = (this.n[from] = this.n[from] || {});
+      N[w] = min(400, (N[w] || 0) + 1);
+      this.total++;
+      this.was = w;
+      this.last = G.time;
+    }
+  },
+  // what you would do next. '' when too little has been seen
+  next(after) {
+    const N = this.n[after] || this.n.rest;
+    if (!N || this.total < 24) return '';
+    let s = 0;
+    for (const k in N) s += N[k];
+    let r = random() * s;
+    for (const k in N) if ((r -= N[k]) <= 0) return k;
+    return '';
+  },
+};
+Bus.on('frame', () => Mimic.see());
+
+const HOL_PLANS = {
+  // keep you where the pole can reach and you cannot
+  keep: {
+    time: [0.6, 1.5],
+    want: m => (m.K.arm === 'pike' ? 0.9 + (m.d < 1.8 ? 0.9 : 0) : -1),
+    start(m) {
+      m.way = random() < 0.5 ? 1 : -1;
+    },
+    go(m) {
+      const e = m.d - 2.5;
+      m.step(clamp(e * 1.3, -1.25, 0.8) * (e < 0 ? m.f.speed.back * 1.15 : m.f.speed.walk), m.way * m.f.speed.side * 0.6);
+    },
+  },
+  // get away. Not far; far enough to do something private
+  flee: {
+    time: [1.2, 2.4],
+    want: m =>
+      m.K.flees
+        ? (m.f.lit > 0.25 && m.K.hoards ? 3 : 0) + (m.fright > 0.45 ? 1.6 * m.K.flees : 0) - (m.d > 6.5 ? 3 : 0) - (m.sinceFled < 5 ? 1.2 : 0)
+        : -1,
+    start(m) {
+      m.fled = G.time;
+      m.way = random() < 0.5 ? 1 : -1;
+    },
+    go(m) {
+      const f = m.f;
+      m.step(-f.speed.run * 0.9, m.way * f.speed.side * 0.7);
+      // running, he turns his back
+      if (m.d > 1.6) f.want.yaw = atan2(f.want.x, f.want.z);
+      f.want.turn = 1.3;
+    },
+    until: m => m.d > 7 || m.f.stuck > 0.25,
+  },
+  // walk at you. She does not know another way to go
+  tread: {
+    time: [2, 4],
+    want: m => (m.K.treads ? 3 : -1),
+    go(m) {
+      m.step(m.d > 0.7 ? m.f.speed.walk : 0, 0);
+    },
+  },
+};
+
+class HollowMind extends Mind {
+  constructor(f, o, K) {
+    super(f, { ...o, plans: { ...HOL_PLANS, ...(o.plans || {}) } });
+    this.K = K;
+    // hands: how readily each answer comes, 0..1. eye: seconds before he has understood what you are doing
+    this.S = { dodge: 0.4, hop: 0.25, parry: 0.2, thief: 0.4, thirst: 0.4, eye: 0.24, ...(K.skill || {}) };
+    this.seen = [];
+  }
+  reset() {
+    super.reset();
+    this.seen = [];
+    this.pc = null;
+    this.pt0 = 0;
+    this.sinceFled = 9;
+    this.fled = -9;
+    this.dodged = -9;
+    this.dodges = 0;
+    this.sipped = -9;
+    this.sips = 0;
+    this.step3 = 0;
+    this.combo = null;
+    this.saw = '';
+  }
+  // ── eyes: runs whatever he is doing
   eyes(dt) {
     const p = G.player,
       c = p.clip,
@@ -14492,38 +15077,45 @@ const G = {
   // closest approach of a swept blade against capsules
   sweep(a0, b0, a1, b1, caps, r) {
     let best = null;
-    const seg = (p1, q1, p2, q2) => {
-      const d1 = vsub(q1, p1),
-        d2 = vsub(q2, p2),
-        rr = vsub(p1, p2),
-        a = vdot(d1, d1),
-        e = vdot(d2, d2),
-        f = vdot(d2, rr),
-        c = vdot(d1, rr),
-        b = vdot(d1, d2),
-        den = a * e - b * b;
-      let s = den > 1e-9 ? sat((b * f - c * e) / den) : 0,
-        t = (b * s + f) / (e || 1e-9);
-      if (t < 0) {
-        t = 0;
-        s = sat(-c / (a || 1e-9));
-      } else if (t > 1) {
-        t = 1;
-        s = sat((b - c) / (a || 1e-9));
-      }
-      const x = vmad(p1, d1, s),
-        y = vmad(p2, d2, t);
-      return [vdist(x, y), x, y];
-    };
-    for (let k = 0; k <= 3; k++) {
+    // Preserve sample and capsule order so simultaneous contacts, including
+    // bells, choose the same hit. Only a winning contact needs a point array.
+    const last = a0 === a1 && b0 === b1 ? 0 : 3;
+    for (let k = 0; k <= last; k++) {
       const u = k / 3,
-        a = vlerp(a0, a1, u),
-        b = vlerp(b0, b1, u);
-      for (const c of caps) {
-        const [d, x, y] = seg(a, b, c[0], c[1]);
-        if (d < c[2] + r) {
-          const s = d - c[2] + (c[3] === 'bell' ? 0.6 : 0);
-          if (!best || s < best.s) best = { s, p: vlerp(y, x, min(1, c[2] / max(d, 1e-3))), part: c[3] };
+        ax = lerp(a0[0], a1[0], u), ay = lerp(a0[1], a1[1], u), az = lerp(a0[2], a1[2], u),
+        dx = lerp(b0[0], b1[0], u) - ax,
+        dy = lerp(b0[1], b1[1], u) - ay,
+        dz = lerp(b0[2], b1[2], u) - az,
+        a = dx * dx + dy * dy + dz * dz;
+      for (const cap of caps) {
+        const p = cap[0], q = cap[1],
+          ix = q[0] - p[0], iy = q[1] - p[1], iz = q[2] - p[2],
+          rx = ax - p[0], ry = ay - p[1], rz = az - p[2],
+          e = ix * ix + iy * iy + iz * iz,
+          f = ix * rx + iy * ry + iz * rz,
+          c = dx * rx + dy * ry + dz * rz,
+          b = dx * ix + dy * iy + dz * iz,
+          den = a * e - b * b;
+        let s = den > 1e-9 ? sat((b * f - c * e) / den) : 0,
+          t = (b * s + f) / (e || 1e-9);
+        if (t < 0) {
+          t = 0;
+          s = sat(-c / (a || 1e-9));
+        } else if (t > 1) {
+          t = 1;
+          s = sat((b - c) / (a || 1e-9));
+        }
+        const x = p[0] + ix * t, y = p[1] + iy * t, z = p[2] + iz * t,
+          vx = ax + dx * s - x, vy = ay + dy * s - y, vz = az + dz * s - z,
+          reach = cap[2] + r;
+        if (abs(vx) >= reach || abs(vy) >= reach || abs(vz) >= reach) continue;
+        const d = hypot(vx, vy, vz);
+        if (d < reach) {
+          const score = d - cap[2] + (cap[3] === 'bell' ? 0.6 : 0);
+          if (!best || score < best.s) {
+            const w = min(1, cap[2] / max(d, 1e-3));
+            best = { s: score, p: [x + vx * w, y + vy * w, z + vz * w], part: cap[3] };
+          }
         }
       }
     }
@@ -14778,15 +15370,24 @@ Object.assign(G, {
       rt = [-cos(c.yaw), 0, sin(c.yaw)];
     const F = vmad(c.f, rt, c.side);
     let dd = c.dist;
-    const lights = this.beacons.filter(b => b.act && dist2(b.p, F) < c.dist + 1.2).map(b => [b.p[0], b.p[2], 0.79]);
-    for (const s of lights.length ? World.solids.concat(lights) : World.solids) {
-      const ox = F[0] - s[0],
-        oz = F[2] - s[1],
-        dx = -dir[0],
-        dz = -dir[2],
-        r = s[2] + 0.22,
-        A = dx * dx + dz * dz,
-        Bq = ox * dx + oz * dz,
+    const nearby = World.blockers(F[0], F[2], dd + 0.22),
+      count = nearby.length,
+      dx = -dir[0], dz = -dir[2], A = dx * dx + dz * dz;
+    for (let i = 0; i < count + this.beacons.length; i++) {
+      let ox, oz, r;
+      if (i < count) {
+        const s = nearby[i];
+        ox = F[0] - s[0];
+        oz = F[2] - s[1];
+        r = s[2] + 0.22;
+      } else {
+        const b = this.beacons[i - count];
+        if (!b.act || dist2(b.p, F) >= c.dist + 1.2) continue;
+        ox = F[0] - b.p[0];
+        oz = F[2] - b.p[2];
+        r = 0.79 + 0.22;
+      }
+      const Bq = ox * dx + oz * dz,
         C = ox * ox + oz * oz - r * r;
       if (C < 0) continue;
       const D = Bq * Bq - A * C;
@@ -17703,7 +18304,7 @@ const UI = {
 <div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
         .map(a => `<button data-a="${a}" class="${a}" aria-label="${this.NAME[a]}">${ico(a)}</button>`)
         .join('')}</div>
-<div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div class="gauge" id="hp" role="meter" aria-label="Breath"><span><u></u><b></b></span></div><div id="st"><b></b><i></i></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div></div><div id="boss" class="off"><div></div><div class="gauge cold"><span><u></u><b></b></span></div><em></em></div>${'<div class="foe gauge off"><span><u></u><b></b></span></div>'.repeat(3)}</div>
+<div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div class="gauge" id="hp" role="meter" aria-label="Breath"><span><u></u><b></b></span></div><div id="st"><b></b><i></i></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div><span id="frame-rate" hidden></span></div><div id="boss" class="off"><div></div><div class="gauge cold"><span><u></u><b></b></span></div><em></em></div>${'<div class="foe gauge off"><span><u></u><b></b></span></div>'.repeat(3)}</div>
 <div class="cb t"></div><div class="cb b"></div>
 <div class="lay" id="forks"></div><div class="lay" id="msgs"><button id="use" class="off"></button><div id="place" class="off"></div><div id="name" class="off"></div><div id="ban" class="off"></div><div id="big" class="off"></div><div id="kept" class="off">Written down</div></div>
 <button id="skip" class="off">Skip</button><button id="cz" class="off" aria-label="Chart">${ico('chart')}</button><button id="pz" class="off" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
@@ -21350,6 +21951,7 @@ const Opt = {
     subBack: 0.45,
     text: 1,
     q: 'auto',
+    rate: 0,
     bright: 1,
     shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1,
     flash: 1,
@@ -21376,7 +21978,7 @@ const Opt = {
     const kept = Save.note('opt') || {};
     this.v = { ...this.def };
     for (const k in this.def) if (kept[k] !== undefined && typeof kept[k] === typeof this.def[k]) this.v[k] = kept[k];
-    if (kept.q !== undefined) this.v.q = kept.q;
+    this.v.q = [0, 1, 2].includes(kept.q) ? kept.q : 'auto';
     // the very first release kept only one thing: whether the sound was off
     if (kept.mute === undefined)
       try {
@@ -21414,6 +22016,7 @@ const Opt = {
       App.qmode = v;
       App.setPx(v === 'auto' ? App.auto0 : v);
     },
+    rate: v => App.showRate(!!v),
     bright: v => (R.exp0 = v),
     shake: v => (G.calm = v),
     wounds: v => typeof Wounds !== 'undefined' && Wounds.setLevel && Wounds.setLevel(['none', 'less', 'full'][v]),
@@ -22025,7 +22628,7 @@ Object.assign(UI, {
         F.pick([
           'q',
           'Detail',
-          'By itself, the game watches how smoothly it runs and gives up detail before it gives up speed.',
+          '“By itself” adjusts detail as you play. Rich keeps full lighting, shadows and reflections.',
           [
             ['auto', 'By itself'],
             [0, 'Light'],
@@ -22033,6 +22636,8 @@ Object.assign(UI, {
             [2, 'Rich'],
           ],
         ]),
+        '<div class="relight" hidden></div>',
+        F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
         sl(['shake', 'Shaking', 'How far the view is thrown by a blow.', 0, 1, 0.1]),
         F.pick([
@@ -22119,6 +22724,22 @@ Object.assign(UI, {
           this.tick();
           m.scrollTo({ top: m.children[i].offsetTop - m.offsetTop, behavior: 'smooth' });
         });
+        const lighting = () => {
+          const note = m.querySelector('.relight');
+          note.hidden = App.q === R.q;
+          if (note.hidden) return;
+          note.textContent = 'Resolution changed. The new lighting and shadows take effect when you reopen Hadal.';
+          if (G.mode === 'title' && Save.live < 0 && Save.lasting) {
+            const b = document.createElement('button');
+            b.className = 'alt';
+            b.textContent = 'Restart to apply';
+            b.addEventListener('click', () => {
+              if (G.mode === 'title' && Save.live < 0) location.reload();
+            });
+            note.appendChild(b);
+          }
+        };
+        lighting();
         const k01 = i => i.style.setProperty('--k', (i.value - i.min) / (i.max - i.min));
         m.querySelectorAll('input[type=range]').forEach(k01);
         m.addEventListener('input', e => {
@@ -22136,6 +22757,7 @@ Object.assign(UI, {
           const k = b.dataset.k;
           if (b.dataset.v !== undefined) {
             Opt.set(k, JSON.parse(b.dataset.v));
+            if (k === 'q') lighting();
             b.parentElement.querySelectorAll('button').forEach(q => q.setAttribute('aria-checked', q === b));
           } else {
             const v = Opt.get(k) ? 0 : 1;
@@ -25990,6 +26612,7 @@ const App = {
     R.Q.px = QUALITY[q].px;
     FX.q = [0.6, 0.85, 1.2][q];
     this.fail.fill(0);
+    this.good = 0;
     this.capped = 0;
     this.goal = 1 / 47;
     this.cap0 = undefined;
@@ -26001,8 +26624,9 @@ const App = {
       w = max(2, round(Stage.w * dpr)),
       h = max(2, round(Stage.h * dpr));
     if (force || this.cv.width !== w || this.cv.height !== h) {
-      this.cv.width = w;
-      this.cv.height = h;
+      // Assigning even the same sizes discards the browser's backing store.
+      if (this.cv.width !== w) this.cv.width = w;
+      if (this.cv.height !== h) this.cv.height = h;
       R.resize(w, h);
     }
   },
@@ -26104,7 +26728,17 @@ const App = {
       this.prog(0, 'This browser cannot open a WebGL 2 picture, so the descent has to wait for another device.');
       return;
     }
-    this.auto0 = this.q = window.FORCE_Q !== undefined ? FORCE_Q : this.detect();
+    // When local storage is unavailable the settings may arrive from
+    // IndexedDB or the native app. Save.ready already has a bounded wait.
+    if (!Save.note('opt')) {
+      await Save.ready;
+      if (Save.note('opt')) Opt.init();
+    }
+    // Compile the requested lighting, shadow, texture and AA variants.
+    // A later resolution change alone cannot add a missing shader.
+    this.auto0 = window.FORCE_Q !== undefined ? FORCE_Q : this.detect();
+    this.qmode = Opt.get('q');
+    this.q = this.qmode === 'auto' ? this.auto0 : this.qmode;
     UI.build();
     Input.init(cv);
     // the files travel while the picture is being made ready
@@ -26210,9 +26844,36 @@ const App = {
       dt = min(0.1, raw);
     if (dt < 0.0065) return;
     this.last = t;
-    if (this.paused) return;
+    if (this.paused) {
+      this.meterFrames = this.meterTime = 0;
+      return;
+    }
     this.frame(dt);
-    if (raw < 0.5) this.adapt(raw);
+    if (this.meter) this.measure(raw);
+    if (raw < 0.5 && G.mode !== 'away' && !document.hidden) this.adapt(raw);
+  },
+  // Count frames actually submitted during play, including slow frames.
+  // A menu or background gap must never be part of a fresh reading.
+  showRate(on) {
+    this.meterTime = this.meterFrames = 0;
+    const el = $('#frame-rate');
+    if (!el) return;
+    el.textContent = '';
+    el.hidden = !on;
+    this.meter = on ? el : null;
+  },
+  measure(dt) {
+    if (G.mode !== 'play' || G.cut || document.hidden || Layer.top) {
+      this.meterTime = this.meterFrames = 0;
+      if (this.meter.textContent) this.meter.textContent = '';
+      return;
+    }
+    if (this.meterFrames++) this.meterTime += dt;
+    if (this.meterTime < 1) return;
+    const fps = round((this.meterFrames - 1) / this.meterTime);
+    this.meterTime = 0;
+    this.meterFrames = 1;
+    this.meter.textContent = fps + ' fps';
   },
   frame(dt) {
     try {

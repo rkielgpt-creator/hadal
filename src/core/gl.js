@@ -11,6 +11,8 @@ function initGL(canvas) {
     preserveDrawingBuffer: false,
   });
   if (!gl) return false;
+  Program.cur = null;
+  Program.bound.length = 0;
   caps.float = !!gl.getExtension('EXT_color_buffer_float');
   caps.half = caps.float || !!gl.getExtension('EXT_color_buffer_half_float');
   gl.getExtension('OES_texture_float_linear');
@@ -60,8 +62,12 @@ class Program {
     }
     this.u = {};
     const n = gl.getProgramParameter(this.p, gl.ACTIVE_UNIFORMS);
-    let unit = 0;
+    // Keep the sea, shadows and material textures on the same units across
+    // programs. Unit 15 is reserved for uploads. WebGL2 has at least 32
+    // combined units, the rest here are per-program scratch bindings.
+    let unit = 16;
     gl.useProgram(this.p);
+    Program.cur = this;
     this.tex = {};
     for (let i = 0; i < n; i++) {
       const a = gl.getActiveUniform(this.p, i),
@@ -69,8 +75,9 @@ class Program {
         l = gl.getUniformLocation(this.p, a.name);
       this.u[k] = { l, t: a.type, n: a.size };
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
-        gl.uniform1i(l, unit);
-        this.tex[k] = unit++;
+        const slot = Program.fixed[k] ?? unit++;
+        gl.uniform1i(l, slot);
+        this.u[k].slot = this.tex[k] = slot;
       }
     }
     return this;
@@ -86,6 +93,34 @@ class Program {
   set(k, v, y, z, w) {
     const u = this.u[k];
     if (!u) return this;
+    if (u.slot !== undefined) {
+      // All binds outside Program use the dedicated upload unit.
+      if (Program.bound[u.slot] !== v.t) {
+        gl.activeTexture(gl.TEXTURE0 + u.slot);
+        gl.bindTexture(v.target, v.t);
+        Program.bound[u.slot] = v.t;
+      }
+      return this;
+    }
+    // A program keeps its uniforms across draws and switches. Remember
+    // small values by content: the player, camera and lights mutate arrays
+    // in place. Large per-frame arrays go straight to the driver.
+    if (typeof v === 'number' || typeof v === 'boolean') {
+      if (u.x === v && u.y === y && u.z === z && u.w === w && !u.vec) return this;
+      u.x = v; u.y = y; u.z = z; u.w = w; u.vec = false;
+    } else if (v.length <= 16) {
+      const n = v.length, a = u.copy || (u.copy = new Float64Array(16));
+      let i = 0;
+      if (u.vec && u.count === n) {
+        while (i < n && a[i] === v[i]) i++;
+        if (i === n) return this;
+      }
+      for (; i < n; i++) a[i] = v[i];
+      u.vec = true; u.count = n;
+    } else {
+      u.vec = true;
+      u.count = -1;
+    }
     switch (u.t) {
       case gl.FLOAT:
         v.length !== undefined ? gl.uniform1fv(u.l, v) : gl.uniform1f(u.l, v);
@@ -106,9 +141,6 @@ class Program {
       case gl.BOOL:
         gl.uniform1i(u.l, v);
         break;
-      default:
-        gl.activeTexture(gl.TEXTURE0 + this.tex[k]);
-        gl.bindTexture(v.target, v.t);
     }
     return this;
   }
@@ -118,6 +150,9 @@ class Program {
   }
 }
 Program.cur = null;
+Program.bound = [];
+Program.fixed = Object.fromEntries(['uCau', 'uVis', 'uVis2', 'uShS', 'uShS2', 'uShD', 'uDet', 'uGlow',
+  'uEnv', 'uBones', 'uStC', 'uStW', 'uRef', 'uZ', 'uRip'].map((name, i) => [name, i]));
 function texture(o) {
   // {w,h,d,target,ifmt,fmt,type,data,filter,wrap,mips,levels}
   const T = o.target || gl.TEXTURE_2D,
@@ -151,6 +186,7 @@ function texture(o) {
     w: o.w,
     h: o.h,
     free() {
+      for (let i = 0; i < Program.bound.length; i++) if (Program.bound[i] === t) Program.bound[i] = null;
       gl.deleteTexture(t);
     },
   };
@@ -357,6 +393,7 @@ class Mesh {
   constructor(d) {
     this.balls = d.sk ? boneBalls(d) : null;
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
+    if (d.sk) PoseBounds.prepare(this, d);
     this.live = new Set(); // instance lists made from this mesh
     if (d.sk) this.cpu = d; // blows are worked out against the real triangles (core/wounds.js)
     this.vb = gl.createBuffer();
@@ -430,8 +467,10 @@ class Mesh {
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     const I = { vao: this.mkvao(b), vao2: this.k2 ? this.mkvao(b, null, 1) : null, n: data.length / 16, mesh: this, buf: b };
+    Batches.add(I, data);
     I.free = () => {
       if (!this.live.delete(I)) return;
+      Batches.free(I);
       gl.deleteVertexArray(I.vao);
       gl.deleteVertexArray(I.vao2);
       gl.deleteBuffer(b);

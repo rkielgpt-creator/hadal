@@ -256,17 +256,25 @@ const m4pt = (m, p) => {
     w,
   ];
 };
-// cheap smooth 1D noise for shake, sway and flicker
+// Nearby cloth points interpolate the same integer noise samples over
+// and over. Preserve the signed keys and double precision values. Only
+// slot zero could otherwise match its empty key on the first lookup.
+const noiseKeys = new Int32Array(256), noiseValues = new Float64Array(256);
+noiseKeys[0] = -1;
+function noiseSample(n) {
+  const i = n & 255;
+  if (noiseKeys[i] === n) return noiseValues[i];
+  noiseKeys[i] = n;
+  n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+  n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
+  return (noiseValues[i] = ((n ^ (n >>> 15)) >>> 0) / 2147483648 - 1);
+}
+// Smooth 1D noise for shake, sway and flicker
 const n1 = x => {
   const i = floor(x),
     f = x - i,
-    h = n => {
-      n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
-      n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
-      return ((n ^ (n >>> 15)) >>> 0) / 2147483648 - 1;
-    },
     u = f * f * (3 - 2 * f);
-  return lerp(h(i | 0), h((i + 1) | 0), u);
+  return lerp(noiseSample(i | 0), noiseSample((i + 1) | 0), u);
 };
 // critically damped spring on a scalar {x,v}
 const spring = (s, target, w, z, dt) => {

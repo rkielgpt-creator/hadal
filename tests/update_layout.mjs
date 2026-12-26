@@ -10,7 +10,7 @@ const browser = await (apple ? webkit : chromium).launch(apple ? {} : {
   executablePath: process.env.CHROME, args: ['--no-sandbox'],
 });
 const root = new URL('../', import.meta.url);
-const memo = JSON.parse(fs.readFileSync(new URL(process.argv[3] || 'version.json', root))).memo;
+const {memo,details,version} = JSON.parse(fs.readFileSync(new URL(process.argv[3] || 'version.json', root)));
 const old = ['46dcf82d4c', 'd670486359', '5c41b48487'];
 const notes = JSON.parse(fs.readFileSync(new URL('v/5c41b48487/index.html', root), 'utf8')
   .match(/id="hadal-version">([^<]+)/)[1]).memo;
@@ -49,13 +49,13 @@ try {
     },[top,bottom,side,scale]);
   }
   async function show(lines) {
-    await page.evaluate(memo => {
+    await page.evaluate(({memo,version}) => {
       window.answer = '';
       window.promptCard = UI.updateCard({
-        version:'0.5', memo, size:692115,
+        version, memo, size:692115,
         onYes:()=>window.answer='yes', onNo:()=>window.answer='no',
       });
-    },lines);
+    },{memo:lines,version});
   }
   async function buttons(count, tap) {
     const list = await page.locator('.veil.in .acts button').evaluateAll(buttons=>buttons.map(b=>{
@@ -88,6 +88,16 @@ try {
         assert.equal(await page.evaluate(()=>window.answer),choice?'no':'yes');
         await page.evaluate(()=>window.promptCard.close());
       }
+    }
+  }
+  await open('v/9e6aa27d13');
+  for (const dims of sizes) {
+    await size(dims,1.35);
+    for (const choice of [1,0]) {
+      await show(details);
+      await buttons(2,choice);
+      assert.equal(await page.evaluate(()=>window.answer),choice?'no':'yes');
+      await page.evaluate(()=>window.promptCard.close());
     }
   }
   await open(process.argv[2] || 'dist');

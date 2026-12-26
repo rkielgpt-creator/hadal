@@ -1,5 +1,12 @@
 # Hadal
 
+## 0.6 (26 December 2026)
+
+- Cloth, creatures and lantern light take less work to animate. Scenes keep their fine detail, including reflections in the water.
+- The camera and your blade find nearby obstacles faster in crowded places.
+- Rich now loads its full lighting and shadows on phones. If you change Detail, reopen Hadal when prompted.
+- Turn on Show frame rate under Picture to see how smoothly a descent runs on your device.
+
 ## 0.5 (26 December 2026)
 
 - Update notices keep both buttons in reach. Scroll the message to read the full notes.

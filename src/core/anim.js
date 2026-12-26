@@ -250,6 +250,63 @@ const symTo = (S, i, v) => {
     S[o + 2] * v[0] + S[o + 4] * v[1] + S[o + 5] * v[2],
   ];
 };
+// two-bone reach from S to W; returns where the wrist or ankle really got to
+function limbIK(body, S, W, l1, l2, pole, rig, iu, il, final = true) {
+  let d = vsub(W, S),
+    L = vlen(d);
+  const mx = (l1 + l2) * 0.9985;
+  if (L > mx) {
+    W = vmad(S, d, mx / L);
+    d = vsub(W, S);
+    L = mx;
+  }
+  L = max(L, abs(l1 - l2) + 0.02);
+  const dn = vmul(d, 1 / max(vlen(d), 1e-6)),
+    a = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
+    h = sqrt(max(0, l1 * l1 - a * a)),
+    p = vnorm(vsub(pole, vmul(dn, vdot(pole, dn)))),
+    E = vadd(vmad(S, dn, a), vmul(p, h));
+  body.P[il] = E;
+  // The first wrist estimate feeds the next iteration. Its rotations
+  // would be discarded before they could reach the skin or gameplay.
+  if (!final) return W;
+  const a1 = vnorm(vsub(E, S)),
+    b1 = vnorm(vsub(W, E)),
+    n = vnorm(vcross(a1, vmul(p, -1))),
+    nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
+  body.R[iu] = qmul(qbasis(a1, n, vcross(a1, n)), rig.qa);
+  body.R[il] = qmul(qbasis(b1, nb, vcross(b1, nb)), rig.qb);
+  body.P[iu] = S;
+  return W;
+}
+// The grip axis is constant in the model's bind pose.
+function bindGrip(arm, hand, grip) {
+  arm.offset = vsub(grip, hand);
+  const axis = vnorm([arm.offset[0], arm.offset[1], 0]), z = [0, 0, 1];
+  arm.inverse = qconj(qbasis(axis, vcross(z, axis), z));
+}
+// Refine the wrist twice, then orient the arm once. Both rigs use the
+// same reach limits, but supply different shoulder and elbow targets.
+function reachGrip(body, s, G, S, dir, pole, ua) {
+  const rig = body.arms[s], fa = ua + 1, hn = ua + 2;
+  let fd = body.fDir[s], q, W;
+  for (let it = 0; it < 2; it++) {
+    let axis = vsub(fd, vmul(dir, vdot(fd, dir)));
+    if (vlen(axis) < 0.12) {
+      const back = vmul(pole, -1);
+      axis = vsub(back, vmul(dir, vdot(back, dir)));
+    }
+    axis = vnorm(axis);
+    q = qmul(qbasis(axis, vcross(dir, axis), dir), rig.inverse);
+    W = vsub(G, qrot(q, rig.offset));
+    W = limbIK(body, S, W, body.len.ua, body.len.fa, pole, rig, ua, fa, it === 1);
+    fd = vnorm(vsub(W, body.P[fa]));
+  }
+  body.fDir[s] = fd;
+  body.P[hn] = W;
+  body.R[hn] = q;
+  return vadd(W, qrot(q, rig.offset));
+}
 class Humanoid {
   // o.shape: proportions, see above
   constructor(bones, o = {}) {
@@ -293,6 +350,8 @@ class Humanoid {
       return { a, b, qa: qconj(qbasis(a, n, vcross(a, n))), qb: qconj(qbasis(b, nb, vcross(b, nb))) };
     };
     this.arms = [arm(7, 8, 9), arm(11, 12, 13)];
+    bindGrip(this.arms[0], bones[9], this.gripL);
+    bindGrip(this.arms[1], bones[13], this.gripR);
     this.legs = [leg(14, 15, 16), leg(18, 19, 20)];
     this.edge = [0, 1, 0];
     this.swordQ = Q();
@@ -321,32 +380,9 @@ class Humanoid {
       c = cos(this.yaw);
     return [this.pos[0] + c * p[0] + s * p[2], this.pos[1] + p[1], this.pos[2] - s * p[0] + c * p[2]];
   }
+  // The Hermit also borrows this method for its walking legs.
   ik(S, W, l1, l2, pole, rig, iu, il) {
-    let d = vsub(W, S),
-      L = vlen(d);
-    const mx = (l1 + l2) * 0.9985;
-    if (L > mx) {
-      W = vmad(S, d, mx / L);
-      d = vsub(W, S);
-      L = mx;
-    }
-    L = max(L, abs(l1 - l2) + 0.02);
-    const dn = vmul(d, 1 / max(vlen(d), 1e-6));
-    const a = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
-      h = sqrt(max(0, l1 * l1 - a * a));
-    let p = vsub(pole, vmul(dn, vdot(pole, dn)));
-    p = vnorm(p);
-    const E = vadd(vmad(S, dn, a), vmul(p, h)),
-      a1 = vnorm(vsub(E, S)),
-      b1 = vnorm(vsub(W, E));
-    let n = vcross(a1, vmul(p, -1));
-    n = vnorm(n);
-    const nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
-    this.R[iu] = qmul(qbasis(a1, n, vcross(a1, n)), rig.qa);
-    this.R[il] = qmul(qbasis(b1, nb, vcross(b1, nb)), rig.qb);
-    this.P[iu] = S;
-    this.P[il] = E;
-    return W;
+    return limbIK(this, S, W, l1, l2, pole, rig, iu, il);
   }
   solve(p, dt) {
     const g = GROUPS,
@@ -368,7 +404,8 @@ class Humanoid {
       },
       qB = qmul(qy, qb);
     const rq = this.react.q,
-      rp = this.react.p;
+      rp = this.react.p,
+      qA = qmul(rq, qB);
     let gl_ = 0;
     const F = [],
       X = this.ext && air < 0.02 && abs(bp) < 0.02 ? this.ext : null;
@@ -388,7 +425,6 @@ class Humanoid {
       }
       const loc = [at(k, 0), at(k, 1), at(k, 2)];
       let w = this.toW(loc);
-      const wb = body([loc[0], loc[1], loc[2]]);
       const planted = loc[1] < 0.012 && air < 0.02 && abs(bp) < 0.02;
       if (planted) {
         if (!f.lock) f.lock = [w[0] + f.off[0], 0, w[2] + f.off[2]];
@@ -417,7 +453,7 @@ class Humanoid {
       const gy = this.ground(w[0], w[2]);
       w[1] = gy + loc[1];
       gl_ += (gy - this.pos[1]) * 0.5;
-      if (air > 0) w = vlerp(w, wb, air);
+      if (air > 0) w = vlerp(w, body(loc), air);
       F.push({ w, gy, lift: loc[1], yaw: at(k + 'R', 0), pit: at(k + 'R', 1) });
     }
     const hip = [at('hip', 0), H + at('hip', 1) + clamp(gl_, -0.25, 0.25) * (1 - air), at('hip', 2)];
@@ -456,10 +492,7 @@ class Humanoid {
         k = R_ ? 'rh' : 'lh',
         cl = R_ ? 10 : 6,
         ua = cl + 1,
-        fa = cl + 2,
-        hn = cl + 3,
         rig = this.arms[s],
-        gb = R_ ? this.gripR : this.gripL,
         sx = R_ ? -1 : 1;
       let G = body([at(k, 0), J[3][1] + at(k, 1), at(k, 2)]);
       G = vadd(G, vmul(chD, 0.85));
@@ -468,7 +501,7 @@ class Humanoid {
         ay = at(an, 0),
         ap = at(an, 1);
       let dir = [sin(ay) * cos(ap), sin(ap), cos(ay) * cos(ap)];
-      dir = qrot(qmul(rq, qB), dir);
+      dir = qrot(qA, dir);
       // shoulder rises and rolls toward where the hand goes
       const S0 = vadd(P[3], qrot(Rr[3], vsub(J[ua], J[3]))),
         aim = vnorm(vsub(G, S0)),
@@ -479,25 +512,8 @@ class Humanoid {
       const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
       const el = at(R_ ? 're' : 'le');
       let pole = [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)];
-      pole = qrot(qmul(rq, qB), pole);
-      let fd = this.fDir[s],
-        q = Q(),
-        W = G;
-      const go = vsub(gb, J[hn]),
-        f0 = vnorm([go[0], go[1], 0]);
-      for (let it = 0; it < 2; it++) {
-        let o1 = vsub(fd, vmul(dir, vdot(fd, dir)));
-        if (vlen(o1) < 0.12) o1 = vsub(vmul(pole, -1), vmul(dir, vdot(vmul(pole, -1), dir)));
-        o1 = vnorm(o1);
-        q = qmul(qbasis(o1, vcross(dir, o1), dir), qconj(qbasis(f0, vcross([0, 0, 1], f0), [0, 0, 1])));
-        W = vsub(G, qrot(q, go));
-        W = this.ik(S, W, this.len.ua, this.len.fa, pole, rig, ua, fa);
-        fd = vnorm(vsub(W, P[fa]));
-      }
-      this.fDir[s] = fd;
-      P[hn] = W;
-      Rr[hn] = q;
-      const Ga = vadd(W, qrot(q, go));
+      pole = qrot(qA, pole);
+      const Ga = reachGrip(this, s, G, S, dir, pole, ua);
       if (R_) {
         // blade: edge turns into the direction of travel
         const od = this._pd || dir,
@@ -677,7 +693,7 @@ const strideLen = (s, o) => (s < 1.8 ? lerp(0.9, 1.5, smooth(0.3, 1.8, s)) : ler
 function clothMove(p, q, n0, n, NX, ny, dr, wx, wz, g, h2, t) {
   for (let i = n0; i < n; i++) {
     const k = i * 3,
-      r = Math.floor(i / NX) / ny,
+      r = floor(i / NX) / ny,
       x = p[k],
       y = p[k + 1],
       z = p[k + 2],
@@ -698,19 +714,19 @@ function clothSolve(p, a, b, l, w, u, m) {
   for (let c = 0; c < m; c++) {
     const i = a[c],
       j = b[c],
-      dx = p[j] - p[i],
-      dy = p[j + 1] - p[i + 1],
-      dz = p[j + 2] - p[i + 2],
-      d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9,
+      ix = p[i], iy = p[i + 1], iz = p[i + 2],
+      jx = p[j], jy = p[j + 1], jz = p[j + 2],
+      dx = jx - ix, dy = jy - iy, dz = jz - iz,
+      d = sqrt(dx * dx + dy * dy + dz * dz) + 1e-9,
       f = (d - l[c]) / d,
       fi = f * w[c],
       fj = f * u[c];
-    p[i] += dx * fi;
-    p[i + 1] += dy * fi;
-    p[i + 2] += dz * fi;
-    p[j] -= dx * fj;
-    p[j + 1] -= dy * fj;
-    p[j + 2] -= dz * fj;
+    p[i] = ix + dx * fi;
+    p[i + 1] = iy + dy * fi;
+    p[i + 2] = iz + dz * fi;
+    p[j] = jx - dx * fj;
+    p[j + 1] = jy - dy * fj;
+    p[j + 2] = jz - dz * fj;
   }
 }
 function clothPush(p, q, n0, n, C, nc) {
@@ -725,11 +741,13 @@ function clothPush(p, q, n0, n, C, nc) {
       bz = C[o + 5],
       r = C[o + 6],
       il = C[o + 7],
-      r2 = r * r;
+      r2 = r * r,
+      low = min(0, by) - r, high = max(0, by) + r;
     for (let k = n0 * 3, e = n * 3; k < e; k += 3) {
-      const px = p[k] - ax,
-        py = p[k + 1] - ay,
-        pz = p[k + 2] - az;
+      // A shoulder cannot touch the hem, or an ankle the collar.
+      const py = p[k + 1] - ay;
+      if (py < low || py > high) continue;
+      const px = p[k] - ax, pz = p[k + 2] - az;
       let u = (px * bx + py * by + pz * bz) * il;
       u = u < 0 ? 0 : u > 1 ? 1 : u;
       const dx = px - bx * u,
@@ -737,7 +755,7 @@ function clothPush(p, q, n0, n, C, nc) {
         dz = pz - bz * u,
         d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < r2 && d2 > 1e-10) {
-        const f = r / Math.sqrt(d2) - 1;
+        const f = r / sqrt(d2) - 1;
         p[k] += dx * f;
         p[k + 1] += dy * f;
         p[k + 2] += dz * f;
@@ -761,6 +779,49 @@ function clothFloor(p, q, n0, n, gy) {
   }
   return ok;
 }
+// Refine the horizontal curves once per simulated row. Four rows suffice
+// for every vertical spline. Keep the intermediates at Number precision so
+// the only rounding is still the final vertex write, before the normals.
+function clothSpline(a, b, c, d, t) {
+  return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+}
+function clothRefine(p, vd, rows, nx, ny, rx, ry, sub) {
+  const pitch = rx * 3;
+  let source = 0;
+  for (let j = 0; j < ry; j++) {
+    const v = j / sub, b = min(floor(v), ny - 2), t = v - b,
+      first = (max(b - 1, 0) & 3) * pitch,
+      second = (b & 3) * pitch,
+      third = ((b + 1) & 3) * pitch,
+      end = min(b + 2, ny - 1),
+      fourth = (end & 3) * pitch;
+    for (; source <= end; source++) {
+      const base = source * nx * 3;
+      let to = (source & 3) * pitch;
+      for (let i = 0; i < rx; i++) {
+        const u = i / sub, a = min(floor(u), nx - 2), f = u - a,
+          k = base + a * 3, left = a ? k - 3 : k, right = a + 2 < nx ? k + 6 : k + 3;
+        for (let c = 0; c < 3; c++)
+          rows[to++] = clothSpline(p[left + c], p[k + c], p[k + 3 + c], p[right + c], f);
+      }
+    }
+    for (let k = 0, o = j * rx * 11; k < pitch; o += 11)
+      for (let c = 0; c < 3; c++, k++)
+        vd[o + c] = clothSpline(rows[first + k], rows[second + k], rows[third + k], rows[fourth + k], t);
+  }
+}
+// Shift both time samples by the same fraction of their wearer's motion.
+function clothCarry(p, q, from, L, ca, sa, kx, ky, kz) {
+  for (let frame = 0; frame < 2; frame++) {
+    const A = frame ? q : p;
+    for (let i = from * 3; i < A.length; i += 3) {
+      const X = A[i] - L[0], Z = A[i + 2] - L[2];
+      A[i] = L[0] + ca * X + sa * Z + kx;
+      A[i + 1] += ky;
+      A[i + 2] = L[2] - sa * X + ca * Z + kz;
+    }
+  }
+}
 class Cloth {
   constructor(o) {
     // {nx,ny,w,h, pin(i)->world pos, flare, layer, cl:[w,h,seed,_], colliders()->[[a,b,r]], stiff}
@@ -772,6 +833,7 @@ class Cloth {
     this.rx = (o.nx - 1) * this.sub + 1;
     this.ry = (o.ny - 1) * this.sub + 1;
     this.pr = o.pr || 1;
+    this.pins = new Array(this.pr * o.nx);
     this.C = [];
     const id = (i, j) => j * o.nx + i,
       W = o.wj || (j => (o.w + ((o.flare || 0) * j) / (o.ny - 1)) / (o.nx - 1)),
@@ -811,6 +873,14 @@ class Cloth {
     }
     this.reset();
     this.vd = new Float32Array(this.rx * this.ry * 11);
+    this.rows = new Float64Array(4 * this.rx * 3);
+    // UVs depend only on the cutting pattern.
+    for (let j = 0; j < this.ry; j++)
+      for (let i = 0; i < this.rx; i++) {
+        const o = (j * this.rx + i) * 11;
+        this.vd[o + 9] = i / (this.rx - 1);
+        this.vd[o + 10] = 1 - j / (this.ry - 1);
+      }
     const ix = [];
     for (let j = 0; j + 1 < this.ry; j++)
       for (let i = 0; i + 1 < this.rx; i++) {
@@ -860,46 +930,8 @@ class Cloth {
         this.p[k + 2] = this.q[k + 2] = a[2] - cos(y) * bk;
       }
   }
-  step(dt, t, ground) {
-    const { p, q, ny } = this,
-      NX = this.nx,
-      nx = NX * this.pr,
-      n = NX * ny,
-      N = 2,
-      h = min(dt, 0.033) / N,
-      G = this.grav || -9,
-      dr = exp(-(this.drag || 3.2) * h);
-    const col = this.colliders();
-    const pins = [];
-    for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins.push(this.pin(i, j));
-    // most of the wearer's own travel is inherited, so the cloth trails instead of whipping
-    const an = this.anchor ? this.anchor() : null;
-    if (an) {
-      const L = this.la || an;
-      const kx = (an[0] - L[0]) * this.inh,
-        ky = (an[1] - L[1]) * this.inh,
-        kz = (an[2] - L[2]) * this.inh,
-        da = wrapA(an[3] - L[3]) * this.inh,
-        ca = cos(da),
-        sa = sin(da);
-      this.la = an;
-      if (hypot(kx, kz) < 1)
-        for (let i = nx * 3; i < n * 3; i += 3)
-          for (const A of [p, q]) {
-            const X = A[i] - L[0],
-              Z = A[i + 2] - L[2];
-            A[i] = L[0] + ca * X + sa * Z + kx;
-            A[i + 1] += ky;
-            A[i + 2] = L[2] - sa * X + ca * Z + kz;
-          }
-    }
-    // teleport guard
-    if (hypot(pins[0][0] - p[0], pins[0][2] - p[2]) > 1.5) {
-      this.reset();
-      return;
-    }
-    const cb = this.cb,
-      nc = min(24, col.length);
+  packColliders(col, nc) {
+    const cb = this.cb;
     for (let c = 0; c < nc; c++) {
       const A = col[c][0],
         B = col[c][1],
@@ -916,6 +948,40 @@ class Cloth {
       cb[o + 6] = col[c][2];
       cb[o + 7] = 1 / (bx * bx + by * by + bz * bz + 1e-9);
     }
+  }
+  step(dt, t, ground) {
+    const { p, q, ny } = this,
+      NX = this.nx,
+      nx = NX * this.pr,
+      n = NX * ny,
+      N = 2,
+      h = min(dt, 0.033) / N,
+      G = this.grav || -9,
+      dr = exp(-(this.drag || 3.2) * h);
+    const col = this.colliders();
+    const pins = this.pins;
+    for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins[j * NX + i] = this.pin(i, j);
+    // most of the wearer's own travel is inherited, so the cloth trails instead of whipping
+    const an = this.anchor ? this.anchor() : null;
+    if (an) {
+      const L = this.la || an;
+      const kx = (an[0] - L[0]) * this.inh,
+        ky = (an[1] - L[1]) * this.inh,
+        kz = (an[2] - L[2]) * this.inh,
+        da = wrapA(an[3] - L[3]) * this.inh,
+        ca = cos(da),
+        sa = sin(da);
+      this.la = an;
+      if (hypot(kx, kz) < 1) clothCarry(p, q, nx, L, ca, sa, kx, ky, kz);
+    }
+    // teleport guard
+    if (hypot(pins[0][0] - p[0], pins[0][2] - p[2]) > 1.5) {
+      this.reset();
+      return;
+    }
+    const cb = this.cb,
+      nc = min(24, col.length);
+    this.packColliders(col, nc);
     const its = this.it || 4,
       wd = this.wind,
       m = this.a.length;
@@ -940,26 +1006,8 @@ class Cloth {
     }
   }
   upload() {
-    const { p, nx, ny, sub, rx, ry, vd } = this,
-      g = (i, j, c) => p[(clamp(j, 0, ny - 1) * nx + clamp(i, 0, nx - 1)) * 3 + c];
-    const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-    for (let j = 0; j < ry; j++)
-      for (let i = 0; i < rx; i++) {
-        const u = i / sub,
-          v = j / sub,
-          a = min(floor(u), nx - 2),
-          b = min(floor(v), ny - 2),
-          fu = u - a,
-          fv = v - b,
-          o = (j * rx + i) * 11;
-        for (let c = 0; c < 3; c++) {
-          let r = [0, 0, 0, 0];
-          for (let k = 0; k < 4; k++) r[k] = cr(g(a - 1, b - 1 + k, c), g(a, b - 1 + k, c), g(a + 1, b - 1 + k, c), g(a + 2, b - 1 + k, c), fu);
-          vd[o + c] = cr(r[0], r[1], r[2], r[3], fv);
-        }
-        vd[o + 9] = i / (rx - 1);
-        vd[o + 10] = 1 - j / (ry - 1);
-      }
+    const { p, nx, ny, sub, rx, ry, vd } = this;
+    clothRefine(p, vd, this.rows, nx, ny, rx, ry, sub);
     for (let j = 0; j < ry; j++)
       for (let i = 0; i < rx; i++) {
         const o = (j * rx + i) * 11,
@@ -1014,22 +1062,24 @@ class Strand {
     }
     const N = 2,
       h = min(dt, 0.033) / N,
-      dr = exp(-drag * h);
+      dr = exp(-drag * h),
+      pull = target ? 1 - exp(-k * h) : 0;
     for (let s = 0; s < N; s++) {
       for (let i = 1; i < n; i++) {
         const a = p[i],
           b = q[i],
-          v = [(a[0] - b[0]) * dr, (a[1] - b[1]) * dr, (a[2] - b[2]) * dr];
+          vx = (a[0] - b[0]) * dr,
+          vy = (a[1] - b[1]) * dr,
+          vz = (a[2] - b[2]) * dr;
         vcopy(b, a);
-        a[0] += v[0];
-        a[1] += v[1] + grav * h * h;
-        a[2] += v[2];
+        a[0] += vx;
+        a[1] += vy + grav * h * h;
+        a[2] += vz;
         if (target) {
-          const t = target(i),
-            f = 1 - exp(-k * h);
-          a[0] += (t[0] - a[0]) * f;
-          a[1] += (t[1] - a[1]) * f;
-          a[2] += (t[2] - a[2]) * f;
+          const t = target(i);
+          a[0] += (t[0] - a[0]) * pull;
+          a[1] += (t[1] - a[1]) * pull;
+          a[2] += (t[2] - a[2]) * pull;
         }
       }
       vcopy(p[0], root);
@@ -1041,20 +1091,20 @@ class Strand {
         for (let i = 1; i < n; i++) {
           const a = p[i - 1],
             b = p[i],
-            d = vsub(b, a),
-            L = vlen(d) || 1e-6,
+            dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2],
+            L = sqrt(dx * dx + dy * dy + dz * dz) || 1e-6,
             f = (L - l) / L;
           if (i === 1) {
-            b[0] -= d[0] * f;
-            b[1] -= d[1] * f;
-            b[2] -= d[2] * f;
+            b[0] -= dx * f;
+            b[1] -= dy * f;
+            b[2] -= dz * f;
           } else {
-            a[0] += d[0] * f * 0.35;
-            a[1] += d[1] * f * 0.35;
-            a[2] += d[2] * f * 0.35;
-            b[0] -= d[0] * f * 0.65;
-            b[1] -= d[1] * f * 0.65;
-            b[2] -= d[2] * f * 0.65;
+            a[0] += dx * f * 0.35;
+            a[1] += dy * f * 0.35;
+            a[2] += dz * f * 0.35;
+            b[0] -= dx * f * 0.65;
+            b[1] -= dy * f * 0.65;
+            b[2] -= dz * f * 0.65;
           }
         }
       vcopy(p[0], root);

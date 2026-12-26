@@ -23,6 +23,47 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/navigation.js --seed 112` and repeat with 99. Use the same command with `seeds.js`, `ferry.js`, `logbook.js`, `streaming.js`, `crossings.js`, `journey_shoal.js`, `journey.js` and `render.js` in the tests directory. These tests use the actual game scripts and a simulated display. The journey tests skip long walks and script finishing blows. The crossing test checks movement-sized paths through the streamed collision field.
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.
 
+## Checking mobile graphics
+
+Build `dist` before testing. Use the same settings, viewport, seed and steps for both releases. Run timing tests on an idle machine. The CPU tests exclude the graphics driver and the frame test uses a software GPU, so none of these timings indicate iPhone frame rate.
+
+- Run `node tests/animation.mjs 420 4` to alternate the old and new rigs and compare bone palettes and cloth vertices. With Playwright installed, set `CHROME` to a Chromium executable for a second pass in the browser.
+- Run `node tests/simulation.mjs 9` for paired camera, collision, weapon and streaming checks on the same layouts. The final number sets the number of timing pairs.
+- Run `node tools/dry.mjs tests/pose_bounds.js --seed 112` and `node tools/dry.mjs tests/picture.js --seed 112` to exercise conservative bounds, buffer reuse and cleanup, the saved preset and the frame meter.
+- Run `node tests/shader_parity.mjs` for float comparisons of the lighting, shadow, bloom and history shaders in Chromium WebGL 2. Set `CHROME` as above.
+
+To capture whole frames in a temporary directory, run the following commands from the checkout with Playwright and Chromium available.
+
+```sh
+frames=$(mktemp -d)
+FRAMES="$frames/old" node tests/frames.mjs v/9e6aa27d13
+FRAMES="$frames/new" node tests/frames.mjs dist "$frames/old"
+CONTROL=1 node tests/frames.mjs dist "$frames/new"
+VERIFY=1 node tests/frames.mjs dist
+SETTINGS=1 WIDTH=852 HEIGHT=393 DPR=2 SHORT=1 node tests/frames.mjs dist
+```
+
+The first three commands render nine views with Rich enabled. The control disables the new instance and pose culling and uses the separate history copy. Use `VERIFY=1` for the stricter check. It redraws each view twice in the same frame and compares HDR colour, ownership and both antialiasing outputs. Exclude these double draws from performance totals. The test keeps the audio scheduler and wall-clock camera shake out of the random sequence. The last command picks Rich with touch controls, restarts at the title and renders at phone dimensions. Use `TIER=0` and `TIER=1` without `SETTINGS` to exercise the other shader families.
+
+On an actual phone, turn on **Show frame rate** under **Settings → Picture**. Record the device, display settings and power mode. Compare the same saved route, including combat, a turn across the water, a crossing into new ground and a return visit after the phone has warmed up. Check reflections and shadows as well as the meter. The meter counts submitted game frames and resets after menus. For GPU timings, capture a device trace.
+
+### Measurements for 0.6
+
+The following totals come from nine matched 512 × 288 Rich frames in Chromium with SwiftShader, including the title, the Shoal, a fight and the two other regions. The sample includes initial shadow builds at the landings. It is a count of commands and data sent to WebGL. The cost of individual calls varies.
+
+| Work | 0.5 | 0.6 |
+| --- | ---: | ---: |
+| Draw calls across all passes | 2,849 | 1,588 |
+| Main scene mesh draws | 1,123 | 507 |
+| Reflection mesh draws | 875 | 254 |
+| Mesh triangles submitted | 13,116,802 | 11,096,282 |
+| Uniform updates | 10,519 | 4,217 |
+| Texture bindings | 1,792 | 346 |
+| Bone texture bytes | 345,600 | 245,472 |
+| Full-frame antialiasing copies | 9 | 0 |
+
+The renderer retains the 16-float transform and six-float bounds for each scenery instance. At the opening Shoal this costs 104,544 bytes for 1,188 instances, plus per-view IDs and GPU buffers as needed. Each view keeps its own cache so the reflected image can include objects outside the main camera. Unloading the cluster releases both caches. Unusual poses, including wounds and copied creatures, take the original drawing path. If the device cannot attach both antialiasing outputs, the renderer falls back to copying history.
+
 ## Making a web release
 
 Add a new heading with a version, date and player-facing notes to `docs/CHANGES.md`. Use the existing icons unless artwork has changed.

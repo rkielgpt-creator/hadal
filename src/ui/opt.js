@@ -12,6 +12,7 @@ const Opt = {
     subBack: 0.45,
     text: 1,
     q: 'auto',
+    rate: 0,
     bright: 1,
     shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1,
     flash: 1,
@@ -38,7 +39,7 @@ const Opt = {
     const kept = Save.note('opt') || {};
     this.v = { ...this.def };
     for (const k in this.def) if (kept[k] !== undefined && typeof kept[k] === typeof this.def[k]) this.v[k] = kept[k];
-    if (kept.q !== undefined) this.v.q = kept.q;
+    this.v.q = [0, 1, 2].includes(kept.q) ? kept.q : 'auto';
     // the very first release kept only one thing: whether the sound was off
     if (kept.mute === undefined)
       try {
@@ -76,6 +77,7 @@ const Opt = {
       App.qmode = v;
       App.setPx(v === 'auto' ? App.auto0 : v);
     },
+    rate: v => App.showRate(!!v),
     bright: v => (R.exp0 = v),
     shake: v => (G.calm = v),
     wounds: v => typeof Wounds !== 'undefined' && Wounds.setLevel && Wounds.setLevel(['none', 'less', 'full'][v]),

@@ -1,14 +1,25 @@
 {
  "name": "Hadal",
- "version": "0.5",
+ "version": "0.6",
  "date": "26 December 2026",
  "memo": [],
- "build": 5,
- "hash": "9e6aa27d13",
+ "build": 6,
+ "hash": "3483cb1d46",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.5",
+   "date": "26 December 2026",
+   "memo": [
+    "Update notices keep both buttons in reach. Scroll the message to read the full notes.",
+    "Watch for two warm lights on the onward road and one green light on a side path. Look for arches where roads circle back.",
+    "Look for stacked stones in the Shoal, crossed oars in the Drowned Parish and hooked branches in the Long Kelp. They appear on newly explored ground.",
+    "New ground takes less work to build. Your old roads, discoveries and unfinished choices stay as you left them.",
+    "The brass needle finds its way in small steps as the chart grows."
+   ]
+  },
   {
    "version": "0.4",
    "date": "25 December 2026",
@@ -52,19 +63,18 @@
    ]
   }
  ],
- "size": 29519403,
- "wire": 23778955,
- "list": "3a964b1000998b4d7489b570fecdc99093aa66a7d95cb9ffe8b876f96e3a2d23",
+ "size": 29543671,
+ "wire": 23788711,
+ "list": "337780989213d8601e532c6f7e8b7d008a9a27c6eeb39d7168fdedf0ede46597",
  "whole": [
-  33031616,
-  "0536b3374d743cd9076e5fd8563ff9103ed40c5313b53c431cf2f92a3c7766ba",
-  23144995
+  33055321,
+  "443bddb9c5766b86ee312efe03c80043ce2626bc71c0e9c8468c5dd47dc7e4f6",
+  23153943
  ],
  "details": [
-  "Update notices keep both buttons in reach. Scroll the message to read the full notes.",
-  "Watch for two warm lights on the onward road and one green light on a side path. Look for arches where roads circle back.",
-  "Look for stacked stones in the Shoal, crossed oars in the Drowned Parish and hooked branches in the Long Kelp. They appear on newly explored ground.",
-  "New ground takes less work to build. Your old roads, discoveries and unfinished choices stay as you left them.",
-  "The brass needle finds its way in small steps as the chart grows."
+  "Cloth, creatures and lantern light take less work to animate. Scenes keep their fine detail, including reflections in the water.",
+  "The camera and your blade find nearby obstacles faster in crowded places.",
+  "Rich now loads its full lighting and shadows on phones. If you change Detail, reopen Hadal when prompted.",
+  "Turn on Show frame rate under Picture to see how smoothly a descent runs on your device."
  ]
 }
