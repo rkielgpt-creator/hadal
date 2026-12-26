@@ -5,119 +5,127 @@ Story.add({ who: 'corrow' }, [
   // the first time
   {
     id: 'cor.a1',
-    text: 'Hello, Below! Don’t look up, it’s only me. Are you buying, or are you weather?',
+    text: 'Ahoy down there! Is that a customer on my bell? Give it another ring if you can hear me.',
     how: 'shouted down forty metres, cheerful as a tin tray',
   },
   {
     id: 'cor.a2',
-    text: 'Buying! Corrow’s the name, ferry’s the trade. There’s no other side now, but I can take you half way.',
+    text: 'Corrow, ferryman. Used to take people across. These days I run a basket up and down.',
     how: 'delighted with the custom',
   },
-  { id: 'cor.a3', text: 'What you don’t want goes up in the basket. What I don’t want comes down in it. That’s commerce.', how: 'patter' },
-  { id: 'cor.a4', text: 'Don’t tell me what’s down there. If you tell me, I’ll have heard of it.', how: 'patter, too quick' },
+  { id: 'cor.a3', text: 'Buy a sinker with nacre, or send one up and I’ll pay you for it.', how: 'patter' },
+  { id: 'cor.a4', text: 'Just don’t tell me what you see down there. I make a point of never looking down.', how: 'patter, too quick' },
   {
     id: 'cor.a5',
-    text: 'There’s always something in it when it comes up. A button. A shell. A potato, once. [1.0] Somebody down there’s been very well brought up.',
+    text: 'Someone keeps leaving me things in the basket. Buttons, shells. [0.5] A potato, once.',
     how: 'patter, then a real wondering',
   },
   // the errand he will not call an errand
   {
     id: 'cor.e1',
-    text: 'You haven’t seen a whistle, have you? Tin. [1.2] No. Don’t say. Don’t ring. [0.8] Rope! I’ve got rope!',
-    how: 'slips out. Then all the shutters come down at once',
+    text: 'Before you go, I’m looking for a little tin whistle. A girl on my ferry had it.',
+    how: 'the patter falters',
   },
-  { id: 'cor.e2', text: 'If you did, though. You’d just put it in the basket. You wouldn’t have to say anything.', how: 'low, for him' },
+  { id: 'cor.e2', text: 'If you find it in the Drowned Parish, send it up in my basket. That’s all I ask.', how: 'low, for him' },
+  // The whistle can reach the player before the ferryman does.
+  {
+    id: 'cor.have',
+    needs: 'tinwhistle',
+    text: 'A girl on my last ferry had a tin whistle. If you’ve found it, send it up.',
+    how: 'his voice drops',
+  },
   // the second time
   {
     id: 'cor.b1',
-    text: 'Below! I’ve had to take in a fathom of rope. Either you’ve grown or it’s come down.',
+    text: 'I’ve had to shorten the rope a fathom. Either you’ve grown or the sea’s come down.',
     how: 'laughing it off',
     needs: 'bells>0',
   },
-  { id: 'cor.b1b', text: 'Below! That’s you, isn’t it. You’ve a very particular way of ringing.', how: 'glad' },
-  { id: 'cor.b2', text: 'Lovely up here today. You can see for miles. I don’t. But you can.', how: 'patter' },
-  { id: 'cor.b3', text: 'I’d a passenger once wanted to know was it deep. I said, madam, it’s a ferry, I only do across.', how: 'an old favourite' },
+  { id: 'cor.b1b', text: 'Ahoy! I’d know that ring anywhere.', how: 'glad' },
+  { id: 'cor.b2', text: 'Clear as glass up here. You could see all the way to the bottom. [0.5] If you looked.', how: 'patter' },
+  { id: 'cor.b3', text: 'Had a lady ask how deep it was once. “Madam,” I said, “I only do across.”', how: 'an old favourite' },
   {
     id: 'cor.b4',
-    text: 'Licensed for eleven, this boat. Ten fares and a child, half price. [1.0] That’s eleven. That’s what eleven is.',
+    text: 'My last crossing, I had ten full fares and one half. [0.7] Eleven people. I counted.',
     how: 'arithmetic he has done too many times',
   },
   // the third
   {
     id: 'cor.c1',
-    text: 'I counted them on. That’s the job, you count them on. [1.6] Twine! Beautiful twine!',
+    text: 'Eleven on my last ferry. I counted every one of them aboard.',
     how: 'the gap is the night it happened',
   },
   {
     id: 'cor.c2',
-    text: 'She sat up the front. They do, at that age. I said, hold on to something. [1.2] You always say that. You don’t mean anything by it.',
+    text: 'The little girl sat up front. “Hold on tight,” I told her. [0.9] You say that to every child.',
     how: 'not patter. He has forgotten you are there',
   },
   // the whistle goes up
   {
     id: 'cor.w1',
-    text: 'Heavy, coming up! What’ve you sent me, the anchor? I’ve got an',
-    how: 'full patter, hauling. Stops dead in the middle of the word. Nothing after it at all',
+    text: 'Up she comes! Let’s see what you’ve sent me this time… [0.8] Oh.',
+    how: 'the patter stops as he recognises the whistle',
   },
-  { id: 'cor.t1', text: 'Below. [2.0] It’s Corrow. [1.6] I looked.', how: 'a different man. Tired, quite calm' },
-  { id: 'cor.t2', text: 'There’s a great deal of it, isn’t there. [1.2] I’d always said there would be.', how: 'looking at it now' },
-  { id: 'cor.t3', text: 'Did somebody put her somewhere? Ring, if they did.', how: 'careful with each word' },
-  { id: 'cor.t4', text: 'Out of the wind?', how: 'she hated the wind. He does not say so yet' },
+  { id: 'cor.t1', text: 'It’s Corrow. [0.9] I looked down.', how: 'a different man. Tired, quite calm' },
+  { id: 'cor.t2', text: 'I can see your lamp from here. [0.8] That was Loveday’s whistle you sent up.', how: 'looking at it now' },
+  { id: 'cor.t3', text: 'Did anyone bury her? Ring once if you know they did.', how: 'careful with each word' },
+  { id: 'cor.t4', text: 'Was she out of the wind?', how: 'she hated the wind. He does not say so yet' },
   {
     id: 'cor.t5',
-    text: 'That’s good. She never could abide a wind. [1.6] People are good, you know. You forget, up here.',
+    text: 'Good. She hated the wind. [0.8] People are kind. You forget that up here.',
     how: 'it helps. It actually helps',
   },
-  { id: 'cor.t5b', text: 'No. [1.2] Well. You’d not lie about it. That’s something.', how: 'grateful even for that' },
-  { id: 'cor.t4n', text: 'No. All right. [1.4] You’d have rung.', how: 'letting go of the last of it' },
+  { id: 'cor.t5b', text: 'Ah. [0.7] Thank you for telling me.', how: 'grateful even for that' },
+  { id: 'cor.t4n', text: 'You don’t have to answer. [0.8] I’m glad you sent it up.', how: 'letting go of the last of it' },
   {
     id: 'cor.t6',
-    text: 'I’ll tell you what’s odd. I can steer, now. [1.0] It’s a wonder I never hit anything.',
+    text: 'Funny thing. Now I can look down, I can steer again. [0.7] Wonder I never hit anything.',
     how: 'the beginning of a joke, his first in years that is one',
   },
   // after he has looked
-  { id: 'cor.u1', text: 'Morning, Below. I can see your light. [1.0] It’s ever so small. It’s doing ever so well.', how: 'warm, looking down' },
-  { id: 'cor.u2', text: 'There’s something shining, over past the tall one. I’ve put a mark on it for you.', how: 'pleased to be of use' },
-  { id: 'cor.u3', text: 'Loveday, she was called. Is called. [1.2] I say it a lot now. I’d been saving it.', how: 'simple' },
-  { id: 'cor.u4', text: 'I’m only charging for ten.', how: 'dry, kind' },
+  { id: 'cor.u1', text: 'Morning! There’s your lamp. I could pick it out of a hundred now.', how: 'warm, looking down' },
+  { id: 'cor.u2', text: 'There you are. I’ve been following your light from the boat.', how: 'pleased to be of use' },
+  { id: 'cor.u3', text: 'Loveday. [0.7] I say her name out loud these days. It’s good to hear it again.', how: 'simple' },
+  { id: 'cor.u4', text: 'Loveday always had her fare ready. [0.5] I never did take it.', how: 'dry, kind' },
   // if he is never told
-  { id: 'cor.l1', text: 'You’d say, wouldn’t you? If there was ever anything. [2.0] No. Don’t.', how: 'the patter gone thin as paper' },
-  { id: 'cor.l2', text: 'Good. That’s good, then. [1.4] Rope?', how: 'putting it all back up, plank by plank' },
+  { id: 'cor.l1', text: 'Did you ever find that little tin whistle?', how: 'the patter gone thin as paper' },
+  { id: 'cor.l2', text: 'All right. [0.8] Best see to the basket, then.', how: 'putting it all back up, plank by plank' },
   // over the counter
-  { id: 'cor.s1', on: 'trade', text: 'That’s a good one. One owner. Careful, up to a point.', how: 'patter' },
-  { id: 'cor.s2', on: 'trade', text: 'I’ll miss that. [0.6] I won’t. Sold!', how: 'patter' },
-  { id: 'cor.s3', on: 'trade', text: 'Nacre! Lovely. What is it? No, don’t.', how: 'patter' },
-  { id: 'cor.s4', on: 'trade', text: 'That’s robbery. I don’t say whose.', how: 'patter' },
+  { id: 'cor.s1', on: 'trade', text: 'A pleasure doing business with you.', how: 'patter' },
+  { id: 'cor.s2', on: 'trade', text: 'Sold! Mind your fingers.', how: 'patter' },
+  { id: 'cor.s3', on: 'trade', text: 'Nothing like the rattle of nacre.', how: 'patter' },
+  { id: 'cor.s4', on: 'trade', text: 'Daylight robbery. I won’t say who robbed whom.', how: 'patter' },
   { id: 'cor.s5', on: 'trade', text: 'No refunds, owing to gravity.', how: 'patter' },
-  { id: 'cor.x1', text: 'Safe down! Or whatever it is you’re doing.', how: 'the basket going up' },
-  { id: 'cor.x2', text: 'I’ll be up here, Below. I’m always up here.', how: 'the basket going up' },
-  { id: 'cor.x3', text: 'Mind how you go. I’ll keep an eye on you. [0.8] I can do that now.', how: 'the basket going up' },
+  { id: 'cor.x1', text: 'Safe travels down there!', how: 'the basket going up' },
+  { id: 'cor.x2', text: 'Ring again if you need me. Look for three amber lights at the landing.', how: 'the basket going up' },
+  { id: 'cor.x3', text: 'Mind how you go. [0.6] I’ll keep an eye on that lamp of yours.', how: 'the basket going up' },
 ]);
 // said by nobody. Shown as a caption
 Story.add({ who: '' }, [
-  { id: 'cor.w2', on: 'caption', text: 'The basket does not come down again.' },
-  { id: 'cor.t7', on: 'caption', text: 'Something small comes down in the basket, wrapped in a timetable.' },
-  { id: 'cor.w3', on: 'caption', text: 'After a while, a long way up, somebody tries one note on a tin whistle, and gets it wrong.' },
+  { id: 'cor.w2', on: 'caption', text: 'The basket stays up. The bell hangs still.' },
+  { id: 'cor.t7', on: 'caption', text: 'The basket returns. Inside, wrapped in a timetable, is a child’s unclipped ticket.' },
+  { id: 'cor.w3', on: 'caption', text: 'High above you, a tin whistle sounds a single, shaky note.' },
 ]);
 Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
   {
     id: 'isa.cor.1',
     on: 'talked:corrow',
-    needs: '!cut !corrow.told',
-    text: 'He only talks so he won’t hear anything. [0.9] I don’t know anybody like that.',
+    needs: '!cut !corrow.told !tinwhistle',
+    text: 'He talks so he won’t have to listen. [0.6] I do that too, don’t I?',
     how: 'dry, at her own expense',
   },
-  { id: 'isa.cor.2', text: 'He’s stopped. [2.0] I didn’t know he could.', how: 'hushed' },
+  { id: 'isa.cor.2', text: 'I’ve never heard Corrow go quiet before.', how: 'hushed' },
   {
     id: 'isa.cor.3',
     on: 'talked:corrow',
     needs: 'tinwhistle !corrow.told',
-    text: 'There’s something in your pocket. I can feel you walking round it.',
+    text: 'I can feel the whistle knocking against your coat. [0.5] You kept it.',
     how: 'not a reproach',
   },
 ]);
 
 {
+  const welcome = ['cor.a2', 'cor.a3', 'cor.a4'];
   Story.tree.corrow = [
     {
       id: 'told',
@@ -126,30 +134,30 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
       set: { 'corrow.after': 1 },
       say: ['cor.t1', 'cor.t2', 'cor.t3'],
       ask: [
-        { t: 'Ring once', go: 'wind' },
-        { t: 'Leave the bell alone', say: ['cor.t4n'], go: 'steer' },
+        { t: 'Ring once for yes', go: 'wind' },
+        { t: 'Stay silent', say: ['cor.t4n'], go: 'steer' },
       ],
     },
     {
       id: 'wind',
       say: ['cor.t4'],
       ask: [
-        { t: 'Ring once. Yes', say: ['cor.t5'], go: 'steer' },
-        { t: 'Ring twice. No', say: ['cor.t5b'], go: 'steer' },
+        { t: 'Ring once for yes', say: ['cor.t5'], go: 'steer' },
+        { t: 'Ring twice for no', say: ['cor.t5b'], go: 'steer' },
       ],
     },
-    { id: 'steer', say: [1.5, 'cor.t6', 1, 'cor.t7'], cue: 'corrowSees', go: 'trade' },
+    { id: 'steer', say: ['cor.t6', 'cor.t7'], cue: 'corrowSees', go: 'trade' },
     { id: 'again', open: 1, needs: 'corrow.after', say: [{ any: ['cor.u1', 'cor.u2', 'cor.u3', 'cor.u4'] }], cue: 'corrowSees', go: 'trade' },
     {
       id: 'last',
       open: 1,
-      needs: 'region:unsounded !corrow.told !corrow.last',
+      needs: 'region:unsounded corrow.met !corrow.told !corrow.last',
       set: { 'corrow.last': 1 },
       say: ['cor.l1'],
       ask: [
         { t: 'Put the whistle in the basket', needs: 'tinwhistle', go: 'whistle' },
-        { t: 'Ring twice. No', say: ['cor.l2'], go: 'trade' },
-        { t: 'Leave the bell alone', say: ['cor.l2'], go: 'trade' },
+        { t: 'Ring twice for no', say: ['cor.l2'], go: 'trade' },
+        { t: 'Stay silent', say: ['cor.l2'], go: 'trade' },
       ],
     },
     {
@@ -158,7 +166,10 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
       needs: '!corrow.met',
       set: { 'corrow.met': 1 },
       say: ['cor.a1'],
-      ask: [{ t: 'Ring the bell', say: ['cor.a2', 'cor.a3', 'cor.a4'], go: 'trade' }],
+      ask: [
+        { t: 'Ring the bell', needs: '!tinwhistle', say: welcome, go: 'trade' },
+        { t: 'Ring the bell', needs: 'tinwhistle', set: { 'corrow.errand': 1 }, say: [...welcome, 'cor.have'], go: 'trade' },
+      ],
     },
     {
       id: 'second',
@@ -168,7 +179,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
       say: [{ pick: ['cor.b1', 'cor.b1b'] }, 'cor.b3', 'cor.b4'],
       go: 'trade',
     },
-    { id: 'third', open: 1, needs: 'corrow.two !corrow.three leads>1', set: { 'corrow.three': 1 }, say: ['cor.c1', 1, 'cor.c2'], go: 'trade' },
+    { id: 'third', open: 1, needs: 'corrow.two !corrow.three leads>1', set: { 'corrow.three': 1 }, say: ['cor.c1', 'cor.c2'], go: 'trade' },
     { id: 'some', open: 1, say: [{ any: ['cor.b2', 'cor.b1b', 'cor.a5'] }], go: 'trade' },
     {
       id: 'trade',
@@ -181,10 +192,10 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
     {
       id: 'whistle',
       set: { 'corrow.told': 1, tinwhistle: 0 },
-      say: ['cor.w1', 5, 'cor.w2', 4, { cue: 'whistleWrong' }, 'cor.w3', 2, 'isa.cor.2'],
+      say: ['cor.w1', 'cor.w2', { cue: 'whistleWrong' }, 'cor.w3', 'isa.cor.2'],
       go: 'end',
     },
     { id: 'bye', to: 'corrowBye' }, // the whistle question on the way out, once; then goodbye
-    { id: 'errand', set: { 'corrow.errand': 1 }, say: ['cor.e1', 1, 'cor.e2'], go: 'end' },
+    { id: 'errand', set: { 'corrow.errand': 1 }, say: ['cor.e1', 'cor.e2'], go: 'end' },
   ];
 }

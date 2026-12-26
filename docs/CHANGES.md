@@ -1,5 +1,12 @@
 # Hadal
 
+## 0.7 (26 December 2026)
+
+- Isaude gives directions that follow your route. Wick, Corrow and the keepers have new dialogue, and the log and inscriptions are easier to follow.
+- Conversations wait for you to continue. In Settings under Words you can turn on automatic dialogue and adjust dialogue size separately from menus.
+- Subtitles share one space with notices, away from the touch controls. Long replies and pages scroll.
+- A clue at each fork describes the room ahead. On a phone, face a path to read its clue or open the list to compare all the paths.
+
 ## 0.6 (26 December 2026)
 
 - Cloth, creatures and lantern light take less work to animate. Scenes keep their fine detail, including reflections in the water.

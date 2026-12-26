@@ -56,6 +56,12 @@ The game checks for updates when you open it or reconnect. Choose **Install now*
 
 Your descents stay on your device. "Keep a copy" makes a small `.hadal` file you can move to another one.
 
+## Reading and talking
+
+Conversations wait for you. Choose **Continue**, tap the dialogue, press Enter or use A on a controller. When you see replies, choose one to answer. In **Settings**, scroll to **Words** to change dialogue size, subtitle contrast or automatic advance. Choices always wait.
+
+Scroll a long page or swipe through a list of answers. With keys or a controller, use Up and Down to scroll a page or select an answer. Use Left and Right to scroll a long question while choosing a reply.
+
 ## Controls
 
 | | Touch | Keys and mouse | Gamepad |
@@ -80,4 +86,4 @@ Every model, sound, note of music and letter was made for this game. It sends no
 
 ## Development
 
-See [Building and publishing](docs/RELEASE.md) and [Hadal on iPhone](platform/README.md).
+See [Writing and testing dialogue](docs/story/RUNTIME.md), [Building and publishing](docs/RELEASE.md) and [Hadal on iPhone](platform/README.md).

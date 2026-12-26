@@ -69,7 +69,7 @@ const UI = {
 <div class="cb t"></div><div class="cb b"></div>
 <div class="lay" id="forks"></div><div class="lay" id="msgs"><button id="use" class="off"></button><div id="place" class="off"></div><div id="name" class="off"></div><div id="ban" class="off"></div><div id="big" class="off"></div><div id="kept" class="off">Written down</div></div>
 <button id="skip" class="off">Skip</button><button id="cz" class="off" aria-label="Chart">${ico('chart')}</button><button id="pz" class="off" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
-${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="over"><div id="hint" class="off"></div><div id="notes" aria-live="polite"></div><div id="wire" class="sub off"><svg viewBox="0 0 18 100" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M9 0C15 8 15 17 9 25S3 42 9 50 15 67 9 75 3 92 9 100"/><path vector-effect="non-scaling-stroke" d="M9 0V100" style="animation:none"/></svg><div></div></div></div><div id="say" class="sub off"><div></div></div></div>`,
+${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="hint" class="off"></div><div id="over"><div id="notes" aria-live="polite"></div><div id="say" class="sub off" aria-live="polite" aria-atomic="true"><p></p></div></div></div>`,
     );
     this.el = {};
     for (const e of document.querySelectorAll('#stage [id]')) this.el[e.id] = e;
@@ -111,8 +111,10 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       ib = n('paddingBottom'),
       small = Stage.h < 460,
       slim = Stage.w < 520,
-      z = Opt.get('btn') * (slim ? min(1, (Stage.w - il - ir) / 375) : 1),
-      base = max(small ? 14 : 26, ib ? ib + (small ? 0 : 6) : 0);
+      base = max(small ? 14 : 26, ib ? ib + (small ? 0 : 6) : 0),
+      // Leave the top strip free for the gauges and two lines of speech.
+      maxGrip = max(0.8, (Stage.h - base - 96) / 249),
+      z = min(maxGrip, Opt.get('btn') * (slim ? min(1, (Stage.w - il - ir) / 375) : 1));
     // sides are named for a right-handed striker and swapped for a left-handed one
     const put = (e, side, x, y, s) => {
         const at = left ? (side === 'left' ? 'right' : 'left') : side;
@@ -126,6 +128,12 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       ly = base + 62 * z,
       rx = ir + 24 + 54 * z,
       ry = base + 54 * z;
+    const style = Stage.el.style;
+    // The dialogue slider is independent of menu magnification.
+    style.setProperty('--speech', clamp(15.5 + (min(Stage.w, Stage.h) - 375) * 0.007, 15.5, 21) + 'px');
+    style.setProperty('--grip', z);
+    document.body.classList.toggle('compact', Stage.w < 700);
+    if (this.S) this.layoutCaption();
     put(this.el.sl, 'left', lx, ly, 124 * z);
     put(this.el.sr, 'right', rx, ry, 108 * z);
     const P = slim
@@ -135,6 +143,13 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     for (const k in P) {
       const [a, r, s] = P[k];
       put(q(k), 'right', rx - cos(a * D2R) * r * z, ry + sin(a * D2R) * r * z, s * z);
+    }
+    // In landscape with the browser bars still open, the upper arc can
+    // reach into the captions. Wrap the hook around to the outside.
+    if (small && !slim && Stage.h - base < 295) {
+      put(q('cast'), 'right', ir + 30, Stage.h - 85, 44);
+      put(q('heavy'), 'right', rx, min(ry + 112 * z, Stage.h - 133), 56 * z);
+      put(q('flare'), 'right', rx + 138 * z, min(ry + 128 * z, Stage.h - 118), 56 * z);
     }
     for (const k in L) {
       const [a, r, s] = L[k];
@@ -146,6 +161,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   device(d) {
     this.dev = d;
+    if (this.S) this.layoutCaption();
     if (this.hintNow) this.renderHint(this.hintNow);
     this.ut = undefined;
     this.labels();
@@ -188,6 +204,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   bars(v) {
     document.body.classList.toggle('cine', v);
+    if (this.S) this.layoutCaption();
     if (v) {
       this.hud(0);
       this.vis('use', 0);
@@ -213,8 +230,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.vis('place', 1);
     this.unhint();
     this.hw = 4.2;
-    clearTimeout(this.pt);
-    this.pt = setTimeout(() => this.vis('place', 0), 3400);
+    this.placeTime = 2.7;
   },
   bossName(a, b) {
     const e = this.el.name;
@@ -232,7 +248,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.bt = setTimeout(() => this.vis('ban', 0), d * 1000);
   },
   toast() {
-    this.banner('Light breaks the blow', 1.1, 1);
+    if (!Opt.get('hints') || this.rn >= 4) this.banner('Parried', 0.9, 1);
   },
   // dying, and the words that go with it (the story may hand in a line of its own)
   died(line) {
@@ -257,8 +273,8 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   reset() {
     this.shown = {};
-    this.unhint();
-    this.sub(null);
+    this.gone = this.rn = this.hw = 0;
+    this.clearWords();
   },
   deny() {
     this.again(this.el.me, 'deny');
@@ -285,43 +301,60 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
         (Input.touch ? '' : `<kbd>${this.dev === 'pad' ? this.pad('A') : Opt.cap(Opt.code.use)}</kbd>`) + `<span>${esc(t)}</span>`;
     this.vis('use', !!t);
   },
-  // ───── small notes: UI.note({ icon, title, text, secs }). Never more than three; the same title twice is one note, freshened
-  note({ icon = 'pearl', svg = '', title, text = '', secs = 4.5 }) {
+  // One message at a time. A notice waits for a free moment, then spends
+  // its reading time only while visible. The same find refreshes one entry.
+  notices: [],
+  clearWords() {
+    this.sub(null);
+    this.unhint();
+    this.notices.length = 0;
+    this.el.notes.innerHTML = '';
+    this.placeTime = 0;
+    for (const k of ['place', 'ban', 'name', 'big']) this.vis(k, 0);
+  },
+  note({ icon = 'pearl', svg = '', title, text = '', secs = 4.5, valid }) {
+    const list = this.notices;
+    const old = list.findIndex(q => q.title === title);
+    const q = { title, text, svg: svg || ico(icon), secs, valid };
+    if (old >= 0) list[old] = q;
+    else list.push(q);
+    this.showNote(0);
+  },
+  showNote(dt) {
     const box = this.el.notes;
-    let e = [...box.children].find(n => n.dataset.t === title);
-    if (!e) {
-      while (box.children.length > 2) box.firstChild.remove();
-      e = document.createElement('div');
-      e.className = 'note';
-      e.dataset.t = title;
-      box.appendChild(e);
+    const hidden = !!(this.S || (Opt.get('subs') && Story.run && !Story.run.told) || Layer.top || this.placeTime > 0 || G.cine || G.player?.dead);
+    if (box.hidden !== hidden) box.hidden = hidden;
+    if (hidden) return;
+    let q = this.notices[0];
+    while (q && ((q.valid && !q.valid()) || (q.secs -= dt) <= 0)) {
+      this.notices.shift();
+      q = this.notices[0];
+      dt = 0;
     }
-    e.innerHTML = `${svg || ico(icon)}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
-    void e.offsetWidth;
-    e.classList.add('in');
-    clearTimeout(e._t);
-    e._t = setTimeout(() => {
-      e.classList.remove('in');
-      setTimeout(() => e.remove(), 450);
-    }, secs * 1000);
+    if (!q) box.innerHTML = '';
+    else if (!q.shown) {
+      q.shown = true;
+      box.innerHTML = '<div class="note">' + q.svg + '<b>' + esc(q.title) + '</b>' +
+        (q.text ? '<span>' + esc(q.text) + '</span>' : '') + '</div>';
+    }
   },
   // something picked up: relics speak for themselves, the rest is named here
   ITEM: {
-    lead: ['sinker', 'A sounding-weight', 'One of two. Bring both back to the Sounding Stair.'],
-    tinwhistle: ['breath', 'A tin whistle', 'Kept back, in case anyone came asking.'],
-    page: ['last', 'A page in small square writing', 'Folded twice. Somebody was careful with it.'],
+    lead: ['sinker', 'First sounding weight', 'Bring both weights to the Sounding Stair.'],
+    tinwhistle: ['breath', 'A tin whistle', 'Take it to Corrow’s basket at a landing.'],
   },
   found(d) {
     const s = d && typeof Sinkers !== 'undefined' && Sinkers.defs[d.item];
-    if (s) return this.note({ svg: relic(d.item), title: s.name, text: s.rule, secs: 7 });
+    if (s && !Story.shop && !Story.busy) return this.note({ svg: relic(d.item), title: s.name, text: s.rule, secs: 7 });
     if (d && /^lead\./.test(d.item) && G.bothWeights())
-      return this.note({ icon: 'sinker', title: 'Both weights on the line', text: 'Return to the Stair and ring for home at the right arch.', secs: 7 });
+      return this.note({ icon: 'sinker', title: 'Both weights collected', text: 'Ring the bell at the Stair’s right arch.', secs: 7 });
     const q = d && this.ITEM[String(d.item).split('.')[0]];
     if (q) this.note({ icon: q[0], title: q[1], text: q[2], secs: 6 });
   },
   keptNow(ok) {
     if (G.mode !== 'play' || G.cut) return;
     this.el.kept.textContent = ok ? 'Written down' : 'This could not be written down';
+    this.el.kept.classList.toggle('saved', !!ok);
     this.vis('kept', 1);
     clearTimeout(this.kt);
     this.kt = setTimeout(() => this.vis('kept', 0), ok ? 1500 : 5000);
@@ -362,18 +395,18 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       p: ['Left stick'],
       t: 'Left thumb',
       x: 'Walk',
-      on: () => G.script && G.script.stage === 0,
+      on: () => G.script && G.script.stage === 0 && !G.combat && !Shoal.beyond,
       ok: () => (UI.gone = (UI.gone || 0) + G.player.sp * 0.016) > 3,
     },
     look: { k: ['Mouse'], p: ['Right stick'], t: 'Right thumb', x: 'Look around', on: () => UI.shown.move === 2, ok: () => (G.did.look || 0) > 0.5 },
-    atk: { k: ['Left click'], p: ['RB'], i: 'atk', x: 'Strike. Three blows chain', on: () => UI.foeNear(), ok: () => (G.did.atk || 0) >= 3 },
+    atk: { k: ['Left click'], p: ['RB'], i: 'atk', x: 'Strike up to 3 times', on: () => UI.foeNear(), ok: () => (G.did.atk || 0) >= 3 },
     roll: { a: ['roll'], p: ['B'], i: 'roll', x: 'Roll through its swing', on: () => UI.shown.atk === 2 && UI.foeNear(), ok: () => G.did.rolled },
-    lock: { a: ['lock'], p: ['R3'], i: 'lock', x: 'Watch one foe', on: () => !Input.auto && UI.shown.roll === 2 && G.combat, ok: () => G.did.lock },
+    lock: { a: ['lock'], p: ['R3'], i: 'lock', x: 'Lock on', on: () => !Input.auto && UI.shown.roll === 2 && G.combat, ok: () => G.did.lock },
     heavy: {
       k: ['Right click'],
       p: ['RT'],
       i: 'heavy',
-      x: 'Drop the anchor. Hold to charge',
+      x: 'Hold for a heavy strike',
       on: () => UI.shown.roll === 2 && G.combat,
       ok: () => G.did.heavy,
     },
@@ -381,7 +414,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['heal'],
       p: ['X'],
       i: 'heal',
-      x: 'Drink the light to mend',
+      x: 'Drink to heal',
       on: () => G.player.hp < G.player.maxHp * 0.62 && G.player.flask > 0,
       ok: () => G.player.hp > G.player.maxHp * 0.7 || !G.player.flask,
       pr: 1,
@@ -390,7 +423,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['flare'],
       p: ['LB'],
       i: 'flare',
-      x: 'Raise the lantern as its blow lands',
+      x: 'Parry just before impact',
       on: () => UI.shown.heavy === 2 && (G.kills || 0) > 0 && UI.foeNear(),
       ok: () => G.did.parry,
       pr: 0.5,
@@ -399,7 +432,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       k: ['Left click'],
       p: ['RB'],
       i: 'atk',
-      x: 'It is open. Run it through',
+      x: 'Strike now!',
       on: () => G.foes.some(f => f.open > 0 && !f.dead),
       ok: () => !G.foes.some(f => f.open > 0 && !f.dead),
       pr: 2,
@@ -408,7 +441,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['flare'],
       p: ['LB'],
       i: 'flare',
-      x: 'Lantern light bursts her pearls',
+      x: 'Burst her pearls',
       on: () => !!(G.bossF && G.bossF.pearls && G.bossF.pearls.length),
       ok: () => !(G.bossF && G.bossF.pearls && G.bossF.pearls.length),
       pr: 1,
@@ -417,7 +450,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['cast'],
       p: ['LT'],
       i: 'cast',
-      x: 'Throw the anchor. If it bites, haul',
+      x: 'Cast your anchor',
       on: () => typeof HC !== 'undefined' && !!HC.cast && UI.shown.flare === 2 && UI.foeNear(9),
       ok: () => G.did.cast,
     },
@@ -430,7 +463,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.vis('hint', 0);
   },
   tutor(dt) {
-    if (G.cut || G.player.dead || !Opt.get('hints')) {
+    if (G.cut || G.player.dead || G.useA || !Opt.get('hints')) {
       if (this.hintNow) this.unhint();
       return;
     }
@@ -478,7 +511,8 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
             ? `<span class="ico">${ico(h.i)}</span>`
             : `<kbd>${this.thumb(h.t)}</kbd>`
           : (this.dev === 'pad' ? h.p.map(b => this.pad(b)) : h.k || h.a.map(a => Opt.cap(Opt.code[a]))).map(x => `<kbd>${x}</kbd>`).join('');
-    this.el.hint.innerHTML = g + `<span>${h.x}</span>`;
+    const label = k === 'heavy' && Opt.get('charge') === 'tap' ? 'Tap twice for a heavy strike' : h.x;
+    this.el.hint.innerHTML = g + '<span>' + esc(label) + '</span>';
   },
   thumb: t => (Opt.get('hand') === 'left' ? (t === 'Left thumb' ? 'Right thumb' : 'Left thumb') : t),
   // ───── every frame

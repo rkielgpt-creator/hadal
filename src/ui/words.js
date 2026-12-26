@@ -13,75 +13,108 @@ Object.assign(UI, {
     kit: ['Kit Sennen', '#cdd8d2'],
     line: ['', '#cfd8d6'], // the voice, once you know whose it is not
     unsounded: ['', '#f2f0ea'],
+    voices: ['', '#cfd8d6'],
   },
-  // ───── subtitles: UI.sub({ who, text, radio, secs }), UI.sub(null). A story line does as it is.
-  // [0.6] in the text is a breath: the next words appear after it. {shown|spoken} shows the first
+  // The speaker, world and cinematics share one caption. Never lay out future
+  // breaths as invisible text. Audio time and reading time are independent.
   sub(l) {
-    const S = (this.S = this.S || {});
-    if (S.el) this.vis(S.el, 0);
-    this.el.wire.classList.remove('talk');
-    S.el = null;
-    if (!l || (l.text === '' && !l.raw) || !Opt.get('subs')) return;
-    const k = l.radio ? 'wire' : 'say',
-      e = this.el[k],
-      [nm, col] = this.WHO[l.who] || ['', ''],
-      name = l.name !== undefined ? l.name : nm,
-      bits = (l.raw || l.text).replace(/\{([^|}]*)\|[^}]*\}/g, '$1').split(/\s*\[([\d.]+)\]\s*/),
-      len = bits.reduce((n, b, i) => n + (i % 2 ? 0 : b.length), 0) || 1,
-      rest = bits.reduce((n, b, i) => n + (i % 2 ? +b : 0), 0),
-      total = l.secs || l.dur || max(1.6, len / 14.5 + 0.5 + rest),
-      say = max(0.6, total - rest),
-      // the voice knows best when each part is said
-      heard = l.id && typeof Voice !== 'undefined' && Voice.parts ? Voice.parts(l.id) : null;
-    let t = 0;
-    S.at = [];
-    // a name is said once, not over every line
-    const named = name && !(S.who === l.who && this.sclock - (S.end || -99) < 12);
-    e.lastElementChild.innerHTML =
-      (named ? `<b>${esc(name)}</b>` : '') +
-      '<p>' +
-      bits
-        .map((b, i) => {
-          if (i % 2) {
-            t += +b;
-            return '';
-          }
-          S.at.push(heard && heard[i / 2] ? heard[i / 2].at : t);
-          t += (b.length / len) * say;
-          return `<span>${esc(b)} </span>`;
-        })
-        .join('') +
-      '</p>';
-    e.style.setProperty('--who', col || 'var(--light)');
-    S.sp = [...e.querySelectorAll('span')];
-    S.el = k;
-    S.who = l.who;
-    S.t = 0;
-    S.n = 0;
-    S.total = total;
-    S.quiet = bits.length > 1;
-    this.vis(k, 1);
-    if (l.radio) {
-      // the line comes down from the surface to wherever her words hang
-      const y = max(20, e.offsetTop + (e.offsetParent ? e.offsetParent.offsetTop : 0));
-      e.firstElementChild.style.cssText = `top:${-y}px;height:${y - 6}px`;
-      e.classList.add('talk');
-    }
-    this.speak(0);
+    const e = this.el.say;
+    this.S = null;
+    this.vis('say', 0);
+    if (!l || !l.text || !Opt.get('subs')) return;
+    const [speaker, color] = this.WHO[l.who] || [l.who || '', ''];
+    this.S = {
+      line: l, name: l.name ?? speaker, t: 0, total: l.secs || l.dur || max(1.8, l.text.length / 14 + 0.6),
+      el: 'say',
+    };
+    e.style.setProperty('--who', color || 'var(--light)');
+    e.classList.toggle('radio', !!l.radio);
+    this.el.notes.hidden = true;
+    this.layoutCaption();
   },
-  sclock: 0,
-  speak(dt) {
-    this.sclock += dt;
-    const S = this.S;
-    if (!S || !S.el) return;
-    S.t += dt;
-    while (S.n < S.at.length && S.t >= S.at[S.n]) S.sp[S.n++].classList.add('on');
-    if (S.t > S.total && this.el.wire.classList.contains('talk')) this.el.wire.classList.remove('talk');
-    if (S.t > S.total + 0.9) {
-      this.vis(S.el, 0);
-      S.el = null;
-      S.end = this.sclock;
+  // Recalculate only on a new line or a viewport/size change. Work in actual
+  // font pixels so the same script can be read on a phone or on a large TV.
+  layoutCaption() {
+    const s = this.S;
+    if (!s) return;
+    const l = s.line, p = this.el.say.firstElementChild;
+    const style = getComputedStyle(p);
+    const pen = this.captionPen ||= document.createElement('canvas').getContext('2d');
+    pen.font = style.fontSize + ' ' + style.fontFamily;
+    const px = parseFloat(style.fontSize) || 17;
+    const width = max(110, (this.el.over.clientWidth || 420) - 1.6 * px);
+    let credit = 0;
+    if (s.name) {
+      pen.save();
+      pen.font = '600 ' + px * 0.82 + 'px system-ui,sans-serif';
+      credit = pen.measureText(s.name).width + px * (1 + s.name.length * 0.014);
+      pen.restore();
     }
+    const parts = l.parts || (l.id && typeof Voice !== 'undefined' && Voice.parts(l.id));
+    const beats = parts?.length ? parts : [{ text: Story.shown(l.raw || l.text), at: 0 }];
+    const recorded = l.id && typeof Voice !== 'undefined' && Voice.ix?.lines[l.id];
+    const last = beats[beats.length - 1], scale = recorded ? 1 : s.total / ((last.at + last.dur) || s.total);
+    s.pages = [];
+    for (let i = 0; i < beats.length; i++) {
+      const part = beats[i], words = part.text.trim().split(/\s+/);
+      if (!words[0]) continue;
+      const start = i ? part.at * scale : 0;
+      const end = i + 1 < beats.length ? beats[i + 1].at * scale : s.total;
+      const pages = this.captionPages(words, t => pen.measureText(t).width, width, credit);
+      let offset = 0;
+      for (const text of pages) {
+        s.pages.push({ text, at: start + (end - start) * offset / part.text.length });
+        offset += text.length + 1;
+      }
+    }
+    s.page = -1;
+    this.showCaption();
+  },
+  // Prefer a sentence or a clause ending to a break in the middle of a phrase.
+  captionPages(words, measure, width, credit) {
+    const out = [];
+    let i = 0;
+    while (i < words.length) {
+      let j = i, line = '', first = true, natural = i;
+      for (; j < words.length; j++) {
+        const next = line ? line + ' ' + words[j] : words[j];
+        if (measure(next) + (first ? credit : 0) > width) {
+          if (!first) break;
+          first = false;
+          line = words[j];
+        } else line = next;
+        if (/[.!?,…][’”]?$/u.test(words[j])) natural = j + 1;
+      }
+      if (j < words.length && words.length - natural >= 2 && natural - i >= (j - i) * 0.45) j = natural;
+      // Leave enough words to make the last page worth a second glance.
+      else if (j + 1 === words.length && j - i >= 4) j -= 2;
+      out.push(words.slice(i, j).join(' '));
+      i = j;
+    }
+    return out;
+  },
+  showCaption() {
+    const s = this.S;
+    let i = s.page;
+    while (i + 1 < s.pages.length && s.t >= s.pages[i + 1].at) ++i;
+    if (i < 0 || i === s.page) return;
+    s.page = i;
+    this.el.say.firstElementChild.innerHTML =
+      (s.name ? '<b>' + esc(s.name) + '</b> ' : '') + esc(s.pages[i].text);
+    this.vis('say', 1);
+  },
+  speak(dt) {
+    if (this.placeTime > 0 && ((this.placeTime -= dt) <= 0 || G.combat)) {
+      this.placeTime = 0;
+      this.vis('place', 0);
+    }
+    const s = this.S;
+    if (s) {
+      s.t += dt;
+      if (s.t > s.total + 0.35) this.sub(null);
+      else this.showCaption();
+    }
+    if (this.notices.length) this.showNote(dt);
   },
   say(t, secs) {
     this.sub({ text: t, secs });
@@ -110,6 +143,7 @@ Object.assign(UI, {
           return `<p class="${caps ? 'caps' : ''}">${caps ? LET(l.replace(/’/g, "'")) : esc(l)}</p>`;
         });
       e.className = 'veil reading';
+      Input.let();
       e.innerHTML = `<div class="thing k-${kind}" role="dialog" aria-modal="true" tabindex="-1"><div class="face"${stuff ? ` style="background-image:${Stuff.css(stuff)}"` : ''}>${lines.join('')}</div><h5>${esc(title)}</h5><button class="alt">Put it back</button></div>`;
       const was = App.paused,
         shut = () => {
@@ -122,108 +156,118 @@ Object.assign(UI, {
         };
       e.addEventListener('click', ev => {
         ev.stopPropagation();
-        shut();
+        if (!face.contains(ev.target)) shut();
       });
+      const face = e.querySelector('.face');
+      e.querySelector('.thing').setAttribute('aria-label', title || 'Inscription');
+      e.querySelector('.alt').steer = (dx, dy) => Layer.scroll(face, dy);
       App.paused = true;
       Snd.play('page', { v: 0.6 });
       Layer.open(e, { back: shut, focus: '.alt' });
     });
   },
-  // ───── talking: const t = UI.talk('wick'); await t.say(line); const i = await t.ask(['Yes', 'Not yet']);
-  // const w = await t.offer(['A dog', 'A rope']) is Wick's way: he offers words, you knock at the right one. t.close()
+  // Conversation lines wait for the reader by default. Questions and the
+  // associated answers are a single turn, with no extra advance in between.
   talk(who) {
-    const e = document.createElement('div'),
-      [name, col] = this.WHO[who] || [who, ''];
+    this.sub(null);
+    const e = document.createElement('div'), [name, col] = this.WHO[who] || [who, ''];
     e.className = 'parley';
-    e.style.setProperty('--who', col);
-    e.innerHTML = `<div class="said"><b>${esc(name)}</b><p></p></div><div class="answers"></div>`;
-    const p = e.querySelector('p'),
-      box = e.querySelector('.answers');
+    e.setAttribute('role', 'dialog');
+    e.setAttribute('aria-modal', 'true');
+    e.setAttribute('aria-label', name);
+    e.innerHTML = '<div class="exchange"><div class="said" aria-live="polite" aria-atomic="true">' +
+      '<b></b><p></p><strong class="word"></strong></div>' +
+      '<button class="advance">Continue</button><div class="answers"></div></div>';
+    const said = e.querySelector('.said'), p = said.querySelector('p'), word = said.querySelector('.word'),
+      box = e.querySelector('.answers'), advance = e.querySelector('.advance');
     let go = null;
     const next = () => {
+      if (!go || Layer.top !== layer) return;
       const f = go;
       go = null;
-      if (f) f();
+      f();
     };
+    const focus = b => {
+      if (Input.dev !== 'touch') b.focus({ preventScroll: true });
+    };
+    const awaitNext = secs => new Promise(done => {
+      const timer = secs && setTimeout(next, secs * 1000);
+      go = () => {
+        clearTimeout(timer);
+        done();
+      };
+      advance.hidden = false;
+      focus(advance);
+    });
     e.addEventListener('click', ev => {
       ev.stopPropagation();
-      if (!box.children.length) next();
+      if (ev.target === advance || !said.contains(ev.target) || said.scrollHeight <= said.clientHeight) next();
     });
     document.body.classList.add('talking');
     const layer = Layer.open(e, { back: next });
-    layer.keep = next; // Enter goes on when there is nothing to choose
-    const choose = (list, cls) =>
-      new Promise(done => {
-        box.className = 'answers ' + (cls || 'hang');
-        box.innerHTML = '';
-        list.forEach((t, i) => {
-          const b = document.createElement('button');
-          b.innerHTML = typeof t === 'string' ? `<span>${esc(t)}</span>` : t.html;
-          if (t.cls) b.className = t.cls;
-          b.addEventListener('click', ev => {
-            ev.stopPropagation();
-            this.tick();
-            box.innerHTML = '';
-            box.className = 'answers';
-            done(i);
-          });
-          box.appendChild(b);
+    layer.keep = next;
+    // Allow a controller to scroll a long speech without moving the answer list.
+    advance.steer = (dx, dy) => Layer.scroll(said, dy);
+    const choose = list => new Promise(done => {
+      advance.hidden = true;
+      e.classList.add('choosing');
+      box.innerHTML = '';
+      list.forEach((text, i) => {
+        const b = document.createElement('button');
+        b.textContent = text;
+        // Scroll a long question with Left/Right without losing the chosen reply.
+        b.steer = dx => Layer.scroll(said, dx);
+        b.addEventListener('click', ev => {
+          ev.stopPropagation();
+          this.tick();
+          e.classList.remove('choosing');
+          box.innerHTML = '';
+          word.textContent = '';
+          done(i);
         });
-        if (box.classList.contains('hang')) Layer.hang(box);
-        if (Input.dev !== 'touch' && box.firstChild) box.firstChild.focus({ preventScroll: true });
+        box.appendChild(b);
       });
-    const t = {
+      box.scrollTop = 0;
+      focus(box.firstChild);
+    });
+    return {
       el: e,
-      // resolves when tapped on, or by itself after secs + a breath
-      say: (l, secs) =>
-        new Promise(async done => {
-          if (UI.trading) await UI.trading; // he waits while you look in the basket
-          const line = typeof l === 'string' ? { text: l } : l,
-            txt = (line.raw || line.text).replace(/ ?\[[\d.]+\]/g, '').replace(/\{([^|}]*)\|[^}]*\}/g, '$1');
-          const w = line.who === undefined ? [name, col] : line.who === '' ? ['', ''] : this.WHO[line.who] || [line.name || '', ''];
-          e.querySelector('b').textContent = line.name !== undefined ? line.name : w[0];
-          e.style.setProperty('--who', w[1] || 'var(--light)');
-          p.classList.toggle('aside', line.who === '');
-          p.textContent = txt;
-          this.again(p, 'fresh');
-          const tm = secs || line.secs ? setTimeout(() => go === f && next(), ((secs || line.secs) + 0.7) * 1000) : 0,
-            f = () => {
-              clearTimeout(tm);
-              done();
-            };
-          go = f;
-        }),
-      ask: list => choose(list),
+      say: async (l, secs, question = false) => {
+        if (this.trading) await this.trading;
+        const line = typeof l === 'string' ? { text: l } : l;
+        const w = line.who === undefined ? [name, col] : this.WHO[line.who] || [line.who, ''];
+        said.querySelector('b').textContent = line.name ?? w[0];
+        e.style.setProperty('--who', w[1] || 'var(--light)');
+        p.classList.toggle('aside', line.who === '');
+        p.textContent = Story.shown(line.raw || line.text);
+        said.scrollTop = 0;
+        if (question) return;
+        const seconds = secs || line.secs;
+        return awaitNext(Opt.get('autoTalk') && seconds ? seconds + 0.7 : 0);
+      },
+      // The reader has already paused for the last line in manual mode.
+      wait: seconds => Opt.get('autoTalk') ? awaitNext(seconds) : undefined,
+      ask: choose,
       async offer(words, told) {
-        for (let i = 0; ; i = (i + 1) % (words.length + 1)) {
-          if (i === words.length) {
-            if ((await choose(['Say nothing', 'Let him try again'])) === 0) return -1;
-            continue;
+        for (;;) {
+          for (let i = 0; i < words.length; i++) {
+            word.textContent = words[i];
+            if (told) told(i);
+            if ((await choose(['Knock for “' + words[i] + '”', 'Wait for the next word'])) === 0) {
+              Snd.play('knock', {});
+              return i;
+            }
           }
-          p.innerHTML = `<span class="word">${LET(words[i])}</span>`;
-          if (told) told(i);
-          this_.again(p, 'fresh');
-          if (
-            (await choose(
-              [
-                { html: LET('Knock'), cls: 'go' },
-                { html: '<span>Wait</span>', cls: 'alt' },
-              ],
-              'two',
-            )) === 0
-          ) {
-            Snd.play('knock', {});
-            return i;
-          }
+          if ((await choose(['Say nothing', 'Hear the words again'])) === 0) return -1;
         }
       },
       close() {
+        if (go) go();
+        if (typeof Voice !== 'undefined') Voice.hush(0.12);
         document.body.classList.remove('talking');
         Layer.close(e);
       },
     };
-    const this_ = this;
-    return t;
   },
   // ───── white words on black. Resolves when they are gone; a tap hurries them
   black(text, secs) {

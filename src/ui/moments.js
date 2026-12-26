@@ -18,7 +18,7 @@ Object.assign(UI, {
   drift(dt) {
     if (!this.forks.length) return;
     const p = G.player.pos,
-      on = G.mode === 'play' && !G.cut;
+      on = G.mode === 'play' && !G.cut && !G.combat;
     let best = null,
       bs = 0.5;
     for (const f of this.forks) {
@@ -47,10 +47,12 @@ Object.assign(UI, {
     // the horizon in screen order, including when looking back at the fork.
     if (!shown.length) return;
     shown.sort((a, b) => a.x - b.x);
-    const column = min(184, (Stage.w - 16) / shown.length);
+    const single = Input.touch || Stage.w < 700;
+    const column = min(192, (Stage.w - 24) / (single ? 1 : shown.length));
     let left = 8;
     shown.forEach(({ f, x, y }, i) => {
-      const centre = clamp(x, left + column / 2, Stage.w - 8 - column * (shown.length - i - 0.5));
+      const centre = single ? clamp(x, 12 + column / 2, Stage.w - 12 - column / 2)
+        : clamp(x, left + column / 2, Stage.w - 8 - column * (shown.length - i - 0.5));
       left = centre + column / 2;
       f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       const span = f.e.lastElementChild;

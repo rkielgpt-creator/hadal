@@ -1,33 +1,32 @@
-// ───────────────────────── sinkers: relics tied to the line ─────────────────────────
-// The hero seat’s growth.js holds the first of these and the machinery (mods, events). These are the rest, in the same shape,
-// and a few of the first set told again so that they agree with everything else. where = the region they are to be found in.
+// A rule is shown on pickup, at the beacon and in Corrow’s basket. Keep it
+// short and self-contained. The second line of the item card carries the story.
 if (typeof Sinkers !== 'undefined') {
   const add = (id, d) => (Sinkers.defs[id] ? Object.assign(Sinkers.defs[id], d) : Sinkers.add(id, d));
   add('spoon', {
     name: 'Teaspoon',
-    text: 'There were six. This is the one that went to sea.',
-    rule: 'One more drink of light. Each gives a little less.',
+    text: 'Six spoons in the drawer. Only this one went to sea.',
+    rule: 'Carry one extra drink. Each drink heals 20% less.',
     where: 'shoal',
     mods: { flask: 1, heal: 0.8 },
   });
   add('veilpin', {
     name: 'Veil Pin',
-    text: 'Bent. Somebody turned over in their sleep.',
-    rule: 'The flare reaches half as far again. The lantern gives less light.',
+    text: 'Bent where a sleeping cheek pressed against it.',
+    rule: 'Flares reach 50% farther. Your lantern is 20% dimmer.',
     where: 'shoal',
     mods: { flare: 1.5, lamp: 0.8 },
   });
   add('oar', {
     name: 'Splint from an Oar',
-    text: 'Bound with a white glove. The glove is still clean.',
-    rule: 'Your blows tell more on their balance, and less on them.',
+    text: 'Bound in a white glove. Even the fingertips are spotless.',
+    rule: 'Deal 35% more stagger damage but 8% less damage to life.',
     where: 'parish',
     mods: { poise: 1.35, dmg: 0.92 },
   });
   add('needle', {
     name: 'Whale-Ivory Needle',
-    text: 'Leave it threaded and it will have done a little by morning.',
-    rule: 'Every foe you finish mends you a little.',
+    text: 'Leave it threaded overnight. By morning the tear is smaller.',
+    rule: 'Killing a foe restores up to 9 life.',
     where: 'parish',
     on: {
       kill(d, p) {
@@ -37,36 +36,36 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('wickend', {
     name: 'Wick End',
-    text: 'Trimmed yesterday. Trimmed the day before by somebody else.',
-    rule: 'The lantern reaches further and gives more. It holds one drink less.',
+    text: 'Two sisters trimmed this wick on alternate nights.',
+    rule: 'Your lamp is 30% brighter. Carry one fewer drink. Each heals 40% more.',
     where: 'kelp',
     mods: { lamp: 1.3, heal: 1.4, flask: -1 },
   });
   add('collar', {
     name: 'Rope Collar',
-    text: 'Chewed right round, by the owner.',
-    rule: 'You are quicker on your feet. What hits you hits harder.',
+    text: 'The dog chewed through it from the inside.',
+    rule: 'Move 10% faster and roll 12% farther. Take 12% more damage.',
     where: 'kelp',
     mods: { speed: 1.1, roll: 1.12, hurt: 1.12 },
   });
   add('pound', {
     name: 'One-Pound Weight',
-    text: 'It is not one pound.',
-    rule: 'Heavy blows fall harder. Everything costs a little more.',
+    text: 'The stamp says one pound. The scales disagree.',
+    rule: 'Heavy attacks deal 32% more damage. Stamina costs rise 10%.',
     where: 'vents',
     mods: { heavy: 1.32, stam: 1.1 },
   });
   add('bead', {
     name: 'Bead of Slag',
-    text: 'Somebody’s sorry, set hard.',
-    rule: 'Finishing a staggered foe does half as much again.',
+    text: 'A drop of molten iron with an apology inside.',
+    rule: 'Finishing blows on staggered foes deal 50% more damage.',
     where: 'vents',
     mods: { ripo: 1.5 },
   });
   add('catbell', {
     name: 'Bell off a Collar',
-    text: 'For the birds’ sake. It never helped the birds.',
-    rule: 'Answer a blow with the lantern and your breath comes back.',
+    text: 'They put it on the cat to warn the birds. It never worked.',
+    rule: 'A successful lantern parry restores 40 extra stamina.',
     where: 'bight',
     on: {
       parry(d, p) {
@@ -76,15 +75,15 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('glove', {
     name: 'Left-Hand Glove',
-    text: 'Worn through at the palm, by rope.',
-    rule: 'Everything costs less breath. It is slower to come back.',
+    text: 'A rope has worn a groove straight through the palm.',
+    rule: 'Spend 20% less stamina. Recover it 15% more slowly.',
     where: 'bight',
     mods: { stam: 0.8, regen: 0.85 },
   });
   add('earbone', {
     name: 'Little Bone',
-    text: 'Hold it to your ear and you can hear somebody listening.',
-    rule: 'Every fourth blow in a row gives back a little life.',
+    text: 'Press it to your ear. Someone is listening back.',
+    rule: 'Every fourth hit restores 5 life. Taking damage resets the count.',
     where: 'ossuary',
     on: {
       hit(d, p, st) {
@@ -97,15 +96,15 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('feather', {
     name: 'Gull Feather',
-    text: 'From before.',
-    rule: 'Rolls go further, and are safer. Your blows weigh less.',
+    text: 'A gull dropped it before the sea rose.',
+    rule: 'Roll 20% farther. Dodge for 0.05 s longer. Stagger damage falls 15%.',
     where: 'ossuary',
     mods: { roll: 1.2, iframe: 0.05, poise: 0.85 },
   });
   add('dividers', {
     name: 'Brass Dividers',
-    text: 'One foot stays at home. The other goes as far as it can.',
-    rule: 'Your cast reaches a fifth further. Turn a blow with the lantern to recover a tenth of your life.',
+    text: 'Wick keeps one point at home while the other travels.',
+    rule: 'Cast 20% farther. A lantern parry restores 10% of your max life.',
     where: 'wick',
     found: 1,
     bound: 1,
@@ -120,30 +119,61 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('ticket', {
     name: 'Ticket, Child, One Way',
-    text: 'He never clipped it.',
-    rule: 'Foes leave more nacre.',
+    text: 'Corrow never clipped her ticket.',
+    rule: 'Earn 20% more nacre.',
     where: 'corrow',
     bound: 1,
     found: 1, // never for sale: he gives it, once he has looked
     mods: { nacre: 1.2 },
   });
-  const WHERE = {
-    candle: 'shoal',
-    tallow: 'any',
-    tooth: 'any',
-    shoe: 'parish',
-    ring: 'parish',
-    cork: 'parish',
-    whistle: 'parish',
-    deadeye: 'parish',
-    thimble: 'kelp',
-    knot: 'kelp',
-    float: 'kelp',
-    letter: 'kelp',
-    tongue: 'vents',
-    nail: 'ossuary',
+  // The original sinkers get their effects in actors/growth.js. Only set
+  // copy and default region here, preserving all modifiers and callbacks.
+  const describe = (id, where, text, rule, name) => {
+    const s = Sinkers.defs[id];
+    if (!s) return;
+    Object.assign(s, { where: s.where || where, text, rule });
+    if (name) s.name = name;
   };
-  for (const id in WHERE) if (Sinkers.defs[id] && !Sinkers.defs[id].where) Sinkers.defs[id].where = WHERE[id];
-  // signals on this line are pulls, so what the tender has is a pipe for the deck
-  if (Sinkers.defs.whistle) add('whistle', { name: 'Bosun’s Pipe', text: 'One note for up, one for down. There is no note for I am still here.' });
+  describe('candle', 'shoal',
+    'A candle for a sailor. Only the side facing you is warm.',
+    'Below 30% life, your strikes deal 35% more damage.');
+  describe('tallow', 'any',
+    'Sounders use tallow to sample the seabed. This cup came back full of hair.',
+    'Every third finishing blow on a staggered foe restores one drink.');
+  describe('tooth', 'any',
+    'The seventh wave is the Grey Mare. Someone bit her back.',
+    'Running, backstep and plunging strikes deal 40% more damage.', 'Grey Mare’s Tooth');
+  describe('shoe', 'parish',
+    'A child’s shoe, heavy with lead. It would have sunk at once.',
+    'Light hits cannot interrupt attacks. Rolls are 22% shorter.', 'A Child’s Shoe');
+  describe('ring', 'parish',
+    'A thumb has rubbed one side of the gold paper-thin.',
+    'Survive a fatal hit with 1 life, once between rests.');
+  describe('cork', 'parish',
+    'Throw it out to sea. By evening it’s back in your pocket.',
+    'Cast your anchor 30% farther.');
+  describe('whistle', 'parish',
+    'One note for up, one for down. No note for “I’m still here.”',
+    'Hauling in your anchor restores 34 stamina.', 'Bosun’s Pipe');
+  describe('deadeye', 'parish',
+    'A wooden block from the rigging. Two eyes and a mouth wide open.',
+    'Flares can parry for 0.09 seconds longer and cost 8 extra stamina.');
+  describe('thimble', 'kelp',
+    'She mended nets by touch. The needle is still in there somewhere.',
+    'Gain 3.5% damage per hit, up to 28%. Taking damage resets it.');
+  describe('knot', 'kelp',
+    'The first knot held. The second was for peace of mind.',
+    'Dodging a blow restores 32 stamina.');
+  describe('float', 'kelp',
+    'A single breath, sealed in glass.',
+    'Fall more slowly.');
+  describe('letter', 'kelp',
+    'Only the greeting is legible. You keep checking the name.',
+    'Earn 30% more nacre. Take 12% more damage.');
+  describe('tongue', 'vents',
+    'It rang four times for a missing crew. It still counts to four.',
+    'Charged slams and plunges reach 1.3 m farther.');
+  describe('nail', 'ossuary',
+    'They sent him out in a boat. The coffin stayed on shore.',
+    'Max life rises 28%. Drinks heal 28% less.');
 }

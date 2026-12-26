@@ -23,7 +23,7 @@ Object.assign(World, {
     for (const q of options) R.addTile({ key: 'mist' + q.index, statics: [], silt: [q.x, q.z, 5.4] });
     Bus.emit('heading', { options });
   },
-  closeFork() {
+  closeFork(chosen) {
     const f = this.fork;
     if (!f) return;
     this.fork = null;
@@ -33,7 +33,9 @@ Object.assign(World, {
       UI.use(null);
     }
     for (const q of f.options) R.cutTile('mist' + q.index);
-    Bus.emit('headingClosed');
+    // A preview also closes when the player walks away. Only an actual
+    // choice has a seed, which can be matched to the room when it loads.
+    Bus.emit('headingClosed', { chosen });
   },
   takeBearing(f, i) {
     if (!f || this.fork !== f || f.o.to >= 0 || !f.heads[i]) return;
@@ -44,7 +46,7 @@ Object.assign(World, {
       return;
     }
     const c = this.realm.decide(f.n, f.o, i, this.hurt());
-    this.closeFork();
+    this.closeFork(c?.seed);
     if (c) {
       this.build(c.id);
       this.clock = 0;

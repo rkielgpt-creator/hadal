@@ -8,6 +8,7 @@ const Layer = {
   },
   // el is any element; back() is what Escape, B and the back button do (nothing if it may not be left)
   open(el, { back = null, focus = null, under = null } = {}) {
+    if (document.pointerLockElement) document.exitPointerLock?.();
     const root = $('#layers');
     const was = document.activeElement;
     for (const l of this.stack) {
@@ -72,13 +73,9 @@ const Layer = {
         pane.setAttribute('aria-label', 'Update details');
         // Keyboard and pad share the arrow handler. Leave the scroll pane at
         // either end so focus can still reach the action buttons.
-        pane.steer = (dx, dy) => {
-          if (!dy) return false;
-          const before = pane.scrollTop;
-          pane.scrollTop += dy * pane.clientHeight * 0.75;
-          return pane.scrollTop !== before;
-        };
+        pane.steer = (dx, dy) => this.scroll(pane, dy);
       }
+      if (cls === 'bearings') e.classList.add('directions');
       const box = card.querySelector('.acts');
       for (const a of acts) {
         const b = document.createElement('button');
@@ -115,6 +112,12 @@ const Layer = {
         if (b && box.contains(b)) at(b);
       });
     requestAnimationFrame(() => box.querySelector('button') && at(box.querySelector('.at') || box.querySelector('button')));
+  },
+  scroll(pane, dy) {
+    if (!dy || pane.scrollHeight <= pane.clientHeight) return false;
+    const before = pane.scrollTop;
+    pane.scrollTop += dy * pane.clientHeight * 0.75;
+    return pane.scrollTop !== before;
   },
   // ── moving about without a pointer
   items(root) {

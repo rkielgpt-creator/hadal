@@ -8,8 +8,8 @@ const WICK_BOOK = {
       name: 'The Fathomer',
       know: 'wick.met',
       text: [
-        ['Knocks clearly. Does not talk. The coat has been taken in at the shoulder.'],
-        ['I sewed that coat for somebody else. It has never hung so well.', 'collar'],
+        ['Knocks firmly. Does not speak. The coat has been taken in at the shoulder.'],
+        ['I stitched that coat for someone else. It has never fitted anyone so well.', 'collar'],
       ],
     },
     {
@@ -18,15 +18,15 @@ const WICK_BOOK = {
       know: 'been.shoal',
       text: [
         [
-          'Line-tender, twenty-two years. She does not ask how you are, she tells you. I would sooner not put more until you have been a bit further down.',
+          'Isaude tended the line at the winch-house for twenty-two years. A good ear and a firm hand. She never asks how you are. She tells you.',
           '!cut',
         ],
         [
-          'There are two. One of them cut a line, and was right to, and did not speak in that house for nine years. The other has her voice and all her kindness and has never seen a chair.',
+          'There are two of them. Isaude Marrable cut Kit’s line. She was right to do it. For nine years afterwards she spoke only to the cat.\nThe other learned to speak by listening to her. Same voice. Same kindness. Never seen a chair.',
           'cut',
         ],
-        ['I should have liked to introduce them.', 'cut !collar'],
-        ['I have introduced them. It went better than I expected.', 'collar'],
+        ['I wish I could introduce them.', 'cut !collar'],
+        ['I introduced them today. It went better than I expected.', 'collar'],
       ],
     },
     {
@@ -34,9 +34,9 @@ const WICK_BOOK = {
       name: 'Wick',
       know: 'wick.met',
       text: [
-        ['That is me. There is nothing to add.', '!ambrose !wick.told'],
-        ['Clerk to the winch-house. I was there. I put down the time.', 'wick.told'],
-        ['Ambrose.', 'ambrose'],
+        ['That would be me. No further particulars.', '!ambrose !wick.told'],
+        ['Clerk to the winch-house. I was there when the line was cut. I noted the time.', 'wick.told'],
+        ['Ambrose. I had almost forgotten how to write it.', 'ambrose'],
       ],
     },
     {
@@ -45,26 +45,26 @@ const WICK_BOOK = {
       know: 'corrow.met',
       text: [
         [
-          'He had eleven aboard and he was half way over. That is as much as he will say, and he says it by talking about rope. I would not tell him anything he has not asked for. He has not asked.',
+          'The ferryman was halfway across with eleven passengers when the sea rose. Ask him about that crossing and he will tell you all about the price of rope.',
           '!corrow.told',
         ],
-        ['He has stopped. I did not think he could.', 'corrow.told !corrow.after'],
+        ['You sent the whistle up to him. For once, Corrow has nothing to say.', 'corrow.told !corrow.after'],
         [
-          'He has looked. He says it is a great deal further than he thought, and that he can see your light. He asks me to put that she was called Loveday. I have put it in ink.',
+          'He has finally looked down, and says he can see your light. He asked me to write her name in the book. Loveday. I used ink.',
           'corrow.after',
         ],
       ],
     },
-    { id: 'loveday', name: 'Loveday Corrow', know: 'corrow.after', text: [['Nine or so. Half fare. She sat up the front.']] },
+    { id: 'loveday', name: 'Loveday Corrow', know: 'corrow.after', text: [['About nine years old. Half fare. Sat at the front of the ferry with a tin whistle in her hand.']] },
     {
       id: 'kit',
       name: 'Kit Sennen',
       know: 'laid.perrin',
       text: [
         [
-          'Eleven stone two without the coat. Two sugars. Good whistle, boots never done up. Would pull twice when once would do, for the conversation.',
+          'Eleven stone two without the coat. Two sugars in his tea. Whistled beautifully. Never did up his boots. He liked to give the line two pulls just to hear someone answer.',
         ],
-        ['I have put: <kit>.', 'word.kit'],
+        ['You chose <kit>.', 'word.kit'],
       ],
     },
   ],
@@ -75,9 +75,9 @@ const WICK_BOOK = {
       know: 'fell.hermit',
       text: [
         [
-          'He took a vow of silence and went to live in a bell. I have thought about this a good deal, and I believe he meant it kindly. It was one of Tamsin’s. The sea is down a foot where he was.',
+          'He took a vow of silence and moved into one of Tamsin’s bells. I am still trying to make sense of that. The sea hangs a foot lower where the bell stood.',
         ],
-        ['I have put: <hermit>.', 'word.hermit'],
+        ['You chose <hermit>.', 'word.hermit'],
       ],
     },
     {
@@ -86,9 +86,9 @@ const WICK_BOOK = {
       know: 'fell.abbess',
       text: [
         [
-          'She sat up thirty years with whatever was down there and never once asked it what it was. Every lamp you lit on the way to see her, she had put out by hand.',
+          'For thirty years she kept watch over the sleepers. She put out every lamp along the pilgrim road by hand. You know how many there were. You lit them again.',
         ],
-        ['I have put: <ondrel>.', 'word.ondrel'],
+        ['You chose <ondrel>.', 'word.ondrel'],
       ],
     },
     {
@@ -97,9 +97,9 @@ const WICK_BOOK = {
       know: 'fell.ebb',
       text: [
         [
-          'The first of them was let down on a line, and the line came up without him. So they made one out of keels, and let that down every year to look, on a chain a hand too short. It is a long time to be polite about a chain.',
+          'When they lowered the first saint into the deep, only his line came back. They carved a second saint from old keels and sent him down each year to search. His chain was a hand too short.',
         ],
-        ['I have put: <ebb>.', 'word.ebb'],
+        ['You chose <ebb>.', 'word.ebb'],
       ],
     },
     {
@@ -108,9 +108,9 @@ const WICK_BOOK = {
       know: 'fell.sisters',
       text: [
         [
-          'Two lights in line will bring a boat home. The parish could pay for one. They sent it across to each other on a rope, all night, every night, and from the water it looked like two.',
+          'Two lights in line can guide a boat home. The Parish could afford one. All night, every night, the sisters passed a single lamp back and forth on a rope. From the water you saw two.',
         ],
-        ['I have put: <sisters>.', 'word.sisters'],
+        ['You chose <sisters>.', 'word.sisters'],
       ],
     },
     {
@@ -118,8 +118,8 @@ const WICK_BOOK = {
       name: 'Tamsin, the Bellfoundress',
       know: 'fell.tamsin',
       text: [
-        ['The sea is held up by bells, and the bells were all hers. People complained of the noise. I was one of them. I have had my letter.'],
-        ['I have put: <tamsin>.', 'word.tamsin'],
+        ['Tamsin cast every bell that holds up the sea. I once wrote to complain about the noise. I would very much like that letter back.'],
+        ['You chose <tamsin>.', 'word.tamsin'],
       ],
     },
     {
@@ -128,12 +128,12 @@ const WICK_BOOK = {
       know: 'fell.marrow',
       text: [
         [
-          'He was only the organist. One night she stopped, and he was the only one awake, and he put his foot on the pedal. That is all he did. He was not able to take it off.',
+          'The organist was the only one awake when the whale’s heart stopped. He put his foot on the pedal and played the beat himself. He never took his foot off.',
         ],
-        ['I have put: <marrow>.', 'word.marrow'],
+        ['You chose <marrow>.', 'word.marrow'],
       ],
     },
-    { id: 'unsounded', name: 'The Unsounded', know: 'been.unsounded', text: [['I have kept this page clean.']] },
+    { id: 'unsounded', name: 'The Unsounded', know: 'been.unsounded', text: [['I have left the rest of this page blank.']] },
   ],
   creatures: [
     {
@@ -142,7 +142,7 @@ const WICK_BOOK = {
       know: 'seen.chorister',
       text: [
         [
-          'Novices of Ondrel’s House. They sang so that people would stay asleep, and breathed in turns, because of the gap. What you hear is the same song, taken much too fast.',
+          'Ondrel’s novices took turns to breathe so the sleepers would never hear a break in their lullaby. You still hear it on the road, sung much too fast.',
         ],
       ],
     },
@@ -152,7 +152,7 @@ const WICK_BOOK = {
       know: 'seen.gleaner',
       text: [
         [
-          'The great net of the Parish. Every house knotted one fathom. When the sea got up it was the only thing in the water to hold on to, so everybody held it, and nobody has thought it was time to let go. It believes you are drowning.',
+          'Every household in the Parish knotted a fathom of this net. When the sea rose, everyone clung to it. No one ever let go. The net thinks you are drowning.',
         ],
       ],
     },
@@ -162,7 +162,7 @@ const WICK_BOOK = {
       know: 'seen.mourner',
       text: [
         [
-          'The bearers walked their dead out to the tide on oars, because they were paid in shoes. There is no tide now. This one has kept a little of it in a jar, with somebody asleep in it, and is looking for the rest.',
+          'The bearers took their dead out to the tide on stilts made of oars. They were paid in shoes and liked to keep them dry. This one still carries a little tide in a jar, and someone asleep in it.',
         ],
       ],
     },
@@ -170,7 +170,7 @@ const WICK_BOOK = {
       id: 'hollow',
       name: 'Hollow Fathomer',
       know: 'seen.hollow',
-      text: [['A coat, a lamp gone out, and a habit or two. I sewed the names in. If you bring me the name I can at least cross-reference it.']],
+      text: [['An empty coat, a cold lamp and a few old habits. I sewed their names into their collars. Look for the last page of a sounding book where each of them fell.']],
     },
     {
       id: 'widow',
@@ -178,7 +178,7 @@ const WICK_BOOK = {
       know: 'seen.widow',
       text: [
         [
-          'She keeps a light on for him. It is a good light and she keeps it beautifully. A number of people have gone to it. None of them was him, and she is not at her best when she is disappointed.',
+          'She keeps her lamp trimmed for the man she lost. It has brought a great many strangers to her door. Each time, for a moment, she thinks it is him.',
         ],
       ],
     },
@@ -188,7 +188,7 @@ const WICK_BOOK = {
       know: 'seen.hound',
       text: [
         [
-          'Mooring ropes. They held boats for years, and were told they were good, and nobody has been by to tell them to stop. They pull because it was the pulling that was praised. Mind your cape.',
+          'These ropes once held boats at their moorings. Every time they pulled tight, someone told them how good they were. No one ever taught them to let go. Mind your cape.',
         ],
       ],
     },
@@ -198,7 +198,7 @@ const WICK_BOOK = {
       know: 'seen.fencer',
       text: [
         [
-          'Captain Sepp never lost a duel, because nobody could see him, and it was not sporting, and he knew it. He gives you a little warning now, in colours. I understand that is considered handsome.',
+          'Captain Sepp never lost a duel. His opponents could never see him. He must have felt that was unsporting, because now he gives a flash of colour before he strikes.',
         ],
       ],
     },
@@ -208,7 +208,7 @@ const WICK_BOOK = {
       know: 'seen.penitent',
       text: [
         [
-          'They went to the Foundry with something on their conscience and asked if it would do. It did. They were told to go round until they felt better.',
+          'They brought their guilty consciences to the Foundry and asked if that would do for payment. It did. They were told to keep walking in circles until they felt better.',
         ],
       ],
     },
@@ -218,7 +218,7 @@ const WICK_BOOK = {
       know: 'seen.flenser',
       text: [
         [
-          'One strip each winter, a rib wide, for the lamps. That was the agreement and he has kept to it. It is only that nobody has told him when it is not winter.',
+          'One strip of blubber as wide as a rib, every winter, to keep the lamps burning. He keeps his side of the bargain. Who is going to tell him winter is over?',
         ],
       ],
     },
@@ -228,7 +228,7 @@ const WICK_BOOK = {
       know: 'seen.deacon',
       text: [
         [
-          'They put their faces on a shelf to hear her better. What they wear is the little bone from a whale’s ear, polished. I am told you can see yourself in it. I am told they listen to that as well.',
+          'To hear the whale better they put their faces away on a shelf. Each wears a polished bone from a whale’s ear in its place. I am told you can see your reflection in it.',
         ],
       ],
     },
@@ -237,7 +237,7 @@ const WICK_BOOK = {
       name: 'The Unlit',
       know: 'seen.unlit',
       text: [
-        ['Everybody describes this one differently, and everybody is describing something they killed. Keep the light on it. I will leave a space.'],
+        ['I have a dozen descriptions. No two agree. Each witness describes something they killed. Keep your light on it.'],
       ],
     },
   ],
@@ -248,18 +248,18 @@ const WICK_BOOK = {
       know: 'been.shoal',
       text: [
         [
-          'The pilgrim road. People walked down it with lamps so that whoever was out there could find the way home. The saints were only asked to hold them while somebody did up a boot.',
+          'Pilgrims carried lamps along this road to guide the lost home. One stopped to tie a boot and asked a saint to hold a lamp. The saint is still holding it.',
         ],
       ],
     },
-    { id: 'stair', name: 'The Stair', know: 'been.stair', text: [['I have been down it more often than up. I cannot account for that.']] },
+    { id: 'stair', name: 'The Sounding Stair', know: 'been.stair', text: [['I have walked down this stair more often than I have walked up. I have counted twice.']] },
     {
       id: 'parish',
       name: 'The Drowned Parish',
       know: 'been.parish',
       text: [
         [
-          'If a boat came home without its man they turned it over and moved in. It is a very friendly town. Nobody will tell you which house is empty. I had it marked, and I have rubbed it out.',
+          'When a boat came home without its owner, the family turned it over and lived under the hull. There is one empty house. I marked it on the chart, then thought better of it.',
         ],
       ],
     },
@@ -267,7 +267,7 @@ const WICK_BOOK = {
       id: 'kelp',
       name: 'The Long Kelp',
       know: 'been.kelp',
-      text: [['They tie their dead to a young stalk and let it grow. It takes forty years. They tell me it is not the waiting, it is the waving.']],
+      text: [['They bind the dead to young stalks of kelp. It takes forty years to reach the surface. The families tell me the hardest part is seeing them wave as the current passes.']],
     },
     {
       id: 'vents',
@@ -275,7 +275,7 @@ const WICK_BOOK = {
       know: 'been.vents',
       text: [
         [
-          'Every bell holds up its own bit of sea and none of them can hold up anybody else’s. It is the best-run place I have ever mapped, and I could not get out of it fast enough.',
+          'Each bell holds up its own patch of sea. No other bell can take the strain if one breaks. The place runs like clockwork. I was glad to leave.',
         ],
       ],
     },
@@ -283,7 +283,7 @@ const WICK_BOOK = {
       id: 'bight',
       name: 'The Bight',
       know: 'been.bight',
-      text: [['Sixty-one fathom. I have had this drawn for nineteen years. It is only a line.']],
+      text: [['Sixty-one fathoms. For nineteen years I have had just one line on this part of the chart.']],
     },
     {
       id: 'ossuary',
@@ -291,17 +291,20 @@ const WICK_BOOK = {
       know: 'been.ossuary',
       text: [
         [
-          'One would not go up with the rest. They say she stayed for them. I have drawn her lying down. There is no other way to get her on the sheet.',
+          'One whale stayed behind when the others rose. They say she stayed for them. I have drawn her lying down. No other way to fit her on the page.',
         ],
       ],
     },
-    { id: 'unsounded', name: 'The Last Fathom', know: 'been.unsounded', text: [['I have left it white. I could say that was accuracy.']] },
+    { id: 'unsounded', name: 'The Last Fathom', know: 'been.unsounded', text: [['White paper. I could claim that the chart is accurate.']] },
   ],
 };
 // what the book has in it so far: { people: [{ id, name, text }], … , last: the Hollows’ last pages, found: things you have read }
 Story.book = function () {
-  const fill = t => t.replace(/<(\w+)>/g, (_, k) => this.word(k) || 'nothing yet'),
-    out = {};
+  const fill = t => t.replace(/<(\w+)>/g, (_, k) => {
+    const word = this.word(k);
+    return word ? `“${word}”` : 'to leave this line blank';
+  });
+  const out = {};
   for (const part in WICK_BOOK)
     out[part] = WICK_BOOK[part]
       .filter(e => this.flag(e.know))
@@ -319,6 +322,6 @@ Story.book = function () {
   if (this.H['book.isaude']) out.last.push({ id: 'isaude', name: 'Isaude Marrable', text: this.L['book.isaude'].text });
   out.found = this.ids
     .filter(id => this.L[id].on === 'read' && this.H[id] && id !== 'book.isaude')
-    .map(id => ({ id, name: this.L[id].title, kind: this.L[id].kind, where: this.L[id].where, text: this.L[id].text }));
+    .map(id => ({ id, name: this.L[id].title, kind: this.L[id].kind, where: this.L[id].where, text: this.reading(this.L[id]) }));
   return out;
 };

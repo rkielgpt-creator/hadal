@@ -41,6 +41,7 @@ const Story = {
 
   // ───── flags. Some are read straight off the game (see dyn)
   dyn: {
+    kills: () => G.kills || 0,
     deaths: () => G.deaths || 0,
     leads: () => ['parish', 'kelp', 'vents'].filter(k => Story.F['lead.' + k]).length,
     bells: () => (Story.F['fell.hermit'] ? 1 : 0) + (Story.F['fell.tamsin'] ? 1 : 0),
@@ -121,7 +122,13 @@ const Story = {
   // ───── something has happened: find words for it and get in line. True if anything will be said
   moment(name, o = {}) {
     const runs = this.choose(name, o);
-    if (name === 'trade') return this.shop && runs.length ? this.play(runs[0][0].id) : 0; // the world stands still while the basket is open
+    // Keep the shopkeeper's remark inside the basket, away from item prices.
+    if (name === 'trade') {
+      if (!this.shop || !runs.length) return false;
+      const l = runs[0][0];
+      this.utter(l);
+      return l.text;
+    }
     for (const lines of runs) this.queue(lines, o);
     return runs.length > 0;
   },
@@ -132,7 +139,10 @@ const Story = {
       hold = (o.wait || 0) + (first.wait || 0),
       ttl = (o.ttl || (pri >= 8 ? 60 : pri >= 5 ? 14 : 5)) + hold;
     if (this.wait.some(w => w.lines[0] === first) || (this.run && this.run.lines[0] === first)) return;
-    this.wait.push({ lines, i: 0, pri, p: o.p, foe: o.foe, hold, ttl, t: 0, dur: 0, told: false });
+    // Repeated checks for one prompt must not queue several random replies.
+    if (first.on && first.on !== 'count' && this.wait.some(w =>
+      w.lines[0].on === first.on && w.lines[0].who === first.who)) return;
+    this.wait.push({ lines, valid: o.valid, unhush: o.unhush, i: 0, pri, p: o.p, foe: o.foe, hold, ttl, t: 0, dur: 0, told: false });
     this.wait.sort((a, b) => b.pri - a.pri);
     if (HAS_VOICE()) Voice.ready(first.id); // unfolded ahead of time
   },
@@ -148,7 +158,7 @@ const Story = {
   // over: 1 cuts across its own last words. gap: seconds between the halves of a sentence two people share
   bark(who, kind, o = {}) {
     const r = this.run;
-    if ((r && r.pri >= 7 && !(r.bark && o.over)) || this.said[who] > this.clock - (o.over ? 0 : 3.2)) return false;
+    if (this.busy || (r && r.pri >= 7 && !(r.bark && o.over)) || this.said[who] > this.clock - (o.over ? 0 : 3.2)) return false;
     const runs = this.choose(`bark:${who}:${kind}`, o),
       foe = o.foe || (G.bossF && this.idOf(G.bossF) === who ? G.bossF : null);
     if (!runs.length) return false;
@@ -169,6 +179,12 @@ const Story = {
     if (this.run && this.run.pri < below) this.stop();
   },
 
+  // Cancel a local cue when its source is gone, including the rest of a sequence.
+  cancelCue(test) {
+    this.wait = this.wait.filter(r => !test(r.lines[0]));
+    if (this.run && test(this.run.lines[0])) this.stop();
+  },
+
   // ───── speaking
   // how long a line takes when nobody has recorded it
   len(l) {
@@ -187,7 +203,8 @@ const Story = {
     this.H[l.id] = (this.H[l.id] || 0) + 1;
     this.at[l.id] = this.said[l.who] = this.clock;
     this.quiet = 0;
-    return s > 0 ? s : this.len(l);
+    // Very short barks and quick recordings still need time to read.
+    return max(this.len(l), s);
   },
   // after the cut nobody knows what to call her, until she says
   face(l) {
@@ -208,7 +225,7 @@ const Story = {
   },
   // is this a time for words that matter this much?
   time(pri, foe) {
-    if (this.busy || G.mode !== 'play') return false;
+    if (this.busy || G.mode !== 'play' || (UI.placeTime > 0 && !G.combat)) return false;
     if (G.player.dead) return pri >= 9 && !!foe;
     if (G.cut) return pri >= 8;
     if (this.loud > 0) return false;
@@ -226,14 +243,15 @@ const Story = {
       e.hold -= dt;
       e.ttl -= dt;
     }
-    this.wait = this.wait.filter(e => e.ttl > 0);
+    // A player can heal, move or change a flag while someone else speaks.
+    this.wait = this.wait.filter(e => e.ttl > 0 && (!e.valid || e.valid()));
+    if (this.run) return;
     const n = this.wait
       .sort((a, b) => (b.lines[0].now || 0) - (a.lines[0].now || 0) || b.pri - a.pri)
-      .find(e => e.hold <= 0 && this.time(e.pri, e.foe) && this.quiet > (e.pri >= 6 ? 0.5 : e.pri >= 3 ? 2 : 9));
+      .find(e => e.hold <= 0 && this.time(e.pri, e.foe) &&
+        this.quiet > (e.pri >= 8 ? 0.65 : e.pri >= 6 ? 1.25 : e.pri >= 3 ? 3.5 : 9) &&
+        this.fits(e.lines[0], e));
     if (!n) return;
-    // somebody frightened may talk over somebody idle
-    if (this.run && !(n.pri >= 6 && this.run.pri < 4)) return;
-    this.stop();
     listDrop(this.wait, n);
     this.run = n;
     this.speak(n.lines[0], n);
@@ -279,6 +297,8 @@ Save.part('story', {
   load(o) {
     Story.fresh();
     Object.assign(Story, { F: o.F || {}, S: o.S || {}, depth: o.d || 0 });
+    // Before 0.7 finding the rope collar could unlock Wick's unrelated reveal.
+    if (Story.F.collar && !Story.F.cut) delete Story.F.collar;
     if (Story.F.hushed !== 'cut') delete Story.F.hushed; // the other silences end when the game is put down
     for (const w of (o.H || '').split(' ')) {
       const [k, n] = w.split('*');

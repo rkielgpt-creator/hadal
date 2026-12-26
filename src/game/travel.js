@@ -18,14 +18,8 @@ Object.assign(G, {
   clearStage() {
     if (this.script.leave) this.script.leave();
     // Leave prompts and the last line of the old shore behind.
-    if (UI.S?.el) {
-      UI.vis(UI.S.el, 0);
-      UI.S.el = null;
-    }
-    for (const note of [...UI.el.notes.children]) {
-      clearTimeout(note._t);
-      note.remove();
-    }
+    Story.depart();
+    UI.clearWords();
     // A loaded save can replace the people without replacing the region.
     for (const L of World.live.values()) Life.clear(L.n);
     this.script = {};
@@ -142,6 +136,8 @@ Object.assign(G, {
       this.put(at);
       this.home = id;
       this.restage(false);
+      Story.depart();
+      UI.clearWords();
       Bus.emit('arrive', { beacon: id });
       Save.soon('arrive');
       return true;

@@ -13,7 +13,7 @@ Object.assign(Story, {
       left = 60;
     try {
       while (n && left--) {
-        const next = await this.node(t, n);
+        const next = await this.node(t, n, N);
         n = N.find(q => q.id === next);
       }
     } catch (e) {
@@ -35,37 +35,46 @@ Object.assign(Story, {
     close() {},
   }),
   // one node. Hands back the id of the next
-  async node(t, n) {
+  async node(t, n, tree = []) {
+    // A shared menu can follow several different lines. Keep the last
+    // speech beside those replies without requiring an extra tap.
+    const repliesNext = id => id && tree.some(q => q.id === id && q.ask && !q.say?.length && !q.read && !q.to);
     this.sets(n.set);
     if (n.cue) Bus.emit('cue', { id: n.cue });
-    await this.words(t, n.say);
+    await this.words(t, n.say, !!(n.ask || n.offer || (!n.to && !n.read && repliesNext(n.go))));
     if (n.read) await this.read(n.read);
     this.sets(n.set2);
     if (n.to) return this.turns[n.to].call(this, t);
     if (n.offer) return this.offered(t, n);
     if (!n.ask) return n.go || 'end';
-    const list = n.ask.filter(a => this.test(a.needs)),
-      a = list[max(0, await t.ask(list.map(a => typeof a.t === 'function' ? a.t() : a.t)))];
+    const list = n.ask.filter(a => this.test(a.needs));
+    if (!list.length) return 'end';
+    const a = list[max(0, await t.ask(list.map(a => typeof a.t === 'function' ? a.t() : a.t)))];
     if (!a) return 'end';
     this.sets(a.set);
     if (a.cue) Bus.emit('cue', { id: a.cue });
     // the basket is open: he talks over the counter, and the conversation waits until it goes up again
     if (a.cue === 'trade' && UI.trade) {
       this.shop = 1;
-      await UI.trade();
-      this.shop = 0;
+      try {
+        await UI.trade();
+      } finally {
+        this.shop = 0;
+      }
     }
-    await this.words(t, a.say);
+    await this.words(t, a.say, !a.to && repliesNext(a.go));
     return a.to ? this.turns[a.to].call(this, t) : a.go || 'end';
   },
   sets(o) {
     for (const k in o || {}) this.set(k, o[k]);
   },
   // lines, silences, cues, and a choice of lines: any = whichever is least worn, pick = the first that fits
-  async words(t, list) {
-    for (let s of list || []) {
+  async words(t, list = [], question = false) {
+    for (let i = 0; i < list.length; i++) {
+      let s = list[i];
       if (typeof s === 'number') {
-        await G.pause(s);
+        if (t.wait) await t.wait(s);
+        else await G.pause(s);
         continue;
       }
       if (s.cue) {
@@ -76,7 +85,7 @@ Object.assign(Story, {
       if (s.pick) s = s.pick.find(k => this.test(this.L[k].needs));
       if (!s) continue;
       const l = this.get(s);
-      if (l) await t.say({ ...this.face(l), needs: '' }, this.utter(l));
+      if (l) await t.say(this.face(l), this.utter(l), question && i === list.length - 1);
     }
   },
   // Wick says words, you knock at one, and it goes in the book
@@ -93,7 +102,7 @@ Object.assign(Story, {
   // the word you gave somebody, for the book and the end: 'tired', or '' if you never did
   word(who) {
     const k = this.F['word.' + who];
-    return !k || k === 'none' ? '' : this.L['wick.say.' + k].text.replace(/\.$/, '').toLowerCase();
+    return !k || k === 'none' ? '' : this.L['wick.say.' + k].text.replace(/\.$/, '').replace(/^[A-Z]/, c => c.toLowerCase());
   },
   // ───── turns a conversation takes by itself
   turns: {
@@ -132,7 +141,7 @@ Object.assign(Story, {
       if (!text) return 'hub';
       const n = S.held.back();
       await S.words(t, [`wick.pg.${said ? 'y' : 'n'}${did ? 'y' : 'n'}`, ...(n > 1 ? ['wick.pg.' + n] : [])]);
-      await t.say({ who: '', text }, 4.6);
+      await t.say({ who: '', text }, 4.6, true);
       return 'hub';
     },
     async corrowBye(t) {
@@ -157,11 +166,14 @@ Object.assign(Story, {
     this.busy = was;
   },
   // ───── something written down. A second reading may say more
+  reading(l) {
+    const text = l.then && this.test(l.then.needs) ? l.then.text : l.text;
+    return text.replace(/<(\w+)>/g, (_, k) => this.word(k) || 'a space');
+  },
   async read(id) {
     const l = this.get(id);
     if (!l) return;
-    // <ondrel> becomes the word you gave her
-    const text = (l.then && this.test(l.then.needs) ? l.then.text : l.text).replace(/<(\w+)>/g, (_, k) => this.word(k) || 'a space');
+    const text = this.reading(l);
     await this.paper({ id, kind: l.kind, title: l.title, text });
     if (id === 'bight.end') this.set('cut');
     this.moment('read:' + id, { wait: 0.8 });
@@ -214,8 +226,8 @@ Object.assign(Story, {
     try {
       const read = await new Promise(done =>
         Layer.card({
-          title: 'A page in small square writing',
-          say: leaf ? leaf.name + '. Folded twice. Return it to Wick at any of his tables.' : 'Folded twice. Somebody was careful with it.',
+          title: 'Wick’s missing page',
+          say: leaf ? 'You found the ' + leaf.short + ' page. Return it to Wick at any of his tables.' : 'You can return this page to Wick.',
           acts: [
             { t: 'Read it', f: () => done(true) },
             { t: 'Put it away', f: () => done(false) },
@@ -294,6 +306,7 @@ Object.assign(Story, {
           if (Ferry.quiet()) return UI.note({ icon: 'ear', title: 'No answer', text: 'Ring his bell in another region.' });
           Snd.play('bell', { p, r: 1.7, v: 0.45 });
         }
+        Input.let();
         const cut = G.cut;
         G.cut = true;
         try {

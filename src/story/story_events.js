@@ -28,17 +28,22 @@ Object.assign(Story, {
       S: {},
       at: {},
       said: {},
-      wait: [],
-      run: null,
       busy: 0,
       depth: 0,
-      calm: 9,
-      loud: 0,
-      quiet: 0,
-      act2: 0,
       sameSpot: 0,
       fell: null,
     });
+    this.depart();
+  },
+  // Travel and respawning replace the people and lights we were watching.
+  // Keep the history and the silence after the cut, even across a save.
+  depart() {
+    this.drop();
+    this.resetWatch();
+  },
+  resetWatch() {
+    if (this.F.hushed && this.F.hushed !== 'cut') this.set('hushed', 0);
+    Object.assign(this, { calm: 9, loud: 0, quiet: 0, act2: 0, hurtBy: null });
     this.w = { flask: null, still: 0, chat: 40, low: 0, talk: 0, fight: null, fork: null, walkT: 0, notice: 30 };
   },
   idOf(f) {
@@ -54,14 +59,22 @@ Object.assign(Story, {
     return this.LEGS[min(i, 3) - 1];
   },
   // k: how far through the region, 0 to 1
-  sound(k) {
-    const [a, b] = this.leg(G.region),
+  sound(k, region = G.region) {
+    const [a, b] = this.leg(region),
       d = floor(a + (b - a) * sat(k));
     if (d <= (this.depth || 0)) return;
     this.depth = d;
-    // the nearest number she has something to say at; and those that carry the plot, even if you went past them in a hurry
-    const c = (this.M.count || []).filter(l => l.at <= d && (l.must || l.at > d - 5) && this.fits(l)).sort((x, y) => x.at - y.at);
-    for (const l of c.filter((l, i) => l.must || i === c.length - 1).slice(-3)) this.queue([l], { ttl: l.must ? 150 : 25 });
+    // Keep the plot markers in this stretch. The last mark before the
+    // Bight falls between two regions. Don't replay old depths on arrival.
+    const first = region === 'bight' ? 60 : a,
+      c = (this.M.count || []).filter(l => l.at >= first && l.at <= d && (l.must || l.at > d - 5) && this.fits(l)).sort((x, y) => x.at - y.at);
+    for (const l of c.filter((l, i) => l.must || i === c.length - 1).slice(-3))
+      this.queue([l], {
+        // The welcome at the Bight calls sixty-one. Say sixty first.
+        pri: region === 'bight' ? 9 : l.pri,
+        ttl: l.must ? 150 : 25,
+        valid: () => l.must || this.depth === d,
+      });
   },
   // rooms seen, of the rooms there will have been by the end of the region's chain
   through() {
@@ -73,7 +86,10 @@ Object.assign(Story, {
   watch(dt) {
     const w = this.w,
       p = G.player;
-    if (G.mode !== 'play' || !p || p.dead || this.busy) return;
+    if (G.mode !== 'play' || G.moving || !p || p.dead || this.busy) return;
+    // Clear obsolete warnings, but let a recorded lesson finish once it starts.
+    const r = this.run;
+    if (r?.valid && ['low', 'empty', 'passed'].includes(r.lines[0].on) && !r.valid()) this.stop();
     w.low -= dt;
     // the weight a keeper leaves, if the fight has not handed it over itself
     if (w.due && !this.run && !G.cut && (w.due.t -= dt) < 0) {
@@ -87,7 +103,7 @@ Object.assign(Story, {
     // the flask
     if (w.flask !== null && p.flask < w.flask) {
       if (w.fight) w.fight.sips++;
-      if (!p.flask) this.moment('empty');
+      if (!p.flask) this.moment('empty', { valid: () => !p.flask });
       else if (!this.H['isa.drink.1'] || random() < 0.3) this.moment('drink', { ttl: 3 });
     }
     w.flask = p.flask;
@@ -106,37 +122,50 @@ Object.assign(Story, {
       if (f.kills && !f.great && (f.hp < 0.34 || f.sips > 1 || f.kills > 3)) this.moment('won', { wait: 0.8 });
     }
     this.lamps(p, w);
-    if (G.region === 'shoal') this.shoal(p, w);
+    if (this.onShoal()) this.shoal(p, w);
     this.idle(dt, w, p);
   },
   // you stood by a cold lamp and went on without lighting it
   lamps(p, w) {
     const b = w.lamp;
     if (b) {
-      if (b.on) w.lamp = null;
+      if (b.on || !G.beacons.includes(b)) w.lamp = null;
       else if (dist2(b.p, p.pos) > 15) {
         w.lamp = null;
-        this.moment('passed', { ttl: 8 });
+        this.moment('passed', { ttl: 8, valid: () => !b.on && G.beacons.includes(b) && dist2(b.p, p.pos) > 12 });
       }
     } else w.lamp = G.beacons.find(q => !q.on && dist2(q.p, p.pos) < 5.5);
   },
   // the fixed first level, by how far along the road you are
+  onShoal() {
+    return G.region === 'shoal' && !Shoal.beyond && (!World.node || World.node.kind === 'base');
+  },
   shoal(p, w) {
     const z = p.pos[2];
     this.sound((z - 4) / 84);
-    if (z === w.z) return;
-    w.z = z;
-    for (const l of this.M.walk || []) if (z > l.z && z < l.z + 9 && this.fits(l)) this.queue([l], { ttl: 7 });
-    if (G.combat && G.foes.filter(f => G.awake(f) && this.idOf(f) === 'chorister').length > 1) this.moment('shoal:two', { ttl: 3 });
-    if (z > 1.5 && z < 9 && G.beacons[0] && !G.beacons[0].on) this.moment('teach:lamp', { ttl: 6 });
-    if (z > 65 && z < 72 && G.beacons[1] && G.beacons[1].on) this.moment('boss:abbess:before', { wait: 4, ttl: 12 });
-    if (G.did.lv && !this.F.lev) {
-      this.set('lev');
-      this.moment('leviathan', { wait: 1.2 });
-    }
-    if (Shoal.met && !this.F['met.abbess'] && Shoal.ondrel) {
+    // The player is standing still through Ondrel's descent.
+    if (Shoal.met && Shoal.arena && !Shoal.fight && !this.F['met.abbess'] && Shoal.ondrel && !G.slain.ondrel) {
       this.set('met.abbess');
       this.moment('boss:abbess:intro', { wait: 8.4, foe: Shoal.ondrel.foe, ttl: 9 });
+    }
+    // A player can stop here while the opening lines are still playing.
+    if (z > 1.5 && z < 9 && !this.H['isa.teach.lamp']) {
+      const b = G.beacons.find(q => q.id === 'shoal.first');
+      const nearby = () => b && !b.on && dist2(b.p, p.pos) < 6 && this.onShoal();
+      if (nearby()) this.moment('teach:lamp', { ttl: 6, valid: nearby });
+    }
+    if (z === w.z) return;
+    w.z = z;
+    for (const l of this.M.walk || []) if (z > l.z && z < l.z + 9 && this.fits(l))
+      this.queue([l], { ttl: 7, valid: () => this.onShoal() && !G.cut && p.pos[2] > l.z && p.pos[2] < l.z + 9 });
+    const singing = () => G.combat && G.foes.filter(f => G.awake(f) && this.idOf(f) === 'chorister').length > 1;
+    if (singing()) this.moment('shoal:two', { ttl: 3, valid: singing });
+    if (z > 65 && z < 72 && Shoal.last?.on && !G.slain.ondrel)
+      this.moment('boss:abbess:before', { wait: 4, ttl: 12, valid: () => !G.cut && !Shoal.arena && p.pos[2] > 62 });
+    if (G.did.lv && G.lev && !this.F.lev) {
+      this.set('lev');
+      const passing = G.lev;
+      this.moment('leviathan', { wait: 1.2, valid: () => G.lev === passing });
     }
   },
   // standing still, or a long time with nothing said
@@ -176,6 +205,12 @@ Object.assign(Story, {
   arrived(id) {
     const been = this.F['been.' + id];
     this.set('been.' + id);
+    // Older saves recorded the Stair visit on a room in the Shoal. A
+    // player may have saved in another region after visiting it.
+    if (!this.F['been.stair']) {
+      const stair = World.realms?.shoal?.nodes.find(n => n.tpl === 'shoal.stair');
+      if (stair && (stair.been || this.F['room.shoal.' + stair.id])) this.set('been.stair');
+    }
     this.act2 = 0;
     // you walked away from the end of the line without answering: she says nothing more until you pull twice
     if (this.F.cut && id !== 'bight' && !this.H['isa.cut.two'] && !this.H['isa.cut.late']) this.set('hushed', 'cut');
@@ -183,18 +218,26 @@ Object.assign(Story, {
     if (!been) this.moment('enter:' + id, { wait: 2.6 });
   },
   entered(n) {
-    if (!n || n.kind === 'way') return;
+    // Connecting paths already count as leaving the previous room.
+    this.cancelCue(l => /^(room:|kind:|boss:.*:before$|overheard$|back$|enter:stair$|fork$|notme$)/.test(l.on));
+    if (n?.kind !== 'base') this.cancelCue(l => ['walk', 'shoal:two', 'teach:lamp', 'leviathan', 'kill:chorister'].includes(l.on));
+    if (n?.tpl !== 'shoal.stair') this.cancelCue(l => l.id === 'isa.count.10');
     const odd = this.w.odd;
-    if (odd && n.seed === odd.id) odd.in = 1;
+    if (odd?.taken && n?.seed === odd.id) odd.in = 1;
     else if (odd && odd.in) {
       this.w.odd = null;
-      this.set('hushed', 0);
+      if (this.F.hushed === 'odd') this.set('hushed', 0);
       this.moment('notme:out', { wait: 2.5 });
     }
+    if (!n || n.kind === 'way') return;
     const room = n.room || n.tpl,
       k = `room.${G.region}.${n.id === undefined ? room : n.id}`,
       last = this.at[k];
     this.at[k] = this.clock;
+    if (room === 'shoal.stair' && !this.F['been.stair']) {
+      this.set('been.stair');
+      if (!this.F[k] && !this.F.cut && !this.flag('leads')) this.moment('enter:stair', { wait: 1.5, ttl: 8 });
+    }
     const spoke = this.moment('room:' + room, { wait: 1, ttl: 9 });
     if (this.F[k]) {
       if (!(this.clock - last < 240) && random() < 0.3) this.moment('back', { wait: 1 });
@@ -202,13 +245,24 @@ Object.assign(Story, {
     }
     this.F[k] = 1;
     this.more('rooms.' + G.region);
-    this.sound(this.through());
+    if (room === 'shoal.stair') this.sound(0, 'stair');
+    else if (n.kind !== 'base') this.sound(this.through());
     if (!spoke) this.moment('kind:' + n.kind, { wait: 3, ttl: 12 });
-    if (n.kind === 'lair') this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 0.6 });
+    if (n.kind === 'lair' && !n.flags?.fallen) this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 0.6 });
     if (n.kind === 'quiet' && random() < 0.5) this.moment('overheard', { wait: 5, ttl: 14, pri: 3 });
   },
   decided(n) {
     if (!n || n.kind === 'way') return;
+    this.set('chart.new', 1);
+    this.more('lit');
+    // Streaming may finish an unrelated side room during the preview
+    // or while the chosen road is loading. Seeds may be zero.
+    if (this.w.fork == null) {
+      if (G.mode === 'play' && !G.moving && !World.fork && random() < 0.22) this.moment('lit', { wait: 2.5, ttl: 8 });
+      return;
+    }
+    if (n.seed !== this.w.fork) return;
+    this.w.fork = null;
     const odd = this.w.odd;
     if (odd && !odd.taken) {
       odd.taken = n.seed === odd.id;
@@ -218,19 +272,19 @@ Object.assign(Story, {
         this.moment('notme:passed', { wait: 18, ttl: 60 });
       }
     }
-    this.set('chart.new', 1);
-    this.more('lit');
-    if (this.w.fork) {
-      this.w.fork = null;
-      if (!this.H['isa.chose.1'] || random() < 0.4) this.moment('chose', { wait: 4, ttl: 12 });
-    } else if (random() < 0.22) this.moment('lit', { wait: 2.5, ttl: 8 });
+    if (!this.H['isa.chose.1'] || random() < 0.4) this.moment('chose', { wait: 4, ttl: 12 });
   },
   // the silt offers. Once, after the cut, one of three is not hers
   forked(d) {
     const o = d.options || [];
-    this.w.fork = 1;
+    this.cancelCue(l => l.on === 'lit' || l.on === 'chose' || l.on === 'notme:passed');
     if (this.F.cut && o.length > 2 && o[1].id !== undefined && this.moment('notme', { wait: 1.5, ttl: 15 })) this.w.odd = { id: o[1].id };
     else this.moment('fork', { wait: 1, ttl: 12 });
+  },
+  headingClosed({ chosen }) {
+    this.cancelCue(l => l.on === 'fork' || l.on === 'notme');
+    this.w.fork = chosen ?? null;
+    if (this.w.odd && !this.w.odd.taken && (chosen == null || !this.H['isa.x.notme.1'])) this.w.odd = null;
   },
   // ───── keepers
   great({ foe, phase, n }) {
@@ -240,6 +294,10 @@ Object.assign(Story, {
     if (this.w.fight) this.w.fight.great = 1;
     if (phase === 'start') {
       this.act2 = 0;
+      this.cancelCue(l => l.on === `boss:${id}:before` || l.on === 'begin' || l.on === 'resume');
+      // Skipping a descent also skips the wait for the keeper to land.
+      const intro = this.wait.find(r => r.lines[0].on === `boss:${id}:intro`);
+      if (intro) intro.hold = 0;
       this.drop(8);
       this.more('tries.' + id);
       if (this.F['tries.' + id] > 1) {
@@ -251,11 +309,13 @@ Object.assign(Story, {
     }
     if (phase === 'phase') {
       this.act2 = n || 2;
+      this.cancelCue(l => /^boss:.*:(intro|start|again)$/.test(l.on) || l.on === 'ebb:down');
       this.drop(8);
       this.moment(`boss:${id}:phase${n > 2 ? n - 1 : ''}`, o);
     }
     if (phase === 'end') {
-      this.drop(10);
+      // The journey awards the weight before this listener runs.
+      this.cancelCue(l => !/^(pickup:lead\.|leads:)/.test(l.on));
       this.set('fell.' + id);
       this.act2 = 0;
       this.moment(`boss:${id}:end`, o);
@@ -267,21 +327,31 @@ Object.assign(Story, {
     const id = this.idOf(foe);
     this.more('kills.' + id);
     if (this.w.fight) this.w.fight.kills++;
-    this.moment('kill:' + id, { wait: 1.2 });
+    if (id === 'hollow' && this.which(foe) === 'perrin') return; // Kit has his own farewell when the armour falls.
+    if (id !== 'chorister' || this.onShoal()) this.moment('kill:' + id, { wait: 1.2 });
   },
   noticed(f) {
     const id = this.idOf(f);
+    // Meeting any of the other thirteen must not hide Kit's identity.
+    if (id === 'hollow' && this.which(f) === 'perrin') {
+      if (!this.F['seen.kit']) {
+        this.set('seen.hollow');
+        this.set('seen.kit');
+        this.cancelCue(l => l.on === 'bight:creak');
+        this.moment('see:kit', { ttl: 8 });
+      }
+      return;
+    }
     if (this.F['seen.' + id]) return;
     this.set('seen.' + id);
-    if (id === 'hollow' && this.which(f) === 'perrin') this.moment('see:kit', { ttl: 8 });
-    else this.moment('see:' + id, { ttl: 6 });
+    this.moment('see:' + id, { ttl: 6, valid: () => !f.dead && !f.gone && !f.dormant });
   },
   died() {
     const p = G.player.pos.slice(),
       f = this.fell;
     this.sameSpot = f && f.region === G.region && dist2(f.p, p) < 9 ? 1 : 0;
     this.fell = { region: G.region, p };
-    this.drop(10);
+    this.drop();
     const by = this.hurtBy && this.clock - this.hurtBy.t < 3 ? this.hurtBy.f : null;
     if (by) this.more('by.' + this.idOf(by));
     if (G.bossF) this.moment(`boss:${this.idOf(G.bossF)}:kill`, { foe: G.bossF, wait: 1.6, ttl: 6 });
@@ -298,22 +368,27 @@ Object.assign(Story, {
         this.paper({
           id: 'last.' + who,
           kind: 'page',
-          title: who === 'last' ? 'A sounding book. The name has been unpicked' : `${b.name}, sounding book. The last page`,
+          title: who === 'last' ? 'A sounding book with the name unpicked' : `${b.name}’s sounding book`,
           text: b.last,
         }),
     });
   },
-  got(item, seed) {
+  got(item, seed, kind) {
     const id = item && (item.id || item);
     if (!id) return;
     if (id === '*') {
       this.relic(seed);
       return;
     }
-    this.set(id);
+    // The rope collar is equipment. Wick alone can read the name in the coat.
+    if (id !== 'collar' || kind !== 'sinker') this.set(id);
     if (/^page\./.test(id)) this.page(id);
-    this.moment('pickup:' + id, { wait: 0.8 });
-    if (/^lead\./.test(id)) this.moment('leads:' + this.flag('leads'), { wait: 9 });
+    if (/^lead\./.test(id)) {
+      // Leave the keeper's last words first.
+      const n = this.flag('leads');
+      this.moment('pickup:' + id, { wait: 4 });
+      this.moment('leads:' + n, { wait: 9, valid: () => this.flag('leads') === n });
+    } else this.moment('pickup:' + id, { wait: 0.8 });
   },
 });
 // something precious, and the room did not say what: a sinker that belongs to this region, or if they are all found, nacre
@@ -341,11 +416,12 @@ Story.fresh();
       acc = 0;
     }
   });
-  on('begin', d => (d.fresh ? S.moment('begin', { wait: 5.4, pri: 10 }) : S.moment('resume', { wait: 3 })));
+  on('begin', d => (d.fresh ? S.moment('begin', { wait: 8.6, pri: 10 }) : S.moment('resume', { wait: 3 })));
   on('region', d => S.arrived(d.id));
   on('room', d => S.entered(d.node));
   on('lit', d => S.decided(d.node));
   on('heading', S.forked);
+  on('headingClosed', S.headingClosed);
   on('boss', S.great);
   on('kill', S.killed);
   on('hurt', d => {
@@ -355,7 +431,7 @@ Story.fresh();
     if (d.by && S.idOf(d.by) === 'ebb') S.bark('ebb', 'hit', { foe: d.by });
     if (p.hp > 0 && p.hp / p.maxHp < 0.3 && S.w.low < 0) {
       S.w.low = 26;
-      S.moment('low', { wait: 0.4, ttl: 3 });
+      S.moment('low', { wait: 0.4, ttl: 3, valid: () => !p.dead && !p.healT && p.hp > 0 && p.hp < p.maxHp * 0.3 });
     }
   });
   on('parry', () => {
@@ -363,15 +439,30 @@ Story.fresh();
     S.loud = max(S.loud, 0.6);
   });
   on('riposte', () => (S.loud = max(S.loud, 1.5)));
+  for (const ev of ['kindle', 'rest']) on(ev, () => {
+    S.w.lamp = null;
+    S.cancelCue(l => ['teach:lamp', 'passed', 'teach:heal', 'low', 'empty'].includes(l.on));
+  });
   on('kindle', () => {
     S.more('lamps');
     S.moment('kindle', { wait: 1.0 });
   });
   on('rest', () => random() < 0.7 && S.moment('rest', { wait: 2 }));
   on('death', S.died);
-  on('respawn', () => S.moment('again', { wait: 1.5, ttl: 6 }));
-  on('pickup', d => S.got(d.item, d.seed));
-  on('teach', d => S.moment('teach:' + d.what, { ttl: 5 })); // the screens show a prompt; she says it as well, once
+  on('respawn', () => {
+    S.cancelCue(l => /^boss:.*:kill$/.test(l.on));
+    S.resetWatch();
+    S.moment('again', { wait: 1.5, ttl: 6 });
+  });
+  on('pickup', d => S.got(d.item, d.seed, d.kind));
+  on('teach', ({ what }) => {
+    const h = UI.T[what];
+    if (h) S.moment('teach:' + what, {
+      ttl: 5,
+      // The move check advances the movement counter and belongs to UI.tutor.
+      valid: () => UI.hintNow === what && !G.player.dead && !G.cut && h.on() && (what === 'move' || !h.ok()),
+    });
+  });
   on('nacre', () => S.moment('teach:nacre', { wait: 2.5, ttl: 20 }));
   on('growth', d => S.moment('growth:' + d.stat, { wait: 1 }));
   on('tug', S.tugged);
@@ -384,7 +475,8 @@ Story.fresh();
       S.leave(d.who, d.foe);
     }
     // Kit, far off, before you can see: three pulls
-    if (d.phase === 'tug' && d.who === 'perrin') S.moment('bight:creak', { wait: 1.5 });
+    if (d.phase === 'tug' && d.who === 'perrin' && !S.F['seen.kit']) S.moment('bight:creak', { wait: 1.5 });
+    if (d.phase === 'met' && d.who === 'perrin') S.noticed(d.foe);
     // she does not talk while you fight the one who left
     if (d.phase === 'met' && d.who === 'rafe') {
       S.drop(10);
@@ -392,8 +484,12 @@ Story.fresh();
     }
   });
   on('ebb', d => {
-    if (d.at === 'cut') S.more('ebb.cuts');
-    S.moment('ebb:' + d.at + (d.at === 'cut' ? ':' + S.F['ebb.cuts'] : ''), { foe: d.foe || G.bossF });
+    const foe = d.foe || G.bossF;
+    if (d.at === 'cut') {
+      S.more('ebb.cuts'); // career total, not the number of chains in this attempt
+      const cuts = foe?.cuts;
+      if (cuts) S.moment('ebb:cut:' + cuts, { foe, valid: () => !foe.dead && foe.cuts === cuts });
+    } else S.moment('ebb:' + d.at, { foe });
   });
   on('restart', () => S.fresh());
 }

@@ -191,16 +191,19 @@ const Shoal = {
         };
       },
       end: () => {
-        const r = Regions.get('shoal');
         G.cut = false;
         UI.bars(false);
         UI.hud(true);
-        UI.place(r.name, r.sub);
         this.stage = 0;
       },
     };
     G.after(0.3, () => UI.say('The sea did not drain.', 2.4));
     G.after(3.0, () => UI.say('It rose.', 2.2));
+    // Let the title settle before the first voice on the line.
+    G.after(5.6, () => {
+      const r = Regions.get('shoal');
+      UI.place(r.name, r.sub);
+    });
     G.after(3.3, () => {
       p.start('rise', 8);
     });

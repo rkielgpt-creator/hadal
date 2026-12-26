@@ -9,7 +9,8 @@ const Opt = {
     loud: 1, // sound even when an iPhone is switched to silent
     subs: 1,
     subSize: 1,
-    subBack: 0.45,
+    subBack: 0.7,
+    autoTalk: 0,
     text: 1,
     q: 'auto',
     rate: 0,
@@ -69,7 +70,11 @@ const Opt = {
         if (navigator.audioSession) navigator.audioSession.type = v ? 'playback' : 'ambient';
       } catch (e) {}
     },
-    subSize: v => document.documentElement.style.setProperty('--subs', v),
+    subs: v => { if (!v && UI.S?.el) UI.sub(null); },
+    subSize: v => {
+      document.documentElement.style.setProperty('--subs', v);
+      if (UI.S?.el) UI.layoutCaption();
+    },
     subBack: v => document.documentElement.style.setProperty('--subb', v),
     text: () => Stage.el && (Stage.fit(), UI.lay()),
     q: v => {

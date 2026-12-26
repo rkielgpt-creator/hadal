@@ -79,7 +79,7 @@ Object.assign(UI, {
     q('fresh').hidden = !s;
     const dry = Save.cups.length && !Save.lasting; // nothing here outlives the page
     q('on').textContent =
-      (s ? this.where(s) + '. ' + this.spent(s) + '. ' : '') + (dry ? 'This browser keeps nothing: take a copy before you go.' : '');
+      (s ? this.where(s) + '. ' + this.spent(s) + '. ' : '') + (dry ? 'Saves are temporary. Keep a copy before closing.' : '');
     q('on').hidden = !s && !dry;
     if (this.redraw) this.redraw();
   },
@@ -141,12 +141,12 @@ Object.assign(UI, {
     const placing = why && why.body,
       choosing = why === 'new' || placing;
     const S = this.screen({
-      title: placing ? 'Where shall it go' : choosing ? 'Make room' : 'Three descents',
+      title: placing ? 'Choose a slot' : choosing ? 'Make room' : 'Saved descents',
       say: placing
-        ? `The copy: ${esc(this.where(why.body))}, ${this.spent(why.body).toLowerCase()}. Choose the descent it takes the place of.`
+        ? `Opening ${esc(this.where(why.body))}, ${this.spent(why.body).toLowerCase()}. Choose a save to replace.`
         : choosing
-          ? 'All three lines are down. Choose the one to pull up for good.'
-          : 'What you have lit is kept here, on this device.',
+          ? 'All three slots are full. Choose a save to replace.'
+          : 'Choose a save to continue or an empty slot to begin.',
       cls: 'descents',
       back: s => {
         this.redraw = null;
@@ -155,16 +155,16 @@ Object.assign(UI, {
     });
     const draw = () => {
       const best = Save.best(), value = S.main.querySelector('.seedbox input')?.value || '';
-      S.main.innerHTML = `${Save.lasting || choosing ? '' : '<p class="warn">This browser is not keeping anything once the page is closed. Take a copy before you go.</p>'}${placing ? '' : `<label class="seedbox"><span>New descent seed<small>Leave blank for a new sea. Your choices shape the roads.</small></span><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Random" aria-label="New descent seed"></label>`}<div class="kept">${Save.slots
+      S.main.innerHTML = `${Save.lasting || choosing ? '' : '<p class="warn">Saves are temporary. Keep a copy before closing this page.</p>'}${placing ? '' : `<label class="seedbox"><span>New descent seed<small>Leave blank for a random start. Your choices still shape the coast.</small></span><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Random" aria-label="New descent seed"></label>`}<div class="kept">${Save.slots
         .map((s, i) =>
           s
-            ? `<div><button class="slot ${i === best && !choosing ? 'at' : ''}" data-i="${i}"><div class="pic"${s.card && s.card.pic ? ` style="background-image:url(${s.card.pic})"` : ''}></div><b>${esc(this.where(s))}</b><span>${this.spent(s)}${s.card && s.card.deaths ? `, drowned ${this.times(s.card.deaths)}` : ''}</span><span>${this.when(s.at)}${Number.isInteger(s.parts?.world?.[1]?.shoal?.seed) ? ' · Seed ' + s.parts.world[1].shoal.seed : ''}</span></button>${choosing ? '' : `<div class="do"><button class="alt" data-do="copy" data-i="${i}">Keep a copy</button><button class="alt" data-do="gone" data-i="${i}">Let it go</button></div>`}</div>`
-            : `<button class="slot none" data-i="${i}"><div class="pic">${ico('begin')}</div><b>No line is down here</b><span>${choosing ? '' : 'Begin a new descent'}</span></button>`,
+            ? `<div><button class="slot ${i === best && !choosing ? 'at' : ''}" data-i="${i}"><div class="pic"${s.card && s.card.pic ? ` style="background-image:url(${s.card.pic})"` : ''}></div><b>${esc(this.where(s))}</b><span>${this.spent(s)}${s.card && s.card.deaths ? `, drowned ${this.times(s.card.deaths)}` : ''}</span><span>${this.when(s.at)}${Number.isInteger(s.parts?.world?.[1]?.shoal?.seed) ? ' · Seed ' + s.parts.world[1].shoal.seed : ''}</span></button>${choosing ? '' : `<div class="do"><button class="alt" data-do="copy" data-i="${i}">Keep a copy</button><button class="alt" data-do="gone" data-i="${i}">Delete</button></div>`}</div>`
+            : `<button class="slot none" data-i="${i}"><div class="pic">${ico('begin')}</div><b>Empty slot</b><span>${choosing ? '' : 'Begin a new descent'}</span></button>`,
         )
         .join('')}</div>${
         choosing
           ? ''
-          : `<div class="copies"><button data-do="open">${ico('open')}<b>Open a copy</b><span>Go on from a .hadal file, made here or on another device.</span></button>${Carry.can ? `<button data-do="whole">${ico('whole')}<b>Take the whole game with you</b><span>One file with the game and your descents inside it. Open it on any computer and press Continue.</span></button>` : ''}</div>`
+          : `<div class="copies"><button data-do="open">${ico('open')}<b>Open a copy</b><span>Continue from a .hadal save file.</span></button>${Carry.can ? `<button data-do="whole">${ico('whole')}<b>Save the whole game</b><span>Open this file in a browser to play offline with all your saved descents.</span></button>` : ''}</div>`
       }`;
       const field = S.main.querySelector('.seedbox input');
       if (field) {
@@ -189,10 +189,10 @@ Object.assign(UI, {
       if (d === 'copy') return this.handOut(() => Carry.file(i));
       if (d === 'gone')
         return this.sure(
-          'Let it go',
-          `${esc(this.where(s))}, ${this.spent(s).toLowerCase()}. It cannot be brought back unless you have a copy.`,
-          'Let it go',
-          'Keep it',
+          'Delete descent',
+          `${esc(this.where(s))}, ${this.spent(s).toLowerCase()}. You’ll need a copy to restore this save.`,
+          'Delete',
+          'Cancel',
           () => Save.forget(i),
         );
       const away = f => {
@@ -202,7 +202,7 @@ Object.assign(UI, {
       };
       if (placing)
         return s
-          ? this.sure('Take its place', `${esc(this.where(s))} will be gone for good.`, 'Replace it', 'Not that one', () =>
+          ? this.sure('Replace descent', `Opening this copy will overwrite your save at ${esc(this.where(s))}.`, 'Replace', 'Cancel', () =>
               away(() => this.goOn(i, why.body)),
             )
           : away(() => this.goOn(i, why.body));
@@ -214,10 +214,10 @@ Object.assign(UI, {
       if (choosing)
         return s
           ? this.sure(
-              'Pull it up',
-              `${esc(this.where(s))}, ${this.spent(s).toLowerCase()}. It will be gone for good.`,
-              'Begin a new descent',
-              'Not that one',
+              'Replace descent',
+              `${esc(this.where(s))}, ${this.spent(s).toLowerCase()}. Starting over will overwrite this save.`,
+              'Replace',
+              'Cancel',
               () => away(() => this.start(true, i, seed)),
             )
           : away(() => this.start(true, i, seed));
@@ -233,28 +233,28 @@ Object.assign(UI, {
   // hands a file over. Phones want the share sheet to follow straight from a tap, so if making the file took too long one more tap is asked for
   async handOut(make, big) {
     let f = null;
-    const wait = big ? Layer.card({ title: 'Packing', say: 'The whole game goes into one file. A moment.', acts: [], back: null }) : null;
+    const wait = big ? Layer.card({ title: 'Preparing file', say: 'Packing the game and your descents into one file…', acts: [], back: null }) : null;
     try {
       f = await make();
     } catch (e) {}
     if (wait) wait.close();
     if (!f)
-      return Layer.card({ title: 'That did not work', say: 'The file could not be made. Nothing was lost.', acts: [{ t: 'All right', main: 1 }] });
+      return Layer.card({ title: 'Copy failed', say: 'Couldn’t create the file. Your saves are unchanged.', acts: [{ t: 'OK', main: 1 }] });
     const told = r => {
-      if (r === 'saved') this.told('It is with your downloads', f.name);
-      if (r === 'shared') this.told('Sent', f.name);
+      if (r === 'saved') this.told('Download started', f.name);
+      if (r === 'shared') this.told('Shared', f.name);
       if (r === 'tap') ask();
     };
     const ask = () =>
       Layer.card({
         title: 'Ready',
         say: esc(f.name) + (big ? `, ${round(f.size / 1e6)} MB` : ''),
-        acts: [{ t: 'Send it', main: 1, f: async () => told(await Carry.give(f)) }, { t: 'Not now' }],
+        acts: [{ t: 'Save or share', main: 1, f: async () => told(await Carry.give(f)) }, { t: 'Not now' }],
       });
     const r = await Carry.give(f);
     told(r);
   },
-  told: (title, say) => Layer.card({ title, say: esc(say), acts: [{ t: 'Good', main: 1 }] }),
+  told: (title, say) => Layer.card({ title, say: esc(say), acts: [{ t: 'OK', main: 1 }] }),
   pickCopy() {
     const i = document.createElement('input');
     i.type = 'file'; // no filter: phones grey out endings they do not know
@@ -263,7 +263,7 @@ Object.assign(UI, {
   },
   async openCopy(f) {
     const r = await Carry.read(f);
-    if (!r.body) return Layer.card({ title: 'It will not open', say: Carry.WHY[r.why], acts: [{ t: 'All right', main: 1 }] });
+    if (!r.body) return Layer.card({ title: 'Cannot open copy', say: Carry.WHY[r.why], acts: [{ t: 'OK', main: 1 }] });
     if (G.mode === 'play') await Save.now('copy');
     const b = r.body,
       same = Save.slots.findIndex(s => s && s.run === b.run),
@@ -272,10 +272,10 @@ Object.assign(UI, {
       const s = Save.slots[same];
       if ((s.secs || 0) > (b.secs || 0) + 5)
         return this.sure(
-          'You have gone further',
-          `Here: ${esc(this.where(s))}, ${this.spent(s).toLowerCase()}. The copy: ${esc(this.where(b))}, ${this.spent(b).toLowerCase()}.`,
-          'Go back to the copy',
-          'Keep going from here',
+          'Replace local save',
+          `You’ve played longer on this device. Replace ${esc(this.where(s))} (${this.spent(s).toLowerCase()}) with ${esc(this.where(b))} (${this.spent(b).toLowerCase()})?`,
+          'Use copy',
+          'Keep local save',
           () => this.goOn(same, b),
         );
       return this.goOn(same, b);
@@ -300,17 +300,17 @@ Object.assign(UI, {
       phone = l =>
         `<svg viewBox="0 0 120 60" class="hands"><rect x="2" y="2" width="116" height="56" rx="8"/><circle cx="${l ? 24 : 96}" cy="38" r="12"/><circle cx="${l ? 24 : 96}" cy="38" r="5" class="f"/><circle cx="${l ? 92 : 28}" cy="26" r="7" class="g"/><circle cx="${l ? 104 : 16}" cy="42" r="6"/><circle cx="${l ? 84 : 36}" cy="44" r="6"/></svg>`;
     const S = this.screen({
-      title: 'Before you go',
+      title: 'Before you descend',
       cls: 'meet',
       leave: 'Not yet',
-      foot: `<button class="go">${LET('Go down')}</button>`,
+      foot: `<button class="go">${LET('Begin')}</button>`,
       focus: '.go',
       build: m => {
-        m.innerHTML = `<div class="ask"><h3>Sound</h3><div class="pick two"><button data-k="mute" data-v="0">${ico('ear')}<span>With sound<small>Best with something in your ears</small></span></button><button data-k="mute" data-v="1">${ico('hush')}<span>Quiet<small>Every word is written out</small></span></button></div></div>${
+        m.innerHTML = `<div class="ask"><h3>Sound</h3><div class="pick two"><button data-k="mute" data-v="0">${ico('ear')}<span>Sound on<small>Headphones recommended</small></span></button><button data-k="mute" data-v="1">${ico('hush')}<span>Sound off<small>Subtitles in Settings</small></span></button></div></div>${
           thumbs
-            ? `<div class="ask"><h3>Which thumb walks?</h3><div class="pick two"><button data-k="hand" data-v="right">${phone(1)}<span>The left<small>The right one strikes</small></span></button><button data-k="hand" data-v="left">${phone(0)}<span>The right<small>The left one strikes</small></span></button></div></div>`
-            : `<div class="ask"><h3>Your hands</h3>${this.hands()}</div>`
-        }<p class="small">All of this can be changed later, in Settings.</p>`;
+            ? `<div class="ask"><h3>Which thumb do you use to move?</h3><div class="pick two"><button data-k="hand" data-v="right">${phone(1)}<span>Left thumb<small>Attack with the right</small></span></button><button data-k="hand" data-v="left">${phone(0)}<span>Right thumb<small>Attack with the left</small></span></button></div></div>`
+            : `<div class="ask"><h3>Controls</h3>${this.hands()}</div>`
+        }<p class="small">You can change these options in Settings.</p>`;
         const mark = () => m.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-checked', String(Opt.get(b.dataset.k)) === b.dataset.v));
         m.addEventListener('click', e => {
           const b = e.target.closest('[data-k]');
@@ -337,8 +337,8 @@ Object.assign(UI, {
       left = Opt.get('hand') === 'left',
       rows = {
         touch: [
-          [null, 'Walk', `${left ? 'Right' : 'Left'} thumb. Hold it at the edge to run`],
-          [null, 'Look around', `${left ? 'Left' : 'Right'} thumb, anywhere on that side`],
+          [null, 'Walk', `Drag with your ${left ? 'right' : 'left'} thumb`],
+          [null, 'Look around', `Drag with your ${left ? 'left' : 'right'} thumb`],
         ],
         pad: [
           [null, 'Walk', 'Left stick'],
@@ -352,13 +352,13 @@ Object.assign(UI, {
         ],
       }[d].concat(
         [
-          ['atk', 'Strike. Three blows chain', P('RB'), 'Left click'],
-          ['heavy', 'Drop the anchor. Hold to charge', P('RT'), 'Right click'],
-          ['roll', 'Roll through a swing', P('B'), K('roll')],
-          ['flare', 'Raise the lantern as a blow lands', P('LB'), K('flare')],
-          ['cast', 'Throw the anchor, and haul', P('LT'), K('cast')],
-          ['heal', 'Drink the light to mend', P('X'), K('heal')],
-          ['lock', 'Watch one foe', 'R3', K('lock')],
+          ['atk', 'Chain up to three strikes', P('RB'), 'Left click'],
+          ['heavy', 'Charge a heavy strike', P('RT'), 'Right click'],
+          ['roll', 'Roll to dodge', P('B'), K('roll')],
+          ['flare', 'Raise the lantern just before impact', P('LB'), K('flare')],
+          ['cast', 'Cast the anchor', P('LT'), K('cast')],
+          ['heal', 'Drink light to heal', P('X'), K('heal')],
+          ['lock', 'Lock on to a foe', 'R3', K('lock')],
         ].map(([i, t, p, k]) => [i, t, d === 'pad' ? p : d === 'key' ? k : '']),
       );
     return `<ul class="moves">${rows.map(([i, t, h]) => `<li>${i ? `<span class="ico">${ico(i)}</span>` : `<span class="ico">${ico('hand')}</span>`}<b>${t}</b>${h ? `<span>${esc(h)}</span>` : ''}</li>`).join('')}</ul>`;
@@ -388,22 +388,22 @@ Object.assign(UI, {
       Snd.pause(false);
     };
     const S = this.screen({
-      title: 'Held breath',
+      title: 'Paused',
       say: esc(c.place || ''),
       cls: 'held',
       back: go,
-      foot: `<button class="go">${LET('Go on')}</button>`,
+      foot: `<button class="go">${LET('Resume')}</button>`,
       focus: '.go',
       build: m => {
         const list = [
           this.chart && ['The chart', () => this.chart()],
           this.book && ['The book', () => this.book()],
-          ['What the hands do', () => this.screen({ title: 'Your hands', build: q => (q.innerHTML = this.hands()) })],
+          ['Controls', () => this.screen({ title: 'Controls', build: q => (q.innerHTML = this.hands()) })],
           ['Settings', () => this.settings()],
           [
-            'Leave',
-            () => this.sure('Leave the line', 'Your place is kept. It will be here, exactly as it is.', 'Leave', 'Stay', leave),
-            'Your place is kept',
+            'Return to title',
+            () => this.sure('Return to title', 'Your progress will be saved. You may resume at your last beacon.', 'Save and leave', 'Cancel', leave),
+            'Save and leave',
           ],
         ].filter(Boolean);
         m.innerHTML = `${this.carried()}<nav class="hang">${list.map(([t, , s]) => `<button><span>${t}</span></button>`).join('')}</nav><p class="since"></p>`;
@@ -470,35 +470,36 @@ Object.assign(UI, {
       };
     const parts = [
       [
-        'How hard it is',
+        'Difficulty',
         F.pick([
           'ease',
-          'Blows that reach you',
-          'Nobody is keeping score. Change it whenever you like.',
+          'Damage taken',
+          'Reducing damage also makes your strikes stronger.',
           [
-            [0, 'As written', 'It means to drown you'],
-            [1, 'A lighter hand', 'A third less'],
-            [2, 'Come and see', 'For the walk and the story'],
+            [0, 'Standard', 'Full damage'],
+            [1, 'Gentle', '34% less'],
+            [2, 'Story', '58% less'],
           ],
         ]),
-        F.lamp(['help', 'The sea lets go a little', 'Each time you drown, the next try hurts slightly less.']),
-        F.lamp(['hints', 'Tell me what my hands do', 'Short prompts as you learn.']),
+        F.lamp(['help', 'Help after defeat', 'Take less damage if you keep drowning.']),
+        F.lamp(['hints', 'Control hints', 'Show brief prompts while you learn.']),
       ],
       [
         'Sound',
-        F.lamp(['mute', 'Quiet', 'No sound at all. Every word is written out.']),
+        F.lamp(['mute', 'Mute all sound', 'Turn on subtitles below to read speech during play.']),
         sl(['music', 'Music', '', 0, 1, 0.05]),
-        sl(['effects', 'Everything else', 'Blows, water, footsteps.', 0, 1, 0.05]),
+        sl(['effects', 'Sound effects', 'Blows, water, footsteps.', 0, 1, 0.05]),
         sl(['voices', 'Voices', '', 0, 1, 0.05]),
-        navigator.audioSession ? F.lamp(['loud', 'Even when the phone is on silent']) : '',
+        navigator.audioSession ? F.lamp(['loud', 'Play sound in silent mode']) : '',
       ],
       [
         'Words',
-        F.lamp(['subs', 'Show what is said']),
-        sl(['subSize', 'Size of what is said', '', 0.8, 1.6, 0.1, size]),
-        sl(['subBack', 'Shade behind it', '', 0, 1, 0.1]),
-        '<div class="trial"><div class="sub"><p><span class="on">There you are. I’ve got your weight.</span></p></div></div>',
-        sl(['text', 'Size of everything else', '', 0.85, 1.35, 0.05, size]),
+        F.lamp(['subs', 'Subtitles during play', 'Conversations and written clues always stay visible.']),
+        sl(['subSize', 'Dialogue size', '', 0.8, 1.6, 0.1, size]),
+        sl(['subBack', 'Subtitle background', '', 0, 1, 0.1]),
+        '<div class="trial"><div class="sub"><p><b>Isaude</b> There you are. I’ve got your weight.</p></div></div>',
+        F.lamp(['autoTalk', 'Advance dialogue automatically', 'Pause for choices. Turn off to read at your own pace.']),
+        sl(['text', 'Menu and prompt size', '', 0.85, 1.35, 0.05, size]),
       ],
       [
         'Picture',
@@ -516,41 +517,41 @@ Object.assign(UI, {
         '<div class="relight" hidden></div>',
         F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
-        sl(['shake', 'Shaking', 'How far the view is thrown by a blow.', 0, 1, 0.1]),
+        sl(['shake', 'Camera shake', '', 0, 1, 0.1]),
         F.pick([
           'flash',
-          'Flashes',
+          'Light flashes',
           '',
           [
-            [1, 'As they are'],
+            [1, 'Full'],
             [0.4, 'Softer'],
             [0, 'None'],
           ],
         ]),
         F.pick([
           'wounds',
-          'Wounds',
-          'What a blow leaves behind.',
+          'Wound detail',
+          '',
           [
-            [2, 'All of it'],
-            [1, 'Less'],
+            [2, 'Full'],
+            [1, 'Reduced'],
             [0, 'None'],
           ],
         ]),
       ],
       [
-        'Hands',
-        sl(['cam', 'How fast you look around', '', 0.3, 2.2, 0.1]),
-        F.lamp(['invertY', 'Up is down', 'Looking up and down, turned about.']),
-        F.lamp(['invertX', 'Left is right', 'Looking left and right, turned about.']),
-        F.lamp(['follow', 'The view turns with you', 'It swings round slowly as you walk.']),
+        'Controls',
+        sl(['cam', 'Camera sensitivity', '', 0.3, 2.2, 0.1]),
+        F.lamp(['invertY', 'Invert vertical look', '']),
+        F.lamp(['invertX', 'Invert horizontal look', '']),
+        F.lamp(['follow', 'Follow movement', 'Turn the camera as you walk.']),
         F.pick([
           'charge',
-          'Charging the anchor',
+          'Charge heavy strikes',
           '',
           [
-            ['hold', 'Hold, then let go'],
-            ['tap', 'Tap once, tap again'],
+            ['hold', 'Hold and release'],
+            ['tap', 'Tap to charge, tap to release'],
           ],
         ]),
         F.pick([
@@ -558,28 +559,28 @@ Object.assign(UI, {
           'Running',
           '',
           [
-            ['hold', thumb ? 'Hold at the edge' : 'While held'],
-            ['tap', thumb ? 'Flick to the edge twice' : 'Press once, press again'],
+            ['hold', thumb ? 'Hold at the edge' : 'Hold to run'],
+            ['tap', thumb ? 'Flick to the edge twice' : 'Press to toggle'],
           ],
         ]),
         thumb
           ? F.pick([
               'hand',
-              'Which thumb walks',
+              'Move with',
               '',
               [
-                ['right', 'The left'],
-                ['left', 'The right'],
+                ['right', 'Left thumb'],
+                ['left', 'Right thumb'],
               ],
             ]) +
-            sl(['btn', 'Size of the buttons', '', 0.8, 1.3, 0.05]) +
-            sl(['btnSee', 'How plainly they show', '', 0.25, 1, 0.05]) +
-            F.lamp(['aim', 'Watch the nearest foe by yourself'])
+            sl(['btn', 'Button size', '', 0.8, 1.3, 0.05]) +
+            sl(['btnSee', 'Button opacity', '', 0.25, 1, 0.05]) +
+            F.lamp(['aim', 'Auto lock-on', 'Lock on to a nearby foe in combat.'])
           : '',
-        F.lamp(['buzz', 'Blows you can feel', 'Where the device can shake.']),
+        F.lamp(['buzz', 'Vibration', 'On supported phones and controllers.']),
         thumb
           ? ''
-          : `<div class="row long"><span>Keys<small>Press one, then the key you want instead.</small></span><div class="keyset"></div></div>`,
+          : `<div class="row long"><span>Keys<small>Choose an action, then press its new key.</small></span><div class="keyset"></div></div>`,
       ],
     ];
     this.screen({
@@ -677,7 +678,7 @@ Object.assign(UI, {
     // the web app may offer a place on the Home Screen
     const home = window.Shell && Shell.home;
     if (!U && !v && !home) return box.remove();
-    box.innerHTML = `<h3>${LET('This game')}</h3>${home ? `<div class="row"><span>Keep it close<small>With an icon of its own, and the whole screen to itself.</small></span><button class="alt home">${esc(home.t)}</button></div>` : ''}<div class="row"><span>Hadal${v ? `<small>Version ${esc(v)}</small>` : ''}</span>${U && U.check ? '<button class="alt">Check for updates</button>' : ''}</div>${
+    box.innerHTML = `<h3>${LET('This game')}</h3>${home ? `<div class="row"><span>Home Screen<small>Launch Hadal in full screen from its own icon.</small></span><button class="alt home">${esc(home.t)}</button></div>` : ''}<div class="row"><span>Hadal${v ? `<small>Version ${esc(v)}</small>` : ''}</span>${U && U.check ? '<button class="alt">Check for updates</button>' : ''}</div>${
       U && U.past && U.past.length
         ? `<details class="past"><summary>What is new</summary>${U.past.map(p => `<h4>${esc(p.version)}${p.date ? `, ${esc(p.date)}` : ''}</h4><ul class="memo">${p.memo.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}</details>`
         : ''
@@ -699,9 +700,9 @@ Object.assign(UI, {
         if (s)
           s.textContent =
             {
-              none: `Version ${v}. There is nothing newer.`,
-              offline: `Version ${v}. No connection just now.`,
-              found: 'There is a new version. It is waiting on the title.',
+              none: `Version ${v}. You’re up to date.`,
+              offline: `Version ${v}. Couldn’t connect.`,
+              found: 'A new version is available on the title screen.',
               cannot: `Version ${v}. This copy cannot update itself.`,
             }[r] || `Version ${v}`;
       });
@@ -718,9 +719,9 @@ Object.assign(UI, {
     } catch (e) {}
     const S = this.screen({
       title: 'The line comes home',
-      say: `Two weights on the line. A bell rings once under the water. You found ${G.did.sounded || 0} rooms in ${m ? m + (m === 1 ? ' minute ' : ' minutes ') : ''}${s} seconds${o.deaths ? `, and the sea kept you ${this.times(o.deaths)}` : ' without drowning'}. Your chart and lights remain.`,
+      say: `The bell falls silent. Someone at the other end of the line is still holding on. You charted ${G.did.sounded || 0} rooms in ${m} min ${s} sec${o.deaths ? ` and drowned ${this.times(o.deaths)}` : ' without drowning'}. Your beacons are still burning.`,
       cls: 'fin',
-      leave: 'To the title',
+      leave: 'Return to title',
       foot: `<button class="go" id="again">${LET('Keep exploring')}</button>`,
       focus: '#again',
       back: () => {

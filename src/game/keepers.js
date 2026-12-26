@@ -36,12 +36,13 @@ class SaintEbb extends Foe {
     this.set('walk', 2.1);
     G.bossBegin(this);
     Bus.emit('ebb', { foe: this, at: 'down' });
-    UI.note({ title: 'The weight of the lines', text: 'Cast your anchor into the saint to break his chains.', secs: 6 });
+    UI.note({ title: 'Break the chains', text: 'Cast your anchor at Saint Ebb.', secs: 6,
+      valid: () => G.bossF === this && !this.phase2 && !this.dead && !G.player.dead });
   }
   onHook() {
     if (this.dead) return 'slip';
     this.begin();
-    if (!this.phase2 && !this.cool) {
+    if (!this.phase2 && !this.cool && this.cuts < this.lines.length) {
       const p = this.rig.P[this.lines[this.cuts++].b];
       this.cool = 1;
       FX.embers(p, 28, 2.3);
@@ -238,7 +239,8 @@ class Twolight extends Chorister {
     if (G.bossF) return;
     G.bossBegin(this);
     this.sister()?.rouse();
-    UI.note({ title: 'Two sisters, one light', text: 'Strike the one who bears the lamp. Roll clear as it passes.', secs: 7 });
+    UI.note({ title: 'Strike the sister with the lamp', text: 'Dodge the light as it crosses.', secs: 7,
+      valid: () => !this.dead && !this.gone && this.sister() && !G.player.dead });
   }
   fight(dt) {
     if (G.bossF === this) this.role = 'press';
@@ -259,7 +261,7 @@ class Twolight extends Chorister {
     const other = this.sister();
     this.watch += dt;
     if (other && !this.passing && this.watch >= 5.4) {
-      Story.bark('sisters', 'pass', { foe: this });
+      Story.bark('sisters', 'pass', { foe: this, from: this.name.toLowerCase() });
       this.passing = true;
       FX.embers(this.rig.P[9], 14, 1.35);
     }

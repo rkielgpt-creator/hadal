@@ -157,12 +157,12 @@ const Plates = {
 
 Object.assign(UI, {
   SECTIONS: [
-    ['people', 'People', 'talk', 'Nobody yet. He asks before he writes a name.'],
-    ['keepers', 'Keepers', 'bell', 'Those who were keeping something. None of them has been laid down.'],
-    ['creatures', 'Creatures', 'lock', 'Nothing yet that would hold still.'],
-    ['places', 'Places', 'chart', 'White paper.'],
-    ['last', 'Last pages', 'last', 'Fourteen went before. You have not found where any of them stopped.'],
-    ['found', 'Things read', 'book', 'Nobody has left you a note.'],
+    ['people', 'People', 'talk', 'Wick keeps a page for each person you meet.'],
+    ['keepers', 'Keepers', 'bell', 'Defeat a keeper to read Wick’s account of them.'],
+    ['creatures', 'Creatures', 'lock', 'Wick adds a sketch or a note when you encounter a creature.'],
+    ['places', 'Places', 'chart', 'Each new region gets a page of its own.'],
+    ['last', 'Last pages', 'last', 'Fourteen went before you. Each fallen Hollow leaves a page from a sounding book.'],
+    ['found', 'Finds', 'book', 'Signs, letters and other clues appear here as you read them.'],
   ],
   // region -> whose portrait goes on its chart
   KEEPER: {
@@ -226,7 +226,7 @@ Object.assign(UI, {
         L.length
           ? `<ul class="${k}">${L.map((q, i) => `<li><button data-i="${i}" class="${read[k + q.id] === q.text.length ? '' : 'new'}"><span>${esc(q.name || q.title || '')}</span></button></li>`).join('')}</ul>`
           : `<p class="none">${none}</p>`
-      }${k === 'last' && L.length < 14 ? `<p class="none">${L.length ? `${L.length} of fourteen.` : ''}</p>` : ''}`;
+      }${k === 'last' && L.length < 14 ? `<p class="none">${L.length ? `${L.length} of 14` : ''}</p>` : ''}`;
       e.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.s === k));
       this.bookAt = k;
     };
@@ -244,7 +244,7 @@ Object.assign(UI, {
           .map(t => `<p>${esc(t)}</p>`)
           .join('');
       page.className = `leaf page ${k}`;
-      page.innerHTML = `<div class="turned ${dir < 0 ? 'left' : ''} ${plate ? 'pic' : ''}"><h3>${LET((q.name || '').replace(/’/g, "'"))}</h3>${plate ? `<figure><div class="plate"></div><figcaption>${k === 'places' ? 'As it was when it stood still.' : 'As it stood when the light first fell on it.'}</figcaption></figure>` : ''}<div class="hand ${slip ? 'slip' : ''}">${k === 'found' && q.kind ? `<small>${esc(this.whereIs(q.where))}</small>` : ''}${paras}</div></div><div class="turns"><button class="prev" ${i ? '' : 'disabled'} aria-label="The page before">${ico('back')}</button><span>${i + 1} of ${L.length}</span><button class="nxt" ${i < L.length - 1 ? '' : 'disabled'} aria-label="The next page">${ico('back')}</button></div>`;
+      page.innerHTML = `<div class="turned ${dir < 0 ? 'left' : ''} ${plate ? 'pic' : ''}"><h3>${LET((q.name || '').replace(/’/g, "'"))}</h3>${plate ? `<figure><div class="plate"></div><figcaption>${k === 'places' ? 'A moment of still water.' : 'Drawn by lantern light.'}</figcaption></figure>` : ''}<div class="hand ${slip ? 'slip' : ''}">${k === 'found' && q.kind ? `<small>${esc(this.whereIs(q.where))}</small>` : ''}${paras}</div></div><div class="turns"><button class="prev" ${i ? '' : 'disabled'} aria-label="Previous page">${ico('back')}</button><span>${i + 1} of ${L.length}</span><button class="nxt" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Next page">${ico('back')}</button></div>`;
       page.scrollTop = 0;
       if (plate) paper(page.querySelector('.plate'), pid);
       list.querySelectorAll('button').forEach((b, n) => {

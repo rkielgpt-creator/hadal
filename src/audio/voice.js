@@ -41,7 +41,13 @@ const Voice = {
     return (this.opening =
       this.opening ||
       this.bytes('index.json')
-        .then(b => (this.ix = JSON.parse(new TextDecoder().decode(b))))
+        .then(b => {
+          const index = JSON.parse(new TextDecoder().decode(b));
+          // The original Shoal recording now plays at the Sounding Stair.
+          const lines = index.lines;
+          if (lines['isa.shoal.signals']) lines['isa.stair.signals'] ||= lines['isa.shoal.signals'];
+          return (this.ix = index);
+        })
         .catch(() => null));
   },
   async load(name) {

@@ -1,14 +1,24 @@
 {
  "name": "Hadal",
- "version": "0.6",
+ "version": "0.7",
  "date": "26 December 2026",
  "memo": [],
- "build": 6,
- "hash": "3483cb1d46",
+ "build": 7,
+ "hash": "151e32c407",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.6",
+   "date": "26 December 2026",
+   "memo": [
+    "Cloth, creatures and lantern light take less work to animate. Scenes keep their fine detail, including reflections in the water.",
+    "The camera and your blade find nearby obstacles faster in crowded places.",
+    "Rich now loads its full lighting and shadows on phones. If you change Detail, reopen Hadal when prompted.",
+    "Turn on Show frame rate under Picture to see how smoothly a descent runs on your device."
+   ]
+  },
   {
    "version": "0.5",
    "date": "26 December 2026",
@@ -63,18 +73,18 @@
    ]
   }
  ],
- "size": 29543671,
- "wire": 23788711,
- "list": "337780989213d8601e532c6f7e8b7d008a9a27c6eeb39d7168fdedf0ede46597",
+ "size": 29563003,
+ "wire": 23796902,
+ "list": "41e8084471c732602c89dfa0c5b9509544ded330a77a98fe637ad1ecb1dad005",
  "whole": [
-  33055321,
-  "443bddb9c5766b86ee312efe03c80043ce2626bc71c0e9c8468c5dd47dc7e4f6",
-  23153943
+  33074067,
+  "84c37dfe707255c6bf1a6e3a5d4565bfb878f514923d69b279eaf5cc435012be",
+  23161918
  ],
  "details": [
-  "Cloth, creatures and lantern light take less work to animate. Scenes keep their fine detail, including reflections in the water.",
-  "The camera and your blade find nearby obstacles faster in crowded places.",
-  "Rich now loads its full lighting and shadows on phones. If you change Detail, reopen Hadal when prompted.",
-  "Turn on Show frame rate under Picture to see how smoothly a descent runs on your device."
+  "Isaude gives directions that follow your route. Wick, Corrow and the keepers have new dialogue, and the log and inscriptions are easier to follow.",
+  "Conversations wait for you to continue. In Settings under Words you can turn on automatic dialogue and adjust dialogue size separately from menus.",
+  "Subtitles share one space with notices, away from the touch controls. Long replies and pages scroll.",
+  "A clue at each fork describes the room ahead. On a phone, face a path to read its clue or open the list to compare all the paths."
  ]
 }

@@ -299,7 +299,9 @@ const Input = {
   read(dt, camYaw) {
     const K = this.keys,
       C = Opt.code,
-      p = this.pad(); // first: it may open a layer
+      // Layer.poll owns the pad while reading. Processing that same A press
+      // here would advance twice, sometimes choosing the first reply.
+      p = Layer.top ? null : this.pad(); // a press may itself open a layer
     if (Layer.top) {
       // somebody is talking, or something is being read: the hero stands still
       this.q.length = 0;

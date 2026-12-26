@@ -114,8 +114,8 @@ Object.assign(UI, {
   },
   // ───── raising: four measures, each a line with a knot for every level
   TELL: {
-    breath: ['Life', q => q.life, 'How long you last'],
-    line: ['Staying power', q => q.breaths, 'How much before you must rest'],
+    breath: ['Life', q => q.life, 'Maximum health'],
+    line: ['Staying power', q => q.breaths, 'Stamina for attacks and rolls'],
     weight: ['Force of a blow', q => q.force, 'How hard the anchor falls'],
     wick: ['Reach of the light', q => q.light, 'How far the lantern reaches'],
   },
@@ -123,7 +123,7 @@ Object.assign(UI, {
     let at = this.lastRaise || 'breath';
     const S = this.screen({
       title: 'Raise',
-      say: 'Nacre is what a thing puts round a hurt. It can be put to use.',
+      say: 'Spend nacre to improve a skill. Choose one to preview the change.',
       cls: 'by raise',
       foot: `<button class="go"></button>`,
       focus: '.meas.at',
@@ -180,7 +180,7 @@ Object.assign(UI, {
     let slot = max(0, Growth.worn.indexOf(null));
     const S = this.screen({
       title: 'Sinkers',
-      say: 'Three may be tied to the line. Each one bends a rule.',
+      say: 'Tie up to three sinkers to your line. Choose one again to remove it.',
       cls: 'by tie',
       focus: '.lead.at',
     });
@@ -244,7 +244,7 @@ Object.assign(UI, {
     for (const id in G.lit) if (id !== b.id) (by[G.lit[id].region] = by[G.lit[id].region] || []).push([id, G.lit[id]]);
     const S = this.screen({
       title: 'Another light',
-      say: 'It goes out here and comes on there. You will be somewhere in between.',
+      say: 'Travel to a beacon you’ve lit.',
       cls: 'by',
       build: m => {
         m.innerHTML = Object.keys(by)
@@ -283,8 +283,8 @@ Object.assign(UI, {
     const B = this.stock();
     return (this.trading = new Promise(done => {
       const S = this.screen({
-        title: 'What he has',
-        say: 'It smells of tar and, faintly, of toast.',
+        title: 'Corrow’s basket',
+        say: 'Buy with nacre. Sell an unequipped sinker for 60.',
         cls: 'by basket',
         leave: 'Send it up',
         foot: '<span class="nc mine"></span>',
@@ -295,7 +295,10 @@ Object.assign(UI, {
           done();
         },
       });
-      const bark = () => typeof Story !== 'undefined' && Story.moment && Story.moment('trade', { pri: 9 });
+      const bark = () => {
+        const remark = Story.moment('trade');
+        if (remark && Opt.get('subs')) S.el.querySelector('header p').textContent = remark;
+      };
       const draw = () => {
         const mine = Growth.own.filter(id => Sinkers.defs[id] && !Growth.worn.includes(id) && !Sinkers.defs[id].bound);
         S.main.innerHTML =
@@ -308,7 +311,7 @@ Object.assign(UI, {
             })
             .join('')}</div>` +
           (mine.length
-            ? `<h4 class="reg">What you do not want</h4><div class="lights">${mine.map(id => `<button data-sell="${id}">${relic(id)}<span>${esc(Sinkers.defs[id].name)}</span><strong class="nc">60</strong></button>`).join('')}</div>`
+            ? `<h4 class="reg">Sell a sinker</h4><div class="lights">${mine.map(id => `<button data-sell="${id}">${relic(id)}<span>${esc(Sinkers.defs[id].name)}</span><strong class="nc">60</strong></button>`).join('')}</div>`
             : '');
         this.purse();
       };
@@ -320,7 +323,7 @@ Object.assign(UI, {
           s = Sinkers.defs[id];
         this.tick();
         if (b.dataset.sell)
-          return this.sure('Send it up', `${esc(s.name)}, for 60 nacre. He will not ask what it was.`, 'Send it up', 'Keep it', () => {
+          return this.sure('Send it up', `${esc(s.name)}, for 60 nacre.`, 'Send it up', 'Keep it', () => {
             Growth.own = Growth.own.filter(q => q !== id);
             Growth.nacre += 60;
             Snd.play('trade', {});

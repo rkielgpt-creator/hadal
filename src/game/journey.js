@@ -12,7 +12,8 @@ Object.assign(G, {
     const ok = await this.travel(this.START, { node: landing.id, land: true, quiet: true });
     if (ok) {
       UI.place('Beyond the Jaw', 'The pilgrim road');
-      this.after(3.7, () => UI.note({ title: 'Follow the lamps to the Stair', text: 'To return, rest at a beacon and choose Another light.', secs: 7 }));
+      this.after(3.7, () => UI.note({ title: 'Follow the lamps to the Stair', text: 'To return, rest at a beacon and choose Another light.', secs: 7,
+        valid: () => G.region === G.START && Shoal.beyond && !Story.F['been.stair'] }));
     }
     return ok;
   },
@@ -84,7 +85,7 @@ Object.assign(G, {
         const k = smooth(0, 6.5, t);
         return { p: [p[0] - sin(a - 0.6 * k) * (4 + 6 * k), p[1] + 2 + k * 9, p[2] - cos(a - 0.6 * k) * (4 + 6 * k)], l: vadd(p, [0, 1.4, 0]), f: 0.87 };
       },
-      beats: [[0.6, () => UI.say('Two pulls on the line.', 2.5)], [3.4, () => UI.say('From far above, two in answer.', 2.6)]],
+      beats: [[0.6, () => UI.say('You tug the line twice.', 2.5)], [3.4, () => UI.say('Two gentle tugs come back.', 2.6)]],
       skip: () => {},
       end: () => this.finish(),
     });
@@ -93,15 +94,16 @@ Object.assign(G, {
 
 Bus.on('kindle', ({ beacon }) => {
   if (beacon.id === 'shoal.first' && !G.slain.ondrel)
-    UI.note({ title: 'A current runs beneath the road', text: 'Walk on for the first lessons. Rest here to explore beyond the Shoal now.', secs: 9 });
+    UI.note({ title: 'Your first beacon', text: 'Walk on to learn combat, or rest here and choose Follow the current to explore.', secs: 8,
+      valid: () => !Shoal.beyond && G.player.pos[2] < 14 });
 });
 Bus.on('room', ({ node: n }) => {
   if (n.tpl !== 'shoal.stair') return;
-  let text = 'The left arch leads to the Parish, the middle to the Long Kelp. Carry a weight home from each.';
+  let text = 'Left leads to the Parish. Straight ahead lies the Long Kelp. Find a weight in each.';
   if (G.bothWeights()) text = 'Bring both weights to the right arch and ring for home.';
   else if (G.did.parish) text = 'One more weight. Follow the middle arch into the Long Kelp.';
   else if (G.did.kelp) text = 'One more weight. Follow the left arch into the Parish.';
-  UI.note({ title: 'The Sounding Stair', text, secs: 10 });
+  UI.note({ title: 'The Sounding Stair', text, secs: 9, valid: () => World.node === n });
 });
 // Two keepers carry the sounding weights. The last blow marks the floor as
 // well as the save, so rebuilding the room restores its open passage.
@@ -116,5 +118,7 @@ Bus.on('boss', ({ foe, phase }) => {
     UI.victory(G.region === 'parish' ? 'The chains are still' : 'One lamp for two');
     Snd.music('explore');
   });
-  G.after(6.5, () => UI.note({ title: 'The way home', text: 'Follow the new flame at the far edge of the water back to the Stair.', secs: 9 }));
+  const region = G.region;
+  G.after(6.5, () => UI.note({ title: 'The way home', text: 'Use the new light across the water to return to the Stair.', secs: 9,
+    valid: () => G.region === region && !G.player.dead }));
 }, -1);
