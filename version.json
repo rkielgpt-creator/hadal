@@ -1,20 +1,31 @@
 {
  "name": "Hadal",
- "version": "0.2",
- "date": "24 December 2026",
+ "version": "0.3",
+ "date": "25 December 2026",
  "memo": [
-  "The game now tells you when there is something new, says what it is, and installs it here if you say yes. Everything you have lit is kept.",
-  "Your descent saves itself, in three places you can choose from, and can be kept as a file.",
-  "The hero moves with more weight, has many new blows, and can throw the anchor on its chain and haul.",
-  "Ondrel lands like something enormous. Creatures stagger, fall and die according to the blow.",
-  "The cape is whole at the shoulders and torn at the hem, as it always should have been."
+  "Rest at the first beacon and choose Follow the current to explore now, or fight through the original Shoal and walk beyond Ondrel.",
+  "Choose a bearing at forks. Search side roads, shortcuts and tide pools on the way to the Sounding Stair.",
+  "Cross to the Drowned Parish and the Long Kelp. Take the sounding weights from Saint Ebb and the keepers of Twolight.",
+  "Your chart grows as you explore. Return to a lit beacon or enter a seed in Descents to try the same starting sea again.",
+  "The game checks for updates when it opens or reconnects. You can keep playing while an accepted download finishes."
  ],
- "build": 2,
- "hash": "46dcf82d4c",
+ "build": 3,
+ "hash": "d670486359",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.2",
+   "date": "24 December 2026",
+   "memo": [
+    "The game now tells you when there is something new, says what it is, and installs it here if you say yes. Everything you have lit is kept.",
+    "Your descent saves itself, in three places you can choose from, and can be kept as a file.",
+    "The hero moves with more weight, has many new blows, and can throw the anchor on its chain and haul.",
+    "Ondrel lands like something enormous. Creatures stagger, fall and die according to the blow.",
+    "The cape is whole at the shoulders and torn at the hem, as it always should have been."
+   ]
+  },
   {
    "version": "0.1",
    "date": "24 December 2026",
@@ -24,12 +35,12 @@
    ]
   }
  ],
- "size": 15194266,
- "wire": 11359756,
- "list": "e8f288cea77c4ef5b7bc9c91e3923cb3a31e64e437a1da92c10e5112881565c0",
+ "size": 29440809,
+ "wire": 23749911,
+ "list": "e6195c765924aeea96219d1b87aca44b4ae99e303169537b70bcb37cffb09cd2",
  "whole": [
-  16098125,
-  "7bab1d73b96d92bfe79d27efa613dd8f682953f25a21e7310da9ab3d8ac96f9d",
-  11352166
+  32955282,
+  "0c81932394bcb809c225653ef7f156a755ead6d575f4beb52430b8f3571fcd0f",
+  23119200
  ]
 }

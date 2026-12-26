@@ -1,0 +1,147 @@
+// ───────────────────────── what lives on decided ground: put in when the ground stands, taken away with it ─────────────────────────
+// A room only writes down wishes (foes, beacons, lamps, things to pick up or read, triggers). Here they reach the director.
+const Life = {
+  on: new Map(), // node id → what was put in, each with a way to take it out again
+  settle(n) {
+    if (this.on.has(n.id) || !n.foes) return;
+    const id = World.region + '.' + n.id,
+      out = [];
+    this.on.set(n.id, out);
+    // The authored point may be occupied by a prop, or beyond an irregular
+    // shoreline. Test the actual generated collision field before placing life.
+    const avoid = World.live.get(n.id).r.solids.slice();
+    const clear = (p, margin, yaw = 0) => {
+      for (let k = 0; k <= 180; ++k) {
+        const a = yaw + k * 2.399963, d = 0.58 * sqrt(k),
+          x = p[0] + sin(a) * d, z = p[2] + cos(a) * d;
+        if (World.walk(x, z) > -margin || avoid.some(s => hypot(s[0] - x, s[1] - z) < s[2] + margin)) continue;
+        return [x, World.height(x, z), z];
+      }
+      return p;
+    };
+    n.beacons.forEach((q, i) => {
+      const key = id + '.b' + i, saved = G.lit[key];
+      const p = saved?.p || clear(q.p, 1.1);
+      avoid.push([p[0], p[2], 1.1]);
+      // Facing along the road with a beacon directly behind the player
+      // puts its cage between the lens and the hero. Land on the clearer
+      // shoulder, with enough room for the camera and the first roll.
+      const road = n.doors.find(o => o.main);
+      const yaw = road ? atan2(road.x - p[0], road.z - p[2]) : q.yaw;
+      const shoulder = side => {
+        const start = vadd(p, vmul(dirY(yaw + side * PI / 2), 2.85));
+        const at = clear(start, 0.55, yaw);
+        let score = -dist2(start, at);
+        for (let i = -4; i <= 3; i++) {
+          const v = vadd(at, vmul(dirY(yaw), i));
+          if (World.walk(v[0], v[2]) > -0.55 || avoid.some(s => hypot(s[0] - v[0], s[1] - v[2]) < s[2] + 0.45)) score -= 4;
+        }
+        return { at, score };
+      };
+      const left = shoulder(1), right = shoulder(-1);
+      const at = saved?.at || { p: (left.score >= right.score ? left : right).at, yaw };
+      const b = G.addBeacon({ id: key, name: this.name(n), p, yaw: q.yaw, node: n.id, at });
+      out.push(() => G.removeBeacon(b));
+    });
+    n.foes.forEach((q, i) => {
+      if (!Bestiary.defs[q.id]) return;
+      const p = clear(q.p, q.o.keeper ? 1.2 : 0.65);
+      avoid.push([p[0], p[2], 0.65]);
+      const s = G.spawnFoe(q.id, { ...q.o, x: p[0], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
+      out.push(() => G.removeFoe(s));
+    });
+    for (const q of n.curtains) {
+      const c = G.addCurtain({ ...q, node: n.id });
+      out.push(c.remove);
+    }
+    for (const t of n.triggers) if (t.fn.startsWith('to_')) G.passage(n, t, out);
+    for (const q of n.lights) {
+      const l = G.addLamp({ p: q.p, c: q.c, r: q.r });
+      out.push(() => l.remove());
+    }
+    n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
+    n.signs.forEach((q, i) => {
+      const o = G.offer({ p: q.p, r: 1.9, text: 'Read', run: () => Bus.emit('read', { text: q.text, node: n, i, p: q.p }) });
+      out.push(() => o.remove());
+    });
+    n.npcs.forEach(q => Bus.emit('npc', { id: q.id, p: q.p, yaw: q.yaw, node: n, out }));
+    n.hooks.forEach(q => {
+      if (typeof Hooks === 'undefined') return;
+      const h = Hooks.add({ p: q.p, r: q.r, kind: q.kind, on: () => World.hook(n, q.on) });
+      out.push(() => h.remove());
+    });
+  },
+  // something to pick up: a small light over it until it is taken
+  lay(n, q, k, out) {
+    if (n.flags[k]) return;
+    const t = { p: [q.p[0], q.p[1] + 0.35, q.p[2]], s: 0.09, cold: 0, still: 1, col: [1.5, 1.2, 0.7] },
+      o = G.offer({
+        p: q.p,
+        r: 1.7,
+        text: 'Take it up',
+        run: () => {
+          if (n.flags[k]) return;
+          n.flags[k] = 1;
+          gone();
+          FX.embers(t.p, 16, 1.4);
+          if (q.id === 'nacre') Growth.earn(q.amount || 30);
+          if (q.id === 'flask') {
+            if (G.player.flask < G.player.maxFlask) {
+              G.player.flask++;
+              UI.note({ title: 'One more drink of light' });
+            } else Growth.earn(35);
+          }
+          Bus.emit('pickup', { item: q.id === 'sinker' ? '*' : q.id, amount: q.amount, node: n, p: q.p });
+        },
+      }),
+      gone = () => {
+        o.remove();
+        FX.flames = FX.flames.filter(f => f !== t);
+      };
+    FX.flames.push(t);
+    out.push(gone);
+  },
+  clear(n) {
+    const l = this.on.get(n.id);
+    if (!l) return;
+    this.on.delete(n.id);
+    for (const f of l)
+      try {
+        f();
+      } catch (e) {
+        console.error('clearing ' + n.id, e.stack || e);
+      }
+  },
+  name(n) {
+    const d = Rooms.defs[n.tpl];
+    return (d && d.name) || (Regions.defs[World.region] || {}).name || '';
+  },
+  // the director has swept the stage (a new descent, a death): put everything back that stands on ground that is still up
+  again() {
+    for (const L of World.live.values()) this.clear(L.n);
+    for (const L of World.live.values()) this.settle(L.n);
+  },
+  // things that happen when the player steps on a certain spot, once
+  step(p) {
+    const n = World.node;
+    if (!n || !n.triggers) return;
+    n.triggers.forEach((t, i) => {
+      if (t.fn.startsWith('to_') || n.flags['t' + i] || hypot(t.p[0] - p[0], t.p[2] - p[2]) > t.r) return;
+      n.flags['t' + i] = 1;
+      World.hook(n, t.fn, t);
+    });
+    const d = Rooms.defs[n.tpl];
+    if (d && d.onTick) World.hook(n, 'onTick', G.tock.dt);
+  },
+};
+Bus.on('ground', e => Life.settle(e.node));
+Bus.on('unground', e => Life.clear(e.node));
+Bus.on('region', () => {
+  // clean() and resume() clear the stage without moving the ground
+  if (
+    World.live.size &&
+    ![...World.live.values()].every(L => Life.on.has(L.n.id) && (!L.n.beacons || !L.n.beacons.length || G.beacons.some(b => b.node === L.n.id)))
+  )
+    Life.again();
+});
+Bus.on('frame', () => Life.step(G.player.pos));

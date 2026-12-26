@@ -1,0 +1,9 @@
+/build/
+/site/
+/dist/
+/single/
+/src/manifest.json
+/platform/ios/www/
+**/xcuserdata/
+__pycache__/
+.DS_Store

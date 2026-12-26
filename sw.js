@@ -11,9 +11,27 @@ const read = async () => {
 };
 const keep = async s =>
   (await caches.open('hadal-state')).put(STATE, new Response(JSON.stringify(s), { headers: { 'content-type': 'application/json' } }));
+const change = f => self.navigator.locks ? self.navigator.locks.request('hadal:' + ROOT, f) : f();
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('message', e => {
+  if (!e.data?.retire || !e.source?.url?.startsWith(ROOT)) return;
+  e.waitUntil(change(async () => {
+    const s = await read();
+    if (!s?.sure || s.now?.hash !== e.data.retire) return;
+    // Keep assets available to other tabs, including suspended games. We
+    // get another chance to clean up on the next successful launch.
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (windows.some(c => c.id !== e.source.id && c.url.startsWith(ROOT))) return;
+    for (const name of await caches.keys()) {
+      if (!/^hadal-[0-9a-f]{10}$/.test(name) || name === 'hadal-' + s.now.hash || name === 'hadal-' + e.data.pending) continue;
+      const keys = await (await caches.open(name)).keys();
+      // Cache storage is shared by every project on this origin.
+      if (keys.length && keys.every(r => r.url.startsWith(ROOT))) await caches.delete(name);
+    }
+  }));
+});
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || !u.href.startsWith(ROOT)) return;
@@ -22,22 +40,30 @@ self.addEventListener('fetch', e => {
     if (path === '' || path === 'index.html') e.respondWith(page(e.request));
     // where Safari lays the descents for the Home Screen app (shell.js). Answered here, so that nothing ever travels
     if (path === 'dock/') e.respondWith(new Response(DOCK, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-  } else if (path.startsWith('v/')) e.respondWith(caches.match(u.href).then(r => r || fetch(e.request)));
+  } else if (path.startsWith('v/') && e.request.cache !== 'reload') e.respondWith(caches.match(u.href).then(r => r || fetch(e.request)));
   else if (/^icons\/|^manifest/.test(path)) e.respondWith(fetch(e.request).catch(async x => (await caches.match(u.href)) || Promise.reject(x)));
 });
 
 async function page(request) {
-  const s = await read().catch(() => null);
-  if (s && s.now) {
-    // a release that has not yet shown that it starts gets three chances, then the one before comes back
-    if (!s.sure) {
-      s.tries = (s.tries || 0) + 1;
-      if (s.tries > 3 && s.before) Object.assign(s, { bad: s.now.hash, now: s.before, before: null, sure: true, tries: 0 });
-      await keep(s).catch(() => {});
+  const r = await change(async () => {
+    const s = await read();
+    if (!s?.now) return;
+    const get = v => caches.match(ROOT + 'v/' + v.hash + '/page.html');
+    let page = await get(s.now);
+    if (s.sure) return page;
+    // A missing page cannot possibly start. Otherwise allow three tries.
+    s.tries = (s.tries || 0) + 1;
+    if ((!page || s.tries > 3) && s.before) {
+      const previous = await get(s.before);
+      if (previous) {
+        Object.assign(s, { bad: s.now.hash, now: s.before, before: null, sure: true, tries: 0 });
+        page = previous;
+      }
     }
-    const r = await caches.match(ROOT + 'v/' + s.now.hash + '/page.html');
-    if (r) return r;
-  }
+    await keep(s).catch(() => {});
+    return page;
+  }).catch(() => null);
+  if (r) return r;
   // nothing kept yet, or the phone has cleared it away: the site itself, which always has the newest
   try {
     return await fetch(request);

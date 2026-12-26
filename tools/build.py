@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+# assembles dist/: index.html, css, js, data (packs as json), audio and voice; and single/Hadal.html with all of it inside
+import json,zlib,base64,os,shutil,subprocess,re,glob
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));D=R+'/dist';shutil.rmtree(D,ignore_errors=True)
+for d in ('css','js','data'):os.makedirs(f'{D}/{d}')
+def lines(b,w=16384):s=base64.b64encode(b).decode();return [s[i:i+w] for i in range(0,len(s),w)]
+def dump(name,head,z):
+    with open(f'{D}/data/{name}.json','w') as f:f.write('{'+','.join(json.dumps(k)+':'+json.dumps(v,separators=(',',':')) for k,v in head.items())+',"z":[\n'+',\n'.join(json.dumps(x) for x in z)+'\n]}\n')
+# a pack travels if it has been baked and something asks for it: the hero, or whatever a region or a creature lists under packs: [...]
+SRC='\n'.join(open(f).read() for f in sorted(glob.glob(R+'/src/**/*.js',recursive=True)))
+want=['hero','common']+sorted({n for m in re.findall(r"\bpacks\s*:\s*\[([^\]]*)\]",SRC) for n in re.findall(r"['\"]([\w/.-]+)['\"]",m)}-{'hero','common'})
+PACKS=[n for n in want if os.path.exists(f'{R}/build/{n}.json') and os.path.exists(f'{R}/build/{n}.bin')]
+if set(want)-set(PACKS):raise SystemExit('Missing assets. Prepare this checkout with python3 tools/prepare.py. ' + ', '.join(sorted(set(want)-set(PACKS))))
+key=lambda n:n.replace('/','_')
+for n in PACKS:
+    b=open(f'{R}/build/{n}.bin','rb').read();c=zlib.compressobj(9,zlib.DEFLATED,-15,9);z=c.compress(b)+c.flush();small=len(z)<len(b)*.97
+    dump(key(n),{**({'size':len(b)} if small else {}),'meta':json.load(open(f'{R}/build/{n}.json'))},lines(z if small else b))
+# sounds and voices each bring a folder of their own: an index.json and the files it names
+for d,src in (('audio',R+'/build/snd/ship'),('voice',R+'/build/voice/ship')):
+    if os.path.exists(src+'/index.json'):
+        os.makedirs(f'{D}/{d}',exist_ok=True)
+        for f in sorted(os.listdir(src)):shutil.copy(f'{src}/{f}',f'{D}/{d}/{f}')
+CARRY=[d for d in ('data','audio','voice') if os.path.isdir(f'{D}/{d}')]
+subprocess.run(['python3',R+'/tools/manifest.py'],check=True,stdout=subprocess.DEVNULL)
+ORDER=json.load(open(f'{R}/src/manifest.json'))['scripts']
+for d in {os.path.dirname(j) for j in ORDER}:os.makedirs(f'{D}/js/{d}',exist_ok=True)
+size={f'{d}/{f}':os.path.getsize(f'{D}/{d}/{f}') for d in CARRY for f in sorted(os.listdir(f'{D}/{d}'))}
+for j in ORDER:
+    s=open(f'{R}/src/{j}.js').read()
+    if j=='sys/files':assert 'const SIZES = {};' in s;s=s.replace('const SIZES = {};','const SIZES = '+json.dumps(size)+';')
+    open(f'{D}/js/{j}.js','w').write(s)
+shutil.copy(f'{R}/src/ui/style.css',f'{D}/css/game.css')
+ui=open(f'{R}/src/ui/ui.js').read();m=ui[ui.index('const MARK'):ui.index('\n})();',ui.index('const MARK'))+6];mark=subprocess.run(['node','-e',m+'\nconsole.log(MARK())'],capture_output=True,text=True,check=True).stdout.strip()
+desc="Hadal is a short playable action game demo in the soulslike genre. A knight with an anchor for a sword fights eldritch sea creatures beneath an ocean that hangs overhead like a ceiling. A tutorial teaches striking, rolling, lantern parries and lock-on, then come a bell-wearing hermit crab and a two-phase boss, the Hadal Abbess. It is real-time 3D in deep teal and lantern gold, and plays with keyboard and mouse, a gamepad or twin on-screen joysticks."
+assert len(desc)<600,len(desc)
+peek=open(f'{R}/src/ui/peek.html').read().strip() # shown when scripts are blocked (previews in mail, chat, Drive)
+html=f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hadal</title>
+<meta name="claude:search" content="{desc}">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04090b">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="0" aria-label="Game view"></canvas></div>
+<div id="load" class="lay">{mark}<p role="status">Lowering the line</p><i><b></b></i>{peek}</div>
+<script>addEventListener('error', e => {{ const p = document.querySelector('#load p'); if (p && !window.LOADED) p.textContent = 'The descent failed on this device. ' + (e.message || 'A file did not arrive.'); }}, true);</script>
+'''+'\n'.join(f'<script defer src="js/{j}.js"></script>' for j in ORDER)+'''
+<script>addEventListener('DOMContentLoaded', () => { if (!/[?&]manual/.test(location.search)) App.start(); else window.MANUAL = 1; });</script>
+</body>
+</html>
+'''
+open(f'{D}/index.html','w').write(html)
+# the one-file edition: the same page with every file folded in, for wrapping as an app or opening without a server
+S=R+'/single';shutil.rmtree(S,ignore_errors=True);os.makedirs(S)
+rd=lambda p:open(f'{D}/{p}').read()
+code=''.join(rd(f'js/{j}.js') for j in ORDER);assert '</script' not in code.lower() and '<!--' not in code,'script text would end early'
+one=html.replace('<link rel="stylesheet" href="css/game.css">','<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="apple-mobile-web-app-title" content="Hadal">\n'+(f'<link rel="apple-touch-icon" href="data:image/png;base64,{base64.b64encode(open(R+"/icons/icon180.png","rb").read()).decode()}">\n' if os.path.exists(R+'/icons/icon180.png') else '')+'<style>\n'+rd('css/game.css')+'</style>')
+one=re.sub(r'<meta name="claude:search"[^>]*>\n','',one).replace('<div id="peek">','<div id="peek" class="file">')
+text=lambda d,f:rd(f'data/{f}') if d=='data' else '\n'.join(lines(open(f'{D}/{d}/{f}','rb').read()))
+data=''.join(f'<script type="text/plain" id="file:{d}/{f}">{text(d,f)}</script>\n' for d in CARRY for f in sorted(os.listdir(f'{D}/{d}')))
+k=one.index('<script defer src="js/core/math.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
+one=one[:k]+data+''.join(f'<script data-js="js/{j}.js">\n{rd(f"js/{j}.js")}</script>\n' for j in ORDER)+one[e:]
+assert 'src="' not in one.split('<script type="text/plain"')[0] and 'href="css' not in one
+open(f'{S}/Hadal.html','w').write(one);print('one file %.2f MB'%(os.path.getsize(f'{S}/Hadal.html')/1e6))
+tot=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(D) for f in fs)
+print('packs',' '.join(f'{n} {size["data/"+key(n)+".json"]/1e6:.2f}' for n in PACKS),'|',' '.join(f'{d} {sum(v for k,v in size.items() if k.startswith(d+"/"))/1e6:.2f}' for d in CARRY));print('files',sum(len(f) for _,_,f in os.walk(D)),'total %.2f MB'%(tot/1e6))

@@ -10,11 +10,25 @@ A drowned knight carries the last lantern down across a sea floor that has forgo
 
 That link is all anybody needs. Nothing to install, no account, no advertising.
 
-**Keep it on an iPhone or iPad.** Open the link in Safari, tap **Share** (on newer iPhones it is inside the menu beside the address), then **Add to Home Screen**. It gets its own icon, fills the screen, and plays without a connection. If you had begun a descent in Safari, it comes along.
+**Keep it on an iPhone or iPad.** Open the link in Safari, tap **Share** (on newer iPhones it is inside the menu beside the address), then **Add to Home Screen**. It gets its own icon, fills the screen, and plays without a connection. If you already play in Safari, make a copy of your descent first. Large saves may need to be opened manually on a new icon.
 
 **Keep it on Android or a computer.** Open the link in Chrome or Edge and choose **Install** when it offers.
 
 **Take it with you as one file.** [Hadal.html](https://rkielgpt-creator.github.io/hadal/Hadal.html) is the whole game. Save it, then open it from your downloads in any browser, with or without a connection.
+
+## Beyond the Shoal
+
+Light the first beacon and rest there. Choose **Follow the current** to reach the changing coast now. You can also follow the original road through the Shoal and walk beyond Ondrel after the battle.
+
+At a fork, approach the silt and use **Choose a bearing**. The hints tell you which way promises a fight, shelter or a cache. **Step back** leaves the choice open. The chart records the ground you have lit. At a beacon, **Another light** takes you back to a known resting place.
+
+Follow the lamps to the Sounding Stair. The outer arch on the left leads to the Drowned Parish, the middle one to the Long Kelp. Bring both sounding weights to the home arch. The ending leaves the chart open for further exploration.
+
+For a repeatable starting point, open **Descents**, enter a number from 0 through 4294967295 and start in an empty slot. Leave it blank for a random seed. Each save records its own seed. Different choices, exploration order and health can change what you find, even with the same seed.
+
+These example charts show explored routes and contain spoilers.
+
+[The Shoal](docs/shoal.jpg) · [The Drowned Parish](docs/drowned-parish.jpg) · [The Long Kelp](docs/long-kelp.jpg)
 
 ## Updates and saves
 
@@ -26,6 +40,7 @@ Your descents stay on your device. "Keep a copy" makes a small `.hadal` file you
 
 | | Touch | Keys and mouse | Gamepad |
 |---|---|---|---|
+| Interact | tap the prompt | E | A |
 | Walk, run | left stick, hold it at the edge | W A S D, Shift | left stick, hold B |
 | Look | right stick | mouse | right stick |
 | Strike | sword | left click | RB |
@@ -41,3 +56,8 @@ Your descents stay on your device. "Keep a copy" makes a small `.hadal` file you
 A phone or computer from the last six years or so and a current browser: Safari 16.4 or later, Chrome, Edge or Firefox.
 
 Every model, sound, note of music and letter was made for this game. It sends nothing about you anywhere: [privacy](https://rkielgpt-creator.github.io/hadal/privacy.html).
+
+
+## Development
+
+See [Building and publishing](docs/RELEASE.md) and [Hadal on iPhone](platform/README.md).

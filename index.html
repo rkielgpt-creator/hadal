@@ -5,7 +5,7 @@
 <title>Hadal</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#04090b">
-<base href="v/46dcf82d4c/">
+<base href="v/d670486359/">
 <link rel="manifest" href="../../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../../icons/icon180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon192.png">
@@ -67,7 +67,7 @@
 <link rel="apple-touch-startup-image" media="(device-width:768px) and (device-height:1024px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="../../icons/start/2048x1536.jpg">
 <link rel="apple-touch-startup-image" media="(device-width:744px) and (device-height:1133px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="../../icons/start/1488x2266.jpg">
 <link rel="apple-touch-startup-image" media="(device-width:744px) and (device-height:1133px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="../../icons/start/2266x1488.jpg">
-<script type="application/json" id="hadal-version">{"name":"Hadal","version":"0.2","date":"24 December 2026","memo":["The game now tells you when there is something new, says what it is, and installs it here if you say yes. Everything you have lit is kept.","Your descent saves itself, in three places you can choose from, and can be kept as a file.","The hero moves with more weight, has many new blows, and can throw the anchor on its chain and haul.","Ondrel lands like something enormous. Creatures stagger, fall and die according to the blow.","The cape is whole at the shoulders and torn at the hem, as it always should have been."],"build":2,"hash":"46dcf82d4c","site":"https://rkielgpt-creator.github.io/hadal/","saves":1,"shell":1,"past":[{"version":"0.1","date":"24 December 2026","memo":["The prologue: the Shoal of the First Fathom, the Choristers, the Tolling Hermit and Ondrel, the Hadal Abbess.","Plays in the browser on phones and computers, and keeps working without a connection."]}]}</script>
+<script type="application/json" id="hadal-version">{"name":"Hadal","version":"0.3","date":"25 December 2026","memo":["Rest at the first beacon and choose Follow the current to explore now, or fight through the original Shoal and walk beyond Ondrel.","Choose a bearing at forks. Search side roads, shortcuts and tide pools on the way to the Sounding Stair.","Cross to the Drowned Parish and the Long Kelp. Take the sounding weights from Saint Ebb and the keepers of Twolight.","Your chart grows as you explore. Return to a lit beacon or enter a seed in Descents to try the same starting sea again.","The game checks for updates when it opens or reconnects. You can keep playing while an accepted download finishes."],"build":3,"hash":"d670486359","site":"https://rkielgpt-creator.github.io/hadal/","saves":1,"shell":1,"past":[{"version":"0.2","date":"24 December 2026","memo":["The game now tells you when there is something new, says what it is, and installs it here if you say yes. Everything you have lit is kept.","Your descent saves itself, in three places you can choose from, and can be kept as a file.","The hero moves with more weight, has many new blows, and can throw the anchor on its chain and haul.","Ondrel lands like something enormous. Creatures stagger, fall and die according to the blow.","The cape is whole at the shoulders and torn at the hem, as it always should have been."]},{"version":"0.1","date":"24 December 2026","memo":["The prologue: the Shoal of the First Fathom, the Choristers, the Tolling Hermit and Ondrel, the Hadal Abbess.","Plays in the browser on phones and computers, and keeps working without a connection."]}]}</script>
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
@@ -90,19 +90,28 @@
 <script defer src="js/core/registry.js"></script>
 <script defer src="js/core/gl.js"></script>
 <script defer src="js/core/textures.js"></script>
+<script defer src="js/core/gore_glsl.js"></script>
 <script defer src="js/core/shaders.js"></script>
 <script defer src="js/core/render.js"></script>
 <script defer src="js/core/fx.js"></script>
 <script defer src="js/core/impact.js"></script>
 <script defer src="js/core/anim.js"></script>
 <script defer src="js/core/air.js"></script>
+<script defer src="js/core/carve.js"></script>
+<script defer src="js/core/clash.js"></script>
+<script defer src="js/core/debris.js"></script>
 <script defer src="js/core/ground.js"></script>
 <script defer src="js/core/save.js"></script>
+<script defer src="js/core/spill.js"></script>
 <script defer src="js/core/wounds.js"></script>
 <script defer src="js/world/world.js"></script>
+<script defer src="js/world/bearings.js"></script>
+<script defer src="js/world/chart.js"></script>
+<script defer src="js/world/life.js"></script>
 <script defer src="js/world/stream.js"></script>
 <script defer src="js/gen/build.js"></script>
 <script defer src="js/gen/chance.js"></script>
+<script defer src="js/gen/current.js"></script>
 <script defer src="js/gen/dress.js"></script>
 <script defer src="js/gen/ground.js"></script>
 <script defer src="js/gen/host.js"></script>
@@ -110,6 +119,7 @@
 <script defer src="js/gen/room.js"></script>
 <script defer src="js/gen/sky.js"></script>
 <script defer src="js/gen/terrain.js"></script>
+<script defer src="js/gen/worker.js"></script>
 <script defer src="js/actors/clips.js"></script>
 <script defer src="js/actors/rig.js"></script>
 <script defer src="js/actors/gait.js"></script>
@@ -128,14 +138,32 @@
 <script defer src="js/foes/kit_walker.js"></script>
 <script defer src="js/foes/kit_beast.js"></script>
 <script defer src="js/foes/abbess.js"></script>
+<script defer src="js/foes/bodies.js"></script>
 <script defer src="js/foes/chorister.js"></script>
 <script defer src="js/foes/hermit.js"></script>
 <script defer src="js/foes/hollow.js"></script>
 <script defer src="js/foes/hollow_body.js"></script>
+<script defer src="js/foes/hollow_mind.js"></script>
+<script defer src="js/foes/hollow_moves.js"></script>
+<script defer src="js/foes/mourner.js"></script>
+<script defer src="js/foes/mourner_gait.js"></script>
+<script defer src="js/foes/mourner_jar.js"></script>
+<script defer src="js/regions/kelp.js"></script>
+<script defer src="js/regions/parish.js"></script>
 <script defer src="js/regions/shoal.js"></script>
 <script defer src="js/regions/shoal_out.js"></script>
 <script defer src="js/rooms/any.js"></script>
+<script defer src="js/rooms/currents.js"></script>
+<script defer src="js/rooms/kelp_a.js"></script>
+<script defer src="js/rooms/kelp_fights.js"></script>
+<script defer src="js/rooms/kelp_quiet.js"></script>
+<script defer src="js/rooms/kelp_ways.js"></script>
+<script defer src="js/rooms/parish_fixed.js"></script>
+<script defer src="js/rooms/parish_town.js"></script>
+<script defer src="js/rooms/parish_ways.js"></script>
 <script defer src="js/rooms/shoal.js"></script>
+<script defer src="js/rooms/shoal_out.js"></script>
+<script defer src="js/rooms/shoal_ways.js"></script>
 <script defer src="js/story/story.js"></script>
 <script defer src="js/story/story_events.js"></script>
 <script defer src="js/story/story_talk.js"></script>
@@ -148,6 +176,7 @@
 <script defer src="js/story/text_isaude.js"></script>
 <script defer src="js/story/text_keepers.js"></script>
 <script defer src="js/story/text_notice.js"></script>
+<script defer src="js/story/text_rooms.js"></script>
 <script defer src="js/story/text_shoal.js"></script>
 <script defer src="js/story/text_signs.js"></script>
 <script defer src="js/story/text_sinkers.js"></script>
@@ -155,21 +184,32 @@
 <script defer src="js/story/text_wick.js"></script>
 <script defer src="js/game/game.js"></script>
 <script defer src="js/game/camera.js"></script>
+<script defer src="js/game/doors.js"></script>
 <script defer src="js/game/foes.js"></script>
+<script defer src="js/game/journey.js"></script>
+<script defer src="js/game/keepers.js"></script>
 <script defer src="js/game/light.js"></script>
 <script defer src="js/game/offers.js"></script>
+<script defer src="js/game/senses.js"></script>
 <script defer src="js/game/travel.js"></script>
 <script defer src="js/ui/letters.js"></script>
 <script defer src="js/ui/input.js"></script>
 <script defer src="js/ui/ui.js"></script>
+<script defer src="js/ui/beacon.js"></script>
+<script defer src="js/ui/bearings.js"></script>
+<script defer src="js/ui/book.js"></script>
 <script defer src="js/ui/carry.js"></script>
+<script defer src="js/ui/chart.js"></script>
+<script defer src="js/ui/engrave.js"></script>
 <script defer src="js/ui/layer.js"></script>
+<script defer src="js/ui/moments.js"></script>
 <script defer src="js/ui/opt.js"></script>
 <script defer src="js/ui/screens.js"></script>
 <script defer src="js/ui/stuff.js"></script>
 <script defer src="js/ui/update.js"></script>
 <script defer src="js/ui/words.js"></script>
 <script defer src="js/audio/audio.js"></script>
+<script defer src="js/audio/score.js"></script>
 <script defer src="js/audio/voice.js"></script>
 <script defer src="js/sys/update.js"></script>
 <script defer src="js/sys/work.js"></script>
