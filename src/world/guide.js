@@ -69,13 +69,18 @@ const Guide = {
   // Eight neighbours. Keep clear of the lip of the abyss, and never cut a
   // diagonal through a corner. The field already has a wide, empty margin.
   flood(map, x, z, radius) {
+    return runAll(this.search(map, x, z, radius));
+  },
+  *search(map, x, z, radius) {
     const { W, c, cost, cell } = map, start = cell(x, z, radius);
     if (start < 0) return null;
     const score = new Int32Array(cost.length).fill(2147483647), next = new Int8Array(cost.length),
       metres = new Float32Array(cost.length), dirs = [1, -1, W, -W, W+1, W-1, 1-W, -W-1],
       heap = [start], weights = [0];
     score[start] = 0;
+    let count = 0;
     while (heap.length) {
+      if (++count % 512 === 0) yield;
       const k = heap[0], t = weights[0], end = heap.pop(), last = weights.pop();
       if (heap.length) {
         let i = 0;
@@ -125,7 +130,7 @@ const Guide = {
     return { region: D.region, map, places, here };
   },
   clear() {
-    this.pin = this.field = this.tip = null;
+    this.pin = this.field = this.tip = this.pending = null;
     this.clock = 0;
   },
   set(plan, q) {
@@ -147,15 +152,57 @@ const Guide = {
     const q = plan.places.find(v => v.key === this.pin?.key);
     if (!q || !this.set(plan, q)) this.clear();
   },
+  // Rebuild only the reverse field for a pinned destination. Stop work as
+  // soon as the player cancels, travels, or supersedes the pending course.
+  *reroute(pin, realm, state) {
+    const D = Chart.data(pin.region), q = this.places(D).find(v => v.key === pin.key);
+    if (!q) return null;
+    const stale = () => this.pin !== pin || World.realm !== realm;
+    const finish = function* (job) {
+      while (!stale()) {
+        const result = job.next();
+        if (result.done) return result.value;
+        yield;
+      }
+    };
+    const F = yield* finish(Chart.raster(D, true));
+    if (!F) return null;
+    const map = this.floor(D, F);
+    yield;
+    const flood = yield* finish(this.search(map, q.x, q.z, q.kind === 'room' ? 6 : 2.8));
+    if (!flood) return null;
+    const p = G.player.pos;
+    q.m = flood.distance(map.cell(p[0], p[2]));
+    if (!Number.isFinite(q.m)) return null;
+    return { map, q, flood, realm, state };
+  },
+  refresh(state) {
+    if (this.pending) return;
+    const realm = World.realm, pin = this.pin;
+    this.field = this.tip = null;
+    const pending = this.pending = Work.add(this.reroute(pin, realm, state));
+    pending.then(field => {
+      if (this.pending !== pending) return;
+      this.pending = null;
+      this.clock = 0;
+      if (this.pin !== pin || World.realm !== realm || state !== this.state()) return;
+      if (field) this.field = field;
+      else this.clear();
+    }, error => {
+      if (this.pending === pending) this.clear();
+      console.warn('[course]', error);
+    });
+  },
   step(dt) {
     if (!this.pin || G.mode !== 'play' || G.cut || !World.realm) return null;
     if (this.pin.region !== G.region) { this.clear(); return null; }
     this.clock -= dt;
     if (this.clock > 0) return this.tip;
     this.clock = 0.18;
-    if (this.field?.realm !== World.realm || this.field.state !== this.state()) {
-      this.restore(this.plan(Chart.data(G.region)));
-      if (!this.field) return null;
+    const state = this.state();
+    if (this.field?.realm !== World.realm || this.field.state !== state) {
+      this.refresh(state);
+      return null;
     }
     const { map, q, flood } = this.field, p = G.player.pos, k = map.cell(p[0], p[2]), m = flood.distance(k);
     if (!Number.isFinite(m)) return this.tip = null;

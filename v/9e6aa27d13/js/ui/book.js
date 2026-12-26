@@ -1,0 +1,294 @@
+// ───────────────────────── the book: people, keepers, creatures, places, last pages, things read ─────────────────────────
+// The words are Wick's (Story.book()). The pictures are yours: the first time your light falls on a thing it is drawn exactly as it stood,
+// and that is the plate it keeps for ever.
+UI.Bk = {};
+Save.part('ui', {
+  order: 50,
+  save: () => ({ drawn: UI.Bk.drawn, plates: UI.Bk.plates, read: UI.Bk.read, basket: UI.Bk.basket, far: Chart.far ? round(Chart.far) : 0 }),
+  load(o) {
+    UI.Bk = { drawn: o.drawn || {}, plates: o.plates || {}, read: o.read || {}, basket: o.basket || null };
+    Chart.far = o.far || 0;
+    Chart.last = null;
+  },
+  fresh() {
+    UI.Bk = { drawn: {}, plates: {}, read: {}, basket: null };
+    Chart.far = 0;
+    Chart.last = null;
+  },
+});
+
+const Plates = {
+  cut: {}, // engraved ones, ready to show
+  W: 240,
+  H: 320,
+  // whose face belongs to which page
+  OF: { ondrel: 'abbess', gleaner: 'gleaner' },
+  id: (sec, e) => (sec === 'places' ? 'at.' + e.id : Plates.OF[e.id] || e.id),
+  has: id => !!(UI.Bk.plates && UI.Bk.plates[id]),
+  // a canvas of ink for a page, made once
+  async show(id, w, h, oval) {
+    const k = [id, w, h, oval ? 1 : 0].join(),
+      src = UI.Bk.plates && UI.Bk.plates[id];
+    if (!src) return null;
+    if (this.cut[k] && this.cut[k].src === src) return this.cut[k].c;
+    const i = new Image();
+    i.src = src;
+    await i.decode();
+    const c = Engrave.cut(i, w, h, { oval });
+    this.cut[k] = { src, c };
+    return c;
+  },
+  // ───── taking one. The thing is photographed twice, with itself and without, so that what stands behind it can be let go pale
+  t: 0,
+  job: null,
+  watch(dt) {
+    if (this.job) return this.step();
+    if ((this.t -= dt) > 0 || G.mode !== 'play' || G.cut || Save.live < 0 || Layer.top) return;
+    this.t = 0.4;
+    const p = G.player,
+      P = UI.Bk.plates || (UI.Bk.plates = {});
+    for (const f of G.foes) {
+      const id = f.kindName;
+      if (!id || P[id] || f.dead || f.dormant || f.gone || /sleep|emerge|idle/.test(f.state || '')) continue;
+      const d = dist2(f.pos, p.pos);
+      if (d > (f.tall ? 16 : 9) || d < 2) continue;
+      if ((f._pl = (f._pl || 0) + 0.4) < 0.9) continue; // let it stand up first
+      this.job = { id, f, n: 0 };
+      return;
+    }
+    const r = 'at.' + G.region;
+    if (G.region && !P[r] && !G.combat && (this.still = (this.still || 0) + 0.4) > 9) this.job = { id: r, n: 0 };
+  },
+  view(f) {
+    const k = f.tall === undefined ? (f.r > 0.8 ? 0.4 : 0) : f.tall,
+      c = f.core(),
+      h = lerp(0.95, 2.9, k),
+      a = f.yaw + 0.42,
+      D = lerp(3.2, 9.4, k);
+    return { pos: [c[0] + sin(a) * D, max(World.height(c[0], c[2]), 0) + h * 0.86, c[2] + cos(a) * D], look: [c[0], f.pos[1] + h, c[2]], fov: 0.66 };
+  },
+  // one extra picture in this frame, another in the next, and it is done
+  step() {
+    const j = this.job;
+    try {
+      const v = j.f && this.view(j.f),
+        keep = [R.dof, R.rad, R.ab],
+        acts = j.f ? [...(j.f.acts || []), j.f.act].filter(Boolean) : [];
+      if (v) {
+        const fov = 2 * Math.atan((Math.tan(v.fov / 2) * App.cv.height) / this.part()[3]);
+        R.setCamera(v.pos, v.look, [0, 1, 0], fov, Stage.w / Stage.h);
+        R.dof = [1e3, 1, 0, 1];
+        R.rad = [0.5, 0.5, 0];
+        R.ab = 0;
+      }
+      const hid = acts.map(a => a.hide);
+      if (j.n) acts.forEach(a => (a.hide = true));
+      R.render(v ? v.look : G.player.pos);
+      const c = this.grab();
+      if (j.n) acts.forEach((a, i) => (a.hide = hid[i]));
+      [R.dof, R.rad, R.ab] = keep;
+      if (!j.f) {
+        UI.Bk.plates[j.id] = c.toDataURL('image/jpeg', 0.6);
+        this.job = null;
+      } else if (!j.n) {
+        j.a = c;
+        j.n = 1;
+      } else {
+        const out = this.lift(j.a, c);
+        if (out) UI.Bk.plates[j.id] = out.toDataURL('image/jpeg', 0.6);
+        else j.f._pl = -6; // something stood in the way: try again later
+        this.job = null;
+      }
+    } catch (e) {
+      console.error('[plate]', e.stack || e);
+      this.job = null;
+      this.t = 1e9;
+    }
+  },
+  // the part of the screen that has the shape of a plate: all of its height on a wide screen, all of its width on a tall one
+  part() {
+    const s = App.cv,
+      w = min(s.width, (s.height * this.W) / this.H),
+      h = (w * this.H) / this.W;
+    return [(s.width - w) / 2, (s.height - h) / 2, w, h];
+  },
+  grab() {
+    const c = document.createElement('canvas');
+    c.width = this.W;
+    c.height = this.H;
+    c.getContext('2d', { willReadFrequently: true }).drawImage(App.cv, ...this.part(), 0, 0, this.W, this.H);
+    return c;
+  },
+  lift(a, b) {
+    const w = this.W,
+      h = this.H,
+      ga = a.getContext('2d', { willReadFrequently: true }),
+      A = ga.getImageData(0, 0, w, h),
+      B = b.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data,
+      m = new Float32Array(w * h);
+    let n = 0;
+    for (let i = 0; i < m.length; i++) {
+      const d = abs(A.data[i * 4] - B[i * 4]) + abs(A.data[i * 4 + 1] - B[i * 4 + 1]) + abs(A.data[i * 4 + 2] - B[i * 4 + 2]);
+      m[i] = d > 16 ? 1 : 0;
+      n += m[i];
+    }
+    if (n < m.length * 0.035) return null;
+    const q = Engrave.blur(m, w, h, 3);
+    // it keeps its light and dark; the world behind it is only suggested
+    let lo = 255,
+      hi = 0;
+    for (let i = 0; i < m.length; i++)
+      if (q[i] > 0.7) {
+        const v = A.data[i * 4 + 1];
+        lo = min(lo, v);
+        hi = max(hi, v);
+      }
+    for (let i = 0; i < m.length; i++) {
+      const k = smooth(0.3, 0.72, q[i]),
+        v = A.data[i * 4] * 0.36 + A.data[i * 4 + 1] * 0.5 + A.data[i * 4 + 2] * 0.14,
+        s = clamp(((v - lo) / max(24, hi - lo)) * 235 + 8, 0, 255),
+        o = lerp(178 + v * 0.42, s, k);
+      A.data[i * 4] = A.data[i * 4 + 1] = A.data[i * 4 + 2] = o;
+    }
+    ga.putImageData(A, 0, 0);
+    return a;
+  },
+};
+
+Object.assign(UI, {
+  SECTIONS: [
+    ['people', 'People', 'talk', 'Nobody yet. He asks before he writes a name.'],
+    ['keepers', 'Keepers', 'bell', 'Those who were keeping something. None of them has been laid down.'],
+    ['creatures', 'Creatures', 'lock', 'Nothing yet that would hold still.'],
+    ['places', 'Places', 'chart', 'White paper.'],
+    ['last', 'Last pages', 'last', 'Fourteen went before. You have not found where any of them stopped.'],
+    ['found', 'Things read', 'book', 'Nobody has left you a note.'],
+  ],
+  // region -> whose portrait goes on its chart
+  KEEPER: {
+    shoal: ['abbess', 'Ondrel'],
+    parish: ['ebb', 'Saint Ebb'],
+    kelp: ['sisters', 'Vael and Vesper'],
+    vents: ['tamsin', 'Tamsin'],
+    ossuary: ['marrow', 'The Deacon'],
+  },
+  book(sec, id) {
+    if (Layer.top && Layer.top.el.classList.contains('booked')) return;
+    const quiet = !App.paused;
+    if (quiet) {
+      App.paused = true;
+      Input.let();
+    }
+    const B = (typeof Story !== 'undefined' && Story.book && Story.book()) || {},
+      read = this.Bk.read || (this.Bk.read = {}),
+      T = this.SECTIONS.map(s => [...s, B[s[0]] || []]),
+      e = document.createElement('section');
+    let S = T.find(t => t[0] === (sec || this.bookAt)) || T.find(t => t[4].length) || T[0],
+      at = null;
+    e.className = 'scr booked';
+    e.setAttribute('role', 'dialog');
+    e.setAttribute('aria-label', 'The book');
+    e.style.setProperty('--paper', Stuff.css('paper'));
+    e.innerHTML = `<div class="leaves"><div class="leaf list"></div><div class="leaf page" tabindex="-1"></div></div><footer><button class="back">${ico('back')}<span>Back</span></button><nav class="tabs across">${T.map(t => `<button data-s="${t[0]}" aria-label="${t[1]}">${ico(t[2])}<span>${t[1]}</span></button>`).join('')}</nav></footer>`;
+    const list = e.querySelector('.list'),
+      page = e.querySelector('.page'),
+      shut = () => {
+        // on a narrow screen Back first turns back to the contents
+        if (e.classList.contains('open') && Stage.w < 760) {
+          e.classList.remove('open');
+          at = null;
+          Snd.play('page', { v: 0.5 });
+          const f = list.querySelector('button');
+          if (f && Input.dev !== 'touch') f.focus();
+          return;
+        }
+        Layer.close(e);
+        if (quiet) {
+          App.paused = false;
+          App.last = performance.now();
+        }
+      };
+    const paper = async (box, id, oval) => {
+      const w = round(box.clientWidth * min(devicePixelRatio || 1, 2)),
+        c = await Plates.show(id, w, round((w * 4) / 3), oval);
+      if (c && box.isConnected) {
+        const n = document.createElement('canvas');
+        n.width = c.width;
+        n.height = c.height;
+        n.getContext('2d').drawImage(c, 0, 0);
+        box.appendChild(n);
+        requestAnimationFrame(() => n.classList.add('in'));
+      }
+    };
+    const contents = () => {
+      const [k, name, , none, L] = S;
+      list.innerHTML = `<h2>${LET(name)}</h2>${
+        L.length
+          ? `<ul class="${k}">${L.map((q, i) => `<li><button data-i="${i}" class="${read[k + q.id] === q.text.length ? '' : 'new'}"><span>${esc(q.name || q.title || '')}</span></button></li>`).join('')}</ul>`
+          : `<p class="none">${none}</p>`
+      }${k === 'last' && L.length < 14 ? `<p class="none">${L.length ? `${L.length} of fourteen.` : ''}</p>` : ''}`;
+      e.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.s === k));
+      this.bookAt = k;
+    };
+    const turn = (i, dir = 1) => {
+      const [k, , , , L] = S,
+        q = L[i];
+      if (!q) return;
+      at = i;
+      read[k + q.id] = q.text.length;
+      const pid = Plates.id(k, q),
+        plate = /people|keepers|creatures|places/.test(k) && Plates.has(pid),
+        slip = k === 'last' || k === 'found',
+        paras = String(q.text)
+          .split('\n')
+          .map(t => `<p>${esc(t)}</p>`)
+          .join('');
+      page.className = `leaf page ${k}`;
+      page.innerHTML = `<div class="turned ${dir < 0 ? 'left' : ''} ${plate ? 'pic' : ''}"><h3>${LET((q.name || '').replace(/’/g, "'"))}</h3>${plate ? `<figure><div class="plate"></div><figcaption>${k === 'places' ? 'As it was when it stood still.' : 'As it stood when the light first fell on it.'}</figcaption></figure>` : ''}<div class="hand ${slip ? 'slip' : ''}">${k === 'found' && q.kind ? `<small>${esc(this.whereIs(q.where))}</small>` : ''}${paras}</div></div><div class="turns"><button class="prev" ${i ? '' : 'disabled'} aria-label="The page before">${ico('back')}</button><span>${i + 1} of ${L.length}</span><button class="nxt" ${i < L.length - 1 ? '' : 'disabled'} aria-label="The next page">${ico('back')}</button></div>`;
+      page.scrollTop = 0;
+      if (plate) paper(page.querySelector('.plate'), pid);
+      list.querySelectorAll('button').forEach((b, n) => {
+        b.classList.toggle('at', n === i);
+        if (n === i) b.classList.remove('new');
+      });
+      e.classList.add('open');
+      Snd.play('page', { v: 0.6 });
+    };
+    e.addEventListener('click', ev => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.s) {
+        S = T.find(t => t[0] === b.dataset.s);
+        at = null;
+        e.classList.remove('open');
+        page.innerHTML = '';
+        this.tick();
+        contents();
+        if (Stage.w >= 760 && S[4].length) turn(0);
+      } else if (b.dataset.i !== undefined) turn(+b.dataset.i);
+      else if (b.classList.contains('prev')) turn(at - 1, -1);
+      else if (b.classList.contains('nxt')) turn(at + 1, 1);
+      else if (b.classList.contains('back')) {
+        this.tick();
+        shut();
+      }
+    });
+    // a finger turns the page
+    let x0 = null;
+    page.addEventListener('pointerdown', ev => (x0 = Stage.pt(ev)));
+    page.addEventListener('pointerup', ev => {
+      if (!x0 || at === null) return;
+      const p = Stage.pt(ev),
+        dx = p[0] - x0[0];
+      if (abs(dx) > 60 && abs(dx) > abs(p[1] - x0[1]) * 1.6) turn(at + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      x0 = null;
+    });
+    contents();
+    Layer.open(e, { back: shut, focus: '.list button' });
+    Snd.play('page', { v: 0.7 });
+    const want = id ? S[4].findIndex(q => q.id === id) : -1;
+    if (want >= 0) turn(want);
+    else if (Stage.w >= 760 && S[4].length) turn(0);
+  },
+  whereIs: r => (r && Regions.defs[r] ? Regions.defs[r].name || '' : ''),
+});

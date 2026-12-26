@@ -282,6 +282,24 @@ class Dresser {
           src: 'far',
         });
     }
+    // New ground carries the marks of the pilot. Run last, outside the
+    // placement streams. Old tiles and already-offered bearings stay as cut.
+    if (n.detail === 1) Waymarks.dress(this);
+  }
+  // Decoration in absolute world space. Even a mesh normally used as a
+  // solid wall must leave the shoreline, route checks and contact shade alone.
+  trim(m, x, y, z, yaw, s, opts = {}) {
+    if (!MESH_BOX[m]) return;
+    const k = this.c.kitted.all[m] || KIT.entry({ m });
+    return this.put({ ...k, shadow: false }, x, z, yaw, {
+      s, y, role: 'way', src: 'waymark', ...opts, air: true, abs: true, solid: false,
+    });
+  }
+  // Flames are stored in room space with their height measured off the floor.
+  wick(x, y, z, cold, size = 0.145) {
+    const { site, n } = this, dx = x - n.x, dz = z - n.z, floor = this.lat.at(x, z);
+    if (Number.isFinite(floor))
+      this.c.flame(dx * site.cos - dz * site.sin, y - floor, dx * site.sin + dz * site.cos, size, { cold });
   }
   // a pair of lights just inside the way on
   lampsAt(e) {

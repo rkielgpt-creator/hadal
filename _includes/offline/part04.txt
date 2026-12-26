@@ -1,4 +1,435 @@
-{% raw %} },
+{% raw %}oing
+  eyes(dt) {
+    const p = G.player,
+      c = p.clip,
+      now = G.time;
+    this.sinceFled = now - this.fled;
+    // did you just begin something?
+    if (c && (c !== this.pc || p.ct < this.pct - 0.02)) {
+      const s = p.state,
+        k = /^cast[WT]/.test(s)
+          ? 'cast'
+          : c.hit
+            ? c.heavy || /^(H|PL)/.test(s)
+              ? 'heavy'
+              : 'swing'
+            : s === 'flare'
+              ? 'flare'
+              : s === 'drink'
+                ? 'drink'
+                : s === 'roll' || s === 'back'
+                  ? 'roll'
+                  : '';
+      if (k) this.seen.push({ k, t: now, eye: this.S.eye * rnd(0.85, 1.3) });
+    }
+    this.pc = c;
+    this.pct = c ? p.ct : 0;
+    for (const e of this.seen)
+      if (!e.done && now - e.t >= e.eye) {
+        e.done = 1;
+        this.saw = e.k;
+        this.answer(e, now - e.t);
+      }
+    if (this.seen.length && now - this.seen[0].t > 1.5) this.seen.shift();
+  }
+  // ── hands
+  answer(e, age) {
+    const f = this.f,
+      p = G.player,
+      S = this.S,
+      T = this.te;
+    if (f.dead || G.cut || p.dead) return;
+    const d = f.dist(),
+      facing = abs(wrapA(yawOf(p.pos, f.pos) - p.yaw)) < 1,
+      free = f.state === 'fight',
+      winding = f.state === 'attack' && f.ct < f.peak;
+    if (e.k === 'flare') {
+      if (winding && !f.clip.fake && random() < T.cunning * 1.1) {
+        // he lets it burn out with his arm still up
+        f.warp.hold = max(f.warp.hold, f.warp.held + 0.5);
+        return;
+      }
+      if (free && f.canCatch() && d < 4.6 && random() < S.thief) f.gesture('catch');
+      return;
+    }
+    if (e.k === 'roll') {
+      if (winding && random() < T.cunning * 0.8) f.warp.hold = max(f.warp.hold, f.warp.held + 0.32);
+      return;
+    }
+    if (!free || this.honours()) return;
+    if (e.k === 'swing' || e.k === 'heavy' || e.k === 'cast') {
+      const reach = e.k === 'cast' ? 8 : e.k === 'heavy' ? 2.9 : 2.3;
+      if (!facing || d > reach) return;
+      const fresh = sat(this.breath / 45),
+        lately = sat((G.time - this.dodged) / 2.6), // nobody dodges for ever
+        near = 1 - sat((d - 1.2) / 1.6) * 0.5,
+        hard = e.k === 'heavy' ? 1.5 : 1;
+      const W = {
+        roll: S.dodge * fresh * lately * near * hard,
+        hop: e.k === 'cast' ? 0 : S.hop * fresh * (0.4 + 0.6 * lately),
+        parry: e.k === 'swing' && f.canParry() ? S.parry * fresh * (0.55 + 0.6 * sat(Watch.greed / 4)) : 0,
+        trade: 0.35 * T.bold * (this.drive > 0.5 ? 1 : 0.3),
+        nothing: 0.75,
+      };
+      let s = 0;
+      for (const k in W) s += W[k];
+      let r = random() * s,
+        pick_ = 'nothing';
+      for (const k in W)
+        if ((r -= W[k]) <= 0) {
+          pick_ = k;
+          break;
+        }
+      if (pick_ === 'roll') f.tumble(this.wayOut());
+      else if (pick_ === 'hop') f.gesture('hop');
+      else if (pick_ === 'parry') f.gesture('parry');
+      else if (pick_ === 'trade') this.cool = 0;
+    }
+  }
+  // which way to throw himself: across you, or past you, whichever has floor
+  wayOut() {
+    const f = this.f,
+      to = yawOf(f.pos, G.player.pos),
+      s = random() < 0.5 ? 1 : -1,
+      L = this.K.into && random() < this.K.into ? [0.35 * s, -0.35 * s, 1.5 * s, -1.5 * s, PI] : [1.7 * s, -1.7 * s, 2.6 * s, -2.6 * s, PI];
+    for (const a of L) if (f.room(to + a, 2.6)) return to + a;
+    return to + PI;
+  }
+  // some of them will not strike a person who is down, or drinking
+  honours() {
+    if (!this.K.honour) return false;
+    const a = (Watch.at(0.2) || {}).act;
+    return a === 'down' || a === 'drink';
+  }
+  timing(n) {
+    const t = super.timing(n),
+      K = this.K;
+    t.wind *= n.slow || 1;
+    if (K.odd) {
+      // drunk, or not drunk: nobody can say when it will fall
+      t.wind *= rnd(0.8, 1.5);
+      if (random() < 0.4) t.hold = rnd(0.2, 1) * (n.hold || 0.4);
+    }
+    if (K.even) {
+      t.wind = (n.slow || 1) * K.even;
+      t.hold = 0;
+      t.rec = 1;
+    }
+    if (this.f.frenzy) {
+      t.wind *= 0.8;
+      t.hold *= 0.3;
+    }
+    return t;
+  }
+  think(dt) {
+    const f = this.f,
+      K = this.K;
+    if (this.honours()) {
+      super.think(0); // keep looking at you
+      f.want.x = f.want.z = 0;
+      this.cool = max(this.cool, 0.7);
+      this.next = null;
+      f.courtesy = 1;
+      return null;
+    }
+    // badly hurt, and you are far enough away
+    if (this.thirsty()) {
+      f.gesture('drink');
+      return null;
+    }
+    if (this.combo) {
+      const n = this.combo.shift();
+      if (!this.combo.length) this.combo = null;
+      if (n === 'hop' || n === 'knock') f.gesture(n);
+      else if (f.moves[n]) return n;
+      return null;
+    }
+    const n = super.think(dt);
+    if (K.habit) {
+      const h = K.habit(f, this, n, dt);
+      if (h !== undefined) return h;
+    }
+    // past you, and round
+    if (n && K.into && this.d > 1.6 && this.d < 4.4 && this.breath > 35 && random() < K.into) {
+      const to = yawOf(f.pos, G.player.pos);
+      f.tumble(to + pick([-0.32, 0.32]), 1);
+      return null;
+    }
+    return n;
+  }
+  // one blow into another
+  follow(name) {
+    const L = this.combo;
+    if (L && L.length) {
+      if (!this.f.moves[L[0]]) return null;
+      const n = L.shift();
+      if (!L.length) this.combo = null;
+      return n;
+    }
+    return this.mid3 ? null : super.follow(name);
+  }
+  thirsty() {
+    const f = this.f,
+      hp = f.hp / f.maxHp;
+    if (!f.lamp || G.time - this.sipped < 7 || this.cool > 0.5) return false;
+    if (hp > (f.lit > 0.25 ? 0.75 : 0.45) || this.d < (f.lit > 0.25 ? 3.2 : 3.8)) return false;
+    if (f.lit <= 0.25 && !f.swallow && this.sips > (this.K.sips || 1)) return false; // he has learnt that there is nothing in it
+    if (random() > this.S.thirst * 0.06) return false;
+    this.sipped = G.time;
+    this.sips++;
+    return true;
+  }
+  began(name) {
+    super.began(name);
+    this.saw = '';
+  }
+}
+// ───────────────────────── habits. (creature, mind, what the kit would do now) → a move, null for nothing, or undefined to leave it alone
+const HABITS = {
+  // three knocks, three blows, one step back. Until he is nearly dead; then he does not wait for the third knock
+  threes(f, m, n) {
+    if (n && !m.mid3) {
+      const late = f.hp < f.maxHp * 0.34;
+      m.mid3 = 1;
+      m.combo = late ? [pick(['cut', 'lunge']), 'cross', 'hop'] : ['cut', 'cross', 'lunge', 'hop'];
+      f.knocks = late ? 2 : 3;
+      f.gesture('knock');
+      return null;
+    }
+    m.mid3 = 0;
+    return n;
+  },
+  // cornered or nearly gone, he stops being careful
+  cornered(f, m, n) {
+    const c = f.hp < f.maxHp * 0.3 || (m.plan === 'flee' && f.stuck > 0.2);
+    if (c && !f.frenzy) {
+      f.frenzy = 1;
+      f.maxRun = 7;
+      f.speed.walk *= 1.4;
+      m.te.bold = 1;
+      m.te.fear = 0.05;
+      m.te.tempo *= 1.2;
+      m.breath = 100;
+      f.gesture('bare');
+      return null;
+    }
+    return undefined;
+  },
+  // he does what you do
+  mirror(f, m, n) {
+    if (!n) return undefined;
+    const w = Mimic.next(m.lastWord || 'rest');
+    m.lastWord = w || n;
+    if (!w || w === 'flare') return undefined;
+    if (w === 'roll') {
+      f.tumble(m.wayOut());
+      return null;
+    }
+    if (w === 'drink') return undefined;
+    return f.moves[w] && m.fits(f.moves[w]) ? w : undefined;
+  },
+};
+</script>
+<script data-js="js/foes/hollow_moves.js">
+// ───────────────────────── the Hollow Fathomer, part 2: what his hands remember ─────────────────────────
+// Your moves where they are yours (HC, src/actors/clips.js), slowed only in the wind-up so that they can be read; and the ones he learnt
+// after. Angles in degrees, hands from the middle of the chest, his right hand at -x. x1: left hand joins the right on the grip.
+const HOL_G = {
+  hip: [0, -0.08, 0],
+  hipR: [5, -20, 0],
+  ch: [7, -10, 0],
+  hd: [-4, 26, 0],
+  rh: [-0.31, -0.36, 0.18],
+  sw: [14, -26],
+  lh: [0.34, -0.1, 0.31],
+  la: [15, 0],
+  lf: [0.15, 0, 0.22],
+  lfR: [6, 0],
+  rf: [-0.18, 0, -0.18],
+  rfR: [-40, 0],
+  re: [8],
+  le: [-10],
+};
+const HOL_OFF = { air: [0], cy: [0], body: [0] };
+// how each of them stands when it matters
+const HOL_STANCE = {
+  // as you do
+  sound: HOL_G,
+  // the haft over the shoulder, both hands on it, in no hurry
+  carry: {
+    ...HOL_G,
+    hip: [0, -0.05, 0],
+    hipR: [3, -14, 0],
+    ch: [2, -14, -2],
+    hd: [-2, 24, 0],
+    rh: [-0.2, -0.06, 0.24],
+    sw: [-168, 47],
+    lh: [0, -0.24, 0.42],
+    lf: [0.17, 0, 0.16],
+    rf: [-0.18, 0, -0.14],
+    x1: [1],
+  },
+  // a long pole held low in both hands, point on your belt
+  pole: {
+    ...HOL_G,
+    hip: [0, -0.12, -0.03],
+    hipR: [6, -36, 0],
+    ch: [8, -30, 0],
+    hd: [-6, 58, 0],
+    rh: [-0.28, -0.32, 0.02],
+    sw: [7, 5],
+    lf: [0.15, 0, 0.32],
+    rf: [-0.18, 0, -0.26],
+    rfR: [-56, 6],
+    x1: [1],
+  },
+  // bent, small, blade close
+  crouch: {
+    ...HOL_G,
+    hip: [0, -0.2, 0.02],
+    hipR: [12, -24, 0],
+    ch: [20, -14, 0],
+    hd: [-20, 32, 0],
+    rh: [-0.27, -0.26, 0.25],
+    sw: [18, 10],
+    lh: [0.3, -0.1, 0.36],
+    lf: [0.16, 0, 0.26],
+    rf: [-0.19, 0, -0.24],
+    rfR: [-44, 12],
+  },
+  // the blade upright before her, as if it were a candle
+  candle: {
+    ...HOL_G,
+    hip: [0, -0.02, 0],
+    hipR: [0, -4, 0],
+    ch: [0, -4, 0],
+    hd: [6, 6, 0],
+    rh: [-0.1, -0.12, 0.36],
+    sw: [0, 82],
+    lh: [0.2, -0.22, 0.3],
+    lf: [0.11, 0, 0.06],
+    rf: [-0.12, 0, -0.06],
+    rfR: [-14, 0],
+  },
+  // the point let fall behind him, chain round the wrist
+  tail: {
+    ...HOL_G,
+    hip: [0, -0.13, 0],
+    hipR: [8, -30, 0],
+    ch: [14, -28, 3],
+    hd: [-10, 54, 0],
+    rh: [-0.43, -0.37, -0.06],
+    sw: [-154, -17],
+    lh: [0.24, -0.02, 0.42],
+    lf: [0.16, 0, 0.28],
+    rf: [-0.18, 0, -0.22],
+  },
+  // loose, off his balance, one shoulder down
+  loose: {
+    ...HOL_G,
+    hip: [0.02, -0.09, 0],
+    hipR: [2, -10, 4],
+    ch: [16, -4, 7],
+    hd: [6, 12, -10],
+    rh: [-0.33, -0.47, 0.12],
+    sw: [-16, -42],
+    lh: [0.27, -0.26, 0.26],
+    lf: [0.17, 0, 0.12],
+    rf: [-0.18, 0, -0.1],
+  },
+  // both arms wide and low, nothing where the head should be but neck
+  wide: {
+    ...HOL_G,
+    hip: [0, -0.14, 0.02],
+    hipR: [10, -8, 0],
+    ch: [22, -4, 0],
+    hd: [0, 8, 0],
+    rh: [-0.48, -0.32, 0.12],
+    sw: [-34, -24],
+    lh: [0.5, -0.28, 0.16],
+    lf: [0.18, 0, 0.16],
+    rf: [-0.2, 0, -0.16],
+  },
+};
+// and when nobody is looking
+const HOL_EASE = {
+  ...HOL_G,
+  hip: [0, -0.03, 0],
+  hipR: [2, -4, 0],
+  ch: [9, -3, 0],
+  hd: [8, 4, 0],
+  rh: [-0.32, -0.46, 0.06],
+  sw: [-6, -46],
+  lh: [0.29, -0.3, 0.2],
+  lf: [0.12, 0, 0.06],
+  rf: [-0.13, 0, -0.06],
+  rfR: [-14, 0],
+};
+const P_HG = mkPose(HOL_G);
+// a hero's clip with a fighter's facts laid over it. ready: the top of the wind-up, where he may wait. slow: how much longer he takes to get there
+function heroMove(names, facts) {
+  const n = [].concat(names).find(k => HC[k]);
+  if (!n) return null;
+  const c = HC[n],
+    h = c.hit ? (Array.isArray(c.hit[0]) ? c.hit : [c.hit]) : null,
+    m = Object.assign(Object.create(Clip.prototype), c, { name: n, next: undefined, hold: 0.3, spin: undefined }, h ? { hit: h } : {}, facts);
+  if (h && !facts.release) m.release = m.hit[0][0] - 0.05;
+  return m;
+}
+const HOL_MOVES = {},
+  HOL_ACTS = {};
+{
+  const G0 = HOL_G,
+    all = G0,
+    K = (n, d, k, o) => (HOL_MOVES[n] = new Clip(n, d, P_HG, k, o)),
+    A = (n, d, k, o = {}) => (HOL_ACTS[n] = new Clip(n, d, P_HG, k, o)),
+    H = (n, from, o) => {
+      const m = heroMove(from, o);
+      if (m) HOL_MOVES[n] = m;
+    };
+  // ───── yours
+  H('cut', 'L1', {
+    peak: 0.24,
+    slow: 1.75,
+    hold: 0.32,
+    dmg: 21,
+    reach: 1.15,
+    link: 0.5,
+    next: { cross: 1.6, shove: 0.35, bash: 0.3 },
+    use: { near: 0.3, far: 2.4, w: 1.1, cost: 16, cool: 4 },
+  });
+  H('cross', 'L2', {
+    peak: 0.15,
+    slow: 2,
+    hold: 0.22,
+    dmg: 21,
+    reach: 1.15,
+    link: 0.44,
+    next: { lunge: 1.3, falls: 0.5, cut: 0.4 },
+    use: { near: 0.3, far: 2.0, w: 0.4, cost: 16, cool: 6 },
+  });
+  H('lunge', 'L3', {
+    peak: 0.29,
+    slow: 1.5,
+    hold: 0.42,
+    dmg: 28,
+    kind: 'heavy',
+    reach: 1.5,
+    most: 1.6,
+    use: { near: 1.4, far: 3.6, arc: 0.45, w: 1, cost: 22, cool: 6, tags: ['chase', 'punish'] },
+  });
+  H('drop', 'H1', {
+    peak: 0.6,
+    slow: 1.3,
+    hold: 0.85,
+    dmg: 38,
+    kind: 'slam',
+    heavy: 1,
+    armour: true,
+    reach: 1.2,
+    most: 1.5,
+    link: 1.15,
+    next: { rip: 0.8 },
     use: { near: 0.4, far: 2.8, arc: 0.4, w: 0.7, cost: 30, cool: 9, tags: ['patient', 'punish'] },
   });
   H('hook', 'H2', { peak: 0.17, slow: 2.3, hold: 0.3, dmg: 30, kind: 'heavy', heavy: 1, reach: 1.1, next: { drop: 0.6 } });
@@ -9082,6 +9513,158 @@ Rooms.add('shoal.vigil', {
     }
   },
 });
+</script>
+<script data-js="js/rooms/waymarks.js">
+// A pair of warm lights stands on the onward road, a single sea-green
+// light on each side way. These are instructions from the shore you are
+// leaving. They never depend on what the next stretch of silt might offer.
+const Waymarks = {
+  dress(d) {
+    const { site, n } = d;
+    if (!['shoal', 'parish', 'kelp'].includes(site.realm.id)) return;
+    n.doors.forEach((o, i) => this.door(d, o, i));
+    if (!n.way) return;
+    if (n.join) {
+      if (site.wayLen >= 16) this.returnArch(d);
+    } else if (!site.road && site.wayLen >= 13 && gmix(n.seed, 712) % 3) this.bend(d);
+  },
+  // Try both shoulders together. Look beyond the old gateposts, but stay
+  // on the fixed length of road, clear of props and above the water.
+  door(d, o, i) {
+    const { lat } = d, hand = (gmix(d.n.seed, i) & 1) ? 1 : -1;
+    const shoulders = [o.w + 0.14, o.w - 0.26];
+    // A withy needs only a hand's breadth between the roots.
+    if (d.site.realm.id === 'kelp') shoulders.push(o.w + 0.45, max(1.4, o.w - 0.42));
+    for (const t of [2.6, 4, 1.5, 5.1]) {
+      const cx = o.x + t * o.ux, cz = o.z + t * o.uz, h = lat.at(cx, cz);
+      for (const width of shoulders) {
+        const shoulder = side => {
+          const x = cx + o.uz * side * width, z = cz - o.ux * side * width;
+          if (!lat.mine(x, z) || !d.empty(x, z, 0.28)) return;
+          const y = lat.at(x, z);
+          if (y > -0.23 && abs(y - h) < 0.42) return { x, y, z, side };
+        };
+        const a = shoulder(hand), b = o.main || !a ? shoulder(-hand) : null;
+        if (o.main ? a && b : a || b) {
+          const s = o.fork ? 1.15 : o.main ? 1 : 0.82, mark = this[d.site.realm.id];
+          if (a) mark(d, o, a, s);
+          if (b) mark(d, o, b, s);
+          return;
+        }
+      }
+    }
+  },
+  // On the Shoal the pilgrims have piled up fragments of the old road.
+  shoal(d, o, { x, y, z, side }, s) {
+    const a = o.yaw + side * 0.35;
+    for (let i = 0; i < 4; ++i)
+      d.trim('slab0', x, y + (0.04 + i * 0.113) * s, z, a + i * 1.7, s * (0.8 - 0.094 * i), { role: 'path' });
+    d.wick(x, y + 0.55 * s, z, !o.main);
+  },
+  // In the Parish two oars hold the light where their shafts cross.
+  parish(d, o, { x, y, z }, s) {
+    for (const k of [-1, 1]) {
+      const w = k * 0.24 * s;
+      d.trim('par_oar', x + w * o.uz, y - 0.08, z - w * o.ux, o.yaw, s * 0.72, { roll: k * 0.26 });
+    }
+    d.wick(x, y + 0.96 * s, z, !o.main);
+  },
+  // Each withy turns its hook in towards the passing lantern.
+  kelp(d, o, { x, y, z, side }, s) {
+    const k = 0.61 * s, a = o.yaw + (side > 0 ? PI : 0);
+    d.trim('kel_withy', x, y - 0.04, z, a, k, { flames: false });
+    d.wick(x + cos(a) * 0.505 * k, y - 0.04 + 2.09 * k, z - sin(a) * 0.505 * k, !o.main);
+  },
+
+  // On an otherwise unthemed road, try the outside of the bend first.
+  // The land can swallow the tail of the spine or the lower fruit.
+  bend(d) {
+    const { site, lat, n } = d, region = site.realm.id;
+    const first = roadAt(site, 0), last = roadAt(site, site.wayLen);
+    const outside = sin(first.yaw - last.yaw) > 0 ? 1 : -1;
+    for (const side of [outside, -outside]) {
+      for (const fraction of [0.5, 0.36, 0.64]) {
+        const t = site.wayLen * fraction;
+        const bank = (step, gap) => {
+          const p = roadAt(site, t + step, side * (n.way.w + gap)), { x, z } = p;
+          if (!lat.mine(x, z) || lat.dist(x, z) < gap * 0.65 || d.cleared(x, z) ||
+              !d.empty(x, z, 0.58) || d.blocksView(x, z, 0.85, 4)) return;
+          const y = lat.at(x, z);
+          if (y > -0.7) return { ...p, y };
+        };
+        const a = bank(0, 1.7);
+        if (!a) continue;
+        const trim = (p, m, s, sink, turn = 0) => d.trim(m, p.x, p.y - sink, p.z, p.yaw + turn, s, { src: 'bend' });
+        if (region === 'shoal') {
+          trim(a, 'vertebra', 0.93, 0.32, PI / 2);
+          for (const i of [1, 2]) {
+            const b = bank(i * 2.2, 1.7 + i * 0.27);
+            if (!b) break;
+            trim(b, 'vertebra', 0.93 - i * 0.19, 0.32 + i * 0.17, PI / 2 + side * i * 0.2);
+          }
+        } else if (region === 'parish') {
+          trim(a, 'par_mast', 0.78, 0.1);
+          trim(a, 'par_rose', 0.45, -5.45);
+        } else {
+          trim(a, 'kel_bull', 1.1, 0.09, side * PI / 2);
+          const b = bank(1.8, 1.3);
+          if (b) trim(b, 'kel_bullb', 0.87, 0.08, -side * PI / 2);
+        }
+        return;
+      }
+    }
+  },
+
+  // A road that comes back to known ground carries a high crossing. Keep
+  // the middle clear for the camera, including near the crown of a hill.
+  returnArch(d) {
+    const { site, lat, n } = d, region = site.realm.id;
+    const overhead = d.puts.filter(p => p.role === 'over' || p.m === 'kel_gate' || p.m === 'kel_curtain');
+    const gap = region === 'parish' ? 3.2 : 4.5;
+    for (const fraction of [0.5, 0.32, 0.68, 0.41, 0.59, 0.22, 0.78, 0.26, 0.74]) {
+      const { x, z, yaw } = roadAt(site, fraction * site.wayLen);
+      if (!lat.mine(x, z) || overhead.some(p => hypot(p.wx - x, p.wz - z) < gap)) continue;
+      const y = lat.at(x, z);
+      if (!Number.isFinite(y)) continue;
+      const air = { src: 'crossing' };
+      if (region === 'kelp') {
+        // A moored coracle with a lamp let down from the hull.
+        d.trim('kel_coracles', x, y + 7.1, z, yaw + PI / 2, 1, air);
+        d.trim('kel_lamp', x, y + 4.1, z, yaw, 1.04, air);
+        return;
+      }
+      const w = n.way.w + (region === 'parish' ? 1.12 : 1.42), u = cos(yaw), v = -sin(yaw);
+      const bank = side => {
+        const bx = x + side * u * w, bz = z + side * v * w, by = lat.at(bx, bz);
+        if (lat.mine(bx, bz) && lat.dist(bx, bz) > 0.25 && abs(by - y) < 1.5 && d.empty(bx, bz, region === 'parish' ? 0.48 : 0.66))
+          return { x: bx, y: by, z: bz };
+      };
+      const a = bank(-1), b = bank(1);
+      if (!a || !b) continue;
+      if (region === 'parish') {
+        // The rose window faces both approaches to the bridge.
+        const floor = min(a.y, b.y), s = w / 2.95;
+        if (abs(a.y - b.y) > 0.72 || floor + s * 3.95 < y + 3.5) continue;
+        d.trim('par_arch', x, floor, z, yaw, s, air);
+        d.trim('par_rose', x, floor + s * 5.94, z, yaw, 0.49 * s, air);
+      } else {
+        // Lay the chain link by link on a shallow sag. The two columns
+        // meet the same high-water line even when the banks are uneven.
+        const high = y + 5.9, count = Math.ceil(w * 2.6), sag = 1.25;
+        for (const p of [a, b]) {
+          d.trim('pillarB', p.x, p.y - 0.1, p.z, yaw, (high - p.y + 0.1) / 4.3, air);
+          d.wick(p.x, high + 0.09, p.z, true);
+        }
+        for (let i = 0; i < count; i++) {
+          const t = (i + 0.5) * 2 / count - 1, dx = 2 * w / count, dy = 4 * sag * t / count;
+          d.trim('link', x + u * t * w, high - sag * (1 - t * t), z + v * t * w,
+            yaw + PI / 2, hypot(dx, dy) / 0.61, { ...air, lean: atan2(dx, dy), spin: (i % 2) * PI / 2 });
+        }
+      }
+      return;
+    }
+  },
+};
 </script>
 <script data-js="js/story/story.js">
 // ───────────────────────── story: every line in the game, and which one to say now ─────────────────────────
@@ -18468,6 +19051,11 @@ const Chart = {
   },
   // ───── the ground as one field of distances: below 0 is lit ground, above it how far off the dark is
   field(D, floorOnly = false) {
+    return runAll(this.raster(D, floorOnly));
+  },
+  // The sheet and the compass use the same grid. During play this iterator
+  // shares the frame budget with streaming instead of holding up a frame.
+  *raster(D, floorOnly = false) {
     const c = D.cell || 0.5,
       M = floorOnly ? 3 : 15,
       [x0, z0, x1, z1] = D.bounds,
@@ -18489,7 +19077,8 @@ const Chart = {
         }
     };
     if (D.walk) box(...(D.bakedBounds || D.bounds), D.walk);
-    for (const r of D.rooms)
+    for (const r of D.rooms) {
+      yield;
       if (r.distance) box(r.x - r.r, r.z - r.r, r.x + r.r, r.z + r.r, r.distance);
       else if (r.outline && r.outline.length > 2) {
         const P = r.outline,
@@ -18497,21 +19086,87 @@ const Chart = {
           zs = P.map(p => p[1]);
         box(min(...xs), min(...zs), max(...xs), max(...zs), (x, z) => polyDist(P, x, z));
       } else if (!D.walk || r.kind === 'way') box(r.x - r.r, r.z - r.r, r.x + r.r, r.z + r.r, (x, z) => hypot(x - r.x, z - r.z) - r.r);
-    for (const w of D.ways || []) {
-      const L = w.line,
-        xs = L.map(p => p[0]),
-        zs = L.map(p => p[1]);
-      box(min(...xs), min(...zs), max(...xs), max(...zs), (x, z) => lineDist(L, x, z) - (w.w || 2));
+    }
+    // A long curving road used to test every segment at every cell of
+    // its enclosing rectangle. A segment can only lower distances within
+    // its width plus the field margin. Clip each one to that band, also
+    // retaining the original outer crop so the engraving stays identical.
+    for (const { line, w } of D.ways || []) {
+      yield;
+      const width = w || 2, band = M + width;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of line) {
+        x0 = min(x0, x); x1 = max(x1, x);
+        z0 = min(z0, z); z1 = max(z1, z);
+      }
+      const left = max(0, floor((x0 - M - gx) / c)), right = min(W - 1, Math.ceil((x1 + M - gx) / c)),
+        top = max(0, floor((z0 - M - gz) / c)), bottom = min(H - 1, Math.ceil((z1 + M - gz) / c));
+      for (let k = 1; k < line.length; k++) {
+        const [ax, az] = line[k-1], [ex, ez] = line[k], bx = ex - ax, bz = ez - az,
+          square = bx * bx + bz * bz || 1e-9,
+          lo = max(left, floor((min(ax, ex) - band - gx) / c)),
+          hi = min(right, Math.ceil((max(ax, ex) + band - gx) / c)),
+          first = max(top, floor((min(az, ez) - band - gz) / c)),
+          last = min(bottom, Math.ceil((max(az, ez) + band - gz) / c));
+        for (let j = first; j <= last; j++) {
+          const z = gz + j * c - az, dot = z * bz;
+          for (let i = lo, o = j * W + lo; i <= hi; i++, o++) {
+            const limit = f[o] + width;
+            if (limit <= 0) continue;
+            const x = gx + i * c - ax, t = max(0, min(1, (x * bx + dot) / square)),
+              dx = x - bx * t, dz = z - bz * t, d2 = dx * dx + dz * dz;
+            if (d2 < limit * limit) f[o] = sqrt(d2) - width;
+          }
+        }
+      }
     }
     return { f, W, H, c, gx, gz };
+  },
+  // Classify a row once for all nine contours. Only visit a square at
+  // levels that separate its corners. Keep scan order (even across saddles)
+  // so the engraved coastline and its seeded flourishes stay the same.
+  *contours(F, alive = () => true, project) {
+    const levels = [0, 0.7, 1.55, 2.6, 3.9, 5.5, 7.4, 9.6, 12.2],
+      { W, H, f } = F, cells = levels.map(() => []), lines = [];
+    let row = new Uint8Array(W), prev = new Uint8Array(W);
+    for (let y = 0; y < H; y++) {
+      if (y % 32 === 0) {
+        yield;
+        if (!alive()) return null;
+      }
+      const base = y * W;
+      for (let x = 0; x < W; x++) {
+        const v = f[base + x];
+        let band = levels.length;
+        while (band && v < levels[band - 1]) band--;
+        row[x] = band;
+        if (!y || !x) continue;
+        const a = prev[x - 1], b = prev[x], d = row[x - 1];
+        if (a === b && a === d && a === band) continue;
+        const end = max(a, b, d, band);
+        for (let j = min(a, b, d, band); j < end; j++) cells[j].push(base + x - W - 1);
+      }
+      const swap = prev;
+      prev = row;
+      row = swap;
+    }
+    for (let i = 0; i < levels.length; i++) {
+      yield;
+      if (!alive()) return null;
+      const paths = chartContour(F, levels[i], cells[i]);
+      cells[i] = null;
+      lines.push(project ? paths.map(P => P.map(([a, b]) => project(a, b))) : paths);
+    }
+    return lines;
   },
   // ───── the sheet. s: pixels to a metre. Answers { canvas, bare, at(x, z), s, D }: `bare` is the same sheet before the ground was drawn on it.
   // It is made in steps with a breath between them, so the screen never stands still
   async sheet(D, { s = 0, max: most = matchMedia('(pointer:coarse)').matches ? 3.8e6 : 5.4e6, bare = true, alive = () => true } = {}) {
-    const F = this.field(D),
+    const F = typeof Work === 'undefined' ? this.field(D) : await Work.add(this.raster(D), 0),
       [x0, z0, x1, z1] = D.bounds,
       rnd = Stuff.rnd(this.seed + (D.name || '').length * 31),
       INK = this.INK;
+    if (!alive()) return null;
     // a sheet wants to be nearly 3 to 4 whatever shape the ground has; the spare paper holds the cartouche and the rose
     const gw = x1 - x0,
       gh = z1 - z0;
@@ -18553,6 +19208,7 @@ const Chart = {
         if (spots.face && D.plate) this.face(t, spots.face);
         if (spots.cart) this.wax(t, spots.cart);
       };
+    if (!alive()) return null;
     this.paper(T);
     this.names(T);
     // places for the ornaments: wherever the paper is emptiest
@@ -18568,11 +19224,10 @@ const Chart = {
       B = b;
       await rest();
     }
-    const lines = [0, 0.7, 1.55, 2.6, 3.9, 5.5, 7.4, 9.6, 12.2].map(d =>
-      chartContour(F, d).map(P => P.map(([a, b]) => [X(F.gx + a * F.c), Y(F.gz + b * F.c)])),
-    );
-    await rest();
     if (!alive()) return null;
+    const jobs = this.contours(F, alive, (a, b) => [X(F.gx + a * F.c), Y(F.gz + b * F.c)]);
+    const lines = typeof Work === 'undefined' ? runAll(jobs) : await Work.add(jobs, 0);
+    if (!alive() || !lines) return null;
     this.wash(T, lines[0]);
     await rest();
     this.coast(T, lines);
@@ -19582,23 +20237,8 @@ function polyDist(P, x, z) {
   d = Math.sqrt(d);
   return inside ? -d : d;
 }
-function lineDist(L, x, z) {
-  let d = 1e9;
-  for (let i = 1; i < L.length; i++) {
-    const ax = L[i - 1][0],
-      az = L[i - 1][1],
-      bx = L[i][0] - ax,
-      bz = L[i][1] - az,
-      t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1e-9))),
-      dx = x - ax - bx * t,
-      dz = z - az - bz * t,
-      q = dx * dx + dz * dz;
-    if (q < d) d = q;
-  }
-  return Math.sqrt(d);
-}
 // marching squares: every line along which the field has this value, joined up, rounded once. The low side is always on the same hand
-function chartContour({ f, W, H }, v) {
+function chartContour({ f, W, H }, v, cells) {
   const next = new Map(),
     pt = new Map(),
     N = W * H,
@@ -19609,35 +20249,34 @@ function chartContour({ f, W, H }, v) {
       }
       return e;
     };
-  for (let y = 0; y < H - 1; y++)
-    for (let x = 0; x < W - 1; x++) {
-      const i = y * W + x,
-        a = f[i],
-        b = f[i + 1],
-        c = f[i + W + 1],
-        d = f[i + W],
-        k = (a < v ? 1 : 0) | (b < v ? 2 : 0) | (c < v ? 4 : 0) | (d < v ? 8 : 0);
-      if (k === 0 || k === 15) continue;
-      const T = () => E(i, x, y, a, b, 1),
-        R = () => E(N + i + 1, x + 1, y, b, c, 0),
-        B = () => E(i + W, x, y + 1, d, c, 1),
-        L = () => E(N + i, x, y, a, d, 0),
-        go = (p, q) => next.set(p, q);
-      if (k === 1) go(T(), L());
-      else if (k === 2) go(R(), T());
-      else if (k === 3) go(R(), L());
-      else if (k === 4) go(B(), R());
-      else if (k === 5) (go(T(), L()), go(B(), R()));
-      else if (k === 6) go(B(), T());
-      else if (k === 7) go(B(), L());
-      else if (k === 8) go(L(), B());
-      else if (k === 9) go(T(), B());
-      else if (k === 10) (go(R(), T()), go(L(), B()));
-      else if (k === 11) go(R(), B());
-      else if (k === 12) go(L(), R());
-      else if (k === 13) go(T(), R());
-      else if (k === 14) go(L(), T());
-    }
+  for (const i of cells) {
+    const x = i % W, y = (i - x) / W,
+      a = f[i],
+      b = f[i + 1],
+      c = f[i + W + 1],
+      d = f[i + W],
+      k = (a < v ? 1 : 0) | (b < v ? 2 : 0) | (c < v ? 4 : 0) | (d < v ? 8 : 0);
+    if (k === 0 || k === 15) continue;
+    const T = () => E(i, x, y, a, b, 1),
+      R = () => E(N + i + 1, x + 1, y, b, c, 0),
+      B = () => E(i + W, x, y + 1, d, c, 1),
+      L = () => E(N + i, x, y, a, d, 0),
+      go = (p, q) => next.set(p, q);
+    if (k === 1) go(T(), L());
+    else if (k === 2) go(R(), T());
+    else if (k === 3) go(R(), L());
+    else if (k === 4) go(B(), R());
+    else if (k === 5) (go(T(), L()), go(B(), R()));
+    else if (k === 6) go(B(), T());
+    else if (k === 7) go(B(), L());
+    else if (k === 8) go(L(), B());
+    else if (k === 9) go(T(), B());
+    else if (k === 10) (go(R(), T()), go(L(), B()));
+    else if (k === 11) go(R(), B());
+    else if (k === 12) go(L(), R());
+    else if (k === 13) go(T(), R());
+    else if (k === 14) go(L(), T());
+  }
   const out = [];
   while (next.size) {
     const s = next.keys().next().value,
@@ -19706,6 +20345,7 @@ Object.assign(UI, {
     else {
       Chart.last = null;
       await new Promise(r => setTimeout(r, 340)); // let the screen arrive first
+      if (!alive) return;
       S = await Chart.sheet(D, { alive: () => alive });
       if (!S || !alive) return;
       Chart.last = { key, S };
@@ -20302,6 +20942,21 @@ const Layer = {
       card.className = 'card neat ' + cls;
       card.setAttribute('aria-label', title);
       card.innerHTML = `<div class="wrds"><h3>${LET(title)}</h3>${say ? `<p class="say">${say}</p>` : ''}${body ? `<div class="body">${body}</div>` : ''}</div>${acts.length ? '<div class="acts"></div>' : ''}`;
+      if (cls === 'newer') {
+        e.classList.add('release');
+        const pane = card.querySelector('.wrds');
+        pane.tabIndex = 0;
+        pane.setAttribute('role', 'region');
+        pane.setAttribute('aria-label', 'Update details');
+        // Keyboard and pad share the arrow handler. Leave the scroll pane at
+        // either end so focus can still reach the action buttons.
+        pane.steer = (dx, dy) => {
+          if (!dy) return false;
+          const before = pane.scrollTop;
+          pane.scrollTop += dy * pane.clientHeight * 0.75;
+          return pane.scrollTop !== before;
+        };
+      }
       const box = card.querySelector('.acts');
       for (const a of acts) {
         const b = document.createElement('button');
@@ -21785,8 +22440,8 @@ UI.updateCard = ({ version, memo = [], size = 0, onYes, onNo }) => {
   const FACE = {
     ask: () => ({
       title: 'A new version',
-      say: 'Something has come down the line.',
-      body: `<h4>What is new${version ? ` in ${esc(version)}` : ''}</h4><ul class="memo">${memo.map(m => `<li>${esc(m)}</li>`).join('')}</ul><p class="small">${mb}Everything you have lit is kept.</p>`,
+      say: mb + 'Your descents will be kept.',
+      body: `<h4>What is new${version ? ` in ${esc(version)}` : ''}</h4><ul class="memo">${memo.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`,
       acts: [
         { t: 'Install now', main: 1, stay: 1, f: yes },
         { t: 'Not now', stay: 1, f: () => (away(), no()) },
@@ -24648,7 +25303,8 @@ const Update = (() => {
     no = false;
     if (card) card.close();
     to('asking');
-    card = UI.updateCard({ version: v.version, memo: v.memo, size: v.need, onYes: install, onNo: later });
+    const memo = Array.isArray(v.details) && v.details.length && v.details.every(t => typeof t === 'string') ? v.details : v.memo;
+    card = UI.updateCard({ version: v.version, memo, size: v.need, onYes: install, onNo: later });
     // Recover an interrupted transfer. A full device or damaged file needs
     // an explicit retry, even if the app was closed while showing the error.
     if (store && recall('agreed') === v.hash) {
@@ -24769,6 +25425,7 @@ const Update = (() => {
   function gift() {
     const name = `Hadal ${U.next.version}.html`,
       c = Layer.card({
+        cls: 'newer',
         title: 'The new page is here',
         say: 'This page cannot replace itself, so the new one is a file.',
         body: '<p class="small">Your descents are already inside it. Open that one from now on.</p>',
@@ -24809,6 +25466,7 @@ const Update = (() => {
         if (s.bad && s.bad !== recall('mourned')) {
           Layer.whenQuiet(() =>
             Layer.card({
+              cls: 'newer',
               title: 'Back on ' + me.version,
               say: 'The last update did not start on this device, so the version before it is back.',
               body: '<p class="small">Everything you have lit is kept.</p>',

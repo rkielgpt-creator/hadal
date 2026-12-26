@@ -30,8 +30,8 @@ UI.updateCard = ({ version, memo = [], size = 0, onYes, onNo }) => {
   const FACE = {
     ask: () => ({
       title: 'A new version',
-      say: 'Something has come down the line.',
-      body: `<h4>What is new${version ? ` in ${esc(version)}` : ''}</h4><ul class="memo">${memo.map(m => `<li>${esc(m)}</li>`).join('')}</ul><p class="small">${mb}Everything you have lit is kept.</p>`,
+      say: mb + 'Your descents will be kept.',
+      body: `<h4>What is new${version ? ` in ${esc(version)}` : ''}</h4><ul class="memo">${memo.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`,
       acts: [
         { t: 'Install now', main: 1, stay: 1, f: yes },
         { t: 'Not now', stay: 1, f: () => (away(), no()) },

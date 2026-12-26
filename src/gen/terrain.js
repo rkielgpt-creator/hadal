@@ -26,6 +26,53 @@ const hexRGB = s =>
     return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   });
 
+// A square of 8 by 8 samples fits inside 2.5 m of its centre.
+// Distance to a hull or segment varies by at most that much. A segment
+// more than two radii behind the closest cannot win at any corner.
+class TerrainBand {
+  constructor(site) {
+    const h = site.n.hull;
+    this.data = new Float64Array(h.quick.length);
+    this.dist = new Float64Array(h.length);
+    this.road = site.way ? new Float64Array(site.way.length / 3) : null;
+  }
+  select(site, sites, x, z) {
+    const radius = 5 * CELL, margin = LOCK + SOFT + radius,
+      h = site.n.hull, d = this.dist, data = this.data;
+    let best = Infinity;
+    for (let l = 0; l < h.length; l++) {
+      const s = h[l];
+      d[l] = segD(x, z, s[0], s[1], s[2], s[3]) - s[4];
+      best = min(best, d[l]);
+    }
+    if (best > margin) {
+      this.first = -1;
+      return;
+    }
+    // Preserve segment order for ties, including on hairpins.
+    let count = 0;
+    for (let l = 0; l < h.length; l++) if (d[l] <= best + 2 * radius)
+      for (let i = 0; i < 6; i++) data[count++] = h.quick[l * 6 + i];
+    this.quick = data.subarray(0, count);
+    let first = 0;
+    while (first < sites.length - 1 && hullD(sites[first].n.hull, x, z) > margin) first++;
+    this.first = first;
+    const road = this.road, a = site.way;
+    if (road) {
+      best = Infinity;
+      for (let l = 1; l < road.length; l++) {
+        const t = l * 3;
+        road[l] = segD(x, z, a[t - 3], a[t - 2], a[t], a[t + 1]);
+        best = min(best, road[l]);
+      }
+      this.start = 1;
+      this.end = road.length;
+      while (road[this.start] > best + 2 * radius) this.start++;
+      while (road[this.end - 1] > best + 2 * radius) this.end--;
+    }
+  }
+}
+
 class Lattice {
   // the part of the plane one site may own, sampled
   constructor(site, sites) {
@@ -52,27 +99,34 @@ class Lattice {
   // fills row by row, so the main thread can stop between rows if it has to do the work itself
   *fill() {
     const { w, d, x0, z0, land, h, D, F, O, by } = this,
-      n = this.site.n,
       M = LOCK + SOFT;
-    // squares of 4 m that lie wholly outside are not looked at
-    const B = 8,
-      bw = Math.ceil(w / B),
-      out = new Uint8Array(bw * Math.ceil(d / B));
-    for (let j = 0; j < d; j += B)
-      for (let i = 0; i < w; i += B) if (hullD(n.hull, x0 + (i + 3.5) * CELL, z0 + (j + 3.5) * CELL) > M + 2.6) out[(j / B) * bw + i / B] = 1;
+    // Keep the tide channels sampled by Site.land until the mesh is
+    // coloured. Use doubles to keep vertex bytes identical, cap at 1.5 MiB.
+    const sea = this.site.current,
+      tide = (this.tide = w * d <= 65536 ? new Float64Array(w * d * 3) : null);
+    // Keep just one row of squares and reuse it as we descend the grid.
+    const bands = Array.from({ length: Math.ceil(w / 8) }, () => new TerrainBand(this.site));
     for (let j = 0; j < d; j++) {
       const z = z0 + j * CELL;
+      if (j % 8 === 0) for (let i = 0; i < w; i += 8)
+        bands[i >> 3].select(this.site, land.sites, x0 + (i + 3.5) * CELL, z + 3.5 * CELL);
       for (let i = 0; i < w; i++) {
-        if (out[(j >> 3) * bw + (i >> 3)]) continue;
+        const band = bands[i >> 3];
+        if (band.first < 0) continue;
         const x = x0 + i * CELL,
-          hd = hullD(n.hull, x, z);
+          hd = flatD(band.quick, x, z);
         if (hd > M) continue;
         const o = j * w + i;
-        h[o] = land.at(x, z, hd);
+        h[o] = land.at(x, z, hd, band);
         D[o] = land.D;
         F[o] = land.F;
         O[o] = land.O;
         by[o] = land.by;
+        if (tide && by[o] === this.k) {
+          tide[o * 3] = sea.bed;
+          tide[o * 3 + 1] = sea.shelf;
+          tide[o * 3 + 2] = sea.ripple;
+        }
       }
       if (j % 6 === 5) yield;
     }
@@ -126,14 +180,16 @@ function shadeGround(lat, puts) {
       flat = hh < 0.3,
       reach = flat ? 0.35 : 0.5 + min(hh, 5) * 0.55,
       k = flat ? 0.22 : min(0.75, 0.35 + hh * 0.14),
-      R = r + reach,
+      R = r + reach, edge = (r * 0.85 + reach + 0.01) ** 2,
       i0 = max(0, Math.floor((p.wx - R - x0) / CELL)),
       i1 = min(w - 1, Math.ceil((p.wx + R - x0) / CELL)),
       j0 = max(0, Math.floor((p.wz - R - z0) / CELL)),
       j1 = min(d - 1, Math.ceil((p.wz + R - z0) / CELL));
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
-        const e = hypot(x0 + i * CELL - p.wx, z0 + j * CELL - p.wz) - r * 0.85;
+        const dx = x0 + i * CELL - p.wx, dz = z0 + j * CELL - p.wz;
+        if (dx * dx + dz * dz > edge) continue;
+        const e = hypot(dx, dz) - r * 0.85;
         if (e < reach) ao[j * w + i] *= 1 - k * (1 - smooth(-0.1, reach, e));
       }
   }
@@ -143,19 +199,14 @@ function shadeGround(lat, puts) {
 // the visible ground of a site: [positions u16x4, normals i16x2, colour u8x4, material u8x4] as the terrain shader reads it
 function* terrainMesh(lat, ao, T) {
   const { w, d, h, D, F, x0, z0, k } = lat,
-    index = new Int32Array(w * d).fill(-1),
-    vx = [],
-    tri = [];
-  const vert = o => {
-    if (index[o] < 0) {
-      index[o] = vx.length;
-      vx.push(o);
-    }
-    return index[o];
-  };
-  const own = new Int16Array((w >> 1) * (d >> 1)),
+    own = new Int16Array((w >> 1) * (d >> 1)),
     ow = w >> 1;
-  for (let j = 0; j + 2 < d; j += 2) for (let i = 0; i + 2 < w; i += 2) own[(j >> 1) * ow + (i >> 1)] = lat.owner(i, j);
+  let cells = 0;
+  for (let j = 0; j + 2 < d; j += 2) for (let i = 0; i + 2 < w; i += 2) {
+    const owner = lat.owner(i, j);
+    own[(j >> 1) * ow + (i >> 1)] = owner;
+    if (owner === k) cells++;
+  }
   const O = (i, j) => (i < 0 || j < 0 || i + 2 >= w || j + 2 >= d ? -1 : own[(j >> 1) * ow + (i >> 1)]);
   // small squares where people walk and where the land bends sharply
   const fine = (i, j) => {
@@ -186,14 +237,44 @@ function* terrainMesh(lat, ao, T) {
         if (near) rim.push((j >> 1) * ow + (i >> 1));
       }
     for (const c of rim) own[c] = k;
+    cells += rim.length;
   }
   const isFine = new Uint8Array(own.length);
   for (let j = 0; j + 2 < d; j += 2) for (let i = 0; i + 2 < w; i += 2) if (O(i, j) === k) isFine[(j >> 1) * ow + (i >> 1)] = fine(i, j) ? 1 : 0;
-  const quad = (a, b, c, e) => {
-    // split along the flatter diagonal
-    if (abs(h[a] - h[e]) <= abs(h[b] - h[c])) tri.push(vert(a), vert(c), vert(e), vert(a), vert(e), vert(b));
-    else tri.push(vert(a), vert(c), vert(b), vert(b), vert(c), vert(e));
+  // A one-metre cell has at most nine vertices and eight triangles.
+  // Allocate once instead of growing JS arrays and copying their contents
+  // during a collection. Preserve the traversal order across both diagonals.
+  const index = new Int32Array(w * d).fill(-1), capacity = min(w * d, cells * 9),
+    vx = new Uint32Array(capacity),
+    tri = capacity > 65535 ? new Uint32Array(cells * 24) : new Uint16Array(cells * 24);
+  let n = 0, count = 0;
+  const vert = o => {
+    if (index[o] < 0) {
+      index[o] = n;
+      vx[n++] = o;
+    }
+    return index[o];
   };
+  const quad = (a, b, c, e) => {
+    const i = vert(a), j = vert(c);
+    tri[count++] = i;
+    tri[count++] = j;
+    // split along the flatter diagonal
+    if (abs(h[a] - h[e]) <= abs(h[b] - h[c])) {
+      const v = vert(e);
+      tri[count++] = v;
+      tri[count++] = i;
+      tri[count++] = v;
+      tri[count++] = vert(b);
+    } else {
+      const v = vert(b);
+      tri[count++] = v;
+      tri[count++] = v;
+      tri[count++] = j;
+      tri[count++] = vert(e);
+    }
+  };
+  const mid = (a, b) => O(a, b) !== k || isFine[(b >> 1) * ow + (a >> 1)], rim = [];
   for (let j = 0; j + 2 < d; j += 2) {
     for (let i = 0; i + 2 < w; i += 2) {
       if (O(i, j) !== k) continue;
@@ -203,15 +284,15 @@ function* terrainMesh(lat, ao, T) {
         continue;
       }
       // a neighbour with small squares, or one built by another site, puts a point in the middle of the shared edge
-      const mid = (a, b) => O(a, b) !== k || isFine[(b >> 1) * ow + (a >> 1)];
       const s = mid(i, j - 2),
         n = mid(i, j + 2),
         l = mid(i - 2, j),
         r = mid(i + 2, j);
       if (!s && !n && !l && !r) quad(o, o + 2, o + 2 * w, o + 2 * w + 2);
       else {
-        const c = o + w + 1,
-          rim = [o];
+        const c = vert(o + w + 1);
+        rim.length = 0;
+        rim.push(o);
         if (l) rim.push(o + w);
         rim.push(o + 2 * w);
         if (n) rim.push(o + 2 * w + 1);
@@ -219,14 +300,17 @@ function* terrainMesh(lat, ao, T) {
         if (r) rim.push(o + w + 2);
         rim.push(o + 2);
         if (s) rim.push(o + 1);
-        for (let q = 0; q < rim.length; q++) tri.push(vert(c), vert(rim[q]), vert(rim[(q + 1) % rim.length]));
+        for (let q = 0; q < rim.length; q++) {
+          tri[count++] = c;
+          tri[count++] = vert(rim[q]);
+          tri[count++] = vert(rim[(q + 1) % rim.length]);
+        }
       }
     }
     if (j % 16 === 0) yield;
   }
   // vertices
-  const n = vx.length,
-    ab = new ArrayBuffer(n * 20),
+  const ab = new ArrayBuffer(n * 20),
     u16 = new Uint16Array(ab),
     i16 = new Int16Array(ab),
     u8 = new Uint8Array(ab),
@@ -235,7 +319,8 @@ function* terrainMesh(lat, ao, T) {
     units = 128, ext = 65535 / units,
     lo = [x0, 1e9, z0];
   let hi = -1e9;
-  for (const o of vx) {
+  for (let q = 0; q < n; q++) {
+    const o = vx[q];
     if (h[o] < lo[1]) lo[1] = h[o];
     if (h[o] > hi) hi = h[o];
   }
@@ -285,15 +370,20 @@ function* terrainMesh(lat, ao, T) {
     const hollow = cnt ? sum / cnt : 0,
       shade = clamp(ao[o] * (1 - 0.62 * max(0, hollow)) + 0.12 * max(0, -hollow), 0.06, 1);
     // Silt settles in the channel. Exposed ridges catch a paler edge.
-    const sea = lat.site.current;
-    sea.sample(x, z);
+    const sea = lat.site.current, tide = lat.tide;
+    if (!tide || lat.by[o] !== k) sea.sample(x, z);
+    else {
+      sea.bed = tide[o * 3];
+      sea.shelf = tide[o * 3 + 1];
+      sea.ripple = tide[o * 3 + 2];
+    }
     const n1 = gfbm(x * 0.35, z * 0.35, 3),
       n2 = gnoise(x * 1.9, z * 1.9),
       t = sat(0.48 + n1 * 1.06 + n2 * 0.17 + sea.shelf * 0.29 + sea.ripple * 0.065),
       rel = y - F[o],
       rk = sat(smooth(0.88, 0.62, ny) + smooth(0.9, 2.4, rel) * 0.65 + smooth(0.1, 0.45, gnoise(x * 0.5 + 7, z * 0.5)) * 0.45),
       damp_ = max(smooth(0.05, -0.25, y), sea.bed * 0.58 * smooth(1.8, 0, y)),
-      grow = smooth(0.28, 0.0, abs(y - 0.02)) * smooth(-0.1, 0.35, gnoise(x * 0.8 + 2, z * 0.8)) * 0.6,
+      grow = abs(y - 0.02) >= 0.28 ? 0 : smooth(0.28, 0.0, abs(y - 0.02)) * smooth(-0.1, 0.35, gnoise(x * 0.8 + 2, z * 0.8)) * 0.6,
       t2 = sat(0.5 + n2 * 0.7 + n1 * 0.6);
     for (let a = 0; a < 3; a++) {
       let v = c.f0[a] + (c.f1[a] - c.f0[a]) * t;
@@ -325,8 +415,9 @@ function* terrainMesh(lat, ao, T) {
     i16[q * 10 + 5] = Math.round(ey * 32767);
     if (q % 2500 === 2499) yield;
   }
+  lat.tide = null;
   const big = n > 65535,
-    ix = big ? new Uint32Array(tri) : new Uint16Array(tri);
+    ix = !big && tri.BYTES_PER_ELEMENT === 4 ? new Uint16Array(tri.subarray(0, count)) : tri.slice(0, count);
   return { ab, ix, ix2: null, st: 20, big, n, k: ix.length, k2: 0, lo, ext, hi: [x0 + (w - 1) * CELL, hi, z0 + (d - 1) * CELL], sk: 0 };
 }
 const DX8 = [1, 1, 0, -1, -1, -1, 0, 1],

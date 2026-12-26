@@ -10,6 +10,8 @@ const cm = v => Math.round(v * 100) / 100,
   // ±3.142 would cross the wrap boundary the next time a save is loaded.
   mr = v => clamp(Math.round(wrapA(v) * 1000), -3141, 3141) / 1000;
 const KINDS = ['fight', 'quiet', 'vista', 'treasure'];
+// All candidates use the same small rings of clearance samples.
+const UNIT_RINGS = new Map();
 
 // distance from a point to the simple outline of a node: discs and lanes, five numbers each [ax, az, bx, bz, radius], as a list of lists
 // or, much faster, laid end to end in one array (quick)
@@ -43,12 +45,18 @@ function flatD(h, x, z) {
 }
 const flatten = h => {
   const f = new Float64Array(h.length * 6);
-  h.forEach((s, i) => {
-    const bx = s[2] - s[0],
+  for (let i = 0, j = 0; i < h.length; i++) {
+    const s = h[i],
+      bx = s[2] - s[0],
       bz = s[3] - s[1],
       l = bx * bx + bz * bz;
-    f.set([s[0], s[1], bx, bz, s[4], l > 0 ? 1 / l : 0], i * 6);
-  });
+    f[j++] = s[0];
+    f[j++] = s[1];
+    f[j++] = bx;
+    f[j++] = bz;
+    f[j++] = s[4];
+    f[j++] = l > 0 ? 1 / l : 0;
+  }
   h.quick = f;
   return h;
 };
@@ -164,6 +172,7 @@ class Realm {
         {
           tpl: t.id,
           kind: t.kind,
+          detail: 1,
           seed: (R0.next() * 4294967296) >>> 0,
           x: 0,
           z: 0,
@@ -187,7 +196,7 @@ class Realm {
       o.uz = cos(o.yaw);
       if (o.to === undefined) o.to = -1;
     }
-    n.hull = flatten((n.hull || Realm.hull(n)).slice());
+    n.hull = flatten(n.hull ? n.hull.slice() : Realm.hull(n));
     let x0 = 1e9,
       z0 = 1e9,
       x1 = -1e9,
@@ -265,27 +274,52 @@ class Realm {
   // ───── is there room for it? h: outline of the new piece as sample points
   // kin: the nodes it grows out of or joins, which it may touch
   free(pts, ...kin) {
-    for (const p of pts)
-      for (const n of this.nodes) {
-        const b = n.box,
-          m = LOCK + SOFT;
-        if (p[0] < b[0] - m || p[1] < b[1] - m || p[0] > b[2] + m || p[1] > b[3] + m) continue;
-        const d = hullD(n.hull, p[0], p[1]);
-        if ((d < 3.4 && !kin.includes(n.id) && n.kind !== 'base') || lockAt(n, d, p[0], p[1]) > 0.002) return false;
+    // Bound the whole group first. A distant room used to be checked once
+    // per sample, including all of its spires. A spire can be outside the
+    // room's own box, so give it an independent broad-phase test.
+    if (!pts.length) return true;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const p of pts) {
+      x0 = min(x0, p[0]);
+      z0 = min(z0, p[1]);
+      x1 = max(x1, p[0]);
+      z1 = max(z1, p[1]);
+    }
+    const pad = LOCK + SOFT;
+    for (let i = this.nodes.length - 1; i >= 0; i--) {
+      const n = this.nodes[i], b = n.box;
+      if (x1 >= b[0] - pad && z1 >= b[1] - pad && x0 <= b[2] + pad && z0 <= b[3] + pad) {
+        const other = !kin.includes(n.id) && n.kind !== 'base';
+        for (const p of pts) {
+          const x = p[0], z = p[1];
+          if (x < b[0] - pad || z < b[1] - pad || x > b[2] + pad || z > b[3] + pad) continue;
+          // At d=0 the lock is maximal (the rim is solid and the flank
+          // widest). A clear throat here is open for every true distance.
+          if (!other && lockAt(n, 0, x, z) <= 0.002) continue;
+          const d = hullD(n.hull, x, z);
+          if ((d < 3.4 && other) || lockAt(n, d, x, z) > 0.002) return false;
+        }
       }
-    for (const p of pts)
-      for (const n of this.nodes)
-        for (const s of n.far || []) {
-          const dx = p[0] - s[0],
-            dz = p[1] - s[1],
-            r = 7 + 4 * s[2];
+      for (const s of n.far || []) {
+        const r = 7 + 4 * s[2];
+        if (x0 - s[0] >= r || s[0] - x1 >= r || z0 - s[1] >= r || s[1] - z1 >= r) continue;
+        for (const p of pts) {
+          const dx = p[0] - s[0], dz = p[1] - s[1];
           if (dx * dx + dz * dz < r * r) return false;
         }
+      }
+    }
     return true;
   }
-  static ring(x, z, r, n) {
-    const out = [[x, z]];
-    for (let i = 0; i < n; i++) out.push([x + sin((i / n) * TAU) * r, z + cos((i / n) * TAU) * r]);
+  static ring(x, z, r, n, out = []) {
+    let ring = UNIT_RINGS.get(n);
+    if (!ring) {
+      ring = [];
+      for (let i = 0; i < n; i++) ring.push([sin((i / n) * TAU), cos((i / n) * TAU)]);
+      UNIT_RINGS.set(n, ring);
+    }
+    out.push([x, z]);
+    for (const p of ring) out.push([x + p[0] * r, z + p[1] * r]);
     return out;
   }
   // where the main line will go next must stay free of side rooms
@@ -324,25 +358,36 @@ class Realm {
       t = n.kind === 'fight' || n.kind === 'lair' ? t + 1 : n.kind === 'base' ? 1 : n.kind === 'treasure' ? t * 0.7 : t * 0.25;
     return t;
   }
-  kindWeight(kind, from, side, hurt) {
+  kindWeight(kind, from, side, hurt, t = this.tension(from), last = this.past(from, 4)) {
     const w = (this.def.rooms || { fight: 3, quiet: 2, vista: 1, treasure: 1 })[kind] || 0,
-      t = this.tension(from),
-      last = this.past(from, 4),
       l0 = last[0] && last[0].kind;
     if (kind === 'fight') return w * (t < 0.6 ? 2.2 : t < 1.5 ? 0.9 : 0.12) * (1 - 0.3 * hurt) * (side ? 0.5 : 1);
     if (kind === 'quiet') return w * (l0 === 'quiet' || l0 === 'refuge' ? 0.04 : t > 1.4 ? 2.4 : 0.8) * (1 + 1.2 * hurt) * (side ? 0.6 : 1);
     if (kind === 'vista') return w * (last.some(n => n.kind === 'vista') ? 0 : this.nodes.length < 3 ? 0.3 : 1) * (side ? 0.7 : 1);
     return w * (l0 === 'treasure' ? 0 : 1) * (side ? 4 : 0.15);
   }
+  // The registry is populated at load. Index it once per active region,
+  // preserving exact registration order for each seeded weighted draw.
   pool(kind) {
-    const here = Rooms.where(d => d.region === this.id && d.kind === kind && !d.anchor),
-      any = Rooms.where(d => d.region === '*' && d.kind === kind && !d.anchor);
-    return here.length >= 3 ? here.concat(any.filter(d => d.always)) : here.concat(any);
+    if (!this.pools) {
+      const defs = Object.values(Rooms.defs);
+      this.pools = Object.create(null);
+      for (const k of KINDS) {
+        const here = defs.filter(d => d.region === this.id && d.kind === k && !d.anchor),
+          any = defs.filter(d => d.region === '*' && d.kind === k && !d.anchor && (here.length < 3 || d.always));
+        this.pools[k] = here.concat(any);
+      }
+      this.pools.way = defs.filter(d => d.region === this.id && d.kind === 'way');
+      this.pools.end = defs.filter(d => d.region === this.id && d.kind === 'end' && !d.anchor);
+    }
+    return this.pools[kind];
   }
   // Prefer unused places, then the least recent. Check the traveller's ancestry
   // too: taking a detour should not cause a repeat on the very next step.
   choose(from, side, hurt, R0, outs, taken = [], avoidKinds = []) {
-    const recent = this.past(from, 3),
+    const last = this.past(from, 4),
+      recent = last.slice(0, 3),
+      tension = this.tension(from),
       history = this.nodes.map(n => n.tpl),
       spine = !side && new Set(this.nodes.filter(n => n.slot >= 0).map(n => n.tpl)),
       deck = KINDS.map(kind => {
@@ -359,7 +404,7 @@ class Realm {
           return { t, rank, weight: fit * (t.weight === undefined ? 1 : t.weight) * (t.region === '*' ? 0.35 : 1) };
         });
         const rank = max(0, ...choices.map(q => q.rank));
-        let w = this.kindWeight(kind, from, side, hurt) * rank;
+        let w = this.kindWeight(kind, from, side, hurt, tension, last) * rank;
         if (kind === 'fight' && recent.length >= 2 && recent.slice(0, 2).every(n => n.kind === 'fight')) w = 0;
         return { kind, choices: choices.filter(q => q.rank === rank), w, rank };
       });
@@ -422,6 +467,7 @@ class Realm {
       main = !!opt.main,
       a0 = o.yaw + (opt.turn || 0),
       target = opt.target,
+      aim = target && !main ? wrapA(atan2(target.ex + 23 * target.ux - o.ex, target.ez + 23 * target.uz - o.ez) - a0) : 0,
       scout = !this.probing && !this.lone && !t.anchor,
       turn = scout ? this.course(o, a0) : 0,
       S = Realm.mouth(o);
@@ -432,8 +478,7 @@ class Realm {
       let b = R0.rnd(-1, 1) * (0.35 + bend * 1.05);
       if (target && !main) {
         // Leave room on the other bank for the second half of the trip.
-        const a = atan2(target.ex + 23 * target.ux - o.ex, target.ez + 23 * target.uz - o.ez);
-        b = clamp(wrapA(a - a0) + b * (0.35 + late), -1.2, 1.2);
+        b = clamp(aim + b * (0.35 + late), -1.2, 1.2);
       } else if (scout && late < 0.5) b = lerp(b, turn, (0.5 - late) * 0.95);
       if (main) {
         // Fixed streets (the right turn in the Long Kelp) also have to go
@@ -482,27 +527,32 @@ class Realm {
         fd: n.doors.indexOf(o),
         way: { a: [cm(S[0]), cm(S[1]), mr(a0)], b: [cm(ex), cm(ez), mr(a1)], k: cm(R0.rnd(0.3, 0.42)), w, y0: o.y, y1: y },
       };
-      // the way itself, then the room
+      // Discard an occupied landing before sampling the whole bezier.
+      if (n.kind !== 'base' && hullD(n.hull, x, z) < r + 2.65) continue;
+      const ring = Realm.ring(x, z, r + 1.5, 14);
+      if (!this.free(ring, n.id)) continue;
       const line = Realm.line(c),
-        pts = [];
+        pts = [],
+        inset = o.fork ? 5.5 : 7.5;
       let go = 0;
       for (let k = 1; k < line.length; k++) {
+        // Only even samples contribute once we have passed the landing.
+        if (go >= inset && k % 2) continue;
         const dx = line[k][0] - line[k - 1][0],
           dz = line[k][1] - line[k - 1][1],
           l = hypot(dx, dz) || 1;
         go += l;
-        if (go < (o.fork ? 5.5 : 7.5)) continue;
+        if (go < inset || k % 2) continue;
         const px = (-dz / l) * (w + 1.5),
           pz = (dx / l) * (w + 1.5);
-        if (k % 2 === 0) pts.push([line[k][0] + px, line[k][1] + pz], [line[k][0] - px, line[k][1] - pz]);
+        pts.push([line[k][0] + px, line[k][1] + pz], [line[k][0] - px, line[k][1] - pz]);
       }
       // A tight bend near a fork can bring the edge of a room back over the landing.
-      if (n.kind !== 'base' && hullD(n.hull, x, z) < r + 2.65) continue;
       if (o.fork && pts.some(p => hypot(p[0] - n.x, p[1] - n.z) < n.r + 4)) continue;
-      const ring = Realm.ring(x, z, r + 1.5, 14);
-      if (!this.free(pts, n.id) || !this.free(ring, n.id)) continue;
+      if (!this.free(pts, n.id)) continue;
       // the way must not run back through its own room
-      if (line.some((p, k) => k < line.length - 4 && hypot(p[0] - x, p[1] - z) < r + 2.2)) continue;
+      if (line.some((p, k) => k < line.length - 4 && abs(p[0] - x) < r + 2.2 &&
+          abs(p[1] - z) < r + 2.2 && hypot(p[0] - x, p[1] - z) < r + 2.2)) continue;
       if (!main && this.reserved(pts.concat(ring))) continue;
       c.line = line;
       const f = this.finish(c, t, R0, late > 0.6, target);
@@ -536,8 +586,7 @@ class Realm {
     // samples of a way out that must be free, with enough beyond it to go on
     const clearAhead = (o, far, wide) => {
       const e = o.fork ? [o.ax, o.az] : [o.ex, o.ez],
-        q = [[e[0], e[1]]];
-      for (const p of Realm.ring(e[0] + o.ux * far, e[1] + o.uz * far, wide, 8)) q.push(p);
+        q = Realm.ring(e[0] + o.ux * far, e[1] + o.uz * far, wide, 8, [e]);
       return this.free(q, c.from);
     };
     const fixed = t.ways && t.ways.map(d => (d * PI) / 180);
@@ -553,7 +602,6 @@ class Realm {
       c.doors = doors;
       c.last = last || undefined;
       c.far = [];
-      this.pace(c, t, R0);
       return c;
     }
     // side ways, if there is ground for them
@@ -663,6 +711,10 @@ class Realm {
     c.far = [];
     const has = (this.def.kit || []).some(k => k.role === 'spire' || (k.role.includes && k.role.includes('spire')));
     if (!has) return;
+    const outline = Realm.hull(c), near = (q, x, z) => {
+      const dx = q[0] - x, dz = q[1] - z;
+      return abs(dx) < 20 && abs(dz) < 20 && hypot(dx, dz) < 20;
+    };
     for (let i = 0; i < 10 && c.far.length < 3; i++) {
       const a = c.yaw + R0.rnd(0.5, TAU - 0.5),
         d = c.r + R0.rnd(26, 42),
@@ -670,12 +722,16 @@ class Realm {
         z = cm(c.z + cos(a) * d),
         s = cm(R0.rnd(0.8, 1.6));
       if (
-        hullD(Realm.hull(c), x, z) < 20 ||
+        hullD(outline, x, z) < 20 ||
         c.doors.some(o => hullD([[o.x, o.z, o.ex + o.ux * 60, o.ez + o.uz * 60, o.main ? 22 : 14]], x, z) < 6 * s)
       )
         continue;
-      if (c.far.some(q => hypot(q[0] - x, q[1] - z) < 20)) continue;
-      if (this.nodes.some(n => hullD(n.hull, x, z) < 20 || (n.far || []).some(q => hypot(q[0] - x, q[1] - z) < 20))) continue;
+      if (c.far.some(q => near(q, x, z))) continue;
+      if (this.nodes.some(n => {
+        const b = n.box;
+        return (x >= b[0] - 20 && z >= b[1] - 20 && x <= b[2] + 20 && z <= b[3] + 20 && hullD(n.hull, x, z) < 20) ||
+          (n.far || []).some(q => near(q, x, z));
+      })) continue;
       const f = this.front();
       if (
         f &&
@@ -733,6 +789,9 @@ class Realm {
       }
     }
     for (const c of out) {
+      // Existing rooms and saved preview heads predate the new scenery.
+      // Mark only decisions generated here, never a restored record.
+      c.detail = 1;
       c.hurt = hurt || undefined;
       this.wayStyle(c, n);
     }
@@ -765,8 +824,7 @@ class Realm {
     return null;
   }
   rejoins(c, target) {
-    const M = Object.create(this);
-    M.nodes = this.nodes.slice();
+    const M = this.survey();
     const probe = M.add({ ...c }, true),
       door = probe.doors.find(q => !q.main),
       back = M.loop(probe, door, new Chance(c.seed), target);
@@ -784,7 +842,7 @@ class Realm {
     if (len < 14.5 || (!c.join && R0.chance(0.2))) return;
     const previous = parent.way && parent.way.tpl,
       match = (v, pair, fall) => pair ? 1 / (1 + abs(v - clamp(v, pair[0], pair[1])) * fall) : 1,
-      t = R0.weigh(Rooms.where(d => d.region === this.id && d.kind === 'way'), d =>
+      t = R0.weigh(this.pool('way'), d =>
         (d.weight || 1) * (d.id === previous ? 0.08 : 1) *
         match(len, d.len, 0.22) * match(w.w, d.w, 3.5) * match(bend, d.bend, 3.5),
       );
@@ -821,13 +879,26 @@ class Realm {
     }
     return out.filter(c => c);
   }
+  // A private view of the existing pieces, with the same prototype for
+  // every probe. The original graph, renderer and preview caches stay out.
+  survey() {
+    const M = Object.create(Realm.prototype);
+    M.id = this.id;
+    M.def = this.def;
+    M.seed = this.seed;
+    M.nodes = this.nodes.slice();
+    M.axis = this.axis;
+    M.slots = this.slots;
+    M.lead = this.lead;
+    M.lone = this.lone;
+    return M;
+  }
   // Check a continuation through *all* remaining story anchors on a private
   // graph. No meshes, side branches, spires or writes to existing doors.
   // Each leg has a stream keyed by slot, so any suffix can be reproduced from
   // a save. Usually the player will choose a different, richer road instead.
   route(candidate) {
-    const M = Object.create(this);
-    M.nodes = this.nodes.slice();
+    const M = this.survey();
     M.probing = true;
     if (candidate) M.add({ ...candidate }, true);
     let first = null;
@@ -838,7 +909,12 @@ class Realm {
         t = Rooms.defs[M.slots[slot] || 'any.glade'],
         c = t && M.force(n, o, t, R0);
       if (!c) return null;
-      if (!first) first = c;
+      if (!first) {
+        // Only this leg can be returned as a fallback. Later probes need
+        // geometry alone and start their own independent stream of chance.
+        M.pace(c, t, R0);
+        first = c;
+      } else if (c.last) break; // no further collision tests need its hull
       M.add(c, true);
     }
     return first;
@@ -881,7 +957,7 @@ class Realm {
   }
   // a small round end to a way that has no room to lead anywhere
   nook(n, o, R0) {
-    const ends = Rooms.where(t => t.region === this.id && t.kind === 'end' && !t.anchor && !this.nodes.some(m => m.tpl === t.id)),
+    const ends = this.pool('end').filter(t => !this.nodes.some(m => m.tpl === t.id)),
       t = R0.pick(ends.length ? ends : [Rooms.defs['any.nook']]);
     // The door has already used the first nine metres of road. A shorter
     // passage would put the whole alcove in the bank we just came out of.
@@ -1055,4 +1131,5 @@ const RECORD = [
   'flags',
   'seen',
   'been',
+  'detail',
 ];

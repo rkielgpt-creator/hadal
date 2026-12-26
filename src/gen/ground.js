@@ -80,6 +80,14 @@ class Site {
     this.o1 = c.R0.rnd(TAU);
     this.o2 = c.R0.rnd(TAU);
     this.wide = c.R0.chance(0.5);
+    // The grade and rotated shapes do not change between samples.
+    if (n.rise && c.out) {
+      this.riseX = sin(c.out.yaw) - sin(c.in.yaw);
+      this.riseZ = cos(c.out.yaw) - cos(c.in.yaw);
+      this.riseL = hypot(this.riseX, this.riseZ) || 1;
+    }
+    this.shapes = c.shapes.map(q => q[0] === 1 ? [...q, cos(q[5]), sin(q[5])] : q);
+    this.floors = c.floors.map(q => q.t === 1 ? { ...q, co: cos(q.yaw), si: sin(q.yaw) } : q);
     // the straight run from each way out in towards the floor
     this.lanes = c.exits.map(e => {
       const s = sin(e.yaw),
@@ -98,7 +106,15 @@ class Site {
             }
           }
       }
-      return [e.x, e.z, tx, tz, e.w, e.y];
+      // A lane can only affect the smooth union within 1.4 m of the
+      // current distance, or the grade within 3.6 m of its mouth.
+      const pad = e.w + 1.41;
+      return {
+        x: e.x, z: e.z, tx, tz, w: e.w, y: e.y,
+        x0: min(e.x, tx) - pad, z0: min(e.z, tz) - pad,
+        x1: max(e.x, tx) + pad, z1: max(e.z, tz) + pad,
+        reach2: (e.w + 3.61) ** 2,
+      };
     });
   }
   // which way the room is open to the water, from the region's share, the room's wishes and where the ways lie
@@ -141,12 +157,11 @@ class Site {
     const R0 = new Chance(gmix(this.n.seed, 22));
     this.wayOpen = [R0.rnd(100), this.n.kind === 'end' ? -9 : (this.realm.def.way && this.realm.def.way.open) || this.T.open];
   }
-  outline(x, z) {
+  outline(x, z, d = hypot(x, z)) {
     const r = this.r;
-    if (this.kind === 2) return hypot(x, z) - r;
+    if (this.kind === 2) return d - r;
     if (this.kind === 1) {
-      const d = hypot(x, z),
-        s = d > 1e-6 ? x / d : 0,
+      const s = d > 1e-6 ? x / d : 0,
         k = d > 1e-6 ? z / d : 1;
       return (d - r * (0.87 + 0.17 * gnoise(this.o1 + s * 1.3, this.o2 + k * 1.3))) * 0.93;
     }
@@ -161,15 +176,15 @@ class Site {
     return 1e3;
   }
   // distance to the room's own floor (room space)
-  roomD(x, z) {
-    let d = this.outline(x, z);
-    const S = this.c.shapes;
+  roomD(x, z, radius = hypot(x, z)) {
+    let d = this.outline(x, z, radius);
+    const S = this.shapes;
     for (let i = 0; i < S.length; i++) {
       const s = S[i];
       if (s[0] === 0) d = smin(d, hypot(x - s[1], z - s[2]) - s[3], 1.2);
       else if (s[0] === 1) {
-        const a = cos(s[5]),
-          b = sin(s[5]),
+        const a = s[6],
+          b = s[7],
           px = x - s[1],
           pz = z - s[2];
         d = smin(d, boxD(px * a - pz * b, px * b + pz * a, s[3], s[4], 0.5), 0.8);
@@ -178,29 +193,23 @@ class Site {
     const L = this.lanes;
     for (let i = 0; i < L.length; i++) {
       const l = L[i];
-      d = smin(d, segD(x, z, l[0], l[1], l[2], l[3]) - l[4], 1.4);
+      if (x < l.x0 - d || z < l.z0 - d || x > l.x1 + d || z > l.z1 + d) continue;
+      d = smin(d, segD(x, z, l.x, l.z, l.tx, l.tz) - l.w, 1.4);
     }
     for (let i = 0; i < S.length; i++) if (S[i][0] === 3) d = max(d, S[i][3] - hypot(x - S[i][1], z - S[i][2]));
-    return max(d, hypot(x, z) - this.r - 0.3);
+    return max(d, radius - this.r - 0.3);
   }
   // floor height above the room's own level (room space)
   roomF(x, z) {
-    const n = this.n,
-      c = this.c;
-    let f = 0;
-    if (n.rise && c.out) {
-      const u = sin(c.out.yaw) - sin(c.in.yaw),
-        v = cos(c.out.yaw) - cos(c.in.yaw),
-        l = hypot(u, v) || 1;
-      f = n.rise * smooth(-0.62, 0.62, (x * u + z * v) / l / this.r);
-    }
-    for (const q of c.floors) {
+    const n = this.n;
+    let f = this.riseL ? n.rise * smooth(-0.62, 0.62, (x * this.riseX + z * this.riseZ) / this.riseL / this.r) : 0;
+    for (const q of this.floors) {
       let d,
         h = q.h;
       if (q.t === 0) d = hypot(x - q.x, z - q.z) - q.r;
       else if (q.t === 1) {
-        const a = cos(q.yaw),
-          b = sin(q.yaw),
+        const a = q.co,
+          b = q.si,
           px = x - q.x,
           pz = z - q.z;
         d = boxD(px * a - pz * b, px * b + pz * a, q.w, q.d, 0.4);
@@ -219,39 +228,19 @@ class Site {
     // level with each way where it joins
     const L = this.lanes;
     for (let i = 0; i < L.length; i++) {
-      const l = L[i],
-        d = hypot(x - l[0], z - l[1]) - l[4];
-      if (d < 3.6) f = lerp(f, l[5], 1 - smooth(0.3, 3.6, d));
+      const l = L[i], dx = x - l.x, dz = z - l.z;
+      if (dx * dx + dz * dz > l.reach2) continue;
+      const d = hypot(dx, dz) - l.w;
+      if (d < 3.6) f = lerp(f, l.y, 1 - smooth(0.3, 3.6, d));
     }
     return f;
   }
 
   // sets gD, gF, gO for a point in the world
-  walk(x, z) {
-    const n = this.n;
-    let D = 1e3,
-      wsum = 0,
-      F = 0,
-      O = 0,
-      B = 0;
-    // room
-    let dr = 1e3,
-      fr = 0,
-      or = 0;
-    if (n.r) {
-      const dx = x - n.x,
-        dz = z - n.z,
-        lx = dx * this.cos - dz * this.sin,
-        lz = dx * this.sin + dz * this.cos;
-      dr = this.roomD(lx, lz);
-      if (dr < 24) {
-        fr = n.y + this.roomF(lx, lz);
-        const a = ((atan2(lx, lz) / TAU + 1) % 1) * 48,
-          i = Math.floor(a);
-        or = lerp(this.openRing[i], this.openRing[i + 1], a - i);
-      }
-      D = dr;
-    }
+  walk(x, z, band) {
+    // Beyond 5.1 m from the nearest feature the blend weight is below
+    // 0.004 and both smooth unions have ended.
+    const n = this.n, blend = 5.1;
     // ways out
     let dd = 1e3,
       fd = 0;
@@ -270,11 +259,11 @@ class Site {
       ow = 0;
     if (this.way) {
       const a = this.way,
-        N = a.length / 3;
+        N = band ? band.end : a.length / 3;
       let best = 1e9,
         bs = 0,
         side = 0;
-      for (let i = 1; i < N; i++) {
+      for (let i = band ? band.start : 1; i < N; i++) {
         const x1 = a[i * 3 - 3],
           z1 = a[i * 3 - 2],
           bx = a[i * 3] - x1,
@@ -292,21 +281,37 @@ class Site {
           side = px * bz - pz * bx;
         }
       }
-      const L = this.wayLen,
-        u = bs / L,
-        ends = smooth(0, 6, bs) * smooth(0, 6, L - bs);
+      const L = this.wayLen, ends = smooth(0, 6, bs) * smooth(0, 6, L - bs);
       dw = sqrt(best) - this.w.w * (1 + 0.22 * gnoise(bs * 0.16 + this.wayOpen[0], side > 0 ? 3 : 9) * ends);
-      const q = sat((u - 0.12) / 0.76);
-      fw = lerp(this.w.y0, this.w.y1, q * q * (3 - 2 * q));
-      ow = this.road && this.road.exposed ? 1 : smooth(-0.16, 0.16, gnoise(bs * 0.055 + this.wayOpen[0], side > 0 ? 20 : 60) + (this.wayOpen[1] - 0.5) * 1.1);
+      if (dw <= dd + blend) {
+        const q = sat((bs / L - 0.12) / 0.76);
+        fw = lerp(this.w.y0, this.w.y1, q * q * (3 - 2 * q));
+        ow = this.road && this.road.exposed ? 1 : smooth(-0.16, 0.16, gnoise(bs * 0.055 + this.wayOpen[0], side > 0 ? 20 : 60) + (this.wayOpen[1] - 0.5) * 1.1);
+      }
     }
-    D = smin(smin(dr, dd, 1.6), dw, 1.6);
-    const m = min(dr, dd, dw);
+    // The enclosing disc is a lower bound even when a room contains
+    // extra lanes, pools or holes.
+    let dr = 1e3, fr = 0, or = 0;
+    if (n.r) {
+      const dx = x - n.x, dz = z - n.z,
+        lx = dx * this.cos - dz * this.sin, lz = dx * this.sin + dz * this.cos,
+        radius = hypot(lx, lz), limit = min(dw, dd) + blend;
+      if (radius - n.r - 0.3 <= limit) {
+        dr = this.roomD(lx, lz, radius);
+        if (dr < 24 && dr <= limit) {
+          fr = n.y + this.roomF(lx, lz);
+          const a = ((atan2(lx, lz) / TAU + 1) % 1) * 48, i = Math.floor(a);
+          or = lerp(this.openRing[i], this.openRing[i + 1], a - i);
+        }
+      }
+    }
+    const D = smin(smin(dr, dd, 1.6), dw, 1.6), m = min(dr, dd, dw);
+    let wsum = 0, F = 0, O = 0, B = 0;
     // whichever is nearest decides, softly
     for (let i = 0; i < 3; i++) {
       const d = i === 0 ? dr : i === 1 ? dd : dw;
-      if (d > 900) continue;
-      const w = exp(-(d - m) * 1.1);
+      if (d > 900 || d - m > blend) continue;
+      const w = d === m ? 1 : exp(-(d - m) * 1.1);
       if (w < 0.004) continue;
       wsum += w;
       F += w * (i === 0 ? fr : i === 1 ? fd : fw);
@@ -320,8 +325,8 @@ class Site {
   }
 
   // height of the land; also leaves gD, gF, gO set
-  height(x, z) {
-    this.walk(x, z);
+  height(x, z, band) {
+    this.walk(x, z, band);
     return this.land(x, z, gD, gF, gO, gB);
   }
   land(x, z, D, F, O, B) {
@@ -345,12 +350,12 @@ class Site {
     }
     if (D < -1.2) return h;
     // over the edge: down to the bank
-    const bw = lerp(T.bank.w[0], T.bank.w[1], sat(0.5 + 0.8 * gnoise(x * 0.09 + 60, z * 0.09))),
-      drop = T.bank.drop * (0.75 + 0.7 * sat(0.5 + n2)),
+    const drop = T.bank.drop * (0.75 + 0.7 * sat(0.5 + n2)),
       bank = F - drop * smooth(-1.0, 1.5, D) + 0.35 * n1 * smooth(0, 3, D);
     h = lerp(h, bank, smooth(-1.0, 1.2, D));
     if (D < 0.4) return h;
-    const rough = T.wall.rough,
+    const bw = lerp(T.bank.w[0], T.bank.w[1], sat(0.5 + 0.8 * gnoise(x * 0.09 + 60, z * 0.09))),
+      rough = T.wall.rough,
       wob = D + rough * (gnoise(x * 0.23 + 9, z * 0.23) * 1.7 + gnoise(x * 0.7, z * 0.7 + 5) * 0.5);
     // a walled side: cliffs of broken blocks, each with its own shelves
     let hc = h;
@@ -377,7 +382,8 @@ class Site {
     if (O > 0.001) {
       const s0 = bw * 0.5 + 0.4,
         k = smooth(s0, s0 + 2.2 + max(0, F) * 0.8, wob);
-      ho = lerp(h, DEEP + 0.35 * n1, k) + max(0, F) * 0.35 * (gridge(x * 0.3, z * 0.3, 2) - 0.4) * k * (1 - k) * 4;
+      ho = lerp(h, DEEP + 0.35 * n1, k);
+      if (F > 0 && k > 0 && k < 1) ho += F * 0.35 * (gridge(x * 0.3, z * 0.3, 2) - 0.4) * k * (1 - k) * 4;
     }
     return lerp(hc, ho, O);
   }
@@ -393,9 +399,11 @@ class Land {
     this.O = 0;
     this.by = -1; // index into sites of the one that fixes this point, or -1
   }
-  // hd: the distance to the last site's outline, if it is known already.
+  // hd0 is the distance to the last site's outline when already known.
+  // During rasterization, band also rules out remote older sites and
+  // remote stretches of the last site's road. Off-grid queries omit it.
   // Height, floor and walkable edge are all mixed with the same weights, so where an older piece holds the ground its walls hold too
-  at(x, z, hd0) {
+  at(x, z, hd0, band) {
     let rem = 1,
       h = 0,
       D = 0,
@@ -405,7 +413,17 @@ class Land {
     const S = this.sites,
       N = S.length,
       M = LOCK + SOFT;
-    for (let i = 0; i < N && rem > 0; i++) {
+    // Most cells have no older neighbour within the blending band.
+    if (band && band.first === N - 1) {
+      const s = S[N - 1],
+        e = s.height(x, z, band);
+      this.D = min(gD, 24);
+      this.F = gF;
+      this.O = gO;
+      this.by = 1 - lockAt(s.n, hd0, x, z) <= 1e-9 ? N - 1 : -1;
+      return e;
+    }
+    for (let i = band ? band.first : 0; i < N && rem > 0; i++) {
       const s = S[i],
         n = s.n,
         b = n.box,
@@ -414,7 +432,7 @@ class Land {
       const hd = last && hd0 !== undefined ? hd0 : hullD(n.hull, x, z),
         m = lockAt(n, hd, x, z);
       if (m <= 0 && !last) continue;
-      const e = s.base ? s.base(x, z) : s.height(x, z),
+      const e = s.base ? s.base(x, z) : s.height(x, z, last ? band : undefined),
         w = last ? rem : rem * m;
       h += w * e;
       D += w * min(gD, 24);

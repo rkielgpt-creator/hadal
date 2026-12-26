@@ -2,6 +2,7 @@
 // offline, accepted, cut off half way, resumed, arrived with the save intact; damaged files; a release that does not start; and people who
 // still have the very first web app. With --real the game itself is used instead of the stand-in (slow: about ten minutes).
 // With --live DIR only the step from the release that is online right now (DIR, a checkout of the published site; it is copied, never changed).
+// Add --candidate SITE to serve the exact staged files and test a second launch offline.
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
 import http from 'http';
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'url';
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   { chromium } = createRequire(import.meta.url)('playwright'),
   live = process.argv.includes('--live') && process.argv[process.argv.indexOf('--live') + 1], // a published site to start from
+  candidate = process.argv.includes('--candidate') && process.argv[process.argv.indexOf('--candidate') + 1],
   real = process.argv.includes('--real') || !!live, // the game itself
   T = fs.mkdtempSync(path.join(os.tmpdir(), 'hadal-update-test-')),
   SITE = T + '/site',
@@ -102,7 +104,7 @@ const b = await chromium.launch({
 });
 
 const person = async (opt = {}) => {
-  const cx = await b.newContext({ viewport: { width: 844, height: 390 }, ...opt.context });
+  const cx = await b.newContext({ hasTouch: true, viewport: { width: 844, height: 390 }, ...opt.context });
   if (opt.init) await cx.addInitScript(opt.init);
   const p = await cx.newPage();
   p.on('pageerror', e => opt.quiet || console.log('  [page]', e.message));
@@ -134,18 +136,28 @@ const person = async (opt = {}) => {
       return ready();
     },
     line: () => cx.setOffline(!net.up),
-    label: () => js('return LABEL+" "+Update.version'),
+    label: () => js('return typeof LABEL==="undefined" ? Update.version : LABEL+" "+Update.version'),
     state: () => js(`const r=await (await caches.open('hadal-state')).match(Update.root+'state.json');return r?r.json():null`),
     card: () =>
       js(
         `const c=document.querySelector('#layers .veil:not(.out) .card');return c?c.innerText.replace(/\\s+/g,' ')+' | '+c.getAttribute('aria-label'):''`,
       ),
     calm: () => (real ? js('App.paused=true') : null),
-    tap: t =>
-      js(
-        `const x=[...document.querySelectorAll('#layers .veil:not(.out) .card button')].find(b=>(b.innerText+(b.querySelector('[aria-label]')||{getAttribute(){return''}}).getAttribute('aria-label')).includes(a)||b.textContent.includes(a));if(!x)return false;x.click();return true`,
-        t,
-      ),
+    // A DOM click can reach a button below the iPhone home indicator.
+    // Use screen coordinates without Playwright's auto-scroll.
+    tap: async t => {
+      const point = await js(`
+        const x=[...document.querySelectorAll('#layers .veil:not(.out) .card button')].find(b=>
+          b.querySelector('[aria-label]')?.getAttribute('aria-label')?.includes(a)||b.textContent.includes(a));
+        if(!x) return null;
+        const r=x.getBoundingClientRect(), px=r.left+r.width/2, py=r.top+r.height/2;
+        if(r.top<0 || r.bottom>innerHeight || r.left<0 || r.right>innerWidth ||
+           !x.contains(document.elementFromPoint(px,py))) return null;
+        return [px,py]`, t);
+      if (!point) throw Error('Button not reachable by touch: ' + t);
+      await p.touchscreen.tap(...point);
+      return true;
+    },
     shot: n => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/upd_${n}.jpg`, type: 'jpeg', quality: 88 }),
     save: () =>
       real
@@ -233,7 +245,16 @@ if (live) {
       ok('and gets the new one when the connection is back', (await two.again()) && (await two.until(`LABEL==='N'&&App.ready`)), await two.label());
     }
     console.log('and from then on it asks');
-    console.log('  ' + release('O', v0 ? (+v0.version + 0.1).toFixed(1) : '0.3', ['Bells ring further.', 'The hermit has learned to turn.']));
+    let target = "LABEL==='O'&&App.ready";
+    if (candidate) {
+      const next = JSON.parse(fs.readFileSync(path.join(candidate, 'version.json')));
+      if (!v0 || next.build <= v0.build || !/^[0-9a-f]{10}$/.test(next.hash))
+        throw Error('Use an earlier numbered release with --live and a newer site with --candidate.');
+      for (const file of ['version.json', 'sw.js', 'index.html', 'manifest.webmanifest', 'v/' + next.hash])
+        fs.cpSync(path.join(candidate, file), path.join(SITE, file), { recursive: true });
+      target = `App.ready && Update.me.hash === '${next.hash}'`;
+      console.log('testing packaged release', next.version, next.hash);
+    } else console.log('  ' + release('O', v0 ? (+v0.version + 0.1).toFixed(1) : '0.3', ['Bells ring further.', 'The hermit has learned to turn.']));
     await online(one, true);
     ok('still the one before', (await one.again()) && (await one.js('return Update.version')) === (v0 ? v0.version : '0.2'), await one.js('return Update.version'));
     ok('the card asks', await one.until(CARD), await one.card());
@@ -241,9 +262,14 @@ if (live) {
     await one.shot('live_ask');
     await one.calm();
     ok('install now', await one.tap('Install now'));
-    ok('arrives', await one.until(`LABEL==='O'&&App.ready`), (await one.label()) + ' ' + (await one.js('return Update.state')));
+    ok('arrives', await one.until(target), (await one.label()) + ' ' + (await one.js('return Update.state')));
     ok('with the descent', (await one.kept()) === 7);
     await one.shot('live_new');
+    if (candidate) {
+      await one.calm();
+      await online(one, false);
+      ok('starts offline with the same save', await one.again() && await one.js('return ' + target) && (await one.kept()) === 7);
+    }
   } catch (e) {
     bad++;
     console.log('BROKE', (e.stack || e).slice(0, 1500));
@@ -410,6 +436,7 @@ try {
       ok('the one before comes back by itself', await m.until(`typeof App!=='undefined'&&App.ready`), await m.label());
       ok('and says so', await m.until(CARD), await m.card());
       ok('the save is there', (await m.kept()) === 7);
+      ok('rollback has a scrollable message', await m.js(`return ${CARD}.matches('.release .newer')`));
       await m.tap('All right');
       await sleep(800);
       ok('it is not offered again by itself', !(await m.card()));
@@ -463,7 +490,8 @@ try {
     await q.tap('Try again');
     ok('it hands over a file', await q.until(`/page is here/.test(${CARD}?.getAttribute('aria-label')||'')`), await q.card());
     await sleep(500);
-    const [dl] = await Promise.all([q.p.waitForEvent('download'), q.p.locator('#layers .card .go').click()]);
+    ok('file delivery has a scrollable message', await q.js(`return ${CARD}.matches('.release .newer')`));
+    const [dl] = await Promise.all([q.p.waitForEvent('download'), q.tap('Save the file')]);
     const kept = `${T}/${dl.suggestedFilename()}`;
     await dl.saveAs(kept);
     ok('with a sensible name', dl.suggestedFilename() === 'Hadal 0.7.html', dl.suggestedFilename());

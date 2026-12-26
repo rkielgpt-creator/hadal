@@ -92,6 +92,11 @@ one=re.sub(r'<script type="application/json" id="hadal-version">.*?</script>\n',
 if one:
     assert '</head>' in one;one=one.replace('</head>',stamp()+'</head>',1).encode();put('Hadal.html',one)
 info={**me,'size':sum(t[0] for t in table.values()),'wire':sum(t[2] for t in table.values()),'list':sha(listing),'whole':[len(one),sha(one),wire('x.html',one)] if one else None}
+# Releases through 0.4 render the entire memo before the consent buttons.
+# Even a single bullet can hide a choice at 135% text on a 320pt display.
+# The installed game keeps all its notes. New clients can scroll the details.
+info['details']=now['memo']
+info['memo']=[]
 put('version.json',json.dumps(info,indent=1,ensure_ascii=False)+'\n')
 # older releases stay for a while: somebody may be in the middle of one
 def number(d):

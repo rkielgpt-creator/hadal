@@ -439,3 +439,18 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .port .fork span{font-size:.95rem;padding:.1rem .25rem}
 /* Keep the short save receipt clear of the needle and the two upper buttons. */
 .touch.port #kept{top:auto;bottom:max(8px,var(--ib));right:auto;left:50%;transform:translateX(-50%);font-size:.9rem;min-width:max-content}
+
+/* The update text can be taller than the screen. An implicit grid row
+   takes its minimum height from the whole message and pushes both choices
+   below the phone. Constrain the row and let only the text scroll. */
+.veil.release{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.release .newer{min-width:0;min-height:0;max-width:100%;overflow:hidden}
+.release .newer .wrds{display:block;min-width:0;min-height:0;overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#c8b88973 transparent;padding:0 .35rem .25rem 0}
+.release .newer .memo{overflow:visible}
+.release .newer .acts{min-width:0;flex-shrink:0;padding-top:.45rem;border-top:1px solid #dcc89c42}
+.release .newer .go{padding-inline:.65em;font-size:min(1.45rem,24px)}
+.release .newer .alt{min-height:max(46px,2.6rem)}
+.port.small .release .newer{padding:1.2rem 1.1rem 1rem;gap:.6rem}
+.low.wide .release .newer{padding:1rem;gap:1rem}
+.low.wide .release .newer .acts{flex:0 0 41%;border-top:0;padding-top:0;justify-content:center}
+.low.wide .release .newer .go{font-size:min(1.3rem,20px)}

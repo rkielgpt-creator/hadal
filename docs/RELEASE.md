@@ -15,7 +15,8 @@ Open [the development game](http://127.0.0.1:8000/dev.html). After adding script
 The route planner stores its seed, mandatory stops, actual choices and unfinished previews. Each room and road rebuilds from its recorded geometry and independent streams of random numbers. The approach to an unopened fork is already solid. A road can only enter the part of an older room left free for it. The chart uses those records even after the renderer unloads distant terrain.
 
 - Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the six new rooms. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
-- Run `node tests/atlas.mjs 150` to trace return routes in complete charts. Use `node tools/dry.mjs tests/course.js --seed 112` to check locked gates, holes, chart controls and save restoration.
+- Run `node tests/planner.mjs 100 3` to compare decisions, restored forks and collision tests with 0.4. Use `node tests/terrain_parity.mjs` to compare terrain buffers on the same saved rooms. Use `node tests/waymarks.mjs` to measure the extra scenery and check that it leaves gameplay intact.
+- Run `node tests/atlas.mjs 150 --compare` to trace return routes in complete charts and compare the distance fields and each contour point with 0.4. Use `node tools/dry.mjs tests/course.js --seed 112` to check locked gates, holes, chart controls and save restoration.
 - Run `node tests/routes.mjs 1000` for three exploration orders in each region. Run `node tests/seams.mjs` to check road ownership.
 - Run `node tools/tests/gen_rules.mjs shoal,parish,kelp 500 20` to check clearance, fixed destinations, slopes, shared heights, choice replay and rebuilding from a save. The final number controls how many seeds per region build every mesh twice.
 - Run `node tools/tests/gen_worker.mjs 1` to compare worker and main-thread terrain and placements. Run `node tools/tests/gen_names.mjs` for script conflicts and `node tools/tests/glsl.mjs` with Mesa EGL and GLES to compile the shaders.
@@ -37,6 +38,12 @@ python3 platform/game.py site
 ```
 
 Serve `site/` on localhost to test the packaged web game and the plain standalone `site/Hadal.html`. Use an isolated staging directory. The packager keeps the latest three numbered releases there.
+
+Run `node tests/update_layout.mjs dist site/version.json` with Playwright and Chromium installed. Set `CHROME` to select a browser executable or `BROWSER=webkit` to use Playwright WebKit. The test taps the visible controls on shipped and current dialogs, including small screens and enlarged text. Run `node tools/tests/update.mjs` for the full download and restart tests.
+
+Versions 0.2 through 0.4 put every line of the public `memo` above the buttons. Even one line can hide a choice on a small screen with large text. The packager sends an empty array there, includes full notes in `details` for 0.5 and later, and embeds the full history in the installed game. Keep these fields separate.
+
+Run `node tools/tests/update.mjs --live ../old-site --candidate site` with a copy of a previous numbered website in `../old-site`. This starts the actual game, saves a descent, offers the exact release, taps Install now and checks the save again after an offline restart. Repeat with older builds to cover players who skipped a version.
 
 After testing, run `python3 tools/publish.py`. This validates the version, every game file and the standalone download, then copies the new version and web entry points into the checkout. It leaves prior published versions available. Review and commit the new files, source, release notes and entry points together on main.
 

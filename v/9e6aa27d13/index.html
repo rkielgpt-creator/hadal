@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hadal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04090b">
+<script type="application/json" id="hadal-version">{"name":"Hadal","version":"0.5","date":"26 December 2026","memo":["Update notices keep both buttons in reach. Scroll the message to read the full notes.","Watch for two warm lights on the onward road and one green light on a side path. Look for arches where roads circle back.","Look for stacked stones in the Shoal, crossed oars in the Drowned Parish and hooked branches in the Long Kelp. They appear on newly explored ground.","New ground takes less work to build. Your old roads, discoveries and unfinished choices stay as you left them.","The brass needle finds its way in small steps as the chart grows."],"build":5,"hash":"9e6aa27d13","site":"https://rkielgpt-creator.github.io/hadal/","saves":1,"shell":1,"past":[{"version":"0.4","date":"25 December 2026","memo":["Find six new places, from the Chain Well to the Lantern Nursery. More side roads circle back to distant rooms.","Tap the chart or choose Places. A brass needle guides you along roads you know. Tap the name on the chart to clear your course.","Search the side chambers for three blue pages. Return them to Wick for nacre and his brass dividers.","Ring for Corrow at the three landings. Look for his whistle in the Drowned Parish.","Old descents keep their roads and unfinished choices. New ground stays visible as you run and uses less memory.","If the connection drops during an update you accepted, the game can resume the download when you come back."]},{"version":"0.3","date":"25 December 2026","memo":["Rest at the first beacon and choose Follow the current to explore now, or fight through the original Shoal and walk beyond Ondrel.","Choose a bearing at forks. Search side roads, shortcuts and tide pools on the way to the Sounding Stair.","Cross to the Drowned Parish and the Long Kelp. Take the sounding weights from Saint Ebb and the keepers of Twolight.","Your chart grows as you explore. Return to a lit beacon or enter a seed in Descents to try the same starting sea again.","The game checks for updates when it opens or reconnects. You can keep playing while an accepted download finishes."]},{"version":"0.2","date":"24 December 2026","memo":["The game now tells you when there is something new, says what it is, and installs it here if you say yes. Everything you have lit is kept.","Your descent saves itself, in three places you can choose from, and can be kept as a file.","The hero moves with more weight, has many new blows, and can throw the anchor on its chain and haul.","Ondrel lands like something enormous. Creatures stagger, fall and die according to the blow.","The cape is whole at the shoulders and torn at the hem, as it always should have been."]},{"version":"0.1","date":"24 December 2026","memo":["The prologue: the Shoal of the First Fathom, the Choristers, the Tolling Hermit and Ondrel, the Hadal Abbess.","Plays in the browser on phones and computers, and keeps working without a connection."]}]}</script>
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="0" aria-label="Game view"></canvas></div>
+<div id="load" class="lay"><svg class="mark" viewBox="0 -150 860 372" role="img" aria-label="Hadal"><defs><linearGradient id="mk0g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset="1" stop-color="#fff" stop-opacity=".42"/></linearGradient><mask id="mk0"><rect x="-10" y="-150" width="880" height="122" fill="url(#mk0g)"/></mask></defs><g id="mk0l"><path d="M2.5,0Q17.5,5 17.5,36V164Q17.5,195 2.5,200Q30,193 57.5,200Q42.5,195 42.5,164V36Q42.5,5 57.5,0Q30,7 2.5,0ZM114.5,0Q129.5,5 129.5,36V164Q129.5,195 114.5,200Q142,193 169.5,200Q154.5,195 154.5,164V36Q154.5,5 169.5,0Q142,7 114.5,0ZM44,100Q72,99 86,89Q100,99 128,100Q100,101 86,111Q72,101 44,100Z"/><path d="M256,-16 L332,172Q338,194 354,200Q324,193 290,200Q308,192 302,174L248,34 L202,166Q194,192 218,200Q194,194 170,200Q184,192 193,168Z M252,118a10.500,10.500 0 1 0 .1,0Z M250.8,66h2.400v52h-2.400Z"/><path fill-rule="evenodd" d="M352,0Q372,4 372,36V164Q372,196 352,200H424C492,200 524,156 524,100S492,0 424,0Z M398,10H420C466,10 494,46 494,100S466,190 420,190H398Z M440,40Q462,100 440,160Q418,100 440,40Z"/><path d="M616,-16 L692,172Q698,194 714,200Q684,193 650,200Q668,192 662,174L608,34 L562,166Q554,192 578,200Q554,194 530,200Q544,192 553,168Z M612,118a10.500,10.500 0 1 0 .1,0Z M610.8,66h2.400v52h-2.400Z"/><path d="M720.5,0Q735.5,5 735.5,36V164Q735.5,195 720.5,200Q748,193 775.5,200Q760.5,195 760.5,164V36Q760.5,5 775.5,0Q748,7 720.5,0ZM756,200Q796,196 830,190Q846,178 852,146Q856,180 848,206Q800,199 748,200Z"/></g><g mask="url(#mk0)"><g transform="translate(0,-32) scale(1,-.62)" fill="#8fded8"><path d="M2.5,0Q17.5,5 17.5,36V164Q17.5,195 2.5,200Q30,193 57.5,200Q42.5,195 42.5,164V36Q42.5,5 57.5,0Q30,7 2.5,0ZM114.5,0Q129.5,5 129.5,36V164Q129.5,195 114.5,200Q142,193 169.5,200Q154.5,195 154.5,164V36Q154.5,5 169.5,0Q142,7 114.5,0ZM44,100Q72,99 86,89Q100,99 128,100Q100,101 86,111Q72,101 44,100Z"/><path d="M256,-16 L332,172Q338,194 354,200Q324,193 290,200Q308,192 302,174L248,34 L202,166Q194,192 218,200Q194,194 170,200Q184,192 193,168Z M252,118a10.500,10.500 0 1 0 .1,0Z M250.8,66h2.400v52h-2.400Z"/><path fill-rule="evenodd" d="M352,0Q372,4 372,36V164Q372,196 352,200H424C492,200 524,156 524,100S492,0 424,0Z M398,10H420C466,10 494,46 494,100S466,190 420,190H398Z M440,40Q462,100 440,160Q418,100 440,40Z"/><path d="M616,-16 L692,172Q698,194 714,200Q684,193 650,200Q668,192 662,174L608,34 L562,166Q554,192 578,200Q554,194 530,200Q544,192 553,168Z M612,118a10.500,10.500 0 1 0 .1,0Z M610.8,66h2.400v52h-2.400Z"/><path d="M720.5,0Q735.5,5 735.5,36V164Q735.5,195 720.5,200Q748,193 775.5,200Q760.5,195 760.5,164V36Q760.5,5 775.5,0Q748,7 720.5,0ZM756,200Q796,196 830,190Q846,178 852,146Q856,180 848,206Q800,199 748,200Z"/></g></g><path d="M-4,-25Q215,-29 430,-24T864,-25Q650,-22 430,-21T-4,-25Z" fill="#8fded8" opacity=".75"/></svg><p role="status">Lowering the line</p><i><b></b></i><script>document.documentElement.classList.add('js');</script>
+<style>
+/* what a preview shows: mail, chat, Drive and Files open the page but never run it. The first line above hides all this when scripts do run */
+.js #peek{display:none}html:not(.js) #load>p,html:not(.js) #load>i{display:none}
+#peek{max-width:25em;font-size:20px;line-height:1.45;text-wrap:balance;color:#e9e2d0;user-select:text;-webkit-user-select:text}#peek b{display:block;font-weight:400;font-size:26px;line-height:1.25;margin-bottom:14px;color:#fff3dc}#peek span{display:block;margin-top:10px}
+#peek a{display:inline-block;margin-top:16px;padding:14px 22px;border:1px solid #f3ad58;background:#7a3d1050;color:#fff3dc;text-decoration:none;pointer-events:auto}#peek small{display:block;margin-top:16px;font-size:17px;color:#a9b6b1}
+#peek .hand,#peek.file .web,#peek:not(.file) .file{display:none}@media (hover:none) and (pointer:coarse){#peek .desk{display:none}#peek.file .hand{display:block}}
+@media (max-height:460px){html:not(.js) #load{gap:8px}html:not(.js) #load .mark{width:auto;height:24vh}#peek{font-size:17px}#peek b{font-size:22px;margin-bottom:6px}#peek a{margin-top:10px;padding:11px 22px}#peek small{margin-top:9px;font-size:15px}}
+</style>
+<div id="peek"><div class="file"><b>This is only a preview. The game can’t play inside it.</b>
+<div class="desk"><span>Download this file to your computer, then double-click it. It opens in your web browser, and the game begins.</span><small>If it opens as another preview, right-click the file, choose “Open with”, and pick Chrome, Edge, Safari or Firefox.</small></div>
+<div class="hand"><span>Phones only show files like this one. To play here, open the game’s own page:</span><a href="https://rkielgpt-creator.github.io/hadal/">Play Hadal</a><small>Or open this file on a computer, in a web browser.</small></div></div>
+<div class="web"><b>The game can’t start yet.</b><span>JavaScript is switched off for this page. Turn it on in your browser’s settings, then load the page again.</span></div></div></div>
+<script>addEventListener('error', e => { const p = document.querySelector('#load p'); if (p && !window.LOADED) p.textContent = 'The descent failed on this device. ' + (e.message || 'A file did not arrive.'); }, true);</script>
+<script defer src="js/core/math.js"></script>
+<script defer src="js/core/registry.js"></script>
+<script defer src="js/core/gl.js"></script>
+<script defer src="js/core/textures.js"></script>
+<script defer src="js/core/gore_glsl.js"></script>
+<script defer src="js/core/shaders.js"></script>
+<script defer src="js/core/render.js"></script>
+<script defer src="js/core/fx.js"></script>
+<script defer src="js/core/impact.js"></script>
+<script defer src="js/core/anim.js"></script>
+<script defer src="js/core/air.js"></script>
+<script defer src="js/core/carve.js"></script>
+<script defer src="js/core/clash.js"></script>
+<script defer src="js/core/debris.js"></script>
+<script defer src="js/core/ground.js"></script>
+<script defer src="js/core/save.js"></script>
+<script defer src="js/core/spill.js"></script>
+<script defer src="js/core/wounds.js"></script>
+<script defer src="js/world/world.js"></script>
+<script defer src="js/world/bearings.js"></script>
+<script defer src="js/world/chart.js"></script>
+<script defer src="js/world/guide.js"></script>
+<script defer src="js/world/life.js"></script>
+<script defer src="js/world/stream.js"></script>
+<script defer src="js/gen/build.js"></script>
+<script defer src="js/gen/chance.js"></script>
+<script defer src="js/gen/current.js"></script>
+<script defer src="js/gen/dress.js"></script>
+<script defer src="js/gen/ground.js"></script>
+<script defer src="js/gen/host.js"></script>
+<script defer src="js/gen/realm.js"></script>
+<script defer src="js/gen/room.js"></script>
+<script defer src="js/gen/sky.js"></script>
+<script defer src="js/gen/terrain.js"></script>
+<script defer src="js/gen/worker.js"></script>
+<script defer src="js/actors/clips.js"></script>
+<script defer src="js/actors/rig.js"></script>
+<script defer src="js/actors/gait.js"></script>
+<script defer src="js/actors/motion.js"></script>
+<script defer src="js/actors/cape.js"></script>
+<script defer src="js/actors/heroart.js"></script>
+<script defer src="js/actors/herobody.js"></script>
+<script defer src="js/actors/growth.js"></script>
+<script defer src="js/actors/cast.js"></script>
+<script defer src="js/actors/player.js"></script>
+<script defer src="js/foes/foe.js"></script>
+<script defer src="js/foes/kit_body.js"></script>
+<script defer src="js/foes/kit_fall.js"></script>
+<script defer src="js/foes/kit_mind.js"></script>
+<script defer src="js/foes/kit_creature.js"></script>
+<script defer src="js/foes/kit_walker.js"></script>
+<script defer src="js/foes/kit_beast.js"></script>
+<script defer src="js/foes/abbess.js"></script>
+<script defer src="js/foes/bodies.js"></script>
+<script defer src="js/foes/chorister.js"></script>
+<script defer src="js/foes/hermit.js"></script>
+<script defer src="js/foes/hollow.js"></script>
+<script defer src="js/foes/hollow_body.js"></script>
+<script defer src="js/foes/hollow_mind.js"></script>
+<script defer src="js/foes/hollow_moves.js"></script>
+<script defer src="js/foes/mourner.js"></script>
+<script defer src="js/foes/mourner_gait.js"></script>
+<script defer src="js/foes/mourner_jar.js"></script>
+<script defer src="js/regions/kelp.js"></script>
+<script defer src="js/regions/parish.js"></script>
+<script defer src="js/regions/shoal.js"></script>
+<script defer src="js/regions/shoal_out.js"></script>
+<script defer src="js/rooms/any.js"></script>
+<script defer src="js/rooms/currents.js"></script>
+<script defer src="js/rooms/kelp_a.js"></script>
+<script defer src="js/rooms/kelp_fights.js"></script>
+<script defer src="js/rooms/kelp_quiet.js"></script>
+<script defer src="js/rooms/kelp_ways.js"></script>
+<script defer src="js/rooms/parish_fixed.js"></script>
+<script defer src="js/rooms/parish_town.js"></script>
+<script defer src="js/rooms/parish_ways.js"></script>
+<script defer src="js/rooms/seaways.js"></script>
+<script defer src="js/rooms/shoal.js"></script>
+<script defer src="js/rooms/shoal_out.js"></script>
+<script defer src="js/rooms/shoal_ways.js"></script>
+<script defer src="js/rooms/waymarks.js"></script>
+<script defer src="js/story/story.js"></script>
+<script defer src="js/story/story_events.js"></script>
+<script defer src="js/story/story_talk.js"></script>
+<script defer src="js/story/text_after.js"></script>
+<script defer src="js/story/text_bight.js"></script>
+<script defer src="js/story/text_book.js"></script>
+<script defer src="js/story/text_corrow.js"></script>
+<script defer src="js/story/text_ends.js"></script>
+<script defer src="js/story/text_hollows.js"></script>
+<script defer src="js/story/text_isaude.js"></script>
+<script defer src="js/story/text_keepers.js"></script>
+<script defer src="js/story/text_notice.js"></script>
+<script defer src="js/story/text_rooms.js"></script>
+<script defer src="js/story/text_shoal.js"></script>
+<script defer src="js/story/text_signs.js"></script>
+<script defer src="js/story/text_sinkers.js"></script>
+<script defer src="js/story/text_small.js"></script>
+<script defer src="js/story/text_wick.js"></script>
+<script defer src="js/game/game.js"></script>
+<script defer src="js/game/camera.js"></script>
+<script defer src="js/game/doors.js"></script>
+<script defer src="js/game/ferry.js"></script>
+<script defer src="js/game/foes.js"></script>
+<script defer src="js/game/journey.js"></script>
+<script defer src="js/game/keepers.js"></script>
+<script defer src="js/game/light.js"></script>
+<script defer src="js/game/logbook.js"></script>
+<script defer src="js/game/offers.js"></script>
+<script defer src="js/game/senses.js"></script>
+<script defer src="js/game/travel.js"></script>
+<script defer src="js/ui/letters.js"></script>
+<script defer src="js/ui/input.js"></script>
+<script defer src="js/ui/ui.js"></script>
+<script defer src="js/ui/beacon.js"></script>
+<script defer src="js/ui/bearings.js"></script>
+<script defer src="js/ui/book.js"></script>
+<script defer src="js/ui/carry.js"></script>
+<script defer src="js/ui/chart.js"></script>
+<script defer src="js/ui/course.js"></script>
+<script defer src="js/ui/engrave.js"></script>
+<script defer src="js/ui/layer.js"></script>
+<script defer src="js/ui/moments.js"></script>
+<script defer src="js/ui/opt.js"></script>
+<script defer src="js/ui/screens.js"></script>
+<script defer src="js/ui/stuff.js"></script>
+<script defer src="js/ui/update.js"></script>
+<script defer src="js/ui/wick.js"></script>
+<script defer src="js/ui/words.js"></script>
+<script defer src="js/audio/audio.js"></script>
+<script defer src="js/audio/score.js"></script>
+<script defer src="js/audio/voice.js"></script>
+<script defer src="js/sys/update.js"></script>
+<script defer src="js/sys/work.js"></script>
+<script defer src="js/sys/files.js"></script>
+<script defer src="js/sys/assets.js"></script>
+<script defer src="js/sys/main.js"></script>
+<script>addEventListener('DOMContentLoaded', () => { if (!/[?&]manual/.test(location.search)) App.start(); else window.MANUAL = 1; });</script>
+</body>
+</html>

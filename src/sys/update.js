@@ -416,7 +416,8 @@ const Update = (() => {
     no = false;
     if (card) card.close();
     to('asking');
-    card = UI.updateCard({ version: v.version, memo: v.memo, size: v.need, onYes: install, onNo: later });
+    const memo = Array.isArray(v.details) && v.details.length && v.details.every(t => typeof t === 'string') ? v.details : v.memo;
+    card = UI.updateCard({ version: v.version, memo, size: v.need, onYes: install, onNo: later });
     // Recover an interrupted transfer. A full device or damaged file needs
     // an explicit retry, even if the app was closed while showing the error.
     if (store && recall('agreed') === v.hash) {
@@ -537,6 +538,7 @@ const Update = (() => {
   function gift() {
     const name = `Hadal ${U.next.version}.html`,
       c = Layer.card({
+        cls: 'newer',
         title: 'The new page is here',
         say: 'This page cannot replace itself, so the new one is a file.',
         body: '<p class="small">Your descents are already inside it. Open that one from now on.</p>',
@@ -577,6 +579,7 @@ const Update = (() => {
         if (s.bad && s.bad !== recall('mourned')) {
           Layer.whenQuiet(() =>
             Layer.card({
+              cls: 'newer',
               title: 'Back on ' + me.version,
               say: 'The last update did not start on this device, so the version before it is back.',
               body: '<p class="small">Everything you have lit is kept.</p>',

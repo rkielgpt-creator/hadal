@@ -47,6 +47,8 @@ check(Save.resume(0), 'no course save');
 await G.resume();
 await App.follow;
 step(21);
+await Guide.pending;
+step(12);
 check(JSON.stringify(Guide.pin) === pin && Guide.tip?.m > 0, 'lost the course on reload');
 await UI.chart();
 Layer.top.el.querySelector('.setcourse').click();
@@ -55,9 +57,17 @@ Layer.back();
 const resumed = Guide.plan(Chart.data());
 check(Guide.set(resumed, resumed.places.find(q => q.key === target.key)), 'cannot set a second course');
 const [u,v] = Guide.field.map.point(Guide.field.q.cell);
+Guide.refresh(Guide.state());
+const superseded = Guide.pending;
+Guide.clear();
+await superseded;
+check(!Guide.pin && !Guide.field, 'a stale job restored a cancelled course');
+check(Guide.set(resumed, resumed.places.find(q => q.key === target.key)), 'could not resume steering');
 await World.settle([u, 0, v], false);
 G.put({p:[u, World.height(u,v), v]});
 step(24);
+await Guide.pending;
+step(12);
 check(!Guide.pin && !Guide.tip, 'still asking the player to travel after arrival');
 // A direct road and a much longer path around it. A locked curtain forces
 // the return, then a second curtain leaves two disconnected islands.

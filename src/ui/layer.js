@@ -64,6 +64,21 @@ const Layer = {
       card.className = 'card neat ' + cls;
       card.setAttribute('aria-label', title);
       card.innerHTML = `<div class="wrds"><h3>${LET(title)}</h3>${say ? `<p class="say">${say}</p>` : ''}${body ? `<div class="body">${body}</div>` : ''}</div>${acts.length ? '<div class="acts"></div>' : ''}`;
+      if (cls === 'newer') {
+        e.classList.add('release');
+        const pane = card.querySelector('.wrds');
+        pane.tabIndex = 0;
+        pane.setAttribute('role', 'region');
+        pane.setAttribute('aria-label', 'Update details');
+        // Keyboard and pad share the arrow handler. Leave the scroll pane at
+        // either end so focus can still reach the action buttons.
+        pane.steer = (dx, dy) => {
+          if (!dy) return false;
+          const before = pane.scrollTop;
+          pane.scrollTop += dy * pane.clientHeight * 0.75;
+          return pane.scrollTop !== before;
+        };
+      }
       const box = card.querySelector('.acts');
       for (const a of acts) {
         const b = document.createElement('button');

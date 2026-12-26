@@ -1,16 +1,26 @@
 {
  "name": "Hadal",
- "version": "0.4",
- "date": "25 December 2026",
- "memo": [
-  "New roads, places and quests."
- ],
- "build": 4,
- "hash": "5c41b48487",
+ "version": "0.5",
+ "date": "26 December 2026",
+ "memo": [],
+ "build": 5,
+ "hash": "9e6aa27d13",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.4",
+   "date": "25 December 2026",
+   "memo": [
+    "Find six new places, from the Chain Well to the Lantern Nursery. More side roads circle back to distant rooms.",
+    "Tap the chart or choose Places. A brass needle guides you along roads you know. Tap the name on the chart to clear your course.",
+    "Search the side chambers for three blue pages. Return them to Wick for nacre and his brass dividers.",
+    "Ring for Corrow at the three landings. Look for his whistle in the Drowned Parish.",
+    "Old descents keep their roads and unfinished choices. New ground stays visible as you run and uses less memory.",
+    "If the connection drops during an update you accepted, the game can resume the download when you come back."
+   ]
+  },
   {
    "version": "0.3",
    "date": "25 December 2026",
@@ -42,12 +52,19 @@
    ]
   }
  ],
- "size": 29495718,
- "wire": 23770400,
- "list": "b77c1901db2fa3dc0eef33a0bf850eeec6be4c90dc2d971847b087cf01a3aee0",
+ "size": 29519403,
+ "wire": 23778955,
+ "list": "3a964b1000998b4d7489b570fecdc99093aa66a7d95cb9ffe8b876f96e3a2d23",
  "whole": [
-  33008580,
-  "21deebfec6ed66b5219c4a8f857964a20589b631c601d9b77e4d114833f99f7f",
-  23137147
+  33031616,
+  "0536b3374d743cd9076e5fd8563ff9103ed40c5313b53c431cf2f92a3c7766ba",
+  23144995
+ ],
+ "details": [
+  "Update notices keep both buttons in reach. Scroll the message to read the full notes.",
+  "Watch for two warm lights on the onward road and one green light on a side path. Look for arches where roads circle back.",
+  "Look for stacked stones in the Shoal, crossed oars in the Drowned Parish and hooked branches in the Long Kelp. They appear on newly explored ground.",
+  "New ground takes less work to build. Your old roads, discoveries and unfinished choices stay as you left them.",
+  "The brass needle finds its way in small steps as the chart grows."
  ]
 }

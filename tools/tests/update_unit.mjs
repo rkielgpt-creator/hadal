@@ -35,6 +35,9 @@ function release(n) {
   const info = JSON.parse(fs.readFileSync(site + '/version.json'));
   const dir = site + '/v/' + info.hash;
   const tag = fs.readFileSync(dir + '/index.html', 'utf8').match(/id="hadal-version">([^<]+)/)[1];
+  assert.deepEqual(info.memo, [], 'older clients must not expand the prompt');
+  assert.deepEqual(info.details, ['A new place.']);
+  assert.deepEqual(JSON.parse(tag).memo, info.details, 'keep the full log in the installed game');
   const list = fs.readFileSync(dir + '/files.json');
   assert.equal(info.list, digest(list));
   return { info, dir, tag, list, files: JSON.parse(list).files };

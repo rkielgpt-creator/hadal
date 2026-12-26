@@ -1,5 +1,13 @@
 # Hadal
 
+## 0.5 (26 December 2026)
+
+- Update notices keep both buttons in reach. Scroll the message to read the full notes.
+- Watch for two warm lights on the onward road and one green light on a side path. Look for arches where roads circle back.
+- Look for stacked stones in the Shoal, crossed oars in the Drowned Parish and hooked branches in the Long Kelp. They appear on newly explored ground.
+- New ground takes less work to build. Your old roads, discoveries and unfinished choices stay as you left them.
+- The brass needle finds its way in small steps as the chart grows.
+
 ## 0.4 (25 December 2026)
 
 - Find six new places, from the Chain Well to the Lantern Nursery. More side roads circle back to distant rooms.

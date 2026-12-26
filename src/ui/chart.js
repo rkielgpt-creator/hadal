@@ -52,6 +52,11 @@ const Chart = {
   },
   // ───── the ground as one field of distances: below 0 is lit ground, above it how far off the dark is
   field(D, floorOnly = false) {
+    return runAll(this.raster(D, floorOnly));
+  },
+  // The sheet and the compass use the same grid. During play this iterator
+  // shares the frame budget with streaming instead of holding up a frame.
+  *raster(D, floorOnly = false) {
     const c = D.cell || 0.5,
       M = floorOnly ? 3 : 15,
       [x0, z0, x1, z1] = D.bounds,
@@ -73,7 +78,8 @@ const Chart = {
         }
     };
     if (D.walk) box(...(D.bakedBounds || D.bounds), D.walk);
-    for (const r of D.rooms)
+    for (const r of D.rooms) {
+      yield;
       if (r.distance) box(r.x - r.r, r.z - r.r, r.x + r.r, r.z + r.r, r.distance);
       else if (r.outline && r.outline.length > 2) {
         const P = r.outline,
@@ -81,21 +87,87 @@ const Chart = {
           zs = P.map(p => p[1]);
         box(min(...xs), min(...zs), max(...xs), max(...zs), (x, z) => polyDist(P, x, z));
       } else if (!D.walk || r.kind === 'way') box(r.x - r.r, r.z - r.r, r.x + r.r, r.z + r.r, (x, z) => hypot(x - r.x, z - r.z) - r.r);
-    for (const w of D.ways || []) {
-      const L = w.line,
-        xs = L.map(p => p[0]),
-        zs = L.map(p => p[1]);
-      box(min(...xs), min(...zs), max(...xs), max(...zs), (x, z) => lineDist(L, x, z) - (w.w || 2));
+    }
+    // A long curving road used to test every segment at every cell of
+    // its enclosing rectangle. A segment can only lower distances within
+    // its width plus the field margin. Clip each one to that band, also
+    // retaining the original outer crop so the engraving stays identical.
+    for (const { line, w } of D.ways || []) {
+      yield;
+      const width = w || 2, band = M + width;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of line) {
+        x0 = min(x0, x); x1 = max(x1, x);
+        z0 = min(z0, z); z1 = max(z1, z);
+      }
+      const left = max(0, floor((x0 - M - gx) / c)), right = min(W - 1, Math.ceil((x1 + M - gx) / c)),
+        top = max(0, floor((z0 - M - gz) / c)), bottom = min(H - 1, Math.ceil((z1 + M - gz) / c));
+      for (let k = 1; k < line.length; k++) {
+        const [ax, az] = line[k-1], [ex, ez] = line[k], bx = ex - ax, bz = ez - az,
+          square = bx * bx + bz * bz || 1e-9,
+          lo = max(left, floor((min(ax, ex) - band - gx) / c)),
+          hi = min(right, Math.ceil((max(ax, ex) + band - gx) / c)),
+          first = max(top, floor((min(az, ez) - band - gz) / c)),
+          last = min(bottom, Math.ceil((max(az, ez) + band - gz) / c));
+        for (let j = first; j <= last; j++) {
+          const z = gz + j * c - az, dot = z * bz;
+          for (let i = lo, o = j * W + lo; i <= hi; i++, o++) {
+            const limit = f[o] + width;
+            if (limit <= 0) continue;
+            const x = gx + i * c - ax, t = max(0, min(1, (x * bx + dot) / square)),
+              dx = x - bx * t, dz = z - bz * t, d2 = dx * dx + dz * dz;
+            if (d2 < limit * limit) f[o] = sqrt(d2) - width;
+          }
+        }
+      }
     }
     return { f, W, H, c, gx, gz };
+  },
+  // Classify a row once for all nine contours. Only visit a square at
+  // levels that separate its corners. Keep scan order (even across saddles)
+  // so the engraved coastline and its seeded flourishes stay the same.
+  *contours(F, alive = () => true, project) {
+    const levels = [0, 0.7, 1.55, 2.6, 3.9, 5.5, 7.4, 9.6, 12.2],
+      { W, H, f } = F, cells = levels.map(() => []), lines = [];
+    let row = new Uint8Array(W), prev = new Uint8Array(W);
+    for (let y = 0; y < H; y++) {
+      if (y % 32 === 0) {
+        yield;
+        if (!alive()) return null;
+      }
+      const base = y * W;
+      for (let x = 0; x < W; x++) {
+        const v = f[base + x];
+        let band = levels.length;
+        while (band && v < levels[band - 1]) band--;
+        row[x] = band;
+        if (!y || !x) continue;
+        const a = prev[x - 1], b = prev[x], d = row[x - 1];
+        if (a === b && a === d && a === band) continue;
+        const end = max(a, b, d, band);
+        for (let j = min(a, b, d, band); j < end; j++) cells[j].push(base + x - W - 1);
+      }
+      const swap = prev;
+      prev = row;
+      row = swap;
+    }
+    for (let i = 0; i < levels.length; i++) {
+      yield;
+      if (!alive()) return null;
+      const paths = chartContour(F, levels[i], cells[i]);
+      cells[i] = null;
+      lines.push(project ? paths.map(P => P.map(([a, b]) => project(a, b))) : paths);
+    }
+    return lines;
   },
   // ───── the sheet. s: pixels to a metre. Answers { canvas, bare, at(x, z), s, D }: `bare` is the same sheet before the ground was drawn on it.
   // It is made in steps with a breath between them, so the screen never stands still
   async sheet(D, { s = 0, max: most = matchMedia('(pointer:coarse)').matches ? 3.8e6 : 5.4e6, bare = true, alive = () => true } = {}) {
-    const F = this.field(D),
+    const F = typeof Work === 'undefined' ? this.field(D) : await Work.add(this.raster(D), 0),
       [x0, z0, x1, z1] = D.bounds,
       rnd = Stuff.rnd(this.seed + (D.name || '').length * 31),
       INK = this.INK;
+    if (!alive()) return null;
     // a sheet wants to be nearly 3 to 4 whatever shape the ground has; the spare paper holds the cartouche and the rose
     const gw = x1 - x0,
       gh = z1 - z0;
@@ -137,6 +209,7 @@ const Chart = {
         if (spots.face && D.plate) this.face(t, spots.face);
         if (spots.cart) this.wax(t, spots.cart);
       };
+    if (!alive()) return null;
     this.paper(T);
     this.names(T);
     // places for the ornaments: wherever the paper is emptiest
@@ -152,11 +225,10 @@ const Chart = {
       B = b;
       await rest();
     }
-    const lines = [0, 0.7, 1.55, 2.6, 3.9, 5.5, 7.4, 9.6, 12.2].map(d =>
-      chartContour(F, d).map(P => P.map(([a, b]) => [X(F.gx + a * F.c), Y(F.gz + b * F.c)])),
-    );
-    await rest();
     if (!alive()) return null;
+    const jobs = this.contours(F, alive, (a, b) => [X(F.gx + a * F.c), Y(F.gz + b * F.c)]);
+    const lines = typeof Work === 'undefined' ? runAll(jobs) : await Work.add(jobs, 0);
+    if (!alive() || !lines) return null;
     this.wash(T, lines[0]);
     await rest();
     this.coast(T, lines);
@@ -1166,23 +1238,8 @@ function polyDist(P, x, z) {
   d = Math.sqrt(d);
   return inside ? -d : d;
 }
-function lineDist(L, x, z) {
-  let d = 1e9;
-  for (let i = 1; i < L.length; i++) {
-    const ax = L[i - 1][0],
-      az = L[i - 1][1],
-      bx = L[i][0] - ax,
-      bz = L[i][1] - az,
-      t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1e-9))),
-      dx = x - ax - bx * t,
-      dz = z - az - bz * t,
-      q = dx * dx + dz * dz;
-    if (q < d) d = q;
-  }
-  return Math.sqrt(d);
-}
 // marching squares: every line along which the field has this value, joined up, rounded once. The low side is always on the same hand
-function chartContour({ f, W, H }, v) {
+function chartContour({ f, W, H }, v, cells) {
   const next = new Map(),
     pt = new Map(),
     N = W * H,
@@ -1193,35 +1250,34 @@ function chartContour({ f, W, H }, v) {
       }
       return e;
     };
-  for (let y = 0; y < H - 1; y++)
-    for (let x = 0; x < W - 1; x++) {
-      const i = y * W + x,
-        a = f[i],
-        b = f[i + 1],
-        c = f[i + W + 1],
-        d = f[i + W],
-        k = (a < v ? 1 : 0) | (b < v ? 2 : 0) | (c < v ? 4 : 0) | (d < v ? 8 : 0);
-      if (k === 0 || k === 15) continue;
-      const T = () => E(i, x, y, a, b, 1),
-        R = () => E(N + i + 1, x + 1, y, b, c, 0),
-        B = () => E(i + W, x, y + 1, d, c, 1),
-        L = () => E(N + i, x, y, a, d, 0),
-        go = (p, q) => next.set(p, q);
-      if (k === 1) go(T(), L());
-      else if (k === 2) go(R(), T());
-      else if (k === 3) go(R(), L());
-      else if (k === 4) go(B(), R());
-      else if (k === 5) (go(T(), L()), go(B(), R()));
-      else if (k === 6) go(B(), T());
-      else if (k === 7) go(B(), L());
-      else if (k === 8) go(L(), B());
-      else if (k === 9) go(T(), B());
-      else if (k === 10) (go(R(), T()), go(L(), B()));
-      else if (k === 11) go(R(), B());
-      else if (k === 12) go(L(), R());
-      else if (k === 13) go(T(), R());
-      else if (k === 14) go(L(), T());
-    }
+  for (const i of cells) {
+    const x = i % W, y = (i - x) / W,
+      a = f[i],
+      b = f[i + 1],
+      c = f[i + W + 1],
+      d = f[i + W],
+      k = (a < v ? 1 : 0) | (b < v ? 2 : 0) | (c < v ? 4 : 0) | (d < v ? 8 : 0);
+    if (k === 0 || k === 15) continue;
+    const T = () => E(i, x, y, a, b, 1),
+      R = () => E(N + i + 1, x + 1, y, b, c, 0),
+      B = () => E(i + W, x, y + 1, d, c, 1),
+      L = () => E(N + i, x, y, a, d, 0),
+      go = (p, q) => next.set(p, q);
+    if (k === 1) go(T(), L());
+    else if (k === 2) go(R(), T());
+    else if (k === 3) go(R(), L());
+    else if (k === 4) go(B(), R());
+    else if (k === 5) (go(T(), L()), go(B(), R()));
+    else if (k === 6) go(B(), T());
+    else if (k === 7) go(B(), L());
+    else if (k === 8) go(L(), B());
+    else if (k === 9) go(T(), B());
+    else if (k === 10) (go(R(), T()), go(L(), B()));
+    else if (k === 11) go(R(), B());
+    else if (k === 12) go(L(), R());
+    else if (k === 13) go(T(), R());
+    else if (k === 14) go(L(), T());
+  }
   const out = [];
   while (next.size) {
     const s = next.keys().next().value,
@@ -1290,6 +1346,7 @@ Object.assign(UI, {
     else {
       Chart.last = null;
       await new Promise(r => setTimeout(r, 340)); // let the screen arrive first
+      if (!alive) return;
       S = await Chart.sheet(D, { alive: () => alive });
       if (!S || !alive) return;
       Chart.last = { key, S };
