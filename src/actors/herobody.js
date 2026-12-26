@@ -3,9 +3,10 @@
 const JELLY0 = 40, // where the lantern's jellyfish and the chain keep their bones in the hero's row
   CHAIN0 = 70,
   CHAINN = 26,
-  HLINK = 0.0415;
+  HLINK = 0.0415,
+  BONE_ORIGIN = [0, 0, 0];
 const setBoneS = (row, i, q, p, sx, sy, sz) => {
-  R.setBone(row, i, q, p, [0, 0, 0]);
+  R.setBone(row, i, q, p, BONE_ORIGIN);
   const o = (row * MAXB + i) * 12,
     B_ = R.bones;
   for (let r = 0; r < 3; r++) {
@@ -43,8 +44,8 @@ class HeroChain {
       h = min(dt, 0.034) / N,
       dr = exp(-(o.drag || 1.8) * h);
     if (h <= 0) return;
-    const a0 = p[0].slice(),
-      b0 = p[n - 1].slice();
+    const a0 = p[0],
+      b0 = p[n - 1];
     for (let s = 0; s < N; s++) {
       for (let i = 1; i < n - 1; i++) {
         const x = p[i],
@@ -69,11 +70,11 @@ class HeroChain {
             dx = y[0] - x[0],
             dy = y[1] - x[1],
             dz = y[2] - x[2],
-            L = sqrt(dx * dx + dy * dy + dz * dz) + 1e-9,
-            wa = i === 0 ? 0 : 1,
+            L = sqrt(dx * dx + dy * dy + dz * dz) + 1e-9;
+          if (L < seg && !o.stiff) continue;
+          const wa = i === 0 ? 0 : 1,
             wb = i === n - 2 ? 0 : 1,
             k = (L - seg) / L / max(1, wa + wb);
-          if (L < seg && !o.stiff) continue;
           x[0] += dx * k * wa;
           x[1] += dy * k * wa;
           x[2] += dz * k * wa;
@@ -168,6 +169,14 @@ class HeroChain {
   }
 }
 // the small living light. It pulses along like any jellyfish, quicker when he is hurt, and leans toward what it is afraid of
+// Rest attachments and bend axes repeat for every pulse.
+const jellyArms = Array.from({ length: 8 }, (_, k) => {
+  const a = (k / 8) * TAU,
+    s = sin(a), c = cos(a),
+    radius = k & 1 ? 0.027 : 0.012, step = k & 1 ? 0.02 : 0.024,
+    bind = [0, 1, 2].map(j => [c * radius, -0.004 - j * step, s * radius]);
+  return { s, c, bind, down: [0, -step, 0] };
+});
 class Jelly {
   constructor(mesh, row) {
     this.act = mesh ? { mesh, skin: 1, row, em: 9, rim: 0, noShadow: 1 } : null;
@@ -209,20 +218,18 @@ class Jelly {
     setBoneS(this.row, JELLY0 + 1, Q0, c, w * (1 - 0.1 * squeeze), h, w * (1 - 0.1 * squeeze));
     // arms: eight lines of three joints, trailing a little behind the pulse
     for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * TAU,
-        long = k & 1,
-        R0 = long ? 0.027 : 0.012;
-      let p = vadd(c, qrot(Q0, [cos(a) * R0 * w, -0.004, sin(a) * R0 * w])),
+      const arm = jellyArms[k], long = k & 1, base = arm.bind[0];
+      let p = vadd(c, qrot(Q0, [base[0] * w, -0.004, base[2] * w])),
         ql = Q0;
       for (let j = 0; j < 3; j++) {
         const wave =
           sin(t * 2.6 * rate + k * 1.9 - j * 1.1) * (0.12 + 0.13 * j) +
           (squeeze - 0.4) * (j === 0 ? 0.5 : -0.35) * (long ? 1 : 0.4) +
           this.open * (j === 0 ? 0.9 : 0.35);
-        ql = qmul(ql, qaxis(-sin(a), 0, cos(a), wave)); // positive bends outward
+        ql = qmul(ql, qaxis(-arm.s, 0, arm.c, wave)); // positive bends outward
         const i = JELLY0 + 2 + k * 3 + j;
-        R.setBone(this.row, i, ql, p, [cos(a) * R0, -0.004 - j * (long ? 0.02 : 0.024), sin(a) * R0]);
-        p = vadd(p, qrot(ql, [0, -(long ? 0.02 : 0.024), 0]));
+        R.setBone(this.row, i, ql, p, arm.bind[j]);
+        if (j < 2) p = vadd(p, qrot(ql, arm.down));
       }
     }
   }
@@ -488,22 +495,18 @@ class HeroBody {
       this.tipO = this.tip.slice();
     }
     const N = 3,
-      dd = min(dt, 0.04) / N;
+      dd = min(dt, 0.04) / N, dr = exp(-2.2 * dd);
     for (let i = 0; i < N; i++) {
-      const dr = exp(-2.2 * dd),
-        v = vmul(vsub(this.tip, this.tipO), dr);
-      this.tipO = this.tip.slice();
-      this.tip = vadd(this.tip, v);
+      const v = vsub(this.tip, this.tipO);
+      this.tipO = this.tip;
+      this.tip = vmad(this.tip, v, dr);
       this.tip[1] -= 9.8 * dd * dd;
       this.tip = vmad(h, vnorm(vsub(this.tip, h)), 0.25);
       if (this.tip[1] < gy + 0.07) this.tip[1] = gy + 0.07;
       // it knocks against the thigh rather than passing through it
-      for (const [a, b] of [
-        [14, 15],
-        [15, 16],
-      ]) {
+      for (let a = 14; a <= 15; a++) {
         const A = g.P[a],
-          ba = vsub(g.P[b], A),
+          ba = vsub(g.P[a + 1], A),
           u = sat(vdot(vsub(this.tip, A), ba) / vdot(ba, ba)),
           d = vsub(this.tip, vmad(A, ba, u)),
           L = vlen(d);

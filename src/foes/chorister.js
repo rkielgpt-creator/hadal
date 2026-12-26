@@ -1367,7 +1367,13 @@ class Chorister extends Walker {
     this.cloth.step(dt, G.time, g.ground(this.pos[0], this.pos[2]), this.dead ? 0.6 : 1);
   }
   rest22(P, dt) {
-    super.rest22(P, dt);
+    // The current rig gives every extra bone to the fingers (22–37),
+    // bellows (38), cloth (39–58) or grip (59). Each writes both position
+    // and rotation, so a preliminary rigid attachment would be discarded.
+    if (this.rig.n === 60) {
+      this.extras(P, dt);
+      this.rig.upload(this.row);
+    } else super.rest22(P, dt);
     // the bellows fill with its breath, and strain when it sings
     const k = 1 + 0.1 * this.sway.b + 0.28 * this.singing + 0.05 * this.singing * sin(this.sway.t * 26),
       B = R.bones,

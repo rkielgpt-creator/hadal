@@ -345,6 +345,8 @@ Object.assign(R, {
       };
     for (const s of this.statics) put(s);
     for (const t of this.tiles.values()) if (!t.b || (t.b.sh === 2 && !t.b.out)) for (const s of t.statics) put(s);
+    l.lods = Uint8Array.from(l, s => s.vao2 && s.c && dist2(s.c, m.c) - s.rad > 17 ? 1 : 0);
+    l.planes = this.frustum(m.M);
     return l;
   },
   // draws casters until the allowance is spent; true when the map is finished
@@ -360,16 +362,25 @@ Object.assign(R, {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       l.cursor = 0;
     }
-    while (l.cursor < l.length && tris > 0) {
-      const s = l[l.cursor++],
+    // Budget *source* triangles before culling or merging. A faster
+    // submission must not move the shadow fade to an earlier frame.
+    let end = l.cursor;
+    while (end < l.length && tris > 0) {
+      const s = l[end], far = l.lods[end++];
+      tris -= ((far && s.mesh.k2 ? s.mesh.k2 : s.mesh.k) / 3) * (s.n || 1);
+    }
+    while (l.cursor < end) {
+      const i = l.cursor, s = l[i], far = l.lods[i],
         whole = s.kind === 'terr' || s.kind === 'plain',
-        p = (whole ? this.P.dplain : this.P.dinst).use(),
-        far = s.vao2 && s.c && dist2(s.c, m.c) - s.rad > 17 ? 1 : 0;
+        p = (whole ? this.P.dplain : this.P.dinst).use();
       p.set('uVP', m.M).set('uT', 0);
       if (whole) p.set('uM', s.m || (this._id = this._id || m4()));
       this.mesh(p, s.mesh);
-      s.mesh.draw(far ? s.vao2 : s.vao, s.n, far);
-      tris -= ((far && s.mesh.k2 ? s.mesh.k2 : s.mesh.k) / 3) * (s.n || 1);
+      if (!whole && s.n) l.cursor = Batches.draw(l, i, l.planes, false, far, 1, end) + 1;
+      else {
+        s.mesh.draw(far ? s.vao2 : s.vao, s.n, far);
+        l.cursor++;
+      }
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     return l.cursor >= l.length;

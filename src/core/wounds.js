@@ -53,13 +53,17 @@ const GoreTable = {
   d: new Float32Array(GORE_W * GORE_H * 4),
   lo: 0,
   hi: GORE_H, // lines changed since the last upload
+  left: 0,
+  right: GORE_W,
   next: GORE_LINES,
   used: new Uint8Array(GORE_LINES),
   rows: {},
   tex: null,
-  touch(r) {
+  touch(r, first = 0, end = GORE_W) {
     if (r < this.lo) this.lo = r;
     if (r >= this.hi) this.hi = r + 1;
+    if (first < this.left) this.left = first;
+    if (end > this.right) this.right = end;
   },
   take() {
     for (let i = 0; i < GORE_LINES; i++)
@@ -86,7 +90,7 @@ const GoreTable = {
       const r = this.next < GORE_H - 1 ? this.next++ : GORE_H - 1;
       this.rows[key] = r;
       fill(r);
-      this.touch(r);
+      this.touch(r, 0, 8);
     }
     return this.rows[key];
   },
@@ -123,14 +127,22 @@ const GoreTable = {
       this.tex = texture({ w: GORE_W, h: GORE_H, ifmt: gl.RGBA32F, filter: gl.NEAREST });
       this.lo = 0;
       this.hi = GORE_H;
+      this.left = 0;
+      this.right = GORE_W;
     }
     if (this.hi > this.lo) {
       gl.activeTexture(gl.TEXTURE15);
       gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this.lo, GORE_W, this.hi - this.lo, gl.RGBA, gl.FLOAT, this.d, this.lo * GORE_W * 4);
+      // A single opening changes seven texels, not the entire 128-wide row.
+      const width = this.right - this.left, rows = this.hi - this.lo,
+        strided = rows > 1 && width < GORE_W;
+      if (strided) gl.pixelStorei(gl.UNPACK_ROW_LENGTH, GORE_W);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, this.left, this.lo, width, rows, gl.RGBA, gl.FLOAT, this.d, (this.lo * GORE_W + this.left) * 4);
+      if (strided) gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
       this.lo = GORE_H;
-      this.hi = 0;
+      this.left = GORE_W;
+      this.hi = this.right = 0;
     }
     return this.tex;
   },
@@ -210,35 +222,82 @@ function anSort(ix, nt, dom, at, w, tb) {
   for (let b = 0; b < w.length; b++) w[b] = at[b];
   for (let t = 0; t < nt; t++) tb[w[dom[ix[t * 3]]]++] = t * 3;
 }
-function anBalls(ix, k, dom, P, nb, L, H) {
-  for (let i = 0; i < k; i += 3) {
-    const b = dom[ix[i]] * 3;
-    for (let c = 0; c < 3; c++) {
-      const v = ix[i + c] * 3,
-        x = P[v],
-        y = P[v + 1],
-        z = P[v + 2];
-      if (x < L[b]) L[b] = x;
-      if (y < L[b + 1]) L[b + 1] = y;
-      if (z < L[b + 2]) L[b + 2] = z;
-      if (x > H[b]) H[b] = x;
-      if (y > H[b + 1]) H[b + 1] = y;
-      if (z > H[b + 2]) H[b + 2] = z;
+// Keep the per-bone reach test, and save bounds for each run of nearby
+// triangles as part of the same pass. Runs never cross a bone boundary.
+const CUT_BLOCK = 32;
+function anBalls(an) {
+  const { nb, tb, to, pos: P } = an, ix = an.d.ix;
+  const first = (an.first = new Uint32Array(nb + 1));
+  for (let b = 0; b < nb; b++) first[b + 1] = first[b] + Math.ceil((to[b + 1] - to[b]) / CUT_BLOCK);
+  const B = (an.triBoxes = new Float32Array(first[nb] * 6)),
+    ball = (an.ball = new Float32Array(nb * 4));
+  for (let b = 0; b < nb; b++) {
+    if (to[b] === to[b + 1]) continue;
+    let ax = Infinity, ay = Infinity, az = Infinity, bx = -Infinity, by = -Infinity, bz = -Infinity;
+    for (let start = to[b], o = first[b] * 6; start < to[b + 1]; start += CUT_BLOCK, o += 6) {
+      const end = min(to[b + 1], start + CUT_BLOCK);
+      let lx = Infinity, ly = Infinity, lz = Infinity, hx = -Infinity, hy = -Infinity, hz = -Infinity;
+      for (let j = start; j < end; j++) {
+        const i = tb[j];
+        for (let c = 0; c < 3; c++) {
+          const v = ix[i + c] * 3, x = P[v], y = P[v + 1], z = P[v + 2];
+          lx = min(lx, x); ly = min(ly, y); lz = min(lz, z);
+          hx = max(hx, x); hy = max(hy, y); hz = max(hz, z);
+        }
+      }
+      B[o] = lx; B[o + 1] = ly; B[o + 2] = lz;
+      B[o + 3] = hx; B[o + 4] = hy; B[o + 5] = hz;
+      ax = min(ax, lx); ay = min(ay, ly); az = min(az, lz);
+      bx = max(bx, hx); by = max(by, hy); bz = max(bz, hz);
     }
+    ball[b * 4] = (ax + bx) / 2;
+    ball[b * 4 + 1] = (ay + by) / 2;
+    ball[b * 4 + 2] = (az + bz) / 2;
+    ball[b * 4 + 3] = hypot(bx - ax, by - ay, bz - az) / 2 + 0.01;
   }
 }
-function anNear(P, dom, n, x, y, z, bone) {
+// Bind-space vertices are immutable and nearby vertices tend to be
+// consecutive in the mesh. Six exact float32 extrema per block suffice
+// to skip distant sections without changing vertex order or tie breaks.
+const SKIN_BLOCK = 64;
+function anBoxes(P, n) {
+  const boxes = new Float32Array(Math.ceil(n / SKIN_BLOCK) * 6);
+  for (let start = 0, b = 0; start < n; start += SKIN_BLOCK, b += 6) {
+    const end = min(n, start + SKIN_BLOCK) * 3;
+    for (let c = 0; c < 3; c++) {
+      let lo = Infinity, hi = -Infinity;
+      for (let i = start * 3 + c; i < end; i += 3) {
+        lo = min(lo, P[i]);
+        hi = max(hi, P[i]);
+      }
+      boxes[b + c] = lo;
+      boxes[b + c + 3] = hi;
+    }
+  }
+  return boxes;
+}
+function anBoxD(B, b, x, y, z) {
+  const dx = max(B[b] - x, 0, x - B[b + 3]),
+    dy = max(B[b + 1] - y, 0, y - B[b + 4]),
+    dz = max(B[b + 2] - z, 0, z - B[b + 5]);
+  return dx * dx + dy * dy + dz * dz;
+}
+function anNear(P, dom, n, x, y, z, bone, boxes) {
   let b = 0,
     bd = 1e9;
-  for (let i = 0, p = 0; i < n; i++, p += 3) {
-    if (bone >= 0 && dom[i] !== bone) continue;
-    const dx = P[p] - x,
-      dy = P[p + 1] - y,
-      dz = P[p + 2] - z,
-      d = dx * dx + dy * dy + dz * dz;
-    if (d < bd) {
-      bd = d;
-      b = i;
+  for (let start = 0, block = 0; start < n; start += SKIN_BLOCK, block += 6) {
+    if (anBoxD(boxes, block, x, y, z) >= bd) continue;
+    const end = min(n, start + SKIN_BLOCK);
+    for (let i = start, p = start * 3; i < end; i++, p += 3) {
+      if (bone >= 0 && dom[i] !== bone) continue;
+      const dx = P[p] - x,
+        dy = P[p + 1] - y,
+        dz = P[p + 2] - z,
+        d = dx * dx + dy * dy + dz * dz;
+      if (d < bd) {
+        bd = d;
+        b = i;
+      }
     }
   }
   return b;
@@ -300,6 +359,7 @@ class Anatomy {
       nt = (d.k / 3) | 0;
     anPositions(new Uint16Array(d.ab), n, st >> 1, d.lo, d.ext / 65535, this.pos);
     yield;
+    this.boxes = anBoxes(this.pos, n);
     anNormals(new Int16Array(d.ab), n, st >> 1, this.nrm);
     yield;
     const nb = (this.nb = anDominant(this.u8, n, st, this.dom));
@@ -309,16 +369,7 @@ class Anatomy {
     this.tb = new Uint32Array(nt);
     anSort(d.ix, nt, this.dom, this.to, new Uint32Array(nb), this.tb);
     yield;
-    this.ball = new Float32Array(nb * 4);
-    const L = new Float32Array(nb * 3).fill(1e9),
-      H = new Float32Array(nb * 3).fill(-1e9);
-    anBalls(d.ix, d.k, this.dom, this.pos, nb, L, H);
-    for (let b = 0; b < nb; b++) {
-      const o = b * 3;
-      if (H[o] < L[o]) continue;
-      for (let c = 0; c < 3; c++) this.ball[b * 4 + c] = (L[o + c] + H[o + c]) / 2;
-      this.ball[b * 4 + 3] = hypot(H[o] - L[o], H[o + 1] - L[o + 1], H[o + 2] - L[o + 2]) / 2 + 0.01;
-    }
+    anBalls(this);
     yield;
     this.islands();
     yield;
@@ -429,6 +480,51 @@ function edgeNear(S, K, x, y, z, r) {
   }
   return false;
 }
+// Each sample is a line segment in this bone's bind space. Reject a
+// block only when all its triangles fail the plane test, or the segment
+// misses its expanded box. The surviving samples and triangles retain
+// the original order, including ties at seams and cuts through a vertex.
+const CUT_DET = 1e-13,
+  gInvD = new Float64Array(SWEEP * 4),
+  gSamples = new Uint8Array(SWEEP);
+function cutBone(an, bone, K, nx, ny, nz, nd, mar, skip) {
+  const L = gEdgeL, I = gInvD;
+  // Store each direction once. edgeToBone rewrites both endpoints before
+  // the next bone. A zero component gives an infinite reciprocal, so an
+  // on-boundary 0 * Infinity fails open in the strict comparison below.
+  for (let p = 0, i = 0; p < K * 6; p += 6, i += 4) {
+    const dx = L[p + 3] - L[p], dy = L[p + 4] - L[p + 1], dz = L[p + 5] - L[p + 2];
+    I[i] = 1 / dx; I[i + 1] = 1 / dy; I[i + 2] = 1 / dz;
+    I[i + 3] = max(abs(dx), abs(dy), abs(dz));
+    L[p + 3] = dx; L[p + 4] = dy; L[p + 5] = dz;
+  }
+  const B = an.triBoxes, to = an.to[bone + 1],
+    x = nx < 0 ? 3 : 0, y = ny < 0 ? 4 : 1, z = nz < 0 ? 5 : 2;
+  for (let j = an.to[bone], o = an.first[bone] * 6; j < to; j += CUT_BLOCK, o += 6) {
+    // Extreme corners bound every signed plane distance in this block.
+    if (nx * B[o + x] + ny * B[o + y] + nz * B[o + z] - nd > mar ||
+        nx * B[o + 3 - x] + ny * B[o + 5 - y] + nz * B[o + 7 - z] - nd < -mar) continue;
+    const lx = B[o], ly = B[o + 1], lz = B[o + 2], hx = B[o + 3], hy = B[o + 4], hz = B[o + 5],
+      h = max(hx - lx, hy - ly, hz - lz);
+    let count = 0;
+    for (let k = 0, i = 0, p = 0; k < K; k++, i += 4, p += 6) {
+      const x0 = lx - L[p], x1 = hx - L[p], y0 = ly - L[p + 1], y1 = hy - L[p + 1], z0 = lz - L[p + 2], z1 = hz - L[p + 2],
+        origin = max(abs(x0), abs(x1), abs(y0), abs(y1), abs(z0), abs(z1)),
+        direction = I[i + 3],
+        // Guard the original near-parallel intersection test. Its four
+        // triple products each have six signed terms. Bound the residual
+        // in position by 256 eps * |origin| * |direction| * |edge|² / |det|,
+        // using maximum components, then pad the slab arithmetic too.
+        pad = (256 * Number.EPSILON / CUT_DET) * h * h * direction * origin + 1e-10 * (1 + origin + direction),
+        ax = (x0 - pad) * I[i], bx = (x1 + pad) * I[i],
+        ay = (y0 - pad) * I[i + 1], by = (y1 + pad) * I[i + 1],
+        az = (z0 - pad) * I[i + 2], bz = (z1 + pad) * I[i + 2];
+      if (max(0, min(ax, bx), min(ay, by), min(az, bz)) > min(1, max(ax, bx), max(ay, by), max(az, bz))) continue;
+      gSamples[count++] = k;
+    }
+    if (count) cutTriangles(an.pos, an.d.ix, an.tb, j, min(to, j + CUT_BLOCK), L, count, nx, ny, nz, nd, mar, bone, skip);
+  }
+}
 function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip) {
   for (let j = from; j < to; j++) {
     const t = tb[j],
@@ -455,19 +551,19 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
       bx = x2 - x0,
       by = y2 - y0,
       bz = z2 - z0;
-    for (let k = 0; k < K; k++) {
-      const o = k * 6,
+    for (let sample = 0; sample < K; sample++) {
+      const k = gSamples[sample], o = k * 6,
         ox = L[o] - x0,
         oy = L[o + 1] - y0,
         oz = L[o + 2] - z0,
-        dx = L[o + 3] - L[o],
-        dy = L[o + 4] - L[o + 1],
-        dz = L[o + 5] - L[o + 2],
+        dx = L[o + 3],
+        dy = L[o + 4],
+        dz = L[o + 5],
         px = dy * bz - dz * by,
         py = dz * bx - dx * bz,
         pz = dx * by - dy * bx,
         det = ax * px + ay * py + az * pz;
-      if (det < 1e-13 && det > -1e-13) continue;
+      if (det < CUT_DET && det > -CUT_DET) continue;
       const id = 1 / det,
         u = (ox * px + oy * py + oz * pz) * id;
       if (u < 0 || u > 1) continue;
@@ -521,16 +617,16 @@ class Hide {
     this.vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, this.dm, gl.DYNAMIC_DRAW);
-    this.vao = this.dress(m.mkvao(null, null, 0));
-    this.vao2 = m.k2 ? this.dress(m.mkvao(null, null, 1)) : null;
+    this.vao = m.indexView(0, this);
+    this.vao2 = m.k2 ? m.indexView(1, this) : null;
   }
-  dress(v) {
+  dress(v, base = 0) {
     gl.bindVertexArray(v);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.enableVertexAttribArray(10);
     gl.enableVertexAttribArray(11);
-    gl.vertexAttribPointer(10, 4, gl.BYTE, true, 8, 0);
-    gl.vertexAttribPointer(11, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+    gl.vertexAttribPointer(10, 4, gl.BYTE, true, 8, base * 8);
+    gl.vertexAttribPointer(11, 4, gl.UNSIGNED_BYTE, true, 8, base * 8 + 4);
     gl.bindVertexArray(null);
     return v;
   }
@@ -545,6 +641,9 @@ class Hide {
     this.v0 = 1e9;
     this.v1 = 0;
   }
+  // The depth program ignores damage attributes. A cut replaces the
+  // triangle list and may also draw new surfaces beyond the old bounds.
+  get originalDepth() { return !this.k; }
   // the renderer calls these two
   bind(p) {
     this.flush();
@@ -573,7 +672,7 @@ class Hide {
     this.line = -1;
     if (this.act.wnd === this) this.act.wnd = null;
     if (!this.dm) return;
-    for (const v of [this.vao, this.vao2, this.cut, this.cut2]) if (v) gl.deleteVertexArray(v);
+    for (const v of [this.vao, this.vao2, this.cut, this.cut2]) Mesh.freeView(v);
     for (const b of [this.vb, this.cutB, this.cutB2]) if (b) gl.deleteBuffer(b);
     for (const x of this.extra || []) x.mesh.free();
     this.dm = null;
@@ -644,7 +743,7 @@ class Hide {
   }
   // the vertex nearest a bind-space point, of one bone if it is given
   near(p, bone) {
-    return anNear(this.an.pos, this.an.dom, this.an.n, p[0], p[1], p[2], bone === undefined ? -1 : bone);
+    return anNear(this.an.pos, this.an.dom, this.an.n, p[0], p[1], p[2], bone === undefined ? -1 : bone, this.an.boxes);
   }
   mend(k) {
     if (!this.on) return;
@@ -746,7 +845,7 @@ class Wound {
     T.put(r, k + 4, this.out, this.h.inner, this.seed, 0);
     T.put(r, k + 5, this.g[0], this.g[1], this.g[2], this.run);
     T.put(r, k + 6, this.heat, this.wet, this.dry, this.br);
-    T.touch(r);
+    T.touch(r, k, k + 7);
   }
   // step the wound's own life: the skin springs apart, the edge cools, it runs, it dries
   step(dt) {
@@ -832,7 +931,7 @@ function push8(A, i, d) {
 // W_: c, t, n of the wound, then L W D bend lip dent dr R
 const gPW = new Float64Array(20),
   gPR = [0, 0];
-function pressSkin(P, N, n, A, W_, isl, thick) {
+function pressSkin(P, N, n, A, W_, isl, thick, boxes) {
   const cx = W_[0],
     cy = W_[1],
     cz = W_[2],
@@ -856,30 +955,34 @@ function pressSkin(P, N, n, A, W_, isl, thick) {
     e = 0.003;
   let lo = 1e9,
     hi = -1;
-  for (let i = 0, p = 0; i < n; i++, p += 3) {
-    const dx = P[p] - cx,
-      dy = P[p + 1] - cy,
-      dz = P[p + 2] - cz;
-    if (dx * dx + dy * dy + dz * dz > R2) continue;
-    if (dx * nx + dy * ny + dz * nz < -D - 0.03 || N[p] * nx + N[p + 1] * ny + N[p + 2] * nz < 12) continue;
-    const y = dx * tx + dy * ty + dz * tz,
-      x = dx * sx + dy * sy + dz * sz - bend * (y * y - L * L * 0.33),
-      a = i * 8,
-      o0 = bumpAt(x, y, L, W, D, lip, dent, dr),
-      // nothing is pressed in further than half of what it is thick, or a buckle would turn inside out
-      th = thick ? thick[isl[i]] * 0.5 : 1,
-      had = A[a] / 793.75,
-      o = o0 + had < -th ? Math.min(0, -th - had) : o0;
-    if (o > -0.0004 && o < 0.0004) continue;
-    const s1 = 9525 * (o === o0 ? 1 : o / o0),
-      gx = (bumpAt(x + e, y, L, W, D, lip, dent, dr) - bumpAt(x - e, y, L, W, D, lip, dent, dr)) * s1,
-      gy = (bumpAt(x, y + e, L, W, D, lip, dent, dr) - bumpAt(x, y - e, L, W, D, lip, dent, dr)) * s1;
-    push8(A, a, Math.round(o * 793.75));
-    push8(A, a + 1, Math.round(-(gx * sx + gy * tx)));
-    push8(A, a + 2, Math.round(-(gx * sy + gy * ty)));
-    push8(A, a + 3, Math.round(-(gx * sz + gy * tz)));
-    if (i < lo) lo = i;
-    if (i > hi) hi = i;
+  for (let start = 0, block = 0; start < n; start += SKIN_BLOCK, block += 6) {
+    if (anBoxD(boxes, block, cx, cy, cz) > R2) continue;
+    const end = min(n, start + SKIN_BLOCK);
+    for (let i = start, p = start * 3; i < end; i++, p += 3) {
+      const dx = P[p] - cx,
+        dy = P[p + 1] - cy,
+        dz = P[p + 2] - cz;
+      if (dx * dx + dy * dy + dz * dz > R2) continue;
+      if (dx * nx + dy * ny + dz * nz < -D - 0.03 || N[p] * nx + N[p + 1] * ny + N[p + 2] * nz < 12) continue;
+      const y = dx * tx + dy * ty + dz * tz,
+        x = dx * sx + dy * sy + dz * sz - bend * (y * y - L * L * 0.33),
+        a = i * 8,
+        o0 = bumpAt(x, y, L, W, D, lip, dent, dr),
+        // nothing is pressed in further than half of what it is thick, or a buckle would turn inside out
+        th = thick ? thick[isl[i]] * 0.5 : 1,
+        had = A[a] / 793.75,
+        o = o0 + had < -th ? Math.min(0, -th - had) : o0;
+      if (o > -0.0004 && o < 0.0004) continue;
+      const s1 = 9525 * (o === o0 ? 1 : o / o0),
+        gx = (bumpAt(x + e, y, L, W, D, lip, dent, dr) - bumpAt(x - e, y, L, W, D, lip, dent, dr)) * s1,
+        gy = (bumpAt(x, y + e, L, W, D, lip, dent, dr) - bumpAt(x, y - e, L, W, D, lip, dent, dr)) * s1;
+      push8(A, a, Math.round(o * 793.75));
+      push8(A, a + 1, Math.round(-(gx * sx + gy * tx)));
+      push8(A, a + 2, Math.round(-(gx * sy + gy * ty)));
+      push8(A, a + 3, Math.round(-(gx * sz + gy * tz)));
+      if (i < lo) lo = i;
+      if (i > hi) hi = i;
+    }
   }
   gPR[0] = lo;
   gPR[1] = hi;
@@ -901,7 +1004,7 @@ function pressWound(h, w) {
   gPW[14] = dent;
   gPW[15] = dr;
   gPW[16] = max(w.L * 1.35, w.W * 3 + 0.02, dent > 0 ? dr * 1.5 : 0);
-  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, gPW, h.an.isl, h.an.thick);
+  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, gPW, h.an.isl, h.an.thick, h.an.boxes);
   if (gPR[1] >= gPR[0]) h.touched(gPR[0], gPR[1] + 1);
 }
 function scorchSkin(h, bone, c, r, k) {
@@ -909,19 +1012,23 @@ function scorchSkin(h, bone, c, r, k) {
     A = h.dm;
   let lo = 1e9,
     hi = -1;
-  for (let i = 0, p = 0; i < n; i++, p += 3) {
-    if (dom[i] !== bone) continue;
-    const dx = P[p] - c[0],
-      dy = P[p + 1] - c[1],
-      dz = P[p + 2] - c[2],
-      d = Math.sqrt(dx * dx + dy * dy + dz * dz) / r;
-    if (d > 1) continue;
-    const o = i * 8 + 4,
-      q = (1 - d) * (0.7 + 0.6 * Math.sin(P[p] * 71 + P[p + 1] * 53) * Math.sin(P[p + 2] * 67)) * k * 255;
-    A[o + 3] = Math.min(255, A[o + 3] + Math.max(0, q));
-    A[o] *= 0.4;
-    if (i < lo) lo = i;
-    if (i > hi) hi = i;
+  for (let start = 0, block = 0; start < n; start += SKIN_BLOCK, block += 6) {
+    if (Math.sqrt(anBoxD(h.an.boxes, block, c[0], c[1], c[2])) / r > 1) continue;
+    const end = min(n, start + SKIN_BLOCK);
+    for (let i = start, p = start * 3; i < end; i++, p += 3) {
+      if (dom[i] !== bone) continue;
+      const dx = P[p] - c[0],
+        dy = P[p + 1] - c[1],
+        dz = P[p + 2] - c[2],
+        d = Math.sqrt(dx * dx + dy * dy + dz * dz) / r;
+      if (d > 1) continue;
+      const o = i * 8 + 4,
+        q = (1 - d) * (0.7 + 0.6 * Math.sin(P[p] * 71 + P[p + 1] * 53) * Math.sin(P[p + 2] * 67)) * k * 255;
+      A[o + 3] = Math.min(255, A[o + 3] + Math.max(0, q));
+      A[o] *= 0.4;
+      if (i < lo) lo = i;
+      if (i > hi) hi = i;
+    }
   }
   if (hi >= lo) h.touched(lo, hi + 1);
 }
@@ -932,19 +1039,23 @@ function paintSkin(h, c, r, ch, k, nx = 0, ny = 0, nz = 0) {
     r2 = r * r;
   let lo = 1e9,
     hi = -1;
-  for (let i = 0, p = 0; i < n; i++, p += 3) {
-    const dx = P[p] - c[0],
-      dy = P[p + 1] - c[1],
-      dz = P[p + 2] - c[2],
-      d = dx * dx + dy * dy + dz * dz;
-    if (d > r2) continue;
-    if (nx * N[p] + ny * N[p + 1] + nz * N[p + 2] < 0) continue;
-    const q = 1 - d / r2,
-      o = i * 8 + 4 + ch,
-      v = A[o] + k * 255 * q * q;
-    A[o] = v > 255 ? 255 : v;
-    if (i < lo) lo = i;
-    if (i > hi) hi = i;
+  for (let start = 0, block = 0; start < n; start += SKIN_BLOCK, block += 6) {
+    if (anBoxD(h.an.boxes, block, c[0], c[1], c[2]) > r2) continue;
+    const end = min(n, start + SKIN_BLOCK);
+    for (let i = start, p = start * 3; i < end; i++, p += 3) {
+      const dx = P[p] - c[0],
+        dy = P[p + 1] - c[1],
+        dz = P[p + 2] - c[2],
+        d = dx * dx + dy * dy + dz * dz;
+      if (d > r2) continue;
+      if (nx * N[p] + ny * N[p + 1] + nz * N[p + 2] < 0) continue;
+      const q = 1 - d / r2,
+        o = i * 8 + 4 + ch,
+        v = A[o] + k * 255 * q * q;
+      A[o] = v > 255 ? 255 : v;
+      if (i < lo) lo = i;
+      if (i > hi) hi = i;
+    }
   }
   if (hi >= lo) h.touched(lo, hi + 1);
 }
@@ -961,22 +1072,26 @@ function paintWound(h, w) {
     W = max(w.W, 0.012);
   let lo = 1e9,
     hi = -1;
-  for (let i = 0, p = 0; i < n; i++, p += 3) {
-    const dx = P[p] - c[0],
-      dy = P[p + 1] - c[1],
-      dz = P[p + 2] - c[2];
-    if (dx * dx + dy * dy + dz * dz > R2) continue;
-    if (dx * q[0] + dy * q[1] + dz * q[2] < -w.D) continue;
-    const u = (dx * t[0] + dy * t[1] + dz * t[2]) / w.L,
-      v = (dx * sx + dy * sy + dz * sz) / W,
-      r = 1.5 - u * u - v * v * 0.8;
-    if (r <= 0) continue;
-    const o = i * 8 + 4,
-      k = min(1, w.D / 0.04);
-    A[o + 2] = min(255, A[o + 2] + r * 210 * (0.5 + 0.5 * k));
-    A[o + 1] = min(255, A[o + 1] + r * 80);
-    if (i < lo) lo = i;
-    if (i > hi) hi = i;
+  for (let start = 0, block = 0; start < n; start += SKIN_BLOCK, block += 6) {
+    if (anBoxD(h.an.boxes, block, c[0], c[1], c[2]) > R2) continue;
+    const end = min(n, start + SKIN_BLOCK);
+    for (let i = start, p = start * 3; i < end; i++, p += 3) {
+      const dx = P[p] - c[0],
+        dy = P[p + 1] - c[1],
+        dz = P[p + 2] - c[2];
+      if (dx * dx + dy * dy + dz * dz > R2) continue;
+      if (dx * q[0] + dy * q[1] + dz * q[2] < -w.D) continue;
+      const u = (dx * t[0] + dy * t[1] + dz * t[2]) / w.L,
+        v = (dx * sx + dy * sy + dz * sz) / W,
+        r = 1.5 - u * u - v * v * 0.8;
+      if (r <= 0) continue;
+      const o = i * 8 + 4,
+        k = min(1, w.D / 0.04);
+      A[o + 2] = min(255, A[o + 2] + r * 210 * (0.5 + 0.5 * k));
+      A[o + 1] = min(255, A[o + 1] + r * 80);
+      if (i < lo) lo = i;
+      if (i > hi) hi = i;
+    }
   }
   if (hi >= lo) h.touched(lo, hi + 1);
 }
@@ -1386,7 +1501,8 @@ const Runs = {
     // all of it dries
     this.t += dt;
     if (this.t > 1) {
-      for (const h of Wounds.hides) if (h.on && h.foe && h.foe.kindName !== 'hero') if (washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0)) h.touched(0, h.an.n);
+      for (const h of Wounds.hides)
+        if (h.on && h.foe && h.foe.kindName !== 'hero') washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0, h);
       this.t = 0;
     }
   },
@@ -1614,14 +1730,13 @@ const Wounds = {
       const sc = Math.sqrt(B[o] * B[o] + B[o + 4] * B[o + 4] + B[o + 8] * B[o + 8]);
       if (!edgeNear(gEdge, K, r[0], r[1], r[2], an.ball[g + 3] * sc)) continue;
       edgeToBone(B, o, K, gEdge, gEdgeL);
-      const n = h.turnBind(b, pl, q),
-        l = sc * sc || 1;
+      const n = h.turnBind(b, pl, q);
       // plane in bind space: n·x = d, with n scaled by 1/s
       const nx = n[0] / sc,
         ny = n[1] / sc,
         nz = n[2] / sc,
         nd = nx * gEdgeL[3] + ny * gEdgeL[4] + nz * gEdgeL[5];
-      cutTriangles(an.pos, an.d.ix, an.tb, an.to[b], an.to[b + 1], gEdgeL, K, nx, ny, nz, nd, (mar * 2) / sc, b, h.gone);
+      cutBone(an, b, K, nx, ny, nz, nd, (mar * 2) / sc, h.gone);
     }
     let c = 0;
     for (let k = 0; k < K; k++) if (gHu[k] <= 1) c++;
@@ -2127,7 +2242,7 @@ const BodyParts = {
         w.on = false;
         w.write();
       }
-      T.touch(line);
+      if (hide.n) T.touch(line, 0, hide.n * 8);
     }
     h.on = true;
     const a = h.act,
@@ -2293,15 +2408,15 @@ const GoreHero = {
       p.trail.c = vlerp(p.trail.c, [0.25 + c[0] * m * 1.5, 0.16 + c[1] * m * 1.5, 0.16 + c[2] * m * 1.5], k * 0.8);
       this.red -= dt * 3.2;
     }
-    if (this.t < (x && World.height(p.pos[0], p.pos[2]) < -0.05 ? 0.35 : 1.2) || !x) return;
+    if (!x || this.t < 0.35) return;
+    const g = World.height(p.pos[0], p.pos[2]);
+    if (this.t < (g < -0.05 ? 0.35 : 1.2)) return;
     const t = this.t;
     this.t = 0;
     if (!x.on) return;
     // it dries, and water takes it off
-    const g = World.height(p.pos[0], p.pos[2]),
-      deep = clamp(-g * 3, 0, 1) + (p.state === 'roll' && g < 0 ? 1 : 0),
-      full = washSkin(x.dm, x.an.pos, x.an.n, 255 * t * (0.02 + 0.5 * deep), deep > 0 ? 0.35 + deep : -1, 255 * t * 0.4 * deep);
-    x.touched(0, x.an.n);
+    const deep = clamp(-g * 3, 0, 1) + (p.state === 'roll' && g < 0 ? 1 : 0),
+      full = washSkin(x.dm, x.an.pos, x.an.n, 255 * t * (0.02 + 0.5 * deep), deep > 0 ? 0.35 + deep : -1, 255 * t * 0.4 * deep, x);
     if (!full && !x.n) x.on = false;
   },
   // a boot comes down: it takes up what it treads in and leaves it again, fainter each step
@@ -2327,8 +2442,8 @@ const GoreHero = {
   },
 };
 // fresh fluid turns to stain; below the water line both go. Says whether anything is left
-function washSkin(A, P, n, dry, line, wash) {
-  let any = 0;
+function washSkin(A, P, n, dry, line, wash, hide) {
+  let any = 0, lo = n, hi = -1;
   for (let i = 0, o = 4, p = 1; i < n; i++, o += 8, p += 3) {
     const f = A[o],
       s = A[o + 1];
@@ -2342,8 +2457,15 @@ function washSkin(A, P, n, dry, line, wash) {
       t = s + d * 0.55 - w;
     A[o] = g > 0 ? g : 0;
     A[o + 1] = t > 255 ? 255 : t > 0 ? t : 0;
+    // Compare after integer quantization. Dried stains often stay put for
+    // minutes, even while the game continues to check for immersion.
+    if (f !== A[o] || s !== A[o + 1]) {
+      if (i < lo) lo = i;
+      hi = i;
+    }
     any = 1;
   }
+  if (hi >= lo) hide.touched(lo, hi + 1);
   return any;
 }
 // ───── the blade: wet as far up as it went in. It flings what is on it, drips, and dries
@@ -2370,8 +2492,8 @@ class Coat {
     this.vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, this.dm, gl.DYNAMIC_DRAW);
-    this.vao = this.dress(m.mkvao(null, null, 0));
-    this.vao2 = m.k2 ? this.dress(m.mkvao(null, null, 1)) : null;
+    this.vao = m.indexView(0, this);
+    this.vao2 = m.k2 ? m.indexView(1, this) : null;
     act.wnd = this;
     this.drip = 0;
     this.last = null;
@@ -2422,9 +2544,8 @@ class Coat {
     this.t = (this.t || 0) + dt;
     if (this.t > 0.3) {
       const wet = tip[1] < 0.05 && World.height(tip[0], tip[2]) < 0,
-        left = washSkin(this.dm, this.pos, this.n_, 255 * this.t * 0.05, wet ? 99 : -99, 255 * this.t * 1.5);
+        left = washSkin(this.dm, this.pos, this.n_, 255 * this.t * 0.05, wet ? 99 : -99, 255 * this.t * 1.5, this);
       this.t = 0;
-      this.touched(0, this.n_);
       if (!left) {
         this.on = false;
         this.k = 0;
@@ -2437,13 +2558,15 @@ class Coat {
     this.on = false;
     this.k = 0;
   }
+  // The blade's paint never changes its shadow geometry.
+  get originalDepth() { return true; }
   draw(vao, n, lod) {
     this.mesh.draw(lod && this.mesh.k2 ? this.vao2 : this.vao, n, lod);
   }
   free() {
     GoreTable.free(this.line);
     if (this.act.wnd === this) this.act.wnd = null;
-    for (const v of [this.vao, this.vao2]) if (v) gl.deleteVertexArray(v);
+    for (const v of [this.vao, this.vao2]) Mesh.freeView(v);
     gl.deleteBuffer(this.vb);
   }
   get spill() {

@@ -253,19 +253,23 @@ const symTo = (S, i, v) => {
 // two-bone reach from S to W; returns where the wrist or ankle really got to
 function limbIK(body, S, W, l1, l2, pole, rig, iu, il, final = true) {
   let d = vsub(W, S),
-    L = vlen(d);
+    L = vlen(d),
+    length = L;
   const mx = (l1 + l2) * 0.9985;
   if (L > mx) {
     W = vmad(S, d, mx / L);
     d = vsub(W, S);
+    // The constrained wrist was rounded in world space. Reuse the
+    // measured length only when it hasn't moved.
+    length = vlen(d);
     L = mx;
   }
   L = max(L, abs(l1 - l2) + 0.02);
-  const dn = vmul(d, 1 / max(vlen(d), 1e-6)),
+  const dn = vmul(d, 1 / max(length, 1e-6)),
     a = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
     h = sqrt(max(0, l1 * l1 - a * a)),
-    p = vnorm(vsub(pole, vmul(dn, vdot(pole, dn)))),
-    E = vadd(vmad(S, dn, a), vmul(p, h));
+    p = vnorm(vmad(pole, dn, -vdot(pole, dn))),
+    E = vmad(vmad(S, dn, a), p, h);
   body.P[il] = E;
   // The first wrist estimate feeds the next iteration. Its rotations
   // would be discarded before they could reach the skin or gameplay.
@@ -273,7 +277,7 @@ function limbIK(body, S, W, l1, l2, pole, rig, iu, il, final = true) {
   const a1 = vnorm(vsub(E, S)),
     b1 = vnorm(vsub(W, E)),
     n = vnorm(vcross(a1, vmul(p, -1))),
-    nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
+    nb = vnorm(vmad(n, b1, -vdot(n, b1)));
   body.R[iu] = qmul(qbasis(a1, n, vcross(a1, n)), rig.qa);
   body.R[il] = qmul(qbasis(b1, nb, vcross(b1, nb)), rig.qb);
   body.P[iu] = S;
@@ -289,23 +293,24 @@ function bindGrip(arm, hand, grip) {
 // same reach limits, but supply different shoulder and elbow targets.
 function reachGrip(body, s, G, S, dir, pole, ua) {
   const rig = body.arms[s], fa = ua + 1, hn = ua + 2;
-  let fd = body.fDir[s], q, W;
+  let fd = body.fDir[s], q, W, offset;
   for (let it = 0; it < 2; it++) {
-    let axis = vsub(fd, vmul(dir, vdot(fd, dir)));
+    let axis = vmad(fd, dir, -vdot(fd, dir));
     if (vlen(axis) < 0.12) {
       const back = vmul(pole, -1);
       axis = vsub(back, vmul(dir, vdot(back, dir)));
     }
     axis = vnorm(axis);
     q = qmul(qbasis(axis, vcross(dir, axis), dir), rig.inverse);
-    W = vsub(G, qrot(q, rig.offset));
+    offset = qrot(q, rig.offset);
+    W = vsub(G, offset);
     W = limbIK(body, S, W, body.len.ua, body.len.fa, pole, rig, ua, fa, it === 1);
     fd = vnorm(vsub(W, body.P[fa]));
   }
   body.fDir[s] = fd;
   body.P[hn] = W;
   body.R[hn] = q;
-  return vadd(W, qrot(q, rig.offset));
+  return vadd(W, offset);
 }
 class Humanoid {
   // o.shape: proportions, see above
@@ -709,18 +714,81 @@ function clothMove(p, q, n0, n, NX, ny, dr, wx, wz, g, h2, t) {
     p[k + 2] = z + vz + (wz + gu * 0.6) * r * h2 * 3.2;
   }
 }
-function clothSolve(p, a, b, l, w, u, m) {
-  // w, u: how far each end of a thread may move (0 when pinned)
-  for (let c = 0; c < m; c++) {
-    const i = a[c],
-      j = b[c],
+// One tiny optional kernel handles the many repeated constraint sweeps.
+// Keep it inside the game so the standalone file and installed game need
+// no extra fetch or permission. The JS path below uses the same records.
+// Generated from src/core/cloth.wat by tools/cloth.py.
+const CLOTH_WASM = 'AGFzbQEAAAABBgFgAn9/AAMCAQAFBAEBAQEHEgIGbWVtb3J5AgAFc29sdmUAAAqDAgGAAgICfw18A0AgACgCACECIAAoAgQhAyACKgIAuyEEIAIqAgS7IQUgAioCCLshBiADKgIAuyEHIAMqAgS7IQggAyoCCLshCSAHIAShIQogCCAFoSELIAkgBqEhDCAKIAqiIAsgC6KgIAwgDKKgn0SV1iboCy4RPqAhDSANIAAqAgi7oSANoyEOIA4gACoCDLuiIQ8gDiAAKgIQu6IhECACIAQgCiAPoqC2OAIAIAIgBSALIA+ioLY4AgQgAiAGIAwgD6KgtjgCCCADIAcgCiAQoqG2OAIAIAMgCCALIBCiobY4AgQgAyAJIAwgEKKhtjgCCCAAQRRqIQAgACABSQ0ACws=';
+const clothKernel = (() => {
+  try {
+    // The packed records must have WebAssembly's little-endian layout.
+    if (!new Uint8Array(new Uint32Array([1]).buffer)[0] || typeof WebAssembly === 'undefined') return null;
+    const code = Uint8Array.from(atob(CLOTH_WASM), c => c.charCodeAt(0));
+    const { memory, solve } = new WebAssembly.Instance(new WebAssembly.Module(code)).exports;
+    // All cloths share a single 64 KiB page. Calls are synchronous, without
+    // imports. Keep the fixed constraints resident across collision passes.
+    const data = new Float32Array(memory.buffer);
+    let active;
+    return {
+      data,
+      run(p, { packed, scratch }) {
+        if (active !== packed) {
+          data.set(packed, p.length);
+          active = packed;
+        }
+        scratch.set(p);
+        solve(p.byteLength, p.byteLength + packed.byteLength);
+        p.set(scratch);
+      },
+    };
+  } catch {
+    // The browser or a content security policy can forbid compilation.
+    return null;
+  }
+})();
+// Threads with disjoint ends commute. Put each into the first wave after
+// both endpoints' previous uses, so independent square roots and divisions
+// can overlap. Each point still sees the original order of Float32 stores.
+function clothThreads(sheet, links) {
+  const pins = sheet.nx * sheet.pr, next = new Int32Array(sheet.nx * sheet.ny), waves = [];
+  let count = 0;
+  for (const c of links) {
+    const i = c[0], j = c[1];
+    if (i < pins && j < pins) continue;
+    const wave = max(next[i], next[j]);
+    (waves[wave] ||= []).push(c);
+    next[i] = next[j] = wave + 1;
+    count++;
+  }
+  // Two byte offsets, rest length, and the share of motion at either end.
+  const packed = new Float32Array(count * 5), offsets = new Uint32Array(packed.buffer);
+  let k = 0;
+  for (const wave of waves) for (const [i, j, length, weight] of wave) {
+    const wi = i < pins ? 0 : 1, wj = j < pins ? 0 : 1;
+    offsets[k++] = i * 12;
+    offsets[k++] = j * 12;
+    packed[k++] = length;
+    packed[k++] = (weight * wi) / (wi + wj);
+    packed[k++] = (weight * wj) / (wi + wj);
+  }
+  const n = sheet.p.length;
+  const scratch = clothKernel && count && n + packed.length <= clothKernel.data.length
+    ? clothKernel.data.subarray(0, n) : null;
+  return { packed, offsets, scratch };
+}
+function clothSolve(p, threads) {
+  if (threads.scratch) return clothKernel.run(p, threads);
+  const { packed, offsets } = threads;
+  for (let c = 0; c < packed.length; c += 5) {
+    const i = offsets[c] >>> 2,
+      j = offsets[c + 1] >>> 2,
       ix = p[i], iy = p[i + 1], iz = p[i + 2],
       jx = p[j], jy = p[j + 1], jz = p[j + 2],
       dx = jx - ix, dy = jy - iy, dz = jz - iz,
       d = sqrt(dx * dx + dy * dy + dz * dz) + 1e-9,
-      f = (d - l[c]) / d,
-      fi = f * w[c],
-      fj = f * u[c];
+      f = (d - packed[c + 2]) / d,
+      fi = f * packed[c + 3],
+      fj = f * packed[c + 4];
     p[i] = ix + dx * fi;
     p[i + 1] = iy + dy * fi;
     p[i + 2] = iz + dz * fi;
@@ -785,6 +853,9 @@ function clothFloor(p, q, n0, n, gy) {
 function clothSpline(a, b, c, d, t) {
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 }
+// For the usual two subdivisions, one set of four control points
+// yields both the original knot and the midpoint. Evaluate the terminal
+// knot with t=1 as before, and preserve signed zeros at the start.
 function clothRefine(p, vd, rows, nx, ny, rx, ry, sub) {
   const pitch = rx * 3;
   let source = 0;
@@ -801,11 +872,28 @@ function clothRefine(p, vd, rows, nx, ny, rx, ry, sub) {
       for (let i = 0; i < rx; i++) {
         const u = i / sub, a = min(floor(u), nx - 2), f = u - a,
           k = base + a * 3, left = a ? k - 3 : k, right = a + 2 < nx ? k + 6 : k + 3;
-        for (let c = 0; c < 3; c++)
+        if (sub === 2 && f === 0) {
+          for (let c = 0; c < 3; c++) {
+            const A = p[left + c], B = p[k + c], C = p[k + 3 + c], D = p[right + c];
+            rows[to + c] = B || clothSpline(A, B, C, D, 0);
+            rows[to + c + 3] = clothSpline(A, B, C, D, 0.5);
+          }
+          to += 6;
+          i++;
+        } else for (let c = 0; c < 3; c++)
           rows[to++] = clothSpline(p[left + c], p[k + c], p[k + 3 + c], p[right + c], f);
       }
     }
-    for (let k = 0, o = j * rx * 11; k < pitch; o += 11)
+    if (sub === 2 && t === 0) {
+      const offset = rx * 11;
+      for (let k = 0, o = j * offset; k < pitch; o += 11)
+        for (let c = 0; c < 3; c++, k++) {
+          const A = rows[first + k], B = rows[second + k], C = rows[third + k], D = rows[fourth + k];
+          vd[o + c] = B || clothSpline(A, B, C, D, 0);
+          vd[o + c + offset] = clothSpline(A, B, C, D, 0.5);
+        }
+      j++;
+    } else for (let k = 0, o = j * rx * 11; k < pitch; o += 11)
       for (let c = 0; c < 3; c++, k++)
         vd[o + c] = clothSpline(rows[first + k], rows[second + k], rows[third + k], rows[fourth + k], t);
   }
@@ -822,8 +910,26 @@ function clothCarry(p, q, from, L, ca, sa, kx, ky, kz) {
     }
   }
 }
+function clothGrid(o) {
+  const links = [];
+  const id = (i, j) => j * o.nx + i,
+    W = o.wj || (j => (o.w + ((o.flare || 0) * j) / (o.ny - 1)) / (o.nx - 1)),
+    hh = o.h / (o.ny - 1);
+  for (let j = 0; j < o.ny; j++)
+    for (let i = 0; i < o.nx; i++) {
+      if (i + 1 < o.nx) links.push([id(i, j), id(i + 1, j), W(j), 1]);
+      if (j + 1 < o.ny) links.push([id(i, j), id(i, j + 1), hh, 1]);
+      if (i + 1 < o.nx && j + 1 < o.ny) {
+        const d = hypot(W(j), hh);
+        links.push([id(i, j), id(i + 1, j + 1), d, 0.35], [id(i + 1, j), id(i, j + 1), d, 0.35]);
+      }
+      if (i + 2 < o.nx) links.push([id(i, j), id(i + 2, j), W(j) * 2, 0.1]);
+      if (j + 2 < o.ny) links.push([id(i, j), id(i, j + 2), hh * 2, 0.14]);
+    }
+  return links;
+}
 class Cloth {
-  constructor(o) {
+  constructor(o, links = clothGrid(o)) {
     // {nx,ny,w,h, pin(i)->world pos, flare, layer, cl:[w,h,seed,_], colliders()->[[a,b,r]], stiff}
     Object.assign(this, o);
     const n = o.nx * o.ny;
@@ -834,43 +940,9 @@ class Cloth {
     this.ry = (o.ny - 1) * this.sub + 1;
     this.pr = o.pr || 1;
     this.pins = new Array(this.pr * o.nx);
-    this.C = [];
-    const id = (i, j) => j * o.nx + i,
-      W = o.wj || (j => (o.w + ((o.flare || 0) * j) / (o.ny - 1)) / (o.nx - 1)),
-      hh = o.h / (o.ny - 1);
-    this.hh = hh;
-    for (let j = 0; j < o.ny; j++)
-      for (let i = 0; i < o.nx; i++) {
-        if (i + 1 < o.nx) this.C.push([id(i, j), id(i + 1, j), W(j), 1]);
-        if (j + 1 < o.ny) this.C.push([id(i, j), id(i, j + 1), hh, 1]);
-        if (i + 1 < o.nx && j + 1 < o.ny) {
-          const d = hypot(W(j), hh);
-          this.C.push([id(i, j), id(i + 1, j + 1), d, 0.35], [id(i + 1, j), id(i, j + 1), d, 0.35]);
-        }
-        if (i + 2 < o.nx) this.C.push([id(i, j), id(i + 2, j), W(j) * 2, 0.1]);
-        if (j + 2 < o.ny) this.C.push([id(i, j), id(i, j + 2), hh * 2, 0.14]);
-      }
-    {
-      const np = o.nx * this.pr,
-        C = this.C.filter(c => c[0] >= np || c[1] >= np),
-        m = C.length;
-      this.a = new Int32Array(m);
-      this.b = new Int32Array(m);
-      this.l = new Float32Array(m);
-      this.wa = new Float32Array(m);
-      this.wb = new Float32Array(m);
-      C.forEach((c, i) => {
-        const wi = c[0] < np ? 0 : 1,
-          wj = c[1] < np ? 0 : 1;
-        this.a[i] = c[0] * 3;
-        this.b[i] = c[1] * 3;
-        this.l[i] = c[2];
-        this.wa[i] = (c[3] * wi) / (wi + wj);
-        this.wb[i] = (c[3] * wj) / (wi + wj);
-      });
-      this.C = null;
-      this.cb = new Float32Array(8 * 24);
-    }
+    this.hh = o.h / (o.ny - 1);
+    this.threads = clothThreads(this, links);
+    this.cb = new Float32Array(8 * 24);
     this.reset();
     this.vd = new Float32Array(this.rx * this.ry * 11);
     this.rows = new Float64Array(4 * this.rx * 3);
@@ -983,8 +1055,7 @@ class Cloth {
       nc = min(24, col.length);
     this.packColliders(col, nc);
     const its = this.it || 4,
-      wd = this.wind,
-      m = this.a.length;
+      wd = this.wind;
     for (let s = 0; s < N; s++) {
       clothMove(p, q, nx, n, NX, ny, dr, n1(t * 0.43 + 7) * 0.9 + (wd ? wd[0] : 0), n1(t * 0.37 + 31) * 0.9 + (wd ? wd[2] : 0), G, h * h, t);
       const f = (s + 1) / N;
@@ -996,7 +1067,7 @@ class Cloth {
         q[k + 2] = p[k + 2] = lerp(p[k + 2], a[2], f);
       }
       for (let it = 0; it < its; it++) {
-        clothSolve(p, this.a, this.b, this.l, this.wa, this.wb, m);
+        clothSolve(p, this.threads);
         if (it >= its - 2) clothPush(p, q, nx, n, cb, nc);
       }
       if (!clothFloor(p, q, nx, n, ground + 0.015)) {

@@ -91,6 +91,12 @@ const Stains = {
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     gl.viewport(0, 0, N, N);
     this.clear(0, 0, N, N);
+    // Track columns and rows that MAY have received a stamp, including
+    // short-lived drops no longer in the ring. At most two bytes per axis
+    // position, independent of the number and lifetime of the effects.
+    this.columns = new Uint8Array(N);
+    this.rows = new Uint8Array(N);
+    this.marked = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // each mark: x z radius angle | kind seed growth gloss | r g b strength | - - long tail
     this.d = new Float32Array(this.max * 16);
@@ -186,6 +192,31 @@ const Stains = {
     for (let k = 0; k < 16; k++) this.b[o + k] = d[i + k];
     this.b[o] = x0;
     this.b[o + 1] = z0;
+    // Enclose the whole rotated quad from VS_STAMP, not just the visible
+    // drops. Pad by two texels for float32 conversion and rasterization.
+    // Ignoring the scissor here is conservative on a wrapped boundary.
+    const scale = this.N / STAIN_M,
+      r = 1.5 * abs(d[i + 2]) * (1 + abs(d[i + 14])) * scale + 2,
+      x = this.b[o] * scale, z = this.b[o + 1] * scale;
+    this.columns.fill(1, max(0, floor(x - r)), max(0, Math.ceil(x + r)));
+    this.rows.fill(1, max(0, floor(z - r)), max(0, Math.ceil(z + r)));
+    this.marked = this.dirty = true;
+  },
+  // Each strip spans the other axis completely. Erasing it can only
+  // overestimate the other projection until the final mark is gone.
+  erase(axis, start, size) {
+    if (!this.marked || !size) return;
+    const mask = axis ? this.rows : this.columns,
+      end = start + size, first = mask.indexOf(1, start);
+    if (first < 0 || first >= end) return;
+    if (axis) this.clear(0, start, this.N, size);
+    else this.clear(start, 0, size, this.N);
+    mask.fill(0, start, end);
+    this.dirty = true;
+    if (mask.indexOf(1) < 0) {
+      this.marked = false;
+      (axis ? this.columns : this.rows).fill(0);
+    }
   },
   draw(n) {
     if (!n) return;
@@ -245,6 +276,7 @@ const Stains = {
       nx = Math.round(cx),
       nz = Math.round(cz);
     if (!this.new_ && !this.en && nx === this.c[0] && nz === this.c[1] && !far) return;
+    this.dirty = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f);
     gl.viewport(0, 0, N, N);
     gl.disable(gl.DEPTH_TEST);
@@ -255,7 +287,8 @@ const Stains = {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     };
     if (far) {
-      this.clear(0, 0, N, N);
+      gl.disable(gl.SCISSOR_TEST);
+      this.erase(0, 0, N);
       this.c[0] = nx;
       this.c[1] = nz;
       blend();
@@ -273,7 +306,7 @@ const Stains = {
           l = Math.round((hi - lo) / px);
         while (l > 0) {
           const m = min(l, N - a);
-          ax ? this.clear(0, a, N, m) : this.clear(a, 0, m, N);
+          this.erase(ax, a, m);
           a = 0;
           l -= m;
         }
@@ -305,9 +338,10 @@ const Stains = {
     this.new_ = this.en = 0;
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // Updating the window origin alone does not change any mip level.
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, this.col.t);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    if (this.dirty) gl.generateMipmap(gl.TEXTURE_2D);
   },
   // forget it all (a new place, a new life)
   wipe() {

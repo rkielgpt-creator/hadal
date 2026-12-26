@@ -45,19 +45,21 @@ const PoseBounds = {
   // Pose the boxes once per actor per frame, before testing the light,
   // reflected eye and main eye against their own clipping planes.
   cache: new WeakMap(),
-  visible(actor, planes) {
+  box(actor, offset = 0, depth = false) {
     const boxes = actor.mesh?.poseBounds, row = actor.row;
     if (!actor.skin || !actor.mesh?.sk || !(boxes instanceof Float64Array) || !boxes.length ||
-        actor.copies || actor.wnd?.on || !Number.isInteger(row) || row < 0 || row >= MAXROW ||
-        !R.rowUsed[row] || !planes?.length) return true;
+        (actor.wnd?.on && !(depth && actor.wnd.originalDepth && actor.wnd.mesh === actor.mesh)) ||
+        !Number.isInteger(row) || row < 0 || row >= MAXROW ||
+        !R.rowUsed[row] || !Number.isInteger(offset) || offset < 0 ||
+        offset + boxes[boxes.length - 7] / 12 >= MAXB) return null;
     let box = this.cache.get(actor);
     if (!box) {
       box = { frame: -1, row: -1, boxes: null, data: new Float64Array(6) };
       this.cache.set(actor, box);
     }
     const bounds = box.data;
-    if (box.frame !== R.frame || box.row !== row || box.boxes !== boxes) {
-      const bones = R.bones, base = row * MAXB * 12;
+    if (box.frame !== R.frame || box.row !== row || box.boxes !== boxes || box.offset !== offset) {
+      const bones = R.bones, base = (row * MAXB + offset) * 12;
       bounds.fill(Infinity, 0, 3);
       bounds.fill(-Infinity, 3);
       for (let o = 0; o < boxes.length; o += 7) {
@@ -68,7 +70,7 @@ const PoseBounds = {
             radius = abs(x) * boxes[o + 4] + abs(y) * boxes[o + 5] + abs(z) * boxes[o + 6];
           if (!Number.isFinite(centre + radius)) {
             box.frame = -1;
-            return true;
+            return null;
           }
           if (centre - radius < bounds[a]) bounds[a] = centre - radius;
           if (centre + radius > bounds[a + 3]) bounds[a + 3] = centre + radius;
@@ -77,7 +79,14 @@ const PoseBounds = {
       box.frame = R.frame;
       box.row = row;
       box.boxes = boxes;
+      box.offset = offset;
     }
+    return bounds;
+  },
+  visible(actor, planes) {
+    if (actor.copies || !planes?.length) return true;
+    const bounds = this.box(actor);
+    if (!bounds) return true;
     for (let i = 0; i < planes.length; i++) {
       const p = planes[i];
       // Most positive corner along the inward normal. Leave a small

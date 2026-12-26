@@ -1,4 +1,30 @@
 // ───────────────────────── effects: particles, trails, flames, ambient drift, effect surfaces ─────────────────────────
+// Each recipe has different optional fields. Normalize once on spawn so that
+// the simulation and upload loops always read the same particle layout.
+// Keep positions/velocities in their original precision until GPU upload.
+class FXParticle {
+  constructor(o) {
+    this.t0 = this.l = o.l;
+    this.sd = random();
+    this.r = o.r === undefined ? rnd(TAU) : o.r;
+    this.p = o.p.slice();
+    this.v = o.v ? o.v.slice() : [0, 0, 0];
+    this.s = o.s;
+    this.s1 = o.s1 === undefined ? o.s : o.s1;
+    this.c = o.c;
+    this.g = o.g || 0;
+    this.up = o.up === undefined ? Infinity : o.up;
+    this.d = o.d || 0;
+    this.sw = o.sw || 0;
+    this.fl = o.fl === undefined ? -Infinity : o.fl;
+    this.w = o.w || 0;
+    this.t = o.t || 0;
+    this.a = o.a || 0;
+    this.st = o.st || 0;
+    this.fi = o.fi || 0;
+    this.hold = !!o.hold;
+  }
+}
 const MAXP = 1500,
   FX = {
     n: 0,
@@ -20,6 +46,7 @@ const MAXP = 1500,
         gl.vertexAttribDivisor(i, 1);
       }
       this.tb = new Float32Array(200 * 2 * 6);
+      this.segments = new Uint16Array(200 * 2);
       this.tvb = gl.createBuffer();
       this.tvao = gl.createVertexArray();
       gl.bindVertexArray(this.tvao);
@@ -55,25 +82,24 @@ const MAXP = 1500,
     // o: {p,v,t(ype),s(ize),s1(end size),c[r,g,b],a(lpha 0=additive),l(ife),g(ravity),d(rag),st(retch),r(ot),w(spin),up(delay before gravity flips),fl(oor)}
     add(o) {
       if (this.list.length > MAXP - 260) return;
-      o.t0 = o.l;
-      o.sd = random();
-      o.r = o.r === undefined ? rnd(TAU) : o.r;
-      o.p = o.p.slice();
-      o.v = o.v ? o.v.slice() : [0, 0, 0];
-      this.list.push(o);
-      return o;
+      const p = new FXParticle(o);
+      this.list.push(p);
+      return p;
     },
     step(dt) {
       const L = this.list;
-      let k = 0;
+      let k = 0, drag = 0, dr = 1;
       for (let i = 0; i < L.length; i++) {
         const o = L[i];
         o.l -= dt;
         if (o.l <= 0) continue;
         const age = o.t0 - o.l;
-        let g = o.g || 0;
-        if (o.up !== undefined && age > o.up) g = -g * 0.55;
-        const dr = o.d ? exp(-o.d * dt) : 1;
+        const g = age > o.up ? -o.g * 0.55 : o.g;
+        // Bursts share a drag coefficient. Reuse the exact exponential.
+        if (o.d !== drag) {
+          drag = o.d;
+          dr = drag ? exp(-drag * dt) : 1;
+        }
         o.v[0] *= dr;
         o.v[1] = o.v[1] * dr + g * dt;
         o.v[2] *= dr;
@@ -84,29 +110,34 @@ const MAXP = 1500,
         o.p[0] += o.v[0] * dt;
         o.p[1] += o.v[1] * dt;
         o.p[2] += o.v[2] * dt;
-        if (o.fl !== undefined && o.p[1] < o.fl && o.v[1] < 0) {
+        if (o.p[1] < o.fl && o.v[1] < 0) {
           o.p[1] = o.fl;
           o.v[1] *= -0.35;
           o.v[0] *= 0.6;
           o.v[2] *= 0.6;
         }
         if (o.w) o.r += o.w * dt;
-        L[k++] = o;
+        if (k !== i) L[k] = o;
+        k++;
       }
-      L.length = k;
-      for (const s of this.surf) s.t += dt;
-      this.surf = this.surf.filter(s => s.keep || s.t < s.life);
+      if (k !== L.length) L.length = k;
+      k = 0;
+      for (const s of this.surf) {
+        s.t += dt;
+        if (s.keep || s.t < s.life) this.surf[k++] = s;
+      }
+      if (k !== this.surf.length) this.surf.length = k;
       for (const t of this.trails) t.step(dt);
       Impact.step(dt);
     },
     draw(c) {
       const B = this.buf;
       let n = 0;
-      const push = (p, s, r, g, b, a, vx, vy, vz, st, ty, ro, life, sd) => {
+      const push = (p, s, r, g, b, a, vx, vy, vz, st, ty, ro, life, sd, dy = 0) => {
         if (n >= MAXP) return;
         const o = n++ * 16;
         B[o] = p[0];
-        B[o + 1] = p[1];
+        B[o + 1] = dy ? p[1] + dy : p[1];
         B[o + 2] = p[2];
         B[o + 3] = s;
         B[o + 4] = r;
@@ -124,10 +155,10 @@ const MAXP = 1500,
       };
       for (const o of this.list) {
         const u = 1 - o.l / o.t0,
-          s = lerp(o.s, o.s1 === undefined ? o.s : o.s1, o.t === 5 ? 1 : u),
+          s = lerp(o.s, o.s1, o.t === 5 ? 1 : u),
           fi = o.fi ? min(1, u / o.fi) : 1,
           f = fi * (o.t === 5 ? pow(1 - u, 1.4) : o.hold ? min(1, (1 - u) * 4) : 1 - u * u);
-        push(o.p, s, o.c[0] * f, o.c[1] * f, o.c[2] * f, (o.a || 0) * f, o.v[0], o.v[1], o.v[2], o.st || 0, o.t || 0, o.r, o.t === 5 ? u : 1, o.sd);
+        push(o.p, s, o.c[0] * f, o.c[1] * f, o.c[2] * f, o.a * f, o.v[0], o.v[1], o.v[2], o.st, o.t, o.r, o.t === 5 ? u : 1, o.sd);
       }
       // standing flames near the camera, each with its own soft halo
       const E = c.pos,
@@ -149,9 +180,9 @@ const MAXP = 1500,
           push(f.p, f.s * 6 * b, col[0] * 0.14, col[1] * 0.14, col[2] * 0.14, 0, 0, 0, 0, 0, 0, 0, 1, sd);
           continue;
         }
-        push([f.p[0], f.p[1] + f.s * 0.95, f.p[2]], f.s * k, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 0, 0, 0, 0, 0, 4, 0, 1, sd);
+        push(f.p, f.s * k, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 0, 0, 0, 0, 0, 4, 0, 1, sd, f.s * 0.95);
         const h = f.bowl ? 5.5 : 7;
-        push([f.p[0], f.p[1] + f.s * 0.6, f.p[2]], f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd);
+        push(f.p, f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd, f.s * 0.6);
       }
       for (const g of this.glows || []) push(g.p, g.s, g.c[0], g.c[1], g.c[2], 0, 0, 0, 0, 0, g.t || 0, g.r || 0, 1, 0.5);
       gl.enable(gl.BLEND);
@@ -181,7 +212,7 @@ const MAXP = 1500,
       for (const t of this.trails) t.draw(com);
       if (n) {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, B.subarray(0, n * 16));
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 16);
         com(P.spr);
         gl.bindVertexArray(this.vao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
@@ -369,61 +400,57 @@ class Trail {
     if (n < 2) return;
     const B = FX.tb;
     let m = 0;
-    const cr = (a, b, c, d, t) => {
-      const r = [0, 0, 0];
+    const cr = (o, a, b, c, d, t) => {
       for (let i = 0; i < 3; i++)
-        r[i] =
+        B[o + i] =
           0.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t * t * t);
-      return r;
     };
     const run = (i0, i1) => {
       let v = 0;
       const sub = 5;
-      for (let i = i0; i < i1; i++)
+      for (let i = i0; i < i1; i++) {
+        const a = S[max(i - 1, i0)], b = S[i], c = S[i + 1], d = S[min(i + 2, i1)];
         for (let k = 0; k < sub + (i === i1 - 1 ? 1 : 0); k++) {
-          const t = k / sub,
-            g = j => S[clamp(j, i0, i1)],
-            a = cr(g(i - 1).a, g(i).a, g(i + 1).a, g(i + 2).a, t),
-            b = cr(g(i - 1).b, g(i).b, g(i + 1).b, g(i + 2).b, t),
-            age = 1 - (1 - lerp(g(i).t, g(i + 1).t, t) / this.life) * lerp(g(i).k, g(i + 1).k, t);
           if (m >= 198) return v;
-          const o = m * 12;
-          B[o] = a[0];
-          B[o + 1] = a[1];
-          B[o + 2] = a[2];
+          const t = k / sub,
+            age = 1 - (1 - lerp(b.t, c.t, t) / this.life) * lerp(b.k, c.k, t),
+            o = m * 12;
+          cr(o, a.a, b.a, c.a, d.a, t);
           B[o + 3] = this.sd;
           B[o + 4] = age;
           B[o + 5] = 0;
-          B[o + 6] = b[0];
-          B[o + 7] = b[1];
-          B[o + 8] = b[2];
+          cr(o + 6, a.b, b.b, c.b, d.b, t);
           B[o + 9] = this.sd;
           B[o + 10] = age;
           B[o + 11] = 1;
           m++;
           v++;
         }
+      }
       return v;
     };
-    const segs = [];
-    let st = 0;
+    const segs = FX.segments;
+    let st = 0, count = 0;
     for (let i = 0; i < n; i++)
       if (S[i].end || i === n - 1) {
         if (i > st) {
           const o = m;
           const c = run(st, i);
-          segs.push([o * 2, c * 2]);
+          if (c) {
+            segs[count++] = o * 2;
+            segs[count++] = c * 2;
+          }
         }
         st = i + 1;
       }
     if (!m) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, FX.tvb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B.subarray(0, m * 12));
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, m * 12);
     const p = com(R.P.trail);
     p.set('uCol', this.c)
       .set('uCol2', this.c2)
       .set('uEd', this.o.ed || 0.9);
     gl.bindVertexArray(FX.tvao);
-    for (const [o, c] of segs) gl.drawArrays(gl.TRIANGLE_STRIP, o, c);
+    for (let i = 0; i < count; i += 2) gl.drawArrays(gl.TRIANGLE_STRIP, segs[i], segs[i + 1]);
   }
 }

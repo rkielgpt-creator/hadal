@@ -29,6 +29,7 @@ const GLSL_HEAD =
 class Program {
   constructor(name, vs, fs, defs = '') {
     this.name = name;
+    this.frameBlock = defs.includes('FRAME_BLOCK=1');
     const d = defs
       ? defs
           .split(' ')
@@ -73,6 +74,7 @@ class Program {
       const a = gl.getActiveUniform(this.p, i),
         k = a.name.replace('[0]', ''),
         l = gl.getUniformLocation(this.p, a.name);
+      if (l === null) continue; // block members have no individual location
       this.u[k] = { l, t: a.type, n: a.size };
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
         const slot = Program.fixed[k] ?? unit++;
@@ -133,6 +135,9 @@ class Program {
         break;
       case gl.FLOAT_VEC4:
         y !== undefined ? gl.uniform4f(u.l, v, y, z, w) : gl.uniform4fv(u.l, v);
+        break;
+      case gl.UNSIGNED_INT_VEC4:
+        gl.uniform4uiv(u.l, v);
         break;
       case gl.FLOAT_MAT4:
         gl.uniformMatrix4fv(u.l, false, v);
@@ -399,32 +404,72 @@ class Mesh {
     this.vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, d.ab, gl.STATIC_DRAW);
-    this.ib = gl.createBuffer();
-    this.vao = this.mkvao(null, d.ix);
     this.k2 = d.k2;
-    if (d.k2) {
-      this.ib2 = gl.createBuffer();
-      gl.bindVertexArray(null);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib2);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.ix2, gl.STATIC_DRAW);
-      this.vao2 = this.mkvao(null, null, 1);
-    }
+    this.vao = this.indices(0, d.ix);
+    if (this.k2) this.vao2 = this.indices(1, d.ix2);
   }
-  mkvao(inst, ix, lod) {
+  // Large skins have good index locality. WebGL 2 has no base-vertex
+  // argument, so move the vertex attribute pointers instead. Keep exact
+  // triangle order, including the provoking vertex and LOD boundaries.
+  // 0xffff is reserved for fixed-index primitive restart.
+  static narrow(ix) {
+    const ranges = [];
+    let first = 0, lo = Infinity, hi = -1;
+    for (let i = 0; i < ix.length; i += 3) {
+      const a = min(ix[i], ix[i+1], ix[i+2]), b = max(ix[i], ix[i+1], ix[i+2]);
+      if (b - a >= 65535) return null;
+      if (max(hi,b) - min(lo,a) >= 65535) {
+        ranges.push({base:lo, first, count:i-first});
+        if (ranges.length >= 4) return null; // bound extra submissions
+        lo = a; hi = b; first = i;
+      } else {
+        lo = min(lo,a); hi = max(hi,b);
+      }
+    }
+    ranges.push({base:lo, first, count:ix.length-first});
+    const data = new Uint16Array(ix.length);
+    for (const r of ranges)
+      for (let i = r.first, end = i+r.count; i < end; i++) data[i] = ix[i] - r.base;
+    return {ranges, data};
+  }
+  indices(lod, ix) {
+    const compact = this.sk && ix instanceof Uint32Array && ix.length >= 32768 && Mesh.narrow(ix);
+    if (compact) (this.parts || (this.parts = []))[lod] = compact.ranges;
+    const ib = gl.createBuffer();
+    if (lod) this.ib2 = ib;
+    else this.ib = ib;
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, compact ? compact.data : ix, gl.STATIC_DRAW);
+    return this.indexView(lod);
+  }
+  indexView(lod, wound = null, inst = null) {
+    const ranges = this.parts?.[lod];
+    const make = base => {
+      const vao = this.mkvao(inst, null, lod, base);
+      return wound ? wound.dress(vao, base) : vao;
+    };
+    return ranges ? ranges.map(r => make(r.base)) : make(0);
+  }
+  static freeView(v) {
+    if (Array.isArray(v)) for (const a of v) gl.deleteVertexArray(a);
+    else if (v) gl.deleteVertexArray(v);
+  }
+  mkvao(inst, ix, lod, base = 0) {
     const v = gl.createVertexArray();
     gl.bindVertexArray(v);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    const st = this.st;
+    const st = this.st, at = base * st;
     for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, false, st, 0);
-    gl.vertexAttribPointer(1, 2, gl.SHORT, true, st, 8);
-    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, st, 12);
-    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, st, 16);
+    gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, false, st, at);
+    gl.vertexAttribPointer(1, 2, gl.SHORT, true, st, at + 8);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, st, at + 12);
+    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, st, at + 16);
     if (this.sk) {
       gl.enableVertexAttribArray(4);
       gl.enableVertexAttribArray(5);
-      gl.vertexAttribIPointer(4, 4, gl.UNSIGNED_BYTE, st, 20);
-      gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, st, 24);
+      gl.vertexAttribIPointer(4, 4, gl.UNSIGNED_BYTE, st, at + 20);
+      gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, st, at + 24);
     }
     if (inst) {
       gl.bindBuffer(gl.ARRAY_BUFFER, inst);
@@ -466,13 +511,13 @@ class Mesh {
     const b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    const I = { vao: this.mkvao(b), vao2: this.k2 ? this.mkvao(b, null, 1) : null, n: data.length / 16, mesh: this, buf: b };
+    const I = { vao: this.indexView(0, null, b), vao2: this.k2 ? this.indexView(1, null, b) : null, n: data.length / 16, mesh: this, buf: b };
     Batches.add(I, data);
     I.free = () => {
       if (!this.live.delete(I)) return;
       Batches.free(I);
-      gl.deleteVertexArray(I.vao);
-      gl.deleteVertexArray(I.vao2);
+      Mesh.freeView(I.vao);
+      Mesh.freeView(I.vao2);
       gl.deleteBuffer(b);
     };
     this.live.add(I);
@@ -481,14 +526,26 @@ class Mesh {
   // gives everything back to the graphics card, its instances included
   free() {
     for (const I of [...this.live]) I.free();
-    for (const v of [this.vao, this.vao2]) gl.deleteVertexArray(v);
+    for (const v of [this.vao, this.vao2]) Mesh.freeView(v);
     for (const b of [this.vb, this.ib, this.ib2]) gl.deleteBuffer(b);
     this.vao = this.vao2 = this.vb = this.ib = this.ib2 = null;
   }
   draw(vao, n, lod) {
     if (!this.k2) lod = 0;
-    gl.bindVertexArray(vao || (lod ? this.vao2 : this.vao));
+    const view = vao || (lod ? this.vao2 : this.vao);
     Mesh.tris += ((lod ? this.k2 : this.k) / 3) * (n || 1);
+    if (Array.isArray(view)) {
+      const parts = this.parts[lod ? 1 : 0];
+      Mesh.calls += parts.length;
+      for (let i = 0; i < parts.length; i++) {
+        const {count, first} = parts[i];
+        gl.bindVertexArray(view[i]);
+        if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, first * 2, n);
+        else gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, first * 2);
+      }
+      return;
+    }
+    gl.bindVertexArray(view);
     Mesh.calls++;
     if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, lod ? this.k2 : this.k, this.itype, 0, n);
     else gl.drawElements(gl.TRIANGLES, lod ? this.k2 : this.k, this.itype, 0);

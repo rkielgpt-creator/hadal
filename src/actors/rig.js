@@ -291,21 +291,26 @@ class HeroRig {
     }
     if (h <= 0) return;
     const dr = exp(-q.d * h),
-      kr = 1 - exp(-q.k * h);
+      kr = 1 - exp(-q.k * h),
+      r = vmad(A, rest, q.l), limit = cos(q.m);
     for (let n = 0; n < N; n++) {
-      const v = vmul(vsub(q.t, q.o), dr);
-      q.o = q.t.slice();
-      q.t = vadd(q.t, v);
-      q.t[1] -= 9.8 * h * h;
-      const r = vmad(A, rest, q.l);
-      q.t = vlerp(q.t, r, kr);
+      // Keep the previous sample in place, write the new one into the
+      // older vector. Only their final positions survive the substep.
+      const prev = q.t;
+      q.t = q.o;
+      q.o = prev;
+      for (let i = 0; i < 3; i++) {
+        let x = prev[i] + (prev[i] - q.t[i]) * dr;
+        if (i === 1) x -= 9.8 * h * h;
+        q.t[i] = lerp(x, r[i], kr);
+      }
       let d = vnorm(vsub(q.t, A));
       const c = vdot(d, rest);
-      if (c < cos(q.m)) {
-        const side = vnorm(vsub(d, vmul(rest, c)));
-        d = vadd(vmul(rest, cos(q.m)), vmul(side, sin(q.m)));
+      if (c < limit) {
+        const side = vnorm(vmad(d, rest, -c));
+        d = vmad(vmul(rest, limit), side, sin(q.m));
       }
-      q.t = vmad(A, d, q.l);
+      for (let i = 0; i < 3; i++) q.t[i] = A[i] + d[i] * q.l;
     }
     // nothing hangs into the body: keep it on the outside of its pivot
     const d = vnorm(vsub(q.t, A));

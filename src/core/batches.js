@@ -1,5 +1,6 @@
 // Reject individual props inside a visible cluster. Merge adjacent draws
-// in their original order. Shadows and grains keep the original buffers.
+// in their original order. Colour, mirror and light each own a separate
+// cache. Grains always use the full set of original transforms.
 const Batches = {
   lists: new WeakMap(),
   next: 1,
@@ -47,51 +48,63 @@ const Batches = {
   },
   free(I) {
     this.lists.delete(I.vao);
-    for (const p of [I.view, I.mirror]) if (p) {
-      gl.deleteVertexArray(p.vao);
-      if (p.vao2) gl.deleteVertexArray(p.vao2);
+    for (const p of [I.view, I.mirror, I.light]) if (p) {
+      Mesh.freeView(p.vao);
+      Mesh.freeView(p.vao2);
       gl.deleteBuffer(p.buf);
     }
-    I.source = I.boxes = I.view = I.mirror = null;
+    I.source = I.boxes = I.view = I.mirror = I.light = null;
   },
-  visible(pl, box, i, margin) {
+  visible(pl, box, i, margin, up = margin) {
     const x = box[i], y = box[i+1], z = box[i+2],
-      a = box[i+3] + margin, b = box[i+4] + margin, c = box[i+5] + margin;
+      a = box[i+3] + margin, b = box[i+4] + up, c = box[i+5] + margin;
     for (let j = 0; j < pl.length; j++) {
       const p = pl[j];
       if (p[0]*x + p[1]*y + p[2]*z + p[3] + abs(p[0])*a + abs(p[1])*b + abs(p[2])*c < 0) return false;
     }
     return true;
   },
-  port(I, mirror) {
+  port(I, key) {
     const buf = gl.createBuffer();
-    const p = { buf, vao: I.mesh.mkvao(buf), vao2: I.mesh.k2 ? I.mesh.mkvao(buf, null, 1) : null };
-    if (mirror) I.mirror = p;
-    else I.view = p;
+    const p = { buf, vao: I.mesh.indexView(0, null, buf), vao2: I.mesh.k2 ? I.mesh.indexView(1, null, buf) : null };
+    I[key] = p;
     return p;
   },
   ids: new Float64Array(128),
   data: new Float32Array(128 * 16),
-  draw(list, start, pl, mirror, lod, lk) {
+  draw(list, start, pl, mirror, lod, lk, lightEnd = 0) {
     const s = list[start], first = this.lists.get(s.vao);
     if (!first || first.n !== s.n || first.n > this.ids.length) {
       s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
       return start;
     }
-    const sway = s.kind === 'sway' ? abs(R.sway[1]) : 0;
+    const sway = !lightEnd && s.kind === 'sway' ? abs(R.sway[1]) : 0,
+      eye = R.cam.pos, far = !lightEnd && s.kind === 'inst' && s.far > 0 ? s.far + .05 : 0;
     let count = 0, end = start, I = first;
     for (;;) {
       const source = I.source;
       for (let i = 0; i < I.n; i++) {
         const at = 16 * i;
-        // VS_MAIN adds the current, free ends and leaf flutter in world space.
-        const pad = sway ? sway * (2.25 + 1.4 * abs(source[at + 14])) : 0;
-        if (!this.visible(pl, I.boxes, i * 6, pad)) continue;
+        // Past the original smoothstep endpoint every vertex of a rigid
+        // instance lands on the same anchor. Keep the entire fade, and
+        // never apply this to moving leaves, forming tiles or shadows.
+        if (far) {
+          const dx = source[at+3]-eye[0], dz = source[at+11]-eye[2];
+          if (dx*dx+dz*dz > far*far) continue;
+        }
+        // VS_MAIN's current and free ends move only in XZ. Their maximum
+        // amplitudes are 1.15*hypot(1.35,.5) and .9*hypot(1,.5).
+        // Flutter adds at most .066 in XZ and .0462 in Y.
+        const pad = sway ? sway * (1.75 + 1.02 * abs(source[at + 14])) : 0;
+        if (!this.visible(pl, I.boxes, i * 6, pad, sway * .05)) continue;
         this.ids[count++] = I.first + i;
       }
       const t = list[end + 1];
-      if (!t || t.mesh !== s.mesh || t.b || t.two !== s.two || t.em !== s.em || t.far !== s.far ||
-          (t.vao2 && (mirror || t.d > (t.lod || 24) * lk) ? 1 : 0) !== lod || count + t.n > this.ids.length) break;
+      if (!t || t.mesh !== s.mesh || !t.n || count + t.n > this.ids.length) break;
+      if (lightEnd) {
+        if (end + 1 >= lightEnd || list.lods[end+1] !== lod) break;
+      } else if (t.b || t.kind !== s.kind || t.two !== s.two || t.em !== s.em || t.far !== s.far ||
+          (t.vao2 && (mirror || t.d > (t.lod || 24) * lk) ? 1 : 0) !== lod) break;
       I = this.lists.get(t.vao);
       if (!I || I.n !== t.n) break;
       end++;
@@ -103,7 +116,8 @@ const Batches = {
     }
     // Keep the mirror separate. When the same instances remain visible
     // the GPU already has the exact data. Tile replacements get new IDs.
-    const p = (mirror ? first.mirror : first.view) || this.port(first, mirror);
+    const key = lightEnd ? 'light' : mirror ? 'mirror' : 'view';
+    const p = first[key] || this.port(first, key);
     let k = 0;
     if (p.count === count) while (k < count && p.ids[k] === this.ids[k]) k++;
     if (k < count) {

@@ -8,7 +8,7 @@ function capeBehind(p, q, n0, n, NX, F, k) {
       x = p[o] - F[r],
       y = p[o + 1] - F[r + 1],
       z = p[o + 2] - F[r + 2],
-      a = Math.abs(x * F[r + 3] + z * F[r + 4]),
+      a = abs(x * F[r + 3] + z * F[r + 4]),
       u = x * F[r + 5] + y * F[r + 6] + z * F[r + 7] - F[r + 11],
       w = x * F[r + 8] + y * F[r + 9] + z * F[r + 10] - F[r + 12] - (a > F[r + 13] ? (a - F[r + 13]) * 1.6 : 0);
     if (u > 0) {
@@ -31,9 +31,7 @@ function capeBehind(p, q, n0, n, NX, F, k) {
 class HeroCloth extends Cloth {
   // on top of Cloth's fields: cut(i, j) → [x, y] in metres on the table; slits: [[column, from row], …]; back(F) fills one frame per free row
   constructor(o) {
-    super(o);
     const { nx, ny } = o,
-      np = nx * this.pr,
       at = o.cut || ((i, j) => [(i / (nx - 1) - 0.5) * (o.w + ((o.flare || 0) * j) / (ny - 1)), (j * o.h) / (ny - 1)]),
       id = (i, j) => j * nx + i,
       torn = (a, b, j) => (o.slits || []).some(([c, r]) => j >= r && a <= c && b > c),
@@ -41,7 +39,6 @@ class HeroCloth extends Cloth {
       tie = (i, j, k, l, s) => {
         const a = id(i, j),
           b = id(k, l);
-        if (a < np && b < np) return;
         if (torn(min(i, k), max(i, k), max(j, l))) return;
         const A = at(i, j),
           B_ = at(k, l);
@@ -58,21 +55,7 @@ class HeroCloth extends Cloth {
         if (i + 2 < nx) tie(i, j, i + 2, j, o.stiffX || 0.12);
         if (j + 2 < ny) tie(i, j, i, j + 2, o.stiffY || 0.16);
       }
-    const m = C.length;
-    this.a = new Int32Array(m);
-    this.b = new Int32Array(m);
-    this.l = new Float32Array(m);
-    this.wa = new Float32Array(m);
-    this.wb = new Float32Array(m);
-    C.forEach((c, i) => {
-      const wi = c[0] < np ? 0 : 1,
-        wj = c[1] < np ? 0 : 1;
-      this.a[i] = c[0] * 3;
-      this.b[i] = c[1] * 3;
-      this.l[i] = c[2];
-      this.wa[i] = (c[3] * wi) / (wi + wj);
-      this.wb[i] = (c[3] * wj) / (wi + wj);
-    });
+    super(o, C);
     this.F = o.back ? new Float32Array(ny * 14) : null;
   }
   step(dt, t, ground) {
@@ -106,7 +89,6 @@ class HeroCloth extends Cloth {
     if (this.F) this.back(this.F);
     const its = this.it || 4,
       w = this.wind,
-      m = this.a.length,
       dr = exp(-(this.drag || 2.6) * h);
     for (let s = 0; s < N; s++) {
       clothMove(
@@ -132,7 +114,7 @@ class HeroCloth extends Cloth {
         q[k + 2] = p[k + 2] = lerp(p[k + 2], a[2], f);
       }
       for (let it = 0; it < its; it++) {
-        clothSolve(p, this.a, this.b, this.l, this.wa, this.wb, m);
+        clothSolve(p, this.threads);
         if (it >= its - 2) clothPush(p, q, np, n, cb, nc);
         if (this.F && it === its - 2) capeBehind(p, q, np, n, NX, this.F, 0.55);
       }

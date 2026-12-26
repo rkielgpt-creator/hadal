@@ -53,9 +53,56 @@ G.pause = async () => {};
 view();
 const home = JSON.stringify([R.hr, R.vLo, R.vSz]);
 const list = R.casters(R.sea.a), before = draws;
-check(list.length > 1 && !R.castSome(R.sea.a, list, 1), 'expected a partial sea shadow');
-check(draws === before + 1 && R.castSome(R.sea.a, list, 1e12), 'sea shadow job did not progress');
-check(draws === before + list.length, 'shadow job skipped or repeated geometry');
+// Compare each submitted transform and LOD with an independent walk
+// through the corners of every light-space box.
+const expected = [], submitted = [], cast = Mesh.prototype.draw;
+for (const s of list) {
+  const inst = Batches.lists.get(s.vao);
+  const lod = s.vao2 && s.c && dist2(s.c, R.sea.a.c) - s.rad > 17 ? 1 : 0;
+  if (!inst) expected.push('whole-' + s.mesh.n + '-' + lod);
+  else for (let i = 0; i < inst.n; i++) {
+    const b = inst.boxes, k = i*6;
+    if (list.planes.every(p => {
+      for (let mask = 0; mask < 8; mask++) {
+        let d = p[3];
+        for (let a = 0; a < 3; a++) d += p[a] * (b[k+a] + (mask & (1<<a) ? 1 : -1)*b[k+3+a]);
+        if (d >= 0) return true;
+      }
+      return false;
+    })) expected.push((inst.first+i)+'-'+lod);
+  }
+}
+Mesh.prototype.draw = function(vao, n, lod) {
+  if (!n) submitted.push('whole-'+this.n+'-'+lod);
+  else {
+    let found = false;
+    for (const inst of this.live) {
+      if (vao === (lod ? inst.vao2 : inst.vao)) {
+        for (let i = 0; i < n; i++) submitted.push((inst.first+i)+'-'+lod);
+      } else if (inst.light && vao === (lod ? inst.light.vao2 : inst.light.vao)) {
+        for (let i = 0; i < n; i++) submitted.push(inst.light.ids[i]+'-'+lod);
+      } else continue;
+      found = true;
+      break;
+    }
+    check(found, 'shadow VAO not owned by mesh');
+  }
+  return cast.call(this, vao, n, lod);
+};
+check(list.length > 1 && !R.castSome(R.sea.a, list, 1) && list.cursor === 1, 'expected a partial sea shadow');
+while (list.cursor < list.length) {
+  let i = list.cursor, budget = 90000;
+  while (i < list.length && budget > 0) {
+    const s = list[i];
+    budget -= (list.lods[i++] ? s.mesh.k2 : s.mesh.k)/3*(s.n || 1);
+  }
+  const done = R.castSome(R.sea.a, list, 90000);
+  check(list.cursor === i && done === (i === list.length), 'shadow changed pace');
+}
+Mesh.prototype.draw = cast;
+check(expected.length && expected.join() === submitted.join(), 'shadow caster order or membership changed');
+const shadowDraws = draws - before;
+check(shadowDraws < list.length, 'no shadow batches merged');
 await region('parish');
 // Contact shade must query the real ground instead of assuming sea level.
 let samples = 0;
@@ -85,4 +132,4 @@ await World.windows([352, 0, 416], true);
 await World.regrow({ seed: 4934 });
 check(R.hr[0] <= 0 && R.hr[0] + R.hr[2] >= 0 && R.hr[1] <= 0 && R.hr[1] + R.hr[3] >= 0,
   'new descent kept a distant water window');
-return { draws, terrain, regions: 3, shadowCasters: list.length };
+return { draws, terrain, regions: 3, shadowCasters: list.length, shadowDraws };

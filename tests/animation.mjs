@@ -1,4 +1,6 @@
 // node tests/animation.mjs [timed frames=360] [paired runs=3]
+// Set CLOTH_JS=1 to emulate a policy blocking WebAssembly compilation.
+// Set BASELINE=0.5 to compare against the original animation implementation.
 // Set CHROME=/path/to/chromium to repeat the workload in Playwright.
 // Exercise both solvers with identical full-detail hero, gear and enemy bones.
 // Compare every cloth vertex (including normals, UVs and tangents) before
@@ -9,7 +11,9 @@ import { createRequire } from 'node:module';
 const [frames = 360, runs = 3] = process.argv.slice(2).map(Number);
 assert(Number.isInteger(frames) && frames > 0 && Number.isInteger(runs) && runs >= 0);
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const old = 'v/9e6aa27d13/';
+const version = process.env.BASELINE || '0.6';
+assert(['0.5','0.6'].includes(version));
+const old = version === '0.5' ? 'v/9e6aa27d13/' : 'v/3483cb1d46/';
 const assets = JSON.parse(read(old + 'data/hero.json')).meta;
 function load(path) {
   // Hold renderer, math, clips and data constant to isolate animation changes.
@@ -18,15 +22,17 @@ function load(path) {
   const src = files.map(f => read(f + '.js')).join('\n');
   return src + '\nreturn {R, MAXB, HeroBody, Humanoid, Cloth, Strand, HC, NCH, GROUPS, qaxis};';
 }
-const input = { assets, frames, runs, scripts: [load(old+'js/'),load('src/')] };
+const input = { assets, frames, runs, version, fallback:!!process.env.CLOTH_JS, scripts: [load(old+'js/'),load('src/')] };
 
 // Self-contained so exactly the same workload runs in Node and Chromium.
-function bench({assets, frames, runs, scripts}, strict) {
+function bench({assets, frames, runs, version, fallback, scripts}, strict) {
   const noop = () => {};
   const gl = { createBuffer: () => ({}), createVertexArray: () => ({}), bindBuffer: noop, bindVertexArray: noop,
     bufferData: noop, enableVertexAttribArray: noop, vertexAttribPointer: noop, bufferSubData: noop };
 
-  const [before, after] = scripts.map(s => new Function('gl', 'window', s)(gl, {}));
+  const blocked = { Module: class { constructor() { throw Error('WebAssembly blocked'); } } };
+  const [before, after] = scripts.map(s =>
+    new Function('gl', 'window', 'WebAssembly', s)(gl, {}, fallback ? blocked : WebAssembly));
   const {sin, cos} = Math;
   const ground = (x,z) => 0.27*sin(x*1.3) + 0.1*cos(z*0.8);
   function setup(X) {
@@ -81,6 +87,9 @@ function bench({assets, frames, runs, scripts}, strict) {
   }
 
   const a = setup(before), b = setup(after);
+  for (const c of b.cloths) {
+    if (!!c.threads.scratch !== !fallback) throw Error('unexpected cloth solver');
+  }
   let vertices = 0;
   function same(A,B,name) {
     if (A.byteLength !== B.byteLength) throw Error(name + ' changed length');
@@ -99,6 +108,21 @@ function bench({assets, frames, runs, scripts}, strict) {
     };
     same(make(before), make(after), 'refinement of '+[nx,ny,sub]);
   }
+  // No threads and a grid larger than the 64 KiB page must both stay
+  // on the JS path. Also test two similarly sized sheets interleaved, so
+  // switching back and forth cannot leave stale constraints in scratch.
+  const sheets = [[3,3,3], [30,31,2], [7,9,1], [9,7,2]].map(([nx,ny,pr]) =>
+    [before,after].map(X => new X.Cloth({nx,ny,pr,w:1,h:1.5,
+      pin:(i,j)=>[i*0.02,2-j*0.1,0], colliders:()=>[]})));
+  for (let i = 0; i < 12; i++) for (const [j,[u,v]] of sheets.entries()) {
+    if (!!v.threads.scratch !== (!fallback && j >= 2)) throw Error('incorrect scratch allocation');
+    for (const c of [u,v]) {
+      if (!i) c.p[0] = -0;
+      c.step(1/60,i/60,0);
+      c.upload();
+    }
+    for (const k of ['p','q','vd']) same(u[k],v[k],k+' extra sheet '+j+' at '+i);
+  }
   const steps = 12*a.clips.length;
   for (let i = 0; i < steps; i++) {
     a.step(i); b.step(i);
@@ -107,6 +131,8 @@ function bench({assets, frames, runs, scripts}, strict) {
     if (strict) {
       for(const [u,v] of [[a.hero.rig,b.hero.rig],[a.foe,b.foe]])
         for(const k of ['P','R','swordP','swordD','swordQ','lampP','lampD','fDir']) strict.deepEqual(u[k],v[k],k+' at '+i);
+      strict.deepEqual(a.hero.rig.sw,b.hero.rig.sw,'hanging gear at '+i);
+      for (const k of ['tip','tipO','flame']) strict.deepEqual(a.hero[k],b.hero[k],k+' at '+i);
       for (const k of ['p','q']) {
         strict.deepEqual(a.hero.chain[k],b.hero.chain[k],'chain '+k+' at '+i);
         strict.deepEqual(a.strand[k],b.strand[k],'strand '+k+' at '+i);
@@ -118,7 +144,7 @@ function bench({assets, frames, runs, scripts}, strict) {
       vertices += c.vd.length/11;
     }
   }
-  const result = { clips:a.clips.length, steps, vertices, frames, runs };
+  const result = { solver:fallback?'JS':'Wasm', clips:a.clips.length, steps, vertices, frames, runs };
   const now = strict ? () => {
     const t = (process.threadCpuUsage || process.cpuUsage)();
     return t.user + t.system;
@@ -142,7 +168,7 @@ function bench({assets, frames, runs, scripts}, strict) {
     for(let r=0;r<runs;r++) for(const X of r%2?[before,after]:[after,before]) samples.get(X).push(time(X));
     for(const [X,s] of samples) {
       const mean = i => +(s.reduce((t,q)=>t+q[i],0)/s.length).toFixed(1);
-      result[X===before?'0.5':'current'] = {simulationUs:mean(0), refinementUs:mean(1), totalUs:mean(2)};
+      result[X===before?version:'current'] = {simulationUs:mean(0), refinementUs:mean(1), totalUs:mean(2)};
     }
   }
   return result;

@@ -36,6 +36,7 @@ const R = {
   bones: new Float32Array(MAXB * 3 * 4 * MAXROW),
   rowUsed: new Uint8Array(MAXROW).fill(1, 0, 1), // row 0 is always the hero's
   rowNew: new Uint16Array(MAXROW), // end of the dirty bone prefix in each row
+  rowSent: new Uint16Array(MAXROW), // highest address written since allocation
   drops: [],
   t: 0,
   frame: 0,
@@ -44,7 +45,8 @@ const R = {
   init(q) {
     this.q = q;
     this.Q = { ...QUALITY[q] };
-    const hq = (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
+    const block = FrameBlock.init();
+    const hq = block + (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
     const P = this.P;
     texturePrograms(P);
     // programs with a C can throw pixels away (nets, dissolving bodies, ground that is becoming). The plain ones cannot, which lets phones skip everything hidden behind something else
@@ -66,12 +68,12 @@ const R = {
     P.grT = new Program('grainT', VS_GRAIN, FS_GRAIN, 'TERRAIN=1');
     P.cloth = new Program('cloth', VS_CLOTH, FS_MAIN, hq + 'CLOTH=1 CUT=1');
     P.clothA = new Program('clothA', VS_CLOTH, FS_MAIN, hq + 'CLOTH=1 CUT=1 ART=1');
-    P.rclothA = new Program('rclothA', VS_CLOTH, FS_MAIN, 'REFL=1 CLOTH=1 ART=1');
-    P.rskin = new Program('rskin', VS_MAIN, FS_MAIN, 'REFL=1 SKIN=1');
-    P.rinst = new Program('rinst', VS_MAIN, FS_MAIN, 'REFL=1 INST=1');
-    P.rsway = new Program('rsway', VS_MAIN, FS_MAIN, 'REFL=1 INST=1 SWAY=1');
-    P.rplain = new Program('rplain', VS_MAIN, FS_MAIN, 'REFL=1 PLAIN=1');
-    P.rcloth = new Program('rcloth', VS_CLOTH, FS_MAIN, 'REFL=1 CLOTH=1');
+    P.rclothA = new Program('rclothA', VS_CLOTH, FS_MAIN, block + 'REFL=1 CLOTH=1 ART=1');
+    P.rskin = new Program('rskin', VS_MAIN, FS_MAIN, block + 'REFL=1 SKIN=1');
+    P.rinst = new Program('rinst', VS_MAIN, FS_MAIN, block + 'REFL=1 INST=1');
+    P.rsway = new Program('rsway', VS_MAIN, FS_MAIN, block + 'REFL=1 INST=1 SWAY=1');
+    P.rplain = new Program('rplain', VS_MAIN, FS_MAIN, block + 'REFL=1 PLAIN=1');
+    P.rcloth = new Program('rcloth', VS_CLOTH, FS_MAIN, block + 'REFL=1 CLOTH=1');
     P.dskin = new Program('dskin', VS_MAIN, FS_DEPTH, 'DEPTH=1 SKIN=1');
     P.dinst = new Program('dinst', VS_MAIN, FS_DEPTH, 'DEPTH=1 INST=1');
     P.dsway = new Program('dsway', VS_MAIN, FS_DEPTH, 'DEPTH=1 INST=1 SWAY=1');
@@ -101,15 +103,24 @@ const R = {
     P.up = new Program('up', FSV, FS_UP);
     P.grade = new Program('grade', FSV, FS_GRADE);
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
+    this.rowSent.fill(0);
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
-    this.shD = new Target(this.Q.sh, this.Q.sh, { color: false, depth: 'shadow' });
+    this.shadowMaps = {};
+    for (const side of [8, 16, 32]) {
+      const n = this.Q.sh * side / 32;
+      this.shadowMaps[side] = new Target(n, n, { color: false, depth: 'shadow' });
+    }
+    this.shD = this.shadowMaps[32];
     this.vis = texture({ w: 1, h: 1, d: 1, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.vLo = [-50, 0, -50];
     this.vSz = [100, 40, 100];
     this.hgt = texture({ w: 1, h: 1, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: new Float32Array([-0.1]) });
     this.hr = [-50, -50, 100, 100];
-    const f = { ifmt: caps.half ? gl.RGBA16F : gl.RGBA8 };
+    // Only the current and previous heights feed the solver. EXT_color_buffer_half_float
+    // alone doesn't guarantee RG16F renderability, so retain RGBA16F there.
+    const f = { ifmt: caps.float ? gl.RG16F : caps.half ? gl.RGBA16F : gl.RG8 };
+    this.rippleLive = false;
     this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
     this.ripB = new Target(this.Q.rip, this.Q.rip, { color: f });
     for (const t of [this.ripA, this.ripB]) {
@@ -252,36 +263,21 @@ const R = {
       .set('uCur', sin(this.sway[0]), cos(this.sway[0]), this.sway[1], this.canopy);
   },
   lit(p, eye) {
-    this.common(p, eye);
-    const n = min(8, this.lights.length),
-      a = (this._pl = this._pl || new Float32Array(32)),
-      b = (this._pc = this._pc || new Float32Array(32));
-    for (let i = 0; i < n; i++) {
-      const l = this.lights[i];
-      a[i * 4] = l.p[0];
-      a[i * 4 + 1] = l.p[1];
-      a[i * 4 + 2] = l.p[2];
-      a[i * 4 + 3] = l.r;
-      b[i * 4] = l.c[0];
-      b[i * 4 + 1] = l.c[1];
-      b[i * 4 + 2] = l.c[2];
-      b[i * 4 + 3] = l.v === undefined ? 1 : l.v;
+    if (p.frameBlock) p.set('uEye', eye).set('uCau', TEX.cau);
+    else {
+      this.common(p, eye);
+      p.set('uPL', this._pl).set('uPC', this._pc).set('uPN', min(8, this.lights.length))
+        .set('uAmbU', this.ambU).set('uAmbD', this.ambD)
+        .set('uMD', this.MD).set('uCast', ShadowGrid.rows).set('uPage', ShadowGrid.page)
+        .set('uBall', this.ballA).set('uBn', this.ballN);
     }
-    p.set('uPL', a)
-      .set('uPC', b)
-      .set('uPN', n)
-      .set('uEnv', this.env)
-      .set('uAmbU', this.ambU)
-      .set('uAmbD', this.ambD)
+    p.set('uEnv', this.env)
       .set('uShD', this.shD.d)
-      .set('uMD', this.MD)
       .set('uShT', 1 / this.Q.shS, 1 / this.Q.sh)
       .set('uFrm', this.frm || 0)
       .set('uRef', this.refl.c)
       .set('uRes', this.main.w, this.main.h)
       .set('uDet', TEX.det)
-      .set('uBall', this.ballA)
-      .set('uBn', this.ballN)
       .set('uRing', this.rings)
       .set('uRgC', this.ringC || [0.25, 0.95, 1])
       .set('uWet', this.wet);
@@ -349,11 +345,11 @@ const R = {
   },
   drawScene(pre, VP, eye, clip) {
     // pre: '' main, 'r' reflection, 'd' depth
-    const pl = this.frustum(VP),
+    const pl = this.views?.[pre] || this.frustum(VP),
       P = this.P,
       Z = [0, 0, 0, 0];
     // Only the part above the waterline survives the reflection shader.
-    if (pre === 'r') pl.push([0, 1, 0, -clip]);
+    if (pre === 'r' && !this.views?.r) pl.push([0, 1, 0, -clip]);
     let last = null;
     const main = pre === '';
     const use = p => {
@@ -440,6 +436,9 @@ const R = {
     this.rr[1] = nz;
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
+    // A cleared field is an exact fixed point until the first impulse.
+    if (!this.rippleLive && !this.drops.length) return;
+    this.rippleLive = true;
     for (let k = 0; k < 2; k++) {
       const d = (this._rd = this._rd || new Float32Array(32));
       let n = 0;
@@ -466,6 +465,17 @@ const R = {
   splash(x, z, r = 0.3, h = 0.1) {
     if (this.drops.length < 40) this.drops.push([x, z, r, h]);
   },
+  mirrorY: Object.assign(m4(), { 5: -1 }),
+  visibleRows(views) {
+    let rows = 0;
+    for (const a of this.actors) {
+      if (!a.skin || a.hide || !this.rowNew[a.row] || (rows & (1 << a.row))) continue;
+      if (PoseBounds.visible(a, views['']) ||
+          (!a.noShadow && PoseBounds.visible(a, views.d)) ||
+          (views.r && !a.noRefl && PoseBounds.visible(a, views.r))) rows |= 1 << a.row;
+    }
+    return rows;
+  },
   render(focus) {
     const c = this.cam,
       P = this.P;
@@ -475,27 +485,35 @@ const R = {
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
-    this.uploadBones();
     this.tally('sea', () => this.stepGround(focus));
     this.bodies(focus);
     this.stepGlow(focus);
     // 1 dynamic shadows
     this.MD = this.followMatrix(focus, this.shR || 11, this.Q.sh);
-    this.shD.bind();
+    // Plan the three views before issuing any draws that consume skin
+    // data. Hidden poses can accumulate edits until any view needs them.
+    const J = this.shake(c), reflect = !this.half || this.frame % 2 || !this._rf,
+      eR = reflect ? [c.pos[0], -c.pos[1], c.pos[2]] : null,
+      VP2 = reflect ? m4mul(c.P, m4mul(c.V, this.mirrorY)) : null;
+    const views = this.views = { '': this.frustum(J.VP), d: this.frustum(this.MD), r: VP2 && this.frustum(VP2) };
+    if (views.r) views.r.push([0, 1, 0, 0]);
+    this.uploadBones(this.visibleRows(views));
+    const side = ShadowGrid.plan(this, views.d), size = this.Q.sh;
+    this.shD = this.shadowMaps[side];
+    // Translate by whole texels. Keep the original projection, viewport
+    // dimensions, depth bias and inverse resolution used by the PCF disk.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shD.f);
+    gl.viewport(-ShadowGrid.page[0] * size, -ShadowGrid.page[1] * size, size, size);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.2, 2);
     this.tally('shadow', () => this.drawScene('d', this.MD, c.pos));
     gl.disable(gl.POLYGON_OFFSET_FILL);
+    FrameBlock.upload(this);
     // 2 water ripples and planar reflection
     this.ripples(focus[0], focus[2]);
     gl.enable(gl.DEPTH_TEST);
-    const S = m4();
-    S[5] = -1;
-    const eR = [c.pos[0], -c.pos[1], c.pos[2]],
-      V2 = m4mul(c.V, S),
-      VP2 = m4mul(c.P, V2);
-    if (!this.half || this.frame % 2 || !this._rf) {
+    if (VP2) {
       this._rf = 1;
       this.refl.bind(1);
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -507,12 +525,12 @@ const R = {
       gl.invalidateFramebuffer(gl.FRAMEBUFFER, (this._da = this._da || [gl.DEPTH_ATTACHMENT]));
     }
     // 3 main pass, moved by a fraction of a pixel when pictures are being added up
-    const J = this.shake(c);
     this.rims(c);
     this.mvN = 0;
     this.main.bind(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     this.tally('main', () => this.drawScene('', J.VP, c.pos));
+    this.views = null;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
     gl.enable(gl.BLEND);
@@ -733,7 +751,9 @@ const R = {
     for (let r = 1; r < MAXROW; r++)
       if (!this.rowUsed[r]) {
         this.rowUsed[r] = 1;
-        this.rowNew[r] = MAXB;
+        // Unwritten texture storage is zero. Clear only a former
+        // occupant's actual prefix, even if the new owner stays hidden.
+        this.rowNew[r] = this.rowSent[r];
         this.bones.fill(0, r * MAXB * 12, (r + 1) * MAXB * 12); // so nothing of the last owner shows before the first pose
         return r;
       }
@@ -748,25 +768,26 @@ const R = {
     for (let r = 1; r < MAXROW; r++) if (!this.rowUsed[r]) n++;
     return n;
   },
-  uploadBones() {
+  uploadBones(rows = -1) {
     // Skip unused tails of short rigs. Coalesce adjacent rows with a
     // similar width. UNPACK_ROW_LENGTH keeps the original CPU stride.
     const D = this.rowNew;
     let active = false, strided = false;
     for (let a = 0; a < MAXROW;) {
-      if (!D[a]) { a++; continue; }
+      if (!D[a] || !(rows & (1 << a))) { a++; continue; }
       if (!active) {
         gl.activeTexture(gl.TEXTURE15);
         gl.bindTexture(gl.TEXTURE_2D, this.boneTex.t);
         active = true;
       }
       let width = D[a], b = a + 1;
-      while (b < MAXROW && D[b] && (D[b] <= MAXB / 2) === (width <= MAXB / 2)) width = max(width, D[b++]);
+      while (b < MAXROW && D[b] && (rows & (1 << b)) && (D[b] <= MAXB / 2) === (width <= MAXB / 2)) width = max(width, D[b++]);
       if (!strided && b > a + 1 && width < MAXB) {
         gl.pixelStorei(gl.UNPACK_ROW_LENGTH, MAXB * 3);
         strided = true;
       }
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, width * 3, b - a, gl.RGBA, gl.FLOAT, this.bones, a * MAXB * 12);
+      for (let i = a; i < b; i++) this.rowSent[i] = max(this.rowSent[i], width);
       D.fill(0, a, b);
       a = b;
     }

@@ -2,7 +2,8 @@
 const check = (v, what) => { if (!v) throw Error(what); };
 await boot();
 Work.ms = 80;
-await Promise.all(['hero', 'abbess', 'foe_hermit', 'foe_hollow', 'foe_chorister', 'foe_ebb', 'foe_mourner', 'foe_gleaner']
+// Follow the packs actually used by the registered creatures.
+await Promise.all([...new Set(['hero', 'abbess', ...Object.values(Bestiary.defs).flatMap(f => f.packs || [])])]
   .map(name => Assets.load(name, { now: true })));
 const row = MAXROW - 1, base = row * MAXB * 12;
 check(!R.rowUsed[row], 'expected spare row');

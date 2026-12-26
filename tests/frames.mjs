@@ -71,7 +71,15 @@ try {
     const unbatched=(list,i,planes,mirror,lod)=>{
       const s=list[i];s.mesh.draw(lod?s.vao2:s.vao,s.n,lod);return i;
     };
+    const blocks = typeof FrameBlock !== 'undefined';
     if (control) {
+      if (blocks) {
+        Mesh.narrow=()=>null;
+        R.visibleRows=()=>-1;
+        const init=FrameBlock.init;
+        FrameBlock.init=function(){init.call(this);this.enabled=false;return '';};
+        ShadowGrid.begin=function(){this.fallback();};
+      }
       // Keep the same pose and shaders, submit every instance and use the
       // single-target resolve with a separate history copy for comparison.
       PoseBounds.visible=()=>true;
@@ -81,6 +89,10 @@ try {
     // Audio schedules random variations when its files finish decoding.
     // Its async startup would shift the seed for flames and cloth.
     Snd.init=()=>{};
+    // The idle phase is sampled when the player is constructed, before
+    // UI.start. Async pack completion can consume randomness before then.
+    const create=G.init;
+    G.init=function(...args){resetSeed();return create.apply(this,args);};
     await App.boot();
     if (settings && !App.meter) throw Error('rate hidden after restart');
     if (R.q!==tier || R.Q.hq!==(tier===2)) throw Error('wrong shader tier');
@@ -88,6 +100,12 @@ try {
       if (Object.values(p.tex).some(x=>x>=32)) throw Error('sampler exceeds WebGL 2 minimum');
     }
     if (gl.getError()) throw Error('WebGL error at boot');
+    if (blocks && !control) {
+      if (!FrameBlock.enabled) throw Error('frame block disabled');
+      const shader=R.P.inst.p, index=gl.getUniformBlockIndex(shader,'FrameLight');
+      if (gl.getActiveUniformBlockParameter(shader,index,gl.UNIFORM_BLOCK_DATA_SIZE)!==FrameBlock.data.byteLength)
+        throw Error('frame block layout mismatch '+gl.getActiveUniformBlockParameter(shader,index,gl.UNIFORM_BLOCK_DATA_SIZE));
+    }
     window.checks={};
     if (verify) {
       // Capture both variants inside one animation frame. This isolates
@@ -99,6 +117,33 @@ try {
         if (gl.getError()) throw Error('failed to read HDR attachment');
         return data;
       };
+      // Replay both height and velocity channels at the water solver's
+      // actual size. The old solver also ticked twice on every dry frame.
+      if (blocks) {
+        const {ripA,ripB,rr,drops,rippleLive}=R;
+        const probe=(ifmt,reference)=>{
+          const make=()=>new Target(R.Q.rip,R.Q.rip,{color:{ifmt}});
+          R.ripA=make(); R.ripB=make(); R.rr=[0,0,26,0];
+          R.drops=[]; R.rippleLive=reference;
+          gl.clearColor(0,0,0,1);
+          for(const t of [R.ripA,R.ripB]) { t.bind(); gl.clear(gl.COLOR_BUFFER_BIT); }
+          const samples=[];
+          for(let i=0;i<28;i++) {
+            if(i===2||i===9) for(let k=0;k<13;k++) R.splash(k-6,i-7,.3+.13*k,.04*(k-5));
+            R.ripples(i*.28,Math.sin(i*.75)*2);
+            if([0,1,2,3,9,10,27].includes(i)) {
+              R.ripA.bind(); samples.push(read(R.ripA));
+            }
+          }
+          R.ripA.free(); R.ripB.free();
+          return samples;
+        };
+        const old=probe(gl.RGBA16F,true), fresh=probe(gl.RG16F,false);
+        Object.assign(R,{ripA,ripB,rr,drops,rippleLive});
+        if (!old[2].some((v,i)=>i%4===0 && v!==0)) throw Error('missing impulse');
+        for(let t=0;t<old.length;t++) for(let i=0;i<old[t].length;i++)
+          if(i%4<2 && old[t][i]!==fresh[t][i]) throw Error('ripple mismatch');
+      }
       const compare=(name,a,b)=>{
         let peak=0,changed=0,owner=0,sq=0;
         for (let i=0;i<a.length;i++) if (a[i]!==b[i]) {
@@ -108,15 +153,43 @@ try {
         }
         checks[name]={peak,changed,owner,rms:Math.sqrt(sq/a.length)};
       };
+      // Reconstruct the unsplit index buffer only on the reference draw.
+      // Real wounds use custom vertex streams, covered by index_pages.js.
+      const wide=new WeakMap(), drawMesh=Mesh.prototype.draw;
+      function originalIndices(vao,n,lod) {
+        if (vao || !this.parts?.[lod?1:0]) return drawMesh.call(this,vao,n,lod);
+        let pair=wide.get(this);
+        if (!pair) { pair=[]; wide.set(this,pair); }
+        const l=lod?1:0;
+        if (!pair[l]) {
+          pair[l]=this.mkvao(null,null,l);
+          gl.bindVertexArray(pair[l]);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,l?this.cpu.ix2:this.cpu.ix,gl.STATIC_DRAW);
+        }
+        return drawMesh.call(this,pair[l],n,lod);
+      }
       const scene=R.drawScene, draw=Batches.draw, visible=PoseBounds.visible,
         follow=R.follow, resolve=R.addUp;
       R.drawScene=function(pre,...args){
-        if (pre==='d') return scene.call(this,pre,...args);
+        if (pre==='d') {
+          scene.call(this,pre,...args);
+          if (blocks) {
+            this.shadowMaps[32].bind();
+            gl.clear(gl.DEPTH_BUFFER_BIT);
+            Mesh.prototype.draw=originalIndices;
+            try { scene.call(this,pre,...args); } finally { Mesh.prototype.draw=drawMesh; }
+          }
+          return;
+        }
         const target=pre==='r'?this.refl:this.main;
         gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         scene.call(this,pre,...args);
         const actual=read(target);
-        Batches.draw=unbatched; PoseBounds.visible=()=>true;
+        const grid=blocks && ShadowGrid.rows.slice(), page=blocks && ShadowGrid.page.slice(),
+          full=blocks && ShadowGrid.full, shadow=this.shD;
+        if (grid) {this.shD=this.shadowMaps[32];ShadowGrid.fallback();FrameBlock.upload(this);}
+        Mesh.prototype.draw=originalIndices; Batches.draw=unbatched; PoseBounds.visible=()=>true;
         this.follow=a=>a._id||0; // TAA motion history advances only once
         try {
           gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
@@ -124,7 +197,11 @@ try {
           scene.call(this,pre,...args);
           compare(pre==='r'?'reflection':'main',actual,read(target));
         } finally {
-          Batches.draw=draw;PoseBounds.visible=visible;this.follow=follow;
+          Mesh.prototype.draw=drawMesh; Batches.draw=draw;PoseBounds.visible=visible;this.follow=follow;
+          if (grid) {
+            this.shD=shadow; ShadowGrid.full=full;
+            ShadowGrid.page.set(page); ShadowGrid.rows.set(grid); FrameBlock.upload(this);
+          }
         }
       };
       R.addUp=function(...args){
@@ -136,18 +213,40 @@ try {
       };
     }
     window.stats={};
-    for (const k of ['uniform1i','uniform1f','uniform2f','uniform3f','uniform4f','uniform1fv','uniform2fv','uniform3fv','uniform4fv','uniformMatrix4fv',
+    if (blocks) {
+      const upload=FrameBlock.upload;
+      FrameBlock.upload=function(r) {
+        if (!verify) {
+          stats.shadowPixels=r.shD.w*r.shD.h;
+          stats.casterCells=this.enabled ? ShadowGrid.rows.reduce((n,b)=>n+b.toString(2).split('1').length-1,0) : 1024;
+          stats.sceneBytes=this.enabled ? this.data.byteLength : 0;
+        }
+        return upload.call(this,r);
+      };
+    }
+    for (const k of ['uniform1i','uniform1f','uniform2f','uniform3f','uniform4f','uniform1fv','uniform2fv','uniform3fv','uniform4fv','uniform4uiv','uniformMatrix4fv',
                      'activeTexture','bindTexture','useProgram','blitFramebuffer','bindVertexArray','bindFramebuffer','drawElements','drawElementsInstanced',
                      'drawArrays','drawArraysInstanced','texSubImage2D','bufferSubData','bufferData']) {
       const fn=gl[k].bind(gl);
       gl[k]=(...args)=>{
         const key = k.startsWith('uniform')?'uniform':k;
         stats[key]=(stats[key]||0)+1;
+        if (k==='drawElements' || k==='drawElementsInstanced') {
+          stats.indexBytes=(stats.indexBytes||0)+args[1]*(args[2]===gl.UNSIGNED_INT?4:args[2]===gl.UNSIGNED_SHORT?2:1)*(args[4]??1);
+        }
         if (k==='texSubImage2D' && args[8]===R.bones) stats.boneBytes=(stats.boneBytes||0)+args[4]*args[5]*16;
         return fn(...args);
       };
     }
-    window.stepFrame=n=>{for(let i=0;i<n;i++) G.update(1/60)};
+    // Make any scripted camera trauma reproducible too. Leave loading,
+    // streaming and all work outside these synchronous steps on real time.
+    let gameClock=0;
+    window.stepFrame=n=>{
+      const own=Object.getOwnPropertyDescriptor(performance,'now');
+      Object.defineProperty(performance,'now',{configurable:true,value:()=>gameClock});
+      try { for(let i=0;i<n;i++) { gameClock+=1000/60; G.update(1/60); } }
+      finally { if(own)Object.defineProperty(performance,'now',own);else delete performance.now; }
+    };
     G.pause=async()=>{};
     return {q:R.q, hq:R.Q.hq, w:R.main.w, h:R.main.h, shadow:R.Q.shS,half:caps.half};
   },{tier,control:!!process.env.CONTROL,verify:!!process.env.VERIFY,settings}));
@@ -174,7 +273,12 @@ try {
         const n=a.length*.75;
         diff={peak,mae:sum/n,rms:Math.sqrt(sq/n),above:above/n};
       }
-      return {url, stats:{...stats}, cost:R.cost, tri:Math.round(Mesh.tris), error, diff, checks};
+      // Fingerprint the hero row to distinguish a changed pose from a
+      // shading difference when comparing independent browser launches.
+      let pose=0;
+      const words=new Uint32Array(R.bones.buffer,0,MAXB*12);
+      for(const word of words) pose=(Math.imul(pose,31)+word)|0;
+      return {url, stats:{...stats}, pose, cost:R.cost, tri:Math.round(Mesh.tris), error, diff, checks};
     },img);
     const {url,...report}=result;
     console.log(name,JSON.stringify(report));
