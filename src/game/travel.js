@@ -35,7 +35,7 @@ Object.assign(G, {
     this.zMax = 1e9;
     R.lev = [0, 0, 0, 0];
     R.rings.fill(0);
-    FX.list.length = 0;
+    FX.clear();
     FX.surf = [];
     FX.flames = [];
   },
@@ -236,7 +236,7 @@ Object.assign(G, {
     const wait = this.floor(at);
     if (wait) await wait; // and only then: the return must not be spread over two frames for nothing
     this.put(at);
-    FX.list.length = 0;
+    FX.clear();
     this.restage(true);
     if (this.script.again) this.script.again();
     this.cut = false;

@@ -199,6 +199,7 @@ const G = {
     const dt = raw * k;
     this.time += dt;
     this.dt = dt;
+    this.raw = raw;
     R.t = this.time;
     FX.glows = [];
     if (this.later.length) {

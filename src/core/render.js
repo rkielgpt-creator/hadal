@@ -87,6 +87,7 @@ const R = {
     P.spr = new Program('sprites', VS_SPR, FS_SPR);
     P.amb = new Program('ambient', VS_AMB, FS_SPR);
     P.ember = new Program('ember', VS_EMBER, FS_EMBER);
+    P.fleck = new Program('flecks', VS_FLECK, FS_FLECK);
     P.trail = new Program('trail', VS_TRAIL, FS_TRAIL);
     P.fxm = new Program('fxm', VS_FXM, FS_FXM);
     P.veil = new Program(

@@ -51,9 +51,28 @@ A weapon longer than its owner needs a plan for the end nobody is looking at. `B
 
 `SHOW=20 node tools/dry.mjs tests/mourner.js --seed 112` is the Mourner's version of `tests/carry.js`. Both are built on `tests/kit/tubes.js`, which turns a mesh into something that can be asked how deep a point is inside it.
 
+## What hangs from it
+
+Skirts, coat tails, hair, a plait, a bunch of keys: `Hangings` (`src/foes/kit_hang.js`, its first lines say what everything means). `sisters.js` is the example. A skirt is chains of four bones round the hips, tied to their neighbours. Eight of them fold like wool; four look like boards.
+
+- In the baker, `strands(chains)` (`drape.mjs`) gives a cloth its weights from the two nearest chains. A coat that is open in front or slit behind must be told where, by the panel's own `u` and not by `x`, or triangles stretch across the slit. `hangs(…, { open })` in `tools/baker/models/sisters/_rig.mjs` does that.
+- Give it `limbs`: thighs and shins, 3 to 5 cm thicker than they are. With `over: true` the cloth lies on a knee that comes up, otherwise it slides off to the side.
+- When she falls, turn `loose` up to 1. Nothing is remembered then and it lies as it fell.
+- What was under the cloth must be there when it flies open. Model the seat and the breeches.
+
+## A shaft that runs through the hand
+
+Give the shaft a bone of its own, a child of the hand, at the grip. Each frame set `rig.long` and `rig.butt` to what sticks out in front and behind, and put the bone at the grip, `slide` metres along (`held()` and the fact `feed` in `sisters.js`). A pole then stands on the ground at the height where the hand is, a hand slides down it as strength goes, and the last reach of a thrust is the pole alone. `rig.prop = 1` keeps the end that points down on the floor. `rig.butt` is 0.35 unless you say otherwise, and a longer pole goes into the ground.
+
+## Something swung on a chain
+
+`ClockWeight` (`src/foes/sisters_weight.js`) is two heavy points on a chain of changing length. A blow leads it, it is not posed: `lead` 0 lets it swing, 1 takes it where `aim` says. Let `lead` fall to 0 before it lands, or the hand goes on pulling and it jumps. For a wind-up over the head, count the angle back from the moment when it has to come down (`orbit`), so that it is behind her then, however long the blow is held.
+
 ## The facts of a move
 
 `root` (ground covered, `[[t, metres], …]`), `reach`, `hit` (`[[from, to], …]`), `dmg`, `kind` (`'heavy'`), `peak` (top of the wind-up), `release` (no more aiming after this), `hold`, `least` and `most` (how far the lunge may be shortened or stretched), `stop`, `uses: 'armL'`, `next: { other: weight }`, `link`, `feint`. `edge: false` when the harm is done some other way.
+
+`spin: [[t, degrees], …]` turns the whole body. It eases in and out at every key, so a whirl with four keys stops four times: use two. Then find out when the weapon comes by in front, and give each pass a `hit` of its own. `swing` names the sound it makes in the air (`false` for none), `met` what the hero is struck with if it is not what `ARMED` in `src/audio/strikes.js` says.
 
 `use: { near, far, arc, w, cost, cool, tags, when, score }` tells the mind when. Tags: `opener`, `punish`, `answer`, `chase`, `escape`, `patient`, `group`, `behind`, `finish`.
 
