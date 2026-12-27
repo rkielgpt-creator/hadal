@@ -39,12 +39,13 @@ const LAYERS = [
   'PLASTER',
   'SCALE',
   'LIME',
+  'STEEL',
 ];
 // how strongly each layer dents the surface, and which keep their height unmixed because the shader cuts or lights by it
 const LAYER_N = [3.2, 2.2, 2.6, 2.6, 2.0, 2.4, 2.4, 2.4, 2.4, 3.2, 2.8, 1.2, 3.4, 2.2, 2.6, 2.4].concat([
-  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6,
+  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2,
 ]);
-const LAYER_RAW = { 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
+const LAYER_RAW = { 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
 // what the surface does with light beyond the usual: [coat (a clear wet skin over it), fuzz (velvet, wool, moss), through (light passes from behind), kind: 1 cut-out net, 2 glowing cracks, 3 mother of pearl]
 const LAYER_K = new Float32Array(48 * 4);
 // the colour that gathers in the depths of each layer (multiplies the paint there): blood in marrow, red clay under gold leaf
@@ -97,6 +98,7 @@ for (const [i, ...k] of [
   [34, 0.6, 0.55, 0.48],
   [35, 0.6, 0.65, 0.8],
   [36, 0.66, 0.66, 0.56],
+  [37, 0.6, 0.56, 0.54],
 ])
   LAYER_T.set(k, i * 3);
 const HARD = [0, 1, 2, 3, 4, 9, 10]; // painted by the first program
@@ -149,9 +151,9 @@ void main(){vec2 u=uv;float h=.5,r=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
   vec3 v=vor(u*6.+w*.6,6,2,1.);float d=smoothstep(.0,.8,v.x),b=fb(u,6,5,12)+.30*fb(u,22,3,9),l1=smoothstep(.015,.045,b),l2=smoothstep(.17,.20,b),bl=max(l1*.55,l2);vec4 p=vod(u*33.+w*2.,33,3,1.),p2=vod(u*71.,71,6,1.);
   float pit=max(smoothstep(.42,.12,p.z)*step(.66,p.w)*(.3+.7*l1),smoothstep(.44,.10,p2.z)*step(.6,p2.w)*.45*(.4+.6*l1)),s=scratch(u,6,24,.018)*(1.-l1*.8);
   h=.50+d*.16+bl*.17+fb(u,20,4,5)*(.12+.30*l1)-pit*.34-s*.16-smoothstep(.03,.0,abs(b-.03))*.05;r=.38+l1*.24+l2*.10+fb(u,9,4,8)*.6+pit*.25-s*.1;}
- else if(uL==4){ // brass: cast smooth, handled bright, eaten in patches
-  float b=fb(u,5,5,12)+.22*fb(u,24,3,9),e=smoothstep(.10,.20,b);vec4 p=vod(u*47.,47,3,1.),k=vod(u*5.+w,5,8,1.);float pit=smoothstep(.40,.10,p.z)*step(.55,p.w)*e+smoothstep(.36,.08,p.z)*step(.93,p.w)*.6,s=scratch(u,5,14,.012)+.6*scratch(u,11,17,.020);
-  h=.55+fb(u,5,4,5)*.24+smoothstep(.0,.7,k.z)*.08-pit*.34-e*(.05+fb(u,50,2,4)*.25)-s*.12;r=.36+e*.34+fb(u,8,4,3)*.55+pit*.2+s*.08;}
+ else if(uL==4){ // brass: cast smooth, handled bright, eaten here and there by many small mouths, so that no patch is known again where the pattern repeats
+  vec2 q=u+vec2(fb(u,7,3,21),fb(u,7,3,22))*.10;float b=fb(q,9,4,12)+.24*fb(u,34,3,9),e=smoothstep(.00,.30,b);vec4 p=vod(u*43.+w,43,3,1.),p2=vod(u*79.,79,6,1.);float pit=max(smoothstep(.40,.08,p.z)*step(.80-.45*e,p.w)*(.25+.75*e),smoothstep(.40,.10,p2.z)*step(.72-.3*e,p2.w)*.5*e),s=max(scratch(u,6,14,.012),scratch(u,14,17,.022)*.6);
+  h=.56+fb(u,5,4,5)*.16+fb(u,13,3,15)*.10-pit*.32-e*(.03+fb(u,50,2,4)*.20)-s*.12;r=.36+e*.30+fb(u,8,4,3)*.36+pit*.2+s*.08;}
  else if(uL==9){ // reef: cups of stone, each with its star of blades, small ones budding between them
   h=.16+fb(u,18,4,4)*.34;r=.72;for(int j=0;j<2;j++){int n=j==0?9:22;vec4 v=vod(u*float(n)+w*(j==0?.8:1.6),n,3+j*5,.86);float s=(j==0?.50:.46)*(.78+.34*v.w),d=v.z/s;if(j==1&&v.w<.35)continue;if(d<1.){float an=atan(v.y,v.x),sp=.5+.5*cos(an*(j==0?14.:9.)+v.w*9.),rim=exp(-pow((d-.66)/.17,2.)),cup=smoothstep(.60,.08,d);
    float z=smoothstep(1.,.70,d)*.42+rim*(.26+.12*sp)-cup*(.40-.16*sp)+smoothstep(.16,.04,d)*.20;z*=j==0?1.:.62;if(.22+z>h){h=.20+z*.86+fb(u,40,2,6)*.10;r=.60+.16*sp-.1*cup;}}}}
@@ -244,18 +246,22 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
  else if(uL==31){ // oilskin: canvas proofed until it creases instead of folding
   h=.5;float a=.42;int n=4;for(int k=0;k<4;k++){vec4 v=vod(u*float(n)+vec2(fb(u,n,2,k),fb(u,n,2,k+9))*.7,n,3+k*7,1.);vec2 d=h2(ivec2(int(v.w*4095.),k),4096,2)-.5;h+=dot(v.xy,d*2.)*a;a*=.62;n*=2;}h+=.05*sin(u.x*TAU*90.)*sin(u.y*TAU*90.);r=.40+fb(u,6,4,3)*.7+(h-.5)*.25;}
  else if(uL==32){ // silver: planished with a hammer, scratched by polishing, tarnish creeping back
-  vec3 v=vor(u*17.,17,3,1.);float s=scr(u,24,0.,1.)*.4+scr(u.yx,27,0.,1.)*.3;h=.44+.26*smoothstep(.0,.62,v.x)+fb(u,24,3,5)*.12-s*.12;float t=smoothstep(-.05,.30,fb(u,7,5,8));r=.36+t*.42+s*.06+fb(u,12,3,2)*.25;k=mix(.60,.16,t)+smoothstep(.0,.62,v.x)*.08-s*.05;}
+  vec2 q=u+vec2(fb(u,6,3,21),fb(u,6,3,22))*.10;vec4 v=vod(u*17.+vec2(fb(u,17,2,4),fb(u,17,2,6))*.35,17,3,1.);float s=max(scratch(u,7,14,.014),scratch(u,15,17,.024)*.6),dish=smoothstep(.0,.62,v.z);h=.46+.22*dish+fb(u,24,3,5)*.08-s*.14;float t=smoothstep(-.10,.32,fb(q,7,5,8)+.10*fb(u,40,2,9));r=.36+t*.40+s*.08+fb(u,12,3,2)*.2;k=mix(.60,.20,t)+dish*.08-s*.06;}
  else if(uL==33){ // membrane: wet skin over branching vessels
   vec2 q=u+vec2(fb(u,3,3,4),fb(u,3,3,8))*.12;float a=abs(fb(q,3,4,1)),b=abs(fb(q,8,3,5)),c=abs(fb(q,19,2,9));float v1=smoothstep(.055,.0,a),v2=smoothstep(.05,.0,b)*.6,v3=smoothstep(.05,.0,c)*.3;h=.36+max(v1,max(v2,v3))*.42+fb(u,6,4,2)*.42;r=.40+fb(u,10,3,3)*.45;k=.60+fb(u,5,4,7)*.30-max(v1,max(v2,v3*1.4))*.36;}
  else if(uL==34){ // limewash and salt: skin of plaster, blistered and fallen in places
   float n=fb(u,5,5,1);vec3 v=vor(u*7.+fb(u,7,3,3)*1.3,7,4,1.);float cr=smoothstep(.05,.0,v.y-v.x)*step(.45,v.z);float fall=smoothstep(.10,.16,n+.35*fb(u,19,3,5));h=.66-fall*.26-cr*.30*(1.-fall)+fb(u,30,4,2)*(.12+.30*fall)+n*.14;r=.62+fall*.12+fb(u,14,3,6)*.25;k=mix(.56+n*.2,.16+fb(u,40,2,8)*.2,max(fall,cr*.8));}
  else if(uL==35){ // plates of scale, fish and dragon both: bevelled, keeled, chipped
   vec2 q=u*vec2(10.,14.);for(int k=0;k<3;k++){float row=floor(q.y)+1.-float(k);float of=mod(row,2.)*.5;float c=floor(q.x-of)+of+.5;vec2 e=vec2(q.x-c,(q.y-row)*.66);float l=max(length(e),(abs(e.x)+max(-e.y,0.))*.86);if(l<.58){float d=l/.58;float id=h2(ivec2(int(c*2.)%20,int(row)%14),4096,3).x;h=.24+.44*smoothstep(1.,.72,d)+.12*smoothstep(.16,.0,abs(e.x))*(1.-d)+(e.y)*.34+(id-.5)*.10+fb(u,24,4,2)*.18;r=.40+.24*d+(id-.5)*.22+fb(u,20,3,4)*.3;break;}}}
- else { // limestone that a chisel left smooth: sugar grain, pits where the sea found it soft, thin skins fallen away, a crack or two, runnels down the grain
+ else if(uL==36){ // limestone that a chisel left smooth: sugar grain, pits where the sea found it soft, thin skins fallen away, a crack or two, runnels down the grain
   float n=fb(u,4,4,1),soft=smoothstep(.02,.24,fb(u,4,4,11)),g=fb(u,60,3,7),run=fb2(u+vec2(fb(u,5,2,12)*.07,0.),ivec2(22,3),3,9);vec2 q=u+vec2(fb(u,5,3,3),fb(u,5,3,4))*.09,t=vec2(fb(u,48,2,6),fb(u,48,2,8));
   vec4 a=vod(u*15.+t*.10,15,5,1.),b=vod(u*34.+t*.14,34,8,1.);float pit=max(smoothstep(.40,.06,a.z)*step(.74,a.w)*soft,smoothstep(.44,.10,b.z)*step(.60,b.w)*(.12+.88*soft)*.62);
   float f=fb(u,5,5,21)+t.x*.05,fall=smoothstep(.115,.135,f),lip=smoothstep(.085,.12,f)*(1.-fall);vec2 v=vob(q*3.+t*.035,3,2);float cr=smoothstep(.013,.0,v.x)*step(.66,v.y)*smoothstep(.0,.16,fb(u,3,3,31));
   h=.60+n*.10+run*.10+g*(.09+.16*fall)-fall*.13+lip*.03-pit*.30-cr*.30;r=.50+n*.24+g*.22+fall*.12+pit*.14;k=.55+n*.16+run*.14+g*.10-fall*.07-pit*.26-cr*.40;}
+ else { // steel, ground flat and polished along the plate: strokes that cross at narrow angles, hairlines from use, pinpricks. Even all over, so that a plate shows no patch twice
+  #define ST(a,b,p,q,s) fb2(vec2(u.x*a+u.y*b,u.y*a-u.x*b),ivec2(p,q),2,s)
+  float lay=ST(1.,0.,3,128,3)*.55+ST(4.,1.,1,31,5)*.45+ST(4.,-1.,1,29,7)*.40+ST(3.,-2.,1,26,9)*.22,hair=max(scratch(u,9,14,.016),max(scratch(u,13,17,.020)*.7,scratch(u,21,24,.030)*.45));vec4 a=vod(u*31.,31,5,1.),b=vod(u*53.,53,8,1.);
+  float pin=max(smoothstep(.15,.05,a.z)*step(.984,a.w),smoothstep(.20,.07,b.z)*step(.988,b.w)*.7),hand=fb(u,3,3,31);h=.60+lay*.13-hair*.15-pin*.36;r=.40+lay*.10+hair*.12+pin*.25+hand*.16;k=.57+lay*.05-hair*.07-pin*.28;}
  o=vec4(clamp(h,0.,1.),clamp(r,0.,1.),clamp(k,0.,1.),1.);}`;
 const FS_DETAIL_N = `in vec2 uv;out vec4 o;uniform sampler2D uH;uniform float uS;uniform float uRaw;void main(){vec2 e=1./vec2(textureSize(uH,0));
  #define T(x,y) texture(uH,uv+vec2(x,y)*e).r
