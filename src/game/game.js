@@ -89,7 +89,7 @@ const G = {
           const score = d - cap[2] + (cap[3] === 'bell' ? 0.6 : 0);
           if (!best || score < best.s) {
             const w = min(1, cap[2] / max(d, 1e-3));
-            best = { s: score, p: [x + vx * w, y + vy * w, z + vz * w], part: cap[3] };
+            best = { s: score, p: [x + vx * w, y + vy * w, z + vz * w], part: cap[3], cap };
           }
         }
       }

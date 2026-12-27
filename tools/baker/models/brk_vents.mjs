@@ -58,9 +58,12 @@ function mould(W) {
     for (const p of B.pieces(0.004)) W.part({ kind: 'band', mat: 'iron', hold: 1.3, pts: 12 }, M => M.piece(p, { fresh: { ...BELL, c: [0.2, 0.19, 0.2] } }));
   });
   W.part({ kind: 'floor', of: 1, pts: 12 }, M => new Cleaver(one(base, 0.035, 300, [clay])).P.forEach(p => M.piece(p, {})));
-  // it is still red when it sees the light, most of all where it is thickest, and goes from red to bronze
-  const heat = (x, y, z) => 0.16 + 0.3 * smooth(0.5, 0.1, (y - FOOT) / H) + 0.14 * noise(x * 4, y * 3, z * 4, 2), glow = (x, y, z) => clamp(heat(x, y, z) * (0.8 + 0.5 * fbm(x * 7, y * 7, z * 7, 3, 4)), 0, 0.6), paint = { ...BELL, glow, tone: (x, y, z) => { const t = BELL.tone(x, y, z), g = glow(x, y, z); return [t[0] * (1 + 1.1 * g), t[1] * (1 - 0.35 * g), t[2] * (1 - 0.9 * g)]; } };
-  const B = new Cleaver(make(new Group([bell(R, H, { at: [0, FOOT - 0.01, 0], tongue: false, paint })]), { h: 0.024, tris: 1300, tris2: 0, ao: 0.4, log: false }), { fine: 0.1 });
+  // it is still hot when it sees the light: orange at the lip, where it is thickest, then red, and bronze already where it is thin. Flakes of black scale
+  // lie on it and hold the light back
+  const flake = (x, y, z) => smooth(0.02, 0.2, fbm(x * 6, y * 4.4, z * 6, 4, 71)), heat = (x, y, z) => clamp((1.02 * smooth(0.86, 0, (y - FOOT) / H) ** 1.15 + 0.12 * noise(x * 7, y * 6, z * 7, 2)) * (1 - 0.62 * flake(x, y, z)));
+  const HEAT = [[0, [0.4, 0.27, 0.15]], [0.3, [0.55, 0.17, 0.05]], [0.65, [0.92, 0.24, 0.035]], [1, [1, 0.45, 0.1]]], c = BELL.c;
+  const paint = { ...BELL, rough: 0.5, metal: 0.6, glow: (x, y, z) => 0.03 + 0.8 * heat(x, y, z) ** 1.6, tone: (x, y, z) => { const h = heat(x, y, z), k = (0.82 + 0.36 * noise(x * 24, y * 24, z * 24, 6)) * (1 - 0.35 * flake(x, y, z)); let i = 1; while (i < 3 && h > HEAT[i][0]) i++; const [a, A] = HEAT[i - 1], [b, B] = HEAT[i], u = clamp((h - a) / (b - a)); return [0, 1, 2].map(j => (k * (A[j] + (B[j] - A[j]) * u)) / c[j]); } };
+  const B = new Cleaver(make(new Group([bell(R, H, { at: [0, FOOT - 0.01, 0], tongue: false, paint })]), { h: 0.02, tris: 3000, tris2: 0, ao: 0.4, log: false }), { fine: 0.1 });
   // where it will crack
   for (const [i, a] of [0.4, 2.3].entries()) B.cut({ n: V.norm([cos(a), 0.18 * (i ? -1 : 1), -sin(a)]), d: 0.12, tear: crumble(i + 60, 2.2, 9) });
   B.cut({ n: V.norm([0.2, 1, -0.3]), d: 0.78, tear: crumble(66, 2, 9) }, p => p.area > 0.35);

@@ -265,14 +265,20 @@ Break.add('mould', {
   fling: 0.8,
   sound: 'breakMould',
   crack: 'strikeStone',
-  spills: 0.3,
+  spills: 0.2,
   cools: 16,
   glows: [[2.4, 0.62, 0.1], 6.5],
   RINGS: 3,
   holds(T, h) {
     if (h.of) return;
+    // the clay above the lowest band has nothing to hold on to any more, and falls off the bell on every side
+    const { wreck: w } = T,
+      { is } = w;
+    w.shatter(i => is.kind[i] === 'clay' ? is.c[i][1] > 0.62 : is.kind[i] === 'band' && is.c[i][1] > 0.7, [T.p[0], T.p[1] + 0.5 * T.s, T.p[2]], 1.3);
+    Snd.play('breakMould', { p: T.mid, v: 1, r: 0.86 / sqrt(T.s), keep: true });
+    G.shake(0.35);
     FX.embers([T.p[0], T.p[1] + 0.9, T.p[2]], 40, 2.4, [2.4, 0.75, 0.15]);
-    for (let i = 0; i < 7; i++) FX.add({ p: [T.p[0] + rnd(-0.6, 0.6), T.p[1] + rnd(0.3, 1.4), T.p[2] + rnd(-0.6, 0.6)], v: [rnd(-0.2, 0.2), rnd(0.5, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.25, s1: rnd(0.8, 1.5), c: [0.3, 0.26, 0.23], a: 0.3, l: rnd(1.2, 2.4), d: 1 });
+    for (let i = 0; i < 7; i++) FX.add({ p: [T.p[0] + rnd(-0.6, 0.6), T.p[1] + rnd(0.3, 1.4), T.p[2] + rnd(-0.6, 0.6)], v: [rnd(-0.2, 0.2), rnd(0.5, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.25, s1: rnd(0.8, 1.5), c: [0.31, 0.23, 0.16], a: 0.3, l: rnd(1.2, 2.4), d: 1 });
   },
   struck(T, h) {
     if (G.time < (T.rang || 0)) return;
@@ -315,10 +321,12 @@ Break.add('lamp', {
   crack: 'hitMetal',
   spills: 0.12,
   cools: 11,
+  glows: [[1.7, 0.5, 0.09], 3.4],
   holds(T, h) {
     const go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]),
       x = T.p[0] + go[0] * 0.7,
       z = T.p[2] + go[2] * 0.7;
+    T.lit = [x, World.height(x, z) + 0.35, z];
     FX.embers([T.p[0], T.p[1] + 1.35 * T.s, T.p[2]], 46, 2.8, [2.6, 0.95, 0.2]);
     // for as long as they are bright they burn whoever walks in them
     G.after(0.35, () => {

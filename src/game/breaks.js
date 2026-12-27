@@ -144,8 +144,9 @@ class Thing {
     if (!cools || !w || this.cold) return;
     const k = exp((this.since - G.time) / cools);
     w.act.em = (this.stat.em === undefined ? 1 : this.stat.em) * k;
-    if (glows && !this.light && k > 0.4) this.light = G.addLamp({ p: vadd(this.mid, [0, 0.4, 0]), c: glows[0], r: glows[1], v: 0 });
-    if (this.light) this.light.v = 0.8 * k * sat(2.5 * w.share());
+    const bare = sat(2.5 * w.share());
+    if (glows && !this.light && k > 0.4 && bare > 0.1) this.light = G.addLamp({ p: this.lit || vadd(this.mid, [0, 0.4, 0]), c: glows[0], r: glows[1], v: 0 });
+    if (this.light) this.light.v = 0.8 * k * bare;
     if (k > 0.03) return;
     this.cold = true;
     if (this.light) this.light.remove();
@@ -165,7 +166,7 @@ class Thing {
     this.at = G.time;
     const w = this.wreck,
       was = w.share(),
-      n = w.blow(h.p, h.d, h.hard / (d.tough || 1), h.wide * (d.wide || 1) * clamp(this.s, 0.8, 1.8), false, h.of),
+      n = w.blow(h.p, h.d, h.hard / (d.tough || 1), h.wide * (d.wide || 1) * clamp(this.s, 0.8, 1.8), false, h.of, h.i),
       now = w.share(),
       gave = now > was + 0.01;
     this.n.flags[this.key] = 1;
@@ -173,7 +174,7 @@ class Thing {
     const k = sat(0.35 + h.hard * 0.16) * (gave ? 1 : 0.7);
     Snd.play(gave && (now - was > 0.12 || was === 0) ? d.sound || 'breakCrate' : d.crack || 'strikeWood', { p: h.p, v: 0.55 + 0.5 * k, r: rnd(0.93, 1.07) / sqrt(this.s) });
     Debris.throwChips(h.p, vnorm(vadd(vmul(h.d, 0.6), [0, 0.7, 0])), d.matter || 'wood', round(6 + 12 * k), d.chips, vmul(h.d, 4 + 3 * k));
-    FX.dust(h.p, 2 + round(5 * k), 0.25 + 0.3 * k);
+    FX.dust(h.p, 2 + round(5 * k), 0.25 + 0.3 * k, d.chips && vmul(d.chips, 0.6));
     for (const c of this.shell) {
       const of = c[3];
       if (this.done.has(of) || w.share(of) < (d.spills || 0.16)) continue;
@@ -264,7 +265,7 @@ class Thing {
   drop() {
     if (this.wreck) this.wreck.free();
     if (this.light) this.light.remove();
-    this.wreck = this.live = this.light = null;
+    this.wreck = this.live = this.light = this.lit = null;
   }
   // its room goes. What lies there is remembered for as long as the game runs
   away() {
@@ -369,7 +370,7 @@ Object.assign(Break, {
       if (t.wreck && vlen(go) > 0.05) t.wreck.swat(a1, b1, vmul(vnorm(vadd(vnorm(go), [0, 0.35, 0])), 1.2 + h.hard * 0.7));
       if (!q) continue;
       const way = h.by && (h.by.dir ?? h.by.yaw) !== undefined ? dirY(h.by.dir ?? h.by.yaw) : [0, 0, 0]; // an edge that begins its stroke inside it has come from him
-      if (t.hurt({ ...h, p: q.p, of: q.part, d: h.d || vnorm(vlen(go) > 1e-4 ? go : [way[0], -0.5, way[2]]) })) met.push(t);
+      if (t.hurt({ ...h, p: q.p, of: q.part, i: q.cap[4], d: h.d || vnorm(vlen(go) > 1e-4 ? go : [way[0], -0.5, way[2]]) })) met.push(t);
     }
     return met;
   },

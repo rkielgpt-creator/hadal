@@ -152,15 +152,14 @@ class Wreck {
     return ((H[k] + this.soil(k)) * (1 - f) + (H[k + 1] + this.soil(k + 1)) * f) * (1 - e) + ((H[k + N] + this.soil(k + N)) * (1 - f) + (H[k + N + 1] + this.soil(k + N + 1)) * f) * e;
   }
   // ───── a blow at p going along d. hard: 1 a light strike, 2 a heavy one. wide: how far it is felt. of: which of its things was struck, and the
-  // others only feel it. → how many lots came loose of it
-  blow(p, d, hard = 1, wide = 0.42, fall = false, of = -1) {
+  // others only feel it. struck: and which part of that, if it is known. → how many lots came loose of it
+  blow(p, d, hard = 1, wide = 0.42, fall = false, of = -1, struck = -1) {
     if (!this.bones) return 0;
     if (!this.heap) this.dig();
     const was = this.lots.length,
       at = this.B.map(b => (b.h > 0 && this.lot[b.a] > -2 ? (this.lot[b.a] < 0 ? b.p : this.whereabouts(b)) : null));
-    let struck = -1;
     if (!fall) {
-      struck = this.nearest(p, of);
+      if (this.lot[struck] !== -1) struck = this.nearest(p, of);
       // where it falls there may be nothing left: then on the nearest that still holds
       let near = null,
         d0 = 0.5;
@@ -366,6 +365,11 @@ class Wreck {
     const turn = vcross(vsub(by.p, X), vmul(by.d, (3.2 * s) / max(0.12, r * r)));
     for (let c = 0; c < 3; c++) l.w[c] = clamp(l.w[c] + clamp(turn[c], -9, 9) + rnd(-1.8, 1.8) * s, -14, 14);
     return l;
+  }
+  // what the test names (part → true) lets go of everything, and falls outward from p
+  shatter(test, p, hard = 1) {
+    for (const b of this.B) if (b.h < WRECK.firm && (test(b.a) || test(b.b))) b.h = 0;
+    this.part({ p, d: [0, 0.2, 0], hard, wide: 1.6 * this.s, struck: -1 });
   }
   // one part is gone, whatever it hung on
   shed(i) {
@@ -632,7 +636,7 @@ class Wreck {
     for (let i = 0; i < this.n; i++) if (this.lot[i] === -1 && (of === undefined || this.is.of[i] === of || (of.includes && of.includes(this.is.of[i])))) Y.push(Math.max(...this.corners(i).map(p => p[1])) - this.pos[1]);
     return Y.length > but ? Y.sort((a, b) => b - a)[but] : 0;
   }
-  // what stands of it and can be broken, as lines with a thickness, for a blade to meet: [from, to, r, of]
+  // what stands of it and can be broken, as lines with a thickness, for a blade to meet: [from, to, r, of, which part]
   lines() {
     const L = [];
     for (let i = 0; i < this.n; i++) {
@@ -644,7 +648,7 @@ class Wreck {
       const b = far(a),
         t = vnorm(vsub(b, a));
       // half as thick as its corners lie off that line
-      L.push([a, b, clamp(Math.max(...P.map(p => vlen(vcross(vsub(p, a), t)))) * 0.5, 0.05 * this.s, 0.3), this.is.of[i]]);
+      L.push([a, b, clamp(Math.max(...P.map(p => vlen(vcross(vsub(p, a), t)))) * 0.5, 0.05 * this.s, 0.3), this.is.of[i], i]);
     }
     return L;
   }
