@@ -1027,7 +1027,8 @@ class Player {
       this.cast.drop();
       this.turnY = abs(rel) < 1.6 ? y : y + PI;
       this.turnT = 0.25;
-      this.start(h.kind === 'slam' && abs(rel) < 1.6 ? 'dieB' : 'die', 14);
+      const how = h.kind === 'slam' && abs(rel) < 1.6 ? 'dieB' : 'die';
+      this.start(how, 14, how === 'die' && (this.knelt = !this.knelt) ? 'dieK' : how);
       Snd.play('death', {});
       G.onDeath();
       return 'hit';
@@ -1054,6 +1055,7 @@ class Player {
   // the side a blow came from shows; one from straight ahead lands differently from the last
   flinch(n, rel) {
     if (n === 'stagger') return (this.reeled = !this.reeled) ? 'stagger' : 'staggerT';
+    if (n === 'down') return (this.felled = !this.felled) ? 'down' : 'downK';
     if (n !== 'hit') return n;
     if (abs(rel) > 0.55) return rel > 0 ? 'hitL' : 'hitR';
     const l = ['hit', 'hitL', 'hitR', 'hitG'].filter(q => q !== this.felt);
