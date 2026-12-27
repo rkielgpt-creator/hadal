@@ -74,7 +74,9 @@ const hel = (d, f0, vow, rough, eff, breath, bend, cut = 2100) => {
 
 // the Lantern Widow
 const wid = (d, m, vow, o) => ({ type: 1, size: 0.72, d, m, vow, breath: 0.5, eff: 0.5, wet: 0.3, vib: 0.15, ...o }),
-  sob = (d, rate) => t => swell(0.05, d, 0.5)(t) * (0.35 + 0.65 * abs(sin(PI * rate * t)) ** 0.7);
+  sob = (d, rate) => t => swell(0.05, d, 0.5)(t) * (0.35 + 0.65 * abs(sin(PI * rate * t)) ** 0.7),
+  // and the man behind her. His mouth is grown into her back, and there is water in him
+  hus = (d, m, vow, bend, eff = 0.7) => addb(lpf(throats({ type: 3, size: 1.12, d, m, vow, breath: 0.95, eff, wet: 0.8, vib: 0.04, bend, loud: swell(0.05, d, 0.5), rough: k(0.55) }, [0, 0.35, -12], 0.3), 1300), norm(bubbles(d, Math.trunc(d * 34), 160, 620, fade())), 0.16);
 
 // Haul Hounds: mooring ropes that were good dogs
 const bark = (d, size, r0, r1, q = 1) => {
@@ -494,6 +496,20 @@ export default {
     widowLight: { n: 3, lufs: -18, make: say(0.12, i => lay([inhale([0.24, 0.3, 0.2][i], 1, 0.9), 0.4], [whoosh([0.34, 0.4, 0.3][i], [1900, 1600, 2300][i], 300, 0.45, 1, 1.4), 0.8, 0.08], [glass(m2f([69, 66, 71][i]), 0.9, 0.0012), 0.65, 0.17], [glass(m2f([69, 66, 71][i] - 6), 0.8, 0.002), 0.4, 0.2], [tone(0.9, hump(0.22, 0.88, 1.2), sweep(m2f([33, 31, 35][i]), m2f(38), 0.4), 0.5, 0.3), 0.5, 0.1], [grains(0.4, 12, 1500, 5200, 2, fade(), 0.002, 0.007), 0.16, 0.14])) },
     // no light, only her hem on the stone and somebody holding her breath. It goes round
     widowHem: { loop: 2.4, lufs: -25, make: say(0.1, () => lay([cloth(3.1, t => 0.5 + 0.5 * abs(sin(t * 2.62)) ** 1.5, 0.75), 1], [silt(3.1, t => 0.35 + 0.65 * abs(sin(t * 2.62 + 0.3)) ** 2, t => 900 + 500 * sin(t * 5.2), 3), 0.55], [bubbles(3, 16, 300, 900, k(1)), 0.12], [lpf(exhale(1, 1, 0.8), 1500), 0.3, 0.2], [lpf(inhale(0.8, 1, 0.8), 1500), 0.22, 1.5])) },
+    // her lap closes. It is played when the teeth have met, so there is nothing before it
+    widowShut: { n: 3, lufs: -12, make: say(0.1, i => lay([knock('bone', [3.6, 3, 4][i], 0.0004), 1], [knock('bone', [2.1, 2.6, 1.8][i], 0.0004), 0.55, [0.018, 0.03, 0.022][i]], [rattle('bone', 0.17, [16, 11, 20][i], 0.6, 1.5, k(1), 0.0003), 0.7, 0.004], [thump([58, 66, 52][i], 0.3, 0.6), 1], [knock('flesh', [3, 2.5, 3.4][i], 0.003), 0.8, 0.003], [squelch(0.4, [18, 13, 22][i], 180, 640), 0.45, 0.02], [cloth(0.5, hump(0.1, 0.5), 0.7), 0.35, 0.02], [bubbles(0.6, 14, 260, 900, fade()), 0.14, 0.08])) },
+    // everything in the street that is loose goes in there
+    widowGulp: { n: 2, lufs: -13, make: say(0.12, i => { const d = [0.95, 0.88][i]; return lay([whoosh(d, [150, 190][i], [1150, 900][i], 0.9, 1.2, 1.7), 1], [inhale(d, 1, [0.5, 0.44][i]), 0.75], [throats(wid(d, [33, 30][i], ['uo', 'ou'][i], { bend: pts([0, -3], [d, [7, 5][i]]), loud: grow(d), eff: 0.55, rough: k(0.65) }), [0, 0.4, -5], 0.5), 0.55], [silt(d, hump(0.88, d), sweep(300, 1300, d), 3), 0.4], [bubbles(d, 46, 190, 1200, rise()), 0.3], [rattle('stone', d, 22, 0.25, 0.7, rise()), 0.16], [cloth(d, hump(0.88, d), 0.7), 0.25]); }) },
+    // she is thrown down the street with her mouth on the stones
+    widowRush: { n: 2, lufs: -13, make: say(0.12, i => { const d = [0.85, 0.78][i]; return lay([silt(d, hump(0.3, d), sweep([480, 620][i], [1500, 1250][i], d), 3), 1], [rattle('stone', d * 0.9, [52, 40][i], 0.4, 1.6, mid()), 0.6], [whoosh(d, [260, 330][i], [1200, 980][i], 0.55, 1, 1.2), 0.75], [knock('bone', [3, 2.4][i], 0.0008), 0.4, 0.05], [rattle('bone', d * 0.8, 9, 0.5, 1.3, mid(), 0.0005), 0.3, 0.06], [cloth(d, hump(0.4, d), 1), 0.5], [throats(wid(d * 0.9, [35, 39][i], ['oa', 'ao'][i], { bend: arc(0, 4, 2, d * 0.9), loud: swell(0.1, d * 0.9, 0.4), eff: 0.8, rough: k(0.7) }), [0, 0.5, -7], 0.4), 0.4]); }) },
+    // the back of an arm that has pulled an oar for thirty years, in a wet sleeve
+    widowCuff: { n: 3, lufs: -15, make: say(0.1, i => { const d = [0.36, 0.3, 0.42][i]; return lay([whoosh(d, [880, 1080, 760][i], [240, 300, 210][i], [0.6, 0.5, 0.66][i], 0.9, 1.5), 1], [cloth(d * 1.1, hump(0.55, d * 1.1), 1), 0.55], [hus(d * 0.9, [44, 47, 42][i], ['ua', 'oa', 'uo'][i], fall(d * 0.9, 3, -3), 0.95), 0.5], [knock('bone', 1.6, 0.0014), 0.14, d * 0.3]); }) },
+    // what is left of his voice
+    widowHim: { n: 4, lufs: -19, make: say(0.12, i => { const d = [0.62, 0.42, 0.85, 0.52][i]; return lay([hus(d, [43, 47, 40, 45][i], ['uo', 'oa', 'uou', 'ao'][i], [arc(-2, 2, -1, d), fall(d, 2, -4), pts([0, -3], [0.3, 1], [d, -5]), pts([0, -1], [d, 3])][i]), 1], [exhale(0.4, 1, 0.55), 0.18, d * 0.8]); }) },
+    // the tune that all of them have, with her mouth shut. She used to sing it to somebody
+    widowHum: { n: 3, lufs: -23, make: say(0.12, i => { const d = [3, 2.7, 3.2][i], q = [[0, -3, -7], [-3, 0, -7], [0, -3, -5]][i], [a, b] = [[0.75, 1.45], [0.62, 1.3], [0.9, 1.75]][i]; return lay([lpf(throats(wid(d, [62, 64, 60][i], 'u', { bend: pts([0, q[0] - 1.5], [0.12, q[0]], [a, q[0]], [a + 0.1, q[1]], [b, q[1]], [b + 0.14, q[2]], [d, q[2] - 0.7]), loud: t => swell(0.12, d, 0.35)(t) * (t < a ? 1 : t < a + 0.06 ? 0.45 : t < b ? 0.9 : t < b + 0.07 ? 0.4 : 0.8), eff: 0.18, breath: 0.85, vib: 0.35, wet: 0.1 }), [0, 0.18, 12], 0.12), 1250), 1], [exhale(0.5, 1, 0.8), 0.1, d - 0.35]); }) },
+    // iron that has been broken and has healed, bearing weight
+    widowCreak: { n: 3, lufs: -25, make: say(0.1, i => { const d = [0.75, 0.95, 0.6][i]; return lay([creak(d, [1.1, 1.4, 0.9][i], sweep([34, 22, 46][i], [80, 58, 96][i], d), hump(0.45, d), 0.1), 1], [links(0.45, 7, fade()), 0.25, d * 0.4], [knock('iron', [0.9, 1.2, 0.8][i], 0.0007), 0.22, d * 0.7], [squelch(0.3, 7, 160, 480), 0.2, 0.05]); }) },
     widowIdle: { n: 1, from: 4, lufs: -30, make: say(0.15, () => lay([throats(wid(2.1, 48, 'uou', { bend: pts([0, -1], [0.8, 2], [2.1, -4]), loud: sob(2.1, 2.4), eff: 0.25, breath: 0.9 }), [0, 0.3], 0.2), 1], [cloth(1.1, hump(0.5, 1.1), 0.3), 0.15, 0.4])) },
   },
   foe_hound: {

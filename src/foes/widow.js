@@ -538,6 +538,7 @@ class Widow extends Beast {
         for (let i = 0; i < 9 * FX.q; i++) FX.add({ p: vadd(p, [rnd(-0.06, 0.06), 0.1, rnd(-0.06, 0.06)]), v: [rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2)], t: 3, s: 0.02, c: [0.5, 0.25, 0.08], l: 0.8, d: 0.6, sw: 0.5 });
       });
     else if (m.name === 'rush') this.scoops(dt);
+    else if (m.name === 'flail' || m.name === 'sweep') this.at(0.34, 'creak', () => Snd.play('widowCreak', { p: this.pos, v: 1.5, r: 1.1 }));
     if (m.name === 'bite' || m.name === 'gulp' || m.name === 'rush')
       this.at(m.name === 'bite' ? 0.89 : m.name === 'gulp' ? 1.53 : 1.35, 'shuts', () => {
         Snd.play('widowShut', { p: this.pos, r: rnd(0.95, 1.05) });

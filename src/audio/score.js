@@ -508,10 +508,10 @@ const CARRY = [
   [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould|strikeBronze)$/, 20],
 ];
 // what comes out of a throat, of which each creature has one, and what is left to say when it is dead
-const CRY = /(Idle|Notice|Atk|Hurt|Cry|Call|Wail|Howl|Die|Stagger|Wind|Heavy|Drone|Hum|Last|Scream|Sing|Pray|Moan|Wake|Lure|Alone|Hush)$|^(choirCut|gurgle)$/,
+const CRY = /(Idle|Notice|Atk|Hurt|Cry|Call|Wail|Howl|Die|Stagger|Wind|Heavy|Drone|Hum|Last|Scream|Sing|Pray|Moan|Wake|Lure|Alone|Hush|Him)$|^(choirCut|gurgle)$/,
   LAST = /(Die|Last|Alone)$/;
 // what says that a blow is coming, from the breath before it to the weapon in the air. The music makes room for it (Snd.way)
-const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave|Whirl|Lash)$|^(swing|swingBig|scrape|penitentRoll|ebb(Hoist|Sway|Twist))$/;
+const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave|Whirl|Lash|Gulp|Rush|Cuff)$|^(swing|swingBig|scrape|penitentRoll|ebb(Hoist|Sway|Twist))$/;
 // what falls in showers, and how many of it a second are heard
 const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
