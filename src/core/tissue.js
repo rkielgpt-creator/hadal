@@ -7,6 +7,8 @@
 // through the knots by the vertex shader (tissue_glsl.js); they are drawn with the body's own lighting. What grows, and when, is tissue_grow.js.
 const TIS_BIN = 20;
 const TIS_GRID = 11, // the skin round a wound is kept as heights on a grid this many wide
+  TIS_MU = 16, // and closer over its mouth: at so many places along it, so many across from lip to lip
+  TIS_MV = 9,
   TIS_VW = 16; // words a vertex. In bytes: 0 the place on its piece ×4 floats, 16 facing ×4 bytes, 20 texture place ×2 floats, 28 colour + rough, 32 ao metal glow sss,
 // 36 coat fuzz through layer, 40 how it is laid out, what it is, and its row in the picture of knots (two bytes), 44 its place for the fragment shader ×4 floats,
 // 60 its place in the picture painted on the body ×2 shorts
@@ -574,10 +576,14 @@ class TisSite {
     this.hs = new Float32Array(TIS_GRID * TIS_GRID); // the same with what the blow has since pressed in or raised
     this.gv = new Int32Array(TIS_GRID * TIS_GRID * 3); // the three vertices under each place of the grid, and how much of each
     this.gf = new Float32Array(TIS_GRID * TIS_GRID * 3);
-    this.mg = new Float32Array(45); // the same over the mouth itself, closer: at nine places along it five across, from lip to lip
-    this.ms = new Float32Array(45);
-    this.mv = new Int32Array(135);
-    this.mf = new Float32Array(135);
+    this.mg = new Float32Array(TIS_MU * TIS_MV); // the same over the mouth itself
+    this.ms = new Float32Array(TIS_MU * TIS_MV);
+    this.mx = new Float32Array(TIS_MU * TIS_MV); // and how far the skin there has slid to the side by it, for on a round limb it is raised aslant
+    this.mv = new Int32Array(TIS_MU * TIS_MV * 3);
+    this.mf = new Float32Array(TIS_MU * TIS_MV * 3);
+    this.mh = new Float32Array(TIS_MU * TIS_MV * 3);
+    this.ma = new Float32Array(TIS_MU * 2); // where the lips are, with the wound fully open
+    this.rq = [0, 0];
     this.xc = new Float32Array(9); // the middle line of the cut and half its width, at nine places along it
     this.hw = new Float32Array(9);
     this.fd = new Float32Array(9); // how deep the floor lies, and how far to the side
@@ -686,18 +692,25 @@ class TisSite {
           this.hg[j * G + i] = b - 10; // marked, so that the next does not take it for skin
         }
     for (let i = 0; i < G * G; i++) if (this.hg[i] < -8) this.hg[i] += 10;
-    for (let k = 0, o = 0; k < 9; k++)
-      for (let i = 0; i < 5; i++, o += 3) {
-        const x = this.xc[k] + this.hw[k] * (i / 2 - 1),
-          y = (k / 4 - 1) * this.L,
-          ok = this.drop(x, y, this.h0),
+    for (let k = 0, o = 0; k < TIS_MU; k++) {
+      const u = (k / (TIS_MU - 1)) * 2 - 1,
+        e0 = (this.ma[k * 2] = this.edge(u, -1)),
+        e1 = (this.ma[k * 2 + 1] = this.edge(u, 1));
+      for (let i = 0; i < TIS_MV; i++, o += 3) {
+        const x = lerp(e0, e1, i / (TIS_MV - 1)),
+          ok = this.drop(x, u * this.L, this.h0),
           H = TisSkin.hit;
-        this.mg[k * 5 + i] = ok ? H.h : this.skin(x, y);
+        this.mg[k * TIS_MV + i] = ok ? H.h : this.skin(x, u * this.L);
         for (let q = 0; q < 3; q++) {
-          this.mv[o + q] = ok ? h.an.d.ix[H.t + q] : -1;
-          this.mf[o + q] = q === 0 ? 1 - H.u - H.v : q === 1 ? H.u : H.v;
+          const v = ok ? h.an.d.ix[H.t + q] : -1,
+            f = (q === 0 ? 1 - H.u - H.v : q === 1 ? H.u : H.v) / 127,
+            m = h.an.nrm;
+          this.mv[o + q] = v;
+          this.mf[o + q] = ok ? f * (m[v * 3] * this.nn[0] + m[v * 3 + 1] * this.nn[1] + m[v * 3 + 2] * this.nn[2]) : 0;
+          this.mh[o + q] = ok ? f * (m[v * 3] * this.s[0] + m[v * 3 + 1] * this.s[1] + m[v * 3 + 2] * this.s[2]) : 0;
         }
       }
+    }
     this.dent();
     // the rough bodies of the bones near by (Mesh.balls), for what hangs further than the skin we have measured
     const Bl = h.mesh.balls || [],
@@ -716,20 +729,30 @@ class TisSite {
   dent() {
     this.bent(this.hs, this.hg, this.gv, this.gf);
     this.bent(this.ms, this.mg, this.mv, this.mf);
+    this.bent(this.mx, null, this.mv, this.mh);
   }
   bent(to, from, V, F) {
     const S = this.h.ds;
-    for (let i = 0, o = 0; i < to.length; i++, o += 3) to[i] = from[i] + (S && V[o] >= 0 ? ((S[V[o] * 8] * F[o] + S[V[o + 1] * 8] * F[o + 1] + S[V[o + 2] * 8] * F[o + 2]) / 127) * 0.16 : 0);
+    for (let i = 0, o = 0; i < to.length; i++, o += 3) to[i] = (from ? from[i] : 0) + (S && V[o] >= 0 ? ((S[V[o] * 8] * F[o] + S[V[o + 1] * 8] * F[o + 1] + S[V[o + 2] * 8] * F[o + 2]) / 127) * 0.16 : 0);
   }
-  // how high the skin stands over the wound's plane at u along the mouth, x across: from lip to lip, more closely than skin() knows it
+  // the skin at u along the mouth, x across, from lip to lip, more closely than skin() knows it: how high it stands over the wound's plane, and how far to the
+  // side it has slid (rq)
   rim(u, x) {
-    const a = clamp((u * 0.5 + 0.5) * 8, 0, 7.999),
-      i = a | 0,
-      b = clamp(((x - this.mid(u)) / max(1e-4, this.half(u))) * 2 + 2, 0, 3.999),
-      j = b | 0,
+    const a = clamp(u * 0.5 + 0.5, 0, 1) * (TIS_MU - 1),
+      i = min(TIS_MU - 2, a | 0),
+      f = a - i,
+      E = this.ma,
+      e0 = lerp(E[i * 2], E[i * 2 + 2], f),
+      e1 = lerp(E[i * 2 + 1], E[i * 2 + 3], f),
+      b = clamp((x - e0) / max(1e-4, e1 - e0), 0, 1) * (TIS_MV - 1),
+      j = min(TIS_MV - 2, b | 0),
+      g = b - j,
+      o = i * TIS_MV + j,
+      p = o + TIS_MV,
       H = this.ms,
-      o = i * 5 + j;
-    return lerp(lerp(H[o], H[o + 1], b - j), lerp(H[o + 5], H[o + 6], b - j), a - i);
+      X = this.mx;
+    this.rq[1] = lerp(lerp(X[o], X[o + 1], g), lerp(X[p], X[p + 1], g), f);
+    return (this.rq[0] = lerp(lerp(H[o], H[o + 1], g), lerp(H[p], H[p + 1], g), f));
   }
   // the middle of the cut and half its width, u from -1 to 1 along it
   mid(u) {
@@ -883,17 +906,24 @@ class TisSite {
       }
       if (a > b) [a, b] = [b, a];
       const ha = this.rim(u, a),
-        hb = this.rim(u, b);
-      K[k * 4] = a;
+        xa = this.rq[1],
+        hb = this.rim(u, b),
+        xb = this.rq[1];
+      K[k * 4] = min(a + xa, (a + b) / 2);
       K[k * 4 + 1] = ha;
-      K[k * 4 + 2] = b;
+      K[k * 4 + 2] = max(b + xb, (a + b) / 2);
       K[k * 4 + 3] = hb;
       K[64 + k * 4] = this.floorX(u);
       K[65 + k * 4] = -this.deep(u);
       K[66 + k * 4] = (WOUND_KIND[this.kind] || WOUND_KIND.cut).wall;
-      // how far the skin that carries the picture of the hole stands out between the lips, on a round limb: what lies in the hole is drawn in front of that
+      // how far the skin that carries the picture of the hole stands out between the lips, on a round limb, a quarter of the way across, half and three
+      // quarters: what lies in the hole is drawn in front of that. Three small numbers in one, each in quarters of a millimetre
       let bu = 0;
-      for (let i = 1; i < 4; i++) bu = max(bu, this.rim(u, lerp(a, b, i / 4)) - lerp(ha, hb, i / 4));
+      for (let j = 2; j >= 0; j--) {
+        let m = 0;
+        for (let i = j * 2 + 1; i < j * 2 + 4; i++) m = max(m, this.rim(u, lerp(a, b, i / 8)) - lerp(ha, hb, i / 8));
+        bu = bu * 128 + min(127, Math.ceil(m * 4000));
+      }
       K[67 + k * 4] = bu;
     }
     // and how steeply the skin falls away outside them, halfway along

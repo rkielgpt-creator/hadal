@@ -33,8 +33,10 @@ vec4 tisOut(int st,vec3 P,vec3 e){vec4 X=tq(0,st),S=tq(1,st),T=tq(2,st),N=tq(3,s
 const VS_TISSUE =
   GLSL_COMMON +
   GLSL_TIS +
-  `// how much further along e the skin itself is, where a round limb stands out between the lips
-float tisBulge(int st,vec3 P,vec3 e){vec4 X=tq(0,st);float f=clamp(dot(P-X.xyz,tq(2,st).xyz)/X.w*.5+.5,0.,1.)*15.;int i=int(min(f,14.));return mix(tq(i,st+2).w,tq(i+1,st+2).w,f-float(i))/max(dot(e,tq(3,st).xyz),.3);}
+  `// how much further along e than t the skin itself is, where a round limb stands out between the lips
+vec3 tisB3(float v){return vec3(mod(v,128.),mod(floor(v/128.),128.),floor(v/16384.))*.00025;}
+float tisBulge(int st,vec3 P,vec3 e,float t){vec4 X=tq(0,st);vec3 d=P+e*t-X.xyz;float f=clamp(dot(d,tq(2,st).xyz)/X.w*.5+.5,0.,1.)*15.;int i=int(min(f,14.));f-=float(i);vec4 k=mix(tq(i,st+1),tq(i+1,st+1),f);
+ vec3 m=mix(tisB3(tq(i,st+2).w),tisB3(tq(i+1,st+2).w),f);float x=clamp((dot(d,tq(1,st).xyz)-k.x)/max(k.z-k.x,1e-4),0.,1.)*4.;return mix(mix(m.x,m.y,clamp(x-1.,0.,1.)),m.z,clamp(x-2.,0.,1.))/max(dot(e,tq(3,st).xyz),.3);}
 layout(location=0) in vec4 t_p;layout(location=1) in vec4 t_n;layout(location=2) in vec2 t_u;layout(location=3) in vec4 t_c;layout(location=4) in vec4 t_m;layout(location=5) in vec4 t_s;layout(location=6) in vec4 t_k;layout(location=7) in vec4 t_x;layout(location=8) in vec2 t_q;
 uniform mat4 uVP;uniform vec3 uMT[48];uniform float uPx;
 out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;out mat3 vR;out vec4 vT;flat out vec4 vTk;flat out int vSt;out vec2 vPc;
@@ -83,7 +85,7 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);vec3 P,n,ta,tb;vec
  vT=t_x;vTk=vec4(t_k.y,q2.xyz);vPc=t_q;
  vec3 e=uEye-P;float el=max(length(e),.02);
  // in a wound: up to where the line to the eye leaves it, and there the deeper things still lie behind the higher ones
- if(vSt>=0){vec4 o=tisOut(vSt,P,e/el);if(o.x>0.)lift=o.x+tisBulge(vSt,P,e/el)+${TIS_LIFT}*(1.-.8*clamp(o.z/.08,0.,1.));else if(o.x<0.)lift=0.;}
+ if(vSt>=0){vec4 o=tisOut(vSt,P,e/el);if(o.x>0.)lift=o.x+tisBulge(vSt,P,e/el,o.x)+${TIS_LIFT}*(1.-.8*clamp(o.z/.08,0.,1.))+.0015*smoothstep(0.,.008,o.z);else if(o.x<0.)lift=0.;}
  gl_Position=uVP*vec4(P+e*(lift/max(el,.3)),1.);}`;
 // ───── the lines let into the body's fragment shader. vT is the place on the piece: across and along it in metres, which face (1 outside, -1 raw), and how
 // far from its torn edge. vTk says what kind of thing it is and carries three numbers of its own. uTI is what the body is made of inside
@@ -115,8 +117,8 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
  if(vSt>=0){vec4 o=tisOut(vSt,vP,normalize(uEye-vP));
   // it darkens by and by as it goes down between the lips
   if(o.x!=0.){if(o.y<0.)discard;float dn=smoothstep(0.,.014,o.z);ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=mix(1.,l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y)),dn);
-   // and where it grows out of the wall it sinks into the wall: no edge is seen there. What has pushed its way out of the belly presses the walls apart
-   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+tSd*9.).b-.5)*.004);tRt=smoothstep(-.001,gu||kd==2&&vT.z>1.5?.012:kd==4?.009:kd==2?.0018:.005,wl);if(kd==2&&vT.z>1.5)tRt=max(tRt,1.-smoothstep(.003,.010,o.z));if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
+   // and where it grows out of the wall it sinks into the wall: no edge is seen there (strings and films hold on to the wall and thin out on it, see below). What has pushed its way out of the belly presses the walls apart
+   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+tSd*9.).b-.5)*.004);tRt=kd==2?1.:smoothstep(-.001,gu?.012:kd==4?.009:.005,wl);if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
  tEv=mix(.05,.38,ai*ai);
  if(kd==0)return;
  const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=tSd;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
@@ -146,7 +148,7 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   bool fm=sd>1.5;tp(2.,(fm?vT.xy*T*1.45:vec2(a*T*1.2,b*T*.8))+sh,gx*T*1.45,gy*T*1.45,fm?.8:.5);
   vec3 p=mix(mix(fl*1.7,vec3(.62,.31,.26),.55),fa*.7,.2*tA.b);p=mix(p,vec3(.34,.03,.025),tB.a*.5);
   if(fm){float k=vTk.z,ed=smoothstep(0.,.0035,e),rs=textureGrad(uTP,vec3(vec2(vT.x*T*1.45,vT.y*T*.16)+sh,4.),gx*T*1.45,gy*T*1.45).g,rk=mix(tA.g,rs,.8)+.06*(tA.b-.5)+.30*smoothstep(.008,0.,b)-.35*(1.-smoothstep(0.,.006,e));if(rk<k)discard;
-   float rim=smoothstep(.10,.0,rk-k);tO=clamp((.13+.62*tA.r+.38*rim)*vTk.w,.05,.92);c=mix(p*.55,p*1.1,tA.r);r=.16;float bk=sat1(.18+.9*(tA.a-.5)+.4*(wet-.8));c=mix(c,bl*.9,smoothstep(.4,.8,bk)*.85);tO=mix(tO,max(tO,.72),smoothstep(.45,.8,bk));tO*=ed*.5+.5;
+   float rim=smoothstep(.10,.0,rk-k);tO=clamp((.24+.50*tA.r+.34*rim)*vTk.w,.05,.92);c=mix(p*.72,p*1.08,tA.r);r=.16;float bk=sat1(.18+.9*(tA.a-.5)+.4*(wet-.8));c=mix(c,bl*.9,smoothstep(.4,.8,bk)*.85);tO=mix(tO,max(tO,.72),smoothstep(.45,.8,bk));tO*=(ed*.5+.5)*smoothstep(0.,.006,b+.003*(n1-.5));
    raw(c*tO,r,1.,.35,.72);tLC=tnt(lc,.72);tEv*=.6;tK.r=mix(.8,1.,tA.r)*ai;return;}
   float en=1.-smoothstep(0.,.010,min(e,b));c=p*(.34+.42*tA.r+.20*tA.b);c=mix(c,dp*1.3,en*.8);r=.17;bleed(c,r,sat1(.20+.95*(tA.a-.5)+.45*en+.4*(wet-.8)),bl);tO=mix(.80,1.,max(tA.r,en))*smoothstep(-.001,.007,min(e,b));c*=tO;
   raw(c,r,1.,.7,.68);tLC=tnt(lc,.68);tK.r=ai*(.75+.25*tA.r);tEv*=.5;return;}
