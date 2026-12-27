@@ -77,10 +77,10 @@ export function fit(m, lo, hi) {
 }
 
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
-// what the sea does to stone it has had for a long time. o: s which stone, base its colour, top what settles on it, red and gold how much colour grows on it, 0..1,
-// low the height it is crusted up to
+// what the sea does to stone it has had for a long time. o: s which stone, base its colour, top what settles on it, red and gold how much colour grows on it and rust how
+// much runs down it, 0..1, low the height it is crusted up to
 export function weather(o = {}) {
-  const { s = 1, base = [0.35, 0.38, 0.36], pale = [0.58, 0.57, 0.51], top = [0.25, 0.31, 0.16], red = 0.5, gold = 0.35, low = 0.7, bed = 0.4 } = o;
+  const { s = 1, base = [0.35, 0.38, 0.36], pale = [0.58, 0.57, 0.51], top = [0.25, 0.31, 0.16], red = 0.5, gold = 0.35, rust = 1, low = 0.7, bed = 0.4 } = o;
   return v => {
     const [x, y, z] = v.p, up = v.n[1], a = fbm(x * 1.3, y * 1.3, z * 1.3, 3, s + 31), b = fbm(x * 3.1, y * 3.1, z * 3.1, 2, s + 37), band = noise(x * 0.4, (y / bed) * 1.3, z * 0.4, s + 41);
     let c = V.mul(base, 1 + 0.55 * a + 0.22 * band);
@@ -91,7 +91,7 @@ export function weather(o = {}) {
     let rough = 0.56 + 0.22 * b;
     // rust-coloured weep below the seams, lilac crust in the shade, gold sponge in the hollows
     const weep = smooth(0.12, 0.42, fbm(x * 2.6, y * 0.55, z * 2.6, 3, s + 43)) * (1 - smooth(0.3, 0.7, up));
-    c = mix(c, [0.36, 0.22, 0.12], weep * 0.55);
+    c = mix(c, [0.36, 0.22, 0.12], weep * 0.55 * rust);
     const rim = smooth(0.1, 0.26, fbm(x * 1.1, y * 1.1, z * 1.1, 3, s + 47)) * smooth(0.85, 0.2, up);
     c = mix(c, [0.5, 0.27, 0.36], rim * red * (0.75 + 0.5 * b));
     const g = smooth(0.2, 0.3, fbm(x * 2.3, y * 2.3, z * 2.3, 2, s + 53)) * smooth(0.5, 0.1, abs(up));
