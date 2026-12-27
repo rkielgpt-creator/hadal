@@ -510,6 +510,8 @@ Object.assign(Tissue, {
       film: o => this.add(site, 3, x => x.make(site, o, rnd)),
       chain: o => this.add(site, 1, x => x.make(site, o, rnd)),
       bit: (x, y, shut, o, build) => this.add(site, 2, b => b.make(site, x, y, shut, build, o)),
+      // half the width of the hole at u of its length, dep of its depth down
+      gap: (u, dep) => site.half(u) * (1 - pow(dep, (WOUND_KIND[kind] || WOUND_KIND.cut).wall)),
       // a place on a lip: [x, y, half width there]
       onLip: (side, u = rr(-0.85, 0.85), k = 1) => [site.mid(u) + side * site.half(u) * k, u * L, site.half(u)],
     }; // prettier-ignore
@@ -610,7 +612,7 @@ Object.assign(Tissue, {
         for (let k = 0; k < n; k++) {
           const v = clamp(u - e * rr(-0.12, 0.26), -0.86, 0.86),
             dep = rr(0.06, 0.3),
-            hw = site.half(v) * (1 - pow(dep, 0.85)),
+            hw = g.gap(v, dep),
             mx = lerp(site.mid(v), site.floorX(v), dep),
             r0 = rr(0.0006, 0.0013),
             parts = k === n - 1 && rnd() < 0.7,
@@ -646,11 +648,38 @@ Object.assign(Tissue, {
         cords = q ? 3 : 2,
         base = { is: 4, hole: true, flesh: true, damp: 7, drag: 0.9, paint: () => meat },
         at = (u, dep) => {
-          const x = lerp(site.mid(u), site.floorX(u), dep) + side * site.half(u) * (1 - pow(dep, 0.85));
+          const x = lerp(site.mid(u), site.floorX(u), dep) + side * g.gap(u, dep);
           return [x + side * 0.004, u * L, site.deep(u) * dep, site.half(u)];
         };
       // the bundles hang side by side in one slab, torn off each at its own length: from the upper wall they fall limp across the hole, from the lower they
       // lean out over the lip
+      if (W > 0.03) {
+        // a gash as wide as that tears them: some still run right across it, drawn out thin in the middle, others have come out of the lower wall and
+        // hang from the upper one
+        const n = q > 1 ? 5 : q ? 4 : 2;
+        for (let i = 0; i < n; i++) {
+          const v = clamp(uc + ((i + 0.5) / n - 0.5) * 0.75 + rr(-0.05, 0.05), -0.7, 0.7),
+            dep = clamp(lean * rr(0.9, 1.5), 0.1, 0.6),
+            hw = g.gap(v, dep),
+            mx = lerp(site.mid(v), site.floorX(v), dep),
+            r0 = (0.0011 + 0.0018 * rnd() * rnd()) * k,
+            parts = i !== 1 && rnd() < 0.55,
+            slack = parts ? rr(0.8, 1) : rr(0.98, 1.05),
+            ph = rnd() * 9,
+            nk = q ? 12 : 9;
+          if (hw < 0.006) continue;
+          g.chain({
+            ...base, damp: 5, n: nk, K: q > 1 ? 9 : q ? 7 : 5, sub: 2, p1: 0.004,
+            a: [mx - hw - 0.011, v * L, site.deep(v) * dep, site.half(v)],
+            b: [mx + hw + 0.011, v * L + rr(-0.02, 0.02), site.deep(v) * clamp(dep * rr(0.7, 1.4), 0.1, 0.75), site.half(v)],
+            len: 2 * (hw + 0.011) * slack,
+            r: f => r0 * (0.75 + 1.25 * pow(abs(f * 2 - 1), 3)) * (1 + 0.16 * sin(f * 15 + ph) + 0.1 * sin(f * 31 + ph * 2)),
+            wide: f => 0.12 + 0.3 * pow(abs(f * 2 - 1), 3),
+            brk: parts ? rr(0.76, 0.93) / slack : 0, weak: g.dn > 0 ? nk - 2 : 0, grav: 1, stiff: f => 0.24 * pow(abs(f * 2 - 1), 3),
+          }); // prettier-ignore
+        }
+        return;
+      }
       const nb = 2 + ((rnd() * 2) | 0),
         wd = clamp(nb * 0.0095 * k, 0.014, 0.045),
         us = min(wd / (2 * L), 0.4),
@@ -688,7 +717,7 @@ Object.assign(Tissue, {
           oy = rr(-0.55, 0.55),
           ph = rnd() * 9,
           ph2 = rnd() * 9;
-        g.chain({ ...base, n: q ? 9 : 7, K: q ? 5 : 4, sub: 2, p1: 0.004, lump: 0.6, a: at(v, dep), len, r: f => r * (1.35 - 0.55 * f + 0.18 * sin(f * 13 + ph) + 0.12 * sin(f * 29 + ph2)), wide: f => w * (1 - 0.6 * f), rest: (k, f) => [side * len * (f * f * 0.9 - 0.25 * f), len * f * (oy + 0.22 * sin(f * 5 + ph2)), len * f * (1 - 0.6 * f)], stiff: f => 0.3 * pow(1 - f, 3), grav: 1, damp: 5, tip: 0.6, thin: 0.45, feed: rr(0.15, 0.35) });
+        g.chain({ ...base, n: q ? 9 : 7, K: q ? 5 : 4, sub: 2, p1: 0.004, lump: 0.6, a: at(v, dep), len, r: f => r * (1.35 + 1.3 * pow(1 - f, 7) - 0.55 * f + 0.18 * sin(f * 13 + ph) + 0.12 * sin(f * 29 + ph2)), wide: f => w * (1 - 0.6 * f), rest: (k, f) => [side * len * (f * f * 0.9 - 0.25 * f), len * f * (oy + 0.22 * sin(f * 5 + ph2)), len * f * (1 - 0.6 * f)], stiff: f => 0.3 * pow(1 - f, 3), grav: 1, damp: 5, tip: 0.6, thin: 0.45, feed: rr(0.15, 0.35) });
       } // prettier-ignore
     }
   },
@@ -705,7 +734,7 @@ Object.assign(Tissue, {
       k = clamp(W / 0.024, 0.55, 1.25),
       P = tisPaint([0.6, 0.4, 0.35], { rough: 0.22, coat: 1, sss: 0.6 }),
       down = site.deep(u) * dep,
-      root = (u, deep) => [lerp(site.mid(u), site.floorX(u), dep) + side * (site.half(u) * (1 - pow(dep, 0.85)) + deep), u * L, site.deep(u) * dep, site.half(u)],
+      root = (u, deep) => [lerp(site.mid(u), site.floorX(u), dep) + side * (g.gap(u, dep) + deep), u * L, site.deep(u) * dep, site.half(u)],
       base = { sub: 2, is: 8, paint: () => P, hole: true, flesh: true, feed: 0.25 };
     if (!cord) {
       const r = 0.003 * k * rr(0.85, 1.2),
@@ -1035,7 +1064,7 @@ Object.assign(Tissue, {
         const u = rr(-0.6, 0.6),
           dep = rr(0.35, 0.8),
           r = rr(0.0022, 0.0055) * clamp(W / 0.02, 0.6, 1.4),
-          x = lerp(site.mid(u), site.floorX(u), dep) + rr(-0.6, 0.6) * site.half(u) * (1 - pow(dep, 0.85)),
+          x = lerp(site.mid(u), site.floorX(u), dep) + rr(-0.6, 0.6) * g.gap(u, dep),
           z = -site.deep(u) * dep;
         g.bit(x, u * L, 0, { is: m === 'wood' ? 11 : 12, hole: true, p2: 0 }, sh => tisSpike(sh, { base: [0, 0, z], dir: [rr(-1, 1), rr(-1, 1), rr(-0.2, 0.4)], len: r * rr(1.6, 3), r0: r * 0.9, r1: r * 0.35, K: 5, rings: 3, flat: rr(0.45, 0.8), paint: () => fresh }, rnd));
       }

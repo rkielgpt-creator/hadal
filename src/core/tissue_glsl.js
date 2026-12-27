@@ -122,7 +122,7 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   // it darkens by and by as it goes down between the lips
   if(o.x!=0.){if(o.y<0.)discard;float dn=smoothstep(0.,.014,o.z);ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=mix(1.,l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y)),dn);
    // and where it grows out of the wall it sinks into the wall: no edge is seen there (strings and films hold on to the wall and thin out on it, see below). What has pushed its way out of the belly presses the walls apart
-   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+tSd*9.).b-.5)*.004);tRt=kd==2?1.:smoothstep(-.001,gu?.012:kd==4?.009:.005,wl);if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
+   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+tSd*9.).b-.5)*.004);tRt=kd==2?1.:smoothstep(-.001,gu?.012:kd==4?.006:.005,wl);if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
  tEv=mix(.05,.38,ai*ai);
  if(kd==0)return;
  const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=tSd;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
@@ -150,7 +150,7 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   c=pow(c,vec3(1.+.4*(1.-ai)));float wh=mix(.74,.60,ft*f1);raw(c,r,mix(.35,1.,f1),mix(.55,.5,f1),wh);tLC=tnt(lc,wh);tF.z=gel*.4*smoothstep(.006,0.,abs(e));tK.r=mix(1.,.55+.45*tA.g,ft)*ai;return;}
  if(kd==2){ // ── a wet string, or (sd 2) a film: what holds hide to meat, drawn out thin until it goes in slits
   bool fm=sd>1.5;tp(2.,(fm?vT.xy*T*1.45:vec2(a*T*1.2,b*T*.8))+sh,gx*T*1.45,gy*T*1.45,fm?.8:.5);
-  vec3 p=mix(mix(fl*1.7,vec3(.62,.31,.26),.55),fa*.7,.2*tA.b);p=mix(p,vec3(.34,.03,.025),tB.a*.5);
+  vec3 p=mix(mix(fl*1.4,vec3(.54,.33,.30),.62),fa*.7,.2*tA.b);p=mix(p,vec3(.30,.03,.028),tB.a*.5);
   if(fm){float k=vTk.z,ed=smoothstep(0.,.0035,e),rs=textureGrad(uTP,vec3(vec2(vT.x*T*1.45,vT.y*T*.16)+sh,4.),gx*T*1.45,gy*T*1.45).g,rk=mix(tA.g,rs,.8)+.06*(tA.b-.5)+.30*smoothstep(.008,0.,b)-.35*(1.-smoothstep(0.,.006,e));if(rk<k)discard;
    float rim=smoothstep(.10,.0,rk-k);tO=clamp((.24+.50*tA.r+.34*rim)*vTk.w,.05,.92);c=mix(p*.72,p*1.08,tA.r);r=.16;float bk=sat1(.18+.9*(tA.a-.5)+.4*(wet-.8));c=mix(c,bl*.9,smoothstep(.4,.8,bk)*.85);tO=mix(tO,max(tO,.72),smoothstep(.45,.8,bk));tO*=(ed*.5+.5)*smoothstep(0.,.006,b+.003*(n1-.5));
    raw(c*tO,r,1.,.35,.72);tLC=tnt(lc,.72);tEv*=.6;tK.r=mix(.8,1.,tA.r)*ai;return;}

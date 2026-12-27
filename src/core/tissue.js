@@ -1957,7 +1957,8 @@ class TisChain {
       const f = k / (n - 1),
         q = o.rest ? o.rest(k, f) : null;
       for (let c = 0; c < 3; c++) {
-        this.ro[k * 3 + c] = q ? q[c] : 0;
+        // what is tied at both ends and stiff stands straight across: when it parts, each half still stands out from its own wall
+        this.ro[k * 3 + c] = q ? q[c] : o.b && o.stiff ? (c < 2 ? o.b[c] - o.a[c] : (o.a[2] || 0) - (o.b[2] || 0)) * f : 0;
         P[k * 3 + c] = (o.b ? lerp(A.x[c], A.x[3 + c], f) : A.x[c]) + (q ? site.S[c] * q[0] + site.T[c] * q[1] + site.N[c] * q[2] : o.b ? 0 : -site.N[c] * 0.001 * k);
         this.q[k * 3 + c] = P[k * 3 + c];
         this.v[k * 3 + c] = o.kick ? o.kick[c] * f * (0.5 + rnd()) : 0;
@@ -2815,7 +2816,8 @@ const Tissue = {
       bc = bl.c2 ? tisMix3(bl.col, bl.c2, 0.5) : bl.col,
       ft = I.fat[3] === undefined ? INSIDE[is].fat[3] : I.fat[3],
       soft = clamp(ft / 0.012, 0.3, 1.5) * (I.sss > 0.3 ? 1 : 0.3), // how soft and how nearly clear its fat is
-      F = tisRed(I.flesh, I.look, 0),
+      dim = I.look === 1 ? 0.74 : 1, // what has lain drowned is darker and bluer in the meat than what still lives
+      F = tisRed(I.flesh, I.look, 0).map((c, i) => c * (i > 1 ? lerp(1, dim, 0.5) : dim)),
       E = tisRed(I.deep, I.look, 0.25),
       O = I.organ || vmul(I.flesh, 0.6),
       // fat: its colour, and how much of it there is; flesh, and how far light goes into it; blood; the depth, and how wide the pale edge of a cut hide is; organs
