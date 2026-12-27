@@ -199,6 +199,30 @@ class HeroBlend {
     this.w = w;
     this.pend = true;
   }
+  // the direction of the blade, said the other way (Heft.turn)
+  turn(s) {
+    const i = GROUPS.sw.o;
+    this.last[i] += PI * s;
+    this.last[i + 1] = PI - this.last[i + 1];
+    this.lv[i + 1] *= -1;
+  }
+  // from where it is the blade can go to where it should be round his side or over the top: the shorter of the two
+  nearer(p) {
+    const { off, vel, last } = this,
+      i = GROUPS.sw.o,
+      y = off[i],
+      t = off[i + 1],
+      y2 = wrapA(last[i] + PI - p[i]),
+      t2 = PI - last[i + 1] - p[i + 1],
+      far = (y, t) => hypot(y * cos(p[i + 1] + t / 2), t);
+    if (far(y2, t2) < far(y, t)) {
+      off[i] = y2;
+      off[i + 1] = t2;
+      vel[i + 1] *= -1;
+      last[i] = p[i] + y2;
+      last[i + 1] = p[i + 1] + t2;
+    }
+  }
   apply(p, dt) {
     const { off, vel, last, lv, skip } = this;
     if (this.fresh) {
@@ -215,6 +239,7 @@ class HeroBlend {
         vel[i] = clamp(lv[i], -14, 14);
       }
       for (const g of ['sw', 'la']) off[GROUPS[g].o] = wrapA(off[GROUPS[g].o]);
+      this.nearer(p);
       const b = GROUPS.body.o;
       if (abs(off[b]) > PI) off[b] = wrapA(off[b]);
     }
@@ -251,12 +276,15 @@ class HeroMotion {
     this.c = new Float32Array(NCH);
     this.tmp = new Float32Array(NCH);
     this.sd = random() * 100;
+    this.heft = new Heft(this);
+    this.hw = {};
     this.past = [];
     this.reset();
   }
   reset() {
     this.blend.fresh = true;
     this.steps.fresh = true;
+    this.heft.reset();
     this.fight = 0;
     this.hurt = 0;
     this.spent = 0;
@@ -276,6 +304,7 @@ class HeroMotion {
     this.fid = null;
     this.waits = [];
     this.idle = 0;
+    this.ease = false; // the fight is over for him, though it was only just now
     this.nudge = [0, 0, 0, 0];
     this.nT = 2;
     this.hark = 0;
@@ -427,7 +456,8 @@ class HeroMotion {
       lz = sy * m.v[0] + cy * m.v[1];
     // out of any move he comes back to his guard; only a breath later does the anchor go up on the shoulder (straight from a blow it went through his neck)
     this.warm = m.clip ? 1.1 : max(0, (this.warm || 0) - dt);
-    const on = m.fight || this.warm > 0;
+    if (m.foes || m.clip) this.ease = false;
+    const on = (m.fight && !this.ease) || this.warm > 0;
     this.fight = damp(this.fight, on ? 1 : 0, on ? (m.clip ? 12 : 7) : 2.6, dt);
     this.hurt = damp(this.hurt, m.hurt || 0, 2.5, dt);
     this.spent = damp(this.spent, m.spent || 0, m.spent ? 5 : 1.6, dt);
@@ -477,6 +507,17 @@ class HeroMotion {
       heroMix(A, A, C, run);
     }
     if (dash > 0) heroMix(A, A, D > 0 ? heroMix(C, HST.dash, HST.dark_r, D) : HST.dash, dash);
+    // so much for the rest of him. The arm with the anchor takes its time (heft.js)
+    const hw = this.hw;
+    hw.walk = walk;
+    hw.run = run;
+    hw.dash = this.dash;
+    hw.U = U;
+    hw.E = E;
+    hw.D = D;
+    hw.low = this.low;
+    hw.lock = m.lock && !m.dash;
+    this.heft.apply(A, m, dt, on, hw, this.fid ? this.fid.w : 0);
     const still = 1 - walk;
     this.drift(A, m, dt, still, F);
     P.set(A);
@@ -692,14 +733,15 @@ class HeroMotion {
   }
   // small things he does when nothing is asked of him
   fidget(P, m, dt, s) {
-    if (m.won && !this.fid && s < 0.3 && !(m.want > 0.1) && !m.busy) m.shed = this.startFidget('i_shed');
+    const free = !this.heft.c; // not while he has the anchor on its way somewhere
+    if (m.won && free && !this.fid && s < 0.3 && !(m.want > 0.1) && !m.busy) m.shed = this.startFidget('i_shed');
     const f = this.fid,
       shed = f && f.n === 'i_shed' && !m.foes;
     // face to face and nobody moving: something small, every few seconds
     const wait = m.fight && m.foes && !shed && s < 0.3 && !(m.want > 0.1) && !m.busy && this.fight > 0.9;
     if (wait && (!f || f.guard)) {
       this.idle += dt;
-      if (!f && this.idle > (this.nextG || 2.5) && this.hurt < 0.3 && this.spent < 0.3) {
+      if (!f && free && this.idle > (this.nextG || 2.5) && this.hurt < 0.3 && this.spent < 0.3) {
         const n = HWAITS.filter(x => !this.waits.includes(x)),
           k = n[(random() * n.length) | 0];
         this.startFidget(k, true);
@@ -714,9 +756,9 @@ class HeroMotion {
     } else {
       this.idle += dt;
       // a great shape goes over: he looks up
-      if (!f && m.above && !this.saw && this.idle > 0.3) this.startFidget('i_sky');
+      if (!f && free && m.above && !this.saw && this.idle > 0.3) this.startFidget('i_sky');
       this.saw = m.above;
-      if (!f && this.idle > (this.next || 7) && this.hurt < 0.3 && this.spent < 0.3) {
+      if (!f && free && this.idle > (this.next || 7) && this.hurt < 0.3 && this.spent < 0.3) {
         const n = HIDLES.filter(x => !this.past.includes(x) && (x !== 'i_line' || typeof Story === 'undefined' || Story.wouldAsk()));
         this.startFidget(n[(random() * n.length) | 0]);
       }
@@ -725,6 +767,7 @@ class HeroMotion {
     const q = this.fid;
     if (!q) return;
     q.t += dt;
+    if (q.n === 'i_shed' && q.t > 1.5) this.ease = true; // with that it is on his shoulder, and there it stays
     const c = q.c;
     if (q.t >= c.dur) {
       this.endFidget();

@@ -579,16 +579,40 @@ void main(){gl_Position=vec4(0.,0.,2.,1.);vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*
  vC=mix(uBnC*mix(vec3(1.),uBnC,.6*u),vec3(dot(uBnC,vec3(.5))),.55*heat*(1.-u))*(1.2+34.*heat)*gone*tw*seen*min(1.,r*r/(d*d)*1.6)*(d/(d+.35*l))*uFront.w*exp(-pow(c.w*uFogD*.45,1.2))*smoothstep(.35,1.4,c.w);
  vec2 o=mv*vQ.y*(d*3.+l*.5)+vec2(mv.y,-mv.x)*vQ.x*d*3.;gl_Position=vec4(q.xy+o*2./uRes,q.z,1.);}`;
 const FS_EMBER = `in vec2 vQ;flat in vec3 vC;out vec4 o;void main(){float r=dot(vQ,vQ);if(r>1.)discard;o=vec4(vC*(exp(-r*9.)+.05*(1.-r)*(1.-r)),0.);}`;
-// ─── the veil: a jellyfish bell worn as a nun's habit
+// ─── the veil: a jellyfish bell worn as a nun's habit. Clear as water where one looks through it and milky where one looks along it. Fourteen canals come down
+// from the crown, and each parts in two three times over before the hem. A light runs down in them, and beside them stand rows of tiny combs that break it into
+// colours. At the hem a ring canal, a lamp under every lappet, and a border that is as much lace as it is skin. Torn, and torn from the inside
 const FS_VEIL =
   GLSL_COMMON +
-  `in vec3 vP;in vec3 vN;in vec2 vU;out vec4 o;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uCol;uniform vec3 uCol2;uniform float uA;uniform float uPul;float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
-void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);if(sz<z)discard;float v=1.-vU.y;vec3 N=normalize(vN);vec3 V=normalize(uEye-vP);float fr=pow(1.-abs(dot(N,V)),1.8);float n=texture(uCau,vec2(vU.x*.9,v*.35)+uT*.008).b,n2=texture(uCau,vec2(vU.x*3.1,v*1.3)).a;
- float tear=v+.16*abs(sin(vU.x*47.))*.5+.22*(n-.5);if(tear>1.02)discard;
- float can=smoothstep(.075,.0,abs(fract(vU.x*14.+.12*sin(v*7.))-.5))*smoothstep(.02,.18,v)*smoothstep(1.,.6,v);float br=smoothstep(.05,.0,abs(fract(vU.x*28.+n2*.7+v*2.2)-.5))*smoothstep(.45,.9,v)*.6;
- float pul=pow(.5+.5*sin(v*9.-uT*3.2),6.);float dots=smoothstep(.17,.06,length(vec2(fract(vU.x*28.)-.5,(fract(v*22.)-.5)*.8)))*smoothstep(.30,.75,v)*step(.35,n2);
- float rim=smoothstep(.90,1.,tear);vec3 L=uCol*(.045+.55*fr+.10*n)+uCol*can*(.35+1.8*pul*uPul)+uCol*br*.35+uCol2*dots*(.5+2.5*pul*uPul)+uCol2*rim*.9;float back=pow(max(dot(-V,uL),0.),3.);L+=uLC*.05*back;
- float a=clamp(.16+.42*fr+.18*n+can*.2+rim*.3,0.,.85);float soft=clamp((sz-z)*6.,0.,1.);o=vec4(L*uA*soft,a*uA*soft);}`;
+  `in vec3 vP;in vec3 vN;in vec2 vU;out vec4 o;uniform sampler2D uZ;uniform samplerCube uEnv;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uCol;uniform vec3 uCol2;uniform float uA;uniform float uPul;float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
+void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);if(sz<z)discard;float v=1.-vU.y,u=vU.x*14.,px=length(vec2(dFdx(u),dFdy(u))),pv=length(vec2(dFdx(v),dFdy(v)));
+ vec4 a=texture(uCau,vec2(vU.x*.9,v*.35)+uT*.006),b=texture(uCau,vec2(vU.x*3.1,v*1.3));float n=a.b,n2=b.a;
+ // the hem: a lappet under every branch, and rents that run up between the canals
+ float w=u+(n-.5)*.22+(b.b-.5)*.10,f=fract(w)-.5,k=floor(w),lap=abs(cos(w*PI*4.)),h=fract(sin(k*17.3)*437.6);
+ float rent=smoothstep(.10,.0,abs(abs(f)-.5)-.02*n2)*step(.62,h)*smoothstep(1.02-.55*h,1.02,v+.05*(n2-.5));
+ float hem=v-.024*lap+.04*(n-.5)+rent*.6;if(hem>.972)discard;
+ // the canals
+ vec3 s=vec3(smoothstep(.34,.52,v),smoothstep(.60,.74,v),smoothstep(.80,.90,v));float c=abs(abs(abs(abs(f)-.25*s.x)-.125*s.y)-.0625*s.z),cw=mix(.030,.011,v),aa=px*.75;
+ float can=smoothstep(cw+aa,cw*.35,c)*cw/max(cw,aa*.6)*smoothstep(.01,.12,v)*step(hem,.925);
+ float ring=smoothstep(.0045+pv,.001,abs(hem-.925))*(1.-rent);
+ float run=pow(.5+.5*sin(v*7.-uT*2.6+h*2.),8.);
+ // combs beside the canals, one row to each side: they flicker in rainbows as the wave goes by
+ float cb=smoothstep(.020+aa,.008,abs(c-cw-.026))*smoothstep(.05,.2,v)*smoothstep(.88,.7,v),rung=mix(.5,.5+.5*sin(v*900.),smoothstep(.0035,.0012,pv));
+ vec3 iris=.5+.5*cos(TAU*(v*2.2-uT*.22+h+vec3(0.,.33,.67)));
+ // fine rings of muscle, and little spots that crowd toward the hem
+ float mus=(.5+.5*sin(v*310.+n*9.))*smoothstep(.010,.004,pv)*smoothstep(.75,.3,v);
+ vec2 g=vec2(vU.x*46.,v*30.),gi=floor(g),gj=vec2(fract(sin(dot(gi,vec2(12.9,78.2)))*43758.5),fract(sin(dot(gi,vec2(39.3,11.1)))*24634.6));
+ float dots=smoothstep(.05+.17*gj.x+px,.02,length((fract(g)-.5-(gj-.5)*.5)*vec2(1.,.85)))*smoothstep(.22,.8,v)*step(.45,gj.y);
+ float lamp=smoothstep(.10,.02,length(vec2(fract(w*4.)-.5,(hem-.905)*16.)));
+ // lace: eyelets between the ring canal and the edge
+ vec2 le=vec2(vU.x*250.,(hem-.927)*118.);le.x+=.5*mod(floor(le.y),2.);float lace=smoothstep(.924,.930,hem)*(1.-rent),eye=smoothstep(.27,.40,length((fract(le)-.5)*vec2(1.,.92)));eye=mix(eye,.62,smoothstep(.2,.6,pv*118.));
+ // a rolled hem with a picot down both sides of the opening before her face
+ float sel=smoothstep(.0125,.0085,min(vU.x,1.-vU.x)+.0024*abs(sin(v*240.)))*smoothstep(.0,.02,v);
+ vec3 N=normalize(vN);N=normalize(N+(vec3(n,n2,a.a)-.5)*.35);vec3 V=normalize(uEye-vP);float q=abs(dot(N,V)),fr=pow(1.-q,2.2);
+ vec3 R=reflect(-V,N),en=textureLod(uEnv,R,2.).rgb;float gl=pow(max(dot(R,uL),0.),42.);
+ float lay=.5+.5*dot(N,uL)*sign(dot(N,V));vec3 L=uCol*(.012+.42*fr+.10*n*n*n+.035*mus)*(.55+.9*lay)+uLC*.030*lay*lay*(.5+n)+uCol*can*(.32+2.1*run*uPul)+(uCol+.25*dot(uCol,vec3(.4)))*iris*cb*rung*(.10+.95*run)+uCol2*dots*(.35+1.4*run*uPul)+uCol2*lamp*(1.1+2.2*run*uPul)+uCol2*ring*.7+uCol2*lace*eye*(.10+.22*n2+.3*fr);
+ L+=en*(.03+.5*fr)+uLC*(.11*gl+.045*pow(max(dot(-V,uL),0.),3.))+sel*(uCol*.22+uLC*.05*lay);
+ float al=clamp(.06+.44*fr+.14*n*n+can*.3+dots*.12+mus*.04+ring*.3+lace*eye*.3+sel*.45,0.,.88)*mix(1.,eye,lace*.85);float soft=clamp((sz-z)*6.,0.,1.);o=vec4(L*uA*soft*mix(1.,eye,lace*.85),al*uA*soft);}`;
 // ─── sky (drawn last at far plane)
 const VS_SKY = `uniform mat4 uIVP;out vec3 vD;void main(){vec2 q=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(q,1.,1.);vec4 a=uIVP*vec4(q,1.,1.);vec4 b=uIVP*vec4(q,-1.,1.);vD=a.xyz/a.w-b.xyz/b.w;}`;
 const FS_SKY =

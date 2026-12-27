@@ -224,6 +224,7 @@ for (const region of ENV.REGION ? [ENV.REGION] : ['shoal', 'parish', 'kelp']) {
     // ───── by itself, among others, and not all the time
     {
       fresh();
+      Math.random.seed(2); // whether they think of it is luck: two to four times in this while, whatever else in the game draws lots
       const B = between('jars', 0, 6, HURL.ways.claw);
       p.reset([B.at[0], World.height(B.at[0], B.at[2]), B.at[2]], B.a + PI);
       const fs = [];

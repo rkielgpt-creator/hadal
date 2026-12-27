@@ -521,7 +521,7 @@ const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whal
 // …and on a phone everything that may come a hundredth of a second late: what one region or another is made of (SOLID in strikes.js), what breaks, drips, burns
 // and is carried, his breath. What answers a thumb is always ready: swings, blows, steps, shouts, the menus
 const ASIDE = new RegExp(
-  '^(?:strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(?!Body|Heavy|Light)|crack(?!Bone|Shell)|break|crust|drops|load|scuff|breath(?!Held|Free)|lamp|sea|near|fish|gust|warm|cold)[A-Z]' +
+  '^(?:strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(?!Body|Heavy|Light)|crack(?!Bone|Shell)|break|crust|drops|load|scuff|breath(?!Held|Free)|lamp|sea|near|fish|gust|warm|cold|wear)[A-Z]' +
     '|^(?:groundBack|bodyBurns|kindle|drink|drinkBlow|burn|wind|emerge|snuff|layRain|sizzle|waterCrown|pickup|stance|draw|tie|untie|trade|rope|save|note|floorCrack|ringBronze|oilCatch)\\d*$',
 );
 // A phone's own speaker plays next to nothing below 400 Hz. These live down there: how strong the overtones are that a phone gives them (Snd.overtones).
