@@ -389,4 +389,5 @@ Regions.add('parish', {
   far: { m: 'par_cathedral', role: 'own', s: 1.35, y: -2 },
   dress: { hang: 1.5, grow: 0.3 },
   snd: { music: 'parish', amb: 'parishAmb' },
+  fish: [{ kind: 'candle', n: 96, schools: 4, cruise: 0.55, bolt: 3.6, room: 1.7, wide: 1.7, flat: 0.5, roam: [0.9, 3.4], ring: [1.2, 2.3], lure: 0.6 }],
 });

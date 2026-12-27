@@ -107,5 +107,6 @@
       airC: { motes: [[0.55, 0.62, 0.22], [0.9, 0.75, 0.3]], spores: [[0.42, 0.46, 0.12], [0.8, 0.6, 0.18]], rain: [[0.2, 0.26, 0.14], [0.2, 0.26, 0.14]] },
     },
     snd: { music: 'kelp', amb: 'kelpAmb' },
+    fish: [{ kind: 'wrack', n: 90, schools: 4, cruise: 0.5, bolt: 3.8, room: 1.9, wide: 2.1, flat: 0.6, roam: [0.9, 4.2], ring: [1.5, 2.9], lure: 0.15 }],
   });
 }

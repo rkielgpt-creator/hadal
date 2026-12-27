@@ -29,6 +29,7 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/whirl.js --seed 112` to whirl the anchor, and `node tools/dry.mjs tests/dares.js --seed 112` to win and lose every dare.
 - Run `node tools/dry.mjs tests/flail.js --seed 112` after changing the chain, a light creature or how bodies fall. It swings and throws every light creature of three regions, onto others, into walls and past the edge. `ONLY=kelp` runs one region.
 - Run `node tools/dry.mjs tests/loads.js --seed 112` after changing what hangs overhead (`src/game/loads.js`), a creature's size or how rooms are laid out. It brings down one of each kind, on small foes, big ones and the hero. `REGION=vents` runs one region.
+- Run `node tools/dry.mjs tests/fish.js --seed 112` after changing what swims in a region (`src/world/fish.js`), the camera or how solids are kept. It walks the road, stands still, raises the lantern and starts a fight in all four regions. See [Fish](FISH.md).
 - Run `node tools/dry.mjs tests/restless.js --seed 112` after changing keepers, the chart or how rooms load. It lays nine restless foes to rest in three regions.
 - Run `node tools/dry.mjs tests/limbs.js --seed 112` after changing a creature, its `parts` or how things are severed. Everything a creature says it can lose must come off.
 - Run `node tools/dry.mjs tests/stance.js --seed 112` after changing a creature, its `stanceMax` or what the hero's strikes weigh. It counts how many heavy and how many light strikes knock each creature off balance.
