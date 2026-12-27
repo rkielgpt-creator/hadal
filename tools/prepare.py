@@ -97,4 +97,14 @@ for pack, q in new['packs'].items():
         for take in [n for n in old if n.rstrip('0123456789') == name]:
             del old[take]
 (build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
+# voices recorded from the script (docs/VOICE.md): they take the place of the ones recovered above
+voice, packs, lines = root / 'assets/voice', {}, {}
+for name, l in json.loads((voice / 'index.json').read_bytes()).items():
+    data, pack = (voice / (name + '.mp3')).read_bytes(), packs.setdefault(l['pack'], bytearray())
+    lines[name] = [l['pack'], len(pack), len(data), l['ms'], l['at'], l['loud'], l['says']]
+    pack += data
+for name, data in packs.items():
+    (build / 'voice/ship' / (name + '.bin')).write_bytes(data)
+index = {'packs': {name: {'size': len(data)} for name, data in packs.items()}, 'lines': lines}
+(build / 'voice/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
 print('Assets ready for', v['version'], v['hash'])

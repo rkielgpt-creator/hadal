@@ -128,7 +128,8 @@ Object.assign(UI, {
     ['Ledger', 'kept your place'],
     ['Slipway', 'got it out of the yard'],
   ],
-  THANKS: [],
+  // whose work is in the game besides ours (docs/VOICE.md)
+  THANKS: ['Isaude’s voice was made with Kokoro-82M by hexgrad.'],
   credits() {
     if (this.rolling) return this.rolling;
     return (this.rolling = new Promise(done => {

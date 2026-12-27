@@ -1,0 +1,9 @@
+# for tools/voice/record.py. docs/VOICE.md says how to install them
+kokoro==0.9.4
+misaki[en]==0.9.4
+num2words==0.5.14
+numpy
+pyworld==0.3.5
+scipy
+torch
+transformers>=5

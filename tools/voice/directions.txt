@@ -1,0 +1,505 @@
+# How each line is said:   line   mood of each side of a silence   words that carry its point (it#2 is the second "it" in the line, -it gives the word up)
+# The moods are in cast.py. A line that is not here gets its mood from `how` in the script, and leans on nothing.
+isa.x.low.1 fright please you
+isa.x.low.2 fright hands drink
+isa.x.low.3 fright,quick Isaude light
+isa.x.low.4 quick away steady
+isa.x.low.5 fright hurt light
+isa.x.low.6 fright,wonder don't drink
+isa.x.drink.1 glad feel tickled
+isa.x.drink.2 wonder,wonder penny#1 penny#2
+isa.x.drink.3 warm better straight
+isa.x.drink.4 glad jellyfish light
+isa.x.empty.1 low no careful
+isa.x.won.1 low,warm hole you didn't
+isa.x.won.2 wonder,dry breath#1 Isaude any
+isa.x.won.3 plain,warm Isaude done#2
+isa.x.won.4 low,warm frightened now
+isa.x.again.1 wonder,warm beacons me every
+isa.x.again.2 warm are light
+isa.x.again.3 plain gone footsteps
+isa.x.again.4 plain just wrong
+isa.x.again.5 low,warm enough glad
+isa.x.name plain,low Isaude's keep own
+isa.x.tug.1 glad,warm two love
+isa.x.tug.2 glad,glad kettle#1 cat#1 two
+isa.x.tug.3 wonder,dry Tuesday over
+isa.x.tug.4 plain,wonder judge gull#2 lawyer
+isa.x.tug.5 warm spoons practising can't
+isa.x.tug.6 dry,dry six rope
+isa.x.tug.7 plain,low one mind others
+isa.x.tug.8 dry,dry forest other
+isa.x.tug.11 glad,glad I#1 never
+isa.x.tug.12 low lonely Abbess sang
+isa.x.tug.13 warm next lean
+isa.x.tug.14 dry,dry never introduced
+isa.x.tug.15 warm,dry cat kettle wrong
+isa.x.tug.16 low,warm voice coat lot
+isa.x.tug.18 glad big nine first
+isa.x.tug.19 plain,warm sleep particular here
+isa.x.hum.1 hum,low why knife
+isa.x.hum.2 hum,warm,low Isaude rope
+isa.x.fork.1 warm me like still
+isa.x.fork.2 plain,dry roads left
+isa.x.fork.3 plain time chosen
+isa.x.chose.1 low,low gone miss
+isa.x.chose.2 wonder hard lantern
+isa.x.lit.1 wonder look underneath
+isa.x.lit.2 plain,warm anything road
+isa.x.lit.3 fright,warm little new
+isa.x.back.1 warm just careful
+isa.x.kindle.1 plain,warm burns stove worth
+isa.x.kindle.2 fright,warm me where
+isa.x.rest.1 dry feet any company
+isa.x.count.66 dry easy on
+isa.x.count.70 plain ten bootlace
+isa.x.count.75 plain,wonder harbours safe one
+isa.x.count.80 plain,dry Kettle's cat
+isa.x.count.85 plain stopped noticed I
+isa.x.count.90 low did ring whose
+isa.x.count.93 plain,warm harbour safe
+isa.x.count.96 low,low,low me loud Isaude
+isa.x.count.98 fright nearly hurry
+isa.x.count.99 low
+isa.enter.ossuary.1 low,low know whale friend
+isa.enter.ossuary.2 low,low lonely stay died
+isa.enter.unsounded wonder,dry inside all mess
+isa.see.deacon low,low heart stopped
+isa.see.unlit quick anybody dark lantern
+isa.see.hollow.x low,low every Kit
+isa.collar.1 wonder,low name again
+isa.collar.2 wonder,wonder Isaude's came#1 me
+isa.collar.3 wonder,dry you#1 next
+isa.book.1 low,wonder sleeve knew#1 talk
+isa.x.notme.1 fright,low middle I#1 did
+isa.x.notme.2 glad,low back all
+isa.x.notme.3 low,low always still
+isa.bight.1 warm flat breath
+isa.bight.2 glad,fright three up you#2 else
+isa.bight.3 glad,glad,fright Kit#1 anywhere you
+isa.bight.4 low,low not sorry name
+isa.rope.60 plain,wonder something say
+isa.rope.50 fright,wonder teaspoon high ground
+isa.rope.40 wonder,fright curtain can't hold feel
+isa.rope.30 plain,fright button towards close
+isa.rope.20 fright,fright don't back
+isa.rope.10 low,low leather me
+isa.cut.1 low,fright other#1 can't I'm
+isa.cut.2 low,low cut#1 Isaude talk cut#3
+isa.cut.3 fright,fright not window chair
+isa.cut.4 low never Kit listened
+isa.cut.5 low over#2 forget was
+isa.cut.6 low,low lying know
+isa.cut.two wonder,low,low two talk still not
+isa.cut.7 wonder,wonder boots always ground
+isa.cut.late wonder,low two again
+isa.cut.62 plain,low never myself
+isa.cor.1 dry,low cheerful changed whistle
+isa.cor.2 low never quiet
+isa.cor.3 plain,low still whistle why
+isa.room.1 warm,wonder room just like
+isa.room.2 plain five extra
+isa.room.3 warm,dry Kettle#1 tail fond
+isa.room.4 warm,glad door always
+isa.end.1 low,low hundred last
+isa.end.2 plain one#1 short
+isa.end.3 low,wonder dark me
+isa.end.4 low,low three hurt anything
+isa.end.5 plain,warm you#1 whatever
+isa.three.1 low,low three up
+isa.three.2 low,warm up daylight
+isa.three.3 wonder,low all bigger
+isa.three.4 low harbour
+isa.two.1 low,warm talk hoping
+isa.two.2 warm out hard
+isa.two.3 low,warm dark anybody
+isa.two.4 warm room window
+isa.two.5 warm,warm outside off right
+isa.two.5b warm stove chair both
+isa.two.6 warm,low Ambrose cough
+isa.two.7 warm,low two yours
+isa.two.8 low raining roof
+isa.two.9 warm,low door sit stove
+isa.two.10 low,low sea home
+isa.two.11 low don't
+isa.two.12 low,low,low still#1 still#2 hardly
+isa.one.1 low,low rope sorry end
+isa.one.2 wonder,wonder untying without
+isa.one.3 wonder,wonder down still
+isa.one.4 wonder,wonder can't count
+isa.one.5 wonder,glad one ever next
+isa.one.6 hum,glad ended myself
+isa.one.102 plain two
+isa.one.107 warm seven good
+isa.one.112 dry,warm twelve shelter
+isa.one.118 plain,glad eighteen nice walk
+isa.one.124 plain,warm loved
+isa.one.131 low,warm stop need there
+isa.laid.osmund warm Osmund politest door
+isa.laid.jory low,low sixteen wasn't anyway
+isa.laid.brannock warm everything church
+isa.laid.aldith dry,dry Aldith poking you
+isa.laid.tobias dry Tobias years long
+isa.laid.nan low,low Nan grandchildren
+isa.laid.ilse warm Ilse other
+isa.laid.edric low,warm Edric anything still
+isa.laid.maud warm,dry Maud rope me
+isa.laid.hester low,wonder can't Hester#1 forget
+isa.laid.wilmot low,warm Wilmot coat crab
+isa.laid.last low,low before stopped shouldn't
+isa.laid.rafe low,low untied asked
+isa.begin.1 ask,warm you#1 Isaude lost
+isa.begin.2 warm still home
+isa.begin.3 plain one bell know
+isa.begin.4 plain can't missing back
+isa.begin.6 warm see hear talk
+isa.begin.5 warm lamps bell
+isa.teach.sea dry sea nineteen yet
+isa.teach.lamp plain beacon light wake
+isa.teach.atk quick anchor three back
+isa.teach.roll quick towards behind
+isa.teach.heavy quick up hard balance
+isa.teach.flare quick hate just aside
+isa.teach.ripo quick balance now
+isa.teach.heal plain drink light heal
+isa.teach.lock plain one behind
+isa.teach.cast plain throw small big
+isa.teach.nacre plain shiny nacre all
+isa.teach.nacre2 plain beacon stronger
+isa.trick.rally quick straight life
+isa.trick.slip quick close last slow
+isa.trick.whirl plain swing every
+isa.trick.swing dry don't others
+isa.trick.dare dry violet dare rules
+isa.trick.load quick heavy anchor under
+isa.trick.bell glad trapped hit every
+isa.trick.marked quick coloured rest book
+isa.trick.restless low behind already chart
+isa.trick.toll quick everything waves stop
+isa.trick.ownlight low own fell
+isa.trick.sinker plain sinker beacon changes
+isa.trick.fish wonder,glad rope fish still
+isa.trick.oil quick oil burn own
+isa.trick.hurl glad break anchor throw
+isa.trick.oiled quick oil lantern fire
+isa.trick.thrown quick throwing air
+isa.trick.oiledHim quick you#1 down roll sea
+isa.trick.mould glad bell close back
+isa.low.1 fright badly away
+isa.low.2 fright away
+isa.low.3 fright hardly clear
+isa.low.4 quick back breath
+isa.low.5 ask,low quiet
+isa.low.6 quick back room
+isa.low.7 quick worse going
+isa.low.8 quick moving again
+isa.drink.1 warm slowly
+isa.drink.2 warm better pulling
+isa.drink.3 wonder taste penny
+isa.drink.4 dry colour
+isa.drink.5 warm fast choke
+isa.empty.1 plain last beacon
+isa.empty.2 low no careful
+isa.won.1 warm,warm split right
+isa.won.2 dry,warm horrible done
+isa.won.3 fright,warm every glad
+isa.won.4 dry,glad knew didn't you
+isa.won.5 warm minute earned
+isa.won.6 dry cold
+isa.won.7 low shaking
+isa.again.1 warm are lost
+isa.again.light warm,plain are behind back
+isa.again.2 warm beacon didn't
+isa.again.3 fright,warm on got
+isa.again.4 dry twice different
+isa.again.5 low slack end please
+isa.again.6 warm weight welcome
+isa.again.7 wonder,wonder I who
+isa.again.8 dry,dry seven counting
+isa.again.9 plain,warm another heavens
+isa.tug.1 warm,warm two talk glad
+isa.talk.rang.1 low two won't holding
+isa.talk.rang.2 low,low rule cut not#1
+isa.talk.rang.3 wonder,warm talk#1 hurt talk#2
+isa.talk.rang.b2 low rope else won't
+isa.talk.rang.b3 low holding twice
+isa.talk.both.1 glad both ring
+isa.talk.both.2 glad,warm already face
+isa.talk.supper.1 glad one home supper
+isa.talk.supper.2 warm,wonder soup#1 do ought
+isa.talk.supper.b2 warm supper finished
+isa.talk.bells.1 plain bell down felt
+isa.talk.bells.2 plain,low all Tamsin holding
+isa.talk.bells.b2 plain bell down
+isa.talk.ondrel.1 warm Ondrel frightened sang
+isa.talk.ondrel.2 wonder,wonder never up remember
+isa.talk.ondrel.b2 warm Ondrel sang
+isa.talk.house.1 warm quiet talk less
+isa.talk.house.2 warm winch-house small
+isa.talk.house.3 warm most hundred end
+isa.talk.house.b2 warm talk like
+isa.talk.house.b3 plain,warm where winch-house
+isa.talk.night.1 warm night here midnight
+isa.talk.night.2 wonder crowd dry
+isa.talk.night.3 wonder sky nineteen why
+isa.talk.night.b2 warm night midnight
+isa.talk.night.b3 plain finish dry
+isa.talk.job.1 low boats never look
+isa.talk.job.2 plain divers rope lost
+isa.talk.job.b2 low never look
+isa.talk.light.1 plain light more
+isa.talk.light.2 dry,warm coat's you#1 proper
+isa.talk.light.b2 wonder light
+isa.talk.divers.1 plain fourteen first
+isa.talk.divers.2 low stopped never
+isa.talk.divers.3 warm you#1 move cried
+isa.talk.divers.b2 plain,plain divers first
+isa.talk.divers.b3 low stopped
+isa.talk.clerk.1 warm three Ambrose cat
+isa.talk.clerk.2 warm everything speaks cough
+isa.talk.clerk.3 dry hisses real confusing
+isa.talk.clerk.b2 warm else cat Ambrose
+isa.talk.clerk.b3 dry Ambrose cat
+isa.talk.breath.1 warm every running stop
+isa.talk.breath.2 wonder,plain breathing always far
+isa.talk.breath.b2 warm meant every
+isa.talk.knife.1 dry knife bread rope
+isa.talk.knife.2 plain else cut rule
+isa.talk.knife.3 low never could
+isa.talk.knife.b2 plain knife rope
+isa.talk.knife.b3 warm frighten
+isa.talk.mother.1 plain mother never miss
+isa.talk.mother.2 dry listen worrying
+isa.talk.mother.b2 plain never miss lot
+isa.talk.chair.1 dry chair killing
+isa.talk.chair.2 plain,wonder all last honestly
+isa.talk.chair.b2 dry still#2 hurt
+isa.talk.whistle.1 warm whistle all
+isa.talk.whistle.2 warm,wonder once forgotten
+isa.talk.whistle.b2 warm whistle
+isa.talk.cat.1 plain last cat
+isa.talk.cat.2 wonder,dry ever something
+isa.talk.cat.b2 plain last
+isa.tug.2 warm raining roof
+isa.tug.8 dry gull judge
+isa.tug.12 warm well often
+isa.tug.15 warm,dry hat one
+isa.tug.17 warm tired anywhere
+isa.tug.19 dry,wonder rattling empty
+isa.tug.3 warm rest kettle
+isa.tug.5 plain,dry tea wrong
+isa.tug.6 warm,wonder kettle cat other
+isa.rest.1 warm rest hold
+isa.rest.2 warm sit listen
+isa.rest.3 plain sand
+isa.pull.1 warm felt here
+isa.pull.2 dry,warm news listening
+isa.pull.3 glad,dry something nice
+isa.pull.4 warm,warm two right
+isa.hum.1 hum,dry years ends
+isa.hum.2 hum,dry stuck
+isa.hum.3 hum
+isa.fork.1 plain shifting choose solid
+isa.fork.2 warm time choose
+isa.fork.3 dry you my
+isa.fork.4 wonder,plain all pulling one
+isa.fork.5 plain carefully others
+isa.fork.6 dry no all
+isa.chose.1 plain hard stay back
+isa.chose.2 plain settled other
+isa.chose.3 plain,wonder other always
+isa.chose.4 low quieter one
+isa.lit.1 plain solid
+isa.lit.2 wonder,wonder felt how up
+isa.lit.3 wonder nice
+isa.lit.4 wonder ever first
+isa.back.1 warm know before
+isa.back.2 warm still
+isa.back.3 low,warm heavy you
+isa.kindle.1 fright,plain,wonder hand odd nowhere
+isa.kindle.2 fright,dry again spark
+isa.kindle.3 warm lose beacon
+isa.kindle.4 wonder,wonder hands isn't
+isa.count.2 plain two depth
+isa.count.4 warm four well
+isa.count.8 plain eight swallow
+isa.count.8b plain eight fifty depth
+isa.count.10 plain ten#2 touch leather
+isa.count.14 low never
+isa.count.17 warm quiet counting
+isa.count.20 warm flannel best
+isa.count.27 low water daylight
+isa.count.30 warm button father's
+isa.count.34 plain,warm still move
+isa.count.37 plain never
+isa.count.40 warm curtain window
+isa.count.44 low up
+isa.count.47 plain humming rope tight
+isa.count.50 dry teaspoon short
+isa.count.55 low back careful
+isa.count.60 plain,wonder marker sixty#2 can't
+isa.stair.1 glad stair right up
+isa.stair.2 plain first know
+isa.stair.3 plain parish left kelp ahead
+isa.stair.signals plain one two three
+isa.stair.none dry,warm no lost forget
+isa.enter.parish.1 low parish fishing
+isa.enter.parish.2 low nobody lived why
+isa.enter.parish.3 plain church saint lamps
+isa.enter.kelp.1 wonder kelp forest up
+isa.enter.kelp.2 plain end sisters lamps
+isa.enter.vents.1 plain hot Foundry
+isa.enter.vents.2 dry Tamsin up break
+isa.enter.vents.3 plain third need back
+isa.lead.parish glad big Bishop hurried
+isa.lead.kelp glad small without enough
+isa.lead.vents glad,low Dumpling foot#1 you#1
+isa.leads.1 warm one stair other
+isa.leads.2 glad both ring home
+isa.leads.3 plain three bottom
+isa.home.1 glad,glad bell hear three up
+isa.home.2 wonder,low,low twice you me
+isa.home.3 low else
+isa.home.4 low,low two talk
+isa.see.gleaner quick Gleaner net drop
+isa.see.mourner quick Mourner stilts legs
+isa.see.widow quick Widow faces back
+isa.see.hound quick Hounds dogs roll
+isa.see.fencer low invisible flash strikes
+isa.see.penitent low hard kneels then
+isa.see.flenser quick Flenser long close
+isa.see.hollow fright,fright another you
+isa.kill.hollow low,low divers name family
+isa.ebb.before low Ebb's wooden missing
+isa.ebb.weight plain floats sink back
+isa.ebb.start quick want chains break
+isa.ebb.chains quick anchor chains
+isa.ebb.phase quick lantern himself never
+isa.ebb.end warm,warm will promise rest
+isa.sis.before plain sisters two one
+isa.sis.weight plain lamp weight want
+isa.sis.start quick lamp other
+isa.sis.flare quick across roll
+isa.sis.phase low sister harder
+isa.sis.end low,low forty together glad
+isa.tam.before plain Tamsin's sea own
+isa.tam.weight plain third back blame
+isa.tam.start low right down else
+isa.tam.end low,fright down who's
+isa.mar.before low,low Marrow heart gentle
+isa.mar.phase low dead louder
+isa.mar.end low,low I#1 never
+isa.n.novices plain,low lot sleep not
+isa.n.hounds low sorry good nobody
+isa.n.mourners plain,plain bury who's
+isa.n.rolls dry much half
+isa.n.noparry plain never just aside
+isa.n.reader warm everything me love
+isa.n.fuss glad,glad Ondrel once cat
+isa.n.twenty plain,warm lost back#1 coming
+isa.n.rattle warm stopped weights
+isa.n.lower low two sure lower
+isa.n.hours warm,wonder hours handle always
+isa.n.walk warm anywhere lead
+isa.n.name wonder,low many me
+isa.n.steer warm ferry all straight
+isa.n.wick wonder,plain was here
+isa.n.lamps dry,warm every mind where
+isa.passed plain past back there
+isa.back.a warm back whole
+isa.back.b glad are threads
+isa.back.c dry back tired
+isa.x.back.a glad,warm back just
+isa.x.back.b dry,dry stone trip back
+isa.kind.vista wonder,dry high long dizzy
+isa.x.kind.vista wonder,wonder me big
+isa.kind.refuge warm somebody hello
+isa.kind.treasure dry this look
+isa.kind.quiet low quiet breath
+isa.grow.breath warm sturdier stand
+isa.grow.line warm longer
+isa.grow.weight warm stronger harder
+isa.grow.wick fright,wonder,wonder felt possible
+isa.tie.shoe wonder,low child's heavy
+isa.tie.spoon plain,warm teaspoon home
+isa.tie.letter dry,wonder don't private to
+isa.tie.catbell plain,dry Kettle's cat straight
+isa.tie.feather glad feather hardly
+isa.kill.gleaner low hurt drowning out
+isa.kill.mourner low,low somebody right
+isa.kill.widow low sorry lost home
+isa.kill.hound low ropes all
+isa.kill.fencer glad,warm got never coming
+isa.kill.penitent low,low person enough
+isa.kill.flenser low lamps stop
+isa.kill.deacon low,low years told
+isa.kill.unlit low,wonder you nearly
+isa.read.rule warm signals first
+isa.read.notches warm,wonder notches fifteen fourteen
+isa.read.pegs plain pegs mine short
+isa.read.whistle glad,plain whistle Corrow bell
+isa.read.girl low,low girl wind glad
+isa.read.washing dry heavy washing
+isa.read.needle plain,low seventy-two nobody broken
+isa.read.kettle glad,wonder kettle tea
+isa.x.read.kettle wonder,wonder kettle tail still
+isa.x.read.sign warm first right
+isa.x.read.harbour wonder harbour good
+isa.x.read.whaler low,wonder I heard
+isa.x.read.notches wonder,low herself shaking
+isa.r.nave low nineteen nobody church
+isa.r.keelyard low,warm boatyard half ever
+isa.r.square plain square floats bells
+isa.r.nets low nets careful behind
+isa.r.oars low,wonder never oar root
+isa.r.supper low,low nine never every
+isa.r.loose dry up tied balloons
+isa.r.ropewalk plain,quick I#1 rope#2
+isa.r.coats low coats never cold
+isa.r.slip quick top quickly below
+isa.r.chandler low shop drowned promised
+isa.r.lodge low Mourners every
+isa.r.wayup low bury kelp up
+isa.r.sleepers low,low whole empty alive
+isa.r.window warm gap towers sisters
+isa.r.heldstone plain underneath one quick
+isa.r.boats warm boats shelter light
+isa.r.kept low,low lamp never
+isa.r.rackyard low see listen
+isa.r.shelf plain drop round
+isa.r.curtains low curtains hide blade
+isa.r.ropes low wall lamp gap
+isa.r.barren plain,wonder,dry all every why
+isa.r.stones wonder boulders over anchor
+isa.r.falselight quick,low isn't Mourner's up
+isa.r.moulds plain moulds metal bell
+isa.r.tip plain slag edge
+isa.r.runners quick metal gaps don't
+isa.r.chimneys low hot anything
+isa.r.hook plain,low crane under you
+isa.r.weighbridge plain scales you
+isa.r.names plain tunes little
+isa.r.garden wonder warm worms tall
+isa.r.northface wonder all hundreds own
+isa.r.ledge warm tea whole
+isa.r.answer low,wonder new humming
+isa.r.scrap low out gates spoons
+isa.shoal.saints plain saints families lost
+isa.shoal.sing low singing Chorister light
+isa.shoal.choir quick Choristers light front
+isa.shoal.parts quick one front
+isa.shoal.bell low huge hermit's past
+isa.shoal.gate dry water door open
+isa.shoal.lev fright,fright enormous whole whale
+isa.shoal.stopped low,low stopped asleep
+isa.hermit.start quick hermit roll before
+isa.hermit.who quick hermit roll before
+isa.hermit.end glad,warm did pounding
+isa.hermit.after wonder,low feel down hold
+isa.ondrel.before warm nurse asleep suffer
+isa.ondrel.light plain light lantern past
+isa.ondrel.start quick lantern out
+isa.ondrel.phase low voice you
+isa.ondrel.end low,low every quietly
+isa.wick.1 wonder,wonder,low coughing Ambrose can't
+isa.wick.2 warm,warm nice cough his

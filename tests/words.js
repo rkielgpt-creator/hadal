@@ -27,16 +27,22 @@ for (const id of Story.ids) plain(Story.L[id].text, id);
 
 // ── recordings: one is played as long as the script says the same, and a rewritten line loses its old voice
 {
-  const lines = async () => {
-    Voice.opening = null;
-    await Voice.open();
-    return Voice.ix.lines;
-  };
-  const kept = await lines();
-  for (const id in Voice.WORDS) check(!!kept[id] === (Voice.text(id) === Voice.WORDS[id]), 'Voice and words disagree at ' + id);
+  const all = JSON.parse(new TextDecoder().decode(await Voice.bytes('index.json'))),
+    lines = async () => {
+      Voice.opening = null;
+      await Voice.open();
+      return Voice.ix.lines;
+    },
+    kept = await lines(),
+    mute = Story.ids.filter(id => Story.L[id].who === 'isaude' && !kept[id]);
+  if (mute.length) console.log('without a voice until tools/voice/record.py has run again:', mute.join(' '));
+  for (const [id, [pack, from, bytes, ms, at]] of Object.entries(kept)) {
+    const sides = Story.L[id].raw.split(/\[[\d.]+\]/).length;
+    check(all.packs[pack] && from + bytes <= all.packs[pack].size, id + ' is not in its pack');
+    check(at.length === sides * 2 && at.every((t, i) => t >= (at[i - 1] || 0)) && at[at.length - 1] <= ms, id + ' does not say when each side of it is spoken');
+  }
   const id = 'isa.begin.1', l = Story.L[id], was = l.raw;
-  l.raw = Voice.WORDS[id];
-  check((await lines())[id], 'A recording of these very words was thrown away');
+  check(kept[id], 'The first line has no voice');
   l.raw = 'Something else.';
   check(!(await lines())[id], 'A rewritten line kept its old voice');
   l.raw = was;
