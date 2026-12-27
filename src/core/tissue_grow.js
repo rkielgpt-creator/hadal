@@ -533,7 +533,7 @@ Object.assign(Tissue, {
       th0 = clamp(In.ft * 0.42 + 0.0052, 0.005, 0.011) * (1 - 0.3 * burnt),
       soft = In.soft,
       kf = lerp(0.2, 0.09, min(1, soft)) * (1 + 3 * burnt),
-      base = { th0, th1: th0 * 0.5, is: 1, flesh: true, top: null, soft, coarse: !q, grav: 1, damp: lerp(3, 2, min(1, soft)), k0: kf, k1: kf * 0.35, rag: 0.07, ragS: 0.03, taper: 0.35 },
+      base = { th0, th1: th0 * 0.5, is: 1, flesh: true, top: null, soft, coarse: !q, grav: 1, damp: lerp(4.5, 3.5, min(1, soft)), k0: kf, k1: kf * 0.35, rag: 0.07, ragS: 0.03, taper: 0.35 },
       nuB = q ? 7 : 5,
       nvB = q ? 6 : 5,
       // a tongue of hide rooted on the lip about uc: as wide as wd metres at its root, len long. lop: how far its tip lies to one side
@@ -688,7 +688,7 @@ Object.assign(Tissue, {
         wd = clamp(nb * 0.0095 * k, 0.014, 0.045),
         us = min(wd / (2 * L), 0.4),
         up = side !== g.dn,
-        o = { nu: q ? 7 : 5, nv: q ? 6 : 5, sub: q > 1 ? 3 : 2, coarse: !q, is: 4, hole: true, flesh: true, top: () => meat, under: meat, p1: 0.006, p2: 1.5, th0: 0.0075 * k, th1: 0.0036 * k, open: up ? rr(0, 0.35) : rr(1.1, 1.5), curl: up ? rr(-0.1, 0.05) : lerp(0.62, 0.25, g.steep) * rr(0.8, 1.25), k0: up ? 0.12 : 0.24, k1: 0.05, damp: 4, drag: 0.8, ragS: 0.05, soft: 0.3, hx: [], hy: [], dx: [], dy: [], len: [], shut: [], skew: [], dep: [] },
+        o = { nu: q ? 7 : 5, nv: q ? 6 : 5, sub: q > 1 ? 3 : 2, coarse: !q, is: 4, hole: true, flesh: true, top: () => meat, under: meat, p1: 0.006, p2: 1.5, th0: 0.0075 * k, th1: 0.0036 * k, open: up ? rr(0, 0.35) : rr(1.1, 1.5), curl: up ? rr(-0.1, 0.05) : lerp(0.62, 0.25, g.steep) * rr(0.8, 1.25), k0: up ? 0.12 : 0.24, k1: 0.05, damp: 7, drag: 0.8, ragS: 0.05, soft: 0.3, hx: [], hy: [], dx: [], dy: [], len: [], shut: [], skew: [], dep: [] },
         cut = Array.from({ length: nb }, () => rr(0.1, 0.5));
       cut[(rnd() * nb) | 0] = 0;
       // each end is blunt and round, and runs over into its neighbour's

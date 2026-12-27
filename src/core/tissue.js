@@ -985,9 +985,11 @@ class TisSite {
           hw = max(1e-4, this.half(u) * (1 - this.shut)),
           e = (x - this.mid(u)) / hw;
         if (u > -1 && u < 1 && e > -1 && e < 1) {
-          const d = this.deep(u) * 0.9;
-          hs -= d * (1 - e * e) + (hole === 2 ? m * 0.4 : m);
-          this.gx += (d * 2 * e) / hw;
+          const d = this.deep(u) * 0.9,
+            b = hole === 2 ? m * 0.4 : m,
+            c = (1 - abs(e)) * 3; // by and by from the lip in: at a step there a knot would be thrown to and fro for ever
+          hs -= d * (1 - e * e) + b * min(1, c);
+          this.gx += (d * 2 * e + (c < 1 ? b * 3 * sign(e) : 0)) / hw;
         }
       }
       if (hh < hs && hh > hs - 0.09) {
@@ -1178,6 +1180,7 @@ class TisSheet {
     this.damp = o.damp === undefined ? 2.2 : o.damp;
     this.drag = o.drag === undefined ? 0.55 : o.drag;
     this.go = 1;
+    this.idle = 0;
     this.soft = o.soft || 0;
     this.jig = 0;
     this.seed = rnd();
@@ -1251,7 +1254,7 @@ class TisSheet {
         this.lv[n] = j ? max(0.0015, D(n, n - nu)) : 0;
         this.la[n] = i < nu - 1 && j < nv - 1 ? D(n, n + nu + 1) : 0;
         this.lb[n] = i < nu - 1 && j < nv - 1 ? D(n + 1, n + nu) : 0;
-        this.te[n] = j > 1 ? this.te[n - nu] + this.lv[n] * 1.04 : 0;
+        this.te[n] = j > 1 ? this.te[n - nu] + this.lv[n] * 1.12 : 0;
         const a = j === 2 ? o.open * (o.openAt ? o.openAt(i / (nu - 1)) : 1) : j > 2 ? o.curl * (0.6 + 0.8 * rnd()) : 0;
         this.ca[n] = Math.cos(a);
         this.sa[n] = Math.sin(a);
@@ -1490,6 +1493,7 @@ class TisSheet {
         jz = A.x[nu * 3 + 2] - X[nu * 3 + 2],
         j2 = jx * jx + jy * jy + jz * jz;
       this.go = ride ? 1 : tisGo(this.drag, j2, 0.02);
+      this.idle = j2 > 6e-6 ? 0 : this.idle + 1;
       if (j2 > 0.09) {
         for (let n = 0; n < N; n++) {
           P[n * 3] += jx;
@@ -1535,7 +1539,7 @@ class TisSheet {
       C = tisTouch.fill(0),
       N = nu * nv,
       g = 9.8 * this.grav * h,
-      dm = Math.exp(-this.damp * h),
+      dm = Math.exp(-(this.damp + tisCalm(this.idle)) * h),
       n2 = nu * 2;
     for (let o = n2 * 3; o < N * 3; o += 3) {
       Q[o] = P[o];
@@ -1610,12 +1614,15 @@ class TisSheet {
             }
           }
         }
-      for (let n = n2; n < N; n++) if (s.keep(P, n * 3, this.th[n] * 0.5 + 0.0008, this.hole) > 0) C[n] = 1;
+      // nor is any of it farther from its root than it can be; and what the body under it says comes last, or the two would quarrel for ever
+      for (let n = n2; n < N; n++) {
+        tisTaut(P, n * 3, (nu + (n % nu)) * 3, this.te[n]);
+        if (s.keep(P, n * 3, this.th[n] * 0.5 + 0.0008, this.hole) > 0) C[n] = 1;
+      }
     }
     const ih = 1 / h;
     for (let n = n2; n < N; n++) {
       const o = n * 3;
-      tisTaut(P, o, (nu + (n % nu)) * 3, this.te[n]);
       // what lies against the body does not bounce off it: wet things cling
       const k = C[n] ? 0.2 * ih : ih;
       V[o] = clamp((P[o] - Q[o]) * k, -7, 7);
@@ -1682,6 +1689,8 @@ function tisLink(P, a, b, l, wa, k) {
 // how much of the way a hanging thing goes at once with the skin that holds it: dr of it, but in one frame no more than l is left behind, or a limb that is
 // flung would draw it out into a thread. d2: the square of how far the skin went
 const tisGo = (dr, d2, l) => (d2 > 1e-8 ? max(dr, 1 - l / Math.sqrt(d2)) : dr);
+// when the skin that holds it has hardly moved for a second (n frames), what hangs has done its swinging: it is let settle, and no shine on it trembles
+const tisCalm = n => (n > 45 ? 18 * smooth(45, 120, n) : 0);
 // knot a comes no farther than l from b, which does not give
 function tisTaut(P, a, b, l) {
   const dx = P[a] - P[b],
@@ -2008,6 +2017,7 @@ class TisChain {
     this.damp = o.damp === undefined ? 2.5 : o.damp;
     this.drag = o.drag === undefined ? 0.5 : o.drag;
     this.go = 1;
+    this.idle = 0;
     this.st = o.st === undefined ? 1 : o.st;
     this.brk = o.brk || 0;
     this.weak = o.weak === undefined ? (n / 2) | 0 : o.weak;
@@ -2166,6 +2176,7 @@ class TisChain {
         jy = A.x[1] - X[1],
         jz = A.x[2] - X[2];
       this.go = ride ? 1 : tisGo(this.drag, jx * jx + jy * jy + jz * jz, this.two ? 0.005 : 0.012);
+      this.idle = jx * jx + jy * jy + jz * jz > 6e-6 ? 0 : this.idle + 1;
       if (jx * jx + jy * jy + jz * jz > 0.09) {
         for (let i = 0; i < m; i++) {
           P[i * 3] += jx;
@@ -2210,7 +2221,7 @@ class TisChain {
     const { p: P, q: Q, v: V, n, site: s, l: L } = this,
       C = tisTouch.fill(0),
       g = 9.8 * this.grav * h,
-      dm = Math.exp(-this.damp * h),
+      dm = Math.exp(-(this.damp + tisCalm(this.idle)) * h),
       S = s.S,
       T = s.T,
       Nn = s.N,
