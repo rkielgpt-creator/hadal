@@ -77,6 +77,12 @@ Skirts, coat tails, hair, a plait, a bunch of keys: `Hangings` (`src/foes/kit_ha
 - When she falls, turn `loose` up to 1. Nothing is remembered then and it lies as it fell.
 - What was under the cloth must be there when it flies open. Model the seat and the breeches.
 
+A cape is a `HeroCloth` (`src/actors/cape.js`), threads and no bones. `gathered` cuts it wider than the shoulders and lays what is too much in folds, and the cloth remembers them: thrown about it opens, crumpled by a fall it is back in its folds within a second. `pleats` gives every wearer folds of their own. Twelve threads or more across, or there is no room for them.
+
+- Whatever hangs or is carried under it belongs in `colliders`, as thick as half the way from one thread to the next. A thin rope finds its way between two threads.
+- `stiffY` over about 0.05 makes cloth stand like a board when its wearer lies on his back.
+- `Tail` has `stir`, how much the water moves it. For a rope of five joints 0.004 is a breath; 0.02 sends it round like a lasso.
+
 ## A shaft that runs through the hand
 
 Give the shaft a bone of its own, a child of the hand, at the grip. Each frame set `rig.long` and `rig.butt` to what sticks out in front and behind, and put the bone at the grip, `slide` metres along (`held()` and the fact `feed` in `sisters.js`). A pole then stands on the ground at the height where the hand is, a hand slides down it as strength goes, and the last reach of a thrust is the pole alone. `rig.prop = 1` keeps the end that points down on the floor. `rig.butt` is 0.35 unless you say otherwise, and a longer pole goes into the ground.
