@@ -11,6 +11,9 @@ await G.travel('kelp', { seed: 112, quiet: true });
 await App.follow;
 step(16);
 for (const s of G.spots.slice()) G.removeFoe(s);
+// open, level ground. Between walls they can be kept from getting the hero between them, and then the line is not drawn
+World.height = () => 0;
+World.collide = (x, z) => [x, z];
 const p = G.player,
   at = p.pos.slice(),
   hits = [];
