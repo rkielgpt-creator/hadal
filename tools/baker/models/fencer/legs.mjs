@@ -77,8 +77,8 @@ function leg(s) {
     // a stocking that has come down lies in folds that run into one another
     const a = atan2(x + 0.133, z + 0.02), p = y * 66 + 1.1 * sin(a + 0.7) + 0.8 * sin(2 * a - y * 26) + 2.6 * noise(x * 12, y * 10, z * 12, 4), q = y * 104 - 1.5 * sin(a - 1) + 2.8 * noise(x * 15, y * 13, z * 15, 9);
     return 0.0074 * (abs(sin(p)) ** 0.8 - 0.55) * (0.55 + 0.6 * noise(x * 9 + 3, y * 9, z * 9, 6)) + 0.0032 * (abs(sin(q)) - 0.6);
-  }, crease = (x, y, z) => 0.0044 * sin(y * 74 + 34 * abs(x) + 4 * noise(x * 9, y * 7, z * 9, 3)) * smooth(0.82, 0.98, y) + 0.004 * sin(y * 105 + 4 * noise(x * 16, y * 8, z * 16, 3)) * smooth(0.76, 0.6, y) + 0.005 * noise(x * 11, y * 7, z * 11, 6);
-  const thigh = limb([s * 0.077, 1.05, -0.004], [s * 0.125, 0.555, 0.03], [[0, 0.076, 0.09], [0.4, 0.075, 0.085], [0.8, 0.062, 0.069], [0.95, 0.056, 0.062], [1, 0.049, 0.054]], { k: 0.03, paint: VELVET, bone: [[b, 0], [b, 0.8], [b + 1, 1.12]], bump: crease, amp: 0.012 });
+  }, crease = (x, y, z) => 0.0036 * sin(y * 74 + 34 * abs(x) + 4 * noise(x * 9, y * 7, z * 9, 3)) * smooth(0.82, 0.92, y) * smooth(1.04, 0.97, y) + 0.004 * sin(y * 105 + 4 * noise(x * 16, y * 8, z * 16, 3)) * smooth(0.76, 0.6, y) + 0.005 * noise(x * 11, y * 7, z * 11, 6);
+  const thigh = limb([s * 0.077, 1.05, -0.004], [s * 0.125, 0.555, 0.03], [[0, 0.069, 0.08], [0.2, 0.074, 0.085], [0.4, 0.075, 0.085], [0.8, 0.062, 0.069], [0.95, 0.056, 0.062], [1, 0.049, 0.054]], { k: 0.03, paint: VELVET, bone: [[1, -0.02], [b, 0.15], [b, 0.8], [b + 1, 1.12]], bump: crease, amp: 0.012 });
   const band = limb([s * 0.126, 0.548, 0.028], [s * 0.127, 0.514, 0.024], [[0, 0.054, 0.059], [1, 0.053, 0.057]], { k: 0.003, paint: mix(PLUM, { c: [0.12, 0.034, 0.06] }), bone: b + 1 }), beside = (S, y, z, sink) => onto(S, [s * 0.126, y, z], [s, 0, 0], sink);
   return [
     thigh,
@@ -103,7 +103,7 @@ export default () => {
     limb([0, 1.075, 0], [0, 1.0, -0.004], [[0, 0.108, 0.086], [0.5, 0.116, 0.094], [1, 0.112, 0.094]], { paint: VELVET, bone: 1, k: 0.02, bump: (x, y, z) => 0.0035 * noise(x * 14, y * 11, z * 14, 6), amp: 0.004 }),
     leg(1), leg(-1),
   ];
-  return mark(near(make(new Group(list, { k: 0.006 }), { h: 0.005, tris: 3800, edge: 0.034, hue: 0, tris2: 0, name: 'the legs', touch: count(S) })), S);
+  return mark(near(make(new Group(list, { k: 0.006 }), { h: 0.005, tris: 3300, edge: 0.034, hue: 0, tris2: 0, name: 'the legs', touch: count(S) })), S);
 };
 export const fine = (p, n) => (p[1] > 0.95 ? 0.6 : p[1] < 0.35 ? 1.1 : 0.85);
 export const mm = 2.6;

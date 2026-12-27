@@ -6,7 +6,7 @@ import { TAU, ball, bar, barnacles, box, clamp, cut, fbm, hung, lathe, lerp, lim
 const { sin, cos, abs, max, min, atan2, hypot, floor, PI } = Math;
 
 // how far round from the front the coat's edge stands, and where a point lies on him: how far round, how far from that edge in metres
-const edge = y => lerp(lerp(0.66, 0.56, smooth(1.4, 1.24, y)), 1.06, smooth(1.2, 1.0, y)) + 0.12 * smooth(1.42, 1.58, y), wide = y => lerp(0.1, 0.42, smooth(1.26, 1.5, y));
+const edge = y => lerp(lerp(0.66, 0.56, smooth(1.4, 1.24, y)), 1.16, smooth(1.21, 1.02, y)) + 0.12 * smooth(1.42, 1.58, y), wide = y => lerp(0.1, 0.42, smooth(1.26, 1.5, y));
 const round = (x, y, z) => {
   const [rx, , cz] = waist(y), a = atan2(x, (z - cz) * 1.22);
   return [a, (abs(a) - edge(y)) * rx * 0.85, rx];
@@ -209,7 +209,11 @@ function body() {
       return ball(V.mad(V.mad(CUFF, OUT, 0.052), n, 0.064), [0.0098, 0.0056, 0.0098], { to: n, k: 0.0015, paint: GOLD, bone: 8 });
     }),
     // the cravat, and the pearl that holds its lace
-    limb([0, 1.655, -0.02], [0, 1.8, -0.022], [[0, 0.06, 0.062], [0.45, 0.068, 0.07], [0.8, 0.062, 0.066], [1, 0.054, 0.058]], { paint: LINEN, k: 0.005, bone: [[3, 0], [4, 0.6]], bump: (x, y, z) => 0.0042 * sin(y * 190 + 2.4 * sin(atan2(x, z) * 2) + 1.5 * noise(x * 20, y * 20, z * 20)), amp: 0.006 }),
+    limb([0, 1.655, -0.02], [0, 1.8, -0.022], [[0, 0.06, 0.062], [0.45, 0.068, 0.07], [0.8, 0.062, 0.066], [1, 0.054, 0.058]], { paint: LINEN, k: 0.005, bone: [[3, 0], [4, 0.6]], bump: (x, y, z) => {
+      // linen wound twice round, and pulled tight
+      const a = atan2(x, z + 0.02), p = y * 92 + 1.5 * sin(a + 0.6) + 0.7 * sin(2 * a + 1) + 2.2 * noise(x * 13, y * 10, z * 13, 2);
+      return 0.0046 * (abs(sin(p)) ** 0.55 - 0.75) + 0.0016 * sin(p * 3.1 + 2 * noise(x * 22, y * 22, z * 22, 7));
+    }, amp: 0.006 }),
     ball([0, 1.706, 0.077], [0.0115, 0.0135, 0.009], { paint: PEARL, k: 0.002, bone: 3 }), ring([0, 1.706, 0.077], 0.0135, 0.0024, { to: [0, 0, 1], paint: GOLD, k: 0.001, bone: 3 }),
     // an order of chivalry, and it is a starfish
     box(on(0.62, 1.5, 0.033), [0.013, 0.021, 0.004], 0.002, { to: [0, 1, 0], side: [cos(0.62), 0, -sin(0.62)], paint: { c: [0.16, 0.3, 0.4], rough: 0.5, lay: LAY.cloth, scl: 12, look: (t, x, y, z) => {
@@ -236,7 +240,7 @@ function body() {
       return [on(a, y, 0.019), V.norm([sin(a), 0.3, cos(a)]), 3];
     }, { r: 0.012, seed: 4 }),
   ];
-  return near(make(new Group(list, { k: 0.005 }), { h: 0.0052, tris: 5300, edge: 0.034, hue: 0, tris2: 0, name: 'the coat' }));
+  return near(make(new Group(list, { k: 0.005 }), { h: 0.0052, tris: 4900, edge: 0.036, hue: 0, tris2: 0, name: 'the coat' }));
 }
 
 // ───── thin things: lace, fringe, tails
@@ -252,14 +256,15 @@ function trimmings() {
     const s = (part(x / 0.021) - 0.5) * 0.021, r = hypot(s, d - 0.0115), shell = max(smooth(0.0022, 0.001, abs(r - 0.0083)), smooth(0.0028, 0.0014, r)), rib = smooth(0.0022, 0.001, abs(d - 0.0245)), hole = smooth(0.0036, 0.0022, hypot((part(x / 0.0105) - 0.5) * 0.0105, d - 0.031));
     return d < 0.022 ? max(shell, 0.12) : d < 0.027 ? max(rib, 0.4) : 1 - 0.8 * hole;
   };
-  [[1.532, 0.07, 0.125, 0.112, 6], [1.594, 0.068, 0.118, 0.108, 4], [1.65, 0.06, 0.103, 0.104, 2], [1.702, 0.047, 0.078, 0.096, 0]].forEach(([y0, w, z0, l, k]) => {
-    const f = (u, v) => {
-      const h = lerp(w * 0.4, w, smooth(0, 0.85, v)), x = (1 - 2 * u) * h, q = x * 165 + k * 1.3, r = 0.0105 * smooth(0.05, 0.75, v) * sin(q);
-      return [x + 0.004 * v * cos(q), y0 - l * v * (0.93 + 0.1 * cos(q + 0.5)), z0 - 0.004 + 0.024 * smooth(0, 1, v) + r - x * x * 3.4];
+  // gathered at the top, and only the edge of it ruffles
+  [[1.536, 0.074, 0.121, 0.104, 6], [1.592, 0.07, 0.117, 0.098, 4], [1.645, 0.061, 0.105, 0.092, 2], [1.696, 0.047, 0.083, 0.084, 0]].forEach(([y0, w, z0, l, k]) => {
+    const ruff = (x, v) => sin(x * 268 + k * 1.9 + 0.9 * sin(x * 61 + k)) * smooth(0.12, 1, v), f = (u, v) => {
+      const h = lerp(w * 0.42, w, smooth(0, 0.7, v)), x = (1 - 2 * u) * h, r = ruff(x, v);
+      return [x + 0.0025 * v * sin(x * 268 + k * 1.9 + 1.4), y0 - l * v * (1 - 0.2 * (x / w) ** 2) - 0.0045 * v * r, z0 - 0.006 + 0.026 * smooth(0, 0.8, v) + 0.0068 * r - x * x * 3.6];
     };
-    out.push(thinner(20, 4, f, (u, v, side) => {
-      const p = f(u, v), h = lerp(w * 0.4, w, smooth(0, 0.85, v)), deep = 0.5 + 0.5 * sin((1 - 2 * u) * h * 165 + k * 1.3), t = work((1 - 2 * u) * h, (1 - v) * l), c = linen(p, (side ? 0.75 : 1.08) * lerp(0.62, 1, deep));
-      return { c: c.map((q, i) => q * lerp([0.4, 0.33, 0.27][i], 1, t)), rough: 0.8, soft: 0.6, h: 0.0011 * t, ao: (side ? 0.5 : 1) * lerp(0.62, 1, deep) * lerp(0.6, 1, smooth(0, 0.4, v)), lay: LAY.cloth, scl: 20, bones: [[3, 1]] };
+    out.push(thinner(22, 3, f, (u, v, side) => {
+      const p = f(u, v), h = lerp(w * 0.42, w, smooth(0, 0.7, v)), x = (1 - 2 * u) * h, deep = 0.5 + 0.5 * ruff(x, v), t = work(x, (1 - v) * l), pleat = 0.5 + 0.5 * sin(x * 760 * lerp(1, 0.55, v) + k), c = linen(p, (side ? 0.8 : 1.22) * lerp(0.86, 1, deep) * lerp(1, 0.84 + 0.2 * pleat, smooth(0.75, 0.2, v)));
+      return { c: c.map((q, i) => q * lerp([0.44, 0.37, 0.31][i], 1, t)), rough: 0.8, soft: 0.6, h: 0.0011 * t + 0.0012 * pleat * smooth(0.8, 0.2, v), ao: (side ? 0.5 : 1) * lerp(0.8, 1, deep) * lerp(0.62, 1, smooth(0, 0.45, v)), lay: LAY.cloth, scl: 20, bones: [[3, 1]] };
     }, 0.0025));
   });
   // bullion on the epaulette: every cord twisted
@@ -276,7 +281,7 @@ function trimmings() {
     const a = -u * TAU, r = lerp(0.037, 0.066, v ** 1.4) + 0.0075 * v * sin(a * 9), d = -0.026 + 0.06 * v + 0.004 * v * cos(a * 9);
     return [0, 1, 2].map(i => [0.612, 1.139, 0.004][i] + X[i] * sin(a) * r + Y[i] * d + Z[i] * cos(a) * r);
   };
-  out.push(thinner(30, 3, cuff, (u, v, side) => {
+  out.push(thinner(27, 3, cuff, (u, v, side) => {
     const t = work(u * 0.378, (1 - v) * 0.06), k = 0.6 + 0.4 * sin(-u * TAU * 9) * v;
     return { c: linen(cuff(u, v), (side ? 0.75 : 1.08) * lerp(0.75, 1, k)).map((q, i) => q * lerp([0.4, 0.33, 0.27][i], 1, t)), rough: 0.8, soft: 0.6, h: 0.001 * t, ao: (side ? 0.45 : 1) * k, lay: LAY.cloth, scl: 20, bones: [[8, 1]] };
   }, 0.0025));
@@ -297,8 +302,8 @@ function trimmings() {
 // what is left of the tails of the coat
 const TAIL = [[0.75, 14, 15], [2.4, 14, 14], [-2.4, 18, 18], [-0.75, 18, 19]].map(([a, t, s]) => ({ a, bones: [1, t, t, s], ys: [1.05, 0.9, 0.72, 0.5] }));
 const tails = side => {
-  const A0 = side > 0 ? 0.89 : PI + 0.07, A1 = side > 0 ? PI - 0.07 : TAU - 0.89, m = hung({
-    strands: TAIL, root: 1, top: 1.08, foot: 0.6, from: A0, to: A1, nu: 18, nv: 8, belt: 0.09,
+  const A0 = side > 0 ? 1.02 : PI + 0.07, A1 = side > 0 ? PI - 0.07 : TAU - 1.02, m = hung({
+    strands: TAIL, root: 1, top: 1.08, foot: 0.6, from: A0, to: A1, nu: 15, nv: 8, belt: 0.09,
     radius: v => [lerp(0.1475, 0.232, max(v, 0) ** 0.72), lerp(0.1235, 0.205, max(v, 0) ** 0.72)], folds: (a, v) => (0.013 * sin(a * 8 + 0.6) + 0.007 * sin(a * 15 + 2)) * smooth(0.05, 0.8, v),
     hem: a => 0.09 * noise(a * 2.4, side * 3, 1) + 0.055 * abs(noise(a * 9, 2, 5)) - 0.03,
     look: (u, v, s, a) => {
@@ -307,7 +312,7 @@ const tails = side => {
       const salt = smooth(0.42, 0.9, v + 0.25 * n) * 0.3; // the tide has been at the hem
       c = lerp3(c, [0.42, 0.42, 0.36], salt);
       if (!s && f > 0 && f < 1 && v < 0.9) {
-        const k = lace(f, v * 0.48, 0.024), gone = smooth(0.62, 0.7, v + 0.4 * noise(v * 9, side, 2, 3)); // and most of the lace has come off
+        const k = lace(f, v * 0.48, 0.024), gone = smooth(0.0, 0.05, v - (side > 0 ? 0.74 : 0.36) - 0.05 * noise(u * 120, v * 40, 1, 3) - 0.09 * f); // and some of the lace has come off
         c = lerp3(c, lerp3([0.34, 0.22, 0.075], [0.82, 0.59, 0.23], k), 1 - gone);
         metal = (1 - gone) * lerp(0.7, 1, k);
         rough = lerp(0.36, 0.86, gone);
@@ -317,8 +322,8 @@ const tails = side => {
       return { c, metal, rough, h, ao: s ? 0.35 : 0.72 + 0.28 * fold, lay: s ? LAY.velvet : LAY.cloth, scl: s ? 7 : 17 };
     },
   }), far = [];
-  for (const s of [0, 1]) for (let j = 0; j < 8; j += 4) for (let i = 0; i < 18; i += 3) {
-    const o = s * 19 * 9, a = o + j * 19 + i, b = a + 3, c = b + 4 * 19, d = a + 4 * 19;
+  for (const s of [0, 1]) for (let j = 0; j < 8; j += 4) for (let i = 0; i < 15; i += 3) {
+    const o = s * 16 * 9, a = o + j * 16 + i, b = a + 3, c = b + 4 * 16, d = a + 4 * 16;
     far.push(...(s ? [a, c, b, a, d, c] : [a, b, c, a, c, d]));
   }
   m.idx2 = Uint32Array.from(far);

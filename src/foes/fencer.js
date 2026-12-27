@@ -550,8 +550,8 @@ class FencerMantle {
     cap(2, 15, 16, 0.085);
     cap(3, 19, 20, 0.085);
     cap(4, 1, 3, 0.17);
-    cap(5, 7, 8, 0.115);
-    cap(6, 8, 9, 0.105);
+    cap(5, 7, 8, 0.105);
+    cap(6, 8, 9, 0.1);
     const wx = drift(t * 0.31 + 3) * 1.5,
       wz = drift(t * 0.27 + 9) * 1.5;
     for (let i = 0; i < n; i++) {
@@ -622,20 +622,32 @@ class FencerMantle {
       }
     }
   }
-  // the left arm is under it whatever happens: the cloth goes to the outside of the arm, even if it had got behind it
+  // the left arm is under it whatever happens: the cloth goes to the outside of the arm, even if it had got behind it. Asked at the joints and half-way
+  // between them, or an elbow comes through where two strands are far apart
   over(c, sy, cy) {
     const { p, C, n, m, out } = this,
       e = c * 8,
-      r = C[e + 6];
-    for (let i = 0; i < n; i++) {
-      const u = out[i],
-        x = cy * u[0] + sy * u[2],
-        z = cy * u[2] - sy * u[0];
-      for (let k = 1; k < m; k++) {
-        const o = (i * m + k) * 3,
-          a = p[o] - C[e],
-          b = p[o + 1] - C[e + 1],
-          d = p[o + 2] - C[e + 2],
+      r = C[e + 6],
+      row = m * 3;
+    for (let i = 0; i < 2 * n - 1; i++) {
+      const i0 = i >> 1,
+        si = i & 1,
+        u = out[i0],
+        v = out[i0 + si],
+        ux = (u[0] + v[0]) / 2,
+        uz = (u[2] + v[2]) / 2,
+        ul = 1 / (hypot(ux, uz) || 1),
+        x = (cy * ux + sy * uz) * ul,
+        z = (cy * uz - sy * ux) * ul;
+      for (let k = 1; k < 2 * m - 1; k++) {
+        const k0 = k >> 1,
+          sk = k & 1,
+          o = i0 * row + k0 * 3,
+          A = si * row,
+          B = sk * 3,
+          a = (p[o] + p[o + A] + p[o + B] + p[o + A + B]) / 4 - C[e],
+          b = (p[o + 1] + p[o + A + 1] + p[o + B + 1] + p[o + A + B + 1]) / 4 - C[e + 1],
+          d = (p[o + 2] + p[o + A + 2] + p[o + B + 2] + p[o + A + B + 2]) / 4 - C[e + 2],
           w = clamp((a * C[e + 3] + b * C[e + 4] + d * C[e + 5]) * C[e + 7], 0, 1),
           X = a - C[e + 3] * w,
           Y = b - C[e + 4] * w,
@@ -643,10 +655,15 @@ class FencerMantle {
           s = X * x + Z * z, // how far outside the arm it is, and how far to one side of it
           l = X * X + Y * Y + Z * Z - s * s;
         if (l > r * r || s < -0.3) continue;
-        const to = Math.sqrt(r * r - l);
-        if (s >= to) continue;
-        p[o] += x * (to - s);
-        p[o + 2] += z * (to - s);
+        const to = Math.sqrt(r * r - l) - s;
+        if (to <= 0) continue;
+        for (let q = 0; q < 1 + si; q++)
+          for (let j = 0; j < 1 + sk; j++) {
+            if (!(k0 + j)) continue; // the shoulder holds still
+            const g = o + q * A + j * 3;
+            p[g] += x * to;
+            p[g + 2] += z * to;
+          }
       }
     }
   }

@@ -55,6 +55,9 @@ function pull(b, v) {
 // the number of the band at a point of it: they wave, fork a little and run straight along the hem
 const bandAt = (b, v) => 1 + ((FIN - v) * LONG) / 0.158 + smooth(0.1, 0.26, v) * smooth(FIN, 0.72, v) * (0.62 * noise(b * 1.5, v * 2.2, 3, 1) + 0.3 * noise(b * 3.4, v * 4, 7, 2));
 
+// metres to the nearer of its two front edges
+const rand = (b, p) => min(b - B0, B1 - b) * sqrt(p[0] * p[0] + (p[2] + 0.01) ** 2);
+
 // what is there. side 0 is the outside, 1 the lining; e how far out on the fin of an edge
 function look(b, v, e, side) {
   const p = drape(b, v, true), [x, y, z] = p, edge = max(e, smooth(FIN, 1, v)), run = e > 0 ? v * LONG : b * 0.32, fold = sin(b * 13 + 1.1), n = fbm(x * 8, y * 8, z * 8, 3, 9);
@@ -74,8 +77,12 @@ function look(b, v, e, side) {
     rough = q.rough;
     h = feel(s, x, y, z) + 0.0005 * noise(b * 70, v * 24, 5, 6);
     // a row of white spots where the fin begins, as on all his kind
-    const u = part(run / 0.034) - 0.5, w = ((v - (FIN - 0.022)) * LONG) / 0.034, dot = smooth(0.33, 0.2, sqrt(u * u + w * w) + 0.07 * noise(b * 40, v * 60, 2, 7));
+    const spot = (along, off) => {
+      const u = part(along / 0.034) - 0.5, w = off / 0.034;
+      return smooth(0.33, 0.2, sqrt(u * u + w * w) + 0.07 * noise(b * 40, v * 60, 2, 7));
+    };
     if (e === 0) {
+      const dot = max(spot(run, (v - (FIN - 0.022)) * LONG), v > 0.235 && v < FIN - 0.036 ? spot(v * LONG + 0.017, rand(b, p) - 0.031) : 0);
       c = c.map((k, i) => lerp(k, [0.93, 0.96, 1][i], dot * 0.9));
       h += 0.0009 * dot;
     }
@@ -91,7 +98,7 @@ function look(b, v, e, side) {
     h = lerp(h, 0.0006 * ray, k);
   }
   // the lit line it grows from
-  const root = e > 0 ? 0 : exp(-(((v - FIN) / 0.0042) ** 2));
+  const root = max(e > 0 ? 0 : exp(-(((v - FIN) / 0.0042) ** 2)), smooth(0.2, 0.3, v) * smooth(FIN + 0.012, FIN, v) * exp(-(((e > 0 ? e * 0.045 : -rand(b, p)) / 0.0056) ** 2)));
   if (root > 0.01) c = c.map((q, i) => lerp(q, [0.5, 0.9, 1][i], root));
   return { c, rough, h };
 }

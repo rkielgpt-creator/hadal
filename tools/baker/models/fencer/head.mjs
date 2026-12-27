@@ -133,7 +133,7 @@ function head() {
       });
     })),
   ];
-  return mark(near(make(new Group(list, { k: 0.004 }), { h: 0.0036, tris: 5200, edge: 0.024, hue: 0, tris2: 0, name: 'the head', touch: count(S) })), S);
+  return mark(near(make(new Group(list, { k: 0.004 }), { h: 0.0036, tris: 4700, edge: 0.026, hue: 0, tris2: 0, name: 'the head', touch: count(S) })), S);
 }
 function eyes() {
   return EYES.map((c, i) => {

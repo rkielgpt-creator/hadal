@@ -46,7 +46,7 @@ function sword() {
     limb(at(0.565), at(0.665), [[0, 0.0515, 0.0555], [0.5, 0.054, 0.058], [1, 0.0495, 0.0535]], { paint: SILK, k: 0.0015, bone: 11, bump: (x, y, z) => 0.0014 * sin(W1(x, y, z)[1] * 420 + 2.4 * sin(W1(x, y, z)[0] * 2 + 1)), amp: 0.002 }),
     ball(knot, [0.0125, 0.0115, 0.0095], { to: d, side, paint: SILK, k: 0.003, bone: 11, bump: (x, y, z) => 0.0012 * sin((x + y + z) * 700), amp: 0.0015 }),
   ];
-  const m = mark(near(make(new Group(list, { k: 0.004 }), { h: 0.0046, tris: 2000, edge: 0.03, hue: 0, tris2: 0, name: 'the sword arm', touch: count(S) })), S);
+  const m = mark(near(make(new Group(list, { k: 0.004 }), { h: 0.0046, tris: 1600, edge: 0.03, hue: 0, tris2: 0, name: 'the sword arm', touch: count(S) })), S);
   const silk = (p, k, fray, h, ao) => ({ c: lerp3(SILK.c.map(q => q * SILK.tone(...p) * k), [0.8, 0.62, 0.52], fray), rough: 0.42, soft: 0.3, h, ao, lay: LAY.cloth, scl: 18, bones: [[11, 1]] });
   const bow = [1, -1].flatMap(s => {
     // a loop and an end on either side of the knot
@@ -86,7 +86,7 @@ function feeler() {
     const t = i / 8, d = 0.35 + 0.135 * t, r = 0.0076 * sin(PI * (0.2 + 0.66 * t)), c = V.mad(V.mad(reach(d), palm, 0.0088 * sin(PI * (0.25 + 0.6 * t)) + 0.0015), w, q * (0.0125 * sin(PI * (0.12 + 0.76 * t)) + 0.001));
     list.push(ball(c, [r, r * 0.8, r], { to: palm, k: 0.0015, paint: CUP, bone: d < 0.4 ? 65 : 66 }), cut(ball(V.mad(c, palm, r * 0.8), r * 0.55), { k: 0.0012, paint: { c: [0.26, 0.09, 0.08], rough: 0.3, lay: LAY.flesh, scl: 8 }, bone: d < 0.4 ? 65 : 66 }));
   }
-  return mark(near(make(new Group(list, { k: 0.004 }), { h: 0.0038, tris: 1300, edge: 0.03, hue: 0, tris2: 0, name: 'the other hand', touch: count(S) })), S);
+  return mark(near(make(new Group(list, { k: 0.004 }), { h: 0.0038, tris: 950, edge: 0.034, hue: 0, tris2: 0, name: 'the other hand', touch: count(S) })), S);
 }
 export default () => [...sword(), feeler()];
 export const fine = p => (p[0] > 0 ? (V.dot(V.sub(p, HAND), OUT) > 0.33 ? 1.7 : 1.1) : V.len(V.sub(p, V.lerp(SH, EL, 0.62))) < 0.075 ? 1.6 : 1.1);

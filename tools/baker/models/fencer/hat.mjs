@@ -26,8 +26,8 @@ function felt() {
     const n = fbm(p[0] * 40, p[1] * 40, p[2] * 40, 4, 15), salt = smooth(0.12, 0.5, fbm(p[0] * 13, p[1] * 13, p[2] * 13, 4, 27));
     return lerp3(FELT.c.map(q => clamp(q * k * FELT.tone(...p) * (1 + 0.8 * n))), [0.36, 0.36, 0.35], 0.42 * salt + 0.3 * edge);
   };
-  const N = 54, flap = (u, v) => world(PI - u * TAU, v * (1 - torn(PI - u * TAU)));
-  const brim_ = thinner(N, 5, flap, (u, v, side) => {
+  const N = 48, flap = (u, v) => world(PI - u * TAU, v * (1 - torn(PI - u * TAU)));
+  const brim_ = thinner(N, 4, flap, (u, v, side) => {
     const a = PI - u * TAU, p = flap(u, v), f = (v - LACE) / (1 - LACE), o = { c: wear(p, side ? 1.15 : 0.9, smooth(0.95, 1, v)), rough: 0.92, metal: 0, edge: 0, form: 0 }, L = a * 0.17, gone = clamp(bald(a)), nap = noise(p[0] * 190, p[1] * 190, p[2] * 190, 5);
     let h = 0.0004 * nap;
     // two rows of stitching where the lace has gone
@@ -42,7 +42,7 @@ function felt() {
   const ring = v => (v < 0.8 ? 0.0925 * sin(max((v / 0.8) * 1.5707, 0.02)) : 0.0925), dome = (u, v) => {
     const a = PI - u * TAU, r = ring(v) * (1 + 0.02 * sin(a * 2 + 1));
     return place(a, r, (v < 0.8 ? 0.024 + 0.062 * cos((v / 0.8) * 1.5707) - 0.01 * smooth(0.5, 0, v) : lerp(0.024, -0.006, (v - 0.8) / 0.2)) + 0.004 * sin(a * 3 + v * 4) * smooth(0, 0.4, v));
-  }, crown = thinner(24, 6, dome, (u, v, side) => {
+  }, crown = thinner(20, 5, dome, (u, v, side) => {
     // felt, and a ribbon round the foot of it
     const a = PI - u * TAU, p = dome(u, v), band = smooth(0.8, 0.82, v), c = wear(p, side ? 0.6 : 1, 0);
     return { c: lerp3(c, [0.05, 0.045, 0.06].map(q => q * (0.8 + 0.4 * sin(v * 300))), band), rough: lerp(0.92, 0.45, band), h: 0.0004 * noise(p[0] * 190, p[1] * 190, p[2] * 190, 5) + 0.0014 * band - 0.0016 * smooth(0.05, 0, abs(abs(sin(a)) - 0.2)) * smooth(0.5, 0.1, v), ao: side ? 0.4 : lerp(1, 0.55, smooth(0.7, 1, v)), lay: FELT.lay, scl: 5, bones };
@@ -51,7 +51,7 @@ function felt() {
   const piping = (u, v) => {
     const q = V.sub(flap(u - 0.004, 1), flap(u + 0.004, 1)), out = V.norm(V.sub(flap(u, 1), flap(u, 0.9))), n = V.norm(V.cross(q, out)), w = v * TAU, r = 0.0056;
     return V.add(V.mad(flap(u, 1), n, -0.003), V.add(V.mul(out, r * cos(w)), V.mul(n, r * sin(w))));
-  }, cord = thinner(N, 4, piping, (u, v) => {
+  }, cord = thinner(N, 3, piping, (u, v) => {
     const p = piping(u, v), k = 0.5 + 0.5 * sin(u * 620 + v * TAU), o = { c: [0, 0, 0], rough: 0.4, metal: 1, edge: 0, form: 0 };
     gild(o, 1, k, ...p);
     return { c: o.c, metal: o.metal, rough: o.rough, h: 0.0011 * k, lay: LAY.gilt, scl: 12, bones };
@@ -96,7 +96,7 @@ function dressing() {
       return [world(a, t, 0.004), n, HAT];
     }, { r: 0.0095, seed: 12 }),
   ];
-  return near(make(new Group(list, { k: 0.004 }), { h: 0.0038, tris: 1500, edge: 0.025, hue: 0, tris2: 0, name: 'what is on the hat' }));
+  return near(make(new Group(list, { k: 0.004 }), { h: 0.0038, tris: 1200, edge: 0.03, hue: 0, tris2: 0, name: 'what is on the hat' }));
 }
 export default () => [...felt(), dressing()];
 export const fine = 1.15;
