@@ -866,7 +866,11 @@ class Walker extends Creature {
     vcopy(was, this.pos);
     this.mood = damp(this.mood, this.roused && !this.dead ? 1 : 0, 3.2, dt);
     this.weary = damp(this.weary, max(sat(1 - this.mind.breath / 45) * 0.8, sat(0.4 - this.hp / this.maxHp) * 1.6), 1.2, dt);
-    for (let i = 0; i < NCH; i++) B[i] = lerp(this.ease[i], this.guard[i], this.mood);
+    // (lerp, written out: in a function of this length it is not taken in, and every channel's three numbers and its answer went on the heap)
+    const ea = this.ease,
+      gd = this.guard,
+      md = this.mood;
+    for (let i = 0; i < NCH; i++) B[i] = ea[i] + (gd[i] - ea[i]) * md;
     if (this.standing) this.standing(B, dt); // a creature may change its standing pose from moment to moment
     this.carry(B, this.life, dt);
     const s = sin(this.yaw),
