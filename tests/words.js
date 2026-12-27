@@ -13,20 +13,34 @@ await boot();
 // ── every line in the script
 for (const id of Story.ids) plain(Story.L[id].text, id);
 
-// ── recordings: the ones that still say what is written are kept, and a rewritten line loses its old voice
+// ── one word for one thing. What each of them is called is in docs/story/STORY.md
 {
-  await Voice.open();
-  const kept = Object.keys(Voice.ix.lines);
-  check(kept.includes('isa.begin.1') && kept.includes('isa.stair.signals'), 'Good recordings were thrown away');
-  for (const id in Voice.WORDS) check(kept.includes(id) === (Story.L[id].raw === Voice.WORDS[id]), 'Voice and words disagree at ' + id);
-  const l = Story.L['isa.begin.1'], was = l.raw;
+  const old = /sounding book|bell for home|wind you (in|up)|haul you (in|up)|\bsea ?bed\b|\bstone and\b|\bstones?\b(?= two| four)|\bbearers?\b|\bcast (the|your) anchor\b|\bflares?\b/i,
+    all = [
+      ...Story.ids.map(id => [id, Story.L[id].text]),
+      ...Object.entries(Sinkers.defs).flatMap(([id, q]) => [['sinker ' + id, q.text], ['sinker ' + id, q.rule]]),
+      ...Object.entries(HOLLOW_BOOK).map(([id, q]) => ['last page of ' + id, q.last]),
+      ...Handbook.pages().map(p => ['handbook ' + p.id, p.text]),
+    ];
+  for (const [at, t] of all) check(!old.test(t.replace(/\{\w+\}/g, '')), 'Another word for the same thing at ' + at + ': ' + t);
+}
+
+// ── recordings: one is played as long as the script says the same, and a rewritten line loses its old voice
+{
+  const lines = async () => {
+    Voice.opening = null;
+    await Voice.open();
+    return Voice.ix.lines;
+  };
+  const kept = await lines();
+  for (const id in Voice.WORDS) check(!!kept[id] === (Voice.text(id) === Voice.WORDS[id]), 'Voice and words disagree at ' + id);
+  const id = 'isa.begin.1', l = Story.L[id], was = l.raw;
+  l.raw = Voice.WORDS[id];
+  check((await lines())[id], 'A recording of these very words was thrown away');
   l.raw = 'Something else.';
-  Voice.opening = null;
-  await Voice.open();
-  check(!Voice.ix.lines['isa.begin.1'] && Voice.ix.lines['isa.teach.atk'], 'A rewritten line kept its old voice');
+  check(!(await lines())[id], 'A rewritten line kept its old voice');
   l.raw = was;
-  Voice.opening = null;
-  await Voice.open();
+  await lines();
 }
 
 // ── the opening, for somebody who stands still: who, where, what for, which way
@@ -96,7 +110,7 @@ const pages = () => {
 };
 {
   const first = pages();
-  check(first.includes('task') && first.includes('strike') && !first.includes('marked') && !first.includes('restless'), 'Pages at the start: ' + first);
+  check(first.includes('task') && first.includes('story') && first.includes('strike') && !first.includes('marked') && !first.includes('restless'), 'Pages at the start: ' + first);
   check(new Set(Handbook.pages().map(p => p.group)).size <= first.length && Story.book().craft.length === first.length, 'The book lost its handbook');
 }
 
@@ -125,10 +139,18 @@ const pages = () => {
   check(/Drowned Parish/.test(task('shoal', {})) && /Long Kelp/.test(task('shoal', {})), 'Both weights have a place');
   check(!/The other is in the Drowned Parish/.test(task('shoal', { parish: 1 })), 'Sent back to the Parish');
   check(!/The other is in the Long Kelp/.test(task('shoal', { kelp: 1 })), 'Sent back to the Kelp');
-  check(/Ring the bell/.test(task('shoal', both)), 'Nobody said to ring the bell');
+  check(/Ring the big bell/.test(task('shoal', both)), 'Nobody said to ring the bell');
   for (const at of ['parish', 'kelp', 'vents']) for (const did of [{}, { [at]: 1 }, both, { ...both, [at]: 1 }, { ...both, returned: 1 }]) task(at, did);
   task('shoal', { ...both, returned: 1 });
   task('shoal', { ...both, vents: 1, returned: 1 });
+  // and what has happened so far: it begins with the sea going up, gets longer with every keeper, and ends with the two pulls
+  Object.assign(G.slain, { hermit: 1, ondrel: 1 });
+  const tale = Story.sofar();
+  tale.forEach((t, i) => plain(t, 'the story so far, ' + i));
+  check(/sea rose/.test(tale[0]) && /Two pulls/.test(tale[tale.length - 1]) && tale.length === 9, 'The story so far has ' + tale.length + ' parts');
+  for (const k of ['parish', 'kelp', 'vents', 'returned']) delete G.did[k];
+  for (const k of ['hermit', 'ondrel']) delete G.slain[k];
+  check(Story.sofar().length === 3, 'The story so far tells what has not happened yet');
   check(said.size > 10, 'Only ' + said.size + ' different tasks');
   G.region = 'shoal';
 }

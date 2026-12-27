@@ -75,10 +75,10 @@ const Logbook = {
     let text;
     if (count === 3) {
       Growth.give('dividers');
-      text = 'He folds your fingers round his brass dividers. Tie them to your line at a beacon.';
+      text = 'Wick gives you his brass dividers. They’re a sinker, so you can tie them to your rope at a beacon.';
     } else {
       const n = Growth.earn(count === 1 ? 90 : 150);
-      text = 'He slips ' + n + ' nacre into your palm. ' + (count === 1 ? 'One page sewn in.' : 'Two pages sewn in.');
+      text = 'Wick gives you ' + n + ' nacre for the page. ' + (count === 1 ? 'He’s still looking for the other two.' : 'He’s still looking for the last one.');
     }
     Save.soon('log');
     return text;

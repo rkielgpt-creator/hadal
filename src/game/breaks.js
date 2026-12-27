@@ -445,7 +445,7 @@ Object.assign(Break, {
     this.oil.push({ x, z, r, t: 0, q });
     if (G.did.oil || G.mode !== 'play') return;
     G.did.oil = 1;
-    if (Opt.get('hints')) UI.note({ title: 'Lamp oil', text: 'Raise the lantern beside it, and it burns whoever stands in it.', secs: 7, valid: () => this.oil.some(o => !o.lit) });
+    if (Opt.get('hints')) UI.note({ title: 'Lamp oil', text: 'Raise your lantern beside it, and it burns everybody who’s standing in it.', secs: 7, valid: () => this.oil.some(o => !o.lit) });
   },
   // is there fire near one of these pools? Then it burns, and whoever stands in it burns too
   kindle(p, r) {

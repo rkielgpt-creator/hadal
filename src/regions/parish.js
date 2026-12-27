@@ -2,7 +2,7 @@
 // Pieces: baker/env_parish.cpp. What it all means: docs/regions/parish.md. Rooms: src/rooms/parish_*.js
 Regions.add('parish', {
   name: 'The Drowned Parish',
-  sub: 'Every roof is somebody',
+  sub: 'A village made of upturned boats',
   order: 1,
   packs: ['env_parish1', 'env_parish2'],
   chain: ['parish.gate', [2, 3], 'parish.refuge', [2, 3], 'parish.nave', [1, 2], 'parish.lair'],
