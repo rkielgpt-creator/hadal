@@ -435,11 +435,11 @@ const CARRY = [
   // what a foot, a hand or a drop does
   [/^(step|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel)$/, 4.5],
   // what a body does as it moves
-  [/^(lay|swing|plop|gush|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|rip|tear|cut|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$/, 7],
+  [/^(lay|swing|plop|gush|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|clink|rip|tear|cut|slapFish|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$/, 7],
   // cries, and what is let go of for good
   [/(Cry|Call|Wail|Howl|Notice|Die|Scream|Sing|Alone|Last|Burst)$|^(pop|column|erupt|wave|burn)$/, 15],
   // bells, falling masses, the sea itself
-  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^(anchor|stone|ladle)Land$/, 20],
+  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould)$/, 20],
 ];
 // what comes out of a throat, of which each creature has one, and what is left to say when it is dead
 const CRY = /(Idle|Notice|Atk|Hurt|Cry|Call|Wail|Howl|Die|Stagger|Wind|Heavy|Drone|Hum|Last|Scream|Sing|Pray|Moan|Wake|Lure|Alone|Hush)$|^(choirCut|gurgle)$/,

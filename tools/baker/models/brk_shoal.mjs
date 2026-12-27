@@ -24,7 +24,7 @@ function jars(W) {
   const solid = (o, s, h, tris) => W.part(o, M => new Cleaver(one(s, h, tris, [made])).P.forEach(p => M.piece(p, {})));
   solid({ kind: 'lid', mat: 'cloth', of: 0, hold: 0.4 }, LID, 0.013, 420);
   solid({ kind: 'cork', of: 1, hold: 0.4 }, STOP, 0.012, 90);
-  solid({ kind: 'oil', mat: 'glass', of: 2, hold: 0.3 }, POOL, 0.012, 70);
+  solid({ kind: 'oil', mat: 'flesh', of: 2, hold: 0.3 }, POOL, 0.012, 70);
 }
 
 // ───── nine candles in one pool of wax

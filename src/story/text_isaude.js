@@ -83,6 +83,8 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
   { id: 'isa.trick.dare', on: 'first:dare', text: 'A violet lamp means a dare. [0.4] Divers light them for a bet. You can always walk past, Kit.', how: 'offhand, watching what you will do' },
   { id: 'isa.trick.load', on: 'first:load', text: 'There’s something heavy hanging up there. [0.3] Cast your anchor at it, and it’ll drop on them. Mind you’re not underneath.', how: 'low, quick' },
   { id: 'isa.trick.bell', on: 'first:bell', text: 'You’ve shut it in the bell! [0.3] Go on, Kit. Hit the bell!', how: 'delighted' },
+  { id: 'isa.trick.oil', on: 'first:oil', text: 'That’s lamp oil you’ve spilt. [0.3] Raise your lantern beside it, and it’ll burn whoever’s standing there. Not you, please.', how: 'quick, then dry' },
+  { id: 'isa.trick.mould', on: 'first:mould', text: 'You’ve knocked a new bell out of its clay. [0.3] Strike it while they’re close, Kit. They can’t bear the sound.', how: 'listening, then keen' },
   { id: 'isa.trick.marked', on: 'first:marked', text: 'Is there a coloured light over that one’s head? [0.4] Then it won’t fight like the rest. Your book says what each colour means.', how: 'quick, a warning' },
   { id: 'isa.trick.restless', on: 'first:restless', pri: 5, text: 'Something’s got up, in a room you’ve already walked through. [0.4] It’s a strong one. Look at your chart, Kit.', how: 'listening, uneasy' },
   { id: 'isa.trick.toll', on: 'first:toll', text: 'You’re ringing that bell on purpose? [0.4] They’ll come at you in waves. Stop while you’re ahead, Kit.', how: 'surprised, then practical' },

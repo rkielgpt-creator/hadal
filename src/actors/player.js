@@ -931,7 +931,7 @@ class Player {
       la = this.lastA || a,
       lb = this.lastB || b,
       H = c.heavy ? BREAK.heavy : BREAK.blade;
-    Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06, { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
+    Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06 + (this.aimB ? this.aimB.under : 0), { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);

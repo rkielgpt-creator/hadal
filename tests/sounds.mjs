@@ -14,7 +14,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   table = (f, ...names) => names.map(n => vm.runInNewContext('(' + new RegExp('^const ' + n + ' = (\\{[\\s\\S]*?\\n?\\});', 'm').exec(fs.readFileSync(path.join(root, f), 'utf8'))[1] + ')')),
   [MET, FALLS, ARMED] = table('src/audio/strikes.js', 'MET', 'FALLS', 'ARMED'),
   [HEARD, BRUSHED] = table('src/gen/heard.js', 'HEARD', 'BRUSHED'),
-  [INSIDE] = table('src/core/wounds.js', 'INSIDE');
+  [INSIDE] = table('src/core/wounds.js', 'INSIDE'),
+  [WRECK] = table('src/core/wreck.js', 'WRECK');
 let files = 0;
 for (const [p, k] of Object.entries(ix.packs)) {
   const bin = fs.readFileSync(path.join(ship, k.f));
@@ -47,7 +48,7 @@ for (const f of walk(path.join(root, 'src')))
           for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g)) if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+`).test(first)) ask(q[1], where);
         }
       }
-      for (const m of l.matchAll(/\b(?:snd|swing|sound|old): '(\w+)'/g)) ask(m[1], where);
+      for (const m of l.matchAll(/\b(?:snd|swing|sound|crack|old): '(\w+)'/g)) ask(m[1], where);
     });
 for (const p in T.PLACES) for (const e of T.PLACES[p].events || []) ask(e.n, 'PLACES.' + p);
 for (const [n] of T.SHORE.sounds) ask(n, 'SHORE');
@@ -56,6 +57,7 @@ for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 // blows, and what stands in rooms
 for (const [m, [a, b]] of Object.entries(MET)) ask(a, 'MET.' + m), ask(b, 'MET.' + m);
 for (const T2 of [FALLS, ARMED]) for (const k in T2) ask(T2[k], 'strikes.js: ' + k);
+for (const k in WRECK.lands) ask(WRECK.lands[k], 'WRECK.lands.' + k);
 for (const k in INSIDE) for (const w of ['in', 'out']) ask(w + k[0].toUpperCase() + k.slice(1), 'INSIDE.' + k);
 for (const T2 of [HEARD, BRUSHED]) for (const k in T2) ask(T2[k][0], 'heard.js: ' + k);
 want.delete('step'); // chosen by what the ground is

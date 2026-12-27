@@ -12,9 +12,9 @@ const WRECK = {
   feels: 0.75, // metres round a blow in which that is looked at
   firm: 1e5, // a bond this strong is not parted by blows
   gap: 0.011, // metres that a part which is held by next to nothing stands off its neighbours: that is where the cracks show
-  heft: { wood: 640, iron: 5200, rope: 700, wax: 900, stone: 2300, shell: 1900, bone: 1500, glass: 2300, cloth: 600, bronze: 6000, clay: 1900, flesh: 1000 }, // kilograms to a cubic metre
+  heft: { wood: 640, iron: 5200, rope: 700, wax: 900, stone: 2300, shell: 1900, bone: 1500, cloth: 600, bronze: 6000, clay: 1900, flesh: 1000 }, // kilograms to a cubic metre
   floats: { wood: 1.7, wax: 1.3, rope: 1.12, cloth: 1.05, flesh: 0.97 }, // how many times its weight the water lifts. Left out: it sinks
-  lands: { wood: 'thudWood', iron: 'clinkIron', rope: 'thudFlesh', wax: 'thudWax', stone: 'thudStone', shell: 'thudShell', bone: 'thudBone', glass: 'thudGlass', cloth: 'thudFlesh', bronze: 'clinkIron', clay: 'thudClay', flesh: 'slapFish' },
+  lands: { wood: 'thudWood', iron: 'clinkIron', rope: 'thudFlesh', wax: 'thudWax', stone: 'thudStone', shell: 'thudShell', bone: 'thudBone', cloth: 'thudFlesh', bronze: 'clinkIron', clay: 'thudClay', flesh: 'slapFish' },
 };
 const WreckBones = {
   ...PieceBones,
@@ -61,8 +61,13 @@ class Wreck {
     for (const b of this.B) (this.links[b.a].push(b), this.links[b.b].push(b));
     this.firm = this.links.map(L => L.some(b => b.h >= WRECK.firm)); // it stands whatever is done to the rest
     this.x0 = this.x.slice();
-    const Y = Array.from(this.x0).filter((_, i) => i % 3 === 1 && !is.in[(i - 1) / 3]);
-    this.levels = [0.15, 0.32, 0.5, 0.68, 0.85].map(k => lerp(Math.min(...Y), Math.max(...Y), k));
+    const Y = Array.from(this.x0).filter((_, i) => i % 3 === 1 && !is.in[(i - 1) / 3]),
+      up = (i, y) => this.x0[i * 3 + 1] > y;
+    // five heights: the parts above each, and the bonds that go through it
+    this.levels = [0.15, 0.32, 0.5, 0.68, 0.85].map(k => {
+      const y = lerp(Math.min(...Y), Math.max(...Y), k);
+      return { above: L.map((_, i) => i).filter(i => up(i, y) && !this.firm[i] && !is.in[i]), over: this.B.filter(b => up(b.a, y) !== up(b.b, y) && b.h0 < WRECK.firm) };
+    });
     this.bones = WreckBones.take(n);
     if (o.mesh) o.mesh.balls = null; // those would be looked for in the first bones of the line
     this.act = { mesh: o.mesh, skin: 1, row: this.bones ? this.bones.row : 0, off: this.bones ? this.bones.from : 0, rim: 0.05, still: true, ...(o.act || {}) };
@@ -87,26 +92,38 @@ class Wreck {
     for (let k = 0; k < P.length; k += 3) L.push(vadd(c, qrot(q, [P[k] * this.s, P[k + 1] * this.s, P[k + 2] * this.s])));
     return L;
   }
-  // ───── at five heights: how much there is to hold up, and how much holds it. Near p only: the far end of a pew does not feel what this end has lost
-  strain(y, p, was) {
-    let h = 0,
-      m = 0;
+  // ───── how much there is to hold up at one of its heights, and how much holds it: when it was whole, and now. Near p only: the far end of a pew
+  // does not feel what this end has lost
+  strain({ above, over }, p) {
+    let m0 = 0,
+      m = 0,
+      h0 = 0,
+      h = 0;
     const X = this.x0,
-      near = i => hypot(X[i * 3] - p[0], X[i * 3 + 2] - p[2]) < WRECK.feels;
-    for (let i = 0; i < this.n; i++) if (X[i * 3 + 1] > y && (was || this.lot[i] === -1) && this.lot[i] > -2 && !this.firm[i] && near(i)) m += this.kg[i];
-    for (const b of this.B) if (X[b.a * 3 + 1] > y !== X[b.b * 3 + 1] > y && b.h0 < WRECK.firm && near(b.a) && (was || (b.h > 0 && this.lot[b.a] === -1))) h += was ? b.h0 : b.h;
-    return [h, m];
+      near = i => (X[i * 3] - p[0]) ** 2 + (X[i * 3 + 2] - p[2]) ** 2 < WRECK.feels ** 2;
+    for (const i of above) {
+      if (this.lot[i] === -2 || !near(i)) continue;
+      m0 += this.kg[i];
+      if (this.lot[i] === -1) m += this.kg[i];
+    }
+    for (const b of over) {
+      if (!near(b.a)) continue;
+      h0 += b.h0;
+      if (b.h > 0 && this.lot[b.a] === -1) h += b.h;
+    }
+    return { m0, m, h0, h };
   }
   // ───── the heap: how much higher the ground is for what stands and lies here
   dig() {
     const N = WRECK.N,
       half = (N * WRECK.cell) / 2;
     if (!this.heap) {
-      this.heap = new Float32Array(N * N);
-      this.ground = new Float32Array(N * N).fill(NaN);
+      this.ground = new Float32Array(N * N).fill(NaN); // NaN: nobody has asked yet
+      this.heap = this.ground.slice();
       this.ox = this.pos[0] - half;
       this.oz = this.pos[2] - half;
-    } else this.heap.fill(0);
+    } else this.heap.set(this.ground);
+    this.peak = -1e9;
     this.moved = false;
     for (let i = 0; i < this.n; i++) if (this.lot[i] === -1) this.pile(i);
     // from the lowest up: one that has lost what it lay on goes on falling
@@ -127,11 +144,10 @@ class Wreck {
     for (const c of l.P) y = min(y, l.x[1] + qrot(l.q, c)[1]);
     return y;
   }
+  // the height of the ground there, for the first who asks
   soil(k) {
-    const g = this.ground[k];
-    if (g === g) return g;
     const N = WRECK.N;
-    return (this.ground[k] = World.height(this.ox + ((k % N) + 0.5) * WRECK.cell, this.oz + (floor(k / N) + 0.5) * WRECK.cell));
+    return (this.heap[k] = this.ground[k] = World.height(this.ox + ((k % N) + 0.5) * WRECK.cell, this.oz + (floor(k / N) + 0.5) * WRECK.cell));
   }
   pile(i) {
     const c = this.X(i),
@@ -146,8 +162,10 @@ class Wreck {
           b = floor((lerp(c[2], p[2], u) - this.oz) / WRECK.cell);
         if (a < 0 || b < 0 || a >= N || b >= N) continue;
         const k = b * N + a,
-          h = lerp(c[1], p[1], u) - this.soil(k);
-        if (h > this.heap[k]) this.heap[k] = h;
+          h = lerp(c[1], p[1], u),
+          g = this.heap[k];
+        if (h > (g === g ? g : this.soil(k))) this.heap[k] = h;
+        if (h > this.peak) this.peak = h;
       }
   }
   floor(x, z) {
@@ -161,7 +179,15 @@ class Wreck {
       f = u - a,
       e = v - b,
       k = b * N + a;
-    return ((H[k] + this.soil(k)) * (1 - f) + (H[k + 1] + this.soil(k + 1)) * f) * (1 - e) + ((H[k + N] + this.soil(k + N)) * (1 - f) + (H[k + N + 1] + this.soil(k + N + 1)) * f) * e;
+    let A = H[k],
+      B = H[k + 1],
+      C = H[k + N],
+      D = H[k + N + 1];
+    if (A !== A) A = this.soil(k);
+    if (B !== B) B = this.soil(k + 1);
+    if (C !== C) C = this.soil(k + N);
+    if (D !== D) D = this.soil(k + N + 1);
+    return (A * (1 - f) + B * f) * (1 - e) + (C * (1 - f) + D * f) * e;
   }
   // ───── a blow at p going along d. hard: 1 a light strike, 2 a heavy one. wide: how far it is felt. of: which of its things was struck, and the
   // others only feel it. struck: and which part of that, if it is known. → how many lots came loose of it
@@ -256,12 +282,10 @@ class Wreck {
   // look again at what holds, and let go what does not
   part(by) {
     // too little left between a part of it and what that stood on: the rest gives as well
-    const X = this.x0;
-    for (const y of this.levels) {
-      const [h0, m0] = this.strain(y, by.p, true),
-        [h, m] = this.strain(y, by.p);
+    for (const l of this.levels) {
+      const { m0, m, h0, h } = this.strain(l, by.p);
       if (!m || h >= (h0 * WRECK.needs * m) / m0) continue;
-      for (const b of this.B) if (this.lot[b.a] === -1 && b.h < WRECK.firm && X[b.a * 3 + 1] > y !== X[b.b * 3 + 1] > y && hypot(b.p[0] - by.p[0], b.p[2] - by.p[2]) < WRECK.feels) b.h = 0;
+      for (const b of l.over) if (this.lot[b.a] === -1 && hypot(b.p[0] - by.p[0], b.p[2] - by.p[2]) < WRECK.feels) b.h = 0;
     }
     const seen = new Uint8Array(this.n),
       split = new Set();
@@ -423,7 +447,8 @@ class Wreck {
     this.t += dt;
     if (!this.awake || dt <= 0) return;
     if (this.moved) this.dig();
-    const h = min(dt, 0.033) / 2;
+    const n = dt > 0.02 ? 2 : 1, // sixty steps a second, however many pictures
+      h = min(dt, 0.033) / n;
     let up = false;
     for (let k = 0; k < this.lots.length; k++) {
       const l = this.lots[k];
@@ -431,7 +456,7 @@ class Wreck {
       up = true;
       l.t += dt;
       this.hard = null;
-      for (let i = 0; i < 2; i++) this.move(l, h);
+      for (let i = 0; i < n; i++) this.move(l, h);
       for (const a of l.at) this.carry(l, a);
       if (this.hard) {
         const b = this.hard;
@@ -444,7 +469,7 @@ class Wreck {
     this.act.loose = up; // its parts go many ways: no one movement is that of its pixels
   }
   move(l, h) {
-    const { x: X, v, w, q } = l,
+    const { x: X, v, w, q, im } = l,
       wet = X[1] < 0.02 && World.height(X[0], X[2]) < 0;
     v[1] -= 9.8 * h;
     if (wet) {
@@ -457,64 +482,108 @@ class Wreck {
       if (!l.wet) this.plop(l);
     }
     for (let c = 0; c < 3; c++) X[c] += v[c] * h;
+    let [qx, qy, qz, qw] = q;
     const a = 0.5 * h,
-      [qx, qy, qz, qw] = q;
-    q[0] += a * (w[0] * qw + w[1] * qz - w[2] * qy);
-    q[1] += a * (w[1] * qw + w[2] * qx - w[0] * qz);
-    q[2] += a * (w[2] * qw + w[0] * qy - w[1] * qx);
-    q[3] -= a * (w[0] * qx + w[1] * qy + w[2] * qz);
-    const n = 1 / hypot(q[0], q[1], q[2], q[3]);
-    for (let c = 0; c < 4; c++) q[c] *= n;
-    const M = Wreck.spin(l.I, q),
-      by = t => [M[0] * t[0] + M[1] * t[1] + M[2] * t[2], M[1] * t[0] + M[3] * t[1] + M[4] * t[2], M[2] * t[0] + M[4] * t[1] + M[5] * t[2]];
+      ix = qx + a * (w[0] * qw + w[1] * qz - w[2] * qy),
+      iy = qy + a * (w[1] * qw + w[2] * qx - w[0] * qz),
+      iz = qz + a * (w[2] * qw + w[0] * qy - w[1] * qx),
+      iw = qw - a * (w[0] * qx + w[1] * qy + w[2] * qz),
+      n = 1 / sqrt(ix * ix + iy * iy + iz * iz + iw * iw);
+    q[0] = qx = ix * n;
+    q[1] = qy = iy * n;
+    q[2] = qz = iz * n;
+    q[3] = qw = iw * n;
     let on = 0,
       worst = 0,
       at = null;
-    for (const c0 of l.P) {
-      const p = qrot(q, c0),
-        x = X[0] + p[0],
-        y = X[1] + p[1],
-        z = X[2] + p[2],
-        g = this.floor(x, z);
-      if (y > g) continue;
-      const e = 0.05,
-        sx = (this.floor(x + e, z) - this.floor(x - e, z)) / (2 * e),
-        sz = (this.floor(x, z + e) - this.floor(x, z - e)) / (2 * e),
-        side = g - y > WRECK.edge && hypot(sx, sz) > 0.8, // against the side of something, not on top of it
-        N = side ? vnorm([-sx, 0, -sz]) : vnorm([clamp(-sx, -1, 1), 1, clamp(-sz, -1, 1)]),
-        u = vadd(v, vcross(w, p)),
-        vn = vdot(u, N);
-      on++;
-      if (side) for (const c of [0, 2]) X[c] += N[c] * 0.008;
-      else if (g - y > 0.006) X[1] += min(0.03, (g - y - 0.006) * 0.3);
-      if (vn > 0) continue;
-      const rn = vcross(p, N),
-        j = (-(1 + (vn < -1.4 ? 0.22 : 0)) * vn) / (l.im + vdot(rn, by(rn)));
-      if (-vn > worst) {
-        worst = -vn;
-        at = [x, y, z];
-      }
-      const ut = vmad(u, N, -vn),
-        ul = vlen(ut),
-        T = ul > 1e-4 ? vmul(ut, 1 / ul) : [0, 0, 0],
-        rt = vcross(p, T),
-        f = ul > 1e-4 ? min(0.6 * j, (0.8 * ul) / (l.im + vdot(rt, by(rt)))) : 0,
-        J = [N[0] * j - T[0] * f, N[1] * j - T[1] * f, N[2] * j - T[2] * f],
-        dw = by(vcross(p, J));
-      for (let c = 0; c < 3; c++) {
-        v[c] += J[c] * l.im;
-        w[c] += dw[c];
+    // above the heap and the ground it meets nothing
+    const top = max(this.peak, this.floor(X[0], X[2]) + l.r);
+    if (X[1] - l.r < top) {
+      const m0 = 1 - 2 * (qy * qy + qz * qz), // its rotation, written out
+        m1 = 2 * (qx * qy - qw * qz),
+        m2 = 2 * (qx * qz + qw * qy),
+        m3 = 2 * (qx * qy + qw * qz),
+        m4 = 1 - 2 * (qx * qx + qz * qz),
+        m5 = 2 * (qy * qz - qw * qx),
+        m6 = 2 * (qx * qz - qw * qy),
+        m7 = 2 * (qy * qz + qw * qx),
+        m8 = 1 - 2 * (qx * qx + qy * qy);
+      let M = null; // what it does to a push at its side, seen from the world: only what touches something needs it
+      const by = (x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[1] * x + M[3] * y + M[4] * z, M[2] * x + M[4] * y + M[5] * z];
+      for (const [cx, cy, cz] of l.P) {
+        const py = m3 * cx + m4 * cy + m5 * cz,
+          y = X[1] + py;
+        if (y > top) continue;
+        const px = m0 * cx + m1 * cy + m2 * cz,
+          pz = m6 * cx + m7 * cy + m8 * cz,
+          x = X[0] + px,
+          z = X[2] + pz,
+          g = this.floor(x, z);
+        if (y > g) continue;
+        const e = 0.05,
+          sx = (this.floor(x + e, z) - this.floor(x - e, z)) / (2 * e),
+          sz = (this.floor(x, z + e) - this.floor(x, z - e)) / (2 * e),
+          side = g - y > WRECK.edge && hypot(sx, sz) > 0.8; // against the side of something, not on top of it
+        let nx = side ? -sx : clamp(-sx, -1, 1),
+          ny = side ? 0 : 1,
+          nz = side ? -sz : clamp(-sz, -1, 1);
+        const nl = 1 / sqrt(nx * nx + ny * ny + nz * nz);
+        nx *= nl;
+        ny *= nl;
+        nz *= nl;
+        const ux = v[0] + w[1] * pz - w[2] * py,
+          uy = v[1] + w[2] * px - w[0] * pz,
+          uz = v[2] + w[0] * py - w[1] * px,
+          vn = ux * nx + uy * ny + uz * nz;
+        on++;
+        if (side) {
+          X[0] += nx * 0.008;
+          X[2] += nz * 0.008;
+        } else if (g - y > 0.006) X[1] += min(0.03, (g - y - 0.006) * 0.3);
+        if (vn > 0) continue;
+        if (!M) M = Wreck.spin(l.I, q);
+        const rx = py * nz - pz * ny,
+          ry = pz * nx - px * nz,
+          rz = px * ny - py * nx,
+          j = (-(1 + (vn < -1.4 ? 0.22 : 0)) * vn) / (im + M[0] * rx * rx + M[3] * ry * ry + M[5] * rz * rz + 2 * (M[1] * rx * ry + M[2] * rx * rz + M[4] * ry * rz));
+        if (-vn > worst) {
+          worst = -vn;
+          at = [x, y, z];
+        }
+        // and what rubs along the ground is slowed
+        let tx = ux - nx * vn,
+          ty = uy - ny * vn,
+          tz = uz - nz * vn,
+          f = 0;
+        const ul = sqrt(tx * tx + ty * ty + tz * tz);
+        if (ul > 1e-4) {
+          tx /= ul;
+          ty /= ul;
+          tz /= ul;
+          const kx = py * tz - pz * ty,
+            ky = pz * tx - px * tz,
+            kz = px * ty - py * tx;
+          f = min(0.6 * j, (0.8 * ul) / (im + M[0] * kx * kx + M[3] * ky * ky + M[5] * kz * kz + 2 * (M[1] * kx * ky + M[2] * kx * kz + M[4] * ky * kz)));
+        }
+        const jx = nx * j - tx * f,
+          jy = ny * j - ty * f,
+          jz = nz * j - tz * f,
+          dw = by(py * jz - pz * jy, pz * jx - px * jz, px * jy - py * jx);
+        v[0] += jx * im;
+        v[1] += jy * im;
+        v[2] += jz * im;
+        for (let c = 0; c < 3; c++) w[c] += dw[c];
       }
     }
     const wl = vlen(w);
     if (wl > 15) for (let c = 0; c < 3; c++) w[c] *= 15 / wl;
     // pillars and walls
-    for (const s of World.blockers(X[0], X[2], l.r)) {
+    for (const s of this.walls(l)) {
       const dx = X[0] - s[0],
         dz = X[2] - s[1],
         m = s[2] + min(l.r * 0.4, 0.15),
         d2 = dx * dx + dz * dz;
-      if (d2 > m * m || d2 < 1e-6 || X[1] > s[3] || this.own(s)) continue;
+      if (d2 > m * m || d2 < 1e-6 || X[1] > s[3]) continue;
       const d = sqrt(d2),
         nx = dx / d,
         nz = dz / d,
@@ -554,10 +623,22 @@ class Wreck {
       l.rest = l.still > 0.35 ? l.rest + h : 0;
     } else l.rest = 0;
   }
+  // the pillars and walls that l may meet before it has gone half a metre
+  walls(l) {
+    const { x: X, near: o } = l;
+    if (o && o.all === World.solids && hypot(X[0] - o.x, X[2] - o.z) < 0.5) return o.list;
+    const list = World.blockers(X[0], X[2], 1).filter(s => hypot(s[0] - X[0], s[1] - X[2]) < s[2] + 0.7 && !this.own(s));
+    l.near = { all: World.solids, x: X[0], z: X[2], list };
+    return list;
+  }
   plop(l) {
     l.wet = true;
-    const k = clamp(l.r * 2.4 * sqrt(l.m), 0.3, 1.8);
-    FX.splash([l.x[0], 0, l.x[2]], 0.3 * k, round(7 * k));
+    const k = clamp(l.r * 2.4 * sqrt(l.m), 0.3, 1.8),
+      { t, much } = this.stir || { t: 0, much: 0 },
+      now = much * exp((t - G.time) * 1.2), // fifty pieces at once are not fifty splashes: the water there is white already
+      s = k / (1 + now * 0.7);
+    this.stir = { t: G.time, much: now + k };
+    FX.splash([l.x[0], 0, l.x[2]], 0.3 * s, round(7 * s));
     if (G.time - this.said < 0.07) return;
     this.said = G.time;
     Snd.play('plop', { p: l.x.slice(), v: 0.45 * k, r: 1.35 - 0.2 * k });

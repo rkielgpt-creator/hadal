@@ -210,6 +210,7 @@ const Alive = {
 // Lamp oil that pilgrims have brought the saints: a tall jar, a jug, and a pot with a dipper's worth left in it
 Break.add('jars', {
   whole: 'sho_jars',
+  tells: 'In the Shoal, the jars at the feet of the statues are full of lamp oil.',
   parts: 'x_jars',
   pack: 'brk_shoal',
   beside: { prop: 'saint', luck: 0.7, r: 0.42, mid: [0.2, 0.17], s: [0.95, 1.2], turns: [0.5, -0.5, 0.1, 0.9, -0.9] },
@@ -222,6 +223,7 @@ Break.add('jars', {
   sound: 'breakJug',
   crack: 'thudClay',
   holds(T, h) {
+    if (h.of === 2) T.wreck.is.kind.forEach((k, i) => k === 'oil' && T.wreck.shed(i));
     Inside.gush(T, h, 'oil', [0.8, 0.62, 0.45][h.of], { amount: [2.4, 1.7, 1.1][h.of] });
     if (T.luck(h.of) < 0.05) Inside.nacre(T, h, 6);
   },
@@ -241,7 +243,7 @@ Break.add('wax', {
   crack: 'breakCandle',
   spills: 0.07,
   holds(T, h) {
-    Spill.burst(h.p, vnorm([h.d[0], 1, h.d[2]]), { blood: 'wax', amount: 0.9, speed: 2.2, wide: 0.7 });
+    Spill.burst(h.p, vnorm([h.d[0], 1, h.d[2]]), { blood: 'wax', amount: 0.9, speed: 1.3, wide: 0.8 });
     Break.kindle(T.p, 0.5);
   },
 });
@@ -266,6 +268,7 @@ Break.add('bones', {
 // Casks come in pairs. The one that stands with a rope coiled on it was filled with lamp oil; the one that lies was filled with herring
 Break.add('cask', {
   whole: 'par_cask',
+  tells: 'In the Drowned Parish, a cask that stands upright is full of lamp oil. One that lies on its side held fish.',
   parts: 'x_cask',
   pack: 'brk_parish',
   caps: [[[0, 0.1, 0], [0, 1.0, 0], 0.3, 0], [[0.82, 0.29, 0.05], [0.58, 0.3, 0.49], 0.29, 1]],
@@ -323,7 +326,7 @@ Break.add('candles', {
   sound: 'breakCandle',
   crack: 'breakCandle',
   holds(T, h) {
-    Spill.burst(h.p, vnorm([h.d[0], 1, h.d[2]]), { blood: 'wax', amount: 1.4, speed: 2.6, wide: 0.8 });
+    Spill.burst(h.p, vnorm([h.d[0], 1, h.d[2]]), { blood: 'wax', amount: 1.3, speed: 1.5, wide: 0.9 });
     Break.kindle(T.p, 0.7);
   },
 });
@@ -369,6 +372,7 @@ Break.add('coracle', {
 // Three crucibles and one on top of them. In one the metal is still liquid, and it runs out over whoever stands there
 Break.add('crucibles', {
   whole: 'ven_crucibles',
+  tells: 'In the Foundry, one crucible in every heap is still full. The metal runs out, and burns everyone it reaches until it has cooled.',
   parts: 'x_crucibles',
   pack: 'brk_vents',
   caps: [[[0, 0.12, 0], [0, 0.48, 0], 0.27, 0], [[0.58, 0.12, 0.12], [0.58, 0.44, 0.12], 0.25, 1], [[0.2, 0.12, 0.56], [0.2, 0.4, 0.56], 0.24, 2], [[0.24, 0.66, 0.2], [0.24, 0.96, 0.2], 0.23, 3]],
@@ -397,6 +401,7 @@ Break.add('crucibles', {
 // fourth stroke cracks it
 Break.add('mould', {
   whole: 'ven_mould',
+  tells: 'In the Foundry, there is a new bell inside every clay mould. Strike the clay off, then strike the bell, and the sound shoves back every foe close by. The fourth blow cracks it.',
   parts: 'x_mould',
   pack: 'brk_vents',
   caps: [[[0, 0.1, 0], [0, 0.75, 0], 1.0, 0], [[0, 0.75, 0], [0, 1.55, 0], 0.72, 0], [[0, 1.5, 0], [0, 1.95, 0], 0.32, 0], [[0, 0.3, 0], [0, 0.55, 0], 0.62, 1], [[0, 0.55, 0], [0, 1.25, 0], 0.44, 1]],
@@ -452,6 +457,7 @@ Break.add('mould', {
 // A basket of coals on three legs
 Break.add('lamp', {
   whole: 'ven_lamp',
+  tells: 'A fire basket spills its coals the way you strike it. They burn for a few seconds, and they set oil alight.',
   parts: 'x_lamp',
   pack: 'brk_vents',
   caps: [[[0, 1.25, 0], [0, 1.48, 0], 0.32, 0], [[0, 0.05, 0], [0, 1.2, 0], 0.2, 0]],

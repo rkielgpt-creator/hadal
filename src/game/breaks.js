@@ -15,6 +15,7 @@
 //     core           { of, at: [x, z, r, high], bare } what does not break with the rest and stands there afterwards, met by a blade as soon as so much of
 //                    the rest is gone (0.3). struck(T, h) is told of blows on it
 //     cools, glows   seconds in which what is red-hot in it goes dark · [colour, how far] the light it gives until then
+//     tells          a line for the handbook, once he has broken one
 //     beside         { prop, luck, r, mid: [x, z], s: [from, to], turns } it is no prop of the room, but has been set down before so many (luck) of those of
 //                    this name. r: how wide it is round its middle, mid. s: how large. turns: how far to one side of the prop's face, tried in that order.
 //                    Its solids are its own then: [x, z, of, r]
@@ -28,6 +29,7 @@ const BREAK = {
   roll: [1.7, 0.5],
   cast: [2.8, 0.5],
   ring: [1.9, 0.46], // the anchor whirled
+  stoops: 1.4, // how far he goes down to what lies low (1: into his knees)
   stands: 0.42, // metres of it that have to be left for it to be in the way
   dries: 90, // seconds that oil can be set alight
   burns: 6, // and for how long it burns
@@ -195,9 +197,10 @@ class Thing {
   // what of it is still in the way, and which of its flames still burn
   settle() {
     const w = this.wreck;
-    for (const s of this.solids) this.stand(s, w.tall(s.of, 2) > BREAK.stands * this.s); // a splinter or two keep nobody out
-    this.bare();
     this.left = w.lines(); // a blade meets no more of it than that
+    // a splinter or two keep nobody out, and neither does what cannot be struck any more
+    for (const s of this.solids) this.stand(s, w.tall(s.of, 2) > BREAK.stands * this.s && this.left.some(l => [].concat(s.of).includes(l[3])));
+    this.bare();
     const core = this.d.core;
     if (core && !this.gone && w.share(this.shell[0][3]) > (core.bare || 0.3)) this.left.push(...this.caps.filter(c => c[3] === core.of));
     let lit = 0;
@@ -434,7 +437,11 @@ Object.assign(Break, {
       return;
     }
     const q = Stains.pool(x, z, r, blood, 2.6);
-    if (SPILLS[blood].burns) this.oil.push({ x, z, r, t: 0, q });
+    if (!SPILLS[blood].burns) return;
+    this.oil.push({ x, z, r, t: 0, q });
+    if (G.did.oil || G.mode !== 'play') return;
+    G.did.oil = 1;
+    if (Opt.get('hints')) UI.note({ title: 'Lamp oil', text: 'Raise the lantern beside it, and it burns whoever stands in it.', secs: 7, valid: () => this.oil.some(o => !o.lit) });
   },
   // is there fire near one of these pools? Then it burns, and whoever stands in it burns too
   kindle(p, r) {
@@ -496,6 +503,29 @@ Object.assign(Break, {
     }
     return met;
   },
+  // something r thick at p has been stopped by what keeps people out of a thing. It strikes what is nearest to it there → the things it met
+  against(p, h, r = 0.2) {
+    const met = [];
+    for (const s of World.blockers(p[0], p[2], r)) {
+      const t = s.thing;
+      if (!t || (t.empty && !t.due) || hypot(s[0] - p[0], s[1] - p[2]) > s[2] + r || p[1] > t.p[1] + 2.4 || (t.by === h.by && G.time - t.at < 0.3)) continue;
+      let c = null,
+        at = null,
+        d = 0.75;
+      for (const q of t.wreck ? t.left : t.shell) {
+        const e = vsub(q[1], q[0]),
+          o = vmad(q[0], e, sat(vdot(vsub(p, q[0]), e) / (vdot(e, e) || 1))),
+          l = vdist(o, p) - q[2];
+        if (l < d) {
+          d = l;
+          c = q;
+          at = o;
+        }
+      }
+      if (c && t.hurt({ ...h, p: vlerp(at, p, 0.3), of: c[3], i: c[4] })) met.push(t);
+    }
+    return met;
+  },
   // what a blow of his would meet, when there is no foe to aim it at: the nearest thing before him, or where his stick points (y). → { pos, r }
   before(p, y, reach) {
     let best = null,
@@ -505,7 +535,7 @@ Object.assign(Break, {
     for (const t of this.list) {
       if ((t.empty && !t.due) || dist2(t.p, p.pos) > t.far + 1.2 + reach) continue;
       for (const [a, b, r] of t.wreck ? t.left : t.shell) {
-        if (min(a[1], b[1]) > p.pos[1] + 1.9 || max(a[1], b[1]) < p.pos[1] + 0.12) continue; // over his head, or under his feet
+        if (min(a[1], b[1]) > p.pos[1] + 1.9 || max(a[1], b[1]) + r < p.pos[1] - 0.25) continue; // over his head, or too far down a slope
         const u = sat(((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / ((b[0] - a[0]) ** 2 + (b[2] - a[2]) ** 2 || 1)),
           at = vlerp(a, b, u),
           d = dist2(at, p.pos) - r,
@@ -515,7 +545,11 @@ Object.assign(Break, {
         best = { pos: at, r, top: max(a[1], b[1]) + min(r, 0.15) - p.pos[1] };
       }
     }
-    if (best) best.low = clamp((0.95 - best.top) / 0.5, 0, 1.4); // how far he has to stoop to it
+    if (best) {
+      best.low = clamp((0.95 - best.top) / 0.5, 0, 2.4);
+      best.under = 0.5 * max(0, best.low - BREAK.stoops); // metres that his blade still goes by over it: so much more it reaches
+      best.low = min(best.low, BREAK.stoops); // how far he has to stoop to it
+    }
     return best;
   },
   // everything within r of p, thrown outward
@@ -594,7 +628,11 @@ Object.assign(Break, {
         s = vlen(v);
       f.flew = c;
       if (!o || s < 3.2 || s > 40) continue;
-      for (const t of this.sweep(o, vadd(o, [0, 0.3, 0]), c, vadd(c, [0, 0.3, 0]), (f.r || 0.35) * 0.9, { by: f, hard: BREAK.body[0] * clamp(s / 8, 0.5, 1.4) * clamp(sqrt(f.mass || 1), 0.7, 1.6), wide: BREAK.body[1], d: vnorm(v) })) if (f.fall.on && !t.d.light) f.fall.hurl(vmul(f.fall.drift(), 0.55), 0.7); // it has cost him most of his way
+      const r = f.r || 0.35,
+        blow = { by: f, hard: BREAK.body[0] * clamp(s / 8, 0.5, 1.4) * clamp(sqrt(f.mass || 1), 0.7, 1.6), wide: BREAK.body[1], d: vnorm(v) },
+        met = this.sweep(o, vadd(o, [0, 0.3, 0]), c, vadd(c, [0, 0.3, 0]), r * 0.9, blow);
+      // it has cost him most of his way
+      for (const t of met.length ? met : this.against(c, blow, r + 0.12)) if (f.fall.on && !t.d.light) f.fall.hurl(vmul(f.fall.drift(), 0.55), 0.7);
     }
   },
   // the foes are back, and what was broken stands again
@@ -608,6 +646,9 @@ Object.assign(Break, {
 Bus.on('frame', t => {
   if (World.nodes[0] !== Break.base) Break.shore(World.nodes[0]);
   Break.tick(t.dt);
+});
+Bus.on('broken', e => {
+  if (e.by === G.player) G.did.breaks = G.did['broke.' + e.id] = 1; // the handbook has a page on it from then on, and a line on some of them
 });
 Bus.on('rest', () => G.after(0.34, () => Break.again()));
 Bus.on('respawn', () => Break.again());
