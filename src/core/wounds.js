@@ -2818,7 +2818,7 @@ const Gore = {
     this.hook();
     for (const f of G.foes) {
       if (!f.watched) Wounds.watch(f);
-      if (!f.hides && !f.gone && f.act && G.player && dist2(f.pos, G.player.pos) < 34) {
+      if (!f.hides && !f.gone && (f.act || f.acts) && G.player && dist2(f.pos, G.player.pos) < 34) {
         let ok = true;
         for (const a of f.acts || [f.act]) if (a && a.skin && a.mesh && !a.copies && !Anatomy.soon(a.mesh)) ok = false;
         if (ok) {

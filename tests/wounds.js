@@ -22,12 +22,13 @@ for (const id of ['chorister', 'hermit', 'hollow', 'mourner', 'ebb', 'abbess']) 
   G.player.hp = 1e6;
   for (let i = 0; i < 300 && !(f.hides && f.hides.length); i++) { step(1); await wait(2); }
   must(f.hides && f.hides.length, id + ' cannot be hurt');
+  if (id === 'abbess') { f.intro(); for (let i = 0; i < 1500 && f.state === 'intro'; i++) step(1); } // she has to come down first
   f.dormant = false;
   f.hp = f.maxHp = 9000;
   f.stanceMax = 1e9;
   for (const h of [0.2, 0, -0.2, 0.35]) swing(f, h, h > 0 ? 1 : -1, true, 1);
   const on = f.hides.flatMap(h => h.w.filter(w => w.on));
-  must(on.length, id + ' took no wound');
+  must(on.length, `${id} took no wound (${f.state}, ${f.hp})`);
   // sheets, jolts and heat all come to an end
   Wounds.burn(f, f.core(), 0.6, 1);
   step(6);
