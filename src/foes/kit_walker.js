@@ -297,13 +297,13 @@ function walkerClips(base, has = {}) {
 
 class Walker extends Creature {
   // o, besides what Creature takes: mesh, bones (names in the pack), stance (pose on guard), ease (pose at rest), moves (Clips),
-  // gait {stride, lift, width, toe, lurch}, gripR, gripL, life (how much it breathes and shifts, 1),
+  // gait {stride, lift, width, toe, lurch}, gripR, gripL, held (its weapon is not part of its hand), life (how much it breathes and shifts, 1),
   // shape: other proportions for the same mesh, {arm, leg, spine, neck, girth, thick, shoulder, head, hand, tool, foot}: multipliers
   constructor(assets, row, o) {
     super(assets, row, { topple: 88, ...o, moves: { ...walkerClips(o.stance), ...(o.moves || {}) } });
     this.gait = { stride: 1, lift: 1, width: 0.125, toe: 0, lurch: 0, sway: 0.3, ...(o.gait || {}) };
     this.life = o.life === undefined ? 1 : o.life;
-    this.rig = new Humanoid(assets[o.bones], { ground: (x, z) => World.height(x, z), gripR: o.gripR, gripL: o.gripL, slack: 0.24, shape: o.shape });
+    this.rig = new Humanoid(assets[o.bones], { ground: (x, z) => World.height(x, z), gripR: o.gripR, gripL: o.gripL, slack: 0.24, shape: o.shape, held: o.held });
     this.guard = o.stance;
     this.ease = o.ease || o.stance;
     this.mood = 0; // 0 at ease, 1 on guard
@@ -381,8 +381,18 @@ class Walker extends Creature {
     this.drop0(h, min(5, 2.4 + f * 0.6), { tone: 0.5, fade: 2.6, up: 0.4 + 0.5 * ((h && h.lift) || 0), reach: 1 });
     return true;
   }
+  // one that is down does not reel or kneel: it is pushed along the ground
+  reel(h, f) {
+    if (!this.fall.on) super.reel(h, f);
+  }
+  onShove(o) {
+    if (!this.fall.on || this.dead) return super.onShove(o);
+    this.fall.hurl([o.dir[0] * 4.4, 1.3, o.dir[2] * 4.4], 0.4);
+    this.st = min(this.st, 0.5);
+  }
   // hand the body over to its own weight
   drop0(h, f, o) {
+    if (this.first) this.pose(1 / 60); // struck down before anybody has seen it: it has to stand somewhere to fall from there
     this.fall.start(h, f, o);
     this.landed0 = 0;
     this.push[0] = this.push[1] = this.v[0] = this.v[1] = 0;
@@ -392,7 +402,7 @@ class Walker extends Creature {
       const F = this.fall;
       if ((F.speed < 0.45 && this.st > 0.55) || this.st > 2.4) {
         this.lie -= dt;
-        if (this.lie < 0) this.rise();
+        if (this.lie < 0 && !this.astray) this.rise();
       }
     } else if (S === 'rise') {
       this.want.yaw = yawOf(this.pos, G.player.pos);
@@ -515,7 +525,7 @@ class Walker extends Creature {
     if (!F.step(dt, g.ground)) return;
     // keep it inside the world
     const k = F.at[1] * 3,
-      [x, z] = World.collide(F.p[k], F.p[k + 2], 0.25),
+      [x, z] = this.astray ? Flail.home(this, F.p[k], F.p[k + 2], 0.25, dt) : World.collide(F.p[k], F.p[k + 2], 0.25),
       dx = x - F.p[k],
       dz = z - F.p[k + 2];
     if (dx || dz)

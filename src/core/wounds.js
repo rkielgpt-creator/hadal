@@ -46,7 +46,7 @@ const LAYER_IS = {
   STONE: 'stone', SAND: 'silt', BONE: 'bone', IRON: 'iron', BRASS: 'bronze', CLOTH: 'cloth', LEATHER: 'leather', SKIN: 'skin', SLIME: 'skin', REEF: 'shell',
   WOOD: 'wood', NACRE: 'shell', MAIL: 'iron', KELP: 'leather', ROPE: 'rope', FLESH: 'flesh', GLASS: 'glass', FISHSKIN: 'leather', WAX: 'wax', TAR: 'tar', GILT: 'wood',
   BARNACLE: 'shell', NET: 'rope', SLAG: 'slag', SOOT: 'stone', VELVET: 'cloth', WOOL: 'cloth', IVORY: 'bone', MARROW: 'bone', MOSS: 'leather', LEAF: 'leather',
-  OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin',
+  OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin', LIME: 'stone',
 }; // prettier-ignore
 // ───── what is likely to be inside something that looks like this, and what runs out of it (Wounds.guess)
 const MADE_OF = {
@@ -436,7 +436,40 @@ function edgeNear(S, K, x, y, z, r) {
   }
   return false;
 }
+// Which way each moment's edge runs is the same for every triangle, so it is worked out once; and a triangle whose box lies clear of the box
+// around the whole sweep (by more than any rounding could matter: 2 mm) cannot be met at any moment, and is not asked forty times.
+const gEd = new Float64Array(SWEEP * 3);
 function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip) {
+  let lx = Infinity,
+    ly = Infinity,
+    lz = Infinity,
+    hx = -Infinity,
+    hy = -Infinity,
+    hz = -Infinity;
+  for (let k = 0; k < K; k++) {
+    const o = k * 6,
+      e = k * 3;
+    gEd[e] = L[o + 3] - L[o];
+    gEd[e + 1] = L[o + 4] - L[o + 1];
+    gEd[e + 2] = L[o + 5] - L[o + 2];
+    for (let c = o; c < o + 6; c += 3) {
+      const x = L[c],
+        y = L[c + 1],
+        z = L[c + 2];
+      if (x < lx) lx = x;
+      if (x > hx) hx = x;
+      if (y < ly) ly = y;
+      if (y > hy) hy = y;
+      if (z < lz) lz = z;
+      if (z > hz) hz = z;
+    }
+  }
+  lx -= 0.002;
+  ly -= 0.002;
+  lz -= 0.002;
+  hx += 0.002;
+  hy += 0.002;
+  hz += 0.002;
   for (let j = from; j < to; j++) {
     const t = tb[j],
       i0 = ix[t] * 3,
@@ -456,6 +489,15 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
       d2 = nx * x2 + ny * y2 + nz * z2 - nd;
     if ((d0 > mar && d1 > mar && d2 > mar) || (d0 < -mar && d1 < -mar && d2 < -mar)) continue;
     if (skip && skip[ix[t]]) continue;
+    if (
+      (x0 < lx && x1 < lx && x2 < lx) ||
+      (x0 > hx && x1 > hx && x2 > hx) ||
+      (y0 < ly && y1 < ly && y2 < ly) ||
+      (y0 > hy && y1 > hy && y2 > hy) ||
+      (z0 < lz && z1 < lz && z2 < lz) ||
+      (z0 > hz && z1 > hz && z2 > hz)
+    )
+      continue;
     const ax = x1 - x0,
       ay = y1 - y0,
       az = z1 - z0,
@@ -464,12 +506,13 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
       bz = z2 - z0;
     for (let k = 0; k < K; k++) {
       const o = k * 6,
+        e = k * 3,
         ox = L[o] - x0,
         oy = L[o + 1] - y0,
         oz = L[o + 2] - z0,
-        dx = L[o + 3] - L[o],
-        dy = L[o + 4] - L[o + 1],
-        dz = L[o + 5] - L[o + 2],
+        dx = gEd[e],
+        dy = gEd[e + 1],
+        dz = gEd[e + 2],
         px = dy * bz - dz * by,
         py = dz * bx - dx * bz,
         pz = dx * by - dy * bx,
@@ -1347,6 +1390,7 @@ class Blow {
         w.on = false;
         w.write();
         if (f.onLose) f.onLose({ id: 'half' }, q.h);
+        Bus.emit('halve', { foe: f });
         return;
       }
     }
@@ -1357,7 +1401,8 @@ class Blow {
     }
     w.write();
     if (through) this.drain(w, s);
-    if (typeof Tissue !== "undefined") Tissue.wound(w, this);
+    if (typeof Tissue !== 'undefined') Tissue.wound(w, this);
+    Snd.parted(this, w, through);
     if (this.o.onWound) this.o.onWound(w);
   }
   // threads between the blade and the wound it is making: they stretch as it goes on, and part
@@ -1575,7 +1620,9 @@ const Wounds = {
     if (hurt)
       f.hurt = function (d, poise, h = {}) {
         if (this.dormant || this.dead) return hurt.call(this, d, poise, h);
-        return Wounds.hurt(this, h, d, () => hurt.call(this, d, poise, h));
+        const r = Wounds.hurt(this, h, d, () => hurt.call(this, d, poise, h));
+        Snd.struck(this, h, d, r); // the sound of it is the sound of what it met
+        return r;
       };
     if (stab)
       f.onStab = function (p) {
@@ -1918,7 +1965,6 @@ const Wounds = {
       if (s.run && dist2(f.pos, G.player.pos) < 2.6) GoreHero.spatter(s, h.p, h.heavy ? 1.6 : 0.8);
     }
     this.jolt(best, h, e, f);
-    this.noise(h, dmg);
   },
   // the blow goes on through the body as a wave, and a sheet of what was in it leaves with the edge
   jolt(x, h, e, f) {
@@ -2006,12 +2052,6 @@ const Wounds = {
     const w = this.open(f, h.bone, x.an.pos.subarray(x.an.d.ix[h.tri] * 3, x.an.d.ix[h.tri] * 3 + 3), { kind: 'crush', size: 0.6 + 0.5 * (e.power || 1), mesh: f.hides.indexOf(x), dir: h.dir });
     if (w && !(MATTER[w.matter].hard > 0.5)) Spill.burst(h.p, vnorm(vadd(h.n, [0, 0.4, 0])), { blood: x.def.blood, amount: 0.8 * (e.power || 1), speed: 2.6 });
     else if (w) Debris.throwChips(h.p, h.n, w.matter, 5);
-  },
-  // the sound of it is the sound of what it met
-  noise(h, dmg) {
-    const m = MATTER[h.matter] || MATTER.skin,
-      k = clamp(dmg / 24, 0.5, 1.5);
-    Snd.play(m.sound, { p: h.p, v: 0.5 + 0.35 * k, r: rnd(0.93, 1.07) * (h.heavy ? 0.85 : 1) });
   },
   // the edge of a move, frame by frame. Keeps every blow that is still inside something going
   swing(e) {
@@ -2105,7 +2145,8 @@ const Wounds = {
 const BodyParts = {
   // the skeleton as the baker wrote it: [x, y, z, parent]
   bones(f, h) {
-    return (f.rig && f.rig.b) || f.b || f.bones || [];
+    // a Beast keeps its own in f.sk, and only the name of them in f.bones
+    return (f.rig && f.rig.b) || (f.sk && f.sk.b) || f.b || (Array.isArray(f.bones) ? f.bones : []);
   },
   under(B, j, k) {
     // is bone k at or beyond bone j?
@@ -2789,6 +2830,7 @@ const Gore = {
   programs(P) {
     P.bead = new Program('bead', VS_BEAD, FS_BEAD);
     P.stamp = new Program('stamp', VS_STAMP, FS_STAMP);
+    P.cool = new Program('cool', FSV, FS_COOL);
     P.chip = new Program('chip', VS_CHIP, FS_CHIP, R.Q.hq ? 'HQ=1' : '');
     P.wall = new Program('wall', VS_WALL, FS_WALL);
     P.lens = new Program('lens', VS_LENS, FS_LENS);

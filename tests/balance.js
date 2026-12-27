@@ -2,18 +2,21 @@
 // A scripted player fights with late, imperfect hands, to compare one set of rules with another on the same script. Not a judge of fun, and its
 // numbers are only worth something beside each other. SKILL: how many blows it sees coming. PLAIN=1 turns off winning back and slack water.
 // MODE=hermit|ondrel: the bigger fights of the first shore. Their tells are not read from their moves: SKILL is the share of blows rolled through.
+// MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, and which of its moves landed.
+// MODE=rooms: the fights of a region as they stand (WHERE), one life each. Every dare is taken by a player who does nothing special to win it.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
+// FLAIL=1 swings and throws a light foe when there is another to throw it at, FLAIL=2 whenever it can.
 await boot();
 Work.ms = 100;
-const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
+const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), FLING = +(ENV.FLAIL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
 if (ENV.PLAIN) Answer.EDGE = -9, Answer.SHARE = 0;
 UI.start(true, 0, 112);
 step(510);
 G.pause = async () => {};
 Opt.v.hints = 0;
-const p = G.player, seen = { whirls: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0 };
+const p = G.player, seen = { whirls: 0, swung: 0, thrown: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0 };
 G.onDeath = () => {}; // each run is over when he falls
-Bus.on('hit', e => e.move === 'castS' && seen.whirls++);
+Bus.on('hit', e => (e.move === 'castS' && seen.whirls++, e.move === 'swung' && seen.swung++, e.move === 'thrown' && seen.thrown++));
 Bus.on('slip', () => seen.slips++);
 Bus.on('hurt', e => (seen.hits++, (seen.taken += e.dmg)));
 {
@@ -58,7 +61,12 @@ const think = goal => {
     }
   }
   if (p.hp < p.maxHp * 0.38 && p.flask > 0 && (!f || dist2(f.pos, p.pos) > 2.6 || random() < 0.02)) return void (I.mag = 0, p.state === 'move' && p.press('heal'));
-  I.castHeld = p.cast.on; // held to the end
+  const C = p.cast;
+  I.castHeld = C.on && (/^(wind|ring)$/.test(C.phase) ? !!WHIRL : FLING > 0 && (/^(bite|come)$/.test(C.phase) || (C.phase === 'swing' && C.turns < 1)));
+  if (FLING && f && !C.on && p.st > 45 && p.state === 'move' && (FLING > 1 || L.length > 1) && random() < 0.06) {
+    const o = L.find(o => Flail.can(o) && dist2(o.pos, p.pos) > 1.8 && dist2(o.pos, p.pos) < C.reach);
+    if (o) return void ((I.mag = 0.3), (I.yaw = yawOf(p.pos, o.pos)), p.press('cast'));
+  }
   if (WHIRL && f && !p.cast.on && p.st > 45 && p.state === 'move' && L.filter(o => dist2(o.pos, p.pos) < 3).length >= (WHIRL === 1 ? 2 : 1) && random() < 0.12) return void ((I.mag = 0), (I.castHeld = true), p.press('cast'));
   const to = f ? f.pos : goal;
   if (!to) return void (I.mag = 0);
@@ -98,7 +106,7 @@ if (BOSS) {
     return take.call(this, h);
   };
 }
-const out = { MODE, SKILL, rules: ENV.PLAIN ? 'plain' : 'new', WHIRL };
+const out = { MODE, SKILL, rules: ENV.PLAIN ? 'plain' : 'new', WHIRL, FLAIL: FLING };
 const tally = n => Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +(v / n).toFixed(1)]));
 if (BOSS) {
   let won = 0, secs = 0, left = 0;
@@ -150,7 +158,29 @@ if (BOSS) {
     }
     return G.beacons.find(b => b.on && b.node != null);
   };
-  if (MODE === 'traits') {
+  if (MODE === 'duel') {
+    // each creature by itself on open ground against a fresh hero, with as many of them as it says
+    World.height = () => 0;
+    World.collide = (x, z) => [x, z];
+    out.duel = {};
+    for (const w of (ENV.WHO || 'chorister,hollow').split(',')) {
+      const [id, n] = w.split('*'), by = {}, was = { ...seen };
+      let won = 0, secs = 0;
+      const off = Bus.on('hurt', e => e.by && e.by.move && (by[e.by.move] = (by[e.by.move] || 0) + 1));
+      for (let i = 0; i < RUNS; i++) {
+        fresh([0, 0, 0]);
+        G.clearFoes();
+        p.flask = 0;
+        const L = [];
+        for (let k = 0; k < (n || 1); k++) L.push(await G.spawnFoe(id, { x: (k - ((n || 1) - 1) / 2) * 2.4, z: 7, yaw: PI, seed: 31 * i + k }));
+        for (const f of L) f.rouse(true);
+        secs += life(() => null, () => L.every(f => f.dead), 120);
+        if (L.every(f => f.dead)) won++;
+      }
+      off && off();
+      out.duel[w] = { won: won / RUNS, secs: round(secs / RUNS), taken: round((seen.taken - was.taken) / RUNS), hits: +((seen.hits - was.hits) / RUNS).toFixed(1), by };
+    }
+  } else if (MODE === 'traits') {
     // the same pair of singers, one of them marked
     const b = await land('shoal'), at = Toll.spots(b);
     out.traits = {};
@@ -168,13 +198,75 @@ if (BOSS) {
       }
       out.traits[t || 'none'] = [won / RUNS, round(secs / RUNS), round((seen.taken - was) / RUNS)];
     }
+  } else if (MODE === 'rooms') {
+    out.rooms = {};
+    out.dares = {};
+    for (const id of (ENV.WHERE || 'parish,kelp,vents').split(',')) {
+      await land(id);
+      for (let k = 0; k < 40; k++)
+        for (const n of World.nodes.slice())
+          if (n && n.doors) n.doors.forEach((d, i) => (d.to === undefined || d.to < 0) && World.nodes.length < 60 && World.realm.decide(n, d, i, 0));
+      for (const n of World.nodes.filter(n => n && n.kind === 'fight')) {
+        await G.travel(id, { node: n.id, at: { p: [n.x, n.y || 0, n.z], yaw: n.yaw }, quiet: true });
+        await App.follow;
+        step(4);
+        const t = Dare.of(n), who = {};
+        for (const q of n.foes) who[q.id] = (who[q.id] || 0) + 1;
+        let won = 0, stuck = 0, secs = 0, dared = 0;
+        const was = seen.taken, off = Bus.on('dare', e => e.phase === 'won' && dared++);
+        for (let i = 0; i < RUNS; i++) {
+          n.flags.dare = 0;
+          fresh([n.x, n.y, n.z], n.yaw);
+          Life.again();
+          for (let k = 0; k < 40 && Dare.mine(n).some(s => !s.foe); k++) await null, step(1);
+          const [x, , z] = n.world(0, -n.r * 0.6);
+          p.reset([x, World.height(x, z), z], n.yaw);
+          p.flask = p.maxFlask;
+          const e = Dare.lamps.find(e => e.n === n), up = () => Dare.mine(n).filter(Dare.up);
+          if (e) Dare.take(n, e.t, e.pay, e.p);
+          secs += life(() => up().map(s => (s.foe ? s.foe.pos : [s.o.x, 0, s.o.z])).sort((a, b) => dist2(a, p.pos) - dist2(b, p.pos))[0], () => !up().length, 120);
+          step(2);
+          if (!up().length) won++;
+          else if (!p.dead) stuck++;
+          Dare.end('gone');
+        }
+        if (typeof off === 'function') off();
+        out.rooms[n.tpl + '.' + n.id] = `${Object.entries(who).map(([k, v]) => v + ' ' + k).join(', ')}: won ${won}/${RUNS}, stuck ${stuck}, ${round(secs / RUNS)}s, taken ${round((seen.taken - was) / RUNS)}${t ? `, ${t.id} ${dared}/${RUNS}` : ''}`;
+      }
+    }
+  } else if (MODE === 'restless') {
+    // each creature as a restless one of the first and the sixth rank, against a hero who has raised nothing (LEVEL: each measure raised so far)
+    out.kinds = {};
+    for (const k in Growth.lv) Growth.lv[k] = +(ENV.LEVEL || 0);
+    Growth.tally();
+    const b = await land(ENV.WHERE || 'kelp'), at = Toll.spots(b);
+    out.LEVEL = +(ENV.LEVEL || 0);
+    for (const id of ENV.ONLY ? [ENV.ONLY] : Restless.who(G.region))
+      for (const rank of [-1, 0, 5]) {
+        // -1: an ordinary one with the same trait, to compare with
+        let won = 0, secs = 0;
+        const was = seen.taken;
+        for (let i = 0; i < RUNS; i++) {
+          fresh(G.placeOf(b.id).p, b.yaw);
+          p.flask = p.maxFlask;
+          for (const f of G.foes) if (f.spot.o.node != null) f.dormant = true;
+          const q = at[(i * 7) % at.length], s = G.spawnFoe(id, { x: q[0], z: q[2], guest: true, trait: ['barnacled', 'riptide', 'thirsting', 'lampdrunk'][i % 4], seed: i });
+          step(2);
+          await null;
+          if (rank >= 0) Restless.dress(s.foe, { name: 0, rank });
+          s.foe.rouse && s.foe.rouse(true);
+          secs += life(() => s.foe.pos, () => s.dead, 150);
+          if (s.dead) won++;
+        }
+        out.kinds[id + ' ' + rank] = [won / RUNS, round(secs / RUNS), round((seen.taken - was) / RUNS)];
+      }
   } else if (MODE === 'pair' || MODE === 'trio') {
     const b = await land('shoal'), at = Toll.spots(b);
     let won = 0, secs = 0;
     for (let i = 0; i < RUNS; i++) {
       fresh(G.placeOf(b.id).p, b.yaw);
       for (const f of G.foes) if (f.spot.o.node != null) f.dormant = true;
-      const s = ['tenor', 'treble', 'bass'].slice(0, MODE === 'pair' ? 2 : 3).map((part, k) => G.spawnFoe('chorister', { x: at[(i * 7 + k * 5) % at.length][0], z: at[(i * 7 + k * 5) % at.length][2], guest: true, trait: false, part }));
+      const s = ['tenor', 'treble', 'bass'].slice(0, { pair: 2, trio: 3 }[MODE]).map((part, k) => G.spawnFoe('chorister', { x: at[(i * 7 + k * 5) % at.length][0], z: at[(i * 7 + k * 5) % at.length][2], guest: true, trait: false, part }));
       step(2);
       await null;
       for (const q of s) q.foe && q.foe.rouse(true);

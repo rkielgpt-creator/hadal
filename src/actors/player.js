@@ -82,7 +82,7 @@ class Player {
     this.mo.reset();
     this.cast.drop();
     this.held = null;
-    this.body.tip = null;
+    this.body.hang.d = null;
     this.body.fresh = 1;
     this.body.swordFree = null;
     if (st !== 'move') this.start(st);
@@ -286,8 +286,11 @@ class Player {
       bd = 1e9;
     for (const f of G.foes) {
       if (!(f.open > 0) || f.dead) continue;
-      const d = dist2(f.pos, this.pos);
-      if (d < f.ripR + 0.95 && d < bd && abs(wrapA(yawOf(this.pos, f.pos) - this.yaw)) < 1.7) {
+      // one that cannot be turned round is finished where its heart is, so that is where he has to be
+      const still = f.coup && f.coup.still,
+        at = still ? f.vital() : f.pos,
+        d = dist2(at, this.pos);
+      if (d < (still ? f.coup.far + 1.9 : f.ripR + 0.95) && d < bd && abs(wrapA(yawOf(this.pos, at) - this.yaw)) < 1.7) {
         bd = d;
         best = f;
       }
@@ -322,28 +325,47 @@ class Player {
     const v = f.v || [0, 0];
     return yawOf(this.pos, [f.pos[0] + v[0] * 0.16, 0, f.pos[2] + v[1] * 0.16]);
   }
-  // the end of a staggered foe, chosen by its size and by which side of it he stands
+  // the end of a staggered foe: the way it asks for (Foe.coup), or chosen by its size and by which side of it he stands
   riposte(f) {
-    const y = yawOf(this.pos, f.pos),
+    const own = f.coup || {},
+      heart = f.vital(),
+      at = own.still ? heart : f.pos,
+      y = yawOf(this.pos, at),
       side = abs(wrapA(yawOf(f.pos, this.pos) - f.yaw)),
       big = f.heft !== undefined ? f.heft > 0 : f.r > 0.6,
-      n = big && HC.ripoB ? 'ripoB' : side > 1.05 && HC.ripoS ? 'ripoS' : 'ripo',
+      n = own.by || (big ? 'ripoB' : side > 1.05 ? 'ripoS' : 'ripo'),
       // never the same finish twice running
-      by = this.lastRipo && this.lastRipo[n] === n ? { ripo: 'ripoK', ripoS: 'ripoT', ripoB: 'ripoC' }[n] : n,
+      by = this.lastRipo && this.lastRipo[n] === n ? { ripo: 'ripoK', ripoS: 'ripoT', ripoB: 'ripoC', ripoD: 'ripoE' }[n] : n,
       c = HC[by];
     (this.lastRipo = this.lastRipo || {})[n] = by;
     this.yaw = y;
     this.start(n, 18, by);
     this.last = null;
     this.rf = f;
-    const d = f.ripR * (c.near || 1);
-    this.snap = { a: this.pos.slice(), b: [f.pos[0] - sin(y) * d, 0, f.pos[2] - cos(y) * d], t: 0 };
+    let d = f.ripR * (c.near || 1);
+    if (own.far) {
+      // so that he stands that far from its heart when the blade goes in. It turns to him first, if it can be turned
+      d = own.far + c.rootAt(c.stab) - c.rootAt(0.22);
+      if (!own.still) d += (heart[0] - f.pos[0]) * sin(f.yaw) + (heart[2] - f.pos[2]) * cos(f.yaw);
+    }
+    this.snap = { a: this.pos.slice(), b: [at[0] - sin(y) * d, 0, at[2] - cos(y) * d], t: 0 };
     f.onRiposte(this);
     G.cineRiposte(f, c);
     if (G.rc) G.rc.d = max(1.4, c.dur);
     Bus.emit('riposte', { foe: f });
     Snd.play('ripoStart', { p: this.pos });
     this.inv = c.dur + 0.5;
+  }
+  // where the blade has to go, and how much his pose is bent to take it there: all of it from the thrust until it comes out again (HeroMotion.drive)
+  into(c) {
+    const f = this.rf,
+      k = smooth(c.stab - 0.14, c.stab - 0.015, this.ct) * (1 - smooth(c.rip - 0.03, c.rip + 0.1, this.ct));
+    if (!f || k <= 0) return null;
+    const o = this.into_ || (this.into_ = {});
+    o.p = f.vital();
+    o.k = k;
+    o.near = (f.coup && f.coup.near) || 0.3;
+    return o;
   }
   // ───── each frame
   update(dt, I) {
@@ -379,7 +401,7 @@ class Player {
     const c = G.cam;
     if (!c || G.cut || G.cine || this.dead || (this.lock && !this.lock.dead) || !((c.idle || 0) > 0.35)) return;
     const f = this.aimF && !this.aimF.dead && !this.aimF.gone ? this.aimF : null,
-      out = this.cast.on && this.cast.phase !== 'wind' && this.cast.phase !== 'ring';
+      out = this.cast.on && this.cast.phase !== 'wind' && this.cast.phase !== 'ring' && this.cast.phase !== 'swing';
     let at = null,
       slack = 0.5;
     if (out && this.cast.o) {
@@ -567,6 +589,7 @@ class Player {
     m.ct = this.ct;
     m.key = this.state + this.key;
     m.upper = c && c.walk ? smooth(0, 0.22, this.ct) * smooth(0, 0.3, c.dur - this.ct) : 0;
+    m.into = c && c.ripo ? this.into(c) : null;
     m.busy = !!(G.cut || this.cast.on);
     m.hear = typeof Voice !== 'undefined' && Voice.left ? Voice.left() > 0.4 : false;
     m.above = !!G.lev;

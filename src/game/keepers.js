@@ -6,7 +6,7 @@
 const EBB = { root: 0, waist: 4, chest: 5, head: 8, boat: 11, arms: 13, hem: 21, plumb: 25, n: 27 };
 class SaintEbb extends Foe {
   constructor(assets, row, o) {
-    super({ kindName: 'ebb', hp: 820, maxHp: 820, stanceMax: 150, r: 1, ripR: 2.5, tall: 1, ...o });
+    super({ kindName: 'ebb', hp: 820, maxHp: 820, stanceMax: 150, r: 1, ripR: 2.5, coup: { by: 'ripoB', far: 1.25, near: 0.55, still: 1 }, tall: 1, ...o });
     this.rig = new Skel(assets.ebbBones);
     this.row = row;
     this.wicks = assets.ebbWicks;

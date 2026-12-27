@@ -357,6 +357,7 @@ Object.assign(UI, {
           ['roll', 'Roll to dodge', P('B'), K('roll')],
           ['flare', 'Raise the lantern just before impact', P('LB'), K('flare')],
           ['cast', 'Cast the anchor. Hold to whirl it first', P('LT'), K('cast')],
+          ['cast', 'Hold again as it hauls a light foe in, to swing and throw it', P('LT'), K('cast')],
           ['heal', 'Drink light to heal', P('X'), K('heal')],
           ['lock', 'Lock on to a foe', 'R3', K('lock')],
         ].map(([i, t, p, k]) => [i, t, d === 'pad' ? p : d === 'key' ? k : '']),
@@ -515,6 +516,17 @@ Object.assign(UI, {
           ],
         ]),
         '<div class="relight" hidden></div>',
+        F.pick([
+          'fps',
+          'Frame rate',
+          'Cool draws half as often, for a cooler phone and a longer battery.',
+          [
+            [60, 'Smooth', String(App.hz ? round(App.hz / App.per(60)) : 60)],
+            [30, 'Cool', String(App.hz ? round(App.hz / App.per(30)) : 30)],
+            // only where the screen has more to give
+            ...(App.per(60) > 1 || Opt.get('fps') === 0 ? [[0, 'Display', App.per(60) > 1 ? String(round(App.hz)) : 'Every refresh']] : []),
+          ],
+        ]),
         F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
         sl(['shake', 'Camera shake', '', 0, 1, 0.1]),

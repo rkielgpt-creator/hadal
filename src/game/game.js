@@ -132,7 +132,7 @@ const G = {
     let best = null,
       bs = 1e9;
     for (const f of this.foes) {
-      if (f.dead || f.dormant || f === (dir ? p.lock : null)) continue;
+      if (f.dead || f.dormant || f === (dir ? p.lock : null) || p.cast.swings(f)) continue;
       const d = dist2(f.pos, p.pos);
       if (d > 26) continue;
       const a = wrapA(yawOf(p.pos, f.pos) - c.yaw);
@@ -253,7 +253,7 @@ const G = {
       }
     }
     if (Input.auto && !p.lock && this.combat && !this.cut && !p.dead) {
-      const f = this.foes.find(f => this.awake(f) && f.state !== 'emerge' && dist2(f.pos, p.pos) < 7.5);
+      const f = this.foes.find(f => this.awake(f) && f.state !== 'emerge' && dist2(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
       if (f && !this.noAuto) this.lockOn(f);
     }
   },

@@ -367,6 +367,7 @@ class Abbess extends Foe {
       stanceMax: 190,
       r: 0.95,
       ripR: 2.35,
+      coup: { by: 'ripoB', far: 1.25, near: 0.5, still: 1 },
       name: 'Ondrel, the Hadal Abbess',
       kindName: 'abbess',
       tall: 1,
@@ -378,7 +379,7 @@ class Abbess extends Foe {
     this.rowS = R.takeRow(); // and the ones that burst from the floor
     const J = assets.abbessBones;
     this.J = J;
-    this.rig = new Humanoid(J, { ground: () => 0, gripR: assets.abbessGrip, gripL: [2.09, 1.9, 0.06] });
+    this.rig = new Humanoid(J, { ground: () => 0, gripR: assets.abbessGrip, gripL: [2.09, 1.9, 0.06], held: true });
     this.act = { mesh: assets.abbess, skin: 1, row, em: 1.4, rim: 0.4, ds: 0.9 };
     this.staff = { mesh: assets.crozier, m: m4(), em: 5, rim: 0.3 };
     this.ten = { mesh: assets.tentacle, skin: 1, row: this.rowT, copies: 12, stride: 9, glow: 1.6, rim: 0.4, em: 1 };
@@ -493,8 +494,6 @@ class Abbess extends Foe {
     if (random() < 0.4)
       for (let i = 0; i < 4; i++)
         FX.add({ p: h.p, v: [rnd(-2, 2), rnd(1, 3), rnd(-2, 2)], t: 3, s: rnd(0.02, 0.035), c: [1.1, 1.0, 1.1], l: 1.4, g: -9, d: 0.6, fl: 0.03 });
-    Snd.play('hitFlesh', { p: this.pos, r: 0.85 });
-    Snd.play('hitShell', { p: this.pos, v: 0.6, r: rnd(0.9, 1.1) });
     if ((this.ow || 0) < G.time) {
       this.ow = G.time + rnd(0.9, 2);
       Snd.play('abbessHurt', { p: this.pos, v: h.heavy ? 1 : 0.8 });

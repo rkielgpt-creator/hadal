@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)),
   OUT = path.join(ROOT, 'assets/sound');
 
 // packs that 0.7 did not have at all; the others are laid beside the old one of the same name
-const OWN = /^(forks|kit_reed|kit_forge|foe_sisters)$/;
+const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|in_\w+)$/;
 async function recipes() {
   const all = [];
   for (const f of fs.readdirSync(path.join(HERE, 'recipes')).sort()) {
@@ -100,9 +100,10 @@ const rate = x => {
   return e(10500) < all ? 24000 : e(14500) < all * 4 ? 32000 : 44100;
 };
 // to a file, because the header that tells players where the sound truly begins is written last
-const mp3 = (...x) => {
+// q: 4 is plain, 6 is for what is heard from afar
+const mp3 = (q, ...x) => {
   const f = path.join(os.tmpdir(), `hadal-${process.pid}-${threadId}.mp3`),
-    r = spawnSync('ffmpeg', ['-v', 'error', '-i', '-', ...(x.length > 1 ? ['-ar', '32000'] : []), '-c:a', 'libmp3lame', '-q:a', x.length > 1 ? '5' : '4', '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-y', f], { input: wav(...x), maxBuffer: 1 << 28 });
+    r = spawnSync('ffmpeg', ['-v', 'error', '-i', '-', ...(x.length > 1 ? ['-ar', '32000'] : []), '-c:a', 'libmp3lame', '-q:a', q, '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-y', f], { input: wav(...x), maxBuffer: 1 << 28 });
   if (r.status) throw Error('ffmpeg: ' + r.stderr);
   const b = fs.readFileSync(f);
   fs.unlinkSync(f);
@@ -115,10 +116,10 @@ if (!isMainThread) {
     const s = all[k];
     if (s.cell) {
       const { x, vol, len } = compose(s);
-      return parentPort.postMessage({ k, vol, len, n: x[0].length, data: workerData.listen ? wav(...x) : mp3(...x) });
+      return parentPort.postMessage({ k, vol, len, n: x[0].length, data: workerData.listen ? wav(...x) : mp3('5', ...x) });
     }
     const { x, vol } = render(s),
-      data = workerData.listen ? wav(x) : mp3(x);
+      data = workerData.listen ? wav(x) : mp3(/amb_/.test(s.pack) ? '6' : '4', x);
     parentPort.postMessage({ k, vol, n: x.length, rate: rate(x), data });
   });
 } else {

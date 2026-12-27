@@ -10,10 +10,56 @@ node tools/stage.mjs /tmp/sheet.jpg --foe gleaner
 
 The first command writes `build/foe_gleaner.json` and `.bin`. The second photographs the sculpture from eight sides in the game's own renderer. The third photographs the living creature through its moves. `tools/stage.mjs` also runs a script of your own and needs Playwright.
 
+While you sculpt, keep the stage open and photograph the source itself. The first picture takes about twenty seconds, the next ones a few seconds each:
+
+```sh
+KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
+```
+
+`--file` bakes any file that exports `default () => mesh` or `() => ({ name: mesh })`, for that picture only. `STUDIO=1` clears the room and lights it plainly, which shows form and surface best. Leave it out to see the thing as the game will. `VIEWS`, `SIZE` and `COLS` are explained at the top of `tools/stage.mjs`. With `bones` and `poses` exported, the sculpture is photographed bent as well.
+
 - `sdf.mjs` holds the shapes. Each one is a distance field with paint and bones. Join them in a `Group`. `k` sets how far a shape melts into the ones before it.
 - `mesh.mjs` turns a group into triangles, spends them where the surface bends, bakes occlusion, spreads the bone weights and builds the distant version. `sheet` makes thin surfaces such as cloth, fins and leaves.
+- `atlas.mjs` gives a mesh a picture of its surface. See below.
+- `parts.mjs` sculpts a large creature in parts, side by side, and makes only the changed ones again.
+- `old.mjs` lends pieces of the first creatures. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
 - `pack.mjs` writes the format that `src/core/gl.js` reads. Run `node tools/baker/test.mjs` after changing it. It re-encodes every shipped mesh and compares the bytes.
 
-Leave out `bone` for scenery. Mesh and value names must be unique across the whole game. A creature reads its pack through `packs: ['foe_name']` in its `Bestiary.add`, which is also what puts the pack into a release.
+Leave out `bone` for scenery. Mesh and value names must be unique across the whole game, with one exception: a sculpture may take the name of a model from before this tool. It then stands in its place everywhere, because `python3 tools/prepare.py` takes the old one out of its pack. Bake it into the box the old one had (`fit` in `models/_rock.mjs`). Rooms, paths and collisions were measured from that box.
+
+Things that break rather than bend, such as stone, ice and planks, want `crisp: { deg: 32, flat: 0.65 }` in `make`. A vertex on a sharp edge then gets one normal for each side. `models/_rock.mjs` has living rock to build from: `crag` makes a stone with beds, joints and broken faces, and `weather` colours it.
+
+A creature reads its pack through `packs: ['foe_name']` in its `Bestiary.add`, which is also what puts the pack into a release.
 
 Phones draw every triangle several times a frame, for the picture, the shadow and the reflection. The shadow and reflection use the distant version. Aim for 15,000 to 25,000 triangles for a creature that comes in groups and 45,000 for a keeper that fights alone.
+
+## Pictures of surfaces
+
+A creature needs triangles for its outline, not for its scratches. `wrap` unwraps a mesh and paints three images from the sculpture: fine relief, colour, and roughness beside metal. The vertices keep what changes slowly: occlusion, glow, softness, the detail layer and the bones.
+
+```js
+const { eel, eelMap } = wrap({ eel: make(body, { h: 0.004, tris: 14000, edge: 0.03, hue: 0 }) }, { name: 'eelMap', size: 1024 });
+export default () => ({ eel, eelMap });
+```
+
+- Paints then have two more functions, `fine` for relief too small for triangles and `look` for the last word on each point: worn edges, dirt in creases, stains. The top of `sdf.mjs` lists what they are told.
+- Pass `hue: 0` to `make`, so that it spends no triangles on borders between colours. Let `h` be about half the size of the smallest shape that matters.
+- Use 1024 for a creature and 2048 for the hero or a keeper. `wrap` prints how many millimetres a point of the picture covers. Below 3 is sharp from the play camera. The plain quality level halves the size.
+- The far version, the shadow, the reflection and pieces cut off a body are drawn from the vertex colours. `wrap` sets those to the mean of the picture around them.
+- Nothing in the game changes for a mesh without a picture.
+
+A large creature is written as parts, each a file of its own that exports `default () => mesh`:
+
+```js
+export default async () => ({ ...(await parts(import.meta.url, { eel: ['./eel/head.mjs', './eel/body.mjs'] }, { name: 'eelMap', size: 2048 })) });
+```
+
+## What a body must have
+
+Wounds are cut into the real triangles while the game runs, so a creature that bleeds has to follow these rules:
+
+- Its torso and limbs are closed solids, also under cloth. A cut opens onto what is inside, not onto air.
+- On the torso, shoulders, thighs and head, vertices lie 2 to 3 cm apart. Pass `edge: 0.03` to `make`.
+- Every joint runs through the middle of its limb, and limbs stand clear of the body in the pose it is sculpted in.
+- Every surface has the detail layer of what it really is. `LAYER_IS` in `src/core/wounds.js` turns layers into matter, and matter decides how it bleeds, burns and breaks.
+- The numbers, places and order of the bones belong to the animation. Changing them breaks every move the creature has.

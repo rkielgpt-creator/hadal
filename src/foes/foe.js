@@ -27,10 +27,17 @@ class Foe {
       o,
     );
     if (this.heft === undefined) this.heft = this.r > 0.6 ? 1 : 0; // 0 comes to the hero when hauled on the chain, 1 brings the hero to it
+    // coup: how the hero ends it when it stands open, if that is not simply a matter of its size. { by: 'ripo' | 'ripoS' (up from below) | 'ripoB' (he leaps) |
+    // 'ripoD' (down into something low), far: how far his feet are from vital() as the blade goes in, near: how near to it his fist may come,
+    // still: it cannot be turned to face him, so he goes to where its heart is, eye: how far off it is watched from }
     this.lost = {}; // parts that have been cut from it, by id
     this.pos = [o.x, World.height(o.x, o.z), o.z];
     this.home = { x: o.x, z: o.z, yaw: this.yaw };
     this.v = [0, 0];
+  }
+  // where the finishing blow goes in
+  vital() {
+    return this.core();
   }
   // a part of it has just come off (see docs/WOUNDS.md)
   onLose(part, h) {}

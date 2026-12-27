@@ -67,7 +67,7 @@ const HND_MOVES = {};
     [0.88, { pitch: 8, arch: -8, neck: [22, 0], head: [-22, 0, 0], jaw: 6, fore: [0.12, 0.24], hind: [0.2, -0.2], kF: 1, kH: 1, air: 0.3 }],
     [1.0, { y: -0.16, pitch: 16, arch: 18, neck: [4, 0], head: [-18, 0, 0], jaw: 8, fore: [0, 0.05], hind: [0.12, 0.16], kF: 0, kH: 0.6, air: 0 }],
     [1.5, all],
-  ], { root: [[0, 0], [0.52, -0.25], [0.6, 0], [0.98, 3.1], [1.12, 3.4]], reach: 0.55, least: 0.4, most: 1.45, stop: 0.1, hit: [[0.66, 0.92]], dmg: 14, peak: 0.52, release: 0.58, hold: 0.45,
+  ], { root: [[0, 0], [0.52, -0.25], [0.6, 0], [0.98, 3.1], [1.12, 3.4]], swing: 'houndHeavy', reach: 0.55, least: 0.4, most: 1.45, stop: 0.1, hit: [[0.66, 0.92]], dmg: 14, peak: 0.52, release: 0.58, hold: 0.45,
     use: { near: 1.6, far: 4.8, arc: 0.4, w: 1.2, cost: 24, cool: 5, tags: ['chase', 'opener', 'punish'] }, next: { back: 0.5 }, link: 1.15 });
   // in under your guard, for the hem or the ankle, and then it holds on
   K('tug', 1.25, [
@@ -168,6 +168,7 @@ class Hound extends Beast {
       flinch: 8,
       r: 0.36,
       ripR: 1.3,
+      coup: { by: 'ripoD', far: 0.95 },
       stagger: 2.6,
       noticeT: 0.95,
       speed: { walk: 1.7, run: 5.6, side: 3.2, back: 2.3, accel: 15, turn: 7.5 },
@@ -274,8 +275,39 @@ class Hound extends Beast {
       this.latched = false;
     });
   }
+  // on the hero's chain, or thrown from it: held by the chest, and the rest of it streams out behind
+  onSling(o) {
+    this.slung = o;
+    if (!o) return;
+    this.pos[0] = o.p[0];
+    this.pos[2] = o.p[2];
+    this.yaw = this.want.yaw = atan2(-o.out[0], -o.out[2]);
+    this.w = 0;
+    this.st = 0;
+  }
   over(P, dt) {
     const m = this.clip;
+    if (this.state === 'slung') {
+      const o = this.slung,
+        s = sin(this.sway.t * 23),
+        c = cos(this.sway.t * 17),
+        set = (k, ...v) => v.forEach((x, i) => (P[HND.at(k, i)] = x));
+      this.latched = false;
+      set('pitch', o && o.held ? 0.35 : 0.1);
+      set('roll', 0.55 + 0.15 * s);
+      set('arch', -0.35 + 0.14 * c);
+      set('side', 0.25 * s);
+      set('neck', -0.5, 0.25 * c);
+      set('head', -0.3, 0, 0.3 * s);
+      set('jaw', 0.8 + 0.2 * c);
+      set('ears', 1.2);
+      set('kF', 1);
+      set('kH', 1);
+      set('fore', 0.06 + 0.05 * c, 0.14 + 0.08 * s);
+      set('hind', 0.14 - 0.05 * s, -0.3 - 0.08 * c);
+      set('tail', 0.5, 0.4 * s);
+      return;
+    }
     if (this.state !== 'attack' || !m) {
       this.latched = false;
       if (!this.dead && random() < dt * 0.12) Snd.play(random() < 0.5 ? 'houndCreak' : 'houndIdle', { p: this.pos, v: 0.6 });
@@ -401,6 +433,11 @@ class Hound extends Beast {
     }
     // ears and tail
     K.bend(29, 0, 0, 0);
+    if (this.state === 'slung' && this.slung) {
+      // all of it hangs from where the chain has it
+      const d = vsub(this.slung.p, K.P[3]);
+      for (const q of K.P) for (let i = 0; i < 3; i++) q[i] += d[i];
+    }
     const e = p('ears') + clamp(sp * 0.05, 0, 0.4);
     K.L[29] = qeuler(0, -e * 0.7, -e * 0.45);
     K.L[30] = qeuler(0, e * 0.7, e * 0.45);

@@ -11,8 +11,16 @@
 //   k      metres over which it melts into what came before it (0.004)
 //   mk     the same for its paint alone (half of k)
 //   paint  { c: [r, g, b] as seen on screen, rough, metal, glow, soft, lay, scl, bump(x, y, z) metres outward, tone(x, y, z) → multiplies c }
+//          and, for meshes that get a picture of their surface (atlas.mjs), asked at every point of the picture:
+//          fine(x, y, z, own) relief in metres too small for triangles: scratches, stitches, pores
+//          look(t, x, y, z, own) the last word on a point, changed in place: t.c, t.rough, t.metal. It may read t.p where it is (use this for what should
+//          differ from side to side), t.n which way it faces, t.edge -1..1 (+ on ridges, - in creases, 3 mm across), t.form the same 14 mm across,
+//          t.ao how much sky it sees, t.h its fine relief
+//          x, y, z are where the shape was written, before mirror() and put(). own() gives the shape's own coordinates: a box or a plate its three
+//          axes, a ball the same, and everything with a length [angle round it, metres along it, metres from its middle]
 //   bone   a bone, or [[bone, t], ...] along the shape's own length, 0..1
 //   stiff  true: its bones are not smoothed into its neighbours' (plates, horns, tools)
+// mirror() turns fine, look and own with the shape. bump and tone it leaves where they are, unless the paint says own: true
 export const V = {
   add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
   sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -108,15 +116,19 @@ class Shape {
   along() {
     return 0;
   }
+  own(x, y, z) {
+    return [x - this.around[0], y - this.around[1], z - this.around[2]];
+  }
   prune(x, y, z, R, slack) {
     return this;
   }
 }
-const shape = (around, at, o = {}, along) => {
+const shape = (around, at, o = {}, along, own) => {
   const s = new Shape(o);
   s.around = around;
   s.at = at;
   if (along) s.along = along;
+  if (own) s.own = own;
   return s;
 };
 // anything of your own. around: [x, y, z, radius]
@@ -138,6 +150,7 @@ const local = (c, F, at) =>
       }
     : (x, y, z) => at(x - c[0], y - c[1], z - c[2]);
 const axes = o => o.F || (o.to || o.side ? frame(o.to, o.side) : null);
+const flatly = (x, y, z) => [x, y, z], round_ = (x, y, z) => [Math.atan2(x, z), y, sqrt(x * x + z * z)];
 
 // r: a radius, or three for an egg
 export function ball(c, r, o = {}) {
@@ -146,13 +159,13 @@ export function ball(c, r, o = {}) {
   return shape([...c, max(a, b, e)], local(c, axes(o), (x, y, z) => {
     const k0 = sqrt((x / a) ** 2 + (y / b) ** 2 + (z / e) ** 2), k1 = sqrt((x / (a * a)) ** 2 + (y / (b * b)) ** 2 + (z / (e * e)) ** 2);
     return k1 < 1e-6 ? -small : (k0 * (k0 - 1)) / k1;
-  }), o);
+  }), o, null, local(c, axes(o), flatly));
 }
 export const box = (c, h, r = 0.005, o = {}) =>
   shape([...c, V.len(h)], local(c, axes(o), (x, y, z) => {
     const a = abs(x) - h[0] + r, b = abs(y) - h[1] + r, e = abs(z) - h[2] + r;
     return sqrt(max(a, 0) ** 2 + max(b, 0) ** 2 + max(e, 0) ** 2) + min(max(a, b, e), 0) - r;
-  }), o, local(c, axes(o), (x, y) => clamp(y / (2 * h[1]) + 0.5)));
+  }), o, local(c, axes(o), (x, y) => clamp(y / (2 * h[1]) + 0.5)), local(c, axes(o), flatly));
 // a round bar from a to b, thicker at one end if you like
 export function bar(a, b, r1, r2 = r1, o = {}) {
   const ba = V.sub(b, a), l2 = V.dot(ba, ba) || 1e-9, rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1 / l2;
@@ -162,7 +175,7 @@ export function bar(a, b, r1, r2 = r1, o = {}) {
     if (Math.sign(Z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
     if (Math.sign(Y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
     return (sqrt(x2 * a2 * il2) + Y * rr) * il2 - r1;
-  }, o, (x, y, z) => clamp(((x - a[0]) * ba[0] + (y - a[1]) * ba[1] + (z - a[2]) * ba[2]) / l2));
+  }, o, (x, y, z) => clamp(((x - a[0]) * ba[0] + (y - a[1]) * ba[1] + (z - a[2]) * ba[2]) / l2), local(a, frame(ba, o.side), round_));
 }
 // a straight limb whose thickness changes on the way: prof is [[t, rx, rz], ...], t 0 at a and 1 at b. `side` is where rx is measured
 export function limb(a, b, prof, o = {}) {
@@ -178,7 +191,7 @@ export function limb(a, b, prof, o = {}) {
     // the ends are rounded: past them, distance along counts like distance out
     const X = x / rx, Z = z / rz, E = e / min(rx, rz), k0 = sqrt(X * X + Z * Z + E * E), k1 = sqrt((X / rx) ** 2 + (Z / rz) ** 2 + (E / min(rx, rz)) ** 2);
     return k1 < 1e-6 ? -min(rx, rz) : ((k0 * (k0 - 1)) / k1) * 0.9;
-  }), o, local(a, F, (x, y) => clamp(y / L)));
+  }), o, local(a, F, (x, y) => clamp(y / L)), local(a, F, round_));
 }
 // a curve through points, thickness r (number, list, or t → metres)
 export function curve(pts, n) {
@@ -211,9 +224,24 @@ export function rope(pts, r, o = {}) {
     }
     return d;
   };
+  // a frame that is carried along it without turning, so that a pattern can wind round it
+  let frames = null, runs = null;
   const s = shape([...c, R], at, o, (x, y, z) => {
     at(x, y, z);
     return (hit + bits[hit].along(x, y, z)) / n;
+  }, (x, y, z) => {
+    if (!frames) {
+      frames = [];
+      runs = [0];
+      for (let i = 0; i < n; i++) {
+        const T = V.sub(P[i + 1], P[i]);
+        frames.push(frame(T, i ? frames[i - 1][0] : o.side || [1, 0, 0]));
+        runs.push(runs[i] + V.len(T));
+      }
+    }
+    at(x, y, z);
+    const t = bits[hit].along(x, y, z), C = V.lerp(P[hit], P[hit + 1], t), q = [x - C[0], y - C[1], z - C[2]], F = frames[hit];
+    return [Math.atan2(V.dot(q, F[0]), V.dot(q, F[2])), lerp(runs[hit], runs[hit + 1], t), V.len(q)];
   });
   s.prune = (x, y, z, B, slack) => {
     // only the part of it that comes near
@@ -230,12 +258,12 @@ export function rope(pts, r, o = {}) {
   };
   return s;
 }
-export const ring = (c, R, r, o = {}) => shape([...c, R + r], local(c, axes(o), (x, y, z) => sqrt((sqrt(x * x + z * z) - R) ** 2 + y * y) - r), o);
+export const ring = (c, R, r, o = {}) => shape([...c, R + r], local(c, axes(o), (x, y, z) => sqrt((sqrt(x * x + z * z) - R) ** 2 + y * y) - r), o, null, local(c, axes(o), round_));
 export const drum = (c, R, h, r = 0.004, o = {}) =>
   shape([...c, sqrt(R * R + h * h)], local(c, axes(o), (x, y, z) => {
     const a = sqrt(x * x + z * z) - R + r, b = abs(y) - h + r;
     return min(max(a, b), 0) + sqrt(max(a, 0) ** 2 + max(b, 0) ** 2) - r;
-  }), o);
+  }), o, null, local(c, axes(o), round_));
 // a wall turned on a wheel: line [[radius, height], ...] and how thick. shape it further with o.warp(angle, height) → metres outward, and o.lift(angle) → metres up
 export function lathe(c, line, thick, o = {}) {
   const S = [];
@@ -254,7 +282,7 @@ export function lathe(c, line, thick, o = {}) {
       }
     }
     return (sqrt(d) - th(u)) * (warp || o.lift ? 0.8 : 1);
-  }), o, local(c, F, (x, y) => clamp((y - min(...ys)) / (max(...ys) - min(...ys)))));
+  }), o, local(c, F, (x, y) => clamp((y - min(...ys)) / (max(...ys) - min(...ys)))), local(c, F, round_));
 }
 // a flat outline [[x, y], ...] given depth: thick (half, metres) may be a number or (x, y) → metres
 export function plate(c, outline, thick, o = {}) {
@@ -270,7 +298,7 @@ export function plate(c, outline, thick, o = {}) {
     }
     const e = s * sqrt(d) + r, f = abs(z) - th(x, y) + r;
     return (min(max(e, f), 0) + sqrt(max(e, 0) ** 2 + max(f, 0) ** 2) - r) * (bow ? 0.85 : 1);
-  }), o, local(c, axes(o), (x, y) => clamp((y - y0) / (y1 - y0))));
+  }), o, local(c, axes(o), (x, y) => clamp((y - y0) / (y1 - y0))), local(c, axes(o), (x, y, z) => [x, y, bow ? z - bow(x, y) : z]));
 }
 // a shape made hollow, its wall t metres thick each way
 export function shell(s, t, o = {}) {
@@ -281,10 +309,19 @@ export function shell(s, t, o = {}) {
   e.around = [...s.around.slice(0, 3), s.around[3] + t];
   return e;
 }
+// the same shape put to another use. What is left of it after pruning must keep that use
+const used = (s, o) => {
+  const e = Object.assign(Object.create(s), o);
+  e.prune = (x, y, z, R, slack) => {
+    const q = s.prune(x, y, z, R, slack);
+    return q === s ? e : q && Object.assign(Object.create(q), o);
+  };
+  return e;
+};
 // takes away instead of adding; its paint colours the wound
-export const cut = (s, o = {}) => Object.assign(Object.create(s), o, { op: 'cut' });
+export const cut = (s, o = {}) => used(s, { ...o, op: 'cut' });
 // keeps only what lies inside it
-export const only = (s, o = {}) => Object.assign(Object.create(s), o, { op: 'only' });
+export const only = (s, o = {}) => used(s, { ...o, op: 'only' });
 
 // ───── the other half of a body. bones: { from: to } for those that change sides
 const flipV = p => [-p[0], p[1], p[2]];
@@ -294,6 +331,7 @@ export function mirror(s, bones = {}) {
   const e = Object.create(s);
   e.at = (x, y, z) => s.at(-x, y, z);
   e.along = (x, y, z) => s.along(-x, y, z);
+  e.into = (x, y, z) => (s.into ? s.into(-x, y, z) : [-x, y, z]);
   e.around = [-s.around[0], s.around[1], s.around[2], s.around[3]];
   e.prune = (x, y, z, R, slack) => {
     const q = s.prune(-x, y, z, R, slack);
@@ -303,6 +341,10 @@ export function mirror(s, bones = {}) {
     return f;
   };
   if (s.bone !== undefined) e.bone = Array.isArray(s.bone) ? s.bone.map(([b, t]) => [turn(b), t]) : turn(s.bone);
+  if (s.paint && s.paint.own) {
+    if (s.bump) e.bump = (x, y, z) => s.bump(-x, y, z);
+    if (s.paint.tone) e.paint = { ...s.paint, tone: (x, y, z) => s.paint.tone(-x, y, z) };
+  }
   return e;
 }
 export { flipV };
@@ -310,6 +352,7 @@ export { flipV };
 // a shape or a group picked up and set down: its own origin goes to c, its axes to F (see frame). bones: { from: to }, or one bone for all of it
 export function put(s, c, F = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], bones) {
   if (Array.isArray(s)) return s.flat(9).filter(Boolean).map(q => put(q, c, F, bones));
+  if (s instanceof Group) return new Group(put(s.list, c, F, bones), { k: s.k, mk: s.mk, op: s.op });
   const [X, Y, Z] = F, e = Object.create(s), into = f => (x, y, z) => {
     const a = x - c[0], b = y - c[1], d = z - c[2];
     return f(a * X[0] + b * X[1] + d * X[2], a * Y[0] + b * Y[1] + d * Y[2], a * Z[0] + b * Z[1] + d * Z[2]);
@@ -320,6 +363,7 @@ export function put(s, c, F = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], bones) {
   };
   e.at = into((x, y, z) => s.at(x, y, z));
   e.along = into((x, y, z) => s.along(x, y, z));
+  e.into = into((x, y, z) => (s.into ? s.into(x, y, z) : [x, y, z]));
   if (s.bump) e.bump = into(s.bump);
   if (s.paint && s.paint.tone) e.paint = { ...s.paint, tone: into(s.paint.tone) };
   const m = s.around;
@@ -412,4 +456,15 @@ export class Group {
       }
     return out;
   }
+}
+// where a line from outside first meets a shape: from `far` metres out along `out`, inward past p. For laying a crack, a seam or a drip on a surface
+export function land(g, p, out, far = 0.15) {
+  const n = V.norm(out);
+  let a = far;
+  for (let i = 0; i < 60 && a > -far; i++) {
+    const d = g.d(...V.mad(p, n, a));
+    if (d < 0.0004) break;
+    a -= max(d * 0.7, 0.0005);
+  }
+  return V.mad(p, n, a);
 }

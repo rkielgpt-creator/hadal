@@ -165,7 +165,7 @@ if (typeof Sinkers !== 'undefined') {
   add('swivel', {
     name: 'Chain Swivel',
     text: 'It lets a chain turn without twisting. The ship it came from could have used it.',
-    rule: 'The whirled anchor can make two more turns.',
+    rule: 'The whirled anchor, or a foe swung on its chain, can make two more turns.',
     where: 'none',
     found: 1,
     bound: 1,
@@ -187,6 +187,23 @@ if (typeof Sinkers !== 'undefined') {
         st.die = 0;
       },
     },
+  });
+  add('manacle', {
+    name: 'Broken Manacle',
+    text: 'Whoever wore it left by the narrow way.',
+    rule: 'Striking a foe that is marked or restless deals 15% more damage.',
+    where: 'none',
+    found: 1,
+    bound: 1,
+  });
+  add('gravechain', {
+    name: 'Grave Chain',
+    text: 'It ran round a plot nobody was in, and was found inside it.',
+    rule: 'Cast 15% farther, haul 30% harder, and whirl the anchor one more turn.',
+    where: 'none',
+    found: 1,
+    bound: 1,
+    mods: { cast: 1.15, haul: 1.3, turns: 1 },
   });
   add('ticket', {
     name: 'Ticket, Child, One Way',

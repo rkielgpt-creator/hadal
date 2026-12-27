@@ -40,6 +40,7 @@ Object.assign(Traits, {
     return L[0];
   },
   soften(f, d, poise, h) {
+    if (f.trait && h && h.by === G.player && Growth.worn.includes('manacle')) d *= 1.15;
     if (f.trait && f.trait.hurt) d = f.trait.hurt(f, d, poise, h);
     // a bellwether near by takes the edge off every blow but those meant for itself
     const b = G.foes.find(o => o !== f && o.trait === this.defs.bellwether && !o.dead && !o.dormant && !o.gone && dist2(o.pos, f.pos) < 8);
@@ -122,8 +123,9 @@ Traits.add('lampdrunk', {
       t0 = G.time,
       r = 2.7,
       burn = () => {
-        const k = sat((G.time - t0) / fuse),
-          q = [at[0], at[1] + 0.5, at[2]];
+        const k = sat((G.time - t0) / fuse);
+        if (!f.gone && f.row >= 0) [at[0], at[1], at[2]] = f.pos; // it may be on its way somewhere
+        const q = [at[0], at[1] + 0.5, at[2]];
         if (k < 1) {
           if (random() < 0.5) FX.embers(q, 1, 1 + 2 * k);
           FX.glows.push({ p: q, s: 0.3 + 0.8 * k, c: [1.8 * k, 0.85 * k, 0.25 * k] });

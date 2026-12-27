@@ -160,13 +160,14 @@ class Widow extends Beast {
   constructor(assets, row, o) {
     super(assets, row, {
       kind: 'widow',
-      hp: 124,
+      hp: 178,
       stanceMax: 66,
       mass: 1.35,
       flinch: 15,
       r: 0.55,
       ripR: 1.6,
       heft: 0.9,
+      coup: { by: 'ripo', far: 1.66, near: 0.86, eye: 3.4 }, // between its jaws
       stagger: 3,
       noticeT: 2.1,
       speed: { walk: 1.1, run: 3.3, side: 1.3, back: 1.5, accel: 7, turn: 3.6 },

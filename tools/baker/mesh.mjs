@@ -1,7 +1,8 @@
 // Turns a Group (sdf.mjs) into a finished mesh for pack.mjs: finds the surface, thins it out where it is flat, paints it, works out how much sky each
 // point sees, spreads the bones' pull, and makes the coarser version for the distance. Also: sheets and ropes made of triangles directly.
+// Every mesh also remembers how to ask the sculpture about any point near its surface (ats, src), so that atlas.mjs can give it a picture.
 import { V, Group, clamp, lerp } from './sdf.mjs';
-const { min, max, abs, sqrt, floor, ceil } = Math;
+const { min, max, abs, sqrt, floor, ceil, round } = Math;
 
 // ───── near any point only a few shapes matter: a grid of pruned groups
 class Near {
@@ -115,8 +116,9 @@ function skin(g, h) {
 }
 
 // ───── fewer triangles. Every vertex remembers the planes it stood for; the edge whose loss moves the surface least goes first.
-// cost(a, b) may add to that. stay: vertices keep their places (so a coarse version can share them)
+// cost(a, b) may add to that. stay: vertices keep their places (so a coarse version can share them). edge: no side grows longer than this (metres)
 export function thin(pos, idx, goal, o = {}) {
+  const long2 = o.edge ? o.edge * o.edge : 0;
   const n = pos.length / 3, p = Float64Array.from(pos), Q = new Float64Array(n * 10), tri = Uint32Array.from(idx), T = tri.length / 3, dead = new Uint8Array(T), gone = new Uint8Array(n), ver = new Uint32Array(n), F = Array.from({ length: n }, () => []);
   const plane = (a, b, c) => {
     const ux = p[b * 3] - p[a * 3], uy = p[b * 3 + 1] - p[a * 3 + 1], uz = p[b * 3 + 2] - p[a * 3 + 2], vx = p[c * 3] - p[a * 3], vy = p[c * 3 + 1] - p[a * 3 + 1], vz = p[c * 3 + 2] - p[a * 3 + 2];
@@ -260,7 +262,9 @@ export function thin(pos, idx, goal, o = {}) {
         const N = plane(i, j, k), c = i === v ? 0 : j === v ? 1 : 2, u = [i, j, k].map(q => [p[q * 3], p[q * 3 + 1], p[q * 3 + 2]]);
         u[c] = x;
         const M = V.cross(V.sub(u[1], u[0]), V.sub(u[2], u[0])), l = V.len(N) * V.len(M);
-        if (l > 1e-22 && V.dot(N, M) < 0.25 * l) {
+        let far = false;
+        if (long2) for (let q = 1; q < 3; q++) if ((u[(c + q) % 3][0] - x[0]) ** 2 + (u[(c + q) % 3][1] - x[1]) ** 2 + (u[(c + q) % 3][2] - x[2]) ** 2 > long2) far = true;
+        if (far || (l > 1e-22 && V.dot(N, M) < 0.25 * l)) {
           bad = true;
           break;
         }
@@ -356,8 +360,75 @@ function open(near, p, n, far) {
   return sum / DIRS.length;
 }
 
+// Stone breaks flat. Shading that runs smoothly across a break makes it look like cloth, so a vertex on one is given a normal for each side of it.
+// Both versions of the mesh are done, each by its own triangles. deg: how sharp a turn counts as a break. flat: how far normals follow the triangles, 0..1
+function crisp(m, near, h, { deg = 34, flat = 0.6 } = {}) {
+  const sharp = Math.cos((deg * Math.PI) / 180), from = [], nrm = [], n0 = m.lay.length, twins = Array.from({ length: n0 }, () => []);
+  const at = v => [m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]];
+  for (const key of ['idx', 'idx2']) {
+    const ix = m[key];
+    if (!ix) continue;
+    const T = ix.length / 3, F = [], C = [], round = Array.from({ length: n0 }, () => []);
+    for (let t = 0; t < T; t++) {
+      const [a, b, c] = [at(ix[t * 3]), at(ix[t * 3 + 1]), at(ix[t * 3 + 2])];
+      F.push(V.cross(V.sub(b, a), V.sub(c, a))); // as long as the triangle is large
+      C.push(V.mul(V.add(V.add(a, b), c), 1 / 3));
+      for (let q = 0; q < 3; q++) round[ix[t * 3 + q]].push(t);
+    }
+    const U = F.map(V.norm), to = new Uint32Array(ix.length);
+    for (let v = 0; v < n0; v++) {
+      // triangles that meet along an edge without a break belong to one side
+      const L = round[v], side = L.map((_, i) => i), root = i => (side[i] === i ? i : (side[i] = root(side[i])));
+      for (let i = 0; i < L.length; i++)
+        for (let j = 0; j < i; j++) {
+          let shared = 0;
+          for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (ix[L[i] * 3 + a] === ix[L[j] * 3 + b]) shared++;
+          if (shared > 1 && V.dot(U[L[i]], U[L[j]]) > sharp) side[root(i)] = root(j);
+        }
+      const p = at(v);
+      for (let i = 0; i < L.length; i++) {
+        if (root(i) !== i) continue;
+        const mine = L.filter((_, j) => root(j) === i);
+        let f = [0, 0, 0], c = [0, 0, 0];
+        for (const t of mine) {
+          f = V.add(f, F[t]);
+          c = V.add(c, C[t]);
+        }
+        f = V.norm(f);
+        // the true slope, asked a little way in from the break
+        let q = V.mad(p, V.norm(V.sub(V.mul(c, 1 / mine.length), p)), h * 1.2);
+        q = V.mad(q, f, -near.d(...q));
+        const g = V.norm(near.grad(...q, h * 0.4)), N = V.dot(g, f) > 0.6 ? V.norm(V.lerp(g, f, flat)) : f;
+        let k = twins[v].find(k => V.dot(nrm[k], N) > 0.985);
+        if (k === undefined) {
+          k = from.length;
+          from.push(v);
+          nrm.push(N);
+          twins[v].push(k);
+        }
+        for (const t of mine) for (let a = 0; a < 3; a++) if (ix[t * 3 + a] === v) to[t * 3 + a] = k;
+      }
+    }
+    m[key] = to;
+  }
+  for (const [k, w] of [['pos', 3], ['col', 4], ['mat', 4], ['lay', 1], ['scl', 1], ['bi', 4], ['bw', 4]]) {
+    if (!m[k]) continue;
+    const a = new m[k].constructor(from.length * w);
+    from.forEach((v, i) => {
+      for (let c = 0; c < w; c++) a[i * w + c] = m[k][v * w + c];
+    });
+    m[k] = a;
+  }
+  m.nrm = Float32Array.from(nrm.flat());
+  return m;
+}
+
 // o: h size of the finest detail (metres), tris, tris2 (default a quarter), ao how far shade reaches, melt how far bones pull (metres, 0.05),
+//    crisp { deg, flat } for things that break rather than bend: stone, ice, glass, planks
 //    touch(v) a last word on each vertex: v = { p, n, c, rough, metal, glow, soft, ao, edge (+ on ridges, - in creases), who } to change in place
+//    shade more shapes, that are not part of it but keep the sky off it: a cloak over a back, an arm beside a chest
+//    edge the longest side a triangle may have. For meshes that get a picture (atlas.mjs), which carries the colours: hue 0 spends no triangles on
+//    colour borders, reach is how far the sculpture may lie from the few triangles (metres), fine and look as in a paint, but for all of it
 export function make(g, o = {}) {
   if (!(g instanceof Group)) g = new Group([g]);
   const h = o.h || 0.01, t0 = Date.now(), raw = skin(g, h), tone = [], near = new Near(g, h * 6, max(h * 6, 0.05));
@@ -409,7 +480,7 @@ export function make(g, o = {}) {
     const p = tone[a], q = tone[b], d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2 + (p[4] - q[4]) ** 2 * 0.5 + (p[3] !== q[3] ? 0.03 : 0);
     return d * l * h * h * (o.hue === undefined ? 1 : o.hue);
   };
-  const t1 = Date.now(), low = thin(raw.pos, raw.idx, o.tris || 20000, { cost });
+  const t1 = Date.now(), low = thin(raw.pos, raw.idx, o.tris || 20000, { cost, edge: o.edge });
   // drop what is no longer used, then bring every vertex back onto the true surface
   const map = new Int32Array(n0).fill(-1), pos = [];
   const idx = low.idx.map(v => {
@@ -425,7 +496,7 @@ export function make(g, o = {}) {
     const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]], q = v => [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], N = V.cross(V.sub(q(b), q(a)), V.sub(q(c), q(a)));
     for (const v of [a, b, c]) for (let k = 0; k < 3; k++) face[v * 3 + k] += N[k];
   }
-  const t2 = Date.now(), W = [], stiff = [], air = new Near(g, max(h * 8, 0.06), 0.16);
+  const t2 = Date.now(), W = [], stiff = [], air = new Near(o.shade ? new Group([g, o.shade]) : g, max(h * 8, 0.06), 0.16);
   let bones = false;
   for (let i = 0; i < n; i++) {
     let p = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
@@ -469,19 +540,118 @@ export function make(g, o = {}) {
     });
   }
   if (o.tris2 !== 0) m.idx2 = thin(m.pos, idx, o.tris2 || floor(idx.length / 12), { stay: true }).idx;
-  if (o.log !== false) console.log(`  ${o.name || 'mesh'}: ${raw.idx.length / 3} → ${idx.length / 3} → ${m.idx2 ? m.idx2.length / 3 : 0} triangles, ${n} vertices, ${((t1 - t0) / 1000).toFixed(1)} + ${((t2 - t1) / 1000).toFixed(1)} + ${((Date.now() - t2) / 1000).toFixed(1)} s`);
+  if (o.crisp) crisp(m, near, h, o.crisp);
+  if (o.log !== false) console.log(`  ${o.name || 'mesh'}: ${raw.idx.length / 3} → ${idx.length / 3} → ${m.idx2 ? m.idx2.length / 3 : 0} triangles, ${m.lay.length} vertices, ${((t1 - t0) / 1000).toFixed(1)} + ${((t2 - t1) / 1000).toFixed(1)} + ${((Date.now() - t2) / 1000).toFixed(1)} s`);
+  m.ats = [asker(g, h, o)];
   return m;
 }
 
+// ───── what the picture of a surface asks, point by point: at(p, N, t, px, v, k, mesh). p lies on the few triangles, N is their smooth normal there, px how
+// far apart the points are, v and k the corners and their shares. The answer goes into t: n, c, rough, metal (and p, where the sculpture really is)
+export function blend(t, p, N, v, k, mesh) {
+  t.q = p;
+  t.N = N;
+  t.ao = mesh.mat[v[0] * 4] * k[0] + mesh.mat[v[1] * 4] * k[1] + mesh.mat[v[2] * 4] * k[2];
+  t.edge = t.edge || 0;
+  t.form = t.form || 0;
+  t.h = t.h || 0;
+}
+// tilts n by the slope of a height; f(point) → metres
+function tilt(n, p, e, f) {
+  const a = V.norm(V.cross(n, abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), b = V.cross(n, a), x = (f(V.mad(p, a, e)) - f(V.mad(p, a, -e))) / (2 * e), y = (f(V.mad(p, b, e)) - f(V.mad(p, b, -e))) / (2 * e);
+  return V.norm([n[0] - a[0] * x - b[0] * y, n[1] - a[1] * x - b[1] * y, n[2] - a[2] * x - b[2] * y]);
+}
+function asker(g, h, o) {
+  const R = o.reach || max(h * 1.5, 0.005), air = new Near(g, max(h * 4, 0.012), max(R * 2, 0.016) + 0.002), r1 = 0.003, r2 = 0.014;
+  return (p, N, t, px, v, k, mesh) => {
+    const d = a => air.d(p[0] + N[0] * a, p[1] + N[1] * a, p[2] + N[2] * a);
+    // from a little outside, inward along the smooth normal, to the first thing it meets
+    let a = R, e = d(a), best = 0, top = 1e9;
+    while (e <= 0 && a > -R) e = d((a -= R * 0.34));
+    for (let i = 0; i < 16; i++) {
+      if (abs(e) < top) {
+        top = abs(e);
+        best = a;
+      }
+      if (e < px * 0.05 || a < -R) break;
+      e = d((a -= max(e, px * 0.08)));
+    }
+    if (top > px) best = clamp(best, -R, R) * 0.5;
+    const q = V.mad(p, N, best), [x, y, z] = q, G = air.grad(x, y, z, max(px * 0.55, 0.0003));
+    let n = V.len(G) > 0.05 ? V.norm(G) : N;
+    if (V.dot(n, N) < 0) n = N;
+    t.p = q;
+    t.edge = clamp((air.d(x + n[0] * r1, y + n[1] * r1, z + n[2] * r1) + air.d(x - n[0] * r1, y - n[1] * r1, z - n[2] * r1)) / r1, -1, 1);
+    t.form = clamp((air.d(x + n[0] * r2, y + n[1] * r2, z + n[2] * r2) + air.d(x - n[0] * r2, y - n[1] * r2, z - n[2] * r2)) / r2, -1, 1);
+    blend(t, p, N, v, k, mesh);
+    const near = air.at(x, y, z), L = near ? near.who(x, y, z) : [], step = max(px * 0.6, 0.0004);
+    let sum = 0, rough = 0, metal = 0, hh = 0;
+    const c = [0, 0, 0], m = [0, 0, 0];
+    for (const [s, w] of L) {
+      const P = s.paint || {}, at = s.into ? s.into(x, y, z) : q, C = P.c || [0.5, 0.5, 0.5], T = P.tone ? P.tone(x, y, z) : 1, own = () => s.own(at[0], at[1], at[2]);
+      t.c = typeof T === 'number' ? V.mul(C, T) : [C[0] * T[0], C[1] * T[1], C[2] * T[2]];
+      t.rough = P.rough === undefined ? 0.6 : P.rough;
+      t.metal = P.metal || 0;
+      t.n = n;
+      t.h = 0;
+      t.who = s;
+      t.px = px;
+      let b = n;
+      if (P.fine) {
+        t.h = P.fine(at[0], at[1], at[2], own);
+        b = tilt(n, q, step, f => {
+          const i = s.into ? s.into(f[0], f[1], f[2]) : f;
+          return P.fine(i[0], i[1], i[2], () => s.own(i[0], i[1], i[2]));
+        });
+      }
+      if (P.look) P.look(t, at[0], at[1], at[2], own);
+      sum += w;
+      for (let i = 0; i < 3; i++) {
+        c[i] += clamp(t.c[i]) * w;
+        m[i] += b[i] * w;
+      }
+      rough += t.rough * w;
+      metal += t.metal * w;
+      hh += t.h * w;
+    }
+    sum = sum || 1;
+    t.c = V.mul(c, 1 / sum);
+    t.rough = rough / sum;
+    t.metal = metal / sum;
+    t.h = hh / sum;
+    t.n = V.len(m) > 1e-6 ? V.norm(m) : n;
+    if (o.fine) {
+      t.h += o.fine(x, y, z);
+      t.n = tilt(t.n, q, step, f => o.fine(f[0], f[1], f[2]));
+    }
+    if (o.look) o.look(t, x, y, z);
+    // never quite away from the triangle it is painted on
+    const f = V.dot(t.n, N);
+    if (f < 0.12) t.n = V.norm(V.mad(t.n, N, 0.14 - f));
+  };
+}
+// a mesh without a sculpture answers with what its own vertices say
+const plain = (p, N, t, px, v, k, mesh) => {
+  const mix = (a, i) => a[v[0] * 4 + i] * k[0] + a[v[1] * 4 + i] * k[1] + a[v[2] * 4 + i] * k[2];
+  t.p = p;
+  t.n = N;
+  t.c = [mix(mesh.col, 0), mix(mesh.col, 1), mix(mesh.col, 2)];
+  t.rough = mix(mesh.col, 3);
+  t.metal = mix(mesh.mat, 1);
+  t.edge = t.form = t.h = 0;
+  blend(t, p, N, v, k, mesh);
+};
+
 // ───── made of triangles from the start. f(u, v) → [x, y, z]; look(u, v) → { c, rough, metal, glow, soft, ao, lay, scl, bones: [[bone, weight], ...] }
-// two: a second face looking the other way, `two` metres behind
+// two: a second face looking the other way, `two` metres behind. In a picture (atlas.mjs) look is asked at every point, and may give a height h in metres
 export function sheet(nu, nv, f, look, two = 0) {
-  const n = (nu + 1) * (nv + 1), S = two ? 2 : 1, m = { pos: new Float32Array(n * 3 * S), nrm: new Float32Array(n * 3 * S), col: new Float32Array(n * 4 * S), mat: new Float32Array(n * 4 * S), lay: new Uint8Array(n * S), scl: new Float32Array(n * S) }, idx = [];
+  const n = (nu + 1) * (nv + 1), S = two ? 2 : 1, m = { pos: new Float32Array(n * 3 * S), nrm: new Float32Array(n * 3 * S), col: new Float32Array(n * 4 * S), mat: new Float32Array(n * 4 * S), lay: new Uint8Array(n * S), scl: new Float32Array(n * S), par: new Float32Array(n * 3 * S) }, idx = [];
   let bones = false;
   for (let s = 0; s < S; s++)
     for (let j = 0, i = s * n; j <= nv; j++)
       for (let q = 0; q <= nu; q++, i++) {
         const u = q / nu, v = j / nv, p = f(u, v), e = 1e-3, N = V.norm(V.cross(V.sub(f(u + e, v), f(u - e, v)), V.sub(f(u, min(1, v + e)), f(u, max(0, v - e))))), k = s ? -1 : 1, l = look(u, v, s);
+        m.par.set([u, v, s], i * 3);
         m.pos.set(s ? V.mad(p, N, -two) : p, i * 3);
         m.nrm.set(V.mul(N, k), i * 3);
         m.col.set([...l.c, l.rough === undefined ? 0.6 : l.rough], i * 4);
@@ -507,6 +677,22 @@ export function sheet(nu, nv, f, look, two = 0) {
         }
       }
   m.idx = Uint32Array.from(idx);
+  m.ats = [
+    (p, N, t, px, v, k, mesh) => {
+      const [a, b, s] = [0, 1, 2].map(i => mesh.par[v[0] * 3 + i] * k[0] + mesh.par[v[1] * 3 + i] * k[1] + mesh.par[v[2] * 3 + i] * k[2]), l = look(a, b, round(s));
+      t.p = p;
+      t.n = N;
+      t.c = l.c;
+      t.rough = l.rough === undefined ? 0.6 : l.rough;
+      t.metal = l.metal || 0;
+      t.edge = t.form = 0;
+      t.h = l.h || 0;
+      blend(t, p, N, v, k, mesh);
+      if (l.h === undefined) return;
+      const e = 2e-3, X = V.sub(f(a + e, b), f(a - e, b)), Y = V.sub(f(a, b + e), f(a, b - e)), i = px / (V.len(X) / (2 * e) || 1), j = px / (V.len(Y) / (2 * e) || 1), H = (u, v) => look(clamp(u), clamp(v), round(s)).h, x = (H(a + i, b) - H(a - i, b)) / (2 * px), y = (H(a, b + j) - H(a, b - j)) / (2 * px);
+      t.n = V.norm(V.mad(V.mad(N, V.norm(X), -x), V.norm(Y), -y));
+    },
+  ];
   return m;
 }
 // several meshes as one
@@ -531,5 +717,18 @@ export function join(...L) {
     }
     out[k] = Uint32Array.from(a);
   }
+  // whom to ask about each triangle
+  out.ats = [];
+  out.src = new Uint8Array(out.idx.length / 3);
+  if (L.some(m => m.par)) out.par = new Float32Array(out.lay.length * 3);
+  let t = 0, v = 0;
+  for (const m of L) {
+    const base = out.ats.length;
+    out.ats.push(...(m.ats || [plain]));
+    for (let i = 0; i < m.idx.length / 3; i++) out.src[t++] = base + (m.src ? m.src[i] : 0);
+    if (m.par) out.par.set(m.par, v * 3);
+    v += m.lay.length;
+  }
+  if (out.ats.length > 255) throw new Error('Too many parts in one mesh');
   return out;
 }

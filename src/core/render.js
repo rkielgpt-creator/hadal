@@ -48,16 +48,16 @@ const R = {
     const P = this.P;
     texturePrograms(P);
     // programs with a C can throw pixels away (nets, dissolving bodies, ground that is becoming). The plain ones cannot, which lets phones skip everything hidden behind something else
-    P.skin = new Program('skin', VS_MAIN, FS_MAIN, hq + 'SKIN=1');
-    P.skinC = new Program('skinC', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1');
-    P.skinW = new Program('skinW', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1 WND=1'); // a body with wounds on it (core/wounds.js)
+    P.skin = new Program('skin', VS_MAIN, FS_MAIN, hq + 'SKIN=1 PIC=1');
+    P.skinC = new Program('skinC', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1 PIC=1');
+    P.skinW = new Program('skinW', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1 WND=1 PIC=1'); // a body with wounds on it (core/wounds.js)
     Gore.programs(P);
     P.inst = new Program('inst', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1');
     P.instC = new Program('instC', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1 CUT=1 BORN=1');
     P.sway = new Program('sway', VS_MAIN, FS_MAIN, hq + 'INST=1 SWAY=1');
     P.swayC = new Program('swayC', VS_MAIN, FS_MAIN, hq + 'INST=1 SWAY=1 CUT=1 BORN=1');
-    P.plain = new Program('plain', VS_MAIN, FS_MAIN, hq + 'PLAIN=1');
-    P.plainC = new Program('plainC', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 CUT=1 BORN=1');
+    P.plain = new Program('plain', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 PIC=1');
+    P.plainC = new Program('plainC', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 CUT=1 BORN=1 PIC=1');
     P.terr = new Program('terrain', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1');
     P.terrC = new Program('terrainC', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1 CUT=1 BORN=1');
     P.grI = new Program('grainI', VS_GRAIN, FS_GRAIN, 'INST=1');
@@ -94,7 +94,7 @@ const R = {
     P.vol = new Program('vol', FSV, FS_VOL, 'STEPS=' + this.Q.steps + (this.Q.hq ? ' GLOW=1' : ''));
     if (this.Q.hq) P.ao = new Program('ao', FSV, FS_AO);
     P.occ = new Program('contact', VS_OCC, FS_OCC);
-    P.comp = new Program('comp', FSV, FS_COMP);
+    P.comp = new Program('comp', FSV, FS_COMP, this.Q.hq ? 'AO=1' : '');
     if (this.Q.taa) P.taa = new Program('taa', FSV, FS_TAA, this.Q.hq ? 'HQ=1' : '');
     P.vblur = new Program('vblur', FSV, FS_VBLUR);
     P.down = new Program('down', FSV, FS_DOWN);
@@ -109,8 +109,14 @@ const R = {
     this.vSz = [100, 40, 100];
     this.hgt = texture({ w: 1, h: 1, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: new Float32Array([-0.1]) });
     this.hr = [-50, -50, 100, 100];
-    const f = { ifmt: caps.half ? gl.RGBA16F : gl.RGBA8 };
+    // the ripples keep a height and the height before it: two channels, half the bytes of four
+    const f = { ifmt: caps.half ? gl.RG16F : gl.RGBA8 };
     this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
+    if (caps.half && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      this.ripA.free();
+      f.ifmt = gl.RGBA16F;
+      this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
+    }
     this.ripB = new Target(this.Q.rip, this.Q.rip, { color: f });
     for (const t of [this.ripA, this.ripB]) {
       t.bind();
@@ -128,6 +134,7 @@ const R = {
     this.env = { t: c, target: gl.TEXTURE_CUBE_MAP };
     this.grey = texture({ w: 1, h: 1, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array([225, 0, 0, 128]) });
     this.black = texture({ w: 1, h: 1, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array([0, 0, 0, 255]) });
+    this.noPic = texture({ w: 1, h: 1, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(8) });
   },
   // paint the textures the first time anything is drawn: by then every program has had time to compile
   warm() {
@@ -338,6 +345,22 @@ const R = {
     for (const p of pl) if (p[0] * s.c[0] + p[1] * s.c[1] + p[2] * s.c[2] + p[3] < -radius) return false;
     return true;
   },
+  // A body far off takes its coarse mesh once the edges of that one are under a pixel and a half on the picture: its fine one is then
+  // several triangles to the pixel, and no eye can tell the two apart. Measured to the nearest point of the body; it holds on a little before changing back.
+  coarse(a, E) {
+    const m = a.mesh;
+    if (!m.e2 || a.copies) return 0;
+    let d, s = 1;
+    const b = a.skin && PoseBounds.box(a);
+    if (b) d = hypot(max(0, b[0] - E[0], E[0] - b[3]), max(0, b[1] - E[1], E[1] - b[4]), max(0, b[2] - E[2], E[2] - b[5]));
+    else if (a.skin) return 0;
+    else {
+      const M = a.m;
+      s = max(hypot(M[0], M[1], M[2]), hypot(M[4], M[5], M[6]), hypot(M[8], M[9], M[10]));
+      d = max(0, hypot(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
+    }
+    return (a._lo = m.e2 * s * this.cam.P[5] * this.main.h * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
+  },
   // what each pass of the last picture cost: [triangles, draw calls]
   cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
   tally(k, f) {
@@ -372,6 +395,7 @@ const R = {
           Gore.ground(p);
           if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
+          if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
           p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
           if (pre === 'r') p.set('uClipY', clip);
         } else p.set('uT', this.t);
@@ -402,7 +426,9 @@ const R = {
           .set('uDis', a.dis || Z)
           .set('uTint', a.tint || [1, 1, 1])
           .set('uEmC', a.emc || [1, 1, 1]);
-      const lo = !main || (a.copies && this.lodK < 0.5) ? 1 : 0;
+      const lo = !main || (a.copies && this.lodK < 0.5) || (!G_ && this.coarse(a, eye)) ? 1 : 0,
+        pic = !lo && a.mesh.pic;
+      if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
       if (a.two) gl.disable(gl.CULL_FACE);
       if (a.copies)
         for (let i = 0; i < a.copies; i++) {
@@ -427,7 +453,7 @@ const R = {
       c.draw();
     }
     if (pre === 'd') return;
-    this.drawGround(pre, pl, use);
+    this.drawGround(pre, pl, use, eye);
   },
   ripples(cx, cz) {
     const N = this.Q.rip,
@@ -561,6 +587,7 @@ const R = {
     const color = this.addUp(c, J);
     // 5 transparent layers: sprites, trails, veils
     for (const f of this.transp) f(c);
+    if (this.masked) caps.dbi.colorMaskiOES(1, true, true, true, true), (this.masked = 0);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -712,7 +739,11 @@ const R = {
     fsTri();
     this.hisOk = 1;
     [this.hisA, this.hisB] = [this.hisB, this.hisA];
-    if (this.dual) gl.drawBuffers(this.onlyColor);
+    // The transparent layers go on the display alone. Switching the history output off with drawBuffers
+    // ends the pass: a tile GPU then stores the whole picture and loads it again. Masking that one
+    // output keeps the layers in the pass the resolve began (render() takes the mask off after them).
+    if (this.dual && caps.dbi) caps.dbi.colorMaskiOES(1, false, false, false, false), (this.masked = 1);
+    else if (this.dual) gl.drawBuffers(this.onlyColor);
     else {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.hisA.f);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.comp.f);

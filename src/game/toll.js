@@ -39,8 +39,8 @@ const Toll = {
   can(b) {
     return !this.on && b.on && b.node !== undefined && b.node !== null && !(G.region === 'shoal' && !Shoal.beyond) && this.who().length > 0 && this.spots(b).length >= 6;
   },
-  who() {
-    const t = (Regions.defs[G.region] || {}).foes || {};
+  who(region = G.region) {
+    const t = (Regions.defs[region] || {}).foes || {};
     return Object.keys(t).filter(id => {
       const d = Bestiary.defs[id];
       return t[id] > 0 && d && !(d.tags || []).includes('keeper') && !(d.packs || []).some(n => Assets.absent(n));

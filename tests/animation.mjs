@@ -3,6 +3,11 @@
 // Exercise both solvers with identical full-detail hero, gear and enemy bones.
 // Compare every cloth vertex (including normals, UVs and tangents) before
 // the GPU. Timings are diagnostic only and exclude GL driver and drawing.
+// Since 0.7 arms reach for what they hold differently, go round the body, and the
+// lantern hangs with friction, all on purpose (tests/hands.js and tests/clearance.js
+// are about them). For the comparison the current solver is given back the arm and
+// the lantern of the old one, so that everything else must still agree to the last
+// bit. The timings are those of the real ones.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,14 +16,57 @@ assert(Number.isInteger(frames) && frames > 0 && Number.isInteger(runs) && runs 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const old = 'v/9e6aa27d13/';
 const assets = JSON.parse(read(old + 'data/hero.json')).meta;
-function load(path) {
+// Later declarations of a function win, so these take the place of the current ones.
+const ARM = `
+Bulk.prototype.off = p => p;
+Bulk.prototype.lean = HeroRig.prototype.perch = (G, d) => d;
+HeroRig.prototype.fill = function () { this.bulk.P = this.P; };
+Pendant.prototype.step = function (h, dt, floor, bulk) {
+  if (!this.at || vdist(this.at, h) > 1) this.was = this.at = [h[0], h[1] - 0.25, h[2]];
+  const dd = min(dt, 0.04) / 3;
+  for (let i = 0; i < 3; i++) {
+    const v = vmul(vsub(this.at, this.was), exp(-2.2 * dd));
+    this.was = this.at;
+    this.at = vadd(this.at, v);
+    this.at[1] -= 9.8 * dd * dd;
+    this.at = vmad(h, vnorm(vsub(this.at, h)), 0.25);
+    if (this.at[1] < floor) this.at[1] = floor;
+    for (const a of [14, 15]) {
+      const A = bulk.P[a], ba = vsub(bulk.P[a + 1], A), u = sat(vdot(vsub(this.at, A), ba) / vdot(ba, ba)),
+        d = vsub(this.at, vmad(A, ba, u)), L = vlen(d);
+      if (L < 0.17 && L > 1e-4) this.at = vmad(this.at, d, (0.17 - L) / L);
+    }
+  }
+  this.h = h;
+  this.w = this.at.map((x, i) => (x - this.was[i]) / dd);
+  return (this.d = vmul(vnorm(vsub(h, this.at)), -1));
+};
+function reachGrip(body, s, G, S, dir, pole, dt, hold, hang) {
+  if (!s && hang) dir = hold > 0 ? vnorm(vlerp(hang, dir, hold)) : hang;
+  const rig = body.arms[s], ua = s ? 11 : 7, back = vmul(pole, -1);
+  let fd = (body.fDir || (body.fDir = [[0, -1, 0], [0, -1, 0]]))[s], q, W;
+  for (let it = 0; it < 2; it++) {
+    let axis = vsub(fd, vmul(dir, vdot(fd, dir)));
+    if (vlen(axis) < 0.12) axis = vsub(back, vmul(dir, vdot(back, dir)));
+    axis = vnorm(axis);
+    q = qmul(qbasis(axis, vcross(dir, axis), dir), rig.inverse);
+    W = limbIK(body, S, vsub(G, qrot(q, rig.offset)), body.len.ua, body.len.fa, pole, rig, ua, ua + 1);
+    fd = vnorm(vsub(W, body.P[ua + 1]));
+  }
+  body.fDir[s] = fd;
+  body.P[ua + 2] = W;
+  body.R[ua + 2] = q;
+  return vadd(W, qrot(q, rig.offset));
+}
+function swing(a, b, k) { return vnorm(vlerp(a, b, k)); }`;
+function load(path, arm = '') {
   // Hold renderer, math, clips and data constant to isolate animation changes.
   const files = [old+'js/core/math', old+'js/core/render', path+'core/anim', old+'js/actors/clips',
     path+'actors/rig', path+'actors/cape', path+'actors/herobody'];
   const src = files.map(f => read(f + '.js')).join('\n');
-  return src + '\nreturn {R, MAXB, HeroBody, Humanoid, Cloth, Strand, HC, NCH, GROUPS, qaxis};';
+  return src + arm + '\nreturn {R, MAXB, HeroBody, Humanoid, Cloth, Strand, HC, NCH, GROUPS, qaxis};';
 }
-const input = { assets, frames, runs, scripts: [load(old+'js/'),load('src/')] };
+const input = { assets, frames, runs, scripts: [load(old+'js/'),load('src/',ARM),load('src/')] };
 
 // Self-contained so exactly the same workload runs in Node and Chromium.
 function bench({assets, frames, runs, scripts}, strict) {
@@ -26,7 +74,7 @@ function bench({assets, frames, runs, scripts}, strict) {
   const gl = { createBuffer: () => ({}), createVertexArray: () => ({}), bindBuffer: noop, bindVertexArray: noop,
     bufferData: noop, enableVertexAttribArray: noop, vertexAttribPointer: noop, bufferSubData: noop };
 
-  const [before, after] = scripts.map(s => new Function('gl', 'window', s)(gl, {}));
+  const [before, after, real] = scripts.map(s => new Function('gl', 'window', s)(gl, {}));
   const {sin, cos} = Math;
   const ground = (x,z) => 0.27*sin(x*1.3) + 0.1*cos(z*0.8);
   function setup(X) {
@@ -138,8 +186,8 @@ function bench({assets, frames, runs, scripts}, strict) {
     return [sim,vertices,sim+vertices].map(t=>t/frames);
   }
   if (runs) {
-    const samples = new Map([[before,[]],[after,[]]]);
-    for(let r=0;r<runs;r++) for(const X of r%2?[before,after]:[after,before]) samples.get(X).push(time(X));
+    const samples = new Map([[before,[]],[real,[]]]);
+    for(let r=0;r<runs;r++) for(const X of r%2?[before,real]:[real,before]) samples.get(X).push(time(X));
     for(const [X,s] of samples) {
       const mean = i => +(s.reduce((t,q)=>t+q[i],0)/s.length).toFixed(1);
       result[X===before?'0.5':'current'] = {simulationUs:mean(0), refinementUs:mean(1), totalUs:mean(2)};

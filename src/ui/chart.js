@@ -832,6 +832,7 @@ const Chart = {
     page: 'M-7 -10H3L7 -6V10H-7ZM3 -10V-6H7M-4 -3H4M-4 1H4M-4 5H1',
     item: 'M0 -6L4 0L0 6L-4 0Z',
     hook: 'M0 -9V2A4 4 0 1 1 -4 -1M0 -9A1.500 1.500 0 1 0 .1 -9',
+    restless: 'M-6 10V-1A6 7.500 0 0 1 6 -1V10L3 7L0 10L-3 7ZM-2.500 -2V0M2.500 -2V0M-10 -6L-8 -5M10 -6L8 -5M0 -13V-11',
     way: '',
   },
   sign(g, kind, x, y, r, o = {}) {

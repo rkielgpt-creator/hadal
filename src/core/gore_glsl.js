@@ -115,7 +115,10 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
 #endif`,
   fe: `
 #ifdef WND
- col+=wEm;
+ col+=wEm*(uGE<0.?1.+uGE:1.); // below nothing: the fire in it is going out
+#endif
+#if (defined(TERRAIN)||defined(RINGS))&&!defined(REFL)
+ col+=stE;
 #endif`,
   // the ground: whatever Stains has stamped into its window. Lies in the joints first, then over the stones
   gd: `
@@ -124,10 +127,14 @@ uniform sampler2D uStC;uniform sampler2D uStW;uniform vec4 uStR;
 #endif`,
   g: `
 #if (defined(TERRAIN)||defined(RINGS))&&!defined(REFL)
+ vec3 stE=vec3(0.);
  {vec2 gd=abs(vP.xz-uStR.xy);float gf=max(length(dFdx(vP.xz)),length(dFdy(vP.xz)))/uStR.z*float(textureSize(uStC,0).x);if(uStR.w>0.&&max(gd.x,gd.y)<uStR.z*.47&&Ng.y>.3){vec2 su=vP.xz/uStR.z;float deep=smoothstep(.0,-.06,vP.y);vec4 sc=textureLod(uStC,su,max(log2(max(gf,.01))-.6,deep*2.5));if(sc.a>.008){vec4 st=textureLod(uStW,su,0.);float hh=st.g*2.-1.,gs=st.r/max(st.a,.02);
   float k=smoothstep(.16,.40,sc.a+(.45-dt.b)*.6*(1.-sc.a))*mix(1.,.45,deep);vec3 c=sc.rgb/max(sc.a,.02);c*=c;float op=smoothstep(.05,.75,sc.a);alb=mix(alb*mix(1.,.55,k),c*(.65+.6*dt.b),k*op);metal*=1.-k*op;
   float wt=k*gs*op;rough=mix(rough,.07,wt);if(gs<.3)rough=mix(rough,.95,k*op*.8);N=normalize(mix(N,Ng,wt*.75));
-  if(abs(hh)>.03){float e=1./float(textureSize(uStW,0).x);vec2 gr=vec2(textureLod(uStW,su+vec2(e,0.),0.).g-textureLod(uStW,su-vec2(e,0.),0.).g,textureLod(uStW,su+vec2(0.,e),0.).g-textureLod(uStW,su-vec2(0.,e),0.).g);N=normalize(N-vec3(gr.x,0.,gr.y)*1.7);if(hh<0.){ao*=1.+hh*.75;alb*=1.+hh*.55;}}}}}
+  if(abs(hh)>.03){float e=1./float(textureSize(uStW,0).x);vec2 gr=vec2(textureLod(uStW,su+vec2(e,0.),0.).g-textureLod(uStW,su-vec2(e,0.),0.).g,textureLod(uStW,su+vec2(0.,e),0.).g-textureLod(uStW,su-vec2(0.,e),0.).g);N=normalize(N-vec3(gr.x,0.,gr.y)*1.7);if(hh<0.){ao*=1.+hh*.75;alb*=1.+hh*.55;}}
+  // still hot: a skin forms on it, first in islands, and what is left shows between them and then only down in the cracks
+  float ht=st.b/max(st.a,.02);if(ht>.01){vec2 hw=vec2(uT*.004,-uT*.003);float hn=texture(uCau,vP.xz*.9+hw).b*.65+texture(uCau,vP.xz*2.7-hw).a*.45-.55;float bare=smoothstep(.62,.80,ht+hn*.9);float hq=ht*mix(smoothstep(.62,.16,dt.b)*.55+smoothstep(.10,.0,abs(hn))*.45,1.,bare)*op;
+   stE=vec3(1.5,.10,.008)*hq+vec3(3.0,.85,.09)*hq*hq*hq*(.55+hn*1.6);alb*=mix(1.,.5,bare);rough=mix(rough,.55,k*op);}}}}
 #endif`,
   // what has been spilt into the water hangs in it as smoke does in air
   wd: `

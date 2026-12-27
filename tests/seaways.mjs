@@ -34,8 +34,8 @@ const build = (G, M, n) => {
 function compareTile(A, B, i) {
   const a = build(old, A, A.nodes[i]), b = build(X, B, B.nodes[i]);
   // A creature invented since 0.3 may live in an old room, but its ground, walls and everything found there may not move.
-  // The arrays are huge: say what differs, never print them.
-  const [{ foes: was, ...before }, { foes: now, ...after }] = [a.node, b.node], at = [A.id, A.seed, A.nodes[i].tpl, i].join(' ');
+  // Nor does it matter what can be heard in it now (src/gen/heard.js). The arrays are huge: say what differs, never print them.
+  const [{ foes: was, ...before }, { foes: now, heard, ...after }] = [a.node, b.node], at = [A.id, A.seed, A.nodes[i].tpl, i].join(' ');
   for (const key of ['terr', 'inst', 'grids', 'solids', 'outline']) assert(isDeepStrictEqual(b[key], a[key]), key + ' changed in ' + at);
   assert(isDeepStrictEqual(after, before), 'node changed in ' + at);
   assert.equal(now.length > 0, was.length > 0, 'emptied or filled: ' + at);
@@ -80,7 +80,8 @@ function migrate(id, seed, checkMesh) {
   return false;
 }
 
-const newRooms = ['shoal.sounding', 'shoal.scales', 'parish.tideclock', 'parish.customs', 'kelp.nursery', 'kelp.salt'];
+const newRooms = ['shoal.sounding', 'shoal.scales', 'parish.tideclock', 'parish.customs', 'kelp.nursery', 'kelp.salt',
+  'shoal.shell', 'shoal.orrery', 'shoal.bell', 'parish.organ', 'parish.yard', 'parish.font', 'kelp.bloom', 'kelp.loom', 'kelp.upstairs'];
 const visited = new Set();
 function walk(id, seed, sideFirst) {
   const M = new X.Realm(id, seed), used = new Set();

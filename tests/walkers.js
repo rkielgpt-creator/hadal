@@ -1,6 +1,6 @@
 // node tools/dry.mjs tests/walkers.js --seed 112
 // Every two-legged creature, carried along level ground at each speed it can reach. Its feet must not ask for more than its legs can span:
-// when they do, the hips sink to the floor and it goes into the splits.
+// when they do, the hips sink to the floor and it goes into the splits. And knocked down, it goes no farther than the blow could send it.
 await boot();
 step(30);
 UI.start(true, 0, 112);
@@ -37,6 +37,58 @@ for (const [id, o] of [['hollow', { seed: 1 }], ['hollow', { seed: 4 }], ['hollo
   }
   out.push(`${(id + ' ' + (f.kindName || f.kind || '')).padEnd(20)} leg ${(f.rig.len.th + f.rig.len.sh).toFixed(2)}  speed: hips/sink  ${row.join('  ')}`);
 }
+// Knocked off its feet it is a thrown stone with limbs: whatever its muscles do, the whole of it can only go where the blow sent it. And it lands
+// where a blow could throw somebody, a step or two away, and lies still soon.
+const falls = [];
+for (const part of ['tenor', 'treble', 'bass'])
+  for (const force of [1, 3]) {
+    let mean = 0,
+      worst = 0;
+    const N = 8;
+    for (let k = 0; k < N; k++) {
+      G.clearFoes();
+      G.player.reset([0, 0, 0], 0);
+      const f = await G.spawnFoe('chorister', { x: 0, z: 4, yaw: k * 0.8, part, seed: k + 1, guest: true, trait: false }),
+        F = f.fall,
+        dir = [sin(k * 2.4), 0.1, cos(k * 2.4)];
+      if (f.dormant) f.wake();
+      f.mind.think = () => null;
+      f.maxHp = f.hp = 1e4;
+      step(20 + k * 3);
+      // in the air, with nothing under it
+      const p0 = F.p.slice(),
+        v0 = F.v.slice(),
+        mid = () => {
+          const c = [0, 0, 0];
+          for (let i = 0; i < F.n * 3; i++) c[i % 3] += F.p[i] / F.n;
+          return c;
+        };
+      F.start({ p: f.core(), dir }, 4, { tone: 0.9, fade: 1, up: 0.4, reach: 1 });
+      const a = mid(),
+        u = F.drift(),
+        T = 1;
+      for (let t = 0; t < T; t += 1 / 60) F.step(1 / 60, () => -1e3);
+      const b = mid(),
+        e = (1 - exp(-F.drag * T)) / F.drag,
+        off = hypot(b[0] - a[0] - u[0] * e, b[2] - a[2] - u[2] * e);
+      if (off > 1.6) bad.push(`${part}: ${off.toFixed(1)} m beside its path after a second in the air`);
+      F.on = false;
+      F.p.set(p0);
+      F.v.set(v0);
+      // and over the ground
+      const at = f.pos.slice();
+      f.fell({ p: f.core(), dir }, force);
+      let t = 0;
+      for (; t < 3 && !(F.speed < 0.45 && t > 0.3); t += 1 / 60) step(1);
+      const d = dist2(at, f.pos);
+      mean += d / N;
+      worst = max(worst, d);
+      if (t > 2.6) bad.push(part + ' does not lie still');
+    }
+    falls.push(`${part} ${force}: ${mean.toFixed(1)}/${worst.toFixed(1)}`);
+    if (mean < 0.5 || worst > 3.2) bad.push(`${part} struck with ${force} goes ${mean.toFixed(1)} m, at most ${worst.toFixed(1)}`);
+  }
+out.push('knocked down, metres it goes, mean/most  ' + falls.join('  '));
 console.log(out.join('\n'));
 if (bad.length) throw Error(bad.join('; '));
 return 'walkers ok';
