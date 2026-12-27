@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   ix = JSON.parse(fs.readFileSync(path.join(ship, 'index.json'))),
   bad = [],
   have = new Set(),
-  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE })');
+  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS })');
 let files = 0;
 for (const [p, k] of Object.entries(ix.packs)) {
   const bin = fs.readFileSync(path.join(ship, k.f));
@@ -49,6 +49,12 @@ for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
 for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 want.delete('step'); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
+// the music of the places that can be visited
+for (const p of ['shoal', 'parish', 'kelp']) {
+  const s = T.SCORE[p];
+  for (const n of [s.bed, s.lean, ...s.says, ...s.fight.cells, ...s.fight.high]) if (!ix.cells[n]) bad.push('no music called ' + n);
+}
+for (const f of T.KEEPERS.sisters.form) for (const n of f.cells) if (!ix.cells[n]) bad.push('no music called ' + n);
 console.log(files + ' sounds in the index, ' + want.size + ' names asked for');
 if (bad.length) {
   console.log(bad.join('\n'));
