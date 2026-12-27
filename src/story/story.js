@@ -50,6 +50,7 @@ const Story = {
     same: () => Story.sameSpot,
     hours: () => floor((Save.secs || 0) / 3600),
     'page.held': () => Story.held().length,
+    left: () => (Answer.fallen && Answer.fallen.region === G.region ? 1 : 0), // a light, where he drowned
   },
   flag(k) {
     if (k.startsWith('heard:')) return this.H[k.slice(6)] || 0;
@@ -144,7 +145,7 @@ const Story = {
     // Repeated checks for one prompt must not queue several random replies.
     if (first.on && first.on !== 'count' && this.wait.some(w =>
       w.lines[0].on === first.on && w.lines[0].who === first.who)) return;
-    this.wait.push({ lines, valid: o.valid, unhush: o.unhush, i: 0, pri, p: o.p, foe: o.foe, hold, ttl, t: 0, dur: 0, told: false });
+    this.wait.push({ lines, valid: o.valid, unhush: o.unhush, notice: o.notice, i: 0, pri, p: o.p, foe: o.foe, hold, ttl, t: 0, dur: 0, told: false });
     this.wait.sort((a, b) => b.pri - a.pri);
     if (HAS_VOICE()) Voice.ready(first.id); // unfolded ahead of time
   },
@@ -203,7 +204,9 @@ const Story = {
   // Cancel a local cue when its source is gone, including the rest of a sequence.
   cancelCue(test) {
     this.wait = this.wait.filter(r => !test(r.lines[0]));
-    if (this.run && test(this.run.lines[0])) this.stop();
+    if (!this.run || !test(this.run.lines[0])) return;
+    this.unheard();
+    this.stop();
   },
 
   // ───── speaking
@@ -250,7 +253,7 @@ const Story = {
     if (G.player.dead) return pri >= 9 && !!foe;
     if (G.cut) return pri >= 8;
     if (this.loud > 0) return false;
-    return pri >= 6 || this.peace();
+    return pri > 5 || this.peace();
   },
   peace(s = 1.6) {
     return !G.combat && this.calm >= s;
@@ -259,6 +262,10 @@ const Story = {
   // A fight makes it wait. It never costs you the line
   may(l, r) {
     return this.time(r.pri, r.foe) && (!l.calm || (!G.cut && !G.bossF && this.peace(2.6)));
+  },
+  // she is about to say something that a notice on the screen should come after: first what it is for, then how it is done
+  soon() {
+    return this.wait.some(e => e.notice && e.hold <= 0 && this.may(e.lines[0], e));
   },
   // what is left of a run goes back in line
   later(r) {

@@ -104,15 +104,17 @@ const ROUND = 24,
   };
 // centimetres deep on the average over all the frames looked at: arms, what is in the hand, the lamp. floor: how far any of it goes into that
 const CAST = {
-  'hollow:last': { arms: 0.8, held: 1.1, lamp: 0.6, floor: 16 },
-  'hollow:osmund': { arms: 0.9, held: 1.1, lamp: 0.3, floor: 28 },
-  'hollow:aldith': { arms: 0.8, held: 0.9, lamp: 1, floor: 22 },
+  'hollow:last': { arms: 0.9, held: 1.1, lamp: 0.6, floor: 11 },
+  'hollow:osmund': { arms: 1.4, held: 1, lamp: 0.3, floor: 17 },
+  'hollow:aldith': { arms: 0.9, held: 0.8, lamp: 0.6, floor: 13 },
+  'chorister:tenor': { arms: 0.9, held: 0.5, lamp: 1, floor: 16 },
+  'chorister:bass': { arms: 2.4, held: 1.2, lamp: 1, floor: 18 },
 };
 for (const spec of ENV.WHO ? ENV.WHO.split(',') : Object.keys(CAST)) {
   const [id, who] = spec.split(':'),
     most = CAST[spec] || { arms: 1, held: 1.2, lamp: 1, floor: 28 };
   p.reset([0, 0, 0], 0);
-  const f = await G.spawnFoe(id, { x: 0, z: 4, yaw: PI, seed: 5, trait: false, who });
+  const f = await G.spawnFoe(id, { x: 0, z: 4, yaw: PI, seed: 5, trait: false, who, part: who });
   f.mind.think = () => null;
   f.mind.follow = () => null;
   step(60);
@@ -123,7 +125,8 @@ for (const spec of ENV.WHO ? ENV.WHO.split(',') : Object.keys(CAST)) {
     skins = f.acts.filter(a => a && a.mesh && a.mesh.data && a.skin && a.row === f.row && a !== f.aMaw).flatMap(a => vertices(a.mesh)),
     tubes = tubesOf(f, J, skins),
     own = [['right fist', 13, 30], ['right forearm', 12, 40], ['left fist', 9, 30], ['left forearm', 8, 40]].map(([n, b, k]) => [n, b, some(skins.filter(v => v[3] === b && v[4] > 0.6), k)]),
-    held = f.sword ? some(vertices(f.sword.mesh).filter(v => abs(v[2]) > 0.15), 120) : [],
+    // what is part of its hand is as much in its hand
+    held = f.sword ? some(vertices(f.sword.mesh).filter(v => abs(v[2]) > 0.15), 120) : some(skins.filter(v => v[3] === 13 && v[4] > 0.6 && v[2] > (g.gripR || J[13])[2] + 0.12), 120),
     lamp = f.lamp ? some(vertices(f.lamp.mesh).filter(v => v[1] < -0.06), 60) : [],
     armed = f.K && f.K.left ? 'left' : 'right',
     sum = { arms: 0, held: 0, lamp: 0 },
@@ -150,8 +153,9 @@ for (const spec of ENV.WHO ? ENV.WHO.split(',') : Object.keys(CAST)) {
         for (const t of tubes) if (!/arm/.test(t.name) || (/fist/.test(n) && !t.name.startsWith(side))) put('arms', n, t, w);
       }
     }
+    const H = f.sword ? f.sword.m : bone(f, 13);
     for (const v of held) {
-      const w = through(f.sword.m, v);
+      const w = through(H, v);
       if (-w[1] > under[0]) under = [-w[1], move];
       for (const t of tubes) if (t.name !== armed + ' forearm' && !(f.both > 0.3 && /forearm/.test(t.name))) put('held', 'what it holds', t, w);
     }
@@ -201,7 +205,7 @@ for (const spec of ENV.WHO ? ENV.WHO.split(',') : Object.keys(CAST)) {
     alone = id === 'hollow' ? f.K.alone : [];
   if (id === 'hollow') for (const n of [...alone, 'parry', 'catch', 'drink', 'lay']) if (HOL_ACTS[n]) acts[n] = alone.includes(n) ? HOL_ACTS[n] : Hollow.fit(HOL_ACTS[n], f.K.stance);
   f.mind.sense = () => 0;
-  if (id === 'hollow' && !alone.includes('kneel')) delete acts.kneel; // he never does: his end is `lay`
+  if ((id === 'hollow' && !alone.includes('kneel')) || who === 'bass') delete acts.kneel; // these never do
   for (const n in acts) {
     const m = acts[n];
     if (!m || !m.dur || /^(die|riseF|riseB|lash|spit|emerge)$/.test(n)) continue;
@@ -244,7 +248,8 @@ for (const spec of ENV.WHO ? ENV.WHO.split(',') : Object.keys(CAST)) {
       step(1);
       if (i > 45 && i % 4 === 0) see(f.state === 'down' ? 'lying there' : 'getting up');
       if (!f.sword || i > 90) continue;
-      far = max(far, vdist(through(f.sword.m, [0, 0, 0]), g.P[armed === 'left' ? 9 : 13]));
+      const h = g.P[armed === 'left' ? 9 : 13];
+      far = max(far, vdist(vmad(g.swordP, g.swordD, clamp(vdot(vsub(h, g.swordP), g.swordD), -g.butt, g.long)), h)); // wherever along the shaft that is
       if (i === 90) for (const v of held) high = max(high, through(f.sword.m, v)[1]);
     }
   }

@@ -85,12 +85,13 @@ export class Nearest {
   at(p, n, far = 6) {
     const s = this.s, c = p.map(v => floor(v / s)), { pos, idx, nrm } = this.m;
     let best = null, top = 1e9;
+    const gap = (a, i) => max(0, i * s - p[a], p[a] - (i + 1) * s) ** 2; // from the point to a slab of cells
     for (let r = 0; r <= far; r++) {
       if (best && sqrt(top) < (r - 1) * s) break;
       for (let x = -r; x <= r; x++)
         for (let y = -r; y <= r; y++)
           for (let z = -r; z <= r; z++) {
-            if (max(abs(x), abs(y), abs(z)) !== r) continue;
+            if (max(abs(x), abs(y), abs(z)) !== r || (best && gap(0, c[0] + x) + gap(1, c[1] + y) + gap(2, c[2] + z) >= top)) continue;
             const l = this.map.get(this.key(c[0] + x, c[1] + y, c[2] + z));
             if (!l) continue;
             for (const t of l) {

@@ -105,23 +105,48 @@ for (const id of Object.keys(Bestiary.defs)) {
 // ───── the music gives way to what is about to strike him, near him, and for a moment only
 {
   const f = await G.spawnFoe('hound', { x: p.pos[0] + 2, z: p.pos[2] + 2, yaw: PI, guest: true, trait: false, seed: 5 }),
-    mid = () => Snd.mid.gain.value;
+    mid = () => Snd.mid.into.gain.value; // how much of it goes through the filter that takes out its middle
   f.update = () => {}; // it says only what it is told to
   await E.go(3);
-  check(mid() > -0.5, 'the music gives way to nothing');
+  check(mid() < 0.05, 'the music gives way to nothing');
   Snd.play('houndAtk', { p: f.pos });
   await E.go(0.15);
-  check(mid() < -5, 'the music covers a hound about to bite');
+  check(mid() > 0.7, 'the music covers a hound about to bite');
   await E.go(2.5);
-  check(mid() > -0.5, 'the music does not come back');
+  check(mid() < 0.05, 'the music does not come back');
   G.put({ p: [p.pos[0] + 22, p.pos[1], p.pos[2]], yaw: 0 });
   Snd.pos = [f.pos[0] + 22, f.pos[1], f.pos[2]];
   Snd.play('houndAtk', { p: f.pos });
   await E.go(0.15);
-  check(mid() > -0.5, 'the music gives way to a hound across the bay');
+  check(mid() < 0.05, 'the music gives way to a hound across the bay');
   G.put({ p: [f.pos[0] - 2, p.pos[1], f.pos[2] - 2], yaw: 0 });
   G.removeFoe(f.spot);
   await E.go(1);
+}
+
+// ───── the wall that a pause puts up stands in the way only while it is wanted, and what is faint does not wake a phone's echo
+{
+  const share = () => Snd.walls.map(w => [w.past.gain.value, w.into.gain.value]),
+    open = () => share().every(([a, b]) => a > 0.99 && b < 0.001);
+  await E.go(3);
+  check(open(), 'he is behind a wall and nobody has paused: ' + share());
+  Snd.pause(true);
+  await E.go(0.6);
+  check(share().every(([a, b]) => a < 0.001 && b > 0.99) && Snd.walls.every(w => w.f.frequency.value < 600), 'a pause is not behind a wall: ' + share());
+  Snd.pause(false);
+  await E.go(5);
+  check(open(), 'the wall stays when the pause is over: ' + share());
+  const seen = [0, 0];
+  for (let far = 3; far < 26; far += 2) {
+    Snd.last = {};
+    Snd.top = -60;
+    const s = Snd.play_('stepStone', { p: [Snd.pos[0], Snd.pos[1], Snd.pos[2] + far], keep: true, r: 1 }),
+      lv = s ? [...Snd.live].pop().lv : -99;
+    if (!s) continue;
+    seen[+(lv > -40)]++;
+    check(E.level(s).wet > -90 === lv > -40, `a step of ${lv.toFixed(0)} dB ${lv > -40 ? 'has no echo' : 'wakes the echo'}`);
+  }
+  check(seen[0] && seen[1], 'no step was near enough, or none far enough');
 }
 
 // ───── the drums hold still when they are turned down, and end with the fight

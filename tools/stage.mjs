@@ -7,6 +7,7 @@
 // SIZE=480x480 of each picture, COLS=4, TIER=2 (0 plain, 2 rich), REGION=shoal|parish|kelp|vents, DIM=1 leaves the region's own light alone
 // PLAY=1 leaves the game's own camera and light alone: what the player sees (view() does nothing then)
 // STUDIO=1: no world, no fog, plain lamps, a grey room. For judging form and surface; judge the look with it off
+// SHOW=name,name for --file: only these of its meshes
 // VIEWS='[[yaw°, pitch°, zoom, [x, y, z]], …]' for --mesh and --file: zoom 1 is all of it, .3 close, and the point to look at in the sculpture's own metres
 // KEEP=1: the stage stays open for the next picture, which then takes a few seconds. Everybody shares it, one picture after the other. It starts afresh
 //         when the game's code has changed, and closes after twenty minutes alone (node tools/stage.mjs --close does it at once)
@@ -243,10 +244,11 @@ class House {
       // packs baked since they were loaded. The hero wears his, and the ground is made of others: those need a fresh start
       const mine = j.names && packs().filter(f => j.names.some(n => n in JSON.parse(fs.readFileSync(`${build}/${f}`)))).map(f => f.slice(0, -5)).filter(f => !f.startsWith('_') || f === j.pack), had = await page.evaluate(() => Object.keys(Assets.packs));
       this.seen = this.seen || {};
+      const worn = /^(hero|common|env)/;
       for (const k of new Set([...had, ...(mine || [])])) {
-        const t = age(`${build}/${k}.json`), was = this.seen[k] || this.born;
+        const t = age(`${build}/${k}.json`), was = (!j.names && worn.test(k) ? 0 : this.seen[k]) || this.born; // a picture of the mesh alone does not dress the living one
         if (had.includes(k) && t <= was) continue;
-        if (had.includes(k) && !j.names && /^(hero|common|env)/.test(k)) {
+        if (had.includes(k) && !j.names && worn.test(k)) {
           this.seen = {};
           await this.open(o);
           await this.page.setViewportSize({ width: j.size[0], height: j.size[1] });
@@ -285,7 +287,7 @@ async function order([out, what, name]) {
     // baked in a process of its own, so that every change to it and to what it imports counts
     const pack = '_' + path.basename(name, '.mjs').replace(/\W/g, ''), said = execFileSync(process.execPath, [root + '/tools/baker/bake.mjs', '--file', path.resolve(name), pack], { stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1e8 }).toString(), i = said.lastIndexOf('\n{');
     console.log(said.slice(0, i));
-    const { names, bones, poses } = JSON.parse(said.slice(i));
+    const { names: all, bones, poses } = JSON.parse(said.slice(i)), names = env.SHOW ? env.SHOW.split(',') : all;
     Object.assign(j, { names, pack, code: turntable(names, bones, poses) });
   } else if (what === '--foe')
     j.code = `const d=Bestiary.get('${name}');alone();const f=await stand('${name}');step(2);

@@ -88,7 +88,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 3 }, [
   { id: 'isa.kind.quiet', on: 'kind:quiet', needs: '!cut', text: 'Listen to that. [0.5] Nothing. Even the rope’s stopped humming.', how: 'soft' },
   { id: 'isa.grow.breath', on: 'growth:breath', text: 'You’re sturdier. I can feel it in the way you stand.', how: 'pleased' },
   { id: 'isa.grow.line', on: 'growth:line', text: 'There. You’ll go longer now before you’re out of breath.', how: 'dry' },
-  { id: 'isa.grow.weight', on: 'growth:weight', needs: '!cut', text: 'I felt that anchor come down harder. I’ll need better gloves.', how: 'approving' },
+  { id: 'isa.grow.weight', on: 'growth:weight', needs: '!cut', text: 'That anchor will come down harder now. I’ll need better gloves.', how: 'approving' },
   { id: 'isa.grow.wick', on: 'growth:wick', needs: '!cut', text: 'Ow! [0.3] That lantern of yours burns bright now.', how: 'covering, again' },
   { id: 'isa.tie.shoe', on: 'pickup:shoe', text: 'Is that a child’s shoe? [0.6] Why’s it so heavy?', how: 'the second sentence comes slowly' },
   { id: 'isa.tie.spoon', on: 'pickup:spoon', needs: '!cut', text: 'You’ve found a teaspoon? [0.4] Hang on to it. We’re one short up here.', how: 'practical, hopeful' },

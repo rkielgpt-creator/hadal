@@ -3,12 +3,22 @@
 // breath, weight, aim, follow-through, and a body that is thrown about by blows.
 
 // plain versions of the poses every fighter needs, made from its own standing pose. Replace any of them with better ones
-function walkerClips(base, has = {}) {
+// for getting up, low: which way what it holds points, in degrees from straight ahead (a long shaft is not to be under its own knees);
+// free: what else is let go of until it is on its feet
+function walkerClips(base, has = {}, { low = -26, free = {} } = {}) {
   const K = (n, d, k, o) => new Clip(n, d, base, k, o),
     G = GROUPS,
     v = k => Array.from({ length: G[k].k }, (_, i) => base[G[k].o + i] / (G[k].ang ? D2R : 1)),
-    all = {};
+    all = {},
+    // what it holds lies flat on the ground, turned `low` from straight ahead, while the rest of it is pitched over by b
+    flat = b => {
+      const x = sin(low * D2R),
+        z = cos(low * D2R);
+      return [atan2(x, z * cos(b * D2R)) / D2R, Math.asin(z * sin(b * D2R)) / D2R];
+    };
   for (const k of ['hip', 'hipR', 'ch', 'hd', 'rh', 'sw', 'lh', 'la', 'lf', 'lfR', 'rf', 'rfR']) all[k] = v(k);
+  const up = { ...all };
+  for (const k in free) up[k] = v(k);
   return {
     notice: K('notice', 1.0, [
       [0, all],
@@ -57,8 +67,7 @@ function walkerClips(base, has = {}) {
       [0.82, { hip: [0, -0.08, -0.1], ch: [-26, 4, 6], hd: [40, 10, 0], rh: [-0.72, 0.16, -0.06], sw: [-120, 50], lh: [0.72, 0.22, -0.04] }],
       [1.6, { hip: [0, -0.3, -0.2], ch: [-10, 0, 0], hd: [20, 0, 0] }],
     ]),
-    // up from its face: pushes off the ground, gets a knee under itself. What it holds lies flat before it all the while: `sw` is turned back by as
-    // much as `body` turns the rest
+    // up from its face: pushes off the ground, gets a knee under itself. What it holds lies flat before it all the while
     riseF: K(
       'riseF',
       1.65,
@@ -66,6 +75,7 @@ function walkerClips(base, has = {}) {
         [
           0,
           {
+            ...free,
             body: [88],
             cy: [0.95],
             air: [1],
@@ -74,7 +84,7 @@ function walkerClips(base, has = {}) {
             ch: [-6, 0, 0],
             hd: [-14, 14, 0],
             rh: [-0.44, 0.06, 0.14],
-            sw: [-86, 65],
+            sw: flat(88),
             lh: [0.42, 0.1, 0.14],
             lf: [0.15, 0.1, -0.04],
             rf: [-0.16, 0.12, -0.05],
@@ -84,7 +94,7 @@ function walkerClips(base, has = {}) {
         ],
         [
           0.36,
-          { body: [74], cy: [0.82], ch: [-22, 6, 0], hd: [-34, 0, 0], rh: [-0.42, -0.08, 0.42], sw: [-59, 61], lh: [0.42, -0.02, 0.46], lf: [0.15, 0.16, 0.02] },
+          { body: [74], cy: [0.82], ch: [-22, 6, 0], hd: [-34, 0, 0], rh: [-0.42, -0.08, 0.42], sw: flat(74), lh: [0.42, -0.02, 0.46], lf: [0.15, 0.16, 0.02] },
         ],
         [
           0.74,
@@ -95,7 +105,7 @@ function walkerClips(base, has = {}) {
             ch: [-4, -8, 0],
             hd: [-34, 0, 0],
             rh: [-0.4, -0.3, 0.5],
-            sw: [-34, 41],
+            sw: flat(46),
             lh: [0.4, -0.3, 0.5],
             lf: [0.16, 0.44, 0.34],
             rf: [-0.17, 0.16, 0.0],
@@ -110,7 +120,7 @@ function walkerClips(base, has = {}) {
             hip: [0, -0.24, 0],
             ch: [34, -6, 0],
             hd: [-30, 0, 0],
-            sw: [-26, 11],
+            sw: flat(12),
             lf: [0.16, 0.08, 0.24],
             rf: [-0.17, 0.05, -0.2],
           },
@@ -124,14 +134,14 @@ function walkerClips(base, has = {}) {
             hip: [0, -0.44, 0],
             ch: [42, 0, 0],
             hd: [-34, 0, 0],
-            sw: [-25, 0],
+            sw: flat(0),
             lf: [0.16, 0, 0.22],
             rf: [-0.17, 0, -0.22],
             lfR: [8, 0],
             rfR: [-20, 30],
           },
         ],
-        [1.65, all],
+        [1.65, up],
       ],
       { lag: 0.4 },
     ),
@@ -143,6 +153,7 @@ function walkerClips(base, has = {}) {
         [
           0,
           {
+            ...free,
             body: [-88],
             cy: [0.95],
             air: [1],
@@ -151,7 +162,7 @@ function walkerClips(base, has = {}) {
             ch: [6, 0, 0],
             hd: [10, 10, 0],
             rh: [-0.6, -0.12, -0.04],
-            sw: [-86, -65],
+            sw: flat(-88),
             lh: [0.58, -0.1, -0.04],
             lf: [0.17, 0.08, 0.06],
             rf: [-0.18, 0.1, 0.05],
@@ -167,7 +178,7 @@ function walkerClips(base, has = {}) {
             ch: [52, 8, 4],
             hd: [14, 0, 0],
             rh: [-0.5, -0.42, -0.2],
-            sw: [-45, -53],
+            sw: flat(-62),
             lh: [0.5, -0.4, -0.24],
             lf: [0.17, 0.4, 0.42],
             rf: [-0.18, 0.26, 0.36],
@@ -182,7 +193,7 @@ function walkerClips(base, has = {}) {
             ch: [62, 0, 0],
             hd: [-10, 0, 0],
             rh: [-0.34, -0.4, 0.42],
-            sw: [-27, -22],
+            sw: flat(-24),
             lh: [0.34, -0.38, 0.46],
             lf: [0.17, 0.42, 0.34],
             rf: [-0.18, 0.4, 0.26],
@@ -197,7 +208,7 @@ function walkerClips(base, has = {}) {
             hip: [0, -0.56, -0.06],
             ch: [56, 0, 0],
             hd: [-30, 0, 0],
-            sw: [-25, 0],
+            sw: flat(0),
             lf: [0.17, 0.04, 0.2],
             rf: [-0.18, 0.04, 0.02],
           },
@@ -217,7 +228,7 @@ function walkerClips(base, has = {}) {
             rfR: [-18, 10],
           },
         ],
-        [1.7, all],
+        [1.7, up],
       ],
       { lag: 0.4 },
     ),
@@ -306,9 +317,9 @@ class Walker extends Creature {
   // o, besides what Creature takes: mesh, bones (names in the pack), stance (pose on guard), ease (pose at rest), moves (Clips),
   // gait {stride, lift, width, toe, lurch}, gripR, gripL, held (its weapon is not part of its hand), life (how much it breathes and shifts, 1),
   // shape: other proportions for the same mesh, {arm, leg, spine, neck, girth, thick, shoulder, head, hand, tool, foot}: multipliers
-  // bulk, left, loose: see Humanoid
+  // bulk, left, loose: see Humanoid. getUp: see walkerClips
   constructor(assets, row, o) {
-    super(assets, row, { topple: 88, ...o, moves: { ...walkerClips(o.stance), ...(o.moves || {}) } });
+    super(assets, row, { topple: 88, ...o, moves: { ...walkerClips(o.stance, {}, o.getUp), ...(o.moves || {}) } });
     this.gait = { stride: 1, lift: 1, width: 0.125, toe: 0, lurch: 0, sway: 0.3, ...(o.gait || {}) };
     this.life = o.life === undefined ? 1 : o.life;
     this.armed = !!o.held; // with something it could drop
@@ -359,6 +370,7 @@ class Walker extends Creature {
       stride: s => strideLen(s, this.gait),
       lift: [0.075 * this.gait.lift, 0.2 * this.gait.lift],
       toe: 0.12,
+      turn: [at('lfR', 0), at('rfR', 0)],
       stagger: 0.1,
       span: (this.rig.len.th + this.rig.len.sh) * 0.5,
       onStep: (i, f, k) => this.step(i, f, k),
@@ -371,6 +383,7 @@ class Walker extends Creature {
       [J[18][0], J[18][1], (this.rig.len.th + this.rig.len.sh) * 0.985],
     ];
     this.drop = 0;
+    this.bear = 0;
     this.eyes = null;
     this.trail = new Trail({ life: 0.2, c: [1.3, 0.95, 0.9], c2: [0.3, 0.12, 0.14], ...(o.trail || {}) });
     FX.trails.push(this.trail);
@@ -704,13 +717,15 @@ class Walker extends Creature {
     P[G.hd.o] += dz * (top > 0.6 ? 0.55 : -0.3) * k;
     P[G.hd.o + 1] += tw * (top > 0.6 ? 0.5 : -0.35) * k;
     P[G.hd.o + 2] -= dx * (top > 0.6 ? 0.6 : -0.3) * k;
-    P[G.rh.o] -= (0.13 + 0.05 * v[0]) * k;
-    P[G.rh.o + 1] += (0.17 + 0.08 * v[1]) * k;
+    // the hands fly out, each to its own side, and up; but the head comes down on the side it is thrown to, and there the hand stays under it
+    const under = [max(0, dx) * 0.36, max(0, -dx) * 0.36];
+    P[G.rh.o] += (min(P[G.rh.o] - 0.13, -0.38) - 0.05 * v[0] - P[G.rh.o]) * k;
+    P[G.rh.o + 1] += (0.17 + 0.08 * v[1] - under[1]) * k;
     P[G.rh.o + 2] -= (0.12 + dz * 0.1) * k;
     P[G.sw.o] -= (0.7 + 0.3 * v[2]) * k;
-    P[G.sw.o + 1] += (0.45 + 0.3 * v[3]) * k;
+    P[G.sw.o + 1] += (0.45 + 0.3 * v[3] - under[1] * 1.6) * k;
     P[G.lh.o] += (0.14 + 0.05 * v[4]) * k;
-    P[G.lh.o + 1] += (0.2 + 0.1 * v[5]) * k;
+    P[G.lh.o + 1] += (0.2 + 0.1 * v[5] - under[0]) * k;
     P[G.lh.o + 2] -= (0.1 + dz * 0.12) * k;
   }
   // where it is looking, or null
@@ -933,7 +948,15 @@ class Walker extends Creature {
       st.fresh = false;
     } else {
       let want = null;
-      if (m)
+      if (!m)
+        for (let i = 0; i < 2; i++) {
+          // it stands the way it feels: feet under it at ease, a step into its stance on guard
+          const o = G[i ? 'rf' : 'lf'].o;
+          st.o.homes[i][0] = B[o];
+          st.o.homes[i][1] = B[o + 2];
+          st.o.turn[i] = B[G[i ? 'rfR' : 'lfR'].o];
+        }
+      else
         want = this.feetW.map((w, i) => {
           const k = i ? 'rf' : 'lf';
           w[0] = P[G[k].o];
@@ -948,10 +971,10 @@ class Walker extends Creature {
       st.update(dt, this.pos, this.yaw, rv ? s * rv : vx, rv ? c * rv : vz, this.w, g.ground, want);
       if (gt.toe) for (const f of st.f) f.pit = max(f.pit, gt.toe);
       g.ext = st.f;
-      if (!m) {
-        P[G.hip.o] += st.side * gt.sway;
-        P[G.hip.o + 2] += clamp(st.fore, -0.2, 0.2) * 0.3;
-      }
+      // its weight is over the feet that carry it, unless a move has it elsewhere
+      this.bear = damp(this.bear, m ? 0 : 1, 9, dt);
+      P[G.hip.o] += st.side * gt.sway * this.bear;
+      P[G.hip.o + 2] += clamp(st.fore, -0.2, 0.2) * 0.3 * this.bear;
       // sit low enough that both legs reach the ground they stand on
       let need = 0;
       const hx = P[G.hip.o],
@@ -985,6 +1008,7 @@ class Walker extends Creature {
         g.R[i] = qslerp(M.R[i], g.R[i], k);
       }
       if (this.armed) g.keep(swing(M.d, g.swordD, k), dt);
+      else g.unearth();
       if (M.t >= M.T) this.meld = null;
     }
     this.fall.watch(dt);
