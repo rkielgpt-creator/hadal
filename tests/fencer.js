@@ -67,7 +67,7 @@ const warned = {};
 for (const k in FEN_MOVES) {
   const m = FEN_MOVES[k];
   if (!m.dmg) continue;
-  set(m.feeler ? 3 : 1.6);
+  set(m.use ? (m.use.near + min(m.use.far, 4.5)) / 2 : 1.6); // from where he would begin it
   step(60);
   f.wave.to = 0;
   go(k);
