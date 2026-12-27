@@ -2583,8 +2583,9 @@ const BodyParts = {
         if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
         const k = vdot(nn, ax);
         if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
-        const girth = Carve.limb(h, set, c, nn, ax, sd * 50, side);
-        other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth);
+        const rip = this.torn(at.h),
+          girth = Carve.limb(h, set, c, nn, ax, sd * 50, side, 0, rip);
+        other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth, rip);
         kin = this.kin(B, j, an.nb);
         mid = vmad(J, ax, vdot(vsub(c, J), ax));
       }
@@ -2593,12 +2594,16 @@ const BodyParts = {
         I = an.islands();
       for (let i = 0; i < n; i++) side[i] = !ids || ids.includes(I[i]) ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
+    const r = this.part(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, tear: this.torn(at.h), matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
     Bus.emit('sever', { foe: f, part: q, p: r.x.slice() });
     return r;
+  },
+  // how torn it is and not cut, 0 to 1, by what took it off
+  torn(h) {
+    return !h ? 0 : h.tear !== undefined ? +h.tear : { tear: 1, crush: 0.8, slam: 0.8, bite: 0.7 }[h.kind] || 0;
   },
   // A neck may end inside its collar, and a cut below its end would open nothing but clothes: how far from J, along ax, the blade has to go to find it
   neck(h, J, ax, s) {

@@ -84,43 +84,62 @@ const Section = {
   own(h) {
     return SEC_OWN[typeof h.def.inside === 'string' ? h.def.inside : (h.def.inside || {}).is] || SEC_FLESH;
   },
-  // Which skins of a body are mere sheets: rags of hide, veils, nets. A body has thick skins, one of it all or one to a limb; what hangs on them is thin
+  // what there is to know of each separate skin of a body: how many of its points are its own stuff and how many are cloth or rope, how large it is, and whether it is one
+  // of the two sides of a sheet (they are as like as twins, and open all round: a net, a veil, a skirt)
+  skins(h) {
+    const an = h.an;
+    if (an.skins) return an.skins;
+    const I = an.islands(),
+      own = this.own(h),
+      { wo, wl, pos: P } = an,
+      L = (an.skins = Array.from({ length: an.ni + 1 }, () => ({ n: 0, own: 0, soft: 0, rim: 0, lo: [9, 9, 9], hi: [-9, -9, -9], size: 0, twin: false })));
+    for (let v = 0; v < an.n; v += 2) {
+      const q = L[I[v]],
+        m = this.matter(h, v);
+      q.n++;
+      if (own[m]) q.own++;
+      else if (SEC_FRAY[m]) q.soft++;
+      for (let k = 0; k < 3; k++) {
+        const x = P[v * 3 + k];
+        if (x < q.lo[k]) q.lo[k] = x;
+        if (x > q.hi[k]) q.hi[k] = x;
+      }
+      if (!wo) continue;
+      // inside a skin every neighbour is met twice, once from either side
+      let x = 0;
+      for (let j = wo[v]; j < wo[v + 1]; j++) x ^= wl[j];
+      if (x) q.rim++;
+    }
+    for (const q of L) q.size = q.n ? vdist(q.lo, q.hi) : 0;
+    const open = L.map((q, i) => i).filter(i => L[i].n > 40 && L[i].rim > L[i].n * 0.04);
+    for (const i of open)
+      for (const j of open) if (j > i && abs(L[i].n - L[j].n) < 2 && abs(an.thick[i] - an.thick[j]) < an.thick[i] * 0.1 && vdist(L[i].lo, L[j].lo) + vdist(L[i].hi, L[j].hi) < L[i].size * 0.1) L[i].twin = L[j].twin = true;
+    return L;
+  },
+  // Which skins of a body are mere sheets: rags of hide, veils, nets. A body has thick skins, one of it all or one to a limb; what hangs on them is thin.
+  // A hand is thin too, all fingers as it is, but it is small, and closed
   rags(h) {
     const an = h.an;
     if (an.rag) return an.rag;
-    const I = an.islands(),
-      N = an.ni + 1,
-      own = this.own(h),
-      c = new Uint32Array(N),
-      o = new Uint32Array(N),
-      f = new Uint32Array(N),
+    const L = this.skins(h),
+      N = L.length,
+      T = an.thick,
       rag = (an.rag = new Uint8Array(N));
     let main = 0;
-    for (let v = 0; v < an.n; v += 2) {
-      const i = I[v],
-        m = this.matter(h, v);
-      c[i]++;
-      if (own[m]) o[i]++;
-      else if (SEC_FRAY[m]) f[i]++;
-    }
-    for (let i = 0; i < N; i++) if (o[i] > c[i] * 0.5 && c[i] > an.n * 0.02) main = max(main, an.thick[i]);
+    for (let i = 0; i < N; i++) if (L[i].own > L[i].n * 0.5 && L[i].n > an.n * 0.01 && !L[i].twin) main = max(main, T[i]);
     an.main = main;
-    for (let i = 0; i < N; i++) rag[i] = an.thick[i] < main * 0.5 && o[i] + f[i] > c[i] * 0.5 ? 1 : 0;
+    for (let i = 0; i < N; i++) {
+      const q = L[i];
+      rag[i] = T[i] < main * 0.5 && q.own + q.soft > q.n * 0.5 && !(q.own > q.n * 0.5 && T[i] > 0.012 && T[i] > q.size * 0.024 && q.rim < q.n * 0.15) ? 1 : 0;
+    }
     return rag;
   },
-  // the same of a mesh of its own that a body wears (a net, a cloak): it is measured by that body
+  // Which skins only hang on it when it falls. x: the body h itself, or a mesh of its own that it wears, which is measured by that body
   hangs(x, h) {
-    if (x === h || x.an.hang) return x === h ? this.rags(h) : x.an.hang;
-    this.rags(h);
-    const I = x.an.islands(),
-      n = x.an.ni + 1,
-      all = new Uint32Array(n),
-      soft = new Uint32Array(n);
-    for (let v = 0; v < x.an.n; v += 2) {
-      all[I[v]]++;
-      if (SEC_FRAY[this.matter(x, v)]) soft[I[v]]++;
-    }
-    return (x.an.hang = new Uint8Array(n).map((_, i) => (soft[i] > all[i] * 0.5 && x.an.thick[i] < h.an.main * 0.5 ? 1 : 0)));
+    if (x.an.hang) return x.an.hang;
+    const rag = this.rags(h),
+      T = x.an.thick;
+    return (x.an.hang = Uint8Array.from(this.skins(x), (q, i) => (q.twin ? (q.own + q.soft > q.n * 0.5 ? 1 : 0) : x === h ? rag[i] : q.soft > q.n * 0.5 && T[i] < h.an.main * 0.5 ? 1 : 0)));
   },
   // ───── everything that is seen in the cut, on both sides of it. A stays, B goes. Returns the plan (where its vessels lie: the bleeding asks), or null.
   // In steps, for a cut may be rehearsed (BodyParts.ahead)
@@ -1434,7 +1453,7 @@ const Section = {
   },
   // a bone stands out of what has drawn back from it: its side is true geometry, its end shows the picture
   stub(S, M, sg, b, bone) {
-    const K = [8, 11, b.r > 0.012 ? 22 : 16][R.q] - (b.k === 2 ? 3 : 0),
+    const K = S.tear ? [12, 20, 32][R.q] : [8, 11, b.r > 0.012 ? 22 : 16][R.q] - (b.k === 2 ? 3 : 0),
       { c, U, V, n } = S,
       r = b.r,
       an = Math.atan2(b.ax[1], b.ax[0]),
@@ -1444,7 +1463,17 @@ const Section = {
       k = this.din(S, b.x, b.y),
       z0 = this.high(S, b.x, b.y, sg),
       out = clamp(r * (0.14 + 0.4 * b.sd) + S.R * 0.02, 0.001, b.k === 2 ? 0.0045 : 0.009) * (1 + S.tear * 1.6),
-      jag = S.tear * r * 1.1,
+      jag = S.tear * r,
+      // A bone that was broken and not cut parts aslant, with a long splinter or two on the high side, and fits what it broke from
+      f0 = b.sd * 40,
+      lean = 0.35 + 0.5 * ((b.sd * 7) % 1),
+      f1 = f0 + 0.7 * Math.sin(b.sd * 90),
+      f2 = f0 + 2 + 2 * ((b.sd * 13) % 1),
+      bump = (f, a, w) => {
+        const d = Math.atan2(Math.sin(f - a), Math.cos(f - a)) / w;
+        return Math.exp(-d * d);
+      },
+      snap = f => sg * jag * (lean * Math.cos(f - f0) + (0.5 + 0.9 * ((b.sd * 17) % 1)) * bump(f, f1, 0.34) - 0.55 * bump(f, f1 + 0.75, 0.3) + 0.45 * bump(f, f2, 0.22) + 0.07 * Math.sin(f * 9 + f0) + 0.05 * Math.sin(f * 17 - f0)),
       hs2 = 2 * S.hs,
       I = S.I,
       col = S.look === 10 ? [0.12, 0.1, 0.09] : I.bone || [0.7, 0.62, 0.48],
@@ -1471,17 +1500,17 @@ const Section = {
       const f = (i / K) * TAU,
         w = wob(f + an), // the painter reckons its shape from the same angle
         nr = vadd(vmul(U, Math.cos(f) * ca - Math.sin(f) * sa), vmul(V, Math.cos(f) * sa + Math.sin(f) * ca)),
-        j = jag * (Math.sin(f * 3 + b.sd * 50) * 0.5 + Math.sin(f * 7 - b.sd * 30) * 0.4 + (b.sd - 0.4)),
-        t = out + j;
+        t = out + snap(f),
+        t2 = out + (snap(f - 0.25) + snap(f + 0.25) + snap(f)) * 0.22 - jag * 0.25; // the splinters are thin: inside, the marrow has stayed back
       side.push([add(pt(f, w * 1.02, foot), nr, 5, (f * r) % 1, 0, 0), add(pt(f, w, t - 0.0005), nr, 5, (f * r) % 1, 0, 1)]);
       const nn = vmul(n, sg),
         q = pt(f, w * 0.965, t),
         p = pt(f, w * 0.965, 0),
-        q2 = pt(f, w * 0.6, t - 0.0004 - jag * 0.4 - r * 0.03),
+        q2 = pt(f, w * 0.6, jag ? t2 : t - 0.0004 - r * 0.03),
         p2 = pt(f, w * 0.6, 0);
       cap.push([add(q, vnorm(vadd(nn, vmul(nr, 0.35))), 1, (p[0] - S.cx) / hs2 + 0.5, (p[1] - S.cy) / hs2 + 0.5, S.hs / 2), add(q2, nn, 1, (p2[0] - S.cx) / hs2 + 0.5, (p2[1] - S.cy) / hs2 + 0.5, S.hs / 2)]);
     }
-    const mid = add(pt(0, 0, out - 0.0006 - r * 0.05 - jag * 0.5), vmul(n, sg), 1, (b.x - S.cx) / hs2 + 0.5, (b.y - S.cy) / hs2 + 0.5, S.hs / 2),
+    const mid = add(pt(0, 0, out - 0.0006 - r * 0.05 - jag * 0.4), vmul(n, sg), 1, (b.x - S.cx) / hs2 + 0.5, (b.y - S.cy) / hs2 + 0.5, S.hs / 2),
       tri = (p, q, w) => (sg > 0 ? M.tri(p, q, w) : M.tri(p, w, q));
     for (let i = 0; i < K; i++) {
       const j = (i + 1) % K;

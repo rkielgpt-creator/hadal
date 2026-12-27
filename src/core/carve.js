@@ -498,8 +498,8 @@ const Carve = {
   // how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays (below 0). set: the bones that go, c, nn: the plane, ax: the way
   // the limb runs. Near a joint skin hangs on both bones, and going by that alone the cut would wander off along the border between them. So what lies beyond
   // the plane and hangs together with the limb goes too, as far out as the limb is thick
-  // Returns how thick it took the limb to be, squared; r2: go by that, and do not look
-  limb(h, set, c, nn, ax, sd, out, r2 = 0) {
+  // Returns how thick it took the limb to be, squared; r2: go by that, and do not look. tear: how torn it is, 0 to 1
+  limb(h, set, c, nn, ax, sd, out, r2 = 0, tear = 0) {
     const an = h.an,
       n = an.n,
       P = an.pos,
@@ -507,7 +507,8 @@ const Carve = {
       Q = this.room(n, an.d.k).Q,
       H = new Uint16Array(64), // how thick the limb is where it is cut
       isl = an.islands(),
-      rag = Section.rags(h);
+      rag = Section.rags(h),
+      rg = 0.6 + 1.9 * tear; // how far the edge strays
     let cnt = 0;
     for (let i = 0, p = 0, o = 20; i < n; i++, p += 3, o += 28) {
       const w = (set[u8[o]] ? u8[o + 4] : 0) + (set[u8[o + 1]] ? u8[o + 5] : 0) + (set[u8[o + 2]] ? u8[o + 6] : 0) + (set[u8[o + 3]] ? u8[o + 7] : 0),
@@ -520,7 +521,7 @@ const Carve = {
         continue;
       }
       // the edge is not ruled with a ruler
-      out[i] = d > 0.03 || d < -0.03 ? d : d + ragged(P[p], P[p + 1], P[p + 2], sd) * 0.6;
+      out[i] = d > 0.06 || d < -0.06 ? d : d + ragged(P[p], P[p + 1], P[p + 2], sd) * rg;
       if (d < 0.02 && d > -0.02) {
         const a = x * ax[0] + y * ax[1] + z * ax[2],
           r = Math.sqrt(max(0, x * x + y * y + z * z - a * a));
@@ -565,7 +566,7 @@ const Carve = {
             t = x * ax[0] + y * ax[1] + z * ax[2];
           if (x * x + y * y + z * z - t * t > R2 || t > 0.3) continue;
           const d = x * nn[0] + y * nn[1] + z * nn[2];
-          out[u] = d > 0.03 ? d : max(0.0004, d + ragged(P[u * 3], P[u * 3 + 1], P[u * 3 + 2], sd) * 0.6);
+          out[u] = d > 0.06 ? d : max(0.0004, d + ragged(P[u * 3], P[u * 3 + 1], P[u * 3 + 2], sd) * rg);
           Q[b++] = u;
         }
       };
