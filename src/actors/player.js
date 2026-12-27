@@ -20,7 +20,7 @@ class Player {
     this.body.groundAt = (x, z) => World.height(x, z);
     this.mo = new HeroMotion(this.body);
     this.mo.steps.on = (k, v) => this.step(k, v);
-    this.mo.onBreath = e => Snd.play('breathTired', { p: this.rig.P[5], v: 0.12 + 0.5 * (e - 0.5), r: rnd(0.94, 1.06) });
+    this.mo.onBreath = (e, hurt) => Snd.breath(this.rig.P[5], e, hurt, e > 0.5 ? rnd(0.94, 1.06) : 1);
     this.r = 0.36;
     this.trail = new Trail({ life: 0.2, c: [0.75, 1.35, 1.4], c2: [0.06, 0.3, 0.36] });
     this.wake = null; // how strongly the blade leaves one in this frame
@@ -995,13 +995,14 @@ class Player {
   step(f, k = 0.5) {
     const F = this.mo.steps.f[f],
       p = [F.x, F.gy, F.z],
-      v = clamp(0.2 + k * 0.42, 0.2, 0.62);
+      v = clamp(0.2 + k * 0.42, 0.2, 0.62),
+      soft = k < 0.36; // not a step: he only finds a better place for it
     if (F.gy < -0.01) {
       FX.splash([p[0], 0, p[2]], 0.16 + k * 0.2, 2 + ((k * 6) | 0));
-      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12) });
+      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12), soft });
     } else {
       if (k > 0.8) FX.dust(p, 2, 0.22);
-      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12) });
+      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12), soft });
     }
   }
   // is his lantern up, and in time, for what comes from there?

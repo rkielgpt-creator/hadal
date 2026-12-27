@@ -10,10 +10,6 @@ const snap = (s, r, f) => mix(s, [ring(gain(slip(s, r, { rate: bend([0, 40], [0.
 
 export default {
   core: {
-    // the anchor on a long chain, once round: the air it pushes, links singing under the load. Each turn is played a little higher
-    whirlTurn: { n: 4, lufs: -17, make: r => { const d = whoosh(0.78, r, { at: r.in(0.44, 0.52), f: [130, r.in(620, 820)], q: 0.8, sharp: 1.6, sing: r.in(330, 420), low: 0.8, edge: 0.4 }); add(d, ring(gain(slip(0.76, r, { rate: t => 60 + 60 * Math.sin((Math.PI * t) / 0.76), loose: 0.3, amp: t => Math.sin((Math.PI * t) / 0.78) }), 0.05), modes('beam', r.in(900, 1200), r, { ring: 0.1, tilt: 0.2 })), 0, 0.8); return d; } },
-    // let go after turning
-    whirlLoose: { n: 3, lufs: -13, make: r => sat(mix(0.95, [whoosh(0.7, r, { at: 0.16, f: [180, 1900], q: 0.7, sharp: 1.8, low: 0.9 }), 0, 1.4], [thump(0.5, 150, 58, 0.26, 0.04), 0.03, 1.2], [shards(0.85, r, 'beam', [900, 2900], 30, 0.62, { from: 0.06, ring: 0.12 }), 0.04, 0.4]), 1.3) },
     // more of what is heard most
     castThrow: { n: 2, from: 2, lufs: -15, make: r => mix(0.88, [whoosh(0.6, r, { at: 0.2, f: [200, r.in(1000, 1400)], q: 0.9, sharp: 2, low: 0.6, edge: 0.3 }), 0, 1.2], [shards(0.85, r, 'beam', [1000, 3000], 24, 0.62, { from: 0.08, ring: 0.1 }), 0, 0.4]) },
     catch: { n: 3, from: 2, lufs: -18, make: r => mix(0.48, [strike('beam', r.in(240, 290), r, { sec: 0.45, ring: 0.14, ms: 0.7 }), 0, 0.5], [thump(0.2, 200, 105, 0.09), 0, 1.3], [burst(0.1, r, 1100, 0.6, 0.04, 0.001), 0, 0.7], [shards(0.42, r, 'beam', [1200, 3000], 5, 0.2, { from: 0.03, ring: 0.1 }), 0, 0.25]) },
@@ -25,9 +21,6 @@ export default {
     fall: { n: 3, from: 3, lufs: -14, make: r => sat(mix(0.6, [thump(0.5, r.in(120, 150), 52, 0.24), 0, 1.7], [thump(0.3, 170, 80, 0.14), r.in(0.08, 0.14), 0.8], [burst(0.3, r, 500, 0.5, 0.14, 0.003), 0, 1], [shards(0.5, r, r.of(['plate', 'stone']), [600, 2400], 6, 0.35), 0.03, 0.25]), 1.4) },
     gush: { n: 3, from: 3, lufs: -21, make: r => mix(0.7, [splash(0.6, r, r.in(0.5, 0.8)), 0, 0.8], [gain(bp(noise(0.65, r), bend([0, 1300], [0.4, 520]), 1.2), t => Math.exp(-t * 7)), 0, 0.9], [bubbles(0.68, r, { n: 24, f: [320, 1700], to: 0.55, lean: 1.3 }), 0.02, 0.5]) },
     crackGlass: { n: 3, from: 3, lufs: -16, make: r => mix(0.7, [burst(0.08, r, 5600, 0.6, 0.03, 0.0002), 0, 1], [strike('glass', r.in(1100, 1700), r, { sec: 0.6, ring: 0.35, ms: 0.2 }), 0, 0.6], [shards(0.68, r, 'glass', [1900, 6800], 24, 0.5, { bounce: 0.2, ring: 0.2 }), 0.01, 0.45]) },
-    cutCloth: { n: 3, from: 3, lufs: -20, make: r => mix(0.42, [bp(slip(0.36, r, { rate: bend([0, 420], [0.22, 1300]), to: r.in(0.2, 0.28), loose: 0.6, soft: 4 }), 2300, 0.6), 0, 1.2], [gain(bp(noise(0.4, r), 1500, 0.6), t => Math.exp(-t * 11)), 0, 0.7]) },
-    hurtBig: { n: 2, from: 3, lufs: -9, make: r => sat(mix(1.1, [thump(0.9, 140, 40, 0.42, 0.04), 0, 2.2], [strike('plate', r.in(230, 330), r, { sec: 1, ring: 1, ms: 1 }), 0, 0.6], [burst(0.2, r, 700, 0.5, 0.09, 0.001), 0, 1.3], [shards(0.95, r, 'plate', [800, 2600], 12, 0.6, { from: 0.06 }), 0, 0.2]), 1.6) },
-    shove: { n: 3, from: 3, lufs: -14, make: r => sat(mix(0.44, [thump(0.35, 175, 74, 0.17), 0, 1.7], [burst(0.2, r, 620, 0.5, 0.09, 0.003), 0, 1], [strike('plate', r.in(420, 620), r, { sec: 0.3, ring: 0.2, ms: 1 }), 0.005, 0.25]), 1.3) },
     thudShell: { n: 3, from: 3, lufs: -20, make: r => mix(0.46, [strike('shell', r.in(480, 760), r, { sec: 0.25, ring: 1.2, ms: 0.5 }), 0, 0.8], [thump(0.2, 230, 120, 0.09), 0, 1.1], [shards(0.4, r, 'shell', [1000, 3600], 6, 0.26, { bounce: 0.6 }), 0.07, 0.5]) },
     thudStone: { n: 3, from: 3, lufs: -20, make: r => mix(0.5, [strike('stone', r.in(300, 520), r, { sec: 0.25, ring: 1.4, ms: 0.6 }), 0, 1], [thump(0.25, 190, 88, 0.12), 0, 1.2], [shards(0.45, r, 'stone', [700, 3200], 7, 0.32, { bounce: 0.6 }), 0.08, 0.5]) },
     plunge: { n: 2, from: 2, lufs: -9, make: r => sat(mix(0.8, [thump(0.7, 150, 40, 0.36, 0.04), 0, 2], [strike('beam', r.in(190, 230), r, { sec: 0.7, ring: 0.3, ms: 0.5 }), 0, 0.5], [burst(0.15, r, 1300, 0.5, 0.06, 0.0006), 0, 0.9], [shards(0.7, r, 'stone', [700, 3600], 22, 0.5, { bounce: 0.3 }), 0.02, 0.4]), 1.7) },
