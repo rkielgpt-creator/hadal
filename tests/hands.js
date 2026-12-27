@@ -100,7 +100,7 @@ for (const L of [
     // the anchor lies in the fist: never further out of line with it than a hand can open
     const g = p.rig,
       lie = acos(clamp(vdot(qrot(g.R[13], [0, 0, 1]), g.swordD), -1, 1)) * deg;
-    check(lie < 62, `${L.join()}: the anchor lies ${lie.toFixed(0)} degrees across his fist`);
+    check(lie < 62 || p.body.swordFree, `${L.join()}: the anchor lies ${lie.toFixed(0)} degrees across his fist`);
     all.last = [null, null];
   }
   w.judge(L.join(), 4, 70, 75);

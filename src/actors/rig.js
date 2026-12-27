@@ -54,6 +54,11 @@ class HeroRig {
     this.lookW = 0;
     this.ly = { x: 0, v: 0 };
     this.lp = { x: 0, v: 0 };
+    this.bulk = new Bulk();
+    this.onSh = 0; // 1: the anchor is on his shoulder
+    this.free = 0; // 1: the anchor is out of his hand, and the hand may turn as it likes
+    this.aim = 0; // 1: the blade has to go exactly where the pose says, whatever it passes through
+    this.reach = 0;
     this.sw = HDANGLE.filter(q => q.i < this.n).map(q => ({ ...q, t: null, o: null }));
   }
   bind(i) {
@@ -69,7 +74,8 @@ class HeroRig {
     this.R[i] = q;
   }
   // s: 0 left, 1 right. G: where the grip should be, dir: where the fist's tunnel points
-  arm(s, G, dir, el, qA, dt, loose) {
+  // hold, hang: see reachGrip
+  arm(s, G, dir, el, qA, dt, hold, hang) {
     const { P, R: Rr, b: J } = this,
       cl = s ? 10 : 6,
       ua = cl + 1,
@@ -84,7 +90,19 @@ class HeroRig {
     Rr[cl] = qmul(qmul(qs, Rr[3]), qaxis(0, 0, 1, sx * this.breath * 0.05));
     const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
     const pole = qrot(qA, [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)]);
-    return reachGrip(this, s, G, S, dir, pole, dt, loose);
+    return reachGrip(this, s, G, S, dir, pole, dt, hold, hang);
+  }
+  // what is in the way of his hands: trunk, helmet and visor, thighs, shins
+  fill() {
+    const P = this.P,
+      b = this.bulk;
+    b.clear();
+    b.put(this.attach(1, [0, 0.95, 0]), this.attach(3, [0, 1.4, 0]), 0.185);
+    b.put(this.attach(5, [0, 1.7, 0]), this.attach(5, [0, 1.74, 0.07]), 0.135);
+    b.put(P[14], P[15], 0.095);
+    b.put(P[15], P[16], 0.08);
+    b.put(P[18], P[19], 0.095);
+    b.put(P[19], P[20], 0.08);
   }
   // F: two feet {w, gy, lift, yaw, pit, sp, sr}
   solve(p, dt, F = this.feet) {
@@ -185,35 +203,6 @@ class HeroRig {
       hq = qeuler((at('hd', 0) + this.lp.x) * 0.5, (at('hd', 1) * (this.look ? hw : 1) + this.ly.x) * 0.5, at('hd', 2) * 0.5);
     this.fk(4, 3, qmul(Rr[3], hq));
     this.fk(5, 4, qmul(Rr[4], hq));
-    // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
-    const chD = vmul(vsub(P[3], body([0, J[3][1], 0])), 0.85),
-      qA = qmul(rq, qB);
-    const target = k => {
-      let G = vadd(body([at(k, 0), J[3][1] + at(k, 1), at(k, 2)]), chD);
-      if (rq[3] < 0.99999) G = vadd(P[1], qrot(rq, vsub(G, P[1])));
-      return G;
-    };
-    const point = k => {
-      const y = at(k, 0),
-        t = at(k, 1);
-      return qrot(qA, [sin(y) * cos(t), sin(t), cos(y) * cos(t)]);
-    };
-    const GR = target('rh'),
-      dir = this.rest(GR, point('sw'), sat(at('x2')), 1 - air),
-      Ga = this.arm(1, GR, dir, at('re'), qA, dt, 0);
-    this.swordP = Ga;
-    this.swordD = dir;
-    this.turnEdge(dir, dt, qy);
-    // the left hand: holding the lantern, or closed round the end of the grip under the right
-    const two = sat(at('x1'));
-    let GL = target('lh'),
-      dl = point('la');
-    if (two > 0.001) {
-      GL = vlerp(GL, vmad(Ga, dir, -0.15), two);
-      dl = swing(dl, dir, two);
-    }
-    this.lampP = this.arm(0, GL, dl, at('le'), qA, dt, 1 - two);
-    this.lampD = dl;
     // legs
     for (let s = 0; s < 2; s++) {
       const th = s ? 18 : 14,
@@ -230,7 +219,66 @@ class HeroRig {
       P[to] = vadd(P[ft], qrot(fq, vsub(J[to], J[ft])));
       Rr[to] = f.pit > 0 ? qmul(fq0, qaxis(1, 0, 0, f.pit * 0.15)) : fq;
     }
+    this.fill();
+    // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
+    const chD = vmul(vsub(P[3], body([0, J[3][1], 0])), 0.85),
+      qA = qmul(rq, qB);
+    const target = k => {
+      let G = vadd(body([at(k, 0), J[3][1] + at(k, 1), at(k, 2)]), chD);
+      if (rq[3] < 0.99999) G = vadd(P[1], qrot(rq, vsub(G, P[1])));
+      return G;
+    };
+    const point = k => {
+      const y = at(k, 0),
+        t = at(k, 1);
+      return qrot(qA, [sin(y) * cos(t), sin(t), cos(y) * cos(t)]);
+    };
+    const fw = qrot(qA, [0, 0, 1]),
+      rh = target('rh'),
+      sw = point('sw');
+    let GR = this.bulk.off(rh, 0.055, fw),
+      dir = sw;
+    if (this.free < 1) {
+      dir = this.perch(GR, this.bulk.lean(GR, sw, -0.24, HBLADE, 0.03), dt);
+      if (this.aim > 0) {
+        GR = vlerp(GR, rh, this.aim);
+        dir = swing(dir, sw, this.aim);
+      }
+      dir = this.rest(GR, dir, sat(at('x2')), 1 - air);
+    }
+    this.arms[1].firm = this.aim;
+    const Ga = this.arm(1, GR, dir, at('re'), qA, dt, 1 - this.free, sw);
+    this.swordP = Ga;
+    this.swordD = dir;
+    this.turnEdge(dir, dt, qy);
+    // the left hand: holding the lantern, or closed round the end of the grip under the right
+    const two = sat(at('x1'));
+    const la = point('la');
+    let GL = this.bulk.off(target('lh'), 0.055, fw);
+    // the left hand holds the end of the grip; hauling, it reaches past the right and takes the chain
+    this.reach = damp(this.reach, this.haul ? 1 : 0, 14, dt);
+    if (two > 0.001) GL = vlerp(GL, vmad(Ga, dir, lerp(-0.15, 0.21, this.reach)), two);
+    this.lampP = this.arm(0, GL, dir, at('le'), qA, dt, two > 0.001 ? two : 0, la);
+    this.lampD = two > 0.001 ? swing(la, dir, two) : la;
+    // and his arms are in the way of what hangs from them
+    this.bulk.put(P[7], P[8], 0.07);
+    this.bulk.put(P[11], P[12], 0.075);
+    this.bulk.put(P[12], P[13], 0.06);
     for (const q of this.sw) this.swing(q, dt);
+  }
+  // carried at ease (flat) the shank lies on his right shoulder: it may come up off it, but it does not sink in, whatever hand and shoulder are doing
+  perch(G, d, dt) {
+    const k = (this.onSh = damp(this.onSh, this.flat ? 1 : 0, 12, dt));
+    if (k < 0.01) return d;
+    const A = this.attach(3, [-0.24, 1.585, 0]),
+      h = hypot(d[0], d[2]) || 1e-6,
+      out = ((A[0] - G[0]) * d[0] + (A[2] - G[2]) * d[2]) / h; // how far away the shoulder is, along the shank
+    if (out < 0.08) return d;
+    const at = atan2(d[1], h),
+      off = abs((A[0] - G[0]) * d[2] - (A[2] - G[2]) * d[0]) / h, // and how far to one side of it
+      p = at + soft(at - atan2(A[1] - G[1], out), 0.05) * k * smooth(0.08, 0.24, out) * (1 - smooth(0.12, 0.24, off)),
+      c = cos(p) / h;
+    return [d[0] * c, sin(p), d[2] * c];
   }
   // tip: 1 lets the point of the blade rest on the floor. It never goes through the floor in any case, except to bite
   rest(G, dir, tip, k) {
