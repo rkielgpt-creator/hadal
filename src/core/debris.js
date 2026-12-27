@@ -358,21 +358,22 @@ const Debris = {
       if (m >= 0.8) this.crown(p[0], p[2], r * 0.8, min(2, 0.5 + 0.35 * s));
       return;
     }
-    if (m >= 2.5 && Clash.ground(p[0], p[2], g) === 'stone')
+    if (m >= 2.5 && Clash.under(p[0], p[2], g) === 'stone')
       // paving gives way under it: a crushed heart, spokes, rings between them
       Stains.add(p[0], p[2], r * 1.15, { kind: 'crack', col: [0.004, 0.0045, 0.0045], k: 0.95, tail: 9 + round(rnd(0, 5)) });
   },
   // bits of the floor thrown up all round, the nearest highest
   grit(p, r, s) {
     const n = round(8 * s * Spill.q),
-      m = Clash.ground(p[0], p[2], p[1]);
-    if (m !== 'stone') return;
+      m = Clash.under(p[0], p[2], p[1]),
+      shape = { stone: 'stone', slag: 'stone', wood: 'splinter', shell: 'shard', bone: 'shard' }[m];
+    if (!shape) return; // moss and sand give way and throw nothing
     for (let i = 0; i < n; i++) {
       const a = rnd(TAU),
         d = rnd(0.5, 1.5) * r,
         x = p[0] + sin(a) * d,
         z = p[2] + cos(a) * d;
-      this.chip('stone', [x, max(World.height(x, z), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER.stone.c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5, 'stone');
+      this.chip(shape, [x, max(World.height(x, z), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER[m].c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5, m);
     }
   },
   // a sheet of water thrown up in a ring, breaking into drops
