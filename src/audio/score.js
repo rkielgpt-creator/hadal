@@ -500,3 +500,14 @@ const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
 const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'rest2', 'drown', 'death', 'death2', 'tamsinSet']);
+// A phone's own speaker plays next to nothing below 400 Hz. These live down there: how strong the overtones are that a phone gives them (Snd.overtones).
+// `node tools/sound/small.mjs` says what is lost without, and how much would bring it back
+const SMALL = {};
+for (const [k, names] of [
+  [5, 'layLow whaleHeart kit_hull_d kit_veil_d kit_skin_d kit_hands_d'],
+  [3.5, 'stoneStop ebbStep heart penitentRoll inBlubber landBig crack bellBreak ebbFall flenserDie ventsHum shoalDiver unsoundedFall parishKnock'],
+  [2.5, 'deny bellThump bellSlam ebbSlam tamsinSet meltPour flenserStep kit_veil_t kit_skin_t kit_reed_d mournerStilt fall penitentStep thudFlesh shoalShip kelpHulls parishNext'],
+  [1.7, 'dentMetal crackStone shove landBody landLight stepMetal kit_forge_d kit_hands_h kit_reed_t hermitIdle beaconHum shoalPass parishTimber parishShutter kelpNest gate_home gate_parish ebbWake'],
+  [1.2, 'hermitNotice hermitWake choirHum widowIdle widowLure flenserHurt thudWood stepWood stepRope inRope landHeavy strikeWood mournerStep castingKnock columnWarn ventsBells nearBell nearPew ossuaryMoan'],
+])
+  for (const n of names.split(' ')) SMALL[n] = k;

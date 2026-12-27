@@ -161,13 +161,13 @@ const Snd = {
     if (this.offline) return;
     const wake = () => this.unlock();
     for (const e of ['pointerup', 'touchend', 'keydown', 'mousedown']) addEventListener(e, wake, { passive: true, capture: true });
-    document.addEventListener('visibilitychange', () => {
-      try {
-        document.hidden ? c.suspend() : this.un && !this.muted && c.resume();
-      } catch (e) {}
-    });
+    document.addEventListener('visibilitychange', () => this.away(document.hidden));
     // the game may stop drawing for a moment, the music may not
-    setInterval(() => !document.hidden && this.clock(), 120);
+    setInterval(() => {
+      if (document.hidden) return;
+      this.wakes();
+      this.clock();
+    }, 120);
   },
   async bytes(f) {
     const e = document.getElementById('file:audio/' + f);
@@ -231,6 +231,52 @@ const Snd = {
         if (p && p.catch) p.catch(() => {});
       } catch (e) {
         bad();
+      }
+    });
+  },
+  // A phone's own speaker gives next to nothing below 400 Hz, and a slam that lives down there is no louder on it than a step. So what is deep (SMALL,
+  // in score.js) gets overtones, k times as strong as the lows are once they have been driven against a soft wall, and only where the speaker can play them.
+  // This is done once, as a take is unfolded. What is played is one sound as before. tools/sound/small.mjs says who needs it
+  overtones(b, k) {
+    const A = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!b || !k || !A) return b;
+    return new Promise(yes => {
+      const no = () => yes(b);
+      try {
+        const c = new A(b.numberOfChannels, b.length, b.sampleRate),
+          src = c.createBufferSource(),
+          wall = c.createWaveShaper(),
+          g = c.createGain(),
+          cv = new Float32Array(1025);
+        // a little lopsided, so that even overtones come as well as odd ones
+        for (let i = 0; i < 1025; i++) {
+          const v = Math.tanh(3 * (i / 512 - 1));
+          cv[i] = v + 0.35 * Math.abs(v);
+        }
+        wall.curve = cv;
+        g.gain.value = k;
+        src.buffer = b;
+        let e = src;
+        // the sharpness of these is in dB
+        const filter = (type, hz, q) => {
+          const f = c.createBiquadFilter();
+          f.type = type;
+          f.frequency.value = hz;
+          f.Q.value = q;
+          return f;
+        };
+        for (const n of [filter('lowpass', 260, -5.3), filter('lowpass', 260, 2.3), wall, filter('highpass', 380, -5.3), filter('highpass', 380, 2.3), filter('lowpass', 1500, -3), g]) {
+          e.connect(n);
+          e = n;
+        }
+        g.connect(c.destination);
+        src.connect(c.destination);
+        src.start();
+        c.oncomplete = e => yes(e.renderedBuffer);
+        const p = c.startRendering();
+        if (p && p.then) p.then(yes, no);
+      } catch (e) {
+        no();
       }
     });
   },
@@ -308,7 +354,8 @@ const Snd = {
             const a = k.at[n];
             let coming = null;
             const open = async () => {
-              const b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
+              let b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
+              if (this.lean) b = await this.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
               if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100), used: this.now(), from: p.replace(/^more_/, '') };
             };
             // a phone keeps two of every three new takes, and what is hardly ever heard stays folded until it is asked for
@@ -345,6 +392,42 @@ const Snd = {
     if (c.state !== 'running' && !document.hidden && !this.muted) {
       const p = c.resume();
       if (p && p.catch) p.catch(() => {});
+    }
+  },
+  // The page goes out of sight, or comes back. What is cut off in the middle clicks, so it is faded
+  away(v) {
+    const c = this.ctx,
+      g = this.out.gain,
+      t = this.now(),
+      stop = () => document.hidden && c.suspend().catch(() => {});
+    if (!this.un || this.muted) return;
+    try {
+      if (this.silent && this.sess === 'playback') v ? this.silent.pause() : this.silent.play().catch(() => {});
+      g.cancelScheduledValues(t);
+      if (v) {
+        g.setTargetAtTime(0, t, 0.01);
+        // a phone that is put away may not give the page another turn, and then the music would go on in a pocket
+        if (this.lean) stop();
+        else setTimeout(stop, 70);
+      } else {
+        g.setValueAtTime(0, t);
+        g.setTargetAtTime(1, t, 0.08);
+        this.unlock();
+      }
+    } catch (e) {}
+  },
+  // After a call, or another app, an iPhone may say that the sound is running while its clock stands still, and nothing is heard until the page is
+  // loaded again (WebKit bug 263627). Stopping it and starting it once more helps
+  wakes() {
+    const c = this.ctx,
+      t = performance.now();
+    if (!this.un || this.muted || c.state !== 'running' || c.currentTime !== this.beat) {
+      this.beat = c.currentTime;
+      this.beatT = t;
+    } else if (t - this.beatT > 1000) {
+      this.beatT = t + 2000; // the next try can wait
+      const again = () => !document.hidden && !this.muted && c.resume();
+      c.suspend().then(again).catch(() => {});
     }
   },
   // on a phone: 'playback' sounds even with the silent switch on and stops other music; 'ambient' obeys the switch and mixes with it
