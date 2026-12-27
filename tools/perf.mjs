@@ -243,7 +243,10 @@ try {
     },
     { tier, region, frames, shot, meshes, turn, code, walk, heading, up, level, two },
   );
-  if (pageShot) await page.screenshot({ path: pageShot });
+  if (pageShot) {
+    await page.waitForTimeout(2500); // the title fades by the clock, not by the game's steps
+    await page.screenshot({ path: pageShot });
+  }
   if (shot) fs.writeFileSync(shot, Buffer.from(out.png.split(',')[1], 'base64'));
   delete out.png;
   if (out.meshes) {
