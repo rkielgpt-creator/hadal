@@ -25,7 +25,7 @@ const Stuck = {
     let k = 0;
     for (const { l, g } of L) {
       while (this.list.length >= STUCK.most) this.out(0);
-      if (this.stick(f, H, w, l, g, vadd(p, [rnd(-1, 1) * STUCK.wide, rnd(-1, 1) * STUCK.wide * 1.2, rnd(-1, 1) * STUCK.wide]), d)) k++;
+      if (this.stick(f, H, w, l, g, vadd(p, [fxr(-1, 1) * STUCK.wide, fxr(-1, 1) * STUCK.wide * 1.2, fxr(-1, 1) * STUCK.wide]), d)) k++;
     }
     return k;
   },
@@ -45,14 +45,14 @@ const Stuck = {
     if (vdist(h.toWorld(b, c), f.core()) > 2.5) return false;
     // it stands out of the skin there, leaning back the way it came
     const nw = vnorm(h.turnWorld(b, nb)),
-      out = vnorm(vadd(vadd(nw, vmul(d, -0.55)), [rnd(-0.35, 0.35), rnd(-0.35, 0.35), rnd(-0.35, 0.35)])),
+      out = vnorm(vadd(vadd(nw, vmul(d, -0.55)), [fxr(-0.35, 0.35), fxr(-0.35, 0.35), fxr(-0.35, 0.35)])),
       u = vdot(g.u, out) < 0 ? vmul(g.u, -1) : g.u,
-      q = qnorm(qmul(qaxis(out[0], out[1], out[2], rnd(TAU)), qmul(qfromTo(qrot(l.q, u), out), l.q))),
+      q = qnorm(qmul(qaxis(out[0], out[1], out[2], fxr(0, TAU)), qmul(qfromTo(qrot(l.q, u), out), l.q))),
       turn = this.turn(h, b);
     l.held = true;
     l.v = [0, 0, 0];
     l.w = [0, 0, 0];
-    this.list.push({ f, w, l, h, b, c, q: qmul(qconj(turn), q), u, up: g.h * rnd(-0.1, 0.4), t: rnd(...STUCK.time) });
+    this.list.push({ f, w, l, h, b, c, q: qmul(qconj(turn), q), u, up: g.h * fxr(-0.1, 0.4), t: fxr(...STUCK.time) });
     Wounds.open(f, b, c, { mesh, kind: 'stab', size: clamp(g.w * 9, 0.35, 1.1), dir: qrot(q, g.v) });
     return true;
   },
@@ -104,8 +104,8 @@ const Stuck = {
     this.list.splice(i, 1);
     l.held = false;
     if (!s.w.bones) return;
-    l.v = v || [(f.v ? f.v[0] : 0) * 0.6 + rnd(-0.4, 0.4), rnd(0, 0.6), (f.v ? f.v[1] : 0) * 0.6 + rnd(-0.4, 0.4)];
-    l.w = [rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)];
+    l.v = v || [(f.v ? f.v[0] : 0) * 0.6 + fxr(-0.4, 0.4), fxr(0, 0.6), (f.v ? f.v[1] : 0) * 0.6 + fxr(-0.4, 0.4)];
+    l.w = [fxr(-4, 4), fxr(-4, 4), fxr(-4, 4)];
     l.t = l.rest = l.still = 0;
     s.w.awake = true;
   },

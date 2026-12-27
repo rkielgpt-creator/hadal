@@ -224,12 +224,12 @@ class Ware {
   leak(dt) {
     const o = this.o;
     if (o.drips && Wounds.level !== 'none' && (this.drop = (this.drop || 0) - dt * clamp(vlen(this.go) / 6, 0, 1.6)) < 0) {
-      this.drop = rnd(0.03, 0.08);
-      const u = pick(this.lines),
-        p = vadd(this.l.x, qrot(this.l.q, vlerp(u[0], u[1], rnd())));
-      Spill.bead(Spill.id(o.drips), p[0], p[1], p[2], this.go[0] * 0.5 + rnd(-0.4, 0.4), this.go[1] * 0.4 + rnd(0, 0.8), this.go[2] * 0.5 + rnd(-0.4, 0.4), rnd(0.004, 0.011), 1.4, 2);
+      this.drop = fxr(0.03, 0.08);
+      const u = this.lines[(fx01() * this.lines.length) | 0],
+        p = vadd(this.l.x, qrot(this.l.q, vlerp(u[0], u[1], fx01())));
+      Spill.bead(Spill.id(o.drips), p[0], p[1], p[2], this.go[0] * 0.5 + fxr(-0.4, 0.4), this.go[1] * 0.4 + fxr(0, 0.8), this.go[2] * 0.5 + fxr(-0.4, 0.4), fxr(0.004, 0.011), 1.4, 2);
     }
-    if (o.embers && random() < dt * 38 * FX.q) FX.embers(vadd(this.l.x, [0, 0.1, 0]), 1, 0.7, [2.4, 0.9, 0.2]);
+    if (o.embers && fx01() < dt * 38 * FX.q) FX.embers(vadd(this.l.x, [0, 0.1, 0]), 1, 0.7, [2.4, 0.9, 0.2]);
   }
 }
 const Wares = {

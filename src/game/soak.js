@@ -76,7 +76,6 @@ const Soak = {
     f.alight = true;
     Snd.play('oilCatch', { p: c, v: 1, r: rnd(0.85, 0.95) });
     FX.flash(c, 1.6 + f.r, [2.2, 0.85, 0.2], 0.25);
-    G.light(c, [5, 2, 0.6], 7, 0.3);
     for (let i = 0; i < 16 * FX.q; i++) this.tongue(this.spot(f), f.v, f.r, 1.5);
     FX.embers(c, 26, 1.8, [2.4, 0.9, 0.2]);
     if (f.onSoak) f.onSoak('fire', s.oil);
@@ -101,7 +100,7 @@ const Soak = {
     for (let i = 0; i < 9 * FX.q; i++) this.steam(this.spot(f)[0], 1);
   },
   steam(p, k) {
-    FX.add({ p, v: [rnd(-0.3, 0.3), rnd(0.7, 1.7), rnd(-0.3, 0.3)], t: 1, s: 0.16 * k, s1: rnd(0.6, 1.1) * k, c: [0.42, 0.44, 0.45], a: 0.34, l: rnd(0.9, 1.7), d: 1.1, w: rnd(-0.6, 0.6) });
+    FX.add({ p, v: [fxr(-0.3, 0.3), fxr(0.7, 1.7), fxr(-0.3, 0.3)], t: 1, s: 0.16 * k, s1: fxr(0.6, 1.1) * k, c: [0.42, 0.44, 0.45], a: 0.34, l: fxr(0.9, 1.7), d: 1.1, w: fxr(-0.6, 0.6) });
   },
   flame(p, r, by) {
     let n = 0;
@@ -118,13 +117,14 @@ const Soak = {
     }
     return d;
   },
-  // some place on its skin, and the way out of it there. high: rather one higher up
+  // some place on its skin, and the way out of it there. high: rather one higher up. All this is only for the eye, so it is thrown with the dice of effects:
+  // there is less of it on a slower phone, and no fight may go another way for that
   spot(f, high) {
     const H = f.hides;
     if (H && H.length) {
-      const h = H.reduce((a, b) => (b.an.n * random() > a.an.n * random() ? b : a)),
+      const h = H.reduce((a, b) => (b.an.n * fx01() > a.an.n * fx01() ? b : a)),
         at = () => {
-          const i = (random() * h.an.n) | 0;
+          const i = (fx01() * h.an.n) | 0;
           return [h.posed(i), i];
         };
       let [p, i] = at();
@@ -137,19 +137,19 @@ const Soak = {
     }
     const L = f.caps();
     if (!L.length) return [f.core(), [0, 1, 0]]; // nothing can touch it just now
-    const [a, b, r] = pick(L),
+    const [a, b, r] = L[(fx01() * L.length) | 0],
       e = vnorm(vsub(b, a)),
       x = vnorm(vcross(e, abs(e[1]) < 0.8 ? [0, 1, 0] : [1, 0, 0])),
-      t = rnd(TAU),
+      t = fxr(0, TAU),
       n = vadd(vmul(x, cos(t)), vmul(vcross(e, x), sin(t)));
-    return [vmad(vlerp(a, b, rnd()), n, r * 0.7), n];
+    return [vmad(vlerp(a, b, fx01()), n, r * 0.7), n];
   },
   // a tongue of fire stands there, leans away from where the body goes, and tears off
   tongue([p, n], v = [0, 0], r = 0.4, k = 1) {
-    const h = (0.42 + 0.62 * min(1.3, r + 0.3)) * rnd(0.5, 1.25) * k,
+    const h = (0.42 + 0.62 * min(1.3, r + 0.3)) * fxr(0.5, 1.25) * k,
       ax = vnorm([n[0] * 0.3 - v[0] * 0.17, 1, n[2] * 0.3 - v[1] * 0.17]);
-    FX.tongue(vmad(p, ax, -0.08 * h), [v[0] * 0.95 + n[0] * 0.15, rnd(0.2, 0.6), v[1] * 0.95 + n[2] * 0.15], vmul(ax, h), h * rnd(0.24, 0.36), rnd(0.42, 0.8));
-    if (random() < 0.25) FX.lick(vmad(p, ax, h * 0.8), [v[0] * 0.4, rnd(1.2, 2.1), v[1] * 0.4], rnd(0.06, 0.12) * k, rnd(0.25, 0.45), { g: 2 });
+    FX.tongue(vmad(p, ax, -0.08 * h), [v[0] * 0.95 + n[0] * 0.15, fxr(0.2, 0.6), v[1] * 0.95 + n[2] * 0.15], vmul(ax, h), h * fxr(0.24, 0.36), fxr(0.42, 0.8));
+    if (fx01() < 0.25) FX.lick(vmad(p, ax, h * 0.8), [v[0] * 0.4, fxr(1.2, 2.1), v[1] * 0.4], fxr(0.06, 0.12) * k, fxr(0.25, 0.45), { g: 2 });
   },
   // ───── time
   step(dt) {
@@ -182,10 +182,10 @@ const Soak = {
     // from now on its skin is drawn as one that something has happened to
     for (const h of f.hides || []) if (h.line >= 0 && !h.soak) (h.soak = { s, r: f.r, at: new Float32Array(12) }), (h.on = true);
     if ((s.drip -= dt * (0.4 + k)) > 0 || k < 0.15 || s.fire > 0) return;
-    s.drip = rnd(0.05, 0.16) / (0.5 + 0.5 * FX.q);
+    s.drip = fxr(0.05, 0.16) / (0.5 + 0.5 * FX.q);
     const [p] = this.spot(f),
       v = f.v || [0, 0];
-    Spill.bead(Spill.id(s.is), p[0], p[1], p[2], v[0] * 0.4, -0.2, v[1] * 0.4, rnd(0.004, 0.009), 1.4, 2);
+    Spill.bead(Spill.id(s.is), p[0], p[1], p[2], v[0] * 0.4, -0.2, v[1] * 0.4, fxr(0.004, 0.009), 1.4, 2);
   },
   // is there anything near it that would set it alight? Each looks round every fourth frame
   catches(f, s, i) {
@@ -225,10 +225,10 @@ const Soak = {
     s.lick -= dt * e * (22 + 26 * big) * (0.4 + 0.6 * FX.q);
     while (s.lick < 0) {
       s.lick++;
-      this.tongue(this.spot(f, random() < 0.6), f.v, f.r);
-      if (random() < 0.3) FX.embers(this.spot(f)[0], 1, 1.1, [2.6, 0.95, 0.22]);
-      if (random() < 0.24)
-        FX.add({ p: vadd(c, [rnd(-0.2, 0.2), 0.4 + 0.7 * big, rnd(-0.2, 0.2)]), v: [rnd(-0.25, 0.25), rnd(1.2, 2.1), rnd(-0.25, 0.25)], t: 1, s: 0.22, s1: rnd(0.9, 1.6) * big, c: [0.016, 0.014, 0.013], a: 0.5 * e, l: rnd(1.3, 2.2), d: 0.6, w: rnd(-0.8, 0.8) });
+      this.tongue(this.spot(f, fx01() < 0.6), f.v, f.r);
+      if (fx01() < 0.3) FX.embers(this.spot(f)[0], 1, 1.1, [2.6, 0.95, 0.22]);
+      if (fx01() < 0.24)
+        FX.add({ p: vadd(c, [fxr(-0.2, 0.2), 0.4 + 0.7 * big, fxr(-0.2, 0.2)]), v: [fxr(-0.25, 0.25), fxr(1.2, 2.1), fxr(-0.25, 0.25)], t: 1, s: 0.22, s1: fxr(0.9, 1.6) * big, c: [0.016, 0.014, 0.013], a: 0.5 * e, l: fxr(1.3, 2.2), d: 0.6, w: fxr(-0.8, 0.8) });
     }
     Snd.run(s, 'bodyBurns', c, 0.35 + 0.65 * e, 1.08 - 0.12 * big);
     if ((s.char -= dt) < 0) {
@@ -303,7 +303,7 @@ const Soak = {
       const left = s.fire * 0.62 - 0.5;
       if (left < 0.5) return this.out(f), true;
       s.fire = left;
-      for (let i = 0; i < 4 * FX.q; i++) FX.add({ p: this.spot(f)[0], v: [rnd(-0.4, 0.4), rnd(0.3, 0.9), rnd(-0.4, 0.4)], t: 1, s: 0.15, s1: rnd(0.5, 0.9), c: [0.03, 0.028, 0.026], a: 0.4, l: rnd(0.7, 1.3), d: 1.2 });
+      for (let i = 0; i < 4 * FX.q; i++) FX.add({ p: this.spot(f)[0], v: [fxr(-0.4, 0.4), fxr(0.3, 0.9), fxr(-0.4, 0.4)], t: 1, s: 0.15, s1: fxr(0.5, 0.9), c: [0.03, 0.028, 0.026], a: 0.4, l: fxr(0.7, 1.3), d: 1.2 });
     }
     f.tumble(this.away(f, f.yaw));
     return true;
@@ -407,8 +407,8 @@ const Soak = {
       s.lick -= dt * s.hot * 13 * (0.4 + 0.6 * FX.q);
       while (s.lick < 0) {
         s.lick++;
-        const n = vnorm([rnd(-1, 1), rnd(0, 1), rnd(-1, 1)]);
-        this.tongue([vmad(pc.x, n, pc.r * rnd(0.3, 0.8)), n], [0, 0], 0.05 + 0.6 * pc.r, 0.8);
+        const n = vnorm([fxr(-1, 1), fxr(0, 1), fxr(-1, 1)]);
+        this.tongue([vmad(pc.x, n, pc.r * fxr(0.3, 0.8)), n], [0, 0], 0.05 + 0.6 * pc.r, 0.8);
       }
     }
   },
