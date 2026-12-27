@@ -1,7 +1,8 @@
 // ───────────────────────── what comes off, and where it goes: pieces of bodies, chips, splinters; things that break; heavy landings ─────────────────────────
 const CHIPS = 160;
 // One ball of a hundred and sixty corners becomes every bit that flies: i_e.y says which form it takes, i_e.x is its own number, so no two are alike.
-// 0 broken along planes (stone, slag), 1 a splinter, 2 a thin plate with a broken rim (shell, bone, glass, metal), 3 a soft lump with a side of skin.
+// 0 broken along planes (stone, slag), 1 a splinter: pointed where it ran out, ragged where it tore off, 2 a thin plate broken along lines that are none of them quite straight,
+// thin to nothing on one side (shell, bone, glass, metal), 3 a soft lump with a side of skin.
 // i_d colour inside, roughness with metal and rest; i_e number, form, look and detail layer, heat; i_f colour of its old outer side, how wet it is
 const VS_CHIP =
   GLSL_COMMON +
@@ -10,8 +11,10 @@ float h1(float n){return fract(sin(n*127.1+i_e.x*311.7)*43758.5453);}
 vec3 hd(float n){return normalize(vec3(h1(n),h1(n+.31),h1(n+.73))*2.-1.+.001);}
 vec3 form(vec3 d){
  if(i_e.y<.5){float r=1.25;for(int i=0;i<9;i++){float f=float(i),c=dot(d,hd(f));if(c>.05)r=min(r,(.50+.42*h1(f+.5))/c);}return d*r;}
- if(i_e.y<1.5){float an=atan(d.z,d.x),y=d.y*(.72+.28*sin(an*3.+h1(1.)*6.3)),w=min(1.,(1.-abs(d.y))*5.)*(1.-.62*pow(abs(d.y),1.2+h1(2.)*2.))*(.8+.2*sin(d.y*11.+an*2.+h1(3.)*6.3));vec2 q=normalize(d.xz+vec2(1e-4))*w;q.x+=(y*y-.3)*(h1(4.)-.5)*3.;return vec3(q.x,y,q.y);}
- if(i_e.y<2.5){vec2 q=normalize(d.xy+vec2(1e-4));float r=1.15;for(int i=0;i<6;i++){float f=float(i),a=(f+h1(f+7.)*.9)*1.0472;float c=dot(q,vec2(cos(a),sin(a)));if(c>.05)r=min(r,(.45+.55*h1(f+9.))/c);}float m=length(d.xy);vec2 xy=q*r*min(1.,m*1.35);float th=(.45+.55*smoothstep(-1.,1.,dot(xy,vec2(cos(h1(20.)*6.3),sin(h1(20.)*6.3)))))*(m<.74?1.:max(.0,(1.-m)/.26*.8+.2));return vec3(xy,sign(d.z)*th+dot(xy,xy)*(h1(21.)-.3)*1.6);}
+ if(i_e.y<1.5){float an=atan(d.z,d.x),y=d.y,tu=h1(floor(an*1.27+3.99)+3.),bt=smoothstep(.2,-1.,y),w=min(1.,(1.-abs(y))*6.)*mix(1.,.10+.25*h1(2.),smoothstep(-.7,1.,y))*(.78+.22*sin(y*9.+an*2.+h1(3.)*6.3))*(1.-.45*step(.55,tu));y=y<0.?y*mix(1.,.48+.52*tu,bt):y*(.86+.14*sin(an*2.+h1(1.)*6.3));vec2 q=normalize(d.xz+vec2(1e-4))*w*vec2(1.,.35+.45*h1(5.));q.x+=(y*y-.3)*(h1(4.)-.5)*1.5+.12*sin(y*5.+h1(6.)*6.);return vec3(q.x,y,q.y);}
+ if(i_e.y<2.5){vec2 q=normalize(d.xy+vec2(1e-4));float r=1.25;for(int i=0;i<5;i++){float f=float(i),a=(f+h1(f+7.)*1.15)*1.2566,c=dot(q,vec2(cos(a),sin(a))),b=dot(q,vec2(-sin(a),cos(a)));if(c>.05)r=min(r,(.36+.68*h1(f+9.))/c*(1.+.15*sin(b*(3.+5.*h1(f+13.))+h1(f+17.)*6.3)));}
+  float m=length(d.xy),an=atan(q.y,q.x);r*=1.+.05*sin(an*7.+h1(22.)*6.3)+.05*sin(an*11.+h1(23.)*6.3);vec2 xy=q*r*min(1.,m*1.35);xy.x*=1.12-.75*h1(24.)*smoothstep(-.9,.9,xy.y);xy.y+=xy.x*(h1(25.)-.5)*.9;
+  float th=(.10+.90*smoothstep(-1.,.9,dot(xy,vec2(cos(h1(20.)*6.3),sin(h1(20.)*6.3)))))*(m<.74?1.:max(.0,(1.-m)/.26*.85+.15));return vec3(xy,sign(d.z)*th+dot(xy,xy)*(h1(21.)-.3)*1.8);}
  float r=1.+.26*sin(dot(d,hd(1.))*3.3+h1(5.)*6.)+.17*sin(dot(d,hd(2.))*5.7+h1(6.)*6.)+.08*sin(dot(d,hd(3.))*10.+h1(7.)*6.);vec3 p=d*r;float t=.36+.12*sin(p.x*3.+h1(8.)*6.)+.09*sin(p.z*4.+h1(9.)*6.),u=clamp(.5+.5*(t-p.y)/.42,0.,1.);p.y=mix(t,p.y,u)-.42*u*(1.-u);return p;}
 void main(){vec3 d=normalize(k_p),p=form(d),a=normalize(cross(d,abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(d,a);vec3 n=cross(form(normalize(d+a*.1))-form(normalize(d-a*.1)),form(normalize(d+b*.1))-form(normalize(d-b*.1)));if(dot(n,d)<0.)n=-n;
  vec4 q=vec4(p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=n/(s*s)*R;vL=p*s;
@@ -24,9 +27,10 @@ const FS_CHIP =
 float sat1(float x){return clamp(x,0.,1.);}
 void main(){vec3 V=normalize(uEye-vP),G=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(G,V)<0.)G=-G;bool cr=vE.y<.5||vE.y>1.5&&vE.y<2.5;vec3 N=cr?G:normalize(vN);if(dot(N,G)<0.)N=-N;float fl=floor(vC.a),me=mod(fl,4.)*.5,ro=fract(vC.a),lk=floor(vE.z/64.),ly=vE.z-lk*64.,wet=vF.a;
  // its own grain, from the picture of its stuff, laid on whichever side of it faces us
- vec3 A=abs(normalize(cross(dFdx(vL),dFdy(vL))+1e-9));vec2 P=A.x>A.y&&A.x>A.z?vL.zy:A.y>A.z?vL.xz:vL.xy;P+=vE.x;float fp=max(length(dFdx(vL)),length(dFdy(vL))),sc=lk==4.?26.:lk==0.?30.:20.;vec4 g=textureLod(uDet,vec3(P*sc,ly),log2(max(fp*sc*float(textureSize(uDet,0).x),.001)));float n=texture(uCau,vL.xy*7.+vL.z*5.+vE.x).b,n2=texture(uCau,vL.zy*23.+vL.x*9.+vE.x*3.).a;
+ vec3 A=abs(normalize(cross(dFdx(vL),dFdy(vL))+1e-9));vec2 P=A.x>A.y&&A.x>A.z?vL.zy:A.y>A.z?vL.xz:vL.xy;P+=vE.x;float fp=max(length(dFdx(vL)),length(dFdy(vL))),sc=lk==4.?26.:lk==0.?30.:lk==8.?64.:lk==5.||lk==7.?36.:20.;vec4 g=textureLod(uDet,vec3(P*sc,ly),log2(max(fp*sc*float(textureSize(uDet,0).x),.001)));float n=texture(uCau,vL.xy*7.+vL.z*5.+vE.x).b,n2=texture(uCau,vL.zy*23.+vL.x*9.+vE.x*3.).a;
  vec3 T=normalize(cross(N,vec3(.13,.31,.94))),B=cross(N,T);N=normalize(N+(T*(g.x-.5)+B*(g.y-.5))*(lk==10.||me>.4?.25:.9));
- float O=smoothstep(.35,.65,vO+(n-.5)*.5);vec3 alb=mix(vC.rgb*(.5+.95*g.b),vF.rgb*(.55+.8*g.b),O),em=vec3(0.);ro=clamp(ro+(g.a-.5)*.3,.05,1.);
+ float O=smoothstep(.35,.65,vO+(n-.5)*.5);if(lk==8.&&vF.r>vF.g*4.)O*=smoothstep(.40,.60,n+.5*(n2-.5))*(.75+.25*n2); // blood on bone lies in patches
+vec3 alb=mix(vC.rgb*(.5+.95*g.b),vF.rgb*(.55+.8*g.b),O),em=vec3(0.);ro=clamp(ro+(g.a-.5)*.3,.05,1.);
  if(lk==4.){float s=texture(uCau,vec2(vL.x*40.+vL.z*31.,vL.y*1.7)+vE.x).b;alb*=.45+1.1*s;ro=.8;} // split along the grain
  else if(lk==0.){float n3=texture(uCau,vL.xz*61.+vL.y*37.+vE.x).b,f=smoothstep(.56,.70,n+.35*(n3-.5));alb*=mix(.62,.30,smoothstep(.40,.62,n2+.4*(n3-.5))*(1.-O*.6));alb=mix(alb,vec3(.58,.40,.27)*(.6+.5*g.b),f*(1.-O)*.6);
   // skin is pale and pored, sore round its edge, and blood has run over some of it
@@ -53,11 +57,12 @@ const Chip = {
   a: new Float32Array(CHIPS), // for how long it has been out
   b: new Array(CHIPS).fill(null), // what it leaves where it lands
 };
+const BONE_WET = { out: [0.2, 0.022, 0.016] }; // bone comes out of a body with blood on one side
 const CHIP_SHAPE = {
   // half sizes in metres: least, most; then its form and, if nobody says what it is made of, its stuff
-  splinter: [0.0018, 0.0042, 0.02, 0.075, 0.0016, 0.0036, 1, 'wood'],
-  flake: [0.005, 0.016, 0.004, 0.014, 0.0009, 0.0022, 2, 'shell'],
-  shard: [0.006, 0.02, 0.008, 0.026, 0.0016, 0.0044, 2, 'shell'],
+  splinter: [0.0022, 0.0062, 0.010, 0.052, 0.0016, 0.0036, 1, 'wood'],
+  flake: [0.004, 0.014, 0.004, 0.014, 0.0008, 0.002, 2, 'shell'],
+  shard: [0.004, 0.018, 0.006, 0.027, 0.0012, 0.0038, 2, 'shell'],
   stone: [0.006, 0.022, 0.006, 0.018, 0.005, 0.016, 0, 'stone'],
   gob: [0.007, 0.018, 0.004, 0.0105, 0.006, 0.015, 3, 'flesh'],
 };
@@ -196,7 +201,7 @@ const Debris = {
       const s = rnd(1, 3.4),
         v = [dir[0] * s + rnd(-1.3, 1.3), dir[1] * s + rnd(0.2, 2.2), dir[2] * s + rnd(-1.3, 1.3)];
       if (from) for (let k = 0; k < 3; k++) v[k] += from[k] * rnd(0.05, 0.25);
-      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, rnd(0.75, 1.9), 7, matter);
+      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, 0.6 + 1.25 * pow(random(), 1.8), 12, matter, matter === 'bone' && random() < 0.55 ? BONE_WET : null);
     }
   },
   // Soft lumps out of a body: few, no two of a size. h: the hide they come from; at: a function that gives the next place; r: how large the cut was
