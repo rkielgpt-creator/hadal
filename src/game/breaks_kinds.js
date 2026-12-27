@@ -211,6 +211,7 @@ const Alive = {
 // Lamp oil that pilgrims have brought the saints: a tall jar, a jug, and a pot with a dipper's worth left in it
 Break.add('jars', {
   whole: 'sho_jars',
+  called: 'jar',
   tells: 'In the Shoal, the jars at the feet of the statues are full of lamp oil.',
   parts: 'x_jars',
   pack: 'brk_shoal',
@@ -271,6 +272,7 @@ Break.add('bones', {
 // Casks come in pairs. The one that stands with a rope coiled on it was filled with lamp oil; the one that lies was filled with herring
 Break.add('cask', {
   whole: 'par_cask',
+  called: 'cask',
   tells: 'In the Drowned Parish, the casks that stand upright are full of lamp oil. The ones that lie on their side have fish in them.',
   parts: 'x_cask',
   pack: 'brk_parish',
@@ -292,6 +294,8 @@ Break.add('cask', {
 // Four pots in a heap, and a crab in some of them
 Break.add('creels', {
   whole: 'par_creels',
+  called: 'basket',
+  tells: 'In the Drowned Parish, there are crabs in the baskets. Throw a basket at a foe, and the crab holds on to it and pinches. For a few seconds, the foe forgets about you.',
   parts: 'x_creels',
   pack: 'brk_parish',
   caps: [[[0, 0.24, -0.36], [0, 0.24, 0.34], 0.25, 0], [[0.02, 0.24, 0.3], [0.07, 0.24, 0.95], 0.25, 1], [[-0.05, 0.72, -0.1], [0.08, 0.72, 0.65], 0.25, 2], [[-1.32, 0.25, 0.36], [-0.65, 0.2, 0.68], 0.25, 3]],
@@ -310,6 +314,7 @@ Break.add('creels', {
 });
 Break.add('pew', {
   whole: 'par_pew',
+  called: 'pew',
   parts: 'x_pew',
   pack: 'brk_parish',
   caps: [[[-1.1, 0.42, 0.02], [1.1, 0.42, 0.02], 0.16, 0], [[-1.1, 0.72, -0.27], [1.1, 0.72, -0.27], 0.2, 0], [[-1.2, 1.06, -0.33], [1.2, 1.06, -0.33], 0.07, 0]],
@@ -342,6 +347,8 @@ Break.add('candles', {
 // A cutter's basket with eels in it, and a coil of line beside it
 Break.add('creel', {
   whole: 'kel_creel',
+  called: 'basket',
+  tells: 'In the Long Kelp, there are eels in the baskets, and water to keep them alive. Throw one at a foe, and the eels hold on to it and bite.',
   parts: 'x_creel',
   pack: 'brk_kelp',
   caps: [[[0.01, 0.1, 0], [0.05, 0.6, 0], 0.27, 0], [[0.62, 0.06, 0.22], [0.62, 0.17, 0.22], 0.25, 1]],
@@ -363,6 +370,7 @@ Break.add('creel', {
 // A boat of hide. Whichever way up it lies, crabs live in the shade of it
 Break.add('coracle', {
   whole: 'kel_coracle',
+  called: 'boat',
   parts: 'x_coracle',
   pack: 'brk_kelp',
   caps: [[[-0.5, 0.16, 0], [0.5, 0.16, 0], 0.17, 0], [[-0.86, 0.46, -0.3], [-0.86, 0.46, 0.3], 0.14, 0], [[0.86, 0.46, -0.3], [0.86, 0.46, 0.3], 0.14, 0], [[-0.5, 0.46, -0.68], [0.5, 0.46, -0.68], 0.14, 0], [[-0.5, 0.46, 0.68], [0.5, 0.46, 0.68], 0.14, 0]],
@@ -382,6 +390,7 @@ Break.add('coracle', {
 // Three crucibles and one on top of them. In one the metal is still liquid, and it runs out over whoever stands there
 Break.add('crucibles', {
   whole: 'ven_crucibles',
+  called: 'clay pot',
   tells: 'In the Foundry, the heaps of clay pots are for melting metal, and one pot in every heap is still full. If you break it, the hot metal runs out, and it burns everybody it reaches until it’s cold.',
   parts: 'x_crucibles',
   pack: 'brk_vents',
@@ -468,6 +477,7 @@ Break.add('mould', {
 // A basket of coals on three legs
 Break.add('lamp', {
   whole: 'ven_lamp',
+  called: 'fire basket',
   tells: 'If you knock over a fire basket, the hot coals fall out in front of you. They burn for a few seconds, and they set fire to oil.',
   parts: 'x_lamp',
   pack: 'brk_vents',

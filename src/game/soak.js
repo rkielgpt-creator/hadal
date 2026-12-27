@@ -59,6 +59,7 @@ const Soak = {
     if (f.dead) return;
     const s = this.pour(f, k, p, 'water');
     s.oil = max(0, s.oil - k * 1.4);
+    G.did.doused = 1;
   },
   // it catches. by: whose doing it is
   light(f, by) {
@@ -453,6 +454,12 @@ Bus.on('burst', e => {
     else Soak.scorch(f, is, k, at);
   }
   if (is === 'coals' || is === 'melt') Break.kindle(e.at, e.r);
+});
+// the first time, he is told what it is good for
+Bus.on('oiled', ({ foe }) => {
+  if (G.did.oiled) return;
+  G.did.oiled = 1;
+  if (Opt.get('hints')) UI.note({ title: 'Covered in oil', text: 'Raise your lantern close to that foe, and the oil on it catches fire.', secs: 7, valid: () => !!foe.soak && foe.soak.oil > 0.05 && !foe.alight && !foe.dead });
 });
 // his anchor, when it glows
 Bus.on('hit', e => {

@@ -63,6 +63,7 @@ class Cast {
     this.f = this.h = null;
     this.a0 = null;
     this.turns = 0;
+    this.broke = false; // has this throw broken anything yet?
     this.held = I.castHeld;
     Snd.play('castWhirl', { p: p.pos });
     Growth.fire('cast');
@@ -357,12 +358,17 @@ class Cast {
     if (ware) return this.biteWare(ware);
     // what breaks lets it through, unless there is too much of it
     const blow = { by: p, hard: BREAK.cast[0], wide: BREAK.cast[1], d: this.d },
-      held = Break.sweep(a0, b0, a1, b1, 0.12, blow).some(t => !t.d.light && t.solids.some(s => s.on)),
+      broke = Break.sweep(a0, b0, a1, b1, 0.12, blow),
+      held = broke.some(t => !t.d.light && t.solids.some(s => s.on)),
       tip = b1,
       fl = World.height(tip[0], tip[2]),
       // the edge of the path is nothing that would stop it, and neither is what is lower than it flies
       wall = World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08);
     if (wall && !held) Break.against(tip, blow);
+    if (broke.length && !this.broke) {
+      this.broke = true;
+      Wares.wasted(broke);
+    }
     if (tip[1] < fl + 0.02 || wall || held || this.run > this.reach) this.miss(tip, wall || held || tip[1] < fl + 0.02);
   }
   miss(tip, struck) {

@@ -181,6 +181,7 @@ class Ware {
       s = min(vlen(this.go), 18),
       p = h.p || this.core(),
       by = G.player,
+      shards = o.shards === undefined ? 2 : o.shards,
       ok = this.on;
     this.gone = true;
     this.state = 'gone';
@@ -189,8 +190,8 @@ class Ware {
     const v = h.n ? vadd(vmul(this.go, 0.12), vmul(h.n, 1.6)) : vmul(this.go, h.on ? 0.22 : 0.34),
       x = this.core(),
       at = [x[0], World.height(x[0], x[2]), x[2]];
-    const bits = w.burst(l, { p: vlerp(p, x, 0.4), d: h.n ? vnorm(vadd(h.n, [0, 0.5, 0])) : dir, v, w: this.spin || [0, 0, 0], out: 1.5 + 0.09 * s, fine: o.fine ? 0.8 : 0.55, loose: o.loose });
-    if (h.on) Stuck.into(h.on, w, bits, { p, d: dir, n: o.shards === undefined ? 2 : o.shards });
+    const bits = w.burst(l, { p: vlerp(p, x, 0.4), d: h.n ? vnorm(vadd(h.n, [0, 0.5, 0])) : dir, v, w: this.spin || [0, 0, 0], out: 1.5 + 0.09 * s, fine: o.fine ? 0.8 : 0.55, loose: o.loose, alone: h.on ? shards + 2 : 0 });
+    if (h.on) Stuck.into(h.on, w, bits, { p, d: dir, n: shards });
     T.roams = true;
     T.far = max(T.far, dist2(T.p, x) + 1.6);
     Snd.play(d.sound || 'breakCrate', { p, v: 1.05, r: rnd(0.94, 1.06), keep: true });
@@ -233,6 +234,13 @@ class Ware {
   }
 }
 const Wares = {
+  // the anchor has gone through what he could have thrown (Cast.fly). The third time, he is told
+  wasted(L) {
+    const t = L.find(t => t.d.haul);
+    if (!t || G.did.hurled || (G.did.smashed = (G.did.smashed | 0) + 1) !== 3 || !Opt.get('hints')) return;
+    const n = t.d.called;
+    UI.note({ title: `Throw a ${n}`, text: `Throw your anchor at a ${n}. While it’s flying, press the button again and hold it, and you swing the ${n} round you. Let go to throw it.`, secs: 8 });
+  },
   // can that one be taken off its place? A thing that has lost half of itself has spilt what it held
   whole: (t, of) => !!(t.d.haul && t.d.haul[of] && !t.done.has(of) && !(t.empty && !t.due)),
   // the middle of it

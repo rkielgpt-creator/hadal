@@ -469,17 +469,19 @@ class Wreck {
     return best;
   }
   // it is let go, at v and w, and bursts at p: to splinters where it was struck, and into a few large pieces beyond that, which the ground breaks further.
-  // d: the way they fly, out: how fast, fine: how far from p it is splinters (of its size), loose: parts of that kind go singly wherever they were.
-  // → the bodies it has become
-  burst(l, { p, d, v, w, out = 1, fine = 0.55, loose }) {
+  // d: the way they fly, out: how fast, fine: how far from p it is splinters (of its size), loose: parts of that kind go singly wherever they were,
+  // alone: and so do so many of those nearest to p → the bodies it has become
+  burst(l, { p, d, v, w, out = 1, fine = 0.55, loose, alone = 0 }) {
     const n = this.lots.length,
       L = l.parts.slice(),
       near = l.r * fine * rnd(0.85, 1.15),
       seeds = Array.from({ length: clamp(round(L.length / 6), 3, 7) }, () => this.X(pick(L))),
+      far = L.map(i => [vdist(this.X(i), p), i]).sort((a, b) => a[0] - b[0]),
+      by = new Set(far.filter(([e], k) => e < near || k < alone).map(([, i]) => i)),
       of = {};
     for (const i of L) {
       const x = this.X(i);
-      if (vdist(x, p) < near || (loose && this.is.kind[i] === loose)) {
+      if (by.has(i) || (loose && this.is.kind[i] === loose)) {
         of[i] = -1 - i; // by itself
         continue;
       }

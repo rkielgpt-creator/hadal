@@ -6,7 +6,7 @@ const STUCK = {
   most: 14, // at once, in all bodies
   size: [0.05, 0.5, 0.24], // half the length of what can stick in somebody, metres: from, to, and half as wide as it may be
   sliver: [0.13, 0.24, 0.03, 0.06], // and what is left of it once it has: half as long, from and to, and half as wide
-  heavy: 9, // kilograms
+  never: ['melt', 'coal', 'oil'], // these kinds of part do not
   time: [9, 22], // seconds that it holds
   wide: 0.3, // metres round p
 };
@@ -15,14 +15,14 @@ const Stuck = {
   into(f, w, lots, { p, d, n }) {
     const H = f.hides;
     if (!H || !H.length || f.gone || Wounds.level === 'none') return 0;
-    // Only what the most of it is made of: neither the bung of a jar nor the hoop of a cask. The slender ones first, and those that were near: they went in
-    // with the rest of it behind them
+    // Only what the most of it is made of: neither the bung of a jar nor the hoop of a cask, and nothing that was in it. The slender ones first, and those
+    // that were near: they went in with the rest of it behind them
     const kg = {};
-    for (const l of lots) kg[l.mat] = (kg[l.mat] || 0) + l.m;
+    for (const l of lots) if (!STUCK.never.includes(w.is.kind[l.parts[0]])) kg[l.mat] = (kg[l.mat] || 0) + l.m;
     const main = Object.keys(kg).reduce((a, b) => (kg[b] > kg[a] ? b : a), lots.length ? lots[0].mat : ''),
       cost = ({ l, g }) => vdist(l.x, p) + 4 * g.w + 3 * abs(g.h - 0.17),
       L = lots
-        .filter(l => l.parts.length === 1 && l.m < STUCK.heavy && !l.held && l.mat === main)
+        .filter(l => l.parts.length === 1 && !l.held && l.mat === main && !STUCK.never.includes(w.is.kind[l.parts[0]]))
         .map(l => ({ l, g: this.grain(l) }))
         .filter(({ g }) => g.h > STUCK.size[0] && g.h < STUCK.size[1] && g.w < STUCK.size[2])
         .sort((a, b) => cost(a) - cost(b))
