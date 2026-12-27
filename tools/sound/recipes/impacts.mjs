@@ -87,7 +87,28 @@ export default {
   },
   // ───── laid rope: strand after strand
   in_rope: {
-    inRope: { n: 5, lufs: -18, make: r => { const d = mix(0.55, [thump(0.25, 175, 96, 0.12), 0, 1], [bp(slip(0.4, r, { rate: bend([0, 760], [0.2, 170]), to: 0.2, loose: 0.6 }), 950, 0.7), 0, 1]); let t = 0.012; for (let i = r.int(4, 8); i--; t += r.in(0.012, 0.055)) add(d, burst(0.06, r, r.log(1100, 3400), 0.8, r.in(0.016, 0.035), 0.0004), t, r.in(0.3, 1)); return d; } },
+    inRope: {
+      n: 6,
+      lufs: -18,
+      make: (r, i) => {
+        // strands that give, one after the other
+        const strands = (s, n, to, f = [1100, 3400]) => { const d = make(s); for (let j = 0; j < n; j++) add(d, burst(0.06, r, r.log(...f), 0.8, r.in(0.014, 0.034), 0.0004), (to * (j + r())) / n, r.in(0.35, 1)); return d; },
+          saw = (s, a, b, f) => bp(slip(s, r, { rate: bend([0, a], [s * 0.8, b]), to: s * 0.85, loose: 0.6 }), f, 0.7);
+        return D.blend(0.6, ...[
+          () => [[thump(0.25, 175, 96, 0.12), 0, 0], [saw(0.25, 760, 170, 950), 0, -2], [strands(0.3, 6, 0.24), 0.012, -4]],
+          // into the thick of a coil: it is held at once
+          () => [[thump(0.3, 142, 70, 0.17), 0, 0], [burst(0.2, r, 640, 0.6, 0.07, 0.002), 0, -3], [saw(0.3, 90, 40, 420), 0.05, -9]],
+          // one strand, another, and then all the rest
+          () => [[strands(0.16, 3, 0.15, [1500, 2800]), 0, -4], [strands(0.12, 9, 0.05), 0.165, 0], [thump(0.2, 190, 104, 0.1), 0.17, -2]],
+          // it was taut: it sings, and springs apart
+          () => [[strike('wood', r.in(300, 380), r, { sec: 0.4, ring: 2.2, ms: 0.6 }), 0, 0], [strands(0.2, 5, 0.1, [2000, 4600]), 0.004, -2], [saw(0.4, 420, 60, 1500), 0.03, -9]],
+          // rotten: it only gives
+          () => [[burst(0.3, r, 1050, 0.5, 0.11, 0.004), 0, 0], [bits(0.5, r, 'stone', [1700, 4600], 22, 0.32, { each: 0.015 }), 0.01, -6], [thump(0.2, 160, 92, 0.1), 0, -4]],
+          // wet through
+          () => [[thump(0.25, 165, 88, 0.13), 0, 0], [saw(0.32, 300, 130, 620), 0, -2], [bubbles(0.45, r, { n: 18, f: [420, 2200], to: 0.34, lean: 1.4 }), 0.015, -7]],
+        ][i]());
+      },
+    },
     outRope: { n: 7, lufs: -22, make: away(4, r => { const d = mix(0.6, [bp(slip(0.5, r, { rate: bend([0, 420], [0.35, 120]), to: 0.36, loose: 0.5, amp: line([0, 0.3], [0.1, 1], [0.36, 0]) }), 820, 0.9), 0, 1.3]); for (let i = r.int(1, 3); i--; ) { const t = r.in(0.1, 0.36); add(d, thump(0.22, r.in(150, 230), 118, 0.13, 0.05), t, 0.16); add(d, burst(0.05, r, 2300, 0.8, 0.02, 0.0004), t, 0.7); } return d; }) },
   },
   // ───── tallow and candle-ends
@@ -134,7 +155,6 @@ export default {
     // on the lip, on the shoulder, on the crown, where it is cracked, and with something leaning against it
     ringBronze: { n: 5, lufs: -16, make: (r, i) => { const f = [302, 366, 494, 270, 418][i] * r.wob(0.015), d = mix(1.6, [strike('bell', f, r, { sec: 1.5, ring: [0.36, 0.26, 0.2, 0.16, 0.09][i], ms: [0.5, 0.35, 0.25, 0.7, 0.5][i], tilt: [0.5, 0.35, 0.15, 0.6, 0.4][i] }), 0, 0.8], [ring(tap(0.5, 0.3, r, 0.5), modes('plate', f * [1.7, 1.45, 1.25, 2.2, 1.6][i], r, { ring: [0.4, 0.3, 0.25, 0.6, 0.18][i], tilt: 0.3 })), 0, 0.6], [thump(0.25, 190, 96, 0.11), 0, [1, 1, 0.6, 1.2, 1.3][i]], [burst(0.04, r, 5200, 0.6, 0.018, 0.0002), 0, 1]); if (i === 3) add(d, gain(bp(noise(0.6, r), f * 6.1, 7), t => (Math.sin(6.283 * 61 * t) > 0.1 ? 1 : 0.1) * Math.exp(-t * 9) * Math.min(1, t / 0.004)), 0.004, 0.9); return d; } },
     // ───── how it met: hardly at all, or with no edge
-    nick: { n: 5, lufs: -21, make: r => mix(0.24, [burst(0.2, r, bend([0, 5600 * r.wob(0.2)], [0.07, 2100]), 1, r.in(0.05, 0.08), 0.003), 0, 1.4], [bp(slip(0.2, r, { rate: 1100, to: r.in(0.04, 0.07), loose: 0.5 }), 2600, 0.9), 0, 0.6]) },
     bash: { n: 5, lufs: -13, make: r => sat(mix(0.6, [thump(0.5, 148 * r.wob(0.1), 46, 0.28, 0.035), 0, 2], [burst(0.3, r, bend([0, 760], [0.1, 230]), 0.6, 0.13, 0.002), 0, 1.7], [bits(0.4, r, r.of(['shell', 'wood']), [340, 1300], r.int(5, 10), 0.12), 0.004, 0.6], [ring(gain(slip(0.3, r, { rate: bend([0, 60], [0.16, 180]), to: 0.17, loose: 0.3, soft: 8 }), 0.2), modes('wood', 260, r, { ring: 0.8, tilt: 0.3 })), 0.03, 0.35]), 1.7) },
     // ───── the edge finds bone, and then goes through it
     boneNick: { n: 5, lufs: -18, make: r => mix(0.34, [ring(gain(slip(0.25, r, { rate: bend([0, 1500], [0.1, 380]), to: r.in(0.06, 0.12), loose: 0.5, soft: 3 }), 0.3), modes('wood', r.in(900, 1500), r, { ring: 0.5, tilt: 0.15 })), 0, 1], [strike('wood', r.in(620, 940), r, { sec: 0.25, ring: 0.6, ms: 0.35 }), 0, 1], [thump(0.15, 250, 140, 0.07), 0, 0.7]) },
@@ -145,30 +165,6 @@ export default {
     dropsBlood: { n: 5, lufs: -26, make: r => drops(0.95, r, r.int(7, 13), [420, 1300], { dull: true, weight: 0.5 }) },
     // a shower, a few large ones, or what runs off after the first
     dropsWater: { n: 8, lufs: -26, make: (r, i) => { const [n, f, lean] = i < 5 ? [r.int(12, 22), [800, 3000], 1.6] : [[5, [420, 1300], 1.1], [34, [1300, 4600], 1.9], [16, [600, 2600], 0.8]][i - 5]; return add(drops(1, r, n, f, { lean }), gain(bp(noise(1, r), 3400, 0.6), t => 0.06 * Math.exp(-t * 4))); } },
-    // and single ones, seldom twice on the same thing: wet stone, a puddle, deep water, wood, iron, mud, or two at a time
-    drip: {
-      n: 10,
-      from: 5,
-      lufs: -30,
-      make: (r, i) => {
-        const d = make(0.36),
-          into = (t, f, g, up) => bubble(d, t, f, g, up),
-          on = (t, f, len, g = 1) => add(d, burst(0.06, r, f, 1.1, len, 0.0004), t, g);
-        [
-          () => (on(0, 3300, 0.012), into(0.003, 1480, 0.25, 0.1)),
-          () => (on(0, 1700, 0.014, 0.5), into(0.006, 640, 0.9, 0.5)),
-          () => (on(0, 900, 0.03, 0.5), into(0.012, 330, 0.9, 0.7), into(0.075, 870, 0.4, 0.3)),
-          () => (add(d, strike('wood', 520, r, { sec: 0.2, ring: 0.9, ms: 0.7 }), 0, 1), on(0, 2400, 0.012, 0.6)),
-          () => (on(0, 2100, 0.02), into(0.004, 980, 0.7, 0.15), on(0.085, 2700, 0.014, 0.6), into(0.089, 1240, 0.45, 0.15)),
-          () => (add(d, strike('plate', 1150, r, { sec: 0.3, ring: 0.2, ms: 0.6 }), 0, 1), on(0, 4200, 0.01, 0.7)),
-          () => (on(0, 620, 0.045), into(0.01, 410, 0.3, 0.05)),
-          () => (on(0, 2600, 0.016, 0.7), into(0.005, 1130, 0.6, 1.1), into(0.034, 1790, 0.35, 0.4)),
-          () => (on(0, 1300, 0.024), into(0.008, 540, 0.7, 0.2), into(0.05, 1500, 0.2, 0.2)),
-          () => (add(d, strike('pot', 760, r, { sec: 0.24, ring: 0.5, ms: 0.6 }), 0, 1), on(0, 3000, 0.012, 0.5), into(0.01, 1650, 0.2, 0.1)),
-        ][i]();
-        return near(d, r, 0.16, 1.2);
-      },
-    },
     dropsThick: { n: 4, lufs: -26, make: r => { const d = drops(0.9, r, r.int(3, 6), [230, 520], { dull: true, weight: 1.4 }); return add(d, lp(wet(0.8, r, 0.5, 300, 2.4), 1200), 0.02, 0.3); } },
     dropsSand: { n: 4, lufs: -29, make: (r, i) => mix(1.2, [grains(1.15, r, [2800, 3900, 1900, 3200][i], [line([0, 0], [0.06, 1], [0.86, 0]), line([0, 0], [0.02, 1], [0.3, 0.1], [0.5, 0]), line([0, 0], [0.05, 0.8], [0.26, 0.1], [0.36, 1], [1.1, 0]), line([0, 0], [0.4, 0.7], [1.12, 0])][i]), 0, 1], [bits(1, r, 'stone', [[1500, 5200], [900, 3000], [1200, 4600], [2600, 7000]][i], [7, 4, 9, 20][i], [0.7, 0.3, 0.8, 0.95][i], { bounce: 0.5 }), 0, 0.3]) },
     dropsSlag: { n: 4, lufs: -24, make: r => { const d = make(1.1); for (let i = r.int(3, 6); i--; ) { const t = i ? r.in(0.05, 0.6) : 0, l = r.in(0.14, 0.4); add(d, gain(bp(noise(0.5, r), r.in(4200, 7600), 0.7), u => Math.min(1, u / 0.006) * Math.exp((-6 * u) / l)), t, r.in(0.3, 1)); add(d, strike('glass', r.log(1200, 2800), r, { sec: 0.1, ring: 0.08 }), t, 0.2); } return d; } },
@@ -176,7 +172,27 @@ export default {
     // ───── what he is struck with: laid over the sound of his own armour
     metClaw: { n: 4, lufs: -17, make: r => { const d = make(0.4); for (let i = 0; i < 3; i++) add(d, ring(gain(slip(0.25, r, { rate: bend([0, 2200], [0.12, 700]), to: r.in(0.08, 0.14), loose: 0.4, soft: 3 }), 0.25), modes('plate', r.in(700, 1300), r, { ring: 0.25, tilt: 0.2 })), i * r.in(0.012, 0.03), 0.7); return add(d, thump(0.2, 190, 100, 0.1), 0, 1); } },
     metTeeth: { n: 4, lufs: -16, make: r => mix(0.42, [bits(0.3, r, 'shell', [700, 2600], 9, 0.05), 0, 1], [strike('plate', r.in(500, 800), r, { sec: 0.35, ring: 0.3, ms: 0.5 }), 0.012, 0.6], [thump(0.2, 210, 105, 0.1), 0, 1.3], [ring(gain(slip(0.25, r, { rate: 700, from: 0.08, to: 0.2, loose: 0.5, soft: 3 }), 0.2), modes('plate', 900, r, { ring: 0.2 })), 0, 0.5]) },
-    metWood: { n: 4, lufs: -15, make: r => sat(mix(0.5, [strike('wood', r.in(140, 220), r, { sec: 0.4, ring: 1.6, ms: 1 }), 0, 1.3], [ring(tap(0.45, 0.8, r, 0.4), modes('plate', r.in(260, 380), r, { ring: 0.5, tilt: 0.5 })), 0.002, 0.6], [thump(0.3, 165, 80, 0.15), 0, 1.3]), 1.3) },
+    metWood: {
+      n: 6,
+      lufs: -15,
+      make: (r, i) => {
+        const wood = (f, o = {}) => strike('wood', f * r.wob(0.08), r, { sec: 0.4, ring: 1.6, ms: 1, ...o }),
+          mail = (f, k = 0.5) => ring(tap(0.45, 0.8, r, 0.4), modes('plate', f * r.wob(0.1), r, { ring: k, tilt: 0.5 }));
+        return sat(D.norm(D.blend(0.55, ...[
+          () => [[wood(178), 0, 0], [mail(310), 0.002, -6], [thump(0.3, 165, 80, 0.15), 0, -1]],
+          // the end of it
+          () => [[wood(330, { ms: 0.5, ring: 1 }), 0, 0], [thump(0.2, 220, 118, 0.09), 0, -1], [mail(520, 0.3), 0.001, -5]],
+          // along its whole length
+          () => [[wood(118, { ring: 2.4, ms: 1.8 }), 0, 0], [thump(0.4, 132, 58, 0.22), 0, 0], [mail(230, 0.8), 0.004, -9]],
+          // it splits
+          () => [[wood(205, { ring: 1.1 }), 0, -1], [bits(0.4, r, 'wood', [900, 3400], 9, 0.2), 0.01, -4], [burst(0.05, r, 3200, 0.7, 0.016, 0.0002), 0, -3], [thump(0.3, 170, 82, 0.13), 0, -1]],
+          // glancing, and again
+          () => [[wood(250, { ms: 0.7 }), 0, -2], [mail(410, 0.4), 0, -3], [wood(214), 0.07, 0], [thump(0.25, 160, 82, 0.12), 0.07, -2]],
+          // into leather
+          () => [[thump(0.35, 150, 68, 0.17), 0, 0], [burst(0.18, r, 900, 0.6, 0.06, 0.0015), 0, -2], [wood(150, { ms: 2.4, ring: 1 }), 0, -5]],
+        ][i]()), 0.9), 1.3);
+      },
+    },
     metIron: { n: 4, lufs: -15, make: r => sat(mix(0.8, [strike('beam', r.in(200, 270), r, { sec: 0.75, ring: 0.3, ms: 0.4 }), 0, 0.7], [ring(tap(0.7, 0.4, r, 0.5), modes('plate', r.in(300, 460), r, { ring: 0.7, tilt: 0.3 })), 0, 0.8], [thump(0.3, 170, 74, 0.15), 0, 1.2], [burst(0.04, r, 5200, 0.6, 0.02, 0.0002), 0, 1]), 1.3) },
     metFist: { n: 4, lufs: -14, make: r => sat(mix(0.6, [thump(0.5, 140, 48, 0.26, 0.035), 0, 1.9], [burst(0.25, r, bend([0, 900], [0.1, 260]), 0.6, 0.12, 0.002), 0, 1.5], [ring(tap(0.5, 2, r, 0.4), modes('plate', r.in(170, 240), r, { ring: 0.6, tilt: 0.7 })), 0, 0.9]), 1.6) },
   },

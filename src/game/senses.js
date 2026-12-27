@@ -80,6 +80,6 @@ Bus.on('frame', e => Senses.frame(e.raw));
 Bus.on('respawn', () => {
   const p = G.player;
   p.lampK = 0;
-  G.after(0.25, () => Snd.play('breathTired', { p: p.pos, v: 0.45 }));
+  G.after(0.25, () => Snd.play('breathBack', { p: p.pos, v: 0.5 }));
   G.after(0.6, () => Snd.play('flareUp', { p: p.pos, v: 0.6, r: 0.85 }));
 });

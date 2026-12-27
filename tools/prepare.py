@@ -90,6 +90,8 @@ for kind in ('packs', 'cells'):
     for piece in new[kind].values():
         (build / 'snd/ship' / piece['f']).write_bytes((sound / piece['f']).read_bytes())
 for pack, q in new['packs'].items():
+    if not pack.startswith('more_'):
+        continue  # a pack that 0.7 did not have: there is nothing older in it
     for name in q.get('anew', []):
         old = index['packs'].get(pack.replace('more_', '', 1), {'at': {}})['at']
         for take in [n for n in old if n.rstrip('0123456789') == name]:
