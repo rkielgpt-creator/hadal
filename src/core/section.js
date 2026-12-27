@@ -120,12 +120,15 @@ const Section = {
         W[w + 4] = t;
       }
     }
-    this.sort(S);
+    this.link(S);
     const own = this.chain(S, 0),
       soft = this.chain(S, 1),
       hard = this.chain(S, 2);
     this.choose(S, own, soft);
     const face = S.loops.length > 0;
+    S.dl = this.dl || (this.dl = new Float32Array(SEC_SEG * 2));
+    S.dl.fill(0, 0, m * 2);
+    if (face && S.fleshy && !S.clad) this.shrink(S, own);
     if (face) {
       this.grid(S);
       this.plan(S);
@@ -154,58 +157,31 @@ const Section = {
       return lo + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (hi - lo);
     };
   },
-  // each closed shell that was cut is the body, something soft, or something hard, by what most of its edge is made of
-  sort(S) {
-    const { h, E, m, o } = S,
+  // lay the edges end to end where they truly meet. Each strand of them is the body, something soft, or something hard, by what most of it is made of
+  link(S) {
+    const { h, E, m, o, X } = S,
       isl = h.an.islands(),
       own = SEC_OWN[o.inside.is] || { skin: 1, flesh: 1, tar: 1, wax: 1 },
-      per = new Map(),
       cls = (S.cls = new Uint8Array(m)),
-      mat = (S.mat = new Array(m));
-    for (let i = 0; i < m; i++) {
-      const v = E.v[i * 5],
-        a = (mat[i] = this.matter(h, v)),
-        g = isl[v];
-      let q = per.get(g);
-      if (!q) per.set(g, (q = [0, 0, 0]));
-      q[own[a] ? 0 : SEC_FRAY[a] ? 1 : 2]++;
-    }
-    for (const q of per.values()) {
-      const t = q[0] + q[1] + q[2];
-      q[3] = q[0] > t * 0.3 ? 0 : q[1] >= q[2] ? 1 : 2;
-    }
-    S.isl = new Int32Array(m);
-    for (let i = 0; i < m; i++) {
-      S.isl[i] = isl[E.v[i * 5]];
-      cls[i] = per.get(S.isl[i])[3];
-    }
-  },
-  // lay the edges of one kind end to end
-  chain(S, k) {
-    const { X, m, cls } = S,
-      nx = new Int32Array(m).fill(-1),
-      pv = new Int32Array(m).fill(-1),
+      mat = (S.mat = new Array(m)),
+      nx = (S.nx = new Int32Array(m).fill(-1)),
+      pv = (S.pv = new Int32Array(m).fill(-1)),
       same = new Int32Array(m).fill(-1),
-      br = (S.br = S.br || new Uint8Array(m)),
       at = new Map(),
       Q = 3000,
       key = (x, y) => x * 262147 + y;
-    let some = 0,
-      lo = 1e9,
-      hi = -1e9;
+    S.isl = new Int32Array(m);
+    S.br = new Uint8Array(m);
     for (let i = 0; i < m; i++) {
-      if (cls[i] !== k) continue;
-      some++;
-      const q = key(Math.round(X[i * 8] * Q), Math.round(X[i * 8 + 1] * Q)),
+      const v = E.v[i * 5],
+        q = key(Math.round(X[i * 8] * Q), Math.round(X[i * 8 + 1] * Q)),
         w = at.get(q);
+      mat[i] = this.matter(h, v);
+      S.isl[i] = isl[v];
       if (w !== undefined) same[i] = w;
       at.set(q, i);
-      lo = min(lo, X[i * 8], X[i * 8 + 1]);
-      hi = max(hi, X[i * 8], X[i * 8 + 1]);
     }
-    if (!some) return [];
     for (let i = 0; i < m; i++) {
-      if (cls[i] !== k) continue;
       const x = X[i * 8 + 3],
         y = X[i * 8 + 4],
         z = X[i * 8 + 5],
@@ -217,7 +193,7 @@ const Section = {
         for (let v = -1; v <= 1; v++) {
           let j = at.get(key(kx + u, ky + v));
           for (; j !== undefined && j >= 0; j = same[j]) {
-            if (pv[j] >= 0 || j === i) continue;
+            if (pv[j] >= 0 || j === i || S.isl[j] !== S.isl[i]) continue;
             const e = X[j * 8] - x,
               f = X[j * 8 + 1] - y,
               g = X[j * 8 + 2] - z,
@@ -233,6 +209,37 @@ const Section = {
         pv[b] = i;
       }
     }
+    const seen = new Uint8Array(m),
+      q = [0, 0, 0];
+    for (let i = 0; i < m; i++) {
+      if (seen[i]) continue;
+      let j = i;
+      while (pv[j] >= 0 && pv[j] !== i) j = pv[j];
+      q[0] = q[1] = q[2] = 0;
+      for (let u = j; u >= 0 && !seen[u]; u = nx[u]) {
+        seen[u] = 1;
+        q[own[mat[u]] ? 0 : SEC_FRAY[mat[u]] ? 1 : 2]++;
+      }
+      const c = q[0] > (q[0] + q[1] + q[2]) * 0.3 ? 0 : q[1] >= q[2] ? 1 : 2;
+      for (let u = j; u >= 0 && seen[u] === 1; u = nx[u]) {
+        seen[u] = 2;
+        cls[u] = c;
+      }
+    }
+  },
+  // the strands of one kind, joined into outlines
+  chain(S, k) {
+    const { X, m, cls, nx, pv, br } = S;
+    let some = 0,
+      lo = 1e9,
+      hi = -1e9;
+    for (let i = 0; i < m; i++) {
+      if (cls[i] !== k) continue;
+      some++;
+      lo = min(lo, X[i * 8], X[i * 8 + 1]);
+      hi = max(hi, X[i * 8], X[i * 8 + 1]);
+    }
+    if (!some) return [];
     // the baker leaves out skin that is hidden inside another part, so an outline has gaps where one part dips into the next: join the ends that lie nearest
     const T = [],
       H = [],
@@ -342,6 +349,29 @@ const Section = {
     }
     S.fleshy = !['hollow', 'wood', 'rope', 'stone', 'silt'].includes(is);
   },
+  // skin is stretched over a body: once it is cut it draws back from the cut, here more and there less, and what it covered stands bare
+  shrink(S, own) {
+    const { A, B, E, X, n, dl } = S,
+      r = S.rnd,
+      R_ = Math.sqrt(max(S.big.area, 1e-5) / PI),
+      amp = clamp(R_ * 0.075, 0.0012, 0.0058) * (1 + S.tear * 2),
+      a = 1.5 / R_,
+      f = [r(TAU), r(TAU), r(TAU), r(TAU)],
+      push = (M, v, k) => {
+        const u = v * 14;
+        for (let c = 0; c < 3; c++) M.u16[u + c] = clamp(M.u16[u + c] + n[c] * k * M.k, 0, 65535);
+      };
+    for (const l of own)
+      for (const i of l.s)
+        for (let e = 0; e < 2; e++) {
+          const x = X[i * 8 + e * 3],
+            y = X[i * 8 + e * 3 + 1],
+            q = 0.5 + 0.3 * Math.sin(x * a + y * a * 0.7 + f[0]) + 0.24 * Math.sin(y * a * 1.7 - x * a * 1.1 + f[1]) + 0.14 * Math.sin(x * a * 3.7 + y * a * 2.9 + f[2]) + 0.08 * Math.sin(x * a * 7.3 - y * a * 6.1 + f[3]),
+            d = (dl[i * 2 + e] = amp * clamp(q, 0.03, 1.2));
+          push(A, E.v[i * 5 + 1 + e], -d);
+          push(B, E.v[i * 5 + 3 + e], d);
+        }
+  },
   most(S, l) {
     const n = {};
     let b = null;
@@ -395,6 +425,8 @@ const Section = {
         F[e + 3] = X[b];
         F[e + 4] = X[b + 1];
         F[e + 5] = X[b + 2];
+        F[e + 6] = S.dl[s[K[i]] * 2];
+        F[e + 7] = S.dl[s[K[(i + 1) % K.length]] * 2];
         S.src[ne] = s[K[i]];
         x0 = min(x0, X[a]);
         x1 = max(x1, X[a]);
@@ -548,7 +580,7 @@ const Section = {
       M = MATTER[S.outer] || MATTER.skin,
       R_ = S.R,
       flesh = (S.fleshy = look <= 2 || look === 8 || look === 13 || (look === 10 && (I.fibre || 0) > 0.3));
-    S.T = flesh ? (S.outer === 'skin' || S.outer === 'flesh' ? clamp(M.T, 0.0016, 0.004) * lerp(0.75, 1.15, sat(R_ / 0.09)) : 0.003) : look === 4 ? clamp(M.T, 0.008, 0.06) : M.T > 0.2 ? 0.002 : M.T;
+    S.T = flesh ? (S.outer === 'skin' || S.outer === 'flesh' ? clamp(M.T, 0.0016, 0.004) * lerp(0.5, 0.74, sat(R_ / 0.09)) : 0.003) : look === 4 ? clamp(M.T, 0.008, 0.06) : M.T > 0.2 ? 0.002 : M.T;
     S.fat = (I.fat[3] === undefined ? I0.fat[3] : I.fat[3]) * clamp(R_ / 0.055, 0.35, 1.5);
     const im = vec => [vdot(vec, U), vdot(vec, V), vdot(vec, n)],
       bones = [],
@@ -629,7 +661,7 @@ const Section = {
   },
   bundle(S, x, y, size, a, long, back) {
     const r = S.rnd;
-    S.bundles.push({ x, y, size, a, long, tint: r(0.15, 0.95), back, grain: r(0.75, 1.5) * clamp(S.R / 0.045, 0.7, 1.5), turn: r(-1.2, 1.2) });
+    S.bundles.push({ x, y, size, a, long, tint: r(0.15, 0.95), back, grain: r(0.75, 1.4) * clamp(S.R / 0.045, 0.7, 1.15), turn: r(-1.2, 1.2) });
   },
   limb(S, neck, spine) {
     const r = S.rnd,
@@ -671,7 +703,7 @@ const Section = {
       put(x, y, vr * k, 0);
       put(x + cos(t) * vr * 2.7 * k, y + sin(t) * vr * 2.7 * k, vr * r(1.15, 1.6) * k, 1);
       if (i || r() < 0.4) put(x - cos(t) * vr * 2.2 * k, y - sin(t) * vr * 2.2 * k, vr * r(0.8, 1.2) * k, 1);
-      put(x + cos(a) * vr * 2.4 * k, y + sin(a) * vr * 2.4 * k, vr * r(0.9, 1.35) * k, 2);
+      put(x + cos(a) * vr * 2.2 * k, y + sin(a) * vr * 2.2 * k, vr * r(0.6, 0.95) * k, 2);
     }
     // a few small veins under the skin, and a sinew or two
     for (let i = 0, k = round(r(2, 5)); i < k; i++) {
@@ -870,6 +902,7 @@ const Section = {
       // the skin has drawn back furthest, the outer muscles less, the deep ones least: a stump is a low cone
       cone = S.trunk ? 0.004 : clamp(S.R * r(0.06, 0.13), 0.0012, 0.012) * (1 + S.tear),
       deep = hollow ? clamp(S.R * 0.9, 0.03, 0.14) : 0,
+      bare = 0.004 + S.R * 0.05,
       jag = S.look === 5 || S.look === 9 ? clamp(S.R * 0.12, 0.002, 0.012) : 0,
       wv = r(TAU);
     for (let j = 0; j < ny; j++)
@@ -884,7 +917,7 @@ const Section = {
           y = S.gy + j * st,
           ze = lerp(F[e + 2], F[e + 5], T[k]);
         B[k] = lerp(ze, S.zm, smooth(0, max(S.deep * 0.8, 0.01), d));
-        let z = cone * smooth(S.T, S.deep * 0.9, d) - 0.0024 * (1 - smooth(0, S.T * 1.3 + 0.0006, d)),
+        let z = cone * smooth(S.T, S.deep * 0.9, d) - 0.0016 * (1 - smooth(0, S.T * 1.3 + 0.0006, d)) - lerp(F[e + 6], F[e + 7], T[k]) * (1 - smooth(0, bare, d)),
           f = 0,
           q = 1;
         if (d > in_ && S.bundles.length && S.fleshy) {
@@ -1139,7 +1172,7 @@ const Section = {
   },
   // a bone stands out of what has drawn back from it: its side is true geometry, its end shows the picture
   stub(S, M, sg, b, bone) {
-    const K = [8, 11, 16][R.q] - (b.k === 2 ? 3 : 0),
+    const K = [8, 11, b.r > 0.012 ? 22 : 16][R.q] - (b.k === 2 ? 3 : 0),
       { c, U, V, n } = S,
       r = b.r,
       an = Math.atan2(b.ax[1], b.ax[0]),
@@ -1213,19 +1246,20 @@ const Section = {
       { c, U, V, n } = S;
     return [c[0] + U[0] * X[a] + V[0] * X[a + 1] + n[0] * X[a + 2], c[1] + U[1] * X[a] + V[1] * X[a + 1] + n[1] * X[a + 2], c[2] + U[2] * X[a] + V[2] * X[a + 1] + n[2] * X[a + 2]];
   },
-  // the cut edge of the skin: a rounded lip with some thickness, turned out a little, that hides the seam between skin and face
+  // the cut edge of the skin: a thin rounded lip, here swollen and there not, turned out a little, that hides the seam between skin and face
   lip(S, M, sg, l) {
-    const { X, E, n, U, V } = S,
+    const { X, E, n, U, V, dl } = S,
       s = l.s,
       m = s.length,
       at = sg > 0 ? 1 : 3,
       T = S.clad ? 0.0024 : clamp(min(S.T, (abs(l.area) / l.len) * 0.9), 0.0008, 0.006),
-      up = [0, 0.0009, 0.0003, -0.0032],
-      go = [0, 0.0004, -T, -T - 0.0022],
-      hard = !S.fleshy && S.look !== 7;
+      hard = !S.fleshy && S.look !== 7,
+      look = (MATTER[S.outer] || MATTER.skin).look / 16,
+      f = S.o.seed * 60;
     if (T < 0.0009 && l.len < 0.02) return;
     let was = null,
-      first = null;
+      first = null,
+      along = 0;
     const ring = (i, w, e) => {
       // at the start (e = 0) or the end of edge i, between it and edge w
       const a = i * 8,
@@ -1237,14 +1271,19 @@ const Section = {
       oy /= lo;
       const O = vadd(vmul(U, ox), vmul(V, oy)),
         v0 = E.v[i * 5 + at + e],
-        p0 = this.spot(S, i, e),
+        x = X[a + e * 3],
+        y = X[a + e * 3 + 1],
+        p0 = vmad(this.spot(S, i, e), n, -sg * dl[i * 2 + e]),
         q = [],
-        j = Math.sin(X[a + e * 3] * 260 + X[a + e * 3 + 1] * 190 + S.o.seed * 60),
-        kk = 1 + 0.5 * j;
+        j = 0.5 + 0.5 * Math.sin(x * 120 + y * 90 + f) * Math.sin(y * 150 - x * 60 - f),
+        w1 = T * (0.65 + 0.6 * j),
+        // out over the skin, and up
+        g = [0, hard ? 0.0003 : 0.0003 + 0.0016 * j * j, -w1, -w1 - 0.0018],
+        z = [0, hard ? 0.0008 : 0.0006 + 0.0009 * j, 0.0002, -0.0030];
       for (let r = 0; r < 4; r++) {
         const nr = r === 0 ? O : r === 1 ? vnorm(vadd(vmul(n, sg), vmul(O, 0.7))) : r === 2 ? vnorm(vadd(vmul(n, sg), vmul(O, -0.5))) : vnorm(vadd(vmul(n, sg * 0.5), vmul(O, -1)));
-        const v = M.twin(v0, vadd(p0, vadd(vmul(O, go[r] * (r === 1 ? kk : 1)), vmul(n, sg * up[r] * (r === 1 ? kk : 1)))), nr);
-        this.mark(M, v, 0, 0, hard ? 4 : 3, hard ? (MATTER[S.outer] || MATTER.skin).look / 16 : r / 3);
+        const v = M.twin(v0, vadd(p0, vadd(vmul(O, g[r]), vmul(n, sg * z[r]))), nr);
+        this.mark(M, v, (along % 2) / 2, r / 3, hard ? 4 : 3, hard ? look : r / 3);
         q.push(v);
       }
       return q;
@@ -1254,8 +1293,9 @@ const Section = {
         p = s[(i + m - 1) % m],
         b = s[(i + 1) % m],
         joined = i > 0 ? !S.br[p] : l.closed && !S.br[p],
-        q0 = was && joined ? was : ring(a, joined ? p : a, 0),
-        q1 = i === m - 1 && l.closed && !S.br[a] && first ? first : ring(a, i < m - 1 || l.closed ? (S.br[a] ? a : b) : a, 1);
+        q0 = was && joined ? was : ring(a, joined ? p : a, 0);
+      along += hypot(X[a * 8 + 3] - X[a * 8], X[a * 8 + 4] - X[a * 8 + 1]);
+      const q1 = i === m - 1 && l.closed && !S.br[a] && first && along % 2 < 0.0001 ? first : ring(a, i < m - 1 || l.closed ? (S.br[a] ? a : b) : a, 1);
       if (!first && !(l.closed && S.br[p])) first = q0;
       for (let r = 0; r < 3; r++) {
         // the outside lies to the right of the edge
