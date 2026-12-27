@@ -5,57 +5,53 @@ const PI = Math.PI,
   { sin, cos, abs, sqrt, min, max, floor, exp, pow, atan2, acos, random, sign, round } = Math;
 // Math.hypot itself takes any number of arguments, which costs it a list on the heap at every call, and it is called for every distance in the game.
 // This is the same sum for two to four numbers, step for step (largest taken out, compensated sum, one root): every result is the same to the bit.
-const hypot = function (a, b, c, d) {
-  const n = arguments.length;
-  if (n < 2 || n > 4) return Math.hypot.apply(Math, arguments);
-  a = +a;
-  b = +b;
-  let nan = a !== a || b !== b,
-    m = 0;
+// Each count of numbers has a short function of its own, which goes straight into the code that calls it. One function that asked how many it
+// had been given took Safari's engine six times as long. Nothing at all, no number and no end are left to Math.hypot, whose answers these were.
+const hypot2 = (a, b) => {
   a = abs(a);
   b = abs(b);
-  if (a > m) m = a;
-  if (b > m) m = b;
-  if (n > 2) {
-    c = +c;
-    if (c !== c) nan = true;
-    c = abs(c);
-    if (c > m) m = c;
-    if (n > 3) {
-      d = +d;
-      if (d !== d) nan = true;
-      d = abs(d);
-      if (d > m) m = d;
-    }
-  }
-  if (m === Infinity) return Infinity;
-  if (nan) return NaN;
-  if (m === 0) return 0;
-  let q = a / m,
-    s = q * q,
-    e = 0,
-    t = 0,
-    u = 0;
-  q = b / m;
-  t = q * q - e;
-  u = s + t;
-  e = u - s - t;
-  s = u;
-  if (n > 2) {
-    q = c / m;
-    t = q * q - e;
-    u = s + t;
-    e = u - s - t;
-    s = u;
-    if (n > 3) {
-      q = d / m;
-      t = q * q - e;
-      u = s + t;
-      s = u;
-    }
-  }
-  return sqrt(s) * m;
+  const m = a > b ? a : b;
+  if (!(m > 0 && m < Infinity)) return Math.hypot(a, b);
+  a /= m;
+  b /= m;
+  return sqrt(a * a + b * b) * m;
 };
+const hypot3 = (a, b, c) => {
+  a = abs(a);
+  b = abs(b);
+  c = abs(c);
+  let m = a > b ? a : b;
+  if (c > m) m = c;
+  if (!(m > 0 && m < Infinity)) return Math.hypot(a, b, c);
+  a /= m;
+  b /= m;
+  c /= m;
+  a *= a;
+  b *= b;
+  const u = a + b;
+  return sqrt(u + (c * c - (u - a - b))) * m;
+};
+const hypot4 = (a, b, c, d) => {
+  a = abs(a);
+  b = abs(b);
+  c = abs(c);
+  d = abs(d);
+  let m = a > b ? a : b;
+  if (c > m) m = c;
+  if (d > m) m = d;
+  if (!(m > 0 && m < Infinity)) return Math.hypot(a, b, c, d);
+  a /= m;
+  b /= m;
+  c /= m;
+  d /= m;
+  a *= a;
+  b *= b;
+  const u = a + b,
+    t = c * c - (u - a - b),
+    v = u + t;
+  return sqrt(v + (d * d - (v - u - t))) * m;
+};
+const hypot = (a, b, c, d) => (c === undefined ? hypot2(a, b) : d === undefined ? hypot3(a, b, c) : hypot4(a, b, c, d));
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
   sat = x => (x < 0 ? 0 : x > 1 ? 1 : x),
   lerp = (a, b, t) => a + (b - a) * t;
@@ -85,8 +81,8 @@ const vnorm = a => {
   return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 1, 0];
 };
 const vlerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const vdist = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
-  dist2 = (a, b) => hypot(a[0] - b[0], a[2] - b[2]);
+const vdist = (a, b) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+  dist2 = (a, b) => hypot2(a[0] - b[0], a[2] - b[2]);
 const vcopy = (o, a) => {
   o[0] = a[0];
   o[1] = a[1];
