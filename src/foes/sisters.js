@@ -776,8 +776,8 @@ class Twolight extends Walker {
     g.P[60] = g.attach(5, b[60]);
     g.R[60] = qmul(g.R[5], qaxis(1, 0, 0, this.jaw * 0.4));
     const down = this.dead || this.fall.on || abs(P[GROUPS.body.o]) > 0.9 ? 1 : 0;
-    this.limp = damp(this.limp || 0, down, down ? 9 : 5, dt);
-    this.cloth.step(dt, G.time, { floor: g.ground(this.pos[0], this.pos[2]), loose: this.limp });
+    this.slack = damp(this.slack || 0, down, down ? 9 : 5, dt);
+    this.cloth.step(dt, G.time, { floor: g.ground(this.pos[0], this.pos[2]), loose: this.slack });
     if (this.load) this.clockwork(dt);
   }
   // where a move wants the foot of the weight to be at this moment. null: along the handle
