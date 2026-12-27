@@ -5,7 +5,7 @@
 // MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, and which of its moves landed.
 // MODE=rooms: the fights of a region as they stand (WHERE), one life each. Every dare is taken by a player who does nothing special to win it.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
-// FLAIL=1 swings and throws a light foe when there is another to throw it at, FLAIL=2 whenever it can. duel is a fight against one singer.
+// FLAIL=1 swings and throws a light foe when there is another to throw it at, FLAIL=2 whenever it can.
 await boot();
 Work.ms = 100;
 const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), FLING = +(ENV.FLAIL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
@@ -260,13 +260,13 @@ if (BOSS) {
         }
         out.kinds[id + ' ' + rank] = [won / RUNS, round(secs / RUNS), round((seen.taken - was) / RUNS)];
       }
-  } else if (MODE === 'duel' || MODE === 'pair' || MODE === 'trio') {
+  } else if (MODE === 'pair' || MODE === 'trio') {
     const b = await land('shoal'), at = Toll.spots(b);
     let won = 0, secs = 0;
     for (let i = 0; i < RUNS; i++) {
       fresh(G.placeOf(b.id).p, b.yaw);
       for (const f of G.foes) if (f.spot.o.node != null) f.dormant = true;
-      const s = ['tenor', 'treble', 'bass'].slice(0, { duel: 1, pair: 2, trio: 3 }[MODE]).map((part, k) => G.spawnFoe('chorister', { x: at[(i * 7 + k * 5) % at.length][0], z: at[(i * 7 + k * 5) % at.length][2], guest: true, trait: false, part }));
+      const s = ['tenor', 'treble', 'bass'].slice(0, { pair: 2, trio: 3 }[MODE]).map((part, k) => G.spawnFoe('chorister', { x: at[(i * 7 + k * 5) % at.length][0], z: at[(i * 7 + k * 5) % at.length][2], guest: true, trait: false, part }));
       step(2);
       await null;
       for (const q of s) q.foe && q.foe.rouse(true);

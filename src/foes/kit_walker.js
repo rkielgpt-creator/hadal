@@ -392,6 +392,7 @@ class Walker extends Creature {
   }
   // hand the body over to its own weight
   drop0(h, f, o) {
+    if (this.first) this.pose(1 / 60); // struck down before anybody has seen it: it has to stand somewhere to fall from there
     this.fall.start(h, f, o);
     this.landed0 = 0;
     this.push[0] = this.push[1] = this.v[0] = this.v[1] = 0;

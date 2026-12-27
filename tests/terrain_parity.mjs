@@ -16,7 +16,7 @@ function load(current) {
   const code = scripts.map(p => {
     const dir = current && /^gen\/(ground|terrain|build)$/.test(p) ? HOME + '/src/' : root + '/js/';
     return fs.readFileSync(dir + p + '.js', 'utf8');
-  }).join('\n');
+  }).concat(current ? fs.readFileSync(HOME + '/src/gen/heard.js', 'utf8') : []).join('\n');
   return vm.runInThisContext('(function(self,window,boxes){' + code +
     '\nMESH_BOX=boxes;return {Realm,buildNode,runAll,terrainMesh,TERRAIN,Current,values:()=>[gD,gF,gO,gB]};})')({}, {}, boxes);
 }
@@ -28,6 +28,7 @@ function run(X, M, id, stats) {
   const start = performance.now();
   const { lat, puts, ...result } = X.runAll(X.buildNode(M, id));
   stats.push(performance.now() - start);
+  delete result.node.heard; // what can be heard in a room is newer than 0.4
   return { result, lat };
 }
 

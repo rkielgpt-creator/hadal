@@ -91,7 +91,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
       const was = friend.hp, at = p.pos.slice();
       blow(d, 1e5, 1, true);
       G.slowT = 0;
-      if (!close) p.pos[0] += 9;
+      if (!close) vcopy(p.pos, Toll.spots(G.beacons.find(b => b.on && b.node != null)).find(s => dist2(s, d.pos) > 6));
       const spot = d.pos.slice();
       friend.pos = [spot[0] - 1, spot[1], spot[2]];
       let hitAt = 0;
@@ -101,7 +101,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
         if (!d.gone) vcopy(spot, d.pos);
         if (close) p.pos[0] = spot[0] + 0.9, p.pos[2] = spot[2];
         p.inv = 0;
-        friend.pos[0] = spot[0] - 1, friend.pos[2] = spot[2];
+        friend.pos[0] = spot[0] - 2, friend.pos[2] = spot[2];
         step(1);
       }
       off();
