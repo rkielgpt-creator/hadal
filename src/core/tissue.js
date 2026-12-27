@@ -820,20 +820,26 @@ class TisSite {
     const w = this.w;
     this.tag = round(clamp(w.char || 0, 0, 1) * 15) + 16 * round(clamp(w.heat || 0, 0, 1) * 15) + 256 * round(clamp(w.dry || 0, 0, 1) * 7);
   }
-  // how high the skin stands there over the wound's plane, from the grid
+  // how high the skin stands there over the wound's plane, from the grid; gx gy: how steeply it rises there, to the side and along
   skin(x, y) {
     const G = TIS_GRID,
       R_ = this.R,
       fx = ((x + R_) / (2 * R_)) * (G - 1),
       fy = ((y + R_) / (2 * R_)) * (G - 1);
+    this.gx = this.gy = 0;
     if (fx < 0 || fy < 0 || fx > G - 1 || fy > G - 1) return -1;
     const i = min(G - 2, fx | 0),
       j = min(G - 2, fy | 0),
       a = fx - i,
       b = fy - j,
       H = this.hs,
-      o = j * G + i;
-    return lerp(lerp(H[o], H[o + 1], a), lerp(H[o + G], H[o + G + 1], a), b);
+      o = j * G + i,
+      k = (G - 1) / (2 * R_),
+      p = lerp(H[o], H[o + 1], a),
+      q = lerp(H[o + G], H[o + G + 1], a);
+    this.gx = lerp(H[o + 1] - H[o], H[o + G + 1] - H[o + G], b) * k;
+    this.gy = (q - p) * k;
+    return lerp(p, q, b);
   }
   // where it is now
   pose() {
@@ -976,14 +982,26 @@ class TisSite {
       if (hole) {
         // over the mouth of the wound it may go down as far as the floor
         const u = y / this.L,
-          e = (x - this.mid(u)) / max(1e-4, this.half(u) * (1 - this.shut));
-        if (u > -1 && u < 1 && e > -1 && e < 1) hs -= this.deep(u) * (1 - e * e) * 0.9 + m;
+          hw = max(1e-4, this.half(u) * (1 - this.shut)),
+          e = (x - this.mid(u)) / hw;
+        if (u > -1 && u < 1 && e > -1 && e < 1) {
+          const d = this.deep(u) * 0.9;
+          hs -= d * (1 - e * e) + m;
+          this.gx += (d * 2 * e) / hw;
+        }
       }
       if (hh < hs && hh > hs - 0.09) {
-        const e = hs - hh;
-        P[o] += N[0] * e;
-        P[o + 1] += N[1] * e;
-        P[o + 2] += N[2] * e;
+        // out by the shortest way, square to the skin: pushed straight up where it falls away steeply, a knot would be drawn back in by its neighbours and
+        // pushed out again for ever
+        const gx = clamp(this.gx, -2.5, 2.5),
+          gy = clamp(this.gy, -2.5, 2.5),
+          e = hs - hh,
+          k = e / (1 + gx * gx + gy * gy),
+          a = -gx * k,
+          b = -gy * k;
+        P[o] += N[0] * k + S[0] * a + T[0] * b;
+        P[o + 1] += N[1] * k + S[1] * a + T[1] * b;
+        P[o + 2] += N[2] * k + S[2] * a + T[2] * b;
         moved = e;
       }
       return moved;
@@ -1559,9 +1577,22 @@ class TisSheet {
           sn = this.sa[n] * l,
           lv = this.by[n],
           lx = this.bx[n] * l * asg;
-        P[o] += (P[a] + (dx * c + (ay * dz - az * dy) * sn) * lv + ax * lx - P[o]) * ks;
-        P[o + 1] += (P[a + 1] + (dy * c + (az * dx - ax * dz) * sn) * lv + ay * lx - P[o + 1]) * ks;
-        P[o + 2] += (P[a + 2] + (dz * c + (ax * dy - ay * dx) * sn) * lv + az * lx - P[o + 2]) * ks;
+        // what bends a knot out bends the two before it back, as it must, or the sheet would swim: the held ones do not give
+        const ex = P[a] + (dx * c + (ay * dz - az * dy) * sn) * lv + ax * lx - P[o],
+          ey = P[a + 1] + (dy * c + (az * dx - ax * dz) * sn) * lv + ay * lx - P[o + 1],
+          ez = P[a + 2] + (dz * c + (ax * dy - ay * dx) * sn) * lv + az * lx - P[o + 2],
+          wo = n < n2 + nu ? ks : n < n2 + 2 * nu ? ks / 5 : ks / 6,
+          wa = n < n2 + nu ? 0 : wo * 2,
+          wb = n < n2 + 2 * nu ? 0 : wo;
+        P[o] += ex * wo;
+        P[o + 1] += ey * wo;
+        P[o + 2] += ez * wo;
+        P[a] -= ex * wa;
+        P[a + 1] -= ey * wa;
+        P[a + 2] -= ez * wa;
+        P[b] += ex * wb;
+        P[b + 1] += ey * wb;
+        P[b + 2] += ez * wb;
       }
       // nothing stretches
       for (let j = 2; j < nv; j++)
