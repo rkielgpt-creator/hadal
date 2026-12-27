@@ -8,7 +8,7 @@ const LAST = { abbess: 'all', hermit: 'split', ebb: 'fall', sisters: 'light' };
 const report = {};
 for (const level of ['full', 'none']) {
   Wounds.setLevel(level);
-  for (const id in Passing.of) {
+  for (const id in LAST) {
     G.clearFoes();
     const s = G.spawnFoe(id, { x: 0, z: 31.5, yaw: PI });
     await s.ready;
@@ -30,4 +30,36 @@ for (const level of ['full', 'none']) {
     report[`${id} ${level}`] = +f.passT.toFixed(1);
   }
 }
+// everything else goes by what is in it and what killed it
+Wounds.setLevel('full');
+const die = async (id, how, inside) => {
+  G.clearFoes();
+  const s = G.spawnFoe(id, { x: 0, z: 31.5, yaw: PI });
+  await s.ready;
+  const f = s.foe;
+  G.put({ p: [0, 0, 26], yaw: 0 });
+  G.player.hp = 1e6;
+  for (let i = 0; i < 300 && !(f.hides && f.hides.length); i++) { step(1); await wait(2); }
+  f.dormant = false;
+  if (inside) f.wounds = { inside, blood: 'brine' };
+  f.hp = 0;
+  if (how === 'burnt') { f.burn = 1; Wounds.burn(f, f.core(), 0.3, 1); f.die(); }
+  else f.die({ p: f.core(), dir: [0, 0, 1], swing: [1, 0, 0], heavy: how === 'hewn', by: G.player });
+  const cold = ['stone', 'light', 'slag'].includes(inside);
+  let edge = 0;
+  for (let i = 0; i < 900 && !f.gone; i++) {
+    step(1);
+    const a = (f.acts || [f.act]).find(a => a && a.dis);
+    if (a) edge = max(edge, a.dis[2]);
+    for (const h of f.hides || []) must(h.ember === undefined || Number.isFinite(h.ember), id + ' ember');
+  }
+  must(f.gone, `${id} ${how} never goes`);
+  must(f.end === how, `${id} was ${how}, and died ${f.end}`);
+  must(Object.keys(f.passed).length, `${id} ${how} has nothing of its own`);
+  if (how === 'burnt' && !cold) must(edge === 1, id + ' burns without embers');
+  report[`${inside || id} ${how}`] = +f.passT.toFixed(1);
+};
+for (const id of ['chorister', 'gleaner', 'mourner', 'hollow', 'hound', 'widow']) for (const how of ['burnt', 'hewn', 'spent']) await die(id, how);
+for (const inside in INSIDE) must(Passing.stuff[inside] || ['blubber', 'jelly', 'marrow'].includes(inside), 'nobody said how ' + inside + ' dies');
+for (const inside of ['wood', 'stone', 'light', 'wax', 'silt', 'rope']) for (const how of ['hewn', 'burnt']) await die('chorister', how, inside);
 return report;
