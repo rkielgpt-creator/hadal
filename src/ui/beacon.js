@@ -32,6 +32,7 @@ const RELIC = {
   glass: 'M7 3h10M7 21h10M8 3c0 6 3.500 6 3.500 9S8 15 8 21M16 3c0 6-3.500 6-3.500 9s3.500 3 3.500 9M10 18.500h4',
   gaffhook: 'M7 21V8a5 5 0 0 1 10 0c0 3-2 4.500-4.500 4.500L14 9.500M5 21h4M5.500 17h3',
   match: 'M6 21 14.500 9M14 9.500c-2-3 1-4 1.500-7 3 2 4 6 0 7.500-.6.2-1.200 0-1.500-.5z',
+  clapper: 'M12 2v11M12 13a4 4 0 1 0 .1 0M10 2h4M4 9c0-2 1-4 2.500-5M20 9c0-2-1-4-2.500-5M10.500 17a1.500 1.500 0 0 1 1.500-1.500',
   ticket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM9 7v10M12 10.500h5M12 13.500h3',
 };
 const relic = id =>
@@ -96,6 +97,10 @@ Object.assign(UI, {
           ['Raise', 'Breath, Line, Weight, Wick', () => this.raise()],
           ['Sinkers', '', () => this.sinkers()],
           others ? ['Another light', '', () => this.travel(b, up)] : null,
+          Toll.can(b) && ['Ring the bell', Toll.tell(), () => {
+            up();
+            Toll.start(b);
+          }],
           ['The chart', '', () => this.chart()],
           ['Wick’s log', Logbook.count() + ' of 3 returned', () => this.wickLog()],
           this.book && ['The book', '', () => this.book()],

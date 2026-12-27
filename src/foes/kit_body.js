@@ -111,6 +111,8 @@ class Feet {
       max: 0.95, // a foot is dragged rather than left further behind than this
       free: max(1, o.homes.length >> 1), // feet allowed off the ground at once while standing
       toe: 0.1, // toes turned out
+      stagger: 1, // how much of the standing feet's fore and aft offset is kept while it walks. On two legs a guard's back foot would trail for ever
+      span: 9, // a planted foot is never asked to reach further than this before or behind the body: past it the hips would have to sink
       ...o,
     };
     this.n = o.homes.length;
@@ -185,8 +187,10 @@ class Feet {
     if (this.fresh || hypot(this.f[0].p[0] - pos[0], this.f[0].p[2] - pos[2]) > 3 + o.max) this.place(pos, yaw, ground);
     const sp = hypot(vx, vz),
       run = (this.run = smooth(o.run[0], o.run[1], sp)),
-      duty = lerp(o.duty[0], o.duty[1], run),
-      T = o.stride(sp) / max(sp, 0.35),
+      full = o.stride(sp),
+      // the faster it goes the shorter each foot is down, and only when that is not enough does the stride itself shorten
+      duty = max(0.26, min(lerp(o.duty[0], o.duty[1], run), (2 * o.span) / full)),
+      T = min(full, (2 * o.span) / duty) / max(sp, 0.35),
       s = sin(yaw),
       c = cos(yaw),
       go = !want && sp > 0.22;
@@ -273,7 +277,7 @@ class Feet {
             c2 = cos(y2),
             k = go ? left + (duty * T) / 2 : left,
             hx = h[0] + (go ? 0 : f.rx),
-            hz = h[1] + (go ? 0 : f.rz);
+            hz = go ? h[1] * o.stagger : h[1] + f.rz;
           this.swing(
             f,
             i,

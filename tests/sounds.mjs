@@ -1,0 +1,57 @@
+// node tests/sounds.mjs: every sound the game can ask for exists, every file in the index is whole, and none is silent.
+// Run python3 tools/prepare.py first. Names built from parts are listed in BUILT; add to it when a script builds a new one.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
+  ship = path.join(root, 'build/snd/ship'),
+  ix = JSON.parse(fs.readFileSync(path.join(ship, 'index.json'))),
+  bad = [],
+  have = new Set(),
+  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE })');
+let files = 0;
+for (const [p, k] of Object.entries(ix.packs)) {
+  const bin = fs.readFileSync(path.join(ship, k.f));
+  for (const [n, a] of Object.entries(k.at)) {
+    files++;
+    const [at, size, vol, , samples] = a;
+    if (at + size > bin.length || size < 200) bad.push(`${p}/${n} is cut short`);
+    else if (bin[at] !== 0xff && bin.toString('latin1', at, at + 3) !== 'ID3') bad.push(`${p}/${n} is not an mp3`);
+    if (!(vol > 0 && vol < 12) || !(samples > 1000)) bad.push(`${p}/${n} has strange numbers`);
+    have.add(n);
+    have.add(n.replace(/(\D)\d+$/, '$1'));
+  }
+}
+for (const [n, c] of Object.entries(ix.cells)) if (!fs.existsSync(path.join(ship, c.f))) bad.push('no file for ' + n);
+
+const want = new Map(),
+  ask = (n, where) => want.has(n) || want.set(n, where),
+  BUILT = { mourner: ['Notice', 'Atk', 'Wind', 'Hurt', 'Stagger', 'Die'], gate_: ['parish', 'kelp', 'vents'], head_: ['fight', 'quiet', 'treasure', 'refuge', 'lair'] };
+for (const b in BUILT) for (const e of BUILT[b]) ask(b + e, 'BUILT');
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
+for (const f of walk(path.join(root, 'src')))
+  fs.readFileSync(f, 'utf8')
+    .split('\n')
+    .forEach((l, i) => {
+      const where = path.relative(root, f) + ':' + (i + 1);
+      for (const m of l.matchAll(/(?:Snd|this)\.(?:play_?|at|spot)\(\s*([^{;]*)|\bc\.sound\(\s*('[^']+')/g)) {
+        if (/Snd|\.sound/.test(m[0]) || /audio[\\/]/.test(f)) {
+          // only the first argument, with both sides of a choice
+          const first = (m[1] || m[2]).split(',')[0];
+          for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g)) if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+`).test(first)) ask(q[1], where);
+        }
+      }
+      for (const m of l.matchAll(/\b(?:snd|swing|sound|old): '(\w+)'/g)) ask(m[1], where);
+    });
+for (const p in T.PLACES) for (const e of T.PLACES[p].events || []) ask(e.n, 'PLACES.' + p);
+for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
+for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
+want.delete('step'); // chosen by what the ground is
+for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
+console.log(files + ' sounds in the index, ' + want.size + ' names asked for');
+if (bad.length) {
+  console.log(bad.join('\n'));
+  process.exit(1);
+}
+console.log('nothing is missing');

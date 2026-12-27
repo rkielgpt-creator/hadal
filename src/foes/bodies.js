@@ -24,6 +24,14 @@
     where: { bone: { 1: 'bronze' } },
     parts: [0, 1, 2, 3, 4, 5].map(k => ({ id: 'arm' + k, bone: 3 + k * 3, hp: 60 })),
   });
+  // the second saint, carved from old keels and caulked with pitch: he splinters, and what he weeps is black
+  say('ebb', {
+    blood: { is: 'tar', run: 0.7 },
+    inside: { is: 'wood', n: 2.2 },
+    tough: 0.9,
+    bruise: [0.8, 0.74, 0.66],
+    where: { layer: { SKIN: 'wood', FLESH: 'wood', IVORY: 'wood', BONE: 'wood', MEMBRANE: 'cloth' } },
+  });
   // an abbess of nacre and jelly: what runs in her is light
   say('abbess', { blood: { is: 'light', glow: 2.2 }, inside: 'jelly', tough: 1.2 });
 }

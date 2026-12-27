@@ -26,6 +26,8 @@ Regions.add('parish', {
     skyK: 0.8,
     ringC: [1, 0.72, 0.32],
     silt: [0.1, 0.115, 0.085],
+    bornC: [1, 0.5, 0.17], // candle light, and verdigris
+    bornD: [0.14, 0.44, 0.24],
     rain: 0.7,
     motes: 1.2,
   },

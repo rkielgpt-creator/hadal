@@ -66,9 +66,8 @@ const Opt = {
     voices: v => Snd.vol && Snd.vol('voices', v),
     mute: v => Snd.muted !== !!v && Snd.mute(!!v),
     loud: v => {
-      try {
-        if (navigator.audioSession) navigator.audioSession.type = v ? 'playback' : 'ambient';
-      } catch (e) {}
+      // through Snd, which chooses again when the first touch wakes the sound
+      if (Snd.session) Snd.session(v ? 'playback' : 'ambient');
     },
     subs: v => { if (!v && UI.S?.el) UI.sub(null); },
     subSize: v => {

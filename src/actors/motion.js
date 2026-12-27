@@ -32,7 +32,7 @@ const HST = {}; // stance poses, one per way of being, for standing (i), walking
     rf: [-0.1, 0, -0.05],
   });
   P('calm_r', calm, {
-    hip: [0, -0.045, 0],
+    hip: [0, -0.02, 0],
     hipR: [3, 0, 0],
     ch: [3, 2, 0],
     hd: [0, 0, 0],
@@ -56,7 +56,7 @@ const HST = {}; // stance poses, one per way of being, for standing (i), walking
     rfR: [-18, 0],
   });
   P('guard_r', guard, {
-    hip: [0, -0.07, 0],
+    hip: [0, -0.03, 0],
     hipR: [3, 0, 0],
     ch: [4, -5, 0],
     hd: [0, 4, 0],
@@ -69,7 +69,7 @@ const HST = {}; // stance poses, one per way of being, for standing (i), walking
     re: [-14],
   });
   P('dash', guard, {
-    hip: [0, -0.09, 0],
+    hip: [0, -0.04, 0],
     hipR: [4, 0, 0],
     ch: [6, -7, 0],
     hd: [-2, 6, 0],
@@ -206,6 +206,7 @@ class HeroMotion {
     this.c = new Float32Array(NCH);
     this.tmp = new Float32Array(NCH);
     this.sd = random() * 100;
+    this.past = [];
     this.reset();
   }
   reset() {
@@ -486,8 +487,10 @@ class HeroMotion {
   }
   // small things he does when nothing is asked of him
   fidget(P, m, dt, s) {
-    const f = this.fid;
-    if (m.fight || s > 0.3 || m.want > 0.1 || m.busy) {
+    if (m.won && !this.fid && s < 0.3 && !(m.want > 0.1) && !m.busy) m.shed = this.startFidget('i_shed');
+    const f = this.fid,
+      shed = f && f.n === 'i_shed' && !m.foes;
+    if ((m.fight && !shed) || s > 0.3 || m.want > 0.1 || m.busy) {
       this.idle = 0;
       if (f) {
         f.w -= dt / 0.16;
@@ -499,7 +502,7 @@ class HeroMotion {
       if (!f && m.above && !this.saw && this.idle > 0.3) this.startFidget('i_sky');
       this.saw = m.above;
       if (!f && this.idle > (this.next || 7) && this.hurt < 0.3 && this.spent < 0.3) {
-        const n = HIDLES.filter(x => x !== this.lastF);
+        const n = HIDLES.filter(x => !this.past.includes(x));
         this.startFidget(n[(random() * n.length) | 0]);
       }
       if (f) f.w = min(1, f.w + dt / 0.35);
@@ -527,10 +530,12 @@ class HeroMotion {
     } else if (b.swordFree && b.swordFree.k === 1) b.swordFree.k = 0.999;
   }
   startFidget(n) {
-    if (!HC[n]) return;
+    if (!HC[n]) return false;
     this.fid = { c: HC[n], n, t: 0, w: 0, did: {} };
-    this.lastF = n;
+    // nothing is seen again until four others have been
+    this.past = [n, ...this.past].slice(0, 4);
     this.blend.switch(9);
+    return true;
   }
   endFidget() {
     this.fid = null;
@@ -542,4 +547,4 @@ class HeroMotion {
   }
 }
 const HCARRY = vnorm([0.72, 0.48, 0.5]); // how the anchor lies on the shoulder, so that its arms miss the neck
-const HIDLES = ['i_lamp', 'i_line', 'i_salt', 'i_sky', 'i_roll'];
+const HIDLES = ['i_lamp', 'i_line', 'i_salt', 'i_sky', 'i_roll', 'i_blade', 'i_back', 'i_floor', 'i_sigh'];

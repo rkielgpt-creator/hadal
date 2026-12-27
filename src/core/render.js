@@ -364,6 +364,7 @@ const R = {
         if (pre !== 'd') {
           this.lit(p, eye);
           if (p.u.uBorn) p.set('uBorn', Z).set('uBorn2', Z).set('uSilt', this.silt);
+          if (p.u.uFront) this.frontUniform(p);
           if (!p.materials) {
             p.set('uMK', LAYER_K).set('uMT', LAYER_T);
             p.materials = true;
@@ -532,6 +533,7 @@ const R = {
       .set('uRes', this.main.w, this.main.h)
       .set('uRefOn', 1)
       .set('uRain', this.rain);
+    this.frontUniform(w);
     Gore.water(w);
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
