@@ -10,6 +10,7 @@ const Vents = {
       c.place('ven_runnel', lerp(x1, x2, t), lerp(z1, z2, t), { yaw, s, y: 0.02 });
     }
     c.light([(x1 + x2) / 2, 0.7, (z1 + z2) / 2], [1.9, 0.62, 0.14], 5.5);
+    c.sound('ventsPour', (x1 + x2) / 2, 0.3, (z1 + z2) / 2);
   },
   // bells hung on nothing you can see the top of
   hang(c, x, z, y, s = 1, m = 'ven_bell') {
@@ -67,6 +68,8 @@ Rooms.add('vents.gate', {
     c.place('ven_lamp', 2.9, -10.2, { yaw: 1 });
     c.place('ven_lamp', -2.9, -10.2, { yaw: 2 });
     for (const [x, z, y, s] of [[-3.4, 6.5, 8.2, 1.2], [4.3, 9.6, 10.4, 1.7], [-1.2, 15.5, 13.6, 2.3], [6.6, 16, 7.6, 1]]) Vents.hang(c, x, z, y, s);
+    c.sound('ventsBellows', -5.2, 1, 1.6);
+    c.sound('ventsChimney', 8, 7, 8);
     c.sign('vents.noise', 2.4, -8.4, -1.3);
     c.sign('vents.days', 3.4, 8.6, -1.6);
     c.pave(0, -c.r, 0, c.r, 1.5);
@@ -92,6 +95,7 @@ Rooms.add('vents.canteen', {
     c.floor(0.22, 6, 2);
     c.landmark('ven_furnace', -5.4, 3.4, { yaw: 1.95, s: 0.86 });
     for (const [x, z, a] of [[4.2, -2.9, 0.12], [4.5, 1, -0.08], [4.1, 4.7, 0.15]]) c.place('ven_table', x, z, { yaw: a });
+    c.sound('ventsBellows', -5.4, 1, 3.4);
     c.beacon(-0.4, 0.6, 0);
     c.npc('wick', -2.5, 3.6, 2.4);
     c.place('ven_crucibles', -5.8, -0.4, { yaw: 2.2 });
@@ -131,6 +135,8 @@ Rooms.add('vents.northface', {
     c.sign('vents.salvage', ...U(5.7, 1.4), a);
     c.sign('vents.sea', ...U(3.2, -5.6), a - 1);
     c.place('ven_smoker', ...U(7.4, -9.6), { yaw: 1, s: 1.2 });
+    const mouth = U(7.4, -9.6);
+    c.sound('ventsChimney', mouth[0], 9, mouth[1]);
     c.focus(...U(9, 0));
     // They hang in rows, as they were ordered. Every one carries its own patch, so the rows sag where one has gone
     for (let r = 0; r < 6; r++)
@@ -167,6 +173,7 @@ Rooms.add('vents.lair', {
     }
     // the runners come in to the edge of the floor and stop
     for (const a of [PI / 2, -PI / 2]) Vents.runnel(c, sin(a) * (R + 1.5), cos(a) * (R + 1.5), sin(a) * 13.4, cos(a) * 13.4);
+    for (const a of [PI / 4, (-3 * PI) / 4]) c.sound('ventsBellows', sin(a) * R, 1, cos(a) * R);
     c.place('ven_ladle', 14.6, 5, { yaw: -1.3 });
     c.place('ven_ladle', -14.6, -4.8, { yaw: 1.4 });
     c.place('ven_crane', -13.4, 6.8, { yaw: 1.9, s: 1.3 });

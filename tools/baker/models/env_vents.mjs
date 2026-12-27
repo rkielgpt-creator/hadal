@@ -48,10 +48,10 @@ const hot = (s, lo, hi, m = ORE) => {
 };
 // a flue from a to b with an open, burning mouth
 function flue(a, b, r0, r1, m, o = {}) {
-  const u = V.norm(V.sub(b, a)), t = V.mad(b, u, r1 * 0.35);
+  const u = V.norm(V.sub(b, a)), t = V.mad(b, u, r1 * 2.2);
   return [
     limb(a, b, [[0, r0], [0.25, r0 * 0.78], [0.55, lerp(r0, r1, 0.62)], [0.8, r1 * 0.94], [1, r1 * 1.12]], { k: 0.22, paint: m, ...o }),
-    cut(limb(V.mad(b, u, -r1 * 1.7), t, [[0, r1 * 0.35], [1, r1 * 0.78]], { k: 0.05, paint: { ...EMBER, tone: (x, y, z) => 0.75 + 0.35 * noise(x * 6, y * 6, z * 6, 3) } })),
+    cut(limb(V.mad(b, u, -r1 * 1.7), t, [[0, r1 * 0.35], [0.45, r1 * 0.7], [1, r1 * 1.05]], { k: 0.05, paint: { ...EMBER, tone: (x, y, z) => 0.75 + 0.35 * noise(x * 6, y * 6, z * 6, 3) } })),
   ];
 }
 const foot = (R, h, m, s = 1) => Array.from({ length: 5 }, (_, i) => { const a = i * 1.257 + s, r = R * (0.72 + 0.3 * noise(i * 3.3, s, 1)); return ball([sin(a) * r, h * 0.12, cos(a) * r], [R * 0.52, h * (0.8 + 0.4 * noise(i, s * 2, 7)), R * 0.46], { k: 0.3, paint: m, side: [cos(a), 0, -sin(a)] }); });

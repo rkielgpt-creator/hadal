@@ -18,6 +18,7 @@ Rooms.add('vents.moulds', {
         c.place('ven_mould', x, z, { yaw: c.rnd(TAU), s: c.rnd(0.86, 1.12) });
       }
     c.landmark('ven_furnace', side * 2.4, R * 0.62, { yaw: PI + side * 0.3 });
+    c.sound('ventsBellows', side * 2.4, 1, R * 0.62);
     Vents.bench(c, -side * R * 0.46, R * 0.34, side * 1.1);
     c.sign('vents.moulds', -side * R * 0.3, R * 0.5, PI);
     c.scatter('ven_clinker', 8, 0, -1, R * 0.7, { solid: false });
@@ -93,6 +94,7 @@ Rooms.add('vents.chimneys', {
       Vents.worms(c, x + sin(a + 1) * 1.7, z + cos(a + 1) * 1.7, 3, 0.7);
     }
     c.focus(0, R * 0.2);
+    c.sound('ventsChimney', 0, 5, R * 0.4);
     c.foe('chorister', c.rnd(-2, 2), R * 0.55, { sleep: true, trig: 8 });
     c.foes(0, 1, R * 0.62);
   },

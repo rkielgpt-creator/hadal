@@ -19,7 +19,7 @@ X.Waymarks.dress = function (d) {
   time += performance.now() - start;
 };
 
-for (const id of ['shoal', 'parish', 'kelp']) {
+for (const id of ['shoal', 'parish', 'kelp', 'vents']) {
   const visited = new Set(), marked = [0, 0], doors = [0, 0];
   for (const seed of seeds) {
     const M = new X.Realm(id, seed);
@@ -71,7 +71,7 @@ for (const id of ['shoal', 'parish', 'kelp']) {
       }
       const sources = new Set(extra.map(p => p.src));
       if (sources.has('crossing')) {
-        assert(n.join && extra.some(p => p.m === ({ shoal: 'link', parish: 'par_rose', kelp: 'kel_lamp' })[id]));
+        assert(n.join && extra.some(p => p.m === ({ shoal: 'link', parish: 'par_rose', kelp: 'kel_lamp', vents: 'ven_bells' })[id]));
         stats.crossings++;
       }
       if (sources.has('bend')) {

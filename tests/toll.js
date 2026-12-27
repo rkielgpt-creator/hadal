@@ -51,7 +51,7 @@ const wave = async () => {
 };
 const buttons = () => [...Layer.top.el.querySelectorAll('.acts button')];
 const kinds = {};
-for (const id of ['shoal', 'parish', 'kelp']) {
+for (const id of ['shoal', 'parish', 'kelp', 'vents']) {
   if (id !== 'shoal') {
     check(await G.travel(id, { land: true, seed: 112 }), 'travel');
     await App.follow;

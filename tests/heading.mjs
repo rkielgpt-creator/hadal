@@ -79,7 +79,7 @@ function checkTile(realm, n, signs, key) {
   }
 }
 
-for (const region of ['shoal', 'parish', 'kelp']) {
+for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   G.region = region;
   story.fresh();
   const heading = c => {
