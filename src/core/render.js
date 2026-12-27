@@ -179,8 +179,8 @@ const R = {
       this.dual = this.resolveTargets();
     }
     this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
-    this.vol = new Target(w / this.Q.vd, h / this.Q.vd);
-    this.vol2 = new Target(w / this.Q.vd, h / this.Q.vd);
+    this.vol = new Target(W / this.Q.vd, H / this.Q.vd);
+    this.vol2 = new Target(W / this.Q.vd, H / this.Q.vd);
     this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
     this.chain = [];
     let a = W,
