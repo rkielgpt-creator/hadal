@@ -285,7 +285,78 @@ class HeroMotion {
       P[g.lh.o + 1] -= 0.05 * tired;
     }
   }
-  // m: {t, pos, yaw, v, want, dir, fight, hurt, spent, dash, lock, clip, ct, key, upper(0..1), brake, effort}
+  // where a pose holds the grip before the arm has been asked to reach it, and where the right shoulder is, in his own frame (as HeroRig.solve has them)
+  grip(P) {
+    const g = GROUPS,
+      J = this.rig.b,
+      H = this.rig.hipH,
+      at = (k, i = 0) => P[g[k].o + i],
+      turn = qaxis(1, 0, 0, at('body')),
+      up = H - at('cy'),
+      body = v => {
+        const r = qrot(turn, [v[0], v[1] - H, v[2]]);
+        return [r[0], r[1] + up, r[2]];
+      },
+      sink = this.rig.sink - (this.rig.low || 0) * max(0, 1 - at('air') * 2),
+      R1 = qmul(turn, qeuler(at('hipR', 0), at('hipR', 1), at('hipR', 2))),
+      R2 = qmul(R1, qeuler(at('ch', 0) * 0.42, at('ch', 1) * 0.42, at('ch', 2) * 0.42)),
+      R3 = qmul(R2, qeuler(at('ch', 0) * 0.58, at('ch', 1) * 0.58, at('ch', 2) * 0.58)),
+      hip = body([at('hip', 0), H + at('hip', 1) + sink, at('hip', 2)]),
+      chest = vadd(vadd(hip, qrot(R1, vsub(J[2], J[1]))), qrot(R2, vsub(J[3], J[2])));
+    return {
+      turn,
+      G: vadd(body([at('rh', 0), J[3][1] + at('rh', 1), at('rh', 2)]), vmul(vsub(chest, body([0, J[3][1], 0])), 0.85)),
+      S: vadd(chest, qrot(R3, vsub(J[11], J[3]))),
+    };
+  }
+  // The finish goes in where the creature's life is, whatever its size and however it has fallen. The clip says how he strikes; here his hips and his back
+  // give the height that is wanted, his hands take up the rest, and the blade points the way.
+  // m.into: { p: where, in the world; k: how much of this (0..1); near: the least there may be between his grip and it }
+  drive(P, m) {
+    const { p, k, near = 0.3 } = m.into,
+      g = GROUPS,
+      c = cos(m.yaw),
+      s = sin(m.yaw),
+      x = p[0] - m.pos[0],
+      z = p[2] - m.pos[2],
+      L = [c * x - s * z, p[1] - m.pos[1], s * x + c * z],
+      point = turn => {
+        const y = P[g.sw.o],
+          t = P[g.sw.o + 1];
+        return qrot(turn, [sin(y) * cos(t), sin(t), cos(y) * cos(t)]);
+      },
+      // how far the line of the blade passes from it
+      miss = q => {
+        const d = point(q.turn),
+          to = vsub(L, q.G);
+        return vsub(to, vmul(d, vdot(to, d)));
+      };
+    let q = this.grip(P),
+      e = miss(q);
+    const air = clamp(P[g.air.o], 0, 1),
+      lift = clamp(e[1], -0.6, 0.4) * k;
+    P[g.cy.o] -= lift * 0.9 * air; // off the floor he can be as high as he likes
+    P[g.hip.o + 1] += clamp(lift * 0.42, -0.24, 0.05) * (1 - air);
+    P[g.ch.o] += clamp(-lift * 0.85, -0.24, 0.5) * (1 - 0.6 * air);
+    P[g.hd.o] -= clamp(-lift * 0.4, -0.1, 0.25) * (1 - 0.6 * air);
+    q = this.grip(P);
+    e = miss(q);
+    const n = vlen(e),
+      back = qconj(q.turn);
+    let G = vmad(q.G, e, (k * min(n, 0.34)) / max(n, 1e-4));
+    // no further than his arm goes, and never with the hand inside the creature
+    const arm = vsub(G, q.S),
+      r = vlen(arm);
+    if (r > 0.54) G = vmad(q.S, arm, 0.54 / r);
+    const gap = vdist(L, G);
+    if (gap < near) G = vmad(G, vnorm(vsub(G, L)), (near - gap) * k);
+    const mv = qrot(back, vsub(G, q.G)),
+      d = qrot(back, vnorm(vlerp(point(q.turn), vnorm(vsub(L, G)), k)));
+    for (let i = 0; i < 3; i++) P[g.rh.o + i] += mv[i];
+    P[g.sw.o] += wrapA(atan2(d[0], d[2]) - P[g.sw.o]);
+    P[g.sw.o + 1] = atan2(d[1], hypot(d[0], d[2]));
+  }
+  // m: {t, pos, yaw, v, want, dir, fight, hurt, spent, dash, lock, clip, ct, key, upper(0..1), brake, effort, into}
   frame(m, dt) {
     const g = GROUPS,
       P = this.pose,
@@ -374,6 +445,7 @@ class HeroMotion {
       } else {
         P.set(this.tmp);
         if (m.clip.atk && m.clip.win && m.clip.win.length) this.own(P, m);
+        if (m.into) this.drive(P, m);
       }
     } else this.fidget(P, m, dt, s);
     this.listen(P, m, dt, m.clip ? 0 : 1 - F);

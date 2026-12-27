@@ -168,6 +168,7 @@ class Hound extends Beast {
       flinch: 8,
       r: 0.36,
       ripR: 1.3,
+      coup: { by: 'ripoD', far: 0.95 },
       stagger: 2.6,
       noticeT: 0.95,
       speed: { walk: 1.7, run: 5.6, side: 3.2, back: 2.3, accel: 15, turn: 7.5 },

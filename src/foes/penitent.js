@@ -176,6 +176,7 @@ class Penitent extends Beast {
       r: 0.42,
       ripR: 1.4,
       heft: 1,
+      coup: { by: 'ripo', far: 1.12, near: 0.42 }, // on its knees: he need not climb
       stagger: 3.2,
       noticeT: 2,
       speed: { walk: 1.0, run: 2.2, side: 0.85, back: 0.9, accel: 4.5, turn: 2.8 },
