@@ -18,11 +18,11 @@ const leafage = (s, age, lit) => {
   };
 };
 // a blade on its float, growing out of p along the heading a. up, fall: how steeply it starts and how it hangs. small: one that nobody comes near
-const frond = (p, a, len, wide, s, { up = 0.5, fall = -1.2, age = 0, glow = 0, small = false, rows = 8, wring = 1 } = {}) => {
+const frond = (p, a, len, wide, s, { up = 0.5, fall = -1.2, age = 0, glow = 0, small = false, rows = 8, wring = 1, rise = up * 0.7 } = {}) => {
   const f = V.norm([sin(a) * cos(up), sin(up), cos(a) * cos(up)]), fl = small ? 0.34 : 0.22, r = (small ? 0.085 : 0.058) * (0.85 + 0.3 * hash(s, 13)), lit = glow ? mix([0.86, 0.66, 0.2], [0.72, 0.76, 0.26], hash(s, 16)) : null;
   return [
     pear(V.mad(p, f, -0.02), f, fl, r, lit || [0.42, 0.34, 0.1], { glow, fine: !small }),
-    blade(V.mad(p, f, fl * 0.86), a, len, wide, up * 0.7, fall, leafage(s, age, lit), s, small ? { rows: 5, mid: [[0, 1, 2], [0, 2, 5]], few: [[0, 2], [0, 3, 5]], wring } : { rows, wring }),
+    blade(V.mad(p, f, fl * 0.86), a, len, wide, rise, fall, leafage(s, age, lit), s, small ? { rows: 5, mid: [[0, 1, 2], [0, 2, 5]], few: [[0, 2], [0, 3, 5]], wring } : { rows, wring }),
   ];
 };
 
@@ -350,7 +350,7 @@ M.kel_curtain = () => {
   for (const k of [0, 1]) { const f = v => rail(lerp(-2.35, 2.35, v), k); parts.push(stalk(f, v => 0.075 + 0.02 * sin(v * 9 + k), 16, (u, v) => { const l = bark(f(v), [0, 0.4, 0], s + k, { green: 0.15 }); return { ...l, lay: BARK + 64, scl: 1.8 }; })); }
   for (let i = 0; i < 24; i++) {
     const x = lerp(-2.25, 2.25, (i + 0.2 + 0.6 * H(i, 1)) / 24), z = i % 2 ? 1 : -1, len = lerp(3.3, 4.95, H(i, 2)) * lerp(1, 0.86, abs(x) / 2.2), p = rail(x, i % 2), age = H(i, 3) > 0.75 ? 0.9 : 0.35 * H(i, 3);
-    parts.push(...frond(V.add(p, [0, 0, 0.05 * z]), (z > 0 ? 0 : PI) + 0.8 * (H(i, 4) - 0.5), len, lerp(0.25, 0.4, H(i, 5)), s * 3 + i, { up: lerp(-0.7, 0.1, H(i, 6)), fall: -1.56, age, glow: i % 3 === 1 ? 0.55 : 0, rows: 8, wring: 0.4 }));
+    parts.push(...frond(V.add(p, [0, 0, 0.05 * z]), (z > 0 ? 0 : PI) + 0.8 * (H(i, 4) - 0.5), len, lerp(0.25, 0.4, H(i, 5)), s * 3 + i, { up: lerp(-1.1, -0.5, H(i, 6)), rise: lerp(-1.35, -1.1, H(i, 6)), fall: -1.57, age, glow: i % 3 === 1 ? 0.55 : 0, rows: 8, wring: 0.4 }));
   }
   [[-2.3, -1.2, 0.3], [-0.8, 0.5, -1.4], [0.9, -0.4, 1.5], [2.3, 1, -0.4]].forEach(([x, X, Z], k) => {
     const p = rail(x, k & 1), at = y => { const g = pow(clamp((y - 6.7) / (top - 6.7)), 1.2), e = smooth(6.7, 14, y); return [p[0] + X * g + 0.4 * e * sin(y * 0.23 + k * 2), y, p[2] + Z * g + 0.4 * e * cos(y * 0.2 + k)]; };

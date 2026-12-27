@@ -1,4 +1,4 @@
-// The first scenery of the Long Kelp, near by as it always was. Far off its lamps and floats stay lit now, its lines are whole and its paint does not blur (far.mjs)
+// The first scenery of the Long Kelp, near by as it always was (its trees are in env_forest now). Far off its lamps and floats stay lit now, its lines are whole and its paint does not blur (far.mjs)
 import { again } from '../far.mjs';
 export default () =>
   again('env_kelp', {
@@ -8,11 +8,10 @@ export default () =>
     10: 'kel_creel',
     11: 'kel_bullb kel_lamp kel_stump kel_trestle',
     12: 'kel_coracle kel_tally kel_crust',
-    13: 'kel_ladder kel_boulder kel_bull kel_withy kel_shroud kel_sling kel_rack',
+    13: 'kel_boulder kel_bull kel_withy kel_shroud kel_sling kel_rack',
     14: 'kel_line kel_log',
     15: 'kel_washing',
-    16: 'kel_rootwall kel_curtain kel_kiln',
-    20: 'kel_gate kel_coracles kel_fist',
-    30: 'kel_spire kel_hollow',
-    40: 'kel_canopy kel_ropewalk kel_tower',
+    16: 'kel_kiln',
+    20: 'kel_coracles kel_fist',
+    40: 'kel_ropewalk kel_tower',
   }, { kel_lamp: { far: 600 }, kel_rounds: { mid: 0 } });

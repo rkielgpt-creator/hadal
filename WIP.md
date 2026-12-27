@@ -19,3 +19,6 @@ This branch (`claude/project-thread-3rd4xt`) is work in progress. Do not merge i
 1. New `kel_fist` (a trunk that holds a boulder in the air), `kel_palm`, `kel_fern`, `kel_bull`, `kel_bullb`, `kel_boulder`, `kel_stump`, `kel_log`, `kel_turf`.
 2. Look at the rooms `kelp.lead`, `kelp.hand`, `kelp.twolight` on all three quality levels, then the tests (baker, atlas, matter, render, glsl, parity, stream, clearance, bounds, heard and the rest).
 3. Then a new diving bell for the Shoal (`sho_bell` is a plain eight-sided drum), the Shoal's reef and the leviathan's bones, and the Ossuary as a second new region.
+
+## `wip/`
+Throwaway tools of this thread, written for `/tmp/w` (paths inside point there). `look.sh NAME out.jpg 660x660 3 'VIEWS' x_forest.mjs` photographs one model straight from its source, `five.sh` several at once, `nm.py room turn out.jpg [tier]` a room in the game with the names of its scenery, `all.sh` runs the tests in `jobs2` four at a time, `pf.sh` counts triangles and draws. Delete the folder before the merge.

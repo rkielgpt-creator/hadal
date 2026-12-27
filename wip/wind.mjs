@@ -1,0 +1,14 @@
+import { pear, blade, stem, pelt, tuft, coil } from '/home/user/hadal/tools/baker/models/_forest.mjs';
+import { V } from '/home/user/hadal/tools/baker/sdf.mjs';
+const test=(n,m)=>{ for(const k of ['idx','idx3','idx2']){let g=0,b=0;const ix=m[k];if(!ix)continue;const P=i=>[...m.pos.slice(i*3,i*3+3)],N=i=>[...m.nrm.slice(i*3,i*3+3)];
+ for(let t=0;t<ix.length;t+=3){const c=V.cross(V.sub(P(ix[t+1]),P(ix[t])),V.sub(P(ix[t+2]),P(ix[t]))),s=V.add(V.add(N(ix[t]),N(ix[t+1])),N(ix[t+2]));V.dot(c,s)>0?g++:b++;}console.log(n,k,g,b);} };
+test('pear fine',pear([0,0,0],[0,1,0],.3,.1,[1,1,1],{glow:.5,fine:true}));
+test('pear small',pear([0,0,0],[0,1,0],.3,.1,[1,1,1],{glow:.5}));
+test('blade',blade([0,0,0],0,2,.2,.5,-1,()=>({c:[1,1,1]}),3));
+test('stem',stem(y=>[0,y,0],()=>.3,()=>[0,0,1],()=>({c:[1,1,1]}),{rows:[0,1,2,3,4]}));
+test('pelt',pelt((x,y)=>[[x,y,0],[0,0,1]],.3,.3,.05,()=>({c:[1,1,1],rough:1}),()=>({c:[1,1,1],rough:1,lay:0,scl:1}),3));
+test('coil',coil(()=>1,()=>0,.03,1,()=>({c:[1,1,1]}))[0]);
+const G = await import('/home/user/hadal/tools/baker/models/_growth.mjs');
+test('float', G.float([0,0,0],[0,1,0],.3,.1,[1,1,1]));
+test('stalk', G.stalk(v=>[0,v,0],()=>.1,4,()=>({c:[1,1,1]})));
+const T=tuft([0,0,0],[0,0,1],.3,3);T.forEach((m,i)=>i<2&&test('tuft',m));
