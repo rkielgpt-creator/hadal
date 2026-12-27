@@ -109,8 +109,14 @@ const R = {
     this.vSz = [100, 40, 100];
     this.hgt = texture({ w: 1, h: 1, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: new Float32Array([-0.1]) });
     this.hr = [-50, -50, 100, 100];
-    const f = { ifmt: caps.half ? gl.RGBA16F : gl.RGBA8 };
+    // the ripples keep a height and the height before it: two channels, half the bytes of four
+    const f = { ifmt: caps.half ? gl.RG16F : gl.RGBA8 };
     this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
+    if (caps.half && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      this.ripA.free();
+      f.ifmt = gl.RGBA16F;
+      this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
+    }
     this.ripB = new Target(this.Q.rip, this.Q.rip, { color: f });
     for (const t of [this.ripA, this.ripB]) {
       t.bind();
