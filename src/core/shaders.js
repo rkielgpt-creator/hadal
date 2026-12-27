@@ -687,7 +687,7 @@ void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;
  s=share(s,m.g,m.r/near);
  // overhead the sea is seen through clear water
  if(d>=.99999){vec2 n=uv*2.-1.;float y=dot(uRise,vec3(n,1.))/length(vec3(n*uTan,1.));s.a=mix(1.,s.a,smoothstep(.10,-.02,y));s.rgb*=mix(.75,1.,smoothstep(.25,0.,y));
-  if(d<1.)s.rgb*=mix(.42,1.,smoothstep(.11,-.015,y));} // the skyline: it stands before much of the light in that water, and rises out of the rest
+  if(d<1.)s.rgb*=mix(1.,mix(.42,1.,smoothstep(.11,-.015,y)),1.-min((1.-c.a)*80.,1.));} // the skyline: it stands before much of the light in that water, and rises out of the rest
  #ifdef AO
  #define lz(z) (uNF.x*uNF.y/(uNF.y-(z)*(uNF.y-uNF.x)))
  float z=lz(d);

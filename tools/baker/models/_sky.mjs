@@ -1,7 +1,7 @@
 // A skyline (src/core/skyline.js): great shapes all round [0, 0, 0], which are only ever seen from there. So whatever faces away from the middle is left out, and a shape is as
 // simple as it can be and keep its outline. Metres; the sea hangs at 44. The landmark of a region stands towards +z.
 import { V, TAU, clamp, hash, lerp, noise, smooth } from '../sdf.mjs';
-const { sin, cos, abs, max, min, sqrt } = Math, RAD = TAU / 360;
+const { sin, cos, abs, max, min, sqrt, exp } = Math, RAD = TAU / 360;
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 export const AMBER = [1, 0.52, 0.16], TALLOW = [1, 0.72, 0.36], GREEN = [0.24, 0.85, 0.42], RED = [1, 0.13, 0.05];
 
@@ -150,4 +150,68 @@ export function seabell(R, c, metal, { h = 43, foot = 11, s = 1, bell = 1 } = {}
   R.turned([[0, 4.3], [0.35, 4.25], [1.1, 3.55], [2.6, 2.75], [4.6, 2.35], [6, 2.1], [6.9, 1.3], [7.4, 0.3]].map(([u, r]) => [u * b, r * b]), 12, look, [0, y, 0]);
   R.turned([[-0.9 * b, 0.05], [-0.6 * b, 0.75 * b], [0.2, 0.7 * b]], 6, wood, [0, y, 0]);
   return R;
+}
+// a ship that lies as it came down: l long, masts broken or not
+export function wreck(R, a, D, { l = 34, h = 7, lean = 14, turn = 0, masts = 3, s = 1, y = -2, c = [0.2, 0.17, 0.15], sail = [0.27, 0.27, 0.22] }) {
+  const wood = k => shade(c, k);
+  R.at(a, D, y, { lean, turn });
+  const P = 9, side = v => h * (0.62 + 0.38 * abs(v) ** 2.2 + (v > 0.6 ? 0.25 * (v - 0.6) : 0)), at = i => (i / P) * 2 - 1;
+  R.net(P, 2, (p, q) => { const u = at(p), k = sqrt(max(0.02, 1 - abs(u) ** 3.2)), t = q / 2; return [[u * l * 0.5 * (0.9 + 0.1 * t), side(u) * t, -3.2 * k * (0.45 + 0.55 * sin(t * 1.5))], [u * 0.5, 0.25 - 0.5 * (1 - t), -1]]; }, wood(s));
+  for (let i = 0; i < masts; i++) {
+    const x = l * (-0.27 + 0.27 * i), H = lerp(17, 25, hash(s, i, 31)) * (hash(s, i, 33) > 0.8 ? 0.45 : 1);
+    R.pole([x, h * 0.5, 0], [x + 0.4, H, 0], 0.5, 0.24, wood(s + i), 4);
+    if (H < 14) continue;
+    for (const [v, w] of [[0.55, 6], [0.78, 4.2]]) { const k = 2.4 * (hash(s, i, v * 100) - 0.5); R.pole([x - w, H * v - k, 0], [x + w, H * v + k, 0], 0.22, 0.2, wood(s + 5)); }
+    for (const q of [-1, 1]) R.rope([x, H * 0.95, 0], [x + q * l * 0.17, h * 0.66, 0], 0.11, wood(s + 7));
+    // what is left of a sail
+    if (hash(s, i, 35) > 0.45) { const w = 4.6, v = H * 0.55, r = j => hash(s, i, 40 + j); R.board([[x - w, v], [x - w * 0.8, v - 5 * r(1)], [x - w * 0.3, v - 2.5 - 3 * r(2)], [x + w * 0.1, v - 1.2], [x + w * 0.5, v - 4.5 * r(3) - 1], [x + w, v]].reverse(), p => ({ c: sail, sway: clamp((v - p[1]) / 14, 0, 0.4) }), { z: -0.3 }); }
+  }
+}
+// living rock, or what stands like it: h high and w wide at its foot, top: how much of that is left at its head. look(v, i) may add light
+export function crag(R, h, w, c, { s = 1, top = 0.45, sides = 8, rows = 6, rough = 0.28, look = () => null, x = 0, z = 0 } = {}) {
+  return R.net(sides, rows, (p, q) => {
+    const a = (p / sides) * TAU, v = q / rows, r = (w / 2) * lerp(1, top, v ** 0.8) * (1 + rough * (noise(sin(a) * 1.3 + s, v * 4.4, cos(a) * 1.3, s) * 1.5 + 0.7 * (hash(p % sides, q, s, 3) - 0.5))) * (q === rows ? 0.6 : 1), y = h * v * (1 + 0.05 * noise(sin(a) * 2, s, cos(a) * 2, 5));
+    return [[x + sin(a) * r, y, z + cos(a) * r], [sin(a), q === rows ? 1.4 : 0.25 + 0.5 * noise(a, v * 7, s, 9), cos(a)]];
+  }, (p, n, i) => ({ c: c.map(v => v * (0.72 + 0.5 * hash(i, s, 3, 7))), ao: clamp(0.35 + (p[1] / h) * 0.9, 0.35), ...look(p[1] / h, i, p) }));
+}
+// a pointed arch: w wide and h high inside, t thick, d deep
+export function arch(R, w, h, t, c, { y = 0, x = 0, z = 0, d = 3, s = 1 } = {}) {
+  const n = 7, foot = h * 0.5, line = [], P = (k, o) => { const r = w / 2 + o, u = k / n, f = u * 1.25; return [(r - (1 - cos(f)) * r * 1.46), foot + (sin(f) / sin(1.25)) * (h - foot + o)]; };
+  for (let i = 0; i <= n * 2 + 2; i++) { const j = i <= n + 1 ? i : n * 2 + 2 - i, m = i <= n + 1 ? -1 : 1, [a, b] = j === 0 ? [[w / 2, 0], [w / 2 + t, 0]] : [P(j - 1, 0), P(j - 1, t)]; line.push([a, b].map(([u, v]) => [x + (j === n + 1 ? 0 : m * u), y + v])); }
+  const N = line.length - 1, look = shade(c, s);
+  R.net(1, N, (p, q) => [[...line[q][p], z], [0, 0.1, -1]], look);
+  return R.net(1, N, (p, q) => { const [u, v] = line[q][0], [a, b] = line[q][1], n = V.norm([u - a, v - b, 0]); return [[u, v, z + p * d], n]; }, (p, n, i) => ({ c: c.map(v => v * 0.7), ao: 0.5 }));
+}
+// one of the hooded ones, as large as a tower, with a light in its hands
+export function colossus(R, h, c, light, { s = 1, turn = 0 } = {}) {
+  const k = h / 30, look = (p, n, i) => ({ c: c.map(v => v * (0.74 + 0.45 * hash(i, s, 5, 7) * (p[1] < 21 * k ? 1 : 0.6))), ao: clamp(0.4 + p[1] / h, 0.4) }), P = 14;
+  // the robe in deep folds, the shoulders, the hood drawn forward
+  R.net(P, 9, (p, q) => {
+    const a = (p / P) * TAU + turn, y = [0, 3, 7, 11, 15, 18.5, 21.2, 22.8, 24, 24.8][q], r = [6.4, 5.5, 4.7, 4.3, 4.5, 4.7, 4.1, 3, 2.1, 1.7][q], fold = 1 + (q < 5 ? 0.13 : 0.03) * (p % 2 ? 1 : -1);
+    return [[sin(a) * r * fold * k * 1.08, y * k, cos(a) * r * fold * k * 0.8], [sin(a), 0.2, cos(a)]];
+  }, look);
+  R.net(10, 5, (p, q) => {
+    const a = (p / 10) * TAU, v = q / 5, y = lerp(23.6, 30.4, v), r = [1.9, 2.75, 2.9, 2.5, 1.55, 0.1][q];
+    return [[sin(a) * r * k, y * k, (cos(a) * r * 1.08 - 0.9 * (1 - v)) * k], [sin(a), v - 0.3, cos(a)]];
+  }, look);
+  // the dark under it
+  R.board([[-1.25, 24.6], [1.25, 24.6], [1.7, 26.6], [1.1, 28.4], [0, 29.2], [-1.1, 28.4], [-1.7, 26.6]].map(([x, y]) => [x * k, y * k]), () => ({ c: c.map(v => v * 0.16), ao: 0.2 }), { z: -4.1 * k });
+  // two sleeves that meet at a bowl, and the flame in it
+  for (const m of [-1, 1]) R.pole([m * 4.3 * k, 20 * k, -0.4 * k], [m * 0.9 * k, 17.6 * k, -5.6 * k], 1.7 * k, 1.05 * k, look, 6), R.pole([m * 3.4 * k, 18.4 * k, -1.6 * k], [m * 2.7 * k, 11.5 * k, -3.6 * k], 1.3 * k, 0.5 * k, look, 4);
+  R.turned([[0, 0.5], [0.9, 1.9], [1.5, 2.3], [1.5, 1.7]].map(([y, r]) => [y * k, r * k]), 8, look, [0, 17.3 * k, -6.2 * k]);
+  R.put([[-0.9, 18.6], [0.9, 18.6], [1.15, 20], [0.35, 22.2], [0.1, 24.4], [-0.45, 21.8], [-1.05, 19.9]].map(([x, y]) => [[x * k, y * k, -6.6 * k], [0, 0, -1]]), [[0, 1, 2], [0, 2, 6], [6, 2, 3], [6, 3, 5], [5, 3, 4]], (p, n, i) => ({ c: light, glow: i < 2 ? 1 : i === 4 ? 0.5 : 0.85, code: 0.07 }));
+  return R;
+}
+// a round tower of plates or brick: [height, width]…, with hoops
+export function stack(R, line, c, { x = 0, z = 0, s = 1, sides = 10, glow = 0, fire = [1, 0.32, 0.06] } = {}) {
+  const H = line[line.length - 1][0];
+  return R.turned(line, sides, (p, n, i) => { const v = p[1] / H, h = glow * smooth(0.9, 1, v); return { c: mix(c.map(k => k * (0.75 + 0.45 * hash(i, s, 3, 7))), fire, h), glow: h, ao: clamp(0.4 + v * 0.8, 0.4), code: h ? 0.1 : 0 }; }, [x, 0, z]);
+}
+// smoke that goes up from [x, y, z] and leans with the current. r0, r1: how wide it is at its foot and up under the sea
+export function plume(R, [x, y, z], r0, r1, c, { h = 60, drift = 26, s = 1, fire = 0 } = {}) {
+  const Q = 9;
+  return R.net(7, Q, (p, q) => {
+    const a = (p / 7) * TAU, v = q / Q, r = lerp(r0, r1, v ** 0.8) * (1 + 0.24 * noise(sin(a) + s, v * 5, cos(a), s)), X = x + drift * v ** 1.7 + 2.4 * sin(v * 7 + s) * v;
+    return [[X + sin(a) * r, y + h * v, z + cos(a) * r], [sin(a), 0, cos(a)]];
+  }, (p, n) => { const v = clamp((p[1] - y) / h); return { c: mix(c, [0.9, 0.3, 0.08], fire * exp(-v * 7)), glow: 0.35 * fire * exp(-v * 8), ao: 1 - 0.75 * smooth(0.45, 1, v), code: 0.6 + 0.08 * hash(s, 3, 5), sway: 0 }; });
 }

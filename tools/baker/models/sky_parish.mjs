@@ -1,7 +1,7 @@
 // The horizon of the Drowned Parish: the old town on its hill, every house a boat on end, and over it the cathedral, which is the largest boat they had. All round it
 // lie the fleet that never came home, the harbour wall, and the three-legged frames of the bells that hold up the sea.
 import { TAU, clamp, hash, lerp, noise, smooth } from '../sdf.mjs';
-import { AMBER, GREEN, RED, Ring, TALLOW, boat, mix, seabell, shade, upturned } from './_sky.mjs';
+import { AMBER, GREEN, RED, Ring, TALLOW, boat, mix, seabell, shade, upturned, wreck } from './_sky.mjs';
 const { sin, cos, abs, max, min, floor, sqrt } = Math;
 const TARRED = [0.2, 0.17, 0.15], PALE = [0.3, 0.27, 0.22], ROCK = [0.21, 0.23, 0.21], BRONZE = [0.34, 0.42, 0.3];
 const wood = (s = 1, c = TARRED) => shade(c, s);
@@ -66,8 +66,8 @@ function cathedral(R, a, D, y) {
   // the rose: a ring of ribs, and twelve panes in it
   const c = [0, 15.4], z = -2.3, rad = 4.6;
   for (let i = 0; i < 12; i++) {
-    const f = q => ((i + q) / 12) * TAU, ring = (r0, r1, g, k, glow) => R.board([[r0, g], [r1 * 0.96, g], [r1, 0.5], [r1 * 0.96, 1 - g], [r0, 1 - g]].map(([r, q]) => [c[0] + sin(f(q)) * r, c[1] + cos(f(q)) * r]), () => ({ c: k, glow, code: 0.04 + 0.01 * i }), { z });
-    ring(2.5, rad, 0.12, i % 4 === 2 ? [0.1, 0.5, 0.26] : [0.85, 0.1, 0.045], 0.75);
+    const f = q => ((i + q) / 12) * TAU, ring = (r0, r1, g, k, glow) => R.board([[r0, g], [r1 * 0.96, g], [r1, 0.5], [r1 * 0.96, 1 - g], [r0, 1 - g]].map(([r, q]) => [c[0] + sin(f(q)) * r, c[1] + cos(f(q)) * r]), (p, n, j) => ({ c: j === 0 || j === 4 ? AMBER : k, glow: glow * (j === 2 ? 0.7 : 1), code: 0.04 + 0.01 * i }), { z });
+    ring(2.5, rad, 0.12, i % 6 === 2 ? [0.12, 0.42, 0.24] : [0.8, 0.07, 0.035], 0.7);
     if (i % 2 === 0) { const g = q => ((i + 1 + q * 2) / 12) * TAU; R.board([[0.75, -0.36], [2.05, -0.38], [2.2, 0], [2.05, 0.38], [0.75, 0.36]].map(([r, q]) => [c[0] + sin(g(q)) * r, c[1] + cos(g(q)) * r]), () => ({ c: AMBER, glow: 1, code: 0.05 }), { z }); }
   }
   R.net(24, 1, (p, q) => { const f = (p / 24) * TAU, r = q ? rad + 0.75 : rad + 0.05; return [[c[0] + sin(f) * r, c[1] + cos(f) * r, z - 0.1], [sin(f) * (q ? 1 : -1) * 0.6, cos(f) * (q ? 1 : -1) * 0.6, -1]]; }, wood(6, [0.13, 0.11, 0.1]));
@@ -81,22 +81,6 @@ function cathedral(R, a, D, y) {
   for (const s of [-1, 1]) for (const [h, x, u] of [[43, 13.4, 24], [40, 9, 15], [42.5, 25, 6]]) R.rope([0, h, 0.6], [s * x, u, 2], 0.14, wood(10), 0.6, 3);
   // two bells between the yards
   for (const s of [-1, 1]) R.pole([s * 5.2, 35.5, 0.4], [s * 5.2, 33.6, 0.4], 0.12, 0.12, wood(12)), R.turned([[0, 1.35], [0.3, 1.25], [1.1, 0.95], [2, 0.8], [2.5, 0.2]], 8, () => ({ c: [0.52, 0.42, 0.22] }), [s * 5.2, 31.1, 0.4]);
-}
-
-// a ship that lies as it came down: l long, masts broken or not
-function wreck(R, a, D, { l = 34, h = 7, lean = 14, tip = 0, turn = 0, masts = 3, s = 1, y = -2 }) {
-  R.at(a, D, y, { lean, turn });
-  const P = 9, side = v => h * (0.62 + 0.38 * abs(v) ** 2.2 + (v > 0.6 ? 0.25 * (v - 0.6) : 0)), at = i => (i / P) * 2 - 1;
-  R.net(P, 2, (p, q) => { const u = at(p), k = sqrt(max(0.02, 1 - abs(u) ** 3.2)), t = q / 2; return [[u * l * 0.5 * (0.9 + 0.1 * t), side(u) * t, -3.2 * k * (0.45 + 0.55 * sin(t * 1.5))], [u * 0.5, 0.25 - 0.5 * (1 - t), -1]]; }, wood(s));
-  for (let i = 0; i < masts; i++) {
-    const x = l * (-0.27 + 0.27 * i), H = lerp(17, 25, hash(s, i, 31)) * (hash(s, i, 33) > 0.8 ? 0.45 : 1);
-    R.pole([x, h * 0.5, 0], [x + 0.4, H, 0], 0.5, 0.24, wood(s + i), 4);
-    if (H < 14) continue;
-    for (const [v, w] of [[0.55, 6], [0.78, 4.2]]) { const k = 2.4 * (hash(s, i, v * 100) - 0.5); R.pole([x - w, H * v - k, 0], [x + w, H * v + k, 0], 0.22, 0.2, wood(s + 5)); }
-    for (const q of [-1, 1]) R.rope([x, H * 0.95, 0], [x + q * l * 0.17, h * 0.66, 0], 0.11, wood(s + 7));
-    // what is left of a sail
-    if (hash(s, i, 35) > 0.45) { const w = 4.6, v = H * 0.55, r = j => hash(s, i, 40 + j); R.board([[x - w, v], [x - w * 0.8, v - 5 * r(1)], [x - w * 0.3, v - 2.5 - 3 * r(2)], [x + w * 0.1, v - 1.2], [x + w * 0.5, v - 4.5 * r(3) - 1], [x + w, v]].reverse(), p => ({ c: [0.27, 0.27, 0.22], sway: clamp((v - p[1]) / 14, 0, 0.4) }), { z: -0.3 }); }
-  }
 }
 
 const M = {};
@@ -114,7 +98,7 @@ M.sky_parish = () => {
   cathedral(R, 2, 188, hill(2, 186) - 1);
   // the harbour wall: arches of stone, half of them down, a lamp on every pier that stands
   for (let k = 0; k < 11; k++) {
-    const a = 72 + k * 6.2, D = 176 + 22 * sin(k * 0.45), h = 9.5 - 1.1 * hash(k, 1, 61), gone = [4, 7].includes(k);
+    const a = 72 + k * 6.2, D = 176 + 22 * sin(k * 0.45), h = 14.5 - 1.6 * hash(k, 1, 61), gone = [4, 7].includes(k);
     R.at(a, D, -3);
     R.board(gone ? [[-2.2, 0], [2.2, 0], [2, h * 0.45], [0.4, h * 0.6], [-1.9, h * 0.52]] : [[-2.3, 0], [2.3, 0], [1.9, h], [-1.9, h]], shade(ROCK, k), { d: 4 });
     if (!gone && ![3, 6, 10].includes(k)) { const w = (6.2 / 360) * TAU * D; R.board([[1.8, h - 2.6], [w * 0.28, h - 1.1], [w * 0.5, h - 0.6], [w * 0.72, h - 1.1], [w - 1.8, h - 2.6], [w - 1.8, h + 1], [1.8, h + 1]], shade(ROCK, k + 20), { d: 3 }); }
