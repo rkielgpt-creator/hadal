@@ -2832,6 +2832,7 @@ const Gore = {
       }
     }
     Wounds.update(dt);
+    Passing.step(dt);
     Spill.step(dt);
     Stains.step(dt);
     Debris.step(dt);

@@ -285,7 +285,7 @@ void main(){
  #ifdef WND
  q-=geat()*.38*smoothstep(0.,.25,uDis.x);
  #endif
- float e=q-uDis.x*1.25+.12;if(e<0.)discard;float g=1.-smoothstep(0.,.10,e);alb=mix(alb,vec3(.1),g);rough=mix(rough,.2,g);sss=max(sss,g);alb+=g*vec3(.12,.5,.55)*uDis.y;em=max(em,g*uDis.y);}
+ float e=q-uDis.x*1.25+.12;if(e<0.)discard;float g=1.-smoothstep(0.,.10,e);vec3 dc=uDis.z<.5?vec3(.12,.5,.55):uDis.z<1.5?vec3(1.5,.36,.045):vec3(.85,.60,.28);if(uDis.z>.5&&uDis.z<1.5)alb*=.05+.95*smoothstep(.04,.36,e);alb=mix(alb,vec3(.1),g);rough=mix(rough,.2,g);sss=max(sss,g);alb+=g*dc*uDis.y;em=max(em,g*uDis.y);}
  #endif
 ${GORE.f}
  // wetness gathers on upward faces and near the waterline

@@ -30,7 +30,7 @@ const BEADS = 640,
 const VS_BEAD = `layout(location=0) in vec4 b_a;layout(location=1) in vec4 b_b;layout(location=2) in vec4 b_c;layout(location=3) in vec4 b_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform float uPix;
 out vec2 vQ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;out vec3 vW;flat out vec3 vA;flat out vec3 vS;flat out float vM;
 // far off a drop is drawn as large as it must be to be seen, near by as fine as it is
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.25,k=clamp(el*.3,.40,1.);float r0=max(b_a.w*k,mn),r1=max(b_b.w*k,b_d.x<0.?mn*.3:mn);vM=mn*.72;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.25,k=clamp(el*.3,.40,1.);float r0=max(b_a.w*k,mn),r1=max(b_b.w*k,b_d.x<0.?mn*.3:mn);vM=mn;
  vec3 u=b_a.xyz-b_b.xyz;u-=f*dot(u,f);float L=length(u);u=L>1e-5?u/L:uU;vec3 s=cross(u,f);float rm=max(r0,r1);
  vQ=vec2(q.x*rm*1.1,q.y>0.?L+r0*1.1:-r1*1.1);vG=vec4(r0,r1,L,min(1.,.45+(b_a.w+b_b.w)*k/(r0+r1)*.75));vC=b_c;vD=b_d;vA=u;vS=s;vW=b_b.xyz+s*vQ.x+u*vQ.y;gl_Position=uVP*vec4(vW,1.);}`;
 const FS_BEAD =
@@ -51,7 +51,7 @@ void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r)
   float hc=texture(uCau,q).b*.7,h0=hc+texture(uCau,q*2.7+.3).a*.42,hx=texture(uCau,q+vec2(.012,0.)).b*.7,hy=texture(uCau,q+vec2(0.,.012)).b*.7;
   float m=h0-(.24+.46*vD.w*vD.w+.75*smoothstep(.35,1.05,ed));if(m<0.)discard;
   up=clamp(m*4.,.05,1.);r=.014*(1.+2.2*smoothstep(.06,.0,m));N=normalize(V+vS*(hc-hx)*6.+vA*(hc-hy)*6.);cov=smoothstep(0.,.025,m)*smoothstep(1.,.7,vD.w);}
- else{vec2 e=vec2(vQ.x,vQ.y-t*vG.z)/r;float d=dot(e,e);if(d>1.)discard;up=sqrt(1.-d);cov=smoothstep(1.,.80,d);N=normalize(vS*e.x+vA*(e.y-clamp(sl,-1.5,1.5))+V*up);}
+ else{vec2 e=vec2(vQ.x,vQ.y-t*vG.z)/r;float d=dot(e,e);if(d>1.)discard;up=sqrt(1.-d);cov=clamp((1.-sqrt(d))*r*1.25/vM,0.,1.);N=normalize(vS*e.x+vA*(e.y-clamp(sl,-1.5,1.5))+V*up);}
  soft*=cov;float rgh=vD.x<-1.5?.06:vD.w;float n=texture(uCau,vec2(vD.y*7.+vQ.y*9.,vD.y*3.+vQ.x*20.)).b-.5;
  float op=vD.z,nv=clamp(dot(N,V),.03,1.);vec3 c=vC.rgb*(.75+.5*fract(vD.y*13.7));float thin=exp(-up*r*260.)*(1.-rgh);c*=mix(.5,1.7,thin);op*=1.-.4*thin;float sh=visAt(vW);float dif=max(dot(N,uL),0.)*.6+.4;vec3 H=normalize(uL+V);
  vec3 L0=uLC*cookieSoft(vW)*sh;vec3 col=c*(L0*dif*.45+mix(uAmbD,uAmbU,N.y*.5+.5)*(.3+.7*sh));col+=c*(uAmbU*1.3*(.3+.7*sh)+L0*.5)*(.35+thin); // light comes through it
@@ -159,7 +159,8 @@ const Stains = {
     d[i + 5] = o.seed === undefined ? random() : o.seed;
     d[i + 6] = o.grow === undefined ? 1 : o.grow;
     d[i + 7] = o.gloss === undefined ? (s ? 1 - (s.rough || 0.08) : 0) : o.gloss;
-    for (let k = 0; k < 3; k++) d[i + 8 + k] = Math.sqrt(sat(c2 ? lerp(c[k], c2[k], m) : c[k]));
+    const lit = kind === 1 && s && s.op < 0.6 ? 1.6 : 1; // a thin pool still has to be seen on black stone
+    for (let k = 0; k < 3; k++) d[i + 8 + k] = Math.sqrt(sat(lit * (c2 ? lerp(c[k], c2[k], m) : c[k])));
     d[i + 11] = o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
     d[i + 12] = s ? s.glow : 0;
     d[i + 14] = o.long || 1;
