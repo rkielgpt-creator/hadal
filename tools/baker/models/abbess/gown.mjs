@@ -17,7 +17,7 @@ const TEAR = 0.725, ARM = armAt(0, 0.86).a, TIERS = [
   { y0: 2.31, y1: () => 1.95, n: 34, deep: 0.034, off: 0.032, turn: 0.31, lip: 0.044, flow: 0.07, tris: 330, far: 140, hem: 130, bare: true },
   { y0: 2.02, y1: () => 1.62, n: 33, deep: 0.043, off: 0.036, turn: 0.17, lip: 0.054, flow: 0.09, tris: 388, far: 215, hem: 150 },
   { y0: 1.7, y1: a => 1.26 + 0.17 * max(0, 1 - abs(a - TEAR) / 0.05) ** 0.8, n: 29, deep: 0.056, off: 0.046, lean: 0.5, turn: 0.52, lip: 0.064, flow: 0.11, tris: 580, far: 232, hem: 168, lining: [0, 0.4, 0.73, 0.91] },
-  { y0: 1.34, y1: a => 0.83 + 0.09 * cos(12 * (a - ARM)), n: 24, deep: 0.066, off: 0.074, lean: 0.34, turn: 0.08, lip: 0.075, flow: 0.13, tris: 800, far: 250, hem: 186, roll: 0.945, lining: [0, 0.26, 0.54, 0.78, 0.91] },
+  { y0: 1.34, y1: a => 0.83 + 0.09 * cos(12 * (a - ARM)), n: 24, deep: 0.066, off: 0.074, lean: 0.34, turn: 0.08, lip: 0.075, flow: 0.13, tris: 1250, far: 270, hem: 236, roll: 0.945, lining: [0, 0.26, 0.54, 0.78, 0.91] },
 ];
 // where the stole lies, on both sides of the front, the folds lie flat under it
 const flat = (a, r, y) => { const x = abs(sin(a) * r); return cos(a) > 0 ? lerp(0.74, 1, smooth(0.06, 0.14, x)) * smooth(0.42, 0.27, x) * smooth(1.32, 1.44, y) : 0; };

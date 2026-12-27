@@ -592,11 +592,13 @@ void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r)
  float lamp=smoothstep(.10,.02,length(vec2(fract(w*4.)-.5,(hem-.905)*16.)));
  // lace: eyelets between the ring canal and the edge
  vec2 le=vec2(vU.x*250.,(hem-.927)*118.);le.x+=.5*mod(floor(le.y),2.);float lace=smoothstep(.924,.930,hem)*(1.-rent),eye=smoothstep(.27,.40,length((fract(le)-.5)*vec2(1.,.92)));eye=mix(eye,.62,smoothstep(.2,.6,pv*118.));
+ // a rolled hem with a picot down both sides of the opening before her face
+ float sel=smoothstep(.0125,.0085,min(vU.x,1.-vU.x)+.0024*abs(sin(v*240.)))*smoothstep(.0,.02,v);
  vec3 N=normalize(vN);N=normalize(N+(vec3(n,n2,a.a)-.5)*.35);vec3 V=normalize(uEye-vP);float q=abs(dot(N,V)),fr=pow(1.-q,2.2);
  vec3 R=reflect(-V,N),en=textureLod(uEnv,R,2.).rgb;float gl=pow(max(dot(R,uL),0.),42.);
  float lay=.5+.5*dot(N,uL)*sign(dot(N,V));vec3 L=uCol*(.012+.42*fr+.10*n*n*n+.035*mus)*(.55+.9*lay)+uLC*.030*lay*lay*(.5+n)+uCol*can*(.32+2.1*run*uPul)+(uCol+.25*dot(uCol,vec3(.4)))*iris*cb*rung*(.10+.95*run)+uCol2*dots*(.35+1.4*run*uPul)+uCol2*lamp*(1.1+2.2*run*uPul)+uCol2*ring*.7+uCol2*lace*eye*(.10+.22*n2+.3*fr);
- L+=en*(.03+.5*fr)+uLC*(.11*gl+.045*pow(max(dot(-V,uL),0.),3.));
- float al=clamp(.06+.44*fr+.14*n*n+can*.3+dots*.12+mus*.04+ring*.3+lace*eye*.3,0.,.88)*mix(1.,eye,lace*.85);float soft=clamp((sz-z)*6.,0.,1.);o=vec4(L*uA*soft*mix(1.,eye,lace*.85),al*uA*soft);}`;
+ L+=en*(.03+.5*fr)+uLC*(.11*gl+.045*pow(max(dot(-V,uL),0.),3.))+sel*(uCol*.22+uLC*.05*lay);
+ float al=clamp(.06+.44*fr+.14*n*n+can*.3+dots*.12+mus*.04+ring*.3+lace*eye*.3+sel*.45,0.,.88)*mix(1.,eye,lace*.85);float soft=clamp((sz-z)*6.,0.,1.);o=vec4(L*uA*soft*mix(1.,eye,lace*.85),al*uA*soft);}`;
 // ─── sky (drawn last at far plane)
 const VS_SKY = `uniform mat4 uIVP;out vec3 vD;void main(){vec2 q=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(q,1.,1.);vec4 a=uIVP*vec4(q,1.,1.);vec4 b=uIVP*vec4(q,-1.,1.);vD=a.xyz/a.w-b.xyz/b.w;}`;
 const FS_SKY =

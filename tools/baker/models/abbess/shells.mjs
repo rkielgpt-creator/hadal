@@ -1,4 +1,4 @@
-// The shells on her shoulders: three great scallop valves a side, one over the other like the lames of a pauldron, strapped down with linen. Real ones: ribs fanning from the
+// The shells on her shoulders: three great scallop valves a side, one over the other like the lames of a pauldron. Real ones: ribs fanning from the
 // beak, a step across them for every winter, two ears at the hinge, chipped edges, barnacles. They go up with the arm: part of them hangs on the collarbone, part on the arm.
 import { V, clamp, lerp, noise, smooth } from '../../sdf.mjs';
 import { join } from '../../mesh.mjs';
@@ -11,18 +11,18 @@ export const fine = 1.15;
 const RIBS = 18, WIDE = 1.12;
 const VALVES = [
   // beak, the way its middle runs, the way it bulges, length, seed
-  { p: [0.285, 3.93, -0.005], d: [0.86, -0.36, 0.06], n: [0.42, 0.9, 0.1], l: 0.265, seed: 1 },
-  { p: [0.405, 3.885, -0.012], d: [0.74, -0.66, 0.02], n: [0.7, 0.72, 0.08], l: 0.285, seed: 2 },
-  { p: [0.515, 3.79, -0.02], d: [0.52, -0.85, 0.0], n: [0.86, 0.5, 0.06], l: 0.275, seed: 3 },
-];
+  { p: [0.31, 3.93, 0.005], d: [0.9, -0.3, 0.04], n: [0.32, 0.93, 0.16], l: 0.31, seed: 1 },
+  { p: [0.41, 3.9, 0.0], d: [0.76, -0.63, 0.02], n: [0.62, 0.76, 0.16], l: 0.33, seed: 2 },
+  { p: [0.51, 3.82, -0.005], d: [0.54, -0.83, 0.0], n: [0.83, 0.52, 0.14], l: 0.32, seed: 3 },
+], ROUND = 0.17; // they bend round the shoulder, before it and behind it, as far as a hand would that lay on it
 function valve(s, W) {
   const m = v => [s * v[0], v[1], v[2]], d = V.norm(m(W.d)), n = V.norm(V.sub(m(W.n), V.mul(d, V.dot(m(W.n), d)))), x = V.cross(d, n), seed = W.seed * 2 + (s > 0 ? 0 : 1), carry = [[s > 0 ? COLLAR[0] : COLLAR[1], 0.4], [s > 0 ? UPPER[0] : UPPER[1], 0.35], [3, 0.25]];
   const chip = a => { const q = noise(a * 5.5, seed, 1, 3) + 0.4 * noise(a * 14, seed, 2, 3); return 0.1 * smooth(0.42, 0.75, q) + (seed === 3 ? 0.3 * smooth(0.62, 0.8, a) : 0); };
   // u across, v from the beak to the margin; in: 0 outside, 1 inside
   const at = (u, v, inn = 0) => {
     const a = (u * 2 - 1) * WIDE, rib = cos(a * RIBS * PI / WIDE), r = W.l * v * (1 - 0.1 * a * a) * (1 - chip(u * 2 - 1) * v ** 6) * (1 + 0.012 * rib * v), bow = 0.42 * W.l * (1 - (1 - v) ** 2 * 1.0) * (1 - 0.55 * (a / WIDE) ** 2) * (1 - 0.42 * v * v);
-    const q = V.add(V.mad(W.p[0] === undefined ? [0, 0, 0] : m(W.p), d, cos(a) * r - 0.03 * v * v), V.add(V.mul(x, sin(a) * r * 1.06), V.mul(n, bow + (inn ? -0.0055 : 0.0042 * rib * smooth(0.12, 0.5, v)))));
-    return q;
+    const g = (sin(a) * r * 1.06) / ROUND, up = bow + (inn ? -0.0055 : 0.0042 * rib * smooth(0.12, 0.5, v));
+    return V.add(V.mad(m(W.p), d, cos(a) * r - 0.03 * v * v), V.add(V.mul(x, sin(g) * (ROUND + up)), V.mul(n, cos(g) * (ROUND + up) - ROUND)));
   };
   const flat = (u, v) => [(u * 2 - 1) * WIDE * W.l * v, W.l * v], ring = (u, v) => v + 0.012 * noise(u * 9, v * 3, seed, 4);
   const paint = { c: [0.62, 0.52, 0.52], rough: 0.5, lay: LAY.ivory, scl: 8 };
@@ -61,10 +61,8 @@ function barnacle(p, n, r, bones, seed) {
   for (let i = 0; i < c; i++) { q.col.set([...C[i], 0.8], i * 4); q.mat.set([1, 0, 0, 0.1], i * 4); bones.forEach(([b, w], l) => { q.bi[i * 4 + l] = b; q.bw[i * 4 + l] = w; }); }
   return q;
 }
-// linen bands that go over the shells and under the arm
-const strap = (s, i) => { const carry = [[s > 0 ? COLLAR[0] : COLLAR[1], 0.4], [s > 0 ? UPPER[0] : UPPER[1], 0.35], [3, 0.25]], c = [s * (0.5 + 0.09 * i), 3.79 - 0.1 * i, -0.015], ax = V.norm([s * 0.7, -0.72, 0]), up = V.norm([s * 0.72, 0.7, 0]), z = [0, 0, 1]; return { nu: 1, nv: 14, at: (u, v) => { const a = (v - 0.5) * 2 * PI, r = 0.165 + 0.012 * i; return V.add(V.mad(c, ax, (u - 0.5) * 0.034), V.add(V.mul(up, cos(a) * r * (cos(a) > 0 ? 0.72 : 0.62)), V.mul(z, sin(a) * r))); }, flat: (u, v) => [u * 0.034, v], under: 2, thick: 0.003, seed: i, bones: () => carry, paint: { c: [0.62, 0.58, 0.5], rough: 0.8, lay: LAY.cloth, scl: 14 }, sparse: [[0, 1], [0, 3, 6, 9, 12, 14]], last(t, u, v) { const n = noise(u * 3, v * 40, i, 7); t.c = V.mul([0.62, 0.575, 0.49], 1 + 0.35 * n); } }; };
 export default () => {
   const all = [1, -1].flatMap(s => VALVES.map(W => valve(s, W)));
-  return join(strips([...all.flatMap(v => v.sheets), strap(1, 0), strap(-1, 0)], { cell: 0.012, far: 0.12, floor: 0.25 }), ...all.flatMap(v => v.more));
+  return join(strips(all.flatMap(v => v.sheets), { cell: 0.012, far: 0.12, floor: 0.25 }), ...all.flatMap(v => v.more));
 };
 export const bones = B;

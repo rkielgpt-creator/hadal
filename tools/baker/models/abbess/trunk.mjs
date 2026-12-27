@@ -223,6 +223,6 @@ function apron() {
 
 export default () => {
   const b = new Group([flesh(), corset()], { k: 0.003 }), front = busk(), all = new Group([b, front], { k: 0.001 });
-  const m = make(b, { name: 'trunk', h: 0.0068, tris: 1460, tris2: 330, edge: 0.13, hue: 0, ao: 0.35, melt: 0.05, reach: 0.014 }), n = make(front, { name: 'busk', h: 0.0034, tris: 190, tris2: 40, edge: 0.16, hue: 0, reach: 0.007, shade: b });
+  const m = make(b, { name: 'trunk', h: 0.0068, tris: 1900, tris2: 340, edge: 0.085, hue: 0, ao: 0.35, melt: 0.05, reach: 0.014 }), n = make(front, { name: 'busk', h: 0.0034, tris: 190, tris2: 40, edge: 0.16, hue: 0, reach: 0.007, shade: b });
   return join(m, n, tabs(), hem(), lacing(), eyelets(), ...apron());
 };

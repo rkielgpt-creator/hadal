@@ -445,7 +445,7 @@ const AB = {
 }
 // what the hem of her veil is worked out in and handed on to be read at once: never kept
 const AB_T = [0, 0, 0],
-  AB_PR = [0.03, 0.215, 0.325, 0.375],
+  AB_PR = [0.004, 0.215, 0.325, 0.375],
   AB_PY = [4.835, 4.775, 4.625, 4.43];
 class Abbess extends Foe {
   constructor(assets, row, o) {
@@ -1147,9 +1147,8 @@ class Abbess extends Foe {
     else this.roll(dt, S === 'attack' && clip && clip.hit && !clip.claw && this.ct < clip.hit[1] + 0.3 ? (this.ct < clip.hit[0] - 0.13 ? -1 : 1) : 0);
     this.maskO = damp(this.maskO, clamp(P[GROUPS.x1.o], 0, 1), 9, dt);
     this.crown(dt);
-    const front = this.front();
-    this.pray(dt, S, clip, front);
-    this.beads.step(dt, this.gy, front);
+    this.pray(dt, S, clip, this.front(0.12));
+    this.beads.step(dt, this.gy, this.front());
     this.gown.wide = damp(this.gown.wide, S === 'attack' && clip && clip.slam && this.ct > 0.4 && this.ct < 2.3 ? 1.24 : 1, 5, dt); // she braces herself
     this.gown.step(dt, { g, row: this.rowT, gy: this.gy, y: this.y, vel: this.vel, mode, look: S === 'hunt' && !p.dead ? p.pos : null });
     this.veil.step(dt, t, 0.05);
@@ -1440,12 +1439,13 @@ class Abbess extends Foe {
       B.put(g.P[h.f], h.tip, 0.09);
     }
   }
-  // the front of her, for the beads to lie on
-  front() {
+  // the front of her, for the beads to lie on. Hands that hang down are long, and keep further away from the gown
+  front(away = 0) {
     const g = this.rig;
     return [
       [g.attach(1, [0, 2.3, 0]), g.attach(3, [0, 3.5, 0.06]), 0.36],
-      [g.attach(1, [0, 2.0, 0.02]), g.attach(1, [0, 1.6, 0.02]), 0.64],
+      [g.attach(1, [0, 2.4, 0.02]), g.attach(1, [0, 2.15, 0.02]), 0.5 + away],
+      [g.attach(1, [0, 2.0, 0.02]), g.attach(1, [0, 1.6, 0.02]), 0.64 + away],
     ];
   }
   // the way the bells go: a slow gathering, a push, and a long glide on it

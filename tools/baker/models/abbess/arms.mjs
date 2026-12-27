@@ -270,7 +270,7 @@ function great(side) {
   for (const g of Q.shapes) { g.amp = max(g.amp || 0, 0.012); }
   const whole = new Group(Q.shapes), V1 = veins(Q, whole, left ? [[[0.02, 0.02], [0.034, 0.08], [0.028, 0.13], [0.038, 0.18]], [[-0.03, 0.0], [-0.022, 0.07], [-0.036, 0.12], [-0.034, 0.18]], [[-0.022, 0.07], [0.0, 0.11], [0.028, 0.13]]] : [[[0.03, 0.02], [0.05, 0.07], [0.062, 0.13], [0.068, 0.17]], [[-0.02, 0.0], [0.0, 0.07], [0.02, 0.12], [0.028, 0.17]], [[0.0, 0.07], [-0.016, 0.11], [-0.012, 0.16]]], F.veins, A.bh);
   const body = new Group([...F.shapes, ...Q.shapes, ...V1, ...(Q.bar ? [Q.bar] : [])], { k: 0.014 });
-  const m = make(body, { name: left ? 'left arm' : 'right arm', h: 0.0055, tris: 1400, tris2: 300, edge: 0.09, hue: 0, ao: 0.3, melt: 0.045, reach: 0.008 });
+  const m = make(body, { name: left ? 'left arm' : 'right arm', h: 0.0055, tris: 2100, tris2: 320, edge: 0.062, hue: 0, ao: 0.3, melt: 0.045, reach: 0.008 });
   coarse(m, 0.042, 235, { sticks: true });
   const n = make(new Group(Q.claws, { k: 0.0008 }), { name: 'claws', h: 0.0028, tris: 140, tris2: 34, hue: 0, reach: 0.004, shade: body });
   return [m, n, left ? wound(A, F.both) : keepsakes(A, F.both)];
