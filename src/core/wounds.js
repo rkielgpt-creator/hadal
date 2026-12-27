@@ -1656,7 +1656,7 @@ class Blow {
       o.bone = this.bone;
     }
     if (M.hard > 0.5) {
-      if (M.metal || M.hot) FX.sparks(p, M.metal ? 5 : 2, vnorm(vadd(vmul(n, 0.6), vmul(v, 0.12))), [3.4, 1.9, 0.7], 5 + min(6, sp * 0.4));
+      if (M.metal || M.hot) FX.sparks(p, M.metal ? 5 : 2, vnorm(vadd(vmul(n, 0.6), vmul(v, 0.12))), [3.4, 1.9, 0.7], 5 + min(6, sp * 0.4), 0); // (the flash belongs to the first touch, and whoever is struck makes it)
       Debris.throwChips(p, n, this.matter, 1, null, v);
       if (this.last >= 0) this.last = Spill.cast(this.last, this.k, p, v, n, this.back(j), o.pl || UPWARD, 0.6 * (o.power || 1)); // what it brings along out of the flesh
       return;

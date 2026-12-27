@@ -3216,7 +3216,7 @@ const Tissue = {
         p.set('uOwn', a._id || 0)
           .set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
           .set('uFlash', a.flash || Z)
-          .set('uDis', a.dis || Z)
+          .set('uDis', R.gone(a))
           .set('uTint', a.tint || this.W1)
           .set('uEmC', a.emc || this.W1)
           .set('uTI', this.inside(h).u);

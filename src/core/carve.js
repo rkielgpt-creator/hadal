@@ -58,7 +58,7 @@ class CarveMesh {
       U = this.u32;
     for (let c = 0; c < 7; c++) U[a + c] = S[s + c];
     this.from[n] = -1;
-    this.sc[n * 4 + 2] = 0;
+    this.sc.fill(0, n * 4, n * 4 + 4);
     if (this.tex) {
       this.uv[n * 2] = this.tex[i * 2];
       this.uv[n * 2 + 1] = this.tex[i * 2 + 1];
@@ -93,7 +93,7 @@ class CarveMesh {
       U = this.u32;
     for (let c = 0; c < 7; c++) U[n * 7 + c] = U[v * 7 + c];
     this.from[n] = -1;
-    this.sc[n * 4 + 2] = 0;
+    this.sc.fill(0, n * 4, n * 4 + 4);
     this.uv[n * 2] = this.uv[v * 2];
     this.uv[n * 2 + 1] = this.uv[v * 2 + 1];
     for (let c = 0; c < 3; c++) this.u16[n * 14 + c] = clamp((p[c] - this.lo[c]) * this.k, 0, 65535);
@@ -181,7 +181,7 @@ class CarveMesh {
   put(p, n, col, rough, ao, metal, em, sss, layer, scale, bone) {
     if (this.n >= CARVE_MAX) return 0;
     this.from[this.n] = -1;
-    this.sc[this.n * 4 + 2] = 0;
+    this.sc.fill(0, this.n * 4, this.n * 4 + 4);
     this.uv[this.n * 2] = this.uv[this.n * 2 + 1] = 0;
     const v = this.n++,
       a = v * 14,
