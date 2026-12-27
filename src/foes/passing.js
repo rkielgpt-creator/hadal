@@ -98,9 +98,11 @@ const Passing = {
       this.at(f, 0.9, 'burn', () => Wounds.burn(f, f.core(), 1.4, 1));
       this.at(f, 1.9, 'burn2', () => Wounds.burn(f, vadd(f.core(), [0, 0.8, 0]), 1.8, 1));
       if (random() < dt * 14 * FX.q) FX.embers(this.place(f), 3, 1.8);
-      this.at(f, 2.6, 'fall', () => {
-        const p = f.core();
+      // he comes down on his face, and the fire goes up from under him
+      this.at(f, 2.42, 'fall', () => {
+        const p = f.rig.P[3].slice();
         FX.embers(p, 70, 3.6);
+        for (let i = 0; i < 2; i++) Debris.throwChips(this.place(f), [rnd(-0.6, 0.6), 0.9, rnd(-0.6, 0.6)], 'wood', 10);
         FX.dust(p, 9, 1.5, [0.03, 0.026, 0.024]);
         G.light(p, [4, 1.7, 0.4], 12, 0.8);
       });
