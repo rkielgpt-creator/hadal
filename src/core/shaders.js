@@ -161,6 +161,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  vec3 w0=vec3(i_a.w,i_b.w,i_c.w);float up=p.y-w0.y,h=max(-up,0.);
  p.xz+=current(w0.xz,max(i_d.x+up,0.)); // ride the stalk
  p.xz+=(uCur.xy*sin(uT*.62+i_d.y*6.-h*.5)+vec2(-uCur.y,uCur.x)*.5*sin(uT*.45-h*.7+i_d.y*9.))*i_d.z*uCur.z*min(h*h*.02,.9); // free ends trail
+ if(a_mat.w>.6){float f=a_mat.y*1.35,g=dot(p.xz,uCur.xy);p+=f*uCur.z*vec3(uCur.x,.34+.15*sin(uT*1.6-f*3.2-g*.8+p.y*1.7),uCur.y)*(1.+.32*sin(uT*.8-g*.34+p.y*.3));} // a leaf streams, and a ripple runs down it. a_mat.y: how much of it is free (nothing soft is metal)
  p+=max(a_mat.w-.4,0.)*.11*uCur.z*vec3(sin(uT*1.9+dot(p,vec3(2.3,1.1,1.7))),.7*sin(uT*1.5+dot(p,vec3(1.3,2.1,-1.9))),cos(uT*1.7+dot(p,vec3(-1.7,.9,2.1)))); // leaves flutter
  #endif
 #else
@@ -183,6 +184,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
 #ifndef DEPTH
  vP=p;vN=n;vR=R;vC=a_col;vK=a_mat;
  #ifdef SWAY
+ if(a_mat.w>.6)vK.y=0.;
  vK.z*=mix(.5,1.25,.5-.5*cos(uT*.8976-dot(w0.xz,uCur.xy)*.05-p.y*.045)); // everything that glows on a stalk breathes together
  #endif
  float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;float ax=floor(la/64.);la-=ax*64.;vL=vec3(la,s,ax);vF=uMK[int(la)];vG=uMT[int(la)];vB=sw(b,ax)*s;
