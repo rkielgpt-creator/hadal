@@ -481,7 +481,7 @@ export function sheet(nu, nv, f, look, two = 0) {
   for (let s = 0; s < S; s++)
     for (let j = 0, i = s * n; j <= nv; j++)
       for (let q = 0; q <= nu; q++, i++) {
-        const u = q / nu, v = j / nv, p = f(u, v), e = 1e-3, N = V.norm(V.cross(V.sub(f(u + e, v), f(u - e, v)), V.sub(f(u, v + e), f(u, v - e)))), k = s ? -1 : 1, l = look(u, v, s);
+        const u = q / nu, v = j / nv, p = f(u, v), e = 1e-3, N = V.norm(V.cross(V.sub(f(u + e, v), f(u - e, v)), V.sub(f(u, min(1, v + e)), f(u, max(0, v - e))))), k = s ? -1 : 1, l = look(u, v, s);
         m.pos.set(s ? V.mad(p, N, -two) : p, i * 3);
         m.nrm.set(V.mul(N, k), i * 3);
         m.col.set([...l.c, l.rough === undefined ? 0.6 : l.rough], i * 4);

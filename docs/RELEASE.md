@@ -26,6 +26,7 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tests/sounds.mjs` after changing anything that makes a noise. It fails if a script asks for a sound that does not exist. See [Sounds](SOUND.md).
 - Run `node tools/dry.mjs tests/traits.js --seed 112` to check every trait on every ordinary creature.
 - Run `node tools/dry.mjs tests/sisters.js --seed 112` to play Vael and Vesper through the passing lamp, the hauled line, a flare and the last one alone.
+- Run `node tools/dry.mjs tests/cast.js --seed 112` after changing a creature. It plays every move of every ordinary creature and checks that each can hit somebody, that no joint flies off, and that it can be broken, hooked, killed and cleared away.
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.
 
 ## Checking mobile graphics
