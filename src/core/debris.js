@@ -154,7 +154,7 @@ const Debris = {
       const s = rnd(1, 3.4),
         v = [dir[0] * s + rnd(-1.3, 1.3), dir[1] * s + rnd(0.2, 2.2), dir[2] * s + rnd(-1.3, 1.3)];
       if (from) for (let k = 0; k < 3; k++) v[k] += from[k] * rnd(0.05, 0.25);
-      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, rnd(0.6, 1.25));
+      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, rnd(0.75, 1.9));
     }
   },
   step(dt) {
