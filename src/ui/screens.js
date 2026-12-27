@@ -356,7 +356,7 @@ Object.assign(UI, {
           ['heavy', 'Heavy strike. Hold to charge it', P('RT'), 'Right click'],
           ['roll', 'Roll through a blow', P('B'), K('roll')],
           ['flare', 'Raise the lantern as a blow lands, to parry', P('LB'), K('flare')],
-          ['cast', 'Cast the anchor. Hold to swing it round you first', P('LT'), K('cast')],
+          ['cast', 'Throw the anchor. Hold to swing it round you first', P('LT'), K('cast')],
           ['cast', 'Hold again while it hauls a light foe in, to swing and throw the foe', P('LT'), K('cast')],
           ['heal', 'Drink light to heal', P('X'), K('heal')],
           ['lock', 'Lock on to a foe', 'R3', K('lock')],
@@ -732,8 +732,8 @@ Object.assign(UI, {
       document.exitPointerLock();
     } catch (e) {}
     const S = this.screen({
-      title: 'The bell for home',
-      say: `You rang the bell for home, and pulled the rope twice. Somebody at the other end pulled twice in answer. You walked through ${G.did.sounded || 0} rooms in ${this.spent({ secs: o.time }).toLowerCase()}${o.deaths ? ` and drowned ${this.times(o.deaths)}` : ' without drowning'}. Your beacons are still burning, if you want to go on exploring.`,
+      title: 'The big bell',
+      say: `You rang the big bell, and Isaude heard it. But when you asked her to pull you up, somebody else answered, and they still have hold of your rope. The story stops here for now. You walked through ${G.did.sounded || 0} rooms in ${this.spent({ secs: o.time }).toLowerCase()}${o.deaths ? ` and drowned ${this.times(o.deaths)}` : ' without drowning'}. Your beacons are still burning, if you want to go on exploring.`,
       cls: 'fin',
       leave: 'Return to title',
       foot: `<button class="go" id="again">${LET('Keep exploring')}</button>`,

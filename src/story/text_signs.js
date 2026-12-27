@@ -55,7 +55,7 @@ Story.add({ who: '', on: 'read', where: 'parish' }, [
     kind: 'paper',
     fixed: 1,
     title: 'The Mourners’ book, the first page',
-    text: 'The morning after the sea rose, we found eleven people on the sea bed. They were still sitting just as they had on the ferry, in two rows of five, with a girl in front.\nWe dug our first graves.',
+    text: 'The morning after the sea rose, we found eleven people on the sea floor. They were still sitting just as they had on the ferry, in two rows of five, with a girl in front.\nWe dug our first graves.',
   },
   {
     id: 'parish.girl',
@@ -136,7 +136,7 @@ Story.add({ who: '', on: 'read', where: 'parish' }, [
     id: 'parish.short',
     kind: 'chalk',
     title: 'The bell-ringer’s measurements',
-    text: 'I’ve measured Saint Ebb’s chains three times. When we let him all the way down, his fingers are still a hand’s width above the sea bed.\nHe has never touched a single drowned man. I can’t bring myself to tell the others.',
+    text: 'I’ve measured Saint Ebb’s chains three times. When we let him all the way down, his fingers are still a hand’s width above the sea floor.\nHe has never touched a single drowned man. I can’t bring myself to tell the others.',
   },
   {
     id: 'parish.relic',

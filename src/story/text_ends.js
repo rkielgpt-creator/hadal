@@ -138,7 +138,7 @@ Story.add({ who: 'corrow', where: 'unsounded', once: 1, pri: 9 }, [
 // cards: white words on black, no voice
 Story.add({ who: '', on: 'card' }, [
   { id: 'end.three.c1', text: 'We know now how deep the sea is. It says so on every chart: one hundred and one fathoms.' },
-  { id: 'end.three.c2', text: 'The mud has settled. The roads on the sea bed don’t move any more, and every street stays where the map says it is.' },
+  { id: 'end.three.c2', text: 'The mud has settled. The roads on the sea floor don’t move any more, and every street stays where the map says it is.' },
   { id: 'end.three.c3', text: 'People bring their children to see the thing that you pulled up.' },
   { id: 'end.three.c4', text: 'The children talk to it.\nIt never answers.' },
   { id: 'end.three.c5', text: 'You stand beside it and hold the lamp.\nThey only asked you to hold it for a minute.' },

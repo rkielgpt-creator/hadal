@@ -117,7 +117,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
     id: 'isa.trick.restless',
     on: 'first:restless',
     pri: 5,
-    text: 'Something strong has woken up, in a place you’ve already been through. It’s marked on your chart, if you want to go back and fight it.',
+    text: 'Something strong has woken up behind you, in a place you’ve already been. It’s marked on your chart, if you want to fight it.',
     how: 'listening, uneasy',
   },
   { id: 'isa.trick.toll', on: 'first:toll', text: 'If you ring that bell, they’ll all hear it, and they’ll come at you in waves. You can stop after any wave, Kit.', how: 'surprised, then practical' },
@@ -134,7 +134,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
     on: 'first:fish',
     needs: '!cut heard:isa.begin.5',
     pri: 2,
-    text: 'Something’s brushing against the rope. [0.4] It’s fish! They still swim down there, right through the air. Keep still, and they’ll come to your light.',
+    text: 'Something’s brushing against the rope. [0.4] It’s fish! They can swim in the air. Keep still, and they’ll come to your light.',
     how: 'startled, then charmed',
   },
 ]);
@@ -221,11 +221,16 @@ Story.add({ who: 'isaude', radio: 1, on: 'pull', once: 1, needs: '!cut', pri: 2 
 // What she tells you when it is quiet, one subject at a time. A subject with something new in it goes in front. After those, first who and where
 // she is, then what happened to the sea, why there are divers, and what became of them. back = what she says when she has been interrupted and
 // goes on later. A subject without one is short enough to begin again
-Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut leads>1', pri: 2, talk: 'both' }, [
+Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut rang', pri: 2, talk: 'rang' }, [
+  { id: 'isa.talk.rang.1', text: 'I keep thinking about those two pulls. I’ve tried to bring you up, Kit, but the winch won’t turn. Somebody’s holding your rope.', how: 'low. She has been trying for a long time' },
+  { id: 'isa.talk.rang.2', text: 'There’s a rule. If anything else gets hold of a diver’s rope, I have to cut it. [0.6] I’m not going to, Kit. I’m not letting go of you.', how: 'she has had the knife in her hand, and put it down' },
+  { id: 'isa.talk.rang.3', text: 'And two pulls means “talk to me”. [0.5] So whoever it is, they don’t want to hurt you. They want to talk.', how: 'working it out, and half believing it' },
+]);
+Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut !rang weights>1', pri: 2, talk: 'both' }, [
   { id: 'isa.talk.both.1', text: 'You’ve got both weights now. All you have to do is go back to the big bell and ring it.', how: 'she can hardly sit still' },
   { id: 'isa.talk.both.2', text: 'I’ve got both hands on the winch already. [0.4] I can’t wait to see your face.', how: 'glad, and shy about it' },
 ]);
-Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut leads=1', pri: 2, talk: 'supper' }, [
+Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut weights=1', pri: 2, talk: 'supper' }, [
   { id: 'isa.talk.supper.1', text: 'We only need one more weight, and then you’re coming home. I’ve been planning your supper.', how: 'happy, busy' },
   {
     id: 'isa.talk.supper.2',
@@ -294,7 +299,7 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, 
   { id: 'isa.talk.breath.1', text: 'I can feel every step you take through this rope. I know when you’re running, and I know when you stop.', how: 'proud of it' },
   { id: 'isa.talk.breath.2', text: 'But I can’t feel you breathing, and I always used to. [0.5] I suppose it’s because you’re so far down.', how: 'puzzled, then satisfied with that' },
 ]);
-Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'knife' }, [
+Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut !rang', pri: 2, talk: 'knife' }, [
   { id: 'isa.talk.knife.1', text: 'There’s a knife hanging next to the winch. People think it’s for the bread, but it’s for the rope.', how: 'light, then not' },
   {
     id: 'isa.talk.knife.2',
@@ -488,7 +493,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 8 }, [
     id: 'isa.stair.3',
     on: 'enter:stair',
     seq: 3,
-    text: 'One’s in the Drowned Parish, through the arch on your left. The other’s in the Long Kelp, straight ahead. Start with whichever you like.',
+    text: 'One’s in the Drowned Parish, through the arch on your left. The other’s in the Long Kelp, straight ahead. You choose.',
     how: 'clear directions',
   },
   {
@@ -519,7 +524,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 8 }, [
     on: 'enter:parish',
     seq: 2,
     needs: '!cut',
-    text: 'When a boat came home with nobody in it, the family turned it over and lived underneath. That’s why all the roofs are boats.',
+    text: 'When a boat came home with nobody in it, the family turned it over and lived under it. That’s why the roofs are boats.',
     how: 'plain, gentle',
   },
   {
@@ -527,7 +532,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 8 }, [
     on: 'enter:parish',
     seq: 3,
     needs: '!cut !lead.parish',
-    text: 'One of our weights is in the church, at the far end. They hung it on a wooden saint, to make him sink. Follow the lamps to him.',
+    text: 'One of our weights is in the church at the far end. They hung it on a wooden saint, to make him sink. Follow the lamps.',
     how: 'practical',
   },
   {
@@ -543,7 +548,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 8 }, [
     on: 'enter:kelp',
     seq: 2,
     needs: '!cut !lead.kelp',
-    text: 'One of our weights is at the far end. Two sisters have it. They keep a light there for the boats. Follow the lamps to them.',
+    text: 'One of our weights is at the far end. Two sisters have it. They keep a light there for the boats. Follow the lamps.',
     how: 'practical',
   },
   { id: 'isa.enter.vents.1', on: 'enter:vents', seq: 1, needs: '!cut', text: 'Your rope’s getting hot in my hands. You must have reached the Foundry.', how: 'pleased, then wary' },
@@ -596,6 +601,7 @@ Story.add({ who: 'isaude', radio: 1, needs: '!cut', pri: 9 }, [
   { id: 'isa.home.1', on: 'home', text: 'That’s the bell! I can hear it, Kit! [0.5] Give me three pulls on the rope, and I’ll bring you up.', how: 'overjoyed' },
   { id: 'isa.home.2', on: 'home', text: 'I felt somebody pull twice. [0.7] That wasn’t you, was it? [0.6] And it wasn’t me.', how: 'puzzled, then cold all over' },
   { id: 'isa.home.3', on: 'home', text: 'There’s somebody else on your rope, Kit.', how: 'a whisper' },
+  { id: 'isa.home.4', on: 'home:again', text: 'It’s two pulls again. [0.5] They still want us to talk to them.', how: 'quiet, listening' },
 ]);
 
 // ── creatures, the first time: what it is, what it does, and what to do about it

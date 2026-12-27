@@ -260,7 +260,7 @@ Story.add({ who: 'isaude', radio: 1, where: 'kelp', once: 1, pri: 8 }, [
     on: 'boss:sisters:before',
     seq: 2,
     calm: 1,
-    text: 'They throw the lamp across to each other all night. Our weight pulls the line, so they won’t want to give it up.',
+    text: 'They send the lamp across to each other on a line, and our weight is what pulls it. They won’t want to give it up.',
     how: 'practical, a little sorry',
   },
   { id: 'isa.sis.start', on: 'boss:sisters:start', text: 'Go for the one who’s holding the lamp, Kit! You’ll hardly scratch the other one.', how: 'quick' },

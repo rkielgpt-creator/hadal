@@ -7,28 +7,28 @@ UI.wickLog = function () {
         returned = Story.F['page.back.' + leaf.key],
         held = Story.F[id],
         read = Story.H[id];
-      if (returned) return { status: 'Returned', hint: read ? 'You kept a copy in the book.' : 'You gave it back with both folds still good.', read };
+      if (returned) return { status: 'Given back', hint: read ? 'You gave it back to Wick. There’s a copy of it in your book.' : 'You gave it back to Wick without reading it.', read };
       if (held) return {
-        status: read ? 'Read' : 'Folded',
-        hint: 'Find Wick at ' + Rooms.get(leaf.refuge).name + '. He takes pages at any of his tables.',
+        status: read ? 'Found and read' : 'Found',
+        hint: 'Take it to Wick. One of his tables is at ' + Rooms.get(leaf.refuge).name + ', and any of them will do.',
         read, open: !read,
       };
       const realm = World.realms[leaf.region],
         site = Logbook.site(realm);
       if (site && (site.been || site.slot >= 0)) return {
-        status: site.been ? 'On the chart' : 'Washed ashore',
-        hint: (site.slot >= 0 ? 'The tide brought it to Wick’s doorstep. ' : '') +
+        status: site.been ? 'On your chart' : 'Not found yet',
+        hint: (site.slot >= 0 ? 'It’s lying close to one of Wick’s own tables. ' : '') +
           'Look for a blue flame just inside ' + (Rooms.get(site.tpl).name || 'the clearing') + '.',
       };
       const fork = site ? realm.nodes[site.from] : realm?.nodes.find(n => n.been && n.doors.some(o => !o.main && o.to < 0));
       if (fork?.been && Rooms.defs[fork.tpl]?.name) return {
-        status: 'Missing',
-        hint: 'Try the side road out of ' + Rooms.get(fork.tpl).name + '. Look for a blue flame in the next room.',
+        status: 'Not found yet',
+        hint: 'Take the side road out of ' + Rooms.get(fork.tpl).name + '. Look for a blue flame in the next room.',
       };
       return {
-        status: 'Missing',
-        hint: (leaf.region === 'shoal' ? 'Follow the current at the first light. ' : 'Cross to ' + leaf.name + ' from the Sounding Stair. ') +
-          'Explore the side roads. Look for a page burning blue.',
+        status: 'Not found yet',
+        hint: (leaf.region === 'shoal' ? 'It’s on one of the side roads past Ondrel’s house. ' : 'It’s on one of the side roads in ' + leaf.name + '. You get there from the Sounding Stair. ') +
+          'Look for a page that’s burning with a blue flame.',
       };
     },
     show = (leaf, button) => {
@@ -51,14 +51,14 @@ UI.wickLog = function () {
       });
     };
   this.screen({
-    title: "Wick's log",
-    say: count + ' of 3 returned. ' + (count === 3 ? 'The three leaves are sewn back in.' : 'One page washed up in each region.'),
+    title: "Wick's lost pages",
+    say: count === 3 ? 'You’ve given Wick all three pages, and he has sewn them back into the book.' : 'You’ve given back ' + count + ' of 3. There’s one in the Shoal, one in the Parish and one in the Kelp.',
     build: m => {
       const s = Sinkers.defs.dividers;
       m.innerHTML = '<div class="lights">' + Logbook.leaves.map(leaf =>
         '<button>' + ico('last') + '<span>' + esc(leaf.name) + '</span><strong>' + entry(leaf).status + '</strong></button>'
-      ).join('') + '</div><h4 class="reg">' + (count === 3 ? 'Yours to tie' : 'In return') + '</h4><p class="small">' +
-        (count === 3 ? 'Brass Dividers. ' + esc(s.rule) : 'Wick pays nacre for the first two pages. For the third, he gives you his brass dividers.') + '</p>';
+      ).join('') + '</div><h4 class="reg">' + (count === 3 ? 'What Wick gave you' : 'What Wick gives you') + '</h4><p class="small">' +
+        (count === 3 ? 'His brass dividers. ' + esc(s.rule) : 'Nacre for the first two pages, and his brass dividers for the third.') + '</p>';
       m.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => {
         this.tick();
         show(Logbook.leaves[i], b);
@@ -68,4 +68,4 @@ UI.wickLog = function () {
 };
 
 // The handbell is lowered at every landing, including the first one.
-UI.ITEM.tinwhistle = ['breath', 'A tin whistle', 'It is Corrow’s. Ring his bell by the three amber lights at any landing.'];
+UI.ITEM.tinwhistle = ['breath', 'A tin whistle', 'Corrow, the ferryman, has been looking for this. Ring the bell wherever you see three amber lights.'];

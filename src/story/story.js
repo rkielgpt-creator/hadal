@@ -45,6 +45,7 @@ const Story = {
     kills: () => G.kills || 0,
     deaths: () => G.deaths || 0,
     leads: () => ['parish', 'kelp', 'vents'].filter(k => Story.F['lead.' + k]).length,
+    weights: () => ['parish', 'kelp'].filter(k => Story.F['lead.' + k]).length, // the two that the big bell needs
     bells: () => (Story.F['fell.hermit'] ? 1 : 0) + (Story.F['fell.tamsin'] ? 1 : 0),
     phase2: () => (G.bossF && (Story.act2 || G.bossF.phase2) ? 1 : 0),
     same: () => Story.sameSpot,
@@ -85,7 +86,7 @@ const Story = {
     return l.rest || (/^bark:/.test(l.on) ? 14 : /^(low|drink|empty|won|again|kindle|rest|boss:.*)$/.test(l.on) ? 200 : 2400);
   },
   fits(l, o = {}) {
-    const n = this.H[l.id] || 0;
+    const n = l.back ? 0 : this.H[l.id] || 0;
     if (l.once && n) return false;
     if (l.where && !(Array.isArray(l.where) ? l.where : [l.where]).includes(G.region)) return false;
     if (n && this.at[l.id] !== undefined && this.clock - this.at[l.id] < this.rest(l)) return false;
@@ -100,9 +101,32 @@ const Story = {
     let w = c.reduce((s, l) => s + (l.weight || 1), 0) * this.dice.next();
     return c.find(l => (w -= l.weight || 1) < 0) || c[c.length - 1];
   },
-  // what would be said about this: the numbered lines as one run, whoever says them, and one more line from each other voice that has something
+  // What she tells you about the world comes a subject at a time: lines with the same talk: are said together, in the order written, and the subjects
+  // in the order of the file. If something cuts one short, she goes on with it later, behind its line marked back: 1 (“Where was I?”). A subject that
+  // has no such line is short, and she begins it again
+  subject(moment, o) {
+    const M = this.M[moment] || [];
+    for (const talk of new Set(M.map(l => l.talk).filter(Boolean))) {
+      const all = M.filter(l => l.talk === talk && !l.back),
+        left = all.filter(l => !this.H[l.id]);
+      if (!left.length || !this.fits(left[0], o)) continue;
+      if (left.length === all.length) return all;
+      const back = M.find(l => l.talk === talk && l.back);
+      if (back) return [back, ...left];
+      for (const l of all) {
+        delete this.H[l.id];
+        delete this.at[l.id];
+      }
+      return all;
+    }
+    return null;
+  },
+  // what would be said about this: a subject she has not finished; or the numbered lines as one run, whoever says them, and one more line from each
+  // other voice that has something
   choose(moment, o) {
-    const fit = (this.M[moment] || []).filter(l => this.fits(l, o)),
+    const told = this.subject(moment, o);
+    if (told) return [told];
+    const fit = (this.M[moment] || []).filter(l => !l.talk && this.fits(l, o)),
       seq = fit.filter(l => l.seq).sort((a, b) => a.seq - b.seq),
       all = fit.filter(l => !l.seq),
       runs = seq.length ? [seq] : [],
@@ -215,6 +239,11 @@ const Story = {
     const rest = (l.raw.match(/\[([\d.]+)\]/g) || []).reduce((s, m) => s + parseFloat(m.slice(1)), 0);
     return max(1.6, l.text.length / 14.5 + 0.5 + rest);
   },
+  // how long this line is going to take, for a scene that has to be cut to it
+  takes(id) {
+    const l = this.get(id);
+    return l ? max(this.len(l), HAS_VOICE() ? Voice.len(id) : 0) : 0;
+  },
   // the voice, if there is one. Seconds
   utter(l, o = {}) {
     let s = 0;
@@ -314,6 +343,11 @@ const Story = {
     const n = this.wait.find(e => e.lines[0].now && e.hold <= 0);
     if (n && !r.bark) return this.later(r);
     const l = r.lines[r.i];
+    // A story she is telling to pass the time stops for a fight, and for whatever matters more. She takes it up again when it is quiet
+    if (l.talk && (G.combat || !this.test(l.needs) || r.t > 4 || this.wait.some(e => e.pri > r.pri && e.hold <= 0 && this.may(e.lines[0], e) && this.fits(e.lines[0], e)))) {
+      this.run = null;
+      return;
+    }
     if (r.t < (r.gap !== undefined ? r.gap : l.wait || 0.45)) return;
     if (r.bark || this.may(l, r)) this.speak(l, r);
     else if (l.calm) this.later(r); // so that a warning can be heard in the meantime

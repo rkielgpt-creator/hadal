@@ -141,7 +141,7 @@ Story.add({ who: '', on: 'read', where: 'shoal' }, [
     kind: 'stone',
     fixed: 1,
     title: 'Rope signals, cut into the foot of the beacon',
-    text: 'ONE PULL: MORE ROPE.\nTWO PULLS: TALK TO ME.\nTHREE PULLS: PULL ME UP.\nNO PULLS: CUT THE ROPE.',
+    text: 'ONE PULL: MORE ROPE.\nTWO PULLS: TALK TO ME.\nTHREE PULLS: PULL ME UP.\nIF IT ISN’T THE DIVER PULLING: CUT THE ROPE.',
   },
   {
     id: 'shoal.notches',

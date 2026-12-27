@@ -303,7 +303,7 @@ Object.assign(Story, {
       p, r: 2.8, over: 1, text: DO[id],
       async run() {
         if (id === 'corrow') {
-          if (Ferry.quiet()) return UI.note({ icon: 'ear', title: 'Corrow has moved on', text: 'Ring his bell at a landing in another region.' });
+          if (Ferry.quiet()) return UI.note({ icon: 'ear', title: 'Corrow has moved on', text: 'You can ring his bell in another region, where you see three amber lights.' });
           Snd.play('bell', { p, r: 1.7, v: 0.45 });
         }
         Input.let();

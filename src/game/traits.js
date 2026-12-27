@@ -70,7 +70,7 @@ Object.assign(Traits, {
 });
 Traits.add('barnacled', {
   name: 'Barnacled',
-  text: 'Its crust turns most of a blow. Heavy strikes crack it.',
+  text: 'Its crust stops most of each blow. Heavy strikes crack it.',
   light: 'Grey-green',
   c: [0.75, 0.85, 0.7],
   start(f) {
@@ -94,7 +94,7 @@ Traits.add('barnacled', {
 });
 Traits.add('riptide', {
   name: 'Riptide',
-  text: 'Faster than its kind, but it has less life.',
+  text: 'It’s faster than the rest of its kind, but it has less life.',
   light: 'Blue',
   c: [0.35, 0.8, 1.5],
   start(f) {
@@ -105,7 +105,7 @@ Traits.add('riptide', {
 });
 Traits.add('thirsting', {
   name: 'Thirsting',
-  text: 'Each blow it lands heals it and takes your stamina. Do not let it touch you.',
+  text: 'Each time it hits you, it heals itself and takes some of your stamina.',
   light: 'Red',
   c: [1.5, 0.3, 0.4],
   landed(f) {
@@ -118,7 +118,7 @@ Traits.add('thirsting', {
 });
 Traits.add('lampdrunk', {
   name: 'Lamp-drunk',
-  text: 'It bursts a moment after it falls. Stand clear, or let it fall among its friends.',
+  text: 'A moment after it falls, it bursts. Stand clear, or make it fall next to other foes.',
   light: 'Amber',
   c: [1.5, 0.75, 0.22],
   died(f) {
@@ -151,14 +151,14 @@ Traits.add('lampdrunk', {
 });
 Traits.add('bellwether', {
   name: 'Bellwether',
-  text: 'Those around it take less harm while it stands. Bring it down first.',
+  text: 'While it’s standing, the foes around it take less harm. Beat it first.',
   light: 'Violet',
   c: [0.8, 0.45, 1.5],
   w: 0.7,
 });
 Traits.add('pearlbearing', {
   name: 'Pearl-bearing',
-  text: 'It has swallowed a fortune. It has more life, and leaves far more nacre.',
+  text: 'It has more life than the rest of its kind, and it leaves much more nacre behind.',
   light: 'Pale gold',
   c: [1.3, 1.15, 0.8],
   w: 0.6,

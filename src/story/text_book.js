@@ -114,7 +114,7 @@ const WICK_BOOK = {
       know: 'tries.ebb|fell.ebb',
       text: [
         [
-          'He’s a wooden statue, hanging on chains, and the chains move his hands. Cast your anchor at him three times to break them. A ring on the floor shows you where a hand is about to land. When he lifts both hands, stand close to him.',
+          'He’s a wooden statue, hanging on chains, and the chains move his hands. Throw your anchor at him three times to break them. A ring on the floor shows you where a hand is about to land. When he lifts both hands, stand close to him.',
           '!fell.ebb',
         ],
         [
@@ -207,7 +207,7 @@ const WICK_BOOK = {
           'The Mourners carried the dead out to sea. They walked on stilts made of oars, to keep their shoes dry. This one is still carrying somebody, asleep in the jar on his back.',
         ],
         [
-          'How to fight it: cast your anchor at its legs, and it’ll come down to your height. When it sweeps its oar round, you’re safe close in, under its coat. Don’t stay there for long.',
+          'How to fight it: throw your anchor at its legs, and it’ll come down to your height. When it sweeps its oar round, you’re safe close in, under its coat. Don’t stay there for long.',
         ],
       ],
     },

@@ -1,5 +1,5 @@
 // ───────────────────────── the voice on the rope, after the cut ─────────────────────────
-// It knows now that it isn't Isaude. It is the sea bed, more or less, and it learnt to talk by listening to her. It is slower to answer, curious
+// It knows now that it isn't Isaude. It is the sea floor, more or less, and it learnt to talk by listening to her. It is slower to answer, curious
 // about ordinary things, and honest. It never asks you for anything. Each line says plainly what it has worked out, or what it doesn't understand.
 // needs: cut (you have held the end), collar (Wick has read the name), book (you have read what was in the pocket)
 

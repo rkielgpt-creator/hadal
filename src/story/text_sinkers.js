@@ -12,7 +12,7 @@ if (typeof Sinkers !== 'undefined') {
   add('veilpin', {
     name: 'Veil Pin',
     text: 'It held a sleeper’s veil in place. It’s bent where she lay on it.',
-    rule: 'Flares reach 50% farther. Your lantern is 20% dimmer.',
+    rule: 'When you raise your lantern, its flash reaches 50% farther. The rest of the time, it is 20% dimmer.',
     where: 'shoal',
     mods: { flare: 1.5, lamp: 0.8 },
   });
@@ -104,7 +104,7 @@ if (typeof Sinkers !== 'undefined') {
   add('dividers', {
     name: 'Brass Dividers',
     text: 'Wick measures his chart with them. One point stays at home while the other travels.',
-    rule: 'Cast 20% farther. A lantern parry restores 10% of your max life.',
+    rule: 'Throw the anchor 20% farther. A parry with the lantern gives back 10% of your life.',
     where: 'wick',
     found: 1,
     bound: 1,
@@ -165,7 +165,7 @@ if (typeof Sinkers !== 'undefined') {
   add('swivel', {
     name: 'Chain Swivel',
     text: 'It lets a chain turn without getting twisted.',
-    rule: 'The whirled anchor, or a foe swung on its chain, can make two more turns.',
+    rule: 'Swing the anchor, or a foe on its chain, round you two more times.',
     where: 'none',
     found: 1,
     bound: 1,
@@ -199,7 +199,7 @@ if (typeof Sinkers !== 'undefined') {
   add('gravechain', {
     name: 'Grave Chain',
     text: 'It used to hang round an empty grave, to keep people from falling in. It was found at the bottom.',
-    rule: 'Cast 15% farther, tear the anchor out of foes 30% harder, and whirl it one more turn.',
+    rule: 'Throw the anchor 15% farther, tear it out of foes 30% harder, and swing it round you one more time.',
     where: 'none',
     found: 1,
     bound: 1,
@@ -226,7 +226,7 @@ if (typeof Sinkers !== 'undefined') {
     'People light one for a missing sailor. This one has been burning for years, and it’s no shorter.',
     'Below 30% life, your strikes deal 35% more damage.');
   describe('tallow', 'any',
-    'Sailors lowered a cup of tallow to find out what the sea bed was made of. This one came up full of hair.',
+    'Sailors lowered a cup of tallow to find out what the sea floor was made of. This one came up full of hair.',
     'Every third finishing blow on a staggered foe restores one drink.');
   describe('tooth', 'any',
     'Sailors call the seventh wave the Grey Mare, because it’s the biggest. They say that this is one of her teeth.',
@@ -239,13 +239,13 @@ if (typeof Sinkers !== 'undefined') {
     'Survive a fatal hit with 1 life, once between rests.');
   describe('cork', 'parish',
     'However far out you throw it, it’s back in your pocket by the evening.',
-    'Cast 30% farther. Tearing the anchor out of a foe you hauled in deals double damage, and foes thrown off the chain fly much harder.');
+    'Throw the anchor 30% farther. Tearing it out of a foe that you dragged in does double damage, and foes thrown off the chain fly much harder.');
   describe('whistle', 'parish',
     'It was used to give orders on a ship. One note meant up, and another meant down.',
-    'Hauling in your anchor restores 34 stamina.', 'Bosun’s Pipe');
+    'Pulling your anchor back in restores 34 stamina.', 'Bosun’s Pipe');
   describe('deadeye', 'parish',
     'A wooden block from a ship’s rigging. Its three holes make it look like a shocked face.',
-    'Flares can parry for 0.09 seconds longer and cost 8 extra stamina.');
+    'You have 0.09 seconds longer to parry with the lantern. Raising it costs 8 extra stamina.');
   describe('thimble', 'kelp',
     'It belonged to a blind woman who mended nets by touch.',
     'Gain 3.5% damage per hit, up to 28%. Taking damage resets it.');

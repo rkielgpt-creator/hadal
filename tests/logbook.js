@@ -131,7 +131,7 @@ step(510);
 G.pause = async () => {};
 G.kindle(G.beacons.find(b => b.id === 'shoal.first'));
 UI.beacon(G.beacons.find(b => b.id === 'shoal.first'));
-const logButton = [...Layer.top.el.querySelectorAll('.hang button')].find(b => b.textContent.includes('Wick’s log'));
+const logButton = [...Layer.top.el.querySelectorAll('.hang button')].find(b => b.textContent.includes('Wick’s lost pages'));
 check(logButton, 'missing log');
 logButton.click();
 check(Layer.top.el.querySelectorAll('.lights button').length === 3, 'wrong number of leaves');
