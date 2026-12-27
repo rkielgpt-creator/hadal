@@ -16,6 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   table = (f, ...names) => names.map(n => vm.runInNewContext('(' + new RegExp('^const ' + n + ' = (\\{[\\s\\S]*?\\n?\\});', 'm').exec(fs.readFileSync(path.join(root, f), 'utf8'))[1] + ')')),
   [MET, FALLS, ARMED] = table('src/audio/strikes.js', 'MET', 'FALLS', 'ARMED'),
   [HEARD, BRUSHED] = table('src/gen/heard.js', 'HEARD', 'BRUSHED'),
+  [SOLID] = table('src/audio/strikes.js', 'SOLID'),
   [INSIDE] = table('src/core/wounds.js', 'INSIDE'),
   [WRECK] = table('src/core/wreck.js', 'WRECK');
 let files = 0;
@@ -85,6 +86,12 @@ for (const f of fs.readdirSync(path.join(root, 'src/regions'))) {
     if (!['thru', 'tread', 'shy', 'wake'].some(k => here(k + a.toUpperCase() + b))) bad.push(`${a + b} grows in ${id}, and nothing is heard of it`);
   for (const n of ['Grows', 'Meadow']) if (!here(id + n)) bad.push(`there is undergrowth in ${id}, and no ${id + n} is kept with it`);
 }
+// and so is the ground itself, when the light first gets to it (src/audio/rising.js): what closes, by its matter, and the ring and the note of a region
+for (const m in SOLID) {
+  for (const n of SOLID[m]) if (n) ask(n, 'SOLID.' + m);
+  if (m !== 'silt') ask('sets' + (m === 'leather' ? 'Weed' : m[0].toUpperCase() + m.slice(1)), 'rising.js: ' + m);
+}
+for (const id of ['shoal', 'parish', 'kelp', 'vents']) for (const n of ['Ring', 'Note']) if (!(kept.get(id + n) || new Set()).has(T.PLACES[id].pack)) bad.push(`new ground in ${id} has no ${id + n}`);
 want.delete('step'); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
 // how rooms answer, and what hangs in the air of each kind of room that a place has

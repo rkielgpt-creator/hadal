@@ -15,6 +15,8 @@ What a place goes through:
 
 The lantern itself swells as the ring leaves it (`G.lights`).
 
+What is heard follows the same ring: `src/audio/rising.js` plays a thing's closing in the picture in which it closes (docs/SOUND.md). If you change `BECOME`, or how `R.stepTiles` moves the ring, change `Snd.until` with it; `tests/rising.js` tells you.
+
 ## Rules that keep it soft
 
 - **What forms is not drawn half-transparent.** Every picture has other pixels of it, and the pictures are added up (TAA, TSR). That is why a thing in the making keeps its past like everything else. On Low, where pictures are not added up, it is a fine fixed pattern.
