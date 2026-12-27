@@ -7,9 +7,9 @@
 //   draw     the same for R.render with a stand-in graphics card: only what the script itself does to submit a frame
 //   alloc    bytes of garbage made per frame (update and draw together), from V8's used heap between frames; frames in which a collection ran are left out
 //   gc       collections during the timed frames, as V8 reports them (scavenges + full)
-//   sum      a number made of where everybody stands and how hurt they are at the end, and the next number the seeded dice would give: the same
-//            seed must give the same pair in two builds whose gameplay is the same. (About one run in five still differs from the others of the
-//            same build, because loading races the opening frames: run it again before believing a difference.)
+//   sum      a number made of where everybody stands and how hurt they are at the end, the next number the seeded dice would give, and a hash of
+//            every bone matrix and cloth vertex of every measured frame: the same seed must give the same three in two builds that play and
+//            move the same, to the bit.
 // Timings on a shared machine are noisy: compare two builds back to back and trust the median.
 import v8 from 'node:v8';
 import fs from 'node:fs';
@@ -46,6 +46,9 @@ const settle = async () => { for (let i = 0; i < 400 && (Work.q.length || Work.w
 const steps = async k => { for (let i = 0; i < k; i++) { await settle(); step(1); } };
 must(random.seed, 'run with --seed');
 if (!window.BENCH_UP) {
+  // the title's own frames leave timers behind them (who looks where next): they get their dice too
+  const title = G.title;
+  G.title = function () { random.seed(5); G.title = title; return title.apply(this, arguments); };
   await boot();
   Work.ms = 100;
   G.pause = async () => {};
@@ -71,6 +74,8 @@ Input.take = () => [];
 const view = () => R.render(G.focus || p.pos);
 const fs = [];
 let at = [p.pos[0], p.pos[1], p.pos[2]], yaw = p.yaw || 0;
+await settle();
+random.seed(a.seed);
 if (S.foes) {
   G.clearFoes();
   await steps(2);
@@ -114,13 +119,19 @@ const frame = async () => {
 for (let i = 0; i < 240; i++) { await frame(); G.update(1 / 60); view(); }
 const mid = l => l.slice().sort((x, y) => x - y)[l.length >> 1], mean = l => l.reduce((x, y) => x + y, 0) / l.length;
 // the garbage first, so that the timed runs below are as warm as they get
+// every bone matrix and cloth vertex of every frame goes into one number: the picture's moving parts, to the last bit
+let pic = 2166136261;
+const look = u => { for (let i = 0; i < u.length; i++) pic = Math.imul(pic ^ u[i], 16777619); };
+R.bones32 = new Uint32Array(R.bones.buffer, R.bones.byteOffset, R.bones.length);
 a.gc();
 let bytes = 0, clean = 0, h0 = a.heap();
 for (let i = 0; i < a.steps; i++) {
   await frame(); G.update(1 / 60); view();
   const h = a.heap();
   if (h >= h0) { bytes += h - h0; clean++; }
-  h0 = h;
+  look(R.bones32);
+  for (const c of R.cloths) look(c.vd32 || (c.vd32 = new Uint32Array(c.vd.buffer)));
+  h0 = a.heap();
 }
 if (await a.heapProf(1)) {
   for (let i = 0; i < a.steps; i++) { await frame(); G.update(1 / 60); view(); }
@@ -149,7 +160,7 @@ await a.prof(0);
 let sum = p.pos[0] * 3 + p.pos[2] * 7 + p.st;
 for (const f of fs) sum += f.gone ? 1 : f.pos[0] * 3 + f.pos[2] * 7 + f.hp * 0.01;
 const best = l => [min(...l.map(x => x[0])), min(...l.map(x => x[1]))];
-return { foes: G.foes.length, rnd: Math.random(), update: best(up), draw: best(dr), alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), err: App.err || '' };
+return { foes: G.foes.length, rnd: Math.random(), pic: (pic >>> 0).toString(16), update: best(up), draw: best(dr), alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), err: App.err || '' };
 `;
 
 export default async ({ js }) => {
@@ -183,12 +194,12 @@ export default async ({ js }) => {
   };
   const names = A.filter(a => !/^--/.test(a) && SCENES[a]), out = {};
   const f1 = v => v.toFixed(3).padStart(8), row = (...c) => console.log(c.join(' '));
-  row('scene'.padEnd(15), 'foes', ' upd med', 'upd mean', 'draw med', 'draw mean', 'alloc B/frame', '  gc', '  sum');
+  row('scene'.padEnd(15), 'foes', ' upd med', 'upd mean', 'draw med', 'draw mean', 'alloc B/frame', '  gc', '  sum, dice, bones+cloth');
   for (const name of names.length ? names : Object.keys(SCENES)) {
     const r = await js(BODY, { scene: SCENES[name], seed: 7 + Object.keys(SCENES).indexOf(name), steps: STEPS, runs: RUNS, heap, gc: globalThis.gc, gcs: () => gcs, prof, heapProf });
     r.alloc = Math.max(0, Math.round(r.alloc - own));
     out[name] = r;
-    row(name.padEnd(15), String(r.foes).padStart(4), f1(r.update[0]), f1(r.update[1]), f1(r.draw[0]), f1(r.draw[1]), String(r.alloc).padStart(13), String(r.gc).padStart(4), ' ', r.sum, r.rnd.toFixed(6), r.err);
+    row(name.padEnd(15), String(r.foes).padStart(4), f1(r.update[0]), f1(r.update[1]), f1(r.draw[0]), f1(r.draw[1]), String(r.alloc).padStart(13), String(r.gc).padStart(4), ' ', r.sum, r.rnd.toFixed(6), r.pic, r.err);
   }
   ob.disconnect();
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 1));
