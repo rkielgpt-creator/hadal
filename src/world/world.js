@@ -15,6 +15,15 @@ const World = {
     if (r.chain && (!r.ground || r.base))
       await this.grow(r, o); // ground that decides itself (stream.js), alone or beyond the hand-made part
     else if (!r.ground) throw new Error('there is no ground under ' + id + ' yet');
+    this.horizon(r);
+  },
+  // what stands far beyond it (core/skyline.js), with its landmark in the direction that the road leads
+  horizon(r) {
+    const N = this.nodes || [],
+      a = N[0],
+      z = N.find(n => n.kind === 'lair') || N[N.length - 1],
+      on = N.length > 1;
+    Skyline.raise(r.skyline, on ? atan2(z.x - a.x, z.z - a.z) : r.axis || 0, on ? [(a.x + z.x) / 2, (a.z + z.z) / 2] : [0, 0]);
   },
   // a finished level out of one pack (stream.js has a `raise` of its own, for decided ground)
   level(r) {
@@ -27,6 +36,7 @@ const World = {
   leave() {
     if (this.shrink) this.shrink();
     Undergrowth.leave();
+    Skyline.leave();
     for (const s of this.statics) if (s.free) s.free();
     this.statics = R.statics = [];
     this.solids = [];

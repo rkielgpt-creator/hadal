@@ -686,7 +686,8 @@ void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;
  // the small picture of the shafts holds all the water in front of whatever is broad enough for it. A rope that hangs nearer gets the share up to its own distance
  s=share(s,m.g,m.r/near);
  // overhead the sea is seen through clear water
- if(d>=.99999){vec2 n=uv*2.-1.;float y=dot(uRise,vec3(n,1.))/length(vec3(n*uTan,1.));s.a=mix(1.,s.a,smoothstep(.10,-.02,y));s.rgb*=mix(.75,1.,smoothstep(.25,0.,y));}
+ if(d>=.99999){vec2 n=uv*2.-1.;float y=dot(uRise,vec3(n,1.))/length(vec3(n*uTan,1.));s.a=mix(1.,s.a,smoothstep(.10,-.02,y));s.rgb*=mix(.75,1.,smoothstep(.25,0.,y));
+  if(d<1.)s.rgb*=mix(.42,1.,smoothstep(.11,-.015,y));} // the skyline: it stands before much of the light in that water, and rises out of the rest
  #ifdef AO
  #define lz(z) (uNF.x*uNF.y/(uNF.y-(z)*(uNF.y-uNF.x)))
  float z=lz(d);

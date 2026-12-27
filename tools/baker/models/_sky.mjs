@@ -1,0 +1,153 @@
+// A skyline (src/core/skyline.js): great shapes all round [0, 0, 0], which are only ever seen from there. So whatever faces away from the middle is left out, and a shape is as
+// simple as it can be and keep its outline. Metres; the sea hangs at 44. The landmark of a region stands towards +z.
+import { V, TAU, clamp, hash, lerp, noise, smooth } from '../sdf.mjs';
+const { sin, cos, abs, max, min, sqrt } = Math, RAD = TAU / 360;
+const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+export const AMBER = [1, 0.52, 0.16], TALLOW = [1, 0.72, 0.36], GREEN = [0.24, 0.85, 0.42], RED = [1, 0.13, 0.05];
+
+export class Ring {
+  constructor() {
+    this.pts = [];
+    this.tris = [];
+    this.at(0, 150);
+  }
+  // from here on everything is put round this place: a degrees round (to the right, as one sees it), D metres off, y up. x goes right, z away. turn, lean: how the shape stands there
+  at(a, D, y = 0, { turn = 0, lean = 0, tip = 0, s = 1 } = {}) {
+    const f = -a * RAD, Z = [sin(f), 0, cos(f)], X = [-cos(f), 0, sin(f)], t = turn * RAD, l = lean * RAD, p = tip * RAD;
+    let x = V.add(V.mul(X, cos(t)), V.mul(Z, sin(t))), z = V.add(V.mul(Z, cos(t)), V.mul(X, -sin(t))), u = [0, 1, 0];
+    [x, u] = [V.add(V.mul(x, cos(l)), V.mul(u, -sin(l))), V.add(V.mul(u, cos(l)), V.mul(x, sin(l)))];
+    [z, u] = [V.add(V.mul(z, cos(p)), V.mul(u, -sin(p))), V.add(V.mul(u, cos(p)), V.mul(z, sin(p)))];
+    this.F = { o: [Z[0] * D, y, Z[2] * D], x, y: u, z, s };
+    this.where = a * 31 + D;
+    return this;
+  }
+  to([x, y, z]) {
+    const { o, x: X, y: Y, z: Z, s } = this.F;
+    return V.mad(V.mad(V.mad(o, X, x * s), Y, y * s), Z, z * s);
+  }
+  dir([x, y, z]) {
+    const { x: X, y: Y, z: Z } = this.F;
+    return V.norm(V.mad(V.mad(V.mul(X, x), Y, y), Z, z));
+  }
+  // P: [place, normal]…, T: triangles, look(place in the shape, normal in the shape, i) → { c, glow, ao, sway, code }
+  put(P, T, look) {
+    const o = this.pts.length;
+    P.forEach(([p, n], i) => this.pts.push({ p: this.to(p), n: this.dir(n), l: look(p, n, i) }));
+    for (const [a, b, c] of T) {
+      const A = this.pts[o + a], B = this.pts[o + b], C = this.pts[o + c], f = V.cross(V.sub(B.p, A.p), V.sub(C.p, A.p)), out = V.add(V.add(A.n, B.n), C.n), m = V.dot(f, out) < 0 ? -1 : 1, k = V.len(f);
+      if (k < 1e-6 || (V.dot(f, A.p) * m) / k / V.len(A.p) > 0.3) continue; // it turns its back on the middle
+      this.tris.push(m < 0 ? [o + a, o + c, o + b] : [o + a, o + b, o + c]);
+    }
+    return this;
+  }
+  // a net of faces: at(p, q) → [place, normal]
+  net(P, Q, at, look) {
+    const pts = [], T = [];
+    for (let q = 0; q <= Q; q++) for (let p = 0; p <= P; p++) pts.push(at(p, q));
+    for (let q = 0; q < Q; q++) for (let p = 0; p < P; p++) { const i = q * (P + 1) + p; T.push([i, i + 1, i + P + 2], [i, i + P + 2, i + P + 1]); }
+    return this.put(pts, T, look);
+  }
+  // a flat shape with a rim: its outline [x, y]… once round, z where its face is, d how deep the rim goes back
+  board(line, look, { z = 0, d = 0, up = 0 } = {}) {
+    const n = line.length, pts = line.map(([x, y]) => [[x, y, z], [0, up, -1]]), T = ears(line);
+    if (d) for (let i = 0; i < n; i++) { const a = line[i], b = line[(i + 1) % n], N = [(b[1] - a[1]) * T.turn, (a[0] - b[0]) * T.turn, 0], o = pts.length; for (const [p, k] of [[a, 0], [b, 0], [b, d], [a, d]]) pts.push([[p[0], p[1], z + k], N]); T.push([o, o + 1, o + 2], [o, o + 2, o + 3]); }
+    return this.put(pts, T, look);
+  }
+  // a square block standing on its middle
+  box([x, y, z], [w, h, d], look) {
+    const L = [[-w, 0], [w, 0], [w, h], [-w, h]].map(([a, b]) => [x + a, y + b]);
+    this.board(L, look, { z: z - d, d: d * 2 });
+    return this;
+  }
+  // a round thing: [height, width]… from the foot up
+  turned(line, sides, look, [x, y, z] = [0, 0, 0]) {
+    const Q = line.length - 1, slope = i => { const a = line[max(0, i - 1)], b = line[min(Q, i + 1)]; return [b[0] - a[0], a[1] - b[1]]; };
+    return this.net(sides, Q, (p, q) => { const a = (p / sides) * TAU, [h, r] = line[q], [o, u] = slope(q); return [[x + sin(a) * r, y + h, z + cos(a) * r], [sin(a) * o, u, cos(a) * o]]; }, look);
+  }
+  // a spar from a to b, r0 and r1 half as thick as it is there
+  pole(a, b, r0, r1, look, sides = 3) {
+    const T = V.norm(V.sub(b, a)), X = V.norm(V.cross(T, abs(T[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), Y = V.cross(X, T);
+    return this.net(sides, 1, (p, q) => { const f = (p / sides) * TAU + 0.5, N = V.add(V.mul(X, cos(f)), V.mul(Y, sin(f))); return [V.mad(q ? b : a, N, q ? r1 : r0), N]; }, look);
+  }
+  // a rope from a to b that hangs through by sag: a ribbon with its flat to the middle
+  rope(a, b, r, look, sag = 0, n = sag ? 5 : 1) {
+    const at = t => V.add(V.lerp(a, b, t), [0, -sag * 4 * t * (1 - t), 0]);
+    return this.net(1, n, (p, q) => { const t = q / n, d = V.norm(V.sub(at(min(1, t + 0.05)), at(max(0, t - 0.05)))), s = V.norm([d[1], -d[0], 0]); return [V.mad(at(t), s, p ? r : -r), [0, 0.3, -1]]; }, look);
+  }
+  // a bent spar, a rib: at(t) its middle, r(t) half its width
+  bow(at, r, n, look, flat = 0.6) {
+    return this.net(4, n, (p, q) => { const t = q / n, d = V.norm(V.sub(at(min(1, t + 0.02)), at(max(0, t - 0.02)))), X = V.norm(V.cross(d, [0, 0, 1])), Y = V.cross(X, d), f = (p / 4) * TAU, N = V.add(V.mul(X, cos(f)), V.mul(Y, sin(f))); return [V.add(at(t), V.add(V.mul(X, cos(f) * r(t)), V.mul(Y, sin(f) * r(t) * flat))), N]; }, look);
+  }
+  // a window with light behind it: x, y the middle of its sill
+  pane(x, y, w, h, c, { z = -0.05, glow = 1, code = 0, tip = 0.35 } = {}) {
+    const k = h * (1 - tip);
+    return this.put([[x - w / 2, y], [x + w / 2, y], [x + w / 2, y + k], [x, y + h], [x - w / 2, y + k]].map(([a, b]) => [[a, b, z], [0, 0, -1]]), [[0, 1, 2], [0, 2, 4], [4, 2, 3]], p => ({ c, glow: glow * lerp(1, 0.7, (p[1] - y) / h), code }));
+  }
+  // rising ground: a from A0 to A1 degrees in n steps, at(a, v) → [how far off, how high], v from 0 at its foot to 1 at its ridge
+  land(A0, A1, n, rows, at, look) {
+    this.F = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], s: 1 };
+    const where = (p, q) => { const a = lerp(A0, A1, p / n), [D, y] = at(a, q / rows), f = -a * RAD; return [sin(f) * D, y, cos(f) * D]; };
+    return this.net(n, rows, (p, q) => { const x = where(p, q), X = V.sub(where(min(n, p + 1), q), where(max(0, p - 1), q)), Y = V.sub(where(p, min(rows, q + 1)), where(p, max(0, q - 1))); let N = V.cross(X, Y); if (V.dot(N, x) > 0) N = V.mul(N, -1); return [x, N]; }, look);
+  }
+  mesh() {
+    const used = new Map(), order = [...this.tris].sort((a, b) => this.far(b) - this.far(a)), idx = order.flat().map(i => (used.has(i) || used.set(i, used.size), used.get(i))), n = used.size;
+    const m = { pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), col: new Float32Array(n * 4), mat: new Float32Array(n * 4), lay: new Uint8Array(n), scl: new Float32Array(n).fill(4), idx: Uint32Array.from(idx) };
+    for (const [i, k] of used) {
+      const { p, n: N, l } = this.pts[i];
+      m.pos.set(p, k * 3);
+      m.nrm.set(N, k * 3);
+      m.col.set([...l.c, 0.8], k * 4);
+      m.mat.set([l.ao === undefined ? 1 : l.ao, l.code || 0, l.glow || 0, l.sway || 0], k * 4);
+    }
+    return m;
+  }
+  far(t) {
+    return max(...t.map(i => Math.hypot(this.pts[i].p[0], this.pts[i].p[2])));
+  }
+}
+// the triangles of a flat outline, cut off one ear at a time. turn: which way round it goes
+function ears(line) {
+  const n = line.length, area = line.reduce((s, a, i) => { const b = line[(i + 1) % n]; return s + a[0] * b[1] - b[0] * a[1]; }, 0), turn = area > 0 ? 1 : -1, L = line.map((_, i) => i), T = [];
+  const side = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * turn;
+  for (let guard = 0; L.length > 3 && guard < 4000; guard++) {
+    const k = L.length, i = guard % k, [p, q, r] = [L[(i + k - 1) % k], L[i], L[(i + 1) % k]], [a, b, c] = [line[p], line[q], line[r]];
+    if (side(a, b, c) <= 1e-9) { if (abs(side(a, b, c)) <= 1e-9) L.splice(i, 1); continue; }
+    if (L.some(j => j !== p && j !== q && j !== r && side(a, b, line[j]) > 0 && side(b, c, line[j]) > 0 && side(c, a, line[j]) > 0)) continue;
+    T.push([p, q, r]);
+    L.splice(i, 1);
+  }
+  if (L.length === 3) T.push(L);
+  T.turn = turn;
+  return T;
+}
+
+// ───── shapes that more than one region has
+const shade = (c, s = 1) => (p, n, i) => ({ c: c.map(v => v * (0.8 + 0.4 * hash(i, s, 3, 7))), ao: clamp(0.45 + p[1] * 0.12, 0.45) });
+export { shade, mix, RAD };
+// a boat stood on its stern, with its deck boarded up towards us: h high, w wide. bow: how sharp it runs out
+export function boat(R, h, w, c, { bow = 1.7, d = 0.35, rake = 0.07, s = 1 } = {}) {
+  const Q = 6, half = v => (w / 2) * (0.78 + 0.22 * sin(min(1, v * 2.2) * 1.57)) * sqrt(max(0, 1 - v ** bow)), T = q => 1 - (1 - q / Q) ** 1.35;
+  return R.net(5, Q, (p, q) => {
+    const v = T(q), x = half(v), X = [-1, -0.94, 0, 0, 0.94, 1][p], bulge = [0, 0.5, 0, 0, 0.5, 0][p];
+    if (p === 0 || p === 5) return [[X * x, v * h, rake * h * v * v], [X, 0.25, -0.2]];
+    if (p === 1 || p === 4) return [[X * x, v * h, rake * h * v * v - 0.12 * w], [X * bulge, 0.1, -1]];
+    return [[0, v * h, rake * h * v * v - 0.14 * w * (1 - v)], [0, 0.1, -1]];
+  }, (p, n, i) => ({ c: c.map(v => v * (0.75 + 0.5 * hash((p[0] * 7) | 0, (p[1] * 0.9) | 0, s, 5))), ao: clamp(0.4 + (p[1] / h) * 1.2, 0.4) }));
+}
+// a boat upside down: l long, w wide, h high, its keel along x
+export function upturned(R, l, w, h, c, { s = 1, wall = 0 } = {}) {
+  return R.net(8, 3, (p, q) => {
+    const u = (p / 8) * 2 - 1, k = sqrt(max(0, 1 - abs(u) ** 2.6)), f = (q / 3) * 1.45, y = wall + (h - wall) * sin(f) * (0.86 + 0.14 * u * u) * (0.35 + 0.65 * k), z = -(w / 2) * cos(f) * k;
+    return [[(u * l) / 2 * (1 + 0.05 * sin(f)), q === 0 ? 0 : y, z], [u * 0.4, sin(f) + 0.1, -cos(f)]];
+  }, (p, n, i) => ({ c: c.map(v => v * (0.75 + 0.5 * hash((p[1] * 2) | 0, (p[0] * 0.5) | 0, s, 5))), ao: clamp(0.45 + (p[1] / h) * 0.8, 0.45) }));
+}
+// three spars as high as the sea with a bell under their crossing: each holds up its own piece of the sea
+export function seabell(R, c, metal, { h = 43, foot = 11, s = 1, bell = 1 } = {}) {
+  const top = [0, h - 5, 0], wood = shade(c, s), look = (p, n) => ({ c: mix(metal, metal.map(v => v * 0.45), clamp(0.5 - n[1] * 0.3 + 0.4 * noise(p[0], p[1], p[2], s))), ao: 1 });
+  for (let i = 0; i < 3; i++) { const f = (i / 3) * TAU + s, g = [sin(f), 0, cos(f)]; R.pole(V.add(V.mul(g, foot), [0, -3, 0]), V.add(V.mul(g, -1.9), [0, h + 3, 0]), 0.85, 0.5, wood, 4); for (const y of [0.22, 0.52]) { const G = [sin(f + TAU / 3), 0, cos(f + TAU / 3)], q = foot * (1 - y) * 1.05; R.pole(V.add(V.mul(g, q), [0, h * y * 0.92, 0]), V.add(V.mul(G, q), [0, h * y * 0.92, 0]), 0.32, 0.32, wood, 3); } }
+  R.pole(top, [0, h - 13 * bell, 0], 0.3, 0.3, wood);
+  const b = bell * 0.95, y = h - 13 * bell - 7.4 * b;
+  R.turned([[0, 4.3], [0.35, 4.25], [1.1, 3.55], [2.6, 2.75], [4.6, 2.35], [6, 2.1], [6.9, 1.3], [7.4, 0.3]].map(([u, r]) => [u * b, r * b]), 12, look, [0, y, 0]);
+  R.turned([[-0.9 * b, 0.05], [-0.6 * b, 0.75 * b], [0.2, 0.7 * b]], 6, wood, [0, y, 0]);
+  return R;
+}
