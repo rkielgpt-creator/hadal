@@ -124,7 +124,9 @@ const Toll = {
     }
     const strong = (1 + 0.05 * (T.n - 1)) * (T.fifth ? 1.8 : 1);
     T.fifth = false;
-    const s = G.spawnFoe(id, { x: best[0], z: best[2], yaw: yawOf(best, p), guest: true, ...(id === 'chorister' ? { sleep: true, trig: 0 } : {}) });
+    // traits grow common as the ringing goes on, and whoever leads a fifth wave always has one
+    const odd = strong >= 1.8 || random() < min(0.6, 0.09 * (T.n - 1));
+    const s = G.spawnFoe(id, { trait: odd, x: best[0], z: best[2], yaw: yawOf(best, p), guest: true, ...(id === 'chorister' ? { sleep: true, trig: 0 } : {}) });
     T.out.push(s);
     s.then(f => {
       if (!f) return;
