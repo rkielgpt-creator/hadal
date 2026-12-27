@@ -1,45 +1,52 @@
 // ───────────────────────── wounds: where the blade truly met the body, and what it did there ─────────────────────────
 // Creatures say what they are made of with Wounds.body(id, {...}); everything else follows from the blow. See docs/WOUNDS.md
 // Bind space is the pose a body was modelled in. A wound is kept there, so it rides the skin however the body moves.
-const GORE_LINES = 64, // lines of the table that belong to bodies and pieces; under them the materials
-  GORE_H = 128,
-  GORE_W = 128,
-  WOUND_MAX = 16;
+const GORE_H = 128,
+  WOUND_MAX = 16,
+  GORE_W = WOUND_MAX * WOUND_T; // WOUND_T: texels of a line that one wound takes (gore_glsl.js)
 // ───── what things are made of. c: colour of a fresh cut face, T: how thick it is before the inside shows (m), rag: how torn the rim, lip: how far it
-// rolls up (m), crack: how far cracks run (m), metal, rough, n: strength of its own relief, tex + s: detail layer and repeats a metre
+// rolls up (m), crack: how far cracks run (m), metal, rough, n: strength of its own relief, tex + s: detail layer and repeats a metre.
+// look: the way the shader draws its broken edge and its burning (0 living skin, 1 woven, 2 hide, 3 rope, 4 wood, 5 wax, 6 tar, 7 shell, 8 bone, 9 stone,
+// 10 glass, 11 metal, 12 slag, 13 silt, 14 chalk). live: it swells and bruises
 const MATTER = {
-  skin: { c: [0.5, 0.43, 0.38], T: 0.0035, rag: 0.3, lip: 0.009, rough: 0.35, n: 0.7, tex: 'FLESH', s: 7, soft: 1, sound: 'cutFlesh', old: 'hitFlesh' },
-  flesh: { c: [0.4, 0.16, 0.14], T: 0.002, rag: 0.36, lip: 0.008, rough: 0.25, n: 0.9, tex: 'FLESH', s: 7, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
-  cloth: { c: [0.1, 0.09, 0.08], T: 0.003, rag: 0.75, lip: 0.004, rough: 0.95, n: 1.2, tex: 'WOOL', s: 6, soft: 1, sound: 'cutCloth', old: 'hitCloth' },
-  leather: { c: [0.3, 0.19, 0.12], T: 0.006, rag: 0.34, lip: 0.007, rough: 0.6, n: 0.8, tex: 'LEATHER', s: 6, soft: 0.8, sound: 'cutCloth', old: 'hitCloth' },
-  rope: { c: [0.42, 0.33, 0.21], T: 0.02, rag: 0.95, lip: 0.013, rough: 0.9, n: 1.8, tex: 'ROPE', s: 7, soft: 0.8, sound: 'cutRope', old: 'hitCloth' },
-  wood: { c: [0.46, 0.29, 0.15], T: 0.5, rag: 0.9, lip: 0.006, crack: 0.1, rough: 0.72, n: 1.7, tex: 'WOOD', s: 3, soft: 0.42, hard: 0.35, chips: 'splinter', sound: 'gashWood', old: 'hitWood' },
-  wax: { c: [0.8, 0.63, 0.38], T: 0.5, rag: 0.35, lip: 0.007, crack: 0.05, rough: 0.38, n: 0.7, tex: 'WAX', s: 4, soft: 0.9, chips: 'flake', sound: 'cutFlesh', old: 'hitCloth' },
-  tar: { c: [0.02, 0.016, 0.012], T: 0.03, rag: 0.2, lip: 0.012, rough: 0.12, n: 0.8, tex: 'TAR', s: 4, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
-  shell: { c: [0.72, 0.66, 0.58], T: 0.013, rag: 0.8, lip: 0, crack: 0.13, rough: 0.4, n: 1.3, tex: 'NACRE', s: 5, soft: 0.42, hard: 0.6, chips: 'shard', sound: 'crackShell', old: 'hitShell' },
-  bone: { c: [0.72, 0.62, 0.46], T: 0.028, rag: 0.55, lip: 0, crack: 0.12, rough: 0.55, n: 1.6, tex: 'MARROW', s: 9, soft: 0.36, hard: 0.6, chips: 'shard', sound: 'crackBone', old: 'hitBone' },
-  stone: { c: [0.3, 0.31, 0.3], T: 0.5, rag: 0.85, lip: 0, crack: 0.14, rough: 0.9, n: 2.0, tex: 'STONE', s: 3, soft: 0.22, hard: 1, chips: 'stone', sound: 'crackStone', old: 'hitShell' },
-  glass: { c: [0.2, 0.32, 0.26], T: 0.01, rag: 0.7, lip: 0, crack: 0.34, rough: 0.06, n: 0.6, tex: 'GLASS', s: 3, soft: 0.4, hard: 0.7, chips: 'shard', sound: 'crackGlass', old: 'hitShell' },
-  iron: { c: [0.6, 0.64, 0.66], T: 0.0055, rag: 0.12, lip: 0.004, metal: 1, rough: 0.24, n: 0.35, tex: 'IRON', s: 9, soft: 0.2, hard: 1, hot: 1, chips: 'flake', sound: 'gougeMetal', old: 'hitMetal' },
-  bronze: { c: [0.92, 0.62, 0.3], T: 0.045, rag: 0.16, lip: 0.005, metal: 1, rough: 0.2, n: 0.4, tex: 'BRASS', s: 8, soft: 0.2, hard: 1, hot: 1, chips: 'flake', sound: 'gougeMetal', old: 'hitMetal' },
-  slag: { c: [0.05, 0.04, 0.035], T: 0.014, rag: 0.9, lip: 0, crack: 0.1, rough: 0.8, n: 2, tex: 'SLAG', s: 3, soft: 0.4, hard: 0.8, hot: 1, chips: 'stone', sound: 'crackStone', old: 'hitShell' },
-  silt: { c: [0.2, 0.19, 0.15], T: 0.5, rag: 0.8, lip: 0.004, rough: 0.98, n: 1, tex: 'SAND', s: 4, soft: 1.2, sound: 'cutCloth', old: 'hitCloth' },
+  skin: { look: 0, live: 1, c: [0.62, 0.5, 0.44], T: 0.0035, rag: 0.3, lip: 0.009, rough: 0.35, n: 0.7, tex: 'FLESH', s: 7, soft: 1, sound: 'cutFlesh', old: 'hitFlesh' },
+  flesh: { look: 0, live: 1, c: [0.4, 0.16, 0.14], T: 0.002, rag: 0.36, lip: 0.008, rough: 0.25, n: 0.9, tex: 'FLESH', s: 7, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
+  cloth: { look: 1, c: [0.1, 0.09, 0.08], T: 0.003, rag: 0.75, lip: 0.004, rough: 0.95, n: 1.2, tex: 'WOOL', s: 6, soft: 1, sound: 'cutCloth', old: 'hitCloth' },
+  leather: { look: 2, c: [0.3, 0.19, 0.12], T: 0.006, rag: 0.34, lip: 0.007, rough: 0.6, n: 0.8, tex: 'LEATHER', s: 6, soft: 0.8, sound: 'cutCloth', old: 'hitCloth' },
+  rope: { look: 3, c: [0.42, 0.33, 0.21], T: 0.02, rag: 0.95, lip: 0.013, rough: 0.9, n: 1.8, tex: 'ROPE', s: 7, soft: 0.8, sound: 'cutRope', old: 'hitCloth' },
+  wood: { look: 4, c: [0.46, 0.29, 0.15], T: 0.5, rag: 0.9, lip: 0.006, crack: 0.1, rough: 0.72, n: 1.7, tex: 'WOOD', s: 3, soft: 0.42, hard: 0.35, chips: 'splinter', sound: 'gashWood', old: 'hitWood' },
+  wax: { look: 5, c: [0.8, 0.63, 0.38], T: 0.5, rag: 0.35, lip: 0.007, crack: 0.05, rough: 0.38, n: 0.7, tex: 'WAX', s: 4, soft: 0.9, chips: 'flake', sound: 'cutFlesh', old: 'hitCloth' },
+  tar: { look: 6, c: [0.02, 0.016, 0.012], T: 0.03, rag: 0.2, lip: 0.012, rough: 0.12, n: 0.8, tex: 'TAR', s: 4, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
+  shell: { look: 7, c: [0.72, 0.66, 0.58], T: 0.013, rag: 0.8, lip: 0, crack: 0.13, rough: 0.4, n: 1.3, tex: 'NACRE', s: 5, soft: 0.42, hard: 0.6, chips: 'shard', sound: 'crackShell', old: 'hitShell' },
+  bone: { look: 8, c: [0.72, 0.62, 0.46], T: 0.028, rag: 0.55, lip: 0, crack: 0.12, rough: 0.55, n: 1.6, tex: 'MARROW', s: 9, soft: 0.36, hard: 0.6, chips: 'shard', sound: 'crackBone', old: 'hitBone' },
+  stone: { look: 9, c: [0.3, 0.31, 0.3], T: 0.5, rag: 0.85, lip: 0, crack: 0.14, rough: 0.9, n: 2.0, tex: 'STONE', s: 3, soft: 0.22, hard: 1, chips: 'stone', sound: 'crackStone', old: 'hitShell' },
+  glass: { look: 10, c: [0.2, 0.32, 0.26], T: 0.01, rag: 0.7, lip: 0, crack: 0.34, rough: 0.06, n: 0.6, tex: 'GLASS', s: 3, soft: 0.4, hard: 0.7, chips: 'shard', sound: 'crackGlass', old: 'hitShell' },
+  iron: { look: 11, c: [0.6, 0.64, 0.66], T: 0.0055, rag: 0.12, lip: 0.004, metal: 1, rough: 0.24, n: 0.35, tex: 'IRON', s: 9, soft: 0.2, hard: 1, hot: 1, chips: 'flake', sound: 'gougeMetal', old: 'hitMetal' },
+  bronze: { look: 11, c: [0.92, 0.62, 0.3], T: 0.045, rag: 0.16, lip: 0.005, metal: 1, rough: 0.2, n: 0.4, tex: 'BRASS', s: 8, soft: 0.2, hard: 1, hot: 1, chips: 'flake', sound: 'gougeMetal', old: 'hitMetal' },
+  slag: { look: 12, c: [0.05, 0.04, 0.035], T: 0.014, rag: 0.9, lip: 0, crack: 0.1, rough: 0.8, n: 2, tex: 'SLAG', s: 3, soft: 0.4, hard: 0.8, hot: 1, chips: 'stone', sound: 'crackStone', old: 'hitShell' },
+  silt: { look: 13, c: [0.2, 0.19, 0.15], T: 0.5, rag: 0.8, lip: 0.004, rough: 0.98, n: 1, tex: 'SAND', s: 4, soft: 1.2, sound: 'cutCloth', old: 'hitCloth' },
+  // the white bone of a cuttle: leaf upon leaf with tiny pillars between, light enough to float
+  chalk: { look: 14, c: [0.9, 0.88, 0.82], T: 0.03, rag: 0.7, lip: 0, crack: 0.05, rough: 0.92, n: 1.5, tex: 'SAND', s: 22, soft: 0.5, hard: 0.55, chips: 'flake', sound: 'crackShell', old: 'hitShell' },
 };
-// ───── what is under the surface. fat [r,g,b, how thick], flesh [r,g,b], fibre how stringy, bone [r,g,b, how deep it lies], deep [r,g,b, from what depth], glow [r,g,b] in the depth, roe how much of it
+// ───── what is under the surface. fat [r,g,b, how thick], flesh [r,g,b], fibre how stringy, bone [r,g,b, how deep it lies], deep [r,g,b, from what depth],
+// glow [r,g,b] in the depth, roe how much of it, organ [r,g,b] of what lies behind the ribs.
+// look: the way the shader builds it (0 meat, 1 drowned, 2 blubber, 3 jelly, 4 hollow, 5 wood, 6 rope, 7 wax, 8 marrow, 9 stone, 10 slag, 11 silt, 12 light, 13 mantle)
 const INSIDE = {
-  meat: { fat: [0.74, 0.55, 0.3, 0.009], flesh: [0.27, 0.028, 0.022], deep: [0.12, 0.012, 0.011, 0.05], bone: [0.62, 0.54, 0.4, 0.05], fibre: 1, rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
-  drowned: { fat: [0.6, 0.62, 0.5, 0.009], flesh: [0.4, 0.05, 0.045], deep: [0.07, 0.009, 0.011, 0.042], glow: [0.012, 0.004, 0.003], bone: [0.5, 0.52, 0.42, 0.056], fibre: 0.85, roe: 0.42, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
-  blubber: { fat: [0.82, 0.68, 0.46, 0.05], flesh: [0.42, 0.07, 0.06], deep: [0.2, 0.02, 0.02, 0.09], fibre: 0.7, rough: 0.2, sss: 0.9, coat: 1, n: 1.1, tex: 'SLIME', s: 5 },
-  jelly: { fat: [0.24, 0.42, 0.46, 0.014], flesh: [0.1, 0.24, 0.32], deep: [0.03, 0.1, 0.16, 0.05], glow: [0.03, 0.22, 0.34], rough: 0.08, sss: 1, coat: 1, n: 0.8, tex: 'MEMBRANE', s: 4 },
-  hollow: { fat: [0.02, 0.018, 0.016, 0.004], flesh: [0.004, 0.004, 0.004], deep: [0, 0, 0, 0.02], rough: 0.9, sss: 0, coat: 0, n: 0.5, tex: 'IRON', s: 6 },
-  wood: { fibre: 0.9, fat: [0.4, 0.25, 0.13, 0.02], flesh: [0.26, 0.14, 0.065], deep: [0.07, 0.035, 0.018, 0.06], rough: 0.7, sss: 0.1, coat: 0, n: 1.8, tex: 'WOOD', s: 3 },
-  rope: { fibre: 1, fat: [0.4, 0.31, 0.2, 0.02], flesh: [0.23, 0.17, 0.1], deep: [0.03, 0.022, 0.015, 0.06], rough: 0.9, sss: 0, coat: 0.1, n: 2, tex: 'ROPE', s: 8 },
-  wax: { fat: [0.85, 0.68, 0.42, 0.03], flesh: [0.72, 0.44, 0.2], deep: [0.4, 0.17, 0.06, 0.07], glow: [0.05, 0.02, 0.004], rough: 0.32, sss: 1, coat: 0.5, n: 0.7, tex: 'WAX', s: 4 },
-  marrow: { fat: [0.72, 0.6, 0.42, 0.012], flesh: [0.42, 0.08, 0.06], deep: [0.12, 0.012, 0.012, 0.05], rough: 0.4, sss: 0.5, coat: 0.7, n: 2, tex: 'MARROW', s: 9 },
-  stone: { fat: [0.3, 0.31, 0.3, 0.02], flesh: [0.22, 0.23, 0.23], deep: [0.1, 0.11, 0.11, 0.08], rough: 0.92, sss: 0, coat: 0, n: 2, tex: 'STONE', s: 3 },
-  slag: { fat: [0.05, 0.035, 0.03, 0.006], flesh: [0.1, 0.02, 0.008], deep: [0.3, 0.05, 0.01, 0.03], glow: [2.4, 0.5, 0.05], rough: 0.6, sss: 0, coat: 0, n: 1.8, tex: 'SLAG', s: 3 },
-  silt: { fat: [0.2, 0.19, 0.15, 0.02], flesh: [0.13, 0.125, 0.1], deep: [0.03, 0.03, 0.027, 0.05], rough: 1, sss: 0, coat: 0, n: 1, tex: 'SAND', s: 5 },
-  light: { fat: [0.4, 0.6, 0.62, 0.006], flesh: [0.2, 0.5, 0.55], deep: [0.1, 0.4, 0.5, 0.03], glow: [0.4, 2.0, 2.4], rough: 0.2, sss: 1, coat: 0.5, n: 0.5, tex: 'MEMBRANE', s: 4 },
+  meat: { look: 0, fat: [0.78, 0.6, 0.3, 0.009], flesh: [0.3, 0.03, 0.024], deep: [0.13, 0.012, 0.011, 0.05], bone: [0.72, 0.66, 0.52, 0.05], organ: [0.2, 0.035, 0.04], fibre: 1, rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
+  drowned: { look: 1, fat: [0.56, 0.58, 0.5, 0.008], flesh: [0.3, 0.16, 0.24], deep: [0.1, 0.045, 0.085, 0.042], glow: [0.012, 0.004, 0.003], bone: [0.56, 0.6, 0.52, 0.056], organ: [0.13, 0.1, 0.15], fibre: 0.85, roe: 0.14, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
+  blubber: { look: 2, fat: [0.86, 0.74, 0.52, 0.05], flesh: [0.42, 0.07, 0.06], deep: [0.2, 0.02, 0.02, 0.09], organ: [0.22, 0.04, 0.05], fibre: 0.7, rough: 0.2, sss: 0.9, coat: 1, n: 1.1, tex: 'SLIME', s: 5 },
+  jelly: { look: 3, fat: [0.24, 0.42, 0.46, 0.014], flesh: [0.1, 0.24, 0.32], deep: [0.03, 0.1, 0.16, 0.05], glow: [0.03, 0.22, 0.34], rough: 0.08, sss: 1, coat: 1, n: 0.8, tex: 'MEMBRANE', s: 4 },
+  hollow: { look: 4, fat: [0.02, 0.018, 0.016, 0.004], flesh: [0.004, 0.004, 0.004], deep: [0, 0, 0, 0.02], rough: 0.9, sss: 0, coat: 0, n: 0.5, tex: 'IRON', s: 6 },
+  wood: { look: 5, fibre: 0.9, fat: [0.52, 0.36, 0.2, 0.02], flesh: [0.34, 0.19, 0.09], deep: [0.1, 0.05, 0.025, 0.06], rough: 0.7, sss: 0.1, coat: 0, n: 1.8, tex: 'WOOD', s: 3 },
+  rope: { look: 6, fibre: 1, fat: [0.4, 0.31, 0.2, 0.02], flesh: [0.23, 0.17, 0.1], deep: [0.03, 0.022, 0.015, 0.06], rough: 0.9, sss: 0, coat: 0.1, n: 2, tex: 'ROPE', s: 8 },
+  wax: { look: 7, fat: [0.85, 0.68, 0.42, 0.03], flesh: [0.72, 0.44, 0.2], deep: [0.4, 0.17, 0.06, 0.07], glow: [0.05, 0.02, 0.004], rough: 0.32, sss: 1, coat: 0.5, n: 0.7, tex: 'WAX', s: 4 },
+  marrow: { look: 8, fat: [0.72, 0.6, 0.42, 0.012], flesh: [0.42, 0.08, 0.06], deep: [0.12, 0.012, 0.012, 0.05], rough: 0.4, sss: 0.5, coat: 0.7, n: 2, tex: 'MARROW', s: 9 },
+  stone: { look: 9, fat: [0.3, 0.31, 0.3, 0.02], flesh: [0.22, 0.23, 0.23], deep: [0.1, 0.11, 0.11, 0.08], rough: 0.92, sss: 0, coat: 0, n: 2, tex: 'STONE', s: 3 },
+  slag: { look: 10, fat: [0.05, 0.035, 0.03, 0.006], flesh: [0.1, 0.02, 0.008], deep: [0.3, 0.05, 0.01, 0.03], glow: [2.4, 0.5, 0.05], rough: 0.6, sss: 0, coat: 0, n: 1.8, tex: 'SLAG', s: 3 },
+  silt: { look: 11, fat: [0.2, 0.19, 0.15, 0.02], flesh: [0.13, 0.125, 0.1], deep: [0.03, 0.03, 0.027, 0.05], rough: 1, sss: 0, coat: 0, n: 1, tex: 'SAND', s: 5 },
+  light: { look: 12, fat: [0.4, 0.6, 0.62, 0.006], flesh: [0.2, 0.5, 0.55], deep: [0.1, 0.4, 0.5, 0.03], glow: [0.4, 2.0, 2.4], rough: 0.2, sss: 1, coat: 0.5, n: 0.5, tex: 'MEMBRANE', s: 4 },
+  // the body wall of a squid or a cuttle: pale, rubbery, a little clear, wound in fine rings round the animal instead of bundles along it
+  mantle: { look: 13, fat: [0.8, 0.76, 0.74, 0.003], flesh: [0.74, 0.7, 0.7], deep: [0.5, 0.42, 0.46, 0.05], organ: [0.16, 0.1, 0.13], fibre: 0.5, rough: 0.22, sss: 1, coat: 0.9, n: 0.6, tex: 'MEMBRANE', s: 6 },
 };
 // ───── which matter each detail layer is
 const LAYER_IS = {
@@ -58,7 +65,7 @@ const GoreTable = {
   d: new Float32Array(GORE_W * GORE_H * 4),
   lo: 0,
   hi: GORE_H, // lines changed since the last upload
-  next: GORE_LINES,
+  next: GORE_LINES + 1,
   used: new Uint8Array(GORE_LINES),
   rows: {},
   tex: null,
@@ -100,9 +107,9 @@ const GoreTable = {
       key = 'o' + (typeof m === 'string' ? m : JSON.stringify(m));
     return this.row(key, r => {
       this.put(r, 0, o.c[0], o.c[1], o.c[2], o.T);
-      this.put(r, 1, o.rag, o.lip || 0, 0, o.crack || 0);
+      this.put(r, 1, o.rag, o.lip || 0, o.look || 0, o.crack || 0);
       this.put(r, 2, o.n, o.metal || 0, o.rough, max(0, LAYERS.indexOf(o.tex)));
-      this.put(r, 3, 0, 0, 0, o.s);
+      this.put(r, 3, o.live || 0, o.hard || 0, o.soft || 0, o.s);
     });
   },
   inner(m, sp) {
@@ -111,18 +118,21 @@ const GoreTable = {
     return this.row('i' + JSON.stringify(base) + sp.is + sp.op, r => {
       const D = INSIDE[base.is || 'meat'],
         g = o.glow || [0, 0, 0],
-        e = o.eggs || [0.9, 0.6, 0.3];
+        e = o.eggs || [0.9, 0.6, 0.3],
+        q = o.organ || o.deep;
       this.put(r, 0, o.fat[0], o.fat[1], o.fat[2], o.fat[3] === undefined ? D.fat[3] : o.fat[3]);
       this.put(r, 1, o.flesh[0], o.flesh[1], o.flesh[2], o.n);
       this.put(r, 2, o.deep[0], o.deep[1], o.deep[2], o.deep[3] === undefined ? D.deep[3] : o.deep[3]);
       this.put(r, 3, g[0], g[1], g[2], max(0, LAYERS.indexOf(o.tex)));
       this.put(r, 4, o.rough, o.sss, o.coat, o.s);
       this.put(r, 5, o.roe || 0, sp.op === undefined ? 0.9 : sp.op, sp.rough || 0.1, o.fibre || 0);
-      const bo = o.bone || [0, 0, 0, 0];
+      const bo = o.bone || [0.7, 0.64, 0.5, 0];
       this.put(r, 8, bo[0], bo[1], bo[2], bo[3]);
       this.put(r, 6, e[0], e[1], e[2], o.eggGlow || 0);
       const c = sp.c2 || [0, 0, 0, 0];
       this.put(r, 7, c[0], c[1], c[2], c[3] === undefined ? 1 : c[3]);
+      this.put(r, 9, o.look || 0, sp.dry === undefined ? 40 : sp.dry, sp.hot || 0, sp.dust || 0);
+      this.put(r, 10, q[0], q[1], q[2], 0);
     });
   },
   upload() {
@@ -142,6 +152,11 @@ const GoreTable = {
     return this.tex;
   },
 };
+// the line under the bodies says what each detail layer is made of, so that blood and fire know what they lie on where no wound is: its look, alive or not, metal or not
+LAYERS.forEach((l, i) => {
+  const m = MATTER[LAYER_IS[l] || 'skin'];
+  GoreTable.put(GORE_LINES, i, m.look, m.live || 0, m.metal || 0, 0);
+});
 // ───────────────────────── anatomy: what the processor needs to know about a skinned mesh, worked out once ─────────────────────────
 function anPositions(u16, n, h, lo, k, out) {
   for (let i = 0, o = 0, p = 0; i < n; i++, o += h, p += 3) {
@@ -750,9 +765,25 @@ class Hide {
 //   L W D    half its length, half its width, its depth
 //   deep     how deep the edge went at WOUND_STEPS places along it from -L to L, as shares of D
 //   off      how far to the side of the straight line through it the cut really ran, at the same places, in metres
-//   lean     which way the cut goes in: 0 straight, 1 slanting 45 degrees to the + side
-//   bones    what of Skeleton lies within reach of it, nearest first
+//   up       how far the skin stands above the plane through c at the same places (on a limb it falls away towards both ends), in metres
+//   lean     which way the cut goes in: 0 straight, 1 slanting 45 degrees to the + side. tilt: the same along it (a thrust that came in aslant)
+//   grain    which way the limb runs under it: muscle, wood and rope lie along it
+//   bones    what of Skeleton lies under it, nearest first. bite: how far the edge went into each, in metres
+//   reach    what the blow got to, set when it closes: { bone: the piece of Skeleton the edge met, or null, rib: its number, or 0, cut: how far through
+//            that bone, 0 to 1, plate: it struck a flat bone, organ: it went in past the ribs or through a shell, artery, tendon: true or false }
+//   kind     a word of WOUND_KIND
+// The shader carves its hole out of these numbers and nothing else, so the same hole can be asked for here: edge(u, side, out) is a point of the open
+// rim and floor(u, out) the bottom under it, for u from -1 to 1 along the wound and side -1 or 1.
 const WOUND_STEPS = 8;
+// how each kind is formed. end: how the width runs out towards the ends (1 a lens with points, less is blunter); wall: 1 a straight V, more a trough
+// with steep sides, less a funnel; rag: how torn the rim; teeth: holes in a row along it; ties: strands left standing across it
+const WOUND_KIND = {
+  cut: { id: 0, end: 0.8, wall: 0.85, rag: 1, teeth: 0, ties: 0 },
+  stab: { id: 1, end: 1.15, wall: 4, rag: 0.6, teeth: 0, ties: 0 },
+  crush: { id: 2, end: 0.5, wall: 1.7, rag: 2.3, teeth: 0, ties: 3 },
+  tear: { id: 3, end: 0.6, wall: 1.1, rag: 2, teeth: 0, ties: 4 },
+  bite: { id: 4, end: 0.45, wall: 1.5, rag: 1.6, teeth: 4, ties: 1 },
+};
 class Wound {
   constructor(hide, i) {
     this.h = hide;
@@ -761,11 +792,16 @@ class Wound {
     this.t = [1, 0, 0];
     this.nn = [0, 0, 1];
     this.g = [0, -1, 0];
+    this.grain = [0, 1, 0];
     this.on = false;
     this.pw = [0, 0, 0];
     this.deep = new Float32Array(WOUND_STEPS);
     this.off = new Float32Array(WOUND_STEPS);
+    this.up = new Float32Array(WOUND_STEPS);
+    this.rim = new Float32Array(4); // two waves that make its lips uneven: how many, where they start
+    this.bite = new Float32Array(WOUND_BONES);
     this.bones = [];
+    this.reach = null;
   }
   reset() {
     this.on = true;
@@ -790,10 +826,22 @@ class Wound {
     this.live = true;
     this.drip = 0;
     this.dent = this.dentR = 0;
-    this.lean = 0;
+    this.lean = this.tilt = 0;
+    this.rag = 1;
+    this.hole = this.plate = 0;
+    this.spread = 0;
     this.deep.fill(1);
     this.off.fill(0);
+    this.up.fill(0);
+    this.bite.fill(0);
     this.bones.length = 0;
+    this.reach = null;
+    vcopy(this.grain, [0, 1, 0]);
+    const s = this.seed;
+    this.rim[0] = 4 + 5 * ((s * 7.13) % 1);
+    this.rim[1] = s * 40;
+    this.rim[2] = 11 + 9 * ((s * 3.71) % 1);
+    this.rim[3] = s * 91;
   }
   side() {
     return vcross(this.nn, this.t);
@@ -802,23 +850,257 @@ class Wound {
     // what is lost least when it goes: small, old
     return this.L * this.D * (this.live ? 9 : 1) * (1.4 - min(1, this.age / 40));
   }
+  // ───── its shape. The shader says the same four things in its own words (wAt, wLine, wHalf in gore_glsl.js): change one, change the other
+  // a smooth line through the eight places
+  at(a, u) {
+    const f = clamp(u * 0.5 + 0.5, 0, 1) * (WOUND_STEPS - 1),
+      i = min(floor(f), WOUND_STEPS - 2),
+      x = f - i,
+      p0 = a[max(i - 1, 0)],
+      p1 = a[i],
+      p2 = a[i + 1],
+      p3 = a[min(i + 2, WOUND_STEPS - 1)];
+    return p1 + 0.5 * x * (p2 - p0 + x * (2 * p0 - 5 * p1 + 4 * p2 - p3 + x * (3 * (p1 - p2) + p3 - p0)));
+  }
+  // how far to the side the cut runs at u
+  line(u) {
+    return this.at(this.off, u);
+  }
+  // how deep it is under the line at u
+  depth(u) {
+    const K = WOUND_KIND[this.kind] || WOUND_KIND.cut;
+    let d = clamp(this.at(this.deep, u), 0, 1.25);
+    if (K.teeth) d *= 0.3 + 0.7 * (0.5 + 0.5 * cos(u * K.teeth * PI + this.rim[1])) ** 2;
+    return this.D * d;
+  }
+  // half the width of the opening at the skin, on the side sd (-1 or 1). Shallow places gape less, and no two lips are alike
+  half(u, sd, gape = this.gape) {
+    const K = WOUND_KIND[this.kind] || WOUND_KIND.cut,
+      q = this.rim,
+      rag = MATTER[this.matter].rag * this.rag * K.rag,
+      w = max(0.0015, this.W * gape) * pow(max(0, 1 - u * u), K.end) * (0.3 + 0.7 * smooth(0, 0.45, this.at(this.deep, u)));
+    return w * (1 + min(0.6, rag * 0.3) * (0.55 * sin(q[0] * u + q[1] + sd * 1.7) + 0.3 * sin(q[2] * u + q[3] - sd * 2.3)));
+  }
+  // a point of the open rim, bind space
+  edge(u, sd, out = [0, 0, 0]) {
+    const y = u * this.L,
+      x = this.line(u) + sd * this.half(u, sd),
+      z = this.at(this.up, u),
+      s = this.side();
+    for (let k = 0; k < 3; k++) out[k] = this.c[k] + this.t[k] * y + s[k] * x + this.nn[k] * z;
+    return out;
+  }
+  // the bottom of it under u, bind space. e: only so far down the cut, as a share of its depth there
+  floor(u, out = [0, 0, 0], e = 1) {
+    const d = this.depth(u) * e,
+      y = u * this.L + this.tilt * d,
+      x = this.line(u) + this.lean * d,
+      z = this.at(this.up, u) - d,
+      s = this.side();
+    for (let k = 0; k < 3; k++) out[k] = this.c[k] + this.t[k] * y + s[k] * x + this.nn[k] * z;
+    return out;
+  }
+  // a wound made by hand has no path: give it the profile of its kind, and find the skin under its line
+  form() {
+    const S = WOUND_STEPS,
+      sd = this.seed * 97;
+    for (let k = 0; k < S; k++) {
+      const u = (2 * k) / (S - 1) - 1;
+      this.deep[k] = this.kind === 'stab' ? 1 - 0.5 * pow(abs(u), 1.3) : this.kind === 'cut' ? 1 - 0.75 * u * u : (1 - 0.8 * u * u) * (0.6 + 0.4 * sin(sd + k * 2.4));
+      this.off[k] = this.kind === 'cut' || this.kind === 'stab' ? 0 : this.L * 0.16 * sin(sd * 1.3 + k * 1.9) * (1 - u * u);
+    }
+    this.settle();
+  }
+  // how the skin lies under its line: the nearest skin to each of the eight places
+  settle() {
+    const { pos: P, nrm: N, n } = this.h.an,
+      S = WOUND_STEPS,
+      c = this.c,
+      t = this.t,
+      q = this.nn,
+      s = this.side(),
+      R2 = (this.L * 1.2 + 0.03) ** 2,
+      near = [];
+    this.up.fill(0);
+    // the skin near the wound that faces the way it does
+    for (let i = 0, p = 0; i < n; i++, p += 3) {
+      const dx = P[p] - c[0],
+        dy = P[p + 1] - c[1],
+        dz = P[p + 2] - c[2];
+      if (dx * dx + dy * dy + dz * dz > R2 || N[p] * q[0] + N[p + 1] * q[1] + N[p + 2] * q[2] < 30) continue;
+      near.push(dx * s[0] + dy * s[1] + dz * s[2], dx * t[0] + dy * t[1] + dz * t[2], dx * q[0] + dy * q[1] + dz * q[2]);
+    }
+    // from the middle outwards, so that each place follows on from the one before it: cloth that hangs over the skin, or the far side of a limb, is not the skin
+    for (let j = 0; j < S; j++) {
+      const k = j & 1 ? (S >> 1) + (j >> 1) : (S >> 1) - 1 - (j >> 1),
+        from = k < S >> 1 ? k + 1 : k - 1,
+        z0 = j < 2 ? 0 : this.up[from],
+        y0 = ((2 * k) / (S - 1) - 1) * this.L;
+      let best = 1e9,
+        z = z0;
+      for (let i = 0; i < near.length; i += 3) {
+        const x = near[i] - this.off[k],
+          y = near[i + 1] - y0,
+          h = near[i + 2] - z0,
+          d = x * x + y * y + h * h * 1.5;
+        if (d < best) {
+          best = d;
+          z = near[i + 2];
+        }
+      }
+      this.up[k] = z;
+    }
+  }
+  // the blow is over: what did the edge meet under the skin? Bone in its way stops it, or is cut if it came hard enough. Sets bones, bite, grain, hole,
+  // plate and reach, and makes the wound no deeper than it could be
+  found(power = 1) {
+    const h = this.h,
+      S = WOUND_STEPS,
+      F = 24,
+      n = this.nn,
+      s = this.side(),
+      r = (this.reach = { bone: null, rib: 0, cut: 0, plate: false, organ: false, artery: false, tendon: false }),
+      empty = (INSIDE[h.def.inside.is || h.def.inside] || INSIDE.meat).look === 4,
+      B = (this.bones = empty ? [] : Skeleton.along(h, this, WOUND_BONES)),
+      lim = new Float32Array(F).fill(1e9),
+      p = [0, 0, 0],
+      st = 0.0015;
+    this.bite.fill(0);
+    this.hole = empty ? MATTER[this.matter].T : 0;
+    // which way the limb runs: along the nearest long bone, or as the rig has it
+    const long = B.find(b => !b.rib),
+      b = h.foe && Skeleton.rig(h.foe),
+      j = this.bone;
+    if (long) vcopy(this.grain, vnorm(vsub(long.b, long.a)));
+    else if (b && b[j] && b[j][3] >= 0 && b[b[j][3]]) vcopy(this.grain, vnorm(vsub(b[j], b[b[j][3]])));
+    // the ribs stand in front of a hollow: how far under the skin does it begin?
+    for (const q of B)
+      if (q.rib) {
+        const d = vdot(vsub(this.c, vlerp(q.a, q.b, 0.5)), n) + q.ra * 1.2;
+        if (d > 0.004 && (!this.hole || d < this.hole)) this.hole = d;
+      }
+    // a flat bone close under the skin: the edge rings on it
+    const pl = Skeleton.plate(h, this.bone);
+    this.plate = pl;
+    if (pl > 0 && this.D > pl) {
+      r.plate = true;
+      const into = 0.003 * power * power;
+      if (power < 2.2) for (let i = 0; i < F; i++) lim[i] = pl + into;
+    }
+    // down the cut at many places along it, until bone
+    for (let i = 0; i < F && B.length; i++) {
+      const u = ((i + 0.5) / F) * 2 - 1,
+        d = this.depth(u);
+      this.floor(u, p, 0);
+      const x0 = p[0],
+        y0 = p[1],
+        z0 = p[2],
+        dx = s[0] * this.lean + this.t[0] * this.tilt - n[0],
+        dy = s[1] * this.lean + this.t[1] * this.tilt - n[1],
+        dz = s[2] * this.lean + this.t[2] * this.tilt - n[2];
+      let hit = -1,
+        e0 = 0,
+        e = st;
+      for (; e < d + 0.04; e += st) {
+        p[0] = x0 + dx * e;
+        p[1] = y0 + dy * e;
+        p[2] = z0 + dz * e;
+        if (hit < 0) {
+          if (e > d) break;
+          for (let k = 0; k < B.length; k++)
+            if (Skeleton.gap(B[k], p) < 0) {
+              hit = k;
+              e0 = e;
+              break;
+            }
+        } else if (Skeleton.gap(B[hit], p) > 0) break;
+      }
+      if (hit < 0) continue;
+      const q = B[hit],
+        thick = max(st, e - e0),
+        into = min(d - e0, (0.004 * power * power * 0.6) / max(0.2, MATTER[q.is] ? MATTER[q.is].hard || 0.6 : 0.6)),
+        share = min(1, into / thick);
+      if (share < 1) lim[i] = e0 + into;
+      this.bite[hit] = max(this.bite[hit], min(into, thick));
+      if (share >= r.cut) {
+        r.cut = share;
+        r.bone = q;
+        r.rib = q.rib || 0;
+      }
+      // sinews bind the ends of a long bone, and the great vessels lie along its shaft
+      if (!q.rib && !q.spine) {
+        if (abs(q.ra - q.rb) > 0.2 * max(q.ra, q.rb)) r.tendon = true;
+        else if (this.D > 0.02) r.artery = true;
+      }
+    }
+    // each of the eight places is no deeper than the bone near it let the edge go
+    for (let k = 0; k < S; k++) {
+      let m = 1e9;
+      for (let i = 0; i < F; i++) if (abs(((i + 0.5) / F) * 2 - 1 - ((2 * k) / (S - 1) - 1)) <= 1.2 / (S - 1)) m = min(m, lim[i]);
+      if (m < 1e8) this.deep[k] = min(this.deep[k], m / this.D);
+    }
+    if (this.hole) for (let i = 0; i < F; i++) if (this.depth(((i + 0.5) / F) * 2 - 1) > this.hole) r.organ = true;
+    if (r.organ && !empty) r.artery = true;
+    return r;
+  }
   write() {
     const T = GoreTable,
       r = this.h.line,
-      k = this.i * 8,
+      k = this.i * WOUND_T,
       m = MATTER[this.matter],
+      K = WOUND_KIND[this.kind] || WOUND_KIND.cut,
       g = this.gape,
       W = max(0.0015, this.W * g),
-      { c, t, nn: n } = this;
+      { c, t, nn: n, off: o, deep: d, up: z, rim: q, g: dn } = this;
     const R_ = max(this.L, this.W) * 1.25 + 0.05 + max(this.run * 1.02, (m.crack || 0) * 1.35);
     T.put(r, k, c[0], c[1], c[2], this.on ? R_ : 0);
     T.put(r, k + 1, t[0], t[1], t[2], this.L);
     T.put(r, k + 2, n[0], n[1], n[2], W);
-    T.put(r, k + 3, this.D, this.bend, m.rag * (this.rag || 1), (m.lip || 0) * min(1.3, g));
+    T.put(r, k + 3, this.D, this.lean, min(0.6, m.rag * this.rag * K.rag * 0.3), (m.lip || 0) * min(1.3, g));
     T.put(r, k + 4, this.out, this.h.inner, this.seed, this.char);
-    T.put(r, k + 5, this.g[0], this.g[1], this.g[2], this.run);
+    T.put(r, k + 5, dn[0], dn[1], dn[2], this.run);
     T.put(r, k + 6, this.heat, this.wet, this.dry, this.br);
+    T.put(r, k + 7, K.id, this.hole, this.plate, this.pool());
+    T.put(r, k + 8, o[0], o[1], o[2], o[3]);
+    T.put(r, k + 9, o[4], o[5], o[6], o[7]);
+    T.put(r, k + 10, d[0], d[1], d[2], d[3]);
+    T.put(r, k + 11, d[4], d[5], d[6], d[7]);
+    T.put(r, k + 12, z[0], z[1], z[2], z[3]);
+    T.put(r, k + 13, z[4], z[5], z[6], z[7]);
+    T.put(r, k + 14, this.grain[0], this.grain[1], this.grain[2], this.spread);
+    T.put(r, k + 15, q[0], q[1], q[2], q[3]);
+    T.put(r, k + 16, K.end, K.wall, K.teeth, K.ties);
+    const B = this.bones,
+      nb = min(B.length, WOUND_BONES);
+    T.put(r, k + 17, nb, this.tilt, 0, 0);
+    for (let i = 0; i < WOUND_BONES; i++) {
+      const a = k + 20 + i * 3,
+        b = B[i];
+      if (i < nb) {
+        T.put(r, a, b.a[0], b.a[1], b.a[2], b.ra);
+        T.put(r, a + 1, b.b[0], b.b[1], b.b[2], b.rb);
+        T.put(r, a + 2, this.bite[i], T.outer(MATTER[b.is] ? b.is : 'bone'), b.rib || 0, b.spine ? 1 : 0);
+      } else T.put(r, a, 0, 0, 0, 0);
+    }
     T.touch(r);
+  }
+  // how high what has run into it stands, measured downhill from c: up to the lowest place of its rim and no higher. A wound that faces down holds nothing
+  pool() {
+    const g = this.g,
+      s = this.side(),
+      gx = vdot(g, s),
+      gy = vdot(g, this.t),
+      ge = -vdot(g, this.nn),
+      fill = clamp(this.wet * 1.3 - 0.2, 0, 1) * (1 - 0.35 * this.dry),
+      spill = max(abs(gx) * max(0.0015, this.W * this.gape) * 0.8, abs(gy) * this.L * 0.85);
+    if (fill <= 0) return 1e3;
+    let low = -1e9;
+    for (let i = -2; i <= 2; i++) {
+      const u = i * 0.3,
+        d = this.depth(u);
+      low = max(low, gx * (this.line(u) + this.lean * d) + gy * (u * this.L + this.tilt * d) + ge * d);
+    }
+    return low > spill + 0.002 ? low - (low - spill) * fill * 0.85 : 1e3;
   }
   // step the wound's own life: the skin springs apart, the edge cools, it runs, it dries
   step(dt) {
@@ -848,6 +1130,12 @@ class Wound {
     if (this.age > 6 && this.dry < 1) {
       this.dry = min(1, this.dry + dt / 40);
       this.wet = max(0.12, this.wet - dt / 50);
+      ch = true;
+    }
+    // the bruise comes up round it over the first minute
+    const sp = this.br > 0 ? 1 - exp(-this.age / 14) : 0;
+    if (sp - this.spread > 0.02) {
+      this.spread = sp;
       ch = true;
     }
     if (this.drip && this.wet > 0.15 && (this.drip -= dt) <= 0) {
@@ -881,20 +1169,20 @@ class Wound {
 }
 const WDOWN = [0, -1, 0];
 // the skin itself moves: hollowed where it was struck, raised in lips along the cut. Goes into the body's own vertex list, so it costs nothing to keep
-function bumpAt(x, y, L, W, D, lip, dent, dr) {
+// x: across, from the cut line; x0: across, from the middle of the wound; y: along; W, D: half the width and the depth of the opening at this place; W0: half its width at the middle
+function bumpAt(x, x0, y, L, W, D, W0, lip, dent, dr) {
   const u = y / L,
-    v = x / W,
-    r2 = u * u + v * v;
+    v = x / W;
   let o = 0;
   if (dent > 0) {
-    const q = (x * x + y * y * 0.6) / (dr * dr);
+    const q = (x0 * x0 + y * y * 0.6) / (dr * dr);
     if (q < 1) o -= dent * (1 - q) * (1 - q);
     else if (q < 2.2) o += dent * 0.16 * (q - 1) * (2.2 - q) * 2;
   }
-  if (r2 < 1) o -= Math.min(D * 0.3, W * 0.7) * (1 - r2);
+  if (v > -1 && v < 1 && u > -1 && u < 1) o -= Math.min(D * 0.3, W * 0.7) * (1 - v * v);
   if (lip > 0 && u > -1.3 && u < 1.3) {
-    const e = (Math.sqrt(r2) - 1) * W,
-      q = (e - W * 0.35) / (W * 0.75 + 0.004);
+    const e = (Math.abs(v) - 1) * W,
+      q = (e - W0 * 0.35) / (W0 * 0.75 + 0.004);
     o += lip * Math.exp(-q * q) * (1 - Math.min(1, (u * u) / 1.6));
   }
   return o;
@@ -903,27 +1191,22 @@ function push8(A, i, d) {
   const v = A[i] + d;
   A[i] = v > 127 ? 127 : v < -127 ? -127 : v;
 }
-// W_: c, t, n of the wound, then L W D bend lip dent dr R
-const gPW = new Float64Array(20),
-  gPR = [0, 0];
-function pressSkin(P, N, n, A, W_, isl, thick) {
-  const cx = W_[0],
-    cy = W_[1],
-    cz = W_[2],
-    tx = W_[3],
-    ty = W_[4],
-    tz = W_[5],
-    nx = W_[6],
-    ny = W_[7],
-    nz = W_[8],
-    L = W_[9],
-    W = W_[10],
-    D = W_[11],
-    bend = W_[12],
-    lip = W_[13],
-    dent = W_[14],
-    dr = W_[15],
-    R2 = W_[16] * W_[16],
+const gPR = [0, 0];
+// press one wound into the skin: lip, how high its lips stand; dent and dr, how deep and how wide the place is beaten in; R, how far from it to look
+function pressSkin(P, N, n, A, w, lip, dent, dr, R, isl, thick) {
+  const cx = w.c[0],
+    cy = w.c[1],
+    cz = w.c[2],
+    tx = w.t[0],
+    ty = w.t[1],
+    tz = w.t[2],
+    nx = w.nn[0],
+    ny = w.nn[1],
+    nz = w.nn[2],
+    L = w.L,
+    W0 = w.W,
+    D = w.D,
+    R2 = R * R,
     sx = ny * tz - nz * ty,
     sy = nz * tx - nx * tz,
     sz = nx * ty - ny * tx,
@@ -937,17 +1220,21 @@ function pressSkin(P, N, n, A, W_, isl, thick) {
     if (dx * dx + dy * dy + dz * dz > R2) continue;
     if (dx * nx + dy * ny + dz * nz < -D - 0.03 || N[p] * nx + N[p + 1] * ny + N[p + 2] * nz < 12) continue;
     const y = dx * tx + dy * ty + dz * tz,
-      x = dx * sx + dy * sy + dz * sz - bend * (y * y - L * L * 0.33),
+      u = y / L,
+      x0 = dx * sx + dy * sy + dz * sz,
+      x = x0 - w.line(u),
+      W = Math.max(0.002, w.half(u, x < 0 ? -1 : 1, 1)),
+      d = w.depth(u),
       a = i * 8,
-      o0 = bumpAt(x, y, L, W, D, lip, dent, dr),
+      o0 = bumpAt(x, x0, y, L, W, d, W0, lip, dent, dr),
       // nothing is pressed in further than half of what it is thick, or a buckle would turn inside out
       th = thick ? thick[isl[i]] * 0.5 : 1,
       had = A[a] / 793.75,
       o = o0 + had < -th ? Math.min(0, -th - had) : o0;
     if (o > -0.0004 && o < 0.0004) continue;
     const s1 = 9525 * (o === o0 ? 1 : o / o0),
-      gx = (bumpAt(x + e, y, L, W, D, lip, dent, dr) - bumpAt(x - e, y, L, W, D, lip, dent, dr)) * s1,
-      gy = (bumpAt(x, y + e, L, W, D, lip, dent, dr) - bumpAt(x, y - e, L, W, D, lip, dent, dr)) * s1;
+      gx = (bumpAt(x + e, x0 + e, y, L, W, d, W0, lip, dent, dr) - bumpAt(x - e, x0 - e, y, L, W, d, W0, lip, dent, dr)) * s1,
+      gy = (bumpAt(x, x0, y + e, L, W, d, W0, lip, dent, dr) - bumpAt(x, x0, y - e, L, W, d, W0, lip, dent, dr)) * s1;
     push8(A, a, Math.round(o * 793.75));
     push8(A, a + 1, Math.round(-(gx * sx + gy * tx)));
     push8(A, a + 2, Math.round(-(gx * sy + gy * ty)));
@@ -962,20 +1249,7 @@ function pressWound(h, w) {
   const m = MATTER[w.matter],
     dent = w.dent || 0,
     dr = w.dentR || 0.08;
-  for (let c = 0; c < 3; c++) {
-    gPW[c] = w.c[c];
-    gPW[3 + c] = w.t[c];
-    gPW[6 + c] = w.nn[c];
-  }
-  gPW[9] = w.L;
-  gPW[10] = w.W;
-  gPW[11] = w.D;
-  gPW[12] = w.bend;
-  gPW[13] = (m.lip || 0) * (m.metal ? 0.6 : 1.1);
-  gPW[14] = dent;
-  gPW[15] = dr;
-  gPW[16] = max(w.L * 1.35, w.W * 3 + 0.02, dent > 0 ? dr * 1.5 : 0);
-  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, gPW, h.an.isl, h.an.thick);
+  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, w, (m.lip || 0) * (m.metal ? 0.6 : 1.1), dent, dr, max(w.L * 1.35, w.W * 3 + 0.02, dent > 0 ? dr * 1.5 : 0), h.an.isl, h.an.thick);
   if (gPR[1] >= gPR[0]) h.touched(gPR[0], gPR[1] + 1);
 }
 function scorchSkin(h, bone, c, r, k) {
@@ -1069,7 +1343,7 @@ class Blow {
   }
   start(foe, hide, o) {
     this.told = this.hung = false;
-    this.pa = this.pb = null;
+    this.pa = this.pb = this.ax = null;
     this.owed = 0;
     this.sever = this.cleave = null;
     this.foe = foe;
@@ -1129,6 +1403,9 @@ class Blow {
         this.bone = gHb[k];
         this.tri = t;
         this.matter = h.matter(t, gHb[k], [x, y, z]);
+        // the way the blade itself points, as this bone sees it: a thrust goes in along it
+        const e = k * 6;
+        this.ax = vnorm(h.turnBind(gHb[k], [gEdge[e + 3] - gEdge[e], gEdge[e + 4] - gEdge[e + 1], gEdge[e + 5] - gEdge[e + 2]]));
       }
       this.m++;
       this.at = gHu[k];
@@ -1304,46 +1581,42 @@ class Blow {
     this.trace(w, stab || nick, sx, vnorm([nx, ny, nz]), dmx);
     w.write();
   }
-  // the true line and depth of the cut, from every place the edge has been
+  // the true line and depth of the cut, and how the skin lay under it, from every place the edge has been
   trace(w, short, sx, skin, dmx) {
     const S = WOUND_STEPS,
       X = this.px,
       m = this.m,
       c = w.c,
-      t = w.t;
+      t = w.t,
+      n = w.nn;
     // the edge goes down into the body along the plane it was swung in
     let b = vcross(t, this.pl);
     if (vdot(b, skin) > 0) b = vmul(b, -1);
-    w.lean =
-      short && w.kind !== "stab"
-        ? 0
-        : clamp(vdot(b, sx) / max(0.35, -vdot(b, w.nn)), -1.6, 1.6);
+    if (w.kind === 'stab' && this.ax) b = this.ax;
+    const dn = max(0.35, -vdot(b, w.nn));
+    w.lean = short && w.kind !== 'stab' ? 0 : clamp(vdot(b, sx) / dn, -1.6, 1.6);
+    w.tilt = w.kind === 'stab' ? clamp(vdot(b, t) / dn, -1.6, 1.6) : 0;
+    w.D = max(0.006, w.D / hypot(1, w.lean, w.tilt)); // dp is measured along the blade: a slanting one is less deep than it is long
     if (short || m < 3) {
       w.off.fill(0);
-      for (let k = 0; k < S; k++)
-        w.deep[k] =
-          w.kind === "stab" ? 1 : 1 - 0.55 * ((2 * k) / (S - 1) - 1) ** 2;
+      w.up.fill(0);
+      // a thrust leaves the shape of the point that made it; a nick is deepest in the middle
+      for (let k = 0; k < S; k++) w.deep[k] = w.kind === 'stab' ? 1 - 0.5 * pow(abs((2 * k) / (S - 1) - 1), 1.3) : 1 - 0.55 * ((2 * k) / (S - 1) - 1) ** 2;
       return;
     }
+    const at = i => (X[i * 3] - c[0]) * t[0] + (X[i * 3 + 1] - c[1]) * t[1] + (X[i * 3 + 2] - c[2]) * t[2],
+      to = i => (X[i * 3] - c[0]) * sx[0] + (X[i * 3 + 1] - c[1]) * sx[1] + (X[i * 3 + 2] - c[2]) * sx[2],
+      hi = i => (X[i * 3] - c[0]) * n[0] + (X[i * 3 + 1] - c[1]) * n[1] + (X[i * 3 + 2] - c[2]) * n[2];
     for (let k = 0, i = 0; k < S; k++) {
-      const y = ((2 * k) / (S - 1) - 1) * w.L,
-        at = (i) =>
-          (X[i * 3] - c[0]) * t[0] +
-          (X[i * 3 + 1] - c[1]) * t[1] +
-          (X[i * 3 + 2] - c[2]) * t[2],
-        to = (i) =>
-          (X[i * 3] - c[0]) * sx[0] +
-          (X[i * 3 + 1] - c[1]) * sx[1] +
-          (X[i * 3 + 2] - c[2]) * sx[2];
+      const y = ((2 * k) / (S - 1) - 1) * w.L;
       while (i < m - 2 && at(i + 1) < y) i++;
       const y0 = at(i),
         y1 = at(i + 1),
         f = clamp((y - y0) / (y1 - y0 || 1), 0, 1),
         end = max(0, y0 - y, y - y1); // past where it went in or came out
-      w.deep[k] =
-        (lerp(this.dp[i], this.dp[i + 1], f) / (dmx || 1)) *
-        clamp(1 - end / (0.012 + w.D * 0.5), 0, 1);
+      w.deep[k] = (lerp(this.dp[i], this.dp[i + 1], f) / (dmx || 1)) * clamp(1 - end / (0.012 + w.D * 0.5), 0, 1);
       w.off[k] = lerp(to(i), to(i + 1), f);
+      w.up[k] = lerp(hi(i), hi(i + 1), f);
     }
   }
   grain() {
@@ -1374,7 +1647,7 @@ class Blow {
     w.live = false;
     w.gape = 0.35;
     w.gv = 14;
-    w.br = M.metal || M.hard > 0.5 ? 0 : 0.9;
+    w.br = M.live ? 0.9 : 0;
     w.heat = M.hot ? 1 : 0;
     const through = w.D > M.T; // did it get past the outside?
     if (through && s.run) {
@@ -1394,7 +1667,7 @@ class Blow {
         return;
       }
     }
-    w.bones = Skeleton.near(h, w.c, w.L + w.D, 8);
+    w.found(this.o.power || 1);
     if (this.o.dent) {
       w.dent = this.o.dent;
       w.dentR = this.o.dentR;
@@ -1666,7 +1939,8 @@ const Wounds = {
     if (w && w.on) {
       w.W *= 2.4;
       w.L *= 1.9;
-      w.rag = 1.7;
+      w.kind = 'tear'; // no longer the clean shape of the point
+      w.form();
       w.gape = 0.5;
       w.gv = 20;
       w.set_ = false;
@@ -2128,10 +2402,12 @@ const Wounds = {
     w.live = false;
     w.gape = 0.35;
     w.gv = 14;
-    w.br = 0.9;
+    w.br = MATTER[m].live ? 0.9 : 0;
     w.wet = 0.7;
     w.fall(1);
     w.runTo = 0.2 * k * h.def.blood.run;
+    w.form();
+    w.found(k);
     w.write();
     return w;
   },
@@ -2312,7 +2588,7 @@ const BodyParts = {
         if (!w.on || !seen[w.bone]) continue;
         const i = h.near(w.c, w.bone);
         if (side[i] <= 0) continue;
-        T.d.copyWithin((line * GORE_W + hide.n * 8) * 4, (h.line * GORE_W + w.i * 8) * 4, (h.line * GORE_W + w.i * 8 + 8) * 4);
+        T.d.copyWithin((line * GORE_W + hide.n * WOUND_T) * 4, (h.line * GORE_W + w.i * WOUND_T) * 4, (h.line * GORE_W + (w.i + 1) * WOUND_T) * 4);
         hide.n++;
         w.on = false;
         w.write();
