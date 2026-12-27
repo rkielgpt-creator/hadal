@@ -120,7 +120,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
     text: 'Something strong has woken up behind you, in a place you’ve already been. It’s marked on your chart, if you want to fight it.',
     how: 'listening, uneasy',
   },
-  { id: 'isa.trick.toll', on: 'first:toll', text: 'If you ring that bell, they’ll all hear it, and they’ll come at you in waves. You can stop after any wave, Kit.', how: 'surprised, then practical' },
+  { id: 'isa.trick.toll', on: 'first:toll', text: 'Everything nearby has heard that bell, Kit! They’ll come at you in waves. You can stop after any wave, if you’ve had enough.', how: 'surprised, then practical' },
   { id: 'isa.trick.ownlight', on: 'first:ownlight', pri: 5, text: 'That was your own light. You left it there when you fell.', how: 'low, plain' },
   {
     id: 'isa.trick.sinker',
@@ -565,7 +565,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 8 }, [
     on: 'enter:kelp',
     seq: 2,
     needs: '!cut !lead.kelp',
-    text: 'One of our weights is at the far end. Two sisters have it. They keep a light there for the boats. Follow the lamps.',
+    text: 'One of our weights is at the far end. It’s with two sisters, who keep the lights there for the boats. Follow the lamps.',
     how: 'practical',
   },
   { id: 'isa.enter.vents.1', on: 'enter:vents', seq: 1, needs: '!cut', text: 'Your rope’s getting hot in my hands. You must have reached the Foundry.', how: 'pleased, then wary' },

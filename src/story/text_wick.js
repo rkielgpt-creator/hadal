@@ -160,7 +160,7 @@ Story.add({ who: 'wick' }, [
   { id: 'wick.w.hermit.home', text: 'At home. [0.4] Then I hope you knocked before you went in.', how: 'writing, dry' },
   { id: 'wick.w.ondrel', text: 'You’ve met Ondrel as well, the nurse who looks after the drowned. What was she like?', how: 'pen ready' },
   { id: 'wick.w.ondrel.angry', text: 'Angry? [0.7] I wouldn’t have thought so. But you’ve met her, and I haven’t.', how: 'writing it against his judgement' },
-  { id: 'wick.w.ondrel.tired', text: 'Tired. I’m not surprised. She sat up every night for thirty years, so that other people could sleep.', how: 'writing' },
+  { id: 'wick.w.ondrel.tired', text: 'Tired. I’m not surprised. She sat up every night for nineteen years, so that other people could sleep.', how: 'writing' },
   { id: 'wick.w.ondrel.kind', text: 'Kind. [0.9] Then it must have been hard to fight her.', how: 'stops himself' },
   { id: 'wick.w.ebb', text: 'Now, Saint Ebb, the wooden statue in the church. What was he like?', how: 'pen ready' },
   { id: 'wick.w.ebb.held', text: 'Trapped. Yes. Those chains never let him do anything for himself.', how: 'writing' },

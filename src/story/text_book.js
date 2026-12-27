@@ -102,7 +102,7 @@ const WICK_BOOK = {
           '!fell.abbess',
         ],
         [
-          'She sat up with the drowned every night for thirty years. She put out every lamp along that road herself, so that nothing would wake them. You lit them all again on your way.',
+          'She sat up with the drowned every night for nineteen years. She put out every lamp along that road herself, so that nothing would wake them. You lit them all again on your way.',
           'fell.abbess',
         ],
         ['The word you gave her was <ondrel>.', 'word.ondrel'],

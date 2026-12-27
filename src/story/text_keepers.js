@@ -38,7 +38,7 @@ Story.add({ who: 'ebb', where: 'parish', pri: 9 }, [
     how: 'an old story, told to him once',
   },
   { id: 'ebb.right.1', on: 'bark:ebb:right', text: 'It’s my right hand! Move!', how: 'a warning, quick for him' },
-  { id: 'ebb.right.2', on: 'bark:ebb:right', text: 'Get out of the ring! Quick!', how: 'a warning' },
+  { id: 'ebb.right.2', on: 'bark:ebb:right', text: 'Get away from there! Quick!', how: 'a warning' },
   { id: 'ebb.left.1', on: 'bark:ebb:left', text: 'It’s my left hand! Move!', how: 'a warning, quick for him' },
   { id: 'ebb.left.2', on: 'bark:ebb:left', text: 'My left hand’s coming down! Get clear!', how: 'a warning. He is sorry about the blessing' },
   { id: 'ebb.both.1', on: 'bark:ebb:both', text: 'It’s both hands! Come in close to me!', how: 'a warning. The only safe place is at his feet' },

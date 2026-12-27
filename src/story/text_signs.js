@@ -200,7 +200,7 @@ Story.add({ who: '', on: 'read', where: 'kelp' }, [
     kind: 'post',
     fixed: 1,
     title: 'The last grave-keeper’s notice',
-    text: 'Eleven of our dead reached the sea this year. That makes 2,306 in all.\nI’m the only one left who knows how to tie the knots.',
+    text: 'We tied eleven more of our dead to the kelp this year. That makes 2,306 in all.\nI’m the only one left who knows how to tie the knots.',
   },
   {
     id: 'kelp.sleepers',
@@ -378,7 +378,7 @@ Story.add({ who: '', on: 'read', where: 'vents' }, [
     kind: 'thing',
     fixed: 1,
     title: 'Your turn on the scales',
-    text: 'You step onto the big scales. The needle swings to and fro, and settles.\nSeventy-two pounds.',
+    text: 'You step onto the big scales. The needle clicks round, pound by pound, and stops.\nSeventy-two pounds.',
   },
   { id: 'vents.tea', kind: 'chalk', title: 'Canteen notice', text: 'Tea at half past.\nIf there’s no tea left, stop work anyway, and stand where the tea used to be.' },
   {
@@ -616,7 +616,7 @@ Story.add({ who: '', on: 'read', fixed: 1 }, [
   },
   {
     id: 'shoal.orrery', where: 'shoal', kind: 'brass', title: 'Plate on a model of the sea',
-    text: 'The outer ring shows the surface. We’ve had to move it higher eleven times, because the sea keeps going up.\nThe screw won’t go any further.',
+    text: 'The outer ring shows how high the sea is. We’ve had to move it down eleven times already.\nThe screw won’t go any further.',
   },
   {
     id: 'shoal.bell', where: 'shoal', kind: 'brass', title: 'Rope signals, stamped on a bell',

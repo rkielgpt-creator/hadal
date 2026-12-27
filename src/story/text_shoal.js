@@ -97,7 +97,7 @@ Story.add({ who: 'isaude', radio: 1, where: 'shoal', once: 1, pri: 8 }, [
     id: 'isa.ondrel.end',
     on: 'boss:abbess:end',
     wait: 9,
-    text: 'She sat up with those people every night for thirty years. [0.6] Go past them quietly, Kit. Don’t wake them.',
+    text: 'She sat up with those people every night for nineteen years. [0.6] Go past them quietly, Kit. Don’t wake them.',
     how: 'loyal, sorry',
   },
 ]);
@@ -119,7 +119,7 @@ Story.add({ who: 'ondrel', where: 'shoal', pri: 9 }, [
   { id: 'ond.fight.2', on: 'boss:abbess:talk', text: 'They drowned in the dark, and they were terrified. I sing to them, so that they forget.', how: 'explaining it to you, gently' },
   { id: 'ond.fight.3', on: 'boss:abbess:talk', text: 'Every time you lift that lantern, another one of them wakes up.', how: 'patient, wounded' },
   { id: 'ond.fight.4', on: 'boss:abbess:talk', text: 'You look so tired, dear. Lie down here, and I’ll sing to you too.', how: 'coaxing', needs: '!phase2' },
-  { id: 'ond.phase', on: 'boss:abbess:phase', wait: 2.2, text: 'I’ve kept my eyes shut for thirty years. [0.7] Very well. I’ll open them.', how: 'a tremor on the last word' },
+  { id: 'ond.phase', on: 'boss:abbess:phase', wait: 2.2, text: 'I’ve kept my eyes shut for nineteen years. [0.7] Very well. I’ll open them.', how: 'a tremor on the last word' },
   { id: 'ond.kill.1', on: 'boss:abbess:kill', text: 'There. [0.4] Now you can rest.', how: 'tucking you in' },
   { id: 'ond.kill.2', on: 'boss:abbess:kill', text: 'Go to sleep. I’ll keep the light away.', how: 'a promise' },
   {

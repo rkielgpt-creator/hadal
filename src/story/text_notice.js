@@ -125,7 +125,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 3 }, [
     id: 'isa.kind.vista',
     on: 'kind:vista',
     needs: '!cut',
-    text: 'You must be able to see a long way from up there. [0.4] Don’t tell me how far. I’d get dizzy.',
+    text: 'That’s a high place you’ve come to. You must be able to see a long way. [0.4] Don’t tell me how far, or I’ll get dizzy.',
     how: 'wanting it described',
   },
   {
@@ -166,7 +166,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 3 }, [
     text: 'Ow! [0.3] Your lantern’s got so bright that I felt it from up here. [0.4] I didn’t know that was possible.',
     how: 'startled, then puzzled',
   },
-  { id: 'isa.tie.shoe', on: 'pickup:shoe', text: 'You’ve picked up a child’s shoe. [0.6] Why is it so heavy?', how: 'the second sentence comes slowly' },
+  { id: 'isa.tie.shoe', on: 'pickup:shoe', text: 'What have you picked up? It feels like a child’s shoe. [0.6] Why is it so heavy?', how: 'the second sentence comes slowly' },
   {
     id: 'isa.tie.spoon',
     on: 'pickup:spoon',
@@ -178,7 +178,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 3 }, [
     id: 'isa.tie.letter',
     on: 'pickup:letter',
     needs: '!cut',
-    text: 'You’ve found somebody’s letter. Don’t open it, Kit, it’s private. [0.6] Who’s it to?',
+    text: 'I can hear paper. If that’s somebody’s letter, don’t open it, Kit. It’s private. [0.6] Who’s it to?',
     how: 'nosy, ashamed of it',
   },
   {
@@ -271,7 +271,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 6 }, [
     id: 'isa.read.whistle',
     on: 'read:parish.whistle',
     needs: 'corrow.met !corrow.told',
-    text: 'You’ve found a tin whistle! [0.4] That’s what Corrow was asking for. Send it up to him, next time you see his three lights.',
+    text: 'You’ve found a tin whistle! [0.4] That’s what Corrow was asking for. Send it up to him, next time you ring his bell.',
     how: 'quick, pleased',
   },
   {
@@ -291,7 +291,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 6 }, [
     id: 'isa.read.needle',
     on: 'read:vents.needle',
     needs: '!cut',
-    text: 'Seventy-two pounds? [0.5] That’s what the coat weighs with nobody in it, Kit. Those scales must be broken.',
+    text: 'I counted the clicks. Seventy-two pounds? [0.5] That’s what the coat weighs with nobody in it, Kit. Those scales must be broken.',
     how: 'answering a silence',
   },
   {
