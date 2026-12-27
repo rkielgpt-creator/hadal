@@ -27,6 +27,7 @@ KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
 - `drape.mjs` cuts, sews and hangs cloth: robes, skirts, capes, stoles, sleeves, veils and rope belts, as closed meshes with bones.
 - `armour.mjs` bends plates round a limb and adds straps, buckles and hinges. Its `forge` is a `make` that leaves out what nobody can see.
 - `strips.mjs` makes many thin things as one mesh: kelp, feathers, straps, fringes.
+- `models/_rope.mjs` lays rope strand by strand, seizes it with twine, and knots nets; `models/_grasp.mjs` closes a hand round something.
 - `cleave.mjs` cuts a finished mesh into closed pieces along torn faces, and `models/_crack.mjs` makes them the parts of a thing that breaks. See [Things that break](BREAKS.md).
 - `old.mjs` lends pieces of the first creatures and the first scenery. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
 - `far.mjs` makes the versions of scenery that are seen from a distance.
@@ -60,7 +61,7 @@ export default () => ({ eel, eelMap });
 
 - Paints then have two more functions, `fine` for relief too small for triangles and `look` for the last word on each point: worn edges, dirt in creases, stains. The top of `sdf.mjs` lists what they are told.
 - Pass `hue: 0` to `make`, so that it spends no triangles on borders between colours. Let `h` be about half the size of the smallest shape that matters.
-- Use 1024 for a creature and 2048 for the hero or a keeper. `wrap` prints how many millimetres a point of the picture covers. Below 3 is sharp from the play camera. Only the rich quality level keeps that size. The others halve it, so a phone holds 11 MB for the hero and 3 MB for a creature.
+- Use 1024 for a creature and 2048 for the hero or a keeper. `wrap` prints how many millimetres a point of the picture covers. Below 3 is sharp from the play camera. Only the rich quality level keeps that size. The others show it half as wide, so a phone holds 11 MB for the hero and 3 MB for a creature. `bake.mjs` writes that half beside the whole one (`eelMap.half`), from the same numbers, and it is all that a phone fetches: 12 MB for ten pictures instead of 26. A model has nothing to do for it.
 - The far version, the shadow, the reflection and pieces cut off a body are drawn from the vertex colours. `wrap` sets those to the mean of the picture around them.
 - Nothing in the game changes for a mesh without a picture.
 

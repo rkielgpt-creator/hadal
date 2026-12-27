@@ -9,7 +9,7 @@ const GLSL_SEWN =
   '#define PI 3.14159265\n#define TAU 6.2831853\n' +
   GLSL_TILE +
   `
-uniform float uCols[13];uniform float uN;uniform vec4 uCut; // where the columns of the cut lie, 0..1, and how many | width at the neck, at the hem, length, metres a point
+uniform float uCols[17];uniform float uN;uniform vec4 uCut; // where the columns of the cut lie, 0..1, and how many | width at the neck, at the hem, length, metres a point
 vec2 cloth(vec2 t){float s=t.x*uN;int c=int(clamp(floor(s),0.,uN-1.));return vec2((mix(uCols[c],uCols[c+1],s-float(c))-.5)*mix(uCut.x,uCut.y,1.-t.y),(1.-t.y)*uCut.z);}
 vec2 paper(vec2 m){float v=m.y/uCut.z,u=m.x/mix(uCut.x,uCut.y,v)+.5;int c=0;for(int i=1;i<int(uN);i++)if(u>=uCols[i])c=i;return vec2((float(c)+(u-uCols[c])/(uCols[c+1]-uCols[c]))/uN,1.-v);}
 uniform float uOwn; // where on the dice this cloth looks: no two have worn alike
@@ -535,7 +535,7 @@ const HeroArt = {
     const P = this.tools(),
       { w, h } = S,
       n = S.cols.length - 1,
-      cols = new Float32Array(13).fill(1);
+      cols = new Float32Array(17).fill(1);
     cols.set(S.cols);
     S.dyes = new Float32Array(S.stuff.dye.flat());
     if (!this.P.dice) {
@@ -608,7 +608,7 @@ const HeroArt = {
     if (this.made.cape) return this.made.cape;
     const H = 1.09,
       w = [512, 768, 1024][R.q] || 1024,
-      S = this.sheet(w, w * 2, [0.6, 0.98, H], 7, cols),
+      S = this.sheet(w, w * 2, [0.66, 1.12, H], 7, cols),
       { r, W } = S,
       { GOLD, OLD, CHART, LINEN, TWINE, RAVEL } = this,
       X = 0.0,

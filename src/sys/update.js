@@ -279,21 +279,31 @@ const Update = (() => {
   // the list of a release: { path: [bytes, fingerprint, bytes on the wire] }
   const manifests = new WeakMap();
   const fingerprint = t => typeof t === 'string' && /^[a-f0-9]{64}$/.test(t);
-  async function list(v) {
+  async function whole(v) {
     if (manifests.has(v)) return manifests.get(v).files;
     const t = await small(v === me ? new URL('files.json', document.baseURI).href : root + 'v/' + v.hash + '/files.json', 15000);
     const bytes = new TextEncoder().encode(t),
       print = await sha(bytes);
     if (v !== me && print !== v.list) throw trouble('damaged');
-    const { hash, build, version, files } = JSON.parse(t);
-    if (hash !== v.hash || build !== v.build || version !== v.version || !files?.['index.html'] || !files['page.html']) throw trouble('damaged');
+    const { hash, build, version, files: most, rich = {} } = JSON.parse(t),
+      files = { ...most, ...rich };
+    if (hash !== v.hash || build !== v.build || version !== v.version || !files['index.html'] || !files['page.html']) throw trouble('damaged');
     for (const [path, entry] of Object.entries(files)) {
       if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(path) || path.includes('..') || path === 'files.json' ||
           !Array.isArray(entry) || !Number.isSafeInteger(entry[0]) || entry[0] < 0 || !fingerprint(entry[1]) ||
           !Number.isSafeInteger(entry[2]) || entry[2] < 0) throw trouble('damaged');
     }
-    manifests.set(v, { bytes, print, files });
+    manifests.set(v, { bytes, print, files, rich });
     return files;
+  }
+  // …and what of it this device keeps. Pictures of surfaces are there twice (Files.both): whole, on a list of their own ("rich"), for the one level that shows
+  // them so, and as halves for all others. A browser keeps the kind it shows and comes for the other when the level is changed; an app could not, and keeps both
+  async function list(v) {
+    const files = await whole(v);
+    if (kind === 'app') return files;
+    const { rich } = manifests.get(v),
+      best = typeof R !== 'undefined' && R.q > 1;
+    return Object.fromEntries(Object.entries(files).filter(([p]) => (best ? !(p.endsWith('.half.bin') && p.replace('.half.bin', '.bin') in rich) : !(p in rich))));
   }
   // what still has to travel, and what can be taken over from the release that is running
   async function plan(v, verify = false) {
@@ -307,7 +317,7 @@ const Update = (() => {
     }
     if (v !== me)
       try {
-        const own = await list(me),
+        const own = await whole(me),
           have = new Set(await store.have(me.hash));
         for (const p in own) if (have.has(p)) mine.set(own[p][1], p);
       } catch (e) {} // then everything travels

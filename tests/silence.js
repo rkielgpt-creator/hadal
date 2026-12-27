@@ -39,16 +39,18 @@ const strike = (f, dmg) => f.hurt(dmg, 5, { p: f.core(), n: [0, 0, -1], v: [0, 0
 const since = t => E.log.filter(r => r.t >= t && r.end > r.t);
 
 // ───── how far things carry
-const loud = (name, far) => {
+const loud = async (name, far) => {
+  Snd.warm(name); // a bell stays folded until somebody wants one
+  await E.go(0.1);
   const n = E.log.length;
   Snd.last = {};
   Snd.top = -60;
   Snd.play(name, { p: [Snd.pos[0], Snd.pos[1], Snd.pos[2] + far], keep: true, r: 1 });
   return E.log.length > n ? E.log[n].lv : -99;
 };
-check(loud('stepStone', 4) > -36, 'a step beside him cannot be heard');
-check(loud('stepStone', 27) < -58, 'a step 27 metres away can be heard');
-check(loud('bell', 27) > -30, 'a bell 27 metres away cannot be heard');
+check((await loud('stepStone', 4)) > -36, 'a step beside him cannot be heard');
+check((await loud('stepStone', 27)) < -58, 'a step 27 metres away can be heard');
+check((await loud('bell', 27)) > -30, 'a bell 27 metres away cannot be heard');
 
 // ───── every creature: its sounds are there in time, it has one throat, and it is silent when it is dead
 await G.travel('kelp', { land: true, seed: 112 });

@@ -122,6 +122,65 @@ const HST = {}; // stance poses, one per way of being, for standing (i), walking
     lh: [0.33, -0.34, 0.26],
     x2: [0.8],
   });
+  // the lantern under the cape (src/game/dark.js): bent low over it, the cloth in his fist, the anchor held back where it catches no light
+  P('dark_i', guard, {
+    hip: [0.01, -0.12, -0.03],
+    hipR: [9, -16, 0],
+    ch: [15, -10, 3],
+    hd: [-13, 26, 0],
+    rh: [-0.35, -0.36, 0.05],
+    sw: [-158, -24],
+    lh: [0.16, -0.21, 0.27],
+    la: [-24, -10],
+    lf: [0.14, 0, 0.17],
+    rf: [-0.15, 0, -0.12],
+    rfR: [-24, 0],
+    le: [26],
+  });
+  // not a step: down behind the cloth, one more heap on the ground
+  P('dark_h', guard, {
+    hip: [0.02, -0.36, -0.05],
+    hipR: [20, -14, 0],
+    ch: [30, -10, 4],
+    hd: [-28, 22, 0],
+    rh: [-0.33, -0.3, 0.1],
+    sw: [-158, -14],
+    lh: [0.38, -0.24, 0.2],
+    la: [-24, -10],
+    lf: [0.17, 0, 0.25],
+    rf: [-0.16, 0, -0.17],
+    rfR: [-36, 0],
+    le: [4],
+  });
+  P('dark_w', guard, {
+    hip: [0.01, -0.135, 0],
+    hipR: [10, -8, 0],
+    ch: [16, -8, 3],
+    hd: [-15, 16, 0],
+    rh: [-0.37, -0.37, -0.03],
+    sw: [-157, -20],
+    lh: [0.16, -0.21, 0.28],
+    la: [-24, -10],
+    lf: [0.13, 0, 0.06],
+    rf: [-0.13, 0, -0.06],
+    rfR: [-14, 0],
+    le: [26],
+  });
+  P('dark_r', guard, {
+    hip: [0.01, -0.07, 0],
+    hipR: [7, -4, 0],
+    ch: [13, -9, 2],
+    hd: [-8, 10, 0],
+    rh: [-0.37, -0.39, -0.1],
+    sw: [-160, -12],
+    lh: [0.16, -0.2, 0.27],
+    la: [-24, -10],
+    lf: [0.1, 0, 0.05],
+    rf: [-0.1, 0, -0.05],
+    rfR: [-8, 0],
+    re: [-14],
+    le: [26],
+  });
 }
 // carries momentum across every change of target. Feet are not in it: they have their own rules (gait.js)
 class HeroBlend {
@@ -202,6 +261,8 @@ class HeroMotion {
     this.hurt = 0;
     this.spent = 0;
     this.dash = 0;
+    this.dark = 0; // the lantern under his cape
+    this.low = 0; // and he crouches
     this.leg = 0;
     this.bph = 0;
     this.eff = 0;
@@ -371,7 +432,9 @@ class HeroMotion {
     this.hurt = damp(this.hurt, m.hurt || 0, 2.5, dt);
     this.spent = damp(this.spent, m.spent || 0, m.spent ? 5 : 1.6, dt);
     this.dash = damp(this.dash, m.dash ? 1 : 0, 6, dt);
+    this.dark = damp(this.dark, m.dark || 0, m.dark ? 9 : 13, dt);
     const F = smooth(0, 1, this.fight),
+      D = this.dark > 0.004 ? smooth(0, 1, this.dark) : 0,
       U = smooth(0, 1, this.hurt) * (1 - 0.75 * this.dash),
       E = smooth(0, 1, this.spent) * (1 - U) * (1 - this.dash);
     // which way are the hips pointing? they turn toward the way he is walking, and he backs up when that is behind him
@@ -399,17 +462,21 @@ class HeroMotion {
     heroMix(A, HST.calm_i, HST.guard_i, F);
     if (U > 0) heroMix(A, A, HST.hurt_i, U);
     if (E > 0) heroMix(A, A, HST.spent_i, E * 0.9);
+    this.low = damp(this.low, m.low || 0, m.low ? 3.4 : 8, dt);
+    if (D > 0) heroMix(A, A, this.low > 0.004 ? heroMix(C, HST.dark_i, HST.dark_h, smooth(0, 1, this.low)) : HST.dark_i, D);
     if (walk > 0) {
       heroMix(C, HST.calm_w, HST.guard_w, F);
       if (U > 0) heroMix(C, C, HST.hurt_w, U);
       if (E > 0) heroMix(C, C, HST.spent_w, E * 0.8);
+      if (D > 0) heroMix(C, C, HST.dark_w, D);
       heroMix(A, A, C, walk);
     }
     if (run > 0) {
       heroMix(C, HST.calm_r, HST.guard_r, max(F, 0.0));
+      if (D > 0) heroMix(C, C, HST.dark_r, D);
       heroMix(A, A, C, run);
     }
-    if (dash > 0) heroMix(A, A, HST.dash, dash);
+    if (dash > 0) heroMix(A, A, D > 0 ? heroMix(C, HST.dash, HST.dark_r, D) : HST.dash, dash);
     const still = 1 - walk;
     this.drift(A, m, dt, still, F);
     P.set(A);
@@ -417,7 +484,7 @@ class HeroMotion {
       strideBody(P, this.steps.ph, s, s > 0.3 ? lx / s : 0, s > 0.3 ? lz / s : 0, this.leg, {
         heavy: 1 + 0.35 * U + 0.3 * E,
         limp: U * 0.9 * (1 - run),
-        arms: lerp(0.55, 1, F),
+        arms: lerp(0.55, 1, F) * (1 - 0.7 * D),
         shuffle: this.shuf,
         back: this.wary,
       });
@@ -498,7 +565,7 @@ class HeroMotion {
       rate = lerp(0.21, 0.29, F) + 0.62 * e + 0.12 * this.hurt;
     this.bph = (this.bph + rate * dt) % 1;
     const u = this.bph;
-    if (this.eff > 0.5 && u < this.bpl && this.onBreath) this.onBreath(this.eff);
+    if (u < this.bpl && this.onBreath) this.onBreath(this.eff, this.hurt);
     this.bpl = u;
     const b = (u < 0.42 ? smooth(0, 0.42, u) : 1 - smooth(0.42, 0.97, u)) * 2 - 1,
       a = 0.6 + 1.5 * e + 0.5 * this.hurt;

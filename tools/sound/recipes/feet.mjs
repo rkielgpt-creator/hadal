@@ -52,6 +52,16 @@ const WAYS = [
     (r, G) => [[G.hit(r), 0, 0], [G.hit(r), r.in(0.06, 0.08), -8], [G.turn(r, r.in(0.13, 0.19)), 0.05, -5 + (G.k || 0)]],
   ],
   foot = (G, s = 0.36) => (r, i) => blend(s, ...WAYS[i % WAYS.length](r, G)),
+  // a foot that is only moved to where it stands better: nothing is put down, the sole is pushed, turned and let go
+  SHIFTS = [
+    (r, G) => [[G.turn(r, r.in(0.14, 0.2)), 0, 0], [G.hit(r), r.in(0.13, 0.17), -13]],
+    (r, G) => [[G.drag(r, r.in(0.15, 0.21)), 0, 0], [G.rest(r), 0.14, -8]],
+    // heel first, then the toe
+    (r, G) => [[G.drag(r, 0.09), 0, -2], [G.turn(r, 0.1), r.in(0.1, 0.13), 0], [G.hit(r), 0.2, -15]],
+    // it is lifted, and what lay under it moves
+    (r, G) => [[G.hit(r), 0, -9], [G.loose(r), 0.02, -5], [G.drag(r, 0.12), 0.05, 0]],
+  ],
+  shift = (G, s = 0.36) => (r, i) => blend(s, ...SHIFTS[i % SHIFTS.length](r, G)),
   // the same with the ways in another order, for feet that begin with less: a creature with three new takes should not get the three plainest
   other = (G, s, ...ways) => (r, i) => blend(s, ...WAYS[ways[i % ways.length]](r, G));
 
@@ -240,12 +250,14 @@ export default {
     stepMoss: { n: 10, from: 5, lufs: -28, make: foot(GROUND.Moss, 0.4) },
     stepSlag: { n: 5, from: 10, lufs: -27, make: (r, i) => foot(GROUND.Slag)(r, i + 1) },
     stepReef: { n: 5, from: 10, lufs: -27, make: (r, i) => foot(GROUND.Reef)(r, i + 1) },
+    // on the spot: he turns, closes his feet, finds a better place for one (Player.step, when it comes down with next to nothing on it)
+    ...Object.fromEntries(Object.keys(GROUND).map(g => ['scuff' + g, { n: 4, lufs: -27, make: shift(GROUND[g]) }])),
   },
   foe_hound: { houndStep: { n: 5, from: 5, lufs: -31, make: other(FEET.Hound, 0.28, 3, 4, 0, 5, 2) } },
   foe_hollow: { hollowStep: { n: 4, from: 7, lufs: -22, make: other(FEET.Hollow, 0.5, 4, 3, 5, 0) } },
-  foe_widow: { widowStep: { n: 6, from: 4, lufs: -21, make: other(FEET.Widow, 0.5, 3, 4, 0, 5, 2, 1) } },
+  foe_widow: { widowStep: { n: 9, anew: true, lufs: -21, make: other(FEET.Widow, 0.5, 3, 4, 0, 5, 2, 1, 4, 3, 5) } },
   foe_gleaner: { gleanerStep: { n: 5, from: 5, lufs: -29, make: other(FEET.Gleaner, 0.46, 4, 5, 3, 0, 1) } },
-  foe_penitent: { penitentStep: { n: 5, from: 5, lufs: -21, make: other(FEET.Penitent, 0.56, 3, 4, 0, 5, 1) } },
+  foe_penitent: { penitentStep: { n: 9, anew: true, lufs: -21, make: other(FEET.Penitent, 0.56, 3, 4, 0, 5, 1, 2, 4, 3, 5) } },
   foe_chorister: { patten: { n: 4, from: 7, lufs: -22, make: other(FEET.Patten, 0.34, 4, 3, 5, 0) } },
   foe_mourner: {
     mournerStep: { n: 4, from: 6, lufs: -23, make: other(FEET.Oar, 0.46, 4, 3, 5, 1) },

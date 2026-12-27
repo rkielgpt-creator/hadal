@@ -138,6 +138,17 @@ const App = {
     for (const f in r.foes || {}) for (const n of (Bestiary.defs[f] || {}).packs || []) if (!l.includes(n)) l.push(n);
     return l.filter(n => !Assets.absent(n));
   },
+  // The creatures of a region come down one after the other, in the background. Not those that never walk about in it (0 in its list): a keeper is
+  // unfolded when his room is put up, 58 metres off, for he may be as much as all the others. His files travel now, so that he will not be waited for
+  async people(id) {
+    const r = Regions.get(id),
+      of = f => (Bestiary.defs[f] || {}).packs || [],
+      all = this.need(id),
+      walk = Object.keys(r.foes || {}).filter(f => r.foes[f]).flatMap(of),
+      late = window.MANUAL ? [] : all.filter(n => !walk.includes(n) && !this.KEEP.includes(n) && !(r.packs || []).includes(n));
+    await Assets.stream(all.filter(n => !late.includes(n)));
+    for (const n of late) if (!Assets.packs[n] && G.region === id) await Files.ahead(n);
+  },
   async packs(names) {
     for (;;)
       try {
@@ -163,7 +174,7 @@ const App = {
       this.word('');
       Work.ms = quick;
     }
-    this.follow = Assets.stream(all);
+    this.follow = this.people(id);
   },
   async boot() {
     Stage.el = $('#stage');
@@ -184,12 +195,12 @@ const App = {
     // A later resolution change alone cannot add a missing shader.
     this.auto0 = window.FORCE_Q !== undefined ? FORCE_Q : this.detect();
     this.qmode = Opt.get('q');
-    this.q = this.qmode === 'auto' ? this.auto0 : this.qmode;
+    R.q = this.q = this.qmode === 'auto' ? this.auto0 : this.qmode; // what is fetched from here on goes by it
     UI.build();
     Input.init(cv);
     // the files travel while the picture is being made ready
     const first = [...this.KEEP, ...Regions.get(G.START).packs],
-      keys = first.map(Files.key),
+      keys = first.flatMap(n => Files.parts(n)),
       quick = Work.ms;
     let made = 0,
       top = 0,
@@ -245,7 +256,7 @@ const App = {
     this.prog(1);
     await this.tick();
     Work.ms = quick;
-    this.follow = Assets.stream(this.need(G.START)); // the creatures come down behind the title
+    this.follow = this.people(G.START); // the creatures come down behind the title
     if (window.MANUAL) {
       // tests step the game by hand, so nothing may still be on its way
       await Promise.all([this.follow, Assets.idle(), Snd.ready]);

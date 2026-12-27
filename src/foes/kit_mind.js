@@ -108,6 +108,7 @@ const Troupe = {
         (f.state === 'attack' ? 2 : 0) +
         (Watch.shown(f.pos) ? 0.25 : 0) -
         (this.last === f ? 0.5 : 0) -
+        (f.armful ? 9 : 0) - // it is after something to throw: somebody else, then
         m.fright * 0.5;
     }
     L.sort((a, b) => b._e - a._e);
@@ -116,7 +117,7 @@ const Troupe = {
         r = i < K ? 'press' : m.o.caller && i === L.length - 1 ? 'call' : m.breath < 35 || m.fright > 0.7 ? 'wait' : 'flank';
       if (r !== f.role) {
         f.role = r;
-        m.pd = min(m.pd, 0.15); // think again soon
+        if (!f.armful) m.pd = min(m.pd, 0.15); // think again soon
       }
     });
   },
@@ -257,6 +258,8 @@ class Mind {
     this.chance = 0; // how good a moment this is, as far as it can tell
     this.gone = 0;
     this.see = null;
+    this.dim = 0; // seconds since it could last see him, in the dark (src/game/dark.js)
+    this.hunt = null; // where it is looking for him, or for what it has heard
   }
   // ── before a fight: eyes, ears, and being told. Returns how sure it is
   sense(dt) {
@@ -269,6 +272,7 @@ class Mind {
       front = 1 - smooth(e.wide * 0.6, e.wide, a),
       loud = q.act === 'run' || q.act === 'roll' || q.act === 'swing' ? 1 : q.act === 'walk' ? 0.35 : 0.05;
     let r = front * sat(1.15 - d / e.range) * 1.5 + loud * sat(1 - d / (e.range * 0.62)) * 1.1 + (d < 1.8 ? 2.5 : 0);
+    if (Dark.vis < 1 || Dark.unseen()) r = Dark.sense(this, d, front, q.act);
     if (this.heard && (this.heard.t -= dt) < 0) {
       r += 40;
       this.at = this.heard.p;
@@ -285,6 +289,7 @@ class Mind {
       q = (this.see = Watch.at(this.o.react));
     this.d = f.dist();
     this.a = f.ang();
+    if (Dark.on && Dark.lost(this, dt)) return void Dark.lose(f);
     this.breath = min(100, this.breath + (13 + 5 * f.sway.deep) * dt);
     this.fright = max(0, this.fright - dt * (0.12 + 0.2 * this.te.bold));
     this.cool -= dt;

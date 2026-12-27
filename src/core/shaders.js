@@ -237,7 +237,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform vec4 uWay[2];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -267,7 +267,7 @@ void clothPaint(inout vec3 alb,inout float rough,inout float metal,inout float e
  alb=mix(ox,vec3(.23,.205,.165),clamp(b*b*.62+tl*.42*(.25+n2),0.,.8));alb*=mix(1.,.62,smoothstep(.16,.0,hem));
  alb=mix(alb,vec3(.150,.060,.042)*(.35+1.1*th),worn*.8);alb*=mix(.6,1.,smoothstep(0.,.03,edge));
  float bd=abs(edge-.055);float line=smoothstep(.0055,.0025,bd)+smoothstep(.004,.0015,abs(edge-.075));float tk=step(abs(fract(q.y*14.)-.5),.10)*step(edge,.072)*step(.055,edge);float big=step(abs(fract(q.y*2.8)-.5),.03)*step(edge,.115)*step(.055,edge);
- float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao=mix(.55,1.,smoothstep(0.,.35,u.y));}
+ float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao*=mix(.55,1.,smoothstep(0.,.35,u.y));}
 #endif
 // dx, dy: the slopes of p, taken by the caller where every pixel passes
 vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);dx+=dx*uMip.y;dy+=dy*uMip.y;
@@ -284,12 +284,19 @@ void main(){
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
  if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
  #endif
+ #ifdef CLOTH
+ // shade lies in its folds, whichever side of it is seen, and what stands out is worn
+ float deep=gl_FrontFacing?vK.r:-vK.r;ao=1.-.72*smoothstep(-.1,.9,deep);
+ #endif
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
  vec4 a1=texture(uArt,vU),a2=texture(uArt2,vU);if(a1.a<.5)discard;alb=a1.rgb*a1.rgb*uTint;rough=max(a2.r,.06);metal=a2.g;em=a2.b;sss=.18;
  {vec2 e=1.2/vec2(textureSize(uArt2,0));nm=n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
  #elif defined(CLOTH)
  clothPaint(alb,rough,metal,em,sss,ao);
+ #endif
+ #ifdef CLOTH
+ alb*=1.2-.75*smoothstep(-.7,.9,deep);
  #endif
  #ifdef SKIN
  if(uFx.w>0.){ // living light: two rows of photophores with a pulse that runs down the limb
@@ -344,6 +351,14 @@ void main(){
  #endif
  // dissolve: matter turns to rising water
  #ifdef CUT
+ if(uDis.w>0.&&fract(ign(gl_FragCoord.xy)+uDis.y)<uDis.w)discard; // somebody in the eye's way (R.gone)
+ #if defined(BORN)&&!defined(TERRAIN)
+ // Scenery that is in the eye's way opens round him, and round the foe he watches. uWay: where they are, and half as wide as it opens there. It opens as far
+ // down, but farther up: what lies at their feet stays. What is right before the lens fades altogether
+ if(uWay[0].w>0.){vec3 q=-V*dist;float k=1.-smoothstep(.45,1.3,dist);
+  for(int i=0;i<2;i++)if(uWay[i].w>0.){vec3 a=uWay[i].xyz-uEye;float l=length(a),z=dot(q,a)/l;vec3 e=q-a*(z/l);if(e.y>0.)e.y*=.6;k=max(k,(1.-smoothstep(.4,1.,length(e)*l/(uWay[i].w*max(z,.01))))*(1.-smoothstep(l-1.2,l-.6,z)));}
+  if(fract(ign(gl_FragCoord.xy)+uFrm)<k*.94)discard;}
+ #endif
  if(uDis.x>0.){float q=texture(uCau,vB.xy*.35+vB.z*.21).b*.55+texture(uCau,vB.zy*.9).a*.25+.2*fract(vP.y*.5);
  #ifdef WND
  q-=geat()*.38*smoothstep(0.,.25,uDis.x);
@@ -528,7 +543,7 @@ uniform vec4 uCl;out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;fla
 #endif
 void main(){
 #ifndef DEPTH
-vec3 n=normalize(c_n),t=normalize(c_t-n*dot(c_t,n));vP=c_p;vR=mat3(t,cross(n,t),n);vN=vec3(0,0,1);vU=c_u;vB=vec3(c_u*uCl.xy*5.,0.);vC=vec4(.4,.1,.1,.9);vK=vec4(1,0,0,.2);vL=vec3(uLay,5.,0.);vF=vec4(0.,1.,.0,0.);vG=vec3(1.);
+float deep=length(c_n);vec3 n=c_n/deep,t=normalize(c_t-n*dot(c_t,n));vP=c_p;vR=mat3(t,cross(n,t),n);vN=vec3(0,0,1);vU=c_u;vB=vec3(c_u*uCl.xy*5.,0.);vC=vec4(.4,.1,.1,.9);vK=vec4(deep-2.,0,0,.2);vL=vec3(uLay,5.,0.);vF=vec4(0.,1.,.0,0.);vG=vec3(1.);
 #endif
 gl_Position=uVP*vec4(c_p,1.);}`;
 // what floats in the air (src/core/air.js): places worked out here from nothing but a number, wrapped round the camera
@@ -704,13 +719,14 @@ void main(){vec2 e=1./vec2(textureSize(uV,0));float b=at(uv);vec4 s=texture(uV,u
   if(n<p*.9)v=share(v,m.g,max(m.r,.0083)/p),k=max(k,.3);
   k*=1.-float(i)*.035;s+=v*k;w+=k;}o=s/w;}`;
 // ─── depth-aware upsample + composite
-const FS_COMP = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform sampler2D uI;uniform vec2 uNF;uniform vec3 uRise;uniform vec2 uTan;
+const FS_COMP = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform sampler2D uI;uniform vec2 uNF;uniform vec3 uRise;uniform vec2 uTan;uniform float uVeil;
 void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float d=texture(uZ,uv).r,near=max((uNF.y-d*(uNF.y-uNF.x))/(uNF.x*uNF.y),.0083);
  vec4 s=vec4(0);float w=0.;vec2 m=vec2(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;vec2 g=texture(uI,c).rg;float n=max(g.r,.0083);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(n-near)/min(n,near)*6.);s+=texture(uV,c)*k;m+=vec2(n,g.g)*k;w+=k;}s/=w;m/=w;vec4 c=texture(uC,uv);
  // the small picture of the shafts holds all the water in front of whatever is broad enough for it. A rope that hangs nearer gets the share up to its own distance
  s=share(s,m.g,m.r/near);
  // overhead the sea is seen through clear water
- if(d>=.99999){vec2 n=uv*2.-1.;float y=dot(uRise,vec3(n,1.))/length(vec3(n*uTan,1.));s.a=mix(1.,s.a,smoothstep(.10,-.02,y));s.rgb*=mix(.75,1.,smoothstep(.25,0.,y));}
+ if(d>=.99999){vec2 n=uv*2.-1.;float y=dot(uRise,vec3(n,1.))/length(vec3(n*uTan,1.));s.a=mix(1.,s.a,smoothstep(.10,-.02,y));s.rgb*=mix(.75,1.,smoothstep(.25,0.,y));
+  if(d<1.)s.rgb*=mix(1.,mix(uVeil,1.,smoothstep(.11,-.015,y)),1.-min((1.-c.a)*80.,1.));} // the skyline: it stands before much of the light in that water, and rises out of the rest
  #ifdef AO
  #define lz(z) (uNF.x*uNF.y/(uNF.y-(z)*(uNF.y-uNF.x)))
  float z=lz(d);

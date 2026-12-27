@@ -30,18 +30,38 @@ class Ware {
     this.push = [0, 0];
     this.go = [0, 0, 0]; // how fast it is going
     this.yaw = 0;
-    this.near = vsub(at, l.x); // where the anchor is in it, seen from its middle, as it stood
-    this.grip = vlen(this.near) + WARE.deep; // and how much of the chain's end that takes up
-    this.out = FLAIL.out - 0.3 + min(1.2, vlen(this.near));
     // what of it a body can meet: its lines, from its middle
     this.lines = T.caps.filter(c => c[3] === of).map(([a, b, r]) => [vsub(a, l.x), vsub(b, l.x), r]);
-    // it hangs on the chain by that place, the rest of it away from the hand
-    this.hang = { a: vlen(this.near) > 0.06 ? vnorm(vmul(this.near, -1)) : [0, 1, 0], yaw: null, k: 0, twist: 0, turn: rnd(-2.4, 2.4) };
-    this.spin = null;
+    this.bitten(at);
+    this.by = null; // whoever threw it last
     // the fire it carries goes with it
     this.fires = T.flames.filter(f => !f.out && T.wreck.lot[f.part] === T.wreck.lots.indexOf(l)).map(f => ({ p: f.p, home: f.p.slice(), off: vsub(f.p, l.x) }));
     for (const q of T.lamps) if (this.fires.length) this.fires.push({ p: q.p, home: q.p.slice(), off: vsub(q.p, l.x) });
     this.was = this.caps();
+  }
+  // the anchor is in it there
+  bitten(at) {
+    const { l } = this;
+    this.near = qrot(qconj(l.q), vsub(at, l.x)); // seen from its middle, as it stood
+    this.grip = vlen(this.near) + WARE.deep; // and how much of the chain's end that takes up
+    this.out = FLAIL.out - 0.3 + min(1.2, vlen(this.near));
+    // it hangs on the chain by that place, the rest of it away from the hand. q: how it was turned when it was bitten
+    this.hang = { a: vlen(this.near) > 0.06 ? vnorm(vmul(this.near, -1)) : [0, 1, 0], q: l.q.slice(), yaw: null, k: 0, twist: 0, turn: rnd(-2.4, 2.4) };
+    this.spin = null;
+  }
+  // out of the air, on its way to him. d: the way the anchor went
+  snatched(at, d) {
+    this.up = max(0.1, this.l.x[1] - World.height(this.l.x[0], this.l.x[2]));
+    this.bitten(at);
+    this.set('taken');
+    this.by = G.player;
+    this.drift = vmad(vmul(this.go, 0.25), d, 4.5);
+  }
+  // the anchor has stopped it, and pushes it back a little
+  gives(dt) {
+    if (!this.on || !(dt > 0)) return;
+    this.drift = vmul(this.drift, exp(-9 * dt));
+    this.put(vmad(this.l.x, this.drift, dt), this.l.q, dt);
   }
   // ───── what the chain and the camera ask of it
   core() {
@@ -73,7 +93,7 @@ class Ware {
     h.k = max(h.k, k);
     h.twist += h.turn * dt;
     const o = dirY(h.yaw);
-    return qmul(qaxis(0, 1, 0, yaw - h.yaw), qmul(qaxis(o[0], o[1], o[2], h.twist * h.k), qslerp(Q(), qfromTo(h.a, o), h.k)));
+    return qmul(qaxis(0, 1, 0, yaw - h.yaw), qmul(qaxis(o[0], o[1], o[2], h.twist * h.k), qslerp(h.q, qmul(qfromTo(qrot(h.q, h.a), o), h.q), h.k)));
   }
   put(x, q, dt) {
     const X = this.l.x.slice();
@@ -166,7 +186,7 @@ class Ware {
     this.near = vsub(near, X);
     this.lines = L.map(([b, c, r]) => [vsub(b, X), vsub(c, X), r]);
     this.fires.forEach((f, i) => (f.off = vsub(F[i], X)));
-    Object.assign(this.hang, { a, yaw: atan2(a[0], a[2]), twist: 0 });
+    Object.assign(this.hang, { a, q: Q(), yaw: atan2(a[0], a[2]), twist: 0 });
   }
   hurt(d, poise, h = {}) {
     this.worn({ p: h.p || this.core(), dir: h.dir || [0, 1, 0] });
@@ -180,7 +200,7 @@ class Ware {
       dir = vnorm(h.dir || this.go),
       s = min(vlen(this.go), 18),
       p = h.p || this.core(),
-      by = G.player,
+      by = this.by || G.player,
       shards = o.shards === undefined ? 2 : o.shards,
       ok = this.on;
     this.gone = true;
@@ -198,7 +218,7 @@ class Ware {
     Debris.throwChips(p, vnorm(vadd(vmul(dir, h.n ? -0.4 : 0.5), [0, 0.8, 0])), d.matter || 'wood', 16, d.chips, vmul(dir, h.n ? -2 : 5));
     FX.dust(p, 7, 0.6, d.chips && vmul(d.chips, 0.6));
     if (at[1] < -0.03 && x[1] < 0.5) FX.splash([x[0], 0, x[2]], 0.9, 20);
-    G.shake(clamp(0.5 - dist2(x, by.pos) * 0.03, 0.12, 0.4));
+    G.shake(clamp(0.5 - dist2(x, G.player.pos) * 0.03, 0.12, 0.4));
     T.give({ p, d: dir, by, hard: 3, wide: 0.6, at, on: h.on || null, ware: this }, of);
     this.quench();
     T.settle();

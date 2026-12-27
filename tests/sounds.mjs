@@ -53,7 +53,7 @@ for (const f of walk(path.join(root, 'src')))
           // only the first argument, with both sides of a choice
           const first = (m[1] || m[2]).split(',')[0];
           for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g))
-            if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+`).test(first)) {
+            if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+|\\+\\s*'${q[1]}'`).test(first)) {
               ask(q[1], where);
               if (/play/.test(m[0]) && loops.has(q[1])) bad.push(`${where} plays ${q[1]}, which has no end: it breaks off after a while. Use Snd.run or Snd.at`);
             }
@@ -65,10 +65,13 @@ for (const f of walk(path.join(root, 'src')))
     });
 for (const p in T.PLACES) for (const e of T.PLACES[p].events || []) ask(e.n, 'PLACES.' + p);
 for (const [n] of T.SHORE.sounds) ask(n, 'SHORE');
+for (const [, k, n] of fs.readFileSync(path.join(root, 'src/audio/people.js'), 'utf8').matchAll(/(\/, |: )'(\w+)'/g)) ask(n, 'people.js');
+for (const n of ['wickDoes', 'corrowDoes']) ask(n, 'Snd.does');
+for (const m of /TICKS: \{(.*)\}/.exec(fs.readFileSync(path.join(root, 'src/ui/ui.js'), 'utf8'))[1].matchAll(/\['(\w+)'/g)) ask(m[1], 'UI.TICKS');
 for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
 for (const n in T.SMALL) ask(n, 'SMALL');
 for (const k in T.HAPPENS) for (const e of T.HAPPENS[k]) ask(e[0], 'HAPPENS.' + k);
-for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
+for (const m of Object.values(T.TREAD)) for (const k of ['step', 'scuff']) ask(k + m, 'TREAD');
 // blows, and what stands in rooms
 for (const [m, [a, b]] of Object.entries(MET)) ask(a, 'MET.' + m), ask(b, 'MET.' + m);
 for (const T2 of [FALLS, ARMED]) for (const k in T2) ask(T2[k], 'strikes.js: ' + k);
@@ -92,7 +95,7 @@ for (const m in SOLID) {
   if (m !== 'silt') ask('sets' + (m === 'leather' ? 'Weed' : m[0].toUpperCase() + m.slice(1)), 'rising.js: ' + m);
 }
 for (const id of ['shoal', 'parish', 'kelp', 'vents']) for (const n of ['Ring', 'Note']) if (!(kept.get(id + n) || new Set()).has(T.PLACES[id].pack)) bad.push(`new ground in ${id} has no ${id + n}`);
-want.delete('step'); // chosen by what the ground is
+for (const k of ['step', 'scuff']) want.delete(k); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
 // how rooms answer, and what hangs in the air of each kind of room that a place has
 for (const k in T.HALLS) if (!ix.cells[T.HALLS[k][0]]) bad.push(`HALLS.${k} answers with ${T.HALLS[k][0]}, which does not exist`);

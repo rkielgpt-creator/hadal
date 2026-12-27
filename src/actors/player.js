@@ -20,7 +20,7 @@ class Player {
     this.body.groundAt = (x, z) => World.height(x, z);
     this.mo = new HeroMotion(this.body);
     this.mo.steps.on = (k, v) => this.step(k, v);
-    this.mo.onBreath = e => Snd.play('breathTired', { p: this.rig.P[5], v: 0.12 + 0.5 * (e - 0.5), r: rnd(0.94, 1.06) });
+    this.mo.onBreath = (e, hurt) => Snd.breath(this.rig.P[5], e, hurt, e > 0.5 ? rnd(0.94, 1.06) : 1);
     this.r = 0.36;
     this.trail = new Trail({ life: 0.2, c: [0.75, 1.35, 1.4], c2: [0.06, 0.3, 0.36] });
     this.wake = null; // how strongly the blade leaves one in this frame
@@ -48,6 +48,7 @@ class Player {
     this.st = 100;
     this.flask = this.maxFlask;
     this.stT = 0;
+    this.faltered = -9;
     this.state = 'move';
     this.clip = null;
     this.ct = 0;
@@ -56,6 +57,7 @@ class Player {
     this.buf = null;
     this.lock = null;
     this.dead = false;
+    this.mired = null; // { by, k }: something round his legs. He walks at 1 - k of his pace and cannot run. Whoever put it there takes it off again
     this.inv = 0;
     this.heat = 0;
     this.charge = 0;
@@ -213,11 +215,17 @@ class Player {
   tryBuffered(I) {
     const b = this.buf;
     if (!b) return;
-    if (G.time - b.t > (HWAIT[b.a] || 0.4)) {
+    const left = (HWAIT[b.a] || 0.4) - (G.time - b.t);
+    if (left < 0) {
       this.buf = null;
       return;
     }
-    if (!this.can(b.a) || (this.st <= 0 && b.a !== 'heal')) return;
+    if (!this.can(b.a)) return;
+    if (this.st <= 0 && b.a !== 'heal') {
+      // will he have the strength for it before the wish is over?
+      if (max(0, this.stT) - this.st / (46 * this.mods.regen) > left) this.falters();
+      return;
+    }
     const a = b.a;
     if (this.cast.on) {
       this.cast.press(a, I);
@@ -257,6 +265,7 @@ class Player {
       this.start('flare', 22);
       this.last = null;
       Growth.fire('flare');
+      Dark.pressed(this, I);
     } else if (a === 'cast') {
       this.cast.begin(I);
     } else if (a === 'heal') {
@@ -267,6 +276,15 @@ class Player {
         Snd.play('deny', { v: 0.5 });
       }
     }
+  }
+  // he means to, and has nothing left to do it with: the anchor comes up a hand's breadth and sinks back
+  falters() {
+    this.buf = null;
+    if (abs(G.time - this.faltered) < 1.1) return;
+    this.faltered = G.time;
+    this.mo.shove(1.8, 0);
+    UI.deny();
+    Snd.play('strain', { p: this.pos });
   }
   begin(n, I) {
     const c = HC[n],
@@ -397,26 +415,7 @@ class Player {
     if (this.clip) this.runClip(this.clip, dt, I);
     this.settleGround(dt);
     this.present(dt, I);
-    this.frameFight(dt);
     Growth.fire('frame', { dt });
-  }
-  // the camera helps a little when the player is not steering it, and never takes over: it lets the foe he is fighting drift no
-  // further than the edge of the picture, and looks along the chain while the anchor is out
-  frameFight(dt) {
-    const c = G.cam;
-    if (!c || G.cut || G.cine || this.dead || (this.lock && !this.lock.dead) || !((c.idle || 0) > 0.35)) return;
-    const f = this.aimF && !this.aimF.dead && !this.aimF.gone ? this.aimF : null,
-      out = this.cast.on && this.cast.phase !== 'wind' && this.cast.phase !== 'ring' && this.cast.phase !== 'swing';
-    let at = null,
-      slack = 0.5;
-    if (out && this.cast.o) {
-      at = this.cast.o;
-      slack = 0.22;
-    } else if (f && this.wary > 0 && dist2(f.pos, this.pos) < 7) at = f.pos;
-    if (!at) return;
-    const a = wrapA(yawOf(this.pos, at) - c.yaw),
-      over = abs(a) - slack;
-    if (over > 0) c.yaw += sign(a) * over * (1 - exp(-(Input.touch ? 2.6 : 1.7) * dt));
   }
   travel(dt, I) {
     const st = this.state,
@@ -427,7 +426,7 @@ class Player {
       weak = 1 - 0.2 * smooth(0.32, 0.16, hp) * (1 - smooth(4, 5, this.sp));
     let want = 0,
       face = this.yaw;
-    const sprint = free && I.run && I.mag > 0.5 && this.st > 0;
+    const sprint = free && I.run && I.mag > 0.5 && this.st > 0 && !this.mired;
     this.dash = sprint;
     if ((free || slow) && I.mag > 0.12) {
       want = slow
@@ -439,7 +438,8 @@ class Player {
             : I.mag < 0.55
               ? lerp(1.15, 1.85, (I.mag - 0.12) / 0.43)
               : lerp(3.7, 4.4, smooth(0.55, 0.92, I.mag));
-      want *= weak * this.mods.speed;
+      if (Dark.on && !sprint) want = min(want, DARK.creep);
+      want *= weak * this.mods.speed * (this.mired ? 1 - this.mired.k : 1);
       this.dir = I.yaw;
     }
     if (sprint) {
@@ -596,12 +596,16 @@ class Player {
     m.upper = c && c.walk ? smooth(0, 0.22, this.ct) * smooth(0, 0.3, c.dur - this.ct) : 0;
     m.into = c && c.ripo ? this.into(c) : null;
     m.stoop = c && c.hit && this.aimB && this.aimB.low ? (c.heavy ? 0.35 : 1) * this.aimB.low * smooth(0.02, c.win[0][0] - 0.04, this.ct) * (1 - smooth(c.win[0][1] + 0.04, c.win[0][1] + 0.3, this.ct)) : 0;
-    m.busy = !!(G.cut || this.cast.on);
+    m.busy = !!(G.cut || this.cast.on || Dark.on);
+    m.dark = Dark.on && !(c && !c.walk) ? 1 : 0;
+    m.low = m.dark && Dark.still >= 1 ? 1 : 0;
+    this.body.cover = damp(this.body.cover, Dark.on && !this.catching ? 1 : 0, Dark.on && !this.catching ? 8 : 16, dt);
+    this.body.low = this.mo.low;
     m.hear = typeof Voice !== 'undefined' && Voice.left ? Voice.left() > 0.4 : false;
     m.above = !!G.lev;
     m.look = c && !c.walk ? (c.eyes ? this.look : null) : this.look;
     m.lookW = lk ? 0.85 : 0.6;
-    this.lampK = damp(this.lampK, this.dead ? 0.0 : 1, this.dead ? 0.9 : 5, dt);
+    this.lampK = damp(this.lampK, this.dead ? 0 : Dark.on ? DARK.left : 1, this.dead ? 0.9 : 5, dt);
     this.body.lampOn = this.lampK * lerp(0.72, 1, smooth(0.05, 0.4, hp)) * this.mods.lamp + this.flareK;
     this.body.fear = this.dead ? 0 : max(smooth(0.5, 0.15, hp), this.hurtT > 0 ? 1 : 0, m.fight ? 0.35 : 0);
     this.flareK = damp(this.flareK, 0, 7, dt);
@@ -718,7 +722,7 @@ class Player {
     if (c.loop) t %= c.dur;
     this.ct = t;
     this.turnAndStep(c, st, t, dt);
-    this.events(c, st, t, dt);
+    this.events(c, st, t, dt, I);
     if (this.clip !== c) return;
     if (t >= c.dur && c.then) {
       this.start(c.then, 8);
@@ -794,7 +798,7 @@ class Player {
       f();
     }
   }
-  events(c, st, t, dt) {
+  events(c, st, t, dt, I) {
     for (const [at, f] of c.ev || []) this.once('e' + at, at, () => f(this, c));
     if (this.clip !== c) return;
     // it is loudest when the blade is fastest, so it sets out before that
@@ -842,8 +846,9 @@ class Player {
         );
       });
     if (c.hold && t > c.win[0][1] + 0.1) this.charge = damp(this.charge, 0, 5, dt);
-    if (st === 'flare') this.flareEvents(t);
+    if (st === 'flare') this.flareEvents(t, I);
     if (st === 'drink') this.drinkEvents(c, t, dt);
+    if (st === 'catch') Wild.holds(this, c, t);
     if (c.ripo) this.ripoEvents(c, t);
     if (st === 'kindle')
       this.once('k', c.fire, () => {
@@ -871,11 +876,12 @@ class Player {
     this.mo.drop(1.2 * k);
     Snd.play('slam', { p, v: 0.8 + 0.2 * k });
   }
-  flareEvents(t) {
+  flareEvents(t, I) {
     this.once('f0', 0.015, () => Snd.play('flareUp', { p: this.pos }));
+    if (Dark.waits(this, t, I)) return; // held: he may be about to cover it
     this.once('f', 0.1, () => {
       const f = this.body.flame,
-        k = this.mods.flare;
+        k = this.mods.flare * Dark.dazzle(this);
       this.flareK = 5.5;
       FX.flash(f, 1.7 * k, [2.6, 1.35, 0.5], 0.26);
       FX.dome(f, 2.1 * k, [1.5, 0.7, 0.2], 0.34);
@@ -943,6 +949,7 @@ class Player {
       H = c.heavy ? BREAK.heavy : BREAK.blade;
     if (this.lastB) Snd.passes(c, wi, this.ct - c.win[wi][0], vdist(b, lb));
     Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06 + (this.aimB ? this.aimB.under : 0), { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
+    if (Flail.list.length) Hurled.met(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, c.heavy ? 'back' : 'cut', 0.45);
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);
@@ -993,14 +1000,23 @@ class Player {
   step(f, k = 0.5) {
     const F = this.mo.steps.f[f],
       p = [F.x, F.gy, F.z],
-      v = clamp(0.2 + k * 0.42, 0.2, 0.62);
+      v = clamp(0.2 + k * 0.42, 0.2, 0.62) * (Dark.on && this.sp < 3 ? 0.45 : 1),
+      soft = k < 0.36; // not a step: he only finds a better place for it
+    Stir.mark(F.x, F.z, 0.24, 0.55 + 0.6 * k, { kind: 'sole', yaw: F.yaw, life: 4.5 });
+    Stir.water([F.x, F.gy + 0.05, F.z], [0, 0.25, 0], 0.16, 0.3 + 0.5 * k, { out: 0.5 });
     if (F.gy < -0.01) {
       FX.splash([p[0], 0, p[2]], 0.16 + k * 0.2, 2 + ((k * 6) | 0));
-      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12) });
+      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12), soft });
     } else {
       if (k > 0.8) FX.dust(p, 2, 0.22);
-      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12) });
+      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12), soft });
     }
+  }
+  // is his lantern up, and in time, for what comes from there?
+  raised(from) {
+    const c = this.clip,
+      t = this.ct;
+    return this.state === 'flare' && t >= c.parry[0] && t <= c.parry[1] + this.mods.parry && abs(wrapA(yawOf(this.pos, from) - this.yaw)) < 1.6;
   }
   // h: {dmg, kind:'light'|'heavy'|'slam', foe, parry, from, unblock}
   takeHit(h) {
@@ -1018,14 +1034,7 @@ class Player {
       }
       return 'dodge';
     }
-    if (
-      this.state === 'flare' &&
-      h.parry &&
-      h.foe &&
-      t >= c.parry[0] &&
-      t <= c.parry[1] + M.parry &&
-      abs(wrapA(yawOf(this.pos, h.foe.pos) - this.yaw)) < 1.6
-    ) {
+    if (h.parry && h.foe && this.raised(h.foe.pos)) {
       this.parry(h.foe);
       return 'parry';
     }

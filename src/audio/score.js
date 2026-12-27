@@ -185,7 +185,8 @@ const THEME = {
 // three ways to end, the end of the prologue, and what plays over the names if you made the last thing real: the beginning, again
 const ENDINGS = { light: 'end_light', dark: 'end_dark', go: 'end_go', shoal: 'shoal_end', again: 'shoal_title' };
 // air: what most of the place is like (HALLS); events: things that happen far off, seldom, `every` so many seconds, `d` metres away and `y` above
-// his feet. Some go by at `go` metres a second, nearest to him halfway; some are answered from the other side, `back` seconds later
+// his feet. Some go by at `go` metres a second, nearest to him halfway; some are answered from the other side, `back` seconds later. `at` and `round`: it stands on the
+// horizon (horizon.js), in degrees to the right of the landmark, and with `end` it is the landmark. `first`: so many seconds after he has come here
 const PLACES = {
   shoal: {
     air: 'open',
@@ -193,7 +194,7 @@ const PLACES = {
     pack: 'amb_shoal',
     mat: 'stone',
     events: [
-      { n: 'shoalBell', every: [26, 70], d: [24, 40], y: 3 },
+      { n: 'shoalBell', at: [56, 84, 127, 241, 282, 320], every: [26, 70], v: 0.75 },
       { n: 'shoalBuoy', every: [40, 110], d: [14, 26], y: 18 },
       { n: 'shoalGroan', every: [35, 90], d: [16, 30], y: 16 },
       { n: 'shoalSlap', every: [14, 40], d: [10, 20], y: 20 },
@@ -206,6 +207,11 @@ const PLACES = {
       { n: 'shoalHull', every: [70, 190], d: [3, 12], y: 15, go: 3.4, reach: 13 },
       { n: 'shoalHerd', every: [80, 210], d: [2, 9], y: 11, go: 4.6, reach: 11 },
       { n: 'shoalCurtain', every: [45, 130], d: [4, 10], y: 1, go: 3.4, reach: 8 },
+      { n: 'shoalStair', at: 0, every: [50, 130], first: 9, end: true },
+      { n: 'shoalBones', at: 273, every: [60, 160] },
+      { n: 'shoalSurf', at: [170, 185, 200], every: [35, 100] },
+      { n: 'farRigging', at: [77, 247, 339], every: [45, 140] },
+      { n: 'farBell', round: [56, 84, 127, 241, 282, 320], every: [70, 200] },
     ],
   },
   parish: {
@@ -219,7 +225,7 @@ const PLACES = {
       { n: 'parishNext', every: [55, 140], d: [16, 26], y: 2 },
       { n: 'parishKnock', every: [30, 90], d: [12, 24], y: 8 },
       { n: 'parishFloats', every: [20, 60], d: [6, 14], y: 6 },
-      { n: 'parishBell', every: [60, 160], d: [26, 40], y: 12 },
+      { n: 'parishBell', at: 2, every: [60, 160], end: true },
       { n: 'parishDoor', every: [80, 200], d: [12, 22], y: 1 },
       { n: 'parishPart', every: [240, 600], d: [26, 44], y: 14 },
       { n: 'seaBubbles', every: [16, 46], d: [5, 14], y: 0.5, r: [0.7, 1] },
@@ -231,6 +237,11 @@ const PLACES = {
       { n: 'parishLitany', every: [180, 460], d: [14, 22], y: 1, go: 1.7, reach: 16 },
       { n: 'parishShutter', every: [50, 140], d: [9, 19], y: 5 },
       { n: 'parishCart', every: [130, 340], d: [9, 17], y: 1, go: 2.4, reach: 13 },
+      { n: 'parishPeal', at: 2, every: [60, 150], first: 10, end: true },
+      { n: 'parishHymn', at: 2, every: [80, 220], end: true },
+      { n: 'parishFleet', at: [118, 141, 162, 187, 214, -56], every: [40, 120] },
+      { n: 'farRigging', at: [118, 141, 162, 187, 214, -56], every: [50, 150] },
+      { n: 'farBell', round: [-32, 97, 203, 262, 292], every: [80, 220] },
     ],
   },
   kelp: {
@@ -242,7 +253,7 @@ const PLACES = {
       { n: 'kelpCreak', every: [10, 30], d: [8, 22], y: 9 },
       { n: 'kelpClick', every: [12, 36], d: [6, 16], y: 10 },
       { n: 'kelpSigh', every: [26, 80], d: [5, 9], y: 2 },
-      { n: 'kelpLamp', every: [70, 180], d: [26, 40], y: 7 },
+      { n: 'kelpLamp', at: [-13.4, 14], every: [70, 180], end: true },
       { n: 'kelpWhisper', every: [22, 64], d: [4, 9], y: 1.7, r: [0.85, 1.15] },
       { n: 'kelpBladder', every: [10, 30], d: [5, 14], y: 5, r: [0.7, 1.3] },
       { n: 'seaBubbles', every: [12, 36], d: [4, 12], y: 0.5, r: [0.85, 1.25] },
@@ -254,6 +265,9 @@ const PLACES = {
       { n: 'kelpDrop', every: [40, 120], d: [7, 18], y: 1 },
       { n: 'kelpPair', every: [50, 140], d: [15, 28], y: 9, back: [2.4, 5], r: [0.94, 1.06] },
       { n: 'kelpWave', every: [55, 150], d: [2, 8], y: 7, go: 5, reach: 13 },
+      { n: 'kelpHorn', at: [-13.4, 14], every: [60, 160], first: 11, end: true },
+      { n: 'farRigging', at: 22.5, every: [80, 220] },
+      { n: 'farBell', round: [-24, 28.5, 92, 171, 262], every: [80, 220] },
     ],
   },
   vents: {
@@ -262,7 +276,7 @@ const PLACES = {
     pack: 'amb_vents',
     mat: 'slag',
     events: [
-      { n: 'ventsHammer', every: [18, 60], d: [22, 40], y: 2 },
+      { n: 'ventsHammer', at: [-13.5, 14, 27.5], every: [18, 60], end: true },
       { n: 'ventsBurst', every: [10, 34], d: [8, 20], y: 1 },
       { n: 'ventsHum', every: [40, 110], d: [14, 26], y: 8 },
       { n: 'ventsSlag', every: [8, 26], d: [5, 12], y: 0 },
@@ -271,6 +285,10 @@ const PLACES = {
       { n: 'ventsCart', every: [70, 200], d: [8, 17], y: 4, go: 3.2, reach: 13 },
       { n: 'ventsTremor', every: [110, 280], d: [2, 8], y: 0 },
       { n: 'ventsGreat', every: [90, 250], d: [24, 40], y: 2 },
+      { n: 'ventsWhistle', at: [-9.4, 10.6, 24.5], every: [80, 210], first: 12, end: true },
+      { n: 'ventsRam', at: [-19.5, 8.8, 20.5], every: [35, 100], end: true },
+      { n: 'ventsTip', at: 136, every: [50, 150] },
+      { n: 'farBell', round: [52, 84, 168, 258, 286, 330], every: [90, 240] },
     ],
   },
   ossuary: {
@@ -481,7 +499,7 @@ const CARRY = [
   [/^(hound|chorister|fencer)Fall$|^(penitentKnees|gleanerSlip|houndBite)$/, 8],
   // what a foot, a hand or a drop does, and the leaves it goes through
   [/^(thru|tread|shy|wake)[A-Z]/, 4.5],
-  [/^(step|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel|Sniff)$/, 4.5],
+  [/^(step|scuff|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife|sparkle|cover|uncover)|(Step|Tap|Mend|Lantern|Candle|Kneel|Sniff)$/, 4.5],
   // what a body does as it moves
   [/^(lay|swing|plop|gush|gust|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|clink|rip|tear|cut|slapFish|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$|^hound(Line|Seat|Snap|Drop|Shake|Coil|Land)$/, 7],
   // cries, and what is let go of for good
@@ -497,19 +515,23 @@ const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|S
 // what falls in showers, and how many of it a second are heard
 const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
-const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat|sets)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
+const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|jelly|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat|sets)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
 const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'rest2', 'drown', 'death', 'death2', 'tamsinSet']);
-// …and on a phone what one region or another is made of (SOLID in strikes.js)
-const ASIDE = /^(strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(Slag|Iron|Reef|Moss))[A-Z]?/;
+// …and on a phone everything that may come a hundredth of a second late: what one region or another is made of (SOLID in strikes.js), what breaks, drips, burns
+// and is carried, his breath. What answers a thumb is always ready: swings, blows, steps, shouts, the menus
+const ASIDE = new RegExp(
+  '^(?:strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(?!Body|Heavy|Light)|crack(?!Bone|Shell)|break|crust|drops|load|scuff|breath(?!Held|Free)|lamp|sea|near|fish|gust|warm|cold)[A-Z]' +
+    '|^(?:groundBack|bodyBurns|kindle|drink|drinkBlow|burn|wind|emerge|snuff|layRain|sizzle|waterCrown|pickup|stance|draw|tie|untie|trade|rope|save|note|floorCrack|ringBronze|oilCatch)\\d*$',
+);
 // A phone's own speaker plays next to nothing below 400 Hz. These live down there: how strong the overtones are that a phone gives them (Snd.overtones).
 // `node tools/sound/small.mjs` says what is lost without, and how much would bring it back
 const SMALL = {};
 for (const [k, names] of [
   [5, 'layLow whaleHeart kit_hull_d kit_veil_d kit_skin_d kit_hands_d'],
   [3.5, 'stoneStop ebbStep heart penitentRoll inBlubber landBig crack bellBreak ebbFall flenserDie ventsHum shoalDiver unsoundedFall parishKnock'],
-  [2.5, 'deny bellThump bellSlam tamsinSet meltPour flenserStep kit_veil_t kit_skin_t kit_reed_d fall thudFlesh shoalShip kelpHulls parishNext ebbKnees ebbStand'],
-  [1.7, 'ebbSlam dentMetal crackStone shove landBody landLight mournerStilt kit_forge_d kit_hands_h kit_reed_t hermitIdle beaconHum shoalPass parishTimber parishShutter kelpNest gate_home gate_parish ebbWake ebbChains'],
-  [1.2, 'hermitNotice hermitWake choirHum widowIdle widowLure flenserHurt thudWood penitentStep inRope landHeavy strikeWood mournerStep castingKnock columnWarn ventsBells nearBell nearPew ossuaryMoan'],
+  [2.5, 'bellThump bellSlam tamsinSet meltPour flenserStep kit_veil_t kit_skin_t kit_reed_d fall thudFlesh shoalShip kelpHulls parishNext ebbKnees ebbStand ventsRam'],
+  [1.7, 'ebbSlam dentMetal crackStone landBody landLight mournerStilt kit_forge_d kit_hands_h kit_reed_t hermitIdle beaconHum shoalPass parishTimber parishShutter kelpNest gate_home gate_parish ebbWake ebbChains parishFleet ventsTip shoalSurf'],
+  [1.2, 'hermitNotice hermitWake choirHum widowIdle widowLure flenserHurt thudWood penitentStep heelTap hurtBig hitWood landHeavy strikeWood mournerStep castingKnock columnWarn ventsBells nearBell nearPew ossuaryMoan shoalStair parishHymn kelpHorn'],
 ])
   for (const n of names.split(' ')) SMALL[n] = k;

@@ -27,7 +27,7 @@ const Assets = {
     return k.p;
   },
   *unfold(k) {
-    let { meta, bin } = yield* Files.pack(k.name);
+    let { meta, bin, pics } = yield* Files.pack(k.name);
     // on this machine a pack may be in the middle of being baked: wait for the whole of it
     for (let i = 0; Files.dev && i < 5 && Object.values(meta).some(m => m && m.len && m.off + m.len > bin.length); i++) {
       yield Files.wait(2);
@@ -35,6 +35,7 @@ const Assets = {
     }
     for (const n in meta) {
       if (k.off) return;
+      if (n.endsWith('.half')) continue; // the picture before it, at half the size: Files.pack has chosen between them
       const m = meta[n];
       let v = m;
       if (m && m.v && m.len) {
@@ -42,7 +43,8 @@ const Assets = {
         if (k.off) return;
         v = new Mesh(d);
       } else if (m && m.jpg) {
-        v = yield* Picture.unpack(bin, m);
+        const [x, b] = yield pics[n];
+        v = yield* Picture.unpack(b, meta[x], R.q > 1 ? meta[x].size : m.size >> 1);
         if (k.off) return v && v.free();
       }
       if (n in this.all) console.warn(`"${n}" is in two packs; the one from ${k.name} wins`);

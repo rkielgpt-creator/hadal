@@ -79,6 +79,16 @@ const Handbook = Registry('handbook page');
         'If you strike while your lantern is raised, you push the foe away.',
       ],
     },
+    dark: {
+      name: 'Covering the lantern',
+      text: [
+        'Hold {flare} down, and you pull your cape over your lantern. Press it again to uncover it. The lantern also comes out when you strike, when you drink, and when a blow hits you.',
+        'With your lantern covered, foes see you much later. Foes that lie hidden and wait for you come out later too, and then they have to look for you. Walk slowly, because they still hear you if you run. An eye opens over a foe that’s beginning to notice you. Stand still, and it’s much harder for the foe to see you, so the eye closes again. If the eye turns red, the foe has seen you.',
+        'If you strike a foe before it has noticed you, it staggers at once, and you can finish it with one more strike. The biggest foes don’t stagger from that, but it takes away most of their balance.',
+        'You can also slip away from a fight. Cover your lantern, get away from the foe, and then stand still or walk slowly. After a moment, it loses you. It searches the place where it last saw you, and then it gives up. Keepers never lose you.',
+        'If you press {flare} in the dark while a foe is looking at you from close by, the sudden light blinds it for a moment. And if something breaks, every foe that hears it goes to look. You can use that to lead them away.',
+      ],
+    },
     stagger: {
       name: 'Staggered foes',
       text: [
@@ -125,6 +135,16 @@ const Handbook = Registry('handbook page');
       ],
       needs: () => !!G.did.hurled || G.did.smashed > 2,
     },
+    thrown: {
+      name: 'When foes throw things',
+      text: [
+        'Some foes pick up jars and baskets and throw them at you. Others go round behind a jar and kick it at you. If you strike a foe while it’s holding something over its head, the thing breaks on the foe instead.',
+        'When something is flying at you, roll out of its way, or press {atk} to strike it out of the air. You can also press {flare} just before it reaches you, and the light of your lantern breaks it. While you’re swinging the anchor round your head, nothing can get past it.',
+        'A heavy strike does more: it sends the thing back at whoever threw it.',
+        'You can even catch it. Throw your anchor at it with {cast}, then press {cast} again and hold it. Now you’re the one who’s swinging it.',
+      ],
+      needs: () => !!G.did.hurledAt,
+    },
     fire: {
       name: 'Oil, fire and water',
       text: [
@@ -139,7 +159,7 @@ const Handbook = Registry('handbook page');
       name: 'Locking on',
       text: () => [
         'Press {lock} to keep looking at one foe. Look quickly to one side to change to the next one. Press it again to stop.',
-        ...(Input.touch ? ['On a touch screen, this happens by itself when a fight starts. You can turn that off in Settings, under Controls.'] : []),
+        ...(Input.touch ? ['On a touch screen, this happens by itself when a fight starts. If you’re looking at a foe farther off and another one comes right up to you, you turn to the one beside you. You can turn all of this off in Settings, under Controls.'] : []),
       ],
     },
     keeper: {
@@ -159,6 +179,15 @@ const Handbook = Registry('handbook page');
         'You start with three drinks. The small flames under your bars show how many you have left. When you rest at a beacon, you get them all back.',
         'When a foe hurts you, part of the life you’ve lost stays pale on the bar for a moment. Strike back before it fades, and you win that part back. If you drink instead, it’s gone.',
       ],
+    },
+    covered: {
+      name: 'Oil and crabs on you',
+      text: [
+        'If a jar of lamp oil breaks on you, the oil stays on you for a while, and any fire sets it alight. That includes your own lantern, so don’t raise it, and stay away from flames.',
+        'Roll twice, and the oil is gone. If you’re already burning, a roll puts out about half of the fire. The sea puts it out at once, and washes the oil off as well.',
+        'Crabs and eels that fall on you hold on and bite. One roll shakes them all off.',
+      ],
+      needs: () => !!G.did.oiledHim || !!G.did.bitten,
     },
     drown: {
       name: 'Drowning',
@@ -248,6 +277,15 @@ const Handbook = Registry('handbook page');
         'If you stand still for a few seconds with your lantern lit, they come and circle round it. If you strike, or raise your lantern, you frighten them away.',
         'Fish keep well away from foes, even from one that’s lying still and waiting for you. If they’re swimming round a spot that looks empty, be ready for a fight.',
       ],
+    },
+    wild: {
+      name: 'Wild jellyfish',
+      text: [
+        'The light in your lantern comes from a small jellyfish. There are wild ones too, but they’re afraid of light. As long as your lantern is burning, they lie on the ground, closed up like glass bulbs.',
+        'Hold {flare} to cover your lantern, and stand still. After a few seconds they open, swim up and gather round you. A big one with a golden light inside it can be caught, and it gives you one more drink. The small blue ones are still too young.',
+        'If you run, roll or strike close to them, they take fright and flash, and foes come to look. They come back after a while, if it stays dark. The ones that you’ve caught come back when you rest at a beacon.',
+      ],
+      needs: () => !!G.did.wildMet,
     },
     log: {
       name: 'Wick’s lost pages',

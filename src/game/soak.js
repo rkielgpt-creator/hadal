@@ -49,7 +49,8 @@ const Soak = {
     if (!this.can(f) || f.dead) return;
     const s = this.pour(f, k, p, 'oil');
     s.water = 0;
-    if (s.fire > 0) s.fire = min(SOAK.fire[0] + SOAK.fire[1], s.fire + SOAK.fire[1] * k); // more for the fire
+    if (f.hero) s.t = HURLED.oil;
+    if (s.fire > 0) s.fire = min(SOAK.fire[0] + SOAK.fire[1], s.fire + (f.fires || SOAK.fire)[1] * k); // more for the fire
     Bus.emit('oiled', { foe: f, k });
   },
   water(f, k, p) {
@@ -67,7 +68,8 @@ const Soak = {
     if (!s || s.fire > 0 || !(s.oil > 0.05) || f.dead || f.gone || f.dormant) return false;
     const c = f.core(),
       great = this.great(f);
-    s.fire = (SOAK.fire[0] + SOAK.fire[1] * s.oil) * (great ? 0.6 : 1);
+    const [least, more] = f.fires || SOAK.fire;
+    s.fire = (least + more * s.oil) * (great ? 0.6 : 1);
     s.by = by || G.player;
     s.age = 0;
     s.tick = 0.15;
@@ -77,7 +79,8 @@ const Soak = {
     f.alight = true;
     Snd.play('oilCatch', { p: c, v: 1, r: rnd(0.85, 0.95) });
     FX.flash(c, 1.6 + f.r, [2.2, 0.85, 0.2], 0.25);
-    for (let i = 0; i < 16 * FX.q; i++) this.tongue(this.spot(f), f.v, f.r, 1.5);
+    // (the camera is close behind him: not so much that nothing is seen of him)
+    for (let i = 0; i < (f.hero ? 8 : 16) * FX.q; i++) this.tongue(this.spot(f), f.v, f.r, f.hero ? 1.1 : 1.5);
     FX.embers(c, 26, 1.8, [2.4, 0.9, 0.2]);
     if (f.onSoak) f.onSoak('fire', s.oil);
     if (f.mind && !great) {
@@ -181,7 +184,11 @@ const Soak = {
       s.water = max(0, s.water - dt * 0.35);
     }
     // from now on its skin is drawn as one that something has happened to
-    for (const h of f.hides || []) if (h.line >= 0 && !h.soak) (h.soak = { s, r: f.r, at: new Float32Array(12) }), (h.on = true);
+    for (const h of f.hides || [])
+      if (h.line >= 0) {
+        if (!h.soak) h.soak = { s, r: f.r, at: new Float32Array(12) };
+        h.on = true;
+      }
     if ((s.drip -= dt * (0.4 + k)) > 0 || k < 0.15 || s.fire > 0) return;
     s.drip = fxr(0.05, 0.16) / (0.5 + 0.5 * FX.q);
     const [p] = this.spot(f),
@@ -266,6 +273,7 @@ const Soak = {
   // life goes without a blow: there is no wound, and it does not stagger. The last of it goes as in any death
   sear(f, d, by = G.player) {
     if (!(d > 0) || f.dead) return;
+    if (f.sear) return f.sear(d); // the hero (hurled.js)
     f.seen = 6;
     if (f.hp > d + 0.5) f.hp -= d;
     else f.hurt(f.hp + d, 0, { p: f.core(), dir: [0, 1, 0], part: 'body', by, move: 'melt' });
@@ -441,12 +449,13 @@ const Soak = {
 };
 // ───── a jar, a cask or a basket has burst (wares.js): what was in it goes over whoever is there
 Bus.on('burst', e => {
-  const is = e.ware.o.soaks;
+  const is = e.ware.o.soaks,
+    him = is && Hurled.near(e);
   if (!is) return;
-  for (const f of G.foes) {
+  for (const f of him ? [...G.foes, him] : G.foes) {
     if (!Soak.can(f)) continue;
     const d = f === e.on ? 0 : Soak.gap(f, e.p);
-    if (d > e.r) continue;
+    if (d > (f === him ? HURLED.beside : e.r)) continue;
     const k = f === e.on ? 1 : 0.85 * (1 - (0.6 * max(0, d)) / e.r),
       c = f.core(),
       at = f === e.on ? e.p : vmad(c, vnorm(vsub(e.p, c)), f.r);
@@ -457,14 +466,14 @@ Bus.on('burst', e => {
 });
 // the first time, he is told what it is good for
 Bus.on('oiled', ({ foe }) => {
-  if (G.did.oiled) return;
+  if (G.did.oiled || foe.hero) return;
   G.did.oiled = 1;
   if (Opt.get('hints')) UI.note({ title: 'Covered in oil', text: 'Raise your lantern close to that foe, and the oil on it catches fire.', secs: 7, valid: () => !!foe.soak && foe.soak.oil > 0.05 && !foe.alight && !foe.dead });
 });
 // his anchor, when it glows
 Bus.on('hit', e => {
   const p = G.player;
-  if (e.foe && e.foe.soak && p && p.heat > 0) Soak.light(e.foe, p);
+  if (e.foe && e.foe.soak && p && p.heat > 0 && (e.by || p) === p) Soak.light(e.foe, p);
 });
 for (const ev of ['region', 'title'])
   Bus.on(ev, () => {
