@@ -392,7 +392,7 @@ class Walker extends Creature {
       const F = this.fall;
       if ((F.speed < 0.45 && this.st > 0.55) || this.st > 2.4) {
         this.lie -= dt;
-        if (this.lie < 0) this.rise();
+        if (this.lie < 0 && !this.astray) this.rise();
       }
     } else if (S === 'rise') {
       this.want.yaw = yawOf(this.pos, G.player.pos);
@@ -515,7 +515,7 @@ class Walker extends Creature {
     if (!F.step(dt, g.ground)) return;
     // keep it inside the world
     const k = F.at[1] * 3,
-      [x, z] = World.collide(F.p[k], F.p[k + 2], 0.25),
+      [x, z] = this.astray ? Flail.home(this, F.p[k], F.p[k + 2], 0.25, dt) : World.collide(F.p[k], F.p[k + 2], 0.25),
       dx = x - F.p[k],
       dz = z - F.p[k + 2];
     if (dx || dz)

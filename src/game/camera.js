@@ -57,12 +57,13 @@ Object.assign(G, {
         if (abs(a) < 2.4) c.yaw += clamp(a, -1, 1) * (Input.touch ? 1.15 : 0.55) * sin(min(abs(a), PI / 2)) * raw * min(1, p.sp / 3);
         c.pitch = damp(c.pitch, 0.13, 0.6, raw);
       }
-      if (c.recenter > 0) {
+      if (c.recenter > 0 && p.state !== 'castO') {
         c.recenter -= raw;
         c.yaw = dampA(c.yaw, p.yaw, 12, raw);
       }
       if (p.sp > 5) fov += 0.06;
     }
+    if (p.state === 'castO' || (p.cast.phase === 'come' && I.castHeld)) dist += port ? 0.8 : 1.3; // room for what is going round
     const kf = 1 - exp(-(p.state === 'roll' ? 6 : 10) * raw);
     c.f = vlerp(c.f, tgt, kf);
     c.dist = damp(c.dist, dist, 3, raw);
