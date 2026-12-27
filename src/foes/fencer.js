@@ -1121,11 +1121,25 @@ class Fencer extends Walker {
     this.shown = min(this.shown, 0.3);
     this.inks.push({ p: [p[0], y + 0.9, p[2]], t: 0, T: 4.6, n: 0 });
     // something his own height, for as long as it takes to be fooled by it
-    for (let i = 0; i < 26 * FX.q; i++) {
+    for (let i = 0; i < 20 * FX.q; i++) {
       const u = random(),
         a = rnd(TAU),
-        r = 0.22 * rnd(0.4, 1);
-      FX.add({ p: [p[0] + sin(a) * r, y + 0.25 + 1.6 * u, p[2] + cos(a) * r], v: [sin(a) * rnd(0.2, 0.9), rnd(-0.05, 0.35), cos(a) * rnd(0.2, 0.9)], t: 7, s: rnd(0.16, 0.28), s1: rnd(0.5, 0.85), c: [0.006, 0.005, 0.012], a: 0.92, l: rnd(1.6, 3), d: 2.2, w: rnd(-0.4, 0.4), fi: 0.05 });
+        r = 0.2 * rnd(0.3, 1);
+      this.sepia([p[0] + sin(a) * r, y + 0.2 + 1.6 * u, p[2] + cos(a) * r], [sin(a) * rnd(0.3, 1.1), rnd(-0.1, 0.4), cos(a) * rnd(0.3, 1.1)], rnd(0.2, 0.32), rnd(0.65, 1), rnd(1.8, 3.2), 0.96);
+    }
+    this.threads([p[0], y + 1, p[2]], 16, 1.7, 0.75);
+  }
+  // one puff of it: black where it is thick, brown where it thins
+  sepia(p, v, s, s1, l, a) {
+    const k = rnd(0.7, 1.5);
+    FX.add({ p, v, t: 1, s, s1, c: [0.016 * k, 0.0085 * k, 0.0065 * k], a, l, d: 2.3, w: rnd(-0.5, 0.5), sw: 0.5, fi: 0.04 });
+  }
+  // and the threads it goes out in, which run ahead of the cloud and curl as they slow
+  threads(p, n, v, tall) {
+    for (let i = 0; i < n * FX.q; i++) {
+      const d = vnorm([rnd(-1, 1), rnd(-0.5, 0.8), rnd(-1, 1)]),
+        q = [p[0] + d[0] * 0.15, p[1] + rnd(-1, 1) * tall, p[2] + d[2] * 0.15];
+      FX.add({ p: q, v: vmul(d, v * rnd(0.6, 1.6)), t: 2, s: rnd(0.03, 0.06), s1: rnd(0.05, 0.09), c: [0.012, 0.0065, 0.005], a: 0.95, l: rnd(0.6, 1.3), d: 2.4, st: rnd(3, 6), sw: 6, fi: 0.03 });
     }
   }
   // the ink he had left when he died
@@ -1133,10 +1147,11 @@ class Fencer extends Walker {
     const p = this.core();
     Snd.play('fencerInk', { p, v: 0.6 + 0.4 * k, r: 0.8 });
     this.inks.push({ p: [p[0], World.height(p[0], p[2]) + 0.35, p[2]], t: 3.4 - 1.6 * k, T: 6, n: 0 });
-    for (let i = 0; i < 18 * k * FX.q; i++) {
+    for (let i = 0; i < 14 * k * FX.q; i++) {
       const d = vnorm([rnd(-1, 1), rnd(-0.1, 1), rnd(-1, 1)]);
-      FX.add({ p: vmad(p, d, 0.12), v: vmul(d, rnd(0.4, 2.2)), t: 7, s: rnd(0.12, 0.22), s1: rnd(0.4, 0.75), c: [0.006, 0.005, 0.012], a: 0.85, l: rnd(1.4, 2.6), d: 2.6, w: rnd(-0.5, 0.5), fi: 0.04 });
+      this.sepia(vmad(p, d, 0.12), vmul(d, rnd(0.4, 2.2)), rnd(0.14, 0.24), rnd(0.45, 0.8), rnd(1.4, 2.6), 0.9);
     }
+    this.threads(p, 10 * k, 1.5, 0.2);
   }
   clear(p, r) {
     for (const k of this.inks)
@@ -1155,7 +1170,7 @@ class Fencer extends Walker {
         k.n--;
         const a = rnd(TAU),
           r = (0.35 + 0.85 * sat(k.t * 1.2)) * sqrt(random());
-        FX.add({ p: [k.p[0] + sin(a) * r, k.p[1] + rnd(-0.75, 0.75), k.p[2] + cos(a) * r], v: [rnd(-0.12, 0.12), rnd(0, 0.16), rnd(-0.12, 0.12)], t: 7, s: rnd(0.3, 0.45), s1: rnd(0.7, 1.05), c: [0.007, 0.006, 0.014], a: 0.72 * (1 - u * 0.6), l: rnd(1.1, 1.9), d: 1, w: rnd(-0.3, 0.3), sw: 0.3, fi: 0.3 });
+        this.sepia([k.p[0] + sin(a) * r, k.p[1] + rnd(-0.75, 0.75), k.p[2] + cos(a) * r], [rnd(-0.12, 0.12), rnd(0, 0.16), rnd(-0.12, 0.12)], rnd(0.32, 0.5), rnd(0.8, 1.2), rnd(1.2, 2.1), 0.85 * (1 - u * 0.6));
       }
     }
     this.inks = this.inks.filter(k => k.t < k.T);
