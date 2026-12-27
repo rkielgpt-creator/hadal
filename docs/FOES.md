@@ -8,6 +8,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 | Many legs, no face | `gleaner.js` | `Beast` |
 | Arms, a mouth, something on a rod, cloth | `widow.js` | `Beast` |
 | A person with a weapon | `sisters.js`, `hollow.js` | `Walker` |
+| A person in living cloth, with light that runs over it | `fencer.js` | `Walker` |
 
 `Creature` (`kit_creature.js`) is the whole life of a foe: it notices, fights through its `Mind`, plays moves, is hurt, broken open and killed. `Beast` (`kit_beast.js`) adds a skeleton and dials of your own. `Walker` (`kit_walker.js`) adds the human rig.
 
@@ -52,6 +53,12 @@ Over some rooms hangs something heavy that the hero can bring down (`src/game/lo
 
 `REGION=kelp node tools/dry.mjs tests/loads.js --seed 112` drops one region's load on it and on others.
 
+## Light that runs, and things that are only worn
+
+Light that moves over a body is a mesh of its own, a millimetre above the skin, drawn with `copies: 1` so that no blade finds it (the fencer's bands). Give its act a `wnd` as `FencerLight` in `fencer.js` does. Without it a cut in the body stops at the light, and the light of a severed arm stays hanging in the air.
+
+A hat or a helmet has no flesh in it. Leave it out of `Wounds.body(…).parts` and take it off with `BodyParts.part(f, h, side, { n: null, … })`, as `doff` does, and it comes off without blood.
+
 ## How he finishes it
 
 When a creature stands open the hero ends it with one great blow, and it is what people remember of the fight. He bends his hips and back and moves his hands until the blade goes through `vital()` (its `core()`, unless it says otherwise), so it always meets. What suits its body is yours to say, with `coup`:
@@ -72,6 +79,7 @@ When a creature stands open the hero ends it with one great blow, and it is what
 - `ENCOUNTER_COST` in `src/gen/room.js`, and the region's `foes` table.
 - **`NEWCOMERS` in `src/gen/room.js`.** Rooms draw their walls and their creatures from one stream of random numbers, so a creature that is not listed there reshapes rooms in worlds people have saved. `node tests/seaways.mjs 24` must pass. Ten seeds are too few.
 - Its pack in `tests/pose_bounds.js`, its id in `tests/passing.js`, and anything that takes hold of the hero in `tests/holds.js`.
+- If it plays by rules of its own, a small test of them: `tests/penitent.js` and `tests/fencer.js`.
 
 ## Looking at it
 
