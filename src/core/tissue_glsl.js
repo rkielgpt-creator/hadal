@@ -139,7 +139,7 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
  if(kd==0)return;
  const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=tSd;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
  vec4 nz=textureGrad(uCau,vT.xy*19.+z*37.,gx*19.,gy*19.),nf=textureGrad(uCau,vT.xy*67.+z*61.,gx*67.,gy*67.);float n1=nz.b,n2=nf.a;
- vec3 fat=uTI[0].rgb,fl=uTI[1].rgb,bl=uTI[2].rgb,dp=uTI[3].rgb,org=uTI[4].rgb;float fk=uTI[0].w,gel=uTI[1].w,wet=uTW.x*(1.-.55*tDy);
+ vec3 fat=uTI[0].rgb,fl=uTI[1].rgb,bl=uTI[2].rgb,dp=uTI[3].rgb,org=uTI[4].rgb;float fk=uTI[0].w,gel=uTI[1].w,jl=smoothstep(.45,.65,gel),wet=uTW.x*(1.-.55*tDy);
  vec3 fa=mix(fat,vec3(.92,.77,.64)*max(fat.r,.5)*1.1,.6);vec3 c=tC.rgb*tC.rgb;float r=tC.a;
  if(kd==1){ // ── a flap of hide
   if(uPicOn>0.){vec4 pa=textureGrad(uPic,vec3(vPc,0.),qx,qy),pb=textureGrad(uPic,vec3(vPc,1.),qx,qy);c=pb.rgb*pb.rgb;r=pa.w;tK.g=pb.w;}
@@ -150,7 +150,7 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   // the cut face, and underneath: under a thin pale edge of hide (e under 0: how deep under the skin) soft lobes of fat, crowded towards the edge and strewn
   // further in, half drowned in blood; and then a wet red sheet drawn out in fibres
   tp(0.,vT.xy*T*3.3+sh,gx*T*3.3,gy*T*3.3,1.);vec2 fd=tDn.xy;float w1=uTI[3].w*(.55+.8*n1),f1=sd>0.?smoothstep(w1*.75,w1*1.1,-e):1.,in_=max(e,0.)/(.0035+.0075*min(fk,1.2));
-  float n0=textureLod(uCau,vec2(a+b*.7,b)*7.+sh,1.).b,th=(sd>0.?.10:mix(.24,1.16,smoothstep(.0,.8,in_+(n1-.5)*.7)))-.26*(fk-.75)+.35*smoothstep(.30,.0,fk)+(sd>0.?.35:.55)*smoothstep(.52,.36,n0),ft=smoothstep(th-.08,th+.15,tA.r+.70*(tA.g-.62))*f1;
+  float n0=textureLod(uCau,vec2(a+b*.7,b)*7.+sh,1.).b,th=(sd>0.?.10:mix(.24,1.16,smoothstep(.0,.8,in_+(n1-.5)*.7)))-.26*(fk-.75)+.35*smoothstep(.30,.0,fk)+(sd>0.?.35:.55)*smoothstep(.52,.36,n0),ft=smoothstep(th-.08,th+.15,tA.r+.70*(tA.g-.62))*f1*(1.-.85*jl);
   // the raw sheet: long strings drawn out from the hinge, and in places the net of thin pale skin that held it to the meat still clings to it
   vec2 qf=vec2(1.7,.6)*T,qw=vec2(1.,.55)*T*.85;float fi=textureGrad(uTP,vec3(vT.xy*qf+sh.yx,0.),gx*qf,gy*qf).b;vec4 wa=textureGrad(uTP,vec3(vT.xy*qw+sh,4.),gx*qw,gy*qw),wb=textureGrad(uTP,vec3(vT.xy*qw+sh,5.),gx*qw,gy*qw);
   vec3 m=mix(dp,fl*.82,sat1(.36+1.1*(n1-.5)+.7*(fi-.5)))*(.60+.42*fi);float fs=smoothstep(.22,.80,wa.r)*smoothstep(.40,.60,n0*.7+n2*.3);m=mix(m,mix(fl*1.35,vec3(.56,.31,.27),.5)*(.55+.55*wa.r),fs*.55);m=mix(m,dp*.7,tB.a*.4);
@@ -159,15 +159,16 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   // more blood the nearer its hinge and in its hollows; it dries from the thin places in
   float bk=sat1(.44+1.1*(tA.a-.5)+.22*smoothstep(.02,.0,b)-.26*ft*smoothstep(.3,.8,tA.g)+.55*(wet-.85)+.25*(n1-.5));bleed(c,r,bk*f1*(1.-.7*cl),bl);
   vec3 sk=vC.rgb*vC.rgb,pale=mix(vec3(.66,.47,.40),min(sk*1.2,vec3(.7)),.30)*(.72+.35*n2);c=mix(mix(pale,pale*vec3(.62,.20,.16),smoothstep(.35,.75,n1)*.75),c,f1);r=mix(.34,r,f1);
-  c=pow(c,vec3(1.+.4*(1.-ai)));float wh=mix(.74,.60,ft*f1);raw(c,r,mix(.35,1.,f1),mix(.55,.5,f1),wh);tLC=tnt(lc,wh);tF.z=gel*.4*smoothstep(.006,0.,abs(e));tK.r=mix(1.,.55+.45*tA.g,ft)*ai;return;}
+  c=pow(c,vec3(1.+.4*(1.-ai)));float wh=mix(mix(.74,.60,ft*f1),.20,jl);if(jl>0.){vec3 V=normalize(uEye-vP);float ed=pow(1.-abs(dot(normalize(vR[2]),V)),2.);c=mix(c,mix(fl*.8,fa*1.1,sat1(.25+.5*fi+.6*fs+.5*ed)),jl*.85);}
+  raw(c,r,mix(.35,1.,f1),mix(.55,.5,f1),wh);tLC=tnt(lc,wh);tF.z=max(gel*.4*smoothstep(.006,0.,abs(e)),jl*.8);tK.r=mix(1.,.55+.45*tA.g,ft)*ai;tK.z=jl*(.10+.30*fi*fs+.45*smoothstep(.009,0.,abs(e)));return;}
  if(kd==2){ // ── a wet string, or (sd 2) a film: what holds hide to meat, drawn out thin until it goes in slits
   bool fm=sd>1.5;tp(2.,(fm?vT.xy*T*1.45:vec2(a*T*1.2,b*T*.8))+sh,gx*T*1.45,gy*T*1.45,fm?.8:.5);
-  vec3 p=mix(mix(fl*1.4,vec3(.54,.33,.30),.62),fa*.7,.2*tA.b);p=mix(p,vec3(.30,.03,.028),tB.a*.5);
+  vec3 p=mix(mix(fl*1.4,vec3(.54,.33,.30),.62*(1.-jl)),fa*.7,.2*tA.b+.5*jl);p=mix(p,vec3(.30,.03,.028),tB.a*.5*(1.-jl));tK.z=0.;
   if(fm){float k=vTk.z,ed=smoothstep(0.,.0035,e),rs=textureGrad(uTP,vec3(vec2(vT.x*T*1.45,vT.y*T*.16)+sh,4.),gx*T*1.45,gy*T*1.45).g,rk=mix(tA.g,rs,.8)+.06*(tA.b-.5)+.30*smoothstep(.008,0.,b)-.35*(1.-smoothstep(0.,.006,e));if(rk<k)discard;
    float rim=smoothstep(.10,.0,rk-k);tO=clamp((.24+.50*tA.r+.34*rim)*vTk.w,.05,.92);c=mix(p*.72,p*1.08,tA.r);r=.16;float bk=sat1(.18+.9*(tA.a-.5)+.4*(wet-.8));c=mix(c,bl*.9,smoothstep(.4,.8,bk)*.85);tO=mix(tO,max(tO,.72),smoothstep(.45,.8,bk));tO*=(ed*.5+.5)*smoothstep(0.,.006,b+.003*(n1-.5));
-   raw(c*tO,r,1.,.35,.72);tLC=tnt(lc,.72);tEv*=.6;tK.r=mix(.8,1.,tA.r)*ai;return;}
+   float wh=mix(.72,.20,jl);raw(c*tO,r,1.,.35,wh);tLC=tnt(lc,wh);tEv*=.6;tK.r=mix(.8,1.,tA.r)*ai;tK.z=.30*jl;return;}
   float en=1.-smoothstep(0.,.010,min(e,b));c=p*(.34+.42*tA.r+.20*tA.b);c=mix(c,dp*1.3,en*.8);r=.17;bleed(c,r,sat1(.20+.95*(tA.a-.5)+.45*en+.4*(wet-.8)),bl);tO=mix(.80,1.,max(tA.r,en))*smoothstep(-.001,.007,min(e,b));c*=tO;
-  raw(c,r,1.,.7,.68);tLC=tnt(lc,.68);tK.r=ai*(.75+.25*tA.r);tEv*=.5;return;}
+  float wh=mix(.68,.20,jl);raw(c,r,1.,.7,wh);tLC=tnt(lc,wh);tK.r=ai*(.75+.25*tA.r);tK.z=.30*jl;tEv*=.5;return;}
  if(kd==4){ // ── a bundle of muscle: strings of flesh in a thin pale sheath, torn or drawn back into a blunt end (e: how far that is; p1: how long the end is)
   float ms=vTk.w>0.?vTk.w:1.9;tp(1.,vec2(a,b*.7+sd*.013)*T*ms+sh,vec2(gx.x,gx.y*.7)*T*ms,vec2(gy.x,gy.y*.7)*T*ms,1.35);float en=smoothstep(vTk.z*1.3,vTk.z*.15,e+(n1-.5)*vTk.z);
   c=mix(dp*.75,fl*.80,smoothstep(.15,.85,tA.b))*(.45+.62*tA.b)*mix(.30,1.,tA.g);c=mix(c,c*1.7+vec3(.045,.020,.017),smoothstep(.35,.9,tA.r)*.55*(1.-en));c=mix(c,dp*.45,tB.a*.4);
@@ -175,8 +176,8 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   vec3 pu=mix(dp*.6,fl*.95,smoothstep(.25,.8,n2*.6+n1*.5))*(.45+.7*n2);pu=mix(pu,fa*.38,smoothstep(.62,.85,n2)*.22);c=mix(c,pu,en*.85);tDn=mix(tDn,vec3((nf.a-.5)*1.3,(nf.b-.5)*1.3,0.),en*.8);r=.25;
   bleed(c,r,sat1(.30+1.0*(tA.a-.5)+.25*en+.5*(wet-.8)-.2*tA.r+.35*(1.-ai)),bl);c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,.95,.45,.74);tLC=tnt(lc,.74);tK.r=ai*(.50+.50*tA.g);if(sd>0.&&vTk.w<=0.)tEv*=.45;return;}
  if(kd==5){ // ── molten stuff: a bright core, and a crust that closes over it from outside and from its end as it cools (p1: 1 fresh … 0 cold)
-  float h=vTk.z,cr=smoothstep(h*1.25-.2,h*1.25+.1,n1*.6+n2*.25+.35*smoothstep(.02,0.,e));vec3 hot=mix(vec3(1.,.16,.02),vec3(1.,.62,.2),h*h);
-  tC=vec4(sqrt(mix(hot,vec3(.035,.03,.028),cr)),mix(.3,.85,cr));tK=vec4(1.,0.,(1.-cr)*(.6+9.*h*h),0.);tF=vec4(0.);tRaw=1.;return;}
+  float h=vTk.z,cn=n1*.6+n2*.25+.35*smoothstep(.02,0.,e),cr=smoothstep(h*1.15-.22,h*1.15+.10,cn),sk=smoothstep(.12,.0,abs(cn-h*1.15+.1));h*=.45+.55*abs(dot(normalize(vR[2]),normalize(uEye-vP)));vec3 hot=mix(vec3(.80,.075,.008),vec3(1.,.36,.055),h*h*(.55+.9*n2));
+  tDn=vec3(nf.a-.5,nf.b-.5,0.)*.7*cr;tC=vec4(sqrt(mix(hot,vec3(.032,.027,.025)*(.6+.8*n2),cr)),mix(.35,.85,cr));tK=vec4(1.,0.,(1.-cr)*(.5+2.6*h*h)*(1.-.45*sk),0.);tF=vec4(0.);tRaw=1.;return;}
  if(kd==6&&sd>1.5){ // ── the skin a gut hangs by: thin and clear, vessels that fan out through it to the gut, and soft fat along them and where it meets the gut
   // the vessels rise side by side from where it is rooted and lean over to the one leg and the other
   tp(0.,vT.xy*T*2.1+sh,gx*T*2.1,gy*T*2.1,1.);float px=max(length(gx),length(gy)),s=(a+(n1-.5)*.006+sign(a)*b*.22)/.0072,id=floor(s),f=fract(s)-.5,h=fract(sin(id*12.99+z*31.)*43758.5),pw=px/.0072,vs=smoothstep(.10+.08*h+pw,.05,abs(f-(h-.5)*.5-.22*sin(b*90.+id*2.)))*min(1.,.5/pw);

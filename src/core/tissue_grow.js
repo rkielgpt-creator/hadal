@@ -888,7 +888,8 @@ Object.assign(Tissue, {
       soak = g.wetIn || g.inn === 'rope' || g.inn === 'hollow' ? rr(0.012, 0.03) : 0,
       // which way along the wound the grain runs (wood, plate that was drawn): most of the way along it
       along = abs(g.gy) > 0.2 ? sign(g.gy) : pick();
-    if (m === 'cloth' || m === 'leather' || m === 'silt') {
+    const woven = m === 'cloth' || m === 'silt' || m === 'hem';
+    if (woven || m === 'leather') {
       const hide = m === 'leather',
         n = few ? (rnd() < 0.6 ? 1 : 0) : min(hide ? 2 : q ? 3 : 2, 1 + round(L * 12 * rr(0.5, 1.2)));
       for (let i = 0; i < n; i++) {
@@ -914,7 +915,7 @@ Object.assign(Tissue, {
       }
     }
     // threads and yarns that have come out of the lay
-    if (m === 'cloth' || m === 'silt') {
+    if (woven) {
       for (let i = few ? 1 : min(q ? 4 : 2, 1 + round(L * 16)); i > 0; i--) {
         const side = pick(),
           p = onLip(side, undefined, 0.98),
@@ -1108,7 +1109,31 @@ Object.assign(Tissue, {
       const u = low * rr(0.35, 0.85),
         len = rr(0.05, 0.12) * (i ? 0.6 : 1),
         r0 = rr(0.0016, 0.0026);
-      g.chain({ n: 9, K: q ? 6 : 4, sub: 2, is: 5, a: [site.mid(u), u * L, 0.002, 0], len, r: f => r0 * (1 - 0.7 * f + (f > 0.8 ? 2.2 * (f - 0.8) : 0)), paint: () => hotP, tip: 1, grav: 1, damp: 6, drag: 0.8, st: 0.6, thin: 0.5, cool: rr(1.1, 1.7), life: rr(1.5, 2.2), feed: 0.35, rest: (k, f) => [0, 0, f * 0.004], stiff: () => 0 });
+      if (g.m !== 'dough') g.chain({ n: 9, K: q ? 6 : 4, sub: 2, is: 5, a: [site.mid(u), u * L, 0.002, 0], len, r: f => r0 * (1 - 0.7 * f + (f > 0.8 ? 2.2 * (f - 0.8) : 0)), paint: () => hotP, tip: 1, grav: 1, damp: 6, drag: 0.8, st: 0.6, thin: 0.5, cool: rr(1.1, 1.7), life: rr(1.5, 2.2), feed: 0.35, rest: (k, f) => [0, 0, f * 0.004], stiff: () => 0 });
+    }
+    if (g.m !== 'dough') return;
+    // a body that is itself still soft with heat does not break and does not tear: its lips are drawn up thick and round, and between them strings of it hang,
+    // sag, crust over and part
+    const crust = tisPaint(MATTER.dough.c, { rough: 0.5, em: 1, tex: 'SLAG', s: 3 }),
+      sz = g.sz;
+    for (let i = 0; i < (q ? 2 : 1); i++) {
+      const side = i ? -g.dn : g.dn,
+        uc = rr(-0.25, 0.25) * (i ? 2 : 1),
+        us = min(i ? rr(0.35, 0.5) : rr(0.6, 0.8), 0.92 - abs(uc)),
+        H = rr(0.012, 0.019) * sz * (i ? 0.7 : 1),
+        ph = rnd() * 9;
+      g.bit(...g.onLip(side, uc, 1), { is: 5, p1: 0.78, cool: rr(9, 13), grow: 0.3, flesh: false }, sh =>
+        tisRim(sh, { side, nc: q > 1 ? 30 : 16, nf: q > 1 ? 9 : 6, th: 0.0062 * sz, thin: 0.35, r: () => 0.0085 * sz, top: crust, under: crust, at: x => [site.edge(uc + (x * 2 - 1) * us, side), (uc + (x * 2 - 1) * us) * L], h: x => 0.002 + H * pow(sin(PI * clamp(x, 0.001, 0.999)), 0.7) * (1 + 0.28 * sin(x * 13 + ph) + 0.12 * sin(x * 29 + ph * 2)) }),
+      ); // prettier-ignore
+    }
+    for (let i = q > 1 ? 5 : q ? 4 : 2; i > 0; i--) {
+      const u = rr(-0.75, 0.75),
+        e0 = site.edge(u, -1),
+        e1 = site.edge(u, 1),
+        r0 = rr(0.002, 0.0036) * clamp(site.half(u) / 0.012, 0.5, 1.2),
+        ph = rnd() * 9;
+      if (e1 - e0 < 0.006) continue;
+      g.chain({ n: 10, K: q > 1 ? 9 : q ? 7 : 5, sub: 2, is: 5, a: [e0 - 0.002, u * L, 0.004, site.half(u)], b: [e1 + 0.002, u * L + rr(-0.012, 0.012), 0.004, site.half(u)], len: (e1 - e0 + 0.004) * rr(1.05, 1.5), r: f => r0 * (0.6 + 0.9 * pow(abs(f * 2 - 1), 2.5)) * (1 + 0.15 * sin(f * 14 + ph)), wide: f => 0.3 * pow(abs(f * 2 - 1), 3), paint: () => hotP, brk: rnd() < 0.5 ? 1.25 : 0, weak: 3 + ((rnd() * 4) | 0), grav: 1, damp: 7, drag: 0.85, st: 0.7, thin: 0.5, cool: rr(5, 9), life: rr(9, 14) });
     }
   },
   // ── what a heavy blow knocks loose: a lump of hide with what was under it, flung away; the end of a bone it broke; and out of something that is not flesh

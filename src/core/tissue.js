@@ -817,8 +817,9 @@ class TisSite {
   }
   // how burnt the wound is, how hot still, and how dry (WOUND: char, heat, dry), in one whole number: each piece carries it on top of its seed (tisPre)
   mark() {
-    const w = this.w;
-    this.tag = round(clamp(w.char || 0, 0, 1) * 15) + 16 * round(clamp(w.heat || 0, 0, 1) * 15) + 256 * round(clamp(w.dry || 0, 0, 1) * 7);
+    const w = this.w,
+      hem = this.matter === 'hem' ? 1 : 0; // an apron with molten metal behind it: its torn edge smoulders for as long as it hangs there
+    this.tag = round(clamp(w.char || 0, hem * 0.55, 1) * 15) + 16 * round(clamp(w.heat || 0, hem * 0.35, 1) * 15) + 256 * round(clamp(w.dry || 0, 0, 1) * 7);
   }
   // how high the skin stands there over the wound's plane, from the grid; gx gy: how steeply it rises there, to the side and along
   skin(x, y) {
@@ -958,6 +959,12 @@ class TisSite {
     C[o + 11] = this.fr;
     C[o + 15] = 0.03;
     C.set(this.lips, o + TIS_CW * 4);
+  }
+  // is the body at its vertex v of the stuff that was cut? Skin and bare flesh pass for the same
+  fleshy(v) {
+    const m = this.h.matterAt(v),
+      M = this.matter;
+    return m === M || ((m === 'skin' || m === 'flesh') && (M === 'skin' || M === 'flesh'));
   }
   // what the body's own surface is painted with at x across, y along
   paintAt(x, y) {
@@ -1193,7 +1200,8 @@ class TisSheet {
     // where each knot lay while it was still skin, and what the skin was there
     let lh = site.h0,
       axis = 0,
-      nref = nn;
+      nref = nn,
+      kin = site.fleshy(site.A.v[0]) ? site.A.v[0] : -1;
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const n = j * nu + i,
@@ -1215,7 +1223,9 @@ class TisSheet {
         let T = o.top ? o.top(i, j) : null;
         const k = n * 16;
         if (!T) {
-          T = TisSkin.paint(hit ? H.near : site.A.v[0], tp);
+          // what hangs is all of one stuff: where a buckle or a lamp sat on the hide, it wears what the hide beside it wears
+          const v = hit && site.fleshy(H.near) ? (kin = H.near) : kin < 0 && hit ? H.near : kin < 0 ? site.A.v[0] : kin;
+          T = TisSkin.paint(v, tp);
           if (hit) TisSkin.pic(S.pc);
           if (j === 1 && i === nu >> 1) {
             axis = T.ax;
@@ -2500,7 +2510,8 @@ class TisBit {
     this.v0 = this.vn = this.ni = 0;
   }
   // build(sh) lays it out about the tie at x, y of the wound's plane: x across the wound, y along it, z out of the skin. o: is, p1, p2, hole, flesh,
-  // grow: seconds in which it comes to its size, rise: metres it comes up out of the wound in that time, soft: how far it sags and sways, in metres
+  // grow: seconds in which it comes to its size, rise: metres it comes up out of the wound in that time, soft: how far it sags and sways, in metres,
+  // cool: seconds in which something molten goes dark (p1 sinks)
   make(site, x, y, shut, build, o = {}) {
     if (!site.drop(x, y, site.h0)) return false;
     const A = this.A,
@@ -2571,6 +2582,7 @@ class TisBit {
     this.grow = o.grow === undefined ? 0.14 : o.grow;
     this.rise = o.rise || 0;
     this.soft = o.soft || 0;
+    this.cool = o.cool || 0;
     this.of.fill(0);
     this.ov.fill(0);
     this.ox[0] = 1e9;
@@ -2621,7 +2633,7 @@ class TisBit {
     C[o + 13] = this.hole ? s.row : -1;
     C[o + 14] = C[o + 15] = 0;
     C[o + 16] = this.seed + s.tag;
-    C[o + 17] = this.p1;
+    C[o + 17] = this.cool ? this.p1 * max(0.1, 1 - this.age / this.cool) : this.p1;
     C[o + 18] = this.p2;
     C[o + 19] = C[o + 23] = 0;
   }
