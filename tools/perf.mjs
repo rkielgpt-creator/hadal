@@ -9,6 +9,7 @@
 //                  tallied: average and peak triangles and draws per pass, 'sea' being the sea's shadow map, which is only drawn
 //                  again as he goes; 'jobs' counts those maps and 'busy' the pictures that carried a share of one. Nothing is
 //                  rasterised during the walk, so it says nothing about time, and tiles arrive when the machine has them ready.
+//   thinMs         measured here: milliseconds of script that made the thinner levels of the meshes in this view, all at once
 //   js             measured here: milliseconds of script per frame (a phone is several times slower)
 //   soft           measured on a software GPU: milliseconds to finish a frame at phone resolution.
 //                  It moves with triangles and shaded pixels, so use it to compare two builds
@@ -103,9 +104,14 @@ try {
       R.Q.px = px;
       if (up) R.upK = up;
       App.resize(true);
+      // the thinner levels of what is in view (core/thin.js) come a little at a time: here all at once, so that every run measures the same
+      let thin = 0;
       for (let i = 0; i < 3; i++) {
         step(1);
         view();
+        const t = performance.now();
+        Thin.flush();
+        thin += performance.now() - t;
       }
       const one = new Uint8Array(4);
       const sync = () => {
@@ -139,8 +145,9 @@ try {
           pass = '';
         };
         Mesh.prototype.draw = function (vao, n, lod) {
-          const k = pass + ' ' + (names.get(this) || 'ground') + (lod && this.k2 ? ' lod' : ''),
-            e = (by[k] = by[k] || { tris: 0, draws: 0, inst: 0, each: (lod && this.k2 ? this.k2 : this.k) / 3, coarse: this.k2 ? this.k2 / 3 : 0 });
+          const L = lod && lod.k ? lod : null,
+            k = pass + ' ' + (names.get(this) || 'ground') + (L ? ' thin ' + L.k / 3 : lod && this.k2 ? ' lod' : ''),
+            e = (by[k] = by[k] || { tris: 0, draws: 0, inst: 0, each: (L ? L.k : lod && this.k2 ? this.k2 : this.k) / 3, coarse: this.k2 ? this.k2 / 3 : 0 });
           e.tris += e.each * (n || 1);
           e.inst += n || 1;
           e.draws++;
@@ -204,6 +211,7 @@ try {
         gl: Object.values(calls).reduce((s, n) => s + n, 0),
         glTop: Object.entries(calls).sort((x, y) => y[1] - x[1]).slice(0, 8),
         js: { update: +mid(js.map(x => x[0])).toFixed(2), render: +mid(js.map(x => x[1])).toFixed(2) },
+        thinMs: +thin.toFixed(0),
         soft: +mid(soft).toFixed(0),
         softAll: soft.map(x => +x.toFixed(0)),
         err: App.err || gl.getError() || 0,

@@ -634,6 +634,7 @@ Object.assign(R, {
       refl = pre === 'r',
       lk = this.lodK || 1,
       px = this.cam.P[5] * (refl ? this.refl.h : this.main.h) * 0.5, // pixels to the metre, a metre away
+      tk = this.cam.P[5] * (refl ? this.refl.h / Thin.mirror : this.lodH / Thin.eye) * 0.5,
       at = (this._at = (this._at || 0) + 1);
     for (const l of G.values()) l.length = 0;
     const put = (s, b) => {
@@ -685,7 +686,7 @@ Object.assign(R, {
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
         if (p.u.uCoat) this.coat(p, s.coat);
         if (s.two) gl.disable(gl.CULL_FACE);
-        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px);
+        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, tk);
         else Batches.whole(s, refl, lk);
         if (s.two) gl.enable(gl.CULL_FACE);
       }

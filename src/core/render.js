@@ -391,6 +391,31 @@ const R = {
     }
     return (a._lo = m.e2 * s * this.cam.P[5] * this.lodH * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
   },
+  // The triangles a body is drawn with: lo, its fine ones (0) or its coarse ones (1), or a thinner level of those wherever that
+  // strays less than half a pixel from them on the picture, a whole one in the mirror (Thin). Measured to the nearest point of the body.
+  thin(a, lo, E, mirror) {
+    const m = a.mesh;
+    if (!m.k2) lo = 0;
+    const b = a.skin && PoseBounds.box(a);
+    if (a.copies || (a.skin && !b)) return lo;
+    let d, s = 1;
+    if (b) d = hypot(max(0, b[0] - E[0], E[0] - b[3]), max(0, b[1] - E[1], E[1] - b[4]), max(0, b[2] - E[2], E[2] - b[5]));
+    else {
+      const M = a.m;
+      s = max(hypot(M[0], M[1], M[2]), hypot(M[4], M[5], M[6]), hypot(M[8], M[9], M[10]));
+      d = max(0, hypot(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
+    }
+    const k = s * this.cam.P[5] * (mirror ? this.refl.h / Thin.mirror : this.lodH / Thin.eye) * 0.5,
+      F = m.thin && m.thin[lo];
+    if (!F) {
+      if (Thin.bounds[lo][0] * k < d) Thin.want(m, lo);
+      return lo;
+    }
+    if (!F.levels) return lo;
+    const key = mirror ? '_tm' : '_tl',
+      j = (a[key] = Thin.pick(F.levels, d, k, a[key] || 0));
+    return j ? F.levels[j - 1] : lo;
+  },
   // what each pass of the last picture cost: [triangles, draw calls]
   cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
   tally(k, f) {
@@ -465,7 +490,7 @@ const R = {
           p.set('uOff', i * a.stride);
           M.draw(null, undefined, lo);
         }
-      else M.draw(null, undefined, lo);
+      else M.draw(null, undefined, G_ || pre === 'd' ? lo : this.thin(a, lo, eye, !main));
       if (a.two) gl.enable(gl.CULL_FACE);
     }
     last = null;
@@ -528,6 +553,7 @@ const R = {
     const c = this.cam,
       P = this.P;
     this.frame++;
+    Thin.work();
     this.breath = 0.5 - 0.5 * cos(this.t * 0.8976); // seven seconds; the kelp's glow keeps this time
     gl.disable(gl.BLEND);
     gl.depthFunc(gl.LEQUAL);

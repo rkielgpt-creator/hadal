@@ -511,7 +511,7 @@ class Mesh {
         gl.vertexAttribDivisor(6 + i, 1);
       }
     }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lod ? this.ib2 : this.ib);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lod ? lod.ib || this.ib2 : this.ib);
     if (ix) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     return v;
@@ -558,17 +558,21 @@ class Mesh {
   // gives everything back to the graphics card, its instances included
   free() {
     for (const I of [...this.live]) I.free();
+    Thin.free(this);
     for (const v of [this.vao, this.vao2]) gl.deleteVertexArray(v);
     for (const b of [this.vb, this.ib, this.ib2, this.ub]) if (b) gl.deleteBuffer(b);
     this.vao = this.vao2 = this.vb = this.ib = this.ib2 = this.ub = this.pic = null;
   }
+  // lod: 0 the fine triangles, 1 the coarse ones if it has any, or a level made of either (Thin)
   draw(vao, n, lod) {
+    const L = lod && lod.k ? lod : null;
     if (!this.k2) lod = 0;
-    gl.bindVertexArray(vao || (lod ? this.vao2 : this.vao));
-    Mesh.tris += ((lod ? this.k2 : this.k) / 3) * (n || 1);
+    const k = L ? L.k : lod ? this.k2 : this.k;
+    gl.bindVertexArray(vao || (L ? L.vao : lod ? this.vao2 : this.vao));
+    Mesh.tris += (k / 3) * (n || 1);
     Mesh.calls++;
-    if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, lod ? this.k2 : this.k, this.itype, 0, n);
-    else gl.drawElements(gl.TRIANGLES, lod ? this.k2 : this.k, this.itype, 0);
+    if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, k, this.itype, 0, n);
+    else gl.drawElements(gl.TRIANGLES, k, this.itype, 0);
   }
 }
 Mesh.tris = 0;
