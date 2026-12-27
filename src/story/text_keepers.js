@@ -1,5 +1,5 @@
 // ───────────────────────── the keepers ─────────────────────────
-// boss:<id>:<when>  before (seen across the floor), intro, start, phase, phase2, end, kill (they have put you down), again (you came back)
+// boss:<id>:<when>  before (in the room before theirs, once it is quiet), intro, start, phase, phase2, end, kill (they have put you down), again (you came back)
 // bark:<who>:<kind> is called by the creature itself: Story.bark('ebb', 'left')
 
 // ── Saint Ebb, the Hauled. A wooden saint let down every year to look for the lost. Passive voice until your light
@@ -36,7 +36,7 @@ Story.add({ who: 'ebb', where: 'parish', pri: 9 }, [
   { id: 'ebb.swing.1', on: 'bark:ebb:swing', text: 'Get down, please!', how: 'mortified' },
   { id: 'ebb.spin.1', on: 'bark:ebb:spin', text: 'The chain’s twisting. Get down!', how: 'mortified' },
   { id: 'ebb.hit.1', on: 'bark:ebb:hit', text: 'Forgive me.', how: 'grief' },
-  { id: 'ebb.hit.2', on: 'bark:ebb:hit', text: 'I couldn’t stop my hand.', how: 'grief' },
+  { id: 'ebb.hit.2', on: 'bark:ebb:hit', text: 'I couldn’t stop my hand.', how: 'grief', needs: '!phase2' },
   { id: 'ebb.cut.1', on: 'ebb:cut:1', once: 1, text: 'That’s one chain gone. [0.4] Was that you?', how: 'slow surprise' },
   { id: 'ebb.cut.2', on: 'ebb:cut:2', once: 1, text: 'Another one. [0.4] Thank you.', how: 'formal, moved' },
   { id: 'ebb.cut.3', on: 'ebb:cut:3', once: 1, text: 'That was the last chain.', how: 'considering it' },
@@ -90,17 +90,20 @@ Story.add({ who: 'isaude', radio: 1, where: 'parish', once: 1, pri: 8 }, [
   {
     id: 'isa.ebb.before',
     on: 'boss:ebb:before',
-    text: 'That’s Saint Ebb. He’s made of wood. They let him down on chains every year to look for the missing.',
+    calm: 1,
+    text: 'Saint Ebb is just ahead. He’s made of wood. They let him down on chains every year to look for the missing.',
     how: 'reverent, then quick',
   },
   { id: 'isa.ebb.start', on: 'boss:ebb:start', wait: 6, text: 'He’s not doing it, Kit. The chains are moving his hands. [0.4] Cast your anchor at him and break them!', how: 'urgent, working it out' },
   { id: 'isa.ebb.chains', on: 'boss:ebb:again', pri: 6, text: 'Cast your anchor at him. Every time it bites, one of those chains breaks.', how: 'working it out for you' },
-  { id: 'isa.ebb.phase', on: 'ebb:wakes', wait: 6, text: 'That’s the last of the chains. He’s moving on his own now.', how: 'awe' },
+  { id: 'isa.ebb.phase', on: 'ebb:wakes', wait: 6, text: 'He’s free of the chains. [0.4] Now he wants your lantern, Kit, so he can look for the missing himself.', how: 'awe, then a warning' },
   {
     id: 'isa.ebb.end',
-    on: 'ebb:chain',
-    text: 'There, my bird. [0.4] Take all the line you want.',
-    how: 'as the whole chain comes down beside him. Paying out rope to a dying man. This is what she is for',
+    on: 'ebb:rest', // he has just asked for it
+    seq: 3,
+    wait: 1.2,
+    text: 'There. [0.4] Take all the line you want.',
+    how: 'paying out rope to a dying man. This is what she is for',
   },
 ]);
 
@@ -247,7 +250,8 @@ Story.add({ who: 'isaude', radio: 1, where: 'kelp', once: 1, pri: 8 }, [
   {
     id: 'isa.sis.before',
     on: 'boss:sisters:before',
-    text: 'That’s Vael and Vesper. Two sisters with one lamp between them. They take turns to keep watch.',
+    calm: 1,
+    text: 'Vael and Vesper are just ahead. Two sisters with one lamp between them. They take turns to keep watch.',
     how: 'low, neighbourly',
   },
   { id: 'isa.sis.start', on: 'boss:sisters:start', text: 'Strike the sister who’s holding the lamp. You’ll barely scratch the other one.', how: 'quick' },
@@ -346,7 +350,8 @@ Story.add({ who: 'isaude', radio: 1, where: 'vents', once: 1, pri: 8 }, [
   {
     id: 'isa.tam.before',
     on: 'boss:tamsin:before',
-    text: 'That’s Tamsin. Her bells have held the sea up for nineteen years. Nobody’s ever offered her a chair.',
+    calm: 1,
+    text: 'Tamsin is just ahead. Her bells have held the sea up for nineteen years. Nobody’s ever offered her a chair.',
     how: 'respect',
   },
   {
@@ -418,7 +423,7 @@ Story.add({ who: 'marrow', where: 'ossuary', pri: 9 }, [
   { id: 'mar.die.4', on: 'boss:marrow:end', once: 1, seq: 4, wait: 2, text: 'I kept good time, didn’t I?', how: 'asking somebody to say so' },
 ]);
 Story.add({ who: 'isaude', radio: 1, where: 'ossuary', once: 1, pri: 8 }, [
-  { id: 'isa.mar.before', on: 'boss:marrow:before', text: 'That’s Deacon Marrow, at the organ. He thinks his playing keeps the whale’s heart beating. [0.6] Go gently.', how: 'low' },
+  { id: 'isa.mar.before', on: 'boss:marrow:before', calm: 1, text: 'That’s Deacon Marrow you can hear, at the organ. He thinks his playing keeps the whale’s heart beating. [0.6] Go gently.', how: 'low' },
   { id: 'isa.mar.phase', on: 'boss:marrow:phase', wait: 6, text: 'I’ve tried to tell him she’s dead. He only plays louder.', how: 'wretched' },
   {
     id: 'isa.mar.end',

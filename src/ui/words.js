@@ -13,7 +13,7 @@ Object.assign(UI, {
     kit: ['Kit Sennen', '#cdd8d2'],
     line: ['', '#cfd8d6'], // the voice, once you know whose it is not
     unsounded: ['', '#f2f0ea'],
-    voices: ['', '#cfd8d6'],
+    voices: ['A distant voice', '#cfd8d6'], // people he hears and never meets
   },
   // The speaker, world and cinematics share one caption. Never lay out future
   // breaths as invisible text. Audio time and reading time are independent.

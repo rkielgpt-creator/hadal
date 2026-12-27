@@ -44,7 +44,7 @@ Object.assign(Story, {
   resetWatch() {
     if (this.F.hushed && this.F.hushed !== 'cut') this.set('hushed', 0);
     Object.assign(this, { calm: 9, loud: 0, quiet: 0, act2: 0, hurtBy: null });
-    this.w = { flask: null, still: 0, chat: 40, low: 0, talk: 0, fight: null, fork: null, walkT: 0, notice: 30 };
+    this.w = { flask: null, still: 0, chat: 40, low: 0, talk: 0, fight: null, fork: null, walkT: 0, notice: 30, first: 0 };
   },
   idOf(f) {
     const id = (f && (f.story || (f.spot && f.spot.id) || (f.def && f.def.id) || f.kindName)) || '';
@@ -128,8 +128,40 @@ Object.assign(Story, {
       if (f.kills && !f.great && (f.hp < 0.34 || f.sips > 1 || f.kills > 3)) this.moment('won', { wait: 0.8 });
     }
     this.lamps(p, w);
+    if ((w.first -= dt) < 0) {
+      w.first = 0.4;
+      this.firsts();
+    }
     if (this.onShoal()) this.shoal(p, w);
     this.idle(dt, w, p);
+  },
+  // The finer points of the game: how to tell that one has come up, and for how many seconds after that it is still worth explaining. She
+  // explains each once, the first time (first:<name> in text_isaude.js). Most put a notice on the screen in the same moment, which waits until
+  // she has finished
+  FIRSTS: {
+    rally: [25, () => G.did.rally],
+    slip: [25, () => G.did.slip],
+    whirl: [25, () => G.did.whirl],
+    swing: [25, () => G.did.hauls > 2 && !G.did.flung],
+    dare: [9, () => G.did.dares],
+    load: [9, () => G.did.loads],
+    bell: [5, () => G.did.belled],
+    marked: [9, () => Traits.ids().some(id => G.did['trait.' + id])],
+    restless: [240, () => !!Restless.now[G.region]], // it comes up while he is still sitting by the beacon
+    fish: [3, () => Story.quiet > 9 && Story.peace() && Fish.swarms.some(s => s.schools.some(g => !g.lost && dist2([g.cx, 0, g.cz], G.player.pos) < 7))],
+  },
+  firsts() {
+    const w = this.w;
+    if (G.mode !== 'play' || !G.player || G.player.dead) return;
+    const fresh = !w.firsts;
+    w.firsts = w.firsts || new Set(Object.keys(this.FIRSTS));
+    for (const k of w.firsts) {
+      const [ttl, now] = this.FIRSTS[k];
+      if (!now()) continue;
+      w.firsts.delete(k);
+      // whatever had come up before he got here is not news. Neither is anything to somebody who has turned the hints off
+      if (!fresh && Opt.get('hints')) this.moment('first:' + k, { ttl, notice: 1 });
+    }
   },
   // you stood by a cold lamp and went on without lighting it
   lamps(p, w) {
@@ -197,7 +229,7 @@ Object.assign(Story, {
       this.moment(this.dice.next() < 0.35 ? 'hum' : 'tug') || this.moment('tug');
     }
   },
-  // two pulls on the line, from the hero’s own hands
+  // two pulls on the line, from the hero’s own hands: talk to me. She answers, unless she has only just been talking
   tugged() {
     if (this.F.hushed) {
       if (this.F.hushed !== 'cut') return; // there are times she will not answer
@@ -206,9 +238,11 @@ Object.assign(Story, {
       this.moment('enter:' + G.region, { wait: 9 }); // what she would have said at the door
       return;
     }
-    if (this.quiet > 4 && this.w.chat < 25) {
+    if (this.quiet > 4 && !(this.clock - this.w.pulled < 8)) {
+      this.w.pulled = this.clock;
       this.w.chat = this.dice.rnd(40, 70);
-      this.moment('tug', { wait: 0.9, pri: 4 });
+      // with all her news told, she still answers
+      for (const m of ['pull', 'tug', 'pull:again']) if (this.moment(m, { wait: 0.9, pri: 4 })) break;
     }
   },
   // ───── a new place, a room
@@ -229,7 +263,7 @@ Object.assign(Story, {
   },
   entered(n) {
     // Connecting paths already count as leaving the previous room.
-    this.cancelCue(l => /^(room:|kind:|boss:.*:before$|overheard$|back$|enter:stair$|fork$|notme$)/.test(l.on));
+    this.cancelCue(l => /^(room:|kind:|overheard$|back$|enter:stair$|fork$|notme$)/.test(l.on) || (n?.kind !== 'lair' && /^boss:.*:before$/.test(l.on)));
     if (n?.kind !== 'base') this.cancelCue(l => ['walk', 'shoal:two', 'teach:lamp', 'leviathan', 'kill:chorister'].includes(l.on));
     if (n?.tpl !== 'shoal.stair') this.cancelCue(l => l.id === 'isa.count.10');
     const odd = this.w.odd;
@@ -248,6 +282,10 @@ Object.assign(Story, {
       this.set('been.stair');
       if (!this.F[k] && !this.F.cut && !this.flag('leads')) this.moment('enter:stair', { wait: 1.5, ttl: 8 });
     }
+    // A keeper's fight begins a few steps behind the door. Who it is has to be said in the room before, once that is quiet
+    const r = World.realm;
+    if (n.slot >= 0 && Rooms.defs[r?.slots?.[n.slot + 1]]?.kind === 'lair' && !r.nodes.some(m => m.kind === 'lair' && m.flags?.fallen))
+      this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 3, ttl: 300 });
     const spoke = this.moment('room:' + room, { wait: 1, ttl: 9 });
     if (this.F[k]) {
       if (!(this.clock - last < 240) && this.dice.next() < 0.3) this.moment('back', { wait: 1 });
@@ -258,7 +296,6 @@ Object.assign(Story, {
     if (room === 'shoal.stair') this.sound(0, 'stair');
     else if (n.kind !== 'base') this.sound(this.through());
     if (!spoke) this.moment('kind:' + n.kind, { wait: 3, ttl: 12 });
-    if (n.kind === 'lair' && !n.flags?.fallen) this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 0.6 });
     if (n.kind === 'quiet' && this.dice.next() < 0.5) this.moment('overheard', { wait: 5, ttl: 14, pri: 3 });
   },
   decided(n) {
@@ -402,6 +439,7 @@ Object.assign(Story, {
       this.moment('pickup:' + id, { wait: 4 });
       if (n && (id !== 'lead.vents' || n > 2)) this.moment('leads:' + n, { wait: 9, valid: () => count() === n });
     } else this.moment('pickup:' + id, { wait: 0.8 });
+    if (kind === 'sinker' && Opt.get('hints')) this.moment('first:sinker', { wait: 2.5, ttl: 20 });
   },
 });
 // something precious, and the room did not say what: a sinker that belongs to this region, or if they are all found, nacre
@@ -482,6 +520,8 @@ Story.fresh();
     });
   });
   on('nacre', () => S.moment('teach:nacre', { wait: 2.5, ttl: 20 }));
+  on('toll', d => d.phase === 'start' && Opt.get('hints') && S.moment('first:toll', { wait: 0.5, ttl: 8 }));
+  on('ownlight', () => S.moment('first:ownlight', { wait: 0.8, ttl: 8 }));
   on('growth', d => S.moment('growth:' + d.stat, { wait: 1 }));
   on('tug', S.tugged);
   on('hollow', d => {
