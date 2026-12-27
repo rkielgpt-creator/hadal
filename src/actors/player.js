@@ -647,10 +647,7 @@ class Player {
         if (g > -0.02) FX.sparks([q[0], g + 0.02, q[2]], d > 5 ? 5 : 2, [0, 1, 0], [2.6, 1.4, 0.5], min(5, 1 + d * 0.4));
         else FX.splash([q[0], 0, q[2]], 0.16, 3);
       }
-      if (d > 0.6 && d < 8 && (this.scrT = (this.scrT || 0) - dt) < 0) {
-        this.scrT = 0.55;
-        Snd.play('scrape', { p: q, v: 0.18 + d * 0.05 });
-      }
+      if (d > 0.6 && d < 8) Snd.run(this, 'scrape', q, 0.18 + d * 0.05, 0.9 + d * 0.03);
       this.tipL = q;
     } else this.tipL = null;
   }

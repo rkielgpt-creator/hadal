@@ -490,10 +490,10 @@ const CARRY = [
 const CRY = /(Idle|Notice|Atk|Hurt|Cry|Call|Wail|Howl|Die|Stagger|Wind|Heavy|Drone|Hum|Last|Scream|Sing|Pray|Moan|Wake|Lure|Alone|Hush)$|^(choirCut|gurgle)$/,
   LAST = /(Die|Last|Alone)$/;
 // what says that a blow is coming, from the breath before it to the weapon in the air. The music makes room for it (Snd.way)
-const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave)$|^(swing|swingBig|scrape)$/;
+const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave)$|^(swing|swingBig|scrape|penitentRoll)$/;
 // what falls in showers, and how many of it a second are heard
 const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
 const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
-const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'drown', 'death', 'tamsinSet']);
+const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'rest2', 'drown', 'death', 'death2', 'tamsinSet']);

@@ -20,6 +20,8 @@ const Hooks = {
     this.list.length = 0;
   },
 };
+// how loud and how fast the chain runs in each part of a cast; in the others it is taut, or in his hand
+const CHAIN = { fly: [0.7, 1], come: [0.5, 1.08], go: [0.4, 0.94], back: [0.6, 1.14] };
 const heftOf = f => (f.heft !== undefined ? f.heft : f.r > 0.6 ? 1 : 0);
 class Cast {
   constructor(p) {
@@ -125,6 +127,9 @@ class Cast {
     else if (this.phase === 'strain') this.strain(dt);
     else if (this.phase === 'back') this.back(dt, hand);
     if (!this.on) return;
+    // the chain is heard while it runs: out after the anchor, and in again over his hand
+    const runs = CHAIN[this.phase];
+    if (runs && !(this.phase === 'back' && this.t < this.hold)) Snd.run(this, 'chainRun', hand, runs[0], runs[1]);
     if (this.phase !== 'wind' || this.whirl) {
       b.swordFree = b.swordFree && b.swordFree.k === 1 ? b.swordFree : { k: 1 };
       b.swordFree.p = this.o;
@@ -287,7 +292,6 @@ class Cast {
     this.wave = 1;
     p.moveYaw = p.yaw;
     Snd.play(this.turns ? 'whirlLoose' : 'castThrow', { p: p.pos });
-    Snd.play('chainRun', { p: p.pos, v: 0.7 });
     G.shake(0.12);
   }
   fly(dt, hand) {
