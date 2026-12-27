@@ -391,10 +391,12 @@ function limbIK(body, S, W, l1, l2, pole, rig, iu, il) {
   body.P[iu] = S;
   return W;
 }
-// The grip axis is constant in the model's bind pose.
-function bindGrip(arm, hand, grip) {
-  arm.offset = vsub(grip, hand);
-  const axis = vnorm([arm.offset[0], arm.offset[1], 0]), z = [0, 0, 1];
+// How a shaft lies in the fist is constant in the model's bind pose. z: which way it runs there, out past the thumb, if that is not straight ahead
+function bindGrip(arm, hand, grip, z) {
+  const o = (arm.offset = vsub(grip, hand)),
+    axis = z ? across(o, z) : vnorm([o[0], o[1], 0]);
+  arm.palm = z ? vdot(o, axis) : hypot(o[0], o[1]); // from the wrist to the middle of the fist
+  z = z || [0, 0, 1];
   arm.inverse = qconj(qbasis(axis, vcross(z, axis), z));
 }
 // ───── the room a body takes up
@@ -609,8 +611,8 @@ const slant = b => (0.9 * b) / (0.9 + abs(b)); // how far the shaft leans in the
 // the pose wants the elbow, and square to that; say: how sure the pose is; now: how far round from there it is at present.
 // Everything it must not do has a price: turn the forearm or bend the wrist too far, leave the pose, hurry, dig into the ribs or stick up like a wing.
 // The arm is judged as it would be with the elbow there: the hand comes round the shaft and takes the wrist along. Judged by the wrist as it happens to be, every
-// step the elbow takes changes its mind, and a man standing still never comes to rest
-function elbowFor(P, S, G, h, l1, l2, n, along, off, p, m, dir, now, say, care, wrist, bulk) {
+// step the elbow takes changes its mind, and a man standing still never comes to rest. room: how near his spine it likes to be
+function elbowFor(P, S, G, h, l1, l2, n, along, off, p, m, dir, now, say, care, wrist, bulk, room) {
   const Ax = P[1][0], Ay = P[1][1], Az = P[1][2],
     bx = P[3][0] - Ax, by = P[3][1] - Ay, bz = P[3][2] - Az,
     bb = 1 / (bx * bx + by * by + bz * bz + 1e-9),
@@ -618,7 +620,7 @@ function elbowFor(P, S, G, h, l1, l2, n, along, off, p, m, dir, now, say, care, 
     cx = Sx + n[0] * along, cy = Sy + n[1] * along, cz = Sz + n[2] * along,
     px = p[0], py = p[1], pz = p[2], mx = m[0], my = m[1], mz = m[2],
     dx = dir[0], dy = dir[1], dz = dir[2],
-    i2 = 1 / l2, room = l1 * 0.78, i1 = 1 / l1, ll = l1 * l1 - l2 * l2, lo = abs(l1 - l2) + 0.02, hi = (l1 + l2) * 0.9985;
+    i2 = 1 / l2, i1 = 1 / l1, ll = l1 * l1 - l2 * l2, lo = abs(l1 - l2) + 0.02, hi = (l1 + l2) * 0.9985;
   let best = 1e9, at = 0, close = 0;
   if (bulk) {
     const x = (Sx + Gx) * 0.5, y = (Sy + Gy) * 0.5, z = (Sz + Gz) * 0.5;
@@ -731,7 +733,7 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
     fresh = !was.d || !(dt < 0.2),
     side = s ? -1 : 1,
     of = rig.offset,
-    h = hypot(of[0], of[1]); // from the wrist to the middle of the fist
+    h = rig.palm;
   // where fist and elbow were a moment ago, carried along by the body
   const d0 = fresh ? null : rotY(was.d, yaw),
     r0 = fresh ? null : rotY(was.r, yaw),
@@ -757,7 +759,7 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
       a = across(say < 1 ? vmad(pole, stay, 0.3 * (1 - say)) : pole, n, stay),
       m = vcross(n, a),
       now = p0 ? atan2(vdot(p0, m), vdot(p0, a)) : 0,
-      to = elbowFor(body.P, S, G, h, l1, l2, n, along, off, a, m, d, clamp(now, -1.3, 1.3), say, hold, rig.fused ? 0 : hold, body.bulk);
+      to = elbowFor(body.P, S, G, h, l1, l2, n, along, off, a, m, d, clamp(now, -1.3, 1.3), say, hold, rig.fused ? 0 : hold, body.bulk, body.room || l1 * 0.78);
     p = roll(a, n, fresh ? to : now + clamp(wrapA(to - now) * (1 - exp(-16 * dt)), -17 * dt, 17 * dt));
     e = [g[0] - n[0] * along - p[0] * off, g[1] - n[1] * along - p[1] * off, g[2] - n[2] * along - p[2] * off];
   }
@@ -976,7 +978,7 @@ class Humanoid {
     this.breath = 0;
     bindGrip(this.arms[0], bones[9], this.gripL);
     bindGrip(this.arms[1], bones[13], this.gripR);
-    for (const a of this.arms) a.far = this.len.ua + this.len.fa + hypot(a.offset[0], a.offset[1]);
+    for (const a of this.arms) a.far = this.len.ua + this.len.fa + a.palm;
     this.legs = [leg(14, 15, 16), leg(18, 19, 20)];
     this.edge = [0, 1, 0];
     this.swordQ = Q();

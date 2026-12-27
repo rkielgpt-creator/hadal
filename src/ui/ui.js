@@ -95,7 +95,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     roll: 'Roll',
     heavy: 'Heavy strike',
     flare: 'Raise the lantern',
-    cast: 'Cast the anchor',
+    cast: 'Throw the anchor',
     heal: 'Drink light',
     lock: 'Lock on',
   },
@@ -257,7 +257,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.unhint();
     const e = this.el.big;
     e.className = 'dead off';
-    e.innerHTML = LET('The sea keeps you') + (line ? `<p>${esc(line)}</p>` : '');
+    e.innerHTML = LET('You drowned') + (line ? `<p>${esc(line)}</p>` : '');
     void e.offsetWidth;
     e.classList.remove('off');
     setTimeout(() => this.vis('big', 0), 4300);
@@ -341,16 +341,16 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   // something picked up: relics speak for themselves, the rest is named here
   ITEM: {
-    lead: ['sinker', 'The first of two weights', 'Find the other, then ring the bell for home at the Sounding Stair.'],
+    lead: ['sinker', 'The first of two weights', 'Find the other one, then ring the big bell at the Sounding Stair.'],
     tinwhistle: ['breath', 'A tin whistle', 'Take it to Corrow’s basket at a landing.'],
   },
   found(d) {
     const s = d && typeof Sinkers !== 'undefined' && Sinkers.defs[d.item];
     if (s && !Story.shop && !Story.busy) return this.note({ svg: relic(d.item), title: s.name, text: s.rule, secs: 7 });
     if (d && d.item === 'lead.vents')
-      return this.note({ icon: 'sinker', title: 'The Foundry’s weight', text: 'The bell for home can do without it. The road further down can’t, when it opens.', secs: 7 });
+      return this.note({ icon: 'sinker', title: 'The Foundry’s weight', text: 'The big bell doesn’t need it. The road further down will, when it opens.', secs: 7 });
     if (d && /^lead\./.test(d.item) && G.bothWeights())
-      return this.note({ icon: 'sinker', title: 'You have both weights', text: 'Ring the bell for home in the right-hand arch of the Sounding Stair.', secs: 7 });
+      return this.note({ icon: 'sinker', title: 'You have both weights', text: 'Now ring the big bell, in the right-hand arch of the Sounding Stair.', secs: 7 });
     const q = d && this.ITEM[String(d.item).split('.')[0]];
     if (q) this.note({ icon: q[0], title: q[1], text: q[2], secs: 6 });
   },
@@ -453,7 +453,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['cast'],
       p: ['LT'],
       i: 'cast',
-      x: 'Cast your anchor at a foe',
+      x: 'Throw your anchor at a foe',
       on: () => typeof HC !== 'undefined' && !!HC.cast && UI.shown.flare === 2 && UI.foeNear(9),
       ok: () => G.did.cast,
     },

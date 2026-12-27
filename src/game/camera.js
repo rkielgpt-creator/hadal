@@ -170,7 +170,7 @@ Object.assign(G, {
     R.setCamera(pos, look, up, fov - this.fovK, asp);
     R.dof = [dofd, dofd * 0.35, dof, 1];
     R.rad = [0.5, 0.5, this.fovK * 3.2];
-    R.ab = 0.01 + this.fovK * 0.12 + this.hurtK * 0.02;
+    R.ab = (R.q > 1 ? 0.004 : 0) + this.fovK * 0.12 + this.hurtK * 0.02; // colours part at the rim of the picture: a trace of it, and more with a blow
     Snd.listen(pos, c.yaw);
     this.lastCam = { pos, look };
   },

@@ -12,6 +12,7 @@
 //   idx  Uint32Array       triangles, counter-clockwise from outside
 //   idx2 Uint32Array       the same mesh with fewer triangles, for when it is far away (optional)
 //   idx3 Uint32Array       and one between the two, for things seen large at a middle distance (optional, only with idx2)
+//   far true               shown to the eye from afar even if idx2 has less than 95% of the surface of idx: you have looked at it, and it will do
 //   uv, map                meshes with a picture of their surface only (atlas.mjs): Float32Array 2n places in it, 0..1, and the picture's name
 import fs from 'node:fs';
 import path from 'node:path';
@@ -198,7 +199,7 @@ export function encodeMesh(mesh, o = {}) {
   const bin = encodeRaw({ p, e, b, lay: m.lay, scl: Uint8Array.from(m.scl, s => clamp(Math.round(s * 16), 1, 255)), ix: m.idx, ix2: m.idx2, ix3: m.idx3, uv });
   const f = (x, d) => +x.toFixed(d);
   return {
-    head: { v: n, i: m.idx.length, i2: m.idx2 ? m.idx2.length : 0, ...(m.idx3 ? { i3: m.idx3.length } : {}), lo: lo.map(x => f(x, 5)), ext: f(ext, 6), pb, nb, sk, off: 0, len: bin.length, hi: hi.map(x => f(x, 4)), ...(uv ? { map: m.map } : {}) },
+    head: { v: n, i: m.idx.length, i2: m.idx2 ? m.idx2.length : 0, ...(m.idx3 ? { i3: m.idx3.length } : {}), lo: lo.map(x => f(x, 5)), ext: f(ext, 6), pb, nb, sk, off: 0, len: bin.length, hi: hi.map(x => f(x, 4)), ...(uv ? { map: m.map } : {}), ...(m.far ? { far: 1 } : {}) },
     bin,
   };
 }

@@ -10,11 +10,14 @@ import { V, clamp } from './sdf.mjs';
 import { thin, blend } from './mesh.mjs';
 import { decodeRaw } from './pack.mjs';
 const { min, max, abs, sqrt, floor } = Math;
-const here = path.dirname(fileURLToPath(import.meta.url)), packs = new Map();
+const here = path.dirname(fileURLToPath(import.meta.url)), packs = new Map(), root = path.resolve(here, '../..');
 
 function pack(name) {
   if (!packs.has(name)) {
-    const j = JSON.parse(fs.readFileSync(path.join(here, 'old', name + '.json'))), z = Buffer.concat(j.z.map(s => Buffer.from(s, 'base64')));
+    // the scenery of the first regions was never given up: it is taken from the last release
+    let f = path.join(here, 'old', name + '.json');
+    if (!fs.existsSync(f)) f = path.join(root, 'v', JSON.parse(fs.readFileSync(path.join(root, 'version.json'))).hash, 'data', name + '.json');
+    const j = JSON.parse(fs.readFileSync(f)), z = Buffer.concat(j.z.map(s => Buffer.from(s, 'base64')));
     packs.set(name, { meta: j.meta, bin: j.size ? zlib.inflateRawSync(z) : z });
   }
   return packs.get(name);

@@ -40,6 +40,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **What lies on the ground:** a region's `coat` (docs/GROUND.md) crunches under a step, a roll and a fall wherever it is seen to lie: `Snd.lies` works out the same noise that the shader paints by. A new coat called `gravel` needs a sound called `underGravel` in the pack of its region.
 
+**What grows on the ground** (docs/UNDERGROWTH.md) is heard by the names of its kinds. A kind called `reeds` may have up to four sounds, kept in the pack of its region: `thruReeds` when a leg or a falling body goes through it, `treadReeds` when a foot comes down in the midst of it, `shyReeds` when it closes before him, `wakeReeds` when it lights up. The region has two more: `REGIONGrows` for new ground on which everything comes up, and the loop `REGIONMeadow` for where it stands thick. Only what is drawn is heard, so a phone, which draws less, hears less. All of this is in `src/audio/meadow.js`, the sounds in `recipes/growth.mjs`; `tests/meadow.js` walks through every kind.
+
 **Fish** need nothing (docs/FISH.md): a school near him flutters and goes round him when it circles his lamp, slaps when it bolts, and what has `wings` is heard once for every beat that is drawn. The size of the kind decides the pitch. All of this is in `src/audio/wild.js`.
 
 **A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music and the echo of the last blow step back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.

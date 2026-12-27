@@ -130,6 +130,23 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   );
   const tris = Undergrowth.near * 96 + Undergrowth.far * 24;
   check(tris < Undergrowth.most[R.q] * 1.03, tris + ' triangles after a while');
+  // where something is set down it goes at once, and where it burns within the time that was given
+  {
+    const [s] = [...Undergrowth.sites.values()].filter(q => q.n > 40),
+      all = r => { let n = 0; for (let i = 0; i < s.n; i++) if (hypot(s.at[i * 6] - x, s.at[i * 6 + 2] - z) < r && s.bytes[i * 24 + 13]) n++; return n; },
+      most = Array.from({ length: s.cells.length / 5 }, (_, i) => s.cells.subarray(i * 5, i * 5 + 5)).reduce((a, b) => (b[4] > a[4] ? b : a)),
+      [x, , z] = most,
+      [had, round] = [all(0.8), all(3)];
+    check(had > 2, 'nothing grows where most of it grows');
+    Undergrowth.clear(x, z, 0.4);
+    const left = all(0.8);
+    check(all(0.4) === 0 && left < had && all(3) === round - (had - left), 'the wrong ones were cleared away');
+    Undergrowth.clear(x, z, 0.8, 1.5);
+    step(30);
+    check(all(0.8) > 0, 'it burns in no time');
+    step(75);
+    check(all(0.8) === 0 && all(3) === round - had && !Undergrowth.going.length, 'the wrong ones have burnt');
+  }
   out[region] = { places, perMetre: +(places / metres).toFixed(1), most: over, tris, fronts };
 }
 // a room that goes takes its plants along, and a region its texture
