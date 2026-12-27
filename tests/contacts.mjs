@@ -48,7 +48,8 @@ export default async function ({js}) {
     Chorister.prototype.extras = function (...args) {
       const {P,R,n} = this.rig;
       if (n !== 60) throw Error('unexpected choir layout');
-      for (let i=22;i<n;i++) P[i] = R[i] = undefined;
+      // Each of these bones has a list of its own for its place, which is written into. Its turn is still its parent's at this point.
+      for (let i=22;i<n;i++) { P[i].fill(NaN); R[i] = [NaN,NaN,NaN,NaN]; }
       original.apply(this,args);
       for (let i=22;i<n;i++) {
         if (!P[i]?.every(Number.isFinite) || !R[i]?.every(Number.isFinite))
