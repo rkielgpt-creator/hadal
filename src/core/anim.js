@@ -665,7 +665,7 @@ function locomotion(out, st, phase, vx, vz, o) {
     ch = G.ch.o,
     hd = G.hd.o;
   out[hp] += -s1 * lerp(0.022, 0.012, run) * W;
-  out[hp + 1] += (lerp(-0.028, -0.075, run) + lerp(-0.016, 0.03, run) * cos((phase - duty * 0.5) * 2 * TAU) * -1) * W;
+  out[hp + 1] += (lerp(-0.028, -0.045, run) + lerp(-0.016, 0.03, run) * cos((phase - duty * 0.5) * 2 * TAU) * -1) * W;
   out[hp + 2] += run * 0.03 * W;
   const lean = lerp(0.05, o.leanRun || 0.2, run) * dz,
     side = lerp(0.03, 0.1, run) * dx;
