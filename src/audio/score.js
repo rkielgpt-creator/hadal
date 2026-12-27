@@ -477,6 +477,8 @@ const CARRY = [
   // her room is thirty metres across, and everybody in it is meant to hear
   [/^tamsin(Bell|Falls|Set|Roar|Gush|Hammer|Haul)$|^casting(Burst|Shatter)$/, 20],
   [/^(tamsin(Jingle|Tick)|casting(Bit|Clod|Hand))$/, 6],
+  // bodies no larger than his that come down
+  [/^(hound|chorister|fencer)Fall$|^(penitentKnees|gleanerSlip|houndBite)$/, 8],
   // what a foot, a hand or a drop does, and the leaves it goes through
   [/^(thru|tread|shy|wake)[A-Z]/, 4.5],
   [/^(step|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel)$/, 4.5],

@@ -116,7 +116,7 @@ const GLE_MOVES = {};
     [0.75, { up: -0.86, tilt: [8, 5], kL: 0, kR: 0, wide: 1.45, heart: [-8, 0] }],
     [2.4, { up: -0.92, tilt: [10, 7], kL: 0, kR: 0, wide: 1.42 }],
     [3, all],
-  ]);
+  ], { lands: [[0.5, 0.6, 'gleanerDrop', 0.6]] });
   K('spit', 1.6, [
     [0, { up: -0.8, wide: 1.4, kR: 0 }],
     [0.3, { up: -0.5, tilt: [-20, 0], L: [0.9, 1.3, 1.1], R: [-0.9, 1.3, 1.1], kL: 1, kR: 1, open: [1, 1], heart: [-26, 0], wide: 1.3 }],
@@ -131,7 +131,7 @@ const GLE_MOVES = {};
     [1.35, { up: -1.35, tilt: [12, 14], kL: 0, kR: 0, wide: 1.6, drop: 0.12, heart: [10, 12], open: [1, 1] }],
     [1.6, { up: -1.82, tilt: [5, 8], kL: 0, kR: 0, wide: 1.72, drop: -0.18, heart: [0, 0], open: [1, 1] }],
     [2.6, { up: -1.92, tilt: [3, 5], kL: 0, kR: 0, wide: 1.75, drop: -0.24, open: [0.4, 0.4] }],
-  ], { dead: true });
+  ], { dead: true, lands: [[1.5, 1.4, 'gleanerDrop']] });
 }
 
 class Gleaner extends Beast {
@@ -193,9 +193,11 @@ class Gleaner extends Beast {
     }
     return L;
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.95, 1.05) };
-    if (what === 'attack') Snd.play(m.name === 'mend' ? 'gleanerMend' : m.kind === 'heavy' ? 'gleanerWind' : 'gleanerAtk', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.95, 1.05), ...o };
+    if (what === 'wind') Snd.play('gleanerWind', at);
+    // where all of it comes down, that is what is heard (over)
+    else if (what === 'attack') m.name === 'castNet' || Snd.play(m.name === 'mend' ? 'gleanerMend' : Creature.heavy(m) ? 'gleanerHeavy' : 'gleanerAtk', at);
     else if (what === 'notice') Snd.play('gleanerNotice', at);
     else if (what === 'hurt') Snd.play('gleanerHurt', at);
     else if (what === 'open') Snd.play('gleanerStagger', at);
@@ -217,7 +219,7 @@ class Gleaner extends Beast {
       poise *= 1.8;
       this.ready(12);
       this.mind.cool = 0.8;
-      Snd.play('gleanerDrop', { p: this.pos });
+      Snd.play('gleanerSlip', { p: this.pos });
     }
     return super.hurt(d, poise, h);
   }
@@ -270,12 +272,12 @@ class Gleaner extends Beast {
           const big = m.name === 'castNet',
             q = big ? this.pos : this.sk.P[9];
           FX.splashOrDust([q[0], World.height(q[0], q[2]) + 0.02, q[2]], big ? 1.5 : 0.6);
-          Snd.play(big ? 'gleanerDrop' : 'gleanerHeavy', { p: q });
+          Snd.play(big ? 'gleanerDrop' : 'gleanerSlap', { p: q });
           G.shake(big ? 0.45 : 0.18);
         });
       if (m.name === 'castNet') {
         this.at(0.74, 'off', () => {
-          Snd.play('gleanerHeavy', { p: this.pos });
+          Snd.play('gleanerLeap', { p: this.pos });
           FX.splashOrDust(this.pos, 1);
         });
         if (this.ct > 1.6 && this.ct < 1.74 && !this.hitOn.p) {

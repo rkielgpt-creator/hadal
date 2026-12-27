@@ -1091,11 +1091,15 @@ class Chorister extends Walker {
     super.stand();
     if (this.cloth) this.cloth.fresh = true;
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: this.note * rnd(0.95, 1.06) };
-    if (what === 'attack') {
-      if (m.name === 'wail' || m.kind === 'heavy' || m.kind === 'slam') Snd.play('choirWind', at);
-      this.cry = m.hit[0][0] - 0.34;
+  voice(what, m, o) {
+    const at = { p: this.pos, r: this.note * rnd(0.95, 1.06), ...o };
+    if (what === 'wind' || (m && m.name === 'wail')) Snd.play('choirWind', at);
+    else if (what === 'attack') {
+      if (m.swing === false) {
+        if (Creature.heavy(m)) Snd.play('choirWind', at);
+        at.top = this.until(m.hit[0][0]);
+      }
+      if (!this.only || random() < 0.8) Snd.play(Creature.heavy(m) ? 'choristerHeavy' : 'choirAtk', at);
     } else if (what === 'notice') Snd.play('choirCut', { ...at, r: this.note });
     else if (what === 'hurt' && random() < 0.6) Snd.play('choirHurt', at);
     else if (what === 'open') Snd.play('choristerStagger', at);
@@ -1309,10 +1313,6 @@ class Chorister extends Walker {
     this.rig.dig = m && m.slam ? 0.09 : m && m.hit ? 0.04 : 0.015;
     if (this.state === 'notice') this.at(0.84, 'cry', () => Snd.play('choirCry', { p: this.pos, r: this.note }));
     if (this.state === 'attack' && m) {
-      if (this.cry !== null && this.ct > this.cry) {
-        this.cry = null;
-        if (!this.only || random() < 0.8) Snd.play('choirAtk', { p: this.pos, r: this.note * rnd(0.93, 1.08) });
-      }
       if (m.name === 'wail') {
         this.singing = this.ct < 1 ? smooth(0.2, 0.95, this.ct) * 0.5 : 1;
         if (this.ct > 1.06 && this.ct < 1.8) {

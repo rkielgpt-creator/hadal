@@ -174,7 +174,7 @@ class Hung {
     this.v = [(to[0] - this.mid[0]) / T, -LOAD.v, (to[2] - this.mid[2]) / T];
     this.E1 = e;
     Snd.play('loadPart', { p: e });
-    Snd.play('loadFall', { p: this.o, r: this.d.pitch });
+    Snd.play('loadFall', { p: this.o, r: this.d.pitch, top: T });
     Impact.hold(0.6, 0.35);
     if (this.d.line !== 'lod_root') FX.sparks(e, 22, [0, 1, 0], [3, 1.7, 0.6], 6);
     FX.dust(e, 7, 0.5);

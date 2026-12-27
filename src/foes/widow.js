@@ -49,7 +49,7 @@ const WID_MOVES = {};
     [0.89, { y: -0.04, z: 0.3, pitch: 12, head: [10, 0], jaw: -21, rod: [12, 8] }],
     [1.1, { y: -0.06, z: 0.24, pitch: 10, head: [10, 8], jaw: -14, rod: [4, 0] }],
     [1.65, all],
-  ], { root: [[0, 0], [0.66, -0.25], [0.9, 1.6], [1.05, 1.7]], reach: 0.95, least: 0.3, most: 1.5, stop: 0.1, hit: [[0.8, 0.92]], dmg: 24, kind: 'heavy', peak: 0.68,
+  ], { root: [[0, 0], [0.66, -0.25], [0.9, 1.6], [1.05, 1.7]], reach: 0.95, least: 0.3, most: 1.5, stop: 0.1, hit: [[0.8, 0.92]], dmg: 24, kind: 'heavy', peak: 0.68, swing: 'widowBite', fast: 0.085,
     use: { near: 0, far: 3.0, arc: 0.55, w: 1.2, cost: 24, cool: 4, tags: ['punish', 'opener', 'patient'] }, next: { rake: 0.6 }, link: 1.2 });
   K('rake', 1.15, [
     [0, all],
@@ -116,7 +116,7 @@ const WID_MOVES = {};
     [0.5, { y: -0.36, pitch: 12, roll: 7, head: [16, 10], jaw: 30, rod: [30, 24], rodY: 20 }],
     [2.4, { y: -0.36, pitch: 11, roll: 6, head: [18, 6], jaw: 26, rod: [28, 24], rodY: 16 }],
     [3, all],
-  ]);
+  ], { lands: [[0.5, 0.7, 'widowFall', 0.55]] });
   K('spit', 1.6, [
     [0, { y: -0.34, jaw: 26 }],
     [0.3, { y: -0.12, pitch: -18, head: [-34, 0], jaw: 42, rod: [-40, -20], L: [0.7, 1.1, 0.9], R: [-0.7, 1.1, 0.9], kL: 1, kR: 1 }],
@@ -131,7 +131,7 @@ const WID_MOVES = {};
     [1.7, { y: -0.36, pitch: 4, head: [14, 5], jaw: -17, rod: [30, 32], L: [0.13, 0.6, 0.86], R: [-0.13, 0.6, 0.86], kL: 1, kR: 1 }],
     [2.4, { y: -0.44, pitch: 9, roll: 5, head: [24, 10], jaw: -15, rod: [38, 38], L: [0.2, 0.1, 0.92], R: [-0.2, 0.1, 0.92], kL: 1, kR: 1 }],
     [3.2, { y: -0.46, pitch: 10, roll: 6, head: [27, 12], jaw: -12, rod: [42, 40], L: [0.24, 0.05, 0.94], R: [-0.24, 0.05, 0.94], kL: 1, kR: 1 }],
-  ], { dead: true });
+  ], { dead: true, lands: [[2.35, 1.3, 'widowFall']] });
 }
 const WID_HOMES = [[0.7, 0.5], [-0.7, 0.5], [0.58, -0.84], [-0.58, -0.84]];
 const WID_PLANS = {
@@ -223,10 +223,11 @@ class Widow extends Beast {
       [P[13], P[14], 0.09, 'arm'],
     ];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.95, 1.05) };
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.95, 1.05), ...o };
     if (what === 'attack' && (m.name === 'beckon' || m.name === 'douse')) return; // then it is the lamp that is heard (sounding)
-    if (what === 'attack') Snd.play(m.name === 'bite' ? 'widowBite' : 'widowAtk', at);
+    if (what === 'wind') Snd.play('widowWind', at);
+    else if (what === 'attack') m.name === 'bite' || Snd.play('widowAtk', at); // with her mouth full she says nothing
     else if (what === 'notice') Snd.play('widowRise', at);
     else if (what === 'hurt' || what === 'open' || what === 'stab') Snd.play('widowHurt', at);
     else if (what === 'die') Snd.play('widowDie', at);
