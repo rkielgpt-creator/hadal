@@ -22,6 +22,7 @@ const WID = new Dials({
 const WID_ALL = { y: -0.02, z: 0, pitch: 2, roll: 0, turn: 0, head: [2, 0], jaw: 5, rod: [0, 0], rodY: 0, L: [0.62, 0.35, 0.85], R: [-0.62, 0.35, 0.85], kL: 0, kR: 0, tail: [0, 0] };
 const WID_ON = WID.pose(WID_ALL),
   WID_EASE = WID.pose({ y: -0.24, pitch: 0, head: [13, 0], jaw: -17, rod: [4, 0], L: [0.4, 0.05, 0.62], R: [-0.4, 0.05, 0.62] });
+const WID_OUT = 3.6; // seconds that water keeps her lamp out
 const WID_MOVES = {};
 {
   const all = WID_ALL,
@@ -247,6 +248,16 @@ class Widow extends Beast {
   onMove(name) {
     if (name !== 'douse') this.relight();
   }
+  // Water puts it out, and that was not her doing. Without it she does not know where anybody is: she stands and feels for it until it has caught again
+  onSoak(what, k) {
+    if (what !== 'water' || k < 0.35 || this.dead || this.dormant || this.drowned > 0) return;
+    this.dark = this.lampK = this.flare = 0;
+    this.breakOpen(WID_OUT);
+    this.drowned = WID_OUT;
+    const p = this.sk.P[9];
+    Snd.play('sizzle', { p, v: 1, r: 0.9 });
+    for (let i = 0; i < 9 * FX.q; i++) Soak.steam(vadd(p, [fxr(-0.1, 0.1), fxr(0, 0.15), fxr(-0.1, 0.1)]), 0.8);
+  }
   // The lamp hums like a beacon while it calls, and sinks with the light when she pinches it out. In the dark there is only wet cloth, going round you
   sounding(dt) {
     const m = this.state === 'attack' && this.clip,
@@ -309,6 +320,10 @@ class Widow extends Beast {
   }
   over(P, dt) {
     const m = this.clip;
+    if (this.drowned > 0 && (this.drowned -= dt) <= 0 && !this.dead) {
+      this.dark = 1e-3;
+      this.relight();
+    }
     if (this.dark > 0) {
       this.dark -= dt;
       if (this.dark <= 0 || this.dead || this.state === 'open') {
@@ -432,7 +447,7 @@ class Widow extends Beast {
     this.breath += dt * (this.roused ? 2.1 : 1.15);
     const b = 0.5 + 0.5 * sin(this.breath * 2),
       life = this.dead ? 1 - smooth(0.9, 2.6, this.deadT) : 1;
-    this.lampK = damp(this.lampK, this.dark > 0 ? 0.02 : 1, this.dark > 0 ? 12 : 9, dt);
+    this.lampK = damp(this.lampK, this.dark > 0 || this.drowned > 0 ? 0.02 : 1, this.dark > 0 ? 12 : 9, dt);
     this.sounding(dt);
     this.flare = damp(this.flare, 0, 3, dt);
     const k = (this.lampK * (0.72 + 0.34 * b) + 0.8 * hot + 1.1 * this.flare) * life;

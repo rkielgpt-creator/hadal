@@ -19,9 +19,10 @@ const FLAIL = {
   fall: 8, // and only the ground
   brace: 9, // seconds before the same one can be swung again: it has learnt to dig its heels in
   stray: 1, // metres past the edge of the path it may come down
+  sees: 0.45, // seconds before a jar is there that somebody who sees it coming can do something about it
 };
 const Flail = {
-  list: [], // those in the air: {f, v, at, t, hit, by, to}
+  list: [], // those in the air: {f, v, at, t, hit, saw, by, to}
   striking: false, // a blow is being dealt by a body on the chain, or thrown from it
   can(f) {
     if (!f || f.dead || f.gone || f.heft || f.flail === false || f.keeper || G.time < (f.braced || 0)) return false;
@@ -41,7 +42,7 @@ const Flail = {
       if (!f.fall.on) f.drop0(null, 0, { tone: 0.28, fade: 3 });
     } else f.set('slung', 9);
   },
-  // hold its chest at p, moving at v; out is away from the hand
+  // hold its chest (a jar: its middle) at p, moving at v; out is away from the hand
   hold(f, p, v = [0, 0, 0], out = [0, 0, 1]) {
     const F = f.fall;
     f.st = 0; // nobody gets up from this
@@ -61,7 +62,7 @@ const Flail = {
       F.hurl(v);
       f.landed0 = 0;
     }
-    this.list.push({ f, v: v.slice(), t: 0, at: f.core(), hit: new Set([f]), by, to });
+    this.list.push({ f, v: v.slice(), t: 0, at: f.core(), hit: new Set([f]), saw: new Set(), by, to });
   },
   // the velocity that takes it from a to b, going over the ground at `sp`. The sea slows a body that has nothing to hold on to
   aim(f, a, b, sp) {
@@ -79,12 +80,22 @@ const Flail = {
   strike(f, o, p, v, dmg, poise, move, by) {
     const k = this.k(by),
       dir = vnorm([v[0], 0.12 * vlen(v), v[2]]);
+    const warded = f.ware && o.wards && o.wards(dir);
+    if (warded) {
+      // it breaks on what he holds in its way, and he feels a part of it. What was in it goes over him all the same
+      Snd.play('hitMetal', { p, v: 1, r: rnd(0.8, 0.9) });
+      FX.sparks(p, 12, vmul(dir, -1), [2.4, 1.6, 0.8], 5);
+      f.burst({ p, dir });
+      dmg *= 0.3;
+      poise *= 0.5;
+    }
     this.striking = true;
-    // thrown into somebody light, both go down. Anyone heavier only feels the weight of it
-    const over = move === 'thrown' && o.fall && o.drop0 && (o.mass || 1) < 1.6,
+    // thrown into somebody light, both go down. Anyone heavier only feels the weight of it, and a jar knocks nobody over
+    const over = move === 'thrown' && !warded && o.fall && o.drop0 && (o.mass || 1) < 1.6 && (!f.ware || f.mass > 0.9),
       res = o.hurt(dmg * k * (1.6 - 0.6 * G.easy), (over ? 0.35 : 1) * poise * by.mods.poise, { p, dir, swing: dir, part: 'body', by, move, heavy: true });
     if (over && res === 'flesh' && !o.dead && o.state !== 'open' && o.state !== 'down') o.fell({ p, dir, lift: 0.6 }, 2.4);
-    if (!f.dead) f.hurt(FLAIL.self * k, 0, { p: vlerp(f.core(), p, 0.5), dir: vmul(dir, -1), swing: vmul(dir, -1), by, move });
+    if (f.ware) f.worn({ p, dir, on: o, thrown: move === 'thrown' });
+    else if (!f.dead) f.hurt(FLAIL.self * k, 0, { p: vlerp(f.core(), p, 0.5), dir: vmul(dir, -1), swing: vmul(dir, -1), by, move });
     this.striking = false;
     Answer.struck(by, dmg * k, res);
     Bus.emit('hit', { foe: o, dmg: dmg * k, heavy: true, part: 'body', p, move });
@@ -101,6 +112,12 @@ const Flail = {
       into = vmul(n, -1),
       at = vmad(p, into, 0.22),
       s = f.hides && f.hides[0] && f.hides[0].def.blood;
+    if (f.ware) {
+      f.burst({ p: vmad(p, into, f.r), dir: into, n });
+      G.hitstop(0.04);
+      Input.buzz(35);
+      return Load.knock(vmad(p, into, 0.3), { v: vmul(into, speed * sqrt(f.mass)), by });
+    }
     if (!f.dead) this.own(f, FLAIL.wall * k, 40, { p: at, dir: into, swing: into, by, move: 'thrown', heavy: true });
     // it leaves something of itself there
     if (s && s.run && Wounds.level !== 'none') {
@@ -125,19 +142,21 @@ const Flail = {
   },
   // everyone a body goes through as its chest moves from a to b. seen: those it has struck already
   sweep(f, a, b, out, seen, r, on) {
-    const a1 = vmad(a, out, 0.55),
-      b1 = vmad(b, out, 0.55);
+    const ways = f.paths ? f.paths(a, b) : [[a, vmad(a, out, 0.55), b, vmad(b, out, 0.55), r]];
     for (const o of G.foes) {
       if (seen.has(o) || o === f || o.dead || o.dormant || o.gone || o.far) continue;
-      const h = G.sweep(a, a1, b, b1, o.caps(), r);
+      let h = null;
+      for (const w of ways) h = h || G.sweep(w[0], w[1], w[2], w[3], o.caps(), w[4]);
       if (!h) continue;
       seen.add(o);
       if (on(o, h) === false) return;
     }
   },
-  // is there something solid at (x, z) for a body at height y? Its face, or null. The edge of the path is not a thing: over that it can fly
-  solid(x, y, z, r) {
+  // is there something solid at (x, z) for a body at height y? Its face, or null. The edge of the path is not a thing: over that it can fly.
+  // but: a thing that broke off there, and does not stand in its own way
+  solid(x, y, z, r, but) {
     for (const s of World.blockers(x, z, r)) {
+      if (but && (s.thing === but || y > s[3])) continue;
       const dx = x - s[0],
         dz = z - s[1],
         m = s[2] + r,
@@ -155,6 +174,34 @@ const Flail = {
       if (g > 0.4) return [-gx / g, 0, -gz / g]; // steeper than a man could walk up
     }
     return null;
+  },
+  // Whoever it is coming for, and sees it come, may be gone before it is there: the cunning, if they are doing nothing else, and nobody twice running
+  seen(q, c, flat, sp) {
+    for (const o of G.foes) {
+      if (q.saw.has(o) || o.dead || o.dormant || o.gone || o.far || !o.evade) continue;
+      const x = o.pos[0] - c[0],
+        z = o.pos[2] - c[2],
+        on = x * flat[0] + z * flat[2],
+        off = x * flat[2] - z * flat[0];
+      if (on < 0.4 || on > sp * FLAIL.sees || abs(off) > o.r + q.f.r + 0.4) continue;
+      q.saw.add(o);
+      if (o.state !== 'fight' || Soak.great(o) || o.heft || G.time < (o.sawT || 0) || abs(wrapA(yawOf(o.pos, c) - o.yaw)) > 1.1 || o.alight || o.bitten > 0) continue;
+      // to the side it stands on already, if there is room
+      const side = k => [flat[2] * k, 0, -flat[0] * k],
+        room = k => {
+          const d = side(k),
+            X = o.pos[0] + d[0] * 1.3,
+            Z = o.pos[2] + d[2] * 1.3,
+            [a, b] = World.collide(X, Z, o.r);
+          return hypot(a - X, b - Z) < 0.25;
+        },
+        k = off < 0 ? -1 : 1,
+        way = room(k) ? k : room(-k) ? -k : 0;
+      if (!way || !o.evade(side(way), on / sp)) continue;
+      o.sawT = G.time + 8;
+      if (q.to === o) q.to = null; // it does not turn after it
+      Bus.emit('evaded', { foe: o, ware: q.f });
+    }
   },
   // back from past the edge at its own pace, as if the swell brought it: where a body at (x, z) may be now
   home(f, x, z, r, dt) {
@@ -206,9 +253,10 @@ const Flail = {
         turn(q.v[0] * k + q.v[2] * s, q.v[1], q.v[2] * k - q.v[0] * s);
       }
     }
+    if (f.ware && sp > 5 && !q.done) this.seen(q, c, flat, sp);
     // something solid
     const tip = vmad(c, flat, 0.2),
-      n = sp > 4 && !q.done ? this.solid(tip[0], c[1], tip[2], 0.22) : null;
+      n = sp > 4 && !q.done ? this.solid(tip[0], c[1], tip[2], f.ware ? f.r : 0.22, f.T) : null;
     if (n && vdot(n, flat) < -0.35) {
       this.dash(f, c, n, sp, q.by);
       turn(n[0] * 1.5, 0.7, n[2] * 1.5);
@@ -220,6 +268,7 @@ const Flail = {
         turn(q.v[0] * 0.45, q.v[1] * 0.5 + 0.9, q.v[2] * 0.45);
         return false; // one at a time: it is slower now
       });
+    if (f.gone) return true; // a jar flies no farther
     // out over the shallows, but not out of the world
     if (sp > 0.5 && World.walk(c[0], c[2]) > FLAIL.stray && World.walk(c[0] + flat[0] * 0.2, c[2] + flat[2] * 0.2) > World.walk(c[0], c[2])) turn(q.v[0] * 0.1, q.v[1], q.v[2] * 0.1);
     const g = World.height(c[0], c[2]);
@@ -229,6 +278,7 @@ const Flail = {
         f.onSling({ p: c, v: q.v, out: vmul(flat, -1), held: false });
         return false;
       }
+      if (f.ware) return (f.burst({ p: [c[0], max(g, c[1] - 0.25), c[2]], dir: vnorm([q.v[0], q.v[1] * 0.4, q.v[2]]), n: [0, 1, 0] }), true);
       f.onSling(null);
       this.land(f, c, g, q);
       if (!f.dead) f.reel({ dir: flat, p: c }, 2.4);

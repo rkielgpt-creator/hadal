@@ -13,6 +13,7 @@ Sparks, silt, drops, embers, flashes, shocks and the wake of a weapon. The recip
 | `FX.dust(p, n, r, c)` | Silt, and grit thrown out of it. Leave `c` out: it is then what this region's floor is made of |
 | `FX.splash(p, r, n)` | Something falls into water. From 10 drops and 0.4 m on it throws up a crown |
 | `FX.embers`, `FX.lick`, `FX.dissolve`, `FX.column` | Embers, fire, a body going back to the sea, a shaft of light |
+| `FX.tongue(foot, v, way, s, life)` | A sheet of flame that stands on something that burns and moves. `way` says where it points and how far it reaches |
 | `FX.wave(x, z, strength, end)`, `FX.ring` | A shock running along the ground and over water. `ring` is for the ones that hurt: whoever asks for it moves it |
 | `Impact.land(p, weight)` | Something heavy comes down. It chooses among all of these, and the sound |
 | `new Trail({ life, c, c2 })` | The wake of a weapon. Call `add(hilt, point, strength)` once a frame, after the body has been posed, or it lags a frame behind. Push it to `FX.trails` |
@@ -30,6 +31,7 @@ Sparks, silt, drops, embers, flashes, shocks and the wake of a weapon. The recip
 | 5 | ring on the ground | 13 | drop of water, a lens |
 | 6 | light in murky water | 14 | flash of metal on metal |
 | 7 | dark fleck, lit | 16 | grain of stone, lit |
+| 12 | sheet of flame, standing on its foot | | |
 
 15 is the shock and only comes from `FX.dome`. Shapes 1, 7, 13 and 16 are lit where they are, by the sea, the lantern and the lamps near by. Give silt and stone the colour they have in the common light of the place.
 
