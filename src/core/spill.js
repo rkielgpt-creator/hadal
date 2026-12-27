@@ -235,7 +235,8 @@ ${GLSL_DROP}
 ${GLSL_TWO}
 void main(){vec2 p=vQ;float s=vB.y*61.,k=vB.x,lo=vD.z,tl=vD.w,cv=0.,t=0.,hh=0.,sf=clamp(vP*1.1,.03,.9);vec2 n=nz(p*.13+vec2(s*.37,s*.71)),m=nz(p*.41+vec2(s*.13,-s*.29));float r=length(p);
  if(k<.5){vec2 g=drop(p,s,lo,tl,sf,vP<.34);cv=g.x;t=g.y;}
- else if(k<1.5){float d=vB.z*(1.+n.x*.9+m.y*.35)-r;cv=smoothstep(0.,sf,d);t=cv*sqrt(clamp(d/.13,.05,1.));} // a pool, let out from the middle
+ else if(k<1.5){ // a pool, let out from the middle. Its edge is let in over two texels and a half: where it went from nothing to all in one, the line that the ground shader finds between them was a stair
+  float d=vB.z*(1.+n.x*.9+m.y*.35)-r,e=clamp(d/(vP*2.5),0.,1.);cv=min(1.,e*9.);t=sqrt(clamp(d/.13,.05,1.));t=mix(min(t,-log(1.-.96*e)/(6.*vD.x)),t,smoothstep(.5,1.,e));}
  else if(k<2.5){ // paving giving way: jagged spokes, rings between them, a crushed heart
   float an=atan(p.y,p.x)/6.2831853*tl+m.x*.55*smoothstep(0.,1.,r)+n.x*.5;float j=floor(an),f=abs(fract(an)-.5)*6.2831853/tl*r;float len=.55+.8*h(s+mod(j+99.,tl));float ln=smoothstep(max(.030*(1.2-r/len)+.006,sf*.6),.0,f-.004)*step(r,len);
   float rg=0.;for(int i=0;i<3;i++){float R=.28+.26*float(i)+.10*h(s+j*3.+float(i));rg=max(rg,smoothstep(max(.022,sf*.6),.0,abs(r-R-n.y*.12))*step(.45,h(s+j*5.+float(i)*9.))*step(r,len));}
@@ -284,7 +285,11 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(uS,q,0);float t0=s.
 // and that pool laid into the window
 const FS_POUR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 w;uniform sampler2D uS;uniform sampler2D uCau;uniform vec4 uO;uniform vec4 uC;uniform vec4 uC2;uniform float uDry; // uO: texel to pool, x y times z
 ${GLSL_TWO}
-void main(){vec2 u=(gl_FragCoord.xy-uO.xy)*uO.z;if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))discard;vec2 s=textureLod(uS,u,0.).rg;float T=max(s.r,min(s.g,.09));if(T<.012)discard;float a=sqrt(clamp(T/${STAIN_T}.,0.,1.)),g=texture(uCau,u*vec2(.9,.6)+uC2.r).b-.5+(texture(uCau,u*2.1+uC2.r*3.).a-.5)*.5;
+void main(){vec2 u=(gl_FragCoord.xy-uO.xy)*uO.z;if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))discard;
+ // a cell is wet or it is dry, so its edge would come out as a stair: how much of the cells round here is wet is a smooth thing, and the edge lies where it is half of them
+ int N=textureSize(uS,0).x;vec2 q=u*float(N)-.5,i0=floor(q),f=q-i0,e=1.-f;vec4 wx=vec4(e.x*e.x*e.x,4.-f.x*f.x*(6.-3.*f.x),4.-e.x*e.x*(6.-3.*e.x),f.x*f.x*f.x)/6.,wy=vec4(e.y*e.y*e.y,4.-f.y*f.y*(6.-3.*f.y),4.-e.y*e.y*(6.-3.*e.y),f.y*f.y*f.y)/6.;float on=0.,T=0.;
+ for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec2 s=texelFetch(uS,clamp(ivec2(i0)+ivec2(i,j)-1,ivec2(0),ivec2(N-1)),0).rg;float w=wx[i]*wy[j]*smoothstep(.012,.05,s.g);on+=w;T+=w*max(s.r,min(s.g,.09));}
+ if(on<.04)discard;T/=on;float ed=smoothstep(.12,.78,on);T=mix(min(T,-log(1.-.96*ed)/6.),T,smoothstep(.5,1.,ed));if(T<.004)discard;float a=sqrt(clamp(T/${STAIN_T}.,0.,1.)),g=texture(uCau,u*vec2(.9,.6)+uC2.r).b-.5+(texture(uCau,u*2.1+uC2.r*3.).a-.5)*.5;
  vec3 c=two(uC.rgb,uC2,g,T);o=vec4(c*a,a);w=vec4(1.,uDry,.62+.38*uC.w,1.);}`;
 const Stains = {
   on: false,
@@ -431,6 +436,15 @@ const Stains = {
     if (!this.on) return null;
     const s = spillOf(blood),
       V = litres || PI * r * r * 1.6;
+    if (s.dust) {
+      // powder does not run together: it lies as it fell, in drifts
+      for (let i = 0; i < 5; i++) {
+        const a = random() * TAU,
+          l = r * 0.7 * sqrt(random());
+        this.add(x + sin(a) * l, z + cos(a) * l, r * rnd(0.35, 0.6), { kind: 'spray', blood: s, long: rnd(1, 1.7), mm: 0.5, grow: rnd(0.7, 1) });
+      }
+      return null;
+    }
     for (const p of this.pools)
       if (p.blood.is === s.is && p.t < p.time + 30 && hypot(p.x - x, p.z - z) < p.r * 0.8 + r * 0.3) {
         // more runs into the one that is there
@@ -2603,8 +2617,8 @@ const PLUME_LOOK = {
   blood: { k: 1.15, life: 18 },
   brine: { k: 0.6, life: 12, thread: 1 },
   tar: { k: 1.7, life: 45, film: 1 },
-  oil: { k: 0.8, life: 34, film: 0.8 },
-  wax: { k: 1.5, life: 30, film: 1, glow: -1 }, // glow below nought: pale however much of it there is
+  oil: { k: 0.8, life: 34, film: 0.6, glow: -0.5 }, // half of that: colours play on it
+  wax: { k: 1.5, life: 30, film: 1, glow: -1 }, // glow below nought: it sets, and lies on the water in floes
   silt: { k: 0.75, life: 12 },
   dust: { k: 0.45, life: 8 },
   light: { k: 0.5, life: 9, glow: 1 },
@@ -2617,7 +2631,7 @@ const FS_DYE =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `in vec3 vP;out vec4 o;uniform sampler2D uZ;uniform sampler2D uFl;uniform sampler2D uRip;uniform vec4 uRR;uniform vec2 uRes;uniform vec2 uNF;uniform vec3 uFw;uniform vec4 uBa[${PLUMES}];uniform vec4 uBb[${PLUMES}];uniform vec4 uBd[${PLUMES}];uniform int uBM;uniform vec2 uSt;
+  `in vec3 vP;out vec4 o;uniform sampler2D uZ;uniform sampler2D uFl;uniform sampler2D uRip;uniform vec4 uRR;uniform sampler2D uCell;uniform vec2 uRes;uniform vec2 uNF;uniform vec3 uFw;uniform vec4 uBa[${PLUMES}];uniform vec4 uBb[${PLUMES}];uniform vec4 uBd[${PLUMES}];uniform int uBM;uniform vec2 uSt;
 // uBa: where, how wide at birth, how much. uBb: its colour, how old. uBd: seed, film, glow, how far off it can be by now. The youngest first. uSt: now, seconds to a step
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),.65);}
@@ -2626,21 +2640,31 @@ void main(){vec2 p=vP.xz;float near=-1.;for(int i=0;i<uBM;i++){vec2 d=p-uBa[i].x
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec2 sc=gl_FragCoord.xy/uRes;if(lz(texture(uZ,sc).r)<dot(vP-uEye,uFw)-.05)discard;
  vec2 n=(texture(uCau,p*.085+vec2(.013,.009)*uT).ba-.5)*.075+(texture(uCau,p.yx*.21-vec2(.017,.021)*uT).ab-.5)*.055,ru=(p-uRR.xy)/uRR.z+.5;if(all(greaterThan(ru,vec2(.01)))&&all(lessThan(ru,vec2(.99)))){float e=1./float(textureSize(uRip,0).x);n+=vec2(texture(uRip,ru+vec2(e,0.)).r-texture(uRip,ru-vec2(e,0.)).r,texture(uRip,ru+vec2(0.,e)).r-texture(uRip,ru-vec2(0.,e)).r)*1.5;}
  vec3 N=normalize(vec3(-n.x,1.,-n.y));float nv=clamp(dot(N,V),.001,1.),F=.022+.978*pow(1.-nv,5.);
- vec2 q=p+n*.30;float t=0.,D=0.,G=0.,top=0.,pale=0.;vec3 C=vec3(0.);
+ vec2 q=p+n*.30,p0=q,ld=normalize(uL.xz+vec2(1e-3))*.011;float t=0.,D=0.,G=0.,top=0.,oil=0.,WA=0.,WS=0.,WD=0.;vec3 C=vec3(0.),CW=vec3(0.);
+ float pw=max(length(dFdx(p)),length(dFdy(p))),lw=max(0.,log2(pw*2.6*256.)),pc=pw*2.6*8.;
  for(int i=0;i<uBM;i++){float a=uBb[i].w;for(int s=0;s<14;s++){float h1=min(uSt.y,a-t);if(h1<.002)break;vec2 k=fl(q,uSt.x-t);q-=fl(q-k*h1*.5,uSt.x-t-h1*.5)*h1;t+=h1;}
+  if(uBd[i].z<-.9){ // wax sets as it meets the water: curds of all sizes that hang together where there is much of it, drift apart and hardly bend, and beads round them
+   float go=1.-exp(-a*.45);vec2 e=mix(p0,q,.14)-uBa[i].xy;float R=uBa[i].z*(1.35+.65*go)+.03*go,l=dot(e,e)/(R*R);if(l>1.9)continue;
+   vec2 u=e*(1.-.16*go)*2.2+uBd[i].x*7.;vec4 k=textureLod(uCell,u,lw),kl=textureLod(uCell,u+ld,lw),k2=textureLod(uCell,u*3.3+.37,lw+1.7);float de=smoothstep(1.7,.1,l+(k.w-.5)*1.3)*min(1.,uBa[i].w*1.4),ro=(.12+.66*fract(k.z*5.3))*(.35+.75*de),cr=.015+.05*go;
+   float f=min(k.x-cr,ro-k.y/.6)+(k2.w-.5)*.20+(k.w-.5)*.22,fl_=min(kl.x-cr,ro-kl.y/.6)+(k2.w-.5)*.20+(kl.w-.5)*.22,m=smoothstep(-pc,pc,f)*step(.05,de),h=sqrt(clamp(f*3.4,0.,1.));
+   float rb=.10+.26*fract(k2.z*7.),b=smoothstep(pc*3.3,-pc*3.3,k2.y/.6-rb)*step(k2.z,.62*de)*(1.-m),sl=clamp((h-sqrt(clamp(fl_*3.4,0.,1.)))*2.4,-1.,1.);WD=max(WD,smoothstep(-.30,0.,f)*(1.-m)*step(.05,de));
+   float w=max(m,b);if(w>WA){WS=m>b?.50+.34*h+.55*sl+.20*(k2.w-.5):.92-.35*k2.y/(.6*rb);WA=w*(m>b?.60+.40*h:.95);CW=uBb[i].rgb;}continue;}
   // how far the eddies have drawn it out here: what they have pulled finer than the water can keep apart has run together again
   float R0=uBa[i].z,R=R0*(1.+1.4*(1.-exp(-a*1.9)))+.030*sqrt(a),pull=max(length(dFdx(q))/max(length(dFdx(p)),1e-5),length(dFdy(q))/max(length(dFdy(p)),1e-5));vec2 e=q-uBa[i].xy;float l=dot(e,e)/(R*R);if(l>1.6)continue;
   // it came down as a ring that rolls inside out: what is near the middle goes round more
   float sd=uBd[i].x,w=(sd-.5)*5.*(1.-exp(-a*.9))*exp(-l*2.2),cw=cos(w),sw=sin(w);e=vec2(e.x*cw-e.y*sw,e.x*sw+e.y*cw);vec2 g=e*(R0/R);
   float k1=1./(1.+pow(pull*.19,2.)),k2=1./(1.+pow(pull*.36,2.)),m=.5+(texture(uCau,g*1.1+sd*7.).b-.5)*k1*1.1+(texture(uCau,g*2.6-sd*3.).a-.5)*k2*.55;l+=(m-.5)*1.7;
   float d=smoothstep(1.25,.0,l)*(.05+1.4*smoothstep(.33,.74,m))*uBa[i].w*pow(R0/R,1.35);d=mix(d,smoothstep(.16,.24,d)*(.5+.8*d),uBd[i].y);
-  C=(C*D+uBb[i].rgb*d)/max(D+d,1e-4);top=max(top,uBd[i].y*step(.01,d));D+=d;G+=max(uBd[i].z,0.)*d;pale=max(pale,-uBd[i].z*step(.01,d));}
- if(D<.004)discard;
+  C=(C*D+uBb[i].rgb*d)/max(D+d,1e-4);top=max(top,uBd[i].y*step(.01,d));oil=max(oil,step(uBd[i].z,-.1)*step(.004,d));D+=d;G+=max(uBd[i].z,0.)*d;}
+ if(D<.004&&WA+WD<.004)discard;
  // a little of it is a red veil, much of it is dark
- float al=1.-exp(-D*1.35);vec3 c=C*mix(.92,mix(.14,.95,pale),1.-exp(-D*.9));vec2 gr=vec2(dFdx(D),dFdy(D));float vis=visAt(vP+vec3(0.,.4,0.));
+ float al=1.-exp(-D*1.35);vec3 c=C*mix(.92,.14,1.-exp(-D*.9));vec2 gr=vec2(dFdx(D),dFdy(D));float vis=visAt(vP+vec3(0.,.4,0.));
  vec3 E=nt(uAmbU)*.75*vis+nt(uLC*cookieSoft(vP))*vis*.22+.006;for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2<r*r){float wn=1.-pow(d2/(r*r),2.);E+=nt(uPC[i].rgb)*wn*wn/(d2+.2)*.25*max(l.y/sqrt(d2),0.);}}
  c=c*E*(1.+.22*clamp(gr.y*5.,-1.,1.))+C*G/max(D,.05)*al*1.6;float cl=al*(1.-F*(1.-.5*top)),fg=exp(-pow(dist*uFogD*.45,1.2));
- c+=top*textureLod(uEnv,reflect(-V,N),1.5).rgb*F*.7;o=vec4(c*cl*fg,cl*fg);}`;
+ vec3 en=textureLod(uEnv,reflect(-V,N),1.5).rgb*F;c+=top*en*.7;vec4 r=vec4(c*cl,cl);
+ // oil is a clear brown skin, and what is seen of it is mostly the light on it: in bands of colour where it is thin, plain where it is thick
+ if(oil>0.){r*=.35+.35*smoothstep(.2,1.1,D);vec3 ir=.5+.21*cos(6.2832*(D*1.2+(texture(uCau,q*.9).b-.5)*.9+vec3(0.,.30,.62)));ir.g*=.90;float bd=smoothstep(.01,.10,D);r.rgb+=bd*mix(ir,vec3(.50,.43,.33),smoothstep(.35,1.4,D))*(en*4.5+E*.050);}
+ r.a+=(1.-r.a)*WD*(1.-WA)*.38;r=mix(r,vec4(CW*vec3(.58,.73,.72)*E*WS+en*.6,1.),WA);o=r*fg;}`;
 const BloodWater = {
   c: [], // what the water's own shader would draw of it: nothing any more
   p: Array.from({ length: PLUMES }, () => ({ on: false, x: 0, z: 0, r: 0, m: 0, to: 0, t: 0, s: null, L: null, sd: 0, col: [0, 0, 0] })),
@@ -2731,6 +2755,10 @@ const BloodWater = {
   draw(c) {
     const n = this.by.length;
     if (!n || !R.P.dye) return;
+    if (!Spill.cells) {
+      Spill.cell();
+      Spill.back();
+    }
     let x0 = 1e9,
       z0 = 1e9,
       x1 = -1e9,
@@ -2761,7 +2789,7 @@ const BloodWater = {
     gl.disable(gl.CULL_FACE);
     const p = R.P.dye.use();
     R.lit(p, c.pos);
-    p.set('uVP', c.VP).set('uBx', x0, z0, x1, z1).set('uZ', R.main.d).set('uFl', this.eddies).set('uRip', R.ripA.c).set('uRR', R.rr).set('uRes', R.comp.w, R.comp.h).set('uNF', c.near, c.far).set('uFw', c.fwd);
+    p.set('uVP', c.VP).set('uBx', x0, z0, x1, z1).set('uZ', R.main.d).set('uFl', this.eddies).set('uRip', R.ripA.c).set('uRR', R.rr).set('uCell', Spill.cells).set('uRes', R.comp.w, R.comp.h).set('uNF', c.near, c.far).set('uFw', c.fwd);
     p.set('uBa', this.a).set('uBb', this.b).set('uBd', this.d).set('uBM', n).set('uSt', G.time, [2.2, 1.6, 1.25][R.q]);
     gl.bindVertexArray(R.emptyVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
