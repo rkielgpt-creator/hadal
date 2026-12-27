@@ -117,6 +117,38 @@ if (typeof Sinkers !== 'undefined') {
       },
     },
   });
+  add('gauze', {
+    name: 'Salt Gauze',
+    text: 'It has been wrung out many times. It is still wet, and still warm.',
+    rule: 'Striking back wins back 70% more lost life. Drinks heal 15% less.',
+    where: 'shoal',
+    mods: { rally: 1.7, heal: 0.85 },
+  });
+  add('glass', {
+    name: 'Half-Minute Glass',
+    text: 'For timing the log line. The sand has stopped just short of the end.',
+    rule: 'Last-instant rolls are easier to time.',
+    where: 'parish',
+    mods: { grace: 0.07 },
+  });
+  add('gaffhook', {
+    name: 'Barb of a Gaff',
+    text: 'Someone filed off the maker’s name, then the barb, then thought better of it.',
+    rule: 'Counters after a last-instant roll deal 35% more damage. Stamina costs rise 8%.',
+    where: 'kelp',
+    mods: { slip: 1.35, stam: 1.08 },
+  });
+  add('match', {
+    name: 'A Dry Match',
+    text: 'Nobody can say how. Best not to ask it.',
+    rule: 'A last-instant roll sets your anchor burning for 6 seconds.',
+    where: 'any',
+    on: {
+      slip(d, p) {
+        p.heat = max(p.heat, 6);
+      },
+    },
+  });
   add('ticket', {
     name: 'Ticket, Child, One Way',
     text: 'Corrow never clipped her ticket.',

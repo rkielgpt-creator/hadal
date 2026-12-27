@@ -77,6 +77,14 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 | Drink light | flame | R | X |
 | Watch one foe | eye | Tab | right stick click |
 
+## Answering a blow
+
+**Win it back.** Part of the life a blow takes stays pale on the gauge for a moment. Strike back before it fades to recover it. Drinking gives it up.
+
+**Slack water.** Start a roll at the last instant and time slows. Your next blow is a counter that hits harder.
+
+**Your own light.** Where you drown, a light stays behind. Walk through it for one more drink and a burning anchor.
+
 ## What it needs
 
 A phone or computer from the last six years or so and a current browser: Safari 16.4 or later, Chrome, Edge or Firefox.

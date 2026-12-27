@@ -22,9 +22,12 @@ const MODS = {
   haul: 1, // what a haul does to them
   nacre: 1, // what foes leave
   fall: 1, // gravity on him
+  slip: 1, // a counter struck out of a last-instant roll
+  rally: 1, // life won back by striking
   // sums, 0 when nothing is changed
   iframe: 0, // seconds added to the safe part of a roll
   parry: 0, // seconds added to the flare's window
+  grace: 0, // seconds added to the last instant of a roll
   flask: 0, // drinks
   armour: 0, // 1: light blows do not break his attacks; 2: nothing light breaks anything
   shock: 0, // metres added to the ring of a slam
@@ -120,7 +123,7 @@ const Growth = {
     this.m = m;
     return m;
   },
-  // sinkers may answer to: hit kill hurt parry riposte dodge heal cast bite hauled slam rest dying frame
+  // sinkers may answer to: hit kill hurt parry riposte dodge slip heal cast bite hauled slam rest dying frame
   fire(ev, d = {}) {
     for (const id of this.worn) {
       const s = id && Sinkers.defs[id];
