@@ -26,6 +26,7 @@ class Wreck {
       s = (this.s = hypot(m[0], m[4], m[8]) || 1);
     Object.assign(this, { is, m, own: o.solid || (() => false), fling: o.fling || 1, t: 0, lots: [], awake: false, moved: false, heap: null, said: -9 });
     this.pos = [m[3], m[7], m[11]];
+    this.base = min(m[7], World.height(m[3], m[11])); // it may lie upside down
     this.q0 = Wreck.turn(m, s);
     this.x = new Float32Array(n * 3); // the middle of each part, in the world
     this.q = new Float32Array(n * 4); // and how it is turned
@@ -629,11 +630,11 @@ class Wreck {
     return out;
   }
   // ───── what the game may ask
-  // how high what stands of it reaches above its foot. of: one of the several things it is made of, or a list of them. but: not counting so many of
+  // how high what stands of it reaches above the ground. of: one of the several things it is made of, or a list of them. but: not counting so many of
   // its highest parts
   tall(of, but = 0) {
     const Y = [];
-    for (let i = 0; i < this.n; i++) if (this.lot[i] === -1 && (of === undefined || this.is.of[i] === of || (of.includes && of.includes(this.is.of[i])))) Y.push(Math.max(...this.corners(i).map(p => p[1])) - this.pos[1]);
+    for (let i = 0; i < this.n; i++) if (this.lot[i] === -1 && (of === undefined || this.is.of[i] === of || (of.includes && of.includes(this.is.of[i])))) Y.push(Math.max(...this.corners(i).map(p => p[1])) - this.base);
     return Y.length > but ? Y.sort((a, b) => b - a)[but] : 0;
   }
   // what stands of it and can be broken, as lines with a thickness, for a blade to meet: [from, to, r, of, which part]. Not what only lies on the ground,

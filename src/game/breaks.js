@@ -296,8 +296,12 @@ Object.assign(Break, {
         const k = i * 16,
           S = I.source;
         if (!S[k] && !S[k + 2]) continue; // taken out already
-        if (S[k + 7] > World.height(S[k + 3], S[k + 11]) + 0.4) continue; // it hangs, or stands on something
+        if (S[k + 7] > World.height(S[k + 3], S[k + 11]) + 1.2) continue; // it hangs up there
         const t = new Thing(n, d, s, i);
+        if (min(...t.caps.map(c => min(c[0][1], c[1][1]) - c[2])) > World.height(S[k + 3], S[k + 11]) + 0.4) {
+          t.away(); // it stands on something
+          continue;
+        }
         this.list.push(t);
         out.push(() => {
           listDrop(this.list, t);

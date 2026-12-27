@@ -12,7 +12,7 @@ const tri = x => 1 - 4 * abs(x - floor(x) - 0.5);
 
 export class Boards {
   constructor() {
-    Object.assign(this, { pos: [], nrm: [], col: [], mat: [], lay: [], scl: [], bi: [], idx: [], idx2: [], bone: 0, all: true });
+    Object.assign(this, { pos: [], nrm: [], col: [], mat: [], lay: [], scl: [], bi: [], idx: [], idx2: [], bone: 0, all: true, half: new Map() }); // half: corner → the bone it hangs on as much as on its own
   }
   part(i) {
     this.bone = i;
@@ -157,6 +157,7 @@ export class Boards {
       m.bi = new Uint8Array(n * 4);
       m.bw = new Float32Array(n * 4);
       for (let v = 0; v < n; v++) (m.bi[v * 4] = this.bi[v]), (m.bw[v * 4] = 1);
+      for (const [v, b] of this.half) (m.bi[v * 4 + 1] = b), (m.bw[v * 4] = m.bw[v * 4 + 1] = 0.5);
     }
     return m;
   }

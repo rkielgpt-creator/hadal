@@ -1,5 +1,5 @@
 // What can be broken in each region, and what comes out of it. The words are explained in breaks.js; the parts are sculptures: tools/baker/models/brk_*.mjs.
-const BREAKS = { packs: ['brk_parish', 'brk_vents'] }; // for tools/build.py: Break asks for one when the first thing in it is struck
+const BREAKS = { packs: ['brk_kelp', 'brk_parish', 'brk_vents'] }; // for tools/build.py: Break asks for one when the first thing in it is struck
 
 // ───── what comes out
 const Inside = {
@@ -46,6 +46,56 @@ const ALIVE = {
     l.w = [rnd(-9, 9) * k, rnd(-9, 9) * k, rnd(-9, 9) * k];
     if (rnd() < 0.6) Snd.play('slapFish', { p: l.x.slice(), v: 0.25 + 0.25 * k, r: rnd(0.95, 1.25) });
     if (rnd() < 0.4) FX.splash([l.x[0], l.x[1] - 0.03, l.x[2]], 0.06, 2);
+  },
+  // it writhes, and by that gets along over the ground, towards water if there is any
+  eel(T, a, dt) {
+    const { wreck: w } = T,
+      { l } = a,
+      i = l.parts[0],
+      p = G.player.pos;
+    if (l.wet) return Alive.dive(T, a, dt, 2.2);
+    a.age = (a.age || 0) + dt;
+    const lies = l.rest > 0 || a.age > 1.4 || a.up,
+      k = sat(a.t / 6) * (0.45 + 0.55 * sat(sin(a.age * 1.3 + i) + 0.6)); // it tires, and rests now and then
+    a.ph = (a.ph || 0) + dt * (2.5 + 8.5 * k);
+    // a wave that runs down it from the head. In the air it knots itself up and down as well
+    for (let j = 1; j < 6; j++) w.bend(i + j, lies ? [0, 1, 0] : [0, 0.8, 0.6], (0.22 + 0.42 * k) * sin(a.ph - j * 1.05));
+    if (!lies) return;
+    if (!a.up) {
+      a.up = 1e-3;
+      a.way = Alive.shore(l.x, p);
+      a.from = l.q.slice();
+      a.off = qmul(qconj(l.q), w.Q(i));
+    }
+    a.up += dt;
+    const go = dirY(a.way),
+      s = 0.62 * k * smooth(0.1, 0.7, a.up),
+      x = l.x[0] + go[0] * s * dt,
+      z = l.x[2] + go[2] * s * dt;
+    if (World.blockers(x, z, 0.1).some(q => !(l.x[1] > q[3]) && !w.own(q) && hypot(q[0] - x, q[1] - z) < min(q[2] + 0.08, hypot(q[0] - l.x[0], q[1] - l.x[2])))) a.way += 8 * dt * (T.luck(i) > 0.5 ? 1 : -1);
+    else {
+      l.x[0] = x;
+      l.x[2] = z;
+    }
+    const y = w.floor(l.x[0], l.x[2]) + 0.02 * w.s;
+    if (y < 0) {
+      l.x[1] = 0;
+      w.plop(l);
+      return;
+    }
+    l.x[1] = damp(l.x[1], y, 12, dt);
+    // its head goes first, swinging from side to side; its back stays up
+    const h = dirY(a.way + 0.35 * k * sin(a.ph + 1.2)),
+      to = qmul(qbasis(h, [0, 1, 0], vcross(h, [0, 1, 0])), qconj(a.off));
+    l.q = qnorm(qslerp(a.from, to, smooth(0, 0.5, a.up)));
+    l.rest = 1;
+    l.v = [0, 0, 0];
+    l.w = [0, 0, 0];
+    for (const q of l.at) w.carry(l, q);
+    if ((a.tick = (a.tick || 0) - dt * k) < 0) {
+      a.tick = rnd(0.35, 0.8);
+      Snd.play('slapFish', { p: l.x.slice(), v: 0.16 + 0.12 * k, r: rnd(0.6, 0.8) });
+    }
   },
   // lands how it lands, rights itself, and makes off sideways, away from him and towards the water if there is any
   crab(T, a, dt) {
@@ -219,6 +269,43 @@ Break.add('candles', {
   holds(T, h) {
     Spill.burst(h.p, vnorm([h.d[0], 1, h.d[2]]), { blood: 'wax', amount: 1.4, speed: 2.6, wide: 0.8 });
     Break.kindle(T.p, 0.7);
+  },
+});
+
+// ───────────────────────── the Long Kelp ─────────────────────────
+// A cutter's basket with eels in it, and a coil of line beside it
+Break.add('creel', {
+  whole: 'kel_creel',
+  parts: 'x_creel',
+  pack: 'brk_kelp',
+  caps: [[[0.01, 0.1, 0], [0.05, 0.6, 0], 0.27, 0], [[0.62, 0.06, 0.22], [0.62, 0.17, 0.22], 0.25, 1]],
+  solid: [[0, 0, 0]],
+  matter: 'wood',
+  tough: 0.8,
+  light: true,
+  sound: 'breakCreel',
+  crack: 'breakCreel',
+  holds(T, h) {
+    if (h.of) return;
+    Inside.gush(T, h, 'water', 0.5, { amount: 1.2 });
+    if (T.luck(1) < 0.75) Alive.add(T, 'eel', Inside.free(T, h, 'eel').slice(0, 9), 15);
+    if (T.luck(2) < 0.08) Inside.nacre(T, h, 8);
+  },
+});
+// A boat of hide. Whichever way up it lies, crabs live in the shade of it
+Break.add('coracle', {
+  whole: 'kel_coracle',
+  parts: 'x_coracle',
+  pack: 'brk_kelp',
+  caps: [[[-0.5, 0.16, 0], [0.5, 0.16, 0], 0.17, 0], [[-0.86, 0.46, -0.3], [-0.86, 0.46, 0.3], 0.14, 0], [[0.86, 0.46, -0.3], [0.86, 0.46, 0.3], 0.14, 0], [[-0.5, 0.46, -0.68], [0.5, 0.46, -0.68], 0.14, 0], [[-0.5, 0.46, 0.68], [0.5, 0.46, 0.68], 0.14, 0]],
+  solid: [[0, 0, 0]],
+  matter: 'wood',
+  chips: [0.24, 0.17, 0.1],
+  wide: 1.35,
+  sound: 'breakHide',
+  crack: 'strikeWood',
+  holds(T, h) {
+    Alive.add(T, 'crab', Inside.free(T, { ...h, p: vlerp(h.p, T.mid, 0.6) }, 'crab').filter((_, i) => T.luck(i) < 0.7), 15);
   },
 });
 

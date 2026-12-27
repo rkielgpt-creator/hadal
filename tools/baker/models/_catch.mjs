@@ -48,11 +48,12 @@ export function eel(W, { c, of = 0, s = 1, seed = 0 }) {
   const r = u => k * (u < 0.12 ? 0.52 + 0.48 * sin((u / 0.12) * TAU / 4) : 1 - 0.78 * pow((u - 0.12) / 0.88, 1.9)), X = u => c[0] + L * (0.5 - u);
   for (let j = 0; j < N; j++)
     W.part({ kind: j ? 'coil' : 'eel', mat: 'flesh', of, in: 1, ...(j ? { on: 1, at: [X(j / N), c[1], c[2]] } : {}) }, M => {
-      // a little of each goes into the next: bent, it stays closed
-      const U = [0, 1, 2, 3].map(i => clamp((j - 0.06 + (i / 3) * 1.12) / N, 0.001, 1)), R = U.map(u => Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * TAU, d = [0, cos(a), sin(a)]; return [M.at([X(u), c[1] + d[1] * r(u) * 1.15, c[2] + d[2] * r(u)], d, S, 0.85 + 0.15 * d[1]), i]; }));
+      // where one goes over into the next its skin hangs on both, so it bends without a corner
+      const U = [0, 1, 2, 3].map(i => clamp((j + i / 3) / N, 0.001, 1)), R = U.map(u => Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * TAU, d = [0, cos(a), sin(a)]; return [M.at([X(u), c[1] + d[1] * r(u) * 1.15, c[2] + d[2] * r(u)], d, S, 0.85 + 0.15 * d[1]), i]; }));
       for (let i = 0; i < 3; i++) M.zip(R[i], R[i + 1]);
       const few = q => [0, 2, 4, 6].map(k => q[k]);
       M.zip(few(R[0]), few(R[3]), 1);
+      for (const [i, b] of [[0, -1], [3, 1]]) if (j + b >= 0 && j + b < N) for (const [v] of R[i]) M.half.set(v, M.bone + b);
       if (!j) {
         const n = M.at([X(-0.012), c[1] - k * 0.1, c[2]], [1, 0, 0], S);
         for (let i = 0; i < 6; i++) M.tri(n, R[0][i][0], R[0][i + 1][0]);
