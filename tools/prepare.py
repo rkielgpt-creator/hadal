@@ -86,5 +86,10 @@ for kind in ('packs', 'cells'):
     index[kind].update(new[kind])
     for piece in new[kind].values():
         (build / 'snd/ship' / piece['f']).write_bytes((sound / piece['f']).read_bytes())
+for pack, q in new['packs'].items():
+    for name in q.get('anew', []):
+        old = index['packs'].get(pack.replace('more_', '', 1), {'at': {}})['at']
+        for take in [n for n in old if n.rstrip('0123456789') == name]:
+            del old[take]
 (build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
 print('Assets ready for', v['version'], v['hash'])

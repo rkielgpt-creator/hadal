@@ -337,7 +337,6 @@ class Penitent extends Beast {
       this.speedB = 1.2;
       this.spin = 0;
       FX.splashOrDust(this.pos, 0.6);
-      Snd.play('penitentRoll', { p: this.pos });
     });
     if (this.ct < 0.74) return;
     this.ct = min(this.ct, 1.5); // it goes on for as long as it goes on
@@ -369,6 +368,7 @@ class Penitent extends Beast {
     this.hold = got < v * dt * 0.3 && v > 2 ? this.hold + dt : 0;
     if (this.hold > 0.05) return this.crash();
     // it grinds
+    Snd.run(this, 'penitentRoll', this.pos, 0.35 + v * 0.1, 0.72 + v * 0.045);
     const q = [this.pos[0] - s * 0.1, y + 0.03, this.pos[2] - c * 0.1];
     if (y < -0.02) {
       if (random() < dt * 14) FX.splash([q[0], 0, q[2]], 0.5, 6);
