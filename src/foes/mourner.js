@@ -1368,7 +1368,7 @@ class Mourner extends Beast {
   grounded() {
     this.low = true;
     this.guard = this.ease = P_LOW;
-    this.stanceMax = 100;
+    this.stanceMax = 60;
     this.mass = 1.6;
     this.flinch = 34;
     this.speed = { walk: 0.95, run: 1.7, side: 0.7, back: 0.8, accel: 5, turn: 2.6 };

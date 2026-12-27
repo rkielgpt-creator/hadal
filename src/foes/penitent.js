@@ -170,7 +170,7 @@ class Penitent extends Beast {
     super(assets, row, {
       kind: 'penitent',
       hp: 146,
-      stanceMax: 72,
+      stanceMax: 100,
       mass: 1.55,
       flinch: 17,
       r: 0.42,

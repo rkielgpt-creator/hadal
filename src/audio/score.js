@@ -184,11 +184,10 @@ const THEME = {
 };
 // three ways to end, the end of the prologue, and what plays over the names if you made the last thing real: the beginning, again
 const ENDINGS = { light: 'end_light', dark: 'end_dark', go: 'end_go', shoal: 'shoal_end', again: 'shoal_title' };
-// echo: how the place answers, and how much of it; events: things that happen far off, seldom, `every` so many seconds, `d` metres away
+// air: what most of the place is like (HALLS); events: things that happen far off, seldom, `every` so many seconds, `d` metres away
 const PLACES = {
   shoal: {
-    echo: 'ir_open',
-    wet: 0.3,
+    air: 'open',
     bed: 'shoal_amb',
     pack: 'amb_shoal',
     mat: 'stone',
@@ -206,8 +205,7 @@ const PLACES = {
     ],
   },
   parish: {
-    echo: 'ir_nave',
-    wet: 0.36,
+    air: 'cloister',
     bed: 'parish_amb',
     pack: 'amb_parish',
     mat: 'wood',
@@ -229,8 +227,7 @@ const PLACES = {
     ],
   },
   kelp: {
-    echo: 'ir_forest',
-    wet: 0.26,
+    air: 'forest',
     bed: 'kelp_amb',
     pack: 'amb_kelp',
     mat: 'moss',
@@ -249,8 +246,7 @@ const PLACES = {
     ],
   },
   vents: {
-    echo: 'ir_foundry',
-    wet: 0.34,
+    air: 'foundry',
     bed: 'vents_amb',
     pack: 'amb_vents',
     mat: 'slag',
@@ -264,8 +260,7 @@ const PLACES = {
     ],
   },
   ossuary: {
-    echo: 'ir_bone',
-    wet: 0.42,
+    air: 'bone',
     heart: 1.8,
     bed: 'ossuary_amb',
     pack: 'amb_ossuary',
@@ -278,8 +273,7 @@ const PLACES = {
     ],
   },
   unsounded: {
-    echo: 'ir_void',
-    wet: 0.55,
+    air: 'void',
     bed: 'unsounded_amb',
     pack: 'amb_unsounded',
     mat: 'silt',
@@ -290,6 +284,99 @@ const PLACES = {
       { n: 'unsoundedFall', every: [70, 180], d: [26, 40], y: 10 },
     ],
   },
+};
+// The air of a room: how it answers, how loud that is beside what is said in it (dB, close by; from further off more of it is heard), and how
+// much of what goes on outside is let in. What hangs in it is a loop called REGIONAirKIND, or the last word here instead of KIND, where there is
+// one (tools/sound/recipes/airs.mjs)
+const HALLS = {
+  open: ['ir_open', -14, 1],
+  beds: ['ir_open', -14, 0.9],
+  ledge: ['ir_ledge', -18, 1],
+  hull: ['ir_hull', -13.5, 0.45],
+  cabin: ['ir_cabin', -12, 0.35],
+  cloister: ['ir_cloister', -12, 0.85],
+  chapel: ['ir_chapel', -10.5, 0.5],
+  nave: ['ir_nave', -9, 0.65],
+  well: ['ir_well', -12, 0.6],
+  ribs: ['ir_ribs', -15, 0.8],
+  rig: ['ir_cloister', -15, 0.85],
+  quay: ['ir_pool', -13, 0.9, 'Hull'],
+  clock: ['ir_well', -13, 0.6],
+  weed: ['ir_weed', -22, 0.6],
+  forest: ['ir_forest', -14, 1],
+  loft: ['ir_weed', -19, 0.7],
+  den: ['ir_hull', -13, 0.45, 'Loft'],
+  bloom: ['ir_forest', -13.5, 0.7],
+  pool: ['ir_pool', -11, 0.8],
+  cairn: ['ir_cairn', -14.5, 0.7],
+  foundry: ['ir_foundry', -10, 0.8],
+  kiln: ['ir_kiln', -11, 0.45],
+  smoke: ['ir_foundry', -12, 0.8],
+  bells: ['ir_bells', -12, 0.6],
+  bone: ['ir_bone', -9, 1],
+  void: ['ir_void', -7, 1],
+};
+// Which room has which, unless it is like most of its place. A new room can say so itself instead: Rooms.add(id, { air: 'cabin', … })
+const AIR_OF = {
+  shoal: {
+    hull: 'hull wreck',
+    cloister: 'anchorage terraces colonnade markers vigil',
+    chapel: 'choir shrine nave',
+    well: 'sounding stair',
+    ledge: 'belvedere past',
+    ribs: 'sound shell arcade',
+    beds: 'pools watch scales spine drift',
+  },
+  parish: {
+    nave: 'nave lair aisle',
+    chapel: 'rose font organ',
+    cabin: 'refuge supper chandler lodge customs',
+    hull: 'keelyard slip',
+    quay: 'causeway',
+    rig: 'ropewalk nets loose',
+    clock: 'tideclock',
+  },
+  kelp: {
+    weed: 'curtains veil throat sleepers washing falselight',
+    pool: 'reel salt lead twolight plank',
+    ledge: 'wayup window shelf upstairs',
+    cairn: 'stones heldstone barren kiln',
+    loft: 'loom boats rackyard ropewalk',
+    den: 'hand',
+    bloom: 'bloom nursery',
+  },
+  vents: {
+    kiln: 'canteen answer nook',
+    bells: 'names peal',
+    smoke: 'chimneys garden',
+    ledge: 'northface ledge gantries tip',
+  },
+};
+// The hand-made shore has no rooms, only a road going north: [up to here, the air]…
+const SHORE = {
+  air: [[46, 'open'], [73, 'cloister'], [999, 'ribs']],
+  // …and what is heard along it, laid by hand like the rest of it: [sound, where, seconds of rest between, at least and at most (a loop has none)]
+  sounds: [
+    ['shoalAirBeds', [-9.5, 1, -8]],
+    ['shoalAirBeds', [11, 1, 6]],
+    ['shoalAirBeds', [8, 1, 38]],
+    ['shoalAirCloister', [-7, 2.5, 56]],
+    ['shoalAirCloister', [8, 2.5, 62]],
+    ['shoalAirRibs', [-8, 4, 88]],
+    ['shoalAirRibs', [9, 4, 102]],
+    ['shoalSaint', [-3, 2.2, 11], 30, 90],
+    ['shoalSaint', [3.5, 2.2, 35], 30, 90],
+    ['shoalPolyps', [11, 0.6, 6], 7, 24],
+    ['shoalPolyps', [-13, 1, 31], 9, 30],
+    ['shoalPolyps', [-12, 1, 64], 9, 30],
+    ['shoalShip', [2, 15, 47], 26, 80],
+    ['shoalShip', [-12, 16, 84], 26, 80],
+    ['shoalChain', [6, 2.5, 62], 16, 48],
+    ['shoalChain', [3, 10, 57], 22, 64],
+    ['shoalRibs', [-9.5, 6, 78], 18, 50],
+    ['shoalRibs', [10, 6, 97], 18, 50],
+    ['shoalRibs', [0, 14, 105], 24, 70],
+  ],
 };
 // older names for things that now have a fuller set
 const ALIAS = {

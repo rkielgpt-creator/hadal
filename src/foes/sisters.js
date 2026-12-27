@@ -91,8 +91,8 @@ class TwoLamp {
 
 const SIS_GRIP = [0.723, 1.01, 0.024];
 const SIS = {
-  treble: { name: 'Vael', mesh: 'sisVael', bones: 'sisVaelRig', hp: 290, blade: [0.25, 1.42], edge: 0.085, lens: [1, 0.72, 0.3], hair: 1.3 },
-  bass: { name: 'Vesper', mesh: 'sisVesper', bones: 'sisVesperRig', hp: 360, blade: [0.1, 0.62], edge: 0.2, lens: [0.45, 0.72, 1.25], hair: 0.9 },
+  treble: { name: 'Vael', mesh: 'sisVael', bones: 'sisVaelRig', hp: 290, stance: 170, blade: [0.25, 1.42], edge: 0.085, lens: [1, 0.72, 0.3], hair: 1.3 },
+  bass: { name: 'Vesper', mesh: 'sisVesper', bones: 'sisVesperRig', hp: 360, stance: 225, blade: [0.1, 0.62], edge: 0.2, lens: [0.45, 0.72, 1.25], hair: 0.9 },
 };
 const SIS_PASS = 5.9, // seconds with the lamp before it leaves her hand
   SIS_HAUL = 1.25; // seconds between taking up the slack and the snap
@@ -157,7 +157,7 @@ class Twolight extends Chorister {
     this.story = 'sisters';
     this.name = K.name;
     this.hp = this.maxHp = this.ghost = K.hp;
-    this.stanceMax *= 1.45;
+    this.stanceMax = K.stance;
     this.blade = K.blade;
     this.act.tint = [1, 1, 1];
     this.act.rim = 0.34;

@@ -79,7 +79,7 @@ const Handbook = Registry('handbook page');
       text: [
         'Every blow wears down a foe’s balance as well as its life. Heavy strikes do it fastest. If you leave a foe alone, it steadies itself again.',
         'When its balance breaks, it stands open. Step in close and press {atk} for a finishing blow, which is worth many ordinary ones.',
-        'A keeper has a second, thinner bar under its life. When that bar is full, the keeper staggers.',
+        'Under every foe’s life is a second, thinner bar. It fills as the foe’s balance goes. When it is full, the foe staggers. If it burns bright, one heavy strike will fill it.',
       ],
     },
     cast: {
@@ -205,6 +205,14 @@ const Handbook = Registry('handbook page');
         'At any beacon past the first shore you can choose “Ring the bell”. Foes come up round the beacon in waves, and each wave is harder than the last.',
         'After every wave, take one of three gifts and fight on, or stop and keep the nacre you have earned. The gifts last until the bell is quiet.',
         'If you drown, you lose what you earned there. If you walk away from the beacon, you keep it. Beat five waves, and a sinker is yours.',
+      ],
+    },
+    fish: {
+      name: 'Fish',
+      text: [
+        'The sea has gone up, but fish still swim down here, through the air, as if nothing had happened. They do you no harm, and you can’t catch them.',
+        'Stand still for a few seconds with your lantern lit, and they come and circle it. Blows frighten them off, and so does raising the lantern.',
+        'They keep well away from foes, even from one that lies still and waits for you. Where they swim round a spot that looks empty, be ready.',
       ],
     },
     log: {

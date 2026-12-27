@@ -2,22 +2,28 @@
 // A scripted player fights with late, imperfect hands, to compare one set of rules with another on the same script. Not a judge of fun, and its
 // numbers are only worth something beside each other. SKILL: how many blows it sees coming. PLAIN=1 turns off winning back and slack water.
 // MODE=hermit|ondrel: the bigger fights of the first shore. Their tells are not read from their moves: SKILL is the share of blows rolled through.
-// MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, and which of its moves landed.
+// MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, which of its moves landed, and how
+// often it was knocked open. chorister:bass and hollow:rafe name one of a kind, sisters:treble+sisters:bass is two at once.
+// HEAVY=0.2: the share of his strikes that are heavy ones.
 // MODE=rooms: the fights of a region as they stand (WHERE), one life each. Every dare is taken by a player who does nothing special to win it.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
 // FLAIL=1 swings and throws a light foe when there is another to throw it at, FLAIL=2 whenever it can.
 await boot();
 Work.ms = 100;
-const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), FLING = +(ENV.FLAIL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
+const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), HEAVY = +(ENV.HEAVY || 0.2), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), FLING = +(ENV.FLAIL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
 if (ENV.PLAIN) Answer.EDGE = -9, Answer.SHARE = 0;
 UI.start(true, 0, 112);
 step(510);
 G.pause = async () => {};
 Opt.v.hints = 0;
-const p = G.player, seen = { whirls: 0, swung: 0, thrown: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0 };
+const p = G.player, seen = { whirls: 0, swung: 0, thrown: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0, opened: 0 };
 G.onDeath = () => {}; // each run is over when he falls
 Bus.on('hit', e => (e.move === 'castS' && seen.whirls++, e.move === 'swung' && seen.swung++, e.move === 'thrown' && seen.thrown++));
 Bus.on('slip', () => seen.slips++);
+{
+  const f = G.stanceBroken;
+  G.stanceBroken = (...a) => (seen.opened++, f.apply(G, a));
+}
 Bus.on('hurt', e => (seen.hits++, (seen.taken += e.dmg)));
 {
   const f = Answer.struck;
@@ -96,7 +102,7 @@ const think = goal => {
   I.yaw = way(to);
   if (f && tired && d < 3) return void ((I.mag = 0.8), (I.yaw += PI));
   I.mag = d > (f ? 1.35 : 0.4) ? 1 : 0;
-  if (f && d < 1.7 && p.st > 20 && !p.buf && random() < 0.12) p.press(f.open > 0 || random() < 0.8 ? 'atk' : 'heavy');
+  if (f && d < 1.7 && p.st > 20 && !p.buf && random() < 0.12) p.press(f.open > 0 || random() >= HEAVY ? 'atk' : 'heavy');
 };
 const life = (goal, over, limit = 150) => {
   const t = G.time;
@@ -186,7 +192,7 @@ if (BOSS) {
     World.collide = (x, z) => [x, z];
     out.duel = {};
     for (const w of (ENV.WHO || 'chorister,hollow').split(',')) {
-      const [id, n] = w.split('*'), by = {}, was = { ...seen };
+      const who = w.split('+').flatMap(q => Array(+(q.split('*')[1] || 1)).fill(q.split('*')[0].split(':'))), by = {}, was = { ...seen };
       let won = 0, secs = 0;
       const off = Bus.on('hurt', e => e.by && e.by.move && (by[e.by.move] = (by[e.by.move] || 0) + 1));
       for (let i = 0; i < RUNS; i++) {
@@ -194,13 +200,13 @@ if (BOSS) {
         G.clearFoes();
         p.flask = 0;
         const L = [];
-        for (let k = 0; k < (n || 1); k++) L.push(await G.spawnFoe(id, { x: (k - ((n || 1) - 1) / 2) * 2.4, z: 7, yaw: PI, seed: 31 * i + k }));
+        for (const [k, [id, kind]] of who.entries()) L.push(await G.spawnFoe(id, { x: (k - (who.length - 1) / 2) * 2.4, z: 7, yaw: PI, seed: 31 * i + k, ...(kind && { part: kind, who: kind }) }));
         for (const f of L) f.rouse(true);
         secs += life(() => null, () => L.every(f => f.dead), 120);
         if (L.every(f => f.dead)) won++;
       }
       off && off();
-      out.duel[w] = { won: won / RUNS, secs: round(secs / RUNS), taken: round((seen.taken - was.taken) / RUNS), hits: +((seen.hits - was.hits) / RUNS).toFixed(1), by };
+      out.duel[w] = { won: won / RUNS, secs: round(secs / RUNS), taken: round((seen.taken - was.taken) / RUNS), hits: +((seen.hits - was.hits) / RUNS).toFixed(1), opened: +((seen.opened - was.opened) / RUNS).toFixed(1), by };
     }
   } else if (MODE === 'traits') {
     // the same pair of singers, one of them marked

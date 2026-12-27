@@ -2,9 +2,11 @@
 // Creature: everything the director expects of a foe, for any body. It notices, fights through its Mind, plays moves on a clock
 // that is never quite the same twice, aims and stretches at you until it commits, is shoved, broken open, killed.
 // You give it stats, moves, a weapon and a pose. For two-legged bodies start from Walker (kit_walker.js) instead.
+const LIGHT_SHAKES = 0.6; // of its poise is what a light blow does to a foe's balance. A heavy one does it whole: that is what heavy ones are for
 class Creature extends Foe {
   constructor(assets, row, o) {
-    super({ stanceMax: 58, mass: 1, flinch: 12, stagger: 3, ...o, hp: o.hp || 90, maxHp: o.hp || 90 });
+    // o.stance is the pose it stands in; this.stance is how much of its balance is gone
+    super({ stanceMax: 58, mass: 1, flinch: 12, stagger: 3, ...o, stance: 0, hp: o.hp || 90, maxHp: o.hp || 90 });
     this.kindName = o.kind || this.kindName || 'foe';
     this.a = assets;
     this.row = row;
@@ -24,6 +26,7 @@ class Creature extends Foe {
     this.gaze = 0;
     this.clip = null; // the move being played, and where in it we are
     this.ct = 0;
+    this.ev = {}; // what has already happened in it (at)
     this.warp = { wind: 1, hold: 0, rec: 1, held: 0 };
     this.aim = { yaw: 0, up: 0, gap: 0, k: 0, reach: 1 };
     this.vary = new Float32Array(8);
@@ -309,7 +312,7 @@ class Creature extends Foe {
     const crit = this.open > 0;
     if (crit) d *= 1.4;
     this.hp -= d;
-    this.stance += poise;
+    this.stance += h.heavy ? poise : poise * LIGHT_SHAKES;
     this.effort = 1;
     this.bleed(h);
     this.mind.tell('hurt', d / this.maxHp);
@@ -324,11 +327,12 @@ class Creature extends Foe {
     }
     if (this.state === 'down' || this.state === 'slung' || this.crawling) return 'flesh';
     if (this.state === 'rise' && h.heavy && this.fell(h, f)) return 'flesh';
+    // a blow that throws it off its feet does that, whatever is left of its balance. A lesser one leaves it standing, and open if that was the last of it
+    if (this.topple && (poise / this.mass) * (1 + 0.6 * (h.lift || 0)) >= this.topple && !crit && this.fell(h, f)) return 'flesh';
     if (this.stance >= this.stanceMax && !crit) {
       this.breakOpen(this.stagger);
       return 'flesh';
     }
-    if (this.topple && (poise / this.mass) * (1 + 0.6 * (h.lift || 0)) >= this.topple && !crit && this.fell(h, f)) return 'flesh';
     const m = this.clip,
       committed = this.state === 'attack' && ((this.ct > m.hit[0][0] - 0.22 && this.ct < m.hit[m.hit.length - 1][1]) || m.armour),
       gives = poise / this.mass >= this.flinch;

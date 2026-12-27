@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   ix = JSON.parse(fs.readFileSync(path.join(ship, 'index.json'))),
   bad = [],
   have = new Set(),
-  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS })'),
+  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE })'),
   // tables that stand alone in other files
   table = (f, ...names) => names.map(n => vm.runInNewContext('(' + new RegExp('^const ' + n + ' = (\\{[\\s\\S]*?\\n?\\});', 'm').exec(fs.readFileSync(path.join(root, f), 'utf8'))[1] + ')')),
   [MET, FALLS, ARMED] = table('src/audio/strikes.js', 'MET', 'FALLS', 'ARMED'),
@@ -50,6 +50,7 @@ for (const f of walk(path.join(root, 'src')))
       for (const m of l.matchAll(/\b(?:snd|swing|sound|old): '(\w+)'/g)) ask(m[1], where);
     });
 for (const p in T.PLACES) for (const e of T.PLACES[p].events || []) ask(e.n, 'PLACES.' + p);
+for (const [n] of T.SHORE.sounds) ask(n, 'SHORE');
 for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
 for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 // blows, and what stands in rooms
@@ -59,6 +60,15 @@ for (const k in INSIDE) for (const w of ['in', 'out']) ask(w + k[0].toUpperCase(
 for (const T2 of [HEARD, BRUSHED]) for (const k in T2) ask(T2[k][0], 'heard.js: ' + k);
 want.delete('step'); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
+// how rooms answer, and what hangs in the air of each kind of room that a place has
+for (const k in T.HALLS) if (!ix.cells[T.HALLS[k][0]]) bad.push(`HALLS.${k} answers with ${T.HALLS[k][0]}, which does not exist`);
+for (const p in T.PLACES) if (!T.HALLS[T.PLACES[p].air]) bad.push(`the air of ${p} is not in HALLS`);
+for (const p in T.AIR_OF)
+  for (const k in T.AIR_OF[p]) {
+    const n = p + 'Air' + ((T.HALLS[k] || [])[3] || k[0].toUpperCase() + k.slice(1));
+    if (!T.HALLS[k]) bad.push(`AIR_OF.${p} has ${k}, which is not in HALLS`);
+    else if (!have.has(n)) bad.push(`nothing hangs in the air of AIR_OF.${p}.${k}: no ${n}`);
+  }
 // the music of the places that can be visited
 for (const p of ['shoal', 'parish', 'kelp', 'vents']) {
   const s = T.SCORE[p];

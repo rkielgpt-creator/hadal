@@ -33,6 +33,7 @@ const R = {
   actors: [],
   cloths: [],
   transp: [],
+  living: [],
   bones: new Float32Array(MAXB * 3 * 4 * MAXROW),
   rowUsed: new Uint8Array(MAXROW).fill(1, 0, 1), // row 0 is always the hero's
   rowNew: new Uint16Array(MAXROW), // end of the dirty bone prefix in each row
@@ -441,6 +442,7 @@ const R = {
     }
     last = null;
     if (main) Gore.solid(VP, eye);
+    for (const f of this.living) f(pre, VP, eye); // what brings its own program (world/fish.js)
     gl.disable(gl.CULL_FACE);
     for (const c of this.cloths) {
       if (c.hide) continue;
