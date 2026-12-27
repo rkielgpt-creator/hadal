@@ -632,12 +632,12 @@ const Stains = {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const put = s => {
       const whole = s.kind === 'terr' || s.kind === 'plain';
-      if ((!whole && s.kind !== 'inst') || /gravel|kelp|bones|chain/.test(s.name || '') || (q.skip && q.skip.test(s.name || '')) || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75)) return;
+      if ((!whole && s.kind !== 'inst') || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75) || (q.skip || NO_DAM).test(s.name || '') || /gravel|kelp|bones|chain/.test(s.name || '')) return;
       const p = (whole ? R.P.dplain : R.P.dinst).use();
       p.set('uVP', m).set('uT', 0);
       if (whole) p.set('uM', s.m || (R._id = R._id || m4()));
       R.mesh(p, s.mesh);
-      const far = q.skip && s.vao2 ? 1 : 0; // cells of five centimetres: the coarse body of a stone will do
+      const far = s.vao2 && (q.skip || !/slab|step|stair|tile/.test(s.name || '')) ? 1 : 0; // a pool runs along the joints of the paving; of all else the coarse body will do
       s.mesh.draw(far ? s.vao2 : s.vao, s.n, far);
     };
     for (const s of R.statics) put(s);
@@ -646,13 +646,15 @@ const Stains = {
   },
   // the pools that run, run on: two of them as fast as they can, any others by turns
   flow(step) {
-    let busy = 0;
+    let busy = 0,
+      floors = 0;
     this.tick = (this.tick || 0) + 1;
     for (let j = 0; j < this.slots.length; j++) {
       const q = this.slots[j];
       if (!q.p || q.awake <= 0) continue;
       q.dt = min(0.2, (q.dt || 0) + step);
       if (++busy > 2 && !q.fresh && (this.tick + j) % 3) continue;
+      if (q.fresh && floors++) continue; // the floor under one new pool is enough for one picture
       const n = this.pn,
         dt = q.dt;
       q.dt = 0;
@@ -901,6 +903,7 @@ const Lying = {
   x: 1e6,
   z: 0,
   ask: null, // where somebody would like to know it
+  wait: 0,
   when: -9,
   init() {
     const N = this.N,
@@ -917,9 +920,11 @@ const Lying = {
     this.x = 1e6;
     R.P.lying = new Program('lying', FSV, `in vec2 uv;out vec4 o;uniform sampler2D uH;void main(){float d=texelFetch(uH,ivec2(gl_FragCoord.xy),0).r*255.;o=vec4(floor(d)/255.,fract(d),0.,1.);}`);
   },
-  // something is about to fall here
+  // something is about to fall here. The look itself waits three pictures: the one a blow lands in has enough to do, and nothing is down before the look comes back
   near(x, z) {
-    if (max(abs(x - this.x), abs(z - this.z)) > 1.8 || G.time - this.when > 30) this.ask = [x, z];
+    if (max(abs(x - this.x), abs(z - this.z)) <= 1.8 && G.time - this.when <= 30) return;
+    if (!this.ask) this.wait = 3;
+    this.ask = [x, z];
   },
   at(x, z) {
     const g = World.height(x, z),
@@ -947,7 +952,7 @@ const Lying = {
       this.z = q.z;
       return;
     }
-    if (!this.ask || G.time - this.when < 1) return;
+    if (!this.ask || G.time - this.when < 1 || this.wait-- > 0) return;
     this.when = G.time;
     q.x = this.ask[0];
     q.z = this.ask[1];
@@ -969,6 +974,7 @@ const Lying = {
   },
 };
 const FLOOR_D = 1.6; // how deep a hole in the floor is still felt (m)
+const NO_DAM = /anemone|branch|fan|tubes|candles/; // what grows on the floor keeps no pool back
 const kindWet = k => !k || k === 'drop' || k === 'pool';
 // how solid it looks when it lies thick, and how fast it dries, as a root so that eight bits will do
 const stainSolid = s => (s.hot ? STAIN_HOT : s.c2 && s.op < 0.6 ? 0.62 : 0.34 + 0.66 * s.op);
@@ -2416,8 +2422,23 @@ const Spill = {
       }
     }
   },
-  // everything of one kind that is in the air: gathered, then lit
-  group(k, c, roe) {
+  // What the first blow would otherwise have to wait for: the pictures the liquid is gathered in, the cells a film breaks into, and every program run once, over a single
+  // point and with nothing in it, for many a driver only finishes a program when it is first drawn with
+  ready(c) {
+    this.fit();
+    if (!this.cells) this.cell();
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    this.group(0, c, false, true);
+    this.back();
+  },
+  // back to the picture everything is laid on
+  back() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.hisA && !R.noTaa && R.dual ? R.hisA.f : R.comp.f);
+    gl.viewport(0, 0, R.comp.w, R.comp.h);
+  },
+  // everything of one kind that is in the air: gathered, then lit. dry: only to have run it once
+  group(k, c, roe, dry) {
     const s = this.kinds[k],
       L = roe ? ROE_LOOK : spillLook(s),
       b = this.box,
@@ -2425,10 +2446,13 @@ const Spill = {
       h = R.comp.h;
     b[0] = b[1] = 9;
     b[2] = b[3] = -9;
-    const m = this.fill(k, L, roe);
-    let films = 0;
+    const m = dry ? 1 : this.fill(k, L, roe);
+    let films = dry ? 1 : 0;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.fb);
-    if (!roe)
+    if (dry) {
+      this.buf.fill(0, 0, 16);
+      b.fill(-1);
+    } else if (!roe)
       for (const f of this.sheets)
         if (f.k === k && f.n > 1) {
           this.weave(f, L);
@@ -2479,7 +2503,8 @@ const Spill = {
         .set('uWeb', 1 / (FILM_CELL * L.web), L.share, L.k2[0], s.thick || 1)
         .set('uPull', L.pull || 0);
       gl.bindVertexArray(this.fao);
-      for (const f of this.sheets) if (f.k === k && f.n > 1) gl.drawElements(gl.TRIANGLES, (f.n - 1) * (FILM_C - 1) * 6, gl.UNSIGNED_SHORT, f.i * (FILM_R - 1) * (FILM_C - 1) * 12);
+      if (dry) gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
+      else for (const f of this.sheets) if (f.k === k && f.n > 1) gl.drawElements(gl.TRIANGLES, (f.n - 1) * (FILM_C - 1) * 6, gl.UNSIGNED_SHORT, f.i * (FILM_R - 1) * (FILM_C - 1) * 12);
     }
     // lit, over the finished picture
     if (!caps.half) gl.blendEquation(gl.FUNC_ADD);
@@ -2514,7 +2539,11 @@ const Spill = {
     this.ahead[0] = c.fwd[0] / l;
     this.ahead[1] = c.fwd[2] / l;
     BloodWater.draw(c);
-    if (!this.n && !this.sheets.length) return this.hang(c);
+    if (!this.n && !this.sheets.length) {
+      const q = this.pool;
+      if (!q || q.w !== R.comp.w || q.h !== R.comp.h) this.ready(c);
+      return this.hang(c);
+    }
     const B = Beads,
       S = this.seen,
       T = this.to;
@@ -2534,8 +2563,7 @@ const Spill = {
     gl.disable(gl.CULL_FACE);
     if (!this.cells) {
       this.cell();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, R.hisA && !R.noTaa && R.dual ? R.hisA.f : R.comp.f);
-      gl.viewport(0, 0, R.comp.w, R.comp.h);
+      this.back();
     }
     for (let k = 0; k < this.kinds.length; k++) if (S[k]) this.group(k, c, false);
     if (eggs) this.group(eggs - 1, c, true);
