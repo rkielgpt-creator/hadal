@@ -1008,7 +1008,9 @@ void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)d
   float rim=.50+.14*cos(an*floor(6.+h(s)*8.)+s)+n.x*.6+m.x*.25;float a=smoothstep(rim,rim-.10,l);for(int i=0;i<7;i++){float fi=float(i);vec2 c=vec2(cos(h(s+fi*3.1)*6.28),sin(h(s+fi*5.3)*6.28))*(.6+.75*h(s+fi*7.7));a=max(a,smoothstep(1.,.6,length(p-c)/(.05+.10*h(s+fi*1.7))));}
   float cx=p.x*3.+s,id=floor(cx),len=vD.y*(.2+h(id*3.3+s));float dr=smoothstep(.34,.14,abs(fract(cx+m.x*.5*smoothstep(0.,-1.,p.y))-.5))*step(-len-.3,p.y)*step(p.y,0.)*step(abs(p.x),.62)*step(.35,h(id+s));a=max(a,dr*.9);a*=vC.w;if(a<.01)discard;
   float vis=visAt(P+Ng*.2);vec3 L=mix(uAmbD,uAmbU,.5)*(.2+.8*vis)+uLC*max(dot(Ng,uL),0.)*cookieSoft(P)*.12;for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),r=uPL[i].w;if(d2<r*r){float wn=1.-pow(d2/(r*r),2.);L+=uPC[i].rgb*wn*wn/(d2+.09)*max(dot(Ng,normalize(l)),0.)*.3;}}
-  float fg=exp(-pow(length(P-uEye)*uFogD*.45,1.2));o=vec4(vC.rgb*L*a*fg,a*fg*.92);}
+  float fg=exp(-pow(length(P-uEye)*uFogD*.45,1.2));o=vec4(vC.rgb*L*a*fg,a*fg*.92);
+  // metal: bright while it is new, and black from its edges inward as it sets
+  if(vD.w>0.){float q=clamp(exp((vD.w-uT)*.4)*1.35-(.45+n.y*.9+m.y*.6)*.5-.25*smoothstep(rim-.3,rim,l),0.,1.);o=vec4((vec3(.055,.038,.03)*L+mix(vec3(1.1,.07,.006),vec3(3.,.95,.14),q)*q*.85)*a*fg,a*fg*.96);}}
  else{vec3 T=normalize(vec3(cos(vD.y)*cross(vec3(0,1,0),N)+vec3(0,sin(vD.y),0)));vec3 B=cross(N,T);vec2 p=vec2(dot(d,T)/(vA.w*vD.z),dot(d,B)/vA.w);float n=texture(uCau,p*vec2(.7,.2)+vB.w).a-.5;float wd=(.10+.10*n)*(1.-p.x*p.x);float e=p.y+n*.12;float a=smoothstep(wd,wd*.4,abs(e))*step(abs(p.x),1.);float ch=smoothstep(wd*2.1,wd,abs(e+n*.2))*step(abs(p.x),.9)*step(.05,n);if(a+ch<.01)discard;float fg=exp(-pow(length(P-uEye)*uFogD*.45,1.2));o=vec4(vC.rgb*(uAmbU*.5+.02)*ch*.5*fg,max(a*.72,ch*.35)*fg);}
 }`;
 const WallMarks = {
@@ -1028,13 +1030,14 @@ const WallMarks = {
     }
     gl.bindVertexArray(null);
   },
-  put(x, y, z, r, nx, nz, col, k, kind, a, long) {
+  // hot: when it was poured, for what is molten
+  put(x, y, z, r, nx, nz, col, k, kind, a, long, hot = 0) {
     const o = this.at * 16,
       l = hypot(nx, nz) || 1,
       d = this.d;
     this.at = (this.at + 1) % WALLS;
     this.n = min(WALLS, this.n + 1);
-    d.set([x, y, z, r, nx / l, 0, nz / l, random(), col[0], col[1], col[2], k, kind, a, long, 0], o);
+    d.set([x, y, z, r, nx / l, 0, nz / l, random(), col[0], col[1], col[2], k, kind, a, long, hot], o);
     this.dirty = true;
   },
   add(x, y, z, nx, nz, r, s) {
@@ -1045,12 +1048,13 @@ const WallMarks = {
         this.d[o + 3] = min(0.34, this.d[o + 3] + r * 0.12);
         this.d[o + 11] = min(1, this.d[o + 11] + 0.05);
         this.d[o + 13] = min(2.6, this.d[o + 13] + 0.08);
+        if (s.hot) this.d[o + 15] = max(0.01, G.time);
         this.dirty = true;
         return;
       }
     }
     const c = s.c2 && random() < 0.6 ? s.c2 : s.col;
-    this.put(x, y, z, clamp(r * 2.4, 0.03, 0.2), nx, nz, c, 0.4 + 0.6 * s.op, 0, 0.5 + random(), 1);
+    this.put(x, y, z, clamp(r * 2.4, 0.03, 0.2), nx, nz, c, 0.4 + 0.6 * s.op, 0, 0.5 + random(), 1, s.hot ? max(0.01, G.time) : 0);
   },
   groove(p, n, a, len) {
     this.put(p[0], p[1], p[2], 0.12, n[0], n[2], MATTER.stone.c, 1, 1, a, len / 0.12);
@@ -1066,7 +1070,7 @@ const WallMarks = {
     gl.disable(gl.CULL_FACE);
     const p = R.P.wall.use();
     R.lit(p, c.pos);
-    p.set('uVP', c.VP).set('uR', c.right).set('uU', c.up).set('uZ', R.main.d).set('uIVP', c.I).set('uRes', R.comp.w, R.comp.h);
+    p.set('uVP', c.VP).set('uR', c.right).set('uU', c.up).set('uZ', R.main.d).set('uIVP', c.I).set('uRes', R.comp.w, R.comp.h).set('uT', G.time);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.n);
   },

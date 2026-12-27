@@ -57,7 +57,7 @@ const Scald = {
       // it chars from the ground up, for as long as it is in it
       Wounds.burn(f, at, lies ? 0.75 : 0.4, 0.85);
       FX.embers(at, 12, 1.5, [2, 0.55, 0.1]);
-      for (let i = 0; i < 2; i++) FX.add({ p: at, v: [rnd(-0.2, 0.2), rnd(0.6, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.12, s1: rnd(0.4, 0.8), c: [0.05, 0.045, 0.045], a: 0.4, l: rnd(0.9, 1.6), d: 1.1 });
+      for (let i = 0; i < 2; i++) FX.add({ p: at, v: [rnd(-0.2, 0.2), rnd(0.6, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.12, s1: rnd(0.4, 0.8), c: R.dust[0] > 0 ? vmul(R.dust, 0.6) : [0.05, 0.045, 0.045], a: 0.4, l: rnd(0.9, 1.6), d: 1.1 });
       Snd.play('sizzle', { p: at, v: 0.75, r: rnd(0.8, 0.95) });
     }
   },

@@ -132,7 +132,7 @@ const G = {
     let best = null,
       bs = 1e9;
     for (const f of this.foes) {
-      if (f.dead || f.dormant || f === (dir ? p.lock : null) || p.cast.swings(f)) continue;
+      if (f.dead || f.dormant || f.still || f === (dir ? p.lock : null) || p.cast.swings(f)) continue;
       const d = dist2(f.pos, p.pos);
       if (d > 26) continue;
       const a = wrapA(yawOf(p.pos, f.pos) - c.yaw);

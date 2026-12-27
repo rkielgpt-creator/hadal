@@ -14,7 +14,10 @@ const TAM_GRIP = [1.02, 1.308, 0.012], // where a bar goes through her left hand
   TAM_FALL = 9.8,
   // her floor, in the room's own metres (src/rooms/vents_fixed.js): where the runners come in, and how far out she will go
   TAM_WELLS = [[13.1, 0], [-13.1, 0]],
-  TAM_FLOOR = 12.4;
+  TAM_FLOOR = 12.4,
+  // the moulds that stand on it, besides the one she is filling when he comes in
+  TAM_MOULDS = [[7.04, 4.93], [-3.63, -7.79], [-7.45, 4.3]],
+  TAM_REACH = 1.55; // how far from the middle of one she stands to pour
 
 class Tamsin extends Beast {
   constructor(assets, row, o) {
@@ -41,6 +44,12 @@ class Tamsin extends Beast {
             time: [1.4, 2.2],
             want: m => (m.f.thirsty ? 3 : -9),
             go: m => m.f.fetch(m),
+          },
+          // to a mould, for another pair of hands
+          tend: {
+            time: [1.6, 2.6],
+            want: m => (m.f.short ? 2.6 : -9),
+            go: m => m.f.tend(m),
           },
         },
       },
@@ -78,7 +87,10 @@ class Tamsin extends Beast {
     this.mid = own ? [n.x, World.height(n.x, n.z), n.z] : [this.home.x, World.height(this.home.x, this.home.z), this.home.z];
     this.turnR = own ? n.yaw || 0 : 0;
     this.peal = new Peal(assets, this.mid);
-    this.acts = [this.act, this.ham, this.lad, this.melt, this.glove, ...this.peal.acts];
+    const at0 = [this.home.x, 0, this.home.z];
+    this.moulds = [new Mould(assets, vmad(at0, dirY(this.home.yaw), TAM_REACH), this.home.yaw, o.node)];
+    for (const [x, z] of TAM_MOULDS) this.moulds.push(new Mould(assets, this.spot(x, z), yawOf(this.spot(x, z), this.mid), o.node));
+    this.acts = [this.act, this.ham, this.lad, this.melt, this.glove, ...this.peal.acts, ...this.moulds.flatMap(m => m.acts)];
     this.whole();
     this.stand();
   }
@@ -95,6 +107,9 @@ class Tamsin extends Beast {
     this.blobs = []; // metal in the air
     this.gush = []; // and running: the last bead of each rope of it
     this.men = []; // what she has cast
+    this.job = null; // the mould she is on her way to: { m, p: where she has to stand }
+    this.nextMan = G.time + 24; // when she will want another
+    for (const m of this.moulds) m.whole();
     this.heart = 0.5;
     this.gust = 0;
     this.said = 0;
@@ -115,6 +130,7 @@ class Tamsin extends Beast {
   dispose() {
     super.dispose();
     if (this.peal) this.peal.free();
+    for (const m of this.moulds || []) m.free();
   }
   // a place in the room, from the room's own metres
   spot(x, z) {
@@ -194,6 +210,82 @@ class Tamsin extends Beast {
     const p = G.player.pos;
     return this.out() < 9.5 && this.out(p) < 11 && this.peal.lip > 3.5 && this.hp < this.maxHp * 0.86;
   }
+  // ───── hands. What she casts is on its feet, such as they are, as long as it is hot
+  get short() {
+    if (this.phase !== 1 || !this.held || this.full < 0.48 || G.time < this.nextMan || this.hp > this.maxHp * 0.94) return false;
+    return this.men.filter(f => !f.dead && !f.cold).length < 2 && !!this.spare();
+  }
+  // the nearest mould that is still empty, and the side of it she would stand
+  spare() {
+    let best = null,
+      b = 1e9;
+    for (const m of this.moulds)
+      if (m.ready)
+        for (const s of [1, -1]) {
+          const p = vmad(m.p, dirY(m.yaw), s * TAM_REACH),
+            o = this.out(p),
+            d = dist2(p, this.pos) + (dist2(p, G.player.pos) < 2.2 ? 3 : 0);
+          if (o > TAM_FLOOR || o < PEAL.rim + 0.7 || d > b) continue;
+          b = d;
+          best = { m, p };
+        }
+    return best;
+  }
+  tend(m) {
+    if (!this.job || !this.job.m.ready) this.job = this.spare();
+    const j = this.job;
+    if (!j) return;
+    const d = dist2(j.p, this.pos),
+      a = yawOf(this.pos, j.m.p);
+    if (d < 0.5) {
+      this.want.x = this.want.z = 0;
+      this.want.yaw = a;
+      this.want.turn = 1.4;
+      if (abs(wrapA(a - this.yaw)) < 0.25) this.perform('cast', { sure: true, hold: 0, wind: 1, rec: 1 });
+      return;
+    }
+    this.walkTo(j.p, m.d < 3 ? this.speed.walk * 1.3 : this.speed.run * 0.8, d < 1.2 ? a : undefined);
+    if (this.stuck > 0.8) this.nextMan = G.time + 6; // later, then
+  }
+  // straight to p, but not through her own work
+  walkTo(p, v, face) {
+    let a = yawOf(this.pos, p);
+    const l = dist2(p, this.pos);
+    for (const m of this.moulds) {
+      if (!m.stands) continue;
+      const d = dist2(m.p, this.pos);
+      if (d > 3 || d > l + 0.4) continue;
+      const e = wrapA(yawOf(this.pos, m.p) - a),
+        w = Math.asin(min(1, 1.3 / max(d, 1.3)));
+      if (abs(e) < w) a += e > 0 ? e - w : e + w;
+    }
+    v *= min(1, 0.35 + l);
+    this.want.x = sin(a) * v;
+    this.want.z = cos(a) * v;
+    this.want.yaw = face === undefined ? a : face;
+  }
+  // the clay has opened
+  born(m) {
+    const s = G.spawnFoe('casting', { x: m.p[0], z: m.p[2], yaw: m.way === undefined ? m.yaw : m.way, guest: true }),
+      up = f => {
+        if (!f) return;
+        if (this.gone || this.dead) return G.removeFoe(s);
+        this.men.push(f);
+        f.born();
+      };
+    if (s.foe) up(s.foe);
+    else s.then(up);
+    this.soon(1.9, () => Story.bark('tamsin', 'cast', { foe: this }));
+  }
+  // what a blow of hers does to her own work. g: where it fell, r: how wide
+  wreck(g, r) {
+    for (const f of this.men)
+      if (!f.dead && !f.gone && dist2(f.pos, g) < r + 0.35) {
+        const d = vnorm(vadd(vsub(f.pos, g), vmul(dirY(this.yaw), 0.6)));
+        f.die({ p: vadd(g, [0, 0.2, 0]), dir: vnorm([d[0], 0.5, d[2]]), heavy: true, far: 2, own: 1, to: dist2(G.player.pos, g) < 11 ? vadd(G.player.pos, [0, 0.9, 0]) : null });
+      }
+    for (const m of this.moulds) if (m.stands && dist2(m.p, g) < r + 0.4) m.crush(vnorm(vadd(vsub([m.p[0], 0, m.p[2]], [g[0], 0, g[2]]), vmul(dirY(this.yaw), 0.4))), vadd(g, [0, 0.5, 0]), 1.8);
+  }
   fetch(m) {
     if (!this.well || this.st < 0.1) this.well = null;
     const W = TAM_WELLS.map(w => this.spot(...w)).sort((a, b) => dist2(a, this.pos) - dist2(b, this.pos)),
@@ -207,11 +299,7 @@ class Tamsin extends Beast {
       if (abs(e) < 0.3) this.perform('fill', { sure: true, hold: 0, wind: 1, rec: 1 });
       return;
     }
-    const v = m.d < 2.5 ? this.speed.walk * 1.2 : this.speed.run,
-      a = yawOf(this.pos, w);
-    this.want.x = sin(a) * v;
-    this.want.z = cos(a) * v;
-    this.want.yaw = a;
+    this.walkTo(w, m.d < 2.5 ? this.speed.walk * 1.2 : this.speed.run);
     if (this.stuck > 0.6) this.full = max(this.full, 0.5); // something is in the way: she makes do
   }
   fight(dt) {
@@ -229,7 +317,7 @@ class Tamsin extends Beast {
     super.fight(dt);
     // she does not leave her floor
     const o = this.out();
-    if (this.state === 'fight' && o > TAM_FLOOR && this.mind.plan !== 'fetch') {
+    if (this.state === 'fight' && o > TAM_FLOOR && this.mind.plan !== 'fetch' && this.mind.plan !== 'tend') {
       const w = this.want,
         x = (this.pos[0] - this.mid[0]) / o,
         z = (this.pos[2] - this.mid[2]) / o,
@@ -244,6 +332,8 @@ class Tamsin extends Beast {
     if (this.roused) return;
     super.rouse(sudden);
     G.bossBegin(this);
+    // the one she was filling will have to do as it is
+    this.soon(sudden ? 1 : 1.6, () => this.moulds[0].take(1));
   }
   calm(dt) {
     const w = this.want;
@@ -264,7 +354,6 @@ class Tamsin extends Beast {
     this.well = null;
     if (name === 'one' && random() < 0.4) Story.bark('tamsin', 'hammer', { foe: this });
     else if (name === 'pour' || (name === 'lob' && random() < 0.5)) Story.bark('tamsin', 'pour', { foe: this });
-    else if (name === 'cast') Story.bark('tamsin', 'cast', { foe: this });
     if (name === 'leap') this.from = this.pos.slice();
   }
   onLanded(m) {
@@ -364,6 +453,7 @@ class Tamsin extends Beast {
     G.shake(0.3 * big);
     this.peal.toll(0.16 * big);
     if (!this.hitOn.p && this.blast(g, 0.85 + 0.35 * big, { dmg: m.dmg * 0.62 }) === 'hit') this.hitOn.p = 1;
+    this.wreck(g, 0.45 + 0.4 * big);
     if (big >= 1.3) this.shock(g, { speed: 6.6, max: 2.6 + 1.5 * big, dmg: 13, kind: 'light', w: 0.9 * big });
     if (hot > 0.5) {
       Scald.pour(g[0], g[2], 0.55 * big, { foe: this, dmg: 8 });
@@ -483,24 +573,68 @@ class Tamsin extends Beast {
   }
   on_work(dt) {
     if (this.state !== 'calm') return;
-    if (this.ct > 1.35 && this.ct < 2.85 && this.held) this.dribble(dt, 0.6);
+    const m = this.moulds[0];
+    if (this.ct > 1.35 && this.ct < 2.85 && this.held) {
+      this.dribble(dt, 0.6, m.stands ? m.cup() : null);
+      if (m.fill < 0.85) m.take(dt * 0.1);
+    }
     this.at(1.45, 'pour', () => Snd.play('ventsPour', { p: this.bowl, v: 0.5 }));
-    for (const [t, k] of [[3.75, 1], [4.16, 0.7]])
-      this.at(t, 'tap' + t, () => {
-        const q = this.ball;
-        Snd.play('ventsHammer', { p: q, v: k });
-        FX.sparks([q[0], World.height(q[0], q[2]) + 0.1, q[2]], 12, [0, 1, 0], [3, 1.4, 0.4], 4);
-      });
+    for (const [t, k] of [[3.75, 1], [4.16, 0.7]]) this.at(t, 'tap' + t, () => this.settle(m, k));
   }
-  // a thin run of it off the lip, straight down
-  dribble(dt, k = 1) {
+  // a tap on the side of it, for the bubbles
+  settle(m, k) {
+    const q = vmad(this.ball, vnorm(vsub(m.p, [this.ball[0], m.p[1], this.ball[2]])), 0.16);
+    Snd.play('ventsHammer', { p: q, v: k, r: 1.1 });
+    FX.sparks(q, 8 + 8 * k, vnorm(vsub(this.ball, m.p)), [3, 1.4, 0.4], 4);
+    if (!m.stands) return;
+    m.jolt = max(m.jolt, 0.5 * k);
+    m.jd = vnorm(vsub([m.p[0], 0, m.p[2]], [this.ball[0], 0, this.ball[2]]));
+    Debris.throwChips(q, vnorm(vsub(this.ball, m.p)), 'stone', 3);
+    FX.dust(q, 2, 0.4);
+  }
+  // another one
+  on_cast(dt) {
+    const t = this.ct,
+      j = this.job;
+    if (!j) return;
+    if (t < 0.85) {
+      // the last of the way there
+      const k = 1 - exp(-6 * dt);
+      this.go2((j.p[0] - this.pos[0]) * k, (j.p[2] - this.pos[2]) * k, dt);
+      this.yaw = dampA(this.yaw, yawOf(this.pos, j.m.p), 8, dt);
+    }
+    this.at(0.92, 'pour', () => {
+      Snd.play('ventsPour', { p: this.lip(), r: 0.95 });
+      // he will come out on the other side
+      const a = yawOf(this.pos, j.m.p);
+      j.m.way = abs(wrapA(j.m.yaw - a)) < PI / 2 ? j.m.yaw : j.m.yaw + PI;
+      this.nextMan = G.time + rnd(17, 24);
+    });
+    if (t > 0.92 && t < 1.82 && this.full > 0) {
+      this.full = max(0, this.full - dt * 0.52);
+      this.dribble(dt, 1, j.m.stands ? j.m.cup() : null);
+      if (j.m.ready) j.m.take(dt / 0.84);
+    }
+    this.at(2.62, 'tap', () => this.settle(j.m, 1.2));
+  }
+  // a thin run of it off the lip, straight down. cup: where it goes in, if it goes into anything
+  dribble(dt, k = 1, cup) {
     const a = this.lip(),
       id = Spill.id('slag');
     if (Wounds.level !== 'none')
       for (let i = 0; i < 2; i++) this.gush[i] = Spill.rope(this.gush[i] === undefined ? -1 : this.gush[i], id, [a[0] + rnd(-0.008, 0.008), a[1], a[2] + rnd(-0.008, 0.008)], [rnd(-0.04, 0.04), -0.8, rnd(-0.04, 0.04)], (i ? 0.012 : 0.024) * k, 1.2);
-    const g = [a[0], World.height(a[0], a[2]), a[2]];
+    const g = cup || [a[0], World.height(a[0], a[2]), a[2]];
     FX.glows.push({ p: a, s: 0.24, c: [0.8 * k, 0.27 * k, 0.05 * k] });
     if (random() < dt * 26) FX.sparks(vadd(g, [0, 0.05, 0]), 2, [0, 1, 0], [3, 1.2, 0.3], 3);
+    if (cup) {
+      // it spits, and what was in the clay comes out of the flues burning
+      FX.glows.push({ p: cup, s: 0.3, c: [1.1 * k, 0.36 * k, 0.065 * k] });
+      G.light(vadd(cup, [0, 0.2, 0]), [3 * k, k, 0.2 * k], 6, 0.08);
+      if (random() < dt * 30 * FX.q) FX.lick(vadd(cup, [rnd(-0.07, 0.07), 0, rnd(-0.07, 0.07)]), [rnd(-0.2, 0.2), rnd(0.6, 1.7), rnd(-0.2, 0.2)], rnd(0.16, 0.34) * (0.6 + 0.5 * k), rnd(0.2, 0.42));
+      if (random() < dt * 9) FX.embers(cup, 2, 1.4);
+      if (random() < dt * 7 * k) Spill.burst(cup, vnorm([rnd(-1, 1), 1.4, rnd(-1, 1)]), { blood: 'slag', amount: 0.35, speed: 2, wide: 0.5 });
+      return g;
+    }
     this.drip = (this.drip || 0) - dt;
     if (this.drip < 0) {
       this.drip = 0.4;
@@ -619,6 +753,8 @@ class Tamsin extends Beast {
           G.shake(0.32);
           G.kick(0.03);
           this.shock([c[0], 0, c[2]], { speed: 7.4, max: 15, dmg: 15, kind: 'heavy', w: 1.7 });
+          // her own have less to say against it than he has
+          for (const f of this.men) if (!f.dead && !f.gone) this.soon(dist2(f.pos, c) / 7.4, () => f.gone || f.ring());
           FX.flash([c[0], c[1] + L.lip + 0.4, c[2]], 2.6, [0.6, 0.42, 0.24], 0.3, 5);
           for (let j = 0; j < 20 * FX.q; j++) {
             const a = rnd(TAU);
@@ -792,6 +928,7 @@ class Tamsin extends Beast {
     this.at(hit, 'land', () => {
       this.fly = 0;
       this.strike(m);
+      this.wreck(this.pos, 0.6);
       Impact.land(this.pos, 7, { ring: 1.4 });
       this.shock([this.ball[0], 0, this.ball[2]], { speed: 7, max: 7, dmg: 16, kind: 'heavy', w: 1.8 });
       L.toll(0.9);
@@ -818,6 +955,7 @@ class Tamsin extends Beast {
       const a = (i / 8) * TAU;
       Debris.throwChips([c[0] + sin(a) * 2.5, c[1] + 0.05, c[2] + cos(a) * 2.5], [sin(a), 1, cos(a)], 'stone', 4);
     }
+    this.wreck(c, PEAL.rim);
     this.shock([c[0], 0, c[2]], { speed: 8, max: 15, dmg: 18, kind: 'heavy', w: 2 });
     this.shocks[this.shocks.length - 1].r = 2.6;
     if (L.under(p.pos) > -0.25 && !p.dead) p.takeHit({ dmg: 46, kind: 'slam', foe: this, parry: false, from: c });
@@ -955,6 +1093,7 @@ class Tamsin extends Beast {
     if (this.blobs.length) this.flying(dt);
     this.tossed(dt);
     this.fence(dt);
+    if (this.moulds) for (const m of this.moulds) m.step(dt, q => this.born(q), [G.player, this]);
     this.noises(dt);
   }
   noises(dt) {
@@ -1290,4 +1429,4 @@ class Tamsin extends Beast {
     if (this.white > 0.1 && L.length < 8) L.push({ p: vadd(this.ball, [0, 0.1, 0]), c: [2.4 * this.white, 0.75 * this.white, 0.15 * this.white], r: 5, v: 0.5 });
   }
 }
-Bestiary.add('tamsin', { name: 'Tamsin', cls: Tamsin, packs: ['foe_tamsin'], cost: 10, regions: {}, tags: ['keeper'], nacre: 2000 });
+Bestiary.add('tamsin', { name: 'Tamsin', cls: Tamsin, packs: ['foe_tamsin', 'foe_casting'], cost: 10, regions: {}, tags: ['keeper'], nacre: 2000 });

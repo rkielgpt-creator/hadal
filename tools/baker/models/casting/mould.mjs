@@ -16,7 +16,7 @@ const chalk = (x, y) => CHALK.reduce((m, [a, b, c, d]) => {
   const ex = c - a, ey = d - b, t = clamp(((x - a) * ex + (y - b) * ey) / (ex * ex + ey * ey));
   return min(m, hypot(x - a - ex * t, y - b - ey * t));
 }, 9);
-const LOAM = {
+export const LOAM = {
   c: [0.39, 0.285, 0.195], rough: 0.95, lay: LAY.plaster, scl: 4, tone: stain(0.45, 5, 6),
   fine: (x, y, z) => {
     // put on by hand, a palm's breadth at a time; here and there it cracked as it dried
@@ -39,9 +39,10 @@ const LOAM = {
 // the face where the halves met: smoothed with a wet board, dusted with bone ash
 const FACE = { c: [0.34, 0.23, 0.16], rough: 0.88, lay: LAY.plaster, scl: 5, tone: stain(0.35, 9, 3), fine: (x, y, z) => 0.0012 * noise(x * 40, y * 40, z * 40, 3), look: (t, x, y, z) => { const n = smooth(0.0, 0.4, fbm(x * 8, y * 8, z * 8, 3, 6)); for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i], [0.46, 0.41, 0.35][i], n * 0.5); } };
 // and where he was: burnt red, glazed black in places, bright as long as it is hot
-const HOLLOW = { c: [0.62, 0.2, 0.055], rough: 0.8, glow: 1, lay: LAY.stone, scl: 6, fine: (x, y, z) => 0.0014 * noise(x * 60, y * 60, z * 60, 3), look: (t, x, y, z) => {
-  const n = fbm(x * 13, y * 13, z * 13, 4, 6), [a, b] = cells(x * 17, y * 17, z * 17, 5), k = clamp(smooth(0.02, 0.35, n) * 0.85), l = smooth(0.06, 0.01, b - a);
-  for (let i = 0; i < 3; i++) t.c[i] = lerp(lerp(t.c[i], [0.07, 0.035, 0.025][i], k), [0.95, 0.4, 0.09][i], l * 0.7);
+export const HOLLOW = { c: [0.62, 0.2, 0.055], rough: 0.8, glow: 1, lay: LAY.stone, scl: 6, fine: (x, y, z) => 0.0014 * noise(x * 60, y * 60, z * 60, 3) + 0.002 * fbm(x * 19, y * 19, z * 19, 3, 16), look: (t, x, y, z) => {
+  // brightest where it is deepest. A skin of slag has come away with him in some places and stayed in others, and it has torn
+  const w = 0.35 * noise(x * 21, y * 21, z * 21, 8), n = fbm(x * 9 + w, y * 9, z * 9 - w, 5, 6), deep = smooth(0.0, 0.09, abs(x)), k = clamp(smooth(-0.02, 0.2, n) * (1 - 0.35 * deep)), r = smooth(0.05, 0.0, abs(n - 0.02)), g = 0.8 + 0.35 * fbm(x * 40, y * 40, z * 40, 3, 7);
+  for (let i = 0; i < 3; i++) t.c[i] = lerp(lerp([0.6, 0.15, 0.03][i], [0.98, 0.46, 0.11][i], deep) * g, [0.085, 0.032, 0.02][i], k * 0.92) + [0.42, 0.13, 0.02][i] * r * 0.8;
 } };
 const IRON = { c: [0.085, 0.066, 0.056], rough: 0.68, metal: 0.6, lay: LAY.iron, scl: 5, tone: stain(0.7, 14, 3), fine: (x, y, z) => 0.0012 * noise(x * 60, y * 60, z * 60, 6), look: (t, x, y, z) => { const r = smooth(0.05, 0.4, fbm(x * 15, y * 15, z * 15, 4, 8)); for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i], [0.2, 0.085, 0.035][i], r * 0.7); t.metal *= 1 - 0.7 * r; t.rough = min(1, t.rough + 0.2 * r); } };
 const BRICK = { c: [0.32, 0.14, 0.075], rough: 0.92, lay: LAY.stone, scl: 6, tone: stain(0.6, 12, 5), fine: (x, y, z) => 0.002 * fbm(x * 50, y * 50, z * 50, 3, 4) };
@@ -62,17 +63,27 @@ const hoop = (g, y, w, h, o) => field([0, y, 0, 0.75], (x, Y, z) => {
 }, { k: 0.002, paint: IRON, ...o });
 
 const HOOPS = [0.28, 0.7, 1.03];
-export function half(s) {
-  const b = s > 0 ? 1 : 2, o = { bone: b }, g = new Group(loam(), { k: 0.05 }), L = [recast(g, o)];
-  // flues from his shoulders, for the air
-  L.push(limb([s * 0.3, 1.08, -0.07], [s * 0.335, 1.45, -0.085], [[0, 0.05], [0.5, 0.041], [1, 0.046]], { paint: LOAM, bone: b, k: 0.03, bump: lump, amp: 0.017 }), cut(bar([s * 0.322, 1.32, -0.08], [s * 0.338, 1.52, -0.086], 0.024, 0.026, { k: 0.003, paint: { ...LOAM, c: [0.03, 0.022, 0.018], look: undefined }, bone: b })));
-  for (const y of HOOPS) {
+// the iron of the half on side s, hoop by hoop
+export const irons = (s, b, ys = HOOPS) => {
+  const o = { bone: b }, g = new Group(loam(), { k: 0.05 }), L = [];
+  for (const y of ys) {
     L.push(hoop(g, y, y > 1 ? 0.02 : 0.026, 0.0085, o));
     for (const z of [1, -1]) { // a lug each side of the join, and the wedge through the pair of them
       const p = land(g, [s * 0.034, y, z * 0.05], [0, 0, z], 0.5);
       L.push(box(V.add(p, [0, 0, z * 0.022]), [0.0115, 0.036, 0.034], 0.004, { paint: IRON, bone: b, k: 0.004 }), ball(V.add(p, [s * 0.016, 0.004, z * 0.03]), [0.013, 0.016, 0.016], { paint: IRON, bone: b, k: 0.003 }));
     }
   }
+  return L;
+};
+// the other half is not this one's business
+export const parting = (s, b) => cut(field([0, 0.9, 0, 3], (x, y, z) => s * x - 0.0016 - 0.0016 * noise(x * 8, y * 8, z * 8, 6), { k: 0.002, paint: FACE, bone: b }));
+export const him = put(new Group(man().L, { k: 0.006 }), [0, LIFT, 0]);
+// iron: false for the clay alone
+export function half(s, iron = true) {
+  const b = s > 0 ? 1 : 2, g = new Group(loam(), { k: 0.05 }), L = [recast(g, { bone: b })];
+  // flues from his shoulders, for the air
+  L.push(limb([s * 0.3, 1.08, -0.07], [s * 0.335, 1.45, -0.085], [[0, 0.05], [0.5, 0.041], [1, 0.046]], { paint: LOAM, bone: b, k: 0.03, bump: lump, amp: 0.017 }), cut(bar([s * 0.322, 1.32, -0.08], [s * 0.338, 1.52, -0.086], 0.024, 0.026, { k: 0.003, paint: { ...LOAM, c: [0.03, 0.022, 0.018], look: undefined }, bone: b })));
+  if (iron) L.push(...irons(s, b));
   // eyes to lift it by
   const e = land(g, [s * 0.3, 0.88, 0], [s, 0.1, 0], 0.4);
   L.push(ring(V.add(e, [s * 0.034, -0.02, 0]), 0.036, 0.0085, { to: [0, 0.15, 1], paint: IRON, bone: b, k: 0.002 }), box(e, [0.012, 0.022, 0.03], 0.004, { paint: IRON, bone: b, k: 0.004 }));
@@ -86,23 +97,20 @@ export function half(s) {
   L.push(cut(field([0, 1.75, 0, 0.3], (x, y, z) => 1.715 + 0.012 * noise(x * 20, 3, z * 20, 5) - y, { k: 0.004, paint: LOAM, bone: b })));
   // it stands on the floor
   L.push(cut(field([0, 0.3, 0, 1.2], (x, y, z) => y - 0.004 + 0.008 * noise(x * 9, 1, z * 9, 7), { k: 0.004, paint: LOAM, bone: b })));
-  // the other half is not this one's business
-  L.push(cut(field([0, 0.9, 0, 3], (x, y, z) => (s * x - 0.0016 - 0.0016 * noise(x * 8, y * 8, z * 8, 6)) , { k: 0.002, paint: FACE, bone: b })));
+  L.push(parting(s, b));
   // and here he was
-  L.push(cut(recast(put(new Group(man().L, { k: 0.006 }), [0, LIFT, 0]), { paint: HOLLOW, bone: b }), { k: 0.004, paint: HOLLOW }));
+  L.push(cut(recast(him, { paint: HOLLOW, bone: b }), { k: 0.004, paint: HOLLOW }));
   // keys, so that the halves go together one way only
   for (const [y, z] of [[0.24, 0.2], [0.62, -0.235], [1.3, 0.145], [0.98, -0.2]]) L.push(s > 0 ? ball([0.002, y, z], [0.022, 0.026, 0.026], { paint: FACE, bone: b, k: 0.004 }) : cut(ball([-0.002, y, z], [0.024, 0.028, 0.028], { paint: FACE, bone: b, k: 0.003 })));
-  // his irons go on down into the clay
   return new Group(L, { k: 0.004 });
 }
+// the clay next to him is soaked with it, and so is the whole of the thin neck
+export const warm = v => {
+  if (v.glow > 0.5) return;
+  v.glow = 0.5 * smooth(0.055, 0, him.d(...v.p)) + (abs(v.p[0]) < 0.006 ? 0.05 : 0);
+};
 export const fine = (p, n) => (abs(n[0]) > 0.8 && abs(p[0]) < 0.3 ? 0.8 : 1);
 export default () => {
-  const him = put(new Group(man().L, { k: 0.006 }), [0, LIFT, 0]), warm = v => {
-    // the clay next to him is soaked with it
-    if (v.glow > 0.5) return;
-    const d = abs(v.p[0]) < 0.03 ? him.d(...v.p) : 1;
-    v.glow = 0.55 * smooth(0.07, 0, d) + (abs(v.p[0]) < 0.006 ? 0.25 : 0);
-  };
   const halves = [1, -1].map(s => make(half(s), { h: 0.0105, tris: 3300, tris2: 420, name: s > 0 ? 'the left half' : 'the right half', edge: 0.12, hue: 0.05, ao: 0.4, touch: warm }));
   // what it stood on
   const L = [];

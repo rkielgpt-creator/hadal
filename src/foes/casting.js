@@ -117,6 +117,94 @@ const CST_LIFE = 19, // seconds from the clay to stillness
   // the seventeen pieces, in the order they were broken: half of what each measures
   CST_SIZE = [[0.05, 0.08, 0.09], [0.05, 0.08, 0.09], [0.12, 0.09, 0.06], [0.09, 0.07, 0.07], [0.1, 0.11, 0.11], [0.1, 0.12, 0.1], [0.08, 0.12, 0.1], [0.08, 0.12, 0.1], [0.13, 0.13, 0.1], [0.07, 0.1, 0.08], [0.06, 0.09, 0.06], [0.05, 0.12, 0.05], [0.05, 0.12, 0.05], [0.08, 0.1, 0.08], [0.06, 0.09, 0.06], [0.06, 0.12, 0.05], [0.06, 0.15, 0.06]];
 
+// Pieces of something, each on a bone of its own: they fall, turn over, strike the floor and come to rest there, and whoever walks through them moves them
+// L: [{ i: its bone, rest: its middle as it was modelled, s: half its width, height and depth, p, q, v, w }]. hit(b, at, hard): one has struck the floor
+class Rubble {
+  constructor(row, L, hit) {
+    this.row = row;
+    this.L = L;
+    this.hit = hit;
+    for (const b of L) {
+      b.on = b.rang = 0;
+      b.m = b.s[0] * b.s[1] * b.s[2] * 900;
+    }
+  }
+  step(dt, who = []) {
+    for (const b of this.L) {
+      if (dt > 0)
+        for (const o of who) {
+          const dx = b.p[0] - o.pos[0],
+            dz = b.p[2] - o.pos[2],
+            d = hypot(dx, dz),
+            m = o.r * 0.7 + min(b.s[0], b.s[2]);
+          if (d > m || d < 1e-3 || b.p[1] > o.pos[1] + 0.7) continue;
+          b.on = 0;
+          b.v[0] += (dx / d) * 9 * dt;
+          b.v[2] += (dz / d) * 9 * dt;
+          b.w[0] += (dz / d) * 14 * dt;
+          b.w[2] -= (dx / d) * 14 * dt;
+        }
+      if (b.on > 12) continue;
+      if (dt > 0) this.fall(b, dt);
+      R.setBone(this.row, b.i, b.q, b.p, b.rest);
+    }
+  }
+  fall(b, dt) {
+    b.v[1] -= 9.8 * dt;
+    for (let c = 0; c < 3; c++) b.p[c] += b.v[c] * dt;
+    const l = vlen(b.w);
+    if (l > 1e-3) b.q = qnorm(qmul(qaxis(b.w[0] / l, b.w[1] / l, b.w[2] / l, l * dt), b.q));
+    // the lowest of its six ends, against the floor
+    let low = 9,
+      at = null;
+    for (let c = 0; c < 3; c++) {
+      const e = [0, 0, 0];
+      e[c] = b.s[c];
+      const r = qrot(b.q, e),
+        k = r[1] > 0 ? -1 : 1,
+        q = [b.p[0] + r[0] * k, b.p[1] + r[1] * k, b.p[2] + r[2] * k],
+        y = q[1] - World.height(q[0], q[2]);
+      if (y < low) {
+        low = y;
+        at = q;
+      }
+    }
+    if (low < 0) {
+      b.p[1] -= low;
+      const r = vsub(at, b.p),
+        u = vadd(b.v, vcross(b.w, r));
+      if (u[1] < 0) {
+        const hard = -u[1],
+          j = hard * (hard > 1 ? 1.4 : 1) * 0.55,
+          big = max(b.s[0], b.s[1], b.s[2]);
+        b.v[1] += j;
+        b.v[0] *= 0.82;
+        b.v[2] *= 0.82;
+        b.w = vmul(vadd(b.w, vmul(vcross(r, [-u[0] * 0.25, j, -u[2] * 0.25]), 0.55 / (big * big))), 0.72);
+        if (hard > 1.1) {
+          b.rang++;
+          if (this.hit) this.hit(b, at, hard);
+        }
+      }
+      b.on = vlen(b.v) < 0.3 && vlen(b.w) < 1.2 ? b.on + 1 : 0;
+    }
+    // a wall
+    const [x, z] = World.collide(b.p[0], b.p[2], 0.08, -99, 999);
+    if (abs(x - b.p[0]) + abs(z - b.p[2]) > 1e-4) {
+      b.v[0] = (x - b.p[0]) * 6;
+      b.v[2] = (z - b.p[2]) * 6;
+      b.p[0] = x;
+      b.p[2] = z;
+    }
+    // one of them can still put an eye out
+    const P = G.player;
+    if (b.flies && !P.dead && vlen(b.v) > 4 && dist2(b.p, P.pos) < P.r + 0.22 && b.p[1] < P.pos[1] + 1.7) {
+      b.flies = 0;
+      if (P.takeHit({ dmg: 8, kind: 'light', foe: null, parry: false, from: vsub(b.p, b.v) }) === 'hit') b.v = vmul(b.v, -0.2);
+    }
+  }
+}
+
 class Casting extends Beast {
   constructor(assets, row, o) {
     super(assets, row, {
@@ -298,18 +386,27 @@ class Casting extends Beast {
     Snd.play('castingSet', { p: this.pos });
     FX.dust(this.core(), 3, 0.3);
   }
+  // h.own: it was she who did it
   die(h) {
     if (this.dead) return;
-    const cold = this.cold;
+    const quiet = this.cold || (h && h.own);
     this.smash(h || {});
-    if (!cold) return super.die(h);
-    // a statue. Nobody has been killed
+    if (!quiet) return super.die(h);
+    // a statue, or her own doing. Nobody has killed anybody
+    if (G.player.lock === this) G.unlock();
+    if (G.token === this) G.token = null;
     this.dead = true;
     this.deadT = 0;
     this.set('die');
     if (this.spot) this.spot.dead = true;
   }
-  // broken where he stands. o: { p, dir, heavy }, and `far` how hard, if it was more than a sword
+  // the note of a bell goes through him
+  ring() {
+    if (this.dead) return;
+    if (this.cold) this.die({ p: this.core(), dir: [0, 0.4, 0], heavy: true, rung: true });
+    else if (this.heat < 0.8 && this.state !== 'emerge' && this.state !== 'slung') this.breakOpen(2.2);
+  }
+  // broken where he stands. o: { p, dir, heavy }, `far` how hard, if it was more than a sword, `to` whom the pieces are for, `rung` it was a note that did it
   smash(o) {
     const K = this.sk,
       p = o.p || this.core(),
@@ -325,17 +422,31 @@ class Casting extends Beast {
         l = vlen(r),
         out = l > 0.02 ? vmul(r, 1 / l) : [0, 1, 0],
         near = exp(-l * 1.7),
-        v = [0, 1, 2].map(c => d[c] * (0.8 + 3.4 * near) * f + out[c] * rnd(0.5, 1.5) * f + rnd(-0.5, 0.5) + gone[c] * 0.4),
-        s = CST_SIZE[i];
+        v = [0, 1, 2].map(c => d[c] * (0.8 + 3.4 * near) * f + out[c] * rnd(0.5, 1.5) * f + rnd(-0.5, 0.5) + gone[c] * 0.4);
       v[1] += rnd(0.7, 2.1) * f;
-      return { rest: [x, y, z], s, p: at, q: K.R[b].slice(), v, w: vadd(vmul(vcross(out, d), 5 * near * f), [rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)]), on: 0, rang: 0, m: s[0] * s[1] * s[2] * 900 };
+      return { i, rest: [x, y, z], s: CST_SIZE[i], p: at, q: K.R[b].slice(), v, w: vadd(vmul(vcross(out, d), 5 * near * f), [rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)]) };
     });
-    this.lying(0);
+    // somebody meant them for him: some of them get there
+    if (o.to)
+      for (const b of this.bits)
+        if (random() < 0.4) {
+          const t = clamp(dist2(b.p, o.to) / rnd(8, 12), 0.25, 0.9),
+            e = [rnd(-0.35, 0.35), rnd(0.3, 1.5), rnd(-0.35, 0.35)];
+          b.v = [0, 1, 2].map(c => (o.to[c] + e[c] - b.p[c]) / t + (c === 1 ? 4.9 * t : 0));
+          b.flies = 1;
+        }
+    if (o.rung) for (const b of this.bits) b.flies = random() < 0.5 ? 1 : 0;
+    this.rubble = new Rubble(this.row, this.bits, (b, at, hard) => {
+      if (b.rang < 2 || random() < 0.4) Snd.play('castingBit', { p: at, v: min(1, hard * 0.16) * (0.5 + b.m), r: clamp(1.5 - b.m * 0.7, 0.75, 1.5) });
+      FX.sparks(at, 4, [0, 1, 0], [3, 1.5, 0.45], 2.6);
+      if (this.heat > 0.3) Stains.pool(at[0], at[2], 0.06, 'slag', 0.3);
+    });
+    this.rubble.step(0);
     // the sound of it is a bell that has been dropped
     Snd.play(hot > 0.4 ? 'castingBurst' : 'castingShatter', { p });
     if (hot <= 0.4) Snd.play('bellCrack', { p, v: 0.7, r: 1.5 });
     FX.sparks(p, 30, vmul(d, 0.6), [3.2, 1.8, 0.6], 6);
-    for (let i = 0; i < 4; i++) Debris.throwChips(this.bits[(random() * 17) | 0].p, vadd(vmul(d, 0.5), [0, 0.5, 0]), 'bronze', 5);
+    for (let i = 0; i < 4; i++) Debris.throwChips(pick(this.bits).p, vadd(vmul(d, 0.5), [0, 0.5, 0]), 'bronze', 5);
     if (hot > 0.15) {
       for (let i = 0; i < 5; i++) Spill.burst(this.bits[4 + i].p, vnorm([rnd(-1, 1), 0.7, rnd(-1, 1)]), { blood: 'slag', amount: 0.9 * hot, speed: 3.4, wide: 0.7 });
       FX.embers(p, 30 * hot, 2.2);
@@ -345,74 +456,12 @@ class Casting extends Beast {
     FX.dust(p, 8, 0.9);
     G.shake(0.12 * f);
   }
-  // each piece falls, turns, rings on the floor and comes to rest
-  lying(dt) {
-    const row = this.row;
-    this.bits.forEach((b, i) => {
-      if (b.on > 12) return;
-      if (dt > 0) {
-        b.v[1] -= 9.8 * dt;
-        for (let c = 0; c < 3; c++) b.p[c] += b.v[c] * dt;
-        const l = vlen(b.w);
-        if (l > 1e-3) b.q = qnorm(qmul(qaxis(b.w[0] / l, b.w[1] / l, b.w[2] / l, l * dt), b.q));
-        // the lowest of its six ends, against the floor
-        let low = 9,
-          at = null;
-        for (let c = 0; c < 3; c++) {
-          const e = [0, 0, 0];
-          e[c] = b.s[c];
-          const r = qrot(b.q, e),
-            k = r[1] > 0 ? -1 : 1,
-            q = [b.p[0] + r[0] * k, b.p[1] + r[1] * k, b.p[2] + r[2] * k],
-            y = q[1] - World.height(q[0], q[2]);
-          if (y < low) {
-            low = y;
-            at = q;
-          }
-        }
-        if (low < 0) {
-          b.p[1] -= low;
-          const r = vsub(at, b.p),
-            u = vadd(b.v, vcross(b.w, r));
-          if (u[1] < 0) {
-            const hard = -u[1],
-              j = hard * (hard > 1 ? 1.4 : 1) * 0.55;
-            b.v[1] += j;
-            b.v[0] *= 0.82;
-            b.v[2] *= 0.82;
-            b.w = vmul(vadd(b.w, vmul(vcross(r, [-u[0] * 0.25, j, -u[2] * 0.25]), 34)), 0.72);
-            if (hard > 1.1 && b.rang < 2) {
-              if (b.rang++ < 1 || random() < 0.5) Snd.play('castingBit', { p: at, v: min(1, hard * 0.16) * (0.5 + b.m), r: clamp(1.5 - b.m * 0.7, 0.75, 1.5) });
-              FX.sparks(at, 4, [0, 1, 0], [3, 1.5, 0.45], 2.6);
-              if (this.heat > 0.3) Stains.pool(at[0], at[2], 0.06, 'slag', 0.3);
-            }
-          }
-          b.on = vlen(b.v) < 0.3 && vlen(b.w) < 1.2 ? b.on + 1 : 0;
-        }
-        // a wall
-        const [x, z] = World.collide(b.p[0], b.p[2], 0.08, -99, 999);
-        if (abs(x - b.p[0]) + abs(z - b.p[2]) > 1e-4) {
-          b.v[0] = (x - b.p[0]) * 6;
-          b.v[2] = (z - b.p[2]) * 6;
-          b.p[0] = x;
-          b.p[2] = z;
-        }
-        // one of them can still put an eye out
-        const P = G.player;
-        if (b.flies && !P.dead && vlen(b.v) > 4 && dist2(b.p, P.pos) < P.r + 0.22 && b.p[1] < P.pos[1] + 1.7) {
-          b.flies = 0;
-          if (P.takeHit({ dmg: 8, kind: 'light', foe: null, parry: false, from: vsub(b.p, b.v) }) === 'hit') b.v = vmul(b.v, -0.2);
-        }
-      }
-      R.setBone(row, i, b.q, b.p, b.rest);
-    });
-  }
   dying(dt) {
     this.deadT += dt;
     this.heat = max(0, this.heat - dt * 0.16);
-    this.lying(dt);
+    this.rubble.step(dt);
     this.disv = smooth(this.lies, this.lies + 2.4, this.deadT);
-    if (this.disv > 0.02 && this.disv < 0.9 && random() < dt * 30) FX.dust(this.bits[(random() * 17) | 0].p, 1, 0.2);
+    if (this.disv > 0.02 && this.disv < 0.9 && random() < dt * 30) FX.dust(pick(this.bits).p, 1, 0.2);
     if (this.deadT > this.lies + 2.5) this.gone = true;
   }
   // ───── each frame
@@ -593,186 +642,257 @@ class Casting extends Beast {
 }
 
 // ───────────────────────── the clay ─────────────────────────
-// Two halves on a ring of bricks. Closed it stands in the way of everybody. Full, it glows down the seam; then the wedges go, and it falls open
+// Two halves on a ring of bricks, bound with iron. It stands in everybody's way, and it can be broken: by her, by him, and by what falls on it.
+// Full, it glows down the seam; then the wedges go, and it falls open and breaks on the floor
 const MLD_WAIT = 2.1, // seconds from the last drop to the first crack
   MLD_HIGH = 1.7, // where the cup is
-  MLD_PIN = 0.54; // each half turns on the floor this far out
+  MLD_PIN = 0.54, // each half turns on the floor this far out
+  MLD_DOWN = -60; // where bones go that are not to be seen
 class Mould {
-  constructor(assets, p, yaw) {
+  // node: the room it stands in
+  constructor(assets, p, yaw, node) {
     this.p = [p[0], World.height(p[0], p[2]), p[2]];
     this.yaw = yaw;
+    this.node = node;
     this.row = R.takeRow();
-    this.act = { mesh: assets.tamMould, skin: 1, row: this.row, em: 0, emc: [1.9, 0.7, 0.2], rim: 0.24, hide: this.row < 0 };
+    this.rig = assets.mouldShards;
+    const act = mesh => ({ mesh, skin: 1, row: max(0, this.row), em: 0, emc: [1.9, 0.7, 0.2], rim: 0.24, hide: this.row < 0 });
+    this.act = act(assets.tamMould);
+    this.bits = act(assets.tamShards);
+    this.acts = [this.act, this.bits];
     this.whole();
   }
   whole() {
-    this.state = 'empty';
-    this.t = 0;
+    this.set('empty');
     this.heat = 0;
     this.fill = 0; // how much of him is in it
+    this.hp = 4; // blows it will stand
+    this.jolt = 0;
     this.a = [0, 0]; // how far each half has fallen
     this.w = [0, 0];
-    this.down = [0, 0];
-    this.gone = 0;
+    this.broke = [false, false];
+    this.rubble = [];
+    this.old = 0; // seconds since the first of it broke
+    this.act.dis = this.bits.dis = null;
     this.act.hide = this.row < 0;
-    this.act.dis = null;
+    this.bits.hide = true;
+    if (this.row >= 0) for (let i = 0; i < this.rig.length; i++) R.setBone(this.row, 3 + i, Q(), [this.p[0], MLD_DOWN, this.p[2]], [0, 0, 0]);
     this.lay();
+    this.block(true);
   }
   free() {
+    this.block(false);
     if (this.row >= 0) R.freeRow(this.row);
     this.row = -1;
-    this.act.hide = true;
+    this.act.hide = this.bits.hide = true;
+  }
+  set(s) {
+    this.state = s;
+    this.t = 0;
   }
   get ready() {
-    return this.state === 'empty';
+    return this.state === 'empty' && this.row >= 0;
+  }
+  get stands() {
+    return (this.state === 'empty' || this.state === 'full') && this.row >= 0;
   }
   cup() {
     return [this.p[0], this.p[1] + MLD_HIGH, this.p[2]];
+  }
+  // among the pillars of the room it is in, for as long as it is one
+  block(on) {
+    const L = World.live && World.live.get(this.node),
+      S = L ? L.r.solids : World.solids,
+      s = this.solid || (this.solid = Object.assign([this.p[0], this.p[2], 0.5, this.p[1] + 1.64, 'stone'], { hit: h => this.struck(h) })),
+      i = S.indexOf(s);
+    if (on === i >= 0) return;
+    if (on) S.push(s);
+    else S.splice(i, 1);
+    if (L) World.solidsAt = null; // to be gathered again
   }
   // some of it has gone in
   take(k) {
     this.fill = min(1, this.fill + k);
     if (this.fill >= 1 && this.state === 'empty') this.set('full');
   }
-  set(s) {
-    this.state = s;
-    this.t = 0;
+  // h: { p, v, big } the hero's edge, or something thrown
+  struck(h) {
+    if (!this.stands) return;
+    const p = h.p || this.cup(),
+      d = h.v ? vnorm([h.v[0], 0, h.v[2]]) : vnorm(vsub(this.p, G.player.pos));
+    this.hp -= h.big ? 2 : 1;
+    this.jolt = h.big ? 1 : 0.6;
+    this.jd = d;
+    if (this.fill > 0.3) {
+      Spill.burst(p, vnorm(vadd(vmul(d, -0.8), [0, 0.4, 0])), { blood: 'slag', amount: h.big ? 1.6 : 0.9, speed: 3, wide: 0.7 });
+      FX.embers(p, 14, 1.8);
+    }
+    if (this.hp <= 0) this.crush(d, p, 1.2);
   }
   lay() {
     if (this.row < 0) return;
-    const y = qaxis(0, 1, 0, this.yaw);
-    R.setBone(this.row, 0, y, this.p, [0, 0, 0]);
+    const j = this.jolt > 0.01 ? 0.045 * this.jolt * sin(this.t * 46) : 0,
+      d = this.jd || [0, 0, 1],
+      y = qmul(j ? qaxis(d[2], 0, -d[0], j) : Q(), qaxis(0, 1, 0, this.yaw));
+    R.setBone(this.row, 0, qaxis(0, 1, 0, this.yaw), this.p, [0, 0, 0]);
     for (let i = 0; i < 2; i++) {
-      const s = i ? -1 : 1,
-        pin = [s * MLD_PIN, 0.05, 0];
-      R.setBone(this.row, 1 + i, qmul(y, qaxis(0, 0, 1, -s * this.a[i])), vadd(this.p, qrot(y, pin)), pin);
+      const [q, at, pin] = this.leaf(i, y);
+      R.setBone(this.row, 1 + i, q, this.broke[i] ? [at[0], MLD_DOWN, at[2]] : at, pin);
     }
   }
-  // o: what to do when he is to come out
-  step(dt, out) {
+  // how half i is turned, and where the pin it turns on is
+  leaf(i, y = qaxis(0, 1, 0, this.yaw)) {
+    const s = i ? -1 : 1,
+      pin = [s * MLD_PIN, 0.05, 0];
+    return [qmul(y, qaxis(0, 0, 1, -s * this.a[i])), vadd(this.p, qrot(y, pin)), pin];
+  }
+  // half i goes to pieces. kick(at): how fast each of them sets off
+  shatter(i, kick) {
+    if (this.broke[i]) return;
+    this.broke[i] = true;
+    this.bits.hide = this.row < 0;
+    const [q, pin, rest] = this.leaf(i),
+      L = [];
+    this.rig.forEach(([x, y, z, half, sx, sy, sz, iron], k) => {
+      if (half !== i + 1) return;
+      const at = vadd(pin, qrot(q, vsub([x, y, z], rest)));
+      L.push({ i: 3 + k, rest: [x, y, z], s: [sx * 0.86, sy * 0.86, sz * 0.86], iron, p: at, q: q.slice(), v: vmul(kick(at), iron ? 1.25 : 1), w: [rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)] });
+    });
+    const r = new Rubble(this.row, L, (b, at, hard) => {
+      if (b.rang > 3) return;
+      Snd.play(b.iron ? 'thudIron' : 'castingClod', { p: at, v: min(0.8, hard * 0.14), r: rnd(0.85, 1.15) * (b.iron ? 1.5 : 1) });
+      if (b.iron) FX.sparks(at, 5, [0, 1, 0], [3, 1.4, 0.4], 3);
+      else {
+        FX.dust(at, 2, 0.35);
+        if (hard > 2 && random() < 0.6) Debris.throwChips(at, [0, 1, 0], 'stone', 2);
+      }
+    });
+    r.step(0);
+    this.rubble.push(r);
+    this.lay();
+  }
+  // out: what to do when he is to come out. who: those who may walk through what is left
+  step(dt, out, who) {
     if (this.row < 0) return;
     const S = this.state;
     this.t += dt;
-    if (S === 'gone') {
-      this.gone += dt;
-      this.act.dis = [smooth(0, 0.7, this.gone), 1.3, 0, 0];
-      if (this.gone > 0.75) this.act.hide = true;
-      return;
+    if ((this.look = (this.look || 0) - dt) < 0) {
+      // the room may have been put away and fetched again
+      this.look = 1;
+      this.block(this.stands);
     }
-    const to = S === 'empty' ? this.fill * 0.75 : S === 'full' ? 1 : 0;
-    this.heat = S === 'open' ? max(0, this.heat - dt / 11) : damp(this.heat, to, 2.4, dt);
-    this.act.em = 8 * pow(this.heat, 1.5) * (0.94 + 0.06 * sin(G.time * 7 + this.p[0]));
-    this.act.emc = [1.9, 0.35 + 0.42 * this.heat, 0.05 + 0.18 * this.heat];
-    if (S === 'full') {
-      const k = this.t / MLD_WAIT,
-        c = this.cup();
-      FX.glows.push({ p: c, s: 0.3 + 0.1 * k, c: [0.9, 0.3, 0.055] });
-      if (random() < dt * (6 + 26 * k) * FX.q) {
-        const y = rnd(0.1, 1.6);
-        FX.lick(vadd(this.p, qrot(qaxis(0, 1, 0, this.yaw), [0, y, pick([-1, 1]) * (0.33 - 0.09 * y)])), [rnd(-0.1, 0.1), rnd(0.3, 1), rnd(-0.1, 0.1)], rnd(0.12, 0.26), rnd(0.2, 0.4));
+    const to = S === 'empty' ? this.fill * 0.75 : 1;
+    this.heat = this.stands ? damp(this.heat, to, 2.4, dt) : max(0, this.heat - dt / 9);
+    const em = 8 * pow(this.heat, 1.5) * (0.94 + 0.06 * sin(G.time * 7 + this.p[0])),
+      emc = [1.9, 0.35 + 0.42 * this.heat, 0.05 + 0.18 * this.heat];
+    for (const a of this.acts) {
+      a.em = em;
+      a.emc = emc;
+    }
+    if (this.jolt > 0.01) {
+      this.jolt = damp(this.jolt, 0, 7, dt);
+      if (this.stands) this.lay();
+    }
+    if (S === 'full') this.ripen(dt, out);
+    else if (S === 'open') this.fall(dt);
+    if (this.rubble.length) {
+      for (const r of this.rubble) r.step(dt, who);
+      this.old += dt;
+      const k = smooth(9, 12, this.old);
+      this.bits.dis = k > 0 ? [k, 1.3, 0, 0] : null;
+      if (k >= 1) {
+        this.rubble.length = 0;
+        this.bits.hide = true;
       }
-      if (k > 0.55 && !this.knock) {
-        this.knock = 1;
-        Snd.play('castingKnock', { p: c });
-        Debris.throwChips(vadd(this.p, [0, 1, 0]), [0, 0.4, 0], 'stone', 5);
-        G.shake(0.05);
-      }
-      if (this.t > MLD_WAIT) {
-        this.knock = 0;
-        this.set('open');
-        this.w = [rnd(0.7, 1), rnd(0.55, 0.85)];
-        const y = qaxis(0, 1, 0, this.yaw);
-        for (const h of [0.28, 0.7, 1.03]) for (const z of [0.36, -0.36]) {
-          const q = vadd(this.p, qrot(y, [0, h, z]));
-          FX.sparks(q, 5, qrot(y, [0, 0.4, z * 2]), [3, 1.4, 0.4], 4);
-          Debris.throwChips(q, qrot(y, [0, 0.3, z * 3]), 'iron', 2);
-        }
-        FX.dust(vadd(this.p, [0, 0.8, 0]), 10, 0.9);
-        Snd.play('castingSplit', { p: c });
-        if (out) out(this);
-      }
-    } else if (S === 'open') {
-      for (let i = 0; i < 2; i++) {
-        if (this.down[i] > 1) continue;
-        // it goes over like a door that has come off its hinges
-        this.w[i] += (2.2 + 6.4 * sin(this.a[i])) * dt;
-        this.a[i] += this.w[i] * dt;
-        const end = 1.52;
-        if (this.a[i] > end) {
-          this.a[i] = end;
-          const s = i ? -1 : 1,
-            q = vadd(this.p, qrot(qaxis(0, 1, 0, this.yaw), [s * 1.25, 0.05, 0]));
-          if (!this.down[i]) {
-            Impact.land(q, 2, { snd: 'thudStone', r: 0.5 });
-            Debris.throwChips(vadd(q, [0, 0.2, 0]), [0, 1, 0], 'stone', 7);
-            FX.dust(q, 6, 1);
-          }
-          this.down[i] = this.w[i] > 1 ? 1 : 2;
-          this.w[i] *= -0.16;
-        }
-      }
-      this.lay();
       const h = this.heat;
       if (h > 0.2)
-        for (let i = 0; i < 2; i++) {
-          const q = vadd(this.p, qrot(qaxis(0, 1, 0, this.yaw), vadd([(i ? -1 : 1) * MLD_PIN, 0.05, 0], qrot(qaxis(0, 0, 1, (i ? 1 : -1) * this.a[i]), [(i ? 1 : -1) * MLD_PIN, 0.95, 0]))));
-          FX.glows.push({ p: q, s: 0.6, c: [0.3 * h, 0.09 * h, 0.016 * h] });
-          if (random() < dt * 9 * h * FX.q) FX.lick(vadd(q, [rnd(-0.3, 0.3), 0.05, rnd(-0.12, 0.12)]), [rnd(-0.1, 0.1), rnd(0.4, 1), rnd(-0.1, 0.1)], rnd(0.14, 0.3), rnd(0.22, 0.45));
-          if (random() < dt * 2.4 * FX.q) FX.add({ p: q, v: [rnd(-0.1, 0.1), rnd(0.3, 0.7), rnd(-0.1, 0.1)], t: 1, s: 0.1, s1: rnd(0.4, 0.8), c: [0.06, 0.036, 0.024], a: 0.32, l: rnd(1.2, 2.2), d: 0.5, fi: 0.3 });
-        }
+        for (const r of this.rubble)
+          for (const b of r.L) if (!b.iron && random() < dt * 1.6 * h * FX.q) FX.lick(vadd(b.p, [rnd(-0.1, 0.1), 0.08, rnd(-0.1, 0.1)]), [rnd(-0.1, 0.1), rnd(0.4, 0.9), rnd(-0.1, 0.1)], rnd(0.1, 0.24), rnd(0.2, 0.42));
     }
+    // what it stood on goes on glowing for a while
+    if (!this.stands && this.heat > 0.05) FX.glows.push({ p: vadd(this.p, [0, 0.1, 0]), s: 0.6, c: [0.34 * this.heat, 0.1 * this.heat, 0.018 * this.heat] });
   }
-  // the parts of the floor it takes up: [x, z, r]
-  solid() {
-    if (this.state === 'gone' || this.row < 0) return [];
-    if (this.state !== 'open') return [[this.p[0], this.p[2], 0.6]];
-    const L = [],
-      s = sin(this.yaw),
-      c = cos(this.yaw);
-    for (let i = 0; i < 2; i++) {
-      if (this.a[i] < 0.9) continue;
-      for (const d of [0.92, 1.45, 1.95]) {
-        const x = (i ? -1 : 1) * d;
-        L.push([this.p[0] + c * x, this.p[2] - s * x, d > 1.9 ? 0.2 : 0.4]);
+  ripen(dt, out) {
+    const k = this.t / MLD_WAIT,
+      c = this.cup(),
+      y = qaxis(0, 1, 0, this.yaw);
+    FX.glows.push({ p: c, s: 0.3 + 0.1 * k, c: [0.9, 0.3, 0.055] });
+    if (random() < dt * (6 + 26 * k) * FX.q) {
+      const h = rnd(0.1, 1.6);
+      FX.lick(vadd(this.p, qrot(y, [0, h, pick([-1, 1]) * (0.33 - 0.09 * h)])), [rnd(-0.1, 0.1), rnd(0.3, 1), rnd(-0.1, 0.1)], rnd(0.12, 0.26), rnd(0.2, 0.4));
+    }
+    if (random() < dt * 9 * FX.q) FX.lick(vadd(c, [rnd(-0.05, 0.05), 0, rnd(-0.05, 0.05)]), [rnd(-0.1, 0.1), rnd(0.5, 1.2), rnd(-0.1, 0.1)], rnd(0.14, 0.26), rnd(0.2, 0.4));
+    // somebody knocks, from inside
+    for (const [t, v] of [[0.5, 0.6], [0.72, 1]])
+      if (k > t && (this.knock || 0) < t) {
+        this.knock = t;
+        Snd.play('castingKnock', { p: c, v });
+        Debris.throwChips(vadd(this.p, [0, 1, 0]), [0, 0.4, 0], 'stone', 5);
+        this.jolt = v;
+        this.jd = dirY(this.yaw + PI / 2);
+        G.shake(0.05);
       }
+    if (this.t < MLD_WAIT) return;
+    this.knock = 0;
+    this.jolt = 0;
+    this.set('open');
+    this.block(false);
+    this.w = [rnd(0.7, 1), rnd(0.55, 0.85)];
+    for (const h of [0.28, 0.7, 1.03])
+      for (const z of [0.36, -0.36]) {
+        const q = vadd(this.p, qrot(y, [0, h, z]));
+        FX.sparks(q, 5, qrot(y, [0, 0.4, z * 2]), [3, 1.4, 0.4], 4);
+        Debris.throwChips(q, qrot(y, [0, 0.3, z * 3]), 'iron', 2);
+      }
+    FX.dust(vadd(this.p, [0, 0.8, 0]), 10, 0.9);
+    Snd.play('castingSplit', { p: c });
+    if (out) out(this);
+  }
+  // each half goes over like a door that has come off its hinges, and does not survive it
+  fall(dt) {
+    for (let i = 0; i < 2; i++) {
+      if (this.broke[i]) continue;
+      this.w[i] += (2.2 + 6.4 * sin(this.a[i])) * dt;
+      this.a[i] += this.w[i] * dt;
+      if (this.a[i] < 1.5) continue;
+      this.a[i] = 1.5;
+      const s = i ? -1 : 1,
+        o = qrot(qaxis(0, 1, 0, this.yaw), [s, 0, 0]),
+        q = vmad(this.p, o, 1.25);
+      this.shatter(i, at => vadd(vmul(o, rnd(0.2, 1.3)), [rnd(-0.6, 0.6), rnd(0.5, 1.9), rnd(-0.6, 0.6)]));
+      Impact.land(q, 2, { snd: 'thudStone', r: 0.5 });
+      Debris.throwChips(vadd(q, [0, 0.2, 0]), [0, 1, 0], 'stone', 7);
+      FX.dust(q, 7, 1.1);
+      if (this.heat > 0.5) FX.embers(vadd(q, [0, 0.3, 0]), 16, 1.8);
     }
-    return L;
+    this.lay();
   }
-  // out of the way of it. b: somebody with pos and r
-  keep(b, dt) {
-    for (const [x, z, r] of this.solid()) {
-      const dx = b.pos[0] - x,
-        dz = b.pos[2] - z,
-        d = hypot(dx, dz),
-        m = r + b.r * 0.8;
-      if (d >= m || d < 1e-4) continue;
-      const k = min(m - d, 5 * dt) / d;
-      b.pos[0] += dx * k;
-      b.pos[2] += dz * k;
-    }
-  }
-  // is any of it within r of p?
-  near(p, r) {
-    return this.solid().some(q => hypot(p[0] - q[0], p[2] - q[1]) < r + q[2]);
-  }
-  // clay again
-  crush(dir = [0, 1, 0]) {
-    if (this.state === 'gone' || this.row < 0) return;
-    const S = this.solid();
+  // clay again. dir: which way it was struck, at p, and how hard
+  crush(dir = [0, 0, 1], p = this.p, k = 1.6) {
+    if (this.row < 0 || (this.broke[0] && this.broke[1])) return;
+    const full = this.stands && this.fill > 0.6;
+    this.jolt = 0;
     this.set('gone');
-    this.gone = 0;
-    for (const [x, z, r] of S) {
-      const q = [x, this.p[1] + 0.3, z];
-      Debris.throwChips(q, vadd(vmul(dir, 0.5), [0, 1, 0]), 'stone', S.length > 1 ? 8 : 26);
-      FX.dust(q, S.length > 1 ? 7 : 20, 1.3);
-      if (this.heat > 0.3) FX.embers(q, 18 * this.heat, 2);
-    }
-    if (this.heat > 0.5 && this.fill >= 1) {
+    this.block(false);
+    const c = vadd(this.p, [0, 0.7, 0]);
+    for (let i = 0; i < 2; i++)
+      this.shatter(i, at => {
+        const r = vsub(at, c),
+          l = vlen(r) || 1,
+          near = exp(-vdist(at, p) * 1.2);
+        return [0, 1, 2].map(a => dir[a] * (0.7 + 2.6 * near) * k + (r[a] / l) * rnd(0.6, 1.6) * k + (a === 1 ? rnd(0.4, 1.8) * k : rnd(-0.4, 0.4)));
+      });
+    Debris.throwChips(c, vadd(vmul(dir, 0.6), [0, 0.7, 0]), 'stone', 16);
+    FX.dust(c, 14, 1.4);
+    Snd.play('slam', { p: this.p, r: 1.25, v: 0.8 });
+    Snd.play('castingSplit', { p: this.p, r: 1.1 });
+    if (this.heat > 0.3) FX.embers(c, 24 * this.heat, 2.2);
+    if (full) {
       // he was still in it
       Scald.pour(this.p[0], this.p[2], 0.9, { foe: null, dmg: 7, time: 3.4 });
-      for (let i = 0; i < 6; i++) Spill.burst(vadd(this.p, [0, 0.4, 0]), vnorm([rnd(-1, 1), 0.7, rnd(-1, 1)]), { blood: 'slag', amount: 1.4, speed: 3.6, wide: 0.6 });
+      for (let i = 0; i < 7; i++) Spill.burst(vadd(c, [rnd(-0.2, 0.2), rnd(-0.5, 0.4), rnd(-0.2, 0.2)]), vnorm([rnd(-1, 1) + dir[0], 0.7, rnd(-1, 1) + dir[2]]), { blood: 'slag', amount: 1.5, speed: 3.6, wide: 0.6 });
+      G.light(c, [5, 1.6, 0.3], 8, 0.5);
     }
-    Snd.play('slam', { p: this.p, r: 1.2 });
   }
 }
 
