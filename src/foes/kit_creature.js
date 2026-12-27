@@ -521,6 +521,8 @@ class Creature extends Foe {
       w = this.want,
       c = this.clip;
     if (c) this.clock(dt);
+    // what is heard of it on the way, whatever state it is in
+    if (c && c.cues) for (const q of c.cues) this.at(q.at, 'cue' + q.snd + q.at, () => Snd.play(q.snd, { p: this.pos, v: q.v || 1, r: (q.r || 1) * rnd(0.95, 1.06) }));
     if (S === 'attack') this.attack(dt);
     else if (S === 'fight') this.fight(dt);
     else if (S === 'calm') {

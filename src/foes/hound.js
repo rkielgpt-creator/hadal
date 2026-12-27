@@ -79,7 +79,7 @@ class Hound extends Beast {
     // new rope is yellow, old rope is grey, and one that has lain in the harbour is nearly black
     const w = 0.86 + 0.24 * own(2),
       y = own(3);
-    this.act.rim = 0.3;
+    this.act.rim = 0.4;
     this.act.tint = [w * (1 + 0.07 * y), w, w * (1 - 0.08 * y)];
     // what hangs from its neck when its head does not sit on it
     this.line = { mesh: assets.houndLine, skin: 1, row: -1, em: 0, hide: true, numb: true, noRefl: true };
@@ -100,6 +100,8 @@ class Hound extends Beast {
     this.restT = rnd(3, 9);
     this.held = 0;
     this.skipT = rnd(1, 3);
+    this.snuff = 0;
+    this.drawn = true;
     if (own(4) > 0.1 && !this.dormant) this.sleepNow();
     this.stand();
   }
@@ -155,7 +157,7 @@ class Hound extends Beast {
   }
   step(i, f, k) {
     if (f.p[1] < -0.01) FX.splash([f.p[0], 0, f.p[2]], 0.12 + 0.08 * k, 2);
-    if (i !== 3) Snd.play('houndStep', { p: f.p, v: 0.16 + 0.2 * k });
+    Snd.play('houndStep', { p: f.p, v: (0.3 + 0.5 * k) * (i < 2 ? 1 : 0.75) });
   }
 
   // ───── alone: it sleeps, sits and waits, or goes about with its nose on the floor, and now and then shakes the sea out of itself
@@ -164,6 +166,10 @@ class Hound extends Beast {
     this.restT -= dt;
     if (this.rest === 'sleep') {
       w.x = w.z = w.turn = 0;
+      // it creaks as it breathes in, and sighs as it breathes out
+      const b = this.sway.b;
+      if (b > 0.03 && !this.drawn && this.curl > 0.8 && random() < 0.8) Snd.play('houndSleep', { p: this.pos, r: rnd(0.92, 1.05) });
+      this.drawn = b > 0.03;
       return;
     }
     if (this.rest === 'round') {
@@ -171,7 +177,10 @@ class Hound extends Beast {
       w.x = w.z = 0;
       w.yaw = this.yaw + 1.2;
       w.turn = 0.42;
-      if (this.restT < 0) this.rest = 'sleep';
+      if (this.restT < 0) {
+        this.rest = 'sleep';
+        Snd.play('houndCoil', { p: this.pos, v: 0.6, r: 0.82 });
+      }
       return;
     }
     if (this.rest === 'sit') {
@@ -179,7 +188,7 @@ class Hound extends Beast {
       if (this.restT < 0) {
         this.rest = '';
         this.restT = rnd(6, 13);
-        if (random() < 0.6) this.shakes = 0;
+        if (random() < 0.6) this.shake();
       }
       return;
     }
@@ -189,11 +198,16 @@ class Hound extends Beast {
     this.restT = rnd(5, 11);
     this.idleGo = null;
     if (r < 0.45) this.rest = 'sit';
-    else if (r < 0.65) this.shakes = 0;
+    else if (r < 0.65) this.shake();
     else if (r < 0.85) {
       this.rest = 'round';
       this.restT = 2;
     }
+  }
+  // the sea is in it, and now and then it has to come out
+  shake() {
+    this.shakes = 0;
+    Snd.play('houndShake', { p: this.pos });
   }
   rouse(sudden) {
     if (this.roused) return;
@@ -201,7 +215,9 @@ class Hound extends Beast {
     super.rouse(sudden);
     this.rest = '';
     // it uncoils: quickly, if something has just struck it
-    if (lay) this.blend.w = sudden ? 9 : 5.5;
+    if (!lay) return;
+    this.blend.w = sudden ? 9 : 5.5;
+    Snd.play('houndCoil', { p: this.pos, r: sudden ? 1.15 : 1 });
   }
   fight(dt) {
     super.fight(dt);
@@ -241,6 +257,7 @@ class Hound extends Beast {
     } else if (m.name === 'heave') {
       this.latched = true;
       this.held = min(this.dist() + this.r + G.player.r, HEAVE.long);
+      Snd.play('houndTaut', { p: this.pos });
       this.perform('haul', { sure: true, hold: 0, wind: 1, rec: 1 });
     }
   }
@@ -288,6 +305,7 @@ class Hound extends Beast {
       z = cos(a) * v;
     this.go2(x, z, dt);
     this.drag(x, z);
+    [0.12, 0.56, 1].forEach((a, i) => this.at(a, 'jerk' + i, () => Snd.play('houndHaul', { p: this.pos, v: 0.7, r: rnd(1.05, 1.2) })));
     this.at(1.06, 'rip', () => {
       if (this.latched) p.takeHit({ dmg: 6, kind: 'light', foe: this, parry: false, from: this.pos });
       this.latched = false;
@@ -307,7 +325,7 @@ class Hound extends Beast {
     if (p.dead || p.state === 'roll' || d > HEAVE.long + 1) {
       this.latched = false;
       this.mind.cool = max(this.mind.cool, 0.8);
-      Snd.play('houndCreak', { p: this.sk.P[HND_B.head], v: 0.8 });
+      Snd.play('houndCoil', { p: this.pos, v: 0.8, r: 1.1 });
       return;
     }
     let v = 0;
@@ -316,7 +334,7 @@ class Hound extends Beast {
       v = 4.6 * sin(((t - a) / 0.2) * PI);
       this.at(a, 'heave' + i, () => {
         G.shake(0.16);
-        Snd.play('houndPull', { p: this.pos, v: 0.75, r: rnd(0.9, 1.1) });
+        Snd.play('houndHaul', { p: this.pos, r: rnd(0.94, 1.06) });
       });
     });
     this.held = max(1.05, this.held - v * dt);
@@ -437,11 +455,12 @@ class Hound extends Beast {
         p[1] = l < 0.75 ? lerp(N[1], low, smooth(0.05, 0.75, l)) : damp(p[1], low, 14, dt);
         nose = vnorm([-d[0], min(0, -d[1]) * 0.6, -d[2]]);
         slack = 0.03;
+        if (l > 0.5) Snd.run(this, 'houndLine', p, 0.8, clamp(0.7 + 0.06 * v, 0.7, 1.3));
         if (l < 0.07 || O.t > 2.2) {
           // home: it goes on with a clack, and it shakes it to be sure
           this.headOn();
           this.sk.shove(N, [0, 0, 1], 0.4);
-          Snd.play('houndCreak', { p: N, v: 0.7 });
+          Snd.play('houndSeat', { p: N });
           return;
         }
       } else {
@@ -456,7 +475,7 @@ class Hound extends Beast {
         p[2] += O.v[2] * dt;
         if (p[1] < f) {
           if (O.v[1] < -1.6) {
-            Snd.play('houndStep', { p, v: min(0.7, -O.v[1] * 0.12) });
+            Snd.play('houndDrop', { p: p.slice(), v: clamp(-O.v[1] * 0.28, 0.35, 1) });
             FX.dust(p, 3, 0.2);
           }
           p[1] = f;
@@ -645,9 +664,13 @@ class Hound extends Beast {
         add('neck', 1, 0.3 * sin(a) * u);
         add('neck', 0, 0.22 * cos(a) * u);
         add('roll', 0, -0.07 * sin(a) * u);
-        for (let i = 1; i < 3; i++) this.at(HEAVE.off + (HEAVE.go - HEAVE.off) * pow((i * TAU - 1.6) / 10.995, 1 / 1.4), 'round' + i, () => Snd.play('houndWind', { p: this.pos, v: 0.5 + 0.2 * i, r: 0.9 + 0.2 * i }));
       }
-      this.at(HEAVE.go, 'throw', () => Snd.play('houndHeavy', { p: this.pos }));
+      // it is loudest where it passes behind, in front and behind again: half of the sound is over by then
+      [0.41, 0.6, 0.76].forEach((t, i) => this.at(t, 'whirl' + i, () => Snd.play('houndWhirl', { p: this.pos, v: 0.6 + 0.2 * i, r: 0.88 + 0.13 * i })));
+      this.at(HEAVE.go - 0.02, 'throw', () => {
+        Snd.play('houndHeave', { p: this.pos });
+        Snd.play('houndHeavy', { p: this.pos, v: 0.7 });
+      });
     }
     if (m.name === 'howl')
       this.at(0.9, 'call', () => {
@@ -704,6 +727,10 @@ class Hound extends Beast {
       B[at('ears', 1)] += 0.35 * hear * S.n(5, 0.4);
       B[at('jaw')] *= 1 - 0.8 * n;
       B[at('tongue')] *= 1 - n;
+      if (n > 0.7 && (this.snuff -= dt) < 0) {
+        this.snuff = rnd(1.5, 3.6);
+        Snd.play('houndSniff', { p: this.sk.P[HND_B.head].slice() });
+      }
       // pleased with itself about nothing
       this.wag = damp(this.wag, S.n(9, 0.14) > 0.2 ? 1 : 0.1, 2, dt) * (1 - C);
     } else this.wag = damp(this.wag, 0, 4, dt);
@@ -773,6 +800,11 @@ class Hound extends Beast {
       roll: roll - lean[0] * (0.7 + 0.5 * g) * (1 - lie),
       level: 1 - lie,
     });
+    if (this.state === 'slung' && this.slung) {
+      // all of it hangs from where the chain has it, and what is loose on it streams from there
+      const d = vsub(this.slung.p, K.P[HND_B.chest]);
+      for (let b = 0; b <= HND_B.chest; b++) for (let i = 0; i < 3; i++) K.P[b][i] += d[i];
+    }
     this.loosen(dt);
     this.paws.legs(dt, { hang, lie, fold: [p('paw'), p('paw', 1)], set: i => [0, 1, 2].map(c => p(['lf', 'rf', 'lh', 'rh'][i], c)) });
     this.faces(P, dt);
@@ -792,7 +824,7 @@ class Hound extends Beast {
       const b = HND_B.tail + i;
       K.bend(b, W.x[i] * [0.4, 0.2, 0.12, 0.1, 0.09, 0.09][i], W.x[i + 6] * [0.2, 0.18, 0.17, 0.16, 0.15, 0.14][i], 0);
       K.fk(b, b + 1);
-      if (i) this.keepUp(b - 1, b, floor);
+      if (i && this.keepUp(b - 1, b, floor)) K.fk(b, b + 1);
     }
     // the line that nobody holds. Whirled round, it stands out
     const L = this.lead,
@@ -809,11 +841,6 @@ class Hound extends Beast {
       L.o.pull = 30 * whirl;
     } else L.o.target = null;
     L.step(dt, G.time, World.height(this.pos[0], this.pos[2]) + 0.004);
-    if (this.state === 'slung' && this.slung) {
-      // all of it hangs from where the chain has it
-      const d = vsub(this.slung.p, K.P[HND_B.chest]);
-      for (const q of K.P) for (let i = 0; i < 3; i++) q[i] += d[i];
-    }
   }
   // joint b no lower than y: the bone before it is lifted until it is
   keepUp(a, b, y) {
