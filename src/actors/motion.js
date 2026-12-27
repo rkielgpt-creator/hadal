@@ -227,6 +227,7 @@ class HeroMotion {
     this.hit = [0, 1, 2].map(() => ({ x: 0, v: 0 })); // blows taken and given: pitch, twist, roll
     this.recoil = { x: 0, v: 0 };
     this.fid = null;
+    this.waits = [];
     this.idle = 0;
     this.nudge = [0, 0, 0, 0];
     this.nT = 2;
@@ -242,7 +243,120 @@ class HeroMotion {
   drop(v) {
     this.lean[3].v -= v;
   }
-  // m: {t, pos, yaw, v, want, dir, fight, hurt, spent, dash, lock, clip, ct, key, upper(0..1), brake, effort}
+  // No two swings alike. How he gathers for a blow and how he comes out of it differ a little each time, and more as he tires; the blow itself, from
+  // just before it can bite until it no longer can, is always exactly as authored
+  own(P, m) {
+    const g = GROUPS,
+      c = m.clip,
+      t = m.ct,
+      a = c.win[0][0],
+      b = c.win[c.win.length - 1][1];
+    if (this.ownKey !== m.key) {
+      this.ownKey = m.key;
+      const v = this.vary || (this.vary = new Float32Array(8));
+      for (let i = 0; i < 8; i++) v[i] = rnd(-1, 1);
+    }
+    const v = this.vary,
+      out = smooth(b + 0.02, b + 0.2, t) * (1 - smooth(c.dur - 0.22, c.dur, t)),
+      k = smooth(0, a * 0.5, t) * (1 - smooth(a * 0.62, a * 0.92, t)) * 0.8 + out;
+    if (k > 0.001) {
+      P[g.rh.o] += v[0] * 0.025 * k;
+      P[g.rh.o + 1] += v[1] * 0.04 * k;
+      P[g.rh.o + 2] += v[2] * 0.025 * k;
+      P[g.sw.o] += v[3] * 0.1 * k;
+      P[g.sw.o + 1] += v[4] * 0.09 * k;
+      P[g.ch.o] += v[5] * 0.05 * k;
+      P[g.ch.o + 1] += v[3] * 0.07 * k;
+      P[g.ch.o + 2] += v[6] * 0.055 * k;
+      P[g.hd.o + 1] -= v[3] * 0.06 * k;
+      P[g.hd.o + 2] += v[7] * 0.12 * k;
+      P[g.lh.o] += v[6] * 0.05 * k;
+      P[g.lh.o + 1] += v[7] * 0.07 * k;
+      P[g.lh.o + 2] += v[5] * 0.05 * k;
+      P[g.hip.o + 1] -= (0.5 + 0.5 * v[2]) * 0.02 * k;
+    }
+    // worn out, the weight of the anchor takes him along with it
+    const tired = max(m.spent || 0, (m.hurt || 0) * 0.6) * out;
+    if (tired > 0.001) {
+      P[g.ch.o] += 0.15 * tired;
+      P[g.hd.o] += 0.08 * tired;
+      P[g.hip.o + 1] -= 0.035 * tired;
+      P[g.rh.o + 1] -= 0.06 * tired;
+      P[g.lh.o + 1] -= 0.05 * tired;
+    }
+  }
+  // where a pose holds the grip before the arm has been asked to reach it, and where the right shoulder is, in his own frame (as HeroRig.solve has them)
+  grip(P) {
+    const g = GROUPS,
+      J = this.rig.b,
+      H = this.rig.hipH,
+      at = (k, i = 0) => P[g[k].o + i],
+      turn = qaxis(1, 0, 0, at('body')),
+      up = H - at('cy'),
+      body = v => {
+        const r = qrot(turn, [v[0], v[1] - H, v[2]]);
+        return [r[0], r[1] + up, r[2]];
+      },
+      sink = this.rig.sink - (this.rig.low || 0) * max(0, 1 - at('air') * 2),
+      R1 = qmul(turn, qeuler(at('hipR', 0), at('hipR', 1), at('hipR', 2))),
+      R2 = qmul(R1, qeuler(at('ch', 0) * 0.42, at('ch', 1) * 0.42, at('ch', 2) * 0.42)),
+      R3 = qmul(R2, qeuler(at('ch', 0) * 0.58, at('ch', 1) * 0.58, at('ch', 2) * 0.58)),
+      hip = body([at('hip', 0), H + at('hip', 1) + sink, at('hip', 2)]),
+      chest = vadd(vadd(hip, qrot(R1, vsub(J[2], J[1]))), qrot(R2, vsub(J[3], J[2])));
+    return {
+      turn,
+      G: vadd(body([at('rh', 0), J[3][1] + at('rh', 1), at('rh', 2)]), vmul(vsub(chest, body([0, J[3][1], 0])), 0.85)),
+      S: vadd(chest, qrot(R3, vsub(J[11], J[3]))),
+    };
+  }
+  // The finish goes in where the creature's life is, whatever its size and however it has fallen. The clip says how he strikes; here his hips and his back
+  // give the height that is wanted, his hands take up the rest, and the blade points the way.
+  // m.into: { p: where, in the world; k: how much of this (0..1); near: the least there may be between his grip and it }
+  drive(P, m) {
+    const { p, k, near = 0.3 } = m.into,
+      g = GROUPS,
+      c = cos(m.yaw),
+      s = sin(m.yaw),
+      x = p[0] - m.pos[0],
+      z = p[2] - m.pos[2],
+      L = [c * x - s * z, p[1] - m.pos[1], s * x + c * z],
+      point = turn => {
+        const y = P[g.sw.o],
+          t = P[g.sw.o + 1];
+        return qrot(turn, [sin(y) * cos(t), sin(t), cos(y) * cos(t)]);
+      },
+      // how far the line of the blade passes from it
+      miss = q => {
+        const d = point(q.turn),
+          to = vsub(L, q.G);
+        return vsub(to, vmul(d, vdot(to, d)));
+      };
+    let q = this.grip(P),
+      e = miss(q);
+    const air = clamp(P[g.air.o], 0, 1),
+      lift = clamp(e[1], -0.6, 0.4) * k;
+    P[g.cy.o] -= lift * 0.9 * air; // off the floor he can be as high as he likes
+    P[g.hip.o + 1] += clamp(lift * 0.42, -0.24, 0.05) * (1 - air);
+    P[g.ch.o] += clamp(-lift * 0.85, -0.24, 0.5) * (1 - 0.6 * air);
+    P[g.hd.o] -= clamp(-lift * 0.4, -0.1, 0.25) * (1 - 0.6 * air);
+    q = this.grip(P);
+    e = miss(q);
+    const n = vlen(e),
+      back = qconj(q.turn);
+    let G = vmad(q.G, e, (k * min(n, 0.34)) / max(n, 1e-4));
+    // no further than his arm goes, and never with the hand inside the creature
+    const arm = vsub(G, q.S),
+      r = vlen(arm);
+    if (r > 0.54) G = vmad(q.S, arm, 0.54 / r);
+    const gap = vdist(L, G);
+    if (gap < near) G = vmad(G, vnorm(vsub(G, L)), (near - gap) * k);
+    const mv = qrot(back, vsub(G, q.G)),
+      d = qrot(back, vnorm(vlerp(point(q.turn), vnorm(vsub(L, G)), k)));
+    for (let i = 0; i < 3; i++) P[g.rh.o + i] += mv[i];
+    P[g.sw.o] += wrapA(atan2(d[0], d[2]) - P[g.sw.o]);
+    P[g.sw.o + 1] = atan2(d[1], hypot(d[0], d[2]));
+  }
+  // m: {t, pos, yaw, v, want, dir, fight, hurt, spent, dash, lock, clip, ct, key, upper(0..1), brake, effort, into}
   frame(m, dt) {
     const g = GROUPS,
       P = this.pose,
@@ -265,13 +379,21 @@ class HeroMotion {
       E = smooth(0, 1, this.spent) * (1 - U) * (1 - this.dash);
     // which way are the hips pointing? they turn toward the way he is walking, and he backs up when that is behind him
     const dl = s > 0.5 ? atan2(lx, lz) : m.want > 0.1 ? wrapA(m.dir - m.yaw) : 0;
-    let lt = 0;
+    let lt = 0,
+      shuf = 0,
+      wary = 0;
     if (m.lock && (s > 0.35 || m.want > 0.1)) {
       const back = this.back ? abs(dl) > 1.45 : abs(dl) > 1.85;
       this.back = back;
       lt = back ? wrapA(dl + PI) : dl;
       lt = clamp(lt, -1.15, 1.15) * smooth(0.2, 1.6, max(s, m.want * 0.6));
+      const slow = 1 - smooth(2, 2.9, s);
+      shuf = smooth(0.75, 0.97, abs(sin(dl))) * slow;
+      wary = smooth(0.5, 0.95, -cos(dl));
+      lt *= 1 - 0.72 * shuf;
     } else this.back = false;
+    this.shuf = damp(this.shuf || 0, shuf, 7, dt);
+    this.wary = damp(this.wary || 0, wary, 7, dt);
     this.leg = damp(this.leg, lt, 9, dt);
     // stance
     const walk = smooth(0.25, 1.3, s),
@@ -299,6 +421,8 @@ class HeroMotion {
         heavy: 1 + 0.35 * U + 0.3 * E,
         limp: U * 0.9 * (1 - run),
         arms: lerp(0.55, 1, F),
+        shuffle: this.shuf,
+        back: this.wary,
       });
     else {
       P[g.hipR.o + 1] += this.leg * 0.7;
@@ -307,6 +431,10 @@ class HeroMotion {
     // authored move
     let upper = 0;
     if (m.clip) {
+      if (this.fid && this.fid.guard) {
+        this.fid = null; // the move has the body now
+        this.idle = 0;
+      }
       m.clip.eval(m.ct, this.tmp);
       upper = m.upper || 0;
       if (upper > 0) {
@@ -314,7 +442,11 @@ class HeroMotion {
           const q = g[k];
           for (let i = 0; i < q.k; i++) P[q.o + i] = lerp(P[q.o + i], this.tmp[q.o + i], upper);
         }
-      } else P.set(this.tmp);
+      } else {
+        P.set(this.tmp);
+        if (m.clip.atk && m.clip.win && m.clip.win.length) this.own(P, m);
+        if (m.into) this.drive(P, m);
+      }
     } else this.fidget(P, m, dt, s);
     this.listen(P, m, dt, m.clip ? 0 : 1 - F);
     this.slope(P, m, dt, m.clip && !(upper > 0) ? 0.4 : 1);
@@ -331,6 +463,8 @@ class HeroMotion {
     o.turn = this.turn;
     o.ground = this.rig.ground;
     o.limp = U;
+    o.shuffle = this.shuf;
+    o.back = this.wary;
     o.w = 0.12 + 0.02 * F;
     o.key = m.key;
     o.slack = m.clip && m.clip.slack;
@@ -490,7 +624,17 @@ class HeroMotion {
     if (m.won && !this.fid && s < 0.3 && !(m.want > 0.1) && !m.busy) m.shed = this.startFidget('i_shed');
     const f = this.fid,
       shed = f && f.n === 'i_shed' && !m.foes;
-    if ((m.fight && !shed) || s > 0.3 || m.want > 0.1 || m.busy) {
+    // face to face and nobody moving: something small, every few seconds
+    const wait = m.fight && m.foes && !shed && s < 0.3 && !(m.want > 0.1) && !m.busy && this.fight > 0.9;
+    if (wait && (!f || f.guard)) {
+      this.idle += dt;
+      if (!f && this.idle > (this.nextG || 2.5) && this.hurt < 0.3 && this.spent < 0.3) {
+        const n = HWAITS.filter(x => !this.waits.includes(x)),
+          k = n[(random() * n.length) | 0];
+        this.startFidget(k, true);
+      }
+      if (f) f.w = min(1, f.w + dt / 0.25);
+    } else if ((m.fight && !shed) || s > 0.3 || m.want > 0.1 || m.busy) {
       this.idle = 0;
       if (f) {
         f.w -= dt / 0.16;
@@ -529,9 +673,15 @@ class HeroMotion {
       if (!b.swordFree) b.swordFree = { p: this.rig.swordP.slice(), q: this.rig.swordQ.slice(), k: 1 };
     } else if (b.swordFree && b.swordFree.k === 1) b.swordFree.k = 0.999;
   }
-  startFidget(n) {
+  startFidget(n, guard) {
     if (!HC[n]) return false;
-    this.fid = { c: HC[n], n, t: 0, w: 0, did: {} };
+    this.fid = { c: HC[n], n, t: 0, w: 0, did: {}, guard };
+    if (guard) {
+      this.waits = [n, ...this.waits].slice(0, 2);
+      this.nextG = rnd(1.8, 4.5);
+      this.blend.switch(12);
+      return true;
+    }
     // nothing is seen again until four others have been
     this.past = [n, ...this.past].slice(0, 4);
     this.blend.switch(9);
@@ -547,4 +697,5 @@ class HeroMotion {
   }
 }
 const HCARRY = vnorm([0.72, 0.48, 0.5]); // how the anchor lies on the shoulder, so that its arms miss the neck
+const HWAITS = ['g_grip', 'g_neck', 'g_lamp', 'g_rock', 'g_knock'];
 const HIDLES = ['i_lamp', 'i_line', 'i_salt', 'i_sky', 'i_roll', 'i_blade', 'i_back', 'i_floor', 'i_sigh'];

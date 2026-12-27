@@ -12,6 +12,21 @@ function bundle(dir) {
   return vm.runInNewContext(source+'\n;({GLSL_HEAD,FSV,GLSL_COMMON,GLSL_SEA,GLSL_LIGHT,FS_DOWN,FS_UP,FS_MAIN,FS_WATER,FS_VOL,FS_TAA})');
 }
 const old = bundle('v/9e6aa27d13/js'), current = bundle('src');
+// The lace at the water's edge was redrawn on purpose after 0.6: a flat pool no longer froths all over.
+// The shipped water is given the new lines, so that everything else in it is still held to the old picture.
+{
+  const slope = / *vec4 px=.*?;float climb=.*?;(?=if\(dep)/, lace = / \/\/ foam:[^]*?(?=c\+=foam)/, now = current.FS_WATER;
+  for (const re of [slope, lace]) assert(re.test(now), 'the water has lost its shore');
+  old.FS_WATER = old.FS_WATER.replace(/(?=if\(dep)/, () => now.match(slope)[0]).replace(lace, () => now.match(lace)[0]);
+}
+// So was the net of light that the sea throws on everything: it is traced now (FS_RAYS in textures.js), and three lines read it in another way.
+{
+  const web = /(?:\/\/ two sheets of light.*\n.*twine.*\n)?float web\(vec2 s\).*\n/, shafts = /float c=a\*b.*?(?=float big)/, roof = /float wb=.*?;(?=\n)/, now = current.GLSL_COMMON;
+  for (const re of [web, shafts, roof]) {
+    assert(re.test(now) && re.test(old.GLSL_COMMON), 'the light under the sea has moved');
+    for (const k in old) old[k] = old[k].replace(re, () => now.match(re)[0]);
+  }
+}
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'],

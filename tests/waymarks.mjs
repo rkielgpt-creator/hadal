@@ -19,7 +19,7 @@ X.Waymarks.dress = function (d) {
   time += performance.now() - start;
 };
 
-for (const id of ['shoal', 'parish', 'kelp']) {
+for (const id of ['shoal', 'parish', 'kelp', 'vents']) {
   const visited = new Set(), marked = [0, 0], doors = [0, 0];
   for (const seed of seeds) {
     const M = new X.Realm(id, seed);
@@ -37,6 +37,8 @@ for (const id of ['shoal', 'parish', 'kelp']) {
       const key = [id, seed, n.id, n.tpl].join(' ');
       assert.equal(n.detail, 1, key);
       const r = tile(M, n.id), base = tile(legacy, n.id);
+      delete r.node.heard; // the new scenery can be heard as well (src/gen/heard.js)
+      delete base.node.heard;
       for (const k of ['terr', 'grids', 'solids', 'posts', 'node', 'outline']) assert.deepEqual(r[k], base[k], key + ' ' + k);
       assert(!r.warn.some(w => /cannot be reached|no mesh|build failed/.test(w)), key + ' ' + r.warn);
       assert(!base.puts.some(details));
@@ -71,7 +73,7 @@ for (const id of ['shoal', 'parish', 'kelp']) {
       }
       const sources = new Set(extra.map(p => p.src));
       if (sources.has('crossing')) {
-        assert(n.join && extra.some(p => p.m === ({ shoal: 'link', parish: 'par_rose', kelp: 'kel_lamp' })[id]));
+        assert(n.join && extra.some(p => p.m === ({ shoal: 'link', parish: 'par_rose', kelp: 'kel_lamp', vents: 'ven_bells' })[id]));
         stats.crossings++;
       }
       if (sources.has('bend')) {

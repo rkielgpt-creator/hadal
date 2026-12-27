@@ -3,7 +3,7 @@ Regions.add('shoal', {
   name: 'The Hanging Sea',
   sub: 'Shoal of the First Fathom',
   order: 0,
-  packs: ['env'],
+  packs: ['env', 'env_shoal2', 'env_stone'],
   ground: 'env', // a finished level in this pack, instead of generated ground
   box: [
     [-26, -2, -14],
@@ -11,7 +11,7 @@ Regions.add('shoal', {
   ], // what its shadows are drawn from
   water: [-60, -30, 60, 150],
   // Zero weight keeps the prologue packs available without rolling a second boss.
-  foes: { chorister: 3, hermit: 0, abbess: 0 },
+  foes: { chorister: 3, hound: 1, hermit: 0, abbess: 0 },
   look: {
     L: [0.3, 0.8, 0.52],
     LC: [1.9, 3.5, 3.6],

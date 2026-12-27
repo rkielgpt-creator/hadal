@@ -220,6 +220,7 @@ function* buildNode(realm, id) {
   // stand everything on the land
   const groups = new Map(),
     flames = [],
+    smoke = [],
     solids = [],
     posts = [], // tall things, for the sea light
     foot = p => {
@@ -288,6 +289,7 @@ function* buildNode(realm, id) {
               col: e.col,
               still: e.still,
             });
+        if (e.smoke && !(p.flames === false)) for (const f of e.smoke) smoke.push({ p: rowsAt(d, o, f), s: f[3] * p.s });
       });
       const cc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
         role = g[0].role;
@@ -336,6 +338,7 @@ function* buildNode(realm, id) {
     signs: c.signs.map(f => ({ text: f.text, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
     lights: c.lights.map(f => ({ p: G3(f.p[0], f.p[2], f.p[1]), c: f.c, r: f.r })),
     sounds: c.sounds.map(f => ({ name: f.name, p: G3(f.x, f.z, f.y) })),
+    heard: overheard(puts, cm, c.sounds.map(f => f.name)),
     triggers: c.triggers.map(f => ({ p: G3(f.x, f.z), r: f.r, fn: f.fn })),
     beacons: c.beacons.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
     npcs: c.npcs.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
@@ -348,6 +351,7 @@ function* buildNode(realm, id) {
   out.terr = terr;
   out.inst = inst;
   out.flames = flames;
+  if (smoke.length) out.smoke = smoke; // only where something burns, so that records of other places stay as they were
   out.solids = solids;
   out.posts = posts;
   out.grids = walkGrids(lat);

@@ -414,6 +414,7 @@ class Hollow extends Walker {
       heft: K.mass > 1.3 ? 1 : 0,
       gripR: [-0.632 * s, 0.995 * s, 0.03 * s],
       gripL: [0.632 * s, 0.995 * s, 0.03 * s],
+      held: true,
       speed: K.speed,
       blade: K.blade.map(v => v * s),
       gait: { stride: 1, sway: 0.25, ...(K.gait || {}) },
@@ -451,6 +452,7 @@ class Hollow extends Walker {
     this.glowK = 0;
     this.swallow = K.swallow ? 1 : 0;
     this.both = two ? 1 : 0;
+    this.round = null; // how far round the left hand turns to take hold
     this.edge = [0, 1, 0];
     this.bladeQ = Q();
     if (K.sits) this.clip = HOL_ACTS.kneel || null;
@@ -862,8 +864,6 @@ class Hollow extends Walker {
     FX.sparks(h.p, h.heavy ? 16 : 8, vmul(h.dir, -1), [2.6, 1.7, 0.9], 5);
     FX.ichor(h.p, h.dir, h.heavy ? 20 : 11, this.blood);
     if (this.lit > 0.2) FX.embers(h.p, 8, 1.6);
-    Snd.play('hitMetal', { p: this.pos, v: h.heavy ? 0.95 : 0.7, r: rnd(0.72, 0.86) });
-    Snd.play('hitCloth', { p: this.pos, v: 0.7 });
   }
   parried(p) {
     this.lit = 0;
@@ -1184,9 +1184,13 @@ class Hollow extends Walker {
         d = [sin(y) * cos(p), sin(p), cos(y) * cos(p)],
         k = this.both;
       for (let i = 0; i < 3; i++) P[G_.lh.o + i] = lerp(P[G_.lh.o + i], P[G_.rh.o + i] + d[i] * K.grip2, k);
-      P[G_.la.o] = P[G_.la.o] + wrapA(y - P[G_.la.o]) * k;
+      // round by the way it began, even when the other way becomes the shorter: a change of mind half-way there would snap the wrist over
+      const w = wrapA(y - P[G_.la.o]);
+      this.round = this.round === null ? w : this.round + wrapA(w - this.round);
+      if (abs(this.round) > 5) this.round = w;
+      P[G_.la.o] += this.round * k;
       P[G_.la.o + 1] = lerp(P[G_.la.o + 1], p, k);
-    }
+    } else this.round = null;
     if (this.dead && this.K.arm === 'pike') P[G_.sw.o + 1] = lerp(P[G_.sw.o + 1], 1.5, smooth(0.7, 1.5, this.deadT)); // a pole is stood on its foot
     if (this.dead && this.K.arm === 'stub') P[G_.rh.o + 1] -= 0.5 * smooth(0.7, 1.5, this.deadT);
     if (K.left) this.mirror(P);

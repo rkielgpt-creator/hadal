@@ -2,6 +2,36 @@
 // A scene is G.cine = { t: 0, d: seconds, out: how long it eases back, f(t, cine) → { p, l, f, dof, dd, pk }, end() {}, skip() {} }:
 // p eye, l looked at, f field of view (times pk on an upright phone), dof blur, dd its distance. skip() makes good whatever the scene was still to do.
 Object.assign(G, {
+  // how far from F, up to `far`, the eye may go before something solid comes between them. dx, dz: how far that takes it over the ground, for each metre
+  room(F, dx, dz, far) {
+    const nearby = World.blockers(F[0], F[2], far + 0.22),
+      count = nearby.length,
+      A = dx * dx + dz * dz;
+    let dd = far;
+    for (let i = 0; i < count + this.beacons.length; i++) {
+      let ox, oz, r;
+      if (i < count) {
+        const s = nearby[i];
+        ox = F[0] - s[0];
+        oz = F[2] - s[1];
+        r = s[2] + 0.22;
+      } else {
+        const b = this.beacons[i - count];
+        if (!b.act || dist2(b.p, F) >= far + 1.2) continue;
+        ox = F[0] - b.p[0];
+        oz = F[2] - b.p[2];
+        r = 0.79 + 0.22;
+      }
+      const Bq = ox * dx + oz * dz,
+        C = ox * ox + oz * oz - r * r;
+      if (C < 0) continue;
+      const D = Bq * Bq - A * C;
+      if (D <= 0) continue;
+      const t = (-Bq - sqrt(D)) / A;
+      if (t > 0.3 && t < dd) dd = t;
+    }
+    return dd;
+  },
   camera(raw, dt, I) {
     const c = this.cam,
       p = this.player,
@@ -57,12 +87,16 @@ Object.assign(G, {
         if (abs(a) < 2.4) c.yaw += clamp(a, -1, 1) * (Input.touch ? 1.15 : 0.55) * sin(min(abs(a), PI / 2)) * raw * min(1, p.sp / 3);
         c.pitch = damp(c.pitch, 0.13, 0.6, raw);
       }
-      if (c.recenter > 0) {
+      if (c.recenter > 0 && p.state !== 'castO') {
         c.recenter -= raw;
         c.yaw = dampA(c.yaw, p.yaw, 12, raw);
       }
       if (p.sp > 5) fov += 0.06;
     }
+    // a body going round on the chain passes between him and the eye: farther back, and higher
+    const swing = p.state === 'castO' || (p.cast.phase === 'come' && I.castHeld);
+    c.over = damp(c.over || 0, swing ? 1 : 0, swing ? 6 : 2.5, raw);
+    if (swing) dist += port ? 0.8 : 1.3;
     const kf = 1 - exp(-(p.state === 'roll' ? 6 : 10) * raw);
     c.f = vlerp(c.f, tgt, kf);
     c.dist = damp(c.dist, dist, 3, raw);
@@ -71,34 +105,7 @@ Object.assign(G, {
       dir = [sin(c.yaw) * cp, -sin(c.pitch), cos(c.yaw) * cp],
       rt = [-cos(c.yaw), 0, sin(c.yaw)];
     const F = vmad(c.f, rt, c.side);
-    let dd = c.dist;
-    const nearby = World.blockers(F[0], F[2], dd + 0.22),
-      count = nearby.length,
-      dx = -dir[0], dz = -dir[2], A = dx * dx + dz * dz;
-    for (let i = 0; i < count + this.beacons.length; i++) {
-      let ox, oz, r;
-      if (i < count) {
-        const s = nearby[i];
-        ox = F[0] - s[0];
-        oz = F[2] - s[1];
-        r = s[2] + 0.22;
-      } else {
-        const b = this.beacons[i - count];
-        if (!b.act || dist2(b.p, F) >= c.dist + 1.2) continue;
-        ox = F[0] - b.p[0];
-        oz = F[2] - b.p[2];
-        r = 0.79 + 0.22;
-      }
-      const Bq = ox * dx + oz * dz,
-        C = ox * ox + oz * oz - r * r;
-      if (C < 0) continue;
-      const D = Bq * Bq - A * C;
-      if (D <= 0) continue;
-      const t = (-Bq - sqrt(D)) / A;
-      if (t > 0.3 && t < dd) {
-        dd = t;
-      }
-    }
+    let dd = this.room(F, -dir[0], -dir[2], c.dist);
     c.d = dd < c.d ? damp(c.d, dd, 18, raw) : damp(c.d, dd, 2.5, raw);
     let pos = vmad(F, dir, -c.d);
     const gy = max(World.height(pos[0], pos[2]), 0) + 0.28;
@@ -108,6 +115,10 @@ Object.assign(G, {
       dof = 0,
       dofd = 5;
     if (port) look[1] -= 0.46; // keep the hero above the thumbs
+    if (c.over > 0.01) {
+      pos[1] += 0.75 * c.over;
+      look[1] -= 0.35 * c.over;
+    }
     // riposte: swing round to the side for the kill
     if (this.rc) {
       const r = this.rc;
@@ -116,11 +127,15 @@ Object.assign(G, {
         y = p.yaw,
         a = y + r.s * (1.25 - 0.35 * smooth(0, r.d, r.t)),
         h = r.big,
-        md = vlerp(p.pos, r.f.pos, h ? 0.55 : 0.42),
-        D = (h ? 5.4 : 2.9) * (port ? 1.45 : 1),
-        q = [md[0] - sin(a) * D, p.pos[1] + (h ? 1.5 : 1.25), md[2] - cos(a) * D];
+        own = r.f.coup && r.f.vital(), // one that asks for a finish of its own is looked at where that goes in
+        md = vlerp(p.pos, own || r.f.pos, h ? 0.55 : 0.42),
+        far = r.far * (port ? 1.45 : 1),
+        D = (r.D = damp(r.D || far, max(1.5, this.room(md, -sin(a), -cos(a), far) - 0.1), 9, raw)),
+        q = [md[0] - sin(a) * D, p.pos[1] + (h ? 1.5 : 1.25), md[2] - cos(a) * D],
+        ly = p.pos[1] + (h ? 1.75 : 1.28);
+      q[1] = max(q[1], World.height(q[0], q[2]) + 0.4);
       pos = vlerp(pos, q, w);
-      look = vlerp(look, [md[0], p.pos[1] + (h ? 1.75 : 1.28), md[2]], w);
+      look = vlerp(look, [md[0], own ? lerp(ly, own[1] + 0.1, 0.4) : ly, md[2]], w);
       fov = lerp(fov, h ? 0.82 : 0.74, w);
       dof = w * 0.5;
       dofd = D;
@@ -160,7 +175,14 @@ Object.assign(G, {
     this.lastCam = { pos, look };
   },
   cineRiposte(f) {
-    this.rc = { t: 0, d: 1.75, f, s: random() < 0.5 ? 1 : -1, big: (f.tall || 0) > 0.3 };
+    const p = this.player,
+      big = (f.tall || 0) > 0.3,
+      far = (f.coup && f.coup.eye) || (big ? 5.4 : 2.9),
+      // from the side with room to see it from
+      free = s => min(...[1.25, 0.9].map(a => this.room(vlerp(p.pos, f.pos, 0.42), -sin(p.yaw + s * a), -cos(p.yaw + s * a), far)));
+    let s = random() < 0.5 ? 1 : -1;
+    if (free(s) < min(far, free(-s))) s = -s;
+    this.rc = { t: 0, d: 1.75, f, s, big, far };
   },
   // the player has seen enough
   skipCine() {

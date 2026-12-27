@@ -45,6 +45,8 @@ World.chart = function (id = this.region) {
         }
         const mark = Logbook.mark(realm, n);
         if (mark) D.marks.push({ ...mark, room: n.id });
+        const up = Restless.mark(realm, n);
+        if (up) D.marks.push({ ...up, room: n.id });
       }
     }
     if (n.way) {

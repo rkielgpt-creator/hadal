@@ -1095,8 +1095,9 @@ class Blow {
       p[c] = gEdge[j + c] + (gEdge[j + 3 + c] - gEdge[j + c]) * u;
       v[c] = lerp(o.va[c], o.vb[c], u) * f;
     }
-    const sp = vlen(v),
-      cl = sp > 11 ? 11 / sp : 1;
+    const fast = vlen(v), // while time is all but stopped by the hit this can be hundreds of metres a second
+      sp = min(fast, 11),
+      cl = fast > 11 ? 11 / fast : 1;
     for (let c = 0; c < 3; c++) v[c] *= cl;
     if (this.m === 1 && !this.told) {
       this.told = true; // where it first touched: everything else about the hit is told from here
@@ -1286,6 +1287,7 @@ class Blow {
         w.on = false;
         w.write();
         if (f.onLose) f.onLose({ id: 'half' }, q.h);
+        Bus.emit('halve', { foe: f });
         return;
       }
     }
@@ -1295,6 +1297,7 @@ class Blow {
     }
     w.write();
     if (through) this.drain(w, s);
+    Snd.parted(this, w, through);
     if (this.o.onWound) this.o.onWound(w);
   }
   // threads between the blade and the wound it is making: they stretch as it goes on, and part
@@ -1512,7 +1515,9 @@ const Wounds = {
     if (hurt)
       f.hurt = function (d, poise, h = {}) {
         if (this.dormant || this.dead) return hurt.call(this, d, poise, h);
-        return Wounds.hurt(this, h, d, () => hurt.call(this, d, poise, h));
+        const r = Wounds.hurt(this, h, d, () => hurt.call(this, d, poise, h));
+        Snd.struck(this, h, d, r); // the sound of it is the sound of what it met
+        return r;
       };
     if (stab)
       f.onStab = function (p) {
@@ -1855,7 +1860,6 @@ const Wounds = {
       if (s.run && dist2(f.pos, G.player.pos) < 2.6) GoreHero.spatter(s, h.p, h.heavy ? 1.6 : 0.8);
     }
     this.jolt(best, h, e, f);
-    this.noise(h, dmg);
   },
   // the blow goes on through the body as a wave, and a sheet of what was in it leaves with the edge
   jolt(x, h, e, f) {
@@ -1866,7 +1870,12 @@ const Wounds = {
       pw = (e.power || 1) * (h.heavy ? 1.3 : 1);
     if (M.soft > 0.6) x.jolt = { t: 0, p: x.an.pos.slice(i, i + 3), d: vmul(d, 1 / l), k: min(0.04, 0.017 * pw * M.soft) * (this.level === 'less' ? 0.5 : 1) };
     const s = x.def.blood;
-    if (M.hard > 0.5 || !s.run || !h.p || !h.n) return;
+    if (!s.run || !h.p || !h.n) return;
+    if (M.hard > 0.5) {
+      // a shell full of water: struck, it slops out through the cracks
+      if (s.op < 0.3 && this.level !== 'none') Spill.mist(h.p, vnorm([h.n[0], h.n[1] + 0.5, h.n[2]]), s, pw);
+      return;
+    }
     const v = vnorm(h.v || h.swing || h.dir || [0, 0, 1]);
     Spill.sheet(h.p, vnorm([v[0] * 0.8 + h.n[0], v[1] * 0.45 + h.n[1] + 0.3, v[2] * 0.8 + h.n[2]]), s, pw * (f.dead ? 1.5 : 1));
   },
@@ -1938,12 +1947,6 @@ const Wounds = {
     const w = this.open(f, h.bone, x.an.pos.subarray(x.an.d.ix[h.tri] * 3, x.an.d.ix[h.tri] * 3 + 3), { kind: 'crush', size: 0.6 + 0.5 * (e.power || 1), mesh: f.hides.indexOf(x), dir: h.dir });
     if (w && !(MATTER[w.matter].hard > 0.5)) Spill.burst(h.p, vnorm(vadd(h.n, [0, 0.4, 0])), { blood: x.def.blood, amount: 0.8 * (e.power || 1), speed: 2.6 });
     else if (w) Debris.throwChips(h.p, h.n, w.matter, 5);
-  },
-  // the sound of it is the sound of what it met
-  noise(h, dmg) {
-    const m = MATTER[h.matter] || MATTER.skin,
-      k = clamp(dmg / 24, 0.5, 1.5);
-    Snd.play(m.sound, { p: h.p, v: 0.5 + 0.35 * k, r: rnd(0.93, 1.07) * (h.heavy ? 0.85 : 1) });
   },
   // the edge of a move, frame by frame. Keeps every blow that is still inside something going
   swing(e) {
@@ -2037,7 +2040,8 @@ const Wounds = {
 const BodyParts = {
   // the skeleton as the baker wrote it: [x, y, z, parent]
   bones(f, h) {
-    return (f.rig && f.rig.b) || f.b || f.bones || [];
+    // a Beast keeps its own in f.sk, and only the name of them in f.bones
+    return (f.rig && f.rig.b) || (f.sk && f.sk.b) || f.b || (Array.isArray(f.bones) ? f.bones : []);
   },
   under(B, j, k) {
     // is bone k at or beyond bone j?
@@ -2375,10 +2379,10 @@ const GoreHero = {
     if (this.red > 0 && p.trail) {
       const s = this.redOf,
         c = s.c2 && s.c2[0] > s.col[0] ? s.c2 : s.col,
-        m = 0.5 / max(c[0], c[1], c[2], 0.02),
+        m = 0.36 / max(c[0], c[1], c[2], 0.02),
         k = min(1, this.red * 1.6);
       p.trail.c2 = vlerp(p.trail.c2, [c[0] * m, c[1] * m, c[2] * m], k);
-      p.trail.c = vlerp(p.trail.c, [0.25 + c[0] * m * 1.5, 0.16 + c[1] * m * 1.5, 0.16 + c[2] * m * 1.5], k * 0.8);
+      p.trail.c = vlerp(p.trail.c, [0.1 + c[0] * m * 1.7, 0.05 + c[1] * m * 1.7, 0.05 + c[2] * m * 1.7], k * 0.8);
       this.red -= dt * 3.2;
     }
     if (this.t < (x && World.height(p.pos[0], p.pos[2]) < -0.05 ? 0.35 : 1.2) || !x) return;
@@ -2578,7 +2582,8 @@ const Fire = {
   step(dt) {
     for (let i = this.l.length - 1; i >= 0; i--) {
       const a = this.l[i];
-      a.t += dt;
+      const act = a.f && (a.f.act || (a.f.acts && a.f.acts[0]));
+      a.t += act && act.dis && act.dis[0] > 0.45 && a.t > 0 ? dt * 8 : dt; // nothing left under it to burn
       const u = a.t / a.life;
       if (u >= 1 || (a.w && (!a.w.on || a.w.h.line < 0))) {
         const k = FX.flames.indexOf(a.q);
@@ -2720,6 +2725,7 @@ const Gore = {
   programs(P) {
     P.bead = new Program('bead', VS_BEAD, FS_BEAD);
     P.stamp = new Program('stamp', VS_STAMP, FS_STAMP);
+    P.cool = new Program('cool', FSV, FS_COOL);
     P.chip = new Program('chip', VS_CHIP, FS_CHIP, R.Q.hq ? 'HQ=1' : '');
     P.wall = new Program('wall', VS_WALL, FS_WALL);
     P.lens = new Program('lens', VS_LENS, FS_LENS);
@@ -2832,6 +2838,7 @@ const Gore = {
       }
     }
     Wounds.update(dt);
+    Passing.step(dt);
     Spill.step(dt);
     Stains.step(dt);
     Debris.step(dt);

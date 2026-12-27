@@ -40,6 +40,7 @@ Object.assign(Traits, {
     return L[0];
   },
   soften(f, d, poise, h) {
+    if (f.trait && h && h.by === G.player && Growth.worn.includes('manacle')) d *= 1.15;
     if (f.trait && f.trait.hurt) d = f.trait.hurt(f, d, poise, h);
     // a bellwether near by takes the edge off every blow but those meant for itself
     const b = G.foes.find(o => o !== f && o.trait === this.defs.bellwether && !o.dead && !o.dormant && !o.gone && dist2(o.pos, f.pos) < 8);
@@ -72,17 +73,20 @@ Traits.add('barnacled', {
   text: 'Its crust turns most of a blow. Heavy strikes crack it.',
   c: [0.75, 0.85, 0.7],
   start(f) {
-    f.crust = 55;
+    f.crust = 75;
   },
   hurt(f, d, poise, h) {
     if (f.crust <= 0) return d;
     f.crust -= poise * (h && h.heavy ? 1.5 : 1);
     const p = (h && h.p) || f.core();
     Impact.chips(p, 0.3, 0.9);
-    if (f.crust > 0) return d * 0.4;
+    if (f.crust > 0) {
+      Snd.play('crustHit', { p });
+      return d * 0.4;
+    }
     FX.flash(p, 1.4, [0.9, 1, 0.8], 0.25, 0);
     Impact.chips(p, 0.5, 2.2);
-    Snd.play('floorCrack', { p: f.pos, v: 0.7, r: 1.3 });
+    Snd.play('crustCrack', { p });
     G.shake(0.2);
     return d;
   },
@@ -106,6 +110,7 @@ Traits.add('thirsting', {
     f.hp = min(f.maxHp, f.hp + f.maxHp * 0.18);
     G.player.st = max(-18, G.player.st - 25);
     FX.flash(f.core(), 1.2, [1.6, 0.3, 0.4], 0.35);
+    Snd.play('drinkBlow', { p: f.core() });
   },
 });
 Traits.add('lampdrunk', {
@@ -118,8 +123,9 @@ Traits.add('lampdrunk', {
       t0 = G.time,
       r = 2.7,
       burn = () => {
-        const k = sat((G.time - t0) / fuse),
-          q = [at[0], at[1] + 0.5, at[2]];
+        const k = sat((G.time - t0) / fuse);
+        if (!f.gone && f.row >= 0) [at[0], at[1], at[2]] = f.pos; // it may be on its way somewhere
+        const q = [at[0], at[1] + 0.5, at[2]];
         if (k < 1) {
           if (random() < 0.5) FX.embers(q, 1, 1 + 2 * k);
           FX.glows.push({ p: q, s: 0.3 + 0.8 * k, c: [1.8 * k, 0.85 * k, 0.25 * k] });
@@ -135,6 +141,7 @@ Traits.add('lampdrunk', {
         if (dist2(p.pos, at) < r + p.r && abs(p.pos[1] - at[1]) < 2) p.takeHit({ dmg: 20, kind: 'heavy', foe: null, parry: false, from: at });
       };
     FX.ring(at[0], at[2], 0.8);
+    Snd.play('lampFuse', { p: at });
     burn();
   },
 });

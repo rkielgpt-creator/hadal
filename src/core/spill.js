@@ -3,7 +3,7 @@
 // parts into drops as a real one does. Beads that reach the ground become a stain there. All of it lives in fixed arrays; nothing is made in a fight.
 // what runs out of things. col, c2: its colour and the threads in it; glow; op: how solid it looks (brine only tints what is under it); run: how readily
 // it runs down skin; g: weight; lift: small drops turn and rise after this long; hold: how far a thread stretches before it parts (m);
-// spread: how wide it lies; dry: seconds until a stain is only a stain
+// spread: how wide it lies; dry: seconds until a stain is only a stain, and if it is hot, until it is cold
 const SPILLS = {
   brine: { is: 'brine', col: [0.018, 0.058, 0.054], c2: [0.125, 0.0058, 0.005, 1], glow: 0.25, op: 0.45, run: 1, g: 9.5, lift: 0.5, hold: 0.16, spread: 1.2, dry: 40, roe: 0.3 },
   blood: { is: 'blood', col: [0.11, 0.0045, 0.0035], c2: [0.03, 0.0012, 0.001, 0.5], glow: 0, op: 0.94, run: 1, g: 9.8, hold: 0.18, spread: 1, dry: 60 },
@@ -14,7 +14,7 @@ const SPILLS = {
   silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1 },
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
   ink: { is: 'ink', col: [0.004, 0.004, 0.009], c2: [0.025, 0.012, 0.045, 0.7], glow: 0, op: 1, run: 0.8, g: 3.5, lift: 0.12, all: 1, hold: 0.5, spread: 1.3, dry: 60, cloud: 1 },
-  slag: { is: 'slag', col: [1.0, 0.3, 0.05], c2: [0.05, 0.02, 0.015, 0.8], glow: 3, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 5, hot: 1, thick: 1.2 },
+  slag: { is: 'slag', col: [1.0, 0.13, 0.012], c2: [0.05, 0.02, 0.015, 0.8], glow: 1.8, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
   dust: { is: 'dust', col: [0.42, 0.38, 0.31], glow: 0, op: 1, rough: 1, run: 0, g: 6, hold: 0, spread: 0.7, dry: 0, dust: 1 },
 };
 const SPILL_ID = Object.keys(SPILLS);
@@ -29,8 +29,8 @@ const BEADS = 640,
   SPILL_DRAW = 1024; // pieces drawn: a thread between two beads is bent into up to three
 const VS_BEAD = `layout(location=0) in vec4 b_a;layout(location=1) in vec4 b_b;layout(location=2) in vec4 b_c;layout(location=3) in vec4 b_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform float uPix;
 out vec2 vQ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;out vec3 vW;flat out vec3 vA;flat out vec3 vS;flat out float vM;
-// far off a drop is drawn as large as it must be to be seen, near by as fine as it is
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.25,k=clamp(el*.3,.40,1.);float r0=max(b_a.w*k,mn),r1=max(b_b.w*k,b_d.x<0.?mn*.3:mn);vM=mn*.72;
+// far off a drop is drawn as large as it must be to be seen, near by as fine as it is: from where the player looks, a true drop is less than a pixel
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.25,k=b_d.x<-1.5?1.:clamp(el*.36,.40,2.);float r0=max(b_a.w*k,mn),r1=max(b_b.w*k,b_d.x<0.?mn*.3:mn);vM=mn;
  vec3 u=b_a.xyz-b_b.xyz;u-=f*dot(u,f);float L=length(u);u=L>1e-5?u/L:uU;vec3 s=cross(u,f);float rm=max(r0,r1);
  vQ=vec2(q.x*rm*1.1,q.y>0.?L+r0*1.1:-r1*1.1);vG=vec4(r0,r1,L,min(1.,.45+(b_a.w+b_b.w)*k/(r0+r1)*.75));vC=b_c;vD=b_d;vA=u;vS=s;vW=b_b.xyz+s*vQ.x+u*vQ.y;gl_Position=uVP*vec4(vW,1.);}`;
 const FS_BEAD =
@@ -49,15 +49,17 @@ void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r)
   // fingers run out ahead of the front edge
   float fg=texture(uCau,vec2(x*.11+vD.y*5.,vD.y*9.)).b-.5,ed=length(vec2(x*.92,(yy-.42-fg*.55)*1.75));
   float hc=texture(uCau,q).b*.7,h0=hc+texture(uCau,q*2.7+.3).a*.42,hx=texture(uCau,q+vec2(.012,0.)).b*.7,hy=texture(uCau,q+vec2(0.,.012)).b*.7;
-  float m=h0-(.24+.46*vD.w*vD.w+.75*smoothstep(.35,1.05,ed));if(m<0.)discard;
+  float m=h0-(.24+.46*vD.w*vD.w+1.15*smoothstep(.3,1.,ed));if(m<0.)discard;
   up=clamp(m*4.,.05,1.);r=.014*(1.+2.2*smoothstep(.06,.0,m));N=normalize(V+vS*(hc-hx)*6.+vA*(hc-hy)*6.);cov=smoothstep(0.,.025,m)*smoothstep(1.,.7,vD.w);}
- else{vec2 e=vec2(vQ.x,vQ.y-t*vG.z)/r;float d=dot(e,e);if(d>1.)discard;up=sqrt(1.-d);cov=smoothstep(1.,.80,d);N=normalize(vS*e.x+vA*(e.y-clamp(sl,-1.5,1.5))+V*up);}
+ else{vec2 e=vec2(vQ.x,vQ.y-t*vG.z)/r;float d=dot(e,e);if(d>1.)discard;up=sqrt(1.-d);cov=clamp((1.-sqrt(d))*r*1.25/vM,0.,1.);N=normalize(vS*e.x+vA*(e.y-clamp(sl,-1.5,1.5))+V*up);}
  soft*=cov;float rgh=vD.x<-1.5?.06:vD.w;float n=texture(uCau,vec2(vD.y*7.+vQ.y*9.,vD.y*3.+vQ.x*20.)).b-.5;
  float op=vD.z,nv=clamp(dot(N,V),.03,1.);vec3 c=vC.rgb*(.75+.5*fract(vD.y*13.7));float thin=exp(-up*r*260.)*(1.-rgh);c*=mix(.5,1.7,thin);op*=1.-.4*thin;float sh=visAt(vW);float dif=max(dot(N,uL),0.)*.6+.4;vec3 H=normalize(uL+V);
  vec3 L0=uLC*cookieSoft(vW)*sh;vec3 col=c*(L0*dif*.45+mix(uAmbD,uAmbU,N.y*.5+.5)*(.3+.7*sh));col+=c*(uAmbU*1.3*(.3+.7*sh)+L0*.5)*(.35+thin); // light comes through it
  float glo=1.-rgh;float sp=pow(max(dot(N,H),0.),mix(12.,160.,glo));vec3 spec=L0*sp*1.6*glo;
  for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-vW;float d2=dot(l,l),R_=uPL[i].w;if(d2>R_*R_)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(R_*R_),2.),0.,1.);vec3 lc=uPC[i].rgb*wn*wn/(d2+.09);col+=c*lc*(max(dot(N,l),0.)*.34+.12*pow(max(dot(-V,l),0.),3.)*(1.-op*.6));spec+=lc*pow(max(dot(N,normalize(l+V)),0.),mix(10.,140.,glo))*.9*glo;}
  float F=.03+.97*pow(1.-nv,5.);spec+=textureLod(uEnv,reflect(-V,N),1.5).rgb*F*(.2+.8*sh)*glo;col+=c*vC.w*(1.+n);
+  // molten: gold where it is thick, sullen red at the edges, with a skin of clinker forming on it as it goes
+ if(vC.w>1.5&&vC.r>vC.b*4.){float T=vD.x<-1.5?clamp(.28+up*.8,0.,1.)*(1.-.62*vD.w):.36+.64*up,cr=texture(uCau,vec2(vQ.x*3.1+vD.y*11.,vQ.y*2.3-vD.y*5.)).a+n*.5;T*=1.-.72*smoothstep(.5,.62,cr);col=(mix(vec3(.2,.007,.0006),vec3(1.5,.23,.012),T*T)+vec3(1.4,.7,.12)*pow(T,8.))*vC.r*vC.w*.6+c*.1;spec*=.35;}
  float a=mix(op,1.,F*.7*glo)*vG.w*soft;float dist=length(vW-uEye);float fg=exp(-pow(dist*uFogD*.45,1.2));a*=smoothstep(.12,.5,dist);o=vec4((col*mix(op,1.,.25)*vG.w*soft+spec*vG.w*soft)*fg,a*fg);}`;
 // ───── the ground remembers. One window of ground follows the hero; a mark is a small picture stamped into it. x,z wrap, so nothing is ever copied
 const STAIN_M = 24; // metres across
@@ -81,8 +83,12 @@ void main(){vec2 p=vQ*1.5;p.x*=vD.z;float s=vB.y*61.,k=vB.x,a=0.,hh=0.;vec2 n=nz
  else {float x=p.x/vD.z;float wd=.55+.25*m.x;a=smoothstep(wd,wd-.25,abs(p.y+n.x*.35))*smoothstep(1.4,1.0,abs(x))*smoothstep(-.18,.12,nz(vec2(p.y*.9+s,p.x*.05)).x+.08);hh=a*.1;} // something dragged
  a*=vC.w;if(a<.004)discard;vec3 col=vC.rgb;float br=smoothstep(-.1,.35,n.y+m.y);if(k<1.5)col*=1.-.4*br;
  o=vec4(col*a,a);w=vec4(vB.w*a,(.5+.5*hh)*a,vD.x*a,a);}`;
+// what lies there hot goes cold: a little is taken from the heat of every mark at once
+const FS_COOL = `out vec4 o;uniform float uK;void main(){o=vec4(0.,0.,uK,0.);}`;
 const Stains = {
   on: false,
+  heat: 0, // seconds until the last of them is cold
+  cool: 0,
   N: 1024,
   c: [0, 0],
   max: 480,
@@ -101,8 +107,11 @@ const Stains = {
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     gl.viewport(0, 0, N, N);
     this.clear(0, 0, N, N);
+    this.fw = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fw);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.wet.t, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // each mark: x z radius angle | kind seed growth gloss | r g b strength | - - long tail
+    // each mark: x z radius angle | kind seed growth gloss | r g b strength | heat, when it fell, long, tail
     this.d = new Float32Array(this.max * 16);
     this.e = new Float32Array(256 * 16); // small drops: stamped once and not remembered, or they would crowd out everything else
     this.en = 0;
@@ -150,7 +159,8 @@ const Stains = {
       this.new_ = min(this.new_ + 1, this.max);
     }
     const c2 = s && s.c2,
-      m = c2 ? (kind === 1 && s.op < 0.6 ? 0.6 : 0.35) + 0.5 * random() * min(1, c2[3] === undefined ? 1 : c2[3]) : 0;
+      hot = s && s.hot,
+      m = hot ? 0.97 + 0.03 * random() : c2 ? (kind === 1 && s.op < 0.6 ? 0.6 : 0.35) + 0.5 * random() * min(1, c2[3] === undefined ? 1 : c2[3]) : 0;
     d[i] = x;
     d[i + 1] = z;
     d[i + 2] = r;
@@ -159,9 +169,12 @@ const Stains = {
     d[i + 5] = o.seed === undefined ? random() : o.seed;
     d[i + 6] = o.grow === undefined ? 1 : o.grow;
     d[i + 7] = o.gloss === undefined ? (s ? 1 - (s.rough || 0.08) : 0) : o.gloss;
-    for (let k = 0; k < 3; k++) d[i + 8 + k] = Math.sqrt(sat(c2 ? lerp(c[k], c2[k], m) : c[k]));
+    const lit = kind === 1 && s && s.op < 0.6 && !s.burns ? 1.6 : 1; // a thin pool still has to be seen on black stone
+    for (let k = 0; k < 3; k++) d[i + 8 + k] = Math.sqrt(sat(lit * (c2 ? lerp(c[k], c2[k], m) : c[k])));
     d[i + 11] = o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
-    d[i + 12] = s ? s.glow : 0;
+    d[i + 12] = hot && kindWet(o.kind) ? (kind === 1 ? 1 : min(0.95, 0.5 + r * 7)) : 0;
+    d[i + 13] = G.time;
+    if (d[i + 12]) this.heat = max(this.heat, SPILLS.slag.dry * d[i + 12] + 0.5);
     d[i + 14] = o.long || 1;
     d[i + 15] = o.tail === undefined ? (kind === 2 ? 11 : 0) : o.tail;
     return small ? undefined : i;
@@ -196,6 +209,29 @@ const Stains = {
     for (let k = 0; k < 16; k++) this.b[o + k] = d[i + k];
     this.b[o] = x0;
     this.b[o + 1] = z0;
+    if (d[i + 12]) this.b[o + 12] = max(0, d[i + 12] - (G.time - d[i + 13]) / SPILLS.slag.dry);
+  },
+  chill(dt) {
+    if (this.heat <= 0) return;
+    this.heat -= dt;
+    this.cool += dt;
+    const k = ((this.cool / SPILLS.slag.dry) * 255) | 0; // the picture holds 255 steps
+    if (k < 3) return;
+    this.cool -= (k / 255) * SPILLS.slag.dry;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fw);
+    gl.viewport(0, 0, this.N, this.N);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+    gl.colorMask(false, false, true, false);
+    R.P.cool.use().set('uK', k / 255);
+    fsTri();
+    gl.colorMask(true, true, true, true);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },
   draw(n) {
     if (!n) return;
@@ -244,10 +280,23 @@ const Stains = {
         p.last = i;
       }
     }
+    // the two nearest that are still hot light what is round them
+    if (this.heat > 0) {
+      let n = 0;
+      for (let j = this.pools.length - 1; j >= 0 && n < 2; j--) {
+        const p = this.pools[j],
+          s = spillOf(p.blood),
+          k = s.hot ? sat(1.15 - (p.t = p.t > p.time ? p.t + dt : p.t) / (p.time + s.dry * 0.8)) : 0;
+        if (k < 0.05 || p.r < 0.15) continue;
+        n++;
+        G.light([p.x, World.height(p.x, p.z) + 0.3, p.z], [2.2 * k * k, 0.6 * k * k, 0.1 * k * k], 2.4 + p.r * 2, 0.06);
+      }
+    }
   },
   // before the picture is drawn
   flush(cx, cz) {
     if (!this.on) return;
+    this.chill(G.dt);
     const S = STAIN_M,
       N = this.N,
       px = S / N,
@@ -323,6 +372,7 @@ const Stains = {
   wipe() {
     this.n = this.at = this.new_ = this.en = 0;
     this.pools.length = 0;
+    this.heat = this.cool = 0;
     this.c[0] = 1e6;
   },
 };
@@ -575,14 +625,21 @@ const Spill = {
     this.mist(p, d, s, k);
     if (R.q === 0 && k < 1.2) return;
     if (this.sheets.length > 5) this.sheets.shift();
-    const v = (1.9 + 1.3 * k) * rnd(0.85, 1.15);
-    this.sheets.push({ p: p.slice(), v: vmul(d, v), w: (0.06 + 0.045 * k) * (s.thick || 1), t: 0, life: rnd(0.34, 0.46) * (0.8 + 0.2 * k), s, sd: random() * 0.98 });
+    const v = (2.3 + 1.6 * k) * rnd(0.85, 1.15);
+    this.sheets.push({ p: p.slice(), v: vmul(d, v), w: (0.075 + 0.06 * k) * (s.thick || 1), t: 0, life: rnd(0.34, 0.46) * (0.8 + 0.2 * k), s, sd: random() * 0.98 });
   },
   // the finest of it hangs for a moment as a haze
   mist(p, d, s, k = 1) {
     const c = s.c2 && s.c2[0] > s.col[0] ? vlerp(s.col, s.c2, 0.5) : s.col,
       n = R.q === 0 ? 1 : k > 1.2 ? 3 : 2;
-    if (s.op < 0.3) return;
+    if (s.op < 0.3) {
+      // clear water shows by its froth: a pale puff, and drops that catch the light
+      for (let i = 0; i < n + 1; i++)
+        FX.add({ p: vmad(p, d, 0.04 + 0.07 * i), v: vadd(vmul(d, rnd(0.8, 2.2) * k), [rnd(-0.4, 0.4), rnd(0, 0.5), rnd(-0.4, 0.4)]), t: 1, s: rnd(0.05, 0.1), s1: rnd(0.26, 0.46) * (0.7 + 0.3 * k), c: [0.17, 0.25, 0.25], a: 0.34, l: rnd(0.3, 0.6), d: 4.5, g: -1.4, w: rnd(-1, 1), fi: 0.05 });
+      for (let i = 0; i < round(9 * k * this.q); i++)
+        FX.add({ p, v: vadd(vmul(d, rnd(0.8, 3.4) * k), [rnd(-1, 1), rnd(0, 1.6), rnd(-1, 1)]), t: 2, s: rnd(0.008, 0.017), c: [0.42, 0.66, 0.66], a: 0, l: rnd(0.3, 0.7), g: -9, d: 1, st: 0.2 });
+      return;
+    }
     for (let i = 0; i < n; i++)
       FX.add({ p: vmad(p, d, 0.05 + 0.08 * i), v: vadd(vmul(d, rnd(0.7, 2) * k), [rnd(-0.3, 0.3), rnd(-0.1, 0.35), rnd(-0.3, 0.3)]), t: 1, s: rnd(0.05, 0.09), s1: rnd(0.24, 0.42) * (0.7 + 0.3 * k), c: vmul(c, 0.5), a: 0.3, l: rnd(0.35, 0.75), d: 4.5, g: -0.8, w: rnd(-1, 1), fi: 0.06 });
   },

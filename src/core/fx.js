@@ -6,6 +6,7 @@ const MAXP = 1500,
     trails: [],
     surf: [],
     flames: [],
+    smoke: [], // mouths of chimneys: { p, s: how wide }
     q: 1,
     init() {
       this.buf = new Float32Array(MAXP * 16);
@@ -152,6 +153,26 @@ const MAXP = 1500,
         push([f.p[0], f.p[1] + f.s * 0.95, f.p[2]], f.s * k, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 0, 0, 0, 0, 0, 4, 0, 1, sd);
         const h = f.bowl ? 5.5 : 7;
         push([f.p[0], f.p[1] + f.s * 0.6, f.p[2]], f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd);
+      }
+      // The nearest chimneys smoke. A puff is worked out from the time alone, so nothing is stored and none are ever spawned
+      if (this.smoke.length) {
+        const near = [];
+        for (const q of this.smoke) {
+          const dx = q.p[0] - E[0], dy = q.p[1] - E[1], dz = q.p[2] - E[2], d = dx * dx + dz * dz;
+          if (d < 3600 && dx * F[0] + dy * F[1] + dz * F[2] > -4) near.push([d, q]);
+        }
+        near.sort((a, b) => a[0] - b[0]);
+        const K = this.q > 1 ? 7 : 4, [way, blow] = R.sway;
+        for (const [d, q] of near.slice(0, this.q > 1 ? 7 : 4)) {
+          const sd = q.sd === undefined ? (q.sd = random()) : q.sd, k = R.stood(q.p) * smooth(3600, 2300, d);
+          if (k < 0.02) continue;
+          for (let i = 0; i < K; i++) {
+            const t = R.t * 0.11 + sd + i / K, u = t % 1, n = Math.floor(t) + i * 7.3 + sd * 40, r = q.s * (0.75 + 5.2 * u), w = u * u * 3.4 * blow,
+              p = [q.p[0] + sin(way) * w + sin(n * 5.1) * r * 0.22, q.p[1] + q.s * 0.4 + 8.5 * u * (1 - 0.3 * u), q.p[2] + cos(way) * w + cos(n * 3.7) * r * 0.22],
+              hot = smooth(0.16, 0, u);
+            push(p, r, 0.012 + hot * 0.5, 0.011 + hot * 0.12, 0.012 + hot * 0.016, 0.8 * k * smooth(0, 0.07, u) * smooth(1, 0.45, u), 0, 0, 0, 0, 1, n + R.t * 0.12, 1, (n * 0.377) % 1);
+          }
+        }
       }
       for (const g of this.glows || []) push(g.p, g.s, g.c[0], g.c[1], g.c[2], 0, 0, 0, 0, 0, g.t || 0, g.r || 0, 1, 0.5);
       gl.enable(gl.BLEND);
@@ -385,7 +406,9 @@ class Trail {
             g = j => S[clamp(j, i0, i1)],
             a = cr(g(i - 1).a, g(i).a, g(i + 1).a, g(i + 2).a, t),
             b = cr(g(i - 1).b, g(i).b, g(i + 1).b, g(i + 2).b, t),
-            age = 1 - (1 - lerp(g(i).t, g(i + 1).t, t) / this.life) * lerp(g(i).k, g(i + 1).k, t);
+            // it comes to a point at both ends, instead of being cut off square
+            tip = min(1, (i - i0 + t) / 1.6 + 0.1) * min(1, (i1 - i - t) / (S[i1].end ? 2.6 : 1.3)),
+            age = 1 - (1 - lerp(g(i).t, g(i + 1).t, t) / this.life) * lerp(g(i).k, g(i + 1).k, t) * tip;
           if (m >= 198) return v;
           const o = m * 12;
           B[o] = a[0];

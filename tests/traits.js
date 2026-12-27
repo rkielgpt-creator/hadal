@@ -42,7 +42,7 @@ const blow = (f, d, poise, heavy) => {
   f.hurt(d, poise, { p: f.core(), dir: [0, 0, 1], heavy: !!heavy });
   return h - f.hp;
 };
-for (const region of ['shoal', 'parish', 'kelp']) {
+for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   if (region !== 'shoal') {
     check(await G.travel(region, { land: true, seed: 112 }), 'travel');
     await App.follow;
@@ -91,15 +91,17 @@ for (const region of ['shoal', 'parish', 'kelp']) {
       const was = friend.hp, at = p.pos.slice();
       blow(d, 1e5, 1, true);
       G.slowT = 0;
-      if (!close) p.pos[0] += 9;
+      if (!close) vcopy(p.pos, Toll.spots(G.beacons.find(b => b.on && b.node != null)).find(s => dist2(s, d.pos) > 6));
       const spot = d.pos.slice();
       friend.pos = [spot[0] - 1, spot[1], spot[2]];
       let hitAt = 0;
       const t0 = G.time, off = Bus.on('hurt', e => { if (!e.by && !hitAt) hitAt = G.time - t0; });
       for (let i = 0; i < 200 && G.time - t0 < 1.5; i++) {
+        // it goes off where the body lies, not where it was struck
+        if (!d.gone) vcopy(spot, d.pos);
         if (close) p.pos[0] = spot[0] + 0.9, p.pos[2] = spot[2];
         p.inv = 0;
-        friend.pos[0] = spot[0] - 1, friend.pos[2] = spot[2];
+        friend.pos[0] = spot[0] - 2, friend.pos[2] = spot[2];
         step(1);
       }
       off();

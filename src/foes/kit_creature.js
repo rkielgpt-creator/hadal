@@ -75,7 +75,10 @@ class Creature extends Foe {
     }
     w.turn = 0.35;
   }
-  voice(what) {} // 'notice' 'attack' 'hurt' 'open' 'die' 'stab': make the noise
+  // 'notice' 'attack' 'hurt' 'open' 'die' 'stab': make the noise. Sounds named after the creature are found by themselves (docs/SOUND.md)
+  voice(what, m) {
+    Snd.voice(this, what === 'attack' && m && (m.heavy || /heavy|slam/.test(m.kind || '')) ? 'heavy' : what);
+  }
   // ───── moves
   // begin a move by name. o.wind, o.hold, o.rec override the timing the mind would choose
   perform(name, o) {
@@ -190,7 +193,7 @@ class Creature extends Foe {
         this.ev['w' + i] = 1;
         this.hitOn = {};
         this.la = null;
-        if (m.swing !== false) Snd.play(m.swing || 'swing', { p: this.pos, r: rnd(0.78, 0.9), v: 0.8 });
+        if (m.swing !== false) Snd.swung(this, m);
       }
       if (this.ct >= h[0] && this.ct <= h[1]) this.bite(m, i);
     }
@@ -314,7 +317,7 @@ class Creature extends Foe {
       this.die(h);
       return 'flesh';
     }
-    if (this.state === 'down' || this.crawling) return 'flesh';
+    if (this.state === 'down' || this.state === 'slung' || this.crawling) return 'flesh';
     if (this.state === 'rise' && h.heavy && this.fell(h, f)) return 'flesh';
     if (this.stance >= this.stanceMax && !crit) {
       this.breakOpen(this.stagger);
@@ -329,8 +332,7 @@ class Creature extends Foe {
     return 'flesh';
   }
   bleed(h) {
-    FX.ichor(h.p, h.dir, h.heavy ? 34 : 20, this.blood);
-    Snd.play('hitFlesh', { p: this.pos, v: h.heavy ? 1.1 : 0.85, r: rnd(0.92, 1.08) });
+    FX.ichor(h.p, h.dir, h.heavy ? 34 : 20, this.blood); // what it sounds like: src/audio/strikes.js
   }
   // thrown back, and round the place it was struck. Bodies add their own part
   shove(h, f) {
@@ -413,7 +415,8 @@ class Creature extends Foe {
   onRiposte(p) {
     this.set('spit');
     this.open = 0;
-    this.yaw = yawOf(this.pos, p.pos);
+    this.about = [this.yaw, wrapA(yawOf(this.pos, p.pos) - this.yaw)]; // he pulls it round to face him while he draws back for the thrust
+    this.pulled = (p.clip && p.clip.rip) || 1.12; // when the blade comes out again
     if (this.moves.spit) this.play(this.moves.spit, 14);
   }
   onStab() {
@@ -555,17 +558,22 @@ class Creature extends Foe {
         this.ready(9);
       }
     } else if (S === 'spit') {
-      if (this.diePend && this.st > 1.12) this.die();
+      this.brought();
+      if (this.diePend && this.st > this.pulled) this.die();
       else if (this.st > (c ? c.dur : 1.6)) this.breakOpen(1.2);
     } else if (S === 'emerge') {
       if (!c || this.ct >= c.dur) this.ready(9);
     } else if (S === 'die') this.dying(dt);
   }
+  brought() {
+    if (this.about) this.yaw = this.about[0] + this.about[1] * smooth(0, 0.24, this.st);
+  }
   dying(dt) {
     this.deadT += dt;
-    this.disv = smooth(0.7, 2.9, this.deadT);
-    if (random() < dt * 70 && this.disv < 0.95) FX.dissolve(this.core(), 0.5, 2);
-    if (this.deadT > 3.1) this.gone = true;
+    const T = this.lies || 0.7;
+    this.disv = smooth(T, T + 2.2, this.deadT);
+    if (random() < dt * 70 && this.disv > 0.02 && this.disv < 0.95) Passing.motes(this, this.core(), 0.5, 2);
+    if (this.deadT > T + 2.4) this.gone = true;
   }
   // the body follows the mind as fast as its weight allows
   travel(dt) {
@@ -623,7 +631,7 @@ class Creature extends Foe {
   go2(mx, mz, dt) {
     const x0 = this.pos[0],
       z0 = this.pos[2];
-    let [x, z] = World.collide(x0 + mx, z0 + mz, this.r, this.zMin || -99, this.zMax || 999);
+    let [x, z] = this.astray ? Flail.home(this, x0 + mx, z0 + mz, this.r, dt) : World.collide(x0 + mx, z0 + mz, this.r, this.zMin || -99, this.zMax || 999);
     for (const f of G.foes)
       if (f !== this && !f.dead && !f.dormant && !f.gone) {
         const dx = x - f.pos[0],

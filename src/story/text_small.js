@@ -68,6 +68,9 @@ Story.glimpses = {
   'shoal.watch': ['A trail of candles', 'One last flame'],
   'shoal.sounding': ['A chained well', 'A chain in the dark'],
   'shoal.scales': ['Hanging weights', 'Uneven scales'],
+  'shoal.shell': ['A vast shell', 'Drifting lights'],
+  'shoal.orrery': ['Rings of brass', 'A bright sphere'],
+  'shoal.bell': ['A lit porthole', 'A slack chain'],
 
   'parish.keelyard': ['An unfinished boat', 'A bare keel'],
   'parish.square': ['A mast of bells', 'A belfry'],
@@ -84,8 +87,23 @@ Story.glimpses = {
   'parish.rose': ['A rose window', 'An offering'],
   'parish.tideclock': ['A ring of oars', 'A leaning mast'],
   'parish.customs': ['A cargo of casks', 'Lamps by the desk'],
+  'parish.organ': ['Tall tin pipes', 'Pews in rows'],
+  'parish.yard': ['Rudders over graves', 'A captain in stone'],
+  'parish.font': ['An open clam', 'Still, bright water'],
 
   'kelp.rackyard': ['Drying racks', 'Rows of cut kelp'],
+  'vents.moulds': ['Rows of clay', 'A listening wall'],
+  'vents.tip': ['A slag heap', 'Tipping carts'],
+  'vents.runners': ['Running metal', 'Bright channels'],
+  'vents.chimneys': ['Black smoke', 'A roaring flue'],
+  'vents.hook': ['A swinging hook', 'A swept floor'],
+  'vents.weighbridge': ['A brass dial', 'A creaking scale'],
+  'vents.names': ['Bells in a ring', 'A low hum'],
+  'vents.garden': ['Red plumes', 'A warm pool'],
+  'vents.ledge': ['Hanging bells', 'Two cold cups'],
+  'vents.answer': ['A warm mould', 'A muffled reply'],
+  'vents.scrap': ['Cracked bells', 'A heap of spoons'],
+  'vents.nook': ['Banked coals', 'An empty stool'],
   'kelp.shelf': ['A high ledge', 'A fallen trunk'],
   'kelp.curtains': ['Parting leaves', 'A veil of kelp'],
   'kelp.ropewalk': ['Coils of rope', 'A rope stirs'],
@@ -103,6 +121,9 @@ Story.glimpses = {
   'kelp.reel': ['Three high boats', 'A circular pool'],
   'kelp.shears': ['Cut stalks', 'A row of stumps'],
   'kelp.salt': ['Salt pans', 'A crust of salt'],
+  'kelp.bloom': ['An enormous flower', 'A sweet smell'],
+  'kelp.loom': ['A half-made cloth', 'Knocking loom stones'],
+  'kelp.upstairs': ['Lit windows overhead', 'Ladders drawn up'],
 };
 
 // New rooms can start with a cue from their region or kind. Do not promise

@@ -945,6 +945,7 @@ class DrownedCloth {
     cap(2, 15, 16, 0.085);
     cap(3, 19, 20, 0.085);
     cap(4, 1, 2, 0.13);
+    if (this.chest) cap(5, 2, 4, this.chest); // hair lies on the shoulders and back
     // the current that moves it, a little different for each strip
     const W = this.W,
       wx = drift(t * 0.31 + 3) * 1.7 * calm,
@@ -960,7 +961,7 @@ class DrownedCloth {
       for (let k = 0; k < N; k++) {
         drownedMove(p, q, n, m, h, exp(-3.4 * h), -3.4, W);
         drownedHold(p, this.l, n, m);
-        drownedPush(p, n, m, C, 5);
+        drownedPush(p, n, m, C, this.chest ? 6 : 5);
         drownedHold(p, this.l, n, m);
       }
     const fl = floor + 0.02;
@@ -987,7 +988,8 @@ class DrownedCloth {
 class Chorister extends Walker {
   constructor(assets, row, o) {
     const seed = o.seed === undefined ? random() * 1000 : o.seed,
-      part = o.part || (o.only ? 'tenor' : pick(['tenor', 'tenor', 'treble', 'bass'])),
+      // the same one has the same voice every time you meet it
+      part = o.part || (o.only ? 'tenor' : ['tenor', 'tenor', 'treble', 'bass'][o.seed === undefined ? (random() * 4) | 0 : (gmix(o.seed, 29) >>> 0) % 4]),
       V = VOICES[part];
     super(assets, row, {
       kind: 'chorister',
@@ -1059,7 +1061,8 @@ class Chorister extends Walker {
       this.cry = m.hit[0][0] - 0.34;
     } else if (what === 'notice') Snd.play('choirCut', { ...at, r: this.note });
     else if (what === 'hurt' && random() < 0.6) Snd.play('choirHurt', at);
-    else if (what === 'open' || what === 'stab') Snd.play('choirCry', { ...at, v: 0.9 });
+    else if (what === 'open') Snd.play('choristerStagger', at);
+    else if (what === 'stab') Snd.play('choirCry', { ...at, v: 0.9 });
     else if (what === 'die') Snd.play('choirDie', at);
   }
   // ───── alone: one line, then the arm comes down, and it listens for the reply
@@ -1072,13 +1075,15 @@ class Chorister extends Walker {
       this.singing = damp(this.singing, 1, 1.6, dt);
       if (!this.sung) {
         this.sung = 1;
-        Snd.play('choirHum', { p: this.pos, r: this.note, v: 0.9 });
+        // mostly to itself; now and then the whole line, for anybody who is left
+        Snd.play(random() < 0.25 ? 'choristerCall' : 'choirHum', { p: this.pos, r: this.note, v: 0.9 });
       }
       if (this.lineT < 0) {
         this.line = 'listen';
         this.lineT = rnd(2.2, 4.5);
         this.singing = 0.3;
         this.sung = 0;
+        if (random() < 0.5) G.after(0.9, () => !this.dead && !this.roused && Snd.play('choristerIdle', { p: this.pos, r: this.note }));
         Choir.done(this);
         const n = Choir.near(this, 26);
         this.toward = n.length ? yawOf(this.pos, pick(n).pos) : this.yaw + rnd(-1.4, 1.4);
@@ -1280,8 +1285,8 @@ class Chorister extends Walker {
           const p = this.rig.attach(5, [0, 1.9, 0.2]),
             big = this.voicePart === 'bass';
           Snd.play('choirWail', { p: this.pos, r: this.note });
-          FX.dome(p, big ? 4 : 3, [0.5, 1.7, 1.6], 0.5);
-          FX.flash(p, 1.6, [0.7, 1.9, 1.8], 0.3);
+          FX.dome(p, big ? 4 : 3, this.cryC || [0.5, 1.7, 1.6], 0.5);
+          FX.flash(p, 1.6, this.cryC || [0.7, 1.9, 1.8], 0.3);
           this.shock(this.pos, { speed: 9, max: big ? 4.2 : 3.2, dmg: m.dmg, kind: big ? 'heavy' : 'light', w: 1.1 });
           G.shake(0.25);
         });

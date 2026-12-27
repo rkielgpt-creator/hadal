@@ -48,16 +48,16 @@ const R = {
     const P = this.P;
     texturePrograms(P);
     // programs with a C can throw pixels away (nets, dissolving bodies, ground that is becoming). The plain ones cannot, which lets phones skip everything hidden behind something else
-    P.skin = new Program('skin', VS_MAIN, FS_MAIN, hq + 'SKIN=1');
-    P.skinC = new Program('skinC', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1');
-    P.skinW = new Program('skinW', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1 WND=1'); // a body with wounds on it (core/wounds.js)
+    P.skin = new Program('skin', VS_MAIN, FS_MAIN, hq + 'SKIN=1 PIC=1');
+    P.skinC = new Program('skinC', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1 PIC=1');
+    P.skinW = new Program('skinW', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1 WND=1 PIC=1'); // a body with wounds on it (core/wounds.js)
     Gore.programs(P);
     P.inst = new Program('inst', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1');
     P.instC = new Program('instC', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1 CUT=1 BORN=1');
     P.sway = new Program('sway', VS_MAIN, FS_MAIN, hq + 'INST=1 SWAY=1');
     P.swayC = new Program('swayC', VS_MAIN, FS_MAIN, hq + 'INST=1 SWAY=1 CUT=1 BORN=1');
-    P.plain = new Program('plain', VS_MAIN, FS_MAIN, hq + 'PLAIN=1');
-    P.plainC = new Program('plainC', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 CUT=1 BORN=1');
+    P.plain = new Program('plain', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 PIC=1');
+    P.plainC = new Program('plainC', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 CUT=1 BORN=1 PIC=1');
     P.terr = new Program('terrain', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1');
     P.terrC = new Program('terrainC', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1 CUT=1 BORN=1');
     P.grI = new Program('grainI', VS_GRAIN, FS_GRAIN, 'INST=1');
@@ -128,6 +128,7 @@ const R = {
     this.env = { t: c, target: gl.TEXTURE_CUBE_MAP };
     this.grey = texture({ w: 1, h: 1, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array([225, 0, 0, 128]) });
     this.black = texture({ w: 1, h: 1, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array([0, 0, 0, 255]) });
+    this.noPic = texture({ w: 1, h: 1, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(8) });
   },
   // paint the textures the first time anything is drawn: by then every program has had time to compile
   warm() {
@@ -372,6 +373,7 @@ const R = {
           Gore.ground(p);
           if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
+          if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
           p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
           if (pre === 'r') p.set('uClipY', clip);
         } else p.set('uT', this.t);
@@ -402,7 +404,9 @@ const R = {
           .set('uDis', a.dis || Z)
           .set('uTint', a.tint || [1, 1, 1])
           .set('uEmC', a.emc || [1, 1, 1]);
-      const lo = !main || (a.copies && this.lodK < 0.5) ? 1 : 0;
+      const lo = !main || (a.copies && this.lodK < 0.5) ? 1 : 0,
+        pic = !lo && a.mesh.pic;
+      if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
       if (a.two) gl.disable(gl.CULL_FACE);
       if (a.copies)
         for (let i = 0; i < a.copies; i++) {

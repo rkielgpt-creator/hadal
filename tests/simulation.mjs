@@ -13,7 +13,7 @@ function simulation(dir) {
   const scripts = ['core/math', 'game/game', 'game/camera', 'game/doors', 'world/world', 'world/stream'];
   const code = scripts.map(name => fs.readFileSync(dir + name + '.js', 'utf8')).join('\n');
   return vm.runInThisContext(`(function({hullD,lockAt,segD,SILT}){
-    const Save={part(){}}, Bus={on(){}}, matchMedia=()=>({matches:false}), Snd={listen(){}},
+    const Save={part(){}}, Bus={on(){}}, matchMedia=()=>({matches:false}), Snd={listen(){}}, FX={},
       Stage={w:393,h:852}, Input={touch:true}, R={setCamera(...args){this.cam=args}};
     ${code}
     return {G,World,n1,Stage,R};
@@ -96,7 +96,7 @@ for (const region of ['shoal','parish','kelp']) {
     Object.assign(W, {realm,nodes:realm.nodes,baseNode:base,baked:baked?shore.solids:null,
       h:baked?shore.h:null,hd:shore.meta.heightDim});
     G.cam = { yaw:0, pitch:0.12, dist:4.2, f:focus.slice(), d:4.2, idle:0, side:0.34 };
-    G.player = {pos:focus, rig:{P:[]},sp:1};
+    G.player = {pos:focus, rig:{P:[]},sp:1,cast:{}};
     G.beacons = [{act:true,p:focus},{act:false,p:focus}];
     G.curtains = [{closed:true,nx:0,nz:1,p:focus,w:2}];
   }

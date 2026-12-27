@@ -14,7 +14,7 @@ Open [the development game](http://127.0.0.1:8000/dev.html). After adding script
 
 The route planner stores its seed, mandatory stops, actual choices and unfinished previews. Each room and road rebuilds from its recorded geometry and independent streams of random numbers. The approach to an unopened fork is already solid. A road can only enter the part of an older room left free for it. The chart uses those records even after the renderer unloads distant terrain.
 
-- Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the six new rooms. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
+- Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the rooms added since. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
 - Run `node tests/planner.mjs 100 3` to compare decisions, restored forks and collision tests with 0.4. Use `node tests/terrain_parity.mjs` to compare terrain buffers on the same saved rooms. Use `node tests/waymarks.mjs` to measure the extra scenery and check that it leaves gameplay intact.
 - Run `node tests/atlas.mjs 150 --compare` to trace return routes in complete charts and compare the distance fields and each contour point with 0.4. Use `node tools/dry.mjs tests/course.js --seed 112` to check locked gates, holes, chart controls and save restoration.
 - Run `node tests/routes.mjs 1000` for three exploration orders in each region. Run `node tests/seams.mjs` to check road ownership.
@@ -23,14 +23,23 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/navigation.js --seed 112` and repeat with 99. Use the same command with `seeds.js`, `ferry.js`, `logbook.js`, `streaming.js`, `crossings.js`, `journey_shoal.js`, `journey.js` and `render.js` in the tests directory. These tests use the actual game scripts and a simulated display. The journey tests skip long walks and script finishing blows. The crossing test checks movement-sized paths through the streamed collision field.
 - Run `node tools/dry.mjs tests/answer.js --seed 112` to check last-instant rolls, life won back by striking and the light left after drowning.
 - Run `node tools/dry.mjs tests/toll.js --seed 112` to ring the bell in all three regions, choose gifts, stop, walk away and drown.
+- Run `node tests/sounds.mjs` after changing anything that makes a noise. It fails if a script asks for a sound that does not exist. See [Sounds](SOUND.md).
 - Run `node tools/dry.mjs tests/traits.js --seed 112` to check every trait on every ordinary creature.
+- Run `node tools/dry.mjs tests/sisters.js --seed 112` to play Vael and Vesper through the passing lamp, the hauled line, a flare and the last one alone.
+- Run `node tools/dry.mjs tests/whirl.js --seed 112` to whirl the anchor, and `node tools/dry.mjs tests/dares.js --seed 112` to win and lose every dare.
+- Run `node tools/dry.mjs tests/flail.js --seed 112` after changing the chain, a light creature or how bodies fall. It swings and throws every light creature of three regions, onto others, into walls and past the edge. `ONLY=kelp` runs one region.
+- Run `node tools/dry.mjs tests/restless.js --seed 112` after changing keepers, the chart or how rooms load. It lays nine restless foes to rest in three regions.
+- Run `node tools/dry.mjs tests/limbs.js --seed 112` after changing a creature, its `parts` or how things are severed. Everything a creature says it can lose must come off.
+- To compare how hard two sets of rules are, run `MODE=opening SKILL=0.35 node tools/dry.mjs tests/balance.js --seed 1`. `MODE` can also be `hermit`, `ondrel`, `pair`, `trio`, `traits`, `restless`, `rooms` or `toll`. A scripted player fights; its numbers only mean something beside each other.
+- Run `node tools/dry.mjs tests/cast.js --seed 112` after changing a creature. It plays every move of every ordinary creature and checks that each can hit somebody, that no joint flies off, and that it can be broken, hooked, killed and cleared away.
+- Run `node tools/dry.mjs tests/holds.js --seed 112` after changing the Lantern Widow or the Haul Hound. It checks that whatever takes hold of the hero lets go again.
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.
 
 ## Checking mobile graphics
 
 Build `dist` before testing. Use the same settings, viewport, seed and steps for both releases. Run timing tests on an idle machine. The CPU tests exclude the graphics driver and the frame test uses a software GPU, so none of these timings indicate iPhone frame rate.
 
-- Run `node tools/dry.mjs tests/gait.js --seed 112` to measure how the hero carries himself at each speed, and `node tools/dry.mjs tests/hero_moves.js --seed 112` for which flinch, roll or idle he is given. `tests/walkers.js` does the same for foes on two legs, and fails if their hips sink. To judge a move by eye, `node tools/film.mjs shots.js` films it in the real game as a contact sheet. The top of the script describes a shot.
+- Run `node tools/dry.mjs tests/gait.js --seed 112` to measure how the hero carries himself at each speed, and `node tools/dry.mjs tests/hero_moves.js --seed 112` for which flinch, roll or idle he is given. `tests/walkers.js` does the same for foes on two legs, and fails if their hips sink or if one that is knocked down goes farther than the blow could send it. `tests/ebb.js` fails if Saint Ebb loses a joint or goes through the floor. `tests/footwork.js` covers circling and backing away from a locked foe. To judge a move by eye, `node tools/film.mjs shots.js` films it in the real game as a contact sheet. The top of the script describes a shot.
 - Run `node tests/animation.mjs 420 4` to alternate the old and new rigs and compare bone palettes and cloth vertices. With Playwright installed, set `CHROME` to a Chromium executable for a second pass in the browser.
 - Run `node tests/simulation.mjs 9` for paired camera, collision, weapon and streaming checks on the same layouts. The final number sets the number of timing pairs.
 - Run `node tools/dry.mjs tests/pose_bounds.js --seed 112` and `node tools/dry.mjs tests/picture.js --seed 112` to exercise conservative bounds, buffer reuse and cleanup, the saved preset and the frame meter.

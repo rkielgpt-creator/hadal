@@ -30,6 +30,7 @@ const MODS = {
   grace: 0, // seconds added to the last instant of a roll
   flask: 0, // drinks
   armour: 0, // 1: light blows do not break his attacks; 2: nothing light breaks anything
+  turns: 0, // more turns of the whirled anchor
   shock: 0, // metres added to the ring of a slam
 };
 const Sinkers = Registry('sinker');

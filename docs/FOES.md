@@ -1,0 +1,77 @@
+# Building a creature
+
+A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see `BAKER.md`), a class (`src/foes/NAME.js`) and a line in a region. Copy the nearest one that exists:
+
+| Body | Copy | Kit |
+| --- | --- | --- |
+| Four legs, quick, hunts in a pack | `hound.js` | `Beast` |
+| Many legs, no face | `gleaner.js` | `Beast` |
+| Arms, a mouth, something on a rod, cloth | `widow.js` | `Beast` |
+| A person with a weapon | `sisters.js`, `hollow.js` | `Walker` |
+
+`Creature` (`kit_creature.js`) is the whole life of a foe: it notices, fights through its `Mind`, plays moves, is hurt, broken open and killed. `Beast` (`kit_beast.js`) adds a skeleton and dials of your own. `Walker` (`kit_walker.js`) adds the human rig.
+
+## A Beast, from the top
+
+1. `const D = new Dials({ y: 1, neck: [2, 'deg'] })` names every number a pose has. A dial is worth having if a key will move it.
+2. `D.clip(name, seconds, base, keys, facts)` makes a move. A key holds only the dials that change. Put the first and last keys on the stance.
+3. The constructor hands `super` the stats, `mesh`, `bones`, `dials`, `stance`, `ease`, `moves`, `loose` (springs: `[stiffness, damping]`) and `feet` (`homes`, `phase`, `stride`, …).
+4. `shape(P, dt)` turns the finished pose into bones: `K.root`, `K.T[i]` for a shift, `K.bend(i, nod, turn, tilt)`, `K.fk(a, b)`, then `K.limb(a, b, c, W, pole)` for each leg and arm, then the `Tail`s.
+5. `weapon(m)` gives `[a, b, radius]` in the world, or a list of them. `caps()` is what a sword can find. `core()` is its middle and `lockP()` where the camera looks.
+6. `standing(B, dt)` is breath and fidgets. `over(P, dt)` is for what happens during a move: `this.at(t, 'key', fn)` runs once.
+7. `glow(dt)` and `lights(L)`. One light at most, and only if it means something.
+
+## The facts of a move
+
+`root` (ground covered, `[[t, metres], …]`), `reach`, `hit` (`[[from, to], …]`), `dmg`, `kind` (`'heavy'`), `peak` (top of the wind-up), `release` (no more aiming after this), `hold`, `least` and `most` (how far the lunge may be shortened or stretched), `stop`, `uses: 'armL'`, `next: { other: weight }`, `link`, `feint`. `edge: false` when the harm is done some other way.
+
+`use: { near, far, arc, w, cost, cool, tags, when, score }` tells the mind when. Tags: `opener`, `punish`, `answer`, `chase`, `escape`, `patient`, `group`, `behind`, `finish`.
+
+## What makes one good
+
+- One idea that can be told in a sentence, and one thing to learn about fighting it. Read its page in `src/story/text_book.js` and Isaude's line in `text_isaude.js` first.
+- A silhouette that reads at 10 metres in fog. Look at it from behind and at rest, not only from the front.
+- Every blow has a wind-up that can be seen, at least 0.3 s for a light one and 0.6 s for a heavy one, and its danger lasts no longer than it looks.
+- Weight goes somewhere before it comes back. Move the hips first, the weapon last, and let `loose` do the follow-through.
+- Nothing is one flat colour. Use `stain`, `touch` and small shapes. Things that glow light what is near them.
+- Its wounds follow from what it is made of (`Wounds.body`, see `WOUNDS.md`).
+- Its death is a small story. Set `this.lies` to the seconds it needs, or it dissolves halfway through.
+
+## On the hero's chain
+
+The anchor hauls a creature with `heft` 0 in to him, and hauls him to one with `heft` 1. Left out, `heft` follows from the radius: over 0.6 m is heavy. `onHook(o)` may answer `'slip'` to shed it, and `onHaul(dt, o)` is called while it comes.
+
+A light one can also be swung round and thrown (`src/actors/flail.js`). A `Walker` needs nothing for that, because its `fall` carries the weight. A `Beast` needs `onSling(o)`: put its chest at `o.p`, let the rest trail away from the hand along `o.out`, and expect `null` when it is down. `hound.js` shows how. `flail: false` keeps a creature on its feet. `node tools/dry.mjs tests/flail.js --seed 112` swings every light creature.
+
+## How he finishes it
+
+When a creature stands open the hero ends it with one great blow, and it is what people remember of the fight. He bends his hips and back and moves his hands until the blade goes through `vital()` (its `core()`, unless it says otherwise), so it always meets. What suits its body is yours to say, with `coup`:
+
+- `by`: `'ripo'` face to face, `'ripoS'` up from below, `'ripoB'` he leaps up it, `'ripoD'` down into something low, with a second way of doing each. Left out, its size decides.
+- `far`: how far his feet are from its heart as the blade goes in. Look at it from the side until he stands clear of its jaws and legs. `near`: how close his fist may come. `eye`: how far off the camera watches from.
+- `still: 1` for one too big to be turned round: he has to come to where its heart is.
+
+`node tools/dry.mjs tests/coup.js --seed 112` looks at every creature from three sides and says where a blade misses.
+
+## Molten ground
+
+`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is.
+
+## Putting it into the world
+
+- `Bestiary.add(id, { name, cls, packs: ['foe_NAME'], cost, regions, tags, nacre })`. A keeper has the tag `keeper`.
+- `ENCOUNTER_COST` in `src/gen/room.js`, and the region's `foes` table.
+- **`NEWCOMERS` in `src/gen/room.js`.** Rooms draw their walls and their creatures from one stream of random numbers, so a creature that is not listed there reshapes rooms in worlds people have saved. `node tests/seaways.mjs 24` must pass. Ten seeds are too few.
+- Its pack in `tests/pose_bounds.js`, its id in `tests/passing.js`, and anything that takes hold of the hero in `tests/holds.js`.
+
+## Looking at it
+
+```sh
+node tools/stage.mjs /tmp/a.jpg --mesh NAME        # eight sides
+node tools/stage.mjs /tmp/a.jpg --foe NAME         # through its moves
+REGION=kelp TIER=1 SIZE=400x300 COLS=5 node tools/stage.mjs /tmp/a.jpg script.js
+```
+
+A script can use `await stand(id, { x, z, seed })`, `step(frames)`, `view([x, y, z], yaw°, pitch°, metres)`, `await snap('words')`, `HERE`, and everything in the game. Set `f.mind.think = () => null` to stop it choosing for itself. Look at it in the region it lives in and in a fight, list what is weak, and go round again. Three or four rounds are usual.
+
+`node tools/dry.mjs tests/cast.js --seed 112` plays every move of every creature in seconds and fails if a blow can reach nobody or a joint flies off.

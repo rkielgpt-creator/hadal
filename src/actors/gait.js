@@ -3,7 +3,7 @@
 // shuffles one foot at a time back under the hips; an authored move says where the feet should be and they get there by stepping.
 // A planted foot passes under the hips over speed × (time it is down). Keep that within what a nearly straight leg can span, about 0.45 m either
 // side, or the hips have to sink to reach it and he runs in a crouch (tests/gait.js measures this)
-const heroStride = s => (s < 1.9 ? lerp(0.92, 1.52, smooth(0.3, 1.9, s)) : lerp(1.52, 3.3, smooth(1.9, 6.2, s)));
+const heroStride = s => (s < 1.9 ? lerp(0.92, 1.62, smooth(0.3, 1.9, s)) : lerp(1.62, 3.3, smooth(1.9, 6.2, s)));
 const HFOOTW = 0.022; // how high a sole must be authored before it counts as lifted
 class Steps {
   constructor() {
@@ -107,8 +107,11 @@ class Steps {
   }
   cycle(p, dt, o, s) {
     const se = max(s, min(o.want * 0.7, 2.9)),
-      L = heroStride(se) * (o.stride || 1),
-      duty = this.duty(s),
+      // with his eyes on a foe: going round it slowly he steps and closes, never crossing his feet; giving ground, the steps are short and feel their way
+      shuf = o.shuffle || 0,
+      wary = o.back || 0,
+      L = lerp(heroStride(se), 1.1, shuf) * (1 - 0.14 * wary) * (o.stride || 1),
+      duty = lerp(this.duty(s), 0.48, shuf) + 0.05 * wary,
       rate = (se / L) * (o.rate || 1),
       run = smooth(2.2, 4.4, s),
       dash = smooth(4.6, 6, s),
@@ -126,7 +129,7 @@ class Steps {
       dz = pz / pl,
       hy = o.yaw + (o.leg || 0),
       fw = dx * sin(hy) + dz * cos(hy); // 1 forward, -1 back
-    const wd = lerp(o.w || 0.12, 0.075, run),
+    const wd = lerp(lerp(o.w || 0.12, 0.075, run * (1 - wary)), 0.25, shuf) + 0.025 * wary,
       cs = cos(hy),
       sn = sin(hy);
     for (let k = 0; k < 2; k++) {
@@ -167,7 +170,7 @@ class Steps {
         F.yaw = F.a[2] + wrapA(ty + sx * lerp(0.16, 0.08, run) - F.a[2]) * smooth(0.05, 0.85, u);
         const g1 = o.ground(tx, tz),
           g = lerp(F.a[3], g1, e),
-          up = (lerp(0.06, 0.27, run) + 0.09 * dash * max(fw, 0) + abs(g1 - F.a[3]) * 0.25) * (1 - limp * 0.7);
+          up = (lerp(0.06, 0.27, run) + 0.09 * dash * max(fw, 0) + abs(g1 - F.a[3]) * 0.25) * (1 - limp * 0.7) * (1 - 0.3 * shuf - 0.25 * wary);
         F.gy = max(g, o.ground(F.x, F.z));
         // walking, the toe skims; running, the heel is thrown up behind first and the knee comes through after it
         F.lift = up * pow(sin(PI * pow(u, lerp(0.8, 0.64, run))), 1.1) + 0.006;
@@ -374,16 +377,34 @@ function strideBody(out, ph, s, dx, dz, leg, o) {
     hr = G.hipR.o,
     ch = G.ch.o,
     hd = G.hd.o;
-  out[hp] += (s1 * lerp(0.034, 0.018, run) + limp * 0.03 * (0.5 + 0.5 * s1)) * W;
-  out[hp + 1] += (lerp(-0.024, -0.05, run) + 0.012 * dash + bob * lerp(0.018, 0.043, run) * hv - limp * 0.045 * max(0, -s1)) * W;
+  const shuf = o.shuffle || 0,
+    wary = o.back || 0;
+  if (shuf > 0.01 || wary > 0.01) {
+    // circling: he sinks as he opens and rises a little as he closes, shoulders level, and the lantern goes ahead of him to look
+    // giving ground: weight forward over the front foot, chin down, the light held out between them
+    const m = W * shuf,
+      w = W * wary;
+    out[hp + 1] -= m * (0.03 + 0.012 * cos(t2)) + w * 0.035;
+    out[hp] += m * dx * 0.03;
+    out[ch] += m * 0.03 + w * 0.12;
+    out[hd] -= m * 0.02 + w * 0.1;
+    out[ch + 2] -= m * dx * 0.05;
+    out[G.lh.o] += m * dx * 0.07 - w * 0.06;
+    out[G.lh.o + 1] += m * 0.03 + w * 0.09;
+    out[G.lh.o + 2] += w * 0.09;
+    out[G.rh.o + 1] += w * 0.05 + m * 0.03;
+    out[G.sw.o + 1] += w * 0.16 + m * 0.08;
+  }
+  out[hp] += (s1 * lerp(0.034, 0.018, run) * (1 - 0.6 * shuf) + limp * 0.03 * (0.5 + 0.5 * s1)) * W;
+  out[hp + 1] += (lerp(-0.012, -0.05, run) + 0.012 * dash + bob * lerp(0.016, 0.043, run) * hv - limp * 0.045 * max(0, -s1)) * W;
   out[hp + 2] += (run * 0.03 + 0.012 * cos(t2) * (1 - run)) * W;
   const lean = (lerp(0.045, 0.17, run) + 0.1 * dash) * max(dz, -0.4),
     side = lerp(0.035, 0.09, run) * dx;
   out[hr] += (lean * 0.6 + 0.02 * cos(t2 - 1.2)) * W;
-  out[hr + 1] += (-c1 * (lerp(0.11, 0.2, run) + 0.06 * dash) + leg * 0.78) * W;
+  out[hr + 1] += (-c1 * (lerp(0.11, 0.2, run) + 0.06 * dash) * (1 - 0.8 * shuf - 0.35 * wary) + leg * 0.78) * W;
   out[hr + 2] += (s1 * lerp(0.055, 0.035, run) - side - limp * 0.07 * max(0, -s1)) * W;
   out[ch] += (lean * 0.8 + bob * -0.028 * (0.4 + run) + limp * 0.1 * max(0, -s1)) * W;
-  out[ch + 1] += (c1 * (lerp(0.17, 0.34, run) + 0.08 * dash) - leg * 0.74) * W;
+  out[ch + 1] += (c1 * (lerp(0.17, 0.34, run) + 0.08 * dash) * (1 - 0.8 * shuf - 0.45 * wary) - leg * 0.74) * W;
   out[ch + 2] += (-s1 * lerp(0.03, 0.045, run) - side * 0.35) * W;
   out[hd] += (-lean * 1.05 + bob * 0.03 * (0.5 + run)) * W;
   out[hd + 1] -= c1 * lerp(0.07, 0.11, run) * W;

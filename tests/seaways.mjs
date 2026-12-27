@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { isDeepStrictEqual } from 'node:util';
 import { load, HOME, sizes, envField } from '../tools/genload.mjs';
 const [count = '24', source = 'v/d670486359'] = process.argv.slice(2).filter(arg => arg !== '--compare');
 assert(Number.isInteger(+count) && +count > 0);
@@ -32,7 +33,15 @@ const build = (G, M, n) => {
 };
 function compareTile(A, B, i) {
   const a = build(old, A, A.nodes[i]), b = build(X, B, B.nodes[i]);
-  for (const key of ['terr', 'inst', 'grids', 'solids', 'node', 'outline']) assert.deepEqual(b[key], a[key], key + ' changed at ' + i);
+  // A creature invented since 0.3 may live in an old room, but its ground, walls and everything found there may not move.
+  // Nor does it matter what can be heard in it now (src/gen/heard.js). The arrays are huge: say what differs, never print them.
+  const [{ foes: was, ...before }, { foes: now, heard, ...after }] = [a.node, b.node], at = [A.id, A.seed, A.nodes[i].tpl, i].join(' ');
+  for (const key of ['terr', 'inst', 'grids', 'solids', 'outline']) assert(isDeepStrictEqual(b[key], a[key]), key + ' changed in ' + at);
+  assert(isDeepStrictEqual(after, before), 'node changed in ' + at);
+  assert.equal(now.length > 0, was.length > 0, 'emptied or filled: ' + at);
+  // Whoever was placed by hand is still there.
+  const placed = foes => foes.filter(f => !f.o.drawn);
+  assert.deepEqual(placed(now), placed(was), 'a placed creature changed in ' + at);
   total.keptMeshes++;
 }
 
@@ -71,7 +80,8 @@ function migrate(id, seed, checkMesh) {
   return false;
 }
 
-const newRooms = ['shoal.sounding', 'shoal.scales', 'parish.tideclock', 'parish.customs', 'kelp.nursery', 'kelp.salt'];
+const newRooms = ['shoal.sounding', 'shoal.scales', 'parish.tideclock', 'parish.customs', 'kelp.nursery', 'kelp.salt',
+  'shoal.shell', 'shoal.orrery', 'shoal.bell', 'parish.organ', 'parish.yard', 'parish.font', 'kelp.bloom', 'kelp.loom', 'kelp.upstairs'];
 const visited = new Set();
 function walk(id, seed, sideFirst) {
   const M = new X.Realm(id, seed), used = new Set();
@@ -120,7 +130,7 @@ function walk(id, seed, sideFirst) {
 for (const id of ['shoal', 'parish', 'kelp']) {
   let checked = false;
   for (let i = 0; i < +count; i++) {
-    if (migrate(id, i, !checked)) checked = true;
+    if (migrate(id, i, true)) checked = true;
     walk(id, i, false);
     walk(id, i, true);
   }

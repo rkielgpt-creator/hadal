@@ -4,7 +4,7 @@
 const Waymarks = {
   dress(d) {
     const { site, n } = d;
-    if (!['shoal', 'parish', 'kelp'].includes(site.realm.id)) return;
+    if (!['shoal', 'parish', 'kelp', 'vents'].includes(site.realm.id)) return;
     n.doors.forEach((o, i) => this.door(d, o, i));
     if (!n.way) return;
     if (n.join) {
@@ -58,6 +58,11 @@ const Waymarks = {
     d.trim('kel_withy', x, y - 0.04, z, a, k, { flames: false });
     d.wick(x + cos(a) * 0.505 * k, y - 0.04 + 2.09 * k, z - sin(a) * 0.505 * k, !o.main);
   },
+  // In the Foundry a dead bell stands on the shoulder with a coal burning on its crown.
+  vents(d, o, { x, y, z, side }, s) {
+    d.trim('ven_bell', x, y - 0.04, z, o.yaw + side, 0.26 * s, { sway: false });
+    d.wick(x, y + 0.6 * s, z, !o.main);
+  },
 
   // On an otherwise unthemed road, try the outside of the bend first.
   // The land can swallow the tail of the spine or the lower fruit.
@@ -88,6 +93,10 @@ const Waymarks = {
         } else if (region === 'parish') {
           trim(a, 'par_mast', 0.78, 0.1);
           trim(a, 'par_rose', 0.45, -5.45);
+        } else if (region === 'vents') {
+          trim(a, 'ven_brokenbell', 0.8, 0.12, side * PI / 2);
+          const b = bank(2, 1.4);
+          if (b) trim(b, 'ven_crag', 0.9, 0.05);
         } else {
           trim(a, 'kel_bull', 1.1, 0.09, side * PI / 2);
           const b = bank(1.8, 1.3);
@@ -114,6 +123,11 @@ const Waymarks = {
         // A moored coracle with a lamp let down from the hull.
         d.trim('kel_coracles', x, y + 7.1, z, yaw + PI / 2, 1, air);
         d.trim('kel_lamp', x, y + 4.1, z, yaw, 1.04, air);
+        return;
+      }
+      if (region === 'vents') {
+        // The road goes under a peal of three, hung out of a sword's reach.
+        d.trim('ven_bells', x, y + 5.2, z, yaw + PI / 2, 1.3, air);
         return;
       }
       const w = n.way.w + (region === 'parish' ? 1.12 : 1.42), u = cos(yaw), v = -sin(yaw);
