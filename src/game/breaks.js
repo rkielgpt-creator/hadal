@@ -104,7 +104,6 @@ class Thing {
       this.settle();
     }
     this.heat();
-    R.shadowsChanged(0.05);
     return true;
   }
   // it is gone, or as good as gone
@@ -254,7 +253,6 @@ class Thing {
     this.gone = this.cold = false;
     this.done.clear();
     Batches.hide(this.stat, this.i, false);
-    R.shadowsChanged(0.05);
     for (const s of this.solids) this.stand(s, true);
     this.bare();
     for (const f of this.flames) if (f.out) {
@@ -393,7 +391,7 @@ Object.assign(Break, {
         best = { pos: at, r, top: max(a[1], b[1]) + min(r, 0.15) - p.pos[1] };
       }
     }
-    if (best) best.low = sat((0.95 - best.top) / 0.5); // how far he has to stoop to it
+    if (best) best.low = clamp((0.95 - best.top) / 0.5, 0, 1.4); // how far he has to stoop to it
     return best;
   },
   // everything within r of p, thrown outward

@@ -277,8 +277,9 @@ class Player {
     if (f && c.root && c.hit) {
       const w = c.win[0],
         run = c.rootAt((w[0] + w[1]) * 0.5),
-        gap = dist2(this.pos, f.pos) - f.r - (c.reach || 0.9);
-      if (run > 0.15) this.warp = clamp(gap / run, 0.12, c.stretch || 1.65);
+        low = this.aimB && c.heavy ? min(1, this.aimB.low) : 0, // to bring the blade down on what lies before his feet he steps back
+        gap = dist2(this.pos, f.pos) - f.r - (c.reach || 0.9) - 0.45 * low;
+      if (run > 0.15) this.warp = clamp(gap / run, 0.12 - 0.8 * low, c.stretch || 1.65);
     }
   }
   openFoe() {
@@ -774,7 +775,7 @@ class Player {
     } else if (d > 0 && c.hit) {
       const f = this.aimF ? (this.aimF.dead ? null : this.aimF) : this.aimB;
       if (t < c.win[c.win.length - 1][1]) d *= this.warp;
-      if (f) {
+      if (f && d > 0) {
         const gap = dist2(this.pos, f.pos) - f.r - this.r,
           w = c.near || 0.3;
         if (gap < w + 0.45) d *= sat((gap - w) / 0.45);

@@ -636,7 +636,8 @@ class Wreck {
     for (let i = 0; i < this.n; i++) if (this.lot[i] === -1 && (of === undefined || this.is.of[i] === of || (of.includes && of.includes(this.is.of[i])))) Y.push(Math.max(...this.corners(i).map(p => p[1])) - this.pos[1]);
     return Y.length > but ? Y.sort((a, b) => b - a)[but] : 0;
   }
-  // what stands of it and can be broken, as lines with a thickness, for a blade to meet: [from, to, r, of, which part]
+  // what stands of it and can be broken, as lines with a thickness, for a blade to meet: [from, to, r, of, which part]. Not what only lies on the ground,
+  // as its floor does
   lines() {
     const L = [];
     for (let i = 0; i < this.n; i++) {
@@ -645,6 +646,7 @@ class Wreck {
         c = this.X(i),
         far = p => P.reduce((a, q) => (vdist(q, p) > vdist(a, p) ? q : a), P[0]),
         a = far(c);
+      if (Math.max(...P.map(p => p[1])) < World.height(c[0], c[2]) + 0.12) continue;
       const b = far(a),
         t = vnorm(vsub(b, a));
       // half as thick as its corners lie off that line
