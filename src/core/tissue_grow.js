@@ -209,6 +209,43 @@ function tisBeads(sh, at, P, fine) {
     for (const [a, b, c] of F) sh.tri(v0 + a, v0 + b, v0 + c);
   }
 }
+// the end of a broken bone: a thick-walled pipe, snapped off at a slant in long teeth, with marrow standing in it. r: how thick, th: its wall, P Q: what it
+// is painted with outside and within
+function tisBone(sh, o, rnd) {
+  const { base, dir, len, r, th, K, P, Q } = o,
+    d = vnorm(dir),
+    e1 = vnorm(vcross(d, abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])),
+    e2 = vcross(d, e1),
+    a0 = rnd() * TAU,
+    nt = 2 + ((rnd() * 2) | 0),
+    slant = r * (0.9 + 0.9 * rnd()),
+    // how far up it stands at each side: one long point, a few teeth, each steep on one side
+    top = a => len - slant * (0.5 - 0.5 * cos(a - a0)) - r * 0.55 * (((a - a0) / TAU + 9) * nt % 1) - r * 0.16 * sin(a * 7 + a0),
+    // ring by ring: up its outside, over the break, down its inside to the marrow
+    Z = [[1.12, 0, 1, 0], [1, 0.4, 1, 0], [0.97, 0.75, 1, 0], [1, 1, 1, 0], [1, 1, -1, 0], [1 - th / r, 1, -1, 0.0008], [1 - th / r, 1, -1, 0.0008], [0.9 - th / r, 1, -1, r * 0.9], [0.02, 1, -1, r * 0.8]],
+    v0 = sh.nv; // prettier-ignore
+  for (let i = 0; i < Z.length; i++)
+    for (let j = 0; j <= K; j++) {
+      const a = (j / K) * TAU,
+        t = top(a),
+        [rk, f, sd, dn] = Z[i],
+        g = i > 6 ? lerp(t, len - slant * 0.6, 0.7) - dn : t * f - dn,
+        cx = cos(a) * r * rk,
+        sy = sin(a) * r * rk * 0.86;
+      sh.put(base[0] + d[0] * g + e1[0] * cx + e2[0] * sy, base[1] + d[1] * g + e1[1] * cx + e2[1] * sy, base[2] + d[2] * g + e1[2] * cx + e2[2] * sy, a * r, g, i > 6 ? Q : P, i > 6 ? 0.5 : 1, a * r, g, sd, i < 3 ? t - g + 0.0004 : i < 7 ? 0.0001 : 0.02);
+      if (i && j && i !== 4 && i !== 6) {
+        const v = sh.nv - 1;
+        sh.quad(v - K - 2, v - K - 1, v, v - 1);
+      }
+    }
+  sh.normals();
+  const N = sh.ln;
+  for (let i = 0; i < Z.length; i++) {
+    const p = (v0 + i * (K + 1)) * 3,
+      q = p + K * 3;
+    for (let c = 0; c < 3; c++) N[p + c] = N[q + c] = (N[p + c] + N[q + c]) / 2;
+  }
+}
 // ───── the rules
 Object.assign(Tissue, {
   // a hinge along one lip, from u0 to u1 of the wound's length. The sheet lay towards the middle of the wound from there. drag: how far its free edge
@@ -297,6 +334,7 @@ Object.assign(Tissue, {
     if (g.full && wetIn && crowd < 2) this.growGuts(g);
     this.growDry(g);
     this.growHot(g);
+    this.growOut(g);
     if (!site.n) site.on = false;
   },
   // ── hide that hangs. A nick grows nothing, or at most one soft lip. A cut lifts one tongue of it, where it can fall open: gravity draws the lower lip away
@@ -415,12 +453,12 @@ Object.assign(Tissue, {
     }
     // the bundles of muscle a blade went through draw back, each as far as it likes. Their blunt ends stand up out of the wall, close together, and beside
     // them a few cords that were pulled out of the meat hang limp over the lower lip
-    const lean = (MATTER[g.m].T + (I.fat[3] || 0.008) * 1.15 + 0.002) / D; // where the meat begins, under hide and fat, as a share of the depth
+    const lean = (MATTER[g.m].T + (I.fat[3] || 0.008) * 1.45 + 0.004) / D; // where the meat begins, under hide and fat, as a share of the depth
     if (W > 0.013 && lean < 0.55 && kind !== 'stab' && (g.inn === 'meat' || g.inn === 'drowned' || g.inn === 'blubber')) {
-      const side = rnd() < 0.75 ? g.dn : -g.dn,
+      const side = rnd() < 0.75 || g.steep < 0.6 ? g.dn : -g.dn, // only from a wall that stands over it does a bundle hang across the hole
         uc = rr(-0.32, 0.32),
         k = sqrt(clamp(W / 0.028, 0.4, 1.4)),
-        cords = q ? (q > 1 ? 4 : 3) : 2,
+        cords = q ? 3 : 2,
         base = { is: 4, hole: true, flesh: true, damp: 7, drag: 0.9, paint: () => meat },
         at = (u, dep) => {
           const x = lerp(site.mid(u), site.floorX(u), dep) + side * site.half(u) * (1 - pow(dep, 0.85));
@@ -428,17 +466,18 @@ Object.assign(Tissue, {
         };
       // the bundles hang side by side in one slab, torn off each at its own length: from the upper wall they fall limp across the hole, from the lower they
       // lean out over the lip
-      const nb = 3 + ((rnd() * 3) | 0),
-        wd = clamp(nb * 0.0068 * k, 0.012, 0.045),
+      const nb = 2 + ((rnd() * 2) | 0),
+        wd = clamp(nb * 0.0095 * k, 0.014, 0.045),
         us = min(wd / (2 * L), 0.4),
         up = side !== g.dn,
-        o = { nu: q ? 7 : 5, nv: q ? 6 : 5, sub: q > 1 ? 3 : 2, coarse: !q, is: 4, hole: true, flesh: true, top: () => meat, under: meat, p1: 0.006, p2: 1.5, th0: 0.0075 * k, th1: 0.0036 * k, open: up ? rr(0, 0.35) : rr(1.1, 1.5), curl: up ? rr(-0.1, 0.05) : rr(0.1, 0.35), k0: up ? 0.12 : 0.24, k1: 0.05, damp: 4, drag: 0.8, ragS: 0.05, soft: 0.3, hx: [], hy: [], dx: [], dy: [], len: [], shut: [], skew: [], dep: [] },
-        cut = Array.from({ length: nb + 1 }, () => rr(0.05, 0.55));
+        o = { nu: q ? 7 : 5, nv: q ? 6 : 5, sub: q > 1 ? 3 : 2, coarse: !q, is: 4, hole: true, flesh: true, top: () => meat, under: meat, p1: 0.006, p2: 1.5, th0: 0.0075 * k, th1: 0.0036 * k, open: up ? rr(0, 0.35) : rr(1.1, 1.5), curl: up ? rr(-0.1, 0.05) : lerp(0.62, 0.25, g.steep) * rr(0.8, 1.25), k0: up ? 0.12 : 0.24, k1: 0.05, damp: 4, drag: 0.8, ragS: 0.05, soft: 0.3, hx: [], hy: [], dx: [], dy: [], len: [], shut: [], skew: [], dep: [] },
+        cut = Array.from({ length: nb }, () => rr(0.1, 0.5));
       cut[(rnd() * nb) | 0] = 0;
+      // each end is blunt and round, and runs over into its neighbour's
       o.bite = g => {
-        const x = g * nb - 1e-4,
-          b = max(0, x | 0);
-        return min(0.8, cut[b] + 0.24 * pow(abs((x - b) * 2 - 1), 2));
+        const x = clamp(g * nb - 0.5, 0, nb - 1.001),
+          b = x | 0;
+        return min(0.8, lerp(cut[b], cut[b + 1], smooth(0.2, 0.8, x - b)) + 0.16 * pow(0.5 + 0.5 * cos(g * nb * TAU), 3) + 0.22 * pow(abs(g * 2 - 1), 7));
       };
       for (let i = 0; i < o.nu; i++) {
         const x = i / (o.nu - 1),
@@ -450,20 +489,22 @@ Object.assign(Tissue, {
         o.dy.push(0);
         o.len.push((up ? 0.6 * site.half(u) + 0.012 : site.deep(u) * lean) + rr(0.013, 0.02) * k);
         o.shut.push(p[3]);
-        o.skew.push(side * (x - 0.5) * wd * -0.12);
+        o.skew.push(side * (x - 0.5) * wd * -0.32);
         o.dep.push(p[2]);
       }
       g.sheet(o);
       for (let i = 0; i < cords; i++) {
+        // no two alike: one thick and short, one that was drawn out long
         const v = clamp(uc + rr(-0.32, 0.32), -0.78, 0.78),
           dep = min(0.6, lean * rr(0.9, 1.5)),
-          r = rr(0.0007, 0.0016) * k,
-          len = site.deep(v) * dep + rr(0.014, 0.042) * k,
-          w = rr(0.1, 0.35),
-          oy = rr(-0.3, 0.3),
-          ph = rnd() * 9;
-        g.chain({ ...base, n: q ? 9 : 7, K: q ? 5 : 4, sub: 2, p1: 0.004, lump: 0.5, a: at(v, dep), len, r: f => r * (1.5 - 0.8 * f + 0.22 * sin(f * 13 + ph)), wide: f => w * (1 - 0.6 * f), rest: (k, f) => [side * len * (f * f * 0.9 - 0.25 * f), len * f * oy, len * f * (1 - 0.6 * f)], stiff: f => 0.3 * pow(1 - f, 3), grav: 1, damp: 5, tip: 0.45, thin: 0.45, feed: rr(0.15, 0.35) });
-      }
+          r = rr(0.0008, 0.0019) * k,
+          len = site.deep(v) * dep + (0.006 + 0.036 * pow(rnd(), 1.6)) * k,
+          w = rr(0.1, 0.45),
+          oy = rr(-0.55, 0.55),
+          ph = rnd() * 9,
+          ph2 = rnd() * 9;
+        g.chain({ ...base, n: q ? 9 : 7, K: q ? 5 : 4, sub: 2, p1: 0.004, lump: 0.6, a: at(v, dep), len, r: f => r * (1.35 - 0.55 * f + 0.18 * sin(f * 13 + ph) + 0.12 * sin(f * 29 + ph2)), wide: f => w * (1 - 0.6 * f), rest: (k, f) => [side * len * (f * f * 0.9 - 0.25 * f), len * f * (oy + 0.22 * sin(f * 5 + ph2)), len * f * (1 - 0.6 * f)], stiff: f => 0.3 * pow(1 - f, 3), grav: 1, damp: 5, tip: 0.6, thin: 0.45, feed: rr(0.15, 0.35) });
+      } // prettier-ignore
     }
   },
   // cord 0: the end of an artery, 1: of a sinew. Both come out of the wall just under the fat. The tube stands up out of the hole and leans across it; the
@@ -768,6 +809,48 @@ Object.assign(Tissue, {
         len = rr(0.05, 0.12) * (i ? 0.6 : 1),
         r0 = rr(0.0016, 0.0026);
       g.chain({ n: 9, K: q ? 6 : 4, sub: 2, is: 5, a: [site.mid(u), u * L, 0.002, 0], len, r: f => r0 * (1 - 0.7 * f + (f > 0.8 ? 2.2 * (f - 0.8) : 0)), paint: () => hotP, tip: 1, grav: 1, damp: 6, drag: 0.8, st: 0.6, thin: 0.5, cool: rr(1.1, 1.7), life: rr(1.5, 2.2), feed: 0.35, rest: (k, f) => [0, 0, f * 0.004], stiff: () => 0 });
+    }
+  },
+  // ── what a heavy blow knocks loose: a lump of hide with what was under it, flung away; the end of a bone it broke; and out of something that is not flesh
+  // what it was stuffed with, or what had made its home in the dark of it
+  growOut(g) {
+    const { w, site, rr, rnd, In, I, inn, m, L, W, D, kind, q, long, heavy, full, h } = g,
+      what = this.what;
+    if (!full || kind === 'stab') return;
+    if ((g.fleshy && heavy && long >= 0.04) || what === 'lump')
+      for (let i = kind === 'crush' && q && rnd() < 0.6 ? 2 : 1; i > 0; i--) {
+        const c = this.chunks.find(c => !c.on),
+          P = G.player && G.player.pos,
+          away = P ? vnorm([site.X[0] - P[0], 0, site.X[2] - P[2]]) : [0, 0, 0],
+          a = clamp(W * rr(0.7, 1.4), 0.012, 0.036) * (i > 1 ? 0.7 : 1),
+          sd = rr(-2.2, 2.2);
+        if (!c) break;
+        c.make(site, { a, b: a * rr(1.1, 1.8), c: a * rr(0.45, 0.75), skin: site.paintAt(0, 0), blood: In.bl, u: In.u, v: [site.N[0] * rr(1, 2.4) + site.T[0] * sd + away[0] * rr(0, 1.2), rr(1.6, 3.4) + site.N[1], site.N[2] * rr(1, 2.4) + site.T[2] * sd + away[2] * rr(0, 1.2)] }, rnd); // prettier-ignore
+      }
+    if ((g.wetIn && I.bone && heavy && w.bones && w.bones.length && D > 0.04 && W > 0.012 && !site.guts && rnd() < 0.35) || what === 'bone') {
+      const u = rr(-0.3, 0.3),
+        r = clamp(site.half(u) * 0.42, 0.005, 0.0095),
+        P = tisPaint(tisMix3(vmul(I.bone, 0.5), I.flesh, 0.15), { rough: 0.5, sss: 0.2 });
+      g.bit(site.mid(u) - g.dn * site.half(u) * 0.2, u * L, 0, { is: 12, hole: true, flesh: true, normals: true, p1: D * 0.65 + 0.028, p2: 420, rise: 0.012, grow: 0.12 }, sh =>
+        tisBone(sh, { base: [0, 0, -D * 0.65], dir: [g.dn * rr(0.1, 0.45), rr(-0.5, 0.5), 1], len: D * 0.65 + rr(0.006, 0.016), r, th: r * 0.34, K: q > 1 ? 18 : q ? 14 : 10, P, Q: tisPaint(vmul(I.flesh, 0.45), { rough: 0.3, coat: 1 }) }, rnd),
+      ); // prettier-ignore
+    }
+    if (!q || !(inn === 'hollow' || inn === 'rope') || !((heavy && D >= 0.04 && L >= 0.05 && this.trunk(w) && rnd() < 0.3 * this.rare) || what === 'eel' || what === 'wool')) return;
+    const loop = o => g.chain({ n: TIS_CN, K: TIS_CK, sub: q > 1 ? 3 : 2, a: [site.mid(-0.2), -0.2 * L, D * 0.6, 0], rest: (k, f) => [sin(f * 9) * 0.012, cos(f * 7) * 0.012, f * 0.05 - D * 0.3], grav: 1, damp: 2.6, drag: 0.7, hole: true, tip: 0.7, feed: 0.7, ...o });
+    site.guts = true;
+    if (what ? what === 'wool' : m === 'rope' || m === 'cloth') {
+      const wool = tisPaint([0.3, 0.255, 0.185], { rough: 1, fuzz: 2, tex: 'WOOL', s: 6 });
+      for (let i = 0; i < 2; i++) {
+        const u = rr(-0.4, 0.4),
+          r = rr(0.011, 0.017),
+          ph = rnd() * 9;
+        loop({ n: 7, sub: 4, grav: 0.6, damp: 4, lump: 0.6, a: [site.mid(u), u * L, D * 0.4, 0], len: rr(0.05, 0.1), r: f => r * (1 - 0.35 * f + 0.22 * sin(f * 11 + ph)), wide: () => 0.25, oval: 0.2, paint: () => wool });
+      }
+    } else {
+      // its tail hangs out: flat, and drawn out to a point
+      const eel = f => tisPaint([0.022 + 0.02 * f, 0.026 + 0.014 * f, 0.018 + 0.006 * f], { rough: 0.3, coat: 0.7, tex: 'FLESH', s: 9 });
+      loop({ len: rr(0.18, 0.28), r: f => 0.0115 * (1 - 0.86 * pow(f, 1.7)), wide: f => 0.75 * f * f, tip: 1, paint: eel });
+      Spill.burst(site.X.slice(), site.N.slice(), { blood: 'water', amount: 0.8, speed: 1.2, wide: 0.5 });
     }
   },
 });

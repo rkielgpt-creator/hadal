@@ -459,8 +459,9 @@ class TisTies {
     this.d = new Float32Array(n); // how far under the skin the tie itself lies
     this.x = new Float32Array(n * 3); // where it is now
   }
-  // tie k to the place TisSkin.cast found, d under the skin, drawn in by g (a vector) while the wound is shut
-  set(k, an, d = 0, gx = 0, gy = 0, gz = 0) {
+  // tie k to the place TisSkin.cast found, d under the skin, drawn in by g (a vector) while the wound is shut. nn: which way is out, for what is tied deep
+  // in the hole: that goes straight down into the wound, and not down from the skin at its lip, which on a thin limb already faces another way
+  set(k, an, d = 0, gx = 0, gy = 0, gz = 0, nn = null) {
     const H = TisSkin.hit,
       ix = an.d.ix,
       u8 = an.u8,
@@ -471,7 +472,7 @@ class TisTies {
       const a = ix[H.t + c],
         o = a * st + 20;
       this.b[k * 3 + c] = H.p[c];
-      this.n[k * 3 + c] = H.n[c];
+      this.n[k * 3 + c] = nn ? nn[c] : H.n[c];
       this.v[k * 3 + c] = a;
       this.f[k * 3 + c] = f[c];
       let sum = 0;
@@ -1080,7 +1081,7 @@ class TisSheet {
         if (j < 2) {
           if (!hit) return false;
           const g = o.shut ? o.shut[i] : 0;
-          A.set(n, an, o.dep ? o.dep[i] : o.th0 * 0.5 * hk(i / (nu - 1)) + 0.0003, (s[0] * o.dx[i] + t[0] * o.dy[i]) * g, (s[1] * o.dx[i] + t[1] * o.dy[i]) * g, (s[2] * o.dx[i] + t[2] * o.dy[i]) * g);
+          A.set(n, an, o.dep ? o.dep[i] : o.th0 * 0.5 * hk(i / (nu - 1)) + 0.0003, (s[0] * o.dx[i] + t[0] * o.dy[i]) * g, (s[1] * o.dx[i] + t[1] * o.dy[i]) * g, (s[2] * o.dx[i] + t[2] * o.dy[i]) * g, o.dep ? nn : null);
         }
         if (hit) lh = H.h;
         for (let c = 0; c < 3; c++) RB[n * 3 + c] = hit ? H.p[c] : site.c[c] + s[c] * x + t[c] * y + nn[c] * lh;
@@ -1595,7 +1596,7 @@ class TisFilm extends TisSheet {
           x = lerp(site.mid(u), site.floorX(u), dep) + sd * hw,
           d = site.deep(u) * dep;
         if (!site.drop(x, u * site.L, site.h0)) return false;
-        A.set(e * nu + i, an, d, -s[0] * sd * hw, -s[1] * sd * hw, -s[2] * sd * hw);
+        A.set(e * nu + i, an, d, -s[0] * sd * hw, -s[1] * sd * hw, -s[2] * sd * hw, site.nn);
         A.press(e * nu + i, site.h);
         A.at(e * nu + i, site.h, 0);
       }
@@ -1838,7 +1839,7 @@ class TisChain {
       const g = q[3] || 0,
         m = site.mid(q[1] / site.L),
         d = q[0] > m ? -1 : 1; // drawn in towards the middle line while the wound is shut
-      A.set(k, an, q[2] || 0, s[0] * d * g, s[1] * d * g, s[2] * d * g);
+      A.set(k, an, q[2] || 0, s[0] * d * g, s[1] * d * g, s[2] * d * g, q[2] > 0.004 ? site.nn : null);
       A.press(k, site.h);
       A.at(k, site.h, site.shut);
       return true;
@@ -2319,7 +2320,7 @@ const TIS_BV = 2600, // the most vertices something stiff has, and the most corn
   TIS_BI = 15000;
 TisBit.sh = new TisShape(TIS_BV, TIS_BI);
 // ───── a lump knocked clean out: skin on one face, a rind of fat, torn flesh behind. It flies, lands, and lies there
-const TIS_LS = 14,
+const TIS_LS = 22,
   TIS_LR = 9;
 class TisChunk {
   constructor(row) {
@@ -2336,11 +2337,14 @@ class TisChunk {
   // o: a, b, c half sizes (c through the skin), skin: its paint, blood, u: what is inside it, as Tissue.inside has it for the shader, v
   make(site, o, rnd) {
     const sh = TisBit.sh,
-      S = TIS_LS,
+      S = R.q > 1 ? TIS_LS : R.q ? 16 : 12,
       Rn = TIS_LR,
+      // hide draws itself together as soon as nothing holds it: the piece is bent, up at two sides and down at the others
+      c1 = 0.35 + 0.4 * rnd(),
+      c2 = 0.15 + 0.35 * rnd(),
       w = [0, 0, 0, 0, 0, 0].map(() => rnd() * TAU),
       // its outline wanders, and so does its underside
-      rim = a => 1 + 0.2 * sin(a + w[0]) + 0.13 * sin(2 * a + w[1]) + 0.07 * sin(3 * a + w[2]),
+      rim = a => 1 + 0.2 * sin(a + w[0]) + 0.15 * sin(2 * a + w[1]) + 0.12 * sin(3 * a + w[2]) + 0.05 * sin(5 * a + w[5]),
       low = a => 1 + 0.28 * sin(a + w[3]) + 0.2 * sin(2 * a + w[4]),
       // ring by ring from the middle of its skin over the edge to the middle of its raw side: how far out, how high, and how far from the edge of the skin
       Z = [[0.45, 0.34, 1], [0.82, 0.27, 1], [1, 0.12, 1], [1, 0.12, 0], [1.04, -0.04, -0.16], [1.04, -0.04, 0.1], [0.97, -0.38, 0.5], [0.6, -0.84, 1.1], [0.02, -1, 1.6]];
@@ -2352,7 +2356,7 @@ class TisChunk {
           k = rim(a) * Z[i][0],
           x = cos(a) * k * o.a,
           y = sin(a) * k * o.b,
-          z = Z[i][1] * o.c * (i > 5 ? low(a) : 1),
+          z = o.c * (Z[i][1] * (i > 5 ? low(a) : 1) + c1 * pow(x / o.a, 2) - c2 * pow(y / o.b, 2)),
           w = Z[i][2];
         sh.put(x, y, z, x, y, o.skin, 1, x + z * 0.7, y + z * 0.7, i > 4 ? -1 : 1, i < 3 ? (1 - Z[i][0]) * o.a + 1e-4 : w * o.c - (i < 5 ? 1e-4 : 0));
       }

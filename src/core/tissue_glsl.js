@@ -102,7 +102,7 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
  if(vSt>=0){vec4 o=tisOut(vSt,vP,normalize(uEye-vP));
   if(o.x!=0.){if(o.y<0.)discard;ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y));
    // and where it grows out of the wall it sinks into the wall: no edge is seen there
-   wl=tisWall(vSt,vP)+(texture(uCau,vT.xy*23.+vTk.y*9.).b-.5)*.004;tRt=smoothstep(-.001,.005,wl);if(tRt<.03)discard;ai*=mix(.35,1.,smoothstep(-.001,.008,wl));}}
+   wl=tisWall(vSt,vP)+(texture(uCau,vT.xy*23.+vTk.y*9.).b-.5)*.004;tRt=smoothstep(-.001,kd==4?.009:.005,wl);if(tRt<.03)discard;ai*=mix(.35,1.,smoothstep(-.001,.008,wl));}}
  tEv=mix(.05,.38,ai*ai);
  if(kd==0)return;
  const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=vTk.y;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
@@ -185,9 +185,9 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   c=mix(c*vec3(.70,.60,.52),c*vec3(1.22,1.25,1.3),tA.r)*(.50+.62*tA.r)*mix(.40,1.,tA.g);c=mix(c,c*vec3(.55,.45,.40),smoothstep(.016,.0,b)*.6);c=mix(c,mix(c*.3,bl,.7),so*.85);
   tC=vec4(sqrt(c),mix(.82,.3,so));tF=vec4(.6*so,0.,.08,0.);tK=vec4((.5+.5*tA.g)*ai,0.,0.,.12);tRaw=1.;return;}
  if(kd==12){ // something hard and brittle that lifted in a flake: its outer face as it was, a broken edge that shows its leaves (p2: how many in a metre), a new inner face
-  if(sd>0.){float k=smoothstep(.0035,.0,e)*.7;tC.rgb=sqrt(mix(c,vL.y*c*1.5,k));tK.r*=ai;return;}
+  if(sd>0.&&vTk.z<=0.){float k=smoothstep(.0035,.0,e)*.7;tC.rgb=sqrt(mix(c,vL.y*c*1.5,k));tK.r*=ai;return;}
   float ed=smoothstep(.0028,.0009,e),lv=.5+.5*sin((e+.0007*n1)*vTk.w*TAU);c*=mix(1.05,.62+.60*lv,ed)*(.78+.34*n2)*(.85+.3*n1);tDn=vec3((nf.a-.5)*.7,(nf.b-.5)*.7+.5*ed*(lv-.5),0.);
-  c=mix(c,mix(c*.4,bl*.8,.6),so*.8);tC=vec4(sqrt(c),mix(r+.1,.2,so));tF=vec4(max(tF.x,.6*so),0.,tF.z,0.);tK=vec4(ai,0.,0.,tK.a);tRaw=1.;return;}
+  c=mix(c,mix(c*.4,bl*.8,.6),so*.8);tC=vec4(sqrt(c),mix(r+.1,.2,so));tF=vec4(max(tF.x,.6*so),0.,tF.z,0.);tK=vec4(ai,0.,0.,tK.a);tRaw=1.;if(vTk.z>0.){tLC=tnt(lc,.55);tAU=tnt(uAmbU,.55);tAD=tnt(uAmbD,.55);tNt=.55;}return;}
  if(kd==13){ // a lip of torn plate (p2: 0 iron, 1 bronze): what it wore outside is scraped off along the edge, the edge itself is bright, and inside it is dull
   float ln_=textureGrad(uCau,vec2(a*9.,b*130.)+z,vec2(gx.x*9.,gx.y*130.),vec2(gy.x*9.,gy.y*130.)).a,ls=textureGrad(uCau,vec2(a*170.,b*11.)+z,vec2(gx.x*170.,gx.y*11.),vec2(gy.x*170.,gy.y*11.)).b,ed=smoothstep(.0024,.0010,e),br=smoothstep(.013,.002,e+.008*(n1-.5))*(sd>0.?1.:.6);
   vec3 me=mix(vec3(.56,.58,.60),vec3(.90,.60,.29),vTk.w);if(sd>0.){c=mix(c,me*(.85+.35*ls),br);r=mix(r,.26+.2*ls,br);tK.g=mix(tK.g,1.,br);}else{c=mix(me*(.30+.35*n1),me*(.9+.3*ls),br);r=mix(.62,.28,br);tK.g=1.;}
