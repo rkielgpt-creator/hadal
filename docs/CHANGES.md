@@ -1,5 +1,16 @@
 # Hadal
 
+## 0.8 (27 December 2026)
+
+- Every blow leaves its own wound, in flesh, shell, stone or wax, and blood runs, spreads and thins in the water. Limbs come off, and a staggered foe can be finished in new ways.
+- Isaude and most of the creatures have new bodies and new ways to move, strike, fall and die. Look for the Haul Hound, the Gleaner, the Mantle Fencer, the Lantern Widow and the Slag Penitent.
+- A new region burns beyond the Sounding Stair: the Foundry of Black Smokers, kept by Tamsin the bellfounder.
+- Fish, rays, undergrowth and far landmarks fill every region. Jars, casks and baskets break, and you can throw them on your chain. Some foes throw them at you.
+- Choose Ring the bell at a beacon beyond the Shoal to fight waves for gifts and nacre. Fight rooms offer dares.
+- The dialogue is written again to make sense the first time, with a handbook in the book you open at a beacon. Every weapon, step and conversation has sounds of its own, and nothing keeps sounding after a fight.
+- The camera frames every fight: you and your foe stay clear of your thumbs and the life bars, and scenery in the way opens.
+- The game does less work for each frame on a phone, and Balanced draws fewer pixels for nearly the same picture. This update is a large download, so use Wi-Fi.
+
 ## 0.7 (26 December 2026)
 
 - Isaude gives directions that follow your route. Wick, Corrow and the keepers have new dialogue, and the log and inscriptions are easier to follow.
