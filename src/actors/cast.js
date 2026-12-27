@@ -153,6 +153,7 @@ class Cast {
     this.whirl = 0;
     this.ang = 0; // how far round since it was in front of him
     this.len = 1.2;
+    Snd.play('whirlTurn', { p: p.pos, r: 0.92, v: 0.8 });
     this.struck = new Set();
     this.la = this.lb = null;
     this.wave = 0.2;
@@ -179,7 +180,7 @@ class Cast {
         return this.release(hand);
       }
       p.st = max(-18, p.st - RING.stam * p.mods.stam);
-      Snd.play('castWhirl', { p: p.pos, r: 1 + 0.09 * this.turns });
+      Snd.play('whirlTurn', { p: p.pos, r: 0.92 + 0.08 * this.turns, v: 0.8 + 0.07 * this.turns });
     }
     const a = p.yaw - this.ang,
       flat = [sin(a), 0, cos(a)],
@@ -264,7 +265,7 @@ class Cast {
     this.o = vmad(from, d, 0.9);
     this.wave = 1;
     p.moveYaw = p.yaw;
-    Snd.play('castThrow', { p: p.pos });
+    Snd.play(this.turns ? 'whirlLoose' : 'castThrow', { p: p.pos });
     Snd.play('chainRun', { p: p.pos, v: 0.7 });
     G.shake(0.12);
   }
