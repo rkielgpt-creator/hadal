@@ -97,11 +97,11 @@ const Skyline = {
       .set('uAmbD', R.ambD)
       .set('uHaze', this.haze)
       .set('uK', R.skyK);
-    // the slices of it that are in view, and a little more, because a shape belongs to the slice that its middle is in. What lies side by side goes in one draw; the last is the lamp
+    // the slices of it that are in view, and 9 degrees more, because a triangle belongs to the slice that its middle is in. What lies side by side goes in one draw; the last is the lamp
     const S = m.sec[lod],
       N = S.length - 2,
       V = R.cam.V,
-      to = atan2(-V[2], -V[10]) - this.yaw,
+      to = atan2(-V[2], -V[10]) - this.yaw + PI, // the first slice begins right behind the landmark, so that a view of that is a single draw
       far = this.wide() + 0.16 + min(1, (hypot(this.home[0] - eye[0], this.home[1] - eye[2]) * k) / 105) + PI / N;
     for (let i = 0, a = -1; i <= N; i++) {
       const t = (((i + 0.5) / N) * TAU - to) % TAU,

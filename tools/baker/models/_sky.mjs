@@ -114,12 +114,13 @@ export class Ring {
     return m;
   }
   // as the pack keeps it. The triangles lie in slices of the horizon, so that the engine can draw what is in view and no more (src/core/skyline.js), and in every slice from the far
-  // ones to the near ones: that far off, the depth buffer cannot tell apart what lies less than two metres apart. head.sec: where the slices begin; the last one is the lamp
+  // ones to the near ones: that far off, the depth buffer cannot tell apart what lies less than two metres apart. head.sec: where the slices begin,
+  // the first of them right behind whoever looks at the landmark; the last one is the lamp
   pack(name) {
     const { head, bin } = encodeMesh(this.mesh()), q = decodeRaw(bin, head), P = (1 << head.pb) - 1, at = (i, k) => head.lo[k] + (q.p[k][i] / P) * head.ext, sec = [], to = new Map();
     const cut = ix => {
       const T = [], from = new Array(SLICES + 2).fill(0);
-      for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]], x = t.reduce((s, v) => s + at(v, 0), 0), z = t.reduce((s, v) => s + at(v, 2), 0); T.push({ t, k: q.b[5][t[0]] === 128 ? SLICES : (((Math.atan2(x, z) / TAU + 1) % 1) * SLICES) | 0, d: max(...t.map(v => Math.hypot(at(v, 0), at(v, 2)))), i }); }
+      for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]], x = t.reduce((s, v) => s + at(v, 0), 0), z = t.reduce((s, v) => s + at(v, 2), 0); const a = (Math.atan2(x, z) / TAU + 1.5) % 1, k = q.b[5][t[0]] === 128 ? SLICES : (a * SLICES) | 0; if (k < SLICES) for (const v of t) { const d = abs(((Math.atan2(at(v, 0), at(v, 2)) / TAU - (k + 0.5) / SLICES + 2) % 1) - 0.5) * 360 - 180 / SLICES; if (d > 9) throw new Error(`${name}: a triangle at ${Math.round(540 - a * 360) % 360} degrees hangs ${d.toFixed(1)} degrees out of its slice, and would be missing at the edge of the picture. Make it of narrower pieces`); } T.push({ t, k, d: max(...t.map(v => Math.hypot(at(v, 0), at(v, 2)))), i }); }
       T.sort((a, b) => a.k - b.k || (a.k === SLICES ? a.i - b.i : b.d - a.d));
       for (const { k } of T) from[k + 1]++;
       for (let i = 0; i <= SLICES; i++) from[i + 1] += from[i];

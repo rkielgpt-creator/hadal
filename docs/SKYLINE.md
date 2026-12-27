@@ -15,7 +15,7 @@ The ring is a mesh made round [0, 0, 0], in metres, between 105 and 240 metres o
 
 `FS_COMP` lays the light in the water over the picture. All of that light in front of the ring would drown it, so it gets only a part (`veil`).
 
-The triangles lie in 24 slices of the horizon, and only the slices in view are drawn: one draw, or two where the view goes over the end of the list. That is 4,500 to 6,000 triangles. The mirror on the water leaves out whatever is thinner than 75 centimetres and does not shine.
+The triangles lie in 24 slices of the horizon, and only the slices in view are drawn: one draw, or two where the view goes over the end of the list. That is 4,500 to 7,600 triangles. `tests/skyline.mjs` holds what is drawn against what is in view, triangle by triangle. The mirror on the water leaves out whatever is thinner than 75 centimetres and does not shine.
 
 ## In a region
 

@@ -42,7 +42,7 @@ M.sky_shoal = () => {
   R.at(0, 142, 4);
   const top = 7;
   for (let i = 0; i < 9; i++) { const w = lerp(17, 8.4, i / 8), y = ((i + 1) * top) / 9; R.board([[-w, 0], [w, 0], [w, y], [-w, y]], (p, n, k) => ({ c: STONE.map(c => c * (0.55 + 0.45 * (p[1] / y) ** 2) * (0.9 + 0.2 * hash(i, 1, 2))), ao: 0.4 + 0.6 * (p[1] / top) }), { z: -26 + i * 2 }); }
-  R.board([[-34, -4], [34, -4], [34, top - 0.6], [35, top - 0.6], [35, top], [-35, top], [-35, top - 0.6], [-34, top - 0.6]], stone(3), { z: -6, d: 3 });
+  for (let i = -2; i < 3; i++) { const x = i * 14; R.board([[x - 7, -4], [x + 7, -4], [x + 7, top - 0.6], [x - 7, top - 0.6]], stone(3), { z: -6 }), R.board([[x - 7, top - 0.6], [x + 7, top - 0.6], [x + 7, top], [x - 7, top]], stone(4), { z: -7 }); }
   for (let i = -4; i <= 4; i++) if (abs(i) > 1) R.board([[i * 7.4 - 2.2, -4], [i * 7.4 + 2.2, -4], [i * 7.4 + 2.2, 4], [i * 7.4 + 1.3, 5.9], [i * 7.4, 6.8], [i * 7.4 - 1.3, 5.9], [i * 7.4 - 2.2, 4]], () => ({ c: STONE.map(c => c * 0.3), ao: 0.4 }), { z: -6.3 });
   for (const m of [-1, 1]) for (let i = 0; i < 5; i++) { const x = m * lerp(18.4, 9.6, i / 4), y = (i * top) / 4.5, z = -26 + i * 4; R.box([x, y - 3, z], [0.8, 5.4, 0.8], stone(i)); R.pane(x, y + 2.6, 0.9, 1.9, TEAL, { z: z - 0.9, tip: 0.8, code: 0.03 + 0.03 * i }); }
   // the arches, the tall one in the middle, and the ones that stand behind
