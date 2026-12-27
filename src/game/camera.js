@@ -63,7 +63,10 @@ Object.assign(G, {
       }
       if (p.sp > 5) fov += 0.06;
     }
-    if (p.state === 'castO' || (p.cast.phase === 'come' && I.castHeld)) dist += port ? 0.8 : 1.3; // room for what is going round
+    // a body going round on the chain passes between him and the eye: farther back, and higher
+    const swing = p.state === 'castO' || (p.cast.phase === 'come' && I.castHeld);
+    c.over = damp(c.over || 0, swing ? 1 : 0, swing ? 6 : 2.5, raw);
+    if (swing) dist += port ? 0.8 : 1.3;
     const kf = 1 - exp(-(p.state === 'roll' ? 6 : 10) * raw);
     c.f = vlerp(c.f, tgt, kf);
     c.dist = damp(c.dist, dist, 3, raw);
@@ -109,6 +112,10 @@ Object.assign(G, {
       dof = 0,
       dofd = 5;
     if (port) look[1] -= 0.46; // keep the hero above the thumbs
+    if (c.over > 0.01) {
+      pos[1] += 0.75 * c.over;
+      look[1] -= 0.35 * c.over;
+    }
     // riposte: swing round to the side for the kill
     if (this.rc) {
       const r = this.rc;

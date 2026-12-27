@@ -10,12 +10,12 @@ const FLAIL = {
   out: 2, // metres from the hero to its chest
   high: 0.98,
   stam: 15, // a round
-  dmg: 15, // to whom it goes through
+  dmg: 18, // to whom it goes through
   poise: 46,
   self: 6, // to itself, each time
   throw: 13.5, // metres a second
-  hit: 24, // thrown, to the one it lands on
-  wall: 22, // to itself, against something that does not give
+  hit: 30, // thrown, to the one it lands on
+  wall: 26, // to itself, against something that does not give
   fall: 8, // and only the ground
   brace: 9, // seconds before the same one can be swung again: it has learnt to dig its heels in
   stray: 1, // metres past the edge of the path it may come down
@@ -41,8 +41,8 @@ const Flail = {
       if (!f.fall.on) f.drop0(null, 0, { tone: 0.28, fade: 3 });
     } else f.set('slung', 9);
   },
-  // hold its chest at p, moving at v
-  hold(f, p, v, out) {
+  // hold its chest at p, moving at v; out is away from the hand
+  hold(f, p, v = [0, 0, 0], out = [0, 0, 1]) {
     const F = f.fall;
     f.st = 0; // nobody gets up from this
     f.push[0] = f.push[1] = f.v[0] = f.v[1] = 0;

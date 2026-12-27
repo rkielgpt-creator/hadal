@@ -417,6 +417,8 @@ class Cast {
         y = yawOf(p.pos, f.pos),
         near = f.r + p.r + 0.72;
       this.phase = 'come';
+      // one that has fallen has no feet to stumble on: it is dragged by what is in it
+      this.drag = f.fall && f.fall.on ? f.core() : null;
       this.a = f.pos.slice();
       this.b = [p.pos[0] + sin(y) * near, 0, p.pos[2] + cos(y) * near];
       const d = dist2(this.a, this.b);
@@ -452,6 +454,15 @@ class Cast {
       this.free();
       return;
     }
+    if (this.drag) {
+      const at = this.drag;
+      Flail.hold(f, [lerp(at[0], this.b[0], e), max(lerp(at[1], World.height(cx, cz) + 0.55, u) + 0.2 * sin(PI * u), World.height(cx, cz) + 0.2), lerp(at[2], this.b[2], e)]);
+      if (random() < dt * 40) FX.splashOrDust([f.pos[0], 0, f.pos[2]], 0.3);
+      this.hang();
+      p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
+      if (u >= 1) this.reel();
+      return;
+    }
     const was = [f.pos[0], f.pos[2]];
     f.pos[0] = cx;
     f.pos[2] = cz;
@@ -462,14 +473,18 @@ class Cast {
     if (random() < dt * 40) FX.splashOrDust([cx, 0, cz], 0.25);
     this.hang();
     p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
-    if (u >= 1) {
-      if (this.again && p.st > 0 && Flail.can(f)) this.sling();
-      else {
-        if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
-          UI.note({ title: 'There is another use for him', text: 'Hold the cast while you haul a light foe in, and you swing it. Let go to throw it.', secs: 7 });
-        this.rip();
-      }
-    }
+    if (u >= 1) this.reel();
+  }
+  // it has come within reach: swing it, or tear the anchor out of it
+  reel() {
+    const p = this.p,
+      f = this.f;
+    // something on the way has held it back, and the anchor comes alone
+    if (dist2(f.core(), p.pos) > f.r + p.r + 1.8) return this.free();
+    if (this.again && p.st > 0 && Flail.can(f)) return this.sling();
+    if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
+      UI.note({ title: 'There is another use for him', text: 'Hold the cast while you haul a light foe in, and you swing it. Let go to throw it.', secs: 7 });
+    this.rip();
   }
   // ───── the foe goes round
   sling() {
@@ -687,6 +702,7 @@ class Cast {
     FX.splashOrDust(p.pos, 0.5);
   }
   free() {
+    if (this.f && this.f.fall) this.f.fall.pin = null;
     this.phase = 'back';
     this.t = 0;
     this.hold = 0.04;
@@ -727,6 +743,7 @@ class Cast {
   end(back) {
     const b = this.p.body,
       f = this.f;
+    if (f && f.fall && this.phase !== 'swing') f.fall.pin = null;
     // struck, or rolled away, with someone still on the chain: it goes where it was going
     if (this.phase === 'swing' && f && !f.gone) {
       this.watch(f);

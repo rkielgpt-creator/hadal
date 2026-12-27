@@ -300,7 +300,8 @@ class Fall {
     const { p, q, n, h } = this,
       u = [0, 0, 0];
     for (let i = 0; i < n * 3; i++) u[i % 3] += (p[i] - q[i]) / (n * h);
-    return u;
+    const s = min(1, 22 / (vlen(u) + 1e-6)); // nothing here goes faster than that, whatever it was pulled out of
+    return vmul(u, s);
   }
   // from now on the whole of it moves at v. own: how much of what each limb was doing beside that is left to it
   hurl(v, own = 0.15) {
@@ -339,15 +340,16 @@ class Fall {
         for (const k of this.legs) this.ms[k] = tone * this.knees;
         fallSticks(p, this.ma, this.mb, this.ml, this.ml, this.ms, this.mw, this.mm);
         if (this.reach && this.man && this.touch < 5) {
-          // hands go out toward the ground it is falling to
+          // hands go out toward the ground it is falling to, and the rest of it gives way by as much: nobody can pull himself along through the air
           const c = at[3] * 3,
-            vx = (p[c] - q[c]) * 0.25,
-            vz = (p[c + 2] - q[c + 2]) * 0.25;
-          for (const b of [9, 13]) {
-            const k = at[b] * 3;
-            p[k] += vx * this.reach;
-            p[k + 1] -= 9 * h * h * this.reach;
-            p[k + 2] += vz * this.reach;
+            vx = (p[c] - q[c]) * 0.25 * this.reach,
+            vy = -9 * h * h * this.reach,
+            vz = (p[c + 2] - q[c + 2]) * 0.25 * this.reach;
+          for (let i = 0; i < n; i++) {
+            const w = i === at[9] || i === at[13] ? 1 : -2 / (n - 2);
+            p[i * 3] += vx * w;
+            p[i * 3 + 1] += vy * w;
+            p[i * 3 + 2] += vz * w;
           }
         }
         this.tone *= exp(-this.fade * h);
