@@ -1133,7 +1133,7 @@ class TisSheet {
   // skew, shut: how far the lip is drawn in while the wound is shut, back: how far behind the lip it is rooted, th0 th1: how thick at lip and edge,
   // open: how far it stands off at the lip, curl: at each row after, k0 k1: how stiff, is: what the fragment shader takes it for (1 hide, 3 cloth, 0 plain),
   // top(i, j): paint of the outside or null for the body's own, under(f): of the raw side (hide takes the body's inside), wet: [paint, amount],
-  // sub: how finely it is divided, rag ragS: how ragged its edge and its sides, or bite(g): how much of its length is missing at g across, dep: how deep
+  // sub: how finely it is divided, rag ragS: how ragged its edge and its sides, or bite(g): how much of its length is missing at g across, body(g): how thick it is there, dep: how deep
   // under the skin each knot of its root lies, folds: how much wider it is than its root, so that it must fall in folds, fold fw: and how deep and how close together those are drawn (radians a knot), hole: it grows from inside the wound, p1 p2: numbers for the shader, grav damp drag kick pop soft
   make(site, o, rnd) {
     const nu = (this.nu = o.nu),
@@ -1188,7 +1188,7 @@ class TisSheet {
         }
         if (hit) lh = H.h;
         for (let c = 0; c < 3; c++) RB[n * 3 + c] = hit ? H.p[c] : site.c[c] + s[c] * x + t[c] * y + nn[c] * lh;
-        this.th[n] = lerp(o.th0, o.th1, Math.pow(f, 0.7)) * hk(i / (nu - 1));
+        this.th[n] = lerp(o.th0, o.th1, Math.pow(f, 0.7)) * (o.body || hk)(i / (nu - 1));
         // the outside: the body's own paint there, or what the caller says
         let T = o.top ? o.top(i, j) : null;
         const k = n * 16;

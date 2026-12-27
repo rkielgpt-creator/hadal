@@ -127,7 +127,7 @@ function tisLobe(sh, o, rnd) {
     v0 = sh.nv,
     sd = sign(sag || 1),
     // from deep inside up through the neck, out over the lips, and round to the top: how wide, and how high
-    K = [[0.94, -down], [0.92, -down * 0.35], [0.9, -0.001], [1.0, up * 0.08], [over, up * 0.32], [over * 0.97, up * 0.58], [over * 0.78, up * 0.84], [over * 0.42, up * 0.98], [0, up * 1.02]],
+    K = [[0.55, -down], [0.78, -down * 0.4], [0.9, -0.001], [1.0, up * 0.08], [over, up * 0.32], [over * 0.97, up * 0.58], [over * 0.78, up * 0.84], [over * 0.42, up * 0.98], [0, up * 1.02]],
     at = (v, c) => {
       const x = min(K.length - 1.001, v * (K.length - 1)),
         i = x | 0,
@@ -154,13 +154,24 @@ function tisLobe(sh, o, rnd) {
         y = q * b * k * n,
         h = z * (1 - 0.22 * max(0, lo) * k * out) + out * up * 0.07 * (sin(x * 130 + w[3]) + sin(y * 95 + w[4])) * k;
       // dark where it comes out from between the lips, and there blood stands round it
-      sh.put(x, y, h, 0, 0, o.P, 0.3 + 0.7 * smooth(-0.1, 0.6, z / up), x + h * 0.75, y + h * 0.75, 1, z / up);
+      sh.put(x, y, h, 0, 0, o.P, 0.3 + 0.7 * smooth(-0.1, 0.6, z / up), x + h * 0.75, y + h * 0.75, o.round ? 0 : 1, z / up);
       if (i && j) {
         const m = sh.nv - 1;
         sh.quad(m - na - 2, m - na - 1, m, m - 1);
       }
     }
   }
+  // what is painted on it must not be drawn out down its sides: places are told by the way there from its top
+  if (o.round)
+    for (let j = 0, P = sh.lp, t = 0; j <= na; j++, t = (j / na) * TAU)
+      for (let i = nr, l = 0; i >= 0; i--) {
+        const v = v0 + i * (na + 1) + j,
+          p = v * 3,
+          r = p + (na + 1) * 3;
+        if (i < nr) l += hypot(P[p] - P[r], P[p + 1] - P[r + 1], P[p + 2] - P[r + 2]);
+        sh.vt[v * 4] = cos(t) * l;
+        sh.vt[v * 4 + 1] = sin(t) * l;
+      }
   sh.normals();
   // where its two ends meet round it, and at its top, it is one surface
   const N = sh.ln;
@@ -175,7 +186,7 @@ function tisLobe(sh, o, rnd) {
     for (let c = 0; c < 3; c++) N[p + c] = N[r + c];
   }
 }
-// clear beads of roe, close packed: each a small ball that knows where on itself every place lies (the shader puts an eye in it). at: their middles, r: sizes
+// clear beads of roe: small balls (the shader puts an eye in each). at: their middles, and how big
 function tisBeads(sh, at, P, fine) {
   if (!tisBeads.v) {
     // an octahedron, each side cut in four (and in sixteen), blown up to a ball
@@ -484,6 +495,7 @@ Object.assign(Tissue, {
       heavy: pw >= 1.5,
       pw,
       lean: w.lean || 0,
+      laps: [], // where hide hangs over a lip: which lip, about where along the wound, how far to either side
       burnt: clamp(max(w.char || 0, (w.heat || 0) * 0.6), 0, 1),
       glow: inn === 'jelly' || inn === 'light' ? 0.3 : 0,
       reach: w.reach || {},
@@ -527,6 +539,7 @@ Object.assign(Tissue, {
           a = 0.62 * (1 + lop),
           b = 0.62 * (1 - lop),
           top = pow(a / (a + b), a) * pow(b / (a + b), b);
+        g.laps.push([side, uc, us]);
         return g.sheet(this.lip(site, { ...base, ...o }, uc - us, uc + us, side, x => (len * (0.12 + 0.88 * pow(0.05 + 0.9 * x, a) * pow(0.95 - 0.9 * x, b)) * (1 + 0.1 * sin(x * 5 + p1) + 0.05 * sin(x * 11 + p2))) / top, g.kind === 'cut' || g.kind === 'tear' ? clamp(0.012 * g.pw, 0, 0.03) * rr(-0.3, 1.2) : 0));
       };
     if (kind === 'crush') {
@@ -626,7 +639,7 @@ Object.assign(Tissue, {
     // the bundles of muscle a blade went through draw back, each as far as it likes. Their blunt ends stand up out of the wall, close together, and beside
     // them a few cords that were pulled out of the meat hang limp over the lower lip
     const lean = (MATTER[g.m].T + (I.fat[3] || 0.008) * 1.45 + 0.004) / D; // where the meat begins, under hide and fat, as a share of the depth
-    if (W > 0.013 && lean < 0.55 && kind !== 'stab' && (g.inn === 'meat' || g.inn === 'drowned' || g.inn === 'blubber')) {
+    if (W > 0.013 && lean < 0.55 && lean * D < 0.66 * W && kind !== 'stab' && (g.inn === 'meat' || g.inn === 'drowned' || g.inn === 'blubber')) {
       const side = rnd() < 0.75 || g.steep < 0.6 ? g.dn : -g.dn, // only from a wall that stands over it does a bundle hang across the hole
         uc = rr(-0.32, 0.32),
         k = sqrt(clamp(W / 0.028, 0.4, 1.4)),
@@ -683,9 +696,10 @@ Object.assign(Tissue, {
   // sinew lies out over the lip, or falls across the hole where it hangs from its upper wall: a flat ribbon, and a thread or two beside it torn from the same end
   vessel(g, cord) {
     const { site, rr, rnd, L, W, D, q, w, I } = g,
-      // where the blood of it leaps from, if it does already
+      // where the blood of it leaps from, if it does already; else anywhere but under a flap
       q0 = !cord && Spill.pours.find(p => p.w === w && p.pulse && p.u),
-      u = q0 ? clamp(q0.u[0], -0.7, 0.7) : rr(-0.45, 0.45),
+      lap = !q0 && g.laps.find(l => l[0] === g.dn),
+      u = q0 ? clamp(q0.u[0], -0.7, 0.7) : lap ? clamp(lap[1] + (lap[1] > 0 ? -1 : 1) * (lap[2] + rr(0.12, 0.3)), -0.7, 0.7) : rr(-0.45, 0.45),
       dep = clamp(((MATTER[g.m].T + (I.fat[3] || 0.008) * 1.15 + 0.001) / D) * rr(1, 1.2), 0.12, 0.6),
       side = rnd() < 0.8 ? g.dn : -g.dn,
       k = clamp(W / 0.024, 0.55, 1.25),
@@ -702,12 +716,14 @@ Object.assign(Tissue, {
     const fall = side !== g.dn && g.steep > 0.25,
       way = fall ? -side * 0.9 : side;
     for (let i = 0; i < (q ? 3 : 1); i++) {
-      const r = (i ? 0.00045 : 0.0012) * k * rr(0.85, 1.2),
-        len = (fall ? 1.4 * site.half(u) : down) + rr(0.02, 0.042) * k * (i ? 0.75 : 1),
-        oy = rr(-0.3, 0.3),
+      const r = (i ? 0.00042 : 0.00105) * k * rr(0.85, 1.2),
+        len = (fall ? 1.4 * site.half(u) : down) + rr(0.016, 0.036) * k * (i ? 0.8 : 1),
+        oy = rr(-0.4, 0.4),
         ph = rnd() * 9,
-        fw = (i ? 0.2 : 0.62) + 0.1 * rnd();
-      g.chain({ ...base, n: 10, K: q > 1 && !i ? 8 : 5, p1: 1, a: root(clamp(u + (i ? rr(-0.004, 0.004) / L : 0), -0.9, 0.9), 0.003), len, r: f => r * (1.15 - 0.3 * f + 0.1 * sin(f * 9 + ph)), wide: f => fw * (1 - 0.5 * f), lump: 0.5, oval: 0.1, rest: (j, f) => [way * len * (f * f * 0.9 - (fall ? 0 : 0.25) * f), len * f * oy, len * f * (1 - 0.6 * f) * (fall ? 0.6 : 1)], stiff: f => 0.3 * pow(1 - f, 4), grav: 1, damp: 5, tip: 0.5, thin: i ? 0.4 : 0 }); // prettier-ignore
+        cu = rr(0.05, 0.13) * len,
+        fw = (i ? 0.15 : 0.42) + 0.1 * rnd();
+      // drawn tight all its life it springs back when it is cut: its end curls a little
+      g.chain({ ...base, n: 10, K: q > 1 && !i ? 8 : 5, p1: 1, a: root(clamp(u + (i ? rr(-0.004, 0.004) / L : 0), -0.9, 0.9), 0.003), len, r: f => r * (1.2 - 0.25 * f + 0.08 * sin(f * 9 + ph)), wide: f => fw * (1 - 0.3 * f), lump: 0.4, oval: 0.1, rest: (j, f) => [way * len * (f * f * 0.9 - (fall ? 0 : 0.25) * f) + cu * sin(f * 5.5 + ph) * f * f, len * f * oy + cu * cos(f * 6.5 + ph) * f * f, len * f * (1 - 0.6 * f) * (fall ? 0.6 : 1)], stiff: f => 0.3 * pow(1 - f, 4) + 0.035 * f * f, grav: 1, damp: 5, tip: 0.85, thin: i ? 0.4 : 0 }); // prettier-ignore
     }
   },
   // ── a belly or a chest laid open: what lay packed inside pushes out into the hole and settles there. One thing, or two of a kind: a loop of gut that slides
@@ -757,24 +773,37 @@ Object.assign(Tissue, {
       loop(uc - gap, uc + gap, rr(0.17, 0.27) * clamp(L / 0.1, 0.7, 1.1), r);
       if (q && L > 0.075) loop(uc + gap * rr(1.8, 2.6), uc + gap * rr(-0.6, 0.2), rr(0.1, 0.16) * clamp(L / 0.1, 0.7, 1.1), r * 0.94);
     } else if (what === 'roe') {
-      // packed in the hole up to its rim, heaped a little, and some have spilled over the lower lip
+      // a skein of it, heavy and close packed in its thin skin, slumps out over the lower lip. Its beads are painted on a soft lobe, hundreds of them; real
+      // ones stand here and there out of it, so its outline is one of beads, and a few have come loose and stick to the lip
       const egg = tisPaint(I.eggs || [0.9, 0.55, 0.25], { rough: 0.08, coat: 1, sss: 1, em: I.eggGlow || 0 }),
-        at = [],
-        r0 = clamp(hw * 0.24, 0.0034, 0.0062),
-        b = min(L * 0.36, 0.036),
-        most = q > 1 ? 36 : q ? 44 : 24;
-      for (let t = 0; t < 1600 && at.length < most; t++) {
-        const spill = t > 1250,
-          y = (rnd() + rnd() - 1) * b * (spill ? 0.7 : 1),
-          u = uc + y / L,
-          lim = site.half(u) * 0.92,
-          x = spill ? dn * (lim + rr(-0.004, 0.012)) : (rnd() * 2 - 1) * lim,
-          r = r0 * rr(0.8, 1.2),
-          e = y / b,
-          z = spill ? r * 0.75 + (site.skin(site.mid(u) + x, u * L) - site.skin(site.mid(uc), uc * L)) : 0.005 * (1 - e * e) - pow(abs(x) / max(lim, 0.002), 2) * 0.004 - 0.012 * (1 - t / 1250) + rr(-0.002, 0.002) - e * e * 0.007;
-        if (at.every(p => hypot(p[0] - x, p[1] - y, p[2] - z) > (p[3] + r) * 0.84)) at.push([x, y, z, r]);
-      }
-      g.bit(site.mid(uc), uc * L, 0, { is: 7, hole: true, flesh: true, normals: true, rise: min(D * 0.5, 0.02), grow: 0.55, soft: 0.0012 }, sh => tisBeads(sh, at, egg, q > 1));
+        r0 = clamp(hw * 0.2, 0.0024, 0.0038),
+        a = hw * rr(0.84, 0.94),
+        b = min(L * rr(0.3, 0.4), max(a * 1.5, 0.026)),
+        up = a * rr(0.75, 0.95),
+        soft = { a, b, up, down: D * 0.5, over: rr(1.06, 1.16), sag: dn * a * rr(0.5, 0.8) * (0.35 + 0.65 * g.steep), notch: rr(0.05, 0.22), P: egg, round: true, na: q > 1 ? 30 : q ? 22 : 16, nr: q > 1 ? 20 : q ? 14 : 10 },
+        x0 = dn * hw * 0.12;
+      g.bit(site.mid(uc) + x0, uc * L, 0, { is: 7, hole: true, flesh: true, normals: true, p2: r0, rise: min(D * 0.7, 0.03), grow: rr(0.55, 0.8), soft: 0.0035 }, sh => {
+        tisLobe(sh, soft, rnd);
+        const at = [],
+          n0 = sh.nv,
+          far = (x, y, z, r) => at.every(p => hypot(p[0] - x, p[1] - y, p[2] - z) > (p[3] + r) * 0.9),
+          most = q > 1 ? 24 : q ? 20 : 12;
+        for (let t = 0; t < 400 && at.length < most * 0.7; t++) {
+          const v = ((soft.nr * rr(0.42, 0.93)) | 0) * (soft.na + 1) + ((rnd() * soft.na) | 0),
+            r = r0 * rr(0.85, 1.12),
+            [x, y, z] = [0, 1, 2].map(c => sh.lp[v * 3 + c] - sh.ln[v * 3 + c] * r * 0.3);
+          if (v < n0 && z > r * 0.6 && far(x, y, z, r)) at.push([x, y, z, r]);
+        }
+        for (let t = 0; t < 80 && at.length < most; t++) {
+          const y = (rnd() + rnd() - 1) * b * 1.1,
+            u = uc + y / L,
+            x = dn * (site.half(u) + rr(0.001, 0.016)),
+            r = r0 * rr(0.85, 1.12),
+            s = sh.at(site.mid(u) + x, u * L, sh.h, 0.02);
+          if (s && far(s[0], s[1], s[2] + r * 0.8, r)) at.push([s[0] + s[3] * r * 0.8, s[1] + s[4] * r * 0.8, s[2] + s[5] * r * 0.8, r]);
+        }
+        tisBeads(sh, at, egg, q > 1);
+      });
     } else {
       const lung = what === 'lung',
         c = inn === 'jelly' || inn === 'light' ? tisMix3(I.flesh, I.fat, 0.4) : lung ? tisMix3([0.4, 0.17, 0.155], I.organ || I.flesh, 0.25) : tisMix3([0.115, 0.016, 0.014], tisRed(I.organ || I.flesh, I.look, 0.1), 0.3),
@@ -782,6 +811,32 @@ Object.assign(Tissue, {
         a = hw * rr(0.68, 0.78),
         b = min(L * rr(0.3, 0.4), a * rr(1.7, 2.3)),
         up = a * rr(0.95, 1.2);
+      if (!lung) {
+        // the thick tongue of a liver slides out over the lower lip and lies there, heavy and slippery, its edge round, with a cleft or two in it
+        const k = clamp(W / 0.024, 0.7, 1.35),
+          wd = clamp(L * rr(0.32, 0.42), 0.022, 0.056),
+          us = wd / (2 * L),
+          dep = 0.42,
+          cleft = rr(0.28, 0.72),
+          p = rnd() * TAU,
+          o = { nu: q ? 7 : 5, nv: q ? 6 : 5, sub: q > 1 ? 3 : 2, coarse: !q, is: 9, hole: true, flesh: true, top: () => P, under: P, p1: 0, p2: 1, th0: 0.015 * k, th1: 0.0065 * k, body: g => 0.25 + 0.75 * sqrt(max(0, 1 - pow(g * 2 - 1, 2))), open: rr(0.85, 1.1), curl: -rr(0.2, 0.3), k0: 0.18, k1: 0.02, damp: 5, drag: 0.8, ragS: 0, rag: 0, soft: 0.5, hx: [], hy: [], dx: [], dy: [], len: [], shut: [], skew: [], dep: [] }; // prettier-ignore
+        o.bite = g => min(0.8, 0.75 * (1 - sqrt(max(0, 1 - pow(g * 2 - 1, 2)))) + 0.05 + 0.04 * sin(g * 7 + p) + 0.16 * exp(-pow((g - cleft) * 13, 2)));
+        for (let i = 0; i < o.nu; i++) {
+          const x = i / (o.nu - 1),
+            u = uc + (x * 2 - 1) * us;
+          o.hx.push(lerp(site.mid(u), site.floorX(u), dep) + dn * site.half(u) * 0.3);
+          o.hy.push(u * L);
+          o.dx.push(dn);
+          o.dy.push(0);
+          o.len.push(site.deep(u) * dep + (0.03 + 0.55 * W) * k);
+          o.shut.push(site.half(u));
+          o.skew.push(dn * (x - 0.5) * wd * 0.35); // wider at its end than where it comes out
+          o.dep.push(site.deep(u) * dep);
+        }
+        g.sheet(o);
+        if (h.spill) Spill.burst(site.X.slice(), site.N.slice(), { blood: h.spill, amount: 0.5, speed: 1, wide: 0.6 });
+        return;
+      }
       // it lies against the lower lip and leaves the upper part of the hole open and dark
       g.bit(site.mid(uc) + dn * hw * 0.2, uc * L, 0, { is: 9, hole: true, flesh: true, normals: true, p1: lung ? 1 : 0, rise: min(D * 0.7, 0.03), grow: rr(0.5, 0.8), soft: 0.0035 }, sh => tisLobe(sh, { a, b, up, down: D * 0.6, over: rr(1.16, 1.3), sag: dn * a * rr(0.45, 0.75) * (0.35 + 0.65 * g.steep), notch: rr(0.05, 0.3), P, na: q > 1 ? 28 : q ? 20 : 14, nr: q > 1 ? 18 : q ? 13 : 9 }, rnd));
     }

@@ -112,6 +112,10 @@ void tisBurn(int kd){if(tCh+tHt<.03||kd==5||kd==15)return;
  c=mix(c,c*vec3(.58,.40,.32),me?0.:tCh*.85);c=mix(c,vec3(.017,.013,.011)*(.5+1.1*f),m);tC.a=mix(tC.a,.62+.3*f,max(m,me?0.:tCh*.4));tF.x*=1.-.9*m;tK.w*=1.-.8*m;tEv*=1.-.7*m;tDn+=vec3((n-.5)*2.,(f-.5)*2.,0.)*m*.5;
  float g=tHt*(me?smoothstep(.012,.0,e+(n-.5)*.005)*.9:max(smoothstep(.006,.0,e+(n-.4)*.012),smoothstep(.055,.0,abs(n-.52))*m*.8));if(g>.004){c=mix(c,mix(vec3(.75,.030,.006),vec3(1.,.27,.045),smoothstep(.1,.8,tHt)),sat1(g*1.6));tK.z=max(tK.z,g*(me?.25+1.1*tHt:.5+3.2*tHt));}
  tC.rgb=sqrt(c);}
+// a facing q told in the plane of a and b (vT.xy), as a facing in the world
+vec3 abN(vec2 gx,vec2 gy,vec3 q){vec3 n=normalize(vR[2]),px=dFdx(vP),py=dFdy(vP),x1=cross(py,n),x2=cross(n,px),ta=x1*gx.x+x2*gy.x,tb=x1*gx.y+x2*gy.y;float l=inversesqrt(max(max(dot(ta,ta),dot(tb,tb)),1e-30));return normalize(ta*l*q.x+tb*l*q.y+n*q.z);}
+// slow clouds, for where the thin skin over a skein of roe is whole
+float n0r(float a,float b,float z){return textureLod(uCau,vec2(a+b*.4,b)*9.+vec2(z*7.31,z*3.17),1.).b;}
 void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(floor(tg/16.),16.)/15.;tDy=floor(tg/256.)/7.;tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;tAU=uAmbU;tAD=uAmbD;tO=1.;tRaw=tNt=0.;tEv=tRt=1.;float wl=1.;
  vec2 gx=dFdx(vT.xy),gy=dFdy(vT.xy),qx=dFdx(vPc),qy=dFdy(vPc);int kd=int(vTk.x+.5);float ai=1.;
  if(vSt>=0){vec4 o=tisOut(vSt,vP,normalize(uEye-vP));
@@ -167,23 +171,32 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   // blood has run over it: a thin red film nearly everywhere, and here and there a dark run of it
   float fm=smoothstep(.25,.75,n1*.7+tA.b*.3);c*=mix(vec3(1.),vec3(.86,.30,.26),.30+.45*fm);bleed(c,r,smoothstep(.62,.78,n1*.8+n2*.2)*.85,bl);
   c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.45,.68);tLC=tnt(lc,.68);tK.r=ai;tEv*=1.2;return;}
- if(kd==7){ // ── roe: clear beads with a drop of oil and a dark eye in each. a and b say where on its bead a place lies, sd which bead
-  vec3 q=vec3(a,b,e);vec2 h=fract(vec2(sd*7.31,sd*3.77));vec3 ey=normalize(vec3(h*2.-1.,.9)),V=normalize(uEye-vP),nw=normalize(vR[2]);float nv=sat1(dot(nw,V));
-  // the light that goes in at the top is gathered at the far side of it, and that is where it is bright; its middle is deep, its border thin and pale
-  vec3 en=normalize(q);float d1=dot(en,ey),d2=dot(en,normalize(vec3(-ey.y,ey.x,.5))),lt=sat1(dot(nw,-uL)*.6+.45);
-  vec3 co=c;c=co*mix(vec3(.62,.30,.13),vec3(.30,.085,.022),pow(nv,1.3))*(.55+.9*fract(sd*5.13));c+=co*vec3(.80,.36,.10)*lt*lt*.45;c=mix(c,co*vec3(.80,.52,.20),smoothstep(.86,.95,d2)*.5);
-  c=mix(c,vec3(.010,.008,.010),smoothstep(.87,.93,d1)*.9);float bk=smoothstep(.46,.72,n1*.75+n2*.25+(1.-nv)*.12+.25*(1.-ai));r=.08;c=mix(c,bl*.8,bk*.75);raw(c,r,1.,.8,.62);tLC=tnt(lc,.62);tF.z=.35*(1.-bk);tK.b=0.;tK.r=ai;tEv*=1.5;return;}
+ if(kd==7){ // ── roe: clear beads with a drop of oil and a dark germ in each. sd: which bead this is, or 0 for the heap, where they are painted as a bed of balls, p2 their size
+  vec3 V=normalize(uEye-vP),m=normalize(vR[2]),co=c;vec2 h=fract(vec2(sd*7.31,sd*3.77));float gap=0.,far=0.,mb=0.;
+  if(sd<.5){float s=1.72*vTk.w;vec2 p=vec2(a,b*1.1547)/s,g=floor(p);float hi=-1.;vec3 q=vec3(0.,0.,1.);far=max(smoothstep(.22,.60,max(length(gx),length(gy))/s),smoothstep(.10,-.12,e));
+   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 id=g+vec2(i,j),k=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)))+z*40.)*43758.5);vec2 d=p-id-.5-vec2(.5*mod(id.y,2.)-.25,0.)-(k-.5)*.34;d.y*=.866;
+    float R=.63+.12*(k.x-.5),t=R*R-dot(d,d);if(t>0.){float l=sqrt(t)+(k.y-.5)*.36;if(l>hi){hi=l;q=vec3(d,sqrt(t))/R;h=k;}}}
+   gap=smoothstep(.30,-.02,hi);mb=max(smoothstep(.47,.60,n0r(a,b,z)),smoothstep(.30,-.02,e)*.95);q=normalize(mix(q,vec3(0.,0.,1.),max(far,gap*.6)));
+   m=abN(gx,gy,q);}
+  // the look goes in at m, bent, and comes out at the far side: light that falls into a bead is gathered there, so that side of it glows; its middle is deep
+  vec3 rd=refract(-V,m,.80),ex=m-2.*dot(m,rd)*rd,ey=normalize(tq(1,vSt).xyz*(h.x*2.-1.)+tq(2,vSt).xyz*(h.y*2.-1.)+tq(3,vSt).xyz*.55)*.42;float th=-dot(m,rd),lt=sat1(.45-.6*dot(ex,uL));
+  c=co*mix(vec3(.90,.42,.17),vec3(.34,.085,.022),th*th)*(.55+.5*h.x);c+=co*vec3(1.,.46,.12)*lt*lt*lt*.75;
+  c=mix(c,co*vec3(1.05,.62,.22),smoothstep(.22,.10,length(cross(vec3(-ey.y,ey.z,ey.x)*1.2-m,rd)))*.45);c=mix(c,vec3(.014,.009,.010),smoothstep(.27,.15,length(cross(ey-m,rd)))*.80);
+  c=mix(c,co*vec3(.44,.16,.05),far*.8);c=mix(c,bl*.35,gap*.9);
+  // the skin of the skein still lies over some of it, red and full of vessels, and blood stands between the beads
+  if(mb>0.){tp(3.,vec2(a,b)*T*1.7+sh,gx*T*1.7,gy*T*1.7,1.);c=mix(c,c*vec3(.72,.34,.28)+vec3(.030,.006,.005),mb*.8);c=mix(c,vec3(.10,.006,.008),max(tA.r,tB.a*.5)*mb*.8);m=normalize(mix(m,normalize(vR[2]),mb*.55));}
+  float bk=smoothstep(.44,.70,n1*.75+n2*.25+.25*(1.-ai)+gap*.16+.25*(1.-sat1(e)));r=mix(.10,.07,mb);c*=mix(vec3(1.),vec3(.80,.36,.30),smoothstep(.25,.55,n1)*.55);c=mix(c,bl*.75,bk*.85);raw(c,r,1.,.7*(1.-gap),.62);tLC=tnt(lc,.62);tF.z=.30*(1.-bk);tK.b=0.;tK.r=ai*(1.-.75*gap);tEv*=1.4*(1.-.8*gap);tN=m*vR;tDn=vec3(0.);return;}
  if(kd==8){ // ── a vessel or a sinew. p1: 0 a pale tube with a wall and a dark hollow (sd under 0: inside it), 1 a flat white cord, shining along its fibres
   tp(1.,vec2(a*2.2,b*.6)*T+sh,vec2(gx.x*2.2,gx.y*.6)*T,vec2(gy.x*2.2,gy.y*.6)*T,.35);
   if(vTk.z<.5){if(sd<0.){raw(mix(vec3(.05,.004,.004),bl*.7,.5),.2,.6,.2,.6);tLC=tnt(lc,.6)*.15;tK.r=.12*ai;tEv*=.1;return;}
    c=mix(vec3(.60,.33,.28),vec3(.40,.13,.115),smoothstep(.35,.75,tA.b))*(.8+.3*tA.g);c=mix(c,vec3(.68,.44,.37),smoothstep(.0020,.0004,e));}
-  else{c=mix(vec3(.50,.43,.36),vec3(.34,.24,.20),smoothstep(.35,.7,tA.b))*(.62+.46*tA.g);c=mix(c,c*vec3(.95,.50,.42),smoothstep(.35,.75,tA.a+.2*n1)*.75);}
-  r=.22;bleed(c,r,sat1(.26+1.2*(n1-.5)+.7*smoothstep(.018,.002,b)+.35*(wet-.8)),bl);raw(c,r,.95,.6,.55);tLC=tnt(lc,.55);tK.r=ai*(.7+.3*tA.g);return;}
+  else{c=mix(vec3(.64,.57,.47),vec3(.44,.34,.28),smoothstep(.35,.7,tA.b))*(.66+.44*tA.g);c=mix(c,c*vec3(.95,.52,.44),smoothstep(.45,.80,tA.a+.25*n1)*.6);}
+  r=.22;bleed(c,r,sat1((vTk.z<.5?.26:.12)+1.2*(n1-.5)+.7*smoothstep(.018,.002,b)+.35*(wet-.8)),bl);raw(c,r,.95,.6,.55);tLC=tnt(lc,.55);tK.r=ai*(.7+.3*tA.g);return;}
  if(kd==9){ // ── a lobe of an organ. p1: 0 liver, dark and close; 1 lung, a pale clouded sponge
-  tp(4.,vec2(a,b)*T*.9+sh,gx*T*.9,gy*T*.9,.55);float lu=vTk.z;vec3 li=c*mix(vec3(.72),vec3(1.22,1.16,1.12),tA.r)*(.95+.10*tB.a);li=mix(li,li*.72,tA.g*.2);
-  vec3 ln=mix(c*vec3(.62,.46,.48),c*vec3(1.12,1.06,1.04),smoothstep(.2,.8,tA.r))*(.92+.16*tB.a);ln=mix(ln,ln*vec3(.50,.40,.44),tA.g*.6);ln=mix(ln,vec3(.03,.025,.03),tA.b*.35);c=mix(li,ln,lu);r=mix(.15,.20,lu);tDn*=mix(.5,1.,lu);
-  float fm=smoothstep(.3,.75,n1*.7+tA.r*.3);c*=mix(vec3(1.),vec3(.88,.34,.30),fm*.7*lu);bleed(c,r,smoothstep(.60,.78,n1*.8+n2*.2+.15*(1.-ai)+.45*smoothstep(.55,.05,e))*.9,bl);
-  c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.4,.70);tLC=tnt(lc,.70);tK.r=ai;tEv*=1.3;return;}
+  tp(4.,vec2(a,b)*T*.9+sh,gx*T*.9,gy*T*.9,.55);float lu=vTk.z;vec3 li=c*mix(vec3(.62,.56,.60),vec3(1.16,1.06,1.0),smoothstep(.15,.85,tA.r*.7+n1*.3))*(.95+.10*tB.a);li=mix(li,li*.62,tA.g*.35);
+  vec3 ln=mix(c*vec3(.62,.46,.48),c*vec3(1.12,1.06,1.04),smoothstep(.2,.8,tA.r))*(.92+.16*tB.a);ln=mix(ln,ln*vec3(.50,.40,.44),tA.g*.6);ln=mix(ln,vec3(.03,.025,.03),tA.b*.35);c=mix(li,ln,lu);r=mix(.13,.20,lu);tDn*=mix(.5,1.,lu);
+  float fm=smoothstep(.3,.75,n1*.7+tA.r*.3);c*=mix(vec3(1.),vec3(.88,.34,.30),fm*.7*lu);bleed(c,r,smoothstep(.60,.78,n1*.8+n2*.2+.15*(1.-ai)+(vTk.w>.5?.28*smoothstep(.02,.0,b):.45*smoothstep(.55,.05,e)))*.9,bl);
+  c=pow(c,vec3(1.+.45*(1.-ai)));float nt=mix(.60,.70,lu);raw(c,r,1.,.4,nt);tLC=tnt(lc,nt);tK.r=ai;tEv*=1.3;return;}
  // ── dry stuff. p1: how far (m) what bled has crept up it from the root
  float so=vTk.z>0.?smoothstep(vTk.z,vTk.z*.45,b+(n1-.5)*vTk.z*.9):0.;
  if(kd==3){ // cloth: woven, and at its end only the long threads are left, each as long as it is, leaning together in tufts
