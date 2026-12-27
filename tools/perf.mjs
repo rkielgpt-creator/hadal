@@ -1,4 +1,4 @@
-// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3]
+// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js]
 // Measures one repeatable view of the game from the source tree (dev.html).
 // Run python3 tools/prepare.py and python3 tools/manifest.py first.
 //
@@ -23,6 +23,9 @@ const opt = (k, d) => {
   return i < 0 ? d : A.splice(i, 2)[1];
 };
 const tier = +opt('tier', 1), frames = +opt('frames', 5), shot = opt('shot', ''), dpr = +opt('dpr', 3);
+const meshes = A.includes('--meshes') && A.splice(A.indexOf('--meshes'), 1).length > 0; // also list which meshes carry the triangles of each pass
+const turn = +opt('turn', 0), evalFile = opt('eval', ''); // --turn: the camera swung round by so many degrees; --eval: a file whose expression is worked out in the page after the measured frames
+const code = evalFile ? fs.readFileSync(evalFile, 'utf8') : '';
 const [width, height] = opt('size', '844x390').split('x').map(Number);
 const region = A[0] || '';
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
@@ -61,7 +64,7 @@ try {
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
   const out = await page.evaluate(
-    async ({ tier, region, frames, shot }) => {
+    async ({ tier, region, frames, shot, meshes, turn, code }) => {
       window.FORCE_Q = tier;
       Opt.v.q = tier;
       Opt.v.shake = 0;
@@ -87,6 +90,7 @@ try {
         G.player.reset([1.1, 0, 14.5], 0.1);
         step(240);
       }
+      G.cam.yaw += (turn * Math.PI) / 180;
       for (let i = 0; i < 60; i++) {
         step(1);
         view();
@@ -117,6 +121,31 @@ try {
       view();
       for (const k in orig) proto[k] = orig[k];
       const cost = JSON.parse(JSON.stringify(R.cost));
+      // which meshes carry the triangles: one more picture with every draw noted
+      let by = null;
+      if (meshes) {
+        const names = new Map(Object.entries(Assets.all).map(([k, v]) => [v, k])), draw = Mesh.prototype.draw, tally = R.tally;
+        let pass = '';
+        by = {};
+        R.tally = function (k, f) {
+          pass = k;
+          tally.call(this, k, f);
+          pass = '';
+        };
+        Mesh.prototype.draw = function (vao, n, lod) {
+          const k = pass + ' ' + (names.get(this) || 'ground') + (lod && this.k2 ? ' lod' : ''),
+            e = (by[k] = by[k] || { tris: 0, draws: 0, inst: 0, each: (lod && this.k2 ? this.k2 : this.k) / 3, coarse: this.k2 ? this.k2 / 3 : 0 });
+          e.tris += e.each * (n || 1);
+          e.inst += n || 1;
+          e.draws++;
+          return draw.call(this, vao, n, lod);
+        };
+        step(1);
+        view();
+        Mesh.prototype.draw = draw;
+        R.tally = tally;
+        by = Object.entries(by).sort((a, b) => b[1].tris - a[1].tris).map(([k, e]) => [k, round(e.tris), e.draws, e.inst, e.each, e.coarse]);
+      }
       // timings
       const soft = [], js = [];
       for (let i = 0; i < frames; i++) {
@@ -149,13 +178,22 @@ try {
         soft: +mid(soft).toFixed(0),
         softAll: soft.map(x => +x.toFixed(0)),
         err: App.err || gl.getError() || 0,
+        meshes: by,
+        eval: code ? (0, eval)(code) : undefined,
         png,
       };
     },
-    { tier, region, frames, shot },
+    { tier, region, frames, shot, meshes, turn, code },
   );
   if (shot) fs.writeFileSync(shot, Buffer.from(out.png.split(',')[1], 'base64'));
   delete out.png;
+  if (out.meshes) {
+    console.log('pass mesh: triangles, draws, instances, triangles each, coarse triangles each (0: no second level)');
+    for (const m of out.meshes) console.log(' ' + m[0].padEnd(28) + m.slice(1).map(v => String(v).padStart(8)).join(''));
+  }
+  delete out.meshes;
+  if (out.eval !== undefined) console.log(typeof out.eval === 'string' ? out.eval : JSON.stringify(out.eval));
+  delete out.eval;
   if (out.err) failed = true;
   console.log(JSON.stringify(out, null, 1));
 } finally {
