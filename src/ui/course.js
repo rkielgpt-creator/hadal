@@ -18,13 +18,13 @@ Object.assign(UI, {
   },
   places(plan, select) {
     const groups = [
-      ['On the line', ['active']], ['Beyond the ink', ['open']], ['Lights', ['beacon']],
-      ['Finds', ['page', 'item', 'npc', 'sign']], ['Landmarks', ['room']], ['No open route', ['blocked']],
+      ['Your course', ['active']], ['Not explored yet', ['open']], ['Beacons', ['beacon']],
+      ['People and things', ['page', 'item', 'npc', 'sign']], ['Landmarks', ['room']], ['No way there yet', ['blocked']],
     ];
     const glyph = { page: 'book', item: 'pearl', beacon: 'flare', open: 'rise', npc: 'ear', sign: 'kept' };
     this.screen({
       title: 'Places',
-      say: 'Choose a place to set your course. The needle turns with you.',
+      say: 'Choose a place, and a brass needle points the way to it as you walk.',
       cls: 'gazette',
       build(main, s) {
         const data = plan.places.slice().sort((a, b) => a.m - b.m);
@@ -64,7 +64,7 @@ Object.assign(UI, {
     };
     const select = q => {
       if (q && !Number.isFinite(q.m)) {
-        Layer.card({ title: q.name, say: 'There is no open way from here. Look for a beacon or a sealed passage.', acts: [{ t: 'Back' }] });
+        Layer.card({ title: q.name, say: 'You can’t walk there from here. Travel from a beacon, or look for a closed passage.', acts: [{ t: 'Back' }] });
         return;
       }
       if (q) {

@@ -163,6 +163,7 @@ const Story = {
     const runs = this.choose(`bark:${who}:${kind}`, o),
       foe = o.foe || (G.bossF && this.idOf(G.bossF) === who ? G.bossF : null);
     if (!runs.length) return false;
+    this.unheard();
     this.stop();
     this.run = { lines: runs[0], i: 0, pri: 7, p: o.p, foe, bark: 1, gap: o.gap === undefined ? 0.2 : o.gap, t: 0, dur: 0, told: false };
     this.speak(runs[0][0], this.run);
@@ -177,16 +178,25 @@ const Story = {
   // forget whatever matters less than this
   drop(below = 99) {
     this.wait = this.wait.filter(e => e.pri >= below);
-    if (this.run && this.run.pri < below) this.stop();
+    if (!this.run || this.run.pri >= below) return;
+    this.unheard();
+    this.stop();
+  },
+  // What is being said is about to be cut off. Unless it is as good as over it has not been heard, and may be said another time
+  unheard() {
+    const r = this.run, l = r && r.lines[r.i];
+    if (!l || !r.told || r.t > r.dur * 0.8) return false;
+    if (!(--this.H[l.id] > 0)) delete this.H[l.id];
+    return true;
   },
 
   // Somebody has to shout across this. What was being said is said again, whole, when there is time
   giveWay() {
-    const r = this.run, l = r && r.lines[r.i];
-    if (!l) return;
-    if (r.told && --this.H[l.id] < 1) delete this.H[l.id];
+    const r = this.run;
+    if (!r) return;
+    if (r.told && !this.unheard()) r.i++;
     this.stop();
-    this.later(r);
+    if (r.i < r.lines.length) this.later(r);
   },
 
   // Cancel a local cue when its source is gone, including the rest of a sequence.
@@ -239,15 +249,15 @@ const Story = {
     if (G.player.dead) return pri >= 9 && !!foe;
     if (G.cut) return pri >= 8;
     if (this.loud > 0) return false;
-    return pri >= 6 || !this.peace();
+    return pri >= 6 || this.peace();
   },
-  peace() {
-    return !G.combat && this.calm >= 1.6;
+  peace(s = 1.6) {
+    return !G.combat && this.calm >= s;
   },
   // calm: 1 marks a line you have to be able to listen to, however much it matters: who she is, what you are here for.
   // A fight makes it wait. It never costs you the line
   may(l, r) {
-    return this.time(r.pri, r.foe) && (!l.calm || (!G.cut && this.peace()));
+    return this.time(r.pri, r.foe) && (!l.calm || (!G.cut && !G.bossF && this.peace(2.6)));
   },
   // what is left of a run goes back in line
   later(r) {

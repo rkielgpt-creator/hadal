@@ -7,12 +7,21 @@ Story.add({ who: 'isaude', radio: 1, on: 'walk', where: 'shoal', once: 1, pri: 5
   {
     id: 'isa.shoal.sing',
     z: 6.5,
+    near: 'chorister',
     pri: 6,
     now: 1,
     text: 'Hear the singing? That’s a Chorister, lulling the drowned to sleep. It won’t want your lamp near them.',
     how: 'hushed, a warning',
   },
-  { id: 'isa.shoal.parts', on: 'shoal:two', pri: 6, text: 'More Choristers! Back up, and keep them all in front of you.', how: 'quick' },
+  {
+    id: 'isa.shoal.choir', // you ran at the first one before she could say what it was
+    on: 'shoal:two',
+    needs: '!heard:isa.shoal.sing',
+    pri: 6,
+    text: 'Those are Choristers, singing the drowned to sleep. [0.3] Back up, and keep them all in front of you.',
+    how: 'quick',
+  },
+  { id: 'isa.shoal.parts', on: 'shoal:two', needs: 'heard:isa.shoal.sing', pri: 6, text: 'More Choristers! Back up, and keep them all in front of you.', how: 'quick' },
   { id: 'isa.shoal.bell', z: 43, needs: '!fell.hermit', text: 'Hear that bell? It’s fallen across the road, and something’s living in it, like a crab in a shell.', how: 'listening, uneasy' },
   { id: 'isa.shoal.gate', z: 68, needs: '!fell.abbess', text: 'That wall of water is Ondrel’s front door. Walk up to it and it’ll part for you.', how: 'matter of fact' },
 ]);

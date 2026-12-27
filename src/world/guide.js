@@ -5,11 +5,11 @@ const Guide = {
   pin: null, field: null,
   places(D) {
     const all = [], names = new Map(), title = {
-      beacon: 'Beacon', page: 'A page of Wick’s log', npc: 'A traveller', item: 'Unclaimed salvage', sign: 'Inscription', restless: 'One who will not lie still',
+      beacon: 'Beacon', page: 'A page of Wick’s log', npc: 'Someone to talk to', item: 'Something to pick up', sign: 'Something to read', restless: 'One of the restless',
     };
     for (const r of D.rooms) {
       if (r.kind === 'way') continue;
-      const name = r.name || (r.kind === 'fight' ? 'The watch' : 'A clearing');
+      const name = r.name || (r.kind === 'fight' ? 'Guarded ground' : 'A clearing');
       names.set(r.id, name);
       all.push({ key: 'room.' + r.id, x: r.x, z: r.z, name, kind: 'room', detail: r.side ? 'Side passage' : 'Landmark' });
     }
@@ -22,7 +22,7 @@ const Guide = {
       const edge = q.room === 'base' && this.pin?.edge;
       const at = edge && edge <= q.z ? { x: World.pathX(edge), z: edge } : {};
       all.push({ ...q, ...at, key: q.room === 'base' ? 'shore' : 'end.' + q.room + '.' + q.door, kind: 'open', detail,
-        name: q.fork ? 'A choice of bearings' : q.side ? 'Unexplored side path' : 'Way onward' });
+        name: q.fork ? 'A choice of paths' : q.side ? 'Side path, not explored' : 'The road on' });
     }
     return all;
   },

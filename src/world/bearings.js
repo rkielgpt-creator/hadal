@@ -14,7 +14,7 @@ Object.assign(World, {
     }).sort((a, b) => b.angle - a.angle); // facing +z, positive x is on the left
     const f = this.fork = { n, o, heads, options };
     f.action = G.offer({
-      p: [o.ax, o.y, o.az], r: 12, text: 'Choose a bearing', face: false,
+      p: [o.ax, o.y, o.az], r: 12, text: 'Choose a path', face: false,
       near: p => hypot(p.pos[0] - o.ax, p.pos[2] - o.az) <= 12,
       run: () => {
         if (this.fork === f && o.to < 0) UI.bearings(f);

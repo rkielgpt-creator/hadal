@@ -82,9 +82,11 @@ Object.assign(Story, {
       n = c.reduce((s, x) => s + (typeof x === 'string' ? 1 : Array.isArray(x) ? (x[0] + x[1]) / 2 : +x || 0), 0);
     return (this.F['rooms.' + G.region] || 0) / max(4, n);
   },
-  // who she is, where you are and what you are here for. Whatever a fight, a death or a closed game kept you from hearing is still to come
+  // who she is, where you are and what you are here for. Whatever a fight, a death, a closed game or the current kept you from hearing is
+  // still to come, until the Sounding Stair, where she says it again with the arches in front of you
   brief(wait) {
-    return this.moment('begin', { wait, pri: 8, ttl: 240, valid: () => this.onShoal() && !Shoal.arena && !G.slain.ondrel });
+    const early = () => G.region === 'shoal' && !this.F['been.stair'] && !(Shoal.arena && !G.slain.ondrel);
+    return early() && this.moment('begin', { wait, pri: 8, ttl: 240, valid: early });
   },
   // ───── watching the player, a few times a second
   watch(dt) {
@@ -161,7 +163,11 @@ Object.assign(Story, {
     if (z === w.z) return;
     w.z = z;
     for (const l of this.M.walk || []) if (z > l.z && z < l.z + 9 && !G.bossF && this.fits(l))
-      this.queue([l], { ttl: 7, valid: () => this.onShoal() && !G.cut && !G.bossF && p.pos[2] > l.z && p.pos[2] < l.z + 9 });
+      this.queue([l], {
+        ttl: 7,
+        valid: () => this.onShoal() && !G.cut && !G.bossF && p.pos[2] > l.z && p.pos[2] < l.z + 9 &&
+          (!l.near || G.foes.some(f => !f.dead && !f.gone && this.idOf(f) === l.near)), // she must not point out somebody who has just fallen
+      });
     const singing = () => G.combat && G.foes.filter(f => G.awake(f) && this.idOf(f) === 'chorister').length > 1;
     if (singing()) this.moment('shoal:two', { ttl: 3, valid: singing });
     if (z > 65 && z < 72 && Shoal.last?.on && !G.slain.ondrel)
@@ -224,7 +230,7 @@ Object.assign(Story, {
   entered(n) {
     // Connecting paths already count as leaving the previous room.
     this.cancelCue(l => /^(room:|kind:|boss:.*:before$|overheard$|back$|enter:stair$|fork$|notme$)/.test(l.on));
-    if (n?.kind !== 'base') this.cancelCue(l => ['begin', 'walk', 'shoal:two', 'teach:lamp', 'leviathan', 'kill:chorister'].includes(l.on));
+    if (n?.kind !== 'base') this.cancelCue(l => ['walk', 'shoal:two', 'teach:lamp', 'leviathan', 'kill:chorister'].includes(l.on));
     if (n?.tpl !== 'shoal.stair') this.cancelCue(l => l.id === 'isa.count.10');
     const odd = this.w.odd;
     if (odd?.taken && n?.seed === odd.id) odd.in = 1;
@@ -324,6 +330,7 @@ Object.assign(Story, {
       this.set('fell.' + id);
       this.act2 = 0;
       this.moment(`boss:${id}:end`, o);
+      this.brief(10);
       const lead = { ebb: 'lead.parish', sisters: 'lead.kelp', tamsin: 'lead.vents' }[id];
       if (lead && !this.F[lead]) this.w.due = { id: lead, t: 22 };
     }
@@ -425,7 +432,7 @@ Story.fresh();
   on('begin', d => {
     if (d.fresh) return S.brief(8.6);
     S.moment('resume', { wait: 3 });
-    if (S.onShoal()) S.brief(9);
+    S.brief(9);
   });
   on('region', d => S.arrived(d.id));
   on('room', d => S.entered(d.node));
@@ -463,7 +470,7 @@ Story.fresh();
     S.cancelCue(l => /^boss:.*:kill$/.test(l.on));
     S.resetWatch();
     S.moment('again', { wait: 1.5, ttl: 6 });
-    if (S.onShoal()) S.brief(5);
+    S.brief(5);
   });
   on('pickup', d => S.got(d.item, d.seed, d.kind));
   on('teach', ({ what }) => {

@@ -247,6 +247,7 @@ Story.add({ who: 'isaude', radio: 1, on: 'kindle', needs: '!cut', pri: 6 }, [
     now: 1,
     once: 1,
     first: 1,
+    needs: '!cut heard:isa.begin.4', // not across the first half-minute: what you are here for comes first
     text: 'Ow! [0.4] I felt that beacon catch all the way up here.',
     how: 'a small sharp breath, as if she had touched a hot plate. Then quick',
   },

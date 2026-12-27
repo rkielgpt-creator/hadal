@@ -77,7 +77,7 @@ const Toll = {
     this.on = { b, n: 0, pot: 0, wait: 1.8, out: [], line: [], at: this.spots(b), card: null, warned: false };
     Growth.gifts = [];
     this.bell(b, 0.8);
-    UI.banner('The bell goes down', 1.6, 1);
+    UI.banner('You ring the bell', 1.6, 1);
     Bus.emit('toll', { phase: 'start' });
     return true;
   },
@@ -96,7 +96,7 @@ const Toll = {
     for (const s of T.out) if (!s.foe) G.removeFoe(s);
     T.out = T.out.filter(s => s.foe);
     this.weigh();
-    UI.banner('Toll ' + T.n, 1.5, 1);
+    UI.banner('Wave ' + T.n, 1.5, 1);
     this.bell(T.b, max(0.55, 1 - T.n * 0.03));
     T.gap = 0.7;
     T.fighting = true;
@@ -149,7 +149,7 @@ const Toll = {
     if (d > this.END) return this.finish('left');
     if (d > this.NEAR !== T.warned) {
       T.warned = !T.warned;
-      if (T.warned) UI.note({ title: 'The bell is growing faint', text: 'Go back to the beacon, or leave with what you have earned.', secs: 5, valid: () => this.on === T && T.warned });
+      if (T.warned) UI.note({ title: 'You are leaving the bell', text: 'Go back to the beacon to fight on, or walk away with what you have earned.', secs: 5, valid: () => this.on === T && T.warned });
     }
     if (!T.fighting) {
       if ((T.wait -= dt) > 0) return;
@@ -196,8 +196,8 @@ const Toll = {
     Input.let();
     App.paused = true;
     T.card = Layer.card({
-      title: 'Toll ' + T.n,
-      say: `${T.pot} nacre is yours if you stop. If you drown, it is lost.`,
+      title: `Wave ${T.n} beaten`,
+      say: `Take one gift and fight the next wave, or stop and keep ${T.pot} nacre. If you drown, you lose it.`,
       cls: 'bearings',
       back: null,
       acts: [
@@ -242,7 +242,7 @@ const Toll = {
       if (T.pot) Growth.earn(T.pot);
       const n = T.fighting ? T.n - 1 : T.n;
       this.bell(T.b, 1.2);
-      UI.note({ title: 'The bell is still', text: n ? `You stood through ${n} ${n === 1 ? 'toll' : 'tolls'}.` : 'Nobody had come up yet.', secs: 5 });
+      UI.note({ title: 'The bell is quiet', text: n ? `You beat ${n} ${n === 1 ? 'wave' : 'waves'} and earned ${T.pot} nacre.` : 'You left before the first wave was beaten.', secs: 5 });
       Save.soon('toll');
     }
     Bus.emit('toll', { phase: 'end', why, n: T.n });
@@ -250,7 +250,7 @@ const Toll = {
   // what the beacon says beside the bell
   tell() {
     const n = this.best[G.region];
-    return n ? `Deepest so far: toll ${n}` : 'Fight for as long as you can';
+    return n ? `Fight waves of foes. Your best: ${n}` : 'Fight waves of foes for nacre';
   },
 };
 Save.part('toll', {

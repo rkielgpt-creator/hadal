@@ -208,7 +208,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: 'cut', pri: 8 }, [
     text: 'It can copy any shape. Keep your lamp on it.',
     how: 'quick, fellow feeling',
   },
-  { id: 'isa.see.hollow.x', on: 'see:hollow', pri: 7, text: 'Another Fathomer. [0.5] I wish I knew which one.', how: 'ashamed' },
+  { id: 'isa.see.hollow.x', on: 'see:hollow', pri: 7, text: 'Another diver. [0.5] I wish I knew which one.', how: 'ashamed' },
 ]);
 
 // ── Wick reads the name in your collar. She hears it when you do

@@ -9,7 +9,7 @@ const WICK_BOOK = {
       name: 'The Fathomer',
       know: 'wick.met',
       text: [
-        ['Knocks firmly. Does not speak. The coat has been taken in at the shoulder.'],
+        ['Fathomers are what we called our divers. This one knocks firmly and does not speak. The coat has been taken in at the shoulder.'],
         ['I stitched that coat for someone else. It has never fitted anyone so well.', 'collar'],
       ],
     },
@@ -346,7 +346,7 @@ Story.book = function () {
     const word = this.word(k);
     return word ? `“${word}”` : 'to leave this line blank';
   });
-  const out = {};
+  const out = { craft: Handbook.pages() };
   for (const part in WICK_BOOK)
     out[part] = WICK_BOOK[part]
       .filter(e => e.know.split('|').some(k => this.flag(k)))

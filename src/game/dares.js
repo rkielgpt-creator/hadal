@@ -102,11 +102,11 @@ Object.assign(Dare, {
       FX.embers(G.player.chest, 34, 2.6, this.C);
       FX.dome(G.player.chest, 3, vmul(this.C, 0.3), 0.7);
       const gift = this.GIFTS[this.won];
-      if (!gift || !Growth.give(gift)) UI.note({ title: 'The dare is won', text: `${d.pay} nacre.`, secs: 5 });
+      if (!gift || !Growth.give(gift)) UI.note({ title: 'Dare won', text: `You earn ${d.pay} nacre.`, secs: 5 });
       Save.soon('dare');
     } else if (how === 'lost') {
       Snd.play('dareLost');
-      if (!G.player.dead) UI.note({ title: 'The lamp goes out', text: `${why} Rest, and you can try again.`, secs: 5 });
+      if (!G.player.dead) UI.note({ title: 'Dare lost', text: `${why} Rest at a beacon, and you can try again.`, secs: 5 });
     }
     Bus.emit('dare', { phase: how, id: d.id, node: d.n });
   },
@@ -127,7 +127,7 @@ Object.assign(Dare, {
       e.show(!!(d && d.n === e.n) || this.open(e.n));
       if (near < 7 && !G.did.dares && !G.cut && this.calm(e.n) && this.open(e.n)) {
         G.did.dares = 1;
-        if (Opt.get('hints')) UI.note({ title: 'A violet lamp', text: 'It dares you to fight this room under a condition. Failing costs nothing.', secs: 7 });
+        if (Opt.get('hints')) UI.note({ title: 'A violet lamp', text: 'It holds a dare. Light it, win this fight on its terms, and earn nacre. Failing costs nothing.', secs: 7 });
       }
     }
     if (!d || p.dead || G.cut) return;
@@ -180,7 +180,7 @@ Dare.add('dry', {
 Dare.add('turned', {
   name: 'Turn two blows',
   text: () => 'Parry twice, or dodge at the last instant, before the last foe here falls.',
-  short: 'You did not turn two.',
+  short: 'You did not turn two blows in time.',
   pay: 1.3,
   start(d) {
     d.n2 = 0;
@@ -195,7 +195,7 @@ Dare.add('turned', {
 Dare.add('chain', {
   name: 'One on the chain',
   text: () => 'Kill at least one foe here with the anchor, or a foe swung on its chain.',
-  short: 'None fell to the chain.',
+  short: 'Nobody fell to the chain.',
   pay: 1.1,
   start: d => (d.show = '0 of 1'),
   kill(d) {

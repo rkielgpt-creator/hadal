@@ -93,11 +93,11 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   NAME: {
     atk: 'Strike',
     roll: 'Roll',
-    heavy: 'Drop the anchor',
+    heavy: 'Heavy strike',
     flare: 'Raise the lantern',
-    cast: 'Throw the anchor',
-    heal: 'Drink the light',
-    lock: 'Watch one foe',
+    cast: 'Cast the anchor',
+    heal: 'Drink light',
+    lock: 'Lock on',
   },
   // ───── where the thumbs find things
   lay() {
@@ -340,22 +340,22 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   // something picked up: relics speak for themselves, the rest is named here
   ITEM: {
-    lead: ['sinker', 'First sounding weight', 'Bring both weights to the Sounding Stair.'],
+    lead: ['sinker', 'The first of two weights', 'Find the other, then ring the bell for home at the Sounding Stair.'],
     tinwhistle: ['breath', 'A tin whistle', 'Take it to Corrow’s basket at a landing.'],
   },
   found(d) {
     const s = d && typeof Sinkers !== 'undefined' && Sinkers.defs[d.item];
     if (s && !Story.shop && !Story.busy) return this.note({ svg: relic(d.item), title: s.name, text: s.rule, secs: 7 });
     if (d && d.item === 'lead.vents')
-      return this.note({ icon: 'sinker', title: 'The Foundry’s weight', text: 'The home bell doesn’t need it. The deeper road will.', secs: 7 });
+      return this.note({ icon: 'sinker', title: 'The Foundry’s weight', text: 'The bell for home can do without it. The road further down can’t, when it opens.', secs: 7 });
     if (d && /^lead\./.test(d.item) && G.bothWeights())
-      return this.note({ icon: 'sinker', title: 'Both weights collected', text: 'Ring the bell at the Stair’s right arch.', secs: 7 });
+      return this.note({ icon: 'sinker', title: 'You have both weights', text: 'Ring the bell for home in the right-hand arch of the Sounding Stair.', secs: 7 });
     const q = d && this.ITEM[String(d.item).split('.')[0]];
     if (q) this.note({ icon: q[0], title: q[1], text: q[2], secs: 6 });
   },
   keptNow(ok) {
     if (G.mode !== 'play' || G.cut) return;
-    this.el.kept.textContent = ok ? 'Written down' : 'This could not be written down';
+    this.el.kept.textContent = ok ? 'Saved' : 'Could not save';
     this.el.kept.classList.toggle('saved', !!ok);
     this.vis('kept', 1);
     clearTimeout(this.kt);
@@ -387,7 +387,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   pad(b) {
     const g = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean);
     return g && /dualsense|dualshock|054c|playstation/i.test(g.id)
-      ? { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2' }[b] || b
+      ? { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', View: 'Share' }[b] || b
       : b;
   },
   // ───── prompts for the first descent, one at a time. The story says each of them aloud too (Bus 'teach')
@@ -401,14 +401,14 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       ok: () => (UI.gone = (UI.gone || 0) + G.player.sp * 0.016) > 3,
     },
     look: { k: ['Mouse'], p: ['Right stick'], t: 'Right thumb', x: 'Look around', on: () => UI.shown.move === 2, ok: () => (G.did.look || 0) > 0.5 },
-    atk: { k: ['Left click'], p: ['RB'], i: 'atk', x: 'Strike up to 3 times', on: () => UI.foeNear(), ok: () => (G.did.atk || 0) >= 3 },
+    atk: { k: ['Left click'], p: ['RB'], i: 'atk', x: 'Strike, up to 3 in a row', on: () => UI.foeNear(), ok: () => (G.did.atk || 0) >= 3 },
     roll: { a: ['roll'], p: ['B'], i: 'roll', x: 'Roll through its swing', on: () => UI.shown.atk === 2 && UI.foeNear(), ok: () => G.did.rolled },
     lock: { a: ['lock'], p: ['R3'], i: 'lock', x: 'Lock on', on: () => !Input.auto && UI.shown.roll === 2 && G.combat, ok: () => G.did.lock },
     heavy: {
       k: ['Right click'],
       p: ['RT'],
       i: 'heavy',
-      x: 'Hold for a heavy strike',
+      x: 'Hold, then let go: a heavy strike',
       on: () => UI.shown.roll === 2 && G.combat,
       ok: () => G.did.heavy,
     },
@@ -425,7 +425,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['flare'],
       p: ['LB'],
       i: 'flare',
-      x: 'Parry just before impact',
+      x: 'Raise it as the blow lands to parry',
       on: () => UI.shown.heavy === 2 && (G.kills || 0) > 0 && UI.foeNear(),
       ok: () => G.did.parry,
       pr: 0.5,
@@ -443,7 +443,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['flare'],
       p: ['LB'],
       i: 'flare',
-      x: 'Burst her pearls',
+      x: 'Raise it to burst her pearls',
       on: () => !!(G.bossF && G.bossF.pearls && G.bossF.pearls.length),
       ok: () => !(G.bossF && G.bossF.pearls && G.bossF.pearls.length),
       pr: 1,
@@ -452,7 +452,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['cast'],
       p: ['LT'],
       i: 'cast',
-      x: 'Cast your anchor',
+      x: 'Cast your anchor at a foe',
       on: () => typeof HC !== 'undefined' && !!HC.cast && UI.shown.flare === 2 && UI.foeNear(9),
       ok: () => G.did.cast,
     },

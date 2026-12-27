@@ -262,7 +262,7 @@ class Cast {
     this.whirl = 0;
     if (!this.turns && !G.did.whirl && (G.did.casts = (G.did.casts | 0) + 1) === 3) {
       G.did.whirl = 1;
-      if (Opt.get('hints')) UI.note({ title: 'Round and round', text: 'Hold the cast instead of tapping it. The anchor whirls about you, then flies harder.', secs: 7 });
+      if (Opt.get('hints')) UI.note({ title: 'Whirl the anchor', text: 'Hold the cast instead of tapping it. The anchor swings round you, strikes everyone near, then flies out harder.', secs: 7 });
     }
     this.phase = 'fly';
     this.t = 0;
@@ -501,7 +501,7 @@ class Cast {
     if (dist2(f.core(), p.pos) > f.r + p.r + 1.6) return this.free();
     if (this.again && p.st > 0 && Flail.can(f)) return this.sling();
     if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
-      UI.note({ title: 'There is another use for him', text: 'Hold the cast while you haul a light foe in, and you swing it. Let go to throw it.', secs: 7 });
+      UI.note({ title: 'Swing a foe', text: 'Hold the cast again while the chain hauls a light foe in, and you swing it round you. Let go to throw it.', secs: 7 });
     this.rip();
   }
   // ───── the foe goes round

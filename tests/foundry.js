@@ -59,7 +59,7 @@ check(keeper.dead && G.did.vents && lair.flags.fallen && Story.F['lead.vents'], 
 check(!G.bothWeights(), 'the home bell took the wrong weight');
 await gate(lair, 'stair').run();
 await arrive();
-check(World.node.tpl === 'shoal.stair' && /Revisit/.test(gate(World.node, 'vents').text()), 'no way back');
+check(World.node.tpl === 'shoal.stair' && /Go back/.test(gate(World.node, 'vents').text()), 'no way back');
 check(!FX.smoke.length, 'smoke followed us home');
 
 // every room of its own has to turn up and to stand in the real game
