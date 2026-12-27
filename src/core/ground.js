@@ -41,6 +41,7 @@ const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._
 const SEA_FINE = 17,
   CAST_ORDER = (a, b) => (a.kind === 'terr' || a.kind === 'plain' ? 0 : 1) - (b.kind === 'terr' || b.kind === 'plain' ? 0 : 1) || (a.mesh._no || 0) - (b.mesh._no || 0);
 const GROUND_ORDER = ['plain', 'plainC', 'inst', 'instC', 'sway', 'swayC', 'terr', 'terrC'],
+  NO_LIGHT = new Float32Array(32),
   O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
 Object.assign(R, {
   tiles: new Map(),
@@ -80,6 +81,9 @@ Object.assign(R, {
       for (const s of t.statics) far = max(far, hypot(s.c[0] - f[0], s.c[2] - f[1]) + s.rad);
       t.b = { x: f[0], z: f[1], r: 0, end: far + b.band * (b.gold ? 2 : 1.6) + hi[1] * 0.35, age: 0, dir: 1, sd: random(), ...b };
       t.b.cap = t.hold === undefined ? 9 : t.hold;
+      // which way it lies from there, and half the angle it takes up
+      const dx = (lo[0] + hi[0]) / 2 - f[0], dz = (lo[2] + hi[2]) / 2 - f[1], wide = hypot(hi[0] - lo[0], hi[2] - lo[2]) / 2, way = hypot(dx, dz);
+      t.b.fan = [atan2(dx, dz), way > wide ? Math.asin(wide / way) : PI * (1 - (0.5 * way) / wide)];
     }
     this.tiles.set(t.key, t);
     if (!t.b) this.shadowsChanged(0.35);
@@ -256,12 +260,8 @@ Object.assign(R, {
   drawSilt(use) {
     const l = this.nearBanks || [];
     if (!l.length) return;
-    const p = use(this.P.silt);
-    this.frontUniform(p);
-    p.set('uSilt', this.silt)
-      .set('uPt', this.cam.P[5] * this.main.h * 0.5 * 0.013, this.q > 1 ? 6 : 4, 0, this.main.h > 900 ? 1.9 : 1.4)
-      .set('uHgt', this.hgt2 || this.hgt)
-      .set('uHR', this.hgt2 ? this.hr2 : this.hr);
+    const p = use(this.P.silt, 0.016);
+    p.set('uHgt', this.hgt2 || this.hgt).set('uHR', this.hgt2 ? this.hr2 : this.hr);
     gl.bindVertexArray(this.emptyVao);
     for (const b of l) {
       p.set('uB', b.s[0], b.s[1], b.s[2], smooth(0, 1, b.k));
@@ -690,10 +690,6 @@ Object.assign(R, {
         if (s.two) gl.enable(gl.CULL_FACE);
       }
     }
-    if (!refl) {
-      this.drawGrains(G, use);
-      this.drawSilt(use);
-    }
   },
   // what lies about on this ground: {m: layer, s: tiles to the metre, much: how much there is (0..1), drift: how unevenly, hues: four of [colour, roughness]}
   coat(p, c) {
@@ -706,9 +702,43 @@ Object.assign(R, {
     if (b) p.set('uBorn', b.x, b.z, b.r, b.band).set('uBorn2', b.cap, b.gold, k, b.sd);
     else p.set('uBorn', 0, 0, 0, 0).set('uBorn2', 0, 0, 0, 0);
   },
+  // Silt that is in the air: soft grains over the finished picture, before the sprites
+  drawLoose(c) {
+    const G = this._groups;
+    let any = this.nearBanks && this.nearBanks.length;
+    for (let i = 0; G && i < O_GRAIN.length && !any; i += 2) for (const s of G.get(O_GRAIN[i]) || []) if (s.b) any = 1;
+    if (!any) return;
+    let last = null;
+    const px = c.P[5] * this.comp.h * 0.5, fine = this.comp.h > 900 ? 2.2 : 1.6, big = this.q > 1 ? 9 : 7;
+    // grain: how large one is at a distance of one metre, in metres
+    const use = (p, grain) => {
+      p.use();
+      if (p !== last) {
+        last = p;
+        this.common(p, c.pos);
+        const n = this.lights.length ? 1 : 0;
+        p.set('uVP', c.VP)
+          .set('uPL', this._pl)
+          .set('uPC', n ? this._pc : NO_LIGHT)
+          .set('uAmbU', this.ambU)
+          .set('uSilt', this.silt)
+          .set('uZ', this.main.d)
+          .set('uNF', c.near, c.far)
+          .set('uRes', this.comp.w, this.comp.h)
+          .set('uPt', px * grain, big, 0.3, fine);
+        this.frontUniform(p);
+      }
+      return p;
+    };
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (G) this.drawGrains(G, use);
+    this.drawSilt(use);
+    gl.disable(gl.BLEND);
+  },
   // the silt that is on its way home, drawn from the vertices of the meshes themselves
   drawGrains(G, use) {
-    const px = this.cam.P[5] * this.main.h * 0.5;
     for (let i = 0; i < O_GRAIN.length; i += 2) {
       const l = G.get(O_GRAIN[i]);
       if (!l) continue;
@@ -718,14 +748,7 @@ Object.assign(R, {
         const b = s.b;
         if (!b || s.d > 34) continue;
         if (!b.out && s.c && b.cap > 1 && b.r - (hypot(s.c[0] - b.x, s.c[2] - b.z) + s.rad) > b.band * 1.6 + 4) continue; // home already
-        if (!p) {
-          p = use(this.P[O_GRAIN[i + 1]]);
-          p.set('uSilt', this.silt)
-            .set('uBnC', this.bornC)
-            .set('uBnD', this.bornD)
-            .set('uPt', px * 0.016, this.q > 1 ? 7 : 5, 0.3, this.main.h > 900 ? 1.9 : 1.4)
-            .set('uRes', this.main.w, this.main.h);
-        }
+        if (!p) p = use(this.P[O_GRAIN[i + 1]], 0.018);
         this.mesh(p, s.mesh);
         if (s.m) p.set('uM', s.m);
         if (b !== lb) this.born(p, (lb = b));
