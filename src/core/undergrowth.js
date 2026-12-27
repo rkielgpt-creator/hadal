@@ -312,6 +312,7 @@ const Undergrowth = {
   },
   // The hand-made ground does not come out of the generator, so what grows there is worked out here, in slices
   *home(W, run) {
+    if (run !== W.run) return; // he has left before its turn came
     const b = W.nodes[0].box,
       x0 = floor(b[0]) - 4,
       z0 = floor(b[1]) - 4,

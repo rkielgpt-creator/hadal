@@ -220,6 +220,7 @@ Break.add('jars', {
   chips: [0.42, 0.29, 0.21],
   tough: 0.55,
   light: true,
+  frail: true,
   sound: 'breakJug',
   crack: 'thudClay',
   holds(T, h) {
@@ -295,6 +296,7 @@ Break.add('creels', {
   matter: 'wood',
   tough: 0.75,
   light: true,
+  frail: true,
   sound: 'breakCreel',
   crack: 'breakCreel',
   holds(T, h) {
@@ -342,6 +344,7 @@ Break.add('creel', {
   matter: 'wood',
   tough: 0.8,
   light: true,
+  frail: true,
   sound: 'breakCreel',
   crack: 'breakCreel',
   holds(T, h) {

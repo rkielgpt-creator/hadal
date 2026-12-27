@@ -9,7 +9,7 @@
 //     solid          [x, z, of]: where the room has put something one cannot walk through for it, and which of its things that is (or which of them)
 //     matter         what it is made of, for chips and marks · tough  how much stronger than wood it is held together (1)
 //     wide, fling    how far in it a blow is felt, and how far its pieces fly, against a cask (1, 1)
-//     light          a roll goes through it · sound  when it gives · crack  when it only cracks
+//     light          a roll goes through it · frail  and so does whoever runs into it at full tilt · sound  when it gives · crack  when it only cracks
 //     holds(T, h)    what comes out of it, once for each of its things: h { p, d, of, by, hard }
 //     spills         how much of a thing has to be gone before it gives up what it holds (0.16)
 //     core           { of, at: [x, z, r, high], bare } what does not break with the rest and stands there afterwards, met by a blade as soon as so much of
@@ -27,6 +27,8 @@ const BREAK = {
   foe: [2.4, 0.55], // a foe's weapon
   body: [3.6, 0.7], // somebody thrown into it
   roll: [1.7, 0.5],
+  run: [2.4, 0.6],
+  tilt: 4.6, // metres a second at which nobody stops for a jar
   cast: [2.8, 0.5],
   ring: [1.9, 0.46], // the anchor whirled
   stoops: 1.4, // how far he goes down to what lies low (1: into his knees)
@@ -592,16 +594,11 @@ Object.assign(Break, {
     for (const f of [p, ...G.foes]) if (f.pos && f.v && !f.dormant && !f.gone && !f.far && !(f.fall && f.fall.on) && hypot(f.v[0], f.v[1]) > 0.9) this.walkers.push(f);
     this.thrown(dt);
     this.burn(dt);
-    // a roll goes through what is light. How fast it still is, only the ground tells; and what stands in its way has stopped it before he touches it
-    const was = this.was || p.pos;
-    if (dist2(p.pos, was) > 1.5 * dt) this.rolled = G.time;
-    this.was = p.pos.slice();
-    if (p.state === 'roll' && !p.dead && G.time - this.rolled < 0.12) {
-      const d = dirY(p.moveYaw),
-        a = vadd(p.pos, [0, 0.3, 0]),
-        b = vadd(p.pos, [0, 0.75, 0]);
-      for (const t of this.list) if (t.d.light && !(t.empty && !t.due) && dist2(t.p, p.pos) < t.far + 0.8 && !(t.by === p && G.time - t.at < 0.5) && G.sweep(a, b, vmad(a, d, 0.3), vmad(b, d, 0.3), t.wreck ? t.left : t.shell, 0.32)) t.hurt({ by: p, p: vlerp(a, t.mid, 0.5), d: vnorm([d[0], 0.25, d[2]]), hard: BREAK.roll[0], wide: BREAK.roll[1] });
-    }
+    // a roll goes through what is light, and a run through what is frail
+    const v = this.pace(p, dt);
+    if (p.dead);
+    else if (p.state === 'roll' && v > 1.5) this.through(p, dirY(p.moveYaw), 'light', BREAK.roll, 0.5);
+    else if (p.dash && p.state === 'move' && hypot(p.v[0], p.v[1]) > BREAK.tilt) this.through(p, dirY(atan2(p.v[0], p.v[1])), 'frail', BREAK.run, 0.15);
     for (const t of this.list)
       if (t.wreck)
         try {
@@ -613,6 +610,25 @@ Object.assign(Break, {
           t.empty = true;
         }
   },
+  // how fast somebody was a moment ago. Only the ground tells, and what stands in his way has stopped him before he touches it
+  pace(f, dt) {
+    const w = f.went || (f.went = { x: f.pos[0], z: f.pos[2], v: 0, t: 0 }),
+      v = hypot(f.pos[0] - w.x, f.pos[2] - w.z) / max(dt, 1e-3);
+    w.x = f.pos[0];
+    w.z = f.pos[2];
+    if (v > w.v || G.time - w.t > 0.1) {
+      w.v = v > 20 ? 0 : v; // he has been put somewhere else
+      w.t = G.time;
+    }
+    return w.v;
+  },
+  // somebody goes through what there is of one sort (light, frail) in his way, d. wait: seconds before the same thing feels him again
+  through(f, d, sort, [hard, wide], wait) {
+    const a = vadd(f.pos, [0, 0.3, 0]),
+      b = vadd(f.pos, [0, 0.75, 0]),
+      r = max(0.32, f.r || 0);
+    for (const t of this.list) if (t.d[sort] && !(t.empty && !t.due) && dist2(t.p, f.pos) < t.far + 0.5 + r && !(t.by === f && G.time - t.at < wait) && G.sweep(a, b, vmad(a, d, 0.3), vmad(b, d, 0.3), t.wreck ? t.left : t.shell, r)) t.hurt({ by: f, p: vlerp(a, t.mid, 0.5), d: vnorm([d[0], 0.25, d[2]]), hard, wide });
+  },
   // bodies on their way through the air, and what rolls
   thrown(dt) {
     if (dt < 1e-3) return;
@@ -620,6 +636,12 @@ Object.assign(Break, {
       const goes = !f.gone && !f.dormant && !f.within && f.fall && (f.fall.on || f.state === 'slung');
       if (!goes) {
         if (f.flew) f.flew = null;
+        const w = f.went;
+        if (!f.gone && !f.dormant && !f.within && !f.far && !f.dead && f.pos) {
+          const x = w ? f.pos[0] - w.x : 0,
+            z = w ? f.pos[2] - w.z : 0;
+          if (this.pace(f, dt) > BREAK.tilt) this.through(f, x || z ? vnorm([x, 0, z]) : dirY(f.yaw), 'frail', BREAK.run, 0.15);
+        }
         continue;
       }
       const c = f.core(),

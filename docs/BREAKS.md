@@ -9,7 +9,7 @@ Casks, pews, jars, candles, baskets, boats, crucibles and moulds can be broken w
 
 ## What happens to one
 
-- **Everything that strikes counts.** His blade, the anchor thrown or whirled, a foe's weapon, a body thrown into it, a load from overhead, the end of a leap. A roll goes through whatever is `light`.
+- **Everything that strikes counts.** His blade, the anchor thrown or whirled, a foe's weapon, a body thrown into it, a load from overhead, the end of a leap. A roll goes through whatever is `light`. A sprint, his or a foe's, goes through whatever is `frail`, so that nobody is stopped dead by a jar.
 - **He turns to it.** With no foe near, a strike aims at the nearest thing before him (`Break.before`) and he stoops to what is low (`Motion.stoop`). The anchor does the same.
 - **It breaks where it was struck.** A blow wears down the bonds round it. What still hangs together and has its weight over its feet stays. The rest falls as separate bodies, and a piece that lands hard breaks again.
 - **It lies there until he rests.** `n.flags` keeps that it is broken, and `Break.past` how it lies. That lasts as long as the game runs. After a reload its place is empty until the next rest.

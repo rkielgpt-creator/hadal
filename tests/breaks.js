@@ -1,7 +1,7 @@
 // node tools/dry.mjs tests/breaks.js --seed 112          REGION=kelp: that one alone
 // What stands about and can be broken: every kind has a room here that shows it. Its twin made of parts is as large as the whole. A few strikes
 // break it, the whole is left out and its walls are gone, what it held comes out, and all of it comes to rest on the ground or in the water. It lies as it
-// lay when he comes back, and stands again after a rest. Whatever flies, falls or rolls does it too, but a roll only what is light. Many at once find
+// lay when he comes back, and stands again after a rest. Whatever flies, falls or rolls does it too, but a roll only what is light and a run only what is frail. Many at once find
 // room, and nothing is left when he goes.
 const check = (ok, why) => {
   if (!ok) throw Error((G.region || 'boot') + ': ' + why);
@@ -53,7 +53,7 @@ const fresh = () => {
   G.clearFoes();
   Scald.list.length = 0;
   I.mag = 0;
-  I.castHeld = false;
+  I.run = I.castHeld = false;
   told.length = heard.length = 0;
 };
 // a spot dist from t with nothing between, and level ground: [x, y, z, the way to it]
@@ -325,6 +325,30 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
           step(45);
           return t;
         },
+        run() {
+          const [t, q] = from(2.8, false);
+          if (!t) return null;
+          put(q);
+          I.mag = 1;
+          I.yaw = q[3];
+          I.run = true;
+          step(52);
+          const past = (p.pos[0] - t.mid[0]) * sin(q[3]) + (p.pos[2] - t.mid[2]) * cos(q[3]);
+          if (d.frail) check(past > 0, `a ${id} stops him at a run, ${-past.toFixed(2)} m before its middle`);
+          return t;
+        },
+        async rush() {
+          const [t, q] = from(3.2);
+          put(near(t, 5) || q);
+          const f = await G.spawnFoe('chorister', { x: q[0], z: q[2], yaw: q[3], guest: true, trait: false, seed: 5 });
+          if (f.dormant && f.wake) f.wake();
+          f.mind.think = () => null;
+          for (let i = 0; i < 45; i++) {
+            f.go2((sin(q[3]) * 8) / 60, (cos(q[3]) * 8) / 60, 1 / 60);
+            step(1);
+          }
+          return t;
+        },
         async thrown() {
           const [t, q] = from(3.2);
           put(near(t, 5) || q);
@@ -355,8 +379,8 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
       fresh();
       const t = await ways[way]();
       if (!t) continue;
-      if (way === 'roll' && !d.light) {
-        check(!t.wreck, `a roll goes through a ${id}`);
+      if (!(way === 'roll' ? d.light : way === 'run' || way === 'rush' ? d.frail : true)) {
+        check(!t.wreck, `a ${way} goes through a ${id}`);
         check(hypot(p.pos[0] - t.mid[0], p.pos[2] - t.mid[2]) > 0.3, `he has rolled into a ${id}`);
       } else check(t.wreck, `${way} does nothing to a ${id} at ${t.p.map(v => v.toFixed(1))}, he at ${p.pos.map(v => v.toFixed(1))}`);
     }

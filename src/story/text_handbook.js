@@ -104,7 +104,7 @@ const Handbook = Registry('handbook page');
     breaks: {
       name: 'What can be broken',
       text: () => [
-        'Much of what stands about can be broken. Strike it, cast the anchor at it with {cast}, or throw a foe into it. A roll goes through the light things.',
+        'Much of what stands about can be broken. Strike it, cast the anchor at it with {cast}, or throw a foe into it. A roll goes through the light things, and you can run straight through jars and baskets.',
         'If oil runs out, raise the lantern beside it with {flare}. The oil burns for a few seconds, and hurts everyone who stands in it.',
         ...Object.values(Break.defs).filter(d => d.tells && G.did['broke.' + d.id]).map(d => d.tells),
         'What you break stays broken until you rest at a beacon.',

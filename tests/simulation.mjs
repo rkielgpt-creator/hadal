@@ -65,7 +65,15 @@ const strikes = Array.from({length:5000}, (_,i) => {
   });
   return [a,b,i%5 ? xyz() : a,i%5 ? xyz() : b,caps,0.16];
 });
-for (const args of strikes) pairs(old.G.sweep(...args),next.G.sweep(...args));
+for (const args of strikes) {
+  const was = old.G.sweep(...args), is = next.G.sweep(...args);
+  // it now says as well which of the lines was struck
+  if (is) {
+    assert(args[4].includes(is.cap) && is.cap[3]===is.part);
+    delete is.cap;
+  }
+  pairs(was,is);
+}
 measure('strikes', ({G})=>{
   let y=0;
   for (const args of strikes) y += G.sweep(...args)?.s || 0;
