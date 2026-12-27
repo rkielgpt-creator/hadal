@@ -14,7 +14,7 @@ fish: [{ kind: 'candle', n: 96, schools: 4, cruise: 0.55, ring: [1.2, 2.3], lure
 
 - They swim in schools round a point that wanders where he is going. A school that falls behind the camera turns up again ahead, out of the dark.
 - When he stands still they come and circle his lantern, the biggest school first. A lamp or a flame draws them now and then (`lure`).
-- They part round him, bolt from a blow, a flare, a death or a slam, and carry each other along when they do. In a fight they leave five metres clear.
+- They part round him, bolt from a blow, a flare, a death or a slam, and carry each other along when they do. When a fight starts they bolt from it, and while it lasts they keep to the edge of it.
 - They keep away from every foe, and furthest from one that lies in wait. The handbook tells the player so.
 
 To make them bolt from something new, call `Fish.scare([x, y, z], metres, how much)`.
