@@ -48,6 +48,7 @@ class Player {
     this.st = 100;
     this.flask = this.maxFlask;
     this.stT = 0;
+    this.faltered = -9;
     this.state = 'move';
     this.clip = null;
     this.ct = 0;
@@ -214,11 +215,17 @@ class Player {
   tryBuffered(I) {
     const b = this.buf;
     if (!b) return;
-    if (G.time - b.t > (HWAIT[b.a] || 0.4)) {
+    const left = (HWAIT[b.a] || 0.4) - (G.time - b.t);
+    if (left < 0) {
       this.buf = null;
       return;
     }
-    if (!this.can(b.a) || (this.st <= 0 && b.a !== 'heal')) return;
+    if (!this.can(b.a)) return;
+    if (this.st <= 0 && b.a !== 'heal') {
+      // will he have the strength for it before the wish is over?
+      if (max(0, this.stT) - this.st / (46 * this.mods.regen) > left) this.falters();
+      return;
+    }
     const a = b.a;
     if (this.cast.on) {
       this.cast.press(a, I);
@@ -268,6 +275,15 @@ class Player {
         Snd.play('deny', { v: 0.5 });
       }
     }
+  }
+  // he means to, and has nothing left to do it with: the anchor comes up a hand's breadth and sinks back
+  falters() {
+    this.buf = null;
+    if (abs(G.time - this.faltered) < 1.1) return;
+    this.faltered = G.time;
+    this.mo.shove(1.8, 0);
+    UI.deny();
+    Snd.play('strain', { p: this.pos });
   }
   begin(n, I) {
     const c = HC[n],

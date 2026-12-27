@@ -542,24 +542,37 @@ class Hollow extends Walker {
     this.loose = [D(HB.BOOK, 1, 0.12, { k: 5 }), D(HB.LEAD, 1, 0.16)];
     if (K.over) for (const i of [HB.KB, HB.KL, HB.KR]) this.loose.push(D(i, 3, 0.3, { k: 22, d: 4, m: 0.5 }));
     if (K.over === 'net') for (let i = 0; i < 5; i++) this.loose.push(D(HB.CK + i, 3, 0.34, { up: 1, k: 1.2, d: 2.6, m: 1.1 }));
-    this.line = new Tail(g, 1, g.b[HB.LN], HB.LN, 5, 0.6 * s, { r: 0.012, grav: -9, drag: 1.6, stir: 0.02 });
+    this.line = new Tail(g, 1, g.b[HB.LN], HB.LN, 5, 0.6 * s, { r: 0.012, grav: -9, drag: 1.6, stir: 0.004 });
     this.cape = K.cape ? this.sew(CAPES[K.cape]) : null;
     this.cloths = this.cape ? [this.cape] : [];
   }
   sew(c) {
     const g = this.rig,
       s = this.k,
-      n = 10,
+      n = 13,
       m = (b, p) => g.attach(b, vmul(p, s)),
-      cape = new Cloth({
+      // wool falls in more folds than oilskin and sailcloth do, and no two of them wear theirs alike
+      own = HOLLOWS.indexOf(this.K),
+      hung = gathered({
+        cols: Array.from({ length: n }, (_, i) => i / (n - 1)),
+        rows: 13,
+        wide: [c.w, c.w + c.fl],
+        span: [0.464, 0.3 + 0.4 * (c.w + c.fl)],
+        folds: pleats(n, c.kind ? 2.4 : 3.4, own + 1),
+        drop: u => c.h * (1 + 0.06 * sin(own * 2.1) * (u - 0.5)),
+      }),
+      cape = new HeroCloth({
         nx: n,
         ny: 13,
         w: c.w * s,
         flare: c.fl * s,
         h: c.h * s,
+        cut: (i, j) => vmul(hung[j][i], s),
+        stiffY: 0.22,
         pin: i => {
-          const u = (i / (n - 1)) * 2 - 1;
-          return m(3, [-u * 0.232, 1.485 - 0.035 * u * u, -0.16 + 0.08 * u * u]);
+          const [x, , z] = hung[0][i],
+            u = x / 0.232;
+          return m(3, [-x, 1.485 - 0.035 * u * u, -0.16 + 0.08 * u * u - max(z, -0.01)]);
         },
         colliders: () => {
           const P = g.P;
@@ -571,7 +584,9 @@ class Hollow extends Walker {
             [P[15], P[16], 0.085 * s],
             [P[19], P[20], 0.085 * s],
             [m(3, [0.1, 1.47, -0.02]), m(3, [-0.1, 1.47, -0.02]), 0.13 * s],
-            [P[HB.LN + 1], P[HB.LN + 4], 0.03 * s],
+            // the line at his belt hangs under it: as thick here as half the way from one thread to the next, or it finds its way between two
+            [P[HB.LN + 1], P[HB.LN + 3], 0.06 * s],
+            [P[HB.LN + 3], vlerp(P[HB.LN + 3], P[HB.LN + 4], 1.8), 0.06 * s],
           ];
         },
         layer: c.kind === 1 ? 31 : c.kind === 2 ? 5 : 25, // oilskin, canvas, wool

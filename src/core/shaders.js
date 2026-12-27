@@ -267,7 +267,7 @@ void clothPaint(inout vec3 alb,inout float rough,inout float metal,inout float e
  alb=mix(ox,vec3(.23,.205,.165),clamp(b*b*.62+tl*.42*(.25+n2),0.,.8));alb*=mix(1.,.62,smoothstep(.16,.0,hem));
  alb=mix(alb,vec3(.150,.060,.042)*(.35+1.1*th),worn*.8);alb*=mix(.6,1.,smoothstep(0.,.03,edge));
  float bd=abs(edge-.055);float line=smoothstep(.0055,.0025,bd)+smoothstep(.004,.0015,abs(edge-.075));float tk=step(abs(fract(q.y*14.)-.5),.10)*step(edge,.072)*step(.055,edge);float big=step(abs(fract(q.y*2.8)-.5),.03)*step(edge,.115)*step(.055,edge);
- float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao=mix(.55,1.,smoothstep(0.,.35,u.y));}
+ float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao*=mix(.55,1.,smoothstep(0.,.35,u.y));}
 #endif
 // dx, dy: the slopes of p, taken by the caller where every pixel passes
 vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);dx+=dx*uMip.y;dy+=dy*uMip.y;
@@ -284,12 +284,19 @@ void main(){
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
  if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
  #endif
+ #ifdef CLOTH
+ // shade lies in its folds, whichever side of it is seen, and what stands out is worn
+ float deep=gl_FrontFacing?vK.r:-vK.r;ao=1.-.72*smoothstep(-.1,.9,deep);
+ #endif
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
  vec4 a1=texture(uArt,vU),a2=texture(uArt2,vU);if(a1.a<.5)discard;alb=a1.rgb*a1.rgb*uTint;rough=max(a2.r,.06);metal=a2.g;em=a2.b;sss=.18;
  {vec2 e=1.2/vec2(textureSize(uArt2,0));nm=n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
  #elif defined(CLOTH)
  clothPaint(alb,rough,metal,em,sss,ao);
+ #endif
+ #ifdef CLOTH
+ alb*=1.2-.75*smoothstep(-.7,.9,deep);
  #endif
  #ifdef SKIN
  if(uFx.w>0.){ // living light: two rows of photophores with a pulse that runs down the limb
@@ -536,7 +543,7 @@ uniform vec4 uCl;out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;fla
 #endif
 void main(){
 #ifndef DEPTH
-vec3 n=normalize(c_n),t=normalize(c_t-n*dot(c_t,n));vP=c_p;vR=mat3(t,cross(n,t),n);vN=vec3(0,0,1);vU=c_u;vB=vec3(c_u*uCl.xy*5.,0.);vC=vec4(.4,.1,.1,.9);vK=vec4(1,0,0,.2);vL=vec3(uLay,5.,0.);vF=vec4(0.,1.,.0,0.);vG=vec3(1.);
+float deep=length(c_n);vec3 n=c_n/deep,t=normalize(c_t-n*dot(c_t,n));vP=c_p;vR=mat3(t,cross(n,t),n);vN=vec3(0,0,1);vU=c_u;vB=vec3(c_u*uCl.xy*5.,0.);vC=vec4(.4,.1,.1,.9);vK=vec4(deep-2.,0,0,.2);vL=vec3(uLay,5.,0.);vF=vec4(0.,1.,.0,0.);vG=vec3(1.);
 #endif
 gl_Position=uVP*vec4(c_p,1.);}`;
 // what floats in the air (src/core/air.js): places worked out here from nothing but a number, wrapped round the camera
