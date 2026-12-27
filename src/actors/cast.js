@@ -1,6 +1,7 @@
 // ───────────────────────── the cast: Fluke thrown on its chain, and what comes of it ─────────────────────────
 // Tap, and it flies. Keep the button down and it goes round overhead instead, wider and through everyone near, until it is let go: then it
 // flies harder for every turn it made. Each turn after the first takes breath. Walls draw it in, and iron stops it. (RING, in clips.js, has its numbers.)
+// Hold it again while a light foe is being hauled in, and he swings the foe instead. (flail.js)
 // Things in the world the anchor can bite. kind 'pull' brings something down or over; 'go' takes the hero to it (to: where he lands).
 // Hooks.add({p:[x,y,z], r:.6, kind:'pull', on(player){…}}) gives back the hook with remove(). once: true removes it after one use.
 const Hooks = {
@@ -29,6 +30,10 @@ class Cast {
   }
   get flying() {
     return this.phase === 'go';
+  }
+  // is this the one going round on the chain? Nobody should be looking at it
+  swings(f) {
+    return this.phase === 'swing' && this.f === f;
   }
   get reach() {
     return 9.5 * this.p.mods.cast;
@@ -96,11 +101,13 @@ class Cast {
       b = p.body,
       hand = p.rig.swordP;
     this.t += dt;
+    this.again = I.castHeld;
     if (this.phase === 'wind') this.wind(dt, hand, I);
     else if (this.phase === 'ring') this.ring(dt, hand, I);
     else if (this.phase === 'fly') this.fly(dt, hand);
     else if (this.phase === 'bite') this.bitten(dt);
     else if (this.phase === 'come') this.come(dt);
+    else if (this.phase === 'swing') this.swing(dt, hand, I);
     else if (this.phase === 'go') this.go(dt);
     else if (this.phase === 'strain') this.strain(dt);
     else if (this.phase === 'back') this.back(dt, hand);
@@ -410,6 +417,8 @@ class Cast {
         y = yawOf(p.pos, f.pos),
         near = f.r + p.r + 0.72;
       this.phase = 'come';
+      // one that has fallen has no feet to stumble on: it is dragged by what is in it
+      this.drag = f.fall && f.fall.on ? f.core() : null;
       this.a = f.pos.slice();
       this.b = [p.pos[0] + sin(y) * near, 0, p.pos[2] + cos(y) * near];
       const d = dist2(this.a, this.b);
@@ -445,6 +454,16 @@ class Cast {
       this.free();
       return;
     }
+    if (this.snag(f, dt, this.drag ? lerp(this.drag[0], this.b[0], e) : x, this.drag ? lerp(this.drag[2], this.b[2], e) : z)) return;
+    if (this.drag) {
+      const at = this.drag;
+      Flail.hold(f, [lerp(at[0], this.b[0], e), max(lerp(at[1], World.height(cx, cz) + 0.55, u) + 0.2 * sin(PI * u), World.height(cx, cz) + 0.2), lerp(at[2], this.b[2], e)]);
+      if (random() < dt * 40) FX.splashOrDust([f.pos[0], 0, f.pos[2]], 0.3);
+      this.hang();
+      p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
+      if (u >= 1) this.reel();
+      return;
+    }
     const was = [f.pos[0], f.pos[2]];
     f.pos[0] = cx;
     f.pos[2] = cz;
@@ -455,7 +474,189 @@ class Cast {
     if (random() < dt * 40) FX.splashOrDust([cx, 0, cz], 0.25);
     this.hang();
     p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
-    if (u >= 1) this.rip();
+    if (u >= 1) this.reel();
+  }
+  // drawn straight into something that does not give, on its way to (x, z), it is broken on that and the anchor comes out. What it only brushes it goes round
+  snag(f, dt, x, z) {
+    const a = this.drag ? f.core() : f.pos,
+      d = hypot(x - a[0], z - a[2]),
+      way = vnorm([this.b[0] - this.a[0], 0, this.b[2] - this.a[2]]);
+    if (!(dt > 0) || d < 1e-3) return false;
+    for (let s = min(d, 0.25); ; s = min(d, s + 0.25)) {
+      const at = [lerp(a[0], x, s / d), f.core()[1], lerp(a[2], z, s / d)],
+        n = Flail.solid(at[0], 1e9, at[2], f.r * 0.7);
+      if (n && vdot(n, way) < -0.66) {
+        this.free();
+        Flail.dash(f, at, n, max(6, d / dt), this.p);
+        return true;
+      }
+      if (s >= d) return false;
+    }
+  }
+  // it has come within reach: swing it, or tear the anchor out of it
+  reel() {
+    const p = this.p,
+      f = this.f;
+    // something on the way has held it back, and the anchor comes alone
+    if (dist2(f.core(), p.pos) > f.r + p.r + 1.6) return this.free();
+    if (this.again && p.st > 0 && Flail.can(f)) return this.sling();
+    if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
+      UI.note({ title: 'There is another use for him', text: 'Hold the cast while you haul a light foe in, and you swing it. Let go to throw it.', secs: 7 });
+    this.rip();
+  }
+  // ───── the foe goes round
+  sling() {
+    const p = this.p,
+      f = this.f;
+    Flail.take(f);
+    this.phase = 'swing';
+    this.t = 0;
+    this.turns = 0;
+    this.ang = yawOf(p.pos, f.pos);
+    this.came = 0;
+    this.spin = 3.5;
+    this.len = max(0.7, dist2(p.pos, f.pos));
+    this.high = f.core()[1] - p.pos[1];
+    this.grip = clamp(-vdot(this.off, this.d), 0.5, 1.15);
+    this.struck = new Set();
+    this.la = f.core();
+    this.let = false;
+    this.wave = 0;
+    this.eye = p.lock === f; // the camera would go round with it
+    if (this.eye) p.lock = null;
+    p.aimF = null;
+    p.start('castO', 14);
+    p.last = null;
+    p.wary = 4;
+    p.mo.drop(1);
+    this.tire();
+    Snd.play('effort', { p: p.pos, v: 0.8 });
+    Snd.play('whirlTurn', { p: p.pos, r: 0.72, v: 0.9 });
+  }
+  tire() {
+    const p = this.p;
+    p.st = max(-18, p.st - FLAIL.stam * p.mods.stam * lerp(0.75, 1.5, sat((this.f.mass || 1) - 0.6)));
+  }
+  swing(dt, hand, I) {
+    const p = this.p,
+      f = this.f;
+    if (p.state !== 'castO') return this.drop();
+    if (f.gone || (f.dead && !(f.fall && f.fall.on))) {
+      p.start('castB', 14);
+      return this.free();
+    }
+    if (!(dt > 0)) return;
+    if (!I.castHeld) this.let = true;
+    p.stT = max(p.stT, 0.3);
+    // heavy things are slow to get going, and slower round
+    const M = clamp(f.mass || 1, 0.6, 2.2),
+      full = TAU / (FLAIL.turn * (0.75 + 0.25 * M)),
+      was = this.came;
+    this.spin = damp(this.spin, full, 5.5 / M, dt);
+    const da = this.spin * dt;
+    this.ang -= da;
+    this.came += da;
+    this.len = damp(this.len, FLAIL.out * lerp(1, p.mods.cast, 0.5), 5, dt);
+    this.high = damp(this.high, FLAIL.high, 6, dt);
+    p.yaw = p.moveYaw = wrapA(this.ang);
+    const a = this.ang,
+      out = [sin(a), 0, cos(a)],
+      side = [-out[2], 0, out[0]], // the way it is going
+      x = p.pos[0] + out[0] * this.len,
+      z = p.pos[2] + out[2] * this.len,
+      sp = this.spin * this.len,
+      rise = World.height(x, z) - p.pos[1],
+      at = [x, max(p.pos[1] + this.high, World.height(x, z) + (rise < 0.9 ? 0.6 : 0)), z],
+      n = Flail.solid(x, at[1], z, 0.26);
+    if (n) {
+      // something is in the way of it that does not give
+      Flail.dash(f, at, n, sp, p);
+      this.f = null;
+      this.watch(f);
+      Flail.loose(f, [n[0] * 1.6, 0.8, n[2] * 1.6], p);
+      p.start('castB', 14);
+      return this.free();
+    }
+    Flail.hold(f, at, vmul(side, sp), out);
+    if (floor(this.came / TAU) > floor(was / TAU)) {
+      this.turns++;
+      this.struck.clear();
+      if (this.turns >= FLAIL.turns + p.mods.turns || p.st <= 0) this.let = true;
+      else if (!this.let) {
+        this.tire();
+        Snd.play('whirlTurn', { p: p.pos, r: 0.74 + 0.06 * this.turns, v: 0.95 });
+      }
+    }
+    if (this.came > 0.6)
+      Flail.sweep(f, this.la, at, out, this.struck, 0.3, (o, h) => {
+        Flail.strike(f, o, h.p, vmul(side, sp), FLAIL.dmg * (0.8 + 0.2 * M), FLAIL.poise * (0.75 + 0.25 * M), 'swung', p);
+        this.spin *= 0.6; // it costs the swing something to go through a body
+      });
+    this.la = at;
+    p.trail.add(vmad(at, out, 0.05), vmad(at, out, 0.8), 0.35);
+    if (random() < dt * 22 * FX.q && World.height(x, z) < -0.01) FX.splashOrDust([x, 0, z], 0.22);
+    // the anchor stays in it, and the chain is straight
+    const w = vnorm(vsub(at, hand));
+    this.d = vnorm(vlerp(this.d, w, 1 - exp(-20 * dt)));
+    this.o = vmad(at, this.d, -this.grip);
+    this.q = qmul(qlookZ(this.d, [0, 1, 0]), qaxis(0, 0, 1, this.roll || 0));
+    // let go when it is on its way to where he is looking, and not before it has some speed
+    if (this.let && this.came > PI * 0.8) {
+      const to = this.mark(I, f),
+        way = to ? yawOf(at, to.pos) : this.y0,
+        e = wrapA(atan2(side[0], side[2]) - way);
+      if (abs(e) < da * 0.75 + 0.06 || this.came > (FLAIL.turns + p.mods.turns + 1.2) * TAU) this.fling(at, to, way, sp);
+    }
+  }
+  watch(f) {
+    if (this.eye && !f.dead && !f.gone && !this.p.lock) this.p.lock = f;
+    this.eye = false;
+  }
+  // whom to throw it at: the lock, or whoever is nearest the middle of what he sees
+  mark(I, f) {
+    const p = this.p,
+      lk = p.lock && !p.lock.dead && p.lock !== f ? p.lock : null,
+      y0 = (this.y0 = I.mag > 0.25 ? I.yaw : G.cam.yaw);
+    if (lk && dist2(lk.pos, p.pos) < 11) return lk;
+    let best = null,
+      bs = 0.8;
+    for (const o of G.foes) {
+      if (o === f || o.dead || o.dormant || o.gone) continue;
+      const d = dist2(o.pos, p.pos);
+      if (d > 10) continue;
+      const s = abs(wrapA(yawOf(p.pos, o.pos) - y0)) + d * 0.025;
+      if (s < bs) {
+        bs = s;
+        best = o;
+      }
+    }
+    return best;
+  }
+  fling(at, to, way, sp) {
+    const p = this.p,
+      f = this.f,
+      v = FLAIL.throw * clamp(sp / 17, 0.65, 1) * (1.12 - 0.12 * (f.mass || 1)) * sqrt(p.mods.haul),
+      goal = to ? to.core() : [at[0] + sin(way) * 5.5, 0, at[2] + cos(way) * 5.5];
+    if (!to) goal[1] = World.height(goal[0], goal[2]) + 0.5;
+    this.f = null;
+    this.watch(f);
+    Flail.loose(f, Flail.aim(f, at, goal, v), p, to);
+    G.did.flung = (G.did.flung | 0) + 1;
+    this.d = vnorm([sin(way), 0.05, cos(way)]);
+    this.phase = 'back';
+    this.t = 0;
+    this.hold = 0.16;
+    this.thrown = true;
+    this.from = this.o.slice();
+    this.wave = 0.6;
+    p.aimF = null;
+    p.aimYaw = p.moveYaw = p.turnY = way;
+    p.turnT = 0.3;
+    p.start('castF', 22);
+    Snd.play('whirlLoose', { p: p.pos, r: 0.85 });
+    Snd.play('effort', { p: p.pos, v: 0.9, r: 0.92 });
+    G.shake(0.2);
+    Input.buzz(25);
   }
   go(dt) {
     const p = this.p,
@@ -519,6 +720,7 @@ class Cast {
     FX.splashOrDust(p.pos, 0.5);
   }
   free() {
+    if (this.f && this.f.fall) this.f.fall.pin = null;
     this.phase = 'back';
     this.t = 0;
     this.hold = 0.04;
@@ -529,6 +731,10 @@ class Cast {
     if (this.t < this.hold) {
       this.wave = min(0.7, this.wave + dt * 4);
       return;
+    }
+    if (this.thrown) {
+      this.thrown = false;
+      this.p.start('castB', 12);
     }
     const d = vdist(this.from, hand),
       T = clamp(d / 21, 0.14, 0.5),
@@ -553,8 +759,16 @@ class Cast {
   }
   // give the anchor back to the hand
   end(back) {
-    const b = this.p.body;
+    const b = this.p.body,
+      f = this.f;
+    if (f && f.fall && this.phase !== 'swing') f.fall.pin = null;
+    // struck, or rolled away, with someone still on the chain: it goes where it was going
+    if (this.phase === 'swing' && f && !f.gone) {
+      this.watch(f);
+      Flail.loose(f, vmul([-cos(this.ang), 0.05, sin(this.ang)], min(6, this.spin * this.len * 0.5)), this.p);
+    }
     this.phase = '';
+    this.thrown = false;
     this.whirl = 0;
     this.f = this.h = null;
     b.line = null;
@@ -571,7 +785,7 @@ class Cast {
     const b = this.p.body,
       E = vadd(this.o, qrot(this.q, [0, 0, -0.223])),
       L = vdist(hand, E),
-      taut = this.phase === 'bite' || this.phase === 'come' || this.phase === 'go' || this.phase === 'strain';
+      taut = this.phase === 'bite' || this.phase === 'come' || this.phase === 'go' || this.phase === 'strain' || this.phase === 'swing';
     this.tight = damp(this.tight || 0, taut ? 1 : this.phase === 'fly' ? 0.55 : 0, taut ? 18 : 7, dt);
     const n = 15,
       l = (b.line = b.line || []),

@@ -111,6 +111,9 @@ float fb2(vec2 u,ivec2 per,int o,int s){float a=.5,r=0.;for(int i=0;i<o;i++){vec
 vec3 vor(vec2 p,int per,int s,float j){ivec2 i=ivec2(floor(p));vec2 f=fract(p);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 h=h2(i+ivec2(x,y),per,s);vec2 r=vec2(x,y)+.5+(h-.5)*j-f;float d=length(r);if(d<a){b=a;a=d;id=h.x;}else if(d<b)b=d;}return vec3(a,b,id);}
 // nearest cell with the vector to it: xy offset, z distance, w id
 vec4 vod(vec2 p,int per,int s,float j){ivec2 i=ivec2(floor(p));vec2 f=fract(p);vec4 b=vec4(0.,0.,9.,0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 h=h2(i+ivec2(x,y),per,s);vec2 r=vec2(x,y)+.5+(h-.5)*j-f;float d=length(r);if(d<b.z)b=vec4(-r,d,h.x);}return b;}
+// how far to the border between the nearest cell and the next, the same width all along it; and the id of the border
+vec2 vob(vec2 p,int per,int s){ivec2 i=ivec2(floor(p)),bi=ivec2(0);vec2 f=fract(p),m=vec2(0.);float d=9.,a=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 r=vec2(x,y)+h2(i+ivec2(x,y),per,s)-f;float e=dot(r,r);if(e<d){d=e;m=r;bi=ivec2(x,y);}}
+ float o=h2(i+bi,per,s).x;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 g=bi+ivec2(x,y);vec2 h=h2(i+g,per,s),r=vec2(g)+h-f;if(dot(r-m,r-m)<1e-5)continue;float e=dot(.5*(m+r),normalize(r-m));if(e<a){a=e;id=fract((h.x+o)*7.31);}}return vec2(a,id);}
 float line(float x,float w){return smoothstep(w,0.,abs(x));}
 // planes that do not quite meet: stone where it broke, hide where it creased
 float faces(vec2 p,int per,int s){vec4 v=vod(p,per,s,1.);return dot(v.xy,h2(ivec2(int(v.w*4095.),s),4096,s+2)-.5);}
@@ -124,13 +127,13 @@ const FS_DETAIL_H =
   `
 in vec2 uv;out vec4 o;uniform int uL;
 void main(){vec2 u=uv;float h=.5,r=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
- if(uL==0){ // stone: broken faces, a few cracks that open and die out, pits gathered where it is soft
-  float n=fb(u,5,6,2),soft=smoothstep(-.04,.26,fb(u,5,3,41));vec2 q=u+vec2(fb(u,26,2,5),fb(u,26,2,6))*.016;
-  float fc=faces(u*4.+w*.6,4,1)*.34+faces(u*10.+w*1.2,10,5)*.25+faces(u*23.+w*2.,23,8)*.13;
-  vec3 v=vor(u*3.+w*.8+vec2(fb(u,19,3,6),fb(u,19,3,7))*.075,3,1,1.),v2=vor(u*8.+w*1.3+vec2(fb(u,37,2,8),fb(u,37,2,9))*.11,8,4,1.);
-  float open=smoothstep(-.10,.22,fb(u,3,3,21)),cr=smoothstep(.008+.050*open,.0,v.y-v.x)*smoothstep(.02,.25,open),hair=smoothstep(.05,.0,v2.y-v2.x)*smoothstep(.0,.16,fb(u,4,3,31));
-  vec3 a=vor(q*19.,19,9,1.),b=vor(q*43.,43,12,1.);float pit=max(smoothstep(.46,.12,a.x)*step(.62,a.z)*soft,smoothstep(.42,.10,b.x)*step(.5,b.z)*(.25+.75*soft)*.62);
-  h=.58+fc+n*.52-cr*.46-hair*.20-pit*.24+fb(u,64,3,7)*.13;r=.52+n*.38+pit*.20+cr*.2+soft*.06;}
+ if(uL==0){ // stone: it broke along flat faces, scaled off in thin flakes, and opened along a few straight cracks
+  float n=fb(u,5,4,2),soft=smoothstep(-.02,.26,fb(u,5,3,41)),lone=smoothstep(-.02,.24,fb(u,3,3,21));vec2 q=u+w*.10,tooth=vec2(fb(u,44,2,6),fb(u,44,2,7));
+  float bk=smoothstep(-.16,.14,fb(u,4,3,61)),fc=faces(q*3.,3,1)*.30+faces(q*7.+tooth*.10,7,4)*.40*(.35+.65*bk)+faces(q*16.+tooth*.16,16,8)*.26*bk+faces(q*37.+tooth*.2,37,18)*.10*bk;
+  vec2 v=vob(q*3.+tooth*.030,3,1),v2=vob(q*7.+tooth*.045,7,4);float run=lone*step(.30,v.y),cr=pow(max(0.,1.-v.x/(.010+.022*run)),.7)*smoothstep(.0,.35,run),hair=pow(max(0.,1.-v2.x/.020),.7)*step(.62,v2.y)*smoothstep(.02,.20,fb(u,4,3,31));
+  float fl=fb(u,6,5,51)+tooth.x*.03,flake=smoothstep(.0,.012,fl)*.5+smoothstep(.15,.162,fl)*.5;
+  vec4 a=vod(q*24.,24,9,1.),b=vod(q*57.,57,12,1.);float pit=max(smoothstep(.34,.10,a.z)*step(.80,a.w)*soft,smoothstep(.40,.12,b.z)*step(.72,b.w)*(.2+.8*soft)*.55),grit=fb(u,72,3,7);
+  h=.52+fc+n*.18+flake*.10-cr*.40-hair*.24-pit*.22+grit*(.13-.06*bk);r=.58+n*.24+grit*.30-flake*.07+pit*.16+cr*.2+soft*.05;}
  else if(uL==1){ // sand: ripples that fork and close, steep on the lee side, grit caught in the troughs
   vec2 p=u*6.;ivec2 c=ivec2(floor(p));vec2 f=fract(p),z=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)for(int k=0;k<3;k++){vec2 a=h2(c+ivec2(x,y),6,5+k*7),b=h2(c+ivec2(x,y),6,6+k*7),d=f-vec2(x,y)-a;float g=(b.x-.5)*.8;float t=TAU*(1.5*dot(d,vec2(sin(g),cos(g)))+9.*(float(c.y+y)+a.y)/6.+(b.y-.5)*1.05);float e=max(1.-dot(d,d),0.);z+=e*e*vec2(cos(t),sin(t));}
   float t=atan(z.y,z.x)/TAU+.5+fb(u,9,3,8)*.10,s=fract(t),am=.45+.55*smoothstep(.1,1.1,length(z));float rp=smoothstep(.0,.74,s)*smoothstep(1.,.80,s);
@@ -253,10 +256,21 @@ const FS_DETAIL_N = `in vec2 uv;out vec4 o;uniform sampler2D uH;uniform float uS
  float bl=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;bl+=texture(uH,uv+vec2(cos(a),sin(a))*(7./512.)).r;}float cv=clamp(.5+(h.r-bl/8.)*1.6,0.,1.);o=vec4(n*.5+.5,uRaw>1.5?h.b:mix(h.r,cv,.6*(1.-uRaw)),h.g);}`;
 // each smaller copy remembers how rough the relief was that it can no longer show, as gloss: far wet stone glows evenly instead of glittering
 const FS_DETAIL_M = `out vec4 o;uniform sampler2DArray uD;uniform int uLay;uniform int uLv;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*2;vec4 s=vec4(0.);float v=0.;for(int i=0;i<4;i++){vec4 t=texelFetch(uD,ivec3(p+ivec2(i&1,i>>1),uLay),uLv);vec2 n=t.xy*2.-1.;s+=t;v+=dot(n,n);}s*=.25;vec2 m=s.xy*2.-1.;v=max(v*.25-dot(m,m),0.);s.a=min(s.a+min(v*3.2,.30),1.);o=s;}`;
+// Light through a rippled sea. A sheet of rays goes down, each is turned aside by the slope of the water it meets, and it is bright where many land
+// together. The ripples are whole waves across the tile, so the picture joins up with itself. It is two texels larger all round: rays that land across
+// the border are folded back in by FS_CAUSTIC.
+const RAYS = 1024;
+const VS_RAYS = `out vec2 vA;void main(){vec2 u=(vec2(float(gl_VertexID%${RAYS}),float(gl_VertexID/${RAYS}))+.5)/${RAYS}.,d=vec2(0.);
+ for(int i=0;i<30;i++){float f=float(i),a=2.39996*f+.8*fract(f*.7548777+.5)-.1;vec2 k=round(vec2(cos(a),sin(a))*(2.+14.*pow(f/29.,.7)));d+=k*.105*pow(dot(k,k),-1.3)*cos(TAU*(dot(k,u)+fract(f*.5698403+.4)));}
+ vA=fract(u+d)*512.+2.;gl_Position=vec4(vA/516.*2.-1.,0.,1.);gl_PointSize=2.;}`;
+const FS_RAYS = `in vec2 vA;out vec4 o;uniform float uI;void main(){vec2 w=max(1.-abs(gl_FragCoord.xy-vA),0.);o=vec4(w.x*w.y*uI);}`;
+// r: the light, as its square root; g: soft cloud; b, a: noise that tiles
 const FS_CAUSTIC =
   GLSL_TILE +
-  `in vec2 uv;out vec4 o;float cell(vec2 u,int n,int s){vec2 q=u*float(n)+vec2(fb(u,n/2+1,2,s+3),fb(u,n/2+1,2,s+9))*1.15;ivec2 i=ivec2(floor(q));vec2 f=fract(q);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 r=vec2(x,y)+h2(i+ivec2(x,y),n,s)-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return sqrt(b)-sqrt(a);}
- void main(){float a=cell(uv,7,1),b=cell(uv,13,5);float w=pow(1.-smoothstep(0.,.42,a),3.2)+.45*pow(1.-smoothstep(0.,.45,b),3.);float soft=.5+.9*fb(uv,4,4,20);o=vec4(w*(.55+soft*.6),soft,fb(uv,8,5,31)*.9+.5,fb(uv,16,4,44)*.9+.5);}`;
+  `in vec2 uv;out vec4 o;uniform sampler2D uR;uniform float uI;
+ float ray(ivec2 p){p&=511;float s=0.;for(int y=-512;y<=512;y+=512)for(int x=-512;x<=512;x+=512){ivec2 q=p+2+ivec2(x,y);if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,ivec2(516))))s+=texelFetch(uR,q,0).r;}return s;}
+ void main(){ivec2 p=ivec2(gl_FragCoord.xy);float w=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)w+=ray(p+ivec2(x,y))*float((2-abs(x))*(2-abs(y)));w/=16.*uI;
+ float soft=.5+.9*fb(uv,4,4,20);w=(1.-exp(-.45*max(w-.40,0.)))*(.55+soft*.9);o=vec4(sqrt(w),soft,fb(uv,8,5,31)*.9+.5,fb(uv,16,4,44)*.9+.5);}`;
 const TEX = {};
 // programs first, so they compile side by side with the rest; the painting itself waits for the first picture (see R.warm)
 function texturePrograms(P) {
@@ -266,6 +280,7 @@ function texturePrograms(P) {
   P.detH2 = new Program('detailH2', FSV, DEF + FS_DETAIL_H2);
   P.detN = new Program('detailN', FSV, FS_DETAIL_N);
   P.detM = new Program('detailM', FSV, FS_DETAIL_M);
+  P.rays = new Program('rays', DEF + VS_RAYS, FS_RAYS);
   P.cau = new Program('caustic', FSV, DEF + FS_CAUSTIC);
 }
 function makeTextures(size, P) {
@@ -312,17 +327,29 @@ function makeTextures(size, P) {
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, 0);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, lv - 1);
   const cs = 512,
-    ca = texture({ w: cs, h: cs, ifmt: gl.RGBA8, wrap: gl.REPEAT, levels: 10 });
+    ca = texture({ w: cs, h: cs, ifmt: gl.RGBA8, wrap: gl.REPEAT, levels: 10 }),
+    rays = new Target(cs + 4, cs + 4, { filter: gl.NEAREST }),
+    each = caps.half ? 1 : 5 / 255; // what one ray adds. Eight bits hold far less light
+  rays.bind();
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  P.rays.use().set('uI', each);
+  gl.bindVertexArray(null);
+  gl.drawArrays(gl.POINTS, 0, RAYS * RAYS);
+  gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ca.t, 0);
   gl.viewport(0, 0, cs, cs);
-  P.cau.use();
+  P.cau.use().set('uR', rays.c).set('uI', (each * RAYS * RAYS) / (cs * cs));
   fsTri();
+  rays.free();
   gl.activeTexture(gl.TEXTURE15);
   gl.bindTexture(gl.TEXTURE_2D, ca.t);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.deleteFramebuffer(fb);
   tmp.free();
   TEX.det = arr;
-  TEX.cau = ca; // caustic: r web, g soft cloud, b/a tiling noise
+  TEX.cau = ca; // caustic: r light as a square root, g soft cloud, b/a tiling noise
 }

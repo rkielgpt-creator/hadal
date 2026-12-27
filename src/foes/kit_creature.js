@@ -317,7 +317,7 @@ class Creature extends Foe {
       this.die(h);
       return 'flesh';
     }
-    if (this.state === 'down' || this.crawling) return 'flesh';
+    if (this.state === 'down' || this.state === 'slung' || this.crawling) return 'flesh';
     if (this.state === 'rise' && h.heavy && this.fell(h, f)) return 'flesh';
     if (this.stance >= this.stanceMax && !crit) {
       this.breakOpen(this.stagger);
@@ -631,7 +631,7 @@ class Creature extends Foe {
   go2(mx, mz, dt) {
     const x0 = this.pos[0],
       z0 = this.pos[2];
-    let [x, z] = World.collide(x0 + mx, z0 + mz, this.r, this.zMin || -99, this.zMax || 999);
+    let [x, z] = this.astray ? Flail.home(this, x0 + mx, z0 + mz, this.r, dt) : World.collide(x0 + mx, z0 + mz, this.r, this.zMin || -99, this.zMax || 999);
     for (const f of G.foes)
       if (f !== this && !f.dead && !f.dormant && !f.gone) {
         const dx = x - f.pos[0],

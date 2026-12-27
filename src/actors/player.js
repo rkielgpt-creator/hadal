@@ -401,7 +401,7 @@ class Player {
     const c = G.cam;
     if (!c || G.cut || G.cine || this.dead || (this.lock && !this.lock.dead) || !((c.idle || 0) > 0.35)) return;
     const f = this.aimF && !this.aimF.dead && !this.aimF.gone ? this.aimF : null,
-      out = this.cast.on && this.cast.phase !== 'wind' && this.cast.phase !== 'ring';
+      out = this.cast.on && this.cast.phase !== 'wind' && this.cast.phase !== 'ring' && this.cast.phase !== 'swing';
     let at = null,
       slack = 0.5;
     if (out && this.cast.o) {

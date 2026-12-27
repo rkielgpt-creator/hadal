@@ -5,17 +5,18 @@
 // MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, and which of its moves landed.
 // MODE=rooms: the fights of a region as they stand (WHERE), one life each. Every dare is taken by a player who does nothing special to win it.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
+// FLAIL=1 swings and throws a light foe when there is another to throw it at, FLAIL=2 whenever it can.
 await boot();
 Work.ms = 100;
-const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
+const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), FLING = +(ENV.FLAIL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
 if (ENV.PLAIN) Answer.EDGE = -9, Answer.SHARE = 0;
 UI.start(true, 0, 112);
 step(510);
 G.pause = async () => {};
 Opt.v.hints = 0;
-const p = G.player, seen = { whirls: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0 };
+const p = G.player, seen = { whirls: 0, swung: 0, thrown: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0 };
 G.onDeath = () => {}; // each run is over when he falls
-Bus.on('hit', e => e.move === 'castS' && seen.whirls++);
+Bus.on('hit', e => (e.move === 'castS' && seen.whirls++, e.move === 'swung' && seen.swung++, e.move === 'thrown' && seen.thrown++));
 Bus.on('slip', () => seen.slips++);
 Bus.on('hurt', e => (seen.hits++, (seen.taken += e.dmg)));
 {
@@ -60,7 +61,12 @@ const think = goal => {
     }
   }
   if (p.hp < p.maxHp * 0.38 && p.flask > 0 && (!f || dist2(f.pos, p.pos) > 2.6 || random() < 0.02)) return void (I.mag = 0, p.state === 'move' && p.press('heal'));
-  I.castHeld = p.cast.on; // held to the end
+  const C = p.cast;
+  I.castHeld = C.on && (/^(wind|ring)$/.test(C.phase) ? !!WHIRL : FLING > 0 && (/^(bite|come)$/.test(C.phase) || (C.phase === 'swing' && C.turns < 1)));
+  if (FLING && f && !C.on && p.st > 45 && p.state === 'move' && (FLING > 1 || L.length > 1) && random() < 0.06) {
+    const o = L.find(o => Flail.can(o) && dist2(o.pos, p.pos) > 1.8 && dist2(o.pos, p.pos) < C.reach);
+    if (o) return void ((I.mag = 0.3), (I.yaw = yawOf(p.pos, o.pos)), p.press('cast'));
+  }
   if (WHIRL && f && !p.cast.on && p.st > 45 && p.state === 'move' && L.filter(o => dist2(o.pos, p.pos) < 3).length >= (WHIRL === 1 ? 2 : 1) && random() < 0.12) return void ((I.mag = 0), (I.castHeld = true), p.press('cast'));
   const to = f ? f.pos : goal;
   if (!to) return void (I.mag = 0);
@@ -100,7 +106,7 @@ if (BOSS) {
     return take.call(this, h);
   };
 }
-const out = { MODE, SKILL, rules: ENV.PLAIN ? 'plain' : 'new', WHIRL };
+const out = { MODE, SKILL, rules: ENV.PLAIN ? 'plain' : 'new', WHIRL, FLAIL: FLING };
 const tally = n => Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +(v / n).toFixed(1)]));
 if (BOSS) {
   let won = 0, secs = 0, left = 0;
@@ -260,7 +266,7 @@ if (BOSS) {
     for (let i = 0; i < RUNS; i++) {
       fresh(G.placeOf(b.id).p, b.yaw);
       for (const f of G.foes) if (f.spot.o.node != null) f.dormant = true;
-      const s = ['tenor', 'treble', 'bass'].slice(0, MODE === 'pair' ? 2 : 3).map((part, k) => G.spawnFoe('chorister', { x: at[(i * 7 + k * 5) % at.length][0], z: at[(i * 7 + k * 5) % at.length][2], guest: true, trait: false, part }));
+      const s = ['tenor', 'treble', 'bass'].slice(0, { pair: 2, trio: 3 }[MODE]).map((part, k) => G.spawnFoe('chorister', { x: at[(i * 7 + k * 5) % at.length][0], z: at[(i * 7 + k * 5) % at.length][2], guest: true, trait: false, part }));
       step(2);
       await null;
       for (const q of s) q.foe && q.foe.rouse(true);

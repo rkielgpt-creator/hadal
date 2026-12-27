@@ -87,12 +87,16 @@ Object.assign(G, {
         if (abs(a) < 2.4) c.yaw += clamp(a, -1, 1) * (Input.touch ? 1.15 : 0.55) * sin(min(abs(a), PI / 2)) * raw * min(1, p.sp / 3);
         c.pitch = damp(c.pitch, 0.13, 0.6, raw);
       }
-      if (c.recenter > 0) {
+      if (c.recenter > 0 && p.state !== 'castO') {
         c.recenter -= raw;
         c.yaw = dampA(c.yaw, p.yaw, 12, raw);
       }
       if (p.sp > 5) fov += 0.06;
     }
+    // a body going round on the chain passes between him and the eye: farther back, and higher
+    const swing = p.state === 'castO' || (p.cast.phase === 'come' && I.castHeld);
+    c.over = damp(c.over || 0, swing ? 1 : 0, swing ? 6 : 2.5, raw);
+    if (swing) dist += port ? 0.8 : 1.3;
     const kf = 1 - exp(-(p.state === 'roll' ? 6 : 10) * raw);
     c.f = vlerp(c.f, tgt, kf);
     c.dist = damp(c.dist, dist, 3, raw);
@@ -111,6 +115,10 @@ Object.assign(G, {
       dof = 0,
       dofd = 5;
     if (port) look[1] -= 0.46; // keep the hero above the thumbs
+    if (c.over > 0.01) {
+      pos[1] += 0.75 * c.over;
+      look[1] -= 0.35 * c.over;
+    }
     // riposte: swing round to the side for the kill
     if (this.rc) {
       const r = this.rc;

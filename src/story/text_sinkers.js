@@ -165,7 +165,7 @@ if (typeof Sinkers !== 'undefined') {
   add('swivel', {
     name: 'Chain Swivel',
     text: 'It lets a chain turn without twisting. The ship it came from could have used it.',
-    rule: 'The whirled anchor can make two more turns.',
+    rule: 'The whirled anchor, or a foe swung on its chain, can make two more turns.',
     where: 'none',
     found: 1,
     bound: 1,

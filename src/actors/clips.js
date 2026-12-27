@@ -766,6 +766,20 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
     ],
     { loop: true, lag: 0, stay: 1 },
   );
+  // a body on the end of it: both hands, arms out, sitting back against the weight, and quick small steps round on the spot (flail.js turns him)
+  const heave = { rh: [-0.05, 0.02, 0.6], sw: [0, 4], x1: [1], lh: [0.05, 0, 0.58], ch: [-13, 6, 0], hipR: [-7, 4, 0], hip: [0, -0.25, -0.2], hd: [4, -6, 0] };
+  K(
+    'castO',
+    0.32,
+    [
+      [0, { ...heave, lf: [0.2, 0, 0.2], lfR: [16, 0], rf: [-0.19, 0.0, 0.02], rfR: [-26, 0] }],
+      [0.08, { hip: [0.03, -0.27, -0.21], ch: [-14, 4, 3], lf: [0.19, 0, 0.12], lfR: [6, 0], rf: [-0.2, 0.09, 0.14], rfR: [-14, 8] }],
+      [0.16, { hip: [0.01, -0.24, -0.2], ch: [-12, 6, 0], lf: [0.19, 0, 0.02], lfR: [-6, 0], rf: [-0.2, 0, 0.2], rfR: [-8, 0] }],
+      [0.24, { hip: [-0.03, -0.27, -0.21], ch: [-14, 8, -3], lf: [0.2, 0.09, 0.14], lfR: [8, 8], rf: [-0.19, 0, 0.12], rfR: [-18, 0] }],
+      [0.32, { ...heave, lf: [0.2, 0, 0.2], lfR: [16, 0], rf: [-0.19, 0.0, 0.02], rfR: [-26, 0] }],
+    ],
+    { loop: true, lag: 0, stay: 1 },
+  );
   // and let go out of it
   K(
     'castF',

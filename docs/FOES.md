@@ -37,6 +37,12 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 - Its wounds follow from what it is made of (`Wounds.body`, see `WOUNDS.md`).
 - Its death is a small story. Set `this.lies` to the seconds it needs, or it dissolves halfway through.
 
+## On the hero's chain
+
+The anchor hauls a creature with `heft` 0 in to him, and hauls him to one with `heft` 1. Left out, `heft` follows from the radius: over 0.6 m is heavy. `onHook(o)` may answer `'slip'` to shed it, and `onHaul(dt, o)` is called while it comes.
+
+A light one can also be swung round and thrown (`src/actors/flail.js`). A `Walker` needs nothing for that, because its `fall` carries the weight. A `Beast` needs `onSling(o)`: put its chest at `o.p`, let the rest trail away from the hand along `o.out`, and expect `null` when it is down. `hound.js` shows how. `flail: false` keeps a creature on its feet. `node tools/dry.mjs tests/flail.js --seed 112` swings every light creature.
+
 ## Putting it into the world
 
 - `Bestiary.add(id, { name, cls, packs: ['foe_NAME'], cost, regions, tags, nacre })`. A keeper has the tag `keeper`.
