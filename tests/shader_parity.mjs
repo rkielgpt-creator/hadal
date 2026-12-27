@@ -30,13 +30,15 @@ const old = bundle('v/9e6aa27d13/js'), current = bundle('src');
   }
 }
 // The march through the water changed too: it follows the farthest corner of each small pixel, takes its clouds by mip, counts what is left
-// behind the last step, and leaves the clear water overhead to FS_COMP. What each step gathers, and the glow round the lamps, is held to the old picture.
+// behind the last step, thins the shafts right before the eye, and leaves the clear water overhead to FS_COMP. The glow round the lamps, and
+// the shade that each step stands in, are held to the old picture.
 {
   const now = current.FS_VOL, parts = [
     /void main\(\)\{[^]*?(?=vec3 acc=vec3\(0\))/, // where a ray ends
     /vec3 fc=fogCol\(d\).*\n/, // what is carried from step to step
     /for\(int i=0;i<N;i\+\+\).*\n/, // how thick the water is
     /(?:vec3 )?S=fc\*\(/,
+    /\*ph\*uGod\*\.21.*?;/, // how much of a shaft is seen
     /  float ex=exp\(-den\*dt\);[^]*?(?= for\(int i=0;i<uPN)/, // the way it adds up
   ];
   for (const re of parts) {

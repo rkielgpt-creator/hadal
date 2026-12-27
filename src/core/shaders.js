@@ -599,7 +599,7 @@ void main(){
   float sh=seaSh1(q,.0008);float vis=visAt(q);
   // no taps of the light in full shade. The mips are chosen by hand: steps of neighbouring rays lie far apart, and their slopes say nothing
   S=fc*(.25+.75*vis)*.72;
-  if(sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21;
+  if(sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21*mix(.2,1.,smoothstep(2.,12.,t)); // a shaft right before the eye would only wash out what it looks at
   #ifdef GLOW
   {vec3 u=(q-uGLo)/uGSz;if(all(greaterThan(u,vec3(0.)))&&all(lessThan(u,vec3(1.)))){vec3 g=texture(uGlow,u).rgb;S+=g*g*.55;}}
   #endif
