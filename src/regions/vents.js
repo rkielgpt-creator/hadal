@@ -75,7 +75,7 @@
       tintS: [-0.004, 0.001, 0.022],
       tintH: [0.024, 0.006, -0.02],
       silt: [0.052, 0.045, 0.045],
-      dust: [0.15, 0.08, 0.046],
+      dust: [0.17, 0.092, 0.054], // the silt is grey, and in this light a cloud of it would look blue
       bornC: [1, 0.25, 0.04], // new ground sets like a casting
       bornD: [0.62, 0.3, 0.08],
       heat: 0.6,
