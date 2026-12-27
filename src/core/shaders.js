@@ -800,17 +800,17 @@ vec3 tm(vec3 x){ // AgX-like curve in a rotated space
  x=A*x;x=clamp((log2(max(x,1e-6))+12.47393)/16.5,0.,1.);vec3 x2=x*x,x4=x2*x2;x=15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+.4298*x2+.1191*x-.00232;
  float l=dot(x,vec3(.2126,.7152,.0722));x=l+(x-l)*1.28;x=pow(max(x,0.),vec3(1.22));return clamp(B*x,0.,1.);}
 // split tone: cold ink in the shadows, bone in the lights
-float V,ll;vec2 ab;bool far;
+float V,ll;vec2 ab;bool apart;
 vec3 look(vec3 c){c=tm(c);float l=dot(c,vec3(.2126,.7152,.0722));ll=l;c=mix(vec3(l),c,uSat);c+=uTs*(1.-l)*(1.-l)+uTh*l*l;return mix(c,c*c*(3.-2.*c),uCon);}
 // how bright a sample will be once graded, near enough to find edges by: the curve on its luma alone
 float lp(vec3 c){float x=pow(max(cv(clamp((log2(max(dot(c,vec3(.299,.587,.114))*V,1e-6))+12.47393)/16.5,0.,1.)),0.),1.22);return mix(mix(x,x*x*(3.-2.*x),uCon),dot(uFade.rgb,vec3(.299,.587,.114)),uFade.a);}
-// a neighbour, with its colours as far apart as the pixel's own are; and its weight
-vec3 tx(vec2 p){return far?vec3(texture(uC,p+ab).r,texture(uC,p).g,texture(uC,p-ab).b):texture(uC,p).rgb;}
+// a neighbour, with its colours as apart apart as the pixel's own are; and its weight
+vec3 tx(vec2 p){return apart?vec3(texture(uC,p+ab).r,texture(uC,p).g,texture(uC,p-ab).b):texture(uC,p).rgb;}
 float kw(vec3 c){return 1./(1.+max(c.r,max(c.g,c.b))*V);}
 float gr(vec2 p){vec3 p3=fract(vec3(p.xyx+floor(uT*24.)*vec3(17.,59.,17.))*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z)-.5;}
 void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(uCau,vec2(uv.x*2.2,uv.y*1.3-uT*.22)).ba+texture(uCau,vec2(uv.x*5.1+.3,uv.y*2.7-uT*.41)).ab*.5-.75;u_+=w*uHeat*.0075*smoothstep(3.,16.,z);}
  #define uv u_
- vec2 c=uv-.5,e=1./vec2(textureSize(uC,0));float r2=dot(c,c);ab=c*r2*uAb;far=dot(ab,ab)>.25*min(e.x,e.y)*min(e.x,e.y);vec3 mid=texture(uC,uv).rgb,col=vec3(texture(uC,uv+ab).r,mid.g,texture(uC,uv-ab).b);if(far)mid=col;
+ vec2 c=uv-.5,e=1./vec2(textureSize(uC,0));float r2=dot(c,c);ab=c*r2*uAb;apart=dot(ab,ab)>.25*min(e.x,e.y)*min(e.x,e.y);vec3 mid=texture(uC,uv).rgb,col=vec3(texture(uC,uv+ab).r,mid.g,texture(uC,uv-ab).b);if(apart)mid=col;
  // kd: how much of the pixel's own detail is left once the blurs are mixed in
  float kd=1.;
  if(uRad.z>0.){vec3 s=col;for(int i=1;i<6;i++)s+=texture(uC,uv+(uRad.xy-uv)*uRad.z*float(i)*.02).rgb;col=s/6.;kd/=6.;}
@@ -818,7 +818,7 @@ void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(
  vec3 bl=texture(uB2,uv).rgb;col=mix(col,bl*.21,uBK*2.2);kd*=1.-uBK*2.2;
  V=uExp*(1.-smoothstep(.12,.95,r2*1.6)*.62);vec3 kx=V*mix(vec3(1.),vec3(1.25,.45,.42),uHurt*smoothstep(.05,.5,r2)*1.2);col*=kx;kx*=kd;
  vec3 r=look(col);float A=.018*(1.-ll*.6);
- // the grain, as far as the pixel has room for it below
+ // the grain, as apart as the pixel has room for it below
  #define GN(p) (max(r0+gr(p)*A,0.)-r0)
  vec2 p=gl_FragCoord.xy;vec3 r0=r,g=GN(p);
  if(uSh>=0.){
