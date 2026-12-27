@@ -1,7 +1,7 @@
 // node tools/dry.mjs tests/flail.js --seed 112
 // A foe hauled in with the cast held is swung round on the chain and thrown: every light creature of every region goes round in one piece, strikes
 // the others, lands on the one it was thrown at, breaks on what stands in its way, comes back from past the edge, and gets up again. A keeper or a
-// heavy one never leaves the ground. Struck or rolling, the hero lets go. And those who see another cut apart shrink back.
+// heavy one never leaves the ground. One that lies there is dragged. Struck or rolling, the hero lets go. And those who see another cut apart shrink back.
 const check = (ok, why) => {
   if (!ok) throw Error((G.region || 'boot') + ': ' + why);
 };
@@ -137,6 +137,65 @@ for (let i = 0; i < 150; i++) {
   saw += C.phase + p.state;
 }
 check(!saw.includes('swing') && saw.includes('castR'), 'a tap swings');
+// one that lies on the ground is dragged in by what is in it. Then it is swung, or the anchor is torn out, and it gets up either way
+for (const hold of [0, 1]) {
+  fresh();
+  a = await light();
+  a.pos[2] += 2;
+  step(2);
+  a.fell({ p: a.core(), dir: [0, 0, 1] }, 1);
+  a.lie = 9;
+  step(70);
+  check(a.state === 'down' && a.fall.on, 'it stands');
+  const from = dist2(a.pos, p.pos);
+  let near = 9,
+    held = 0;
+  saw = '';
+  p.press('cast');
+  for (let i = 0; i < 200; i++) {
+    if (C.phase === 'bite') Input.held.cast = hold;
+    step(1);
+    saw += C.phase + ' ' + p.state + ' ';
+    if (C.phase === 'come') {
+      held += a.fall.pin ? 1 : 0;
+      near = min(near, dist2(a.pos, p.pos));
+      check(a.state === 'down' && whole(a), 'dragged, it is ' + a.state);
+    }
+  }
+  Input.held.cast = 0;
+  check(held > 3 && near < from - 0.8, `it was not dragged: ${from.toFixed(1)} to ${near.toFixed(1)}`);
+  check(saw.includes(hold ? 'swing' : 'castR') && !saw.includes(hold ? 'castR' : 'swing'), 'dragged in: ' + saw.slice(-60));
+  check(!a.fall.pin, 'still pinned');
+  a.lie = 0;
+  step(300);
+  check(a.state === 'fight' && !a.fall.on, 'after being dragged it is ' + a.state);
+}
+// something between them that the anchor went past and the foe cannot: it breaks on that. Nobody is there one moment and here the next
+for (const x of [-0.12, 0, 0.12]) {
+  fresh();
+  a = await light();
+  a.pos[2] += 1.2;
+  step(2);
+  const post = [home[0] + x, home[2] + 1.6, 1.1],
+    bar = G.bar;
+  let last = null;
+  go(ph => {
+    if (ph === 'bite')
+      G.bar = function (x, z, r) {
+        const [bx, bz] = bar.call(this, x, z, r),
+          l = hypot(bx - post[0], bz - post[1]),
+          k = l < post[2] + r ? (post[2] + r) / l : 1;
+        return [post[0] + (bx - post[0]) * k, post[1] + (bz - post[1]) * k];
+      };
+    const c = a.core();
+    if (last) check(vdist(c, last) < 0.7, `it is somewhere else at once: ${vdist(c, last).toFixed(2)} m, ${ph}`);
+    last = c;
+  });
+  G.bar = bar;
+  check(!C.on && has(a, 'thrown') === 1, 'behind the post: ' + a.log);
+  step(300);
+  check(a.state === 'fight', 'behind the post it is ' + a.state);
+}
 // something solid in the way: it breaks on that, and the hero has let go
 fresh();
 a = await light();

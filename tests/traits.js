@@ -97,6 +97,8 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
       let hitAt = 0;
       const t0 = G.time, off = Bus.on('hurt', e => { if (!e.by && !hitAt) hitAt = G.time - t0; });
       for (let i = 0; i < 200 && G.time - t0 < 1.5; i++) {
+        // it goes off where the body lies, not where it was struck
+        if (!d.gone) vcopy(spot, d.pos);
         if (close) p.pos[0] = spot[0] + 0.9, p.pos[2] = spot[2];
         p.inv = 0;
         friend.pos[0] = spot[0] - 1, friend.pos[2] = spot[2];

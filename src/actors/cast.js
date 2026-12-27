@@ -454,6 +454,7 @@ class Cast {
       this.free();
       return;
     }
+    if (this.snag(f, dt, this.drag ? lerp(this.drag[0], this.b[0], e) : x, this.drag ? lerp(this.drag[2], this.b[2], e) : z)) return;
     if (this.drag) {
       const at = this.drag;
       Flail.hold(f, [lerp(at[0], this.b[0], e), max(lerp(at[1], World.height(cx, cz) + 0.55, u) + 0.2 * sin(PI * u), World.height(cx, cz) + 0.2), lerp(at[2], this.b[2], e)]);
@@ -475,12 +476,29 @@ class Cast {
     p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
     if (u >= 1) this.reel();
   }
+  // drawn straight into something that does not give, on its way to (x, z), it is broken on that and the anchor comes out. What it only brushes it goes round
+  snag(f, dt, x, z) {
+    const a = this.drag ? f.core() : f.pos,
+      d = hypot(x - a[0], z - a[2]),
+      way = vnorm([this.b[0] - this.a[0], 0, this.b[2] - this.a[2]]);
+    if (!(dt > 0) || d < 1e-3) return false;
+    for (let s = min(d, 0.25); ; s = min(d, s + 0.25)) {
+      const at = [lerp(a[0], x, s / d), f.core()[1], lerp(a[2], z, s / d)],
+        n = Flail.solid(at[0], 1e9, at[2], f.r * 0.7);
+      if (n && vdot(n, way) < -0.66) {
+        this.free();
+        Flail.dash(f, at, n, max(6, d / dt), this.p);
+        return true;
+      }
+      if (s >= d) return false;
+    }
+  }
   // it has come within reach: swing it, or tear the anchor out of it
   reel() {
     const p = this.p,
       f = this.f;
     // something on the way has held it back, and the anchor comes alone
-    if (dist2(f.core(), p.pos) > f.r + p.r + 1.8) return this.free();
+    if (dist2(f.core(), p.pos) > f.r + p.r + 1.6) return this.free();
     if (this.again && p.st > 0 && Flail.can(f)) return this.sling();
     if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
       UI.note({ title: 'There is another use for him', text: 'Hold the cast while you haul a light foe in, and you swing it. Let go to throw it.', secs: 7 });
