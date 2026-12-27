@@ -36,13 +36,56 @@ function packGlow(F, B, n) {
     B[i * 4 + 2] = min(255, sqrt(F[i * 3 + 2] * 0.25) * 255);
   }
 }
-const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._no || 0);
+// for the lists of a picture: the edges of the view one after the other, four numbers each, and the statics of a list while it is put in order
+const PLANES = new Float64Array(64),
+  MESH_ORDER = [],
+  IN_ORDER = [];
+let meshTurn = 0;
+// The mesh that comes nearest goes first; within a mesh the order stays. A list holds hundreds of statics and a dozen meshes: only those are compared.
+function nearestFirst(l) {
+  const n = l.length,
+    turn = ++meshTurn;
+  let k = 0,
+    at = 0;
+  for (let i = 0; i < n; i++) {
+    const m = l[i].mesh;
+    if (m._turn === turn) {
+      m._many++;
+      continue;
+    }
+    m._turn = turn;
+    m._many = 1;
+    let j = k++;
+    for (; j && (MESH_ORDER[j - 1]._d - m._d || (MESH_ORDER[j - 1]._no || 0) - (m._no || 0)) > 0; j--) MESH_ORDER[j] = MESH_ORDER[j - 1];
+    MESH_ORDER[j] = m;
+  }
+  if (k > 1) {
+    for (let i = 0; i < k; i++) {
+      const m = MESH_ORDER[i];
+      at += m._many;
+      m._many = at - m._many;
+    }
+    while (IN_ORDER.length < n) IN_ORDER.push(null);
+    for (let i = 0; i < n; i++) IN_ORDER[l[i].mesh._many++] = l[i];
+    for (let i = 0; i < n; i++) {
+      l[i] = IN_ORDER[i];
+      IN_ORDER[i] = null;
+    }
+  }
+  for (let i = 0; i < k; i++) MESH_ORDER[i] = null;
+}
 // the sea's shadow: within so many metres of the middle of the map a prop is drawn in full detail; and the order of a share of casters
 const SEA_FINE = 17,
   CAST_ORDER = (a, b) => (a.kind === 'terr' || a.kind === 'plain' ? 0 : 1) - (b.kind === 'terr' || b.kind === 'plain' ? 0 : 1) || (a.mesh._no || 0) - (b.mesh._no || 0);
 const GROUND_ORDER = ['plain', 'plainC', 'instS', 'inst', 'instC', 'sway', 'swayC', 'terrS', 'terr', 'terrC'],
+  // the lists of a picture in that order, one set for the eye and one for the mirror: the same arrays every time; and how many are in each so far
+  GROUND_LISTS = { '': GROUND_ORDER.map(() => []), r: GROUND_ORDER.map(() => []) },
+  LISTED = new Uint32Array(GROUND_ORDER.length),
   NO_LIGHT = new Float32Array(32),
-  O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
+  O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'],
+  NEAR_D = new Float64Array(10), // R.bodies: how far off each of the nearest is, and who; and the lowest balls of one of them
+  NEAR_A = Array(10).fill(null),
+  LOW = new Float64Array(6 * 5);
 Object.assign(R, {
   tiles: new Map(),
   // t: {key, statics, born: 'new' | 'back' | false, from: [x, z], hold: 0..1, done()}   see docs/RENDER.md
@@ -146,7 +189,7 @@ Object.assign(R, {
     this.hgt2 = this.vis2 = this.spareHgt = this.spareVis = null;
     this.hgtK = this.visK = 0;
     this.banks?.clear();
-    this._groups?.clear();
+    for (const l of this._groups.values()) l.length = 0;
     this.nearBanks = [];
     this.front = this.seaAt = null;
     this.frontK = this._rf = this.glowNext = 0;
@@ -532,31 +575,40 @@ Object.assign(R, {
   touchN: 0,
   bodies(focus) {
     const L = this.lights[0],
-      cap = this.Q.balls,
+      cap = L ? this.Q.balls : 0,
+      reach = L ? min(L.r, 7) : 0,
       B = this.bones,
       T = this.touch,
       A = this.ballA,
-      gy = typeof World !== 'undefined' && World.height,
-      near = [];
+      gy = typeof World !== 'undefined' && World.height;
     let nt = 0,
-      na = 0;
+      na = 0,
+      nn = 0;
+    // the ten nearest within 24 m, the nearest first
     for (const a of this.actors) {
       const m = a.mesh.balls;
       if (!a.skin || a.hide || a.copies || !m || !m.length || (a.dis && a.dis[0] > 0.3)) continue;
       const r = a.row * MAXB * 12,
-        x = B[r + 3],
-        z = B[r + 11];
-      near.push([hypot(x - focus[0], z - focus[2]), a, r, m]);
+        d = hypot(B[r + 3] - focus[0], B[r + 11] - focus[2]);
+      if (!(d <= 24) || (nn === 10 && d >= NEAR_D[9])) continue;
+      let k = nn < 10 ? nn++ : 9;
+      for (; k && NEAR_D[k - 1] > d; k--) {
+        NEAR_D[k] = NEAR_D[k - 1];
+        NEAR_A[k] = NEAR_A[k - 1];
+      }
+      NEAR_D[k] = d;
+      NEAR_A[k] = a;
     }
-    near.sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < near.length && i < 10; i++) {
-      const [d, a, r, m] = near[i];
-      if (d > 24) break;
-      let took = 0;
-      const n = m.length / 5,
-        low = (this._low = this._low || []);
-      low.length = 0;
-      let ground = null;
+    for (let i = 0; i < nn; i++) {
+      const a = NEAR_A[i],
+        m = a.mesh.balls,
+        r = a.row * MAXB * 12,
+        n = m.length / 5,
+        most = i ? 5 : 7;
+      NEAR_A[i] = null;
+      let took = 0,
+        low = 0, // of its balls the six that press hardest on the ground, five numbers each in LOW, the hardest first
+        ground = 0;
       for (let k = 0; k < n; k++) {
         const o = r + m[k * 5] * 12,
           px = m[k * 5 + 1],
@@ -566,24 +618,34 @@ Object.assign(R, {
           X = B[o] * px + B[o + 1] * py + B[o + 2] * pz + B[o + 3],
           Y = B[o + 4] * px + B[o + 5] * py + B[o + 6] * pz + B[o + 7],
           Z = B[o + 8] * px + B[o + 9] * py + B[o + 10] * pz + B[o + 11];
-        if (ground === null) ground = gy ? gy.call(World, X, Z) : 0;
-        if (cap && L && na < cap && took < (i ? 5 : 7) && w > 0.05 && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) < min(L.r, 7) && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) > w * 1.05) {
+        if (!k && gy) ground = gy.call(World, X, Z);
+        if (na < cap && took < most && w > 0.05) {
           // from the flame to it, and what else ballSh would have to work out for every pixel
-          const x = X - L.p[0], y = Y - L.p[1], z = Z - L.p[2];
-          A[na * 4] = x;
-          A[na * 4 + 1] = y;
-          A[na * 4 + 2] = z;
-          A[na * 4 + 3] = x * x + y * y + z * z;
-          this.ballR[na * 2] = w * 0.72 - 0.02;
-          this.ballR[na * 2 + 1] = w * 0.28 + 0.04;
-          na++;
-          took++;
+          const x = X - L.p[0], y = Y - L.p[1], z = Z - L.p[2], d = hypot(x, y, z);
+          if (d < reach && d > w * 1.05) {
+            A[na * 4] = x;
+            A[na * 4 + 1] = y;
+            A[na * 4 + 2] = z;
+            A[na * 4 + 3] = x * x + y * y + z * z;
+            this.ballR[na * 2] = w * 0.72 - 0.02;
+            this.ballR[na * 2 + 1] = w * 0.28 + 0.04;
+            na++;
+            took++;
+          }
         }
         const h = Y - ground;
-        if (h < w * 3.2 + 0.05) low.push([(w * w) / max(h * h, w * w * 0.5) + w, X, Y, Z, w]);
+        if (!(h < w * 3.2 + 0.05)) continue;
+        const press = (w * w) / max(h * h, w * w * 0.5) + w;
+        if (low === 6 && !(press > LOW[25])) continue;
+        let q = 5 * (low < 6 ? low++ : 5);
+        for (; q && LOW[q - 5] < press; q -= 5) for (let j = 0; j < 5; j++) LOW[q + j] = LOW[q + j - 5];
+        LOW[q] = press;
+        LOW[q + 1] = X;
+        LOW[q + 2] = Y;
+        LOW[q + 3] = Z;
+        LOW[q + 4] = w;
       }
-      low.sort((p, q) => q[0] - p[0]);
-      for (let k = 0; k < low.length && k < 6 && nt < 48; k++, nt++) T.set(low[k].slice(1), nt * 4);
+      for (let k = 0; k < low && nt < 48; k++, nt++) for (let j = 0; j < 4; j++) T[nt * 4 + j] = LOW[k * 5 + j + 1];
     }
     this.ballN = na;
     this.touchN = nt;
@@ -635,57 +697,107 @@ Object.assign(R, {
     if (this.glowT) p.set('uGlow', this.glowT).set('uGLo', this.glowLo).set('uGSz', [this.GW, this.GH, this.GW]);
   },
   // ───── drawing: everything visible is gathered by program first, so that changing programs (dear) happens a handful of times a picture
-  drawGround(pre, pl, use, eye) {
-    const G = (this._groups = this._groups || new Map()),
-      E = this.cam.pos,
-      refl = pre === 'r',
-      lk = this.lodK || 1,
-      px = this.cam.P[5] * (refl ? this.refl.h : this.main.h) * 0.5, // pixels to the metre, a metre away
-      at = (this._at = (this._at || 0) + 1);
-    for (const l of G.values()) l.length = 0;
-    const put = (s, b) => {
-      if (refl && (s.kind === 'terr' || s.noRefl)) return;
-      if (!this.vis_(pl, s)) return;
+  _groups: new Map(['', 'r'].flatMap(pre => GROUND_LISTS[pre].map((l, i) => [pre + GROUND_ORDER[i], l]))), // the lists by the name of their program
+  // Where the statics of a list stand, in one row, eight numbers each: middle, radius, radius at rest and how far it swings (as in vis_), how far off it is
+  // still drawn. They lie all over the heap otherwise, and fetching them took longer than the sums. of: whose numbers they are. S may gain and
+  // lose statics at any time; the numbers of one that is in it stay as they were when it was put up
+  spots: new WeakMap(),
+  spot(at, i, s) {
+    if (at.F.length < i * 8 + 8) {
+      const F = new Float64Array(i * 16 + 64);
+      F.set(at.F);
+      at.F = F;
+    }
+    at.of[i] = s;
+    at.F.set([s.c[0], s.c[1], s.c[2], s.rad, s.drift ? s.restRadius : s.rad, s.drift || 0, s.far || 1e9, 0], i * 8);
+    return at.F;
+  },
+  // what of these statics is in sight goes into the lists. np: how many numbers PLANES holds
+  gather(L, S, b, np, refl) {
+    const E = this.cam.pos,
+      at = this._at,
+      ex = E[0],
+      ey = E[1],
+      ez = E[2],
+      sway = abs(this.sway[1]);
+    let row = this.spots.get(S);
+    if (!row) this.spots.set(S, (row = { F: new Float64Array(S.length * 8), of: [] }));
+    const of = row.of;
+    let F = row.F;
+    if (of.length > S.length) of.length = S.length;
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
       let d = 0;
-      if (s.c) {
-        d = max(0, hypot(s.c[0] - E[0], s.c[1] - E[1], s.c[2] - E[2]) - s.rad);
-        if (d > (s.far || 1e9)) return;
-        if (b && !b.out && b.r - (hypot(s.c[0] - b.x, s.c[2] - b.z) - s.rad) < -9) return; // still wholly silt
+      if (of[i] === s || s.c) {
+        if (of[i] !== s) F = this.spot(row, i, s);
+        const o = i * 8,
+          x = F[o],
+          y = F[o + 1],
+          z = F[o + 2],
+          rad = F[o + 3],
+          r = F[o + 4] + F[o + 5] * sway;
+        let k = 0;
+        while (k < np && !(PLANES[k] * x + PLANES[k + 1] * y + PLANES[k + 2] * z + PLANES[k + 3] < -r)) k += 4;
+        if (k < np) continue;
+        d = max(0, hypot(x - ex, y - ey, z - ez) - rad);
+        if (d > F[o + 6]) continue;
+        if (b && !b.out && b.r - (hypot(x - b.x, z - b.z) - rad) < -9) continue; // still wholly silt
       }
+      const kind = s.kind,
+        m = s.mesh;
+      if (refl && (kind === 'terr' || s.noRefl)) continue;
       s.d = d;
       s.b = b;
-      const m = s.mesh;
       // how near a kind comes: by the nearest of its props that the eye had in the last picture, or else by its clusters, and the player stands inside many of those
       const last = m._nf === this.frame - 1 ? m._n : m._nf === this.frame ? m._was : -1;
       if (m._at !== at) {
         m._at = at;
         m._d = last < 0 ? d : last;
       } else if (last < 0 && d < m._d) m._d = d;
-      const cut = !refl && (b || s.mesh.cut || s.fringe),
-        n = pre + s.kind + (cut ? 'C' : s.mesh.stone && !refl && (s.kind === 'inst' || s.kind === 'terr') ? 'S' : '');
-      let l = G.get(n);
-      if (!l) G.set(n, (l = []));
-      l.push(s);
-    };
-    for (const s of this.statics) put(s, null);
-    for (const t of this.tiles.values()) if (this.vis_(pl, t)) for (const s of t.statics) put(s, t.b);
-    gl.enable(gl.CULL_FACE);
+      // its place in GROUND_ORDER: C stands behind, S before
+      let k = kind === 'inst' ? 3 : kind === 'plain' ? 0 : kind === 'sway' ? 5 : kind === 'terr' ? 8 : -1;
+      if (k < 0) continue;
+      if (!refl) {
+        if (b || m.cut || s.fringe) k++;
+        else if (m.stone && (k === 3 || k === 8)) k--;
+      }
+      L[k][LISTED[k]++] = s;
+    }
+  },
+  drawGround(pre, pl, use, eye) {
+    const refl = pre === 'r',
+      lk = this.lodK || 1,
+      px = this.cam.P[5] * (refl ? this.refl.h : this.main.h) * 0.5, // pixels to the metre, a metre away
+      L = GROUND_LISTS[pre];
+    this._at = (this._at || 0) + 1;
+    LISTED.fill(0);
+    let np = 0;
+    for (const p of pl) for (let k = 0; k < 4; k++) PLANES[np++] = p[k];
+    this.gather(L, this.statics, null, np, refl);
+    for (const t of this.tiles.values()) if (this.vis_(pl, t)) this.gather(L, t.statics, t.b, np, refl);
+    // cut to their length, not emptied and filled again: V8 gives up the memory of an array that is set to nothing
+    for (let i = 0; i < L.length; i++) if (L[i].length > LISTED[i]) L[i].length = LISTED[i];
     // how far away anything can stand between the eye and those it must not lose
-    const W = this.way, near = refl || !W[3] ? 0 : max(hypot(W[0] - E[0], W[1] - E[1], W[2] - E[2]), W[7] ? hypot(W[4] - E[0], W[5] - E[1], W[6] - E[2]) : 0);
+    const E = this.cam.pos, W = this.way, near = refl || !W[3] ? 0 : max(hypot(W[0] - E[0], W[1] - E[1], W[2] - E[2]), W[7] ? hypot(W[4] - E[0], W[5] - E[1], W[6] - E[2]) : 0);
     Batches.barred = 0;
-    const O = GROUND_ORDER;
-    for (let i = 0; i < O.length; i++) {
-      const l = G.get(pre + O[i]);
-      if (!l || !l.length) continue;
-      const p = use(this.P[pre + O[i]]);
+    let two = false; // whether both sides of a face are being drawn
+    gl.enable(gl.CULL_FACE);
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      if (!l.length) continue;
+      const p = use(this.P[pre + GROUND_ORDER[i]]),
+        rocks = p.u.uRock,
+        coats = p.u.uCoat;
       if (p.u.uOwn) p.set('uOwn', 1);
       // The kind that comes nearest goes first, so that what it hides is never shaded: phones do not sort that out by themselves.
       // Within a kind the order stays, which keeps neighbours together for Batches.
-      l.sort(NEAREST);
+      nearestFirst(l);
       let lm = null,
         le = -1,
         lb = null,
-        lf = -1;
+        lf = -1,
+        lr = -1,
+        lc = l; // nobody's coat
       for (let j = 0; j < l.length; j++) {
         const s = l[j], far = s.vao2 || s.n ? s.far || 0 : 0;
         if (far !== lf) p.set('uFar', (lf = far));
@@ -694,14 +806,17 @@ Object.assign(R, {
         const em = s.em === undefined ? 1 : s.em;
         if (em !== le) p.set('uFx', (le = em), 1, 0, 0);
         if (s.b !== lb) this.born(p, (lb = s.b));
-        if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
-        if (p.u.uCoat) this.coat(p, s.coat);
-        if (s.two) gl.disable(gl.CULL_FACE);
+        if (rocks) {
+          const r = s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl);
+          if (r !== lr) p.set('uRock', (lr = r));
+        }
+        if (coats && s.coat !== lc) this.coat(p, (lc = s.coat));
+        if (!s.two === two) (two = !two) ? gl.disable(gl.CULL_FACE) : gl.enable(gl.CULL_FACE);
         if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, near);
         else Batches.whole(s, refl, lk);
-        if (s.two) gl.enable(gl.CULL_FACE);
       }
     }
+    if (two) gl.enable(gl.CULL_FACE);
     // what is in the eye's way, whole and close by, in the programs that can throw pixels away
     for (let i = 0; i < Batches.barred; i++) {
       const J = Batches.jobs[i], s = J.list[J.start], p = use(this.P[s.kind + 'C']);
@@ -730,7 +845,7 @@ Object.assign(R, {
   drawLoose(c) {
     const G = this._groups;
     let any = this.nearBanks && this.nearBanks.length;
-    for (let i = 0; G && i < O_GRAIN.length && !any; i += 2) for (const s of G.get(O_GRAIN[i]) || []) if (s.b) any = 1;
+    for (let i = 0; i < O_GRAIN.length && !any; i += 2) for (const s of G.get(O_GRAIN[i])) if (s.b) any = 1;
     if (!any) return;
     let last = null;
     const px = c.P[5] * this.comp.h * 0.5, fine = this.comp.h > 900 ? 2.2 : 1.6, big = this.q > 1 ? 9 : 7;
@@ -757,7 +872,7 @@ Object.assign(R, {
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (G) this.drawGrains(G, use);
+    this.drawGrains(G, use);
     this.drawSilt(use);
     gl.disable(gl.BLEND);
   },

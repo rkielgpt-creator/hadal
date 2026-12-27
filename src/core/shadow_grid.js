@@ -133,6 +133,7 @@ const ShadowGrid = {
   // the vertices that went to the graphics card, which can lie outside the knots of the sheet
   cloth(c) {
     if (this.full) return;
+    if (c.box) return this.mark(c.box);
     const v = c.vd, b = this.work;
     if (!v || !v.length || v.length !== c.rx * c.ry * 11) return this.whole();
     b.fill(Infinity, 0, 3);
