@@ -634,6 +634,7 @@ class Walker extends Creature {
   // a foot has come down
   step(i, f, k) {
     const wet = f.p[1] < -0.01;
+    Stir.mark(f.p[0], f.p[2], 0.3, 0.6 * k, { life: 2 });
     if (wet) {
       FX.splash([f.p[0], 0, f.p[2]], 0.16 + 0.12 * k, 2 + ((3 * k) | 0));
       Snd.play('stepWet', { p: f.p, v: 0.25 * k, r: rnd(0.8, 1.05) });

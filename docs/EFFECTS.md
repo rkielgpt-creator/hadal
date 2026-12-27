@@ -41,6 +41,10 @@ Sparks, silt, drops, embers, flashes, shocks and the wake of a weapon. The recip
 - Scale numbers by `FX.q`. There is room for 2,048 flecks. One more takes the place of the oldest.
 - Their clock goes on at a third of its pace while a blow holds everything else still.
 
+## Light in the water
+
+Sparks in stirred water and glowing marks on the ground, which are only seen while his lantern is covered, are not flecks: `src/core/stir.js` keeps those. See [The dark](DARK.md).
+
 ## What it costs
 
 Measured on the cloud machine's software card at 844 × 390 on Balanced, beside the version before. The numbers only mean something beside each other.

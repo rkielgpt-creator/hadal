@@ -439,6 +439,23 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       ok: () => G.did.parry,
       pr: 0.5,
     },
+    cover: {
+      a: ['flare'],
+      p: ['LB'],
+      i: 'flare',
+      x: 'Hold it to cover your lantern',
+      on: () => UI.shown.flare === 2 && !G.combat && Dark.chance(),
+      ok: () => G.did.cover,
+    },
+    wild: {
+      a: ['flare'],
+      p: ['LB'],
+      i: 'flare',
+      x: 'Hold it to cover your lantern, and stand still',
+      on: () => !G.combat && !Dark.on && Wild.beside(),
+      ok: () => G.did.wild,
+      pr: 0.2,
+    },
     ripo: {
       k: ['Left click'],
       p: ['RB'],
@@ -563,6 +580,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       const b = E.touch.querySelector('.heal');
       b.classList.toggle('dim', !p.flask);
     }
+    if (this._dk !== Dark.on) E.touch.querySelector('.flare').classList.toggle('shut', (this._dk = Dark.on));
     if (this.bf) {
       const f = this.bf,
         b = E.boss.children[1].firstElementChild.children;

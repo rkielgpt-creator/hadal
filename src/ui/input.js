@@ -306,7 +306,7 @@ const Input = {
       // somebody is talking, or something is being read: the hero stands still
       this.q.length = 0;
       this.mdx = this.mdy = 0;
-      return { mag: 0, yaw: camYaw, run: false, heavyHeld: false, atkHeld: false, castHeld: false, cx: 0, cy: 0, cxr: 0 };
+      return { mag: 0, yaw: camYaw, run: false, heavyHeld: false, atkHeld: false, castHeld: false, flareHeld: false, cx: 0, cy: 0, cxr: 0 };
     }
     let x = (K[C.right] ? 1 : 0) - (K[C.left] ? 1 : 0),
       y = (K[C.fore] ? 1 : 0) - (K[C.back] ? 1 : 0),
@@ -378,6 +378,7 @@ const Input = {
       heavyHeld: this.hv,
       atkHeld: !!this.held.atk,
       castHeld: !!this.held.cast,
+      flareHeld: !!this.held.flare,
       cx,
       cy,
       cxr,

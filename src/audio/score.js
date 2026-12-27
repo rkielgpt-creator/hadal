@@ -499,7 +499,7 @@ const CARRY = [
   [/^(hound|chorister|fencer)Fall$|^(penitentKnees|gleanerSlip|houndBite)$/, 8],
   // what a foot, a hand or a drop does, and the leaves it goes through
   [/^(thru|tread|shy|wake)[A-Z]/, 4.5],
-  [/^(step|scuff|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel|Sniff)$/, 4.5],
+  [/^(step|scuff|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife|sparkle|cover|uncover)|(Step|Tap|Mend|Lantern|Candle|Kneel|Sniff)$/, 4.5],
   // what a body does as it moves
   [/^(lay|swing|plop|gush|gust|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|clink|rip|tear|cut|slapFish|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$|^hound(Line|Seat|Snap|Drop|Shake|Coil|Land)$/, 7],
   // cries, and what is let go of for good
@@ -515,7 +515,7 @@ const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|S
 // what falls in showers, and how many of it a second are heard
 const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
-const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat|sets)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
+const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|jelly|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat|sets)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
 const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'rest2', 'drown', 'death', 'death2', 'tamsinSet']);
 // …and on a phone everything that may come a hundredth of a second late: what one region or another is made of (SOLID in strikes.js), what breaks, drips, burns
