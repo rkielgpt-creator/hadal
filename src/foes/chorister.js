@@ -853,6 +853,25 @@ function drownedHold(p, l, n, m) {
     }
   }
 }
+// Soaked wool is heavy. A strip of it swings out so far and no further, its end a little further than its beginning. lim: for each part of a strip the sine
+// and cosine of its widest angle from straight down, first those of the skirt (four strips), then those of the tail
+function drownedHang(p, l, n, m, lim) {
+  for (let s = 0; s < n; s++)
+    for (let i = 1; i < m; i++) {
+      const k = (s * m + i) * 3,
+        j = k - 3,
+        L = l[s * m + i],
+        e = (s < 4 ? i : m + i) * 2,
+        co = lim[e + 1];
+      if (p[k + 1] - p[j + 1] <= -co * L) continue;
+      const dx = p[k] - p[j],
+        dz = p[k + 2] - p[j + 2],
+        f = (lim[e] * L) / (Math.sqrt(dx * dx + dz * dz) + 1e-6);
+      p[k] = p[j] + dx * f;
+      p[k + 1] = p[j + 1] - co * L;
+      p[k + 2] = p[j + 2] + dz * f;
+    }
+}
 function drownedPush(p, n, m, C, nc) {
   for (let c = 0; c < nc; c++) {
     const e = c * 8,
@@ -885,6 +904,7 @@ function drownedPush(p, n, m, C, nc) {
     }
   }
 }
+const DROWNED_WIDE = [0, 0.72, 0.95, 1.15, 0, 1.15, 1.35, 1.55]; // how far a strip may swing out, in radians: the parts of a skirt's, then of the tail's
 const CH_Q = [0, 0, 0, 1], CH_Q2 = [0, 0, 0, 1], CH_Z0 = [0, 0, 0]; // a turn or two on the way to one that is kept, and the way a strip starts out
 class DrownedCloth {
   // rig: the figure. strands: [{from: bone it hangs from, first: its first bone, out: which way it faces at rest}]
@@ -898,6 +918,7 @@ class DrownedCloth {
     this.l = new Float32Array(n * m);
     this.C = new Float32Array(8 * 6);
     this.W = new Float32Array(n * 3);
+    this.lim = new Float32Array(m * 4);
     strands.forEach((s, i) => {
       s.rest = [];
       for (let k = 0; k < m; k++) {
@@ -957,6 +978,14 @@ class DrownedCloth {
       W[i * 3 + 1] = 0.9 * drift(t * 0.4 + i * 5.1 + 40);
       W[i * 3 + 2] = wz + 1.1 * drift(t * 0.5 + i * 6.3 + 80);
     }
+    // near the floor, when it goes down, all of it may lie as it likes
+    const lim = this.lim,
+      down = smooth(0.85, 0.45, p[1] - floor);
+    for (let k = 0; k < m * 2; k++) {
+      const e = lerp(DROWNED_WIDE[k], 1.9, down);
+      lim[k * 2] = sin(e);
+      lim[k * 2 + 1] = cos(e);
+    }
     const N = dt > 0.021 ? 2 : 1,
       h = min(dt, 0.04) / N;
     if (h > 0)
@@ -965,6 +994,7 @@ class DrownedCloth {
         drownedHold(p, this.l, n, m);
         drownedPush(p, n, m, C, this.chest ? 6 : 5);
         drownedHold(p, this.l, n, m);
+        drownedHang(p, this.l, n, m, lim);
       }
     const fl = floor + 0.02;
     for (let k = 1; k < n * m * 3; k += 3) if (p[k] < fl) p[k] = fl;
