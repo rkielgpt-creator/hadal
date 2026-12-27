@@ -24,7 +24,7 @@ const drops = (s, r, n, f, o = {}) => {
   // each a tap on wet stone and the small bubble it shuts in
   const d = make(s);
   for (let i = 0; i < n; i++) {
-    const t = r.in(0, 1) ** (o.lean || 1.6) * (s - 0.16),
+    const t = i ? r.in(0, 1) ** (o.lean || 1.6) * (s - 0.16) : 0, // the first is why it is played
       g = r.in(0.25, 1) * (1 - (0.55 * t) / s),
       k = r.log(f[0], f[1]);
     add(d, burst(0.05, r, k * 2.1, 0.8, o.dull ? 0.035 : 0.018, 0.0004), t, g * 0.8);
@@ -121,7 +121,7 @@ export default {
     dropsWater: { n: 5, lufs: -26, make: r => add(drops(1, r, r.int(12, 22), [800, 3000]), gain(bp(noise(1, r), 3400, 0.6), t => 0.06 * Math.exp(-t * 4))) },
     dropsThick: { n: 4, lufs: -26, make: r => { const d = drops(0.9, r, r.int(3, 6), [230, 520], { dull: true, weight: 1.4 }); return add(d, lp(wet(0.8, r, 0.5, 300, 2.4), 1200), 0.02, 0.3); } },
     dropsSand: { n: 3, lufs: -29, make: r => mix(0.9, [grains(0.88, r, 2800, line([0, 0], [0.06, 1], [0.86, 0])), 0, 1], [bits(0.9, r, 'stone', [1500, 5200], 7, 0.7, { bounce: 0.5 }), 0, 0.3]) },
-    dropsSlag: { n: 4, lufs: -24, make: r => { const d = make(1.1); for (let i = r.int(3, 6); i--; ) { const t = r.in(0, 0.6), l = r.in(0.14, 0.4); add(d, gain(bp(noise(0.5, r), r.in(4200, 7600), 0.7), u => Math.min(1, u / 0.006) * Math.exp((-6 * u) / l)), t, r.in(0.3, 1)); add(d, strike('glass', r.log(1200, 2800), r, { sec: 0.1, ring: 0.08 }), t, 0.2); } return d; } },
+    dropsSlag: { n: 4, lufs: -24, make: r => { const d = make(1.1); for (let i = r.int(3, 6); i--; ) { const t = i ? r.in(0.05, 0.6) : 0, l = r.in(0.14, 0.4); add(d, gain(bp(noise(0.5, r), r.in(4200, 7600), 0.7), u => Math.min(1, u / 0.006) * Math.exp((-6 * u) / l)), t, r.in(0.3, 1)); add(d, strike('glass', r.log(1200, 2800), r, { sec: 0.1, ring: 0.08 }), t, 0.2); } return d; } },
     dropsGlass: { n: 3, lufs: -28, make: r => near(litter(1.2, r, { kind: 'glass', f: [1400, 4200], n: r.int(6, 11), to: 0.8, each: 0.3, ring: 0.4, bounce: 0.4 }), r, 0.3, 2) },
     // ───── what he is struck with: laid over the sound of his own armour
     metClaw: { n: 4, lufs: -17, make: r => { const d = make(0.4); for (let i = 0; i < 3; i++) add(d, ring(gain(slip(0.25, r, { rate: bend([0, 2200], [0.12, 700]), to: r.in(0.08, 0.14), loose: 0.4, soft: 3 }), 0.25), modes('plate', r.in(700, 1300), r, { ring: 0.25, tilt: 0.2 })), i * r.in(0.012, 0.03), 0.7); return add(d, thump(0.2, 190, 100, 0.1), 0, 1); } },

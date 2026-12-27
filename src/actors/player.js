@@ -103,6 +103,8 @@ class Player {
   // as: another clip that plays the same move. Rules go by the name of the move, the body by the clip
   start(name, w = 16, as = name) {
     if (!HC[name]) return null;
+    // a blow that was broken off before it came
+    if (this.clip && this.clip.win && this.ct < this.clip.win[this.clip.win.length - 1][0]) Snd.broke(this.pos);
     const c = (this.clip = HC[as] || HC[name]);
     this.state = name;
     this.ct = 0;
@@ -795,11 +797,18 @@ class Player {
   events(c, st, t, dt) {
     for (const [at, f] of c.ev || []) this.once('e' + at, at, () => f(this, c));
     if (this.clip !== c) return;
+    // it is loudest when the blade is fastest, so it sets out before that
     if (c.whoosh !== undefined)
       []
         .concat(c.whoosh)
         .forEach((w, i) =>
-          this.once('w' + i, w, () => Snd.play(c.heavy ? 'swingBig' : 'swing', { p: this.pos, r: rnd(0.92, 1.08) * (c.pitch || 1) })),
+          this.once('w' + i, max(w - 0.2, c.hold ? c.hold + 1e-3 : 0), () =>
+            Snd.play(c.heavy ? 'swingBig' : 'swing', {
+              p: this.pos,
+              r: rnd(0.92, 1.08) * (c.pitch || 1),
+              top: (c.win && c.win[i] ? c.win[i][0] + Snd.passing(c, i) : w + 0.06) - this.ct,
+            }),
+          ),
         );
     // blade
     if (c.hit) {
@@ -932,6 +941,7 @@ class Player {
       la = this.lastA || a,
       lb = this.lastB || b,
       H = c.heavy ? BREAK.heavy : BREAK.blade;
+    if (this.lastB) Snd.passes(c, wi, this.ct - c.win[wi][0], vdist(b, lb));
     Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06 + (this.aimB ? this.aimB.under : 0), { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
