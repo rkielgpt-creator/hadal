@@ -553,12 +553,29 @@ void main(){float i=float(gl_InstanceID);vec3 s=vec3(h(i+.13),h(i+7.7),h(i+3.9))
  if(uSz.w>0.){vec3 fw=normalize(uEye-p);vec3 u=vec3(0,1,0);vec3 r=normalize(cross(u,fw));vW=p+r*q.x*sz+u*q.y*mix(uSz.z,uSz.w,s.z)*uSz.x;}
  else{float a=s.x*40.+uT*(s.y-.5)*1.4;vec3 r=uR*cos(a)+uU*sin(a),u=uU*cos(a)-uR*sin(a);if(uK4.x==7.)u*=.35+.65*abs(sin(uT*(.7+s.z)+s.x*30.));vW=p+(r*q.x+u*q.y)*sz;}
  vC=vec4(c,uK4.z*f);vK=vec4(uK4.x,0.,0.,s.x);gl_Position=uVP*vec4(vW,1.);}`;
-// ─── blade trail
-const VS_TRAIL = `layout(location=0) in vec4 t_p;layout(location=1) in vec2 t_u;uniform mat4 uVP;out vec3 vU;out vec3 vW;void main(){vU=vec3(t_u,t_p.w);vW=t_p.xyz;gl_Position=uVP*vec4(t_p.xyz,1.);}`;
+// ─── what a blade leaves behind it: no ribbon of light. The water it has parted closes again, so the picture behind swims; threads of froth are drawn out along its way; its steel throws a few
+// thin arcs of light while it is there; and what it has drawn out of a body hangs in that way as a torn film. vU: age (1: gone), across (0 hilt, 1 point), how much blood, metres along the way
+const VS_TRAIL = `layout(location=0) in vec4 t_p;layout(location=1) in vec4 t_u;uniform mat4 uVP;out vec4 vU;out vec3 vW;void main(){vU=vec4(t_u.xyz,t_p.w);vW=t_p.xyz;gl_Position=uVP*vec4(t_p.xyz,1.);}`;
 const FS_TRAIL =
   GLSL_COMMON +
-  `in vec3 vU;in vec3 vW;out vec4 o;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uCol;uniform vec3 uCol2;uniform float uEd;float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
-void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);if(sz<z)discard;float age=vU.x,v=vU.y;float n=texture(uCau,vec2(v*.35,age*.55)+vU.z).b,n2=texture(uCau,vec2(v*1.3,age*.8)+vU.z).a;float e=smoothstep(0.,.10,v)*pow(v,1.6);float st=texture(uCau,vec2(v*1.9+vU.z*3.,vU.z*7.)).b,s2=texture(uCau,vec2(v*5.3,vU.z*5.+age*.05)).a;float a=e*pow(max(1.-age,0.),1.7)*(.10+.55*smoothstep(.30,.80,st)+.45*smoothstep(.45,.85,s2)+.35*n)*smoothstep(age*.9,age*.9+.25,n2+.25);float bite=texture(uCau,vec2(age*1.7+vU.z*3.,vU.z+v*.4)).b;float edge=smoothstep(mix(uEd,.965,.25+.75*bite),.985,v)*(1.-smoothstep(.992,1.,v))*pow(max(1.-age,0.),1.6)*(.35+.85*bite);vec3 c=mix(uCol2,uCol,pow(max(1.-age,0.),2.5))*a*.42+uCol*edge*1.9;o=vec4(c*clamp((sz-z)*8.,0.,1.),a*.05);}`;
+  `in vec4 vU;in vec3 vW;out vec4 o;uniform sampler2D uZ;uniform sampler2D uSc;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uCol;uniform vec4 uFilm;uniform float uGl;uniform float uLens;
+float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
+void main(){vec2 uv=gl_FragCoord.xy/uRes;float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,uv).r);float age=clamp(vU.x,0.,1.),live=1.-age,v=vU.y,s=vU.w;
+ float px=fwidth(v);vec2 g=vec2(dFdx(v),dFdy(v));g/=max(length(g),1e-6);vec3 Ng=normalize(cross(dFdx(vW),dFdy(vW))+1e-9),V=normalize(uEye-vW);if(sz<z||live<=.004)discard;
+ vec4 A=texture(uCau,vec2(v*1.7+s*.013,s*.11)),B=texture(uCau,vec2(v*4.6-s*.02,s*.23+.31));float n=A.b*.65+B.b*.35;
+ // it has no edge: it ends a little sooner or later all along, and there is nothing of it near the hand
+ float top=1.-.22*texture(uCau,vec2(s*.31,.17)).b,e=smoothstep(.10,.70,v)*smoothstep(top,top-.16,v)*clamp((sz-z)*8.,0.,1.)*smoothstep(.35,1.3,z);
+ vec3 c=vec3(0.),wl=uFogB*1.1+uLC*.012;float fr=pow(1.-abs(dot(Ng,V)),3.),th=smoothstep(.57,.70,n),L2=live*live;
+ if(uLens>0.){vec2 d=g*(n-.5)*e*live*uLens/(1.+z*.25);c=clamp(textureLod(uSc,uv+d,0.).rgb-textureLod(uSc,uv,0.).rgb,-1.5,1.5)*exp(-pow(sz*uFogD*.5,1.2));}
+ c+=wl*(.05+.55*fr)*(.15+2.2*th)*e*L2;
+ // arcs drawn by the places on the steel that catch the light, each for as long as the blade is turned the right way
+ float ar=0.;for(int i=0;i<3;i++){float k=float(i),q=texture(uCau,vec2(s*.12+k*.37,.5+k*.21)).b,p=.93-.115*k-.05*(q-.5),w=.0016+px*.6;q=(v-p)/w;ar+=exp(-q*q)*pow(.0016/w,.6)*(1.-.25*k)*smoothstep(.44,.72,texture(uCau,vec2(s*.31+k*.29,.13*k)).g);}
+ c+=(uCol*.7+dot(uCol,vec3(.12)))*ar*L2*live*clamp((sz-z)*8.,0.,1.);
+ float al=0.;
+ if(vU.z>.01){float h=A.a*.27+B.b*.31+texture(uCau,vec2(v*1.5+.2,s*1.05)).b*.42,t=mix(.43,.60,age)+.30*(1.-min(vU.z,1.)),f=smoothstep(t,t+.03,h)*smoothstep(.38,.80,v)*smoothstep(1.,.90,v)*clamp((sz-z)*8.,0.,1.);
+  float w=dot(wl,vec3(.4))+.03,thick=clamp((h-t)*6.,0.,1.);al=f*min(vU.z*1.3,1.)*uFilm.a*mix(.5,1.,thick)*min(live*2.2,1.);
+  vec3 bl=uFilm.rgb*mix(1.25,.34,sqrt(thick))*mix(wl,vec3(w),.75)*2.3+vec3(w)*(.04+.6*fr)*smoothstep(.62,.74,B.a*.6+A.a*.4)*.9;c=mix(c,bl+uFilm.rgb*uGl*.5,al);}
+ o=vec4(c,al);}`;
 // ─── effect surfaces: curtain, column, beam, dome. unit grid bent by parameters
 const VS_FXM = `layout(location=0) in vec2 g;uniform mat4 uVP;uniform mat4 uM;uniform vec4 uS;uniform float uT;out vec2 vU;out vec3 vW;out vec3 vN;void main(){vec3 p,n;if(uS.x<.5){p=vec3((g.x-.5)*uS.y,g.y*uS.w,0.);float a=(g.x-.5)*uS.y;p.z+=sin(g.y*3.+uT*1.3+a)*.05;n=vec3(0,0,1);}else if(uS.x<2.5){float a=g.x*6.2831853,r=mix(uS.y,uS.z,g.y);p=vec3(sin(a)*r,g.y*uS.w,cos(a)*r);n=vec3(sin(a),0.,cos(a));}else{float a=g.x*6.2831853,b=(g.y-.0)*3.14159;p=vec3(sin(a)*sin(b),cos(b),cos(a)*sin(b))*uS.y;n=normalize(p);}vU=g;vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;gl_Position=uVP*w;}`;
 const FS_FXM =

@@ -24,7 +24,7 @@ const MAXP = 1500,
         gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
         gl.vertexAttribDivisor(i, 1);
       }
-      this.tb = new Float32Array(200 * 2 * 6);
+      this.tb = new Float32Array(200 * 2 * 8);
       this.tvb = gl.createBuffer();
       this.tvao = gl.createVertexArray();
       gl.bindVertexArray(this.tvao);
@@ -32,8 +32,8 @@ const MAXP = 1500,
       gl.bufferData(gl.ARRAY_BUFFER, this.tb.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0);
-      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0);
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16);
       const N = 40,
         M = 20,
         g = [],
@@ -425,7 +425,7 @@ const MAXP = 1500,
     },
   };
 class Trail {
-  // ribbon swept by a blade; sampled finely so arcs stay round
+  // what a blade leaves in the water behind it (FS_TRAIL); sampled finely so arcs stay round
   constructor(o = {}) {
     this.s = [];
     this.o = o;
@@ -434,79 +434,125 @@ class Trail {
     this.c = o.c || [0.55, 1.15, 1.25];
     this.c2 = o.c2 || [0.08, 0.35, 0.42];
     this.sd = random();
+    this.l = this.sd * 40; // how far it has come (m)
+    this.wet = 0; // how much blood is on the blade now, and
+    this.film = [0, 0, 0, 0]; // how that looks as a film: its colour, how much it hides,
+    this.glow = 0; // and whether it shines by itself
   }
   add(a, b, on) {
+    const S = this.s,
+      q = S[S.length - 1];
     this.now = on;
-    if (on) this.s.push({ a: a.slice(), b: b.slice(), t: 0, k: on });
-    else if (this.s.length && !this.s[this.s.length - 1].end) this.s[this.s.length - 1].end = 1;
+    if (!on) {
+      if (q && !q.end) q.end = 1;
+      return;
+    }
+    if (q && !q.end) {
+      const d = vdist(q.b, b);
+      if (d < 0.006) {
+        // held up by a hit it goes nowhere: no new place, the last one stays young
+        vcopy(q.a, a);
+        vcopy(q.b, b);
+        q.t = 0;
+        q.w = max(q.w, this.wet);
+        return;
+      }
+      this.l += d;
+      if (random() < min(0.9, d * 2.4) * FX.q * 0.5) this.bubble(a, b, q);
+    }
+    S.push({ a: a.slice(), b: b.slice(), t: 0, k: on, l: this.l, w: this.wet });
+  }
+  // the point of a blade tears the water: a few small bubbles are left turning where it went by
+  bubble(a, b, q) {
+    const u = rnd(0, 0.45) ** 1.5,
+      p = vlerp(b, a, u);
+    FX.add({
+      p: [p[0] + rnd(-0.03, 0.03), p[1] + rnd(-0.03, 0.03), p[2] + rnd(-0.03, 0.03)],
+      v: [(b[0] - q.b[0]) * 2.4 + rnd(-0.2, 0.2), (b[1] - q.b[1]) * 2.4 + rnd(-0.1, 0.3), (b[2] - q.b[2]) * 2.4 + rnd(-0.2, 0.2)],
+      t: 8,
+      s: rnd(0.004, 0.011),
+      c: vmul(R.fogB || [0.05, 0.14, 0.15], rnd(1.2, 2.6)),
+      l: rnd(0.35, 0.9),
+      g: 1.3,
+      d: 3.4,
+      sw: 1.6,
+      hold: 1,
+    });
   }
   step(dt) {
     for (const q of this.s) q.t += dt;
     while (this.s.length && this.s[0].t > this.life) this.s.shift();
+    // the colour it was given for this frame, before what is on the blade is mixed into it (GoreHero.step): that is a film of its own here
+    this.cA = this.c;
+    if (G.player && G.player.trail === this && typeof GoreHero !== 'undefined') {
+      const g = GoreHero,
+        b = g.redOf;
+      this.wet = b ? max(min(1, max(0, g.red || 0) * 1.6), g.coat ? 0.4 * g.coat.k : 0) : 0;
+      if (this.wet > 0.01) {
+        const L = spillLook(b),
+          k = L.share > 0.7 ? 1 : 0; // of the two kinds of thread in it the one there is more of
+        for (let i = 0; i < 3; i++) this.film[i] = L.near[k * 3 + i];
+        this.film[3] = min(0.95, 0.12 + L.k[k] / 900);
+        this.glow = L.k[3] * (b.is === 'brine' ? 0 : 1);
+      }
+    }
   }
   draw(com) {
     const S = this.s,
       n = S.length;
     if (n < 2) return;
-    const B = FX.tb;
-    let m = 0;
-    const cr = (a, b, c, d, t) => {
-      const r = [0, 0, 0];
-      for (let i = 0; i < 3; i++)
-        r[i] =
-          0.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t * t * t);
-      return r;
-    };
-    const run = (i0, i1) => {
-      let v = 0;
-      const sub = 5;
+    const B = FX.tb,
+      sub = 5;
+    let m = 0,
+      st = 0,
+      p = null;
+    const at = [];
+    for (let e = 0; e < n; e++) {
+      if (!S[e].end && e !== n - 1) continue;
+      const i0 = st,
+        i1 = e,
+        from = m;
+      st = e + 1;
       for (let i = i0; i < i1; i++)
-        for (let k = 0; k < sub + (i === i1 - 1 ? 1 : 0); k++) {
+        for (let k = 0; k < sub + (i === i1 - 1 ? 1 : 0) && m < 198; k++) {
           const t = k / sub,
-            g = j => S[clamp(j, i0, i1)],
-            a = cr(g(i - 1).a, g(i).a, g(i + 1).a, g(i + 2).a, t),
-            b = cr(g(i - 1).b, g(i).b, g(i + 1).b, g(i + 2).b, t),
-            // it comes to a point at both ends, instead of being cut off square
-            tip = min(1, (i - i0 + t) / 1.6 + 0.1) * min(1, (i1 - i - t) / (S[i1].end ? 2.6 : 1.3)),
-            age = 1 - (1 - lerp(g(i).t, g(i + 1).t, t) / this.life) * lerp(g(i).k, g(i + 1).k, t) * tip;
-          if (m >= 198) return v;
-          const o = m * 12;
-          B[o] = a[0];
-          B[o + 1] = a[1];
-          B[o + 2] = a[2];
-          B[o + 3] = this.sd;
-          B[o + 4] = age;
-          B[o + 5] = 0;
-          B[o + 6] = b[0];
-          B[o + 7] = b[1];
-          B[o + 8] = b[2];
-          B[o + 9] = this.sd;
-          B[o + 10] = age;
-          B[o + 11] = 1;
+            q0 = S[max(i - 1, i0)],
+            q1 = S[i],
+            q2 = S[i + 1],
+            q3 = S[min(i + 2, i1)],
+            // it comes to a point at both ends, instead of being cut off square; at the blade itself it goes on
+            tip = min(1, (i - i0 + t) / 1.6 + 0.1) * (S[i1].end ? min(1, (i1 - i - t) / 2.6) : 1),
+            age = 1 - (1 - lerp(q1.t, q2.t, t) / this.life) * lerp(q1.k, q2.k, t) * tip,
+            l = lerp(q1.l, q2.l, t),
+            w = lerp(q1.w, q2.w, t);
+          for (let side = 0; side < 2; side++) {
+            const o = (m * 2 + side) * 8,
+              a = side ? q0.b : q0.a,
+              b = side ? q1.b : q1.a,
+              c = side ? q2.b : q2.a,
+              d = side ? q3.b : q3.a;
+            for (let x = 0; x < 3; x++)
+              B[o + x] = 0.5 * (2 * b[x] + (c[x] - a[x]) * t + (2 * a[x] - 5 * b[x] + 4 * c[x] - d[x]) * t * t + (3 * b[x] - a[x] - 3 * c[x] + d[x]) * t * t * t);
+            B[o + 3] = l;
+            B[o + 4] = age;
+            B[o + 5] = side;
+            B[o + 6] = w;
+            B[o + 7] = 0;
+          }
           m++;
-          v++;
         }
-      return v;
-    };
-    const segs = [];
-    let st = 0;
-    for (let i = 0; i < n; i++)
-      if (S[i].end || i === n - 1) {
-        if (i > st) {
-          const o = m;
-          const c = run(st, i);
-          segs.push([o * 2, c * 2]);
-        }
-        st = i + 1;
-      }
+      if (m > from) at.push(from * 2, (m - from) * 2);
+    }
     if (!m) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, FX.tvb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B.subarray(0, m * 12));
-    const p = com(R.P.trail);
-    p.set('uCol', this.c)
-      .set('uCol2', this.c2)
-      .set('uEd', this.o.ed || 0.9);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, m * 16);
+    p = com(R.P.trail);
+    p.set('uCol', this.cA || this.c)
+      .set('uFilm', this.film)
+      .set('uGl', this.glow)
+      .set('uSc', Spill.behind())
+      .set('uLens', R.q > 0 ? 0.2 : 0);
     gl.bindVertexArray(FX.tvao);
-    for (const [o, c] of segs) gl.drawArrays(gl.TRIANGLE_STRIP, o, c);
+    for (let i = 0; i < at.length; i += 2) gl.drawArrays(gl.TRIANGLE_STRIP, at[i], at[i + 1]);
   }
 }
