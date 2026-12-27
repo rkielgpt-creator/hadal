@@ -53,7 +53,12 @@ for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includ
       tick(20);
       hits = [];
       f.feint = false;
-      f.perform(k, { sure: true, hold: 0, wind: 1, rec: 1 });
+      // a blow that can come from either hand may turn into its twin: it is asked again until it is this one
+      for (let n = 0; n < 20; n++) {
+        f.ready();
+        f.perform(k, { sure: true, hold: 0, wind: 1, rec: 1 });
+        if (f.move === k) break;
+      }
       f.feint = false;
       for (let i = 0; i < 420 && f.state === 'attack' && f.move === k; i++) tick(1);
       if (hits.length || (m.edge === false && !m.dmg) || !m.dmg) {

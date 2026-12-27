@@ -44,7 +44,7 @@ class SaintEbb extends Foe {
     this.say('ebbWake');
     G.bossBegin(this);
     Bus.emit('ebb', { foe: this, at: 'down' });
-    UI.note({ title: 'Break the chains', text: 'Cast your anchor at Saint Ebb.', secs: 6,
+    UI.note({ title: 'Break his chains', text: 'Cast your anchor at Saint Ebb. Each cast staggers him, and the third brings him down.', secs: 6,
       valid: () => G.bossF === this && !this.phase2 && !this.dead && !G.player.dead });
   }
   onHook() {

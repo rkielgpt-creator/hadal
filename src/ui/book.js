@@ -1,5 +1,5 @@
-// ───────────────────────── the book: people, keepers, creatures, places, last pages, things read ─────────────────────────
-// The words are Wick's (Story.book()). The pictures are yours: the first time your light falls on a thing it is drawn exactly as it stood,
+// ───────────────────────── the book: the handbook, people, keepers, creatures, places, last pages, things read ─────────────────────────
+// The handbook is plain advice (story/text_handbook.js). After it the words are Wick's (Story.book()). The pictures are yours: the first time your light falls on a thing it is drawn exactly as it stood,
 // and that is the plate it keeps for ever.
 UI.Bk = {};
 Save.part('ui', {
@@ -157,8 +157,9 @@ const Plates = {
 
 Object.assign(UI, {
   SECTIONS: [
+    ['craft', 'Handbook', 'hand', ''],
     ['people', 'People', 'talk', 'Wick keeps a page for each person you meet.'],
-    ['keepers', 'Keepers', 'bell', 'Defeat a keeper to read Wick’s account of them.'],
+    ['keepers', 'Keepers', 'bell', 'Face a keeper, and Wick notes what he knows of how they fight. Defeat them, and he tells you who they were.'],
     ['creatures', 'Creatures', 'lock', 'Wick adds a sketch or a note when you encounter a creature.'],
     ['places', 'Places', 'chart', 'Each new region gets a page of its own.'],
     ['last', 'Last pages', 'last', 'Fourteen went before you. Each fallen Hollow leaves a page from a sounding book.'],
@@ -192,9 +193,10 @@ Object.assign(UI, {
     e.innerHTML = `<div class="leaves"><div class="leaf list"></div><div class="leaf page" tabindex="-1"></div></div><footer><button class="back">${ico('back')}<span>Back</span></button><nav class="tabs across">${T.map(t => `<button data-s="${t[0]}" aria-label="${t[1]}">${ico(t[2])}<span>${t[1]}</span></button>`).join('')}</nav></footer>`;
     const list = e.querySelector('.list'),
       page = e.querySelector('.page'),
+      spread = () => Stage.w >= Stage.h && Stage.h >= 520, // the contents and a page side by side, as in the stylesheet
       shut = () => {
-        // on a narrow screen Back first turns back to the contents
-        if (e.classList.contains('open') && Stage.w < 760) {
+        // where a page covers the contents, Back first turns back to them
+        if (e.classList.contains('open') && !spread()) {
           e.classList.remove('open');
           at = null;
           Snd.play('page', { v: 0.5 });
@@ -220,14 +222,21 @@ Object.assign(UI, {
         requestAnimationFrame(() => n.classList.add('in'));
       }
     };
+    // on a phone the tabs are wider than the screen: bring the one in use to the middle
+    const reach = () => {
+      const row = e.querySelector('.tabs'),
+        b = row.querySelector('[aria-current=true]');
+      if (b) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
+    };
     const contents = () => {
       const [k, name, , none, L] = S;
       list.innerHTML = `<h2>${LET(name)}</h2>${
         L.length
-          ? `<ul class="${k}">${L.map((q, i) => `<li><button data-i="${i}" class="${read[k + q.id] === q.text.length ? '' : 'new'}"><span>${esc(q.name || q.title || '')}</span></button></li>`).join('')}</ul>`
+          ? `<ul class="${k}">${L.map((q, i) => `${q.group && q.group !== L[i - 1]?.group ? `<li class="head">${esc(q.group)}</li>` : ''}<li><button data-i="${i}" class="${read[k + q.id] === q.text.length ? '' : 'new'}"><span>${esc(q.name || q.title || '')}</span></button></li>`).join('')}</ul>`
           : `<p class="none">${none}</p>`
       }${k === 'last' && L.length < 14 ? `<p class="none">${L.length ? `${L.length} of 14` : ''}</p>` : ''}`;
       e.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.s === k));
+      reach();
       this.bookAt = k;
     };
     const turn = (i, dir = 1) => {
@@ -241,10 +250,10 @@ Object.assign(UI, {
         slip = k === 'last' || k === 'found',
         paras = String(q.text)
           .split('\n')
-          .map(t => `<p>${esc(t)}</p>`)
+          .map(t => `<p>${k === 'craft' ? this.inHand(esc(t)) : esc(t)}</p>`)
           .join('');
       page.className = `leaf page ${k}`;
-      page.innerHTML = `<div class="turned ${dir < 0 ? 'left' : ''} ${plate ? 'pic' : ''}"><h3>${LET((q.name || '').replace(/’/g, "'"))}</h3>${plate ? `<figure><div class="plate"></div><figcaption>${k === 'places' ? 'A moment of still water.' : 'Drawn by lantern light.'}</figcaption></figure>` : ''}<div class="hand ${slip ? 'slip' : ''}">${k === 'found' && q.kind ? `<small>${esc(this.whereIs(q.where))}</small>` : ''}${paras}</div></div><div class="turns"><button class="prev" ${i ? '' : 'disabled'} aria-label="Previous page">${ico('back')}</button><span>${i + 1} of ${L.length}</span><button class="nxt" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Next page">${ico('back')}</button></div>`;
+      page.innerHTML = `<div class="turned ${dir < 0 ? 'left' : ''} ${plate ? 'pic' : ''}"><h3>${LET((q.name || '').replace(/’/g, "'"))}</h3>${plate ? `<figure><div class="plate"></div><figcaption>${k === 'places' ? 'A moment of still water.' : 'Drawn by lantern light.'}</figcaption></figure>` : ''}<div class="hand ${slip ? 'slip' : ''}">${k === 'found' && q.kind ? `<small>${esc(this.whereIs(q.where))}</small>` : ''}${paras}${q.hands ? this.hands() : ''}</div></div><div class="turns"><button class="prev" ${i ? '' : 'disabled'} aria-label="Previous page">${ico('back')}</button><span>${i + 1} of ${L.length}</span><button class="nxt" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Next page">${ico('back')}</button></div>`;
       page.scrollTop = 0;
       if (plate) paper(page.querySelector('.plate'), pid);
       list.querySelectorAll('button').forEach((b, n) => {
@@ -264,7 +273,7 @@ Object.assign(UI, {
         page.innerHTML = '';
         this.tick();
         contents();
-        if (Stage.w >= 760 && S[4].length) turn(0);
+        if (spread() && S[4].length) turn(0);
       } else if (b.dataset.i !== undefined) turn(+b.dataset.i);
       else if (b.classList.contains('prev')) turn(at - 1, -1);
       else if (b.classList.contains('nxt')) turn(at + 1, 1);
@@ -285,10 +294,33 @@ Object.assign(UI, {
     });
     contents();
     Layer.open(e, { back: shut, focus: '.list button' });
+    reach();
     Snd.play('page', { v: 0.7 });
     const want = id ? S[4].findIndex(q => q.id === id) : -1;
     if (want >= 0) turn(want);
-    else if (Stage.w >= 760 && S[4].length) turn(0);
+    else if (spread() && S[4].length) turn(0);
   },
   whereIs: r => (r && Regions.defs[r] ? Regions.defs[r].name || '' : ''),
+  // {roll} and the like in the handbook: the button, or what the hands do, on whatever is being held
+  inHand(html) {
+    const at = Input.dev === 'pad' ? 0 : Input.touch ? 1 : 2,
+      cap = t => `<kbd>${esc(t)}</kbd>`,
+      key = a => cap(Opt.cap(Opt.code[a])),
+      pad = b => cap(this.pad(b)),
+      flip = Opt.get('run') === 'tap',
+      left = Opt.get('hand') === 'left',
+      say = {
+        walk: ['the left stick', `your ${left ? 'right' : 'left'} thumb`, ['fore', 'left', 'back', 'right'].map(key).join('')],
+        look: ['the right stick', `your ${left ? 'left' : 'right'} thumb`, 'the mouse'],
+        run: [`Hold ${pad('B')}`, flip ? 'Flick your thumb to the edge twice' : 'Slide your thumb to the edge of its circle', (flip ? 'Press ' : 'Hold ') + key('run')],
+        use: [`Press ${pad('A')}`, 'Tap it', `Press ${key('use')}`],
+        chart: [`with ${pad('View')}`, 'with the button at the top of the screen', `with ${key('chart')}`],
+        book: ['from the pause menu', 'from the pause menu', `with ${key('book')}`],
+      };
+    const PADS = { atk: 'RB', heavy: 'RT', roll: 'B', flare: 'LB', cast: 'LT', heal: 'X', lock: 'R3' },
+      MOUSE = { atk: 'Left click', heavy: 'Right click' };
+    for (const a in PADS) say[a] = [pad(PADS[a]), `<span class="ico" role="img" aria-label="${this.NAME[a]}">${ico(a)}</span>`, MOUSE[a] ? cap(MOUSE[a]) : key(a)];
+    say.charge = say.heavy.map(b => (Opt.get('charge') === 'tap' ? `Press ${b} to charge, and again to strike` : `Hold ${b} to charge, and let go to strike`));
+    return html.replace(/\{(\w+)\}/g, (all, k) => (say[k] ? say[k][at] : all));
+  },
 });

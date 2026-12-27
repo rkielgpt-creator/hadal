@@ -82,6 +82,12 @@ Object.assign(Story, {
       n = c.reduce((s, x) => s + (typeof x === 'string' ? 1 : Array.isArray(x) ? (x[0] + x[1]) / 2 : +x || 0), 0);
     return (this.F['rooms.' + G.region] || 0) / max(4, n);
   },
+  // who she is, where you are and what you are here for. Whatever a fight, a death, a closed game or the current kept you from hearing is
+  // still to come, until the Sounding Stair, where she says it again with the arches in front of you
+  brief(wait) {
+    const early = () => G.region === 'shoal' && !this.F['been.stair'] && !(Shoal.arena && !G.slain.ondrel);
+    return early() && this.moment('begin', { wait, pri: 8, ttl: 240, valid: early });
+  },
   // ───── watching the player, a few times a second
   watch(dt) {
     const w = this.w,
@@ -104,7 +110,7 @@ Object.assign(Story, {
     if (w.flask !== null && p.flask < w.flask) {
       if (w.fight) w.fight.sips++;
       if (!p.flask) this.moment('empty', { valid: () => !p.flask });
-      else if (!this.H['isa.drink.1'] || random() < 0.3) this.moment('drink', { ttl: 3 });
+      else if (!this.H['isa.drink.1'] || this.dice.next() < 0.3) this.moment('drink', { ttl: 3 });
     }
     w.flask = p.flask;
     // a fight, from first to last
@@ -113,7 +119,7 @@ Object.assign(Story, {
       w.fight.t += dt;
       w.fight.hp = min(w.fight.hp, p.hp / p.maxHp);
       if (G.bossF && (w.talk -= dt) < 0) {
-        w.talk = 15 + random() * 9;
+        w.talk = this.dice.rnd(15, 24);
         this.moment(`boss:${this.idOf(G.bossF)}:talk`, { foe: G.bossF, pri: 6, ttl: 3 });
       }
     } else if (w.fight && this.calm > 1.4) {
@@ -156,8 +162,12 @@ Object.assign(Story, {
     }
     if (z === w.z) return;
     w.z = z;
-    for (const l of this.M.walk || []) if (z > l.z && z < l.z + 9 && this.fits(l))
-      this.queue([l], { ttl: 7, valid: () => this.onShoal() && !G.cut && p.pos[2] > l.z && p.pos[2] < l.z + 9 });
+    for (const l of this.M.walk || []) if (z > l.z && z < l.z + 9 && !G.bossF && this.fits(l))
+      this.queue([l], {
+        ttl: 7,
+        valid: () => this.onShoal() && !G.cut && !G.bossF && p.pos[2] > l.z && p.pos[2] < l.z + 9 &&
+          (!l.near || G.foes.some(f => !f.dead && !f.gone && this.idOf(f) === l.near)), // she must not point out somebody who has just fallen
+      });
     const singing = () => G.combat && G.foes.filter(f => G.awake(f) && this.idOf(f) === 'chorister').length > 1;
     if (singing()) this.moment('shoal:two', { ttl: 3, valid: singing });
     if (z > 65 && z < 72 && Shoal.last?.on && !G.slain.ondrel)
@@ -179,12 +189,12 @@ Object.assign(Story, {
       if (this.moment('notice', { ttl: 4 })) return;
     }
     if (w.still > 13 && w.chat < 0) {
-      w.chat = 45 + random() * 40;
+      w.chat = this.dice.rnd(45, 85);
       w.still = 0;
       this.moment('tug');
     } else if (this.quiet > 75 && w.chat < 0) {
-      w.chat = 60 + random() * 60;
-      this.moment(random() < 0.35 ? 'hum' : 'tug') || this.moment('tug');
+      w.chat = this.dice.rnd(60, 120);
+      this.moment(this.dice.next() < 0.35 ? 'hum' : 'tug') || this.moment('tug');
     }
   },
   // two pulls on the line, from the hero’s own hands
@@ -197,7 +207,7 @@ Object.assign(Story, {
       return;
     }
     if (this.quiet > 4 && this.w.chat < 25) {
-      this.w.chat = 40 + random() * 30;
+      this.w.chat = this.dice.rnd(40, 70);
       this.moment('tug', { wait: 0.9, pri: 4 });
     }
   },
@@ -240,7 +250,7 @@ Object.assign(Story, {
     }
     const spoke = this.moment('room:' + room, { wait: 1, ttl: 9 });
     if (this.F[k]) {
-      if (!(this.clock - last < 240) && random() < 0.3) this.moment('back', { wait: 1 });
+      if (!(this.clock - last < 240) && this.dice.next() < 0.3) this.moment('back', { wait: 1 });
       return;
     }
     this.F[k] = 1;
@@ -249,7 +259,7 @@ Object.assign(Story, {
     else if (n.kind !== 'base') this.sound(this.through());
     if (!spoke) this.moment('kind:' + n.kind, { wait: 3, ttl: 12 });
     if (n.kind === 'lair' && !n.flags?.fallen) this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 0.6 });
-    if (n.kind === 'quiet' && random() < 0.5) this.moment('overheard', { wait: 5, ttl: 14, pri: 3 });
+    if (n.kind === 'quiet' && this.dice.next() < 0.5) this.moment('overheard', { wait: 5, ttl: 14, pri: 3 });
   },
   decided(n) {
     if (!n || n.kind === 'way') return;
@@ -258,7 +268,7 @@ Object.assign(Story, {
     // Streaming may finish an unrelated side room during the preview
     // or while the chosen road is loading. Seeds may be zero.
     if (this.w.fork == null) {
-      if (G.mode === 'play' && !G.moving && !World.fork && random() < 0.22) this.moment('lit', { wait: 2.5, ttl: 8 });
+      if (G.mode === 'play' && !G.moving && !World.fork && this.dice.next() < 0.22) this.moment('lit', { wait: 2.5, ttl: 8 });
       return;
     }
     if (n.seed !== this.w.fork) return;
@@ -272,7 +282,7 @@ Object.assign(Story, {
         this.moment('notme:passed', { wait: 18, ttl: 60 });
       }
     }
-    if (!this.H['isa.chose.1'] || random() < 0.4) this.moment('chose', { wait: 4, ttl: 12 });
+    if (!this.H['isa.chose.1'] || this.dice.next() < 0.4) this.moment('chose', { wait: 4, ttl: 12 });
   },
   // the silt offers. Once, after the cut, one of three is not hers
   forked(d) {
@@ -294,7 +304,8 @@ Object.assign(Story, {
     if (this.w.fight) this.w.fight.great = 1;
     if (phase === 'start') {
       this.act2 = 0;
-      this.cancelCue(l => l.on === `boss:${id}:before` || l.on === 'begin' || l.on === 'resume');
+      this.cancelCue(l => l.on === `boss:${id}:before` || l.on === 'resume');
+      if (this.run?.lines[this.run.i]?.calm) this.giveWay();
       // Skipping a descent also skips the wait for the keeper to land.
       const intro = this.wait.find(r => r.lines[0].on === `boss:${id}:intro`);
       if (intro) intro.hold = 0;
@@ -319,6 +330,7 @@ Object.assign(Story, {
       this.set('fell.' + id);
       this.act2 = 0;
       this.moment(`boss:${id}:end`, o);
+      this.brief(10);
       const lead = { ebb: 'lead.parish', sisters: 'lead.kelp', tamsin: 'lead.vents' }[id];
       if (lead && !this.F[lead]) this.w.due = { id: lead, t: 22 };
     }
@@ -417,7 +429,11 @@ Story.fresh();
       acc = 0;
     }
   });
-  on('begin', d => (d.fresh ? S.moment('begin', { wait: 8.6, pri: 10 }) : S.moment('resume', { wait: 3 })));
+  on('begin', d => {
+    if (d.fresh) return S.brief(8.6);
+    S.moment('resume', { wait: 3 });
+    S.brief(9);
+  });
   on('region', d => S.arrived(d.id));
   on('room', d => S.entered(d.node));
   on('lit', d => S.decided(d.node));
@@ -448,12 +464,13 @@ Story.fresh();
     S.more('lamps');
     S.moment('kindle', { wait: 1.0 });
   });
-  on('rest', () => random() < 0.7 && S.moment('rest', { wait: 2 }));
+  on('rest', () => S.dice.next() < 0.7 && S.moment('rest', { wait: 2 }));
   on('death', S.died);
   on('respawn', () => {
     S.cancelCue(l => /^boss:.*:kill$/.test(l.on));
     S.resetWatch();
     S.moment('again', { wait: 1.5, ttl: 6 });
+    S.brief(5);
   });
   on('pickup', d => S.got(d.item, d.seed, d.kind));
   on('teach', ({ what }) => {

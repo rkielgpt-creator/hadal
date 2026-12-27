@@ -35,11 +35,12 @@ const MODS = {
 };
 const Sinkers = Registry('sinker');
 const Growth = {
+  // The keys are older than the names, and are in everybody's saves. does: one line on the narrowest phone, so 32 letters at most
   stats: {
-    breath: { name: 'Breath', does: 'how long you last', max: 20 },
-    line: { name: 'Line', does: 'how much you can do before you must rest', max: 20 },
-    weight: { name: 'Weight', does: 'how hard the anchor falls', max: 20 },
-    wick: { name: 'Wick', does: 'how far the lantern reaches, how much light it holds', max: 20 },
+    breath: { name: 'Life', does: 'How much harm you can take', max: 20 },
+    line: { name: 'Stamina', does: 'How long you can fight and run', max: 20 },
+    weight: { name: 'Strength', does: 'How hard you hit', max: 20 },
+    wick: { name: 'Lantern', does: 'A longer light, stronger drinks', max: 20 },
   },
   lv: { breath: 0, line: 0, weight: 0, wick: 0 },
   nacre: 0,

@@ -2,7 +2,7 @@
 
 *The sea did not drain. It rose.*
 
-A drowned knight carries the last lantern down across a sea floor that has forgotten its own shape. A third-person action game for phones and computers.
+One night the sea lifted off its bed and stayed in the sky. You are a diver with a lantern and an anchor, walking where the water used to be. The bell that would bring you home has lost its two weights, and somebody has to go down and find them. A third-person action game for phones and computers.
 
 ## Play
 
@@ -18,25 +18,27 @@ That link is all anybody needs. Nothing to install, no account, no advertising.
 
 ## Picture on a phone
 
-In **Settings → Picture → Detail**, choose **Rich** for the highest detail, full lighting and shadows. Changes to resolution take effect immediately. If the game asks you to reopen it, choose **Restart to apply** at the title or close and reopen Hadal to load the new lighting. During a descent, save before closing.
+In **Settings → Picture → Detail**, choose **High** for the most detail, full lighting and shadows. Changes to resolution take effect immediately. If the game asks you to reopen it, choose **Restart to apply** at the title or close and reopen Hadal to load the new lighting. During a descent, save before closing.
 
-**By itself** adjusts detail as you play. **Show frame rate** displays the number of frames the game draws per second during play. The display, power settings and temperature of the phone can affect the reading.
+**Automatic** changes the detail as you play. If the phone gets warm, set **Frame rate** to **Cool**: it draws half as many pictures a second and the battery lasts longer. **Show frame rate** displays the number of frames the game draws per second during play. The display, power settings and temperature of the phone can affect the reading.
 
-[The Shoal with Rich lighting at 1704 × 786](docs/rich-shoal.png)
+[The Shoal with full lighting at 1704 × 786](docs/rich-shoal.png)
 
 ## Beyond the Shoal
 
 Light the first beacon and rest there. Choose **Follow the current** to reach the changing coast now. You can also follow the original road through the Shoal and walk beyond Ondrel after the battle.
 
-At a fork, approach the silt and use **Choose a bearing**. The hints tell you which way promises a fight, shelter or a cache. **Step back** leaves the choice open. The chart records the ground you have lit. At a beacon, **Another light** takes you back to a known resting place.
+Everything below is also in the game. Pause and choose **How to play**, or open the book: its first part is a handbook with a page for each thing you can do or run into, written for the buttons you are holding. The pause screen always says what to do next.
+
+Where the road forks, walk up to the shapes in the silt and use **Choose a path**. You are told which way leads to a fight, to shelter or to something hidden. **Step back** leaves the choice open. The chart records the ground you have lit. At a beacon, **Travel** takes you to any other beacon you have lit.
 
 **Read the lights.** Two warm lamps mark the way onward. A single green lamp marks a side road. Look for arches where paths circle back. These signs appear on new stretches of coast, so a route you saved before 0.5 still looks familiar.
 
-**Set a course.** Tap a landmark on the chart or open **Places**. On a keyboard or gamepad, press Enter or A while the chart has focus. Choose a site, a find or the start of an unexplored road. Follow the brass needle, which turns with the camera. It goes quiet during a duel. Tap the destination name above the chart to clear the course. **Keep** saves the engraving without the route.
+**Set a course.** Tap a landmark on the chart or open **Places**. On a keyboard or gamepad, press Enter or A while the chart has focus. Choose a site, a find or the start of an unexplored road. Follow the brass needle, which turns with the camera. It hides during a fight. Tap the name above the chart to clear the course. **Save image** keeps a picture of the chart without the route.
 
 **Take a side road.** Find one blue page in each region and return the pages to Wick for his brass dividers. His log at a beacon tracks what you have found. Look for Corrow’s three amber lights at each landing and his missing whistle in the Drowned Parish.
 
-Follow the lamps to the Sounding Stair. The outer arch on the left leads to the Drowned Parish, the middle one to the Long Kelp. Bring both sounding weights to the home arch. The ending leaves the chart open for further exploration.
+Follow the lamps to the Sounding Stair. The left arch leads to the Drowned Parish, and the one straight ahead to the Long Kelp. Each has one of the bell's two weights at its far end. With both of them, ring the bell in the right-hand arch to go home. After that you can go on exploring. The warm arch furthest right leads to the Foundry.
 
 For a repeatable starting point, open **Descents**, enter a number from 0 through 4294967295 and start in an empty slot. Leave it blank for a random seed. Each save records its own seed. Different choices, exploration order and health can change what you find, even with the same seed.
 
@@ -70,31 +72,31 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 | Walk, run | left stick, hold it at the edge | W A S D, Shift | left stick, hold B |
 | Look | right stick | mouse | right stick |
 | Strike | sword | left click | RB |
-| Drop the anchor, hold to charge | anchor | right click | RT |
+| Heavy strike, hold to charge | anchor | right click | RT |
 | Roll | roll | Space | B |
-| Raise the lantern | lantern | F | LB |
-| Cast the anchor on its chain, hold to whirl it first | hook | C | LT |
-| Swing and throw a light foe: hold again while it is hauled in | hook | C | LT |
-| Drink light | flame | R | X |
-| Watch one foe | eye | Tab | right stick click |
+| Raise the lantern to parry | lantern | F | LB |
+| Cast the anchor, hold to swing it round you first | hook | C | LT |
+| Swing and throw a light foe, hold again while it is hauled in | hook | C | LT |
+| Drink light to heal | flame | R | X |
+| Lock on to a foe | eye | Tab | right stick click |
 
 ## Answering a blow
 
-**Win it back.** Part of the life a blow takes stays pale on the gauge for a moment. Strike back before it fades to recover it. Drinking gives it up.
+**Win life back.** Part of the life a blow takes stays pale on the bar for a moment. Strike back before it fades to recover it. Drinking gives it up.
 
-**Slack water.** Start a roll at the last instant and time slows. Your next blow is a counter that hits harder.
+**Last-instant roll.** Start a roll just before a blow lands and time slows. Your next blow is a counter that hits harder.
 
 **Your own light.** Where you drown, a light stays behind. Walk through it for one more drink and a burning anchor.
 
-## Round on the chain
+## Whirling the anchor
 
 Hold the cast instead of tapping it. The anchor goes round you up to three times, striking everyone near on each turn, then flies harder for every turn it made. Each turn after the first takes stamina. Walls draw it in, armour stops it, and a blow ends it. You can roll out of it.
 
-## A foe on the chain
+## Swinging a foe
 
 Cast at a light foe, then hold the button again while the chain hauls it in. You swing the foe instead of tearing the anchor out of it. It strikes everyone around you as it goes round, breaks on anything solid, and flies at whoever you are looking at when you let go. The throw hurts them both and knocks down anyone light. Each turn takes stamina, a blow ends it, and for a while the same foe digs in its heels and cannot be swung again. Heavy foes and keepers stay on their feet.
 
-Cut a foe apart and the ones near it recoil. The fearful back away for a moment, the bold hardly notice.
+Cut a foe apart and the ones near it recoil. Timid ones back away for a moment. Bold ones hardly notice.
 
 ## Dares
 
@@ -102,7 +104,7 @@ Some rooms where foes wait have a violet lamp by the way in. It dares you to win
 
 ## The restless
 
-Once a region's keeper has fallen, rest at a beacon there and somebody comes back up in a quiet room you have already crossed. The chart shows which. Each has a name, a trait and far more life than its kind, and leaves a purse. Lay one to rest and the next can rise after another rest, a little stronger. The second and the sixth leave a sinker.
+Once a region's keeper has fallen, rest at a beacon there and one of the restless rises in a room you have already crossed. The chart shows which. Each has a name, a trait and far more life than its kind, and is worth a large sum of nacre. Defeat one and the next can rise after another rest, a little stronger. The second and the sixth leave a sinker.
 
 ## Marked foes
 
@@ -119,7 +121,7 @@ Beyond the first shore, some foes carry a coloured light over the head. Each col
 
 ## Ring the bell
 
-Rest at a beacon beyond the first shore and choose **Ring the bell**. The drowned come up in waves for as long as you can stand. After each wave, take one of three gifts or stop with the nacre you have earned. Drown and it is lost. Walk away and you keep it. The beacon remembers your deepest toll, and the fifth leaves something behind.
+Rest at a beacon beyond the first shore and choose **Ring the bell**. Foes come up round the beacon in waves, each harder than the last. After each wave, take one of three gifts and fight on, or stop with the nacre you have earned. If you drown, it is lost. If you walk away, you keep it. The beacon remembers the most waves you have beaten there, and beating five leaves a sinker.
 
 ## What it needs
 
@@ -130,4 +132,4 @@ Every model, sound, note of music and letter was made for this game. It sends no
 
 ## Development
 
-See [Writing and testing dialogue](docs/story/RUNTIME.md), [Building and publishing](docs/RELEASE.md) and [Hadal on iPhone](platform/README.md).
+See [The story in plain facts](docs/story/STORY.md), [Writing and testing dialogue](docs/story/RUNTIME.md), [Building and publishing](docs/RELEASE.md) and [Hadal on iPhone](platform/README.md).

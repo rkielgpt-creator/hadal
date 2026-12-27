@@ -352,14 +352,16 @@ Object.assign(UI, {
         ],
       }[d].concat(
         [
-          ['atk', 'Chain up to three strikes', P('RB'), 'Left click'],
-          ['heavy', 'Charge a heavy strike', P('RT'), 'Right click'],
-          ['roll', 'Roll to dodge', P('B'), K('roll')],
-          ['flare', 'Raise the lantern just before impact', P('LB'), K('flare')],
-          ['cast', 'Cast the anchor. Hold to whirl it first', P('LT'), K('cast')],
-          ['cast', 'Hold again as it hauls a light foe in, to swing and throw it', P('LT'), K('cast')],
+          ['atk', 'Strike, up to three in a row', P('RB'), 'Left click'],
+          ['heavy', 'Heavy strike. Hold to charge it', P('RT'), 'Right click'],
+          ['roll', 'Roll through a blow', P('B'), K('roll')],
+          ['flare', 'Raise the lantern as a blow lands, to parry', P('LB'), K('flare')],
+          ['cast', 'Cast the anchor. Hold to swing it round you first', P('LT'), K('cast')],
+          ['cast', 'Hold again while it hauls a light foe in, to swing and throw the foe', P('LT'), K('cast')],
           ['heal', 'Drink light to heal', P('X'), K('heal')],
           ['lock', 'Lock on to a foe', 'R3', K('lock')],
+          ...(d === 'touch' ? [] : [['chart', 'Open the chart', P('View'), K('chart')]]),
+          ...(d === 'key' ? [['book', 'Open the book', '', K('book')]] : []),
         ].map(([i, t, p, k]) => [i, t, d === 'pad' ? p : d === 'key' ? k : '']),
       );
     return `<ul class="moves">${rows.map(([i, t, h]) => `<li>${i ? `<span class="ico">${ico(i)}</span>` : `<span class="ico">${ico('hand')}</span>`}<b>${t}</b>${h ? `<span>${esc(h)}</span>` : ''}</li>`).join('')}</ul>`;
@@ -399,11 +401,11 @@ Object.assign(UI, {
         const list = [
           this.chart && ['The chart', () => this.chart()],
           this.book && ['The book', () => this.book()],
-          ['Controls', () => this.screen({ title: 'Controls', build: q => (q.innerHTML = this.hands()) })],
+          this.book && ['How to play', () => this.book('craft')],
           ['Settings', () => this.settings()],
           [
             'Return to title',
-            () => this.sure('Return to title', 'Your progress will be saved. You may resume at your last beacon.', 'Save and leave', 'Cancel', leave),
+            () => this.sure('Return to title', 'Your progress will be saved. You go on from your last beacon.', 'Save and leave', 'Cancel', leave),
             'Save and leave',
           ],
         ].filter(Boolean);
@@ -415,10 +417,12 @@ Object.assign(UI, {
           }),
         );
         Layer.hang(m.querySelector('.hang'));
-        const bits = [this.spent({ secs: Save.secs }) + ' below'];
-        if (c.fathom) bits.unshift(c.fathom + ' fathom');
+        const played = this.spent({ secs: Save.secs }),
+          bits = [Save.secs < 30 ? played : played + ' played'];
+        if (c.fathom) bits.unshift(c.fathom === 1 ? 'one fathom down' : c.fathom + ' fathoms down');
         if (c.deaths) bits.push(`drowned ${this.times(c.deaths)}`);
-        m.querySelector('.since').textContent = bits.join(', ') + '.';
+        const all = bits.join(', ').toLowerCase();
+        m.querySelector('.since').textContent = all[0].toUpperCase() + all.slice(1) + '.';
       },
     });
     const leave = async () => {
@@ -436,19 +440,19 @@ Object.assign(UI, {
     });
     this.held = { go };
   },
-  // what is tied to you, in a line or two
+  // what there is to do, and what is tied to you, in a line or two
   carried() {
-    if (typeof Growth === 'undefined') return '';
+    const task = `<p class="task">${esc(Story.task())}</p>`;
     const L = Growth.lv,
       W = Growth.worn.filter(id => id && Sinkers.defs[id]),
       up = Object.keys(L).filter(k => L[k]);
-    if (!up.length && !W.length && !Growth.nacre) return '';
-    return `<div class="carried"><p><span class="nc">${Growth.nacre}</span>${up.map(k => `<span>${Growth.stats[k].name} <b>${L[k]}</b></span>`).join('')}</p>${W.length ? `<ul>${W.map(id => `<li>${relic(id)}<span>${esc(Sinkers.defs[id].name)}<small>${esc(Sinkers.defs[id].rule)}</small></span></li>`).join('')}</ul>` : ''}</div>`;
+    if (!up.length && !W.length && !Growth.nacre) return `<div class="carried">${task}</div>`;
+    return `<div class="carried">${task}<p><span class="nc">${Growth.nacre}</span>${up.map(k => `<span>${Growth.stats[k].name} <b>${L[k]}</b></span>`).join('')}</p>${W.length ? `<ul>${W.map(id => `<li>${relic(id)}<span>${esc(Sinkers.defs[id].name)}<small>${esc(Sinkers.defs[id].rule)}</small></span></li>`).join('')}</ul>` : ''}</div>`;
   },
   // ───────────────────────── settings ─────────────────────────
   settings() {
     const pct = v => round(v * 100) + '%',
-      size = v => (v < 0.95 ? 'Small' : v < 1.1 ? 'Usual' : v < 1.3 ? 'Large' : 'Largest');
+      size = v => (v < 0.95 ? 'Small' : v < 1.1 ? 'Normal' : v < 1.3 ? 'Large' : 'Largest');
     const thumb = matchMedia('(pointer:coarse)').matches;
     const F = {
       // [key, name, note, low, high, step, words for the value]
@@ -482,8 +486,8 @@ Object.assign(UI, {
             [2, 'Story', '58% less'],
           ],
         ]),
-        F.lamp(['help', 'Help after defeat', 'Take less damage if you keep drowning.']),
-        F.lamp(['hints', 'Control hints', 'Show brief prompts while you learn.']),
+        F.lamp(['help', 'Help after drowning', 'If you keep drowning, foes begin to hit less hard.']),
+        F.lamp(['hints', 'Hints', 'Show short prompts and explain new things as you meet them.']),
       ],
       [
         'Sound',
@@ -498,7 +502,7 @@ Object.assign(UI, {
         F.lamp(['subs', 'Subtitles during play', 'Conversations and written clues always stay visible.']),
         sl(['subSize', 'Dialogue size', '', 0.8, 1.6, 0.1, size]),
         sl(['subBack', 'Subtitle background', '', 0, 1, 0.1]),
-        '<div class="trial"><div class="sub"><p><b>Isaude</b> There you are. I’ve got your weight.</p></div></div>',
+        `<div class="trial"><div class="sub"><p><b>Isaude</b> ${esc(Story.L['isa.begin.1'].text)}</p></div></div>`,
         F.lamp(['autoTalk', 'Advance dialogue automatically', 'Pause for choices. Turn off to read at your own pace.']),
         sl(['text', 'Menu and prompt size', '', 0.85, 1.35, 0.05, size]),
       ],
@@ -507,24 +511,24 @@ Object.assign(UI, {
         F.pick([
           'q',
           'Detail',
-          '“By itself” adjusts detail as you play. Rich keeps full lighting, shadows and reflections.',
+          'Automatic changes the detail as you play, to keep the picture smooth. High keeps full lighting, shadows and reflections.',
           [
-            ['auto', 'By itself'],
-            [0, 'Light'],
-            [1, 'Middling'],
-            [2, 'Rich'],
+            ['auto', 'Automatic'],
+            [0, 'Low'],
+            [1, 'Medium'],
+            [2, 'High'],
           ],
         ]),
         '<div class="relight" hidden></div>',
         F.pick([
           'fps',
           'Frame rate',
-          'Cool draws half as often, for a cooler phone and a longer battery.',
+          'Cool draws half as many pictures a second. The phone stays cooler and the battery lasts longer.',
           [
             [60, 'Smooth', String(App.hz ? round(App.hz / App.per(60)) : 60)],
             [30, 'Cool', String(App.hz ? round(App.hz / App.per(30)) : 30)],
             // only where the screen has more to give
-            ...(App.per(60) > 1 || Opt.get('fps') === 0 ? [[0, 'Display', App.per(60) > 1 ? String(round(App.hz)) : 'Every refresh']] : []),
+            ...(App.per(60) > 1 || Opt.get('fps') === 0 ? [[0, 'Highest', App.per(60) > 1 ? String(round(App.hz)) : 'Every refresh']] : []),
           ],
         ]),
         F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
@@ -721,8 +725,6 @@ Object.assign(UI, {
   },
   // Home. The player may keep exploring the same chart.
   end(o) {
-    const m = floor(o.time / 60),
-      s = floor(o.time % 60);
     this.bars(false);
     this.hud(0);
     this.touchLive();
@@ -730,8 +732,8 @@ Object.assign(UI, {
       document.exitPointerLock();
     } catch (e) {}
     const S = this.screen({
-      title: 'The line comes home',
-      say: `The bell falls silent. Someone at the other end of the line is still holding on. You charted ${G.did.sounded || 0} rooms in ${m} min ${s} sec${o.deaths ? ` and drowned ${this.times(o.deaths)}` : ' without drowning'}. Your beacons are still burning.`,
+      title: 'The bell for home',
+      say: `You rang the bell for home, and pulled the rope twice. Somebody at the other end pulled twice in answer. You walked through ${G.did.sounded || 0} rooms in ${this.spent({ secs: o.time }).toLowerCase()}${o.deaths ? ` and drowned ${this.times(o.deaths)}` : ' without drowning'}. Your beacons are still burning, if you want to go on exploring.`,
       cls: 'fin',
       leave: 'Return to title',
       foot: `<button class="go" id="again">${LET('Keep exploring')}</button>`,

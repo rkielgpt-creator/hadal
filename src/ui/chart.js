@@ -1318,7 +1318,7 @@ Object.assign(UI, {
     e.className = 'scr charted';
     e.setAttribute('role', 'dialog');
     e.setAttribute('aria-label', 'The chart');
-    e.innerHTML = `<canvas tabindex="0" aria-label="${esc(D.name)}, as far as you have lit it. Press to choose a place."></canvas><button class="setcourse" hidden aria-label="Clear course"><span></span>${ico('close')}</button><p class="wait">Wick is drawing</p><footer><button class="back">${ico('back')}<span>Back</span></button><span class="tools"><button class="sq places">${ico('whole')}<span>Places</span></button><button class="sq near">${ico('flare')}<span>Here</span></button><button class="sq all">${ico('chart')}<span>All of it</span></button><button class="sq keep">${ico('copy')}<span>Keep</span></button></span></footer>`;
+    e.innerHTML = `<canvas tabindex="0" aria-label="${esc(D.name)}, as far as you have lit it. Press to choose a place."></canvas><button class="setcourse" hidden aria-label="Clear course"><span></span>${ico('close')}</button><p class="wait">Wick is drawing</p><footer><button class="back">${ico('back')}<span>Back</span></button><span class="tools"><button class="sq places">${ico('whole')}<span>Places</span></button><button class="sq near">${ico('flare')}<span>Here</span></button><button class="sq all">${ico('chart')}<span>All of it</span></button><button class="sq keep">${ico('copy')}<span>Save image</span></button></span></footer>`;
     let alive = true,
       S = null, watcher, tap;
     const shut = () => {
