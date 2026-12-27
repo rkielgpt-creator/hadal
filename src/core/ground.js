@@ -242,6 +242,7 @@ Object.assign(R, {
           p = [f.p[0], f.p[1] + f.s * 0.5, f.p[2]];
         FX.flash(p, clamp(f.s * 5, 0.25, 1.1), vmul(col, 0.7), 0.4, 0);
         if (f.s > 0.05) FX.embers(p, f.s > 0.12 ? 7 : 3, 0.5, vmul(col, 1.6));
+        Snd.catches(f);
       }
     }
   },
@@ -499,17 +500,18 @@ Object.assign(R, {
       L = (this._gl = this._gl || []);
     L.length = 0;
     let sum = x0 * 3 + z0 * 7 + y0;
-    for (const f of FX.flames) {
+    const lit = (f, k, c) => {
       const x = f.p[0] - x0,
         y = f.p[1] - y0,
         z = f.p[2] - z0;
-      if (x < 1 || z < 1 || x > W - 1 || z > W - 1 || y < -3 || y > H + 3) continue;
-      const k = (f.on === undefined ? 1 : f.on) * this.stood(f.p);
-      if (k < 0.02) continue;
-      const c = f.col || (f.cold ? [0.2, 0.95, 1.05] : [1.5, 0.62, 0.16]);
-      L.push([x, y, z, k * (f.light === undefined ? clamp(f.s * 5.5, 0.12, 1.6) : f.light), c]);
-      sum += k * (1 + x + z * 1.7);
-    }
+      if (x < 1 || z < 1 || x > W - 1 || z > W - 1 || y < -3 || y > H + 3) return;
+      const on = (f.on === undefined ? 1 : f.on) * this.stood(f.p);
+      if (on < 0.02) return;
+      L.push([x, y, z, k * on, c]);
+      sum += on * (1 + x + z * 1.7);
+    };
+    for (const f of FX.flames) lit(f, f.light === undefined ? clamp(f.s * 5.5, 0.12, 1.6) : f.light, f.col || (f.cold ? [0.2, 0.95, 1.05] : [1.5, 0.62, 0.16]));
+    for (const f of FX.steady) lit(f, f.k, f.c);
     if (abs(sum - this.glowSum) < 0.02) return;
     this.glowSum = sum;
     const F = this.glowF.fill(0),

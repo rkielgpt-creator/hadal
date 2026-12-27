@@ -560,14 +560,14 @@ const PLANTS = {
   },
   // worms in white tubes. The red plume goes in when somebody comes, and out again when they have gone
   tubeworms: {
-    colour: ['#3b342b', '#c9bda4', '#e02318'],
+    colour: ['#3b342b', '#b8ad97', '#b01610'],
     thin: 0.55,
     rough: 0.35,
     gloss: 1.1,
     soft: 0.05,
     paint: 1,
     lines: 11,
-    glow: [0.42, 0.025, 0.012],
+    glow: [0.17, 0.01, 0.006],
     breath: 0.5,
     sway: 0.35,
     push: 0.2,
@@ -585,13 +585,13 @@ const PLANTS = {
   },
   // sulphur: three-sided needles that stand in each other's way
   sulphur: {
-    colour: ['#7a3f06', '#e0b21c', '#fff39a'],
+    colour: ['#1f1408', '#63491a', '#b39a58'],
     thin: 1,
     rough: 0.16,
-    gloss: 2,
+    gloss: 1.3,
     soft: 0,
     paint: 3,
-    glow: [0.3, 0.16, 0.012],
+    glow: [0.05, 0.022, 0.002],
     breath: 0.5,
     sway: 0,
     push: 0,

@@ -341,8 +341,8 @@ Object.assign(World, {
       if (this.uploads.has(release)) release();
     }
     // The GPU owns the mesh and instance buffers. Keep only gameplay data.
-    const { grids, solids, posts, flames, smoke } = r;
-    const L = { n, r: { grids, solids, posts, flames, smoke }, statics, key };
+    const { grids, solids, posts, flames, smoke, steady } = r;
+    const L = { n, r: { grids, solids, posts, flames, smoke, steady }, statics, key };
     n.first = first;
     n.seen = 1;
     this.live.set(r.id, L);
@@ -384,6 +384,7 @@ Object.assign(World, {
   },
   smoulder() {
     FX.smoke = [...this.live.values()].flatMap(L => L.r.smoke || []);
+    FX.steady = [...this.live.values()].flatMap(L => L.r.steady || []);
   },
   // older pieces fixed their points first; younger ones only fill what was left
   mix(s) {
