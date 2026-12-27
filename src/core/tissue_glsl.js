@@ -187,8 +187,9 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   c=mix(c,mix(c,vec3(.50,.39,.24)*(.55+.7*tA.b),.72),max(tip,.35*tA.b));c*=mix(.34,1.08,pl)*(.62+.62*tA.r);tDn=vec3((ph-.5)*-1.5+tDn.x*.8,tDn.y*.8,0.);if(e<.014&&tA.b<.75*(1.-e/.014))discard;
   c=mix(c,mix(c*.3,bl*.5,.6),so*.9);tC=vec4(sqrt(c),mix(.95,.5,so));tF=vec4(.15*so,.8*(1.-so),0.,0.);tK=vec4(tK.r*mix(.45,1.,pl)*ai,0.,0.,.05);tRaw=1.;if(so>.01){tLC=tnt(lc,.5*so);tAU=tnt(uAmbU,.5*so);tAD=tnt(uAmbD,.5*so);}return;}
  if(kd==11){ // wood: outside as the body wears it, and pale where it is new: slivers side by side, their ends uneven
-  tp(7.,vec2(a,b)*T*1.1+sh,gx*T*1.1,gy*T*1.1,1.4);if(e<.016*(1.-tA.b)*.8-.0015)discard;if(sd>0.){float k=smoothstep(.005,.0,e+.004*(tA.b-.5))*.7;c=mix(c,vec3(.60,.44,.27)*(.6+.6*tA.r),k);tC.rgb=sqrt(c);tK.r*=ai;return;}
-  c=mix(c*vec3(.70,.60,.52),c*vec3(1.22,1.25,1.3),tA.r)*(.50+.62*tA.r)*mix(.40,1.,tA.g);c=mix(c,c*vec3(.55,.45,.40),smoothstep(.016,.0,b)*.6);c=mix(c,mix(c*.3,bl,.7),so*.85);
+  tp(7.,vec2(a,b)*T*1.1+sh,gx*T*1.1,gy*T*1.1,1.4);if(e<.016*(1.-tA.b)*.8-.0015)discard;if(sd>0.){float k=smoothstep(.007,.0,e+.010*(tA.b-.5))*.8;c*=mix(.45,1.15,tA.r)*mix(.45,1.,tA.g);c=mix(c,vec3(.60,.44,.27)*(.35+.85*tA.r),k);
+   tC=vec4(sqrt(mix(c,c*.35,so*.6)),mix(r,.85,k));tK=vec4(tK.r*(.5+.5*tA.g)*ai,0.,0.,.12);tF.xz*=1.-k;tRaw=1.;return;}
+  c=mix(c*vec3(.62,.52,.42),c*vec3(1.25,1.28,1.3),tA.r)*(.42+.72*tA.r)*mix(.34,1.,tA.g);c=mix(c,c*vec3(.55,.45,.40),smoothstep(.016,.0,b)*.6);c=mix(c,mix(c*.3,bl,.7),so*.85);
   tC=vec4(sqrt(c),mix(.82,.3,so));tF=vec4(.6*so,0.,.08,0.);tK=vec4((.5+.5*tA.g)*ai,0.,0.,.12);tRaw=1.;return;}
  if(kd==12){ // something hard and brittle that lifted in a flake: its outer face as it was, a broken edge that shows its leaves (p2: how many in a metre), a new inner face
   if(sd>0.&&vTk.z<=0.){float k=smoothstep(.0035,.0,e)*.7;tC.rgb=sqrt(mix(c,vL.y*c*1.5,k));tK.r*=ai;return;}

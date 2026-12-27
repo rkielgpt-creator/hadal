@@ -751,6 +751,39 @@ class TisSite {
       i = k | 0;
     return lerp(this.fx[i], this.fx[i + 1], k - i);
   }
+  // where the open lip of side sd runs at u: how far across from the wound's middle
+  edge(u, sd) {
+    const w = this.w;
+    return w.half ? w.line(u) + sd * w.half(u, sd, 1) : this.mid(u) + sd * this.half(u);
+  }
+  // the place TisSkin.hit has found, once the blow has pressed the skin in and raised the lips. That happens only as the wound opens (pressWound in wounds.js),
+  // a breath after things have begun to grow here, so what it has not done yet is asked of the same bump
+  raised(out = [0, 0, 0]) {
+    const w = this.w,
+      an = this.h.an,
+      S = this.h.ds,
+      H = TisSkin.hit,
+      m = MATTER[w.matter],
+      { c, s, t } = this;
+    vcopy(out, H.p);
+    for (let q = 0; q < 3; q++) {
+      const a = an.d.ix[H.t + q],
+        f = q === 0 ? 1 - H.u - H.v : q === 1 ? H.u : H.v,
+        dx = an.pos[a * 3] - c[0],
+        dy = an.pos[a * 3 + 1] - c[1],
+        dz = an.pos[a * 3 + 2] - c[2];
+      let o = S ? S[a * 8] / 793.75 : 0;
+      if (!w.set_ && w.half && m) {
+        const x0 = dx * s[0] + dy * s[1] + dz * s[2],
+          y = dx * t[0] + dy * t[1] + dz * t[2],
+          u = y / w.L,
+          x = x0 - w.line(u);
+        o += bumpAt(x, x0, y, w.L, max(0.002, w.half(u, x < 0 ? -1 : 1, 1)), w.depth(u), w.W, (m.lip || 0) * (m.metal ? 0.6 : 1.1), w.dent || 0, w.dentR || 0.08);
+      }
+      for (let k = 0; k < 3; k++) out[k] += (an.nrm[a * 3 + k] * o * f) / 127;
+    }
+    return out;
+  }
   // the skin under the place x across and y along the wound. Leaves it in TisSkin.hit
   drop(x, y, at = 0, tol = 0.025 + 0.9 * hypot(x, y)) {
     const c = this.c,
@@ -2245,12 +2278,20 @@ class TisBit {
       d = x > site.mid(y / site.L) ? -1 : 1;
     A.set(0, site.h.an, 0, s[0] * d * shut, s[1] * d * shut, s[2] * d * shut);
     sh.clear();
-    build(sh);
-    if (!o.normals) sh.normals();
     const n = [A.n[0], A.n[1], A.n[2]],
       e1 = vnorm(vmad(s, n, -vdot(s, n))),
       e2 = vcross(e1, n),
-      P = sh.lp,
+      t0 = site.raised();
+    // for what follows the skin: where that lies at another place of the wound's plane, and how it faces there, in the piece's own frame
+    sh.at = (x, y) => {
+      if (!site.drop(x, y, site.h0)) return null;
+      const m = TisSkin.hit.n,
+        p = vsub(site.raised(), t0);
+      return [vdot(p, e1), vdot(p, e2), vdot(p, n), vdot(m, e1), vdot(m, e2), vdot(m, n)];
+    };
+    build(sh);
+    if (!o.normals) sh.normals();
+    const P = sh.lp,
       N = sh.ln,
       W = sh.vt,
       B = TisBuf,

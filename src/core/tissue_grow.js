@@ -209,6 +209,64 @@ function tisBeads(sh, at, P, fine) {
     for (const [a, b, c] of F) sh.tri(v0 + a, v0 + b, v0 + c);
   }
 }
+// the edge of a hole in something thin and stiff, bent up and rolled back all along it. at(g): the edge at g (0 to 1), in the wound's plane, side: which lip,
+// h(g): how much of it stands there, r: how tightly it is rolled, th: how thick, top under: what its two faces are painted with
+function tisRim(sh, o) {
+  const { nc, nf, th, side } = o,
+    B = [];
+  for (let j = 0; j <= nc; j++) B.push(sh.at(...o.at(j / nc)) || (B.length ? B[j - 1].slice() : [0, 0, 0, 0, 0, 1]));
+  const C = [],
+    run = [0],
+    rows = nf + 1;
+  for (let j = 0; j <= nc; j++) {
+    const g = j / nc,
+      p = B[j],
+      up = vnorm([p[3], p[4], p[5]]),
+      along = vsub(B[min(nc, j + 2)], B[max(0, j - 2)]);
+    let away = vcross(along, up);
+    if (vlen(away) < 1e-7) away = [side, 0, 0];
+    away = vnorm(away);
+    if (away[0] * side < 0) away = vmul(away, -1);
+    if (j) run.push(run[j - 1] + hypot(p[0] - B[j - 1][0], p[1] - B[j - 1][1], p[2] - B[j - 1][2]));
+    const h = o.h(g),
+      r = o.r(g),
+      // it starts under the skin, just outside the hole, comes a little way over that and rolls up and back. What stands further has rolled over further
+      c = [0, 1, 2].map(k => p[k] + away[k] * 0.0022 - up[k] * (th * 0.5 + 0.001)),
+      ang = f => 0.3 + (f * h) / r,
+      col = [];
+    for (let i = 0; i <= nf; i++) {
+      const a = ang(i / nf),
+        m = ang((i - 0.5) / nf);
+      if (i) for (let k = 0; k < 3; k++) c[k] += (up[k] * sin(m) - away[k] * cos(m)) * (h / nf);
+      col.push([c[0], c[1], c[2], [0, 1, 2].map(k => up[k] * cos(a) + away[k] * sin(a)), (i / nf) * h, h * (1 - i / nf)]);
+    }
+    C.push(col);
+  }
+  const v0 = sh.nv,
+    put = (j, q, s, b, e, P) => sh.put(q[0] + (q[3][0] * s * th) / 2, q[1] + (q[3][1] * s * th) / 2, q[2] + (q[3][2] * s * th) / 2, run[j], b, P, 1, run[j], q[4], s, e);
+  for (const s of [1, -1]) for (let j = 0; j <= nc; j++) for (const q of C[j]) put(j, q, s, q[4], q[5], s > 0 ? o.top : o.under);
+  const m = nc >> 1,
+    a0 = C[m][1],
+    flip = vdot(vcross(vsub(C[m][2], a0), vsub(C[m + 1][1], a0)), a0[3]) < 0,
+    quad = (a, b, c, d) => (flip ? sh.quad(a, d, c, b) : sh.quad(a, b, c, d)),
+    n1 = (nc + 1) * rows;
+  for (let j = 0; j < nc; j++)
+    for (let i = 0; i < nf; i++) {
+      const a = v0 + j * rows + i;
+      quad(a, a + 1, a + rows + 1, a + rows);
+      quad(a + n1, a + n1 + rows, a + n1 + rows + 1, a + n1 + 1);
+    }
+  // the broken edge itself
+  for (let j = 0; j <= nc; j++)
+    for (const s of [1, -1]) {
+      put(j, C[j][nf], s, s * th, 0.0003, o.under);
+      sh.vt[(sh.nv - 1) * 4 + 2] = -1;
+      if (j && s < 0) {
+        const v = sh.nv - 1;
+        quad(v - 3, v - 2, v, v - 1);
+      }
+    }
+}
 // the end of a broken bone: a thick-walled pipe, snapped off at a slant in long teeth, with marrow standing in it. r: how thick, th: its wall, P Q: what it
 // is painted with outside and within
 function tisBone(sh, o, rnd) {
@@ -264,7 +322,7 @@ Object.assign(Tissue, {
         u = lerp(u0, u1, g),
         hw = site.half(u);
       o.skew.push(side * ((g - 0.5) * (u1 - u0) * site.L * (o.taper === undefined ? 0.55 : o.taper) - drag)); // narrower at its free edge than at its root
-      o.hx.push(site.mid(u) + side * (hw + 0.0004));
+      o.hx.push(site.edge(u, side) + side * 0.0004);
       o.hy.push(u * site.L);
       o.dx.push(-side);
       o.dy.push(0);
@@ -701,43 +759,67 @@ Object.assign(Tissue, {
       }
     }
     if (m === 'wood') {
-      // splinters lie along the grain, lifted at one end and still fast at the other
-      const n = few ? 1 : min(q ? 4 : 2, 2 + round(L * 12 * rr(0.4, 1.2))),
+      // splinters: long, thin, along the grain, each still fast at one end, where it runs out into the whole surface, and lifted at the other, where it has torn
+      // into needles. A few large, the rest small
+      const n = few ? 2 : min(q ? (q > 1 ? 7 : 5) : 3, 3 + round(L * 18 * rr(0.4, 1.2))),
         pale = tisPaint(vmul(M.c, 1.15), { rough: 0.8, tex: 'WOOD', s: 3 });
       for (let i = 0; i < n; i++) {
         const side = i & 1 ? -1 : 1,
-          p = onLip(side, rr(-0.75, 0.75), rr(0.95, 1.25)),
+          big = i < 2 ? rr(0.6, 1) : pow(rnd(), 1.4) * 0.6,
+          p = onLip(side, rr(-0.8, 0.8), rr(1, 1.25)),
           bp = site.paintAt(p[0], p[1]),
-          len = rr(0.04, 0.1) * (kind === 'crush' ? 0.7 : 1) * sz,
-          th = rr(0.0026, 0.0048),
-          lift = rr(0.18, 0.62),
+          len = lerp(0.022, 0.1, big) * (kind === 'crush' ? 0.7 : 1) * sz,
+          th = lerp(0.0011, 0.0034, big),
+          lift = rr(0.14, 0.42),
+          bow = rr(-0.1, 0.3),
           a = along * (i % 3 === 2 ? -1 : 1),
-          nt = rr(0.3, 0.7);
+          nc = q > 1 ? (big > 0.4 ? 9 : 6) : big > 0.4 ? 6 : 4,
+          peak = rr(0.2, 0.8) * nc,
+          wide = lerp(0.0036, 0.013, big) * sz,
+          root = f => (0.12 + 0.88 * smooth(0, 0.42, f)) * (1 - 0.2 * f * f),
+          slant = (rr(-0.5, 0.5) * wide) / len,
+          E = [];
+        // every other line across it is the point of a needle, the ones between are the clefts
+        for (let j = 0; j <= nc; j++) E.push(clamp(1 - 0.5 * pow(abs(j - peak) / nc, 0.8) - (j & 1 ? rr(0, 0.16) : rr(0.22, 0.46)), 0.12, 1));
         g.bit(p[0], p[1], p[2], { is: 11 }, sh =>
-          tisLeaf(sh, { org: [side * 0.002, 0, th * 0.2], dir: [side * rr(-0.12, 0.2), a, sin(lift)], up: [0, 0, 1], len, wide: rr(0.007, 0.018) * sz, w: f => 1 - 0.45 * f * f, bend: f => -0.1 * f + lift * 0.25 * f, th: f => th * (1 - 0.7 * f), end: x => 1 - 0.42 * pow(abs(x - nt) / max(nt, 1 - nt), 0.8) - 0.1 * (0.5 + 0.5 * sin(x * 19 + i)), nf: 8, nc: q > 1 ? 7 : 5, grain: true, rough: 0.0006, top: bp, under: pale }, rnd),
-        );
+          tisLeaf(sh, { org: [side * 0.001, 0, -th * 0.9], dir: [side * rr(-0.2, 0.1), a, sin(lift)], up: [0, 0, 1], len, wide, w: root, side: f => slant * (1 - root(f)), bend: f => bow * f, cup: 0.7, th: f => th * (1 - 0.7 * f), end: x => E[round(x * nc)], nf: big > 0.5 ? 9 : 6, nc, grain: true, rough: 0.0007, top: bp, under: pale }, rnd),
+        ); // prettier-ignore
       }
-      for (let i = few ? 1 : q ? 4 : 2; i > 0; i--) {
+      for (let i = few || !q ? 1 : 2; i > 0; i--) {
         const side = pick(),
-          p = onLip(side, undefined, rr(0.5, 1)),
-          len = rr(0.015, 0.045) * sz;
-        g.bit(p[0], p[1], p[2], { is: 11 }, sh => tisSpike(sh, { base: [0, 0, -0.003], dir: [side * rr(-0.4, 0.5), along * rr(0.5, 1), rr(0.25, 0.8)], len, r0: rr(0.0011, 0.0024), K: 5, rings: 5, flat: rr(0.4, 0.8), tp: 0.9, bend: [0, 0, len * rr(0, 0.25)], paint: () => pale }, rnd));
+          p = onLip(side, undefined, rr(0.8, 1)),
+          len = rr(0.012, 0.03) * sz;
+        g.bit(p[0], p[1], p[2], { is: 11 }, sh => tisSpike(sh, { base: [side * 0.002, 0, -0.004], dir: [side * rr(-0.4, 0.3), along * rr(0.6, 1), rr(0.2, 0.6)], len, r0: rr(0.0011, 0.002), K: 6, rings: 6, flat: rr(0.4, 0.8), tp: 0.8, bend: [0, 0, len * rr(0, 0.25)], paint: () => pale }, rnd));
       }
     } else if (M.metal) {
-      // torn plate: the lip is bent out, scraped bright along its edge
-      const n = few ? (heavy ? 1 : 0) : min(q ? 3 : 2, 1 + round(L * 8 * rr(0.4, 1.2)));
-      for (let i = 0; i < n; i++) {
-        const side = i === 1 ? -g.dn : g.dn,
-          p = onLip(side, n > 1 ? lerp(-0.6, 0.6, i / (n - 1)) + rr(-0.12, 0.12) : rr(-0.4, 0.4), 1),
-          bp = site.paintAt(p[0], p[1]),
-          wide = rr(0.02, 0.045) * sz,
-          len = rr(0.012, 0.028) * sz,
-          turn = rr(0.9, 2),
-          ph = rnd() * 9,
-          sk = rr(-0.3, 0.3);
+      // torn plate: the edge is bent up and rolled back all along, in a few long teeth where it gave way, high where the blade pulled hardest and nothing at
+      // the ends
+      for (let i = 0; i < (few || !q ? 1 : 2); i++) {
+        const side = i ? -g.dn : g.dn,
+          uc = rr(-0.2, 0.2) * (i ? 2 : 1),
+          us = min(i ? rr(0.4, 0.6) : rr(0.65, 0.85), 0.94 - abs(uc)),
+          p = onLip(side, uc, 1),
+          bp = site.paintAt(p[0] + side * 0.004, p[1]),
+          H = rr(0.011, 0.021) * sz * (i ? 0.75 : 1) * (heavy ? 1.25 : 1),
+          th = clamp(M.T * 0.3, 0.0013, 0.0026),
+          nc = clamp(round(us * L * 2 * (q > 1 ? 460 : 260)), 12, q > 1 ? 52 : 26),
+          // it has gone in a few places, and what stands between two such clefts is one tongue: where that ends, how high it stands, how it slants, how it is rolled
+          Z = [];
+        for (let x = 0; x < 1; ) {
+          const e = x + rr(0.6, 1.5) * clamp(0.034 / (us * L * 2), 0.2, 0.7);
+          Z.push([x, e > 0.88 ? 1.001 : e, rr(0.7, 1), rr(-0.35, 0.35), rr(0.0045, 0.0085)]);
+          x = Z[Z.length - 1][1];
+        }
+        const ph = rnd() * 9,
+          tongue = x => Z.find(z => x < z[1]) || Z[Z.length - 1],
+          high = x => {
+            const z = tongue(x),
+              t = ((x - z[0]) / (z[1] - z[0])) * 2 - 1;
+            return z[2] * (0.28 + 0.72 * pow(1 - pow(abs(t), 3.5), 0.7)) * (1 + z[3] * t) * (1 + 0.06 * sin(x * 31 + ph) + 0.05 * sin(x * 83 + ph * 2));
+          };
         g.bit(p[0], p[1], p[2], { is: 13, p2: m === 'bronze' || m === 'bellskin' ? 1 : 0 }, sh =>
-          tisLeaf(sh, { org: [side * 0.0012, 0, -0.0012], dir: [-side * 0.25, 0, 1], up: [side, 0, 0.1], len, wide, w: f => 1 - 0.25 * f, side: f => sk * f * f, bend: f => turn * (1 - pow(1 - f, 1.6)), cup: rr(-0.25, 0.25), th: f => clamp(M.T * 0.3, 0.0014, 0.003) * (1 - 0.35 * f), end: x => 0.62 + 0.38 * pow(sin(PI * (0.06 + 0.88 * x)), 0.6) - 0.16 * (0.5 + 0.5 * sin(x * 13 + ph)) - 0.08 * (0.5 + 0.5 * sin(x * 31 + ph * 2)), nf: 8, nc: q > 1 ? 14 : 8, top: bp, under: fresh }, rnd),
-        );
+          tisRim(sh, { side, nc, nf: q > 1 ? 8 : 5, th, r: x => tongue(x)[4] * sz, top: bp, under: fresh, at: x => [site.edge(uc + (x * 2 - 1) * us, side), (uc + (x * 2 - 1) * us) * L], h: x => 0.0015 + H * pow(sin(PI * clamp(x, 0.001, 0.999)), 0.6) * high(x) }),
+        ); // prettier-ignore
       }
     } else if (m === 'wax' || m === 'tar') {
       const n = few ? (rnd() < 0.5 ? 1 : 0) : min(q ? 3 : 2, 1 + round(L * 9));
