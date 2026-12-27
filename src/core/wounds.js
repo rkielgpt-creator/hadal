@@ -32,8 +32,8 @@ const MATTER = {
 // glow [r,g,b] in the depth, roe how much of it, organ [r,g,b] of what lies behind the ribs.
 // look: the way the shader builds it (0 meat, 1 drowned, 2 blubber, 3 jelly, 4 hollow, 5 wood, 6 rope, 7 wax, 8 marrow, 9 stone, 10 slag, 11 silt, 12 light, 13 mantle)
 const INSIDE = {
-  meat: { look: 0, fat: [0.78, 0.6, 0.3, 0.009], flesh: [0.3, 0.03, 0.024], deep: [0.13, 0.012, 0.011, 0.05], bone: [0.72, 0.66, 0.52, 0.05], organ: [0.2, 0.035, 0.04], fibre: 1, rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
-  drowned: { look: 1, fat: [0.56, 0.58, 0.5, 0.008], flesh: [0.3, 0.16, 0.24], deep: [0.1, 0.045, 0.085, 0.042], glow: [0.012, 0.004, 0.003], bone: [0.56, 0.6, 0.52, 0.056], organ: [0.13, 0.1, 0.15], fibre: 0.85, roe: 0.14, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
+  meat: { look: 0, fat: [0.8, 0.6, 0.38, 0.0036], flesh: [0.36, 0.034, 0.028], deep: [0.17, 0.014, 0.013, 0.05], bone: [0.72, 0.66, 0.52, 0.05], organ: [0.2, 0.035, 0.04], fibre: 1, rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
+  drowned: { look: 1, fat: [0.6, 0.56, 0.47, 0.0032], flesh: [0.33, 0.07, 0.085], deep: [0.14, 0.022, 0.034, 0.042], glow: [0.012, 0.004, 0.003], bone: [0.56, 0.6, 0.52, 0.056], organ: [0.13, 0.1, 0.15], fibre: 0.85, roe: 0.14, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
   blubber: { look: 2, fat: [0.86, 0.74, 0.52, 0.05], flesh: [0.42, 0.07, 0.06], deep: [0.2, 0.02, 0.02, 0.09], organ: [0.22, 0.04, 0.05], fibre: 0.7, rough: 0.2, sss: 0.9, coat: 1, n: 1.1, tex: 'SLIME', s: 5 },
   jelly: { look: 3, fat: [0.24, 0.42, 0.46, 0.014], flesh: [0.1, 0.24, 0.32], deep: [0.03, 0.1, 0.16, 0.05], glow: [0.03, 0.22, 0.34], rough: 0.08, sss: 1, coat: 1, n: 0.8, tex: 'MEMBRANE', s: 4 },
   hollow: { look: 4, fat: [0.02, 0.018, 0.016, 0.004], flesh: [0.004, 0.004, 0.004], deep: [0, 0, 0, 0.02], rough: 0.9, sss: 0, coat: 0, n: 0.5, tex: 'IRON', s: 6 },
@@ -2422,8 +2422,6 @@ const Wounds = {
       } else b.end();
     }
     if (E && E.who === G.player && best.def.blood.run && !(MATTER[h.matter] && MATTER[h.matter].hard > 0.5)) {
-      GoreHero.red = 1;
-      GoreHero.redOf = best.def.blood;
     }
     if (h.by === G.player && G.player && GoreHero.f && !(MATTER[h.matter] && MATTER[h.matter].hard > 0.5)) {
       const s = best.def.blood;
@@ -3234,15 +3232,6 @@ const GoreHero = {
       const low = sat(1.15 - (1.5 * p.hp) / (p.maxHp || 1)),
         k = p.dead ? 0 : 0.72 * low * (0.8 + 0.2 * sin(G.time * 2.6) + 0.12 * n1(G.time * 7));
       for (let i = 0; i < x.n; i++) if (x.w[i].on && k > x.w[i].heat) (x.w[i].heat = k), x.w[i].write();
-    }
-    if (this.red > 0 && p.trail) {
-      const s = this.redOf,
-        c = s.c2 && s.c2[0] > s.col[0] ? s.c2 : s.col,
-        m = 0.36 / max(c[0], c[1], c[2], 0.02),
-        k = min(1, this.red * 1.6);
-      p.trail.c2 = vlerp(p.trail.c2, [c[0] * m, c[1] * m, c[2] * m], k);
-      p.trail.c = vlerp(p.trail.c, [0.1 + c[0] * m * 1.7, 0.05 + c[1] * m * 1.7, 0.05 + c[2] * m * 1.7], k * 0.8);
-      this.red -= dt * 3.2;
     }
     if (this.t < (x && World.height(p.pos[0], p.pos[2]) < -0.05 ? 0.35 : 1.2) || !x) return;
     const t = this.t;

@@ -377,6 +377,10 @@ ${GORE.g}
  vec3 f0=mix(vec3(.04),alb,metal),df=alb*(1.-metal);float nv=clamp(dot(N,V),.02,1.);
  if(vF.w==3.){float th=.9+.9*texture(uCau,vB.xy*.13).b+.5*texture(uCau,vB.zy*.31).a;vec3 ir=.5+.5*cos(TAU*(th*vec3(1.,1.22,1.48)*sqrt(1.-(1.-nv*nv)*.45)*1.4+vec3(0.,.33,.6)));f0=mix(f0,mix(vec3(.10),ir*.55,.8),.9);df*=mix(vec3(1.),.5+ir*.7,.5);}
  vec3 col=vec3(0);
+ // the light of the place, as what is drawn here takes it (GORE.fd)
+ #ifndef LT
+ #define LT(c) (c)
+ #endif
  // clear wet skin over the surface: levels the small relief, adds its own tight highlight
  float coat=vF.x,fuzz=vF.y,thr=vF.z;${GORE.fc}
  #ifdef TERRAIN
@@ -403,7 +407,7 @@ ${GORE.g}
   #ifdef WND
   sh*=wSh.x;
   #endif
- if(sh>0.){vec3 Lc=uLC*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
+ if(sh>0.){vec3 Lc=LT(uLC)*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
   col+=Lc*(df*dif*(.32*3.1416/PI)+max(nl,0.)*dggx(nh,a)*vsm(nv,max(nl,0.),a)*fsch(f0,vh)*.9);
   if(sss>0.){float t=clamp(dot(V,-normalize(uL+N*.35)),0.,1.);col+=Lc*sss*alb*(t*t*t*.5);}
   if(coat>0.){float n1c=max(dot(Nc,uL),0.);col+=Lc*coat*n1c*dggx(clamp(dot(Nc,H),0.,1.),ac)*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}
@@ -431,12 +435,12 @@ ${GORE.g}
   col+=uPC[i].rgb*at*(df*dd*.32+sp+alb*(ts+fzr*dd.g*.8+tt));
   if(coat>0.){float n1c=max(dot(Nc,l),0.);col+=uPC[i].rgb*at*coat*gs*n1c*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.03))*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}}
  // ambient
- float vis=visAt(vP+Ng*.25);vec3 amb=mix(uAmbD,uAmbU,N.y*.5+.5)*(.18+.82*vis);float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
+ float vis=visAt(vP+Ng*.25);vec3 amb=LT(mix(uAmbD,uAmbU,N.y*.5+.5))*(.18+.82*vis);float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
  col+=df*amb*ao;
  #if defined(GLOW)&&!defined(REFL)
  {vec3 g=glowAt(vP+N*.50);col+=g*(df*ao*.42+sss*alb*.20+fzr*alb*.5+f0*(1.-rough)*.12*ao);}
  #endif
- vec3 R=reflect(-V,N);vec3 en=textureLod(uEnv,R,rough*5.2).rgb*(.12+.88*vis);
+ vec3 R=reflect(-V,N);vec3 en=LT(textureLod(uEnv,R,rough*5.2).rgb)*(.12+.88*vis);
  #if defined(WETREF)&&(defined(TERRAIN)||defined(RINGS))&&!defined(REFL)
  // wet ground near the water mirrors what stands on it, blurred and drawn out downward by how rough it is
  {float wr=clamp(wet*1.6,0.,1.)*smoothstep(1.0,.04,vP.y)*smoothstep(.55,.90,N.y)*smoothstep(.62,.16,rough);if(wr>.01){vec2 sc=gl_FragCoord.xy/uRes;vec3 rx=normalize(vec3(V.z,0.,-V.x));vec2 of=vec2(dot(N,rx)*.16,-abs(dot(N,vec3(V.x,0.,V.z)))*.10-vP.y*.06/max(dist*.25,.6));float j=ign(gl_FragCoord.xy)+uFrm;vec3 rr=vec3(0.);
@@ -444,7 +448,7 @@ ${GORE.g}
  #endif
  vec4 c0=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a4=min(c0.x*c0.x,exp2(-9.28*nv))*c0.x+c0.y;vec2 ab=vec2(-1.04,1.04)*a4+c0.zw;col+=en*(f0*ab.x+ab.y)*aoS;
  col+=fzr*amb*alb*2.2*ao;
- if(coat>0.)col+=coat*textureLod(uEnv,reflect(-V,Nc),1.2).rgb*(.12+.88*vis)*(.04+.96*fsch(vec3(0.),nvc).r)*aoS;
+ if(coat>0.)col+=coat*LT(textureLod(uEnv,reflect(-V,Nc),1.2).rgb)*(.12+.88*vis)*(.04+.96*fsch(vec3(0.),nvc).r)*aoS;
  if(thr>0.)col+=thr*alb*textureLod(uEnv,normalize(-V+N*.25),3.).rgb*(.2+.8*vis)*.9;
  // coloured emissive (alb carries colour), character rim (the colour of the bright water of the place) and hit flash
  if(vF.w==2.){ // cooled crust: heat shows only down in the cracks, and breathes
@@ -459,7 +463,7 @@ ${GORE.g}
  #if defined(SKIN)||defined(CLOTH)
  // two lights that follow the camera round behind the subject, where the bright water is: they draw the outline of whatever is alive
  {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*(.30+.70*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
-  col+=uRimC[i]*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
+  col+=LT(uRimC[i])*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
   col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
  #else
  col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
