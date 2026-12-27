@@ -522,7 +522,7 @@ const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whal
 // and is carried, his breath. What answers a thumb is always ready: swings, blows, steps, shouts, the menus
 const ASIDE = new RegExp(
   '^(?:strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(?!Body|Heavy|Light)|crack(?!Bone|Shell)|break|crust|drops|load|scuff|breath(?!Held|Free)|lamp|sea|near|fish|gust|warm|cold)[A-Z]' +
-    '|^(?:groundBack|bodyBurns|kindle|drink|drinkBlow|burn|wind|emerge|snuff|layRain|sizzle|waterCrown|pickup|stance|draw|tie|untie|trade|rope|save|floorCrack|ringBronze|oilCatch)\\d*$',
+    '|^(?:groundBack|bodyBurns|kindle|drink|drinkBlow|burn|wind|emerge|snuff|layRain|sizzle|waterCrown|pickup|stance|draw|tie|untie|trade|rope|save|note|floorCrack|ringBronze|oilCatch)\\d*$',
 );
 // A phone's own speaker plays next to nothing below 400 Hz. These live down there: how strong the overtones are that a phone gives them (Snd.overtones).
 // `node tools/sound/small.mjs` says what is lost without, and how much would bring it back

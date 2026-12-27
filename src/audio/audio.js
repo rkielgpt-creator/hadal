@@ -48,7 +48,7 @@ const Snd = {
     hermitDie: [0.4, 2.5],
     leviathan: [0.6, 4],
   },
-  UI: { ui: 1, deny: 1, lock: 1, hover: 1, page: 1, fold: 1, uiBack: 1, uiOn: 1, uiOff: 1, uiNotch: 1, uiOpen: 1, uiShut: 1, breathHeld: 1, breathFree: 1 },
+  UI: { ui: 1, note: 1, save: 1, deny: 1, lock: 1, hover: 1, page: 1, fold: 1, uiBack: 1, uiOn: 1, uiOff: 1, uiNotch: 1, uiOpen: 1, uiShut: 1, breathHeld: 1, breathFree: 1 },
 
   // ───── starting up
   init(o) {
@@ -537,6 +537,7 @@ const Snd = {
     if (!this.on() || this.muted) return null;
     const c = this.ctx,
       t = c.currentTime;
+    if (o.breath && t < this.shout + 0.4) return null; // it was still being unfolded when he shouted
     name = ALIAS[name] || name;
     // on the way from one place to another the screen is dark, and doors are being hung in rooms nobody stands in
     if (o.p && typeof G !== 'undefined' && G.mode === 'away') return null;
@@ -659,6 +660,7 @@ const Snd = {
     }
     if (sung) this.cease(sung, 0.03, Math.max(t, at));
     if (MOUTH.has(name) && (!o.p || o.p === this.his())) this.gasps();
+    else if (o.breath) this.wind.src = src;
     this.live.add(me);
     if (cry) this.throats.set(by, me), (me.sung = at > t ? sung : null), (me.begins = at);
     src.onended = () => {
