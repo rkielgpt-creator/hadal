@@ -25,6 +25,7 @@ function genServe(port) {
         delete r.lat;
         delete r.puts;
         const move = [r.terr.ab, r.terr.ix.buffer];
+        if (r.growth) move.push(r.growth.data, r.growth.cells.buffer);
         for (const g of r.inst) move.push(g.data.buffer);
         for (const g of r.grids) {
           move.push(g.h.buffer, g.w.buffer);

@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   ix = JSON.parse(fs.readFileSync(path.join(ship, 'index.json'))),
   bad = [],
   have = new Set(),
-  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE })'),
+  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE, HAPPENS })'),
   // tables that stand alone in other files
   table = (f, ...names) => names.map(n => vm.runInNewContext('(' + new RegExp('^const ' + n + ' = (\\{[\\s\\S]*?\\n?\\});', 'm').exec(fs.readFileSync(path.join(root, f), 'utf8'))[1] + ')')),
   [MET, FALLS, ARMED] = table('src/audio/strikes.js', 'MET', 'FALLS', 'ARMED'),
@@ -49,10 +49,13 @@ for (const f of walk(path.join(root, 'src')))
         }
       }
       for (const m of l.matchAll(/\b(?:snd|swing|sound|crack|old): '(\w+)'/g)) ask(m[1], where);
+      // what lies on the ground of a region is trodden on (Snd.crunch)
+      for (const m of l.matchAll(/\bcoat: \{ m: '(\w)(\w+)'/g)) ask('under' + m[1].toUpperCase() + m[2], where);
     });
 for (const p in T.PLACES) for (const e of T.PLACES[p].events || []) ask(e.n, 'PLACES.' + p);
 for (const [n] of T.SHORE.sounds) ask(n, 'SHORE');
 for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
+for (const k in T.HAPPENS) for (const e of T.HAPPENS[k]) ask(e[0], 'HAPPENS.' + k);
 for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 // blows, and what stands in rooms
 for (const [m, [a, b]] of Object.entries(MET)) ask(a, 'MET.' + m), ask(b, 'MET.' + m);

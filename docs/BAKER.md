@@ -37,7 +37,7 @@ Things that break rather than bend, such as stone, ice and planks, want `crisp: 
 
 A creature reads its pack through `packs: ['foe_name']` in its `Bestiary.add`, which is also what puts the pack into a release.
 
-Phones draw every triangle several times a frame, for the picture, the shadow and the reflection. The shadow and reflection use the distant version. Aim for 15,000 to 25,000 triangles for a creature that comes in groups and 45,000 for a keeper that fights alone.
+Phones draw every triangle several times a frame, for the picture, the shadow and the reflection. The shadow and reflection use the distant version (`tris2`). It must keep at least 95% of the surface: the eye is only ever shown a creature's distant version when it does. Scenery that is seen large at a middle distance, such as rocks, statues and trunks, wants a third version between the two (`tris3`, or `idx3` for a mesh you lay by hand). A prop goes over to it at `MIDDLE` times the `lod` distance of its kit entry and to the distant one at `lod`, both multiplied by its own size (`src/core/batches.js`). Aim for 15,000 to 25,000 triangles for a creature that comes in groups and 45,000 for a keeper that fights alone.
 
 ## Pictures of surfaces
 

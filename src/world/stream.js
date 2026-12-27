@@ -126,6 +126,7 @@ Object.assign(World, {
   async grow(r, o = {}) {
     const id = r.id, run = this.run;
     KIT.cache = {};
+    Undergrowth.enter(id);
     this.sizes();
     this.realm = o.room
       ? Realm.lone(id, o.seed || 1, o.room)
@@ -144,6 +145,7 @@ Object.assign(World, {
       await Work.add(this.sampleCoast(run), 0);
       if (run !== this.run) return;
     }
+    if (this.baseNode && this.h && !Undergrowth.sites.has('home')) Work.add(Undergrowth.home(this, run), 1);
     await this.settle(at.p, false);
     if (run === this.run) this.open = true;
   },
@@ -330,8 +332,9 @@ Object.assign(World, {
         key, statics, floor: true,
         born: born === undefined ? (first ? 'new' : 'back') : born,
         from: [p[0], p[2]],
-        done: release,
+        done: () => (Undergrowth.drop(key), release()),
       });
+      Undergrowth.add(key, r.growth, R.tiles.get(key));
       this.uploads.delete(release); // R.cutTile owns it now
       R.revealFloor(p);
     } finally {

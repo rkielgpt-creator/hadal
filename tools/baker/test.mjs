@@ -16,7 +16,8 @@ for (const f of fs.readdirSync(build).filter(f => f.endsWith('.json'))) {
     if (!m || !m.v || !m.len) continue;
     const q = decodeRaw(bin, m);
     assert.ok(encodeRaw(q).equals(bin.subarray(m.off, m.off + m.len)), `${f} ${k} does not survive the round trip`);
-    assert.ok(q.ix.every(i => i < m.v) && q.ix2.every(i => i < m.v), `${f} ${k} points past its vertices`);
+    assert.ok([q.ix, q.ix2, q.ix3 || []].every(L => L.every(i => i < m.v)), `${f} ${k} points past its vertices`);
+    if (m.i3) assert.ok(m.i > m.i3 && m.i3 > m.i2 && m.i2 > 0, `${f} ${k} has its levels of detail in the wrong order`);
     if (m.sk) for (let i = 0; i < m.v; i++) assert.equal(q.b[12][i] + q.b[13][i] + q.b[14][i] + q.b[15][i], 255, `${f} ${k} weights`);
     n++;
     bytes += m.len;
