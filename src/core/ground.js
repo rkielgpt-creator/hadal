@@ -40,7 +40,7 @@ const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._
 // the sea's shadow: within so many metres of the middle of the map a prop is drawn in full detail; and the order of a share of casters
 const SEA_FINE = 17,
   CAST_ORDER = (a, b) => (a.kind === 'terr' || a.kind === 'plain' ? 0 : 1) - (b.kind === 'terr' || b.kind === 'plain' ? 0 : 1) || (a.mesh._no || 0) - (b.mesh._no || 0);
-const GROUND_ORDER = ['plain', 'plainC', 'inst', 'instC', 'sway', 'swayC', 'terr', 'terrC'],
+const GROUND_ORDER = ['plain', 'plainC', 'instS', 'inst', 'instC', 'sway', 'swayC', 'terrS', 'terr', 'terrC'],
   NO_LIGHT = new Float32Array(32),
   O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
 Object.assign(R, {
@@ -526,6 +526,7 @@ Object.assign(R, {
   },
   // ───── where the bodies are, as balls: a few stand in the lantern's light, the lowest of each touch the ground
   ballA: new Float32Array(16 * 4),
+  ballR: new Float32Array(16 * 2),
   ballN: 0,
   touch: new Float32Array(48 * 4),
   touchN: 0,
@@ -567,10 +568,14 @@ Object.assign(R, {
           Z = B[o + 8] * px + B[o + 9] * py + B[o + 10] * pz + B[o + 11];
         if (ground === null) ground = gy ? gy.call(World, X, Z) : 0;
         if (cap && L && na < cap && took < (i ? 5 : 7) && w > 0.05 && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) < min(L.r, 7) && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) > w * 1.05) {
-          A[na * 4] = X;
-          A[na * 4 + 1] = Y;
-          A[na * 4 + 2] = Z;
-          A[na * 4 + 3] = w;
+          // from the flame to it, and what else ballSh would have to work out for every pixel
+          const x = X - L.p[0], y = Y - L.p[1], z = Z - L.p[2];
+          A[na * 4] = x;
+          A[na * 4 + 1] = y;
+          A[na * 4 + 2] = z;
+          A[na * 4 + 3] = x * x + y * y + z * z;
+          this.ballR[na * 2] = w * 0.72 - 0.02;
+          this.ballR[na * 2 + 1] = w * 0.28 + 0.04;
           na++;
           took++;
         }
@@ -650,12 +655,14 @@ Object.assign(R, {
       s.d = d;
       s.b = b;
       const m = s.mesh;
+      // how near a kind comes: by the nearest of its props that the eye had in the last picture, or else by its clusters, and the player stands inside many of those
+      const last = m._nf === this.frame - 1 ? m._n : m._nf === this.frame ? m._was : -1;
       if (m._at !== at) {
         m._at = at;
-        m._d = d;
-      } else if (d < m._d) m._d = d;
+        m._d = last < 0 ? d : last;
+      } else if (last < 0 && d < m._d) m._d = d;
       const cut = !refl && (b || s.mesh.cut || s.fringe),
-        n = pre + s.kind + (cut ? 'C' : '');
+        n = pre + s.kind + (cut ? 'C' : s.mesh.stone && !refl && (s.kind === 'inst' || s.kind === 'terr') ? 'S' : '');
       let l = G.get(n);
       if (!l) G.set(n, (l = []));
       l.push(s);
