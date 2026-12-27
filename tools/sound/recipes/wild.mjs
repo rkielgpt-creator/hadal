@@ -46,9 +46,9 @@ export default {
   },
   amb_shoal: {
     // pebbles and shells underfoot (docs/GROUND.md)
-    underShingle: { n: 6, lufs: -30, make: r => { const d = litter(0.36, r, { kind: 'stone', f: [800, 4600], n: r.int(20, 32), to: 0.19, lean: 1.2, each: 0.045, ring: 0.7, bounce: 0.1 }); add(d, burst(0.2, r, 2500, 0.6, 0.11, 0.012), 0, 0.4); if (r() < 0.5) { const t = r.in(0.01, 0.08); add(d, strike('shell', r.log(1700, 3400), r, { sec: 0.12, ring: 0.9, ms: 0.2, rough: 0.7 }), t, 1); add(d, burst(0.04, r, 4300, 0.9, 0.016, 0.0004), t, 0.9); } return d; } },
+    underShingle: { n: 9, lufs: -30, make: r => { const d = litter(0.36, r, { kind: 'stone', f: [800, 4600], n: r.int(20, 32), to: 0.19, lean: 1.2, each: 0.045, ring: 0.7, bounce: 0.1 }); add(d, burst(0.2, r, 2500, 0.6, 0.11, 0.012), 0, 0.4); if (r() < 0.5) { const t = r.in(0.01, 0.08); add(d, strike('shell', r.log(1700, 3400), r, { sec: 0.12, ring: 0.9, ms: 0.2, rough: 0.7 }), t, 1); add(d, burst(0.04, r, 4300, 0.9, 0.016, 0.0004), t, 0.9); } return d; } },
     // a ray, larger than a boat: one beat of its wings, and seldom a word
-    rayBeat: { n: 4, lufs: -30, make: r => { const s = r.in(1.5, 1.8), d = whoosh(s, r, { at: 0.42, f: [110, r.in(360, 470)], q: 0.8, edge: 0.16, low: 1.1, sharp: 1.7 }); add(d, gain(bubbles(s, r, { n: 9, f: [500, 1500], from: 0.5, to: s * 0.9 }), 0.1)); return near(d, r, 0.45, 2.8); } },
+    rayBeat: { n: 7, lufs: -30, make: (r, i) => { const w = i - 3, s = r.in(1.5, 1.8), d = whoosh(s, r, { at: [0.42, 0.3, 0.56, 0.42][Math.max(0, w)], f: [[110, 160, 80, 130][Math.max(0, w)], r.in(360, 470) * [1, 1.35, 0.72, 1][Math.max(0, w)]], q: 0.8, edge: 0.16, low: 1.1, sharp: [1.7, 1.3, 2.1, 1.7][Math.max(0, w)] }); if (w === 1) add(d, whoosh(0.8, r, { at: 0.4, f: [140, 620], q: 0.7, edge: 0.2, low: 0.6, sharp: 1.6 }), 0.72, 0.7); if (w === 2) for (let t = 0.6; t < 1.15; t += r.in(0.035, 0.06)) add(d, burst(0.12, r, r.in(300, 560), 0.8, 0.05, 0.006), t, r.in(0.25, 0.6) * D.top(d)); add(d, gain(bubbles(s, r, { n: w === 3 ? 38 : 9, f: [500, w === 3 ? 2600 : 1500], from: 0.5, to: s * 0.9 }), w === 3 ? 0.34 : 0.1)); return near(d, r, 0.45, 2.8); } },
     rayCall: { n: 3, lufs: -31, make: r => { const a = r.in(98, 118), s = 3.4; return far(mix(s + 0.4, [throat(s, r, { f0: bend([0, a], [0.7, a * 1.5], [1.7, a * 1.42], [3.2, a * 0.8]), form: t => vow('oo', 'oh', 0.5 + 0.5 * Math.sin(t)), env: line([0, 0], [0.5, 0.8], [1.6, 1], [3.3, 0]), vib: 0.008, vibRate: 4, n: 16 }), 0, 1], [gain(bp(noise(s, r), bend([0, 420], [0.8, 760], [3.2, 340]), 3), pass(s, 0.4)), 0, 1.2]), r, 1500); } },
     // a stone goes down a well: two walls, a long nothing, water
     nearPlumb: { n: 3, lufs: -28, make: r => { const d = make(4.2); let t = 0.02, g = 1; for (let i = r.int(2, 4); i--; t += r.in(0.18, 0.34), g *= 0.62) add(d, lp(strike('stone', r.log(700, 1700), r, { sec: 0.2, ring: 1.3, ms: 0.5 }), 5200 * g), t, g); add(d, lp(splash(1.4, r, 1.2), 950, 0.7), t + r.in(0.6, 0.9), 0.55); return near(d, r, 0.8, 3.8); } },
@@ -61,7 +61,7 @@ export default {
   },
   amb_parish: {
     // crockery and fish bones underfoot
-    underWrack: { n: 6, lufs: -30, make: r => { const d = litter(0.42, r, { kind: 'pot', f: [1150, 3900], n: r.int(3, 6), to: 0.17, lean: 1.1, each: 0.16, ring: 0.26 }); add(d, litter(0.3, r, { kind: 'shell', f: [1900, 6000], n: r.int(10, 18), to: 0.18, lean: 1.2, each: 0.04, ring: 0.35 }), 0, 0.8); return add(d, burst(0.16, r, 1800, 0.6, 0.08, 0.01), 0, 0.5); } },
+    underWrack: { n: 9, lufs: -30, make: r => { const d = litter(0.42, r, { kind: 'pot', f: [1150, 3900], n: r.int(3, 6), to: 0.17, lean: 1.1, each: 0.16, ring: 0.26 }); add(d, litter(0.3, r, { kind: 'shell', f: [1900, 6000], n: r.int(10, 18), to: 0.18, lean: 1.2, each: 0.04, ring: 0.35 }), 0, 0.8); return add(d, burst(0.16, r, 1800, 0.6, 0.08, 0.01), 0, 0.5); } },
     // several people walk to a church that is not there any more. One of them says the words, and one rings
     parishLitany: { n: 2, lufs: -24, make: (r, i) => { const s = 10.5, e = pass(s, 0.5, 0.9), d = make(s + 0.4); for (let k = 0; k < 6; k++) walk(d, r, { on: 'stone', f: [170, 300], rate: r.in(1.45, 1.75), from: r.in(0.1, 0.7), to: s - 0.4, env: t => 0.62 * e(t), ms: 3.4, scuff: 0.5 }); for (const [f, g] of [[82.4, 1], [123.5, 0.7], [164.8, 0.35]]) { const v = r.in(2.9, 3.4), q = r() * 6, w = wander(r, v), of = ['oh', 'ah', 'er', 'oo']; add(d, throat(s, r, { f0: t => f * (t % 3.4 > 2.6 ? 0.944 : 1), form: t => vow(of[Math.floor(t * v + q) % 4], of[Math.floor(t * v + q + 1) % 4], (t * v + q) % 1), env: t => e(t) * (0.35 + 0.65 * Math.abs(w(t))) * (t % 3.4 > 3 ? 0.1 : 1), breath: 0.4, n: 24 }), 0, g * 0.95); } for (const t of [2.2 + i, 6.1 + i * 0.5]) add(d, strike('bell', 659, r, { sec: 2.4, ring: 0.6, ms: 1.6 }), t, 0.3 * e(t)); return far(d, r, 1250, 3.4); } },
     // a shutter that nobody has closed since
@@ -71,7 +71,25 @@ export default {
   },
   amb_kelp: {
     // leaves underfoot, and one that slides off the others and slaps down
-    underLitter: { n: 6, lufs: -30, make: r => { const d = make(0.36); for (let i = r.int(12, 22); i--; ) add(d, burst(0.03, r, r.log(1300, 6200), 1.1, r.in(0.005, 0.018), 0.0005), 0.008 + 0.24 * Math.pow(r(), 1.5), r.in(0.15, 1) ** 1.5); const g = wander(r, 38); add(d, gain(bp(noise(0.3, r), bend([0, 2700], [0.26, 1300]), 0.7), t => Math.sin(PI * Math.min(1, t / 0.28)) * (0.35 + 0.65 * Math.abs(g(t)))), 0, 0.55); return d; } },
+    underLitter: {
+      n: 9,
+      lufs: -30,
+      make: (r, i) => {
+        const w = i % 5, // crushed · pushed along · a few stiff ones · a wet heap · one that lets go of the others and slaps down
+          d = make(0.42),
+          g = wander(r, [38, 22, 60, 16, 30][w]),
+          crackle = (n, f, to, len, lean = 1.5) => { for (let j = 0; j < n; j++) add(d, burst(0.03, r, r.log(f[0], f[1]), 1.1, r.in(len[0], len[1]), 0.0005), 0.004 + to * r() ** lean, r.in(0.15, 1) ** 1.5); },
+          rustle = (a, b, s, k, at = 0.4) => add(d, gain(bp(noise(s, r), bend([0, a], [s, b]), 0.7), t => Math.sin((PI / 2) * (t < s * at ? t / (s * at) : (s - t) / (s - s * at))) * (0.3 + 0.7 * Math.abs(g(t)))), 0, k);
+        [
+          () => (crackle(r.int(16, 26), [1300, 6200], 0.2, [0.004, 0.014]), rustle(2900, 1500, 0.22, 0.4, 0.2)),
+          () => (crackle(6, [1800, 5200], 0.3, [0.004, 0.01], 1), rustle(1400, 3300, 0.36, 0.8, 0.55)),
+          () => { for (let j = r.int(3, 5), t = 0; j--; t += r.in(0.022, 0.06)) add(d, strike('wood', r.log(1500, 3600), r, { sec: 0.05, ring: 0.3, ms: 0.25, rough: 0.7 }), t, r.in(0.4, 1)), add(d, burst(0.04, r, r.log(2600, 5200), 1, 0.012, 0.0004), t, 0.8); rustle(2300, 1700, 0.2, 0.2); },
+          () => (rustle(900, 520, 0.26, 1, 0.25), crackle(7, [700, 2200], 0.2, [0.012, 0.03]), add(d, bubbles(0.3, r, { n: 5, f: [600, 1800], to: 0.22 }), 0.03, 0.35)),
+          () => { crackle(9, [1500, 5600], 0.09, [0.004, 0.012]); rustle(2400, 1300, 0.22, 0.35, 0.3); const t = r.in(0.2, 0.27); add(d, burst(0.12, r, r.in(700, 1100), 0.7, 0.05, 0.002), t, 0.9); add(d, burst(0.04, r, 3000, 0.8, 0.014, 0.0006), t, 0.45); },
+        ][w]();
+        return d;
+      },
+    },
     nearLeaf: { n: 5, lufs: -31, make: r => { const s = r.in(0.5, 0.95), g = wander(r, 26); return near(mix(s + 0.8, [gain(bp(noise(s, r), bend([0, 1900], [s, 820]), 0.8), t => (t / s) ** 0.7 * (0.35 + 0.65 * Math.abs(g(t)))), 0, 0.8], [burst(0.18, r, r.in(700, 1100), 0.6, 0.08, 0.003), s, 1.4], [thump(0.2, 150, 80, 0.07), s, 0.5], [bubbles(0.6, r, { n: 6, f: [700, 2400], to: 0.5 }), s, 0.25]), r, 0.4, 1.9); } },
     // something comes up for a look at him, and goes down again
     nearRise: { n: 4, lufs: -29, make: r => near(mix(1.9, [splash(0.7, r, r.in(0.3, 0.5)), 0.02, 1], [splash(0.5, r, 0.2), r.in(0.55, 0.85), 0.5], [bubbles(1.7, r, { n: 14, f: [350, 1300], from: 0.1, to: 1.4 }), 0, 0.5]), r, 0.45, 2.2) },
@@ -86,7 +104,7 @@ export default {
   },
   amb_vents: {
     // clinker underfoot
-    underCinder: { n: 6, lufs: -30, make: r => { const d = litter(0.36, r, { kind: 'glass', f: [1700, 6400], n: r.int(14, 24), to: 0.2, lean: 1.3, each: 0.04, ring: 0.045 }); add(d, litter(0.3, r, { kind: 'stone', f: [560, 2900], n: r.int(14, 22), to: 0.18, lean: 1.3, each: 0.05, ring: 0.8 }), 0, 1); return add(d, burst(0.18, r, 2300, 0.6, 0.09, 0.008), 0, 0.6); } },
+    underCinder: { n: 9, lufs: -30, make: r => { const d = litter(0.36, r, { kind: 'glass', f: [1700, 6400], n: r.int(14, 24), to: 0.2, lean: 1.3, each: 0.04, ring: 0.045 }); add(d, litter(0.3, r, { kind: 'stone', f: [560, 2900], n: r.int(14, 22), to: 0.18, lean: 1.3, each: 0.05, ring: 0.8 }), 0, 1); return add(d, burst(0.18, r, 2300, 0.6, 0.09, 0.008), 0, 0.6); } },
     // metal that was red an hour ago grows smaller, and says so
     nearTick: { n: 4, lufs: -31, make: r => { const d = make(3.6), f = r.log(1100, 2300); let t = 0.02, gap = r.in(0.09, 0.16); for (let g = 1; t < 3.3; t += gap * r.wob(0.25), gap *= r.in(1.16, 1.4), g *= 0.92) add(d, strike('plate', f * r.wob(0.02), r, { sec: 0.3, ring: 0.22, ms: 0.25, rough: 0.5 }), t, g * r.in(0.6, 1)); return near(d, r, 0.35, 1.8); } },
     nearSoot: { n: 3, lufs: -30, make: r => { const s = r.in(1.7, 2.3), e = pass(s, 0.3, 1.2), g = wander(r, 44); return near(mix(s + 0.3, [gain(bp(noise(s, r, 'pink'), bend([0, 1500], [s, 520]), 0.7), t => e(t) * (0.45 + 0.55 * Math.abs(g(t)))), 0, 1.6], [gain(litter(s, r, { kind: 'stone', f: [1200, 5200], n: 34, to: s * 0.95, lean: 1.1, each: 0.03, ring: 0.4 }), e), 0, 0.5], [thump(0.5, 88, 46, 0.3, 0.05), s * 0.8, 0.35]), r, 0.5, 2.6); } },

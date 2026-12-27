@@ -766,6 +766,9 @@ class Hermit extends Foe {
       P[20 + i] = p;
       Rr[20 + i] = qmul(q, [-0.70710678, 0, 0, 0.70710678]);
     });
+    // all the flesh under the rim hangs on the first of them: it sits in the bell, and rolls over with the bell when he falls
+    P[20] = bw(B[20]);
+    Rr[20] = qb;
     for (let i = 0; i < this.n; i++) R.setBone(this.row, i, Rr[i], P[i], B[i]);
     for (const f of this.cf) {
       f.p = bw(f.b);

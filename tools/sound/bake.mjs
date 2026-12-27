@@ -166,6 +166,19 @@ if (!isMainThread) {
     if (m && m.key === s.key && fs.existsSync(file(s))) done[k] = { ...m, data: fs.readFileSync(file(s)) };
   }
   const todo = jobs.filter(k => !done[k]);
+  // for the next time, also when a recipe further on turns out to be broken
+  const keep = () => {
+    fs.mkdirSync(KEPT, { recursive: true });
+    const ids = {};
+    for (const k of jobs) {
+      if (!done[k]) continue;
+      const { data, k: _, ...m } = done[k];
+      ids[all[k].id] = { ...m, key: all[k].key };
+    }
+    for (const k of todo) if (done[k]) fs.writeFileSync(file(all[k]), done[k].data);
+    for (const id in kept) if (!ids[id]) fs.rmSync(path.join(KEPT, id + '.mp3'), { force: true });
+    fs.writeFileSync(index, JSON.stringify(ids));
+  };
   await new Promise((yes, no) => {
     let next = 0,
       left = todo.length;
@@ -173,7 +186,10 @@ if (!isMainThread) {
     for (let i = 0; i < Math.min(os.cpus().length, todo.length); i++) {
       const w = new Worker(fileURLToPath(import.meta.url), { workerData: { listen: ask.length } }),
         go = () => (next < todo.length ? w.postMessage(todo[next++]) : w.terminate());
-      w.on('error', no);
+      w.on('error', e => {
+        if (!ask.length) keep();
+        no(e);
+      });
       w.on('message', m => {
         done[m.k] = m;
         go();
@@ -188,15 +204,7 @@ if (!isMainThread) {
     for (const k of jobs) fs.writeFileSync(path.join(d, all[k].id + '.wav'), done[k].data);
     console.log(jobs.length + ' sounds in build/listen');
   } else {
-    fs.mkdirSync(KEPT, { recursive: true });
-    const ids = {};
-    for (const k of jobs) {
-      const { data, k: _, ...m } = done[k];
-      ids[all[k].id] = { ...m, key: all[k].key };
-    }
-    for (const k of todo) fs.writeFileSync(file(all[k]), done[k].data);
-    for (const id in kept) if (!ids[id]) fs.rmSync(path.join(KEPT, id + '.mp3'), { force: true });
-    fs.writeFileSync(index, JSON.stringify(ids));
+    keep();
     fs.mkdirSync(OUT, { recursive: true });
     const packs = {},
       bin = {},

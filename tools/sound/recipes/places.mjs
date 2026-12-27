@@ -6,6 +6,8 @@ const creak = (s, r, rate, f) => ring(gain(slip(s, r, { rate, loose: 0.14, amp: 
 const rope = (s, r, a, b) => bp(slip(s, r, { rate: bend([0, a], [s * 0.6, b], [s, a]), loose: 0.4, amp: line([0, 0], [s * 0.2, 1], [s * 0.7, 0.8], [s, 0]) }), 950, 1.1);
 const far = (x, r, f = 1400) => near(lp(x, f, 0.5), r, 0.8, 3);
 const bell = (s, f, r, g = 1, ms = 1) => strike('bell', f, r, { sec: s, ring: g, ms });
+// corks along the head rope of a net
+const corks = r => litter(0.5, r, { kind: 'wood', f: [700, 1600], n: 5, to: 0.3, lean: 1, each: 0.12, ring: 0.7 });
 
 export default {
   core: {
@@ -59,7 +61,17 @@ export default {
     parishNext: { n: 3, lufs: -31, make: r => { const d = make(4.4); let t = 0.1; for (let i = r.int(4, 6); i--; t += r.in(0.5, 0.72)) { add(d, strike('wood', r.in(95, 130), r, { sec: 0.5, ring: 1.7, ms: 2.4 }), t, r.in(0.5, 1)); if (r() < 0.4) add(d, creak(0.5, r, bend([0, 60], [0.4, 100]), 240), t + 0.08, 0.3); } return far(d, r, 900); } },
     parishPart: { n: 2, lufs: -25, make: r => far(mix(6.5, [creak(2.6, r, bend([0, 24], [2, 95]), 120), 0, 0.9], [thump(1.5, 80, 30, 1), 2.4, 1.6], [litter(4, r, { kind: 'wood', f: [150, 1200], n: 34, to: 3.2, bounce: 0.5, each: 0.3 }), 2.4, 0.8], [splash(1.8, r, 4), 2.9, 0.7]), r, 1300) },
     parishWing: { n: 3, lufs: -33, make: r => { const d = make(1.6); let t = 0; for (let i = r.int(5, 9); i--; t += r.in(0.1, 0.15)) add(d, whoosh(0.13, r, { at: 0.35, f: [300, 1500], q: 0.7 }), t, r.in(0.5, 1) * Math.exp(-t)); return near(d, r, 0.4, 2.4); } },
-    parishKnots: { n: 3, lufs: -30, make: r => mix(1.7, [rope(0.5, r, 130, 330), 0, 0.9], [rope(0.35, r, 170, 420), 0.7, 0.8], [burst(0.15, r, 1500, 0.7, 0.05, 0.004), 1.12, 0.7]) },
+    // over, under, and drawn tight; or it slips, or it is done with teeth
+    parishKnots: { n: 5, lufs: -30, make: (r, i) => {
+      const pat = (f = 1500, t = 0.05) => burst(0.15, r, f, 0.7, t, 0.004);
+      return mix([1.7, 1.5, 1.9, 1.4, 1.8][i], ...[
+        [[rope(0.5, r, 130, 330), 0, 0.9], [rope(0.35, r, 170, 420), 0.7, 0.8], [pat(), 1.12, 0.7]],
+        [[rope(0.9, r, 90, 260), 0, 1], [creak(0.4, r, bend([0, 60], [0.35, 130]), 420), 0.62, 0.6], [pat(900, 0.08), 1.1, 0.9]],
+        [...[0, 0.36, 0.66, 0.9].map((t, j) => [rope(0.22, r, 190 + 40 * j, 480 + 60 * j), t * r.wob(0.06), 0.8]), [pat(2300, 0.03), 1.3, 0.5], [pat(2000, 0.03), 1.44, 0.4]],
+        [[rope(0.4, r, 150, 380), 0, 0.8], [bp(slip(0.3, r, { rate: bend([0, 900], [0.2, 260]), to: 0.22, loose: 0.6 }), 1500, 0.8), 0.52, 0.6], [thump(0.2, 130, 84, 0.07), 0.7, 0.9], [pat(1100, 0.07), 0.98, 0.5]],
+        [[pat(1200), 0, 0.5], [rope(0.6, r, 210, 110), 0.2, 0.9], [corks(r), 0.95, 0.35], [rope(0.3, r, 140, 300), 1.25, 0.7]],
+      ][i]);
+    } },
     whistle: { lufs: -34, make: r => far(mix(3.6, ...[[0, 1174], [0.62, 1318], [1.24, 1568], [2, 1318]].map(([t, f], i) => [gain(bp(noise(i === 3 ? 1.4 : 0.6, r), t2 => f * (1 + 0.01 * Math.sin(t2 * 32)), 40), t2 => Math.min(1, t2 / 0.05) * Math.max(0, 1 - t2 / (i === 3 ? 1.35 : 0.58))), t, 5])), r, 2600) },
   },
   amb_kelp: {

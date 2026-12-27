@@ -99,6 +99,14 @@ eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1
 
 **More of an old sound.** Those from before these tools (the first creatures, his armour and breath, the lantern) were made by another kit, and what is made with `dsp.mjs` does not sound like their kin. `tools/sound/kit.mjs` is that kit in JavaScript, function by function and checked against it. `recipes/voices.mjs` gives ten creatures more to say with it, and `recipes/again.mjs` the hero and small things. The throat of each creature is a short function at the top of `voices.mjs`. For another cry change its length, its vowels, how it bends and how it is strained; one that differs in pitch alone is heard as the same take again.
 
+**A take is another way of doing it**, not the same with other numbers. A foot comes down heel first, or flat, or drags, or turns on something loose; a blade comes free at once, or is caught halfway. `make: (r, i)` is told which take it is, so a recipe can go through a list of such ways, as `recipes/feet.mjs` does. How far the takes are apart says
+
+```sh
+node tools/sound/alike.mjs eelBite    # each take, and the one most like it. Under 4 dB it is the same sound twice, from 7 on something else happened
+```
+
+**Footsteps** are all in `recipes/feet.mjs`: ten kinds of ground for him, and what a hound, a widow or an oar puts down for them. A new ground or foot says what a blow of it sounds like (`hit`), how it drags, what lies loose under it, what it does when it is turned on, and how it comes to rest; the six ways of stepping are the same for all. `blend(seconds, [sound, when, dB]…)` in `dsp.mjs` puts parts together that are first made equally loud, so the numbers can be read as a mix.
+
 ```sh
 node tools/sound/bake.mjs eelBite     # to build/listen/*.wav, to hear it
 node tools/sound/bake.mjs             # all of them, into assets/sound (needs ffmpeg). Only what has changed is made anew
