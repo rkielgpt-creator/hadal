@@ -164,7 +164,7 @@ class Gleaner extends Beast {
     this.act.rim = 0.32;
     const w = 0.86 + 0.24 * abs(n1(this.seed + 2));
     this.act.tint = [w, w * (0.97 + 0.05 * n1(this.seed + 7)), w * 0.98];
-    this.tails = [0, PI, 1.1, -1.1, 2.1, -2.1].map((a, i) => new Tail(this.sk, 1, [sin(a) * 0.86, 1.98, cos(a) * 0.86], 27 + i * 3, 3, 0.62, { r: 0.03, grav: -7, drag: 2.4, stir: 0.12, hint: [sin(a), 0, cos(a)] }));
+    this.tails = [0, PI, 1.1, -1.1, 2.1, -2.1].map((a, i) => new Tail(this.sk, 1, [sin(a) * 0.86, 1.98, cos(a) * 0.86], 27 + i * 3, 3, 0.62, { r: 0.03, grav: -7, drag: 2.4, stir: 0.12, round: true }));
     this.hands = GLE_ANG.map(() => [0, 0, 0]);
     this.creak = rnd(1, 3);
     this.lies = 1.9; // it comes down first, and then goes

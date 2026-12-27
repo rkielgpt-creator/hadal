@@ -36,10 +36,12 @@ const Life = {
       out.push(() => G.removeBeacon(b));
     });
     n.foes.forEach((q, i) => {
-      if (!Bestiary.defs[q.id]) return;
+      // a keeper who is still on the way can name someone to stand in
+      const who = Bestiary.defs[q.id] ? q.id : q.o.stand;
+      if (!Bestiary.defs[who]) return;
       const p = clear(q.p, q.o.keeper ? 1.2 : 0.65);
       avoid.push([p[0], p[2], 0.65]);
-      const s = G.spawnFoe(q.id, { ...q.o, x: p[0], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
+      const s = G.spawnFoe(who, { ...q.o, x: p[0], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
       out.push(() => G.removeFoe(s));
     });
     for (const q of n.curtains) {

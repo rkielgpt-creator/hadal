@@ -46,7 +46,9 @@ class Exit {
 
 // The terrain worker deliberately has no creatures or renderer. Never consult the
 // live Bestiary while building a room. Even one extra random draw moves the walls.
-const ENCOUNTER_COST = { chorister: 1, mourner: 3, gleaner: 3, hollow: 4, hermit: 4 };
+const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, hollow: 4, hermit: 4 };
+// Creatures invented after people had saved worlds. They never touch the draws that lay out a room (see foes()): add every new ordinary creature here.
+const NEWCOMERS = { gleaner: 1, hound: 1 };
 class RoomCtx {
   constructor(realm, n) {
     this.realm = realm;
@@ -343,21 +345,35 @@ class RoomCtx {
   foes(x = 0, z = 0, radius = this.r * 0.6) {
     const table = this.realm.def.foes || {},
       ids = Object.keys(table).filter(k => table[k] > 0),
-      foes = [];
+      old = ids.filter(k => !NEWCOMERS[k]),
+      from = this.foes_.length,
+      purse = this.budget,
+      spots = this.party(this.R0, table, old, x, z, radius);
+    if (old.length === ids.length) return;
+    // The first cast has laid out the room, as it always did. Who really stands there is drawn apart, so that a new creature never moves a wall in a saved world.
+    const left = this.budget;
+    this.foes_.length = from;
+    this.budget = purse;
+    this.party(new Chance(gmix(this.node.seed, 57 + from)), table, ids, x, z, radius, spots);
+    this.budget = left;
+  }
+  // As many as the budget runs to, on the spots given and then on spots of its own
+  party(R, table, ids, x, z, radius, spots = []) {
+    const foes = [];
     let left = this.budget,
       last = null;
     for (let i = 0; i < 6 && left > 0.4 && ids.length; i++) {
-      const id = this.R0.weigh(ids, k => {
+      const id = R.weigh(ids, k => {
         const c = ENCOUNTER_COST[k] || 1;
         return c <= left + 0.5 ? table[k] * (k === last ? 0.75 : 1) : 0;
       });
       if (!id) break;
       last = id;
-      let best = null;
+      let best = spots[i] || null;
       // stand apart from each other, off the direct line, not right in front of the way in
-      for (let t = 0; t < 12; t++) {
-        const a = this.rnd(TAU),
-          d = radius * sqrt(this.rnd()),
+      for (let t = 0; t < 12 && !spots[i]; t++) {
+        const a = R.rnd(TAU),
+          d = radius * sqrt(R.rnd()),
           px = x + sin(a) * d,
           pz = z + cos(a) * d,
           di = hypot(px - this.in.x, pz - this.in.z),
@@ -369,6 +385,7 @@ class RoomCtx {
       foes.push(best);
       left = this.budget;
     }
+    return foes;
   }
   item(id, x, z, o = {}) {
     this.items.push({ id, x, z, ...o });
