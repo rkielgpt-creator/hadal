@@ -214,15 +214,15 @@ const Impact = {
         FX.add({ p, v: go(rnd(0.05, 0.4)), t: 3, s: rnd(0.003, 0.0085), c: [g[0] * 1.1, g[1] * 1.1, g[2] * 1.1], l: rnd(0.8, 2), g: -2.4, d: 2.6, up: rnd(0.15, 0.4), sw: 1.4, hold: 1 });
     }
   },
-  // a small cloud of what a thing is made of, in its own colour (Haze)
+  // What a thing is made of as fine powder: a few thin wisps in its own colour, drawn out the way the blow went and gone at once. Any thicker it hangs there like a ball of wool (Haze)
   powder(c, p, go, n, pw) {
     if (n < 1) return;
     const key = c.join(),
       K = (this.powders = this.powders || {}),
       s = K[key] || (K[key] = { ...SPILLS.dust, col: c.map(x => x * 1.05) });
     for (let i = 0; i < n; i++) {
-      const v = go(rnd(0.08, 0.34));
-      Haze.add(Spill.id(s), p, v[0], v[1], v[2], 0.05, rnd(0.16, 0.34) * (0.7 + 0.3 * pw), rnd(0.6, 1.5), rnd(0.16, 0.42) / (0.5 + 1.1 * c[1]), rnd(0.4, 0.8), 0);
+      const v = go(rnd(0.12, 0.6));
+      Haze.add(Spill.id(s), p, v[0], v[1], v[2], 0.04, rnd(0.14, 0.3) * (0.7 + 0.3 * pw), rnd(0.35, 0.9), rnd(0.07, 0.17) / (0.45 + 1.2 * c[1]), rnd(0.9, 1.5), 0);
     }
   },
   spot(f, p, n, k) {
