@@ -101,8 +101,23 @@ const Section = {
       else if (SEC_FRAY[m]) f[i]++;
     }
     for (let i = 0; i < N; i++) if (o[i] > c[i] * 0.5 && c[i] > an.n * 0.02) main = max(main, an.thick[i]);
+    an.main = main;
     for (let i = 0; i < N; i++) rag[i] = an.thick[i] < main * 0.5 && o[i] + f[i] > c[i] * 0.5 ? 1 : 0;
     return rag;
+  },
+  // the same of a mesh of its own that a body wears (a net, a cloak): it is measured by that body
+  hangs(x, h) {
+    if (x === h || x.an.hang) return x === h ? this.rags(h) : x.an.hang;
+    this.rags(h);
+    const I = x.an.islands(),
+      n = x.an.ni + 1,
+      all = new Uint32Array(n),
+      soft = new Uint32Array(n);
+    for (let v = 0; v < x.an.n; v += 2) {
+      all[I[v]]++;
+      if (SEC_FRAY[this.matter(x, v)]) soft[I[v]]++;
+    }
+    return (x.an.hang = new Uint8Array(n).map((_, i) => (soft[i] > all[i] * 0.5 && x.an.thick[i] < h.an.main * 0.5 ? 1 : 0)));
   },
   // ───── everything that is seen in the cut, on both sides of it. A stays, B goes. Returns the plan (where its vessels lie: the bleeding asks), or null.
   // In steps, for a cut may be rehearsed (BodyParts.ahead)

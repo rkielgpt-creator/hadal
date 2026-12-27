@@ -417,8 +417,182 @@ const PieceBones = {
   },
 };
 const SMEAR = [0, 0, 0];
+// How a thing is told for its fall: its middle, how its weight is spread, and a cloud of points over its outside. It is weighed by its skin, so that the fine mesh of a
+// fresh face weighs no more than a plain one. What only hangs on it (rags, nets, threads) weighs nothing, and holds nothing up
+class Cloud {
+  constructor() {
+    this.A = 0;
+    this.m = new Float64Array(9); // area times place, and times the products of its coordinates (xx yy zz xy xz yz)
+    this.p = [];
+    this.b = [];
+  }
+  // one mesh of it as it is posed now. M: a CarveMesh; row: where its bones begin in R.bones; loc: their numbers in the piece; soft: 1 for a vertex that only hangs
+  add(M, e, row, loc, soft, n) {
+    const W = Cloud.W || (Cloud.W = new Float32Array(CARVE_MAX * 3)),
+      s = Cloud.s,
+      T = Cloud.T;
+    cloudPose(M.b, M.u16, M.n, M.lo, e, R.bones, row, W);
+    cloudWeigh(W, M.ix, M.ni, Math.ceil(M.ni / 12000) * 3, soft, s);
+    if (!(s[0] > 1e-6)) return soft ? this.add(M, e, row, loc, null, n) : this;
+    const A = s[0],
+      x = s[1] / A,
+      y = s[2] / A,
+      z = s[3] / A,
+      k = A * 0.002,
+      // The points are thinned to one in each cell of a grid: the one that lies farthest out, as this body is shaped
+      Q = inv3(s[4] / A - x * x + k, s[5] / A - y * y + k, s[6] / A - z * z + k, s[7] / A - x * y, s[8] / A - x * z, s[9] / A - y * z),
+      c = cloudThin(W, M.n, soft, x, y, z, Math.sqrt(A / n), Q, T);
+    this.A += A;
+    for (let i = 0; i < 9; i++) this.m[i] += s[i + 1];
+    for (let i = 0; i < c; i++) {
+      const v = T.o[i];
+      this.p.push(W[v * 3], W[v * 3 + 1], W[v * 3 + 2]);
+      this.b.push(loc[M.b[v * 28 + 20]]);
+    }
+    return this;
+  }
+  // what a BodyPiece asks for
+  done() {
+    const m = this.m,
+      A = this.A || 1,
+      x = [m[0] / A, m[1] / A, m[2] / A],
+      p = new Float32Array(this.p);
+    let r = 0;
+    for (let i = 0; i < p.length; i++) p[i] -= x[i % 3];
+    for (const d of PIECE_CORNERS) {
+      let e = 0;
+      for (let i = 0; i < p.length; i += 3) e = max(e, p[i] * d[0] + p[i + 1] * d[1] + p[i + 2] * d[2]);
+      r += e / PIECE_CORNERS.length;
+    }
+    return { x, r, cloud: { p, b: new Uint8Array(this.b) }, C: [m[3] / A - x[0] * x[0], m[4] / A - x[1] * x[1], m[5] / A - x[2] * x[2], m[6] / A - x[0] * x[1], m[7] / A - x[0] * x[2], m[8] / A - x[1] * x[2]] };
+  }
+}
+Cloud.s = new Float64Array(10);
+Cloud.T = { k: new Int32Array(8192), v: new Int32Array(8192), d: new Float32Array(8192), o: new Int32Array(8192), u: new Int32Array(8192) };
+function cloudPose(b, u16, n, lo, e, B, row, W) {
+  const l0 = lo[0],
+    l1 = lo[1],
+    l2 = lo[2];
+  for (let v = 0, u = 0, a = 0, k = 20; v < n; v++, u += 14, a += 3, k += 28) {
+    const o = row + b[k] * 12,
+      x = l0 + u16[u] * e,
+      y = l1 + u16[u + 1] * e,
+      z = l2 + u16[u + 2] * e;
+    W[a] = B[o] * x + B[o + 1] * y + B[o + 2] * z + B[o + 3];
+    W[a + 1] = B[o + 4] * x + B[o + 5] * y + B[o + 6] * z + B[o + 7];
+    W[a + 2] = B[o + 8] * x + B[o + 9] * y + B[o + 10] * z + B[o + 11];
+  }
+}
+function cloudWeigh(W, ix, ni, st, soft, S) {
+  let A = 0,
+    X = 0,
+    Y = 0,
+    Z = 0,
+    xx = 0,
+    yy = 0,
+    zz = 0,
+    xy = 0,
+    xz = 0,
+    yz = 0;
+  for (let t = 0; t + 2 < ni; t += st) {
+    const i = ix[t];
+    if (soft && soft[i]) continue;
+    const a = i * 3,
+      b = ix[t + 1] * 3,
+      c = ix[t + 2] * 3,
+      ux = W[b] - W[a],
+      uy = W[b + 1] - W[a + 1],
+      uz = W[b + 2] - W[a + 2],
+      vx = W[c] - W[a],
+      vy = W[c + 1] - W[a + 1],
+      vz = W[c + 2] - W[a + 2],
+      p = uy * vz - uz * vy,
+      q = uz * vx - ux * vz,
+      r = ux * vy - uy * vx,
+      w = Math.sqrt(p * p + q * q + r * r),
+      x = (W[a] + W[b] + W[c]) / 3,
+      y = (W[a + 1] + W[b + 1] + W[c + 1]) / 3,
+      z = (W[a + 2] + W[b + 2] + W[c + 2]) / 3;
+    A += w;
+    X += w * x;
+    Y += w * y;
+    Z += w * z;
+    xx += w * x * x;
+    yy += w * y * y;
+    zz += w * z * z;
+    xy += w * x * y;
+    xz += w * x * z;
+    yz += w * y * z;
+  }
+  const L = [A, X, Y, Z, xx, yy, zz, xy, xz, yz],
+    k = st / 6; // half of each product, and it stands for all those that were passed over
+  for (let i = 0; i < 10; i++) S[i] = L[i] * k;
+}
+function cloudThin(W, n, soft, X, Y, Z, s, Q, T) {
+  const { k: K, v: V, d: D, o: O, u: U } = T,
+    c = 1 / s,
+    [a, b, d, e, f, g] = Q;
+  let m = 0;
+  for (let v = 0, i = 0; v < n && m < 4000; v++, i += 3) {
+    if (soft && soft[v]) continue;
+    const x = W[i] - X,
+      y = W[i + 1] - Y,
+      z = W[i + 2] - Z,
+      p = (Math.floor(x * c) + 512) & 1023,
+      q = (Math.floor(y * c) + 512) & 1023,
+      r = (Math.floor(z * c) + 512) & 1023,
+      key = 1 + (p | (q << 10) | (r << 20)),
+      w = a * x * x + b * y * y + d * z * z + 2 * (e * x * y + f * x * z + g * y * z);
+    let h = (Math.imul(p, 73856093) ^ Math.imul(q, 19349663) ^ Math.imul(r, 83492791)) & 8191;
+    while (K[h] && K[h] !== key) h = (h + 1) & 8191;
+    if (!K[h]) {
+      K[h] = key;
+      V[h] = v;
+      D[h] = w;
+      U[m++] = h;
+    } else if (w > D[h]) {
+      D[h] = w;
+      V[h] = v;
+    }
+  }
+  for (let i = 0; i < m; i++) {
+    O[i] = V[U[i]];
+    K[U[i]] = 0;
+  }
+  return m;
+}
+// of all points, carried by T, the lowest over a floor that slopes by gx and gz, one in each quarter: how high, and which
+function cloudLow(p, b, T, gx, gz, L) {
+  L[0] = L[1] = L[2] = L[3] = 1e9;
+  L[4] = L[5] = L[6] = L[7] = -1;
+  for (let i = 0, a = 0, n = b.length; i < n; i++, a += 3) {
+    const o = b[i] * 12,
+      x = p[a],
+      y = p[a + 1],
+      z = p[a + 2],
+      X = T[o] * x + T[o + 1] * y + T[o + 2] * z + T[o + 3],
+      Z = T[o + 8] * x + T[o + 9] * y + T[o + 10] * z + T[o + 11],
+      d = T[o + 4] * x + T[o + 5] * y + T[o + 6] * z + T[o + 7] - gx * X - gz * Z,
+      k = (X > 0 ? 1 : 0) + (Z > 0 ? 2 : 0);
+    if (d < L[k]) {
+      L[k] = d;
+      L[k + 4] = i;
+    }
+  }
+}
+const CLOUD_L = new Float64Array(8),
+  LEVERS = 8;
+// a matrix that is the same across its diagonal (xx yy zz xy xz yz), the other way round
+function inv3(a, b, c, d, e, f) {
+  const p = b * c - f * f,
+    q = e * f - d * c,
+    s = d * f - b * e,
+    t = 1 / (a * p + d * q + e * s);
+  return [p * t, (a * c - e * e) * t, (a * b - d * d) * t, q * t, s * t, (d * e - a * f) * t];
+}
 class BodyPiece {
-  // o: {mesh, hide, bones: slot in PieceBones, map: bone numbers of the body in order, src: line of R.bones they came from, act, matter, blood, v, w}
+  // o: {mesh, hide, bones: slot in PieceBones, map: bone numbers of the body in order, src: line of R.bones they came from, act, matter, blood, v, w, and what a Cloud has
+  // to say of its shape (x, r, cloud, C), or else x, r and a few corners: pts}
   constructor(o) {
     Object.assign(this, o);
     this.t = 0;
@@ -426,6 +600,9 @@ class BodyPiece {
     this.rest = 0;
     this.sunk = false;
     const n = this.map.length;
+    if (!this.cloud) this.cloud = { p: new Float32Array(this.pts), b: new Uint8Array(this.pts.length / 3) };
+    this.big = 0;
+    for (let i = 0, p = this.cloud.p; i < p.length; i += 3) this.big = max(this.big, hypot(p[i], p[i + 1], p[i + 2]));
     this.M = new Float32Array(n * 12); // each bone, relative to the middle of the piece, as it was when it parted
     this.heft();
     const c = this.x;
@@ -436,61 +613,93 @@ class BodyPiece {
       this.M[i * 12 + 7] -= c[1];
       this.M[i * 12 + 11] -= c[2];
     }
-    // the joints in it go limp: each bends about its own axis, dragged by the tumbling, and comes to rest a little curled
-    this.fl = new Float32Array(n * 2);
+    this.fl = new Float32Array(n * 4);
     this.up = new Int16Array(n).fill(-1);
-    this.jx = new Float32Array(n * 6);
+    this.jx = new Float32Array(n * 14);
     this.E = new Float32Array(n * 12);
-    const B = this.tree;
-    if (B)
-      for (let i = 0; i < n; i++) {
-        const b = B[this.map[i]];
-        if (!b) continue;
-        for (let k = b[3], g = 0; k >= 0 && g < 9; k = B[k] ? B[k][3] : -1, g++) {
-          const q = this.map.indexOf(k);
-          if (q >= 0) {
-            this.up[i] = q;
-            break;
-          }
-        }
-        const u = this.up[i];
-        if (u < 0) continue;
-        const m = u * 12,
-          M = this.M,
-          o = i * 6;
-        for (let k = 0; k < 3; k++) this.jx[o + k] = M[m + k * 4] * b[0] + M[m + k * 4 + 1] * b[1] + M[m + k * 4 + 2] * b[2] + M[m + k * 4 + 3];
-        const p = B[this.map[u]],
-          d = vnorm([M[m] * (b[0] - p[0]) + M[m + 1] * (b[1] - p[1]) + M[m + 2] * (b[2] - p[2]), M[m + 4] * (b[0] - p[0]) + M[m + 5] * (b[1] - p[1]) + M[m + 6] * (b[2] - p[2]), M[m + 8] * (b[0] - p[0]) + M[m + 9] * (b[1] - p[1]) + M[m + 10] * (b[2] - p[2])]),
-          a = vnorm(vcross(d, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]));
-        for (let k = 0; k < 3; k++) this.jx[o + 3 + k] = a[k];
-      }
+    this.T = new Float32Array(n * 12); // what carries each bone now, as `feel` last saw it
+    this.hit = new Int16Array(12).fill(-1);
+    this.at = new Float32Array(48);
+    this.na = 0;
+    this.joints();
+    this.bend();
     this.pose();
   }
-  // How it resists being turned, from where its corners lie: what is long spins easily about its length and hardly end over end. Kept the other way round (iI),
-  // as that is all that is asked for
+  // The joints in it are limp: each turns about two axes that lie across what hangs on it, held a little by what is left of its sinews
+  joints() {
+    const B = this.tree;
+    if (!B) return;
+    const n = this.map.length,
+      { p, b } = this.cloud,
+      J = this.jx,
+      w = new Float32Array(n * 4); // the weight that hangs on each, and where
+    for (let i = 0; i < n; i++) {
+      const c = B[this.map[i]];
+      if (!c) continue;
+      for (let k = c[3], g = 0; k >= 0 && g < 9; k = B[k] ? B[k][3] : -1, g++) {
+        const q = this.map.indexOf(k);
+        if (q >= 0) {
+          if (q < i) this.up[i] = q;
+          break;
+        }
+      }
+    }
+    for (let i = 0; i < b.length; i++)
+      for (let k = b[i], g = 0; k >= 0 && g < 40; k = this.up[k], g++) {
+        w[k * 4] += p[i * 3];
+        w[k * 4 + 1] += p[i * 3 + 1];
+        w[k * 4 + 2] += p[i * 3 + 2];
+        w[k * 4 + 3]++;
+      }
+    for (let i = 0; i < n; i++) {
+      const u = this.up[i],
+        m = w[i * 4 + 3],
+        o = i * 14;
+      J[o + 13] = m / b.length;
+      if (u < 0) continue;
+      const c = B[this.map[i]],
+        q = u * 12,
+        M = this.M;
+      for (let k = 0; k < 3; k++) J[o + k] = M[q + k * 4] * c[0] + M[q + k * 4 + 1] * c[1] + M[q + k * 4 + 2] * c[2] + M[q + k * 4 + 3];
+      if (!m) continue;
+      const d = [w[i * 4] / m - J[o], w[i * 4 + 1] / m - J[o + 1], w[i * 4 + 2] / m - J[o + 2]],
+        l = vlen(d);
+      if (l < 0.004) continue;
+      const a = vnorm(vcross(d, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)])),
+        e = vnorm(vcross(d, a));
+      for (let k = 0; k < 3; k++) {
+        J[o + 3 + k] = a[k];
+        J[o + 6 + k] = e[k];
+        J[o + 9 + k] = d[k];
+      }
+      J[o + 12] = l;
+    }
+  }
+  // How it resists being turned: what is long spins easily about its length and hardly end over end. Kept the other way round (iI), as that is all that is asked for
   heft() {
     const P = this.pts,
-      N = P.length / 3,
-      r2 = this.r * this.r,
+      C = this.C,
+      r2 = this.r * this.r;
+    let A;
+    if (C) A = [(C[1] + C[2]) * 0.8 + 0.02 * r2, (C[0] + C[2]) * 0.8 + 0.02 * r2, (C[0] + C[1]) * 0.8 + 0.02 * r2, -0.8 * C[3], -0.8 * C[4], -0.8 * C[5]];
+    else {
+      // from where its corners lie
       A = [0, 0, 0, 0, 0, 0];
-    for (let i = 0; i < P.length; i += 3) {
-      const x = P[i],
-        y = P[i + 1],
-        z = P[i + 2];
-      A[0] += y * y + z * z;
-      A[1] += x * x + z * z;
-      A[2] += x * x + y * y;
-      A[3] -= x * y;
-      A[4] -= x * z;
-      A[5] -= y * z;
+      for (let i = 0; i < P.length; i += 3) {
+        const x = P[i],
+          y = P[i + 1],
+          z = P[i + 2];
+        A[0] += y * y + z * z;
+        A[1] += x * x + z * z;
+        A[2] += x * x + y * y;
+        A[3] -= x * y;
+        A[4] -= x * z;
+        A[5] -= y * z;
+      }
+      for (let k = 0; k < 6; k++) A[k] = ((A[k] * 3) / P.length) * 0.42 + (k < 3 ? 0.07 * r2 : 0);
     }
-    for (let k = 0; k < 6; k++) A[k] = (A[k] / N) * 0.42 + (k < 3 ? 0.07 * r2 : 0);
-    const [a, b, c, d, e, f] = A,
-      p = b * c - f * f,
-      q = e * f - d * c,
-      s = d * f - b * e,
-      t = 1 / (a * p + d * q + e * s);
-    this.iI = [p * t, q * t, s * t, (a * c - e * e) * t, (d * e - a * f) * t, (a * b - d * d) * t];
+    const I = inv3(...A);
+    this.iI = [I[0], I[3], I[4], I[1], I[5], I[2]];
   }
   // the turn that a push T gives it as it lies now
   spin(T) {
@@ -506,38 +715,96 @@ class BodyPiece {
     for (let i = 0; i < 3; i++) out[i] = B[o + i * 4] * p[0] + B[o + i * 4 + 1] * p[1] + B[o + i * 4 + 2] * p[2] + B[o + i * 4 + 3] * t;
     return out;
   }
-  // let the joints follow the spin of the whole
+  // The joints follow the fall of the whole. What hangs on them feels nothing while it falls, its own weight once the piece lies, and a jolt when it strikes
   limp(dt) {
     const n = this.map.length,
       F = this.fl,
+      J = this.jx,
+      T = this.T,
+      v = this.v,
+      l = this.v0 || (this.v0 = v.slice()),
+      w = this.w,
+      still = this.rest > 0,
+      // on the ground they soon stop swinging
+      lies = (this.down = clamp((this.down || 0) + (this.on_ ? dt * 2 : -dt), 0, 1)),
       // some things close once more after they have fallen
       last = this.wetT > 0 ? Math.exp(-Math.pow((this.t - 1.7) / 0.35, 2)) * 0.5 + Math.exp(-Math.pow((this.t - 3.1) / 0.25, 2)) * 0.25 : 0;
+    let fx = (l[0] - v[0]) / dt,
+      fy = still ? -9.8 : -9.8 + (l[1] - v[1]) / dt,
+      fz = (l[2] - v[2]) / dt;
+    const k = min(1, 90 / (hypot(fx, fy, fz) + 1e-6));
+    fx *= k;
+    fy *= k;
+    fz *= k;
+    vcopy(l, v);
     for (let i = 0; i < n; i++) {
-      if (this.up[i] < 0) continue;
-      const o = i * 6,
-        J = this.jx,
-        a = J[o + 3] * this.w[0] + J[o + 4] * this.w[1] + J[o + 5] * this.w[2],
-        to = 0.22 + 0.2 * Math.sin(i * 2.4) + last;
-      F[i * 2 + 1] += (-(F[i * 2] - to) * 60 - 7 * F[i * 2 + 1] - a * 9) * dt;
-      F[i * 2] = clamp(F[i * 2] + F[i * 2 + 1] * dt, -0.9, 1.1);
+      const o = i * 14,
+        R2 = J[o + 12] * J[o + 12] + 0.0036;
+      if (this.up[i] < 0 || !J[o + 12]) continue;
+      const u = this.up[i] * 12,
+        t = i * 12,
+        x = J[o + 9],
+        y = J[o + 10],
+        z = J[o + 11],
+        rx = T[t] * x + T[t + 1] * y + T[t + 2] * z,
+        ry = T[t + 4] * x + T[t + 5] * y + T[t + 6] * z,
+        rz = T[t + 8] * x + T[t + 9] * y + T[t + 10] * z,
+        mx = ry * fz - rz * fy,
+        my = rz * fx - rx * fz,
+        mz = rx * fy - ry * fx,
+        K = 14 + 3 / Math.sqrt(R2),
+        c = Math.sqrt(K) * (1.4 + 3 * lies),
+        f = i * 4;
+      for (let e = 0; e < 2; e++) {
+        const a = o + 3 + e * 3,
+          ax = T[u] * J[a] + T[u + 1] * J[a + 1] + T[u + 2] * J[a + 2],
+          ay = T[u + 4] * J[a] + T[u + 5] * J[a + 1] + T[u + 6] * J[a + 2],
+          az = T[u + 8] * J[a] + T[u + 9] * J[a + 1] + T[u + 10] * J[a + 2],
+          to = e ? 0.12 * Math.sin(i * 3.7) : 0.16 + 0.14 * Math.sin(i * 2.4) + last;
+        F[f + 2 + e] += ((0.7 * (ax * mx + ay * my + az * mz)) / R2 - (F[f + e] - to) * K - c * F[f + 2 + e] - (ax * w[0] + ay * w[1] + az * w[2]) * 5) * dt;
+        F[f + e] += F[f + 2 + e] * dt;
+      }
+      this.stay(f);
     }
+  }
+  // no joint turns farther than a joint does
+  stay(f) {
+    const F = this.fl,
+      l = hypot(F[f], F[f + 1]);
+    if (l <= 1) return;
+    F[f] /= l;
+    F[f + 1] /= l;
+    F[f + 2] *= 0.5;
+    F[f + 3] *= 0.5;
   }
   bend() {
     // each bone's own extra turn, on top of what carries it
     const n = this.map.length,
       E = this.E,
-      J = this.jx;
+      J = this.jx,
+      F = this.fl;
     for (let i = 0; i < n; i++) {
       const e = i * 12,
-        u = this.up[i] < 0 || this.up[i] >= i ? -1 : this.up[i] * 12,
-        t = u < 0 ? 0 : this.fl[i * 2],
-        o = i * 6,
+        u = this.up[i] < 0 ? -1 : this.up[i] * 12,
+        p = F[i * 4],
+        r = F[i * 4 + 1],
+        t = u < 0 ? 0 : Math.sqrt(p * p + r * r);
+      if (u < 0) {
+        E.fill(0, e, e + 12);
+        E[e] = E[e + 5] = E[e + 10] = 1;
+        continue;
+      }
+      if (t < 1e-5) {
+        for (let k = 0; k < 12; k++) E[e + k] = E[u + k];
+        continue;
+      }
+      const o = i * 14,
         s = Math.sin(t),
         c = Math.cos(t),
         k = 1 - c,
-        x = J[o + 3],
-        y = J[o + 4],
-        z = J[o + 5],
+        x = (J[o + 3] * p + J[o + 6] * r) / t,
+        y = (J[o + 4] * p + J[o + 7] * r) / t,
+        z = (J[o + 5] * p + J[o + 8] * r) / t,
         px = J[o],
         py = J[o + 1],
         pz = J[o + 2],
@@ -553,11 +820,6 @@ class BodyPiece {
         tx = px - (a0 * px + a1 * py + a2 * pz),
         ty = py - (b0 * px + b1 * py + b2 * pz),
         tz = pz - (c0 * px + c1 * py + c2 * pz);
-      if (u < 0) {
-        E.fill(0, e, e + 12);
-        E[e] = E[e + 5] = E[e + 10] = 1;
-        continue;
-      }
       for (let r = 0; r < 3; r++) {
         const p0 = E[u + r * 4],
           p1 = E[u + r * 4 + 1],
@@ -569,7 +831,8 @@ class BodyPiece {
       }
     }
   }
-  pose() {
+  // each bone as it is carried now (T), relative to the middle of the piece
+  turned() {
     const q = this.q,
       x = q[0],
       y = q[1],
@@ -584,28 +847,123 @@ class BodyPiece {
       g = 2 * (x * z - w * y),
       h = 2 * (y * z + w * x),
       i = 1 - 2 * (x * x + y * y),
-      B = R.bones,
+      E = this.E,
+      T = this.T,
+      n = this.map.length * 12;
+    if (!this.tree) {
+      for (let m = 0; m < n; m += 12) {
+        T[m] = a;
+        T[m + 1] = b;
+        T[m + 2] = c;
+        T[m + 4] = d;
+        T[m + 5] = e;
+        T[m + 6] = f;
+        T[m + 8] = g;
+        T[m + 9] = h;
+        T[m + 10] = i;
+        T[m + 3] = T[m + 7] = T[m + 11] = 0;
+      }
+      return T;
+    }
+    for (let m = 0; m < n; m += 12)
+      for (let k = 0; k < 4; k++) {
+        const p = E[m + k],
+          r = E[m + 4 + k],
+          s = E[m + 8 + k];
+        T[m + k] = a * p + b * r + c * s;
+        T[m + 4 + k] = d * p + e * r + f * s;
+        T[m + 8 + k] = g * p + h * r + i * s;
+      }
+    return T;
+  }
+  pose() {
+    const B = R.bones,
       X = this.x,
       M = this.M,
-      E = this.E;
-    this.bend();
-    for (let j = 0; j < this.map.length; j++) {
+      T = this.turned(),
+      n = this.map.length;
+    for (let j = 0; j < n; j++) {
       const o = (this.bones.row * MAXB + this.bones.from + j) * 12,
         m = j * 12;
       for (let k = 0; k < 4; k++) {
-        const t = k === 3 ? 1 : 0,
-          p0 = M[m + k],
-          r0 = M[m + 4 + k],
-          s0 = M[m + 8 + k],
-          p = E[m] * p0 + E[m + 1] * r0 + E[m + 2] * s0 + E[m + 3] * t,
-          r = E[m + 4] * p0 + E[m + 5] * r0 + E[m + 6] * s0 + E[m + 7] * t,
-          s = E[m + 8] * p0 + E[m + 9] * r0 + E[m + 10] * s0 + E[m + 11] * t;
-        B[o + k] = a * p + b * r + c * s + t * X[0];
-        B[o + 4 + k] = d * p + e * r + f * s + t * X[1];
-        B[o + 8 + k] = g * p + h * r + i * s + t * X[2];
+        const p = M[m + k],
+          r = M[m + 4 + k],
+          s = M[m + 8 + k];
+        for (let e = 0; e < 12; e += 4) B[o + e + k] = T[m + e] * p + T[m + e + 1] * r + T[m + e + 2] * s + (k === 3 ? T[m + e + 3] + X[e >> 2] : 0);
       }
     }
-    R.rowNew[this.bones.row] = max(R.rowNew[this.bones.row], this.bones.from + this.map.length);
+    R.rowNew[this.bones.row] = max(R.rowNew[this.bones.row], this.bones.from + n);
+  }
+  // What it touches the ground with. Once a frame all its points are asked, and in each quarter of it the one that lies deepest is taken, with those that were it lately:
+  // with a few corners chosen beforehand a limb lay a hand's breadth in the floor
+  feel() {
+    const X = this.x,
+      g = World.height(X[0], X[2]);
+    this.na = 0;
+    if (X[1] - g > this.big * 1.15 + 0.06) return;
+    const T = this.turned(),
+      { p, b } = this.cloud,
+      H = this.hit,
+      e = clamp(this.r * 0.7, 0.1, 0.5),
+      L = CLOUD_L;
+    cloudLow(p, b, T, (World.height(X[0] + e, X[2]) - World.height(X[0] - e, X[2])) / (2 * e), (World.height(X[0], X[2] + e) - World.height(X[0], X[2] - e)) / (2 * e), L);
+    for (let k = 0; k < 4; k++) {
+      const i = L[k + 4];
+      if (i < 0 || i === H[k]) continue;
+      if (H[4 + k] !== i) H[8 + k] = H[4 + k];
+      H[4 + k] = H[k];
+      H[k] = i;
+    }
+    const E = this.E,
+      A = this.at;
+    for (let k = 0; k < 12; k++) {
+      const i = H[k];
+      if (i < 0 || H.indexOf(i) < k) continue;
+      const x = p[i * 3],
+        y = p[i * 3 + 1],
+        z = p[i * 3 + 2],
+        o = b[i] * 12,
+        a = this.na * 4;
+      if (this.tree) {
+        A[a] = E[o] * x + E[o + 1] * y + E[o + 2] * z + E[o + 3];
+        A[a + 1] = E[o + 4] * x + E[o + 5] * y + E[o + 6] * z + E[o + 7];
+        A[a + 2] = E[o + 8] * x + E[o + 9] * y + E[o + 10] * z + E[o + 11];
+        this.lever(this.na, b[i], T[o] * x + T[o + 1] * y + T[o + 2] * z + T[o + 3], T[o + 8] * x + T[o + 9] * y + T[o + 10] * z + T[o + 11]);
+      } else {
+        A[a] = x;
+        A[a + 1] = y;
+        A[a + 2] = z;
+      }
+      this.na++;
+    }
+  }
+  // Contact i lies on bone j, at x, z from the middle. How much it rises with each turn of the joints between it and the body, and how lightly each of them turns:
+  // what lies on a finger bends the finger, and does not stand on it
+  lever(i, j, x, z) {
+    const J = this.jx,
+      T = this.T,
+      F = this.fl,
+      L = this.lv || (this.lv = new Float32Array(12 * LEVERS * 3)),
+      o0 = i * LEVERS * 3;
+    let n = 0;
+    for (let g = 0; j >= 0 && this.up[j] >= 0 && n < LEVERS && g < 9; j = this.up[j], g++) {
+      const o = j * 14,
+        u = this.up[j] * 12;
+      if (!J[o + 12]) continue;
+      const jx = x - (T[u] * J[o] + T[u + 1] * J[o + 1] + T[u + 2] * J[o + 2] + T[u + 3]),
+        jz = z - (T[u + 8] * J[o] + T[u + 9] * J[o + 1] + T[u + 10] * J[o + 2] + T[u + 11]),
+        k = 1 / ((J[o + 12] * J[o + 12] + 0.0009) * J[o + 13] + 0.00002),
+        full = hypot(F[j * 4], F[j * 4 + 1]) > 0.97;
+      for (let e = 0; e < 2; e++) {
+        const a = o + 3 + e * 3,
+          l = (T[u + 8] * J[a] + T[u + 9] * J[a + 1] + T[u + 10] * J[a + 2]) * jx - (T[u] * J[a] + T[u + 1] * J[a + 1] + T[u + 2] * J[a + 2]) * jz,
+          q = o0 + n++ * 3;
+        L[q] = j * 4 + e;
+        L[q + 1] = l;
+        L[q + 2] = full && l * F[j * 4 + e] > 0 ? 0 : k;
+      }
+    }
+    for (; n < LEVERS; n++) L[o0 + n * 3 + 1] = L[o0 + n * 3 + 2] = 0;
   }
   step(dt) {
     this.t += dt;
@@ -628,16 +986,14 @@ class BodyPiece {
       this.w[2] += rnd(-2, 2) * k;
       this.rest = this.still_ = 0;
     }
-    if (this.rest > 0.4) {
-      if (this.tree && this.t < 4) {
-        this.limp(dt);
-        this.pose();
-      }
-      return true;
-    }
-    if (this.tree) this.limp(min(dt, 0.033));
+    if (this.rest > 0.4 && !(this.tree && this.t < 4)) return true;
     const N = 2,
       h = min(dt, 0.033) / N;
+    if (this.tree) {
+      this.limp(h * N);
+      this.bend();
+    }
+    this.feel();
     for (let s = 0; s < N; s++) this.sub(h);
     this.pose();
     this.smear();
@@ -666,8 +1022,7 @@ class BodyPiece {
     const X = this.x,
       v = this.v,
       w = this.w,
-      P = this.pts,
-      r = [0, 0, 0],
+      A = this.at,
       wet0 = X[1] < 0.02 && World.height(X[0], X[2]) < 0;
     v[1] -= 9.8 * h;
     if (wet0) {
@@ -699,11 +1054,12 @@ class BodyPiece {
     q[3] -= a * (w[0] * qx + w[1] * qy + w[2] * qz);
     const l = 1 / hypot(q[0], q[1], q[2], q[3]);
     for (let c = 0; c < 4; c++) q[c] *= l;
-    // each of its corners against the ground
+    // each place it touches with against the ground
     let on = 0;
-    const im = 1;
-    for (let i = 0; i < P.length; i += 3) {
-      const p = qrot(q, [P[i], P[i + 1], P[i + 2]]),
+    const F = this.fl,
+      L = this.tree ? this.lv : null;
+    for (let i = 0; i < this.na; i++) {
+      const p = qrot(q, [A[i * 4], A[i * 4 + 1], A[i * 4 + 2]]),
         x = X[0] + p[0],
         y = X[1] + p[1],
         z = X[2] + p[2],
@@ -715,20 +1071,36 @@ class BodyPiece {
         nl = 1 / hypot(nx, 1, nz);
       const n = [nx * nl, nl, nz * nl],
         u = vadd(v, vcross(w, p)),
-        vn = vdot(u, n);
+        vn = vdot(u, n),
+        l0 = i * LEVERS * 3;
       on++;
-      if (g - y > 0.006) X[1] += (g - y - 0.006) * 0.35; // lifted right out, it would fall again, and rattle where it lies for as long as it is there
-      if (vn > 0) continue;
+      // how lightly the joints give way here, and how fast they bring it down
+      let ease = 0,
+        by = 0;
+      if (L)
+        for (let c = l0; c < l0 + LEVERS * 3; c += 3)
+          if (L[c + 2]) {
+            ease += L[c + 1] * L[c + 1] * L[c + 2];
+            by += L[c + 1] * F[L[c] + 2];
+          }
+      if (g - y > 0.004) {
+        // lifted right out, it would fall again, and rattle where it lies for as long as it is there
+        const d = ((g - y - 0.004) * 0.35) / (1 + ease);
+        X[1] += d;
+        if (ease) for (let c = l0; c < l0 + LEVERS * 3; c += 3) if (L[c + 2]) F[L[c]] += clamp(L[c + 1] * L[c + 2] * d, -0.06, 0.06);
+      }
+      if (vn + by > 0) continue;
       const rn = vcross(p, n),
-        k = 1 / (im + vdot(rn, this.spin(rn))),
-        j = -(1 + (vn < -1.2 ? (this.matter === 'flesh' ? 0.12 : 0.32) : 0)) * vn * k;
+        k = 1 / (1 + ease + vdot(rn, this.spin(rn))),
+        j = -(1 + (vn < -1.2 ? (this.matter === 'flesh' ? 0.12 : 0.32) : 0)) * (vn + by) * k;
+      if (ease) for (let c = l0; c < l0 + LEVERS * 3; c += 3) if (L[c + 2]) F[L[c] + 2] += L[c + 1] * L[c + 2] * j;
       if (vn < -1.1) this.knock(-vn, [x, g, z]);
       const ut = vmad(u, n, -vn),
         ul = vlen(ut),
         rt = vcross(p, vmul(ut, 1 / max(ul, 1e-4))),
-        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (im + vdot(rt, this.spin(rt)))) / ul : 0;
+        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (1 + vdot(rt, this.spin(rt)))) / ul : 0;
       const J = [n[0] * j - ut[0] * f, n[1] * j - ut[1] * f, n[2] * j - ut[2] * f];
-      for (let c = 0; c < 3; c++) v[c] += J[c] * im;
+      for (let c = 0; c < 3; c++) v[c] += J[c];
       const T = this.spin(vcross(p, J));
       for (let c = 0; c < 3; c++) w[c] += T[c];
       const wl = vlen(w);
@@ -754,7 +1126,7 @@ class BodyPiece {
       }
     }
     if (on) {
-      const e = exp(-(2.2 + 2 * on) * h);
+      const e = exp(-(2.2 + 2 * min(on, 5)) * h);
       for (let c = 0; c < 3; c++) w[c] *= e;
       v[0] *= exp(-1.2 * h);
       v[2] *= exp(-1.2 * h);

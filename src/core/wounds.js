@@ -2464,11 +2464,8 @@ const BodyParts = {
       set = new Uint8Array(an.nb),
       side = new Float32Array(n),
       inside = typeof h.def.inside === 'string' ? { is: h.def.inside } : h.def.inside,
-      W = new Float32Array((CARVE_MAX / 3 + 2) * 3),
       late = B => {
-        if (h.line < 0) return;
-        const m = posedPoints(B.b, B.u16, B.n, an.d.lo, an.d.ext / 65535, R.bones, h.act.row * MAXB * 12, W, [0, 0, 0]);
-        for (const d of PIECE_CORNERS) farthest(W, m, c, d[0], d[1], d[2]);
+        if (h.line >= 0) new Cloud().add(B, an.d.ext / 65535, h.act.row * MAXB * 12, new Uint8Array(256), this.limp(B, h, h), 700).done();
       };
     for (let b = 0; b < an.nb; b++) set[b] = this.under(B, j, b) ? 1 : 0;
     const kin = this.kin(B, j, an.nb);
@@ -2692,21 +2689,12 @@ const BodyParts = {
         inside,
         takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
       },
-      // its middle and its corners as it is posed now, then its bones by their new numbers and its own copy of the damage that was on it
-      X = [0, 0, 0],
-      W = (this.W = this.W || new Float32Array((CARVE_MAX / 3 + 2) * 3)),
-      far = PIECE_CORNERS.map(() => [-1e9, 0, 0, 0]),
+      // its shape as it is posed now, for the fall; then its bones by their new numbers, and its own copy of the damage that was on it
+      heft = new Cloud(),
       dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8)),
       made = (g, s, q) => {
-        const B = Carve.split(g, s, q),
-          Y = [0, 0, 0],
-          m = posedPoints(B.b, B.u16, B.n, g.an.d.lo, g.an.d.ext / 65535, R.bones, row, W, Y);
-        if (g === h) vcopy(X, Y);
-        PIECE_CORNERS.forEach((d, k) => {
-          const i = farthest(W, m, X, d[0], d[1], d[2]) * 3,
-            e = (W[i] - X[0]) * d[0] + (W[i + 1] - X[1]) * d[1] + (W[i + 2] - X[2]) * d[2];
-          if (e > far[k][0]) far[k] = [e, W[i] - X[0], W[i + 1] - X[1], W[i + 2] - X[2]];
-        });
+        const B = Carve.split(g, s, q);
+        heft.add(B, g.an.d.ext / 65535, row, loc, o.dry ? null : this.limp(B, g, h), g === h ? 700 : 200);
         B.damage(dm, o.n && !o.dry && g === h ? 60 : 0);
         for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
         const M = B.mesh(g.an.d.ext, dm);
@@ -2720,13 +2708,8 @@ const BodyParts = {
       mesh.more.push(made(g.x, g.s, { ...how, plan: null, takes: null, gear: 1 }));
       g.x.on = true;
     }
-    const pts = [];
-    let r = 0;
-    for (const q of far) {
-      pts.push(q[1], q[2], q[3]);
-      r += q[0] / PIECE_CORNERS.length;
-    }
-    r = max(0.03, r);
+    const body = heft.done(),
+      r = (body.r = max(0.03, body.r));
     // the wounds that were on it go with it
     const line = GoreTable.take(),
       hide = Object.create(PieceHide);
@@ -2753,9 +2736,7 @@ const BodyParts = {
       map,
       tree: B0.length && !o.dry ? B0 : null, // (no joint of a helmet goes limp)
       src: a.row,
-      x: X,
-      pts,
-      r,
+      ...body,
       ...this.launch(h, o, r),
       matter: o.matter,
       sound: { iron: 'thudIron', bronze: 'thudIron', wood: 'thudWood', shell: 'thudShell', bone: 'thudShell', stone: 'thudStone', glass: 'thudShell' }[o.matter] || 'thudFlesh',
@@ -2768,6 +2749,21 @@ const BodyParts = {
     if (o.dry) this.shed(pc);
     else if (o.n) this.bleed(f, h, o, pc, plan);
     return pc;
+  },
+  // which vertices of a piece only hang on it: rags, nets, the threads of a torn hem
+  limp(B, g, h) {
+    const I = g.an.islands(),
+      rag = Section.hangs(g, h),
+      S = this.soft || (this.soft = new Uint8Array(CARVE_MAX));
+    let k = 0,
+      m = 0;
+    for (let v = 0; v < B.n; v++) {
+      const f = B.from[v],
+        i = f >= 0 ? f : f < -1 ? B.mi[(-2 - f) * 2] : -1;
+      S[v] = i < 0 ? (B.sc[v * 4 + 2] === 8192 ? 1 : 0) : rag[I[i]];
+      if (i >= 0) m++, (k += S[v]);
+    }
+    return k > m * 0.8 ? null : S; // (if it is nothing else, then it is that which falls)
   },
   // something worn has been knocked off: the sound of its stuff, and a few chips of it if it is brittle
   shed(pc) {
@@ -3225,18 +3221,9 @@ const Fire = {
     }
   },
 };
-const PIECE_CORNERS = [
-    [1, 0, 0],
-    [-1, 0, 0],
-    [0, 1, 0],
-    [0, -1, 0],
-    [0, 0, 1],
-    [0, 0, -1],
-    [0.58, 0.58, 0.58],
-    [-0.58, 0.58, -0.58],
-    [0.58, -0.58, -0.58],
-    [-0.58, -0.58, 0.58],
-  ];
+// all round, one every 45 degrees or closer
+const PIECE_CORNERS = [];
+for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) PIECE_CORNERS.push(vnorm([x, y, z]));
 const PieceHide = {
   bind: Hide.prototype.bind,
   flush() {},
