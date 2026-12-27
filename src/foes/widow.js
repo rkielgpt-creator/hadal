@@ -182,6 +182,7 @@ class Widow extends Beast {
       feet: { homes: WID_HOMES, phase: [0, 0.5, 0.5, 0], stride: s => 0.6 + 0.26 * s, lift: [0.1, 0.2], reach: 0.2, twist: 0.45, quick: 0.24, max: 0.6, free: 2, toe: 0, run: [9, 10] },
     });
     this.act.two = true;
+    this.lies = 2.7; // she kneels, and the lamp goes out in her hands first
     this.act.rim = 0.34;
     const w = 0.88 + 0.24 * abs(n1(this.seed + 2));
     this.act.tint = [w, w, w * (1 + 0.05 * n1(this.seed + 7))];
