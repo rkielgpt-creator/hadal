@@ -44,7 +44,7 @@ class SaintEbb extends Foe {
     this.say('ebbWake');
     G.bossBegin(this);
     Bus.emit('ebb', { foe: this, at: 'down' });
-    UI.note({ title: 'Break his chains', text: 'Cast your anchor at Saint Ebb. Each cast staggers him, and the third brings him down.', secs: 6,
+    UI.note({ title: 'Break his chains', text: 'Cast your anchor at Saint Ebb. Each cast breaks a chain and leaves him open for a moment.', secs: 6,
       valid: () => G.bossF === this && !this.phase2 && !this.dead && !G.player.dead });
   }
   onHook() {
@@ -134,7 +134,8 @@ class SaintEbb extends Foe {
     this.mark = (wave ? this.pos : G.player.pos).slice();
     this.mark[1] = World.height(this.mark[0], this.mark[2]);
     this.radius = wave ? 3.3 : 2.15;
-    Story.bark('ebb', this.move, { foe: this });
+    // while the chains move his hands he calls out which one is coming. Once they are his own he says what he wants of you
+    Story.bark('ebb', this.phase2 && !wave ? 'free' : this.move, { foe: this });
     FX.column(this.mark, 0.23, 8, [0.68, 0.3, 0.08], this.dur);
     Snd.play('bell', { p: this.mark, r: wave ? 0.65 : 1.3, v: 0.55 });
     this.say(wave ? 'ebbHeave' : 'ebbReach');
