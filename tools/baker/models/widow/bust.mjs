@@ -46,7 +46,7 @@ export default () => {
   // a watch chain. It was his
   const W = Array.from({ length: 9 }, (_, i) => { const u = i / 8, x = lerp(0.004, -0.085, u), y = 1.075 - 0.05 * sin(u * Math.PI) - 0.055 * u; return [x, y, front(max(y, 0.96)) + 0.004 - abs(x) * 0.42]; });
   L.push(rope(W, 0.0028, { n: 40, paint: G, bone: [[N.chest, 0.2], [N.waist, 0.7]], k: 0.0008, bump: (x, y) => 0.0008 * sin((x - y) * 900), amp: 0.001 }));
-  return make(new Group(L, { k: 0.004 }), { h: 0.0052, tris: 3600, tris2: 620, name: 'widow, bust', edge: 0.035, hue: 0 });
+  return make(new Group(L, { k: 0.004 }), { h: 0.0052, tris: 1900, tris2: 300, name: 'widow, bust', edge: 0.035, hue: 0 });
 };
 export const fine = 1.15;
 void bar; void box; void clamp; void field; void hash; void ring; void glass;

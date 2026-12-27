@@ -20,7 +20,7 @@ const mitt = (t, W, d) => {
   const u = a * 3.4, v = h * 44, i = Math.floor(v), f = ((u + (i % 2) * 0.5) % 1 + 1) % 1 - 0.5, g = v - i - 0.5, m = max(smooth(0.33, 0.25, abs(hypot(f * 1.1, g) - 0.3)), 0.75 * smooth(0.36, 0.3, hypot(f * 2, g * 2)), smooth(0.4, 0.46, abs(g)) * 0.6), hem = max(smooth(0.006, 0.002, abs(h + 0.204)), smooth(0.006, 0.002, abs(h - 0.086)));
   mixIn(t, [0.028, 0.026, 0.032], clamp(max(m, hem) + 0.22) * on * 0.93, 0.7);
 };
-const PALE = skin({ tone: [0.56, 0.5, 0.46], dead: 0.55, wet: 0.6, blue: 0.35, red: 0.4, veins: 1, wrinkles: 1.1, pruned: 1, seed: 6 }), NAILS = nail({ c: [0.3, 0.24, 0.22], dirt: 0.7 });
+const PALE = skin({ tone: [0.45, 0.4, 0.37], dead: 0.5, wet: 0.7, blue: 0.35, red: 0.4, veins: 1, wrinkles: 1.1, pruned: 1, seed: 6 }), NAILS = nail({ c: [0.3, 0.24, 0.22], dirt: 0.7 });
 export const one = s => {
   const S = SHOULDER(s), E = ELBOW(s), W = WRIST(s), t = t_(s), d = V.norm(V.sub(W, E)), up = V.norm(V.sub(E, S)), L = [], stand = STAND(s), fb = i => ['f' + i + 'a' + t, 'f' + i + 'b' + t].map(n => N[n]);
   // the blood of those who walk on their hands goes down into them, and stays there
@@ -36,19 +36,22 @@ export const one = s => {
     mixIn(q, [0.25, 0.155, 0.2], low * (0.72 + 0.25 * m), 0.34);
     mixIn(q, [0.13, 0.07, 0.1], smooth(0.13, 0.03, h + 0.05 * m) * 0.75, 0.34);
     mixIn(q, [0.3, 0.32, 0.29], 0.4 * hol + 0.3 * smooth(0.0, 0.5, n));
+    // marbled: where the blood stood still in the veins it has dyed the skin along them
+    const mv = abs(noise(x * 15, y * 9, z * 15, 21) + 0.35 * noise(x * 41, y * 26, z * 41, 22));
+    mixIn(q, [0.17, 0.15, 0.2], 0.6 * smooth(0.075, 0.0, mv) * smooth(-0.35, 0.2, noise(x * 6, y * 5, z * 6, 23)), 0.36);
     const c = cords(x, y, z);
     mixIn(q, [0.3, 0.31, 0.36], 0.55 * smooth(0.0012, 0.0024, c) * smooth(0.0032, 0.0026, c));
     mixIn(q, [0.42, 0.36, 0.34], 0.5 * smooth(0.1, -0.4, noise(x * 30, y * 11, z * 30, 12)));
     mitt(q, W, d);
   } };
-  const A = arm({ shoulder: S, elbow: E, wrist: W, side: s, fold: V.norm(V.sub(V.lerp(S, W, 0.5), E)), palm: stand.palm, thick: 1.12, gaunt: 0.7, muscle: 0.35, deltoid: false, skin: SK, nails: NAILS, seed: 6 + s, bones: { trunk: N['arm' + t], upper: N['arm' + t], fore: N['fore' + t], hand: N['hand' + t] },
+  const A = arm({ shoulder: S, elbow: E, wrist: W, side: s, fold: V.norm(V.sub(V.lerp(S, W, 0.5), E)), palm: stand.palm, thick: 1.0, gaunt: 0.85, muscle: 0.3, deltoid: false, skin: SK, nails: NAILS, seed: 6 + s, bones: { trunk: N['arm' + t], upper: N['arm' + t], fore: N['fore' + t], hand: N['hand' + t] },
     hand: { ...stand, long: 1.12, claws: 0.42, bones: { hand: N['hand' + t], fingers: [0, 1, 2, 3].map(i => { const [a, b] = fb(i); return [a, b, b]; }), thumb: [N['hand' + t], ...fb(4)] } } });
   // the upper arm goes into its sleeve, and only its elbow comes out
   const [inside, ...rest] = A;
   L.push(new Group([...inside.list, only(field([...E, 0.2], (x, y, z) => -0.1 - V.dot(V.sub([x, y, z], E), up)))], { k: inside.k }), ...rest, puff(s));
   const F = frame(up, [0, 0, 1]), wr = (x, y, z) => {
     const q = V.sub([x, y, z], S), h = V.dot(q, up), a = Math.atan2(V.dot(q, F[2]), V.dot(q, F[0])), n = noise(h * 7, cos(a) * 1.3, sin(a) * 1.3 + s * 5, 5), one = (u, w) => (1 - abs(sin(u))) ** 2 * smooth(-0.15, 0.4, w);
-    return 0.0062 * one(h * 46 + 0.8 * sin(a + s) + 2.6 * n, noise(h * 9, cos(a), sin(a) + 3, 6)) + 0.0045 * one(h * 62 - 1.2 * sin(a - 1) + 3 * n, noise(h * 12, cos(a), sin(a) + 9, 7)) + 0.0022 * noise(x * 40, y * 40, z * 40, 5) - 0.001;
+    return 0.0085 * one(h * 21 + 1.1 * sin(a + s) + 2.2 * n, noise(h * 7, cos(a), sin(a) + 3, 6) + 0.1) + 0.0042 * one(h * 37 - 1.7 * sin(a - 1) + 3 * n, noise(h * 9, cos(a), sin(a) + 9, 7) - 0.12) + 0.0016 * noise(x * 40, y * 40, z * 40, 5) - 0.0015;
   };
   L.push(limb(V.mad(S, up, 0.24), V.mad(E, up, -0.05), [[0, 0.047, 0.048], [0.5, 0.0445, 0.0455], [1, 0.047, 0.0475]], { paint: SLEEVE, bone: N['arm' + t], k: 0.012, bump: wr, amp: 0.008 }));
   // where it gave way: a cuff of rags at the elbow
@@ -68,6 +71,6 @@ export const one = s => {
 };
 import { bones as B } from './_rig.mjs';
 const AXES_AT = b => B[b].slice(0, 3);
-export default () => make(new Group([one(1), one(-1)].flat(9), { k: 0.003 }), { h: 0.0044, tris: 7200, tris2: 1300, name: 'widow, arms', edge: 0.045, hue: 0, melt: 0.03 });
+export default () => make(new Group([one(1), one(-1)].flat(9), { k: 0.003 }), { h: 0.0044, tris: 5600, tris2: 1000, name: 'widow, arms', edge: 0.045, hue: 0, melt: 0.03 });
 export const fine = p => (p[1] < 0.4 ? 1.2 : 0.95);
 void AXES; void HANDS; void hash; void lerp; void min; void rope;

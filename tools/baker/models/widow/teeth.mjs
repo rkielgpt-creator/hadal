@@ -44,7 +44,7 @@ export default () => {
       no += len === 1 && l > 0.085;
     }
   }
-  return make(new Group(L, { k: 0.002 }), { h: 0.0032, tris: 5200, tris2: 1100, name: 'widow, teeth', hue: 0, melt: 0, edge: 0.08 });
+  return make(new Group(L, { k: 0.002 }), { h: 0.0032, tris: 3700, tris2: 640, name: 'widow, teeth', hue: 0, melt: 0, edge: 0.08 });
 };
 export const fine = 1.2;
 void PI; void lerp;

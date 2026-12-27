@@ -6,7 +6,7 @@ import { make } from '../../mesh.mjs';
 import { brass } from '../../matter.mjs';
 import { GUM } from './_maw.mjs';
 
-const IRON = iron({ rust: 0.75, wear: 0.4, seed: 6 }), BRASS = brass({ polish: 0.45, brown: 0.6, green: 0.55, wear: 0.6, grime: 0.7, seed: 12 }), RED = GUM({ c: [0.34, 0.075, 0.08] });
+const IRON = iron({ rust: 0.75, wear: 0.4, seed: 6 }), BRASS = brass({ polish: 0.25, brown: 0.85, green: 0.75, wear: 0.6, grime: 0.9, seed: 12 }), RED = GUM({ c: [0.24, 0.058, 0.064] });
 const R = i => N['rod' + (i + 1)], P = ROD;
 // a bar between two breaks. t: twisted, as a smith does it to a plain length to show that he can
 const bars = () => {
@@ -51,12 +51,14 @@ const knots = () => {
 // ───── the light itself
 const [X, Y, Z] = LAMP, up = y => [X, Y + y, Z], B = N.lamp, S6 = Array.from({ length: 6 }, (_, i) => [sin((i / 6) * TAU + PI / 6), cos((i / 6) * TAU + PI / 6)]);
 const LIVE = {
-  c: [0.98, 0.72, 0.42], rough: 0.25, soft: 1, lay: LAY.flesh, scl: 7, glow: 1,
+  c: [0.82, 0.44, 0.17], rough: 0.25, soft: 1, lay: LAY.flesh, scl: 7, glow: 1,
   look(t, x, y, z) {
     const n = noise(x * 60, y * 60, z * 60, 3), v = smooth(0.12, 0, abs(noise(x * 46, y * 38, z * 46, 5) + 0.3 * noise(x * 120, y * 120, z * 120, 6))), h = (y - Y) / 0.07;
-    mixIn(t, [1.0, 0.86, 0.6], smooth(-0.3, 0.5, n) * 0.7);
-    mixIn(t, [0.8, 0.27, 0.13], v * 0.75);
-    t.glow = clamp(1 - 0.55 * v - 0.5 * smooth(-0.5, -1.2, h));
+    mixIn(t, [0.95, 0.68, 0.32], smooth(-0.2, 0.5, n) * 0.7);
+    mixIn(t, [0.5, 0.1, 0.05], v * 0.9);
+    // it is brightest in its middle, and the skin of it is not
+    const rim = smooth(0.9, 0.2, abs(h)) * smooth(-0.4, 0.4, n + 0.35);
+    t.glow = clamp((0.22 + 0.42 * rim) * (1 - 0.8 * v));
   },
 };
 const lantern = () => {
@@ -97,6 +99,6 @@ const roots = () => [0, 1, 2].flatMap(i => {
   const T = { ...RED, look(t, x, y, z) { RED.look(t, x, y, z); const h = clamp((a[1] - y) / (a[1] - tip[1])); mixIn(t, [0.62, 0.34, 0.22], smooth(0.3, 1, h) * 0.8); t.glow = 0.75 * smooth(0.82, 0.98, h); } };
   return [rope([V.add(a, [0, 0.03, 0]), a, V.mad(V.lerp(a, b, 0.5), o, w), b, V.mad(V.lerp(b, tip, 0.55), o, -w * 0.7), tip], [0.0125, 0.0105, 0.0075, 0.0058, 0.004, 0.0052], { n: 26, paint: T, bone, k: 0.008, bump: (x, y, z) => 0.0011 * sin(y * 260 + i) + 0.0012 * noise(x * 70, y * 70, z * 70, i), amp: 0.003 }), ball(tip, 0.0082, { paint: T, bone: N['root' + i + 'b'], k: 0.004 })];
 });
-export default () => make(new Group([bars(), scrolls(), knots(), lantern(), roots()].flat(9), { k: 0.003 }), { h: 0.0034, tris: 6200, tris2: 1000, name: 'widow, lamp', edge: 0.05, hue: 0, melt: 0 });
+export default () => make(new Group([bars(), scrolls(), knots(), lantern(), roots()].flat(9), { k: 0.003 }), { h: 0.0034, tris: 4000, tris2: 700, name: 'widow, lamp', edge: 0.05, hue: 0, melt: 0 });
 export const fine = p => (p[2] > 0.55 ? 1.25 : 0.9);
 void D; void bar; void box; void drum; void hypot; void min;

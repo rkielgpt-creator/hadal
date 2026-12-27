@@ -4,7 +4,7 @@ import { join } from '../../mesh.mjs';
 import { hang, strands } from '../../drape.mjs';
 import { HIDE, crape, lower, upper } from './_maw.mjs';
 import { hull } from './trunk.mjs';
-import { laceBand } from './apron.mjs';
+import { blackLace } from './apron.mjs';
 
 const G = +process.env.FAST ? 0.022 : 0.0145, LONG = 1.06, TOP = 0.36, HEM = 1.5;
 const line = v => lerp(0.968, 0.045, v), from = v => lerp(20, 38, smooth(0, 0.4, v)) * D, to = v => lerp(158, 121, smooth(0.08, 0.62, v)) * D;
@@ -30,5 +30,5 @@ export const breadth = s => hang({
 const chains = SKIRTS.map((_, k) => [0, 1, 2].map(i => [N['skirt' + k + i], at('skirt' + k + i)]));
 const swing = strands(chains, { root: N.body, hold: 0.1 });
 export const bones = p => { const w = smooth(0.93, 0.99, p[1]); if (w <= 0) return swing(p); const W = new Map(swing(p).map(([b, x]) => [b, x * (1 - w)])); W.set(N.waist, w); return [...W].sort((a, b) => b[1] - a[1]); };
-export default () => join(...[1, -1].map(s => breadth(s).mesh({ tris: 1700, tris2: 300, edge: 0.1, bones, ...crape, wear: 0.7, hem: 0.007, stitch: false, art: [laceBand(0.05)], lining: { c: [0.036, 0.031, 0.04], rough: 0.6, sky: 0.3 }, fray: false })));
+export default () => join(...[1, -1].map(s => breadth(s).mesh({ tris: 1500, tris2: 260, edge: 0.12, bones, ...crape, wear: 0.7, hem: 0.007, stitch: false, art: [blackLace(0.055)], lining: { c: [0.036, 0.031, 0.04], rough: 0.6, sky: 0.3 }, fray: false })));
 void V; void abs; void chainOf; void clamp;

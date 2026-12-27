@@ -4,6 +4,7 @@ import { join, make } from '../../mesh.mjs';
 import { hang } from '../../drape.mjs';
 import { CRAPE, GUM, HIDE, apronTop, crape, polar, upper } from './_maw.mjs';
 import { lips } from './_lips.mjs';
+import { hull } from './trunk.mjs';
 
 const B = [[N.body, 0], [N.body, 0.1], [N.up, 0.34]], LONG = 0.8, dip = a => -0.33 * (1 - cos(a));
 const jaw = (sink = 0) => new Group([upper(HIDE(), 1, { bone: B }, sink), upper(GUM(), -1, { bone: N.up, k: 0.0012 }, sink), ...lips(LIP, N.up, 0.019, 1, 3)], { k: 0.004 });
@@ -47,7 +48,7 @@ const rents = (s, up, long) => {
 const cloth = () => {
   const long = u => LONG * (1 + dip(on(u))), H = 0.0115 * 4;
   return hang({
-    name: 'apron', body: jaw(), cloth: 'silk', stuff: { bend: 0.0165, cling: 2.5, rub: 0.6, set: 0.25 }, fine: 0.0115, seed: 5, log: false, grow: 0.004, steps: [400, 700, 2600],
+    name: 'apron', body: new Group([...jaw().list, ...hull()], { k: 0.01 }), cloth: 'silk', stuff: { bend: 0.0165, cling: 2.5, rub: 0.6, set: 0.25 }, fine: 0.0115, seed: 5, log: false, grow: 0.004, steps: [400, 700, 2600],
     pieces: [{
       name: 'apron', nu: Math.round((2 * HALF * 0.6 * 1.16) / H), nv: Math.round(LONG / H), hem: 1,
       flat: (u, v) => [(u - 0.5) * 2 * HALF * lerp(0.21, 0.6, v ** 0.8) * 1.16, v * long(u)],
@@ -66,7 +67,7 @@ const cloth = () => {
 };
 export const bones = p => { const k = smooth(0.24, 0.5, polar(LIP, p[0], p[2])[1]); return [[N.body, 1 - k], [N.up, k]]; };
 export default () => join(
-  make(jaw(0.011), { h: 0.0072, tris: 3300, tris2: 700, name: 'widow, upper jaw', edge: 0.055, hue: 0 }),
-  cloth().mesh({ tris: 3000, tris2: 460, edge: 0.09, bones, ...crape, hem: 0.006, stitch: false, art: [laceBand()], lining: { c: [0.03, 0.028, 0.034], rough: 0.6, sky: 0.35 } }),
+  make(jaw(0.024), { h: 0.0072, tris: 2100, tris2: 440, name: 'widow, upper jaw', edge: 0.055, hue: 0 }),
+  cloth().mesh({ tris: 2900, tris2: 460, edge: 0.09, bones, ...crape, hem: 0.006, stitch: false, art: [laceBand()], lining: { c: [0.03, 0.028, 0.034], rough: 0.6, sky: 0.35 } }),
 );
 void CRAPE; void V; void mixIn;

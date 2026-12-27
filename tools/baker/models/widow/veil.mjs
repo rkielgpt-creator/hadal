@@ -3,7 +3,7 @@
 import { Group, N, V, VEIL, abs, cos, lerp, max, min, noise, sin, smooth } from './_rig.mjs';
 import { make, join } from '../../mesh.mjs';
 import { hang, strands } from '../../drape.mjs';
-import { C, SIZE, comb, face, hair, local, world } from './_face.mjs';
+import { C, SIZE, comb, combHull, face, hair, local, world } from './_face.mjs';
 import { trunk } from './bust.mjs';
 import { puffs } from './arms.mjs';
 import { crape } from './_maw.mjs';
@@ -32,13 +32,13 @@ export const thin = () => hang({
 // ───── and the heavy one
 const W = 1.62, L = 1.02, G2 = fast ? 0.017 : 0.0118;
 export const heavy = under => hang({
-  name: 'veil', body: new Group([...HEADS(), ...comb(), ...BODY()], { k: 0.006 }), over: [under], cloth: 'silk', stuff: { bend: 0.0145, thick: 0.0019, skew: 14, rub: 0.75, cling: 2, set: 0.2 }, cell: 0.007, fine: G2, seed: 7, log: false, grow: 0, steps: [0, 0, 3400], current: [0, 0, -0.22],
+  name: 'veil', body: new Group([...HEADS(), combHull(), ...BODY()], { k: 0.006 }), over: [under], cloth: 'silk', stuff: { bend: 0.0145, thick: 0.0019, skew: 14, rub: 0.75, cling: 2, set: 0.2 }, cell: 0.007, fine: G2, seed: 7, log: false, grow: 0, steps: [0, 0, 3400], current: [0, 0, -0.22],
   pieces: [{
     name: 'veil', nu: Math.round(W / G2 / 4), nv: Math.round(L / G2 / 4), hem: 1, out: 1,
     flat: (u, v) => [(u - 0.5) * W, v * L],
     // its front edge lies just before the comb
     at: (u, v, s, t) => {
-      const top = V.add(world(0, 0.36, -0.2), [0, 0.232, -0.07]), d = t - 0.125, r = Math.hypot(s, d), fall = max(0, r - 0.05);
+      const top = V.add(world(0, 0.36, -0.2), [0, 0.262, -0.085]), d = t - 0.125, r = Math.hypot(s, d), fall = max(0, r - 0.05);
       return [s * (1 - 0.42 * smooth(0.06, 0.6, abs(s))), top[1] + 0.02 - 0.78 * fall * smooth(0, 0.25, fall), top[2] - d * (d > 0 ? 0.5 : 0.8) + 0.06 * smooth(0.1, 0.6, abs(s))];
     },
     // behind, it is slit where the bracket comes through
@@ -67,21 +67,25 @@ const seen = p => {
   c = V.lerp(c, [0.05, 0.03, 0.035], max(lid, gap, nose * 0.8) * 0.9);
   return [V.lerp(c, [0.12, 0.085, 0.08], brow * 0.65), smooth(-0.1, 0.1, z) * smooth(0.46, 0.32, abs(x)) * smooth(0.46, 0.3, y)];
 };
+// chenille spots, three to a hand's breadth, each row between the last
+const spots = (s, t) => { const g = 0.027, j = Math.round(t / (g * 0.866)), i = Math.round(s / g - (j % 2 ? 0.5 : 0)); return smooth(0.0042, 0.0026, Math.hypot(s - (i + (j % 2 ? 0.5 : 0)) * g, t - j * g * 0.866)); };
 export default () => {
   const g = thin(), v = heavy(g), skin = new Group(flat(face()), { k: 0.006 }), CR = crape;
   return join(
     g.mesh({
-      tris: 2800, tris2: 460, edge: 0.04, under: [v], bones, ...CR, wear: 0.2, damp: 0.7, hem: 0.004, stitch: false, art: [blackLace(0.04)], lining: { c: [0.03, 0.028, 0.034], rough: 0.6, sky: 0.3 }, fray: false,
+      tris: 2300, tris2: 340, edge: 0.045, under: [v], bones, ...CR, wear: 0.2, damp: 0.7, hem: 0.004, stitch: false, art: [blackLace(0.04)], lining: { c: [0.03, 0.028, 0.034], rough: 0.6, sky: 0.3 }, fray: false,
       look(t, k) {
         CR.look(t, k);
         if (k.inside) return;
-        const [c, on] = seen(k.p), d = skin.d(...k.p), touch = smooth(0.011, 0.0022, d), th = 0.75 + 0.25 * max(cos(k.s * 2200), cos(k.t * 2200)), skin_ = on > 0.01 ? c : [0.5, 0.46, 0.43], a = touch * (0.3 + 0.7 * on) * 0.8 * th;
+        const [c, on] = seen(k.p), d = skin.d(...k.p), touch = smooth(0.011, 0.0022, d), skin_ = on > 0.01 ? c : [0.5, 0.46, 0.43], a = touch * (0.3 + 0.7 * on) * 0.8;
         for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i], skin_[i], a);
-        t.rough = lerp(0.42, 0.24, touch);
+        const dot = spots(k.s, k.t);
+        for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i], [0.022, 0.02, 0.026][i], dot);
+        t.rough = lerp(lerp(0.42, 0.24, touch), 0.7, dot);
       },
     }),
-    v.mesh({ tris: 4200, tris2: 760, edge: 0.09, bones, ...CR, wear: 0.5, damp: 0.6, hem: 0.007, stitch: false, art: [blackLace(0.062)], lining: { c: [0.034, 0.031, 0.038], rough: 0.62, sky: 0.3 }, fray: false }),
-    make(new Group([...face(), ...hair(), ...comb()], { k: 0.004 }), { h: 0.0052, tris: 1300, tris2: 200, name: 'widow, her head', edge: 0.045, hue: 0 }),
+    v.mesh({ tris: 3200, tris2: 560, edge: 0.09, bones, ...CR, wear: 0.5, damp: 0.6, hem: 0.007, stitch: false, art: [blackLace(0.062)], lining: { c: [0.034, 0.031, 0.038], rough: 0.62, sky: 0.3 }, fray: false }),
+    make(new Group([...face(), ...hair(), ...comb()], { k: 0.004 }), { h: 0.0052, tris: 900, tris2: 160, name: 'widow, her head', edge: 0.06, hue: 0 }),
   );
 };
 export const fine = p => (p[2] > -0.03 && p[1] > 1.38 && p[1] < 1.7 && abs(p[0]) < 0.12 ? 1.7 : 0.95);

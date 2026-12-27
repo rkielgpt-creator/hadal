@@ -1,7 +1,7 @@
 // The webs in the corners of her mouth: skin that is folded away while she kneels, and is drawn thin as a drum when she opens. The lamp shines through it
 import { JAW, LAY, LIP, N, V, abs, clamp, lerp, noise, sin, smooth } from './_rig.mjs';
 import { join, sheet } from '../../mesh.mjs';
-const web = s => sheet(16, 9, (u, v) => {
+const web = s => sheet(12, 6, (u, v) => {
   const w = s > 0 ? u : 1 - u, a = s * lerp(1.0 + 0.42 * sin(v * Math.PI) ** 0.8, 1.74, w), U = V.add(LIP(a), [0, -0.012, 0]), L = V.add(JAW(a), [0, 0.012, 0]), p = V.lerp(U, L, v), o = [sin(a), 0, Math.cos(a)];
   return V.mad(p, o, -0.022 - 0.02 * sin(v * Math.PI) + 0.005 * sin(v * 17 + w * 4));
 }, (u, v) => {

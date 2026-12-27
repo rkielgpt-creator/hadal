@@ -11,7 +11,7 @@ const THROAT = GUM({ look(t, x, y, z) {
 const FLANK = HIDE({ look(t, x, y, z) { mixIn(t, [0.36, 0.33, 0.33], clamp(-t.n[1] * 1.3 - 0.2) * 0.6 * smooth(-0.3, 0.4, noise(x * 14, y * 14, z * 14, 6)), 0.3); } });
 export const hull = (paint = FLANK) => [
   limb([0, 0.595, 0.0], [0, 0.6, -0.68], [[0, 0.385, 0.3], [0.32, 0.405, 0.31], [0.68, 0.33, 0.275], [1, 0.21, 0.19]], { paint, bone: [[N.body, 0.25], [N.loins, 0.8]], k: 0.05 }),
-  limb([0, 0.76, -0.2], [0, 0.99, -0.158], [[0, 0.3, 0.27], [0.45, 0.185, 0.17], [0.8, 0.122, 0.104], [1, 0.115, 0.098]], { paint, bone: [[N.body, 0.55], [N.waist, 1]], k: 0.07 }),
+  limb([0, 0.76, -0.2], [0, 0.99, -0.158], [[0, 0.28, 0.25], [0.45, 0.158, 0.143], [0.8, 0.112, 0.094], [1, 0.11, 0.092]], { paint, bone: [[N.body, 0.55], [N.waist, 1]], k: 0.07 }),
 ];
 export default () => {
   const L = hull(), folds = (x, y, z) => { const a = Math.atan2(x, y - 0.6); return 0.013 * sin(a * 9 + 1.4 * noise(x * 6, y * 6, z * 6, 3)) * smooth(0.12, -0.02, z); };
@@ -22,6 +22,6 @@ export default () => {
     L.push(cut(rope(P, [0.003, 0.0115, 0.0125, 0.003], { n: 14, k: 0.012 }), { paint: GUM({ c: [0.42, 0.09, 0.1] }) }));
     L.push(rope(P.map(p => V.add(p, [s * 0.004, 0, 0.013])), [0.004, 0.011, 0.011, 0.004], { n: 14, paint: FLANK, bone: N.body, k: 0.016 }));
   }
-  return make(new Group(L, { k: 0.004 }), { h: 0.0085, tris: 3400, tris2: 760, name: 'widow, trunk', edge: 0.06, hue: 0, look(t, x, y, z) { t.ao = t.ao; void x; void y; void z; } });
+  return make(new Group(L, { k: 0.004 }), { h: 0.0085, tris: 2200, tris2: 420, name: 'widow, trunk', edge: 0.12, hue: 0, look(t, x, y, z) { t.ao = t.ao; void x; void y; void z; } });
 };
 void abs; void ball; void cos;

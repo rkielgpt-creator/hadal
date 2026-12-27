@@ -17,13 +17,13 @@ const along = p => V.dot(V.sub(p, O), DOWN), SPINE = t => V.mad(O, DOWN, t);
 const body = () => torso({ pelvis: [0, 0.5, -1.03], waist: [0, 0.6, -0.9], chest: [0, 0.705, -0.755], neck: [0, 0.83, -0.61], shoulders: [HSHOULDER(1), HSHOULDER(-1)], hips: [[0.085, 0.47, -1.06], [-0.085, 0.47, -1.06]], front: V.mul(BACK, -1), bones: { pelvis: N.hips, waist: N.his, chest: N.his, clavicles: [N.his, N.his] }, muscle: 0.6, gaunt: 0.35, skin: PALE, seed: 5 });
 const upper = s => limb(V.mad(HSHOULDER(s), V.norm(V.sub(HELBOW(s), HSHOULDER(s))), -0.03), V.lerp(HSHOULDER(s), HELBOW(s), 0.7), [[0, 0.07, 0.07], [0.3, 0.073, 0.074], [0.7, 0.062, 0.063], [1, 0.058, 0.058]], { paint: SHIRT, bone: [[N.his, 0], [N[s > 0 ? 'armhL' : 'armhR'], 0.3]], k: 0.02, bump: folds(s), amp: 0.012 });
 // blue stripes on white, and it was a good shirt. There is as much of him in it now as cotton
-const STRIPE = [0.17, 0.2, 0.3], stripe = u => { const f = abs((((u / 0.019) % 1) + 1) % 1 - 0.5); return max(smooth(0.13, 0.08, f), 0.7 * smooth(0.05, 0.03, abs(f - 0.24))); };
-const folds = s => { const S = HSHOULDER(s), d = V.norm(V.sub(HELBOW(s), S)), F = frame(d, [0, 0, 1]); return (x, y, z) => { const q = V.sub([x, y, z], S), h = V.dot(q, d), a = Math.atan2(V.dot(q, F[2]), V.dot(q, F[0])), n = noise(h * 8, cos(a), sin(a) + s * 4, 3); return 0.0075 * (1 - abs(sin(h * 32 + sin(a) + 2.4 * n))) ** 2 * smooth(0.0, 0.12, h) + 0.0045 * (1 - abs(sin(h * 55 - 1.5 * cos(a) + 3 * n))) ** 2 - 0.0015 + 0.002 * noise(x * 40, y * 40, z * 40, 5); }; };
+const STRIPE = [0.17, 0.2, 0.3], stripe = u => smooth(0.17, 0.12, abs((((u / 0.031) % 1) + 1) % 1 - 0.5));
+const folds = s => { const S = HSHOULDER(s), d = V.norm(V.sub(HELBOW(s), S)), F = frame(d, [0, 0, 1]); return (x, y, z) => { const q = V.sub([x, y, z], S), h = V.dot(q, d), a = Math.atan2(V.dot(q, F[2]), V.dot(q, F[0])), n = noise(h * 8, cos(a), sin(a) + s * 4, 3); return 0.0105 * (1 - abs(sin(h * 17 + 1.2 * sin(a) + 2.2 * n))) ** 2 * smooth(0.0, 0.12, h) * smooth(-0.3, 0.3, noise(h * 6, cos(a), sin(a) + s, 9)) + 0.005 * (1 - abs(sin(h * 31 - 1.9 * cos(a) + 3 * n))) ** 2 * smooth(-0.1, 0.4, noise(h * 9, cos(a) + 4, sin(a), 8)) - 0.0015 + 0.0016 * noise(x * 40, y * 40, z * 40, 5); }; };
 const SHIRT = {
-  c: [0.47, 0.455, 0.42], rough: 0.5, soft: 0.35, lay: LAY.cloth, scl: 14,
+  c: [0.47, 0.455, 0.42], rough: 0.5, soft: 0.35, lay: LAY.cloth, scl: 17,
   look(t, x, y, z) {
     const s = x > 0 ? 1 : -1, S = HSHOULDER(s), d = V.norm(V.sub(HELBOW(s), S)), F = frame(d, [0, 0, 1]), q = V.sub([x, y, z], S), a = Math.atan2(V.dot(q, F[2]), V.dot(q, F[0])), n = noise(x * 14, y * 14, z * 14, 5);
-    mixIn(t, STRIPE, stripe(a * 0.064) * 0.75);
+    mixIn(t, STRIPE, stripe(a * 0.064) * 0.62);
     mixIn(t, [0.27, 0.235, 0.17], 0.45 * smooth(0, 0.5, n));
     mixIn(t, [0.12, 0.115, 0.11], clamp(-t.form * 0.9 + (1 - (t.ao === undefined ? 1 : t.ao)) * 0.7) * 0.75, 0.35);
   },
@@ -100,6 +100,7 @@ const limbs = s => {
     const h = q.p[1], n = noise(x * 13, y * 9, z * 13, 5), r = V.sub(q.p, V.mad(E, d, 0.16)), v = -V.dot(r, d) / 0.052, a = Math.atan2(V.dot(r, F[2]), V.dot(r, F[0]));
     mixIn(q, [0.25, 0.24, 0.24], 0.4 * smooth(-0.1, 0.5, noise(x * 24, y * 17, z * 24, 15)));
     mixIn(q, [0.35, 0.23, 0.21], 0.4 * smooth(0.1, 0.5, noise(x * 11, y * 11, z * 11, 16)));
+    mixIn(q, [0.19, 0.17, 0.2], 0.5 * smooth(0.07, 0, abs(noise(x * 15, y * 11, z * 15, 21) + 0.35 * noise(x * 41, y * 30, z * 41, 22))) * smooth(-0.3, 0.2, noise(x * 6, y * 6, z * 6, 23)), 0.36);
     mixIn(q, [0.26, 0.15, 0.17], smooth(0.3, 0.05, h + 0.12 * n) * 0.6, 0.34);
     mixIn(q, [0.12, 0.08, 0.09], smooth(0.05, 0.015, h) * 0.6, 0.34);
     if (s > 0 && abs(v) < 1.1) mixIn(q, [0.1, 0.14, 0.23], swallow((a * 0.045) / 0.052, v) * 0.72);
@@ -161,13 +162,13 @@ const feet = () => {
 export default () => {
   const B = body(), LG = legs(), base = new Group([...flat(B), ...flat(LG), upper(1), upper(-1), ...hull(), ...flat(crown())], { k: 0.012 }), g = shirt(), under = new Group(flat(B), { k: 0.012 });
   // of what lies beneath the shirt only the back and the belt are ever seen
-  const solid = make(new Group([...B, ...LG, ...crown(), ...limbs(1), ...limbs(-1), ...fin(), ...roots(base), ...feet()].flat(9), { k: 0.005 }), { h: 0.0056, tris: 7400, tris2: 1300, name: 'widow, her husband', edge: 0.05, hue: 0 });
+  const solid = make(new Group([...B, ...LG, ...crown(), ...limbs(1), ...limbs(-1), ...fin(), ...roots(base), ...feet()].flat(9), { k: 0.005 }), { h: 0.0056, tris: 6000, tris2: 1050, name: 'widow, her husband', edge: 0.06, hue: 0 });
   const cloth = g.mesh({
-    tris: 2600, tris2: 420, edge: 0.05, bones: worn, c: [0.47, 0.455, 0.42], rough: 0.5, lay: LAY.cloth, scl: 14, wear: 0.4, damp: 0.6, hem: 0.006, art: [brace], lining: { c: [0.25, 0.23, 0.2], rough: 0.6, sky: 0.5 }, fray: false,
+    tris: 1800, tris2: 320, edge: 0.07, bones: worn, c: [0.47, 0.455, 0.42], rough: 0.5, lay: LAY.cloth, scl: 17, wear: 0.4, damp: 0.6, hem: 0.006, art: [brace], lining: { c: [0.25, 0.23, 0.2], rough: 0.6, sky: 0.5 }, fray: false,
     look(t, k) {
       if (k.inside) return;
       const p = k.p, d = under.d(...p), touch = smooth(0.0095, 0.0025, d), st = stripe(k.s), n = noise(k.s * 9, k.t * 9, 2, 5), l = along(p), rib = V.dot(V.sub(p, O), BACK);
-      for (let i = 0; i < 3; i++) t.c[i] = lerp(lerp(t.c[i], STRIPE[i], st * 0.75), [0.27, 0.235, 0.17][i], 0.5 * smooth(0, 0.5, n));
+      for (let i = 0; i < 3; i++) t.c[i] = lerp(lerp(t.c[i], STRIPE[i], st * 0.62), [0.27, 0.235, 0.17][i], 0.5 * smooth(0, 0.5, n));
       // the skin of his back comes through where it lies close, and red where the roots go in
       for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i], [0.42, 0.33, 0.3][i], touch * 0.42);
       const w = smooth(0.17, 0.02, l + 0.05 * noise(p[0] * 20, p[2] * 20, 1, 4)) + 0.7 * smooth(0.05, 0.015, abs(k.s)) * smooth(0.1, 0.16, k.t) * smooth(0.45, 0.38, k.t);
