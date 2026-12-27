@@ -168,13 +168,21 @@ const World = {
           hi = [-1e9, -1e9, -1e9];
         l.forEach((a, i) => {
           d.set(a, i * 16);
+          const u = [1e9, 1e9, 1e9],
+            v = [-1e9, -1e9, -1e9];
           for (let c = 0; c < 8; c++) {
             const p = [c & 1 ? mesh.hi[0] : mesh.lo[0], c & 2 ? mesh.hi[1] : mesh.lo[1], c & 4 ? mesh.hi[2] : mesh.lo[2]];
             for (let q = 0; q < 3; q++) {
               const w = a[q * 4] * p[0] + a[q * 4 + 1] * p[1] + a[q * 4 + 2] * p[2] + a[q * 4 + 3];
-              lo[q] = min(lo[q], w);
-              hi[q] = max(hi[q], w);
+              u[q] = min(u[q], w);
+              v[q] = max(v[q], w);
             }
+          }
+          // how high the solids are that stand for it: the eye passes over the low ones (G.room)
+          for (const o of this.solids) if (o[0] > u[0] && o[0] < v[0] && o[1] > u[2] && o[1] < v[2]) o.top = max(o.top || -9, v[1]);
+          for (let q = 0; q < 3; q++) {
+            lo[q] = min(lo[q], u[q]);
+            hi[q] = max(hi[q], v[q]);
           }
         });
         const I = mesh.instanced(d),

@@ -1,6 +1,7 @@
 // node tools/dry.mjs tests/breath.js --seed 112
 // What is heard of his breath (src/audio/breath.js): nothing while he is rested, more the less he has left, one long breath when a hard fight is over, a short
 // painful one when there is little life in him, and a gasp when he wakes beside his beacon. He has one throat, so a shout cuts his breath short.
+// And of what the screen tells him: that he has no strength for a blow, that something is written there, that all of it is saved.
 // LEAN=1 listens as a phone does.
 const check = (ok, why) => {
   if (!ok) throw Error(why);
@@ -86,6 +87,59 @@ for (let i = 0; i < 6; i++) {
   cut++;
 }
 report.cut = cut;
+
+// ───── he means to strike and has nothing left: that is heard, and it takes his breath too, but not at every press
+{
+  const press = async (a, st, stT, sec) => {
+      const n = E.log.length;
+      p.st = st;
+      p.stT = stT;
+      p.press(a);
+      await E.go(sec);
+      return E.log.slice(n).filter(q => q.name === 'strain').length;
+    },
+    calm = async () => {
+      p.st = 100;
+      await E.go(2.4);
+    };
+  for (const a of ['atk', 'heavy', 'roll', 'cast', 'shove']) {
+    await calm();
+    check((await press(a, -10, 0.5, 0.2)) === 1, `he has no strength for ${a}, and it is not heard`);
+    check(p.state === 'move', `he has no strength for ${a}, and does it all the same`);
+    check((await press(a, -10, 0.5, 0.5)) === 0, 'every press is heard');
+  }
+  await calm();
+  check((await press('atk', 60, 0, 0.2)) === 0 && p.state !== 'move', 'he has strength enough, and struggles');
+  await calm();
+  // a moment later he has it: then he strikes, and it was no failure
+  check((await press('atk', -3, 0.1, 0.35)) === 0 && p.state !== 'move', 'he only had to wait a moment, and it sounds as if he had failed');
+  await calm();
+  p.hp = p.maxHp * 0.5;
+  check((await press('heal', -10, 0.5, 0.2)) === 0 && p.state === 'drink', 'he can drink without any strength');
+  await E.go(3);
+}
+
+// ───── what comes up on the screen while he plays: one small sound for each, when it is seen and not before
+{
+  const heard = (n, k) => E.log.slice(n).filter(q => q.name === k).length;
+  UI.clearWords();
+  await E.go(6, () => UI.notices.length = 0);
+  let n = E.log.length;
+  UI.note({ title: 'One', secs: 1 });
+  UI.note({ title: 'Two', secs: 1 });
+  UI.note({ title: 'Two', text: 'the same once more', secs: 1 });
+  await E.go(0.5);
+  check(heard(n, 'note') === 1, `one notice, and ${heard(n, 'note')} sounds`);
+  await E.go(2);
+  check(heard(n, 'note') === 2, `two notices, and ${heard(n, 'note')} sounds`);
+  n = E.log.length;
+  UI.keptNow(true);
+  await E.go(0.3);
+  check(heard(n, 'save') === 1 && !heard(n, 'deny'), 'it is saved, and that is not heard');
+  UI.keptNow(false);
+  await E.go(0.3);
+  check(heard(n, 'save') === 1 && heard(n, 'deny') === 1, 'it could not be saved, and sounds as if it had been');
+}
 
 // ───── the dead do not breathe, however hard they had been fighting; and the first one after that
 p.dead = true;

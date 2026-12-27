@@ -162,7 +162,7 @@ const G = {
   // ───── set-up: once, with the hero's pack loaded
   init(assets) {
     this.assets = assets;
-    this.cam = { yaw: 0, pitch: 0.12, dist: 4.2, f: [0, 1.5, 0], pos: [0, 2, -5], d: 4.2, idle: 0, fov: 0.92, side: 0.34 };
+    this.cam = EYE();
     this.player = new Player(assets);
     this.player.onKindle = () => this.kindle(this.kb);
     R.transp = [
@@ -207,7 +207,7 @@ const G = {
       this.later = this.later.filter(l => l.t > this.time);
       for (const l of now) l.f();
     }
-    const I = Input.read(raw, this.cam.yaw),
+    const I = Input.read(raw, this.heading()),
       p = this.player;
     this.steer(I, p);
     p.update(dt, I);
@@ -258,6 +258,11 @@ const G = {
       const f = this.foes.find(f => this.awake(f) && f.state !== 'emerge' && dist2(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
       if (f && !this.noAuto) this.lockOn(f);
     }
+    // somebody is upon him, and he is looking at one far off whom he did not choose
+    const far = Input.auto && p.lock && p.lock !== this.bossF && !this.cut && !this.noAuto && (this._sw || 0) + 2.5 < this.time && dist2(p.lock.pos, p.pos) > 4,
+      by = far && this.foes.find(f => f !== p.lock && this.awake(f) && f.state !== 'emerge' && f.state !== 'calm' && !f.still && dist2(f.pos, p.pos) < 2.4 && !p.cast.swings(f));
+    this.jostle = by ? (this.jostle || 0) + this.raw : 0;
+    if (this.jostle > 0.45) this.lockOn(by);
   },
   awake: f => !!f && !f.dead && !f.dormant && f.state !== 'sleep',
   // everything that waits for the player to be somewhere

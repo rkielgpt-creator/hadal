@@ -2132,6 +2132,7 @@ function clothCarry(p, q, from, L, ca, sa, kx, ky, kz) {
     }
   }
 }
+const CLOTH_DEEP = 28; // a fold of three and a half centimetres is as dark as folds get
 class Cloth {
   constructor(o) {
     // {nx,ny,w,h, pin(i)->world pos, flare, layer, cl:[w,h,seed,_], colliders()->[[a,b,r]], stiff}
@@ -2317,7 +2318,8 @@ class Cloth {
     }
   }
   upload() {
-    const { p, nx, ny, sub, rx, ry, vd } = this;
+    const { p, nx, ny, sub, rx, ry, vd } = this,
+      w = sub + 1;
     clothRefine(p, vd, this.rows, nx, ny, rx, ry, sub);
     for (let j = 0; j < ry; j++)
       for (let i = 0; i < rx; i++) {
@@ -2331,10 +2333,19 @@ class Cloth {
           tz = vd[r + 2] - vd[l + 2],
           bx = vd[d] - vd[u],
           by = vd[d + 1] - vd[u + 1],
-          bz = vd[d + 2] - vd[u + 2];
-        vd[o + 3] = by * tz - bz * ty;
-        vd[o + 4] = bz * tx - bx * tz;
-        vd[o + 5] = bx * ty - by * tx;
+          bz = vd[d + 2] - vd[u + 2],
+          x = by * tz - bz * ty,
+          y = bz * tx - bx * tz,
+          z = bx * ty - by * tx,
+          // how deep in a fold it lies: the cloth on both sides of it stands further out. The normal carries that along as its length, 1 on a ridge to 3
+          a = (j * rx + max(i - w, 0)) * 11,
+          b = (j * rx + min(i + w, rx - 1)) * 11,
+          L = sqrt(x * x + y * y + z * z) + 1e-12,
+          deep = ((vd[a] + vd[b]) * 0.5 - vd[o]) * x + ((vd[a + 1] + vd[b + 1]) * 0.5 - vd[o + 1]) * y + ((vd[a + 2] + vd[b + 2]) * 0.5 - vd[o + 2]) * z,
+          k = (2 + clamp((deep / L) * CLOTH_DEEP, -1, 1)) / L;
+        vd[o + 3] = x * k;
+        vd[o + 4] = y * k;
+        vd[o + 5] = z * k;
         vd[o + 6] = tx;
         vd[o + 7] = ty;
         vd[o + 8] = tz;
