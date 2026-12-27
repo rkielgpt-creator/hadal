@@ -30,7 +30,7 @@ Object.assign(G, {
       const q = sat(f.t / f.l);
       L.push({ p: f.p, c: vmul(f.c, q * q), r: f.r, v: 0.8 });
     }
-    this.fxl = this.fxl.filter(f => f.t > 0);
+    if (this.fxl.length) this.fxl = this.fxl.filter(f => f.t > 0);
     const shows = f => f.lights && !f.dormant && !f.gone && !f.far;
     for (const f of this.foes) if (f.keeper && shows(f)) f.lights(L);
     for (const q of this.beacons)
@@ -86,12 +86,17 @@ Object.assign(G, {
   },
   // wet and polished things reflect the air around them; that small picture is made again once the air has changed enough
   mirror() {
-    const now = [...R.LC, ...R.fogA, ...R.fogB, ...R.ambU],
-      was = this._air;
+    // looked at in place every frame; the list is only made when the air has changed
+    const was = this._air,
+      n = R.LC.length + R.fogA.length + R.fogB.length + R.ambU.length;
     let d = was ? 0 : 1;
-    if (was) for (let i = 0; i < now.length; i++) d += abs(now[i] - was[i]) / (abs(now[i]) + abs(was[i]) + 0.01) / now.length;
+    if (was)
+      for (let k = 0, i = 0; k < 4; k++) {
+        const now = k === 0 ? R.LC : k === 1 ? R.fogA : k === 2 ? R.fogB : R.ambU;
+        for (let j = 0; j < now.length; j++, i++) d += abs(now[j] - was[i]) / (abs(now[j]) + abs(was[i]) + 0.01) / n;
+      }
     if (d < 0.06) return;
-    this._air = now;
+    this._air = [...R.LC, ...R.fogA, ...R.fogB, ...R.ambU];
     R.updateEnv();
   },
   // something vast swims over, its shadow crossing the ground

@@ -966,7 +966,10 @@ class DrownedCloth {
       }
     const fl = floor + 0.02;
     for (let k = 1; k < n * m * 3; k += 3) if (p[k] < fl) p[k] = fl;
-    const G_ = g.R;
+    // every strip bone of every chorister comes through here: the direction and the carried axis live in two scratch lists, the sums are as they were
+    const G_ = g.R,
+      d = this.sd || (this.sd = [0, 0, 0]),
+      zs = this.sz || (this.sz = [0, 0, 0]);
     for (let i = 0; i < n; i++) {
       const s = st[i],
         z0 = qrot(G_[s.from], s.out);
@@ -974,11 +977,33 @@ class DrownedCloth {
       for (let k = 0; k < m; k++) {
         const o = (i * m + k) * 3,
           a = k < m - 1 ? o : o - 3,
-          d = vnorm([p[a + 3] - p[a], p[a + 4] - p[a + 1], p[a + 5] - p[a + 2]]),
-          r = qlookY(d, z);
+          d0 = p[a + 3] - p[a],
+          d1 = p[a + 4] - p[a + 1],
+          d2 = p[a + 5] - p[a + 2],
+          l = sqrt(d0 * d0 + d1 * d1 + d2 * d2);
+        if (l > 1e-9) {
+          d[0] = d0 / l;
+          d[1] = d1 / l;
+          d[2] = d2 / l;
+        } else {
+          d[0] = 0;
+          d[1] = 1;
+          d[2] = 0;
+        }
+        const r = qlookY(d, z),
+          x = r[0],
+          y = r[1],
+          zz = r[2],
+          w = r[3],
+          tx = 2 * (y * 1 - zz * 0),
+          ty = 2 * (zz * 0 - x * 1),
+          tz = 2 * (x * 0 - y * 0);
         g.P[s.first + k] = [p[o], p[o + 1], p[o + 2]];
         g.R[s.first + k] = qmul(r, s.rest[k]);
-        z = vlerp(z0, qrot(r, [0, 0, 1]), 0.7);
+        zs[0] = z0[0] + (0 + w * tx + y * tz - zz * ty - z0[0]) * 0.7;
+        zs[1] = z0[1] + (0 + w * ty + zz * tx - x * tz - z0[1]) * 0.7;
+        zs[2] = z0[2] + (1 + w * tz + x * ty - y * tx - z0[2]) * 0.7;
+        z = zs;
       }
     }
   }

@@ -251,28 +251,143 @@ const symTo = (S, i, v) => {
   ];
 };
 // two-bone reach from S to W; returns where the wrist or ankle really got to
+// where joint i is when it rides on bone `par`: P[par] + R[par] turned (J[i] − J[par]), in one list instead of three
+function boneRide(P, Rr, J, par, i) {
+  const a = J[i],
+    b = J[par],
+    o = P[par],
+    q = Rr[par],
+    x = q[0],
+    y = q[1],
+    z = q[2],
+    w = q[3],
+    v0 = a[0] - b[0],
+    v1 = a[1] - b[1],
+    v2 = a[2] - b[2],
+    tx = 2 * (y * v2 - z * v1),
+    ty = 2 * (z * v0 - x * v2),
+    tz = 2 * (x * v1 - y * v0);
+  return [o[0] + (v0 + w * tx + y * tz - z * ty), o[1] + (v1 + w * ty + z * tx - x * tz), o[2] + (v2 + w * tz + x * ty - y * tx)];
+}
+// Four limbs of every figure come through here each frame, so it works in plain numbers: the sums are those of the vector helpers, in their
+// order, and only what is kept (elbow, the two turns, a wrist that had to be pulled in) is made anew.
+const IKX = [0, 0, 0],
+  IKY = [0, 0, 0],
+  IKZ = [0, 0, 0];
 function limbIK(body, S, W, l1, l2, pole, rig, iu, il) {
-  let d = vsub(W, S),
-    L = vlen(d);
+  let d0 = W[0] - S[0],
+    d1 = W[1] - S[1],
+    d2 = W[2] - S[2],
+    L = sqrt(d0 * d0 + d1 * d1 + d2 * d2);
   const mx = (l1 + l2) * 0.9985;
   if (L > mx) {
-    W = vmad(S, d, mx / L);
-    d = vsub(W, S);
+    const k = mx / L;
+    W = [S[0] + d0 * k, S[1] + d1 * k, S[2] + d2 * k];
+    d0 = W[0] - S[0];
+    d1 = W[1] - S[1];
+    d2 = W[2] - S[2];
     L = mx;
   }
   L = max(L, abs(l1 - l2) + 0.02);
-  const dn = vmul(d, 1 / max(vlen(d), 1e-6)),
+  const k = 1 / max(sqrt(d0 * d0 + d1 * d1 + d2 * d2), 1e-6),
+    n0 = d0 * k,
+    n1_ = d1 * k,
+    n2 = d2 * k,
     a = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
     h = sqrt(max(0, l1 * l1 - a * a)),
-    p = vnorm(vsub(pole, vmul(dn, vdot(pole, dn)))),
-    E = vadd(vmad(S, dn, a), vmul(p, h));
+    pd = pole[0] * n0 + pole[1] * n1_ + pole[2] * n2;
+  let p0 = pole[0] - n0 * pd,
+    p1 = pole[1] - n1_ * pd,
+    p2 = pole[2] - n2 * pd,
+    l = sqrt(p0 * p0 + p1 * p1 + p2 * p2);
+  if (l > 1e-9) {
+    p0 /= l;
+    p1 /= l;
+    p2 /= l;
+  } else {
+    p0 = 0;
+    p1 = 1;
+    p2 = 0;
+  }
+  const E = [S[0] + n0 * a + p0 * h, S[1] + n1_ * a + p1 * h, S[2] + n2 * a + p2 * h];
   body.P[il] = E;
-  const a1 = vnorm(vsub(E, S)),
-    b1 = vnorm(vsub(W, E)),
-    n = vnorm(vcross(a1, vmul(p, -1))),
-    nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
-  body.R[iu] = qmul(qbasis(a1, n, vcross(a1, n)), rig.qa);
-  body.R[il] = qmul(qbasis(b1, nb, vcross(b1, nb)), rig.qb);
+  // upper bone: along S→E, with the pole's far side for its second axis
+  let a0 = E[0] - S[0],
+    a1 = E[1] - S[1],
+    a2 = E[2] - S[2];
+  l = sqrt(a0 * a0 + a1 * a1 + a2 * a2);
+  if (l > 1e-9) {
+    a0 /= l;
+    a1 /= l;
+    a2 /= l;
+  } else {
+    a0 = 0;
+    a1 = 1;
+    a2 = 0;
+  }
+  let b0 = W[0] - E[0],
+    b1 = W[1] - E[1],
+    b2 = W[2] - E[2];
+  l = sqrt(b0 * b0 + b1 * b1 + b2 * b2);
+  if (l > 1e-9) {
+    b0 /= l;
+    b1 /= l;
+    b2 /= l;
+  } else {
+    b0 = 0;
+    b1 = 1;
+    b2 = 0;
+  }
+  const m0 = p0 * -1,
+    m1 = p1 * -1,
+    m2 = p2 * -1;
+  let c0 = a1 * m2 - a2 * m1,
+    c1 = a2 * m0 - a0 * m2,
+    c2 = a0 * m1 - a1 * m0;
+  l = sqrt(c0 * c0 + c1 * c1 + c2 * c2);
+  if (l > 1e-9) {
+    c0 /= l;
+    c1 /= l;
+    c2 /= l;
+  } else {
+    c0 = 0;
+    c1 = 1;
+    c2 = 0;
+  }
+  const cb = c0 * b0 + c1 * b1 + c2 * b2;
+  let e0 = c0 - b0 * cb,
+    e1 = c1 - b1 * cb,
+    e2 = c2 - b2 * cb;
+  l = sqrt(e0 * e0 + e1 * e1 + e2 * e2);
+  if (l > 1e-9) {
+    e0 /= l;
+    e1 /= l;
+    e2 /= l;
+  } else {
+    e0 = 0;
+    e1 = 1;
+    e2 = 0;
+  }
+  IKX[0] = a0;
+  IKX[1] = a1;
+  IKX[2] = a2;
+  IKY[0] = c0;
+  IKY[1] = c1;
+  IKY[2] = c2;
+  IKZ[0] = a1 * c2 - a2 * c1;
+  IKZ[1] = a2 * c0 - a0 * c2;
+  IKZ[2] = a0 * c1 - a1 * c0;
+  body.R[iu] = qmul(qbasis(IKX, IKY, IKZ), rig.qa);
+  IKX[0] = b0;
+  IKX[1] = b1;
+  IKX[2] = b2;
+  IKY[0] = e0;
+  IKY[1] = e1;
+  IKY[2] = e2;
+  IKZ[0] = b1 * e2 - b2 * e1;
+  IKZ[1] = b2 * e0 - b0 * e2;
+  IKZ[2] = b0 * e1 - b1 * e0;
+  body.R[il] = qmul(qbasis(IKX, IKY, IKZ), rig.qb);
   body.P[iu] = S;
   return W;
 }
@@ -635,7 +750,7 @@ class Humanoid {
     P[0] = this.pos.slice();
     Rr[0] = qy;
     const fk = (i, par, q) => {
-      P[i] = vadd(P[par], qrot(Rr[par], vsub(J[i], J[par])));
+      P[i] = boneRide(P, Rr, J, par, i);
       Rr[i] = q;
     };
     const sp = [at('ch', 0), at('ch', 1), at('ch', 2)];
@@ -645,7 +760,7 @@ class Humanoid {
     let ly = 0,
       lp = 0;
     if (this.look) {
-      const hp = vadd(P[3], qrot(Rr[3], vsub(J[5], J[3]))),
+      const hp = boneRide(P, Rr, J, 3, 5),
         dl = vsub(this.look, hp),
         l = qrot(qconj(Rr[3]), dl);
       ly = clamp(atan2(l[0], l[2]), -1.15, 1.15);
@@ -676,13 +791,13 @@ class Humanoid {
       let dir = [sin(ay) * cos(ap), sin(ap), cos(ay) * cos(ap)];
       dir = qrot(qA, dir);
       // shoulder rises and rolls toward where the hand goes
-      const S0 = vadd(P[3], qrot(Rr[3], vsub(J[ua], J[3]))),
+      const S0 = boneRide(P, Rr, J, 3, ua),
         aim = vnorm(vsub(G, S0)),
         bindA = qrot(Rr[3], rig.a),
         qs = qslerp(Q(), qfromTo(bindA, aim), 0.24);
-      P[cl] = vadd(P[3], qrot(Rr[3], vsub(J[cl], J[3])));
+      P[cl] = boneRide(P, Rr, J, 3, cl);
       Rr[cl] = qmul(qs, Rr[3]);
-      const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
+      const S = boneRide(P, Rr, J, cl, ua);
       const el = at(R_ ? 're' : 'le');
       let pole = [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)];
       pole = qrot(qA, pole);
@@ -734,7 +849,7 @@ class Humanoid {
       const bw = vadd(f.w, qrot(fq0, vsub(ball, cx)));
       let A = f.pit > 0 ? vadd(bw, qrot(fq, vsub(ank, ball))) : vadd(f.w, qrot(fq, [0, ank[1], 0]));
       if (air > 0) A = vlerp(A, f.w, air);
-      const T = vadd(P[1], qrot(Rr[1], vsub(J[th], J[1])));
+      const T = boneRide(P, Rr, J, 1, th);
       let pole = qrot(fq0, [sx * 0.16, 0.12, 1]);
       if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
       A = this.ik(T, A, this.len.th, this.len.sh, pole, this.legs[s], th, sh);
@@ -752,10 +867,31 @@ class Humanoid {
   }
   // world position of a point of the model (as it was sculpted) riding on bone i
   attach(i, p) {
+    // asked for every hanging bone, pin and collider of every figure in every frame: one list (the answer) instead of four, the same sums
     const b = this.bind[i],
-      S = this.S;
-    if (!S) return vadd(this.P[i], qrot(this.R[i], vsub(p, b)));
-    return vadd(this.P[i], qrot(this.R[i], symTo(S, i, vsub(p, b))));
+      S = this.S,
+      P = this.P[i],
+      q = this.R[i],
+      x = q[0],
+      y = q[1],
+      z = q[2],
+      w = q[3];
+    let v0 = p[0] - b[0],
+      v1 = p[1] - b[1],
+      v2 = p[2] - b[2];
+    if (S) {
+      const o = i * 6,
+        s0 = S[o] * v0 + S[o + 1] * v1 + S[o + 2] * v2,
+        s1 = S[o + 1] * v0 + S[o + 3] * v1 + S[o + 4] * v2,
+        s2 = S[o + 2] * v0 + S[o + 4] * v1 + S[o + 5] * v2;
+      v0 = s0;
+      v1 = s1;
+      v2 = s2;
+    }
+    const tx = 2 * (y * v2 - z * v1),
+      ty = 2 * (z * v0 - x * v2),
+      tz = 2 * (x * v1 - y * v0);
+    return [P[0] + (v0 + w * tx + y * tz - z * ty), P[1] + (v1 + w * ty + z * tx - x * tz), P[2] + (v2 + w * tz + x * ty - y * tx)];
   }
   // where a point of the model on bone i is in this figure's own rest pose
   rest(i, p) {
@@ -902,6 +1038,26 @@ function clothSolve(p, a, b, l, w, u, m) {
     p[j + 2] = jz - dz * fj;
   }
 }
+// Threads that share no point do not care which of them is pulled first, so the list may be dealt out in rounds: a thread waits only for the
+// earlier threads at its own two points. The numbers come out the same to the last bit, and a processor can then work on several threads at
+// once instead of waiting for each one's square root before it may start the next.
+function clothOrder(c) {
+  const { a, b, l, wa, wb } = c,
+    m = a.length,
+    round = new Int32Array(m),
+    last = new Map();
+  for (let i = 0; i < m; i++) {
+    const r = max(last.get(a[i]) || 0, last.get(b[i]) || 0) + 1;
+    round[i] = r;
+    last.set(a[i], r);
+    last.set(b[i], r);
+  }
+  const to = Array.from(round, (_, i) => i).sort((x, y) => round[x] - round[y] || x - y);
+  for (const k of ['a', 'b', 'l', 'wa', 'wb']) {
+    const from = c[k].slice();
+    for (let i = 0; i < m; i++) c[k][i] = from[to[i]];
+  }
+}
 function clothPush(p, q, n0, n, C, nc) {
   // keep the cloth outside the body's capsules
   for (let c = 0; c < nc; c++) {
@@ -1042,6 +1198,7 @@ class Cloth {
         this.wb[i] = (c[3] * wj) / (wi + wj);
       });
       this.C = null;
+      clothOrder(this);
       this.cb = new Float32Array(8 * 24);
     }
     this.reset();

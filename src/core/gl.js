@@ -73,7 +73,11 @@ class Program {
       const a = gl.getActiveUniform(this.p, i),
         k = a.name.replace('[0]', ''),
         l = gl.getUniformLocation(this.p, a.name);
-      this.u[k] = { l, t: a.type, n: a.size };
+      // Every field set() will ever write is here from the start, so that all uniforms of all programs have one shape, and `kind` says which
+      // call uploads it without asking the context for its constants at every set.
+      const t = a.type,
+        kind = t === gl.FLOAT ? 1 : t === gl.FLOAT_VEC2 ? 2 : t === gl.FLOAT_VEC3 ? 3 : t === gl.FLOAT_VEC4 ? 4 : t === gl.FLOAT_MAT4 ? 5 : t === gl.INT || t === gl.BOOL ? 6 : 0;
+      this.u[k] = { l, t, n: a.size, kind, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null };
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
         const slot = Program.fixed[k] ?? unit++;
         gl.uniform1i(l, slot);
@@ -121,24 +125,23 @@ class Program {
       u.vec = true;
       u.count = -1;
     }
-    switch (u.t) {
-      case gl.FLOAT:
+    switch (u.kind) {
+      case 1:
         v.length !== undefined ? gl.uniform1fv(u.l, v) : gl.uniform1f(u.l, v);
         break;
-      case gl.FLOAT_VEC2:
+      case 2:
         y !== undefined ? gl.uniform2f(u.l, v, y) : gl.uniform2fv(u.l, v);
         break;
-      case gl.FLOAT_VEC3:
+      case 3:
         y !== undefined ? gl.uniform3f(u.l, v, y, z) : gl.uniform3fv(u.l, v);
         break;
-      case gl.FLOAT_VEC4:
+      case 4:
         y !== undefined ? gl.uniform4f(u.l, v, y, z, w) : gl.uniform4fv(u.l, v);
         break;
-      case gl.FLOAT_MAT4:
+      case 5:
         gl.uniformMatrix4fv(u.l, false, v);
         break;
-      case gl.INT:
-      case gl.BOOL:
+      case 6:
         gl.uniform1i(u.l, v);
         break;
     }
