@@ -34,24 +34,24 @@ const folds = (a, n, s, start = () => 1) => {
 const LIME = { c: [0.465, 0.47, 0.435], rough: 0.62, lay: CUT, scl: 1.3 }, HAND = { ...LIME, lay: STONE, scl: 2.4 }, DARK = { c: [0.07, 0.075, 0.07], rough: 0.9, lay: STONE, scl: 2.1 };
 const BOWL = [0, 2.3, 0.6];
 //                        y     half x  half z  middle x, z
-const robe = line([[0.3, 0.67, 0.6, 0.0, 0.03], [0.55, 0.6, 0.54, 0.005, 0.03], [1.0, 0.485, 0.44, 0.02, 0.03], [1.5, 0.4, 0.35, 0.03, 0.0], [1.92, 0.315, 0.262, 0.015, -0.01], [2.2, 0.35, 0.29, 0.0, 0.0], [2.46, 0.4, 0.27, -0.01, -0.03], [2.66, 0.27, 0.2, -0.01, -0.05], [2.95, 0.12, 0.12, 0, -0.03]]);
-const cloak = line([[0.5, 0.735, 0.68, 0.0, -0.03], [0.9, 0.655, 0.6, 0.01, -0.03], [1.5, 0.55, 0.46, 0.02, -0.04], [2.0, 0.49, 0.37, 0.01, -0.05], [2.36, 0.475, 0.32, 0, -0.045], [2.56, 0.37, 0.265, 0, -0.05], [2.74, 0.2, 0.18, 0, -0.05], [2.95, 0.12, 0.12, 0, -0.04]]);
+const robe = line([[0.5, 0.63, 0.57, 0.0, 0.03], [0.72, 0.575, 0.52, 0.005, 0.03], [1.08, 0.48, 0.435, 0.02, 0.03], [1.5, 0.4, 0.35, 0.03, 0.0], [1.92, 0.315, 0.262, 0.015, -0.01], [2.2, 0.35, 0.29, 0.0, 0.0], [2.46, 0.4, 0.27, -0.01, -0.03], [2.66, 0.27, 0.2, -0.01, -0.05], [2.95, 0.12, 0.12, 0, -0.03]]);
+const cloak = line([[0.66, 0.69, 0.64, 0.0, -0.03], [1.0, 0.63, 0.575, 0.01, -0.03], [1.5, 0.55, 0.46, 0.02, -0.04], [2.0, 0.49, 0.37, 0.01, -0.05], [2.36, 0.475, 0.32, 0, -0.045], [2.56, 0.37, 0.265, 0, -0.05], [2.74, 0.2, 0.18, 0, -0.05], [2.95, 0.12, 0.12, 0, -0.04]]);
 const egg = (x, z, hx, hz) => {
   const a = x / hx, b = z / hz, k0 = hypot(a, b), k1 = hypot(a / hx, b / hz);
   return k1 < 1e-6 ? -min(hx, hz) : (k0 * (k0 - 1)) / k1;
 };
 function habit() {
   const under = field([0, 1.6, 0, 1.75], (x, y, z) => {
-    const [hx, hz, cx, cz] = robe(y), X = x - cx, Z = z - cz, a = atan2(X / hx, Z / hz), low = smooth(2.0, 0.75, y), sway = 0.16 * noise(sin(a) * 1.3, y * 0.9, cos(a) * 1.3, 61) + 0.1 * sin(y * 1.7 + 2 * a);
+    const [hx, hz, cx, cz] = robe(y), X = x - cx, Z = z - cz, a = atan2(X / hx, Z / hz), low = smooth(2.0, 0.85, y), sway = 0.16 * noise(sin(a) * 1.3, y * 0.9, cos(a) * 1.3, 61) + 0.1 * sin(y * 1.7 + 2 * a);
     const f = folds(a + sway, 15, 7, k => smooth(1.95 - 0.95 * hash(k, 2, 0, 7), 1.5 - 1.0 * hash(k, 2, 0, 7), y)), fine = folds(a + sway * 1.5, 41, 9);
     let d = egg(X, Z, hx, hz) + lerp(0.014, 0.11, low) * (0.62 - f) + 0.018 * low * (0.6 - fine);
     d -= 0.085 * Math.exp(-(((x + 0.17) / 0.13) ** 2) - ((y - 1.18) / 0.26) ** 2) * smooth(0, 0.2, z); // the knee that is let go
-    d -= 0.05 * smooth(0.62, 0.34, y) * (0.5 + noise(sin(a) * 4, y * 5, cos(a) * 4, 63)); // it breaks on the plinth
-    return max(d * 0.72, y - 2.96, 0.3 - y);
+    d -= 0.05 * smooth(0.82, 0.54, y) * (0.5 + noise(sin(a) * 4, y * 5, cos(a) * 4, 63)); // it breaks on the plinth
+    return max(d * 0.72, y - 2.96, 0.46 - y);
   }, { k: 0.02, paint: LIME });
   // the cloak hangs from the shoulders, and the arms keep it open
   const open = y => lerp(0.42, 1.12, smooth(2.45, 1.75, y)) - 0.2 * smooth(1.6, 0.6, y);
-  const hem = a => 0.52 + 0.55 * smooth(1.9, 0.9, abs(a)) + 0.03 * sin(a * 9);
+  const hem = a => 0.68 + 0.47 * smooth(1.9, 0.9, abs(a)) + 0.03 * sin(a * 9);
   const over = field([0, 1.65, 0, 1.72], (x, y, z) => {
     const [hx, hz, cx, cz] = cloak(y), X = x - cx, Z = z - cz, a = atan2(X / hx, Z / hz), low = smooth(2.45, 0.8, y), sway = 0.13 * noise(sin(a) * 1.4, y * 0.8, cos(a) * 1.4, 71) + 0.05 * sin(y * 2.1 + 3 * a);
     const f = folds(a + sway, 13, 17, k => smooth(2.5 - 0.8 * hash(k, 2, 0, 17), 2.1 - 0.9 * hash(k, 2, 0, 17), y));
@@ -216,14 +216,14 @@ function plinth() {
     return max(e, top, bev, y0 - y, (k + 0.25 * (y - y0) - ax - az) * 0.7 + chips(x, y, z, 0.16, s + 3) * 0.12) * 0.85;
   };
   const P = { ...HAND, c: [0.42, 0.42, 0.38], scl: 1.7 }, L = [
-    field([0, 0.0, 0, 1.2], step(-0.08, 0.115, T[0], 5), { paint: P }),
-    field([0, 0.2, 0, 1.1], step(0.05, 0.345, T[1], 9), { k: 0.012, paint: P }),
+    field([0, 0.1, 0, 1.25], step(-0.08, 0.215, T[0], 5), { paint: P }),
+    field([0, 0.32, 0, 1.15], step(0.12, 0.505, T[1], 9), { k: 0.012, paint: P }),
   ];
   // the panel with a name on it
-  L.push(cut(box([0, 0.225, 0.7], [0.41, 0.068, 0.028], 0.004, {}), { k: 0.004, paint: { ...P, c: [0.33, 0.33, 0.3] } }));
+  L.push(cut(box([0, 0.36, 0.7], [0.41, 0.072, 0.028], 0.004, {}), { k: 0.004, paint: { ...P, c: [0.33, 0.33, 0.3] } }));
   for (let j = 0; j < 2; j++)
     for (let i = 0; i < 13; i++) {
-      const w = hash(i, j, 1, 3), x = -0.35 + i * 0.058, y = 0.252 - j * 0.052;
+      const w = hash(i, j, 1, 3), x = -0.35 + i * 0.058, y = 0.387 - j * 0.052;
       if (w < 0.16 || (j && i > 9)) continue;
       const up = [[x - 0.012, y + 0.016], [x - 0.012, y - 0.016]], tilt = w > 0.6 ? 0.012 : -0.004;
       L.push(cut(bar([up[0][0] + tilt, up[0][1], 0.672], [up[1][0], up[1][1], 0.672], 0.0065), { k: 0.003, paint: DARK }));
