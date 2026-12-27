@@ -145,6 +145,7 @@ class Gleaner extends Beast {
       r: 0.55,
       ripR: 1.7,
       heft: 1,
+      coup: { by: 'ripoS', far: 1.3, near: 0.5, eye: 3.6 }, // up into the bundle, from the ground
       stagger: 3.1,
       speed: { walk: 1.25, run: 2.9, side: 1.1, back: 1.3, accel: 5, turn: 2.8 },
       mind: { near: 1.5, ring: 3.1, eyes: { range: 11, wide: 3.2 }, temper: { bold: 0.55, patient: 0.6, cunning: 0.25, fear: 0.3, tempo: 0.96 } },

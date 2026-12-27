@@ -415,7 +415,8 @@ class Creature extends Foe {
   onRiposte(p) {
     this.set('spit');
     this.open = 0;
-    this.yaw = yawOf(this.pos, p.pos);
+    this.about = [this.yaw, wrapA(yawOf(this.pos, p.pos) - this.yaw)]; // he pulls it round to face him while he draws back for the thrust
+    this.pulled = (p.clip && p.clip.rip) || 1.12; // when the blade comes out again
     if (this.moves.spit) this.play(this.moves.spit, 14);
   }
   onStab() {
@@ -557,11 +558,15 @@ class Creature extends Foe {
         this.ready(9);
       }
     } else if (S === 'spit') {
-      if (this.diePend && this.st > 1.12) this.die();
+      this.brought();
+      if (this.diePend && this.st > this.pulled) this.die();
       else if (this.st > (c ? c.dur : 1.6)) this.breakOpen(1.2);
     } else if (S === 'emerge') {
       if (!c || this.ct >= c.dur) this.ready(9);
     } else if (S === 'die') this.dying(dt);
+  }
+  brought() {
+    if (this.about) this.yaw = this.about[0] + this.about[1] * smooth(0, 0.24, this.st);
   }
   dying(dt) {
     this.deadT += dt;

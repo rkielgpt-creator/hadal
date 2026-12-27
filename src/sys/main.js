@@ -34,21 +34,42 @@ const App = {
     this.fail.fill(0);
     this.good = 0;
     this.capped = 0;
-    this.goal = 1 / 47;
     this.cap0 = undefined;
+    this.rough = this.held = 0;
+    this.probe = this.fps === 30 && this.qmode === 'auto';
     this.level(0);
+    this.pace();
   },
   resize(force) {
     Stage.fit();
     const dpr = min(devicePixelRatio || 1, this.dprMax),
       w = max(2, round(Stage.w * dpr)),
-      h = max(2, round(Stage.h * dpr));
-    if (force || this.cv.width !== w || this.cv.height !== h) {
+      h = max(2, round(Stage.h * dpr)),
+      fresh = this.cv.width !== w || this.cv.height !== h;
+    if (force || fresh) {
       // Assigning even the same sizes discards the browser's backing store.
       if (this.cv.width !== w) this.cv.width = w;
       if (this.cv.height !== h) this.cv.height = h;
       R.resize(w, h);
+      // a new canvas is an empty one, and behind a pause nothing would fill it again
+      if (fresh && this.ready && this.paused && !this.err && G.mode !== 'away') for (let i = 0; i < 2; i++) R.render(G.focus || G.player.pos);
     }
+  },
+  // the window changed. The page is laid out at once; the picture's own buffers are made again at once the first time,
+  // and then only when the size has stood still: an address bar sliding away, or a window dragged, asks many times a second
+  fit() {
+    UI.labels();
+    UI.lay();
+    if (this.fitT) {
+      Stage.fit();
+      clearTimeout(this.fitT);
+    } else this.resize();
+    this.fitT = setTimeout(() => {
+      this.fitT = 0;
+      this.resize();
+      UI.labels();
+      UI.lay();
+    }, 140);
   },
   prog(k, t) {
     const b = $('#load b');
@@ -228,13 +249,12 @@ const App = {
     Bus.emit('boot');
     $('#load').classList.add('off');
     setTimeout(() => $('#load').remove(), 900);
-    addEventListener('resize', () => {
-      this.resize();
-      UI.labels();
-      UI.lay();
-    });
+    addEventListener('resize', () => this.fit());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && G.mode === 'play') UI.pause(true);
+      // what was measured before the gap says nothing about now
+      this.last = this.prev = performance.now();
+      this.rd.length = this.ft.length = 0;
     });
     cv.addEventListener('webglcontextlost', e => {
       e.preventDefault();
@@ -242,27 +262,100 @@ const App = {
       this.oops('The phone took the picture away. Tap here to dive again.', () => location.reload());
     });
     if (window.ResizeObserver)
-      new ResizeObserver(() => {
-        this.resize();
-        UI.labels();
-        UI.lay();
-      }).observe(document.documentElement);
+      new ResizeObserver(() => this.fit()).observe(document.documentElement);
     if (matchMedia('(pointer:coarse)').matches) Input.device('touch');
     // another place asks something else of the device: judge it afresh
     Bus.on('region', () => {
       this.fail.fill(0);
       this.ft.length = 0;
+      this.rough = this.held = 0;
       this.wait = 2;
+      if (this.fps === 30 && this.qmode === 'auto' && !this.capped && !this.probe) {
+        this.probe = true;
+        this.pace();
+      }
     });
     this.ready = true;
     this.last = performance.now();
     if (!window.MANUAL) requestAnimationFrame(t => this.loop(t));
   },
+  // ───── pacing: which of the screen's refreshes get a new picture
+  // A screen that refreshes 120 times a second asks 120 times; the sea is drawn for every `every`-th of them, so that
+  // the turns stay even (never two, one, two) and the rate never falls below the one chosen in Settings.
+  fps: 60, // Opt 'fps': 60, 30, or 0 for every refresh
+  hz: 0, // what the screen does, as measured
+  ri: 0, // seconds from one refresh to the next
+  every: 1,
+  rd: [],
+  prev: 0,
+  // The screen's own beat: the shortest gaps seen lately, taken together. A card that falls behind makes gaps of two and
+  // three beats among them, and those must not pass for a slow screen. When every gap is long there is no telling, and
+  // then nothing is left out, which is right for a card that cannot keep up.
+  beat(t) {
+    const d = (t - this.prev) / 1000,
+      a = this.rd;
+    this.prev = t;
+    if (!(d > 0.0025 && d < 0.1)) return;
+    a.push(d);
+    if (a.length < 24) return;
+    a.sort((x, y) => x - y);
+    let r = 0,
+      k = 0;
+    for (const x of a)
+      if (x < a[2] * 1.5) {
+        r += x;
+        k++;
+      }
+    r = k > 5 ? r / k : a[12];
+    a.length = 0;
+    this.ri = this.ri && abs(r - this.ri) < this.ri * 0.08 ? this.ri + (r - this.ri) * 0.3 : r;
+    this.hz = 1 / this.ri;
+    this.pace();
+  },
+  // 60 asked of 120 is every second refresh, of 144 every second (72), of 90 every one: 60 does not go into 90 evenly, and 45 would be less than was asked
+  per(f) {
+    return f && this.hz ? max(1, floor(this.hz / (f * 0.85))) : 1;
+  },
+  pace() {
+    const n = this.per(this.probe ? 60 : this.fps),
+      goal = this.capped || (this.fps === 30 && !this.probe) ? 1 / 27 : 1 / 47;
+    if (n !== this.every || goal !== this.goal) this.ft.length = 0;
+    this.every = n;
+    this.goal = goal;
+  },
+  setRate(v) {
+    this.fps = v;
+    this.probe = v === 30 && this.qmode === 'auto' && !this.capped;
+    this.good = 0;
+    this.pace();
+  },
+  // A screen that hides the sea (settings, the descents, the last page) is all but black and blurs what is under it:
+  // a dozen pictures a second are plenty there. Only where nothing is at stake; in play such screens hold the game anyway.
+  veiled(dt) {
+    let v = false;
+    if (G.mode === 'title' || G.mode === 'end')
+      for (const l of Layer.stack) {
+        const c = l.el.classList;
+        if (c.contains('scr') && !c.contains('by') && !c.contains('held')) v = true;
+      }
+    this.veil = v ? (this.veil || 0) + dt : 0;
+    return this.veil > 0.5; // the screen takes a moment to darken
+  },
   loop(t) {
     requestAnimationFrame(t => this.loop(t));
+    this.beat(t);
+    if (document.hidden) {
+      this.last = t;
+      return;
+    }
     const raw = (t - this.last) / 1000,
-      dt = min(0.1, raw);
-    if (dt < 0.0065) return;
+      dt = min(0.1, raw),
+      idle = !this.paused && this.veiled(min(0.1, (t - (this.seen || t)) / 1000)),
+      n = idle ? max(this.every, round((this.hz || 60) / 14)) : this.every;
+    this.seen = t;
+    // Half a beat of slack keeps the count right when the browser's clock wobbles. Cool with nothing to leave out means
+    // the screen looked slow: if that was only the card being busy, holding to 30 by the clock shows the real beat again
+    if (raw < max(n < 2 && this.fps === 30 && !this.probe ? 0.029 : 0.0065, (n - 0.5) * this.ri)) return;
     this.last = t;
     if (this.paused) {
       this.meterFrames = this.meterTime = 0;
@@ -270,7 +363,8 @@ const App = {
     }
     this.frame(dt);
     if (this.meter) this.measure(raw);
-    if (raw < 0.5 && G.mode !== 'away' && !document.hidden) this.adapt(raw);
+    if (idle) this.ft.length = 0;
+    else if (raw < 0.5 && G.mode !== 'away') this.adapt(raw);
   },
   // Count frames actually submitted during play, including slow frames.
   // A menu or background gap must never be part of a fresh reading.
@@ -301,7 +395,9 @@ const App = {
       G.update(dt);
       Snd.update(dt);
       if (G.mode === 'away') return; // between regions there is nothing whole to draw, and the screen is dark
+      const q = this.lv && this.qmode === 'auto' && !(this.fn++ & 3) ? this.tic() : null;
       R.render(G.focus || G.player.pos);
+      if (q) gl.endQuery(this.tx.TIME_ELAPSED_EXT);
     } catch (e) {
       if (!this.err) {
         this.err = 1;
@@ -330,7 +426,52 @@ const App = {
       if (p) p.textContent = 'The descent failed on this device. ' + (e.message || e).slice(0, 300);
     });
   },
-  // keep the picture fluid: median frame time decides how much detail the device can carry
+  // ───── how long the graphics card itself took, where the browser will say (Safari will not).
+  // Frames come at the screen's beat however light they are, so only this can tell a card that idles from one that is full.
+  // Asked only while there is detail to give back, and then for one frame in four.
+  fn: 0,
+  tp: [],
+  gt: [],
+  tic() {
+    const x = this.tx === undefined ? (this.tx = gl.getExtension('EXT_disjoint_timer_query_webgl2') || null) : this.tx,
+      p = this.tp;
+    if (!x) return null;
+    while (p.length && gl.getQueryParameter(p[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const q = p.shift(),
+        s = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e9;
+      gl.deleteQuery(q);
+      if (!gl.getParameter(x.GPU_DISJOINT_EXT) && s > 0.0003 && s < 0.2) {
+        if (this.gt.length > 47) this.gt.shift();
+        this.gt.push(s);
+      }
+    }
+    if (p.length > 3) return null;
+    const q = gl.createQuery();
+    gl.beginQuery(x.TIME_ELAPSED_EXT, q);
+    p.push(q);
+    return q;
+  },
+  // would the next level up still leave the card a fifth of its time? m: the frames' own median, to judge the clock by.
+  // With no clock, or one that talks nonsense, the answer is yes and the frames decide, as they always did
+  room(m) {
+    const g = this.gt;
+    if (g.length < 8) return true;
+    const t = g.slice().sort((a, b) => a - b)[g.length >> 1];
+    if (t > m * 1.2) {
+      this.tx = null;
+      g.length = 0;
+      return true;
+    }
+    return (t * this.LV[this.lv - 1][0]) / this.LV[this.lv][0] < 0.0135;
+  },
+  // Keep the picture fluid: the frames decide how much detail the device can carry.
+  // Down at once when half the frames are slow, and after three bad readings when one in five comes late (a card that
+  // is full, or a phone growing warm, shows there first). Up only after a clean stretch, and each level that failed
+  // doubles the stretch asked for before it is tried again; one that held for a minute and then gave way counts twice,
+  // because that is warmth and it does not pass in seconds. Entering a region wipes the slate.
+  // At 30 ('Cool') every frame looks the same from here, so the level is found at 60 first and then kept: for a second
+  // or two after a region opens, and whenever more detail is tried, the picture runs at 60. Half the frames at the
+  // same detail is half the work, which is what was asked for.
   LV: [
     [1, 1],
     [0.8, 0.9],
@@ -351,37 +492,76 @@ const App = {
     R.lodK = LODK[this.q] * k;
     R.half = !!h || this.q === 0;
     this.resize(true);
-    this.ft.length = 0;
+    this.ft.length = this.gt.length = 0;
+    this.rough = this.held = 0;
     this.wait = 0.5;
+  },
+  down(by) {
+    this.good = 0;
+    if (this.lv > 4) {
+      // nothing left to give: 60 is out of reach, and Cool goes back to its own rate
+      if (this.probe) {
+        this.probe = false;
+        this.pace();
+      }
+      return;
+    }
+    this.fail[this.lv] += this.held > 90 ? 2 : 1;
+    this.level(min(5, this.lv + by));
   },
   adapt(dt) {
     if (this.qmode !== 'auto') return;
     if ((this.wait = (this.wait || 0) - dt) > 0) return;
     this.ft.push(dt);
     if ((this.ft.length < 40 && dt < 0.05) || this.ft.length < 14) return;
-    const m = this.ft.sort((a, b) => a - b)[this.ft.length >> 1];
+    const n = this.ft.length,
+      due = max(this.every * this.ri, 1 / 60) * 1.5, // late is late by the measure of 60, however fast the screen
+      late = this.ri ? this.ft.filter(x => x > due).length / n : 0,
+      m = this.ft.sort((a, b) => a - b)[n >> 1],
+      cool = this.fps === 30 && !this.capped;
     this.ft.length = 0;
     if (m > this.goal) {
-      this.good = 0;
       if (this.cap0 === undefined) {
         this.cap0 = m;
         this.capL = this.lv;
       } else if (!this.capped && this.lv >= this.capL + 2 && m > this.cap0 * 0.93 && m > 0.0315 && m < 0.0355) {
         this.capped = 1;
-        this.goal = 1 / 27;
+        this.probe = false;
+        this.good = 0;
         this.fail.fill(0);
         this.level(this.capL);
+        this.pace();
         return;
       } // low power mode holds every page at 30 frames, however light
-      if (this.lv < 5) {
-        this.fail[this.lv]++;
-        this.level(min(5, this.lv + (m > this.goal * 1.7 ? 2 : 1)));
-      }
-    } else {
-      if (m < this.goal * 0.84) this.cap0 = undefined;
-      if (++this.good > 9 && this.lv > 0 && this.fail[this.lv - 1] < 2 && m < this.goal * 0.84) {
-        this.good = 0;
-        this.level(this.lv - 1);
+      this.down(m > this.goal * 1.7 ? 2 : 1);
+      return;
+    }
+    if (m < this.goal * 0.84) this.cap0 = undefined;
+    if (late > 0.2) {
+      this.good = 0;
+      if (++this.rough > 2) this.down(1);
+      return;
+    }
+    this.rough = 0;
+    this.held++;
+    if (this.probe) {
+      // it holds at 60: this is the level, and from here every second picture is left out
+      this.probe = false;
+      this.good = 0;
+      this.pace();
+      return;
+    }
+    if (late > 0.06 || m > (this.goal > 0.03 ? 0.0345 : this.goal * 0.84)) {
+      this.good = max(0, this.good - 2);
+      return;
+    }
+    if (++this.good > 9 << min(7, this.fail[this.lv - 1] || 0) && this.lv > 0) {
+      this.good = 0;
+      if (!this.room(m)) return;
+      this.level(this.lv - 1);
+      if (cool) {
+        this.probe = true;
+        this.pace();
       }
     }
   },

@@ -4,8 +4,13 @@ const JELLY0 = 40, // where the lantern's jellyfish and the chain keep their bon
   CHAIN0 = 70,
   CHAINN = 26,
   HLINK = 0.0415;
+const JELLY_P = [0, 0, 0],
+  JELLY_Q = [0, 0, 0, 1],
+  JELLY_B = [0, 0, 0],
+  BONE_AT0 = [0, 0, 0],
+  BONE_STILL = [0, 0, 0, 1];
 const setBoneS = (row, i, q, p, sx, sy, sz) => {
-  R.setBone(row, i, q, p, [0, 0, 0]);
+  R.setBone(row, i, q, p, BONE_AT0);
   const o = (row * MAXB + i) * 12,
     B_ = R.bones;
   for (let r = 0; r < 3; r++) {
@@ -141,8 +146,10 @@ class HeroChain {
     const even = qaxis(0, 0, 1, 0.35 + spin),
       odd = qaxis(0, 0, 1, PI / 2 + 0.35 + spin),
       width = k > 1 ? 1 + (k - 1) * 0.5 : 1;
+    // a hundred links a frame: `up` and the link's place are two lists kept for the whole chain, the sums are as they were
+    const up = [0.3, 0.9, 0.2],
+      at = [0, 0, 0];
     let m = 0,
-      up = [0.3, 0.9, 0.2],
       left = pitch * 0.5;
     for (const l of lines)
       for (let i = 0; i + 1 < l.length && m < max_; i++) {
@@ -153,10 +160,25 @@ class HeroChain {
         const t = vmul(d, 1 / L);
         let s = left;
         while (s < L && m < max_) {
-          const e = vnorm(vsub(up, vmul(t, vdot(up, t))));
-          up = e;
-          const q = qmul(qlookZ(t, e), m & 1 ? odd : even);
-          setBoneS(this.row, CHAIN0 + m, q, vmad(A, t, s), width, width, k * 1.03);
+          const ut = up[0] * t[0] + up[1] * t[1] + up[2] * t[2],
+            e0 = up[0] - t[0] * ut,
+            e1 = up[1] - t[1] * ut,
+            e2 = up[2] - t[2] * ut,
+            el = sqrt(e0 * e0 + e1 * e1 + e2 * e2);
+          if (el > 1e-9) {
+            up[0] = e0 / el;
+            up[1] = e1 / el;
+            up[2] = e2 / el;
+          } else {
+            up[0] = 0;
+            up[1] = 1;
+            up[2] = 0;
+          }
+          const q = qmul(qlookZ(t, up), m & 1 ? odd : even);
+          at[0] = A[0] + t[0] * s;
+          at[1] = A[1] + t[1] * s;
+          at[2] = A[2] + t[2] * s;
+          setBoneS(this.row, CHAIN0 + m, q, at, width, width, k * 1.03);
           m++;
           s += pitch;
         }
@@ -164,7 +186,7 @@ class HeroChain {
       }
     this.act.copies = Math.max(1, Math.ceil(m / CHAINN));
     const end = this.act.copies * CHAINN;
-    for (; m < end; m++) setBoneS(this.row, CHAIN0 + m, [0, 0, 0, 1], lines[0][0], 0, 0, 0);
+    for (; m < end; m++) setBoneS(this.row, CHAIN0 + m, BONE_STILL, lines[0][0], 0, 0, 0);
   }
 }
 // the small living light. It pulses along like any jellyfish, quicker when he is hurt, and leans toward what it is afraid of
@@ -212,17 +234,57 @@ class Jelly {
       const a = (k / 8) * TAU,
         long = k & 1,
         R0 = long ? 0.027 : 0.012;
-      let p = vadd(c, qrot(Q0, [cos(a) * R0 * w, -0.004, sin(a) * R0 * w])),
-        ql = Q0;
+      // twenty-four joints a frame: the turn, the place and the bind point are three lists kept for all of them, the sums are as they were
+      const p = JELLY_P,
+        ql = JELLY_Q,
+        bind = JELLY_B,
+        ax = -sin(a),
+        az = cos(a),
+        v1 = -(long ? 0.02 : 0.024);
+      {
+        const r = qrot(Q0, [cos(a) * R0 * w, -0.004, sin(a) * R0 * w]);
+        p[0] = c[0] + r[0];
+        p[1] = c[1] + r[1];
+        p[2] = c[2] + r[2];
+        ql[0] = Q0[0];
+        ql[1] = Q0[1];
+        ql[2] = Q0[2];
+        ql[3] = Q0[3];
+      }
       for (let j = 0; j < 3; j++) {
         const wave =
           sin(t * 2.6 * rate + k * 1.9 - j * 1.1) * (0.12 + 0.13 * j) +
           (squeeze - 0.4) * (j === 0 ? 0.5 : -0.35) * (long ? 1 : 0.4) +
           this.open * (j === 0 ? 0.9 : 0.35);
-        ql = qmul(ql, qaxis(-sin(a), 0, cos(a), wave)); // positive bends outward
+        // positive bends outward
+        const s = sin(wave / 2),
+          b0 = ax * s,
+          b1 = 0 * s,
+          b2 = az * s,
+          b3 = cos(wave / 2),
+          a0 = ql[0],
+          a1 = ql[1],
+          a2 = ql[2],
+          a3 = ql[3],
+          x = a3 * b0 + a0 * b3 + a1 * b2 - a2 * b1,
+          y = a3 * b1 - a0 * b2 + a1 * b3 + a2 * b0,
+          z = a3 * b2 + a0 * b1 - a1 * b0 + a2 * b3,
+          q3 = a3 * b3 - a0 * b0 - a1 * b1 - a2 * b2;
+        ql[0] = x;
+        ql[1] = y;
+        ql[2] = z;
+        ql[3] = q3;
         const i = JELLY0 + 2 + k * 3 + j;
-        R.setBone(this.row, i, ql, p, [cos(a) * R0, -0.004 - j * (long ? 0.02 : 0.024), sin(a) * R0]);
-        p = vadd(p, qrot(ql, [0, -(long ? 0.02 : 0.024), 0]));
+        bind[0] = cos(a) * R0;
+        bind[1] = -0.004 - j * (long ? 0.02 : 0.024);
+        bind[2] = sin(a) * R0;
+        R.setBone(this.row, i, ql, p, bind);
+        const tx = 2 * (y * 0 - z * v1),
+          ty = 2 * (z * 0 - x * 0),
+          tz = 2 * (x * v1 - y * 0);
+        p[0] = p[0] + (0 + q3 * tx + y * tz - z * ty);
+        p[1] = p[1] + (v1 + q3 * ty + z * tx - x * tz);
+        p[2] = p[2] + (0 + q3 * tz + x * ty - y * tx);
       }
     }
   }
@@ -248,7 +310,7 @@ class HeroBody {
     this.worn = [];
     this.buildCloth(g, o);
     this.fresh = 1;
-    this.tip = null;
+    this.hang = new Pendant(0.26, 0.13, 0.085);
     this.lampOn = 1;
     this.flick = 1;
     this.t = 0;
@@ -483,34 +545,7 @@ class HeroBody {
   swingLamp(dt, t, gy) {
     const g = this.rig,
       h = g.lampP;
-    if (!this.tip || vdist(this.tip, h) > 1) {
-      this.tip = [h[0], h[1] - 0.25, h[2]];
-      this.tipO = this.tip.slice();
-    }
-    const N = 3,
-      dd = min(dt, 0.04) / N;
-    for (let i = 0; i < N; i++) {
-      const dr = exp(-2.2 * dd),
-        v = vmul(vsub(this.tip, this.tipO), dr);
-      this.tipO = this.tip.slice();
-      this.tip = vadd(this.tip, v);
-      this.tip[1] -= 9.8 * dd * dd;
-      this.tip = vmad(h, vnorm(vsub(this.tip, h)), 0.25);
-      if (this.tip[1] < gy + 0.07) this.tip[1] = gy + 0.07;
-      // it knocks against the thigh rather than passing through it
-      for (const [a, b] of [
-        [14, 15],
-        [15, 16],
-      ]) {
-        const A = g.P[a],
-          ba = vsub(g.P[b], A),
-          u = sat(vdot(vsub(this.tip, A), ba) / vdot(ba, ba)),
-          d = vsub(this.tip, vmad(A, ba, u)),
-          L = vlen(d);
-        if (L < 0.17 && L > 1e-4) this.tip = vmad(this.tip, d, (0.17 - L) / L);
-      }
-    }
-    const dn = vnorm(vsub(h, this.tip)),
+    const dn = vmul(this.hang.step(h, dt, gy + 0.07, g.bulk), -1),
       qf = qmul(qfromTo([0, 1, 0], dn), qaxis(0, 1, 0, g.yaw + 0.4));
     this.lamp.m = m4trs(h, qf);
     const o = {
@@ -518,7 +553,7 @@ class HeroBody {
       flare: this.lampOn > 1 ? this.lampOn - 1 : 0,
       dead: this.lampOn < 0.4,
       voice: typeof Voice !== 'undefined' && Voice.loud ? Voice.loud() : 0,
-      push: dt > 0 ? [clamp(((this.tip[0] - this.tipO[0]) / dd) * 0.35, -1, 1), clamp(((this.tip[2] - this.tipO[2]) / dd) * 0.35, -1, 1)] : null,
+      push: dt > 0 ? [0, 2].map(i => clamp((this.hang.v[i] + this.hang.w[i]) * 0.35, -1, 1)) : null,
     };
     const at = vmad(h, dn, -0.176);
     this.jelly.step(qf, at, dt, t, o);

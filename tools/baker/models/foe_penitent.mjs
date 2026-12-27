@@ -1,5 +1,5 @@
 // The Slag Penitent. Somebody walked in circles through the Foundry until the floor had grown over them. The back is all clinker. The front is what is left.
-import { Group, cut } from '../sdf.mjs';
+import { Group, cut, land } from '../sdf.mjs';
 import { make } from '../mesh.mjs';
 import { LAY, M, TAU, V, ball, bar, clamp, fbm, frame, hash, lerp, limb, mix, noise, ring, rope, smooth, stain } from './_parts.mjs';
 const { sin, cos, abs, max, min, PI } = Math;
@@ -103,19 +103,26 @@ export default () => {
         const a = i * 2.4, t = 0.0 + 1.22 * hash(i, 3, 6), r = 0.07 + 0.02 * t, F = frame(d, [1, 0, 0]), o = V.add(V.mul(F[0], cos(a)), V.mul(F[2], sin(a))), p = V.mad(V.lerp(E, W, t), o, r);
         L.push(ball(p, [0.025 + 0.025 * hash(i, 4, 6), 0.03 + 0.028 * hash(i, 5, 6), 0.022 + 0.02 * hash(i, 6, 6)], { to: V.norm(V.add(o, [0, 0.4, 0])), paint: i % 4 === 1 ? glassy : slag, k: 0.012, bone: b + 1 }));
       }
-      for (let i = 0; i < 5; i++) { // cracks it has not finished cooling through
-        const a = i * 1.35 + 0.4, F = frame(d, [1, 0, 0]), at = (t, da, r) => { const o = V.add(V.mul(F[0], cos(a + da)), V.mul(F[2], sin(a + da))); return V.mad(V.lerp(E, W, t), o, r); };
-        L.push(cut(rope([at(0.2, 0, 0.1), at(0.5, 0.25, 0.112), at(0.78, -0.05, 0.118), at(1.1, 0.3, 0.115)], [0.004, 0.011, 0.01, 0.004], { n: 14, paint: ember, k: 0.002, bone: b + 1 })));
+      // cracks it has not finished cooling through, laid on what there is of it so far
+      const crust = new Group(L);
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.12 + 0.3, F = frame(d, [1, 0, 0]), n = 9;
+        const pts = Array.from({ length: n }, (_, j) => {
+          const u = j / (n - 1), w = a + 0.42 * sin(u * 5 + i * 2) + 0.26 * (hash(i, j, 8) - 0.5), o = V.add(V.mul(F[0], cos(w)), V.mul(F[2], sin(w)));
+          return land(crust, V.lerp(E, W, lerp(0.02 + 0.2 * hash(i, 1, 8), 0.8 + 0.42 * hash(i, 2, 8), u)), o, 0.2);
+        });
+        L.push(cut(rope(pts, u => 0.003 + (0.0085 + 0.004 * hash(i, 3, 8)) * sin(PI * clamp(u, 0.02, 0.98)) * (0.8 + 0.4 * sin(u * 23 + i)), { n: 26, paint: ember, k: 0.002, bone: b + 1 })));
       }
     }
   }
+  const flesh = new Group(L);
   for (const [pts, b, r] of [
-    [[[0.045, 1.13, 0.056], [0.062, 1.08, 0.064], [0.04, 1.02, 0.07], [0.05, 0.98, 0.09]], 2, 0.006],
-    [[[-0.05, 1.12, 0.056], [-0.03, 1.06, 0.066], [-0.055, 1.0, 0.075]], 2, 0.005],
-    [[[0.12, 0.8, 0.058], [0.15, 0.72, 0.06], [0.125, 0.64, 0.066], [0.14, 0.58, 0.07]], 13, 0.0055],
-    [[[-0.13, 0.76, 0.05], [-0.108, 0.68, 0.062], [-0.135, 0.6, 0.066]], 16, 0.005],
-    [[[0.25, 1.32, 0.042], [0.285, 1.25, 0.03], [0.3, 1.18, 0.012]], 7, 0.0055],
-  ]) L.push(cut(rope(pts, [r * 0.4, r, r * 0.9, r * 0.35], { n: 14, paint: ember, k: 0.0015, bone: b })));
+    [[[0.045, 1.13, 0.056], [0.062, 1.08, 0.064], [0.04, 1.02, 0.07], [0.05, 0.98, 0.09]], 2, 0.0075],
+    [[[-0.05, 1.12, 0.056], [-0.03, 1.06, 0.066], [-0.055, 1.0, 0.075]], 2, 0.0065],
+    [[[0.12, 0.8, 0.058], [0.15, 0.72, 0.06], [0.125, 0.64, 0.066], [0.14, 0.58, 0.07]], 13, 0.0065],
+    [[[-0.13, 0.76, 0.05], [-0.108, 0.68, 0.062], [-0.135, 0.6, 0.066]], 16, 0.006],
+    [[[0.25, 1.32, 0.042], [0.285, 1.25, 0.03], [0.3, 1.18, 0.012]], 7, 0.0065],
+  ]) L.push(cut(rope(pts.map(p => land(flesh, V.add(p, [0, 0, -0.03]), [p[0] * 0.5, 0, 1], 0.1)), [r * 0.4, r, r * 0.9, r * 0.35], { n: 14, paint: ember, k: 0.0015, bone: b })));
   // ───── the head: bowed, eyes shut under a hood that ran down over them and set
   L.push(limb([0, 1.5, 0.03], [0, 1.65, 0.045], [[0, 0.052, 0.06], [0.45, 0.071, 0.086], [0.8, 0.069, 0.088], [1, 0.045, 0.06]], { paint: skin, k: 0.02, bone: 5 }));
   L.push(limb([0, 1.56, 0.09], [0, 1.505, 0.128], [[0, 0.05, 0.035], [0.6, 0.042, 0.028], [1, 0.03, 0.02]], { paint: skin, k: 0.018, bone: 5 }));
