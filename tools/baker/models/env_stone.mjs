@@ -10,7 +10,7 @@ M.rock0 = () => fit(make(new Group([
   crag([-1.02, 0.12, 0.42], [0.52, 0.42, 0.46], { s: 8, cuts: 11, bed: 0.26, ledge: 0.07, joint: 0.5, chip: 0.42, bite: 0.045, paint: ROCK }),
   crag([1.0, 0.05, 0.55], [0.48, 0.36, 0.5], { s: 12, cuts: 11, bed: 0.22, ledge: 0.06, joint: 0.45, chip: 0.42, bite: 0.045, paint: ROCK }),
   crag([0.45, -0.02, -0.98], [0.55, 0.32, 0.34], { s: 16, cuts: 10, bed: 0.2, ledge: 0.05, joint: 0.4, chip: 0.4, bite: 0.04, paint: ROCK }),
-]), { name: 'rock0', h: 0.036, tris: 3000, tris2: 560, ao: 0.6, hue: 0.4, crisp: { deg: 32, flat: 0.65 }, touch: weather({ s: 3, bed: 0.34, low: 0.35 }) }), [-1.46934, -0.35171, -1.3259], [1.5192, 1.6256, 1.2027]);
+]), { name: 'rock0', h: 0.036, tris: 3000, tris2: 320, tris3: 950, ao: 0.6, hue: 0.4, crisp: { deg: 32, flat: 0.65 }, touch: weather({ s: 3, bed: 0.34, low: 0.35 }) }), [-1.46934, -0.35171, -1.3259], [1.5192, 1.6256, 1.2027]);
 
 // a tooth of the old sea floor, standing on end
 M.rock1 = () => fit(make(new Group([
@@ -18,14 +18,14 @@ M.rock1 = () => fit(make(new Group([
   crag([-0.52, 0.72, 0.28], [0.36, 1.05, 0.38], { s: 25, cuts: 15, bed: 0.46, ledge: 0.09, dip: [0.3, 0.12], joint: 0.42, chip: 0.5, bite: 0.05, keep: 0.74, paint: ROCK }),
   crag([0.45, 0.42, -0.36], [0.36, 0.78, 0.36], { s: 29, cuts: 15, bed: 0.4, ledge: 0.08, dip: [0.3, 0.12], joint: 0.4, chip: 0.5, bite: 0.05, keep: 0.74, paint: ROCK }),
   crag([0.42, 0.05, 0.52], [0.36, 0.34, 0.32], { s: 33, cuts: 11, bed: 0.22, ledge: 0.05, joint: 0.35, chip: 0.4, bite: 0.04, paint: ROCK }),
-]), { name: 'rock1', h: 0.038, tris: 3400, tris2: 640, ao: 0.7, hue: 0.4, crisp: { deg: 32, flat: 0.65 }, touch: weather({ s: 21, bed: 0.52, low: 0.5 }) }), [-1.01677, -0.34627, -0.91243], [0.8852, 3.4179, 0.9703]);
+]), { name: 'rock1', h: 0.038, tris: 3400, tris2: 340, tris3: 1050, ao: 0.7, hue: 0.4, crisp: { deg: 32, flat: 0.65 }, touch: weather({ s: 21, bed: 0.52, low: 0.5 }) }), [-1.01677, -0.34627, -0.91243], [0.8852, 3.4179, 0.9703]);
 
 // a shelf that has broken off in steps
 M.rock2 = () => fit(make(new Group([
   crag([-0.55, 0.28, 0.0], [1.3, 0.72, 1.15], { s: 41, cuts: 15, bed: 0.24, ledge: 0.17, dip: [-0.12, 0.08], joint: 1.3, chip: 0.8, bite: 0.055, foot: 0.12, paint: ROCK }),
   crag([1.0, 0.14, 0.25], [0.92, 0.55, 1.0], { s: 45, cuts: 14, bed: 0.22, ledge: 0.14, dip: [-0.12, 0.08], joint: 1.1, chip: 0.7, bite: 0.055, foot: 0.1, paint: ROCK }),
   crag([0.55, -0.05, -1.05], [0.6, 0.3, 0.4], { s: 49, cuts: 11, bed: 0.18, ledge: 0.06, joint: 0.45, chip: 0.42, bite: 0.04, paint: ROCK }),
-]), { name: 'rock2', h: 0.04, tris: 3000, tris2: 560, ao: 0.6, hue: 0.4, crisp: { deg: 32, flat: 0.65 }, touch: weather({ s: 41, bed: 0.24, low: 0.3 }) }), [-1.99304, -0.35197, -1.48556], [2.0421, 1.1156, 1.5508]);
+]), { name: 'rock2', h: 0.04, tris: 3000, tris2: 320, tris3: 950, ao: 0.6, hue: 0.4, crisp: { deg: 32, flat: 0.65 }, touch: weather({ s: 41, bed: 0.24, low: 0.3 }) }), [-1.99304, -0.35197, -1.48556], [2.0421, 1.1156, 1.5508]);
 
 // paving. Cut square once; since then the corners have gone, the top has dished under feet and one or two have split across
 const PAVE = { c: [0.37, 0.4, 0.38], rough: 0.7, lay: STONE, scl: 1.6 };

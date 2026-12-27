@@ -1022,8 +1022,8 @@ class Hollow extends Walker {
         p[1] = y + 0.02;
         if (random() < dt * 46) FX.sparks(p, 3, [-sin(this.yaw), 0.5, -cos(this.yaw)], [2.8, 1.5, 0.5], 3.4);
         if (random() < dt * 9) FX.splashOrDust(p, 0.3);
+        Snd.run(this, 'scrape', p, 0.9);
       }
-      this.at(c.scrape[0], 'scr', () => Snd.play('scrape', { p: this.pos }));
     }
     if (c.mouth) this.at(0.1, 'hum', () => Snd.play('hollowLatch', { p: this.pos }));
     void n;
@@ -1035,7 +1035,6 @@ class Hollow extends Walker {
       d = vnorm(vsub(to, a));
     this.thrown = { p: vmad(a, d, 0.4), d, run: 0, how: 'fly', t: 0, roll: 0 };
     Snd.play('castThrow', { p: this.pos });
-    Snd.play('chainRun', { p: this.pos });
     G.shake(0.1);
   }
   dropAnchor() {
@@ -1049,6 +1048,13 @@ class Hollow extends Walker {
       h = this.hilt(),
       was = A.p.slice();
     A.t += dt;
+    // the chain runs out after it; and he hauls it home along the floor
+    if (A.how === 'fly') Snd.run(this, 'chainRun', this.pos, 0.9);
+    else if (A.how === 'bite') Snd.run(this, 'chainRun', this.pos, 0.6, 0.9);
+    else if (A.how === 'back') {
+      Snd.run(this, 'chainRun', this.pos, 0.4 + A.v * 0.035, 0.7 + A.v * 0.025);
+      if (!A.done && vdist(A.p, h) > 1.6) Snd.run(A, 'scrape', A.p, 0.35 + A.v * 0.035, 0.8 + A.v * 0.02);
+    }
     if (A.how === 'fly') {
       A.p = vmad(A.p, A.d, 19 * dt);
       A.run += 19 * dt;
@@ -1100,7 +1106,6 @@ class Hollow extends Walker {
       if (A.t > 0.34) {
         A.how = 'back';
         A.v = 2.5;
-        Snd.play('chainRun', { p: A.p, r: 0.85 });
       }
     }
     if (A.how === 'back') {
