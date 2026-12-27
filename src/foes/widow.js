@@ -232,7 +232,7 @@ class Widow extends Beast {
   }
 
   // ───── the lap
-  throat() {
+  gullet() {
     return this.sk.attach(WDB.body, [0, 0.6, 0.22]);
   }
   // everything in front of it goes in: the water first, and then you
@@ -240,7 +240,7 @@ class Widow extends Beast {
     const t = this.ct;
     if (t < 0.7 || t > 1.42) return;
     const k = smooth(0.7, 1.15, t),
-      to = this.throat(),
+      to = this.gullet(),
       p = G.player,
       s = sin(this.yaw),
       c = cos(this.yaw);

@@ -6,7 +6,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 | --- | --- | --- |
 | Four legs, quick, hunts in a pack | `hound.js` | `Beast` |
 | Something that hangs together rather than stands: ropes, a net, what swings in it | `gleaner.js` | `Beast` |
-| Arms, a mouth, something on a rod, cloth | `widow.js` | `Beast` |
+| Goes on its hands; a mouth, something on a rod, long cloth | `widow.js` | `Beast` |
 | A person's hands with something long to hold, falls and gets up | `mourner.js` | `Beast` |
 | A person with a weapon | `sisters.js`, `hollow.js` | `Walker` |
 | A person in living cloth, with light that runs over it | `fencer.js` | `Walker` |
@@ -122,7 +122,17 @@ A net, a rope, a bundle: nothing in them turns about anything, so there is nothi
 
 A net that is thrown is a mesh of its own (`gleaner_net.js`): points with ties that only ever pull, laid over `G.player.caps()` and the floor. In the air it follows a path, so that it is open when it reaches him.
 
-**Holding the hero.** `G.player.hold({ at, yaw, dur, need, onFree })` lifts him: `at()` is where his chest is, `need` how many presses set him free. `G.player.mired = { by: this, k: 0.66 }` puts something round his legs: he goes that much slower and cannot run. Take it off again yourself, when he rolls, when it has lasted long enough, and in `reset` and `dispose`. Go from the blow that caught him to what comes of it with `this.perform(…)` in `onLanded`.
+## Hands that walk, a lamp that swings, cloth over a jaw
+
+The Lantern Widow goes on four hands and has three things on her that nobody keyed. They are in `widow_body.js`, and each can be used elsewhere.
+
+- `WidowHands`: a hand that is a foot. It stands on its finger ends, goes over them as the body passes, comes off the floor fingers last and is put down fingers first, one after the other. Lifted by a dial it is a hand again: `at`, `flex`, `twist`, `grip` from -1 (claws) to 1 (a fist). A finger joint turns about its own line, as it was modelled: the sculpture gives those lines away with it (`widowAxes`, bone and line). `elbow` says where the elbow goes, and that says most: out and up is a spider, hanging is a woman, folded behind her is somebody whose arms nobody has noticed yet.
+- `WidowLamp`: a weight on a short chain. `cast` throws it out in line with the end of its bracket. A blow with something that hangs needs that: left to itself it is always behind, and is still over her shoulder when it ought to have landed.
+- `WidowCloth`: her skirts are `Hangings` that lie over the edges of her jaws. Two things made them part like curtains when the mouth opens, instead of falling into it. The strips in front hang from the jaw itself, and the bones along the edge of each jaw (they move nothing, and are there to be lain on) are limbs with a fourth number of 1: whatever the cloth does, it is over those.
+
+`tests/widow.js` plays every move and measures that nothing of her is under the floor and no arm longer than it is, and that each blow reaches what it looks as if it reaches. Write one like it: her two best blows missed everybody until it was measured.
+
+**Holding the hero.** `G.player.hold({ at, yaw, dur, need, onFree })` lifts him: `at()` is where his chest is, `need` how many presses set him free. `G.player.mired = { by: this, k: 0.66 }` puts something round his legs: he goes that much slower and cannot run. Take it off again yourself, when he rolls, when it has lasted long enough, and in `reset` and `dispose`. Go from the blow that caught him to what comes of it with `this.perform(…)` in `onLanded`. `at()` is asked every frame, so he can be lifted in: the Widow has him stand in her lap, and not on the street below it.
 
 A field of your class must not have a name that `Creature` or `Beast` already uses. `gone`, for one, means that it has left the room.
 
