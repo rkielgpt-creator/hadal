@@ -12,6 +12,9 @@
 //     light          a roll goes through it · sound  when it gives · crack  when it only cracks
 //     holds(T, h)    what comes out of it, once for each of its things: h { p, d, of, by, hard }
 //     spills         how much of a thing has to be gone before it gives up what it holds (0.16)
+//     core           { of, at: [x, z, r, high], bare } what does not break with the rest and stands there afterwards, met by a blade as soon as so much of
+//                    the rest is gone (0.3). struck(T, h) is told of blows on it
+//     cools, glows   seconds in which what is red-hot in it goes dark · [colour, how far] the light it gives until then
 const BREAK = {
   see: 40, // metres. What lies farther off waits
   near: 32, // within that the parts of a thing are kept ready
@@ -40,6 +43,7 @@ class Thing {
     this.far = Math.max(...this.caps.map(c => max(vdist(c[0], this.p), vdist(c[1], this.p)) + c[2]));
     this.mid = vmul(this.caps.reduce((a, c) => vadd(a, vadd(c[0], c[1])), [0, 0, 0]), 0.5 / this.caps.length);
     this.done = new Set(); // those of its things that have given what they held
+    this.shell = d.core ? this.caps.filter(c => c[3] !== d.core.of) : this.caps; // what is met of it while it is whole
     // what the room has put there because of it
     const L = World.live.get(n.id);
     this.solids = [];
@@ -58,7 +62,9 @@ class Thing {
     if (was || n.flags[this.key]) this.vanish();
     if (!was) return;
     this.due = was;
+    this.gone = was.gone;
     this.solids.forEach((s, i) => this.stand(s, was.on[i]));
+    this.bare();
   }
   id() {
     return World.region + '.' + this.n.id + this.key;
@@ -92,10 +98,12 @@ class Thing {
     this.empty = false;
     this.due = null;
     Batches.hide(this.stat, this.i);
+    this.since = was ? -999 : G.time;
     if (was) {
       w.lay(was);
       this.settle();
     }
+    this.heat();
     R.shadowsChanged(0.05);
     return true;
   }
@@ -105,25 +113,59 @@ class Thing {
     this.empty = true;
     Batches.hide(this.stat, this.i);
     for (const s of this.solids) this.stand(s, false);
+    this.bare();
     for (const f of this.flames) f.out = f.was = 1, f.on = 0;
     for (const l of this.lamps.splice(0)) l.remove();
     for (const c of this.caps) this.done.add(c[3]);
   }
   stand(s, on) {
-    if (s.on === on) return;
+    const L = World.live.get(this.n.id);
+    if (s.on === on || !L) return;
     s.on = on;
-    if (on) World.solids.push(s.o);
-    else listDrop(World.solids, s.o);
+    L.r.solids = on ? L.r.solids.concat([s.o]) : L.r.solids.filter(o => o !== s.o);
+    World.solidsAt = null; // they are gathered anew
+  }
+  // what does not break is in the way as soon as the rest no longer is
+  bare() {
+    const c = this.d.core;
+    if (!c) return;
+    if (!this.within) {
+      const [x, z, r, high] = c.at,
+        q = this.to([x, 0, z]);
+      this.within = { o: [q[0], q[2], r * this.s, q[1] + high * this.s], on: false };
+      this.within.o.thing = this;
+    }
+    this.stand(this.within, !this.empty && !this.gone && this.solids.length > 0 && this.solids.every(s => !s.on));
+  }
+  // what is red-hot in it goes dark, and so does the light it gives
+  heat() {
+    const { cools, glows } = this.d,
+      w = this.wreck;
+    if (!cools || !w || this.cold) return;
+    const k = exp((this.since - G.time) / cools);
+    w.act.em = (this.stat.em === undefined ? 1 : this.stat.em) * k;
+    if (glows && !this.light && k > 0.4) this.light = G.addLamp({ p: vadd(this.mid, [0, 0.4, 0]), c: glows[0], r: glows[1], v: 0 });
+    if (this.light) this.light.v = 0.8 * k * sat(2.5 * w.share());
+    if (k > 0.03) return;
+    this.cold = true;
+    if (this.light) this.light.remove();
+    this.light = null;
   }
   // h: { p where, d which way, hard, wide, by, big } → did it give at all?
   hurt(h) {
     const d = this.d;
+    if (d.core && h.of === d.core.of) {
+      if (this.wreck && !this.gone && d.struck) d.struck(this, h);
+      this.at = G.time;
+      this.by = h.by || null;
+      return !!this.wreck;
+    }
     if (!this.wreck && ((this.empty && !this.due) || !Assets.want([d.pack]) || !this.open())) return false;
     this.by = h.by || null;
     this.at = G.time;
     const w = this.wreck,
       was = w.share(),
-      n = w.blow(h.p, h.d, h.hard / (d.tough || 1), h.wide * (d.wide || 1) * clamp(this.s, 0.8, 1.3), false, h.of),
+      n = w.blow(h.p, h.d, h.hard / (d.tough || 1), h.wide * (d.wide || 1) * clamp(this.s, 0.8, 1.8), false, h.of),
       now = w.share(),
       gave = now > was + 0.01;
     this.n.flags[this.key] = 1;
@@ -132,7 +174,7 @@ class Thing {
     Snd.play(gave && (now - was > 0.12 || was === 0) ? d.sound || 'breakCrate' : d.crack || 'strikeWood', { p: h.p, v: 0.55 + 0.5 * k, r: rnd(0.93, 1.07) / sqrt(this.s) });
     Debris.throwChips(h.p, vnorm(vadd(vmul(h.d, 0.6), [0, 0.7, 0])), d.matter || 'wood', round(6 + 12 * k), d.chips, vmul(h.d, 4 + 3 * k));
     FX.dust(h.p, 2 + round(5 * k), 0.25 + 0.3 * k);
-    for (const c of this.caps) {
+    for (const c of this.shell) {
       const of = c[3];
       if (this.done.has(of) || w.share(of) < (d.spills || 0.16)) continue;
       this.done.add(of);
@@ -146,7 +188,10 @@ class Thing {
   settle() {
     const w = this.wreck;
     for (const s of this.solids) this.stand(s, w.tall(s.of, 2) > BREAK.stands * this.s); // a splinter or two keep nobody out
+    this.bare();
     this.left = w.lines(); // a blade meets no more of it than that
+    const core = this.d.core;
+    if (core && !this.gone && w.share(this.shell[0][3]) > (core.bare || 0.3)) this.left.push(...this.caps.filter(c => c[3] === core.of));
     let lit = 0;
     for (const f of this.flames) {
       if (f.out) continue;
@@ -167,7 +212,7 @@ class Thing {
       else lit++;
     }
     if (!this.flames.length) return;
-    w.act.em = (this.stat.em === undefined ? 1 : this.stat.em) * lerp(0.1, 1, lit / this.flames.length); // what glowed with them goes dark
+    if (!this.d.cools) w.act.em = (this.stat.em === undefined ? 1 : this.stat.em) * lerp(0.1, 1, lit / this.flames.length); // what glowed with them goes dark
     if (!lit) for (const l of this.lamps.splice(0)) l.remove();
   }
   step(dt) {
@@ -176,6 +221,7 @@ class Thing {
     const far = dist2(this.p, G.player.pos);
     if (far > BREAK.see && !w.awake) return;
     w.step(dt);
+    this.heat();
     if (far < 12) this.feet(w);
     Alive.step(this, dt);
     const cam = R.cam;
@@ -204,10 +250,12 @@ class Thing {
     this.drop();
     this.empty = false;
     this.due = null;
+    this.gone = this.cold = false;
     this.done.clear();
     Batches.hide(this.stat, this.i, true);
     R.shadowsChanged(0.05);
     for (const s of this.solids) this.stand(s, true);
+    this.bare();
     for (const f of this.flames) if (f.out) {
       f.on = f.was;
       f.out = 0;
@@ -215,7 +263,8 @@ class Thing {
   }
   drop() {
     if (this.wreck) this.wreck.free();
-    this.wreck = this.live = null;
+    if (this.light) this.light.remove();
+    this.wreck = this.live = this.light = null;
   }
   // its room goes. What lies there is remembered for as long as the game runs
   away() {
@@ -302,7 +351,7 @@ Object.assign(Break, {
     return true;
   },
   keep(t) {
-    this.past.set(t.id(), { ...t.wreck.kept(), on: t.solids.map(s => s.on) });
+    this.past.set(t.id(), { ...t.wreck.kept(), on: t.solids.map(s => s.on), gone: t.gone });
     if (this.past.size > 40) this.past.delete(this.past.keys().next().value);
   },
   // an edge goes from a0–b0 to a1–b1, r thick. h: { by, hard, wide, d } → the things it met
@@ -313,7 +362,7 @@ Object.assign(Break, {
       met = [];
     for (const t of this.list) {
       if ((t.empty && !t.due) || abs(t.p[0] - x) > t.far + l || abs(t.p[2] - z) > t.far + l || (t.by === h.by && G.time - t.at < 0.3)) continue;
-      const q = G.sweep(a0, b0, a1, b1, t.wreck ? t.left : t.caps, r),
+      const q = G.sweep(a0, b0, a1, b1, t.wreck ? t.left : t.shell, r),
         v = vsub(b1, b0),
         w = vsub(a1, a0),
         go = vlen(v) > vlen(w) ? v : w;
@@ -324,11 +373,33 @@ Object.assign(Break, {
     }
     return met;
   },
+  // what a blow of his would meet, when there is no foe to aim it at: the nearest thing before him, or where his stick points (y). → { pos, r }
+  before(p, y, reach) {
+    let best = null,
+      s = 1e9;
+    const x = p.pos[0],
+      z = p.pos[2];
+    for (const t of this.list) {
+      if ((t.empty && !t.due) || dist2(t.p, p.pos) > t.far + 1.2 + reach) continue;
+      for (const [a, b, r] of t.wreck ? t.left : t.shell) {
+        if (min(a[1], b[1]) > p.pos[1] + 1.9 || max(a[1], b[1]) < p.pos[1] - 0.2) continue;
+        const u = sat(((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / ((b[0] - a[0]) ** 2 + (b[2] - a[2]) ** 2 || 1)),
+          at = vlerp(a, b, u),
+          d = dist2(at, p.pos) - r,
+          w = abs(wrapA(yawOf(p.pos, at) - (y === null ? p.yaw : y)));
+        if (d > 0.7 + reach || w > (y === null ? 0.9 : 0.7) || d + w * 1.1 > s) continue;
+        s = d + w * 1.1;
+        best = { pos: at, r, top: max(a[1], b[1]) + min(r, 0.15) - p.pos[1] };
+      }
+    }
+    if (best) best.low = sat((0.95 - best.top) / 0.5); // how far he has to stoop to it
+    return best;
+  },
   // everything within r of p, thrown outward
   area(p, r, h) {
     for (const t of this.list) {
       if ((t.empty && !t.due) || (t.by === h.by && G.time - t.at < 0.3)) continue;
-      for (const c of t.wreck ? t.left : t.caps) {
+      for (const c of t.wreck ? t.left : t.shell) {
         const e = Break.off(p, c) - c[2];
         if (e > r || abs(p[1] - t.p[1]) > 2.4) continue;
         const m = vlerp(c[0], c[1], 0.5),
@@ -366,7 +437,7 @@ Object.assign(Break, {
       const v = vlen([p.v[0], 0, p.v[1]]),
         a = vadd(p.pos, [0, 0.3, 0]),
         b = vadd(p.pos, [0, 0.75, 0]);
-      if (v > 2) for (const t of this.list) if (t.d.light && !t.empty && dist2(t.p, p.pos) < t.far + 0.6 && !(t.by === p && G.time - t.at < 0.5) && G.sweep(a, b, a, b, t.caps, 0.3)) t.hurt({ by: p, p: vlerp(a, t.mid, 0.5), d: vnorm([p.v[0], 0.8, p.v[1]]), hard: BREAK.roll[0], wide: BREAK.roll[1] });
+      if (v > 2) for (const t of this.list) if (t.d.light && !t.empty && dist2(t.p, p.pos) < t.far + 0.6 && !(t.by === p && G.time - t.at < 0.5) && G.sweep(a, b, a, b, t.wreck ? t.left : t.shell, 0.3)) t.hurt({ by: p, p: vlerp(a, t.mid, 0.5), d: vnorm([p.v[0], 0.8, p.v[1]]), hard: BREAK.roll[0], wide: BREAK.roll[1] });
     }
     for (const t of this.list)
       if (t.wreck)

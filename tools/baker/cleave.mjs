@@ -8,7 +8,7 @@
 // closed: netting and other single sheets are cut through and stay sheets.
 import { thin } from './mesh.mjs';
 import { V, noise } from './sdf.mjs';
-const { abs, floor, hypot, max, min, round, sqrt } = Math;
+const { abs, floor, hypot, max, min, round, sqrt, PI } = Math;
 
 let made = 0;
 class Corner {
@@ -43,18 +43,19 @@ export class Cleaver {
     T.forEach((t, i) => { const k = top(i); G.has(k) ? G.get(k).push(t) : G.set(k, [t]); });
     return [...G.values()].map(t => new Piece(t));
   }
-  // every piece the test holds for is parted. n, d: the plane; tear(a, b): how it stands out; look: a word for the paint of the new faces (piece() asks)
-  cut({ n, d, tear, look = 'fresh' }, test = () => true) {
+  // every piece the test holds for is parted. n, d: the plane; tear(a, b): how it stands out, and reach: how far at most (0.08); fine: how long the
+  // sides of the triangles near it may be; look: a word for the paint of the new faces (piece() asks)
+  cut({ n, d, tear, look = 'fresh', reach = tear ? 0.08 : 0.004, fine = tear ? this.fine : 1e9 }, test = () => true) {
     n = V.norm(n);
     const X = V.norm(V.cross(abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], n)), Y = V.cross(n, X), out = [];
-    const f = tear || (() => 0), side = p => V.dot(n, p) - d - f(V.dot(X, p), V.dot(Y, p)), reach = tear ? 0.08 : 0.004;
+    const f = tear || (() => 0), side = p => V.dot(n, p) - d - f(V.dot(X, p), V.dot(Y, p));
     for (const q of this.P) {
       const s = q.span(n);
       if (s[1] < d - reach || s[0] > d + reach || !test(q)) {
         out.push(q);
         continue;
       }
-      const [a, b] = this.part(q.T, { n, d, X, Y, f, side, reach, look, fine: tear ? this.fine : 1e9 });
+      const [a, b] = this.part(q.T, { n, d, X, Y, f, side, reach, look, fine });
       for (const T of [a, b]) if (T.length) out.push(...this.split(T));
     }
     this.P = out;
@@ -143,7 +144,9 @@ export class Cleaver {
       const H = L.filter(h => h.in.length === o.in.length + 1 && h.in.includes(o)), poly = [o.R, ...H.map(h => h.R)].map(R => R.map(v => ({ v, x: flat(v.p) })));
       let F = ears(poly);
       // long inner sides are bent to the tear as well
-      if (c.fine < 1) F = bend(F, c, up, poly);
+      const rim = new Set();
+      for (const R of poly) R.forEach((q, i) => { const r = R[(i + 1) % R.length]; rim.add(q.v.id + '_' + r.v.id); rim.add(r.v.id + '_' + q.v.id); });
+      F = c.fine < 1 ? bend(F, c, up, rim) : rounder(F, rim);
       const N = c.n, K = new Map(), corner = (q, s) => { const key = q.v.id + '_' + s; if (!K.has(key)) K.set(key, Object.assign(new Corner(q.v.p, V.mul(N, s), q.v.a, q.v.lay), { look: c.look, flat: q.x })); return K.get(key); };
       for (const t of F) {
         const d = (t[1].x[0] - t[0].x[0]) * (t[2].x[1] - t[0].x[1]) - (t[2].x[0] - t[0].x[0]) * (t[1].x[1] - t[0].x[1]);
@@ -153,6 +156,11 @@ export class Cleaver {
         A.push([corner(a, -1), corner(e, -1), corner(b, -1), c.look]);
       }
     }
+  }
+  // some are not wanted: what was inside, a hollow in it
+  drop(test) {
+    this.P = this.P.filter(p => !test(p));
+    return this;
   }
   // the pieces as they are now. least: those with less skin than that (square metres) are left out. most: how much their shape may lose with the triangles
   // that a cut has left and nobody needs (see thin)
@@ -235,28 +243,61 @@ export function ears(L) {
     R = [...R.slice(0, j + 1), ...h.slice(i), ...h.slice(0, i + 1), ...R.slice(j)];
   }
   const out = [], within = (p, a, b, c) => turn(a, b, p) >= -1e-14 && turn(b, c, p) >= -1e-14 && turn(c, a, p) >= -1e-14, same = (a, b) => abs(a.x[0] - b.x[0]) < 1e-9 && abs(a.x[1] - b.x[1]) < 1e-9;
-  for (let guard = R.length * 3; R.length > 3 && guard > 0; guard--) {
-    let ear = -1, best = -1;
-    for (let i = 0; i < R.length; i++) {
-      const a = R[(i + R.length - 1) % R.length], b = R[i], c = R[(i + 1) % R.length], s = turn(a, b, c);
-      if (s <= 1e-13) { if (abs(s) <= 1e-13 && ear < 0) { ear = i; best = 0; } continue; }
-      if (R.some(q => q !== a && q !== b && q !== c && !same(q, a) && !same(q, b) && !same(q, c) && within(q, a, b, c))) continue;
-      const l = max(hypot(a.x[0] - b.x[0], a.x[1] - b.x[1]), hypot(c.x[0] - b.x[0], c.x[1] - b.x[1]), hypot(a.x[0] - c.x[0], a.x[1] - c.x[1])), k = s / (l * l); // the roundest first
-      if (k > best) { best = k; ear = i; }
+  // the roundest ear first. After each only its neighbours are looked at again, and all of them only when there seems to be none left
+  const n = R.length, up = R.map((_, i) => (i + 1) % n), dn = R.map((_, i) => (i + n - 1) % n), good = new Float64Array(n), look = i => {
+    const a = R[dn[i]], b = R[i], c = R[up[i]], s = turn(a, b, c);
+    if (s <= 1e-13) return abs(s) <= 1e-13 ? 0 : -1;
+    const x0 = min(a.x[0], b.x[0], c.x[0]) - 1e-9, x1 = max(a.x[0], b.x[0], c.x[0]) + 1e-9, y0 = min(a.x[1], b.x[1], c.x[1]) - 1e-9, y1 = max(a.x[1], b.x[1], c.x[1]) + 1e-9;
+    for (let j = up[up[i]]; j !== dn[i]; j = up[j]) {
+      const q = R[j], [x, y] = q.x;
+      if (x < x0 || x > x1 || y < y0 || y > y1 || same(q, a) || same(q, b) || same(q, c)) continue;
+      if (within(q, a, b, c)) return -1;
     }
-    if (ear < 0) break;
-    const a = R[(ear + R.length - 1) % R.length], b = R[ear], c = R[(ear + 1) % R.length];
-    if (turn(a, b, c) > 1e-13) out.push([a, b, c]);
-    R.splice(ear, 1);
+    return s / max((a.x[0] - b.x[0]) ** 2 + (a.x[1] - b.x[1]) ** 2, (c.x[0] - b.x[0]) ** 2 + (c.x[1] - b.x[1]) ** 2, (a.x[0] - c.x[0]) ** 2 + (a.x[1] - c.x[1]) ** 2);
+  };
+  let left = n, at = 0;
+  const all = () => { for (let i = at, k = 0; k < left; k++, i = up[i]) good[i] = look(i); }, best = () => { let e = -1; for (let i = at, k = 0; k < left; k++, i = up[i]) if (good[i] >= 0 && (e < 0 || good[i] > good[e])) e = i; return e; };
+  all();
+  while (left > 3) {
+    let i = best();
+    if (i < 0 || good[i] === 0) { all(); i = best(); }
+    if (i < 0) break;
+    const a = dn[i], c = up[i];
+    if (turn(R[a], R[i], R[c]) > 1e-13) out.push([R[a], R[i], R[c]]);
+    up[a] = c;
+    dn[c] = a;
+    left--;
+    at = a;
+    good[a] = look(a);
+    good[c] = look(c);
   }
-  if (R.length === 3 && turn(...R) > 1e-13) out.push(R);
+  if (left === 3 && turn(R[dn[at]], R[at], R[up[at]]) > 1e-13) out.push([R[dn[at]], R[at], R[up[at]]]);
   return out;
 }
+// the same corners and the same outline, but no slivers: where two triangles are rounder with their common side turned the other way, it is turned
+function rounder(F, rim) {
+  const turn = (a, b, c) => (b.x[0] - a.x[0]) * (c.x[1] - a.x[1]) - (b.x[1] - a.x[1]) * (c.x[0] - a.x[0]), wide = (a, b, c) => { const u = [a.x[0] - c.x[0], a.x[1] - c.x[1]], v = [b.x[0] - c.x[0], b.x[1] - c.x[1]]; return Math.atan2(abs(u[0] * v[1] - u[1] * v[0]), u[0] * v[0] + u[1] * v[1]); };
+  for (let k = 0; k < 60; k++) {
+    const E = new Map(), used = new Uint8Array(F.length);
+    let any = false;
+    F.forEach((t, i) => { for (let j = 0; j < 3; j++) { const u = t[j].v.id, w = t[(j + 1) % 3].v.id, key = u < w ? u + '_' + w : w + '_' + u; E.has(key) ? E.get(key).push(i, j) : E.set(key, [i, j]); } });
+    for (const [key, L] of E) {
+      if (L.length !== 4 || rim.has(key) || used[L[0]] || used[L[2]]) continue;
+      const [i, j, m, l] = L, a = F[i][j], b = F[i][(j + 1) % 3], c = F[i][(j + 2) % 3], d = F[m][(l + 2) % 3];
+      if (c.v.id === d.v.id || wide(a, b, c) + wide(a, b, d) < PI + 1e-6 || turn(c, a, d) < 1e-12 || turn(d, b, c) < 1e-12) continue;
+      F[i] = [c, a, d];
+      F[m] = [d, b, c];
+      used[i] = used[m] = 1;
+      any = true;
+    }
+    if (!any) break;
+  }
+  return F;
+}
 // sides of the filling that are longer than the tear is fine are halved, and their middles put where the tear is. The outline is left alone
-function bend(F, c, up, poly) {
-  const rim = new Set();
-  for (const R of poly) R.forEach((q, i) => { const r = R[(i + 1) % R.length]; rim.add(q.v.id + '_' + r.v.id); rim.add(r.v.id + '_' + q.v.id); });
+function bend(F, c, up, rim) {
   for (let k = 0; k < 4; k++) {
+    F = rounder(F, rim);
     const M = new Map(), long = (u, v) => {
       if (rim.has(u.v.id + '_' + v.v.id) || hypot(u.x[0] - v.x[0], u.x[1] - v.x[1]) < c.fine * 1.6) return null;
       const key = u.v.id < v.v.id ? u.v.id + '_' + v.v.id : v.v.id + '_' + u.v.id;

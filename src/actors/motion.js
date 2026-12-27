@@ -342,7 +342,18 @@ class HeroMotion {
     P[g.sw.o] += wrapA(atan2(d[0], d[2]) - P[g.sw.o]);
     P[g.sw.o + 1] = atan2(d[1], hypot(d[0], d[2]));
   }
-  // m: {t, pos, yaw, v, want, dir, fight, hurt, spent, dash, lock, clip, ct, key, upper(0..1), brake, effort, into}
+  // a blow at something that stands low: he goes into his knees and bends to it, and the blade comes by that much lower. k: 0..1
+  stoop(P, k) {
+    const g = GROUPS;
+    P[g.hip.o + 1] -= 0.15 * k;
+    P[g.hip.o + 2] -= 0.05 * k;
+    P[g.hipR.o] += 0.2 * k;
+    P[g.ch.o] += 0.3 * k;
+    P[g.hd.o] -= 0.12 * k;
+    P[g.rh.o + 1] -= 0.2 * k;
+    P[g.sw.o + 1] -= 0.3 * k;
+  }
+  // m: {t, pos, yaw, v, want, dir, fight, hurt, spent, dash, lock, clip, ct, key, upper(0..1), brake, effort, into, stoop(0..1)}
   frame(m, dt) {
     const g = GROUPS,
       P = this.pose,
@@ -431,6 +442,7 @@ class HeroMotion {
       } else {
         P.set(this.tmp);
         if (m.clip.atk && m.clip.win && m.clip.win.length) this.own(P, m);
+        if (m.stoop > 0.01) this.stoop(P, m.stoop);
         if (m.into) this.drive(P, m);
       }
     } else this.fidget(P, m, dt, s);

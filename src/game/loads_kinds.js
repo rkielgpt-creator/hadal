@@ -129,6 +129,18 @@ Load.add('anchor', {
   away: L => (L.heap = null),
 });
 
+// a bell is struck. Whoever sleeps near by wakes, and those within R metres reel from it, each once in a second and a half
+Load.peal = (x, z, R) => {
+  for (const f of G.foes) {
+    if (f.dead || f.gone || f.dormant || f.within) continue;
+    const d = dist2(f.pos, [x, 0, z]);
+    if (!f.roused && f.rouse && d < 20) f.rouse(false);
+    if (d > R || G.time < (f.deaf || 0) || !f.onShove) continue;
+    f.deaf = G.time + 1.5;
+    f.onShove({ dir: vnorm([f.pos[0] - x, 0, f.pos[2] - z]), by: G.player });
+  }
+};
+
 // ───── the Parish: a bell. One who fits under it is shut in, and whoever strikes it strikes him. Those near by cannot stand the sound of it
 Load.add('bell', {
   region: 'parish',
@@ -205,15 +217,7 @@ Load.add('bell', {
     if (h) FX.wave(L.x, L.z, 0.35 + 0.35 * k, 3 + 2.4 * k);
     Impact.gust([L.x, 0, L.z], 0.7 + 0.5 * k);
     G.shake(0.16 + 0.16 * k);
-    // they reel from it, each once a second and a half
-    for (const f of G.foes) {
-      if (f.dead || f.gone || f.dormant || f.within) continue;
-      const d = dist2(f.pos, [L.x, 0, L.z]);
-      if (!f.roused && f.rouse && d < 20) f.rouse(false);
-      if (d > this.R * (0.6 + 0.4 * k) || G.time < (f.deaf || 0) || !f.onShove || !h) continue;
-      f.deaf = G.time + 1.5;
-      f.onShove({ dir: vnorm([f.pos[0] - L.x, 0, f.pos[2] - L.z]), by });
-    }
+    Load.peal(L.x, L.z, h ? this.R * (0.6 + 0.4 * k) : 0);
     const f = L.f;
     if (!f || !h) return;
     L.held -= 0.5; // it has to find its feet again

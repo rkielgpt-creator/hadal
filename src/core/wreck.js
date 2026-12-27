@@ -10,6 +10,8 @@ const WRECK = {
   edge: 0.1, // a step in the heap higher than this is a wall, and is not climbed
   needs: 0.5, // the share of its bonds at any height that has to be left to hold up what is above
   feels: 0.75, // metres round a blow in which that is looked at
+  firm: 1e5, // a bond this strong is not parted by blows
+  gap: 0.011, // metres that a part which is held by next to nothing stands off its neighbours: that is where the cracks show
   heft: { wood: 640, iron: 5200, rope: 700, wax: 900, stone: 2300, shell: 1900, bone: 1500, glass: 2300, cloth: 600, bronze: 6000, clay: 1900, flesh: 1000 }, // kilograms to a cubic metre
   floats: { wood: 1.7, wax: 1.3, rope: 1.12, cloth: 1.05, flesh: 0.97 }, // how many times its weight the water lifts. Left out: it sinks
   lands: { wood: 'thudWood', iron: 'clinkIron', rope: 'thudFlesh', wax: 'thudWax', stone: 'thudStone', shell: 'thudShell', bone: 'thudBone', glass: 'thudGlass', cloth: 'thudFlesh', bronze: 'clinkIron', clay: 'thudClay', flesh: 'slapFish' },
@@ -31,6 +33,7 @@ class Wreck {
     this.lot = new Int16Array(n).fill(-1); // the body it belongs to, -1 while it stands, -2 while it is inside
     this.turned = {}; // of what turns on another part: by how much, and what that comes to with all it hangs on
     this.foot = []; // where each part meets the ground it was put on
+    this.worn = {}; // what has been done to a piece that stands by itself
     for (let i = 0; i < n; i++) {
       this.x.set(this.at(is.c[i][0], is.c[i][1], is.c[i][2]), i * 3);
       this.q.set(this.q0, i * 4);
@@ -44,6 +47,7 @@ class Wreck {
     this.B = is.b.map(b => ({ a: b[0], b: b[1], h: b[2], h0: b[2], p: this.at(b[3], b[4], b[5]) })); // each where it was when it was whole
     this.links = Array.from({ length: n }, () => []);
     for (const b of this.B) (this.links[b.a].push(b), this.links[b.b].push(b));
+    this.firm = this.links.map(L => L.some(b => b.h >= WRECK.firm)); // it stands whatever is done to the rest
     this.x0 = this.x.slice();
     const Y = Array.from(this.x0).filter((_, i) => i % 3 === 1 && !is.in[(i - 1) / 3]);
     this.levels = [0.15, 0.32, 0.5, 0.68, 0.85].map(k => lerp(Math.min(...Y), Math.max(...Y), k));
@@ -77,8 +81,8 @@ class Wreck {
       m = 0;
     const X = this.x0,
       near = i => hypot(X[i * 3] - p[0], X[i * 3 + 2] - p[2]) < WRECK.feels;
-    for (let i = 0; i < this.n; i++) if (X[i * 3 + 1] > y && (was || this.lot[i] === -1) && this.lot[i] > -2 && near(i)) m += this.kg[i];
-    for (const b of this.B) if (X[b.a * 3 + 1] > y !== X[b.b * 3 + 1] > y && near(b.a) && (was || (b.h > 0 && this.lot[b.a] === -1))) h += was ? b.h0 : b.h;
+    for (let i = 0; i < this.n; i++) if (X[i * 3 + 1] > y && (was || this.lot[i] === -1) && this.lot[i] > -2 && !this.firm[i] && near(i)) m += this.kg[i];
+    for (const b of this.B) if (X[b.a * 3 + 1] > y !== X[b.b * 3 + 1] > y && b.h0 < WRECK.firm && near(b.a) && (was || (b.h > 0 && this.lot[b.a] === -1))) h += was ? b.h0 : b.h;
     return [h, m];
   }
   // ───── the heap: how much higher the ground is for what stands and lies here
@@ -154,7 +158,9 @@ class Wreck {
     if (!this.heap) this.dig();
     const was = this.lots.length,
       at = this.B.map(b => (b.h > 0 && this.lot[b.a] > -2 ? (this.lot[b.a] < 0 ? b.p : this.whereabouts(b)) : null));
+    let struck = -1;
     if (!fall) {
+      struck = this.nearest(p, of);
       // where it falls there may be nothing left: then on the nearest that still holds
       let near = null,
         d0 = 0.5;
@@ -168,15 +174,54 @@ class Wreck {
       }
       if (near && d0 > wide * 0.4) p = near;
     }
+    const felt = new Set();
     this.B.forEach((b, i) => {
-      const r = at[i] ? vdist(at[i], p) / wide : 1;
+      if (!at[i]) return;
+      let r = vdist(at[i], p) / wide;
+      if (b.a === struck || b.b === struck) r = min(r, 0.65); // what is struck feels it wherever it is held, however long it is
       if (r >= 1) return;
       // what falls on a thing that stands does it less harm than a blade, and so does a blow at its neighbour
       const k = fall && this.lot[b.a] < 0 ? 0.3 : of < 0 || this.is.of[b.a] === of ? 1 : 0.3;
       b.h -= hard * (1 - r * r) * rnd(0.75, 1.35) * k;
+      if (b.h0 < WRECK.firm) felt.add(b.a).add(b.b);
     });
-    this.part({ p, d: vnorm(d), hard, wide, fall });
+    d = vnorm(d);
+    this.part({ p, d, hard, wide, fall, struck });
+    for (const i of felt) if (this.lot[i] === -1 && !this.firm[i]) this.gape(i, p, d);
     return this.lots.length - was;
+  }
+  // what is held less well than it was stands a little off its place
+  gape(i, p, d) {
+    let k = 0;
+    for (const b of this.links[i]) k = max(k, 1 - max(0, b.h) / b.h0);
+    const gap = WRECK.gap * this.s * k,
+      x = [this.x0[i * 3], this.x0[i * 3 + 1], this.x0[i * 3 + 2]],
+      off = vsub(this.X(i), x);
+    if (vlen(off) >= gap) return;
+    const w = vnorm(vadd(vadd(vnorm(vsub(x, p)), vmul(d, 0.8)), [rnd(-0.5, 0.5), rnd(-0.1, 0.5), rnd(-0.5, 0.5)])),
+      a = rnd(-0.5, 0.5) * gap;
+    this.x.set(vmad(x, [w[0], max(0, w[1]), w[2]], gap), i * 3);
+    this.q.set(qnorm(qmul([a * rnd(4, 9), a * rnd(4, 9), a * rnd(4, 9), 1], this.q0)), i * 4);
+    this.pose(i);
+  }
+  // the standing part that p is nearest to
+  nearest(p, of = -1) {
+    let best = -1,
+      s = 0.3;
+    for (let i = 0; i < this.n; i++) {
+      if (this.lot[i] !== -1 || (of >= 0 && this.is.of[i] !== of)) continue;
+      const c = this.X(i);
+      if (vdist(c, p) > 1.4 * this.s) continue;
+      for (const q of this.corners(i)) {
+        const e = vsub(q, c),
+          d = vdist(p, vmad(c, e, sat(vdot(vsub(p, c), e) / (vdot(e, e) || 1))));
+        if (d < s) {
+          s = d;
+          best = i;
+        }
+      }
+    }
+    return best;
   }
   // where a bond is once its parts have moved
   whereabouts(b) {
@@ -205,7 +250,7 @@ class Wreck {
       const [h0, m0] = this.strain(y, by.p, true),
         [h, m] = this.strain(y, by.p);
       if (!m || h >= (h0 * WRECK.needs * m) / m0) continue;
-      for (const b of this.B) if (this.lot[b.a] === -1 && b.h < 1e5 && X[b.a * 3 + 1] > y !== X[b.b * 3 + 1] > y && hypot(b.p[0] - by.p[0], b.p[2] - by.p[2]) < WRECK.feels) b.h = 0;
+      for (const b of this.B) if (this.lot[b.a] === -1 && b.h < WRECK.firm && X[b.a * 3 + 1] > y !== X[b.b * 3 + 1] > y && hypot(b.p[0] - by.p[0], b.p[2] - by.p[2]) < WRECK.feels) b.h = 0;
     }
     const seen = new Uint8Array(this.n),
       split = new Set();
@@ -214,7 +259,7 @@ class Wreck {
       const L = this.group(i, seen),
         old = this.lot[i];
       if (old < 0) {
-        if (!this.stands(L)) this.loosen(L, null, by);
+        if (!this.stands(L) || this.topples(L, by)) this.loosen(L, null, by);
       } else if (L.length < this.lots[old].parts.length) {
         split.add(this.lots[old]);
         this.loosen(L, this.lots[old], by);
@@ -223,6 +268,13 @@ class Wreck {
     for (const l of split) l.parts = []; // it lives on in its pieces
     // what lies near by is shaken
     if (!by.fall) for (const l of this.lots) if (l.parts.length && l.t > 0.3 && vdist(l.x, by.p) < by.wide * 0.7 + l.r * 0.6) this.kick(l, vmul(by.d, 1.7 * by.hard), by.p);
+  }
+  // a piece or two left standing by themselves have nothing more to be parted from: they are knocked over, the heavy ones after a few blows
+  topples(L, { struck, hard }) {
+    if (L.length > 3 || !L.includes(struck)) return false;
+    const kg = L.reduce((m, i) => m + this.kg[i], 0);
+    this.worn[struck] = (this.worn[struck] || 0) + hard;
+    return this.worn[struck] * 4 > min(20, kg);
   }
   // does it still stand on its own feet? Its weight has to be over the ground they cover
   stands(L) {
@@ -314,6 +366,17 @@ class Wreck {
     const turn = vcross(vsub(by.p, X), vmul(by.d, (3.2 * s) / max(0.12, r * r)));
     for (let c = 0; c < 3; c++) l.w[c] = clamp(l.w[c] + clamp(turn[c], -9, 9) + rnd(-1.8, 1.8) * s, -14, 14);
     return l;
+  }
+  // one part is gone, whatever it hung on
+  shed(i) {
+    const l = this.lots[this.lot[i]];
+    if (l) {
+      l.parts = l.parts.filter(k => k !== i);
+      l.at = l.at.filter(a => a.i !== i);
+    }
+    for (const b of this.links[i]) b.h = 0;
+    this.lot[i] = -2;
+    this.pose(i);
   }
   // it is gone, and is not drawn any more
   lose(l) {
@@ -569,16 +632,19 @@ class Wreck {
     for (let i = 0; i < this.n; i++) if (this.lot[i] === -1 && (of === undefined || this.is.of[i] === of || (of.includes && of.includes(this.is.of[i])))) Y.push(Math.max(...this.corners(i).map(p => p[1])) - this.pos[1]);
     return Y.length > but ? Y.sort((a, b) => b - a)[but] : 0;
   }
-  // what stands of it, as lines with a thickness, for a blade to meet: [from, to, r, of]
+  // what stands of it and can be broken, as lines with a thickness, for a blade to meet: [from, to, r, of]
   lines() {
     const L = [];
     for (let i = 0; i < this.n; i++) {
-      if (this.lot[i] !== -1) continue;
+      if (this.lot[i] !== -1 || this.firm[i]) continue;
       const P = this.corners(i),
         c = this.X(i),
         far = p => P.reduce((a, q) => (vdist(q, p) > vdist(a, p) ? q : a), P[0]),
         a = far(c);
-      L.push([a, far(a), 0.05 * this.s, this.is.of[i]]);
+      const b = far(a),
+        t = vnorm(vsub(b, a));
+      // half as thick as its corners lie off that line
+      L.push([a, b, clamp(Math.max(...P.map(p => vlen(vcross(vsub(p, a), t)))) * 0.5, 0.05 * this.s, 0.3), this.is.of[i]]);
     }
     return L;
   }

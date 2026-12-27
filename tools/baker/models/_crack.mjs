@@ -5,6 +5,8 @@
 // in: it is inside, and not seen until the game lets it out. on: k, at: [x, y, z]: it turns there on the part that is k before it, as a tail does.
 // kind: a word the game may ask for. mat: its matter (MATTER in src/core/wounds.js). of: which of several things that break one by one it belongs to (0).
 // hold: how firmly it sits in the rest (1). loose: it only lies there. What touches what is asked of the shapes themselves; nobody has to write it down.
+// done(name, { touch: how near counts (0.007 m), seam: how far apart it holds along a seam (0.16 m), tie(a, b): a share for some pairs,
+// across(a, b): does one hold to the other although they break one by one? })
 import { V, clamp } from '../sdf.mjs';
 import { Boards } from './_boards.mjs';
 const { abs, floor, hypot, max, min, ceil } = Math;
@@ -62,16 +64,28 @@ export class Wreck {
       is.j[i] = [i - p.on, ...at];
       is.b.push([i - p.on, i, 1e6, ...at]); // nothing in the game parts those
     });
+    // the triangles of a part by the cells they come near to, so that a point asks only a few
+    const cell = 0.06, cells = p => {
+      if (p.G) return p.G;
+      p.G = new Map();
+      for (const t of p.T) {
+        const [a, b] = [min, max].map((f, s) => [0, 1, 2].map(k => floor((f(t[0][k], t[1][k], t[2][k]) + (s ? near : -near)) / cell)));
+        for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) { const k = x + ',' + y + ',' + z; p.G.has(k) ? p.G.get(k).push(t) : p.G.set(k, [t]); }
+      }
+      return p.G;
+    };
     for (let i = 0; i < L.length; i++)
       for (let j = 0; j < i; j++) {
         const a = L[i], b = L[j];
-        if (a.of !== b.of || a.loose || b.loose || a.in || b.in || [0, 1, 2].some(k => a.lo[k] > b.hi[k] + near || b.lo[k] > a.hi[k] + near)) continue;
+        if ((a.of !== b.of && !(o.across && o.across(a, b))) || a.loose || b.loose || a.in || b.in || [0, 1, 2].some(k => a.lo[k] > b.hi[k] + near || b.lo[k] > a.hi[k] + near)) continue;
         const S = [];
         for (const [p, q] of [[a, b], [b, a]])
           for (const s of p.S) {
-            if ([0, 1, 2].some(k => s[k] > q.hi[k] + near || s[k] < q.lo[k] - near) || !q.T.some(t => reach(s, t) < near * near)) continue;
+            if ([0, 1, 2].some(k => s[k] > q.hi[k] + near || s[k] < q.lo[k] - near)) continue;
+            const T = cells(q).get(s.map(v => floor(v / cell)).join());
+            if (!T || !T.some(t => reach(s, t) < near * near)) continue;
             // a seam as long as a stave holds in more than one place
-            const g = S.find(g => V.len(V.sub(s, g[0])) < 0.16);
+            const g = S.find(g => V.len(V.sub(s, g[0])) < (o.seam || 0.16));
             g ? g.push(s) : S.push([s]);
           }
         const hold = min(a.hold, b.hold) * (o.tie ? o.tie(a, b) : 1);

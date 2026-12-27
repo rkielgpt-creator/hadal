@@ -273,7 +273,7 @@ class Player {
     this.comboT = 0;
     if (c.hold) this.charge = 0;
     // reach: stretch or shorten the step so that the blow lands where it should
-    const f = this.aimF;
+    const f = this.aimF || this.aimB;
     if (f && c.root && c.hit) {
       const w = c.win[0],
         run = c.rootAt((w[0] + w[1]) * 0.5),
@@ -319,7 +319,8 @@ class Player {
       }
     }
     this.aimF = best;
-    this.aimYaw = best ? this.lead(best) : y;
+    this.aimB = best ? null : Break.before(this, y, reach); // nobody is there: something that breaks, if it stands before him
+    this.aimYaw = best ? this.lead(best) : this.aimB ? yawOf(this.pos, this.aimB.pos) : y;
   }
   lead(f) {
     const v = f.v || [0, 0];
@@ -590,6 +591,7 @@ class Player {
     m.key = this.state + this.key;
     m.upper = c && c.walk ? smooth(0, 0.22, this.ct) * smooth(0, 0.3, c.dur - this.ct) : 0;
     m.into = c && c.ripo ? this.into(c) : null;
+    m.stoop = c && c.hit && this.aimB && this.aimB.low ? (c.heavy ? 0.35 : 1) * this.aimB.low * smooth(0.02, c.win[0][0] - 0.04, this.ct) * (1 - smooth(c.win[0][1] + 0.04, c.win[0][1] + 0.3, this.ct)) : 0;
     m.busy = !!(G.cut || this.cast.on);
     m.hear = typeof Voice !== 'undefined' && Voice.left ? Voice.left() > 0.4 : false;
     m.above = !!G.lev;
@@ -770,7 +772,7 @@ class Player {
         d = 0;
       }
     } else if (d > 0 && c.hit) {
-      const f = this.aimF && !this.aimF.dead ? this.aimF : null;
+      const f = this.aimF ? (this.aimF.dead ? null : this.aimF) : this.aimB;
       if (t < c.win[c.win.length - 1][1]) d *= this.warp;
       if (f) {
         const gap = dist2(this.pos, f.pos) - f.r - this.r,
@@ -928,7 +930,7 @@ class Player {
       la = this.lastA || a,
       lb = this.lastB || b,
       H = c.heavy ? BREAK.heavy : BREAK.blade;
-    Break.felt(Break.sweep(la, lb, a, b, (c.wide || 0.1) + 0.06, { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
+    Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06, { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);

@@ -1,5 +1,5 @@
 // What can be broken in each region, and what comes out of it. The words are explained in breaks.js; the parts are sculptures: tools/baker/models/brk_*.mjs.
-const BREAKS = { packs: ['brk_parish'] }; // for tools/build.py: Break asks for one when the first thing in it is struck
+const BREAKS = { packs: ['brk_parish', 'brk_vents'] }; // for tools/build.py: Break asks for one when the first thing in it is struck
 
 // ───── what comes out
 const Inside = {
@@ -70,7 +70,8 @@ const ALIVE = {
     a.ph = (a.ph || 0) + dt * (4 + run * 26);
     const x = l.x[0] + go[0] * run * 1.5 * dt,
       z = l.x[2] + go[2] * run * 1.5 * dt;
-    if (World.blockers(x, z, 0.12).some(s => !(l.x[1] > s[3]) && !w.own(s) && hypot(s[0] - x, s[1] - z) < s[2] + 0.1)) a.way += 2.2 * dt * (T.luck() > 0.5 ? 1 : -1) * 6;
+    // what stands in the way it goes round. Where it lands inside that, it may leave
+    if (World.blockers(x, z, 0.12).some(s => !(l.x[1] > s[3]) && !w.own(s) && hypot(s[0] - x, s[1] - z) < min(s[2] + 0.1, hypot(s[0] - l.x[0], s[1] - l.x[2])))) a.way += 13 * dt * (T.luck() > 0.5 ? 1 : -1);
     else {
       l.x[0] = x;
       l.x[2] = z;
@@ -218,5 +219,112 @@ Break.add('candles', {
   holds(T, h) {
     Spill.burst(h.p, vnorm([h.d[0], 1, h.d[2]]), { blood: 'wax', amount: 1.4, speed: 2.6, wide: 0.8 });
     Break.kindle(T.p, 0.7);
+  },
+});
+
+// ───────────────────────── the Foundry ─────────────────────────
+// Three crucibles and one on top of them. In one the metal is still liquid, and it runs out over whoever stands there
+Break.add('crucibles', {
+  whole: 'ven_crucibles',
+  parts: 'x_crucibles',
+  pack: 'brk_vents',
+  caps: [[[0, 0.12, 0], [0, 0.48, 0], 0.27, 0], [[0.58, 0.12, 0.12], [0.58, 0.44, 0.12], 0.25, 1], [[0.2, 0.12, 0.56], [0.2, 0.4, 0.56], 0.24, 2], [[0.24, 0.66, 0.2], [0.24, 0.96, 0.2], 0.23, 3]],
+  solid: [[0.25, 0.2, [0, 1, 2]]],
+  matter: 'stone',
+  chips: [0.24, 0.17, 0.14],
+  tough: 0.9,
+  wide: 1.1,
+  sound: 'breakCrucible',
+  crack: 'strikeStone',
+  spills: 0.2,
+  holds(T, h) {
+    if (h.of !== 1) return void (T.luck(h.of) < 0.07 && Inside.nacre(T, h, 10));
+    const { is } = T.wreck,
+      at = T.foot(1),
+      go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]);
+    is.kind.forEach((k, i) => k === 'melt' && T.wreck.shed(i));
+    Spill.burst([h.p[0], max(h.p[1], at[1] + 0.25), h.p[2]], vnorm([go[0], 0.45, go[2]]), { blood: 'slag', amount: 2.4, speed: 2.8, wide: 0.6 });
+    FX.embers(at, 34, 2.2, [2.6, 0.9, 0.2]);
+    Scald.pour(at[0], at[2], 0.62, { all: true, dmg: 8, time: 5, spread: 0.7 });
+    G.after(0.22, () => Scald.pour(at[0] + go[0] * 0.75, at[2] + go[2] * 0.75, 0.7, { all: true, dmg: 8, time: 4.6, spread: 0.9 }));
+    Break.kindle(at, 0.9);
+  },
+});
+// Clay round a bell that was cast an hour ago. It stands there red when the clay is off. Struck, it rings like the great ones, but it is not cold yet: the
+// fourth stroke cracks it
+Break.add('mould', {
+  whole: 'ven_mould',
+  parts: 'x_mould',
+  pack: 'brk_vents',
+  caps: [[[0, 0.1, 0], [0, 0.75, 0], 1.0, 0], [[0, 0.75, 0], [0, 1.55, 0], 0.72, 0], [[0, 1.5, 0], [0, 1.95, 0], 0.32, 0], [[0, 0.3, 0], [0, 0.55, 0], 0.62, 1], [[0, 0.55, 0], [0, 1.25, 0], 0.44, 1]],
+  solid: [[0, 0, 0]],
+  core: { of: 1, at: [0, 0, 0.92, 1.6], bare: 0.12 },
+  matter: 'stone',
+  chips: [0.52, 0.38, 0.27],
+  wide: 1.9,
+  fling: 0.8,
+  sound: 'breakMould',
+  crack: 'strikeStone',
+  spills: 0.3,
+  cools: 16,
+  glows: [[2.4, 0.62, 0.1], 6.5],
+  RINGS: 3,
+  holds(T, h) {
+    if (h.of) return;
+    FX.embers([T.p[0], T.p[1] + 0.9, T.p[2]], 40, 2.4, [2.4, 0.75, 0.15]);
+    for (let i = 0; i < 7; i++) FX.add({ p: [T.p[0] + rnd(-0.6, 0.6), T.p[1] + rnd(0.3, 1.4), T.p[2] + rnd(-0.6, 0.6)], v: [rnd(-0.2, 0.2), rnd(0.5, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.25, s1: rnd(0.8, 1.5), c: [0.3, 0.26, 0.23], a: 0.3, l: rnd(1.2, 2.4), d: 1 });
+  },
+  struck(T, h) {
+    if (G.time < (T.rang || 0)) return;
+    T.rang = G.time + 0.3;
+    const c = [T.p[0], T.p[1] + 0.8 * T.s, T.p[2]],
+      big = h.hard > 2.5,
+      k = big ? 1.4 : 1,
+      n = (T.rings = (T.rings || 0) + 1);
+    Snd.play(n > this.RINGS ? 'crackedBell' : 'bornBell', { p: c, v: 0.65 + 0.25 * k, r: (1.12 - 0.03 * n) / sqrt(T.s), keep: true });
+    FX.dome(c, 1.6 + 2 * k, [0.16, 0.1, 0.035], 0.55);
+    FX.wave(c[0], c[2], 0.3 + 0.3 * k, 3 + 2 * k);
+    Impact.gust([c[0], 0, c[2]], 0.5 + 0.4 * k);
+    FX.embers(h.p, 10, 1.6, [2.4, 1.1, 0.3]);
+    Load.peal(c[0], c[2], 3.4 + 1.6 * k);
+    if (n > this.RINGS) this.crack_(T, h);
+  },
+  crack_(T, h) {
+    const { wreck: w } = T,
+      bell = i => w.is.kind[i] === 'bell';
+    T.gone = true;
+    for (const b of w.B) if (bell(b.a) || bell(b.b)) b.h = 0;
+    for (let i = 0; i < w.n; i++) if (bell(i)) w.firm[i] = false;
+    w.part({ p: h.p, d: vnorm(h.d), hard: 2.4, wide: 1.6 });
+    T.settle();
+    G.shake(0.3);
+  },
+});
+// A basket of coals on three legs
+Break.add('lamp', {
+  whole: 'ven_lamp',
+  parts: 'x_lamp',
+  pack: 'brk_vents',
+  caps: [[[0, 1.25, 0], [0, 1.48, 0], 0.32, 0], [[0, 0.05, 0], [0, 1.2, 0], 0.2, 0]],
+  solid: [[0, 0, 0]],
+  matter: 'iron',
+  tough: 1.15,
+  light: true,
+  fling: 0.8,
+  sound: 'breakLamp',
+  crack: 'hitMetal',
+  spills: 0.12,
+  cools: 11,
+  holds(T, h) {
+    const go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]),
+      x = T.p[0] + go[0] * 0.7,
+      z = T.p[2] + go[2] * 0.7;
+    FX.embers([T.p[0], T.p[1] + 1.35 * T.s, T.p[2]], 46, 2.8, [2.6, 0.95, 0.2]);
+    // for as long as they are bright they burn whoever walks in them
+    G.after(0.35, () => {
+      if (World.height(x, z) < -0.05) return void Snd.play('sizzle', { p: [x, 0, z], v: 1 });
+      Scald.list.push({ x, z, r: 0.8, t: 0.3, time: 5, spread: 0.3, dmg: 5, foe: null, all: true });
+      Break.kindle([x, World.height(x, z), z], 0.9);
+    });
   },
 });
