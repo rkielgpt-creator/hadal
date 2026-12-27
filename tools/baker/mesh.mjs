@@ -356,7 +356,71 @@ function open(near, p, n, far) {
   return sum / DIRS.length;
 }
 
+// Stone breaks flat. Shading that runs smoothly across a break makes it look like cloth, so a vertex on one is given a normal for each side of it.
+// Both versions of the mesh are done, each by its own triangles. deg: how sharp a turn counts as a break. flat: how far normals follow the triangles, 0..1
+function crisp(m, near, h, { deg = 34, flat = 0.6 } = {}) {
+  const sharp = Math.cos((deg * Math.PI) / 180), from = [], nrm = [], n0 = m.lay.length, twins = Array.from({ length: n0 }, () => []);
+  const at = v => [m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]];
+  for (const key of ['idx', 'idx2']) {
+    const ix = m[key];
+    if (!ix) continue;
+    const T = ix.length / 3, F = [], C = [], round = Array.from({ length: n0 }, () => []);
+    for (let t = 0; t < T; t++) {
+      const [a, b, c] = [at(ix[t * 3]), at(ix[t * 3 + 1]), at(ix[t * 3 + 2])];
+      F.push(V.cross(V.sub(b, a), V.sub(c, a))); // as long as the triangle is large
+      C.push(V.mul(V.add(V.add(a, b), c), 1 / 3));
+      for (let q = 0; q < 3; q++) round[ix[t * 3 + q]].push(t);
+    }
+    const U = F.map(V.norm), to = new Uint32Array(ix.length);
+    for (let v = 0; v < n0; v++) {
+      // triangles that meet along an edge without a break belong to one side
+      const L = round[v], side = L.map((_, i) => i), root = i => (side[i] === i ? i : (side[i] = root(side[i])));
+      for (let i = 0; i < L.length; i++)
+        for (let j = 0; j < i; j++) {
+          let shared = 0;
+          for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (ix[L[i] * 3 + a] === ix[L[j] * 3 + b]) shared++;
+          if (shared > 1 && V.dot(U[L[i]], U[L[j]]) > sharp) side[root(i)] = root(j);
+        }
+      const p = at(v);
+      for (let i = 0; i < L.length; i++) {
+        if (root(i) !== i) continue;
+        const mine = L.filter((_, j) => root(j) === i);
+        let f = [0, 0, 0], c = [0, 0, 0];
+        for (const t of mine) {
+          f = V.add(f, F[t]);
+          c = V.add(c, C[t]);
+        }
+        f = V.norm(f);
+        // the true slope, asked a little way in from the break
+        let q = V.mad(p, V.norm(V.sub(V.mul(c, 1 / mine.length), p)), h * 1.2);
+        q = V.mad(q, f, -near.d(...q));
+        const g = V.norm(near.grad(...q, h * 0.4)), N = V.dot(g, f) > 0.6 ? V.norm(V.lerp(g, f, flat)) : f;
+        let k = twins[v].find(k => V.dot(nrm[k], N) > 0.985);
+        if (k === undefined) {
+          k = from.length;
+          from.push(v);
+          nrm.push(N);
+          twins[v].push(k);
+        }
+        for (const t of mine) for (let a = 0; a < 3; a++) if (ix[t * 3 + a] === v) to[t * 3 + a] = k;
+      }
+    }
+    m[key] = to;
+  }
+  for (const [k, w] of [['pos', 3], ['col', 4], ['mat', 4], ['lay', 1], ['scl', 1], ['bi', 4], ['bw', 4]]) {
+    if (!m[k]) continue;
+    const a = new m[k].constructor(from.length * w);
+    from.forEach((v, i) => {
+      for (let c = 0; c < w; c++) a[i * w + c] = m[k][v * w + c];
+    });
+    m[k] = a;
+  }
+  m.nrm = Float32Array.from(nrm.flat());
+  return m;
+}
+
 // o: h size of the finest detail (metres), tris, tris2 (default a quarter), ao how far shade reaches, melt how far bones pull (metres, 0.05),
+//    crisp { deg, flat } for things that break rather than bend: stone, ice, glass, planks
 //    touch(v) a last word on each vertex: v = { p, n, c, rough, metal, glow, soft, ao, edge (+ on ridges, - in creases), who } to change in place
 export function make(g, o = {}) {
   if (!(g instanceof Group)) g = new Group([g]);
@@ -469,7 +533,8 @@ export function make(g, o = {}) {
     });
   }
   if (o.tris2 !== 0) m.idx2 = thin(m.pos, idx, o.tris2 || floor(idx.length / 12), { stay: true }).idx;
-  if (o.log !== false) console.log(`  ${o.name || 'mesh'}: ${raw.idx.length / 3} → ${idx.length / 3} → ${m.idx2 ? m.idx2.length / 3 : 0} triangles, ${n} vertices, ${((t1 - t0) / 1000).toFixed(1)} + ${((t2 - t1) / 1000).toFixed(1)} + ${((Date.now() - t2) / 1000).toFixed(1)} s`);
+  if (o.crisp) crisp(m, near, h, o.crisp);
+  if (o.log !== false) console.log(`  ${o.name || 'mesh'}: ${raw.idx.length / 3} → ${idx.length / 3} → ${m.idx2 ? m.idx2.length / 3 : 0} triangles, ${m.lay.length} vertices, ${((t1 - t0) / 1000).toFixed(1)} + ${((t2 - t1) / 1000).toFixed(1)} + ${((Date.now() - t2) / 1000).toFixed(1)} s`);
   return m;
 }
 

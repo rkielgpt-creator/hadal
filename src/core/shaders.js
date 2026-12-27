@@ -16,18 +16,20 @@ float levi(vec2 p,vec4 L,float b){if(L.w<=0.)return 1.;vec2 q=r2(L.z)*(p-L.xy)/L
  if(q.x>18.&&q.x<41.)for(int i=0;i<4;i++){float k=float(i)-1.5;float yy=q.y-k*.9-sin(q.x*.23-ph*1.6+k*1.9)*(q.x-18.)*.16-k*(q.x-20.)*.11;float t=clamp((q.x-20.)/21.,0.,1.);d=min(d,abs(yy)-.75*(1.-t)-.06);}
  return smoothstep(-b,b,d*L.w);}
 vec2 seaP(vec3 p){return p.xz+uL.xz/uL.y*(SEA-p.y);}
-float web(vec2 s){float a=texture(uCau,s*.050+vec2(.010,.006)*uT).r,b=texture(uCau,s.yx*.067-vec2(.008,.011)*uT).r;return min(a,b);}
+// two sheets of light drift across each other, one turned so that they never fall into step: threads where either gathers it, sparks where both do
+float twine(float a,float b){a*=a;b*=b;return .29*(a+b)+2.1*a*b;}
+float web(vec2 s){return twine(texture(uCau,s*.050+vec2(.010,.006)*uT).r,texture(uCau,mat2(.0402,.0536,-.0536,.0402)*s-vec2(.008,.011)*uT).r);}
 // a roof of leaves lets the light through in holes, and the holes wander
 float roof(vec2 s){float n=texture(uCau,s*.021+uCur.xy*.03*sin(uT*.31)).b*.6+texture(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47)).a*.4;return mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w);}
 float cookie(vec3 p){vec2 s=seaP(p);float big=texture(uCau,s*.0075+vec2(.0021,-.0013)*uT).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.30+3.4*web(s))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
-float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b*3.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
+float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b;c*=sqrt(c)*7.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
 vec3 fogCol(vec3 d){float g=max(dot(d,uL),0.);return mix(uFogA,uFogB,clamp(pow(g,3.)*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*pow(g,24.)*.035;}
 // underside of the hanging sea
 vec3 sky(vec3 d,vec3 eye){vec3 fc=fogCol(normalize(vec3(d.x,max(d.y,.0),d.z)));if(d.y<.012)return fc;float t=(SEA-eye.y)/d.y;vec2 p=eye.xz+d.xz*t;
  vec2 n=(texture(uCau,p*.0105+vec2(.0035,.0021)*uT).ba-.5)*1.1+(texture(uCau,p.yx*.034-vec2(.006,.0045)*uT).ab-.5)*.62;float lod=clamp(log2(t*.02),0.,4.);n/=1.+lod*.55;
  vec3 N=normalize(vec3(n.x,-1.,n.y));float c=clamp(dot(-d,N),0.,1.);float fr=.02+.98*pow(1.-c,5.);
  vec3 r=refract(d,N,.7518);vec3 lw=normalize(vec3(uL.x*.75,uL.y,uL.z*.75));float s=max(dot(r,lw),0.);
- float wb=min(textureLod(uCau,p*.026+n*.05+vec2(.006,.004)*uT,lod).r,textureLod(uCau,p.yx*.035-vec2(.005,.007)*uT,lod).r);
+ float wb=twine(textureLod(uCau,p*.026+n*.05+vec2(.006,.004)*uT,lod).r,textureLod(uCau,mat2(.021,.028,-.028,.021)*p-vec2(.005,.007)*uT,lod).r);
  float lv=levi(p,uLev,1.2)*levi(p,uLev2,1.2);float lit=.035+.42*pow(s,6.)+2.2*pow(s,60.)+16.*pow(s,900.);
  vec3 deep=mix(uFogA*.55,uFogB*1.05,.35+.65*pow(s,3.));vec3 col=deep*(.45+.8*texture(uCau,p*.006+vec2(.0012)*uT).g)+uLC*lit*(.10+wb*.95)*.36;
  col+=uLC*wb*.055*(1.+3.*pow(s,8.));col*=mix(.055,1.,lv);col=mix(col,uFogA*.9,fr*.75);
