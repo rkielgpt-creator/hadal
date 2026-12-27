@@ -337,5 +337,7 @@ const FLOOR_OF = id =>
       : /\.(ropewalk|nets|rackyard)$/.test(id)
         ? 'rope'
         : null;
-// long and rare: decoded the first time they are wanted
+// Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
+const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
+// …and these however long they are
 const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong']);
