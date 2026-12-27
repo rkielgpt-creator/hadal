@@ -236,13 +236,14 @@ export const drum = (c, R, h, r = 0.004, o = {}) =>
     const a = sqrt(x * x + z * z) - R + r, b = abs(y) - h + r;
     return min(max(a, b), 0) + sqrt(max(a, 0) ** 2 + max(b, 0) ** 2) - r;
   }), o);
-// a wall turned on a wheel: line [[radius, height], ...] and how thick. shape it further with o.warp(angle, height) → metres outward
+// a wall turned on a wheel: line [[radius, height], ...] and how thick. shape it further with o.warp(angle, height) → metres outward, and o.lift(angle) → metres up
 export function lathe(c, line, thick, o = {}) {
   const S = [];
   for (let i = 0; i + 1 < line.length; i++) S.push([line[i][0], line[i][1], line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]]);
   const ys = line.map(l => l[1]), rs = line.map(l => l[0]), my = (min(...ys) + max(...ys)) / 2, F = axes(o), up = F ? F[1] : [0, 1, 0], th = ramp(thick), warp = o.warp;
   return shape([...V.mad(c, up, my), sqrt(max(...rs) ** 2 + ((max(...ys) - min(...ys)) / 2) ** 2) + max(th(0), th(0.5), th(1)) + (o.reach || 0)], local(c, F, (x, y, z) => {
     let r = sqrt(x * x + z * z);
+    if (o.lift) y -= o.lift(Math.atan2(x, z));
     if (warp) r -= warp(Math.atan2(x, z), y);
     let d = 1e9, u = 0;
     for (let i = 0; i < S.length; i++) {
@@ -252,7 +253,7 @@ export function lathe(c, line, thick, o = {}) {
         u = (i + t) / S.length;
       }
     }
-    return (sqrt(d) - th(u)) * (warp ? 0.8 : 1);
+    return (sqrt(d) - th(u)) * (warp || o.lift ? 0.8 : 1);
   }), o, local(c, F, (x, y) => clamp((y - min(...ys)) / (max(...ys) - min(...ys)))));
 }
 // a flat outline [[x, y], ...] given depth: thick (half, metres) may be a number or (x, y) → metres
