@@ -689,7 +689,8 @@ class Arms {
 // ───────── loose things: ribbons, tails, straps, hair, chains. A strand hung from a bone, written straight into bones [first, first+n)
 class Tail {
   // rig: Humanoid or Skel. from: the bone it hangs from. at: its root in the rest pose. first, n: its own bones. len: its length
-  // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a cord or a chain (bind: the way it was modelled, if not straight down)
+  // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a cord or a chain (bind: the way it was modelled, if not straight down;
+  // rest: 1 when it was modelled with bends in it, and then it may hang as it likes from its root)
   // target(i): where joint i is wanted, if anything but its weight has a say in it, and pull: how hard, 1/s
   constructor(rig, from, at, first, n, len, o = {}) {
     this.rig = rig;
@@ -701,6 +702,7 @@ class Tail {
     this.o = { grav: -8, drag: 3, stir: 0.1, dir: [0, -1, 0], hint: [0, 0, -1], ...o };
     this.sd = random() * 50;
     this.up = vdot(this.o.bind || [0, -1, 0], [0, 1, 0]) < 0 ? 1 : 0; // most ribbons are modelled hanging down
+    this.way = o.rest ? Array.from({ length: n - 1 }, (_, k) => vnorm(vsub(rig.b[first + k + 1], rig.b[first + k]))) : null;
   }
   step(dt, t, ground, grav = this.o.grav) {
     const g = this.rig,
@@ -708,7 +710,7 @@ class Tail {
       root = g.attach(this.from, this.at),
       q = g.R[this.from],
       P = this.s.p;
-    this.s.step(dt, root, vnorm(qrot(q, o.dir)), o.target, o.pull || 0, ground, grav, o.drag);
+    this.s.step(dt, root, this.way ? null : vnorm(qrot(q, o.dir)), o.target, o.pull || 0, ground, grav, o.drag);
     if (o.stir)
       for (let k = 1; k < this.n; k++) {
         const a = t * 1.6 + this.sd + k * 0.7;
@@ -722,6 +724,7 @@ class Tail {
       for (let k = 0; k < this.n; k++) {
         if (k < this.n - 1) {
           const e = vnorm(vsub(P[k + 1], P[k]));
+          if (this.way) d = qrot(r, this.way[k]);
           r = qmul(qfromTo(d, e), r);
           d = e;
         }

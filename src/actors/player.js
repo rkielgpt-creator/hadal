@@ -56,6 +56,7 @@ class Player {
     this.buf = null;
     this.lock = null;
     this.dead = false;
+    this.mired = null; // { by, k }: something round his legs. He walks at 1 - k of his pace and cannot run. Whoever put it there takes it off again
     this.inv = 0;
     this.heat = 0;
     this.charge = 0;
@@ -427,7 +428,7 @@ class Player {
       weak = 1 - 0.2 * smooth(0.32, 0.16, hp) * (1 - smooth(4, 5, this.sp));
     let want = 0,
       face = this.yaw;
-    const sprint = free && I.run && I.mag > 0.5 && this.st > 0;
+    const sprint = free && I.run && I.mag > 0.5 && this.st > 0 && !this.mired;
     this.dash = sprint;
     if ((free || slow) && I.mag > 0.12) {
       want = slow
@@ -439,7 +440,7 @@ class Player {
             : I.mag < 0.55
               ? lerp(1.15, 1.85, (I.mag - 0.12) / 0.43)
               : lerp(3.7, 4.4, smooth(0.55, 0.92, I.mag));
-      want *= weak * this.mods.speed;
+      want *= weak * this.mods.speed * (this.mired ? 1 - this.mired.k : 1);
       this.dir = I.yaw;
     }
     if (sprint) {
