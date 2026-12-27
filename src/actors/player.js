@@ -257,6 +257,7 @@ class Player {
       this.start('flare', 22);
       this.last = null;
       Growth.fire('flare');
+      Dark.pressed(this, I);
     } else if (a === 'cast') {
       this.cast.begin(I);
     } else if (a === 'heal') {
@@ -439,6 +440,7 @@ class Player {
             : I.mag < 0.55
               ? lerp(1.15, 1.85, (I.mag - 0.12) / 0.43)
               : lerp(3.7, 4.4, smooth(0.55, 0.92, I.mag));
+      if (Dark.on && !sprint) want = min(want, DARK.creep);
       want *= weak * this.mods.speed;
       this.dir = I.yaw;
     }
@@ -596,12 +598,14 @@ class Player {
     m.upper = c && c.walk ? smooth(0, 0.22, this.ct) * smooth(0, 0.3, c.dur - this.ct) : 0;
     m.into = c && c.ripo ? this.into(c) : null;
     m.stoop = c && c.hit && this.aimB && this.aimB.low ? (c.heavy ? 0.35 : 1) * this.aimB.low * smooth(0.02, c.win[0][0] - 0.04, this.ct) * (1 - smooth(c.win[0][1] + 0.04, c.win[0][1] + 0.3, this.ct)) : 0;
-    m.busy = !!(G.cut || this.cast.on);
+    m.busy = !!(G.cut || this.cast.on || Dark.on);
+    m.dark = Dark.on && !(c && !c.walk) ? 1 : 0;
+    this.body.cover = damp(this.body.cover, Dark.on ? 1 : 0, Dark.on ? 8 : 16, dt);
     m.hear = typeof Voice !== 'undefined' && Voice.left ? Voice.left() > 0.4 : false;
     m.above = !!G.lev;
     m.look = c && !c.walk ? (c.eyes ? this.look : null) : this.look;
     m.lookW = lk ? 0.85 : 0.6;
-    this.lampK = damp(this.lampK, this.dead ? 0.0 : 1, this.dead ? 0.9 : 5, dt);
+    this.lampK = damp(this.lampK, this.dead ? 0 : Dark.on ? DARK.left : 1, this.dead ? 0.9 : 5, dt);
     this.body.lampOn = this.lampK * lerp(0.72, 1, smooth(0.05, 0.4, hp)) * this.mods.lamp + this.flareK;
     this.body.fear = this.dead ? 0 : max(smooth(0.5, 0.15, hp), this.hurtT > 0 ? 1 : 0, m.fight ? 0.35 : 0);
     this.flareK = damp(this.flareK, 0, 7, dt);
@@ -718,7 +722,7 @@ class Player {
     if (c.loop) t %= c.dur;
     this.ct = t;
     this.turnAndStep(c, st, t, dt);
-    this.events(c, st, t, dt);
+    this.events(c, st, t, dt, I);
     if (this.clip !== c) return;
     if (t >= c.dur && c.then) {
       this.start(c.then, 8);
@@ -794,7 +798,7 @@ class Player {
       f();
     }
   }
-  events(c, st, t, dt) {
+  events(c, st, t, dt, I) {
     for (const [at, f] of c.ev || []) this.once('e' + at, at, () => f(this, c));
     if (this.clip !== c) return;
     // it is loudest when the blade is fastest, so it sets out before that
@@ -842,7 +846,7 @@ class Player {
         );
       });
     if (c.hold && t > c.win[0][1] + 0.1) this.charge = damp(this.charge, 0, 5, dt);
-    if (st === 'flare') this.flareEvents(t);
+    if (st === 'flare') this.flareEvents(t, I);
     if (st === 'drink') this.drinkEvents(c, t, dt);
     if (c.ripo) this.ripoEvents(c, t);
     if (st === 'kindle')
@@ -871,11 +875,12 @@ class Player {
     this.mo.drop(1.2 * k);
     Snd.play('slam', { p, v: 0.8 + 0.2 * k });
   }
-  flareEvents(t) {
+  flareEvents(t, I) {
     this.once('f0', 0.015, () => Snd.play('flareUp', { p: this.pos }));
+    if (Dark.waits(this, t, I)) return; // held: he may be about to cover it
     this.once('f', 0.1, () => {
       const f = this.body.flame,
-        k = this.mods.flare;
+        k = this.mods.flare * Dark.dazzle(this);
       this.flareK = 5.5;
       FX.flash(f, 1.7 * k, [2.6, 1.35, 0.5], 0.26);
       FX.dome(f, 2.1 * k, [1.5, 0.7, 0.2], 0.34);
@@ -994,7 +999,9 @@ class Player {
   step(f, k = 0.5) {
     const F = this.mo.steps.f[f],
       p = [F.x, F.gy, F.z],
-      v = clamp(0.2 + k * 0.42, 0.2, 0.62);
+      v = clamp(0.2 + k * 0.42, 0.2, 0.62) * (Dark.on && this.sp < 3 ? 0.45 : 1);
+    Stir.mark(F.x, F.z, 0.24, 0.55 + 0.6 * k, { kind: 'sole', yaw: F.yaw, life: 4.5 });
+    Stir.water([F.x, F.gy + 0.05, F.z], [0, 0.25, 0], 0.16, 0.3 + 0.5 * k, { out: 0.5 });
     if (F.gy < -0.01) {
       FX.splash([p[0], 0, p[2]], 0.16 + k * 0.2, 2 + ((k * 6) | 0));
       Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12) });

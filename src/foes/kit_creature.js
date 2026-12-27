@@ -339,6 +339,7 @@ class Creature extends Foe {
     this.seen = 6;
     if (this.dormant || this.dead) return 'none';
     if (this.state === 'spit') return 'flesh'; // run through: the finish does the harm (onBurn), not the blade going in
+    const dark = !this.roused && Dark.unseen();
     if (!this.roused) {
       this.rouse(true);
       d *= 1.5; // it never saw it coming
@@ -359,6 +360,7 @@ class Creature extends Foe {
       this.die(h);
       return 'flesh';
     }
+    if (dark && Dark.taken(this)) return 'flesh';
     if (this.state === 'down' || this.state === 'slung' || this.crawling) return 'flesh';
     if (this.state === 'rise' && h.heavy && this.fell(h, f)) return 'flesh';
     // a blow that throws it off its feet does that, whatever is left of its balance. A lesser one leaves it standing, and open if that was the last of it
@@ -521,6 +523,7 @@ class Creature extends Foe {
   rouse(sudden) {
     if (this.roused) return;
     this.roused = true;
+    this.mind.hunt = null;
     this.mind.alert = 1;
     this.mind.cool = sudden ? rnd(0.3, 0.7) : rnd(0.5, 1.3);
     this.role = 'flank';
@@ -584,10 +587,11 @@ class Creature extends Foe {
       // something is there. It stops, and turns to look
       w.x = w.z = 0;
       w.turn = 0.45;
-      if (this.mind.at && this.st > 0.35) w.yaw = yawOf(this.pos, this.mind.at);
+      if (this.mind.hunt) Dark.hunt(this, dt);
+      else if (this.mind.at && this.st > 0.35) w.yaw = yawOf(this.pos, this.mind.at);
       const a = this.mind.sense(dt);
       if (a >= 1) this.rouse();
-      else if (a < 0.08 && this.st > 1.5) this.set('calm');
+      else if (a < 0.08 && this.st > 1.5 && !this.mind.hunt) this.set('calm');
     } else if (S === 'notice') {
       w.x = w.z = 0;
       w.yaw = yawOf(this.pos, G.player.pos);
