@@ -105,9 +105,10 @@ void bleed(inout vec3 c,inout float r,float k,vec3 bl){float th=smoothstep(.45,.
 void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;tAU=uAmbU;tAD=uAmbD;tO=1.;tRaw=tNt=0.;tEv=tRt=1.;float wl=1.;
  vec2 gx=dFdx(vT.xy),gy=dFdy(vT.xy),qx=dFdx(vPc),qy=dFdy(vPc);int kd=int(vTk.x+.5);float ai=1.;
  if(vSt>=0){vec4 o=tisOut(vSt,vP,normalize(uEye-vP));
-  if(o.x!=0.){if(o.y<0.)discard;ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y));
-   // and where it grows out of the wall it sinks into the wall: no edge is seen there
-   wl=tisWall(vSt,vP)+(texture(uCau,vT.xy*23.+vTk.y*9.).b-.5)*.004;tRt=smoothstep(-.001,kd==4?.009:kd==2&&vT.z<1.5?.0018:.005,wl);if(tRt<.03)discard;ai*=mix(.35,1.,smoothstep(-.001,.008,wl));}}
+  // it darkens by and by as it goes down between the lips
+  if(o.x!=0.){if(o.y<0.)discard;float dn=smoothstep(0.,.014,o.z);ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=mix(1.,l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y)),dn);
+   // and where it grows out of the wall it sinks into the wall: no edge is seen there. What has pushed its way out of the belly presses the walls apart
+   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+vTk.y*9.).b-.5)*.004);tRt=smoothstep(-.001,gu?.012:kd==4?.009:kd==2&&vT.z<1.5?.0018:.005,wl);if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
  tEv=mix(.05,.38,ai*ai);
  if(kd==0)return;
  const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=vTk.y;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
@@ -128,9 +129,9 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   vec2 qf=vec2(1.7,.6)*T,qw=vec2(1.,.55)*T*.85;float fi=textureGrad(uTP,vec3(vT.xy*qf+sh.yx,0.),gx*qf,gy*qf).b;vec4 wa=textureGrad(uTP,vec3(vT.xy*qw+sh,4.),gx*qw,gy*qw),wb=textureGrad(uTP,vec3(vT.xy*qw+sh,5.),gx*qw,gy*qw);
   vec3 m=mix(dp,fl*.82,sat1(.36+1.1*(n1-.5)+.7*(fi-.5)))*(.60+.42*fi);float fs=smoothstep(.22,.80,wa.r)*smoothstep(.40,.60,n0*.7+n2*.3);m=mix(m,mix(fl*1.35,vec3(.56,.31,.27),.5)*(.55+.55*wa.r),fs*.55);m=mix(m,dp*.7,tB.a*.4);
   vec3 fc=fa*mix(vec3(.46,.17,.11),vec3(.72,.53,.41),smoothstep(.20,.85,tA.g))*(.54+.32*tA.g);fc=mix(fc,fc*vec3(.80,.36,.28),smoothstep(.38,.68,n1*.6+tA.a*.4)*.9);
-  c=mix(m,fc,ft);r=mix(.22,.19,ft);tDn=vec3(mix(fd*.20+(wb.xy-.5)*1.5,fd*.60,ft),0.);
+  float cl=smoothstep(.15,.45,gel);m=mix(m,mix(dp,fl,.55+.25*fi)*.8,cl*.75);fc=mix(fc,mix(fa,fl,.4)*(.5+.3*tA.g),cl*.7);c=mix(m,fc,ft);r=mix(.22,.19,ft);tDn=vec3(mix(fd*.20+(wb.xy-.5)*1.5,fd*.60,ft),0.);
   // more blood the nearer its hinge and in its hollows; it dries from the thin places in
-  float bk=sat1(.44+1.1*(tA.a-.5)+.22*smoothstep(.02,.0,b)-.26*ft*smoothstep(.3,.8,tA.g)+.55*(wet-.85)+.25*(n1-.5));bleed(c,r,bk*f1,bl);
+  float bk=sat1(.44+1.1*(tA.a-.5)+.22*smoothstep(.02,.0,b)-.26*ft*smoothstep(.3,.8,tA.g)+.55*(wet-.85)+.25*(n1-.5));bleed(c,r,bk*f1*(1.-.7*cl),bl);
   vec3 sk=vC.rgb*vC.rgb,pale=mix(vec3(.66,.47,.40),min(sk*1.2,vec3(.7)),.30)*(.72+.35*n2);c=mix(mix(pale,pale*vec3(.62,.20,.16),smoothstep(.35,.75,n1)*.75),c,f1);r=mix(.34,r,f1);
   c=pow(c,vec3(1.+.4*(1.-ai)));float wh=mix(.74,.60,ft*f1);raw(c,r,mix(.35,1.,f1),mix(.55,.5,f1),wh);tLC=tnt(lc,wh);tF.z=gel*.4*smoothstep(.006,0.,abs(e));tK.r=mix(1.,.55+.45*tA.g,ft)*ai;return;}
  if(kd==2){ // ── a wet string, or (sd 2) a film: what holds hide to meat, drawn out thin until it goes in slits
@@ -194,8 +195,8 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   c=mix(c*vec3(.62,.52,.42),c*vec3(1.25,1.28,1.3),tA.r)*(.42+.72*tA.r)*mix(.34,1.,tA.g);c=mix(c,c*vec3(.55,.45,.40),smoothstep(.016,.0,b)*.6);c=mix(c,mix(c*.3,bl,.7),so*.85);
   tC=vec4(sqrt(c),mix(.82,.3,so));tF=vec4(.6*so,0.,.08,0.);tK=vec4((.5+.5*tA.g)*ai,0.,0.,.12);tRaw=1.;return;}
  if(kd==12){ // something hard and brittle that lifted in a flake: its outer face as it was, a broken edge that shows its leaves (p2: how many in a metre), a new inner face
-  if(sd>0.&&vTk.z<=0.){float k=smoothstep(.0035,.0,e)*.7;tC.rgb=sqrt(mix(c,vL.y*c*1.5,k));tK.r*=ai;return;}
-  float ed=smoothstep(.0028,.0009,e),lv=.5+.5*sin((e+.0007*n1)*vTk.w*TAU);c*=mix(1.05,.62+.60*lv,ed)*(.78+.34*n2)*(.85+.3*n1);tDn=vec3((nf.a-.5)*.7,(nf.b-.5)*.7+.5*ed*(lv-.5),0.);
+  if(sd>0.&&vTk.z<=0.){float k=smoothstep(.0032*(.3+1.1*n1),.0002,e+.0012*(n2-.5))*.9;tC=vec4(sqrt(mix(c,vec3(.60,.54,.46)*(.45+.7*n2),k)),mix(r,.7,k));tK.r*=ai;tK.g*=1.-k;tF.x*=1.-k;return;}
+  float ed=sd<-2.5?0.:sd<-1.5?1.:smoothstep(.0028,.0009,e),lv=.5+.5*sin((e+.0007*n1)*vTk.w*TAU);c*=mix(1.05,.62+.60*lv,ed)*(.78+.34*n2)*(.85+.3*n1);tDn=vec3((nf.a-.5)*.7,(nf.b-.5)*.7+.5*ed*(lv-.5),0.);
   c=mix(c,mix(c*.4,bl*.8,.6),so*.8);tC=vec4(sqrt(c),mix(r+.1,.2,so));tF=vec4(max(tF.x,.6*so),0.,tF.z,0.);tK=vec4(ai,0.,0.,tK.a);tRaw=1.;if(vTk.z>0.){tLC=tnt(lc,.55);tAU=tnt(uAmbU,.55);tAD=tnt(uAmbD,.55);tNt=.55;}return;}
  if(kd==13){ // a lip of torn plate (p2: 0 iron, 1 bronze): what it wore outside is scraped off along the edge, the edge itself is bright, and inside it is dull
   float ln_=textureGrad(uCau,vec2(a*9.,b*130.)+z,vec2(gx.x*9.,gx.y*130.),vec2(gy.x*9.,gy.y*130.)).a,ls=textureGrad(uCau,vec2(a*170.,b*11.)+z,vec2(gx.x*170.,gx.y*11.),vec2(gy.x*170.,gy.y*11.)).b,ed=smoothstep(.0024,.0010,e),br=smoothstep(.013,.002,e+.008*(n1-.5))*(sd>0.?1.:.6);
@@ -205,7 +206,7 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   float rp=sin((a*.8+b)*1500.+n1*9.);if(sd<0.)c*=.86+.24*n1;tDn=vec3(rp*.10,rp*.14,0.)*(sd<0.?1.:.0)+vec3((nz.a-.5)*.4,(nz.b-.5)*.4,0.);c*=mix(1.18,1.,smoothstep(0.,.004,e));
   tC=vec4(sqrt(c),.30+.15*n2);tF=vec4(.45,0.,.75*smoothstep(.010,0.,e)+.25,0.);tK=vec4(ai,0.,0.,1.);tRaw=1.;return;}
  if(kd==15){ // slag: a black crust full of holes, and under it what has not cooled (p1: how hot)
-  tp(4.,vT.xy*T*.9+sh,gx*T*.9,gy*T*.9,3.);float h=vTk.z,ck=smoothstep(.30,.85,tA.g);c=vec3(.050,.041,.035)*(.5+1.1*tA.r)*(1.-.6*tA.b);if(sd>0.){c=mix(c,tC.rgb*tC.rgb,.6);h*=.35;}
+  tp(4.,vT.xy*T*.9+sh,gx*T*.9,gy*T*.9,3.);float h=vTk.z*(sd<-2.5?1.3:1.),ck=smoothstep(.30,.85,tA.g);c=vec3(.050,.041,.035)*(.5+1.1*tA.r)*(1.-.6*tA.b);if(sd>0.){c=mix(c,tC.rgb*tC.rgb,.75);h*=.45*smoothstep(.0045,.0,e+.003*(n1-.5));}
   float g=h*(sd<0.?ck*.7+.35*smoothstep(.55,.95,1.-tA.r):ck*.5);tC=vec4(sqrt(mix(c,vec3(1.,.30,.05),sat1(g))),.86);tK=vec4(ai,0.,sat1(g)*(.8+3.2*h),0.);tF=vec4(0.);tRaw=1.;return;}
 }
 // the layer of small relief that the body wears (tri) stays off what is raw: that has its own

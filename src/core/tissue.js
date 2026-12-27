@@ -2282,12 +2282,14 @@ class TisBit {
       e1 = vnorm(vmad(s, n, -vdot(s, n))),
       e2 = vcross(e1, n),
       t0 = site.raised();
-    // for what follows the skin: where that lies at another place of the wound's plane, and how it faces there, in the piece's own frame
-    sh.at = (x, y) => {
-      if (!site.drop(x, y, site.h0)) return null;
+    // for what follows the skin: where that lies at another place of the wound's plane, how it faces there, in the piece's own frame, and how high it is over
+    // that plane; h: how high the skin was found next to it, for on a body of many plates and folds there may be more than one skin under a place
+    sh.h = TisSkin.hit.h;
+    sh.at = (x, y, h, tol) => {
+      if (!site.drop(x, y, h, tol)) return null;
       const m = TisSkin.hit.n,
         p = vsub(site.raised(), t0);
-      return [vdot(p, e1), vdot(p, e2), vdot(p, n), vdot(m, e1), vdot(m, e2), vdot(m, n)];
+      return [vdot(p, e1), vdot(p, e2), vdot(p, n), vdot(m, e1), vdot(m, e2), vdot(m, n), TisSkin.hit.h];
     };
     build(sh);
     if (!o.normals) sh.normals();

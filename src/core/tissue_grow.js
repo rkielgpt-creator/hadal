@@ -209,13 +209,30 @@ function tisBeads(sh, at, P, fine) {
     for (const [a, b, c] of F) sh.tri(v0 + a, v0 + b, v0 + c);
   }
 }
+// where the skin lies at each of a row of places Q ([x, y] of the wound's plane), going out from place `from` both ways; l: the skin where it starts. Where it
+// ends, or drops to another skin below, it is taken to go on as it did
+function tisLay(sh, Q, from = 0, l = null) {
+  const B = [],
+    go = (k, p, q) => {
+      const dx = q ? Q[k][0] - q[0] : 0,
+        dy = q ? Q[k][1] - q[1] : 0,
+        d = hypot(dx, dy);
+      return (B[k] = sh.at(Q[k][0], Q[k][1], p[6], 0.004 + 1.4 * d) || [p[0] + dx, p[1] + dy, p[2], p[3], p[4], p[5], p[6]]);
+    };
+  go(from, l || [0, 0, 0, 0, 0, 1, sh.h], null);
+  for (let k = from + 1; k < Q.length; k++) go(k, B[k - 1], Q[k - 1]);
+  for (let k = from - 1; k >= 0; k--) go(k, B[k + 1], Q[k + 1]);
+  return B;
+}
 // the edge of a hole in something thin and stiff, bent up and rolled back all along it. at(g): the edge at g (0 to 1), in the wound's plane, side: which lip,
-// h(g): how much of it stands there, r: how tightly it is rolled, th: how thick, top under: what its two faces are painted with
+// h(g): how much of it stands there, r: how tightly it is rolled, th: how thick, thin: how
+// much of that is lost by its end, top under: what its two faces are painted with
 function tisRim(sh, o) {
   const { nc, nf, th, side } = o,
-    B = [];
-  for (let j = 0; j <= nc; j++) B.push(sh.at(...o.at(j / nc)) || (B.length ? B[j - 1].slice() : [0, 0, 0, 0, 0, 1]));
-  const C = [],
+    lip = [];
+  for (let j = 0; j <= nc; j++) lip.push(o.at(j / nc));
+  const B = tisLay(sh, lip, nc >> 1),
+    C = [],
     run = [0],
     rows = nf + 1;
   for (let j = 0; j <= nc; j++) {
@@ -243,7 +260,10 @@ function tisRim(sh, o) {
     C.push(col);
   }
   const v0 = sh.nv,
-    put = (j, q, s, b, e, P) => sh.put(q[0] + (q[3][0] * s * th) / 2, q[1] + (q[3][1] * s * th) / 2, q[2] + (q[3][2] * s * th) / 2, run[j], b, P, 1, run[j], q[4], s, e);
+    put = (j, q, s, b, e, P) => {
+      const w = (s * th * (1 - (o.thin || 0) * (q[4] / (q[4] + q[5] + 1e-6)))) / 2;
+      return sh.put(q[0] + q[3][0] * w, q[1] + q[3][1] * w, q[2] + q[3][2] * w, run[j], b, P, 1, run[j], q[4], s, e);
+    };
   for (const s of [1, -1]) for (let j = 0; j <= nc; j++) for (const q of C[j]) put(j, q, s, q[4], q[5], s > 0 ? o.top : o.under);
   const m = nc >> 1,
     a0 = C[m][1],
@@ -266,6 +286,100 @@ function tisRim(sh, o) {
         quad(v - 3, v - 2, v, v - 1);
       }
     }
+}
+// a piece of something hard that has cracked loose along the lip and is levered up there, while its far side still holds: it follows the skin it was part of,
+// and shows how thick it is where it broke. at(g): the lip at g (0 to 1), in the wound's plane, side: which lip, cut: its far border as corners [g, how far
+// out], th: how thick, tilt: how steeply it is raised, bow: how much more it bends as it goes, top(x, y): what it wears outside, under: what it is made of,
+// bed: what is seen in the place it came out of
+function tisTile(sh, o) {
+  const { side, nt, th, tilt, cut } = o,
+    G_ = [];
+  // a column of points at each corner, and more between them
+  for (let k = 0; k < cut.length - 1; k++) {
+    const n = max(1, round((cut[k + 1][0] - cut[k][0]) * o.nc));
+    for (let j = 0; j < n; j++) G_.push([lerp(cut[k][0], cut[k + 1][0], j / n), lerp(cut[k][1], cut[k + 1][1], j / n)]);
+  }
+  G_.push(cut[cut.length - 1]);
+  const nc = G_.length - 1,
+    rows = nt + 1,
+    P = [],
+    Q = [],
+    lip = G_.map(q => o.at(q[0])),
+    B = tisLay(sh, lip, nc >> 1);
+  for (let j = 0; j <= nc; j++) {
+    const [g, d] = G_[j],
+      R_ = [];
+    for (let i = 0; i <= nt; i++) R_.push([lip[j][0] + (side * d * i) / nt, lip[j][1] + ((o.slant || 0) * d * i) / nt]);
+    const C = tisLay(sh, R_, 0, B[j]);
+    for (let i = 0; i <= nt; i++) Q.push([C[i], R_[i][0], R_[i][1], (1 - i / nt) * d, g, (i / nt) * d]);
+  }
+  for (let j = 0; j <= nc; j++)
+    for (let i = 0; i <= nt; i++) {
+      const [b, x, y, k, g, t] = Q[j * rows + i],
+        f = Q[j * rows + nt][0],
+        up = vnorm([b[3], b[4], b[5]]),
+        // turned about its far border: up, and a little back over that
+        a = tilt * (1 + (o.bow || 0) * k * 40),
+        aw = vnorm([f[0] - b[0] + side * 1e-6, f[1] - b[1], f[2] - b[2]]),
+        h = sin(a) * k - 0.0006,
+        s = (1 - cos(a)) * k,
+        n = vnorm([up[0] * cos(a) + aw[0] * sin(a), up[1] * cos(a) + aw[1] * sin(a), up[2] * cos(a) + aw[2] * sin(a)]);
+      P.push([b[0] + up[0] * h + aw[0] * s, b[1] + up[1] * h + aw[1] * s, b[2] + up[2] * h + aw[2] * s, n, x, y, min(t, min(g, 1 - g) * o.long + 0.0004), h, b, up, k]);
+    }
+  const v0 = sh.nv,
+    n1 = P.length;
+  for (const p of P) sh.put(p[0], p[1], p[2], p[4], p[5], o.top(p[4], p[5]), 1, p[4], p[5], 1, p[6]);
+  for (const p of P) sh.put(p[0] - p[3][0] * th, p[1] - p[3][1] * th, p[2] - p[3][2] * th, p[4], p[5], o.under, 0.6, p[4], p[5], -1, p[6]);
+  // where it was: dark, the more so the closer the piece still lies over it. It ends where the piece has come up far enough to hide its border
+  for (let j = 0; j <= nc; j++) {
+    const d = max(1e-4, G_[j][1]),
+      m = clamp(1 - (0.0022 + th * 0.5) / (sin(tilt) * d), 0.02, 1) * nt;
+    for (let i = 0; i <= nt; i++) {
+      const f = (i / nt) * m,
+        k = min(nt - 1, f | 0),
+        p = P[j * rows + k],
+        q = P[j * rows + k + 1],
+        l = c => lerp(p[8][c] + p[9][c] * 0.0005, q[8][c] + q[9][c] * 0.0005, f - k),
+        x = lerp(p[4], q[4], f - k),
+        y = lerp(p[5], q[5], f - k);
+      sh.put(l(0), l(1), l(2), x, y, o.bed, clamp(0.06 + lerp(p[7], q[7], f - k) * 26, 0.06, 0.5), x, y, -3, 1);
+    }
+  }
+  const c = (nc >> 1) * rows,
+    flip = vdot(vcross(vsub(P[c + 1], P[c]), vsub(P[c + rows], P[c])), P[c][3]) < 0,
+    quad = (a, b, c, d) => (flip ? sh.quad(a, d, c, b) : sh.quad(a, b, c, d));
+  for (let j = 0; j < nc; j++)
+    for (let i = 0; i < nt; i++) {
+      const a = v0 + j * rows + i,
+        b = a + n1,
+        c = b + n1;
+      quad(a, a + 1, a + rows + 1, a + rows);
+      quad(b, b + rows, b + rows + 1, b + 1);
+      quad(c, c + 1, c + rows + 1, c + rows);
+    }
+  // the broken edge: down one side, along the lip, and up the other
+  const E = [];
+  for (let i = nt; i > 0; i--) E.push(i);
+  for (let j = 0; j <= nc; j++) E.push(j * rows);
+  for (let i = 1; i <= nt; i++) E.push(nc * rows + i);
+  let run = 0;
+  for (let k = 0; k < E.length; k++) {
+    const p = P[E[k]],
+      q = P[E[max(0, k - 1)]];
+    run += hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    // it does not break square: a hollow runs along it between its two faces
+    for (let s = 0; s < 3; s++) {
+      const z = s * 0.5 * th,
+        inw = s === 1 ? th * 0.22 : 0,
+        c = P[(nc >> 1) * rows + (nt >> 1)],
+        d = inw ? vmul(vnorm(vsub([c[0], c[1], c[2]], [p[0], p[1], p[2]])), inw) : [0, 0, 0];
+      sh.put(p[0] - p[3][0] * z + d[0], p[1] - p[3][1] * z + d[1], p[2] - p[3][2] * z + d[2], run, z, o.under, 1, run, z, -2, z);
+      if (k && s) {
+        const v = sh.nv - 1;
+        quad(v - 4, v - 3, v, v - 1);
+      }
+    }
+  }
 }
 // the end of a broken bone: a thick-walled pipe, snapped off at a slant in long teeth, with marrow standing in it. r: how thick, th: its wall, P Q: what it
 // is painted with outside and within
@@ -834,21 +948,20 @@ Object.assign(Tissue, {
           g.chain({ n: 9, K: 6, sub: 2, is: 0, a: [p[0], p[1], 0.002, p[2]], len, r: f => r * (1.7 - 1.3 * sin(PI * min(1, f * 1.1)) + 0.9 * f * f), paint: () => fresh, tip: 1, damp: 8, drag: 0.9, st: 0.7, feed: 0.8 });
           continue;
         }
-        const wide = rr(0.016, 0.034) * sz,
-          len = rr(0.016, 0.036) * sz,
-          turn = rr(0.9, 2.1),
+        // wax comes up before the edge in a thick shaving that rolls itself over, thin and clear at its end
+        const uc = clamp(p[1] / L, -0.6, 0.6),
+          us = min(rr(0.016, 0.03) * sz / L, 0.9 - abs(uc)),
+          H = rr(0.015, 0.026) * sz,
+          bnd = rr(0.35, 0.65),
+          roll = rr(0.0052, 0.0075) * sz,
           ph = rnd() * 9;
-        g.bit(p[0], p[1], p[2], { is: 14 }, sh => tisLeaf(sh, { org: [side * 0.001, 0, -0.001], dir: [-side * 0.3, rr(-0.2, 0.2), 1], up: [side, 0, 0.1], len, wide, w: f => 1 - 0.3 * f, bend: f => turn * f, cup: rr(0.3, 0.8), th: f => 0.0026 * (1 - 0.55 * f), end: x => 0.6 + 0.4 * pow(sin(PI * (0.08 + 0.84 * x)), 0.7) - 0.1 * (0.5 + 0.5 * sin(x * 8 + ph)), nf: 8, nc: q > 1 ? 10 : 7, top: bp, under: fresh }, rnd));
+        g.bit(...onLip(side, uc, 1), { is: 14 }, sh =>
+          tisRim(sh, { side, nc: q > 1 ? 22 : 12, nf: q > 1 ? 12 : 7, th: 0.0034, thin: 0.7, r: () => roll, top: bp, under: fresh, at: x => [site.edge(uc + (x * 2 - 1) * us, side), (uc + (x * 2 - 1) * us) * L], h: x => 0.002 + H * pow(sin(PI * pow(clamp(x, 0.001, 0.999), Math.log(0.5) / Math.log(bnd))), 0.55) * (1 + 0.07 * sin(x * 11 + ph) + 0.03 * sin(x * 29 + ph)) }),
+        ); // prettier-ignore
       }
     } else if (m === 'slag') {
-      const n = few ? 1 : min(q ? 3 : 2, 1 + round(L * 9));
-      for (let i = 0; i < n; i++) {
-        const side = i & 1 ? -1 : 1,
-          p = onLip(side, undefined, 1.02),
-          bp = site.paintAt(p[0], p[1]),
-          lift = rr(0.3, 0.75);
-        this.flake(g, p, side, lift, { is: 15, p1: rr(0.5, 0.85) }, { len: rr(0.014, 0.03) * sz, wide: rr(0.018, 0.04) * sz, th: rr(0.004, 0.0065), top: bp, under: fresh });
-      }
+      // the crust has cracked into plates; where one is levered up, what has not cooled looks out from under it
+      this.tiles(g, { is: 15, p1: rr(0.55, 0.9) }, rr(0.004, 0.0065), fresh);
     } else if (M.hard && m === 'glass') {
       for (let i = few ? 1 : min(q ? 4 : 2, 1 + round(L * 14 * rr(0.6, 1.2))); i > 0; i--) {
         const side = pick(),
@@ -858,14 +971,8 @@ Object.assign(Tissue, {
         g.bit(p[0], p[1], p[2], {}, sh => tisSpike(sh, { base: [0, 0, -0.003], dir: [side * cos(tilt), rr(-0.6, 0.6), sin(tilt)], len: rr(0.015, 0.045) * sz, r0: rr(0.004, 0.009) * sz, K: 4, rings: 3, flat: 0.22, sd: 1, paint: () => P }, rnd));
       }
     } else if (M.hard && m !== 'stone') {
-      // shell, bone, the leaves of a cuttlebone: a flake or two that lifted, its broken edge showing its layers
-      const n = few ? (rnd() < 0.6 ? 1 : 0) : min(q ? 3 : 2, 1 + round(L * 9 * rr(0.6, 1.2)));
-      for (let i = 0; i < n; i++) {
-        const side = i & 1 ? -1 : 1,
-          p = onLip(side, n > 1 ? lerp(-0.6, 0.6, i / (n - 1)) + rr(-0.15, 0.15) : rr(-0.4, 0.4), 1.02),
-          bp = site.paintAt(p[0], p[1]);
-        this.flake(g, p, side, rr(0.28, 0.7), { is: 12, p2: m === 'chalk' ? 1500 : m === 'bone' ? 500 : 1100 }, { len: rr(0.014, 0.034) * sz, wide: rr(0.018, 0.042) * sz, th: clamp(M.T * 0.28, 0.0024, 0.0052), top: bp, under: fresh });
-      }
+      // shell, bone, the leaves of a cuttlebone: a piece or two broken loose and levered up along the lip, the broken edge showing its layers
+      this.tiles(g, { is: 12, p2: m === 'chalk' ? 1500 : m === 'bone' ? 500 : 1100 }, clamp(M.T * 0.28, 0.0024, 0.0052), fresh);
     }
     // and chips of it lie in the hole
     if (M.hard && D > 0.01 && W > 0.006 && m !== 'glass' && !M.metal)
@@ -878,15 +985,26 @@ Object.assign(Tissue, {
         g.bit(x, u * L, 0, { is: m === 'wood' ? 11 : 12, hole: true, p2: 0 }, sh => tisSpike(sh, { base: [0, 0, z], dir: [rr(-1, 1), rr(-1, 1), rr(-0.2, 0.4)], len: r * rr(1.6, 3), r0: r * 0.9, r1: r * 0.35, K: 5, rings: 3, flat: rr(0.45, 0.8), paint: () => fresh }, rnd));
       }
   },
-  // a flake that has lifted along its broken side. lift: how steeply it stands (radians)
-  flake(g, p, side, lift, o, s) {
-    const { rr, rnd, q } = g,
-      ph = rnd() * 9,
-      sk = rr(-0.35, 0.35);
-    // rooted a little way out on the whole surface, it leans up towards the hole
-    return g.bit(p[0] + side * s.len * 0.75, p[1], p[2], o, sh =>
-      tisLeaf(sh, { org: [0, 0, -s.th * 0.35], dir: [-side * cos(lift), sk * 0.5, sin(lift)], up: [side * sin(lift), 0, cos(lift)], len: s.len * 1.15, wide: s.wide, w: f => 0.72 + 0.42 * f - 0.3 * f * f, side: f => sk * 0.3 * f, bend: f => 0.12 * f, cup: rr(0.1, 0.45), th: f => s.th * (1 - 0.25 * f * f), end: x => 0.7 + 0.3 * pow(sin(PI * (0.04 + 0.92 * x)), 0.7) - 0.14 * (0.5 + 0.5 * sin(x * 7 + ph)) - 0.05 * (0.5 + 0.5 * sin(x * 23 + ph * 3)), nf: 7, nc: q > 1 ? 12 : 8, rough: s.th * 0.2, top: s.top, under: s.under }, rnd),
-    );
+  // pieces of something hard, cracked loose along the lips. o: is, p1, p2, th: how thick, fresh: what it is made of
+  tiles(g, o, th, fresh) {
+    const { site, rr, rnd, q, L, long, sz, heavy } = g,
+      few = long < 0.035,
+      n = few ? (rnd() < 0.6 ? 1 : 0) : min(q ? 3 : 2, 1 + round(L * 9 * rr(0.6, 1.2)));
+    for (let i = 0; i < n; i++) {
+      const side = i & 1 ? -1 : 1,
+        big = i ? rr(0.45, 0.8) : 1,
+        uc = n > 1 ? lerp(-0.5, 0.5, (i * 0.618 + rnd() * 0.3) % 1) : rr(-0.35, 0.35),
+        us = min((rr(0.014, 0.025) * sz * big) / L, 0.92 - abs(uc)),
+        D = rr(0.013, 0.026) * sz * big,
+        c1 = rr(0.16, 0.42),
+        c2 = rr(0.58, 0.84),
+        at = x => [site.edge(uc + (x * 2 - 1) * us, side) + side * 0.0012 * (0.5 + 0.5 * sin(x * 23 + ph) * sin(x * 9 + ph)), (uc + (x * 2 - 1) * us) * L],
+        ph = rnd() * 9,
+        out = site.paintAt(...at(0.5));
+      g.bit(site.edge(uc, side), uc * L, site.half(uc), o, sh =>
+        tisTile(sh, { side, at, th: th * lerp(0.8, 1, big), tilt: rr(0.2, 0.42) * (heavy ? 1.25 : 1), slant: rr(-0.35, 0.35), long: us * L * 2, nt: q > 1 ? 4 : 3, nc: q > 1 ? 11 : 6, cut: [[0, D * rr(0.15, 0.55)], [c1, D * rr(0.7, 1.05)], [c2, D * rr(0.65, 1)], [1, D * rr(0.12, 0.5)]], top: q ? (x, y) => site.paintAt(x, y) : () => out, under: fresh, bed: fresh }),
+      ); // prettier-ignore
+    }
   },
   // ── what is molten inside runs out in a thread that sags, crusts over from its skin and its end, and is gone in a breath or two
   growHot(g) {
