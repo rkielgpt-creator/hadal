@@ -165,5 +165,40 @@ export default {
         r => [[peg(r, 330, 1.4), 0, 0], [peg(r, 270, 1.6), 0.085, 0], [runs(r, 0.06, 420, 300), 0.1, -9]],
       ]),
     },
+    // something is written on the screen while he plays (UI.showNote): a tag comes down the line to him. It must be possible to go on fighting past it
+    note: {
+      n: 6,
+      lufs: -31,
+      make: ways(0.8, [
+        // it runs down to him, and turns over once
+        r => [[runs(r, 0.17, 460, 1150), 0, -5], [pearl(r, 2050), 0.15, -1], [paper(r, 0.12, 2900, 9), 0.17, -5], [light(r, 78, 0.5), 0.155, -4]],
+        // paper first
+        r => [[paper(r, 0.2, bend([0, 1900], [0.2, 3300]), 16), 0, -2], [pearl(r, 2380), 0.17, 0], [light(r, 81, 0.5), 0.175, -5]],
+        // it knocks twice, as somebody would who has something to say
+        r => [[peg(r, 720), 0, -1], [peg(r, 760), 0.12, 0], [pearl(r, 2250), 0.121, -5], [light(r, 74, 0.5), 0.125, -5], [paper(r, 0.1, 2600, 6), 0.16, -9]],
+        // two lights, the second above the first
+        r => [[runs(r, 0.09, 700, 1000), 0, -9], [light(r, 74, 0.4), 0.07, -2], [light(r, 81, 0.5), 0.19, -3], [pearl(r, 2600), 0.071, -4]],
+        // a brass clip on the line
+        r => [[brass(r, 2050, 0.06), 0, -3], [runs(r, 0.12, 900, 520), 0.02, -8], [brass(r, 1600, 0.06), 0.14, -4], [light(r, 78, 0.5), 0.145, -3], [paper(r, 0.09, 3100, 5), 0.15, -9]],
+        // it slides, and swings to rest
+        r => [[runs(r, 0.24, 1250, 380), 0, -3], [pearl(r, 1900), 0.23, -2], [pearl(r, 2850), 0.31, -8], [light(r, 81, 0.44), 0.235, -5], [peg(r, 640), 0.232, -4]],
+      ]),
+    },
+    // what he has done so far is made fast (UI.keptNow): the line is drawn tight round its cleat, once, and holds
+    save: {
+      n: 5,
+      anew: true,
+      lufs: -32,
+      make: ways(1.1, [
+        r => [[strap(r, 0.34, 60, 210, 720), 0, 0], [peg(r, 300, 1.6), 0.33, 0], [light(r, 62, 0.8), 0.335, -6]],
+        // round it, and once more round it
+        r => [[strap(r, 0.2, 90, 160, 840), 0, -3], [strap(r, 0.24, 110, 230, 760), 0.24, -1], [peg(r, 260, 1.8), 0.47, 0], [light(r, 66, 0.8), 0.475, -7]],
+        // the end of it is laid down
+        r => [[strap(r, 0.3, 80, 260, 680), 0, -1], [thump(0.16, 150, 104, 0.08), 0.29, -1], [peg(r, 390, 1.4), 0.3, -4], [air(r, 0.24, 900, 420), 0.42, -12], [light(r, 62, 0.7), 0.31, -7]],
+        // a pawl holds what has been drawn in
+        r => [[strap(r, 0.4, 50, 120, 620), 0, -3], [brass(r, 1350, 0.05), 0.12, -9], [brass(r, 1380, 0.05), 0.25, -7], [brass(r, 1240, 0.08), 0.4, -2], [peg(r, 280, 1.7), 0.402, 0], [light(r, 69, 0.7), 0.41, -8]],
+        r => [[runs(r, 0.16, 760, 340), 0, -6], [strap(r, 0.22, 120, 270, 900), 0.12, -1], [peg(r, 330, 1.5), 0.34, 0], [pearl(r, 1500), 0.345, -9], [light(r, 66, 0.8), 0.35, -6]],
+      ]),
+    },
   },
 };
