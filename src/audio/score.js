@@ -259,6 +259,7 @@ const PLACES = {
       { n: 'ventsHum', every: [40, 110], d: [14, 26], y: 8 },
       { n: 'ventsSlag', every: [8, 26], d: [5, 12], y: 0 },
       { n: 'ventsFall', every: [60, 170], d: [18, 34], y: 3 },
+      { n: 'ventsChain', every: [30, 90], d: [10, 24], y: 6 },
     ],
   },
   ossuary: {
