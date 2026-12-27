@@ -302,11 +302,11 @@ class Penitent extends Beast {
     this.wetted = PEN_WET;
     for (let i = 0; i < (again ? 4 : 16) * FX.q; i++) Soak.steam(vadd(p, [fxr(-0.35, 0.35), fxr(-0.35, 0.4), fxr(-0.35, 0.35)]), fxr(0.8, 1.5));
     Snd.play('sizzle', { p, v: 1, r: 0.7 });
+    if (this.state === 'attack' && (this.move === 'roll' || (!again && /^(pray|spew)$/.test(this.move)))) this.breakOpen(3);
     if (again) return;
     Snd.play('crustCrack', { p });
     Debris.throwChips(p, [0, 1, 0], 'slag', 14);
     this.gust = 0;
-    if (this.state === 'attack' && /^(roll|pray|spew)$/.test(this.move)) this.breakOpen(3);
     Bus.emit('quenched', { foe: this });
   }
   rekindle() {
