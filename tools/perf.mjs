@@ -1,4 +1,4 @@
-// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--up [0.62,1.55]] [--heading 0] [--no EXT_color_buffer_float,dual]
+// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--page out.png] [--level 0] [--root dir] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--up [0.62,1.55]] [--heading 0] [--no EXT_color_buffer_float,dual]
 // Measures one repeatable view of the game from the source tree (dev.html).
 // Run python3 tools/prepare.py and python3 tools/manifest.py first.
 //
@@ -13,19 +13,22 @@
 //   soft           measured on a software GPU: milliseconds to finish a frame at phone resolution.
 //                  It moves with triangles and shaded pixels, so use it to compare two builds
 //                  on the same machine. It is not a phone frame time.
-// The same seed, steps and camera are used every run, so --shot pictures can be compared.
+// The same seed, steps and camera are used every run, so --shot pictures can be compared. --shot is the canvas as it was drawn;
+// --page is the page as the browser shows it, the canvas stretched over the stage at the screen's own pixels (and the HUD on it).
+// --level: the governor's level (App.level, 0 to 5). --root: another copy of the game to measure with this tool.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = process.argv.slice(2);
 const opt = (k, d) => {
   const i = A.indexOf('--' + k);
   return i < 0 ? d : A.splice(i, 2)[1];
 };
+const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
+const pageShot = opt('page', ''), level = +opt('level', 0);
 const tier = +opt('tier', 1), frames = +opt('frames', 5), shot = opt('shot', ''), dpr = +opt('dpr', 3);
 const meshes = A.includes('--meshes') && A.splice(A.indexOf('--meshes'), 1).length > 0; // also list which meshes carry the triangles of each pass
 const walk = +opt('walk', 0), heading = +opt('heading', 0);
@@ -77,7 +80,7 @@ try {
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
   const out = await page.evaluate(
-    async ({ tier, region, frames, shot, meshes, turn, code, walk, heading, up }) => {
+    async ({ tier, region, frames, shot, meshes, turn, code, walk, heading, up, level }) => {
       window.FORCE_Q = tier;
       Opt.v.q = tier;
       Opt.v.shake = 0;
@@ -124,6 +127,7 @@ try {
       R.Q.px = px;
       if (up) R.upK = up;
       App.resize(true);
+      if (level) App.level(level);
       for (let i = 0; i < 3; i++) {
         step(1);
         view();
@@ -219,7 +223,7 @@ try {
         tier,
         picture: [R.main.w, R.main.h],
         shown: [R.comp.w, R.comp.h],
-        canvas: [R.cw, R.ch],
+        canvas: [App.cv.width, App.cv.height],
         tris: Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, v[0]])),
         draws: Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, v[1]])),
         gl: Object.values(calls).reduce((s, n) => s + n, 0),
@@ -234,8 +238,9 @@ try {
         png,
       };
     },
-    { tier, region, frames, shot, meshes, turn, code, walk, heading, up },
+    { tier, region, frames, shot, meshes, turn, code, walk, heading, up, level },
   );
+  if (pageShot) await page.screenshot({ path: pageShot });
   if (shot) fs.writeFileSync(shot, Buffer.from(out.png.split(',')[1], 'base64'));
   delete out.png;
   if (out.meshes) {
