@@ -102,14 +102,14 @@ try {
         R.render(G.focus || G.player.pos);
       }
       // ── every way keeps its own buffers, history and memory of where things were
-      const KEYS = ['main', 'comp', 'lit_', 'ldr', 'hisA', 'hisB', 'chain', 'occ', 'vol', 'vol2', 'refl', 'dual', 'both', 'onlyColor', 'up', 'hisOk', '_pVP', '_pE', '_pF', 'scaleMul', 'outMul', 'UP', 'mipK', 'noTaa', 'masked', '_rf'];
+      const KEYS = ['main', 'comp', 'lit_', 'ldr', 'hisA', 'hisB', 'chain', 'occ', 'vol', 'vol2', 'refl', 'dual', 'both', 'onlyColor', 'up', 'hisOk', '_pVP', '_pE', '_pF', 'scaleMul', 'outMul', 'upK', 'UP', 'UQ', 'mipK', 'noTaa', 'masked', '_rf'];
       const take = c => KEYS.forEach(k => (c[k] = R[k])), give = c => (KEYS.forEach(k => (R[k] = c[k])), (R.Q.px = c.px));
       const first = {};
       take(first);
       const make = (name, o) => {
         for (const k of KEYS.slice(0, 11)) R[k] = null;
         R.chain = [];
-        Object.assign(R, { scaleMul: 1, outMul: 0, UP: first.UP, mipK: first.mipK, noTaa: 0, hisOk: 0, _pVP: null }, o);
+        Object.assign(R, { scaleMul: 1, outMul: 0, upK: [1, 1], UP: first.UP, UQ: first.UQ, mipK: first.mipK, noTaa: 0, hisOk: 0, _pVP: null }, o);
         R.Q.px = o.px || px;
         delete R.px;
         R.resize(R.cw, R.ch);

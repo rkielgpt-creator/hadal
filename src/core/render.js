@@ -45,6 +45,7 @@ const R = {
   mip0: [0, 0],
   mipK: 1,
   UP: [2.3, 0.8, 0.5, -0.5],
+  UQ: [0.5, 0.006, 0, 0],
   water: [-60, -30, 60, 150],
   init(q) {
     this.q = q;
@@ -151,11 +152,13 @@ const R = {
   },
   resize(cw, ch) {
     // cw,ch: canvas backing size
-    const s = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
+    // the picture that is shown may be larger than the one that is drawn: W,H is the shown one, gathered from several drawn ones (FS_TSR).
+    // Q.up says how: [the part of the pixels that is drawn, how many times the pixels the shown one has]
+    const u = this.P.tsr ? this.upK || this.Q.up : 0,
+      s = min(1, sqrt((this.Q.px * this.scaleMul * (u ? u[0] : 1)) / (cw * ch))),
       w = max(64, round(cw * s)),
       h = max(64, round(ch * s));
-    // the picture that is shown may be larger than the one that is drawn: W,H is the shown one, gathered from several drawn ones (FS_TSR)
-    const S = this.P.tsr ? min(1, sqrt((this.Q.px * max(this.outMul || 0, this.scaleMul)) / (cw * ch))) : s,
+    const S = this.P.tsr ? min(1, sqrt((this.Q.px * max(this.outMul || 0, this.scaleMul * (u ? u[1] : 1))) / (cw * ch))) : s,
       W = max(w, round(cw * S)),
       H = max(h, round(ch * S));
     if (this.main && this.main.w === w && this.main.h === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch) return;
@@ -163,6 +166,11 @@ const R = {
     this.ch = ch;
     this._rf = 0;
     this.up = W > w || H > h ? (W * H) / (w * h) : 0;
+    // what does not gain from either size keeps the one it had when both pictures were one: where the coarse meshes come in, the light in the water
+    const s0 = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
+      w0 = max(64, round(cw * s0)),
+      h0 = max(64, round(ch * s0));
+    this.lodH = h0;
     for (const k of ['main', 'comp', 'ldr', 'vol', 'vol2', 'refl', 'occ', 'hisA', 'hisB']) this[k] && this[k].free();
     this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
@@ -179,8 +187,8 @@ const R = {
       this.dual = this.resolveTargets();
     }
     this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
-    this.vol = new Target(W / this.Q.vd, H / this.Q.vd);
-    this.vol2 = new Target(W / this.Q.vd, H / this.Q.vd);
+    this.vol = new Target(w0 / this.Q.vd, h0 / this.Q.vd);
+    this.vol2 = new Target(w0 / this.Q.vd, h0 / this.Q.vd);
     this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
     this.chain = [];
     let a = W,
@@ -374,7 +382,7 @@ const R = {
       s = max(hypot(M[0], M[1], M[2]), hypot(M[4], M[5], M[6]), hypot(M[8], M[9], M[10]));
       d = max(0, hypot(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
     }
-    return (a._lo = m.e2 * s * this.cam.P[5] * this.main.h * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
+    return (a._lo = m.e2 * s * this.cam.P[5] * this.lodH * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
   },
   // what each pass of the last picture cost: [triangles, draw calls]
   cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
@@ -744,7 +752,7 @@ const R = {
       gl.drawBuffers(this.both);
       gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.both);
     }
-    (this.up ? this.P.tsr.use().set('uUp', this.UP) : this.P.taa.use())
+    (this.up ? this.P.tsr.use().set('uUp', this.UP).set('uUq', this.UQ) : this.P.taa.use())
       .set('uC', this.lit_.c)
       .set('uH', this.hisA.c)
       .set('uZ', this.main.d)
