@@ -48,4 +48,6 @@ Add it to `PLANTS`: colours at the root, in the middle and at the tip, how much 
 
 `Undergrowth.clear(x, z, r)` leaves nothing standing within `r` metres, for what is set down after its room was made. With a fourth number it burns away in so many seconds. `Scald` does that wherever oil, coals or metal lie on the ground.
 
+A new kind also needs a sound, or it is the only thing on the ground that makes none: `thruFern` is played when somebody goes through ferns, `treadMussels` when a foot comes down on mussels, `shyPlumose` when it draws itself in, `wakeLampweed` when it lights up (docs/SOUND.md). `node tests/sounds.mjs` names the kinds that have none.
+
 `node tools/dry.mjs tests/undergrowth.js --seed 112` checks where it grows and what it costs.

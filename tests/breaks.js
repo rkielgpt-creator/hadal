@@ -154,8 +154,15 @@ if (!ENV.REGION || /shoal/.test(ENV.REGION)) {
   for (let i = 0; i < 900 && !Assets.want(['brk_shoal']); i++) await new Promise(r => setTimeout(r, 5));
   const J = shore(0),
     was = J.map(t => t.p.map(v => v.toFixed(2)).join());
+  // blood runs down the first and the last of them
+  WallMarks.wipe();
+  for (const t of [J[0], J[J.length - 1]]) {
+    const [x, z, r] = t.solids[0].o;
+    WallMarks.add(x + r, t.p[1] + 0.4, z, 1, 0, 0.05, SPILLS.blood);
+  }
   for (const t of J[0].shell) J[0].hurt({ by: null, p: vlerp(t[0], t[1], 0.5), d: [1, 0.2, 0], hard: 4, wide: 0.8, of: t[3] });
   check(J[0].wreck && !J[0].solids.some(s => s.on), 'jars on the shore do not break');
+  check(WallMarks.n === 2 && !WallMarks.d[3] && WallMarks.d[19] > 0, 'the blood on them stays in the air, or leaves the others too');
   step(200);
   // away and back
   await go('parish.nave');

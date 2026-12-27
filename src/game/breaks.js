@@ -135,6 +135,7 @@ class Thing {
     s.on = on;
     L.r.solids = on ? L.r.solids.concat([s.o]) : L.r.solids.filter(o => o !== s.o);
     World.solidsAt = null; // they are gathered anew
+    if (!on) WallMarks.leave(s.o); // the blood that ran down it would stay in the air
   }
   // what does not break is in the way as soon as the rest no longer is
   bare() {
