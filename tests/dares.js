@@ -38,7 +38,7 @@ const calm = () => {
 };
 const seen = {};
 let lamps = 0, rooms = 0, room = null, close = 99;
-for (const region of ['parish', 'kelp']) {
+for (const region of ['parish', 'kelp', 'vents']) {
   for (const n of (await fights(region)).slice(0, 9)) {
     await go(n);
     rooms++;

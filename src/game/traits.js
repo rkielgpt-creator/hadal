@@ -40,6 +40,7 @@ Object.assign(Traits, {
     return L[0];
   },
   soften(f, d, poise, h) {
+    if (f.trait && h && h.by === G.player && Growth.worn.includes('manacle')) d *= 1.15;
     if (f.trait && f.trait.hurt) d = f.trait.hurt(f, d, poise, h);
     // a bellwether near by takes the edge off every blow but those meant for itself
     const b = G.foes.find(o => o !== f && o.trait === this.defs.bellwether && !o.dead && !o.dormant && !o.gone && dist2(o.pos, f.pos) < 8);
