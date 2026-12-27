@@ -4,7 +4,7 @@ import { Group, V, TAU, ball, cells, clamp, cut, fbm, field, hash, lerp, noise, 
 import { join, make, sheet } from '../mesh.mjs';
 import { distant } from '../far.mjs';
 import { far, stalk, steps } from './_growth.mjs';
-import { chips } from './_rock.mjs';
+import { chips, fit } from './_rock.mjs';
 const { sin, cos, abs, max, min, atan2, hypot, sqrt, floor, exp } = Math;
 const STONE = 0, SLAG = 23;
 const GLASS = [0.052, 0.05, 0.062], SCALE = [0.17, 0.142, 0.135], RUST = [0.36, 0.165, 0.075], LIME = [0.46, 0.44, 0.41], RED = [0.42, 0.035, 0.012], HOT = [1, 0.3, 0.05], WHITE = [1, 0.62, 0.2];
@@ -136,7 +136,8 @@ M.ven_slag = () => {
     pour([[0.2, 0.1, -0.4], [0.5, 0.0, -0.55], [0.82, -0.02, -0.5]], [[0.2, 0.8, -0.3], [0.1, 1, 0], [0, 1, 0]], [0.2, 0.33], [0.06, 0.08], 27),
     pour([[0.1, 0.08, 0.5], [0.16, 0.02, 0.7], [0.02, -0.04, 0.84]], [[0, 1, 0.3], [0, 1, 0], [0, 1, 0]], [0.16, 0.3], [0.05, 0.07], 33),
   ]), { name: 'ven_slag', h: 0.034, tris: 3000, tris2: 600, ao: 0.5, touch: settle(3) });
-  return join(body, Array.from({ length: 9 }, (_, i) => { const a = i * 2.39996 + 0.6, r = 0.72 + 0.2 * hash(i, 2, 8), k = 0.07 + 0.08 * hash(i, 3, 8); return splinter([sin(a) * r, 0.02 + k * 0.2, cos(a) * r * 0.8], k, i * 13 + 3); }));
+  // as wide and as high as the heap that stood here before it: its rooms were laid out for that
+  return fit(join(body, Array.from({ length: 9 }, (_, i) => { const a = i * 2.39996 + 0.6, r = 0.72 + 0.2 * hash(i, 2, 8), k = 0.07 + 0.08 * hash(i, 3, 8); return splinter([sin(a) * r, 0.02 + k * 0.2, cos(a) * r * 0.8], k, i * 13 + 3); })), [-1.079, -0.567, -0.853], [1.119, 1.188, 0.949]);
 };
 
 // a bank where they tipped it for longer than anybody remembers: pots of it piled like casks and grown together, and what was thin hanging down the front
