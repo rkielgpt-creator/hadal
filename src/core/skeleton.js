@@ -1,7 +1,7 @@
 // ───────────────────────── what is under the skin: bones where bones would be, worked out from the rig and the shape of the body ─────────────────────────
 // Skeleton.of(hide) gives a list of tapering rods in the bind pose, each {bone: the joint that moves it, a, b: its ends, ra, rb: how thick, is: what it is made of}.
-// Skeleton.near(hide, p, reach, n) gives the few of them a wound at p could lay bare. A limb gets its bone by itself. A trunk gets a spine, and ribs that follow
-// the inside of its own surface. Skeleton.plate(hide, joint) is how deep under the skin a flat bone lies there (skull, pelvis), or 0.
+// Skeleton.near(hide, p, reach, n) gives the few of them near p, Skeleton.along(hide, wound, n) those a wound could lay bare. A limb gets its bone by
+// itself. A trunk gets a spine, and ribs that follow the inside of its own surface. Skeleton.plate(hide, joint) is how deep under the skin a flat bone lies there (skull, pelvis), or 0.
 // A creature says how it differs with Skeleton.body(id, {…}):
 //   none: true              nothing in it (a coil of rope, an empty suit)
 //   is: 'bone'              the words of MATTER
@@ -212,6 +212,23 @@ const Skeleton = {
     if (out.length > n) out.length = n;
     return out.map(x => x.s);
   },
+  // the bones a wound could lay bare: those nearest to the line it runs along, from the skin down to its floor
+  along(h, w, n = 8) {
+    const L = this.of(h),
+      out = [],
+      P = [],
+      reach = max(w.W, 0.012) + 0.012;
+    if (!L.length) return out;
+    for (let i = -2; i <= 2; i++) for (const e of [0, 0.5, 1]) P.push(w.floor(i * 0.45, [0, 0, 0], e));
+    for (const s of L) {
+      let d = 1e9;
+      for (const p of P) d = min(d, this.gap(s, p));
+      if (d < reach) out.push({ s, d });
+    }
+    out.sort((x, y) => x.d - y.d);
+    if (out.length > n) out.length = n;
+    return out.map(x => x.s);
+  },
   gap(s, p) {
     const d = vsub(s.b, s.a),
       t = clamp(vdot(vsub(p, s.a), d) / (vdot(d, d) || 1), 0, 1);
@@ -225,4 +242,4 @@ Skeleton.body('ebb', { is: 'wood', limbs: [6, 7, 8, 10, 11, 12, 14, 15, 16, 17, 
 Skeleton.body('abbess', { limbs: [6, 7, 8, 10, 11, 12], ribs: { n: 10, slope: 0.2 }, plates: { 5: 0.012 } });
 Skeleton.body('widow', { trunk: [22, 2, 1, 3], back: [0, 1, 0], thick: 0.7, limbs: [10, 11, 13, 14, 16, 17, 19, 20, 25, 26, 27, 28], ribs: { from: 0.3, to: 0.95, n: 9, r: 0.006, round: 0.7 } });
 Skeleton.body('hermit', { limbs: [2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18] });
-for (const id of ['hound', 'gleaner', 'hollow']) Skeleton.body(id, { none: true });
+for (const id of ['hound', 'gleaner', 'hollow', 'hero']) Skeleton.body(id, { none: true });

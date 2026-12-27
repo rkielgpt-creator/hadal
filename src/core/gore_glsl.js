@@ -2,21 +2,25 @@
 // A wound is a bowl let into the surface of the bind pose: L along the blade's path, W across it, D deep, its rim torn by noise seeded by the blow.
 // The eye's ray is followed down into the bowl exactly (one quadratic), so walls, floor and layers sit where they would really be.
 // Table (R.gore): one line per body, 8 texels per wound; the lines after GORE_LINES describe materials (see Wounds.table).
+const WOUND_T = 44, // texels of a body's line that one wound takes: 20 for itself, then three for each bone under it
+  WOUND_BONES = 8;
 const GORE = {
   // vertex: a_wd = push along the normal, change of normal. a_wp = paint: fresh fluid, dried, ruin, scorch
   vd: `
 #ifdef WND
+#define WT ${WOUND_T}
 layout(location=10) in vec4 a_wd;layout(location=11) in vec4 a_wp;uniform highp sampler2D uGT;uniform int uGR;uniform int uGN;uniform vec4 uGS;uniform vec4 uGJ;out vec4 vWb;out vec4 vWp;flat out uint vWm;
 #endif`,
   v: `
 #ifdef WND
- vWb=vec4(b,a_wd.x*.16);vWp=a_wp;uint wm=0u;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,uGR),0);vec3 d=b-c.xyz;if(dot(d,d)<c.w*c.w)wm|=1u<<uint(i);}vWm=wm;
+ vWb=vec4(b,a_wd.x*.16);vWp=a_wp;uint wm=0u;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*WT,uGR),0);vec3 d=b-c.xyz;if(dot(d,d)<c.w*c.w)wm|=1u<<uint(i);}vWm=wm;
  b+=n*vWb.w;n=normalize(n+a_wd.yzw*2.);
  // a blow runs out through soft matter as a wave (uGS: where, how long ago; uGJ: which way, how far). Metal and bone do not follow
  if(uGJ.w>0.){float l=distance(b,uGS.xyz),q=uGS.w*3.4-l;if(q>0.)b+=(uGJ.xyz+n*.6)*uGJ.w*(1.-a_mat.g)*exp(-l*4.5-uGS.w*7.5)*sin(q*21.)*min(1.,q*14.);}
 #endif`,
   fd: `
 #ifdef WND
+#define WT ${WOUND_T}
 in vec4 vWb;in vec4 vWp;flat in uint vWm;uniform highp sampler2D uGT;uniform int uGR;uniform vec4 uGB;uniform vec4 uGC;
 vec4 gt(int r,int i){return texelFetch(uGT,ivec2(i,r),0);}
 // coarse and fine noise about zero, softened where the picture is too small to hold it
@@ -29,7 +33,7 @@ uniform int uGN;uniform float uGE;
 // what glows with heat t: dull red, orange, straw
 vec3 ghot(float t){t=sat01(t);float q=t*t;return vec3(3.4*q,1.5*q*q,.42*q*q*q*t);}
 // a body that is dissolving goes from its wounds outward
-float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,uGR),0);if(c.w<=0.)continue;float L=texelFetch(uGT,ivec2(i*8+1,uGR),0).w;vec3 d=vWb.xyz-c.xyz;k=max(k,exp(-dot(d,d)/(L*L*2.2+.012)));}return k;}
+float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*WT,uGR),0);if(c.w<=0.)continue;float L=texelFetch(uGT,ivec2(i*WT+1,uGR),0).w;vec3 d=vWb.xyz-c.xyz;k=max(k,exp(-dot(d,d)/(L*L*2.2+.012)));}return k;}
 #endif`,
   f: `
 #ifdef WND
@@ -47,10 +51,10 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
   if(dr>0.)alb=mix(alb,gblood(pu,wfp)*.42+vec3(.003),dr*.8);rough=mix(rough,.55,dr*.7);
   // the wounds themselves: find the one this ray goes deepest into, and gather lips, bruises and runs from all of them
   float bt=0.,lip=0.,br=0.,run=0.,edg=0.,crk=0.;int bi=-1;vec4 hp=vec4(0.);vec3 ln=vec3(0.);vec3 lipc=vec3(0.);uint m=vWm;
-  for(int i=0;i<16;i++){if(m==0u)break;bool on=(m&1u)==1u;m>>=1u;if(!on)continue;int k=i*8;
+  for(int i=0;i<16;i++){if(m==0u)break;bool on=(m&1u)==1u;m>>=1u;if(!on)continue;int k=i*WT;
    vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),g=gt(uGR,k+5),f=gt(uGR,k+6);
    vec3 q=vWb.xyz-c.xyz,s=cross(n.xyz,t.xyz);float L=t.w,W=max(n.w,wfp*2.6*step(.004,n.w)),D=d.x,y=dot(q,t.xyz),x=dot(q,s),h=min(dot(q,n.xyz)+vWb.w,0.);
-   float x0=x;x-=d.y*(y*y-L*L*.33);vec2 z=gn(vec2(y*3.2+e.z*7.3,e.z*3.1+x*1.3),wfp*3.2);x+=(z.x*1.7+z.y*.8)*W*d.z;
+   float x0=x;vec2 z=gn(vec2(y*3.2+e.z*7.3,e.z*3.1+x*1.3),wfp*3.2);x+=(z.x*1.7+z.y*.8)*W*d.z;
    float u=y/L,v=x/W,r2=u*u+v*v,r=sqrt(r2)+1e-4,C=D*(1.-r2)+h;
    if(C>0.){vec3 vv=vec3(dot(Vb,s),dot(Vb,t.xyz),max(dot(Vb,n.xyz),.08));float iL=1./(L*L),iW=1./(W*W),A=-D*(vv.y*vv.y*iL+vv.x*vv.x*iW),B=-vv.z+2.*D*(y*vv.y*iL+x*vv.x*iW);
     float ta=2.*C/max(-B+sqrt(max(B*B-4.*A*C,0.)),1e-5);if(ta>bt){bt=ta;bi=i;hp=vec4(x-vv.x*ta,y-vv.y*ta,ta*vv.z,C);}}
@@ -78,7 +82,7 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
   if(wetk>0.){vec2 op=gt(int(uGC.w),5).yz;float th=mix(op.x*.7,op.x,sat01(wetk*.6+vWp.x*.6-pn.x*.8));vec3 tint=mix(vec3(1.),uGB.rgb/max(max(uGB.r,uGB.g),max(uGB.b,1e-4)),.8)*.62;
    vec3 bl=gblood(pu+pn*.02,wfp);float rd_=sat01((bl.r-bl.b)*9.);th=mix(th,max(th,.88),rd_);alb=mix(alb,mix(alb*tint,bl*(.7+.6*dt.b),th),wetk);rough=mix(rough,op.y,wetk);metal*=1.-wetk*th;Nb=normalize(mix(Nb,nb+vec3(pn.x,pn.y,pn.x)*.12,wetk*.6));wCoat=wetk;wEm+=bl*wetk*(uGB.w*th*(1.-rd_)+.22*rd_);}
   if(bi>=0){ // down inside
-   int k=bi*8;vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),f=gt(uGR,k+6);n.w=max(n.w,wfp*2.6*step(.004,n.w));vec3 s=cross(n.xyz,t.xyz);int ro=int(e.x),ri=int(e.y);
+   int k=bi*WT;vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),f=gt(uGR,k+6);n.w=max(n.w,wfp*2.6*step(.004,n.w));vec3 s=cross(n.xyz,t.xyz);int ro=int(e.x),ri=int(e.y);
    vec4 o0=gt(ro,0),o1=gt(ro,1),o2=gt(ro,2),o3=gt(ro,3),i0=gt(ri,0),i1=gt(ri,1),i2=gt(ri,2),i3=gt(ri,3),i4=gt(ri,4);
    float D=d.x,z=hp.z,df=sat01(z/D);vec3 Nw=normalize(vec3(-2.*D*hp.x/(n.w*n.w),-2.*D*hp.y/(t.w*t.w),1.));
    vec2 P=vec2((hp.x<0.?-1.:1.)*length(vec2(hp.x,D*hp.x*hp.x/(n.w*n.w))),hp.y);float dl=wfp*512.;float jl=pn.y*.011+pn.x*.007;bool out_=z+jl*.6<o0.w;vec4 ly=out_?vec4(o2.w,o3.w,0.,0.):vec4(i3.w,i4.w,0.,0.);
