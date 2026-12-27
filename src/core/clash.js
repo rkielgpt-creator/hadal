@@ -1,4 +1,9 @@
 // ───────────────────────── everything else that collides: the blade against stone, ground and water; candles, jars and crates; feet; falls ─────────────────────────
+// how far p is from the blade from a along d (length2 is d·d): worked out once a stroke for all the pieces and wicks it may touch
+function bladeGap(p, a, d, length2) {
+  const u = sat(((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / length2);
+  return hypot(p[0] - (a[0] + d[0] * u), p[1] - (a[1] + d[1] * u), p[2] - (a[2] + d[2] * u));
+}
 const Clash = {
   key: null, // the stroke going on now
   dug: null, // where its tip first touched the ground
@@ -22,10 +27,12 @@ const Clash = {
     if (s < 2.5) return;
     this.floor(b0, b1, v, s, big);
     this.walls(p, a0, b0, a1, b1, v, s, big);
-    this.wicks(a0, b0, a1, b1, v);
+    const d = vsub(b1, a1),
+      length2 = vdot(d, d) || 1;
+    this.wicks(a1, b1, d, length2, v);
     // things lying about are knocked on by it
     for (const q of Debris.pieces)
-      if (q.t > 0.5 && !this.rung.has(q) && vdist(q.x, vmad(a1, vsub(b1, a1), clamp(vdot(vsub(q.x, a1), vsub(b1, a1)) / (vdot(vsub(b1, a1), vsub(b1, a1)) || 1), 0, 1))) < q.r * 0.8 + 0.08) {
+      if (q.t > 0.5 && !this.rung.has(q) && bladeGap(q.x, a1, d, length2) < q.r * 0.8 + 0.08) {
         this.rung.add(q);
         const k = clamp(0.25 / q.r, 0.3, 1.4);
         for (let c = 0; c < 3; c++) {
@@ -90,17 +97,20 @@ const Clash = {
   },
   // pillars, trunks, walls: World.solids are circles on the ground
   walls(p, a0, b0, a1, b1, v, s, big) {
-    for (const q of World.solids) {
-      if (this.rung.has(q) || abs(q[0] - b1[0]) > q[2] + 1.6 || abs(q[1] - b1[2]) > q[2] + 1.6) continue;
-      const dx = b1[0] - a1[0],
-        dz = b1[2] - a1[2],
-        ox = a1[0] - q[0],
+    const dx = b1[0] - a1[0],
+      dz = b1[2] - a1[2],
+      A = dx * dx + dz * dz;
+    if (A < 1e-6) return;
+    // only what stands in the tip's square of the world and round it, in the order World.solids has them (all of them, if something breakable
+    // has been added since)
+    for (const q of World.blockers(b1[0], b1[2], 1.6)) {
+      if (abs(q[0] - b1[0]) > q[2] + 1.6 || abs(q[1] - b1[2]) > q[2] + 1.6 || this.rung.has(q)) continue;
+      const ox = a1[0] - q[0],
         oz = a1[2] - q[1],
-        A = dx * dx + dz * dz,
         B = ox * dx + oz * dz,
         C = ox * ox + oz * oz - q[2] * q[2],
         D = B * B - A * C;
-      if (A < 1e-6 || (D < 0 && C > 0)) continue;
+      if (D < 0 && C > 0) continue;
       const u = (-B - Math.sqrt(max(0, D))) / A;
       if (C > 0 && (u < 0 || u > 1)) continue;
       const w = C > 0 ? 0 : hypot(p.pos[0] - q[0], p.pos[2] - q[1]) || 1, // so close that the hilt is past its face: he struck it right in front of him
@@ -123,13 +133,10 @@ const Clash = {
     }
   },
   // candle flames in the way go out, with a thread of smoke and a splash of wax
-  wicks(a0, b0, a1, b1, v) {
+  wicks(a1, b1, d, length2, v) {
     for (const f of FX.flames) {
       if (f.s > 0.1 || f.out || abs(f.p[0] - b1[0]) > 1.7 || abs(f.p[2] - b1[2]) > 1.7) continue;
-      const d = vsub(b1, a1),
-        u = clamp(vdot(vsub(f.p, a1), d) / (vdot(d, d) || 1), 0, 1),
-        q = vmad(a1, d, u);
-      if (vdist(q, f.p) > 0.17) continue;
+      if (bladeGap(f.p, a1, d, length2) > 0.17) continue;
       f.out = 1;
       f.was = f.on === undefined ? 1 : f.on;
       f.on = 0;
