@@ -68,14 +68,16 @@ try {
     if (!settings) Opt.v.q=tier;
     // The shake phase uses wall time. Keep the camera identical between runs.
     Opt.v.shake=0;
-    // Every prop by itself and none left out, each in the level of detail that its own distance and size ask for.
-    const unbatched=(list,i,planes,mirror,lk,E)=>{
+    // Every prop by itself and none left out, each in the level of detail that it took in the picture this is compared with (took),
+    // or that its own distance and size ask for.
+    const took=new Map(), unbatched=(list,i,planes,mirror,lk,E)=>{
       const s=list[i], I=Batches.lists.get(s.vao), m=s.mesh;
       if (!I || I.n!==s.n) { Batches.whole(s,mirror,lk);return i; }
       const lone=I.lone=I.lone||[0,1,2].map(l=>Batches.port(I,'lone'+l,l));
       for (let k=0;k<I.n;k++) if (!I.hidden?.[k]) {
         const b=I.boxes, away=[0,1,2].map(a=>Math.max(0,Math.abs(b[k*6+a]-E[a])-b[k*6+3+a])),
-          d=Math.hypot(...away)/I.size[k], from=(s.lod||24)*lk, l=!m.k2?0:mirror||(m.lacks?s.d:d)>from?1:m.k3 && !m.lacks && d>from*Batches.MIDDLE?2:0;
+          d=Math.hypot(...away)/I.size[k], from=(s.lod||24)*lk, id=I.first+k,
+          l=took.has(id)?took.get(id):!m.k2?0:mirror||(m.lacks?s.d:d)>from?1:m.k3 && !m.lacks && d>from*Batches.MIDDLE?2:0;
         gl.bindBuffer(gl.ARRAY_BUFFER,lone[l].buf);
         gl.bufferData(gl.ARRAY_BUFFER,I.source,gl.DYNAMIC_DRAW,k*16,16);
         m.draw(lone[l].vao,1,l);
@@ -120,10 +122,15 @@ try {
         checks[name]={peak,changed,owner,rms:Math.sqrt(sq/a.length)};
       };
       const scene=R.drawScene, draw=Batches.draw, visible=PoseBounds.visible,
-        follow=R.follow, resolve=R.addUp;
+        follow=R.follow, resolve=R.addUp, send=Batches.send;
+      Batches.send=function(list,start,end,first,key,ids,count,lod,one){
+        for (let i=0;i<count;i++) took.set(ids[i],lod);
+        return send.call(this,list,start,end,first,key,ids,count,lod,one);
+      };
       R.drawScene=function(pre,...args){
         if (pre==='d') return scene.call(this,pre,...args);
         const target=pre==='r'?this.refl:this.main;
+        took.clear();
         gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         scene.call(this,pre,...args);
         const actual=read(target);
