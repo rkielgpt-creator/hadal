@@ -242,7 +242,7 @@ class Casting extends Beast {
   }
   // out of the clay
   born() {
-    this.wake();
+    this.wake(true);
     this.mind.cool = 0.4;
     this.voice('emerge');
   }

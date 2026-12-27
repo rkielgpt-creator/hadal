@@ -168,7 +168,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   // ───── the small sounds of choosing (tools/sound/recipes/menus.mjs). what: nothing for a choice, 1 for merely passing over one, or one of TICKS.
   // at: how far along a slider stands, 0..1
-  TICKS: { 1: ['hover', 0.5], back: ['uiBack', 0.5], on: ['uiOn', 0.5], off: ['uiOff', 0.5], notch: ['uiNotch', 0.5], open: ['uiOpen', 0.45], shut: ['uiShut', 0.4], fold: ['fold', 0.5], no: ['deny', 0.6], held: ['breathHeld', 0.6], free: ['breathFree', 0.6] },
+  TICKS: { 1: ['hover', 0.5], back: ['uiBack', 0.5], on: ['uiOn', 0.5], off: ['uiOff', 0.5], notch: ['uiNotch', 0.5], open: ['uiOpen', 0.45], shut: ['uiShut', 0.4], fold: ['fold', 0.5], note: ['note', 0.5], saved: ['save', 0.5], no: ['deny', 0.6], held: ['breathHeld', 0.6], free: ['breathFree', 0.6] },
   tick(what, at) {
     const [n, v] = this.TICKS[what] || ['ui', 0.5],
       t = performance.now();
@@ -341,6 +341,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     if (!q) box.innerHTML = '';
     else if (!q.shown) {
       q.shown = true;
+      this.tick('note');
       box.innerHTML = '<div class="note">' + q.svg + '<b>' + esc(q.title) + '</b>' +
         (q.text ? '<span>' + esc(q.text) + '</span>' : '') + '</div>';
     }
@@ -365,6 +366,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.el.kept.textContent = ok ? 'Saved' : 'Could not save';
     this.el.kept.classList.toggle('saved', !!ok);
     this.vis('kept', 1);
+    this.tick(ok ? 'saved' : 'no');
     clearTimeout(this.kt);
     this.kt = setTimeout(() => this.vis('kept', 0), ok ? 1500 : 5000);
   },
@@ -436,6 +438,23 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       on: () => UI.shown.heavy === 2 && (G.kills || 0) > 0 && UI.foeNear(),
       ok: () => G.did.parry,
       pr: 0.5,
+    },
+    cover: {
+      a: ['flare'],
+      p: ['LB'],
+      i: 'flare',
+      x: 'Hold it to cover your lantern',
+      on: () => UI.shown.flare === 2 && !G.combat && Dark.chance(),
+      ok: () => G.did.cover,
+    },
+    wild: {
+      a: ['flare'],
+      p: ['LB'],
+      i: 'flare',
+      x: 'Hold it to cover your lantern, and stand still',
+      on: () => !G.combat && !Dark.on && Wild.beside(),
+      ok: () => G.did.wild,
+      pr: 0.2,
     },
     ripo: {
       k: ['Left click'],
@@ -561,6 +580,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       const b = E.touch.querySelector('.heal');
       b.classList.toggle('dim', !p.flask);
     }
+    if (this._dk !== Dark.on) E.touch.querySelector('.flare').classList.toggle('shut', (this._dk = Dark.on));
     if (this.bf) {
       const f = this.bf,
         b = E.boss.children[1].firstElementChild.children;

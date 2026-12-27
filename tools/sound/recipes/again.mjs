@@ -135,6 +135,27 @@ export default {
         () => [drawn(0.32, 0.9, 2300), [helm(0.52, 108, 80, 'uo', 0.6, 0.35, 0.55), 0.55, 0.36], blown(0.5, 0.45, 0.36)],
       ][i]())),
     },
+    // he means to strike and has nothing left to do it with (HeroBody.press): the anchor comes up a hand's breadth, or not at all
+    strain: {
+      n: 7,
+      lufs: -25,
+      make: say(0.1, i => lay(...[
+        // it is out of him before he has moved, and the chain sinks back
+        () => [[helm(0.15, 128, 86, 'u', 0.65, 0.5, 0.55), 0.6, 0], blown(0.3, 1, 0.02, 0.84), [links(0.22, 8, fade(), 0.3, 0.7), 0.16, 0.12]],
+        // his hands slip on the leather
+        () => [[strain(0.16, 0.6, 260, 120), 0.3, 0], [cloth(0.14, hump(0.4, 0.13), 0.5), 0.3, 0], drawn(0.12, 1.05, 3200, 0.13, 0.55), [knock('hollow', 1, 0.0014), 0.14, 0.17], blown(0.24, 0.8, 0.26, 0.88)],
+        // the ring of it is lifted, and falls
+        () => [[helm(0.2, 112, 130, 'o', 0.7, 0.35, 0.7), 0.5, 0], [strain(0.2, 0.9, 60, 110), 0.1, 0], [knock('iron', 1.7, 0.0012), 0.3, 0.23], [links(0.2, 9, fade(), 0.3, 0.7), 0.2, 0.22], blown(0.24, 0.9, 0.24, 0.84)],
+        // through his teeth
+        () => [[nz(0.26, hump(0.06, 0.26, 1.3), sweep(4300, 2600, 0.24), 1.4), 0.55, 0], [helm(0.24, 104, 92, 'u', 0.8, 0.6, 0.4), 0.3, 0.01], [rattle('iron', 0.4, 7, 0.3, 1.1, fade(0.8), 0.0007), 0.13, 0.06]],
+        // twice, and the second is less than the first
+        () => [[helm(0.1, 136, 104, 'e', 0.6, 0.5, 0.6), 0.55, 0], blown(0.13, 0.9, 0.05, 0.9), [helm(0.13, 118, 84, 'u', 0.7, 0.6, 0.45), 0.4, 0.2], blown(0.26, 0.8, 0.24, 0.82), [links(0.12, 4, fade(), 0.3, 0.6), 0.08, 0.02]],
+        // his knee gives a little
+        () => [blown(0.2, 1, 0, 0.88), [knock('hollow', 1.5, 0.002), 0.3, 0.08], [cloth(0.24, hump(0.3, 0.23), 0.4), 0.3, 0.04], [rattle('iron', 0.5, 5, 0.2, 1, fade(0.8), 0.0007), 0.12, 0.09], drawn(0.24, 1, 3000, 0.22, 0.5)],
+        // it scrapes over the ground, and that is all
+        () => [[helm(0.17, 120, 98, 'oa', 0.75, 0.45, 0.6), 0.42, 0], [grains(0.2, 60, 1500, 5200, 1.2, mid()), 0.5, 0.05], [knock('iron', 1.3, 0.0009), 0.16, 0.06], blown(0.3, 0.8, 0.16, 0.86)],
+      ][i]())),
+    },
     // it is over, for now
     breathEase: {
       n: 4,
