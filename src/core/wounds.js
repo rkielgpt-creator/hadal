@@ -25,15 +25,15 @@ const MATTER = {
   slag: { c: [0.05, 0.04, 0.035], T: 0.014, rag: 0.9, lip: 0, crack: 0.1, rough: 0.8, n: 2, tex: 'SLAG', s: 3, soft: 0.4, hard: 0.8, hot: 1, chips: 'stone', sound: 'crackStone', old: 'hitShell' },
   silt: { c: [0.2, 0.19, 0.15], T: 0.5, rag: 0.8, lip: 0.004, rough: 0.98, n: 1, tex: 'SAND', s: 4, soft: 1.2, sound: 'cutCloth', old: 'hitCloth' },
 };
-// ───── what is under the surface. fat [r,g,b, how thick], flesh [r,g,b], deep [r,g,b, from what depth], glow [r,g,b] in the depth, roe how much of it
+// ───── what is under the surface. fat [r,g,b, how thick], flesh [r,g,b], fibre how stringy, bone [r,g,b, how deep it lies], deep [r,g,b, from what depth], glow [r,g,b] in the depth, roe how much of it
 const INSIDE = {
-  meat: { fat: [0.74, 0.55, 0.3, 0.009], flesh: [0.27, 0.028, 0.022], deep: [0.5, 0.42, 0.32, 0.05], rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
-  drowned: { fat: [0.6, 0.62, 0.5, 0.009], flesh: [0.4, 0.05, 0.045], deep: [0.07, 0.009, 0.011, 0.042], glow: [0.012, 0.004, 0.003], roe: 0.85, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
-  blubber: { fat: [0.82, 0.68, 0.46, 0.05], flesh: [0.42, 0.07, 0.06], deep: [0.2, 0.02, 0.02, 0.09], rough: 0.2, sss: 0.9, coat: 1, n: 1.1, tex: 'SLIME', s: 5 },
+  meat: { fat: [0.74, 0.55, 0.3, 0.009], flesh: [0.27, 0.028, 0.022], deep: [0.12, 0.012, 0.011, 0.05], bone: [0.62, 0.54, 0.4, 0.05], fibre: 1, rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
+  drowned: { fat: [0.6, 0.62, 0.5, 0.009], flesh: [0.4, 0.05, 0.045], deep: [0.07, 0.009, 0.011, 0.042], glow: [0.012, 0.004, 0.003], bone: [0.5, 0.52, 0.42, 0.056], fibre: 0.85, roe: 0.42, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
+  blubber: { fat: [0.82, 0.68, 0.46, 0.05], flesh: [0.42, 0.07, 0.06], deep: [0.2, 0.02, 0.02, 0.09], fibre: 0.7, rough: 0.2, sss: 0.9, coat: 1, n: 1.1, tex: 'SLIME', s: 5 },
   jelly: { fat: [0.24, 0.42, 0.46, 0.014], flesh: [0.1, 0.24, 0.32], deep: [0.03, 0.1, 0.16, 0.05], glow: [0.03, 0.22, 0.34], rough: 0.08, sss: 1, coat: 1, n: 0.8, tex: 'MEMBRANE', s: 4 },
   hollow: { fat: [0.02, 0.018, 0.016, 0.004], flesh: [0.004, 0.004, 0.004], deep: [0, 0, 0, 0.02], rough: 0.9, sss: 0, coat: 0, n: 0.5, tex: 'IRON', s: 6 },
-  wood: { fat: [0.4, 0.25, 0.13, 0.02], flesh: [0.26, 0.14, 0.065], deep: [0.07, 0.035, 0.018, 0.06], rough: 0.7, sss: 0.1, coat: 0, n: 1.8, tex: 'WOOD', s: 3 },
-  rope: { fat: [0.4, 0.31, 0.2, 0.02], flesh: [0.23, 0.17, 0.1], deep: [0.03, 0.022, 0.015, 0.06], rough: 0.9, sss: 0, coat: 0.1, n: 2, tex: 'ROPE', s: 8 },
+  wood: { fibre: 0.9, fat: [0.4, 0.25, 0.13, 0.02], flesh: [0.26, 0.14, 0.065], deep: [0.07, 0.035, 0.018, 0.06], rough: 0.7, sss: 0.1, coat: 0, n: 1.8, tex: 'WOOD', s: 3 },
+  rope: { fibre: 1, fat: [0.4, 0.31, 0.2, 0.02], flesh: [0.23, 0.17, 0.1], deep: [0.03, 0.022, 0.015, 0.06], rough: 0.9, sss: 0, coat: 0.1, n: 2, tex: 'ROPE', s: 8 },
   wax: { fat: [0.85, 0.68, 0.42, 0.03], flesh: [0.72, 0.44, 0.2], deep: [0.4, 0.17, 0.06, 0.07], glow: [0.05, 0.02, 0.004], rough: 0.32, sss: 1, coat: 0.5, n: 0.7, tex: 'WAX', s: 4 },
   marrow: { fat: [0.72, 0.6, 0.42, 0.012], flesh: [0.42, 0.08, 0.06], deep: [0.12, 0.012, 0.012, 0.05], rough: 0.4, sss: 0.5, coat: 0.7, n: 2, tex: 'MARROW', s: 9 },
   stone: { fat: [0.3, 0.31, 0.3, 0.02], flesh: [0.22, 0.23, 0.23], deep: [0.1, 0.11, 0.11, 0.08], rough: 0.92, sss: 0, coat: 0, n: 2, tex: 'STONE', s: 3 },
@@ -47,6 +47,11 @@ const LAYER_IS = {
   WOOD: 'wood', NACRE: 'shell', MAIL: 'iron', KELP: 'leather', ROPE: 'rope', FLESH: 'flesh', GLASS: 'glass', FISHSKIN: 'leather', WAX: 'wax', TAR: 'tar', GILT: 'wood',
   BARNACLE: 'shell', NET: 'rope', SLAG: 'slag', SOOT: 'stone', VELVET: 'cloth', WOOL: 'cloth', IVORY: 'bone', MARROW: 'bone', MOSS: 'leather', LEAF: 'leather',
   OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin',
+}; // prettier-ignore
+// ───── what is likely to be inside something that looks like this, and what runs out of it (Wounds.guess)
+const MADE_OF = {
+  skin: ['drowned', 'brine'], flesh: ['drowned', 'brine'], bone: ['marrow', 'blood'], shell: ['jelly', 'brine'], wood: ['wood', 'tar'], rope: ['rope', 'water'],
+  wax: ['wax', 'wax'], tar: ['drowned', 'tar'], stone: ['stone', 'dust'], glass: ['light', 'light'], iron: ['hollow', 'water'], bronze: ['hollow', 'water'], slag: ['slag', 'slag'], silt: ['silt', 'silt'],
 }; // prettier-ignore
 // ───── the table the shader reads
 const GoreTable = {
@@ -112,7 +117,9 @@ const GoreTable = {
       this.put(r, 2, o.deep[0], o.deep[1], o.deep[2], o.deep[3] === undefined ? D.deep[3] : o.deep[3]);
       this.put(r, 3, g[0], g[1], g[2], max(0, LAYERS.indexOf(o.tex)));
       this.put(r, 4, o.rough, o.sss, o.coat, o.s);
-      this.put(r, 5, o.roe || 0, sp.op === undefined ? 0.9 : sp.op, sp.rough || 0.1, 0);
+      this.put(r, 5, o.roe || 0, sp.op === undefined ? 0.9 : sp.op, sp.rough || 0.1, o.fibre || 0);
+      const bo = o.bone || [0, 0, 0, 0];
+      this.put(r, 8, bo[0], bo[1], bo[2], bo[3]);
       this.put(r, 6, e[0], e[1], e[2], o.eggGlow || 0);
       const c = sp.c2 || [0, 0, 0, 0];
       this.put(r, 7, c[0], c[1], c[2], c[3] === undefined ? 1 : c[3]);
@@ -550,6 +557,10 @@ class Hide {
     this.flush();
     const b = this.spill;
     p.set('uGT', GoreTable.upload()).set('uGR', this.line).set('uGN', this.n);
+    const j = this.jolt;
+    if (j && j.t < 0.7) p.set('uGS', j.p[0], j.p[1], j.p[2], j.t).set('uGJ', j.d[0], j.d[1], j.d[2], j.k);
+    else p.set('uGJ', 0, 0, 0, 0);
+    p.set('uGE', this.ember || 0);
     p.set('uGB', b.col[0], b.col[1], b.col[2], b.glow).set('uGC', this.bruise[0], this.bruise[1], this.bruise[2], this.inner);
   }
   draw(vao, n, lod) {
@@ -711,6 +722,7 @@ class Wound {
     this.gv = 0;
     this.age = 0;
     this.heat = 0;
+    this.char = 0;
     this.wet = 0;
     this.dry = 0;
     this.run = 0;
@@ -743,7 +755,7 @@ class Wound {
     T.put(r, k + 1, t[0], t[1], t[2], this.L);
     T.put(r, k + 2, n[0], n[1], n[2], W);
     T.put(r, k + 3, this.D, this.bend, m.rag * (this.rag || 1), (m.lip || 0) * min(1.3, g));
-    T.put(r, k + 4, this.out, this.h.inner, this.seed, 0);
+    T.put(r, k + 4, this.out, this.h.inner, this.seed, this.char);
     T.put(r, k + 5, this.g[0], this.g[1], this.g[2], this.run);
     T.put(r, k + 6, this.heat, this.wet, this.dry, this.br);
     T.touch(r);
@@ -763,7 +775,9 @@ class Wound {
       ch = true;
     }
     if (this.heat > 0) {
-      this.heat = max(0, this.heat - dt * (this.heat > 0.4 ? 1.6 : 0.5));
+      // flesh that has been this hot stays burnt; metal only cools
+      if (!MATTER[this.matter].metal) this.char = max(this.char, min(1, this.heat * 1.2));
+      this.heat = max(0, this.heat - dt * (this.heat > 0.6 ? 0.9 : 0.32));
       ch = true;
     }
     if (this.run < this.runTo) {
@@ -1448,12 +1462,28 @@ const Wounds = {
   facts(f) {
     const d = f.wounds || this.defs[f.kindName] || {};
     if (d.done) return d;
-    const b = d.blood || (f.blood && f.blood[0] > 0.5 ? 'blood' : 'brine'),
+    const g = d.inside && d.blood ? {} : this.guess(f),
+      b = d.blood || (f.blood && f.blood[0] > 0.5 ? 'blood' : g.blood || 'brine'),
       q = typeof b === 'string' ? { is: b } : b,
-      r = { tough: 1, inside: 'drowned', ...d, blood: { ...SPILLS[q.is || 'brine'], ...q }, done: true };
+      r = { tough: 1, inside: g.inside || 'drowned', ...d, blood: { ...SPILLS[q.is || 'brine'], ...q }, done: true };
     if (this.defs[f.kindName] === d) this.defs[f.kindName] = r;
     else f.wounds = r;
     return r;
+  },
+  // a creature that has not said what it is made of is judged by most of what can be seen of it. Clothes and straps say nothing
+  guess(f) {
+    const c = {};
+    for (const a of f.acts || [f.act]) {
+      const d = a && a.skin && a.mesh && a.mesh.cpu;
+      if (!d) continue;
+      const u = new Uint8Array(d.ab);
+      for (let i = 7; i < d.n * d.st; i += d.st * 7) {
+        const m = LAYER_IS[LAYERS[u[i] & 63]];
+        if (MADE_OF[m]) c[m] = (c[m] || 0) + 1;
+      }
+    }
+    const m = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+    return m ? { inside: MADE_OF[m][0], blood: MADE_OF[m][1] } : {};
   },
   // give every skinned part of a creature somewhere to keep its damage. Cheap to call again
   ready(f) {
@@ -1558,6 +1588,7 @@ const Wounds = {
       }
       if (any) {
         h.on = true;
+        h.ember = max(h.ember || 0, min(1, 0.45 + 0.6 * k));
         for (const w of h.w) if (w.on && vdist(w.world([0, 0, 0]), p) < r * 1.3) w.heat = max(w.heat, k * 0.9);
       }
     }
@@ -1702,6 +1733,8 @@ const Wounds = {
     for (const b of this.blows) if (b.on && ++b.miss > 2) b.end();
     for (const h of this.hides) {
       if (!h.on) continue;
+      if (h.jolt) h.jolt.t += dt;
+      if (h.ember) h.ember = max(0, h.ember - dt * (h.ember > 0.5 ? 0.45 : 0.12));
       for (let i = 0; i < h.n; i++) if (h.w[i].on) h.w[i].step(dt);
     }
     Runs.step(dt);
@@ -1780,6 +1813,7 @@ const Wounds = {
     const r = say();
     this.now = was;
     if (r === 'none') return r;
+    this.batter(f);
     if (this.level === 'none') {
       Spill.none(h.p, h.dir || [0, 1, 0], { amount: 1 });
       return r;
@@ -1820,7 +1854,50 @@ const Wounds = {
       if (GoreHero.coat && s.run) GoreHero.coat.dip(lerp(0.12, 1.32, clamp(gHu[0] <= 1 ? gHu[0] : 0.6, 0.1, 1)), s, h.heavy ? 1 : 0.7);
       if (s.run && dist2(f.pos, G.player.pos) < 2.6) GoreHero.spatter(s, h.p, h.heavy ? 1.6 : 0.8);
     }
+    this.jolt(best, h, e, f);
     this.noise(h, dmg);
+  },
+  // the blow goes on through the body as a wave, and a sheet of what was in it leaves with the edge
+  jolt(x, h, e, f) {
+    const M = MATTER[h.matter] || MATTER.skin,
+      i = x.an.d.ix[h.tri] * 3,
+      d = x.turnBind(h.bone, h.swing || h.dir || WDOWN),
+      l = vlen(d) || 1,
+      pw = (e.power || 1) * (h.heavy ? 1.3 : 1);
+    if (M.soft > 0.6) x.jolt = { t: 0, p: x.an.pos.slice(i, i + 3), d: vmul(d, 1 / l), k: min(0.04, 0.017 * pw * M.soft) * (this.level === 'less' ? 0.5 : 1) };
+    const s = x.def.blood;
+    if (M.hard > 0.5 || !s.run || !h.p || !h.n) return;
+    const v = vnorm(h.v || h.swing || h.dir || [0, 0, 1]);
+    Spill.sheet(h.p, vnorm([v[0] * 0.8 + h.n[0], v[1] * 0.45 + h.n[1] + 0.3, v[2] * 0.8 + h.n[2]]), s, pw * (f.dead ? 1.5 : 1));
+  },
+  // the whole of it shows what it has been through: sores and stains that were not there at the start, thicker each time a third of its life is gone
+  batter(f) {
+    if (this.level !== 'full' || !f.maxHp || !f.hides) return;
+    const n = f.hp <= f.maxHp * 0.33 ? 2 : f.hp <= f.maxHp * 0.66 ? 1 : 0;
+    if (n <= (f.battered || 0)) return;
+    f.battered = n;
+    for (const h of f.hides) {
+      if (!h.on) continue;
+      const { pos: P, nrm: N, n: m } = h.an;
+      for (let i = 0; i < 4 + n * 2; i++) {
+        const v = (random() * m) | 0,
+          c = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]],
+          k = MATTER[h.matterAt(v)].hard > 0.5 ? 0 : 1;
+        if (k) paintSkin(h, c, rnd(0.035, 0.085), 2, rnd(0.4, 0.75), N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
+        paintSkin(h, c, rnd(0.08, 0.2), 1, rnd(0.3, 0.6), N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
+      }
+    }
+  },
+  // it is over: what was left in it spreads out where it fell
+  spent(f) {
+    const d = f.hides && f.hides[0] && f.hides[0].def.blood;
+    if (!d || this.level === 'none' || !d.run || d.dust || !f.hides.some(h => h.on)) return;
+    const r = (0.3 + 0.35 * min(1.6, f.r || 0.5)) * d.spread * (this.level === 'less' ? 0.4 : 1);
+    G.after(0.9, () => {
+      const [x, , z] = f.pos;
+      if (World.height(x, z) < -0.004) for (let i = 0; i < 4; i++) BloodWater.cloud(x + rnd(-r, r), z + rnd(-r, r), 0.2, d);
+      else Stains.pool(x, z, min(1.1, r), d, 7);
+    });
   },
   // what was met, for everybody who wants to know: h.p h.n h.v h.speed h.matter h.bone
   tell(x, h, e) {
@@ -2288,6 +2365,13 @@ const GoreHero = {
     const x = this.f.hides[0];
     this.t = (this.t || 0) + dt;
     if (this.coat) this.coat.step(dt, p);
+    if (x && x.n && (this.lt = (this.lt || 0) - dt) < 0) {
+      // the less there is left of him, the more of the light inside finds its way out through what was cut open
+      this.lt = 0.08;
+      const low = sat(1.15 - (1.5 * p.hp) / (p.maxHp || 1)),
+        k = p.dead ? 0 : 0.72 * low * (0.8 + 0.2 * sin(G.time * 2.6) + 0.12 * n1(G.time * 7));
+      for (let i = 0; i < x.n; i++) if (x.w[i].on && k > x.w[i].heat) (x.w[i].heat = k), x.w[i].write();
+    }
     if (this.red > 0 && p.trail) {
       const s = this.redOf,
         c = s.c2 && s.c2[0] > s.col[0] ? s.c2 : s.col,
@@ -2725,6 +2809,7 @@ const Gore = {
       }
       Fire.touch(p, 2.4);
     };
+    Bus.on('kill', d => d.foe && Wounds.spent(d.foe));
     const take = Player.prototype.takeHit;
     if (take)
       Player.prototype.takeHit = function (h) {
@@ -2737,7 +2822,7 @@ const Gore = {
     this.hook();
     for (const f of G.foes) {
       if (!f.watched) Wounds.watch(f);
-      if (!f.hides && !f.gone && f.act && G.player && dist2(f.pos, G.player.pos) < 34) {
+      if (!f.hides && !f.gone && (f.act || f.acts) && G.player && dist2(f.pos, G.player.pos) < 34) {
         let ok = true;
         for (const a of f.acts || [f.act]) if (a && a.skin && a.mesh && !a.copies && !Anatomy.soon(a.mesh)) ok = false;
         if (ok) {

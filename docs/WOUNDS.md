@@ -1,0 +1,45 @@
+# Wounds
+
+Every blow is swept through the posed body. Where the edge truly met the skin a wound is opened, and everything else follows from what it met: the look, the spray, the sound, the weight of the stop. The code is `src/core/wounds.js`, `gore_glsl.js`, `carve.js`, `spill.js` and `debris.js`.
+
+## A new creature
+
+It needs nothing to take part. Give its class `acts` (or `act`) with skinned meshes and a `hurt()` that lowers `hp`. The first time it stands near the hero its layers are looked at and `Wounds.guess` decides what it is made of. To say so yourself, in its own file:
+
+```js
+Wounds.body('gleaner', {
+  blood: 'ink',                        // a name in SPILLS, or { is: 'ink', glow: 1 }
+  inside: 'blubber',                   // a name in INSIDE, or { is: 'meat', fibre: 0.5 }
+  tough: 1,                            // under 1 cuts go less deep
+  where: { layer: { SKIN: 'wood' }, bone: { 3: 'bronze' }, at: p => null }, // what the surface is, if its layers mislead
+  parts: [{ id: 'armL', bone: 7, hp: 40 }, { id: 'head', bone: 4, only: 'dead' }], // what can come off
+  cleave: true,                        // a heavy killing blow may halve it
+});
+```
+
+- **Surfaces** (`MATTER`): skin flesh cloth leather rope wood wax tar shell bone stone glass iron bronze slag silt.
+- **Insides** (`INSIDE`): meat drowned blubber jelly hollow wood rope wax marrow stone slag silt light. `fibre` is how stringy it is, `bone: [r, g, b, depth]` shows bone at the bottom of a cut deeper than `depth` metres.
+- **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag dust.
+
+## What happens by itself
+
+| When | What |
+| --- | --- |
+| Struck by an edge | A cut along its path, with a wave through soft flesh, a sheet of fluid and a haze |
+| Struck by something blunt | A dent and a crushed place |
+| Two thirds, then one third of its life left | Sores and stains over the whole body (`Wounds.batter`) |
+| Burnt | Scorched skin with embers that cool. Hot wounds crack like coal and stay charred |
+| Killed | A pool spreads, or a cloud in water. It dissolves from its wounds outward |
+| The hero under about two thirds of his health | The lantern light in him shows through the gouges in his armour |
+
+A creature that overrides `hurt()` needs no extra call. Set `h.by`, `h.p`, `h.dir` and `h.heavy` when you strike something yourself. `h.swing` is the way the weapon was moving.
+
+## Calls
+
+`Wounds.open(foe, bone, p, { kind: 'cut' | 'stab' | 'crush', size })`, `Wounds.burn(foe, p, r, k)`, `Wounds.sever(foe, id)`, `Wounds.mend(foe, k)`, `Spill.burst(p, dir, { blood, amount, speed, wide })`, `Spill.sheet(p, dir, blood, k)`, `Spill.pour(p, …)`, `Stains.pool(x, z, r, blood, seconds)`.
+
+## Keeping it cheap
+
+An unhurt body is drawn by the ordinary shader. The wound shader runs only for a body that has been hurt. Nothing is allocated for beads in a fight, and the counts follow the Detail setting (`Gore.init`). Light detail draws threads straight and leaves out the sheet of a light blow. The player's own setting (`Wounds.level`: `full`, `less`, `none`) must be respected by anything new.
+
+`node tools/dry.mjs tests/wounds.js --seed 112` strikes, burns, kills and heals each kind of body and checks the rules above.

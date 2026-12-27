@@ -18,7 +18,7 @@ if (process.argv[2] === '--one') {
   console.log(`${name}: ${L.length} meshes, ${L.reduce((s, m) => s + m.i / 3, 0)} triangles, ${(L.reduce((s, m) => s + m.len, 0) / 1e6).toFixed(2)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s`);
 } else {
   const args = process.argv.slice(2), force = args.includes('--force'), names = args.filter(a => !a.startsWith('--'));
-  const all = fs.readdirSync(models).filter(f => f.endsWith('.mjs') && !f.startsWith('_')).map(f => f.slice(0, -4));
+  const all = (fs.existsSync(models) ? fs.readdirSync(models) : []).filter(f => f.endsWith('.mjs') && !f.startsWith('_')).map(f => f.slice(0, -4));
   for (const n of names) if (!all.includes(n)) throw new Error(`No model called ${n}. There are ${all.join(', ')}`);
   // whatever a model imports from this folder is part of its source
   const source = (f, seen = new Set()) => {
