@@ -79,6 +79,18 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 6 }, [
     text: 'You’re hurt, Kit. Drink some of the light from your lantern. It sounds strange, I know, but it’ll heal you.',
     how: 'worried, and keeping it out of her voice',
   },
+  {
+    id: 'isa.teach.cover',
+    on: 'teach:cover',
+    text: 'I can hear one of them up ahead, and it hasn’t noticed you yet. Cover your lantern and walk slowly, and you can surprise it.',
+    how: 'low, quick',
+  },
+  {
+    id: 'isa.teach.wild',
+    on: 'teach:wild',
+    text: 'I can hear something small near your feet. I think it’s afraid of your light. Cover your lantern and stand still for a moment.',
+    how: 'soft, curious',
+  },
   { id: 'isa.teach.lock', on: 'teach:lock', text: 'Keep your eyes on one of them, and don’t let the others get behind you.', how: 'steady' },
   {
     id: 'isa.teach.cast',
@@ -110,6 +122,10 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
     text: 'Is that lamp violet? Then it’s a dare. If you light it, you have to win this fight by its rules. You’ll be paid if you do.',
     how: 'half amused, half wary',
   },
+  { id: 'isa.trick.ambush', on: 'first:ambush', text: 'It never heard you coming, Kit! Hit it again, before it gets its balance back.', how: 'quick, delighted' },
+  { id: 'isa.trick.lost', on: 'first:lost', text: 'I think it’s lost you, Kit. I can hear it walking about and looking for you. Move away slowly, and keep your lantern covered.', how: 'a whisper' },
+  { id: 'isa.trick.wild', on: 'first:wild', text: 'What was that? It rang like a wet glass, and then it went into your lantern. I can feel that you’re walking more easily already.', how: 'amazed, then pleased' },
+  { id: 'isa.trick.fright', on: 'first:fright', text: 'Something close to you rang like a whole row of glasses. If I can hear it from up here, they can hear it too. Be careful.', how: 'startled, then low' },
   { id: 'isa.trick.load', on: 'first:load', text: 'I can hear something heavy creaking over your head. Throw your anchor at it, and it’ll fall on them. Don’t stand under it!', how: 'low, quick' },
   { id: 'isa.trick.bell', on: 'first:bell', text: 'You’ve trapped it inside the bell! Hit the bell, Kit. It’ll feel every blow.', how: 'delighted' },
   {

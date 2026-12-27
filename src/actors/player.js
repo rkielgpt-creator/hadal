@@ -600,7 +600,7 @@ class Player {
     m.stoop = c && c.hit && this.aimB && this.aimB.low ? (c.heavy ? 0.35 : 1) * this.aimB.low * smooth(0.02, c.win[0][0] - 0.04, this.ct) * (1 - smooth(c.win[0][1] + 0.04, c.win[0][1] + 0.3, this.ct)) : 0;
     m.busy = !!(G.cut || this.cast.on || Dark.on);
     m.dark = Dark.on && !(c && !c.walk) ? 1 : 0;
-    this.body.cover = damp(this.body.cover, Dark.on ? 1 : 0, Dark.on ? 8 : 16, dt);
+    this.body.cover = damp(this.body.cover, Dark.on && !this.catching ? 1 : 0, Dark.on && !this.catching ? 8 : 16, dt);
     m.hear = typeof Voice !== 'undefined' && Voice.left ? Voice.left() > 0.4 : false;
     m.above = !!G.lev;
     m.look = c && !c.walk ? (c.eyes ? this.look : null) : this.look;
@@ -848,6 +848,7 @@ class Player {
     if (c.hold && t > c.win[0][1] + 0.1) this.charge = damp(this.charge, 0, 5, dt);
     if (st === 'flare') this.flareEvents(t, I);
     if (st === 'drink') this.drinkEvents(c, t, dt);
+    if (st === 'catch') Wild.holds(this, c, t);
     if (c.ripo) this.ripoEvents(c, t);
     if (st === 'kindle')
       this.once('k', c.fire, () => {

@@ -142,7 +142,7 @@ const Opt = {
     atk: ['KeyJ', 'Strike'],
     heavy: ['KeyK', 'Heavy strike'],
     roll: ['Space', 'Roll to dodge'],
-    flare: ['KeyF', 'Raise the lantern to parry'],
+    flare: ['KeyF', 'Raise the lantern to parry. Hold: cover it'],
     cast: ['KeyC', 'Throw the anchor'],
     heal: ['KeyR', 'Drink light to heal'],
     lock: ['Tab', 'Lock on to a foe'],

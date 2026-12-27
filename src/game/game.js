@@ -167,6 +167,7 @@ const G = {
     this.player.onKindle = () => this.kindle(this.kb);
     R.transp = [
       c => FX.draw(c),
+      c => Medusa.draw(c),
       c => Stir.draw(c),
       c => {
         // what creatures draw for themselves, blended over the finished picture: veils, light, water

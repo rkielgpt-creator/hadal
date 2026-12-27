@@ -79,6 +79,16 @@ const Handbook = Registry('handbook page');
         'If you strike while your lantern is raised, you push the foe away.',
       ],
     },
+    dark: {
+      name: 'Covering the lantern',
+      text: [
+        'Hold {flare} down, and you pull your cape over your lantern. Press it again to uncover it. The lantern also comes out when you strike, when you drink, and when a blow hits you.',
+        'With your lantern covered, foes see you much later. Walk slowly, because they still hear you if you run. An eye opens over a foe that’s beginning to notice you, and it turns red when the foe has seen you.',
+        'If you strike a foe before it has noticed you, it staggers at once, and you can finish it with one more strike. The biggest foes don’t stagger from that, but it takes away most of their balance.',
+        'You can also slip away from a fight. Cover your lantern, get away from the foe, and then stand still or walk slowly. After a moment, it loses you. It searches the place where it last saw you, and then it gives up. Keepers never lose you.',
+        'If you press {flare} in the dark while a foe is looking at you from close by, the sudden light blinds it for a moment. And if something breaks, every foe that hears it goes to look. You can use that to lead them away.',
+      ],
+    },
     stagger: {
       name: 'Staggered foes',
       text: [
@@ -267,6 +277,15 @@ const Handbook = Registry('handbook page');
         'If you stand still for a few seconds with your lantern lit, they come and circle round it. If you strike, or raise your lantern, you frighten them away.',
         'Fish keep well away from foes, even from one that’s lying still and waiting for you. If they’re swimming round a spot that looks empty, be ready for a fight.',
       ],
+    },
+    wild: {
+      name: 'Wild jellyfish',
+      text: [
+        'The light in your lantern comes from a small jellyfish. There are wild ones too, but they’re afraid of light. As long as your lantern is burning, they lie on the ground, closed up like glass bulbs.',
+        'Hold {flare} to cover your lantern, and stand still. After a few seconds they open, swim up and gather round you. A big one with a golden light inside it can be caught, and it gives you one more drink. The small blue ones are still too young.',
+        'If you run, roll or strike close to them, they take fright and flash, and foes come to look. They come back after a while, if it stays dark. The ones that you’ve caught come back when you rest at a beacon.',
+      ],
+      needs: () => !!G.did.wildMet,
     },
     log: {
       name: 'Wick’s lost pages',

@@ -65,8 +65,8 @@ const Dark = {
     this.since = 0;
     p.stop(9);
     p.flareK = 0;
-    G.did.cover = 1;
     Snd.play('cover', { p: p.pos });
+    Answer.tell('cover', 'Your lantern is covered', 'Foes see you much later now. Walk slowly, or they’ll hear you. Press the same button to uncover the lantern.');
     Bus.emit('dark', { on: true });
   },
   // how: 'strike', 'hurt' or whatever else brought it out
@@ -76,10 +76,23 @@ const Dark = {
     Snd.play('uncover', { p: p.pos, v: how === 'hurt' ? 0.6 : 1 });
     Bus.emit('dark', { on: false, how });
   },
+  // Somebody stands ahead who has not noticed him: now it would be of use
+  chance() {
+    const p = G.player;
+    return (
+      !this.known(p) &&
+      G.foes.some(f => {
+        if (!f.mind || f.roused || f.dead || f.dormant || f.gone || f.keeper || f.state !== 'calm') return false;
+        const d = dist2(f.pos, p.pos);
+        return d > 6 && d < 17 && abs(wrapA(yawOf(p.pos, f.pos) - p.yaw)) < 1 && abs(wrapA(yawOf(f.pos, p.pos) - f.yaw)) > 0.9;
+      })
+    );
+  },
   // raised out of the dark: whoever was looking has it in the eyes
   dazzle(p) {
     if (!this.bright) return 1;
     this.bright = 0;
+    Snd.play('dazzle', { p: p.pos });
     for (const f of G.foes) {
       if (!f.mind || f.dead || f.dormant || f.gone || f.keeper || f.heft || dist2(f.pos, p.pos) > DARK.blind + f.r) continue;
       if (abs(wrapA(yawOf(f.pos, p.pos) - f.yaw)) > 1.25 || !/^(calm|wary|notice|fight|attack)$/.test(f.state)) continue;
@@ -102,6 +115,17 @@ const Dark = {
     Stir.step(dt);
     this.light(p, dt);
     if (this.k > 0.02) this.stir(p, dt);
+    this.sound(p);
+  },
+  // the music sinks, and what he stirs up can be heard as well as seen
+  sound(p) {
+    if (this.k < 0.3 || G.mode !== 'play' || !Snd.on()) return;
+    const s = this.seen.get(p),
+      t = Snd.now(),
+      q = this.ducked;
+    if (s && s.g > 0.12) Snd.run(this, 'sparkle', p.pos, sat(s.g * 1.2) * this.k, 0.85 + 0.35 * s.g);
+    if (q && q.end > t) q.end = t + 0.6;
+    else if (this.on) this.ducked = Snd.duck(0.62, 0.6, 0.3);
   },
   // what brings the lantern out again
   keep(p, dt) {
@@ -172,6 +196,7 @@ const Dark = {
     m.at = at;
     m.hunt = { p: at, t: rnd(DARK.look[0], DARK.look[1]), look: 0 };
     f.set('wary');
+    Answer.tell('lostHim', 'It has lost you', 'It’s searching for you. Stay in the dark, and keep away from the place where it last saw you.');
     Bus.emit('lost', { foe: f });
   },
   roomy(q, r) {
@@ -236,10 +261,12 @@ const Dark = {
   taken(f) {
     if (f.keeper || f.state === 'open' || !f.breakOpen) return false;
     Bus.emit('ambush', { foe: f });
+    Snd.play('ambush', { p: f.core() });
     if (f.heft) {
       f.stance = max(f.stance, f.stanceMax * 0.7);
       return false;
     }
+    Answer.tell('ambush', 'It didn’t see you coming', 'Your first strike out of the dark staggers a foe. Strike again to finish it.');
     f.breakOpen(f.stagger);
     return true;
   },
