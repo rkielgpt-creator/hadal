@@ -419,7 +419,7 @@ class Hollow extends Walker {
       getUp: { low: 6, free: { x1: [0] } },
       left: K.left,
       loose: true,
-      bulk: { size: s, trunk: 0.2, thigh: 0.14, head: K.helm === 'neck' ? 0.1 : 0.15 },
+      bulk: { size: s, trunk: 0.21, thigh: 0.165, head: K.helm === 'neck' ? 0.1 : 0.15 },
       speed: K.speed,
       blade: K.blade.map(v => v * s),
       gait: { stride: 1, sway: 0.25, ...(K.gait || {}) },
