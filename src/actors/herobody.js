@@ -289,6 +289,8 @@ class Jelly {
     }
   }
 }
+const HB_O = [0, 1.485, -0.1], // read only
+  HB_HIPS = [0, 0, 0], HB_FY = [0, 0, 0], HB_UP = [0, 0, 0], HB_FWD = [0, 0, 0], HB_Y = [0, 0, 0], HB_Z = [0, 0, 0], HB_X = [0, 0, 0], HB_T = [0, 0, 0];
 class HeroBody {
   constructor(assets, row, o = {}) {
     this.rig = new HeroRig(assets.heroBones, { ground: (x, z) => this.groundAt(x, z) });
@@ -395,14 +397,17 @@ class HeroBody {
       colliders: col,
       back: F => {
         // The chest origin and axes are common to every row of the cape.
-        const O = g.attach(3, [0, 1.485, -0.1]), hips = [g.P[1][0], O[1], g.P[1][2]],
-          up = qrot(g.R[3], [0, 1, 0]), forward = qrot(g.R[3], [0, 0, 1]), fy = dirY(g.yaw);
+        // (all of it in the scratch lists before the class: fourteen rows a frame, and nothing of it is kept but the numbers in F)
+        const O = g.attach(3, HB_O), hips = HB_HIPS, fy = HB_FY,
+          up = qrotTo(HB_UP, g.R[3], V_UP), forward = qrotTo(HB_FWD, g.R[3], V_FWD);
+        hips[0] = g.P[1][0]; hips[1] = O[1]; hips[2] = g.P[1][2];
+        fy[0] = sin(g.yaw); fy[1] = 0; fy[2] = cos(g.yaw);
         for (let j = 1; j < NY; j++) {
           // Upper rows answer to the ribs, lower ones to the hips.
           const v = j / (NY - 1), k = smooth(0.25, 0.7, v), r = j * 14,
-            Y = vnorm(vlerp(up, [0, 1, 0], k)),
-            Z = vnorm(vlerp(forward, fy, k)),
-            o = vlerp(O, hips, k * 0.8), X = vnorm(vcross(Y, Z));
+            Y = vnormTo(HB_Y, vlerpTo(HB_Y, up, V_UP, k)),
+            Z = vnormTo(HB_Z, vlerpTo(HB_Z, forward, fy, k)),
+            o = vlerpTo(HB_T, O, hips, k * 0.8), X = vnormTo(HB_X, vcrossTo(HB_X, Y, Z));
           F[r] = o[0]; F[r + 1] = o[1]; F[r + 2] = o[2];
           F[r + 3] = X[0]; F[r + 4] = X[2];
           F[r + 5] = Y[0]; F[r + 6] = Y[1]; F[r + 7] = Y[2];
