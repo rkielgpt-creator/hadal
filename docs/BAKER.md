@@ -27,8 +27,10 @@ KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
 - `drape.mjs` cuts, sews and hangs cloth: robes, skirts, capes, stoles, sleeves, veils and rope belts, as closed meshes with bones.
 - `armour.mjs` bends plates round a limb and adds straps, buckles and hinges. Its `forge` is a `make` that leaves out what nobody can see.
 - `strips.mjs` makes many thin things as one mesh: kelp, feathers, straps, fringes.
+- `cleave.mjs` cuts a finished mesh into closed pieces along torn faces, and `models/_crack.mjs` makes them the parts of a thing that breaks. See [Things that break](BREAKS.md).
 - `old.mjs` lends pieces of the first creatures and the first scenery. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
 - `far.mjs` makes the versions of scenery that are seen from a distance.
+- `check.mjs` measures a baked pack against what a body must have, below: `node tools/baker/check.mjs foe_gleaner`. It marks what wants another look with a `!`.
 - `pack.mjs` writes the format that `src/core/gl.js` reads. Run `node tools/baker/test.mjs` after changing it. It re-encodes every shipped mesh and compares the bytes.
 
 Leave out `bone` for scenery. Mesh and value names must be unique across the whole game, with one exception: a sculpture may take the name of a model from before this tool. It then stands in its place everywhere, because `python3 tools/prepare.py` takes the old one out of its pack. Bake it into the box the old one had (`fit` in `models/_rock.mjs`). Rooms, paths and collisions were measured from that box.
@@ -73,3 +75,8 @@ Wounds are cut into the real triangles while the game runs, so a creature that b
 - Every joint runs through the middle of its limb, and limbs stand clear of the body in the pose it is sculpted in.
 - Every surface has the detail layer of what it really is. `LAYER_IS` in `src/core/wounds.js` turns layers into matter, and matter decides how it bleeds, burns and breaks.
 - The numbers, places and order of the bones belong to the animation. Changing them breaks every move the creature has.
+- Bones that are turned half round against each other wring the flesh between them to a thread. No picture of the resting sculpture shows that, so run `node tools/dry.mjs tests/wrung.js --seed 112`.
+
+Thinning a body for the distance eats its thin parts first. `coarse` in `strips.mjs` makes one corner of all those in a cell and keeps the outermost, so that small hardware does not shrink. Pass `sticks: true` for poles, cords and chains. Where the distance really wants less than 95% of the surface, as with a net whose cords show only their outer side, give the mesh `far: true`. That says that you have looked at it from afar and answer for it.
+
+Cloth that moves by itself, such as a cape, has no baked picture. `HeroArt` in `src/actors/heroart.js` sews one when it is needed: wool, oilskin or sailcloth in a cut of your own, with yarn, laid thread, satin stitch, patches, darns, holes and tears. `src/foes/hollow_art.js` has nine of them, one for each diver who wears a cape.

@@ -256,6 +256,7 @@ class Creature extends Foe {
     const L = typeof W[2] === 'number' ? [W] : W;
     if (!this.la) this.la = L.map(w => [w[0].slice(), w[1].slice()]);
     else if (L[0]) Snd.passes(m, i, this.ct - m.hit[i][0], vdist(L[0][1], this.la[0][1]));
+    L.forEach((w, k) => this.la[k] && Break.sweep(this.la[k][0], this.la[k][1], w[0], w[1], w[2], { by: this, hard: BREAK.foe[0] * clamp(sqrt(this.mass), 0.7, 1.6), wide: BREAK.foe[1] }));
     for (let k = 0; k < L.length && !this.hitOn.p; k++) {
       const w = L[k],
         o = this.la[k] || w,

@@ -134,7 +134,7 @@ Object.assign(UI, {
     return (this.rolling = new Promise(done => {
       const e = document.createElement('div');
       e.className = 'credits';
-      e.innerHTML = `<div class="roll">${MARK()}<p class="tag">The sea did not drain. It rose.</p>${this.CREW.map(([n, w]) => `<section><h3>${LET(n)}</h3><p>${esc(w)}</p></section>`).join('')}<section class="hands"><p>Every model, sound, note of music and letter was made for this, by hand, out of nothing.</p></section>${this.THANKS.map(t => `<section><p>${esc(t)}</p></section>`).join('')}<section class="last"><p>One pull, more line.<br>Two pulls, talk to me.<br>Three pulls, haul away.</p></section></div><button class="alt off">Go up</button>`;
+      e.innerHTML = `<div class="roll">${MARK()}<p class="tag">One night, the sea rose into the sky.</p>${this.CREW.map(([n, w]) => `<section><h3>${LET(n)}</h3><p>${esc(w)}</p></section>`).join('')}<section class="hands"><p>Every model, every sound, every note of music and every letter was made for this game.</p></section>${this.THANKS.map(t => `<section><p>${esc(t)}</p></section>`).join('')}<section class="last"><p>One pull means “more rope”.<br>Two pulls mean “talk to me”.<br>Three pulls mean “pull me up”.</p></section></div><button class="alt off">Go up</button>`;
       const roll = e.firstChild,
         b = e.lastChild;
       let y = 0,

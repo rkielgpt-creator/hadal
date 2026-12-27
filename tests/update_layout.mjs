@@ -155,7 +155,7 @@ try {
         window.answer = '';
         const ok = () => window.answer = 'done';
         Layer.card({
-          cls:'newer', title:file?'The new page is here':'Back on 0.5',
+          cls:'newer', title:file?'The new version is ready':'Back on 0.5',
           say:file?'This page cannot replace itself, so the new one is a file.':
             'The last update did not start on this device, so the version before it is back.',
           body:'<p class="small">Your descents are already inside it. Open that one from now on.</p>',
