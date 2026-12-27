@@ -97,6 +97,7 @@ const G = {
     return best;
   },
   areaHit(p, r, dmg, poise, set) {
+    Break.area(p, r * 0.8, { by: this.player, hard: BREAK.heavy[0], wide: BREAK.heavy[1] });
     for (const f of this.foes)
       if (!f.dead && !f.dormant && !set.has(f) && dist2(f.pos, p) < r + f.r) {
         set.add(f);

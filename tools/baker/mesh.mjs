@@ -116,7 +116,8 @@ function skin(g, h) {
 }
 
 // ───── fewer triangles. Every vertex remembers the planes it stood for; the edge whose loss moves the surface least goes first.
-// cost(a, b) may add to that. stay: vertices keep their places (so a coarse version can share them). edge: no side grows longer than this (metres)
+// cost(a, b) may add to that. stay: vertices keep their places (so a coarse version can share them). edge: no side grows longer than this (metres).
+// most: and none goes whose loss would cost more than this. The answer's `of` says which of the old triangles each of those left is
 export function thin(pos, idx, goal, o = {}) {
   const long2 = o.edge ? o.edge * o.edge : 0;
   const n = pos.length / 3, p = Float64Array.from(pos), Q = new Float64Array(n * 10), tri = Uint32Array.from(idx), T = tri.length / 3, dead = new Uint8Array(T), gone = new Uint8Array(n), ver = new Uint32Array(n), F = Array.from({ length: n }, () => []);
@@ -243,6 +244,7 @@ export function thin(pos, idx, goal, o = {}) {
     return s;
   };
   while (live > goal && nh) {
+    if (o.most && D[H[0] * 8] > o.most) break;
     const s = pop(), a = D[s * 8 + 1], b = D[s * 8 + 2], ok = !gone[a] && !gone[b] && ver[a] === D[s * 8 + 3] && ver[b] === D[s * 8 + 4], x = [D[s * 8 + 5], D[s * 8 + 6], D[s * 8 + 7]];
     free.push(s);
     if (!ok) continue;
@@ -298,9 +300,9 @@ export function thin(pos, idx, goal, o = {}) {
     if (o.merge) o.merge(keep, lose);
     for (const v of ring(keep)) put(keep, v);
   }
-  const out = [];
-  for (let t = 0; t < T; t++) if (!dead[t]) out.push(tri[t * 3], tri[t * 3 + 1], tri[t * 3 + 2]);
-  return { pos: p, idx: Uint32Array.from(out) };
+  const out = [], of = [];
+  for (let t = 0; t < T; t++) if (!dead[t]) out.push(tri[t * 3], tri[t * 3 + 1], tri[t * 3 + 2]), of.push(t);
+  return { pos: p, idx: Uint32Array.from(out), of };
 }
 
 // ───── neighbours of each vertex, for smoothing

@@ -2892,8 +2892,6 @@ const Gore = {
     // the white flash of a hit would hide the wound at the very moment it opens
     for (const h of Wounds.hides) if (h.on && h.act.flash) h.act.flash[3] *= 0.3;
     for (const q of Debris.pieces) R.actors.push(q.act);
-    const at = G.focus || (G.player && G.player.pos);
-    for (const t of Debris.things) if (!t.broken && at && dist2(t.p, at) < 42) R.actors.push(t.act);
     const p = G.focus || (G.player && G.player.pos);
     if (p) Stains.flush(p[0], p[2]);
   },

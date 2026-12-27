@@ -53,6 +53,25 @@ const Batches = {
     }
     I.source = I.boxes = I.view = I.coarse = I.mirror = null;
   },
+  // Prop i of the list s is left out of every pass from now on, or put back (on).
+  hide(s, i, on) {
+    const I = this.lists.get(s.vao), S = I.source, k = i * 16, b = i * 6, kept = I.kept || (I.kept = new Map());
+    if (on) {
+      const was = kept.get(i);
+      if (!was) return;
+      kept.delete(i);
+      S.set(was[0], k);
+      I.boxes.set(was[1], b);
+    } else {
+      if (kept.has(i)) return;
+      kept.set(i, [S.slice(k, k + 12), I.boxes.slice(b, b + 6)]);
+      S.fill(0, k, k + 12);
+      I.boxes.fill(0, b, b + 6);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, I.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, k * 4, S, k, 12);
+    for (const p of [I.view, I.coarse, I.mirror]) if (p) p.count = -1; // what was drawn last is out of date
+  },
   visible(pl, box, i, margin) {
     const x = box[i], y = box[i+1], z = box[i+2],
       a = box[i+3] + margin, b = box[i+4] + margin, c = box[i+5] + margin;

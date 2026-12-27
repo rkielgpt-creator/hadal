@@ -1,0 +1,421 @@
+// ───────────────────────── what stands about and can be broken ─────────────────────────
+// Some props of a room have a twin made of its parts (tools/baker/models/brk_*.mjs). The room puts the whole one down as it puts down everything, and it is
+// drawn with the rest until something strikes it. Then it is left out, and its twin comes apart in its place (Wreck, src/core/wreck.js): where it was
+// struck, along the way the blow went, and further under its own weight. A blade does it, an anchor, a foe's weapon, a body that is thrown into it,
+// whatever comes down from overhead, and the light things a roll. What was broken lies there until he rests; then somebody has put up another.
+//   Break.add(id, { … })    kinds are in breaks_kinds.js
+//     whole, parts   names of the two meshes; what the parts are is under the name of the second with 'Is' behind it · pack  where the second is
+//     caps           what a blade can meet: [[x, y, z], [x, y, z], r, of], lines with a thickness in its own frame. of: which of its things (0)
+//     solid          [x, z, of]: where the room has put something one cannot walk through for it, and which of its things that is (or which of them)
+//     matter         what it is made of, for chips and marks · tough  how much stronger than wood it is held together (1)
+//     wide, fling    how far in it a blow is felt, and how far its pieces fly, against a cask (1, 1)
+//     light          a roll goes through it · sound  when it gives · crack  when it only cracks
+//     holds(T, h)    what comes out of it, once for each of its things: h { p, d, of, by, hard }
+//     spills         how much of a thing has to be gone before it gives up what it holds (0.16)
+const BREAK = {
+  see: 40, // metres. What lies farther off waits
+  near: 32, // within that the parts of a thing are kept ready
+  blade: [1.7, 0.44], // how hard and how wide a light strike of his is
+  heavy: [3.5, 0.62], // and a heavy one
+  foe: [2.4, 0.55], // a foe's weapon
+  body: [3.6, 0.7], // somebody thrown into it
+  roll: [1.7, 0.5],
+  cast: [2.8, 0.5],
+  ring: [1.9, 0.46], // the anchor whirled
+  stands: 0.42, // metres of it that have to be left for it to be in the way
+  dries: 90, // seconds that oil can be set alight
+  burns: 6, // and for how long it burns
+  fire: 4, // what it does to whoever stands in it, about twice a second; to foes more (Scald.FOE)
+};
+const Break = Registry('breakable');
+class Thing {
+  // s, i: the list of props it is drawn in, and which of them it is
+  constructor(n, d, s, i) {
+    const m = Batches.lists.get(s.vao).source.slice(i * 16, i * 16 + 12),
+      k = (this.s = hypot(m[0], m[4], m[8]));
+    Object.assign(this, { n, d, stat: s, i, m, wreck: null, by: null, at: -9, said: -9 });
+    this.p = [m[3], m[7], m[11]];
+    this.key = 'k' + (gname(d.whole) % 97) + '_' + round(4 * (this.p[0] - n.x)) + '_' + round(4 * (this.p[2] - n.z)); // in n.flags
+    this.caps = d.caps.map(([a, b, r, of = 0]) => [this.to(a), this.to(b), r * k, of]);
+    this.far = Math.max(...this.caps.map(c => max(vdist(c[0], this.p), vdist(c[1], this.p)) + c[2]));
+    this.mid = vmul(this.caps.reduce((a, c) => vadd(a, vadd(c[0], c[1])), [0, 0, 0]), 0.5 / this.caps.length);
+    this.done = new Set(); // those of its things that have given what they held
+    // what the room has put there because of it
+    const L = World.live.get(n.id);
+    this.solids = [];
+    for (const [x, z, of = 0] of d.solid || []) {
+      const q = this.to([x, 0, z]);
+      const o = L.r.solids.find(o => !o.thing && hypot(o[0] - q[0], o[1] - q[2]) < 0.15 * k);
+      if (!o) continue;
+      o.thing = this; // Clash leaves it to us
+      this.solids.push({ o, of, on: true });
+    }
+    const near = p => this.caps.some(c => p[1] > min(c[0][1], c[1][1]) - 0.2 && p[1] < max(c[0][1], c[1][1]) + c[2] + 0.35 && Break.off(p, c) < c[2] + 0.12);
+    this.flames = L.flames.filter(f => near(f.p));
+    this.lamps = this.flames.length ? G.lamps.filter(l => vdist(l.p, this.mid) < this.far + 0.3) : [];
+    // it was broken when he was here last: it lies as he left it, once its parts are at hand
+    const was = Break.past.get(this.id());
+    if (was || n.flags[this.key]) this.vanish();
+    if (!was) return;
+    this.due = was;
+    this.solids.forEach((s, i) => this.stand(s, was.on[i]));
+  }
+  id() {
+    return World.region + '.' + this.n.id + this.key;
+  }
+  // a number that is its own, the same every time: what is in it does not change by being asked again
+  luck(k = 0) {
+    return gmix(this.n.seed, gname(this.key) + k) / 4294967296;
+  }
+  // the ground under one of its things
+  foot(of) {
+    const c = this.caps.find(c => c[3] === of),
+      p = vlerp(c[0], c[1], 0.5);
+    p[1] = World.height(p[0], p[2]);
+    return p;
+  }
+  to(p) {
+    const m = this.m;
+    return [m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7], m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]];
+  }
+  // the whole one gives way to its parts, or what is left of it to them again
+  open() {
+    if (!Assets.ready(this.d.pack)) return false;
+    const A = Assets.all,
+      was = this.due,
+      build = () => new Wreck({ mesh: A[this.d.parts], is: A[this.d.parts + 'Is'], m: this.m, fling: this.d.fling, solid: o => o.thing === this, act: { em: this.stat.em, rim: 0 } });
+    let w = build();
+    // so much is broken already that there is no room for it: what lies farthest off is cleared away
+    while (!w.bones && Break.spare(this)) w = build();
+    if (!w.bones) return false;
+    this.wreck = w;
+    this.empty = false;
+    this.due = null;
+    Batches.hide(this.stat, this.i);
+    if (was) {
+      w.lay(was);
+      this.settle();
+    }
+    R.shadowsChanged(0.05);
+    return true;
+  }
+  // it is gone, or as good as gone
+  vanish() {
+    this.drop();
+    this.empty = true;
+    Batches.hide(this.stat, this.i);
+    for (const s of this.solids) this.stand(s, false);
+    for (const f of this.flames) f.out = f.was = 1, f.on = 0;
+    for (const l of this.lamps.splice(0)) l.remove();
+    for (const c of this.caps) this.done.add(c[3]);
+  }
+  stand(s, on) {
+    if (s.on === on) return;
+    s.on = on;
+    if (on) World.solids.push(s.o);
+    else listDrop(World.solids, s.o);
+  }
+  // h: { p where, d which way, hard, wide, by, big } → did it give at all?
+  hurt(h) {
+    const d = this.d;
+    if (!this.wreck && ((this.empty && !this.due) || !Assets.want([d.pack]) || !this.open())) return false;
+    this.by = h.by || null;
+    this.at = G.time;
+    const w = this.wreck,
+      was = w.share(),
+      n = w.blow(h.p, h.d, h.hard / (d.tough || 1), h.wide * (d.wide || 1) * clamp(this.s, 0.8, 1.3), false, h.of),
+      now = w.share(),
+      gave = now > was + 0.01;
+    this.n.flags[this.key] = 1;
+    // what is heard and thrown up
+    const k = sat(0.35 + h.hard * 0.16) * (gave ? 1 : 0.7);
+    Snd.play(gave && (now - was > 0.12 || was === 0) ? d.sound || 'breakCrate' : d.crack || 'strikeWood', { p: h.p, v: 0.55 + 0.5 * k, r: rnd(0.93, 1.07) / sqrt(this.s) });
+    Debris.throwChips(h.p, vnorm(vadd(vmul(h.d, 0.6), [0, 0.7, 0])), d.matter || 'wood', round(6 + 12 * k), d.chips, vmul(h.d, 4 + 3 * k));
+    FX.dust(h.p, 2 + round(5 * k), 0.25 + 0.3 * k);
+    for (const c of this.caps) {
+      const of = c[3];
+      if (this.done.has(of) || w.share(of) < (d.spills || 0.16)) continue;
+      this.done.add(of);
+      if (d.holds) d.holds(this, { ...h, of, c });
+      Bus.emit('broken', { thing: this, id: d.id, of, p: h.p, by: h.by, node: this.n });
+    }
+    this.settle();
+    return gave || n > 0;
+  }
+  // what of it is still in the way, and which of its flames still burn
+  settle() {
+    const w = this.wreck;
+    for (const s of this.solids) this.stand(s, w.tall(s.of, 2) > BREAK.stands * this.s); // a splinter or two keep nobody out
+    this.left = w.lines(); // a blade meets no more of it than that
+    let lit = 0;
+    for (const f of this.flames) {
+      if (f.out) continue;
+      // the part that is nearest carries it
+      let b = 0,
+        l = 9;
+      if (f.part === undefined) {
+        for (let i = 0; i < w.n; i++) {
+          const q = vdist(f.p, w.at(...w.is.c[i]));
+          if (q < l) {
+            l = q;
+            b = i;
+          }
+        }
+        f.part = b;
+      }
+      if (w.lot[f.part] >= 0) Clash.snuff(f, [rnd(-1, 1), 1, rnd(-1, 1)]);
+      else lit++;
+    }
+    if (!this.flames.length) return;
+    w.act.em = (this.stat.em === undefined ? 1 : this.stat.em) * lerp(0.1, 1, lit / this.flames.length); // what glowed with them goes dark
+    if (!lit) for (const l of this.lamps.splice(0)) l.remove();
+  }
+  step(dt) {
+    const w = this.wreck;
+    if (!w) return;
+    const far = dist2(this.p, G.player.pos);
+    if (far > BREAK.see && !w.awake) return;
+    w.step(dt);
+    if (far < 12) this.feet(w);
+    Alive.step(this, dt);
+    const cam = R.cam;
+    if (cam && far > 14 && vdot(vsub(this.mid, cam.pos), vsub(cam.look, cam.pos)) < 0) return;
+    R.actors.push(w.act);
+  }
+  // whoever walks through it sends the pieces rolling
+  feet(w) {
+    for (const f of Break.walkers) {
+      if (abs(f.pos[0] - this.p[0]) > 3 || abs(f.pos[2] - this.p[2]) > 3) continue;
+      const v = hypot(f.v[0], f.v[1]);
+      for (const l of w.lots) {
+        if (!l.parts.length || l.t < 0.4 || G.time - (l.trod || -9) < 0.35 || abs(l.x[1] - f.pos[1]) > 0.5) continue;
+        const dx = l.x[0] - f.pos[0],
+          dz = l.x[2] - f.pos[2],
+          d = hypot(dx, dz) || 1;
+        if (d > (f.r || 0.3) * 0.7 + min(0.14, l.r * 0.5)) continue;
+        l.trod = G.time;
+        w.kick(l, vmul([f.v[0] * 0.3 + (dx / d) * 0.6, 0.9, f.v[1] * 0.3 + (dz / d) * 0.6], clamp(v * 0.35 * (f.mass || 1), 0.4, 1.6)), [f.pos[0], l.x[1] - 0.05, f.pos[2]]);
+      }
+    }
+  }
+  // somebody has put up another
+  mend() {
+    if (!this.wreck && !this.empty) return;
+    this.drop();
+    this.empty = false;
+    this.due = null;
+    this.done.clear();
+    Batches.hide(this.stat, this.i, true);
+    R.shadowsChanged(0.05);
+    for (const s of this.solids) this.stand(s, true);
+    for (const f of this.flames) if (f.out) {
+      f.on = f.was;
+      f.out = 0;
+    }
+  }
+  drop() {
+    if (this.wreck) this.wreck.free();
+    this.wreck = this.live = null;
+  }
+  // its room goes. What lies there is remembered for as long as the game runs
+  away() {
+    if (this.wreck) Break.keep(this);
+    this.drop();
+    for (const s of this.solids) delete s.o.thing;
+  }
+}
+Object.assign(Break, {
+  list: [],
+  oil: [], // on the ground: { x, z, r, t, lit }
+  past: new Map(),
+  walkers: [],
+  // how far p is from the line of a cap, on the ground
+  off(p, c) {
+    const x = c[1][0] - c[0][0],
+      z = c[1][2] - c[0][2],
+      u = sat(((p[0] - c[0][0]) * x + (p[2] - c[0][2]) * z) / (x * x + z * z || 1));
+    return hypot(p[0] - c[0][0] - x * u, p[2] - c[0][2] - z * u);
+  },
+  // the props of a room that can be broken
+  place(n, out) {
+    const L = World.live.get(n.id),
+      by = this.by || (this.by = new Map(Object.values(this.defs).map(d => [d.whole, d])));
+    for (const s of L.statics) {
+      const d = by.get(s.name),
+        I = d && s.vao && Batches.lists.get(s.vao);
+      if (!I || !I.source) continue;
+      for (let i = 0; i < I.n; i++) {
+        const k = i * 16,
+          S = I.source;
+        if (!S[k] && !S[k + 2]) continue; // taken out already
+        if (S[k + 7] > World.height(S[k + 3], S[k + 11]) + 0.4) continue; // it hangs, or stands on something
+        const t = new Thing(n, d, s, i);
+        this.list.push(t);
+        out.push(() => {
+          listDrop(this.list, t);
+          t.away();
+        });
+      }
+    }
+  },
+  // something runs out on the ground. Oil waits there for a flame
+  pour(x, z, r, blood) {
+    if (World.height(x, z) < -0.03) {
+      FX.splash([x, 0, z], r * 0.4, 8);
+      return;
+    }
+    const q = Stains.pool(x, z, r, blood, 2.6);
+    if (SPILLS[blood].burns) this.oil.push({ x, z, r, t: 0, q });
+  },
+  // is there fire near one of these pools? Then it burns, and whoever stands in it burns too
+  kindle(p, r) {
+    for (const o of this.oil) if (!o.lit && hypot(o.x - p[0], o.z - p[2]) < r + o.r * sat(o.t) && abs(p[1] - World.height(o.x, o.z)) < 1.6) this.light(o);
+  },
+  light(o) {
+    o.lit = G.time;
+    o.t = 0;
+    if (o.q && !o.q.lit && Wounds.level !== 'none') Fire.pool(o.q);
+    else if (!o.q || !o.q.lit) FX.embers([o.x, World.height(o.x, o.z) + 0.1, o.z], 30, 2, [2, 0.7, 0.15]);
+    Scald.list.push({ x: o.x, z: o.z, r: o.r, t: 0, time: BREAK.burns, spread: 0.6, dmg: BREAK.fire, foe: null, all: true });
+    G.after(0.35, () => this.kindle([o.x, World.height(o.x, o.z), o.z], o.r)); // and from one to the next
+  },
+  burn(dt) {
+    const O = this.oil;
+    for (let i = O.length - 1; i >= 0; i--) {
+      const o = O[i];
+      o.t += dt;
+      if (o.t > (o.lit ? BREAK.burns : BREAK.dries)) O.splice(i, 1);
+      else if (!o.lit && o.t > 0.5 && (this.look = (this.look || 0) + 1) % 8 === 0) for (const f of FX.flames) if (!f.out && (f.on === undefined || f.on > 0.2) && f.p[1] < World.height(o.x, o.z) + 0.3 && hypot(f.p[0] - o.x, f.p[2] - o.z) < o.r * 0.9) {
+        this.light(o);
+        break;
+      }
+    }
+  },
+  // the one that is missed least gives up its pieces: it lies still, and is the farthest from him
+  spare(but) {
+    const far = t => dist2(t.p, G.player.pos) + (t.wreck.awake ? 0 : 1000),
+      L = this.list.filter(t => t.wreck && t !== but);
+    if (!L.length) return false;
+    const t = L.reduce((a, b) => (far(b) > far(a) ? b : a));
+    this.keep(t);
+    t.vanish();
+    return true;
+  },
+  keep(t) {
+    this.past.set(t.id(), { ...t.wreck.kept(), on: t.solids.map(s => s.on) });
+    if (this.past.size > 40) this.past.delete(this.past.keys().next().value);
+  },
+  // an edge goes from a0–b0 to a1–b1, r thick. h: { by, hard, wide, d } → the things it met
+  sweep(a0, b0, a1, b1, r, h) {
+    const x = (a1[0] + b1[0]) / 2,
+      z = (a1[2] + b1[2]) / 2,
+      l = hypot(b1[0] - a1[0], b1[2] - a1[2]) / 2 + 0.6,
+      met = [];
+    for (const t of this.list) {
+      if ((t.empty && !t.due) || abs(t.p[0] - x) > t.far + l || abs(t.p[2] - z) > t.far + l || (t.by === h.by && G.time - t.at < 0.3)) continue;
+      const q = G.sweep(a0, b0, a1, b1, t.wreck ? t.left : t.caps, r),
+        v = vsub(b1, b0),
+        w = vsub(a1, a0),
+        go = vlen(v) > vlen(w) ? v : w;
+      if (t.wreck && vlen(go) > 0.05) t.wreck.swat(a1, b1, vmul(vnorm(vadd(vnorm(go), [0, 0.35, 0])), 1.2 + h.hard * 0.7));
+      if (!q) continue;
+      const way = h.by && (h.by.dir ?? h.by.yaw) !== undefined ? dirY(h.by.dir ?? h.by.yaw) : [0, 0, 0]; // an edge that begins its stroke inside it has come from him
+      if (t.hurt({ ...h, p: q.p, of: q.part, d: h.d || vnorm(vlen(go) > 1e-4 ? go : [way[0], -0.5, way[2]]) })) met.push(t);
+    }
+    return met;
+  },
+  // everything within r of p, thrown outward
+  area(p, r, h) {
+    for (const t of this.list) {
+      if ((t.empty && !t.due) || (t.by === h.by && G.time - t.at < 0.3)) continue;
+      for (const c of t.wreck ? t.left : t.caps) {
+        const e = Break.off(p, c) - c[2];
+        if (e > r || abs(p[1] - t.p[1]) > 2.4) continue;
+        const m = vlerp(c[0], c[1], 0.5),
+          k = 1 - 0.55 * sat(e / r);
+        t.hurt({ ...h, of: c[3], p: [lerp(m[0], p[0], 0.2), m[1], lerp(m[2], p[2], 0.2)], d: h.d || vnorm([m[0] - p[0], 0.5, m[2] - p[2]]), hard: h.hard * k });
+        t.at = -9;
+      }
+    }
+  },
+  // his blade has been in one: he feels it, and a heavy thing holds it for a moment
+  felt(met, big) {
+    if (!met.length) return;
+    const p = G.player,
+      firm = met.some(t => !t.d.light);
+    p.mo.recoil.v -= firm ? 4 : 1.5;
+    G.hitstop(firm ? (big ? 0.06 : 0.035) : 0.02);
+    G.shake(firm ? (big ? 0.26 : 0.14) : 0.08);
+    Input.buzz(firm ? 30 : 14);
+  },
+  tick(dt) {
+    if ((!this.list.length && !this.oil.length) || G.mode === 'title') return;
+    const p = G.player;
+    // the parts of what he is coming near to are fetched before he strikes
+    if ((this.ask = (this.ask || 0) - dt) < 0) {
+      this.ask = 0.4;
+      const L = this.list.filter(t => (!t.empty || t.due) && dist2(t.p, p.pos) < BREAK.near);
+      Assets.want([...new Set(L.map(t => t.d.pack))]);
+      for (const t of L) if (t.due) t.open();
+    }
+    this.walkers.length = 0;
+    for (const f of [p, ...G.foes]) if (f.pos && f.v && !f.dormant && !f.gone && !f.far && !(f.fall && f.fall.on) && hypot(f.v[0], f.v[1]) > 0.9) this.walkers.push(f);
+    this.thrown(dt);
+    this.burn(dt);
+    if (p.state === 'roll' && !p.dead) {
+      const v = vlen([p.v[0], 0, p.v[1]]),
+        a = vadd(p.pos, [0, 0.3, 0]),
+        b = vadd(p.pos, [0, 0.75, 0]);
+      if (v > 2) for (const t of this.list) if (t.d.light && !t.empty && dist2(t.p, p.pos) < t.far + 0.6 && !(t.by === p && G.time - t.at < 0.5) && G.sweep(a, b, a, b, t.caps, 0.3)) t.hurt({ by: p, p: vlerp(a, t.mid, 0.5), d: vnorm([p.v[0], 0.8, p.v[1]]), hard: BREAK.roll[0], wide: BREAK.roll[1] });
+    }
+    for (const t of this.list)
+      if (t.wreck)
+        try {
+          t.step(dt);
+        } catch (e) {
+          if (window.STRICT) throw e;
+          console.error('broken ' + t.d.id, e.stack || e);
+          t.drop();
+          t.empty = true;
+        }
+  },
+  // bodies on their way through the air, and what rolls
+  thrown(dt) {
+    if (dt < 1e-3) return;
+    for (const f of G.foes) {
+      const goes = !f.gone && !f.dormant && !f.within && f.fall && (f.fall.on || f.state === 'slung');
+      if (!goes) {
+        if (f.flew) f.flew = null;
+        continue;
+      }
+      const c = f.core(),
+        o = f.flew,
+        v = o ? vmul(vsub(c, o), 1 / dt) : [0, 0, 0],
+        s = vlen(v);
+      f.flew = c;
+      if (!o || s < 3.2 || s > 40) continue;
+      for (const t of this.sweep(o, vadd(o, [0, 0.3, 0]), c, vadd(c, [0, 0.3, 0]), (f.r || 0.35) * 0.9, { by: f, hard: BREAK.body[0] * clamp(s / 8, 0.5, 1.4) * clamp(sqrt(f.mass || 1), 0.7, 1.6), wide: BREAK.body[1], d: vnorm(v) })) if (f.fall.on && !t.d.light) f.fall.hurl(vmul(f.fall.drift(), 0.55), 0.7); // it has cost him most of his way
+    }
+  },
+  // the foes are back, and what was broken stands again
+  again() {
+    this.past.clear();
+    this.oil.length = 0;
+    for (const n of World.nodes) if (n && n.flags) for (const k in n.flags) if (/^k\d+_/.test(k)) delete n.flags[k];
+    for (const t of this.list) t.mend();
+  },
+});
+Bus.on('frame', t => Break.tick(t.dt));
+Bus.on('rest', () => G.after(0.34, () => Break.again()));
+Bus.on('respawn', () => Break.again());
+Bus.on('load', e => {
+  if (e.phase === 'land') Break.area([e.load.x, World.height(e.load.x, e.load.z) + 0.4, e.load.z], e.load.d.r * e.load.s + 0.9, { by: e.load, hard: 5, wide: 0.9 });
+});
+{
+  // whatever sets a creature's oil alight does the same to what has run out of a cask
+  const { touch } = Fire;
+  Fire.touch = function (p, r) {
+    touch.call(this, p, r);
+    Break.kindle(p, r);
+  };
+}

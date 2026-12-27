@@ -926,7 +926,9 @@ class Player {
       a = c.body ? vadd(vmad(this.pos, fwd, c.body[0]), [0, c.body[2], 0]) : this.body.blade(c.from === undefined ? 0.12 : c.from),
       b = c.body ? vadd(vmad(this.pos, fwd, c.body[1]), [0, c.body[2], 0]) : this.body.blade(1.32),
       la = this.lastA || a,
-      lb = this.lastB || b;
+      lb = this.lastB || b,
+      H = c.heavy ? BREAK.heavy : BREAK.blade;
+    Break.felt(Break.sweep(la, lb, a, b, (c.wide || 0.1) + 0.06, { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);

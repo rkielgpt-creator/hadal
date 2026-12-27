@@ -411,14 +411,14 @@ const R = {
       if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
       // Keep the original history slot even if this draw is rejected.
       // The shadow and reflected eye use independent planes.
-      const owner = main ? (a.still ? 1 : this.follow(a)) : 0;
+      const owner = main ? (a.still ? 1 : a.loose ? 0 : this.follow(a)) : 0;
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
         cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
         p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
         M = G_ || a.mesh;
       if (G_ && main) G_.bind(p);
-      if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', 0);
+      if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', a.off || 0);
       else p.set('uM', a.m);
       this.mesh(p, a.mesh);
       if (main) p.set('uOwn', owner);

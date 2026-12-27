@@ -236,6 +236,7 @@ class Cast {
     const p = this.p,
       M = p.mods,
       along = vnorm(vsub(b1, b0));
+    Break.sweep(a0, b0, a1, b1, 0.12, { by: p, hard: BREAK.ring[0] * M.dmg, wide: BREAK.ring[1], d: along });
     for (const f of G.foes) {
       if (f.dead || f.dormant || f.gone || this.struck.has(f)) continue;
       const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
@@ -322,13 +323,15 @@ class Cast {
         return;
       }
     }
-    const tip = b1,
+    // what breaks lets it through, unless there is too much of it
+    const held = Break.sweep(a0, b0, a1, b1, 0.12, { by: p, hard: BREAK.cast[0], wide: BREAK.cast[1], d: this.d }).some(t => !t.d.light && t.solids.some(s => s.on)),
+      tip = b1,
       fl = World.height(tip[0], tip[2]),
       up = this.want && this.want.h && this.want.h.high && tip[1] > fl + 1.2,
       [cx, cz] = World.collide(tip[0], tip[2], 0.08, -1e4, 1e4),
       // on its way to something overhead it passes over what is lower than it flies
       wall = up ? World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08) : hypot(cx - tip[0], cz - tip[2]) > 0.06;
-    if (tip[1] < fl + 0.02 || wall || this.run > this.reach) this.miss(tip, wall || tip[1] < fl + 0.02);
+    if (tip[1] < fl + 0.02 || wall || held || this.run > this.reach) this.miss(tip, wall || held || tip[1] < fl + 0.02);
   }
   miss(tip, struck) {
     const p = this.p;
