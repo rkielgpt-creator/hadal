@@ -440,7 +440,7 @@ class Orison {
 
 // ───── the beads. They come down from her collar on both sides, hang in a loop under each wrist, go through her fingers, and what is left of the string hangs down
 // from between her hands, with a pearl like a sun at the end of it. None of her legs was ever made, so their bones carry it: 14 to 16 the string, 17 the pearl,
-// 18 and 19 the loops (tools/mend.py)
+// 18 and 19 the loops
 const ROSARY = {
   hand: [0.057, 3.28, 0.7], // where they leave a hand,
   knot: [0, 3.13, 0.705], // and where the two ends come together

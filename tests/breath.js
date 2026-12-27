@@ -31,6 +31,7 @@ const E = await ear({ lean: ENV.LEAN === '1' }),
     return E.log.slice(n).filter(q => /^breath/.test(q.name));
   },
   names = l => [...new Set(l.map(q => q.name))].join(' ');
+Story.wouldAsk = () => false; // he does not tug at the line: she would answer, and a notice waits until she is done
 Input.read = () => ({ mag: 0, yaw: 0, run: false, heavyHeld: false, cx: 0, cy: 0, cxr: 0 });
 Input.take = () => [];
 
