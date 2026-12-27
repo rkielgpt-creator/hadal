@@ -19,8 +19,8 @@ const WID_MOVES = {};
     [1.35, { y: -0.15, pitch: 1, ...shut, waist: [14, -4, 2], head: [-8, 0, 13], rod: [16, 12], L: [0.12, 1.24, 1.06], R: [-0.08, 0.92, 0.12], gL: -0.15, wL: [-14, 20], swell: 0 }],
     [1.62, { y: -0.15, ...shut, waist: [13, -3, 2], head: [-6, 0, 15], rod: [16, 12], L: [0.12, 1.25, 1.09], gL: -0.1, wL: [-16, 20] }],
     // and it is not
-    [1.78, { y: -0.2, up: -8, low: -6, waist: [20, 0, 0], head: [22, 0, 0], rod: [6, 4], L: [0.34, 0.9, 0.5], gL: 0.7 }],
-    [2.02, { y: 0.16, z: -0.12, pitch: -15, up: 36, low: 20, lick: [30, 0], waist: [-24, 0, 0], head: [-24, 0, 0], rod: [-26, -12], ...both(0.95, 1.05, 0.45, -1, [-25, 0]), swell: 0.7 }],
+    [1.78, { y: -0.2, up: -8, low: -6, waist: [20, 0, 0], head: [22, 0, 0], rod: [6, 4], L: [0.34, 0.9, 0.5], gL: 0.7, el: 0.9 }],
+    [2.02, { y: 0.16, z: -0.12, pitch: -15, up: 36, low: 20, lick: [16, 0], waist: [-24, 0, 0], head: [-24, 0, 0], rod: [-26, -12], ...both(0.95, 1.05, 0.45, -1, [-25, 0]), el: 0, swell: 0.7 }],
     [2.34, { y: 0.13, z: -0.08, pitch: -12, up: 33, low: 19, lick: [18, 14], waist: [-19, 0, 0], head: [-18, 8, 0], rod: [-24, -12], ...both(0.9, 0.8, 0.6, -1, [-15, 0]), swell: 0.6 }],
     [2.7, all],
   ]);
@@ -37,9 +37,9 @@ const WID_MOVES = {};
   K('bite', 1.75, [
     [0, all],
     [0.26, { y: -0.14, z: -0.06, pitch: 5, ...shut, waist: [16, 0, 0], head: [14, 0, 0], rod: [4, 4], loin: [-8, 0], swell: 0 }],
-    [0.6, { y: 0.14, z: -0.24, pitch: -19, up: 35, low: 19, lick: [22, 0], waist: [-24, 0, 0], head: [-18, 0, 0], rod: [-30, -14], ...both(0.86, 0.82, 0.24, -0.9, [-20, 0]), loin: [12, 0], swell: 0.6 }],
+    [0.6, { y: 0.14, z: -0.24, pitch: -19, up: 35, low: 19, lick: [8, 0], waist: [-24, 0, 0], head: [-18, 0, 0], rod: [-30, -14], ...both(0.86, 0.82, 0.24, -0.9, [-20, 0]), loin: [12, 0], swell: 0.6 }],
     [0.69, { y: 0.15, z: -0.27, pitch: -20, up: 38, low: 21, waist: [-26, 0, 0], head: [-20, 0, 0], rod: [-33, -16], ...both(0.9, 0.86, 0.18, -1, [-24, 0]) }],
-    [0.83, { y: 0.03, z: 0.14, pitch: -3, up: 43, low: 23, lick: [34, 0], waist: [-22, 0, 0], head: [-18, 0, 0], rod: [-38, -12], ...both(0.74, 0.7, 0.74, -0.8), loin: [-6, 0], swell: 0.9 }],
+    [0.83, { y: 0.03, z: 0.14, pitch: -3, up: 43, low: 23, lick: [14, 0], waist: [-22, 0, 0], head: [-18, 0, 0], rod: [-38, -12], ...both(0.74, 0.7, 0.74, -0.8), loin: [-6, 0], swell: 0.9 }],
     [0.9, { y: -0.07, z: 0.24, pitch: 11, up: -9, low: -8, lick: [0, 0], waist: [16, 0, 0], head: [20, 0, 0], rod: [16, 12], ...both(0.42, 0.62, 0.98, 0.5), swell: 0.1 }],
     [1.02, { y: -0.08, z: 0.22, pitch: 9, up: -3, low: -5, waist: [11, 6, 0], head: [12, 8, 0], rod: [6, 2], ...both(0.44, 0.4, 0.94, 0.3) }],
     [1.16, { y: -0.08, z: 0.18, pitch: 8, up: -8, low: -8, waist: [10, -4, 0], head: [10, -6, 0], kL: 0, kR: 0 }],
@@ -49,23 +49,23 @@ const WID_MOVES = {};
   // her knees part, slowly, and all the water in the street begins to go in there. Turn, and get out of it: it is no good striking at the teeth, but the throat is bare
   K('gulp', 2.35, [
     [0, all],
-    [0.3, { y: -0.1, z: -0.05, ...shut, waist: [10, 0, 0], head: [16, 0, 0], ...both(0.28, 0.8, 0.5, 0.2), swell: 0 }],
-    [0.75, { y: 0.05, z: -0.1, pitch: -9, up: 30, low: 22, lick: [14, 0], waist: [-16, 0, 0], head: [-10, 0, 4], rod: [-16, -8], ...both(0.98, 1.12, 0.42, -0.5, [-10, -20]), loin: [6, 0], swell: 0.7 }],
-    [1.2, { y: 0.07, z: -0.08, pitch: -10, up: 37, low: 25, lick: [34, 10], waist: [-20, 0, 0], head: [-14, 0, -4], rod: [-20, -10], ...both(1.02, 1.2, 0.5, -0.8, [-14, -30]), swell: 1.1 }],
-    [1.44, { y: 0.03, z: 0.06, pitch: -4, up: 40, low: 25, waist: [-18, 0, 0], head: [-10, 0, 0], rod: [-22, -8], ...both(0.9, 1.05, 0.8, -0.7), swell: 1.2 }],
-    [1.54, { y: -0.06, z: 0.16, pitch: 9, up: -9, low: -8, lick: [0, 0], waist: [14, 0, 0], head: [16, 0, 0], rod: [10, 8], ...both(0.5, 0.8, 0.95, 0.4), swell: 0.5 }],
+    [0.3, { y: -0.1, z: -0.05, ...shut, waist: [10, 0, 0], head: [16, 0, 0], ...both(0.3, 0.8, 0.5, 0.1), el: 0.9, swell: 0 }],
+    [0.75, { y: 0.05, z: -0.1, pitch: -9, up: 30, low: 22, lick: [6, 0], waist: [-14, 0, 0], head: [-6, 0, 5], rod: [-16, -8], ...both(0.86, 0.98, 0.62, -0.1, [-20, 60]), el: 1, loin: [6, 0], swell: 0.7 }],
+    [1.2, { y: 0.07, z: -0.08, pitch: -10, up: 37, low: 25, lick: [12, 14], waist: [-17, 0, 0], head: [-8, 0, -5], rod: [-20, -10], ...both(0.8, 1.08, 0.78, -0.25, [-26, 68]), el: 1, swell: 1.1 }],
+    [1.44, { y: 0.03, z: 0.06, pitch: -4, up: 40, low: 25, lick: [16, -8], waist: [-16, 0, 0], head: [-8, 0, 0], rod: [-22, -8], ...both(0.72, 1.05, 0.95, -0.5, [-14, 40]), el: 0.8, swell: 1.2 }],
+    [1.54, { y: -0.06, z: 0.16, pitch: 9, up: -9, low: -8, lick: [0, 0], waist: [14, 0, 0], head: [16, 0, 0], rod: [10, 8], ...both(0.36, 0.86, 0.9, 0.4), el: 0.5, swell: 0.5 }],
     [1.78, { y: -0.08, z: 0.1, pitch: 6, up: -4, low: -6, waist: [9, 0, 0], head: [10, 0, 0], kL: 0, kR: 0, swell: 0.2 }],
     [2.35, all],
   ], { root: [[0, 0], [1.4, 0], [1.54, 0.55], [1.7, 0.6]], reach: 0.95, stop: 0.2, hit: [[1.45, 1.57]], dmg: 7, parry: false, peak: 1.18, release: 1.36, hold: 0.25, swing: 'widowShut', fast: 0.06,
     use: { near: 0.6, far: 3.2, arc: 0.5, w: 0.9, cost: 24, cool: 13, tags: ['patient', 'punish', 'opener'], when: m => !G.player.held }, link: 2.0 });
   // He is in it to the hips. She takes his helm in both hands and has the lamp come close. Then she knows
   K('keep', 3.1, [
-    [0, { y: 0.02, z: 0.04, up: 34, low: 6, waist: [-6, 0, 0], head: [0, 0, 0], rod: [-6, 0], ...both(0.5, 1.5, 0.7, -0.3), swell: 0.5 }],
+    [0, { y: 0.02, z: 0.04, up: 34, low: 6, waist: [-6, 0, 0], head: [0, 0, 0], rod: [-6, 0], ...both(0.5, 1.5, 0.7, -0.3), el: 0.8, swell: 0.5 }],
     [0.42, { y: 0, pitch: -2, up: 30, low: 2, waist: [6, 0, 0], head: [2, 0, 6], rod: [4, 12], rodY: 20, take: 1, kL: 1, kR: 1, gL: 0.1, gR: 0.1, swell: 0.8 }],
     [1.0, { y: 0.01, pitch: -2, up: 29, low: 1, waist: [12, 2, 3], head: [-4, 0, 14], rod: [10, 18], rodY: 24, gL: 0.15, gR: 0.15 }],
     [1.45, { y: 0.01, pitch: -2, up: 29, low: 1, waist: [13, -2, -3], head: [-2, 0, -12], rod: [11, 18], rodY: 20 }],
-    [1.66, { y: 0.01, up: 31, low: 3, waist: [4, 0, 0], head: [10, -14, 0], rod: [0, 6], rodY: 8, take: 0, ...both(0.55, 1.35, 0.55, 0.3) }],
-    [1.82, { y: 0.05, pitch: -8, up: 40, low: 14, waist: [-20, 0, 0], head: [-20, 10, 0], rod: [-24, -10], rodY: 0, ...both(0.9, 1.5, 0.3, -1, [-20, 0]), swell: 1 }],
+    [1.66, { y: 0.01, up: 31, low: 3, waist: [4, 0, 0], head: [10, -14, 0], rod: [0, 6], rodY: 8, take: 0, ...both(0.55, 1.35, 0.55, 0.3), el: 0.7 }],
+    [1.82, { y: 0.05, pitch: -8, up: 40, low: 14, waist: [-20, 0, 0], head: [-20, 10, 0], rod: [-24, -10], rodY: 0, ...both(0.9, 1.5, 0.3, -1, [-20, 0]), el: 0, swell: 1 }],
     [1.94, { y: -0.03, pitch: 4, up: 25, low: -5, waist: [6, 0, 0], head: [10, 0, 0], swell: 0.7 }],
     [2.24, { y: 0.05, pitch: -7, up: 40, low: 12, waist: [-16, 0, 0], head: [-14, 0, 0], rod: [-20, -8] }],
     [2.36, { y: -0.03, pitch: 4, up: 25, low: -5, waist: [6, 0, 0], head: [10, 0, 0], swell: 0.7 }],
@@ -148,20 +148,20 @@ const WID_MOVES = {};
   // it swells and it sinks, and your feet have already started. She has her hands out to you
   K('beckon', 3.4, [
     [0, all],
-    [0.5, { y: -0.2, ...shut, waist: [6, 0, 0], head: [8, 0, 0], rod: [12, 6], lap: 0.4, kL: 1, kR: 1, L: [0.4, 0.8, 0.5], R: [-0.4, 0.8, 0.5], gL: 0, gR: 0, swell: 0 }],
+    [0.5, { y: -0.2, ...shut, waist: [6, 0, 0], head: [8, 0, 0], rod: [12, 6], lap: 0.4, kL: 1, kR: 1, L: [0.4, 0.8, 0.5], R: [-0.4, 0.8, 0.5], gL: 0, gR: 0, el: 1, swell: 0 }],
     [1.0, { y: -0.25, ...shut, waist: [9, 0, 4], head: [8, 6, 6], rod: [18, 8], rodY: 8, lap: 0, ...both(0.42, 0.98, 0.72, -0.1, [-20, 65]) }],
     [1.7, { y: -0.25, ...shut, waist: [9, 0, -4], head: [8, -6, -6], rod: [18, 8], rodY: -8, ...both(0.48, 1.06, 0.78, -0.2, [-24, 70]) }],
-    [2.35, { y: -0.24, up: -6, low: -5, waist: [9, 0, 3], head: [6, 4, 5], rod: [18, 8], rodY: 6, ...both(0.44, 1.0, 0.76, -0.1, [-20, 65]) }],
-    [2.75, { y: -0.16, up: 16, low: 10, waist: [-10, 0, 0], head: [-8, 0, 0], rod: [-6, 0], rodY: 0, ...both(0.6, 0.8, 0.6, -0.8), swell: 0.5 }],
+    [2.35, { y: -0.24, up: -6, low: -5, waist: [9, 0, 3], head: [6, 4, 5], rod: [18, 8], rodY: 6, ...both(0.44, 1.0, 0.76, -0.1, [-20, 65]), el: 1 }],
+    [2.75, { y: -0.16, up: 16, low: 10, waist: [-10, 0, 0], head: [-8, 0, 0], rod: [-6, 0], rodY: 0, ...both(0.6, 0.8, 0.6, -0.8), el: 0.2, swell: 0.5 }],
     [3.4, all],
   ], { hit: [[2.6, 2.61]], edge: false, dmg: 0, swing: false, hold: 0, track: 1, peak: 0.6, release: 0.8, trail: false,
     use: { near: 2.8, far: 8.5, arc: 0.9, w: 1.3, cost: 12, cool: 13, tags: ['patient', 'opener', 'group'] }, next: { bite: 1.2, gulp: 1.0, rush: 0.6 }, link: 2.75 });
   // she takes it in both hands, as one takes a face, and puts it out
   K('douse', 1.05, [
     [0, all],
-    [0.26, { y: 0.0, waist: [4, 0, 0], head: [0, 0, 0], rod: [16, 14], cup: 0.8, kL: 1, kR: 1, L: [0.4, 1.4, 0.7], R: [-0.4, 1.4, 0.7], gL: 0, gR: 0 }],
+    [0.26, { y: 0.0, waist: [4, 0, 0], head: [0, 0, 0], rod: [16, 14], cup: 0.8, kL: 1, kR: 1, L: [0.4, 1.4, 0.7], R: [-0.4, 1.4, 0.7], gL: 0, gR: 0, el: 0.8 }],
     [0.45, { y: -0.05, waist: [12, 0, 0], head: [10, 0, 0], rod: [16, 18], cup: 1, gL: 0.55, gR: 0.55, up: -6, low: -4 }],
-    [0.62, { y: -0.14, waist: [18, 0, 0], head: [16, 0, 0], rod: [4, 6], cup: 0.8, gL: 0.4, gR: 0.4 }],
+    [0.62, { y: -0.14, waist: [18, 0, 0], head: [16, 0, 0], rod: [4, 6], cup: 0.8, gL: 0.4, gR: 0.4, el: 0.8 }],
     [0.82, { y: -0.18, pitch: 5, waist: [16, 0, 0], head: [14, 0, 0], rod: [-14, -16], cup: 0, kL: 0.2, kR: 0.2, L: [0.6, 0.4, 0.5], R: [-0.6, 0.4, 0.5], gL: 0, gR: 0 }],
     [1.05, { y: -0.16, pitch: 5, waist: [14, 0, 0], head: [12, 0, 0], rod: [-20, -18], kL: 0, kR: 0 }],
   ], { root: [[0, 0], [0.45, 0], [0.82, -1.1], [1.05, -1.35]], hit: [[0.94, 0.95]], edge: false, dmg: 0, swing: false, hold: 0, track: 1, peak: 0.3, release: 0.4, trail: false,
@@ -217,12 +217,12 @@ const WID_MOVES = {};
   K('die', 4.0, [
     [0, all],
     [0.22, { y: 0.09, pitch: -14, up: 34, low: 18, waist: [-24, 0, 0], head: [-28, 0, 0], rod: [-28, -18], ...both(0.9, 1.1, 0.4, -1), swell: 0.5 }],
-    [0.75, { y: -0.18, pitch: 2, up: 2, low: 0, waist: [6, 0, 0], head: [8, 0, 0], rod: [12, 14], ...both(0.45, 0.95, 0.7, 0), swell: 0 }],
-    [1.2, { y: -0.27, pitch: 1, ...shut, waist: [12, 0, 0], head: [16, 0, 0], rod: [20, 26], cup: 1, kL: 1, kR: 1, gL: 0.45, gR: 0.45, khL: 0, khR: 0, loin: [4, 0] }],
+    [0.75, { y: -0.18, pitch: 2, up: 2, low: 0, waist: [6, 0, 0], head: [8, 0, 0], rod: [12, 14], ...both(0.45, 0.95, 0.7, 0), el: 0.7, swell: 0 }],
+    [1.2, { y: -0.27, pitch: 1, ...shut, waist: [12, 0, 0], head: [16, 0, 0], rod: [20, 26], cup: 1, kL: 1, kR: 1, gL: 0.45, gR: 0.45, el: 1, khL: 0, khR: 0, loin: [4, 0] }],
     [1.9, { y: -0.29, ...shut, waist: [18, 0, 0], head: [22, 4, 6], rod: [22, 34], cup: 1, hL: [0.24, 0.56, -0.02], hR: [-0.24, 0.56, -0.02], khL: 1, khR: 1, ghL: 0.4, ghR: 0.4, loin: [10, 0] }],
     [2.7, { y: -0.31, pitch: 3, ...shut, waist: [26, 0, 3], head: [30, 6, 8], rod: [24, 40], cup: 1, hL: [0.2, 0.55, 0.06], hR: [-0.2, 0.55, 0.06], khL: 1, khR: 1, loin: [12, 0] }],
     [3.3, { y: -0.34, pitch: 5, roll: 2, ...shut, waist: [36, 0, 6], head: [36, 8, 10], rod: [26, 44], cup: 1, khL: 1, khR: 1 }],
-    [4.0, { y: -0.36, pitch: 6, roll: 3, ...shut, waist: [42, 0, 8], head: [40, 8, 12], rod: [28, 46], cup: 1, hL: [0.2, 0.5, 0.06], hR: [-0.2, 0.5, 0.06], khL: 1, khR: 1, loin: [13, 0] }],
+    [4.0, { y: -0.36, pitch: 6, roll: 3, ...shut, waist: [42, 0, 8], head: [40, 8, 12], rod: [28, 46], cup: 1, el: 1, hL: [0.2, 0.5, 0.06], hR: [-0.2, 0.5, 0.06], khL: 1, khR: 1, loin: [13, 0] }],
   ], { dead: true, lands: [[1.1, 0.9, 'widowFall']] });
 }
 const WID_PLANS = {

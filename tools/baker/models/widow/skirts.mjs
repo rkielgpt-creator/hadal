@@ -27,8 +27,14 @@ export const breadth = s => hang({
     },
   }],
 });
-const chains = SKIRTS.map((_, k) => [0, 1, 2].map(i => [N['skirt' + k + i], at('skirt' + k + i)]));
+const chains = SKIRTS.map((_, k) => [0, 1, 2, 3].map(i => [N['skirt' + k + i], at('skirt' + k + i)]));
 const swing = strands(chains, { root: N.body, hold: 0.1 });
-export const bones = p => { const w = smooth(0.93, 0.99, p[1]); if (w <= 0) return swing(p); const W = new Map(swing(p).map(([b, x]) => [b, x * (1 - w)])); W.set(N.waist, w); return [...W].sort((a, b) => b[1] - a[1]); };
+export const bones = p => {
+  // at the waist it is sewn on. In front it lies on the apron, and is taken up with it
+  const w = smooth(0.93, 0.99, p[1]), up = smooth(108, 82, abs(Math.atan2(p[0], p[2] + 0.15)) / D), W = new Map(), add = (b, x) => x > 1e-4 && W.set(b, (W.get(b) || 0) + x);
+  for (const [b, x] of w < 1 ? swing(p) : []) b === N.body ? (add(N.body, x * (1 - w) * (1 - up)), add(N.up, x * (1 - w) * up)) : add(b, x * (1 - w));
+  add(N.waist, w);
+  return [...W].sort((a, b) => b[1] - a[1]).slice(0, 4);
+};
 export default () => join(...[1, -1].map(s => breadth(s).mesh({ tris: 1500, tris2: 260, edge: 0.12, bones, ...crape, wear: 0.7, hem: 0.007, stitch: false, art: [blackLace(0.055)], lining: { c: [0.036, 0.031, 0.04], rough: 0.6, sky: 0.3 }, fray: false })));
 void V; void abs; void chainOf; void clamp;

@@ -1,7 +1,7 @@
 // ───────────────────────── how a Lantern Widow is carried ─────────────────────────
 // She goes on four hands: two of her own in front, and behind her his. This is where they stand and how they let go of the floor, how her lamp hangs, and what her clothes
 // do meanwhile. The dials it is posed with and what she does with them are in widow.js and widow_moves.js
-const WDB = { body: 1, loins: 2, up: 3, low: 4, pouch: 5, tongue: 8, waist: 11, chest: 12, neck: 13, head: 14, rod: 15, lamp: 19, roots: 20, armL: 26, armR: 39, his: 52, hips: 53, face: 54, hisL: 55, hisR: 61, legs: 67, skirts: 71, veil: 95, shirt: 117 };
+const WDB = { body: 1, loins: 2, up: 3, low: 4, pouch: 5, tongue: 8, waist: 11, chest: 12, neck: 13, head: 14, rod: 15, lamp: 19, roots: 20, armL: 26, armR: 39, his: 52, hips: 53, face: 54, hisL: 55, hisR: 61, legs: 67, skirts: 71, veil: 103, shirt: 121, edge: 125 };
 const WID_LIGHT = [0, 1.58, 0.74], // the middle of the flame, as modelled
   WID_DROP = 0.38, // and how far under its ring the weight of the lamp is
   // a: the first bone of the arm, and n of its fingers. way: where they point on the floor, ahead: how far from the wrist their tips stand. bent: how far the wrist is bent
@@ -142,17 +142,20 @@ class WidowCloth {
   constructor(sk) {
     this.sk = sk;
     sk.bind = sk.b;
-    const chain = (first, n) => Array.from({ length: n }, (_, i) => first + i * 3),
+    const chain = (first, n, m) => Array.from({ length: n }, (_, i) => first + i * m),
       b = sk.b,
       tail = (from, first, n, o) => new Tail(sk, from, b[first], first, n, Array.from({ length: n - 1 }, (_, i) => vdist(b[first + i], b[first + i + 1])).reduce((x, y) => x + y, 0), { round: true, rest: true, ...o });
     this.sets = new Hangings(sk, [
       {
-        chains: chain(WDB.skirts, 8), m: 3, g: 7, air: 3.2, hold: [7, 3.5], tilt: 0.45, rise: 0.22, flap: 1.3,
-        limbs: [[WDB.body, WDB.loins, 0.33], [WDB.armL + 1, WDB.armL + 2, 0.06], [WDB.armR + 1, WDB.armR + 2, 0.06], [WDB.hisL, WDB.hisL + 1, 0.09], [WDB.hisR, WDB.hisR + 1, 0.09]],
+        chains: chain(WDB.skirts, 8, 4), m: 4, g: 7, air: 3.2, hold: [7, 3, 1], tilt: 0.45, rise: 0.22, flap: 1.3,
+        limbs: [
+          [WDB.body, WDB.loins, 0.33], [WDB.armL + 1, WDB.armL + 2, 0.06], [WDB.armR + 1, WDB.armR + 2, 0.06], [WDB.hisL, WDB.hisL + 1, 0.09], [WDB.hisR, WDB.hisR + 1, 0.09],
+          ...[0, 2].map(i => [WDB.edge + i, WDB.edge + i + 1, 0.07]), ...[4, 6].map(i => [WDB.edge + i, WDB.edge + i + 1, 0.09]), // the edges of her jaws
+        ],
         ties: [[0, 2], [2, 4], [4, 6], [1, 3], [3, 5], [5, 7]],
       },
       {
-        chains: chain(WDB.veil, 6), m: 3, g: 6, air: 3.6, hold: [9, 5], tilt: 0.75, rise: 0.15, flap: 1.8,
+        chains: chain(WDB.veil, 6, 3), m: 3, g: 6, air: 3.6, hold: [9, 5], tilt: 0.75, rise: 0.15, flap: 1.8,
         limbs: [[WDB.waist, WDB.neck, 0.13], [WDB.armL, WDB.armL + 1, 0.075], [WDB.armR, WDB.armR + 1, 0.075]],
         ties: [[0, 2], [2, 4], [4, 5], [5, 3], [3, 1]],
       },
@@ -165,8 +168,7 @@ class WidowCloth {
   // loose: 1 when nothing holds it up any more
   step(dt, t, floor, loose) {
     const o = this.o;
-    // the cloth goes on for a forearm's length below its last joint, and that much of it is laid on the floor
-    o.floor = floor + lerp(0.3, 0.05, loose);
+    o.floor = floor;
     o.loose = loose;
     this.sets.step(dt, t, o);
     this.legs.step(dt, t, floor);

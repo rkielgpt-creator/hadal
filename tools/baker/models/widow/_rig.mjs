@@ -128,13 +128,11 @@ export const bell = (a, y, fat = 0) => {
 };
 // strips of cloth that swing: eight of the skirts, her left first of each pair; six of the veil; a rag at each elbow; his shirt tails
 export const SKIRTS = [48, -48, 80, -80, 112, -112, 141, -141].map(a => a * D);
-SKIRTS.forEach((a, k) => [0.82, 0.62, 0.43].forEach((y, i) => add('skirt' + k + i, bell(a, y, 0.02), i ? 'skirt' + k + (i - 1) : 'body')));
+SKIRTS.forEach((a, k) => [0.82, 0.6, 0.37, 0.14].forEach((y, i) => add('skirt' + k + i, bell(a, y, 0.02), i ? 'skirt' + k + (i - 1) : k < 4 ? 'up' : 'body'))); // the ones in front lie over the apron, and go up with it
 export const VEIL = [
   [[0.075, 1.31, 0.02], [0.1, 1.13, 0.06], [0.12, 0.96, 0.08]], [[0.215, 1.31, -0.13], [0.3, 1.12, -0.13], [0.34, 0.93, -0.13]], [[0.11, 1.33, -0.29], [0.17, 1.1, -0.4], [0.2, 0.86, -0.47]],
 ].flatMap(P => [P, P.map(p => [-p[0], p[1], p[2]])]);
 VEIL.forEach((P, k) => P.forEach((p, i) => add('veil' + k + i, p, i ? 'veil' + k + (i - 1) : k < 2 ? 'neck' : 'chest')));
-export const RAG = s => { const e = ELBOW(s), d = V.norm(V.sub(e, SHOULDER(s))); return [V.mad(e, d, -0.06), V.add(V.mad(e, d, -0.05), [s * 0.01, -0.17, -0.03])]; };
-for (const s of [1, -1]) RAG(s).forEach((p, i) => add('rag' + (s > 0 ? 'L' : 'R') + i, p, i ? 'rag' + (s > 0 ? 'L' : 'R') + (i - 1) : 'arm' + (s > 0 ? 'L' : 'R')));
 for (const s of [1, -1]) [[s * 0.15, 0.5, -1.02], [s * 0.185, 0.335, -1.09]].forEach((p, i) => add('shirt' + (s > 0 ? 'L' : 'R') + i, p, i ? 'shirt' + (s > 0 ? 'L' : 'R') + (i - 1) : 'hips'));
 export const chainOf = (n, P) => P.map((p, i) => [N[n + i], p]);
 
@@ -142,3 +140,5 @@ export const chainOf = (n, P) => P.map((p, i) => [N[n + i], p]);
 export const REACH = 1.72; // where its corners are
 export const LIP = a => [sin(a) * 0.45, 0.665 + 0.062 * (1 - cos(a)), -0.13 + cos(a) * 0.63];
 export const JAW = a => [sin(a) * 0.435, 0.465 + 0.205 * (1 - cos(a)) * 0.98, -0.13 + cos(a) * 0.605];
+// nothing hangs on these. They are where the edges of the two jaws are, so that the skirts can lie over them: the upper one's left and right, behind and in front, and the lower one's
+for (const [n, f, b] of [['lip', LIP, 'up'], ['jaw', JAW, 'low']]) for (const s of [1, -1]) [96, 38].forEach((a, i) => add(n + (s > 0 ? 'L' : 'R') + i, f(s * a * D), b));
