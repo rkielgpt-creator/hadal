@@ -5,9 +5,12 @@
 // the GPU. Timings are diagnostic only and exclude GL driver and drawing.
 // Since 0.7 arms reach for what they hold differently, go round the body, and the
 // lantern hangs with friction, all on purpose (tests/hands.js and tests/clearance.js
-// are about them). For the comparison the current solver is given back the arm and
-// the lantern of the old one, so that everything else must still agree to the last
-// bit. The timings are those of the real ones.
+// are about them), and the kelp on his shoulders is softer. For the comparison the
+// current solver is given back the arm, the lantern and the kelp of the old one, so
+// that everything else must still agree to the last bit. His cape and the flap in
+// front are cut anew (tests/cape.js) and only have to stay whole. A normal's length
+// says since then how deep in a fold it stands: here its direction counts.
+// The timings are those of the real ones.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -18,6 +21,7 @@ const old = 'v/9e6aa27d13/';
 const assets = JSON.parse(read(old + 'data/hero.json')).meta;
 // Later declarations of a function win, so these take the place of the current ones.
 const ARM = `
+for (const q of HDANGLE) if (q.out) Object.assign(q, { k: 26, d: q.i === 26 ? 4.5 : 4.2, m: 0.5, out: null });
 Bulk.prototype.off = p => p;
 Bulk.prototype.lean = (G, d) => d;
 HeroRig.prototype.fill = function () { this.bulk.P = this.P; };
@@ -148,6 +152,18 @@ function bench({assets, frames, runs, scripts}, strict) {
     for (let i = 0; i < x.length; i++)
       if (x[i] !== y[i] || !Number.isFinite(A[i])) throw Error(name + ' at offset ' + i);
   }
+  // the corners of a cloth: every number, and of a normal which way it points
+  function sheet(A,B,name) {
+    const u = A.slice(), v = B.slice();
+    for (let i = 3; i < u.length; i += 11) {
+      const l = Math.hypot(u[i],u[i+1],u[i+2]), m = Math.hypot(v[i],v[i+1],v[i+2]);
+      for (let k = i; k < i+3; k++) {
+        if (!(Math.abs(u[k]/l - v[k]/m) < 1e-5)) throw Error(name + ' points elsewhere at ' + (i-3)/11);
+        u[k] = v[k] = 0;
+      }
+    }
+    same(u,v,name);
+  }
   // Check edge clamping and row wrap for other subdivision factors too.
   for (const [nx,ny,sub] of [[2,2,1], [2,4,2], [5,11,3], [9,6,4]]) {
     const make = X => {
@@ -156,7 +172,7 @@ function bench({assets, frames, runs, scripts}, strict) {
       c.upload();
       return c.vd;
     };
-    same(make(before), make(after), 'refinement of '+[nx,ny,sub]);
+    sheet(make(before), make(after), 'refinement of '+[nx,ny,sub]);
   }
   const steps = 12*a.clips.length;
   for (let i = 0; i < steps; i++) {
@@ -172,9 +188,15 @@ function bench({assets, frames, runs, scripts}, strict) {
       }
     }
     for (const [j,c] of a.cloths.entries()) {
-      if (c.F) same(c.F,b.cloths[j].F,'back frames at '+i);
-      for (const k of ['p','q','vd']) same(c[k],b.cloths[j][k],k+' cloth '+j+' at '+i);
+      const d = b.cloths[j];
       vertices += c.vd.length/11;
+      if (d === b.hero.cape || d === b.hero.tabF) {
+        if (!d.vd.every(Number.isFinite)) throw Error('cloth '+j+' came apart at '+i);
+        continue;
+      }
+      if (c.F) same(c.F,d.F,'back frames at '+i);
+      for (const k of ['p','q']) same(c[k],d[k],k+' cloth '+j+' at '+i);
+      sheet(c.vd,d.vd,'cloth '+j+' at '+i);
     }
   }
   const result = { clips:a.clips.length, steps, vertices, frames, runs };
