@@ -159,7 +159,7 @@ const Stains = {
     d[i + 5] = o.seed === undefined ? random() : o.seed;
     d[i + 6] = o.grow === undefined ? 1 : o.grow;
     d[i + 7] = o.gloss === undefined ? (s ? 1 - (s.rough || 0.08) : 0) : o.gloss;
-    const lit = kind === 1 && s && s.op < 0.6 ? 1.6 : 1; // a thin pool still has to be seen on black stone
+    const lit = kind === 1 && s && s.op < 0.6 && !s.burns ? 1.6 : 1; // a thin pool still has to be seen on black stone
     for (let k = 0; k < 3; k++) d[i + 8 + k] = Math.sqrt(sat(lit * (c2 ? lerp(c[k], c2[k], m) : c[k])));
     d[i + 11] = o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
     d[i + 12] = s ? s.glow : 0;

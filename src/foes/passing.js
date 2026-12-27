@@ -28,6 +28,7 @@ const Passing = {
     const l = [];
     for (const h of f.hides || []) if (h.line >= 0) for (const w of h.w) if (w.on) l.push(w);
     if (l.length && random() < 0.7) return pick(l).world([0, 0, 0]);
+    if (!f.rig) return vadd(f.core(), [rnd(-0.7, 0.7), rnd(-0.6, 0.6), rnd(-0.7, 0.7)]);
     const P = f.rig.P;
     return P[1 + ((random() * min(14, P.length - 1)) | 0)].slice();
   },
@@ -115,10 +116,18 @@ const Passing = {
         return;
       }
       this.at(f, 0.5, 'break', () => {
-        const p = vadd(f.lampAt, [0, max(0, World.height(f.pos[0], f.pos[2])) + 0.1, 0]);
+        const L = f.pair;
+        if (L && L.p) {
+          f.lampAt = [L.p[0], 0, L.p[2]];
+          L.lit = 0;
+        }
+        const x = f.lampAt[0],
+          z = f.lampAt[2],
+          p = [x, World.height(x, z) + 0.2, z];
+        f.lampAt[1] = p[1];
         Debris.throwChips(p, [0, 0.9, 0], 'glass', 12);
         Snd.play('crackGlass', { p, v: 0.9 });
-        Stains.pool(p[0], p[2], 0.7, SPILLS.oil, 1);
+        Stains.pool(x, z, 0.7, SPILLS.oil, 1);
         G.light(p, [3, 1.9, 0.6], 8, 0.5);
       });
       this.at(f, 1.1, 'light', () => Fire.touch(f.lampAt, 1.4));

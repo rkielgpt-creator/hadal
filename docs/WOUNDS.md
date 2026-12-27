@@ -34,6 +34,10 @@ Wounds.body('gleaner', {
 
 A creature that overrides `hurt()` needs no extra call. Set `h.by`, `h.p`, `h.dir` and `h.heavy` when you strike something yourself. `h.swing` is the way the weapon was moving.
 
+## How a boss ends
+
+`src/foes/passing.js` adds what each boss is made of to the way it dies: Ondrel's light gets out through her cracks, the Hermit's bell splits, Ebb burns from inside, and the sisters' lamp breaks and its oil burns. To give a new one its own, add a function under its story's name to `Passing.of`, and a `tone` for the edge of its body as it goes (0 water, 1 embers, 2 pale gold). `this.at(f, seconds, key, go)` runs a beat once. The fall itself stays in the creature's own file. `tests/passing.js` kills each of them.
+
 ## Calls
 
 `Wounds.open(foe, bone, p, { kind: 'cut' | 'stab' | 'crush', size })`, `Wounds.burn(foe, p, r, k)`, `Wounds.sever(foe, id)`, `Wounds.mend(foe, k)`, `Spill.burst(p, dir, { blood, amount, speed, wide })`, `Spill.sheet(p, dir, blood, k)`, `Spill.pour(p, …)`, `Stains.pool(x, z, r, blood, seconds)`.
