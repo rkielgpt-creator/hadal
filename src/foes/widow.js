@@ -259,8 +259,9 @@ class Widow extends Beast {
   onLanded(m) {
     if (m.name !== 'gulp' || G.player.dead) return;
     const at = () => {
-        const q = this.sk.attach(WDB.body, [0, 0.6, 0.4]);
-        return [q[0], max(q[1] + 0.92, World.height(q[0], q[2]) + 1.34), q[2]];
+        // he stands in it, and not on the street
+        const q = this.sk.attach(WDB.body, [0, 0.6, 0.24]);
+        return [q[0], max(q[1] + 1.08, World.height(q[0], q[2]) + 1.6), q[2]];
       },
       held = G.player.hold({
         at,
