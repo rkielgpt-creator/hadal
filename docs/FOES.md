@@ -128,6 +128,29 @@ He can also swing and throw what stands about: jars, casks, baskets ([BREAKS.md]
 
 `burnsWell` in `src/game/soak.js` goes by what is inside it: wood, rope and wax burn better, stone hardly.
 
+## When it throws one back at him
+
+`f.hurls` names the way a creature throws what stands about, a word of `HURL.ways` in `src/foes/hurl.js`. Set it on the class. A `Chorister` has `'claw'`: it takes a jar by the rim, lifts it over its head and throws it. A `Hollow` has `'boot'`: he goes round behind it and kicks. Without the word a creature leaves such things alone.
+
+Nothing else is needed for a creature that uses one of the two. One of them at a time does it, then nobody for 11 to 19 seconds. Those who wait their turn with him run up to ten metres for a jar, the one that is at him only a few. On the Shoal nobody does it before he has thrown something himself. The scripted player of `tests/balance.js`, who is always close to somebody, sees it in one fight of four.
+
+A way of its own is one more entry in `HURL.ways`:
+
+| Word | |
+| --- | --- |
+| `clip` | gives the move, made from the creature's standing pose. `takes` is the second at which it has hold of the thing, `lets` the one at which it lets go. Between them the thing is in its hand |
+| `arm` | the arm it needs. Without that arm it does not try |
+| `most`, `tall` | how heavy (1 is a grown man, for a body of mass 1) and how high a thing may be |
+| `off` | metres from the rim to the middle of whoever takes it |
+| `up` | for what is tall: how much higher its hips stay, and how much less it bends |
+| `speed` | metres a second for a thing as heavy as a man. At six metres he needs at least 18 frames to see it come |
+| `waits` | seconds it holds it up while another is in the middle of a blow |
+| `kicks` | it never has it in its hands, and stands behind it |
+
+The clip need not reach the thing by itself. `Armful.pose` puts the hand on the rim, or the sole against the middle, wherever the thing stands. Whoever is struck while it holds one gets it over its own head, and `f.armful` is `null` again.
+
+It says so on the bus: `lifts` and `kicks` when it begins, `hurled` when the thing is on its way, `overhead` when it broke over its own head. What the hero can do about it, and what it does to him, is `src/game/hurled.js`; see [BREAKS.md](BREAKS.md). `node tools/dry.mjs tests/hurl.js --seed 112` lets each of them throw and tries every answer.
+
 ## When something comes down on it
 
 Over some rooms hangs something heavy that the hero can bring down (`src/game/loads.js`). A creature needs nothing for it: small ones are flattened (`src/foes/pressed.js`), big ones thrown aside and left open. Two things it can be asked to do, by anybody:
