@@ -283,22 +283,29 @@ const Hurl = {
   // the thing it would take: near it, light enough, with room beside it, and nothing between that and him
   pick(f, far = this.waits(f) ? HURL.out : HURL.far) {
     const way = HURL.ways[f.hurls],
-      q = G.player.pos;
-    let best = null;
+      q = G.player.pos,
+      L = [];
     for (const t of Break.list) {
       const H = t.d.haul;
       if (!H || dist2(t.p, f.pos) > far + t.far || !Assets.want([t.d.pack])) continue;
       for (const k in H) {
-        const of = +k;
-        if (H[k].m > way.most * pow(f.mass, 0.4) || !Wares.whole(t, of)) continue;
-        const p = Wares.mid(t, of),
-          s = this.size(t, of, p);
-        if (s.top - World.height(p[0], p[2]) > way.tall || dist2(p, q) < HURL.from || dist2(p, q) > HURL.to) continue;
-        const b = this.beside(f, p, s, way, q, { t, of });
-        if (!b || (best && b.cost - H[k].m > best.cost)) continue;
-        if (!this.clear(way.kicks ? p : b.at, q, t, way.kicks ? 0.8 : 0.3)) continue;
-        best = { t, of, p, ...s, at: b.at, cost: b.cost - H[k].m };
+        const { m } = H[k];
+        if (m > way.most * pow(f.mass, 0.4) || !Wares.whole(t, +k)) continue;
+        const p = Wares.mid(t, +k),
+          d = dist2(p, q);
+        if (d > HURL.from && d < HURL.to) L.push({ t, of: +k, p, m, d: dist2(p, f.pos) - m });
       }
+    }
+    // the nearest first, and the heaviest of those. It does not look at more than a few of them
+    L.sort((a, b) => a.d - b.d);
+    let best = null;
+    for (const { t, of, p, m, d } of L.slice(0, 6)) {
+      if (best && d - 1.2 > best.cost) break;
+      const s = this.size(t, of, p);
+      if (s.top - World.height(p[0], p[2]) > way.tall) continue;
+      const b = this.beside(f, p, s, way, q, { t, of });
+      if (!b || (best && b.cost - m > best.cost) || !this.clear(way.kicks ? p : b.at, q, t, way.kicks ? 0.8 : 0.3)) continue;
+      best = { t, of, p, ...s, at: b.at, cost: b.cost - m };
     }
     return best;
   },
@@ -319,8 +326,9 @@ const Hurl = {
         off = hypot(cx - p[0], cz - p[2]);
       if (hypot(cx - x, cz - z) > 0.22 || off > d + 0.12 || World.walk(cx, cz) > -0.15 || abs(World.height(cx, cz) - World.height(p[0], p[2])) > 0.4) continue;
       const at = [cx, 0, cz];
-      // nor in the middle of what stands next to it
+      // nor in the middle of what stands next to it, nor so that he comes down with his foot in that
       if (others.some(c => Break.off(at, c) < c[2] + f.r * 0.7)) continue;
+      if (way.kicks && [0.35, 0.6, 0.85].some(e => others.some(c => Break.off(vmad(at, dirY(yawOf(at, p)), e), c) < c[2] + 0.09))) continue;
       if (!way.kicks && !this.roomy(at, q, t)) continue;
       const cost = dist2(at, f.pos) + 1.3 * abs(wrapA(yawOf(at, p) - yawOf(at, q))) + (G.foes.some(o => o !== f && !o.dead && !o.gone && dist2(o.pos, at) < o.r + f.r) ? 2 : 0);
       if (!best || cost < best.cost) best = { at, cost };
