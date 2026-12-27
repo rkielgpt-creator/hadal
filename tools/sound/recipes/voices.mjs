@@ -334,6 +334,65 @@ export default {
   foe_ebb: {
     ebbStagger: { n: 3, lufs: -11, anew: true, make: say(0.2, i => { const d = [2, 1.7, 2.3][i]; return lay([timber(d, [120, 96, 140][i], [9, 14, 11][i], ['aou', 'oau', 'eaou'][i], [3.6, 3.2, 3.9][i], 0.1, 0.16), 1], [anchor(d * 0.8, [40, 28, 34][i], fade(), 2), 0.7], [bell([82, 98, 73][i], 2, 0.0014, 0.003), 0.25, 0.1]); }, 1.3) },
     ebbDie: { n: 2, lufs: -15, anew: true, make: say(0.25, i => lay([timber(5, [40, 52][i], [5, 7][i], ['aoouu', 'oauou'][i], [3.6, 4][i], [0.15, 0.24][i], 0.2), 1], [tone(5, hump(0.2, 5, 1.3), sweep(m2f([45, 47][i]), m2f(40), 4), 0.5, 0.2), 0.2], [timber(1.6, 22, 6, 'uo', 3, 0.3, 0.2), 0.4, [3.1, 2.8][i]], [exhale([2, 2.4][i], 1, 0.5), 0.25, 4])) },
+    // ───── hung from the vault, and hauled about by it
+    // one pull along the floor: chain takes the weight, all of him groans, and the hem comes after
+    ebbHaul: {
+      n: 6,
+      lufs: -17,
+      make: say(0.15, i => {
+        const d = rr(0.66, 0.84),
+          t = d * 0.4;
+        return lay([anchor(t + 0.08, [16, 22, 18, 26, 20, 24][i], rise(), 2), 0.7], [timber(d, [22, 30, 26, 18, 34, 24][i], [64, 84, 70, 58, 92, 76][i], ['uo', 'ua', 'oa', 'uoa', 'ou', 'oua'][i], [3.4, 3, 3.6, 3.8, 2.9, 3.2][i], 0.45), 0.9, 0.03], [thump(rr(50, 62), 0.22, 0.4), 0.6, t], [knock('iron', rr(1.6, 2.4), 0.0008), 0.4, t], [links(0.5, 14, fade(), 0.5, 1.2), 0.3, t], [silt(d, hump(0.6, d), k(540), 3), 0.45, 0.1], [slosh(d), 0.3, 0.14]);
+      }),
+    },
+    // up he goes, slowly and then all at once, until something up there stops
+    ebbHoist: {
+      n: 3,
+      lufs: -13,
+      make: say(0.18, i => {
+        const d = [1.24, 1.16, 1.3][i];
+        return lay([anchor(d, [66, 54, 74][i], u => 0.2 + 0.8 * u * u, 2), 0.8], [timber(d + 0.1, [24, 30, 20][i], [130, 112, 150][i], ['uoa', 'oua', 'uae'][i], 3.2, 0.85, 0.14), 0.9], [rope(d, sweep([20, 26, 18][i], 130, d), rise()), 0.35], [links(d, [44, 36, 50][i], u => 0.15 + 0.85 * u * u, 0.45, 1.1), 0.36], [knock('iron', [3.6, 3.2, 3.9][i], 0.0006), 0.9, d], [thump(54, 0.3, 0.5), 0.8, d], [timber(0.5, 60, 24, 'ao', 3, 0.1), 0.4, d + 0.02], [links(0.6, 18, fade(), 0.5, 1.1), 0.4, d + 0.02]);
+      }),
+    },
+    // let go of, on to his knees: timber first, then the water, then the chain that held him
+    ebbKnees: {
+      n: 3,
+      lufs: -8,
+      make: say(0.18, i => lay([thump([35, 38, 33][i], 1, 0.7), 1], [knock('hollow', [4.6, 4.2, 5][i], 0.002), 1], [knock('wood', [3.2, 3.6, 2.9][i], 0.0007), 0.9, 0.012], [knock('wood', 2.6, 0.0006), 0.6, [0.06, 0.09, 0.045][i]], [nz(1.2, hump(0.1, 1.2, 1.2), t => 420 + 1900 * exp(-t * 3), 0.7, 'lp'), 0.7, 0.02], [rattle('stone', 0.8, 50, 0.3, 1.3, fade(1.5)), 0.45, 0.05], [timber(0.9, 74, 24, ['ao', 'oau', 'uo'][i], 3.4, 0.15), 0.5, 0.05], [anchor(1.1, 48, fade(1.3), 1.8), 0.6, 0.12], [links(1.2, 34, fade(1.2), 0.4, 1.1), 0.3, 0.14]), 1.5),
+    },
+    // his crown, and the candles on it, into the water in front of him
+    ebbCrown: {
+      n: 3,
+      lufs: -9,
+      make: say(0.18, i => lay([knock('iron', [3.4, 3, 3.8][i], 0.0005), 1], [bell([147, 165, 131][i], 1.6, 0.0006, 0.006), 0.45], [clang([340, 390, 310][i], 16, 0.8, 0.0004, 4200, 500), 0.5], [thump([54, 60, 50][i], 0.45, 0.6), 1], [knock('stone', 2.6), 0.5, 0.004], [nz(1, hump(0.12, 1, 1.2), t => 500 + 1700 * exp(-t * 3), 0.7, 'lp'), 0.6, 0.01], [nz(1.1, hump(0.06, 1.1, 2.4), sweep(5600, 1500, 0.8), 0.8), 0.4, 0.07], [rattle('wood', 0.5, 16, 0.2, 0.8, fade()), 0.35, 0.05], [bell([147, 165, 131][i] * 1.5, 0.7, 0.0005, 0.006), 0.2, [0.16, 0.21, 0.13][i]]), 1.3),
+    },
+    // he swings by on all of it, like a bell that nobody dares to ring
+    ebbSway: {
+      n: 3,
+      lufs: -13,
+      make: say(0.12, i => {
+        const d = [1.7, 1.6, 1.8][i];
+        return lay([whoosh(d, [390, 430, 360][i], 80, 0.5, 1.1, 1.5), 1], [whoosh(d, 1200, 360, 0.52, 1.3, 2.2), 0.32], [timber(d * 0.48, 12, [34, 40, 30][i], 'uo', 3.6, 0.6), 0.5], [timber(d * 0.48, [30, 36, 26][i], 11, 'ou', 3.6, 0.3), 0.5, d * 0.52], [links(d, 44, mid(), 0.5, 1.2), 0.28], [bell([73, 82, 65][i], 1.9, 0.003, 0.003), 0.22, d * 0.44]);
+      }),
+    },
+    // three chains lay themselves round each other
+    ebbTwist: { n: 2, lufs: -15, make: say(0.15, i => { const d = [1.2, 1.3][i]; return lay([rope(d, sweep(18, [160, 130][i], d), rise()), 0.55], [anchor(d, [60, 74][i], rise(), 1.5), 0.7], [bank(slip(d, sweep(50, [380, 300][i], d), rise(), 0.25, 0.0005), plateM([520, 440][i], 12, 1.7, 0.25, 4200), d + 0.3), 0.4], [timber(d, 28, [110, 92][i], ['oa', 'uoa'][i], 3, 0.85), 0.6], [links(d, [30, 38][i], rise(), 0.4, 0.9), 0.3], [knock('iron', [2.4, 2.8][i], 0.0005), 0.7, d], [links(0.4, 9, fade(), 0.5, 1), 0.3, d + 0.02]); }) },
+    // and the weight goes by, once for every time he turns
+    ebbWhirl: { n: 4, lufs: -14, make: say(0.1, i => { const d = [0.62, 0.58, 0.66, 0.6][i]; return lay([whoosh(d, [560, 500, 620, 540][i], 110, 0.5, 1.2, 1.8), 1], [whoosh(d, [2100, 1800, 2400, 2000][i], 600, 0.5, 1.6, 2.6), 0.38], [links(d * 0.9, [16, 20, 14, 18][i], mid(), 0.5, 1.1), 0.4, 0.03], [timber(d * 0.7, 50, 32, ['uo', 'ou', 'ao', 'uo'][i], 3), 0.25, 0.08]); }) },
+    // a chain comes down out of the vault, all of it, and the last of it is the heaviest
+    ebbChains: {
+      n: 3,
+      lufs: -12,
+      make: say(0.2, i => {
+        const d = [2.2, 2, 2.35][i],
+          a = 0.36;
+        return lay([whoosh(0.6, 1600, 300, 0.7, 1.2, 1.2), 0.3], [thump(66, 0.25, 0.5), 0.6, a], [anchor(d, [130, 110, 150][i], u => 0.35 + 0.65 * u, 1.6), 1, a], [links(d, [120, 100, 140][i], u => 0.4 + 0.6 * u, 0.5, 1.3), 0.5, a], [knock('iron', [3.6, 4, 3.3][i], 0.0006), 1, a + d], [clang([410, 360, 450][i], 14, 0.7, 0.0004, 4200, 500), 0.45, a + d + 0.01], [thump(50, 0.5, 0.6), 1, a + d], [links(0.9, 24, fade(1.4), 0.4, 1), 0.45, a + d + 0.08], [slosh(0.8), 0.35, a + d + 0.03]);
+      }, 1.2),
+    },
+    // the boat he had on his back goes up without him, and lets out what was in it
+    ebbBoat: { n: 2, lufs: -16, make: say(0.22, i => { const d = [2.8, 3.1][i]; return lay([anchor(d, [96, 110][i], u => 0.5 + 0.5 * sin(PI * u), 1.5), 0.55], [timber(d, 14, [48, 40][i], ['uoa', 'ouo'][i], 3.6, 0.4, 0.12), 0.8], [nz(d * 0.8, hump(0.18, d * 0.8, 1.2), sweep(1500, 420, d * 0.7), 0.7, 'lp'), 0.5, 0.25], [slosh(d * 0.6), 0.3, 0.3], ...some(16, u => u, t => [drip(rr(700, 1900), 0.05), rr(0.06, 0.2), 0.8 + t * (d - 0.8)]), [knock('hollow', 4.2, 0.0016), 0.7, [0.86, 1.1][i]], [knock('wood', 3, 0.0009), 0.45, [1.72, 2][i]], [links(1.4, 40, fade(), 0.4, 1), 0.3, d * 0.55]); }) },
+    // for the first time it is his own foot
+    ebbStand: { lufs: -11, make: say(0.2, () => lay([thump(40, 0.9, 0.6), 1], [knock('hollow', 4, 0.002), 0.8], [knock('stone', 3), 0.7, 0.004], [rattle('stone', 0.9, 40, 0.3, 1.2, fade(1.5)), 0.4, 0.05], [nz(1.1, hump(0.12, 1.1, 1.2), t => 400 + 1300 * exp(-t * 3), 0.7, 'lp'), 0.5, 0.02], [timber(1.8, 9, 46, 'uoa', 3.8, 0.6), 0.7, 0.34], [bell(65, 2.4, 0.003, 0.002), 0.2, 0.08]), 1.4) },
   },
   foe_hollow: {
     hollowNotice: {
