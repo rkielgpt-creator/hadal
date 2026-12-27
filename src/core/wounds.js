@@ -2462,30 +2462,44 @@ const BodyParts = {
       sd = random();
     let c = at.c,
       nn = null,
-      j = at.bone;
+      j = at.bone,
+      sb,
+      other;
     if (q.bone !== undefined) {
       const B = this.bones(f, h);
       if (!B.length) return null;
       if (!this.under(B, q.bone, j)) j = q.bone;
-      const ax = this.axis(h, B, j),
-        J = [B[j][0], B[j][1], B[j][2]],
-        rc = this.reach(h, j, B, ax);
-      // through the place that was struck, but not so near the joint that it would open the body
-      const s = vdot(vsub(c, J), ax);
-      c = vmad(c, ax, clamp(s, rc * 0.14 + 0.012, rc * 0.92) - s);
+      let ax = this.axis(h, B, j);
+      const J = [B[j][0], B[j][1], B[j][2]],
+        rc = this.reach(h, j, B, ax),
+        up = q.id === 'head' && B[B[j][3]] ? vsub(J, B[B[j][3]]) : null, // the neck, from below
+        l = up ? vlen(up) : 0;
+      const set = new Uint8Array(an.nb);
+      for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
+      // through the place that was struck, but not so near the joint that it would open the body. A head comes off at the neck, wherever on it the blow fell
+      if (l > 0.02) {
+        const m = [0, 0, 0]; // the middle of the head: that way the neck runs
+        for (let i = 0, k = 0; i < n; i++)
+          if (set[an.dom[i]] && ++k) for (let e = 0; e < 3; e++) m[e] += (P[i * 3 + e] - m[e]) / k;
+        ax = vnorm(vsub(m, B[B[j][3]]));
+        c = vmad(J, ax, -l * rnd(0.16, 0.32));
+        sb = B[j][3];
+      } else {
+        const s = vdot(vsub(c, J), ax);
+        c = vmad(c, ax, clamp(s, rc * 0.14 + 0.012, rc * 0.92) - s);
+      }
       nn = at.n;
       if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
       const k = vdot(nn, ax);
       if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
-      const set = new Uint8Array(an.nb);
-      for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
-      Carve.limb(h, set, c, nn, ax, sd * 50, side);
+      const girth = Carve.limb(h, set, c, nn, ax, sd * 50, side);
+      other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth);
     } else {
       const id = this.shell(h, q),
         I = an.islands();
       for (let i = 0; i < n; i++) side[i] = I[i] === id ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, bone: j, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life });
+    const r = this.part(f, h, side, { c, n: nn, bone: j, sbone: sb, other, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
@@ -2518,7 +2532,8 @@ const BodyParts = {
     const Q = R.bones,
       a = h.at(b),
       q = vsub(p, [Q[a + 3], Q[a + 7], Q[a + 11]]);
-    return this.part(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
+    const other = (x, s) => planeSide(x.an.pos, x.an.dom, x.an.n, R.bones, x.act.row * MAXB * 12, p, N, rule, s);
+    return this.part(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, other, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
   },
   part(f, h, side, o) {
     const an = h.an,
@@ -2529,7 +2544,17 @@ const BodyParts = {
     const cnt = goneBones(an.u8, side, an.n, seen);
     if (cnt < 20 || cnt > CARVE_MAX - 2000) return null;
     if (o.bone !== undefined) seen[o.bone] = 1;
-    for (let b = 0; b < an.nb; b++)
+    // what the creature carries or wears as a mesh of its own (a weapon grown into the arm, a crown, a net) goes with the part that bore it
+    const gear = [];
+    if (o.other)
+      for (const x of f.hides || []) {
+        if (x === h || !x.act || x.act.row !== h.act.row || !x.an) continue;
+        const s = new Float32Array(x.an.n);
+        o.other(x, s);
+        const k = goneBones(x.an.u8, s, x.an.n, seen);
+        if (k && k < CARVE_MAX - 2000) gear.push({ x, s });
+      }
+    for (let b = 0; b < MAXB; b++)
       if (seen[b]) {
         loc[b] = map.length;
         map.push(b);
@@ -2541,30 +2566,47 @@ const BodyParts = {
     if (!slot) return null;
     const inside = typeof h.def.inside === 'string' ? { is: h.def.inside } : h.def.inside,
       B0 = this.bones(f, h),
-      B = Carve.split(h, side, {
+      row = h.act.row * MAXB * 12,
+      how = {
         ...o,
         inside,
-        pbone: o.bone,
         takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
-      });
-    // its middle and its corners as it is posed now, then its bones by their new numbers and its own copy of the damage that was on it
-    const X = [0, 0, 0],
+      },
+      // its middle and its corners as it is posed now, then its bones by their new numbers and its own copy of the damage that was on it
+      X = [0, 0, 0],
       W = (this.W = this.W || new Float32Array((CARVE_MAX / 3 + 2) * 3)),
-      m = posedPoints(B.b, B.u16, B.n, an.d.lo, an.d.ext / 65535, R.bones, h.act.row * MAXB * 12, W, X),
-      dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
-    B.damage(dm, o.n && !o.dry ? 60 : 0);
-    for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
+      far = PIECE_CORNERS.map(() => [-1e9, 0, 0, 0]),
+      dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8)),
+      made = (g, s, q) => {
+        const B = Carve.split(g, s, q),
+          Y = [0, 0, 0],
+          m = posedPoints(B.b, B.u16, B.n, g.an.d.lo, g.an.d.ext / 65535, R.bones, row, W, Y);
+        if (g === h) vcopy(X, Y);
+        PIECE_CORNERS.forEach((d, k) => {
+          const i = farthest(W, m, X, d[0], d[1], d[2]) * 3,
+            e = (W[i] - X[0]) * d[0] + (W[i + 1] - X[1]) * d[1] + (W[i + 2] - X[2]) * d[2];
+          if (e > far[k][0]) far[k] = [e, W[i] - X[0], W[i + 1] - X[1], W[i + 2] - X[2]];
+        });
+        B.damage(dm, o.n && !o.dry && g === h ? 60 : 0);
+        for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
+        const M = B.mesh(g.an.d.ext, dm);
+        M.pic = B.tex ? g.mesh.pic : null; // its painted surface stays on it
+        B.done();
+        return M;
+      },
+      mesh = made(h, side, how),
+      plan = how.plan;
+    for (const g of gear) {
+      mesh.more.push(made(g.x, g.s, { ...how, plan: null, takes: null }));
+      g.x.on = true;
+    }
     const pts = [];
     let r = 0;
-    for (const d of PIECE_CORNERS) {
-      const i = farthest(W, m, X, d[0], d[1], d[2]) * 3;
-      pts.push(W[i] - X[0], W[i + 1] - X[1], W[i + 2] - X[2]);
-      r += (pts[pts.length - 3] * d[0] + pts[pts.length - 2] * d[1] + pts[pts.length - 1] * d[2]) / PIECE_CORNERS.length;
+    for (const q of far) {
+      pts.push(q[1], q[2], q[3]);
+      r += q[0] / PIECE_CORNERS.length;
     }
     r = max(0.03, r);
-    const mesh = B.mesh(an.d.ext, dm);
-    mesh.pic = B.tex ? h.mesh.pic : null; // its painted surface stays on it
-    B.done();
     // the wounds that were on it go with it
     const line = GoreTable.take(),
       hide = Object.create(PieceHide);
@@ -2607,10 +2649,10 @@ const BodyParts = {
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1 },
     });
     Debris.pieces.push(pc);
-    if (o.n) this.bleed(f, h, o, pc);
+    if (o.n) this.bleed(f, h, o, pc, plan);
     return pc;
   },
-  bleed(f, h, o, pc) {
+  bleed(f, h, o, pc, plan) {
     const s = h.def.blood,
       c = o.c.slice(),
       n = o.n.slice(),

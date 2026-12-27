@@ -299,7 +299,19 @@ class CarveMesh {
       sk: 1,
       itype: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
       parts,
+      more: [], // other meshes that move with it (a weapon in the hand that was cut off)
       draw() {
+        this.own();
+        const M = this.more,
+          p = Program.cur;
+        if (!M.length || !p || !p.u || !p.u.uLo) return;
+        for (const m of M) {
+          p.set('uLo', m.lo).set('uExt', m.ext);
+          if (p.u.uPicOn) m.pic ? p.set('uPic', m.pic).set('uPicOn', 1) : p.set('uPicOn', 0);
+          m.own();
+        }
+      },
+      own() {
         gl.bindVertexArray(vao);
         Mesh.tris += this.k / 3;
         const P = this.parts,
@@ -323,7 +335,8 @@ class CarveMesh {
         gl.deleteVertexArray(vao);
         for (const b of [vb, ib, db, ...more]) if (b) gl.deleteBuffer(b);
         for (const q of parts) Section.drop(q.map);
-        this.parts = [];
+        for (const m of this.more) m.free();
+        this.parts = this.more = [];
       },
     };
     return m;
@@ -393,7 +406,7 @@ function carveKeep(ix, k, gone, o) {
   return m;
 }
 const Carve = {
-  // o: {c, n: the cut in bind space (n towards the piece), inside, matter, seed, bone: whose bone the body's face hangs on, pbone: the piece's}
+  // o: {c, n: the cut in bind space (n towards the piece), inside, matter, seed, bone: whose bone the piece's face hangs on, sbone: the stump's, if another}
   // Returns {piece: CarveMesh, segs}. Changes the hide: its triangles, its stump.
   split(h, side, o) {
     const an = h.an,
@@ -444,7 +457,7 @@ const Carve = {
       const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
       A.damage(dm, 0);
       const m = A.mesh(d.ext, dm);
-      (h.extra = h.extra || []).push({ mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.bone, c: o.c, wet: 1 });
+      (h.extra = h.extra || []).push({ mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, wet: 1 });
     }
     A.done();
     return B;
@@ -452,7 +465,8 @@ const Carve = {
   // how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays (below 0). set: the bones that go, c, nn: the plane, ax: the way
   // the limb runs. Near a joint skin hangs on both bones, and going by that alone the cut would wander off along the border between them. So what lies beyond
   // the plane and hangs together with the limb goes too, as far out as the limb is thick
-  limb(h, set, c, nn, ax, sd, out) {
+  // Returns how thick it took the limb to be, squared; r2: go by that, and do not look
+  limb(h, set, c, nn, ax, sd, out, r2 = 0) {
     const an = h.an,
       n = an.n,
       P = an.pos,
@@ -479,11 +493,31 @@ const Carve = {
         cnt++;
       }
     }
-    if (an.wo && cnt > 5) {
+    let share = 0.8;
+    if (cnt < 24 && !r2) {
+      // cut below its joint (a head is cut at the neck): nothing there is wholly its own yet, so go by all there is, and leave the shoulders out of it
+      share = 0.4;
+      H.fill(0);
+      cnt = 0;
+      for (let i = 0, p = 0; i < n; i++, p += 3) {
+        const x = P[p] - c[0],
+          y = P[p + 1] - c[1],
+          z = P[p + 2] - c[2],
+          d = x * nn[0] + y * nn[1] + z * nn[2];
+        if (d > 0.02 || d < -0.02) continue;
+        const a = x * ax[0] + y * ax[1] + z * ax[2],
+          r = Math.sqrt(max(0, x * x + y * y + z * z - a * a));
+        if (r > 0.315) continue;
+        H[(r * 200) | 0]++;
+        cnt++;
+      }
+    }
+    let R2 = r2;
+    if (an.wo && (r2 || cnt > 5)) {
       let k = 0,
         g = 0;
-      for (; g < 63 && k < cnt * 0.8; g++) k += H[g];
-      const R2 = ((g / 200) * 1.45 + 0.01) ** 2;
+      for (; g < 63 && k < cnt * share; g++) k += H[g];
+      R2 = r2 || ((g / 200) * 1.45 + 0.01) ** 2;
       let a = 0,
         b = 0;
       const look = v => {
@@ -503,6 +537,7 @@ const Carve = {
       for (let v = 0; v < n; v++) if (out[v] > 0) look(v);
       while (a < b) look(Q[a++]);
     }
+    return R2;
   },
   room(n, k) {
     let m = this.mem;

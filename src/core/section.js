@@ -5,7 +5,7 @@
 // (section_glsl.js) that both sides share, for they were one. Cloth and rope end in threads, hard things in a clean new surface.
 const SEC_SEG = 6000, // edges one cut may have
   SEC_GRID = 76, // places along one side of the net a face is laid on
-  SEC_EDGE = 120; // edges of the outline the painter is told of
+  SEC_EDGE = 220; // edges of the outline the painter is told of, at most
 // which matters are the body itself, by what is inside it (INSIDE); all it wears is cloth or hard things
 const SEC_OWN = {
   wood: { wood: 1, skin: 1, flesh: 1 },
@@ -88,6 +88,8 @@ const Section = {
       P = E.p,
       W = E.v;
     S.X = X;
+    const g = h.turnBind(o.bone || 0, [0, -1, 0]);
+    S.gv = [vdot(g, U), vdot(g, V)];
     // seen in the plane of the cut, each edge turned so that the outside lies to its right
     for (let i = 0; i < m; i++) {
       const s = i * 9,
@@ -131,6 +133,7 @@ const Section = {
     if (face && S.fleshy && !S.clad) this.shrink(S, own);
     if (face) {
       this.grid(S);
+      S.shown = hard.filter(l => l.closed && l.area > 1.2e-5 && l.area < 0.004 && this.most(S, l) === 'bone' && abs(l.x - S.cx) < S.hs * 0.94 && abs(l.y - S.cy) < S.hs * 0.94);
       this.plan(S);
       this.relief(S);
       this.paint(S);
@@ -141,7 +144,7 @@ const Section = {
       M.ends = true;
       if (face) this.face(S, M, sg);
       for (const l of S.lips) this.lip(S, M, sg, l);
-      for (const l of S.plugs) this.plug(S, M, sg, l, S.fleshy ? 'flesh' : S.outer);
+      for (const l of S.plugs) this.plug(S, M, sg, l, S.fleshy ? 'raw' : S.outer);
       for (const l of soft) if (!l.used) this.fringe(S, M, sg, l);
       for (const l of hard) this.plug(S, M, sg, l, null);
       if (face) M.parts.push({ from: i0, to: M.ni, map: this.hold(S.map) });
@@ -240,21 +243,30 @@ const Section = {
       hi = max(hi, X[i * 8], X[i * 8 + 1]);
     }
     if (!some) return [];
-    // the baker leaves out skin that is hidden inside another part, so an outline has gaps where one part dips into the next: join the ends that lie nearest
-    const T = [],
-      H = [],
-      gap = (hi - lo) * (k ? 0.1 : 0.42);
-    for (let i = 0; i < m; i++) {
-      if (cls[i] !== k) continue;
-      if (nx[i] < 0) T.push(i);
-      if (pv[i] < 0) H.push(i);
-    }
-    if (T.length && T.length < 90) {
+    // The baker leaves out skin that is hidden inside another part, so an outline has gaps where one part dips into the next: join the ends that lie nearest,
+    // first those of one shell, then of different ones
+    const join = (lim, one) => {
+      // open strands, the longest of them: scraps are left as they are
+      const O = [];
+      for (let i = 0; i < m; i++) {
+        if (cls[i] !== k || pv[i] >= 0) continue;
+        let j = i,
+          len = 0;
+        for (; ; j = nx[j]) {
+          len += hypot(X[j * 8 + 3] - X[j * 8], X[j * 8 + 4] - X[j * 8 + 1]);
+          if (nx[j] < 0) break;
+        }
+        O.push([len, i, j]);
+      }
+      if (!O.length) return;
+      O.sort((a, b) => b[0] - a[0]);
+      if (O.length > 60) O.length = 60;
       const L = [];
-      for (const t of T)
-        for (const w of H) {
+      for (const [, , t] of O)
+        for (const [, w] of O) {
+          if (one && S.isl[t] !== S.isl[w]) continue;
           const d = hypot(X[t * 8 + 3] - X[w * 8], X[t * 8 + 4] - X[w * 8 + 1], (X[t * 8 + 5] - X[w * 8 + 2]) * 0.5);
-          if (d < gap && (t !== w || d < 0.004)) L.push([d, t, w]);
+          if (d < lim && (t !== w || d < 0.004)) L.push([d, t, w]);
         }
       L.sort((a, b) => a[0] - b[0]);
       for (const [d, t, w] of L)
@@ -263,7 +275,9 @@ const Section = {
           pv[w] = t;
           br[t] = d > 0.0008 ? 1 : 0;
         }
-    }
+    };
+    join((hi - lo) * (k ? 0.1 : 0.45), true);
+    if (!k) join((hi - lo) * 0.42, false);
     const seen = new Uint8Array(m),
       out = [];
     for (let i = 0; i < m; i++) {
@@ -288,12 +302,22 @@ const Section = {
         cz += (X[a + 2] + X[a + 5]) * 0.5 * l;
         t = nx[t];
       } while (t >= 0 && !seen[t]);
+      let miss = 0,
+        gaps = 0,
+        off = 0;
+      cz /= len;
       for (let q = 0; q < s.length; q++) {
         const a = s[q] * 8,
           b = s[(q + 1) % s.length] * 8;
         ar += X[a] * X[b + 1] - X[b] * X[a + 1];
+        off += abs(X[a + 2] - cz) / s.length;
+        if (br[s[q]] && (t === j || q < s.length - 1)) {
+          gaps++;
+          miss += hypot(X[b] - X[a + 3], X[b + 1] - X[a + 4]);
+        }
       }
-      out.push({ s, closed: t === j, area: ar / 2, len, x: cx / len, y: cy / len, z: cz / len, isl: S.isl[j], k });
+      // miss: how much of it was not there; off: how far it strays from a plane
+      out.push({ s, closed: t === j, area: ar / 2, len, x: cx / len, y: cy / len, z: cz, isl: S.isl[j], k, miss, gaps, off: off + abs(cz) * 0.5 });
     }
     return out;
   },
@@ -301,8 +325,17 @@ const Section = {
   choose(S, own, soft) {
     const { o, h } = S,
       is = o.inside.is || 'meat';
-    let big = null;
-    for (const l of own) if (l.closed && (!big || l.area > big.area)) big = l;
+    let big = null,
+      bw = 0;
+    for (const l of own) {
+      if (!l.closed) continue;
+      // of a limb it is the one that goes round its axis; of a trunk the largest. It lies in the plane of the cut, and most of it is there
+      const w = ((l.area * (o.whole ? 1 : 1 / (0.12 + pow(hypot(l.x, l.y) / 0.09, 2)))) / (1 + pow(l.off / 0.012, 2))) * pow(l.len / (l.len + l.miss), 1.5);
+      if (l.area > 1.6e-4 && w > bw) {
+        bw = w;
+        big = l;
+      }
+    }
     S.outer = null;
     S.clad = 0;
     S.T = 0.003;
@@ -338,9 +371,10 @@ const Section = {
     S.big = big;
     const r = Math.sqrt(abs(big.area) / PI);
     for (const l of own) {
-      const far = hypot(l.x - big.x, l.y - big.y);
-      if (l === big || (l.closed && abs(l.area) > max(2e-4, big.area * 0.05) && far < r * 3 && (l.area > 0 || far < r * 1.2))) S.loops.push(l);
-      else if (l.closed && l.area > 6e-6) S.plugs.push(l);
+      const far = hypot(l.x - big.x, l.y - big.y),
+        thick = (2 * abs(l.area)) / l.len; // rags are all edge: they have no inside to show
+      if (l === big || (l.closed && l.isl === big.isl && l.off < 0.03 && abs(l.area) > max(2e-4, big.area * 0.05) && far < r * 3 && thick > 0.007 && (l.area > 0 || far < r * 1.2))) S.loops.push(l);
+      else if (l.closed && l.area > 6e-6 && l.miss < l.len * 0.2 && l.off < 0.03) S.plugs.push(l);
       if (!l.used || S.clad) S.lips.push(l);
     }
     if (big.area < 1.2e-4) {
@@ -387,6 +421,7 @@ const Section = {
     const { X, loops } = S,
       F = (this.F = this.F || new Float32Array((SEC_EDGE + 8) * 8)),
       total = loops.reduce((a, l) => a + l.len, 0);
+    for (const l of loops) l.bulge = S.o.whole ? 0 : 0.42 * smooth(0.12, 0.3, l.miss / (l.len + l.miss));
     let ne = 0,
       x0 = 1e9,
       y0 = 1e9,
@@ -396,45 +431,76 @@ const Section = {
       zl = 0;
     S.F = F;
     S.src = new Int32Array(SEC_EDGE + 8);
-    // the outline in few enough edges: a corner is kept, a straight run is one edge
-    for (const l of loops) {
-      const room = max(6, floor((SEC_EDGE * l.len) / total) - 1),
-        step = l.len / room,
-        s = l.s,
-        K = [];
-      let acc = 1e9;
-      for (let i = 0; i < s.length; i++) {
-        const a = s[i] * 8;
-        if (acc >= step * 0.86) {
-          K.push(i);
-          acc = 0;
-        }
-        acc += hypot(X[a + 3] - X[a], X[a + 4] - X[a + 1]);
-        const nx = X[s[(i + 1) % s.length] * 8] - X[a + 3],
-          ny = X[s[(i + 1) % s.length] * 8 + 1] - X[a + 4],
-          gap = hypot(nx, ny);
-        if (gap > 0.001) acc += gap;
+    // the outline in few enough edges: a corner is kept, a nearly straight run is one edge
+    const add = (a, b, da, db, i) => {
+      if (ne >= SEC_EDGE) return;
+      const e = ne * 8,
+        l2 = hypot(b[0] - a[0], b[1] - a[1]);
+      if (l2 < 1e-5) return;
+      for (let c = 0; c < 3; c++) {
+        F[e + c] = a[c];
+        F[e + 3 + c] = b[c];
       }
-      for (let i = 0; i < K.length && ne < SEC_EDGE; i++, ne++) {
-        const a = s[K[i]] * 8,
-          b = s[K[(i + 1) % K.length]] * 8,
-          e = ne * 8;
-        F[e] = X[a];
-        F[e + 1] = X[a + 1];
-        F[e + 2] = X[a + 2];
-        F[e + 3] = X[b];
-        F[e + 4] = X[b + 1];
-        F[e + 5] = X[b + 2];
-        F[e + 6] = S.dl[s[K[i]] * 2];
-        F[e + 7] = S.dl[s[K[(i + 1) % K.length]] * 2];
-        S.src[ne] = s[K[i]];
-        x0 = min(x0, X[a]);
-        x1 = max(x1, X[a]);
-        y0 = min(y0, X[a + 1]);
-        y1 = max(y1, X[a + 1]);
-        const l2 = hypot(X[b] - X[a], X[b + 1] - X[a + 1]);
-        za += ((X[a + 2] + X[b + 2]) / 2) * l2;
-        zl += l2;
+      F[e + 6] = da;
+      F[e + 7] = db;
+      S.src[ne++] = i;
+      x0 = min(x0, a[0]);
+      x1 = max(x1, a[0]);
+      y0 = min(y0, a[1]);
+      y1 = max(y1, a[1]);
+      za += ((a[2] + b[2]) / 2) * l2;
+      zl += l2;
+    };
+    for (const l of loops) {
+      const room = max(8, floor(([90, 140, SEC_EDGE][R.q] * l.len) / total) - min(l.gaps * (l.bulge ? 5 : 1), 24) - 1),
+        s = l.s,
+        m = s.length,
+        at = i => s[i % m] * 8;
+      let K = null;
+      for (let tol = 0.0005; !K || K.length > room; tol *= 1.6) {
+        K = [0];
+        for (let i = 0, j = 1; j < m; j++) {
+          // may the run that starts at i go on past j?
+          const a = at(i),
+            b = at(j + 1),
+            dx = X[b] - X[a],
+            dy = X[b + 1] - X[a + 1],
+            ll = hypot(dx, dy) || 1e-6;
+          let ok = !S.br[s[j - 1]] && !S.br[s[j]] && j - i < 40;
+          for (let q = i + 1; ok && q <= j; q++) ok = abs((X[at(q)] - X[a]) * dy - (X[at(q) + 1] - X[a + 1]) * dx) / ll < tol && (X[at(q)] - X[a]) * dx + (X[at(q) + 1] - X[a + 1]) * dy > 0;
+          if (!ok) K.push((i = j));
+        }
+        if (tol > 0.05) {
+          K.length = min(K.length, room);
+          break;
+        }
+      }
+      for (let i = 0; i < K.length; i++) {
+        const p = s[K[i]],
+          q = s[(K[(i + 1) % K.length] + m - 1) % m], // the last edge of the run
+          n_ = s[K[(i + 1) % K.length]],
+          a = [X[p * 8], X[p * 8 + 1], X[p * 8 + 2]],
+          b = [X[q * 8 + 3], X[q * 8 + 4], X[q * 8 + 5]],
+          c = [X[n_ * 8], X[n_ * 8 + 1], X[n_ * 8 + 2]],
+          gap = S.br[q] ? hypot(c[0] - b[0], c[1] - b[1]) : 0;
+        if (gap < 0.0015) add(a, c, S.dl[p * 2], S.dl[n_ * 2], p);
+        else {
+          add(a, b, S.dl[p * 2], S.dl[q * 2 + 1], p);
+          // here skin was missing. If much of a limb was hidden, what is missing is as round as what is there
+          const h = l.bulge && gap > 0.01 ? gap * l.bulge : 0,
+            N = h ? 5 : 1;
+          let u = b,
+            du = S.dl[q * 2 + 1];
+          for (let k = 1; k <= N; k++) {
+            const f = k / N,
+              o = (h * Math.sin(f * PI)) / gap,
+              w = k === N ? c : [lerp(b[0], c[0], f) + (c[1] - b[1]) * o, lerp(b[1], c[1], f) - (c[0] - b[0]) * o, lerp(b[2], c[2], f)],
+              dw = k === N ? S.dl[n_ * 2] : 0;
+            add(u, w, du, dw, k * 2 > N ? n_ : q);
+            u = w;
+            du = dw;
+          }
+        }
       }
     }
     S.ne = ne;
@@ -598,8 +664,7 @@ const Section = {
       else continue;
       const x = lerp(a[0], b[0], t),
         y = lerp(a[1], b[1], t);
-      if (hypot(x - S.cx, y - S.cy) > S.hs * 1.5) continue;
-      if (q.spine && spine) continue;
+      if (this.din(S, x, y) < -max(0.012, lerp(q.ra, q.rb, t) * 1.6) || (q.spine && spine)) continue; // it goes through something else
       const ax = vnorm(vsub(b, a)),
         e = { x, y, r: lerp(q.ra, q.rb, t), ax: ax[2] < 0 ? vmul(ax, -1) : ax, k: q.spine ? 3 : q.rib ? 2 : abs(q.ra / q.rb - 1) > 0.2 && (q.ra > q.rb ? t < 0.6 : t > 0.4) ? 1 : 0, sd: r() };
       if (e.ax[2] < 0.35) e.ax = vnorm([e.ax[0], e.ax[1], 0.45]); // one that lies along the cut would show its whole length
@@ -609,29 +674,41 @@ const Section = {
     }
     const trunk = (S.trunk = flesh && (o.whole || ribs > 2) ? 1 : 0),
       neck = (S.neck = flesh && !trunk && o.id === 'head' ? 1 : 0);
-    // a creature with bones in it has one here too, even if the rig says nothing of it
-    if (flesh && !bones.some(b => b.k !== 2) && Skeleton.of(h).length && R_ > 0.012) {
-      const e = { x: S.mx + r(-0.12, 0.12) * R_, y: S.my + r(-0.12, 0.12) * R_, r: clamp(R_ * (neck || trunk ? 0.24 : 0.26), 0.004, 0.036), ax: [0, 0, 1], k: neck || trunk ? 3 : 0, sd: r() };
+    // two joints of one limb meet here: one bone is enough
+    bones.sort((a, b) => b.k - a.k || b.r - a.r);
+    for (let i = 0; i < bones.length; i++) for (let j = bones.length - 1; j > i; j--) if (hypot(bones[i].x - bones[j].x, bones[i].y - bones[j].y) < (bones[i].r + bones[j].r) * 0.85) bones.splice(j, 1);
+    const bk = Skeleton.defs[h.foe && h.foe.kindName],
+      w = im((bk && bk.back) || [0, 0, -1]),
+      wl = hypot(w[0], w[1]);
+    // a creature with bones in it has one here too, even if the rig says nothing of it. In a trunk that is the spine, and it runs down the back
+    if (flesh && !(trunk ? spine : bones.some(b => b.k !== 2)) && Skeleton.of(h).length && R_ > 0.012) {
+      const e = { x: S.mx + r(-0.12, 0.12) * R_, y: S.my + r(-0.12, 0.12) * R_, r: clamp(R_ * (trunk ? 0.2 : neck ? 0.24 : 0.26), 0.004, 0.036), ax: [0, 0, 1], k: neck || trunk ? 3 : 0, sd: r() };
       if (neck || trunk) spine = e;
-      bones.push(e);
+      if (trunk && wl > 0.3)
+        for (let i = 0; i < 60 && this.din(S, e.x + (w[0] / wl) * 0.004, e.y + (w[1] / wl) * 0.004) > e.r * 1.9 + S.T; i++) {
+          e.x += (w[0] / wl) * 0.004;
+          e.y += (w[1] / wl) * 0.004;
+        }
+      bones.unshift(e);
     }
     S.back = [0, 0];
     if (spine) {
       // the side the spine is on is the back
       const d = hypot(spine.x - S.mx, spine.y - S.my);
-      const bk = Skeleton.defs[h.foe && h.foe.kindName],
-        w = im((bk && bk.back) || [0, 0, -1]),
-        l = hypot(w[0], w[1]);
-      S.back = l > 0.3 ? [w[0] / l, w[1] / l] : d > 0.005 ? [(spine.x - S.mx) / d, (spine.y - S.my) / d] : [0, -1];
+      S.back = wl > 0.3 ? [w[0] / wl, w[1] / wl] : d > 0.005 ? [(spine.x - S.mx) / d, (spine.y - S.my) / d] : [0, -1];
       if (neck) spine.r = min(spine.r, S.deep * 0.42);
     }
     const lay = S.T + S.fat * 0.6;
     S.bones = bones.filter(b => {
       const lim = b.k === 3 ? S.deep * 0.45 : b.k === 2 ? S.deep * 0.3 : S.deep * 0.5;
       b.r = min(b.r, lim);
+      for (const l of S.shown) if (b.k === 2 && hypot(l.x - b.x, l.y - b.y) < b.r * 2.5) return false; // that rib is there to be seen already
       return b.r > 0.0015 && this.tuck(S, b, b.k === 2 ? b.r + lay + 0.002 : min(S.deep * 0.97, b.r * (b.k === 3 ? 1.7 : 1.25) + lay));
     });
     if (S.bones.length > 40) S.bones.length = 40;
+    // bone that is part of the body's own surface is painted where it is, and its end shows the picture
+    for (const l of S.shown) S.bones.push({ x: l.x, y: l.y, r: Math.sqrt(l.area / PI) * 1.04, ax: [0, 0, 1], k: 2, sd: r(), own: 1 });
+    for (const l of S.shown) l.pic = 1;
     S.wall = trunk ? lay + clamp(R_ * 0.17, 0.012, 0.045) : 0;
     S.bundles = [];
     S.vessels = [];
@@ -972,7 +1049,6 @@ const Section = {
       { I, F, A, E, h, o } = S,
       fl = h.def.blood || {},
       hs = S.hs,
-      g = h.turnBind(o.bone || 0, [0, -1, 0]),
       vel = o.v ? h.turnBind(o.bone || 0, o.v) : [S.rnd(-1, 1), S.rnd(-1, 1), S.rnd(-1, 1)];
     let tx = vdot(vel, S.U),
       ty = vdot(vel, S.V);
@@ -983,7 +1059,7 @@ const Section = {
     put(0, 0, hs, (o.seed || 0) % 1, S.tear, S.look);
     put(0, 1, S.ne, S.bones.length, S.bundles.length, S.vessels.length);
     put(0, 2, S.organs.length, S.T, S.fat, S.wall);
-    put(0, 3, vdot(g, S.U), vdot(g, S.V), S.R, (2 * hs) / this.side);
+    put(0, 3, S.gv[0], S.gv[1], S.R, (2 * hs) / this.side);
     e3(0, 4, I.fat, I.fibre || 0);
     e3(0, 5, I.flesh, I.sss);
     e3(0, 6, I.deep, 0);
@@ -1082,7 +1158,7 @@ const Section = {
       at = sg > 0 ? 1 : 3,
       o = S.o,
       lay = max(0, LAYERS.indexOf(S.I.tex)),
-      b0 = sg > 0 ? o.bone : o.pbone;
+      b0 = sg > 0 ? (o.sbone === undefined ? o.bone : o.sbone) : o.bone;
     id.fill(-1, 0, nx * ny);
     const vert = k => {
       if (id[k] >= 0) return id[k];
@@ -1138,7 +1214,7 @@ const Section = {
         if (sg > 0) sw ? (M.tri(a, b, f), M.tri(b, e, f)) : (M.tri(a, b, e), M.tri(a, e, f));
         else sw ? (M.tri(a, f, b), M.tri(b, f, e)) : (M.tri(a, e, b), M.tri(a, f, e));
       }
-    for (const b of S.bones) if (b.r > 0.0028) this.stub(S, M, sg, b, b0);
+    for (const b of S.bones) if (b.r > 0.0028 && !b.own) this.stub(S, M, sg, b, b0);
   },
   mark(M, v, x, y, k, w) {
     const o = v * 4,
@@ -1181,7 +1257,7 @@ const Section = {
       long = 1 / max(0.35, b.ax[2]),
       k = this.din(S, b.x, b.y),
       z0 = this.high(S, b.x, b.y, sg),
-      out = clamp(r * (0.22 + 0.55 * b.sd) + S.R * 0.02, 0.0012, 0.012) * (1 + S.tear * 1.6),
+      out = clamp(r * (0.14 + 0.4 * b.sd) + S.R * 0.02, 0.001, 0.009) * (1 + S.tear * 1.6),
       jag = S.tear * r * 1.1,
       hs2 = 2 * S.hs,
       I = S.I,
@@ -1195,7 +1271,7 @@ const Section = {
           g = (h * sg) / max(0.35, b.ax[2]);
         return [x, y, x + b.ax[0] * g, y + b.ax[1] * g, z0 + sg * h];
       },
-      wob = f => 1 + 0.07 * Math.sin(f * 2 + b.sd * 40) + 0.05 * Math.sin(f * 3 + b.sd * 90),
+      wob = f => 1 + 0.08 * Math.sin(f * 2 + b.sd * 40) + 0.08 * Math.sin(f * 3 + b.sd * 90),
       add = (q, nr, kind, x, y, w) => {
         const v = M.put([c[0] + U[0] * q[2] + V[0] * q[3] + n[0] * q[4], c[1] + U[1] * q[2] + V[1] * q[3] + n[1] * q[4], c[2] + U[2] * q[2] + V[2] * q[3] + n[2] * q[4]], nr, col, 0.4, 0.9, 0, 0, 0.35, LAYERS.indexOf('BONE'), 9, bone);
         this.mark(M, v, x, y, kind, w);
@@ -1207,7 +1283,7 @@ const Section = {
       foot = -0.005 - S.R * 0.05;
     for (let i = 0; i < K; i++) {
       const f = (i / K) * TAU,
-        w = wob(f),
+        w = wob(f + an), // the painter reckons its shape from the same angle
         nr = vadd(vmul(U, Math.cos(f) * ca - Math.sin(f) * sa), vmul(V, Math.cos(f) * sa + Math.sin(f) * ca)),
         j = jag * (Math.sin(f * 3 + b.sd * 50) * 0.5 + Math.sin(f * 7 - b.sd * 30) * 0.4 + (b.sd - 0.4)),
         t = out + j;
@@ -1277,13 +1353,14 @@ const Section = {
         q = [],
         j = 0.5 + 0.5 * Math.sin(x * 120 + y * 90 + f) * Math.sin(y * 150 - x * 60 - f),
         w1 = T * (0.65 + 0.6 * j),
+        low = hard ? 0 : 0.5 + (0.5 * (x * S.gv[0] + y * S.gv[1])) / Math.sqrt(max(S.big.area, 1e-5) / PI), // the wet gathers at the bottom of it
         // out over the skin, and up
         g = [0, hard ? 0.0003 : 0.0003 + 0.0016 * j * j, -w1, -w1 - 0.0018],
         z = [0, hard ? 0.0008 : 0.0006 + 0.0009 * j, 0.0002, -0.0030];
       for (let r = 0; r < 4; r++) {
         const nr = r === 0 ? O : r === 1 ? vnorm(vadd(vmul(n, sg), vmul(O, 0.7))) : r === 2 ? vnorm(vadd(vmul(n, sg), vmul(O, -0.5))) : vnorm(vadd(vmul(n, sg * 0.5), vmul(O, -1)));
         const v = M.twin(v0, vadd(p0, vadd(vmul(O, g[r]), vmul(n, sg * z[r]))), nr);
-        this.mark(M, v, (along % 2) / 2, r / 3, hard ? 4 : 3, hard ? look : r / 3);
+        this.mark(M, v, (along % 2) / 2, low, hard ? 4 : 3, hard ? look : r / 3);
         q.push(v);
       }
       return q;
@@ -1353,32 +1430,51 @@ const Section = {
       was = q1;
     }
   },
-  // a small thing cut through, or something hard: closed with a flat end of what it is made of
+  // a small thing cut through, or something hard: closed with a flat end of what it is made of. 'raw': the end of a bit of the body itself
   plug(S, M, sg, l, mt) {
-    if (!l.closed || abs(l.area) < 4e-6) return;
-    const { X, E, n, c, U, V } = S,
+    if (!l.closed || l.area < 4e-6) return; // (one that runs the other way round is the inside of a ring: its outside closes it)
+    const { X, E, n, dl } = S,
       s = l.s,
       at = sg > 0 ? 1 : 3,
-      own = mt || this.most(S, l),
+      raw = mt === 'raw',
+      own = raw ? 'flesh' : mt || this.most(S, l),
       Mt = MATTER[own] || MATTER.skin,
       st = max(1, Math.ceil(s.length / 44)),
-      P = [];
+      P = [],
+      size = Math.sqrt(l.area / PI);
     for (let i = 0; i < s.length; i += st) P.push(s[i]);
     if (P.length < 3) return;
-    const col = mt === 'flesh' ? (S.I || INSIDE[S.o.inside.is] || INSIDE.meat).flesh : Mt.c,
-      vs = P.map(a => {
-        const v = M.twin(E.v[a * 5 + at], this.spot(S, a, 0), vmul(n, sg));
+    const col = raw ? (S.I || INSIDE[S.o.inside.is] || INSIDE.meat).flesh : Mt.c,
+      set = (v, x, y, q) => {
         M.tint(v, col, max(0, LAYERS.indexOf(Mt.tex)), Mt.s, Mt.rough, Mt.metal || 0);
-        this.mark(M, v, X[a * 8] * 0.25 + 0.5, X[a * 8 + 1] * 0.25 + 0.5, 4, Mt.look / 16);
+        if (l.pic) this.mark(M, v, (x - S.cx) / (2 * S.hs) + 0.5, (y - S.cy) / (2 * S.hs) + 0.5, 1, S.hs / 2);
+        else this.mark(M, v, x * 0.25 + 0.5, y * 0.25 + 0.5, raw ? 6 : 4, raw ? q : Mt.look / 16);
         return v;
-      }),
+      },
+      vs = P.map(a => set(M.twin(E.v[a * 5 + at], vmad(this.spot(S, a, 0), n, -sg * dl[a * 2]), vmul(n, sg)), X[a * 8], X[a * 8 + 1], 0)),
       // cut the corners off one after another until nothing is left
       ix = P.map((_, i) => i),
       x = i => X[P[i] * 8],
       y = i => X[P[i] * 8 + 1],
       cr = (a, b, e) => (x(b) - x(a)) * (y(e) - y(a)) - (x(e) - x(a)) * (y(b) - y(a)),
-      up = l.area > 0 ? 1 : -1;
-    if (up < 0) return; // the inside of a ring: its outside closes it
+      tri = (a, b, e) => (sg > 0 ? M.tri(a, b, e) : M.tri(a, e, b));
+    // most are round enough to be closed from their middle, which stands out a little
+    if (raw || l.pic) {
+      let ok = true,
+        z = 0;
+      for (let i = 0; i < P.length; i++) {
+        const j = (i + 1) % P.length;
+        z += X[P[i] * 8 + 2] / P.length;
+        if ((x(i) - l.x) * (y(j) - l.y) - (x(j) - l.x) * (y(i) - l.y) < 0) ok = false;
+      }
+      if (ok) {
+        const { c, U, V } = S,
+          h = z + sg * (raw ? size * 0.12 : 0.0006),
+          q = set(M.twin(vs[0], [0, 1, 2].map(k => c[k] + U[k] * l.x + V[k] * l.y + n[k] * h), vmul(n, sg)), l.x, l.y, min(1, size / 0.03));
+        for (let i = 0; i < P.length; i++) tri(vs[i], vs[(i + 1) % P.length], q);
+        return;
+      }
+    }
     let guard = 0;
     while (ix.length > 2 && guard++ < 200) {
       let done = false;
@@ -1390,7 +1486,7 @@ const Section = {
         let in_ = false;
         for (const q of ix) if (q !== a && q !== b && q !== e && cr(a, b, q) > 0 && cr(b, e, q) > 0 && cr(e, a, q) > 0) in_ = true;
         if (in_) continue;
-        sg > 0 ? M.tri(vs[a], vs[b], vs[e]) : M.tri(vs[a], vs[e], vs[b]);
+        tri(vs[a], vs[b], vs[e]);
         ix.splice(i, 1);
         done = true;
         break;
