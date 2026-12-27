@@ -444,7 +444,8 @@ Story.add({ who: 'isaude', radio: 1, on: 'kindle', needs: '!cut', pri: 6 }, [
 Story.add({ who: 'isaude', radio: 1, on: 'count', needs: '!cut', once: 1, pri: 3 }, [
   { id: 'isa.count.2', at: 2, text: 'That’s two fathoms, which is twelve feet. I’ll call out the depth as you go down.', how: 'working voice' },
   { id: 'isa.count.4', at: 4, text: 'Four fathoms. You’re doing well, Kit.', how: 'working voice, warm' },
-  { id: 'isa.count.8', at: 8, text: 'Eight fathoms. If your ears hurt, swallow.', how: 'practical' },
+  { id: 'isa.count.8', at: 8, needs: '!cut heard:isa.count.2', text: 'Eight fathoms. If your ears hurt, swallow.', how: 'practical' },
+  { id: 'isa.count.8b', at: 8, needs: '!cut !heard:isa.count.2', text: 'You’re eight fathoms down, which is nearly fifty feet. I’ll call out the depth as you go.', how: 'working voice' },
   {
     id: 'isa.count.10',
     at: 10,

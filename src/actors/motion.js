@@ -638,7 +638,7 @@ class HeroMotion {
       if (!f && m.above && !this.saw && this.idle > 0.3) this.startFidget('i_sky');
       this.saw = m.above;
       if (!f && this.idle > (this.next || 7) && this.hurt < 0.3 && this.spent < 0.3) {
-        const n = HIDLES.filter(x => !this.past.includes(x));
+        const n = HIDLES.filter(x => !this.past.includes(x) && (x !== 'i_line' || typeof Story === 'undefined' || Story.wouldAsk()));
         this.startFidget(n[(random() * n.length) | 0]);
       }
       if (f) f.w = min(1, f.w + dt / 0.35);

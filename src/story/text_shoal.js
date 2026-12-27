@@ -53,7 +53,15 @@ Story.add({ who: 'isaude', radio: 1, where: 'shoal', once: 1, pri: 8 }, [
   {
     id: 'isa.hermit.start',
     on: 'boss:hermit:start',
-    text: 'He’s going to jump on you! Roll away as the bell comes down, and hit him before he gets up.',
+    needs: 'heard:isa.shoal.bell',
+    text: 'That’s the hermit! When he jumps at you, roll away, and hit him before he gets up.',
+    how: 'sharp, quick',
+  },
+  {
+    id: 'isa.hermit.who', // you ran up to the bell before she could say what it was
+    on: 'boss:hermit:start',
+    needs: '!heard:isa.shoal.bell',
+    text: 'A hermit lives in that bell! When he jumps at you, roll away, and hit him before he gets up.',
     how: 'sharp, quick',
   },
   { id: 'isa.hermit.end', on: 'boss:hermit:end', seq: 1, wait: 2, text: 'You did it! [0.4] Sit down for a minute, Kit. My heart’s pounding.', how: 'gentle, out of breath herself' },

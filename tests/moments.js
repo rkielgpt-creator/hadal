@@ -194,6 +194,16 @@ for (const l of Story.M.begin) Story.H[l.id] = 1; // the opening has a test of i
   Answer.fallen = null;
 }
 
+// ── the hero asks her to talk when she is silent, and not across what she is saying
+{
+  hush();
+  check(Story.wouldAsk(), 'He never asks');
+  delete Story.H['isa.teach.heal'];
+  Story.moment('teach:heal');
+  listen(5, () => said.length);
+  check(!Story.wouldAsk(), 'He asks her to talk while she is talking');
+}
+
 // ── who is behind the last door is said in the room before it, whole, and not once the keeper has fallen
 await G.followCurrent();
 await App.follow;
@@ -244,6 +254,24 @@ for (const [region, id] of [['parish', 'isa.ebb.before'], ['kelp', 'isa.sis.befo
   Story.entered(room);
   listen(30);
   check(!heard(id), id + ' is said of somebody who has fallen');
+}
+
+// ── what a room is can be told after the fight in it. A warning about that fight can't
+{
+  G.region = 'parish';
+  const r = World.realm, room = (tpl, after) => {
+    for (const l of Story.M['room:' + tpl]) delete Story.H[l.id];
+    hush();
+    G.combat = 1;
+    Story.entered({ kind: 'fight', tpl, id: 900 + tpl.length, r: 9, slot: -1 });
+    listen(30);
+    check(!said.length, 'She told ' + said + ' across a fight');
+    G.combat = 0;
+    listen(20);
+    check(heard(Story.M['room:' + tpl][0].id) === after, after ? 'Nobody said what this place is: ' + tpl : 'A warning came after the fight: ' + said);
+  };
+  room('parish.square', true);
+  room('parish.slip', false);
 }
 
 // ── Saint Ebb calls out which hand is coming while the chains move them. Once he moves by himself he says what he wants, and never that he could not help it

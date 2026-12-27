@@ -1,6 +1,7 @@
 // ───────────────────────── Isaude, in this room and no other ─────────────────────────
 // on: room:<id of the room>. Said once, a little after you come in. She cannot see it. She knows it from the divers who went there before you, so
-// she tells you what the place is and what it was for, or what to look out for. The words have to make sense to somebody who only hears them
+// she tells you what the place is and what it was for, or what to look out for. The words have to make sense to somebody who only hears them.
+// warn: 1 marks a warning, which is no use once the fight is over. Everything else waits until there is time to listen
 
 Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 4, wait: 1.5, where: 'parish' }, [
   {
@@ -23,6 +24,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 4, wait: 1.5, 
   },
   {
     id: 'isa.r.nets',
+    warn: 1,
     on: 'room:parish.nets',
     text: 'They hung their fishing nets up to dry here, and never took them down. Be careful. Something could be hiding behind them.',
     how: 'very quiet',
@@ -59,6 +61,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 4, wait: 1.5, 
   },
   {
     id: 'isa.r.slip',
+    warn: 1,
     on: 'room:parish.slip',
     text: 'There’s a slope here, and they’re at the top of it. Get up there quickly, Kit. Don’t fight them from below.',
     how: 'quick',
@@ -116,6 +119,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 4, wait: 1.5, 
   },
   {
     id: 'isa.r.rackyard',
+    warn: 1,
     on: 'room:kelp.rackyard',
     text: 'This is where they dry the kelp. You won’t be able to see far between the racks, so listen for footsteps.',
     how: 'uneasy',
@@ -128,6 +132,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 4, wait: 1.5, 
   },
   {
     id: 'isa.r.curtains',
+    warn: 1,
     on: 'room:kelp.curtains',
     text: 'The kelp hangs down like curtains here. You can hide behind it, but it won’t stop a blade.',
     how: 'hardly breathing',
@@ -152,6 +157,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 4, wait: 1.5, 
   },
   {
     id: 'isa.r.falselight',
+    warn: 1,
     on: 'room:kelp.falselight',
     text: 'That light isn’t a beacon, Kit. It’s a Mourner’s lamp. He’s lying across the road. [0.4] Careful. He might get up.',
     how: 'a warning',
@@ -178,12 +184,14 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 4, wait: 1.5, 
   },
   {
     id: 'isa.r.chimneys',
+    warn: 1,
     on: 'room:vents.chimneys',
     text: 'These chimneys go down to the hot rock under the sea floor. The smoke’s so thick that anything could be hiding in it.',
     how: 'uneasy',
   },
   {
     id: 'isa.r.hook',
+    warn: 1,
     on: 'room:vents.hook',
     text: 'There’s a crane here, for lifting the bells. [0.4] I can hear somebody standing under it, Kit. They’re waiting for you.',
     how: 'telling you, then very quiet',

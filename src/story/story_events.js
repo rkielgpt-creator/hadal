@@ -230,6 +230,10 @@ Object.assign(Story, {
       this.moment(this.dice.next() < 0.35 ? 'hum' : 'tug') || this.moment('tug');
     }
   },
+  // would he ask her to talk? Not while she is talking, or has only just stopped
+  wouldAsk() {
+    return !this.run && this.quiet > 3;
+  },
   // two pulls on the line, from the hero’s own hands: talk to me. She answers, unless she has only just been talking
   tugged() {
     if (this.F.hushed) {
@@ -289,7 +293,8 @@ Object.assign(Story, {
     const r = World.realm;
     if (n.slot >= 0 && Rooms.defs[r?.slots?.[n.slot + 1]]?.kind === 'lair' && !r.nodes.some(m => m.kind === 'lair' && m.flags?.fallen))
       this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 3, ttl: 300 });
-    const spoke = this.moment('room:' + room, { wait: 1, ttl: 9 });
+    // What a room is can be told after the fight in it. What to look out for there (warn: 1) can't
+    const spoke = this.moment('room:' + room, { wait: 1, ttl: this.M['room:' + room]?.[0].warn ? 9 : 75 });
     if (this.F[k]) {
       if (!(this.clock - last < 240) && this.dice.next() < 0.3) this.moment('back', { wait: 1 });
       return;
