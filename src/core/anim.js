@@ -973,6 +973,7 @@ class Humanoid {
     this.breath = 0;
     bindGrip(this.arms[0], bones[9], this.gripL);
     bindGrip(this.arms[1], bones[13], this.gripR);
+    for (const a of this.arms) a.far = this.len.ua + this.len.fa + hypot(a.offset[0], a.offset[1]);
     this.legs = [leg(14, 15, 16), leg(18, 19, 20)];
     this.edge = [0, 1, 0];
     this.swordQ = Q();
@@ -1156,7 +1157,13 @@ class Humanoid {
       const own = dir;
       let hold = 1;
       if (B) {
+        // no farther than the arm goes, or what it holds would be aimed from where the hand is not
+        const S1 = boneRide(P, Rr, J, 3, ua),
+          far = vdist(G, S1);
+        if (far > rig.far) G = vlerp(S1, G, rig.far / far);
         G = B.off(G, this.build.fist, fw);
+        // and a hand it leans on is on the floor, not in it
+        if (G[1] < this.pos[1] + 0.5) G[1] = max(G[1], this.ground(G[0], G[2]) + this.build.fist);
         if (armed) {
           if (this.prop > 0) {
             // whichever end of it points down stands on the floor
@@ -1196,13 +1203,7 @@ class Humanoid {
         this.lampD = hold < 1 ? swing(own, dir, hold) : dir;
       }
     }
-    if (B) {
-      // and its arms are in the way of what hangs from them
-      B.put(P[7], P[8], this.build.arm);
-      B.put(P[8], P[9], this.build.fore);
-      B.put(P[11], P[12], this.build.arm);
-      B.put(P[12], P[13], this.build.fore);
-    }
+    if (B) this.fillArms();
     this.feet = F;
   }
   // what is in the way of its hands: trunk, head and brow, thighs, shins
@@ -1218,13 +1219,25 @@ class Humanoid {
     b.put(P[18], P[19], w.thigh);
     b.put(P[19], P[20], w.shin);
   }
+  // and its arms are in the way of what hangs from them
+  fillArms() {
+    const { P, bulk: b, build: w } = this;
+    b.put(P[7], P[8], w.arm);
+    b.put(P[8], P[9], w.fore);
+    b.put(P[11], P[12], w.arm);
+    b.put(P[12], P[13], w.fore);
+  }
   // what it holds at G does not go into the floor, but for as deep as it may bite. tip: 1 lets the point of it rest there
   clear(G, dir, tip, air) {
     const L = this.long,
       gy = this.ground(G[0] + dir[0] * L * 0.8, G[2] + dir[2] * L * 0.8),
       y = gy - this.dig + this.wide * hypot(dir[0], dir[2]);
     if (tip > 0.01) dir = vnorm(vlerp(dir, tilt(G, dir, L, gy + 0.015), tip));
-    return above(G, dir, L, y, air);
+    dir = above(G, dir, L, y, air);
+    // nor does the other end
+    const e = this.butt;
+    if (e < 0.2 || G[1] - dir[1] * e > y) return dir;
+    return vmul(above(G, vmul(dir, -1), e, this.ground(G[0] - dir[0] * e, G[2] - dir[2] * e) - this.dig, air), -1);
   }
   // its bones were moved by something else than solve: it has fallen, or is getting up. What it holds goes with the hands, and points along d.
   // limp: the hand has let go of the pose too, and turns with the shaft; the blade comes to lie flat
@@ -1239,12 +1252,16 @@ class Humanoid {
         u = across([d[2], 0, -d[0]], d, this.edge);
       Rr[h] = qmul(qbasis(f, vcross(t, f), t), rig.inverse);
       this.edge = vlerp(this.edge, vdot(u, this.edge) < 0 ? vmul(u, -1) : u, 1 - exp(-5 * dt));
-    }
+    } else if (this.bulk) d = this.clear(P[h], d, 0, 1);
     this.edge = across(this.edge, d, [0, 1, 0]);
     this.swordP = vadd(P[h], qrot(Rr[h], rig.offset));
     this.swordD = this._pd = d;
     this.swordQ = qlookZ(d, this.edge);
     this.lampP = vadd(P[o], qrot(Rr[o], this.arms[1 - this.main].offset));
+    if (this.bulk) {
+      this.fill();
+      this.fillArms();
+    }
   }
   upload(row) {
     if (this.S) for (let i = 0; i < this.n; i++) setBoneShaped(row, i, this.R[i], this.P[i], this.bind[i], this.S);
