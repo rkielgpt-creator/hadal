@@ -2,7 +2,7 @@
 // px: pixels of the picture, shS/shR: size of the sea-shadow map and half the width it covers in metres, sh: the moving things' map
 const QUALITY = [
   { name: 'low', px: 0.42e6, sh: 1024, shS: 1024, shR: 30, vd: 5, steps: 9, rs: 0.34, hq: false, det: 256, rip: 128, balls: 0, taa: 0 },
-  { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.42, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88 },
+  { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.42, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88, up: [0.62, 1] },
   { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
 ];
 const MAXB = 200,
@@ -45,7 +45,7 @@ const R = {
   mip0: [0, 0],
   mipK: 1,
   UP: [2.3, 0.8, 0.5, -0.5],
-  UQ: [0.5, 0.006, 0, 0],
+  UQ: [0, 0, 2, 0], // how much more than the pixels around it the history may keep: [of their spread, flat, gone at 1/z pixels of movement]
   water: [-60, -30, 60, 150],
   init(q) {
     this.q = q;
