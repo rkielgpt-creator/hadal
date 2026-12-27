@@ -1,7 +1,9 @@
 // ───────────────────────── feet that stay where they are put ─────────────────────────
 // Every sole is locked to a spot in the world until it is lifted. Walking swings a foot to where the body is going to be; standing
 // shuffles one foot at a time back under the hips; an authored move says where the feet should be and they get there by stepping.
-const heroStride = s => (s < 1.9 ? lerp(0.95, 1.62, smooth(0.3, 1.9, s)) : lerp(1.62, 3.55, smooth(1.9, 6.2, s)));
+// A planted foot passes under the hips over speed × (time it is down). Keep that within what a nearly straight leg can span, about 0.45 m either
+// side, or the hips have to sink to reach it and he runs in a crouch (tests/gait.js measures this)
+const heroStride = s => (s < 1.9 ? lerp(0.92, 1.52, smooth(0.3, 1.9, s)) : lerp(1.52, 3.3, smooth(1.9, 6.2, s)));
 const HFOOTW = 0.022; // how high a sole must be authored before it counts as lifted
 class Steps {
   constructor() {
@@ -101,15 +103,17 @@ class Steps {
     this.ph = (q + (first ? 0.5 : 0)) % 1;
   }
   duty(s) {
-    return s < 4.6 ? lerp(0.62, 0.4, smooth(1.6, 4.6, s)) : lerp(0.4, 0.34, smooth(4.6, 6.2, s));
+    return s < 4.4 ? lerp(0.62, 0.34, smooth(1.6, 4.4, s)) : lerp(0.34, 0.305, smooth(4.4, 6, s));
   }
   cycle(p, dt, o, s) {
     const se = max(s, min(o.want * 0.7, 2.9)),
       L = heroStride(se) * (o.stride || 1),
       duty = this.duty(s),
       rate = (se / L) * (o.rate || 1),
-      run = smooth(2.2, 4.8, s),
-      A = L * duty * 0.5;
+      run = smooth(2.2, 4.4, s),
+      dash = smooth(4.6, 6, s),
+      A = L * duty * 0.5,
+      land = A * 0.94 - 0.045 * run; // a runner comes down nearly under himself, and pushes off far behind
     this.rate = rate;
     this.ph = (this.ph + rate * dt) % 1;
     // aim for where the body will be, leaning on what is being asked more than on what is happening
@@ -155,19 +159,20 @@ class Steps {
         F.u = u;
         const tr = ((1 - u) * (1 - duty)) / max(rate, 0.1),
           ty = o.yaw + (o.leg || 0) + clamp((o.turn || 0) * tr * 0.6, -0.5, 0.5),
-          tx = o.pos[0] + px * tr + dx * A * 0.94 + cos(ty) * sx * wd,
-          tz = o.pos[2] + pz * tr + dz * A * 0.94 - sin(ty) * sx * wd,
+          tx = o.pos[0] + px * tr + dx * land + cos(ty) * sx * wd,
+          tz = o.pos[2] + pz * tr + dz * land - sin(ty) * sx * wd,
           e = u * u * (3 - 2 * u) * 0.65 + u * 0.35;
         F.x = lerp(F.a[0], tx, e);
         F.z = lerp(F.a[1], tz, e);
         F.yaw = F.a[2] + wrapA(ty + sx * lerp(0.16, 0.08, run) - F.a[2]) * smooth(0.05, 0.85, u);
         const g1 = o.ground(tx, tz),
           g = lerp(F.a[3], g1, e),
-          up = (lerp(0.07, 0.24, run) + abs(g1 - F.a[3]) * 0.25) * (1 - limp * 0.7);
+          up = (lerp(0.06, 0.27, run) + 0.09 * dash * max(fw, 0) + abs(g1 - F.a[3]) * 0.25) * (1 - limp * 0.7);
         F.gy = max(g, o.ground(F.x, F.z));
-        F.lift = up * pow(sin(PI * pow(u, 0.8)), 1.1) + 0.006;
+        // walking, the toe skims; running, the heel is thrown up behind first and the knee comes through after it
+        F.lift = up * pow(sin(PI * pow(u, lerp(0.8, 0.64, run))), 1.1) + 0.006;
         F.pit = lerp(
-          lerp(0.6, 1.25, run) * max(fw, 0) - 0.1 * max(-fw, 0),
+          lerp(0.6, 1.4, run) * max(fw, 0) - 0.1 * max(-fw, 0),
           lerp(-0.26, -0.12, run) * max(fw, 0) + 0.45 * max(-fw, 0),
           smooth(0, 0.85, u),
         );
@@ -356,29 +361,29 @@ function strideBody(out, ph, s, dx, dz, leg, o) {
   const G = GROUPS,
     W = smooth(0.15, 0.9, s) * (o.w === undefined ? 1 : o.w);
   if (W <= 0) return;
-  const run = smooth(2.3, 4.5, s),
-    dash = smooth(4.8, 6, s),
+  const run = smooth(2.3, 4.4, s),
+    dash = smooth(4.6, 6, s),
     hv = o.heavy === undefined ? 1 : o.heavy,
     c1 = cos(ph * TAU),
     s1 = sin(ph * TAU),
     t2 = ph * 2 * TAU,
     limp = o.limp || 0,
     // down fast onto the landing leg, up slowly: this is where the weight is
-    bob = -cos(t2 - lerp(0.75, 2.05, run)) * 0.8 - 0.2 * cos(t2 * 2 - lerp(1.0, 2.9, run)),
+    bob = -cos(t2 - lerp(0.75, 1.9, run) + 0.3 * dash) * 0.85 - 0.15 * cos(t2 * 2 - lerp(1.0, 2.9, run)),
     hp = G.hip.o,
     hr = G.hipR.o,
     ch = G.ch.o,
     hd = G.hd.o;
   out[hp] += (s1 * lerp(0.034, 0.018, run) + limp * 0.03 * (0.5 + 0.5 * s1)) * W;
-  out[hp + 1] += (lerp(-0.03, -0.085, run) - 0.03 * dash + bob * lerp(0.018, 0.036, run) * hv - limp * 0.045 * max(0, -s1)) * W;
+  out[hp + 1] += (lerp(-0.024, -0.05, run) + 0.012 * dash + bob * lerp(0.018, 0.043, run) * hv - limp * 0.045 * max(0, -s1)) * W;
   out[hp + 2] += (run * 0.03 + 0.012 * cos(t2) * (1 - run)) * W;
   const lean = (lerp(0.045, 0.17, run) + 0.1 * dash) * max(dz, -0.4),
     side = lerp(0.035, 0.09, run) * dx;
   out[hr] += (lean * 0.6 + 0.02 * cos(t2 - 1.2)) * W;
-  out[hr + 1] += (-c1 * lerp(0.11, 0.17, run) + leg * 0.78) * W;
+  out[hr + 1] += (-c1 * (lerp(0.11, 0.2, run) + 0.06 * dash) + leg * 0.78) * W;
   out[hr + 2] += (s1 * lerp(0.055, 0.035, run) - side - limp * 0.07 * max(0, -s1)) * W;
   out[ch] += (lean * 0.8 + bob * -0.028 * (0.4 + run) + limp * 0.1 * max(0, -s1)) * W;
-  out[ch + 1] += (c1 * lerp(0.17, 0.27, run) - leg * 0.74) * W;
+  out[ch + 1] += (c1 * (lerp(0.17, 0.34, run) + 0.08 * dash) - leg * 0.74) * W;
   out[ch + 2] += (-s1 * lerp(0.03, 0.045, run) - side * 0.35) * W;
   out[hd] += (-lean * 1.05 + bob * 0.03 * (0.5 + run)) * W;
   out[hd + 1] -= c1 * lerp(0.07, 0.11, run) * W;
@@ -389,8 +394,9 @@ function strideBody(out, ph, s, dx, dz, leg, o) {
     b2 = -cos(t2 - lerp(1.5, 2.5, run));
   out[rh + 2] += c1 * sw * W;
   out[rh + 1] += b2 * lerp(0.008, 0.022, run) * W;
-  out[lh + 2] -= c1 * sw * 0.8 * W;
-  out[lh + 1] += b2 * lerp(0.008, 0.024, run) * W;
+  // the lantern arm is the free one: it drives, elbow bent, up in front and down behind
+  out[lh + 2] -= c1 * sw * lerp(0.9, 1.7, run) * W;
+  out[lh + 1] += (b2 * lerp(0.008, 0.024, run) - c1 * lerp(0.006, 0.055, run)) * W;
   out[lh] -= c1 * 0.012 * W;
   out[G.sw.o + 1] += (b2 * lerp(0.022, 0.05, run) + s1 * 0.02) * (o.arms === undefined ? 1 : o.arms) * W;
   out[G.sw.o] -= c1 * 0.035 * W;

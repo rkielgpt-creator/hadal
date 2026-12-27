@@ -98,9 +98,10 @@ class Player {
     ];
   }
   // ───── moves
-  start(name, w = 16) {
+  // as: another clip that plays the same move. Rules go by the name of the move, the body by the clip
+  start(name, w = 16, as = name) {
     if (!HC[name]) return null;
-    const c = (this.clip = HC[name]);
+    const c = (this.clip = HC[as] || HC[name]);
     this.state = name;
     this.ct = 0;
     this.rootL = 0;
@@ -242,7 +243,7 @@ class Player {
     } else if (a === 'roll') {
       this.last = null;
       if (I.mag > 0.2) {
-        this.start('roll', 18);
+        this.start('roll', 18, (this.over = !this.over) ? 'roll' : 'rollL');
         this.moveYaw = this.rollTurn = I.yaw;
       } else this.start('back', 18);
       Snd.play('roll', { p: this.pos });
@@ -548,6 +549,10 @@ class Player {
     m.want = this.want;
     m.dir = this.dir;
     m.fight = !!(G.combat || lk || this.wary > 0);
+    m.foes = !!(G.combat || lk);
+    m.won = !m.shed && !m.foes && this.wary > 0 && this.wary < 3 && G.kills > (this.killed || 0);
+    if (m.shed || this.wary <= 0) this.killed = G.kills; // once for each fight
+    m.shed = false;
     m.hurt = this.dead ? 0 : smooth(0.36, 0.2, hp);
     m.spent = smooth(26, 6, this.st) * (this.dash ? 0 : 1);
     m.dash = this.dash && this.want > 0;
@@ -698,7 +703,7 @@ class Player {
     // walking off cuts the tail of a move
     if (!c.end && !this.cast.on && c.cancel !== undefined && t > c.cancel && I.mag > 0.35 && !c.stay && !c.walk) {
       if (c.next) this.comboT = 0.34;
-      this.stop(9);
+      this.stop(c.exit || 9);
     }
   }
   turnAndStep(c, st, t, dt) {
@@ -1026,7 +1031,7 @@ class Player {
     const behind = abs(rel) > 1.75;
     let n = h.kind === 'slam' ? 'down' : h.kind === 'heavy' ? 'stagger' : 'hit';
     if (behind && HC[n + 'B']) n += 'B';
-    this.start(n, 20);
+    this.start(n, 20, this.flinch(n, rel));
     if (!small || behind) {
       this.turnY = behind && HC[n].reel !== undefined ? y + PI : y;
       this.turnT = 0.16;
@@ -1034,6 +1039,14 @@ class Player {
     this.inv = small ? 0.38 : 0.9;
     this.stT = 0.4;
     return 'hit';
+  }
+  // the side a blow came from shows; one from straight ahead lands differently from the last
+  flinch(n, rel) {
+    if (n === 'stagger') return (this.reeled = !this.reeled) ? 'stagger' : 'staggerT';
+    if (n !== 'hit') return n;
+    if (abs(rel) > 0.55) return rel > 0 ? 'hitL' : 'hitR';
+    const l = ['hit', 'hitL', 'hitR', 'hitG'].filter(q => q !== this.felt);
+    return (this.felt = pick(l));
   }
   parry(f) {
     this.st = min(100, this.st + 40);
