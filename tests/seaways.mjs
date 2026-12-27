@@ -39,7 +39,9 @@ function compareTile(A, B, i) {
   // How far away a thing is drawn in full (lod) belongs to its model. It moves nothing.
   const lie = list => list.map(({ lod, ...x }) => x);
   assert(isDeepStrictEqual(lie(b.inst), lie(a.inst)), 'inst changed in ' + at);
-  for (const key of ['terr', 'grids', 'solids', 'outline']) assert(isDeepStrictEqual(b[key], a[key]), key + ' changed in ' + at);
+  for (const key of ['terr', 'grids', 'outline']) assert(isDeepStrictEqual(b[key], a[key]), key + ' changed in ' + at);
+  // Nor what a blade is told that it hit (MADE in src/gen/heard.js), which stands after its place and its width.
+  assert(isDeepStrictEqual(b.solids.map((q, i) => q.slice(0, a.solids[i]?.length)), a.solids), 'solids changed in ' + at);
   assert(isDeepStrictEqual(after, before), 'node changed in ' + at);
   assert.equal(now.length > 0, was.length > 0, 'emptied or filled: ' + at);
   // Whoever was placed by hand is still there.

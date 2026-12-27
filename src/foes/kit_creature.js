@@ -472,6 +472,22 @@ class Creature extends Foe {
     this.burn = 1;
     this.diePend = this.hp <= 0;
   }
+  // It sees something heavy come flying at it (Flail.seen). side: the way out of its path that has room, t: seconds until it is here → does it get out of the way?
+  // The cunning do. Bodies that can do better say how
+  evade(side, t) {
+    if (random() > 0.95 * this.mind.te.cunning) return false;
+    this.slip(side);
+    return true;
+  }
+  // aside, all at once, the head first
+  slip(side) {
+    this.shove({ dir: side, p: G.headOf(this) }, 1.1);
+    const d = this.push[0] * side[0] + this.push[1] * side[2];
+    this.push[0] += side[0] * max(0, 8.6 - d);
+    this.push[1] += side[2] * max(0, 8.6 - d);
+    this.effort = 1;
+    Snd.play('roll', { p: this.pos, v: 0.45, r: 1.1 });
+  }
   // it has outlived a finish. Nobody is run through twice for one opening: it stays down for a breath, and gets up the way it gets up out of standing open
   outlive() {
     const m = this.moves.open,
@@ -555,8 +571,10 @@ class Creature extends Foe {
       c = this.clip;
     if (c) this.clock(dt);
     if (c && c.lands) this.lands(c);
+    // and what else is heard of it on the way, whatever state it is in
+    if (c && c.cues) for (const q of c.cues) this.at(q.at, 'cue' + q.snd + q.at, () => Snd.play(q.snd, { p: this.pos, v: q.v || 1, r: (q.r || 1) * rnd(0.95, 1.06) }));
     if (S === 'attack') this.attack(dt);
-    else if (S === 'fight') this.fight(dt);
+    else if (S === 'fight') this.beside(dt) || this.fight(dt);
     else if (S === 'calm') {
       this.calm(dt);
       const a = this.mind.sense(dt);
@@ -586,6 +604,10 @@ class Creature extends Foe {
     this.pose(dt);
     if (this.shocks && this.shocks.length) this.ripple(dt);
     this.finish(dt);
+  }
+  // something worse than the hero has hold of it, and it thinks of nothing else: it burns (src/game/soak.js), or crabs are at it (src/game/cling.js)
+  beside(dt) {
+    return false;
   }
   fight(dt) {
     if (G.player.dead) {

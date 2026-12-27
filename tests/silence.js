@@ -120,6 +120,20 @@ for (const id of Object.keys(Bestiary.defs)) {
   Snd.play('houndAtk', { p: f.pos });
   await E.go(0.15);
   check(mid() < 0.05, 'the music gives way to a hound across the bay');
+  // it draws breath, its cry is ordered for the moment when it bites, and it is struck before that: one throat
+  Snd.pos = here();
+  G.put({ p: [f.pos[0] - 2, p.pos[1], f.pos[2] - 2], yaw: 0 });
+  await E.go(3);
+  const t = E.t;
+  Snd.play('houndWind', { p: f.pos });
+  await E.go(0.06);
+  Snd.play('houndAtk', { p: f.pos, top: 1 });
+  await E.go(0.06);
+  Snd.play('houndHurt', { p: f.pos });
+  await E.go(1.5);
+  const [wind, atk, hurt] = ['Wind', 'Atk', 'Hurt'].map(k => E.log.find(r => r.t >= t && r.name === 'hound' + k));
+  check(wind && atk && hurt, 'the hound was not heard');
+  check(wind.end < hurt.t + 0.3 && atk.end < hurt.t + 0.3, `a hound that is struck goes on breathing in for ${(wind.end - hurt.t).toFixed(2)} s`);
   G.put({ p: [f.pos[0] - 2, p.pos[1], f.pos[2] - 2], yaw: 0 });
   G.removeFoe(f.spot);
   await E.go(1);

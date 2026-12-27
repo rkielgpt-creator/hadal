@@ -11,11 +11,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   have = new Set(),
   kept = new Map(), // where each of them is kept
   loops = new Set(), // without an end: something has to stop them
-  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE, HAPPENS })'),
+  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE, HAPPENS, SMALL })'),
   // tables that stand alone in other files
   table = (f, ...names) => names.map(n => vm.runInNewContext('(' + new RegExp('^const ' + n + ' = (\\{[\\s\\S]*?\\n?\\});', 'm').exec(fs.readFileSync(path.join(root, f), 'utf8'))[1] + ')')),
   [MET, FALLS, ARMED] = table('src/audio/strikes.js', 'MET', 'FALLS', 'ARMED'),
   [HEARD, BRUSHED] = table('src/gen/heard.js', 'HEARD', 'BRUSHED'),
+  [SOLID] = table('src/audio/strikes.js', 'SOLID'),
   [INSIDE] = table('src/core/wounds.js', 'INSIDE'),
   [WRECK] = table('src/core/wreck.js', 'WRECK');
 let files = 0;
@@ -65,6 +66,7 @@ for (const f of walk(path.join(root, 'src')))
 for (const p in T.PLACES) for (const e of T.PLACES[p].events || []) ask(e.n, 'PLACES.' + p);
 for (const [n] of T.SHORE.sounds) ask(n, 'SHORE');
 for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
+for (const n in T.SMALL) ask(n, 'SMALL');
 for (const k in T.HAPPENS) for (const e of T.HAPPENS[k]) ask(e[0], 'HAPPENS.' + k);
 for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 // blows, and what stands in rooms
@@ -84,6 +86,12 @@ for (const f of fs.readdirSync(path.join(root, 'src/regions'))) {
     if (!['thru', 'tread', 'shy', 'wake'].some(k => here(k + a.toUpperCase() + b))) bad.push(`${a + b} grows in ${id}, and nothing is heard of it`);
   for (const n of ['Grows', 'Meadow']) if (!here(id + n)) bad.push(`there is undergrowth in ${id}, and no ${id + n} is kept with it`);
 }
+// and so is the ground itself, when the light first gets to it (src/audio/rising.js): what closes, by its matter, and the ring and the note of a region
+for (const m in SOLID) {
+  for (const n of SOLID[m]) if (n) ask(n, 'SOLID.' + m);
+  if (m !== 'silt') ask('sets' + (m === 'leather' ? 'Weed' : m[0].toUpperCase() + m.slice(1)), 'rising.js: ' + m);
+}
+for (const id of ['shoal', 'parish', 'kelp', 'vents']) for (const n of ['Ring', 'Note']) if (!(kept.get(id + n) || new Set()).has(T.PLACES[id].pack)) bad.push(`new ground in ${id} has no ${id + n}`);
 want.delete('step'); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
 // how rooms answer, and what hangs in the air of each kind of room that a place has

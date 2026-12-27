@@ -690,6 +690,7 @@ class Arms {
 class Tail {
   // rig: Humanoid or Skel. from: the bone it hangs from. at: its root in the rest pose. first, n: its own bones. len: its length
   // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a cord or a chain (bind: the way it was modelled, if not straight down)
+  // target(i): where joint i is wanted, if anything but its weight has a say in it, and pull: how hard, 1/s
   constructor(rig, from, at, first, n, len, o = {}) {
     this.rig = rig;
     this.from = from;
@@ -707,7 +708,7 @@ class Tail {
       root = g.attach(this.from, this.at),
       q = g.R[this.from],
       P = this.s.p;
-    this.s.step(dt, root, vnorm(qrot(q, o.dir)), null, 0, ground, grav, o.drag);
+    this.s.step(dt, root, vnorm(qrot(q, o.dir)), o.target, o.pull || 0, ground, grav, o.drag);
     if (o.stir)
       for (let k = 1; k < this.n; k++) {
         const a = t * 1.6 + this.sd + k * 0.7;

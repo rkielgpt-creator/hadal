@@ -1411,6 +1411,7 @@ class Humanoid {
     this.guard = null; // [u, r, w]: u metres along it something stands out from it, r metres on the edge and w to the flat side
     this.dig = 0.05; // how deep that may go into the floor
     this.slip = 0; // how far it has slid through a hand that let go, toward its point
+    this.slide = 0; // and how far the hand has shifted its hold on purpose: this much of it more is out in front, or, less than 0, behind
     this.two = 0; // 1: the other hand is closed on the same shaft, grip2 metres further along it
     this.grip2 = -0.17;
     this.loose = !!o.loose; // that other hand is closed round nothing that has a direction: it turns as it likes
@@ -1420,6 +1421,7 @@ class Humanoid {
     this.shoulder = [this.main ? -0.24 : 0.24, 1.59, 0]; // the top of that shoulder, at rest
     this.onSh = 0;
     this.breath = 0;
+    this.sway = [0, 0, 0];
     bindGrip(this.arms[0], bones[9], this.gripL);
     bindGrip(this.arms[1], bones[13], this.gripR);
     for (const a of this.arms) a.far = this.len.ua + this.len.fa + a.palm;
@@ -1624,6 +1626,7 @@ class Humanoid {
       chD = vsubTo(HS_CHD, P[3], chN),
       B = this.bulk,
       fw = B && qrotTo(HS_FW, qA, vset(HS_FW, 0, 0, 1));
+    vcopy(this.sway, chD); // how far the chest is from its place: the hands go with it
     if (B) this.fill();
     // the armed one first: the other may have hold of the same shaft
     for (let i = 0; i < 2; i++) {
@@ -1663,10 +1666,11 @@ class Humanoid {
         if (armed) {
           if (this.prop > 0) {
             // whichever end of it points down stands on the floor
-            const u = dir[1] < 0 ? this.long : -this.butt;
+            const u = dir[1] < 0 ? this.long + this.slide : this.slide - this.butt;
             G[1] = lerp(G[1], this.ground(G[0] + dir[0] * u, G[2] + dir[2] * u) - dir[1] * u - 0.01 + this.bob, this.prop);
           }
-          dir = B.lean(G, dir, rig.fused ? 0 : this.butt > 0.4 ? -0.9 * this.butt : -0.24 * this.build.size, this.long, this.build.blade); // a long shaft is in the way behind the hand too
+          const back = this.butt - this.slide;
+          dir = B.lean(G, dir, rig.fused ? 0 : back > 0.4 ? -0.9 * back : -0.24 * this.build.size, this.long + this.slide, this.build.blade); // a long shaft is in the way behind the hand too
           if (this.belly) dir = vnorm(vsubTo(HS_T0, B.off(vmadTo(HS_T0, G, dir, this.belly), this.wide * 0.85, fw), G));
           if ((this.onSh = damp(this.onSh, this.flat ? 1 : 0, 12, dt)) > 0.01) dir = perch(G, dir, vaddTo(HS_T0, P[3], qrotTo(HS_T0, Rr[3], vsubTo(HS_T0, this.shoulder, J[3]))), this.onSh);
           dir = this.clear(G, dir, air);
@@ -1696,6 +1700,7 @@ class Humanoid {
       if (armed) {
         turnEdge(this, dir, dt, qy);
         if (this.slip > 1e-3) Ga = vmad(Ga, dir, (this.slip *= exp(-7 * dt)));
+        if (this.slide) Ga = vmad(Ga, dir, this.slide);
         this.swordP = Ga;
         this.swordD = dir;
         if (this.guard) this.lay(dir);
@@ -1735,14 +1740,14 @@ class Humanoid {
   }
   // what it holds at G does not go into the floor, but for as deep as it may bite
   clear(G, dir, air) {
-    const L = this.long,
+    const L = this.long + this.slide,
       gy = this.ground(G[0] + dir[0] * L * 0.8, G[2] + dir[2] * L * 0.8),
       m = this.belly,
       y = gy - this.dig + (m ? 0.08 : this.wide) * hypot(dir[0], dir[2]);
     dir = above(G, dir, L, y, air);
     if (m) dir = above(G, dir, m, gy - this.dig + this.wide * hypot(dir[0], dir[2]), air);
     // nor does the other end
-    const e = this.butt;
+    const e = this.butt - this.slide;
     if (e < 0.2 || G[1] - dir[1] * e > y) return dir;
     return vmul(above(G, vmul(dir, -1), e, this.ground(G[0] - dir[0] * e, G[2] - dir[2] * e) - this.dig, air), -1);
   }
@@ -2357,20 +2362,21 @@ class Strand {
     this.o = o;
     this.fresh = true;
   }
-  // root position and direction, plus target curve function(i)->world point the muscles pull toward
+  // root position and direction (none: it hangs there and turns as it likes), plus target curve function(i)->world point the muscles pull toward.
+  // k: how hard, one number or one for each joint
   step(dt, root, dir, target, k, ground, grav = -4, drag = 3) {
     const { n, l, p, q } = this;
     if (this.fresh || vdist(root, p[0]) > 3) {
       this.fresh = false;
       for (let i = 0; i < n; i++) {
-        p[i] = vmad(root, dir, i * l);
+        p[i] = vmad(root, dir || [0, -1, 0], i * l);
         q[i] = p[i].slice();
       }
     }
     const N = 2,
       h = min(dt, 0.033) / N,
       dr = exp(-drag * h),
-      pull = target ? 1 - exp(-k * h) : 0;
+      all = target && !k.length ? 1 - exp(-k * h) : 0;
     for (let s = 0; s < N; s++) {
       for (let i = 1; i < n; i++) {
         const a = p[i],
@@ -2383,14 +2389,15 @@ class Strand {
         a[1] += vy + grav * h * h;
         a[2] += vz;
         if (target) {
-          const t = target(i);
+          const t = target(i),
+            pull = k.length ? 1 - exp(-k[i] * h) : all;
           a[0] += (t[0] - a[0]) * pull;
           a[1] += (t[1] - a[1]) * pull;
           a[2] += (t[2] - a[2]) * pull;
         }
       }
       vcopy(p[0], root);
-      if (n > 1) {
+      if (n > 1 && dir) {
         const g = vmadTo(SF_E, root, dir, l);
         p[1] = vlerp(p[1], g, 0.5);
       }

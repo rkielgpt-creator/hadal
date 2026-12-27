@@ -46,13 +46,13 @@ out vec2 vQ;flat out vec4 vC;flat out vec4 vK;flat out vec3 vL;flat out vec3 vD;
 void fly(vec3 p,vec3 v,float g,float d,float t,out vec3 P,out vec3 V){float e=exp(-d*t),k=(1.-e)/d;P=p+v*k;P.y+=g*(t-k)/d;V=v*e;V.y+=g*k;}
 void at(float t,out vec3 P,out vec3 V){float g=f_s.z,d=max(f_s.w,.03),w=abs(f_k.z);fly(f_p.xyz,f_v.xyz,g,d,min(t,w),P,V);
  if(t>w){vec3 p=P,v=V;if(f_k.z<0.){fly(p,v,-g*.55,d,t-w,P,V);}else{v*=vec3(.6,-.35,.6);fly(p,v,g,d,t-w,P,V);if(P.y<p.y){P.y=p.y;V.y=0.;}}}
- if(f_r.z>0.){vec2 h=f_k.y*vec2(40.,70.),o=vec2(5.,4.3);P.xz+=f_r.z*(t*vec2(cos(h.x),-sin(h.y))/o+vec2(sin(h.x)-sin(o.x*t+h.x),cos(h.y)-cos(o.y*t+h.y))/(o*o))/(1.+.5*d);}}
+ if(f_r.z>0.&&f_k.x!=12.){vec2 h=f_k.y*vec2(40.,70.),o=vec2(5.,4.3);P.xz+=f_r.z*(t*vec2(cos(h.x),-sin(h.y))/o+vec2(sin(h.x)-sin(o.x*t+h.x),cos(h.y)-cos(o.y*t+h.y))/(o*o))/(1.+.5*d);}}
 void main(){vQ=vec2(0.);vC=vK=vec4(0.);vL=vD=vec3(0.);vH=vec2(0.);float t=uNow-f_p.w,life=f_v.w;if(t<0.||t>=life||(f_k.x==15.)!=(uShock>.5)){gl_Position=vec4(2.,2.,2.,1.);return;}
  float u=t/life,ty=f_k.x,sd=f_k.y,st=f_k.w;vec3 P,V;at(t,P,V);vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
  // a shock is all edge: a band laid round it, not a square with nothing in it
  if(ty==15.){float a=float(gl_VertexID>>1)/40.*TAU,w=.055+2.6*mix(.085,.034,u);q=vec2(cos(a),sin(a))*(.9+(gl_VertexID%2==0?w:-w));}
- vQ=q;float s=mix(f_s.x,f_s.y,ty==1.||ty==9.?u*(2.-u):ty==5.?1.:u);if(ty==15.){float k=1.-u;s=mix(f_s.y,f_s.x,k*k*k);}
- float hold=step(1.5,f_r.w),fi=f_r.w-2.*hold;float f=(fi>0.?min(1.,u/fi):1.)*(ty==5.?pow(1.-u,1.4):ty==9.||ty==10.||ty==11.?1.:ty==6.||ty==14.?(1.-u)*(1.-u):hold>0.?min(1.,(1.-u)*4.):1.-u*u);
+ vQ=q;float s=mix(f_s.x,f_s.y,ty==1.||ty==9.||ty==12.?u*(2.-u):ty==5.?1.:u);if(ty==15.){float k=1.-u;s=mix(f_s.y,f_s.x,k*k*k);}
+ float hold=step(1.5,f_r.w),fi=f_r.w-2.*hold;float f=(fi>0.?min(1.,u/fi):1.)*(ty==5.?pow(1.-u,1.4):ty==9.||ty==10.||ty==11.||ty==12.?1.:ty==6.||ty==14.?(1.-u)*(1.-u):hold>0.?min(1.,(1.-u)*4.):1.-u*u);
  vec3 c=f_c.rgb;float dist=distance(P,uEye),px=dist*uPx,m=s;
  // small things never get thinner than the picture can show. They grow fainter instead
  float least=ty==10.?.85:ty==11.?2.1:ty==2.||ty==3.||ty==7.||ty==8.||ty==13.||ty==16.?1.1:ty==0.?1.6:0.;if(s<px*least){m=px*least;f*=max(s/m,.35);}
@@ -64,6 +64,7 @@ void main(){vQ=vec2(0.);vC=vK=vec4(0.);vL=vD=vec3(0.);vH=vec2(0.);float t=uNow-f
  if(ty==10.){vec3 a;at(max(t-.024-.014*sd,0.),T,a);} // as long as the way it came while the shutter was open
  if(ty==10.||st>0.){vec3 F=normalize(uEye-P),d=ty==10.?H-T:V;float l=length(d);d/=max(l,1e-4);w=normalize(d-F*dot(d,F)+1e-5);r=cross(w,F);if(ty==10.){float along=.5*length(H-T);P=.5*(H+T);sy=along+m*1.2;w=mix(w,d,step(1e-3,l));}else sy*=1.+st*l;}
  else if(ty==5.){r=vec3(1,0,0);w=vec3(0,0,1);}
+ else if(ty==12.){vec3 F=normalize(uEye-P),d=f_r.xyz;float l=length(d);P+=d*.42;d/=max(l,1e-4);w=normalize(d-F*dot(d,F)+1e-5);r=cross(w,F);sy=max(.5*l*s/f_s.y,m);} // it stands on its foot
  else{float a=f_r.x+f_r.y*t;r=uR*cos(a)+uU*sin(a);w=uU*cos(a)-uR*sin(a);if(ty==16.)sy*=.35+.65*abs(cos(t*(9.+14.*sd)+sd*9.));}
  // what is loose and has no light of its own is lit where it is: by the sea if the sun reaches it, by the lantern and by whatever burns near by.
  // Its colour is given as it looks in the common light of the place, so only what differs from that counts
@@ -77,6 +78,7 @@ const FS_FLECK =
 void main(){float ty=vK.x,sd=vK.y,u=vK.z,px=vK.w,rr=dot(vQ,vQ),r=sqrt(rr),z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r),soft;
  // light and silt fill a ball: as much of it shows as lies in front of what is behind. The rest is solid, and is there or is not
  if(ty==0.||ty==1.||ty==6.||ty==9.||ty==14.){if(rr>=1.)discard;float h=vH.y*sqrt(1.-rr)*(ty==1.||ty==9.?.8:1.);soft=clamp((sz-z+h)/(2.*h+.01),0.,1.);}
+ else if(ty==12.){float h=vH.y*sqrt(max(1.-vQ.x*vQ.x,0.));soft=clamp((sz-z+h*.5)/(1.5*h+.02),0.,1.);}
  else if(ty==15.)soft=smoothstep(-.15,.45,(sz-z)/vH.y);else soft=clamp((sz-z)*30.+.6,0.,1.);
  if(soft<=0.)discard;
  float a=0.;vec3 c=vC.rgb;float al=vC.a;
@@ -102,6 +104,9 @@ void main(){float ty=vK.x,sd=vK.y,u=vK.z,px=vK.w,rr=dot(vQ,vQ),r=sqrt(rr),z=lz(g
  else if(ty==5.){float q=r-u;a=(exp(-q*q*260.)+.35*exp(-abs(q)*9.)*step(q,0.))*step(r,1.);}
  else if(ty==9.){vec2 p=vQ*.21+vec2(sd*7.3,sd*3.1);float n=texture(uCau,p+vec2(.031,-.047)*uT).b*.6+texture(uCau,p*2.9-vec2(.06,.021)*uT).a*.4;float h=(1.-rr)*1.2+(n-.5)*2.3-u*1.3;a=smoothstep(0.,.3,h);
   c=mix(mix(vec3(.30,.022,.002),vec3(1.35,.27,.022),smoothstep(.04,.5,h)),vec3(2.7,1.25,.30),smoothstep(.45,1.15,h))*vC.rgb;}
+ // a sheet of flame torn into tongues: it sways the more the higher it is, and cools from the edge inward
+ else if(ty==12.){float y=vQ.y*.5+.5,x=vQ.x+(texture(uCau,vec2(sd*5.1,y*.10-uT*.23+sd)).b-.5)*1.3*y;float n=texture(uCau,vec2(x*.26+sd*7.3,y*.12+sd*3.1-uT*.40)).b*.6+texture(uCau,vec2(x*.75+sd*2.9,y*.30-uT*.85)).a*.44;
+  float k=(1.-pow(abs(x)/(mix(.95,.25,y)*smoothstep(-.10,.34,y)+.05),2.))*.62+(n-.55)*2.9*(.30+y)-y*.55-u*u*1.35+.20;k=clamp(k*smoothstep(0.,.2,y)*smoothstep(1.,.8,y),0.,1.25);a=smoothstep(0.,.42,k);c=vec3(2.7*k,.26*k+1.35*k*k*sqrt(k),.02*k+.45*k*k*k*k*k)*vC.rgb;}
  else{float e=smoothstep(1.,.86,r)*smoothstep(.62,.97,r);a=mix(exp(-rr*3.)*.5,e*.7+.12*smoothstep(1.,.7,r)*max(-vQ.y,0.)+1.1*smoothstep(.20,.04,length(vQ-vec2(-.38,.42)))+.4*smoothstep(.13,.03,length(vQ-vec2(.36,-.40))),smoothstep(1.6,4.,px));}
  a*=soft*vH.x;o=vec4(c*a*(al>0.?al:1.),al*a);}`;
 // ─── the wake of a blade. What it goes through is thick, so the picture behind it is dragged along and shivers, threads of it catch the light, and the edge

@@ -118,6 +118,8 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
     text: 'That sounded like lamp oil running out. Raise your lantern beside it, and it’ll burn whoever’s standing in it. Keep your own feet out!',
     how: 'quick, then dry',
   },
+  { id: 'isa.trick.hurl', on: 'first:hurl', text: 'Don’t just break those things, Kit! Catch one on your anchor, swing it round you, and throw it at somebody.', how: 'dry, enjoying it' },
+  { id: 'isa.trick.oiled', on: 'first:oiled', text: 'I can hear oil dripping off one of them. Hold your lantern close to it, Kit, and it’ll catch fire!', how: 'listening, then keen' },
   { id: 'isa.trick.mould', on: 'first:mould', text: 'You’ve knocked the clay off a new bell! Strike it when they’re close to you, Kit. The sound will push them all back.', how: 'listening, then keen' },
   { id: 'isa.trick.marked', on: 'first:marked', text: 'Is there a coloured light over that one’s head? Then it won’t fight like the rest. Your book says what each colour means.', how: 'quick, a warning' },
   {

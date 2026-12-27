@@ -161,13 +161,13 @@ const Snd = {
     if (this.offline) return;
     const wake = () => this.unlock();
     for (const e of ['pointerup', 'touchend', 'keydown', 'mousedown']) addEventListener(e, wake, { passive: true, capture: true });
-    document.addEventListener('visibilitychange', () => {
-      try {
-        document.hidden ? c.suspend() : this.un && !this.muted && c.resume();
-      } catch (e) {}
-    });
+    document.addEventListener('visibilitychange', () => this.away(document.hidden));
     // the game may stop drawing for a moment, the music may not
-    setInterval(() => !document.hidden && this.clock(), 120);
+    setInterval(() => {
+      if (document.hidden) return;
+      this.wakes();
+      this.clock();
+    }, 120);
   },
   async bytes(f) {
     const e = document.getElementById('file:audio/' + f);
@@ -231,6 +231,52 @@ const Snd = {
         if (p && p.catch) p.catch(() => {});
       } catch (e) {
         bad();
+      }
+    });
+  },
+  // A phone's own speaker gives next to nothing below 400 Hz, and a slam that lives down there is no louder on it than a step. So what is deep (SMALL,
+  // in score.js) gets overtones, k times as strong as the lows are once they have been driven against a soft wall, and only where the speaker can play them.
+  // This is done once, as a take is unfolded. What is played is one sound as before. tools/sound/small.mjs says who needs it
+  overtones(b, k) {
+    const A = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!b || !k || !A) return b;
+    return new Promise(yes => {
+      const no = () => yes(b);
+      try {
+        const c = new A(b.numberOfChannels, b.length, b.sampleRate),
+          src = c.createBufferSource(),
+          wall = c.createWaveShaper(),
+          g = c.createGain(),
+          cv = new Float32Array(1025);
+        // a little lopsided, so that even overtones come as well as odd ones
+        for (let i = 0; i < 1025; i++) {
+          const v = Math.tanh(3 * (i / 512 - 1));
+          cv[i] = v + 0.35 * Math.abs(v);
+        }
+        wall.curve = cv;
+        g.gain.value = k;
+        src.buffer = b;
+        let e = src;
+        // the sharpness of these is in dB
+        const filter = (type, hz, q) => {
+          const f = c.createBiquadFilter();
+          f.type = type;
+          f.frequency.value = hz;
+          f.Q.value = q;
+          return f;
+        };
+        for (const n of [filter('lowpass', 260, -5.3), filter('lowpass', 260, 2.3), wall, filter('highpass', 380, -5.3), filter('highpass', 380, 2.3), filter('lowpass', 1500, -3), g]) {
+          e.connect(n);
+          e = n;
+        }
+        g.connect(c.destination);
+        src.connect(c.destination);
+        src.start();
+        c.oncomplete = e => yes(e.renderedBuffer);
+        const p = c.startRendering();
+        if (p && p.then) p.then(yes, no);
+      } catch (e) {
+        no();
       }
     });
   },
@@ -308,12 +354,13 @@ const Snd = {
             const a = k.at[n];
             let coming = null;
             const open = async () => {
-              const b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
+              let b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
+              if (this.lean) b = await this.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
               if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100), used: this.now(), from: p.replace(/^more_/, '') };
             };
             // a phone keeps two of every three new takes, and what is hardly ever heard stays folded until it is asked for
             if (this.lean && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
-            if (SELDOM.has(n) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
+            if (SELDOM.has(n) || (this.lean && ASIDE.test(n)) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
             else await open();
           }),
         ),
@@ -345,6 +392,42 @@ const Snd = {
     if (c.state !== 'running' && !document.hidden && !this.muted) {
       const p = c.resume();
       if (p && p.catch) p.catch(() => {});
+    }
+  },
+  // The page goes out of sight, or comes back. What is cut off in the middle clicks, so it is faded
+  away(v) {
+    const c = this.ctx,
+      g = this.out.gain,
+      t = this.now(),
+      stop = () => document.hidden && c.suspend().catch(() => {});
+    if (!this.un || this.muted) return;
+    try {
+      if (this.silent && this.sess === 'playback') v ? this.silent.pause() : this.silent.play().catch(() => {});
+      g.cancelScheduledValues(t);
+      if (v) {
+        g.setTargetAtTime(0, t, 0.01);
+        // a phone that is put away may not give the page another turn, and then the music would go on in a pocket
+        if (this.lean) stop();
+        else setTimeout(stop, 70);
+      } else {
+        g.setValueAtTime(0, t);
+        g.setTargetAtTime(1, t, 0.08);
+        this.unlock();
+      }
+    } catch (e) {}
+  },
+  // After a call, or another app, an iPhone may say that the sound is running while its clock stands still, and nothing is heard until the page is
+  // loaded again (WebKit bug 263627). Stopping it and starting it once more helps
+  wakes() {
+    const c = this.ctx,
+      t = performance.now();
+    if (!this.un || this.muted || c.state !== 'running' || c.currentTime !== this.beat) {
+      this.beat = c.currentTime;
+      this.beatT = t;
+    } else if (t - this.beatT > 1000) {
+      this.beatT = t + 2000; // the next try can wait
+      const again = () => !document.hidden && !this.muted && c.resume();
+      c.suspend().then(again).catch(() => {});
     }
   },
   // on a phone: 'playback' sounds even with the silent switch on and stops other music; 'ambient' obeys the switch and mixes with it
@@ -575,9 +658,10 @@ const Snd = {
     }
     if (sung) this.cease(sung, 0.03, Math.max(t, at));
     this.live.add(me);
-    if (cry) this.throats.set(by, me);
+    if (cry) this.throats.set(by, me), (me.sung = at > t ? sung : null), (me.begins = at);
     src.onended = () => {
       this.live.delete(me);
+      me.sung = null;
       e.disconnect();
       if (w) w.disconnect();
     };
@@ -609,8 +693,8 @@ const Snd = {
   // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
   // begins: in so many seconds the sound that they lie over does, or would have so many ago
   lay(L, o, v, begins = 0) {
-    for (const [n, k, chance, late] of L) {
-      if (Math.random() > (this.lean ? chance * 0.7 : chance)) continue;
+    for (const [n, k, chance, late, hard] of L) {
+      if (Math.random() > (this.lean ? chance * 0.7 : chance) || (hard && !this.hardAt(o.p))) continue;
       this.play_(n, { p: o.p, v: v * k * (0.7 + Math.random() * 0.6), r: 0.9 + Math.random() * 0.22, layer: true, at: this.now() + Math.max(0, begins + (late || 0) * (0.7 + Math.random() * 0.6)) });
     }
   },
@@ -646,11 +730,14 @@ const Snd = {
   // lets go of something that is sounding, softly, at t
   cease(q, k = 0.012, t = this.now()) {
     if (!this.live.delete(q)) return;
-    q.g.gain.cancelScheduledValues(t);
-    q.g.gain.setTargetAtTime(0, t, k);
-    try {
-      q.src.stop(t + k * 7);
-    } catch (e) {}
+    // a cry that has not begun yet leaves the one that it was to end still sounding (sung): that one goes too
+    for (; q; q = q.begins > t ? q.sung : null) {
+      q.g.gain.cancelScheduledValues(t);
+      q.g.gain.setTargetAtTime(0, t, k);
+      try {
+        q.src.stop(t + k * 7);
+      } catch (e) {}
+    }
   },
   // everything that has a place is let go of, because he is no longer there. What was meant for him alone goes on
   leave(k = 0.25) {
@@ -1676,6 +1763,7 @@ const Snd = {
     this.around(dt);
     this.brushed(dt);
     this.meadows(dt);
+    this.rising();
     this.stirring(dt);
     this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
@@ -2037,9 +2125,9 @@ if (typeof Bus !== 'undefined') {
   on('boss', e => Snd.boss(e.id || Snd.kind(e.foe || {}), e.phase));
   on('hit', () => (Snd.stir = Math.min(0.3, (Snd.stir || 0) + 0.05)));
   on('hurt', () => (Snd.stir = Math.min(0.35, (Snd.stir || 0) + 0.12)));
-  on('lit', e => Snd.play(e.node && /vista|lair|refuge/.test(e.node.kind || '') ? 'becomeBig' : 'become', { p: at(e.node), reach: 20 }));
   // sounds that rooms put in a place; the three ways out of the Shoal among them
   on('ground', ({ node: n }) => {
+    if (n) Snd.rises(n);
     if (!n || !n.sounds) return;
     n.told = [...Snd.hang(n), ...n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }))];
     // and the things that stand there (src/gen/heard.js)
