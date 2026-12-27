@@ -37,7 +37,7 @@ Object.assign(G, {
   use() {
     const o = this.useO;
     if (!o || !this.useA) return;
-    Snd.play('ui', { v: 0.5 });
+    if (!Snd.answers(this.useA)) Snd.play('ui', { v: 0.5 });
     if (o.p && o.face !== false) this.player.yaw = yawOf(this.player.pos, o.p);
     o.run(o);
   },

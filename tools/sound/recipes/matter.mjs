@@ -107,12 +107,25 @@ export default {
     // ───── what a floor adds to whatever comes down on it
     // it opens, runs back, and is lying otherwise than before
     landSilt: {
-      n: 5,
+      n: 6,
       lufs: -18,
-      make: r => {
+      make: (r, i) => {
         const s = 1.2,
-          late = r.in(0.12, 0.3);
-        return mix(s, [gain(lp(noise(0.4, r, 'brown'), r.in(200, 460)), die(0.004, r.in(9, 18))), 0, r.in(1, 2)], [runs(s, r, r.log(900, 2800), die(0.02, r.in(3.4, 7)), r.in(0.4, 1)), 0, 1], [runs(s, r, r.log(2600, 5600), line([0, 0], [late, 0.7], [late + 0.16, 1], [s, 0])), 0, r.in(0.12, 0.4)], [runs(0.5, r, r.log(700, 1700), die(0.03, 9)), late, r.in(0, 0.5)]);
+          flump = (f, k) => gain(lp(noise(0.4, r, 'brown'), f), die(0.004, k)),
+          back = (at, f) => [runs(s - at, r, f, line([0, 0], [0.06, 1], [0.7, 0]), r.in(0.4, 1)), at];
+        return D.blend(s, ...[
+          () => [[flump(320, 13), 0, 0], [runs(s, r, 1500, die(0.02, 5), 0.7), 0, -4]],
+          // a heap of it slides after
+          () => [[flump(260, 11), 0, -1], [runs(0.4, r, 1100, die(0.02, 9), 0.6), 0, -5], [...back(0.2, 2100), -3]],
+          // hard, and hardly deep: it sprays, and comes down again
+          () => [[flump(520, 24), 0, 0], [runs(0.3, r, 3600, die(0.004, 16), 0.9), 0, -2], [bits(1, r, 'stone', [2600, 6400], 36, 0.8, { from: 0.16, each: 0.02 }), 0, -8]],
+          // deep: it shuts over it
+          () => [[flump(170, 7), 0, 0], [thump(0.5, 92, 48, 0.3, 0.06), 0, -4], [runs(0.8, r, 640, line([0, 0], [0.1, 1], [0.7, 0]), 0.5), 0.05, -5]],
+          // in two halves
+          () => [[flump(300, 17), 0, -3], [flump(230, 12), 0.11, 0], [runs(0.9, r, 1900, die(0.03, 4), 0.8), 0.12, -5]],
+          // there were shells in it
+          () => [[flump(290, 16), 0, -3], [bits(0.8, r, 'shell', [700, 2800], 17, 0.46), 0.004, 0], [runs(s, r, 2700, die(0.03, 4.4), 0.8), 0, -9]],
+        ][i]());
       },
     },
     // under the planks there is a room

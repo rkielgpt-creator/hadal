@@ -20,7 +20,7 @@ class Player {
     this.body.groundAt = (x, z) => World.height(x, z);
     this.mo = new HeroMotion(this.body);
     this.mo.steps.on = (k, v) => this.step(k, v);
-    this.mo.onBreath = e => Snd.play('breathTired', { p: this.rig.P[5], v: 0.12 + 0.5 * (e - 0.5), r: rnd(0.94, 1.06) });
+    this.mo.onBreath = (e, hurt) => Snd.breath(this.rig.P[5], e, hurt, e > 0.5 ? rnd(0.94, 1.06) : 1);
     this.r = 0.36;
     this.trail = new Trail({ life: 0.2, c: [0.75, 1.35, 1.4], c2: [0.06, 0.3, 0.36] });
     this.wake = null; // how strongly the blade leaves one in this frame
@@ -48,6 +48,7 @@ class Player {
     this.st = 100;
     this.flask = this.maxFlask;
     this.stT = 0;
+    this.faltered = -9;
     this.state = 'move';
     this.clip = null;
     this.ct = 0;
@@ -214,11 +215,17 @@ class Player {
   tryBuffered(I) {
     const b = this.buf;
     if (!b) return;
-    if (G.time - b.t > (HWAIT[b.a] || 0.4)) {
+    const left = (HWAIT[b.a] || 0.4) - (G.time - b.t);
+    if (left < 0) {
       this.buf = null;
       return;
     }
-    if (!this.can(b.a) || (this.st <= 0 && b.a !== 'heal')) return;
+    if (!this.can(b.a)) return;
+    if (this.st <= 0 && b.a !== 'heal') {
+      // will he have the strength for it before the wish is over?
+      if (max(0, this.stT) - this.st / (46 * this.mods.regen) > left) this.falters();
+      return;
+    }
     const a = b.a;
     if (this.cast.on) {
       this.cast.press(a, I);
@@ -268,6 +275,15 @@ class Player {
         Snd.play('deny', { v: 0.5 });
       }
     }
+  }
+  // he means to, and has nothing left to do it with: the anchor comes up a hand's breadth and sinks back
+  falters() {
+    this.buf = null;
+    if (abs(G.time - this.faltered) < 1.1) return;
+    this.faltered = G.time;
+    this.mo.shove(1.8, 0);
+    UI.deny();
+    Snd.play('strain', { p: this.pos });
   }
   begin(n, I) {
     const c = HC[n],
@@ -398,26 +414,7 @@ class Player {
     if (this.clip) this.runClip(this.clip, dt, I);
     this.settleGround(dt);
     this.present(dt, I);
-    this.frameFight(dt);
     Growth.fire('frame', { dt });
-  }
-  // the camera helps a little when the player is not steering it, and never takes over: it lets the foe he is fighting drift no
-  // further than the edge of the picture, and looks along the chain while the anchor is out
-  frameFight(dt) {
-    const c = G.cam;
-    if (!c || G.cut || G.cine || this.dead || (this.lock && !this.lock.dead) || !((c.idle || 0) > 0.35)) return;
-    const f = this.aimF && !this.aimF.dead && !this.aimF.gone ? this.aimF : null,
-      out = this.cast.on && this.cast.phase !== 'wind' && this.cast.phase !== 'ring' && this.cast.phase !== 'swing';
-    let at = null,
-      slack = 0.5;
-    if (out && this.cast.o) {
-      at = this.cast.o;
-      slack = 0.22;
-    } else if (f && this.wary > 0 && dist2(f.pos, this.pos) < 7) at = f.pos;
-    if (!at) return;
-    const a = wrapA(yawOf(this.pos, at) - c.yaw),
-      over = abs(a) - slack;
-    if (over > 0) c.yaw += sign(a) * over * (1 - exp(-(Input.touch ? 2.6 : 1.7) * dt));
   }
   travel(dt, I) {
     const st = this.state,
@@ -995,13 +992,14 @@ class Player {
   step(f, k = 0.5) {
     const F = this.mo.steps.f[f],
       p = [F.x, F.gy, F.z],
-      v = clamp(0.2 + k * 0.42, 0.2, 0.62);
+      v = clamp(0.2 + k * 0.42, 0.2, 0.62),
+      soft = k < 0.36; // not a step: he only finds a better place for it
     if (F.gy < -0.01) {
       FX.splash([p[0], 0, p[2]], 0.16 + k * 0.2, 2 + ((k * 6) | 0));
-      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12) });
+      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12), soft });
     } else {
       if (k > 0.8) FX.dust(p, 2, 0.22);
-      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12) });
+      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12), soft });
     }
   }
   // is his lantern up, and in time, for what comes from there?

@@ -83,7 +83,11 @@ Object.assign(Snd, {
   // ───── what goes by, far off or overhead
   // go: so many metres a second, nearest to him halfway (play_ and follow see to that). back: another of its kind answers from the other side, so many
   // seconds after. Behind walls it is dull as well as faint
-  afar(e, a = Math.random() * 6.28, again) {
+  afar(e, a, again) {
+    if (a === undefined) {
+      if (e.at !== undefined || e.round) return this.yonder(e);
+      a = Math.random() * 6.28;
+    }
     const d = e.d[0] + Math.random() * (e.d[1] - e.d[0]),
       go = e.go && e.go * (Math.random() < 0.5 ? -1 : 1),
       him = this.his();

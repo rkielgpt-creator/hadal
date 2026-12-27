@@ -69,14 +69,17 @@ const Plates = {
   },
   // one extra picture in this frame, another in the next, and it is done
   step() {
-    const j = this.job;
+    const j = this.job,
+      keep = [R.cam, R.noTaa, R.dof, R.rad, R.ab];
     try {
       const v = j.f && this.view(j.f),
-        keep = [R.dof, R.rad, R.ab],
         acts = j.f ? [...(j.f.acts || []), j.f.act].filter(Boolean) : [];
       if (v) {
         const fov = 2 * Math.atan((Math.tan(v.fov / 2) * App.cv.height) / this.part()[3]);
+        // an eye of its own. The game's picture of this frame is still to come: it must not be taken from here, nor find anything of this one in what it gathers
+        R.cam = null;
         R.setCamera(v.pos, v.look, [0, 1, 0], fov, Stage.w / Stage.h);
+        R.noTaa = 1;
         R.dof = [1e3, 1, 0, 1];
         R.rad = [0.5, 0.5, 0];
         R.ab = 0;
@@ -86,7 +89,6 @@ const Plates = {
       R.render(v ? v.look : G.player.pos);
       const c = this.grab();
       if (j.n) acts.forEach((a, i) => (a.hide = hid[i]));
-      [R.dof, R.rad, R.ab] = keep;
       if (!j.f) {
         UI.Bk.plates[j.id] = c.toDataURL('image/jpeg', 0.6);
         this.job = null;
@@ -103,6 +105,9 @@ const Plates = {
       console.error('[plate]', e.stack || e);
       this.job = null;
       this.t = 1e9;
+    } finally {
+      [R.cam, R.noTaa, R.dof, R.rad, R.ab] = keep;
+      R._rf = 0; // what the water mirrored was seen from there as well
     }
   },
   // the part of the screen that has the shape of a plate: all of its height on a wide screen, all of its width on a tall one
@@ -278,7 +283,7 @@ Object.assign(UI, {
       else if (b.classList.contains('prev')) turn(at - 1, -1);
       else if (b.classList.contains('nxt')) turn(at + 1, 1);
       else if (b.classList.contains('back')) {
-        this.tick();
+        this.tick('back');
         shut();
       }
     });

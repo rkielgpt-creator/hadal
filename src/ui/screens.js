@@ -11,11 +11,12 @@ Object.assign(UI, {
       s = { el: e, main, close: () => Layer.close(e) },
       out = () => (back ? back(s) : s.close());
     e.querySelector('.back').addEventListener('click', () => {
-      this.tick();
+      this.tick('back');
       out();
     });
     if (build) build(main, s);
     Layer.open(e, { back: out, focus: focus || '.main button, .main input, .back' });
+    if (!/held|fin/.test(cls)) this.tick('open');
     return s;
   },
   // ───────────────────────── title ─────────────────────────
@@ -378,6 +379,7 @@ Object.assign(UI, {
       document.exitPointerLock();
     } catch (e) {}
     Snd.pause(true);
+    this.tick('held');
     if (Save.live >= 0) {
       Save.pic = this.picture() || Save.pic;
       Save.now('held');
@@ -390,11 +392,15 @@ Object.assign(UI, {
       document.body.classList.remove('held');
       Snd.pause(false);
     };
+    const free = () => {
+      this.tick('free');
+      go();
+    };
     const S = this.screen({
       title: 'Paused',
       say: esc(c.place || ''),
       cls: 'held',
-      back: go,
+      back: free,
       foot: `<button class="go">${LET('Resume')}</button>`,
       focus: '.go',
       build: m => {
@@ -434,10 +440,7 @@ Object.assign(UI, {
         G.restart();
       }, 420);
     };
-    S.el.querySelector('.go').addEventListener('click', () => {
-      this.tick();
-      go();
-    });
+    S.el.querySelector('.go').addEventListener('click', free);
     this.held = { go };
   },
   // what there is to do, and what is tied to you, in a line or two
@@ -643,7 +646,7 @@ Object.assign(UI, {
           k01(i);
           i.parentElement.querySelector('output').textContent = fmt[k](+i.value);
           Opt.set(k, +i.value);
-          if (/effects/.test(k)) this.tick();
+          this.tick('notch', (i.value - i.min) / (i.max - i.min));
         });
         m.addEventListener('click', e => {
           const b = e.target.closest('button[data-k]');
@@ -653,13 +656,14 @@ Object.assign(UI, {
             Opt.set(k, JSON.parse(b.dataset.v));
             if (k === 'q') lighting();
             b.parentElement.querySelectorAll('button').forEach(q => q.setAttribute('aria-checked', q === b));
+            this.tick();
           } else {
             const v = Opt.get(k) ? 0 : 1;
             Opt.set(k, v);
             b.setAttribute('aria-checked', !!v);
             b.firstChild.textContent = v ? 'On' : 'Off';
+            this.tick(v ? 'on' : 'off');
           }
-          this.tick();
         });
         const ks = m.querySelector('.keyset');
         if (ks) this.keyset(ks);
@@ -678,8 +682,10 @@ Object.assign(UI, {
       if (!b) return;
       b.classList.add('wait');
       b.lastChild.textContent = '…';
+      this.tick();
       Input.catch = c => {
         Input.catch = null;
+        this.tick(c === 'Escape' ? 'back' : 'on');
         if (c !== 'Escape') Opt.rebind(b.dataset.a, c);
         draw();
         const n = box.querySelector(`[data-a="${b.dataset.a}"]`);
@@ -708,6 +714,7 @@ Object.assign(UI, {
       s = box.querySelector('.row:last-of-type small');
     if (b)
       b.addEventListener('click', async () => {
+        this.tick();
         b.textContent = 'Looking…';
         b.disabled = true;
         const r = await Promise.resolve(U.check()).catch(() => 'offline');

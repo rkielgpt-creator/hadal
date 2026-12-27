@@ -1,20 +1,31 @@
 #!/usr/bin/env python3
-# assembles dist/: index.html, css, js, data (packs as json), audio and voice; and single/Hadal.html with all of it inside
+# assembles dist/: index.html, css, js, data (packs), audio and voice; and single/Hadal.html with all of it inside
 import json,zlib,base64,os,shutil,subprocess,re,glob
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));D=R+'/dist';shutil.rmtree(D,ignore_errors=True)
 for d in ('css','js','data'):os.makedirs(f'{D}/{d}')
 def lines(b,w=16384):s=base64.b64encode(b).decode();return [s[i:i+w] for i in range(0,len(s),w)]
-def dump(name,head,z):
-    with open(f'{D}/data/{name}.json','w') as f:f.write('{'+','.join(json.dumps(k)+':'+json.dumps(v,separators=(',',':')) for k,v in head.items())+',"z":[\n'+',\n'.join(json.dumps(x) for x in z)+'\n]}\n')
+# A pack as it travels, data/<pack>.bin: one line of text, { size?, meta }, then its bytes, deflated (raw) if that makes them fewer; size is how many there were.
+# Each picture of a surface is a file of its own beside it, data/<pack>.<picture>.bin, its three JPEGs one after the other. src/sys/files.js and
+# tools/prepare.py read them back
+def dump(name,meta,b):
+    pics={k:m['jpg'] for k,m in meta.items() if isinstance(m,dict) and 'jpg' in m}
+    if pics:
+        body=b''
+        for k,m in meta.items():
+            if k in pics:
+                open(f'{D}/data/{name}.{k}.bin','wb').write(b''.join(b[o:o+l] for o,l in m['jpg']))
+                meta[k]={**m,'jpg':[[sum(l for _,l in m['jpg'][:i]),l] for i,(_,l) in enumerate(m['jpg'])]}
+            elif isinstance(m,dict) and m.get('len'):meta[k]={**m,'off':len(body)};body+=b[m['off']:m['off']+m['len']]
+        assert len(body)+sum(l for p in pics.values() for _,l in p)==len(b),name+' holds bytes that belong to no mesh and no picture';b=body
+    c=zlib.compressobj(9,zlib.DEFLATED,-15,9);z=c.compress(b)+c.flush();small=len(z)<len(b)*.97
+    open(f'{D}/data/{name}.bin','wb').write(json.dumps({**({'size':len(b)} if small else {}),'meta':meta},separators=(',',':')).encode()+b'\n'+(z if small else b))
 # a pack travels if it has been baked and something asks for it: the hero, or whatever a region or a creature lists under packs: [...]
 SRC='\n'.join(open(f).read() for f in sorted(glob.glob(R+'/src/**/*.js',recursive=True)))
 want=['hero','common']+sorted({n for m in re.findall(r"\bpacks\s*:\s*\[([^\]]*)\]",SRC) for n in re.findall(r"['\"]([\w/.-]+)['\"]",m)}-{'hero','common'})
 PACKS=[n for n in want if os.path.exists(f'{R}/build/{n}.json') and os.path.exists(f'{R}/build/{n}.bin')]
 if set(want)-set(PACKS):raise SystemExit('Missing assets. Prepare this checkout with python3 tools/prepare.py. ' + ', '.join(sorted(set(want)-set(PACKS))))
 key=lambda n:n.replace('/','_')
-for n in PACKS:
-    b=open(f'{R}/build/{n}.bin','rb').read();c=zlib.compressobj(9,zlib.DEFLATED,-15,9);z=c.compress(b)+c.flush();small=len(z)<len(b)*.97
-    dump(key(n),{**({'size':len(b)} if small else {}),'meta':json.load(open(f'{R}/build/{n}.json'))},lines(z if small else b))
+for n in PACKS:dump(key(n),json.load(open(f'{R}/build/{n}.json')),open(f'{R}/build/{n}.bin','rb').read())
 # sounds and voices each bring a folder of their own: an index.json and the files it names
 for d,src in (('audio',R+'/build/snd/ship'),('voice',R+'/build/voice/ship')):
     if os.path.exists(src+'/index.json'):
@@ -60,11 +71,14 @@ rd=lambda p:open(f'{D}/{p}').read()
 code=''.join(rd(f'js/{j}.js') for j in ORDER);assert '</script' not in code.lower() and '<!--' not in code,'script text would end early'
 one=html.replace('<link rel="stylesheet" href="css/game.css">','<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="apple-mobile-web-app-title" content="Hadal">\n'+(f'<link rel="apple-touch-icon" href="data:image/png;base64,{base64.b64encode(open(R+"/icons/icon180.png","rb").read()).decode()}">\n' if os.path.exists(R+'/icons/icon180.png') else '')+'<style>\n'+rd('css/game.css')+'</style>')
 one=re.sub(r'<meta name="claude:search"[^>]*>\n','',one).replace('<div id="peek">','<div id="peek" class="file">')
-text=lambda d,f:rd(f'data/{f}') if d=='data' else '\n'.join(lines(open(f'{D}/{d}/{f}','rb').read()))
-data=''.join(f'<script type="text/plain" id="file:{d}/{f}">{text(d,f)}</script>\n' for d in CARRY for f in sorted(os.listdir(f'{D}/{d}')))
+text=lambda u:'\n'.join(lines(open(f'{D}/{u}','rb').read()))
+# it carries only the whole pictures, which every level can do with
+keep={u:n for u,n in size.items() if not u.endswith('.half.bin')}
+data=''.join(f'<script type="text/plain" id="file:{u}">{text(u)}</script>\n' for u in keep)
 k=one.index('<script defer src="js/core/math.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
 one=one[:k]+data+''.join(f'<script data-js="js/{j}.js">\n{rd(f"js/{j}.js")}</script>\n' for j in ORDER)+one[e:]
+one=one.replace('const SIZES = '+json.dumps(size)+';','const SIZES = '+json.dumps(keep)+';',1);assert '.half.bin"' not in one
 assert 'src="' not in one.split('<script type="text/plain"')[0] and 'href="css' not in one
 open(f'{S}/Hadal.html','w').write(one);print('one file %.2f MB'%(os.path.getsize(f'{S}/Hadal.html')/1e6))
 tot=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(D) for f in fs)
-print('packs',' '.join(f'{n} {size["data/"+key(n)+".json"]/1e6:.2f}' for n in PACKS),'|',' '.join(f'{d} {sum(v for k,v in size.items() if k.startswith(d+"/"))/1e6:.2f}' for d in CARRY));print('files',sum(len(f) for _,_,f in os.walk(D)),'total %.2f MB'%(tot/1e6))
+print('packs',' '.join(f'{n} {sum(v for k,v in size.items() if k.startswith("data/"+key(n)+"."))/1e6:.2f}' for n in PACKS),'|',' '.join(f'{d} {sum(v for k,v in size.items() if k.startswith(d+"/"))/1e6:.2f}' for d in CARRY));print('files',sum(len(f) for _,_,f in os.walk(D)),'total %.2f MB'%(tot/1e6))

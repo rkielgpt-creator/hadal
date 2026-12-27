@@ -11,13 +11,17 @@ import { writePack } from './pack.mjs';
 import { source } from './parts.mjs';
 import { join } from './mesh.mjs';
 import { wrap } from './atlas.mjs';
+import { halved } from './jpeg.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), build = path.resolve(here, '../../build'), models = path.join(here, 'models'), stamps = path.join(build, '.baked');
 const read = f => fs.readFileSync(f);
 if (process.argv[2] === '--one') {
   const name = process.argv[3], t = Date.now();
   console.log(name);
-  const meta = writePack(build, name, await (await import(pathToFileURL(path.join(models, name + '.mjs')))).default());
+  const all = await (await import(pathToFileURL(path.join(models, name + '.mjs')))).default();
+  // every level but the rich one shows a picture at half its size: it gets one of its own, so that a phone need not fetch the whole and shrink it
+  for (const [k, t] of Object.entries(all)) if (t && t.jpg) all[k + '.half'] = { size: t.size / 2, jpg: t.jpg.map(halved) };
+  const meta = writePack(build, name, all);
   const L = Object.values(meta).filter(m => m && m.v);
   console.log(`${name}: ${L.length} meshes, ${L.reduce((s, m) => s + m.i / 3, 0)} triangles, ${(L.reduce((s, m) => s + m.len, 0) / 1e6).toFixed(2)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s`);
 } else if (process.argv[2] === '--file') {

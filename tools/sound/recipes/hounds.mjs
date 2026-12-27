@@ -26,6 +26,8 @@ const N = x => norm(x, 1),
   iron = (r, f = 410, s = 0.35) => N(mix(s, [strike('beam', f * r.wob(0.04), r, { sec: s, ring: 0.09, ms: 0.9, tilt: 0.45 }), 0, 1], [strike('plate', f * 2.7 * r.wob(0.05), r, { sec: s, ring: 0.16, ms: 0.5, tilt: 0.6 }), 0.001, 0.5])),
   // the hooks, against each other
   hooks = (r, s, n, to, from = 0) => N(litter(s, r, { kind: 'plate', f: [1700, 4600], n, from, to, each: 0.1, ring: 0.16, lean: 1.2 })),
+  // iron teeth, drawn off each other
+  slipping = r => ring(gain(slip(0.2, r, { rate: bend([0, 1700], [0.14, 700]), to: 0.15, loose: 0.4, soft: 3 }), 0.3), modes('plate', 980, r, { ring: 0.2, tilt: 0.2 })),
   // a foot that ends in a brush, and it is wet
   foot = (r, s = 0.2, k = 1) => N(mix(s, [thump(s, 150 * k, 78 * k, 0.07), 0, 1], [N(burst(s, r, 720 * k, 0.6, 0.045, 0.003, 'pink')), 0, 0.85], [N(burst(s, r, 2300, 0.7, 0.03, 0.004)), 0.004, 0.2]));
 
@@ -137,11 +139,25 @@ export default {
     },
     // the iron hooks shut, on nothing or on something
     houndSnap: {
-      n: 4,
+      n: 6,
       lufs: -19,
       make: say(0.1, (r, i) => {
-        const f = [820, 700, 910, 760][i];
-        return mix(0.24, [N(strike('plate', f, r, { sec: 0.22, ring: 0.14, ms: 0.35, tilt: 0.35 })), 0, 0.8], [iron(r, f * 0.62, 0.2), 0.003, 0.6], [N(thump(0.12, 260, 130, 0.045)), 0, 0.8], [N(burst(0.05, r, 1900, 0.7, 0.018, 0.0004)), 0, 0.8], [hooks(r, 0.2, 5, 0.07, 0.008), 0, 0.3]);
+        const jaw = (f, o = {}) => N(strike('plate', f * r.wob(0.05), r, { sec: 0.22, ring: 0.14, ms: 0.35, tilt: 0.35, ...o })),
+          shut = (f = 260) => N(thump(0.12, f, f / 2, 0.045)),
+          bite = (f = 1900) => N(burst(0.05, r, f, 0.7, 0.018, 0.0004));
+        return mix(0.34, ...[
+          () => [[jaw(820), 0, 0.8], [iron(r, 510, 0.2), 0.003, 0.6], [shut(), 0, 0.8], [bite(), 0, 0.8], [hooks(r, 0.2, 5, 0.07, 0.008), 0, 0.3]],
+          // and once more
+          () => [[jaw(700), 0, 0.6], [bite(), 0, 0.6], [jaw(760), 0.085, 0.9], [shut(230), 0.085, 0.9], [iron(r, 440, 0.2), 0.087, 0.5], [bite(2400), 0.085, 0.7]],
+          // on something that gives
+          () => [[shut(200), 0, 1], [N(burst(0.12, r, 700, 0.6, 0.05, 0.002, 'pink')), 0, 0.9], [jaw(620, { ms: 1.4, ring: 0.06 }), 0, 0.5], [hooks(r, 0.2, 9, 0.11, 0.004), 0, 0.35]],
+          // the hooks catch in each other before it shuts
+          () => [[hooks(r, 0.2, 10, 0.09), 0, 0.8], [jaw(910), 0.075, 0.9], [shut(290), 0.075, 0.8], [bite(2700), 0.075, 0.6]],
+          // hard, and it rings on
+          () => [[jaw(560, { ring: 0.42, ms: 0.5 }), 0, 0.9], [iron(r, 350, 0.45), 0.002, 0.8], [shut(220), 0, 0.9], [bite(1500), 0, 0.7]],
+          // one side first
+          () => [[jaw(980, { ring: 0.08 }), 0, 0.6], [bite(3100), 0, 0.5], [jaw(740), 0.03, 0.8], [shut(), 0.03, 0.9], [N(slipping(r)), 0.05, 0.4]],
+        ][i]());
       }),
     },
     // round once, and the line after it: first the body of it, then the end, that is quicker than the rest
@@ -156,11 +172,13 @@ export default {
         for (let k = 0; k < 7; k++) D.add(flap, burst(0.05, r, r.in(900, 1500), 0.9, 0.022, 0.001, 'pink'), c - 0.12 + k * 0.034 * r.wob(0.12), 0.4 + 0.6 * sin((PI * (k + 0.6)) / 7.2));
         return mix(
           s,
-          [N(whoosh(s, r, { f: [230, [980, 1100, 900][i]], at, q: 1, sharp: 2.2, low: 0.45, edge: 0.5 })), 0, 1],
-          [N(whoosh(0.3, r, { f: [700, 3100], at: 0.6, q: 1.1, sharp: 3, edge: 0.6, sing: 640 })), c - 0.16, 0.8],
-          [N(flap), 0, 0.6],
-          [hemp(s, 60, 190, hump(0.5, s)), 0, 0.3],
-          [N(burst(0.07, r, 2300, 0.5, 0.026, 0.0005)), c + 0.03, 0.85],
+          [N(whoosh(s, r, { f: [230, [980, 1100, 640][i]], at, q: 1, sharp: 2.2, low: [0.45, 0.2, 1.1][i], edge: [0.5, 0.9, 0.2][i] })), 0, 1],
+          [N(whoosh(0.3, r, { f: [700, 3100], at: 0.6, q: 1.1, sharp: 3, edge: 0.6, sing: 640 })), c - 0.16, [0.8, 1, 0.25][i]],
+          [N(flap), 0, [0.6, 0.15, 1.1][i]],
+          [hemp(s, 60, 190, hump(0.5, s)), 0, [0.3, 0.12, 0.55][i]],
+          // the second cracks like a whip, and again from the wall; the third is all rope, and does not
+          [N(burst(0.07, r, [2300, 3300, 1100][i], 0.5, [0.026, 0.016, 0.05][i], 0.0005)), c + 0.03, [0.85, 1.2, 0.5][i]],
+          [N(burst(0.06, r, 2500, 0.6, 0.02, 0.0008)), c + 0.105, [0, 0.45, 0][i]],
         );
       }),
     },

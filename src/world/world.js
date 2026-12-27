@@ -15,6 +15,23 @@ const World = {
     if (r.chain && (!r.ground || r.base))
       await this.grow(r, o); // ground that decides itself (stream.js), alone or beyond the hand-made part
     else if (!r.ground) throw new Error('there is no ground under ' + id + ' yet');
+    this.horizon(r);
+  },
+  // what stands far beyond it (core/skyline.js), with its landmark in the direction that the road leads
+  horizon(r) {
+    const N = this.nodes || [],
+      a = N[0],
+      z = N.find(this.ends) || N[N.length - 1],
+      on = N.length > 1;
+    this.goal = null;
+    Skyline.raise(r.skyline, on ? atan2(z.x - a.x, z.z - a.z) : r.axis || 0, on ? [(a.x + z.x) / 2, (a.z + z.z) / 2] : [0, 0]);
+  },
+  // the place at the end of the road: the lair, or whichever room the region names
+  ends: n => n.kind === 'lair' || n.tpl === (Regions.defs[World.region].skyline || {}).end,
+  // the landmark on the horizon stands for that place. Whoever comes before the real one sees that one alone
+  arrive(p) {
+    const n = (this.goal = this.goal || this.nodes.find(this.ends));
+    if (n) Skyline.gone = 1 - smooth(n.r + 18, n.r + 62, hypot(p[0] - n.x, p[2] - n.z));
   },
   // a finished level out of one pack (stream.js has a `raise` of its own, for decided ground)
   level(r) {
@@ -27,6 +44,7 @@ const World = {
   leave() {
     if (this.shrink) this.shrink();
     Undergrowth.leave();
+    Skyline.leave();
     for (const s of this.statics) if (s.free) s.free();
     this.statics = R.statics = [];
     this.solids = [];
@@ -150,13 +168,21 @@ const World = {
           hi = [-1e9, -1e9, -1e9];
         l.forEach((a, i) => {
           d.set(a, i * 16);
+          const u = [1e9, 1e9, 1e9],
+            v = [-1e9, -1e9, -1e9];
           for (let c = 0; c < 8; c++) {
             const p = [c & 1 ? mesh.hi[0] : mesh.lo[0], c & 2 ? mesh.hi[1] : mesh.lo[1], c & 4 ? mesh.hi[2] : mesh.lo[2]];
             for (let q = 0; q < 3; q++) {
               const w = a[q * 4] * p[0] + a[q * 4 + 1] * p[1] + a[q * 4 + 2] * p[2] + a[q * 4 + 3];
-              lo[q] = min(lo[q], w);
-              hi[q] = max(hi[q], w);
+              u[q] = min(u[q], w);
+              v[q] = max(v[q], w);
             }
+          }
+          // how high the solids are that stand for it: the eye passes over the low ones (G.room)
+          for (const o of this.solids) if (o[0] > u[0] && o[0] < v[0] && o[1] > u[2] && o[1] < v[2]) o.top = max(o.top || -9, v[1]);
+          for (let q = 0; q < 3; q++) {
+            lo[q] = min(lo[q], u[q]);
+            hi[q] = max(hi[q], v[q]);
           }
         });
         const I = mesh.instanced(d),

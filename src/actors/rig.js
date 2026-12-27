@@ -3,14 +3,14 @@
 // On top of a plain humanoid it has: hips that sink until both soles reach the ground, soles that lie on slopes, a left hand that can
 // join the right on the grip (channel x1), shoulders that breathe, and hanging things (leads, rope tail, kelp) that swing.
 const HDANGLE = [
-  // bone, parent, pivot (bind), length, stiffness toward rest, drag, how far it may swing (rad)
+  // bone, parent, pivot (bind), length, stiffness toward rest, drag, how far it may swing (rad), out: which way his body does not lie behind it
   { i: 22, par: 1, p: [-0.178, 1.02, 0.105], l: 0.19, k: 3, d: 1.5, m: 0.95 },
   { i: 23, par: 1, p: [0.2, 1.03, 0.045], l: 0.17, k: 4, d: 1.7, m: 0.95 },
   { i: 24, par: 1, p: [0.12, 1.02, 0.178], l: 0.22, k: 3, d: 2.2, m: 0.95 },
   { i: 25, par: 1, p: [-0.09, 1.02, -0.19], l: 0.16, k: 7, d: 2.4, m: 0.7 },
-  { i: 26, par: 3, p: [0.0, 1.5, -0.13], l: 0.3, k: 26, d: 4.5, m: 0.5 },
-  { i: 27, par: 3, p: [0.17, 1.5, -0.1], l: 0.28, k: 26, d: 4.2, m: 0.5 },
-  { i: 28, par: 3, p: [-0.17, 1.5, -0.1], l: 0.28, k: 26, d: 4.2, m: 0.5 },
+  { i: 26, par: 3, p: [0.0, 1.5, -0.13], l: 0.3, k: 3, d: 4, m: 0.55, out: [0, 0, -1] },
+  { i: 27, par: 3, p: [0.17, 1.5, -0.1], l: 0.28, k: 2.8, d: 3.8, m: 0.55, out: [0.34, 0, -0.94] },
+  { i: 28, par: 3, p: [-0.17, 1.5, -0.1], l: 0.28, k: 3.3, d: 4, m: 0.55, out: [-0.34, 0, -0.94] },
 ];
 const HBLADE = 1.3; // from the middle of the grip to the point
 // what his arms and what hangs from him are worked out in: never kept. And four places on him that are only ever read
@@ -341,8 +341,17 @@ class HeroRig {
     if (!q.t || vdist(q.t, A) > 1) {
       q.t = vmad(A, rest, q.l);
       q.o = q.t.slice();
+      q.gone = 0;
     }
     if (h <= 0) return;
+    // what lies on his back is lifted by the air when he runs, and slaps down again
+    let lift = 0;
+    if (q.out) {
+      const v = min(vdist(A, P[q.i]) / dt, 7);
+      q.gone += dt * (2 + 1.4 * v);
+      lift = 0.55 * v * v * max(0, 0.45 + n1(q.gone + 9 * q.i)) * h * h;
+      qrotTo(HR_W, Rr[q.par], q.out);
+    }
     const dr = exp(-q.d * h),
       kr = 1 - exp(-q.k * h);
     const t = q.t,
@@ -359,14 +368,19 @@ class HeroRig {
       t[1] = t[1] + v1;
       t[2] = t[2] + v2;
       t[1] -= 9.8 * h * h;
+      if (lift) vmadTo(t, t, HR_W, lift);
       const r0 = A[0] + rest[0] * l,
         r1 = A[1] + rest[1] * l,
         r2 = A[2] + rest[2] * l;
       t[0] = t[0] + (r0 - t[0]) * kr;
       t[1] = t[1] + (r1 - t[1]) * kr;
       t[2] = t[2] + (r2 - t[2]) * kr;
-      const d = vnormTo(HR_D, vsubTo(HR_D, t, A)),
-        c = vdot(d, rest);
+      const d = vnormTo(HR_D, vsubTo(HR_D, t, A));
+      if (q.out) {
+        const into = vdot(d, HR_W);
+        if (into < 0) vnormTo(d, vmadTo(d, d, HR_W, -into));
+      }
+      const c = vdot(d, rest);
       if (c < cos(q.m)) {
         const side = vnormTo(HR_T, vsubTo(HR_T, d, vmulTo(HR_T, rest, c))),
           cm = cos(q.m),

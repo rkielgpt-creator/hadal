@@ -30,6 +30,9 @@ function release(n) {
   fs.writeFileSync(dist + '/css/game.css', 'body{}');
   fs.writeFileSync(dist + '/index.html', '<html><head><link rel="stylesheet" href="css/game.css"></head><body></body></html>');
   for (const p of ['zone', 'hero', 'map']) fs.writeFileSync(dist + '/' + p + '.json', JSON.stringify({ n, p }));
+  // a pack, its picture whole and as a half; only the first picture changes
+  fs.mkdirSync(dist + '/data', { recursive: true });
+  for (const p of ['a.bin', 'a.map.bin', 'a.map.half.bin', 'b.map.bin', 'b.map.half.bin']) fs.writeFileSync(dist + '/data/' + p, p + (p[0] === 'a' ? n : ''));
   fs.writeFileSync(tmp + '/notes', '## 0.' + n + ' (day ' + n + ')\n- A new place.\n');
   run('tools/pwa.py', site, '--dist', dist, '--changes', tmp + '/notes', '--no-pictures', '--site', root, '--one', tmp + '/absent');
   const info = JSON.parse(fs.readFileSync(site + '/version.json'));
@@ -40,7 +43,10 @@ function release(n) {
   assert.deepEqual(JSON.parse(tag).memo, info.details, 'keep the full log in the installed game');
   const list = fs.readFileSync(dir + '/files.json');
   assert.equal(info.list, digest(list));
-  return { info, dir, tag, list, files: JSON.parse(list).files };
+  const { files, rich } = JSON.parse(list);
+  assert.deepEqual(Object.keys(rich), ['data/a.map.bin', 'data/b.map.bin'], 'whole pictures belong on their own list');
+  assert.ok(files['data/a.map.half.bin'] && !files['data/a.map.bin']);
+  return { info, dir, tag, list, files, rich };
 }
 
 class Cache extends Map {
@@ -327,6 +333,36 @@ async function retries(a, b, app) {
   console.log((app ? 'Native' : 'Web') + ': accepted downloads recover on wake, timer and reconnect. Damage and full storage wait for manual retry.');
 }
 
+// A browser keeps the pictures of the level it shows, and comes for the others when the level changes. An app keeps both kinds
+async function pictures(a, b) {
+  const kept = async u => [...(await u.store.have(b.info.hash))].filter(p => p.includes('.map.')).sort(),
+    whole = ['data/a.map.bin', 'data/b.map.bin'], halves = ['data/a.map.half.bin', 'data/b.map.half.bin'],
+    bring = u => u.bring(b.info, () => {}, new AbortController().signal);
+  for (const q of [1, 2]) {
+    caches.clear();
+    const m = await phone(a);
+    m.env.R = { q };
+    await m.Update.bring(m.Update.me, () => {}, new AbortController().signal);
+    m.requests.length = 0;
+    await bring(m.Update);
+    assert.deepEqual(await kept(m.Update), q > 1 ? whole : halves);
+    assert.ok(!m.requests.some(p => p.includes('/b.map')), 'a picture that did not change travelled again');
+    // the player turns the detail up or down and opens the new release
+    const next = await phone(b);
+    next.env.R = { q: 3 - q };
+    const far = (await next.Update.plan(next.Update.me)).far;
+    assert.deepEqual(Array.from(far).sort(), q > 1 ? halves : whole);
+    await bring(next.Update);
+    assert.deepEqual(await kept(next.Update), [...whole, ...halves].sort());
+  }
+  caches.clear();
+  native.delete(b.info.hash);
+  await bring((await phone(a, true)).Update);
+  assert.deepEqual([...room(b.info.hash).keys()].filter(p => p.includes('.map.')).sort(), [...whole, ...halves].sort());
+  native.delete(b.info.hash);
+  console.log('Whole pictures travel for Rich and for the app, halves for every other level.');
+}
+
 async function docking(a) {
   local.clear();
   // Run the Home Screen script with a controlled dock iframe. The offline
@@ -382,7 +418,7 @@ async function docking(a) {
 try {
   const a = release(1);
   run('platform/game.py', site, '--output', tmp + '/www');
-  for (const p of [...Object.keys(a.files), 'files.json']) room(a.info.hash).set(p, fs.readFileSync(tmp + '/www/' + p));
+  for (const p of [...Object.keys(a.files), ...Object.keys(a.rich), 'files.json']) room(a.info.hash).set(p, fs.readFileSync(tmp + '/www/' + p));
   const b = release(2);
   // Run the original updater against current packaging for as long as the
   // 0.2 assets are present. That client didn't store the manifest itself.
@@ -402,6 +438,7 @@ try {
     caches.clear();
     console.log('Original 0.2 web updater installed the new format. Its missing manifest was repaired without re-downloading assets.');
   }
+  await pictures(a, b);
   await life(a, b, false);
   await life(a, b, true);
   await retries(a, b, false);
