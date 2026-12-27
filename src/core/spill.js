@@ -30,18 +30,19 @@ const spillOf = b => {
 };
 // how each looks with light in it. near: as a film a millimetre thin; ab: how fast red, green and blue are lost on the way through it (per metre); milk: how
 // soon it hides what is behind it (per metre); froth: how white it goes where it is torn; far: the same for the threads in it (c2) where they are of another
-// kind; dark: how much darker it is in a thick drop than lying on something; live: seconds a film of it lasts; web: how wide the holes in it are; f0: how it mirrors
+// kind; dark: how much darker it is in a thick drop than lying on something; live: seconds a film of it lasts; web: how wide the holes in it are; pull: it draws out into strings instead; f0: how it mirrors; neu: how much of the light on it
+// is taken as white
 const SPILL_LOOK = {
-  brine: { near: [0.30, 0.44, 0.40], ab: [60, 22, 26], milk: 34, froth: 0.14, live: 0.28, web: 0.85, far: { near: [0.23, 0.0065, 0.0038], ab: [260, 2100, 2500], milk: 1000, dark: 0.42 } },
-  blood: { near: [0.24, 0.0065, 0.0036], ab: [230, 2100, 2500], milk: 1250, dark: 0.5, froth: 0.03, live: 0.3, web: 0.85 },
-  water: { near: [0.5, 0.66, 0.64], ab: [26, 9, 9], milk: 26, froth: 0.8, live: 0.26, web: 0.8 },
-  tar: { near: [0.05, 0.026, 0.01], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 1.05, web: 1.7, f0: 0.05 },
-  oil: { near: [0.62, 0.34, 0.05], ab: [24, 110, 1000], milk: 45, froth: 0.08, live: 0.42, web: 1.3, f0: 0.05 },
-  wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 800, froth: 0, live: 0.36, web: 1.2 },
+  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.12, live: 0.28, web: 0.85, f0: 0.05, far: { near: [0.25, 0.0065, 0.0038], ab: [230, 2100, 2500], milk: 1000, dark: 0.75 } },
+  blood: { near: [0.25, 0.0065, 0.0036], ab: [230, 2100, 2500], milk: 1250, dark: 0.8, froth: 0.03, live: 0.3, web: 0.85 },
+  water: { near: [0.5, 0.66, 0.64], ab: [26, 9, 9], milk: 26, froth: 0.62, live: 0.25, web: 0.75, f0: 0.1, neu: 0.2 },
+  tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.62, web: 1.1, f0: 0.055, pull: 1 },
+  oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.36, web: 1.1, f0: 0.05, neu: 0.85 },
+  wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 700, froth: 0, live: 0.36, web: 1.1, wet: 0.22, neu: 0.8 },
   silt: { near: [0.3, 0.28, 0.22], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
-  light: { near: [0.4, 0.9, 1], ab: [40, 12, 10], milk: 260, froth: 0, live: 0.5, web: 1.2 },
-  ink: { near: [0.07, 0.035, 0.11], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.6, web: 1.4 },
-  slag: { near: [1, 0.3, 0.05], ab: [300, 900, 2000], milk: 3000, froth: 0, live: 0.36, web: 1.1, f0: 0.08 },
+  light: { near: [0.12, 0.72, 0.95], ab: [40, 12, 10], milk: 90, froth: 0, live: 0.42, web: 1, neu: 0 },
+  ink: { near: [0.017, 0.011, 0.03], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.45, web: 1.1, f0: 0.05 },
+  slag: { near: [1, 0.3, 0.05], ab: [300, 900, 2000], milk: 3000, froth: 0, live: 0.34, web: 1, f0: 0.08 },
   dust: { near: [0.42, 0.38, 0.31], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
 };
 // a substance some creature has bent (hero's light is amber, not blue) keeps the look of its kind, in its own colour
@@ -59,10 +60,12 @@ function spillLook(s) {
     near: new Float32Array([...near, ...near2]),
     deep: new Float32Array([...s.col.map(x => x * (L.dark || 1)), ...c2.slice(0, 3).map(x => x * ((F || L).dark || 1))]),
     ab: new Float32Array([...L.ab, ...(F || L).ab]),
-    k: new Float32Array([L.milk, (F || L).milk, s.rough || 0.1, s.glow || 0]),
+    k: new Float32Array([L.milk, (F || L).milk, L.wet || s.rough || 0.1, s.glow || 0]),
+    k3: new Float32Array([F ? 0.04 : 1, 0, 0, 0]),
     k2: new Float32Array([L.froth, s.hot ? 1 : 0, L.f0 || 0.035, L.neu === undefined ? 0.6 : L.neu]),
     live: L.live,
     web: L.web,
+    pull: L.pull || 0,
     share: s.c2 ? (c2[3] === undefined ? 1 : c2[3]) : 0,
   });
 }
@@ -77,22 +80,23 @@ const GLSL_POOL = `
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uEye;uniform float uPix;
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}`;
 const VS_BEAD = `layout(location=0) in vec4 b_a;layout(location=1) in vec4 b_b;layout(location=2) in vec4 b_c;layout(location=3) in vec4 b_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uFw;uniform vec3 uU;uniform float uPix;uniform float uBig;
-out vec2 vQ;out float vZ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;
-// a: one end and its radius, b: the other. c: second colour, froth, heat, how thin the neck between them is (below nought: one long drop). d: seed, lumps, -, -
+out vec2 vQ;out float vZ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;flat out vec2 vE;
+// a: one end and its radius, b: the other. c: second colour, froth, heat, how thin the neck between them is (below nought: one long drop). d: seed, lumps, and where
+// the thread of the second colour lies at either end: it winds through a stream without a break
 // far off a drop is drawn as large as it must be to be seen, near by as fine as it is: from where the player looks, a true drop is less than a pixel
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.2,k=clamp(.44+el*.33,.5,2.5)*uBig;float t0=b_a.w*k,t1=b_b.w*k,r0=max(t0,mn),r1=max(t1,mn);float am=min(1.,max(t0,t1)/mn);
  vec3 u=b_a.xyz-b_b.xyz;u-=f*dot(u,f);float L=length(u);u=L>1e-5?u/L:uU;vec3 s=cross(u,f);float rm=max(r0,r1)*1.12;
- vQ=vec2(q.x*rm*1.36,q.y>0.?L+r0*1.36:-r1*1.36);vG=vec4(r0,r1,max(L,1e-5),max(am*am,.33)*smoothstep(.10,.30,el));vC=b_c;vD=vec4(b_d.xy,mn,el);vec3 p=b_b.xyz+s*vQ.x+u*vQ.y;vZ=dot(p-uEye,uFw);gl_Position=vG.w<.2?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);}`;
+ vQ=vec2(q.x*rm*1.36,q.y>0.?L+r0*1.36:-r1*1.36);vG=vec4(r0,r1,max(L,1e-5),max(am*am,.33)*smoothstep(.10,.30,el));vC=b_c;vE=b_d.zw;vD=vec4(b_d.xy,mn,el);vec3 p=b_b.xyz+s*vQ.x+u*vQ.y;vZ=dot(p-uEye,uFw);gl_Position=vG.w<.2?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);}`;
 const FS_BEAD =
   GLSL_POOL +
-  `in vec2 vQ;in float vZ;flat in vec4 vG;flat in vec4 vC;flat in vec4 vD;
+  `in vec2 vQ;in float vZ;flat in vec4 vG;flat in vec4 vC;flat in vec4 vD;flat in vec2 vE;
 void main(){float L=vG.z,t=clamp(vQ.y/L,0.,1.);
  // two drops on a thread keep their roundness, and between them the thread goes thin, the thinner the further it is drawn
  float a1=t*L,a0=L-a1,th=max(min(vG.x,vG.y)*(1.-vC.w),vD.z*.8),r=min(th+(vG.x-th)*exp(-a0*a0/(2.4*vG.x*vG.x))+(vG.y-th)*exp(-a1*a1/(2.4*vG.y*vG.y)),max(vG.x,vG.y));
  if(vC.w<0.)r=mix(vG.y,vG.x,t)*(.50+.62*sqrt(4.*t*(1.-t)+.03)); // alone: full in the middle, drawn to a point at its ends
  r*=1.+vD.y*sin(vQ.y/(r*1.9)+vD.x*40.);
  vec2 e=vec2(vQ.x,vQ.y-a1)/(r*WIDE);float x=dot(e,e);if(x>=1.)discard;float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float s=clamp((sz-vZ)/(r*1.2)+.7,0.,1.);if(s<=0.)discard;
- float f=(1.-x)*(1.-x)*vG.w*s;o0=vec4(f,r*100.*f,vZ*f,vC.z*f);o1=vec4(vC.x*f,vC.y*f,0.,0.);}`;
+ float f=(1.-x)*(1.-x)*vG.w*s;o0=vec4(f,r*100.*f,vZ*f,vC.z*f);float mx=vC.x*smoothstep(1.,.35,abs(vQ.x/r-(mix(vE.y,vE.x,t)*1.5-.75))/(.22+.55*vC.x));o1=vec4(mx*f,vC.y*f,0.,0.);}`;
 // cells that fit together, for the way a film goes to pieces: how far to the edge between two of them, how far to the middle of this one, a number for the
 // cell, and soft noise. Some cells are missing, so there are large ones among the small
 const FS_CELLS = `in vec2 uv;out vec4 o;
@@ -110,12 +114,12 @@ const VS_FILM = `layout(location=0) in vec4 f_a;layout(location=1) in vec4 f_b;l
 void main(){vW=f_a.xyz;vF=f_d.w;vA=f_b;vB=vec4(f_d.xyz,f_c.w);vN=f_c.xyz;vH=f_a.w;vZ=dot(vW-uEye,uFw);gl_Position=uVP*vec4(vW,1.);}`;
 const FS_FILM =
   GLSL_POOL +
-  `in vec3 vW;in vec4 vA;in vec4 vB;in vec3 vN;in float vZ;in float vH;in float vF;uniform sampler2D uCell;uniform sampler2D uCau;uniform vec3 uR;uniform vec3 uU;uniform vec4 uWeb; // cells to a metre, share of the second colour, froth, thick
+  `in vec3 vW;in vec4 vA;in vec4 vB;in vec3 vN;in float vZ;in float vH;in float vF;uniform sampler2D uCell;uniform sampler2D uCau;uniform vec3 uR;uniform vec3 uU;uniform vec4 uWeb;uniform float uPull; // cells to a metre, share of the second colour, froth, thick
 void main(){float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz-vZ)*40.+.6,0.,1.);if(soft<=0.)discard;float sd=vB.w,op=vA.z;
- vec2 q=vA.xy*uWeb.x*.125+vec2(sd*7.3,sd*3.1);vec4 c=texture(uCell,q),c2=texture(uCell,q.yx*2.3+vec2(.31,sd));vec2 dx=dFdx(q),dy=dFdy(q);float px=max(length(dx),length(dy))*8.; // a pixel, in cells
+ vec2 q=vA.xy*vec2(1.+uPull*.5,1.-uPull*.78)*uWeb.x*.125+vec2(sd*7.3,sd*3.1);vec4 c=texture(uCell,q),c2=texture(uCell,q.yx*2.3+vec2(.31,sd));vec2 dx=dFdx(q),dy=dFdy(q);float px=max(length(dx),length(dy))*8.; // a pixel, in cells
  // a round hole opens in the middle of each cell, in its own time, until the holes meet: a net is left. Its threads part where they are thinnest, and what is
  // left at the corners is drops. Small holes come first where it is thin
- float at=.04+.44*c.z,wl=max(.085,px*.8)*(1.-smoothstep(.56,.80,op)),m=max(c.y/.6-1.02*smoothstep(at,at+.42,op),wl-c.x)+.10*(1.-step(at,op));
+ float at=.04+.44*c.z,wl=max(.085+uPull*.05,px*.8)*(1.-smoothstep(.56+uPull*.2,.80+uPull*.2,op)),m=max(c.y/.6-1.02*smoothstep(at,at+.42,op),wl-c.x)+.10*(1.-step(at,op));
  float a2=.10+.60*c2.z;m=min(m,(c2.y/.6-.62*smoothstep(a2,a2+.34,op)+.08*(1.-step(a2,op)))*.43);
  // it runs out in fingers at the front, is ragged at its ends, and tears off at the root
  vec2 g=vec2(vA.x*uWeb.x*.125,sd*5.7);float all=vB.x+vB.y+.001,n0=textureLod(uCell,g*1.6,2.).w,n2=textureLod(uCell,g*.9+vec2(.3,vA.y*1.2),2.).w,ff=(vB.x-all*(.02+.52*pow(1.-vF,1.4)+(n0-.5)*.22))*uWeb.x;
@@ -136,7 +140,7 @@ const FS_FLUID =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `in vec2 uv;out vec4 o;uniform sampler2D uF0;uniform sampler2D uF1;uniform sampler2D uSc;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;uniform vec3 uAb[2];uniform vec3 uNear[2];uniform vec3 uDeep[2];uniform vec4 uK;uniform vec4 uK2;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+  `in vec2 uv;out vec4 o;uniform sampler2D uF0;uniform sampler2D uF1;uniform sampler2D uSc;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;uniform vec3 uAb[2];uniform vec3 uNear[2];uniform vec3 uDeep[2];uniform vec4 uK;uniform vec4 uK2;uniform vec4 uK3;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 #define EDGE .2035
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 // half the thickness, from how much there is: a lone drop comes out as a true ball, two that touch as one with a waist
@@ -161,8 +165,10 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uF0,q,0);if(a.x<.02
  for(int i=0;i<2;i++){vec3 lv=uRimD[i],h2=normalize(lv+V);float n2=max(dot(N,lv),0.);sp+=uRimC[i]*n2*(.3+.7*sh)*min(dggx(max(dot(N,h2),0.),max(al2,.06))*vsm(nv,n2,al2),6.)*fsch(vec3(uK2.z),max(dot(V,h2),0.))*.7;thr+=nt(uRimC[i])*pow(clamp(dot(D,lv),0.,1.),2.)*.16*(.3+.7*sh);}
  vec3 col=mix(bg*tr+near*thr*exp(-ab*T*.35)*(1.-exp(-milk*T*.8))*thin,c*E,op);
  float F=uK2.z+(1.-uK2.z)*pow(1.-nv,5.);vec3 en=textureLod(uEnv,reflect(D,N),.6+al2*3.).rgb*(.25+.75*sh);col=mix(col,en,clamp(F*1.25,0.,1.))+sp;
- // what glows of itself: light, and metal that has not cooled
- float heat=a.w/a.x;if(uK2.y>.5){float k=clamp(heat,0.,1.);vec3 bb=vec3(1.,.36*k+.02,.10*k*k*k)*(6.5*k*k*k+.35*k);float cr=smoothstep(.30,.65,texture(uCau,sc*2.3+T*40.).b+k*.75-.35);col=mix(col*vec3(.35,.33,.33),bb,cr*smoothstep(.02,.25,k));}else col+=mix(near,deep,.25)*uK.w*(.30+.70*op)*(.45+.55*nv);
+ // what glows of itself: metal that has not cooled, brightest where it is thick, dark where a skin has formed on it. And light, which gathers at its rims and in its thick
+ // places, and is only a veil where it is thin
+ float full=smoothstep(EDGE,.95,a.x),heat=clamp(a.w/a.x,0.,1.);if(uK2.y>.5){float k=heat*(.45+.55*full)*(.80+.35*smoothstep(.0002,.0022,T)),cr=smoothstep(.36,.70,texture(uCau,sc*3.1+b.zw*.4).b*.7+texture(uCau,sc.yx*9.7).a*.3+k*.62-.30);vec3 bb=vec3(1.,.04+.40*k*k,.13*k*k*k*k)*(.10*k+3.4*k*k*k*k);col=mix(col*vec3(.30,.27,.26)+bb*.04,bb,cr);}
+ else if(uK.w>0.)col+=mix(near,vec3(1.),smoothstep(.0012,.007,T)*full*.55)*uK.w*mix(1.,uK3.x,mx)*(.025+.17*pow(1.-nv,2.)+.30*smoothstep(.0002,.0055,T))*full;
  float fg=exp(-pow(dist*uFogD*.45,1.2));al*=smoothstep(.14,.40,dist);o=vec4(col*al*fg,al*fg);}`;
 // ───── the ground remembers. One window of ground follows the hero; a mark is a small picture stamped into it. x,z wrap, so nothing is ever copied
 const STAIN_M = 24; // metres across
@@ -450,15 +456,19 @@ const Beads = {
   L: new Float32Array(BEADS), // how long that thread was when it was made
   f: new Uint8Array(BEADS), // 1 fine (vanishes instead of staining) 2 turns and rises 4 roe 8 held in place by something else 16 comes out of a film
   s: new Float32Array(BEADS), // seed
+  u: new Float32Array(BEADS), // how long ago it was torn loose
 };
+// seconds until a thread parts by itself: a thick one takes longer
+const threadLasts = (A, s, r) => A * (0.45 + 1.1 * s) * min(3, 0.12 + 2800 * r * Math.sqrt(r));
 // one step for all of them. Those that reached the floor are put in `hit`; returns how many
 const beadHit = new Int16Array(BEADS);
-function beadMove(B, n, dt, G, D, LI, H) {
+function beadMove(B, n, dt, G, D, LI, H, A) {
   let c = 0;
-  const { x, y, z, vx, vy, vz, r, t, a, k, l, L, f } = B;
+  const { x, y, z, vx, vy, vz, r, t, a, k, l, L, f, s, u } = B;
   for (let i = 0; i < n; i++) {
     if (t[i] <= 0) continue;
     a[i] += dt;
+    u[i] += dt;
     t[i] -= dt;
     if (t[i] <= 0) {
       t[i] = 0;
@@ -478,14 +488,18 @@ function beadMove(B, n, dt, G, D, LI, H) {
     if (j >= 0) {
       if (t[j] <= 0) l[i] = -1;
       else {
-        // surface tension: draws the pair together a little and evens out how fast they go; the thread parts when it is stretched too far
-        const dx = x[j] - x[i],
+        // surface tension: draws the pair together, evens out how fast they go, and thins the thread between them until it parts, each in its own time, or sooner
+        // when it is stretched too far. So a stream holds together near the wound and is lumps, then drops, further on
+        const old = a[i] / threadLasts(A[q], s[i], r[i]),
+          dx = x[j] - x[i],
           dy = y[j] - y[i],
           dz = z[j] - z[i],
           d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6;
-        if (d > H[q] + L[i]) l[i] = -1;
-        else {
-          const p = ((d - L[i]) / d) * 26 * dt,
+        if (d > H[q] + L[i] || old > 1) {
+          l[i] = -1;
+          u[i] = u[j] = 0;
+        } else {
+          const p = ((d - L[i] * (1 - 0.7 * old)) / d) * (26 + 190 * old * old) * dt,
             e = Math.min(1, 10 * dt);
           vx[i] += dx * p + (vx[j] - vx[i]) * e;
           vy[i] += dy * p + (vy[j] - vy[i]) * e;
@@ -650,7 +664,9 @@ const Spill = {
   D: new Float32Array(64),
   LI: new Float32Array(64),
   H: new Float32Array(64),
+  A: new Float32Array(64),
   pours: [],
+  taps: Array.from({ length: 16 }, () => ({ p: [0, 0, 0], was: [0, 0, 0], d: [0, 0, 0], go: [0, 0, 0], u: [0, 0, 0, 0], full: [1, 1, 1, 1], side: [0, 0, 0, 0], late: [0, 0, 0, 0], last: [-1, -1, -1, -1] })), // what a pour is kept in
   ties: [], // threads held at both ends
   solids: [],
   films: Array.from({ length: FILMS }, (_, i) => new Film(i)),
@@ -702,6 +718,7 @@ const Spill = {
     this.D[i] = k.dust ? 2.6 : k.cloud ? 2.4 : 0.35;
     this.LI[i] = k.lift === undefined ? 1e9 : k.lift;
     this.H[i] = k.hold;
+    this.A[i] = 0.02 + k.hold;
   },
   id(b) {
     const s = spillOf(b);
@@ -740,6 +757,7 @@ const Spill = {
     B.k[i] = k;
     B.l[i] = -1;
     B.f[i] = fl;
+    B.u[i] = 0;
     B.s[i] = random();
     if (i >= this.n) this.n = i + 1;
     return i;
@@ -986,8 +1004,8 @@ const Spill = {
   },
   // a rope of liquid: beads one after another, holding on. Call each frame with the last bead returned
   rope(prev, k, p, v, r, life = 2) {
-    const j = 0.09 * hypot(v[0], v[1], v[2]),
-      i = this.bead(k, p[0], p[1], p[2], v[0] + rnd(-j, j), v[1] + rnd(-j, j), v[2] + rnd(-j, j), r * rnd(0.6, 1.2), life, 0);
+    const j = 0.03 * hypot(v[0], v[1], v[2]),
+      i = this.bead(k, p[0], p[1], p[2], v[0] + rnd(-j, j), v[1] + rnd(-j, j), v[2] + rnd(-j, j), r * rnd(0.75, 1.15), life, 0);
     if (i >= 0 && prev >= 0 && Beads.t[prev] > 0) {
       Beads.l[i] = prev;
       const B = Beads;
@@ -995,12 +1013,101 @@ const Spill = {
     }
     return i;
   },
-  // let it run from a moving point for a while. follow(out) gives the point now
+  // let it run from a moving point for a while. follow(out, dir) gives the point now, and may turn the way it goes; false: it is over. pulse: driven by a heart
   pour(p, o = {}) {
-    if (Wounds.level === 'none' || this.pours.length > 15) return null;
-    const q = { p: p.slice(), k: this.id(o.blood), s: spillOf(o.blood), rate: (o.rate || 1) * (Wounds.level === 'less' ? 0.3 : 1), t: 0, time: o.time || 3, f: o.follow, d: o.dir || [0, 0, 0], sp: o.speed || 0.4, due: 0, last: -1, o };
-    this.pours.push(q);
+    const q = this.tap(o.blood, o.rate || 1, o.time || 3, o.speed || 0.4, !!o.pulse);
+    if (!q) return null;
+    q.f = o.follow || null;
+    vcopy(q.p, p);
+    vcopy(q.was, p);
+    if (o.dir) vcopy(q.d, o.dir);
     return q;
+  },
+  tap(blood, rate, time, speed, pulse) {
+    if (Wounds.level === 'none' || this.pours.length > 15) return null;
+    let q = null;
+    for (const x of this.taps) if (!this.pours.includes(x)) q = x;
+    if (!q) return null;
+    this.pours.push(q);
+    q.k = this.id(blood);
+    q.s = this.kinds[q.k];
+    q.rate = rate * (Wounds.level === 'less' ? 0.3 : 1);
+    q.time = time;
+    q.sp = speed;
+    q.pulse = pulse;
+    q.w = q.f = null;
+    q.t = q.due = q.turn = 0;
+    q.lanes = 1;
+    q.gush = 0;
+    q.ph = rnd(0.02, 0.12);
+    q.sd = random() * 60;
+    q.last.fill(-1);
+    q.u.fill(0);
+    q.full.fill(1);
+    q.side.fill(0);
+    q.late.fill(0);
+    q.d[0] = q.d[1] = q.d[2] = q.go[0] = q.go[1] = q.go[2] = 0;
+    return q;
+  },
+  // what follows when the edge has left, as much and for as long as what it opened. w.reach, if anybody has worked it out, says what that was: {artery, organ, bone…}
+  bleed(w, s, pw) {
+    const r = w.reach,
+      stab = w.kind === 'stab',
+      D = w.D,
+      run = s.run;
+    if (w.kind === 'crush' || !run) return;
+    const art = r ? r.artery : D > (stab ? 0.07 : 0.034) && w.seed > 0.62;
+    let q;
+    if (art) {
+      // a heart drives it: it leaps with every beat, further than the last one at first, then less and less
+      if ((q = this.tap(s, 1.15 * min(1.4, pw), 4.6 + 2 * w.seed, 2.7 + 0.5 * pw, true))) this.from(q, w, 1);
+    }
+    if (stab) {
+      // the blade was the stopper
+      if ((q = this.tap(s, 2.4 * run, 0.24 + D * 2.2, 1.5 + D * 9, false))) {
+        q.gush = 1;
+        this.from(q, w, R.q ? 2 : 1);
+      }
+      if ((q = this.tap(s, 0.5 * run, 1.6 + D * 10, 0.32, false))) this.from(q, w, 1);
+    } else if (D > 0.012) {
+      // all along the cut it wells over the lower lip
+      if ((q = this.tap(s, min(1.7, D * 42) * run, 0.22 + D * 7, 0.55 + D * 14, false))) {
+        q.gush = 1;
+        this.from(q, w, R.q ? min(4, 1 + round(w.L * 26)) : 2);
+      }
+      if (!art && (q = this.tap(s, min(0.55, D * 12) * run, 0.9 + D * 26, 0.16, false))) this.from(q, w, 2);
+    } else if ((q = this.tap(s, 0.10 * run, 1.5, 0.05, false))) this.from(q, w, 2); // a scratch: a bead or two gather, and fall
+  },
+  from(q, w, lanes) {
+    q.w = w;
+    q.lanes = lanes;
+    const most = (random() * lanes) | 0;
+    for (let i = 0; i < lanes; i++) {
+      q.u[i] = lanes === 1 ? rnd(-0.2, 0.2) : ((i + rnd(0.1, 0.9)) / lanes) * 1.7 - 0.85;
+      // one place gives the most of it, the others some, each its own way and in its own time
+      if (lanes > 1) {
+        q.full[i] = i === most ? 1 : rnd(0.12, 0.6);
+        q.side[i] = rnd(-0.55, 0.55) + q.u[i] * 0.3;
+        q.late[i] = i === most ? 0 : random() * 0.35 * q.time;
+      }
+    }
+    if (this.mouth(q, 0)) vcopy(q.was, q.p);
+  },
+  // where lane i of it comes out just now, and which way that place faces
+  mouth(q, i) {
+    const w = q.w,
+      h = w && w.h;
+    if (!w) return !q.f || q.f(q.p, q.d) !== false;
+    if (!w.on || !h || h.line < 0) return false;
+    const a = FILM_D,
+      l = w.L * q.u[i],
+      g = w.kind === 'stab' ? 0 : w.W * 0.7;
+    for (let c = 0; c < 3; c++) a[c] = w.c[c] + w.t[c] * l + w.g[c] * g;
+    h.toWorld(w.bone, a, q.p);
+    for (let c = 0; c < 3; c++) a[c] = w.nn[c] + w.t[c] * q.side[i];
+    h.turnWorld(w.bone, a, q.d);
+    q.d[1] += q.pulse ? 0.3 : 0.1;
+    return true;
   },
   // threads from a to b (functions that give the point now): they sag, thin and part when pulled too far
   tie(a, b, blood, r = 0.003, reach = 0.6) {
@@ -1040,7 +1147,7 @@ const Spill = {
     this.ties.length && this.stepTies(dt);
     this.pours.length && this.stepPours(dt);
     if (!this.n) return;
-    const c = beadMove(Beads, this.n, dt, this.G, this.D, this.LI, this.H);
+    const c = beadMove(Beads, this.n, dt, this.G, this.D, this.LI, this.H, this.A);
     for (let j = 0; j < c; j++) this.land(beadHit[j], dt);
     if (this.solids.length) this.sides();
     while (this.n > 0 && Beads.t[this.n - 1] <= 0) this.n--;
@@ -1106,28 +1213,50 @@ const Spill = {
     }
   },
   stepPours(dt) {
+    const v = FILM_V;
     for (let j = this.pours.length - 1; j >= 0; j--) {
-      const q = this.pours[j];
+      const q = this.pours[j],
+        th = q.s.thick || 1;
       q.t += dt;
-      if (q.t > q.time) {
+      if (q.t > q.time || !this.mouth(q, q.turn)) {
         this.pours.splice(j, 1);
         continue;
       }
-      if (q.f && q.f(q.p, q.d) === false) {
-        this.pours.splice(j, 1);
-        continue;
-      }
-      const u = 1 - q.t / q.time,
-        pulse = q.o.pulse ? 0.35 + 0.65 * pow(0.5 + 0.5 * sin(q.t * 8.5), 2) : 1;
-      q.due += dt * 34 * q.rate * u * this.q;
-      while (q.due > 1) {
+      // it goes along with the body it comes from
+      const jump = vdist(q.p, q.was),
+        f = q.lanes > 1 || jump > 0.4 ? 0 : 1 / max(dt, 1e-3),
+        left = 1 - q.t / q.time;
+      for (let c = 0; c < 3; c++) q.go[c] += (clamp((q.p[c] - q.was[c]) * f, -4, 4) - q.go[c]) * min(1, dt * 20);
+      // a heart: up at once, down slowly, and every beat a little later and weaker
+      q.ph += dt / (0.5 + 0.42 * (1 - left));
+      const x = q.ph - floor(q.ph),
+        P = q.pulse ? (0.1 + 0.9 * (x < 0.12 ? x / 0.12 : exp((0.12 - x) * 4.2))) * pow(left, 0.8) : q.gush ? left * left : 0.35 + 0.65 * left,
+        sp = q.sp * (q.pulse ? 0.25 + 0.75 * P : 0.35 + 0.65 * P);
+      // a bead for every so much of it that comes out, however fast it runs, so near the wound it is one stream
+      q.due = min(q.due + (dt * sp * q.lanes) / ((0.014 + 0.0035 * sp) * (R.q ? 1 : 1.7)), 18);
+      const n = floor(q.due),
+        r0 = (0.0034 + 0.0042 * sqrt(P)) * sqrt(q.rate) * th;
+      for (let i = 0; i < n; i++) {
         q.due -= 1;
-        const v = q.sp * pulse * (0.4 + 0.6 * u) * rnd(0.85, 1.15);
-        q.v = q.v || [0, 0, 0];
-        const w = q.t * 7 + q.k;
-        for (let c = 0; c < 3; c++) q.v[c] = q.d[c] * v + 0.05 * sin(w * (1 + c * 0.37)) + rnd(-0.012, 0.012);
-        q.last = this.rope(q.last, q.k, q.p, q.v, rnd(0.0048, 0.0085) * (0.5 + 0.6 * min(1, q.rate)) * (q.s.thick || 1) * (0.7 + 0.5 * pulse));
+        const e = (i + random()) / n,
+          u = q.full[q.turn],
+          w = q.t * 9 + q.sd + q.turn * 2.1,
+          k = sp * rnd(0.95, 1.05) * (0.45 + 0.55 * u) * (1 + 0.3 * n1(w * 1.9)); // it comes in surges, and wavers: no hose
+        for (let c = 0; c < 3; c++) v[c] = q.d[c] * k + q.go[c] * 0.8 + 0.09 * k * sin(w * (1 + c * 0.37)) + 0.16 * k * n1(w * 2.6 + c * 31) + 0.025 * sin(w * 2.7 + c * 2);
+        for (let c = 0; c < 3; c++) FILM_D[c] = lerp(q.was[c], q.p[c], q.lanes > 1 ? 1 : e) + v[c] * dt * (1 - e);
+        if (q.t >= q.late[q.turn]) q.last[q.turn] = this.rope(q.last[q.turn], q.k, FILM_D, v, r0 * sqrt(u) * rnd(0.7, 1.3) * (1 + 0.3 * sin(w * 2.3)), 2.6);
+        if (q.pulse && P > 0.3 && random() < 0.45) {
+          // it hisses round the edges
+          const j = 0.17 * k,
+            b = this.bead(q.k, q.p[0], q.p[1], q.p[2], v[0] * rnd(0.6, 1.1) + rnd(-j, j), v[1] * rnd(0.7, 1.15) + rnd(-j, j), v[2] * rnd(0.6, 1.1) + rnd(-j, j), dropSize(0.75 * th), rnd(0.8, 1.6), 0);
+          if (b < 0) break;
+        }
+        if (q.lanes > 1) {
+          q.turn = (q.turn + 1) % q.lanes;
+          if (!this.mouth(q, q.turn)) break;
+        }
       }
+      vcopy(q.was, q.p);
     }
   },
   stepTies(dt) {
@@ -1252,7 +1381,8 @@ const Spill = {
         sd = B.s[i],
         r = B.r[i] * min(1, B.t[i] * (B.f[i] & 2 ? 1.2 : 6)) * (B.f[i] & 16 ? min(1, 0.3 + a * 12) : 1);
       this.sees(B.x[i], B.y[i], B.z[i], 0.05 + r * 5);
-      D[o + 8] = roe ? 0 : sd < 0.5 * L.share ? 1 : 0;
+      D[o + 8] = roe ? 0 : L.share;
+      D[o + 14] = D[o + 15] = sd;
       D[o + 9] = fr;
       D[o + 10] = s.hot ? exp(-a * (0.35 + 0.0045 / r)) : 0;
       D[o + 12] = sd;
@@ -1260,7 +1390,7 @@ const Spill = {
       if (j < 0 || B.t[j] <= 0 || B.a[j] < 0) {
         // a drop by itself: drawn out along its way, long when it has just torn loose, then it pulls itself together, and quivers
         const v = hypot(B.vx[i], B.vy[i], B.vz[i]),
-          e = roe ? 0 : min(v * sh, 2.2 * r) + (B.f[i] & 1 ? 0 : r * (0.6 + 3.4 * ((sd * 7.7) % 1)) * exp(-a * 13)) + (r > 0.0035 ? r * 0.45 * sin(a * 36 + sd * 30) * exp(-a * 2.5) : 0),
+          e = roe ? 0 : min(v * sh, 2.2 * r) + (B.f[i] & 1 ? 0 : r * (0.6 + 3.4 * ((sd * 7.7) % 1)) * exp(-B.u[i] * 13)) + (r > 0.0035 ? r * 0.45 * sin(B.u[i] * 36 + sd * 30) * exp(-B.u[i] * 2.5) : 0),
           l = max(0, e),
           h = r * pow(1 + (0.75 * l) / r, -0.3333),
           q = v > 0.05 ? l / v : 0;
@@ -1281,7 +1411,8 @@ const Spill = {
         e = B.l[j],
         x3 = e >= 0 && B.t[e] > 0 ? e : j,
         d = hypot(B.x[i] - B.x[j], B.y[i] - B.y[j], B.z[i] - B.z[j]),
-        st = min(0.88, (1.05 * d) / (s.hold + 0.03)),
+        ag = a / threadLasts(this.A[k], sd, B.r[i]),
+        st = min(0.92, max((1.05 * d) / (s.hold + 0.03), 0.95 * ag * ag)),
         r1 = B.r[j];
       let q = o;
       D[o] = B.x[i];
@@ -1301,10 +1432,12 @@ const Spill = {
         D[q + 6] = B.z[x0] * w0 + B.z[i] * w1 + B.z[j] * w2 + B.z[x3] * w3;
         D[q + 7] = (r + (r1 - r) * u) * (h === bend ? 1 : 1 - st * 0.8);
         D[q + 11] = bend > 1 ? st * 0.35 : st;
+        D[q + 15] = lerp(sd, B.s[j], u);
         if (h === bend) break;
         const n = m++ * 16;
         D.copyWithin(n, q, q + 16);
         for (let c = 0; c < 4; c++) D[n + c] = D[q + 4 + c];
+        D[n + 14] = D[q + 15];
         q = n;
       }
     }
@@ -1422,7 +1555,8 @@ const Spill = {
       set(P.film)
         .set('uCell', this.cells)
         .set('uCau', TEX.cau)
-        .set('uWeb', 1 / (FILM_CELL * L.web), L.share, L.k2[0], s.thick || 1);
+        .set('uWeb', 1 / (FILM_CELL * L.web), L.share, L.k2[0], s.thick || 1)
+        .set('uPull', L.pull || 0);
       gl.bindVertexArray(this.fao);
       for (const f of this.sheets) if (f.k === k && f.n > 1) gl.drawElements(gl.TRIANGLES, (f.n - 1) * (FILM_C - 1) * 6, gl.UNSIGNED_SHORT, f.i * (FILM_R - 1) * (FILM_C - 1) * 12);
     }
@@ -1447,6 +1581,7 @@ const Spill = {
       .set('uDeep', L.deep)
       .set('uK', L.k)
       .set('uK2', L.k2)
+      .set('uK3', L.k3)
       .set('uRimD', R.rimD)
       .set('uRimC', R.rimC);
     fsTri();
@@ -1490,6 +1625,7 @@ const ROE_LOOK = {
   ab: new Float32Array([14, 90, 330, 14, 90, 330]),
   k: new Float32Array([70, 70, 0.12, 0.05]),
   k2: new Float32Array([0, 0, 0.04, 0.5]),
+  k3: new Float32Array([1, 0, 0, 0]),
   share: 0,
 };
 // ───── blood in the water: a few soft clouds that spread, thin and drift, laid just under the surface
