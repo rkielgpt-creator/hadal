@@ -65,6 +65,7 @@ M.sky_kelp = () => {
   const R = new Ring(), ground = shade([0.18, 0.17, 0.12], 2);
   const gap = a => { const u = ((a + 540) % 360) - 180; return smooth(28, 18, abs(u)); }; // where the view goes out to the lights
   R.land(0, 360, 96, 2, (a, v) => [lerp(206, 232, v), v === 0 ? -8 : lerp(0, (3 + 3 * noise(a * 0.06, 3, 1, 7) + 1.2 * noise(a * 0.3, 5, 2, 8)) * (1 - 0.8 * gap(a)), v)], ground);
+  R.mark = true;
   light(R, -13.4, 132, -3, [[0, 4.6], [3, 3.9], [12, 3.2], [23, 2.7], [26, 2.7]], 0.3, 1, false);
   light(R, 14, 142, -3, [[0, 6], [4, 5.2], [10, 4.5], [18, 3.9], [21, 3.8]], 0.4, 2, true);
   // their line, and what hangs on it: made round the middle, for the engine to move
@@ -78,6 +79,7 @@ M.sky_kelp = () => {
     P([[-1, 1.2], [1, 1.2], [0.5, 2.1], [-0.5, 2.1]], DARK, 0, -0.4), P([[-1, -1.5], [1, -1.5], [0.8, -2], [-0.8, -2]], DARK, 0, -0.4);
     for (const x of [-1.2, -0.05, 1.1]) P([[x * 0.8, -1.6], [x * 0.8 + 0.12, -1.6], [x + 0.12, -0.2], [x * 0.8 + 0.12, 1.3], [x * 0.8, 1.3], [x, -0.2]], DARK, 0, -0.4);
   }
+  R.mark = false;
   // the forest: thin where the lights are, and otherwise three rows deep
   let i = 0;
   for (const [n, D0, D1, w0, w1, k] of [[32, 126, 156, 1.9, 3.1, 7], [38, 164, 194, 1.7, 2.8, 5], [46, 198, 236, 1.5, 2.6, 2]]) for (let j = 0; j < n; j++) { i++; const a = ((j + 0.75 * hash(i, 1, 2)) / n) * 360; if (gap(a) > 0.05) continue; trunk(R, a, lerp(D0, D1, hash(i, 2, 2)), lerp(w0, w1, hash(i, 3, 2) ** 1.5), i, k, D0 < 190); }

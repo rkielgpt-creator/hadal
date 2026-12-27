@@ -25,6 +25,7 @@ skyline: { m: 'sky_kelp', veil: 0.42, haze: [0.1, 0.0024, 0.3, 0.12], lamp: [[30
 ```
 
 - `haze`: how much of it the water hides at the least, how fast that grows with every metre, how strong the light from above is on it, and how soon it rises out of the haze at its foot. It must not be darker against the water than what stands nearer, or near and far change places. Look at both together.
+- `end`: the room at the end of the road, if that is not the lair (`end: 'shoal.stair'`). The landmark stands for it, so it fades for whoever comes before the real one (`World.arrive`). What is made while `R.mark` is true is the landmark.
 - `lamp`: the two ends of a line that a lamp goes to and fro on, and how far the line hangs through. The model prints them when it is baked. `dark` puts the lamp out.
 
 ## Making one

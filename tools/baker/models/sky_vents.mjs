@@ -72,12 +72,15 @@ M.sky_vents = () => {
   R.land(0, 360, 120, 2, (a, v) => [lerp(214, 238, v), v === 0 ? -8 : lerp(1, 6 + ridge(a > 180 ? a - 360 : a, 9) * 1.15, v)], rock);
   R.land(-30, 34, 44, 2, (a, v) => [lerp(140, 166, v), v === 0 ? -7 : lerp(-2, 3.4 + 1.1 * noise(a * 0.3, 4, 1, 5), v)], rock);
   R.land(56, 300, 110, 2, (a, v) => [lerp(166, 190, v), v === 0 ? -8 : lerp(0, max(0.5, ridge(a) * smooth(54, 78, a) * smooth(304, 276, a)), v)], rock);
+  R.mark = true;
   great(R, 1, 176, 1);
+  R.mark = false;
   for (const [a, D, h, s] of [[-13.5, 168, 25, 3], [-19.5, 176, 21, 4], [14, 166, 22, 5], [20.5, 174, 27, 6], [27.5, 186, 20, 7]]) kiln(R, a, D, 1, h, s);
   for (const [a, D, h, s, smoke] of [[-9.4, 190, 41, 1, 1], [-16.6, 194, 46, 2, 1], [-23, 184, 33, 3, 1], [-27.5, 200, 47, 4, 0], [10.6, 192, 47, 5, 1], [17.5, 196, 38, 6, 0], [24.5, 200, 48, 7, 1], [32, 190, 35, 8, 1], [-34, 214, 40, 9, 1], [39, 212, 44, 10, 0]]) chimney(R, a, D, h, s, { smoke: !!smoke });
   // sheds with their lights on, and the launder that carries the metal between them
   let i = 0;
   for (let a = -32; a < 36; a += 2.3) { i++; if (abs(a - 1) < 7) continue; const h = 4 + 5 * hash(i, 1, 3), w = 3 + 2.4 * hash(i, 2, 3); R.at(a + hash(i, 3, 3), 158 + 14 * hash(i, 4, 3), 1.5); R.board([[-w, 0], [w, 0], [w, h], [-w * 0.1, h * 1.34], [-w * 0.1, h], [-w, h * 1.34]].map(([x, y]) => [x, y]), iron(i, SLAG), { d: 6 }); for (let k = 0; k < 4; k++) if (hash(i, k, 5) < 0.5) R.pane((k - 1.5) * w * 0.46, h * (k & 1 ? 0.2 : 0.55), 0.7, 1.1, hash(i, k, 6) < 0.6 ? FIRE : HOT, { glow: 0.9, code: 0.04 + 0.14 * hash(i, k, 7), tip: 0.1 }); }
+  R.mark = true;
   for (const s of [-1, 1]) {
     // it runs down on trestles from a kiln to the pit
     const P = [s * 40, 15, -6], Q = [s * 11.5, 5, -4];
@@ -87,6 +90,7 @@ M.sky_vents = () => {
     R.rope([Q[0], Q[1] + 0.8, Q[2] - 0.3], [Q[0] - s * 0.8, 1, Q[2] - 0.3], 0.3, () => ({ c: HOT, glow: 1, code: 0.06 }));
     for (let k = 0; k < 4; k++) { const u = (k + 0.4) / 4, x = lerp(P[0], Q[0], u), y = lerp(P[1], Q[1], u); for (const w of [-1.4, 1.4]) R.pole([x + w * (y / 9), -2, P[2]], [x, y, P[2]], 0.24, 0.22, iron(k)); }
   }
+  R.mark = false;
   crane(R, -6.2, 162, 27, 13, 2);
   crane(R, 8.8, 160, 22, -11, 5);
   crane(R, 35.5, 182, 25, 15, 8);
