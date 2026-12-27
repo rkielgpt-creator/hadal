@@ -11,6 +11,7 @@ export class Ring {
   constructor() {
     this.pts = [];
     this.tris = [];
+    this.mark = false; // true while the landmark is made: that fades for whoever stands before the real one
     this.at(0, 150);
   }
   // from here on everything is put round this place: a degrees round (to the right, as one sees it), D metres off, y up. x goes right, z away. turn, lean: how the shape stands there
@@ -35,7 +36,7 @@ export class Ring {
   // it is no loss in a mirror
   put(P, T, look, thin = 9) {
     const o = this.pts.length;
-    P.forEach(([p, n], i) => this.pts.push({ p: this.to(p), n: this.dir(n), l: look(p, n, i) }));
+    P.forEach(([p, n], i) => this.pts.push({ p: this.to(p), n: this.dir(n), l: look(p, n, i), mark: this.mark }));
     for (const [a, b, c] of T) {
       const A = this.pts[o + a], B = this.pts[o + b], C = this.pts[o + c], f = V.cross(V.sub(B.p, A.p), V.sub(C.p, A.p)), out = V.add(V.add(A.n, B.n), C.n), m = V.dot(f, out) < 0 ? -1 : 1, k = V.len(f);
       if (k < 1e-6 || (V.dot(f, A.p) * m) / k / V.len(A.p) > 0.3) continue; // it turns its back on the middle
@@ -97,7 +98,7 @@ export class Ring {
   // a flat piece of the lamp that the engine moves (0.5 is what says so): made round the middle, seen from -z
   fly(line, c, glow) {
     const T = ears(line), o = this.pts.length;
-    for (const p of line) this.pts.push({ p, n: [0, 0, -1], l: { c, glow, code: 0.5 } });
+    for (const p of line) this.pts.push({ p, n: [0, 0, -1], l: { c, glow, code: 0.5 }, mark: true });
     for (const [a, b, d] of T) { const t = T.turn > 0 ? [o + a, o + d, o + b] : [o + a, o + b, o + d]; t.thin = 9; this.tris.push(t); }
     return this;
   }
@@ -105,10 +106,10 @@ export class Ring {
     const used = new Map(), order = [...this.tris].sort((a, b) => this.far(b) - this.far(a)), of = t => Uint32Array.from(t.flatMap(t => [...t]).map(i => (used.has(i) || used.set(i, used.size), used.get(i)))), idx = of(order), n = used.size;
     const m = { pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), col: new Float32Array(n * 4), mat: new Float32Array(n * 4), lay: new Uint8Array(n), scl: new Float32Array(n).fill(4), idx, idx2: of(order.filter(t => t.thin > 0.75)) };
     for (const [i, k] of used) {
-      const { p, n: N, l } = this.pts[i];
+      const { p, n: N, l, mark } = this.pts[i];
       m.pos.set(p, k * 3);
       m.nrm.set(N, k * 3);
-      m.col.set([...l.c, 0.8], k * 4);
+      m.col.set([...l.c, mark ? 1 : 0.8], k * 4);
       m.mat.set([l.ao === undefined ? 1 : l.ao, l.code || 0, l.glow || 0, l.sway || 0], k * 4);
     }
     return m;

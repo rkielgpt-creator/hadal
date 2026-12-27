@@ -39,6 +39,7 @@ M.sky_shoal = () => {
   R.land(-36, 36, 50, 3, (a, v) => [lerp(106, 134, v), v === 0 ? -8 : lerp(-2, 5.4 * smooth(36, 16, abs(a)) + 1.2 * noise(a * 0.3, v * 3, 1, 5), v)], rock);
 
   // ── the Sounding Stair
+  R.mark = true;
   R.at(0, 142, 4);
   const top = 7;
   for (let i = 0; i < 9; i++) { const w = lerp(17, 8.4, i / 8), y = ((i + 1) * top) / 9; R.board([[-w, 0], [w, 0], [w, y], [-w, y]], (p, n, k) => ({ c: STONE.map(c => c * (0.55 + 0.45 * (p[1] / y) ** 2) * (0.9 + 0.2 * hash(i, 1, 2))), ao: 0.4 + 0.6 * (p[1] / top) }), { z: -26 + i * 2 }); }
@@ -56,6 +57,7 @@ M.sky_shoal = () => {
   // and the two who hold their lights out over the way to it
   for (const m of [-1, 1]) { R.at(m * 21.5, 130, 1, { turn: m * -10 }); R.box([0, -4, 1], [7.4, 6.4, 6.4], stone(11)); R.at(m * 21.5, 130, 3.2, { turn: m * -10 }); colossus(R, 34, STONE, TEAL, { s: 3 + m, arm: -m }); }
   for (const [a, D, h, s] of [[-9.5, 112, 7.5, 6], [9.8, 110, 7.5, 7], [-31, 124, 10, 8], [33, 128, 10, 9]]) { R.at(a, D, 1.5, { turn: a * -0.8 }); colossus(R, h, STONE, TEAL, { s }); }
+  R.mark = false;
 
   // ── sea stacks. Some go up through the sea
   for (const [a, D, h, w, s, t] of [[44, 170, 33, 15, 1, 0.34], [52.5, 214, 60, 30, 3, 0.62], [66, 190, 27, 13, 4, 0.36], [92, 198, 58, 26, 5, 0.6], [116, 190, 34, 15, 6, 0.38], [291, 176, 31, 14, 8, 0.36], [299, 200, 60, 27, 9, 0.62], [310, 186, 36, 16, 10, 0.34], [326, 206, 40, 17, 12, 0.36], [256, 204, 27, 15, 13, 0.42]]) stacks(R, a, D, h, w, s, t);

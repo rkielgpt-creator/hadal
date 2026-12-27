@@ -95,7 +95,9 @@ M.sky_parish = () => {
   for (const [D, n, A0, A1] of [[138, 13, -27, 33], [151, 16, -30, 36], [163, 17, -29, 34], [174, 15, -26, 31], [184, 10, -22, 27]])
     for (let k = 0; k < n; k++) { i++; const a = lerp(A0, A1, (k + 0.5 + 0.7 * (hash(i, 1, 51) - 0.5)) / n); if (D < 178 || abs(a - 2) > 9) house(R, a, D + 6 * (hash(i, 2, 51) - 0.5), i); }
   for (const [A0, A1, n] of [[-62, -34, 7], [44, 70, 7]]) for (let k = 0; k < n; k++) { i++; const a = lerp(A0, A1, (k + 0.5 + 0.6 * (hash(i, 1, 51) - 0.5)) / n); R.at(a, 226, 4 + 4 * hash(i, 2, 53)); boat(R, 11, 4.6, TARRED, { s: i }); if (hash(i, 5, 53) < 0.7) R.pane(0, 2.4, 0.9, 1.9, tone(i), { z: -0.9, glow: 0.9, code: 0.1 }); }
+  R.mark = true;
   cathedral(R, 2, 188, hill(2, 186) - 1);
+  R.mark = false;
   // the harbour wall: arches of stone, half of them down, a lamp on every pier that stands
   for (let k = 0; k < 11; k++) {
     const a = 72 + k * 6.2, D = 176 + 22 * sin(k * 0.45), h = 14.5 - 1.6 * hash(k, 1, 61), gone = [4, 7].includes(k);
