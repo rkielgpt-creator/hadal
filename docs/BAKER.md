@@ -22,6 +22,11 @@ KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
 - `mesh.mjs` turns a group into triangles, spends them where the surface bends, bakes occlusion, spreads the bone weights and builds the distant version. `sheet` makes thin surfaces such as cloth, fins and leaves.
 - `atlas.mjs` gives a mesh a picture of its surface. See below.
 - `parts.mjs` sculpts a large creature in parts, side by side, and makes only the changed ones again.
+- `matter.mjs` holds what things are made of: steel, brass, leather, mail, cloth, rope, kelp, coral, shells, wax, wood. Paints for engraving, rivets, stitches, salt lines, stains and growth go on top of those. Look here before writing a paint of your own.
+- `anatomy.mjs` lays hands, arms, legs, feet, torsos, necks and heads over any skeleton, with skin.
+- `drape.mjs` cuts, sews and hangs cloth: robes, skirts, capes, stoles, sleeves, veils and rope belts, as closed meshes with bones.
+- `armour.mjs` bends plates round a limb and adds straps, buckles and hinges. Its `forge` is a `make` that leaves out what nobody can see.
+- `strips.mjs` makes many thin things as one mesh: kelp, feathers, straps, fringes.
 - `old.mjs` lends pieces of the first creatures. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
 - `pack.mjs` writes the format that `src/core/gl.js` reads. Run `node tools/baker/test.mjs` after changing it. It re-encodes every shipped mesh and compares the bytes.
 
@@ -44,7 +49,7 @@ export default () => ({ eel, eelMap });
 
 - Paints then have two more functions, `fine` for relief too small for triangles and `look` for the last word on each point: worn edges, dirt in creases, stains. The top of `sdf.mjs` lists what they are told.
 - Pass `hue: 0` to `make`, so that it spends no triangles on borders between colours. Let `h` be about half the size of the smallest shape that matters.
-- Use 1024 for a creature and 2048 for the hero or a keeper. `wrap` prints how many millimetres a point of the picture covers. Below 3 is sharp from the play camera. The plain quality level halves the size.
+- Use 1024 for a creature and 2048 for the hero or a keeper. `wrap` prints how many millimetres a point of the picture covers. Below 3 is sharp from the play camera. Only the rich quality level keeps that size. The others halve it, so a phone holds 11 MB for the hero and 3 MB for a creature.
 - The far version, the shadow, the reflection and pieces cut off a body are drawn from the vertex colours. `wrap` sets those to the mean of the picture around them.
 - Nothing in the game changes for a mesh without a picture.
 
