@@ -191,6 +191,7 @@ const Debris = {
     const m = MATTER[matter] || MATTER.stone,
       c = col || m.c;
     n = Math.ceil(n * Spill.q);
+    Lying.near(p[0], p[2]);
     for (let i = 0; i < n; i++) {
       const s = rnd(1, 3.4),
         v = [dir[0] * s + rnd(-1.3, 1.3), dir[1] * s + rnd(0.2, 2.2), dir[2] * s + rnd(-1.3, 1.3)];
@@ -226,7 +227,7 @@ const Debris = {
       const a = i * 3,
         y = C.p[a + 1];
       if (y > 1.2) continue;
-      const g = World.height(C.p[a], C.p[a + 2]);
+      const g = Lying.at(C.p[a], C.p[a + 2]);
       if (y < 0 && g < 0 && !(C.f[i] & 2)) {
         C.f[i] |= 2;
         R.splash(C.p[a], C.p[a + 2], 0.07, -0.03);
@@ -598,7 +599,9 @@ class BodyPiece {
     this.t = 0;
     this.q = [0, 0, 0, 1];
     this.rest = 0;
+    this.lift = 0;
     this.sunk = false;
+    Lying.near(this.x[0], this.x[2]);
     const n = this.map.length;
     if (!this.cloud) this.cloud = { p: new Float32Array(this.pts), b: new Uint8Array(this.pts.length / 3) };
     this.big = 0;
@@ -898,7 +901,10 @@ class BodyPiece {
   // with a few corners chosen beforehand a limb lay a hand's breadth in the floor
   feel() {
     const X = this.x,
-      g = World.height(X[0], X[2]);
+      g0 = World.height(X[0], X[2]);
+    // the stones that are seen lie higher than the ground it is reckoned by. It is held up by as much as they do under its middle
+    if (this.rest < 0.3) this.lift += (Lying.at(X[0], X[2]) - g0 - this.lift) * (this.na ? 0.15 : 1);
+    const g = g0 + this.lift;
     this.na = 0;
     if (X[1] - g > this.big * 1.15 + 0.06) return;
     const T = this.turned(),
@@ -1004,7 +1010,7 @@ class BodyPiece {
     const o = this.open;
     if (!o || this.wetT <= 0 || this.sunk || !this.on_) return;
     const p = this.carry(o.k, o.p, SMEAR),
-      g = World.height(p[0], p[2]),
+      g = World.height(p[0], p[2]) + this.lift,
       l = this.sm || (this.sm = [p[0], p[2], 0]),
       dx = p[0] - l[0],
       dz = p[2] - l[1],
@@ -1063,7 +1069,7 @@ class BodyPiece {
         x = X[0] + p[0],
         y = X[1] + p[1],
         z = X[2] + p[2],
-        g = World.height(x, z);
+        g = World.height(x, z) + this.lift;
       if (y > g) continue;
       const e = 0.12;
       let nx = -(World.height(x + e, z) - World.height(x - e, z)) / (2 * e),
