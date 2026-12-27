@@ -378,7 +378,7 @@ class Abbess extends Foe {
     this.rowS = R.takeRow(); // and the ones that burst from the floor
     const J = assets.abbessBones;
     this.J = J;
-    this.rig = new Humanoid(J, { ground: () => 0, gripR: assets.abbessGrip, gripL: [2.09, 1.9, 0.06] });
+    this.rig = new Humanoid(J, { ground: () => 0, gripR: assets.abbessGrip, gripL: [2.09, 1.9, 0.06], held: true });
     this.act = { mesh: assets.abbess, skin: 1, row, em: 1.4, rim: 0.4, ds: 0.9 };
     this.staff = { mesh: assets.crozier, m: m4(), em: 5, rim: 0.3 };
     this.ten = { mesh: assets.tentacle, skin: 1, row: this.rowT, copies: 12, stride: 9, glow: 1.6, rim: 0.4, em: 1 };

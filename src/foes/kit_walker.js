@@ -297,13 +297,13 @@ function walkerClips(base, has = {}) {
 
 class Walker extends Creature {
   // o, besides what Creature takes: mesh, bones (names in the pack), stance (pose on guard), ease (pose at rest), moves (Clips),
-  // gait {stride, lift, width, toe, lurch}, gripR, gripL, life (how much it breathes and shifts, 1),
+  // gait {stride, lift, width, toe, lurch}, gripR, gripL, held (its weapon is not part of its hand), life (how much it breathes and shifts, 1),
   // shape: other proportions for the same mesh, {arm, leg, spine, neck, girth, thick, shoulder, head, hand, tool, foot}: multipliers
   constructor(assets, row, o) {
     super(assets, row, { topple: 88, ...o, moves: { ...walkerClips(o.stance), ...(o.moves || {}) } });
     this.gait = { stride: 1, lift: 1, width: 0.125, toe: 0, lurch: 0, sway: 0.3, ...(o.gait || {}) };
     this.life = o.life === undefined ? 1 : o.life;
-    this.rig = new Humanoid(assets[o.bones], { ground: (x, z) => World.height(x, z), gripR: o.gripR, gripL: o.gripL, slack: 0.24, shape: o.shape });
+    this.rig = new Humanoid(assets[o.bones], { ground: (x, z) => World.height(x, z), gripR: o.gripR, gripL: o.gripL, slack: 0.24, shape: o.shape, held: o.held });
     this.guard = o.stance;
     this.ease = o.ease || o.stance;
     this.mood = 0; // 0 at ease, 1 on guard
