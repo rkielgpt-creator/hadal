@@ -80,7 +80,8 @@ function migrate(id, seed, checkMesh) {
   return false;
 }
 
-const newRooms = ['shoal.sounding', 'shoal.scales', 'parish.tideclock', 'parish.customs', 'kelp.nursery', 'kelp.salt'];
+const newRooms = ['shoal.sounding', 'shoal.scales', 'parish.tideclock', 'parish.customs', 'kelp.nursery', 'kelp.salt',
+  'shoal.shell', 'shoal.orrery', 'shoal.bell', 'parish.organ', 'parish.yard', 'parish.font', 'kelp.bloom', 'kelp.loom', 'kelp.upstairs'];
 const visited = new Set();
 function walk(id, seed, sideFirst) {
   const M = new X.Realm(id, seed), used = new Set();

@@ -350,7 +350,7 @@ function* buildNode(realm, id) {
   out.terr = terr;
   out.inst = inst;
   out.flames = flames;
-  out.smoke = smoke;
+  if (smoke.length) out.smoke = smoke; // only where something burns, so that records of other places stay as they were
   out.solids = solids;
   out.posts = posts;
   out.grids = walkGrids(lat);

@@ -89,7 +89,7 @@ const ready = async want => {
   check(UI.el.dare.textContent.startsWith(Dare.defs[want].name), 'nothing said');
   return Dare.on.all.map(s => s.foe);
 };
-const kill = f => (f.hurt(1e6, 1, { p: f.core(), dir: [0, 0, 1], by: p }), check(f.dead, 'it lives'));
+const kill = f => (f.dormant && f.wake(), f.hurt(1e6, 1, { p: f.core(), dir: [0, 0, 1], by: p }), check(f.dead, 'it lives'));
 const hit = (heavy, move) => Bus.emit('hit', { foe: Dare.on && Dare.on.all[0].foe, heavy, move, dmg: 1 });
 const all = L => (L.forEach(kill), step(3));
 const outcome = [];
