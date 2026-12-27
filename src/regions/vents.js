@@ -1,4 +1,4 @@
-// ───────────────────────── the Foundry of Black Smokers: a bell works built among vents, under a copper sky ─────────────────────────
+// ───────────────────────── the Foundry of Black Smokers: a bell works built among vents, between a burning horizon and black water ─────────────────────────
 {
   const COAL = [2.6, 0.92, 0.2], // the light of a brazier, redder than a candle
     T = 4;
@@ -66,21 +66,22 @@
     far: { m: 'ven_far', s: 1.7, y: -2 },
     look: {
       L: [0.42, 0.72, -0.35],
-      LC: [4.4, 2.75, 1.6],
-      shaft: [1.2, 0.82, 0.5],
-      god: 1.25,
-      fogA: [0.0088, 0.0092, 0.0148],
-      fogB: [0.098, 0.046, 0.027],
+      LC: [2.2, 2.6, 3.2], // cold light from above, which gives the black rock its shape
+      shaft: [0.6, 0.8, 1.08],
+      god: 0.9,
+      fogA: [0.0034, 0.0054, 0.0125],
+      fogB: [0.019, 0.025, 0.044],
       fogD: 0.0175,
       mist: [0.36, 1.7, 0.4],
-      ambU: [0.135, 0.155, 0.2],
-      ambD: [0.19, 0.07, 0.03],
+      low: [0.42, 0.165, 0.038, 0.95], // and smoke on the ground, lit by a hundred vents out of sight: chimneys stand black against it
+      ambU: [0.08, 0.112, 0.17],
+      ambD: [0.3, 0.105, 0.03],
       ringC: [1, 0.52, 0.16],
       exp: 1.04,
       sat: 1.05,
       con: 0.6,
-      tintS: [-0.004, 0.001, 0.022],
-      tintH: [0.024, 0.006, -0.02],
+      tintS: [-0.004, 0.001, 0.018],
+      tintH: [0.02, 0.004, -0.014],
       silt: [0.052, 0.045, 0.045],
       dust: [0.4, 0.19, 0.08], // the silt is grey, and in this light a cloud of it looks blue
       bornC: [1, 0.25, 0.04], // new ground sets like a casting

@@ -15,6 +15,31 @@ Casks, pews, jars, candles, baskets, boats, crucibles and moulds can be broken w
 - **It lies there until he rests.** `n.flags` keeps that it is broken, and `Break.past` how it lies. That lasts as long as the game runs. After a reload its place is empty until the next rest.
 - **There is room for 600 parts at once.** When that runs out, the thing farthest away is cleared and laid down again as it was when he comes back.
 
+## Thrown
+
+A tap of the anchor breaks a thing. Pressed again and held while the anchor is on its way, the anchor bites it, and he hauls it in, swings it round and throws it, as he does with a light foe (`src/actors/flail.js`). `src/game/wares.js` is that: a `Ware` is a body of the wreck that looks like a foe to the chain, and to nobody else. A kind can be thrown if it has `haul`, with a few words for each of its things:
+
+| Word | |
+| --- | --- |
+| `m` | how heavy, where 1 is a grown man. Heavy things are slower to swing, and strike harder |
+| `tough` | how many bodies it goes through before it bursts. Being thrown at one counts for two |
+| `soaks` | what goes over whoever is near when it bursts: `oil`, `water`, `melt` or `coals` |
+| `r` | how far past its own size that reaches (1.15 m) |
+| `drips`, `embers` | what runs out of it while it goes round, and whether it trails sparks |
+| `fine`, `shards` | it is of clay and goes to splinters, and how many of them stay in whoever it bursts on |
+| `loose` | parts of that kind lie in it, and fly out singly |
+
+Give the kind `called` as well, the plain name that the notice on the screen uses.
+
+What comes of it when it bursts:
+
+- **`src/game/soak.js`**: oil stays on a body for up to 26 seconds, and any fire sets it alight: his raised lantern, his burning anchor, a candle, coals, burning ground, another who burns. Then it burns for three to eight seconds, loses 8.5 life in each, forgets him sooner or later, and runs for water or rolls on the ground. Keepers burn for less and keep their heads. Water washes oil off and puts out fires and lamps. How it looks is in `src/core/soak_glsl.js`.
+- **`src/game/stuck.js`**: a few of the pieces that broke off are cut down to slivers and stay in the body, each in a wound of its own. They ride on the bone they are in until a heavy strike shakes one out. They only go into what is soft (`MATTER[…].hard`).
+- **`src/game/cling.js`**: the crabs and eels of a basket take hold of whoever it bursts on, nip and bite, and let go after a few seconds. As long as that is new to it, the creature thinks of nothing else.
+- **Who sees it coming** may be gone before it is there, or take it on what it holds (`evade` and `wards` in [FOES.md](FOES.md)).
+
+`node tools/dry.mjs tests/wares.js --seed 112` throws every kind of thing at somebody, and checks what it does to them. A new kind needs a room in its `ROOMS` list too.
+
 ## A new kind
 
 1. Cut the finished prop into parts. `Cleaver` in `tools/baker/cleave.mjs` parts a mesh along torn faces, so its pieces look like the whole one until the first blow. `Wreck` in `models/_crack.mjs` gives each part a bone and finds out which of them touch.
@@ -34,4 +59,4 @@ What is alive in a thing (crabs, eels, herring) is a part with `in: 1` that othe
 
 ## What it costs
 
-A thing that nobody has struck costs nothing. A broken one is one draw. While its pieces fly, a cask takes about 0.2 ms of each picture on the machine this was written on, for three seconds. Pieces that lie still take none.
+A thing that nobody has struck costs nothing. A broken one is one draw. While its pieces fly, a cask takes about 0.2 ms of each picture on the machine this was written on, for three seconds. Pieces that lie still take none. A thing on the chain is one of those bodies and no draw of its own, and so are the slivers and the crabs. Oil, water and fire on a body are a few lines in the shader that draws wounds. A body nothing has been poured over never sees them.

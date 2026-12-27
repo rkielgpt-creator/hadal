@@ -100,6 +100,7 @@ class Hound extends Beast {
     this.restT = rnd(3, 9);
     this.held = 0;
     this.skipT = rnd(1, 3);
+    this.drips = false;
     this.snuff = 0;
     this.drawn = true;
     if (own(4) > 0.1 && !this.dormant) this.sleepNow();
@@ -144,10 +145,12 @@ class Hound extends Beast {
     if (this.off.on && this.off.long > 0.6) L.push([P[HND_B.poll], P[HND_B.head], 0.07, 'head']); // and the line between them is as much of it as the rest
     return L;
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.95, 1.05) };
-    if (what === 'attack') {
-      if (m.name === 'leap' || m.name === 'heave') Snd.play('houndWind', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.95, 1.05), ...o };
+    if (what === 'wind') Snd.play('houndWind', at);
+    else if (what === 'attack') {
+      if (m.name === 'leap') return; // that is one great bark (swing)
+      if (m.name === 'heave') Snd.play('houndWind', at);
       else if (m.name === 'howl') Snd.play('houndHowl', at);
       else if (m.name === 'pull' || m.name === 'haul') Snd.play('houndPull', at);
       else if (m.name !== 'back' && m.name !== 'skip') Snd.play('houndAtk', at);
@@ -160,10 +163,27 @@ class Hound extends Beast {
     Snd.play('houndStep', { p: f.p, v: (0.3 + 0.5 * k) * (i < 2 ? 1 : 0.75) });
   }
 
+  // something heavy is flying at it. It was thrown things all its life, and knows when to get out of the way
+  evade(side) {
+    if (random() > 0.5 + 0.5 * this.mind.te.cunning) return false;
+    this.perform('skip', { sure: true, wind: 1, rec: 1 });
+    this.hop = [side[0] * 9.5, side[2] * 9.5];
+    return true;
+  }
+  onSoak(what, k) {
+    if (what === 'water' && k > 0.25) this.drips = true;
+  }
+
   // ───── alone: it sleeps, sits and waits, or goes about with its nose on the floor, and now and then shakes the sea out of itself
   calm(dt) {
     const w = this.want;
     this.restT -= dt;
+    // whatever comes out of the sea shakes itself first
+    if (World.height(this.pos[0], this.pos[2]) < -0.06) this.drips = true;
+    else if (this.drips && this.rest !== 'sleep') {
+      this.drips = false;
+      this.shake();
+    }
     if (this.rest === 'sleep') {
       w.x = w.z = w.turn = 0;
       // it creaks as it breathes in, and sighs as it breathes out

@@ -27,18 +27,19 @@ export const cells = {
   kelp_bed: {
     bpm: 60, beats: 28, tail: 3.4, hall: 4, lufs: -33.8,
     parts: [
-      { on: 'bow', v: 0.5, a: 2.4, cut: 700, tilt: 1.5, pan: -0.2, notes: 'd2+a2:7 d2+a2:7 d2+bb2:7 c2+g2:7' },
-      { on: 'bow', v: 0.22, a: 3, cut: 1500, pan: 0.35, notes: 'f3+a3:7 e3+a3:7 eb3+g3:7 e3+g3:7' },
-      { on: 'sing', v: 0.1, pan: -0.4, from: 'mm', to: 'oo', send: 0.9, notes: '-:3 a3:4 -:3 a3:4 -:3 bb3:4 -:3 g3:4' },
-      { on: 'glass', v: 0.05, pan: 0.5, send: 0.9, notes: '-:5 a5:1 -:7 e5:1 -:4 bb5:1 -:6 g5:3' },
+      { on: 'bow', v: 0.24, a: 2.4, cut: 1100, tilt: 1.3, pan: -0.2, notes: 'd2+a2:7 d2+a2:7 d2+bb2:7 c2+g2:7' },
+      { on: 'bow', v: 0.27, a: 3, cut: 2400, pan: 0.35, notes: 'f3+a3:7 e3+a3:7 eb3+g3:7 e3+g3:7' },
+      { on: 'bow', v: 0.17, a: 3.4, cut: 2800, pan: -0.45, send: 0.9, notes: '-:2 d4+a4:5 -:2 e4+a4:5 -:2 eb4+bb4:5 -:2 e4+g4:5' },
+      { on: 'sing', v: 0.24, pan: -0.4, from: 'mm', to: 'oh', send: 0.9, notes: '-:3 a3:4 -:3 a3:4 -:3 bb3:4 -:3 g3:4' },
+      { on: 'glass', v: 0.06, pan: 0.5, send: 0.9, notes: '-:5 a5:1 -:7 e5:1 -:4 bb5:1 -:6 g5:3' },
     ],
   },
   kelp_lean: {
     bpm: 84, beats: 21, tail: 2.4, hall: 3, lufs: -26.3,
     parts: [
-      { on: 'bow', v: 0.4, a: 0.7, cut: 900, trem: 9, pan: -0.3, notes: 'd2+eb3:7 d2+d3:7 c2+eb3:7' },
-      { on: 'bow', v: 0.16, a: 1.2, cut: 2600, trem: 11, pan: 0.4, notes: '-:2 a4+bb4:5 -:2 a4+bb4:5 -:2 g4+ab4:5' },
-      { on: 'drum', v: 0.5, notes: 'd2:1 -:1 d2:1 -:4 d2:1 -:1 d2:1 -:4 d2:1 -:1 d2:1 -:1 d2:3' },
+      { on: 'bow', v: 0.28, a: 0.7, cut: 1900, trem: 9, pan: -0.3, notes: 'd2+eb3:7 d2+d3:7 c2+eb3:7' },
+      { on: 'bow', v: 0.2, a: 1.2, cut: 2800, trem: 11, pan: 0.4, notes: '-:2 a4+bb4:5 -:2 a4+bb4:5 -:2 g4+ab4:5' },
+      { on: 'drum', v: 0.36, notes: 'd2:1 -:1 d2:1 -:4 d2:1 -:1 d2:1 -:4 d2:1 -:1 d2:1 -:1 d2:3' },
     ],
   },
   kelp_say1: say(72, 21, [

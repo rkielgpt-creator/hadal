@@ -283,12 +283,10 @@ class Twolight extends Walker {
     if (W && u >= 1) return W.a ? vlerp(W.a, W.b, u - 1) : this.pos.slice();
     return this.held(u);
   }
-  // the breath first, and the cry when the blow comes out of it (blows)
-  voice(what, m) {
-    if (what !== 'attack') return what === 'hurt' && random() > 0.7 ? null : Snd.voice(this, what);
-    const heavy = /heavy|slam/.test(m.kind || '');
-    if (heavy) Snd.voice(this, 'wind');
-    this.cry = m.edge === false ? null : [m.hit[0][0] - 0.12, heavy ? 'heavy' : 'attack'];
+  // she does not cry out at every scratch, and what she does without an edge she does without a word
+  voice(what, m, o) {
+    if ((what === 'hurt' && random() > 0.7) || (what === 'attack' && m.edge === false)) return;
+    super.voice(what, m, o);
   }
   takeLamp() {
     this.watch = 0;
@@ -737,10 +735,6 @@ class Twolight extends Walker {
   blows(m) {
     const W = this.load,
       t = this.ct;
-    if (this.cry && t > this.cry[0]) {
-      Snd.voice(this, this.cry[1]);
-      this.cry = null;
-    }
     if (m.slam)
       this.at(m.slam, 'slam', () => {
         const p = W && W.a ? W.b : this.along(1.3),

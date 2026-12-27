@@ -2,7 +2,7 @@
 // Impact.land(p, m, o): something weighing m comes down at p. m: .3 a dropped helmet, 1 an armoured body, 3 the Hermit's leap, 10 a keeper.
 // From that one number follow the sound (dry or in water), the spray or dust, the ripple, the shake, the wind that bows flames and lifts the
 // hero's cape, and what the blow shakes loose from above. o: { r: radius of the thing, c: colour of its light, ring: strength, still: no wind,
-// snd: a sound of its own, laid over the common one }
+// snd: a sound of its own, laid over the common one, v: how loud }
 // Impact.hold(s): the breath before a great blow. Everything goes quiet for s seconds, or until the next land().
 const Impact = {
   gusts: [], // rings of pushed air: {x, z, r, k, sp, end}
@@ -21,7 +21,7 @@ const Impact = {
       d = min(pl ? dist2(p, pl.pos) : 99, cam ? dist2(p, cam.pos) : 99),
       near = 1 / (1 + pow(max(0, d - 2 * s) / (5 + 4 * s), 2)),
       q = [p[0], y + 0.02, p[2]];
-    this.sound(q, m, wet, o.snd);
+    this.sound(q, m, wet, o.snd, o.v);
     if (Snd.hush) Snd.hush(1, 0);
     if (wet) this.crown(q, r, s, o.c);
     else {
@@ -41,8 +41,8 @@ const Impact = {
     G.shake(min(1.3, 0.24 * s * s) * near);
     if (near > 0.3 && m > 1.5) Input.buzz(min(220, 30 * s * s));
   },
-  sound(p, m, wet, own) {
-    if (own) Snd.play(own, { p });
+  sound(p, m, wet, own, v) {
+    if (own) Snd.play(own, { p, v });
     const small = m < 1,
       n = m >= 6 ? 'landHuge' : m >= 2 ? 'landBig' : 'landBody';
     Snd.play(n, { p, v: small ? 0.35 + 0.65 * m : 1, r: rnd(0.95, 1.05) * (small ? 1.25 - 0.25 * m : 1) });

@@ -580,7 +580,8 @@ class Walker extends Creature {
       }
     if (F.touch > 4 && !this.landed0) {
       this.landed0 = 1;
-      Snd.play('fall', { p: this.pos, v: 0.7, r: rnd(0.9, 1.1) });
+      const own = this.kindName + 'Fall'; // or it falls as he does, in lead and leather
+      Snd.play(Snd.has(own) ? own : 'fall', { p: this.pos, v: 0.7, r: rnd(0.9, 1.1) });
       FX.splashOrDust(F.pt(3), 0.8);
     }
     F.wear();
@@ -733,11 +734,36 @@ class Walker extends Creature {
     P[G.lh.o + 1] += (0.2 + 0.1 * v[5] - under[0]) * k;
     P[G.lh.o + 2] -= (0.1 + dz * 0.12) * k;
   }
+  // on fire: the arms beat at it and at the air, the body twists away from it, and the head is thrown about
+  ablaze(P, k) {
+    const G = GROUPS,
+      t = this.sway.t + (this.seed || 0) * 7,
+      w = (f, a) => sin(t * f + a);
+    for (const [h, s, a] of [
+      ['rh', -1, 0],
+      ['lh', 1, 2.1],
+    ]) {
+      const o = G[h].o,
+        up = w(9.3 + 1.1 * s, a) + 0.5 * w(5.1, a * 2);
+      P[o] = lerp(P[o], s * (0.27 + 0.2 * w(7.9, a + 1)), k);
+      P[o + 1] = lerp(P[o + 1], 0.2 + 0.24 * up, k);
+      P[o + 2] = lerp(P[o + 2], 0.27 + 0.17 * w(8.7, a + 2.4), k);
+    }
+    P[G.sw.o] += 0.6 * w(6.1, 1) * k;
+    P[G.sw.o + 1] = lerp(P[G.sw.o + 1], 0.7 + 0.5 * w(7.3, 0.4), k);
+    P[G.ch.o] += (0.1 + 0.24 * w(5.7, 0.8)) * k;
+    P[G.ch.o + 1] += 0.42 * w(7.1, 0) * k;
+    P[G.ch.o + 2] += 0.22 * w(4.7, 1.9) * k;
+    P[G.hd.o] += (-0.3 + 0.32 * w(6.7, 2.2)) * k;
+    P[G.hd.o + 1] += 0.5 * w(5.9, 0.3) * k;
+    P[G.hd.o + 2] += 0.28 * w(8.1, 1.2) * k;
+    P[G.hip.o + 1] -= (0.04 + 0.03 * w(9.1, 0)) * k;
+  }
   // where it is looking, or null
   look() {
     const S = this.state,
       p = G.player;
-    if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down') return null;
+    if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down' || this.wild > 0.3) return null;
     if (this.up) return this.up;
     if (this.roused) return [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
     if (S === 'wary' && this.mind.at) return [this.mind.at[0], this.mind.at[1] + 1.4, this.mind.at[2]];
@@ -833,10 +859,12 @@ class Walker extends Creature {
   }
   // bones past the first twenty-two ride on their parents unless `extras` moves them
   rest22(P, dt) {
-    const g = this.rig;
+    // (each of these bones has a list of its own here, written anew in every frame instead of made anew: whoever keeps such a place takes a copy)
+    const g = this.rig,
+      own = this.own22 || (this.own22 = []);
     for (let i = 22; i < g.n; i++) {
       const p = g.b[i][3];
-      g.P[i] = g.attach(p, g.bind[i]);
+      g.P[i] = g.attachTo(own[i] || (own[i] = [0, 0, 0]), p, g.bind[i]);
       g.R[i] = g.R[p];
     }
     if (this.extras) this.extras(P, dt); // cloth, tails, jaws
@@ -866,7 +894,11 @@ class Walker extends Creature {
     vcopy(was, this.pos);
     this.mood = damp(this.mood, this.roused && !this.dead ? 1 : 0, 3.2, dt);
     this.weary = damp(this.weary, max(sat(1 - this.mind.breath / 45) * 0.8, sat(0.4 - this.hp / this.maxHp) * 1.6), 1.2, dt);
-    for (let i = 0; i < NCH; i++) B[i] = lerp(this.ease[i], this.guard[i], this.mood);
+    // (lerp, written out: in a function of this length it is not taken in, and every channel's three numbers and its answer went on the heap)
+    const ea = this.ease,
+      gd = this.guard,
+      md = this.mood;
+    for (let i = 0; i < NCH; i++) B[i] = ea[i] + (gd[i] - ea[i]) * md;
     if (this.standing) this.standing(B, dt); // a creature may change its standing pose from moment to moment
     this.carry(B, this.life, dt);
     const s = sin(this.yaw),
@@ -909,6 +941,9 @@ class Walker extends Creature {
       }
     }
     if (S === 'hit' && this.hitAt) this.recoil(P);
+    this.panic = max(0, (this.panic || 0) - dt);
+    this.wild = damp(this.wild || 0, this.panic > 0 && S === 'fight' && !m ? 1 : 0, 9, dt);
+    if (this.wild > 0.02) this.ablaze(P, this.wild);
     if (this.over) this.over(P, dt); // last word on the pose for the creature itself
     this.blend.apply(P, dt);
     // follow-through

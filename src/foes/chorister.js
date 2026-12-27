@@ -885,6 +885,7 @@ function drownedPush(p, n, m, C, nc) {
     }
   }
 }
+const CH_Q = [0, 0, 0, 1], CH_Q2 = [0, 0, 0, 1], CH_Z0 = [0, 0, 0]; // a turn or two on the way to one that is kept, and the way a strip starts out
 class DrownedCloth {
   // rig: the figure. strands: [{from: bone it hangs from, first: its first bone, out: which way it faces at rest}]
   constructor(rig, strands) {
@@ -914,7 +915,7 @@ class DrownedCloth {
       P = g.P;
     for (let i = 0; i < n; i++) {
       const s = st[i],
-        r = g.attach(s.from, g.bind[s.first]),
+        r = g.attachTo(CH_Z0, s.from, g.bind[s.first]),
         o = i * m * 3;
       if (this.fresh || abs(r[0] - p[o]) + abs(r[2] - p[o + 2]) > 2.5) {
         for (let k = 0; k < m; k++) {
@@ -970,10 +971,11 @@ class DrownedCloth {
     // every strip bone of every chorister comes through here: the direction and the carried axis live in two scratch lists, the sums are as they were
     const G_ = g.R,
       d = this.sd || (this.sd = [0, 0, 0]),
-      zs = this.sz || (this.sz = [0, 0, 0]);
+      zs = this.sz || (this.sz = [0, 0, 0]),
+      bq = this.bq || (this.bq = []);
     for (let i = 0; i < n; i++) {
       const s = st[i],
-        z0 = qrot(G_[s.from], s.out);
+        z0 = qrotTo(CH_Z0, G_[s.from], s.out);
       let z = z0;
       for (let k = 0; k < m; k++) {
         const o = (i * m + k) * 3,
@@ -991,7 +993,7 @@ class DrownedCloth {
           d[1] = 1;
           d[2] = 0;
         }
-        const r = qlookY(d, z),
+        const r = qlookYTo(CH_Q, d, z),
           x = r[0],
           y = r[1],
           zz = r[2],
@@ -999,8 +1001,14 @@ class DrownedCloth {
           tx = 2 * (y * 1 - zz * 0),
           ty = 2 * (zz * 0 - x * 1),
           tz = 2 * (x * 0 - y * 0);
-        g.P[s.first + k] = [p[o], p[o + 1], p[o + 2]];
-        g.R[s.first + k] = qmul(r, s.rest[k]);
+        // (a strip bone's place and turn each have a list of their own here, written anew in every frame instead of made anew)
+        const bp = bq[i * m + k] || (bq[i * m + k] = [[0, 0, 0], [0, 0, 0, 1]]),
+          at = bp[0];
+        at[0] = p[o];
+        at[1] = p[o + 1];
+        at[2] = p[o + 2];
+        g.P[s.first + k] = at;
+        g.R[s.first + k] = qmulTo(bp[1], r, s.rest[k]);
         zs[0] = z0[0] + (0 + w * tx + y * tz - zz * ty - z0[0]) * 0.7;
         zs[1] = z0[1] + (0 + w * ty + zz * tx - x * tz - z0[1]) * 0.7;
         zs[2] = z0[2] + (1 + w * tz + x * ty - y * tx - z0[2]) * 0.7;
@@ -1083,11 +1091,15 @@ class Chorister extends Walker {
     super.stand();
     if (this.cloth) this.cloth.fresh = true;
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: this.note * rnd(0.95, 1.06) };
-    if (what === 'attack') {
-      if (m.name === 'wail' || m.kind === 'heavy' || m.kind === 'slam') Snd.play('choirWind', at);
-      this.cry = m.hit[0][0] - 0.34;
+  voice(what, m, o) {
+    const at = { p: this.pos, r: this.note * rnd(0.95, 1.06), ...o };
+    if (what === 'wind' || (m && m.name === 'wail')) Snd.play('choirWind', at);
+    else if (what === 'attack') {
+      if (m.swing === false) {
+        if (Creature.heavy(m)) Snd.play('choirWind', at);
+        at.top = this.until(m.hit[0][0]);
+      }
+      if (!this.only || random() < 0.8) Snd.play(Creature.heavy(m) ? 'choristerHeavy' : 'choirAtk', at);
     } else if (what === 'notice') Snd.play('choirCut', { ...at, r: this.note });
     else if (what === 'hurt' && random() < 0.6) Snd.play('choirHurt', at);
     else if (what === 'open') Snd.play('choristerStagger', at);
@@ -1301,10 +1313,6 @@ class Chorister extends Walker {
     this.rig.dig = m && m.slam ? 0.09 : m && m.hit ? 0.04 : 0.015;
     if (this.state === 'notice') this.at(0.84, 'cry', () => Snd.play('choirCry', { p: this.pos, r: this.note }));
     if (this.state === 'attack' && m) {
-      if (this.cry !== null && this.ct > this.cry) {
-        this.cry = null;
-        if (!this.only || random() < 0.8) Snd.play('choirAtk', { p: this.pos, r: this.note * rnd(0.93, 1.08) });
-      }
       if (m.name === 'wail') {
         this.singing = this.ct < 1 ? smooth(0.2, 0.95, this.ct) * 0.5 : 1;
         if (this.ct > 1.06 && this.ct < 1.8) {
@@ -1373,13 +1381,15 @@ class Chorister extends Walker {
     } else this.singing = damp(this.singing, 0, 3, dt);
   }
   // ───── bones past the first twenty-two: the hands over its mouth, the bellows, the left hand's grip, the cloth
+  // (rest22 has just given each of these bones a list of its own: their places are written into those)
   extras(P, dt) {
     const g = this.rig,
       b = g.bind,
       G_ = GROUPS,
       F = this.face,
       open = clamp(P[G_.x1.o], -0.4, 1.2),
-      q5 = g.R[5];
+      q5 = g.R[5],
+      Q = this.xq || (this.xq = Array.from({ length: 17 }, () => [0, 0, 0, 1])); // and their turns have lists of their own here
     for (let i = 0; i < 8; i++) {
       const s = i < 4 ? 1 : -1,
         k = i % 4;
@@ -1387,19 +1397,19 @@ class Chorister extends Walker {
       const o = F.x[i],
         u = max(0, o),
         a = 22 + i * 2,
-        q1 = qmul(q5, qmul(qaxis(0, 0, 1, s * (1.5 - k) * 0.3 * u), qaxis(0, 1, 0, s * (1.25 * u + 0.25 * min(0, o)))));
-      g.P[a] = g.attach(5, b[a]);
+        q1 = qmulTo(Q[i * 2], q5, qmulTo(CH_Q, qaxisTo(CH_Q, 0, 0, 1, s * (1.5 - k) * 0.3 * u), qaxisTo(CH_Q2, 0, 1, 0, s * (1.25 * u + 0.25 * min(0, o)))));
+      g.attachTo(g.P[a], 5, b[a]);
       g.R[a] = q1;
-      g.P[a + 1] = g.attach(a, b[a + 1]);
-      g.R[a + 1] = qmul(q1, qaxis(0, 1, 0, s * (0.75 * u - 0.12 * (1 - u) * this.sway.b)));
+      g.attachTo(g.P[a + 1], a, b[a + 1]);
+      g.R[a + 1] = qmulTo(Q[i * 2 + 1], q1, qaxisTo(CH_Q, 0, 1, 0, s * (0.75 * u - 0.12 * (1 - u) * this.sway.b)));
     }
     F.step(dt);
-    g.P[38] = g.attach(3, b[38]);
+    g.attachTo(g.P[38], 3, b[38]);
     g.R[38] = g.R[3];
     const c = clamp(P[G_.x2.o], -0.8, 1.3) + 0.08 * this.sway.n(50, 0.7),
       A = this.curlAx;
-    g.P[59] = g.attach(9, b[59]);
-    g.R[59] = qmul(g.R[9], qaxis(A[0], A[1], A[2], c * 0.75));
+    g.attachTo(g.P[59], 9, b[59]);
+    g.R[59] = qmulTo(Q[16], g.R[9], qaxisTo(CH_Q, A[0], A[1], A[2], c * 0.75));
     this.cloth.step(dt, G.time, g.ground(this.pos[0], this.pos[2]), this.dead ? 0.6 : 1);
   }
   rest22(P, dt) {

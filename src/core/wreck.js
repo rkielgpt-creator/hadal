@@ -44,6 +44,8 @@ class Wreck {
     this.kg = new Float32Array(n);
     this.lot = new Int16Array(n).fill(-1); // the body it belongs to, -1 while it stands, -2 while it is inside
     this.turned = {}; // of what turns on another part: by how much, and what that comes to with all it hangs on
+    this.cut = {}; // of a part that has broken once more: how much of it is left, as a 3 × 3 in the frame it was modelled in (slim)
+    this.big = {}; // of a part that is larger than it was made: how many times (grow)
     this.foot = []; // where each part meets the ground it was put on
     this.worn = {}; // what has been done to a piece that stands by itself
     for (let i = 0; i < n; i++) {
@@ -195,7 +197,8 @@ class Wreck {
     if (!this.bones) return 0;
     if (!this.heap) this.dig();
     const was = this.lots.length,
-      at = this.B.map(b => (b.h > 0 && this.lot[b.a] > -2 ? (this.lot[b.a] < 0 ? b.p : this.whereabouts(b)) : null));
+      held = i => this.lot[i] >= 0 && this.lots[this.lot[i]].held,
+      at = this.B.map(b => (b.h > 0 && this.lot[b.a] > -2 && !held(b.a) ? (this.lot[b.a] < 0 ? b.p : this.whereabouts(b)) : null));
     if (!fall) {
       if (this.lot[struck] !== -1) struck = this.nearest(p, of);
       // where it falls there may be nothing left: then on the nearest that still holds
@@ -246,19 +249,24 @@ class Wreck {
     let best = -1,
       s = 0.3;
     for (let i = 0; i < this.n; i++) {
-      if (this.lot[i] !== -1 || (of >= 0 && this.is.of[i] !== of)) continue;
-      const c = this.X(i);
-      if (vdist(c, p) > 1.4 * this.s) continue;
-      for (const q of this.corners(i)) {
-        const e = vsub(q, c),
-          d = vdist(p, vmad(c, e, sat(vdot(vsub(p, c), e) / (vdot(e, e) || 1))));
-        if (d < s) {
-          s = d;
-          best = i;
-        }
+      if (this.lot[i] !== -1 || (of >= 0 && this.is.of[i] !== of) || vdist(this.X(i), p) > 1.4 * this.s) continue;
+      const d = this.gap(i, p);
+      if (d < s) {
+        s = d;
+        best = i;
       }
     }
     return best;
+  }
+  // how far p is from a part, seen as spokes from its middle to its corners
+  gap(i, p) {
+    const c = this.X(i);
+    let s = 1e9;
+    for (const q of this.corners(i)) {
+      const e = vsub(q, c);
+      s = min(s, vdist(p, vmad(c, e, sat(vdot(vsub(p, c), e) / (vdot(e, e) || 1)))));
+    }
+    return s;
   }
   // where a bond is once its parts have moved
   whereabouts(b) {
@@ -302,7 +310,7 @@ class Wreck {
     }
     for (const l of split) l.parts = []; // it lives on in its pieces
     // what lies near by is shaken
-    if (!by.fall) for (const l of this.lots) if (l.parts.length && l.t > 0.3 && vdist(l.x, by.p) < by.wide * 0.7 + l.r * 0.6) this.kick(l, vmul(by.d, 1.7 * by.hard), by.p);
+    if (!by.fall) for (const l of this.lots) if (l.parts.length && !l.held && l.t > 0.3 && vdist(l.x, by.p) < by.wide * 0.7 + l.r * 0.6) this.kick(l, vmul(by.d, 1.7 * by.hard), by.p);
   }
   // a piece or two left standing by themselves have nothing more to be parted from: they are knocked over, the heavy ones after a few blows
   topples(L, { struck, hard }) {
@@ -347,16 +355,8 @@ class Wreck {
     }
     for (let c = 0; c < 3; c++) X[c] /= m;
     for (const i of L) {
-      const C = this.corners(i).map(p => vsub(p, X)),
-        k = (0.8 * this.kg[i]) / C.length;
-      for (const [x, y, z] of C) {
-        I[0] += k * (y * y + z * z);
-        I[1] -= k * x * y;
-        I[2] -= k * x * z;
-        I[3] += k * (x * x + z * z);
-        I[4] -= k * y * z;
-        I[5] += k * (x * x + y * y);
-      }
+      const C = this.corners(i).map(p => vsub(p, X));
+      Wreck.heft(I, C, this.kg[i]);
       P.push(...C);
     }
     if (P.length > 14) P = Wreck.hull(P);
@@ -401,6 +401,124 @@ class Wreck {
     const turn = vcross(vsub(by.p, X), vmul(by.d, (3.2 * s) / max(0.12, r * r)));
     for (let c = 0; c < 3; c++) l.w[c] = clamp(l.w[c] + clamp(turn[c], -9, 9) + rnd(-1.8, 1.8) * s, -14, 14);
     return l;
+  }
+  // ───── one of its things is taken off its place whole, and goes where it is put until it is let go. What leaned on it falls. → its body, or null
+  lift(of) {
+    if (!this.bones) return null;
+    const seen = new Uint8Array(this.n),
+      kg = L => L.reduce((m, i) => m + this.kg[i], 0);
+    let all = 0,
+      best = null;
+    for (let i = 0; i < this.n; i++) {
+      if (this.is.of[i] !== of || this.lot[i] !== -1) continue;
+      all += this.kg[i];
+      if (seen[i]) continue;
+      const L = this.group(i, seen).filter(j => this.is.of[j] === of);
+      if (!best || kg(L) > kg(best)) best = L;
+    }
+    if (!best || kg(best) < all * 0.6) return null; // there is too little left of it that hangs together
+    const own = new Set(best);
+    for (const b of this.B) if (own.has(b.a) !== own.has(b.b)) b.h = 0;
+    const l = this.loosen(best, null, null);
+    l.held = true;
+    this.part({ p: l.x, d: [0, 1, 0], hard: 0.5, wide: 1, struck: -1, fall: true });
+    return l;
+  }
+  // a body that is held is here now, turned like this
+  put(l, x, q) {
+    vcopy(l.x, x);
+    l.q = q;
+    this.awake = true;
+    for (const a of l.at) this.carry(l, a);
+  }
+  // A body of a single part breaks once more, and only so much of it is left along u and along v (the ways it is long and wide, in its own frame): a sliver
+  slim(l, u, v, ku, kv) {
+    const [{ i, q }] = l.at,
+      a = qrot(qconj(q), u),
+      b = qrot(qconj(q), v);
+    this.cut[i] = [0, 1, 2].flatMap(j => [0, 1, 2].map(k => (j === k ? 1 : 0) + (ku - 1) * a[j] * a[k] + (kv - 1) * b[j] * b[k]));
+    l.P = l.P.map(p => vmad(vmad(p, u, (ku - 1) * vdot(p, u)), v, (kv - 1) * vdot(p, v)));
+    l.r = Math.max(...l.P.map(vlen));
+    l.m *= ku * kv;
+    l.im = 1 / l.m;
+    const I = [0, 0, 0, 0, 0, 0];
+    Wreck.heft(I, l.P, l.m);
+    for (const k of [0, 3, 5]) I[k] += l.m * 0.0004 + 1e-5;
+    l.I = Wreck.inv(I);
+    this.pose(i);
+  }
+  // a body becomes g times as large round its middle
+  grow(l, g) {
+    for (const a of l.at) {
+      a.d = vmul(a.d, g);
+      this.big[a.i] = (this.big[a.i] || 1) * g;
+    }
+    l.P = l.P.map(p => vmul(p, g));
+    l.r *= g;
+    l.m *= g * g * g;
+    l.im = 1 / l.m;
+    l.I = l.I.map(k => k / g ** 5);
+    for (const a of l.at) this.carry(l, a);
+  }
+  // a body that is held is struck at p: something comes off it, and the most of it stays where it is held. → that
+  crack(l, p, d, hard, wide) {
+    const n = this.lots.length,
+      far = l.parts.map(i => this.gap(i, p)),
+      i = l.parts[far.indexOf(min(...far))];
+    l.held = false;
+    for (let k = 0; k < 4 && l.parts.length > 1 && this.lots.length === n; k++) this.blow(p, d, hard * (1 + 0.7 * k), wide, true, this.is.of[i], i);
+    if (l.parts.length) {
+      l.held = true;
+      return l;
+    }
+    const best = this.lots.slice(n).reduce((a, b) => (b.m > a.m ? b : a));
+    best.held = true;
+    return best;
+  }
+  // it is let go, at v and w, and bursts at p: to splinters where it was struck, and into a few large pieces beyond that, which the ground breaks further.
+  // d: the way they fly, out: how fast, fine: how far from p it is splinters (of its size), loose: parts of that kind go singly wherever they were,
+  // alone: and so do so many of those nearest to p → the bodies it has become
+  burst(l, { p, d, v, w, out = 1, fine = 0.55, loose, alone = 0 }) {
+    const n = this.lots.length,
+      L = l.parts.slice(),
+      near = l.r * fine * rnd(0.85, 1.15),
+      seeds = Array.from({ length: clamp(round(L.length / 6), 3, 7) }, () => this.X(pick(L))),
+      far = L.map(i => [vdist(this.X(i), p), i]).sort((a, b) => a[0] - b[0]),
+      by = new Set(far.filter(([e], k) => e < near || k < alone).map(([, i]) => i)),
+      of = {};
+    for (const i of L) {
+      const x = this.X(i);
+      if (by.has(i) || (loose && this.is.kind[i] === loose)) {
+        of[i] = -1 - i; // by itself
+        continue;
+      }
+      let s = 1e9;
+      seeds.forEach((q, k) => {
+        const e = vdist(x, q);
+        if (e < s) {
+          s = e;
+          of[i] = k;
+        }
+      });
+    }
+    for (const b of this.B) if (of[b.a] !== undefined && b.h < WRECK.firm) b.h = of[b.a] === of[b.b] ? b.h * rnd(0.4, 1) : 0;
+    l.held = false;
+    l.t = 0.4;
+    l.v = v.slice();
+    l.w = w.slice();
+    this.moved = true;
+    this.part({ p, d, hard: 1, wide: 0.6, struck: -1, fall: true });
+    const all = (l.parts.length ? [l] : []).concat(this.lots.slice(n));
+    // away from where it was struck, the small ones farthest
+    for (const o of all) {
+      const to = vsub(o.x, p),
+        k = out * clamp(1.6 / sqrt(0.3 + o.m), 0.25, 1.9) * rnd(0.5, 1.4),
+        u = vnorm([to[0] + rnd(-0.06, 0.06), to[1] + 0.05, to[2] + rnd(-0.06, 0.06)]);
+      o.v = [o.v[0] + u[0] * k + d[0] * k * 0.5, o.v[1] + abs(u[1]) * k * 0.8 + rnd(0.2, 0.9) * k, o.v[2] + u[2] * k + d[2] * k * 0.5];
+      for (let c = 0; c < 3; c++) o.w[c] = clamp(o.w[c] + rnd(-7, 7) * k, -14, 14);
+      o.t = o.rest = o.still = 0;
+    }
+    return all;
   }
   // what the test names (part → true) lets go of everything, and falls outward from p
   shatter(test, p, hard = 1) {
@@ -454,6 +572,7 @@ class Wreck {
       const l = this.lots[k];
       if (!l.parts.length || l.rest > 0.3) continue;
       up = true;
+      if (l.held) continue; // it goes where it is put
       l.t += dt;
       this.hard = null;
       for (let i = 0; i < n; i++) this.move(l, h);
@@ -524,7 +643,8 @@ class Wreck {
           sx = (this.floor(x + e, z) - this.floor(x - e, z)) / (2 * e),
           sz = (this.floor(x, z + e) - this.floor(x, z - e)) / (2 * e),
           s = hypot(sx, sz),
-          side = g - y > WRECK.edge && s > 0.8 && (s > 2.5 || g > World.height(x, z) + 0.03); // against the side of something, not on top of it. A bank is no side
+          G0 = World.height(x, z),
+          side = g - y > WRECK.edge && y > G0 && s > 0.8 && (s > 2.5 || g > G0 + 0.03); // against the side of something, not on top of it. A bank is no side, and what is in the ground goes up
         let nx = side ? -sx : clamp(-sx, -1, 1),
           ny = side ? 0 : 1,
           nz = side ? -sz : clamp(-sz, -1, 1);
@@ -670,15 +790,17 @@ class Wreck {
       q = this.Q(i),
       F = this.turned[i],
       [x, y, z, w] = F ? qmul(q, F.q) : q,
-      s = this.lot[i] === -2 ? 0 : this.s,
+      s = this.lot[i] === -2 ? 0 : this.s * (this.big[i] || 1),
       c = this.is.c[i],
       X = F ? vadd(this.X(i), qrot(q, vmul(F.t, s))) : this.X(i),
-      m = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
+      m = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+      S = this.cut[i];
     for (let k = 0; k < 3; k++) {
-      const e = o + k * 4,
-        a = m[k * 3] * s,
+      const e = o + k * 4;
+      let a = m[k * 3] * s,
         b = m[k * 3 + 1] * s,
         d = m[k * 3 + 2] * s;
+      if (S) [a, b, d] = [a * S[0] + b * S[3] + d * S[6], a * S[1] + b * S[4] + d * S[7], a * S[2] + b * S[5] + d * S[8]];
       B[e] = a;
       B[e + 1] = b;
       B[e + 2] = d;
@@ -752,7 +874,7 @@ class Wreck {
   swat(a, b, v) {
     let n = 0;
     for (const l of this.lots) {
-      if (!l.parts.length || l.t < 0.35 || this.t - (l.hit || -9) < 0.4) continue;
+      if (!l.parts.length || l.held || l.t < 0.35 || this.t - (l.hit || -9) < 0.4) continue;
       const u = sat(vdot(vsub(l.x, a), vsub(b, a)) / (vdot(vsub(b, a), vsub(b, a)) || 1)),
         p = vlerp(a, b, u);
       if (vdist(p, l.x) > 0.1 + min(0.3, l.r) * 0.6) continue;
@@ -805,6 +927,18 @@ class Wreck {
       Y = [m[1] / s, m[5] / s, m[9] / s],
       Z = [m[2] / s, m[6] / s, m[10] / s];
     return qnorm(qbasis(X, Y, Z));
+  }
+  // how hard it is to turn: kg at the corners C, a little less than if it were all out there, added to I as [xx, xy, xz, yy, yz, zz]
+  static heft(I, C, kg) {
+    const k = (0.8 * kg) / C.length;
+    for (const [x, y, z] of C) {
+      I[0] += k * (y * y + z * z);
+      I[1] -= k * x * y;
+      I[2] -= k * x * z;
+      I[3] += k * (x * x + z * z);
+      I[4] -= k * y * z;
+      I[5] += k * (x * x + y * y);
+    }
   }
   // a symmetric 3 × 3 as [xx, xy, xz, yy, yz, zz], turned inside out
   static inv([a, b, c, d, e, f]) {

@@ -644,7 +644,7 @@ class Hollow extends Walker {
     return hypot(cx - x, cz - z) < 0.2 && abs(World.height(x, z) - this.pos[1]) < 0.7;
   }
   canCatch() {
-    return !!this.lamp && !this.broken && this.lit < 0.3;
+    return !!this.lamp && !this.broken && this.lit < 0.3 && !(G.time < this.wetT);
   }
   canParry() {
     return !!this.lamp && !this.broken;
@@ -812,6 +812,34 @@ class Hollow extends Walker {
     G.slowmo(0.4, 0.4);
     this.breakOpen(3.4);
   }
+  // something heavy flies at him: he throws himself aside, or puts the lantern in its way, each after his own habit
+  evade(side) {
+    const S = this.mind.S,
+      r = random() * 1.3;
+    if (this.mind.breath < 20) return false;
+    if (r < S.dodge) this.tumble(atan2(side[0], side[2]));
+    else if (r < S.dodge + S.parry && this.canParry()) this.gesture('parry');
+    else if (r < S.dodge + S.parry + S.hop * 0.6) this.slip(side);
+    else return false;
+    return true;
+  }
+  // the lantern is up, and what is thrown at him that way breaks on it
+  wards(dir) {
+    const win = this.clip && this.clip.win;
+    return this.state === 'act' && this.doing === 'parry' && !!win && this.ct > win[0] - 0.05 && this.ct < win[1] + 0.2 && dir[0] * sin(this.yaw) + dir[2] * cos(this.yaw) < -0.3;
+  }
+  // Water over him puts the lantern out. What he had in it is gone, and until it has dried he cannot take any
+  onSoak(what, k) {
+    if (what !== 'water' || k < 0.35 || !this.lamp || this.broken || this.dead) return;
+    this.wetT = G.time + 16;
+    const had = this.lit > 0.05 || this.swallow;
+    this.lit = this.swallow = 0;
+    if (!had) return;
+    const p = this.flame || this.core();
+    Snd.play('sizzle', { p, v: 0.9, r: 1.1 });
+    for (let i = 0; i < 6 * FX.q; i++) Soak.steam(vadd(p, [fxr(-0.08, 0.08), fxr(0, 0.12), fxr(-0.08, 0.08)]), 0.7);
+    Bus.emit('hollow', { who: this.K.key, phase: 'out', foe: this });
+  }
   // your blade on his lantern
   turned(h) {
     const p = G.player,
@@ -893,10 +921,12 @@ class Hollow extends Walker {
     this.dropAnchor();
     super.onRiposte(p);
   }
-  voice(what, m) {
-    const p = { p: this.pos, r: (1.06 - (this.k - 1) * 2.2) * rnd(0.96, 1.04) };
-    if (what === 'attack') {
-      if (m && m.heavy) Snd.play('hollowWind', p);
+  voice(what, m, o) {
+    const p = { p: this.pos, r: (1.06 - (this.k - 1) * 2.2) * rnd(0.96, 1.04), ...o };
+    if (what === 'wind') Snd.play('hollowWind', p);
+    else if (what === 'attack') {
+      if (m.swing === false) p.top = max(0, this.until(m.hit[0][0]) - 0.05); // no blade in it that would be told by itself
+      if (Creature.heavy(m)) Snd.play('hollowHeavy', { ...p, v: 0.85 });
       else if (random() < 0.6) Snd.play('hollowAtk', { ...p, v: 0.7 });
     } else {
       const s = { notice: 'hollowNotice', hurt: 'hollowHurt', open: 'hollowStagger', stab: 'hollowHurt', die: 'hollowDie' }[what];

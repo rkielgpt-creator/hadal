@@ -14,15 +14,17 @@ Object.assign(G, {
     const p = this.player,
       b = p.body,
       L = [];
-    const fl = b.lampOn * b.flick,
-      k = 1 + (p.flareK || 0) * 0.9;
+    // the light that runs out over new ground leaves the lantern with a swell
+    const F = R.front, sent = F && F.gold && F.dir > 0 ? smooth(0, 0.15, F.age) * exp(-2.4 * F.age) : 0,
+      fl = b.lampOn * b.flick,
+      k = 1 + (p.flareK || 0) * 0.9 + sent * 1.6;
     L.push({
       p: vadd(b.flame, [0, 0.02, 0]),
       c: [3.0 * fl * k * 0.82, 1.42 * fl * k * 0.82, 0.48 * fl * k * 0.82],
       r: 8.5 + (p.flareK || 0) * 1.2,
       v: 1,
     });
-    FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5), c: vmul([0.62, 0.28, 0.08], fl) });
+    FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5 + sent * 1.2), c: vmul([0.62, 0.28, 0.08], fl) });
     const eye = b.rig.attach(5, [0, 1.75, 0.16]);
     if (p.lampK > 0.1) FX.glows.push({ p: eye, s: 0.09, c: vmul([0.5, 0.22, 0.05], p.lampK) });
     for (const f of this.fxl) {

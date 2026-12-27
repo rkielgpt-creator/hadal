@@ -911,7 +911,7 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
       [1.45, { hip: [0, -0.05, 0], rh: [-0.2, -0.02, 0.36], sw: [-20, -52], ch: [2, -14, 0], hipR: [2, -10, 0], hd: [-4, 14, 0] }],
       [2.1, all],
     ],
-    { lag: 0.5, cancel: 1.8, stay: 1, dig: 0.24, ev: [[0.45, p => Snd.play('armor', { p: p.pos })], [1.35, p => { Snd.play('draw', { p: p.pos }); FX.sparks(p.body.blade(1.28), 8, [0, 1, 0], [2, 1.2, 0.5], 3); }]] },
+    { lag: 0.5, cancel: 1.8, stay: 1, dig: 0.24, ev: [[0.45, p => Snd.play('armor', { p: p.pos })], [1.05, p => Snd.play('draw', { p: p.pos, top: 0.3 })], [1.35, p => { FX.sparks(p.body.blade(1.28), 8, [0, 1, 0], [2, 1.2, 0.5], 3); }]] },
   );
   K(
     'kindle',
@@ -1033,7 +1033,7 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
       [2.0, { rh: [-0.42, 0.12, 0.22], sw: [-130, 34], ch: [0, -14, 2], hipR: [1, -12, 1], hip: [0, -0.035, 0], hd: [2, 16, 0], lh: [0.31, -0.22, 0.25] }],
       [2.7, calm],
     ],
-    { lag: 0.6, ev: [[0.44, b => { const p = b.rig.pos; Snd.play('swing', { p, v: 0.55, r: 1.25 }); FX.sparks(b.blade(1.1), 5, vnorm(qrot(b.rig.R[0], [-1, -0.3, 0.2])), [0.5, 0.9, 0.9], 4); }]] },
+    { lag: 0.6, ev: [[0.24, b => Snd.play('swing', { p: b.rig.pos, v: 0.55, r: 1.25, top: 0.22 })], [0.44, b => { FX.sparks(b.blade(1.1), 5, vnorm(qrot(b.rig.R[0], [-1, -0.3, 0.2])), [0.5, 0.9, 0.9], 4); }]] },
   );
   // ───── on guard, with nobody striking yet: short, and never with his eyes off the foe
   const W = (n, d, k, o = {}) => (HC[n] = new Clip(n, d, P_READY, [[0, HGUARD], ...k, [d, HGUARD]], { lag: 0.6, ...o }));

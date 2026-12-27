@@ -12,11 +12,19 @@ For more, call `Snd.voice(this, 'idle')`, or `'step'`, `'swing'`, `'wind'`, `'at
 
 Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` if there is one. A move with a swing of its own names it, and a name that starts with the creature's kind is played as it is: `swing: 'tamsinFireSwing'`.
 
+**What each of them is for.** `Wind` is the breath, hum or creak with which it draws back: it comes at the start of a move, and is how the player hears one coming. `Atk` and `Heavy` go with the blow: they are ordered `lungs` seconds before it (0.6, more for a creature whose cries are slow to swell) and are at their loudest 0.05 s before it could land. The swing is loudest when the weapon is fastest, which the game measures while the move is played; `fast: 0.08` in the move says it instead, in seconds after the first of `hit`. With `swing: false` nothing of this happens: `voice('attack')` is asked for at once, and the creature's own `voice()` decides when. If you write one, pass on what comes in as `o`, or its cry loses its place: `Snd.play('eelAtk', { p: this.pos, ...o })`.
+
+**A blow that never comes** is not heard either. As soon as a foe's `state` changes, or it thinks better of a feint, everything of its that was still to be at its loudest stops. So nothing that must go on, such as a falling body, may be played with `top` at the creature's own `pos`: give it a copy of the place.
+
+**Cries hold only what comes out of a throat.** What strikes the ground is played when it strikes the ground. A clip says so: `lands: [[0.5, 1, 'eelFall', 0.8]]` is seconds into the clip, weight (`Impact.land`), a sound of its own and how loud that is. A walker that is thrown down, cut down or knocked over lands by itself and plays `eelFall` if there is one.
+
 **A blow** needs nothing. `src/audio/strikes.js` reads the wound and builds the sound from it: the surface that was struck (`MATTER`), what is inside (`INSIDE`), how squarely, how hard and how far along the blade, then how long and deep the cut was, whether it reached bone, and what runs out and lands on the floor. So say what a creature is made of with `Wounds.body` (docs/WOUNDS.md) and do not play `hitFlesh` yourself. A new surface gets a line in `MET`, a new fluid one in `FALLS`, a new inside a pack `in_NAME` with `inName` and `outName`, and `ARMED` says what a creature hits the hero with.
 
 **A thing that stands in rooms:** give its mesh a line in `src/gen/heard.js` and every room that has one can be heard: `HEARD` for what it does by itself, `BRUSHED` for what sounds when he walks through it. A room has at most four such voices, first those of things placed by hand. `node tools/dry.mjs tests/heard.js --seed 112` lists them and names the rooms that have none.
 
 **Anything else:** `Snd.play('name', { p: [x, y, z], v: 0.8, r: 1.1 })`. `v` is level, `r` is pitch, `reach` is how far it carries: the metres to half its strength. Leave `reach` out and the kind of sound decides (`CARRY` in `src/audio/score.js`): 4.5 for a step, 15 for a cry, 20 for a bell. At five times that it is silence. Leave `p` out for menus. A name with numbered takes (`hitFlesh1`, `hitFlesh2` …) is asked for without the number.
+
+**Something that has to be on time.** Hardly any sound is loudest where it begins. `top: 0.4` says that its loudest moment, not its beginning, is to come in 0.4 seconds of the game: `Snd` knows where that is in every take, waits or leaves out the beginning, picks a take that is short enough, and allows for a hit-stop or slow motion that is running and for how late the device is. Order it early enough: a swish needs about 0.2 s, a cry 0.3 to 0.6. `of: this.pos` names the one whose blow it is where that is not `p`. `from: 1.2` begins so many seconds into the take, and `on: thing` follows `thing.o`.
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
 
@@ -50,6 +58,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). Never fold a sound that warns of a blow.
 
+**What a phone's own speaker plays:** next to nothing below 400 Hz, so a slam made of lows is no louder there than a footstep. A name in `SMALL` (`score.js`) gets overtones of its lows when a phone unfolds it, once, and is one sound as before. `node tools/sound/small.mjs` lists what loses more than 9 dB on such a speaker and how strong the overtones should be; `node tools/sound/small.mjs eelSlam` says it of one. Look there after making anything deep. Music is not helped that way: give every piece a voice between 300 and 2000 Hz.
+
 **What it costs a phone:** the echo most of all, then every filter, and a filter or a side (panner) that is being turned far more than one that stands still. So a phone mixes 32,000 times a second (in Chromium), works the echo out for one ear and spreads it over both, and gives none to what is fainter than −40 or goes on and on. When you add to `src/audio/audio.js`: a filter for a whole group stands beside its way until it is wanted (`aside`, `pass`), and one that follows something gets `Snd.coarse(filter, side)`.
 
 A name that does not exist is silent for the player and a warning in the console of `dev.html`.
@@ -64,6 +74,10 @@ await E.go(30);                 // half a minute of the game, with its sound, in
 E.log.filter(r => r.name === 'stepStone' && r.far > 20)   // { n, name, t, end, lv, p, d, far, mode, music, drum }
 E.lost                          // names that were asked for and do not exist
 ```
+
+What it plays is empty, so the listener takes a swish to be loudest after a third of it, and everything else at its beginning. To see when something is really at its loudest, work that out from the takes and hand it over as `E.tops = { houndAtk1: 0.12, … }`; then it is heard at `r.t + (E.tops[r.n] - r.off) / r.rate`.
+
+`tests/timing.js` uses it: every creature performs every blow, and swing and cry have to be loudest when it lands; blows that are broken off, and feints, fall silent; bodies thud when they meet the floor. Run it after touching `kit_creature.js`, a creature's `voice()` or how something falls.
 
 `tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, what was cut off lies still, and one room answers at a time. Run it after touching the engine, a creature's `voice()`, or how things fall.
 

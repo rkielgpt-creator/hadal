@@ -68,8 +68,8 @@ const HND_MOVES = {};
     [0.56, { front: -0.085, z: 0.09, neck: [42, 13], head: [0, 8, 17], jaw: 3 }],
     [0.65, { z: 0.05, neck: [38, -11], head: [0, -7, -13], rf: [0, 0, 0.16], lf: [0, 0, 0.02] }],
     [0.94, all],
-  ], { paws: true, root: [[0, 0], [0.32, -0.12], [0.44, 0.75], [0.6, 0.62]], reach: 0.75, hit: [[0.37, 0.47]], dmg: 9, hold: 0.25,
-    use: { near: 0, far: 1.5, arc: 0.6, w: 1.1, cost: 12, cool: 2, tags: ['punish', 'answer'] }, next: { back: 0.8, snaptwo: 0.8, lash: 0.35 }, link: 0.62, cues: [{ at: 0.43, snd: 'houndSnap' }] });
+  ], { paws: true, root: [[0, 0], [0.32, -0.12], [0.44, 0.75], [0.6, 0.62]], swing: 'houndBite', fast: 0.08, reach: 0.75, hit: [[0.37, 0.47]], dmg: 9, hold: 0.25,
+    use: { near: 0, far: 1.5, arc: 0.6, w: 1.1, cost: 12, cool: 2, tags: ['punish', 'answer'] }, next: { back: 0.8, snaptwo: 0.8, lash: 0.35 }, link: 0.62, cues: [{ at: 0.44, snd: 'houndSnap', v: 0.7 }] });
   // and again, from the other side, before the first has been thought about
   K('snaptwo', 0.84, [
     [0, all],
@@ -78,7 +78,7 @@ const HND_MOVES = {};
     [0.32, { z: 0.14, neck: [48, 18], head: [2, 6, 20], jaw: 0, lf: [0.02, 0, 0.28] }],
     [0.46, { z: 0.08, neck: [38, 4], head: [0, 0, 6], side: 6, jaw: 4 }],
     [0.84, all],
-  ], { paws: true, root: [[0, 0], [0.18, -0.05], [0.32, 0.7], [0.5, 0.62]], reach: 0.75, hit: [[0.24, 0.35]], dmg: 9, next: { back: 1, skip: 0.4 }, link: 0.48, cues: [{ at: 0.3, snd: 'houndSnap', r: 1.08 }] });
+  ], { paws: true, root: [[0, 0], [0.18, -0.05], [0.32, 0.7], [0.5, 0.62]], swing: 'houndBite', fast: 0.08, reach: 0.75, hit: [[0.24, 0.35]], dmg: 9, next: { back: 1, skip: 0.4 }, link: 0.48, cues: [{ at: 0.31, snd: 'houndSnap', v: 0.7, r: 1.08 }] });
   // from a long way off, at the throat
   K('leap', 1.52, [
     [0, all],
@@ -101,8 +101,8 @@ const HND_MOVES = {};
     [0.6, { z: 0.16, neck: [58, 0], head: [6, 0, 34], jaw: 6, lf: [0.03, 0, 0.26], rf: [0.03, 0, 0.18] }],
     [0.8, { z: 0.08, neck: [50, -10], head: [2, -6, 10] }],
     [1.25, all],
-  ], { paws: true, root: [[0, 0], [0.4, -0.15], [0.6, 1.9], [0.75, 2.0]], reach: 0.6, least: 0.3, most: 1.4, stop: 0.05, hit: [[0.48, 0.66]], dmg: 5, parry: true,
-    use: { near: 0.4, far: 2.9, arc: 0.5, w: 1, cost: 22, cool: 9, tags: ['answer', 'patient', 'group'] }, link: 1, cues: [{ at: 0.58, snd: 'houndSnap', v: 0.8, r: 0.9 }] });
+  ], { paws: true, root: [[0, 0], [0.4, -0.15], [0.6, 1.9], [0.75, 2.0]], swing: 'houndBite', fast: 0.12, reach: 0.6, least: 0.3, most: 1.4, stop: 0.05, hit: [[0.48, 0.66]], dmg: 5, parry: true,
+    use: { near: 0.4, far: 2.9, arc: 0.5, w: 1, cost: 22, cool: 9, tags: ['answer', 'patient', 'group'] }, link: 1, cues: [{ at: 0.59, snd: 'houndSnap', v: 0.6, r: 0.9 }] });
   // braced on all four, backward, in jerks
   K('pull', 1.7, [
     [0, { front: -0.2, rear: -0.05, z: 0.1, neck: [54, 0], head: [4, 0, 28], jaw: 6, ears: [70, -12], lf: [0.05, 0, 0.2], rf: [0.05, 0, 0.16], lh: [0.04, 0, 0], rh: [0.04, 0, 0.02], aim: 0.7, bristle: 1 }],
@@ -153,7 +153,7 @@ const HND_MOVES = {};
     [0.72, { front: 0.03, rear: 0, side: -34, neck: [2, -36], head: [-8, 0, -20], tail: [36, -70], lf: [0.05, 0.1, 0.04], rf: [0.05, 0.05, 0.1], lh: [0.04, 0.03, 0.04], rh: [0.04, 0.05, 0], paw: [34, 20], air: 0.13 }],
     [0.9, { front: -0.12, rear: -0.12, arch: 14, side: 8, neck: [30, 12], head: [0, 0, 0], aim: 1, jaw: 14, tail: [-20, 30], lf: [0.05, 0, 0.04], rf: [0.05, 0, 0.08], lh: [0.04, 0, 0.02], rh: [0.04, 0, 0.05], paw: [0, 0], air: 0 }],
     [1.36, all],
-  ], { paws: true, spin: [[0, 0], [0.42, 38], [0.86, -330], [1.0, -360]], hit: [[0.5, 0.84]], dmg: 7, track: 0.5, peak: 0.42, release: 0.46, hold: 0.2, swing: false, kind: 'light', cues: [{ at: 0.43, snd: 'houndLash' }, { at: 0.88, snd: 'houndLand', v: 0.6 }],
+  ], { paws: true, spin: [[0, 0], [0.42, 38], [0.86, -330], [1.0, -360]], hit: [[0.5, 0.84]], dmg: 7, track: 0.5, peak: 0.42, release: 0.46, hold: 0.2, swing: 'houndLash', kind: 'light', cues: [{ at: 0.88, snd: 'houndLand', v: 0.6 }],
     use: { near: 0, far: 1.15, arc: 3.2, w: 0.7, cost: 18, cool: 8, tags: ['behind', 'answer'] }, next: { back: 0.6, leap: 0.4 }, link: 1.0 });
 
   // ───── its feet
@@ -196,7 +196,7 @@ const HND_MOVES = {};
     [2.3, { front: -0.31, rear: -0.17, arch: 12, side: -7, roll: 4, neck: [72, 6], head: [-20, 6, 10], slip: 0.22, jaw: 22, tail: [-58, 0], lf: [0.12, 0, 0.12], rf: [0.13, 0, 0.03], lh: [0.08, 0, -0.04], rh: [0.06, 0, 0.1] }],
     [2.56, { front: -0.14, rear: -0.1, arch: 14, side: 0, roll: 0, neck: [20, 0], head: [-6, 0, -20], slip: 0, jaw: 6, lf: [0.06, 0, 0.06], rf: [0.06, 0, 0.02] }],
     [3, all],
-  ], { paws: true, cues: [{ at: 0.06, snd: 'houndCoil', v: 0.9, r: 0.9 }] });
+  ], { paws: true, cues: [{ at: 0.06, snd: 'houndCoil', v: 0.9, r: 0.9 }], lands: [[0.4, 0.3, 'houndFall', 0.6]] });
   // run through from above, and lifted off its fore feet by it
   K('spit', 1.6, [
     [0, { front: -0.3, rear: -0.17, arch: 10, neck: [70, 0], slip: 0.2, jaw: 20, aim: 0, lf: [0.1, 0, 0.1], rf: [0.1, 0, 0.04], lh: [0.07, 0, -0.02], rh: [0.06, 0, 0.06], tail: [-50, 0] }],
@@ -216,7 +216,7 @@ const HND_MOVES = {};
     [1.6, { front: -0.54, rear: -0.54, roll: 48, arch: 98, side: 78, neck: [40, 80], head: [-10, 36, -24], ears: [40, -20] }],
     [2.0, { neck: [62, 88], head: [-14, 40, -26], jaw: 0 }],
     [2.6, { front: -0.545, rear: -0.545, x: -0.12, z: 0.1, roll: 48, arch: 100, side: 80, neck: [62, 88], head: [-14, 40, -26], tail: [-8, 205], ears: [36, -20], hang: [1, 1], paw: [70, 0], jaw: 0 }],
-  ], { dead: true, spin: [[0.12, 0], [1.05, 290]], cues: [{ at: 0.92, snd: 'houndCoil', r: 0.84 }] });
+  ], { dead: true, spin: [[0.12, 0], [1.05, 290]], cues: [{ at: 0.92, snd: 'houndCoil', r: 0.84 }], lands: [[1.24, 0.4, 'houndFall', 0.8]] });
   // or it is thrown on its side by what killed it, and comes undone where it lands
   K('fall', 2.4, [
     [0, all],
@@ -228,5 +228,5 @@ const HND_MOVES = {};
     [1.1, { roll: 87, arch: 14, lf: [0.03, 0.08, 0.26], lh: [0.03, 0.08, -0.14], paw: [16, 10], jaw: 12 }],
     [1.4, { arch: 20, neck: [30, -8], lf: [0.03, 0.22, 0.12], lh: [0.03, 0.18, 0.04], paw: [50, 26], tail: [-20, 20] }],
     [2.4, { front: -0.615, rear: -0.6, roll: 88, arch: 26, side: -4, neck: [36, -6], head: [10, 0, 0], slip: 0.1, jaw: 4, lf: [0.02, 0.26, 0.08], rf: [0, 0.2, 0.04], lh: [0.02, 0.24, 0.08], rh: [0, 0.18, 0.1], paw: [60, 34], hang: [1, 1], tail: [-14, 24], ears: [30, -20] }],
-  ], { dead: true, paws: true, cues: [{ at: 0.46, snd: 'houndDrop' }] });
+  ], { dead: true, paws: true, lands: [[0.5, 0.6, 'houndFall']] });
 }
