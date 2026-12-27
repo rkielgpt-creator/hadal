@@ -2777,6 +2777,26 @@ const BodyParts = {
     if (m.hard > 0.5) Debris.throwChips(p, vnorm(pc.v), pc.matter, 3, null, pc.v);
     else FX.dust(p, 3, 0.2);
   },
+  // It runs down the skin too, from every place of the rim that has skin below it. It finds its own way (Runs)
+  runs(h, S, s, k) {
+    const an = h.an,
+      g = h.gone,
+      L = [];
+    if (!an.wo || an.n > 60000) return;
+    for (let e = 0; e < S.ne; e++) {
+      const a = S.E.v[S.src[e] * 5];
+      let v = g[a] ? -1 : a;
+      for (let j = an.wo[a]; v < 0 && j < an.wo[a + 1]; j++) if (!g[an.wl[j]]) v = an.wl[j];
+      if (v < 0 || L.includes(v)) continue;
+      const w = runDown(h, v);
+      if (w >= 0 && !g[w]) L.push(v);
+    }
+    for (let i = 0; i < k && L.length; i++) {
+      const v = L.splice(floor(random() * L.length), 1)[0];
+      if (Runs.l.length > 39) Runs.l.shift();
+      Runs.l.push({ h, v, a: rnd(0.75, 1), go: rnd(-3, 0.5), sp: rnd(9, 26) * s.run, left: rnd(14, 46) * s.run, wide: rnd(0.35, 1), s });
+    }
+  },
   // What runs out, by what it is and by where the cut found it. A heart drives it out of the arteries in leaps, more weakly each time; water that was all the
   // body had in it falls out at once; metal creeps over the lowest place of the rim; dust pours. In the end all of it only drips from that lowest place
   bleed(f, h, o, pc, plan) {
@@ -2881,6 +2901,7 @@ const BodyParts = {
           0.75,
         );
       }
+    if (S && s.run > 0.5 && !s.hot && !s.dust) this.runs(h, S, s, o.whole ? 10 : 5);
     // the piece knows where it is open: it smears the floor with that end, and there its pool spreads
     pc.open = { k, p: mid, r: R_, out: n1_ };
     pc.wetT = s.dust ? 0 : clamp(R_ * 9, 0.3, 1.4) * (s.run < 0.8 ? 0.6 : 1);

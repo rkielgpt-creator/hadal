@@ -1252,7 +1252,7 @@ const Section = {
     if (!p || !p.u || !p.u.uSec) return;
     if (!m) return void p.set('uSec', this.none || R.noPic).set('uSw', 0, 0, 0, 0);
     const t = G.time - m.born;
-    p.set('uSec', m.t).set('uSw', 1, smooth(14, 80, t), m.hot * (0.42 + 0.58 * Math.exp(-max(0, t) / 26)), m.neu);
+    p.set('uSec', m.t).set('uSw', 0.25 + 0.8 * smooth(-0.3, 2.6, t), smooth(14, 80, t), m.hot * (0.42 + 0.58 * Math.exp(-max(0, t) / 26)), m.neu);
   },
   // ───── triangles
   // the colour, layer and so on of things that the wound shader works out for itself: what mirrors, shadows and plain programs see
@@ -1438,7 +1438,7 @@ const Section = {
       s = l.s,
       m = s.length,
       at = sg > 0 ? 1 : 3,
-      T = S.clad ? 0.0024 : clamp(min(S.T, (abs(l.area) / l.len) * 0.9), 0.0008, 0.006),
+      T = S.clad ? 0.002 : clamp(min(S.T, (abs(l.area) / l.len) * 0.9), 0.0008, 0.0045),
       hard = !S.fleshy && S.look !== 7,
       look = (MATTER[S.outer] || MATTER.skin).look / 16,
       f = S.o.seed * 60;
@@ -1461,12 +1461,12 @@ const Section = {
         y = X[a + e * 3 + 1],
         p0 = vmad(this.spot(S, i, e), n, -sg * dl[i * 2 + e]),
         q = [],
-        j = 0.5 + 0.5 * Math.sin(x * 120 + y * 90 + f) * Math.sin(y * 150 - x * 60 - f),
-        w1 = T * (0.65 + 0.6 * j),
+        j = sat(0.5 + 0.34 * Math.sin(x * 120 + y * 90 + f) * Math.sin(y * 150 - x * 60 - f) + 0.3 * Math.sin(x * 47 - y * 61 + f * 2) + 0.16 * Math.sin(x * 330 + y * 290 - f)),
+        w1 = T * (0.35 + 0.75 * j),
         low = hard ? 0 : 0.5 + (0.5 * (x * S.gv[0] + y * S.gv[1])) / Math.sqrt(max(S.big.area, 1e-5) / PI), // the wet gathers at the bottom of it
         // out over the skin, and up
-        g = [0, hard ? 0.0003 : 0.0003 + 0.0016 * j * j, -w1, -w1 - 0.0018],
-        z = [0, hard ? 0.0008 : 0.0006 + 0.0009 * j, 0.0002, -0.0030];
+        g = [0, hard ? 0.0003 : 0.0002 + 0.0017 * j * j, -w1, -w1 - 0.0018],
+        z = [0, hard ? 0.0008 : 0.0003 + 0.0012 * j, 0.0002, -0.0030];
       for (let r = 0; r < 4; r++) {
         const nr = r === 0 ? O : r === 1 ? vnorm(vadd(vmul(n, sg), vmul(O, 0.7))) : r === 2 ? vnorm(vadd(vmul(n, sg), vmul(O, -0.5))) : vnorm(vadd(vmul(n, sg * 0.5), vmul(O, -1)));
         const v = M.twin(v0, vadd(p0, vadd(vmul(O, g[r]), vmul(n, sg * z[r]))), nr);
