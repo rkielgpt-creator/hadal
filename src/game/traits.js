@@ -79,10 +79,13 @@ Traits.add('barnacled', {
     f.crust -= poise * (h && h.heavy ? 1.5 : 1);
     const p = (h && h.p) || f.core();
     Impact.chips(p, 0.3, 0.9);
-    if (f.crust > 0) return d * 0.4;
+    if (f.crust > 0) {
+      Snd.play('crustHit', { p });
+      return d * 0.4;
+    }
     FX.flash(p, 1.4, [0.9, 1, 0.8], 0.25, 0);
     Impact.chips(p, 0.5, 2.2);
-    Snd.play('floorCrack', { p: f.pos, v: 0.7, r: 1.3 });
+    Snd.play('crustCrack', { p });
     G.shake(0.2);
     return d;
   },
@@ -106,6 +109,7 @@ Traits.add('thirsting', {
     f.hp = min(f.maxHp, f.hp + f.maxHp * 0.18);
     G.player.st = max(-18, G.player.st - 25);
     FX.flash(f.core(), 1.2, [1.6, 0.3, 0.4], 0.35);
+    Snd.play('drinkBlow', { p: f.core() });
   },
 });
 Traits.add('lampdrunk', {
@@ -135,6 +139,7 @@ Traits.add('lampdrunk', {
         if (dist2(p.pos, at) < r + p.r && abs(p.pos[1] - at[1]) < 2) p.takeHit({ dmg: 20, kind: 'heavy', foe: null, parry: false, from: at });
       };
     FX.ring(at[0], at[2], 0.8);
+    Snd.play('lampFuse', { p: at });
     burn();
   },
 });

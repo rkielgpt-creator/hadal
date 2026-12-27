@@ -53,7 +53,7 @@ const Passing = {
           Debris.throwChips(p, d, 'shell', 5);
           FX.flash(p, 0.6 + 0.12 * i, [0.9, 1.5, 1.7], 0.22);
           G.light(p, [1.2, 2.4, 2.6], 6, 0.3);
-          Snd.play('crackShell', { p, v: 0.5 + 0.05 * i, r: 0.8 + 0.07 * i });
+          Snd.play('nacreCrack', { p, v: 0.55 + 0.06 * i, r: 0.88 + 0.045 * i });
         }),
       );
       this.at(f, 3.5, 'all', () => {
@@ -62,7 +62,7 @@ const Passing = {
         G.light(p, [3.4, 5.4, 5.6], 15, 0.9);
         for (let i = 0; i < 4; i++) Debris.throwChips(p, vnorm([rnd(-1, 1), 0.7, rnd(-1, 1)]), 'shell', 8);
         FX.embers(p, 46, 2.6, [1.5, 1.9, 1.7]);
-        Snd.play('crackGlass', { p, v: 1, r: 0.7 });
+        Snd.play('abbessBurst', { p, keep: true });
       });
     },
     // the bell gives before the arms do
@@ -72,11 +72,12 @@ const Passing = {
           const w = this.crack(f, 1, { kind: 'cut', matter: 'bronze', size: 1.6 + 0.7 * i }),
             p = w ? w.world([0, 0, 0]) : f.core();
           FX.sparks(p, 12 + 6 * i, [0, 0.4, 0], [3.2, 2, 0.8], 6);
-          Snd.play('gougeMetal', { p, v: 0.8, r: 0.7 - 0.08 * i });
+          Snd.play('bellCrack', { p, v: 0.8 + 0.1 * i, r: 1 - 0.06 * i });
         }),
       );
       this.at(f, 1.22, 'split', () => {
         const p = f.core();
+        Snd.play('bellPart', { p, keep: true });
         for (let i = 0; i < 3; i++) Debris.throwChips(p, vnorm([rnd(-1, 1), 0.8, rnd(-1, 1)]), 'bronze', 9);
         for (let i = 0; i < 3; i++) Spill.burst(this.place(f), [rnd(-0.5, 0.5), 0.8, rnd(-0.5, 0.5)], { blood: 'blood', amount: 1.2, speed: 2.6, wide: 0.8 });
       });
@@ -91,11 +92,14 @@ const Passing = {
           w.heat = 1;
           Fire.add(p, 0.2 + 0.05 * i, 3.2, 0, w, f);
           Debris.throwChips(p, [rnd(-0.5, 0.5), 0.7, rnd(-0.5, 0.5)], 'wood', 8);
-          Snd.play(i ? 'gashWood' : 'oilCatch', { p, v: 0.8, r: rnd(0.6, 0.8) });
+          Snd.play('keelBreak', { p, v: 0.75 + 0.06 * i, r: rnd(0.9, 1.06) });
         }),
       );
       for (const h of f.hides || []) if (h.on) h.ember = max(h.ember || 0, 0.9 * smooth(0.2, 1.6, t));
-      this.at(f, 0.9, 'burn', () => Wounds.burn(f, f.core(), 1.4, 1));
+      this.at(f, 0.9, 'burn', () => {
+        Wounds.burn(f, f.core(), 1.4, 1);
+        Snd.play('ebbBlaze', { p: f.core(), keep: true });
+      });
       this.at(f, 1.9, 'burn2', () => Wounds.burn(f, vadd(f.core(), [0, 0.8, 0]), 1.8, 1));
       if (random() < dt * 14 * FX.q) FX.embers(this.place(f), 3, 1.8);
       // he comes down on his face, and the fire goes up from under him
@@ -112,6 +116,7 @@ const Passing = {
       this.at(f, 0.02, 'last', () => {
         f.lastOne = !f.sister();
         f.lampAt = [f.pos[0], 0, f.pos[2]];
+        if (!f.lastOne) Snd.play('lampGiven', { p: f.core() });
       });
       if (!f.lastOne) {
         if (t < 1.5 && random() < dt * 30 * FX.q) FX.embers(f.core(), 2, 1.1, [0.6, 1.0, 1.5]);
@@ -128,7 +133,7 @@ const Passing = {
           p = [x, World.height(x, z) + 0.2, z];
         f.lampAt[1] = p[1];
         Debris.throwChips(p, [0, 0.9, 0], 'glass', 12);
-        Snd.play('crackGlass', { p, v: 0.9 });
+        Snd.play('lampBreaks', { p, keep: true });
         Stains.pool(x, z, 0.7, SPILLS.oil, 1);
         G.light(p, [3, 1.9, 0.6], 8, 0.5);
       });
