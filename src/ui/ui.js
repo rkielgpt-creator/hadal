@@ -346,6 +346,8 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   found(d) {
     const s = d && typeof Sinkers !== 'undefined' && Sinkers.defs[d.item];
     if (s && !Story.shop && !Story.busy) return this.note({ svg: relic(d.item), title: s.name, text: s.rule, secs: 7 });
+    if (d && d.item === 'lead.vents')
+      return this.note({ icon: 'sinker', title: 'The Foundry’s weight', text: 'The home bell doesn’t need it. The deeper road will.', secs: 7 });
     if (d && /^lead\./.test(d.item) && G.bothWeights())
       return this.note({ icon: 'sinker', title: 'Both weights collected', text: 'Ring the bell at the Stair’s right arch.', secs: 7 });
     const q = d && this.ITEM[String(d.item).split('.')[0]];

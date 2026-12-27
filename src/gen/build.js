@@ -220,6 +220,7 @@ function* buildNode(realm, id) {
   // stand everything on the land
   const groups = new Map(),
     flames = [],
+    smoke = [],
     solids = [],
     posts = [], // tall things, for the sea light
     foot = p => {
@@ -288,6 +289,7 @@ function* buildNode(realm, id) {
               col: e.col,
               still: e.still,
             });
+        if (e.smoke && !(p.flames === false)) for (const f of e.smoke) smoke.push({ p: rowsAt(d, o, f), s: f[3] * p.s });
       });
       const cc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
         role = g[0].role;
@@ -348,6 +350,7 @@ function* buildNode(realm, id) {
   out.terr = terr;
   out.inst = inst;
   out.flames = flames;
+  out.smoke = smoke;
   out.solids = solids;
   out.posts = posts;
   out.grids = walkGrids(lat);
