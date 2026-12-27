@@ -197,8 +197,8 @@ const Shoal = {
         this.stage = 0;
       },
     };
-    G.after(0.3, () => UI.say('The sea did not drain.', 2.4));
-    G.after(3.0, () => UI.say('It rose.', 2.2));
+    G.after(0.3, () => UI.say('One night the sea rose into the sky.', 2.5));
+    G.after(3.0, () => UI.say('It never came down.', 2.3));
     // Let the title settle before the first voice on the line.
     G.after(5.6, () => {
       const r = Regions.get('shoal');
@@ -406,7 +406,7 @@ const Shoal = {
     return !!World.realm && !!Rooms.defs['shoal.past'];
   },
   pointOut() {
-    UI.note({ title: 'Beyond the Jaw', text: 'Follow the lamps through the broken jaw at the far right of the arena.', secs: 9 });
+    UI.note({ title: 'Beyond the Jaw', text: 'A road leads on through the broken jawbone, on the far right. Follow the lamps.', secs: 9 });
   },
   onward() {
     G.cine = null;
@@ -436,7 +436,7 @@ const Shoal = {
       Snd.music('end');
     });
     G.after(6.6, () => {
-      UI.victory();
+      UI.victory('The Abbess sleeps');
       Snd.play('felled', { v: 1.2 });
     });
     G.after(12.5, () => (this.goesOn ? this.onward() : G.finish()));

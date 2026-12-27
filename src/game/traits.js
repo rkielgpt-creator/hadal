@@ -2,7 +2,7 @@
 // A few foes on decided ground, and more of them the longer the Toll rings, carry one trait. It shows as a light of its own colour, is named
 // the first time it is met, and has an answer. The seed of the spot decides, so whoever returns after a rest returns as he was.
 // Nothing here knows any creature: it works on what every Creature has (hurt, onLanded, speed, mind). `plain` in a Bestiary entry keeps it out.
-// Traits.add(id, { name, text, c: colour, w: weight, start(f), hurt(f, d, poise, h) → d, landed(f), died(f), frame(f, dt) })
+// Traits.add(id, { name, text, light: 'the colour, for the handbook', c: colour, w: weight, start(f), hurt(f, d, poise, h) → d, landed(f), died(f), frame(f, dt) })
 const Traits = Registry('trait');
 Object.assign(Traits, {
   RATE: 0.18, // of the foes on decided ground
@@ -71,6 +71,7 @@ Object.assign(Traits, {
 Traits.add('barnacled', {
   name: 'Barnacled',
   text: 'Its crust turns most of a blow. Heavy strikes crack it.',
+  light: 'Grey-green',
   c: [0.75, 0.85, 0.7],
   start(f) {
     f.crust = 75;
@@ -93,7 +94,8 @@ Traits.add('barnacled', {
 });
 Traits.add('riptide', {
   name: 'Riptide',
-  text: 'Quicker than the rest, and more easily broken.',
+  text: 'Faster than its kind, but it has less life.',
+  light: 'Blue',
   c: [0.35, 0.8, 1.5],
   start(f) {
     f.maxHp = f.hp = f.ghost = f.maxHp * 0.8;
@@ -104,6 +106,7 @@ Traits.add('riptide', {
 Traits.add('thirsting', {
   name: 'Thirsting',
   text: 'Each blow it lands heals it and takes your stamina. Do not let it touch you.',
+  light: 'Red',
   c: [1.5, 0.3, 0.4],
   landed(f) {
     if (f.dead) return;
@@ -115,7 +118,8 @@ Traits.add('thirsting', {
 });
 Traits.add('lampdrunk', {
   name: 'Lamp-drunk',
-  text: 'It bursts a moment after it falls. Stand clear, or let its friends stand near.',
+  text: 'It bursts a moment after it falls. Stand clear, or let it fall among its friends.',
+  light: 'Amber',
   c: [1.5, 0.75, 0.22],
   died(f) {
     const at = f.pos.slice(),
@@ -140,7 +144,7 @@ Traits.add('lampdrunk', {
         const p = G.player;
         if (dist2(p.pos, at) < r + p.r && abs(p.pos[1] - at[1]) < 2) p.takeHit({ dmg: 20, kind: 'heavy', foe: null, parry: false, from: at });
       };
-    FX.ring(at[0], at[2], 0.8);
+    FX.wave(at[0], at[2], 0.8, r, (1.85 * r) / fuse, 0.3); // it gets there as the burst does
     Snd.play('lampFuse', { p: at });
     burn();
   },
@@ -148,12 +152,14 @@ Traits.add('lampdrunk', {
 Traits.add('bellwether', {
   name: 'Bellwether',
   text: 'Those around it take less harm while it stands. Bring it down first.',
+  light: 'Violet',
   c: [0.8, 0.45, 1.5],
   w: 0.7,
 });
 Traits.add('pearlbearing', {
   name: 'Pearl-bearing',
-  text: 'It has swallowed a fortune, and grown hard to put down.',
+  text: 'It has swallowed a fortune. It has more life, and leaves far more nacre.',
+  light: 'Pale gold',
   c: [1.3, 1.15, 0.8],
   w: 0.6,
   pay: 3.5,

@@ -56,7 +56,7 @@ Object.assign(G, {
     });
     b.offer = this.offer({
       p: b.p,
-      text: () => (!b.on ? 'Kindle the beacon' : UI.beacon || this.weary() ? 'Rest in the light' : null),
+      text: () => (!b.on ? 'Light the beacon' : UI.beacon || this.weary() ? 'Rest at the beacon' : null),
       run: () => {
         this.kb = b;
         if (b.on) this.rest(b);
@@ -106,7 +106,7 @@ Object.assign(G, {
     FX.embers(c, 50, 3);
     Snd.play('kindle', { p: b.p });
     this.shake(0.25);
-    UI.banner('Beacon kindled', 2.6, 1);
+    UI.banner('Beacon lit', 2.6, 1);
     this.mend();
     this.did.kindle = 1;
     Bus.emit('kindle', { beacon: b });

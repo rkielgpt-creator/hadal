@@ -31,6 +31,28 @@ const bot = { I: { mag: 0, yaw: 0, run: false, heavyHeld: false, cx: 0, cy: 0, c
 Input.read = () => ({ ...bot.I });
 Input.take = () => [];
 const gauss = (m, s) => m + s * sqrt(-2 * log(1 - random())) * cos(TAU * random()), log = Math.log;
+// which way to walk to get to `to`: straight, or round what stands in the way, keeping to the side it went round last
+const path = { side: 1, till: 0 };
+const way = to => {
+  const a = yawOf(p.pos, to),
+    d = min(2.6, dist2(p.pos, to) - 0.8),
+    free = b => {
+      for (let s = 0.3; s < d; s += 0.3) {
+        const x = p.pos[0] + sin(b) * s, z = p.pos[2] + cos(b) * s;
+        if (World.blockers(x, z, p.r).some(q => hypot(q[0] - x, q[1] - z) < q[2] + p.r * 0.9) || (s < 1.3 && World.walk(x, z) > 0)) return false;
+      }
+      return true;
+    };
+  if (G.time > path.till && free(a)) return a;
+  for (const side of [path.side, -path.side])
+    for (let o = 0.35; o < 2.5; o += 0.35)
+      if (free(a + o * side)) {
+        path.side = side;
+        path.till = G.time + 0.35;
+        return a + o * side;
+      }
+  return a;
+};
 // one decision a frame. goal: where to walk when nobody is up
 const think = goal => {
   const I = bot.I;
@@ -71,7 +93,7 @@ const think = goal => {
   const to = f ? f.pos : goal;
   if (!to) return void (I.mag = 0);
   const d = dist2(to, p.pos) - (f ? f.r : 0), tired = p.st < 25;
-  I.yaw = yawOf(p.pos, to);
+  I.yaw = way(to);
   if (f && tired && d < 3) return void ((I.mag = 0.8), (I.yaw += PI));
   I.mag = d > (f ? 1.35 : 0.4) ? 1 : 0;
   if (f && d < 1.7 && p.st > 20 && !p.buf && random() < 0.12) p.press(f.open > 0 || random() < 0.8 ? 'atk' : 'heavy');

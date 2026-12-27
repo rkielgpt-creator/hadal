@@ -4,6 +4,7 @@
 // Hold it again while a light foe is being hauled in, and he swings the foe instead. (flail.js)
 // Things in the world the anchor can bite. kind 'pull' brings something down or over; 'go' takes the hero to it (to: where he lands).
 // Hooks.add({p:[x,y,z], r:.6, kind:'pull', on(player){…}}) gives back the hook with remove(). once: true removes it after one use.
+// bit() is told when the anchor is in it, before it gives; p may be moved from then on. high: it is overhead, and is reached over low things. hot: now!
 const Hooks = {
   list: [],
   add(h) {
@@ -80,11 +81,17 @@ class Cast {
         best = o;
       }
     };
-    if (lk && dist2(lk.pos, p.pos) < this.reach + 2.5) best = { f: lk };
-    else {
+    if (lk && dist2(lk.pos, p.pos) < this.reach + 2.5) {
+      // it stands under something heavy: that is the better thing to throw at
+      const h = Load.above(lk, p.pos, this.reach);
+      best = h ? { h } : { f: lk };
+    } else {
       for (const f of G.foes) if (!f.dead && !f.dormant && !f.gone) see(f.pos, { f }, 0.6);
-      for (const h of Hooks.list) see(h.p, { h }, 0.9);
+      for (const h of Hooks.list) see(h.p, { h }, h.hot ? 1.9 : 0.9); // whoever stands under it now will not stand there for long
     }
+    // he looks at one foe, and leans toward something else
+    if (best && best.f && I.mag > 0.6 && abs(wrapA(yawOf(p.pos, best.f.pos) - I.yaw)) > 0.6)
+      for (const h of Hooks.list) if (abs(wrapA(yawOf(p.pos, h.p) - I.yaw)) < 0.25 && dist2(h.p, p.pos) < this.reach) best = { h };
     this.want = best;
     this.y0 = y0;
     p.aimF = best && best.f ? best.f : null;
@@ -262,7 +269,7 @@ class Cast {
     this.whirl = 0;
     if (!this.turns && !G.did.whirl && (G.did.casts = (G.did.casts | 0) + 1) === 3) {
       G.did.whirl = 1;
-      if (Opt.get('hints')) UI.note({ title: 'Round and round', text: 'Hold the cast instead of tapping it. The anchor whirls about you, then flies harder.', secs: 7 });
+      if (Opt.get('hints')) UI.note({ title: 'Whirl the anchor', text: 'Hold the cast instead of tapping it. The anchor swings round you, strikes everyone near, then flies out harder.', secs: 7 });
     }
     this.phase = 'fly';
     this.t = 0;
@@ -317,8 +324,10 @@ class Cast {
     }
     const tip = b1,
       fl = World.height(tip[0], tip[2]),
+      up = this.want && this.want.h && this.want.h.high && tip[1] > fl + 1.2,
       [cx, cz] = World.collide(tip[0], tip[2], 0.08, -1e4, 1e4),
-      wall = hypot(cx - tip[0], cz - tip[2]) > 0.06;
+      // on its way to something overhead it passes over what is lower than it flies
+      wall = up ? World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08) : hypot(cx - tip[0], cz - tip[2]) > 0.06;
     if (tip[1] < fl + 0.02 || wall || this.run > this.reach) this.miss(tip, wall || tip[1] < fl + 0.02);
   }
   miss(tip, struck) {
@@ -328,6 +337,7 @@ class Cast {
       if (g < -0.01 && tip[1] < 0.3) FX.splash([tip[0], 0, tip[2]], 0.7, 14);
       else FX.sparks(tip, 20, vmul(this.d, -1), [3.2, 1.7, 0.6], 6);
       G.shake(0.12);
+      Load.knock(tip, { v: vmul(this.d, 25), by: p });
     }
     Snd.play('castMiss', { p: tip });
     this.phase = 'back';
@@ -378,7 +388,8 @@ class Cast {
     const p = this.p;
     this.h = h;
     this.o = vmad(h.p, this.d, -1.15);
-    this.off = null;
+    this.off = vsub(this.o, h.p); // it may move, once something pulls at it
+    if (h.bit) h.bit(p);
     this.t = 0;
     this.wave = 0.2;
     Snd.play('castBite', { p: h.p });
@@ -391,7 +402,7 @@ class Cast {
   hang() {
     // the anchor stays where it bit
     const f = this.f;
-    if (f && this.off) this.o = vadd(f.core(), this.off);
+    if (this.off && (f || this.h)) this.o = vadd(f ? f.core() : this.h.p, this.off);
     const hand = this.p.rig.swordP,
       w = vnorm(vsub(vmad(this.o, this.d, 1), hand));
     this.d = vnorm(vlerp(this.d, w, 0.25));
@@ -501,7 +512,7 @@ class Cast {
     if (dist2(f.core(), p.pos) > f.r + p.r + 1.6) return this.free();
     if (this.again && p.st > 0 && Flail.can(f)) return this.sling();
     if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
-      UI.note({ title: 'There is another use for him', text: 'Hold the cast while you haul a light foe in, and you swing it. Let go to throw it.', secs: 7 });
+      UI.note({ title: 'Swing a foe', text: 'Hold the cast again while the chain hauls a light foe in, and you swing it round you. Let go to throw it.', secs: 7 });
     this.rip();
   }
   // ───── the foe goes round
@@ -714,7 +725,6 @@ class Cast {
     p.last = HC.castR;
     p.aimF = f;
     p.aimYaw = yawOf(p.pos, f.pos);
-    p.haulK = p.mods.haul;
     p.mo.drop(1.3);
     Snd.play('catch', { p: p.pos });
     FX.splashOrDust(p.pos, 0.5);

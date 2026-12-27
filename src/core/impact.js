@@ -29,7 +29,7 @@ const Impact = {
       this.chips(q, r, s);
     }
     if (m >= 2.5) {
-      FX.ring(p[0], p[2], o.ring || 0.45 + 0.3 * s);
+      FX.wave(p[0], p[2], o.ring || 0.27 + 0.18 * s, 2.4 + 1.6 * s); // fainter than those that hurt
       FX.flash([p[0], y + 0.4 * s, p[2]], 1.1 * s, vmul(o.c || [0.5, 0.75, 0.75], 0.5), 0.2 + 0.04 * s, 0);
       if (!o.still) this.gust(p, s);
     }

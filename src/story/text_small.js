@@ -180,7 +180,7 @@ Story.half = {
 Story.small.last = {};
 Story.little = function (kind) {
   const list = this.small[kind === 'rest' && this.F.cut ? 'restCut' : kind] || [''];
-  let i = floor(random() * list.length);
+  let i = floor(this.dice.next() * list.length);
   if (i === this.small.last[kind]) i = (i + 1) % list.length;
   this.small.last[kind] = i;
   return list[i];

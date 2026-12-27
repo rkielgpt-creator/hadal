@@ -68,4 +68,4 @@ UI.wickLog = function () {
 };
 
 // The handbell is lowered at every landing, including the first one.
-UI.ITEM.tinwhistle = ['breath', 'A tin whistle', 'Ring Corrow’s bell by the three amber lights at any landing.'];
+UI.ITEM.tinwhistle = ['breath', 'A tin whistle', 'It is Corrow’s. Ring his bell by the three amber lights at any landing.'];

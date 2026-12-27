@@ -262,7 +262,7 @@ void main(){
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
  vec4 a1=texture(uArt,vU),a2=texture(uArt2,vU);if(a1.a<.5)discard;alb=a1.rgb*a1.rgb*uTint;rough=max(a2.r,.06);metal=a2.g;em=a2.b;sss=.18;
- {vec2 e=1.2/vec2(textureSize(uArt2,0));n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
+ {vec2 e=1.2/vec2(textureSize(uArt2,0));nm=n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
  #elif defined(CLOTH)
  clothPaint(alb,rough,metal,em,sss,ao);
  #endif
@@ -403,7 +403,7 @@ ${GORE.g}
  col=mix(col,uFlash.rgb,uFlash.a*(.25+.75*iv*sqrt(iv)));
  #endif
  #if defined(TERRAIN)||defined(RINGS)
- for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;float q=length(vP.xz-uRing[i].xy)-uRing[i].z;col+=uRgC*uRing[i].w*(exp(-q*q*5.)+.25*exp(-abs(q)*1.2)*step(q,0.));}
+ for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;float q=length(vP.xz-uRing[i].xy)-uRing[i].z;col+=uRgC*uRing[i].w*(exp(-q*q*5.)+.25*exp(-abs(q)*1.2)*(1.-smoothstep(-.3,.3,q)));}
  #endif
  #ifdef BORN
  col+=gold;
@@ -554,7 +554,7 @@ float l0(vec2 p){return texture(uCau,p*.31+vec2(.02,-.013)*uT).b;}
 void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)hg=mix(hg,texture(uHgt2,(p-uHR2.xy)/uHR2.zw).r,uHgtK);float dep=-hg;vec4 px=vec4(dFdx(p),dFdy(p));float climb=length(vec2(dFdx(hg),dFdy(hg)))/max(length(px),1e-4);if(dep<-.012)discard;vec3 V=uEye-vP;float dist=length(V);V/=dist;
  float chop=0.;vec2 n=wv(p).xy*(.35+.65*smoothstep(0.,.25,dep));vec2 ru=(p-uRR.xy)/uRR.z+.5;if(all(greaterThan(ru,vec2(.01)))&&all(lessThan(ru,vec2(.99)))){float e=1./float(textureSize(uRip,0).x);float hx=texture(uRip,ru+vec2(e,0.)).r-texture(uRip,ru-vec2(e,0.)).r,hy=texture(uRip,ru+vec2(0.,e)).r-texture(uRip,ru-vec2(0.,e)).r;n+=vec2(hx,hy)*1.5;chop=abs(texture(uRip,ru).r)+length(vec2(hx,hy))*1.5;}
  if(uRain>0.&&dist<13.){float k=uRain*smoothstep(13.,5.,dist);vec3 a=lift(p,2.1),b=lift(p.yx+3.7,3.3);n+=(a.xy+b.yx*.8)*.55*k;}
- float glow=0.;for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;vec2 dd=p-uRing[i].xy;float l=length(dd),q=l-uRing[i].z;float g=exp(-q*q*5.);n+=dd/max(l,.01)*q*g*1.6*uRing[i].w;glow+=uRing[i].w*(g+.2*exp(-abs(q)*1.1)*step(q,0.));}
+ float glow=0.;for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;vec2 dd=p-uRing[i].xy;float l=length(dd),q=l-uRing[i].z;float g=exp(-q*q*5.);n+=dd/max(l,.01)*q*g*1.6*uRing[i].w;glow+=uRing[i].w*(g+.2*exp(-abs(q)*1.1)*(1.-smoothstep(-.3,.3,q)));}
  float fl=1./(1.+dist*.035);n*=fl;vec3 N=normalize(vec3(-n.x,1.,-n.y));float nv=clamp(dot(N,V),.001,1.),iv=1.-nv,iv2=iv*iv;float F=.022+.978*(iv2*iv2*iv);
  vec2 sc=gl_FragCoord.xy/uRes;vec3 rf=texture(uRef,vec2(sc.x,sc.y)+vec2(n.x,-abs(n.y))*vec2(.55,.8)).rgb;vec3 R=reflect(-V,N);if(uRefOn<.5)rf=textureLod(uEnv,vec3(R.x,abs(R.y),R.z),1.).rgb;
  // as on the ground: no caustics where the water lies in full shade

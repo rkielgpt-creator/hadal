@@ -37,7 +37,7 @@ if (typeof Sinkers !== 'undefined') {
   add('wickend', {
     name: 'Wick End',
     text: 'Two sisters trimmed this wick on alternate nights.',
-    rule: 'Your lamp is 30% brighter. Carry one fewer drink. Each heals 40% more.',
+    rule: 'Your lantern is 30% brighter. Carry one fewer drink. Each drink heals 40% more.',
     where: 'kelp',
     mods: { lamp: 1.3, heal: 1.4, flask: -1 },
   });
@@ -51,13 +51,13 @@ if (typeof Sinkers !== 'undefined') {
   add('pound', {
     name: 'One-Pound Weight',
     text: 'The stamp says one pound. The scales disagree.',
-    rule: 'Heavy attacks deal 32% more damage. Stamina costs rise 10%.',
+    rule: 'Heavy strikes deal 32% more damage. Spend 10% more stamina.',
     where: 'vents',
     mods: { heavy: 1.32, stam: 1.1 },
   });
   add('bead', {
     name: 'Bead of Slag',
-    text: 'A drop of molten iron with an apology inside.',
+    text: 'A drop of Foundry iron. Someone scratched “sorry” into it while it was soft.',
     rule: 'Finishing blows on staggered foes deal 50% more damage.',
     where: 'vents',
     mods: { ripo: 1.5 },
@@ -65,7 +65,7 @@ if (typeof Sinkers !== 'undefined') {
   add('catbell', {
     name: 'Bell off a Collar',
     text: 'They put it on the cat to warn the birds. It never worked.',
-    rule: 'A successful lantern parry restores 40 extra stamina.',
+    rule: 'A lantern parry restores 40 extra stamina.',
     where: 'bight',
     on: {
       parry(d, p) {
@@ -97,7 +97,7 @@ if (typeof Sinkers !== 'undefined') {
   add('feather', {
     name: 'Gull Feather',
     text: 'A gull dropped it before the sea rose.',
-    rule: 'Roll 20% farther. Dodge for 0.05 s longer. Stagger damage falls 15%.',
+    rule: 'Roll 20% farther, and stay safe in it 0.05 seconds longer. Deal 15% less stagger damage.',
     where: 'ossuary',
     mods: { roll: 1.2, iframe: 0.05, poise: 0.85 },
   });
@@ -133,14 +133,14 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('gaffhook', {
     name: 'Barb of a Gaff',
-    text: 'Someone filed off the maker’s name, then the barb, then thought better of it.',
-    rule: 'Counters after a last-instant roll deal 35% more damage. Stamina costs rise 8%.',
+    text: 'Someone filed off the maker’s name, then started on the barb, then thought better of it.',
+    rule: 'Counters after a last-instant roll deal 35% more damage. Spend 8% more stamina.',
     where: 'kelp',
     mods: { slip: 1.35, stam: 1.08 },
   });
   add('match', {
     name: 'A Dry Match',
-    text: 'Nobody can say how. Best not to ask it.',
+    text: 'Nineteen years under the sea, and still dry. Nobody can say how.',
     rule: 'A last-instant roll sets your anchor burning for 6 seconds.',
     where: 'any',
     on: {
@@ -173,7 +173,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('die', {
     name: 'Weighted Die',
-    text: 'It has come up six for a hundred years. Nobody has been down here to pay.',
+    text: 'It has come up six every time for nineteen years. Nobody was down here to pay.',
     rule: 'Killing a foe restores 8% of your max life, if nothing has hurt you since the last kill.',
     where: 'none',
     found: 1,
@@ -190,7 +190,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('manacle', {
     name: 'Broken Manacle',
-    text: 'Whoever wore it left by the narrow way.',
+    text: 'Whoever wore it got one hand out. It is still locked.',
     rule: 'Striking a foe that is marked or restless deals 15% more damage.',
     where: 'none',
     found: 1,
@@ -198,8 +198,8 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('gravechain', {
     name: 'Grave Chain',
-    text: 'It ran round a plot nobody was in, and was found inside it.',
-    rule: 'Cast 15% farther, haul 30% harder, and whirl the anchor one more turn.',
+    text: 'It was put up round an empty grave. It was found at the bottom of it.',
+    rule: 'Cast 15% farther, tear the anchor out of foes 30% harder, and whirl it one more turn.',
     where: 'none',
     found: 1,
     bound: 1,
@@ -230,16 +230,16 @@ if (typeof Sinkers !== 'undefined') {
     'Every third finishing blow on a staggered foe restores one drink.');
   describe('tooth', 'any',
     'The seventh wave is the Grey Mare. Someone bit her back.',
-    'Running, backstep and plunging strikes deal 40% more damage.', 'Grey Mare’s Tooth');
+    'Strikes out of a run, a hop back or a fall deal 40% more damage.', 'Grey Mare’s Tooth');
   describe('shoe', 'parish',
     'A child’s shoe, heavy with lead. It would have sunk at once.',
-    'Light hits cannot interrupt attacks. Rolls are 22% shorter.', 'A Child’s Shoe');
+    'Light hits cannot interrupt your strikes. Your rolls are 22% shorter.', 'A Child’s Shoe');
   describe('ring', 'parish',
     'A thumb has rubbed one side of the gold paper-thin.',
     'Survive a fatal hit with 1 life, once between rests.');
   describe('cork', 'parish',
     'Throw it out to sea. By evening it’s back in your pocket.',
-    'Cast your anchor 30% farther.');
+    'Cast 30% farther. Tearing the anchor out of a foe you hauled in deals double damage, and foes thrown off the chain fly much harder.');
   describe('whistle', 'parish',
     'One note for up, one for down. No note for “I’m still here.”',
     'Hauling in your anchor restores 34 stamina.', 'Bosun’s Pipe');
@@ -251,7 +251,7 @@ if (typeof Sinkers !== 'undefined') {
     'Gain 3.5% damage per hit, up to 28%. Taking damage resets it.');
   describe('knot', 'kelp',
     'The first knot held. The second was for peace of mind.',
-    'Dodging a blow restores 32 stamina.');
+    'Rolling through a blow restores 32 stamina.');
   describe('float', 'kelp',
     'A single breath, sealed in glass.',
     'Fall more slowly.');
@@ -260,7 +260,7 @@ if (typeof Sinkers !== 'undefined') {
     'Earn 30% more nacre. Take 12% more damage.');
   describe('tongue', 'vents',
     'It rang four times for a missing crew. It still counts to four.',
-    'Charged slams and plunges reach 1.3 m farther.');
+    'Fully charged and plunging strikes shake the ground 1.3 m farther out.');
   describe('nail', 'ossuary',
     'They sent him out in a boat. The coffin stayed on shore.',
     'Max life rises 28%. Drinks heal 28% less.');

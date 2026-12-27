@@ -55,7 +55,7 @@ if old and old['hash']!=V and old['version']==now['version'] and not a.same_note
 # ───── the pages: plain for the apps, page.html for the web, and the one-file edition
 me={'name':'Hadal',**now,'build':build,'hash':V,'site':SITE,'saves':saves,'shell':SHELL,'past':past[1:]}
 stamp=lambda:'<script type="application/json" id="hadal-version">'+json.dumps(me,ensure_ascii=True,separators=(',',':')).replace('<','\\u003c')+'</script>\n'
-text='A drowned knight, the last lantern, and a sea that hangs overhead. An action game that plays in your browser, on a phone or a computer.'
+text='You are a diver with a lantern and an anchor, walking on the sea bed while the sea hangs overhead. An action game that plays in your browser, on a phone or a computer.'
 sizes=json.loads(rd(WEB+'/start.json')) # every iPhone and iPad: [points wide, points high, pixels a point]
 start=''.join(f'<link rel="apple-touch-startup-image" media="(device-width:{w}px) and (device-height:{h}px) and (-webkit-device-pixel-ratio:{d}) and (orientation:{o})" href="../../icons/start/{x*d}x{y*d}.jpg">\n' for w,h,d in sizes for o,x,y in (('portrait',w,h),('landscape',h,w)))
 head=f'''<base href="v/{V}/">

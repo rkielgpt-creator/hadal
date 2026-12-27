@@ -18,6 +18,7 @@ const Story = {
   run: null, // the lines being said now: { lines, i, t, dur, pri, p }
   wait: [], // and those waiting their turn
   busy: 0, // a conversation or a scene has the floor
+  dice: new Chance(random() * 4294967296), // its own, so that one line more or less never changes how the next fight goes
 
   add(base, rows) {
     for (const r of rows) {
@@ -53,6 +54,7 @@ const Story = {
   flag(k) {
     if (k.startsWith('heard:')) return this.H[k.slice(6)] || 0;
     if (k.startsWith('region:')) return G.region === k.slice(7) ? 1 : 0;
+    if (k.startsWith('boss:')) return G.bossF && (G.bossF.name || '').toLowerCase() === k.slice(5) ? 1 : 0; // which of the sisters is it
     const d = this.dyn[k];
     return d ? d() : this.F[k] || 0;
   },
@@ -94,7 +96,7 @@ const Story = {
   least(list) {
     const n = min(...list.map(l => this.H[l.id] || 0)),
       c = list.filter(l => (this.H[l.id] || 0) === n);
-    let w = c.reduce((s, l) => s + (l.weight || 1), 0) * random();
+    let w = c.reduce((s, l) => s + (l.weight || 1), 0) * this.dice.next();
     return c.find(l => (w -= l.weight || 1) < 0) || c[c.length - 1];
   },
   // what would be said about this: the numbered lines as one run, whoever says them, and one more line from each other voice that has something
@@ -162,6 +164,7 @@ const Story = {
     const runs = this.choose(`bark:${who}:${kind}`, o),
       foe = o.foe || (G.bossF && this.idOf(G.bossF) === who ? G.bossF : null);
     if (!runs.length) return false;
+    this.unheard();
     this.stop();
     this.run = { lines: runs[0], i: 0, pri: 7, p: o.p, foe, bark: 1, gap: o.gap === undefined ? 0.2 : o.gap, t: 0, dur: 0, told: false };
     this.speak(runs[0][0], this.run);
@@ -176,7 +179,25 @@ const Story = {
   // forget whatever matters less than this
   drop(below = 99) {
     this.wait = this.wait.filter(e => e.pri >= below);
-    if (this.run && this.run.pri < below) this.stop();
+    if (!this.run || this.run.pri >= below) return;
+    this.unheard();
+    this.stop();
+  },
+  // What is being said is about to be cut off. Unless it is as good as over it has not been heard, and may be said another time
+  unheard() {
+    const r = this.run, l = r && r.lines[r.i];
+    if (!l || !r.told || r.t > r.dur * 0.8) return false;
+    if (!(--this.H[l.id] > 0)) delete this.H[l.id];
+    return true;
+  },
+
+  // Somebody has to shout across this. What was being said is said again, whole, when there is time
+  giveWay() {
+    const r = this.run;
+    if (!r) return;
+    if (r.told && !this.unheard()) r.i++;
+    this.stop();
+    if (r.i < r.lines.length) this.later(r);
   },
 
   // Cancel a local cue when its source is gone, including the rest of a sequence.
@@ -229,7 +250,20 @@ const Story = {
     if (G.player.dead) return pri >= 9 && !!foe;
     if (G.cut) return pri >= 8;
     if (this.loud > 0) return false;
-    return pri >= 6 || !(G.combat || this.calm < 1.6);
+    return pri >= 6 || this.peace();
+  },
+  peace(s = 1.6) {
+    return !G.combat && this.calm >= s;
+  },
+  // calm: 1 marks a line you have to be able to listen to, however much it matters: who she is, what you are here for.
+  // A fight makes it wait. It never costs you the line
+  may(l, r) {
+    return this.time(r.pri, r.foe) && (!l.calm || (!G.cut && !G.bossF && this.peace(2.6)));
+  },
+  // what is left of a run goes back in line
+  later(r) {
+    this.run = null;
+    this.wait.push({ ...r, lines: r.lines.slice(r.i), i: 0, hold: 0, ttl: max(20, r.ttl || 0), t: 0, told: false });
   },
   tick(dt) {
     this.clock += dt;
@@ -248,8 +282,8 @@ const Story = {
     if (this.run) return;
     const n = this.wait
       .sort((a, b) => (b.lines[0].now || 0) - (a.lines[0].now || 0) || b.pri - a.pri)
-      .find(e => e.hold <= 0 && this.time(e.pri, e.foe) &&
-        this.quiet > (e.pri >= 8 ? 0.65 : e.pri >= 6 ? 1.25 : e.pri >= 3 ? 3.5 : 9) &&
+      .find(e => e.hold <= 0 && this.may(e.lines[0], e) &&
+        this.quiet > (e.lines[0].now ? 0.2 : e.pri >= 8 ? 0.65 : e.pri >= 6 ? 1.25 : e.pri >= 3 ? 3.5 : 9) &&
         this.fits(e.lines[0], e));
     if (!n) return;
     listDrop(this.wait, n);
@@ -270,14 +304,11 @@ const Story = {
     }
     // something that will not keep (a caught breath) goes in between; the rest waits its turn again
     const n = this.wait.find(e => e.lines[0].now && e.hold <= 0);
-    if (n && !r.bark) {
-      this.run = null;
-      this.wait.push({ ...r, lines: r.lines.slice(r.i), i: 0, hold: 0, ttl: 20, t: 0, told: false });
-      return;
-    }
+    if (n && !r.bark) return this.later(r);
     const l = r.lines[r.i];
     if (r.t < (r.gap !== undefined ? r.gap : l.wait || 0.45)) return;
-    if (r.bark || this.time(r.pri, r.foe)) this.speak(l, r);
+    if (r.bark || this.may(l, r)) this.speak(l, r);
+    else if (l.calm) this.later(r); // so that a warning can be heard in the meantime
     else if (r.t > 12) this.run = null;
   },
 };
