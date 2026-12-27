@@ -169,6 +169,9 @@ const R = {
     if (this.main && this.main.w === w && this.main.h === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch) return;
     this.cw = cw;
     this.ch = ch;
+    // what the canvas needs to hold: the shown picture. Whoever owns the canvas makes it so (App.resize); a larger one is filled all the same
+    this.ow = W;
+    this.oh = H;
     this._rf = 0;
     this.up = W > w || H > h ? (W * H) / (w * h) : 0;
     // what does not gain from either size keeps the one it had when both pictures were one: where the coarse meshes come in, the light in the water
@@ -680,7 +683,7 @@ const R = {
     g.set('uBK', 0.035).set('uHeat', this.heat).set('uCau', TEX.cau).set('uCon', this.con).set('uTs', this.tintS).set('uTh', this.tintH);
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.cw, this.ch);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     P.fxaa.use().set('uC', this.ldr.c).set('uSh', this.hisA && !this.noTaa ? 0.24 : 0.14);
     fsTri();
   },

@@ -105,6 +105,9 @@ try {
       const KEYS = ['main', 'comp', 'lit_', 'ldr', 'hisA', 'hisB', 'chain', 'occ', 'vol', 'vol2', 'refl', 'dual', 'both', 'onlyColor', 'up', 'hisOk', '_pVP', '_pE', '_pF', 'scaleMul', 'outMul', 'upK', 'UP', 'UQ', 'mipK', 'noTaa', 'masked', '_rf'];
       const take = c => KEYS.forEach(k => (c[k] = R[k])), give = c => (KEYS.forEach(k => (R[k] = c[k])), (R.Q.px = c.px));
       const first = {};
+      // every way is held against the reference at the full size of the canvas (the game's own canvas is only as large as the shown picture)
+      App.cv.width = R.cw;
+      App.cv.height = R.ch;
       take(first);
       const make = (name, o) => {
         for (const k of KEYS.slice(0, 11)) R[k] = null;
