@@ -71,6 +71,7 @@ Object.assign(G, {
     f.row = row;
     f.name = f.name || d.name;
     f.keeper = !!(d.tags && d.tags.includes('keeper'));
+    Traits.give(f, s.o);
     s.foe = f;
     this.foes.push(f);
     s.ok(f);

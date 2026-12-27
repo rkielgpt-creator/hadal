@@ -114,6 +114,7 @@
   "game/offers",
   "game/senses",
   "game/toll",
+  "game/traits",
   "game/travel",
   "ui/letters",
   "ui/input",

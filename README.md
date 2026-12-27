@@ -85,6 +85,19 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 
 **Your own light.** Where you drown, a light stays behind. Walk through it for one more drink and a burning anchor.
 
+## Marked foes
+
+Beyond the first shore, some foes carry a coloured light over the head. Each colour is a trait with its own answer.
+
+| Light | Trait | What to do |
+|---|---|---|
+| Grey-green | Barnacled: its crust turns most of a blow | Crack it with heavy strikes |
+| Blue | Riptide: faster, less life | Hit it hard |
+| Red | Thirsting: its blows heal it and take your stamina | Do not let it touch you |
+| Amber | Lamp-drunk: bursts a moment after it falls | Stand clear, or leave its friends beside it |
+| Violet | Bellwether: those around it take less harm | Bring it down first |
+| Pale gold | Pearl-bearing: more life, far more nacre | Worth the trouble |
+
 ## Ring the bell
 
 Rest at a beacon beyond the first shore and choose **Ring the bell**. The drowned come up in waves for as long as you can stand. After each wave, take one of three gifts or stop with the nacre you have earned. Drown and it is lost. Walk away and you keep it. The beacon remembers your deepest toll, and the fifth leaves something behind.

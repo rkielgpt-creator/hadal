@@ -6,12 +6,14 @@ const GORE = {
   // vertex: a_wd = push along the normal, change of normal. a_wp = paint: fresh fluid, dried, ruin, scorch
   vd: `
 #ifdef WND
-layout(location=10) in vec4 a_wd;layout(location=11) in vec4 a_wp;uniform highp sampler2D uGT;uniform int uGR;uniform int uGN;out vec4 vWb;out vec4 vWp;flat out uint vWm;
+layout(location=10) in vec4 a_wd;layout(location=11) in vec4 a_wp;uniform highp sampler2D uGT;uniform int uGR;uniform int uGN;uniform vec4 uGS;uniform vec4 uGJ;out vec4 vWb;out vec4 vWp;flat out uint vWm;
 #endif`,
   v: `
 #ifdef WND
  vWb=vec4(b,a_wd.x*.16);vWp=a_wp;uint wm=0u;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,uGR),0);vec3 d=b-c.xyz;if(dot(d,d)<c.w*c.w)wm|=1u<<uint(i);}vWm=wm;
  b+=n*vWb.w;n=normalize(n+a_wd.yzw*2.);
+ // a blow runs out through soft matter as a wave (uGS: where, how long ago; uGJ: which way, how far). Metal and bone do not follow
+ if(uGJ.w>0.){float l=distance(b,uGS.xyz),q=uGS.w*3.4-l;if(q>0.)b+=(uGJ.xyz+n*.6)*uGJ.w*(1.-a_mat.g)*exp(-l*4.5-uGS.w*7.5)*sin(q*21.)*min(1.,q*14.);}
 #endif`,
   fd: `
 #ifdef WND
@@ -23,6 +25,11 @@ float sat01(float x){return clamp(x,0.,1.);}
 // what runs in it at a place: threads of its second colour drawn out through the first
 vec3 gblood(vec2 p,float fp){vec4 c2=gt(int(uGC.w),7);vec2 z=gn(p*2.3,fp*2.3);float k=smoothstep(-.20,.02,z.x+z.y*.55+(c2.w-1.)*.25)*(.72+.5*z.y);return mix(uGB.rgb,c2.rgb,sat01(k)*step(.01,c2.w));}
 float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+uniform int uGN;uniform float uGE;
+// what glows with heat t: dull red, orange, straw
+vec3 ghot(float t){t=sat01(t);float q=t*t;return vec3(3.4*q,1.5*q*q,.42*q*q*q*t);}
+// a body that is dissolving goes from its wounds outward
+float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,uGR),0);if(c.w<=0.)continue;float L=texelFetch(uGT,ivec2(i*8+1,uGR),0).w;vec3 d=vWb.xyz-c.xyz;k=max(k,exp(-dot(d,d)/(L*L*2.2+.012)));}return k;}
 #endif`,
   f: `
 #ifdef WND
@@ -64,7 +71,7 @@ float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   alb*=mix(vec3(1.),uGC.rgb,sat01(br));
   if(crk>0.){alb*=1.-.85*crk;ao*=1.-.6*crk;rough=mix(rough,.8,crk);}
   float wetk=max(fl,run);
-  if(sc>0.){alb=mix(alb,vec3(.007,.006,.006),sc*.93);rough=mix(rough,.86,sc);metal*=1.-sc;float cg=smoothstep(.10,.0,abs(pn.x+.05))*sc;wEm+=vec3(2.6,.55,.08)*cg*uGB.w*0.;}
+  if(sc>0.){alb=mix(alb,vec3(.007,.006,.006),sc*.93);rough=mix(rough,.86,sc);float cg=smoothstep(.10,.0,abs(pn.x+.05))*sc;if(uGE>0.)wEm+=ghot(uGE*(.16+.62*cg*cg+.45*(dt.b-.5)))*sc*sc*(1.-.7*metal);metal*=1.-sc;}
   Nb=normalize(Nb+ln*(1.-.5*wetk));
   if(edg>0.){alb=mix(alb,lipc,edg*.6);rough=mix(rough,.35,edg);}
   // wet: levels the small relief under it and takes a hard little light
@@ -78,7 +85,10 @@ float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    vec4 dd=textureLod(uDet,vec3(P*ly.y+e.z,ly.x),log2(max(dl*ly.y,.001)));vec2 dnw=dd.xy*2.-1.;float zz=z+(dd.b-.5)*.009+jl;
    vec3 ca;float cr,cm=0.,cs=.4,cc=0.;
    if(out_){ca=o0.rgb*(.55+.9*dd.b);cr=clamp(o2.z+(dd.a-.5)*.4,.08,1.);cm=o2.y;cs=0.;Nw=normalize(Nw+vec3(dnw*o2.x,0.));}
-   else{float dz=zz-o0.w;ca=mix(i0.rgb,i1.rgb,smoothstep(i0.w*.7,i0.w*1.15,dz));ca=mix(ca,i2.rgb,smoothstep(i2.w*.75,i2.w*1.1,dz));ca*=.45+1.05*dd.b;cr=clamp(i4.x+(dd.a-.5)*.35,.07,1.);cs=i4.y;Nw=normalize(Nw+vec3(dnw*i1.w,0.));cc=i4.z;
+   else{float dz=zz-o0.w;ca=mix(i0.rgb,i1.rgb,smoothstep(i0.w*.7,i0.w*1.15,dz));ca=mix(ca,i2.rgb,smoothstep(i2.w*.75,i2.w*1.1,dz));ca*=.45+1.05*dd.b;cr=clamp(i4.x+(dd.a-.5)*.35,.07,1.);cs=i4.y;cc=i4.z;
+    float fi=gt(ri,5).w;if(fi>0.){vec2 fq=vec2(P.x*2.2+e.z*3.,P.y*15.+pn.x*.5);float st=gn(fq,wfp*15.).x+.5*gn(fq*vec2(1.7,2.9)+.31,wfp*40.).y,sk=smoothstep(-.17,.17,st);ca*=mix(1.,.38+1.05*sk,fi);dnw.y+=(sk-.5)*1.5*fi;ca=mix(ca,i0.rgb*.75,fi*.55*smoothstep(.20,.31,st)*(1.-df*.5));}
+    vec4 bo=gt(ri,8);if(bo.w>0.){float bk=smoothstep(bo.w,bo.w+.007,z+pn.x*.010+pn.y*.006);if(bk>0.){float gr=smoothstep(.10,.0,abs(gn(P*vec2(9.,3.)+e.z*9.,wfp*9.).x));vec3 bc=bo.rgb*(.62+.6*dd.b)*(1.-.5*gr);bc=mix(bc,uGB.rgb*.8,.55*smoothstep(.02,.22,pn.y+.12*f.y));ca=mix(ca,bc,bk);cr=mix(cr,.34,bk);cs=mix(cs,.25,bk);dnw*=1.-.75*bk;}}
+    Nw=normalize(Nw+vec3(dnw*i1.w,0.));
     if(i3.w==23.)wEm+=(vec3(1.7,.16,.012)+vec3(3.4,1.4,.2)*df)*smoothstep(.75,.15,dd.b)*(1.-.85*f.z);
     // light down there is never even: it drifts, and gathers in the deepest of it
     if(i3.r+i3.b>.001)wEm+=i3.rgb*df*df*(.35+.9*dd.b)*(1.-.6*f.z)*(.12+2.6*smoothstep(-.16,.24,gn(P*5.+uT*vec2(.011,-.017)+e.z*7.,wfp*5.).x+(df-.6)*.25));
@@ -89,7 +99,8 @@ float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    // some of it stands in the bottom
    float lev=f.y*.30*(1.-f.z);float pool=smoothstep(1.-lev,1.-lev+.10,df+pn.y*.22)*step(.05,lev);ca*=mix(1.,.30,smoothstep(.15,1.,df));ca=mix(ca,gblood(P,wfp)*.35,pool*.8);cr=mix(cr,.05,pool);Nw=normalize(mix(Nw,vec3(pn.x*.25,pn.y*.25,1.),pool*.7));cc=max(cc*(1.-.5*f.z),pool);wEm+=uGB.rgb*uGB.w*pool*.8;
    ca*=mix(1.,.42,f.z);cr=mix(cr,.62,f.z*.6);
-   if(f.x>0.)wEm+=(cm>.5?vec3(3.6,1.15,.22):vec3(2.4,.6,.1))*f.x*f.x*(.4+dd.b);
+   {float cr_=gt(uGR,k+4).w;if(cr_>0.&&cm<.5){ca=mix(ca,vec3(.013,.010,.009)*(.5+1.4*dd.b),cr_*.9);cr=mix(cr,.88,cr_);cs*=1.-cr_;cc*=1.-cr_;}}
+   if(f.x>0.){float hv=cm>.5?.55+dd.b*.35:.30+.75*smoothstep(.20,.02,abs(gn(P*7.+e.z*5.,wfp*7.).x+(dd.b-.5)*.22));wEm+=ghot(f.x*1.25*hv+(df-.7)*.35*f.x);}
    float in_=smoothstep(0.,1.5,hp.w/(D*2.2*wfp/n.w+1e-5));
    alb=mix(alb,ca,in_);rough=mix(rough,cr,in_);metal=mix(metal,cm,in_);sss=mix(sss,cs,in_);em*=1.-in_;ao=mix(ao,min(ao,1.)*mix(.95,.22,df*df*(1.-.5*pool)),in_);wCoat=mix(max(wCoat,0.),cc,in_);
    Nb=normalize(mix(Nb,s*Nw.x+t.xyz*Nw.y+n.xyz*Nw.z,in_));

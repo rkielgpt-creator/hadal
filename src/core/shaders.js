@@ -270,7 +270,11 @@ void main(){
  #endif
  // dissolve: matter turns to rising water
  #ifdef CUT
- if(uDis.x>0.){float q=texture(uCau,vB.xy*.35+vB.z*.21).b*.55+texture(uCau,vB.zy*.9).a*.25+.2*fract(vP.y*.5);float e=q-uDis.x*1.25+.12;if(e<0.)discard;float g=1.-smoothstep(0.,.10,e);alb=mix(alb,vec3(.1),g);rough=mix(rough,.2,g);sss=max(sss,g);alb+=g*vec3(.12,.5,.55)*uDis.y;em=max(em,g*uDis.y);}
+ if(uDis.x>0.){float q=texture(uCau,vB.xy*.35+vB.z*.21).b*.55+texture(uCau,vB.zy*.9).a*.25+.2*fract(vP.y*.5);
+ #ifdef WND
+ q-=geat()*.38*smoothstep(0.,.25,uDis.x);
+ #endif
+ float e=q-uDis.x*1.25+.12;if(e<0.)discard;float g=1.-smoothstep(0.,.10,e);alb=mix(alb,vec3(.1),g);rough=mix(rough,.2,g);sss=max(sss,g);alb+=g*vec3(.12,.5,.55)*uDis.y;em=max(em,g*uDis.y);}
  #endif
 ${GORE.f}
  // wetness gathers on upward faces and near the waterline
