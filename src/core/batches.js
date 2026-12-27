@@ -47,11 +47,11 @@ const Batches = {
   },
   free(I) {
     this.lists.delete(I.vao);
-    for (const p of [I.view, I.coarse, I.mirror]) if (p) {
+    for (const p of [I.view, I.coarse, I.mirror, I.light, I.light2]) if (p) {
       gl.deleteVertexArray(p.vao);
       gl.deleteBuffer(p.buf);
     }
-    I.source = I.boxes = I.view = I.coarse = I.mirror = null;
+    I.source = I.boxes = I.view = I.coarse = I.mirror = I.light = I.light2 = null;
   },
   visible(pl, box, i, margin) {
     const x = box[i], y = box[i+1], z = box[i+2],
@@ -62,7 +62,7 @@ const Batches = {
     }
     return true;
   },
-  // One list of instances for the eye near by, one for the eye far off and one for the mirror, each with the level of detail it is drawn in.
+  // One list of instances for the eye near by, one for the eye far off, one for the mirror and two for the sea's light, each with the level of detail it is drawn in.
   port(I, key, lod) {
     const buf = gl.createBuffer();
     return (I[key] = { buf, vao: I.mesh.mkvao(buf, null, lod) });
@@ -113,6 +113,36 @@ const Batches = {
     const one = end === start;
     if (count) this.send(list, start, end, first, 'view', this.ids, count, 0, one);
     if (count2) this.send(list, start, end, first, mirror ? 'mirror' : 'coarse', this.ids2, count2, 1, one);
+    return end;
+  },
+  // The sea's shadow map (R.castSome): the props of one mesh from list[start] on, whatever clusters they stand in, in two draws at most.
+  // pl: the edges of the map, c: its middle, texel: metres to one texel of it. A prop wholly outside the map is left out, and so is
+  // one smaller than a texel, which the map could not hold. Each takes its level of detail by its own distance from the middle,
+  // where the cluster used to choose for all: a cluster of rocks forty metres wide is no longer fine to its far end.
+  cast(list, start, pl, c, near, texel) {
+    const s = list[start], first = this.lists.get(s.vao), k2 = s.mesh.k2;
+    if (!first || first.n !== s.n || first.n > this.ids.length) {
+      s.mesh.draw(s.far_ ? s.vao2 : s.vao, s.n, s.far_);
+      return start;
+    }
+    let count = 0, count2 = 0, end = start, I = first;
+    for (;;) {
+      const B = I.boxes;
+      for (let i = 0; i < I.n; i++) {
+        const k = 6 * i, r = hypot(B[k + 3], B[k + 4], B[k + 5]);
+        if (2 * r < texel || !this.visible(pl, B, k, 0)) continue;
+        if (k2 && hypot(B[k] - c[0], B[k + 2] - c[2]) - r > near) this.ids2[count2++] = I.first + i;
+        else this.ids[count++] = I.first + i;
+      }
+      const t = list[end + 1];
+      if (!t || t.mesh !== s.mesh || !t.n || count + count2 + t.n > this.ids.length) break;
+      I = this.lists.get(t.vao);
+      if (!I || I.n !== t.n) break;
+      end++;
+    }
+    const one = end === start;
+    if (count) this.send(list, start, end, first, 'light', this.ids, count, 0, one);
+    if (count2) this.send(list, start, end, first, 'light2', this.ids2, count2, 1, one);
     return end;
   },
   send(list, start, end, first, key, ids, count, lod, one) {

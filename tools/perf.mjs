@@ -1,10 +1,14 @@
-// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js]
+// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--heading 0]
 // Measures one repeatable view of the game from the source tree (dev.html).
 // Run python3 tools/prepare.py and python3 tools/manifest.py first.
 //
 // What it reports, and how far each number can be trusted:
 //   tris, draws    exact: triangles and draw calls per pass, from the renderer's own tally
 //   gl             exact: WebGL calls per frame
+//   walk           exact, with --walk: the player runs for so many seconds (--heading: which way, in radians) and every picture is
+//                  tallied: average and peak triangles and draws per pass, 'sea' being the sea's shadow map, which is only drawn
+//                  again as he goes; 'jobs' counts those maps and 'busy' the pictures that carried a share of one. Nothing is
+//                  rasterised during the walk, so it says nothing about time, and tiles arrive when the machine has them ready.
 //   js             measured here: milliseconds of script per frame (a phone is several times slower)
 //   soft           measured on a software GPU: milliseconds to finish a frame at phone resolution.
 //                  It moves with triangles and shaded pixels, so use it to compare two builds
@@ -24,6 +28,7 @@ const opt = (k, d) => {
 };
 const tier = +opt('tier', 1), frames = +opt('frames', 5), shot = opt('shot', ''), dpr = +opt('dpr', 3);
 const meshes = A.includes('--meshes') && A.splice(A.indexOf('--meshes'), 1).length > 0; // also list which meshes carry the triangles of each pass
+const walk = +opt('walk', 0), heading = +opt('heading', 0);
 const turn = +opt('turn', 0), evalFile = opt('eval', ''); // --turn: the camera swung round by so many degrees; --eval: a file whose expression is worked out in the page after the measured frames
 const code = evalFile ? fs.readFileSync(evalFile, 'utf8') : '';
 const [width, height] = opt('size', '844x390').split('x').map(Number);
@@ -64,7 +69,7 @@ try {
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
   const out = await page.evaluate(
-    async ({ tier, region, frames, shot, meshes, turn, code }) => {
+    async ({ tier, region, frames, shot, meshes, turn, code, walk, heading }) => {
       window.FORCE_Q = tier;
       Opt.v.q = tier;
       Opt.v.shake = 0;
@@ -165,6 +170,28 @@ try {
         view();
         png = App.cv.toDataURL('image/png');
       }
+      // a run through the region: what every pass costs on the way, the sea's shadow map above all
+      let went = null;
+      if (walk) {
+        const read = Input.read, n = round(walk * 60), from = G.player.pos.slice(), sum = {}, peak = {};
+        let jobs = 0, busy = 0, had = false;
+        for (const k in R.cost) (sum[k] = [0, 0]), (peak[k] = [0, 0]);
+        Input.read = () => ({ mag: 1, yaw: heading, run: true, heavyHeld: false, atkHeld: false, castHeld: false, cx: 0, cy: 0, cxr: 0 });
+        gl.enable(gl.RASTERIZER_DISCARD);
+        for (let i = 0; i < n; i++) {
+          step(1);
+          view();
+          if (i % 10 === 9) await new Promise(r => setTimeout(r));
+          for (const k in sum) for (let j = 0; j < 2; j++) (sum[k][j] += R.cost[k][j]), (peak[k][j] = max(peak[k][j], R.cost[k][j]));
+          if (R.cost.sea[0] > 0) busy++;
+          if (R.sea.job && !had) jobs++;
+          had = !!R.sea.job;
+        }
+        gl.disable(gl.RASTERIZER_DISCARD);
+        Input.read = read;
+        for (const k in sum) sum[k] = sum[k].map(v => round(v / n));
+        went = { secs: walk, metres: +vdist(from, G.player.pos).toFixed(1), jobs, busy, avg: sum, peak };
+      }
       return {
         region: G.region,
         tier,
@@ -178,12 +205,13 @@ try {
         soft: +mid(soft).toFixed(0),
         softAll: soft.map(x => +x.toFixed(0)),
         err: App.err || gl.getError() || 0,
+        walk: went || undefined,
         meshes: by,
         eval: code ? (0, eval)(code) : undefined,
         png,
       };
     },
-    { tier, region, frames, shot, meshes, turn, code },
+    { tier, region, frames, shot, meshes, turn, code, walk, heading },
   );
   if (shot) fs.writeFileSync(shot, Buffer.from(out.png.split(',')[1], 'base64'));
   delete out.png;
