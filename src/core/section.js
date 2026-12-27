@@ -436,7 +436,7 @@ const Section = {
       S.plugs.push(big);
       S.loops = [];
     }
-    S.fleshy = !['hollow', 'wood', 'rope', 'stone', 'silt'].includes(is);
+    S.fleshy = !['hollow', 'wood', 'rope', 'stone', 'silt', 'marrow'].includes(is);
   },
   // skin is stretched over a body: once it is cut it draws back from the cut, here more and there less, and what it covered stands bare
   shrink(S, own) {
@@ -700,12 +700,13 @@ const Section = {
       look = (S.look = S.solid ? 6 : I.look),
       M = MATTER[S.outer] || MATTER.skin,
       R_ = S.R,
-      flesh = (S.fleshy = look <= 2 || look === 8 || look === 13 || (look === 10 && (I.fibre || 0) > 0.3));
+      flesh = (S.fleshy = look <= 2 || look === 13 || (look === 10 && (I.fibre || 0) > 0.3)),
+      bony = (flesh && look !== 13) || !!o.inside.bone; // what is wood, wax or stone all through has none, whatever carries it when it walks
     S.T = flesh ? (S.outer === 'skin' || S.outer === 'flesh' ? clamp(M.T, 0.0016, 0.004) * lerp(0.5, 0.74, sat(R_ / 0.09)) : 0.003) : look === 4 ? clamp(M.T, 0.008, 0.06) : M.T > 0.2 ? 0.002 : M.T;
-    S.fat = (I.fat[3] === undefined ? I0.fat[3] : I.fat[3]) * clamp(R_ / 0.055, 0.35, 1.5);
+    S.fat = min((I.fat[3] === undefined ? I0.fat[3] : I.fat[3]) * clamp(R_ / 0.055, 0.35, 1.5), S.deep * 0.5);
     const im = vec => [vdot(vec, U), vdot(vec, V), vdot(vec, n)],
       bones = [],
-      rods = Skeleton.of(h),
+      rods = bony ? Skeleton.of(h) : [],
       zm = S.zm;
     let ribs = 0,
       spine = null;
@@ -739,7 +740,7 @@ const Section = {
       w = im((bk && bk.back) || [0, 0, -1]),
       wl = hypot(w[0], w[1]);
     // a creature with bones in it has one here too, even if the rig says nothing of it. In a trunk that is the spine, and it runs down the back
-    if (flesh && !(trunk ? spine : bones.some(b => b.k !== 2)) && Skeleton.of(h).length && R_ > 0.012) {
+    if (flesh && !(trunk ? spine : bones.some(b => b.k !== 2)) && rods.length && R_ > 0.012) {
       const e = { x: S.mx + r(-0.12, 0.12) * R_, y: S.my + r(-0.12, 0.12) * R_, r: clamp(R_ * (trunk ? 0.2 : neck ? 0.24 : 0.26), 0.004, 0.036), ax: [0, 0, 1], k: neck || trunk ? 3 : 0, sd: r() };
       if (neck || trunk) spine = e;
       if (trunk && wl > 0.3)
@@ -800,8 +801,17 @@ const Section = {
   },
   limb(S, neck, spine) {
     const r = S.rnd,
-      R_ = S.R,
-      in_ = S.T + S.fat,
+      R_ = S.R;
+    if (S.look === 13) {
+      // the arm of a squid: one thick cord of nerve down its middle, a vessel beside it, and fine ones further out
+      const x = S.mx + r(-0.08, 0.08) * R_,
+        y = S.my + r(-0.08, 0.08) * R_,
+        a = r(TAU);
+      S.vessels.push({ x, y, r: R_ * r(0.15, 0.19), ty: 2, sd: r(0.02, 0.98) }, { x: x + cos(a) * R_ * 0.24, y: y + sin(a) * R_ * 0.24, r: R_ * 0.055, ty: 0, sd: r(0.02, 0.98) });
+      for (let i = 0; i < 5; i++) S.vessels.push({ x: x + cos(a + 0.9 + i * 1.05) * R_ * r(0.42, 0.56), y: y + sin(a + 0.9 + i * 1.05) * R_ * r(0.42, 0.56), r: R_ * r(0.016, 0.03), ty: r() < 0.5 ? 1 : 2, sd: r(0.02, 0.98) });
+      return;
+    }
+    const in_ = S.T + S.fat,
       K = S.bones.filter(b => b.k !== 2),
       cnt = clamp(round(4.6 + R_ * 92 + r(-1.2, 2.2)), 4, neck ? 16 : 15),
       L = K.map(b => ({ x: b.x, y: b.y, r: b.r * 1.15 })),
