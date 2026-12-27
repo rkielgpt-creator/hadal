@@ -335,7 +335,15 @@ function* meshSteps(buf, m) {
     p = unindex2(src, o, k2, a, min(k2, a + CH), ix2, p);
     yield;
   }
-  return { ab, ix, ix2, st, big, n, k, k2, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut };
+  o += 3 * k2;
+  // where each vertex lies in the picture of its surface (core/picture.js), if it has one
+  let uv = null;
+  if (m.map) {
+    uv = new Int16Array(n * 2);
+    undelta16(src, o, n, uv, 0, 2, 1);
+    undelta16(src, o + 2 * n, n, uv, 1, 2, 1);
+  }
+  return { ab, ix, ix2, st, big, n, k, k2, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut, uv };
 }
 function decodeMesh(buf, m) {
   const g = meshSteps(buf, m);
@@ -396,9 +404,15 @@ class Mesh {
     if (d.sk) PoseBounds.prepare(this, d);
     this.live = new Set(); // instance lists made from this mesh
     if (d.sk) this.cpu = d; // blows are worked out against the real triangles (core/wounds.js)
+    this.pic = null; // the picture of its surface, set by Assets once that has arrived
     this.vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, d.ab, gl.STATIC_DRAW);
+    if (d.uv) {
+      this.ub = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ub);
+      gl.bufferData(gl.ARRAY_BUFFER, d.uv, gl.STATIC_DRAW);
+    }
     this.ib = gl.createBuffer();
     this.vao = this.mkvao(null, d.ix);
     this.k2 = d.k2;
@@ -425,6 +439,11 @@ class Mesh {
       gl.enableVertexAttribArray(5);
       gl.vertexAttribIPointer(4, 4, gl.UNSIGNED_BYTE, st, 20);
       gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, st, 24);
+    }
+    if (this.ub) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ub);
+      gl.enableVertexAttribArray(12);
+      gl.vertexAttribPointer(12, 2, gl.SHORT, true, 4, 0);
     }
     if (inst) {
       gl.bindBuffer(gl.ARRAY_BUFFER, inst);
@@ -482,8 +501,8 @@ class Mesh {
   free() {
     for (const I of [...this.live]) I.free();
     for (const v of [this.vao, this.vao2]) gl.deleteVertexArray(v);
-    for (const b of [this.vb, this.ib, this.ib2]) gl.deleteBuffer(b);
-    this.vao = this.vao2 = this.vb = this.ib = this.ib2 = null;
+    for (const b of [this.vb, this.ib, this.ib2, this.ub]) if (b) gl.deleteBuffer(b);
+    this.vao = this.vao2 = this.vb = this.ib = this.ib2 = this.ub = this.pic = null;
   }
   draw(vao, n, lod) {
     if (!this.k2) lod = 0;

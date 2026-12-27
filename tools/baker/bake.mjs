@@ -1,5 +1,6 @@
 // node tools/baker/bake.mjs [names…] [--force]     bakes every model in tools/baker/models/ whose source has changed since its pack was written
 // A model file is named after its pack and exports default () => ({ meshName: mesh, valueName: value, … }).
+// node tools/baker/bake.mjs --file x.mjs _x        bakes any such file into build/_x for a photograph (tools/stage.mjs --file); packs with a _ are never released
 import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -7,6 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writePack } from './pack.mjs';
+import { source } from './parts.mjs';
+import { join } from './mesh.mjs';
+import { wrap } from './atlas.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), build = path.resolve(here, '../../build'), models = path.join(here, 'models'), stamps = path.join(build, '.baked');
 const read = f => fs.readFileSync(f);
@@ -16,17 +20,16 @@ if (process.argv[2] === '--one') {
   const meta = writePack(build, name, await (await import(pathToFileURL(path.join(models, name + '.mjs')))).default());
   const L = Object.values(meta).filter(m => m && m.v);
   console.log(`${name}: ${L.length} meshes, ${L.reduce((s, m) => s + m.i / 3, 0)} triangles, ${(L.reduce((s, m) => s + m.len, 0) / 1e6).toFixed(2)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+} else if (process.argv[2] === '--file') {
+  // a part on its own (parts.mjs) is given a picture of its own, as fine as it will be in the end: export const mm = 2.5 a texel
+  const [file, name] = process.argv.slice(3), m = await import(pathToFileURL(path.resolve(file))), r = await m.default();
+  const one = Array.isArray(r) ? join(...r) : r, all = one.pos ? wrap({ [name]: one }, { name: name + 'Map', size: 2048, fit: true, scale: (+process.env.DRAFT ? 500 : 1000) / (m.mm || 2.5), fine: typeof m.fine === 'number' ? () => m.fine : m.fine }) : one, meta = writePack(build, name, all);
+  console.log('\n' + JSON.stringify({ names: Object.keys(meta).filter(k => meta[k] && meta[k].v), bones: m.bones, poses: m.poses }));
 } else {
   const args = process.argv.slice(2), force = args.includes('--force'), names = args.filter(a => !a.startsWith('--'));
   const all = (fs.existsSync(models) ? fs.readdirSync(models) : []).filter(f => f.endsWith('.mjs') && !f.startsWith('_')).map(f => f.slice(0, -4));
   for (const n of names) if (!all.includes(n)) throw new Error(`No model called ${n}. There are ${all.join(', ')}`);
   // whatever a model imports from this folder is part of its source
-  const source = (f, seen = new Set()) => {
-    if (seen.has(f)) return seen;
-    seen.add(f);
-    for (const [, q] of read(f).toString().matchAll(/from\s+'(\.[^']+)'/g)) source(path.resolve(path.dirname(f), q), seen);
-    return seen;
-  };
   const stamp = n => {
     const h = createHash('sha256');
     for (const f of [...source(path.join(models, n + '.mjs')), path.join(here, 'pack.mjs')].sort()) h.update(read(f));
