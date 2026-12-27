@@ -48,7 +48,7 @@ const LAYERS = [
 ];
 // how strongly each layer dents the surface, and which keep their height unmixed because the shader cuts or lights by it
 const LAYER_N = [3.2, 2.2, 2.6, 2.6, 2.0, 2.4, 2.4, 2.4, 2.4, 3.2, 2.8, 1.2, 3.4, 2.2, 2.6, 2.4].concat([
-  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6, 4.2,
+  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 2.9, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6, 4.2,
 ]);
 const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2, 42: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
 // These four are not surfaces but what lies about on one: b is the rank of each piece in the heap and a is its colour (FS_DETAIL_H3).
@@ -237,7 +237,7 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
   vec2 w1=vec2(fb(u,3,4,1),fb(u,3,4,9)),tooth=vec2(fb(u,38,3,6),fb(u,38,3,7)),q=u+w1*.17+tooth*.012;vec2 e=vob(q*4.,4,5),e2=vob(q*10.+w1*.6,10,11);
   float wide=smoothstep(-.20,.26,fb(u,4,3,21)+(e.y-.5)*.42),c1=e.y<.16?0.:pow(max(0.,1.-e.x/(.018+.17*wide)),.75)*(.45+.55*wide),near=smoothstep(.34,.04,e.x);
   float wide2=smoothstep(.02,.26,fb(u,7,2,27)+(e2.y-.55)*.4)*(.35+.65*near),c2=pow(max(0.,1.-e2.x/(.012+.13*wide2)),.8)*wide2;
-  float calm=smoothstep(-.10,.16,fb(u,3,3,33)),run=q.y*11.+fb(u,2,3,35)*11.,rope=sqrt(1.-pow(abs(fract(run)*2.-1.),2.6)),fold=fb2(u+w1*.2,ivec2(3,22),3,8);
+  float calm=smoothstep(-.10,.16,fb(u,3,3,33)),run=q.y*11.+fb(u,2,3,35)*11.,rope=mix(.5-.5*cos(fract(run)*TAU),sqrt(1.-pow(abs(fract(run)*2.-1.),2.6)),.35*smoothstep(-.05,.25,fb(u,4,2,36))),fold=fb2(u+w1*.2,ivec2(3,22),3,8);
   vec4 b1=vod(u*17.+w1*2.,17,41,1.),b2=vod(u*39.+w1*3.,39,43,1.);float many=smoothstep(.0,.24,fb(u,5,2,51)),d1=b1.z/(.16+.26*fract(b1.w*7.)),d2=b2.z/(.18+.2*fract(b2.w*5.)),h1=step(.72,b1.w)*(.3+.7*many),h2b=step(.6,b2.w)*many;
   float pit=max(smoothstep(1.,.62,d1)*h1,smoothstep(1.,.5,d2)*h2b*.7),lip=smoothstep(1.7,1.08,d1)*smoothstep(.8,1.08,d1)*h1;
   h=.70+(rope-.6)*.24*(1.-calm*.75)+fold*.22+fb(u,5,4,2)*.20+lip*.07-pit*.30+tooth.x*.05;h=mix(h,.06+.10*fb(u,14,3,4),clamp(max(c1,c2*.82),0.,1.));r=.40+calm*-.10+pit*.25+fb(u,12,4,2)*.42+c1*.35;}
