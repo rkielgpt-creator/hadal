@@ -2772,6 +2772,13 @@ const BodyParts = {
         w = o.v || [0, 0, 0];
       Spill.burst(q, vnorm([d[0] * 0.6 + w[0] * 0.09 + rnd(-0.4, 0.4), d[1] * 0.5 + w[1] * 0.06 + rnd(0.1, 0.6), d[2] * 0.6 + w[2] * 0.09 + rnd(-0.4, 0.4)]), { blood: s, amount: (o.whole ? 0.5 : 0.42) * rnd(0.7, 1.05), speed: rnd(1.4, 3.2), wide: 0.55 });
     }
+    const from = () => {
+        const g = G_[floor(random() * G_.length)];
+        return h.toWorld(b, spot(g.x, g.y));
+      },
+      stuff = S && { wood: 'wood', stone: 'stone', slag: 'slag', wax: 'wax', marrow: 'bone', silt: null }[S.o.inside.is];
+    if (S && S.fleshy && S.look !== 10) Debris.gobs(h, from, d, o.whole ? 7 : R_ > 0.045 ? 3 : 2, R_, o.v);
+    if (stuff) for (let i = 0; i < 3; i++) Debris.throwChips(from(), d, stuff, o.whole ? 4 : 2, null, o.v);
     if (!s.run) {
       Spill.burst(p, d, { blood: s, amount: 1, speed: 1.2, wide: 0.8 });
       return;

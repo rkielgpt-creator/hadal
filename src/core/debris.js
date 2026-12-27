@@ -1,18 +1,44 @@
 // ───────────────────────── what comes off, and where it goes: pieces of bodies, chips, splinters; things that break; heavy landings ─────────────────────────
 const CHIPS = 160;
+// One ball of a hundred and sixty corners becomes every bit that flies: i_e.y says which form it takes, i_e.x is its own number, so no two are alike.
+// 0 broken along planes (stone, slag), 1 a splinter, 2 a thin plate with a broken rim (shell, bone, glass, metal), 3 a soft lump with a side of skin.
+// i_d colour inside, roughness with metal and rest; i_e number, form, look and detail layer, heat; i_f colour of its old outer side, how wet it is
 const VS_CHIP =
   GLSL_COMMON +
-  `layout(location=0) in vec3 k_p;layout(location=1) in vec3 k_n;layout(location=6) in vec4 i_a;layout(location=7) in vec4 i_b;layout(location=8) in vec4 i_c;layout(location=9) in vec4 i_d;uniform mat4 uVP;out vec3 vP;flat out vec3 vN;flat out vec4 vC;out vec3 vL;
-void main(){vec4 q=vec4(k_p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=normalize(k_n/(s*s)*R);vC=i_d;vL=k_p;gl_Position=uVP*vec4(vP,1.);}`;
+  `layout(location=0) in vec3 k_p;layout(location=6) in vec4 i_a;layout(location=7) in vec4 i_b;layout(location=8) in vec4 i_c;layout(location=9) in vec4 i_d;layout(location=10) in vec4 i_e;layout(location=11) in vec4 i_f;uniform mat4 uVP;out vec3 vP;out vec3 vN;out vec3 vL;out float vO;flat out vec4 vC;flat out vec4 vE;flat out vec4 vF;
+float h1(float n){return fract(sin(n*127.1+i_e.x*311.7)*43758.5453);}
+vec3 hd(float n){return normalize(vec3(h1(n),h1(n+.31),h1(n+.73))*2.-1.+.001);}
+vec3 form(vec3 d){
+ if(i_e.y<.5){float r=1.25;for(int i=0;i<9;i++){float f=float(i),c=dot(d,hd(f));if(c>.05)r=min(r,(.50+.42*h1(f+.5))/c);}return d*r;}
+ if(i_e.y<1.5){float an=atan(d.z,d.x),y=d.y*(.72+.28*sin(an*3.+h1(1.)*6.3)),w=min(1.,(1.-abs(d.y))*5.)*(1.-.62*pow(abs(d.y),1.2+h1(2.)*2.))*(.8+.2*sin(d.y*11.+an*2.+h1(3.)*6.3));vec2 q=normalize(d.xz+vec2(1e-4))*w;q.x+=(y*y-.3)*(h1(4.)-.5)*3.;return vec3(q.x,y,q.y);}
+ if(i_e.y<2.5){vec2 q=normalize(d.xy+vec2(1e-4));float r=1.15;for(int i=0;i<6;i++){float f=float(i),a=(f+h1(f+7.)*.9)*1.0472;float c=dot(q,vec2(cos(a),sin(a)));if(c>.05)r=min(r,(.45+.55*h1(f+9.))/c);}float m=length(d.xy);vec2 xy=q*r*min(1.,m*1.35);float th=(.45+.55*smoothstep(-1.,1.,dot(xy,vec2(cos(h1(20.)*6.3),sin(h1(20.)*6.3)))))*(m<.74?1.:max(.0,(1.-m)/.26*.8+.2));return vec3(xy,sign(d.z)*th+dot(xy,xy)*(h1(21.)-.3)*1.6);}
+ float r=1.+.26*sin(dot(d,hd(1.))*3.3+h1(5.)*6.)+.17*sin(dot(d,hd(2.))*5.7+h1(6.)*6.)+.08*sin(dot(d,hd(3.))*10.+h1(7.)*6.);vec3 p=d*r;float t=.36+.12*sin(p.x*3.+h1(8.)*6.)+.09*sin(p.z*4.+h1(9.)*6.),u=clamp(.5+.5*(t-p.y)/.42,0.,1.);p.y=mix(t,p.y,u)-.42*u*(1.-u);return p;}
+void main(){vec3 d=normalize(k_p),p=form(d),a=normalize(cross(d,abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(d,a);vec3 n=cross(form(normalize(d+a*.1))-form(normalize(d-a*.1)),form(normalize(d+b*.1))-form(normalize(d-b*.1)));if(dot(n,d)<0.)n=-n;
+ vec4 q=vec4(p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=n/(s*s)*R;vL=p*s;
+ vO=i_e.y>2.5?smoothstep(.12,.26,p.y)*smoothstep(.2,.6,d.y):i_e.y>1.5?step(0.,d.z)*step(length(d.xy),.80):i_e.y>.5?step(.86,h1(11.))*step(0.,d.x):step(.5,dot(d,hd(0.)));vC=i_d;vE=i_e;vF=i_f;gl_Position=uVP*vec4(vP,1.);}`;
 const FS_CHIP =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `in vec3 vP;flat in vec3 vN;flat in vec4 vC;in vec3 vL;out vec4 o;uniform float uWet;
-void main(){vec3 V=normalize(uEye-vP),N=normalize(vN);if(!gl_FrontFacing)N=-N;float fl=floor(vC.a),me=mod(fl,4.)*.5,ro=fract(vC.a);float n=texture(uCau,vL.xy*.7+vL.z*.31).b;vec3 alb=vC.rgb*(.6+.8*n);ro=clamp(ro*(1.-.35*uWet),.08,1.);float a=max(ro*ro,.02);vec3 f0=mix(vec3(.04),alb,me),df=alb*(1.-me);float nv=clamp(dot(N,V),.03,1.),nl=max(dot(N,uL),0.);
- float sh=nl>0.?shadowAt(vP,N,nl,gl_FragCoord.xy):0.;vec3 Lc=uLC*cookie(vP)*sh,H=normalize(uL+V);vec3 col=Lc*(df*nl*.32+nl*dggx(max(dot(N,H),0.),a)*vsm(nv,nl,a)*fsch(f0,max(dot(V,H),0.))*.9);
+  `in vec3 vP;in vec3 vN;in vec3 vL;in float vO;flat in vec4 vC;flat in vec4 vE;flat in vec4 vF;out vec4 o;uniform float uWet;uniform sampler2DArray uDet;
+float sat1(float x){return clamp(x,0.,1.);}
+void main(){vec3 V=normalize(uEye-vP),G=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(G,V)<0.)G=-G;bool cr=vE.y<.5||vE.y>1.5&&vE.y<2.5;vec3 N=cr?G:normalize(vN);if(dot(N,G)<0.)N=-N;float fl=floor(vC.a),me=mod(fl,4.)*.5,ro=fract(vC.a),lk=floor(vE.z/64.),ly=vE.z-lk*64.,wet=vF.a;
+ // its own grain, from the picture of its stuff, laid on whichever side of it faces us
+ vec3 A=abs(normalize(cross(dFdx(vL),dFdy(vL))+1e-9));vec2 P=A.x>A.y&&A.x>A.z?vL.zy:A.y>A.z?vL.xz:vL.xy;P+=vE.x;float fp=max(length(dFdx(vL)),length(dFdy(vL))),sc=lk==4.?26.:lk==0.?30.:20.;vec4 g=textureLod(uDet,vec3(P*sc,ly),log2(max(fp*sc*float(textureSize(uDet,0).x),.001)));float n=texture(uCau,vL.xy*7.+vL.z*5.+vE.x).b,n2=texture(uCau,vL.zy*23.+vL.x*9.+vE.x*3.).a;
+ vec3 T=normalize(cross(N,vec3(.13,.31,.94))),B=cross(N,T);N=normalize(N+(T*(g.x-.5)+B*(g.y-.5))*(lk==10.||me>.4?.25:.9));
+ float O=smoothstep(.35,.65,vO+(n-.5)*.5);vec3 alb=mix(vC.rgb*(.5+.95*g.b),vF.rgb*(.55+.8*g.b),O),em=vec3(0.);ro=clamp(ro+(g.a-.5)*.3,.05,1.);
+ if(lk==4.){float s=texture(uCau,vec2(vL.x*40.+vL.z*31.,vL.y*1.7)+vE.x).b;alb*=.45+1.1*s;ro=.8;} // split along the grain
+ else if(lk==0.){float n3=texture(uCau,vL.xz*61.+vL.y*37.+vE.x).b,f=smoothstep(.56,.70,n+.35*(n3-.5));alb*=mix(.62,.30,smoothstep(.40,.62,n2+.4*(n3-.5))*(1.-O*.6));alb=mix(alb,vec3(.58,.40,.27)*(.6+.5*g.b),f*(1.-O)*.6);
+  // skin is pale and pored, sore round its edge, and blood has run over some of it
+  float e=1.-abs(vO*2.-1.);alb=mix(alb,vC.rgb*.30,sat1(e*1.2+smoothstep(.5,.64,n3+.3*(n2-.5))*.8)*O*.85);ro=mix(.36,.12,wet*(1.-.6*O));N=normalize(N+(T*(n3-.5)+B*(n2-.5))*.5);}
+ else if(lk==12.){float c=smoothstep(.10,.0,abs(n-.5+.4*(n2-.5)))+.25,h=vE.w*c*(1.-O*.7);em=vec3(3.4,1.5*h,.42*h*h)*h*h;alb*=1.-.6*h;}
+ ro=clamp(ro*(1.-.35*uWet),.05,1.);float a=max(ro*ro,.02);vec3 f0=mix(vec3(.04),alb,me),df=alb*(1.-me);float nv=clamp(dot(N,V),.03,1.),nl=max(dot(N,uL),0.),vis=visAt(vP);
+ float sh=nl>0.?shadowAt(vP,G,max(dot(G,uL),0.),gl_FragCoord.xy):0.;vec3 Lc=uLC*cookie(vP)*sh,H=normalize(uL+V);vec3 col=Lc*(df*nl*.32+nl*dggx(max(dot(N,H),0.),a)*vsm(nv,nl,a)*fsch(f0,max(dot(V,H),0.))*.9);
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);float n2=max(dot(N,l),0.);vec3 h=normalize(l+V);col+=uPC[i].rgb*wn*wn/(d2+.09)*(df*n2*.32+n2*dggx(max(dot(N,h),0.),max(a,.03))*vsm(nv,n2,a)*fsch(f0,max(dot(V,h),0.)));}
- float vis=visAt(vP);col+=df*mix(uAmbD,uAmbU,N.y*.5+.5)*(.18+.82*vis);col+=textureLod(uEnv,reflect(-V,N),ro*5.).rgb*(.12+.88*vis)*mix(vec3(.04),alb,me)*.9;o=vec4(min(col,vec3(60.)),step(3.5,fl));}`;
+ vec3 am=mix(uAmbD,uAmbU,N.y*.5+.5);col+=df*am*(.18+.82*vis);if(lk==0.){float w=dot(am,vec3(.3,.5,.2));col+=df*max(vec3(w*1.18,w,w*.92)-am,-am*.9)*.6*(.18+.82*vis);} // red needs some white light to live
+ vec3 en=textureLod(uEnv,reflect(-V,N),ro*5.).rgb*(.12+.88*vis);col+=en*mix(vec3(.04+.5*wet*pow(1.-nv,4.)),alb,me)*.9;
+ if(lk==10.)col=col*.6+textureLod(uEnv,refract(-V,N,.7),1.).rgb*(vC.rgb*.8+.15)*(.2+.8*vis);
+ o=vec4(min(col+em,vec3(60.)),step(3.5,fl));}`;
 const Chip = {
   t: new Float32Array(CHIPS), // life left
   p: new Float32Array(CHIPS * 3),
@@ -22,13 +48,18 @@ const Chip = {
   s: new Float32Array(CHIPS * 3),
   c: new Float32Array(CHIPS * 4),
   f: new Uint8Array(CHIPS), // 1 at rest, 2 in water
+  e: new Float32Array(CHIPS * 4), // its number, its form, look and layer of its stuff, whether it was hot
+  o: new Float32Array(CHIPS * 4), // the colour of its old outer side, and how wet it is
+  a: new Float32Array(CHIPS), // for how long it has been out
+  b: new Array(CHIPS).fill(null), // what it leaves where it lands
 };
 const CHIP_SHAPE = {
-  // half sizes in metres: least, most
-  splinter: [0.002, 0.0045, 0.02, 0.075, 0.0018, 0.004],
-  flake: [0.005, 0.016, 0.004, 0.014, 0.0012, 0.003],
-  shard: [0.006, 0.02, 0.008, 0.026, 0.002, 0.006],
-  stone: [0.006, 0.022, 0.006, 0.018, 0.005, 0.016],
+  // half sizes in metres: least, most; then its form and, if nobody says what it is made of, its stuff
+  splinter: [0.0018, 0.0042, 0.02, 0.075, 0.0016, 0.0036, 1, 'wood'],
+  flake: [0.005, 0.016, 0.004, 0.014, 0.0009, 0.0022, 2, 'shell'],
+  shard: [0.006, 0.02, 0.008, 0.026, 0.0016, 0.0044, 2, 'shell'],
+  stone: [0.006, 0.022, 0.006, 0.018, 0.005, 0.016, 0, 'stone'],
+  gob: [0.007, 0.018, 0.004, 0.0105, 0.006, 0.015, 3, 'flesh'],
 };
 function chipMove(C, n, dt) {
   const { t, p, v, q, w, f } = C;
@@ -72,9 +103,8 @@ const Debris = {
   things: [], // breakable things standing about
   init() {
     Section.init();
-    // one irregular stone, squashed and stretched into every chip there is
+    // one ball: the shader makes of it every chip there is
     const P = [],
-      N = [],
       ph = (1 + Math.sqrt(5)) / 2,
       V0 = [
         [-1, ph, 0],
@@ -89,57 +119,67 @@ const Debris = {
         [ph, 0, 1],
         [-ph, 0, -1],
         [-ph, 0, 1],
-      ].map((a, i) => vmul(vnorm(a), [1, 0.72, 0.95, 0.8, 1.05, 0.7, 0.92, 1, 0.75, 1, 0.86, 1][i])),
+      ].map(a => vnorm(a)),
       F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
-    for (let i = 0; i < 60; i += 3) {
-      const a = V0[F[i]],
-        b = V0[F[i + 1]],
-        c = V0[F[i + 2]],
-        n = vnorm(vcross(vsub(b, a), vsub(c, a)));
-      for (const v of [a, b, c]) {
-        P.push(...v);
-        N.push(...n);
-      }
-    }
+    const split = (a, b, c, k) => {
+      if (!k) return void P.push(...a, ...b, ...c);
+      const d = vnorm(vadd(a, b)),
+        e = vnorm(vadd(b, c)),
+        f = vnorm(vadd(c, a));
+      split(a, d, f, k - 1);
+      split(d, b, e, k - 1);
+      split(f, e, c, k - 1);
+      split(d, e, f, k - 1);
+    };
+    for (let i = 0; i < 60; i += 3) split(V0[F[i]], V0[F[i + 1]], V0[F[i + 2]], R.q > 1 ? 2 : 1);
+    this.nv = P.length / 3;
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
-    for (const [l, A] of [
-      [0, P],
-      [1, N],
-    ]) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(A), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0);
-    }
-    this.buf = new Float32Array(CHIPS * 16);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    this.buf = new Float32Array(CHIPS * 24);
     this.vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, this.buf.byteLength, gl.DYNAMIC_DRAW);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       gl.enableVertexAttribArray(6 + i);
-      gl.vertexAttribPointer(6 + i, 4, gl.FLOAT, false, 64, i * 16);
+      gl.vertexAttribPointer(6 + i, 4, gl.FLOAT, false, 96, i * 16);
       gl.vertexAttribDivisor(6 + i, 1);
     }
     gl.bindVertexArray(null);
     this.ready = true;
   },
-  chip(shape, p, v, col, metal, rough, k = 1, life = 7) {
+  // matter: the name of its stuff. o: { out: colour of its old side, blood: what it leaves where it lands, wet }
+  chip(shape, p, v, col, metal, rough, k = 1, life = 7, matter, o) {
     const C = Chip,
       i = this.next,
       S = CHIP_SHAPE[shape] || CHIP_SHAPE.shard,
+      m = MATTER[matter || (metal ? 'iron' : S[7])] || MATTER.stone,
+      out = (o && o.out) || col,
+      old = o && o.out ? 1 : 0.62, // its old side is weathered
       a = i * 3,
       b = i * 4;
     this.next = (i + 1) % this.cap;
     C.t[i] = life * rnd(0.7, 1.2);
+    const li = rnd(0.78, 1.18);
     for (let c = 0; c < 3; c++) {
       C.p[a + c] = p[c];
       C.v[a + c] = v[c];
       C.w[a + c] = rnd(-16, 16);
       C.s[a + c] = lerp(S[c * 2], S[c * 2 + 1], pow(random(), 1.6)) * k;
-      C.c[b + c] = col[c] * rnd(0.75, 1.2);
+      C.c[b + c] = col[c] * li * rnd(0.95, 1.05);
     }
     C.c[b + 3] = (metal ? 2 : 0) + clamp(rough, 0.05, 0.95);
+    C.e[b] = random() * 9;
+    C.e[b + 1] = S[6];
+    C.e[b + 2] = (shape === 'gob' ? 0 : m.look) * 64 + max(0, LAYERS.indexOf(m.tex));
+    C.e[b + 3] = m.look === 12 ? 1 : 0;
+    for (let c = 0; c < 3; c++) C.o[b + c] = out[c] * old * li;
+    C.o[b + 3] = o && o.blood ? 1 : 0;
+    C.a[i] = 0;
+    C.b[i] = (o && o.blood) || null;
     const q = qnorm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
     for (let c = 0; c < 4; c++) C.q[b + c] = q[c];
     C.f[i] = 0;
@@ -155,7 +195,24 @@ const Debris = {
       const s = rnd(1, 3.4),
         v = [dir[0] * s + rnd(-1.3, 1.3), dir[1] * s + rnd(0.2, 2.2), dir[2] * s + rnd(-1.3, 1.3)];
       if (from) for (let k = 0; k < 3; k++) v[k] += from[k] * rnd(0.05, 0.25);
-      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, rnd(0.75, 1.9));
+      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, rnd(0.75, 1.9), 7, matter);
+    }
+  },
+  // Soft lumps out of a body: few, no two of a size. h: the hide they come from; at: a function that gives the next place; r: how large the cut was
+  gobs(h, at, dir, n, r, from) {
+    if (!this.ready || Wounds.level !== 'full') return;
+    const I = { ...(INSIDE[h.def.inside.is || h.def.inside] || INSIDE.meat), ...(h.def.inside.is ? h.def.inside : 0) },
+      blood = spillOf(h.def.blood),
+      k0 = clamp(r / 0.05, 0.6, 2.1);
+    for (let i = 0; i < n; i++) {
+      const s = rnd(0.7, 2.6),
+        v = [dir[0] * s + rnd(-0.9, 0.9), dir[1] * s + rnd(0.3, 1.9), dir[2] * s + rnd(-0.9, 0.9)],
+        fat = random() < 0.16,
+        l = I.flesh[0] * 0.25 + I.flesh[1] * 0.68 + I.flesh[2] * 0.07;
+      if (from) for (let c = 0; c < 3; c++) v[c] += from[c] * rnd(0.04, 0.18);
+      const red = I.look > 2 ? I.flesh.slice(0, 3) : [lerp(I.flesh[0], l * 2.1, 0.5), lerp(I.flesh[1], l * 0.46, 0.5), lerp(I.flesh[2], l * 0.42, 0.6)],
+        c = fat ? vlerp(vmul(I.fat, 0.85), red, 0.3) : red;
+      this.chip('gob', at(), v, c, 0, 0.3, k0 * lerp(0.55, 1.35, pow(random(), 1.5)), 11, 'flesh', { out: random() < 0.6 ? MATTER.skin.c : c, blood });
     }
   },
   step(dt) {
@@ -163,7 +220,9 @@ const Debris = {
     const C = Chip;
     chipMove(C, CHIPS, dt);
     for (let i = 0; i < CHIPS; i++) {
-      if (C.t[i] <= 0 || C.f[i] & 1) continue;
+      if (C.t[i] <= 0) continue;
+      C.a[i] += dt;
+      if (C.f[i] & 1) continue;
       const a = i * 3,
         y = C.p[a + 1];
       if (y > 1.2) continue;
@@ -172,18 +231,26 @@ const Debris = {
         C.f[i] |= 2;
         R.splash(C.p[a], C.p[a + 2], 0.07, -0.03);
       }
-      const r = min(C.s[a], C.s[a + 1], C.s[a + 2]);
+      const r = min(C.s[a], C.s[a + 1], C.s[a + 2]),
+        soft = C.b[i];
       if (y < g + r) {
-        C.p[a + 1] = g + r;
+        C.p[a + 1] = g + r * (soft ? 0.7 : 0.9);
         const vy = C.v[a + 1];
-        if (vy < -0.7 && !(C.f[i] & 2)) {
-          C.v[a + 1] = -vy * 0.38;
-          C.v[a] *= 0.66;
-          C.v[a + 2] *= 0.66;
+        if (soft && !(C.f[i] & 6)) {
+          // it lands with a slap, and lies in what ran out of it
+          C.f[i] |= 4;
+          const l = hypot(C.v[a], C.v[a + 2]);
+          Stains.add(C.p[a], C.p[a + 2], max(C.s[a], C.s[a + 2]) * rnd(1.5, 2.4), { blood: soft, dir: atan2(C.v[a + 2], C.v[a]), long: 1 + min(0.9, l * 0.35), tail: 0.4 });
+        }
+        if (vy < (soft ? -2.4 : -0.7) && !(C.f[i] & 2)) {
+          C.v[a + 1] = -vy * (soft ? 0.16 : 0.38);
+          C.v[a] *= soft ? 0.45 : 0.66;
+          C.v[a + 2] *= soft ? 0.45 : 0.66;
           for (let c = 0; c < 3; c++) C.w[a + c] = C.w[a + c] * 0.5 + rnd(-4, 4);
         } else {
           C.f[i] |= 1;
           C.v[a] = C.v[a + 1] = C.v[a + 2] = 0;
+          this.lie(i);
         }
       }
     }
@@ -192,6 +259,28 @@ const Debris = {
         this.pieces[i].free();
         this.pieces.splice(i, 1);
       }
+  },
+  // nothing comes to rest on its edge: turn it so that its thinnest way is up
+  lie(i) {
+    const C = Chip,
+      a = i * 3,
+      b = i * 4,
+      s = [C.s[a], C.s[a + 1], C.s[a + 2]],
+      k = s[0] < s[1] ? (s[0] < s[2] ? 0 : 2) : s[1] < s[2] ? 1 : 2,
+      q = [C.q[b], C.q[b + 1], C.q[b + 2], C.q[b + 3]],
+      e = [0, 0, 0];
+    e[k] = 1;
+    const u = qrot(q, e),
+      up = C.b[i] && k === 1 ? 1 : u[1] < 0 ? -1 : 1, // (what has skin shows it)
+      d = u[1] * up,
+      // the shortest turn from u to the vertical, then the turn it had
+      t = qnorm([-u[2] * up, 0, u[0] * up, 1 + d + 1e-4]);
+    const [x, y, z, w] = t,
+      [X, Y, Z, W] = q;
+    C.q[b] = w * X + x * W + y * Z - z * Y;
+    C.q[b + 1] = w * Y - x * Z + y * W + z * X;
+    C.q[b + 2] = w * Z + x * Y - y * X + z * W;
+    C.q[b + 3] = w * W - x * X - y * Y - z * Z;
   },
   // chips are solid: drawn with the scene, before the water and the mist
   draw(VP, eye) {
@@ -203,7 +292,7 @@ const Debris = {
       if (C.t[i] <= 0) continue;
       const a = i * 3,
         b = i * 4,
-        o = n++ * 16,
+        o = n++ * 24,
         k = min(1, C.t[i] * 1.5),
         x = C.q[b],
         y = C.q[b + 1],
@@ -226,16 +315,22 @@ const Debris = {
       B[o + 11] = C.p[a + 2];
       for (let c = 0; c < 4; c++) B[o + 12 + c] = C.c[b + c];
       if (C.f[i] & 1) B[o + 15] += 4; // lying still: its pixels may be kept from one picture to the next
+      for (let c = 0; c < 4; c++) {
+        B[o + 16 + c] = C.e[b + c];
+        B[o + 20 + c] = C.o[b + c];
+      }
+      B[o + 19] *= Math.exp(-C.a[i] * 0.55);
+      B[o + 23] *= Math.exp(-C.a[i] * 0.05);
     }
     if (!n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 16);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 24);
     const p = R.P.chip.use();
     R.lit(p, eye);
     p.set('uVP', VP);
     gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(this.vao);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 60, n);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, this.nv, n);
   },
   // something heavy has come down. m: 1 the hero, 4 the Hermit, 10 Ondrel. Sound, wind, shake and light are Impact's; the marks it leaves are ours
   land(p, m = 1, o = {}) {
@@ -263,7 +358,7 @@ const Debris = {
         d = rnd(0.5, 1.5) * r,
         x = p[0] + sin(a) * d,
         z = p[2] + cos(a) * d;
-      this.chip('stone', [x, max(World.height(x, z), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER.stone.c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5);
+      this.chip('stone', [x, max(World.height(x, z), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER.stone.c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5, 'stone');
     }
   },
   // a sheet of water thrown up in a ring, breaking into drops
