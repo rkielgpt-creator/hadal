@@ -1011,6 +1011,7 @@ function paintWound(h, w) {
   }
   if (hi >= lo) h.touched(lo, hi + 1);
 }
+const UPWARD = [0, 1, 0];
 // ───────────────────────── a blow, from the first touch until the edge has left the body ─────────────────────────
 class Blow {
   constructor() {
@@ -1023,6 +1024,7 @@ class Blow {
     this.p = [0, 0, 0];
     this.v = [0, 0, 0];
     this.n = [0, 0, 0];
+    this.b = [0, 0, 0];
   }
   start(foe, hide, o) {
     this.told = this.hung = false;
@@ -1128,29 +1130,23 @@ class Blow {
     if (M.hard > 0.5) {
       if (M.metal || M.hot) FX.sparks(p, M.metal ? 5 : 2, vnorm(vadd(vmul(n, 0.6), vmul(v, 0.12))), [3.4, 1.9, 0.7], 5 + min(6, sp * 0.4));
       Debris.throwChips(p, n, this.matter, 1, null, v);
+      if (this.last >= 0) this.last = Spill.cast(this.last, this.k, p, v, n, this.back(j), o.pl || UPWARD, 0.6 * (o.power || 1)); // what it brings along out of the flesh
       return;
     }
     if (M.chips) Debris.throwChips(p, n, this.matter, 1, null, v);
     const s = this.hide.def.blood;
     if (Wounds.level === 'none' || !s.run) return;
-    const less = Wounds.level === 'less';
+    // every step the edge takes through it throws up a little more of the film it leaves behind (core/spill.js)
     this.far += 1;
-    // the rope keeps the shape of the stroke: neighbours leave at nearly the same speed, swelling and thinning slowly along it
-    const w = this.far * 0.45 + this.k,
-      a = 0.1 + 0.035 * sin(w * 1.3 + o.power * 7),
-      e = 1 + 0.35 * sin(w * 0.8);
-    if (!less)
-      this.last = Spill.rope(
-        this.last,
-        this.k,
-        p,
-        [v[0] * a + n[0] * 1.5 * e, v[1] * a + n[1] * 1.2 * e + 0.9 + 0.3 * sin(w), v[2] * a + n[2] * 1.5 * e],
-        (0.0135 + 0.006 * sin(w * 2.1)) * (s.thick || 1) * (0.8 + 0.35 * o.power),
-        2.4,
-      );
-    if (!less && o.power > 0.9)
-      this.last2 = Spill.rope(this.last2, this.k, p, [v[0] * a * 1.7 + n[0] * 0.8, v[1] * a * 1.7 + 1.7 + 0.5 * cos(w * 0.7), v[2] * a * 1.7 + n[2] * 0.8], (0.008 + 0.004 * cos(w * 1.7)) * (s.thick || 1), 2.4);
-    Spill.burst(p, vnorm([v[0] * 0.13 + n[0], v[1] * 0.13 + n[1] + 0.35, v[2] * 0.13 + n[2]]), { blood: s, amount: 0.22 * o.power, speed: 1.4 + sp * 0.13, wide: 0.42 });
+    this.last = Spill.cast(this.last, this.k, p, v, n, this.back(j), o.pl || UPWARD, o.power || 1);
+  }
+  // from its point back along the blade: away from the body, whatever way the skin faces just there
+  back(j) {
+    const b = this.b;
+    for (let c = 0; c < 3; c++) b[c] = gEdge[j + c] - gEdge[j + 3 + c];
+    const l = hypot(b[0], b[1], b[2]) || 1;
+    for (let c = 0; c < 3; c++) b[c] /= l;
+    return b;
   }
   // the best single wound through all the places it has been
   fit() {
