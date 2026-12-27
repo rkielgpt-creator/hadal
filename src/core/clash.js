@@ -14,6 +14,8 @@ const Clash = {
     const m = World.mat ? World.mat(x, z) : 0;
     return typeof m === 'string' && MATTER[m] ? m : g < -0.02 ? 'silt' : 'stone';
   },
+  // and what a blade finds there: the boards of a room, or whatever the land is
+  under: (x, z, g) => (g < -0.02 ? 'silt' : Snd.madeOf(Snd.floor([x, g, z]))),
   // the hero's edge has moved from (a0,b0) to (a1,b1) and met nothing alive
   edge(p, a0, b0, a1, b1, dt, big) {
     if (this.key !== p.hits) {
@@ -53,7 +55,7 @@ const Clash = {
         g = World.height(x, z);
       if (g < 0 && y < 0.02 && this.n < 26) {
         // through the water: a sheet of it goes with the blade
-        this.n++;
+        if (!this.n++) Snd.play('sliceWater', { p: [x, 0, z], v: big ? 1 : 0.7, r: rnd(0.92, 1.1) * (big ? 0.85 : 1) });
         R.splash(x, z, 0.12, -0.05);
         const id = Spill.id('water');
         for (let i = 0; i < 2 * Spill.q; i++) Spill.bead(id, x, 0.03, z, v[0] * rnd(0.15, 0.4) + rnd(-0.5, 0.5), rnd(0.8, 2.6), v[2] * rnd(0.15, 0.4) + rnd(-0.5, 0.5), rnd(0.003, 0.009), 1.4, 2);
@@ -62,12 +64,12 @@ const Clash = {
         if (this.dug) this.scar(big);
         continue;
       }
-      const m = this.ground(x, z, g),
+      const m = this.under(x, z, g),
         M = MATTER[m],
         at = [x, max(g, 0) + 0.02, z];
       if (!this.dug) {
         this.dug = { a: [x, z], b: [x, z], m };
-        Snd.play(M.hard > 0.5 ? 'scrapeStone' : 'cutCloth', { p: at, v: 0.6, r: rnd(0.9, 1.1) });
+        Snd.scrapes(m, { p: at, v: 0.6, r: rnd(0.9, 1.1) });
         G.shake(0.1);
       }
       this.dug.b[0] = x;
@@ -120,10 +122,11 @@ const Clash = {
         T = [-n[2], 0, n[0]];
       this.rung.add(q);
       FX.sparks(at, M.hard > 0.5 ? (big ? 22 : 12) : 2, vnorm(vadd(vmul(n, 0.8), vmul(v, 0.05))), [3.6, 1.9, 0.7], 6);
-      Debris.throwChips(at, n, m, big ? 9 : 5, null, v);
+      if (M.chips) Debris.throwChips(at, n, m, big ? 9 : 5, null, v);
+      else if (m === 'leather') Spill.burst(at, vnorm([n[0], 0.5, n[2]]), { blood: 'water', amount: big ? 0.5 : 0.3, speed: 2.2 }); // a stem is full of the sea
       FX.dust(at, 3, 0.25);
-      WallMarks.groove(at, n, atan2(v[1], vdot(v, T)), clamp(s * 0.022, 0.12, 0.4));
-      Snd.play(m === 'wood' ? 'strikeWood' : 'strikeStone', { p: at, v: big ? 1 : 0.7, r: rnd(0.92, 1.08) });
+      WallMarks.groove(at, n, atan2(v[1], vdot(v, T)), clamp(s * 0.022, 0.12, 0.4), M.c);
+      Snd.strikes(m, { p: at, v: big ? 1 : 0.7, r: rnd(0.92, 1.08) });
       G.shake(big ? 0.3 : 0.16);
       if (Input.buzz) Input.buzz(big ? 45 : 22);
       const r = (p.mo && p.mo.recoil) || p.recoil;
