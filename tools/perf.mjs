@@ -1,4 +1,4 @@
-// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--page out.png] [--level 0] [--root dir] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--up [0.62,1.55]] [--heading 0] [--no EXT_color_buffer_float,dual]
+// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--page out.png] [--level 0] [--root dir] [--two] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--up [0.62,1.55]] [--heading 0] [--no EXT_color_buffer_float,dual]
 // Measures one repeatable view of the game from the source tree (dev.html).
 // Run python3 tools/prepare.py and python3 tools/manifest.py first.
 //
@@ -16,6 +16,7 @@
 // The same seed, steps and camera are used every run, so --shot pictures can be compared. --shot is the canvas as it was drawn;
 // --page is the page as the browser shows it, the canvas stretched over the stage at the screen's own pixels (and the HUD on it).
 // --level: the governor's level (App.level, 0 to 5). --root: another copy of the game to measure with this tool.
+// --two: grade and FXAA as two passes (R.two), to hold the one pass against.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -29,6 +30,7 @@ const opt = (k, d) => {
 };
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const pageShot = opt('page', ''), level = +opt('level', 0);
+const two = A.includes('--two') && A.splice(A.indexOf('--two'), 1).length > 0;
 const tier = +opt('tier', 1), frames = +opt('frames', 5), shot = opt('shot', ''), dpr = +opt('dpr', 3);
 const meshes = A.includes('--meshes') && A.splice(A.indexOf('--meshes'), 1).length > 0; // also list which meshes carry the triangles of each pass
 const walk = +opt('walk', 0), heading = +opt('heading', 0);
@@ -80,7 +82,7 @@ try {
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
   const out = await page.evaluate(
-    async ({ tier, region, frames, shot, meshes, turn, code, walk, heading, up, level }) => {
+    async ({ tier, region, frames, shot, meshes, turn, code, walk, heading, up, level, two }) => {
       window.FORCE_Q = tier;
       Opt.v.q = tier;
       Opt.v.shake = 0;
@@ -126,6 +128,7 @@ try {
       }
       R.Q.px = px;
       if (up) R.upK = up;
+      if (two) (R.two = 1), (R.main = null);
       App.resize(true);
       if (level) App.level(level);
       for (let i = 0; i < 3; i++) {
@@ -238,7 +241,7 @@ try {
         png,
       };
     },
-    { tier, region, frames, shot, meshes, turn, code, walk, heading, up, level },
+    { tier, region, frames, shot, meshes, turn, code, walk, heading, up, level, two },
   );
   if (pageShot) await page.screenshot({ path: pageShot });
   if (shot) fs.writeFileSync(shot, Buffer.from(out.png.split(',')[1], 'base64'));
