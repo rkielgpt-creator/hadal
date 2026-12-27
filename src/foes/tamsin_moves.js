@@ -175,7 +175,7 @@ const TAM_MOVES = {};
     [2.2, { back: [2, 0, 0], head: [-8, 6, 0], jaw: 2, puff: 0 }],
     [3.0, all],
   ], { feet: 1, hit: [[1.28, 1.3]], edge: false, dmg: 0, parry: false, swing: false, peak: 0.9, release: 1, track: 0.3, trail: false, armour: 1,
-    use: { near: 1.5, far: 13, arc: 3.2, w: 0.9, cost: 18, cool: 17, tags: ['patient', 'escape'], when: m => m.f.peal.lip > 2.6 } });
+    use: { near: 1.5, far: 13, arc: 3.2, w: 0.9, cost: 18, cool: 17, tags: ['patient', 'escape'], when: m => m.f.peal.lip > 2.6, score: m => (m.f.men.some(f => f.cold && !f.dead) ? 2 : 1) } });
   // the door comes open by itself when she blows on it hard enough
   K('blast', 4.6, [
     [0, all],

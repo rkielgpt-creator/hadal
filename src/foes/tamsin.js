@@ -214,6 +214,14 @@ class Tamsin extends Beast {
     const p = G.player.pos;
     return this.out() < 9.5 && this.out(p) < 11 && this.peal.lip > 3.5 && this.hp < this.maxHp * 0.86;
   }
+  // what this fight is about is seen in every fight, wherever he stands. If it has not been by now, this is the moment
+  get due() {
+    const seen = this.mind.used,
+      left = this.hp / this.maxHp;
+    if (left < (this.phase === 1 ? 0.74 : 0.42) && !seen.leap && this.canLeap()) return 'leap';
+    if (left < 0.26 && !seen.stream && !seen.fissure) return this.dist() < 2.8 ? 'stream' : 'fissure';
+    return '';
+  }
   // ───── hands. What she casts is on its feet, such as they are, as long as it is hot
   get short() {
     if (this.phase !== 1 || !this.held || this.full < 0.48 || G.time < this.nextMan || this.hp > this.maxHp * 0.94) return false;
@@ -312,6 +320,8 @@ class Tamsin extends Beast {
         this.perform('tap', { sure: true, hold: 0, wind: 1, rec: 1 });
         return;
       }
+      const k = this.mind.cool < 0.15 && Troupe.may(this) && this.due;
+      if (k) return this.perform(k);
       this.said += dt;
       if (this.said > 26 && this.dist() > 2) {
         this.said = rnd(-14, 0);
@@ -373,6 +383,20 @@ class Tamsin extends Beast {
     if (q[1] > 2.06 || q[1] < 1.4) return '';
     return this.p('door') > 0.45 && abs(a) < 0.75 ? 'fire' : 'iron';
   }
+  // what can be taken from her for now: she will see the ladle dry before she sees the end
+  get yields() {
+    return this.phase === 1 ? max(0, this.hp - this.maxHp * 0.36) : 1e9;
+  }
+  onBurn(p, d) {
+    super.onBurn(p, min(d, this.yields));
+    this.gust = 1.6;
+  }
+  // she gets up off the blade with her door still open, and she knows what to do about somebody that close
+  outlive() {
+    super.outlive();
+    this.mind.next = random() < 0.5 ? 'stamp' : 'blast';
+    this.mind.nt = 0;
+  }
   hurt(d, poise, h) {
     if (this.dormant || this.dead || this.state === 'spit') return super.hurt(d, poise, h);
     const at = this.where(h),
@@ -386,9 +410,7 @@ class Tamsin extends Beast {
       poise *= 1.3;
     } else if (at === 'iron') d *= 0.85;
     if (this.fly > 1) poise = 0;
-    // she will see the ladle dry before she sees the end
-    if (this.phase === 1) d = min(d, max(0, this.hp - this.maxHp * 0.36) / (this.open > 0 ? 1.4 : 1));
-    const r = super.hurt(d, poise, h);
+    const r = super.hurt(min(d, this.yields / (this.open > 0 ? 1.4 : 1)), poise, h);
     // she does not stop for it, but she says what she thinks of it
     if (!this.dead && this.state !== 'open' && !busy && (h.heavy || at === 'fire' || random() < 0.4) && G.time > (this.cried || 0)) {
       this.cried = G.time + rnd(1.1, 2.2);
@@ -427,7 +449,7 @@ class Tamsin extends Beast {
       // all over herself
       t += 0.9;
       this.full = 0;
-      this.hp = max(this.phase === 1 ? this.maxHp * 0.36 : 1, this.hp - this.maxHp * 0.035);
+      this.hp = max(1, this.hp - min(this.yields, this.maxHp * 0.035));
       const p = this.sk.attach(TB.chest, [0.3, 1.9, 0.3]);
       for (let i = 0; i < 5; i++) Spill.burst(vadd(p, [rnd(-0.3, 0.3), rnd(-0.5, 0.4), rnd(-0.3, 0.3)]), vnorm([rnd(-1, 1), 0.6, rnd(-1, 1)]), { blood: 'bell', amount: 1.2, speed: 2.8, wide: 0.7 });
       FX.embers(p, 40, 2.4);

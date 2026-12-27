@@ -312,7 +312,7 @@ class Creature extends Foe {
     const crit = this.open > 0;
     if (crit) d *= 1.4;
     this.hp -= d;
-    this.stance += h.heavy ? poise : poise * LIGHT_SHAKES;
+    if (this.state !== 'open') this.stance += h.heavy ? poise : poise * LIGHT_SHAKES; // one that has lost its balance has none to lose
     this.effort = 1;
     this.bleed(h);
     this.mind.tell('hurt', d / this.maxHp);
@@ -437,6 +437,18 @@ class Creature extends Foe {
     this.hitT = 0.8;
     this.burn = 1;
     this.diePend = this.hp <= 0;
+  }
+  // it has outlived a finish. Nobody is run through twice for one opening: it stays down for a breath, and gets up the way it gets up out of standing open
+  outlive() {
+    const m = this.moves.open,
+      t = m ? min(m.dur, 1.2) : 0.8;
+    this.open = this.stance = 0;
+    this.set('open', t);
+    this.clip = null;
+    if (!m) return;
+    this.play(m, 12);
+    this.ct = m.dur - t;
+    if (m.root) this.rootL = m.rootAt(this.ct);
   }
   die(h) {
     this.dead = true;
@@ -578,7 +590,7 @@ class Creature extends Foe {
     } else if (S === 'spit') {
       this.brought();
       if (this.diePend && this.st > this.pulled) this.die();
-      else if (this.st > (c ? c.dur : 1.6)) this.breakOpen(1.2);
+      else if (this.st > (c ? c.dur : 1.6)) this.outlive();
     } else if (S === 'emerge') {
       if (!c || this.ct >= c.dur) this.ready(9);
     } else if (S === 'die') this.dying(dt);
