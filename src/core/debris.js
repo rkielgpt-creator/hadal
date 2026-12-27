@@ -32,7 +32,7 @@ void main(){vec3 V=normalize(uEye-vP),G=normalize(cross(dFdx(vP),dFdy(vP)));if(d
  float O=smoothstep(.35,.65,vO+(n-.5)*.5);if(lk==8.&&vF.r>vF.g*4.)O*=smoothstep(.40,.60,n+.5*(n2-.5))*(.75+.25*n2); // blood on bone lies in patches
 vec3 alb=mix(vC.rgb*(.5+.95*g.b),vF.rgb*(.55+.8*g.b),O),em=vec3(0.);ro=clamp(ro+(g.a-.5)*.3,.05,1.);
  if(lk==4.){float s=texture(uCau,vec2(vL.x*40.+vL.z*31.,vL.y*1.7)+vE.x).b;alb*=.45+1.1*s;ro=.8;} // split along the grain
- else if(lk==0.){float n3=texture(uCau,vL.xz*61.+vL.y*37.+vE.x).b,f=smoothstep(.56,.70,n+.35*(n3-.5));alb*=mix(.62,.30,smoothstep(.40,.62,n2+.4*(n3-.5))*(1.-O*.6));alb=mix(alb,vec3(.58,.40,.27)*(.6+.5*g.b),f*(1.-O)*.6);
+ else if(lk==0.){float n3=texture(uCau,vL.xz*61.+vL.y*37.+vE.x).b,f=smoothstep(.50,.62,n3+.6*(n2-.5))*smoothstep(.44,.62,n);alb*=mix(.62,.30,smoothstep(.40,.62,n2+.4*(n3-.5))*(1.-O*.6));alb=mix(alb,mix(vec3(.50,.33,.20),vC.rgb*2.,.35)*(.5+.5*g.b),f*(1.-O)*.55);
   // skin is pale and pored, sore round its edge, and blood has run over some of it
   float e=1.-abs(vO*2.-1.);alb=mix(alb,vC.rgb*.30,sat1(e*1.2+smoothstep(.5,.64,n3+.3*(n2-.5))*.8)*O*.85);ro=mix(.36,.12,wet*(1.-.6*O));N=normalize(N+(T*(n3-.5)+B*(n2-.5))*.5);}
  else if(lk==12.){float c=smoothstep(.10,.0,abs(n-.5+.4*(n2-.5)))+.25,h=vE.w*c*(1.-O*.7);em=vec3(3.4,1.5*h,.42*h*h)*h*h;alb*=1.-.6*h;}
@@ -216,10 +216,10 @@ const Debris = {
         fat = random() < 0.16,
         l = I.flesh[0] * 0.25 + I.flesh[1] * 0.68 + I.flesh[2] * 0.07;
       if (from) for (let c = 0; c < 3; c++) v[c] += from[c] * rnd(0.04, 0.18);
-      // soaked in its own blood: dark, and red even where the flesh is grey
+      // soaked in its own blood: dark, and red even where the flesh is grey (the skin on some is livid, and stained too: clean and tan they looked like nuts)
       const red = I.look > 2 ? I.flesh.slice(0, 3) : [lerp(I.flesh[0], l * 2.1, 0.6) * 0.62, lerp(I.flesh[1], l * 0.3, 0.8) * 0.62, lerp(I.flesh[2], l * 0.26, 0.85) * 0.62],
-        c = fat ? vlerp(vmul(I.fat, 0.6), red, 0.45) : red;
-      this.chip('gob', at(), v, c, 0, 0.3, k0 * lerp(0.45, 1.15, pow(random(), 1.8)), 11, 'flesh', { out: random() < 0.35 ? vmul(MATTER.skin.c, 0.7) : c, blood });
+        c = fat ? vlerp(vmul(I.fat, 0.5), red, 0.62) : red;
+      this.chip('gob', at(), v, c, 0, 0.3, k0 * lerp(0.45, 1.15, pow(random(), 1.8)), 11, 'flesh', { out: random() < 0.22 ? vlerp([0.2, 0.165, 0.155], red, 0.6) : c, blood });
     }
   },
   step(dt) {
@@ -246,8 +246,16 @@ const Debris = {
         if (soft && !(C.f[i] & 6)) {
           // it lands with a slap, and lies in what ran out of it
           C.f[i] |= 4;
-          const l = hypot(C.v[a], C.v[a + 2]);
-          Stains.add(C.p[a], C.p[a + 2], max(C.s[a], C.s[a + 2]) * rnd(1.5, 2.4), { blood: soft, dir: atan2(C.v[a + 2], C.v[a]), long: 1 + min(0.9, l * 0.35), tail: 0.4 });
+          // (the print is hardly larger than the lump; what the slap drives out of it goes on ahead in small drops)
+          const l = hypot(C.v[a], C.v[a + 2]),
+            r0 = max(C.s[a], C.s[a + 2]) * rnd(0.85, 1.35),
+            d = atan2(C.v[a + 2], C.v[a]);
+          Stains.add(C.p[a], C.p[a + 2], r0, { blood: soft, dir: d, long: 1 + min(0.9, l * 0.35), tail: 0.4, mm: 0.7 });
+          for (let k = R.q + round(random()); k > 0; k--) {
+            const e = d + rnd(-1, 1) * (l > 0.5 ? 0.9 : 3),
+              w = r0 * rnd(1.4, 3.4);
+            Stains.add(C.p[a] + cos(e) * w, C.p[a + 2] + sin(e) * w, r0 * rnd(0.08, 0.24), { blood: soft, dir: e, long: rnd(1, 2), tail: 0.3 });
+          }
         }
         if (vy < (soft ? -2.4 : -0.7) && !(C.f[i] & 2)) {
           C.v[a + 1] = -vy * (soft ? 0.16 : 0.38);
