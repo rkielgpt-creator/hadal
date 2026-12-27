@@ -2146,7 +2146,7 @@ const Tissue = {
     for (let t = 0; t < 6; t++) {
       const free = [0, 0, 0];
       for (const x of this.items) if (!x.on) free[x.kind]++;
-      if (free[0] >= 3 && free[1] >= 10 && free[2] >= 6 && this.sites.some(s => !s.on)) return;
+      if (free[0] >= (R.q ? 3 : 2) && free[1] >= (R.q ? 10 : 5) && free[2] >= (R.q ? 6 : 4) && this.sites.some(s => !s.on)) return;
       let old = null;
       for (const s of this.sites) if (s.on && (!old || s.born < old.born)) old = s;
       if (!old) return;
@@ -2562,6 +2562,9 @@ const Tissue = {
       }
       if (!s.gone && (!s.w.on || s.w.seed !== s.seed)) s.gone = 1;
       s.pose();
+      // too far off to be seen swinging: it only rides along
+      const E = this.eye;
+      s.far = (s.X[0] - E[0]) * (s.X[0] - E[0]) + (s.X[1] - E[1]) * (s.X[1] - E[1]) + (s.X[2] - E[2]) * (s.X[2] - E[2]) > 400;
       if (s.fresh > 0) s.dent();
       s.fresh -= dt;
     }
@@ -2585,7 +2588,7 @@ const Tissue = {
       live++;
       x.age += dt;
       if (x.kind === 2) continue;
-      if (!n) x.pin(0, 1);
+      if (!n || s.far) x.pin(0, 1);
       else
         for (let k = 0; k < n; k++) {
           x.pin(k, n);
