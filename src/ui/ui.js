@@ -584,7 +584,8 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
           v = m4pt(R.cam.VP, [q[0], q[1] + 0.48, q[2]]);
         if (v[3] > 0 && abs(v[0]) < 1.1) {
           on = 1;
-          e.style.transform = `translate(${((v[0] * 0.5 + 0.5) * Stage.w - 38).toFixed(1)}px,${((0.5 - v[1] * 0.5) * Stage.h).toFixed(1)}px)`;
+          const at = `translate(${((v[0] * 0.5 + 0.5) * Stage.w - 38).toFixed(1)}px,${((0.5 - v[1] * 0.5) * Stage.h).toFixed(1)}px)`;
+          if (e._at !== at) e.style.transform = e._at = at; // only when it has moved a tenth of a pixel
           const b = e.firstElementChild.children;
           s(b[1], f.hp / f.maxHp);
           s(b[0], f.ghost / f.maxHp);
