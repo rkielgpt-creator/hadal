@@ -797,15 +797,24 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
       now = p0 ? atan2(vdot(p0, m), vdot(p0, a)) : 0,
       to = elbowFor(body.P, S, G, h, l1, l2, n, along, off, a, m, d, clamp(now, -1.3, 1.3), say, hold, rig.fused ? 0 : hold, body.bulk);
     p = rollTo(RG_P, a, n, fresh ? to : now + clamp(wrapA(to - now) * (1 - exp(-16 * dt)), -17 * dt, 17 * dt));
-    e = vset(RG_E, g[0] - n[0] * along - p[0] * off, g[1] - n[1] * along - p[1] * off, g[2] - n[2] * along - p[2] * off);
+    e = RG_E;
+    e[0] = g[0] - n[0] * along - p[0] * off;
+    e[1] = g[1] - n[1] * along - p[1] * off;
+    e[2] = g[2] - n[2] * along - p[2] * off;
   }
   if (hold < 1) {
     // a lantern does not mind how it is held. Where the pose has it lie along the arm, the thumb is away from the elbow while the arm hangs, and the palm
     // comes down as it is held out. No forearm goes further round than a forearm goes
+    RG_Z[0] = -p[0];
+    RG_Z[1] = -p[1];
+    RG_Z[2] = -p[2];
+    RG_T[0] = sin(yaw);
+    RG_T[1] = 0;
+    RG_T[2] = cos(yaw);
     const f = vnormTo(RG_F, e),
       l = vdot(f, hang),
       k = smooth(0.25, 0.8, abs(l)),
-      z = acrossTo(RG_Z, vset(RG_Z, -p[0], -p[1], -p[2]), f, vset(RG_T, sin(yaw), 0, cos(yaw))),
+      z = acrossTo(RG_Z, RG_Z, f, RG_T),
       y = vcrossTo(RG_Y, z, f),
       h0 = fresh ? null : rotYTo(RG_H0, was.h || was.d, yaw),
       g0 = h0 ? atan2(vdot(h0, y), vdot(h0, z)) : 0,
@@ -813,7 +822,10 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
       c = clamp(l * (1 - k), -0.45, 0.45),
       x = sqrt(1 - c * c),
       zk = cos(g) * x, yk = sin(g) * x;
-    d = vset(RG_D, f[0] * c + z[0] * zk + y[0] * yk, f[1] * c + z[1] * zk + y[1] * yk, f[2] * c + z[2] * zk + y[2] * yk);
+    d = RG_D;
+    d[0] = f[0] * c + z[0] * zk + y[0] * yk;
+    d[1] = f[1] * c + z[1] * zk + y[1] * yk;
+    d[2] = f[2] * c + z[2] * zk + y[2] * yk;
     if (h0) d = qrotTo(RG_D, qslerpTo(RG_Q, QID, qfromToTo(RG_Q, h0, d), min(1 - exp(-18 * dt), (16 * dt) / max(acos(clamp(vdot(h0, d), -1, 1)), 1e-4))), h0);
     was.h = rotYTo(was.h || [0, 0, 0], d, -yaw);
     // on its way to a shaft, it goes over evenly
@@ -835,28 +847,40 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
   // where the forearm still lies against thigh or ribs, the hand makes room for it, unless it has to be where it is told (firm)
   const by = rig.by || (rig.by = [0, 0, 0]);
   if (body.bulk) G = vmadTo(RG_G2, G, rotYTo(RG_G2, by, yaw), 1 - (rig.firm || 0));
-  let W = vset(RG_W, G[0] - r[0] * h, G[1] - r[1] * h, G[2] - r[2] * h),
+  let W = RG_W,
     pw = p,
     q;
+  W[0] = G[0] - r[0] * h;
+  W[1] = G[1] - r[1] * h;
+  W[2] = G[2] - r[2] * h;
   // twice round is enough, unless the hand is up against the shoulder, where a little way is a long way round
   for (let it = 0, more = true; more; it++) {
     let nx = W[0] - S[0], ny = W[1] - S[1], nz = W[2] - S[2],
       L = sqrt(nx * nx + ny * ny + nz * nz) || 1e-6;
-    const n = vset(RG_N, nx / L, ny / L, nz / L);
+    const n = RG_N,
+      f = RG_F,
+      a = RG_A;
+    n[0] = nx / L;
+    n[1] = ny / L;
+    n[2] = nz / L;
     L = clamp(L, lo, hi);
     const along = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
       off = sqrt(max(0, l1 * l1 - along * along));
     W = vmadTo(RG_W, S, n, L);
     pw = acrossTo(RG_PW, p, n, pw);
     // along the forearm
-    const f = vset(RG_F, (n[0] * (L - along) - pw[0] * off) / l2, (n[1] * (L - along) - pw[1] * off) / l2, (n[2] * (L - along) - pw[2] * off) / l2);
+    f[0] = (n[0] * (L - along) - pw[0] * off) / l2;
+    f[1] = (n[1] * (L - along) - pw[1] * off) / l2;
+    f[2] = (n[2] * (L - along) - pw[2] * off) / l2;
     const lean = clamp(vdot(f, d), -1, 1),
       k = rig.fused ? 0 : slant(PI / 2 - acos(lean)),
       c = cos(k), z = sin(k);
-    let a = vset(RG_A, r[0] * c + d[0] * z, r[1] * c + d[1] * z, r[2] * c + d[2] * z);
+    a[0] = r[0] * c + d[0] * z;
+    a[1] = r[1] * c + d[1] * z;
+    a[2] = r[2] * c + d[2] * z;
     // coming round the shaft, the fist opens for an instant sooner than the wrist breaks
     const x = acos(clamp(vdot(a, f), -1, 1));
-    if (x > 0.9 && !rig.fused) a = qrotTo(RG_A, qslerpTo(RG_Q, QID, qfromToTo(RG_Q, a, f), 1 - (0.9 + (0.4 * (x - 0.9)) / (1.1 + x)) / x), a);
+    if (x > 0.9 && !rig.fused) qrotTo(RG_A, qslerpTo(RG_Q, QID, qfromToTo(RG_Q, a, f), 1 - (0.9 + (0.4 * (x - 0.9)) / (1.1 + x)) / x), a);
     const t = acrossTo(RG_T, d, a, vnormTo(RG_T2, vcrossTo(RG_T2, a, pw)));
     q = qmulTo(RG_QQ, qbasisTo(RG_QQ, a, vcrossTo(RG_M, t, a), t), rig.inverse);
     const to = vsubTo(RG_TO, G, qrotTo(RG_TO, q, of));
@@ -1061,9 +1085,9 @@ class Humanoid {
       ys = sin(this.yaw),
       yc = cos(this.yaw),
       pos = this.pos,
-      // into o, which is not kept: (x, y, z) pitched about the centre and put into the world
-      body = (o, x, y, z) => {
-        vset(o, x, y - H, z);
+      // the place in o, which is not kept, pitched about the centre and put into the world
+      body = o => {
+        o[1] -= H;
         if (abs(bp) > 1e-4) qrotTo(o, qb, o);
         const rx = o[0],
           ry = o[1] + cy,
@@ -1091,7 +1115,10 @@ class Humanoid {
         F.push({ w: [e.p[0], e.p[1] + e.up, e.p[2]], gy: e.p[1], lift: e.up, yaw: e.yaw - this.yaw, pit: e.pit });
         continue;
       }
-      const loc = vset(HS_T0, at(k, 0), at(k, 1), at(k, 2));
+      const loc = HS_T0;
+      loc[0] = at(k, 0);
+      loc[1] = at(k, 1);
+      loc[2] = at(k, 2);
       let w = this.toW(loc);
       const planted = loc[1] < 0.012 && air < 0.02 && abs(bp) < 0.02;
       if (planted) {
@@ -1108,7 +1135,9 @@ class Humanoid {
             f.lock[0] = w[0] + (ex / e) * M;
             f.lock[2] = w[2] + (ez / e) * M;
           }
-          vset(f.off, f.lock[0] - w[0], 0, f.lock[2] - w[2]);
+          f.off[0] = f.lock[0] - w[0];
+          f.off[1] = 0;
+          f.off[2] = f.lock[2] - w[2];
         }
       } else {
         f.lock = null;
@@ -1122,10 +1151,13 @@ class Humanoid {
       w[1] = gy + loc[1];
       gl_ += (gy - this.pos[1]) * 0.5;
       const lift = loc[1];
-      if (air > 0) vlerpTo(w, w, body(loc, loc[0], loc[1], loc[2]), air);
+      if (air > 0) vlerpTo(w, w, body(loc), air);
       F.push({ w, gy, lift, yaw: at(s ? 'rfR' : 'lfR', 0), pit: at(s ? 'rfR' : 'lfR', 1) });
     }
-    P[1] = vadd(body(HS_T0, at('hip', 0), H + at('hip', 1) + clamp(gl_, -0.25, 0.25) * (1 - air), at('hip', 2)), rp);
+    HS_T0[0] = at('hip', 0);
+    HS_T0[1] = H + at('hip', 1) + clamp(gl_, -0.25, 0.25) * (1 - air);
+    HS_T0[2] = at('hip', 2);
+    P[1] = vadd(body(HS_T0), rp);
     Rr[1] = qmul(rq, qmulTo(HS_Q0, qB, qeulerTo(HS_Q0, at('hipR', 0), at('hipR', 1), at('hipR', 2))));
     P[0] = this.pos.slice();
     Rr[0] = qy;
@@ -1133,7 +1165,10 @@ class Humanoid {
       P[i] = boneRide(P, Rr, J, par, i);
       Rr[i] = q;
     };
-    const sp = vset(HS_T0, at('ch', 0), at('ch', 1), at('ch', 2));
+    const sp = HS_T0;
+    sp[0] = at('ch', 0);
+    sp[1] = at('ch', 1);
+    sp[2] = at('ch', 2);
     fk(2, 1, qmul(Rr[1], qeulerTo(HS_Q0, sp[0] * 0.42, sp[1] * 0.42, sp[2] * 0.42)));
     fk(3, 2, qmul(Rr[2], qeulerTo(HS_Q0, sp[0] * 0.58, sp[1] * 0.58, sp[2] * 0.58)));
     // head: authored pose plus a smoothed look-at
@@ -1168,12 +1203,24 @@ class Humanoid {
       const ank = J[ft];
       let A;
       if (f.pit > 0) {
-        const bw = vaddTo(HS_T0, f.w, qrotTo(HS_T0, fq0, vset(HS_T0, J[to][0] - J[ft][0], 0, J[to][2] - J[ft][2])));
-        A = vadd(bw, qrotTo(HS_T1, fq, vset(HS_T1, ank[0] - J[to][0], ank[1], ank[2] - J[to][2])));
-      } else A = vadd(f.w, qrotTo(HS_T0, fq, vset(HS_T0, 0, ank[1], 0)));
+        HS_T0[0] = J[to][0] - J[ft][0];
+        HS_T0[1] = 0;
+        HS_T0[2] = J[to][2] - J[ft][2];
+        HS_T1[0] = ank[0] - J[to][0];
+        HS_T1[1] = ank[1];
+        HS_T1[2] = ank[2] - J[to][2];
+        A = vadd(vaddTo(HS_T0, f.w, qrotTo(HS_T0, fq0, HS_T0)), qrotTo(HS_T1, fq, HS_T1));
+      } else {
+        HS_T0[0] = HS_T0[2] = 0;
+        HS_T0[1] = ank[1];
+        A = vadd(f.w, qrotTo(HS_T0, fq, HS_T0));
+      }
       if (air > 0) A = vlerp(A, f.w, air);
       const T = boneRide(P, Rr, J, 1, th);
-      let pole = qrotTo(HS_T1, fq0, vset(HS_T1, sx * 0.16, 0.12, 1));
+      HS_T1[0] = sx * 0.16;
+      HS_T1[1] = 0.12;
+      HS_T1[2] = 1;
+      let pole = qrotTo(HS_T1, fq0, HS_T1);
       if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
       A = this.ik(T, A, this.len.th, this.len.sh, pole, this.legs[s], th, sh);
       P[ft] = A;
@@ -1183,7 +1230,9 @@ class Humanoid {
       f.a = A;
     }
     // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
-    const chN = body(HS_CHD, 0, J[3][1], 0),
+    HS_CHD[0] = HS_CHD[2] = 0;
+    HS_CHD[1] = J[3][1];
+    const chN = body(HS_CHD),
       chD = vsubTo(HS_CHD, P[3], chN),
       B = this.bulk,
       fw = B && qrotTo(HS_FW, qA, vset(HS_FW, 0, 0, 1));
@@ -1199,13 +1248,20 @@ class Humanoid {
         rig = this.arms[s],
         sx = R_ ? -1 : 1;
       // G is only worked with here, never kept: where the fist really gets to is made by reachGrip
-      let G = body(HS_G, at(k, 0), J[3][1] + at(k, 1), at(k, 2));
+      let G = HS_G;
+      G[0] = at(k, 0);
+      G[1] = J[3][1] + at(k, 1);
+      G[2] = at(k, 2);
+      body(G);
       vaddTo(G, G, vmulTo(HS_T0, chD, 0.85));
       if (rq[3] < 0.99999) vaddTo(G, P[1], qrotTo(HS_T0, rq, vsubTo(HS_T0, G, P[1])));
       const an = R_ ? 'sw' : 'la',
         ay = at(an, 0),
         ap = at(an, 1);
-      let dir = qrot(qA, vset(HS_T0, sin(ay) * cos(ap), sin(ap), cos(ay) * cos(ap)));
+      HS_T0[0] = sin(ay) * cos(ap);
+      HS_T0[1] = sin(ap);
+      HS_T0[2] = cos(ay) * cos(ap);
+      let dir = qrot(qA, HS_T0);
       const own = dir;
       let hold = 1;
       if (B) {
@@ -1220,7 +1276,7 @@ class Humanoid {
           if (this.prop > 0) {
             // whichever end of it points down stands on the floor
             const u = dir[1] < 0 ? this.long : -this.butt;
-            G = vset(HS_G, G[0], lerp(G[1], this.ground(G[0] + dir[0] * u, G[2] + dir[2] * u) - dir[1] * u - 0.01 + this.bob, this.prop), G[2]);
+            G[1] = lerp(G[1], this.ground(G[0] + dir[0] * u, G[2] + dir[2] * u) - dir[1] * u - 0.01 + this.bob, this.prop);
           }
           dir = B.lean(G, dir, rig.fused ? 0 : this.butt > 0.4 ? -0.9 * this.butt : -0.24 * this.build.size, this.long, this.build.blade); // a long shaft is in the way behind the hand too
           if (this.belly) dir = vnorm(vsubTo(HS_T0, B.off(vmadTo(HS_T0, G, dir, this.belly), this.wide * 0.85, fw), G));
@@ -1244,7 +1300,10 @@ class Humanoid {
       if (this.breath) qmulTo(Rr[cl], Rr[cl], qaxisTo(HS_Q0, 0, 0, 1, sx * this.breath * 0.05));
       const S = boneRide(P, Rr, J, cl, ua);
       const el = at(R_ ? 're' : 'le');
-      const pole = qrotTo(HS_T1, qA, vset(HS_T1, sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)));
+      HS_T1[0] = sx * (0.55 + 0.5 * sin(el));
+      HS_T1[1] = -0.75 * cos(el);
+      HS_T1[2] = -0.62 + 0.3 * sin(el);
+      const pole = qrotTo(HS_T1, qA, HS_T1);
       let Ga = reachGrip(this, s, G, S, dir, pole, dt, hold, hold < 1 ? own : undefined);
       if (armed) {
         turnEdge(this, dir, dt, qy);
@@ -1264,7 +1323,12 @@ class Humanoid {
   fill() {
     const { P, R: Rr, bulk: b, build: w } = this,
       m = w.size,
-      on = (o, i, y, z) => vaddTo(o, P[i], qrotTo(o, Rr[i], vset(o, 0, y * m, z * m)));
+      on = (o, i, y, z) => {
+        o[0] = 0;
+        o[1] = y * m;
+        o[2] = z * m;
+        return vaddTo(o, P[i], qrotTo(o, Rr[i], o));
+      };
     b.clear();
     b.put(on(HS_T0, 1, -0.05, 0), on(HS_T1, 3, 0.1, 0.01), w.trunk);
     b.put(on(HS_T0, 5, 0.1, 0), on(HS_T1, 5, 0.14, 0.07), w.head);
