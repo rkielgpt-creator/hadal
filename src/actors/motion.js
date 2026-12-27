@@ -242,6 +242,48 @@ class HeroMotion {
   drop(v) {
     this.lean[3].v -= v;
   }
+  // No two swings alike. How he gathers for a blow and how he comes out of it differ a little each time, and more as he tires; the blow itself, from
+  // just before it can bite until it no longer can, is always exactly as authored
+  own(P, m) {
+    const g = GROUPS,
+      c = m.clip,
+      t = m.ct,
+      a = c.win[0][0],
+      b = c.win[c.win.length - 1][1];
+    if (this.ownKey !== m.key) {
+      this.ownKey = m.key;
+      const v = this.vary || (this.vary = new Float32Array(8));
+      for (let i = 0; i < 8; i++) v[i] = rnd(-1, 1);
+    }
+    const v = this.vary,
+      out = smooth(b + 0.02, b + 0.2, t) * (1 - smooth(c.dur - 0.22, c.dur, t)),
+      k = smooth(0, a * 0.5, t) * (1 - smooth(a * 0.62, a * 0.92, t)) * 0.8 + out;
+    if (k > 0.001) {
+      P[g.rh.o] += v[0] * 0.025 * k;
+      P[g.rh.o + 1] += v[1] * 0.04 * k;
+      P[g.rh.o + 2] += v[2] * 0.025 * k;
+      P[g.sw.o] += v[3] * 0.1 * k;
+      P[g.sw.o + 1] += v[4] * 0.09 * k;
+      P[g.ch.o] += v[5] * 0.05 * k;
+      P[g.ch.o + 1] += v[3] * 0.07 * k;
+      P[g.ch.o + 2] += v[6] * 0.055 * k;
+      P[g.hd.o + 1] -= v[3] * 0.06 * k;
+      P[g.hd.o + 2] += v[7] * 0.12 * k;
+      P[g.lh.o] += v[6] * 0.05 * k;
+      P[g.lh.o + 1] += v[7] * 0.07 * k;
+      P[g.lh.o + 2] += v[5] * 0.05 * k;
+      P[g.hip.o + 1] -= (0.5 + 0.5 * v[2]) * 0.02 * k;
+    }
+    // worn out, the weight of the anchor takes him along with it
+    const tired = max(m.spent || 0, (m.hurt || 0) * 0.6) * out;
+    if (tired > 0.001) {
+      P[g.ch.o] += 0.15 * tired;
+      P[g.hd.o] += 0.08 * tired;
+      P[g.hip.o + 1] -= 0.035 * tired;
+      P[g.rh.o + 1] -= 0.06 * tired;
+      P[g.lh.o + 1] -= 0.05 * tired;
+    }
+  }
   // m: {t, pos, yaw, v, want, dir, fight, hurt, spent, dash, lock, clip, ct, key, upper(0..1), brake, effort}
   frame(m, dt) {
     const g = GROUPS,
@@ -265,13 +307,21 @@ class HeroMotion {
       E = smooth(0, 1, this.spent) * (1 - U) * (1 - this.dash);
     // which way are the hips pointing? they turn toward the way he is walking, and he backs up when that is behind him
     const dl = s > 0.5 ? atan2(lx, lz) : m.want > 0.1 ? wrapA(m.dir - m.yaw) : 0;
-    let lt = 0;
+    let lt = 0,
+      shuf = 0,
+      wary = 0;
     if (m.lock && (s > 0.35 || m.want > 0.1)) {
       const back = this.back ? abs(dl) > 1.45 : abs(dl) > 1.85;
       this.back = back;
       lt = back ? wrapA(dl + PI) : dl;
       lt = clamp(lt, -1.15, 1.15) * smooth(0.2, 1.6, max(s, m.want * 0.6));
+      const slow = 1 - smooth(2, 2.9, s);
+      shuf = smooth(0.75, 0.97, abs(sin(dl))) * slow;
+      wary = smooth(0.5, 0.95, -cos(dl));
+      lt *= 1 - 0.72 * shuf;
     } else this.back = false;
+    this.shuf = damp(this.shuf || 0, shuf, 7, dt);
+    this.wary = damp(this.wary || 0, wary, 7, dt);
     this.leg = damp(this.leg, lt, 9, dt);
     // stance
     const walk = smooth(0.25, 1.3, s),
@@ -299,6 +349,8 @@ class HeroMotion {
         heavy: 1 + 0.35 * U + 0.3 * E,
         limp: U * 0.9 * (1 - run),
         arms: lerp(0.55, 1, F),
+        shuffle: this.shuf,
+        back: this.wary,
       });
     else {
       P[g.hipR.o + 1] += this.leg * 0.7;
@@ -314,7 +366,10 @@ class HeroMotion {
           const q = g[k];
           for (let i = 0; i < q.k; i++) P[q.o + i] = lerp(P[q.o + i], this.tmp[q.o + i], upper);
         }
-      } else P.set(this.tmp);
+      } else {
+        P.set(this.tmp);
+        if (m.clip.atk && m.clip.win && m.clip.win.length) this.own(P, m);
+      }
     } else this.fidget(P, m, dt, s);
     this.listen(P, m, dt, m.clip ? 0 : 1 - F);
     this.slope(P, m, dt, m.clip && !(upper > 0) ? 0.4 : 1);
@@ -331,6 +386,8 @@ class HeroMotion {
     o.turn = this.turn;
     o.ground = this.rig.ground;
     o.limp = U;
+    o.shuffle = this.shuf;
+    o.back = this.wary;
     o.w = 0.12 + 0.02 * F;
     o.key = m.key;
     o.slack = m.clip && m.clip.slack;

@@ -32,6 +32,22 @@ for (let i = 0, was; i < 60; i++) {
 }
 need(seen.size === 4, 'only ' + [...seen]);
 need(struck(0, 'heavy') !== struck(0, 'heavy'), 'the same stagger twice running');
+// two of the same swing: alike to a hair while the blade can bite, and not alike before and after
+const swing = () => {
+  p.mo.ownKey = null;
+  const c = HC.L1,
+    at = t => {
+      const P = new Float32Array(NCH);
+      c.eval(t, P);
+      const Q = P.slice();
+      p.mo.own(P, { clip: c, ct: t, key: 'swing' });
+      return P.reduce((s, x, i) => s + abs(x - Q[i]), 0);
+    };
+  return [at(c.win[0][0] * 0.5), max(at(c.win[0][0]), at(c.win[0][1])), at(c.win[0][1] + 0.25)];
+};
+const one = swing(), two = swing();
+need(one[1] === 0 && two[1] === 0, 'the blow itself was changed');
+need(one[0] !== two[0] && one[2] !== two[2] && one[2] > 0.01, 'every swing is the same');
 p.reset([1.1, 0, 14.5], 0.1);
 step(60);
 const f = await G.spawnFoe('hollow', { x: 1.1, z: 16.5, yaw: 3.2 });

@@ -42,7 +42,7 @@ const blow = (f, d, poise, heavy) => {
   f.hurt(d, poise, { p: f.core(), dir: [0, 0, 1], heavy: !!heavy });
   return h - f.hp;
 };
-for (const region of ['shoal', 'parish', 'kelp']) {
+for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   if (region !== 'shoal') {
     check(await G.travel(region, { land: true, seed: 112 }), 'travel');
     await App.follow;

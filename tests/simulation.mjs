@@ -13,7 +13,7 @@ function simulation(dir) {
   const scripts = ['core/math', 'game/game', 'game/camera', 'game/doors', 'world/world', 'world/stream'];
   const code = scripts.map(name => fs.readFileSync(dir + name + '.js', 'utf8')).join('\n');
   return vm.runInThisContext(`(function({hullD,lockAt,segD,SILT}){
-    const Save={part(){}}, Bus={on(){}}, matchMedia=()=>({matches:false}), Snd={listen(){}},
+    const Save={part(){}}, Bus={on(){}}, matchMedia=()=>({matches:false}), Snd={listen(){}}, FX={},
       Stage={w:393,h:852}, Input={touch:true}, R={setCamera(...args){this.cam=args}};
     ${code}
     return {G,World,n1,Stage,R};
