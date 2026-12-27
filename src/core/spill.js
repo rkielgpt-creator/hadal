@@ -29,8 +29,8 @@ const BEADS = 640,
   SPILL_DRAW = 1024; // pieces drawn: a thread between two beads is bent into up to three
 const VS_BEAD = `layout(location=0) in vec4 b_a;layout(location=1) in vec4 b_b;layout(location=2) in vec4 b_c;layout(location=3) in vec4 b_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform float uPix;
 out vec2 vQ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;out vec3 vW;flat out vec3 vA;flat out vec3 vS;flat out float vM;
-// far off a drop is drawn as large as it must be to be seen, near by as fine as it is
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.25,k=clamp(el*.3,.40,1.);float r0=max(b_a.w*k,mn),r1=max(b_b.w*k,b_d.x<0.?mn*.3:mn);vM=mn;
+// far off a drop is drawn as large as it must be to be seen, near by as fine as it is: from where the player looks, a true drop is less than a pixel
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.25,k=b_d.x<-1.5?1.:clamp(el*.36,.40,2.);float r0=max(b_a.w*k,mn),r1=max(b_b.w*k,b_d.x<0.?mn*.3:mn);vM=mn;
  vec3 u=b_a.xyz-b_b.xyz;u-=f*dot(u,f);float L=length(u);u=L>1e-5?u/L:uU;vec3 s=cross(u,f);float rm=max(r0,r1);
  vQ=vec2(q.x*rm*1.1,q.y>0.?L+r0*1.1:-r1*1.1);vG=vec4(r0,r1,L,min(1.,.45+(b_a.w+b_b.w)*k/(r0+r1)*.75));vC=b_c;vD=b_d;vA=u;vS=s;vW=b_b.xyz+s*vQ.x+u*vQ.y;gl_Position=uVP*vec4(vW,1.);}`;
 const FS_BEAD =
@@ -49,7 +49,7 @@ void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r)
   // fingers run out ahead of the front edge
   float fg=texture(uCau,vec2(x*.11+vD.y*5.,vD.y*9.)).b-.5,ed=length(vec2(x*.92,(yy-.42-fg*.55)*1.75));
   float hc=texture(uCau,q).b*.7,h0=hc+texture(uCau,q*2.7+.3).a*.42,hx=texture(uCau,q+vec2(.012,0.)).b*.7,hy=texture(uCau,q+vec2(0.,.012)).b*.7;
-  float m=h0-(.24+.46*vD.w*vD.w+.75*smoothstep(.35,1.05,ed));if(m<0.)discard;
+  float m=h0-(.24+.46*vD.w*vD.w+1.15*smoothstep(.3,1.,ed));if(m<0.)discard;
   up=clamp(m*4.,.05,1.);r=.014*(1.+2.2*smoothstep(.06,.0,m));N=normalize(V+vS*(hc-hx)*6.+vA*(hc-hy)*6.);cov=smoothstep(0.,.025,m)*smoothstep(1.,.7,vD.w);}
  else{vec2 e=vec2(vQ.x,vQ.y-t*vG.z)/r;float d=dot(e,e);if(d>1.)discard;up=sqrt(1.-d);cov=clamp((1.-sqrt(d))*r*1.25/vM,0.,1.);N=normalize(vS*e.x+vA*(e.y-clamp(sl,-1.5,1.5))+V*up);}
  soft*=cov;float rgh=vD.x<-1.5?.06:vD.w;float n=texture(uCau,vec2(vD.y*7.+vQ.y*9.,vD.y*3.+vQ.x*20.)).b-.5;
@@ -576,14 +576,21 @@ const Spill = {
     this.mist(p, d, s, k);
     if (R.q === 0 && k < 1.2) return;
     if (this.sheets.length > 5) this.sheets.shift();
-    const v = (1.9 + 1.3 * k) * rnd(0.85, 1.15);
-    this.sheets.push({ p: p.slice(), v: vmul(d, v), w: (0.06 + 0.045 * k) * (s.thick || 1), t: 0, life: rnd(0.34, 0.46) * (0.8 + 0.2 * k), s, sd: random() * 0.98 });
+    const v = (2.3 + 1.6 * k) * rnd(0.85, 1.15);
+    this.sheets.push({ p: p.slice(), v: vmul(d, v), w: (0.075 + 0.06 * k) * (s.thick || 1), t: 0, life: rnd(0.34, 0.46) * (0.8 + 0.2 * k), s, sd: random() * 0.98 });
   },
   // the finest of it hangs for a moment as a haze
   mist(p, d, s, k = 1) {
     const c = s.c2 && s.c2[0] > s.col[0] ? vlerp(s.col, s.c2, 0.5) : s.col,
       n = R.q === 0 ? 1 : k > 1.2 ? 3 : 2;
-    if (s.op < 0.3) return;
+    if (s.op < 0.3) {
+      // clear water shows by its froth: a pale puff, and drops that catch the light
+      for (let i = 0; i < n + 1; i++)
+        FX.add({ p: vmad(p, d, 0.04 + 0.07 * i), v: vadd(vmul(d, rnd(0.8, 2.2) * k), [rnd(-0.4, 0.4), rnd(0, 0.5), rnd(-0.4, 0.4)]), t: 1, s: rnd(0.05, 0.1), s1: rnd(0.26, 0.46) * (0.7 + 0.3 * k), c: [0.17, 0.25, 0.25], a: 0.34, l: rnd(0.3, 0.6), d: 4.5, g: -1.4, w: rnd(-1, 1), fi: 0.05 });
+      for (let i = 0; i < round(9 * k * this.q); i++)
+        FX.add({ p, v: vadd(vmul(d, rnd(0.8, 3.4) * k), [rnd(-1, 1), rnd(0, 1.6), rnd(-1, 1)]), t: 2, s: rnd(0.008, 0.017), c: [0.42, 0.66, 0.66], a: 0, l: rnd(0.3, 0.7), g: -9, d: 1, st: 0.2 });
+      return;
+    }
     for (let i = 0; i < n; i++)
       FX.add({ p: vmad(p, d, 0.05 + 0.08 * i), v: vadd(vmul(d, rnd(0.7, 2) * k), [rnd(-0.3, 0.3), rnd(-0.1, 0.35), rnd(-0.3, 0.3)]), t: 1, s: rnd(0.05, 0.09), s1: rnd(0.24, 0.42) * (0.7 + 0.3 * k), c: vmul(c, 0.5), a: 0.3, l: rnd(0.35, 0.75), d: 4.5, g: -0.8, w: rnd(-1, 1), fi: 0.06 });
   },

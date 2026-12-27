@@ -1095,8 +1095,9 @@ class Blow {
       p[c] = gEdge[j + c] + (gEdge[j + 3 + c] - gEdge[j + c]) * u;
       v[c] = lerp(o.va[c], o.vb[c], u) * f;
     }
-    const sp = vlen(v),
-      cl = sp > 11 ? 11 / sp : 1;
+    const fast = vlen(v), // while time is all but stopped by the hit this can be hundreds of metres a second
+      sp = min(fast, 11),
+      cl = fast > 11 ? 11 / fast : 1;
     for (let c = 0; c < 3; c++) v[c] *= cl;
     if (this.m === 1 && !this.told) {
       this.told = true; // where it first touched: everything else about the hit is told from here
@@ -1866,7 +1867,12 @@ const Wounds = {
       pw = (e.power || 1) * (h.heavy ? 1.3 : 1);
     if (M.soft > 0.6) x.jolt = { t: 0, p: x.an.pos.slice(i, i + 3), d: vmul(d, 1 / l), k: min(0.04, 0.017 * pw * M.soft) * (this.level === 'less' ? 0.5 : 1) };
     const s = x.def.blood;
-    if (M.hard > 0.5 || !s.run || !h.p || !h.n) return;
+    if (!s.run || !h.p || !h.n) return;
+    if (M.hard > 0.5) {
+      // a shell full of water: struck, it slops out through the cracks
+      if (s.op < 0.3 && this.level !== 'none') Spill.mist(h.p, vnorm([h.n[0], h.n[1] + 0.5, h.n[2]]), s, pw);
+      return;
+    }
     const v = vnorm(h.v || h.swing || h.dir || [0, 0, 1]);
     Spill.sheet(h.p, vnorm([v[0] * 0.8 + h.n[0], v[1] * 0.45 + h.n[1] + 0.3, v[2] * 0.8 + h.n[2]]), s, pw * (f.dead ? 1.5 : 1));
   },
@@ -2375,10 +2381,10 @@ const GoreHero = {
     if (this.red > 0 && p.trail) {
       const s = this.redOf,
         c = s.c2 && s.c2[0] > s.col[0] ? s.c2 : s.col,
-        m = 0.5 / max(c[0], c[1], c[2], 0.02),
+        m = 0.36 / max(c[0], c[1], c[2], 0.02),
         k = min(1, this.red * 1.6);
       p.trail.c2 = vlerp(p.trail.c2, [c[0] * m, c[1] * m, c[2] * m], k);
-      p.trail.c = vlerp(p.trail.c, [0.25 + c[0] * m * 1.5, 0.16 + c[1] * m * 1.5, 0.16 + c[2] * m * 1.5], k * 0.8);
+      p.trail.c = vlerp(p.trail.c, [0.1 + c[0] * m * 1.7, 0.05 + c[1] * m * 1.7, 0.05 + c[2] * m * 1.7], k * 0.8);
       this.red -= dt * 3.2;
     }
     if (this.t < (x && World.height(p.pos[0], p.pos[2]) < -0.05 ? 0.35 : 1.2) || !x) return;

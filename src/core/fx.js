@@ -406,7 +406,9 @@ class Trail {
             g = j => S[clamp(j, i0, i1)],
             a = cr(g(i - 1).a, g(i).a, g(i + 1).a, g(i + 2).a, t),
             b = cr(g(i - 1).b, g(i).b, g(i + 1).b, g(i + 2).b, t),
-            age = 1 - (1 - lerp(g(i).t, g(i + 1).t, t) / this.life) * lerp(g(i).k, g(i + 1).k, t);
+            // it comes to a point at both ends, instead of being cut off square
+            tip = min(1, (i - i0 + t) / 1.6 + 0.1) * min(1, (i1 - i - t) / (S[i1].end ? 2.6 : 1.3)),
+            age = 1 - (1 - lerp(g(i).t, g(i + 1).t, t) / this.life) * lerp(g(i).k, g(i + 1).k, t) * tip;
           if (m >= 198) return v;
           const o = m * 12;
           B[o] = a[0];
