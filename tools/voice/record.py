@@ -7,7 +7,7 @@ python3 tools/voice/record.py isa.teach. …     the lines whose names begin so,
     --takes 6                                  how many of its readings are spoken before the clearest is kept (4)
     --jobs 2                                   how many are recorded at once (one for each processor)
     --listen out.mp3                           afterwards, put the lines one after another in a file, to listen to
-    --check                                    only say what is missing
+    --check                                    only say what is missing, in the recordings and in directions.txt
 
 Each line becomes a small mp3 in assets/voice/, and assets/voice/index.json remembers which words it says. Then run
 python3 tools/prepare.py, which packs them for the game. docs/VOICE.md has the rest.
@@ -79,6 +79,10 @@ def main():
     stale = [k for k, x in lines.items() if index.get(k, {}).get('says') != x['says'] or not (OUT / (k + '.mp3')).exists()]
     if a.check:
         print(f'{len(lines)} lines have a voice.', f'{len(stale)} have to be recorded:' if stale else 'All of them are recorded.', *stale)
+        rows = cast.directions()
+        for what, names in (('Without a row in directions.txt', lines.keys() - rows), ('Rows for lines that are gone', rows.keys() - lines)):
+            if names:
+                print(what + ':', *sorted(names))
         return
     todo = [x for k, x in lines.items() if (k.startswith(tuple(a.names)) if a.names else k in stale) and (not a.pack or cast.pack(x) in a.pack)]
     todo.sort(key=lambda x: (FIRST + (cast.pack(x),)).index(cast.pack(x)))
