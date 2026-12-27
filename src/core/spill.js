@@ -176,19 +176,25 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uF0,q,0);if(a.x<.02
 const STAIN_M = 16, // metres across
   STAIN_T = 4, // the thickest that can be told apart (mm)
   STAIN_W = 20; // numbers to a mark
+// a drop that struck (x the way it flew, in radii): a blunt body with a raised rim, drawn out, spines round its edge, a tail that ends in a drop of its own, and what it
+// threw off. Gives back how much of the point it covers and how thick it lies. s: seed, lo: how long, tl: tail, sf: a pixel in radii, big: worth its small drops
+const GLSL_DROP = `
+float h(float n){return fract(sin(n*91.3458)*47453.5453);}vec2 nz(vec2 p){return texture(uCau,p).ba-.5;}
+vec2 drop(vec2 p,float s,float lo,float tl,float sf,bool big){vec2 n=nz(p*.13+vec2(s*.37,s*.71)),m=nz(p*.41+vec2(s*.13,-s*.29));float x=p.x/lo,cv,t;vec2 e=vec2(x,p.y/(1.-tl*.5*smoothstep(-.2,1.1,x)));
+ float an=atan(e.y,e.x),l=length(e),N=floor(9.+h(s)*13.),c=an/6.2831853*N+h(s+1.)*5.,id=mod(floor(c),N),f=fract(c)-.5,fw=mix(1.,smoothstep(-.3,.8,cos(an)),min(1.,tl*1.6));
+ float d=.76+n.x*.30+m.x*.20+(.05+.55*pow(h(s+id*3.7),3.5))*fw*exp(-f*f*26.)-l;cv=smoothstep(-sf*.5,sf,d);t=cv*(.34+.80*exp(-pow((d-.11)/.11,2.))+.45*(1.-smoothstep(0.,.62,l))*h(s+5.));
+ if(tl>.12){float L=lo*.5+.5*tl,q=(p.x-lo*.66)/L,y=p.y-m.y*.30*max(q,0.),W=.20*(1.-.82*q);float g=smoothstep(W+sf*.5,W-sf*.5,abs(y))*step(0.,q)*step(q,1.);g=max(g,smoothstep(.13+sf*.5,.13-sf*.5,length(vec2((p.x-lo*.66-L)*.6,y))));cv=max(cv,g);t=max(t,g*.6);}
+ if(big)for(int i=0;i<11;i++){float fi=float(i),b=(h(s+fi*3.1)-.5)*mix(6.2,1.3,min(1.,tl*1.4)),g=h(s+fi*7.7);vec2 c2=vec2(cos(b)*lo,sin(b))*(1.02+1.25*g*g*(1.+.5*tl));float rr=.035+.15*h(s+fi*1.7)*h(s+fi*2.3);vec2 dq=p-c2,cn=normalize(c2);float al=dot(dq,cn),ac=dot(dq,vec2(-cn.y,cn.x));float q=smoothstep(rr+sf*.4,rr-sf*.4,length(vec2(al/(1.+tl*1.8+g*.5),ac)))*min(1.,rr/(sf*.4));cv=max(cv,q);t=max(t,q*.7);}
+ return vec2(cv,t);}`;
 const VS_STAMP = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;layout(location=3) in vec4 d;layout(location=4) in vec4 e;uniform vec2 uO;out vec2 vQ;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;flat out vec4 vE;flat out float vP;
 // a: x z radius angle. b: kind, seed, growth, how wet. c: colour, strength. d: how thick (mm), how fast it dries, long, tail. e: the second colour and its share. uO: metres across, metres to a texel
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float r=max(a.z,uO.y*.8);vP=uO.y/r;vQ=q*(b.x<.5&&vP<.34?2.6:1.5)*vec2(d.z,1.);vB=b;vC=c;vD=d;vE=e;if(b.x<.5)vD.x*=min(1.,a.z*a.z/(r*r));vec2 u=vec2(cos(a.w),sin(a.w));vec2 p=a.xy+(u*vQ.x+vec2(-u.y,u.x)*vQ.y)*r;gl_Position=vec4(p/uO.x*2.-1.,0.,1.);}`;
 // o: colour and how thick it lies, both as roots, so that a thin skin still has colour in eight bits. w: how wet, how fast it dries, what it is (above a half: liquid, and how
 // solid it looks; below: how deep it is cut), how much of the point it covers
 const FS_STAMP = `in vec2 vQ;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;flat in vec4 vE;flat in float vP;layout(location=0) out vec4 o;layout(location=1) out vec4 w;uniform sampler2D uCau;
-float h(float n){return fract(sin(n*91.3458)*47453.5453);}vec2 nz(vec2 p){return texture(uCau,p).ba-.5;}
+${GLSL_DROP}
 void main(){vec2 p=vQ;float s=vB.y*61.,k=vB.x,lo=vD.z,tl=vD.w,cv=0.,t=0.,hh=0.,sf=clamp(vP*1.1,.03,.9);vec2 n=nz(p*.13+vec2(s*.37,s*.71)),m=nz(p*.41+vec2(s*.13,-s*.29));float r=length(p);
- if(k<.5){ // a drop that struck: a blunt body with a raised rim, drawn out the way it flew, spines round its edge, a tail that ends in a drop of its own, and what it threw off
-  float x=p.x/lo;vec2 e=vec2(x,p.y/(1.-tl*.5*smoothstep(-.2,1.1,x)));float an=atan(e.y,e.x),l=length(e),N=floor(8.+h(s)*11.),c=an/6.2831853*N+h(s+1.)*5.,id=mod(floor(c),N),f=fract(c)-.5,fw=mix(1.,smoothstep(-.3,.8,cos(an)),min(1.,tl*1.6));
-  float d=.76+n.x*.30+m.x*.20+(.05+.62*pow(h(s+id*3.7),3.))*fw*exp(-f*f*26.)-l;cv=smoothstep(-sf*.5,sf,d);t=cv*(.34+.80*exp(-pow((d-.11)/.11,2.))+.45*(1.-smoothstep(0.,.62,l))*h(s+5.));
-  if(tl>.12){float L=lo*.5+.5*tl,q=(p.x-lo*.66)/L,y=p.y-m.y*.30*max(q,0.),W=.20*(1.-.82*q);float g=smoothstep(W+sf*.5,W-sf*.5,abs(y))*step(0.,q)*step(q,1.);g=max(g,smoothstep(.13+sf*.5,.13-sf*.5,length(vec2((p.x-lo*.66-L)*.6,y))));cv=max(cv,g);t=max(t,g*.6);}
-  if(vP<.34)for(int i=0;i<11;i++){float fi=float(i),b=(h(s+fi*3.1)-.5)*mix(6.2,1.3,min(1.,tl*1.4)),g=h(s+fi*7.7);vec2 c2=vec2(cos(b)*lo,sin(b))*(1.02+1.25*g*g*(1.+.5*tl));float rr=.035+.15*h(s+fi*1.7)*h(s+fi*2.3);vec2 dq=p-c2,cn=normalize(c2);float al=dot(dq,cn),ac=dot(dq,vec2(-cn.y,cn.x));float q=smoothstep(rr+sf*.4,rr-sf*.4,length(vec2(al/(1.+tl*1.8+g*.5),ac)))*min(1.,rr/(sf*.4));cv=max(cv,q);t=max(t,q*.7);}}
+ if(k<.5){vec2 g=drop(p,s,lo,tl,sf,vP<.34);cv=g.x;t=g.y;}
  else if(k<1.5){float d=vB.z*(1.+n.x*.9+m.y*.35)-r;cv=smoothstep(0.,sf,d);t=cv*sqrt(clamp(d/.13,.05,1.));} // a pool, let out from the middle
  else if(k<2.5){ // paving giving way: jagged spokes, rings between them, a crushed heart
   float an=atan(p.y,p.x)/6.2831853*tl+m.x*.55*smoothstep(0.,1.,r)+n.x*.5;float j=floor(an),f=abs(fract(an)-.5)*6.2831853/tl*r;float len=.55+.8*h(s+mod(j+99.,tl));float ln=smoothstep(max(.030*(1.2-r/len)+.006,sf*.6),.0,f-.004)*step(r,len);
@@ -203,17 +209,18 @@ void main(){vec2 p=vQ;float s=vB.y*61.,k=vB.x,lo=vD.z,tl=vD.w,cv=0.,t=0.,hh=0.,s
  bool wet=vD.y>0.;vec3 col=vC.rgb;
  if(wet){float a=sqrt(clamp(t*vD.x/${STAIN_T}.,0.,1.));if(a<.004)discard;float g=nz(p*vec2(.21/lo,.33)+s*.7).x+m.y*.5;col=mix(col,vE.rgb,vE.w*smoothstep(-.02-.30*vE.w,.10,g));cv=min(1.,cv+.02);o=vec4(col*a,a);w=vec4(vB.w,vD.y,.62+.38*vC.w,1.)*cv;}
  else{t*=vC.w;if(k>3.5&&k<4.5)t=cv*vC.w;if(t<.004)discard;o=vec4(col*t,t);w=vec4(vB.w,0.,.5+.49*hh,1.)*t;}}`;
+// how it looks where it lies. c: its colour, T: how thick (mm), b: how wet still, om: how solid it looks, set: one for wax and slag, which do not dry but set, n: a noise. A thin skin
+// is bright and lets the stone through, a deep place is nearly black. It dries from its edges in: first the shine goes, then the red. g: its shine, and how much of it is still wet
+const GLSL_LAID = `
+vec4 laid(vec3 c,float T,float b,float om,float set,float n,out vec2 g){float full=1.-exp(-T*1.15),left=smoothstep(0.,.16,b-.60*(1.-full)-.04+n*.16);vec3 wet=c*mix(1.22,.36,full),dry=(c*vec3(.46,.80,.95)+vec3(.0045,.0026,.0018))*mix(1.,.55,full);
+ g=vec2(mix(.07+.32*set,1.,smoothstep(0.,.8,left)),left);return vec4(mix(mix(dry,c*mix(1.,.7,full),set),wet,left),om*(1.-exp(-T*5.2))*mix(mix(smoothstep(.15,.8,om)*.92,1.,set),1.,left));}`;
 // what the ground shader is given: how it looks as it lies there now
 const FS_LAID = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 q;uniform sampler2D uA;uniform sampler2D uW;uniform sampler2D uCau;uniform float uN;
+${GLSL_LAID}
 void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uA,i,0),w=texelFetch(uW,i,0);if(a.a<.004||w.a<.004){o=vec4(0.);q=vec4(0.,.5,0.,0.);return;}vec3 c=a.rgb/a.a,b=w.rgb/w.a;
  if(b.z<.56){o=a;q=vec4(b.x*a.a,.5+(b.z-.5)*a.a,0.,a.a);return;} // no liquid: soot, silt, a cut in the stone
- c*=c;float T=a.a*a.a*${STAIN_T}.,om=clamp((b.z-.62)/.38,0.,1.),full=1.-exp(-T*1.15);
- // a thin skin is bright and lets the stone through, a deep place is nearly black. It dries from its edges in: first the shine goes, then the red
- float n=texture(uCau,gl_FragCoord.xy*uN*.9).a-.5,left=smoothstep(0.,.16,b.x-.60*(1.-full)-.04+n*.16);
- vec3 wet=c*mix(1.22,.36,full),dry=(c*vec3(.46,.80,.95)+vec3(.0045,.0026,.0018))*mix(1.,.55,full);
- float set=step(.36,b.y); // wax and slag do not dry, they set
- c=mix(mix(dry,c*mix(1.,.7,full),set),wet,left);float al=om*(1.-exp(-T*5.2))*mix(mix(smoothstep(.15,.8,om)*.92,1.,set),1.,left),g=mix(.07+.32*set,1.,smoothstep(0.,.8,left));
- o=vec4(sqrt(c)*al,al);q=vec4(g*al,.5+.5*min(1.,T/2.6)*mix(.45+.5*set,1.,left),0.,al);}`;
+ float T=a.a*a.a*${STAIN_T}.,set=step(.36,b.y);vec2 g;vec4 l=laid(c*c,T,b.x,clamp((b.z-.62)/.38,0.,1.),set,texture(uCau,gl_FragCoord.xy*uN*.9).a-.5,g);
+ o=vec4(sqrt(l.rgb)*l.a,l.a);q=vec4(g.x*l.a,.5+.5*min(1.,T/2.6)*mix(.45+.5*set,1.,g.y),0.,l.a);}`;
 // one patch of it dries on, where it lies thick much more slowly
 const FS_DRY = `in vec2 uv;out vec4 o;uniform sampler2D uA;uniform sampler2D uW;uniform vec4 uO;void main(){vec4 w=texelFetch(uW,ivec2(gl_FragCoord.xy-uO.xy),0);if(w.a>.004){float k=w.g/w.a,a=texelFetch(uA,ivec2(gl_FragCoord.xy),0).a;w.r=max(0.,w.r-k*k*uO.z*w.a*mix(1.5,.18,1.-exp(-a*a*${STAIN_T}.*.9))+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uO.w)*43758.5453)-.5)*.0036);}o=w;}`;
 // A pool that is still running: how thick it lies (mm), and how thick it ever lay. It runs from where it stands higher to where it stands lower, floor and all; a dry place is only
@@ -830,7 +837,7 @@ const Beads = {
   k: new Uint8Array(BEADS), // substance
   l: new Int16Array(BEADS).fill(-1), // the bead it holds on to
   L: new Float32Array(BEADS), // how long that thread was when it was made
-  f: new Uint8Array(BEADS), // 1 fine (vanishes instead of staining) 2 turns and rises 4 roe 8 held in place by something else 16 comes out of a film
+  f: new Uint8Array(BEADS), // 1 fine (vanishes instead of staining) 2 turns and rises 4 roe 8 held in place by something else 16 comes out of a film 32 has left its mark on a wall
   s: new Float32Array(BEADS), // seed
   u: new Float32Array(BEADS), // how long ago it was torn loose
 };
@@ -1798,6 +1805,7 @@ const Spill = {
     this.sheets.length && this.stepSheets(dt);
     this.ties.length && this.stepTies(dt);
     this.pours.length && this.stepPours(dt);
+    WallMarks.step(dt);
     if (!this.n) return;
     const c = beadMove(Beads, this.n, dt, this.G, this.D, this.LI, this.H, this.A);
     for (let j = 0; j < c; j++) this.land(beadHit[j], dt);
@@ -1857,17 +1865,35 @@ const Spill = {
     B.t[i] = 0;
     B.l[i] = -1;
   },
-  // walls and pillars near by take the spray too
+  // the picture as it was before any liquid, safe to read while more is laid over it
+  behind() {
+    return R.hisA && !R.noTaa ? (R.dual ? R.comp.c : R.hisA.c) : R.main.c;
+  },
+  // walls and pillars near by take it too. A solid is a circle on the ground, the stone somewhere within it: what comes in through the edge leaves its mark on whatever stone it will
+  // meet on its way, and flies on until it is well inside, or past
   sides() {
     const B = Beads;
     for (let i = 0; i < this.n; i++) {
-      if (B.t[i] <= 0 || B.f[i] & 12 || B.y[i] > 3) continue;
+      if (B.t[i] <= 0 || B.f[i] & 44 || B.a[i] < 0 || B.y[i] > 4) continue;
       for (const s of this.solids) {
         const dx = B.x[i] - s[0],
-          dz = B.z[i] - s[1];
-        if (dx * dx + dz * dz > s[2] * s[2]) continue;
-        if (B.r[i] > 0.0025) WallMarks.add(B.x[i], B.y[i], B.z[i], dx, dz, B.r[i] * 5, this.kinds[B.k[i]]);
-        B.t[i] = 0;
+          dz = B.z[i] - s[1],
+          in_ = s[2] * s[2] - dx * dx - dz * dz;
+        if (in_ < 0 || (s[3] !== undefined && B.y[i] > s[3])) continue;
+        const vx = B.vx[i],
+          vy = B.vy[i],
+          vz = B.vz[i],
+          A = vx * vx + vz * vz,
+          b = dx * vx + dz * vz,
+          t = A < 0.01 ? 0 : min(0.06, (b + Math.sqrt(b * b + A * in_)) / A),
+          x = B.x[i] - vx * t,
+          z = B.z[i] - vz * t,
+          l = hypot(x - s[0], z - s[1]) || 1,
+          nx = (x - s[0]) / l,
+          nz = (z - s[1]) / l;
+        if (B.r[i] > 0.0026 || random() < 0.35) WallMarks.add(x, B.y[i] - vy * t, z, nx, nz, B.r[i], this.kinds[B.k[i]], vx, vy, vz);
+        B.f[i] |= 32;
+        B.t[i] = min(B.t[i], 0.5 / max(0.4, -(vx * nx + vz * nz)));
         break;
       }
     }
@@ -1878,6 +1904,7 @@ const Spill = {
       const q = this.pours[j],
         th = q.s.thick || 1;
       q.t += dt;
+      this.walls(q.p);
       if (q.t > q.time || !this.mouth(q, q.turn)) {
         this.pours.splice(j, 1);
         continue;
@@ -2228,7 +2255,7 @@ const Spill = {
     R.lit(p, c.pos);
     p.set('uF0', T.c)
       .set('uF1', T.c2)
-      .set('uSc', taa ? (R.dual ? R.comp.c : R.hisA.c) : R.main.c)
+      .set('uSc', this.behind())
       .set('uZ', R.main.d)
       .set('uNF', c.near, c.far)
       .set('uRes', w, h)
@@ -2325,85 +2352,195 @@ const BloodWater = {
     }
   },
 };
-// ───── marks on upright things: spatter that runs down, grooves cut by the blade. Laid over the finished picture by its depth, so any wall will do
-const WALLS = 40;
-const VS_WALL = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;layout(location=3) in vec4 d;uniform mat4 uVP;uniform vec3 uR;uniform vec3 uU;uniform vec3 uEye;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vA=a;vB=b;vC=c;vD=d;float r=a.w*1.75*max(1.,d.z);vec3 m=a.xyz;m+=normalize(uEye-m)*min(r,length(uEye-m)*.6);gl_Position=uVP*vec4(m+(uR*q.x+uU*q.y)*r*1.25,1.);}`;
+// ───── marks on upright things: drops that struck and run down, fine spray, grooves cut by the blade. Laid over the finished picture by its depth, so any wall will do. The light
+// on them is what the stone under them has, read out of the picture: so they lie in its shadows and never glow
+const WALLS = 96,
+  WALL_W = 28; // numbers to a mark
+const VS_WALL = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;layout(location=3) in vec4 d;layout(location=4) in vec4 e;layout(location=5) in vec4 f;layout(location=6) in vec4 g_;uniform mat4 uVP;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;flat out vec4 vE;flat out vec4 vF;flat out vec4 vG;
+// a: place, radius. b: which way the wall faces (x z), seed, kind. c: colour, how solid. d: which way it flew along the wall, long, tail, how thick (mm). e: when it struck, how
+// fast it dries, how far it has run (m), hot. f: the second colour and its share. The place is where the drop came through the circle that stands for the wall; the stone itself may
+// lie deeper. g_: how far the drop goes along the wall and up for every metre further in, and the seconds it takes: so it strikes where, and when, its path meets the stone.
+// What is drawn is the far side of a box round all that, so it also works from close by
+void main(){vA=a;vB=b;vC=c;vD=d;vE=e;vF=f;vG=g_;int g=1<<gl_VertexID;vec3 q=vec3((0x287a&g)!=0,(0x02af&g)!=0,(0x31e3&g)!=0)*2.-1.;vec3 N=vec3(b.x,0.,b.y),T=vec3(b.y,0.,-b.x);vec2 u=abs(vec2(cos(d.x),sin(d.x)));
+ vec2 s=a.w*(b.w<.5?2.6*mix(vec2(1.),vec2(d.y),u):b.w<1.5?u*d.y+.45:mix(vec2(1.),vec2(d.y),u));float lo=b.w<.5?max(s.y,e.z+a.w+.02):s.y;vec2 k=g_.xy*.55;vec3 P=a.xyz+T*(q.x*s.x+(q.x>0.?max(k.x,0.):min(k.x,0.)))+vec3(0.,q.y>0.?s.y+max(k.y,0.):-lo+min(k.y,0.),0.)+N*(q.z>0.?.17:-.55);gl_Position=uVP*vec4(P,1.);}`;
 const FS_WALL =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;out vec4 o;uniform sampler2D uZ;uniform vec2 uRes;uniform mat4 uIVP;float h(float n){return fract(sin(n*91.3458)*47453.5453);}
-void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)discard;vec4 w=uIVP*vec4(vec3(sc,z)*2.-1.,1.);vec3 P=w.xyz/w.w,d=P-vA.xyz,N=vB.xyz;float dn=dot(d,N);if(abs(dn)>.22)discard;
- vec3 Ng=normalize(cross(dFdx(P),dFdy(P)));if(dot(Ng,uEye-P)<0.)Ng=-Ng;if(abs(Ng.y)>.75)discard;
- if(vD.x<.5){vec3 T=normalize(cross(vec3(0,1,0),N));vec2 p=vec2(dot(d,T),d.y)/vA.w;float s=vB.w*61.;vec2 n=texture(uCau,p*.13+s*.37).ba-.5,m=texture(uCau,p*.41-s*.21).ba-.5;float an=atan(p.y,p.x),l=length(p);
-  float rim=.50+.14*cos(an*floor(6.+h(s)*8.)+s)+n.x*.6+m.x*.25;float a=smoothstep(rim,rim-.10,l);for(int i=0;i<7;i++){float fi=float(i);vec2 c=vec2(cos(h(s+fi*3.1)*6.28),sin(h(s+fi*5.3)*6.28))*(.6+.75*h(s+fi*7.7));a=max(a,smoothstep(1.,.6,length(p-c)/(.05+.10*h(s+fi*1.7))));}
-  float cx=p.x*3.+s,id=floor(cx),len=vD.y*(.2+h(id*3.3+s));float dr=smoothstep(.34,.14,abs(fract(cx+m.x*.5*smoothstep(0.,-1.,p.y))-.5))*step(-len-.3,p.y)*step(p.y,0.)*step(abs(p.x),.62)*step(.35,h(id+s));a=max(a,dr*.9);a*=vC.w;if(a<.01)discard;
-  float vis=visAt(P+Ng*.2);vec3 L=mix(uAmbD,uAmbU,.5)*(.2+.8*vis)+uLC*max(dot(Ng,uL),0.)*cookieSoft(P)*.12;for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),r=uPL[i].w;if(d2<r*r){float wn=1.-pow(d2/(r*r),2.);L+=uPC[i].rgb*wn*wn/(d2+.09)*max(dot(Ng,normalize(l)),0.)*.3;}}
-  float fg=exp(-pow(length(P-uEye)*uFogD*.45,1.2));o=vec4(vC.rgb*L*a*fg,a*fg*.92);}
- else{vec3 T=normalize(vec3(cos(vD.y)*cross(vec3(0,1,0),N)+vec3(0,sin(vD.y),0)));vec3 B=cross(N,T);vec2 p=vec2(dot(d,T)/(vA.w*vD.z),dot(d,B)/vA.w);float n=texture(uCau,p*vec2(.7,.2)+vB.w).a-.5;float wd=(.10+.10*n)*(1.-p.x*p.x);float e=p.y+n*.12;float a=smoothstep(wd,wd*.4,abs(e))*step(abs(p.x),1.);float ch=smoothstep(wd*2.1,wd,abs(e+n*.2))*step(abs(p.x),.9)*step(.05,n);if(a+ch<.01)discard;float fg=exp(-pow(length(P-uEye)*uFogD*.45,1.2));o=vec4(vC.rgb*(uAmbU*.5+.02)*ch*.5*fg,max(a*.72,ch*.35)*fg);}
-}`;
+  `flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;flat in vec4 vE;flat in vec4 vF;flat in vec4 vG;out vec4 o;uniform sampler2D uZ;uniform sampler2D uSc;uniform vec2 uRes;uniform mat4 uIVP;uniform vec2 uW; // uW: now, metres to a point of the picture a metre away
+${GLSL_DROP}
+${GLSL_LAID}
+vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),.7);}
+void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)discard;vec4 w4=uIVP*vec4(vec3(sc,z)*2.-1.,1.);vec3 P=w4.xyz/w4.w,d=P-vA.xyz,N=vec3(vB.x,0.,vB.y),T=vec3(vB.y,0.,-vB.x),X=dFdx(P),Y=dFdy(P),V=uEye-P;float dn=dot(d,N),dist=length(V);V/=dist;
+ vec3 Ng=normalize(cross(X,Y));if(dot(Ng,V)<0.)Ng=-Ng;float in_=max(-dn,0.),age=uW.x-vE.x-in_*vG.z;vec3 fl=normalize(N-T*vG.x-vec3(0.,vG.y,0.));float to=smoothstep(.12,.45,dot(Ng,fl))*smoothstep(-.55,-.46,dn);if(dn>.17||age<0.||to<.01)discard;
+ float r=vA.w,s=vB.z*61.,px=dist*uW.y/max(.3,dot(Ng,V)),sf=clamp(px/r*1.2,.03,.9),t=0.,cv=0.,fg=exp(-pow(dist*uFogD*.45,1.2));vec2 p=vec2(dot(d,T),d.y)-vG.xy*in_;
+ if(vB.w>.5&&vB.w<1.5){ // a cut in the stone: dark at the bottom, a fresh pale lip where it chipped
+  float ca=cos(vD.x),sa=sin(vD.x);vec2 q=vec2((p.x*ca+p.y*sa)/(r*vD.y),(p.y*ca-p.x*sa)/r);float n=nz(q*vec2(.7,.2)+vB.z).y,wd=(.10+.10*n)*(1.-q.x*q.x),e=q.y+n*.12,a=smoothstep(wd+sf*.4,wd*.4,abs(e))*step(abs(q.x),1.),ch=smoothstep(wd*2.1+sf*.3,wd,abs(e+n*.2))*step(abs(q.x),.9)*step(.05,n);if(a+ch<.01)discard;
+  vec3 un=textureLod(uSc,sc,0.).rgb;o=vec4(un*(1.+1.6*ch)*max(a*.72,ch*.5)*fg*(1.-a*.85),max(a*.72,ch*.5)*fg);return;}
+ if(vB.w<.5){float ca=cos(vD.x),sa=sin(vD.x);vec2 g=drop(vec2(p.x*ca+p.y*sa,p.y*ca-p.x*sa)/r,s,vD.y,vD.z,sf,sf<.4);cv=g.x;t=g.y*vD.w*(1.+step(.004,vE.z)*.55*clamp(-p.y/r,-.7,1.1));
+  // what is too much to hold goes down the wall: a few runs, each from its own place and as far as there is liquid for it. Behind it lies a thin track with a rim on either side,
+  // before it goes a round drop, which gets smaller the longer the track
+  if(vE.z>.004&&p.y<r*.6)for(int i=0;i<5;i++){float fi=float(i),a=h(s+fi*3.7+2.),b=h(s+fi*5.1+7.),y=.25*r-p.y,L=vE.z*(i==0?1.:.12+.75*b*b)+.25*r;if(y<0.||y>L+.03)continue;
+   float wa=smoothstep(0.,.10,y),x=p.x-(a-.5)*r*(i==0?.6:1.7)-(texture(uCau,vec2(y*.9+a*7.,b*3.)).b-.5)*.055*wa-(texture(uCau,vec2(y*3.1-b*5.,a)).a-.5)*.014*wa,w0=(.0021+.0024*h(s+fi*9.1))*min(1.5,.55+r*16.)*(1.-.35*y/L),w=max(w0,px*.6),e=abs(x)/w,k=min(1.,w0/w);
+   float tr=smoothstep(1.15,.75,e)*smoothstep(L+w,L-w,y)*k;cv=max(cv,tr);t=max(t,tr*(.13+.42*exp(-pow((e-.72)/.26,2.)))*(.7+.6*texture(uCau,vec2(b,y*2.3)).a));
+   float ws=w0*mix(2.3,1.35,clamp(vE.z*2.,0.,1.)),u=max(ws,px*.6);vec2 q=vec2(x/u,(y-L)/(u*(y>L?1.1:3.6)));float ti=1.-dot(q,q);cv=max(cv,smoothstep(0.,.3,ti)*min(1.,ws/u));t=max(t,sqrt(max(0.,ti))*1.7*min(1.,ws/u));}}
+ else{ // the finest of it: a cloud of dots, thicker towards the middle of what struck here
+  float ca=cos(vD.x),sa=sin(vD.x);vec2 q=vec2((p.x*ca+p.y*sa)/vD.y,p.y*ca-p.x*sa)/r;float l=dot(q,q);for(int j=0;j<3;j++){float fj=float(j),m=(9.+8.*fj)*r*5.;vec2 c=q*m+vec2(s,fj*7.3),id=floor(c),f=fract(c)-.5;float a=h(dot(id,vec2(1.7,5.3))+s),b=h(dot(id,vec2(3.1,.9))+s*2.);vec2 of=(vec2(a,b)-.5)*.5;float rr=.07+.20*a*b;
+   float on=step(h(dot(id,vec2(.7,2.9))+s*3.),vD.w*exp(-l*4.5)*1.3-.03),R=max(rr,sf*m*.4),k=smoothstep(R,R*.55,length((f-of)*vec2(1./(1.+.6*(vD.y-1.)),1.)))*on*rr*rr/(R*R);cv=max(cv,k);t=max(t,k*.55);}}
+ // its own shoulders, out of how thick it lies here and beside here
+ vec3 r1=cross(Y,Ng),r2=cross(Ng,X);float H=min(t,2.2)*.0019,D=dot(X,r1);vec3 G=(dFdx(H)*r1+dFdy(H)*r2)*sign(D),n=normalize(abs(D)*Ng-G*step(length(X)+length(Y),px*9.));
+ if(cv<.01||t<.006)discard;
+ float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));vec4 la=laid(c,t,b,vC.w,set,no,g);float al=la.a*min(1.,cv*1.2)*to;
+ vec2 e=vec2(5.)/uRes;vec3 un=(textureLod(uSc,sc,0.).rgb*2.+textureLod(uSc,sc+e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc+e*vec2(-.4,1.),0.).rgb+textureLod(uSc,sc-e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc-e*vec2(-.4,1.),0.).rgb)/6.;
+ float vis=visAt(P+Ng*.2),nv=clamp(dot(n,V),.05,1.),al2=mix(.30,.010,g.x);vec3 L0=nt(uLC*cookieSoft(P)*vis),col=la.rgb*min(nt(un)*7.5+nt(mix(uAmbD,uAmbU,n.y*.5+.5))*.12*(.3+.7*vis),vec3(3.));{float nl=max(dot(n,uL),0.);vec3 h2=normalize(uL+V);col+=L0*nl*min(dggx(max(dot(n,h2),0.),al2)*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
+ for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),Rr=uPL[i].w;if(d2>Rr*Rr)continue;l/=sqrt(d2);float wn=1.-pow(d2/(Rr*Rr),2.),nl=max(dot(n,l),0.);vec3 h2=normalize(l+V);col+=nt(uPC[i].rgb)*wn*wn/(d2+.09)*nl*min(dggx(max(dot(n,h2),0.),max(al2,.03))*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
+ {vec3 rf=reflect(-V,n);col+=(nt(textureLod(uEnv,rf,1.+al2*8.).rgb)*(.3+.7*vis)*1.6+nt(un)*1.2)*(.045+.955*pow(1.-nv,5.))*g.x;}
+ if(vE.w>.0){float k=vE.w*exp(-age*.55)*smoothstep(.02,.6,t);col+=vec3(1.,.05+.4*k*k,.12*k*k*k)*(.12*k+3.*k*k*k);}
+ o=vec4(col*al*fg,al*fg);}`;
 const WallMarks = {
   n: 0,
   at: 0,
-  d: new Float32Array(WALLS * 16),
+  max: 96,
+  d: new Float32Array(WALLS * WALL_W),
+  to: new Float32Array(WALLS), // how far each will run in the end
+  s: new Array(WALLS).fill(null),
+  till: -1,
   init() {
+    this.max = [36, 64, WALLS][R.q];
     this.vb = gl.createBuffer();
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, this.d.byteLength, gl.DYNAMIC_DRAW);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 7; i++) {
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, WALL_W * 4, i * 16);
       gl.vertexAttribDivisor(i, 1);
     }
     gl.bindVertexArray(null);
+    this.wipe();
   },
-  put(x, y, z, r, nx, nz, col, k, kind, a, long) {
-    const o = this.at * 16,
+  // kind: 0 a drop, 1 a groove, 2 fine spray. a: which way it flew along the wall, long, tail; mm: how thick; run: how far it will run
+  put(x, y, z, r, nx, nz, s, kind, a, long, tail, mm, run) {
+    const j = this.at,
+      o = j * WALL_W,
       l = hypot(nx, nz) || 1,
-      d = this.d;
-    this.at = (this.at + 1) % WALLS;
-    this.n = min(WALLS, this.n + 1);
-    d.set([x, y, z, r, nx / l, 0, nz / l, random(), col[0], col[1], col[2], k, kind, a, long, 0], o);
+      d = this.d,
+      c = s.col,
+      c2 = s.c2 || c;
+    this.at = (j + 1) % this.max;
+    this.n = min(this.max, this.n + 1);
+    this.last = o;
+    d[o] = x;
+    d[o + 1] = y;
+    d[o + 2] = z;
+    d[o + 3] = r;
+    d[o + 4] = nx / l;
+    d[o + 5] = nz / l;
+    d[o + 6] = random();
+    d[o + 7] = kind;
+    for (let k = 0; k < 3; k++) {
+      d[o + 8 + k] = c[k];
+      d[o + 20 + k] = c2[k];
+    }
+    d[o + 11] = kind === 1 ? 1 : stainSolid(s);
+    d[o + 12] = a;
+    d[o + 13] = long;
+    d[o + 14] = tail;
+    d[o + 15] = mm;
+    d[o + 16] = G.time;
+    d[o + 17] = 1 / max(0.8, s.dry);
+    d[o + 18] = 0;
+    d[o + 19] = s.hot ? 1 : 0;
+    const sh = s.c2 ? (s.c2[3] === undefined ? 1 : s.c2[3]) : 0;
+    d[o + 23] = s.dry < 7 ? -max(sh, 0.001) : sh; // below nought: it does not dry, it sets
+    d[o + 24] = d[o + 25] = d[o + 26] = 0;
+    this.to[j] = run;
+    this.s[j] = s;
+    this.till = max(this.till, G.time + 9);
     this.dirty = true;
   },
-  add(x, y, z, nx, nz, r, s) {
-    // near one that is there already: let that one grow
-    for (let i = 0; i < this.n; i++) {
-      const o = i * 16;
-      if (this.d[o + 12] < 0.5 && hypot(this.d[o] - x, this.d[o + 1] - y, this.d[o + 2] - z) < this.d[o + 3] * 0.7) {
-        this.d[o + 3] = min(0.34, this.d[o + 3] + r * 0.12);
-        this.d[o + 11] = min(1, this.d[o + 11] + 0.05);
-        this.d[o + 13] = min(2.6, this.d[o + 13] + 0.08);
-        this.dirty = true;
-        return;
-      }
+  // a drop of radius r has struck at x y z, where the wall faces nx nz, flying along v
+  add(x, y, z, nx, nz, r, s, vx = 0, vy = 0, vz = 0) {
+    if (s.dust) return;
+    const l = hypot(nx, nz) || 1,
+      vt = (vx * nz - vz * nx) / l,
+      vn = max(0.3, -(vx * nx + vz * nz) / l),
+      sp = hypot(vt, vy),
+      fine = r < 0.0026,
+      d = this.d;
+    let best = -1;
+    // one that is there already and still wet takes it in, and runs the further for it
+    for (let j = 0; j < this.n; j++) {
+      const o = j * WALL_W,
+        k = d[o + 7];
+      if (k !== (fine ? 2 : 0) || this.s[j] !== s || G.time - d[o + 16] > 6) continue;
+      const q = hypot(d[o] - x, d[o + 1] - y, d[o + 2] - z);
+      if (q < d[o + 3] * (fine ? 0.8 : 0.42)) best = j;
     }
-    const c = s.c2 && random() < 0.6 ? s.c2 : s.col;
-    this.put(x, y, z, clamp(r * 2.4, 0.03, 0.2), nx, nz, c, 0.4 + 0.6 * s.op, 0, 0.5 + random(), 1);
+    if (best >= 0) {
+      const o = best * WALL_W;
+      if (fine) d[o + 15] = min(0.95, d[o + 15] + 0.035);
+      else {
+        d[o + 15] = min(1.7, d[o + 15] + 9 * r);
+        this.to[best] = min(1.5, this.to[best] + r * (r > 0.004 ? 14 : 5) * s.run);
+      }
+      this.till = max(this.till, G.time + 9);
+      this.dirty = true;
+      return;
+    }
+    const e = min(3.2, 1 + (0.75 * sp) / (vn + 0.5)),
+      a = sp > 0.3 ? atan2(vy, vt) : -PI / 2;
+    const R1 = r * (2.3 + 0.3 * min(7, hypot(vn, sp))) * s.spread * 1.2,
+      ml = 4.19e6 * r * r * r;
+    if (fine) this.put(x, y, z, rnd(0.1, 0.17), nx, nz, s, 2, a, min(1.8, e), 0, 0.12, 0);
+    else this.put(x, y, z, R1, nx, nz, s, 0, a, e, sat((e - 1.2) * 0.5), clamp((ml * 0.62) / (R1 * R1 * e * 1000), 0.2, 1.5) * (s.thick || 1), ml > 0.13 ? min(0.9, 0.16 * Math.pow(ml, 0.75) * rnd(0.5, 1.5)) * s.run : 0);
+    d[this.last + 24] = clamp(vt / vn, -1.1, 1.1);
+    d[this.last + 25] = clamp(vy / vn, -1.1, 1.1);
+    d[this.last + 26] = 1 / max(vn, 0.8);
   },
   groove(p, n, a, len) {
-    this.put(p[0], p[1], p[2], 0.12, n[0], n[2], MATTER.stone.c, 1, 1, a, len / 0.12);
+    this.put(p[0], p[1], p[2], 0.12, n[0], n[2], SPILLS.blood, 1, a, len / 0.12, 0, 1, 0);
+  },
+  // what runs creeps on, fast at first; what comes to the foot of the wall wells out on the floor there
+  step(dt) {
+    if (G.time > this.till) return;
+    const d = this.d;
+    for (let j = 0; j < this.n; j++) {
+      const o = j * WALL_W,
+        s = this.s[j];
+      if (d[o + 7] > 0.5 || this.to[j] - d[o + 18] < 0.001) continue;
+      const was = d[o + 18],
+        g = max(0, World.height(d[o] + d[o + 4] * 0.1, d[o + 2] + d[o + 5] * 0.1)),
+        room = max(0, d[o + 1] - g),
+        now = was + (this.to[j] - was) * (1 - exp(-dt * (s.thick ? 0.25 : 0.75)));
+      d[o + 18] = min(now, room + 0.03);
+      if (now > room) Stains.feed(d[o] + d[o + 4] * 0.05, d[o + 2] + d[o + 5] * 0.05, (now - was) * 6, s), (this.to[j] -= (now - was) * 0.5);
+      this.dirty = true;
+    }
   },
   draw(c) {
     if (!this.n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    if (this.dirty) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.d);
+    if (this.dirty) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.d, 0, this.n * WALL_W);
     this.dirty = false;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.FRONT);
     const p = R.P.wall.use();
     R.lit(p, c.pos);
-    p.set('uVP', c.VP).set('uR', c.right).set('uU', c.up).set('uZ', R.main.d).set('uIVP', c.I).set('uRes', R.comp.w, R.comp.h);
+    p.set('uVP', c.VP).set('uZ', R.main.d).set('uSc', Spill.behind()).set('uIVP', c.I).set('uRes', R.comp.w, R.comp.h).set('uW', G.time, (2 * Math.tan(c.fov / 2)) / R.comp.h);
     gl.bindVertexArray(this.vao);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.n);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 14, this.n);
+    gl.cullFace(gl.BACK);
+    gl.disable(gl.CULL_FACE);
   },
   wipe() {
     this.n = this.at = 0;
+    this.till = -1;
+    this.s.fill(null);
   },
 };
 // ───── a little of it reaches the eye. Few, small, soon gone
