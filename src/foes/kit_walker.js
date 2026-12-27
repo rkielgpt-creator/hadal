@@ -299,11 +299,23 @@ class Walker extends Creature {
   // o, besides what Creature takes: mesh, bones (names in the pack), stance (pose on guard), ease (pose at rest), moves (Clips),
   // gait {stride, lift, width, toe, lurch}, gripR, gripL, held (its weapon is not part of its hand), life (how much it breathes and shifts, 1),
   // shape: other proportions for the same mesh, {arm, leg, spine, neck, girth, thick, shoulder, head, hand, tool, foot}: multipliers
+  // bulk, left, loose: see Humanoid
   constructor(assets, row, o) {
     super(assets, row, { topple: 88, ...o, moves: { ...walkerClips(o.stance), ...(o.moves || {}) } });
     this.gait = { stride: 1, lift: 1, width: 0.125, toe: 0, lurch: 0, sway: 0.3, ...(o.gait || {}) };
     this.life = o.life === undefined ? 1 : o.life;
-    this.rig = new Humanoid(assets[o.bones], { ground: (x, z) => World.height(x, z), gripR: o.gripR, gripL: o.gripL, slack: 0.24, shape: o.shape, held: o.held });
+    this.armed = !!o.held; // with something it could drop
+    this.rig = new Humanoid(assets[o.bones], {
+      ground: (x, z) => World.height(x, z),
+      gripR: o.gripR,
+      gripL: o.gripL,
+      slack: 0.24,
+      shape: o.shape,
+      held: o.held,
+      bulk: o.bulk,
+      left: o.left,
+      loose: o.loose,
+    });
     this.guard = o.stance;
     this.ease = o.ease || o.stance;
     this.mood = 0; // 0 at ease, 1 on guard
@@ -355,9 +367,14 @@ class Walker extends Creature {
     this.eyes = null;
     this.trail = new Trail({ life: 0.2, c: [1.3, 0.95, 0.9], c2: [0.3, 0.12, 0.14], ...(o.trail || {}) });
     FX.trails.push(this.trail);
-    this.blade = o.blade || [0.2, 1.1]; // from and to, metres along the right hand
-    const gr = o.gripR || [-0.632, 0.995, 0.03];
-    this.fall = new Fall(this.rig, { ends: [{ b: 13, p: [gr[0], gr[1], gr[2] + this.blade[1]], r: 0.03, firm: 1 }], ...(o.fall || {}) });
+    this.blade = o.blade || [0.2, 1.1]; // from and to, metres along the armed hand
+    this.rig.long = this.blade[1];
+    const gr = (o.left ? o.gripL : o.gripR) || [-0.632, 0.995, 0.03],
+      g = this.rig,
+      tip = { b: o.left ? 9 : 13, p: [gr[0], gr[1], gr[2] + this.blade[1]], r: 0.03, firm: 1 };
+    // what is part of its hand stands out from it, whatever happens; what it only holds drops, point first
+    if (o.held) Object.assign(tip, { firm: 0, heavy: 2.4, at: () => vmad(g.swordP, g.swordD, g.long) });
+    this.fall = new Fall(g, { ends: [tip], ...(o.fall || {}) });
     this.meld = null; // eases out of a lying body into a pose
     this.first = true;
   }
@@ -508,7 +525,7 @@ class Walker extends Creature {
       a = F.pt(1),
       b = F.pt(4),
       up = turn > 0;
-    this.meld = { P: g.P.slice(0, 22).map(p => p.slice()), R: g.R.slice(0, 22).map(q => q.slice()), t: 0, T: 0.42 };
+    this.meld = { P: g.P.slice(0, 22).map(p => p.slice()), R: g.R.slice(0, 22).map(q => q.slice()), d: g.swordD, t: 0, T: 0.42 };
     F.on = false;
     this.pos[0] = a[0];
     this.pos[2] = a[2];
@@ -541,6 +558,7 @@ class Walker extends Creature {
       FX.splashOrDust(F.pt(3), 0.8);
     }
     F.wear();
+    if (this.armed) g.keep(vnorm(vsub(F.tip(1), F.pt(g.main ? 13 : 9))), dt, true);
     this.pos[0] = F.p[k];
     this.pos[2] = F.p[k + 2];
     this.pos[1] = g.ground(this.pos[0], this.pos[2]);
@@ -958,6 +976,7 @@ class Walker extends Creature {
         g.P[i] = vlerp(M.P[i], g.P[i], k);
         g.R[i] = qslerp(M.R[i], g.R[i], k);
       }
+      if (this.armed) g.keep(swing(M.d, g.swordD, k), dt);
       if (M.t >= M.T) this.meld = null;
     }
     this.fall.watch(dt);

@@ -321,6 +321,7 @@ class Twolight extends Chorister {
     }
     if (this.watch >= SIS_PASS + 1.1) {
       other.takeLamp();
+      this.passing = false; // her part is done: she goes round behind you again, and the other lets her arm down
       if (++L.passes % 2 === 0) L.due = true;
       if (L.due && dist2(this.pos, other.pos) > 3.6) {
         // if they were standing too close for it the last time, it is still owed

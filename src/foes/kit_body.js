@@ -195,26 +195,49 @@ class Feet {
       c = cos(yaw),
       go = !want && sp > 0.22;
     if (go && !this.go) {
-      // set off with the foot that trails furthest behind the way it is going
+      // set off with the foot that is in the air already, or else the one that trails furthest behind the way it is going
       let k = 0,
-        m = 1e9;
+        m = 1e9,
+        u = 0;
       this.f.forEach((f, i) => {
-        const d = (f.p[0] - pos[0]) * vx + (f.p[2] - pos[2]) * vz;
+        const d = f.on ? (f.p[0] - pos[0]) * vx + (f.p[2] - pos[2]) * vz : -1e6 - f.u;
         if (d < m) {
           m = d;
           k = i;
+          u = f.on ? 0 : f.u;
         }
         f.done = false;
       });
-      this.ph = (duty + 0.002 - o.phase[k] + 2) % 1;
+      this.ph = (duty + 0.002 + (1 - duty) * u - o.phase[k] + 2) % 1;
     }
     this.go = go;
-    if (go) {
-      this.ph = (this.ph + dt / T) % 1;
-      this.stood = 0;
-    } else this.stood += dt;
     this.air = 0;
     for (let i = 0; i < this.n; i++) if (!this.f[i].on) this.air++;
+    const A = (duty * T * max(sp, 0.35)) / 2; // it sets a foot down this far ahead of where it stands, and picks it up as far behind
+    let beat = dt / T;
+    if (go) {
+      // Shoved, setting off or changing its mind, it has a foot further behind than the beat would have it: the beat hurries until they agree,
+      // and with nothing else in the air a foot that is much too far behind goes at once.
+      let late = 0;
+      for (let i = 0; i < this.n; i++) {
+        const f = this.f[i],
+          h = o.homes[i],
+          q = (this.ph + o.phase[i]) % 1;
+        if (!f.on || q >= duty) continue;
+        const x = f.p[0] - pos[0] - c * h[0] - s * h[1] * o.stagger,
+          z = f.p[2] - pos[2] + s * h[0] - c * h[1] * o.stagger,
+          back = -(x * vx + z * vz) / sp,
+          e = hypot(max(0, back), (x * vz - z * vx) / sp) / A;
+        late = max(late, (back / A + 1) * duty * 0.5 - q);
+        if (e > 1.25 && !this.air) {
+          this.ph = (this.ph + duty - q) % 1;
+          this.air++;
+        }
+      }
+      beat *= 1 + clamp((late - 0.04) * 8, 0, 1.7);
+      this.ph = (this.ph + beat) % 1;
+      this.stood = 0;
+    } else this.stood += dt;
     if (this.drag) {
       // pulled along: feet trail on their toes, never lifted
       for (let i = 0; i < this.n; i++) {
@@ -270,8 +293,9 @@ class Feet {
           }
         } else {
           // in the air: the place it will land is worked out afresh every frame, so it always lands under a moving body
-          f.u += dt / f.dur;
-          const left = max(0, 1 - f.u) * f.dur,
+          const du = go ? min(dt / 0.09, beat / (1 - duty)) : dt / f.dur;
+          f.u += du;
+          const left = (max(0, 1 - f.u) * dt) / du,
             y2 = yaw + w * left,
             s2 = sin(y2),
             c2 = cos(y2),
