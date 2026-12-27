@@ -170,98 +170,168 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uF0,q,0);if(a.x<.02
  float full=smoothstep(EDGE,.95,a.x),heat=clamp(a.w/a.x,0.,1.);if(uK2.y>.5){float k=heat*(.45+.55*full)*(.80+.35*smoothstep(.0002,.0022,T)),cr=smoothstep(.36,.70,texture(uCau,sc*3.1+b.zw*.4).b*.7+texture(uCau,sc.yx*9.7).a*.3+k*.62-.30);vec3 bb=vec3(1.,.04+.40*k*k,.13*k*k*k*k)*(.10*k+3.4*k*k*k*k);col=mix(col*vec3(.30,.27,.26)+bb*.04,bb,cr);}
  else if(uK.w>0.)col+=mix(near,vec3(1.),smoothstep(.0012,.007,T)*full*.55)*uK.w*mix(1.,uK3.x,mx)*(.025+.17*pow(1.-nv,2.)+.30*smoothstep(.0002,.0055,T))*full;
  float fg=exp(-pow(dist*uFogD*.45,1.2));al*=smoothstep(.14,.40,dist);o=vec4(col*al*fg,al*fg);}`;
-// ───── the ground remembers. One window of ground follows the hero; a mark is a small picture stamped into it. x,z wrap, so nothing is ever copied
-const STAIN_M = 24; // metres across
-const VS_STAMP = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;layout(location=3) in vec4 d;uniform vec3 uO;out vec2 vQ;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q;vB=b;vC=c;vD=d;vec2 u=vec2(cos(a.w),sin(a.w)),v=vec2(-u.y,u.x);vec2 p=a.xy+(u*q.x*d.z+v*q.y)*a.z*1.5;p=(p-uO.xy)/uO.z;gl_Position=vec4(p*2.-1.,0.,1.);}`;
-// b: kind, seed, growth, gloss. c: colour, strength
-const FS_STAMP = `in vec2 vQ;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;layout(location=0) out vec4 o;layout(location=1) out vec4 w;uniform sampler2D uCau;
+// ───── the ground remembers. One window of ground follows the hero, x and z wrap, so nothing is ever copied when it moves. What is kept is not a picture but how
+// thick the liquid lies at every point, of what colour, and how wet it still is. Colour, edge, shine and the round shoulder of a pool all follow from that, so
+// drops that touch run together, and it all dries: the thin parts and the edges first, the thick places last
+const STAIN_M = 16, // metres across
+  STAIN_T = 4, // the thickest that can be told apart (mm)
+  STAIN_W = 20; // numbers to a mark
+const VS_STAMP = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;layout(location=3) in vec4 d;layout(location=4) in vec4 e;uniform vec2 uO;out vec2 vQ;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;flat out vec4 vE;flat out float vP;
+// a: x z radius angle. b: kind, seed, growth, how wet. c: colour, strength. d: how thick (mm), how fast it dries, long, tail. e: the second colour and its share. uO: metres across, metres to a texel
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float r=max(a.z,uO.y*.8);vP=uO.y/r;vQ=q*(b.x<.5&&vP<.34?2.6:1.5)*vec2(d.z,1.);vB=b;vC=c;vD=d;vE=e;if(b.x<.5)vD.x*=min(1.,a.z*a.z/(r*r));vec2 u=vec2(cos(a.w),sin(a.w));vec2 p=a.xy+(u*vQ.x+vec2(-u.y,u.x)*vQ.y)*r;gl_Position=vec4(p/uO.x*2.-1.,0.,1.);}`;
+// o: colour and how thick it lies, both as roots, so that a thin skin still has colour in eight bits. w: how wet, how fast it dries, what it is (above a half: liquid, and how
+// solid it looks; below: how deep it is cut), how much of the point it covers
+const FS_STAMP = `in vec2 vQ;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;flat in vec4 vE;flat in float vP;layout(location=0) out vec4 o;layout(location=1) out vec4 w;uniform sampler2D uCau;
 float h(float n){return fract(sin(n*91.3458)*47453.5453);}vec2 nz(vec2 p){return texture(uCau,p).ba-.5;}
-void main(){vec2 p=vQ*1.5;p.x*=vD.z;float s=vB.y*61.,k=vB.x,a=0.,hh=0.;vec2 n=nz(p*.13+vec2(s*.37,s*.71)),m=nz(p*.41+vec2(s*.13,-s*.29));float r=length(p);
- if(k<.5){ // a drop that struck: scalloped rim, long tail on the far side, satellites
-  vec2 q=vec2(p.x/vD.z,p.y);float an=atan(q.y,q.x),l=length(q);float rim=.62+.16*cos(an*floor(7.+h(s)*9.)+s)*h(s+2.)+n.x*.5+m.x*.22;a=smoothstep(rim,rim-.10,l);
-  for(int i=0;i<9;i++){float fi=float(i);float b=(h(s+fi*3.1)-.5)*mix(6.2,1.1,vD.w);vec2 c=vec2(cos(b),sin(b))*(.75+.7*h(s+fi*7.7)*(1.+vD.w*.4));float rr=.05+.10*h(s+fi*1.7)*h(s+fi*2.3);vec2 dq=q-c;vec2 cn=normalize(c);float al=dot(dq,cn),ac=dot(dq,vec2(-cn.y,cn.x));a=max(a,smoothstep(1.,.6,length(vec2(al/(1.+vD.w*1.8),ac))/rr));}hh=a*.35;}
- else if(k<1.5){float rim=vB.z*(1.+n.x*.9+m.y*.35);a=smoothstep(rim,rim-.16,r)*.98;hh=a;} // a pool, let out from the middle
+void main(){vec2 p=vQ;float s=vB.y*61.,k=vB.x,lo=vD.z,tl=vD.w,cv=0.,t=0.,hh=0.,sf=clamp(vP*1.1,.03,.9);vec2 n=nz(p*.13+vec2(s*.37,s*.71)),m=nz(p*.41+vec2(s*.13,-s*.29));float r=length(p);
+ if(k<.5){ // a drop that struck: a blunt body with a raised rim, drawn out the way it flew, spines round its edge, a tail that ends in a drop of its own, and what it threw off
+  float x=p.x/lo;vec2 e=vec2(x,p.y/(1.-tl*.5*smoothstep(-.2,1.1,x)));float an=atan(e.y,e.x),l=length(e),N=floor(8.+h(s)*11.),c=an/6.2831853*N+h(s+1.)*5.,id=mod(floor(c),N),f=fract(c)-.5,fw=mix(1.,smoothstep(-.3,.8,cos(an)),min(1.,tl*1.6));
+  float d=.76+n.x*.30+m.x*.20+(.05+.62*pow(h(s+id*3.7),3.))*fw*exp(-f*f*26.)-l;cv=smoothstep(-sf*.5,sf,d);t=cv*(.34+.80*exp(-pow((d-.11)/.11,2.))+.45*(1.-smoothstep(0.,.62,l))*h(s+5.));
+  if(tl>.12){float L=lo*.5+.5*tl,q=(p.x-lo*.66)/L,y=p.y-m.y*.30*max(q,0.),W=.20*(1.-.82*q);float g=smoothstep(W+sf*.5,W-sf*.5,abs(y))*step(0.,q)*step(q,1.);g=max(g,smoothstep(.13+sf*.5,.13-sf*.5,length(vec2((p.x-lo*.66-L)*.6,y))));cv=max(cv,g);t=max(t,g*.6);}
+  if(vP<.34)for(int i=0;i<11;i++){float fi=float(i),b=(h(s+fi*3.1)-.5)*mix(6.2,1.3,min(1.,tl*1.4)),g=h(s+fi*7.7);vec2 c2=vec2(cos(b)*lo,sin(b))*(1.02+1.25*g*g*(1.+.5*tl));float rr=.035+.15*h(s+fi*1.7)*h(s+fi*2.3);vec2 dq=p-c2,cn=normalize(c2);float al=dot(dq,cn),ac=dot(dq,vec2(-cn.y,cn.x));float q=smoothstep(rr+sf*.4,rr-sf*.4,length(vec2(al/(1.+tl*1.8+g*.5),ac)))*min(1.,rr/(sf*.4));cv=max(cv,q);t=max(t,q*.7);}}
+ else if(k<1.5){float d=vB.z*(1.+n.x*.9+m.y*.35)-r;cv=smoothstep(0.,sf,d);t=cv*sqrt(clamp(d/.13,.05,1.));} // a pool, let out from the middle
  else if(k<2.5){ // paving giving way: jagged spokes, rings between them, a crushed heart
-  float an=atan(p.y,p.x)/6.2831853*vD.w+m.x*.55*smoothstep(0.,1.,r)+n.x*.5;float j=floor(an),f=abs(fract(an)-.5)*6.2831853/vD.w*r;float len=.55+.8*h(s+mod(j+99.,vD.w));float ln=smoothstep(.030*(1.2-r/len)+.006,.0,f-.004)*step(r,len);
-  float rg=0.;for(int i=0;i<3;i++){float R=.28+.26*float(i)+.10*h(s+j*3.+float(i));rg=max(rg,smoothstep(.022,.0,abs(r-R-n.y*.12))*step(.45,h(s+j*5.+float(i)*9.))*step(r,len));}
-  a=max(ln,rg);hh=-a;a=max(a*.92,smoothstep(.34,.0,r+m.y*.3)*.55);}
- else if(k<3.5){float x=p.x/vD.z;float wd=(.10+.06*m.x)*(1.-x*x*.42);a=smoothstep(wd,wd*.3,abs(p.y+n.x*.10))*smoothstep(1.5,1.3,abs(x));hh=-a;} // a groove cut by an edge
- else if(k<4.5){vec2 q=vec2(p.x/vD.z,p.y);float heel=length((q-vec2(-.72,0.))/vec2(.42,.40)),ball=length((q-vec2(.42,.03))/vec2(.72,.50));a=max(smoothstep(1.,.8,heel+m.x*.5),smoothstep(1.,.85,ball+m.x*.5));a*=smoothstep(-.25,.15,n.x+m.y+.10+.25*vB.z);hh=a*.1;} // a boot
- else if(k<5.5){a=smoothstep(1.15,.1,r+n.x*1.3+m.x*.6);hh=0.;} // scorch, silt, damp
- else {float x=p.x/vD.z;float wd=.55+.25*m.x;a=smoothstep(wd,wd-.25,abs(p.y+n.x*.35))*smoothstep(1.4,1.0,abs(x))*smoothstep(-.18,.12,nz(vec2(p.y*.9+s,p.x*.05)).x+.08);hh=a*.1;} // something dragged
- a*=vC.w;if(a<.004)discard;vec3 col=vC.rgb;float br=smoothstep(-.1,.35,n.y+m.y);if(k<1.5)col*=1.-.4*br;
- o=vec4(col*a,a);w=vec4(vB.w*a,(.5+.5*hh)*a,vD.x*a,a);}`;
+  float an=atan(p.y,p.x)/6.2831853*tl+m.x*.55*smoothstep(0.,1.,r)+n.x*.5;float j=floor(an),f=abs(fract(an)-.5)*6.2831853/tl*r;float len=.55+.8*h(s+mod(j+99.,tl));float ln=smoothstep(max(.030*(1.2-r/len)+.006,sf*.6),.0,f-.004)*step(r,len);
+  float rg=0.;for(int i=0;i<3;i++){float R=.28+.26*float(i)+.10*h(s+j*3.+float(i));rg=max(rg,smoothstep(max(.022,sf*.6),.0,abs(r-R-n.y*.12))*step(.45,h(s+j*5.+float(i)*9.))*step(r,len));}
+  t=max(ln,rg);hh=-t;t=max(t*.92,smoothstep(.34,.0,r+m.y*.3)*.55);}
+ else if(k<3.5){float x=p.x/lo;float wd=(.10+.06*m.x)*(1.-x*x*.42);t=smoothstep(wd,wd*.3,abs(p.y+n.x*.10))*smoothstep(1.5,1.3,abs(x));hh=-t;} // a groove cut by an edge
+ else if(k<4.5){ // a boot: heel and ball, printed only where the sole touched, thickest where it was squeezed out at the edge
+  vec2 q=vec2(p.x/lo,p.y);float he=length((q-vec2(-.74,.02))/vec2(.40,.37)),ba=length((q-vec2(.40,.03))/vec2(.74,.47-.07*q.x)),ar=length((q-vec2(-.25,.12))/vec2(.40,.20))+.25*(1.-vB.z);float d=1.-min(min(he,ba),ar)+m.x*.34;vec2 g=nz(p*.9+s),g3=nz(p*vec2(.5,2.3)-s);
+  float tr=smoothstep(.02,.26,abs(fract(q.x*4.2+q.y*q.y*.9+g.y*.35)-.5)+g.x*.34),on=smoothstep(-.20,.16,n.x+m.y*.8+g3.x*.6-.10+.34*vB.z);cv=smoothstep(0.,max(.16,sf),d)*on*mix(1.,tr,.92-.5*vB.z*smoothstep(.3,.0,d));t=cv*(.30+.75*exp(-d*d*50.)*vB.z+.5*max(0.,g3.y));}
+ else if(k<5.5){t=smoothstep(1.15,.1,r+n.x*1.3+m.x*.6);} // scorch, silt, damp
+ else {float x=p.x/lo;vec2 g=nz(vec2(p.y*.55+s,p.x*.035)),g2=nz(vec2(p.y*1.7-s,p.x*.06));float wd=.60+.30*m.x-abs(p.y+n.x*.35);cv=smoothstep(0.,.16,wd)*smoothstep(1.45,.9,abs(x)+g.y*.6)*smoothstep(-.16,.10,g.x+g2.x*.6+.05);t=cv*(.25+1.1*max(0.,g2.y+.15)+.8*exp(-wd*wd*90.));} // something dragged: hair by hair, and pushed out to its sides
+ bool wet=vD.y>0.;vec3 col=vC.rgb;
+ if(wet){float a=sqrt(clamp(t*vD.x/${STAIN_T}.,0.,1.));if(a<.004)discard;float g=nz(p*vec2(.21/lo,.33)+s*.7).x+m.y*.5;col=mix(col,vE.rgb,vE.w*smoothstep(-.02-.30*vE.w,.10,g));cv=min(1.,cv+.02);o=vec4(col*a,a);w=vec4(vB.w,vD.y,.62+.38*vC.w,1.)*cv;}
+ else{t*=vC.w;if(k>3.5&&k<4.5)t=cv*vC.w;if(t<.004)discard;o=vec4(col*t,t);w=vec4(vB.w,0.,.5+.49*hh,1.)*t;}}`;
+// what the ground shader is given: how it looks as it lies there now
+const FS_LAID = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 q;uniform sampler2D uA;uniform sampler2D uW;uniform sampler2D uCau;uniform float uN;
+void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uA,i,0),w=texelFetch(uW,i,0);if(a.a<.004||w.a<.004){o=vec4(0.);q=vec4(0.,.5,0.,0.);return;}vec3 c=a.rgb/a.a,b=w.rgb/w.a;
+ if(b.z<.56){o=a;q=vec4(b.x*a.a,.5+(b.z-.5)*a.a,0.,a.a);return;} // no liquid: soot, silt, a cut in the stone
+ c*=c;float T=a.a*a.a*${STAIN_T}.,om=clamp((b.z-.62)/.38,0.,1.),full=1.-exp(-T*1.15);
+ // a thin skin is bright and lets the stone through, a deep place is nearly black. It dries from its edges in: first the shine goes, then the red
+ float n=texture(uCau,gl_FragCoord.xy*uN*.9).a-.5,left=smoothstep(0.,.16,b.x-.60*(1.-full)-.04+n*.16);
+ vec3 wet=c*mix(1.22,.36,full),dry=(c*vec3(.46,.80,.95)+vec3(.0045,.0026,.0018))*mix(1.,.55,full);
+ float set=step(.36,b.y); // wax and slag do not dry, they set
+ c=mix(mix(dry,c*mix(1.,.7,full),set),wet,left);float al=om*(1.-exp(-T*5.2))*mix(mix(smoothstep(.15,.8,om)*.92,1.,set),1.,left),g=mix(.07+.32*set,1.,smoothstep(0.,.8,left));
+ o=vec4(sqrt(c)*al,al);q=vec4(g*al,.5+.5*min(1.,T/2.6)*mix(.45+.5*set,1.,left),0.,al);}`;
+// one patch of it dries on, where it lies thick much more slowly
+const FS_DRY = `in vec2 uv;out vec4 o;uniform sampler2D uA;uniform sampler2D uW;uniform vec4 uO;void main(){vec4 w=texelFetch(uW,ivec2(gl_FragCoord.xy-uO.xy),0);if(w.a>.004){float k=w.g/w.a,a=texelFetch(uA,ivec2(gl_FragCoord.xy),0).a;w.r=max(0.,w.r-k*k*uO.z*w.a*mix(1.5,.18,1.-exp(-a*a*${STAIN_T}.*.9))+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uO.w)*43758.5453)-.5)*.0036);}o=w;}`;
+// A pool that is still running: how thick it lies (mm), and how thick it ever lay. It runs from where it stands higher to where it stands lower, floor and all; a dry place is only
+// taken once it stands high enough before it, as a drop on a table holds its edge; and a thin skin hardly runs at all, so what drains away leaves one behind
+const FS_FLOW = `in vec2 uv;out vec4 o;uniform sampler2D uS;uniform sampler2D uH;uniform sampler2D uCau;uniform vec4 uQ[4];uniform vec4 uK;uniform vec4 uO; // uQ: x y, one over the square of its width, mm at every step. uK: mm of floor to one, texels, edge, flow. uO: place, metres across
+float fl(ivec2 q){vec2 p=(uO.xy+(vec2(q)+.5)/uK.y*uO.z);vec4 n=texture(uCau,p*.83),m=texture(uCau,p*2.9);return -texelFetch(uH,q,0).r*uK.x+(n.b-.5)*5.+(m.a-.5)*2.2;}
+float ed(ivec2 q){vec2 p=(uO.xy+(vec2(q)+.5)/uK.y*uO.z);return uK.z*(.45+1.1*texture(uCau,p*1.7+.3).b);}
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(uS,q,0);float t0=s.r,h0=fl(q),e0=ed(q),sum=0.;int N=int(uK.y)-1;
+ for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){if(i==0&&j==0)continue;ivec2 c=q+ivec2(i,j);if(c.x<0||c.y<0||c.x>N||c.y>N)continue;float t1=texelFetch(uS,c,0).r;if(t0<=.004&&t1<=.004)continue;float d=h0+t0-fl(c)-t1,k=uK.w*(i*j==0?1.:.5);
+  if(d>0.){if(t0>.004&&(t1>.06||d>ed(c)))sum-=min(d*.5,t0)*k*smoothstep(.02,.75,t0);}else if(t1>.004&&(t0>.06||-d>e0))sum+=min(-d*.5,t1)*k*smoothstep(.02,.75,t1);}
+ float a=0.;for(int i=0;i<4;i++){vec2 g=vec2(q)+.5-uQ[i].xy;a+=uQ[i].w*exp(-dot(g,g)*uQ[i].z);}
+ float t=max(0.,t0+sum+a);o=vec4(t,max(s.g,t),0.,1.);}`;
+// and that pool laid into the window
+const FS_POUR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 w;uniform sampler2D uS;uniform sampler2D uCau;uniform vec4 uO;uniform vec4 uC;uniform vec4 uC2;uniform float uDry; // uO: texel to pool, x y times z
+void main(){vec2 u=(gl_FragCoord.xy-uO.xy)*uO.z;if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))discard;vec2 s=textureLod(uS,u,0.).rg;float T=max(s.r,min(s.g,.09));if(T<.012)discard;float a=sqrt(clamp(T/${STAIN_T}.,0.,1.)),g=texture(uCau,u*vec2(.9,.6)+uC2.r).b-.5+(texture(uCau,u*2.1+uC2.r*3.).a-.5)*.5;
+ vec3 c=mix(uC.rgb,uC2.rgb,uC2.w*smoothstep(-.02-.30*uC2.w,.10,g));o=vec4(c*a,a);w=vec4(1.,uDry,.62+.38*uC.w,1.);}`;
 const Stains = {
   on: false,
   N: 1024,
-  c: [0, 0],
-  max: 480,
+  c: [1e6, 0], // the middle of the window
+  max: 1536,
   n: 0,
   at: 0, // a ring of everything that was stamped, so a place looks the same when you come back to it
   pools: [],
   who: [], // what each mark is made of, if a boot could pick it up
+  wells: Array.from({ length: 6 }, () => ({ x: 0, z: 0, ml: 0, t: -1, s: null })), // places where something keeps dripping
+  slots: [], // pools that run
+  parts: [],
   init() {
-    const N = (this.N = R.q === 0 ? 512 : 1024);
-    this.col = texture({ w: N, h: N, ifmt: gl.RGBA8, wrap: gl.REPEAT, levels: 5 });
-    this.wet = texture({ w: N, h: N, ifmt: gl.RGBA8, wrap: gl.REPEAT });
-    this.f = gl.createFramebuffer();
+    const N = (this.N = [768, 1024, 2048][R.q]);
+    this.max = [512, 1024, 1536][R.q];
+    const side = o => texture({ w: N, h: N, ifmt: gl.RGBA8, wrap: gl.REPEAT, ...o });
+    const two = (a, b) => {
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a.t, 0);
+      if (b) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b.t, 0);
+      gl.drawBuffers(b ? [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1] : [gl.COLOR_ATTACHMENT0]);
+      return f;
+    };
+    this.col = side({ levels: 6 }); // what the ground shader reads
+    this.wet = side({});
+    this.amt = side({ filter: gl.NEAREST }); // what is really there: how much, and how wet
+    this.how = side({ filter: gl.NEAREST });
+    this.f = two(this.col, this.wet);
+    this.fa = two(this.amt, this.how);
+    this.fw = two(this.how);
+    this.mf = [];
+    for (let l = 0; l < 6; l++) {
+      this.mf[l] = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.mf[l]);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.col.t, l);
+      gl.clearBufferfv(gl.COLOR, 0, NOUGHT);
+    }
+    this.T = N / 8; // drying goes round in patches, one a frame
+    this.bit = new Target(this.T, this.T, { color: { ifmt: gl.RGBA8 }, filter: gl.NEAREST });
+    this.when = new Float32Array(64);
+    this.turn = 0;
+    this.wetTill = -1;
+    gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.col.t, 0);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.wet.t, 0);
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-    gl.viewport(0, 0, N, N);
-    this.clear(0, 0, N, N);
+    gl.clearBufferfv(gl.COLOR, 1, new Float32Array([0, 0.5, 0, 0]));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fa);
+    gl.clearBufferfv(gl.COLOR, 0, NOUGHT);
+    gl.clearBufferfv(gl.COLOR, 1, NOUGHT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // each mark: x z radius angle | kind seed growth gloss | r g b strength | - - long tail
-    this.d = new Float32Array(this.max * 16);
-    this.e = new Float32Array(256 * 16); // small drops: stamped once and not remembered, or they would crowd out everything else
-    this.en = 0;
-    this.b = new Float32Array(256 * 16);
+    this.d = new Float32Array(this.max * STAIN_W); // see VS_STAMP
+    this.tm = new Float32Array(this.max); // when it fell
+    this.old = new Uint8Array(this.max); // remembered, but already lying there
+    this.b = new Float32Array(256 * STAIN_W);
     this.vb = gl.createBuffer();
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, this.b.byteLength, gl.DYNAMIC_DRAW);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STAIN_W * 4, i * 16);
       gl.vertexAttribDivisor(i, 1);
     }
     gl.bindVertexArray(null);
+    this.box = [1e9, 1e9, -1e9, -1e9]; // where new marks have fallen
     this.new_ = 0;
+    this.slots.length = 0;
+    if (caps.half) {
+      const n = (this.pn = [128, 192, 256][R.q]),
+        o = { color: { ifmt: gl.RGBA16F, fmt: gl.RGBA, type: gl.HALF_FLOAT } };
+      for (let i = 0; i < [2, 4, 5][R.q]; i++) this.slots.push({ s: new Target(n, n, o), h: new Target(n, n, { color: false, depth: 'tex' }), p: null, x: 0, z: 0, M: 1, y: 0, awake: 0, src: new Float32Array(16), due: new Float32Array(4), q: 0, at: -1 });
+      this.swap = new Target(n, n, o);
+    }
+    const P = R.P;
+    P.laid = new Program('laid', FSV, FS_LAID);
+    P.dry = new Program('dry', FSV, FS_DRY);
+    if (caps.half) {
+      P.flow = new Program('flow', FSV, FS_FLOW);
+      P.pour = new Program('pour', FSV, FS_POUR);
+    }
     this.on = true;
   },
-  clear(x, y, w, h) {
-    gl.disable(gl.SCISSOR_TEST);
-    if (w < this.N || h < this.N) {
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(x, y, w, h);
-    }
-    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-    gl.clearBufferfv(gl.COLOR, 1, [0, 0.5, 0, 0]);
-    gl.disable(gl.SCISSOR_TEST);
-  },
-  // kind: drop pool crack groove boot scorch drag. o: {blood | col, dir (radians the long way points), long, k strength, gloss, tail, grow}
+  // kind: drop pool crack groove boot scorch drag. o: {blood | col, dir (radians the long way points), long, k strength, gloss, tail, grow, mm how thick}
   add(x, z, r, o = {}) {
     if (!this.on) return;
     const s = o.blood ? spillOf(o.blood) : null,
       kind = STAIN_KIND[o.kind || 'drop'],
-      small = kind === 0 && r < 0.05,
-      i = (small ? this.en : this.at) * 16,
-      d = small ? this.e : this.d,
-      c = o.col || (s ? s.col : [0.01, 0.01, 0.01]);
-    if (small) {
-      if (this.en > 254) return;
-      this.en++;
-    } else {
-      this.who[this.at] = s && kindWet(o.kind) ? s : null;
-      this.at = (this.at + 1) % this.max;
-      this.n = min(this.max, this.n + 1);
-      this.new_ = min(this.new_ + 1, this.max);
-    }
-    const c2 = s && s.c2,
-      m = c2 ? (kind === 1 && s.op < 0.6 ? 0.6 : 0.35) + 0.5 * random() * min(1, c2[3] === undefined ? 1 : c2[3]) : 0;
+      j = this.at,
+      i = j * STAIN_W,
+      d = this.d,
+      c = o.col || (s ? s.col : [0.01, 0.01, 0.01]),
+      c2 = (s && s.c2) || c,
+      long = o.long || 1,
+      wet = s && !s.dust && (kindWet(o.kind) || kind === 4 || kind === 6),
+      e = r * 2.7 * long;
+    this.who[j] = s && kindWet(o.kind) ? s : null;
+    this.tm[j] = G.time;
+    this.old[j] = 0;
+    this.at = (this.at + 1) % this.max;
+    this.n = min(this.max, this.n + 1);
+    this.new_ = min(this.new_ + 1, this.max);
     d[i] = x;
     d[i + 1] = z;
     d[i + 2] = r;
@@ -269,64 +339,168 @@ const Stains = {
     d[i + 4] = kind;
     d[i + 5] = o.seed === undefined ? random() : o.seed;
     d[i + 6] = o.grow === undefined ? 1 : o.grow;
-    d[i + 7] = o.gloss === undefined ? (s ? 1 - (s.rough || 0.08) : 0) : o.gloss;
-    const lit = kind === 1 && s && s.op < 0.6 && !s.burns ? 1.6 : 1; // a thin pool still has to be seen on black stone
-    for (let k = 0; k < 3; k++) d[i + 8 + k] = Math.sqrt(sat(lit * (c2 ? lerp(c[k], c2[k], m) : c[k])));
-    d[i + 11] = o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
-    d[i + 12] = s ? s.glow : 0;
-    d[i + 14] = o.long || 1;
+    d[i + 7] = wet ? 1 : o.gloss === undefined ? (s ? 1 - (s.rough || 0.08) : 0) : o.gloss;
+    for (let k = 0; k < 3; k++) {
+      d[i + 8 + k] = Math.sqrt(sat(c[k]));
+      d[i + 16 + k] = Math.sqrt(sat(c2[k]));
+    }
+    d[i + 11] = wet ? stainSolid(s) * (kind === 4 || kind === 6 ? 1 : o.k === undefined ? 1 : o.k) : o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
+    d[i + 12] = o.mm || (kind === 1 ? 1.7 : kind === 4 ? 1.1 * (o.k === undefined ? 1 : o.k) : kind === 6 ? 0.55 * (o.k === undefined ? 1 : o.k) : 0.42) * ((s && s.thick) || 1);
+    d[i + 13] = wet ? stainDries(s) : 0;
+    d[i + 14] = long;
     d[i + 15] = o.tail === undefined ? (kind === 2 ? 11 : 0) : o.tail;
-    return small ? undefined : i;
+    d[i + 19] = s && s.c2 ? (s.c2[3] === undefined ? 1 : s.c2[3]) : 0;
+    const B = this.box;
+    B[0] = min(B[0], x - e);
+    B[1] = min(B[1], z - e);
+    B[2] = max(B[2], x + e);
+    B[3] = max(B[3], z + e);
+    if (wet) this.wetTill = max(this.wetTill, G.time + s.dry * 2);
+    return i;
   },
   // is there something wet lying here that a boot would pick up? (the newest marks only)
   at_(x, z) {
-    for (const p of this.pools) if (hypot(p.x - x, p.z - z) < p.r * 0.95) return p.blood;
+    for (const p of this.pools) if (hypot(p.x - x, p.z - z) < p.r * 0.95 && G.time - p.born < p.blood.dry * 0.8 + p.time) return p.blood;
     for (let j = 1; j <= min(this.n, 90); j++) {
-      const i = (this.at - j + this.max) % this.max;
-      if (this.who[i] && this.d[i * 16 + 2] > 0.06 && hypot(this.d[i * 16] - x, this.d[i * 16 + 1] - z) < this.d[i * 16 + 2] * 0.8) return this.who[i];
+      const m = (this.at - j + this.max) % this.max,
+        i = m * STAIN_W;
+      if (this.who[m] && this.d[i + 2] > 0.06 && G.time - this.tm[m] < this.who[m].dry * 0.5 && hypot(this.d[i] - x, this.d[i + 1] - z) < this.d[i + 2] * 0.8) return this.who[m];
     }
     return null;
   },
   // a pool that spreads over some seconds
-  pool(x, z, r, blood, time = 4) {
+  pool(x, z, r, blood, time = 4, litres = 0) {
     if (!this.on) return null;
+    const s = spillOf(blood),
+      V = litres || PI * r * r * 1.6;
     for (const p of this.pools)
-      if (p.t < p.time + 6 && hypot(p.x - x, p.z - z) < p.r * 0.8 + r * 0.3) {
-        p.to = min(1.1, hypot(p.to, r));
+      if (p.blood.is === s.is && p.t < p.time + 30 && hypot(p.x - x, p.z - z) < p.r * 0.8 + r * 0.3) {
+        // more runs into the one that is there
+        p.from = p.out;
+        p.V += V;
+        p.t0 = p.t;
         p.time = p.t + time;
-        p.more = 1;
+        p.to = min(1.3, Math.sqrt(p.V / (PI * 1.6)));
+        this.wake(p);
         return p;
       }
     if (this.pools.length > 11) this.pools.shift();
-    const p = { x, z, r: 0.02, to: r, blood, t: 0, time, seed: random(), next: 0 };
+    const p = { x, z, r: 0.02, to: r, blood: s, t: 0, t0: 0, time, seed: random(), next: 0, V, out: 0, from: 0, born: G.time, slot: null };
     this.pools.push(p);
+    this.wake(p);
     return p;
   },
-  put(d, i, n, x0, z0) {
-    // copy a mark into the batch, shifted to where the window shows it
-    const o = n * 16;
-    for (let k = 0; k < 16; k++) this.b[o + k] = d[i + k];
+  // give it a patch of floor to run on
+  wake(p) {
+    if (!this.slots.length) return;
+    let q = p.slot && p.slot.p && p.slot.k === p.blood.is ? p.slot : null;
+    // the same patch as a pool beside it, if it is the same stuff: then the two can meet
+    if (!q) for (const o of this.slots) if (o.p && o.k === p.blood.is && max(abs(o.x - p.x), abs(o.z - p.z)) < o.M * 0.5 - min(p.to, 0.5) * 0.9 && o.q < 4) q = o;
+    if (!q) {
+      for (const o of this.slots) if (!q || !o.p || (q.p && o.at < q.at)) q = o;
+      if (q.p) this.leave(q);
+      q.p = p;
+      q.k = p.blood.is;
+      q.M = clamp(2.7 * p.to + 0.7, 1.5, 3.6);
+      q.x = p.x;
+      q.z = p.z;
+      q.y = World.height(p.x, p.z);
+      q.fresh = true;
+      q.q = 0;
+      q.due.fill(0);
+      q.src.fill(0);
+      for (const o of this.pools) if (o.slot === q) o.slot = null;
+    }
+    if (p.slot !== q) {
+      p.slot = q;
+      p.lane = min(q.q++, 3);
+      const n = this.pn,
+        w = max(1.6, ((0.018 + 0.34 * min(0.8, max(0, p.to - 0.06))) / q.M) * n); // out of a hole, or out from under all of a body
+      q.src[p.lane * 4] = ((p.x - q.x) / q.M + 0.5) * n;
+      q.src[p.lane * 4 + 1] = ((p.z - q.z) / q.M + 0.5) * n;
+      q.src[p.lane * 4 + 2] = 1 / (w * w);
+    }
+    q.at = G.time;
+    q.awake = 1;
+  },
+  // its patch is needed by another: what lies there stays, and is remembered as a plain round pool
+  leave(q) {
+    for (const p of this.pools)
+      if (p.slot === q) {
+        const i = this.add(p.x, p.z, p.r, { kind: 'pool', blood: p.blood, seed: p.seed, dir: p.seed * 6, grow: 0.86 });
+        this.old[i / STAIN_W] = 1;
+        this.tm[i / STAIN_W] = p.born + p.time;
+        p.slot = null;
+      }
+    q.p = null;
+  },
+  // something has dripped here. Where it keeps dripping a pool comes of it. True: it fell into one
+  feed(x, z, ml, s) {
+    if (!s.hold || s.lift !== undefined || !this.on) return false;
+    for (const p of this.pools)
+      if (p.blood.is === s.is && hypot(p.x - x, p.z - z) < p.r * 0.9) {
+        if (p.slot) {
+          p.V += ml / 1000;
+          p.slot.due[p.lane] += ml / 1000;
+          p.slot.awake = max(p.slot.awake, 0.6);
+          p.slot.at = G.time;
+          p.out += ml / 1000;
+          p.r = max(p.r, min(1.3, Math.sqrt(p.out / (PI * 1.7))));
+        }
+        return true;
+      }
+    let w = this.wells[0];
+    for (const o of this.wells) {
+      if (o.s === s && G.time - o.t < 4 && hypot(o.x - x, o.z - z) < 0.16) {
+        o.x += (x - o.x) * 0.1;
+        o.z += (z - o.z) * 0.1;
+        o.t = G.time;
+        o.ml += ml;
+        if (o.ml > 16) {
+          this.pool(o.x, o.z, 0.06, s, 0.7, o.ml / 1000);
+          o.ml = 0;
+          o.t = -9;
+        }
+        return false;
+      }
+      if (o.t < w.t) w = o;
+    }
+    w.x = x;
+    w.z = z;
+    w.s = s;
+    w.t = G.time;
+    w.ml = ml;
+    return false;
+  },
+  put(d, j, n, x0, z0) {
+    // copy a mark into the batch, shifted to where the window shows it, and as dry as it is by now
+    const o = n * STAIN_W,
+      i = j * STAIN_W;
+    for (let k = 0; k < STAIN_W; k++) this.b[o + k] = d[i + k];
     this.b[o] = x0;
     this.b[o + 1] = z0;
+    if (d[i + 13]) this.b[o + 7] = max(0, 1 - (G.time - this.tm[j]) * d[i + 13] * d[i + 13]);
   },
   draw(n) {
     if (!n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.b, 0, n * 16);
-    R.P.stamp.use().set('uO', 0, 0, STAIN_M).set('uCau', TEX.cau);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.b, 0, n * STAIN_W);
+    R.P.stamp.use().set('uO', STAIN_M, STAIN_M / this.N).set('uCau', TEX.cau);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   },
-  // all marks from index a (in the ring) for m of them, only where they touch the box
-  stamp(from, m, bx0, bz0, bx1, bz1, d = this.d, max_ = this.max) {
-    const S = STAIN_M;
+  // m marks from place `from` in the ring, only where they touch the box. all: also those that already lie there
+  stamp(from, m, bx0, bz0, bx1, bz1, all) {
+    const S = STAIN_M,
+      d = this.d;
     let n = 0;
-    for (let j = 0; j < m; j++) {
-      const i = ((from + j + max_) % max_) * 16,
-        r = d[i + 2] * 1.6 * max(1, d[i + 14]),
+    for (let q = 0; q < m; q++) {
+      const j = (from + q + this.max) % this.max,
+        i = j * STAIN_W,
+        r = max(0.02, d[i + 2]) * 2.7 * max(1, d[i + 14]),
         x = d[i],
         z = d[i + 1];
-      if (x + r < bx0 || x - r > bx1 || z + r < bz0 || z - r > bz1) continue;
+      if (x + r < bx0 || x - r > bx1 || z + r < bz0 || z - r > bz1 || (!all && this.old[j])) continue;
       const u = ((x % S) + S) % S,
         v = ((z % S) + S) % S;
       for (let a = -1; a <= 1; a++)
@@ -334,7 +508,7 @@ const Stains = {
           const p = u + a * S,
             q = v + b * S;
           if (p + r < 0 || p - r > S || q + r < 0 || q - r > S) continue;
-          this.put(d, i, n++, p, q);
+          this.put(d, j, n++, p, q);
           if (n === 256) {
             this.draw(n);
             n = 0;
@@ -345,100 +519,302 @@ const Stains = {
   },
   step(dt) {
     for (const p of this.pools) {
-      if (p.t > p.time) continue;
+      if (p.t > p.time) {
+        p.t += dt;
+        continue;
+      }
       p.t += dt;
-      const r = p.to * (1 - exp((-3.2 * p.t) / p.time));
-      if (r > p.r + 0.012 || (p.t > p.next && r > p.r + 0.004)) {
+      const f = 1 - exp((-3.2 * (p.t - p.t0)) / max(0.05, p.time - p.t0)),
+        V = p.from + (p.V - p.from) * f;
+      if (p.slot) {
+        p.slot.due[p.lane] += max(0, V - p.out);
+        p.slot.awake = 1;
+      }
+      p.out = V;
+      const r = Math.sqrt(V / (PI * 1.6));
+      if (p.slot) p.r = r;
+      else if (r > p.r + 0.012 || (p.t > p.next && r > p.r + 0.004)) {
         p.r = r;
         p.next = p.t + 0.12;
         const i = this.add(p.x, p.z, r, { kind: 'pool', blood: p.blood, seed: p.seed, dir: p.seed * 6, grow: 0.86 });
         if (i !== undefined && p.last !== undefined && this.d[p.last + 4] === 1 && this.d[p.last + 5] === this.d[i + 5]) this.d[p.last + 2] = 0; // only the last outline need be remembered
         p.last = i;
       }
+      this.wetTill = max(this.wetTill, G.time + p.blood.dry * 5);
     }
+  },
+  // how the floor lies under a patch: the world seen from straight above
+  floor(q) {
+    const M = q.M,
+      top = q.y + 0.35,
+      m = this.fm || (this.fm = m4());
+    m.fill(0);
+    m[0] = m[9] = 2 / M;
+    m[12] = (-q.x * 2) / M;
+    m[13] = (-q.z * 2) / M;
+    m[6] = -2 / FLOOR_D;
+    m[14] = (2 * top) / FLOOR_D - 1;
+    m[15] = 1;
+    q.h.bind();
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    const put = s => {
+      const whole = s.kind === 'terr' || s.kind === 'plain';
+      if ((!whole && s.kind !== 'inst') || /gravel|kelp|bones|chain/.test(s.name || '') || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75)) return;
+      const p = (whole ? R.P.dplain : R.P.dinst).use();
+      p.set('uVP', m).set('uT', 0);
+      if (whole) p.set('uM', s.m || (R._id = R._id || m4()));
+      R.mesh(p, s.mesh);
+      s.mesh.draw(s.vao, s.n, 0);
+    };
+    for (const s of R.statics) put(s);
+    if (R.tiles) for (const t of R.tiles.values()) for (const s of t.statics) put(s);
+    gl.disable(gl.DEPTH_TEST);
+  },
+  // the pools that run, run on
+  flow(dt) {
+    for (const q of this.slots) {
+      if (!q.p || q.awake <= 0) continue;
+      const n = this.pn;
+      if (q.fresh) {
+        q.fresh = false;
+        this.floor(q);
+        q.s.bind();
+        gl.clearBufferfv(gl.COLOR, 0, NOUGHT);
+      }
+      gl.disable(gl.BLEND);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.DEPTH_TEST);
+      const I = R.q && q.awake > 0.7 ? 4 : 2,
+        a = q.M / n; // a texel
+      for (let i = 0; i < 4; i++) {
+        // litres over the round place it wells up in, as millimetres at every step
+        const w = q.src[i * 4 + 2],
+          go = q.due[i] * min(1, dt * 7);
+        q.due[i] -= go;
+        q.src[i * 4 + 3] = w ? (go * w) / (PI * a * a) / I : 0;
+      }
+      const p = R.P.flow.use();
+      p.set('uH', q.h.d)
+        .set('uCau', TEX.cau)
+        .set('uQ', q.src)
+        .set('uK', FLOOR_D * 1000, n, 1.35 * (q.p.blood.thick ? 1.5 : 1), 0.115)
+        .set('uO', q.x - q.M / 2, q.z - q.M / 2, q.M, 0);
+      for (let i = 0; i < I; i++) {
+        (i & 1 ? q.s : this.swap).bind();
+        p.set('uS', i & 1 ? this.swap.c : q.s.c);
+        fsTri();
+      }
+      if (q.due[0] + q.due[1] + q.due[2] + q.due[3] < 1e-4) q.awake -= dt * 0.35;
+      this.lay(q);
+      const e = q.M / 2;
+      this.look(q.x - e, q.z - e, q.x + e, q.z + e);
+    }
+  },
+  // a running pool goes into the window
+  lay(q) {
+    const e = q.M / 2,
+      b = q.p.blood,
+      c2 = b.c2 || b.col;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fa);
+    gl.viewport(0, 0, this.N, this.N);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.MAX);
+    const p = R.P.pour.use();
+    p.set('uS', q.s.c)
+      .set('uCau', TEX.cau)
+      .set('uC', Math.sqrt(b.col[0]), Math.sqrt(b.col[1]), Math.sqrt(b.col[2]), stainSolid(b))
+      .set('uC2', Math.sqrt(c2[0]), Math.sqrt(c2[1]), Math.sqrt(c2[2]), b.c2 ? (c2[3] === undefined ? 1 : c2[3]) : 0)
+      .set('uDry', stainDries(b));
+    const px = this.N / STAIN_M;
+    this.pieces(q.x - e, q.z - e, q.x + e, q.z + e, (x, y, w, h, ox, oz) => {
+      gl.scissor(x, y, w, h);
+      p.set('uO', (q.x - e) * px - ox, (q.z - e) * px - oz, 1 / (q.M * px), 0);
+      fsTri();
+    });
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.disable(gl.SCISSOR_TEST);
+  },
+  // the parts of the window a box of ground is in, as texels: it may lie across its seams. ox, oz: what to add to a texel to have it counted from the world's middle
+  pieces(x0, z0, x1, z1, go) {
+    const N = this.N,
+      k = N / STAIN_M,
+      h = STAIN_M / 2;
+    const a0 = floor(max(x0, this.c[0] - h) * k),
+      b0 = floor(max(z0, this.c[1] - h) * k),
+      a1 = Math.ceil(min(x1, this.c[0] + h) * k),
+      b1 = Math.ceil(min(z1, this.c[1] + h) * k);
+    if (a1 <= a0 || b1 <= b0) return;
+    gl.enable(gl.SCISSOR_TEST);
+    for (let b = b0; b < b1; ) {
+      const v = ((b % N) + N) % N,
+        m = min(b1 - b, N - v);
+      for (let a = a0; a < a1; ) {
+        const u = ((a % N) + N) % N,
+          l = min(a1 - a, N - u);
+        go(u, v, l, m, a - u, b - v);
+        a += l;
+      }
+      b += m;
+    }
+  },
+  // work out how a box of ground looks now
+  look(x0, z0, x1, z1) {
+    const m = this.parts;
+    m.length = 0;
+    this.pieces(x0, z0, x1, z1, (x, y, w, h) => m.push(x, y, w, h));
+    this.laid(m);
+  },
+  laid(m) {
+    const N = this.N;
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f);
+    gl.viewport(0, 0, N, N);
+    gl.enable(gl.SCISSOR_TEST);
+    R.P.laid.use().set('uA', this.amt).set('uW', this.how).set('uCau', TEX.cau).set('uN', 1 / 512);
+    for (let i = 0; i < m.length; i += 4) {
+      gl.scissor(m[i], m[i + 1], m[i + 2], m[i + 3]);
+      fsTri();
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    // and the smaller pictures of it, only there
+    for (let l = 1; l < 6; l++) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.mf[l - 1]);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.mf[l]);
+      const s = 1 << l,
+        t = N >> l;
+      for (let i = 0; i < m.length; i += 4) {
+        const a = floor(m[i] / s),
+          b = floor(m[i + 1] / s),
+          c = min(t, Math.ceil((m[i] + m[i + 2]) / s)),
+          d = min(t, Math.ceil((m[i + 1] + m[i + 3]) / s));
+        gl.blitFramebuffer(a * 2, b * 2, c * 2, d * 2, a, b, c, d, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },
   // before the picture is drawn
   flush(cx, cz) {
-    if (!this.on) return;
+    if (!this.on || !TEX.cau) return;
+    // most of what can be seen lies ahead of the hero
     const S = STAIN_M,
       N = this.N,
-      px = S / N,
-      far = abs(cx - this.c[0]) > S / 2 || abs(cz - this.c[1]) > S / 2,
-      nx = Math.round(cx),
-      nz = Math.round(cz);
-    if (!this.new_ && !this.en && nx === this.c[0] && nz === this.c[1] && !far) return;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f);
-    gl.viewport(0, 0, N, N);
+      e = Spill.ahead;
+    cx += e[0] * 3.2;
+    cz += e[1] * 3.2;
+    const far = abs(cx - this.c[0]) > S / 2 || abs(cz - this.c[1]) > S / 2,
+      nx = far || abs(cx - this.c[0]) > 0.8 ? Math.round(cx) : this.c[0],
+      nz = far || abs(cz - this.c[1]) > 0.8 ? Math.round(cz) : this.c[1],
+      dt = clamp(G.time - (this.last || 0), 0, 0.1);
+    this.last = G.time;
+    let run = false;
+    for (const q of this.slots) if (q.p && q.awake > 0) run = true;
+    if (!this.new_ && !run && nx === this.c[0] && nz === this.c[1] && !far && G.time > this.wetTill) return;
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    gl.disable(gl.BLEND);
     const blend = () => {
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    };
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fa);
+        gl.viewport(0, 0, N, N);
+        gl.enable(gl.BLEND);
+        gl.blendEquation(gl.FUNC_ADD);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      },
+      from = this.at - this.n,
+      again = (x0, z0, x1, z1) => {
+        // ground that has just come into the window
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fa);
+        gl.disable(gl.BLEND);
+        this.pieces(x0, z0, x1, z1, (x, y, w, h) => {
+          gl.scissor(x, y, w, h);
+          gl.clearBufferfv(gl.COLOR, 0, NOUGHT);
+          gl.clearBufferfv(gl.COLOR, 1, NOUGHT);
+        });
+        blend();
+        this.pieces(x0, z0, x1, z1, (x, y, w, h) => {
+          gl.scissor(x, y, w, h);
+          this.stamp(from, this.n, x0, z0, x1, z1, true);
+        });
+        gl.disable(gl.SCISSOR_TEST);
+        for (const q of this.slots) if (q.p && !q.fresh && q.x + q.M / 2 > x0 && q.x - q.M / 2 < x1 && q.z + q.M / 2 > z0 && q.z - q.M / 2 < z1) this.lay(q);
+        this.look(x0, z0, x1, z1);
+      };
     if (far) {
-      this.clear(0, 0, N, N);
       this.c[0] = nx;
       this.c[1] = nz;
-      blend();
-      this.stamp(this.at - this.n, this.n, nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2);
+      again(nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2);
     } else {
-      // strips of ground that have just come into the window
       for (let ax = 0; ax < 2; ax++) {
         const to = ax ? nz : nx,
           was = this.c[ax];
         if (to === was) continue;
         const lo = to > was ? was + S / 2 : to - S / 2,
           hi = to > was ? to + S / 2 : was - S / 2;
-        gl.disable(gl.BLEND);
-        let a = Math.round((((lo % S) + S) % S) / px),
-          l = Math.round((hi - lo) / px);
-        while (l > 0) {
-          const m = min(l, N - a);
-          ax ? this.clear(0, a, N, m) : this.clear(a, 0, m, N);
-          a = 0;
-          l -= m;
-        }
         this.c[ax] = to;
-        blend();
-        gl.enable(gl.SCISSOR_TEST);
-        a = Math.round((((lo % S) + S) % S) / px);
-        l = Math.round((hi - lo) / px);
-        while (l > 0) {
-          const m = min(l, N - a);
-          ax ? gl.scissor(0, a, N, m) : gl.scissor(a, 0, m, N);
-          ax
-            ? this.stamp(this.at - this.n, this.n, this.c[0] - S / 2, lo, this.c[0] + S / 2, hi)
-            : this.stamp(this.at - this.n, this.n, lo, this.c[1] - S / 2, hi, this.c[1] + S / 2);
-          a = 0;
-          l -= m;
-        }
-        gl.disable(gl.SCISSOR_TEST);
+        const a = this.c[0] - S / 2,
+          b = this.c[1] - S / 2;
+        ax ? again(a, lo, a + S, hi) : again(lo, b, hi, b + S);
       }
       if (this.new_) {
         blend();
-        this.stamp(this.at - this.new_, this.new_, nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2);
+        this.stamp(this.at - this.new_, this.new_, nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2, false);
       }
     }
-    if (this.en) {
-      blend();
-      this.stamp(0, this.en, nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2, this.e, 256);
-    }
-    this.new_ = this.en = 0;
+    const B = this.box;
+    if (this.new_ && !far) this.look(B[0], B[1], B[2], B[3]);
+    B[0] = B[1] = 1e9;
+    B[2] = B[3] = -1e9;
+    this.new_ = 0;
+    if (run) this.flow(dt);
+    if (G.time <= this.wetTill) this.dry();
     gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.activeTexture(gl.TEXTURE15);
-    gl.bindTexture(gl.TEXTURE_2D, this.col.t);
-    gl.generateMipmap(gl.TEXTURE_2D);
+  },
+  dry() {
+    const T = this.T,
+      i = (this.turn = (this.turn + 1) & 63),
+      x = (i & 7) * T,
+      y = (i >> 3) * T,
+      s = min(4, G.time - this.when[i]);
+    this.when[i] = G.time;
+    if (s <= 0) return;
+    gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fw);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.bit.f);
+    gl.blitFramebuffer(x, y, x + T, y + T, 0, 0, T, T, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fw);
+    gl.viewport(x, y, T, T);
+    R.P.dry.use().set('uA', this.amt).set('uW', this.bit.c).set('uO', x, y, s, random() * 50);
+    fsTri();
+    const m = this.parts;
+    m.length = 4;
+    m[0] = x;
+    m[1] = y;
+    m[2] = m[3] = T;
+    this.laid(m);
   },
   // forget it all (a new place, a new life)
   wipe() {
-    this.n = this.at = this.new_ = this.en = 0;
+    this.n = this.at = this.new_ = 0;
     this.pools.length = 0;
+    for (const q of this.slots) {
+      q.p = null;
+      q.awake = 0;
+    }
+    for (const w of this.wells) w.t = -1;
     this.c[0] = 1e6;
   },
 };
+const FLOOR_D = 1.6; // how deep a hole in the floor is still felt (m)
 const kindWet = k => !k || k === 'drop' || k === 'pool';
+// how solid it looks when it lies thick, and how fast it dries, as a root so that eight bits will do
+const stainSolid = s => (s.c2 && s.op < 0.6 ? 0.62 : 0.34 + 0.66 * s.op);
+const stainDries = s => clamp(Math.sqrt(1 / max(0.8, s.dry)), 0.04, 1);
 const STAIN_KIND = { drop: 0, pool: 1, crack: 2, groove: 3, boot: 4, scorch: 5, drag: 6 };
 // ───────────────────────── the beads ─────────────────────────
 const Beads = {
@@ -933,6 +1309,7 @@ const Spill = {
   sheets: [], // the films in use
   seen: new Uint16Array(64),
   box: [0, 0, 0, 0],
+  ahead: [0, 0], // which way the camera looks, over the ground
   q: 1,
   init() {
     this.kinds = SPILL_ID.map(k => SPILLS[k]);
@@ -1449,11 +1826,19 @@ const Spill = {
       if (r > 0.004) R.splash(x, z, 0.05 + r * 5, -0.015 - r * 2.2);
       if (r > 0.003) BloodWater.cloud(x, z, r * 9 * s.op, s);
     } else if (!(B.f[i] & 1) || r > 0.0026) {
-      const e = min(3.2, 1 + sp / (abs(B.vy[i]) + 0.4));
-      Stains.add(x, z, r * (2.6 + 0.35 * min(v, 6)) * s.spread * 1.5, { blood: s, dir: atan2(B.vz[i], B.vx[i]), long: lerp(1, e, 0.7), tail: sat((e - 1) * 0.6) });
-      if (r > 0.006 && v > 2.4) {
-        const n = random() < 0.5 ? 2 : 1;
-        for (let k = 0; k < n; k++) this.bead(B.k[i], x, g + 0.01, z, B.vx[i] * 0.3 + rnd(-0.7, 0.7), rnd(0.5, 1.4), B.vz[i] * 0.3 + rnd(-0.7, 0.7), r * 0.33, 0.7, 1);
+      // how long the mark is tells how flat it came in, and its tail where it was going
+      const e = min(3.4, 1 + (0.9 * sp) / (abs(B.vy[i]) + 0.4)),
+        R1 = r * (2.4 + 0.32 * min(v, 7)) * s.spread * 1.25,
+        in_ = Stains.feed(x, z, 4.19e6 * r * r * r, s);
+      if (!in_ || r > 0.005) Stains.add(x, z, R1, { blood: s, dir: atan2(B.vz[i], B.vx[i]), long: e, tail: sat((e - 1.15) * 0.55), mm: clamp((2600 * r * r * r) / (R1 * R1 * e), 0.16, 1.5) });
+      if (r > 0.0045 && v > 2.4) {
+        // the rim of what it throws up goes to pieces: a ring of small drops, most of them ahead of it
+        const n = min(6, 1 + round((r - 0.004) * v * 130 * random() * this.q));
+        for (let k = 0; k < n; k++) {
+          const a = random() * TAU,
+            u = rnd(0.35, 0.95) * min(1.5, 0.3 + 0.18 * v);
+          this.bead(B.k[i], x + cos(a) * R1 * 0.6, g + 0.012, z + sin(a) * R1 * 0.6, B.vx[i] * 0.28 + cos(a) * u, rnd(0.5, 1.5) * min(1.3, 0.4 + 0.15 * v), B.vz[i] * 0.28 + sin(a) * u, r * rnd(0.2, 0.42), 0.7, 0);
+        }
       }
       if (s.hot && random() < 0.4) FX.embers([x, g + 0.02, z], 1, 0.5);
       if (r > 0.007 && G.time - (this.sndT || 0) > 0.07) {
@@ -1855,6 +2240,9 @@ const Spill = {
     gl.disable(gl.SCISSOR_TEST);
   },
   draw(c) {
+    const l = hypot(c.fwd[0], c.fwd[2]) || 1;
+    this.ahead[0] = c.fwd[0] / l;
+    this.ahead[1] = c.fwd[2] / l;
     if (!this.n && !this.sheets.length) return this.hang(c);
     const B = Beads,
       S = this.seen,
