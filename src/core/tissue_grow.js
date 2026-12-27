@@ -392,7 +392,7 @@ Object.assign(Tissue, {
       len = clamp(W * 0.7 + 0.012 + (under && sign(lean) === side ? abs(lean) * D * 0.4 : 0), 0.015, 0.05) * rr(0.9, 1.2) * (heavy ? 1.2 : 1) * (kind === 'tear' ? 1.2 : 1),
       uc = rr(-0.4, 0.4),
       shape = rnd();
-    if (crowd ? rnd() < 0.4 : under || heavy || rnd() < 0.7) {
+    if (crowd ? rnd() < 0.4 : under || heavy || long > 0.13 || rnd() < 0.7) {
       // a broad tongue, or a leaf that hangs by one corner of its root, or a long strip
       if (shape < 0.5 || kind === 'tear') hide(uc, len * rr(1.5, 2.3), side, len, { nu: nuB, nv: nvB, sub: q > 1 ? 3 : 2, open: rr(1.9, 2.6), curl: rr(-0.1, 0.18), pop: 0.8, rag: kind === 'tear' ? 0.16 : 0.07 }, rr(-0.25, 0.25));
       else if (shape < 0.82) hide(uc, len * rr(1.9, 2.8), side, len * 1.1, { nu: nuB, nv: nvB, sub: q > 1 ? 3 : 2, open: rr(1.7, 2.4), curl: rr(-0.05, 0.25), pop: 0.8, taper: 0.5 }, pick() * rr(0.4, 0.65));
@@ -636,20 +636,21 @@ Object.assign(Tissue, {
           a = rr(0.55, 1),
           ph = rnd() * TAU,
           // a strip tears along its threads: straight sides, and an end that runs off at a slant
-          sl = rr(-0.3, 0.3);
+          sl = rr(-0.45, 0.45),
+          waves = clamp(wd / 0.016, 1.1, 3) * rr(0.8, 1.2);
         g.sheet(
           this.lip(
             site,
             hide
               ? { nu: q ? 6 : 4, nv: 5, sub: 2, coarse: !q, is: 0, th0: 0.0045, th1: 0.0032, open: rr(1, 1.9), curl: rr(0.02, 0.2), k0: 0.7, k1: 0.45, under: tisPaint(vmul(M.c, 1.4), { rough: 0.95, tex: 'LEATHER', s: 6 }), damp: 3, pop: 0.6, rag: 0.1, taper: 0.3 }
-              : { nu: q ? 7 : 5, nv: q ? 6 : 5, sub: q > 1 ? 3 : 2, coarse: true, is: 3, th0: 0.0016, th1: 0.001, open: rr(1.2, 2.6), curl: rr(-0.15, 0.25), k0: 0.16, k1: 0.02, under: tisMix(bp, fresh, 0.25), damp: 3.5, drag: 0.6, pop: 0.8, rag: 0, ragS: 0.015, taper: rr(-0.1, 0.12), p1: soak, p2: 1.6, folds: 1 + 0.35 * a, grav: 0.8 },
+              : { nu: q ? 7 : 5, nv: q ? 6 : 5, sub: q > 1 ? 3 : 2, coarse: true, is: 3, th0: 0.0016, th1: 0.001, open: rr(1.2, 2.6), curl: rr(-0.15, 0.25), k0: 0.12, k1: 0.015, under: tisMix(bp, fresh, 0.25), damp: 2.6, drag: 0.6, pop: 0.6, rag: 0, ragS: 0.03, taper: rr(-0.1, 0.3), p1: soak, p2: 1.6, folds: 1 + 0.2 * a, fold: ((0.17 * wd) / waves) * a, fw: (TAU * waves) / (q ? 6 : 4), grav: 0.9 },
             uc - us, uc + us, side, x => len * (1 + sl * (x * 2 - 1) + 0.08 * sin(x * 6 + ph)), 0),
         ); // prettier-ignore
       }
     }
     // threads and yarns that have come out of the lay
     if (m === 'cloth' || m === 'silt') {
-      for (let i = few ? 1 : min(q ? 5 : 2, 2 + round(L * 16)); i > 0; i--) {
+      for (let i = few ? 1 : min(q ? 4 : 2, 1 + round(L * 16)); i > 0; i--) {
         const side = pick(),
           p = onLip(side, undefined, 0.98),
           bp = site.paintAt(p[0], p[1]),
@@ -658,37 +659,43 @@ Object.assign(Tissue, {
           ph = rnd() * TAU,
           ox = side * rr(0.3, 1),
           oy = rr(-0.6, 0.6);
-        g.chain({ n: 8, K: 3, sub: 2, is: 0, a: [p[0], p[1], 0.001, p[2]], len, r: () => 0.00042, paint: () => bp, thin: 0.55, tip: 1, grav: 0.35, damp: 6, rest: (k, f) => [(ox * f + sin(f * tw + ph) * 0.22 * f) * len, (oy * f + cos(f * tw + ph) * 0.22 * f) * len, f * (1 - 0.5 * f) * len * 0.8], stiff: f => 0.14 * (1 - f) });
+        g.chain({ n: 8, K: 3, sub: 2, is: 10, p2: 0.0006, a: [p[0], p[1], 0.001, p[2]], len, r: f => 0.00036 * (1 + 0.3 * sin(f * 21 + ph)), paint: () => bp, thin: 0.45, tip: 1, grav: 0.35, damp: 6, rest: (k, f) => [(ox * f + sin(f * tw + ph) * 0.22 * f) * len, (oy * f + cos(f * tw + ph) * 0.22 * f) * len, f * (1 - 0.5 * f) * len * 0.8], stiff: f => 0.14 * (1 - f) });
       }
     }
     if (m === 'rope') {
-      // each strand the blade went through springs open like a brush: on both sides of the cut the yarns fly apart, untwisting
+      // each strand the blade went through springs open like a brush: on both sides of the cut the yarns fly apart, with the turns of the lay still in them
+      // near the cut, and from there on each goes its own way and droops
       const nb = few ? 1 : min(q ? 3 : 2, 1 + round(L * 14 * rr(0.6, 1.2))),
-        each = q ? (q > 1 ? 5 : 4) : 3;
+        each = q ? (q > 1 ? 6 : 4) : 3;
       for (let b = 0; b < nb; b++) {
         const side = b === 1 ? -g.dn : g.dn,
           u = nb > 1 ? lerp(-0.6, 0.6, b / (nb - 1)) + rr(-0.15, 0.15) : rr(-0.3, 0.3),
           p = onLip(side, u, 0.9),
           bp = site.paintAt(p[0], p[1]),
           P = tisMix(bp, fresh, 0.35),
-          len0 = rr(0.035, 0.07) * (0.6 + 0.4 * sz),
-          a0 = rnd() * TAU;
+          len0 = rr(0.035, 0.065) * (0.6 + 0.4 * sz),
+          a0 = rnd() * TAU,
+          hand = rnd() < 0.85 ? 1 : -1;
         for (let i = 0; i < each; i++) {
-          const a = a0 + (i / each) * TAU,
-            r = rr(0.0017, 0.0027),
-            len = len0 * rr(0.6, 1.15),
-            tw = rr(3.5, 7) * (rnd() < 0.85 ? 1 : -1),
-            sp = rr(0.35, 0.8),
-            y0 = cos(a) * 0.004,
-            x0 = sin(a) * 0.003;
+          const a = a0 + (i / each) * TAU + rr(-0.3, 0.3),
+            r = rr(0.0011, 0.0022),
+            len = len0 * rr(0.5, 1.15),
+            tw = rr(1.8, 3.6) * hand,
+            sp = rr(0.12, 0.62), // how far it leans out of the bunch
+            ph = rnd() * 9,
+            y0 = cos(a) * 0.0035,
+            x0 = sin(a) * 0.0026;
           g.chain({
             n: 9, K: q > 1 ? 6 : 5, sub: 2, is: 10, p1: soak * 0.7, p2: r,
             a: [p[0] + x0, p[1] + y0, 0.0015, p[2] * 0.95], len,
-            r: f => r * (1 - 0.35 * f),
-            paint: () => P, thin: 0.6, tip: 0.55, grav: 0.5, damp: 3.5,
-            // out of the cut and over, spreading, with the turns of the lay still in it
-            rest: (k, f) => [(-side * 0.25 * f + sin(a + f * tw) * sp * f * 0.55 + side * f * f * 0.55) * len, (cos(a + f * tw) * sp * f * 0.8) * len, (f * 0.95 - 0.35 * f * f) * len],
-            stiff: f => 0.34 * (1 - f) + 0.05,
+            r: f => r * (1.1 - 0.4 * f + 0.08 * sin(f * 17 + ph)),
+            paint: () => P, thin: 0.6, tip: 0.45, grav: 0.7, damp: 3.5,
+            rest: (k, f) => {
+              const t = a + tw * (1 - pow(1 - f, 2)), // most of its turns are near the cut
+                o = sp * f + 0.05 * sin(f * 9 + ph) * f;
+              return [(side * (0.2 * f + 0.5 * f * f) + sin(t) * o * 0.7) * len, cos(t) * o * len, (0.95 * f - 0.45 * f * f) * len];
+            },
+            stiff: f => 0.32 * pow(1 - f, 1.5) + 0.03,
           }); // prettier-ignore
         }
       }

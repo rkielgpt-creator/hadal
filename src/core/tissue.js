@@ -574,6 +574,10 @@ class TisSite {
     this.hs = new Float32Array(TIS_GRID * TIS_GRID); // the same with what the blow has since pressed in or raised
     this.gv = new Int32Array(TIS_GRID * TIS_GRID * 3); // the three vertices under each place of the grid, and how much of each
     this.gf = new Float32Array(TIS_GRID * TIS_GRID * 3);
+    this.mg = new Float32Array(45); // the same over the mouth itself, closer: at nine places along it five across, from lip to lip
+    this.ms = new Float32Array(45);
+    this.mv = new Int32Array(135);
+    this.mf = new Float32Array(135);
     this.xc = new Float32Array(9); // the middle line of the cut and half its width, at nine places along it
     this.hw = new Float32Array(9);
     this.fd = new Float32Array(9); // how deep the floor lies, and how far to the side
@@ -681,6 +685,18 @@ class TisSite {
           this.hg[j * G + i] = b - 10; // marked, so that the next does not take it for skin
         }
     for (let i = 0; i < G * G; i++) if (this.hg[i] < -8) this.hg[i] += 10;
+    for (let k = 0, o = 0; k < 9; k++)
+      for (let i = 0; i < 5; i++, o += 3) {
+        const x = this.xc[k] + this.hw[k] * (i / 2 - 1),
+          y = (k / 4 - 1) * this.L,
+          ok = this.drop(x, y, this.h0),
+          H = TisSkin.hit;
+        this.mg[k * 5 + i] = ok ? H.h : this.skin(x, y);
+        for (let q = 0; q < 3; q++) {
+          this.mv[o + q] = ok ? h.an.d.ix[H.t + q] : -1;
+          this.mf[o + q] = q === 0 ? 1 - H.u - H.v : q === 1 ? H.u : H.v;
+        }
+      }
     this.dent();
     // the rough bodies of the bones near by (Mesh.balls), for what hangs further than the skin we have measured
     const Bl = h.mesh.balls || [],
@@ -697,11 +713,22 @@ class TisSite {
   }
   // the blow dents the skin and raises its lips (the wound shader moves the vertices): the heights follow
   dent() {
-    const S = this.h.ds,
-      V = this.gv,
-      F = this.gf,
-      n = TIS_GRID * TIS_GRID;
-    for (let i = 0, o = 0; i < n; i++, o += 3) this.hs[i] = this.hg[i] + (S && V[o] >= 0 ? ((S[V[o] * 8] * F[o] + S[V[o + 1] * 8] * F[o + 1] + S[V[o + 2] * 8] * F[o + 2]) / 127) * 0.16 : 0);
+    this.bent(this.hs, this.hg, this.gv, this.gf);
+    this.bent(this.ms, this.mg, this.mv, this.mf);
+  }
+  bent(to, from, V, F) {
+    const S = this.h.ds;
+    for (let i = 0, o = 0; i < to.length; i++, o += 3) to[i] = from[i] + (S && V[o] >= 0 ? ((S[V[o] * 8] * F[o] + S[V[o + 1] * 8] * F[o + 1] + S[V[o + 2] * 8] * F[o + 2]) / 127) * 0.16 : 0);
+  }
+  // how high the skin stands over the wound's plane at u along the mouth, x across: from lip to lip, more closely than skin() knows it
+  rim(u, x) {
+    const a = clamp((u * 0.5 + 0.5) * 8, 0, 7.999),
+      i = a | 0,
+      b = clamp(((x - this.mid(u)) / max(1e-4, this.half(u))) * 2 + 2, 0, 3.999),
+      j = b | 0,
+      H = this.ms,
+      o = i * 5 + j;
+    return lerp(lerp(H[o], H[o + 1], b - j), lerp(H[o + 5], H[o + 6], b - j), a - i);
   }
   // the middle of the cut and half its width, u from -1 to 1 along it
   mid(u) {
@@ -801,8 +828,7 @@ class TisSite {
       o = TisSite.o;
     this.lg = w.gape;
     for (let k = 0; k < 16; k++) {
-      const u = (k / 15) * 2 - 1,
-        y = u * this.L;
+      const u = (k / 15) * 2 - 1;
       let a = 0,
         b = 0;
       if (w.edge) {
@@ -817,13 +843,19 @@ class TisSite {
         b = m + h;
       }
       if (a > b) [a, b] = [b, a];
+      const ha = this.rim(u, a),
+        hb = this.rim(u, b);
       K[k * 4] = a;
-      K[k * 4 + 1] = this.skin(a, y);
+      K[k * 4 + 1] = ha;
       K[k * 4 + 2] = b;
-      K[k * 4 + 3] = this.skin(b, y);
+      K[k * 4 + 3] = hb;
       K[64 + k * 4] = this.floorX(u);
       K[65 + k * 4] = -this.deep(u);
       K[66 + k * 4] = (WOUND_KIND[this.kind] || WOUND_KIND.cut).wall;
+      // how far the skin that carries the picture of the hole stands out between the lips, on a round limb: what lies in the hole is drawn in front of that
+      let bu = 0;
+      for (let i = 1; i < 4; i++) bu = max(bu, this.rim(u, lerp(a, b, i / 4)) - lerp(ha, hb, i / 4));
+      K[67 + k * 4] = bu;
     }
     // and how steeply the skin falls away outside them, halfway along
     const m = this.mid(0),
@@ -1033,7 +1065,7 @@ class TisSheet {
   // open: how far it stands off at the lip, curl: at each row after, k0 k1: how stiff, is: what the fragment shader takes it for (1 hide, 3 cloth, 0 plain),
   // top(i, j): paint of the outside or null for the body's own, under(f): of the raw side (hide takes the body's inside), wet: [paint, amount],
   // sub: how finely it is divided, rag ragS: how ragged its edge and its sides, or bite(g): how much of its length is missing at g across, dep: how deep
-  // under the skin each knot of its root lies, folds: how much wider it is than its root, so that it must fall in folds, hole: it grows from inside the wound, p1 p2: numbers for the shader, grav damp drag kick pop soft
+  // under the skin each knot of its root lies, folds: how much wider it is than its root, so that it must fall in folds, fold fw: and how deep and how close together those are drawn (radians a knot), hole: it grows from inside the wound, p1 p2: numbers for the shader, grav damp drag kick pop soft
   make(site, o, rnd) {
     const nu = (this.nu = o.nu),
       nv = (this.nv = o.nv),
@@ -1063,6 +1095,8 @@ class TisSheet {
     this.seed = rnd();
     this.p1 = o.p1 || 0;
     this.p2 = o.p2 || 0;
+    this.fo = o.fold || 0;
+    this.fw = o.fw || 0;
     this.hole = !!o.hole;
     this.ps = this.hole ? 1 : 0;
     // where each knot lay while it was still skin, and what the skin was there
@@ -1524,7 +1558,8 @@ class TisSheet {
     C[o + 7] = this.jig;
     C[o + 8] = st;
     C[o + 9] = 1;
-    C[o + 10] = C[o + 11] = 0;
+    C[o + 10] = this.fo;
+    C[o + 11] = this.fw;
   }
 }
 TisSheet.rb = new Float32Array(TIS_SN * 3); // where the knots lay in the modelling pose, what each is painted with, and the lines of the fine net: all of it only while one is made
@@ -1585,6 +1620,7 @@ class TisFilm extends TisSheet {
     this.in = o.in || 0.4;
     this.p1 = 0;
     this.p2 = o.thick || 1;
+    this.fo = this.fw = 0;
     this.grav = 0.7;
     // where it holds: on either wall, at its own depth, a little unevenly
     for (let e = 0; e < 2; e++)

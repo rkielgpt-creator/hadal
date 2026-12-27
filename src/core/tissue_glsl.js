@@ -33,7 +33,9 @@ vec4 tisOut(int st,vec3 P,vec3 e){vec4 X=tq(0,st),S=tq(1,st),T=tq(2,st),N=tq(3,s
 const VS_TISSUE =
   GLSL_COMMON +
   GLSL_TIS +
-  `layout(location=0) in vec4 t_p;layout(location=1) in vec4 t_n;layout(location=2) in vec2 t_u;layout(location=3) in vec4 t_c;layout(location=4) in vec4 t_m;layout(location=5) in vec4 t_s;layout(location=6) in vec4 t_k;layout(location=7) in vec4 t_x;layout(location=8) in vec2 t_q;
+  `// how much further along e the skin itself is, where a round limb stands out between the lips
+float tisBulge(int st,vec3 P,vec3 e){vec4 X=tq(0,st);float f=clamp(dot(P-X.xyz,tq(2,st).xyz)/X.w*.5+.5,0.,1.)*15.;int i=int(min(f,14.));return mix(tq(i,st+2).w,tq(i+1,st+2).w,f-float(i))/max(dot(e,tq(3,st).xyz),.3);}
+layout(location=0) in vec4 t_p;layout(location=1) in vec4 t_n;layout(location=2) in vec2 t_u;layout(location=3) in vec4 t_c;layout(location=4) in vec4 t_m;layout(location=5) in vec4 t_s;layout(location=6) in vec4 t_k;layout(location=7) in vec4 t_x;layout(location=8) in vec2 t_q;
 uniform mat4 uVP;uniform vec3 uMT[48];uniform float uPx;
 out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;out mat3 vR;out vec4 vT;flat out vec4 vTk;flat out int vSt;out vec2 vPc;
 // how much of each of the four knots round knot i a place t of the way to the next takes (w), and how fast that changes (d). Past the ends lo and hi
@@ -53,6 +55,9 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);vec3 P,n,ta,tb;vec
   n=normalize(t*t_n.x+bt*t_n.y+N*t_n.z);ta=t;tb=bt;
   // soft fat shivers when the body under it moves (q2.w, from the script), most where it hangs free
   float jg=q2.w*sin(uT*27.+t_x.x*70.+t_x.y*45.)*smoothstep(1.,3.5,v);
+  // cloth falls in folds that grow from its root to its end (q3.z how deep, q3.w how close together)
+  if(q3.z>0.){float fa=q3.z*smoothstep(.8,3.8,v),fp=u*q3.w+q2.x*40.+v*.35*sin(q2.x*90.);jg+=fa*(sin(fp)+.35*sin(fp*2.3+v));float sl=fa*q3.w*(cos(fp)+.8*cos(fp*2.3+v))/max(ul,1e-4);
+   n=normalize(t*(t_n.x-sl*t_n.z)+bt*t_n.y+N*(t_n.z+sl*t_n.x));ta=normalize(t+N*sl);}
   P=S.xyz+N*(t_p.z*q.z*q3.y+jg);lift*=S.w;
  }else if(md==1){
   // a strand: t_p is how far along its knots, the angle round it, how much of its thickness (ends close to a point), and how far along it the end is drawn out
@@ -78,7 +83,7 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);vec3 P,n,ta,tb;vec
  vT=t_x;vTk=vec4(t_k.y,q2.xyz);vPc=t_q;
  vec3 e=uEye-P;float el=max(length(e),.02);
  // in a wound: up to where the line to the eye leaves it, and there the deeper things still lie behind the higher ones
- if(vSt>=0){vec4 o=tisOut(vSt,P,e/el);if(o.x>0.)lift=o.x+${TIS_LIFT}*(1.-.8*clamp(o.z/.08,0.,1.));else if(o.x<0.)lift=0.;}
+ if(vSt>=0){vec4 o=tisOut(vSt,P,e/el);if(o.x>0.)lift=o.x+tisBulge(vSt,P,e/el)+${TIS_LIFT}*(1.-.8*clamp(o.z/.08,0.,1.));else if(o.x<0.)lift=0.;}
  gl_Position=uVP*vec4(P+e*(lift/max(el,.3)),1.);}`;
 // ───── the lines let into the body's fragment shader. vT is the place on the piece: across and along it in metres, which face (1 outside, -1 raw), and how
 // far from its torn edge. vTk says what kind of thing it is and carries three numbers of its own. uTI is what the body is made of inside
@@ -102,13 +107,13 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
  if(vSt>=0){vec4 o=tisOut(vSt,vP,normalize(uEye-vP));
   if(o.x!=0.){if(o.y<0.)discard;ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y));
    // and where it grows out of the wall it sinks into the wall: no edge is seen there
-   wl=tisWall(vSt,vP)+(texture(uCau,vT.xy*23.+vTk.y*9.).b-.5)*.004;tRt=smoothstep(-.001,kd==4?.009:.005,wl);if(tRt<.03)discard;ai*=mix(.35,1.,smoothstep(-.001,.008,wl));}}
+   wl=tisWall(vSt,vP)+(texture(uCau,vT.xy*23.+vTk.y*9.).b-.5)*.004;tRt=smoothstep(-.001,kd==4?.009:kd==2&&vT.z<1.5?.0018:.005,wl);if(tRt<.03)discard;ai*=mix(.35,1.,smoothstep(-.001,.008,wl));}}
  tEv=mix(.05,.38,ai*ai);
  if(kd==0)return;
  const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=vTk.y;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
  vec4 nz=textureGrad(uCau,vT.xy*19.+z*37.,gx*19.,gy*19.),nf=textureGrad(uCau,vT.xy*67.+z*61.,gx*67.,gy*67.);float n1=nz.b,n2=nf.a;
  vec3 fat=uTI[0].rgb,fl=uTI[1].rgb,bl=uTI[2].rgb,dp=uTI[3].rgb,org=uTI[4].rgb;float fk=uTI[0].w,gel=uTI[1].w,wet=uTW.x;
- vec3 fa=mix(fat,vec3(.93,.74,.58)*max(fat.r,.5)*1.1,.5);vec3 c=tC.rgb*tC.rgb;float r=tC.a;
+ vec3 fa=mix(fat,vec3(.92,.77,.64)*max(fat.r,.5)*1.1,.6);vec3 c=tC.rgb*tC.rgb;float r=tC.a;
  if(kd==1){ // ── a flap of hide
   if(uPicOn>0.){vec4 pa=textureGrad(uPic,vec3(vPc,0.),qx,qy),pb=textureGrad(uPic,vec3(vPc,1.),qx,qy);c=pb.rgb*pb.rgb;r=pa.w;tK.g=pb.w;}
   if(sd>0.&&e>0.){
@@ -117,11 +122,11 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
    c=mix(c,c*vec3(1.12,.60,.56),so);c=mix(c,bl*.75,wt*.86);tC=vec4(sqrt(c),mix(r,.12,wt));tF.x=max(tF.x,wt);tK.g*=1.-wt;if(wt>.01){float k=.55*wt;tNt=k;tLC=tnt(tLC,k);tAU=tnt(uAmbU,k);tAD=tnt(uAmbD,k);}return;}
   // the cut face, and underneath: under a thin pale edge of hide (e under 0: how deep under the skin) soft lobes of fat, crowded towards the edge and strewn
   // further in, half drowned in blood; and then a wet red sheet drawn out in fibres
-  tp(0.,vT.xy*T*2.1+sh,gx*T*2.1,gy*T*2.1,1.);vec2 fd=tDn.xy;float w1=uTI[3].w*(.55+.8*n1),f1=sd>0.?smoothstep(w1*.75,w1*1.1,-e):1.,in_=max(e,0.)/(.0045+.010*min(fk,1.2));
-  float n0=textureLod(uCau,vec2(a+b*.7,b)*7.+sh,1.).b,th=mix(.34,1.08,smoothstep(.0,.9,in_+(n1-.5)*.9))-.26*(fk-.75)+.35*smoothstep(.30,.0,fk)+.55*smoothstep(.52,.36,n0),ft=smoothstep(th-.015,th+.06,tA.r+.05*(tA.g-.5))*f1;
+  tp(0.,vT.xy*T*3.3+sh,gx*T*3.3,gy*T*3.3,1.);vec2 fd=tDn.xy;float w1=uTI[3].w*(.55+.8*n1),f1=sd>0.?smoothstep(w1*.75,w1*1.1,-e):1.,in_=max(e,0.)/(.0035+.0075*min(fk,1.2));
+  float n0=textureLod(uCau,vec2(a+b*.7,b)*7.+sh,1.).b,th=(sd>0.?.16:mix(.30,1.22,smoothstep(.0,.8,in_+(n1-.5)*.7)))-.26*(fk-.75)+.35*smoothstep(.30,.0,fk)+(sd>0.?.35:.55)*smoothstep(.52,.36,n0),ft=smoothstep(th-.10,th+.09,tA.r+.26*(tA.g-.5))*f1;
   float fi=tA.b;vec3 m=mix(dp,fl*.85,smoothstep(.2,.85,fi))*(.50+.55*fi);m=mix(m,m*1.5+vec3(.05,.022,.018),smoothstep(.72,.97,fi)*.6);m=mix(m,dp*.7,tB.a*.55);
-  vec3 fc=fa*mix(vec3(.36,.09,.06),vec3(.74,.58,.46),smoothstep(.15,.80,tA.g))*(.46+.42*tA.g);fc=mix(fc,vec3(.26,.02,.016),tB.a*.45);
-  c=mix(m,fc,ft);r=mix(.24,.20,ft);tDn=vec3(fd*mix(.18,1.,ft),0.);
+  vec3 fc=fa*mix(vec3(.52,.24,.16),vec3(.74,.57,.45),smoothstep(.10,.66,tA.g))*(.56+.30*tA.g);fc=mix(fc,vec3(.26,.02,.016),tB.a*.45);
+  c=mix(m,fc,ft);r=mix(.24,.20,ft);tDn=vec3(fd*mix(.18,.62,ft),0.);
   // more blood the nearer its hinge and in its hollows; it dries from the thin places in
   float bk=sat1(.44+1.1*(tA.a-.5)+.22*smoothstep(.02,.0,b)-.26*ft*smoothstep(.3,.8,tA.g)+.55*(wet-.85)+.25*(n1-.5));bleed(c,r,bk*f1,bl);
   vec3 sk=vC.rgb*vC.rgb,pale=mix(vec3(.66,.47,.40),min(sk*1.2,vec3(.7)),.30)*(.72+.35*n2);c=mix(mix(pale,pale*vec3(.62,.20,.16),smoothstep(.35,.75,n1)*.75),c,f1);r=mix(.34,r,f1);
@@ -171,6 +176,7 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
  if(kd==3){ // cloth: woven, and at its end only the long threads are left, each as long as it is, leaning together in tufts
   tp(5.,vT.xy*T*vTk.w+sh,gx*T*vTk.w,gy*T*vTk.w,1.);float fr=.011,pf=max(length(gx),length(gy)),lod=smoothstep(.0011,.0028,pf);
   float wr=smoothstep(.70,.86,tA.b+.25*smoothstep(.012,0.,e));if(tA.r<wr*1.05*(1.-lod)&&e>.002)discard;
+  if(e<.0035&&e>=0.&&tA.a<.5&&fract(sin(floor(b*1100.)*12.9+z*50.)*437.5)>.35+e*200.)discard;
   if(e<fr){float dn=900.,v=1.-e/fr,x=a*dn+(textureLod(uCau,vec2(a*5.1+z,.31),1.).b-.5)*9.*v+(textureLod(uCau,vec2(a*23.,b*4.+z),1.).a-.5)*3.*v,bb=1.,qh=0.;
    for(int i=-1;i<=1;i++){float id=floor(x)+float(i);vec2 h=fract(sin(vec2(id*12.99+z*7.,id*78.23+z*3.))*43758.5);float ln_=.18+.82*h.x*(.4+.6*fract(sin(floor(id*.21)*37.7+z)*917.3));if(v>ln_)continue;float o=x-id-.5-(h.y-.5)*1.6*v,w=max(.46*(1.-.55*v/ln_)*(.6+.7*h.y),min(pf*dn*.45,.55)),q=abs(o)/w;if(q<bb){bb=q;qh=h.x;}}
    float cut=smoothstep(.15,.45,v);if(bb>=1.&&cut>.5)discard;c*=mix(1.,(.55+.75*qh)*(1.-.45*bb*bb),cut);tDn*=1.-cut;}
@@ -178,7 +184,7 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   tC=vec4(sqrt(c),mix(.93,.55,so));tF.y=max(tF.y,.6*(1.-so));tF.x=.12*so;tF.z=.18*(1.-so);tK=vec4(tK.r*(.55+.45*tA.r)*ai,0.,0.,.1);tRaw=1.;if(so>.01){tLC=tnt(lc,.5*so);tAU=tnt(uAmbU,.5*so);tAD=tnt(uAmbD,.5*so);}return;}
  if(kd==10){ // yarn, a strand of rope come unlaid (p2: how thick it is): plies wound round each other, loose hairs, worn outside and straw within
   tp(6.,vec2(a,b)*T*1.4+sh,gx*T*1.4,gy*T*1.4,1.);float rr=max(vTk.w,.0008),ph=fract(a/(rr*TAU)*3.+b/(rr*8.)),pl=sqrt(sat1(1.-pow(ph*2.-1.,2.)));float tip=smoothstep(.030,.002,e);
-  c=mix(c,mix(c,vec3(.50,.39,.24)*(.55+.7*tA.b),.72),max(tip,.35*tA.b));c*=mix(.34,1.08,pl)*(.62+.62*tA.r);tDn=vec3((ph-.5)*-1.5+tDn.x*.8,tDn.y*.8,0.);if(e<.006&&tA.b<.55*(1.-e/.006))discard;
+  c=mix(c,mix(c,vec3(.50,.39,.24)*(.55+.7*tA.b),.72),max(tip,.35*tA.b));c*=mix(.34,1.08,pl)*(.62+.62*tA.r);tDn=vec3((ph-.5)*-1.5+tDn.x*.8,tDn.y*.8,0.);if(e<.014&&tA.b<.75*(1.-e/.014))discard;
   c=mix(c,mix(c*.3,bl*.5,.6),so*.9);tC=vec4(sqrt(c),mix(.95,.5,so));tF=vec4(.15*so,.8*(1.-so),0.,0.);tK=vec4(tK.r*mix(.45,1.,pl)*ai,0.,0.,.05);tRaw=1.;if(so>.01){tLC=tnt(lc,.5*so);tAU=tnt(uAmbU,.5*so);tAD=tnt(uAmbD,.5*so);}return;}
  if(kd==11){ // wood: outside as the body wears it, and pale where it is new: slivers side by side, their ends uneven
   tp(7.,vec2(a,b)*T*1.1+sh,gx*T*1.1,gy*T*1.1,1.4);if(e<.016*(1.-tA.b)*.8-.0015)discard;if(sd>0.){float k=smoothstep(.005,.0,e+.004*(tA.b-.5))*.7;c=mix(c,vec3(.60,.44,.27)*(.6+.6*tA.r),k);tC.rgb=sqrt(c);tK.r*=ai;return;}
