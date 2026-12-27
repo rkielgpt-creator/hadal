@@ -68,8 +68,8 @@
     look: {
       L: [0.42, 0.72, -0.35],
       LC: [2.2, 2.6, 3.2], // cold light from above, which gives the black rock its shape
-      shaft: [0.6, 0.8, 1.08],
-      god: 0.9,
+      shaft: [0.95, 0.62, 0.42], // where it comes through the smoke it takes the colour of the smoke. Bluer or stronger, and every chimney far off stands in a pale blue haze
+      god: 0.45,
       fogA: [0.0034, 0.0054, 0.0125],
       fogB: [0.019, 0.025, 0.044],
       fogD: 0.0175,

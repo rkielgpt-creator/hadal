@@ -16,7 +16,7 @@ const ASH = (s, warm = 1) => {
 // a heap of it: n lumps round c, W and D how far it reaches, hot how much of it still burns
 const heap = (c, W, D, n, s, hot, size = 0.085) => Array.from({ length: n }, (_, i) => {
   const a = i * 2.39996 + s, q = sqrt((i + 0.4) / n), k = size * lerp(1.25, 0.5, q) * lerp(0.8, 1.25, hash(i, 1, s)), p = [c[0] + sin(a) * q * W, c[1] + k * 0.45 + (1 - q) * size * 1.3, c[2] + cos(a) * q * D], h = clamp(hot * smooth(1 - hot, 1.15 - 0.4 * hot, hash(i, 2, s)) * lerp(1, 0.6, q));
-  return (i * 3 > n ? nearby : m => m)(lump(p, k, i * 7 + s, (x, N, f) => { const g = hash(i, f, s); return { c: mix(mix([0.06, 0.055, 0.065], [0.2, 0.15, 0.13], g * g), mix([0.8, 0.1, 0.02], [1, 0.45, 0.1], h), clamp(h * 1.2) * (0.25 + 0.35 * g)), rough: 0.35 + 0.4 * g, glow: h * (0.7 + 0.3 * g), ao: clamp(0.6 + (x[1] - p[1]) / k * 0.6, 0.35), lay: SLAG, scl: 0.6 / k }; }));
+  return (i * 3 > n ? nearby : m => m)(lump(p, k, i * 7 + s, (x, N, f) => { const g = hash(i, f, s); return { c: mix(mix([0.06, 0.055, 0.065], [0.2, 0.15, 0.13], g * g), mix([0.8, 0.1, 0.02], [1, 0.45, 0.1], h), clamp(h * 1.2) * (0.25 + 0.35 * g)), rough: 0.35 + 0.4 * g, glow: h * (0.7 + 0.3 * g), ao: clamp(0.6 + (x[1] - p[1]) / k * 0.6, 0.35), lay: SLAG, scl: 0.6 / k }; }, { worn: i * 3 > n || n > 30 ? 0 : 0.2 }));
 });
 const say = (name, m) => (console.log(`  ${name}: ${m.idx.length / 3} → ${m.idx3.length / 3} → ${m.idx2.length / 3} triangles, ${m.lay.length} vertices`), m);
 

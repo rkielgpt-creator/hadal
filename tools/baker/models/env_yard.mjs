@@ -118,12 +118,12 @@ M.ven_tub = () => {
   // the ore: broken lumps with brimstone on them, one or two not cold yet
   const ore = (s, h) => (x, N, f) => { const g = hash(s, f, 3), y = smooth(0.15, 0.7, N[1] / (V.len(N) || 1)) * smooth(0.45, 0.8, hash(s, 5, 7)); return { c: mix(mix([0.1, 0.085, 0.085], [0.27, 0.19, 0.16], g), h ? [0.95, 0.25, 0.04] : [0.42, 0.34, 0.1], h ? 0.25 + 0.4 * g : 0.6 * y), rough: 0.55 + 0.35 * g, metal: 0.15, glow: h * (0.5 + 0.5 * g), ao: clamp(0.55 + (x[1] - 1.0) * 1.6, 0.3), lay: h ? SLAG : STONE, scl: 2.8 }; };
   L.push(net(3, 4, (p, q) => [[(p / 1.5 - 1) * 0.55, 1.0 + 0.09 * sin((p / 3) * PI) * sin((q / 4) * PI), (1 - q / 2) * 0.85], [0, 1, 0]], () => ({ c: [0.075, 0.065, 0.07], rough: 0.9, ao: 0.4, lay: STONE, scl: 3 }), [[0, 3], [0, 4]]));
-  for (let i = 0; i < 24; i++) { const a = i * 2.39996, q = sqrt((i + 0.5) / 24), k = lerp(0.19, 0.125, q) * lerp(0.8, 1.25, hash(i, 1, 4)); L.push((i > 11 ? nearby : m => m)(lump([sin(a) * q * 0.47, 1.08 + 0.17 * (1 - q * q) + 0.02 * hash(i, 2, 4), cos(a) * q * 0.76], k, i * 5 + 2, ore(i, i === 3 || i === 10 ? 1 : 0)))); }
+  for (let i = 0; i < 24; i++) { const a = i * 2.39996, q = sqrt((i + 0.5) / 24), k = lerp(0.19, 0.125, q) * lerp(0.8, 1.25, hash(i, 1, 4)); L.push((i > 11 ? nearby : m => m)(lump([sin(a) * q * 0.47, 1.08 + 0.17 * (1 - q * q) + 0.02 * hash(i, 2, 4), cos(a) * q * 0.76], k, i * 5 + 2, ore(i, i === 3 || i === 10 ? 1 : 0), { worn: 0.2 }))); }
   // wheels, axles, rails and what they lie on
   const spin = m => { for (const k of ['pos', 'nrm']) for (let i = 0; i < m[k].length; i += 3) [m[k][i], m[k][i + 1]] = [m[k][i + 1], -m[k][i]]; return m; };
   for (const z of [-0.52, 0.52]) {
     L.push(rod([-0.6, 0.23, z], [0.6, 0.23, z], 0.03, fe(111)));
-    for (const s of [-1, 1]) { const line = [[-0.045, 0.24], [-0.02, 0.24], [-0.015, 0.2], [0.045, 0.195], [0.05, 0.15], [0.025, 0.13], [0.03, 0.07], [0.06, 0.06], [0.065, 0.001]]; L.push(...at([s * 0.5, 0.23, z], [spin(turned(s > 0 ? line : line.map(([y, r]) => [-y, r]).reverse(), 12, (x, a, q) => { const w = s > 0 ? q : 8 - q; return { ...iron(x, { s: 113, dry: w === 2 || w === 3 ? 0.3 : 0 }), ao: w === 5 ? 0.55 : 1 }; }, { far: s > 0 ? [0, 2, 4, 8] : [0, 4, 6, 8] }))])); }
+    for (const s of [-1, 1]) { const line = [[0.01, 0.05], [0.005, 0.19], [-0.045, 0.2], [-0.045, 0.24], [-0.02, 0.24], [-0.015, 0.2], [0.045, 0.195], [0.05, 0.15], [0.025, 0.13], [0.03, 0.07], [0.06, 0.06], [0.065, 0.001]]; L.push(...at([s * 0.5, 0.23, z], [spin(turned(s > 0 ? line : line.map(([y, r]) => [-y, r]).reverse(), 12, (x, a, q) => { const w = s > 0 ? q : 11 - q; return { ...iron(x, { s: 113, dry: w === 5 || w === 6 ? 0.3 : 0 }), ao: w === 8 || w === 1 ? 0.55 : 1 }; }, { far: s > 0 ? [0, 3, 5, 7, 11] : [0, 4, 6, 8, 11] }))])); }
     L.push(block([0, 0.33, z], [0.34, 0.07, 0.05], fe(115), { bev: 0.01, bare: ['+y'] }));
   }
   for (const x of [-0.5, 0.5]) L.push(drawn([[-0.05, -0.06], [0.05, -0.06], [0.05, -0.045], [0.014, -0.03], [0.014, 0.01], [0.03, 0.02], [0.03, 0.045], [-0.03, 0.045], [-0.03, 0.02], [-0.014, 0.01], [-0.014, -0.03], [-0.05, -0.045]].map(([a, b]) => [-a, b]).reverse(), [x, -0.02, -1.497], [x, -0.02, 1.497], y => iron(y, { s: 117, dry: 0.12 }), { side: X, n: 4 }));
@@ -163,7 +163,7 @@ M.ven_clinker = () => {
   const L = [];
   for (let i = 0; i < 24; i++) {
     const a = i * 2.39996 + 0.4, q = sqrt((i + 0.3) / 24), k = lerp(0.115, 0.04, q) * lerp(0.75, 1.3, hash(i, 1, 9)), h = i % 5 === 1 ? 1 : 0;
-    L.push((i > 9 ? nearby : m => m)(lump([sin(a) * q * 0.55, k * 0.3, cos(a) * q * 0.53], k, i * 11 + 5, (x, N, f) => { const g = hash(i, f, 9); return { c: h ? mix([0.12, 0.05, 0.045], [1, 0.3, 0.05], 0.25 + 0.35 * g) : mix([0.055, 0.05, 0.062], [0.19, 0.145, 0.13], g * g), rough: 0.3 + 0.45 * g, glow: h * (0.5 + 0.5 * g), ao: clamp(0.5 + x[1] * 6, 0.4), lay: SLAG, scl: clamp(0.45 / k, 3, 8) }; })));
+    L.push((i > 15 ? nearby : i > 9 ? m => Object.assign(m, { idx2: new Uint32Array(0) }) : m => m)(lump([sin(a) * q * 0.55, k * 0.3, cos(a) * q * 0.53], k, i * 11 + 5, (x, N, f) => { const g = hash(i, f, 9); return { c: h ? mix([0.12, 0.05, 0.045], [1, 0.3, 0.05], 0.25 + 0.35 * g) : mix([0.055, 0.05, 0.062], [0.19, 0.145, 0.13], g * g), rough: 0.3 + 0.45 * g, glow: h * (0.5 + 0.5 * g), ao: clamp(0.5 + x[1] * 6, 0.4), lay: SLAG, scl: clamp(0.45 / k, 3, 8) }; })));
   }
   return say('ven_clinker', one(L));
 };

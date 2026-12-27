@@ -118,16 +118,35 @@ export function block(c, h, look, { F = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], bev =
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) if (![x, y, z].some((S, a) => gone(a, S))) tris.push([0, 1, 2].map(a => id[[a, [x, y, z]]]));
   return faces(pts, tris, look, c, big);
 }
-// a broken lump: a box with its corners pulled about and its six faces flat. r: about half as large as it is
-export function lump(p, r, s, look) {
+// a broken lump: a box with its corners pulled about and its six faces flat. r: about half as large as it is.
+// worn: how much of each face its worn edges take (they are only there close by), 0: sharp edges
+export function lump(p, r, s, look, { worn = 0 } = {}) {
   const q = [0, 1, 2].map(i => hash(s, i, 25) * TAU), X = V.norm([cos(q[0]), 0.6 * sin(q[1]), sin(q[0])]), Y = V.norm(V.cross(X, [sin(q[2]), 0.3, cos(q[2])])), Z = V.cross(X, Y), h = [1.1, 0.62 + 0.3 * hash(s, 4, 25), 0.7 + 0.4 * hash(s, 5, 25)], pts = [], tris = [];
   const C = Array.from({ length: 8 }, (_, i) => [X, Y, Z].reduce((a, e, k) => V.mad(a, e, r * ((i >> k) & 1 ? 1 : -1) * h[k] * lerp(0.45, 1.1, hash(s, i, 27 + k))), p));
-  [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]].forEach((f, i) => {
-    const N = V.cross(V.sub(C[f[2]], C[f[0]]), V.sub(C[f[3]], C[f[1]])), m = f.reduce((a, j) => V.mad(a, C[j], 0.25), [0, 0, 0]), k = V.dot(N, V.sub(m, p)) < 0 ? -1 : 1, o = pts.length;
-    for (const j of f) pts.push([C[j], V.mul(N, k), i]);
+  const F = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]], at = {}, worns = [];
+  const face = F.map(f => { const N = V.norm(V.cross(V.sub(C[f[2]], C[f[0]]), V.sub(C[f[3]], C[f[1]]))), m = f.reduce((a, j) => V.mad(a, C[j], 0.25), [0, 0, 0]); return [V.mul(N, V.dot(N, V.sub(m, p)) < 0 ? -1 : 1), m]; });
+  F.forEach((f, i) => {
+    const o = pts.length;
+    for (const j of f) pts.push([C[j], face[i][0], i]);
     tris.push([o, o + 1, o + 2], [o, o + 2, o + 3]);
   });
-  return faces(pts, tris, look);
+  if (!worn) return faces(pts, tris, look);
+  // each face drawn in from its edges, and what lies between two faces turns from the one to the other
+  F.forEach((f, i) => {
+    const o = pts.length;
+    f.forEach((j, k) => { at[i + '_' + j] = o + k; pts.push([V.lerp(V.lerp(C[j], face[i][1], worn * lerp(0.7, 1.5, hash(s, i * 8 + j, 31))), p, worn * 0.12), face[i][0], i]); });
+    worns.push([o, o + 1, o + 2], [o, o + 2, o + 3]);
+  });
+  for (let i = 0; i < 6; i++)
+    for (let k = i + 1; k < 6; k++) {
+      const both = F[i].filter(j => F[k].includes(j));
+      if (both.length === 2) { const [a, b] = both; worns.push([at[i + '_' + a], at[i + '_' + b], at[k + '_' + b]], [at[i + '_' + a], at[k + '_' + b], at[k + '_' + a]]); }
+    }
+  for (let j = 0; j < 8; j++) worns.push(F.map((f, i) => (f.includes(j) ? at[i + '_' + j] : -1)).filter(v => v >= 0));
+  const m = faces(pts, [...tris, ...worns], look);
+  m.idx2 = m.idx.slice(0, 36);
+  m.idx = m.idx3 = m.idx.slice(36);
+  return m;
 }
 // a flat piece cut to an outline (convex, [x, y]…), t thick. to(x, y, z): where that is in the world
 export function sawn(line, t, to, look) {
