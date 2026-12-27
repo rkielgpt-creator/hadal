@@ -5,7 +5,7 @@ const Guide = {
   pin: null, field: null,
   places(D) {
     const all = [], names = new Map(), title = {
-      beacon: 'Beacon', page: 'A page of Wick’s log', npc: 'A traveller', item: 'Unclaimed salvage', sign: 'Inscription',
+      beacon: 'Beacon', page: 'A page of Wick’s log', npc: 'A traveller', item: 'Unclaimed salvage', sign: 'Inscription', restless: 'One who will not lie still',
     };
     for (const r of D.rooms) {
       if (r.kind === 'way') continue;

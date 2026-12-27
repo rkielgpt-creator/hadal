@@ -160,7 +160,7 @@ Dare.add('swift', {
   text: d => `Fell every foe here within ${d.limit} seconds of the first alarm.`,
   pay: 1.2,
   start(d) {
-    d.limit = 15 + 7 * d.cost;
+    d.limit = 8 + 4 * d.cost + 2 * d.all.length;
     d.show = d.limit + 's';
   },
   tick(d) {

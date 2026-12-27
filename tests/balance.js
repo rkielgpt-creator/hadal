@@ -2,6 +2,7 @@
 // A scripted player fights with late, imperfect hands, to compare one set of rules with another on the same script. Not a judge of fun, and its
 // numbers are only worth something beside each other. SKILL: how many blows it sees coming. PLAIN=1 turns off winning back and slack water.
 // MODE=hermit|ondrel: the bigger fights of the first shore. Their tells are not read from their moves: SKILL is the share of blows rolled through.
+// MODE=rooms: the fights of a region as they stand (WHERE), one life each. Every dare is taken by a player who does nothing special to win it.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
 await boot();
 Work.ms = 100;
@@ -168,6 +169,66 @@ if (BOSS) {
       }
       out.traits[t || 'none'] = [won / RUNS, round(secs / RUNS), round((seen.taken - was) / RUNS)];
     }
+  } else if (MODE === 'rooms') {
+    out.rooms = {};
+    out.dares = {};
+    for (const id of (ENV.WHERE || 'parish,kelp,vents').split(',')) {
+      await land(id);
+      for (let k = 0; k < 40; k++)
+        for (const n of World.nodes.slice())
+          if (n && n.doors) n.doors.forEach((d, i) => (d.to === undefined || d.to < 0) && World.nodes.length < 60 && World.realm.decide(n, d, i, 0));
+      for (const n of World.nodes.filter(n => n && n.kind === 'fight')) {
+        await G.travel(id, { node: n.id, at: { p: [n.x, n.y || 0, n.z], yaw: n.yaw }, quiet: true });
+        await App.follow;
+        step(4);
+        const t = Dare.of(n), who = {};
+        for (const q of n.foes) who[q.id] = (who[q.id] || 0) + 1;
+        let won = 0, stuck = 0, secs = 0, dared = 0;
+        const was = seen.taken, off = Bus.on('dare', e => e.phase === 'won' && dared++);
+        for (let i = 0; i < RUNS; i++) {
+          n.flags.dare = 0;
+          fresh([n.x, n.y, n.z], n.yaw);
+          Life.again();
+          for (let k = 0; k < 40 && Dare.mine(n).some(s => !s.foe); k++) await null, step(1);
+          const [x, , z] = n.world(0, -n.r * 0.6);
+          p.reset([x, World.height(x, z), z], n.yaw);
+          p.flask = p.maxFlask;
+          const e = Dare.lamps.find(e => e.n === n), up = () => Dare.mine(n).filter(Dare.up);
+          if (e) Dare.take(n, e.t, e.pay, e.p);
+          secs += life(() => up().map(s => (s.foe ? s.foe.pos : [s.o.x, 0, s.o.z])).sort((a, b) => dist2(a, p.pos) - dist2(b, p.pos))[0], () => !up().length, 120);
+          step(2);
+          if (!up().length) won++;
+          else if (!p.dead) stuck++;
+          Dare.end('gone');
+        }
+        if (typeof off === 'function') off();
+        out.rooms[n.tpl + '.' + n.id] = `${Object.entries(who).map(([k, v]) => v + ' ' + k).join(', ')}: won ${won}/${RUNS}, stuck ${stuck}, ${round(secs / RUNS)}s, taken ${round((seen.taken - was) / RUNS)}${t ? `, ${t.id} ${dared}/${RUNS}` : ''}`;
+      }
+    }
+  } else if (MODE === 'restless') {
+    // each creature as a restless one of the first and the sixth rank, against a hero who has raised nothing (LEVEL: each measure raised so far)
+    out.kinds = {};
+    for (const k in Growth.lv) Growth.lv[k] = +(ENV.LEVEL || 0);
+    Growth.tally();
+    const b = await land(ENV.WHERE || 'kelp'), at = Toll.spots(b);
+    for (const id of Restless.who(G.region))
+      for (const rank of [0, 5]) {
+        let won = 0, secs = 0;
+        const was = seen.taken;
+        for (let i = 0; i < RUNS; i++) {
+          fresh(G.placeOf(b.id).p, b.yaw);
+          p.flask = p.maxFlask;
+          for (const f of G.foes) if (f.spot.o.node != null) f.dormant = true;
+          const q = at[(i * 7) % at.length], s = G.spawnFoe(id, { x: q[0], z: q[2], guest: true, trait: ['barnacled', 'riptide', 'thirsting', 'lampdrunk'][i % 4], seed: i });
+          step(2);
+          await null;
+          Restless.dress(s.foe, { name: 0, rank });
+          s.foe.rouse && s.foe.rouse(true);
+          secs += life(() => s.foe.pos, () => s.dead, 150);
+          if (s.dead) won++;
+        }
+        out.kinds[id + ' ' + rank] = [won / RUNS, round(secs / RUNS), round((seen.taken - was) / RUNS)];
+      }
   } else if (MODE === 'pair' || MODE === 'trio') {
     const b = await land('shoal'), at = Toll.spots(b);
     let won = 0, secs = 0;
