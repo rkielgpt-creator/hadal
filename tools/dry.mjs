@@ -3,6 +3,7 @@
 // stand-ins that accept anything, the page is tools/dom.mjs (elements and clicks, no layout). Good for bots, fights by the hundred, event logs, softlocks, numbers about motion. Not for looks,
 // shaders or layout. GLN counts what the graphics card would be holding (buffers, textures…). A .mjs is a test as for tools/pg.mjs ({ p, js, sleep, shot, dry }),
 // and boots by itself. In the JS: await boot() first, then step(n), and everything the game has (G, Shoal, World, Input…). What it returns is printed.
+// The speakers are stand-ins, but tools/ear.js can listen: const E = await ear() runs the real sound engine and writes down what would be heard.
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url'; import { makePage, El } from './dom.mjs';
 const LOG = console.log.bind(console);
 const A = process.argv.slice(2), HERE = A.indexOf('--here') >= 0 && !!A.splice(A.indexOf('--here'), 1), sd = A.indexOf('--seed'), SEED = sd >= 0 ? +A.splice(sd, 2)[1] : null, at = A.indexOf('--root'), HOME = at >= 0 ? path.resolve(A.splice(at, 2)[1]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,6 +36,7 @@ if (SEED !== null) run(`{let s=${SEED}>>>0;Math.random=()=>{s=s+1831565813|0;let
 for (const s of JSON.parse(fs.readFileSync(HOME + '/src/manifest.json', 'utf8')).scripts) run(fs.readFileSync(`${HOME}/src/${s}.js`, 'utf8'), `src/${s}.js`);
 run(`Program.prototype.check=function(){if(!this.u){this.u=new Proxy({},{get:(t,k)=>t[k]||(t[k]={l:{},t:-1,n:1})});this.tex={};}return this;};Program.prototype.set=function(){return this;};`,'dry');
 run(`var boot=async()=>{await App.boot();App.qmode=0;App.ready=true;return true;};var step=(n=1,dt=1/60)=>{for(let i=0;i<n;i++)G.update(dt);};var wait=ms=>new Promise(r=>setTimeout(r,ms));`, 'dry');
+run(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'ear.js'), 'utf8'), 'ear.js');
 if (/\.mjs$/.test(A[0] || '')) {
   const js = (s, a) => ((ctx.ARG = a), run(`(async a=>{${s}\n})(ARG)`, 'test'));
   let code = 0; try { await (await import(path.resolve(A[0]))).default({ p: { reload: async () => {}, route: async () => {}, context: () => null }, js, sleep: ms => new Promise(r => setTimeout(r, ms)), shot: async () => {}, cx: null, w: 960, h: 540, dry: true }); } catch (e) { LOG('ERR', (e.stack || e).toString().slice(0, 1800)); code = 1; }

@@ -161,6 +161,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  vec3 w0=vec3(i_a.w,i_b.w,i_c.w);float up=p.y-w0.y,h=max(-up,0.);
  p.xz+=current(w0.xz,max(i_d.x+up,0.)); // ride the stalk
  p.xz+=(uCur.xy*sin(uT*.62+i_d.y*6.-h*.5)+vec2(-uCur.y,uCur.x)*.5*sin(uT*.45-h*.7+i_d.y*9.))*i_d.z*uCur.z*min(h*h*.02,.9); // free ends trail
+ if(a_mat.w>.6){float f=a_mat.y*1.35,g=dot(p.xz,uCur.xy);p+=f*uCur.z*vec3(uCur.x,.34+.15*sin(uT*1.6-f*3.2-g*.8+p.y*1.7),uCur.y)*(1.+.32*sin(uT*.8-g*.34+p.y*.3));} // a leaf streams, and a ripple runs down it. a_mat.y: how much of it is free (nothing soft is metal)
  p+=max(a_mat.w-.4,0.)*.11*uCur.z*vec3(sin(uT*1.9+dot(p,vec3(2.3,1.1,1.7))),.7*sin(uT*1.5+dot(p,vec3(1.3,2.1,-1.9))),cos(uT*1.7+dot(p,vec3(-1.7,.9,2.1)))); // leaves flutter
  #endif
 #else
@@ -183,6 +184,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
 #ifndef DEPTH
  vP=p;vN=n;vR=R;vC=a_col;vK=a_mat;
  #ifdef SWAY
+ if(a_mat.w>.6)vK.y=0.;
  vK.z*=mix(.5,1.25,.5-.5*cos(uT*.8976-dot(w0.xz,uCur.xy)*.05-p.y*.045)); // everything that glows on a stalk breathes together
  #endif
  float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;float ax=floor(la/64.);la-=ax*64.;vL=vec3(la,s,ax);vF=uMK[int(la)];vG=uMT[int(la)];vB=sw(b,ax)*s;
@@ -621,7 +623,14 @@ const FS_VBLUR = `in vec2 uv;out vec4 o;uniform sampler2D uV;uniform sampler2D u
 void main(){vec2 e=1./vec2(textureSize(uV,0));float z=lz(texture(uZ,uv).r);vec4 s=texture(uV,uv);float w=1.;for(int i=0;i<14;i++){float a=float(i)*2.39996,r=.9+sqrt(float(i)+.5)*.92;vec2 q=uv+vec2(cos(a),sin(a))*r*e;float zz=lz(texture(uZ,q).r);float k=exp(-abs(zz-z)/max(z,.5)*9.)*(1.-float(i)*.035);s+=texture(uV,q)*k;w+=k;}o=s/w;}`;
 // ─── depth-aware upsample + composite
 const FS_COMP = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform vec2 uNF;float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
-void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float z=lz(texture(uZ,uv).r);vec4 s=vec4(0);float w=0.;for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;float zz=lz(texture(uZ,c).r);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(zz-z)/max(z,.1)*6.);s+=texture(uV,c)*k;w+=k;}s/=w;vec4 c=texture(uC,uv);if(c.a>.99)c.rgb*=texture(uO,uv).r;o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
+void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float z=lz(texture(uZ,uv).r);vec4 s=vec4(0);float w=0.;for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;float zz=lz(texture(uZ,c).r);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(zz-z)/max(z,.1)*6.);s+=texture(uV,c)*k;w+=k;}s/=w;vec4 c=texture(uC,uv);
+ #ifdef AO
+ // the shade is worked out for every fourth pixel from a few guesses each: sixteen neighbours together, those at the same depth, hide the grain
+ if(c.a>.99){vec2 e=1./vec2(textureSize(uO,0));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,u).r*k;n+=k;}c.rgb*=a/n;}
+ #else
+ if(c.a>.99)c.rgb*=texture(uO,uv).r;
+ #endif
+ o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
 // ─── several pictures into one: each is shaken by less than a pixel, the last ones are carried along with the camera and kept while they agree.
 // Alpha says whose pixel it is: 1 the world; a number over 32 a body, whose own movement is taken off as well; 0 nobody's, keep nothing
 const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
