@@ -80,6 +80,30 @@ const Section = {
     if (w && w.layer && w.layer[l]) return w.layer[l];
     return LAYER_IS[l] || 'skin';
   },
+  // Which skins of a body are mere sheets: rags of hide, veils, nets. A body has thick skins, one of it all or one to a limb; what hangs on them is thin
+  rags(h) {
+    const an = h.an;
+    if (an.rag) return an.rag;
+    const I = an.islands(),
+      N = an.ni + 1,
+      is = typeof h.def.inside === 'string' ? h.def.inside : (h.def.inside || {}).is,
+      own = SEC_OWN[is] || { skin: 1, flesh: 1, tar: 1, wax: 1 },
+      c = new Uint32Array(N),
+      o = new Uint32Array(N),
+      f = new Uint32Array(N),
+      rag = (an.rag = new Uint8Array(N));
+    let main = 0;
+    for (let v = 0; v < an.n; v += 2) {
+      const i = I[v],
+        m = this.matter(h, v);
+      c[i]++;
+      if (own[m]) o[i]++;
+      else if (SEC_FRAY[m]) f[i]++;
+    }
+    for (let i = 0; i < N; i++) if (o[i] > c[i] * 0.5 && c[i] > an.n * 0.02) main = max(main, an.thick[i]);
+    for (let i = 0; i < N; i++) rag[i] = an.thick[i] < main * 0.5 && o[i] + f[i] > c[i] * 0.5 ? 1 : 0;
+    return rag;
+  },
   // ───── everything that is seen in the cut, on both sides of it. A stays, B goes. Returns the plan (where its vessels lie: the bleeding asks), or null.
   // In steps, for a cut may be rehearsed (BodyParts.ahead)
   *close(E, h, A, B, o) {
@@ -133,7 +157,8 @@ const Section = {
     yield;
     const own = this.chain(S, 0),
       soft = this.chain(S, 1),
-      hard = this.chain(S, 2);
+      hard = this.chain(S, 2),
+      cloak = o.kin ? this.chain(S, 3) : [];
     yield;
     this.choose(S, own, soft);
     if (o.dry) return this.shut(S, own, soft, hard);
@@ -162,6 +187,7 @@ const Section = {
       for (const l of S.lips) S.turns ? this.fringe(S, M, sg, l) : this.lip(S, M, sg, l);
       yield;
       for (const l of S.plugs) this.plug(S, M, sg, l, S.fleshy ? 'raw' : S.outer);
+      for (const l of cloak) if (l.area > l.len * 0.002) this.plug(S, M, sg, l, 'raw');
       for (const l of soft) if (!l.used) this.fringe(S, M, sg, l);
       for (const l of hard) this.plug(S, M, sg, l, null);
       if (face) M.parts.push({ from: i0, to: M.ni, map: this.hold(S.map) });
@@ -191,6 +217,7 @@ const Section = {
       isl = h.an.islands(),
       cls = (S.cls = new Uint8Array(m)),
       mat = (S.mat = new Array(m)),
+      off = new Uint8Array(m), // a cloak or a wing grown into the limb: it hangs on bones that have nothing to do with this one, and swings away from it
       nx = (S.nx = new Int32Array(m).fill(-1)),
       pv = (S.pv = new Int32Array(m).fill(-1)),
       same = new Int32Array(m).fill(-1),
@@ -207,6 +234,7 @@ const Section = {
         q = key(Math.round(X[i * 8] * Q), Math.round(X[i * 8 + 1] * Q)),
         w = at.get(q);
       mat[i] = this.matter(h, v);
+      if (o.kin && !o.kin[h.an.dom[v]]) off[i] = 1;
       if (own[mat[i]]) some = true;
       len[mat[i]] = (len[mat[i]] || 0) + hypot(X[i * 8 + 3] - X[i * 8], X[i * 8 + 4] - X[i * 8 + 1]);
       S.isl[i] = isl[v];
@@ -230,7 +258,7 @@ const Section = {
         for (let v = -1; v <= 1; v++) {
           let j = at.get(key(kx + u, ky + v));
           for (; j !== undefined && j >= 0; j = same[j]) {
-            if (pv[j] >= 0 || j === i || S.isl[j] !== S.isl[i]) continue;
+            if (pv[j] >= 0 || j === i || S.isl[j] !== S.isl[i] || off[j] !== off[i]) continue;
             const e = X[j * 8] - x,
               f = X[j * 8 + 1] - y,
               g = X[j * 8 + 2] - z,
@@ -257,7 +285,7 @@ const Section = {
         seen[u] = 1;
         q[own[mat[u]] ? 0 : SEC_FRAY[mat[u]] ? 1 : 2]++;
       }
-      const c = q[0] > (q[0] + q[1] + q[2]) * 0.3 ? 0 : q[1] >= q[2] ? 1 : 2;
+      const c = q[0] > (q[0] + q[1] + q[2]) * 0.3 ? (off[j] ? 3 : 0) : q[1] >= q[2] ? 1 : 2;
       for (let u = j; u >= 0 && seen[u] === 1; u = nx[u]) {
         seen[u] = 2;
         cls[u] = c;
@@ -266,7 +294,8 @@ const Section = {
   },
   // the strands of one kind, joined into outlines
   chain(S, k) {
-    const { X, m, cls, nx, pv, br } = S;
+    const { X, m, cls, nx, pv, br } = S,
+      rag = this.rags(S.h);
     let some = 0,
       lo = 1e9,
       hi = -1e9;
@@ -303,7 +332,7 @@ const Section = {
           let b = -1,
             bd = lim * lim;
           for (const [, w] of O) {
-            if (pv[w] >= 0 || (one && S.isl[t] !== S.isl[w])) continue;
+            if (pv[w] >= 0 || (S.isl[t] !== S.isl[w] && (one || rag[S.isl[t]] !== rag[S.isl[w]]))) continue;
             const x = X[t * 8 + 3] - X[w * 8],
               y = X[t * 8 + 4] - X[w * 8 + 1],
               z = (X[t * 8 + 5] - X[w * 8 + 2]) * 0.5,
@@ -325,7 +354,7 @@ const Section = {
           }
       }
     };
-    join((hi - lo) * (k ? 0.1 : 0.45), true);
+    join((hi - lo) * (k === 3 ? 0.3 : k ? 0.1 : 0.45), true);
     if (!k) join((hi - lo) * 0.42, false);
     const seen = new Uint8Array(m),
       out = [];
@@ -373,9 +402,13 @@ const Section = {
   // which outlines make the face, which are only bits of skin, and what is sleeves and hems
   choose(S, own, soft) {
     const { o, h } = S,
-      is = o.inside.is || 'meat';
+      is = o.inside.is || 'meat',
+      rag = this.rags(h);
     let big = null,
       bw = 0;
+    // a rag of hide that hangs over the limb is not the limb: it counts only where there is nothing better
+    const solid = own.filter(l => l.closed && !rag[l.isl] && l.area > 2.4e-4);
+    if (solid.length) own = own.filter(l => !rag[l.isl]);
     for (const l of own) {
       if (!l.closed) continue;
       // of a limb it is the one that goes round its axis; of a trunk the largest. It lies in the plane of the cut, and most of it is there
@@ -389,7 +422,7 @@ const Section = {
     S.clad = 0;
     S.solid = S.turns = false;
     S.T = 0.003;
-    if (!big || big.area < 1.6e-4) {
+    if ((!big || big.area < 1.6e-4) && !o.gear) {
       // nothing but clothes was cut: if a garment is as thick as a limb, the limb is in it
       const per = new Map();
       for (const l of soft) {
@@ -1474,7 +1507,7 @@ const Section = {
       lk = SEC_FRAY[mt] || 1,
       len = [0, 0.02, 0.007, 0.034][lk] * lerp(0.8, 1.25, S.rnd()),
       dn = S.h.turnBind(S.o.bone || 0, [0, -1, 0]);
-    if (l.len < 0.012) return;
+    if (l.len < 0.012 || (lk === 3 && l.len > 0.16 && !S.turns)) return; // (a rope that was split along its length does not end here)
     let along = S.rnd() * 0.5,
       was = null;
     for (let i = 0; i < m; i++) {

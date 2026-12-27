@@ -2471,10 +2471,12 @@ const BodyParts = {
         for (const d of PIECE_CORNERS) farthest(W, m, c, d[0], d[1], d[2]);
       };
     for (let b = 0; b < an.nb; b++) set[b] = this.under(B, j, b) ? 1 : 0;
+    const kin = this.kin(B, j, an.nb);
     for (let k = 0; k < times && h.line >= 0; k++) {
       Carve.limb(h, set, c, ax, ax, k * 9, side);
+      Carve.tidy(h, side);
       yield;
-      yield* Carve.steps(h, side, { c, n: ax, bone: j, inside, matter: 'skin', seed: 0.13 + 0.29 * k, id: q.id, v: [1, 0, 0], with: late }, true);
+      yield* Carve.steps(h, side, { c, n: ax, bone: j, inside, matter: 'skin', seed: 0.13 + 0.29 * k, id: q.id, kin, v: [1, 0, 0], with: late }, true);
       yield;
       if (!k || !h.def.cleave) continue;
       // and once or twice through the trunk
@@ -2520,6 +2522,12 @@ const BodyParts = {
     }
     return b;
   },
+  // the bones a limb hangs together with: those beyond the cut one, and those it hangs from
+  kin(B, j, nb) {
+    const K = new Uint8Array(256);
+    for (let b = 0; b < nb; b++) K[b] = this.under(B, j, b) || this.under(B, b, j) ? 1 : 0;
+    return K;
+  },
   axis(h, B, j) {
     // which way a limb goes: towards the next joint, or towards the middle of its flesh
     const c = B.findIndex((b, i) => b && b[3] === j && i !== j),
@@ -2544,7 +2552,8 @@ const BodyParts = {
       nn = null,
       j = at.bone,
       sb,
-      other;
+      other,
+      kin;
     if (q.bone !== undefined) {
       const B = this.bones(f, h);
       if (!B.length) return null;
@@ -2578,13 +2587,14 @@ const BodyParts = {
         if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
         const girth = Carve.limb(h, set, c, nn, ax, sd * 50, side);
         other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth);
+        kin = this.kin(B, j, an.nb);
       }
     } else {
       const ids = q.at && this.shell(h, q),
         I = an.islands();
       for (let i = 0; i < n; i++) side[i] = !ids || ids.includes(I[i]) ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, bone: j, sbone: sb, other, matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
+    const r = this.part(f, h, side, { c, n: nn, bone: j, sbone: sb, other, kin, matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
@@ -2644,6 +2654,7 @@ const BodyParts = {
     };
   },
   part(f, h, side, o) {
+    if (o.n) Carve.tidy(h, side);
     const an = h.an,
       seen = (this.seen = this.seen || new Uint8Array(256)),
       loc = (this.loc = this.loc || new Uint8Array(256)),
@@ -2659,6 +2670,7 @@ const BodyParts = {
         if (x === h || !x.act || x.act.row !== h.act.row || !x.an) continue;
         const s = new Float32Array(x.an.n);
         o.other(x, s);
+        if (o.n) Carve.tidy(x, s);
         const k = goneBones(x.an.u8, s, x.an.n, seen);
         if (k && k < CARVE_MAX - 2000) gear.push({ x, s });
       }
@@ -2705,7 +2717,7 @@ const BodyParts = {
       mesh = made(h, side, how),
       plan = how.plan;
     for (const g of gear) {
-      mesh.more.push(made(g.x, g.s, { ...how, plan: null, takes: null }));
+      mesh.more.push(made(g.x, g.s, { ...how, plan: null, takes: null, gear: 1 }));
       g.x.on = true;
     }
     const pts = [];

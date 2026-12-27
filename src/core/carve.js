@@ -505,7 +505,9 @@ const Carve = {
       P = an.pos,
       u8 = an.u8,
       Q = this.room(n, an.d.k).Q,
-      H = new Uint16Array(64); // how thick the limb is where it is cut
+      H = new Uint16Array(64), // how thick the limb is where it is cut
+      isl = an.islands(),
+      rag = Section.rags(h);
     let cnt = 0;
     for (let i = 0, p = 0, o = 20; i < n; i++, p += 3, o += 28) {
       const w = (set[u8[o]] ? u8[o + 4] : 0) + (set[u8[o + 1]] ? u8[o + 5] : 0) + (set[u8[o + 2]] ? u8[o + 6] : 0) + (set[u8[o + 3]] ? u8[o + 7] : 0),
@@ -556,7 +558,7 @@ const Carve = {
       const look = v => {
         for (let j = an.wo[v]; j < an.wo[v + 1]; j++) {
           const u = an.wl[j];
-          if (out[u] !== -2) continue;
+          if (out[u] !== -2 || rag[isl[u]]) continue; // (what only hangs over the limb stays with what it hangs from)
           const x = P[u * 3] - c[0],
             y = P[u * 3 + 1] - c[1],
             z = P[u * 3 + 2] - c[2],
@@ -571,6 +573,68 @@ const Carve = {
       while (a < b) look(Q[a++]);
     }
     return R2;
+  },
+  // Scraps of a skin that hold on to their own side by nothing but what went to the other belong to that other; or bits of net and rag would hang in the air
+  tidy(h, side) {
+    const an = h.an,
+      n = an.n,
+      I = an.islands(),
+      N = an.ni + 1;
+    if (!an.wo) return;
+    const { to: C, Q } = this.room(n, an.d.k),
+      up = new Uint32Array(N),
+      dn = new Uint32Array(N),
+      L = [];
+    for (let v = 0; v < n; v++) side[v] > 0 ? up[I[v]]++ : dn[I[v]]++;
+    for (let v = 0; v < n; v++) C[v] = -1;
+    // the pieces every skin that was cut has fallen into, how big each is, and which lie against each other
+    const big = new Uint32Array(N * 2);
+    for (let v = 0; v < n; v++) {
+      const i = I[v];
+      if (C[v] >= 0 || !up[i] || !dn[i]) continue;
+      const id = L.length,
+        s = side[v] > 0;
+      let a = 0,
+        b = 1;
+      C[(Q[0] = v)] = id;
+      while (a < b) {
+        const x = Q[a++];
+        for (let j = an.wo[x]; j < an.wo[x + 1]; j++) {
+          const u = an.wl[j];
+          if (C[u] < 0 && side[u] > 0 === s) C[(Q[b++] = u)] = id;
+        }
+      }
+      L.push({ id, s, n: b, i, v, by: null, to: null });
+      const o = i * 2 + (s ? 1 : 0);
+      if (b > big[o]) big[o] = b;
+    }
+    const few = q => q.n < max(14, min(140, big[q.i * 2 + (q.s ? 1 : 0)] * 0.3)),
+      small = L.filter(few).sort((a, b) => a.n - b.n),
+      root = q => {
+        while (q.to) q = q.to;
+        return q;
+      };
+    if (!small.length) return;
+    for (const q of L) q.by = new Set();
+    for (let v = 0; v < n; v++) {
+      if (C[v] < 0) continue;
+      const q = L[C[v]];
+      for (let j = an.wo[v]; j < an.wo[v + 1]; j++) if (C[an.wl[j]] !== C[v]) q.by.add(L[C[an.wl[j]]]);
+    }
+    for (const w of small) {
+      const q = root(w);
+      if (!few(q)) continue; // it has grown together with something since
+      const by = new Set([...q.by].map(root).filter(r => r !== q && r.s !== q.s));
+      if (!by.size) continue;
+      // it goes over, and is one with all it lies against
+      q.s = !q.s;
+      for (const r of by) {
+        r.to = q;
+        q.n += r.n;
+        for (const x of r.by) q.by.add(x);
+      }
+    }
+    for (let v = 0; v < n; v++) if (C[v] >= 0 && side[v] > 0 !== root(L[C[v]]).s) side[v] = side[v] > 0 ? -max(side[v], 0.001) : max(0.001, -side[v]);
   },
   room(n, k) {
     let m = this.mem;

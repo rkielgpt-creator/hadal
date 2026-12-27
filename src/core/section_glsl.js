@@ -206,8 +206,9 @@ void main(){
    else{ // the gullet: a collapsed tube, its lining thrown in folds
     float an2=atan(q.y,q.x),rr=length(q)/a.z,st=.30+.16*cos(an2*5.+an*3.)+.07*cos(an2*9.);C=mix(vec3(.62,.30,.27),FLESH*1.3,smoothstep(.55,.9,rr))*(.9+.2*vn(q*700.,s));H+=.0016*smoothstep(1.,.7,rr);if(rr<st){C=vec3(.10,.016,.014);H-=.0036;}else C=mix(C,vec3(.74,.46,.42),smoothstep(.16,.02,rr-st)*.8);Q=.16;F=0.;}
    if(LOOK==10)C*=.25;}}
- // eggs in the meat of what has carried them too long
- if(ROE>0.&&fleshy&&d>TS*1.5+.004&&H>-.008&&inb<=0.){vec2 pz=p/Z;float g=vn(pz*15.,150.)+.25*vn(pz*47.,152.),in_=smoothstep(.70,.80,g+ROE*.8);if(in_>0.){vec4 e=cel(pz*190.+vec2(vn(pz*60.,153.),vn(pz*60.,154.))*.3,151.);float rr=e.y/(.46+.10*e.w),r=sqrt(max(1.-rr*rr,0.));if(e.z<.35+.65*in_){C=mix(C,vec3(.09,.010,.008),in_*.75*smoothstep(1.5,1.,rr));if(rr<1.){vec3 c=EGGS*vec3(1.,.72,.52)*(.42+.55*rr*rr)*(.8+.35*e.z);c=mix(c,vec3(.10,.014,.008),.55*smoothstep(.42,.12,length(vec2(rr))));C=mix(C,c,smoothstep(1.,.86,rr));H+=.0030*Z*r-.001*Z;Q=.06;F=.06;}}}}
+ // eggs in the meat of what has carried them too long: a clutch here and there in a pocket of its own, clear amber beads with a drop of oil in each
+ if(ROE>0.&&fleshy&&d>TS*1.5+.004&&H>-.008&&inb<=0.){vec2 pz=p/Z;float g=vn(pz*17.,150.)+.25*vn(pz*47.,152.),in_=smoothstep(.80,.94,g+ROE*.8);if(in_>0.){vec4 e=cel(pz*165.,151.);float rr=e.y/(.40+.09*e.w),z=sqrt(max(1.-rr*rr,0.));C=mix(C,vec3(.10,.012,.010),in_*.6);H-=.0022*Z*in_;
+  if(e.z<.25+.75*in_&&rr<1.){vec2 of=(e.zw-.5)*.7;float oil=smoothstep(.34,.16,length(vec2(rr*cos(e.z*50.),rr*sin(e.z*50.))-of));vec3 c=mix(EGGS*vec3(.62,.24,.10),EGGS*vec3(1.05,.62,.34),rr*rr*.8)*(.75+.3*e.z);c=mix(c,EGGS*vec3(1.25,.95,.55),oil*.5);C=mix(C,c,smoothstep(1.,.88,rr));H+=.0026*Z*z;Q=.05;F=0.;}}}
  // the meat of a burning thing: charred, and lit from the seams
  if(LOOK==10&&fleshy){vec2 pz=p/Z,pw=pz+vec2(vn(pz*60.,152.),vn(pz*60.,153.))*.004;float in_=sat01((d-.012)/max(R*.75,.01)),lo=vn(pz*21.,156.)+.4*vn(pz*52.,157.),c1=abs(vn(pw*78.,154.)+.38*vn(pw*190.,155.)),c2=abs(vn(pw*205.,158.)+.4*vn(pw*470.,160.)),wd=.035+.16*sat01(in_*.7+lo*.8);
   // the seams of the meat are the widest cracks; where it is hottest the crust has sunk and the melt stands open
