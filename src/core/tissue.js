@@ -787,6 +787,7 @@ class TisSheet {
     this.lv = new Float32Array(N);
     this.la = new Float32Array(N);
     this.lb = new Float32Array(N);
+    this.l2 = new Float32Array(N); // and from the one two rows nearer: shorter than the two rows laid straight, by as much as it curls
     this.ca = new Float32Array(N); // how far the sheet wants to be bent at each knot: cosine and sine of it
     this.sa = new Float32Array(N);
     this.ks = new Float32Array(N); // and how much it insists
@@ -942,6 +943,7 @@ class TisSheet {
         this.ca[n] = Math.cos(a);
         this.sa[n] = Math.sin(a);
         this.ks[n] = lerp(o.k0, o.k1, f);
+        this.l2[n] = j > 1 ? (this.lv[n] + this.lv[n - nu]) * Math.cos(min(1.3, abs(a)) / 2) : 0;
       }
     // it starts where it lay, a hair off the skin, and is flung the way the edge went
     site.pose();
@@ -1032,51 +1034,34 @@ class TisSheet {
       P[o + 2] += V[o + 2] * h;
     }
     for (let k = 0; k < it; k++) {
-      // each knot is turned towards where the bend of the sheet would have it, from the hinge outward
-      for (let j = 1; j < nv; j++)
-        for (let i = 0; i < nu; i++) {
-          const n = j * nu + i,
-            o = n * 3,
-            a = o - nu * 3,
-            ks = this.ks[n];
-          if (ks <= 0) continue;
-          let dx, dy, dz;
-          if (j === 1) {
-            const x = this.d0[i * 2],
-              y = this.d0[i * 2 + 1];
-            dx = S[0] * x + T[0] * y;
-            dy = S[1] * x + T[1] * y;
-            dz = S[2] * x + T[2] * y;
-          } else {
-            const b = a - nu * 3;
-            dx = P[a] - P[b];
-            dy = P[a + 1] - P[b + 1];
-            dz = P[a + 2] - P[b + 2];
-            const l = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
-            dx *= l;
-            dy *= l;
-            dz *= l;
-          }
-          const ia = ((j - 1) * nu + (i > 0 ? i - 1 : i)) * 3,
-            ib = ((j - 1) * nu + (i < nu - 1 ? i + 1 : i)) * 3;
-          let ax = (P[ib] - P[ia]) * this.asg,
-            ay = (P[ib + 1] - P[ia + 1]) * this.asg,
-            az = (P[ib + 2] - P[ia + 2]) * this.asg;
-          const ad = ax * dx + ay * dy + az * dz;
-          ax -= dx * ad;
-          ay -= dy * ad;
-          az -= dz * ad;
-          const l = 1 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1),
-            c = this.ca[n],
-            sn = this.sa[n] * l,
-            lv = this.lv[n],
-            tx = P[a] + (dx * c + (ay * dz - az * dy) * sn) * lv,
-            ty = P[a + 1] + (dy * c + (az * dx - ax * dz) * sn) * lv,
-            tz = P[a + 2] + (dz * c + (ax * dy - ay * dx) * sn) * lv;
-          P[o] += (tx - P[o]) * ks;
-          P[o + 1] += (ty - P[o + 1]) * ks;
-          P[o + 2] += (tz - P[o + 2]) * ks;
-        }
+      // the first row is turned to where the hinge would have it stand; the rest only resist being folded, and keep the curl they were given
+      for (let i = 0; i < nu; i++) {
+        const o = (nu + i) * 3,
+          a = i * 3,
+          ks = this.ks[nu + i],
+          x = this.d0[i * 2],
+          y = this.d0[i * 2 + 1],
+          dx = S[0] * x + T[0] * y,
+          dy = S[1] * x + T[1] * y,
+          dz = S[2] * x + T[2] * y,
+          ia = (i > 0 ? i - 1 : i) * 3,
+          ib = (i < nu - 1 ? i + 1 : i) * 3;
+        let ax = (P[ib] - P[ia]) * this.asg,
+          ay = (P[ib + 1] - P[ia + 1]) * this.asg,
+          az = (P[ib + 2] - P[ia + 2]) * this.asg;
+        const ad = ax * dx + ay * dy + az * dz;
+        ax -= dx * ad;
+        ay -= dy * ad;
+        az -= dz * ad;
+        const l = 1 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1),
+          c = this.ca[nu + i],
+          sn = this.sa[nu + i] * l,
+          lv = this.lv[nu + i];
+        P[o] += (P[a] + (dx * c + (ay * dz - az * dy) * sn) * lv - P[o]) * ks;
+        P[o + 1] += (P[a + 1] + (dy * c + (az * dx - ax * dz) * sn) * lv - P[o + 1]) * ks;
+        P[o + 2] += (P[a + 2] + (dz * c + (ax * dy - ay * dx) * sn) * lv - P[o + 2]) * ks;
+      }
+      for (let n = nu * 2; n < N; n++) if (this.ks[n] > 0) tisLink(P, n * 3, (n - nu * 2) * 3, this.l2[n], n < nu * 3 ? 1 : 0.6, this.ks[n]);
       // nothing stretches
       for (let j = 1; j < nv; j++)
         for (let i = 0; i < nu; i++) {
@@ -1991,6 +1976,7 @@ const vnorm4 = q => {
 const Tissue = {
   eye: [0, 0, 0],
   px: 0.0012,
+  rare: 1, // how often the rare things happen (the test rigs turn it up)
   ready: false,
   live: 0,
   sites: [],
@@ -2083,10 +2069,12 @@ const Tissue = {
     o.dy = [];
     o.len = [];
     o.shut = [];
+    o.skew = [];
     for (let i = 0; i < nu; i++) {
       const g = i / (nu - 1),
         u = lerp(u0, u1, g),
         hw = site.half(u);
+      o.skew.push(side * (g - 0.5) * (u1 - u0) * site.L * (o.taper === undefined ? 0.55 : o.taper)); // narrower at its free edge than at its root
       o.hx.push(site.mid(u) + side * (hw + 0.0008));
       o.hy.push(u * site.L);
       o.dx.push(-side);
@@ -2121,11 +2109,13 @@ const Tissue = {
       W = site.W,
       D = site.D,
       kind = w.kind,
+      sz = clamp(max(L, W) / 0.05, 0.35, 1.25), // small wounds grow small things
       heavy = pw >= 1.5,
       glow = inn === 'jelly' || inn === 'light' ? 0.3 : 0,
       io = { rough: I.rough, sss: I.sss, coat: I.coat, tex: I.tex, s: I.s, em: glow },
       fat = tisPaint(I.fat, { ...io, rough: min(1, I.rough + 0.12), coat: I.coat * 0.7 }),
       flesh = tisPaint(I.flesh, io),
+      dark = tisPaint(vmul(I.flesh, 0.45), io),
       bl = SPILLS[def.blood] || SPILLS.blood,
       wet = tisPaint(bl.c2 ? tisMix3(bl.col, bl.c2, 0.5) : bl.col, { rough: 0.1, coat: 1 }),
       fresh = tisPaint(vmul(M.c, 1.15), { rough: min(1, M.rough + 0.1), metal: M.metal || 0, tex: M.tex, s: M.s }),
@@ -2138,16 +2128,16 @@ const Tissue = {
       onLip = (side, u = rr(-0.85, 0.85), k = 1) => [site.mid(u) + side * site.half(u) * k, u * L, site.half(u)];
     // ── hide that hangs: flaps of skin, petals of a burst, strips of cloth, tongues of leather
     if (fleshy && full) {
-      const under = (f, g) => tisMix(fat, flesh, f < 0.01 ? 0.5 : 0.7 + 0.3 * rnd()),
+      const under = (f, g) => (f < 0.01 ? tisMix(fat, flesh, 0.6) : tisMix(flesh, dark, 0.6 * rnd())),
         rim = () => fat,
-        th0 = clamp(I.fat[3] * 0.5 + 0.0045, 0.006, 0.01),
-        base = { th0, th1: 0.0028, under, rim, wet: [wet, 0.3], flesh: true, skin: 0.3, top: null };
+        th0 = clamp(I.fat[3] * 0.5 + 0.006, 0.007, 0.012),
+        base = { th0, th1: 0.0035, under, rim, wet: [wet, 0.3], flesh: true, skin: 0.3, top: null };
       if (kind === 'crush') {
         const n = q ? 4 + ((rnd() * 3) | 0) : 3 + ((rnd() * 2) | 0),
           a0 = rnd() * TAU;
         for (let p = 0; p < n; p++) {
-          const o = { ...base, nu: 5, nv: q ? 5 : 4, hx: [], hy: [], dx: [], dy: [], len: [], open: rr(1.3, 2.3), curl: rr(0.15, 0.5), k0: 0.25, k1: 0.1, pop: 1.5 },
-            aw = (TAU / n) * rr(0.72, 0.95);
+          const o = { ...base, nu: 5, nv: q ? 5 : 4, hx: [], hy: [], dx: [], dy: [], len: [], skew: [], open: rr(1.2, 2.2), curl: rr(0.4, 0.9), k0: 0.3, k1: 0.25, pop: 1.5 },
+            aw = (TAU / n) * rr(0.35, 0.6);
           for (let i = 0; i < 5; i++) {
             const g = i / 4,
               a = a0 + (p / n) * TAU + (g - 0.5) * aw,
@@ -2158,7 +2148,8 @@ const Tissue = {
             o.hy.push(cy);
             o.dx.push(-cx / l);
             o.dy.push(-cy / l);
-            o.len.push(max(0.004, l * (1 - abs(g * 2 - 1)) * rr(0.7, 1.05)));
+            o.len.push(max(0.006, min(l * 0.6, 0.032) * (0.45 + 0.55 * (1 - abs(g * 2 - 1))) * rr(0.7, 1.05)));
+            o.skew.push(-(g - 0.5) * aw * l * 0.75);
           }
           sheet(o);
         }
@@ -2169,15 +2160,15 @@ const Tissue = {
           const side = abs(lean) > 0.1 ? sign(lean) : pick(),
             uc = rr(-0.25, 0.25),
             us = rr(0.4, 0.68),
-            len = clamp(W * (1.5 + abs(lean)) + 0.012, 0.02, 0.075) * rr(0.8, 1.25);
-          sheet(this.lip(site, { ...base, nu: q ? 7 : 5, nv: q ? 6 : 4, open: rr(0.9, 1.7), curl: rr(0.15, 0.45), k0: 0.16, k1: 0.05, pop: 1 }, uc - us, uc + us, side, g => len * pow(sin(PI * g), 0.3) * rr(0.8, 1.1)));
+            len = clamp(W * (1.5 + abs(lean)) + 0.012, 0.018, 0.042) * rr(0.8, 1.2);
+          sheet(this.lip(site, { ...base, nu: q ? 7 : 5, nv: q ? 6 : 4, open: rr(0.9, 1.7), curl: rr(0.35, 0.8), k0: 0.2, k1: 0.2, pop: 1 }, uc - us, uc + us, side, g => len * (0.35 + 0.65 * pow(sin(PI * g), 0.5)) * rr(0.8, 1.1)));
         }
         const n = kind === 'stab' ? 1 + (rnd() < 0.5) : round((1 + L * 12) * qs * rr(0.6, 1.2)) - (big ? 1 : 0);
         for (let i = 0; i < min(4, n); i++) {
           const uc = rr(-0.8, 0.8),
             us = clamp(rr(0.012, 0.03) / L, 0.08, 0.45),
             len = rr(0.012, 0.034) * (kind === 'stab' ? 0.7 : 1);
-          sheet(this.lip(site, { ...base, nu: 5, nv: 4, th0: th0 * 0.8, open: rr(0.8, 2.0), curl: rr(0.15, 0.6), k0: 0.22, k1: 0.08, pop: 0.6 }, uc - us, uc + us, pick(), g => len * pow(sin(PI * g), 0.35) * rr(0.75, 1.1)));
+          sheet(this.lip(site, { ...base, nu: 5, nv: 4, th0: th0 * 0.8, open: rr(0.8, 2.0), curl: rr(0.4, 0.9), k0: 0.25, k1: 0.25, pop: 0.6 }, uc - us, uc + us, pick(), g => len * (0.4 + 0.6 * pow(sin(PI * g), 0.5)) * rr(0.75, 1.1)));
         }
       }
     } else if (m === 'cloth' || m === 'leather' || m === 'silt') {
@@ -2250,10 +2241,10 @@ const Tissue = {
           p = onLip(side, undefined, rr(0.75, 1.15)),
           bp = site.paintAt(p[0], p[1]),
           along = pick(),
-          len = rr(0.02, 0.065) * (kind === 'crush' ? 0.8 : 1);
+          len = rr(0.02, 0.065) * (kind === 'crush' ? 0.8 : 1) * sz;
         // splinters run with the grain: along the cut, lifting
         bit(p[0], p[1], p[2], {}, sh =>
-          tisSpike(sh, { base: [0, 0, -0.003], dir: [side * rr(0, 0.5), along * rr(0.5, 1), rr(0.25, 0.9)], len, r0: rr(0.0028, 0.006), K: 3, rings: 4, flat: rr(0.4, 0.8), tp: 0.8, bend: [0, 0, len * rr(0, 0.3)], paint: (f, j) => (j === 0 ? bp : pale) }, rnd),
+          tisSpike(sh, { base: [0, 0, -0.003], dir: [side * rr(0, 0.5), along * rr(0.5, 1), rr(0.25, 0.9)], len, r0: rr(0.0028, 0.006) * sqrt(sz), K: 3, rings: 4, flat: rr(0.4, 0.8), tp: 0.8, bend: [0, 0, len * rr(0, 0.3)], paint: (f, j) => (j === 0 ? bp : pale) }, rnd),
         );
       }
     } else if (m === 'wax' || m === 'tar') {
@@ -2264,7 +2255,7 @@ const Tissue = {
           p = onLip(side, undefined, 1),
           bp = site.paintAt(p[0], p[1]);
         bit(p[0], p[1], p[2], {}, sh =>
-          tisRibbon(sh, { org: [0, 0, 0], dir: [side * 0.5, rr(-0.4, 0.4), 0.8], up: [side, 0, 0], len: rr(0.025, 0.055), w0: rr(0.008, 0.016), w1: rr(0.003, 0.007), th: 0.0016, curl: rr(3.5, 8), rings: 9, top: () => bp, under: () => wx, rim: () => wx, skew: 0.5 }, rnd),
+          tisRibbon(sh, { org: [0, 0, 0], dir: [side * 0.5, rr(-0.4, 0.4), 0.8], up: [side, 0, 0], len: rr(0.025, 0.055) * sz, w0: rr(0.008, 0.016) * sz, w1: rr(0.003, 0.007) * sz, th: 0.0016, curl: rr(3.5, 8), rings: 9, top: () => bp, under: () => wx, rim: () => wx, skew: 0.5 }, rnd),
         );
       }
     } else if (M.metal) {
@@ -2275,9 +2266,9 @@ const Tissue = {
         const side = pick(),
           p = onLip(side, kind === 'crush' ? undefined : rr(-0.7, 0.7), 1),
           bp = site.paintAt(p[0], p[1]),
-          w0 = rr(0.012, 0.028);
+          w0 = rr(0.012, 0.028) * sz;
         bit(p[0], p[1], p[2], {}, sh =>
-          tisRibbon(sh, { org: [0, 0, -0.001], dir: [side * rr(-0.1, 0.5), rr(-0.3, 0.3), 1], up: [side, 0, 0.2], len: rr(0.014, 0.038), w0, w1: w0 * rr(0.1, 0.35), th: rr(0.0016, 0.0026), curl: rr(0.5, 1.7), rings: 5, tp: 1.3, jag: 0.3, top: () => bp, under: () => inner, rim: () => edge, skew: 0.4 }, rnd),
+          tisRibbon(sh, { org: [0, 0, -0.001], dir: [side * rr(-0.1, 0.5), rr(-0.3, 0.3), 1], up: [side, 0, 0.2], len: rr(0.014, 0.038) * sz, w0, w1: w0 * rr(0.1, 0.35), th: rr(0.0016, 0.0026), curl: rr(0.5, 1.7), rings: 5, tp: 1.3, jag: 0.3, top: () => bp, under: () => inner, rim: () => edge, skew: 0.4 }, rnd),
         );
       }
     } else if (M.hard && m !== 'wood') {
@@ -2292,8 +2283,8 @@ const Tissue = {
           tilt = rr(0.3, 1.25);
         bit(p[0], p[1], inside ? 0 : p[2], { hole: inside }, sh =>
           glass
-            ? tisSpike(sh, { base: [0, 0, -0.003], dir: [side * cos(tilt), rr(-0.6, 0.6), sin(tilt)], len: rr(0.015, 0.05), r0: rr(0.004, 0.009), K: 3, rings: 3, flat: 0.22, paint: () => gl_ }, rnd)
-            : tisPlate(sh, { org: [0, 0, inside ? -min(D * 0.5, 0.012) : 0.002], a: [side * cos(tilt), rr(-0.5, 0.5), sin(tilt)], b: [rr(-0.3, 0.3), 1, 0], ra: rr(0.007, 0.02), rb: rr(0.005, 0.014), th: clamp(M.T * 0.3, 0.0022, 0.006), n: 5 + ((rnd() * 2) | 0), top: bp, under: fresh, rim: fresh }, rnd),
+            ? tisSpike(sh, { base: [0, 0, -0.003], dir: [side * cos(tilt), rr(-0.6, 0.6), sin(tilt)], len: rr(0.015, 0.05) * sz, r0: rr(0.004, 0.009) * sz, K: 3, rings: 3, flat: 0.22, paint: () => gl_ }, rnd)
+            : tisPlate(sh, { org: [0, 0, inside ? -min(D * 0.5, 0.012) : 0.002], a: [side * cos(tilt), rr(-0.5, 0.5), sin(tilt)], b: [rr(-0.3, 0.3), 1, 0], ra: rr(0.007, 0.02) * sz, rb: rr(0.005, 0.014) * sz, th: clamp(M.T * 0.3, 0.0022, 0.006), n: 5 + ((rnd() * 2) | 0), top: bp, under: fresh, rim: fresh }, rnd),
         );
       }
     }
@@ -2302,23 +2293,25 @@ const Tissue = {
       if (kind !== 'stab' && W > 0.007) {
         const n = min(7, round((2 + L * 28) * qs * rr(0.7, 1.3)));
         for (let i = 0; i < n; i++) {
-          const u = rr(-0.8, 0.8),
-            hw = site.half(u) * 0.93,
+          // only where the gape is narrow enough for a string of flesh to have held: towards its ends, if it is wide
+          let u = rr(-0.8, 0.8);
+          for (let t = 0; t < 4 && site.half(u) > 0.028; t++) u = sign(u || 1) * lerp(abs(u), 1, 0.45);
+          if (site.half(u) > 0.034) continue;
+          const hw = site.half(u) * 0.93,
             mx = site.mid(u),
             nk = q ? 8 : 6,
-            r0 = rr(0.0011, 0.0028),
-            P = tisMix(tisMix(fat, flesh, rnd()), wet, 0.25),
+            r0 = rr(0.0008, 0.0018),
+            P = tisMix(tisMix(flesh, fat, 0.5 * rnd()), wet, 0.2),
             parts = rnd() < 0.55;
           chain({
             n: nk,
             K: q ? 4 : 3,
             a: [mx - hw, u * L, 0.0015, hw],
             b: [mx + hw, u * L + rr(-0.012, 0.012), 0.0015, hw],
-            len: 2 * hw * rr(0.5, 0.75),
-            r: f => r0 * (1 + 1.6 * pow(abs(f * 2 - 1), 3)),
+            len: 2 * hw * (parts ? rr(0.5, 0.8) : rr(1, 1.12)),
+            r: f => r0 * (1 + 1.2 * pow(abs(f * 2 - 1), 3)),
             paint: () => P,
-            st: 0.3,
-            brk: parts ? rr(1.2, 1.7) : 0,
+            brk: parts ? rr(1.05, 1.5) : 0,
             weak: 2 + ((rnd() * (nk - 4)) | 0),
             grav: 0.6,
             damp: 5,
@@ -2356,15 +2349,15 @@ const Tissue = {
         }
       }
       // a bone that was reached hard is broken, and an end of it stands out
-      if (heavy && w.bones && w.bones.length && D > 0.04 && I.bone && rnd() < 0.6) {
-        const bone = tisPaint(I.bone, { rough: 0.5, tex: 'MARROW', s: 9, sss: 0.2 }),
+      if (heavy && w.bones && w.bones.length && D > 0.04 && I.bone && rnd() < 0.4) {
+        const bone = tisPaint(vmul(I.bone, 0.8), { rough: 0.6, tex: 'MARROW', s: 2 }),
           red = tisMix(bone, flesh, 0.7),
-          n = 2 + (rnd() < 0.5);
+          n = 1 + (rnd() < 0.5);
         for (let i = 0; i < n; i++) {
           const u = rr(-0.3, 0.3),
-            len = D * 0.6 + rr(0.012, 0.04) * (i ? 0.6 : 1);
+            len = D * 0.6 + rr(0.005, 0.015) * (i ? 0.5 : 1);
           bit(site.mid(u) + rr(-0.3, 0.3) * site.half(u), u * L, 0, { hole: true, flesh: true }, sh =>
-            tisSpike(sh, { base: [0, 0, -D * 0.6], dir: [rr(-0.45, 0.45), rr(-0.6, 0.6), 1], len, r0: rr(0.005, 0.01) * (i ? 0.6 : 1), r1: 0.0006, K: 5, rings: 4, flat: rr(0.6, 1), tp: 1.6, paint: (f, j) => (f < 0.3 ? red : bone) }, rnd),
+            tisSpike(sh, { base: [0, 0, -D * 0.6], dir: [rr(-0.4, 0.4), rr(-0.5, 0.5), 1], len, r0: rr(0.006, 0.01) * (i ? 0.5 : 1), r1: i ? 0.0006 : 0.003, K: 5, rings: 4, flat: rr(0.7, 1), tp: 2.2, paint: (f, j) => (f < 0.3 ? red : bone) }, rnd),
           );
         }
       }
@@ -2385,7 +2378,7 @@ const Tissue = {
       }
     }
     // ── and from a belly laid open something may come out and hang. Rare
-    if (heavy && kind !== 'stab' && D >= 0.045 && L >= 0.06 && this.trunk(w) && rnd() < 0.3 && q) {
+    if (heavy && kind !== 'stab' && D >= 0.045 && L >= 0.06 && this.trunk(w) && rnd() < 0.3 * this.rare && q) {
       const loop = (o, len, r, P, two) =>
         chain({
           n: TIS_CN,
