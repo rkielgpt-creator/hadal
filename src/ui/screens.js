@@ -523,12 +523,12 @@ Object.assign(UI, {
         F.pick([
           'fps',
           'Frame rate',
-          'Cool draws half as often, for a cooler phone and a longer battery.',
+          'Cool draws half as many pictures a second. The phone stays cooler and the battery lasts longer.',
           [
             [60, 'Smooth', String(App.hz ? round(App.hz / App.per(60)) : 60)],
             [30, 'Cool', String(App.hz ? round(App.hz / App.per(30)) : 30)],
             // only where the screen has more to give
-            ...(App.per(60) > 1 || Opt.get('fps') === 0 ? [[0, 'Display', App.per(60) > 1 ? String(round(App.hz)) : 'Every refresh']] : []),
+            ...(App.per(60) > 1 || Opt.get('fps') === 0 ? [[0, 'Highest', App.per(60) > 1 ? String(round(App.hz)) : 'Every refresh']] : []),
           ],
         ]),
         F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),

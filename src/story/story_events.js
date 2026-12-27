@@ -110,7 +110,7 @@ Object.assign(Story, {
     if (w.flask !== null && p.flask < w.flask) {
       if (w.fight) w.fight.sips++;
       if (!p.flask) this.moment('empty', { valid: () => !p.flask });
-      else if (!this.H['isa.drink.1'] || random() < 0.3) this.moment('drink', { ttl: 3 });
+      else if (!this.H['isa.drink.1'] || this.dice.next() < 0.3) this.moment('drink', { ttl: 3 });
     }
     w.flask = p.flask;
     // a fight, from first to last
@@ -119,7 +119,7 @@ Object.assign(Story, {
       w.fight.t += dt;
       w.fight.hp = min(w.fight.hp, p.hp / p.maxHp);
       if (G.bossF && (w.talk -= dt) < 0) {
-        w.talk = 15 + random() * 9;
+        w.talk = this.dice.rnd(15, 24);
         this.moment(`boss:${this.idOf(G.bossF)}:talk`, { foe: G.bossF, pri: 6, ttl: 3 });
       }
     } else if (w.fight && this.calm > 1.4) {
@@ -189,12 +189,12 @@ Object.assign(Story, {
       if (this.moment('notice', { ttl: 4 })) return;
     }
     if (w.still > 13 && w.chat < 0) {
-      w.chat = 45 + random() * 40;
+      w.chat = this.dice.rnd(45, 85);
       w.still = 0;
       this.moment('tug');
     } else if (this.quiet > 75 && w.chat < 0) {
-      w.chat = 60 + random() * 60;
-      this.moment(random() < 0.35 ? 'hum' : 'tug') || this.moment('tug');
+      w.chat = this.dice.rnd(60, 120);
+      this.moment(this.dice.next() < 0.35 ? 'hum' : 'tug') || this.moment('tug');
     }
   },
   // two pulls on the line, from the hero’s own hands
@@ -207,7 +207,7 @@ Object.assign(Story, {
       return;
     }
     if (this.quiet > 4 && this.w.chat < 25) {
-      this.w.chat = 40 + random() * 30;
+      this.w.chat = this.dice.rnd(40, 70);
       this.moment('tug', { wait: 0.9, pri: 4 });
     }
   },
@@ -250,7 +250,7 @@ Object.assign(Story, {
     }
     const spoke = this.moment('room:' + room, { wait: 1, ttl: 9 });
     if (this.F[k]) {
-      if (!(this.clock - last < 240) && random() < 0.3) this.moment('back', { wait: 1 });
+      if (!(this.clock - last < 240) && this.dice.next() < 0.3) this.moment('back', { wait: 1 });
       return;
     }
     this.F[k] = 1;
@@ -259,7 +259,7 @@ Object.assign(Story, {
     else if (n.kind !== 'base') this.sound(this.through());
     if (!spoke) this.moment('kind:' + n.kind, { wait: 3, ttl: 12 });
     if (n.kind === 'lair' && !n.flags?.fallen) this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 0.6 });
-    if (n.kind === 'quiet' && random() < 0.5) this.moment('overheard', { wait: 5, ttl: 14, pri: 3 });
+    if (n.kind === 'quiet' && this.dice.next() < 0.5) this.moment('overheard', { wait: 5, ttl: 14, pri: 3 });
   },
   decided(n) {
     if (!n || n.kind === 'way') return;
@@ -268,7 +268,7 @@ Object.assign(Story, {
     // Streaming may finish an unrelated side room during the preview
     // or while the chosen road is loading. Seeds may be zero.
     if (this.w.fork == null) {
-      if (G.mode === 'play' && !G.moving && !World.fork && random() < 0.22) this.moment('lit', { wait: 2.5, ttl: 8 });
+      if (G.mode === 'play' && !G.moving && !World.fork && this.dice.next() < 0.22) this.moment('lit', { wait: 2.5, ttl: 8 });
       return;
     }
     if (n.seed !== this.w.fork) return;
@@ -282,7 +282,7 @@ Object.assign(Story, {
         this.moment('notme:passed', { wait: 18, ttl: 60 });
       }
     }
-    if (!this.H['isa.chose.1'] || random() < 0.4) this.moment('chose', { wait: 4, ttl: 12 });
+    if (!this.H['isa.chose.1'] || this.dice.next() < 0.4) this.moment('chose', { wait: 4, ttl: 12 });
   },
   // the silt offers. Once, after the cut, one of three is not hers
   forked(d) {
@@ -464,7 +464,7 @@ Story.fresh();
     S.more('lamps');
     S.moment('kindle', { wait: 1.0 });
   });
-  on('rest', () => random() < 0.7 && S.moment('rest', { wait: 2 }));
+  on('rest', () => S.dice.next() < 0.7 && S.moment('rest', { wait: 2 }));
   on('death', S.died);
   on('respawn', () => {
     S.cancelCue(l => /^boss:.*:kill$/.test(l.on));

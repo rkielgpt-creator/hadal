@@ -15,7 +15,7 @@ const src = scripts.filter(s => s.startsWith('story/')).map(s => fs.readFileSync
 const G = {};
 let save;
 const story = vm.runInNewContext(src + '\nStory', {
-  G, console, Registry: X.Registry, min: Math.min, max: Math.max, floor: Math.floor, random: () => dice.rnd(),
+  G, console, Registry: X.Registry, Chance: X.Chance, min: Math.min, max: Math.max, floor: Math.floor, random: () => dice.rnd(),
   Bus: { on() {}, emit() {} },
   Save: { part(id, part) { if (id === 'story') save = part; } },
 });

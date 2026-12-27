@@ -18,6 +18,7 @@ const Story = {
   run: null, // the lines being said now: { lines, i, t, dur, pri, p }
   wait: [], // and those waiting their turn
   busy: 0, // a conversation or a scene has the floor
+  dice: new Chance(random() * 4294967296), // its own, so that one line more or less never changes how the next fight goes
 
   add(base, rows) {
     for (const r of rows) {
@@ -95,7 +96,7 @@ const Story = {
   least(list) {
     const n = min(...list.map(l => this.H[l.id] || 0)),
       c = list.filter(l => (this.H[l.id] || 0) === n);
-    let w = c.reduce((s, l) => s + (l.weight || 1), 0) * random();
+    let w = c.reduce((s, l) => s + (l.weight || 1), 0) * this.dice.next();
     return c.find(l => (w -= l.weight || 1) < 0) || c[c.length - 1];
   },
   // what would be said about this: the numbered lines as one run, whoever says them, and one more line from each other voice that has something
