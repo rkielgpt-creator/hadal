@@ -107,7 +107,12 @@ const Snd = {
     this.gFx = g(1, this.pre);
     this.gSay = g(1, this.pre);
     this.lp = low(this.gMus);
-    this.mus = g(1, this.lp);
+    this.mid = c.createBiquadFilter(); // the middle of the music, where voices are
+    this.mid.type = 'peaking';
+    this.mid.frequency.value = 800;
+    this.mid.Q.value = 0.4;
+    this.mid.connect(this.lp);
+    this.mus = g(1, this.mid);
     this.lpA = low(this.gFx);
     this.amb = g(1.3, this.lpA);
     this.sfx = g(0.84, this.gFx);
@@ -387,10 +392,15 @@ const Snd = {
     const reach = o.reach || this.carry(name),
       h = o.p ? this.hear(o.p, { reach }) : { g: 1, pan: o.pan || 0, far: 0, cut: 20000 };
     if (o.tone) h.cut = Math.min(h.cut, o.tone);
-    const v = (o.v === undefined ? 1 : o.v) * h.g,
-      lv = s.lufs + 20 * Math.log10(Math.max(v, 1e-4));
     const ui = !!this.UI[name],
-      was = this.lastAt[name];
+      was = this.lastAt[name],
+      cries = CRY.test(name) && !o.late && !o.layer,
+      by = o.p && this.maker(o.p, cries && name),
+      // what is about to hit him comes to the front
+      warns = by && !by.dead && !o.layer && h.far < 8 && WARN.test(name),
+      own = (o.v === undefined ? 1 : o.v) * (warns && s.lufs < -15 ? 1.35 : 1),
+      v = own * h.g,
+      lv = s.lufs + 20 * Math.log10(Math.max(v, 1e-4));
     // the same thing twice in one instant is one sound, unless it happens somewhere else or is plainly louder
     if (t - (this.last[name] === undefined ? -1 : this.last[name]) < 0.035 && (!was || lv < was.lv + 3) && (!o.p || !was.p || Math.hypot(o.p[0] - was.p[0], o.p[2] - was.p[2]) < 2)) return null;
     if (SPARSE[name] && this.shower(name, SPARSE[name])) return null;
@@ -399,9 +409,7 @@ const Snd = {
     this.topT = t;
     if (lv < -58 || (!ui && !o.keep && lv < this.top - (o.layer ? 34 : 26))) return null;
     // a creature has one throat: what it cries now ends what it was crying, and the dead only finish dying
-    const cries = CRY.test(name) && !o.late && !o.layer,
-      by = o.p && this.maker(o.p, cries && name),
-      cry = by && cries,
+    const cry = by && cries,
       last = cry && LAST.test(name),
       sung = cry && this.throats.get(by);
     if (cry && !last && (by.dead || (sung && sung.last && this.live.has(sung)))) return null;
@@ -440,7 +448,7 @@ const Snd = {
       me.pan = e = p;
     }
     if (o.p) me.p = long && by ? by.pos : long && o.p === this.his() ? o.p : [o.p[0], o.p[1] || 0, o.p[2]];
-    if (long) Object.assign(me, { long, reach, tone: o.tone || 20000, amp: (o.v === undefined ? 1 : o.v) * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
+    if (long) Object.assign(me, { long, reach, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
     const to = this.UI[name] ? this.ui : o.amb ? this.amb : this.sfx;
     e.connect(to);
     // the further off, the more of it comes from the place and the less from the thing
@@ -459,12 +467,23 @@ const Snd = {
       if (w) w.disconnect();
     };
     src.start(o.at || 0, s.off);
+    if (warns) this.way(Math.min(0.8, s.b.duration));
     const D = this.DUCK[name];
     if (D && v > 0.3) this.duck(D[0], D[1]);
     if (!o.layer && !ui && LAID[name] && h.g > 0.25) this.lay(LAID[name], o, v / h.g);
     if (this.late && !o.late && !o.layer && !o.amb && !ui && Math.random() < 0.5)
       this.past.push({ t: t + 2.5 + Math.random() * 5, name, p: o.p, v: v * 0.5, r: (o.r || 1) * (0.55 + Math.random() * 0.3) });
     return src;
+  },
+  // for as long as it takes to hear what is coming, the music is held back where it would cover it. Its drums and its air stay as they are
+  way(s) {
+    const t = this.now(),
+      g = this.mid.gain;
+    if (t + s < this.wayT) return;
+    this.wayT = t + s;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(-8, t, 0.035);
+    g.setTargetAtTime(0, t + s, 0.25);
   },
   // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
   lay(L, o, v) {

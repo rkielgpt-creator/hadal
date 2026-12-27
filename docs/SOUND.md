@@ -30,6 +30,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
 
+**A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music steps back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.
+
 **Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
 
 **Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). Never fold a sound that warns of a blow.
