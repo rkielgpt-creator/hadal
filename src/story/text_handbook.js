@@ -116,6 +116,25 @@ const Handbook = Registry('handbook page');
       ],
       needs: () => !!G.did.breaks,
     },
+    throws: {
+      name: 'Throwing jars and casks',
+      text: [
+        'You can throw many of the things you can break, such as jars, casks, baskets and small boats. Throw your anchor at one with {cast}. While the anchor is still flying, press {cast} again and hold it. The anchor bites into the thing, and you swing it round you. Let go, and it flies at whoever you’re looking at.',
+        'It breaks on whoever it hits. What was in it goes all over them, and sharp pieces of it stay stuck in their bodies. Something heavy, such as a cask or a church pew, can go through more than one foe before it breaks.',
+        'A clever foe that sees it coming steps aside, or stops it with its lantern. Throw it while the foe is striking, or looking the other way.',
+      ],
+      needs: () => !!G.did.hurled || G.did.smashed > 2,
+    },
+    fire: {
+      name: 'Oil, fire and water',
+      text: [
+        'If lamp oil goes over a foe, it stays on it for a while, and fire of any kind sets it alight. Press {flare} close to that foe to raise your lantern, or strike it with a burning anchor. Hot coals and molten metal set a foe alight without any oil.',
+        'A burning foe loses life all the time. Sooner or later it forgets about you and runs. If it runs into another foe that has oil on it, that one burns too.',
+        'Water puts the fire out, and foes know it. If there’s water nearby, they run into it. Some of them roll on the ground instead.',
+        'Water also puts out a foe’s lantern. There’s water in the baskets that hold eels, and in the casks that hold fish.',
+      ],
+      needs: () => !!G.did.oiled || !!G.did.doused,
+    },
     lock: {
       name: 'Locking on',
       text: () => [

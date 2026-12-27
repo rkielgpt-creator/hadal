@@ -47,7 +47,10 @@ const Impact = {
       n = m >= 6 ? 'landHuge' : m >= 2 ? 'landBig' : 'landBody';
     Snd.play(n, { p, v: small ? 0.35 + 0.65 * m : 1, r: rnd(0.95, 1.05) * (small ? 1.25 - 0.25 * m : 1) });
     if (wet) Snd.play(m >= 2 ? 'waterCrown' : 'plop', { p, v: min(1, 0.4 + 0.2 * m), r: 1.1 / pow(m, 0.12) });
-    else if (m >= 6) Snd.play('floorCrack', { p });
+    else {
+      Snd.lands(p, m);
+      if (m >= 6 && Snd.hardAt(p)) Snd.play('floorCrack', { p });
+    }
   },
   // water thrown up in a ring: a sheet that leans out and tears into fingers, drops off its rim, some of them hanging before they fall the wrong way, and spray
   crown(p, r, s, c) {

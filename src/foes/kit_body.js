@@ -426,6 +426,8 @@ class Feet {
 
 // ───────── a skeleton for any body. Bones as the bakers write them: [x, y, z, parent] at rest, parents first
 // P[i] world position, R[i] world rotation (both rewritten every frame: copy with .slice() if you keep one)
+const SL_D = [0, 0, 0], SL_W = [0, 0, 0], SL_DN = [0, 0, 0], SL_P = [0, 0, 0], SL_E = [0, 0, 0], SL_T = [0, 0, 0], SL_A1 = [0, 0, 0], SL_B1 = [0, 0, 0],
+  SL_N = [0, 0, 0], SL_NB = [0, 0, 0], SL_Q = [0, 0, 0, 1]; // what a limb is worked out in: never kept
 class Skel {
   constructor(bones) {
     this.b = bones;
@@ -519,27 +521,28 @@ class Skel {
         qb: qconj(qbasis(d2, nb, vcross(d2, nb))),
       };
     }
+    // every limb of every such creature in every frame: its lines live in the scratch lists before the class, and only the two turns are made anew
     const S = this.P[a];
-    let d = vsub(W, S),
+    let d = vsubTo(SL_D, W, S),
       L = vlen(d);
     const mx = (g.l1 + g.l2) * 0.998;
     if (L > mx) {
-      W = vmad(S, d, mx / L);
-      d = vsub(W, S);
+      W = vmadTo(SL_W, S, d, mx / L);
+      d = vsubTo(SL_D, W, S);
       L = mx;
     }
     L = max(L, abs(g.l1 - g.l2) + 0.01);
-    const dn = vnorm(d),
+    const dn = vnormTo(SL_DN, d),
       m = (g.l1 * g.l1 - g.l2 * g.l2 + L * L) / (2 * L),
       h = sqrt(max(0, g.l1 * g.l1 - m * m)),
-      p = vnorm(vsub(pole, vmul(dn, vdot(pole, dn)))),
-      E = vadd(vmad(S, dn, m), vmul(p, h)),
-      a1 = vnorm(vsub(E, S)),
-      b1 = vnorm(vsub(W, E)),
-      n = vnorm(vcross(p, a1)),
-      nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
-    this.R[a] = qmul(qbasis(a1, n, vcross(a1, n)), g.qa);
-    this.R[b] = qmul(qbasis(b1, nb, vcross(b1, nb)), g.qb);
+      p = vnormTo(SL_P, vsubTo(SL_P, pole, vmulTo(SL_P, dn, vdot(pole, dn)))),
+      E = vaddTo(SL_E, vmadTo(SL_E, S, dn, m), vmulTo(SL_T, p, h)),
+      a1 = vnormTo(SL_A1, vsubTo(SL_A1, E, S)),
+      b1 = vnormTo(SL_B1, vsubTo(SL_B1, W, E)),
+      n = vnormTo(SL_N, vcrossTo(SL_N, p, a1)),
+      nb = vnormTo(SL_NB, vsubTo(SL_NB, n, vmulTo(SL_NB, b1, vdot(n, b1))));
+    this.R[a] = qmul(qbasisTo(SL_Q, a1, n, vcrossTo(SL_T, a1, n)), g.qa);
+    this.R[b] = qmul(qbasisTo(SL_Q, b1, nb, vcrossTo(SL_T, b1, nb)), g.qb);
     vcopy(this.P[b], E);
     vcopy(this.P[c], W);
     return this.P[c];
@@ -568,7 +571,7 @@ class Skel {
   }
   // world position of a point given where it was in the rest pose, riding on bone i
   attach(i, p) {
-    return vadd(this.P[i], qrot(this.R[i], vsub(p, this.b[i])));
+    return vadd(this.P[i], qrotTo(SL_T, this.R[i], vsubTo(SL_T, p, this.b[i])));
   }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
@@ -687,6 +690,7 @@ class Arms {
 class Tail {
   // rig: Humanoid or Skel. from: the bone it hangs from. at: its root in the rest pose. first, n: its own bones. len: its length
   // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a cord or a chain (bind: the way it was modelled, if not straight down)
+  // target(i): where joint i is wanted, if anything but its weight has a say in it, and pull: how hard, 1/s
   constructor(rig, from, at, first, n, len, o = {}) {
     this.rig = rig;
     this.from = from;
@@ -704,7 +708,7 @@ class Tail {
       root = g.attach(this.from, this.at),
       q = g.R[this.from],
       P = this.s.p;
-    this.s.step(dt, root, vnorm(qrot(q, o.dir)), null, 0, ground, grav, o.drag);
+    this.s.step(dt, root, vnorm(qrot(q, o.dir)), o.target, o.pull || 0, ground, grav, o.drag);
     if (o.stir)
       for (let k = 1; k < this.n; k++) {
         const a = t * 1.6 + this.sd + k * 0.7;

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // node tools/sound/bake.mjs [name…]   makes the sounds and writes assets/sound/: one NAME.bin of small mp3s per pack, and index.json.
 // Give names (or the start of names) to hear only those: they go to build/listen/ as .wav and nothing else is touched.
+// What was made before is kept in build/bake/ and used again, as long as neither its recipe file nor anything that file takes from here has changed.
 // Needs ffmpeg with libmp3lame. Then run python3 tools/prepare.py, which lays assets/sound/ over the sounds recovered from the release.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { Worker, isMainThread, parentPort, threadId, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
@@ -14,14 +16,25 @@ import { hall } from './halls.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.resolve(HERE, '../..'),
-  OUT = path.join(ROOT, 'assets/sound');
+  OUT = path.join(ROOT, 'assets/sound'),
+  KEPT = path.join(ROOT, 'build/bake');
 
 // packs that 0.7 did not have at all; the others are laid beside the old one of the same name
 const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|in_\w+)$/;
+// the text of a file here and of all that it takes from the others
+const source = (f, seen = new Set()) => {
+  if (seen.has(f)) return '';
+  seen.add(f);
+  const s = fs.readFileSync(f, 'utf8');
+  return s + [...s.matchAll(/from '(\.[^']+)'/g)].map(m => source(path.resolve(path.dirname(f), m[1]), seen)).join('');
+};
 async function recipes() {
-  const all = [];
+  const all = [],
+    self = source(fileURLToPath(import.meta.url));
   for (const f of fs.readdirSync(path.join(HERE, 'recipes')).sort()) {
     if (!f.endsWith('.mjs')) continue;
+    const key = createHash('sha1').update(self + source(path.join(HERE, 'recipes', f))).digest('hex'),
+      had = all.length;
     const m = await import('./recipes/' + f),
       packs = m.default;
     for (const id in m.cells || {}) {
@@ -37,6 +50,7 @@ async function recipes() {
           from = q.from || 1;
         for (let i = 0; i < (q.n || 1); i++) all.push({ pack: OWN.test(pack) ? pack : 'more_' + pack, name, id: q.n ? name + (from + i) : name, q, i });
       }
+    for (const s of all.slice(had)) s.key = key;
   }
   const seen = new Set();
   for (const s of all) {
@@ -141,14 +155,24 @@ if (!isMainThread) {
   const all = await recipes(),
     ask = process.argv.slice(2),
     jobs = all.map((_, k) => k).filter(k => !ask.length || ask.some(a => all[k].id.startsWith(a))),
-    done = {};
+    done = {},
+    index = path.join(KEPT, 'index.json'),
+    kept = !ask.length && fs.existsSync(index) ? JSON.parse(fs.readFileSync(index, 'utf8')) : {},
+    file = s => path.join(KEPT, s.id + '.mp3');
   if (!jobs.length) throw Error('No recipe has that name');
+  for (const k of jobs) {
+    const s = all[k],
+      m = kept[s.id];
+    if (m && m.key === s.key && fs.existsSync(file(s))) done[k] = { ...m, data: fs.readFileSync(file(s)) };
+  }
+  const todo = jobs.filter(k => !done[k]);
   await new Promise((yes, no) => {
     let next = 0,
-      left = jobs.length;
-    for (let i = 0; i < Math.min(os.cpus().length, jobs.length); i++) {
+      left = todo.length;
+    if (!left) yes();
+    for (let i = 0; i < Math.min(os.cpus().length, todo.length); i++) {
       const w = new Worker(fileURLToPath(import.meta.url), { workerData: { listen: ask.length } }),
-        go = () => (next < jobs.length ? w.postMessage(jobs[next++]) : w.terminate());
+        go = () => (next < todo.length ? w.postMessage(todo[next++]) : w.terminate());
       w.on('error', no);
       w.on('message', m => {
         done[m.k] = m;
@@ -164,6 +188,15 @@ if (!isMainThread) {
     for (const k of jobs) fs.writeFileSync(path.join(d, all[k].id + '.wav'), done[k].data);
     console.log(jobs.length + ' sounds in build/listen');
   } else {
+    fs.mkdirSync(KEPT, { recursive: true });
+    const ids = {};
+    for (const k of jobs) {
+      const { data, k: _, ...m } = done[k];
+      ids[all[k].id] = { ...m, key: all[k].key };
+    }
+    for (const k of todo) fs.writeFileSync(file(all[k]), done[k].data);
+    for (const id in kept) if (!ids[id]) fs.rmSync(path.join(KEPT, id + '.mp3'), { force: true });
+    fs.writeFileSync(index, JSON.stringify(ids));
     fs.mkdirSync(OUT, { recursive: true });
     const packs = {},
       bin = {},
@@ -190,6 +223,6 @@ if (!isMainThread) {
     for (const p in bin) fs.writeFileSync(path.join(OUT, packs[p].f), Buffer.concat(bin[p]));
     const f = path.join(OUT, 'index.json');
     fs.writeFileSync(f, JSON.stringify({ packs, cells }));
-    console.log(jobs.length + ' sounds', Object.keys(bin).map(p => p + ' ' + Math.round(Buffer.concat(bin[p]).length / 1024) + ' KB').join(', '));
+    console.log(jobs.length + ' sounds, ' + todo.length + ' of them made now:', Object.keys(bin).map(p => p + ' ' + Math.round(Buffer.concat(bin[p]).length / 1024) + ' KB').join(', '));
   }
 }

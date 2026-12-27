@@ -1,14 +1,15 @@
-// ───────────────────────── the Foundry of Black Smokers: a bell works built among vents, under a copper sky ─────────────────────────
+// ───────────────────────── the Foundry of Black Smokers: a bell works built among vents, between a burning horizon and black water ─────────────────────────
 {
   const COAL = [2.6, 0.92, 0.2], // the light of a brazier, redder than a candle
+    HOT = [1.9, 0.5, 0.06], // and that of stone with fire in it
     T = 4;
   const kit = [
     // ── what the ground made
-    { m: 'ven_smoker', role: ['wall', 'landmark'], weight: 2, s: [0.85, 1.2], sink: [0.1, 0.3], lean: 2, w: 3.4, d: 3.2, h: 8.6, r: 1.6, lod: 20, smoke: [[0.36, 8.5, -0.2, 0.55]], solid: [[0, 0, 1.35], [0.8, 0.3, 0.7]] },
-    { m: 'ven_smokerb', role: ['wall', 'grow', 'landmark'], weight: 2.4, s: [0.85, 1.3], sink: [0.05, 0.25], lean: 3, w: 2.6, d: 2.4, h: 5.3, r: 1.2, lod: 17, smoke: [[-0.76, 5.3, 0.2, 0.4]], solid: [[0, 0, 1.05]] },
+    { m: 'ven_smoker', role: ['wall', 'landmark'], weight: 2, s: [0.85, 1.2], sink: [0.1, 0.3], lean: 2, w: 3.4, d: 3.2, h: 8.6, r: 1.6, lod: 20, smoke: [[0.36, 8.4, -0.2, 0.5]], glow: [[1.1, 1.3, 1.5, ...HOT, 7], [-1.5, 1.4, -1.2, ...HOT, 7], [0.4, 5.4, 0, ...HOT, 7]], solid: [[0, 0, 1.35], [0.8, 0.3, 0.7]] },
+    { m: 'ven_smokerb', role: ['wall', 'grow', 'landmark'], weight: 2.4, s: [0.85, 1.3], sink: [0.05, 0.25], lean: 3, w: 2.6, d: 2.4, h: 5.3, r: 1.2, lod: 17, smoke: [[-0.76, 5.1, 0.2, 0.36]], glow: [[0.9, 0.9, 1.1, ...HOT, 6], [-1, 1, -0.9, ...HOT, 6]], solid: [[0, 0, 1.05]] },
     { m: 'ven_slagwall', role: ['wall', 'bank'], weight: 2.6, s: [0.9, 1.35], sink: [0.1, 0.3], w: 5, d: 2, h: 2.6, r: 2, lod: 16, solid: [[-2, -0.1, 0.8], [-1, -0.1, 0.9], [0, -0.1, 0.9], [1, -0.1, 0.9], [2, -0.1, 0.8]] },
     { m: 'ven_slag', role: ['bank', 'mid', 'shore'], weight: 2, s: [0.6, 1.4], sink: [0.05, 0.2], lean: T, w: 2, d: 1.8, r: 0.95, lod: 13, solid: [[0, 0, 0.92]] },
-    { m: 'ven_crag', role: ['bank', 'grow', 'shore'], weight: 1.8, s: [0.75, 1.4], sink: [0.02, 0.12], lean: T, w: 1.4, d: 1.4, r: 0.65, lod: 12, solid: [[0, 0, 0.55]] },
+    { m: 'ven_crag', role: ['bank', 'grow', 'shore'], weight: 1.8, s: [0.75, 1.4], sink: [0.02, 0.12], lean: T, w: 1.4, d: 1.4, r: 0.65, lod: 12, glow: [[0.1, 0.7, 0.6, ...HOT, 4]], solid: [[0, 0, 0.55]] },
     { m: 'ven_worms', role: ['shore', 'edge', 'grow'], weight: 1.7, s: [0.65, 1.35], sink: [0, 0.05], lean: 5, w: 0.9, d: 0.9, h: 1.3, r: 0.4, sway: { loose: 0.12 }, lod: 9, far: 46 },
     { m: 'ven_clinker', role: ['floor', 'edge'], weight: 3, s: [0.8, 1.5], lod: 8, far: 30 },
     // ── what the bellfounders built
@@ -31,13 +32,13 @@
     { m: 'ven_anvil', role: [], w: 1, d: 0.7, h: 1, r: 0.42, lod: 11, solid: [[0, 0, 0.42]] },
     { m: 'ven_table', role: [], w: 2.2, d: 1.8, h: 1.1, r: 1, lod: 12, solid: [[-0.7, 0, 0.42], [0, 0, 0.42], [0.7, 0, 0.42]] },
     { m: 'ven_scale', role: [], w: 2.2, d: 2, h: 3, r: 1.1, lod: 14, solid: [[0, -0.85, 0.34]] },
-    { m: 'ven_runnel', role: [], w: 1.1, d: 3.05, h: 0.2, r: 0.6, lod: 13, noRefl: true, solid: [[0, -1.1, 0.5], [0, -0.35, 0.5], [0, 0.35, 0.5], [0, 1.1, 0.5]] },
+    { m: 'ven_runnel', role: [], w: 1.1, d: 3.05, h: 0.2, r: 0.6, lod: 13, noRefl: true, glow: [[0, 0.45, -0.75, 1.9, 0.62, 0.09, 9], [0, 0.45, 0.75, 1.9, 0.62, 0.09, 9]], solid: [[0, -1.1, 0.5], [0, -0.35, 0.5], [0, 0.35, 0.5], [0, 1.1, 0.5]] },
   ];
   Regions.add('vents', {
     name: 'The Foundry of Black Smokers',
     sub: 'Every bell holds up its own patch of sea',
     order: 3,
-    packs: ['env_vents'],
+    packs: ['env_vents', 'env_smokers', 'env_slag'],
     chain: ['vents.gate', [2, 3], 'vents.canteen', [2, 3], 'vents.northface', [2, 3], 'vents.lair'],
     rooms: { fight: 4, quiet: 2, vista: 0.8, treasure: 1 },
     foes: { chorister: 2.4, hollow: 3.2, mourner: 1.2, penitent: 3.4 },
@@ -59,28 +60,29 @@
     undergrowth: [
       { kind: 'filaments', n: 9, patch: [0.19, -0.1, 0.35], zone: [0.4, 1, 0.8], foot: 0.8, s: [1, 2], low: 0.65 },
       { kind: 'tubeworms', n: 5, patch: [0.31, 0.24, 0.52], zone: [0.25, 1, 1], foot: 1.2, s: [0.7, 2.3], low: 0.6, keep: 1.5 },
-      { kind: 'sulphur', n: 3, patch: [0.42, 0.12, 0.45], zone: [0.5, 1, 1], foot: 1.6, s: [0.8, 2], low: 0.8, keep: 1.6 },
+      { kind: 'sulphur', n: 8, patch: [0.36, 0.25, 0.5], zone: [0.1, 0.55, 1], foot: 1.6, s: [0.8, 2], low: 0.8, keep: 1.6 },
       { kind: 'embers', n: 2.8, patch: [0.3, 0.04, 0.42], zone: [0.5, 1, 1], foot: 0.9, s: [1, 1.8], low: 0.8, keep: 2.5 },
     ],
     kit,
     far: { m: 'ven_far', s: 1.7, y: -2 },
     look: {
       L: [0.42, 0.72, -0.35],
-      LC: [4.4, 2.75, 1.6],
-      shaft: [1.2, 0.82, 0.5],
-      god: 1.25,
-      fogA: [0.0088, 0.0092, 0.0148],
-      fogB: [0.098, 0.046, 0.027],
+      LC: [2.2, 2.6, 3.2], // cold light from above, which gives the black rock its shape
+      shaft: [0.6, 0.8, 1.08],
+      god: 0.9,
+      fogA: [0.0034, 0.0054, 0.0125],
+      fogB: [0.019, 0.025, 0.044],
       fogD: 0.0175,
       mist: [0.36, 1.7, 0.4],
-      ambU: [0.135, 0.155, 0.2],
-      ambD: [0.19, 0.07, 0.03],
+      low: [0.42, 0.165, 0.038, 0.95], // and smoke on the ground, lit by a hundred vents out of sight: chimneys stand black against it
+      ambU: [0.08, 0.112, 0.17],
+      ambD: [0.3, 0.105, 0.03],
       ringC: [1, 0.52, 0.16],
       exp: 1.04,
       sat: 1.05,
       con: 0.6,
-      tintS: [-0.004, 0.001, 0.022],
-      tintH: [0.024, 0.006, -0.02],
+      tintS: [-0.004, 0.001, 0.018],
+      tintH: [0.02, 0.004, -0.014],
       silt: [0.052, 0.045, 0.045],
       dust: [0.4, 0.19, 0.08], // the silt is grey, and in this light a cloud of it looks blue
       bornC: [1, 0.25, 0.04], // new ground sets like a casting

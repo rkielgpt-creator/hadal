@@ -74,6 +74,10 @@ class Beast extends Creature {
     if (h.p) this.sk.shove(h.p, h.dir, min(2.4, f) / this.mass);
   }
   shape(P, dt) {}
+  // how fast its feet are to think it goes, x and z. What a move covers by itself is not in it, unless your creature says so (hound.js)
+  pace() {
+    return [this.v[0] + this.push[0] * 0.8, this.v[1] + this.push[1] * 0.8];
+  }
   // where each foot should be while a move plays, in body space, or null to let Feet decide: [[x, y, z, yaw, pitch], …]
   footing(m) {
     return null;
@@ -106,8 +110,7 @@ class Beast extends Creature {
         dt,
         this.pos,
         this.yaw,
-        this.v[0] + this.push[0] * 0.8,
-        this.v[1] + this.push[1] * 0.8,
+        ...this.pace(),
         this.w,
         (x, z) => World.height(x, z),
         m ? this.footing(m) : null,
