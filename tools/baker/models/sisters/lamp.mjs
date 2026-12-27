@@ -56,5 +56,5 @@ export default () => {
       return max(abs(q) - 0.0014, abs(u) - 0.0175 - 0.001 * noise(v * 190, i, 1, 2), abs(v) - 0.034 + 0.6 * max(0, abs(u) - 0.008) * (v < 0 ? 1 : 0)) * 0.8;
     }, { paint: slip(c, side, down, i), k: 0.0005 }));
   });
-  return make(new Group(G.flat(9), { k: 0.003 }), { h: 0.0028, tris: 6000, tris2: 700, name: 'the lamp', edge: 0.06, hue: 0 });
+  return make(new Group(G.flat(9), { k: 0.003 }), { h: 0.0028, tris: 4200, tris2: 620, name: 'the lamp', edge: 0.06, hue: 0 });
 };

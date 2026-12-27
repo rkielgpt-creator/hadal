@@ -28,5 +28,5 @@ export default () => {
     const w = [0.02, 0.017, 0.026, 0.022][i];
     for (let q = 0; q < 3; q++) G.push(limb(V.add(P[q], [0, 0, front ? 0.014 : -0.014]), V.add(P[q + 1], [0.012 * sin(q * 2 + i), 0, front ? 0.012 : -0.014]), [[0, w * [0.5, 1, 0.8][q], 0.0025], [1, w * [1, 0.8, 0.1][q], 0.0022]], { side: V.norm([1, 0, 0.3 * sin(q * 1.7 + i)]), k: 0.005, paint: kelp({ width: w, wet: 0.9, c: [0.23, 0.2, 0.05], seed: i }), bone: [[b + q, 0], [b + q + 1, 1]] }));
   });
-  return make(new Group(G, { k: 0.004 }), { h: 0.0042, tris: 5600, tris2: 900, name: 'vael, hair', edge: 0.06, hue: 0 });
+  return make(new Group(G, { k: 0.004 }), { h: 0.0042, tris: 3800, tris2: 700, name: 'vael, hair', edge: 0.06, hue: 0 });
 };

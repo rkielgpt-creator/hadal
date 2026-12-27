@@ -59,5 +59,5 @@ export default () => {
     }
     G.push(rope([at(a, 0.004, 0.028), V.add(at(a, 0.085), [0, 0.004, 0]), V.add(at(a, 0.08), [0, -0.05, 0]), V.add(at(a, 0.006), [0, -0.05, 0])], 0.0056, { ...H, n: 14, paint: BELT, k: 0.002 }));
   }
-  return make(new Group(G.flat(9), { k: 0.003 }), { h: 0.0032, tris: 6400, tris2: 620, name: 'vael, belt', edge: 0.06, hue: 0 });
+  return make(new Group(G.flat(9), { k: 0.003 }), { h: 0.0032, tris: 3700, tris2: 560, name: 'vael, belt', edge: 0.06, hue: 0 });
 };

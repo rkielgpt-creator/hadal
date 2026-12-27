@@ -92,7 +92,7 @@ class TwoLamp {
 const SIS_GRIP = [0.723, 1.01, 0.024];
 const SIS = {
   treble: { name: 'Vael', mesh: 'sisVael', bones: 'sisVaelRig', hp: 290, stance: 170, blade: [0.25, 1.42], edge: 0.085, lens: [1, 0.72, 0.3], hair: 1.3 },
-  bass: { name: 'Vesper', mesh: 'sisVesper', bones: 'sisVesperRig', hp: 360, stance: 225, blade: [0.1, 0.62], edge: 0.2, lens: [0.45, 0.72, 1.25], hair: 0.9 },
+  bass: { name: 'Vesper', mesh: 'sisVesper', bones: 'sisVesperRig', hp: 360, stance: 225, blade: [0.1, 0.78], edge: 0.2, lens: [0.45, 0.72, 1.25], hair: 0.9 },
 };
 const SIS_PASS = 5.9, // seconds with the lamp before it leaves her hand
   SIS_HAUL = 1.25; // seconds between taking up the slack and the snap
@@ -151,8 +151,14 @@ class Twolight extends Chorister {
       gripR: [-SIS_GRIP[0], SIS_GRIP[1], SIS_GRIP[2]],
       gripL: SIS_GRIP,
       moves: { ...walkerClips(P_CHOIR[part]), ...CHOIR_MOVES[part], ...SIS_MOVES[part] },
-      fall: { ends: [{ b: 13, p: [-0.723, 1.01, 0.024 + K.blade[1]], r: part === 'bass' ? 0.1 : 0.02, firm: 1, heavy: part === 'bass' ? 3 : 2 }] },
+      fall: { ends: [{ b: 13, p: [-0.723, 1.01, 0.024 + (part === 'bass' ? SWUNG.eye : K.blade[1])], r: 0.02, firm: 1, heavy: part === 'bass' ? 1 : 2 }] },
     });
+    // Vesper: the weight on its chain, and the clockwork that feels every link of it go
+    this.load = part === 'bass' ? new ClockWeight(assets) : null;
+    if (this.load) Object.assign(this.rig, { long: 0.24, belly: 0, wide: 0.03 });
+    this.cog = 0; // how far the great wheel has turned
+    this.whirl = 0; // the governor: how fast, 0..1
+    this.brake = 0;
     this.K = K;
     this.story = 'sisters';
     this.name = K.name;
@@ -178,7 +184,7 @@ class Twolight extends Chorister {
       };
     this.cloth = new DrownedCloth(this.rig, [
       ...[0, 1, 2, 3].map(k => ({ from: 1, first: 39 + k * 4, out: out(k) })),
-      { from: 3, first: 55, out: [0, 0, -1] },
+      { from: b[55][3], first: 55, out: [0, 0, -1] },
       ...[0, 1, 2, 3].map(k => ({ from: b[22 + k * 4][3], first: 22 + k * 4, out: vnorm([b[24 + k * 4][0], 0, b[24 + k * 4][2]]) })),
     ]);
     this.cloth.chest = 0.15;
@@ -195,6 +201,8 @@ class Twolight extends Chorister {
     return this.pair;
   }
   dispose() {
+    if (this.load) this.load.free();
+    this.load = null;
     if (this.pair && --this.pair.users === 0) R.freeRow(this.pair.row);
     this.pair = null;
   }
@@ -309,6 +317,11 @@ class Twolight extends Chorister {
       this.acts = [this.act, L.act, L.line];
       this.string(dt, L, both);
     } else this.acts = [this.act];
+    if (this.load) {
+      const { act, links } = this.load;
+      for (const k of ['dis', 'hide']) act[k] = links[k] = this.act[k];
+      this.acts.push(act, links);
+    }
   }
   carryLamp(dt, L, other) {
     if (L.haul >= 0 && other) return this.drawLine(dt, L, other);
@@ -522,6 +535,47 @@ class Twolight extends Chorister {
     g.P[60] = g.attach(5, b[60]);
     g.R[60] = qmul(g.R[5], qaxis(1, 0, 0, max(0, this.jaw) * 0.42));
     this.cloth.step(dt, G.time, g.ground(this.pos[0], this.pos[2]), this.dead ? 0.6 : 1);
+    if (this.load) this.clockwork(dt);
+  }
+  // the weight first, then every wheel that hangs on it. Each turns its neighbour the other way, as many times faster as it has more teeth
+  clockwork(dt) {
+    const g = this.rig,
+      b = g.bind,
+      W = this.load,
+      m = this.clip,
+      axis = qrot(g.R[13], [0, 0, 1]),
+      eye = this.held(SWUNG.eye),
+      [out, lead, aim] = this.state === 'attack' && m && m.chain ? m.chain(this.ct, this) : [damp(W.out, SWUNG.rest, 5, dt), 0];
+    W.step(this, dt, eye, axis, lead, out, aim);
+    W.draw(g);
+    const busy = this.dead ? 0 : 1,
+      wind = this.state === 'attack' && m && m.hit && (m.kind === 'heavy' || m.kind === 'slam') && this.ct < m.hit[0][1] ? smooth(0.1, 0.9, this.ct / this.peak) : 0;
+    this.whirl = damp(this.whirl, busy * max(0.16, wind, clamp(abs(W.run) / 6)), wind || abs(W.run) > 1 ? 7 : 1.6, dt);
+    const rate = clamp(W.run / 0.0605, -16, 16) + busy * 0.13;
+    this.cog += rate * dt;
+    this.fast = (this.fast || 0) + clamp(rate * 4.8, -26, 26) * dt;
+    this.faster = (this.faster || 0) + clamp(rate * 18, -38, 38) * dt;
+    this.spun = (this.spun || 0) + (3.2 + 40 * this.whirl) * busy * dt;
+    const Q = g.R[3],
+      put = (i, par, q) => {
+        g.P[i] = g.attach(par, b[i]);
+        g.R[i] = qmul(g.R[par], q);
+      };
+    void Q;
+    put(61, 3, qaxis(0, 0, 1, this.cog));
+    put(62, 3, qaxis(0, 0, 1, -this.fast));
+    put(66, 3, qaxis(0, 0, 1, this.faster));
+    put(63, 3, qaxis(0, 1, 0, this.spun));
+    const up = 0.95 * smooth(0.08, 0.95, this.whirl) - 0.12;
+    put(64, 63, qaxis(0, 0, 1, up));
+    put(65, 63, qaxis(0, 0, 1, -up));
+  }
+  // a point along what is really in her hand
+  held(u) {
+    return Walker.prototype.along.call(this, u);
+  }
+  along(u) {
+    return this.load && this.load.a && u > SWUNG.eye ? this.load.at((u - SWUNG.eye) / (this.blade[1] - SWUNG.eye)) : this.held(u);
   }
   glow(dt) {
     const m = this.clip,

@@ -55,7 +55,7 @@ export default () => {
     const a = GAP[1] + q(1) * 5, h = q(2) > 0.6 ? 1 : 0.02;
     return [railAt(a, h, 0.004), V.norm([sin(a), 0.5, cos(a)]), CHEST];
   }, { r: 0.0095, seed: 12 }));
-  return make(new Group(G.flat(9), { k: 0.003 }), { h: 0.0034, tris: 6800, tris2: 700, name: 'vael, gallery', edge: 0.05, hue: 0 });
+  return make(new Group(G.flat(9), { k: 0.003 }), { h: 0.0034, tris: 4300, tris2: 620, name: 'vael, gallery', edge: 0.05, hue: 0 });
 };
 // lines of brown ink across a slip
 const slip = (c, side, down, w, long, i) => ({ ...PAPER, look(t, x, y, z) {

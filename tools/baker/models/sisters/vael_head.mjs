@@ -131,4 +131,4 @@ function hat() {
   return G;
 }
 export const fine = p => (p[1] < 2.04 && p[2] > 0.02 ? 1.7 : 1.2);
-export default () => make(new Group([face(), lens(), hat()].flat(9), { k: 0.004 }), { h: 0.0032, tris: 12000, tris2: 1400, name: 'vael, head', edge: 0.03, hue: 0 });
+export default () => make(new Group([face(), lens(), hat()].flat(9), { k: 0.004 }), { h: 0.0032, tris: 7800, tris2: 1100, name: 'vael, head', edge: 0.03, hue: 0 });

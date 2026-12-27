@@ -49,9 +49,9 @@ export const OILCLOTH = { c: [0.47, 0.285, 0.085], rough: 0.36, look: (t, k) => 
 export default () => {
   const b = flesh(), g = coat(b);
   return join(
-    make(b, { h: 0.006, tris: 3400, tris2: 700, name: 'vael, under the coat', edge: 0.032, hue: 0 }),
+    make(b, { h: 0.006, tris: 1500, tris2: 360, name: 'vael, under the coat', edge: 0.06, hue: 0 }),
     g.mesh({
-      tris: 7200, tris2: 1100, edge: 0.05, bones: hangs(g, skirtChains), ...OILCLOTH, hem: 0.022, stitch: { c: [0.55, 0.44, 0.26] }, wear: 0.75, damp: 0.7, dirt: { c: [0.05, 0.062, 0.03], top: 0.42, amount: 0.85 }, salt: { c: CHALK, at: [0.36, 0.5], amount: 0.55 }, art: [flap], fray: false,
+      tris: 5200, tris2: 900, edge: 0.09, bones: hangs(g, skirtChains), ...OILCLOTH, hem: 0.022, stitch: { c: [0.55, 0.44, 0.26] }, wear: 0.75, damp: 0.7, dirt: { c: [0.05, 0.062, 0.03], top: 0.42, amount: 0.85 }, salt: { c: CHALK, at: [0.36, 0.5], amount: 0.55 }, art: [flap], fray: false,
       lining: { c: [0.1, 0.1, 0.105], rough: 0.95, lay: 5 },
     }),
   );

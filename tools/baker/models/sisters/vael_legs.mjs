@@ -32,9 +32,9 @@ export default () => {
   const kit = [];
   for (const s of [1, -1]) {
     const b = LEG(s);
-    for (const y of s > 0 ? [0.31, 0.17] : [0.22, 0.14]) kit.push(ring([s * 0.133, y, -0.012 - (0.3 - y) * 0.06], 0.061, 0.0052, { to: V.norm([s * 0.04, 1, 0.1]), k: 0.002, paint: BOOT, bone: b.shin }), box([s * 0.133 + s * 0.058, y, 0.008], [0.004, 0.0105, 0.0095], 0.002, { paint: BRASS, k: 0.001, bone: b.shin }));
+    for (const y of s > 0 ? [0.31, 0.17] : [0.22, 0.14]) kit.push(ring([s * 0.133, y, -0.012 - (0.3 - y) * 0.06], 0.054, 0.0052, { to: V.norm([s * 0.04, 1, 0.1]), k: 0.002, paint: BOOT, bone: b.shin }), box([s * 0.133 + s * 0.051, y, 0.008], [0.004, 0.0105, 0.0095], 0.002, { paint: BRASS, k: 0.001, bone: b.shin }));
     for (const z of [0.045, 0.085]) kit.push(...[-0.022, 0, 0.022].map(x => bar([s * 0.14 + x, 0.012, z], [s * 0.14 + x, -0.006, z + 0.004], 0.0052, 0.002, { paint: IRON, k: 0.002, bone: b.foot })));
   }
-  const o = { h: 0.0046, tris: 2300, tris2: 420, edge: 0.05, hue: 0 };
+  const o = { h: 0.0046, tris: 1600, tris2: 300, edge: 0.07, hue: 0 };
   return join(make(new Group([both[0], kit.slice(0, 10)].flat(9), { k: 0.006 }), { ...o, name: 'vael, left leg' }), make(new Group([both[1], kit.slice(10)].flat(9), { k: 0.006 }), { ...o, name: 'vael, right leg' }));
 };

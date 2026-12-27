@@ -1,4 +1,4 @@
-// Vesper's head: one bull's-eye, cracked, in a ship's brass rim, and a kerchief tied under the chin by somebody who has never once tied it differently
+// Vesper's head: one bull's-eye, cracked, in a ship's brass rim, and as much of a face as the wax has left. The kerchief is a part of its own
 import { Group, TAU, ball, bar, box, cut, drum, field, limb, ring, rope } from '../../sdf.mjs';
 import { make } from '../../mesh.mjs';
 import { head, neck } from '../../anatomy.mjs';
@@ -23,7 +23,7 @@ const GLASS = { c: [0.2, 0.33, 0.5], rough: 0.07, glow: 1, soft: 0.8, lay: LAY.g
   for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i] * f, [0.42, 0.47, 0.5][i], w * 0.55);
   t.rough = lerp(eye ? 0.05 : 0.12, 0.6, w);
 } };
-function lens() {
+export function lens() {
   const at = { to: N, side: X }, on = (u, v, w) => V.mad(V.mad(V.mad(C, X, u), U, v), N, w), G = [
     drum(V.mad(C, N, -0.004), R + 0.0135, 0.017, 0.004, { ...at, paint: BRASS, bone: HEAD, k: 0.006 }),
     ring(V.mad(C, N, 0.0135), R + 0.0065, 0.0072, { ...at, paint: RIM, bone: HEAD, k: 0.003 }),
@@ -51,7 +51,7 @@ const FACE = over(SKIN({ seed: 12, raw: (x, y, z) => smooth(0.026, 0.008, hypot(
   for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i], [0.8, 0.8, 0.76][i], k * 0.6);
   t.rough = lerp(t.rough, 0.75, k);
 } });
-function face() {
+export function face() {
   const G = [
     neck({ from: [0, 1.6, -0.028], to: [0, 1.88, -0.022], bones: { neck: NECK, head: HEAD }, fat: 0.6, old: 1, thick: 0.95, skin: FACE, seed: 5 }),
     head({ at: [0, 1.982, -0.012], size: 0.242, bones: { head: HEAD, jaw: JAW }, jaw: 0.02, eyes: 'closed', ears: false, fat: 0.75, old: 1, skin: FACE, lips: LIPS, teeth: TEETH, seed: 5 }),
@@ -70,42 +70,6 @@ function face() {
   }
   return G;
 }
-// ───── the kerchief, knitted, grey and blue, with a border. Its folds all run to the knot
-const KNOT = [0, 1.836, 0.082], OPEN = { x: 0.092, y: 0.115, c: 1.976 };
-const CLOTH = over(drowned(wool({ c: [0.24, 0.27, 0.33], worn: 0.6, dirt: 0.55, salt: 0.4, moth: 0.15, seed: 9 }), { line: 1.95 }), {
-  look(t, x, y, z) {
-    // two bands of red round the edge of it, and a check that has nearly gone
-    const e = edge(x, y, z), b = smooth(0.0035, 0.002, abs(e - 0.021)) + smooth(0.0022, 0.001, abs(e - 0.0295)), a = atan2(x, -(z + 0.02)), q = max(smooth(0.86, 0.95, sin(a * 17)), smooth(0.86, 0.95, sin(y * 105)));
-    for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i] * lerp(1, 0.62, q * 0.7), RED[i] * (0.65 + 0.35 * t.ao), clamp(b) * 0.85);
-  },
-});
-// metres back from the opening round her face
-const edge = (x, y, z) => (hypot(x / OPEN.x, (y - OPEN.c) / OPEN.y) - 1) * 0.1 + max(0, 0.052 - z) * 0.9;
-const folds = (x, y, z) => {
-  const q = V.norm(V.sub([x, y, z], KNOT)), a = atan2(abs(q[0]), q[1] + 0.0001), k = smooth(0.02, 0.09, V.len(V.sub([x, y, z], KNOT)));
-  return (0.0042 * sin(a * 13 + 2.2 * noise(x * 9, y * 9, z * 9, 3)) + 0.0025 * sin(a * 29 + q[2] * 9)) * k * smooth(0.36, 0.1, V.len(V.sub([x, y, z], KNOT))) + 0.0032 * noise(x * 17, y * 17, z * 17, 8);
-};
-function kerchief() {
-  const W = { paint: CLOTH, bone: HEAD }, G = [
-    field([0, 1.985, -0.02, 0.23], (x, y, z) => {
-      const X_ = x / 0.112, Y = (y - 1.985) / 0.142, Z = (z + 0.024) / 0.137, q = (Math.sqrt(X_ * X_ + Y * Y + Z * Z) - 1) * 0.112 - folds(x, y, z), inOpen = max(0.004 - edge(x, y, z), -(z - 0.018));
-      return max(abs(q) - 0.0058, z > 0.018 ? 0.004 - edge(x, y, z) : -1, z - 0.105, 1.845 - y - 0.3 * z) * 0.75;
-    }, { ...W, k: 0.004 }),
-    // its edge, rolled
-    rope([[0.076, 1.885, 0.062], [0.094, 1.94, 0.057], [0.097, 2.0, 0.058], [0.08, 2.065, 0.064], [0.045, 2.1, 0.068], [0, 2.111, 0.069], [-0.045, 2.1, 0.068], [-0.08, 2.065, 0.064], [-0.097, 2.0, 0.058], [-0.094, 1.94, 0.057], [-0.076, 1.885, 0.062]], 0.0088, { ...W, n: 44, k: 0.008 }),
-    // drawn in under the jaw
-    ...[1, -1].map(s => limb([s * 0.086, 1.912, 0.034], [s * 0.012, 1.836, 0.078], [[0, 0.036, 0.0085], [0.55, 0.026, 0.0105], [1, 0.0115, 0.0105]], { side: V.norm([0.2 * s, 0.6, -0.75]), paint: CLOTH, k: 0.01, bone: [[HEAD, 0], [HEAD, 0.35], [JAW, 0.9]], bump: (x, y, z) => 0.0026 * sin((y * 0.7 - z) * 300 + x * 60), amp: 0.004 })),
-    ball(KNOT, [0.0185, 0.0165, 0.0155], { paint: CLOTH, k: 0.005, bone: JAW, bump: (x, y, z) => 0.0022 * sin(x * 210 + y * 170), amp: 0.003 }),
-    ring(V.add(KNOT, [0, 0, 0.002]), 0.0135, 0.0068, { to: V.norm([1, 0.3, 0.25]), paint: CLOTH, k: 0.003, bone: JAW }),
-    ...[1, -1].map(s => [limb(V.add(KNOT, [s * 0.006, -0.004, 0.006]), V.add(KNOT, [s * 0.036, -0.05, 0.03]), [[0, 0.0095, 0.0062], [1, 0.0205, 0.0058]], { side: V.norm([1, 0.4 * s, 0]), paint: CLOTH, k: 0.005, bone: [[JAW, 0], [NECK, 1]] }), limb(V.add(KNOT, [s * 0.036, -0.05, 0.03]), V.add(KNOT, [s * (0.05 + 0.008 * s), -0.112, 0.04]), [[0, 0.0205, 0.0058], [0.6, 0.0235, 0.0052], [1, 0.008, 0.0046]], { side: V.norm([1, 0.2 * s, 0.1]), paint: CLOTH, k: 0.008, bone: [[NECK, 0], [CHEST, 0.7]] })]),
-    // the point of it, down her back
-    field([0, 1.77, -0.13, 0.19], (x, y, z) => {
-      const h = 1.9 - y, w = 0.108 * clamp(1.05 - h / 0.27), Z = -0.128 - 0.055 * smooth(0, 0.2, h) + 0.35 * x * x * 6 * 0.1 + 0.0045 * sin(x * 85 + 2 * noise(x * 9, y * 9, 2, 5)) * smooth(0.02, 0.12, h);
-      return max(abs(z - Z) - 0.0062, abs(x) - w, -h, h - 0.262) * 0.72;
-    }, { paint: CLOTH, k: 0.012, bone: [[HEAD, 0], [HEAD, 0.1], [NECK, 0.5], [CHEST, 0.9]].map(([b]) => b)[1] }),
-  ];
-  return G;
-}
 export const fine = p => (p[2] > 0.03 && abs(p[0]) < 0.09 ? 1.7 : 1.1);
 export default () => {
   // two locks that got out
@@ -114,5 +78,7 @@ export default () => {
     const q = j => hash(3, k, j, 21) - 0.5, d = [q(1) * 0.02, 0, q(2) * 0.016];
     L.push(rope([V.add([-0.07, 1.975, 0.058], d), ...P.map((p, i) => V.add(p, [d[0] * (1 + i * 0.5) + 0.006 * sin(i * 2 + k), 0, d[2]])), V.add(P[3], [q(4) * 0.03, -0.05 - 0.05 * hash(k, 1, 1), 0.004])], [0.0055, 0.0075, 0.0068, 0.0055, 0.004, 0.001], { n: 16, k: 0.004, paint: W, bone: [[HEAD, 0], [26, 0.1], [27, 0.35], [28, 0.6], [29, 0.85]] }));
   }
-  return make(new Group([face(), lens(), kerchief(), L].flat(9), { k: 0.004 }), { h: 0.0032, tris: 8800, tris2: 1300, name: 'vesper, head', edge: 0.03, hue: 0 });
+  // the skull, under the wool
+  L.push(ball([0, 1.985, -0.028], [0.096, 0.12, 0.118], { paint: FACE, bone: HEAD, k: 0.02 }));
+  return make(new Group([face(), lens(), L].flat(9), { k: 0.004 }), { h: 0.0032, tris: 4700, tris2: 760, name: 'vesper, head', edge: 0.03, hue: 0 });
 };

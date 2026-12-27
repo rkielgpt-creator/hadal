@@ -17,7 +17,7 @@ const mark = k => {
 export default () => {
   const b = flesh(), c = coat(b), g = mantle(b, c);
   return g.mesh({
-    tris: 4200, tris2: 700, edge: 0.05, bones: hangs(g, behindChain(BEHIND), { belt: 1.5, over: 0.16, root: CHEST, only: () => true, behind: true }), ...OILCLOTH, hem: 0.02, stitch: { c: [0.55, 0.44, 0.26] }, wear: 0.8, damp: 0.6, salt: { c: CHALK, at: [0.04, 0.1], amount: 0.5 }, dirt: false, art: [mark], fray: false,
+    tris: 2900, tris2: 560, edge: 0.09, bones: hangs(g, behindChain(BEHIND), { belt: 1.5, over: 0.16, root: CHEST, only: () => true, behind: true }), ...OILCLOTH, hem: 0.02, stitch: { c: [0.55, 0.44, 0.26] }, wear: 0.8, damp: 0.6, salt: { c: CHALK, at: [0.04, 0.1], amount: 0.5 }, dirt: false, art: [mark], fray: false,
     lining: { c: [0.1, 0.1, 0.105], rough: 0.95, lay: 5 },
   });
 };

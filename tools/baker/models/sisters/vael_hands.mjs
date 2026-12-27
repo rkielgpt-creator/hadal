@@ -51,7 +51,7 @@ export const fine = () => 1.35;
 export default () => {
   const build = { gaunt: 0.55, old: 0.9, skin: COLD, nails: NAIL, seed: 4, size: 0.205 };
   return join(
-    make(new Group([wrists(COLD), grasp(1, 0.0165, build), grasp(-1, 0.0165, build)].flat(9), { k: 0.004 }), { h: 0.0032, tris: 3600, tris2: 380, name: 'vael, hands', edge: 0.03, hue: 0 }),
-    make(new Group(pole().flat(9), { k: 0.003 }), { h: 0.0034, tris: 3400, tris2: 380, name: 'vael, pole', edge: 0.2, hue: 0 }),
+    make(new Group([wrists(COLD), grasp(1, 0.0165, build), grasp(-1, 0.0165, build)].flat(9), { k: 0.004 }), { h: 0.0032, tris: 2400, tris2: 360, name: 'vael, hands', edge: 0.03, hue: 0 }),
+    make(new Group(pole().flat(9), { k: 0.003 }), { h: 0.0034, tris: 2200, tris2: 340, name: 'vael, pole', edge: 0.2, hue: 0 }),
   );
 };
