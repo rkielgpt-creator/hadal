@@ -25,14 +25,12 @@ const twigs = (sec, r, n, to, f = [420, 1500]) => {
 export default {
   core: {
     // ───── as the pieces land
-    thudWood: { n: 5, lufs: -22, make: r => { const f = r.in(170, 420); return mix(0.5, [drop(0.5, r, i => strike('wood', f * r.wob(0.12), r, { sec: 0.3, ring: 1.5, ms: 0.7 + 0.2 * i })), 0, 1.1], [thump(0.2, 210, 115, 0.08), 0, 0.9], [litter(0.4, r, { kind: 'wood', f: [900, 2600], n: 4, to: 0.2 }), 0.02, 0.18]); } },
     clinkIron: { n: 4, lufs: -23, make: r => { const f = r.in(420, 900); return mix(0.75, [drop(0.75, r, i => strike('beam', f * r.wob(0.05), r, { sec: 0.4, ring: 0.17, ms: 0.35 }), { n: 6, first: [0.09, 0.15] }), 0, 1], [strike('plate', f * 0.62, r, { sec: 0.4, ring: 0.45, ms: 0.6 }), 0, 0.5], [thump(0.15, 220, 130, 0.06), 0, 0.7]); } },
     thudWax: { n: 3, lufs: -25, make: r => mix(0.24, [thump(0.2, r.in(230, 290), 140, 0.075), 0, 1.3], [burst(0.1, r, r.in(620, 900), 0.8, 0.035, 0.001), 0, 0.7], [drop(0.24, r, () => strike('wood', r.in(380, 520), r, { sec: 0.1, ring: 0.35, ms: 1 }), { n: 3, first: [0.05, 0.08] }), 0, 0.45]) },
     thudBone: { n: 4, lufs: -23, make: r => { const f = r.in(560, 1050); return mix(0.42, [drop(0.42, r, () => strike('wood', f * r.wob(0.1), r, { sec: 0.18, ring: 0.65, ms: 0.35 }), { n: 5 }), 0, 1.1], [thump(0.12, 280, 170, 0.05), 0, 0.6]); } },
     thudClay: { n: 4, lufs: -23, make: r => { const f = r.in(520, 1200); return mix(0.5, [drop(0.5, r, () => strike('pot', f * r.wob(0.08), r, { sec: 0.26, ring: 0.6, ms: 0.35 }), { n: 5 }), 0, 1], [strike('stone', f * 0.8, r, { sec: 0.1, ms: 0.4 }), 0, 0.6], [thump(0.12, 260, 160, 0.05), 0, 0.5]); } },
-    // ───── wicker, wax
+    // ───── wicker
     breakCreel: { n: 3, lufs: -14, make: r => sat(mix(0.95, [twigs(0.9, r, 15, 0.34), 0, 1], [strike('wood', r.in(230, 330), r, { sec: 0.4, ring: 1.2, ms: 0.6 }), 0, 0.9], [split(0.5, r, { f: 1500, from: 480, to: 60, len: 0.3 }), 0.01, 0.8], [gain(bp(noise(0.8, r), 2600, 0.6), line([0, 0], [0.02, 1], [0.16, 0.35], [0.7, 0])), 0, 0.35], [thump(0.3, 200, 110, 0.12), 0, 0.9], [litter(0.95, r, { kind: 'wood', f: [700, 2600], n: 14, from: 0.16, to: 0.85, bounce: 0.5 }), 0, 0.4]), 1.3) },
-    breakCandle: { n: 3, lufs: -17, make: r => mix(0.95, [burst(0.08, r, r.in(1700, 2500), 0.8, 0.03, 0.0004), 0, 1], [thump(0.2, 250, 130, 0.09), 0, 1.1], [litter(0.5, r, { kind: 'stone', f: [420, 1500], n: 9, to: 0.3, bounce: 0.4 }), 0.004, 0.55], [strike('wood', r.in(360, 480), r, { sec: 0.2, ring: 0.6, ms: 0.6 }), 0, 0.7], [gain(bp(noise(0.9, r), 5400, 0.7), t => Math.min(1, t * 40) * Math.exp(-t * 6)), 0.05, 0.2]) }, // the wicks go out in what has melted
     // ───── what was alive in it
     slapFish: { n: 5, lufs: -22, make: r => mix(0.26, [burst(0.12, r, bend([0, 1700 * r.wob(0.25)], [0.05, 600]), 0.8, 0.045, 0.0005), 0, 1.6], [thump(0.12, 300 * r.wob(0.1), 165, 0.06), 0, 1], [bubbles(0.22, r, { n: 5, f: [900, 3200], from: 0.01, to: 0.16 }), 0, 0.35]) },
     crabStep: { n: 4, lufs: -31, make: r => litter(0.17, r, { kind: 'shell', f: [2200, 5200], n: 7, to: 0.13, lean: 1, each: 0.03 }) },
