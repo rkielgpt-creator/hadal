@@ -1,6 +1,7 @@
 // The Foundry of Black Smokers: a bell works built among vents on the sea floor.
 import { Group, V, TAU, ball, bar, box, cells, clamp, cut, drum, fbm, field, lathe, lerp, limb, noise, plate, ridge, ring, rope, smooth } from '../sdf.mjs';
 import { make } from '../mesh.mjs';
+import { distant } from '../far.mjs';
 const { sin, cos, abs, max, min, PI, hypot } = Math;
 
 const IRON = 3, BRASS = 4, WOOD = 10, ROPE = 14, SLAG = 23, SOOT = 24, MEMBRANE = 33, PLASTER = 34, STONE = 0;
@@ -154,7 +155,7 @@ add('ven_stack', 0.06, 3000, 640, [
   ]);
 }
 add('ven_bell', 0.032, 3000, 700, [bell(1.05, 1.9), bar([0, 2.05, 0], [0, 2.55, 0], 0.05, 0.05, { paint: FE }), chain(0, 2.5, 4.6, 0, 1.5)]);
-add('ven_bells', 0.024, 2400, 560, [
+add('ven_bells', 0.012, 6200, 560, [
   bell(0.42, 0.72, { at: [0, 0, 0] }), chain(0, 0.8, 3.4, 0, 0.8),
   bell(0.3, 0.5, { at: [0.72, 0.85, 0.2] }), chain(0.72, 1.45, 3.4, 0.2, 0.7),
   bell(0.24, 0.4, { at: [-0.5, 1.2, -0.38] }), chain(-0.5, 1.7, 3.4, -0.38, 0.7),
@@ -251,8 +252,13 @@ add('ven_clinker', 0.02, 420, 130, Array.from({ length: 9 }, (_, i) => { const a
     beam([-6.5, 12, 0], [-1, 22, 0], 0.5, 0.5, D), beam([8, 12, 0], [2, 22, 0], 0.5, 0.5, D), beam([-3.5, 21.6, 0], [4.5, 21.6, 0], 0.6, 0.6, D), bell(3.1, 5.4, { at: [0.5, 14, 0], tongue: false, paint: { ...BELL, glow: 0.05 } }),
   ], { ao: 3 });
 }
+// how far off each of them takes its far version, as its kit in src/regions/vents.js has it. What stands on the horizon (ven_far) has none
+const lod = {
+  ven_clinker: 8, ven_worms: 9, ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_crag: 12, ven_table: 12, ven_slag: 13, ven_lamp: 13, ven_hook: 13, ven_mould: 13, ven_brokenbell: 13, ven_tub: 13, ven_runnel: 13,
+  ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_slagwall: 16, ven_smokerb: 17, ven_gate: 18, ven_bell: 18, ven_crane: 18, ven_smoker: 20, ven_furnace: 20, ven_stack: 22,
+};
 export default () => {
   const want = (process.env.ONLY || '').split(',').filter(Boolean), out = {};
-  for (const k in M) if (!want.length || want.includes(k)) out[k] = M[k]();
+  for (const k in M) if (!want.length || want.includes(k)) out[k] = lod[k] ? distant(M[k](), { name: k, lod: lod[k] }) : M[k]();
   return out;
 };

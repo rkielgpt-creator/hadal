@@ -2,6 +2,7 @@
 import { Group, V, TAU, ball, bar, box, clamp, cut, drum, fbm, lathe, lerp, limb, noise, plate, ring, rope, smooth } from '../sdf.mjs';
 import { make } from '../mesh.mjs';
 import { cluster } from './_jars.mjs';
+import { distant } from '../far.mjs';
 const { sin, cos, abs, exp, PI } = Math;
 const STONE = 0, IRON = 3, BRASS = 4, REEF = 9, NACRE = 11, GLASS = 16, BARNACLE = 21, MEMBRANE = 33;
 
@@ -71,4 +72,6 @@ const M = {};
 }
 // lamp oil for the saints. They stand where src/game/breaks_kinds.js puts them, and break
 M.sho_jars = cluster;
-export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, f()]));
+// how far off each of them takes its far version, as its kit has it
+const lod = { sho_shell: 20, sho_orrery: 18, sho_bell: 16, sho_table: 13, sho_jelly: 12, sho_jars: 11 };
+export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, distant(f(), { name: k, lod: lod[k] })]));
