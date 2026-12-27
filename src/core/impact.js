@@ -30,7 +30,7 @@ const Impact = {
     }
     if (m >= 2.5) {
       FX.wave(p[0], p[2], o.ring || 0.27 + 0.18 * s, 2.4 + 1.6 * s); // fainter than those that hurt
-      FX.flash([p[0], y + 0.4 * s, p[2]], 1.1 * s, vmul(o.c || vmul(R.ringC || LOOK.ringC, 0.75), 0.5), 0.2 + 0.04 * s, 0);
+      FX.dome([p[0], y + 0.3 * s, p[2]], 1.7 * s, vmul(o.c || R.ringC || LOOK.ringC, 0.2), 0.3 + 0.08 * s);
       if (!o.still) this.gust(p, s);
     }
     if (m >= 6) {
@@ -49,63 +49,26 @@ const Impact = {
     if (wet) Snd.play(m >= 2 ? 'waterCrown' : 'plop', { p, v: min(1, 0.4 + 0.2 * m), r: 1.1 / pow(m, 0.12) });
     else if (m >= 6) Snd.play('floorCrack', { p });
   },
-  // water thrown up in a ring, leaning outward, some of it hanging before it falls the wrong way
+  // water thrown up in a ring: a sheet that leans out and tears into fingers, drops off its rim, some of them hanging before they fall the wrong way, and spray
   crown(p, r, s, c) {
-    FX.splash(p, 0.9 * s, 12 * s);
-    const col = c || [0.16, 0.4, 0.42],
-      n = (34 * s * FX.q) | 0;
+    const col = c || [0.16, 0.4, 0.42];
+    R.splash(p[0], p[2], 0.9 * s, -0.1 * min(1.4, 1.44 * s));
+    FX.crown(p, r, 0.6 * s, 0.36 + 0.18 * s);
+    if (s > 1.2) FX.crown(p, r * 0.5, 0.8 * s, 0.5 + 0.2 * s); // and what closes in again behind it goes up higher
+    FX.drops(p, r * 1.2, 18 * s, 0.75 + 0.45 * s);
     FX.column(p, r * 1.1, 2.1 * s, [col[0] * 0.55 + 0.05, col[1] * 0.55 + 0.05, col[2] * 0.55 + 0.05], 0.3 + 0.12 * s);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rnd(-0.12, 0.12),
-        k = rnd(0.55, 1.15),
-        x = sin(a),
-        z = cos(a);
-      FX.add({
-        p: [p[0] + x * r, 0.03, p[2] + z * r],
-        v: [x * 2.1 * s * k, rnd(1.7, 3.9) * s * (1.25 - 0.5 * k), z * 2.1 * s * k],
-        t: i % 3 ? 2 : 3,
-        s: rnd(0.012, 0.03) * (0.45 + 0.55 * s),
-        c: [0.42, 0.74, 0.76],
-        l: rnd(0.6, 1.3),
-        g: -9.5,
-        d: 0.7,
-        up: rnd(0.55, 1),
-        st: 0.2,
-      });
-    }
-    for (let i = 0; i < 5 + 3 * s; i++) {
-      const a = rnd(TAU);
-      FX.add({
-        p: [p[0] + sin(a) * r, 0.12, p[2] + cos(a) * r],
-        v: [sin(a) * rnd(1, 2.4) * s, rnd(0.3, 1.1), cos(a) * rnd(1, 2.4) * s],
-        t: 1,
-        s: 0.35 * s,
-        s1: 1.15 * s,
-        c: [0.10, 0.165, 0.165],
-        a: 0.34,
-        l: rnd(0.7, 1.4),
-        d: 2.2,
-        fi: 0.12,
-      });
-    }
   },
+  // grit and splinters of what it came down on
   chips(p, r, s) {
-    const n = (9 * s * FX.q) | 0;
+    const n = round(16 * s * FX.q);
     for (let i = 0; i < n; i++) {
-      const a = rnd(TAU);
-      FX.add({
-        p: [p[0] + sin(a) * r * 0.7, p[1] + 0.03, p[2] + cos(a) * r * 0.7],
-        v: [sin(a) * rnd(0.6, 2.2) * s, rnd(1.2, 3.4) * sqrt(s), cos(a) * rnd(0.6, 2.2) * s],
-        t: 7,
-        s: rnd(0.012, 0.035) * sqrt(s),
-        c: [0.05, 0.062, 0.058],
-        a: 0.95,
-        l: rnd(0.6, 1.4),
-        g: -11,
-        d: 0.4,
-        fl: p[1],
-        w: rnd(-9, 9),
-      });
+      const a = fxr(0, TAU),
+        k = fx01(),
+        v = fxr(0.5, 2.3) * s,
+        vy = fxr(1.1, 3.6) * sqrt(s) * (1.2 - 0.5 * k),
+        g = fxr(0.6, 1.25),
+        life = fxr(0.7, 1.5);
+      FX.put(16, p[0] + sin(a) * r * 0.7, p[1] + 0.03, p[2] + cos(a) * r * 0.7, sin(a) * v, vy, cos(a) * v, life, (0.005 + 0.022 * k * k * k) * sqrt(s), 0.004, -11, 0.4, 0.05 * g, 0.062 * g, 0.058 * g, 1, FX.lands(p[1] + 0.03, vy, -11, 0.4, life, p[1] + 0.01), 0, fxr(0, TAU), 0, 0, 2);
     }
   },
   gust(p, s) {
@@ -146,16 +109,16 @@ const Impact = {
     }
     for (const q of this.rain) {
       q.t += dt;
-      if (random() < dt * 46 * FX.q * exp(-q.t * 1.3)) {
-        const a = rnd(TAU),
-          l = sqrt(random()) * q.r;
+      if (fx01() < dt * 46 * FX.q * exp(-q.t * 1.3)) {
+        const a = fxr(0, TAU),
+          l = sqrt(fx01()) * q.r;
         FX.add({
-          p: [q.p[0] + sin(a) * l, rnd(6, 12), q.p[2] + cos(a) * l],
-          v: [0, -rnd(2, 5), 0],
-          t: random() < 0.6 ? 2 : 7,
-          s: rnd(0.008, 0.02),
+          p: [q.p[0] + sin(a) * l, fxr(6, 12), q.p[2] + cos(a) * l],
+          v: [0, -fxr(2, 5), 0],
+          t: fx01() < 0.6 ? 13 : 16,
+          s: fxr(0.006, 0.016),
           c: [0.1, 0.15, 0.15],
-          a: 0.5,
+          a: 0.9,
           l: 1.6,
           g: -9,
           st: 0.05,
