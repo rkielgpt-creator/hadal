@@ -158,6 +158,10 @@ He can also swing and throw what stands about: jars, casks, baskets ([BREAKS.md]
 
 `burnsWell` in `src/game/soak.js` goes by what is inside it: wood, rope and wax burn better, stone hardly.
 
+## When he comes in the dark
+
+The hero can cover his lantern and come up to it unseen ([DARK.md](DARK.md)). Every creature with a mind is ready for that. Its `eyes` say how far it sees by lantern light and how wide; `dark` in them is the share of that it keeps when he has none (0.48 if you leave it out), and `heft` on its class or its Bestiary entry `keeper` say whether his first strike staggers it at once. If it needs time to get up, look round or come out of hiding, let it end in `ready()`: a foe that is only looking for him goes on looking from there.
+
 ## When it throws one back at him
 
 `f.hurls` names the way a creature throws what stands about, a word of `HURL.ways` in `src/foes/hurl.js`. Set it on the class. A `Chorister` has `'claw'`: it takes a jar by the rim, lifts it over its head and throws it. A `Hollow` has `'boot'`: he goes round behind it and kicks. Without the word a creature leaves such things alone.

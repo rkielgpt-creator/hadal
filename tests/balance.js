@@ -1,6 +1,6 @@
 // MODE=opening|traits|toll SKILL=0.35 RUNS=10 WHERE=kelp node tools/dry.mjs tests/balance.js --seed 1
 // A scripted player fights with late, imperfect hands, to compare one set of rules with another on the same script. Not a judge of fun, and its
-// numbers are only worth something beside each other. SKILL: how many blows it sees coming. (Until PR 107 it saw none at all, whatever SKILL said: compare numbers
+// numbers are only worth something beside each other. SKILL: how many blows it sees coming. (Before 28 December 2026 it saw none at all, whatever SKILL said: compare numbers
 // from before with SKILL=0.) PLAIN=1 turns off winning back and slack water.
 // MODE=hermit|ondrel: the bigger fights of the first shore. Their tells are not read from their moves: SKILL is the share of blows rolled through.
 // MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, which of its moves landed, and how
