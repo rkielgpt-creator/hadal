@@ -239,6 +239,9 @@ const WICK_BOOK = {
         [
           'Captain Sepp never lost a duel. His opponents could never see him. He must have felt that was unsporting, because now he gives a flash of colour before he strikes.',
         ],
+        [
+          'From the divers: gold light means a thrust. Red means a lunge from further off than you would think. Blue means he is waiting for you to swing first, and only a heavy strike gets through. If he hides in his own ink, a flare burns it away.',
+        ],
       ],
     },
     {

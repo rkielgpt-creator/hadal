@@ -80,7 +80,8 @@ const vtri = (x, y) => {
 };
 class Fall {
   // rig: a Humanoid, or a Skel. o: bones to give weight (default all, or a person's joints), r {bone: radius}, fold how far neighbours may close (.5),
-  // ends [{b: bone, p: [rest point], r, firm: 1}] tips with no bone of their own: a crown, claws, a blade. sticks [[a, b, least, most], …] in rest lengths
+  // ends [{b: bone, p: [rest point], r, firm: 1, at}] tips with no bone of their own: a crown, claws, a blade; at() says where it is if it does not ride on
+  // that bone. sticks [[a, b, least, most], …] in rest lengths
   constructor(rig, o = {}) {
     this.rig = rig;
     this.man = !!rig.arms;
@@ -235,7 +236,8 @@ class Fall {
       k = dt > 1e-4 ? 1 / dt : 0,
       e = 1 - exp(-22 * dt);
     for (let i = 0; i < n; i++) {
-      const a = i < ids.length ? rig.P[ids[i]] : rig.attach(this.ends[i - ids.length].b, this.ends[i - ids.length].p),
+      const E = i < ids.length ? null : this.ends[i - ids.length],
+        a = !E ? rig.P[ids[i]] : E.at ? E.at() : rig.attach(E.b, E.p),
         o = i * 3;
       for (let c = 0; c < 3; c++) {
         const s = clamp((a[c] - p[o + c]) * k, -9, 9);
@@ -248,6 +250,7 @@ class Fall {
   start(h, f = 2, o = {}) {
     const { p, q, v, n, rig } = this;
     this.on = true;
+    this.lid = null;
     this.t = 0;
     this.tone = o.tone === undefined ? 0.35 : o.tone;
     this.fade = o.fade || 2.2;
@@ -366,6 +369,7 @@ class Fall {
         }
         this.touch = fallFloor(p, q, r, g, n, 0.16);
       }
+      if (this.lid) this.press();
     }
     if (N) {
       let s = 0;
@@ -377,6 +381,19 @@ class Fall {
       return false;
     }
     return true;
+  }
+  // `lid(x, z)`: something heavy lies on it, or is coming down on it, and that is how high its underside is there. It does not give, so the body does
+  press() {
+    const { p, q, n, g, lid } = this;
+    for (let i = 0; i < n * 3; i += 3) {
+      const y = max(lid(p[i], p[i + 2]) - 0.03, g[i / 3] + 0.012);
+      if (p[i + 1] <= y) continue;
+      p[i + 1] = y;
+      q[i + 1] = max(q[i + 1], y);
+      // and holds what it has caught
+      q[i] += (p[i] - q[i]) * 0.7;
+      q[i + 2] += (p[i + 2] - q[i + 2]) * 0.7;
+    }
   }
   // which way the hips and the chest face
   front() {

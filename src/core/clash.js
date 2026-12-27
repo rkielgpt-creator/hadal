@@ -120,6 +120,7 @@ const Clash = {
       if (Input.buzz) Input.buzz(big ? 45 : 22);
       const r = (p.mo && p.mo.recoil) || p.recoil;
       if (r) r.v -= big ? 9 : 6;
+      if (q.hit) q.hit({ p: at, v, big, by: p }); // some of them have an answer
     }
   },
   // candle flames in the way go out, with a thread of smoke and a splash of wax

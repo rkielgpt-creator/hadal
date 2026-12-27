@@ -8,6 +8,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 | Many legs, no face | `gleaner.js` | `Beast` |
 | Arms, a mouth, something on a rod, cloth | `widow.js` | `Beast` |
 | A person with a weapon | `sisters.js`, `hollow.js` | `Walker` |
+| A person in living cloth, with light that runs over it | `fencer.js` | `Walker` |
 
 `Creature` (`kit_creature.js`) is the whole life of a foe: it notices, fights through its `Mind`, plays moves, is hurt, broken open and killed. `Beast` (`kit_beast.js`) adds a skeleton and dials of your own. `Walker` (`kit_walker.js`) adds the human rig.
 
@@ -43,6 +44,21 @@ The anchor hauls a creature with `heft` 0 in to him, and hauls him to one with `
 
 A light one can also be swung round and thrown (`src/actors/flail.js`). A `Walker` needs nothing for that, because its `fall` carries the weight. A `Beast` needs `onSling(o)`: put its chest at `o.p`, let the rest trail away from the hand along `o.out`, and expect `null` when it is down. `hound.js` shows how. `flail: false` keeps a creature on its feet. `node tools/dry.mjs tests/flail.js --seed 112` swings every light creature.
 
+## When something comes down on it
+
+Over some rooms hangs something heavy that the hero can bring down (`src/game/loads.js`). A creature needs nothing for it: small ones are flattened (`src/foes/pressed.js`), big ones thrown aside and left open. Two things it can be asked to do, by anybody:
+
+- `f.gape(p, seconds)`: it stops where it is and looks up at `p`. A `Beast` that has a head should turn it to `this.up`, as `hound.js` does.
+- `f.within = dt => true`: it is inside something. It neither thinks, moves nor is seen until `f.within` is `null` again.
+
+`REGION=kelp node tools/dry.mjs tests/loads.js --seed 112` drops one region's load on it and on others.
+
+## Light that runs, and things that are only worn
+
+Light that moves over a body is a mesh of its own, a millimetre above the skin, drawn with `copies: 1` so that no blade finds it (the fencer's bands). Give its act a `wnd` as `FencerLight` in `fencer.js` does. Without it a cut in the body stops at the light, and the light of a severed arm stays hanging in the air.
+
+A hat or a helmet has no flesh in it. Leave it out of `Wounds.body(…).parts` and take it off with `BodyParts.part(f, h, side, { n: null, … })`, as `doff` does, and it comes off without blood.
+
 ## How he finishes it
 
 When a creature stands open the hero ends it with one great blow, and it is what people remember of the fight. He bends his hips and back and moves his hands until the blade goes through `vital()` (its `core()`, unless it says otherwise), so it always meets. What suits its body is yours to say, with `coup`:
@@ -55,7 +71,7 @@ When a creature stands open the hero ends it with one great blow, and it is what
 
 ## Molten ground
 
-`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is.
+`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is. With `all: true` it burns foes as well as him, wherever it came from; without it, only those who lie in it. Whoever has slag for blood does not feel it.
 
 ## Putting it into the world
 
@@ -63,6 +79,7 @@ When a creature stands open the hero ends it with one great blow, and it is what
 - `ENCOUNTER_COST` in `src/gen/room.js`, and the region's `foes` table.
 - **`NEWCOMERS` in `src/gen/room.js`.** Rooms draw their walls and their creatures from one stream of random numbers, so a creature that is not listed there reshapes rooms in worlds people have saved. `node tests/seaways.mjs 24` must pass. Ten seeds are too few.
 - Its pack in `tests/pose_bounds.js`, its id in `tests/passing.js`, and anything that takes hold of the hero in `tests/holds.js`.
+- If it plays by rules of its own, a small test of them: `tests/penitent.js` and `tests/fencer.js`.
 
 ## Looking at it
 

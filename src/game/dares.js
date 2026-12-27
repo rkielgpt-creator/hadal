@@ -1,7 +1,7 @@
 // ───────────────────────── dares: a violet lamp by the way into a fight, and a condition to win it under ─────────────────────────
 // Some rooms where foes stand have one. Lighting it is a choice, failing costs nothing but the light, and a rest that brings the foes back
 // brings the dare back too. Won once, it is done. The room's seed says whether there is one and which, so a map holds the same dares for good.
-// Dare.add(id, { name, text(d), pay, can(n, cost), start(d), tick(d, dt), hit(d, e), kill(d, e), slip(d), hurt(d), end(d) → won? })
+// Dare.add(id, { name, text(d), pay, can(n, cost), able(n): could it be won as things stand, start(d), tick(d, dt), hit(d, e), kill(d, e), slip(d), hurt(d), end(d) → won? })
 // d is the dare that is on: { n, id, def, cost, left: foes still standing, fail(why), show: a few words for the corner of the picture }
 const Dare = Registry('dare');
 Object.assign(Dare, {
@@ -73,8 +73,9 @@ Object.assign(Dare, {
   // nobody may have fallen yet
   open(n) {
     if (this.on || n.flags.dare || Toll.on) return false;
-    const L = this.mine(n);
-    return L.length > 0 && L.every(this.up);
+    const L = this.mine(n),
+      e = this.lamps.find(e => e.n === n);
+    return !!e && L.length > 0 && L.every(this.up) && (!e.t.able || e.t.able(n));
   },
   take(n, t, pay, p) {
     const L = this.mine(n),
@@ -200,7 +201,22 @@ Dare.add('chain', {
   start: d => (d.show = '0 of 1'),
   kill(d) {
     const p = G.player;
-    if (!p.cast.on && p.state !== 'castR' && !Flail.striking) return;
+    if (!p.cast.on && p.state !== 'castR' && !Flail.striking && !Load.striking) return;
+    d.did = true;
+    d.show = 'done';
+  },
+  end: d => d.did,
+});
+Dare.add('above', {
+  name: 'From above',
+  text: () => 'Something hangs over this room. Bring it down, and let it kill at least one foe.',
+  short: 'None died by it.',
+  pay: 1.2,
+  can: n => !!Load.in(n), // it is placed before the dare is chosen (src/world/life.js)
+  able: n => !!(Load.in(n) || 0).hook,
+  start: d => (d.show = '0 of 1'),
+  kill(d) {
+    if (!Load.striking) return;
     d.did = true;
     d.show = 'done';
   },

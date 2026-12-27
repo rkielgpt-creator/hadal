@@ -199,7 +199,7 @@ if (typeof Sinkers !== 'undefined') {
   add('gravechain', {
     name: 'Grave Chain',
     text: 'It was put up round an empty grave. It was found at the bottom of it.',
-    rule: 'Cast 15% farther, throw foes off the chain 14% harder, and whirl the anchor one more turn.',
+    rule: 'Cast 15% farther, tear the anchor out of foes 30% harder, and whirl it one more turn.',
     where: 'none',
     found: 1,
     bound: 1,
@@ -239,7 +239,7 @@ if (typeof Sinkers !== 'undefined') {
     'Survive a fatal hit with 1 life, once between rests.');
   describe('cork', 'parish',
     'Throw it out to sea. By evening it’s back in your pocket.',
-    'Cast your anchor 30% farther. Foes thrown off the chain fly much harder.');
+    'Cast 30% farther. Tearing the anchor out of a foe you hauled in deals double damage, and foes thrown off the chain fly much harder.');
   describe('whistle', 'parish',
     'One note for up, one for down. No note for “I’m still here.”',
     'Hauling in your anchor restores 34 stamina.', 'Bosun’s Pipe');

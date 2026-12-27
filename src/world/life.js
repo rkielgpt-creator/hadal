@@ -56,6 +56,7 @@ const Life = {
     n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
     Logbook.place(n);
     Ferry.place(n, out);
+    Load.place(n, out);
     Dare.place(n, out);
     n.signs.forEach((q, i) => {
       const text = q.text === 'parish.pegs' ? 'Examine the low peg' : q.text === 'parish.whistle' ? 'Read the tag' : 'Read';
@@ -64,7 +65,7 @@ const Life = {
     });
     n.npcs.forEach(q => Bus.emit('npc', { id: q.id, p: q.p, yaw: q.yaw, node: n, out }));
     n.hooks.forEach(q => {
-      if (typeof Hooks === 'undefined') return;
+      if (typeof Hooks === 'undefined' || q.on === 'drop') return; // that one has something hanging from it (src/game/loads.js)
       const h = Hooks.add({ p: q.p, r: q.r, kind: q.kind, on: () => World.hook(n, q.on) });
       out.push(() => h.remove());
     });

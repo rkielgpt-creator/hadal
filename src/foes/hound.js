@@ -390,11 +390,11 @@ class Hound extends Beast {
     // the head keeps you in sight whatever the rest is doing
     let to = 0,
       nod = 0;
-    if (this.roused && !this.dead && !this.latched && this.state !== 'open' && this.state !== 'spit' && this.move !== 'howl') {
-      const e = G.player.core ? G.player.core() : vadd(G.player.pos, [0, 1.1, 0]),
+    if ((this.roused || this.up) && !this.dead && !this.latched && this.state !== 'open' && this.state !== 'spit' && this.move !== 'howl') {
+      const e = this.up || (G.player.core ? G.player.core() : vadd(G.player.pos, [0, 1.1, 0])),
         h = K.P[4];
       to = clamp(wrapA(yawOf(h, e) - this.yaw - side), -1.75, 1.75);
-      nod = clamp(-atan2(e[1] - h[1], dist2(h, e)), -0.6, 0.4) * 0.6;
+      nod = clamp(-atan2(e[1] - h[1], dist2(h, e)), this.up ? -2 : -0.6, 0.4) * 0.6;
     }
     this.turnH = damp(this.turnH, to, 9, dt);
     this.nodH = damp(this.nodH, nod, 9, dt);

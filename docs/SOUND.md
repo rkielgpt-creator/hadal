@@ -20,6 +20,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
 
+**A long one that has to be on time:** `Snd.warm('chainPour')` a second before it is wanted. Long sounds that belong to a place stay packed until they are first asked for, and unpacking one takes a moment.
+
 **One throat each:** give a creature's sounds its own `pos` as `p`, not a copy. Then a long one goes where it goes, a new cry ends the last one, and when it dies nothing is left but its `Die`. What counts as a cry is `CRY` in `score.js`.
 
 **One creature among many that share a voice:** give it a `story` name. The pack `foe_` with that name is loaded with it, as `foe_sisters` is for Vael and Vesper.
@@ -27,6 +29,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 **A death worth hearing:** `src/foes/passing.js` plays each keeper's, next to what is seen. Pass `keep: true` so that a crowded moment cannot cut it short.
 
 **A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
+
+**A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music steps back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.
 
 **Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
 

@@ -98,6 +98,10 @@ Cast at a light foe, then hold the button again while the chain hauls it in. You
 
 Cut a foe apart and the ones near it recoil. Timid ones back away for a moment. Bold ones hardly notice.
 
+## What hangs overhead
+
+Over some fights something heavy hangs on a long line. Cast the anchor at it and it comes down on whoever is below. When it glints brightly, a foe is right under it. The Shoal has a ship's anchor whose chain pours down after it, the Drowned Parish a bell that shuts one foe inside to be rung, the Long Kelp a stone that rolls on toward you, and the Foundry a ladle of molten metal. All of them hit you too. Rest at a beacon and it is hauled up again.
+
 ## Dares
 
 Some rooms where foes wait have a violet lamp by the way in. It dares you to win the fight under a condition: take no blow, beat a clock, strike only with heavy blows and others. Light it to accept. Winning pays nacre, and the third and eighth dares give a sinker. Failing costs nothing, and after a rest you can try again.

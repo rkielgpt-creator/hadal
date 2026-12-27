@@ -85,7 +85,7 @@ const Toll = {
     const c = [b.p[0], b.p[1] + b.h, b.p[2]];
     Snd.play('bell', { p: b.p, r });
     FX.dome(c, 5, [0.25, 0.6, 0.65], 0.9);
-    FX.ring(b.p[0], b.p[2], 0.9);
+    FX.wave(b.p[0], b.p[2], 0.9, 9);
     G.shake(0.15);
   },
   next() {
