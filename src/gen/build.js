@@ -246,7 +246,9 @@ function* buildNode(realm, id) {
     groups.get(key).push(p);
     if (p.block)
       for (const b of p.block) {
-        solids.push([cm(b[0]), cm(b[1]), cm(b[2])]);
+        const s = [cm(b[0]), cm(b[1]), cm(b[2])];
+        if (MADE[p.m]) s.push(99, MADE[p.m]); // higher than any blade reaches, and what it rings on. The rest is stone
+        solids.push(s);
         if (p.k.h * p.s > 1.4) posts.push([cm(b[0]), cm(b[1]), cm(b[2]), cm(p.gy + p.k.h * p.s * 0.92)]);
       }
   }

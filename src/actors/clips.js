@@ -59,8 +59,9 @@ const knock = (b, v, r) => {
   const p = b.blade(1.3),
     y = b.rig.ground(p[0], p[2]);
   if (p[1] - y > 0.3) return;
-  Snd.play('strikeStone', { p, v, r });
-  FX.sparks([p[0], y + 0.03, p[2]], 4, [0, 1, 0], [1.6, 0.9, 0.35], 2);
+  const m = Clash.under(p[0], p[2], y);
+  Snd.touches(m, { p, v, r });
+  if (MATTER[m].hard > 0.5) FX.sparks([p[0], y + 0.03, p[2]], 4, [0, 1, 0], [1.6, 0.9, 0.35], 2);
 };
 // the anchor whirled overhead (cast.js): seconds to a turn, turns, metres of chain, what each turn does and takes, and what it adds to the throw
 const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, force: 0.22 };
