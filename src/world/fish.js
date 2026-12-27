@@ -140,8 +140,16 @@ const Fish = {
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.ix, gl.STATIC_DRAW);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
-        return { vb, eb, k: d.k };
+        return { vb, eb, k: d.k, reach: fishReach(FISHES[kind], d.v) };
       }));
+  },
+  // where they are in the moving things' shadow map (ShadowGrid)
+  cast(S) {
+    for (const s of this.swarms) {
+      const B = s.B,
+        r = s.vao[1].reach;
+      for (let i = 0, o = s.n * 16; i < s.nShade; i++, o += 16) S.ball(B[o], B[o + 1], B[o + 2], B[o + 3] * r);
+    }
   },
   draw(pre, VP, eye) {
     if (pre === 'r' && !R.q) return; // a phone that is short of breath does without their reflections
@@ -658,7 +666,7 @@ class Swarm {
         gl.vertexAttribDivisor(l, 1);
       }
       gl.bindVertexArray(null);
-      return { v, k: m.k, from: -1 };
+      return { v, k: m.k, reach: m.reach, from: -1 };
     });
     this.skin = {
       uFc: new Float32Array([k.back, k.flank, k.belly, k.fin, k.glow || Z].flat()),
@@ -773,7 +781,9 @@ class Swarm {
     P.rfish = new Program('rfish', VS_FISH, FS_FISH, 'REFL=1');
     P.dfish = new Program('dfish', VS_FISH, FS_FISH_D, 'DEPTH=1');
     init.call(this, q);
-    this.living.push((pre, VP, eye) => Fish.draw(pre, VP, eye));
+    const f = (pre, VP, eye) => Fish.draw(pre, VP, eye);
+    f.cast = S => Fish.cast(S);
+    this.living.push(f);
   };
 }
 Bus.on('title', () => Fish.enter(G.region));
