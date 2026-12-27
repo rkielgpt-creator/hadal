@@ -1,14 +1,24 @@
 {
  "name": "Hadal",
- "version": "0.7",
- "date": "26 December 2026",
+ "version": "0.8",
+ "date": "27 December 2026",
  "memo": [],
- "build": 7,
- "hash": "151e32c407",
+ "build": 8,
+ "hash": "4d982d2a02",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.7",
+   "date": "26 December 2026",
+   "memo": [
+    "Isaude gives directions that follow your route. Wick, Corrow and the keepers have new dialogue, and the log and inscriptions are easier to follow.",
+    "Conversations wait for you to continue. In Settings under Words you can turn on automatic dialogue and adjust dialogue size separately from menus.",
+    "Subtitles share one space with notices, away from the touch controls. Long replies and pages scroll.",
+    "A clue at each fork describes the room ahead. On a phone, face a path to read its clue or open the list to compare all the paths."
+   ]
+  },
   {
    "version": "0.6",
    "date": "26 December 2026",
@@ -73,18 +83,22 @@
    ]
   }
  ],
- "size": 29563003,
- "wire": 23796902,
- "list": "41e8084471c732602c89dfa0c5b9509544ded330a77a98fe637ad1ecb1dad005",
+ "size": 89600700,
+ "wire": 86620510,
+ "list": "570914620897d487adcd3efe1aabed827d3c7cc3cd8055a38e53d0bcaf55a62b",
  "whole": [
-  33074067,
-  "84c37dfe707255c6bf1a6e3a5d4565bfb878f514923d69b279eaf5cc435012be",
-  23161918
+  147594870,
+  "c6d46fe9535af283bcba9f72a5f656399186e533871f6372c2c89f52a4e8f021",
+  106082686
  ],
  "details": [
-  "Isaude gives directions that follow your route. Wick, Corrow and the keepers have new dialogue, and the log and inscriptions are easier to follow.",
-  "Conversations wait for you to continue. In Settings under Words you can turn on automatic dialogue and adjust dialogue size separately from menus.",
-  "Subtitles share one space with notices, away from the touch controls. Long replies and pages scroll.",
-  "A clue at each fork describes the room ahead. On a phone, face a path to read its clue or open the list to compare all the paths."
+  "Every blow leaves its own wound, in flesh, shell, stone or wax, and blood runs, spreads and thins in the water. Limbs come off, and a staggered foe can be finished in new ways.",
+  "Isaude and most of the creatures have new bodies and new ways to move, strike, fall and die. Look for the Haul Hound, the Gleaner, the Mantle Fencer, the Lantern Widow and the Slag Penitent.",
+  "A new region burns beyond the Sounding Stair: the Foundry of Black Smokers, kept by Tamsin the bellfounder.",
+  "Fish, rays, undergrowth and far landmarks fill every region. Jars, casks and baskets break, and you can throw them on your chain. Some foes throw them at you.",
+  "Choose Ring the bell at a beacon beyond the Shoal to fight waves for gifts and nacre. Fight rooms offer dares.",
+  "The dialogue is written again to make sense the first time, with a handbook in the book you open at a beacon. Every weapon, step and conversation has sounds of its own, and nothing keeps sounding after a fight.",
+  "The camera frames every fight: you and your foe stay clear of your thumbs and the life bars, and scenery in the way opens.",
+  "The game does less work for each frame on a phone, and Balanced draws fewer pixels for nearly the same picture. This update is a large download, so use Wi-Fi."
  ]
 }
