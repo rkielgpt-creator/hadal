@@ -152,6 +152,22 @@ for (const [region, id] of [['parish', 'isa.ebb.before'], ['kelp', 'isa.sis.befo
   Story.entered(room);
   listen(30, () => heard(id));
   check(heard(id), 'Nobody said who is in ' + lair.tpl);
+  // after a fight in that room it is the first thing she says
+  hush();
+  delete Story.H[id];
+  Story.entered(room);
+  listen(5, () => heard(id));
+  Story.drop();
+  said.length = 0;
+  Story.entered(room);
+  G.combat = 1;
+  listen(20);
+  check(!said.length, 'Small talk or an introduction in the middle of a fight: ' + said);
+  G.combat = 0;
+  Story.quiet = 9;
+  Story.moment('teach:nacre');
+  listen(8, () => said.length);
+  check(said[0] === id, 'After the fight she went on about something else: ' + said);
   Story.tick(1);
   Story.entered(lair);
   check(Story.run && Story.run.lines[0].id === id, 'Cut off at the door of ' + lair.tpl);

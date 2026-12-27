@@ -295,6 +295,21 @@ function rayMesh(k, fine) {
   return { v: new Float32Array(v), ix: new Uint16Array(ix), n: v.length / 9, k: ix.length };
 }
 // ─── swimming. i_a: where, how long; i_b: which way it points, how far it rolls; i_c: where the beat of its tail stands, how hard it beats, how it bends, a number of its own; i_d: fins spread, light of its own
+// how far from its middle any point of a body can get, in lengths of it, however it beats and turns: VS_FISH at its widest
+// (a beat of 1.5 and a turn of .5, the most that Swarm.swim and put allow)
+function fishReach(k, v) {
+  const g = k.gait || [0.02, 0.165, 6.1, 0];
+  let r = 0;
+  for (let i = 0; i < v.length; i += 9) {
+    const x = abs(v[i]),
+      z = v[i + 2],
+      s = 0.5 - z,
+      t = max(-0.24 - z, 0),
+      m = g[3] > 0.5 ? pow(x * 2, 1.5) * (g[0] + 1.5 * g[1]) + t * t * 0.46 + t * 0.05 : 2.1 * abs(g[0] - 0.082 * s + g[1] * s * s) + 0.5 * (s - 0.34) * (s - 0.34) + (v[i + 6] > 1.5 ? 0.12 * abs(v[i + 8]) : 0);
+    r = max(r, hypot(x, v[i + 1], z) + m);
+  }
+  return r;
+}
 const VS_FISH =
   GLSL_COMMON +
   `

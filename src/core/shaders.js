@@ -62,11 +62,13 @@ float visAt(vec3 p){float a=texture(uVis,clamp((p-uVLo)/uVSz,.01,.99)).r;if(uVis
 `;
 // Rotate one fixed disk per pixel. Emit literal offsets to avoid both
 // dynamic array indexing and a trigonometric call for each shadow tap.
-function shadowTaps(n, spiral) {
+// moving: the map of the moving things is kept as a page cut out of the whole (ShadowGrid). The tap is worked out where it always
+// was, then carried on to the page.
+function shadowTaps(n, spiral, moving) {
   return Array.from({ length: n }, (_, i) => {
     const a = Math.fround(i * Math.fround(spiral ? 2.39996 : 1.5708)), r = spiral ? Math.sqrt((i + 0.5) / n) : 1.5;
     const v = 'vec2(' + (r * Math.cos(a)).toFixed(10) + ',' + (r * Math.sin(a)).toFixed(10) + ')';
-    return 'r+=texture(tex,vec3(s.xy+' + v + '*spin,s.z));';
+    return 'r+=texture(tex,vec3(' + (moving ? '(s.xy+' + v + '*spin-uPage.xy)*uPage.z' : 's.xy+' + v + '*spin') + ',s.z));';
   }).join('\n');
 }
 const GLSL_LIGHT = `
@@ -100,6 +102,21 @@ float shadowFade(sampler2DShadow tex,vec3 s,mat2 spin){
  ${shadowTaps(4,false)}
  return r*.25;
 }
+// the moving things' map: uCast has a bit for each cell of 32 by 32 that anything is drawn into or beside (row y is word y); a point
+// in any other cell is lit, as the empty map would have answered. uPage: where the page that is kept begins, and how many times
+// it goes into the whole
+uniform highp uvec4 uCast[8];uniform vec3 uPage;
+float movingDisk(sampler2DShadow tex,vec3 s,mat2 spin){
+ float r=0.;
+ #ifdef HQ
+ ${shadowTaps(8,true,true)}
+ return r*.125;
+ #else
+ ${shadowTaps(4,true,true)}
+ return r*.25;
+ #endif
+}
+bool mayCast(vec2 uv){ivec2 t=clamp(ivec2(uv*32.),ivec2(0),ivec2(31));return (uCast[t.y>>2][t.y&3]&(1u<<uint(t.x)))!=0u;}
 float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
  vec3 q=p+n*(.035+.05*(1.-nl)),s=(uMS*vec4(q,1.)).xyz*.5+.5;
  mat2 spin=r2((ign(fc)+uFrm)*TAU);float sh=1.;
@@ -110,8 +127,8 @@ float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
   sh=mix(sh,s2,uShK);
  }
  s=(uMD*vec4(p+n*.018,1.)).xyz*.5+.5;
- if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997))))
-  sh*=shadowDisk(uShD,vec3(s.xy,s.z-.0012),spin*(1.9*uShT.y));
+ if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997)))&&mayCast(s.xy))
+  sh*=movingDisk(uShD,vec3(s.xy,s.z-.0012),spin*(1.9*uShT.y));
  return sh;}
 `;
 // ─── uber vertex shader: SKIN | INST | plain, REFL / DEPTH variants
@@ -214,7 +231,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -247,7 +264,7 @@ void clothPaint(inout vec3 alb,inout float rough,inout float metal,inout float e
  float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao=mix(.55,1.,smoothstep(0.,.35,u.y));}
 #endif
 // dx, dy: the slopes of p, taken by the caller where every pixel passes
-vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);
+vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);dx+=dx*uMip.y;dy+=dy*uMip.y;
  if(w.x>.04){vec4 a=textureGrad(uDet,vec3(p.zy,l),dx.zy,dy.zy);vec2 t=a.xy*2.-1.;dn+=vec3(0.,t.y,t.x)*w.x;r+=a*w.x;}
  if(w.y>.04){vec4 a=textureGrad(uDet,vec3(p.xz,l),dx.xz,dy.xz);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
  if(w.z>.04){vec4 a=textureGrad(uDet,vec3(p.xy,l),dx.xy,dy.xy);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
@@ -259,7 +276,7 @@ void main(){
  vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
  #ifdef PIC
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
- if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.)),b=texture(uPic,vec3(vPc,1.));nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
+ if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
  #endif
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
@@ -290,7 +307,7 @@ void main(){
  // What lies about on the ground, in drifts that gather in hollows and at the foot of things. Every piece has a rank: a thin scatter shows the first
  // of them whole and leaves out the rest, down to the shade they throw. Far off, where pieces are smaller than pixels, they count by their number
  if(uCoat.z>0.){vec4 nz=texture(uCau,vP.xz*.045+.31);float cov=min(uCoat.z+((nz.b-.5)*1.5+(nz.a-.5)*.7)*uCoat.w+(1.-vK.r)*.45,1.)*(1.-bare)*smoothstep(.55,.85,n0.y);
-  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=textureGrad(uDet,vec3(g,uCoat.x),gx,gy);
+  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=textureGrad(uDet,vec3(g,uCoat.x),gx+gx*uMip.y,gy+gy*uMip.y);
    float t=1.-.82*cov,la=length(gx),lb=length(gy),far=smoothstep(1.2,6.,max(min(la,lb),max(la,lb)*.35)*float(textureSize(uDet,0).x));lain=mix(clamp((c.b-t)/.035+.5,0.,1.),cov*.85,far);
    float under=clamp((c.b*5.26-t)/(1.05-t),0.,1.)*step(c.b,.2)*(1.-far);float h=clamp(c.a,0.,1.)*3.;vec4 hue=h<1.?mix(uHues[0],uHues[1],h):h<2.?mix(uHues[1],uHues[2],h-1.):mix(uHues[2],uHues[3],h-2.);
    alb=mix(alb*(1.-.55*under),mix(hue.rgb*mix(.5,1.2,smoothstep(.25,.85,c.b)),alb,.15),lain);rough=mix(rough,hue.a,lain);ao=mix(ao*(1.-.35*under),vK.r,lain);N=normalize(vR*normalize(nm+mix(dn*ds,vec3(c.x*2.-1.,0.,c.y*2.-1.),lain)));}}
@@ -699,6 +716,36 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,u
  vec3 y=a_(h),a=max(lo,m1-sd*mix(1.15,.85,body)),b=min(hi,m1+sd*mix(1.15,.85,body)),cc=(a+b)*.5,e=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/e);float mx=max(r.x,max(r.y,r.z));if(mx>1.)y=cc+d/mx;
  float mv=length((v-uv)*n),k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,.80,body);o=vec4(b_(mix(m,y,k)),1.);if(!(o.r>=0.))o=vec4(c.rgb,1.);}
 // Preserve identical history while the transparent pass edits only the display.
+void main(){resolveHistory();history=o;}`;
+// ─── the same, into a larger picture than the one that was drawn (R.up). Every pixel of the large one takes what the small one
+// has near it, the nearer the more, and keeps the weight of all it has gathered in the history's alpha: a pixel that lost its past
+// starts from the smooth small picture and is sharp again within a few frames. The shake has more places to stand (R.shake), and the
+// history is read where the pixel itself was, not where the shaken sample was
+const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
+vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
+vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
+void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize(uH,0)),ph=1./nh,rr=nh*px;
+ // the sample nearest this pixel, and how far off it stands, in pixels of the large picture
+ vec2 sp=(uv+uJit)*n,ce=floor(sp)+.5,d0=ce-sp,su=ce*px,e=d0*rr;vec4 c=texture(uC,su);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a,w=exp(-uUp.x*dot(e,e)),ws=w;vec3 cur=m*w;
+ #ifdef HQ
+ const int K=8;vec2 D[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),vec2(1,1),vec2(-1,1),vec2(1,-1),vec2(-1,-1));
+ #else
+ const int K=4;vec2 D[4]=vec2[4](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1));
+ #endif
+ float z=texture(uZ,su).r;vec2 zo=vec2(0.);
+ for(int i=0;i<K;i++){vec4 t=texture(uC,su+D[i]*px);vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;if(i<4){float q=texture(uZ,su+D[i]*px).r;if(q<z){z=q;zo=D[i]*px;la=t.a;}}}
+ float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));cur/=ws;
+ vec3 soft=texture(uC,uv+uJit).rgb;
+ int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(soft,0.);return;}
+ vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
+ if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(soft,0.);return;}
+ vec3 h;float W;
+ {vec2 p=v*nh-.5,f=fract(p);p=floor(p)+.5;vec2 g=1.-f,w0=uUp.w*f*g*g,w3=uUp.w*f*f*g,w1=1.+f*f*((uUp.w+2.)*f-uUp.w-3.),w2=1.-w0-w1-w3,w=w1+w2,t1=(p+w2/w)*ph,t0=(p-1.)*ph,t3=(p+2.)*ph;vec4 mid=texture(uH,t1);W=mid.a;
+  vec4 a=vec4(texture(uH,vec2(t1.x,t0.y)).rgb,1.)*w.x*w0.y+vec4(texture(uH,vec2(t0.x,t1.y)).rgb,1.)*w0.x*w.y+vec4(mid.rgb,1.)*w.x*w.y+vec4(texture(uH,vec2(t3.x,t1.y)).rgb,1.)*w3.x*w.y+vec4(texture(uH,vec2(t1.x,t3.y)).rgb,1.)*w.x*w3.y;h=max(a.rgb/a.a,0.);}
+ float mv=length((v-uv)*nh);vec3 y=a_(h),sl=(sd*uUq.x+uUq.y)*(1.-body)*(1.-clamp(mv*uUq.z,0.,1.)),a=max(lo,m1-sd*mix(1.15,.85,body))-sl,b=min(hi,m1+sd*mix(1.15,.85,body))+sl,cc=(a+b)*.5,ex=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/ex);float mx=max(r.x,max(r.y,r.z));if(mx>1.){y=cc+d/mx;W/=mx;}
+ float k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,uUq.w,body);W=min(W,uUp.y*k/(1.-k));
+ cur=mix(a_(soft),cur,clamp(W*uUp.z,0.,1.));
+ o=vec4(b_(mix(y,cur,ws/(W+ws))),W+ws);if(!(o.r>=0.))o=vec4(soft,0.);}
 void main(){resolveHistory();history=o;}`;
 // ─── bloom
 const FS_DOWN = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uFirst;vec3 s(vec2 p){return min(texture(uC,p).rgb,vec3(40.));}

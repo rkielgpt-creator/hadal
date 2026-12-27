@@ -53,9 +53,68 @@ G.pause = async () => {};
 view();
 const home = JSON.stringify([R.hr, R.vLo, R.vSz]);
 const list = R.casters(R.sea.a), before = draws;
-check(list.length > 1 && !R.castSome(R.sea.a, list, 1), 'expected a partial sea shadow');
-check(draws === before + 1 && R.castSome(R.sea.a, list, 1e12), 'sea shadow job did not progress');
-check(draws === before + list.length, 'shadow job skipped or repeated geometry');
+// The sea's shadow sends each prop by itself. Work out independently, from the corners of every box, which props the map can
+// hold and at which level of detail, and compare with what is submitted. The pace must stay that of whole clusters.
+const expected = [], submitted = [], cast = Mesh.prototype.draw, texel = (2 * R.sea.r) / R.Q.shS, mid = R.sea.a.c;
+const old = s => (s.vao2 && s.c && dist2(s.c, mid) - s.rad > 17 ? 1 : 0),
+  price = s => ((old(s) && s.mesh.k2 ? s.mesh.k2 : s.mesh.k) / 3) * (s.n || 1);
+for (const s of list) {
+  const inst = Batches.lists.get(s.vao);
+  if (!inst || !s.n || s.kind === 'terr' || s.kind === 'plain') {
+    expected.push('whole-' + s.mesh._no + '-' + (s.mesh.k2 ? old(s) : 0));
+    continue;
+  }
+  for (let i = 0; i < inst.n; i++) {
+    const b = inst.boxes, k = i * 6, r = hypot(b[k + 3], b[k + 4], b[k + 5]);
+    if (2 * r < texel) continue;
+    if (!list.planes.every(p => {
+      for (let mask = 0; mask < 8; mask++) {
+        let d = p[3];
+        for (let a = 0; a < 3; a++) d += p[a] * (b[k + a] + (mask & (1 << a) ? 1 : -1) * b[k + 3 + a]);
+        if (d >= 0) return true;
+      }
+      return false;
+    })) continue;
+    expected.push(inst.first + i + '-' + (s.mesh.k2 && hypot(b[k] - mid[0], b[k + 2] - mid[2]) - r > 17 ? 1 : 0));
+  }
+}
+Mesh.prototype.draw = function (vao, n, lod) {
+  lod = lod && this.k2 ? 1 : 0;
+  let found = false;
+  for (const inst of this.live) {
+    const port = lod ? inst.light2 : inst.light;
+    if (vao === (lod ? inst.vao2 : inst.vao)) for (let i = 0; i < n; i++) submitted.push(inst.first + i + '-' + lod);
+    else if (port && vao === port.vao) for (let i = 0; i < n; i++) submitted.push(port.ids[i] + '-' + lod);
+    else continue;
+    check(n > 0 && n <= (port && vao === port.vao ? port.count : inst.n), 'shadow batch of the wrong length');
+    found = true;
+    break;
+  }
+  if (!found) {
+    check(n === undefined, 'shadow VAO not owned by mesh');
+    submitted.push('whole-' + this._no + '-' + lod);
+  }
+  return cast.call(this, vao, n, lod);
+};
+check(list.length > 1 && !R.castSome(R.sea.a, list, 1) && list.cursor === 1, 'expected a partial sea shadow');
+while (list.cursor < list.length) {
+  let i = list.cursor, budget = 90000;
+  while (i < list.length && budget > 0) budget -= price(list[i++]);
+  const done = R.castSome(R.sea.a, list, 90000);
+  check(list.cursor === i && done === (i === list.length), 'shadow changed pace');
+}
+Mesh.prototype.draw = cast;
+check(expected.length && new Set(submitted).size === submitted.length, 'a shadow caster was sent twice');
+check(expected.sort().join() === submitted.sort().join(), 'shadow caster membership or detail changed');
+const shadowDraws = draws - before;
+check(shadowDraws < list.length, 'no shadow batches merged');
+// Drawn again, nothing has changed: the lists already on the graphics card are used as they are.
+check(R.castSome(R.sea.a, R.casters(R.sea.a), 1e12), 'whole sea shadow left unfinished');
+const loads = gl.bufferData;
+let sent = 0;
+gl.bufferData = (...a) => (sent++, loads.apply(gl, a));
+check(R.castSome(R.sea.a, R.casters(R.sea.a), 1e12) && !sent, 'an unchanged shadow list was uploaded again');
+gl.bufferData = loads;
 await region('parish');
 // Contact shade must query the real ground instead of assuming sea level.
 let samples = 0;
@@ -85,4 +144,4 @@ await World.windows([352, 0, 416], true);
 await World.regrow({ seed: 4934 });
 check(R.hr[0] <= 0 && R.hr[0] + R.hr[2] >= 0 && R.hr[1] <= 0 && R.hr[1] + R.hr[3] >= 0,
   'new descent kept a distant water window');
-return { draws, terrain, regions: 3, shadowCasters: list.length };
+return { draws, terrain, regions: 3, shadowCasters: list.length, shadowDraws };
