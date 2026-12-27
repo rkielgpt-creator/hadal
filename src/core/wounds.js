@@ -1380,25 +1380,10 @@ class Blow {
       );
     }
   }
-  // the edge has left: a spurt follows, then it runs and drips
+  // the edge has left: what it opened gives what it has, then it runs and drips
   drain(w, s) {
-    const o = this.o,
-      soft = !(MATTER[w.matter].hard > 0.5);
-    if (Wounds.level === 'none' || !s.run || !soft) return;
-    const at = out => w.on && w.h.line >= 0 && w.world(out);
-    if (w.D > 0.012 && !s.dust)
-      Spill.pour(w.world([0, 0, 0]), {
-        blood: s,
-        rate: min(1.6, w.D * 26 * s.run) * o.power,
-        time: 0.5 + w.D * 16,
-        speed: 1.5,
-        pulse: 1,
-        follow: (p, d) => {
-          if (!at(p)) return false;
-          w.h.turnWorld(w.bone, w.nn, d);
-          d[1] += 0.35;
-        },
-      });
+    if (Wounds.level === 'none' || !s.run || MATTER[w.matter].hard > 0.5) return;
+    if (!s.dust) Spill.bleed(w, s, this.o.power || 1);
     w.drip = 0.4;
     Runs.from(w, s);
   }
