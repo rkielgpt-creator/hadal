@@ -19,6 +19,7 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
     surf: [],
     flames: [],
     smoke: [], // mouths of chimneys: { p, s: how wide }
+    steady: [], // steady lights without a flame: { p, c: colour, k: strength }
     waves: [], // rings that run out by themselves: { i, x, z, w, r, end, v }
     q: 1,
     n: 2048, // flecks in the air at once. One more takes the place of the oldest

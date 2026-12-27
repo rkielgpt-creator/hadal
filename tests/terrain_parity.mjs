@@ -29,6 +29,7 @@ function run(X, M, id, stats) {
   const { lat, puts, ...result } = X.runAll(X.buildNode(M, id));
   stats.push(performance.now() - start);
   delete result.node.heard; // what can be heard in a room is newer than 0.4
+  delete result.steady; // and so is light from what glows without a flame
   result.solids = result.solids.map(s => s.slice(0, 3)); // so is what a blade is told that it hit (MADE in src/gen/heard.js), after its place and its width
   return { result, lat };
 }

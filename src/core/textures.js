@@ -44,14 +44,15 @@ const LAYERS = [
   'SHINGLE',
   'WRACK',
   'CINDER',
+  'SINTER',
 ];
 // how strongly each layer dents the surface, and which keep their height unmixed because the shader cuts or lights by it
 const LAYER_N = [3.2, 2.2, 2.6, 2.6, 2.0, 2.4, 2.4, 2.4, 2.4, 3.2, 2.8, 1.2, 3.4, 2.2, 2.6, 2.4].concat([
-  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6,
+  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 2.9, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6, 4.2,
 ]);
-const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
-// From here on a layer is not a surface but what lies about on one: b is the rank of each piece in the heap and a is its colour (FS_DETAIL_H3).
-const COATS = 38;
+const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2, 42: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
+// These four are not surfaces but what lies about on one: b is the rank of each piece in the heap and a is its colour (FS_DETAIL_H3).
+const isCoat = i => i >= 38 && i <= 41;
 // what the surface does with light beyond the usual: [coat (a clear wet skin over it), fuzz (velvet, wool, moss), through (light passes from behind), kind: 1 cut-out net, 2 glowing cracks, 3 mother of pearl]
 const LAYER_K = new Float32Array(48 * 4);
 // the colour that gathers in the depths of each layer (multiplies the paint there): blood in marrow, red clay under gold leaf
@@ -76,6 +77,7 @@ for (const [i, ...k] of [
   [31, 0.7, 0, 0, 0],
   [33, 1, 0, 0.8, 0],
   [35, 0.6, 0, 0, 0],
+  [42, 0, 0, 0, 2],
 ])
   LAYER_K.set(k, i * 4);
 for (const [i, ...k] of [
@@ -105,6 +107,7 @@ for (const [i, ...k] of [
   [35, 0.6, 0.65, 0.8],
   [36, 0.66, 0.66, 0.56],
   [37, 0.6, 0.56, 0.54],
+  [42, 0.6, 0.46, 0.38],
 ])
   LAYER_T.set(k, i * 3);
 const HARD = [0, 1, 2, 3, 4, 9, 10]; // painted by the first program
@@ -230,9 +233,14 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
  else if(uL==22){ // net: twine knotted into diamonds. Height is also the cut-out
   vec2 w=vec2(fb(u,4,3,1),fb(u,4,3,5))*.055;vec2 q=vec2(u.x+u.y,u.x-u.y)*7.+w*vec2(7.);vec2 f=fract(q)-.5;float wd=.085;float a=abs(f.x)/wd,b=abs(f.y)/wd;float ta=.5+.5*sin((f.y+f.x*.7)*TAU*7.),tb=.5+.5*sin((f.x+f.y*.7)*TAU*7.);
   float ha=a<1.?sqrt(1.-a*a)*(.70+.24*ta):0.,hb=b<1.?sqrt(1.-b*b)*(.70+.24*tb):0.;float k=length(f*vec2(1.,1.18))/.205;float hk=k<1.?sqrt(1.-k*k)*(.92+.08*sin(atan(f.y,f.x)*3.+k*7.)):0.;h=max(max(ha,hb),hk);r=.66+.2*ta;}
- else if(uL==23){ // cooled lava: ropy plates over deep cracks. The depth of the crack decides how it glows
-  vec2 q=u+vec2(fb(u,4,4,1),fb(u,4,4,9))*.10;vec3 v=vor(q*5.,5,6,1.),v2=vor(q*13.,13,4,1.);float c1=smoothstep(.0,.20,v.y-v.x),c2=smoothstep(.0,.13,v2.y-v2.x);float cm=step(.35,fract(v.z*7.));float rope=.5+.5*sin((q.y*15.+fb(u,5,3,3)*3.4+v.z*9.)*TAU);vec3 p=vor(u*48.,48,2,1.);
-  float pit=smoothstep(.30,.08,p.x)*step(.62,p.z);h=c1*mix(1.,c2*.72+.28,cm*.8)*(.62+.20*rope*rope+fb(u,9,5,3)*.55-pit*.25);h=.06+h*.94;r=.52+fb(u,10,4,2)*.6-.14*rope;}
+ else if(uL==23){ // cooled slag: a skin that wrinkled into ropes while it still ran, tore open as it shrank, and let its bubbles out. Its cracks open and close along their way, and their depth decides how they glow
+  vec2 w1=vec2(fb(u,3,4,1),fb(u,3,4,9)),tooth=vec2(fb(u,38,3,6),fb(u,38,3,7)),q=u+w1*.17+tooth*.012;vec2 e=vob(q*4.,4,5),e2=vob(q*10.+w1*.6,10,11);
+  float wide=smoothstep(-.20,.26,fb(u,4,3,21)+(e.y-.5)*.42),c1=e.y<.16?0.:pow(max(0.,1.-e.x/(.018+.17*wide)),.75)*(.45+.55*wide),near=smoothstep(.34,.04,e.x);
+  float wide2=smoothstep(.02,.26,fb(u,7,2,27)+(e2.y-.55)*.4)*(.35+.65*near),c2=pow(max(0.,1.-e2.x/(.012+.13*wide2)),.8)*wide2;
+  float calm=smoothstep(-.10,.16,fb(u,3,3,33)),run=q.y*11.+fb(u,2,3,35)*11.,rope=mix(.5-.5*cos(fract(run)*TAU),sqrt(1.-pow(abs(fract(run)*2.-1.),2.6)),.35*smoothstep(-.05,.25,fb(u,4,2,36))),fold=fb2(u+w1*.2,ivec2(3,22),3,8);
+  vec4 b1=vod(u*17.+w1*2.,17,41,1.),b2=vod(u*39.+w1*3.,39,43,1.);float many=smoothstep(.0,.24,fb(u,5,2,51)),d1=b1.z/(.16+.26*fract(b1.w*7.)),d2=b2.z/(.18+.2*fract(b2.w*5.)),h1=step(.72,b1.w)*(.3+.7*many),h2b=step(.6,b2.w)*many;
+  float pit=max(smoothstep(1.,.62,d1)*h1,smoothstep(1.,.5,d2)*h2b*.7),lip=smoothstep(1.7,1.08,d1)*smoothstep(.8,1.08,d1)*h1;
+  h=.70+(rope-.6)*.24*(1.-calm*.75)+fold*.22+fb(u,5,4,2)*.20+lip*.07-pit*.30+tooth.x*.05;h=mix(h,.06+.10*fb(u,14,3,4),clamp(max(c1,c2*.82),0.,1.));r=.40+calm*-.10+pit*.25+fb(u,12,4,2)*.42+c1*.35;}
  else if(uL==24){ // soot: fur of dust, flakes that curl, threads of cobweb
   vec3 v=vor(u*19.+fb(u,9,3,3)*1.4,19,5,1.);float fl=smoothstep(.0,.22,v.y-v.x)*step(.5,v.z);float th=1.-abs(fb(u,9,4,6))*7.;h=.36+fb(u,12,5,2)*.75+fl*.16+max(th,0.)*.10;r=.72+fb(u,16,3,5)*.4;}
  else if(uL==25){ // velvet: pile, crushed this way and that
@@ -266,6 +274,11 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
   vec4 a=vod(u*15.+t*.10,15,5,1.),b=vod(u*34.+t*.14,34,8,1.);float pit=max(smoothstep(.40,.06,a.z)*step(.74,a.w)*soft,smoothstep(.44,.10,b.z)*step(.60,b.w)*(.12+.88*soft)*.62);
   float f=fb(u,5,5,21)+t.x*.05,fall=smoothstep(.115,.135,f),lip=smoothstep(.085,.12,f)*(1.-fall);vec2 v=vob(q*3.+t*.035,3,2);float cr=smoothstep(.013,.0,v.x)*step(.66,v.y)*smoothstep(.0,.16,fb(u,3,3,31));
   h=.60+n*.10+run*.10+g*(.09+.16*fall)-fall*.13+lip*.03-pit*.30-cr*.30;r=.50+n*.24+g*.22+fall*.12+pit*.14;k=.55+n*.16+run*.14+g*.10-fall*.07-pit*.26-cr*.40;}
+ else if(uL==42){ // sinter: what hot water leaves where it meets the cold. Grapes upon grapes that ran together, thin crusts, and the pores it came out of
+  vec2 q=u+vec2(fb(u,5,3,1),fb(u,5,3,9))*.09;float run=fb2(q,ivec2(8,2),3,4),n=fb(u,4,4,2),sm=smoothstep(-.10,.22,fb(u,4,3,17));h=.20+run*.20+n*.22;float up=0.;
+  for(int j=0;j<3;j++){int c=j==0?7:j==1?16:35;vec4 v=vod(q*float(c)+vec2(fb(u,c,2,j+3),fb(u,c,2,j+13))*.45,c,5+j*7,1.);float s=.50+.22*v.w,d=v.z/s;if(d>=1.)continue;float z=sqrt(1.-d*d)*(j==0?.30:j==1?.21*(.4+.6*sm):.12*(.25+.75*sm))*(.7+.3*v.w);h+=z;up+=z;}
+  vec4 a=vod(q*9.+3.,9,41,1.);float e=a.z/.20,pore=step(.80,a.w)*smoothstep(1.,.55,e),lip=step(.80,a.w)*smoothstep(1.9,1.05,e)*smoothstep(.7,1.,e);float fine=fb(u,64,3,7);
+  h+=lip*.12-pore*.42+fine*.07;r=.60+n*.2+fine*.3-up*.35+pore*.2;k=clamp(.10+up*1.25+run*.14+n*.12+lip*.18-pore*.5+fine*.12,0.,1.);}
  else { // steel, ground flat and polished along the plate: strokes that cross at narrow angles, hairlines from use, pinpricks. Even all over, so that a plate shows no patch twice
   #define ST(a,b,p,q,s) fb2(vec2(u.x*a+u.y*b,u.y*a-u.x*b),ivec2(p,q),2,s)
   float lay=ST(1.,0.,3,128,3)*.55+ST(4.,1.,1,31,5)*.45+ST(4.,-1.,1,29,7)*.40+ST(3.,-2.,1,26,9)*.22,hair=max(scratch(u,9,14,.016),max(scratch(u,13,17,.020)*.7,scratch(u,21,24,.030)*.45));vec4 a=vod(u*31.,31,5,1.),b=vod(u*53.,53,8,1.);
@@ -391,7 +404,7 @@ function makeTextures(size, P) {
   gl.disable(gl.BLEND);
   for (let i = 0; i < n; i++) {
     tmp.bind();
-    (i >= COATS ? P.detH3 : i > 15 ? P.detH2 : HARD.includes(i) ? P.detH : P.detH1).use().set('uL', i);
+    (isCoat(i) ? P.detH3 : i > 15 ? P.detH2 : HARD.includes(i) ? P.detH : P.detH1).use().set('uL', i);
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, 0, i);
@@ -416,7 +429,7 @@ function makeTextures(size, P) {
     for (let i = 0; i < n; i++) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, l, i);
-      P.detM.set('uLay', i).set('uGl', i < COATS ? 1 : 0);
+      P.detM.set('uLay', i).set('uGl', isCoat(i) ? 0 : 1);
       fsTri();
     }
   }
