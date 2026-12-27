@@ -57,7 +57,7 @@ const MAXP = 1500,
       this.gn = ix.length;
       gl.bindVertexArray(null);
     },
-    // o: {p,v,t(ype),s(ize),s1(end size),c[r,g,b],a(lpha 0=additive),l(ife),g(ravity),d(rag),st(retch),r(ot),w(spin),up(delay before gravity flips),fl(oor)}
+    // o: {p,v,t(ype),s(ize),s1(end size),c[r,g,b],a(lpha 0=additive),l(ife),g(ravity),d(rag),st(retch),r(ot),w(spin),up(delay before gravity flips),fl(oor),cool(s from white to red),th(ickness of a thread, t 10)}
     add(o) {
       if (this.list.length > MAXP - 260) return;
       o.t0 = o.l;
@@ -149,8 +149,8 @@ const MAXP = 1500,
         B[k + 2] = p[2];
         B[k + 3] = s;
         B[k + 4] = c[0] * f;
-        B[k + 5] = c[1] * f;
-        B[k + 6] = c[2] * f;
+        B[k + 5] = c[1] * (o.cool ? f * f : f); // what burns goes from white through yellow to red
+        B[k + 6] = c[2] * (o.cool ? f * f * f : f);
         B[k + 7] = (o.a || 0) * f;
         B[k + 8] = v[0];
         B[k + 9] = v[1];
@@ -158,7 +158,7 @@ const MAXP = 1500,
         B[k + 11] = o.st || 0;
         B[k + 12] = o.t || 0;
         B[k + 13] = o.r;
-        B[k + 14] = o.t === 5 || fire ? u : 1;
+        B[k + 14] = o.t === 5 || fire ? u : o.t === 10 ? o.th : 1;
         B[k + 15] = o.sd;
       }
       // standing flames near the camera, each with its own soft halo
@@ -245,13 +245,36 @@ const MAXP = 1500,
       }
     },
     // ── recipes ──
+    // grains of what was struck, burning as they fly: thin, many, fast at first and soon held back, white and then red. They go the way of the blow. No star over the
+    // place: a small glow, gone in three frames. Of a blow that is being struck just here Impact knows more: soft things give none at all
     sparks(p, n = 14, dir = [0, 1, 0], c = [3.2, 1.7, 0.6], sp = 6, star = 0.42) {
-      n = (n * this.q) | 0;
-      for (let i = 0; i < n; i++) {
-        const v = vadd(vmul(dir, rnd(0.3, 1) * sp * 0.6), [rnd(-1, 1) * sp * 0.5, rnd(-0.2, 1) * sp * 0.5, rnd(-1, 1) * sp * 0.5]);
-        this.add({ p, v, t: 2, s: rnd(0.008, 0.018), c, l: rnd(0.18, 0.55), g: -9, d: 1.6, st: 0.9, fl: 0.02 });
+      const b = Impact.at(p);
+      if (b) {
+        if (!b.hard) return;
+        dir = vnorm([dir[0] * 0.4 + b.v[0] + b.n[0] * 0.5, dir[1] * 0.4 + b.v[1] + b.n[1] * 0.5 + 0.1, dir[2] * 0.4 + b.v[2] + b.n[2] * 0.5]);
       }
-      this.add({ p, t: 6, s: star, s1: star * 0.24, c: vmul(c, 0.9), l: 0.13 });
+      const m = (n * this.q * 1.3) | 0,
+        fl = max(0, World.height(p[0], p[2])) + 0.012;
+      for (let i = 0; i < m; i++) {
+        const k = sp * (0.25 + 1.45 * random() ** 1.6),
+          e = 0.34 * k,
+          s = rnd(0.0016, 0.0034),
+          h = rnd(1.1, 2.4);
+        this.add({
+          p,
+          v: [dir[0] * k + rnd(-e, e), dir[1] * k + rnd(-e, e) + rnd(0, 0.12 * sp), dir[2] * k + rnd(-e, e)],
+          t: 2,
+          s,
+          c: [c[0] * h, c[1] * h, c[2] * h],
+          l: rnd(0.12, 0.5),
+          g: -8,
+          d: 3.4,
+          st: 0.0075 / s,
+          fl,
+          cool: 1,
+        });
+      }
+      if (n > 3) this.add({ p, t: 0, s: star * 0.24, s1: star * 0.1, c: vmul(c, 0.3), l: 0.06 });
     },
     // A lick of fire: white where it is thick, red where it tears, gone when it has cooled. It hides what is behind it, so many of them do not add up to
     // white. c: how bright each colour is, [1, 1, 1] is a wood fire. o: anything a particle can have
