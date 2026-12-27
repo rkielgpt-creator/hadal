@@ -22,6 +22,19 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 6. `standing(B, dt)` is breath and fidgets. `over(P, dt)` is for what happens during a move: `this.at(t, 'key', fn)` runs once.
 7. `glow(dt)` and `lights(L)`. One light at most, and only if it means something.
 
+## Where a Walker's hands and weapon may not go
+
+Give a `Walker` `bulk` and it knows how thick it is: its fists, forearms and weapon go round its own body whatever the pose says, and nothing it holds goes into the floor. `bulk: {}` is the hero's build. `{ size, trunk, head, thigh, shin, arm, fore, fist, blade }` are radii in metres, and `size` multiplies them all. Then tell its `rig` about the weapon:
+
+- `held: true` in the constructor when the weapon is a mesh of its own. Draw it at `rig.swordP`, `rig.swordQ`. Left out, hand and weapon are one sculpture, and the wrist does all the turning.
+- `rig.long` and `rig.butt`: how far it reaches from the fist, to its point and to its other end. `rig.wide`: how thick that point is, or, with `rig.belly`, how thick it is that far along. `rig.guard = [u, r, w]`: `u` along it something stands out, `r` on the edge and `w` to the flat side, and it lies flat when it is on the ground. `rig.dig`: how deep it may bite, so make it larger while a slam plays.
+- `fall: { ends: [{ b: 13, p, r, firm: 1, heavy: 2 }] }` for a blade that is part of the hand: `p` is its point in the rest pose. What is only held needs nothing.
+- `getUp: { low, free }`: which way a long shaft points while it gets up, and what it lets go of until it stands.
+
+Its feet stand where `ease` and `stance` have them (`lf`, `rf`, `lfR`, `rfR`), so noticing you is a step. In a move that covers more than 6 metres a second they leave the ground and go with the body.
+
+`WHO=NAME SHOW=12 node tools/dry.mjs tests/carry.js --seed 112` plays every move, every blow against it, its falls and its getting up, and lists what is inside what, and for how long.
+
 ## The facts of a move
 
 `root` (ground covered, `[[t, metres], …]`), `reach`, `hit` (`[[from, to], …]`), `dmg`, `kind` (`'heavy'`), `peak` (top of the wind-up), `release` (no more aiming after this), `hold`, `least` and `most` (how far the lunge may be shortened or stretched), `stop`, `uses: 'armL'`, `next: { other: weight }`, `link`, `feint`. `edge: false` when the harm is done some other way.
