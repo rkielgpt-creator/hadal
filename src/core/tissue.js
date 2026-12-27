@@ -1177,6 +1177,7 @@ class TisSheet {
     this.grav = o.grav === undefined ? 1 : o.grav;
     this.damp = o.damp === undefined ? 2.2 : o.damp;
     this.drag = o.drag === undefined ? 0.55 : o.drag;
+    this.go = 1;
     this.soft = o.soft || 0;
     this.jig = 0;
     this.seed = rnd();
@@ -1477,7 +1478,6 @@ class TisSheet {
       P = this.p,
       X = this.ax,
       N = nu * this.nv,
-      dr = ride ? 1 : this.drag,
       n2 = nu * 2;
     if (k === 0) {
       for (let i = 0; i < n2; i++) {
@@ -1489,6 +1489,7 @@ class TisSheet {
         jy = A.x[nu * 3 + 1] - X[nu * 3 + 1],
         jz = A.x[nu * 3 + 2] - X[nu * 3 + 2],
         j2 = jx * jx + jy * jy + jz * jz;
+      this.go = ride ? 1 : tisGo(this.drag, j2, 0.02);
       if (j2 > 0.09) {
         for (let n = 0; n < N; n++) {
           P[n * 3] += jx;
@@ -1507,7 +1508,8 @@ class TisSheet {
         J[2] = jz;
       }
     }
-    const f = 1 / (n - k);
+    const f = 1 / (n - k),
+      dr = this.go;
     for (let i = 0; i < n2; i++) {
       const o = i * 3,
         dx = (A.x[o] - X[o]) * f,
@@ -1612,19 +1614,8 @@ class TisSheet {
     }
     const ih = 1 / h;
     for (let n = n2; n < N; n++) {
-      const o = n * 3,
-        a = (nu + (n % nu)) * 3,
-        dx = P[o] - P[a],
-        dy = P[o + 1] - P[a + 1],
-        dz = P[o + 2] - P[a + 2],
-        d = Math.sqrt(dx * dx + dy * dy + dz * dz),
-        te = this.te[n];
-      if (d > te) {
-        const e = te / d;
-        P[o] = P[a] + dx * e;
-        P[o + 1] = P[a + 1] + dy * e;
-        P[o + 2] = P[a + 2] + dz * e;
-      }
+      const o = n * 3;
+      tisTaut(P, o, (nu + (n % nu)) * 3, this.te[n]);
       // what lies against the body does not bounce off it: wet things cling
       const k = C[n] ? 0.2 * ih : ih;
       V[o] = clamp((P[o] - Q[o]) * k, -7, 7);
@@ -1687,6 +1678,21 @@ function tisLink(P, a, b, l, wa, k) {
   P[b] -= dx * eb;
   P[b + 1] -= dy * eb;
   P[b + 2] -= dz * eb;
+}
+// how much of the way a hanging thing goes at once with the skin that holds it: dr of it, but in one frame no more than l is left behind, or a limb that is
+// flung would draw it out into a thread. d2: the square of how far the skin went
+const tisGo = (dr, d2, l) => (d2 > 1e-8 ? max(dr, 1 - l / Math.sqrt(d2)) : dr);
+// knot a comes no farther than l from b, which does not give
+function tisTaut(P, a, b, l) {
+  const dx = P[a] - P[b],
+    dy = P[a + 1] - P[b + 1],
+    dz = P[a + 2] - P[b + 2],
+    d2 = dx * dx + dy * dy + dz * dz;
+  if (d2 <= l * l) return;
+  const e = l / Math.sqrt(d2);
+  P[a] = P[b] + dx * e;
+  P[a + 1] = P[b + 1] + dy * e;
+  P[a + 2] = P[b + 2] + dz * e;
 }
 // ───── a film: the thin wet sheet that binds hide to meat, still holding to both sides of the wound. As they part it is drawn out, and goes: first in
 // slits, then in strings, and then most of those let go. Its knots lie in rows from the one side to the other, the first and the last held fast
@@ -1838,6 +1844,7 @@ class TisFilm extends TisSheet {
       const jx = A.x[0] - X[0],
         jy = A.x[1] - X[1],
         jz = A.x[2] - X[2];
+      this.go = tisGo(0.9, jx * jx + jy * jy + jz * jz, 0.006);
       if (ride || jx * jx + jy * jy + jz * jz > 0.09) {
         for (let q = nu * 3; q < L * 3; q += 3) {
           P[q] += jx;
@@ -1860,7 +1867,7 @@ class TisFilm extends TisSheet {
         // the rest goes with whichever side is nearer
         for (let j = 1; j < this.nv - 1; j++) {
           const w = far ? j / (this.nv - 1) : 1 - j / (this.nv - 1);
-          P[(j * nu + (i % nu)) * 3 + c] += d * w * 0.9;
+          P[(j * nu + (i % nu)) * 3 + c] += d * w * this.go;
         }
       }
     }
@@ -1951,6 +1958,7 @@ class TisChain {
     this.grav = o.grav === undefined ? 1 : o.grav;
     this.damp = o.damp === undefined ? 2.5 : o.damp;
     this.drag = o.drag === undefined ? 0.5 : o.drag;
+    this.go = 1;
     this.st = o.st === undefined ? 1 : o.st;
     this.brk = o.brk || 0;
     this.weak = o.weak === undefined ? (n / 2) | 0 : o.weak;
@@ -1999,7 +2007,8 @@ class TisChain {
       if (k) span += hypot(P[k * 3] - P[k * 3 - 3], P[k * 3 + 1] - P[k * 3 - 2], P[k * 3 + 2] - P[k * 3 - 1]);
     }
     const len = o.len || span;
-    for (let k = 0; k < n - 1; k++) this.l[k] = max(0.0008, len / (n - 1)) * (o.seg ? o.seg(k) : 1);
+    this.len = 0;
+    for (let k = 0; k < n - 1; k++) this.len += this.l[k] = max(0.0008, len / (n - 1)) * (o.seg ? o.seg(k) : 1);
     // its skin: rings of K round it, `sub` to each piece, and each end closed with a rounded cap, or left open where it is a tube. What it is made of
     // does not change
     const sub = o.sub || (K > 5 ? 3 : 2),
@@ -2101,6 +2110,7 @@ class TisChain {
       const jx = A.x[0] - X[0],
         jy = A.x[1] - X[1],
         jz = A.x[2] - X[2];
+      this.go = ride ? 1 : tisGo(this.drag, jx * jx + jy * jy + jz * jz, this.two ? 0.005 : 0.012);
       if (jx * jx + jy * jy + jz * jz > 0.09) {
         for (let i = 0; i < m; i++) {
           P[i * 3] += jx;
@@ -2112,7 +2122,7 @@ class TisChain {
       }
     }
     const f = 1 / (n - k),
-      dr = ride ? 1 : this.drag,
+      dr = this.go,
       dx = (A.x[0] - X[0]) * f,
       dy = (A.x[1] - X[1]) * f,
       dz = (A.x[2] - X[2]) * f;
@@ -2192,6 +2202,13 @@ class TisChain {
       if (this.apart) tisApart(this, last);
       for (let i = 1; i < last; i++) if (s.keep(P, i * 3, this.r[i] + 0.0006, this.hole) > 0) C[i] = 1;
     }
+    // a limb that is flung leaves the free end behind, and those few turns do not reach it: what is still too long is taken up from the tie outward, for
+    // flesh gives a little and no more
+    const whole = this.two && this.cut < 0,
+      far = whole ? n >> 1 : this.two ? this.cut : n - 1,
+      give = whole ? max(1.1, (hypot(P[n * 3 - 3] - P[0], P[n * 3 - 2] - P[1], P[n * 3 - 1] - P[2]) / this.len) * 1.15) : 1.1;
+    for (let i = 1; i <= far; i++) tisTaut(P, i * 3, i * 3 - 3, L[i - 1] * fd * give);
+    if (this.two) for (let i = n - 2; i > far; i--) tisTaut(P, i * 3, i * 3 + 3, L[i] * fd * give);
     const ih = 1 / h;
     for (let i = 1; i < last; i++) {
       const o = i * 3,
