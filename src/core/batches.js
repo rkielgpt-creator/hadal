@@ -118,7 +118,7 @@ const Batches = {
     const sway = s.kind === 'sway' ? abs(R.sway[1]) : 0, k2 = s.mesh.k2, far = s.far || 0,
       ex = E[0], ey = E[1], ez = E[2], k3 = s.mesh.k3, half = k3 ? this.MIDDLE : 1, lacks = s.mesh.lacks, hold = this.HOLD,
       reach = q => !k2 ? 1e9 : mirror ? -1 : !lacks ? (q.lod || 24) * lk : q.d > (q.lod || 24) * lk ? -1 : 1e9;
-    let all = 0, end = start, I = first, from = reach(s), n1 = 0, n2 = 0;
+    let all = 0, end = start, I = first, from = reach(s), n1 = 0, n2 = 0, near = 1e9;
     for (;;) {
       const source = I.source, B = I.boxes, Z = I.size, L = I.level, H = I.off ? I.hidden : null;
       for (let i = 0; i < I.n; i++) {
@@ -134,6 +134,7 @@ const Batches = {
         if (hypot(B[k + 3], B[k + 4], B[k + 5]) * px < d) continue;
         let l = 1; // as in Mesh.draw: 0 fine, 1 coarse, 2 between them
         if (!mirror) {
+          if (d < near) near = d;
           const own = from * Z[i], was = L[i];
           L[i] = l = d > (was === 1 ? own * hold : own) ? 1 : d > (was ? own * half * hold : own * half) ? 2 : 0;
         } else if (!k2) l = 0;
@@ -149,6 +150,15 @@ const Batches = {
       if (!I || I.n !== t.n) break;
       from = reach(t);
       end++;
+    }
+    // for the order of the next picture (NEAREST); _was: what this one goes by, however often it is drawn
+    if (all && !mirror) {
+      const m = s.mesh;
+      if (m._nf !== R.frame) {
+        m._was = m._nf === R.frame - 1 ? m._n : -1;
+        m._nf = R.frame;
+        m._n = near;
+      } else if (near < m._n) m._n = near;
     }
     // the level in which those found coarse and those found between go out: a few small ones are not worth a draw of their own
     let coarse = 1, middle = 2;

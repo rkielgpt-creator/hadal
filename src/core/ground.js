@@ -653,10 +653,12 @@ Object.assign(R, {
       s.d = d;
       s.b = b;
       const m = s.mesh;
+      // how near a kind comes: by the nearest of its props that the eye had in the last picture, or else by its clusters, and the player stands inside many of those
+      const last = m._nf === this.frame - 1 ? m._n : m._nf === this.frame ? m._was : -1;
       if (m._at !== at) {
         m._at = at;
-        m._d = d;
-      } else if (d < m._d) m._d = d;
+        m._d = last < 0 ? d : last;
+      } else if (last < 0 && d < m._d) m._d = d;
       const cut = !refl && (b || s.mesh.cut || s.fringe),
         n = pre + s.kind + (cut ? 'C' : s.mesh.stone && !refl && (s.kind === 'inst' || s.kind === 'terr') ? 'S' : '');
       let l = G.get(n);
