@@ -199,13 +199,13 @@ const STAIN_M = 16, // metres across
   STAIN_T = 4, // the thickest that can be told apart (mm)
   STAIN_W = 20, // numbers to a mark
   STAIN_HOT = -0.08; // how solid what is molten looks: less than nothing, which nothing else does. It does not dry but goes cold, and shows its crust
-// a drop that struck (x the way it flew, in radii): a blunt body with a raised rim, drawn out, spines round its edge, a tail that ends in a drop of its own, and what it
-// threw off. Gives back how much of the point it covers and how thick it lies. s: seed, lo: how long, tl: tail, sf: a pixel in radii, big: worth its small drops
+// a drop that struck (x the way it flew, in radii): a blunt body with a raised rim, drawn out and heaviest at the end it was going to, spines round its edge, a tail that ends
+// in a drop of its own, and what it threw off. The larger it is the less it is one round thing. Gives back how much of the point it covers and how thick it lies. s: seed, lo: how long, tl: tail, sf: a pixel in radii, big: worth its small drops
 const GLSL_DROP = `
 float h(float n){return fract(sin(n*91.3458)*47453.5453);}vec2 nz(vec2 p){return texture(uCau,p).ba-.5;}
 vec2 drop(vec2 p,float s,float lo,float tl,float sf,bool big){vec2 n=nz(p*.13+vec2(s*.37,s*.71)),m=nz(p*.41+vec2(s*.13,-s*.29));float x=p.x/lo,cv,t;vec2 e=vec2(x,p.y/(1.-tl*.5*smoothstep(-.2,1.1,x)));
  float an=atan(e.y,e.x),l=length(e),N=floor(9.+h(s)*13.),c=an/6.2831853*N+h(s+1.)*5.,id=mod(floor(c),N),f=fract(c)-.5,fw=mix(1.,smoothstep(-.3,.8,cos(an)),min(1.,tl*1.6));
- float d=.76+n.x*.30+m.x*.20+(.05+.55*pow(h(s+id*3.7),3.5))*fw*exp(-f*f*26.)-l;cv=smoothstep(-sf*.5,sf,d);t=cv*(.34+.80*exp(-pow((d-.11)/.11,2.))+.45*(1.-smoothstep(0.,.62,l))*h(s+5.));
+ float gob=smoothstep(.30,.10,sf),d=.76+n.x*(.30+.45*gob)+m.x*(.20+.16*gob)+(.05+.55*pow(h(s+id*3.7),3.5))*fw*exp(-f*f*26.)-l;cv=smoothstep(-sf*.5,sf,d);float go=smoothstep(-.8,.9,x+m.y*.5)*min(1.,tl*1.8+.1);t=cv*(.26+.85*exp(-pow((d-.11)/.11,2.))*mix(1.,.35+1.15*go,min(1.,tl*2.))+.45*(1.-smoothstep(0.,.62,l))*h(s+5.)+.40*go*smoothstep(0.,.30,d));
  if(tl>.12){float L=lo*.5+.5*tl,q=(p.x-lo*.66)/L,y=p.y-m.y*.30*max(q,0.),W=.20*(1.-.82*q);float g=smoothstep(W+sf*.5,W-sf*.5,abs(y))*step(0.,q)*step(q,1.);g=max(g,smoothstep(.13+sf*.5,.13-sf*.5,length(vec2((p.x-lo*.66-L)*.6,y))));cv=max(cv,g);t=max(t,g*.6);}
  if(big)for(int i=0;i<11;i++){float fi=float(i),b=(h(s+fi*3.1)-.5)*mix(6.2,1.3,min(1.,tl*1.4)),g=h(s+fi*7.7);vec2 c2=vec2(cos(b)*lo,sin(b))*(1.02+1.25*g*g*(1.+.5*tl));float rr=.035+.15*h(s+fi*1.7)*h(s+fi*2.3);vec2 dq=p-c2,cn=normalize(c2);float al=dot(dq,cn),ac=dot(dq,vec2(-cn.y,cn.x));float q=smoothstep(rr+sf*.4,rr-sf*.4,length(vec2(al/(1.+tl*1.8+g*.5),ac)))*min(1.,rr/(sf*.4));cv=max(cv,q);t=max(t,q*.7);}
  return vec2(cv,t);}`;
@@ -228,15 +228,23 @@ void main(){vec2 p=vQ;float s=vB.y*61.,k=vB.x,lo=vD.z,tl=vD.w,cv=0.,t=0.,hh=0.,s
   vec2 q=vec2(p.x/lo,p.y);float he=length((q-vec2(-.74,.02))/vec2(.40,.37)),ba=length((q-vec2(.40,.03))/vec2(.74,.47-.07*q.x)),ar=length((q-vec2(-.25,.12))/vec2(.40,.20))+.25*(1.-vB.z);float d=1.-min(min(he,ba),ar)+m.x*.34;vec2 g=nz(p*.9+s),g3=nz(p*vec2(.5,2.3)-s);
   float tr=smoothstep(.02,.26,abs(fract(q.x*4.2+q.y*q.y*.9+g.y*.35)-.5)+g.x*.34),on=smoothstep(-.20,.16,n.x+m.y*.8+g3.x*.6-.10+.34*vB.z);cv=smoothstep(0.,max(.16,sf),d)*on*mix(1.,tr,.92-.5*vB.z*smoothstep(.3,.0,d));t=cv*(.30+.75*exp(-d*d*50.)*vB.z+.5*max(0.,g3.y));}
  else if(k<5.5){t=smoothstep(1.15,.1,r+n.x*1.3+m.x*.6);} // scorch, silt, damp
+ else if(k<7.5){ // a shower of the finest: many small drops, a few not so small, close together where it began and thin where it ends, each drawn out the way it flew, and at its
+  // heart so many that they have run into one torn skin
+  {vec2 u=p/vec2(lo,1.);vec2 g=nz(vec2(p.x*.09/lo+s*.31,p.y*.17-s*.17)),g2=nz(vec2(p.x*.24/lo-s*.11,p.y*.55+s*.23));float d=.50*vB.z-dot(u,u)*1.25+g.x*1.5+g2.x*1.0+g2.y*.5-.22;cv=smoothstep(0.,max(.10,sf),d);t=cv*(.20+.25*smoothstep(.0,.5,d));}
+  for(int o=0;o<2;o++){float c=o==0?.31:.15;vec2 q=p/c+vec2(s*3.1+float(o)*7.7,s*1.7),ip=floor(q),fp=q-ip;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(i,j),id=ip+g;float a=h(id.x*1.31+id.y*17.7+s*.013),b=h(a*31.+id.x),e=h(b*57.+id.y);vec2 dq=(fp-g-.5-(vec2(a,b)-.5)*.8)*c,at=p-dq;float den=exp(-dot(at/vec2(lo,1.),at/vec2(lo,1.))*1.7)*(at.x<-lo*.75?.4:1.);if(e>den*vB.z)continue;
+    float rr=c*(.08+.27*pow(h(e*83.+a),4.));dq.y+=dq.x*(b-.5)*.4;float hd=dq.x/(rr*(1.+tl*2.6+a*.6)),v=smoothstep(rr+sf*.4,rr-sf*.4,length(vec2(hd*rr,dq.y/(1.-.55*tl*smoothstep(-.4,1.,hd))))+(m.x+n.y)*rr*.7)*min(1.,rr/(sf*.35));cv=max(cv,v);t=max(t,v*(.45+.5*a));}}}
+ else if(k<8.5){ // a string of it that fell across the floor (lo: half its length, in radii): it winds, is thick in beads and thin between, and parted here and there
+  float x=p.x,wv=nz(vec2(x*.016+s*.37,s*.21)).x*2.4+nz(vec2(x*.055-s*.13,s*.47)).x*.9,b=nz(vec2(x*.046+s*.7,s*.31)).x+nz(vec2(x*.13-s*.3,s*.57)).x*.6,end=smoothstep(1.,.82,abs(x)/lo),wd=(.11+.75*pow(clamp(.5+b*1.5,0.,1.),3.))*end-.18*smoothstep(.02,-.08,b+.24*vB.z);
+  float d=wd-abs(p.y-wv);cv=smoothstep(-sf*.35,sf*.6,d)*min(1.,.35+wd/(sf*.6));t=cv*(.40+.9*smoothstep(0.,.35,d));}
  else {float x=p.x/lo;vec2 g=nz(vec2(p.y*.55+s,p.x*.035)),g2=nz(vec2(p.y*1.7-s,p.x*.06));float wd=.60+.30*m.x-abs(p.y+n.x*.35);cv=smoothstep(0.,.16,wd)*smoothstep(1.45,.9,abs(x)+g.y*.6)*smoothstep(-.16,.10,g.x+g2.x*.6+.05);t=cv*(.25+1.1*max(0.,g2.y+.15)+.8*exp(-wd*wd*90.));} // something dragged: hair by hair, and pushed out to its sides
  bool wet=vD.y>0.;vec3 col=vC.rgb;
  if(wet){float a=sqrt(clamp(t*vD.x/${STAIN_T}.,0.,1.));if(a<.004)discard;float g=nz(p*vec2(.21/lo,.33)+s*.7).x+m.y*.5;col=mix(col,vE.rgb,vE.w*smoothstep(-.02-.30*vE.w,.10,g));cv=min(1.,cv+.02);o=vec4(col*a,a);w=vec4(vB.w,vD.y,.62+.38*vC.w,1.)*cv;}
  else{t*=vC.w;if(k>3.5&&k<4.5)t=cv*vC.w;if(t<.004)discard;o=vec4(col*t,t);w=vec4(vB.w,0.,.5+.49*hh,1.)*t;}}`;
 // how it looks where it lies. c: its colour, T: how thick (mm), b: how wet still, om: how solid it looks, set: one for wax and slag, which do not dry but set, n: a noise. A thin skin
-// is bright and lets the stone through, a deep place is nearly black. It dries from its edges in: first the shine goes, then the red. g: its shine, and how much of it is still wet
+// is bright and lets the stone through, a deep place is nearly black (what is red goes dark the soonest, and starts brighter, since little of the light down here is red). It dries from its edges in: first the shine goes, then the red. g: its shine, and how much of it is still wet
 const GLSL_LAID = `
-vec4 laid(vec3 c,float T,float b,float om,float set,float n,out vec2 g){float full=1.-exp(-T*1.15),left=smoothstep(0.,.16,b-.60*(1.-full)-.04+n*.16);vec3 wet=c*mix(1.22,.36,full),dry=(c*vec3(.46,.80,.95)+vec3(.0045,.0026,.0018))*mix(1.,.55,full);
- g=vec2(mix(.07+.32*set,1.,smoothstep(0.,.8,left)),left);return vec4(mix(mix(dry,c*mix(1.,.7,full),set),wet,left),om*(1.-exp(-T*5.2))*mix(mix(smoothstep(.15,.8,om)*.92,1.,set),1.,left));}`;
+vec4 laid(vec3 c,float T,float b,float om,float set,float n,out vec2 g){float rd=smoothstep(0.,.08,c.r-c.g*2.-c.b),full=1.-exp(-T*mix(1.15,1.9,rd)),left=smoothstep(0.,.16,b-.60*(1.-full)-.04+n*.16);vec3 wet=c*mix(mix(1.22,1.75,rd),mix(.36,.45,rd),full),dry=(c*vec3(.46,.80,.95)+vec3(.0045,.0026,.0018))*mix(1.,.55,full);
+ g=vec2(mix(.07+.32*set,1.,smoothstep(0.,.8,left)),left);return vec4(mix(mix(dry,c*mix(1.,.7,full),set),wet,left),om*(1.-exp(-T*mix(5.2,12.,rd)))*mix(mix(smoothstep(.15,.8,om)*.92,1.,set),1.,left));}`;
 // what the ground shader is given: how it looks as it lies there now
 const FS_LAID = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 q;uniform sampler2D uA;uniform sampler2D uW;uniform sampler2D uCau;uniform float uN;
 ${GLSL_LAID}
@@ -254,7 +262,7 @@ float ed(ivec2 q){vec2 p=(uO.xy+(vec2(q)+.5)/uK.y*uO.z);return uK.z*(.45+1.1*tex
 void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(uS,q,0);float t0=s.r,h0=fl(q),e0=ed(q),sum=0.;int N=int(uK.y)-1;
  for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){if(i==0&&j==0)continue;ivec2 c=q+ivec2(i,j);if(c.x<0||c.y<0||c.x>N||c.y>N)continue;float t1=texelFetch(uS,c,0).r;if(t0<=.004&&t1<=.004)continue;float d=h0+t0-fl(c)-t1,k=uK.w*(i*j==0?1.:.5);
   if(d>0.){if(t0>.004&&(t1>.06||d>ed(c)))sum-=min(d*.5,t0)*k*smoothstep(.02,.75,t0);}else if(t1>.004&&(t0>.06||-d>e0))sum+=min(-d*.5,t1)*k*smoothstep(.02,.75,t1);}
- float a=0.;for(int i=0;i<4;i++){vec2 g=vec2(q)+.5-uQ[i].xy;a+=uQ[i].w*exp(-dot(g,g)*uQ[i].z);}
+ float a=0.;vec2 wp=uO.xy+(vec2(q)+.5)/uK.y*uO.z,wn=(texture(uCau,wp*.31).ba-.5)*2.3+(texture(uCau,wp*1.13+.4).ba-.5)*1.3;for(int i=0;i<4;i++){if(uQ[i].w<=0.)continue;vec2 g=(vec2(q)+.5-uQ[i].xy)*sqrt(uQ[i].z)+wn;a+=uQ[i].w*2.07*max(0.,exp(-dot(g,g))-.3)*1.43;}
  float t=max(0.,t0+sum+a);o=vec4(t,max(s.g,t),0.,1.);}`;
 // and that pool laid into the window
 const FS_POUR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 w;uniform sampler2D uS;uniform sampler2D uCau;uniform vec4 uO;uniform vec4 uC;uniform vec4 uC2;uniform float uDry; // uO: texel to pool, x y times z
@@ -354,7 +362,7 @@ const Stains = {
       c = o.col || (s ? (s.hot && s.c2) || s.col : [0.01, 0.01, 0.01]), // what is molten is stamped as the crust it will be, and its heat shows through
       c2 = (s && s.c2) || c,
       long = o.long || 1,
-      wet = s && !s.dust && (kindWet(o.kind) || kind === 4 || kind === 6),
+      wet = s && !s.dust && (kindWet(o.kind) || kind === 4 || kind > 6),
       e = r * 2.7 * long;
     this.who[j] = s && kindWet(o.kind) ? s : null;
     this.tm[j] = G.time;
@@ -374,8 +382,8 @@ const Stains = {
       d[i + 8 + k] = Math.sqrt(sat(c[k]));
       d[i + 16 + k] = Math.sqrt(sat(c2[k]));
     }
-    d[i + 11] = wet ? stainSolid(s) * (kind === 4 || kind === 6 ? 1 : o.k === undefined ? 1 : o.k) : o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
-    d[i + 12] = o.mm || (kind === 1 ? 1.7 : kind === 4 ? 1.1 * (o.k === undefined ? 1 : o.k) : kind === 6 ? 0.55 * (o.k === undefined ? 1 : o.k) : 0.42) * ((s && s.thick) || 1);
+    d[i + 11] = wet ? stainSolid(s) * (kind === 4 || kind === 9 ? 1 : o.k === undefined ? 1 : o.k) : o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
+    d[i + 12] = o.mm || (kind === 1 ? 1.7 : kind === 4 ? 1.1 * (o.k === undefined ? 1 : o.k) : kind === 9 ? 0.55 * (o.k === undefined ? 1 : o.k) : 0.42) * ((s && s.thick) || 1);
     d[i + 13] = wet ? stainDries(s) : 0;
     d[i + 14] = long;
     d[i + 15] = o.tail === undefined ? (kind === 2 ? 11 : 0) : o.tail;
@@ -861,7 +869,7 @@ const kindWet = k => !k || k === 'drop' || k === 'pool';
 // how solid it looks when it lies thick, and how fast it dries, as a root so that eight bits will do
 const stainSolid = s => (s.hot ? STAIN_HOT : s.c2 && s.op < 0.6 ? 0.62 : 0.34 + 0.66 * s.op);
 const stainDries = s => clamp(Math.sqrt(1 / max(0.8, s.dry)), 0.04, 1);
-const STAIN_KIND = { drop: 0, pool: 1, crack: 2, groove: 3, boot: 4, scorch: 5, drag: 6 };
+const STAIN_KIND = { drop: 0, pool: 1, crack: 2, groove: 3, boot: 4, scorch: 5, drag: 9, spray: 7, string: 8 };
 // ───────────────────────── the beads ─────────────────────────
 const Beads = {
   x: new Float32Array(BEADS),
@@ -876,6 +884,8 @@ const Beads = {
   k: new Uint8Array(BEADS), // substance
   l: new Int16Array(BEADS).fill(-1), // the bead it holds on to
   L: new Float32Array(BEADS), // how long that thread was when it was made
+  m: new Int16Array(BEADS).fill(-1), // the bead it was thrown with, though the thread may be gone; and the seed of that one, to know it by
+  M: new Float32Array(BEADS),
   f: new Uint8Array(BEADS), // 1 fine (vanishes instead of staining) 2 turns and rises 4 roe 8 held in place by something else 16 comes out of a film 32 has left its mark on a wall
   s: new Float32Array(BEADS), // seed
   u: new Float32Array(BEADS), // how long ago it was torn loose
@@ -1447,7 +1457,7 @@ const Spill = {
     B.t[i] = life;
     B.a[i] = 0;
     B.k[i] = k;
-    B.l[i] = -1;
+    B.l[i] = B.m[i] = -1;
     B.f[i] = fl;
     B.u[i] = 0;
     B.s[i] = random();
@@ -1550,10 +1560,7 @@ const Spill = {
         f.leave(w, 0.7 + (0.5 * i) / (c - 1), l, v, n, 1);
         const b = this.bead(k, p[0] + w[0] * 0.012, p[1] + w[1] * 0.012, p[2] + w[2] * 0.012, w[0], w[1], w[2], r * (i === c - 1 ? 1.5 : rnd(0.6, 1)), rnd(1.4, 2.4));
         if (b < 0) break;
-        if (last >= 0) {
-          B.l[b] = last;
-          B.L[b] = 0.03;
-        }
+        if (last >= 0) this.hold(b, last, 0.03);
         last = b;
       }
     }
@@ -1586,10 +1593,7 @@ const Spill = {
           e = 0.13 * v,
           k_ = this.bead(k, p[0] + d[0] * u * 0.008, p[1] + d[1] * u * 0.008, p[2] + d[2] * u * 0.008, d[0] * u + rnd(-e, e), d[1] * u + rnd(-e, e), d[2] * u + rnd(-e, e), r * rnd(0.55, 1.2), rnd(1.4, 2.6));
         if (k_ < 0) break;
-        if (last >= 0) {
-          Beads.l[k_] = last;
-          Beads.L[k_] = 0.012;
-        }
+        if (last >= 0) this.hold(k_, last, 0.012);
         last = k_;
       }
     }
@@ -1718,12 +1722,16 @@ const Spill = {
   rope(prev, k, p, v, r, life = 2) {
     const j = 0.03 * hypot(v[0], v[1], v[2]),
       i = this.bead(k, p[0], p[1], p[2], v[0] + rnd(-j, j), v[1] + rnd(-j, j), v[2] + rnd(-j, j), r * rnd(0.75, 1.15), life, 0);
-    if (i >= 0 && prev >= 0 && Beads.t[prev] > 0) {
-      Beads.l[i] = prev;
-      const B = Beads;
-      B.L[i] = min(0.05, hypot(B.x[i] - B.x[prev], B.y[i] - B.y[prev], B.z[i] - B.z[prev]) * 0.6);
-    }
+    const B = Beads;
+    if (i >= 0 && prev >= 0 && B.t[prev] > 0) this.hold(i, prev, min(0.05, hypot(B.x[i] - B.x[prev], B.y[i] - B.y[prev], B.z[i] - B.z[prev]) * 0.6));
     return i;
+  },
+  // bead i holds on to bead j by a thread of length L
+  hold(i, j, L) {
+    const B = Beads;
+    B.l[i] = B.m[i] = j;
+    B.L[i] = L;
+    B.M[i] = B.s[j];
   },
   // let it run from a moving point for a while. follow(out, dir) gives the point now, and may turn the way it goes; false: it is over. pulse: driven by a heart
   pour(p, o = {}) {
@@ -1895,12 +1903,32 @@ const Spill = {
     if (g < -0.004) {
       if (r > 0.004) R.splash(x, z, 0.05 + r * 5, -0.015 - r * 2.2);
       if (r > 0.003) BloodWater.cloud(x, z, r * 9 * s.op, s);
-    } else if (!(B.f[i] & 1) || r > 0.0026) {
+    } else if (B.f[i] & 1 && r <= 0.0026) {
+      // the finest leave no mark of their own, but here and there one stands for the shower it came in
+      if (R.q && !s.dust && G.time - (this.showT || 0) > 0.02 && random() < 0.4 && !Stains.feed(x, z, 0.02, s)) {
+        this.showT = G.time;
+        const e = min(2.6, 1.15 + (0.8 * sp) / (abs(B.vy[i]) + 0.5));
+        Stains.add(x, z, rnd(0.07, 0.19) * s.spread, { kind: 'spray', blood: s, dir: atan2(B.vz[i], B.vx[i]), long: e, tail: sat((e - 1.1) * 0.7), mm: 0.3, grow: rnd(0.35, 1) });
+      }
+    } else {
       // how long the mark is tells how flat it came in, and its tail where it was going
-      const e = min(3.4, 1 + (0.9 * sp) / (abs(B.vy[i]) + 0.4)),
-        R1 = r * (2.4 + 0.32 * min(v, 7)) * s.spread * 1.25,
-        in_ = Stains.feed(x, z, 4.19e6 * r * r * r, s);
+      const e = min(4.2, 1 + (1.05 * sp) / (abs(B.vy[i]) + 0.35)),
+        R1 = (r * (2.4 + 0.32 * min(v, 7)) * s.spread * 1.25) / Math.sqrt(0.6 + 0.4 * e),
+        in_ = Stains.feed(x, z, 4.19e6 * r * r * r, s),
+        o = B.m[i];
       if (!in_ || r > 0.005) Stains.add(x, z, R1, { blood: s, dir: atan2(B.vz[i], B.vx[i]), long: e, tail: sat((e - 1.15) * 0.55), mm: clamp((2600 * r * r * r) / (R1 * R1 * e), 0.16, 1.5) });
+      if (o >= 0 && B.s[o] === B.M[i] && !in_ && !s.dust) {
+        // it was thrown on one thread with another: what is left of that comes down in a line between them. Where the other is, or will be when it is down
+        const up = B.y[o] - top,
+          w = B.t[o] > 0 ? max(0, up) / max(0.8, -B.vy[o]) : up < 0.03 ? 0 : 9,
+          dx = B.x[o] + B.vx[o] * w - x,
+          dz = B.z[o] + B.vz[o] * w - z,
+          l = hypot(dx, dz);
+        if (w < 0.3 && l > 0.035 && l < 0.55) {
+          const b = clamp(l * 0.12, 0.016, 0.03);
+          Stains.add(x + dx * 0.5, z + dz * 0.5, b, { kind: 'string', blood: s, dir: atan2(dz, dx), long: (l * 0.55) / b, mm: 0.45, grow: clamp(1.35 - l / (s.hold * 1.8), 0.1, 1) });
+        }
+      }
       if (r > 0.0045 && v > 2.4) {
         // the rim of what it throws up goes to pieces: a ring of small drops, most of them ahead of it
         const n = min(6, 1 + round((r - 0.004) * v * 130 * random() * this.q));
@@ -2596,7 +2624,7 @@ void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)d
  // its own shoulders, out of how thick it lies here and beside here
  vec3 r1=cross(Y,Ng),r2=cross(Ng,X);float H=min(t,2.2)*.0019,D=dot(X,r1);vec3 G=(dFdx(H)*r1+dFdy(H)*r2)*sign(D),n=normalize(abs(D)*Ng-G*step(length(X)+length(Y),px*9.));
  if(cv<.01||t<.006)discard;
- float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));vec4 la=laid(c,t,b,vC.w,set,no,g);float al=la.a*min(1.,cv*1.2)*to;
+ float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));vec4 la=laid(c,t,b,vC.w,set,no,g);la.rgb*=mix(vec3(1.),vec3(.66,.5,.5),smoothstep(0.,.08,c.r-c.g*2.-c.b));float al=la.a*min(1.,cv*1.2)*to;
  vec2 e=vec2(5.)/uRes;vec3 un=(textureLod(uSc,sc,0.).rgb*2.+textureLod(uSc,sc+e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc+e*vec2(-.4,1.),0.).rgb+textureLod(uSc,sc-e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc-e*vec2(-.4,1.),0.).rgb)/6.;
  float vis=visAt(P+Ng*.2),nv=clamp(dot(n,V),.05,1.),al2=mix(.30,.010,g.x);vec3 L0=nt(uLC*cookieSoft(P)*vis),col=la.rgb*min(nt(un)*7.5+nt(mix(uAmbD,uAmbU,n.y*.5+.5))*.12*(.3+.7*vis),vec3(3.));{float nl=max(dot(n,uL),0.);vec3 h2=normalize(uL+V);col+=L0*nl*min(dggx(max(dot(n,h2),0.),al2)*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
  for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),Rr=uPL[i].w;if(d2>Rr*Rr)continue;l/=sqrt(d2);float wn=1.-pow(d2/(Rr*Rr),2.),nl=max(dot(n,l),0.);vec3 h2=normalize(l+V);col+=nt(uPC[i].rgb)*wn*wn/(d2+.09)*nl*min(dggx(max(dot(n,h2),0.),max(al2,.03))*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
@@ -2700,7 +2728,7 @@ const WallMarks = {
     const R1 = r * (2.3 + 0.3 * min(7, hypot(vn, sp))) * s.spread * 1.2,
       ml = 4.19e6 * r * r * r;
     if (fine) this.put(x, y, z, rnd(0.1, 0.17), nx, nz, s, 2, a, min(1.8, e), 0, 0.12, 0);
-    else this.put(x, y, z, R1, nx, nz, s, 0, a, e, sat((e - 1.2) * 0.5), clamp((ml * 0.62) / (R1 * R1 * e * 1000), 0.2, 1.5) * (s.thick || 1), ml > 0.13 ? min(0.9, 0.16 * Math.pow(ml, 0.75) * rnd(0.5, 1.5)) * s.run : 0);
+    else this.put(x, y, z, R1, nx, nz, s, 0, a, e, sat((e - 1.2) * 0.5), clamp((ml * 0.95) / (R1 * R1 * e * 1000), 0.26, 1.6) * (s.thick || 1), ml > 0.13 ? min(0.9, 0.16 * Math.pow(ml, 0.75) * rnd(0.5, 1.5)) * s.run : 0);
     d[this.last + 24] = clamp(vt / vn, -1.1, 1.1);
     d[this.last + 25] = clamp(vy / vn, -1.1, 1.1);
     d[this.last + 26] = 1 / max(vn, 0.8);
