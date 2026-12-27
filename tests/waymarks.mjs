@@ -37,6 +37,8 @@ for (const id of ['shoal', 'parish', 'kelp', 'vents']) {
       const key = [id, seed, n.id, n.tpl].join(' ');
       assert.equal(n.detail, 1, key);
       const r = tile(M, n.id), base = tile(legacy, n.id);
+      delete r.node.heard; // the new scenery can be heard as well (src/gen/heard.js)
+      delete base.node.heard;
       for (const k of ['terr', 'grids', 'solids', 'posts', 'node', 'outline']) assert.deepEqual(r[k], base[k], key + ' ' + k);
       assert(!r.warn.some(w => /cannot be reached|no mesh|build failed/.test(w)), key + ' ' + r.warn);
       assert(!base.puts.some(details));

@@ -8,6 +8,7 @@ class Hermit extends Foe {
       stanceMax: 125,
       r: 1.05,
       ripR: 3.3,
+      coup: { by: 'ripoD', far: 0.95, near: 0.45, still: 1, eye: 4.4 }, // its head is on the floor by then
       name: 'The Tolling Hermit',
       kindName: 'hermit',
       tall: 0.5,

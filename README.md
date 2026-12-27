@@ -74,6 +74,7 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 | Roll | roll | Space | B |
 | Raise the lantern | lantern | F | LB |
 | Cast the anchor on its chain, hold to whirl it first | hook | C | LT |
+| Swing and throw a light foe: hold again while it is hauled in | hook | C | LT |
 | Drink light | flame | R | X |
 | Watch one foe | eye | Tab | right stick click |
 
@@ -88,6 +89,12 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 ## Round on the chain
 
 Hold the cast instead of tapping it. The anchor goes round you up to three times, striking everyone near on each turn, then flies harder for every turn it made. Each turn after the first takes stamina. Walls draw it in, armour stops it, and a blow ends it. You can roll out of it.
+
+## A foe on the chain
+
+Cast at a light foe, then hold the button again while the chain hauls it in. You swing the foe instead of tearing the anchor out of it. It strikes everyone around you as it goes round, breaks on anything solid, and flies at whoever you are looking at when you let go. The throw hurts them both and knocks down anyone light. Each turn takes stamina, a blow ends it, and for a while the same foe digs in its heels and cannot be swung again. Heavy foes and keepers stay on their feet.
+
+Cut a foe apart and the ones near it recoil. The fearful back away for a moment, the bold hardly notice.
 
 ## Dares
 

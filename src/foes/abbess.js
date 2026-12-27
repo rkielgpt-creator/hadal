@@ -367,6 +367,7 @@ class Abbess extends Foe {
       stanceMax: 190,
       r: 0.95,
       ripR: 2.35,
+      coup: { by: 'ripoB', far: 1.25, near: 0.5, still: 1 },
       name: 'Ondrel, the Hadal Abbess',
       kindName: 'abbess',
       tall: 1,

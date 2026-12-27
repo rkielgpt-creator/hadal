@@ -18,7 +18,7 @@ for (const k of ['hitL', 'hitR', 'hitG']) same('hit', k, 'plays by other rules')
 same('stagger', 'staggerT', 'plays by other rules');
 same('down', 'downK', 'plays by other rules');
 same('roll', 'rollL', 'plays by other rules');
-for (const [a, b] of [['ripo', 'ripoK'], ['ripoS', 'ripoT'], ['ripoB', 'ripoC']]) {
+for (const [a, b] of [['ripo', 'ripoK'], ['ripoS', 'ripoT'], ['ripoB', 'ripoC'], ['ripoD', 'ripoE']]) {
   same(a, b, 'plays by other rules');
   for (const k of ['stab', 'burn', 'rip', 'dmg', 'chain', 'hit', 'near']) need(JSON.stringify(HC[a][k]) === JSON.stringify(HC[b][k]), `${b} finishes by other rules: ${k}`);
 }
