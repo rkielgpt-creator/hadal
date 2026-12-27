@@ -118,25 +118,6 @@ const frame = async () => {
 };
 for (let i = 0; i < 240; i++) { await frame(); G.update(1 / 60); view(); }
 const mid = l => l.slice().sort((x, y) => x - y)[l.length >> 1], mean = l => l.reduce((x, y) => x + y, 0) / l.length;
-// the garbage first, so that the timed runs below are as warm as they get
-// every bone matrix and cloth vertex of every frame goes into one number: the picture's moving parts, to the last bit
-let pic = 2166136261;
-const look = u => { for (let i = 0; i < u.length; i++) pic = Math.imul(pic ^ u[i], 16777619); };
-R.bones32 = new Uint32Array(R.bones.buffer, R.bones.byteOffset, R.bones.length);
-a.gc();
-let bytes = 0, clean = 0, h0 = a.heap();
-for (let i = 0; i < a.steps; i++) {
-  await frame(); G.update(1 / 60); view();
-  const h = a.heap();
-  if (h >= h0) { bytes += h - h0; clean++; }
-  look(R.bones32);
-  for (const c of R.cloths) look(c.vd32 || (c.vd32 = new Uint32Array(c.vd.buffer)));
-  h0 = a.heap();
-}
-if (await a.heapProf(1)) {
-  for (let i = 0; i < a.steps; i++) { await frame(); G.update(1 / 60); view(); }
-  await a.heapProf(0);
-}
 const up = [], dr = [], gcs = [];
 await a.prof(1);
 for (let r = 0; r < a.runs; r++) {
@@ -157,6 +138,25 @@ for (let r = 0; r < a.runs; r++) {
   up.push([mid(u), mean(u)]); dr.push([mid(d), mean(d)]);
 }
 await a.prof(0);
+// the garbage last, when everything that is going to be compiled has been: cold code makes far more of it than the game does after a minute
+// every bone matrix and cloth vertex of every frame goes into one number: the picture's moving parts, to the last bit
+let pic = 2166136261;
+const look = u => { for (let i = 0; i < u.length; i++) pic = Math.imul(pic ^ u[i], 16777619); };
+R.bones32 = new Uint32Array(R.bones.buffer, R.bones.byteOffset, R.bones.length);
+a.gc();
+let bytes = 0, clean = 0, h0 = a.heap();
+for (let i = 0; i < a.steps; i++) {
+  await frame(); G.update(1 / 60); view();
+  const h = a.heap();
+  if (h >= h0) { bytes += h - h0; clean++; }
+  look(R.bones32);
+  for (const c of R.cloths) look(c.vd32 || (c.vd32 = new Uint32Array(c.vd.buffer)));
+  h0 = a.heap();
+}
+if (await a.heapProf(1)) {
+  for (let i = 0; i < a.steps; i++) { await frame(); G.update(1 / 60); view(); }
+  await a.heapProf(0);
+}
 let sum = p.pos[0] * 3 + p.pos[2] * 7 + p.st;
 for (const f of fs) sum += f.gone ? 1 : f.pos[0] * 3 + f.pos[2] * 7 + f.hp * 0.01;
 const best = l => [min(...l.map(x => x[0])), min(...l.map(x => x[1]))];

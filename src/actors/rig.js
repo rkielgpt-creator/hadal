@@ -69,7 +69,7 @@ class HeroRig {
     return [this.pos[0] + c * p[0] + s * p[2], this.pos[1] + p[1], this.pos[2] - s * p[0] + c * p[2]];
   }
   fk(i, par, q) {
-    this.P[i] = vadd(this.P[par], qrot(this.R[par], vsub(this.b[i], this.b[par])));
+    this.P[i] = this.attach(par, this.b[i]);
     this.R[i] = q;
   }
   // s: 0 left, 1 right. G: where the grip should be, dir: where the fist's tunnel points
@@ -317,6 +317,20 @@ class HeroRig {
   }
   // world position of a bind-space point rigidly attached to bone i
   attach(i, p) {
-    return vadd(this.P[i], qrot(this.R[i], vsub(p, this.b[i])));
+    // one list (the answer) instead of three, the same sums
+    const b = this.b[i],
+      P = this.P[i],
+      q = this.R[i],
+      x = q[0],
+      y = q[1],
+      z = q[2],
+      w = q[3],
+      v0 = p[0] - b[0],
+      v1 = p[1] - b[1],
+      v2 = p[2] - b[2],
+      tx = 2 * (y * v2 - z * v1),
+      ty = 2 * (z * v0 - x * v2),
+      tz = 2 * (x * v1 - y * v0);
+    return [P[0] + (v0 + w * tx + y * tz - z * ty), P[1] + (v1 + w * ty + z * tx - x * tz), P[2] + (v2 + w * tz + x * ty - y * tx)];
   }
 }

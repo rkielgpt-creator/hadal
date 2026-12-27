@@ -251,31 +251,128 @@ const symTo = (S, i, v) => {
   ];
 };
 // two-bone reach from S to W; returns where the wrist or ankle really got to
+// Four limbs of every figure come through here each frame, so it works in plain numbers: the sums are those of the vector helpers, in their
+// order, and only what is kept (elbow, the two turns, a wrist that had to be pulled in) is made anew.
+const IKX = [0, 0, 0],
+  IKY = [0, 0, 0],
+  IKZ = [0, 0, 0];
 function limbIK(body, S, W, l1, l2, pole, rig, iu, il, final = true) {
-  let d = vsub(W, S),
-    L = vlen(d);
+  let d0 = W[0] - S[0],
+    d1 = W[1] - S[1],
+    d2 = W[2] - S[2],
+    L = sqrt(d0 * d0 + d1 * d1 + d2 * d2);
   const mx = (l1 + l2) * 0.9985;
   if (L > mx) {
-    W = vmad(S, d, mx / L);
-    d = vsub(W, S);
+    const k = mx / L;
+    W = [S[0] + d0 * k, S[1] + d1 * k, S[2] + d2 * k];
+    d0 = W[0] - S[0];
+    d1 = W[1] - S[1];
+    d2 = W[2] - S[2];
     L = mx;
   }
   L = max(L, abs(l1 - l2) + 0.02);
-  const dn = vmul(d, 1 / max(vlen(d), 1e-6)),
+  const k = 1 / max(sqrt(d0 * d0 + d1 * d1 + d2 * d2), 1e-6),
+    n0 = d0 * k,
+    n1_ = d1 * k,
+    n2 = d2 * k,
     a = (l1 * l1 - l2 * l2 + L * L) / (2 * L),
     h = sqrt(max(0, l1 * l1 - a * a)),
-    p = vnorm(vsub(pole, vmul(dn, vdot(pole, dn)))),
-    E = vadd(vmad(S, dn, a), vmul(p, h));
+    pd = pole[0] * n0 + pole[1] * n1_ + pole[2] * n2;
+  let p0 = pole[0] - n0 * pd,
+    p1 = pole[1] - n1_ * pd,
+    p2 = pole[2] - n2 * pd,
+    l = sqrt(p0 * p0 + p1 * p1 + p2 * p2);
+  if (l > 1e-9) {
+    p0 /= l;
+    p1 /= l;
+    p2 /= l;
+  } else {
+    p0 = 0;
+    p1 = 1;
+    p2 = 0;
+  }
+  const E = [S[0] + n0 * a + p0 * h, S[1] + n1_ * a + p1 * h, S[2] + n2 * a + p2 * h];
   body.P[il] = E;
   // The first wrist estimate feeds the next iteration. Its rotations
   // would be discarded before they could reach the skin or gameplay.
   if (!final) return W;
-  const a1 = vnorm(vsub(E, S)),
-    b1 = vnorm(vsub(W, E)),
-    n = vnorm(vcross(a1, vmul(p, -1))),
-    nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
-  body.R[iu] = qmul(qbasis(a1, n, vcross(a1, n)), rig.qa);
-  body.R[il] = qmul(qbasis(b1, nb, vcross(b1, nb)), rig.qb);
+  // upper bone: along S→E, with the pole's far side for its second axis
+  let a0 = E[0] - S[0],
+    a1 = E[1] - S[1],
+    a2 = E[2] - S[2];
+  l = sqrt(a0 * a0 + a1 * a1 + a2 * a2);
+  if (l > 1e-9) {
+    a0 /= l;
+    a1 /= l;
+    a2 /= l;
+  } else {
+    a0 = 0;
+    a1 = 1;
+    a2 = 0;
+  }
+  let b0 = W[0] - E[0],
+    b1 = W[1] - E[1],
+    b2 = W[2] - E[2];
+  l = sqrt(b0 * b0 + b1 * b1 + b2 * b2);
+  if (l > 1e-9) {
+    b0 /= l;
+    b1 /= l;
+    b2 /= l;
+  } else {
+    b0 = 0;
+    b1 = 1;
+    b2 = 0;
+  }
+  const m0 = p0 * -1,
+    m1 = p1 * -1,
+    m2 = p2 * -1;
+  let c0 = a1 * m2 - a2 * m1,
+    c1 = a2 * m0 - a0 * m2,
+    c2 = a0 * m1 - a1 * m0;
+  l = sqrt(c0 * c0 + c1 * c1 + c2 * c2);
+  if (l > 1e-9) {
+    c0 /= l;
+    c1 /= l;
+    c2 /= l;
+  } else {
+    c0 = 0;
+    c1 = 1;
+    c2 = 0;
+  }
+  const cb = c0 * b0 + c1 * b1 + c2 * b2;
+  let e0 = c0 - b0 * cb,
+    e1 = c1 - b1 * cb,
+    e2 = c2 - b2 * cb;
+  l = sqrt(e0 * e0 + e1 * e1 + e2 * e2);
+  if (l > 1e-9) {
+    e0 /= l;
+    e1 /= l;
+    e2 /= l;
+  } else {
+    e0 = 0;
+    e1 = 1;
+    e2 = 0;
+  }
+  IKX[0] = a0;
+  IKX[1] = a1;
+  IKX[2] = a2;
+  IKY[0] = c0;
+  IKY[1] = c1;
+  IKY[2] = c2;
+  IKZ[0] = a1 * c2 - a2 * c1;
+  IKZ[1] = a2 * c0 - a0 * c2;
+  IKZ[2] = a0 * c1 - a1 * c0;
+  body.R[iu] = qmul(qbasis(IKX, IKY, IKZ), rig.qa);
+  IKX[0] = b0;
+  IKX[1] = b1;
+  IKX[2] = b2;
+  IKY[0] = e0;
+  IKY[1] = e1;
+  IKY[2] = e2;
+  IKZ[0] = b1 * e2 - b2 * e1;
+  IKZ[1] = b2 * e0 - b0 * e2;
+  IKZ[2] = b0 * e1 - b1 * e0;
+  body.R[il] = qmul(qbasis(IKX, IKY, IKZ), rig.qb);
   body.P[iu] = S;
   return W;
 }
@@ -579,10 +676,31 @@ class Humanoid {
   }
   // world position of a point of the model (as it was sculpted) riding on bone i
   attach(i, p) {
+    // asked for every hanging bone, pin and collider of every figure in every frame: one list (the answer) instead of four, the same sums
     const b = this.bind[i],
-      S = this.S;
-    if (!S) return vadd(this.P[i], qrot(this.R[i], vsub(p, b)));
-    return vadd(this.P[i], qrot(this.R[i], symTo(S, i, vsub(p, b))));
+      S = this.S,
+      P = this.P[i],
+      q = this.R[i],
+      x = q[0],
+      y = q[1],
+      z = q[2],
+      w = q[3];
+    let v0 = p[0] - b[0],
+      v1 = p[1] - b[1],
+      v2 = p[2] - b[2];
+    if (S) {
+      const o = i * 6,
+        s0 = S[o] * v0 + S[o + 1] * v1 + S[o + 2] * v2,
+        s1 = S[o + 1] * v0 + S[o + 3] * v1 + S[o + 4] * v2,
+        s2 = S[o + 2] * v0 + S[o + 4] * v1 + S[o + 5] * v2;
+      v0 = s0;
+      v1 = s1;
+      v2 = s2;
+    }
+    const tx = 2 * (y * v2 - z * v1),
+      ty = 2 * (z * v0 - x * v2),
+      tz = 2 * (x * v1 - y * v0);
+    return [P[0] + (v0 + w * tx + y * tz - z * ty), P[1] + (v1 + w * ty + z * tx - x * tz), P[2] + (v2 + w * tz + x * ty - y * tx)];
   }
   // where a point of the model on bone i is in this figure's own rest pose
   rest(i, p) {
