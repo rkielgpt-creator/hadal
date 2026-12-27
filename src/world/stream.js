@@ -126,6 +126,7 @@ Object.assign(World, {
   async grow(r, o = {}) {
     const id = r.id, run = this.run;
     KIT.cache = {};
+    Undergrowth.enter(id);
     this.sizes();
     this.realm = o.room
       ? Realm.lone(id, o.seed || 1, o.room)
@@ -144,6 +145,7 @@ Object.assign(World, {
       await Work.add(this.sampleCoast(run), 0);
       if (run !== this.run) return;
     }
+    if (this.baseNode && this.h && !Undergrowth.sites.has('home')) Work.add(Undergrowth.home(this, run), 1);
     await this.settle(at.p, false);
     if (run === this.run) this.open = true;
   },
@@ -330,16 +332,17 @@ Object.assign(World, {
         key, statics, floor: true,
         born: born === undefined ? (first ? 'new' : 'back') : born,
         from: [p[0], p[2]],
-        done: release,
+        done: () => (Undergrowth.drop(key), release()),
       });
+      Undergrowth.add(key, r.growth, R.tiles.get(key));
       this.uploads.delete(release); // R.cutTile owns it now
       R.revealFloor(p);
     } finally {
       if (this.uploads.has(release)) release();
     }
     // The GPU owns the mesh and instance buffers. Keep only gameplay data.
-    const { grids, solids, posts, flames, smoke } = r;
-    const L = { n, r: { grids, solids, posts, flames, smoke }, statics, key };
+    const { grids, solids, posts, flames, smoke, steady } = r;
+    const L = { n, r: { grids, solids, posts, flames, smoke, steady }, statics, key };
     n.first = first;
     n.seen = 1;
     this.live.set(r.id, L);
@@ -381,6 +384,7 @@ Object.assign(World, {
   },
   smoulder() {
     FX.smoke = [...this.live.values()].flatMap(L => L.r.smoke || []);
+    FX.steady = [...this.live.values()].flatMap(L => L.r.steady || []);
   },
   // older pieces fixed their points first; younger ones only fill what was left
   mix(s) {
@@ -501,7 +505,7 @@ Object.assign(World, {
     const posts = [], near = s => abs(s[0] - cx) <= 64 + s[2] && abs(s[1] - cz) <= 64 + s[2];
     for (const L of this.live.values()) for (const s of L.r.posts) if (near(s)) posts.push(s);
     if (this.baseNode && this.h && this.baked)
-      for (const s of this.baked) if (near(s)) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
+      for (const s of this.baked) if (near(s) && !s.thing) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
     const task = this.airBusy = Gen.air(cx, cz, this.depth, posts, now ? 0 : 1, current);
     try {
       const v = await task;
@@ -531,6 +535,7 @@ Object.assign(World, {
       Bus.emit('room', { node: best, from: old });
       this.hook(best, 'onEnter');
     }
+    this.arrive(p);
     this.choose(p);
     for (const n of this.wanted(p, this.near.load, true)) this.build(n.id);
     for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop) this.unbuild(id);

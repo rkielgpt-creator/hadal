@@ -49,7 +49,7 @@ const Plates = {
       P = UI.Bk.plates || (UI.Bk.plates = {});
     for (const f of G.foes) {
       const id = f.kindName;
-      if (!id || P[id] || f.dead || f.dormant || f.gone || /sleep|emerge|idle/.test(f.state || '')) continue;
+      if (!id || P[id] || f.dead || f.dormant || f.gone || /sleep|emerge|idle|down|turn|rise/.test(f.state || '')) continue;
       const d = dist2(f.pos, p.pos);
       if (d > (f.tall ? 16 : 9) || d < 2) continue;
       if ((f._pl = (f._pl || 0) + 0.4) < 0.9) continue; // let it stand up first
@@ -62,21 +62,24 @@ const Plates = {
   view(f) {
     const k = f.tall === undefined ? (f.r > 0.8 ? 0.4 : 0) : f.tall,
       c = f.core(),
-      h = lerp(0.95, 2.9, k),
+      h = max(lerp(0.95, 2.9, k), c[1] - f.pos[1] - 0.3), // what hangs in the air is looked for higher up
       a = f.yaw + 0.42,
       D = lerp(3.2, 9.4, k);
     return { pos: [c[0] + sin(a) * D, max(World.height(c[0], c[2]), 0) + h * 0.86, c[2] + cos(a) * D], look: [c[0], f.pos[1] + h, c[2]], fov: 0.66 };
   },
   // one extra picture in this frame, another in the next, and it is done
   step() {
-    const j = this.job;
+    const j = this.job,
+      keep = [R.cam, R.noTaa, R.dof, R.rad, R.ab];
     try {
       const v = j.f && this.view(j.f),
-        keep = [R.dof, R.rad, R.ab],
         acts = j.f ? [...(j.f.acts || []), j.f.act].filter(Boolean) : [];
       if (v) {
         const fov = 2 * Math.atan((Math.tan(v.fov / 2) * App.cv.height) / this.part()[3]);
+        // an eye of its own. The game's picture of this frame is still to come: it must not be taken from here, nor find anything of this one in what it gathers
+        R.cam = null;
         R.setCamera(v.pos, v.look, [0, 1, 0], fov, Stage.w / Stage.h);
+        R.noTaa = 1;
         R.dof = [1e3, 1, 0, 1];
         R.rad = [0.5, 0.5, 0];
         R.ab = 0;
@@ -86,7 +89,6 @@ const Plates = {
       R.render(v ? v.look : G.player.pos);
       const c = this.grab();
       if (j.n) acts.forEach((a, i) => (a.hide = hid[i]));
-      [R.dof, R.rad, R.ab] = keep;
       if (!j.f) {
         UI.Bk.plates[j.id] = c.toDataURL('image/jpeg', 0.6);
         this.job = null;
@@ -103,6 +105,9 @@ const Plates = {
       console.error('[plate]', e.stack || e);
       this.job = null;
       this.t = 1e9;
+    } finally {
+      [R.cam, R.noTaa, R.dof, R.rad, R.ab] = keep;
+      R._rf = 0; // what the water mirrored was seen from there as well
     }
   },
   // the part of the screen that has the shape of a plate: all of its height on a wide screen, all of its width on a tall one
@@ -159,10 +164,10 @@ Object.assign(UI, {
   SECTIONS: [
     ['craft', 'Handbook', 'hand', ''],
     ['people', 'People', 'talk', 'Wick keeps a page for each person you meet.'],
-    ['keepers', 'Keepers', 'bell', 'Face a keeper, and Wick notes what he knows of how they fight. Defeat them, and he tells you who they were.'],
-    ['creatures', 'Creatures', 'lock', 'Wick adds a sketch or a note when you encounter a creature.'],
+    ['keepers', 'Keepers', 'bell', 'Once you have met a keeper, Wick writes down who it is and how to fight it.'],
+    ['creatures', 'Creatures', 'lock', 'Wick adds a page for each kind of creature that you meet, and how to fight it.'],
     ['places', 'Places', 'chart', 'Each new region gets a page of its own.'],
-    ['last', 'Last pages', 'last', 'Fourteen went before you. Each fallen Hollow leaves a page from a sounding book.'],
+    ['last', 'Last pages', 'last', 'Fourteen divers went down before you. Every Hollow was one of them. When you defeat one, you find the last page of a notebook.'],
     ['found', 'Finds', 'book', 'Signs, letters and other clues appear here as you read them.'],
   ],
   // region -> whose portrait goes on its chart
@@ -278,7 +283,7 @@ Object.assign(UI, {
       else if (b.classList.contains('prev')) turn(at - 1, -1);
       else if (b.classList.contains('nxt')) turn(at + 1, 1);
       else if (b.classList.contains('back')) {
-        this.tick();
+        this.tick('back');
         shut();
       }
     });

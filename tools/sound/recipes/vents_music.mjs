@@ -30,18 +30,18 @@ export const cells = {
   vents_bed: {
     bpm: 60, beats: 28, tail: 3.6, hall: 4.2, lufs: -33.8,
     parts: [
-      { on: 'bow', v: 0.5, a: 2.6, cut: 520, tilt: 1.5, notes: 'e2+b2:10 f2+c3:6 e2+b2:12' },
-      { on: 'horn', v: 0.13, a: 2.2, cut: 500, pan: -0.35, send: 1, notes: '-:4 b3:6 c4:5 -:3 bb3:4 b3:6' },
-      { on: 'horn', v: 0.1, a: 2.4, cut: 450, pan: 0.4, send: 1, notes: '-:6 e3+g3:6 f3+a3:5 -:3 e3+g3:8' },
-      { on: 'anvil', v: 0.07, ring: 1.4, pan: 0.55, send: 1.4, notes: '-:7 e4:1 -:6 f4:1 -:7 e4:1 -:3 bb3:2' },
+      { on: 'bow', v: 0.34, a: 2.6, cut: 800, tilt: 1.4, notes: 'e2+b2:10 f2+c3:6 e2+b2:12' },
+      { on: 'horn', v: 0.2, a: 2.2, cut: 900, pan: -0.35, send: 1, notes: '-:4 b3:6 c4:5 -:3 bb3:4 b3:6' },
+      { on: 'horn', v: 0.15, a: 2.4, cut: 800, pan: 0.4, send: 1, notes: '-:6 e3+g3:6 f3+a3:5 -:3 e3+g3:8' },
+      { on: 'anvil', v: 0.09, ring: 1.4, pan: 0.55, send: 1.4, notes: '-:7 e4:1 -:6 f4:1 -:7 e4:1 -:3 bb3:2' },
     ],
   },
   vents_lean: {
     bpm: 72, beats: 18, tail: 2.6, hall: 3, lufs: -26.3,
     parts: [
-      { on: 'bow', v: 0.4, a: 0.8, cut: 800, trem: 7.2, pan: -0.3, notes: 'e2+f3:6 e2+e3:6 e2+bb3:6' },
+      { on: 'bow', v: 0.34, a: 0.8, cut: 1300, trem: 7.2, pan: -0.3, notes: 'e2+f3:6 e2+e3:6 e2+bb3:6' },
       { on: 'horn', v: 0.17, a: 1.4, cut: 1300, swell: 0.8, pan: 0.35, send: 0.8, notes: '-:3 f3+b3:3 -:3 e3+bb3:3 -:3 f3+c4:3' },
-      { on: 'drum', v: 0.5, notes: rep('e2:1 -:2 e2:0.5 e2:1 -:1.5', 3) },
+      { on: 'drum', v: 0.4, notes: rep('e2:1 -:2 e2:0.5 e2:1 -:1.5', 3) },
     ],
   },
   // somebody whistling through a pipe while the metal heats

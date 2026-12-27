@@ -1,10 +1,10 @@
 // ───────────────────────── layers: what makes a blow heavy ─────────────────────────
-// what is laid thinly over a great sound: [layer, how much of it, how often, seconds later]. Each time a different few of them
+// what is laid thinly over a great sound: [layer, how much of it, how often, seconds later, 1 if only a hard floor gives it]. Each time a different few of them
 const LAID = (() => {
   const HARD = [['layIron', 0.6, 0.9], ['layAir', 0.8, 0.7], ['layBits', 0.6, 0.6, 0.02]];
   const SOFT = [['layWet', 0.8, 0.75, 0.02], ['layAir', 0.35, 0.35]];
   const GORE = [['layWet', 1.2, 1, 0.03], ['layCrunch', 0.9, 0.8], ['layLow', 0.6, 0.6], ['gush', 0.9, 0.6, 0.06], ['spatter', 1, 0.8, 0.22]];
-  const FALL = [['layLow', 0.8, 0.8], ['layBits', 1, 0.9, 0.04]];
+  const FALL = [['layLow', 0.8, 0.8], ['layBits', 1, 0.9, 0.04, 1]];
   return {
     hitFlesh: [['layWet', 0.7, 0.55, 0.02], ['layCrunch', 0.5, 0.35], ['layIron', 0.18, 0.3], ['spatter', 0.6, 0.25, 0.18]],
     cutFlesh: SOFT,
@@ -23,6 +23,13 @@ const LAID = (() => {
     dentMetal: [['layIron', 0.8, 0.8], ['layLow', 0.4, 0.5]],
     strikeStone: HARD,
     strikeWood: [['layIron', 0.3, 0.5], ['layCrunch', 0.7, 0.7]],
+    strikeIron: [['layIron', 0.5, 0.6], ['layAir', 0.7, 0.6]],
+    strikeBronze: [['layAir', 0.6, 0.5]],
+    strikeWeed: [['layWet', 0.7, 0.6, 0.02], ['layRain', 0.35, 0.4, 0.25]],
+    strikeBone: [['layCrunch', 0.8, 0.6], ['layIron', 0.25, 0.4]],
+    strikeShell: [['layCrunch', 0.7, 0.6], ['layIron', 0.25, 0.4]],
+    strikeSlag: [['layIron', 0.4, 0.6], ['layCrunch', 0.7, 0.6]],
+    strikeRope: [['layIron', 0.25, 0.4]],
     slam: FALL,
     landBig: FALL,
     landHuge: FALL,

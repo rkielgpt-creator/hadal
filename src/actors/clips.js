@@ -59,8 +59,9 @@ const knock = (b, v, r) => {
   const p = b.blade(1.3),
     y = b.rig.ground(p[0], p[2]);
   if (p[1] - y > 0.3) return;
-  Snd.play('strikeStone', { p, v, r });
-  FX.sparks([p[0], y + 0.03, p[2]], 4, [0, 1, 0], [1.6, 0.9, 0.35], 2);
+  const m = Clash.under(p[0], p[2], y);
+  Snd.touches(m, { p, v, r });
+  if (MATTER[m].hard > 0.5) FX.sparks([p[0], y + 0.03, p[2]], 4, [0, 1, 0], [1.6, 0.9, 0.35], 2);
 };
 // the anchor whirled overhead (cast.js): seconds to a turn, turns, metres of chain, what each turn does and takes, and what it adds to the throw
 const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, force: 0.22 };
@@ -911,7 +912,7 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
       [1.45, { hip: [0, -0.05, 0], rh: [-0.2, -0.02, 0.36], sw: [-20, -52], ch: [2, -14, 0], hipR: [2, -10, 0], hd: [-4, 14, 0] }],
       [2.1, all],
     ],
-    { lag: 0.5, cancel: 1.8, stay: 1, dig: 0.24, ev: [[0.45, p => Snd.play('armor', { p: p.pos })], [1.35, p => { Snd.play('draw', { p: p.pos }); FX.sparks(p.body.blade(1.28), 8, [0, 1, 0], [2, 1.2, 0.5], 3); }]] },
+    { lag: 0.5, cancel: 1.8, stay: 1, dig: 0.24, ev: [[0.45, p => Snd.play('armor', { p: p.pos })], [1.05, p => Snd.play('draw', { p: p.pos, top: 0.3 })], [1.35, p => { FX.sparks(p.body.blade(1.28), 8, [0, 1, 0], [2, 1.2, 0.5], 3); }]] },
   );
   K(
     'kindle',
@@ -923,6 +924,22 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
       [2.6, up],
     ],
     { lag: 0.5, fire: 0.95, cancel: 2.0, stay: 1 },
+  );
+  // a wild jellyfish is let into the lantern: he holds it out from under the cape, keeps still, and then looks at what he has caught
+  K(
+    'catch',
+    2.25,
+    [
+      [0, up],
+      [0.34, { lh: [0.15, 0.12, 0.5], la: [10, 10], ch: [2, -30, -1], hipR: [4, -22, 0], hd: [-10, 38, 0], hip: [0.01, -0.1, 0.05], rh: [-0.42, -0.42, -0.04], sw: [-62, -32], le: [18] }],
+      [0.62, { lh: [0.13, 0.18, 0.53], la: [10, 16], ch: [-1, -33, -2], hd: [-15, 42, 0], hip: [0.01, -0.07, 0.07] }],
+      [0.94, { lh: [0.13, 0.19, 0.53], ch: [-1, -33, -2], hd: [-14, 42, 0] }],
+      [1.05, { lh: [0.13, 0.1, 0.49], la: [10, 8], ch: [4, -31, 0], hd: [-2, 38, 0], hip: [0.01, -0.12, 0.05], hipR: [6, -22, 0] }],
+      [1.42, { lh: [0.11, 0.16, 0.39], la: [10, 22], ch: [6, -18, 3], hipR: [4, -16, 0], hd: [8, 28, 11], le: [28], hip: [0.02, -0.06, 0.02], rh: [-0.38, -0.41, 0.02], sw: [-40, -34] }],
+      [1.74, { lh: [0.1, 0.175, 0.385], ch: [6, -18, 3], hd: [9, 27, 13], le: [28] }],
+      [2.25, all],
+    ],
+    { lag: 0.5, in: [0.5, 1.02], cancel: 1.45, stay: 1 },
   );
   // ───── what he does when he thinks no one is watching (HeroMotion.fidget lays these over the calm stance)
   const calm = HCALM,
@@ -1033,7 +1050,7 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
       [2.0, { rh: [-0.42, 0.12, 0.22], sw: [-130, 34], ch: [0, -14, 2], hipR: [1, -12, 1], hip: [0, -0.035, 0], hd: [2, 16, 0], lh: [0.31, -0.22, 0.25] }],
       [2.7, calm],
     ],
-    { lag: 0.6, ev: [[0.44, b => { const p = b.rig.pos; Snd.play('swing', { p, v: 0.55, r: 1.25 }); FX.sparks(b.blade(1.1), 5, vnorm(qrot(b.rig.R[0], [-1, -0.3, 0.2])), [0.5, 0.9, 0.9], 4); }]] },
+    { lag: 0.6, ev: [[0.24, b => Snd.play('swing', { p: b.rig.pos, v: 0.55, r: 1.25, top: 0.22 })], [0.44, b => { FX.sparks(b.blade(1.1), 5, vnorm(qrot(b.rig.R[0], [-1, -0.3, 0.2])), [0.5, 0.9, 0.9], 4); }]] },
   );
   // ───── on guard, with nobody striking yet: short, and never with his eyes off the foe
   const W = (n, d, k, o = {}) => (HC[n] = new Clip(n, d, P_READY, [[0, HGUARD], ...k, [d, HGUARD]], { lag: 0.6, ...o }));

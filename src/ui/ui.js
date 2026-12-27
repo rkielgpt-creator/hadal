@@ -95,7 +95,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     roll: 'Roll',
     heavy: 'Heavy strike',
     flare: 'Raise the lantern',
-    cast: 'Cast the anchor',
+    cast: 'Throw the anchor',
     heal: 'Drink light',
     lock: 'Lock on',
   },
@@ -166,9 +166,15 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.ut = undefined;
     this.labels();
   },
-  // ───── one small sound for every choice; k = 1 for merely passing over one
-  tick(k) {
-    Snd.play('ui', { v: k ? 0.18 : 0.5 });
+  // ───── the small sounds of choosing (tools/sound/recipes/menus.mjs). what: nothing for a choice, 1 for merely passing over one, or one of TICKS.
+  // at: how far along a slider stands, 0..1
+  TICKS: { 1: ['hover', 0.5], back: ['uiBack', 0.5], on: ['uiOn', 0.5], off: ['uiOff', 0.5], notch: ['uiNotch', 0.5], open: ['uiOpen', 0.45], shut: ['uiShut', 0.4], fold: ['fold', 0.5], note: ['note', 0.5], saved: ['save', 0.5], no: ['deny', 0.6], held: ['breathHeld', 0.6], free: ['breathFree', 0.6] },
+  tick(what, at) {
+    const [n, v] = this.TICKS[what] || ['ui', 0.5],
+      t = performance.now();
+    if (at !== undefined && t - this.notched < 55) return; // a slider that is thrown across does not rattle
+    if (at !== undefined) this.notched = t;
+    Snd.play(n, { v, r: at === undefined ? undefined : 0.84 + 0.4 * at });
   },
   key(c) {
     if (Layer.top || G.mode === 'title') return Layer.key(c);
@@ -257,7 +263,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.unhint();
     const e = this.el.big;
     e.className = 'dead off';
-    e.innerHTML = LET('The sea keeps you') + (line ? `<p>${esc(line)}</p>` : '');
+    e.innerHTML = LET('You drowned') + (line ? `<p>${esc(line)}</p>` : '');
     void e.offsetWidth;
     e.classList.remove('off');
     setTimeout(() => this.vis('big', 0), 4300);
@@ -335,22 +341,23 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     if (!q) box.innerHTML = '';
     else if (!q.shown) {
       q.shown = true;
+      this.tick('note');
       box.innerHTML = '<div class="note">' + q.svg + '<b>' + esc(q.title) + '</b>' +
         (q.text ? '<span>' + esc(q.text) + '</span>' : '') + '</div>';
     }
   },
   // something picked up: relics speak for themselves, the rest is named here
   ITEM: {
-    lead: ['sinker', 'The first of two weights', 'Find the other, then ring the bell for home at the Sounding Stair.'],
+    lead: ['sinker', 'The first of two weights', 'Find the other one, then ring the big bell at the Sounding Stair.'],
     tinwhistle: ['breath', 'A tin whistle', 'Take it to Corrow’s basket at a landing.'],
   },
   found(d) {
     const s = d && typeof Sinkers !== 'undefined' && Sinkers.defs[d.item];
     if (s && !Story.shop && !Story.busy) return this.note({ svg: relic(d.item), title: s.name, text: s.rule, secs: 7 });
     if (d && d.item === 'lead.vents')
-      return this.note({ icon: 'sinker', title: 'The Foundry’s weight', text: 'The bell for home can do without it. The road further down can’t, when it opens.', secs: 7 });
+      return this.note({ icon: 'sinker', title: 'The Foundry’s weight', text: 'The big bell doesn’t need it. The road further down will, when it opens.', secs: 7 });
     if (d && /^lead\./.test(d.item) && G.bothWeights())
-      return this.note({ icon: 'sinker', title: 'You have both weights', text: 'Ring the bell for home in the right-hand arch of the Sounding Stair.', secs: 7 });
+      return this.note({ icon: 'sinker', title: 'You have both weights', text: 'Now ring the big bell, in the right-hand arch of the Sounding Stair.', secs: 7 });
     const q = d && this.ITEM[String(d.item).split('.')[0]];
     if (q) this.note({ icon: q[0], title: q[1], text: q[2], secs: 6 });
   },
@@ -359,6 +366,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.el.kept.textContent = ok ? 'Saved' : 'Could not save';
     this.el.kept.classList.toggle('saved', !!ok);
     this.vis('kept', 1);
+    this.tick(ok ? 'saved' : 'no');
     clearTimeout(this.kt);
     this.kt = setTimeout(() => this.vis('kept', 0), ok ? 1500 : 5000);
   },
@@ -431,6 +439,23 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       ok: () => G.did.parry,
       pr: 0.5,
     },
+    cover: {
+      a: ['flare'],
+      p: ['LB'],
+      i: 'flare',
+      x: 'Hold it to cover your lantern',
+      on: () => UI.shown.flare === 2 && !G.combat && Dark.chance(),
+      ok: () => G.did.cover,
+    },
+    wild: {
+      a: ['flare'],
+      p: ['LB'],
+      i: 'flare',
+      x: 'Hold it to cover your lantern, and stand still',
+      on: () => !G.combat && !Dark.on && Wild.beside(),
+      ok: () => G.did.wild,
+      pr: 0.2,
+    },
     ripo: {
       k: ['Left click'],
       p: ['RB'],
@@ -453,7 +478,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       a: ['cast'],
       p: ['LT'],
       i: 'cast',
-      x: 'Cast your anchor at a foe',
+      x: 'Throw your anchor at a foe',
       on: () => typeof HC !== 'undefined' && !!HC.cast && UI.shown.flare === 2 && UI.foeNear(9),
       ok: () => G.did.cast,
     },
@@ -555,6 +580,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       const b = E.touch.querySelector('.heal');
       b.classList.toggle('dim', !p.flask);
     }
+    if (this._dk !== Dark.on) E.touch.querySelector('.flare').classList.toggle('shut', (this._dk = Dark.on));
     if (this.bf) {
       const f = this.bf,
         b = E.boss.children[1].firstElementChild.children;

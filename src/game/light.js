@@ -14,15 +14,17 @@ Object.assign(G, {
     const p = this.player,
       b = p.body,
       L = [];
-    const fl = b.lampOn * b.flick,
-      k = 1 + (p.flareK || 0) * 0.9;
+    // the light that runs out over new ground leaves the lantern with a swell
+    const F = R.front, sent = F && F.gold && F.dir > 0 ? smooth(0, 0.15, F.age) * exp(-2.4 * F.age) : 0,
+      fl = b.lampOn * b.flick,
+      k = 1 + (p.flareK || 0) * 0.9 + sent * 1.6;
     L.push({
       p: vadd(b.flame, [0, 0.02, 0]),
       c: [3.0 * fl * k * 0.82, 1.42 * fl * k * 0.82, 0.48 * fl * k * 0.82],
       r: 8.5 + (p.flareK || 0) * 1.2,
       v: 1,
     });
-    FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5), c: vmul([0.62, 0.28, 0.08], fl) });
+    FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5 + sent * 1.2), c: vmul([0.62, 0.28, 0.08], fl) });
     const eye = b.rig.attach(5, [0, 1.75, 0.16]);
     if (p.lampK > 0.1) FX.glows.push({ p: eye, s: 0.09, c: vmul([0.5, 0.22, 0.05], p.lampK) });
     for (const f of this.fxl) {
@@ -36,6 +38,8 @@ Object.assign(G, {
     for (const q of this.beacons)
       if (q.k > 0.01 && dist2(q.p, p.pos) < 34) L.push({ p: [q.p[0], q.p[1] + q.h, q.p[2]], c: [4.4 * q.k, 2.2 * q.k, 0.8 * q.k], r: 11, v: 1 });
     for (const f of this.foes) if (!f.keeper && shows(f) && dist2(f.pos, p.pos) < 12) f.lights(L);
+    Wild.lights(L);
+    Dark.lights(L);
     if (!this._near || (this._nt -= dt) < 0) {
       this._nt = 0.4;
       const near = (l, r) =>
@@ -68,6 +72,7 @@ Object.assign(G, {
     for (const k in LOOK) l[k] = room[k] !== undefined ? room[k] : base[k] !== undefined ? base[k] : LOOK[k];
     l.airC = room.airC || base.airC || null;
     if (this.script.mood) this.script.mood(l, dt);
+    Dark.air(l);
     R.setAir(l, dt, this.fresh, this.script.pace);
     this.fresh = false;
     this.mirror();

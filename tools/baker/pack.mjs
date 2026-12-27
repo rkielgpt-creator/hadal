@@ -11,6 +11,8 @@
 //   bi, bw                 skinned meshes only: Uint8Array 4n bones, Float32Array 4n weights
 //   idx  Uint32Array       triangles, counter-clockwise from outside
 //   idx2 Uint32Array       the same mesh with fewer triangles, for when it is far away (optional)
+//   idx3 Uint32Array       and one between the two, for things seen large at a middle distance (optional, only with idx2)
+//   far true               shown to the eye from afar even if idx2 has less than 95% of the surface of idx: you have looked at it, and it will do
 //   uv, map                meshes with a picture of their surface only (atlas.mjs): Float32Array 2n places in it, 0..1, and the picture's name
 import fs from 'node:fs';
 import path from 'node:path';
@@ -90,6 +92,7 @@ export function compact(m) {
   };
   const out = { ...m, idx: Uint32Array.from(m.idx, see) };
   if (m.idx2) out.idx2 = Uint32Array.from(m.idx2, see);
+  if (m.idx3) out.idx3 = Uint32Array.from(m.idx3, see);
   for (const k in STRIDE)
     if (m[k]) {
       const s = STRIDE[k], a = new m[k].constructor(from.length * s);
@@ -102,13 +105,13 @@ export function compact(m) {
 }
 export function order(m) {
   const n = m.pos.length / 3;
-  return compact({ ...m, idx: cacheOrder(m.idx, n), ...(m.idx2 ? { idx2: cacheOrder(m.idx2, n) } : {}) });
+  return compact({ ...m, idx: cacheOrder(m.idx, n), ...(m.idx2 ? { idx2: cacheOrder(m.idx2, n) } : {}), ...(m.idx3 ? { idx3: cacheOrder(m.idx3, n) } : {}) });
 }
 
-// ───── numbers to bytes. q holds whole numbers already: p (3 lists), lay, scl, e (2 lists), b (8 or 16 byte lists), ix, ix2, and uv (2 lists) if it has a picture
+// ───── numbers to bytes. q holds whole numbers already: p (3 lists), lay, scl, e (2 lists), b (8 or 16 byte lists), ix, ix2, ix3 if there is one, and uv (2 lists) if it has a picture
 export function encodeRaw(q) {
-  const n = q.lay.length, k = q.ix.length, k2 = q.ix2 ? q.ix2.length : 0;
-  const out = Buffer.alloc(n * (6 + 2 + 4 + q.b.length + (q.uv ? 4 : 0)) + 3 * (k + k2));
+  const n = q.lay.length, k = q.ix.length, k2 = q.ix2 ? q.ix2.length : 0, k3 = q.ix3 ? q.ix3.length : 0;
+  const out = Buffer.alloc(n * (6 + 2 + 4 + q.b.length + (q.uv ? 4 : 0)) + 3 * (k + k2 + k3));
   let o = 0;
   const zig = d => (d < 0 ? -d * 2 - 1 : d * 2);
   const wide = a => {
@@ -145,11 +148,14 @@ export function encodeRaw(q) {
     if (!z) hw++;
   }
   o += 3 * k;
-  for (let i = 0, p = 0; i < k2; i++) {
-    three(i, k2, zig(q.ix2[i] - p));
-    p = q.ix2[i];
+  for (const L of [q.ix2, q.ix3]) {
+    const K = L ? L.length : 0;
+    for (let i = 0, p = 0; i < K; i++) {
+      three(i, K, zig(L[i] - p));
+      p = L[i];
+    }
+    o += 3 * K;
   }
-  o += 3 * k2;
   if (q.uv) q.uv.forEach(wide);
   return out;
 }
@@ -190,10 +196,10 @@ export function encodeMesh(mesh, o = {}) {
     for (const a of [m.bi, W]) for (let c = 0; c < 4; c++) b.push(Uint8Array.from({ length: n }, (_, i) => a[i * 4 + c]));
   }
   const uv = m.uv && [0, 1].map(c => Int32Array.from({ length: n }, (_, i) => clamp(Math.round(m.uv[i * 2 + c] * 32767), 0, 32767)));
-  const bin = encodeRaw({ p, e, b, lay: m.lay, scl: Uint8Array.from(m.scl, s => clamp(Math.round(s * 16), 1, 255)), ix: m.idx, ix2: m.idx2, uv });
+  const bin = encodeRaw({ p, e, b, lay: m.lay, scl: Uint8Array.from(m.scl, s => clamp(Math.round(s * 16), 1, 255)), ix: m.idx, ix2: m.idx2, ix3: m.idx3, uv });
   const f = (x, d) => +x.toFixed(d);
   return {
-    head: { v: n, i: m.idx.length, i2: m.idx2 ? m.idx2.length : 0, lo: lo.map(x => f(x, 5)), ext: f(ext, 6), pb, nb, sk, off: 0, len: bin.length, hi: hi.map(x => f(x, 4)), ...(uv ? { map: m.map } : {}) },
+    head: { v: n, i: m.idx.length, i2: m.idx2 ? m.idx2.length : 0, ...(m.idx3 ? { i3: m.idx3.length } : {}), lo: lo.map(x => f(x, 5)), ext: f(ext, 6), pb, nb, sk, off: 0, len: bin.length, hi: hi.map(x => f(x, 4)), ...(uv ? { map: m.map } : {}), ...(m.far ? { far: 1 } : {}) },
     bin,
   };
 }
@@ -244,14 +250,16 @@ export function decodeRaw(buf, m) {
   };
   const p = [wide(), wide(), wide()], lay = thin(), scl = thin(), e = [wide(), wide()], b = Array.from({ length: m.sk ? 16 : 8 }, thin);
   const get = (i, k) => src[o + i] | (src[o + k + i] << 8) | (src[o + 2 * k + i] << 16);
-  const ix = new Uint32Array(m.i), ix2 = new Uint32Array(m.i2 || 0);
+  const ix = new Uint32Array(m.i), ix2 = new Uint32Array(m.i2 || 0), ix3 = new Uint32Array(m.i3 || 0);
   for (let i = 0, hw = 0; i < m.i; i++) {
     const z = get(i, m.i);
     ix[i] = hw - z;
     if (!z) hw++;
   }
   o += 3 * m.i;
-  for (let i = 0, q = 0; i < ix2.length; i++) ix2[i] = q += zag(get(i, m.i2));
-  o += 3 * ix2.length;
-  return { p, lay, scl, e, b, ix, ix2, ...(m.map ? { uv: [wide(), wide()] } : {}) };
+  for (const L of [ix2, ix3]) {
+    for (let i = 0, q = 0; i < L.length; i++) L[i] = q += zag(get(i, L.length));
+    o += 3 * L.length;
+  }
+  return { p, lay, scl, e, b, ix, ix2, ...(m.i3 ? { ix3 } : {}), ...(m.map ? { uv: [wide(), wide()] } : {}) };
 }

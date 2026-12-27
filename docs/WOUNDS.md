@@ -69,6 +69,8 @@ A piece keeps the bones that lay in it and falls as one weighed body with limp j
 | Struck by something blunt | A dent and a crushed place |
 | Two thirds, then one third of its life left | Sores and stains over the whole body (`Wounds.batter`) |
 | Burnt | Scorched skin with embers that cool. Hot wounds crack like coal and stay charred |
+| Oil or water over it | It runs down from where it was met, darkens the skin and makes it shine, and drips. Oil burns when fire comes to it, and the skin chars under the flames (`src/game/soak.js`) |
+| A jar or a cask burst on it | Slivers of clay or wood stand out of the soft places, each in a stab of its own (`src/game/stuck.js`) |
 | Killed | A pool spreads, or a cloud in water. It dissolves from its wounds outward |
 | The hero under about two thirds of his health | The lantern light in him shows through the gouges in his armour |
 

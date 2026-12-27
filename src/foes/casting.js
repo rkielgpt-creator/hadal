@@ -98,7 +98,7 @@ const CST_ON = CST.pose(CST_ALL),
     [0.42, { y: 0.05, pitch: 74, roll: 16, arch: 6, side: [-10, 0], neck: 14, head: [16, 6, 14], kL: 0, el: [66, 70] }],
     [1.4, { y: 0.05, pitch: 72, roll: 12, arch: 2, side: [-8, 4], neck: 10, head: [8, -6, 10], el: [60, 66] }],
     [2.4, all],
-  ]);
+  ], { lands: [[0.45, 0.8, 'castingKnock', 0.6]] });
   K('spit', 1.6, [
     [0, { ...all, y: 0.05, pitch: 72, neck: 6, head: [0, 0, 0] }],
     [0.26, { y: 0.04, pitch: 80, arch: -20, neck: -34, head: [-30, 0, 12], el: [70, 70], grip: [1, 0] }],
@@ -242,7 +242,7 @@ class Casting extends Beast {
   }
   // out of the clay
   born() {
-    this.wake();
+    this.wake(true);
     this.mind.cool = 0.4;
     this.voice('emerge');
   }
@@ -278,9 +278,10 @@ class Casting extends Beast {
     if (m.name === 'throw') return [K.attach(3, [0, 0.4, 0.05]), K.attach(5, [0, 0.98, 0.05]), 0.24];
     return m.uses === 'armR' ? [K.P[13], K.attach(15, [-0.44, -0.16, 0.03]), 0.11] : [K.P[8], K.attach(10, [0.44, -0.14, 0.05]), 0.1];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.94, 1.06) * (0.8 + 0.2 * this.heat) };
-    if (what === 'attack') Snd.play(m && m.kind === 'heavy' ? 'castingWind' : 'castingAtk', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.94, 1.06) * (0.8 + 0.2 * this.heat), ...o };
+    if (what === 'wind') Snd.play('castingWind', at);
+    else if (what === 'attack') Snd.play('castingAtk', at);
     else if (what === 'hurt' || what === 'stab' || what === 'open') Snd.play('castingHurt', at);
     else if (what === 'emerge') Snd.play('castingBorn', at);
   }

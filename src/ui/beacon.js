@@ -94,19 +94,20 @@ Object.assign(UI, {
       foot: `<span class="nc mine">${Growth.nacre}</span>`,
       build: m => {
         const list = [
-          b.id === 'shoal.first' && ['Follow the current', 'Skip ahead', () => {
+          b.id === 'shoal.first' && ['Skip ahead', 'Past Ondrel’s house', () => {
             up();
             G.followCurrent();
           }],
           ['Grow stronger', 'Spend nacre', () => this.raise()],
           ['Sinkers', 'Tie up to three to your rope', () => this.sinkers()],
           others ? ['Travel', 'To another beacon you’ve lit', () => this.travel(b, up)] : null,
-          Toll.can(b) && ['Ring the bell', Toll.tell(), () => {
+          Toll.can(b) && ['Ring the beacon’s bell', Toll.tell(), () => {
             up();
             Toll.start(b);
           }],
           ['The chart', '', () => this.chart()],
-          ['Wick’s log', Logbook.count() + ' of 3 lost pages returned', () => this.wickLog()],
+          // nobody has heard of Wick before they have met him, or found something of his
+          (Story.F['wick.met'] || Story.held().length || Logbook.count()) && ['Wick’s lost pages', Logbook.count() + ' of 3 given back', () => this.wickLog()],
           this.book && ['The book', 'How to play, and more', () => this.book()],
         ].filter(Boolean);
         m.innerHTML = `<nav class="hang">${list.map(([t, s]) => `<button><span>${t}</span>${s ? `<small>${s}</small>` : ''}</button>`).join('')}</nav>`;
@@ -173,7 +174,7 @@ Object.assign(UI, {
       if (Input.dev !== 'touch') S.main.querySelector('.at').focus({ preventScroll: true });
     });
     go.addEventListener('click', () => {
-      if (!Growth.raise(at)) return this.tick(1);
+      if (!Growth.raise(at)) return this.tick('no');
       Snd.play('raise', { v: 0.9 });
       Input.buzz(20);
       // the hero has it at once
@@ -333,8 +334,10 @@ Object.assign(UI, {
         const b = e.target.closest('button');
         if (!b) return;
         const id = b.dataset.buy || b.dataset.sell,
-          s = Sinkers.defs[id];
-        this.tick();
+          s = Sinkers.defs[id],
+          far = !b.dataset.sell && Growth.nacre < B.sink.find(q => q[0] === id)[1];
+        this.tick(far ? 'no' : '');
+        if (far) return this.again(b, 'no');
         if (b.dataset.sell)
           return this.sure('Sell this sinker?', `${esc(s.name)}, for 60 nacre.`, 'Sell it', 'Keep it', () => {
             Growth.own = Growth.own.filter(q => q !== id);
@@ -345,7 +348,6 @@ Object.assign(UI, {
             draw();
           });
         const c = B.sink.find(q => q[0] === id)[1];
-        if (Growth.nacre < c) return this.again(b, 'no');
         this.sure(s.name, `${esc(s.rule)}<br>${c} nacre.`, 'Buy it', 'Leave it', () => {
           Growth.nacre -= c;
           Growth.give(id);

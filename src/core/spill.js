@@ -12,7 +12,7 @@ const SPILLS = {
   blood: { is: 'blood', col: [0.11, 0.0045, 0.0035], c2: [0.03, 0.0012, 0.001, 0.5], glow: 0, op: 0.94, run: 1, g: 9.8, hold: 0.18, spread: 1, dry: 60 },
   water: { is: 'water', col: [0.02, 0.04, 0.04], glow: 0, op: 0.16, run: 1.4, g: 9.8, lift: 0.7, hold: 0.09, spread: 1.7, dry: 15 },
   tar: { is: 'tar', col: [0.006, 0.005, 0.004], c2: [0.03, 0.017, 0.008, 0.6], glow: 0, op: 1, run: 0.55, g: 9.8, hold: 0.7, spread: 0.6, dry: 500, thick: 1.5 },
-  oil: { is: 'oil', col: [0.2, 0.115, 0.02], c2: [0.32, 0.2, 0.04, 0.5], glow: 0, op: 0.55, run: 1.1, g: 9.4, hold: 0.22, spread: 1.8, dry: 90, burns: 1, sheen: 1 },
+  oil: { is: 'oil', col: [0.085, 0.04, 0.012], c2: [0.15, 0.075, 0.018, 0.5], glow: 0, op: 0.7, run: 1.1, g: 9.4, hold: 0.22, spread: 1.8, dry: 90, burns: 1, sheen: 1 },
   wax: { is: 'wax', col: [0.64, 0.53, 0.38], glow: 0, op: 1, rough: 0.35, run: 0.5, g: 9.8, hold: 0.3, spread: 0.5, dry: 2, thick: 1.2 },
   silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1, thick: 0.6 },
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
@@ -2989,6 +2989,16 @@ const WallMarks = {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 14, this.n);
     gl.cullFace(gl.BACK);
     gl.disable(gl.CULL_FACE);
+  },
+  // what they were on is gone: o, one of World.solids. What is still in the air goes by
+  leave(o) {
+    listDrop(Spill.solids, o);
+    for (let j = 0, k = 0; j < this.n; j++, k += WALL_W)
+      if (abs(hypot(this.d[k] - o[0], this.d[k + 2] - o[1]) - o[2]) < 0.06) {
+        this.d[k + 3] = this.d[k + 18] = this.to[j] = 0;
+        this.s[j] = null;
+        this.dirty = true;
+      }
   },
   wipe() {
     this.n = this.at = 0;

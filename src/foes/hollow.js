@@ -419,7 +419,7 @@ class Hollow extends Walker {
       getUp: { low: 6, free: { x1: [0] } },
       left: K.left,
       loose: true,
-      bulk: { size: s, trunk: 0.2, thigh: 0.14, head: K.helm === 'neck' ? 0.1 : 0.15 },
+      bulk: { size: s, trunk: 0.21, thigh: 0.165, head: K.helm === 'neck' ? 0.1 : 0.15 },
       speed: K.speed,
       blade: K.blade.map(v => v * s),
       gait: { stride: 1, sway: 0.25, ...(K.gait || {}) },
@@ -542,24 +542,37 @@ class Hollow extends Walker {
     this.loose = [D(HB.BOOK, 1, 0.12, { k: 5 }), D(HB.LEAD, 1, 0.16)];
     if (K.over) for (const i of [HB.KB, HB.KL, HB.KR]) this.loose.push(D(i, 3, 0.3, { k: 22, d: 4, m: 0.5 }));
     if (K.over === 'net') for (let i = 0; i < 5; i++) this.loose.push(D(HB.CK + i, 3, 0.34, { up: 1, k: 1.2, d: 2.6, m: 1.1 }));
-    this.line = new Tail(g, 1, g.b[HB.LN], HB.LN, 5, 0.6 * s, { r: 0.012, grav: -9, drag: 1.6, stir: 0.02 });
+    this.line = new Tail(g, 1, g.b[HB.LN], HB.LN, 5, 0.6 * s, { r: 0.012, grav: -9, drag: 1.6, stir: 0.004 });
     this.cape = K.cape ? this.sew(CAPES[K.cape]) : null;
     this.cloths = this.cape ? [this.cape] : [];
   }
   sew(c) {
     const g = this.rig,
       s = this.k,
-      n = 10,
+      n = 13,
       m = (b, p) => g.attach(b, vmul(p, s)),
-      cape = new Cloth({
+      // wool falls in more folds than oilskin and sailcloth do, and no two of them wear theirs alike
+      own = HOLLOWS.indexOf(this.K),
+      hung = gathered({
+        cols: Array.from({ length: n }, (_, i) => i / (n - 1)),
+        rows: 13,
+        wide: [c.w, c.w + c.fl],
+        span: [0.464, 0.3 + 0.4 * (c.w + c.fl)],
+        folds: pleats(n, c.kind ? 2.4 : 3.4, own + 1),
+        drop: u => c.h * (1 + 0.06 * sin(own * 2.1) * (u - 0.5)),
+      }),
+      cape = new HeroCloth({
         nx: n,
         ny: 13,
         w: c.w * s,
         flare: c.fl * s,
         h: c.h * s,
+        cut: (i, j) => vmul(hung[j][i], s),
+        stiffY: 0.22,
         pin: i => {
-          const u = (i / (n - 1)) * 2 - 1;
-          return m(3, [-u * 0.232, 1.485 - 0.035 * u * u, -0.16 + 0.08 * u * u]);
+          const [x, , z] = hung[0][i],
+            u = x / 0.232;
+          return m(3, [-x, 1.485 - 0.035 * u * u, -0.16 + 0.08 * u * u - max(z, -0.01)]);
         },
         colliders: () => {
           const P = g.P;
@@ -571,21 +584,24 @@ class Hollow extends Walker {
             [P[15], P[16], 0.085 * s],
             [P[19], P[20], 0.085 * s],
             [m(3, [0.1, 1.47, -0.02]), m(3, [-0.1, 1.47, -0.02]), 0.13 * s],
-            [P[HB.LN + 1], P[HB.LN + 4], 0.03 * s],
+            // the line at his belt hangs under it: as thick here as half the way from one thread to the next, or it finds its way between two
+            [P[HB.LN + 1], P[HB.LN + 3], 0.06 * s],
+            [P[HB.LN + 3], vlerp(P[HB.LN + 3], P[HB.LN + 4], 1.8), 0.06 * s],
           ];
         },
-        layer: c.wet ? 31 : 5,
-        cl: [1, 1.2, 0, 0],
+        layer: c.kind === 1 ? 31 : c.kind === 2 ? 5 : 25, // oilskin, canvas, wool
+        cl: [1.4, 2.3, 0, 0],
         it: 4,
       });
     cape.anchor = () => [g.P[3][0], g.P[3][1], g.P[3][2], g.yaw];
     cape.inh = 0.55;
     cape.bk = 0.22;
-    Object.assign(cape, capeArt(c, this.seed + HOLLOWS.findIndex(h => h.key === this.K.key) * 7));
+    if (!window.NOART) Object.assign(cape, HollowArt.take(this.K.key, c));
     return cape;
   }
   dispose() {
-    if (this.cape) for (const t of [this.cape.art, this.cape.art2]) if (t && t.free) t.free();
+    if (this.cape && this.cape.art) HollowArt.drop(this.K.key);
+    this.cape = null;
     super.dispose();
   }
   reset() {
@@ -643,7 +659,7 @@ class Hollow extends Walker {
     return hypot(cx - x, cz - z) < 0.2 && abs(World.height(x, z) - this.pos[1]) < 0.7;
   }
   canCatch() {
-    return !!this.lamp && !this.broken && this.lit < 0.3;
+    return !!this.lamp && !this.broken && this.lit < 0.3 && !(G.time < this.wetT);
   }
   canParry() {
     return !!this.lamp && !this.broken;
@@ -811,6 +827,34 @@ class Hollow extends Walker {
     G.slowmo(0.4, 0.4);
     this.breakOpen(3.4);
   }
+  // something heavy flies at him: he throws himself aside, or puts the lantern in its way, each after his own habit
+  evade(side) {
+    const S = this.mind.S,
+      r = random() * 1.3;
+    if (this.mind.breath < 20) return false;
+    if (r < S.dodge) this.tumble(atan2(side[0], side[2]));
+    else if (r < S.dodge + S.parry && this.canParry()) this.gesture('parry');
+    else if (r < S.dodge + S.parry + S.hop * 0.6) this.slip(side);
+    else return false;
+    return true;
+  }
+  // the lantern is up, and what is thrown at him that way breaks on it
+  wards(dir) {
+    const win = this.clip && this.clip.win;
+    return this.state === 'act' && this.doing === 'parry' && !!win && this.ct > win[0] - 0.05 && this.ct < win[1] + 0.2 && dir[0] * sin(this.yaw) + dir[2] * cos(this.yaw) < -0.3;
+  }
+  // Water over him puts the lantern out. What he had in it is gone, and until it has dried he cannot take any
+  onSoak(what, k) {
+    if (what !== 'water' || k < 0.35 || !this.lamp || this.broken || this.dead) return;
+    this.wetT = G.time + 16;
+    const had = this.lit > 0.05 || this.swallow;
+    this.lit = this.swallow = 0;
+    if (!had) return;
+    const p = this.flame || this.core();
+    Snd.play('sizzle', { p, v: 0.9, r: 1.1 });
+    for (let i = 0; i < 6 * FX.q; i++) Soak.steam(vadd(p, [fxr(-0.08, 0.08), fxr(0, 0.12), fxr(-0.08, 0.08)]), 0.7);
+    Bus.emit('hollow', { who: this.K.key, phase: 'out', foe: this });
+  }
   // your blade on his lantern
   turned(h) {
     const p = G.player,
@@ -892,10 +936,12 @@ class Hollow extends Walker {
     this.dropAnchor();
     super.onRiposte(p);
   }
-  voice(what, m) {
-    const p = { p: this.pos, r: (1.06 - (this.k - 1) * 2.2) * rnd(0.96, 1.04) };
-    if (what === 'attack') {
-      if (m && m.heavy) Snd.play('hollowWind', p);
+  voice(what, m, o) {
+    const p = { p: this.pos, r: (1.06 - (this.k - 1) * 2.2) * rnd(0.96, 1.04), ...o };
+    if (what === 'wind') Snd.play('hollowWind', p);
+    else if (what === 'attack') {
+      if (m.swing === false) p.top = max(0, this.until(m.hit[0][0]) - 0.05); // no blade in it that would be told by itself
+      if (Creature.heavy(m)) Snd.play('hollowHeavy', { ...p, v: 0.85 });
       else if (random() < 0.6) Snd.play('hollowAtk', { ...p, v: 0.7 });
     } else {
       const s = { notice: 'hollowNotice', hurt: 'hollowHurt', open: 'hollowStagger', stab: 'hollowHurt', die: 'hollowDie' }[what];
@@ -1021,8 +1067,8 @@ class Hollow extends Walker {
         p[1] = y + 0.02;
         if (random() < dt * 46) FX.sparks(p, 3, [-sin(this.yaw), 0.5, -cos(this.yaw)], [2.8, 1.5, 0.5], 3.4);
         if (random() < dt * 9) FX.splashOrDust(p, 0.3);
+        Snd.run(this, 'scrape', p, 0.9);
       }
-      this.at(c.scrape[0], 'scr', () => Snd.play('scrape', { p: this.pos }));
     }
     if (c.mouth) this.at(0.1, 'hum', () => Snd.play('hollowLatch', { p: this.pos }));
     void n;
@@ -1034,7 +1080,6 @@ class Hollow extends Walker {
       d = vnorm(vsub(to, a));
     this.thrown = { p: vmad(a, d, 0.4), d, run: 0, how: 'fly', t: 0, roll: 0 };
     Snd.play('castThrow', { p: this.pos });
-    Snd.play('chainRun', { p: this.pos });
     G.shake(0.1);
   }
   dropAnchor() {
@@ -1048,6 +1093,13 @@ class Hollow extends Walker {
       h = this.hilt(),
       was = A.p.slice();
     A.t += dt;
+    // the chain runs out after it; and he hauls it home along the floor
+    if (A.how === 'fly') Snd.run(this, 'chainRun', this.pos, 0.9);
+    else if (A.how === 'bite') Snd.run(this, 'chainRun', this.pos, 0.6, 0.9);
+    else if (A.how === 'back') {
+      Snd.run(this, 'chainRun', this.pos, 0.4 + A.v * 0.035, 0.7 + A.v * 0.025);
+      if (!A.done && vdist(A.p, h) > 1.6) Snd.run(A, 'scrape', A.p, 0.35 + A.v * 0.035, 0.8 + A.v * 0.02);
+    }
     if (A.how === 'fly') {
       A.p = vmad(A.p, A.d, 19 * dt);
       A.run += 19 * dt;
@@ -1099,7 +1151,6 @@ class Hollow extends Walker {
       if (A.t > 0.34) {
         A.how = 'back';
         A.v = 2.5;
-        Snd.play('chainRun', { p: A.p, r: 0.85 });
       }
     }
     if (A.how === 'back') {

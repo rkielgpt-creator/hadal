@@ -212,6 +212,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .port.touch #boss,.port #boss{bottom:auto;top:calc(max(16px,calc(var(--it) + 8px)) + 94px);width:88%;text-align:center}
 .foe{position:absolute;left:0;top:0;width:76px;--gh:7px;transition:opacity .3s}.foe b{background:linear-gradient(180deg,#f0a08f,#b8402f)}
 .foe em{position:absolute;left:8%;right:8%;top:calc(100% + 2px);height:1.5px;background:linear-gradient(90deg,#f6e6b000,#f6e6b0 18% 82%,#f6e6b000);transform:scaleX(0);opacity:.75}.foe em.due{background:linear-gradient(90deg,#ffb45a00,#fff1c8 18% 82%,#ffb45a00);box-shadow:0 0 5px 1px #ff9d3c8c;opacity:1}
+.wary{position:absolute;left:0;top:0;width:40px;height:24px;overflow:visible;transform-origin:50% 100%;transition:opacity .22s;fill:#04141b99;stroke:#9fdcec;stroke-width:1.7;stroke-linejoin:round;filter:drop-shadow(0 0 3px #0008)}.wary circle{fill:#9fdcec;stroke:none}.wary.looks{stroke:#ffc36b}.wary.looks circle{fill:#ffc36b}.wary.knows{stroke:#ff7a52;fill:#3a0d0699}.wary.knows circle{fill:#ffe9d6}
 /* A single subtitle or notice. At a desk it sits above the action key.
    On a phone, keep it near the gauges and well clear of both thumbs. */
 #stage{--speech:17px;--grip:1;--edge:max(12px,var(--il),var(--ir));--deck:max(12px,var(--ib))}
@@ -239,6 +240,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .note b:last-child{grid-row:1/3}
 /* the tiny lamp that says it is written down */
 #kept{position:absolute;right:calc(var(--ir) + 22px);bottom:max(14px,var(--ib));font-size:.95rem;font-style:italic;color:#c8d2cc;text-shadow:0 1px 6px #000;transition:opacity .7s;display:flex;gap:.45rem;align-items:center}#kept::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--pearl);box-shadow:0 0 12px #f3ad58}.touch #kept{right:calc(var(--ir) + 60px);bottom:auto;top:max(26px,calc(var(--it) + 18px))}
+.cine:not(.touch) #kept{right:auto;left:calc(var(--il) + 22px)}
 .touch #kept.saved{font-size:0}.low.touch #kept{right:calc(var(--ir) + 26px);top:calc(var(--it) + 62px)}
 .low.touch #kept:not(.saved){font-size:14px;background:#020a0df2;padding:.35em}
 #hint,#use{position:absolute;left:var(--edge);right:var(--edge);bottom:var(--deck);margin:auto;width:fit-content;max-width:calc(100% - 2*var(--edge));min-height:44px;display:flex;align-items:center;justify-content:center;gap:.6em;padding:.3em .85em;color:var(--pale);background:#041013df;font-size:clamp(14px,1rem,22px);line-height:1.23;text-align:center;text-wrap:balance}
@@ -298,7 +300,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .stk i{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22%;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ddd6c4a0,#ddd6c440 60%,#ddd6c425);border:1px solid #ddd6c480}.stk.on{border-color:#ddd6c4a0}
 #touch button{position:absolute;border-radius:50%;display:grid;place-items:center;border:1px solid #ddd6c470;background:radial-gradient(circle at 50% 38%,#13262a99,#0a1719a6);touch-action:none;transition:background .15s,opacity .3s}#touch button svg{width:56%;height:56%;pointer-events:none;stroke:var(--bone)}
 #touch button::before{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid #ddd6c42e;pointer-events:none}
-#touch button.on{background:#f3ad5866;border-color:#f3ad58}#touch .atk{border-color:#f3ad58c0}#touch button.dim{opacity:.42}
+#touch button.on{background:#f3ad5866;border-color:#f3ad58}#touch .atk{border-color:#f3ad58c0}#touch button.dim{opacity:.42}#touch .flare.shut{background:#12506a80;border-color:#63c9e8}#touch .flare.shut svg{stroke:#9adff2;opacity:.65}
 #touch button em{position:absolute;right:-1px;top:-1px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;font:14px/19px var(--serif);font-style:normal;color:#1c0f05;background:#f3ad58;text-align:center}
 @media (prefers-reduced-motion:reduce){#me.deny,#hp.heal{animation:none}.card,.veil,.scr,.hang::after{transition:none}}
 

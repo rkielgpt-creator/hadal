@@ -426,6 +426,8 @@ class Feet {
 
 // ───────── a skeleton for any body. Bones as the bakers write them: [x, y, z, parent] at rest, parents first
 // P[i] world position, R[i] world rotation (both rewritten every frame: copy with .slice() if you keep one)
+const SL_D = [0, 0, 0], SL_W = [0, 0, 0], SL_DN = [0, 0, 0], SL_P = [0, 0, 0], SL_E = [0, 0, 0], SL_T = [0, 0, 0], SL_A1 = [0, 0, 0], SL_B1 = [0, 0, 0],
+  SL_N = [0, 0, 0], SL_NB = [0, 0, 0], SL_Q = [0, 0, 0, 1]; // what a limb is worked out in: never kept
 class Skel {
   constructor(bones) {
     this.b = bones;
@@ -519,44 +521,181 @@ class Skel {
         qb: qconj(qbasis(d2, nb, vcross(d2, nb))),
       };
     }
+    // every limb of every such creature in every frame: its lines live in the scratch lists before the class, and only the two turns are made anew
     const S = this.P[a];
-    let d = vsub(W, S),
+    let d = vsubTo(SL_D, W, S),
       L = vlen(d);
     const mx = (g.l1 + g.l2) * 0.998;
     if (L > mx) {
-      W = vmad(S, d, mx / L);
-      d = vsub(W, S);
+      W = vmadTo(SL_W, S, d, mx / L);
+      d = vsubTo(SL_D, W, S);
       L = mx;
     }
     L = max(L, abs(g.l1 - g.l2) + 0.01);
-    const dn = vnorm(d),
+    const dn = vnormTo(SL_DN, d),
       m = (g.l1 * g.l1 - g.l2 * g.l2 + L * L) / (2 * L),
       h = sqrt(max(0, g.l1 * g.l1 - m * m)),
-      p = vnorm(vsub(pole, vmul(dn, vdot(pole, dn)))),
-      E = vadd(vmad(S, dn, m), vmul(p, h)),
-      a1 = vnorm(vsub(E, S)),
-      b1 = vnorm(vsub(W, E)),
-      n = vnorm(vcross(p, a1)),
-      nb = vnorm(vsub(n, vmul(b1, vdot(n, b1))));
-    this.R[a] = qmul(qbasis(a1, n, vcross(a1, n)), g.qa);
-    this.R[b] = qmul(qbasis(b1, nb, vcross(b1, nb)), g.qb);
+      p = vnormTo(SL_P, vsubTo(SL_P, pole, vmulTo(SL_P, dn, vdot(pole, dn)))),
+      E = vaddTo(SL_E, vmadTo(SL_E, S, dn, m), vmulTo(SL_T, p, h)),
+      a1 = vnormTo(SL_A1, vsubTo(SL_A1, E, S)),
+      b1 = vnormTo(SL_B1, vsubTo(SL_B1, W, E)),
+      n = vnormTo(SL_N, vcrossTo(SL_N, p, a1)),
+      nb = vnormTo(SL_NB, vsubTo(SL_NB, n, vmulTo(SL_NB, b1, vdot(n, b1))));
+    this.R[a] = qmul(qbasisTo(SL_Q, a1, n, vcrossTo(SL_T, a1, n)), g.qa);
+    this.R[b] = qmul(qbasisTo(SL_Q, b1, nb, vcrossTo(SL_T, b1, nb)), g.qb);
     vcopy(this.P[b], E);
     vcopy(this.P[c], W);
     return this.P[c];
   }
+  // an elbow or knee b that has come down below height y: the limb is turned about the line from a to c, as little as it takes, until it is clear.
+  // Returns which way it points then, or nothing if it was clear
+  raise(a, b, c, y) {
+    const P = this.P,
+      S = P[a],
+      E = P[b];
+    if (E[1] >= y) return null;
+    const n = vnorm(vsub(P[c], S)),
+      e = vsub(E, S),
+      C = vmad(S, n, vdot(e, n)),
+      x = vsub(E, C),
+      z = vcross(n, x),
+      up = hypot(x[1], z[1]);
+    if (up < 1e-3) return null;
+    const top = atan2(z[1], x[1]),
+      wide = acos(clamp((y - C[1]) / up, -1, 1)),
+      t = abs(top) <= wide ? 0 : top - sign(top) * wide;
+    if (!t) return null;
+    const pole = vmad(vmul(x, cos(t)), z, sin(t));
+    this.limb(a, b, c, P[c].slice(), pole);
+    return pole;
+  }
   // world position of a point given where it was in the rest pose, riding on bone i
   attach(i, p) {
-    return vadd(this.P[i], qrot(this.R[i], vsub(p, this.b[i])));
+    return vadd(this.P[i], qrotTo(SL_T, this.R[i], vsubTo(SL_T, p, this.b[i])));
+  }
+  // the same into o, a list of the caller's own
+  attachTo(o, i, p) {
+    return vaddTo(o, this.P[i], qrotTo(SL_T, this.R[i], vsubTo(SL_T, p, this.b[i])));
   }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
   }
 }
 
+// ───────── two arms on a body that is no Humanoid. They find their elbows, turn their wrists and go round things as the hero's do (see reachGrip in core/anim.js)
+class Arms {
+  // sk: a Skel whose first bones come in a person's order: 1 hips, 3 chest, 6 7 8 9 the left collarbone, arm, forearm and hand, 10 11 12 13 the right ones
+  // grips: for the left hand and the right, as modelled: the middle of the fist, and which way a shaft in it runs, out past the thumb
+  // room: how near the spine an elbow likes to be
+  constructor(sk, grips, room) {
+    const b = sk.b;
+    this.sk = sk;
+    this.P = sk.P;
+    this.R = sk.R;
+    this.yaw = 0; // which way the body faces: keep it up to date
+    this.len = { ua: vdist(b[7], b[8]), fa: vdist(b[8], b[9]) };
+    this.room = room;
+    this.bulk = new Bulk(); // what they go round: fill it before they reach
+    this.pit = new Bulk();
+    this.floor = -Infinity; // and what they stay above
+    this.arms = grips.map(([g, z], i) => {
+      const u = i ? 11 : 7,
+        a = vnorm(vsub(b[u + 1], b[u])),
+        f = vnorm(vsub(b[u + 2], b[u + 1])),
+        n = vnorm(vcross(a, f)),
+        nf = across(n, f),
+        arm = { a, b: f, qa: qconj(qbasis(a, n, vcross(a, n))), qb: qconj(qbasis(f, nf, vcross(f, nf))) };
+      bindGrip(arm, b[u + 2], g, z);
+      arm.far = this.len.ua + this.len.fa + arm.palm;
+      return arm;
+    });
+  }
+  // the fist of arm i (0 left, 1 right) to G. dir: the way a shaft in it runs; hold: 1 closed round one, 0 loose, and then it turns toward dir as far as a
+  // forearm turns; pole: where the pose has the elbow. Returns where the middle of the fist got to
+  reach(i, G, dir, pole, dt, hold = 1) {
+    const { sk, P, R } = this,
+      cl = i ? 10 : 6,
+      ua = cl + 1,
+      arm = this.arms[i],
+      S0 = sk.attach(3, sk.b[ua]),
+      far = vdist(G, S0);
+    if (far > arm.far) G = vlerp(S0, G, arm.far / far);
+    if (G[1] < this.floor + 0.085) G = [G[0], this.floor + 0.085, G[2]]; // the knuckles of a fist
+    // the shoulder rises and rolls toward where the hand goes
+    const aim = vnorm(vsub(G, S0));
+    P[cl] = sk.attach(3, sk.b[cl]);
+    R[cl] = qmul(qslerp(Q(), qfromTo(qrot(R[3], arm.a), aim), 0.22 + 0.16 * sat(aim[1] * 1.4)), R[3]);
+    const got = reachGrip(this, i, G, sk.attach(cl, sk.b[ua]), dir, pole, dt, hold, dir);
+    this.clear(i);
+    return got;
+  }
+  // half of what the hand turns is the forearm's: put back after a limb has been bent anew
+  share(i) {
+    const { b, was } = this.arms[i],
+      R = this.R,
+      fa = i ? 12 : 8;
+    R[fa] = qmul(R[fa], qaxis(b[0], b[1], b[2], was.share));
+  }
+  // its elbow off the floor
+  clear(i) {
+    const u = i ? 11 : 7;
+    if (this.sk.raise(u, u + 1, u + 2, this.floor + 0.045)) this.share(i);
+  }
+  // and then the open hand turned to q, as far as a wrist bends (most, radians). at: the arm follows until point p of the hand, as modelled, is there, or k of the way.
+  // way: from its wrist to the pads of its fingers, as modelled: they go round whatever is in the way, r clear of it. k and r shrink as it closes on something it holds
+  lay(i, q, { most = 0.9, at, p, k = 1, way, r = 0 } = {}) {
+    const { sk, P, R, yaw } = this,
+      u = i ? 11 : 7,
+      fa = u + 1,
+      h = u + 2,
+      S = P[u],
+      own = R[h],
+      W0 = P[h],
+      arm = this.arms[i],
+      pole = vsub(P[fa], vlerp(S, W0, 0.5)),
+      f0 = vnorm(vsub(W0, P[fa])),
+      side = i ? -1 : 1,
+      fw = rotY([0.6 * side, -0.1, 0.8], yaw), // the way out for a hand that finds itself in the middle of something
+      pit = this.pit;
+    pit.clear();
+    pit.put(S, S, this.len.ua * 0.62); // it does not go through its own shoulder either
+    let f = null,
+      hand = own;
+    const low = this.floor + 0.02 + r * 0.5;
+    for (let n = 0; ; n++) {
+      // from where the forearm has it
+      const from = f ? qmul(qfromTo(f0, f), own) : own,
+        a = 2 * acos(min(1, abs(from[0] * q[0] + from[1] * q[1] + from[2] * q[2] + from[3] * q[3])));
+      hand = a > most ? qslerp(from, q, most / a) : q;
+      if (n === 2 || (!at && !way)) break;
+      let W = at ? pit.off(vlerp(W0, vsub(at, qrot(hand, vsub(p, sk.b[h]))), k), 0, fw, 0.05) : W0;
+      if (way) {
+        const w = qrot(hand, way);
+        for (const e of [1, 0.5, 0]) {
+          const v = vmad(W, w, e),
+            c = this.bulk.off(v, r, fw);
+          if (c !== v) W = vadd(W, vsub(c, v));
+          if (c[1] < low) W = [W[0], W[1] + low - c[1], W[2]];
+        }
+      }
+      if (W === W0) break;
+      W = sk.limb(u, fa, h, W, pole);
+      f = vnorm(vsub(W, P[fa]));
+    }
+    if (f) {
+      this.share(i);
+      this.clear(i);
+    }
+    R[h] = hand;
+  }
+}
+
 // ───────── loose things: ribbons, tails, straps, hair, chains. A strand hung from a bone, written straight into bones [first, first+n)
 class Tail {
   // rig: Humanoid or Skel. from: the bone it hangs from. at: its root in the rest pose. first, n: its own bones. len: its length
-  // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a cord or a chain (bind: the way it was modelled, if not straight down)
+  // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a cord or a chain (bind: the way it was modelled, if not straight down;
+  // rest: 1 when it was modelled with bends in it, and then it may hang as it likes from its root)
+  // target(i): where joint i is wanted, if anything but its weight has a say in it, and pull: how hard, 1/s
   constructor(rig, from, at, first, n, len, o = {}) {
     this.rig = rig;
     this.from = from;
@@ -567,6 +706,7 @@ class Tail {
     this.o = { grav: -8, drag: 3, stir: 0.1, dir: [0, -1, 0], hint: [0, 0, -1], ...o };
     this.sd = random() * 50;
     this.up = vdot(this.o.bind || [0, -1, 0], [0, 1, 0]) < 0 ? 1 : 0; // most ribbons are modelled hanging down
+    this.way = o.rest ? Array.from({ length: n - 1 }, (_, k) => vnorm(vsub(rig.b[first + k + 1], rig.b[first + k]))) : null;
   }
   step(dt, t, ground, grav = this.o.grav) {
     const g = this.rig,
@@ -574,7 +714,7 @@ class Tail {
       root = g.attach(this.from, this.at),
       q = g.R[this.from],
       P = this.s.p;
-    this.s.step(dt, root, vnorm(qrot(q, o.dir)), null, 0, ground, grav, o.drag);
+    this.s.step(dt, root, this.way ? null : vnorm(qrot(q, o.dir)), o.target, o.pull || 0, ground, grav, o.drag);
     if (o.stir)
       for (let k = 1; k < this.n; k++) {
         const a = t * 1.6 + this.sd + k * 0.7;
@@ -588,6 +728,7 @@ class Tail {
       for (let k = 0; k < this.n; k++) {
         if (k < this.n - 1) {
           const e = vnorm(vsub(P[k + 1], P[k]));
+          if (this.way) d = qrot(r, this.way[k]);
           r = qmul(qfromTo(d, e), r);
           d = e;
         }

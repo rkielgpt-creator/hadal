@@ -86,6 +86,8 @@ const R = {
     P.dcloth = new Program('dcloth', VS_CLOTH, FS_DEPTH, 'DEPTH=1');
     P.spr = new Program('sprites', VS_SPR, FS_SPR);
     P.amb = new Program('ambient', VS_AMB, FS_SPR);
+    P.ember = new Program('ember', VS_EMBER, FS_EMBER);
+    P.fleck = new Program('flecks', VS_FLECK, FS_FLECK);
     P.trail = new Program('trail', VS_TRAIL, FS_TRAIL);
     P.fxm = new Program('fxm', VS_FXM, FS_FXM);
     P.veil = new Program(
@@ -95,6 +97,7 @@ const R = {
       'VEIL=1',
     );
     P.sky = new Program('sky', VS_SKY, FS_SKY);
+    P.far = new Program('far', VS_FAR, FS_FAR);
     P.env = new Program('env', FSV, FS_ENV);
     P.water = new Program('water', VS_WATER, FS_WATER, hq + 'WATER=1');
     P.rip = new Program('ripple', FSV, FS_RIPPLE);
@@ -109,6 +112,7 @@ const R = {
     P.up = new Program('up', FSV, FS_UP);
     P.grade = new Program('grade', FSV, FS_GRADE);
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
+    if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
     // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
@@ -118,6 +122,7 @@ const R = {
     this.vis = texture({ w: 1, h: 1, d: 1, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.vLo = [-50, 0, -50];
     this.vSz = [100, 40, 100];
+    this.white = texture({ w: 1, h: 1, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.hgt = texture({ w: 1, h: 1, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: new Float32Array([-0.1]) });
     this.hr = [-50, -50, 100, 100];
     // the ripples keep a height and the height before it: two channels, half the bytes of four
@@ -169,6 +174,9 @@ const R = {
     if (this.main && this.main.w === w && this.main.h === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch) return;
     this.cw = cw;
     this.ch = ch;
+    // what the canvas needs to hold: the shown picture. Whoever owns the canvas makes it so (App.resize); a larger one is filled all the same
+    this.ow = W;
+    this.oh = H;
     this._rf = 0;
     this.up = W > w || H > h ? (W * H) / (w * h) : 0;
     // what does not gain from either size keeps the one it had when both pictures were one: where the coarse meshes come in, the light in the water
@@ -180,6 +188,17 @@ const R = {
     this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
     this.main = new Target(w, h, { depth: 'tex' });
+    // the glow's pictures are blurred ones whose alpha nobody reads: three small floats in 32 bits hold them in half the bytes, where the driver can draw
+    // to such a picture. Its steps, 32 to 64 to a doubling of the light, are finer than the screen's. Not for a history, where small shares
+    // are added up and would stall, and not for comp either: many faint sprites laid on it would each be rounded away (tried: the Parish's candle haze thinned)
+    const lean = (a, b) => {
+      if (caps.float) {
+        const t = new Target(a, b, { color: { ifmt: gl.R11F_G11F_B10F } });
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) return t;
+        t.free();
+      }
+      return new Target(a, b);
+    };
     // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
     this.comp = new Target(W, H);
     this.lit_ = this.up ? new Target(w, h) : this.comp;
@@ -201,7 +220,7 @@ const R = {
     for (let i = 0; i < 6; i++) {
       a = max(2, a >> 1);
       b = max(2, b >> 1);
-      this.chain.push(new Target(a, b));
+      this.chain.push(lean(a, b));
     }
   },
   // Once the composite has consumed main.c, the original scene colour is
@@ -279,6 +298,7 @@ const R = {
       .set('uLC', this.LC)
       .set('uFogA', this.fogA)
       .set('uFogB', this.fogB)
+      .set('uLow', this.low)
       .set('uFogD', this.fogD)
       .set('uCau', TEX.cau)
       .set('uLev', this.lev)
@@ -400,6 +420,22 @@ const R = {
     this.cost[k][0] = round(Mesh.tris - t);
     this.cost[k][1] = Mesh.calls - c;
   },
+  // How much of a body is not drawn: .dis, matter that dissolves, or .sheer, one that is in the eye's way (0 … 1). A sheer one loses every so many pixels,
+  // other ones in every picture where pictures are added up, which comes out as glass
+  gone(a) {
+    const d = a.dis,
+      v = a.sheer;
+    if (!v) return d || this.whole;
+    const o = (this._gone = this._gone || [0, 0, 0, 0]);
+    o[0] = d ? d[0] : 0;
+    o[1] = o[0] > 0 ? d[1] : this.hisA && !this.noTaa ? (this.frame * 0.61803) % 1 : 0;
+    o[2] = d ? d[2] : 0;
+    o[3] = v;
+    return o;
+  },
+  whole: [0, 0, 0, 0],
+  // Whom the scenery must not hide: two places, and how wide it opens round each, 0 for not at all (G.veils sets them, FS_MAIN and Batches read them)
+  way: new Float32Array(8),
   drawScene(pre, VP, eye, clip) {
     // pre: '' main, 'r' reflection, 'd' depth
     const pl = this.frustum(VP),
@@ -417,7 +453,7 @@ const R = {
         if (pre !== 'd') {
           this.lit(p, eye);
           if (p.u.uBorn) p.set('uBorn', Z).set('uBorn2', Z).set('uSilt', this.silt);
-          if (p.u.uFront) this.frontUniform(p);
+          if (p.u.uBnC) this.frontUniform(p); // not uFront: on Low the light of the front is left out, and with it that uniform
           if (!p.materials) {
             p.set('uMK', LAYER_K).set('uMT', LAYER_T);
             p.materials = true;
@@ -426,6 +462,7 @@ const R = {
           if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
           if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
+          if (p.u.uWay) p.set('uWay', this.way);
           p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
           if (pre === 'r') p.set('uClipY', clip);
         } else p.set('uT', this.t);
@@ -439,21 +476,21 @@ const R = {
       if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
       // Keep the original history slot even if this draw is rejected.
       // The shadow and reflected eye use independent planes.
-      const owner = main ? (a.still ? 1 : this.follow(a)) : 0;
+      const owner = main ? (a.still ? 1 : a.loose ? 0 : this.follow(a)) : 0;
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
-        cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
+        cut = !main ? '' : G_ ? 'W' : a.mesh.cut || a.sheer > 0 || (a.dis && a.dis[0] > 0) ? 'C' : '',
         p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
         M = G_ || a.mesh;
       if (G_ && main) G_.bind(p);
-      if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', 0);
+      if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', a.off || 0);
       else p.set('uM', a.m);
       this.mesh(p, a.mesh);
       if (main) p.set('uOwn', owner);
       if (pre !== 'd')
         p.set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
           .set('uFlash', a.flash || Z)
-          .set('uDis', a.dis || Z)
+          .set('uDis', this.gone(a))
           .set('uTint', a.tint || [1, 1, 1])
           .set('uEmC', a.emc || [1, 1, 1]);
       const lo = !main || (a.copies && this.lodK < 0.5) || (!G_ && this.coarse(a, eye)) ? 1 : 0,
@@ -479,7 +516,7 @@ const R = {
       if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
       if (pre !== 'd')
         p.set('uFx', 1, 1, 0.05, 0)
-          .set('uDis', c.dis || Z)
+          .set('uDis', this.gone(c))
           .set('uFlash', c.flash || Z);
       c.draw();
     }
@@ -562,7 +599,10 @@ const R = {
       this.refl.bind(1);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.frontFace(gl.CW);
-      this.tally('refl', () => this.drawScene('r', VP2, eR, 0.0));
+      this.tally('refl', () => {
+        this.drawScene('r', VP2, eR, 0.0);
+        Skyline.draw(VP2, eR, true);
+      });
       gl.frontFace(gl.CCW);
       gl.disable(gl.CULL_FACE);
       this.sky(m4inv(VP2), eR);
@@ -576,7 +616,10 @@ const R = {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     // a small picture that will be shown large asks its textures for the detail of the large one
     if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
-    this.tally('main', () => this.drawScene('', J.VP, c.pos));
+    this.tally('main', () => {
+      this.drawScene('', J.VP, c.pos);
+      Skyline.draw(J.VP, c.pos);
+    });
     this.mip = this.mip0;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
@@ -604,7 +647,9 @@ const R = {
     gl.disable(gl.BLEND);
     // 4 contact shade, then volumetric light
     gl.disable(gl.DEPTH_TEST);
-    this.drawContact(J);
+    // nobody stands near the ground and no corners are shaded: no pass for that, and FS_COMP reads one white pixel
+    const shade = P.ao || this.touchN;
+    if (shade) this.drawContact(J);
     this.vol.bind(1);
     const v = P.vol.use();
     this.lit(v, c.pos);
@@ -626,16 +671,18 @@ const R = {
     P.comp
       .use()
       .set('uC', this.main.c)
-      .set('uO', this.occ.c)
+      .set('uO', shade ? this.occ.c : this.white)
       .set('uV', this.vol2.c)
       .set('uI', this.vol.e)
       .set('uZ', this.main.d)
       .set('uNF', c.near, c.far)
       .set('uTan', tx, ty)
+      .set('uVeil', Skyline.veil)
       .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
     const color = this.addUp(c, J);
-    // 5 transparent layers: sprites, trails, veils
+    // 5 transparent layers: silt in the air, sprites, trails, veils
+    this.drawLoose(c);
     for (const f of this.transp) f(c);
     if (this.masked) caps.dbi.colorMaskiOES(1, true, true, true, true), (this.masked = 0);
     gl.disable(gl.BLEND);
@@ -680,8 +727,9 @@ const R = {
     g.set('uBK', 0.035).set('uHeat', this.heat).set('uCau', TEX.cau).set('uCon', this.con).set('uTs', this.tintS).set('uTh', this.tintH);
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.cw, this.ch);
-    P.fxaa.use().set('uC', this.ldr.c).set('uSh', this.hisA && !this.noTaa ? 0.24 : 0.14);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
+    else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();
   },
   // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other

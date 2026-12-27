@@ -142,7 +142,7 @@ const PEN_MOVES = {};
     [1.5, { ...PEN_KNEEL, back: [12, 4, 4], neck: 12, head: [6, -8, -6], jaw: 16, L: [0.42, 0.78, 0.1], R: [-0.4, 0.72, 0.1], fire: 1, curl: 0 }],
     [2.6, { ...PEN_KNEEL, back: [24, 0, 0], neck: 14, head: [4, 0, 0], jaw: 12, L: [0.4, 0.8, 0.14], R: [-0.4, 0.74, 0.12], fire: 0.9, curl: 0 }],
     [3.2, all],
-  ], { feet: 1 });
+  ], { feet: 1, lands: [[0.58, 1, 'penitentKnees', 0.85]] });
   K('spit', 1.7, [
     [0, { ...PEN_KNEEL, back: [16, 0, 0], fire: 1 }],
     [0.3, { ...PEN_KNEEL, hip: [0, -0.34, -0.06], back: [-28, 0, 6], neck: -16, head: [-30, 0, 10], jaw: 44, L: [0.3, 1.2, 0.4], R: [-0.5, 1.22, 0.2], elL: 90, elR: 90, flare: 44, fire: 1.5 }],
@@ -157,7 +157,7 @@ const PEN_MOVES = {};
     [1.6, { ...PEN_KNEEL, back: [4, 0, 0], neck: -4, head: [-16, 0, 0], jaw: 6, L: [0.115, 1.18, 0.29], R: [-0.01, 1.17, 0.28], elL: 84, elR: 84, pray: 1, flare: 4, fire: 0.8, curl: 0 }],
     [2.5, { ...PEN_KNEEL, hip: [0, -0.45, -0.05], back: [28, 0, 0], neck: 18, head: [16, 0, 0], jaw: 0, L: [0.115, 1.2, 0.27], R: [-0.01, 1.19, 0.26], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0.3, curl: 0 }],
     [3.6, { ...PEN_KNEEL, hip: [0, -0.46, -0.05], back: [30, 0, 0], neck: 20, head: [18, 0, 0], jaw: 0, L: [0.115, 1.2, 0.27], R: [-0.01, 1.19, 0.26], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0, curl: 0 }],
-  ], { feet: 1, dead: true });
+  ], { feet: 1, dead: true, lands: [[0.78, 1.2, 'penitentKnees']] });
 }
 const SPEW_V = 6.4, // how fast it is sick
   PEN_R = 0.455, // how big a ball it makes
@@ -242,9 +242,12 @@ class Penitent extends Beast {
       [P[17], P[18] || P[17], 0.07, 'leg'],
     ];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.94, 1.05) };
-    if (what === 'attack') Snd.play(m.name === 'roll' ? 'penitentCurl' : m.name === 'pray' ? 'penitentUncurl' : m.kind === 'heavy' ? 'penitentWind' : 'penitentAtk', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.94, 1.05), ...o };
+    if (what === 'wind') Snd.play('penitentWind', at);
+    // it is round when the last plate shuts
+    else if (what === 'attack' && m.name === 'roll') Snd.play('penitentCurl', { ...at, top: 0.6 * this.warp.wind });
+    else if (what === 'attack') Snd.play(m.name === 'pray' ? 'penitentUncurl' : m.swing === false ? 'penitentWind' : 'penitentAtk', at);
     else if (what === 'notice') Snd.play('penitentNotice', at);
     else if (what === 'open') Snd.play('penitentStagger', at);
     else if (what === 'hurt' || what === 'stab') Snd.play('penitentHurt', at);
@@ -337,7 +340,6 @@ class Penitent extends Beast {
       this.speedB = 1.2;
       this.spin = 0;
       FX.splashOrDust(this.pos, 0.6);
-      Snd.play('penitentRoll', { p: this.pos });
     });
     if (this.ct < 0.74) return;
     this.ct = min(this.ct, 1.5); // it goes on for as long as it goes on
@@ -369,6 +371,7 @@ class Penitent extends Beast {
     this.hold = got < v * dt * 0.3 && v > 2 ? this.hold + dt : 0;
     if (this.hold > 0.05) return this.crash();
     // it grinds
+    Snd.run(this, 'penitentRoll', this.pos, 0.35 + v * 0.1, 0.72 + v * 0.045);
     const q = [this.pos[0] - s * 0.1, y + 0.03, this.pos[2] - c * 0.1];
     if (y < -0.02) {
       if (random() < dt * 14) FX.splash([q[0], 0, q[2]], 0.5, 6);

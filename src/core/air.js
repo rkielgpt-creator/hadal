@@ -7,6 +7,7 @@ const LOOK = {
   fogA: [0.0032, 0.012, 0.0165], // fog away from the light, and towards it
   fogB: [0.03, 0.108, 0.122],
   fogD: 0.0195, // thickness
+  low: [0, 0, 0, 0], // smoke on the ground: how it glows from the fires in it, and how much of the light from above it keeps out
   mist: [0.42, 1.7, 0.42], // how the fog lies: everywhere, extra on the ground, how fast that thins upward
   ambU: [0.115, 0.27, 0.285], // light from above and from below in the shade
   ambD: [0.03, 0.052, 0.05],
@@ -24,6 +25,7 @@ const LOOK = {
   dust: [0, 0, 0], // what feet and falling things raise. Black: it is the silt of the place, a little lighter
   bornC: [1, 0.425, 0.1], // the seam that runs over new ground, and the colder sparks that wait in the silt ahead of it
   bornD: [0.1, 0.42, 0.46],
+  stirC: [0.12, 0.72, 1.05], // the light that is in the water itself, and only seen in the dark (stir.js)
   sway: [0.9, 1], // the current: heading in radians, strength
   canopy: 0, // leaves overhead, 0 to 1: the light comes only through the holes
   // amounts in the air, 1 is plenty
@@ -85,6 +87,19 @@ Object.assign(R, {
         .set('uC2', c[1]);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, max(1, round(a.n * min(k, 2) * q)));
     }
+    this.drawEmbers(com);
+  },
+  // what flies off the seam of gold while new ground sets
+  drawEmbers(com) {
+    const F = this.front;
+    if (!F || !F.fan || !(this.frontK > 0.01) || F.r > 70) return;
+    const p = com(this.P.ember);
+    this.frontUniform(p);
+    p.set('uFan', F.fan[0], F.fan[1], F.speed, F.band * 0.9)
+      .set('uPx', this.cam.P[5] * this.comp.h * 0.5)
+      .set('uHgt', this.hgt2 || this.hgt)
+      .set('uHR', this.hgt2 ? this.hr2 : this.hr);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, [300, 1100, 3000][this.q]);
   },
 });
 Object.assign(R, JSON.parse(JSON.stringify(LOOK)), { L: vnorm(LOOK.L) });

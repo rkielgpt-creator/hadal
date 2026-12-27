@@ -129,6 +129,18 @@ Load.add('anchor', {
   away: L => (L.heap = null),
 });
 
+// a bell is struck. Whoever sleeps near by wakes, and those within R metres reel from it, each once in a second and a half
+Load.peal = (x, z, R) => {
+  for (const f of G.foes) {
+    if (f.dead || f.gone || f.dormant || f.within) continue;
+    const d = dist2(f.pos, [x, 0, z]);
+    if (!f.roused && f.rouse && d < 20) f.rouse(false);
+    if (d > R || G.time < (f.deaf || 0) || !f.onShove) continue;
+    f.deaf = G.time + 1.5;
+    f.onShove({ dir: vnorm([f.pos[0] - x, 0, f.pos[2] - z]), by: G.player });
+  }
+};
+
 // ───── the Parish: a bell. One who fits under it is shut in, and whoever strikes it strikes him. Those near by cannot stand the sound of it
 Load.add('bell', {
   region: 'parish',
@@ -183,7 +195,7 @@ Load.add('bell', {
     Bus.emit('load', { kind: L.id, phase: 'shut', node: L.n, load: L, foe: f });
     if (!G.did.belled) {
       G.did.belled = 1;
-      if (Opt.get('hints')) UI.note({ title: 'Shut in', text: 'Strike the bell while the foe is inside. It feels every blow, and so do those close by.', secs: 7, valid: () => L.f === f });
+      if (Opt.get('hints')) UI.note({ title: 'A foe under the bell', text: 'Strike the bell while the foe is inside. It feels every blow, and so do the others close by.', secs: 7, valid: () => L.f === f });
     }
   },
   free(L) {
@@ -205,15 +217,7 @@ Load.add('bell', {
     if (h) FX.wave(L.x, L.z, 0.35 + 0.35 * k, 3 + 2.4 * k);
     Impact.gust([L.x, 0, L.z], 0.7 + 0.5 * k);
     G.shake(0.16 + 0.16 * k);
-    // they reel from it, each once a second and a half
-    for (const f of G.foes) {
-      if (f.dead || f.gone || f.dormant || f.within) continue;
-      const d = dist2(f.pos, [L.x, 0, L.z]);
-      if (!f.roused && f.rouse && d < 20) f.rouse(false);
-      if (d > this.R * (0.6 + 0.4 * k) || G.time < (f.deaf || 0) || !f.onShove || !h) continue;
-      f.deaf = G.time + 1.5;
-      f.onShove({ dir: vnorm([f.pos[0] - L.x, 0, f.pos[2] - L.z]), by });
-    }
+    Load.peal(L.x, L.z, h ? this.R * (0.6 + 0.4 * k) : 0);
     const f = L.f;
     if (!f || !h) return;
     L.held -= 0.5; // it has to find its feet again
@@ -407,6 +411,7 @@ Load.add('stone', {
   },
   SLOW: 2.2, // metres a second, each second
   FAR: 6,
+  ROLL: 2.32, // seconds: the sound of it is that of one that rolls as far as it may. A shorter way is the end of a long one
   hang: L => (L.yaw1 = undefined),
   land(L) {
     L.yaw1 = L.yaw;
@@ -429,7 +434,7 @@ Load.add('stone', {
     L.mark = 0;
     L.n.flags[L.key] = [x + L.way[0] * D, z + L.way[2] * D, L.yaw, atan2(L.way[0], L.way[2])];
     if (!L.roll) this.stop(L);
-    else Snd.play('stoneRoll', { p: L.o, v: 0.55 + 0.45 * (D / this.FAR), keep: true });
+    else Snd.play('stoneRoll', { p: L.o, on: L, from: max(0, this.ROLL - L.roll / this.SLOW), keep: true });
   },
   after(L, dt) {
     if (L.phase === 'rest') return;

@@ -221,6 +221,7 @@ function* buildNode(realm, id) {
   const groups = new Map(),
     flames = [],
     smoke = [],
+    steady = [], // what glows without a flame: lit windows, molten metal, the seams of a chimney
     solids = [],
     posts = [], // tall things, for the sea light
     foot = p => {
@@ -246,7 +247,10 @@ function* buildNode(realm, id) {
     groups.get(key).push(p);
     if (p.block)
       for (const b of p.block) {
-        solids.push([cm(b[0]), cm(b[1]), cm(b[2])]);
+        const s = [cm(b[0]), cm(b[1]), cm(b[2])];
+        if (MADE[p.m]) s.push(99, MADE[p.m]); // higher than any blade reaches, and what it rings on. The rest is stone
+        s.top = cm(p.gy + p.k.h * p.s); // how high it really is: the eye passes over it (G.room)
+        solids.push(s);
         if (p.k.h * p.s > 1.4) posts.push([cm(b[0]), cm(b[1]), cm(b[2]), cm(p.gy + p.k.h * p.s * 0.92)]);
       }
   }
@@ -290,6 +294,7 @@ function* buildNode(realm, id) {
               still: e.still,
             });
         if (e.smoke && !(p.flames === false)) for (const f of e.smoke) smoke.push({ p: rowsAt(d, o, f), s: f[3] * p.s });
+        if (e.glow && p.flames !== false) for (const f of e.glow) steady.push({ p: rowsAt(d, o, f), c: [f[3], f[4], f[5]], k: (f[6] / 10) ** 2 * p.s });
       });
       const cc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
         role = g[0].role;
@@ -314,6 +319,10 @@ function* buildNode(realm, id) {
   const ao = shadeGround(lat, puts),
     terr = yield* terrainMesh(lat, ao, T);
   yield;
+  if (realm.def.undergrowth) {
+    const g = yield* undergrow({ x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
+    if (g) out.growth = g;
+  }
 
   // what the room asked for, in world terms
   const W = (x, z) => [cm(site.wx(x, z)), cm(site.wz(x, z))],
@@ -352,6 +361,7 @@ function* buildNode(realm, id) {
   out.inst = inst;
   out.flames = flames;
   if (smoke.length) out.smoke = smoke; // only where something burns, so that records of other places stay as they were
+  if (steady.length) out.steady = steady;
   out.solids = solids;
   out.posts = posts;
   out.grids = walkGrids(lat);

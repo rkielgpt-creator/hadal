@@ -44,15 +44,20 @@ const App = {
     Stage.fit();
     const dpr = min(devicePixelRatio || 1, this.dprMax),
       w = max(2, round(Stage.w * dpr)),
-      h = max(2, round(Stage.h * dpr)),
-      fresh = this.cv.width !== w || this.cv.height !== h;
-    if (force || fresh) {
-      // Assigning even the same sizes discards the browser's backing store.
-      if (this.cv.width !== w) this.cv.width = w;
-      if (this.cv.height !== h) this.cv.height = h;
+      h = max(2, round(Stage.h * dpr));
+    if (force || this.fw !== w || this.fh !== h) {
+      this.fw = w;
+      this.fh = h;
       R.resize(w, h);
-      // a new canvas is an empty one, and behind a pause nothing would fill it again
-      if (fresh && this.ready && this.paused && !this.err && G.mode !== 'away') for (let i = 0; i < 2; i++) R.render(G.focus || G.player.pos);
+      // The canvas holds the picture at the size it is shown (R.ow, R.oh) and no more: the page stretches it over the stage, as it
+      // already stretches every canvas on a screen finer than dprMax. Stretching it ourselves first was the largest pass of all.
+      // Assigning even the same sizes discards the browser's backing store.
+      const fresh = this.cv.width !== R.ow || this.cv.height !== R.oh;
+      if (this.cv.width !== R.ow) this.cv.width = R.ow;
+      if (this.cv.height !== R.oh) this.cv.height = R.oh;
+      // a new canvas is an empty one, and behind a pause nothing would fill it again. In play it is filled at once as well:
+      // a change of level (adapt) comes after the frame's picture, and the screen would show one empty frame
+      if (fresh && this.ready && !this.err && G.mode !== 'away') for (let i = 0; i < (this.paused ? 2 : 1); i++) R.render(G.focus || G.player.pos);
     }
   },
   // the window changed. The page is laid out at once; the picture's own buffers are made again at once the first time,
@@ -133,6 +138,17 @@ const App = {
     for (const f in r.foes || {}) for (const n of (Bestiary.defs[f] || {}).packs || []) if (!l.includes(n)) l.push(n);
     return l.filter(n => !Assets.absent(n));
   },
+  // The creatures of a region come down one after the other, in the background. Not those that never walk about in it (0 in its list): a keeper is
+  // unfolded when his room is put up, 58 metres off, for he may be as much as all the others. His files travel now, so that he will not be waited for
+  async people(id) {
+    const r = Regions.get(id),
+      of = f => (Bestiary.defs[f] || {}).packs || [],
+      all = this.need(id),
+      walk = Object.keys(r.foes || {}).filter(f => r.foes[f]).flatMap(of),
+      late = window.MANUAL ? [] : all.filter(n => !walk.includes(n) && !this.KEEP.includes(n) && !(r.packs || []).includes(n));
+    await Assets.stream(all.filter(n => !late.includes(n)));
+    for (const n of late) if (!Assets.packs[n] && G.region === id) await Files.ahead(n);
+  },
   async packs(names) {
     for (;;)
       try {
@@ -158,7 +174,7 @@ const App = {
       this.word('');
       Work.ms = quick;
     }
-    this.follow = Assets.stream(all);
+    this.follow = this.people(id);
   },
   async boot() {
     Stage.el = $('#stage');
@@ -179,12 +195,12 @@ const App = {
     // A later resolution change alone cannot add a missing shader.
     this.auto0 = window.FORCE_Q !== undefined ? FORCE_Q : this.detect();
     this.qmode = Opt.get('q');
-    this.q = this.qmode === 'auto' ? this.auto0 : this.qmode;
+    R.q = this.q = this.qmode === 'auto' ? this.auto0 : this.qmode; // what is fetched from here on goes by it
     UI.build();
     Input.init(cv);
     // the files travel while the picture is being made ready
     const first = [...this.KEEP, ...Regions.get(G.START).packs],
-      keys = first.map(Files.key),
+      keys = first.flatMap(n => Files.parts(n)),
       quick = Work.ms;
     let made = 0,
       top = 0,
@@ -240,7 +256,7 @@ const App = {
     this.prog(1);
     await this.tick();
     Work.ms = quick;
-    this.follow = Assets.stream(this.need(G.START)); // the creatures come down behind the title
+    this.follow = this.people(G.START); // the creatures come down behind the title
     if (window.MANUAL) {
       // tests step the game by hand, so nothing may still be on its way
       await Promise.all([this.follow, Assets.idle(), Snd.ready]);

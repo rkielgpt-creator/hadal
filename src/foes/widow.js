@@ -22,6 +22,7 @@ const WID = new Dials({
 const WID_ALL = { y: -0.02, z: 0, pitch: 2, roll: 0, turn: 0, head: [2, 0], jaw: 5, rod: [0, 0], rodY: 0, L: [0.62, 0.35, 0.85], R: [-0.62, 0.35, 0.85], kL: 0, kR: 0, tail: [0, 0] };
 const WID_ON = WID.pose(WID_ALL),
   WID_EASE = WID.pose({ y: -0.24, pitch: 0, head: [13, 0], jaw: -17, rod: [4, 0], L: [0.4, 0.05, 0.62], R: [-0.4, 0.05, 0.62] });
+const WID_OUT = 3.6; // seconds that water keeps her lamp out
 const WID_MOVES = {};
 {
   const all = WID_ALL,
@@ -49,7 +50,7 @@ const WID_MOVES = {};
     [0.89, { y: -0.04, z: 0.3, pitch: 12, head: [10, 0], jaw: -21, rod: [12, 8] }],
     [1.1, { y: -0.06, z: 0.24, pitch: 10, head: [10, 8], jaw: -14, rod: [4, 0] }],
     [1.65, all],
-  ], { root: [[0, 0], [0.66, -0.25], [0.9, 1.6], [1.05, 1.7]], reach: 0.95, least: 0.3, most: 1.5, stop: 0.1, hit: [[0.8, 0.92]], dmg: 24, kind: 'heavy', peak: 0.68,
+  ], { root: [[0, 0], [0.66, -0.25], [0.9, 1.6], [1.05, 1.7]], reach: 0.95, least: 0.3, most: 1.5, stop: 0.1, hit: [[0.8, 0.92]], dmg: 24, kind: 'heavy', peak: 0.68, swing: 'widowBite', fast: 0.085,
     use: { near: 0, far: 3.0, arc: 0.55, w: 1.2, cost: 24, cool: 4, tags: ['punish', 'opener', 'patient'] }, next: { rake: 0.6 }, link: 1.2 });
   K('rake', 1.15, [
     [0, all],
@@ -116,7 +117,7 @@ const WID_MOVES = {};
     [0.5, { y: -0.36, pitch: 12, roll: 7, head: [16, 10], jaw: 30, rod: [30, 24], rodY: 20 }],
     [2.4, { y: -0.36, pitch: 11, roll: 6, head: [18, 6], jaw: 26, rod: [28, 24], rodY: 16 }],
     [3, all],
-  ]);
+  ], { lands: [[0.5, 0.7, 'widowFall', 0.55]] });
   K('spit', 1.6, [
     [0, { y: -0.34, jaw: 26 }],
     [0.3, { y: -0.12, pitch: -18, head: [-34, 0], jaw: 42, rod: [-40, -20], L: [0.7, 1.1, 0.9], R: [-0.7, 1.1, 0.9], kL: 1, kR: 1 }],
@@ -131,7 +132,7 @@ const WID_MOVES = {};
     [1.7, { y: -0.36, pitch: 4, head: [14, 5], jaw: -17, rod: [30, 32], L: [0.13, 0.6, 0.86], R: [-0.13, 0.6, 0.86], kL: 1, kR: 1 }],
     [2.4, { y: -0.44, pitch: 9, roll: 5, head: [24, 10], jaw: -15, rod: [38, 38], L: [0.2, 0.1, 0.92], R: [-0.2, 0.1, 0.92], kL: 1, kR: 1 }],
     [3.2, { y: -0.46, pitch: 10, roll: 6, head: [27, 12], jaw: -12, rod: [42, 40], L: [0.24, 0.05, 0.94], R: [-0.24, 0.05, 0.94], kL: 1, kR: 1 }],
-  ], { dead: true });
+  ], { dead: true, lands: [[2.35, 1.3, 'widowFall']] });
 }
 const WID_HOMES = [[0.7, 0.5], [-0.7, 0.5], [0.58, -0.84], [-0.58, -0.84]];
 const WID_PLANS = {
@@ -223,9 +224,11 @@ class Widow extends Beast {
       [P[13], P[14], 0.09, 'arm'],
     ];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.95, 1.05) };
-    if (what === 'attack') Snd.play(m.name === 'bite' ? 'widowBite' : m.name === 'beckon' || m.name === 'douse' ? 'widowLure' : 'widowAtk', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.95, 1.05), ...o };
+    if (what === 'attack' && (m.name === 'beckon' || m.name === 'douse')) return; // then it is the lamp that is heard (sounding)
+    if (what === 'wind') Snd.play('widowWind', at);
+    else if (what === 'attack') m.name === 'bite' || Snd.play('widowAtk', at); // with her mouth full she says nothing
     else if (what === 'notice') Snd.play('widowRise', at);
     else if (what === 'hurt' || what === 'open' || what === 'stab') Snd.play('widowHurt', at);
     else if (what === 'die') Snd.play('widowDie', at);
@@ -239,10 +242,39 @@ class Widow extends Beast {
     this.dark = 0;
     this.lampK = 1.2;
     this.flare = 1;
+    Snd.play('widowLight', { p: this.pos });
     FX.flash(this.sk.P[9], 1.1, [1.6, 0.8, 0.25], 0.25);
   }
   onMove(name) {
     if (name !== 'douse') this.relight();
+  }
+  // Water puts it out, and that was not her doing. Without it she does not know where anybody is: she stands and feels for it until it has caught again
+  onSoak(what, k) {
+    if (what !== 'water' || k < 0.35 || this.dead || this.dormant || this.drowned > 0) return;
+    this.dark = this.lampK = this.flare = 0;
+    this.breakOpen(WID_OUT);
+    this.drowned = WID_OUT;
+    const p = this.sk.P[9];
+    Snd.play('sizzle', { p, v: 1, r: 0.9 });
+    for (let i = 0; i < 9 * FX.q; i++) Soak.steam(vadd(p, [fxr(-0.1, 0.1), fxr(0, 0.15), fxr(-0.1, 0.1)]), 0.8);
+  }
+  // The lamp hums like a beacon while it calls, and sinks with the light when she pinches it out. In the dark there is only wet cloth, going round you
+  sounding(dt) {
+    const m = this.state === 'attack' && this.clip,
+      t = this.ct;
+    if (this.dead) return;
+    if (m && m.name === 'beckon') {
+      const v = 2.2 * smooth(0, 0.7, t) * (1 - smooth(2.4, 3, t));
+      if (v > 0.04) Snd.run(this, 'widowLure', this.sk.P[9], v, 1 + 0.03 * sin(t * 5));
+    } else if (this.dark > 0) {
+      const o = this.goneFrom || (this.goneFrom = [this.pos[0], this.pos[2]]),
+        go = dt > 0 ? hypot(this.pos[0] - o[0], this.pos[2] - o[1]) / dt : 0;
+      this.goneFrom = [this.pos[0], this.pos[2]];
+      if (dt > 0) this.hemV = damp(this.hemV || 0, clamp(go / 3, 0, 1), 6, dt);
+      if (this.lampK > 0.12) Snd.run(this, 'widowLure', this.sk.P[9], 1.8 * this.lampK, 0.5 + 0.5 * this.lampK);
+      else if (this.hemV > 0.05) Snd.run(this, 'widowHem', this.pos, 0.25 + 0.75 * this.hemV, 0.86 + 0.2 * this.hemV);
+    } else if (m && m.name === 'douse') Snd.run(this, 'widowLure', this.sk.P[9], 1.8 * smooth(0, 0.25, t));
+    else this.goneFrom = null;
   }
   hurt(d, poise, h) {
     this.relight();
@@ -288,6 +320,10 @@ class Widow extends Beast {
   }
   over(P, dt) {
     const m = this.clip;
+    if (this.drowned > 0 && (this.drowned -= dt) <= 0 && !this.dead) {
+      this.dark = 1e-3;
+      this.relight();
+    }
     if (this.dark > 0) {
       this.dark -= dt;
       if (this.dark <= 0 || this.dead || this.state === 'open') {
@@ -411,7 +447,8 @@ class Widow extends Beast {
     this.breath += dt * (this.roused ? 2.1 : 1.15);
     const b = 0.5 + 0.5 * sin(this.breath * 2),
       life = this.dead ? 1 - smooth(0.9, 2.6, this.deadT) : 1;
-    this.lampK = damp(this.lampK, this.dark > 0 ? 0.02 : 1, this.dark > 0 ? 12 : 9, dt);
+    this.lampK = damp(this.lampK, this.dark > 0 || this.drowned > 0 ? 0.02 : 1, this.dark > 0 ? 12 : 9, dt);
+    this.sounding(dt);
     this.flare = damp(this.flare, 0, 3, dt);
     const k = (this.lampK * (0.72 + 0.34 * b) + 0.8 * hot + 1.1 * this.flare) * life;
     this.lit = k;

@@ -23,10 +23,55 @@ const OVER = { hollow: 'leather', wood: 'wood', rope: 'rope', wax: 'wax', marrow
 const FALLS = { brine: 'dropsBlood', blood: 'dropsBlood', ink: 'dropsBlood', water: 'dropsWater', tar: 'dropsThick', oil: 'dropsThick', wax: 'dropsThick', silt: 'dropsSand', dust: 'dropsSand', slag: 'dropsSlag', bell: 'dropsSlag', light: 'dropsGlass' };
 // what the hero is struck with
 const ARMED = {
-  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', casting: 'metFist', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metClaw', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist',
+  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', casting: 'metFist', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metIron', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist',
 }; // prettier-ignore
+// What stands there, and what is underfoot. matter: [struck where it stands, an edge drawn through it, what it adds when something comes down on it]
+const SOLID = {
+  stone: ['strikeStone', 'scrapeStone', ''],
+  wood: ['strikeWood', 'scrapeWood', 'landWood'],
+  iron: ['strikeIron', 'scrapeIron', 'landIron'],
+  bronze: ['strikeBronze', 'scrapeIron', 'landIron'],
+  leather: ['strikeWeed', 'scrapeMoss', 'landMoss'], // the stems of the forest, and what they let fall
+  bone: ['strikeBone', 'scrapeBone', 'landReef'],
+  shell: ['strikeShell', 'scrapeBone', 'landReef'],
+  slag: ['strikeSlag', 'scrapeSlag', 'landSlag'],
+  rope: ['strikeRope', 'scrapeRope', 'strikeRope'],
+  silt: ['landSilt', 'scrapeSilt', 'landSilt'],
+};
+// the floors of TREAD (score.js) in the words of MATTER
+const FLOOR_IS = { Silt: 'silt', Wet: 'silt', Reef: 'shell', Wood: 'wood', Rope: 'rope', Moss: 'leather', Slag: 'slag', Bone: 'bone', Metal: 'iron' };
 
 Object.assign(Snd, {
+  madeOf: floor => FLOOR_IS[TREAD[floor]] || 'stone',
+  hardAt(p) {
+    return !p || MATTER[this.madeOf(this.floor(p))].hard > 0.5;
+  },
+  // what stands within r metres of a point, and what it is made of; null if there is nothing
+  stands(p, r = 0.3) {
+    let m = null;
+    for (const s of World.blockers(p[0], p[2], r)) {
+      const d = hypot(s[0] - p[0], s[1] - p[2]) - s[2];
+      if (d < r && !(p[1] > s[3])) (r = d), (m = SOLID[s[4]] ? s[4] : 'stone');
+    }
+    return m;
+  },
+  // iron meets it: a wall, a trunk, a bell. o: as for play
+  strikes(m, o) {
+    return this.play((SOLID[m] || SOLID.stone)[0], o);
+  },
+  scrapes(m, o) {
+    return this.play((SOLID[m] || SOLID.stone)[1], o);
+  },
+  // the same iron comes down on a floor of it
+  touches(m, o) {
+    return this.play((SOLID[m] || SOLID.stone)[2] || 'strikeStone', o);
+  },
+  // what the floor adds to something of the weight m that lands on it (Impact.land)
+  lands(p, m) {
+    if (!this.on()) return;
+    const n = SOLID[this.madeOf(this.floor(p))][2];
+    if (n && !(this.lean && m < 0.8)) this.play(n, { p, v: clamp(0.25 + 0.42 * sqrt(m), 0.35, 1.25), r: pow(clamp(m, 0.3, 10), -0.1) * (0.94 + random() * 0.12), layer: true });
+  },
   // what is inside it, by the name its sounds go under
   inner(f) {
     if (typeof Wounds === 'undefined' || !f.maxHp) return null;
@@ -121,6 +166,6 @@ Object.assign(Snd, {
 if (typeof Bus !== 'undefined')
   Bus.on('hurt', e => {
     const f = e && e.by,
-      n = f && ARMED[Snd.kind(f)];
+      n = f && ((f.clip && f.clip.met) || ARMED[Snd.kind(f)]); // a move that strikes with something else says so
     if (n && G.player) Snd.play(n, { p: G.player.pos, v: clamp(0.45 + (e.dmg || 10) / 60, 0.5, 1), r: pow(clamp(f.mass || 1, 0.5, 10), -0.06) * (0.94 + random() * 0.12), layer: true });
   });

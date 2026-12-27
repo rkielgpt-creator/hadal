@@ -22,7 +22,7 @@ const Files = {
     return b ? a / b : 1;
   },
   // one download: gives up on a connection that has gone quiet, tells how far it is
-  async once(url, u, as) {
+  async once(url, u) {
     const ac = typeof AbortController === 'function' ? new AbortController() : null;
     let t = 0;
     const alive = () => {
@@ -34,42 +34,42 @@ const Files = {
       const r = await fetch(url, ac ? { signal: ac.signal } : undefined);
       if (!r.ok) throw Object.assign(new Error('answer ' + r.status), { status: r.status });
       const size = SIZES[u] || +r.headers.get('content-length') || 0;
-      if (!size || !r.body || !r.body.getReader) return as === 'text' ? await r.text() : new Uint8Array(await r.arrayBuffer());
-      const rd = r.body.getReader(),
-        td = as === 'text' ? new TextDecoder() : null,
-        parts = [];
-      let n = 0;
+      if (!size || !r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
+      const rd = r.body.getReader();
+      // laid down once, where it will stay: a phone has no room for everything twice
+      let out = new Uint8Array(size),
+        n = 0;
       for (;;) {
         const { done, value } = await rd.read();
         if (done) break;
         alive();
+        if (n + value.length > out.length) {
+          // the length was that of a packed journey
+          const more = new Uint8Array(max(n + value.length, out.length * 2));
+          more.set(out);
+          out = more;
+        }
+        out.set(value, n);
         n += value.length;
-        parts.push(td ? td.decode(value, { stream: true }) : value);
         this.got[u] = min(0.99, n / size);
       }
-      if (td) return parts.join('');
-      const out = new Uint8Array(n);
-      n = 0;
-      for (const p of parts) {
-        out.set(p, n);
-        n += p.length;
-      }
-      return out;
+      if (SIZES[u] && n !== size) throw new Error('cut short');
+      return n < out.length ? out.slice(0, n) : out;
     } finally {
       clearTimeout(t);
     }
   },
   // a download that keeps trying, then says so in plain words
-  async fetch(url, u, as, read = x => x) {
+  async fetch(url, u, read = x => x, most = 5) {
     for (let k = 0; ; k++)
       try {
-        const v = read(await this.once(url, u, as));
+        const v = read(await this.once(url, u));
         this.got[u] = 1;
         return v;
       } catch (e) {
         this.got[u] = 0;
         if (this.dev && e.status === 404) throw Object.assign(new Error(url + ' has not been made yet'), { missing: true });
-        if (k >= 4) {
+        if (k >= most - 1) {
           console.warn(url + ': ' + (e.message || e));
           throw Object.assign(new Error(location.protocol === 'file:' ? this.LOCAL : this.LOST), { lost: u });
         }
@@ -78,47 +78,55 @@ const Files = {
   },
   LOST: 'Part of the game did not arrive. Check the connection and try again.',
   LOCAL: 'This page needs its other files beside it on the web. Open the single file called Hadal.html instead.',
-  // a packed file as an object
-  async json(u, url = u) {
-    const own = this.inside(u);
-    if (own) {
-      this.got[u] = 1;
-      await this.wait(0);
-      return this.read(own.textContent);
-    }
-    return this.fetch(url, u, 'text', this.read);
-  },
-  // nearly all of a packed file is its last entry, "z": one quoted line of base64 after another. Cutting those out by hand, without
-  // looking inside, keeps the browser from chewing through megabytes in one go
-  read(text) {
-    const at = text.indexOf('"z":[\n');
-    if (at < 0) return JSON.parse(text);
-    if (!text.endsWith(']}\n')) throw new Error('cut short');
-    const j = JSON.parse(text.slice(0, at) + '"z":[]}');
-    for (let p = at + 6; text[p] === '"';) {
-      const e = text.indexOf('"', p + 1);
-      j.z.push(text.slice(p + 1, e));
-      p = e + 3; // quote, comma, new line
-    }
-    return j;
+  // only so that the browser has the files of a pack at hand: nothing is kept here
+  async ahead(name) {
+    for (const u of this.parts(name)) if (!this.dev && !this.inside(u)) await fetch(u).then(r => r.arrayBuffer()).catch(() => {});
   },
   // plain bytes, such as a piece of music: Files.bytes('audio/amb.mp3')
-  async bytes(u) {
+  async bytes(u, most) {
     const own = this.inside(u);
     if (own) return Work.add(unb64(own.textContent.trim().split('\n')), 0);
-    return this.fetch(this.dev ? u.replace(/^audio\//, 'build/snd/') : u, u, 'bytes');
+    return this.fetch(this.dev ? u.replace(/^audio\//, 'build/snd/') : u, u, undefined, most);
   },
-  // a pack is a table of contents and one run of bytes: { meta, bin }
+  // A pack is a table of contents and one run of bytes: { meta, bin }. Each picture of a surface travels as a file of its own beside it, which is on
+  // its way from here on: { pics: name → a promise of [the name it was found under, its bytes] }. On this machine they lie among the pack's own bytes
   *pack(name) {
     if (this.dev) {
-      const u = 'build/' + name;
-      const [meta, bin] = yield Promise.all([this.json(this.key(name), u + '.json'), this.fetch(u + '.bin', this.key(name), 'bytes')]);
-      return { meta, bin };
+      const u = 'build/' + name,
+        at = this.key(name),
+        [meta, bin] = yield Promise.all([this.fetch(u + '.json', at, b => JSON.parse(new TextDecoder().decode(b))), this.fetch(u + '.bin', at)]),
+        pics = {};
+      for (const n in meta) if (meta[n] && meta[n].jpg && !n.endsWith('.half')) pics[n] = Promise.resolve([this.both(n).find(x => meta[x]), bin]);
+      return { meta, bin, pics };
     }
-    const j = yield this.json(this.key(name));
-    return { meta: j.meta, bin: yield* unpack(j) };
+    const pics = {},
+      file = (n, most) => this.bytes(this.key(name + '.' + n), most).then(b => [n, b]);
+    for (const [n, [x, y]] of Object.entries(this.pics(name))) {
+      // three tries for the one that is wanted, if there is another: a phone set to Rich far from any connection shows what it has
+      pics[n] = y ? file(x, 3).catch(() => file(y)) : file(x);
+      pics[n].catch(() => {}); // whoever waits for it hears of it
+    }
+    return { ...(yield* unpack(yield this.bytes(this.key(name)))), pics };
   },
-  key: name => 'data/' + name.replace(/\//g, '_') + '.json',
+  key: name => 'data/' + name.replace(/\//g, '_') + '.bin',
+  // A picture is painted twice (tools/baker/jpeg.mjs): whole for the rich level, and as "<name>.half" for the others, who show no more of it. The one
+  // for this level comes first; the other can stand in for it
+  both: n => (R.q > 1 ? [n, n + '.half'] : [n + '.half', n]),
+  // the pictures that travel beside a pack: name → those of the two that are here
+  pics(name) {
+    const at = this.key(name).slice(0, -3),
+      out = {};
+    for (const u in SIZES)
+      if (u.startsWith(at) && u !== at + 'bin') {
+        const n = u.slice(at.length, -4).replace(/\.half$/, '');
+        out[n] = this.both(n).filter(x => this.has(at + x + '.bin'));
+      }
+    return out;
+  },
+  // every file that this level fetches for a pack
+  parts(name) {
+    return [this.key(name), ...Object.values(this.pics(name)).map(([x]) => this.key(name + '.' + x))];
+  },
 };
 // ───────── from text back to bytes, a little at a time
 function put64(s, out, o) {
@@ -139,17 +147,39 @@ function* unb64(lines) {
   }
   return out;
 }
-function* unpack(j) {
-  const z = yield* unb64(j.z);
-  if (!j.size) return z;
+// a packed file (tools/build.py): one line of text, { size?, meta }, then the bytes. They are deflated if it says how many there were
+function* unpack(b) {
+  const at = b.indexOf(10),
+    { size, meta } = JSON.parse(new TextDecoder().decode(b.subarray(0, at))),
+    z = b.subarray(at + 1);
+  if (!size) return { meta, bin: z };
   if (typeof DecompressionStream === 'function')
     try {
-      const s = new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      return new Uint8Array(yield new Response(s).arrayBuffer());
+      return { meta, bin: yield pour(z, size) };
     } catch (e) {}
-  const f = new Inflate(z, j.size);
+  const f = new Inflate(z, size);
   while (!f.run(32768)) yield;
-  return f.out;
+  return { meta, bin: f.out };
+}
+// by the browser itself, in small sips, each to its place
+async function pour(z, size) {
+  const s = new DecompressionStream('deflate-raw'),
+    w = s.writable.getWriter(),
+    r = s.readable.getReader(),
+    out = new Uint8Array(size);
+  let o = 0;
+  (async () => {
+    for (let i = 0; i < z.length; i += 65536) await w.write(z.subarray(i, i + 65536));
+    await w.close();
+  })().catch(() => {}); // the reader hears of it too
+  for (;;) {
+    const { done, value } = await r.read();
+    if (done) break;
+    out.set(value, o);
+    o += value.length;
+  }
+  if (o !== size) throw new Error('damaged data');
+  return out;
 }
 // for browsers without DecompressionStream('deflate-raw')
 class Inflate {

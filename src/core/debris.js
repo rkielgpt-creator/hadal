@@ -105,7 +105,6 @@ const Debris = {
   next: 0,
   pieces: [],
   maxPieces: 10,
-  things: [], // breakable things standing about
   init() {
     Section.init();
     // one ball: the shader makes of it every chip there is
@@ -395,21 +394,16 @@ const Debris = {
       if (first < 0) first = q;
     }
   },
-  // a crate, a jar, a candle: see Breakable (clash.js) for what it may be told
-  breakable(o) {
-    const t = new Breakable(o);
-    this.things.push(t);
-    return t;
-  },
 };
 // ───────────────────────── a piece of a body, thrown ─────────────────────────
 // Its own small mesh (cut out of the body's, with a fresh face where it was parted), its own bones in a line shared by all pieces.
 const PieceBones = {
+  lines: 3,
   rows: [],
   used: [],
   take(n) {
     // n neighbours in one of the lines
-    for (let r = 0; r < 3; r++) {
+    for (let r = 0; r < this.lines; r++) {
       if (this.rows[r] === undefined) {
         const q = R.takeRow();
         if (q < 0) return null;

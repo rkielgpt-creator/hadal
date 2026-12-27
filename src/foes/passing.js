@@ -220,18 +220,18 @@ const Passing = {
       this.at(f, 1.1, 'light', () => Fire.touch(f.lampAt, 1.4));
       if (t > 0.6 && t < 3.4 && random() < dt * 22 * FX.q) FX.embers(vadd(f.lampAt, [rnd(-0.3, 0.3), 0.2, rnd(-0.3, 0.3)]), 2, 1.3, [2.2, 1.4, 0.5]);
     },
-    // a bundle of what it picked off the dead. When the hands let go, all of it falls out
+    // forty years of what it picked up. All of it comes down at 1.52 (GLE_MOVES.die), and then nobody holds on to anything any more
     gleaner(f, t, dt) {
       const d = Wounds.facts(f),
         full = Wounds.level !== 'none',
         burnt = full && f.end === 'burnt';
       if (burnt) this.burnt(f, t);
       else if (full) this.stuff.hollow.call(this, f, t, dt, d.blood, f.end === 'hewn');
-      [1.4, 1.52, 1.66, 1.8].forEach((s, i) =>
+      [1.54, 1.62, 1.76, 1.95].forEach((s, i) =>
         this.at(f, s, 'drop' + i, () => {
           const p = this.middle(f);
           for (let j = 0; j < 6 * Spill.q; j++) {
-            const m = MATTER[pick(['bronze', 'bronze', 'bone', 'iron', 'wood'])],
+            const m = MATTER[pick(['bronze', 'bronze', 'bone', 'iron', 'wood', 'glass'])],
               a = rnd(TAU);
             Debris.chip(m.chips || 'shard', p, [sin(a) * rnd(0.8, 2.6), rnd(1, 3), cos(a) * rnd(0.8, 2.6)], m.c, m.metal, m.rough, rnd(2, 3.6));
           }

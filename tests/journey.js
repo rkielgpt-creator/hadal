@@ -93,7 +93,7 @@ for (let i = 0; i < 3; i++) {
   saint.onHook();
   step(75);
 }
-step(130);
+for (let i = 0; i < 900 && !(saint.phase2 && saint.state === 'walk'); i++) step(1); // hauled up, torn loose, and on his own feet
 check(saint.phase2 && saint.lines.every(a => a.hide), 'cut three chains');
 check(saint.acts.every(a => a.mesh && (a.skin || (a.m && a.m.every(Number.isFinite)))), 'invalid chain pose');
 kill(saint);
@@ -131,7 +131,29 @@ check(G.bothWeights() && !G.bossF && World.node.flags.fallen, 'no second weight'
 await cross(World.node, 'stair');
 await reload();
 check(G.bothWeights() && World.node.tpl === 'shoal.stair', 'lost progress');
-await cross(World.node, 'home');
-step(450);
+// The ending. She hears the bell and asks for three pulls. Two come back, and they are not hers
+const heard = [], told = [], say = UI.say;
+Bus.on('line', l => heard.push(l.id));
+UI.say = function (t, secs) {
+  told.push(t);
+  return say.call(this, t, secs);
+};
+const ending = async () => {
+  heard.length = told.length = 0;
+  check(BigBell.at && G.bothWeights(), 'no bell in the arch');
+  await cross(World.node, 'home');
+  check(abs(BigBell.at.v) > 0.5, 'the bell hangs still');
+  for (let i = 0; i < 60 && (i < 2 || G.cut) && G.mode === 'play'; i++) step(60);
+};
+await ending();
 check(G.did.returned && G.mode === 'end', 'missing ending');
+check(heard.join(' ') === 'isa.home.1 isa.home.2 isa.home.3', 'the ending was told as ' + heard);
+check(told.join('|') === 'You pull the rope three times.|Two pulls come back.', 'the pulls were told as ' + told.join('|'));
+check(/somebody else/.test(Story.task()), 'nothing to do after the ending');
+// He may go on exploring. She has thought about it, and ringing again gets the same answer, without another end
+Layer.top.el.querySelector('#again').click();
+step(30);
+check(G.mode === 'play' && Story.subject('tug', {})[0].id === 'isa.talk.rang.1', 'she has forgotten the two pulls');
+await ending();
+check(G.mode === 'play' && !G.cut && heard.join(' ') === 'isa.home.4' && told.length === 2, 'ringing again: ' + heard);
 return { journey: 'ok', regions: Object.keys(World.realms), slain: Object.keys(G.slain), lights: Object.keys(G.lit) };

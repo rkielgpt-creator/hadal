@@ -9,9 +9,10 @@ const GLSL_SEWN =
   '#define PI 3.14159265\n#define TAU 6.2831853\n' +
   GLSL_TILE +
   `
-uniform float uCols[13];uniform float uN;uniform vec4 uCut; // where the columns of the cut lie, 0..1, and how many | width at the neck, at the hem, length, metres a point
+uniform float uCols[17];uniform float uN;uniform vec4 uCut; // where the columns of the cut lie, 0..1, and how many | width at the neck, at the hem, length, metres a point
 vec2 cloth(vec2 t){float s=t.x*uN;int c=int(clamp(floor(s),0.,uN-1.));return vec2((mix(uCols[c],uCols[c+1],s-float(c))-.5)*mix(uCut.x,uCut.y,1.-t.y),(1.-t.y)*uCut.z);}
 vec2 paper(vec2 m){float v=m.y/uCut.z,u=m.x/mix(uCut.x,uCut.y,v)+.5;int c=0;for(int i=1;i<int(uN);i++)if(u>=uCols[i])c=i;return vec2((float(c)+(u-uCols[c])/(uCols[c+1]-uCols[c]))/uN,1.-v);}
+uniform float uOwn; // where on the dice this cloth looks: no two have worn alike
 uniform sampler2D uNz; // numbers from the dice, 64 by 64. Asked between its points with a soft step, so that no corners show
 float nz(vec2 p,int s){p+=vec2(float(s*17&63),float(s*29&63))+.5;vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return texture(uNz,(i+f)*.015625)[s&3]*1.7-.85;}
 vec4 nq(vec2 p){p+=.5;vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return texture(uNz,(i+f)*.015625)*1.7-.85;} // four at once
@@ -20,21 +21,28 @@ float fm(vec2 p,int o,int s){float a=.5,r=0.;for(int i=0;i<o;i++){r+=a*nz(p,s+i)
 const FS_CLOTH_GROUND =
   GLSL_SEWN +
   `
-in vec2 uv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform int uKind;
+in vec2 uv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform int uKind;uniform vec3 uDye[5]; // the nap in its hollows, where light falls, where another dye shows; the bare threads, dark and light
 void main(){vec2 m=cloth(uv);float W=mix(uCut.x,uCut.y,1.-uv.y),u=m.x/W,px=uCut.w,edge=W*.5-abs(m.x);
- vec4 A=nq(m*vec2(4.6,3.1)+3.),B=nq(m*vec2(10.3,7.7)+31.),C=nq(m*29.+11.),D=nq(m*67.+5.),E=nq(m/px*.29);
+ vec4 A=nq(m*vec2(4.6,3.1)+3.+uOwn),B=nq(m*vec2(10.3,7.7)+31.+uOwn),C=nq(m*29.+11.+uOwn),D=nq(m*67.+5.),E=nq(m/px*.29);
  float c1=clamp(.5+.75*A.x+.45*B.x+.15*C.x,0.,1.),c2=clamp(.5+.60*B.y+.45*C.y+.2*D.y,0.,1.);
  if(uKind==1){ // oilskin: black, cracked where it folded, shining where it is wet
-  float a=abs(nz(m*vec2(18.,14.),3)*.6+C.x*.4),b=abs(nz(m*vec2(70.,40.),2)*.7+D.x*.3),ck=smoothstep(.06,.0,a)+.5*smoothstep(.08,.0,b);
-  vec3 col=mix(vec3(.075,.083,.066),vec3(.150,.150,.112),c1)*(.8+.4*c2);col=mix(col,vec3(.36,.33,.25),ck*.35*c2);
+  float a=abs(nz(m*vec2(18.,14.)+uOwn,3)*.6+C.x*.4),b=abs(nz(m*vec2(70.,40.)+uOwn,2)*.7+D.x*.3),ck=smoothstep(.06,.0,a)+.5*smoothstep(.08,.0,b);
+  vec3 col=mix(uDye[0],uDye[1],c1)*(.8+.4*c2);col=mix(col,uDye[4],ck*.35*c2);
   o0=vec4(col,1.);o1=vec4(.34+.30*c2+.2*ck,0.,.42-.16*ck+.10*(c2-.5),1.);return;}
+ if(uKind==2){ // sailcloth: one over, one under, flax spun by hand, so that every thread swells and thins; grey where it was wet for long, pale where it was folded
+  float P=max(.0021,px*2.3);vec2 q=m/P+.30*nq(m*33.).xy;ivec2 c=ivec2(floor(q));vec2 f=fract(q)-.5;bool up=((c.x+c.y)&1)==0;
+  float a=up?f.x:f.y,b=up?f.y:f.x,i1=h2(up?ivec2(c.x,7):ivec2(c.y,9),4096,3).x,slub=.72+.5*i1+.25*D.x,th=clamp(1.-3.6*a*a/slub,0.,1.)*(1.-1.5*b*b);
+  float crease=smoothstep(.07,.0,abs(nz(m*vec2(9.,5.)+vec2(m.y*3.,uOwn),5)))*smoothstep(.1,.6,B.x+.3);
+  vec3 col=mix(uDye[0],uDye[1],clamp(c1*.7+c2*.4,0.,1.));col=mix(col,uDye[2],smoothstep(.15,.75,A.w+.5*B.z+.2*C.w));
+  col*=(.60+.48*th)*(.84+.32*i1);col=mix(col,uDye[4],crease*.45);
+  o0=vec4(col,1.);o1=vec4(.93,0.,.30+th*.12+.03*(i1-.5)+.05*crease,1.);return;}
  // twill, two over and two under, so that ribs climb across it
  float P=max(.0019,px*2.2);vec2 q=m/P+.42*nq(m*41.).xy;ivec2 c=ivec2(floor(q));vec2 f=fract(q)-.5;int k=(c.x+c.y)&3;bool up=k<2;
  float a=up?f.x:f.y,t=(float(up?k:k-2)+(up?f.y:f.x)+.5)*.5,id=h2(up?ivec2(c.x,7):ivec2(c.y,9),4096,3).x,th=(1.-4.*a*a)*(.40+.60*sin(t*PI));
  // the nap goes first where the folds stand out, over the shoulders, and along the edges
- float fold=1.-abs(nz(vec2(u*8.5+.20*B.z,m.y*1.5+3.),11))*2.6,worn=smoothstep(.22,.92,fold*.75+.85*B.w+.55*C.z+.25*D.z+.5*smoothstep(.20,.03,m.y)+.4*smoothstep(.05,.0,edge));
- vec3 nap=mix(vec3(.165,.036,.048),vec3(.365,.100,.076),c1);nap=mix(nap,vec3(.235,.070,.098),smoothstep(.0,.7,A.y+.4*B.y));nap*=.80+.40*c2;
- vec3 bare=mix(vec3(.430,.185,.140),vec3(.520,.285,.215),c2);
+ float fold=1.-abs(nz(vec2(u*8.5+.20*B.z+uOwn,m.y*1.5+3.),11))*2.6,worn=smoothstep(.22,.92,fold*.75+.85*B.w+.55*C.z+.25*D.z+.5*smoothstep(.20,.03,m.y)+.4*smoothstep(.05,.0,edge));
+ vec3 nap=mix(uDye[0],uDye[1],c1);nap=mix(nap,uDye[2],smoothstep(.0,.7,A.y+.4*B.y));nap*=.80+.40*c2;
+ vec3 bare=mix(uDye[3],uDye[4],c2);
  float fz=E.x*.6+D.w*.4;
  vec3 col=mix(nap*(.90+.16*th+.16*fz),bare*(.50+.62*th),worn*.72)*(.90+.20*id);
  float h=.30+th*mix(.045,.125,worn)+.030*fz*(1.-worn)+.02*(id-.5);
@@ -68,7 +76,7 @@ void main(){float px=uCut.w,r=vB.x*.5,L=vP.z,s=vB.z*91.;
 const FS_CLOTH_FINISH =
   GLSL_SEWN +
   `
-in vec2 uv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform sampler2D uA;uniform sampler2D uB;uniform vec4 uSea;uniform int uKind; // where the wet begins (metres from the neck), how much salt, silt, raggedness of the hem
+in vec2 uv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform sampler2D uA;uniform sampler2D uB;uniform vec3 uFray;uniform vec4 uSea;uniform int uKind; // what it is spun of, seen where it comes apart | where the wet begins (metres from the neck), how much salt, silt, raggedness of the hem
 vec4 soft4(float a,float b,vec4 x){vec4 t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
 void main(){vec2 m=cloth(uv),e=1./vec2(textureSize(uA,0));vec4 A=texture(uA,uv),B=texture(uB,uv);float px=uCut.w,h=B.b,H=uCut.z,s1=0.,s2=0.;
  for(int i=0;i<4;i++){float a=float(i)*1.5708+.4;s1+=texture(uB,uv+vec2(cos(a),sin(a))*e*1.6).b;}
@@ -77,9 +85,9 @@ void main(){vec2 m=cloth(uv),e=1./vec2(textureSize(uA,0));vec4 A=texture(uA,uv),
  vec3 col=A.rgb;float rough=B.r,metal=B.g,lit=step(rough,.12)*step(.5,A.a),em=0.;
  // light comes from above here, always: what faces the neck is brighter, and a thread keeps its own shade beside it
  col*=1.+clamp(near*2.6+far*1.5,-.55,.40)+clamp(top*1.15,-.24,.30);
- vec4 N=nq(vec2(m.x*3.1,m.y*1.3)+40.),M=nq(m*23.+8.),Q=nq(m*59.+2.);float n0=N.x*.6+nz(vec2(m.x*7.3,m.y*3.),82)*.35,n1=M.x*.6+Q.x*.4,n2=nz(m/px*.27,1);
+ vec4 N=nq(vec2(m.x*3.1,m.y*1.3)+40.+uOwn),M=nq(m*23.+8.+uOwn),Q=nq(m*59.+2.);float n0=N.x*.6+nz(vec2(m.x*7.3,m.y*3.)+uOwn,82)*.35,n1=M.x*.6+Q.x*.4,n2=nz(m/px*.27,1);
  // what each tide left: a hard white edge above, and dust of salt fading below it
- vec4 yA=vec4(uSea.x)+vec4(-.31,-.235,-.15,-.055)+.060*nq(vec2(m.x*3.3,17.))+.018*nq(vec2(m.x*13.,29.))+.006*nq(vec2(m.x*47.,41.)),d=m.y-yA,g=soft4(-.5,.22,nq(vec2(m.x*9.,53.))+n1*.6);
+ vec4 yA=vec4(uSea.x)+vec4(-.31,-.235,-.15,-.055)+.060*nq(vec2(m.x*3.3,17.)+uOwn)+.018*nq(vec2(m.x*13.,29.)+uOwn)+.006*nq(vec2(m.x*47.,41.)),d=m.y-yA,g=soft4(-.5,.22,nq(vec2(m.x*9.,53.)+uOwn)+n1*.6);
  vec4 k=soft4(-px*.9,px*.4,d)*(.95*exp(-max(d,vec4(0.))*400.)+.50*exp(-max(d,vec4(0.))*48.))*g*vec4(.62,1.,.72,.9);
  float salt=max(max(k.x,k.y),max(k.z,k.w))*uSea.y*(.66+.60*n2)*(1.+near*5.);
  float wet=smoothstep(-.02,.06,m.y-uSea.x-.10*n0-.02*n1),mud=smoothstep(.27,-.06,H-m.y+.13*n0+.06*n1)*uSea.z+.38*uSea.z*smoothstep(.0,-.07,far)*smoothstep(.4,.9,m.y/H);
@@ -99,7 +107,7 @@ void main(){vec2 m=cloth(uv),e=1./vec2(textureSize(uA,0));vec4 A=texture(uA,uv),
  float P=max(.0019,px*2.2);vec2 q=m/P+.42*nq(m*41.).xy;ivec2 c=ivec2(floor(q));vec2 f=abs(fract(q)-.5);float w0=h2(ivec2(c.x,21),4096,5).x,w1=h2(ivec2(c.y,23),4096,6).x;
  float keep=max((cov-(.06+.72*w0))*3.4+(.30-f.x)*1.9,(cov-(.12+.80*w1))*3.4+(.27-f.y)*1.9),whole=(cov-.86)*8.;float al=clamp(.5+max(keep,whole),0.,1.);if(cov<=.02)al=0.;
  float fray=smoothstep(.98,.45,cov);if(uKind==1){al=clamp(.5+(cov-.5)*6.,0.,1.);fray*=.3;}
- col=mix(col,vec3(.330,.150,.115)*(.7+.6*w0),fray*.62*(1.-metal));
+ col=mix(col,uFray*(.7+.6*w0),fray*.62*(1.-metal));
  // colour runs on under the holes, so that no edge is drawn when the picture is seen small
  o0=vec4(clamp(col,0.,1.),al);o1=vec4(clamp(rough,.06,1.),clamp(metal,0.,1.),em,clamp(h,0.,1.));}`;
 const HeroArt = {
@@ -140,12 +148,15 @@ const HeroArt = {
   tools() {
     return (this.P = this.P || { ground: new Program('clothGround', FSV, FS_CLOTH_GROUND), thread: new Program('thread', VS_THREAD, FS_THREAD), finish: new Program('clothFinish', FSV, FS_CLOTH_FINISH) });
   },
-  // a sheet to sew on: size of the picture, the cut in metres, its columns
-  sheet(w, h, cut, seed, cols, kind = 0) {
+  // his own oxblood wool, and the oilskin under it: five colours for the ground (uDye), and the loose thread's
+  WOOL: { dye: [[0.165, 0.036, 0.048], [0.365, 0.1, 0.076], [0.235, 0.07, 0.098], [0.43, 0.185, 0.14], [0.52, 0.285, 0.215]], fray: [0.33, 0.15, 0.115] },
+  OILED: { dye: [[0.075, 0.083, 0.066], [0.15, 0.15, 0.112], [0, 0, 0], [0, 0, 0], [0.36, 0.33, 0.25]], fray: [0.33, 0.15, 0.115] },
+  // a sheet to sew on: size of the picture, the cut in metres, its columns. kind: 0 wool, 1 oilskin, 2 sailcloth
+  sheet(w, h, cut, seed, cols, kind = 0, stuff = kind === 1 ? this.OILED : this.WOOL) {
     this.tools();
     const r = this.dice(seed),
       px = (cut[0] + cut[1]) / 2 / w;
-    return { w, h, cut, cols, kind, r, px, W: y => lerp(cut[0], cut[1], y / cut[2]), on: [], bite: [], over: [], g: max(0.0014, px * 2.15), age: this.drift(r) };
+    return { w, h, cut, cols, kind, stuff, r, px, W: y => lerp(cut[0], cut[1], y / cut[2]), on: [], bite: [], over: [], g: max(0.0014, px * 2.15), age: this.drift(r) };
   },
   // one thread from a to b: w wide, z high (0..1), of m, k as bright. end 1: it goes into the cloth at both ends, 0: it runs on
   yarn(L, r, ax, ay, bx, by, w, z, m, k = 1, end = 1, turn = 0) {
@@ -184,10 +195,10 @@ const HeroArt = {
       L = hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
   },
-  // how much is left of the work at a place, 0 gone .. 1 as new
+  // how much is left of the work at a place, 0 gone .. 1 as new. S.lost: more of it gone than of his
   left(S, x, y) {
     const n = S.age(x * 21 + 5, y * 21) * 0.6 + S.age(x * 63, y * 63 + 9) * 0.4;
-    return clamp((n - 0.2 - 0.2 * smooth(0.55, 1, y / S.cut[2])) * 3.2, 0, 1);
+    return clamp((n - 0.2 - (S.lost || 0) - 0.2 * smooth(0.55, 1, y / S.cut[2])) * 3.2, 0, 1);
   },
   // silver-gilt goes brown where the air got at it
   dull(S, x, y) {
@@ -479,18 +490,19 @@ const HeroArt = {
   // a hole woven shut again, not quite in the right red
   darn(S, x, y, w, h) {
     const r = S.r,
+      wool = S.darn || this.DARN,
       g = max(0.0022, S.px * 2.3),
       n = round(w / g),
       m = round(h / g);
     for (let i = 0; i < n; i++) {
       const X = x + (i / (n - 1) - 0.5) * w;
-      this.yarn(S.on, r, X, y - h / 2 - 0.006 * r(), X + (r() - 0.5) * 0.002, y + h / 2 + 0.006 * r(), g * 0.86, 0.37, this.DARN, 0.8 + 0.4 * r(), 1, 300);
+      this.yarn(S.on, r, X, y - h / 2 - 0.006 * r(), X + (r() - 0.5) * 0.002, y + h / 2 + 0.006 * r(), g * 0.86, 0.37, wool, 0.8 + 0.4 * r(), 1, 300);
     }
     for (let j = 0; j < m; j++)
       for (let i = j & 1; i < n; i += 2) {
         const X = x + ((i - 0.72) / (n - 1) - 0.5) * w,
           Y = y + (j / (m - 1) - 0.5) * h;
-        this.yarn(S.on, r, X, Y, X + g * 1.5, Y + (r() - 0.5) * 0.001, g * 0.9, 0.46, this.DARN, 0.9 + 0.5 * r());
+        this.yarn(S.on, r, X, Y, X + g * 1.5, Y + (r() - 0.5) * 0.001, g * 0.9, 0.46, wool, 0.9 + 0.5 * r());
       }
   },
   // taken out of the cloth. tear: it runs on and narrows upward
@@ -523,13 +535,14 @@ const HeroArt = {
     const P = this.tools(),
       { w, h } = S,
       n = S.cols.length - 1,
-      cols = new Float32Array(13).fill(1);
+      cols = new Float32Array(17).fill(1);
     cols.set(S.cols);
+    S.dyes = new Float32Array(S.stuff.dye.flat());
     if (!this.P.dice) {
       const r = this.dice(99);
       this.P.dice = texture({ w: 64, h: 64, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, wrap: gl.REPEAT, data: Uint8Array.from({ length: 16384 }, () => r() * 255.99) });
     }
-    const all = p => p.use().set('uCols', cols).set('uN', n).set('uCut', S.cut[0], S.cut[1], S.cut[2], S.px).set('uNz', this.P.dice),
+    const all = p => p.use().set('uCols', cols).set('uN', n).set('uCut', S.cut[0], S.cut[1], S.cut[2], S.px).set('uOwn', S.own || 0).set('uNz', this.P.dice),
       pic = levels => texture({ w, h, ifmt: gl.RGBA8, levels, aniso: levels > 1 ? 4 : 0 }),
       a = pic(1),
       b = pic(1),
@@ -547,7 +560,7 @@ const HeroArt = {
       f0 = onto(a, b),
       was = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE].filter(k => gl.isEnabled(k));
     for (const k of was) gl.disable(k);
-    all(P.ground).set('uKind', S.kind);
+    all(P.ground).set('uKind', S.kind).set('uDye', S.dyes);
     fsTri();
     const vao = gl.createVertexArray(),
       vb = gl.createBuffer();
@@ -576,7 +589,7 @@ const HeroArt = {
     gl.deleteVertexArray(vao);
     gl.deleteBuffer(vb);
     const f1 = onto(art, art2);
-    all(P.finish).set('uA', a).set('uB', b).set('uSea', sea).set('uKind', S.kind);
+    all(P.finish).set('uA', a).set('uB', b).set('uSea', sea).set('uKind', S.kind).set('uFray', S.stuff.fray);
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(f0);
@@ -595,7 +608,7 @@ const HeroArt = {
     if (this.made.cape) return this.made.cape;
     const H = 1.09,
       w = [512, 768, 1024][R.q] || 1024,
-      S = this.sheet(w, w * 2, [0.6, 0.98, H], 7, cols),
+      S = this.sheet(w, w * 2, [0.66, 1.12, H], 7, cols),
       { r, W } = S,
       { GOLD, OLD, CHART, LINEN, TWINE, RAVEL } = this,
       X = 0.0,

@@ -151,7 +151,7 @@ Object.assign(UI, {
           Layer.close(e);
           App.paused = was;
           App.last = performance.now();
-          this.tick();
+          this.tick('back');
           done();
         };
       e.addEventListener('click', ev => {
@@ -162,7 +162,7 @@ Object.assign(UI, {
       e.querySelector('.thing').setAttribute('aria-label', title || 'Inscription');
       e.querySelector('.alt').steer = (dx, dy) => Layer.scroll(face, dy);
       App.paused = true;
-      Snd.play('page', { v: 0.6 });
+      Snd.reads(kind);
       Layer.open(e, { back: shut, focus: '.alt' });
     });
   },
@@ -187,6 +187,10 @@ Object.assign(UI, {
       go = null;
       f();
     };
+    const turn = () => {
+      if (go && Layer.top === layer) this.tick(1);
+      next();
+    };
     const focus = b => {
       if (Input.dev !== 'touch') b.focus({ preventScroll: true });
     };
@@ -201,11 +205,11 @@ Object.assign(UI, {
     });
     e.addEventListener('click', ev => {
       ev.stopPropagation();
-      if (ev.target === advance || !said.contains(ev.target) || said.scrollHeight <= said.clientHeight) next();
+      if (ev.target === advance || !said.contains(ev.target) || said.scrollHeight <= said.clientHeight) turn();
     });
     document.body.classList.add('talking');
     const layer = Layer.open(e, { back: next });
-    layer.keep = next;
+    layer.keep = turn;
     // Allow a controller to scroll a long speech without moving the answer list.
     advance.steer = (dx, dy) => Layer.scroll(said, dy);
     const choose = list => new Promise(done => {
@@ -219,7 +223,7 @@ Object.assign(UI, {
         b.steer = dx => Layer.scroll(said, dx);
         b.addEventListener('click', ev => {
           ev.stopPropagation();
-          this.tick();
+          if (!Snd.answers(text)) this.tick();
           e.classList.remove('choosing');
           box.innerHTML = '';
           word.textContent = '';
@@ -241,6 +245,7 @@ Object.assign(UI, {
         p.classList.toggle('aside', line.who === '');
         p.textContent = Story.shown(line.raw || line.text);
         said.scrollTop = 0;
+        Snd.does(line.who === undefined ? who : line.who);
         if (question) return;
         const seconds = secs || line.secs;
         return awaitNext(Opt.get('autoTalk') && seconds ? seconds + 0.7 : 0);
@@ -253,10 +258,7 @@ Object.assign(UI, {
           for (let i = 0; i < words.length; i++) {
             word.textContent = words[i];
             if (told) told(i);
-            if ((await choose(['Knock for “' + words[i] + '”', 'Wait for the next word'])) === 0) {
-              Snd.play('knock', {});
-              return i;
-            }
+            if ((await choose(['Knock for “' + words[i] + '”', 'Wait for the next word'])) === 0) return i;
           }
           if ((await choose(['Say nothing', 'Hear the words again'])) === 0) return -1;
         }
@@ -308,7 +310,7 @@ Object.assign(UI, {
   pulls() {
     const E = (typeof Story !== 'undefined' && Story.ends) || {},
       signs = [E.one, E.two, E.three].map(
-        (q, i) => q || { sign: ['One pull', 'Two pulls', 'Three pulls'][i], means: ['More line', 'Talk to me', 'Haul away'][i] },
+        (q, i) => q || { sign: ['One pull', 'Two pulls', 'Three pulls'][i], means: ['More rope', 'Talk to me', 'Pull me up'][i] },
       );
     return new Promise(done => {
       const e = document.createElement('div');

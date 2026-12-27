@@ -63,6 +63,12 @@ check(!S.full, 'a posed body took the whole map');
 covered(0.1, 0.5);
 covered(0.9, 0.5);
 check(!(S.rows[16] & (1 << 16)), 'the middle is marked, where nothing stands');
+// one that shares its row with others and begins where it says
+Object.assign(a, { copies: 0, off: 3 });
+S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+covered(0.9, 0.5);
+check(!S.full && !(S.rows[16] & (1 << 3)), 'a body was looked for in the bones of another');
+Object.assign(a, { copies: 2, off: 0 });
 a.wnd = { on: true };
 S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
 check(whole(), 'a wounded body was trusted to its boxes');
@@ -116,6 +122,20 @@ for (let i = 0; i < 40; i++) {
         fish++;
       }
 }
-check(sides[8] || sides[16], 'the map was never cut down');
+// a shoal overhead spreads its shadows over the whole map for as long as it stays, which can be minutes,
+// and so do two foes ten metres apart. Round the diver alone the map is cut down
+const living = R.living;
+R.living = [];
+let cut = 0;
+for (let i = 0; i < 40; i++) {
+  step(3);
+  const foes = new Set(G.foes.flatMap(f => f.acts || [f.act])), wear = new Set(G.foes.flatMap(f => f.cloths || []));
+  R.actors = R.actors.filter(a => !foes.has(a));
+  R.cloths = R.cloths.filter(c => !wear.has(c));
+  R.render(G.player.pos);
+  cut += S.page[2] > 1;
+}
+R.living = living;
+check(cut > 20, 'the map was hardly ever cut down: ' + cut);
 check(fish > 100, 'no fish threw a shadow');
-return { tested, fish, sides };
+return { tested, fish, sides, cut };

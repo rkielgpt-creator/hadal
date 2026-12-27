@@ -2,9 +2,10 @@
 // Pieces: baker/env_parish.cpp. What it all means: docs/regions/parish.md. Rooms: src/rooms/parish_*.js
 Regions.add('parish', {
   name: 'The Drowned Parish',
-  sub: 'Every roof is somebody',
+  sub: 'A village made of upturned boats',
   order: 1,
-  packs: ['env_parish', 'env_parish2'],
+  packs: ['env_parish1', 'env_parish2', 'sky_parish'],
+  skyline: { m: 'sky_parish' },
   chain: ['parish.gate', [2, 3], 'parish.refuge', [2, 3], 'parish.nave', [1, 2], 'parish.lair'],
   rooms: { fight: 4, quiet: 2, vista: 1, treasure: 1 },
   foes: { mourner: 3, chorister: 2, gleaner: 2, widow: 1.6, ebb: 0 },
@@ -42,6 +43,13 @@ Regions.add('parish', {
     coat: { m: 'wrack', s: 0.66, much: 0.36, drift: 1, hues: [['#10141f', 0.32], ['#33271c', 0.78], ['#8f8468', 0.66], ['#5f7f6c', 0.5]] },
     tint: { floor: ['#2c2f28', '#5c5a4a'], wet: '#1b221c', rock: ['#262b26', '#4c5147'], growth: '#24382a' },
   },
+  undergrowth: [
+    { kind: 'wrack', n: 9, patch: [0.17, -0.05, 0.4], zone: [0.4, 1, 1], foot: 0.7, s: [1, 1.8], low: 0.6 },
+    { kind: 'threads', n: 6, patch: [0.21, 0, 0.4], zone: [0.2, 0.9, 1], foot: 0.9, s: [0.9, 1.4], low: 0.45 },
+    { kind: 'fingers', n: 2.4, patch: [0.3, 0.1, 0.45], zone: [0.5, 1, 1], foot: 1.2, s: [1, 1.8], low: 0.85, keep: 2 },
+    { kind: 'plumose', n: 1.8, patch: [0.42, 0.06, 0.42], zone: [0.35, 1, 1], foot: 1.8, s: [1, 1.9], low: 0.8, keep: 2.5 },
+    { kind: 'mussels', n: 6, patch: [0.55, 0.05, 0.4], zone: [0.3, 1, 0.8], foot: 2.2, s: [0.9, 1.4], low: 1 },
+  ],
   kit: [
     // houses
     {
@@ -193,7 +201,6 @@ Regions.add('parish', {
         [2.95, 0, 0.5],
       ],
       flames: [[0, 4.95, 0, 0.13]],
-      glow: [[0, 4.6, 0, 2.6, 1.3, 0.42, 8]],
     },
     {
       m: 'par_garland',
@@ -223,7 +230,7 @@ Regions.add('parish', {
       ],
     },
     { m: 'par_deck', role: 'path', s: [1, 1.08], lift: -0.02, lod: 8, far: 55 },
-    { m: 'par_lamp', role: 'lamp', s: [1, 1.12], sink: [0, 0.05], lean: 3, r: 0.35, lod: 11, em: 4, solid: [[0, 0, 0.28]], flames: [[0.49, 1.83, 0.05, 0.1]], glow: [[0.5, 1.75, 0.25, 2.2, 1.1, 0.36, 6.5]], falls: 0.06 },
+    { m: 'par_lamp', role: 'lamp', s: [1, 1.12], sink: [0, 0.05], lean: 3, r: 0.35, lod: 11, em: 4, solid: [[0, 0, 0.28]], flames: [[0.49, 1.83, 0.05, 0.1]], falls: 0.06 },
     { m: 'par_litter', role: 'floor', weight: 3, s: [0.9, 1.3], lod: 7, far: 34 },
     {
       m: 'par_candles',
@@ -243,7 +250,6 @@ Regions.add('parish', {
         [0.058, 0.34, 0.247, 0.05],
         [-0.019, 0.349, 0.308, 0.05],
       ],
-      glow: [[0, 0.55, 0, 1.2, 0.58, 0.18, 4]],
     },
     // subjects
     {
@@ -272,7 +278,6 @@ Regions.add('parish', {
         [0.569, 0.61, 0.096, 0.05],
         [0.657, 0.8, 0.107, 0.05],
       ],
-      glow: [[0, 1.1, 0.75, 2.6, 1.25, 0.4, 6.5]],
       tags: ['holy'],
     },
     {
@@ -290,7 +295,6 @@ Regions.add('parish', {
         [0, 0.5, 0.5],
       ],
       flames: [[0.52, 2.38, 2.03, 0.12]],
-      glow: [[0.5, 2.2, 2.3, 2.6, 1.3, 0.42, 7.5]],
       tags: ['holy'],
     },
     {
@@ -341,7 +345,6 @@ Regions.add('parish', {
         [0.03, 0.98, 0.3, 0.055],
         [0.06, 1.1, 1.08, 0.055],
       ],
-      glow: [[0, 1.5, 0, 2.2, 1.1, 0.36, 6]],
     },
     {
       m: 'par_pew',
@@ -387,7 +390,6 @@ Regions.add('parish', {
     { m: 'par_spire', role: 'spire', s: [0.8, 1.2], lod: 60, em: 6 },
     { m: 'par_cathedral', role: 'own', lod: 90, em: 6 },
   ],
-  far: { m: 'par_cathedral', role: 'own', s: 1.35, y: -2 },
   dress: { hang: 1.5, grow: 0.3 },
   snd: { music: 'parish', amb: 'parishAmb' },
   fish: [{ kind: 'candle', n: 96, schools: 4, cruise: 0.55, bolt: 3.6, room: 1.7, wide: 1.7, flat: 0.5, roam: [0.9, 3.4], ring: [1.2, 2.3], lure: 0.6 }],

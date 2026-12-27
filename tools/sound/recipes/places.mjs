@@ -6,13 +6,14 @@ const creak = (s, r, rate, f) => ring(gain(slip(s, r, { rate, loose: 0.14, amp: 
 const rope = (s, r, a, b) => bp(slip(s, r, { rate: bend([0, a], [s * 0.6, b], [s, a]), loose: 0.4, amp: line([0, 0], [s * 0.2, 1], [s * 0.7, 0.8], [s, 0]) }), 950, 1.1);
 const far = (x, r, f = 1400) => near(lp(x, f, 0.5), r, 0.8, 3);
 const bell = (s, f, r, g = 1, ms = 1) => strike('bell', f, r, { sec: s, ring: g, ms });
+// corks along the head rope of a net
+const corks = r => litter(0.5, r, { kind: 'wood', f: [700, 1600], n: 5, to: 0.3, lean: 1, each: 0.12, ring: 0.7 });
 
 export default {
   core: {
     // ───── hands
     untie: { n: 2, lufs: -22, make: r => mix(0.8, [rope(0.45, r, 150, 420), 0, 1], [burst(0.12, r, 1700, 0.7, 0.05, 0.004), 0.42, 0.7], [strike('beam', r.in(1500, 1900), r, { sec: 0.3, ring: 0.1 }), 0.46, 0.12]) },
     rope: { n: 3, lufs: -21, make: r => mix(0.7, [rope(0.5, r, 120, 330), 0, 1.2], [creak(0.6, r, bend([0, 70], [0.5, 40]), 210), 0.05, 0.45], [thump(0.2, 100, 60, 0.08), 0.42, 0.6]) },
-    knock: { n: 2, lufs: -17, make: r => mix(0.9, ...[0, 0.2, 0.42].map(t => [mix(0.4, [strike('wood', 165 * r.wob(0.04), r, { sec: 0.4, ring: 1.9, ms: 1.4 }), 0, 1.2], [thump(0.2, 130, 70, 0.08), 0, 0.7]), t * r.wob(0.05), r.in(0.75, 1)])) },
     trade: { n: 2, lufs: -21, make: r => mix(1.1, [litter(0.6, r, { kind: 'bell', f: [1500, 3400], n: 6, to: 0.26, each: 0.5, ring: 0.12 }), 0, 0.5], [rope(0.3, r, 200, 420), 0.05, 0.5], [strike('wood', 230, r, { sec: 0.3, ring: 1.3, ms: 1.2 }), 0.3, 0.8]) },
     lampHang: { lufs: -20, make: r => mix(2, [strike('plate', 780, r, { sec: 0.8, ring: 0.7 }), 0, 0.8], [ring(gain(slip(1.8, r, { rate: t => 150 + 70 * Math.sin(t * 4), from: 0.15, loose: 0.1, amp: t => Math.exp(-t * 1.6) }), 0.16), modes('plate', 900, r, { ring: 0.4, tilt: 0.1 })), 0, 0.6], [strike('glass', 1500, r, { sec: 1, ring: 0.8 }), 0.03, 0.12]) },
     lineLoose: { lufs: -18, make: r => mix(2.6, [whoosh(0.5, r, { at: 0.2, f: [300, 2000], q: 0.8 }), 0, 1], [thump(0.4, 180, 70, 0.2), 0, 0.8], [rope(2, r, 380, 60), 0.1, 0.7], [bubbles(2.4, r, { n: 40, f: [300, 1500], from: 0.3 }), 0, 0.2]) },
@@ -59,7 +60,17 @@ export default {
     parishNext: { n: 3, lufs: -31, make: r => { const d = make(4.4); let t = 0.1; for (let i = r.int(4, 6); i--; t += r.in(0.5, 0.72)) { add(d, strike('wood', r.in(95, 130), r, { sec: 0.5, ring: 1.7, ms: 2.4 }), t, r.in(0.5, 1)); if (r() < 0.4) add(d, creak(0.5, r, bend([0, 60], [0.4, 100]), 240), t + 0.08, 0.3); } return far(d, r, 900); } },
     parishPart: { n: 2, lufs: -25, make: r => far(mix(6.5, [creak(2.6, r, bend([0, 24], [2, 95]), 120), 0, 0.9], [thump(1.5, 80, 30, 1), 2.4, 1.6], [litter(4, r, { kind: 'wood', f: [150, 1200], n: 34, to: 3.2, bounce: 0.5, each: 0.3 }), 2.4, 0.8], [splash(1.8, r, 4), 2.9, 0.7]), r, 1300) },
     parishWing: { n: 3, lufs: -33, make: r => { const d = make(1.6); let t = 0; for (let i = r.int(5, 9); i--; t += r.in(0.1, 0.15)) add(d, whoosh(0.13, r, { at: 0.35, f: [300, 1500], q: 0.7 }), t, r.in(0.5, 1) * Math.exp(-t)); return near(d, r, 0.4, 2.4); } },
-    parishKnots: { n: 3, lufs: -30, make: r => mix(1.7, [rope(0.5, r, 130, 330), 0, 0.9], [rope(0.35, r, 170, 420), 0.7, 0.8], [burst(0.15, r, 1500, 0.7, 0.05, 0.004), 1.12, 0.7]) },
+    // over, under, and drawn tight; or it slips, or it is done with teeth
+    parishKnots: { n: 5, lufs: -30, make: (r, i) => {
+      const pat = (f = 1500, t = 0.05) => burst(0.15, r, f, 0.7, t, 0.004);
+      return mix([1.7, 1.5, 1.9, 1.4, 1.8][i], ...[
+        [[rope(0.5, r, 130, 330), 0, 0.9], [rope(0.35, r, 170, 420), 0.7, 0.8], [pat(), 1.12, 0.7]],
+        [[rope(0.9, r, 90, 260), 0, 1], [creak(0.4, r, bend([0, 60], [0.35, 130]), 420), 0.62, 0.6], [pat(900, 0.08), 1.1, 0.9]],
+        [...[0, 0.36, 0.66, 0.9].map((t, j) => [rope(0.22, r, 190 + 40 * j, 480 + 60 * j), t * r.wob(0.06), 0.8]), [pat(2300, 0.03), 1.3, 0.5], [pat(2000, 0.03), 1.44, 0.4]],
+        [[rope(0.4, r, 150, 380), 0, 0.8], [bp(slip(0.3, r, { rate: bend([0, 900], [0.2, 260]), to: 0.22, loose: 0.6 }), 1500, 0.8), 0.52, 0.6], [thump(0.2, 130, 84, 0.07), 0.7, 0.9], [pat(1100, 0.07), 0.98, 0.5]],
+        [[pat(1200), 0, 0.5], [rope(0.6, r, 210, 110), 0.2, 0.9], [corks(r), 0.95, 0.35], [rope(0.3, r, 140, 300), 1.25, 0.7]],
+      ][i]);
+    } },
     whistle: { lufs: -34, make: r => far(mix(3.6, ...[[0, 1174], [0.62, 1318], [1.24, 1568], [2, 1318]].map(([t, f], i) => [gain(bp(noise(i === 3 ? 1.4 : 0.6, r), t2 => f * (1 + 0.01 * Math.sin(t2 * 32)), 40), t2 => Math.min(1, t2 / 0.05) * Math.max(0, 1 - t2 / (i === 3 ? 1.35 : 0.58))), t, 5])), r, 2600) },
   },
   amb_kelp: {
@@ -74,7 +85,22 @@ export default {
     // breathes in, holds, breathes out
     ventsBellows: { lufs: -26, loop: 6, make: r => { const d = make(8), b = t => (((t % 3) + 3) % 3) / 3; add(d, gain(bp(noise(8, r, 'pink'), t => (b(t) < 0.45 ? 420 : 900), 0.8), t => { const k = b(t); return k < 0.42 ? 0.4 * Math.sin((Math.PI * k) / 0.42) : k < 0.5 ? 0 : 1.1 * Math.sin((Math.PI * (k - 0.5)) / 0.5) ** 1.4; }), 0, 1.6); for (let t = 0.05; t < 7; t += 3) { add(d, creak(1.1, r, bend([0, 46], [1, 80]), 190), t, 0.35); add(d, strike('wood', 120, r, { sec: 0.4, ring: 1.4, ms: 2.4 }), t + 1.38, 0.3); } return near(d, r, 0.35, 2); } },
     ventsHammer: { n: 3, from: 4, lufs: -27, make: r => far(mix(5, ...[0, 0.9, 1.8].slice(0, r.int(2, 3)).map(t => [strike('beam', r.in(300, 380), r, { sec: 2.4, ring: 1.1, ms: 1 }), t * r.wob(0.04), r.in(0.7, 1)]), [thump(0.8, 90, 45, 0.4), 0, 0.7]), r, 1900) },
-    ventsBurst: { n: 3, from: 4, lufs: -24, make: r => near(mix(3, [gain(wind(2.9, r, { tones: [[240, 0.8, 1], [1100, 0.7, 0.6]], rate: 3 }), line([0, 0], [0.08, 1], [0.9, 0.5], [2.8, 0])), 0, 1], [bubbles(2.8, r, { n: 120, f: [130, 900], to: 1.9, lean: 1.4 }), 0.05, 0.6], [thump(0.9, 95, 42, 0.6, 0.06), 0, 0.9]), r, 0.4, 2.2) },
+    // steam that has found a way out: it goes on for long, or coughs, or comes up in lumps, or whistles in the crack
+    ventsBurst: {
+      n: 5,
+      from: 4,
+      lufs: -24,
+      make: (r, i) => {
+        const steam = (s, f, on) => gain(wind(s, r, { tones: [[f, 0.8, 1], [f * 4.6, 0.7, 0.6]], rate: 3 }), on);
+        return near(D.blend(3, ...[
+          () => [[steam(2.9, 240, line([0, 0], [0.08, 1], [0.9, 0.5], [2.8, 0])), 0, 0], [bubbles(2.8, r, { n: 120, f: [130, 900], to: 1.9, lean: 1.4 }), 0.05, -4], [thump(0.9, 95, 42, 0.6, 0.06), 0, -2]],
+          () => [[burst(0.5, r, 620, 0.5, 0.28, 0.006), 0, 0], [thump(0.6, 120, 50, 0.3, 0.05), 0, -1], [steam(0.9, 420, line([0, 0], [0.05, 1], [0.8, 0])), 0.05, -5], [litter(1.2, r, { kind: 'stone', f: [600, 2600], n: 9, to: 0.9 }), 0.2, -11]],
+          () => { const l = []; let t = 0; for (let j = 0; j < 4; j++) { l.push([thump(0.5, 150 - 16 * j, 58, 0.24, 0.05), t, -1 - 2 * j], [bubbles(0.6, r, { n: 24, f: [150, 760], to: 0.4, lean: 1.3 }), t + 0.02, -5 - 2 * j]); t += r.in(0.22, 0.44); } return l; },
+          () => [[steam(2.4, 700, line([0, 0], [0.3, 0.7], [1.1, 1], [2.3, 0])), 0, 0], [gain(bp(noise(2.4, r), bend([0, 900], [0.9, 1750], [1.6, 1500], [2.3, 700]), 24), line([0, 0], [0.5, 0.6], [1.2, 1], [2.2, 0])), 0, -4], [thump(0.5, 90, 46, 0.3), 0, -9]],
+          () => [[steam(2, 300, line([0, 0], [0.9, 0.35], [1.12, 1], [1.95, 0])), 0, 0], [thump(0.8, 104, 40, 0.5, 0.06), 1.08, 0], [bubbles(1.6, r, { n: 70, f: [180, 1100], to: 1.2 }), 1.1, -6], [litter(1.4, r, { kind: 'stone', f: [500, 2400], n: 14, to: 1 }), 1.2, -12]],
+        ][i]()), r, 0.4, 2.2);
+      },
+    },
     // chain running out over a beam somewhere above
     ventsChain: { n: 3, lufs: -29, make: r => far(mix(2.8, [litter(2.4, r, { kind: 'plate', f: [700, 2600], n: r.int(34, 60), to: 2, bounce: 0.2, each: 0.1, ring: 0.25 }), 0, 1], [strike('beam', 260, r, { sec: 1, ring: 0.6 }), 2, 0.5]), r, 2600) },
     ventsSlag: { n: 3, from: 3, lufs: -31, make: r => near(mix(2.4, [fire(2.2, r, { f: 280, snap: 14, crack: 0.8 }), 0, 0.5], [litter(2, r, { kind: 'glass', f: [1400, 5200], n: r.int(8, 18), to: 1.6, each: 0.08, ring: 0.08 }), 0, 0.5]), r, 0.3, 1.8) },

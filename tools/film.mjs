@@ -4,6 +4,7 @@
 //   { name, at: [x, z, yaw], n, every, from, cam: [turn from behind him, distance, height, look height], size: [w, h], cols, setup, each }
 // from: steps of 1/60 s before the first picture; every: steps between pictures; n: pictures. setup() and each(i, I) run in the page: i counts steps
 // and I is what the player's hands are doing, to be written to. follow() says what the camera follows (the hero, unless it returns another body).
+// game: the game's own camera instead, as it would stand in play. Lock on in setup (G.lockOn(foe)), as a player does.
 // studio: a level grey room, plain lamps, and a floor ruled every half metre, where a foot that slides or a blade in a body has nowhere to hide. Judge
 // movement there, and the look without it. alone: the hero is left out of the picture
 import fs from 'node:fs';
@@ -75,17 +76,19 @@ try {
         room = new Program(
           'room',
           VS_SKY,
-          `in vec3 vD;out vec4 o;uniform vec3 uEye;uniform float uY;uniform sampler2DShadow uShD;uniform mat4 uMD;
+          `in vec3 vD;out vec4 o;uniform vec3 uEye;uniform float uY;uniform sampler2DShadow uShD;uniform mat4 uMD,uVP;
           void main(){vec3 d=normalize(vD),c=vec3(.13,.135,.14)*(1.-.45*abs(d.y));
             float t=d.y<-.001?(uY-uEye.y)/d.y:1e3;vec3 p=uEye+d*min(t,1e3);vec2 q=p.xz*2.,g=abs(fract(q-.5)-.5)/(fwidth(q)+1e-4);
-            if(d.y<-.001){vec3 s=(uMD*vec4(p,1.)).xyz*.5+.5;c=mix(c,vec3(.23,.235,.24)*mix(.42,1.,texture(uShD,vec3(s.xy,s.z-.0015)))+.05*(1.-min(min(g.x,g.y),1.)),exp(-t*.05));}
+            gl_FragDepth=1.;
+            if(d.y<-.001){vec4 z=uVP*vec4(p,1.);gl_FragDepth=clamp(z.z/z.w*.5+.5,0.,1.);
+              vec3 s=(uMD*vec4(p,1.)).xyz*.5+.5;c=mix(c,vec3(.23,.235,.24)*mix(.42,1.,texture(uShD,vec3(s.xy,s.z-.0015)))+.05*(1.-min(min(g.x,g.y),1.)),exp(-t*.05));}
             o=vec4(c,1.);}`,
         );
       World.height = () => Y;
       World.collide = (x, z) => [x, z];
       R.drawGround = () => {};
       R.sky = (I, eye) => {
-        room.use().set('uIVP', I).set('uEye', eye).set('uY', Y).set('uShD', R.shD.d).set('uMD', R.MD);
+        room.use().set('uIVP', I).set('uVP', m4inv(I)).set('uEye', eye).set('uY', Y).set('uShD', R.shD.d).set('uMD', R.MD);
         fsTri();
       };
       // the light from over the camera's left shoulder, a soft lamp low on the right, a cold one behind
@@ -147,7 +150,7 @@ try {
           if (!c0 || !s.fixed) c0 = b.pos.slice();
           const t = [c0[0], c0[1] + look, c0[2]],
             e = [c0[0] - Math.sin(y) * d, c0[1] + up, c0[2] - Math.cos(y) * d];
-          R.setCamera(e, t, [0, 1, 0], s.fov || 0.72, w / h);
+          if (!s.game) R.setCamera(e, t, [0, 1, 0], s.fov || 0.72, w / h);
           R.dof = [d, d, 0, 1];
           R.fresh = 1;
           const was = [R.exp, R.fogD];

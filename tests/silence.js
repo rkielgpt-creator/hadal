@@ -39,16 +39,18 @@ const strike = (f, dmg) => f.hurt(dmg, 5, { p: f.core(), n: [0, 0, -1], v: [0, 0
 const since = t => E.log.filter(r => r.t >= t && r.end > r.t);
 
 // ───── how far things carry
-const loud = (name, far) => {
+const loud = async (name, far) => {
+  Snd.warm(name); // a bell stays folded until somebody wants one
+  await E.go(0.1);
   const n = E.log.length;
   Snd.last = {};
   Snd.top = -60;
   Snd.play(name, { p: [Snd.pos[0], Snd.pos[1], Snd.pos[2] + far], keep: true, r: 1 });
   return E.log.length > n ? E.log[n].lv : -99;
 };
-check(loud('stepStone', 4) > -36, 'a step beside him cannot be heard');
-check(loud('stepStone', 27) < -58, 'a step 27 metres away can be heard');
-check(loud('bell', 27) > -30, 'a bell 27 metres away cannot be heard');
+check((await loud('stepStone', 4)) > -36, 'a step beside him cannot be heard');
+check((await loud('stepStone', 27)) < -58, 'a step 27 metres away can be heard');
+check((await loud('bell', 27)) > -30, 'a bell 27 metres away cannot be heard');
 
 // ───── every creature: its sounds are there in time, it has one throat, and it is silent when it is dead
 await G.travel('kelp', { land: true, seed: 112 });
@@ -120,6 +122,20 @@ for (const id of Object.keys(Bestiary.defs)) {
   Snd.play('houndAtk', { p: f.pos });
   await E.go(0.15);
   check(mid() < 0.05, 'the music gives way to a hound across the bay');
+  // it draws breath, its cry is ordered for the moment when it bites, and it is struck before that: one throat
+  Snd.pos = here();
+  G.put({ p: [f.pos[0] - 2, p.pos[1], f.pos[2] - 2], yaw: 0 });
+  await E.go(3);
+  const t = E.t;
+  Snd.play('houndWind', { p: f.pos });
+  await E.go(0.06);
+  Snd.play('houndAtk', { p: f.pos, top: 1 });
+  await E.go(0.06);
+  Snd.play('houndHurt', { p: f.pos });
+  await E.go(1.5);
+  const [wind, atk, hurt] = ['Wind', 'Atk', 'Hurt'].map(k => E.log.find(r => r.t >= t && r.name === 'hound' + k));
+  check(wind && atk && hurt, 'the hound was not heard');
+  check(wind.end < hurt.t + 0.3 && atk.end < hurt.t + 0.3, `a hound that is struck goes on breathing in for ${(wind.end - hurt.t).toFixed(2)} s`);
   G.put({ p: [f.pos[0] - 2, p.pos[1], f.pos[2] - 2], yaw: 0 });
   G.removeFoe(f.spot);
   await E.go(1);

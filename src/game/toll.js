@@ -77,7 +77,7 @@ const Toll = {
     this.on = { b, n: 0, pot: 0, wait: 1.8, out: [], line: [], at: this.spots(b), card: null, warned: false };
     Growth.gifts = [];
     this.bell(b, 0.8);
-    UI.banner('You ring the bell', 1.6, 1);
+    UI.banner('You ring the beacon’s bell', 1.6, 1);
     Bus.emit('toll', { phase: 'start' });
     return true;
   },
@@ -131,7 +131,7 @@ const Toll = {
     s.then(f => {
       if (!f) return;
       f.maxHp = f.hp = f.ghost = f.maxHp * strong;
-      if (f.dormant && f.wake) f.wake();
+      if (f.dormant && f.wake) f.wake(true);
       else {
         FX.splashOrDust(best, 1.4);
         FX.column([best[0], max(0, best[1]), best[2]], 0.7, 2.6, [0.1, 0.32, 0.34], 0.9);
@@ -149,7 +149,7 @@ const Toll = {
     if (d > this.END) return this.finish('left');
     if (d > this.NEAR !== T.warned) {
       T.warned = !T.warned;
-      if (T.warned) UI.note({ title: 'You are leaving the bell', text: 'Go back to the beacon to fight on, or walk away with what you have earned.', secs: 5, valid: () => this.on === T && T.warned });
+      if (T.warned) UI.note({ title: 'You’re walking away from the bell', text: 'Go back to the beacon to fight on. If you keep walking, it’s over, and you keep what you’ve won.', secs: 5, valid: () => this.on === T && T.warned });
     }
     if (!T.fighting) {
       if ((T.wait -= dt) > 0) return;
@@ -242,7 +242,7 @@ const Toll = {
       if (T.pot) Growth.earn(T.pot);
       const n = T.fighting ? T.n - 1 : T.n;
       this.bell(T.b, 1.2);
-      UI.note({ title: 'The bell is quiet', text: n ? `You beat ${n} ${n === 1 ? 'wave' : 'waves'} and earned ${T.pot} nacre.` : 'You left before the first wave was beaten.', secs: 5 });
+      UI.note({ title: 'The bell has stopped', text: n ? `You beat ${n} ${n === 1 ? 'wave' : 'waves'} and won ${T.pot} nacre.` : 'You left before you had beaten the first wave.', secs: 5 });
       Save.soon('toll');
     }
     Bus.emit('toll', { phase: 'end', why, n: T.n });

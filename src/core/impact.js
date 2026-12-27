@@ -2,7 +2,7 @@
 // Impact.land(p, m, o): something weighing m comes down at p. m: .3 a dropped helmet, 1 an armoured body, 3 the Hermit's leap, 10 a keeper.
 // From that one number follow the sound (dry or in water), the spray or dust, the ripple, the shake, the wind that bows flames and lifts the
 // hero's cape, and what the blow shakes loose from above. o: { r: radius of the thing, c: colour of its light, ring: strength, still: no wind,
-// snd: a sound of its own, laid over the common one }
+// snd: a sound of its own, laid over the common one, v: how loud }
 // Impact.hold(s): the breath before a great blow. Everything goes quiet for s seconds, or until the next land().
 const Impact = {
   gusts: [], // rings of pushed air: {x, z, r, k, sp, end}
@@ -21,16 +21,16 @@ const Impact = {
       d = min(pl ? dist2(p, pl.pos) : 99, cam ? dist2(p, cam.pos) : 99),
       near = 1 / (1 + pow(max(0, d - 2 * s) / (5 + 4 * s), 2)),
       q = [p[0], y + 0.02, p[2]];
-    this.sound(q, m, wet, o.snd);
+    this.sound(q, m, wet, o.snd, o.v);
     if (Snd.hush) Snd.hush(1, 0);
     if (wet) this.crown(q, r, s, o.c);
     else {
       FX.dust([p[0], y, p[2]], 6 + 9 * s, 0.75 * s);
-      this.chips(q, r, s);
+      this.chips(q, r, s); // splinters with a body of their own: Debris.grit, put here by wounds.js
     }
     if (m >= 2.5) {
       FX.wave(p[0], p[2], o.ring || 0.27 + 0.18 * s, 2.4 + 1.6 * s); // fainter than those that hurt
-      FX.flash([p[0], y + 0.4 * s, p[2]], 1.1 * s, vmul(o.c || vmul(R.ringC || LOOK.ringC, 0.75), 0.5), 0.2 + 0.04 * s, 0);
+      FX.dome([p[0], y + 0.3 * s, p[2]], 1.7 * s, vmul(o.c || R.ringC || LOOK.ringC, 0.2), 0.3 + 0.08 * s);
       if (!o.still) this.gust(p, s);
     }
     if (m >= 6) {
@@ -41,72 +41,25 @@ const Impact = {
     G.shake(min(1.3, 0.24 * s * s) * near);
     if (near > 0.3 && m > 1.5) Input.buzz(min(220, 30 * s * s));
   },
-  sound(p, m, wet, own) {
-    if (own) Snd.play(own, { p });
+  sound(p, m, wet, own, v) {
+    if (own) Snd.play(own, { p, v });
     const small = m < 1,
       n = m >= 6 ? 'landHuge' : m >= 2 ? 'landBig' : 'landBody';
     Snd.play(n, { p, v: small ? 0.35 + 0.65 * m : 1, r: rnd(0.95, 1.05) * (small ? 1.25 - 0.25 * m : 1) });
     if (wet) Snd.play(m >= 2 ? 'waterCrown' : 'plop', { p, v: min(1, 0.4 + 0.2 * m), r: 1.1 / pow(m, 0.12) });
-    else if (m >= 6) Snd.play('floorCrack', { p });
+    else {
+      Snd.lands(p, m);
+      if (m >= 6 && Snd.hardAt(p)) Snd.play('floorCrack', { p });
+    }
   },
-  // water thrown up in a ring, leaning outward, some of it hanging before it falls the wrong way
+  // water thrown up in a ring: a sheet that leans out and tears into fingers, drops off its rim, some of them hanging before they fall the wrong way, and spray
   crown(p, r, s, c) {
-    FX.splash(p, 0.9 * s, 12 * s);
-    const col = c || [0.16, 0.4, 0.42],
-      n = (34 * s * FX.q) | 0;
+    const col = c || [0.16, 0.4, 0.42];
+    R.splash(p[0], p[2], 0.9 * s, -0.1 * min(1.4, 1.44 * s));
+    FX.crown(p, r, 0.6 * s, 0.36 + 0.18 * s);
+    if (s > 1.2) FX.crown(p, r * 0.5, 0.8 * s, 0.5 + 0.2 * s); // and what closes in again behind it goes up higher
+    FX.drops(p, r * 1.2, 18 * s, 0.75 + 0.45 * s);
     FX.column(p, r * 1.1, 2.1 * s, [col[0] * 0.55 + 0.05, col[1] * 0.55 + 0.05, col[2] * 0.55 + 0.05], 0.3 + 0.12 * s);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rnd(-0.12, 0.12),
-        k = rnd(0.55, 1.15),
-        x = sin(a),
-        z = cos(a);
-      FX.add({
-        p: [p[0] + x * r, 0.03, p[2] + z * r],
-        v: [x * 2.1 * s * k, rnd(1.7, 3.9) * s * (1.25 - 0.5 * k), z * 2.1 * s * k],
-        t: i % 3 ? 2 : 3,
-        s: rnd(0.012, 0.03) * (0.45 + 0.55 * s),
-        c: [0.42, 0.74, 0.76],
-        l: rnd(0.6, 1.3),
-        g: -9.5,
-        d: 0.7,
-        up: rnd(0.55, 1),
-        st: 0.2,
-      });
-    }
-    for (let i = 0; i < 5 + 3 * s; i++) {
-      const a = rnd(TAU);
-      FX.add({
-        p: [p[0] + sin(a) * r, 0.12, p[2] + cos(a) * r],
-        v: [sin(a) * rnd(1, 2.4) * s, rnd(0.3, 1.1), cos(a) * rnd(1, 2.4) * s],
-        t: 1,
-        s: 0.35 * s,
-        s1: 1.15 * s,
-        c: [0.10, 0.165, 0.165],
-        a: 0.34,
-        l: rnd(0.7, 1.4),
-        d: 2.2,
-        fi: 0.12,
-      });
-    }
-  },
-  chips(p, r, s) {
-    const n = (9 * s * FX.q) | 0;
-    for (let i = 0; i < n; i++) {
-      const a = rnd(TAU);
-      FX.add({
-        p: [p[0] + sin(a) * r * 0.7, p[1] + 0.03, p[2] + cos(a) * r * 0.7],
-        v: [sin(a) * rnd(0.6, 2.2) * s, rnd(1.2, 3.4) * sqrt(s), cos(a) * rnd(0.6, 2.2) * s],
-        t: 7,
-        s: rnd(0.012, 0.035) * sqrt(s),
-        c: [0.05, 0.062, 0.058],
-        a: 0.95,
-        l: rnd(0.6, 1.4),
-        g: -11,
-        d: 0.4,
-        fl: p[1],
-        w: rnd(-9, 9),
-      });
-    }
   },
   gust(p, s) {
     this.gusts.push({ x: p[0], z: p[2], r: 0.2, k: min(1, 0.4 * s), sp: 13, end: 7 * s });
@@ -193,25 +146,25 @@ const Impact = {
       q = FX.q * (0.55 + 0.45 * pw),
       many = a => {
         const x = a[first ? 0 : 1] * q;
-        return x | 0 || (random() < x ? 1 : 0);
+        return x | 0 || (fx01() < x ? 1 : 0);
       },
       c = A.c || MATTER[matter].c,
       lum = 0.42,
-      go = k => [v[0] * k + n[0] * 0.9 + rnd(-0.7, 0.7), v[1] * k + n[1] * 0.9 + rnd(-0.4, 0.9), v[2] * k + n[2] * 0.9 + rnd(-0.7, 0.7)];
+      go = k => [v[0] * k + n[0] * 0.9 + fxr(-0.7, 0.7), v[1] * k + n[1] * 0.9 + fxr(-0.4, 0.9), v[2] * k + n[2] * 0.9 + fxr(-0.7, 0.7)];
     if (A.thread)
       for (let i = many(A.thread); i > 0; i--)
-        FX.add({ p, v: go(rnd(0.05, 0.42)), t: 10, s: A.thread[2] * (0.5 + 1.1 * random() ** 2), th: A.thread[3] * rnd(0.5, 1.2), c: vmul(c, lum * rnd(0.6, 1.5)), a: 0.95, l: rnd(1.2, 2.8), g: -0.55, d: 3, sw: 1.5, w: rnd(-2.2, 2.2), hold: 1 });
+        FX.add({ p, v: go(fxr(0.05, 0.42)), t: 17, s: A.thread[2] * (0.5 + 1.1 * fx01() ** 2), s1: A.thread[3] * fxr(0.5, 1.2), c: vmul(c, lum * fxr(0.6, 1.5)), a: 0.95, l: fxr(1.2, 2.8), g: -0.55, d: 3, sw: 1.5, w: fxr(-2.2, 2.2), hold: 1 });
     if (A.grit)
       for (let i = many(A.grit); i > 0; i--)
-        FX.add({ p, v: go(rnd(0.08, 0.5)), t: 7, s: rnd(0.0022, 0.0058), c: vmul(c, lum * rnd(0.6, 1.2)), a: 1, l: rnd(0.5, 1.3), g: -7, d: 1.6, st: 0.12, fl: max(0, World.height(p[0], p[2])) + 0.004, hold: 1 });
+        FX.add({ p, v: go(fxr(0.08, 0.5)), t: 16, s: fxr(0.0022, 0.0058), c: vmul(c, lum * fxr(0.6, 1.2)), a: 1, l: fxr(0.5, 1.3), g: -7, d: 1.6, st: 0.12, fl: max(0, World.height(p[0], p[2])) + 0.004, hold: 1 });
     if (A.ember) FX.embers(p, many(A.ember), 1.5, [3, 0.9, 0.16]);
     if (A.dust) this.powder(c, p, go, many([A.dust[0] / q, A.dust[1]]), pw);
     // a body full of light sheds it in drops that hang and rise
     if (def && def.blood && SPILLS[def.blood.is || def.blood] === SPILLS.light) {
       const b = spillOf(def.blood),
         g = b.c2 || b.col;
-      for (let i = first ? 7 * q : random() < 0.5 * q ? 1 : 0; i > 0; i--)
-        FX.add({ p, v: go(rnd(0.05, 0.4)), t: 3, s: rnd(0.003, 0.0085), c: [g[0] * 1.1, g[1] * 1.1, g[2] * 1.1], l: rnd(0.8, 2), g: -2.4, d: 2.6, up: rnd(0.15, 0.4), sw: 1.4, hold: 1 });
+      for (let i = first ? 7 * q : fx01() < 0.5 * q ? 1 : 0; i > 0; i--)
+        FX.add({ p, v: go(fxr(0.05, 0.4)), t: 3, s: fxr(0.003, 0.0085), c: [g[0] * 1.1, g[1] * 1.1, g[2] * 1.1], l: fxr(0.8, 2), g: -2.4, d: 2.6, up: fxr(0.15, 0.4), sw: 1.4, hold: 1 });
     }
   },
   // What a thing is made of as fine powder: a few thin wisps in its own colour, drawn out the way the blow went and gone at once. Any thicker it hangs there like a ball of wool (Haze)
@@ -221,8 +174,8 @@ const Impact = {
       K = (this.powders = this.powders || {}),
       s = K[key] || (K[key] = { ...SPILLS.dust, col: c.map(x => x * 1.05) });
     for (let i = 0; i < n; i++) {
-      const v = go(rnd(0.12, 0.6));
-      Haze.add(Spill.id(s), p, v[0], v[1], v[2], 0.04, rnd(0.14, 0.3) * (0.7 + 0.3 * pw), rnd(0.35, 0.9), rnd(0.07, 0.17) / (0.45 + 1.2 * c[1]), rnd(0.9, 1.5), 0);
+      const v = go(fxr(0.12, 0.6));
+      Haze.add(Spill.id(s), p, v[0], v[1], v[2], 0.04, fxr(0.14, 0.3) * (0.7 + 0.3 * pw), fxr(0.35, 0.9), fxr(0.07, 0.17) / (0.45 + 1.2 * c[1]), fxr(0.9, 1.5), 0);
     }
   },
   spot(f, p, n, k) {
@@ -286,16 +239,16 @@ const Impact = {
     }
     for (const q of this.rain) {
       q.t += dt;
-      if (random() < dt * 46 * FX.q * exp(-q.t * 1.3)) {
-        const a = rnd(TAU),
-          l = sqrt(random()) * q.r;
+      if (fx01() < dt * 46 * FX.q * exp(-q.t * 1.3)) {
+        const a = fxr(0, TAU),
+          l = sqrt(fx01()) * q.r;
         FX.add({
-          p: [q.p[0] + sin(a) * l, rnd(6, 12), q.p[2] + cos(a) * l],
-          v: [0, -rnd(2, 5), 0],
-          t: random() < 0.6 ? 2 : 7,
-          s: rnd(0.008, 0.02),
+          p: [q.p[0] + sin(a) * l, fxr(6, 12), q.p[2] + cos(a) * l],
+          v: [0, -fxr(2, 5), 0],
+          t: fx01() < 0.6 ? 13 : 16,
+          s: fxr(0.006, 0.016),
           c: [0.1, 0.15, 0.15],
-          a: 0.5,
+          a: 0.9,
           l: 1.6,
           g: -9,
           st: 0.05,
