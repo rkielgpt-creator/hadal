@@ -11,7 +11,7 @@ The weight of the hero's anchor between blows, which was here first, is finished
 He is the only keeper whose moves have not been done anew. Every bone, its order and its rest place must stay (0 root, 1 bell, 2 to 19 six arms of three bones, 20 to 27 the tongue).
 
 1. His arms went through the wall of the bell in nearly every frame, up to a metre above the rim. **Done on this branch, not yet in main.** `crook()` turns the elbow down and back until the arm comes out under the rim (`HER_RIM`). In the leap the arms trail stretched below him, are flung wide and come up before he lands.
-   - Measured with `hbell.js`: in the leap and after landing no frame is more than 12 cm above the rim (the sculpture itself is at 9 cm when he rests). While he hunts it is still up to 23 cm in about a third of the frames, less in the other states.
+   - Measured with `hbell.js`: in the leap and after landing no frame is more than 12 cm above the rim (the sculpture itself is at 9 cm when he rests). What is left: while he hunts up to 23 cm, and while he gathers for the leap up to 19 cm, more than 12 cm in a third to nearly half of the frames; in the other states only now and then.
    - Filmed in the studio, leap and walk: good. Not filmed: waking, flail, sweep, open, dying, and nothing yet with the game's own camera.
    - Passed, joined with main up to #115: hermit, wounds, limbs, coup, timing, effects, stance, toll, holds, restless, GEN, ANI.
    - Before it can be merged: the rest of the tests (`all.sh`), `MODE=hermit tests/balance.js`, a picture of before and after.
