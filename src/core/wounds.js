@@ -274,6 +274,33 @@ function anBoxes(P, n) {
     }
   return B;
 }
+// And for a part that comes off (BodyParts.off, Carve.split): which bones move each 64 of the vertices, 256 bits a block, and which blocks each
+// 64 of the triangles reach, first and last. A limb is then looked for only where it can lie, not through the whole body.
+function anBlockBones(u8, n, st) {
+  const B = new Uint32Array(Math.ceil(n / 64) * 8);
+  for (let i = 0, o = 20; i < n; i++, o += st)
+    for (let k = 0; k < 4; k++)
+      if (u8[o + 4 + k]) {
+        const b = u8[o + k];
+        B[(i >> 6) * 8 + (b >> 5)] |= 1 << (b & 31);
+      }
+  return B;
+}
+function anTriBlocks(ix, k) {
+  const T = new Uint32Array(Math.ceil(k / 192) * 2);
+  for (let t = 0, r = 0; t < k; t += 192, r += 2) {
+    let lo = 0xffffffff,
+      hi = 0;
+    for (let e = Math.min(k, t + 192), i = t; i < e; i++) {
+      const v = ix[i];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    T[r] = lo >> 6;
+    T[r + 1] = hi >> 6;
+  }
+  return T;
+}
 function anBoxD(B, o, x, y, z) {
   const dx = x < B[o] ? B[o] - x : x > B[o + 3] ? x - B[o + 3] : 0,
     dy = y < B[o + 1] ? B[o + 1] - y : y > B[o + 4] ? y - B[o + 4] : 0,
@@ -380,6 +407,9 @@ class Anatomy {
     }
     this.runAt = new Uint32Array(nb + 1);
     this.runs = anRuns(d.ix, this.tb, this.to, nb, this.pos, this.runAt);
+    this.vb = anBlockBones(this.u8, n, st);
+    this.tr = anTriBlocks(d.ix, d.k);
+    this.tr2 = d.k2 ? anTriBlocks(d.ix2, d.k2) : null;
     yield;
     this.islands();
     yield;
@@ -2284,6 +2314,7 @@ const BodyParts = {
       sd = random();
     let c = at.c,
       nn = null,
+      nr,
       j = at.bone;
     if (q.bone !== undefined) {
       const B = this.bones(f, h);
@@ -2301,13 +2332,17 @@ const BodyParts = {
       if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
       const set = new Uint8Array(an.nb);
       for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
-      limbSide(P, an.u8, an.d.st, n, set, c, nn, sd * 50, side);
+      // only the stretches of the skin that these bones move at all: everything else stays
+      const rg = this.rg && this.rg.length >= an.vb.length / 4 + 2 ? this.rg : (this.rg = new Uint32Array(an.vb.length / 4 + 2));
+      nr = limbRuns(an.vb, set, n, rg);
+      side.fill(-1, 0, n);
+      for (let r = 0; r < nr; r += 2) limbSide(P, an.u8, an.d.st, rg[r + 1], set, c, nn, sd * 50, side, rg[r]);
     } else {
       const id = this.shell(h, q),
         I = an.islands();
       for (let i = 0; i < n; i++) side[i] = I[i] === id ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, bone: j, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life });
+    const r = this.part(f, h, side, { c, n: nn, bone: j, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life, nr });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
@@ -2348,7 +2383,14 @@ const BodyParts = {
       loc = (this.loc = this.loc || new Uint8Array(256)),
       map = [];
     seen.fill(0);
-    const cnt = goneBones(an.u8, side, an.n, seen);
+    // hit: which 64s of the vertices have any that goes, so that only the triangles that reach those are asked (Carve.split)
+    const nq = (an.n + 63) >> 6,
+      hit = this.hit && this.hit.length > nq ? this.hit : (this.hit = new Uint32Array(nq + 1));
+    hit.fill(0, 0, nq + 1);
+    let cnt = 0;
+    if (o.nr === undefined) cnt = goneBones(an.u8, side, an.n, seen, hit);
+    else for (let r = 0; r < o.nr; r += 2) cnt += goneBones(an.u8, side, this.rg[r + 1], seen, hit, this.rg[r]);
+    goneSums(hit, nq);
     if (cnt < 20 || cnt > CARVE_MAX - 2000) return null;
     if (o.bone !== undefined) seen[o.bone] = 1;
     for (let b = 0; b < an.nb; b++)
@@ -2364,6 +2406,7 @@ const BodyParts = {
       B = Carve.split(h, side, {
         ...o,
         inside,
+        hit,
         pbone: o.bone,
         takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
       });
@@ -2817,14 +2860,19 @@ const PieceHide = {
     return this.def.blood;
   },
 };
-function goneBones(u8, side, n, seen) {
+function goneBones(u8, side, n, seen, hit, from = 0) {
   let c = 0;
-  for (let i = 0, s = 20; i < n; i++, s += 28)
+  for (let i = from, s = 20 + from * 28; i < n; i++, s += 28)
     if (side[i] > 0) {
       c++;
+      hit[(i >> 6) + 1] = 1;
       for (let k = 0; k < 4; k++) if (u8[s + 4 + k]) seen[u8[s + k]] = 1;
     }
   return c;
+}
+// from here on hit[b] is how many 64s with something that goes come before the b-th
+function goneSums(hit, nq) {
+  for (let b = 0; b < nq; b++) hit[b + 1] += hit[b];
 }
 function posedPoints(b, u16, n, lo, e, B, row, W, X) {
   // every third vertex, in the world
@@ -2874,8 +2922,41 @@ function farthest(W, m, X, dx, dy, dz) {
 // how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays
 const ragged = (x, y, z, sd) =>
   Math.sin(x * 61 + sd) * Math.sin(y * 57 + sd * 1.7) * Math.sin(z * 63 - sd) * 0.007 + Math.sin(x * 173 - sd) * Math.sin(y * 151 + z * 167) * 0.003;
-function limbSide(P, u8, st, n, set, c, nn, sd, out) {
-  for (let i = 0, p = 0, o = 20; i < n; i++, p += 3, o += st) {
+// the stretches of vertices [from, to) that any of these bones moves, by the 64 (V: Anatomy.vb). Returns how many numbers it wrote
+function limbRuns(V, set, n, rg) {
+  let a = 0,
+    b = 0,
+    c = 0,
+    d = 0,
+    e = 0,
+    f = 0,
+    g = 0,
+    h = 0,
+    m = 0;
+  for (let k = 0; k < set.length && k < 256; k++)
+    if (set[k]) {
+      const q = 1 << (k & 31);
+      if (k < 32) a |= q;
+      else if (k < 64) b |= q;
+      else if (k < 96) c |= q;
+      else if (k < 128) d |= q;
+      else if (k < 160) e |= q;
+      else if (k < 192) f |= q;
+      else if (k < 224) g |= q;
+      else h |= q;
+    }
+  for (let i = 0, o = 0; i < n; i += 64, o += 8) {
+    if (!((V[o] & a) | (V[o + 1] & b) | (V[o + 2] & c) | (V[o + 3] & d) | (V[o + 4] & e) | (V[o + 5] & f) | (V[o + 6] & g) | (V[o + 7] & h))) continue;
+    if (m && rg[m - 1] === i) rg[m - 1] = Math.min(n, i + 64);
+    else {
+      rg[m++] = i;
+      rg[m++] = Math.min(n, i + 64);
+    }
+  }
+  return m;
+}
+function limbSide(P, u8, st, n, set, c, nn, sd, out, from = 0) {
+  for (let i = from, p = from * 3, o = 20 + from * st; i < n; i++, p += 3, o += st) {
     const w = (set[u8[o]] ? u8[o + 4] : 0) + (set[u8[o + 1]] ? u8[o + 5] : 0) + (set[u8[o + 2]] ? u8[o + 6] : 0) + (set[u8[o + 3]] ? u8[o + 7] : 0);
     if (w < 127) {
       out[i] = -1;

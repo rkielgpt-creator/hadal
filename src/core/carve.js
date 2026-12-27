@@ -95,21 +95,60 @@ class CarveMesh {
   }
   // normals of vertices from `from` on, worked out from their triangles
   smooth(from, i0) {
-    const P = i => [this.lo[0] + this.u16[i * 14] / this.k, this.lo[1] + this.u16[i * 14 + 1] / this.k, this.lo[2] + this.u16[i * 14 + 2] / this.k],
+    // the same sums as with a list for every point, in the same order, without the lists
+    const U = this.u16,
+      ix = this.ix,
+      lx = this.lo[0],
+      ly = this.lo[1],
+      lz = this.lo[2],
+      q = this.k,
       N = new Float32Array((this.n - from) * 3);
     for (let i = i0; i < this.ni; i += 3) {
-      const [a, b, c] = [this.ix[i], this.ix[i + 1], this.ix[i + 2]],
-        A = P(a),
-        n = vcross(vsub(P(b), A), vsub(P(c), A));
-      for (const v of [a, b, c]) if (v >= from) for (let k = 0; k < 3; k++) N[(v - from) * 3 + k] += n[k];
+      const a = ix[i],
+        b = ix[i + 1],
+        c = ix[i + 2],
+        ax = lx + U[a * 14] / q,
+        ay = ly + U[a * 14 + 1] / q,
+        az = lz + U[a * 14 + 2] / q,
+        ux = lx + U[b * 14] / q - ax,
+        uy = ly + U[b * 14 + 1] / q - ay,
+        uz = lz + U[b * 14 + 2] / q - az,
+        vx = lx + U[c * 14] / q - ax,
+        vy = ly + U[c * 14 + 1] / q - ay,
+        vz = lz + U[c * 14 + 2] / q - az,
+        nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx;
+      if (a >= from) {
+        const o = (a - from) * 3;
+        N[o] += nx;
+        N[o + 1] += ny;
+        N[o + 2] += nz;
+      }
+      if (b >= from) {
+        const o = (b - from) * 3;
+        N[o] += nx;
+        N[o + 1] += ny;
+        N[o + 2] += nz;
+      }
+      if (c >= from) {
+        const o = (c - from) * 3;
+        N[o] += nx;
+        N[o + 1] += ny;
+        N[o + 2] += nz;
+      }
     }
     for (let v = from; v < this.n; v++) {
       const o = (v - from) * 3,
-        n = vnorm([N[o], N[o + 1], N[o + 2]]),
-        s = abs(n[0]) + abs(n[1]) + abs(n[2]);
-      let x = n[0] / s,
-        y = n[1] / s;
-      if (n[2] < 0) {
+        l = sqrt(N[o] * N[o] + N[o + 1] * N[o + 1] + N[o + 2] * N[o + 2]),
+        far = l > 1e-9,
+        n0 = far ? N[o] / l : 0,
+        n1 = far ? N[o + 1] / l : 1,
+        n2 = far ? N[o + 2] / l : 0,
+        s = abs(n0) + abs(n1) + abs(n2);
+      let x = n0 / s,
+        y = n1 / s;
+      if (n2 < 0) {
         const X = (1 - abs(y)) * (x < 0 ? -1 : 1);
         y = (1 - abs(x)) * (y < 0 ? -1 : 1);
         x = X;
@@ -179,11 +218,27 @@ class CarveMesh {
   }
 }
 CarveMesh.pool = [];
-function carveSort(ix, k, side, gone, P, C, N) {
+// The stretches of triangles [from, to) that reach any 64 of the vertices with something in it that goes (T: Anatomy.tr, hit: as goneBones left
+// it; without one, all of them). Each 64 of triangles that is in one is marked in `was`, for good. Returns how many numbers it wrote
+function carveRuns(T, hit, k, was, out) {
+  let m = 0;
+  for (let t = 0, r = 0, q = 0; t < k; t += 192, r += 2, q++) {
+    if (hit && hit[T[r + 1] + 1] === hit[T[r]]) continue;
+    was[q] = 1;
+    if (m && out[m - 1] === t) out[m - 1] = Math.min(k, t + 192);
+    else {
+      out[m++] = t;
+      out[m++] = Math.min(k, t + 192);
+    }
+  }
+  return m;
+}
+// N: how many are in P and in C already
+function carveSort(ix, k, side, gone, P, C, N, from = 0) {
   // which triangles go whole, and which lie across
-  let p = 0,
-    c = 0;
-  for (let t = 0; t < k; t += 3) {
+  let p = N[0],
+    c = N[1];
+  for (let t = from; t < k; t += 3) {
     const a = ix[t],
       b = ix[t + 1],
       d = ix[t + 2];
@@ -194,6 +249,13 @@ function carveSort(ix, k, side, gone, P, C, N) {
   }
   N[0] = p;
   N[1] = c;
+}
+// what goes is gone: only the 64s of vertices that have any such are gone through (hit: as goneBones left it; without one, all)
+function carveGone(side, gone, n, hit) {
+  for (let i = 0, b = 0; i < n; i += 64, b++) {
+    if (hit && hit[b + 1] === hit[b]) continue;
+    for (let e = Math.min(n, i + 64), v = i; v < e; v++) if (side[v] > 0) gone[v] = 1;
+  }
 }
 function carveCopy(ix, P, np, to, S, D, out, from, cap) {
   let n = 0,
@@ -218,9 +280,8 @@ function carveCopy(ix, P, np, to, S, D, out, from, cap) {
   }
   return n;
 }
-function carveKeep(ix, k, gone, o) {
-  let m = 0;
-  for (let t = 0; t < k; t += 3) {
+function carveKeep(ix, k, gone, o, from = 0, m = 0) {
+  for (let t = from; t < k; t += 3) {
     const a = ix[t],
       b = ix[t + 1],
       c = ix[t + 2];
@@ -229,6 +290,23 @@ function carveKeep(ix, k, gone, o) {
     o[m++] = b;
     o[m++] = c;
   }
+  return m;
+}
+// the same for a whole body: a stretch that nothing was ever cut from (was, see carveRuns) is taken as it stands
+function carveKept(ix, k, gone, o, was) {
+  let m = 0;
+  for (let t = 0, q = 0; t < k; ) {
+    let e = q;
+    while (e * 192 < k && !was[e]) e++;
+    const to = Math.min(k, (e > q ? e : q + 1) * 192);
+    if (e > q) {
+      o.set(ix.subarray(t, to), m);
+      m += to - t;
+    } else m = carveKeep(ix, to, gone, o, t, m);
+    t = to;
+    q = e > q ? e : q + 1;
+  }
+  for (let i = m; i < 3; i++) o[i] = 0;
   return m;
 }
 const Carve = {
@@ -240,6 +318,7 @@ const Carve = {
       src = an.u8,
       n = d.n,
       gone = h.gone || (h.gone = new Uint8Array(n)),
+      was = h.was || (h.was = [new Uint8Array(an.tr.length >> 1), an.tr2 ? new Uint8Array(an.tr2.length >> 1) : null]),
       A = new CarveMesh(d.lo, d.ext), // what stays by the cut
       B = new CarveMesh(d.lo, d.ext), // what goes
       loops = new Map(),
@@ -247,11 +326,14 @@ const Carve = {
       isl = o.n ? an.islands() : null,
       M = this.room(n, d.k);
     M.to.fill(-1, 0, n);
-    carveSort(ix, d.k, side, gone, M.P, M.C, M.N);
+    M.N[0] = M.N[1] = 0;
+    const ns = carveRuns(an.tr, o.hit, d.k, was[0], M.S);
+    if (an.tr2) carveRuns(an.tr2, o.hit, d.k2, was[1], M.S2);
+    for (let r = 0; r < ns; r += 2) carveSort(ix, M.S[r + 1], side, gone, M.P, M.C, M.N, M.S[r]);
     B.n = carveCopy(ix, M.P, M.N[0], M.to, CarveMesh.w32(src), B.u32, B.ix, B.from, CARVE_MAX);
     B.ni = M.N[0] * 3;
     for (let i = 0; i < M.N[1]; i++) this.cross(ix, M.C[i], src, side, A, B, M.to, isl, loops);
-    for (let v = 0; v < n; v++) if (side[v] > 0) gone[v] = 1;
+    carveGone(side, gone, n, o.hit);
     // stumps left by earlier cuts go with it if they hang on what went
     for (let i = (h.extra || []).length - 1; i >= 0; i--) {
       const x = h.extra[i];
@@ -278,7 +360,10 @@ const Carve = {
   },
   room(n, k) {
     let m = this.mem;
-    if (!m || m.to.length < n || m.P.length < k / 3) m = this.mem = { to: new Int32Array(max(n, 40000)), P: new Uint32Array(max(k / 3, 60000)), C: new Uint32Array(max(k / 3, 60000)), N: new Uint32Array(2) };
+    if (!m || m.to.length < n || m.P.length < k / 3) {
+      const t = max(k / 3, 60000);
+      m = this.mem = { to: new Int32Array(max(n, 40000)), P: new Uint32Array(t), C: new Uint32Array(t), N: new Uint32Array(2), S: new Uint32Array(t / 32 + 4), S2: new Uint32Array(t / 32 + 4), K2: null, K4: null };
+    }
     return m;
   },
   // a triangle across the cut: both sides get their share of it, and the cut its edge
@@ -339,11 +424,15 @@ const Carve = {
   },
   // triangles of the body that are still there
   trim(h, d, gone) {
-    const mk = (ix, k) => {
-      const o = new ix.constructor(k);
-      return [o, carveKeep(ix, k, gone, o)];
-    };
-    const [a, k] = mk(d.ix, d.k);
+    // into memory that is kept from one cut to the next: the card takes its own copy
+    const M = this.mem,
+      mk = (ix, k, was) => {
+        const at = 'K' + ix.BYTES_PER_ELEMENT;
+        let o = M[at];
+        if (!o || o.length < max(3, k)) o = M[at] = new ix.constructor(max(3, k, M.P.length * 3));
+        return [o, carveKept(ix, k, gone, o, was)];
+      };
+    const [a, k] = mk(d.ix, d.k, h.was[0]);
     if (!h.cut) {
       h.cutB = gl.createBuffer();
       h.cut = h.dress(h.mesh.mkvao(null, null, 0));
@@ -361,7 +450,7 @@ const Carve = {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, a, gl.DYNAMIC_DRAW, 0, max(3, k));
     h.k = max(3, k);
     if (d.k2) {
-      const [b, k2] = mk(d.ix2, d.k2);
+      const [b, k2] = mk(d.ix2, d.k2, h.was[1]);
       gl.bindVertexArray(h.cut2);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, h.cutB2);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b, gl.DYNAMIC_DRAW, 0, max(3, k2));
@@ -391,9 +480,11 @@ const Carve = {
       yy = 0,
       xy = 0;
     for (const p of pts) {
-      const q = vsub(p, c),
-        x = vdot(q, U),
-        y = vdot(q, V_);
+      const qx = p[0] - c[0],
+        qy = p[1] - c[1],
+        qz = p[2] - c[2],
+        x = qx * U[0] + qy * U[1] + qz * U[2],
+        y = qx * V_[0] + qy * V_[1] + qz * V_[2];
       xx += x * x;
       yy += y * y;
       xy += x * y;
@@ -407,16 +498,18 @@ const Carve = {
       Hh = new Float32Array(M),
       Cn = new Float32Array(M);
     for (const p of pts) {
-      const q = vsub(p, c),
-        x = vdot(q, U),
-        y = vdot(q, V_),
+      const qx = p[0] - c[0],
+        qy = p[1] - c[1],
+        qz = p[2] - c[2],
+        x = qx * U[0] + qy * U[1] + qz * U[2],
+        y = qx * V_[0] + qy * V_[1] + qz * V_[2],
         r = hypot(x, y),
         a = ((atan2(y, x) / TAU) * M + M) % M,
         m = floor(a) % M;
-      for (const j of [m, (m + 1) % M])
+      for (let j = m, e = 0; e < 2; e++, j = (m + 1) % M)
         if (r > Rr[j]) {
           Rr[j] = r;
-          Hh[j] = vdot(q, n);
+          Hh[j] = qx * n[0] + qy * n[1] + qz * n[2];
           Cn[j] = 1;
         }
     }

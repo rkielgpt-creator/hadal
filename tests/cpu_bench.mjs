@@ -1,5 +1,10 @@
 // node --expose-gc tools/dry.mjs tests/cpu_bench.mjs --here --seed 7 [scene …] [--steps 600] [--runs 3] [--json out.json]
 // … shoal_fight --prof /tmp/fight.cpuprofile     also writes a sampling profile of the timed frames only (open it in a browser's devtools)
+// … shoal_fight --frames /tmp/fight.json          every timed frame by itself: [µs, frame, blow, update, draw]. The same seed plays the same frames, so the least
+//                                                 of each over a few runs is what the frame costs without the machine's other work
+//                                                 (with every timed frame's end and cost in it, under frames: [µs, frame, blow, update, draw])
+// … shoal_fight --probe file.js                   file.js is one expression, run in the game after the warm-up (to wrap what is to be watched); it gives a
+//                                                 function, and what that returns after the last frame is printed
 // … shoal_fight --heap /tmp/fight.heapprofile     and who made the garbage, sampled over the same number of frames
 // The cost of a frame's script, without a browser: the real game under tools/dry.mjs (WebGL and the page are stand-ins), in heavy but possible scenes.
 // For each scene, after a warm-up:
@@ -26,7 +31,7 @@ const opt = (k, d) => {
   const i = A.indexOf('--' + k);
   return i < 0 ? d : A.splice(i, 2)[1];
 };
-const STEPS = +opt('steps', 600), RUNS = +opt('runs', 3), JSON_OUT = opt('json', ''), PROF = opt('prof', ''), HEAP = opt('heap', '');
+const STEPS = +opt('steps', 600), RUNS = +opt('runs', 3), JSON_OUT = opt('json', ''), PROF = opt('prof', ''), HEAP = opt('heap', ''), FRAMES = opt('frames', ''), PROBE = opt('probe', '');
 
 // who stands where: [id, x, z] around the player, who is put at the origin of the fight
 const SCENES = {
@@ -47,7 +52,9 @@ const BODY = `
 const S = a.scene, must = (x, m) => { if (!x) throw Error(m); };
 // Whatever is still being built in the background (ground, skins, routes) is waited for between frames, and the dice are set again once loading is
 // over, since loading takes them whenever it happens to finish: so every run plays the same frames and throws the same.
-const settle = async () => { for (let i = 0; i < 400 && (Work.q.length || Work.waiting || World.jobs.size); i++) { Work.run(50); await wait(0); } };
+// However long it takes: giving up after so many turns let a busy machine play a frame before the ground under it had come, and the same build
+// then walked two ways (BENCH_LATE counts the times the old limit would have been passed).
+const settle = async () => { const t = performance.now(); for (let i = 0; Work.q.length || Work.waiting || World.jobs.size; i++) { if (i === 400) window.BENCH_LATE = (window.BENCH_LATE || 0) + 1; must(performance.now() - t < 120000, 'the work in the background never ends'); Work.run(50); await wait(0); } };
 const steps = async k => { for (let i = 0; i < k; i++) { await settle(); step(1); } };
 must(random.seed, 'run with --seed');
 if (!window.BENCH_UP) {
@@ -141,6 +148,7 @@ const frame = async () => {
 for (let i = 0; i < 240; i++) { await frame(); G.update(1 / 60); view(); }
 const mid = l => l.slice().sort((x, y) => x - y)[l.length >> 1], mean = l => l.reduce((x, y) => x + y, 0) / l.length;
 const up = [], dr = [], gcs = [], wf = [], wh = [], bm = [], bx = [];
+const probe = a.probe ? (0, eval)(a.probe) : null;
 await a.prof(1);
 for (let r = 0; r < a.runs; r++) {
   const u = new Float64Array(a.steps), d = new Float64Array(a.steps);
@@ -156,6 +164,7 @@ for (let r = 0; r < a.runs; r++) {
     view();
     u[i] = t1 - t0; d[i] = performance.now() - t1;
     const all = u[i] + d[i] + max(0, hit);
+    a.mark(n, hit, u[i], d[i]);
     if (all > w) w = all;
     if (hit >= 0) { b += hit; bn++; if (hit > bw) bw = hit; if (all > wb) wb = all; }
   }
@@ -196,7 +205,7 @@ for (const h of Wounds.hides) {
 let sum = p.pos[0] * 3 + p.pos[2] * 7 + p.st;
 for (const f of fs) sum += f.gone ? 1 : f.pos[0] * 3 + f.pos[2] * 7 + f.hp * 0.01;
 const best = l => [min(...l.map(x => x[0])), min(...l.map(x => x[1]))];
-return { foes: G.foes.length, rnd: Math.random(), pic: (pic >>> 0).toString(16), update: best(up), draw: best(dr), worst: [mid(wf), mid(wh)], blow: [mid(bm), mid(bx)], sent: sentNow, alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), err: App.err || moved };
+return { foes: G.foes.length, rnd: Math.random(), pic: (pic >>> 0).toString(16), update: best(up), draw: best(dr), worst: [mid(wf), mid(wh)], blow: [mid(bm), mid(bx)], sent: sentNow, alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), probe: probe ? probe() : undefined, err: App.err || moved };
 `;
 
 export default async ({ js }) => {
@@ -217,12 +226,15 @@ export default async ({ js }) => {
     own = b / c;
   }
   const ses = PROF || HEAP ? new inspector.Session() : null, post = (m, o) => new Promise((ok, no) => ses.post(m, o, (e, r) => (e ? no(e) : ok(r))));
-  if (ses) ses.connect(), await post('Profiler.enable'), await post('Profiler.setSamplingInterval', { interval: 100 });
+  if (ses) ses.connect(), await post('Profiler.enable'), await post('Profiler.setSamplingInterval', { interval: +(process.env.PROF_US || 100) });
   const prof = async on => {
     if (!PROF) return;
     if (on) return post('Profiler.start');
-    fs.writeFileSync(PROF, JSON.stringify((await post('Profiler.stop')).profile));
+    fs.writeFileSync(PROF, JSON.stringify(Object.assign((await post('Profiler.stop')).profile, { frames })));
   };
+  // with a profile, when each timed frame ended on the profile's own clock and what it took, so that the slow ones can be looked at alone
+  let frames = [];
+  const mark = PROF || FRAMES ? (n, hit, u, d) => frames.push([Number(process.hrtime.bigint() / 1000n), n, hit, u, d]) : () => {};
   const heapProf = async on => {
     if (!HEAP) return false;
     if (on) return await post('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }), true;
@@ -232,11 +244,13 @@ export default async ({ js }) => {
   const f1 = v => v.toFixed(3).padStart(8), row = (...c) => console.log(c.join(' '));
   row('scene'.padEnd(15), 'foes', ' upd med', 'upd mean', 'draw med', 'draw mean', '   worst', 'worst hit', 'blow mean', 'blow max', 'alloc B/frame', '  gc', ' up B/frame skin table stain', '  sum, dice, bones+cloth');
   for (const name of names.length ? names : Object.keys(SCENES)) {
-    const r = await js(BODY, { scene: SCENES[name], seed: 7 + Object.keys(SCENES).indexOf(name), steps: STEPS, runs: RUNS, heap, gc: globalThis.gc, gcs: () => gcs, prof, heapProf });
+    const r = await js(BODY, { scene: SCENES[name], seed: 7 + Object.keys(SCENES).indexOf(name), steps: STEPS, runs: RUNS, heap, gc: globalThis.gc, gcs: () => gcs, prof, heapProf, mark, probe: PROBE && fs.readFileSync(PROBE.split(',')[0], 'utf8'), probe2: PROBE && PROBE.split(',')[1] && fs.readFileSync(PROBE.split(',')[1], 'utf8') });
+    if (r.probe !== undefined) console.log(JSON.stringify(r.probe));
     r.alloc = Math.max(0, Math.round(r.alloc - own));
     out[name] = r;
     row(name.padEnd(15), String(r.foes).padStart(4), f1(r.update[0]), f1(r.update[1]), f1(r.draw[0]), f1(r.draw[1]), f1(r.worst[0]), f1(r.worst[1]) + ' ', f1(r.blow[0]) + ' ', f1(r.blow[1]), String(r.alloc).padStart(13), String(r.gc).padStart(4), ' ', r.sent.map(x => String(x).padStart(8)).join(''), ' ', r.sum, r.rnd.toFixed(6), r.pic, r.err);
   }
   ob.disconnect();
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 1));
+  if (FRAMES) fs.writeFileSync(FRAMES, JSON.stringify(frames));
 };
