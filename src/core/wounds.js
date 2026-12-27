@@ -1295,6 +1295,7 @@ class Blow {
     }
     w.write();
     if (through) this.drain(w, s);
+    Snd.parted(this, w, through);
     if (this.o.onWound) this.o.onWound(w);
   }
   // threads between the blade and the wound it is making: they stretch as it goes on, and part
@@ -1512,7 +1513,9 @@ const Wounds = {
     if (hurt)
       f.hurt = function (d, poise, h = {}) {
         if (this.dormant || this.dead) return hurt.call(this, d, poise, h);
-        return Wounds.hurt(this, h, d, () => hurt.call(this, d, poise, h));
+        const r = Wounds.hurt(this, h, d, () => hurt.call(this, d, poise, h));
+        Snd.struck(this, h, d, r); // the sound of it is the sound of what it met
+        return r;
       };
     if (stab)
       f.onStab = function (p) {
@@ -1855,7 +1858,6 @@ const Wounds = {
       if (s.run && dist2(f.pos, G.player.pos) < 2.6) GoreHero.spatter(s, h.p, h.heavy ? 1.6 : 0.8);
     }
     this.jolt(best, h, e, f);
-    this.noise(h, dmg);
   },
   // the blow goes on through the body as a wave, and a sheet of what was in it leaves with the edge
   jolt(x, h, e, f) {
@@ -1938,12 +1940,6 @@ const Wounds = {
     const w = this.open(f, h.bone, x.an.pos.subarray(x.an.d.ix[h.tri] * 3, x.an.d.ix[h.tri] * 3 + 3), { kind: 'crush', size: 0.6 + 0.5 * (e.power || 1), mesh: f.hides.indexOf(x), dir: h.dir });
     if (w && !(MATTER[w.matter].hard > 0.5)) Spill.burst(h.p, vnorm(vadd(h.n, [0, 0.4, 0])), { blood: x.def.blood, amount: 0.8 * (e.power || 1), speed: 2.6 });
     else if (w) Debris.throwChips(h.p, h.n, w.matter, 5);
-  },
-  // the sound of it is the sound of what it met
-  noise(h, dmg) {
-    const m = MATTER[h.matter] || MATTER.skin,
-      k = clamp(dmg / 24, 0.5, 1.5);
-    Snd.play(m.sound, { p: h.p, v: 0.5 + 0.35 * k, r: rnd(0.93, 1.07) * (h.heavy ? 0.85 : 1) });
   },
   // the edge of a move, frame by frame. Keeps every blow that is still inside something going
   swing(e) {

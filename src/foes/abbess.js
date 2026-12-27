@@ -493,8 +493,6 @@ class Abbess extends Foe {
     if (random() < 0.4)
       for (let i = 0; i < 4; i++)
         FX.add({ p: h.p, v: [rnd(-2, 2), rnd(1, 3), rnd(-2, 2)], t: 3, s: rnd(0.02, 0.035), c: [1.1, 1.0, 1.1], l: 1.4, g: -9, d: 0.6, fl: 0.03 });
-    Snd.play('hitFlesh', { p: this.pos, r: 0.85 });
-    Snd.play('hitShell', { p: this.pos, v: 0.6, r: rnd(0.9, 1.1) });
     if ((this.ow || 0) < G.time) {
       this.ow = G.time + rnd(0.9, 2);
       Snd.play('abbessHurt', { p: this.pos, v: h.heavy ? 1 : 0.8 });

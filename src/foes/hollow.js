@@ -862,8 +862,6 @@ class Hollow extends Walker {
     FX.sparks(h.p, h.heavy ? 16 : 8, vmul(h.dir, -1), [2.6, 1.7, 0.9], 5);
     FX.ichor(h.p, h.dir, h.heavy ? 20 : 11, this.blood);
     if (this.lit > 0.2) FX.embers(h.p, 8, 1.6);
-    Snd.play('hitMetal', { p: this.pos, v: h.heavy ? 0.95 : 0.7, r: rnd(0.72, 0.86) });
-    Snd.play('hitCloth', { p: this.pos, v: 0.7 });
   }
   parried(p) {
     this.lit = 0;

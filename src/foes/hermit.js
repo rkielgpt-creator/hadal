@@ -104,7 +104,6 @@ class Hermit extends Foe {
       Snd.play('bell', { p: this.pos, v: h.heavy ? 1 : 0.75, r: rnd(0.96, 1.04) });
     } else {
       FX.ichor(h.p, h.dir, h.heavy ? 32 : 18, this.blood);
-      Snd.play('hitFlesh', { p: this.pos, r: 0.8 });
       if ((this.ow || 0) < G.time) {
         this.ow = G.time + rnd(0.8, 1.6);
         Snd.play('hermitHurt', { p: this.pos, v: h.heavy ? 1 : 0.8 });

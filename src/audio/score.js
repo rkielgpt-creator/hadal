@@ -245,6 +245,7 @@ const PLACES = {
       { n: 'seaGust', every: [14, 40], d: [8, 18], y: 8, r: [0.8, 1.15] },
       { n: 'seaDeep', every: [80, 200], d: [26, 42], y: 20, r: [0.8, 1.05] },
       { n: 'kelpSnap', every: [140, 320], d: [24, 40], y: 12, v: 0.5 },
+      { n: 'kelpStone', every: [180, 420], d: [28, 44], y: 0, v: 0.5 },
     ],
   },
   vents: {

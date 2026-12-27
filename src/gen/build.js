@@ -338,6 +338,7 @@ function* buildNode(realm, id) {
     signs: c.signs.map(f => ({ text: f.text, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
     lights: c.lights.map(f => ({ p: G3(f.p[0], f.p[2], f.p[1]), c: f.c, r: f.r })),
     sounds: c.sounds.map(f => ({ name: f.name, p: G3(f.x, f.z, f.y) })),
+    heard: overheard(puts, cm, c.sounds.map(f => f.name)),
     triggers: c.triggers.map(f => ({ p: G3(f.x, f.z), r: f.r, fn: f.fn })),
     beacons: c.beacons.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
     npcs: c.npcs.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),

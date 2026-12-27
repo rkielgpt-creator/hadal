@@ -353,6 +353,7 @@ const Snd = {
       return null;
     }
     const h = o.p ? this.hear(o.p, { reach: o.reach }) : { g: 1, pan: o.pan || 0, far: 0, cut: 20000 };
+    if (o.tone) h.cut = Math.min(h.cut, o.tone);
     const v = (o.v === undefined ? 1 : o.v) * h.g,
       lv = s.lufs + 20 * Math.log10(Math.max(v, 1e-4));
     const ui = !!this.UI[name],
@@ -458,6 +459,14 @@ const Snd = {
           return this.play(id + w, { p: f.pos, ...o, r: (o.r || 0.95 + Math.random() * 0.1) * r });
         }
     return null;
+  },
+  // a creature's weapon goes through the air: its own, or that of the one whose voice it borrows, or any
+  swung(f, m) {
+    const plain = !m.swing || m.swing === 'swing',
+      n = plain && [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)),
+      heavy = m.heavy || /heavy|slam/.test(m.kind || '');
+    if (n) this.play(n, { p: f.pos, r: (heavy ? 0.86 : 0.97) * (0.94 + Math.random() * 0.12), v: heavy ? 1.05 : 0.9 });
+    else this.play(m.swing || 'swing', { p: f.pos, r: 0.78 + Math.random() * 0.12, v: 0.8 });
   },
   // a sound that goes on in one place
   at(name, p, o = {}) {
@@ -576,11 +585,11 @@ const Snd = {
   nowAndThen(name, p, o) {
     const me = this,
       h = {
-        t: Math.random() * 4,
+        t: o.every ? Math.random() * o.every[1] : Math.random() * 4,
         move(q, dt = 0) {
           if (q) p = q;
           if ((h.t -= dt) > 0) return;
-          h.t = 6 + Math.random() * 14;
+          h.t = o.every ? o.every[0] + Math.random() * (o.every[1] - o.every[0]) : 6 + Math.random() * 14;
           me.play(name, { p, v: o.v, r: o.r, reach: o.reach || 14, amb: true, keep: true });
         },
         vol(v) {
@@ -599,6 +608,25 @@ const Snd = {
   },
   // places with a voice of their own: what rooms ask for, and every fire near you. Only the closest few are sounding
   spots: [],
+  // things that sound when he goes through them, by room
+  brush: new Map(),
+  brushed(dt) {
+    if ((this.brushT = (this.brushT || 0) - dt) > 0) return;
+    this.brushT = 0.1;
+    const h = typeof G !== 'undefined' && G.player,
+      p = h && h.pos;
+    if (!p) return;
+    const was = this.brushAt || p,
+      v = Math.hypot(p[0] - was[0], p[2] - was[2]);
+    this.brushAt = [p[0], p[1], p[2]];
+    for (const l of this.brush.values())
+      for (const q of l) {
+        const near = Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) < q.r && Math.abs(q.p[1] - p[1]) < 2.5;
+        // faster is louder; standing in it, or being set down in it, is silent
+        if (near && !q.in && v > 0.05 && v < 2) this.play(q.name, { p, v: Math.min(1, 0.35 + v * 1.4), r: 0.92 + Math.random() * 0.16, raw: true });
+        q.in = near && (q.in || v > 0.05);
+      }
+  },
   spot(name, p, o = {}) {
     const q = { name, p, o, h: null };
     this.spots.push(q);
@@ -895,6 +923,9 @@ const Snd = {
     ]);
     if (rg) for (const f in rg.foes || {}) want.add('foe_' + f);
     if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f)).add('foe_' + f.story);
+    // most of what walks here is drowned, or empty
+    want.add('in_drowned').add('in_hollow');
+    if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('in_' + this.inner(f));
     for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(P);
@@ -1195,6 +1226,7 @@ const Snd = {
         }
     for (const h of this.held) h.move(null, dt);
     this.around(dt);
+    this.brushed(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
       this.tidyT = 20;
       this.tidy();
@@ -1212,6 +1244,8 @@ const Snd = {
         this.need('foe_' + this.kind(f));
         if (f.story) this.need('foe_' + f.story); // what is said of one alone, where many share a voice
         if (f.throat || !this.has(this.kind(f) + 'Hurt')) this.need('foe_' + this.lent(f));
+        const i = this.inner(f);
+        if (i) this.need('in_' + i); // what it is full of
       }
     }
     this.small(dt);
@@ -1515,11 +1549,16 @@ if (typeof Bus !== 'undefined') {
   // sounds that rooms put in a place; the three ways out of the Shoal among them
   on('ground', ({ node: n }) => {
     if (!n || !n.sounds) return;
-    n.heard = n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }));
+    n.told = n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }));
+    // and the things that stand there (src/gen/heard.js)
+    if (!n.heard) return;
+    for (const q of n.heard.sounds) n.told.push(Snd.spot(q.name, q.p, { reach: 7, far: 24, every: q.every, r: 0.94 + Math.random() * 0.12 }));
+    if (n.heard.brush.length) Snd.brush.set(n, n.heard.brush);
   });
   on('unground', ({ node: n }) => {
-    for (const q of (n && n.heard) || []) q.remove();
-    if (n) n.heard = null;
+    for (const q of (n && n.told) || []) q.remove();
+    if (n) n.told = null;
+    Snd.brush.delete(n);
   });
   // a fork: each half-shape can be heard for what it might be
   let forks = [];

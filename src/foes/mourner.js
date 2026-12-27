@@ -2133,7 +2133,6 @@ class Mourner extends Beast {
     if (i >= 0) {
       // wood. It hardly feels it; but it is standing on it
       kind = 'wood';
-      Snd.play('hitWood', { p: h.p, v: h.heavy ? 1.1 : 0.85, r: rnd(0.8, 0.95) });
       FX.sparks(h.p, h.heavy ? 12 : 7, vmul(h.dir, -1), [1.1, 0.85, 0.5], 4);
       if (Debris.throwChips) Debris.throwChips(h.p, h.dir, 'wood', h.heavy ? 9 : 5, [0.5, 0.4, 0.26]);
       if (this.up) {
