@@ -122,12 +122,16 @@ for (let i = 0; i < 40; i++) {
         fish++;
       }
 }
-// a shoal overhead spreads its shadows over the whole map for as long as it stays, which can be minutes. Without it the map is cut down
+// a shoal overhead spreads its shadows over the whole map for as long as it stays, which can be minutes,
+// and so do two foes ten metres apart. Round the diver alone the map is cut down
 const living = R.living;
 R.living = [];
 let cut = 0;
 for (let i = 0; i < 40; i++) {
   step(3);
+  const foes = new Set(G.foes.flatMap(f => f.acts || [f.act])), wear = new Set(G.foes.flatMap(f => f.cloths || []));
+  R.actors = R.actors.filter(a => !foes.has(a));
+  R.cloths = R.cloths.filter(c => !wear.has(c));
   R.render(G.player.pos);
   cut += S.page[2] > 1;
 }

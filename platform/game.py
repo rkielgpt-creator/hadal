@@ -34,7 +34,8 @@ def stage(site, target):
         new = Path(tmp) / "www"
         old = Path(tmp) / "previous"
         new.mkdir()
-        for path, (size, digest, _) in data["files"].items():
+        # with the whole pictures, which a browser fetches only for the rich level: the app cannot add to its own folder later
+        for path, (size, digest, _) in {**data["files"], **data.get("rich", {})}.items():
             if not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*", path) or ".." in path or path == "files.json":
                 raise ValueError(f"invalid release path {path}")
             payload = (source / path).read_bytes()
@@ -52,7 +53,7 @@ def stage(site, target):
             if old.exists():
                 old.rename(target)
             raise
-    print(f"Hadal {info['version']} ({key}), {len(data['files'])} files verified in {target}")
+    print(f"Hadal {info['version']} ({key}), {len(data['files']) + len(data.get('rich', {}))} files verified in {target}")
 
 
 if __name__ == "__main__":
