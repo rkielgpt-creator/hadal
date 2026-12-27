@@ -187,10 +187,16 @@ if (await a.heapProf(1)) {
   for (let i = 0; i < a.steps; i++) { await frame(); G.update(1 / 60); view(); }
   await a.heapProf(0);
 }
+// the boxes round a body's skin and its triangles are made once (anBoxes, anRuns): nothing may have moved a vertex since
+let moved = '';
+for (const h of Wounds.hides) {
+  const an = h.an, same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+  if (an && an.box && !(same(anBoxes(an.pos, an.n), an.box) && same(anRuns(an.d.ix, an.tb, an.to, an.nb, an.pos, new Uint32Array(an.nb + 1)), an.runs))) moved = 'a body moved under its boxes';
+}
 let sum = p.pos[0] * 3 + p.pos[2] * 7 + p.st;
 for (const f of fs) sum += f.gone ? 1 : f.pos[0] * 3 + f.pos[2] * 7 + f.hp * 0.01;
 const best = l => [min(...l.map(x => x[0])), min(...l.map(x => x[1]))];
-return { foes: G.foes.length, rnd: Math.random(), pic: (pic >>> 0).toString(16), update: best(up), draw: best(dr), worst: [mid(wf), mid(wh)], blow: [mid(bm), mid(bx)], sent: sentNow, alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), err: App.err || '' };
+return { foes: G.foes.length, rnd: Math.random(), pic: (pic >>> 0).toString(16), update: best(up), draw: best(dr), worst: [mid(wf), mid(wh)], blow: [mid(bm), mid(bx)], sent: sentNow, alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), err: App.err || moved };
 `;
 
 export default async ({ js }) => {
