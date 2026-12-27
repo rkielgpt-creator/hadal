@@ -902,9 +902,9 @@ const Snd = {
         if (q) p = q;
         set(0.08);
       },
-      vol(v) {
+      vol(v, tc = 0.08) {
         o.v = v;
-        set(0.08);
+        set(tc);
       },
       rate(r) {
         src.playbackRate.setTargetAtTime(r, c.currentTime, 0.08);
@@ -960,9 +960,9 @@ const Snd = {
           if (q) p = q;
           if (h.in) h.in.move(q, dt);
         },
-        vol(v) {
+        vol(v, tc) {
           o.v = v;
-          if (h.in) h.in.vol(v);
+          if (h.in) h.in.vol(v, tc);
         },
         rate(r) {
           o.r = r;
@@ -1769,6 +1769,7 @@ const Snd = {
     this.around(dt);
     this.brushed(dt);
     this.meadows(dt);
+    this.wears(dt);
     this.rising();
     this.stirring(dt);
     this.lampRuns();
