@@ -85,13 +85,15 @@ const VS_UNDER =
   GLSL_LIGHT +
   `
 in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d; // where | turn, size, which bundle, rank | hue, a number of its own, shade of the ground, front | slope x z
-uniform mat4 uVP;uniform sampler2D uUg;uniform vec4 uUk[64];uniform int uAt;uniform vec4 uGr[4];uniform vec4 uGq[4];uniform vec4 uMv[12];uniform int uMvn;uniform vec4 uGu[4];uniform vec4 uThin;uniform vec3 uBnC;uniform vec4 uRing[4];uniform float uPx;uniform float uTick;
+uniform mat4 uVP;uniform sampler2D uUg;uniform vec4 uUk[64];uniform int uAt;uniform vec4 uGr[4];uniform vec4 uGq[4];uniform vec4 uMv[12];uniform int uMvn;uniform vec4 uGu[4];uniform vec4 uThin;uniform vec3 uBnC;uniform vec4 uRing[4];uniform vec4 uWay[2];uniform float uPx;uniform float uTick;
 out vec3 vL;out vec3 vP;out vec3 vN;out vec4 vU;flat out vec4 vF;flat out vec4 vB;
 void main(){
  gl_Position=vec4(0.,0.,2.,1.);vL=vP=vN=vec3(0.);vU=vF=vB=vec4(0.);
  vec2 w=i_a.xz;float dist=distance(i_a.xyz,uEye);
  // the farther off, the fewer: those of low rank shrink away first
  float keep=clamp((uThin.z*1.1*pow(clamp((uThin.y-dist)/(uThin.y-uThin.x),0.,1.),1.4)-i_b.w)*9.,0.,1.);if(keep<=0.)return;
+ // what would hide him, or the foe he watches, keeps low (R.way)
+ for(int i=0;i<2;i++)if(uWay[i].w>0.&&dist<9.){vec3 a=uWay[i].xyz-uEye,q=i_a.xyz+vec3(0.,.35,0.)-uEye;float l=length(a),z=dot(q,a)/l;if(z>0.)keep*=1.-.85*(1.-smoothstep(.45,1.1,length(q-a*(z/l))*l/(uWay[i].w*max(z,.01))))*(1.-smoothstep(l-1.6,l-.9,z));}
  // how long ago the light passed here, in seconds
  float ago=99.,gold=0.,live=1.;int S=int(i_c.w*255.+.5);
  if(S>0){vec4 f=uGr[S-1],q=uGq[S-1];live=q.w;if(q.x>0.){float n=textureLod(uCau,w*.043+i_a.y*.031+f.w,1.).b+.5*textureLod(uCau,i_a.zy*.13+w.x*.09,1.).a-.75;ago=(f.z-distance(w,f.xy)-max(i_a.y,0.)*.35-n*5.-q.y)/q.x;gold=q.z;}}
@@ -581,6 +583,7 @@ const Undergrowth = {
       .set('uThin', near, end, this.much[R.q || 0] * this.thin, 0)
       .set('uPx', 2 / (R.cam.P[5] * R.main.h))
       .set('uBnC', R.bornC)
+      .set('uWay', R.way)
       .set('uTick', this.tick(this.clock));
     gl.disable(gl.CULL_FACE);
     const g = this.ring[this.turn];

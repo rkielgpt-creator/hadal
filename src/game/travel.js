@@ -108,9 +108,8 @@ Object.assign(G, {
     if (at.hp) p.hp = p.ghost = min(at.hp, p.maxHp);
     if (at.flask !== undefined) p.flask = min(at.flask, p.maxFlask);
     this.fresh = true;
-    this.cam.yaw = at.cam === undefined ? yaw : at.cam;
-    this.cam.pitch = 0.12;
-    this.cam.f = [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
+    // the view starts afresh as well: nothing of how it turned and whom it watched comes along
+    Object.assign(this.cam, EYE(), { fov: this.cam.fov, yaw: at.cam === undefined ? yaw : at.cam, f: [p.pos[0], p.pos[1] + 1.5, p.pos[2]] });
     return p;
   },
   // is there ground at that place? If not (a beacon far behind, in a region that decides itself) wait for it, off stage

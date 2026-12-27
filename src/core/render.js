@@ -420,6 +420,22 @@ const R = {
     this.cost[k][0] = round(Mesh.tris - t);
     this.cost[k][1] = Mesh.calls - c;
   },
+  // How much of a body is not drawn: .dis, matter that dissolves, or .sheer, one that is in the eye's way (0 … 1). A sheer one loses every so many pixels,
+  // other ones in every picture where pictures are added up, which comes out as glass
+  gone(a) {
+    const d = a.dis,
+      v = a.sheer;
+    if (!v) return d || this.whole;
+    const o = (this._gone = this._gone || [0, 0, 0, 0]);
+    o[0] = d ? d[0] : 0;
+    o[1] = o[0] > 0 ? d[1] : this.hisA && !this.noTaa ? (this.frame * 0.61803) % 1 : 0;
+    o[2] = d ? d[2] : 0;
+    o[3] = v;
+    return o;
+  },
+  whole: [0, 0, 0, 0],
+  // Whom the scenery must not hide: two places, and how wide it opens round each, 0 for not at all (G.veils sets them, FS_MAIN and Batches read them)
+  way: new Float32Array(8),
   drawScene(pre, VP, eye, clip) {
     // pre: '' main, 'r' reflection, 'd' depth
     const pl = this.frustum(VP),
@@ -446,6 +462,7 @@ const R = {
           if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
           if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
+          if (p.u.uWay) p.set('uWay', this.way);
           p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
           if (pre === 'r') p.set('uClipY', clip);
         } else p.set('uT', this.t);
@@ -462,7 +479,7 @@ const R = {
       const owner = main ? (a.still ? 1 : a.loose ? 0 : this.follow(a)) : 0;
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
-        cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
+        cut = !main ? '' : G_ ? 'W' : a.mesh.cut || a.sheer > 0 || (a.dis && a.dis[0] > 0) ? 'C' : '',
         p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
         M = G_ || a.mesh;
       if (G_ && main) G_.bind(p);
@@ -473,7 +490,7 @@ const R = {
       if (pre !== 'd')
         p.set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
           .set('uFlash', a.flash || Z)
-          .set('uDis', a.dis || Z)
+          .set('uDis', this.gone(a))
           .set('uTint', a.tint || [1, 1, 1])
           .set('uEmC', a.emc || [1, 1, 1]);
       const lo = !main || (a.copies && this.lodK < 0.5) || (!G_ && this.coarse(a, eye)) ? 1 : 0,
@@ -499,7 +516,7 @@ const R = {
       if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
       if (pre !== 'd')
         p.set('uFx', 1, 1, 0.05, 0)
-          .set('uDis', c.dis || Z)
+          .set('uDis', this.gone(c))
           .set('uFlash', c.flash || Z);
       c.draw();
     }
