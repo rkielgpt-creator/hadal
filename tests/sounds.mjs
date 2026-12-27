@@ -9,12 +9,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   ix = JSON.parse(fs.readFileSync(path.join(ship, 'index.json'))),
   bad = [],
   have = new Set(),
+  kept = new Map(), // where each of them is kept
+  loops = new Set(), // without an end: something has to stop them
   T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE, HAPPENS })'),
   // tables that stand alone in other files
   table = (f, ...names) => names.map(n => vm.runInNewContext('(' + new RegExp('^const ' + n + ' = (\\{[\\s\\S]*?\\n?\\});', 'm').exec(fs.readFileSync(path.join(root, f), 'utf8'))[1] + ')')),
   [MET, FALLS, ARMED] = table('src/audio/strikes.js', 'MET', 'FALLS', 'ARMED'),
   [HEARD, BRUSHED] = table('src/gen/heard.js', 'HEARD', 'BRUSHED'),
-  [INSIDE] = table('src/core/wounds.js', 'INSIDE');
+  [INSIDE] = table('src/core/wounds.js', 'INSIDE'),
+  [WRECK] = table('src/core/wreck.js', 'WRECK');
 let files = 0;
 for (const [p, k] of Object.entries(ix.packs)) {
   const bin = fs.readFileSync(path.join(ship, k.f));
@@ -24,10 +27,14 @@ for (const [p, k] of Object.entries(ix.packs)) {
     if (at + size > bin.length || size < 200) bad.push(`${p}/${n} is cut short`);
     else if (bin[at] !== 0xff && bin.toString('latin1', at, at + 3) !== 'ID3') bad.push(`${p}/${n} is not an mp3`);
     if (!(vol > 0 && vol < 12) || !(samples > 1000)) bad.push(`${p}/${n} has strange numbers`);
-    have.add(n);
-    have.add(n.replace(/(\D)\d+$/, '$1'));
+    for (const q of [n, n.replace(/(\D)\d+$/, '$1')]) {
+      have.add(q);
+      kept.set(q, (kept.get(q) || new Set()).add(p.replace(/^more_/, '')));
+    }
+    if (a[7] > 0) loops.add(n);
   }
 }
+for (const n of loops) if (have.has(n + '1') || have.has(n + '2')) bad.push(`${n} goes round and has more than one take: Snd.at would play it now and then`);
 for (const [n, c] of Object.entries(ix.cells)) if (!fs.existsSync(path.join(ship, c.f))) bad.push('no file for ' + n);
 
 const want = new Map(),
@@ -40,14 +47,18 @@ for (const f of walk(path.join(root, 'src')))
     .split('\n')
     .forEach((l, i) => {
       const where = path.relative(root, f) + ':' + (i + 1);
-      for (const m of l.matchAll(/(?:Snd|this)\.(?:play_?|at|spot)\(\s*([^{;]*)|\bc\.sound\(\s*('[^']+')/g)) {
+      for (const m of l.matchAll(/(?:Snd|this)\.(?:play_?|at|spot|run)\((?:\s*(?:this|A), )?\s*([^{;]*)|\bc\.sound\(\s*('[^']+')/g)) {
         if (/Snd|\.sound/.test(m[0]) || /audio[\\/]/.test(f)) {
           // only the first argument, with both sides of a choice
           const first = (m[1] || m[2]).split(',')[0];
-          for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g)) if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+`).test(first)) ask(q[1], where);
+          for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g))
+            if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+`).test(first)) {
+              ask(q[1], where);
+              if (/play/.test(m[0]) && loops.has(q[1])) bad.push(`${where} plays ${q[1]}, which has no end: it breaks off after a while. Use Snd.run or Snd.at`);
+            }
         }
       }
-      for (const m of l.matchAll(/\b(?:snd|swing|sound|old): '(\w+)'/g)) ask(m[1], where);
+      for (const m of l.matchAll(/\b(?:snd|swing|sound|crack|old): '(\w+)'/g)) ask(m[1], where);
       // what lies on the ground of a region is trodden on (Snd.crunch)
       for (const m of l.matchAll(/\bcoat: \{ m: '(\w)(\w+)'/g)) ask('under' + m[1].toUpperCase() + m[2], where);
     });
@@ -59,8 +70,20 @@ for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 // blows, and what stands in rooms
 for (const [m, [a, b]] of Object.entries(MET)) ask(a, 'MET.' + m), ask(b, 'MET.' + m);
 for (const T2 of [FALLS, ARMED]) for (const k in T2) ask(T2[k], 'strikes.js: ' + k);
+for (const k in WRECK.lands) ask(WRECK.lands[k], 'WRECK.lands.' + k);
 for (const k in INSIDE) for (const w of ['in', 'out']) ask(w + k[0].toUpperCase() + k.slice(1), 'INSIDE.' + k);
 for (const T2 of [HEARD, BRUSHED]) for (const k in T2) ask(T2[k][0], 'heard.js: ' + k);
+// what grows on the ground of a region is heard by its name (src/audio/meadow.js), and has to be kept where the region finds it
+ask('gustLeaves', 'meadow.js');
+for (const f of fs.readdirSync(path.join(root, 'src/regions'))) {
+  const list = /undergrowth: \[([\s\S]*?)\n\s*\],/.exec(fs.readFileSync(path.join(root, 'src/regions', f), 'utf8')),
+    id = f.replace(/(_\w+)?\.js$/, ''),
+    here = n => have.has(n) && ['core', T.PLACES[id].pack].some(p => kept.get(n).has(p));
+  if (!list) continue;
+  for (const [, a, b] of list[1].matchAll(/kind: '(\w)(\w+)'/g))
+    if (!['thru', 'tread', 'shy', 'wake'].some(k => here(k + a.toUpperCase() + b))) bad.push(`${a + b} grows in ${id}, and nothing is heard of it`);
+  for (const n of ['Grows', 'Meadow']) if (!here(id + n)) bad.push(`there is undergrowth in ${id}, and no ${id + n} is kept with it`);
+}
 want.delete('step'); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
 // how rooms answer, and what hangs in the air of each kind of room that a place has

@@ -2,9 +2,9 @@
 // Pieces: baker/env_parish.cpp. What it all means: docs/regions/parish.md. Rooms: src/rooms/parish_*.js
 Regions.add('parish', {
   name: 'The Drowned Parish',
-  sub: 'Every roof is somebody',
+  sub: 'A village made of upturned boats',
   order: 1,
-  packs: ['env_parish', 'env_parish2'],
+  packs: ['env_parish1', 'env_parish2'],
   chain: ['parish.gate', [2, 3], 'parish.refuge', [2, 3], 'parish.nave', [1, 2], 'parish.lair'],
   rooms: { fight: 4, quiet: 2, vista: 1, treasure: 1 },
   foes: { mourner: 3, chorister: 2, gleaner: 2, widow: 1.6, ebb: 0 },
@@ -42,6 +42,13 @@ Regions.add('parish', {
     coat: { m: 'wrack', s: 0.66, much: 0.36, drift: 1, hues: [['#10141f', 0.32], ['#33271c', 0.78], ['#8f8468', 0.66], ['#5f7f6c', 0.5]] },
     tint: { floor: ['#2c2f28', '#5c5a4a'], wet: '#1b221c', rock: ['#262b26', '#4c5147'], growth: '#24382a' },
   },
+  undergrowth: [
+    { kind: 'wrack', n: 9, patch: [0.17, -0.05, 0.4], zone: [0.4, 1, 1], foot: 0.7, s: [1, 1.8], low: 0.6 },
+    { kind: 'threads', n: 6, patch: [0.21, 0, 0.4], zone: [0.2, 0.9, 1], foot: 0.9, s: [0.9, 1.4], low: 0.45 },
+    { kind: 'fingers', n: 2.4, patch: [0.3, 0.1, 0.45], zone: [0.5, 1, 1], foot: 1.2, s: [1, 1.8], low: 0.85, keep: 2 },
+    { kind: 'plumose', n: 1.8, patch: [0.42, 0.06, 0.42], zone: [0.35, 1, 1], foot: 1.8, s: [1, 1.9], low: 0.8, keep: 2.5 },
+    { kind: 'mussels', n: 6, patch: [0.55, 0.05, 0.4], zone: [0.3, 1, 0.8], foot: 2.2, s: [0.9, 1.4], low: 1 },
+  ],
   kit: [
     // houses
     {

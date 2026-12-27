@@ -130,8 +130,16 @@ UI.start(true, 0, 112);
 step(510);
 G.pause = async () => {};
 G.kindle(G.beacons.find(b => b.id === 'shoal.first'));
-UI.beacon(G.beacons.find(b => b.id === 'shoal.first'));
-const logButton = [...Layer.top.el.querySelectorAll('.hang button')].find(b => b.textContent.includes('Wick’s log'));
+const first = G.beacons.find(b => b.id === 'shoal.first'),
+  inMenu = () => [...Layer.top.el.querySelectorAll('.hang button')].find(b => b.textContent.includes('Wick’s lost pages'));
+UI.beacon(first);
+check(!inMenu(), 'the pages of somebody nobody has met');
+await close();
+step(50);
+Story.set('wick.met');
+UI.beacon(first);
+const logButton = inMenu();
+Story.set('wick.met', 0);
 check(logButton, 'missing log');
 logButton.click();
 check(Layer.top.el.querySelectorAll('.lights button').length === 3, 'wrong number of leaves');

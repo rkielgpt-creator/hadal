@@ -440,11 +440,7 @@ Object.assign(Load, {
         o.s = hypot(S[k], S[k + 4], S[k + 8]);
         o.high = S[k + 7] - World.height(q.p[0], q.p[2]);
         o.yaw = atan2(S[k + 2], S[k + 10]);
-        S.fill(0, k, k + 12);
-        I.boxes.fill(0, i * 6, i * 6 + 6);
-        gl.bindBuffer(gl.ARRAY_BUFFER, I.buf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, k * 4, S, k, 12);
-        for (const c of [I.view, I.mirror, I.light]) if (c) c.count = -1; // what was drawn last is out of date
+        Batches.hide(s, i);
       }
     }
     return o;
@@ -555,7 +551,7 @@ Object.assign(Load, {
       }
       if (L.phase === 'hang' && far < 9 && !G.did.loads && !G.cut && G.mode === 'play' && Opt.get('hints')) {
         G.did.loads = 1;
-        UI.note({ title: 'Something hangs overhead', text: 'Cast the anchor at it, and it comes down on whoever is below.', secs: 8, valid: () => G.did.loads === 1 });
+        UI.note({ title: 'Something hangs overhead', text: 'Throw your anchor at it, and it comes down on whoever is underneath.', secs: 8, valid: () => G.did.loads === 1 });
       }
     }
   },

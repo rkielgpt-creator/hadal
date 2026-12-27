@@ -62,7 +62,7 @@ const PoseBounds = {
     }
     const bounds = box.data;
     if (box.frame !== R.frame || box.row !== row || box.boxes !== boxes) {
-      const bones = R.bones, base = row * MAXB * 12;
+      const bones = R.bones, base = (row * MAXB + (actor.off || 0)) * 12;
       bounds.fill(Infinity, 0, 3);
       bounds.fill(-Infinity, 3);
       for (let o = 0; o < boxes.length; o += 7) {

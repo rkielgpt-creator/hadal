@@ -9,7 +9,7 @@ const SPILLS = {
   blood: { is: 'blood', col: [0.11, 0.0045, 0.0035], c2: [0.03, 0.0012, 0.001, 0.5], glow: 0, op: 0.94, run: 1, g: 9.8, hold: 0.18, spread: 1, dry: 60 },
   water: { is: 'water', col: [0.02, 0.04, 0.04], glow: 0, op: 0.16, run: 1.4, g: 9.8, lift: 0.7, hold: 0.09, spread: 1.7, dry: 15 },
   tar: { is: 'tar', col: [0.006, 0.005, 0.004], c2: [0.03, 0.017, 0.008, 0.6], glow: 0, op: 1, run: 0.55, g: 9.8, hold: 0.7, spread: 0.6, dry: 500, thick: 1.5 },
-  oil: { is: 'oil', col: [0.2, 0.115, 0.02], c2: [0.32, 0.2, 0.04, 0.5], glow: 0, op: 0.55, run: 1.1, g: 9.4, hold: 0.22, spread: 1.8, dry: 90, burns: 1 },
+  oil: { is: 'oil', col: [0.085, 0.04, 0.012], c2: [0.15, 0.075, 0.018, 0.5], glow: 0, op: 0.7, run: 1.1, g: 9.4, hold: 0.22, spread: 1.8, dry: 90, burns: 1 },
   wax: { is: 'wax', col: [0.62, 0.46, 0.25], glow: 0, op: 1, rough: 0.35, run: 0.5, g: 9.8, hold: 0.3, spread: 0.5, dry: 2, thick: 1.2 },
   silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1 },
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
@@ -761,7 +761,8 @@ const Spill = {
         const dx = B.x[i] - s[0],
           dz = B.z[i] - s[1];
         if (dx * dx + dz * dz > s[2] * s[2]) continue;
-        if (B.r[i] > 0.0025) WallMarks.add(B.x[i], B.y[i], B.z[i], dx, dz, B.r[i] * 5, this.kinds[B.k[i]]);
+        const k = s[2] / (hypot(dx, dz) || 1); // it is some way inside already
+        if (B.r[i] > 0.0025) WallMarks.add(s[0] + dx * k, B.y[i], s[1] + dz * k, dx, dz, B.r[i] * 5, this.kinds[B.k[i]]);
         B.t[i] = 0;
         break;
       }
@@ -1004,8 +1005,13 @@ const FS_WALL =
   GLSL_SEA +
   GLSL_LIGHT +
   `flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;out vec4 o;uniform sampler2D uZ;uniform vec2 uRes;uniform mat4 uIVP;float h(float n){return fract(sin(n*91.3458)*47453.5453);}
-void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)discard;vec4 w=uIVP*vec4(vec3(sc,z)*2.-1.,1.);vec3 P=w.xyz/w.w,d=P-vA.xyz,N=vB.xyz;float dn=dot(d,N);if(abs(dn)>.22)discard;
- vec3 Ng=normalize(cross(dFdx(P),dFdy(P)));if(dot(Ng,uEye-P)<0.)Ng=-Ng;if(abs(Ng.y)>.75)discard;
+// where a point of the depth stands in the world
+vec3 at(ivec2 t){vec4 w=uIVP*vec4(vec3((vec2(t)+.5)/vec2(textureSize(uZ,0)),texelFetch(uZ,t,0).r)*2.-1.,1.);return w.xyz/w.w;}
+void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)discard;vec4 w=uIVP*vec4(vec3(sc,z)*2.-1.,1.);vec3 P=w.xyz/w.w,d=P-vA.xyz,N=vB.xyz;float dn=dot(d,N);if(dn>.12||dn<-.30)discard; // the wall is not quite as round as what keeps people out of it, and nobody in front of it is meant
+ // Which way the wall faces, by the neighbours in the depth and not in the picture: that may be the larger of the two, and then dFdx finds a step at one of
+ // its points and none at the next, which hatches the mark. At an edge the nearer neighbour is the one on the same thing
+ ivec2 t=ivec2(sc*vec2(textureSize(uZ,0)));vec3 c=at(t),x0=c-at(t-ivec2(1,0)),x1=at(t+ivec2(1,0))-c,y0=c-at(t-ivec2(0,1)),y1=at(t+ivec2(0,1))-c;
+ vec3 Ng=normalize(cross(dot(x0,x0)<dot(x1,x1)?x0:x1,dot(y0,y0)<dot(y1,y1)?y0:y1));if(dot(Ng,uEye-P)<0.)Ng=-Ng;if(abs(Ng.y)>.75)discard;
  if(vD.x<.5){vec3 T=normalize(cross(vec3(0,1,0),N));vec2 p=vec2(dot(d,T),d.y)/vA.w;float s=vB.w*61.;vec2 n=texture(uCau,p*.13+s*.37).ba-.5,m=texture(uCau,p*.41-s*.21).ba-.5;float an=atan(p.y,p.x),l=length(p);
   float rim=.50+.14*cos(an*floor(6.+h(s)*8.)+s)+n.x*.6+m.x*.25;float a=smoothstep(rim,rim-.10,l);for(int i=0;i<7;i++){float fi=float(i);vec2 c=vec2(cos(h(s+fi*3.1)*6.28),sin(h(s+fi*5.3)*6.28))*(.6+.75*h(s+fi*7.7));a=max(a,smoothstep(1.,.6,length(p-c)/(.05+.10*h(s+fi*1.7))));}
   float cx=p.x*3.+s,id=floor(cx),len=vD.y*(.2+h(id*3.3+s));float dr=smoothstep(.34,.14,abs(fract(cx+m.x*.5*smoothstep(0.,-1.,p.y))-.5))*step(-len-.3,p.y)*step(p.y,0.)*step(abs(p.x),.62)*step(.35,h(id+s));a=max(a,dr*.9);a*=vC.w;if(a<.01)discard;
@@ -1075,6 +1081,15 @@ const WallMarks = {
     p.set('uVP', c.VP).set('uR', c.right).set('uU', c.up).set('uZ', R.main.d).set('uIVP', c.I).set('uRes', R.comp.w, R.comp.h).set('uT', G.time);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.n);
+  },
+  // what they were on is gone: o, one of World.solids. What is still in the air goes by
+  leave(o) {
+    listDrop(Spill.solids, o);
+    for (let k = 0; k < this.n * 16; k += 16)
+      if (abs(hypot(this.d[k] - o[0], this.d[k + 2] - o[1]) - o[2]) < 0.06) {
+        this.d[k + 3] = 0;
+        this.dirty = true;
+      }
   },
   wipe() {
     this.n = this.at = 0;

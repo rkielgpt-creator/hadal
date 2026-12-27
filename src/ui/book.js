@@ -159,10 +159,10 @@ Object.assign(UI, {
   SECTIONS: [
     ['craft', 'Handbook', 'hand', ''],
     ['people', 'People', 'talk', 'Wick keeps a page for each person you meet.'],
-    ['keepers', 'Keepers', 'bell', 'Face a keeper, and Wick notes what he knows of how they fight. Defeat them, and he tells you who they were.'],
-    ['creatures', 'Creatures', 'lock', 'Wick adds a sketch or a note when you encounter a creature.'],
+    ['keepers', 'Keepers', 'bell', 'Once you have met a keeper, Wick writes down who it is and how to fight it.'],
+    ['creatures', 'Creatures', 'lock', 'Wick adds a page for each kind of creature that you meet, and how to fight it.'],
     ['places', 'Places', 'chart', 'Each new region gets a page of its own.'],
-    ['last', 'Last pages', 'last', 'Fourteen went before you. Each fallen Hollow leaves a page from a sounding book.'],
+    ['last', 'Last pages', 'last', 'Fourteen divers went down before you. Every Hollow was one of them. When you defeat one, you find the last page of a notebook.'],
     ['found', 'Finds', 'book', 'Signs, letters and other clues appear here as you read them.'],
   ],
   // region -> whose portrait goes on its chart

@@ -6,7 +6,7 @@
 UI.updateCard = ({ version, memo = [], size = 0, onYes, onNo }) => {
   const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]),
     mb = size ? (size < 1e6 ? 'Less than 1 MB' : `${size < 1e7 ? (size / 1e6).toFixed(1).replace('.0', '') : Math.round(size / 1e6)} MB`) + '. ' : '',
-    KEPT = '<p class="small">Everything you have lit is kept.</p>';
+    KEPT = '<p class="small">Your descents are safe.</p>';
   let c = null, // the card, when one is standing
     s = 'ask', // ask, work, ready, done, fail
     k = 0,
