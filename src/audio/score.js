@@ -427,8 +427,11 @@ const FLOOR_OF = id =>
         : null;
 // how far a sound carries, in metres to half its strength (11 if it is not named here). First come, first served
 const CARRY = [
-  // a saint walking
-  [/^ebb(Step|Drag)$/, 15],
+  // a saint walking, and a foundress
+  [/^(ebb(Step|Drag)|tamsinStep)$/, 15],
+  // her room is thirty metres across, and everybody in it is meant to hear
+  [/^tamsin(Bell|Falls|Set|Roar|Gush|Hammer|Haul)$|^casting(Burst|Shatter)$/, 20],
+  [/^(tamsin(Jingle|Tick)|casting(Bit|Clod|Hand))$/, 6],
   // what a foot, a hand or a drop does
   [/^(step|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel)$/, 4.5],
   // what a body does as it moves
@@ -448,4 +451,4 @@ const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
 const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
-const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'drown', 'death']);
+const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'drown', 'death', 'tamsinSet']);

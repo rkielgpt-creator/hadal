@@ -15,6 +15,9 @@
 //     core           { of, at: [x, z, r, high], bare } what does not break with the rest and stands there afterwards, met by a blade as soon as so much of
 //                    the rest is gone (0.3). struck(T, h) is told of blows on it
 //     cools, glows   seconds in which what is red-hot in it goes dark · [colour, how far] the light it gives until then
+//     beside         { prop, luck, r, mid: [x, z], s: [from, to], turns } it is no prop of the room, but has been set down before so many (luck) of those of
+//                    this name. r: how wide it is round its middle, mid. s: how large. turns: how far to one side of the prop's face, tried in that order.
+//                    Its solids are its own then: [x, z, of, r]
 const BREAK = {
   see: 40, // metres. What lies farther off waits
   near: 32, // within that the parts of a thing are kept ready
@@ -45,7 +48,7 @@ class Thing {
     this.done = new Set(); // those of its things that have given what they held
     this.shell = d.core ? this.caps.filter(c => c[3] !== d.core.of) : this.caps; // what is met of it while it is whole
     // what the room has put there because of it
-    const L = World.live.get(n.id);
+    const L = Break.land(n);
     this.solids = [];
     for (const [x, z, of = 0] of d.solid || []) {
       const q = this.to([x, 0, z]);
@@ -58,8 +61,8 @@ class Thing {
     this.flames = L.flames.filter(f => near(f.p));
     this.lamps = this.flames.length ? G.lamps.filter(l => vdist(l.p, this.mid) < this.far + 0.3) : [];
     // it was broken when he was here last: it lies as he left it, once its parts are at hand
-    const was = Break.past.get(this.id());
-    if (was || n.flags[this.key]) this.vanish();
+    const was = n.flags[this.key] && Break.past.get(this.id());
+    if (n.flags[this.key]) this.vanish();
     if (!was) return;
     this.due = was;
     this.gone = was.gone;
@@ -71,7 +74,13 @@ class Thing {
   }
   // a number that is its own, the same every time: what is in it does not change by being asked again
   luck(k = 0) {
-    return gmix(this.n.seed, gname(this.key) + k) / 4294967296;
+    return gmix(Break.seed(this.n), gname(this.key) + k) / 4294967296;
+  }
+  // the middle of what stands of it, or null
+  heart() {
+    if (!this.wreck) return this.empty && !this.due ? null : this.mid;
+    const L = this.left || [];
+    return L.length ? vmul(L.reduce((a, c) => vadd(a, vadd(c[0], c[1])), [0, 0, 0]), 0.5 / L.length) : null;
   }
   // the ground under one of its things
   foot(of) {
@@ -89,11 +98,10 @@ class Thing {
     if (!Assets.ready(this.d.pack)) return false;
     const A = Assets.all,
       was = this.due,
-      build = () => new Wreck({ mesh: A[this.d.parts], is: A[this.d.parts + 'Is'], m: this.m, fling: this.d.fling, solid: o => o.thing === this, act: { em: this.stat.em, rim: 0 } });
-    let w = build();
+      is = A[this.d.parts + 'Is'];
     // so much is broken already that there is no room for it: what lies farthest off is cleared away
-    while (!w.bones && Break.spare(this)) w = build();
-    if (!w.bones) return false;
+    while (!WreckBones.room(is.of.length)) if (!Break.spare(this)) return false;
+    const w = new Wreck({ mesh: A[this.d.parts], is, m: this.m, fling: this.d.fling, solid: o => o.thing === this, act: { em: this.stat.em, rim: 0 } });
     this.wreck = w;
     this.empty = false;
     this.due = null;
@@ -118,7 +126,7 @@ class Thing {
     for (const c of this.caps) this.done.add(c[3]);
   }
   stand(s, on) {
-    const L = World.live.get(this.n.id);
+    const L = Break.land(this.n);
     if (s.on === on || !L) return;
     s.on = on;
     L.r.solids = on ? L.r.solids.concat([s.o]) : L.r.solids.filter(o => o !== s.o);
@@ -277,6 +285,36 @@ Object.assign(Break, {
   oil: [], // on the ground: { x, z, r, t, lit }
   past: new Map(),
   walkers: [],
+  strand: null, // what World.live has of a room, for the hand-made shore, which is none
+  land(n) {
+    return this.strand && this.strand.n === n ? this.strand : World.live.get(n.id);
+  },
+  // the hand-made shore has the same number in every descent, but what is about there has not
+  seed: n => (n.kind === 'base' ? World.realm.seed : n.seed),
+  // it comes and goes with its region, and is as new in a new descent
+  shore(n) {
+    const old = this.strand;
+    if (old) for (const f of old.out) f();
+    this.base = n;
+    this.strand = null;
+    if (!n || n.kind !== 'base' || !World.baked) return;
+    n.flags = n.flags || {};
+    this.strand = {
+      n,
+      statics: World.statics,
+      flames: World.flames.slice(),
+      out: [],
+      r: {
+        get solids() {
+          return World.baked;
+        },
+        set solids(l) {
+          World.baked = l;
+        },
+      },
+    };
+    this.place(n, this.strand.out);
+  },
   // how far p is from the line of a cap, on the ground
   off(p, c) {
     const x = c[1][0] - c[0][0],
@@ -286,8 +324,10 @@ Object.assign(Break, {
   },
   // the props of a room that can be broken
   place(n, out) {
-    const L = World.live.get(n.id),
+    const L = this.land(n),
       by = this.by || (this.by = new Map(Object.values(this.defs).map(d => [d.whole, d])));
+    if (!L.set) for (const d of by.values()) if (d.beside) this.set(n, L, d);
+    L.set = true;
     for (const s of L.statics) {
       const d = by.get(s.name),
         I = d && s.vao && Batches.lists.get(s.vao);
@@ -305,10 +345,87 @@ Object.assign(Break, {
         this.list.push(t);
         out.push(() => {
           listDrop(this.list, t);
+          if (L === this.strand && World.baked && Batches.lists.has(s.vao)) t.mend(); // its ground stays up
           t.away();
         });
       }
     }
+  },
+  // { beside }: some are no props of the room, but have been set down before one by whoever was here last. From then on they are props like the others, and
+  // go when its ground goes
+  set(n, L, d) {
+    const mesh = Assets.all[d.whole],
+      o = d.beside,
+      tile = R.tiles.get(L.key);
+    if (!mesh || !mesh.instanced) return;
+    const at = L.statics.filter(s => s.name === o.prop && Batches.lists.get(s.vao)).flatMap(s => Array.from({ length: s.n }, (_, i) => Array.from(Batches.lists.get(s.vao).source.subarray(i * 16, i * 16 + 12))));
+    for (const m of at) {
+      const [x0, y0, z0] = [m[3], m[7], m[11]],
+        luck = k => gmix(Break.seed(n) ^ round(x0 * 4), gname(d.id) + round(z0 * 4) + k) / 4294967296;
+      if (luck(0) > o.luck) continue;
+      const s = lerp(o.s[0], o.s[1], luck(1)),
+        wall = L.r.solids.find(q => hypot(q[0] - x0, q[1] - z0) < 0.6),
+        far = (wall ? wall[2] : 0.4) + o.r * s;
+      for (const t of o.turns) {
+        const way = atan2(m[2], m[10]) + (luck(2) < 0.5 ? t : -t),
+          x = x0 + sin(way) * far,
+          z = z0 + cos(way) * far,
+          y = this.space(n, L, x, z, o.r * s, m);
+        if (y === null || abs(y - y0) > 0.8) continue;
+        // the middle of it goes there, turned as it comes
+        const v = way + 2.4 * (luck(3) - 0.5),
+          c = cos(v) * s,
+          e = sin(v) * s,
+          I = mesh.instanced(Float32Array.of(c, 0, e, x - c * o.mid[0] - e * o.mid[1], 0, s, 0, y - 0.015, -e, 0, c, z + e * o.mid[0] - c * o.mid[1], 1, luck(4), 0, 0)),
+          q = Batches.lists.get(I.vao).source;
+        const prop = { name: d.whole, kind: 'inst', mesh, vao: I.vao, vao2: I.vao2, free: I.free, n: 1, c: [x, y + mesh.hi[1] * 0.5 * s, z], rad: (vdist(mesh.lo, mesh.hi) / 2) * s, lod: 11, far: 48, shadow: true, em: 1.2 },
+          walls = d.solid.map(([a, b, , r]) => [q[0] * a + q[2] * b + q[3], q[8] * a + q[10] * b + q[11], r * s]);
+        L.statics.push(prop);
+        L.r.solids = L.r.solids.concat(walls);
+        World.solidsAt = null;
+        if (tile) {
+          const { done } = tile;
+          tile.done = () => {
+            if (done) done();
+            I.free();
+          };
+        } else if (L.out)
+          L.out.push(() => {
+            listDrop(L.statics, prop);
+            if (World.baked) World.baked = World.baked.filter(o => !walls.includes(o));
+            I.free();
+          });
+        break;
+      }
+    }
+  },
+  // room for something r wide at x, z: dry, level, and nobody's place. m: the prop it is for, which may be as near as it likes → how high the ground is, or null
+  space(n, L, x, z, r, m) {
+    if (World.walk(x, z) > -0.3) return null;
+    let lo = 9,
+      hi = -9;
+    for (let i = 0; i < 9; i++) {
+      const k = i ? r * 0.8 : 0,
+        y = World.height(x + sin(i * 0.785) * k, z + cos(i * 0.785) * k);
+      lo = min(lo, y);
+      hi = max(hi, y);
+    }
+    if (lo < -0.07 || hi - lo > 0.2) return null;
+    const near = (p, e) => hypot(p[0] - x, p[p.length - 1] - z) < e + r;
+    if (L.r.solids.some(s => hypot(s[0] - x, s[1] - z) < s[2] + r - 0.05 && hypot(s[0] - m[3], s[1] - m[11]) > 0.6)) return null;
+    if (G.beacons.some(b => near(b.p, 1.4)) || G.spots.some(q => q.o.node === n.id && near([q.o.x, q.o.z], 0.7)) || n.doors.some(o => near([o.x, o.z], 1.8))) return null;
+    if ([n.items, n.signs, n.npcs, n.triggers].some(l => l && l.some(q => near(q.p, 0.9)))) return null;
+    // what lies about and is no wall: candles, bones, shells. Not what is flat, high overhead or as large as a house
+    for (const s of L.statics) {
+      const I = s.vao && s.kind === 'inst' && Batches.lists.get(s.vao);
+      if (!I) continue;
+      for (let i = 0; i < I.n; i++) {
+        const [a, b, c, u, v, w] = I.boxes.subarray(i * 6, i * 6 + 6);
+        if (u > 1.5 || w > 1.5 || b + v < lo + 0.3 || b - v > lo + 1 || hypot(I.source[i * 16 + 3] - m[3], I.source[i * 16 + 11] - m[11]) < 0.1) continue;
+        if (hypot(max(0, abs(a - x) - u * 0.6), max(0, abs(c - z) - w * 0.6)) < r * 0.9) return null;
+      }
+    }
+    return lo;
   },
   // something runs out on the ground. Oil waits there for a flame
   pour(x, z, r, blood) {
@@ -343,14 +460,17 @@ Object.assign(Break, {
       }
     }
   },
-  // the one that is missed least gives up its pieces: it lies still, and is the farthest from him
+  // the one that is missed least gives up its pieces to another: it lies still, and is the farthest from him. If the other is only to lie there again as it
+  // did, it has to be the nearer one by far
   spare(but) {
-    const far = t => dist2(t.p, G.player.pos) + (t.wreck.awake ? 0 : 1000),
-      L = this.list.filter(t => t.wreck && t !== but);
+    const far = t => dist2(t.p, G.player.pos),
+      L = this.list.filter(t => t.wreck && t !== but && !(but.due && (t.wreck.awake || far(t) < far(but) + 8))),
+      miss = t => far(t) + (t.wreck.awake ? 0 : 1000);
     if (!L.length) return false;
-    const t = L.reduce((a, b) => (far(b) > far(a) ? b : a));
+    const t = L.reduce((a, b) => (miss(b) > miss(a) ? b : a));
     this.keep(t);
     t.vanish();
+    t.due = this.past.get(t.id());
     return true;
   },
   keep(t) {
@@ -385,7 +505,7 @@ Object.assign(Break, {
     for (const t of this.list) {
       if ((t.empty && !t.due) || dist2(t.p, p.pos) > t.far + 1.2 + reach) continue;
       for (const [a, b, r] of t.wreck ? t.left : t.shell) {
-        if (min(a[1], b[1]) > p.pos[1] + 1.9 || max(a[1], b[1]) < p.pos[1] - 0.2) continue;
+        if (min(a[1], b[1]) > p.pos[1] + 1.9 || max(a[1], b[1]) < p.pos[1] + 0.12) continue; // over his head, or under his feet
         const u = sat(((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / ((b[0] - a[0]) ** 2 + (b[2] - a[2]) ** 2 || 1)),
           at = vlerp(a, b, u),
           d = dist2(at, p.pos) - r,
@@ -430,17 +550,23 @@ Object.assign(Break, {
       this.ask = 0.4;
       const L = this.list.filter(t => (!t.empty || t.due) && dist2(t.p, p.pos) < BREAK.near);
       Assets.want([...new Set(L.map(t => t.d.pack))]);
-      for (const t of L) if (t.due) t.open();
+      // and what he broke before lies there again, the nearest first
+      const D = L.filter(t => t.due);
+      if (D.length) D.reduce((a, b) => (dist2(a.p, p.pos) < dist2(b.p, p.pos) ? a : b)).open();
     }
     this.walkers.length = 0;
     for (const f of [p, ...G.foes]) if (f.pos && f.v && !f.dormant && !f.gone && !f.far && !(f.fall && f.fall.on) && hypot(f.v[0], f.v[1]) > 0.9) this.walkers.push(f);
     this.thrown(dt);
     this.burn(dt);
-    if (p.state === 'roll' && !p.dead) {
-      const v = vlen([p.v[0], 0, p.v[1]]),
+    // a roll goes through what is light. How fast it still is, only the ground tells; and what stands in its way has stopped it before he touches it
+    const was = this.was || p.pos;
+    if (dist2(p.pos, was) > 1.5 * dt) this.rolled = G.time;
+    this.was = p.pos.slice();
+    if (p.state === 'roll' && !p.dead && G.time - this.rolled < 0.12) {
+      const d = dirY(p.moveYaw),
         a = vadd(p.pos, [0, 0.3, 0]),
         b = vadd(p.pos, [0, 0.75, 0]);
-      if (v > 2) for (const t of this.list) if (t.d.light && !t.empty && dist2(t.p, p.pos) < t.far + 0.6 && !(t.by === p && G.time - t.at < 0.5) && G.sweep(a, b, a, b, t.wreck ? t.left : t.shell, 0.3)) t.hurt({ by: p, p: vlerp(a, t.mid, 0.5), d: vnorm([p.v[0], 0.8, p.v[1]]), hard: BREAK.roll[0], wide: BREAK.roll[1] });
+      for (const t of this.list) if (t.d.light && !(t.empty && !t.due) && dist2(t.p, p.pos) < t.far + 0.8 && !(t.by === p && G.time - t.at < 0.5) && G.sweep(a, b, vmad(a, d, 0.3), vmad(b, d, 0.3), t.wreck ? t.left : t.shell, 0.32)) t.hurt({ by: p, p: vlerp(a, t.mid, 0.5), d: vnorm([d[0], 0.25, d[2]]), hard: BREAK.roll[0], wide: BREAK.roll[1] });
     }
     for (const t of this.list)
       if (t.wreck)
@@ -479,7 +605,10 @@ Object.assign(Break, {
     for (const t of this.list) t.mend();
   },
 });
-Bus.on('frame', t => Break.tick(t.dt));
+Bus.on('frame', t => {
+  if (World.nodes[0] !== Break.base) Break.shore(World.nodes[0]);
+  Break.tick(t.dt);
+});
 Bus.on('rest', () => G.after(0.34, () => Break.again()));
 Bus.on('respawn', () => Break.again());
 Bus.on('load', e => {

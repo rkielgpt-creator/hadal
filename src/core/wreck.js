@@ -16,7 +16,18 @@ const WRECK = {
   floats: { wood: 1.7, wax: 1.3, rope: 1.12, cloth: 1.05, flesh: 0.97 }, // how many times its weight the water lifts. Left out: it sinks
   lands: { wood: 'thudWood', iron: 'clinkIron', rope: 'thudFlesh', wax: 'thudWax', stone: 'thudStone', shell: 'thudShell', bone: 'thudBone', glass: 'thudGlass', cloth: 'thudFlesh', bronze: 'clinkIron', clay: 'thudClay', flesh: 'slapFish' },
 };
-const WreckBones = { ...PieceBones, rows: [], used: [], lines: 3 };
+const WreckBones = {
+  ...PieceBones,
+  rows: [],
+  used: [],
+  lines: 3,
+  // is there room for n more?
+  room(n) {
+    const b = this.take(n);
+    this.free(b);
+    return !!b;
+  },
+};
 class Wreck {
   // mesh, is: from its pack. m: where it stands, a row-major 3 × 4. act: more for its actor. solid(s): is this one of the things in World.solids that are it? fling: how far
   // its pieces are thrown (1)
@@ -647,7 +658,7 @@ class Wreck {
         c = this.X(i),
         far = p => P.reduce((a, q) => (vdist(q, p) > vdist(a, p) ? q : a), P[0]),
         a = far(c);
-      if (Math.max(...P.map(p => p[1])) < World.height(c[0], c[2]) + 0.12) continue;
+      if (Math.max(...P.map(p => p[1])) < World.height(c[0], c[2]) + 0.2) continue;
       const b = far(a),
         t = vnorm(vsub(b, a));
       // half as thick as its corners lie off that line
@@ -682,7 +693,8 @@ class Wreck {
   }
   // how it lies, to be laid there again
   kept() {
-    return { x: this.x.slice(), q: this.q.slice(), lots: this.lots.filter(l => l.parts.length).map(l => l.parts.slice()) };
+    const L = this.lots.filter(l => l.parts.length);
+    return { x: this.x.slice(), q: this.q.slice(), lots: L.map(l => l.parts.slice()), air: L.map(l => l.rest < 0.3) };
   }
   lay(k) {
     const all = new Map();
@@ -690,14 +702,15 @@ class Wreck {
     for (const b of this.B) if (all.get(b.a) !== all.get(b.b)) b.h = 0;
     this.x.set(k.x);
     this.q.set(k.q);
-    for (const L of k.lots) {
+    for (const [i, L] of k.lots.entries()) {
       const l = this.loosen(L, null, null);
+      if (k.air[i]) continue; // it was still falling, and will be
       l.rest = 1;
       l.t = 9;
       l.wet = l.x[1] < 0.02;
     }
     for (let i = 0; i < this.n; i++) this.pose(i);
-    this.awake = false;
+    this.awake = k.air.includes(true);
   }
   free() {
     WreckBones.free(this.bones);

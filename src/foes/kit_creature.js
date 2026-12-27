@@ -264,8 +264,10 @@ class Creature extends Foe {
   }
   // a ring that runs out over ground and water from p. o: {speed 6, max 5 metres, dmg, kind, w how strong it looks}. Roll through it
   shock(p, o = {}) {
+    const i = FX.ring(p[0], p[2], o.w || 1.2);
     (this.shocks = this.shocks || []).push({
-      i: FX.ring(p[0], p[2], o.w || 1.2),
+      i,
+      at: [R.rings[i], R.rings[i + 1]],
       r: 0.3,
       x: p[0],
       z: p[2],
@@ -278,14 +280,17 @@ class Creature extends Foe {
       p = G.player;
     for (const w of this.shocks) {
       w.r += w.o.speed * dt;
-      A[w.i + 2] = w.r;
-      A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
+      if (A[w.i] === w.at[0] && A[w.i + 1] === w.at[1]) {
+        // still its own ring: there are only four
+        A[w.i + 2] = w.r;
+        A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
+      }
       if (!w.hit && w.o.dmg && abs(hypot(p.pos[0] - w.x, p.pos[2] - w.z) - w.r) < 0.38 && w.r < w.o.max * 0.92) {
         const r = p.takeHit({ dmg: w.o.dmg, kind: w.o.kind, foe: this, parry: false, from: [w.x, 0, w.z] });
         if (r === 'hit' || r === 'dodge') w.hit = true;
       }
     }
-    this.shocks = this.shocks.filter(w => w.r < w.o.max || (A[w.i + 3] = 0));
+    this.shocks = this.shocks.filter(w => w.r < w.o.max);
   }
   ready(w = 9) {
     // back on guard
@@ -308,7 +313,7 @@ class Creature extends Foe {
     const crit = this.open > 0;
     if (crit) d *= 1.4;
     this.hp -= d;
-    this.stance += h.heavy ? poise : poise * LIGHT_SHAKES;
+    if (this.state !== 'open') this.stance += h.heavy ? poise : poise * LIGHT_SHAKES; // one that has lost its balance has none to lose
     this.effort = 1;
     this.bleed(h);
     this.mind.tell('hurt', d / this.maxHp);
@@ -433,6 +438,18 @@ class Creature extends Foe {
     this.hitT = 0.8;
     this.burn = 1;
     this.diePend = this.hp <= 0;
+  }
+  // it has outlived a finish. Nobody is run through twice for one opening: it stays down for a breath, and gets up the way it gets up out of standing open
+  outlive() {
+    const m = this.moves.open,
+      t = m ? min(m.dur, 1.2) : 0.8;
+    this.open = this.stance = 0;
+    this.set('open', t);
+    this.clip = null;
+    if (!m) return;
+    this.play(m, 12);
+    this.ct = m.dur - t;
+    if (m.root) this.rootL = m.rootAt(this.ct);
   }
   die(h) {
     this.dead = true;
@@ -574,7 +591,7 @@ class Creature extends Foe {
     } else if (S === 'spit') {
       this.brought();
       if (this.diePend && this.st > this.pulled) this.die();
-      else if (this.st > (c ? c.dur : 1.6)) this.breakOpen(1.2);
+      else if (this.st > (c ? c.dur : 1.6)) this.outlive();
     } else if (S === 'emerge') {
       if (!c || this.ct >= c.dur) this.ready(9);
     } else if (S === 'die') this.dying(dt);

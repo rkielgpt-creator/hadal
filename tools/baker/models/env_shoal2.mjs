@@ -1,6 +1,7 @@
 // More of the Shoal: what the sounders left when they stopped sounding.
 import { Group, V, TAU, ball, bar, box, clamp, cut, drum, fbm, lathe, lerp, limb, noise, plate, ring, rope, smooth } from '../sdf.mjs';
 import { make } from '../mesh.mjs';
+import { cluster } from './_jars.mjs';
 const { sin, cos, abs, exp, PI } = Math;
 const STONE = 0, IRON = 3, BRASS = 4, REEF = 9, NACRE = 11, GLASS = 16, BARNACLE = 21, MEMBRANE = 33;
 
@@ -68,4 +69,6 @@ const M = {};
   for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4; H.push(rope([[sin(a) * 0.09, 0.16, cos(a) * 0.09], [sin(a) * 0.17, -0.35, cos(a) * 0.17], [sin(a + 1) * 0.1, -0.85, cos(a + 1) * 0.1]], [0.06, 0.05, 0.012], { n: 6, k: 0.03, paint: { ...J, c: [0.8, 0.5, 0.78], glow: 0.55 } })); }
   M.sho_jelly = () => make(new Group([lathe([0, 0, 0], [[0.43, -0.04], [0.47, 0.08], [0.38, 0.27], [0.2, 0.39], [0.01, 0.43]], 0.022, { warp: (a, y) => 0.03 * cos(a * 8) * smooth(0.25, -0.05, y), reach: 0.04, paint: { ...J, glow: (x, y, z) => 0.3 + 0.45 * smooth(0.55, 1, cos(Math.atan2(x, z) * 8)) } }), ball([0, 0.24, 0], [0.15, 0.1, 0.15], { k: 0.05, paint: { ...J, c: [1, 0.72, 0.5], glow: 0.9 } }), H]), { name: 'sho_jelly', h: 0.014, tris: 2200, tris2: 420, ao: 0.2 });
 }
+// lamp oil for the saints. They stand where src/game/breaks_kinds.js puts them, and break
+M.sho_jars = cluster;
 export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, f()]));

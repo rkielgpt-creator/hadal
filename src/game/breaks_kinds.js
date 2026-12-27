@@ -1,5 +1,5 @@
 // What can be broken in each region, and what comes out of it. The words are explained in breaks.js; the parts are sculptures: tools/baker/models/brk_*.mjs.
-const BREAKS = { packs: ['brk_kelp', 'brk_parish', 'brk_vents'] }; // for tools/build.py: Break asks for one when the first thing in it is struck
+const BREAKS = { packs: ['brk_kelp', 'brk_parish', 'brk_shoal', 'brk_vents'] }; // for tools/build.py: Break asks for one when the first thing in it is struck
 
 // ───── what comes out
 const Inside = {
@@ -205,6 +205,62 @@ const Alive = {
     w.lose(l);
   },
 };
+
+// ───────────────────────── the Shoal ─────────────────────────
+// Lamp oil that pilgrims have brought the saints: a tall jar, a jug, and a pot with a dipper's worth left in it
+Break.add('jars', {
+  whole: 'sho_jars',
+  parts: 'x_jars',
+  pack: 'brk_shoal',
+  beside: { prop: 'saint', luck: 0.7, r: 0.42, mid: [0.2, 0.17], s: [0.95, 1.2], turns: [0.5, -0.5, 0.1, 0.9, -0.9] },
+  caps: [[[0, 0.14, 0], [0, 0.68, 0], 0.19, 0], [[0.43, 0.12, 0.11], [0.43, 0.42, 0.11], 0.17, 1], [[0.12, 0.1, 0.42], [0.12, 0.22, 0.42], 0.16, 2]],
+  solid: [[0, 0, 0, 0.19], [0.43, 0.11, 1, 0.17], [0.12, 0.42, 2, 0.15]],
+  matter: 'stone',
+  chips: [0.42, 0.29, 0.21],
+  tough: 0.55,
+  light: true,
+  sound: 'breakJug',
+  crack: 'thudClay',
+  holds(T, h) {
+    Inside.gush(T, h, 'oil', [0.8, 0.62, 0.45][h.of], { amount: [2.4, 1.7, 1.1][h.of] });
+    if (T.luck(h.of) < 0.05) Inside.nacre(T, h, 6);
+  },
+});
+// Candles that have run together into one piece
+Break.add('wax', {
+  whole: 'candles',
+  parts: 'x_wax',
+  pack: 'brk_shoal',
+  caps: [[[-0.16, 0.07, 0.08], [0.2, 0.09, 0.06], 0.2, 0], [[0.02, 0.1, -0.2], [0.02, 0.36, -0.2], 0.05, 0], [[0.09, 0.1, -0.06], [0.09, 0.38, -0.06], 0.05, 0], [[-0.04, 0.1, 0.15], [-0.04, 0.32, 0.15], 0.05, 0]],
+  matter: 'wax',
+  tough: 0.9,
+  wide: 0.7,
+  fling: 0.6,
+  light: true,
+  sound: 'breakCandle',
+  crack: 'breakCandle',
+  spills: 0.07,
+  holds(T, h) {
+    Spill.burst(h.p, vnorm([h.d[0], 1, h.d[2]]), { blood: 'wax', amount: 0.9, speed: 2.2, wide: 0.7 });
+    Break.kindle(T.p, 0.5);
+  },
+});
+// What is left of somebody. Now and then a crab has moved in under the ribs
+Break.add('bones', {
+  whole: 'bones',
+  parts: 'x_bones',
+  pack: 'brk_shoal',
+  caps: [[[-0.1, 0.16, 0], [0.34, 0.2, 0], 0.16, 0], [[0.45, 0.08, -0.3], [0.68, 0.18, -0.38], 0.12, 0]],
+  matter: 'bone',
+  tough: 0.6,
+  light: true,
+  sound: 'breakBones',
+  crack: 'thudBone',
+  holds(T, h) {
+    if (T.luck(1) < 0.4) Alive.add(T, 'crab', Inside.free(T, h, 'crab'), 14);
+    if (T.luck(2) < 0.12) Inside.nacre(T, h, 6);
+  },
+});
 
 // ───────────────────────── the Drowned Parish ─────────────────────────
 // Casks come in pairs. The one that stands with a rope coiled on it was filled with lamp oil; the one that lies was filled with herring

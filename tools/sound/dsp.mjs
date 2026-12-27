@@ -412,6 +412,85 @@ export function throat(sec, r, o) {
   return d;
 }
 
+// A throat that is driven rather than drawn. The cords open and slap shut, air hisses through while they are open, and everything above them rings with
+// each slap. It is closer to somebody than throat() is: use it for a voice that is to be believed, and throat() for one that is to be sung.
+// f0, env and form as there. size: how long the way from the cords to the lips is beside a grown man's; a giant's is 1.3. sharp 0..1: from a sigh to a
+// shout. growl 0..1: every other beat is weaker and comes late. wild 0..1: how unlike the beats are. breath: the hiss
+export function cords(sec, r, o) {
+  const OV = 4,
+    n = Math.ceil(sec * SR),
+    d = make(sec),
+    size = o.size || 1,
+    q = o.sharp === undefined ? 0.6 : o.sharp,
+    open = 0.72 - 0.26 * q, // of each beat
+    shut = 0.16 - 0.1 * q, // how much of it the closing takes
+    wild = o.wild === undefined ? 0.2 : o.wild,
+    air = o.breath === undefined ? 0.2 : o.breath,
+    slow = wander(r, 7),
+    fast = wander(r, 23);
+  let p = 0,
+    k = 0,
+    amp = 1,
+    len = 1,
+    was = 0,
+    hiss = 0;
+  const y = new Float32Array(OV);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR,
+      f = val(o.f0, t) * (1 + 0.007 * slow(t) + 0.035 * wild * fast(t) + (o.vib || 0) * Math.sin(TAU * (o.vibRate || 5.2) * t)),
+      G = typeof o.growl === 'function' ? o.growl(t) : o.growl || 0;
+    let v = 0;
+    for (let j = 0; j < OV; j++) {
+      p += f / (SR * OV * len);
+      if (p >= 1) {
+        p -= 1;
+        k++;
+        amp = 1 - 0.55 * wild * r() - (k & 1 ? 0.72 * G : 0);
+        len = 1 + (r() - 0.5) * 0.05 * wild + (k & 1 ? 0.09 * G : -0.05 * G);
+      }
+      const a = open - shut,
+        g = p < a ? 0.5 - 0.5 * Math.cos((Math.PI * p) / a) : p < open ? Math.cos((Math.PI / 2) * ((p - a) / shut)) : 0;
+      y[j] = g * amp;
+      v += y[j];
+    }
+    v /= OV;
+    hiss = r() * 2 - 1;
+    // what reaches the air is how fast the flow changes
+    d[i] = (v - was) * 14 + hiss * air * (0.05 + 0.5 * v);
+    was = v;
+  }
+  // one after another, as they stand in a neck: the first of them loudest
+  const F = typeof o.form === 'function' ? o.form : () => o.form,
+    N = 5,
+    z1 = new Float64Array(N),
+    z2 = new Float64Array(N),
+    A = new Float64Array(N),
+    B = new Float64Array(N),
+    C = new Float64Array(N);
+  for (let i = 0; i < n; i++) {
+    if (!(i & 63)) {
+      const w = F(i / SR);
+      for (let j = 0; j < N; j++) {
+        const [f, b] = w[j] || [4600 + 900 * (j - w.length), 420],
+          R = Math.exp((-Math.PI * b * 1.15) / (size * SR));
+        C[j] = -R * R;
+        B[j] = 2 * R * Math.cos((TAU * f) / (size * SR));
+        A[j] = 1 - B[j] - C[j];
+      }
+    }
+    let x = d[i];
+    for (let j = 0; j < N; j++) {
+      const u = A[j] * x + B[j] * z1[j] + C[j] * z2[j];
+      z2[j] = z1[j];
+      z1[j] = u;
+      x = u;
+    }
+    d[i] = x * val(o.env === undefined ? 1 : o.env, i / SR);
+  }
+  // who shouts, shouts with what the ear is sharpest for
+  return filt(d, 'hs', 1500, 0.6, 9 + 15 * q);
+}
+
 // ───── a sound that goes on: made to close on itself every L seconds. The game loops from 0.2 s for exactly L
 export function loop(x, L) {
   const n = Math.round(L * SR),

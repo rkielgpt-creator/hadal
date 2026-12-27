@@ -92,6 +92,12 @@ class Cast {
     // he looks at one foe, and leans toward something else
     if (best && best.f && I.mag > 0.6 && abs(wrapA(yawOf(p.pos, best.f.pos) - I.yaw)) > 0.6)
       for (const h of Hooks.list) if (abs(wrapA(yawOf(p.pos, h.p) - I.yaw)) < 0.25 && dist2(h.p, p.pos) < this.reach) best = { h };
+    // nobody, and nothing it could bite: something that breaks
+    if (!best)
+      for (const t of Break.list) {
+        const at = t.heart();
+        if (at && abs(wrapA(yawOf(p.pos, at) - y0)) < 0.3) see(at, { h: { p: at } }, 0);
+      }
     this.want = best;
     this.y0 = y0;
     p.aimF = best && best.f ? best.f : null;
