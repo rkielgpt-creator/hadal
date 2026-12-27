@@ -129,7 +129,7 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
  if(kd==2){ // ── a wet string, or (sd 2) a film: what holds hide to meat, drawn out thin until it goes in slits
   bool fm=sd>1.5;tp(2.,(fm?vT.xy*T*1.45:vec2(a*T*1.2,b*T*.8))+sh,gx*T*1.45,gy*T*1.45,fm?.8:.5);
   vec3 p=mix(mix(fl*1.7,vec3(.62,.31,.26),.55),fa*.7,.2*tA.b);p=mix(p,vec3(.34,.03,.025),tB.a*.5);
-  if(fm){float k=vTk.z,ed=smoothstep(0.,.0035,e),rk=tA.g+.10*(tA.b-.5)+.25*smoothstep(.006,0.,b)-.35*(1.-smoothstep(0.,.006,e));if(rk<k)discard;
+  if(fm){float k=vTk.z,ed=smoothstep(0.,.0035,e),rs=textureGrad(uTP,vec3(vec2(vT.x*T*1.45,vT.y*T*.16)+sh,4.),gx*T*1.45,gy*T*1.45).g,rk=mix(tA.g,rs,.8)+.06*(tA.b-.5)+.30*smoothstep(.008,0.,b)-.35*(1.-smoothstep(0.,.006,e));if(rk<k)discard;
    float rim=smoothstep(.10,.0,rk-k);tO=clamp((.13+.62*tA.r+.38*rim)*vTk.w,.05,.92);c=mix(p*.55,p*1.1,tA.r);r=.16;float bk=sat1(.18+.9*(tA.a-.5)+.4*(wet-.8));c=mix(c,bl*.9,smoothstep(.4,.8,bk)*.85);tO=mix(tO,max(tO,.72),smoothstep(.45,.8,bk));tO*=ed*.5+.5;
    raw(c*tO,r,1.,.35,.72);tLC=tnt(lc,.72);tEv*=.6;tK.r=mix(.8,1.,tA.r)*ai;return;}
   float en=1.-smoothstep(0.,.010,min(e,b));c=p*(.34+.42*tA.r+.20*tA.b);c=mix(c,dp*1.3,en*.8);r=.17;bleed(c,r,sat1(.20+.95*(tA.a-.5)+.45*en+.4*(wet-.8)),bl);tO=mix(.80,1.,max(tA.r,en))*smoothstep(-.001,.007,min(e,b));c*=tO;
@@ -157,10 +157,10 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   c=mix(c,vec3(.010,.008,.010),smoothstep(.87,.93,d1)*.9);float bk=smoothstep(.46,.72,n1*.75+n2*.25+(1.-nv)*.12+.25*(1.-ai));r=.08;c=mix(c,bl*.8,bk*.75);raw(c,r,1.,.8,.62);tLC=tnt(lc,.62);tF.z=.35*(1.-bk);tK.b=0.;tK.r=ai;tEv*=1.5;return;}
  if(kd==8){ // ── a vessel or a sinew. p1: 0 a pale tube with a wall and a dark hollow (sd under 0: inside it), 1 a flat white cord, shining along its fibres
   tp(1.,vec2(a*2.2,b*.6)*T+sh,vec2(gx.x*2.2,gx.y*.6)*T,vec2(gy.x*2.2,gy.y*.6)*T,.35);
-  if(vTk.z<.5){if(sd<0.){raw(mix(vec3(.05,.004,.004),bl*.7,.5),.1,1.,.2,.6);tLC=tnt(lc,.6)*.3;tK.r=.25*ai;return;}
-   c=mix(vec3(.74,.50,.44),vec3(.55,.26,.23),smoothstep(.35,.75,tA.b))*(.8+.3*tA.g);c=mix(c,vec3(.80,.60,.54),smoothstep(.0022,.0006,e));}
-  else{c=mix(vec3(.80,.76,.70),vec3(.62,.56,.52),smoothstep(.35,.7,tA.b))*(.70+.38*tA.g);c=mix(c,c*vec3(.95,.6,.52),smoothstep(.55,.85,tA.a)*.6);}
-  r=.22;bleed(c,r,sat1(.08+.95*(n1-.5)+.5*smoothstep(.012,.0,b)+.35*(wet-.8)),bl);raw(c,r,.95,.6,.55);tLC=tnt(lc,.55);tK.r=ai*(.7+.3*tA.g);return;}
+  if(vTk.z<.5){if(sd<0.){raw(mix(vec3(.05,.004,.004),bl*.7,.5),.2,.6,.2,.6);tLC=tnt(lc,.6)*.15;tK.r=.12*ai;tEv*=.1;return;}
+   c=mix(vec3(.60,.33,.28),vec3(.40,.13,.115),smoothstep(.35,.75,tA.b))*(.8+.3*tA.g);c=mix(c,vec3(.68,.44,.37),smoothstep(.0020,.0004,e));}
+  else{c=mix(vec3(.50,.43,.36),vec3(.34,.24,.20),smoothstep(.35,.7,tA.b))*(.62+.46*tA.g);c=mix(c,c*vec3(.95,.50,.42),smoothstep(.35,.75,tA.a+.2*n1)*.75);}
+  r=.22;bleed(c,r,sat1(.26+1.2*(n1-.5)+.7*smoothstep(.018,.002,b)+.35*(wet-.8)),bl);raw(c,r,.95,.6,.55);tLC=tnt(lc,.55);tK.r=ai*(.7+.3*tA.g);return;}
  if(kd==9){ // ── a lobe of an organ. p1: 0 liver, dark and close; 1 lung, a pale clouded sponge
   tp(4.,vec2(a,b)*T*.9+sh,gx*T*.9,gy*T*.9,.55);float lu=vTk.z;vec3 li=c*mix(vec3(.72),vec3(1.22,1.16,1.12),tA.r)*(.95+.10*tB.a);li=mix(li,li*.72,tA.g*.2);
   vec3 ln=mix(c*vec3(.62,.46,.48),c*vec3(1.12,1.06,1.04),smoothstep(.2,.8,tA.r))*(.92+.16*tB.a);ln=mix(ln,ln*vec3(.50,.40,.44),tA.g*.6);ln=mix(ln,vec3(.03,.025,.03),tA.b*.35);c=mix(li,ln,lu);r=mix(.15,.20,lu);tDn*=mix(.5,1.,lu);

@@ -466,27 +466,36 @@ Object.assign(Tissue, {
       }
     }
   },
-  // p1 0: the end of an artery, 1: of a sinew. Out of whichever wall can be seen, a third of the way down
+  // cord 0: the end of an artery, 1: of a sinew. Both come out of the wall just under the fat. The tube stands up out of the hole and leans across it; the
+  // sinew lies out over the lip, or falls across the hole where it hangs from its upper wall: a flat ribbon, and a thread or two beside it torn from the same end
   vessel(g, cord) {
-    const { site, rr, rnd, L, W, D, q, w } = g,
+    const { site, rr, rnd, L, W, D, q, w, I } = g,
       // where the blood of it leaps from, if it does already
       q0 = !cord && Spill.pours.find(p => p.w === w && p.pulse && p.u),
       u = q0 ? clamp(q0.u[0], -0.7, 0.7) : rr(-0.45, 0.45),
-      dep = clamp(rr(0.3, 0.5), (MATTER[g.m].T + 0.004) / D, 0.7),
-      side = rnd() < 0.7 ? g.dn : -g.dn,
-      hw = site.half(u) * (1 - pow(dep, 0.85)),
-      x = lerp(site.mid(u), site.floorX(u), dep) + side * hw,
+      dep = clamp(((MATTER[g.m].T + (I.fat[3] || 0.008) * 1.15 + 0.001) / D) * rr(1, 1.2), 0.12, 0.6),
+      side = rnd() < 0.8 ? g.dn : -g.dn,
       k = clamp(W / 0.024, 0.55, 1.25),
-      r = (cord ? 0.0024 : 0.0031) * k * rr(0.85, 1.2),
-      len = cord ? rr(0.03, 0.055) * k : r * rr(3.4, 4.8),
-      oy = rr(-0.5, 0.5),
       P = tisPaint([0.6, 0.4, 0.35], { rough: 0.22, coat: 1, sss: 0.6 }),
-      a = [x + side * (cord ? 0.004 : r * 1.2), u * L, site.deep(u) * dep, site.half(u)];
-    return g.chain(
-      cord
-        ? { n: 9, K: q > 1 ? 8 : 6, sub: 2, is: 8, p1: 1, a, len, r: f => r * (1 - 0.25 * f), wide: f => 0.3 + 0.12 * f, lump: 0.7, oval: 0.12, paint: () => P, rest: (j, f) => [side * len * (0.7 * f * f - 0.55 * f), len * f * oy * 0.6, len * f * (0.9 - 0.5 * f)], stiff: f => 0.3 * (1 - f) + 0.03, grav: 0.9, damp: 5, tip: 0.7, hole: true, flesh: true, feed: 0.25 }
-        : { n: 5, K: q > 1 ? 12 : 8, sub: 2, is: 8, p1: 0, tube: true, beat: true, a, len, r: f => r * (0.94 + 0.1 * f), oval: 0.1, paint: () => P, rest: (j, f) => [-side * len * f * 0.55, len * f * oy * 0.5, len * f * (0.62 + 0.25 * f)], stiff: f => 0.45 - 0.2 * f, grav: 0.8, damp: 6, tip: 1, hole: true, flesh: true, feed: 0.2 },
-    ); // prettier-ignore
+      down = site.deep(u) * dep,
+      root = (u, deep) => [lerp(site.mid(u), site.floorX(u), dep) + side * (site.half(u) * (1 - pow(dep, 0.85)) + deep), u * L, site.deep(u) * dep, site.half(u)],
+      base = { sub: 2, is: 8, paint: () => P, hole: true, flesh: true, feed: 0.25 };
+    if (!cord) {
+      const r = 0.003 * k * rr(0.85, 1.2),
+        len = down + r * rr(1.5, 3.2),
+        oy = rr(-0.35, 0.35);
+      return g.chain({ ...base, n: 6, K: q > 1 ? 12 : 8, p1: 0, tube: true, beat: true, a: root(u, r * 0.6), len, r: f => r * (0.92 + 0.14 * f), oval: 0.1, rest: (j, f) => [-side * (0.004 * f + len * 0.35 * f * f), len * f * oy, len * (0.95 * f - 0.1 * f * f)], stiff: f => 0.42 - 0.3 * f, grav: 0.8, damp: 6, tip: 1 }); // prettier-ignore
+    }
+    const fall = side !== g.dn && g.steep > 0.25,
+      way = fall ? -side * 0.9 : side;
+    for (let i = 0; i < (q ? 3 : 1); i++) {
+      const r = (i ? 0.00045 : 0.0012) * k * rr(0.85, 1.2),
+        len = (fall ? 1.4 * site.half(u) : down) + rr(0.02, 0.042) * k * (i ? 0.75 : 1),
+        oy = rr(-0.3, 0.3),
+        ph = rnd() * 9,
+        fw = (i ? 0.2 : 0.62) + 0.1 * rnd();
+      g.chain({ ...base, n: 10, K: q > 1 && !i ? 8 : 5, p1: 1, a: root(clamp(u + (i ? rr(-0.004, 0.004) / L : 0), -0.9, 0.9), 0.003), len, r: f => r * (1.15 - 0.3 * f + 0.1 * sin(f * 9 + ph)), wide: f => fw * (1 - 0.5 * f), lump: 0.5, oval: 0.1, rest: (j, f) => [way * len * (f * f * 0.9 - (fall ? 0 : 0.25) * f), len * f * oy, len * f * (1 - 0.6 * f) * (fall ? 0.6 : 1)], stiff: f => 0.3 * pow(1 - f, 4), grav: 1, damp: 5, tip: 0.5, thin: i ? 0.4 : 0 }); // prettier-ignore
+    }
   },
   // ── a belly or a chest laid open: what lay packed inside pushes out into the hole and settles there. One thing, or two of a kind: a loop of gut that slides
   // out and hangs over the lower lip, a lobe of liver or lung that swells between the lips, or the clear roe of a drowned body. Not every time, and hardly
