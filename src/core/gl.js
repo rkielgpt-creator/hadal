@@ -389,9 +389,40 @@ function ballBounds(n, st, h, u16, u8, lo, hi, num) {
     }
   }
 }
+// one level of detail of a mesh measured in its own metres: [how long an edge of its triangles is on average, how much surface it has]
+function meshSize(d, ix, k) {
+  if (!ix || !k || !d.ab) return [0, 0];
+  const u = new Uint16Array(d.ab, 0, (d.n * d.st) >> 1),
+    h = d.st >> 1,
+    q = d.ext / 65535;
+  let sum = 0,
+    area = 0;
+  for (let i = 0; i + 2 < k; i += 3) {
+    const a = ix[i] * h,
+      b = ix[i + 1] * h,
+      c = ix[i + 2] * h,
+      x = u[b] - u[a],
+      y = u[b + 1] - u[a + 1],
+      z = u[b + 2] - u[a + 2],
+      X = u[c] - u[a],
+      Y = u[c + 1] - u[a + 1],
+      Z = u[c + 2] - u[a + 2];
+    sum += hypot(x, y, z) + hypot(X, Y, Z) + hypot(X - x, Y - y, Z - z);
+    area += hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X);
+  }
+  return [(sum / k) * q, area * 0.5 * q * q];
+}
 class Mesh {
   constructor(d) {
     this.balls = d.sk ? boneBalls(d) : null;
+    // A body may show its coarse level to the eye itself only where that level is the same body with fewer triangles: some were made
+    // for shadows and mirrors alone and leave whole pieces out. e2: how long its edges are, 0 where it will not do (R.coarse)
+    this.e2 = 0;
+    if (d.k2) {
+      const a = meshSize(d, d.ix, d.k),
+        b = meshSize(d, d.ix2, d.k2);
+      if (b[1] > a[1] * 0.95) this.e2 = b[0];
+    }
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
     this.live = new Set(); // instance lists made from this mesh
