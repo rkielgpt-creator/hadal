@@ -1064,8 +1064,8 @@ const WallMarks = {
     const c = s.c2 && random() < 0.6 ? s.c2 : s.col;
     this.put(x, y, z, clamp(r * 2.4, 0.03, 0.2), nx, nz, c, 0.4 + 0.6 * s.op, 0, 0.5 + random(), 1, s.hot ? max(0.01, G.time) : 0);
   },
-  groove(p, n, a, len) {
-    this.put(p[0], p[1], p[2], 0.12, n[0], n[2], MATTER.stone.c, 1, 1, a, len / 0.12);
+  groove(p, n, a, len, c = MATTER.stone.c) {
+    this.put(p[0], p[1], p[2], 0.12, n[0], n[2], c, 1, 1, a, len / 0.12);
   },
   draw(c) {
     if (!this.n) return;

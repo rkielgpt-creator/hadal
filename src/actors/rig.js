@@ -13,6 +13,15 @@ const HDANGLE = [
   { i: 28, par: 3, p: [-0.17, 1.5, -0.1], l: 0.28, k: 26, d: 4.2, m: 0.5 },
 ];
 const HBLADE = 1.3; // from the middle of the grip to the point
+// what his arms and what hangs from him are worked out in: never kept. And four places on him that are only ever read
+const HR_T = [0, 0, 0], HR_D = [0, 0, 0], HR_REST = [0, 0, 0], HR_Q = [0, 0, 0, 1], HR_Q2 = [0, 0, 0, 1],
+  HR_HIP = [0, 0, 0], HR_W = [0, 0, 0], HR_CHD = [0, 0, 0], HR_G = [0, 0, 0], HR_FW = [0, 0, 0], HR_Q3 = [0, 0, 0, 1], HR_QB0 = [0, 0, 0, 1],
+  HR_QB = [0, 0, 0, 1], HR_QA = [0, 0, 0, 1], V_FWD = [0, 0, 1],
+  HR_A = [
+    { a: null, fq: null, fq0: [0, 0, 0, 1] },
+    { a: null, fq: null, fq0: [0, 0, 0, 1] },
+  ],
+  HR_F0 = [0, 0.95, 0], HR_F1 = [0, 1.4, 0], HR_F2 = [0, 1.7, 0], HR_F3 = [0, 1.74, 0.07];
 class HeroRig {
   constructor(bones, o = {}) {
     this.b = bones;
@@ -82,23 +91,26 @@ class HeroRig {
       rig = this.arms[s],
       sx = s ? -1 : 1;
     // the shoulder rises and rolls toward where the hand goes, more so when it goes up
-    const S0 = boneRide(P, Rr, J, 3, ua),
-      aim = vnorm(vsub(G, S0)),
+    const S0 = boneRideTo(HR_T, P, Rr, J, 3, ua),
+      aim = vnormTo(HR_T, vsubTo(HR_T, G, S0)),
       up = sat(aim[1] * 1.4),
-      qs = qslerp(Q(), qfromTo(qrot(Rr[3], rig.a), aim), 0.22 + 0.16 * up);
+      qs = qslerpTo(HR_Q, QID, qfromToTo(HR_Q, qrotTo(HR_D, Rr[3], rig.a), aim), 0.22 + 0.16 * up);
     P[cl] = boneRide(P, Rr, J, 3, cl);
-    Rr[cl] = qmul(qmul(qs, Rr[3]), qaxis(0, 0, 1, sx * this.breath * 0.05));
-    const S = boneRide(P, Rr, J, cl, ua);
-    const pole = qrot(qA, [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)]);
-    return reachGrip(this, s, G, S, dir, pole, dt, hold, hang);
+    Rr[cl] = qmul(qmulTo(HR_Q, qs, Rr[3]), qaxisTo(HR_Q2, 0, 0, 1, sx * this.breath * 0.05));
+    const S = boneRide(P, Rr, J, cl, ua),
+      pole = HR_D;
+    pole[0] = sx * (0.55 + 0.5 * sin(el));
+    pole[1] = -0.75 * cos(el);
+    pole[2] = -0.62 + 0.3 * sin(el);
+    return reachGrip(this, s, G, S, dir, qrotTo(pole, qA, pole), dt, hold, hang);
   }
   // what is in the way of his hands: trunk, helmet and visor, thighs, shins
   fill() {
     const P = this.P,
       b = this.bulk;
     b.clear();
-    b.put(this.attach(1, [0, 0.95, 0]), this.attach(3, [0, 1.4, 0]), 0.185);
-    b.put(this.attach(5, [0, 1.7, 0]), this.attach(5, [0, 1.74, 0.07]), 0.135);
+    b.put(this.attach(1, HR_F0), this.attach(3, HR_F1), 0.185);
+    b.put(this.attach(5, HR_F2), this.attach(5, HR_F3), 0.135);
     b.put(P[14], P[15], 0.095);
     b.put(P[15], P[16], 0.08);
     b.put(P[18], P[19], 0.095);
@@ -117,14 +129,24 @@ class HeroRig {
     const air = clamp(at('air'), 0, 1),
       bp = at('body');
     // body frame: pitch the whole figure about its centre (rolls, falls)
-    const C0 = [0, H, 0],
-      cy = H - at('cy'),
-      qb = qaxis(1, 0, 0, bp),
-      body = v => {
-        const r = abs(bp) > 1e-4 ? qrot(qb, vsub(v, C0)) : vsub(v, C0);
-        return this.toW([r[0], r[1] + cy, r[2]]);
+    const cy = H - at('cy'),
+      qb = qaxisTo(HR_QB0, 1, 0, 0, bp),
+      ys = sin(this.yaw),
+      yc = cos(this.yaw),
+      pos = this.pos,
+      // the place in o, which is not kept, pitched about the centre and put into the world
+      body = o => {
+        o[1] -= H;
+        if (abs(bp) > 1e-4) qrotTo(o, qb, o);
+        const rx = o[0],
+          ry = o[1] + cy,
+          rz = o[2];
+        o[0] = pos[0] + yc * rx + ys * rz;
+        o[1] = pos[1] + ry;
+        o[2] = pos[2] - ys * rx + yc * rz;
+        return o;
       },
-      qB = qmul(qy, qb),
+      qB = qmulTo(HR_QB, qy, qb),
       rq = this.react.q,
       rp = this.react.p;
     // the lower foot decides how far the hips come down
@@ -136,37 +158,54 @@ class HeroRig {
       av += d * 0.5;
     }
     this.sink = damp(this.sink, clamp(lo * 0.8 + av * 0.2, -0.38, 0.22) * (1 - air), 13, dt);
-    let hip = body([at('hip', 0), H + at('hip', 1) + this.sink, at('hip', 2)]);
-    Rr[1] = qmul(rq, qmul(qB, qeuler(at('hipR', 0), at('hipR', 1), at('hipR', 2))));
+    const hip = HR_HIP;
+    hip[0] = at('hip', 0);
+    hip[1] = H + at('hip', 1) + this.sink;
+    hip[2] = at('hip', 2);
+    body(hip);
+    Rr[1] = qmul(rq, qmulTo(HR_Q, qB, qeulerTo(HR_Q, at('hipR', 0), at('hipR', 1), at('hipR', 2))));
     // feet to ankles, before the hips settle, so that a long lunge lowers the body instead of tearing the back foot off the floor
-    const A = [];
+    const A = HR_A;
     for (let s = 0; s < 2; s++) {
       const ft = s ? 20 : 16,
         to = ft + 1,
         f = F[s],
-        fq0 = qmul(qaxis(0, 1, 0, f.yaw), qmul(qaxis(1, 0, 0, f.sp * (1 - air)), qaxis(0, 0, 1, f.sr * (1 - air)))),
-        pq = qaxis(1, 0, 0, f.pit);
-      let fq = qmul(fq0, pq),
-        w = [f.w[0], f.w[1], f.w[2]];
-      const loc = [at(s ? 'rf' : 'lf', 0), at(s ? 'rf' : 'lf', 1), at(s ? 'rf' : 'lf', 2)];
+        fq0 = qmulTo(A[s].fq0, qaxisTo(HR_Q, 0, 1, 0, f.yaw), qmulTo(HR_Q2, qaxisTo(HR_Q2, 1, 0, 0, f.sp * (1 - air)), qaxisTo(HR_Q3, 0, 0, 1, f.sr * (1 - air)))),
+        pq = qaxisTo(HR_Q, 1, 0, 0, f.pit),
+        w = vcopy(HR_W, f.w);
+      let fq = qmul(fq0, pq);
       if (air > 0) {
-        w = vlerp(w, body(loc), air);
+        HR_T[0] = at(s ? 'rf' : 'lf', 0);
+        HR_T[1] = at(s ? 'rf' : 'lf', 1);
+        HR_T[2] = at(s ? 'rf' : 'lf', 2);
+        vlerpTo(w, w, body(HR_T), air);
         fq = qslerp(fq, qmul(qmul(qB, qaxis(0, 1, 0, at(s ? 'rfR' : 'lfR', 0))), pq), air);
       }
-      const ball = [J[to][0], 0, J[to][2]],
-        ank = J[ft],
-        cx = [J[ft][0], 0, J[ft][2]],
-        bw = vadd(w, qrot(fq0, vsub(ball, cx)));
-      let a = f.pit > 0 ? vadd(bw, qrot(fq, vsub(ank, ball))) : vadd(w, qrot(fq, [0, ank[1], 0]));
+      const ank = J[ft];
+      let a;
+      if (f.pit > 0) {
+        HR_T[0] = J[to][0] - J[ft][0];
+        HR_T[1] = 0;
+        HR_T[2] = J[to][2] - J[ft][2];
+        HR_D[0] = ank[0] - J[to][0];
+        HR_D[1] = ank[1];
+        HR_D[2] = ank[2] - J[to][2];
+        a = vadd(vaddTo(HR_T, w, qrotTo(HR_T, fq0, HR_T)), qrotTo(HR_D, fq, HR_D));
+      } else {
+        HR_T[0] = HR_T[2] = 0;
+        HR_T[1] = ank[1];
+        a = vadd(w, qrotTo(HR_T, fq, HR_T));
+      }
       if (air > 0) a = vlerp(a, w, air);
-      A.push({ a, fq, fq0 });
+      A[s].a = a;
+      A[s].fq = fq;
     }
     if (air < 0.5) {
       const mx = (this.len.th + this.len.sh) * 0.992;
       let low = 0;
       for (let s = 0; s < 2; s++) {
         if (F[s].lift > 0.02) continue;
-        const T = vadd(hip, qrot(Rr[1], vsub(J[s ? 18 : 14], J[1]))),
+        const T = vaddTo(HR_T, hip, qrotTo(HR_T, Rr[1], vsubTo(HR_T, J[s ? 18 : 14], J[1]))),
           h = hypot(A[s].a[0] - T[0], A[s].a[2] - T[2]),
           v = T[1] - A[s].a[1],
           ok = sqrt(max(0.02, mx * mx - h * h));
@@ -182,14 +221,14 @@ class HeroRig {
     P[0] = this.pos.slice();
     Rr[0] = qy;
     const br = this.breath * 0.022;
-    this.fk(2, 1, qmul(Rr[1], qeuler(at('ch', 0) * 0.42 - br * 0.5, at('ch', 1) * 0.42, at('ch', 2) * 0.42)));
-    this.fk(3, 2, qmul(Rr[2], qeuler(at('ch', 0) * 0.58 - br, at('ch', 1) * 0.58, at('ch', 2) * 0.58)));
+    this.fk(2, 1, qmul(Rr[1], qeulerTo(HR_Q, at('ch', 0) * 0.42 - br * 0.5, at('ch', 1) * 0.42, at('ch', 2) * 0.42)));
+    this.fk(3, 2, qmul(Rr[2], qeulerTo(HR_Q, at('ch', 0) * 0.58 - br, at('ch', 1) * 0.58, at('ch', 2) * 0.58)));
     // head: authored pose plus a look that arrives a little late and settles
     let ly = 0,
       lp = 0;
     if (this.look && this.lookW > 0.01) {
-      const hp = boneRide(P, Rr, J, 3, 5),
-        l = qrot(qconj(Rr[3]), vsub(this.look, hp)),
+      const hp = boneRideTo(HR_T, P, Rr, J, 3, 5),
+        l = qrotTo(HR_T, qconjTo(HR_Q, Rr[3]), vsubTo(HR_T, this.look, hp)),
         a = atan2(l[0], l[2]);
       if (abs(a) < 2.2) {
         ly = clamp(a, -1.2, 1.2);
@@ -200,7 +239,7 @@ class HeroRig {
     spring(this.ly, ly * this.lookW, 9, 0.85, ldt);
     spring(this.lp, lp * this.lookW, 9, 0.85, ldt);
     const hw = 1 - 0.75 * this.lookW,
-      hq = qeuler((at('hd', 0) + this.lp.x) * 0.5, (at('hd', 1) * (this.look ? hw : 1) + this.ly.x) * 0.5, at('hd', 2) * 0.5);
+      hq = qeulerTo(HR_Q, (at('hd', 0) + this.lp.x) * 0.5, (at('hd', 1) * (this.look ? hw : 1) + this.ly.x) * 0.5, at('hd', 2) * 0.5);
     this.fk(4, 3, qmul(Rr[3], hq));
     this.fk(5, 4, qmul(Rr[4], hq));
     // legs
@@ -212,28 +251,41 @@ class HeroRig {
         sx = s ? -1 : 1,
         { a, fq, fq0 } = A[s];
       const T = boneRide(P, Rr, J, 1, th);
-      let pole = qrot(fq0, [sx * 0.2, 0.12, 1]);
+      HR_T[0] = sx * 0.2;
+      HR_T[1] = 0.12;
+      HR_T[2] = 1;
+      let pole = qrotTo(HR_T, fq0, HR_T);
       if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
       P[ft] = limbIK(this, T, a, this.len.th, this.len.sh, pole, this.legs[s], th, th + 1);
       Rr[ft] = fq;
-      P[to] = vadd(P[ft], qrot(fq, vsub(J[to], J[ft])));
-      Rr[to] = f.pit > 0 ? qmul(fq0, qaxis(1, 0, 0, f.pit * 0.15)) : fq;
+      P[to] = vadd(P[ft], qrotTo(HR_T, fq, vsubTo(HR_T, J[to], J[ft])));
+      Rr[to] = f.pit > 0 ? qmul(fq0, qaxisTo(HR_Q, 1, 0, 0, f.pit * 0.15)) : fq;
     }
     this.fill();
     // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
-    const chD = vmul(vsub(P[3], body([0, J[3][1], 0])), 0.85),
-      qA = qmul(rq, qB);
+    HR_CHD[0] = HR_CHD[2] = 0;
+    HR_CHD[1] = J[3][1];
+    const chD = vmulTo(HR_CHD, vsubTo(HR_CHD, P[3], body(HR_CHD)), 0.85),
+      qA = qmulTo(HR_QA, rq, qB);
+    // where a hand belongs: in HR_G, for both of them one after the other, since reachGrip only reads it
     const target = k => {
-      let G = vadd(body([at(k, 0), J[3][1] + at(k, 1), at(k, 2)]), chD);
-      if (rq[3] < 0.99999) G = vadd(P[1], qrot(rq, vsub(G, P[1])));
+      const G = HR_G;
+      G[0] = at(k, 0);
+      G[1] = J[3][1] + at(k, 1);
+      G[2] = at(k, 2);
+      vaddTo(G, body(G), chD);
+      if (rq[3] < 0.99999) vaddTo(G, P[1], qrotTo(HR_T, rq, vsubTo(HR_T, G, P[1])));
       return G;
     };
     const point = k => {
       const y = at(k, 0),
         t = at(k, 1);
-      return qrot(qA, [sin(y) * cos(t), sin(t), cos(y) * cos(t)]);
+      HR_T[0] = sin(y) * cos(t);
+      HR_T[1] = sin(t);
+      HR_T[2] = cos(y) * cos(t);
+      return qrot(qA, HR_T);
     };
-    const fw = qrot(qA, [0, 0, 1]),
+    const fw = qrotTo(HR_FW, qA, V_FWD),
       rh = target('rh'),
       sw = point('sw');
     let GR = this.bulk.off(rh, 0.055, fw),
@@ -280,9 +332,10 @@ class HeroRig {
   }
   // a hanging thing: a weight on a short line, pulled gently back to how it was sewn on
   swing(q, dt) {
+    // q.t and q.o belong to q alone and are written where they are; the rest is scratch, and only the pivot and the turn are made anew
     const { P, R: Rr, b: J } = this,
-      A = vadd(P[q.par], qrot(Rr[q.par], vsub(q.p, J[q.par]))),
-      rest = qrot(Rr[q.par], [0, -1, 0]),
+      A = vadd(P[q.par], qrotTo(HR_T, Rr[q.par], vsubTo(HR_T, q.p, J[q.par]))),
+      rest = qrotTo(HR_REST, Rr[q.par], V_DOWN),
       N = 2,
       h = min(dt, 0.04) / N;
     if (!q.t || vdist(q.t, A) > 1) {
@@ -292,24 +345,43 @@ class HeroRig {
     if (h <= 0) return;
     const dr = exp(-q.d * h),
       kr = 1 - exp(-q.k * h);
+    const t = q.t,
+      o = q.o,
+      l = q.l;
     for (let n = 0; n < N; n++) {
-      const v = vmul(vsub(q.t, q.o), dr);
-      q.o = q.t.slice();
-      q.t = vadd(q.t, v);
-      q.t[1] -= 9.8 * h * h;
-      const r = vmad(A, rest, q.l);
-      q.t = vlerp(q.t, r, kr);
-      let d = vnorm(vsub(q.t, A));
-      const c = vdot(d, rest);
+      const v0 = (t[0] - o[0]) * dr,
+        v1 = (t[1] - o[1]) * dr,
+        v2 = (t[2] - o[2]) * dr;
+      o[0] = t[0];
+      o[1] = t[1];
+      o[2] = t[2];
+      t[0] = t[0] + v0;
+      t[1] = t[1] + v1;
+      t[2] = t[2] + v2;
+      t[1] -= 9.8 * h * h;
+      const r0 = A[0] + rest[0] * l,
+        r1 = A[1] + rest[1] * l,
+        r2 = A[2] + rest[2] * l;
+      t[0] = t[0] + (r0 - t[0]) * kr;
+      t[1] = t[1] + (r1 - t[1]) * kr;
+      t[2] = t[2] + (r2 - t[2]) * kr;
+      const d = vnormTo(HR_D, vsubTo(HR_D, t, A)),
+        c = vdot(d, rest);
       if (c < cos(q.m)) {
-        const side = vnorm(vsub(d, vmul(rest, c)));
-        d = vadd(vmul(rest, cos(q.m)), vmul(side, sin(q.m)));
+        const side = vnormTo(HR_T, vsubTo(HR_T, d, vmulTo(HR_T, rest, c))),
+          cm = cos(q.m),
+          sm = sin(q.m);
+        d[0] = rest[0] * cm + side[0] * sm;
+        d[1] = rest[1] * cm + side[1] * sm;
+        d[2] = rest[2] * cm + side[2] * sm;
       }
-      q.t = vmad(A, d, q.l);
+      t[0] = A[0] + d[0] * l;
+      t[1] = A[1] + d[1] * l;
+      t[2] = A[2] + d[2] * l;
     }
     // nothing hangs into the body: keep it on the outside of its pivot
-    const d = vnorm(vsub(q.t, A));
-    Rr[q.i] = qmul(qfromTo(rest, d), Rr[q.par]);
+    const d = vnormTo(HR_D, vsubTo(HR_D, t, A));
+    Rr[q.i] = qmul(qfromToTo(HR_Q, rest, d), Rr[q.par]);
     P[q.i] = A;
   }
   upload(row) {

@@ -472,10 +472,10 @@ const FLOOR_OF = id =>
         : null;
 // how far a sound carries, in metres to half its strength (11 if it is not named here). First come, first served
 const CARRY = [
-  // a saint walking, and a foundress
-  [/^(ebb(Step|Drag)|tamsinStep)$/, 15],
-  // her room is thirty metres across, and everybody in it is meant to hear
-  [/^tamsin(Bell|Falls|Set|Roar|Gush|Hammer|Haul)$|^casting(Burst|Shatter)$/, 20],
+  // a saint walking, or hauled, and a foundress
+  [/^(ebb(Step|Drag|Haul|Hoist|Sway|Twist|Whirl)|tamsinStep)$/, 15],
+  // their rooms are thirty metres across, and everybody in them is meant to hear
+  [/^ebb(Knees|Crown|Chains|Boat|Stand)$|^tamsin(Bell|Falls|Set|Roar|Gush|Hammer|Haul)$|^casting(Burst|Shatter)$/, 20],
   [/^(tamsin(Jingle|Tick)|casting(Bit|Clod|Hand))$/, 6],
   // bodies no larger than his that come down
   [/^(hound|chorister|fencer)Fall$|^(penitentKnees|gleanerSlip|houndBite)$/, 8],
@@ -487,16 +487,29 @@ const CARRY = [
   // cries, and what is let go of for good
   [/(Cry|Call|Wail|Howl|Notice|Die|Scream|Sing|Alone|Last|Burst)$|^(pop|column|erupt|wave|burn)$/, 15],
   // bells, falling masses, the sea itself
-  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould)$/, 20],
+  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould|strikeBronze)$/, 20],
 ];
 // what comes out of a throat, of which each creature has one, and what is left to say when it is dead
 const CRY = /(Idle|Notice|Atk|Hurt|Cry|Call|Wail|Howl|Die|Stagger|Wind|Heavy|Drone|Hum|Last|Scream|Sing|Pray|Moan|Wake|Lure|Alone|Hush)$|^(choirCut|gurgle)$/,
   LAST = /(Die|Last|Alone)$/;
 // what says that a blow is coming, from the breath before it to the weapon in the air. The music makes room for it (Snd.way)
-const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave)$|^(swing|swingBig|scrape|penitentRoll)$/;
+const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave)$|^(swing|swingBig|scrape|penitentRoll|ebb(Hoist|Sway|Twist|Whirl))$/;
 // what falls in showers, and how many of it a second are heard
 const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
-const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
+const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
 const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'rest2', 'drown', 'death', 'death2', 'tamsinSet']);
+// …and on a phone what one region or another is made of (SOLID in strikes.js)
+const ASIDE = /^(strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(Slag|Iron|Reef|Moss))[A-Z]?/;
+// A phone's own speaker plays next to nothing below 400 Hz. These live down there: how strong the overtones are that a phone gives them (Snd.overtones).
+// `node tools/sound/small.mjs` says what is lost without, and how much would bring it back
+const SMALL = {};
+for (const [k, names] of [
+  [5, 'layLow whaleHeart kit_hull_d kit_veil_d kit_skin_d kit_hands_d'],
+  [3.5, 'stoneStop ebbStep heart penitentRoll inBlubber landBig crack bellBreak ebbFall flenserDie ventsHum shoalDiver unsoundedFall parishKnock'],
+  [2.5, 'deny bellThump bellSlam ebbSlam tamsinSet meltPour flenserStep kit_veil_t kit_skin_t kit_reed_d mournerStilt fall penitentStep thudFlesh shoalShip kelpHulls parishNext ebbKnees ebbStand'],
+  [1.7, 'dentMetal crackStone shove landBody landLight stepMetal kit_forge_d kit_hands_h kit_reed_t hermitIdle beaconHum shoalPass parishTimber parishShutter kelpNest gate_home gate_parish ebbWake ebbChains'],
+  [1.2, 'hermitNotice hermitWake choirHum widowIdle widowLure flenserHurt thudWood stepWood stepRope inRope landHeavy strikeWood mournerStep castingKnock columnWarn ventsBells nearBell nearPew ossuaryMoan'],
+])
+  for (const n of names.split(' ')) SMALL[n] = k;

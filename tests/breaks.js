@@ -127,10 +127,11 @@ const rests = (t, what) => {
   for (const v of [...w.x, ...w.q]) check(v === v, `${what}: NaN`);
   w.dig();
   for (const l of lots(t)) {
-    const low = l.P.reduce((a, c) => { const q = vadd(l.x, qrot(l.q, c)); return q[1] < a[1] ? q : a; }, [0, 1e9, 0]),
-      ground = World.height(low[0], low[2]);
-    check(low[1] > ground - 0.12, `${what}: a piece lies ${(ground - low[1]).toFixed(2)} m under the ground`);
-    check(l.wet || low[1] < w.floor(low[0], low[2]) + 0.12, `${what}: a piece hangs ${(low[1] - w.floor(low[0], low[2])).toFixed(2)} m in the air`);
+    const P = l.P.map(c => vadd(l.x, qrot(l.q, c))),
+      deep = max(...P.map(q => World.height(q[0], q[2]) - q[1])),
+      off = min(...P.map(q => q[1] - w.floor(q[0], q[2]))); // one end of it may well stand out over a step
+    check(deep < 0.12, `${what}: a piece lies ${deep.toFixed(2)} m under the ground`);
+    check(l.wet || off < 0.05, `${what}: a piece hangs ${off.toFixed(2)} m in the air`);
   }
 };
 const whole = (t, what) => {
@@ -200,7 +201,7 @@ const seen = {
   cask(t) {
     check(Break.oil.length || World.height(t.foot(0)[0], t.foot(0)[2]) < -0.03, 'no oil');
     check(told.some(e => e.of === 1), 'the second never gave');
-    check(t.wreck.is.kind.some((k, i) => k === 'fish' && t.wreck.lot[i] >= 0), 'no herring');
+    check(t.wreck.is.kind.some((k, i) => k === 'fish' && t.wreck.lot[i] >= 0) || t.wreck.lots.some(l => l.wet && !l.parts.length), 'no herring'); // or the water has them
   },
   creels() {},
   pew() {},

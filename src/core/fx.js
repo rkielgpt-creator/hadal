@@ -376,6 +376,11 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
     lick(p, v, s = 0.4, l = 0.5, o = {}) {
       this.add({ p, v, t: 9, a: 0.82, s: s * 0.22, s1: s, c: [1, 1, 1], l, d: 1.7, g: 1.8, w: fxr(-2.4, 2.4), ...o });
     },
+    // A tongue of fire that stands on something and tears off. p: its foot, v: how fast that goes, ax: which way it points and how far it reaches (metres),
+    // s: half as wide as this. A tongue does not turn, so the three numbers for that say where it points
+    tongue(p, v, ax, s, l = 0.5) {
+      this.put(12, p[0], p[1], p[2], v[0], v[1], v[2], l, s * 0.7, s, 0.9, 0, 1, 1, 1, 0.86, 1e6, 0, ax[0], ax[1], ax[2], 0);
+    },
     // Silt, or whatever lies there (c left out: what this region's floor is made of): billows that roll out along the ground and hang, with grit thrown out of them
     dust(p, n = 8, r = 0.5, c) {
       if (!c) c = R.dust[0] > 0 ? R.dust : vmul(R.silt, 0.228 / (R.silt[0] + R.silt[1] + R.silt[2] + 1e-6));

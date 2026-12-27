@@ -34,6 +34,15 @@ export default {
     // ───── what was alive in it
     slapFish: { n: 5, lufs: -22, make: r => mix(0.26, [burst(0.12, r, bend([0, 1700 * r.wob(0.25)], [0.05, 600]), 0.8, 0.045, 0.0005), 0, 1.6], [thump(0.12, 300 * r.wob(0.1), 165, 0.06), 0, 1], [bubbles(0.22, r, { n: 5, f: [900, 3200], from: 0.01, to: 0.16 }), 0, 0.35]) },
     crabStep: { n: 4, lufs: -31, make: r => litter(0.17, r, { kind: 'shell', f: [2200, 5200], n: 7, to: 0.13, lean: 1, each: 0.03 }) },
+    // ───── what it does to whoever it bursts on (src/game/soak.js, stuck.js, cling.js)
+    // cloth, rope and fat, all of it alight, and it is running about
+    bodyBurns: { lufs: -22, loop: 5, make: r => { const n = 6.6, g = wander(r, 5), h = wander(r, 9), k = wander(r, 2.3), up = t => Math.max(0, h(t)); return mix(n, [fire(n, r, { f: 620, snap: 22, crack: 0.9 }), 0, 0.8], [gain(bp(noise(n, r, 'brown'), t => 260 + 90 * g(t), 0.6), t => 0.7 + 0.5 * g(t) + 0.25 * h(t)), 0, 1], [gain(bp(noise(n, r, 'pink'), t => 620 + 240 * h(t), 0.8), t => 0.45 + 0.6 * up(t)), 0, 2.4], [gain(bp(noise(n, r), t => 3400 + 900 * k(t), 0.6), t => 0.2 + 0.5 * Math.max(0, k(t)) ** 2), 0, 0.45]); } },
+    // a sliver of clay or a stave goes in
+    shardIn: { n: 4, lufs: -18, make: r => near(mix(0.36, [thump(0.18, r.in(190, 250), 90, 0.09), 0, 1.1], [burst(0.12, r, bend([0, 1500 * r.wob(0.2)], [0.06, 420]), 0.8, 0.045, 0.0006), 0, 1.3], [strike('pot', r.in(900, 1500), r, { sec: 0.12, ring: 0.3, ms: 0.25 }), 0, 0.35], [split(0.16, r, { f: 1300, from: 420, to: 90, len: 0.1 }), 0.012, 0.8], [bubbles(0.3, r, { n: 5, f: [420, 1500], from: 0.04, to: 0.22 }), 0, 0.3]), r, 0.12, 0.6) },
+    // two claws shut: horn on horn, and something between them
+    crabNip: { n: 5, lufs: -21, make: r => mix(0.24, ...[0, r.in(0.05, 0.09)].map((t, i) => [mix(0.16, [strike('shell', r.in(1500, 2300), r, { sec: 0.12, ring: 0.5, ms: 0.18 }), 0, 1], [strike('wood', r.in(700, 980), r, { sec: 0.1, ring: 0.4, ms: 0.25 }), 0, 0.8], [burst(0.05, r, 3600, 0.7, 0.012, 0.0002), 0, 0.8]), t, i ? 0.55 : 1]), [burst(0.09, r, bend([0, 1200], [0.05, 500]), 0.9, 0.035, 0.001), 0.006, 0.7]) },
+    // many small teeth, and it worries at it
+    eelBite: { n: 5, lufs: -20, make: r => mix(0.4, [burst(0.1, r, bend([0, 2100 * r.wob(0.2)], [0.05, 640]), 0.8, 0.035, 0.0006), 0, 1.4], [thump(0.14, 270 * r.wob(0.1), 130, 0.06), 0, 1], [split(0.2, r, { f: 2300, from: 520, to: 140, len: 0.13 }), 0.01, 0.6], [burst(0.09, r, bend([0, 1300], [0.05, 460]), 0.9, 0.04, 0.001), r.in(0.09, 0.14), 0.9], [bubbles(0.34, r, { n: 7, f: [600, 2400], from: 0.02, to: 0.28 }), 0, 0.4]) },
   },
   amb_shoal: {
     breakBones: { n: 3, lufs: -15, make: r => sat(mix(1.05, [strike('wood', r.in(420, 640), r, { sec: 0.3, ring: 0.9, ms: 0.3 }), 0, 1.2], [thump(0.3, 240, 120, 0.12), 0, 1.1], [litter(1, r, { kind: 'wood', f: [560, 1900], n: 26, to: 0.9, each: 0.1, ring: 0.6, bounce: 0.6 }), 0, 0.7], [litter(0.4, r, { kind: 'shell', f: [900, 3600], n: 12, to: 0.16 }), 0.004, 0.5]), 1.3) },
