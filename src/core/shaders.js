@@ -575,7 +575,7 @@ void main(){vec2 uv=gl_FragCoord.xy/uRes;float z=lz(gl_FragCoord.z),sz=lz(textur
  float al=0.;
  if(vU.z>.01){float h=A.a*.27+B.b*.31+texture(uCau,vec2(v*1.5+.2,s*1.05)).b*.42,t=mix(.43,.60,age)+.30*(1.-min(vU.z,1.)),f=smoothstep(t,t+.03,h)*smoothstep(.38,.80,v)*smoothstep(1.,.90,v)*clamp((sz-z)*8.,0.,1.);
   float w=dot(wl,vec3(.4))+.03,thick=clamp((h-t)*6.,0.,1.);al=f*min(vU.z*1.3,1.)*uFilm.a*mix(.5,1.,thick)*min(live*2.2,1.);
-  vec3 bl=uFilm.rgb*mix(1.25,.34,sqrt(thick))*mix(wl,vec3(w),.75)*2.3+vec3(w)*(.04+.6*fr)*smoothstep(.62,.74,B.a*.6+A.a*.4)*.9;c=mix(c,bl+uFilm.rgb*uGl*.5,al);}
+  vec3 bl=uFilm.rgb*mix(1.25,.34,sqrt(thick))*mix(wl,vec3(w),.75)*2.3+vec3(w)*(.04+.6*fr)*smoothstep(.62,.74,B.a*.6+A.a*.4)*.9;float hot=thick*live*live;c=mix(c,bl+mix(uFilm.rgb,sqrt(uFilm.rgb),hot)*uGl*(.10+1.25*hot),al);}
  o=vec4(c,al);}`;
 // ─── effect surfaces: curtain, column, beam, dome. unit grid bent by parameters
 const VS_FXM = `layout(location=0) in vec2 g;uniform mat4 uVP;uniform mat4 uM;uniform vec4 uS;uniform float uT;out vec2 vU;out vec3 vW;out vec3 vN;void main(){vec3 p,n;if(uS.x<.5){p=vec3((g.x-.5)*uS.y,g.y*uS.w,0.);float a=(g.x-.5)*uS.y;p.z+=sin(g.y*3.+uT*1.3+a)*.05;n=vec3(0,0,1);}else if(uS.x<2.5){float a=g.x*6.2831853,r=mix(uS.y,uS.z,g.y);p=vec3(sin(a)*r,g.y*uS.w,cos(a)*r);n=vec3(sin(a),0.,cos(a));}else{float a=g.x*6.2831853,b=(g.y-.0)*3.14159;p=vec3(sin(a)*sin(b),cos(b),cos(a)*sin(b))*uS.y;n=normalize(p);}vU=g;vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;gl_Position=uVP*w;}`;

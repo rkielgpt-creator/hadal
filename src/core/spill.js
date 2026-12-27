@@ -37,7 +37,7 @@ const spillOf = b => {
 const SPILL_LOOK = {
   brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.16, web: 0.85, f0: 0.05, far: { near: [0.132, 0.004, 0.0026], ab: [260, 2300, 2700], milk: 1000, dark: 1.1 } },
   blood: { near: [0.128, 0.0038, 0.0024], ab: [260, 2300, 2700], milk: 1250, dark: 1.15, neu: 0.7, froth: 0.03, live: 0.17, web: 0.85 },
-  water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.95, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
+  water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.7, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
   oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.22, web: 1.1, f0: 0.05, neu: 0.85, go: 0.85 },
   wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
@@ -1198,7 +1198,7 @@ const HAZES = 64;
 const HAZE_LOOK = {
   brine: { c: [0.021, 0.0042, 0.0037], d: 12, drag: 5, rise: -0.3, edge: -0.34 }, // edge: how soft; below nought: it draws out into strings and veils, as blood does in water
   blood: { c: [0.0165, 0.001, 0.0008], d: 21, drag: 5, rise: -0.32, edge: -0.34 },
-  water: { c: [0.15, 0.19, 0.19], d: 1.7, drag: 4.5, rise: -1, edge: 0.9 },
+  water: { c: [0.12, 0.155, 0.155], d: 2.2, drag: 4.5, rise: -0.6, edge: -0.6 },
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
   wax: { c: [0.36, 0.28, 0.18], d: 1.8, drag: 5, rise: -0.6, edge: 0.7 },
