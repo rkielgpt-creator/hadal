@@ -281,7 +281,6 @@ export default {
     gleanerSlip: { n: 3, lufs: -18, make: say(0.1, i => lay([rope(0.28, sweep([420, 340, 500][i], [60, 90, 48][i], 0.28), fade()), 1], [pluck(m2f([45, 48, 43][i]), 0.6, 0.7, 0.2), 0.5, 0.2], [cloth(0.3, hump(0.4, 0.3), 1), 0.4, 0.05], [gasps(0.3, [6, 4, 8][i], false, fade()), 0.7, 0.16], [floats(0.5, [6, 9, 5][i], fade()), 0.5, 0.18])) },
     gleanerWrap: { n: 2, from: 2, lufs: -14, make: say(0.1, i => lay(...[0, 1, 2, 3, 4].slice(i).flatMap(j => [[rope(0.35, sweep(60, rr(240, 330), 0.35), rise()), 0.7, j * rr(0.09, 0.13)], [knock('flesh', rr(0.8, 1.4), 0.002), 0.6, 0.08 + j * rr(0.11, 0.15)]]), [gasps(0.8, 12, false, k(1)), 0.7, 0.1], [cloth(0.6, hump(0.3, 0.6), 1), 0.6])) },
     gleanerCut: { n: 1, from: 2, lufs: -15, make: say(0.1, () => lay([pluck(m2f(46), 0.9, 0.8, 0.2), 0.5], [nz(0.05, dec(0.03, 0.0004), k(1500), 1), 0.8], [nz(0.05, dec(0.03, 0.0004), k(1900), 1), 0.6, 0.07], [whoosh(1.2, 450, 1700, 0.3, 2.4, 0.8), 0.5, 0.03], [knock('glass', 2.7, 0.0003), 0.5, 0.02], [cry({ type: 1, d: 1.1, m: 61, vow: 'ha', eff: 0.2, breath: 1.6, bend: pts([0, 0], [1.1, 6]), loud: swell(0.2, 1.1, 0.7) }), 0.42, 0.1], [floats(0.6, 9, fade()), 0.4])) },
-    gleanerStep: { n: 2, from: 5, lufs: -29, make: say(0.1, () => lay([knock('flesh', rr(0.6, 0.85), 0.0014), 0.8], [cloth(0.34, hump(rr(0.3, 0.5), 0.34), 1), 0.6], [silt(0.3, hump(0.5, 0.3), k(rr(800, 1100)), 2), 0.3], [floats(0.2, 1, k(1)), 0.12, 0.05])) },
     gleanerDrag: { n: 1, from: 3, lufs: -22, make: say(0.1, () => lay([cloth(1.05, hump(0.4, 1.05), 1), 0.8], [silt(1, hump(0.5, 1), k(620), 2), 0.6], [rope(0.9, sweep(110, 44, 0.9), hump(0.3, 0.9)), 0.5], [floats(0.9, 7, mid()), 0.25], [hands(0.9, 7, k(1)), 0.4])) },
   },
   foe_mourner: {
@@ -334,6 +333,34 @@ export default {
   foe_ebb: {
     ebbStagger: { n: 3, lufs: -11, anew: true, make: say(0.2, i => { const d = [2, 1.7, 2.3][i]; return lay([timber(d, [120, 96, 140][i], [9, 14, 11][i], ['aou', 'oau', 'eaou'][i], [3.6, 3.2, 3.9][i], 0.1, 0.16), 1], [anchor(d * 0.8, [40, 28, 34][i], fade(), 2), 0.7], [bell([82, 98, 73][i], 2, 0.0014, 0.003), 0.25, 0.1]); }, 1.3) },
     ebbDie: { n: 2, lufs: -15, anew: true, make: say(0.25, i => lay([timber(5, [40, 52][i], [5, 7][i], ['aoouu', 'oauou'][i], [3.6, 4][i], [0.15, 0.24][i], 0.2), 1], [tone(5, hump(0.2, 5, 1.3), sweep(m2f([45, 47][i]), m2f(40), 4), 0.5, 0.2), 0.2], [timber(1.6, 22, 6, 'uo', 3, 0.3, 0.2), 0.4, [3.1, 2.8][i]], [exhale([2, 2.4][i], 1, 0.5), 0.25, 4])) },
+    // both his arms, low and late; or one, fast, with the rope on it singing
+    ebbSwing: { n: 2, from: 3, lufs: -14, make: say(0.15, i => (i ? lay([whoosh(0.86, 640, 130, 0.52, 1.3, 2), 1], [whoosh(0.86, 2100, 620, 0.54, 1.8, 2.8), 0.4], [mouthed(bowed(held(45, 0, 0.7, 0.6), { kind: 3, press: 0.7, air: 1.4 }), 'uo', 3, 1), 0.22, 0.1], [links(0.8, 12, mid(), 0.4, 0.9), 0.24]) : lay([whoosh(1.24, 330, 66, 0.56, 1, 1.5), 1], [whoosh(1.2, 940, 260, 0.6, 1.2, 2.2), 0.3, 0.02], [timber(1.1, 18, 58, 'uoa', 3.6, 0.6), 0.45], [links(1.1, 46, u => u * u, 0.6, 1.4), 0.36]))) },
+    // into a wet floor; into a dry one, that breaks; or first the fist and then all of the arm
+    ebbSlam: {
+      n: 3,
+      from: 3,
+      lufs: -8,
+      make: say(0.15, i =>
+        [
+          () => lay([thump(42, 0.7, 0.6), 1], [knock('hollow', 3.6, 0.003), 0.7], [nz(1, hump(0.1, 1, 1.4), t => 500 + 2400 * exp(-t * 4), 0.6, 'lp'), 0.8, 0.012], [bubbles(1, 46, 220, 1300, mid()), 0.3, 0.1], [nz(0.9, hump(0.14, 0.9, 2.2), sweep(5200, 1700, 0.7), 0.8), 0.32, 0.03], [anchor(0.7, 12, fade()), 0.22, 0.08]),
+          () => lay([thump(36, 0.8, 0.8), 1], [knock('stone', 4.2, 0.0005), 1], [slip(0.34, sweep(900, 70, 0.34), fade(), 0.8, 0.0006), 0.6, 0.004], [rattle('stone', 1.1, 90, 0.35, 2, fade(1.2)), 0.6, 0.03], [knock('wood', 3.4, 0.0006), 0.5, 0.01], [nz(0.4, dec(0.24, 0.002), sweep(2600, 400, 0.3), 0.7), 0.4]),
+          () => lay([thump(54, 0.3, 0.6), 0.8], [knock('hollow', 3, 0.0016), 0.8], [thump(34, 1, 0.7), 1, 0.105], [knock('hollow', 5, 0.003), 1, 0.11], [timber(0.7, 90, 26, 'ao', 3.6), 0.4, 0.14], [rattle('wood', 0.7, 26, 0.3, 1.1, fade(1.4)), 0.4, 0.13], [anchor(0.9, 30, fade()), 0.4, 0.16]),
+        ][i](),
+      1.6),
+    },
+    // one lashing goes after the other; what was standing in him runs out; or it goes deep, and he says so
+    ebbHurt: {
+      n: 3,
+      from: 4,
+      lufs: -14,
+      make: say(0.15, i =>
+        [
+          () => lay([knock('wood', 2.2, 0.0006), 0.7], ...[0.01, 0.09, 0.2, 0.26].map((t, j) => [pluck([92, 110, 74, 128][j], 0.16, 0.9, 0.1), 0.8, t]), [rope(0.4, sweep(260, 70, 0.4), fade()), 0.5, 0.02], [timber(0.5, 70, 40, 'ea', 2.6, 0.2, 0.14), 0.5, 0.06]),
+          () => lay([knock('hollow', 3, 0.0009), 0.9], [slip(0.14, sweep(500, 120, 0.14), fade(), 0.6, 0.0007), 0.5], [nz(0.9, hump(0.2, 0.9, 1.2), sweep(1500, 420, 0.8), 0.7, 'lp'), 0.5, 0.05], [bubbles(0.9, 34, 260, 1500, fade(1.1)), 0.4, 0.08], [timber(0.5, 60, 28, 'uo', 3, 0.2), 0.35, 0.05]),
+          () => lay([knock('hollow', 3.4, 0.0012), 0.7], [timber(1, 74, 19, 'aou', 3.6, 0.25, 0.18), 1, 0.02], [rattle('wood', 0.5, 12, 0.3, 1, fade()), 0.3, 0.04], [links(0.6, 14, fade()), 0.18, 0.1]),
+        ][i](),
+      1.2),
+    },
     // ───── hung from the vault, and hauled about by it
     // one pull along the floor: chain takes the weight, all of him groans, and the hem comes after
     ebbHaul: {
@@ -465,7 +492,6 @@ export default {
     },
     // as long as a boat, and soft
     widowFall: { n: 2, lufs: -15, make: say(0.1, i => lay([thump([50, 56][i], 0.5, 0.6), 1], [knock('flesh', [3, 2.6][i], 0.004), 0.8], [knock('bone', [3, 2.6][i], 0.0012), 0.3, 0.02], [knock('bone', [2, 2.3][i], 0.0009), 0.22, [0.24, 0.17][i]], [rattle('bone', 0.4, 7, 0.5, 1.2, fade()), 0.16, 0.2], [cloth(1.2, hump(0.12, 1.2), 0.5), 0.7], [silt(0.8, hump(0.12, 0.8), k(620), 2), 0.4], [squelch(0.5, 12, 160, 600), 0.25, 0.03])) },
-    widowStep: { n: 3, from: 4, lufs: -21, make: say(0.1, () => lay([thump(rr(60, 74), 0.16, 0.5), 1], [knock('bone', rr(1.8, 2.8), 0.0016), 0.2, rr(0, 0.02)], [cloth(0.32, hump(rr(0.3, 0.5), 0.32), 0.4), 0.5], [silt(0.3, hump(0.3, 0.3), k(rr(700, 1000)), 2), 0.4])) },
     // the lamp takes again, somewhere else
     widowLight: { n: 3, lufs: -18, make: say(0.12, i => lay([inhale([0.24, 0.3, 0.2][i], 1, 0.9), 0.4], [whoosh([0.34, 0.4, 0.3][i], [1900, 1600, 2300][i], 300, 0.45, 1, 1.4), 0.8, 0.08], [glass(m2f([69, 66, 71][i]), 0.9, 0.0012), 0.65, 0.17], [glass(m2f([69, 66, 71][i] - 6), 0.8, 0.002), 0.4, 0.2], [tone(0.9, hump(0.22, 0.88, 1.2), sweep(m2f([33, 31, 35][i]), m2f(38), 0.4), 0.5, 0.3), 0.5, 0.1], [grains(0.4, 12, 1500, 5200, 2, fade(), 0.002, 0.007), 0.16, 0.14])) },
     // no light, only her hem on the stone and somebody holding her breath. It goes round
@@ -514,7 +540,6 @@ export default {
   foe_fencer: {
     fencerNotice: { n: 2, from: 2, lufs: -18, make: say(0.1, i => lay([skin([0.45, 0.26][i], [90, 56][i], [5000, 1400][i], [1300, 5600][i]), 1], [slip(0.36, sweep(1300, 2800, 0.36), hump(0.6, 0.36), 0.3, 0.0002), 0.12, [0.4, 0.22][i]], [steel([1400, 1560][i], 1.2), 0.5, [0.74, 0.5][i]], [steel([1400, 1560][i], 0.5), 0.22, [0.9, 0.62][i]], [cloth(0.3, hump(0.4, 0.3), 0.5), 0.3, [0.56, 0.34][i]], [squelch(0.3, 8, 400, 1200), 0.2, 0.1])) },
     fencerWind: { n: 3, from: 2, lufs: -21, make: say(0.1, i => { const d = [0.36, 0.46, 0.4][i]; return lay([steel([1420, 1540, 1480][i], 0.8, 0.0003), 0.34], [skin(d, [50, 74, 60][i], [1700, 2300, 5200][i], [5400, 4600, 2400][i]), 0.75], [inhale(0.3, 1, [1.5, 1.75, 1.6][i]), 0.45, 0.08], [slip(d, sweep(900, 2600, d), rise(), 0.3, 0.0002), 0.1]); }) },
-    fencerAtk: { n: 2, from: 5, lufs: -19, make: say(0.1, i => lay([nz(0.1, hump(0.2, 0.1, 1.4), sweep([4600, 5800][i], [2400, 3200][i], 0.1), 1.4), 0.7], [whoosh([0.21, 0.15][i], [3700, 4700][i], 1300, 0.55, 1.8, 2.4), 0.8, 0.02], [steel([1430, 1530][i], 0.4), 0.2, 0.08], [cloth(0.2, hump(0.4, 0.2), 0.6), 0.3], [skin(0.1, 14, 3000, 5200), 0.25, 0.02])) },
     fencerClash: { n: 2, from: 4, lufs: -12, make: say(0.1, i => lay([steel([1190, 1510][i], 1), 1], [steel([820, 980][i], 0.8), 0.5], [tick(6200, 0.016), 0.6], [slip([0.16, 0.09][i], k([2300, 3000][i]), fade(), 0.3, 0.0002), 0.34, 0.02], [steel([1240, 1460][i], 0.5), 0.35, [0.11, 0.07][i]])) },
     fencerHurt: { n: 2, from: 4, lufs: -18, make: say(0.1, i => lay([nz(0.22, hump(0.15, 0.22), sweep([2200, 3100][i], [700, 1200][i], 0.22), 2.2), 0.8], [skin([0.3, 0.18][i], [70, 44][i], 5200, [1100, 1700][i]), 0.7], [squelch(0.26, 13, 400, 1500), 0.5], [tone(0.18, dec(0.15, 0.004), sweep([1250, 1800][i], [560, 760][i], 0.15), 0.3), 0.34])) },
     fencerInk: { n: 2, from: 2, lufs: -16, make: say(0.1, i => lay([nz(0.75, t => K.ss(0, 0.02, t) * exp(-t * [4.2, 6][i]), sweep([1650, 2200][i], 240, 0.5), 0.8, 'lp'), 1], [bubbles(0.9, [74, 48][i], [180, 240][i], 950, fade()), 0.6], [thump([62, 78][i], 0.2), 0.4], [squelch(0.3, 12, 300, 1000), 0.25])) },
@@ -569,7 +594,6 @@ export default {
     penitentCurl: { n: 2, from: 2, lufs: -16, make: say(0.1, i => lay(...[0, 1, 2, 3, 4, 5, 6, 7].slice(i).flatMap(j => [[knock('iron', rr(1.8, 3), 0.0009), 0.8, j * [0.05, 0.066][i]], [bell([185, 208][i] * 1.06 ** j, 0.4, 0.0008, 0.004), 0.2, j * [0.05, 0.066][i]]]), [thump(68, 0.2, 0.4), 0.8, [0.42, 0.52][i]], [cinders(0.4, 6), 0.12, 0.1])) },
     penitentUncurl: { n: 2, from: 2, lufs: -18, make: say(0.1, i => lay(...[0, 1, 2, 3, 4, 5, 6].map(j => j * [0.092, 0.066][i]).flatMap((t, j) => [[knock('iron', rr(1.6, 2.8), 0.0009), 0.7, t], [bell([262, 297][i] * 0.95 ** j, 0.5, 0.0008, 0.004), 0.2, t]]), [strain(0.65, 2.2, 100, 28), 0.42], [exhale(0.8, 1, [0.65, 0.78][i]), 0.42, 0.45])) },
     penitentPray: { n: 2, from: 3, lufs: -22, make: say(0.15, i => { const x = { type: 3, effort: 0.35, vib: 0.03, breath: 0.2 }, l = score(['mp b2/.4=da b2/.6=ren b2/.5=so b2/.5=le ~c3/.6=va ~b2/1.4=sun', 'mp a2/.5=mi b2/.5=se b2/.8=a b2/.4=ma ~a2/.6=le ~f#2/1.6=ren'][i], 84, 0.1); return lay([bronze(sing(l, x), 123, 0.8), 1], [bronze(sing(up(l, 0.3, 0.03), x), 124, 0.8), 0.5]); }) },
-    penitentStep: { n: 2, from: 5, lufs: -21, make: say(0.1, () => lay([knock('iron', rr(2.6, 3.4), 0.001), 0.5], [thump(rr(68, 80), 0.14, 0.4), 1], [bell(rr(170, 225), 0.3, 0.0014, 0.004), 0.2], [knock('stone', rr(1.4, 1.9)), 0.4], [cinders(0.2, 2), 0.06, 0.05])) },
     penitentIdle: { n: 2, from: 3, lufs: -31, make: say(0.1, i => lay(...some([4, 6][i], k(1), t => [tick(rr(2600, 5200), 0.01), rr(0.2, 0.7), t * 1.6]), ...some(4, k(1), t => [bell(rr(900, 1700), 0.3, 0.0002), 0.05, t * 1.6]), [bronze(cry(pen([1.5, 1][i], [35, 37][i], ['uo', 'm'][i])), 123), 0.32])) },
   },
 };
