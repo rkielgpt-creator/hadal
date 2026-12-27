@@ -46,9 +46,9 @@ class Exit {
 
 // The terrain worker deliberately has no creatures or renderer. Never consult the
 // live Bestiary while building a room. Even one extra random draw moves the walls.
-const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, hollow: 4, hermit: 4 };
+const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, hollow: 4, hermit: 4 };
 // Creatures invented after people had saved worlds. They never touch the draws that lay out a room (see foes()): add every new ordinary creature here.
-const NEWCOMERS = { gleaner: 1, hound: 1 };
+const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1 };
 class RoomCtx {
   constructor(realm, n) {
     this.realm = realm;
