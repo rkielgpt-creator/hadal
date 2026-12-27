@@ -29,18 +29,17 @@ M.rock2 = () => fit(make(new Group([
 
 // paving. Cut square once; since then the corners have gone, the top has dished under feet and one or two have split across
 const PAVE = { c: [0.37, 0.4, 0.38], rough: 0.7, lay: STONE, scl: 1.6 };
-// what the sounders cut into it: 0 untouched, 1 the bottom of a groove
+// what the sounders cut into some of it, and feet have half rubbed out: 0 untouched, 1 the bottom of a groove
 const groove = (d, w) => smooth(w, w * 0.35, Math.abs(d));
 const rose = (x, z) => {
   const r = Math.hypot(x, z), e = Math.PI / 4, a = Math.atan2(x, z) / e, k = Math.round(a), off = Math.abs(a - k) * e, R = k % 2 ? 0.17 : 0.28; // eight points, long and short by turns
   const ray = r < R ? groove(r * Math.sin(off) - 0.05 * (1 - r / R) * (k % 2 ? 0.8 : 1), 0.011) : 0;
   return Math.max(groove(r - 0.29, 0.012), groove(r - 0.335, 0.009), ray);
 };
-const waves = (x, z) => Math.max(...[-0.17, 0, 0.17].map((o, i) => groove(z - o - 0.045 * Math.sin(x * 11 + i * 1.3), 0.013) * smooth(0.62, 0.5, Math.abs(x))));
 const slab = (name, lo, hi, s, o = {}) => {
   const c = lo.map((v, i) => (v + hi[i]) / 2), h = lo.map((v, i) => (hi[i] - v) / 2), corner = [0, 1, 2, 3].map(i => 0.03 + 0.16 * hash(i, 0, 0, s) ** 2);
   const at = (X, Y, Z) => {
-    const x = X - c[0], y = Y - c[1], z = Z - c[2], ax = h[0] - Math.abs(x), az = h[2] - Math.abs(z), top = h[1] - 0.012 * smooth(0.0, 0.3, Math.min(ax, az)) * (1 + noise(x * 3, 0, z * 3, s)) - 0.006 * fbm(x * 6, y, z * 6, 2, s + 3) - (o.mark && y > 0 ? 0.014 * o.mark(x, z) * smooth(-0.38, 0.0, noise(x * 3.1, 0, z * 3.1, s + 2)) : 0);
+    const x = X - c[0], y = Y - c[1], z = Z - c[2], ax = h[0] - Math.abs(x), az = h[2] - Math.abs(z), top = h[1] - 0.012 * smooth(0.0, 0.3, Math.min(ax, az)) * (1 + noise(x * 3, 0, z * 3, s)) - 0.006 * fbm(x * 6, y, z * 6, 2, s + 3) - (o.mark && y > 0 ? 0.0085 * o.mark(x, z) * lerp(0.35, 1, smooth(-0.3, 0.15, noise(x * 2.3, 0, z * 2.3, s + 2))) : 0);
     // sides: hewn, so they are never quite straight
     let d = Math.max(-ax - 0.018 * noise(z * 4.5, y * 3, Math.sign(x), s + 5) + 0.014, -az - 0.018 * noise(x * 4.5, y * 3, Math.sign(z) + 5, s + 7) + 0.014);
     const k = corner[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)]; // a corner knocked off, on the slant
@@ -71,6 +70,6 @@ const slab = (name, lo, hi, s, o = {}) => {
 };
 M.slab0 = () => slab('slab0', [-0.61988, -0.10283, -0.47645], [0.6435, 0.1046, 0.4884], 5, { mark: rose, tris: 1250 });
 M.slab1 = () => slab('slab1', [-0.50644, -0.11363, -0.5085], [0.5313, 0.1129, 0.5098], 9, { split: [0.8, 0.6, 0.12] });
-M.slab2 = () => slab('slab2', [-0.79037, -0.09325, -0.42337], [0.799, 0.0955, 0.4155], 14, { mark: waves, tris: 900 });
+M.slab2 = () => slab('slab2', [-0.79037, -0.09325, -0.42337], [0.799, 0.0955, 0.4155], 14);
 
 export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, f()]));
