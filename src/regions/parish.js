@@ -7,7 +7,7 @@ Regions.add('parish', {
   packs: ['env_parish'],
   chain: ['parish.gate', [2, 3], 'parish.refuge', [2, 3], 'parish.nave', [1, 2], 'parish.lair'],
   rooms: { fight: 4, quiet: 2, vista: 1, treasure: 1 },
-  foes: { mourner: 3, chorister: 2, ebb: 0 },
+  foes: { mourner: 3, chorister: 2, gleaner: 2, ebb: 0 },
   fork: 0.5,
   side: 0.65,
   way: { w: [2.1, 2.7], len: [15, 24], bend: 0.65, lamps: 9 },
