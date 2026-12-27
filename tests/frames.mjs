@@ -142,9 +142,9 @@ try {
         }
       };
       R.addUp=function(...args){
-        const result=resolve.apply(this,args), display=read(this.main);
+        const result=resolve.apply(this,args), display=read(this.comp); // the shown picture, which may be larger than the drawn one
         gl.readBuffer(gl.COLOR_ATTACHMENT1);
-        compare('taa',display,read(this.main));
+        compare('taa',display,read(this.comp));
         gl.readBuffer(gl.COLOR_ATTACHMENT0);
         return result;
       };

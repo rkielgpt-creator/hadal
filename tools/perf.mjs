@@ -1,4 +1,4 @@
-// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--heading 0]
+// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--up [0.62,1.55]] [--heading 0]
 // Measures one repeatable view of the game from the source tree (dev.html).
 // Run python3 tools/prepare.py and python3 tools/manifest.py first.
 //
@@ -29,7 +29,7 @@ const opt = (k, d) => {
 const tier = +opt('tier', 1), frames = +opt('frames', 5), shot = opt('shot', ''), dpr = +opt('dpr', 3);
 const meshes = A.includes('--meshes') && A.splice(A.indexOf('--meshes'), 1).length > 0; // also list which meshes carry the triangles of each pass
 const walk = +opt('walk', 0), heading = +opt('heading', 0);
-const turn = +opt('turn', 0), evalFile = opt('eval', ''); // --turn: the camera swung round by so many degrees; --eval: a file whose expression is worked out in the page after the measured frames
+const turn = +opt('turn', 0), evalFile = opt('eval', ''), up = JSON.parse(opt('up', 'null')); // --turn: the camera swung round by so many degrees; --eval: a file whose expression is worked out in the page after the measured frames
 const code = evalFile ? fs.readFileSync(evalFile, 'utf8') : '';
 const [width, height] = opt('size', '844x390').split('x').map(Number);
 const region = A[0] || '';
@@ -69,7 +69,7 @@ try {
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
   const out = await page.evaluate(
-    async ({ tier, region, frames, shot, meshes, turn, code, walk, heading }) => {
+    async ({ tier, region, frames, shot, meshes, turn, code, walk, heading, up }) => {
       window.FORCE_Q = tier;
       Opt.v.q = tier;
       Opt.v.shake = 0;
@@ -101,6 +101,7 @@ try {
         view();
       }
       R.Q.px = px;
+      if (up) R.upK = up;
       App.resize(true);
       for (let i = 0; i < 3; i++) {
         step(1);
@@ -196,6 +197,7 @@ try {
         region: G.region,
         tier,
         picture: [R.main.w, R.main.h],
+        shown: [R.comp.w, R.comp.h],
         canvas: [R.cw, R.ch],
         tris: Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, v[0]])),
         draws: Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, v[1]])),
@@ -211,7 +213,7 @@ try {
         png,
       };
     },
-    { tier, region, frames, shot, meshes, turn, code, walk, heading },
+    { tier, region, frames, shot, meshes, turn, code, walk, heading, up },
   );
   if (shot) fs.writeFileSync(shot, Buffer.from(out.png.split(',')[1], 'base64'));
   delete out.png;
