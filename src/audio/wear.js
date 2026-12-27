@@ -27,7 +27,7 @@ Object.assign(Snd, {
       const e = s > 0 && s < 0.1 ? this.jerks(q, s) : 0;
       q.e = s < 0.25 * dt ? q.e * Math.exp(-dt / 0.05) : Math.max(e, q.e * Math.exp(-s / 0.07));
       // what is left of the dead may tremble for ever: once they lie still they are not listened to any more
-      const v = q.e < (f.dead ? 0.25 : 0.1) * q.k ? 0 : Math.min(1.2, Math.pow(q.e / q.k, 1.3));
+      const v = q.e < (f.dead ? 0.25 : 0.1) * q.k ? 0 : Math.min(1.2, Math.pow(q.e / q.k, 1.3)) * (f === G.player && Dark.on ? 0.55 : 1); // under his cape he holds it all together
       q.o[0] = f.pos[0];
       q.o[1] = f.pos[1] + 1;
       q.o[2] = f.pos[2];

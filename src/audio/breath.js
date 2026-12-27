@@ -10,7 +10,7 @@ Object.assign(Snd, {
   shout: -1, // when he last used his voice for something else
   // e: how spent he is, 0..1 · hurt: how little life is left, 0..1 · r: pitch
   breath(p, e, hurt = 0, r = 1) {
-    if (!this.on() || this.now() < this.shout + 0.4 || G.player.dead) return;
+    if (!this.on() || this.now() < this.shout + 0.4 || G.player.dead || this.held_ > 0) return;
     const q = this.wind;
     q.top = Math.max(q.top * 0.97, e);
     let n = '',
