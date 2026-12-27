@@ -2,7 +2,60 @@
 // ───────────────────────── maths ─────────────────────────
 const PI = Math.PI,
   TAU = PI * 2,
-  { sin, cos, abs, sqrt, min, max, floor, exp, pow, atan2, acos, hypot, random, sign, round } = Math;
+  { sin, cos, abs, sqrt, min, max, floor, exp, pow, atan2, acos, random, sign, round } = Math;
+// Math.hypot itself takes any number of arguments, which costs it a list on the heap at every call, and it is called for every distance in the game.
+// This is the same sum for two to four numbers, step for step (largest taken out, compensated sum, one root): every result is the same to the bit.
+const hypot = function (a, b, c, d) {
+  const n = arguments.length;
+  if (n < 2 || n > 4) return Math.hypot.apply(Math, arguments);
+  a = +a;
+  b = +b;
+  let nan = a !== a || b !== b,
+    m = 0;
+  a = abs(a);
+  b = abs(b);
+  if (a > m) m = a;
+  if (b > m) m = b;
+  if (n > 2) {
+    c = +c;
+    if (c !== c) nan = true;
+    c = abs(c);
+    if (c > m) m = c;
+    if (n > 3) {
+      d = +d;
+      if (d !== d) nan = true;
+      d = abs(d);
+      if (d > m) m = d;
+    }
+  }
+  if (m === Infinity) return Infinity;
+  if (nan) return NaN;
+  if (m === 0) return 0;
+  let q = a / m,
+    s = q * q,
+    e = 0,
+    t = 0,
+    u = 0;
+  q = b / m;
+  t = q * q - e;
+  u = s + t;
+  e = u - s - t;
+  s = u;
+  if (n > 2) {
+    q = c / m;
+    t = q * q - e;
+    u = s + t;
+    e = u - s - t;
+    s = u;
+    if (n > 3) {
+      q = d / m;
+      t = q * q - e;
+      u = s + t;
+      s = u;
+    }
+  }
+  return sqrt(s) * m;
+};
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
   sat = x => (x < 0 ? 0 : x > 1 ? 1 : x),
   lerp = (a, b, t) => a + (b - a) * t;
