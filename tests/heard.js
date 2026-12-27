@@ -27,6 +27,8 @@ G.kindle(G.beacons.find(b => b.id === 'shoal.first'));
 await G.followCurrent();
 await App.follow;
 step(16);
+Snd.index(await (await fetch('build/snd/ship/index.json')).json());
+Snd.ix = null; // only the names are wanted
 const report = {},
   absent = [],
   heard = new Set();
@@ -40,6 +42,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
       continue;
     }
     check(n.heard && n.told, 'nothing is known of ' + room);
+    for (const q of [...(n.sounds || []), ...n.heard.sounds, ...n.heard.brush]) check(Snd.has(q.name), `${room} asks for ${q.name}, which nobody made`);
     const l = n.heard.sounds;
     check(l.length <= 4 && new Set(l.map(q => q.name)).size === l.length, 'too much to hear at ' + room);
     for (const q of [...l, ...n.heard.brush]) {
