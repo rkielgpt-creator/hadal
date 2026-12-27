@@ -306,6 +306,9 @@ ${GORE.g}
  #else
  vec3 Nc=normalize(mix(N,Ng,.55));float ac=sqrt(clamp(.0009+kr*.6,.0009,.2));df*=1.-.55*max(thr-.5,0.);
  #endif
+ #ifdef WND
+ Nc=normalize(mix(Nc,N,wCn));
+ #endif
  float fzr=fuzz*pow(1.-nv,3.),nvc=clamp(dot(Nc,V),.02,1.);
  // sea light
  float nl=dot(N,uL);float wrap=sss*.45;vec3 wr3=sss*mix(vec3(.30),clamp(alb*1.5/(max(alb.r,max(alb.g,alb.b))+.02),0.,1.4)*.45,.8);vec3 dif=clamp((nl+wr3)/((1.+wr3)*(1.+wr3)),0.,1.);
@@ -313,6 +316,9 @@ ${GORE.g}
  float sh=1.;float ck=.8;
  #else
  float sh=(nl>-wrap)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):0.;float ck=cookie(vP);
+ #endif
+ #ifdef WND
+ sh*=wSh.x;
  #endif
  vec3 Lc=uLC*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
  col+=Lc*(df*dif/PI*3.1416*.32+max(nl,0.)*dggx(nh,a)*vsm(nv,max(nl,0.),a)*fsch(f0,vh)*.9);
@@ -324,6 +330,9 @@ ${GORE.g}
  #endif
  // local lights
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=1./(d2+.09);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);at*=wn*wn;
+  #ifdef WND
+  at*=i==0?wSh.y:wSh.z;
+  #endif
   // On an opaque uncoated surface a back light cannot add diffuse,
   // specular, fuzz or transmission. Skip even the lantern's blockers.
   float n2=dot(N,l);

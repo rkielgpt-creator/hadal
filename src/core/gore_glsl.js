@@ -1,19 +1,23 @@
 // ───────────────────────── how a wound looks. These pieces are set into the main shader, inside #ifdef WND (shaders.js) ─────────────────────────
-// A wound is a bowl let into the surface of the bind pose: L along the blade's path, W across it, D deep, its rim torn by noise seeded by the blow.
-// The eye's ray is followed down into the bowl exactly (one quadratic), so walls, floor and layers sit where they would really be.
-// Table (R.gore): one line per body, 8 texels per wound; the lines after GORE_LINES describe materials (see Wounds.table).
+// A wound is a hole carved into the body in its bind pose. Its shape is the one a Wound describes (wounds.js): a line through eight places, a depth at
+// each, a lean, and lips drawn apart to both sides. The eye's ray is walked down into that hole in steps (wIn says how far a point is from the wall), so
+// walls, floor, overhang and layers lie where they really would, and two holes that meet are one hole. Bones are the pieces the Skeleton laid under it:
+// the ray meets each as a rounded rod, and where the hole runs into one the cut face shows what it is made of.
+// Table (GoreTable): one line per body, WOUND_T texels per wound (Wound.write says which is which); the lines after GORE_LINES describe materials.
 const WOUND_T = 44, // texels of a body's line that one wound takes: 20 for itself, then three for each bone under it
   WOUND_BONES = 8;
+const GORE_L = n => LAYERS.indexOf(n) + '.'; // a detail layer by name, as the shader writes it
 const GORE = {
   // vertex: a_wd = push along the normal, change of normal. a_wp = paint: fresh fluid, dried, ruin, scorch
   vd: `
 #ifdef WND
 #define WT ${WOUND_T}
-layout(location=10) in vec4 a_wd;layout(location=11) in vec4 a_wp;uniform highp sampler2D uGT;uniform int uGR;uniform int uGN;uniform vec4 uGS;uniform vec4 uGJ;out vec4 vWb;out vec4 vWp;flat out uint vWm;
+layout(location=10) in vec4 a_wd;layout(location=11) in vec4 a_wp;uniform highp sampler2D uGT;uniform int uGR;uniform int uGN;uniform vec4 uGS;uniform vec4 uGJ;
+out vec4 vWb;out vec4 vWp;out vec3 vWn;flat out uint vWm;
 #endif`,
   v: `
 #ifdef WND
- vWb=vec4(b,a_wd.x*.16);vWp=a_wp;uint wm=0u;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*WT,uGR),0);vec3 d=b-c.xyz;if(dot(d,d)<c.w*c.w)wm|=1u<<uint(i);}vWm=wm;
+ vWb=vec4(b,a_wd.x*.16);vWp=a_wp;vWn=n;uint wm=0u;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*WT,uGR),0);vec3 d=b-c.xyz;if(dot(d,d)<c.w*c.w)wm|=1u<<uint(i);}vWm=wm;
  b+=n*vWb.w;n=normalize(n+a_wd.yzw*2.);
  // a blow runs out through soft matter as a wave (uGS: where, how long ago; uGJ: which way, how far). Metal and bone do not follow
  if(uGJ.w>0.){float l=distance(b,uGS.xyz),q=uGS.w*3.4-l;if(q>0.)b+=(uGJ.xyz+n*.6)*uGJ.w*(1.-a_mat.g)*exp(-l*4.5-uGS.w*7.5)*sin(q*21.)*min(1.,q*14.);}
@@ -21,7 +25,21 @@ layout(location=10) in vec4 a_wd;layout(location=11) in vec4 a_wp;uniform highp 
   fd: `
 #ifdef WND
 #define WT ${WOUND_T}
-in vec4 vWb;in vec4 vWp;flat in uint vWm;uniform highp sampler2D uGT;uniform int uGR;uniform vec4 uGB;uniform vec4 uGC;
+// how many steps the ray takes down into a hole, how often the place it stopped is halved, and how many steps look back towards the light
+#if defined(HQ)
+#define WSTEP 22
+#define WREF 4
+#define WSHAD 6
+#elif defined(GLOW)
+#define WSTEP 14
+#define WREF 3
+#define WSHAD 4
+#else
+#define WSTEP 9
+#define WREF 3
+#define WSHAD 0
+#endif
+in vec4 vWb;in vec4 vWp;in vec3 vWn;flat in uint vWm;uniform highp sampler2D uGT;uniform int uGR;uniform vec4 uGB;uniform vec4 uGC;uniform int uGN;uniform float uGE;
 vec4 gt(int r,int i){return texelFetch(uGT,ivec2(i,r),0);}
 // coarse and fine noise about zero, softened where the picture is too small to hold it
 vec2 gn(vec2 p,float fp){float l=log2(max(fp*512.,.001));return vec2(textureLod(uCau,p,l).b,textureLod(uCau,p*2.7+.37,l+1.43).a)-.5;}
@@ -29,48 +47,100 @@ float sat01(float x){return clamp(x,0.,1.);}
 // what runs in it at a place: threads of its second colour drawn out through the first
 vec3 gblood(vec2 p,float fp){vec4 c2=gt(int(uGC.w),7);vec2 z=gn(p*2.3,fp*2.3);float k=smoothstep(-.20,.02,z.x+z.y*.55+(c2.w-1.)*.25)*(.72+.5*z.y);return mix(uGB.rgb,c2.rgb,sat01(k)*step(.01,c2.w));}
 float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-uniform int uGN;uniform float uGE;
 // what glows with heat t: dull red, orange, straw
 vec3 ghot(float t){t=sat01(t);float q=t*t;return vec3(3.4*q,1.5*q*q,.42*q*q*q*t);}
 // a body that is dissolving goes from its wounds outward
 float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*WT,uGR),0);if(c.w<=0.)continue;float L=texelFetch(uGT,ivec2(i*WT+1,uGR),0).w;vec3 d=vWb.xyz-c.xyz;k=max(k,exp(-dot(d,d)/(L*L*2.2+.012)));}return k;}
+// a detail layer laid on a wall: p in metres, sc times in a metre, fp how much of a metre one pixel covers
+vec4 gdt(float l,vec2 p,float sc,float fp){return textureLod(uDet,vec3(p*sc,l),log2(max(fp*sc*float(textureSize(uDet,0).x),.001)));}
+// ───── the shape of a wound. Wound.at, line, depth and half (wounds.js) say the same in their own words: change one, change the other
+// T, fat: how thick the outer layer and the fat under it are. rel: how much the layers stand in and out of the wall. fine: where exactly each lip parted
+// ar, ad: the arms of a burst wound (where each starts and which way it runs; how long, how deep, how wide)
+struct WS{float L,W,D,lean,tilt,rag,end,wall,teeth,ties,ck,hole,pool,kind,T,fat,rel;vec2 fine;vec4 rim,o0,o1,d0,d1;vec4 ar[3];vec4 ad[3];};
+WS wLoad(int k,float fp){WS w;vec4 a=gt(uGR,k+1),b=gt(uGR,k+2),d=gt(uGR,k+3),m=gt(uGR,k+4),e=gt(uGR,k+7),q=gt(uGR,k+16);
+ w.L=a.w;w.W=max(b.w,fp*1.6*step(.004,b.w));w.D=d.x;w.lean=d.y;w.rag=d.z;w.kind=e.x;w.hole=e.y>0.?e.y:1e3;w.pool=e.w;w.rim=gt(uGR,k+15);w.end=q.x;w.wall=q.y;w.teeth=q.z;w.ties=q.w;w.tilt=gt(uGR,k+17).y;
+ w.o0=gt(uGR,k+8);w.o1=gt(uGR,k+9);w.d0=gt(uGR,k+10);w.d1=gt(uGR,k+11);w.ck=1./sqrt(1.+pow(w.W/max(w.D,.001)+abs(w.lean),2.));w.T=gt(int(m.x),0).w;w.fat=gt(int(m.y),0).w;w.rel=0.;w.fine=vec2(0.);return w;}
+// a smooth line through the eight places
+float wAt(vec4 a,vec4 b,float u){float v[8]=float[8](a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w);float f=clamp(u*.5+.5,0.,1.)*7.,i=min(floor(f),6.),x=f-i;int k=int(i);
+ float p0=v[max(k-1,0)],p1=v[k],p2=v[k+1],p3=v[min(k+2,7)];return p1+.5*x*(p2-p0+x*(2.*p0-5.*p1+4.*p2-p3+x*(3.*(p1-p2)+p3-p0)));}
+// at u along it: how far to the side the cut runs, how deep it is, half the width of the opening at the skin before the lips are made uneven
+vec3 wLine(in WS w,float u){float dk=clamp(wAt(w.d0,w.d1,u),0.,1.25),dp=dk;if(w.teeth>0.){float q=.5+.5*cos(u*w.teeth*PI+w.rim.y);dp*=.3+.7*q*q;}
+ return vec3(wAt(w.o0,w.o1,u),dp*w.D,w.W*pow(max(1.-u*u,0.),w.end)*(.3+.7*smoothstep(0.,.45,dk)));}
+// no two lips are alike: two waves along each, different on either side
+float wLip(in WS w,float u,float sd){return w.rag*(.55*sin(w.rim.x*u+w.rim.y+sd*1.7)+.3*sin(w.rim.z*u+w.rim.w-sd*2.3));}
+// a blunt blow bursts the skin in a star: three short arms leave the main split
+void wArms(inout WS w){for(int j=0;j<3;j++){float h=fract(w.rim.y*.37+float(j)*.618),uj=(float(j)-1.)*.5+(h-.5)*.3,sd=(j==1?-1.:1.)*(w.rim.x>6.5?1.:-1.);vec3 l=wLine(w,uj);
+ w.ar[j]=vec4(l.x+sd*l.z*.5,uj*w.L,normalize(vec2(sd,(h-.5)*1.7)));w.ad[j]=vec4(w.W*(1.5+2.*h),l.y*.75,l.z*.45,0.);}}
+// how far inside the hole a point is, in metres or a little less (under 0 it is in the flesh). p: across, along, down under the skin
+float wIn(in WS w,vec3 p){float e=max(p.z,0.),u=(p.y-w.tilt*e)/w.L;vec3 l=wLine(w,u);float x=p.x-l.x-w.lean*e,top=exp(-e*160.),sd=x<0.?-1.:1.,q=clamp(e/max(l.y,1e-4),0.,1.);
+ float hw=l.z*(1.+top*wLip(w,u,sd))+top*(sd<0.?w.fine.x:w.fine.y)*min(1.,l.z*250.);
+ // cords that the blow did not part cross the gap some way down
+ if(w.ties>0.){float a=u*w.ties*.5+w.rim.w*.13,tz=l.y*(.22+.4*fract(floor(a)*.37+w.rim.y));hw*=1.-smoothstep(.11,.03,abs(fract(a)-.5))*smoothstep(tz*.55,tz,e);}
+ float wl=hw*(1.-pow(q,w.wall));
+ #if WSHAD>0
+ // the skin's cut edge stands over a hollow, the fat under it swells into the gap in lobes, and the muscle below has drawn back
+ if(w.rel>0.){float fz=(e-w.T)/max(w.fat,1e-4);wl+=min(hw*.3,.0014)*w.rel*(.6*smoothstep(.25,1.,e/max(w.T,1e-4))*smoothstep(.4,0.,fz)-smoothstep(0.,.3,fz)*smoothstep(1.1,.8,fz)*(.8+.7*sin(p.y*1250.+w.rim.y)*sin(e*1700.+sd*2.))+smoothstep(1.,1.25,fz)*(1.-q));}
+ #endif
+ float d=min((wl-abs(x))*w.ck,min(l.y,w.hole)-p.z);
+ if(w.kind==2.)for(int j=0;j<3;j++){vec4 a=w.ar[j],b=w.ad[j];vec2 r=p.xy-a.xy-vec2(w.lean,w.tilt)*e;float al=dot(r,a.zw),s=clamp(al/b.x,0.,1.),dp=b.y*(1.-s);
+  d=max(d,min((b.z*(1.-s)*(1.-pow(clamp(e/max(dp,1e-4),0.,1.),w.wall))-abs(dot(r,vec2(-a.w,a.z)))-max(-al,0.))*w.ck,dp-p.z));}
+ return d;}
+// how much of a light reaches a place in the hole: look back along the light (l, in the wound's own directions) until the skin
+float wShade(in WS w,vec3 p,vec3 l){if(l.z>-.02)return 0.;float te=max(p.z,0.)/-l.z,r=1.;
+ #if WSHAD>0
+ for(int i=0;i<WSHAD;i++){float t=te*(float(i)+.6)/float(WSHAD);r=min(r,smoothstep(-.25,.55,wIn(w,p+l*t)/(.3*t+.0004)));}
+ #else
+ r=smoothstep(-.25,.55,wIn(w,p+l*te*.96)/(.3*te+.0004));
+ #endif
+ return r;}
+// where a ray first meets a rounded rod, or -1
+float wCap(vec3 ro,vec3 rd,vec3 pa,vec3 pb,float r){vec3 ba=pb-pa,oa=ro-pa;float baba=dot(ba,ba),bard=dot(ba,rd),baoa=dot(ba,oa),rdoa=dot(rd,oa),oaoa=dot(oa,oa),a=baba-bard*bard,b=baba*rdoa-baoa*bard,c=baba*oaoa-baoa*baoa-r*r*baba,h=b*b-a*c;
+ if(h>=0.&&a>1e-9){float t=(-b-sqrt(h))/a,y=baoa+t*bard;if(y>0.&&y<baba)return t;vec3 oc=y<=0.?oa:ro-pb;b=dot(rd,oc);c=dot(oc,oc)-r*r;h=b*b-c;if(h>0.)return -b-sqrt(h);}return -1.;}
+// dry stuff where it is cut, by the look of its matter (MATTER.look): x how much paler the new face is, y how strongly it is layered, z how many layers in a metre, w how stringy
+const vec4 WSA[15]=vec4[15](vec4(1.,0.,0.,0.),vec4(1.5,0.,0.,.7),vec4(1.6,.15,1500.,.3),vec4(1.5,0.,0.,.9),vec4(1.9,0.,0.,.8),vec4(1.15,0.,0.,.25),vec4(1.,0.,0.,0.),vec4(1.25,.5,2500.,0.),vec4(1.2,0.,0.,.2),vec4(1.5,.15,700.,0.),vec4(1.3,.35,5000.,0.),vec4(1.3,0.,0.,.6),vec4(.9,0.,0.,0.),vec4(.8,.4,900.,0.),vec4(1.05,.55,5200.,0.));
+// x rough, y wet shine, z how far light goes in, w how strong its grain stands
+const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,.8),vec4(.9,0.,0.,1.8),vec4(.75,0.,.1,1.7),vec4(.3,.4,1.,.7),vec4(.1,1.,0.,.8),vec4(.3,.3,.1,1.3),vec4(.5,.1,.2,1.6),vec4(.9,0.,0.,2.),vec4(.05,1.,.3,.6),vec4(.5,0.,0.,.35),vec4(.5,0.,0.,2.),vec4(1.,0.,0.,1.),vec4(.95,0.,.15,1.5));
 #endif`,
   f: `
 #ifdef WND
- vec3 wEm=vec3(0.);float wCoat=-1.;float wfp=max(length(dFdx(vWb.xyz)),length(dFdy(vWb.xyz)));
+ vec3 wEm=vec3(0.),wSh=vec3(1.);float wCoat=-1.,wCn=0.,wfp=max(length(dFdx(vWb.xyz)),length(dFdy(vWb.xyz)));
  if(vWm!=0u||dot(vWp,vec4(1.))>.004){
-  vec3 Vb=normalize(V*vR),nb=n0,Nb=normalize(N*vR);vec2 pu=w.x>.5?vWb.zy:w.y>.5?vWb.xz:vWb.xy;vec2 pn=gn(pu*3.1,wfp*3.1);
+  vec3 Vb=normalize(V*vR),nb=n0,Nb=normalize(N*vR),nO=normalize(vWn);vec2 pu=w.x>.5?vWb.zy:w.y>.5?vWb.xz:vWb.xy;vec2 pn=gn(pu*3.1,wfp*3.1);int ri=int(uGC.w);vec4 i9=gt(ri,9);
   // what was done long ago, and what has run over the skin
   float fl=vWp.x*1.5+(.5-dt.b)*.35+pn.y*.7+pn.x*.4;fl=smoothstep(.42,.56,fl)*step(.02,vWp.x);
   float dr=smoothstep(.40,.62,vWp.y*1.4+(.5-dt.b)*.4+pn.y*.8+pn.x*.3)*step(.02,vWp.y);
   float ru=vWp.z*1.5+pn.x*.9+pn.y*.35;float ruk=smoothstep(.50,.60,ru)*step(.02,vWp.z);
   float sc=smoothstep(.25,.85,vWp.w*1.5+pn.x*.7+pn.y*.4)*step(.02,vWp.w);
   vec3 rc=alb*vec3(.5,.42,.45);
-  if(ruk>0.){int ri=int(uGC.w);vec4 a0=gt(ri,0),a1=gt(ri,1),a2=gt(ri,2);float z=smoothstep(.55,1.25,ru);rc=mix(a0.rgb,mix(a1.rgb,a2.rgb,smoothstep(.45,1.,z)),smoothstep(.0,.35,z))*(.55+.6*dt.b)*.6;alb=mix(alb,rc,ruk);rough=mix(rough,.34,ruk);metal*=1.-ruk;ao*=mix(1.,.72,ruk);
+  if(ruk>0.){vec4 a0=gt(ri,0),a1=gt(ri,1),a2=gt(ri,2);float z=smoothstep(.55,1.25,ru);rc=mix(a0.rgb,mix(a1.rgb,a2.rgb,smoothstep(.45,1.,z)),smoothstep(.0,.35,z))*(.55+.6*dt.b)*.6;alb=mix(alb,rc,ruk);rough=mix(rough,.34,ruk);metal*=1.-ruk;ao*=mix(1.,.72,ruk);
    Nb=normalize(Nb+ruk*vec3(pn.x,pn.y,-pn.x)*.55);}
   if(dr>0.)alb=mix(alb,gblood(pu,wfp)*.42+vec3(.003),dr*.8);rough=mix(rough,.55,dr*.7);
-  // the wounds themselves: find the one this ray goes deepest into, and gather lips, bruises and runs from all of them
-  float bt=0.,lip=0.,br=0.,run=0.,edg=0.,crk=0.;int bi=-1;vec4 hp=vec4(0.);vec3 ln=vec3(0.);vec3 lipc=vec3(0.);uint m=vWm;
+  // the wounds themselves: find the two this place lies deepest in, and gather lips, bruises and runs from all of them
+  float e0=-vWb.w,vz=max(dot(Vb,nO),.06),b1=-1.,b2=-1.,lip=0.,br=0.,run=0.,edg=0.,crk=0.;int k1=-1,k2=-1;WS S1,S2;vec3 p1=vec3(0.),p2=vec3(0.),r1=vec3(0.),r2=vec3(0.),ln=vec3(0.),lipc=vec3(0.);uint m=vWm;
   for(int i=0;i<16;i++){if(m==0u)break;bool on=(m&1u)==1u;m>>=1u;if(!on)continue;int k=i*WT;
-   vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),g=gt(uGR,k+5),f=gt(uGR,k+6);
-   vec3 q=vWb.xyz-c.xyz,s=cross(n.xyz,t.xyz);float L=t.w,W=max(n.w,wfp*2.6*step(.004,n.w)),D=d.x,y=dot(q,t.xyz),x=dot(q,s),h=min(dot(q,n.xyz)+vWb.w,0.);
-   float x0=x;vec2 z=gn(vec2(y*3.2+e.z*7.3,e.z*3.1+x*1.3),wfp*3.2);x+=(z.x*1.7+z.y*.8)*W*d.z;
-   float u=y/L,v=x/W,r2=u*u+v*v,r=sqrt(r2)+1e-4,C=D*(1.-r2)+h;
-   if(C>0.){vec3 vv=vec3(dot(Vb,s),dot(Vb,t.xyz),max(dot(Vb,n.xyz),.08));float iL=1./(L*L),iW=1./(W*W),A=-D*(vv.y*vv.y*iL+vv.x*vv.x*iW),B=-vv.z+2.*D*(y*vv.y*iL+x*vv.x*iW);
-    float ta=2.*C/max(-B+sqrt(max(B*B-4.*A*C,0.)),1e-5);if(ta>bt){bt=ta;bi=i;hp=vec4(x-vv.x*ta,y-vv.y*ta,ta*vv.z,C);}}
-   vec3 go=s*v/W+t.xyz*u/L;float gm_=length(go)+1e-5;float de=C>0.?0.:(r-1.)*r/gm_;if(h<-D)de=max(de,-h-D);go/=gm_;
-   vec4 o1=gt(int(e.x),1);float lw=W*.45+.007,cr=(de-.38*lw)/(.62*lw),bp=d.w*exp(-cr*cr);lip=max(lip,bp/max(d.w,1e-4)*step(1e-4,d.w));ln+=go*(2.*cr/(.62*lw))*bp;
-   br=max(br,f.w*exp(-de*de/(W*W*3.5+.0016))*(.7+pn.x));float ew=.0026+wfp*.6;float ed=smoothstep(ew*2.4,ew*.3,de)*step(C,0.)*sat01(.55+z.y*1.6);if(ed>edg){edg=ed;lipc=gt(int(e.x),0).rgb;}
+   vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),g=gt(uGR,k+5),f=gt(uGR,k+6);WS S=wLoad(k,wfp);vec4 o1=gt(int(e.x),1);
+   vec3 q=vWb.xyz-c.xyz,s=cross(n.xyz,t.xyz);float x=dot(q,s),y=dot(q,t.xyz),u=y/S.L,fc=dot(nO,n.xyz);vec2 z=gn(vec2(y*3.2+e.z*7.3,e.z*3.1+x*1.3),wfp*3.2);
+   // where exactly it parted: skin along its own small relief; cloth and rope thread by thread, each a different length
+   float fi=(dt.b-.5)*.0022+z.y*.0012;if(o1.z==1.||o1.z==3.){float th=floor(y*(o1.z==1.?700.:190.));S.fine=-(o1.z==1.?.004:.007)*vec2(gh(vec2(th,e.z)),gh(vec2(th,e.z+3.)))+fi;}else S.fine=vec2(fi);
+   S.rel=i9.x<2.5?1.:i9.x==13.?.5:0.;if(o1.z==0.)S.T=max(S.T,.004);
+   vec3 l=wLine(S,u);float xr=x-l.x,sd=xr<0.?-1.:1.,hw=l.z*(1.+wLip(S,u,sd))+(sd<0.?S.fine.x:S.fine.y)*min(1.,l.z*250.),ox=max(abs(xr)-hw,0.),oy=max(abs(u)-1.,0.)*S.L;
+   float sI=min(hw-abs(xr),(fc-.15)*.04),de=length(vec2(ox,oy))+max(.15-fc,0.);vec3 go=normalize(s*sd*(ox+1e-5)+t.xyz*sign(u)*oy);
+   if(S.kind==2.){wArms(S);float a=wIn(S,vec3(x,y,0.));sI=max(sI,a);de=min(de,max(-a/S.ck,0.));}
+   if(sI>b1){b2=b1;k2=k1;S2=S1;p2=p1;r2=r1;b1=sI;k1=k;S1=S;p1=vec3(x,y,e0);r1=vec3(-dot(Vb,s),-dot(Vb,t.xyz),vz);}
+   else if(sI>b2){b2=sI;k2=k;S2=S;p2=vec3(x,y,e0);r2=vec3(-dot(Vb,s),-dot(Vb,t.xyz),vz);}
+   float lw=S.W*.45+.007,cl=(de-.38*lw)/(.62*lw),bp=d.w*exp(-cl*cl);lip=max(lip,bp/max(d.w,1e-4)*step(1e-4,d.w));ln+=go*(2.*cl/(.62*lw))*bp;
+   float sp=gt(uGR,k+14).w;br=max(br,f.w*exp(-de*de/((S.W*S.W*3.5+.0016)*(1.+3.*sp)))*(.7+pn.x));
+   float ew=.0026+wfp*.6,ed=smoothstep(ew*2.4,ew*.3,de)*step(sI,0.)*sat01(.55+z.y*1.6);if(ed>edg){edg=ed;lipc=gt(int(e.x),0).rgb;}
    if(o1.w>0.){ // brittle things craze: jagged lines running out from the blow
-    float an=atan(x0,y+L*.3*sign(y))/TAU*9.+e.z*13.,rd=length(vec2(x0,y*.6));vec2 zz=gn(vec2(rd*5.+floor(an)*3.7,e.z*9.),wfp*5.);an+=zz.x*.9+zz.y*.35;float j=floor(an),l=W*1.5+o1.w*(.35+.9*gh(vec2(j,e.z*17.)));float fw=abs(fract(an)-.5)*TAU/9.*rd;
-    float ck=smoothstep(.0012+wfp*.8,.0,fw-.0016*smoothstep(l,.0,rd))*smoothstep(l,l*.8,rd);float ring=smoothstep(.0011+wfp*.8,.0,abs(rd-l*(.45+.12*gh(vec2(j,3.))))-.0005)*step(.45,gh(vec2(j,7.)));crk=max(crk,max(ck,ring*step(rd,l))*step(C,0.));}
+    float an=atan(x,y+S.L*.3*sign(y))/TAU*9.+e.z*13.,rd=length(vec2(x,y*.6));vec2 zz=gn(vec2(rd*5.+floor(an)*3.7,e.z*9.),wfp*5.);an+=zz.x*.9+zz.y*.35;float j=floor(an),ll=S.W*1.5+o1.w*(.35+.9*gh(vec2(j,e.z*17.)));float fw=abs(fract(an)-.5)*TAU/9.*rd;
+    float ck=smoothstep(.0012+wfp*.8,.0,fw-.0016*smoothstep(ll,.0,rd))*smoothstep(ll,ll*.8,rd);float ring=smoothstep(.0011+wfp*.8,.0,abs(rd-ll*(.45+.12*gh(vec2(j,3.))))-.0005)*step(.45,gh(vec2(j,7.)));crk=max(crk,max(ck,ring*step(rd,ll))*step(sI,0.));}
    // what runs out goes downhill: streaks that start all along the cut and give out at different lengths
-   if(g.w>.004){vec3 lt=normalize(cross(g.xyz,n.xyz)+1e-5);float a=dot(q,g.xyz),bq=dot(q,lt),tl=dot(t.xyz,lt),tg=dot(t.xyz,g.xyz);float ys=clamp(bq/(abs(tl)<.15?(tl<0.?-.15:.15):tl),-L*.92,L*.92),da=a-ys*tg,ov=abs(bq-ys*tl);
+   if(g.w>.004){vec3 lt=normalize(cross(g.xyz,n.xyz)+1e-5);float a=dot(q,g.xyz),bq=dot(q,lt),tl=dot(t.xyz,lt),tg=dot(t.xyz,g.xyz);float ys=clamp(bq/(abs(tl)<.15?(tl<0.?-.15:.15):tl),-S.L*.92,S.L*.92),da=a-ys*tg,ov=abs(bq-ys*tl);
     float mw=(textureLod(uCau,vec2(da*2.3+e.z*5.,e.z*9.+floor(bq*30.)*.13),2.).b-.5)*.022*smoothstep(0.,.08,da);float cx=(bq+mw)*21.+e.z*31.;float id=floor(cx),hh=gh(vec2(id,e.z*7.)),h2=gh(vec2(id+.5,e.z*3.));float len=g.w*(.22+.78*hh*hh);
-    float cw=.24+.30*h2;float bead=smoothstep(len,len*.75,da)*(1.+.5*smoothstep(len*.7,len*.97,da));float st=smoothstep(cw*bead+.10,cw*bead-.06,abs(fract(cx)-.5))*step(da,len)*step(-W*1.2,da)*smoothstep(.022,.004,ov)*step(.12,hh);
-    float dn_=dot(go,g.xyz),ds=de*(1.6-1.15*dn_)*(1.-.35*dot(go,t.xyz)),mr=.010+.42*W;float sm=smoothstep(.40,.50,exp(-ds/mr)*(.35+.6*f.y)+z.y*.55+z.x*.35-.02);
-    vec2 sq=vec2(y,x0)*42.+e.z*19.,si=floor(sq);float sh=gh(si);float sp=smoothstep(.34*sh,.34*sh-.10,length(fract(sq)-.5-vec2(gh(si+3.)-.5,sh-.5)*.4))*step(gh(si+7.),exp(-ds/(mr*3.2))*.75*f.y);
-    run=max(run,max(st,max(sm,sp)*step(.05,f.y))*smoothstep(-D*2.5,-D*.6,h));}
+    float cw=.24+.30*h2;float bead=smoothstep(len,len*.75,da)*(1.+.5*smoothstep(len*.7,len*.97,da));float st=smoothstep(cw*bead+.10,cw*bead-.06,abs(fract(cx)-.5))*step(da,len)*step(-S.W*1.2,da)*smoothstep(.022,.004,ov)*step(.12,hh);
+    float dn_=dot(go,g.xyz),ds_=de*(1.6-1.15*dn_)*(1.-.35*dot(go,t.xyz)),mr=.010+.42*S.W;float sm=smoothstep(.40,.50,exp(-ds_/mr)*(.35+.6*f.y)+z.y*.55+z.x*.35-.02);
+    vec2 sq=vec2(y,x)*42.+e.z*19.,si=floor(sq);float sh_=gh(si);float sp_=smoothstep(.34*sh_,.34*sh_-.10,length(fract(sq)-.5-vec2(gh(si+3.)-.5,sh_-.5)*.4))*step(gh(si+7.),exp(-ds_/(mr*3.2))*.75*f.y);
+    run=max(run,max(st,max(sm,sp_)*step(.05,f.y))*smoothstep(-.1,.25,fc));}
   }
   alb*=mix(vec3(1.),uGC.rgb,sat01(br));
   if(crk>0.){alb*=1.-.85*crk;ao*=1.-.6*crk;rough=mix(rough,.8,crk);}
@@ -79,35 +149,90 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*WT,
   Nb=normalize(Nb+ln*(1.-.5*wetk));
   if(edg>0.){alb=mix(alb,lipc,edg*.6);rough=mix(rough,.35,edg);}
   // wet: levels the small relief under it and takes a hard little light
-  if(wetk>0.){vec2 op=gt(int(uGC.w),5).yz;float th=mix(op.x*.7,op.x,sat01(wetk*.6+vWp.x*.6-pn.x*.8));vec3 tint=mix(vec3(1.),uGB.rgb/max(max(uGB.r,uGB.g),max(uGB.b,1e-4)),.8)*.62;
+  if(wetk>0.){vec2 op=gt(ri,5).yz;float th=mix(op.x*.7,op.x,sat01(wetk*.6+vWp.x*.6-pn.x*.8));vec3 tint=mix(vec3(1.),uGB.rgb/max(max(uGB.r,uGB.g),max(uGB.b,1e-4)),.8)*.62;
    vec3 bl=gblood(pu+pn*.02,wfp);float rd_=sat01((bl.r-bl.b)*9.);th=mix(th,max(th,.88),rd_);alb=mix(alb,mix(alb*tint,bl*(.7+.6*dt.b),th),wetk);rough=mix(rough,op.y,wetk);metal*=1.-wetk*th;Nb=normalize(mix(Nb,nb+vec3(pn.x,pn.y,pn.x)*.12,wetk*.6));wCoat=wetk;wEm+=bl*wetk*(uGB.w*th*(1.-rd_)+.22*rd_);}
-  if(bi>=0){ // down inside
-   int k=bi*WT;vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),f=gt(uGR,k+6);n.w=max(n.w,wfp*2.6*step(.004,n.w));vec3 s=cross(n.xyz,t.xyz);int ro=int(e.x),ri=int(e.y);
-   vec4 o0=gt(ro,0),o1=gt(ro,1),o2=gt(ro,2),o3=gt(ro,3),i0=gt(ri,0),i1=gt(ri,1),i2=gt(ri,2),i3=gt(ri,3),i4=gt(ri,4);
-   float D=d.x,z=hp.z,df=sat01(z/D);vec3 Nw=normalize(vec3(-2.*D*hp.x/(n.w*n.w),-2.*D*hp.y/(t.w*t.w),1.));
-   vec2 P=vec2((hp.x<0.?-1.:1.)*length(vec2(hp.x,D*hp.x*hp.x/(n.w*n.w))),hp.y);float dl=wfp*512.;float jl=pn.y*.011+pn.x*.007;bool out_=z+jl*.6<o0.w;vec4 ly=out_?vec4(o2.w,o3.w,0.,0.):vec4(i3.w,i4.w,0.,0.);
-   vec4 dd=textureLod(uDet,vec3(P*ly.y+e.z,ly.x),log2(max(dl*ly.y,.001)));vec2 dnw=dd.xy*2.-1.;float zz=z+(dd.b-.5)*.009+jl;
-   vec3 ca;float cr,cm=0.,cs=.4,cc=0.;
-   if(out_){ca=o0.rgb*(.55+.9*dd.b);cr=clamp(o2.z+(dd.a-.5)*.4,.08,1.);cm=o2.y;cs=0.;Nw=normalize(Nw+vec3(dnw*o2.x,0.));}
-   else{float dz=zz-o0.w;ca=mix(i0.rgb,i1.rgb,smoothstep(i0.w*.7,i0.w*1.15,dz));ca=mix(ca,i2.rgb,smoothstep(i2.w*.75,i2.w*1.1,dz));ca*=.45+1.05*dd.b;cr=clamp(i4.x+(dd.a-.5)*.35,.07,1.);cs=i4.y;cc=i4.z;
-    float fi=gt(ri,5).w;if(fi>0.){vec2 fq=vec2(P.x*2.2+e.z*3.,P.y*15.+pn.x*.5);float st=gn(fq,wfp*15.).x+.5*gn(fq*vec2(1.7,2.9)+.31,wfp*40.).y,sk=smoothstep(-.17,.17,st);ca*=mix(1.,.38+1.05*sk,fi);dnw.y+=(sk-.5)*1.5*fi;ca=mix(ca,i0.rgb*.75,fi*.55*smoothstep(.20,.31,st)*(1.-df*.5));}
-    vec4 bo=gt(ri,8);if(bo.w>0.){float bk=smoothstep(bo.w,bo.w+.007,z+pn.x*.010+pn.y*.006);if(bk>0.){float gr=smoothstep(.10,.0,abs(gn(P*vec2(9.,3.)+e.z*9.,wfp*9.).x));vec3 bc=bo.rgb*(.62+.6*dd.b)*(1.-.5*gr);bc=mix(bc,uGB.rgb*.8,.55*smoothstep(.02,.22,pn.y+.12*f.y));ca=mix(ca,bc,bk);cr=mix(cr,.34,bk);cs=mix(cs,.25,bk);dnw*=1.-.75*bk;}}
-    Nw=normalize(Nw+vec3(dnw*i1.w,0.));
-    if(i3.w==23.)wEm+=(vec3(1.7,.16,.012)+vec3(3.4,1.4,.2)*df)*smoothstep(.75,.15,dd.b)*(1.-.85*f.z);
-    // light down there is never even: it drifts, and gathers in the deepest of it
-    if(i3.r+i3.b>.001)wEm+=i3.rgb*df*df*(.35+.9*dd.b)*(1.-.6*f.z)*(.12+2.6*smoothstep(-.16,.24,gn(P*5.+uT*vec2(.011,-.017)+e.z*7.,wfp*5.).x+(df-.6)*.25));
-    if(i2.w<9.&&i4.w<0.){} }
+  if(b1>-wfp*.6){ // down inside: walk the eye's ray into the hole until it meets a wall
+   bool two=k2>=0&&b2>-.02;float tau=0.,tq=0.,dq=0.,in_=smoothstep(-wfp*.6,wfp*.6,b1);wEm*=1.-in_;
+   for(int i=0;i<WSTEP;i++){dq=wIn(S1,p1+r1*tau);if(two)dq=max(dq,wIn(S2,p2+r2*tau));if(dq<wfp*.12)break;tq=tau;tau+=max(dq*.9,wfp*.25);}
+   for(int i=0;i<WREF;i++){float tm=.5*(tq+tau),dm=wIn(S1,p1+r1*tm);if(two)dm=max(dm,wIn(S2,p2+r2*tm));if(dm>0.)tq=tm;else tau=tm;}
+   if(two&&wIn(S2,p2+r2*tau)>wIn(S1,p1+r1*tau)){S1=S2;p1=p2;r1=r2;k1=k2;}
+   int k=k1;vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),e=gt(uGR,k+4),g=gt(uGR,k+5),f=gt(uGR,k+6);vec3 s=cross(n.xyz,t.xyz),p=p1+r1*tau;
+   // which way the wall faces there
+   float hh=max(wfp*.6,.0004),d0=wIn(S1,p);vec3 gr=vec3(wIn(S1,p+vec3(hh,0.,0.)),wIn(S1,p+vec3(0.,hh,0.)),wIn(S1,p+vec3(0.,0.,hh)))-d0;vec3 Nw=normalize(s*gr.x+t.xyz*gr.y-nO*gr.z+nO*1e-7);
+   // the bones under it: does the ray meet one before the wall, or does the wall run through one?
+   int nB=int(gt(uGR,k+17).x),bj=-1;float tb=1e3,rho=1.,brr=.01;bool bs=false;vec3 X0=vWb.xyz+nO*vWb.w,Xh=X0-Vb*tau,bax=vec3(0.,1.,0.);
+   for(int j=0;j<nB;j++){vec4 A=gt(uGR,k+20+j*3),B=gt(uGR,k+21+j*3);vec3 ba=B.xyz-A.xyz;float bb=dot(ba,ba),hx=clamp(dot(Xh-A.xyz,ba)/bb,0.,1.),r=mix(A.w,B.w,hx),tc=wCap(X0,-Vb,A.xyz,B.xyz,r);
+    if(tc>0.&&tc<tau+.003&&tc<tb){tb=tc;bj=j;bs=true;vec3 X=X0-Vb*tc;Nw=normalize(X-A.xyz-ba*clamp(dot(X-A.xyz,ba)/bb,0.,1.));rho=1.;bax=ba;brr=r;}
+    else if(!bs){float ds_=length(Xh-A.xyz-ba*hx)/r;if(ds_<rho){rho=ds_;bj=j;bax=ba;brr=r;}}}
+   if(bs){tau=tb;p=p1+r1*tau;Xh=X0-Vb*tau;}
+   // what has run into it stands level in the low part: the ray may meet that surface first
+   vec3 gw=vec3(dot(g.xyz,s),dot(g.xyz,t.xyz),-dot(g.xyz,n.xyz)),pv=p;float pth=0.;bool pl=false;
+   if(S1.pool<1e2){float h0=dot(gw,p1),h1=dot(gw,p);if(h1>S1.pool){float tw=h0>=S1.pool?0.:tau*(S1.pool-h0)/(h1-h0);pth=tau-tw;pl=true;pv=p1+r1*tw;}}
+   int ro=int(e.x);vec4 o0=gt(ro,0),o1=gt(ro,1),o2=gt(ro,2),o3=gt(ro,3),i0=gt(ri,0),i1=gt(ri,1),i2=gt(ri,2),i3=gt(ri,3),i4=gt(ri,4),i5=gt(ri,5);
+   float pz=max(p.z,0.),u=(p.y-S1.tilt*pz)/S1.L;vec3 l=wLine(S1,u);float xr=p.x-l.x-S1.lean*pz,sd=xr<0.?-1.:1.,df=sat01(pz/max(min(l.y,S1.hole),1e-4)),il=i9.x;
+   vec2 P=vec2(sd*(abs(xr)+pz),p.y)+e.z*3.;vec3 Xr=Xh-c.xyz,gv=normalize(gt(uGR,k+14).xyz+1e-5),T1=normalize(cross(Nw,t.xyz)+1e-4*s),T2=cross(Nw,T1);
+   float zz=pz*(1.+.3*pn.y)+pn.x*.0012,cr=.5,cm=0.,cs=.4,cc=0.,sub=-1.,tl=0.,ts=8.,sec=0.,hb=.5;vec3 ca=vec3(0.),base=vec3(0.),bum=vec3(0.);bool gone=!bs&&p.z>S1.hole-.0006;float To=o1.z==0.?max(o0.w,.004):o0.w;
+   if(bj>=0&&(bs||rho<1.)){ // a bone: its own skin where the ray meets it from outside, its cut face where the hole runs through it
+    int rb=int(gt(uGR,k+22+bj*3).y);vec4 q0=gt(rb,0),q1=gt(rb,1),q2=gt(rb,2),q3=gt(rb,3);sub=max(q1.z,1.);base=q0.rgb;tl=q2.w;ts=q3.w;sec=bs?0.:1.;gv=normalize(bax);gone=false;}
+   else if(gone||il==4.&&zz>=To){gone=true;}
+   else if(zz<To){
+    if(o1.z==0.){ // living skin, cut through: the thin dark outside of it, then the pale hide, clean, bleeding from many small points
+     float q=zz/To;vec4 dd=gdt(o2.w,P,o3.w*2.,wfp);hb=dd.b;ca=mix(alb*.8,mix(vec3(.86,.78,.72),o0.rgb*1.3,.4),smoothstep(.1,.32,q))*(.75+.5*dd.b);cr=.45;cs=.7;cc=.25;
+     ca=mix(ca,uGB.rgb*.8,f.y*(1.-f.z)*smoothstep(.55,.75,dd.a+pn.y*.4)*.7*i5.y);}
+    else{sub=o1.z;base=o0.rgb;tl=o2.w;ts=o3.w;}}
+   else if(il>=5.&&il<=11.){float dz=zz-To;sub=il==5.?4.:il==6.?3.:il==7.?5.:il==8.?8.:il==9.?9.:il==10.?12.:13.;sec=1.;base=mix(i0.rgb,mix(i1.rgb,i2.rgb,smoothstep(i2.w*.75,i2.w*1.1,dz)),smoothstep(i0.w*.7,i0.w*1.15,dz));tl=i3.w;ts=i4.w;}
+   else{ // flesh, layer under layer
+    float dz=zz-To,fz=dz/max(i0.w,1e-4),fi=i5.w;
+    // fat stands in lobes, each in its own thin skin
+    vec4 dg=gdt(${GORE_L('REEF')},P,26.,wfp);vec3 cf=mix(i0.rgb*vec3(.8,.5,.42),i0.rgb,smoothstep(.2,.5,dg.b))*(.72+.4*dg.b);
+    // muscle lies in bundles along the limb: cut along them it shows their length, cut across them their ends
+    float ac=smoothstep(.45,.8,abs(dot(Nw,gv)));vec3 fa=normalize(cross(gv,Nw)+1e-4*s),a1=normalize(cross(gv,n.xyz)+1e-4*s);float fu=dot(Xr,gv),fv=dot(Xr,fa);
+    vec2 st=gn(vec2(fu*2.2+e.z*3.,fv*30.),wfp*30.);float sk=smoothstep(-.17,.17,st.x+.5*st.y);vec4 dm=gdt(${GORE_L('FLESH')},vec2(fv,fu*.5)+e.z,i4.w*1.6,wfp);float sl=smoothstep(.6,.8,dm.b);
+    // a mantle is wound in fine rings round the animal instead
+    if(il==13.){sk=.5+.5*sin(fu*2600.+st.x*7.);sl=0.;ac=0.;}
+    vec4 dc=gdt(${GORE_L('LEATHER')},vec2(dot(Xr,a1),dot(Xr,cross(gv,a1))),24.,wfp);
+    vec3 cu=i1.rgb*mix(1.,mix((.45+.95*sk)*(.8+.4*dm.b),.5+.9*dc.b,ac),fi);cu=mix(cu,i0.rgb*.75,fi*.55*mix(sl,smoothstep(.3,.15,dc.b),ac)*(1.-df*.5));cu=mix(cu,i2.rgb*(.6+.8*dc.b),max(smoothstep(i2.w*.75,i2.w*1.1,dz),smoothstep(.6,1.,df)*.7));
+    float mu=smoothstep(.85,1.05,fz),fs=exp(-pow((fz-1.02)/.12,2.))*step(.4,fi);
+    ca=mix(cf,cu,mu);ca=mix(ca,vec3(.8,.82,.86)*(.75+.5*dg.a),fs*.8);cr=mix(clamp(i4.x+(dg.a-.5)*.3*(1.-mu),.07,1.),.16,fs);cs=i4.y;cc=max(i4.z,fs);hb=mix(dg.b,dc.b,mu);
+    bum=(T1*(dg.x*2.-1.)+T2*(dg.y*2.-1.))*(1.-mu)*.9+fa*(sk-.5)*1.1*fi*(1.-ac)*mu;}
+   if(sub>0.){ // dry stuff: paler where it is new, layered or stringy as its kind is
+    int si=int(sub);vec4 A=WSA[si],B=WSB[si];if(sub==8.&&sec<.5)tl=${GORE_L('IVORY')};vec4 dd=gdt(tl,P,ts,wfp);hb=dd.b;bool wy=sub==11.||sub==5.;
+    float fb=1.,la=0.;vec3 ax=wy?t.xyz:gv,fa=normalize(cross(ax,Nw)+1e-4*s);
+    if(A.w>0.){vec2 st=gn(vec2(dot(Xr,ax)*2.+e.z*3.,dot(Xr,fa)*(sub==11.?150.:45.)),wfp*45.);float sk=smoothstep(-.17,.17,st.x+.5*st.y);fb=1.-A.w*.6*(1.-sk);bum+=fa*(sk-.5)*A.w;}
+    if(A.y>0.)la=A.y*(.5+.5*sin(zz*A.z+dd.b*2.5));
+    ca=base*mix(1.,A.x,sec>.5||bj<0?1.:0.)*(.5+dd.b)*fb*(1.-la);cr=clamp(B.x+(dd.a-.5)*.3,.04,1.);cc=B.y;cs=B.z;bum+=(T1*(dd.x*2.-1.)+T2*(dd.y*2.-1.))*B.w*.5;
+    if(sub==11.){cm=1.;cr=clamp(o2.z*.6+(1.-fb)*.3,.05,1.);}
+    if(sub==8.&&bj>=0){
+     // a bone cut through: the hard rind, then the sponge with the marrow in it. Whole, it wears a thin wet sheet
+     if(sec>.5){float sp=smoothstep(.8,.64,rho);vec4 dm=gdt(${GORE_L('MARROW')},P,26.,wfp);ca=mix(base*1.15*(.8+.3*dd.b),mix(base*.8,vec3(.3,.03,.025),smoothstep(.6,.35,dm.b)),sp);cr=mix(.35,.6,sp);cc=.3;hb=mix(dd.b,dm.b,sp);}
+     else{float pe=smoothstep(-.1,.25,gn(P*40.,wfp*40.).x+.2);ca=mix(ca,mix(base,i1.rgb,.35)*.9,pe*.6);cc=.6;cr=.3;}}
+    // a branch cut through shows its rings, and the dark pith in the middle
+    if(sub==4.&&bj>=0&&sec>.5)ca*=(.75+.25*sin(rho*brr*1500.+dd.b*3.))*smoothstep(.04,.16,rho);}
+   Nw=normalize(Nw+bum);
+   if(gone){ // through into the hollow behind: dark, and what lies in there a little way off
+    vec4 og=gt(ri,10);vec2 zq=gn((p.xy+r1.xy*(.02/max(r1.z,.2)))*1.9+e.z*9.,wfp*2.);float lump=smoothstep(-.25,.3,zq.x+zq.y*.6);
+    ca=il==4.?vec3(.004):og.rgb*(.25+.75*lump)*.5;cr=il==4.?.9:.22;cs=il==4.?0.:.6;cc=il==4.?0.:.8;cm=0.;Nw=normalize(mix(nO,Nw,.2)+s*zq.x*1.2+t.xyz*zq.y*1.2);df=1.;}
    // roe: packed in the depth of it, each with a dark eye
-   float rd=gt(ri,5).x;if(rd>0.&&!out_&&df>.30){vec2 q=P/.0125+e.z*40.+pn*.7,id=floor(q),fr=fract(q)-.5;float h=gh(id),h2=gh(id+9.7);vec2 of=vec2(h-.5,h2-.5)*.34;float rr=.36+.16*h2,ds=length(fr-of)/rr;
-    if(ds<1.&&h<rd*smoothstep(.30,.62,df+pn.x*.4)){vec2 w2=(fr-of)/rr;vec3 sn=vec3(w2,sqrt(1.-ds*ds));float eye=smoothstep(.36,.24,length(w2-vec2(h2-.5,h-.4)*.7));vec4 rc=gt(ri,6);ca=mix(rc.rgb*(.55+.6*sn.z),vec3(.006,.008,.010),eye*.92);cr=.16;cs=1.;cc=1.;Nw=normalize(mix(Nw,sn,.85));wEm+=rc.rgb*rc.w*(1.-eye)*(.3+.7*sn.z);}}
-   // some of it stands in the bottom
-   float lev=f.y*.30*(1.-f.z);float pool=smoothstep(1.-lev,1.-lev+.10,df+pn.y*.22)*step(.05,lev);ca*=mix(1.,.30,smoothstep(.15,1.,df));ca=mix(ca,gblood(P,wfp)*.35,pool*.8);cr=mix(cr,.05,pool);Nw=normalize(mix(Nw,vec3(pn.x*.25,pn.y*.25,1.),pool*.7));cc=max(cc*(1.-.5*f.z),pool);wEm+=uGB.rgb*uGB.w*pool*.8;
-   ca*=mix(1.,.42,f.z);cr=mix(cr,.62,f.z*.6);
-   {float cr_=gt(uGR,k+4).w;if(cr_>0.&&cm<.5){ca=mix(ca,vec3(.013,.010,.009)*(.5+1.4*dd.b),cr_*.9);cr=mix(cr,.88,cr_);cs*=1.-cr_;cc*=1.-cr_;}}
-   if(f.x>0.){float hv=cm>.5?.55+dd.b*.35:.30+.75*smoothstep(.20,.02,abs(gn(P*7.+e.z*5.,wfp*7.).x+(dd.b-.5)*.22));wEm+=ghot(f.x*1.25*hv+(df-.7)*.35*f.x);}
-   float in_=smoothstep(0.,1.5,hp.w/(D*2.2*wfp/n.w+1e-5));
-   alb=mix(alb,ca,in_);rough=mix(rough,cr,in_);metal=mix(metal,cm,in_);sss=mix(sss,cs,in_);em*=1.-in_;ao=mix(ao,min(ao,1.)*mix(.95,.22,df*df*(1.-.5*pool)),in_);wCoat=mix(max(wCoat,0.),cc,in_);
-   Nb=normalize(mix(Nb,s*Nw.x+t.xyz*Nw.y+n.xyz*Nw.z,in_));
+   float rd=i5.x;if(rd>0.&&sub<0.&&!gone&&zz>To+i0.w&&df>.25){vec2 q=P/.0042+e.z*40.,id=floor(q),fr=fract(q)-.5;float h=gh(id),h2=gh(id+9.7);vec2 of=vec2(h-.5,h2-.5)*.3;float rr=.3+.1*h2,ds_=length(fr-of)/rr;
+    if(ds_<1.&&h<rd*3.*smoothstep(.05,.3,gn(P*4.+e.z*3.,wfp*4.).x+df*.25)){vec2 w2=(fr-of)/rr;vec3 sn=vec3(w2,sqrt(1.-ds_*ds_));float eye=smoothstep(.42,.28,length(w2-vec2(h2-.5,h-.4)*.6));vec4 rq=gt(ri,6);ca=mix(rq.rgb*(.45+.7*sn.z),vec3(.006,.008,.010),eye*.92);cr=.14;cs=1.;cc=1.;Nw=normalize(mix(Nw,T1*sn.x+T2*sn.y+Nw*sn.z,.9));wEm+=rq.rgb*rq.w*(1.-eye)*(.3+.7*sn.z);}}
+   if(i3.w==23.)wEm+=(vec3(1.7,.16,.012)+vec3(3.4,1.4,.2)*df)*smoothstep(.75,.15,hb)*(1.-.85*f.z);
+   // light down there is never even: it drifts, and gathers in the deepest of it
+   if(i3.r+i3.b>.001)wEm+=i3.rgb*df*df*(.35+.9*hb)*(1.-.6*f.z)*(.12+2.6*smoothstep(-.16,.24,gn(P*5.+uT*vec2(.011,-.017)+e.z*7.,wfp*5.).x+(df-.6)*.25));
+   // what runs out films the walls, most where it gathers, and sets dark as it dries. In the low part it stands
+   vec3 bl=gblood(P,wfp);float wt=f.y*(1.-.6*f.z),tr=smoothstep(-.1,.2,gn(vec2(P.y*14.+e.z,P.x*1.6),wfp*14.).x),fm=sat01(wt*(.06+.3*tr*smoothstep(.0,.5,df)+1.1*df*df*df))*i5.y;
+   ca=mix(ca,bl*(.45+.4*hb),fm*(1.-cm*.5));cr=mix(cr,i5.z,fm);cc=max(cc,fm);
+   float clot=f.z*smoothstep(.05,.3,gn(P*9.+e.z*5.,wfp*9.).y+df*.4-.1)*i5.y;ca=mix(ca,bl*.22,clot*.8);cr=mix(cr,.6,clot);cc*=1.-.6*clot;
+   if(pl){float op=1.-exp(-pth*520.);ca=mix(ca*.6,bl*mix(.5,.22,sat01(pth*90.)),op*i5.y);cr=mix(cr,.04,op);cc=1.;cs=mix(cs,.3,op);Nw=normalize(mix(Nw,-g.xyz,.35+.6*op));wEm+=uGB.rgb*uGB.w*op*.8;cm*=1.-op;}
+   // light goes down a hole only so far, and what comes back from the walls has their colour
+   float hwm=max(l.z,1e-4),open=hwm/sqrt(hwm*hwm+pz*pz*1.5),ai=mix(.14,1.,open)*(gone?.3:1.);ca=pow(ca,vec3(1.+.45*(1.-open)));
+   {float ch=e.w;if(ch>0.&&cm<.5){ca=mix(ca,vec3(.013,.010,.009)*(.5+1.4*hb),ch*.9);cr=mix(cr,.88,ch);cs*=1.-ch;cc*=1.-ch;}}
+   if(f.x>0.){float hv=cm>.5?.55+hb*.35:.30+.75*smoothstep(.20,.02,abs(gn(P*7.+e.z*5.,wfp*7.).x+(hb-.5)*.22));wEm+=ghot(f.x*1.25*hv+(df-.7)*.35*f.x);}
+   vec3 nc=vec3(dot(Nw,s),dot(Nw,t.xyz),-dot(Nw,nO)),ps=pv+nc*.0007,Lb=uL*vR;
+   wSh.x=mix(1.,wShade(S1,ps,vec3(dot(Lb,s),dot(Lb,t.xyz),-dot(Lb,nO))),in_);
+   if(uPN>0){vec3 l2=normalize(uPL[0].xyz-vP)*vR;wSh.y=mix(1.,wShade(S1,ps,vec3(dot(l2,s),dot(l2,t.xyz),-dot(l2,nO))),in_);}
+   wSh.z=mix(1.,ai,in_);
+   alb=mix(alb,ca,in_);rough=mix(rough,cr,in_);metal=mix(metal,cm,in_);sss=mix(sss,cs,in_);em*=1.-in_;ao=mix(ao,min(ao,1.)*ai,in_);wCoat=mix(max(wCoat,0.),cc,in_);wCn=in_;
+   Nb=normalize(mix(Nb,Nw,in_));
   }
   N=normalize(vR*Nb);
  }
