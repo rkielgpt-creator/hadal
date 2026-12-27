@@ -427,7 +427,7 @@ const R = {
       c.draw();
     }
     if (pre === 'd') return;
-    this.drawGround(pre, pl, use);
+    this.drawGround(pre, pl, use, eye);
   },
   ripples(cx, cz) {
     const N = this.Q.rip,

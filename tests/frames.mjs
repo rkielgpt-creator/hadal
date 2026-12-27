@@ -68,8 +68,8 @@ try {
     if (!settings) Opt.v.q=tier;
     // The shake phase uses wall time. Keep the camera identical between runs.
     Opt.v.shake=0;
-    const unbatched=(list,i,planes,mirror,lod)=>{
-      const s=list[i];s.mesh.draw(lod?s.vao2:s.vao,s.n,lod);return i;
+    const unbatched=(list,i,planes,mirror,lk)=>{
+      Batches.whole(list[i],mirror,lk);return i;
     };
     if (control) {
       // Keep the same pose and shaders, submit every instance and use the
