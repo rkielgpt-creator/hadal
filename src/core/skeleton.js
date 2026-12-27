@@ -221,7 +221,7 @@ const Skeleton = {
 // ropes that learnt to come when they are called, a net, and an empty suit
 // The rest have the bones they need where the rig says too little, or too much, about them
 Skeleton.body('mourner', { limbs: [6, 7, 8, 10, 11, 12, 24, 25, 26, 27, 28, 29], plates: { 5: 0.012 } });
-Skeleton.body('ebb', { limbs: [6, 7, 8, 10, 11, 12, 14, 15, 16, 17, 18, 19], plates: { 5: 0.02 } });
+Skeleton.body('ebb', { is: 'wood', limbs: [6, 7, 8, 10, 11, 12, 14, 15, 16, 17, 18, 19], plates: { 5: 0.02 } });
 Skeleton.body('abbess', { limbs: [6, 7, 8, 10, 11, 12], ribs: { n: 10, slope: 0.2 }, plates: { 5: 0.012 } });
 Skeleton.body('widow', { trunk: [22, 2, 1, 3], back: [0, 1, 0], thick: 0.7, limbs: [10, 11, 13, 14, 16, 17, 19, 20, 25, 26, 27, 28], ribs: { from: 0.3, to: 0.95, n: 9, r: 0.006, round: 0.7 } });
 Skeleton.body('hermit', { limbs: [2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18] });

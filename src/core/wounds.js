@@ -703,6 +703,13 @@ class Hide {
   }
 }
 // ───────────────────────── one wound ─────────────────────────
+// Its frame, in the bind pose: c the middle, t along it, nn out of the body, and side() across it. All lengths are metres
+//   L W D    half its length, half its width, its depth
+//   deep     how deep the edge went at WOUND_STEPS places along it from -L to L, as shares of D
+//   off      how far to the side of the straight line through it the cut really ran, at the same places, in metres
+//   lean     which way the cut goes in: 0 straight, 1 slanting 45 degrees to the + side
+//   bones    what of Skeleton lies within reach of it, nearest first
+const WOUND_STEPS = 8;
 class Wound {
   constructor(hide, i) {
     this.h = hide;
@@ -713,6 +720,9 @@ class Wound {
     this.g = [0, -1, 0];
     this.on = false;
     this.pw = [0, 0, 0];
+    this.deep = new Float32Array(WOUND_STEPS);
+    this.off = new Float32Array(WOUND_STEPS);
+    this.bones = [];
   }
   reset() {
     this.on = true;
@@ -737,6 +747,13 @@ class Wound {
     this.live = true;
     this.drip = 0;
     this.dent = this.dentR = 0;
+    this.lean = 0;
+    this.deep.fill(1);
+    this.off.fill(0);
+    this.bones.length = 0;
+  }
+  side() {
+    return vcross(this.nn, this.t);
   }
   weight() {
     // what is lost least when it goes: small, old
@@ -1241,11 +1258,54 @@ class Blow {
       const along = abs(vdot(t, this.grain()));
       w.W = clamp((0.009 + 0.4 * w.D) * lerp(1.25, 0.75, along * along) * (M.metal ? 0.5 : 1), 0.004, 0.042);
     }
+    this.trace(w, stab || nick, sx, vnorm([nx, ny, nz]), dmx);
     w.write();
+  }
+  // the true line and depth of the cut, from every place the edge has been
+  trace(w, short, sx, skin, dmx) {
+    const S = WOUND_STEPS,
+      X = this.px,
+      m = this.m,
+      c = w.c,
+      t = w.t;
+    // the edge goes down into the body along the plane it was swung in
+    let b = vcross(t, this.pl);
+    if (vdot(b, skin) > 0) b = vmul(b, -1);
+    w.lean =
+      short && w.kind !== "stab"
+        ? 0
+        : clamp(vdot(b, sx) / max(0.35, -vdot(b, w.nn)), -1.6, 1.6);
+    if (short || m < 3) {
+      w.off.fill(0);
+      for (let k = 0; k < S; k++)
+        w.deep[k] =
+          w.kind === "stab" ? 1 : 1 - 0.55 * ((2 * k) / (S - 1) - 1) ** 2;
+      return;
+    }
+    for (let k = 0, i = 0; k < S; k++) {
+      const y = ((2 * k) / (S - 1) - 1) * w.L,
+        at = (i) =>
+          (X[i * 3] - c[0]) * t[0] +
+          (X[i * 3 + 1] - c[1]) * t[1] +
+          (X[i * 3 + 2] - c[2]) * t[2],
+        to = (i) =>
+          (X[i * 3] - c[0]) * sx[0] +
+          (X[i * 3 + 1] - c[1]) * sx[1] +
+          (X[i * 3 + 2] - c[2]) * sx[2];
+      while (i < m - 2 && at(i + 1) < y) i++;
+      const y0 = at(i),
+        y1 = at(i + 1),
+        f = clamp((y - y0) / (y1 - y0 || 1), 0, 1),
+        end = max(0, y0 - y, y - y1); // past where it went in or came out
+      w.deep[k] =
+        (lerp(this.dp[i], this.dp[i + 1], f) / (dmx || 1)) *
+        clamp(1 - end / (0.012 + w.D * 0.5), 0, 1);
+      w.off[k] = lerp(to(i), to(i + 1), f);
+    }
   }
   grain() {
     // which way the limb runs: long axis of the ball of triangles of this bone, roughly up the body
-    const b = this.foe && this.foe.rig && this.foe.rig.b,
+    const b = this.foe && Skeleton.rig(this.foe),
       j = this.bone;
     if (b && b[j] && b[j][3] !== undefined && b[j][3] >= 0) return vnorm(vsub(b[j], b[b[j][3]]));
     return [0, 1, 0];
@@ -1290,12 +1350,14 @@ class Blow {
         return;
       }
     }
+    w.bones = Skeleton.near(h, w.c, w.L + w.D, 8);
     if (this.o.dent) {
       w.dent = this.o.dent;
       w.dentR = this.o.dentR;
     }
     w.write();
     if (through) this.drain(w, s);
+    if (typeof Tissue !== "undefined") Tissue.wound(w, this);
     if (this.o.onWound) this.o.onWound(w);
   }
   // threads between the blade and the wound it is making: they stretch as it goes on, and part
