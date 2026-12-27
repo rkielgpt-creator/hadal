@@ -1,6 +1,7 @@
 // More of the Drowned Parish: its organ, its churchyard and the shell it christened people in.
 import { Group, V, TAU, ball, bar, box, cut, drum, fbm, lathe, limb, noise, plate, ring, rope, smooth } from '../sdf.mjs';
 import { make } from '../mesh.mjs';
+import { distant } from '../far.mjs';
 const { sin, cos, abs, max, PI } = Math;
 const STONE = 0, IRON = 3, WOOD = 10, NACRE = 11, ROPE = 14, WAX = 18, GILT = 20, MOSS = 29, SILVER = 32;
 const mottled = s => (x, y, z) => 0.8 + 0.45 * fbm(x * 1.7, y * 1.7, z * 1.7, 3, s);
@@ -51,4 +52,6 @@ const M = {};
     limb([-0.32, 1.27, 0], [0.42, 1.27, 0], [[0, 0.05], [0.4, 0.11], [1, 0.03]], { k: 0.03, paint: PALE }), bar([0, 1.32, 0], [0, 1.85, 0], 0.014, 0.01, { paint: PALE }), plate([0.02, 1.4, 0], [[0, 0], [0.24, 0.02], [0.2, 0.32], [0, 0.4]], 0.008, { paint: { c: [0.55, 0.5, 0.42], rough: 0.9, lay: 5, scl: 5 } }),
   ]), { name: 'par_tomb', h: 0.03, tris: 2600, tris2: 600, ao: 0.5 });
 }
-export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, f()]));
+// how far off each of them takes its far version, as its kit has it
+const lod = { par_organ: 20, par_font: 14, par_tomb: 14, par_rudder: 11, par_stone: 11 };
+export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, distant(f(), { name: k, lod: lod[k] })]));

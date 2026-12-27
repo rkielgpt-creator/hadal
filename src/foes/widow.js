@@ -225,7 +225,8 @@ class Widow extends Beast {
   }
   voice(what, m) {
     const at = { p: this.pos, r: rnd(0.95, 1.05) };
-    if (what === 'attack') Snd.play(m.name === 'bite' ? 'widowBite' : m.name === 'beckon' || m.name === 'douse' ? 'widowLure' : 'widowAtk', at);
+    if (what === 'attack' && (m.name === 'beckon' || m.name === 'douse')) return; // then it is the lamp that is heard (sounding)
+    if (what === 'attack') Snd.play(m.name === 'bite' ? 'widowBite' : 'widowAtk', at);
     else if (what === 'notice') Snd.play('widowRise', at);
     else if (what === 'hurt' || what === 'open' || what === 'stab') Snd.play('widowHurt', at);
     else if (what === 'die') Snd.play('widowDie', at);
@@ -239,10 +240,29 @@ class Widow extends Beast {
     this.dark = 0;
     this.lampK = 1.2;
     this.flare = 1;
+    Snd.play('widowLight', { p: this.pos });
     FX.flash(this.sk.P[9], 1.1, [1.6, 0.8, 0.25], 0.25);
   }
   onMove(name) {
     if (name !== 'douse') this.relight();
+  }
+  // The lamp hums like a beacon while it calls, and sinks with the light when she pinches it out. In the dark there is only wet cloth, going round you
+  sounding(dt) {
+    const m = this.state === 'attack' && this.clip,
+      t = this.ct;
+    if (this.dead) return;
+    if (m && m.name === 'beckon') {
+      const v = 2.2 * smooth(0, 0.7, t) * (1 - smooth(2.4, 3, t));
+      if (v > 0.04) Snd.run(this, 'widowLure', this.sk.P[9], v, 1 + 0.03 * sin(t * 5));
+    } else if (this.dark > 0) {
+      const o = this.goneFrom || (this.goneFrom = [this.pos[0], this.pos[2]]),
+        go = dt > 0 ? hypot(this.pos[0] - o[0], this.pos[2] - o[1]) / dt : 0;
+      this.goneFrom = [this.pos[0], this.pos[2]];
+      if (dt > 0) this.hemV = damp(this.hemV || 0, clamp(go / 3, 0, 1), 6, dt);
+      if (this.lampK > 0.12) Snd.run(this, 'widowLure', this.sk.P[9], 1.8 * this.lampK, 0.5 + 0.5 * this.lampK);
+      else if (this.hemV > 0.05) Snd.run(this, 'widowHem', this.pos, 0.25 + 0.75 * this.hemV, 0.86 + 0.2 * this.hemV);
+    } else if (m && m.name === 'douse') Snd.run(this, 'widowLure', this.sk.P[9], 1.8 * smooth(0, 0.25, t));
+    else this.goneFrom = null;
   }
   hurt(d, poise, h) {
     this.relight();
@@ -412,6 +432,7 @@ class Widow extends Beast {
     const b = 0.5 + 0.5 * sin(this.breath * 2),
       life = this.dead ? 1 - smooth(0.9, 2.6, this.deadT) : 1;
     this.lampK = damp(this.lampK, this.dark > 0 ? 0.02 : 1, this.dark > 0 ? 12 : 9, dt);
+    this.sounding(dt);
     this.flare = damp(this.flare, 0, 3, dt);
     const k = (this.lampK * (0.72 + 0.34 * b) + 0.8 * hot + 1.1 * this.flare) * life;
     this.lit = k;

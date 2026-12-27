@@ -308,7 +308,7 @@ Object.assign(UI, {
   pulls() {
     const E = (typeof Story !== 'undefined' && Story.ends) || {},
       signs = [E.one, E.two, E.three].map(
-        (q, i) => q || { sign: ['One pull', 'Two pulls', 'Three pulls'][i], means: ['More line', 'Talk to me', 'Haul away'][i] },
+        (q, i) => q || { sign: ['One pull', 'Two pulls', 'Three pulls'][i], means: ['More rope', 'Talk to me', 'Pull me up'][i] },
       );
     return new Promise(done => {
       const e = document.createElement('div');

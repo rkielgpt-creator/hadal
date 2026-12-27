@@ -26,7 +26,7 @@ In **Settings → Picture → Detail**, choose **High** for the most detail, ful
 
 ## Beyond the Shoal
 
-Light the first beacon and rest there. Choose **Follow the current** to reach the changing coast now. You can also follow the original road through the Shoal and walk beyond Ondrel after the battle.
+Light the first beacon and rest there. Choose **Skip ahead** to reach the changing coast now. You can also follow the original road through the Shoal and walk beyond Ondrel after the battle.
 
 Everything below is also in the game. Pause and choose **How to play**, or open the book: its first part is a handbook with a page for each thing you can do or run into, written for the buttons you are holding. The pause screen always says what to do next.
 

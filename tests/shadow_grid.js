@@ -63,6 +63,12 @@ check(!S.full, 'a posed body took the whole map');
 covered(0.1, 0.5);
 covered(0.9, 0.5);
 check(!(S.rows[16] & (1 << 16)), 'the middle is marked, where nothing stands');
+// one that shares its row with others and begins where it says
+Object.assign(a, { copies: 0, off: 3 });
+S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+covered(0.9, 0.5);
+check(!S.full && !(S.rows[16] & (1 << 3)), 'a body was looked for in the bones of another');
+Object.assign(a, { copies: 2, off: 0 });
 a.wnd = { on: true };
 S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
 check(whole(), 'a wounded body was trusted to its boxes');
@@ -101,8 +107,9 @@ G.player.reset([1.1, 0, 14.5], 0.1);
 step(240);
 const sides = {};
 let fish = 0;
-for (let i = 0; i < 40; i++) {
-  step(3);
+for (let i = 0; i < 40 || (i < 400 && !(sides[8] || sides[16])); i++) {
+  // a shoal overhead takes the whole map for as long as it is there
+  step(i < 40 ? 3 : 9);
   R.render(G.player.pos);
   const side = 32 / S.page[2];
   check(R.shD === R.shDs[side] && R.shD.w === (R.shDs[32].w * side) / 32, 'the map and its page disagree');

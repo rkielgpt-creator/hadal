@@ -33,7 +33,7 @@ const ShadowGrid = {
       if (this.full) break;
       if (a.hide || a.noShadow || (a.skin && !PoseBounds.visible(a, planes))) continue;
       if (a.copies) for (let i = 0; i < a.copies; i++) this.actor(a, i * a.stride);
-      else this.actor(a, 0);
+      else this.actor(a, a.off || 0);
     }
     for (const c of r.cloths) if (!c.hide) this.cloth(c);
     // what brings its own program says itself where its shadows fall: f.cast(grid) marks them. One that does not say takes the whole map

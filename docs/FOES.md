@@ -7,6 +7,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 | Four legs, quick, hunts in a pack | `hound.js` | `Beast` |
 | Many legs, no face | `gleaner.js` | `Beast` |
 | Arms, a mouth, something on a rod, cloth | `widow.js` | `Beast` |
+| A person's hands with something long to hold, falls and gets up | `mourner.js` | `Beast` |
 | A person with a weapon | `sisters.js`, `hollow.js` | `Walker` |
 | A person in living cloth, with light that runs over it | `fencer.js` | `Walker` |
 
@@ -34,6 +35,21 @@ Give a `Walker` `bulk` and it knows how thick it is: its fists, forearms and wea
 Its feet stand where `ease` and `stance` have them (`lf`, `rf`, `lfR`, `rfR`), so noticing you is a step. In a move that covers more than 6 metres a second they leave the ground and go with the body.
 
 `WHO=NAME SHOW=12 node tools/dry.mjs tests/carry.js --seed 112` plays every move, every blow against it, its falls and its getting up, and lists what is inside what, and for how long.
+
+## Arms for a Beast
+
+`K.limb` is enough for a leg or a claw. For a person's two arms with hands that hold things, use `Arms` (`kit_body.js`), as `mourner.js` does. It is the solver people have, on a `Skel` whose first bones come in a person's order.
+
+1. `new Arms(sk, [[grip, along], [grip, along]], room)`: for each hand as it was modelled, the middle of the fist and which way a shaft runs through it. `room` is how near the spine an elbow may come.
+2. Each frame set `yaw` and `floor`, and fill `bulk` with what the arms go round: `B.clear()`, then `B.put(a, b, radius)` for the trunk, the head and whatever hangs in the way.
+3. `reach(i, G, dir, pole, dt, hold)` puts a fist at `G` round a shaft that runs along `dir`, and returns where it got to. If the arm was too short, take the shaft there. `hold` 0 is an empty hand. Let `pole`, the way the elbow points, turn partly with the chest, or it goes into the ribs when the creature bows.
+4. `lay(i, q, { at, p, way, r })` then turns an open hand to `q`, as far as a wrist bends, and moves the arm until point `p` of the hand is at `at`. A hand that rests on something for longer than a moment should be pinned to it like this, not given a place in the pose.
+
+Elbows stay off the floor by themselves. `sk.raise(a, b, c, y)` does the same for a knee.
+
+A weapon longer than its owner needs a plan for the end nobody is looking at. `B.press(tip, end, radius, out)` says how far a shaft has to stand aside to clear the body.
+
+`SHOW=20 node tools/dry.mjs tests/mourner.js --seed 112` is the Mourner's version of `tests/carry.js`. Both are built on `tests/kit/tubes.js`, which turns a mesh into something that can be asked how deep a point is inside it.
 
 ## The facts of a move
 

@@ -143,7 +143,7 @@ const Opt = {
     heavy: ['KeyK', 'Heavy strike'],
     roll: ['Space', 'Roll to dodge'],
     flare: ['KeyF', 'Raise the lantern to parry'],
-    cast: ['KeyC', 'Cast the anchor'],
+    cast: ['KeyC', 'Throw the anchor'],
     heal: ['KeyR', 'Drink light to heal'],
     lock: ['Tab', 'Lock on to a foe'],
     use: ['KeyE', 'Use, read, rest'],
