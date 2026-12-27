@@ -224,7 +224,7 @@ class Twolight extends Chorister {
     if (G.bossF) return;
     G.bossBegin(this);
     this.sister()?.rouse();
-    UI.note({ title: 'Strike the sister with the lamp', text: 'Dodge the light as it crosses.', secs: 7,
+    UI.note({ title: 'Strike the sister with the lamp', text: 'Roll out of the way when the lamp flies across.', secs: 7,
       valid: () => !this.dead && !this.gone && this.sister() && !G.player.dead });
   }
   // the lamp is about to leave her, or the line is being drawn: nobody starts anything
