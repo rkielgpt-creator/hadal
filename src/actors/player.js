@@ -1000,16 +1000,17 @@ class Player {
   step(f, k = 0.5) {
     const F = this.mo.steps.f[f],
       p = [F.x, F.gy, F.z],
-      v = clamp(0.2 + k * 0.42, 0.2, 0.62) * (Dark.on && this.sp < 3 ? 0.45 : 1),
+      creep = Dark.on && this.sp < 3,
+      v = clamp(0.2 + k * 0.42, 0.2, 0.62) * (creep ? 0.7 : 1),
       soft = k < 0.36; // not a step: he only finds a better place for it
     Stir.mark(F.x, F.z, 0.24, 0.55 + 0.6 * k, { kind: 'sole', yaw: F.yaw, life: 4.5 });
     Stir.water([F.x, F.gy + 0.05, F.z], [0, 0.25, 0], 0.16, 0.3 + 0.5 * k, { out: 0.5 });
     if (F.gy < -0.01) {
       FX.splash([p[0], 0, p[2]], 0.16 + k * 0.2, 2 + ((k * 6) | 0));
-      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12), soft });
+      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12), soft, creep });
     } else {
       if (k > 0.8) FX.dust(p, 2, 0.22);
-      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12), soft });
+      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12), soft, creep });
     }
   }
   // is his lantern up, and in time, for what comes from there?

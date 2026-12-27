@@ -7,7 +7,7 @@ const { seed, rr, pts, arc, swell, sweep, hump, dec, fade, rise, mid, throats, c
   { max, min, abs, exp, sin, PI } = Math;
 
 // how near it stands: how much of the few metres round it is heard
-const say = (near, f, low) => (r, i) => {
+export const say = (near, f, low) => (r, i) => {
     seed('again ' + r());
     return done(f(i), near, low);
   },
@@ -17,7 +17,7 @@ const say = (near, f, low) => (r, i) => {
   grow = d => t => 0.3 + (0.7 * t) / d;
 
 // the Brine Chorister: three throats, a semitone and a tritone apart, that were taught one psalm
-const chor = (d, m, vow, o) => ({ type: 1, d, m, vow, breath: 0.35, eff: 0.7, size: 1.02, ...o }),
+export const chor = (d, m, vow, o) => ({ type: 1, d, m, vow, breath: 0.35, eff: 0.7, size: 1.02, ...o }),
   psalm = (line, bpm = 62) => {
     const x = { type: 1, breath: 0.5, effort: 0.22, vib: 0.08, glide: 0.2 };
     return lay([sing(score(line, bpm, 0.1), x), 0.6, 0, -0.3], [sing(up(score(line, bpm, 0.16), 1.04), x), 0.34, 0, 0.3], [bubbles(2.4, 8, 300, 900, k(1)), 0.08, 0, 0]);
@@ -35,7 +35,7 @@ const ond = (l, effort) => {
 };
 
 // the Gleaner: a net has no throat. Rope, corks, glass floats with a last breath in each, and a great many hands
-const some = (n, dens, f) => Array.from({ length: n }, () => {
+export const some = (n, dens, f) => Array.from({ length: n }, () => {
     let t = 0;
     for (let i = 0; i < 20; i++) {
       t = K.rn();
@@ -49,7 +49,7 @@ const some = (n, dens, f) => Array.from({ length: n }, () => {
   gasps = (d, n, into, dens) => heap(some(n, dens, t => [into ? inhale(rr(0.2, 0.5), 1, rr(0.85, 1.5)) : exhale(rr(0.26, 0.65), 1, rr(0.85, 1.5)), rr(0.3, 1), t * d]));
 
 // the Stilt Mourner: two mended oars, a dry coat, and somebody asleep in a jar of the old sea
-const jar = (x, open = 0) => {
+export const jar = (x, open = 0) => {
     const y = lpf(x.slice(), 620 + 3000 * open);
     return addb(y, norm(bank(x, [[388, 0.5, 0.02], [1010, 0.4, 0.012], [1740, 0.3, 0.008], [2900, 0.2, 0.004]], x.length / SR + 0.4), peak(y)), 0.35);
   },
@@ -66,18 +66,18 @@ const anchor = (d, n, dens, s = 1.8) => {
   };
 
 // the Hollow Fathomer: his own noises, gone sour, in a helm with nothing in it but a mouth
-const hel = (d, f0, vow, rough, eff, breath, bend, cut = 2100) => {
+export const hel = (d, f0, vow, rough, eff, breath, bend, cut = 2100) => {
   const x = cry({ type: 3, d, m: 69 + 12 * Math.log2(f0 / 440), vow, eff, breath, bend, rough: k(rough), loud: swell(0.03, d, 0.5) }),
     r = bank(x, [[520, 0.06, 0.05], [760, 0.05, 0.035], [1330, 0.04, 0.02], [2100, 0.03, 0.012], ...(cut > 2100 ? [[3150, 0.03, 0.012]] : [])], x.length / SR + 0.1);
   return lpf(addb(x, norm(r), 0.8), cut);
 };
 
 // the Lantern Widow
-const wid = (d, m, vow, o) => ({ type: 1, size: 0.72, d, m, vow, breath: 0.5, eff: 0.5, wet: 0.3, vib: 0.15, ...o }),
+export const wid = (d, m, vow, o) => ({ type: 1, size: 0.72, d, m, vow, breath: 0.5, eff: 0.5, wet: 0.3, vib: 0.15, ...o }),
   sob = (d, rate) => t => swell(0.05, d, 0.5)(t) * (0.35 + 0.65 * abs(sin(PI * rate * t)) ** 0.7);
 
 // Haul Hounds: mooring ropes that were good dogs
-const bark = (d, size, r0, r1, q = 1) => {
+export const bark = (d, size, r0, r1, q = 1) => {
     const x = slip(d, sweep(r0, r1, d), hump(0.25, d), 0.22);
     return hpf(mouthed(addb(x, nz(d, hump(0.2, d, 1.5), k(900), 0.8), peak(x) * 0.5), 'oau', 2, size, q, 0.2), 160);
   },
@@ -85,11 +85,11 @@ const bark = (d, size, r0, r1, q = 1) => {
   howl = (line, bpm, size, vow = 'uoou') => mouthed(bowed(score(line, bpm), { kind: 3, press: 0.82, bite: 0.2, vib: 0.3, vrate: 4.2, air: 1.5, glide: 0.7 }), vow, 3, size, 1.2, 0.3);
 
 // the Mantle Fencer: a thin blade, a wet coat, and skin that ticks as it changes
-const skin = (d, n, f0, f1) => heap(Array.from({ length: n }, (_, i) => [tick(f0 * (f1 / f0) ** (i / n) * rr(0.93, 1.07), 0.004), rr(0.4, 1), (i / n) * d + rr(0, 0.004)])),
+export const skin = (d, n, f0, f1) => heap(Array.from({ length: n }, (_, i) => [tick(f0 * (f1 / f0) ** (i / n) * rr(0.93, 1.07), 0.004), rr(0.4, 1), (i / n) * d + rr(0, 0.004)])),
   steel = (f, d, hard = 0.00015) => bank(blow(hard, 0.3), [[f, d, 0.5], [f * 1.51, d * 0.9, 0.8], [f * 2.31, d * 0.7, 0.8], [f * 3.42, d * 0.5, 0.6], [f * 4.77, d * 0.35, 0.4], [f * 6.1, d * 0.22, 0.3]], d * 1.1);
 
 // the Slag Penitent: a sinner cast in bell metal
-const pen = (d, m, vow, o) => ({ type: 3, d, m, vow, breath: 0.25, eff: 0.6, ...o }),
+export const pen = (d, m, vow, o) => ({ type: 3, d, m, vow, breath: 0.25, eff: 0.6, ...o }),
   bronze = (x, f = 196, g = 0.6) => within(x, f, 0.7, g),
   // metal that is made to bend: it groans, and grit falls out of it
   groan = (d, r0, r1, f0) => bank(slip(d, sweep(r0, r1, d), hump(0.8, d), 0.12, 0.0004), plateM(f0, 34, 1.5, 0.35, 5200), d + 0.3),
