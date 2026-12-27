@@ -20,6 +20,9 @@ const tisRand = s => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 };
+// drops that fall and lumps that roll while the game goes on have dice of their own
+const tisDie = tisRand(0.37),
+  tisAny = (a, b) => a + tisDie() * (b - a);
 // ───── what a surface is made of, as the bytes the shader wants. c is the colour as light sees it; the buffer keeps its root, as every mesh does
 const tisByte = x => (x <= 0 ? 0 : x >= 1 ? 255 : (x * 255 + 0.5) | 0);
 function tisPaint(c, o = {}) {
@@ -587,6 +590,7 @@ class TisSite {
     this.lg = -1;
     this.seed = w.seed;
     this.fat.length = 0;
+    this.guts = false;
     this.L = w.L;
     this.W = w.W;
     this.D = w.D;
@@ -1768,9 +1772,9 @@ class TisFilm extends TisSheet {
 // ───── a strand tied at one end or both: a thread, a yarn, a string of flesh across a gape, a fibre of muscle, a loop of gut. A line of knots, and round it
 // a smooth skin of rings the shader stands on the curve through them
 const TIS_CN = 14,
-  TIS_CK = 8,
-  TIS_CV = 460, // the most vertices a strand has, and the most corners of triangles
-  TIS_CI = 2500;
+  TIS_CK = 12,
+  TIS_CV = 620, // the most vertices a strand has, and the most corners of triangles
+  TIS_CI = 3400;
 class TisChain {
   constructor(row) {
     const N = TIS_CN;
@@ -1794,7 +1798,8 @@ class TisChain {
   // rest(k) → [x, y, h] where knot k stands from the first tie and stiff(f): how firmly, grav, damp, drag, hole: may lie inside the wound, flesh,
   // is: what the fragment shader takes it for (2 wet string, 4 muscle, 5 molten, 6 gut, 8 vessel or sinew, 10 yarn, 0 plain), p1 p2: numbers for it,
   // sub: rings to a piece, cool: seconds a molten thread takes to go dark, wide(f): how much wider than thick it is there (0 round … 1 four times),
-  // tube: it is hollow, and its free end open, lump: how uneven its end is, feed: seconds it takes to be drawn out to its length, beat: a heart drives it
+  // tube: it is hollow, and its free end open, lump: how uneven its end is, feed: seconds it takes to be drawn out to its length, push: rest and stiff only
+  // hold while it is drawn out, and then it falls as it likes, apart: it lies over itself and over others like it, beat: a heart drives it
   make(site, o, rnd) {
     const n = (this.n = o.n),
       K = (this.K = min(TIS_CK, o.K || 4)),
@@ -1826,6 +1831,7 @@ class TisChain {
     this.feed = o.feed || 0;
     this.beat = o.beat ? 1 : 0;
     this.pu = 0;
+    this.push = !!o.push;
     this.apart = !!o.apart;
     const tie = (k, q) => {
       if (!site.drop(q[0], q[1], site.h0)) return false;
@@ -1939,6 +1945,7 @@ class TisChain {
     }
     this.ni = ni;
     B.send(v0, vn);
+    if (this.apart) site.fat.push(this);
     this.on = true;
     return true;
   }
@@ -2020,10 +2027,11 @@ class TisChain {
     let len = 0,
       slack = 0;
     // it is drawn out of the wound by what parts the wound, not there all at once
-    const fd = this.feed && this.age < this.feed ? 0.18 + 0.82 * smooth(0, this.feed, this.age) : 1;
+    const fd = this.feed && this.age < this.feed ? 0.18 + 0.82 * smooth(0, this.feed, this.age) : 1,
+      hold = this.push ? max(0, 1 - this.age / (this.feed * 1.35)) : 1;
     for (let k = 0; k < it; k++) {
       for (let i = 1; i < last; i++) {
-        const kr = this.kr[i];
+        const kr = this.kr[i] * hold;
         if (kr <= 0) continue;
         // what is stiff stands the way it was made, however the body turns
         const o = i * 3,
@@ -2139,7 +2147,15 @@ class TisChain {
 }
 // a thick strand does not lie inside itself, nor in another that came out of the same wound
 function tisApart(a, last) {
-  const P = a.p;
+  const P = a.p,
+    L = a.l;
+  // nor does it kink: every second knot keeps its distance
+  for (let i = 0; i < a.n - 2; i++) {
+    const o = i * 3,
+      l = (L[i] + L[i + 1]) * (a.age < a.feed ? 0.18 + 0.82 * smooth(0, a.feed, a.age) : 1) * 0.86,
+      d = hypot(P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]);
+    if (d < l) tisLink(P, o, o + 6, l, i === 0 ? 0 : i === a.n - 3 ? 1 : 0.5, 0.6);
+  }
   for (let i = 1; i < last; i++) {
     const o = i * 3;
     for (const b of a.site.fat) {
@@ -2174,7 +2190,7 @@ class TisBit {
     this.row = row;
     this.A = new TisTies(1);
     this.M = new Float32Array(12);
-    this.ix = new Uint16Array(TIS_BI);
+    this.ix = new Uint16Array(1200); // more if it needs more
     this.of = [0, 0, 0]; // how far what is soft leans now, how fast it moves, and where its tie was
     this.ov = [0, 0, 0];
     this.ox = [0, 0, 0];
@@ -2223,7 +2239,13 @@ class TisBit {
       B.put(v0 + v, e1[0] * a + e2[0] * b + n[0] * c, e1[1] * a + e2[1] * b + n[1] * c, e1[2] * a + e2[2] * b + n[2] * c, (c - z0) / max(1e-5, z1 - z0),
         e1[0] * N[i] + e2[0] * N[i + 1] + n[0] * N[i + 2], e1[1] * N[i] + e2[1] * N[i + 1] + n[1] * N[i + 2], e1[2] * N[i] + e2[2] * N[i + 1] + n[2] * N[i + 2], sh.paint(v), 1, sh.tf[v * 5], sh.tf[v * 5 + 1], W[q], W[q + 1], W[q + 2], W[q + 3], 0, 0);
     }
-    for (let i = 0; i < sh.ni; i++) this.ix[i] = sh.ix[i] + v0;
+    if (sh.ni > this.ix.length) this.ix = new Uint16Array(sh.ni);
+    // the wound's frame is a left-handed one: what goes round one way in it goes round the other way in the world
+    for (let i = 0; i < sh.ni; i += 3) {
+      this.ix[i] = sh.ix[i] + v0;
+      this.ix[i + 1] = sh.ix[i + 2] + v0;
+      this.ix[i + 2] = sh.ix[i + 1] + v0;
+    }
     this.ni = sh.ni;
     B.send(v0, vn);
     this.site = site;
@@ -2293,8 +2315,8 @@ class TisBit {
     C[o + 19] = C[o + 23] = 0;
   }
 }
-const TIS_BV = 900, // the most vertices something stiff has, and the most corners of triangles
-  TIS_BI = 5000;
+const TIS_BV = 2600, // the most vertices something stiff has, and the most corners of triangles
+  TIS_BI = 15000;
 TisBit.sh = new TisShape(TIS_BV, TIS_BI);
 // ───── a lump knocked clean out: skin on one face, a rind of fat, torn flesh behind. It flies, lands, and lies there
 const TIS_LS = 14,
@@ -2409,9 +2431,9 @@ class TisChunk {
     // it sheds as it goes
     this.dt -= dt;
     if (this.wet > 0 && this.dt <= 0 && !this.rest) {
-      this.dt = 0.05 + 0.08 * random();
+      this.dt = 0.05 + 0.08 * tisDie();
       this.wet -= 0.07;
-      Spill.bead(this.bid, this.x[0], this.x[1], this.x[2], this.v[0] * 0.5 + rnd(-0.3, 0.3), this.v[1] * 0.5, this.v[2] * 0.5 + rnd(-0.3, 0.3), rnd(0.004, 0.009), 1.6, 0);
+      Spill.bead(this.bid, this.x[0], this.x[1], this.x[2], this.v[0] * 0.5 + tisAny(-0.3, 0.3), this.v[1] * 0.5, this.v[2] * 0.5 + tisAny(-0.3, 0.3), tisAny(0.004, 0.009), 1.6, 0);
     }
   }
   sub(h) {
@@ -2468,8 +2490,8 @@ class TisChunk {
       if (vn < -1 && this.t - (this.kt || -1) > 0.12) {
         this.kt = this.t;
         const kk = min(1, -vn * 0.2);
-        Snd.play('thudFlesh', { p: [x, g, z], v: 0.12 + 0.25 * kk, r: 1.7 + 0.3 * random() });
-        if (this.wet > 0 && g >= 0) Stains.add(x, z, rnd(0.6, 1.1) * this.r * (0.8 + kk), { blood: this.blood, dir: atan2(v[2], v[0]), long: 1.4, tail: 0.6 });
+        Snd.play('thudFlesh', { p: [x, g, z], v: 0.12 + 0.25 * kk, r: 1.7 + 0.3 * tisDie() });
+        if (this.wet > 0 && g >= 0) Stains.add(x, z, tisAny(0.6, 1.1) * this.r * (0.8 + kk), { blood: this.blood, dir: atan2(v[2], v[0]), long: 1.4, tail: 0.6 });
       }
       const ut = [u[0], 0, u[2]],
         ul = hypot(ut[0], ut[2]),
@@ -2480,9 +2502,9 @@ class TisChunk {
         v[c] += J[c];
         w[c] += T[c] * ii;
       }
-      if (ul > 0.6 && this.wet > 0 && g >= 0 && random() < 0.2) {
+      if (ul > 0.6 && this.wet > 0 && g >= 0 && tisDie() < 0.2) {
         this.wet -= 0.05;
-        Stains.add(x, z, rnd(0.02, 0.04), { kind: 'drag', blood: this.blood, dir: atan2(v[2], v[0]), long: 1.8, k: 0.6 });
+        Stains.add(x, z, tisAny(0.02, 0.04), { kind: 'drag', blood: this.blood, dir: atan2(v[2], v[0]), long: 1.8, k: 0.6 });
       }
     }
     const wl = vlen(w);
@@ -2533,7 +2555,8 @@ const vnorm4 = q => {
 const Tissue = {
   eye: [0, 0, 0],
   px: 0.0012,
-  rare: 1, // how often the rare things happen (the test rigs turn it up)
+  rare: 1, // how often the rare things happen, and what comes out of a belly then (gut roe liver lung, or null: as it falls out). For the test rigs
+  what: null,
   ready: false,
   live: 0,
   dirty: true, // the list of triangles must be made again: something was made or has gone
@@ -2739,7 +2762,7 @@ const Tissue = {
             // a strand parts: a drop or two is flung from it
             const c = x.cut * 3,
               id = Spill.id(s.h.spill);
-            for (let j = 0; j < 2; j++) Spill.bead(id, x.p[c], x.p[c + 1], x.p[c + 2], s.N[0] * 0.5 + rnd(-0.5, 0.5), 0.6 + random(), s.N[2] * 0.5 + rnd(-0.5, 0.5), rnd(0.003, 0.006), 1.2, 0);
+            for (let j = 0; j < 2; j++) Spill.bead(id, x.p[c], x.p[c + 1], x.p[c + 2], s.N[0] * 0.5 + tisAny(-0.5, 0.5), 0.6 + tisDie(), s.N[2] * 0.5 + tisAny(-0.5, 0.5), tisAny(0.003, 0.006), 1.2, 0);
           }
         }
     }

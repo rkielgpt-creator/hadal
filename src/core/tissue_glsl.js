@@ -144,14 +144,17 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   float h=vTk.z,cr=smoothstep(h*1.25-.2,h*1.25+.1,n1*.6+n2*.25+.35*smoothstep(.02,0.,e));vec3 hot=mix(vec3(1.,.16,.02),vec3(1.,.62,.2),h*h);
   tC=vec4(sqrt(mix(hot,vec3(.035,.03,.028),cr)),mix(.3,.85,cr));tK=vec4(1.,0.,(1.-cr)*(.6+9.*h*h),0.);tF=vec4(0.);tRaw=1.;return;}
  if(kd==6){ // ── gut: smooth, tight and wet, a net of vessels round it, and a little fat along the side it hung by
-  tp(3.,vec2(a,b)*T+sh,gx*T,gy*T,1.);vec3 g=c*mix(vec3(.72,.62,.64),vec3(1.12,1.04,1.),tA.b)*(.86+.26*tA.g);float vs=max(tA.r,tB.a*.6);g=mix(g,mix(vec3(.25,.018,.022),vec3(.10,.03,.055),smoothstep(.4,.7,tA.b)),vs*.72);
-  float mz=smoothstep(.012,.004,abs(fract(a*T)-.5)/T-.002+.004*(tA.a-.5));g=mix(g,fa*(.65+.4*n2),mz*.75*smoothstep(.25,.6,tA.a+.2));c=g;r=.17;
-  bleed(c,r,sat1(.10+1.05*(n1-.5)+.55*(tA.b-.5)+.45*(wet-.75)),bl);c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.75,.55);tLC=tnt(lc,.55);tK.r=ai;tF.z=.12;return;}
+  tp(3.,vec2(a,b)*T+sh,gx*T,gy*T,1.);vec3 g=c*mix(vec3(.62,.50,.54),vec3(1.10,1.02,.98),tA.b)*(.80+.30*tA.g);float vs=max(tA.r,tB.a*.6);g=mix(g,mix(vec3(.20,.010,.012),vec3(.075,.02,.042),smoothstep(.4,.7,tA.b)),vs*.80);
+  float mz=smoothstep(.010,.003,abs(fract(a*T*.5)-.5)/T*2.-.001+.004*(tA.a-.5));g=mix(g,fa*(.42+.3*n2),mz*.55*smoothstep(.25,.6,tA.a+.2));c=g;r=.17;
+  // blood has run over it: a thin red film nearly everywhere, and here and there a dark run of it
+  float fm=smoothstep(.25,.75,n1*.7+tA.b*.3);c*=mix(vec3(1.),vec3(.86,.30,.26),.30+.45*fm);bleed(c,r,smoothstep(.62,.78,n1*.8+n2*.2)*.85,bl);
+  c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.45,.68);tLC=tnt(lc,.68);tK.r=ai;tEv*=1.2;return;}
  if(kd==7){ // ── roe: clear beads with a drop of oil and a dark eye in each. a and b say where on its bead a place lies, sd which bead
-  vec3 q=vec3(a,b,e);vec2 h=fract(vec2(sd*7.31,sd*3.77));vec3 ey=normalize(vec3(h*2.-1.,.9)),V=normalize(uEye-vP);float nv=sat1(dot(normalize(vR[2]),V));
-  // what is seen inside it lies behind its skin: looked at aslant it shifts
-  vec3 en=normalize(q+(V*vR)*.0);float d1=dot(en,ey),d2=dot(en,normalize(vec3(-ey.y,ey.x,.5)));c=mix(c*vec3(.55,.20,.07),c*vec3(1.05,.70,.36),pow(nv,1.4));c=mix(c,c*vec3(1.5,1.35,.95)+.03,smoothstep(.80,.93,d2)*.7);
-  c=mix(c,vec3(.012,.012,.014),smoothstep(.86,.94,d1)*.92);float bk=smoothstep(.56,.80,n1*.7+n2*.3+(1.-nv)*.14);r=.08;c=mix(c,bl*.8,bk*.6);raw(c,r,1.,1.,.55);tLC=tnt(lc,.55);tF.z=.55*(1.-bk);tK.b=.05;tK.r=ai;return;}
+  vec3 q=vec3(a,b,e);vec2 h=fract(vec2(sd*7.31,sd*3.77));vec3 ey=normalize(vec3(h*2.-1.,.9)),V=normalize(uEye-vP),nw=normalize(vR[2]);float nv=sat1(dot(nw,V));
+  // the light that goes in at the top is gathered at the far side of it, and that is where it is bright; its middle is deep, its border thin and pale
+  vec3 en=normalize(q);float d1=dot(en,ey),d2=dot(en,normalize(vec3(-ey.y,ey.x,.5))),lt=sat1(dot(nw,-uL)*.6+.45);
+  vec3 co=c;c=co*mix(vec3(.62,.30,.13),vec3(.30,.085,.022),pow(nv,1.3))*(.55+.9*fract(sd*5.13));c+=co*vec3(.80,.36,.10)*lt*lt*.45;c=mix(c,co*vec3(.80,.52,.20),smoothstep(.86,.95,d2)*.5);
+  c=mix(c,vec3(.010,.008,.010),smoothstep(.87,.93,d1)*.9);float bk=smoothstep(.46,.72,n1*.75+n2*.25+(1.-nv)*.12+.25*(1.-ai));r=.08;c=mix(c,bl*.8,bk*.75);raw(c,r,1.,.8,.62);tLC=tnt(lc,.62);tF.z=.35*(1.-bk);tK.b=0.;tK.r=ai;tEv*=1.5;return;}
  if(kd==8){ // ── a vessel or a sinew. p1: 0 a pale tube with a wall and a dark hollow (sd under 0: inside it), 1 a flat white cord, shining along its fibres
   tp(1.,vec2(a*2.2,b*.6)*T+sh,vec2(gx.x*2.2,gx.y*.6)*T,vec2(gy.x*2.2,gy.y*.6)*T,.35);
   if(vTk.z<.5){if(sd<0.){raw(mix(vec3(.05,.004,.004),bl*.7,.5),.1,1.,.2,.6);tLC=tnt(lc,.6)*.3;tK.r=.25*ai;return;}
@@ -159,9 +162,10 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;t
   else{c=mix(vec3(.80,.76,.70),vec3(.62,.56,.52),smoothstep(.35,.7,tA.b))*(.70+.38*tA.g);c=mix(c,c*vec3(.95,.6,.52),smoothstep(.55,.85,tA.a)*.6);}
   r=.22;bleed(c,r,sat1(.08+.95*(n1-.5)+.5*smoothstep(.012,.0,b)+.35*(wet-.8)),bl);raw(c,r,.95,.6,.55);tLC=tnt(lc,.55);tK.r=ai*(.7+.3*tA.g);return;}
  if(kd==9){ // ── a lobe of an organ. p1: 0 liver, dark and close; 1 lung, a pale clouded sponge
-  tp(4.,vec2(a,b)*T*.8+sh,gx*T*.8,gy*T*.8,.9);float lu=vTk.z;vec3 li=c*mix(vec3(.62),vec3(1.35,1.25,1.2),tA.r)*(.92+.16*tB.a);li=mix(li,li*.62,tA.g*.25);
-  vec3 ln=mix(c*vec3(.55,.40,.42),c*vec3(1.2,1.1,1.08),smoothstep(.25,.75,tA.r))*(.88+.24*tB.a);ln=mix(ln,ln*vec3(.42,.34,.38),tA.g*.75);ln=mix(ln,vec3(.03,.025,.03),tA.b*.55);c=mix(li,ln,lu);r=mix(.15,.20,lu);
-  bleed(c,r,sat1(.06+1.0*(tA.a-.5)+.5*(n1-.5)+.45*(wet-.75)),bl);c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.5,.55);tLC=tnt(lc,.55);tK.r=ai;return;}
+  tp(4.,vec2(a,b)*T*.9+sh,gx*T*.9,gy*T*.9,.55);float lu=vTk.z;vec3 li=c*mix(vec3(.72),vec3(1.22,1.16,1.12),tA.r)*(.95+.10*tB.a);li=mix(li,li*.72,tA.g*.2);
+  vec3 ln=mix(c*vec3(.62,.46,.48),c*vec3(1.12,1.06,1.04),smoothstep(.2,.8,tA.r))*(.92+.16*tB.a);ln=mix(ln,ln*vec3(.50,.40,.44),tA.g*.6);ln=mix(ln,vec3(.03,.025,.03),tA.b*.35);c=mix(li,ln,lu);r=mix(.15,.20,lu);tDn*=mix(.5,1.,lu);
+  float fm=smoothstep(.3,.75,n1*.7+tA.r*.3);c*=mix(vec3(1.),vec3(.88,.34,.30),fm*.7*lu);bleed(c,r,smoothstep(.60,.78,n1*.8+n2*.2+.15*(1.-ai)+.45*smoothstep(.55,.05,e))*.9,bl);
+  c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.4,.70);tLC=tnt(lc,.70);tK.r=ai;tEv*=1.3;return;}
  // ── dry stuff. p1: how far (m) what bled has crept up it from the root
  float so=vTk.z>0.?smoothstep(vTk.z,vTk.z*.45,b+(n1-.5)*vTk.z*.9):0.;
  if(kd==3){ // cloth: woven, and at its end only the long threads are left, each as long as it is, leaning together in tufts
