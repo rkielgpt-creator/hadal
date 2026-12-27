@@ -832,6 +832,7 @@ const Snd = {
     this.brushAt = [p[0], p[1], p[2]];
     this.gait = v < 2 ? v * 10 : 0; // how fast he goes, and where to
     if (v > 0.05) this.heading = Math.atan2(p[0] - was[0], p[2] - was[2]);
+    this.meets(p, v > 0.02 && v < 2);
     for (const l of this.brush.values())
       for (const q of l) {
         const near = Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) < q.r && Math.abs(q.p[1] - p[1]) < 2.5;
@@ -873,13 +874,17 @@ const Snd = {
   step(p, o = {}) {
     const m = o.wet ? 'wet' : o.mat || this.floor(p),
       q = typeof G !== 'undefined' && G.player && G.player.pos;
-    const under = p && !o.wet && !o.mat && this.natural(p) && this.crunch(p, (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1), o.heavy ? 0.82 : 1);
-    // his own feet carry everything that hangs from him. On a phone what crunches under them drowns it out
-    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && under)) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
+    // what grows there, and what lies there. On a phone one of them is enough, and drowns out whatever hangs from him
+    const v = (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1),
+      r = o.heavy ? 0.82 : 1,
+      grown = !o.mat && this.through(p, v, r),
+      under = p && !o.wet && !o.mat && !(this.lean && grown) && this.natural(p) && this.crunch(p, v, r);
+    // his own feet carry everything that hangs from him
+    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && (under || grown))) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
     return this.play('step' + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
       p,
-      v: (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1),
-      r: (o.r || 0.94 + Math.random() * 0.12) * (o.heavy ? 0.82 : 1),
+      v,
+      r: (o.r || 0.94 + Math.random() * 0.12) * r,
       raw: true,
     });
   },
@@ -1569,6 +1574,7 @@ const Snd = {
     this.breathe(dt);
     this.around(dt);
     this.brushed(dt);
+    this.meadows(dt);
     this.stirring(dt);
     this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {

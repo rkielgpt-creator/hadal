@@ -477,10 +477,11 @@ const CARRY = [
   // her room is thirty metres across, and everybody in it is meant to hear
   [/^tamsin(Bell|Falls|Set|Roar|Gush|Hammer|Haul)$|^casting(Burst|Shatter)$/, 20],
   [/^(tamsin(Jingle|Tick)|casting(Bit|Clod|Hand))$/, 6],
-  // what a foot, a hand or a drop does
+  // what a foot, a hand or a drop does, and the leaves it goes through
+  [/^(thru|tread|shy|wake)[A-Z]/, 4.5],
   [/^(step|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel)$/, 4.5],
   // what a body does as it moves
-  [/^(lay|swing|plop|gush|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|rip|tear|cut|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$/, 7],
+  [/^(lay|swing|plop|gush|gust|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|rip|tear|cut|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$/, 7],
   // cries, and what is let go of for good
   [/(Cry|Call|Wail|Howl|Notice|Die|Scream|Sing|Alone|Last|Burst)$|^(pop|column|erupt|wave|burn)$/, 15],
   // bells, falling masses, the sea itself

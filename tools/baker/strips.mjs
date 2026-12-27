@@ -141,10 +141,15 @@ export function skin(list) {
 }
 
 // The far version of small hardware: thin() may not close a ring or a buckle's window and stops there with far too many triangles. Here all corners within one cell
-// become one, the outermost of them, and what has lost its surface goes. It is drawn from the colours of the corners, so any corner will do
-export function coarse(m, cell, goal = 0) {
-  const n = m.lay.length, q = i => [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], mid = [0, 1, 2].map(a => { let s = 0; for (let i = 0; i < n; i++) s += m.pos[i * 3 + a]; return s / n; }), best = new Map(), keys = [];
-  for (let i = 0; i < n; i++) { const p = q(i), k = p.map(v => round(v / cell)).join(), d = V.len(V.sub(p, mid)); keys.push(k); if (!best.has(k) || best.get(k)[1] < d) best.set(k, [i, d]); }
+// become one, the outermost of them, and what has lost its surface goes. It is drawn from the colours of the corners, so any corner will do.
+// Outermost is meant from the middle of the whole; sticks: true for ribs, oars and cords, where it is meant from the middle of the stick just there, or they lose
+// their inner side and a basket seen from afar is made of string
+export function coarse(m, cell, goal = 0, { sticks = false } = {}) {
+  const n = m.lay.length, q = i => [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], mid = [0, 1, 2].map(a => { let s = 0; for (let i = 0; i < n; i++) s += m.pos[i * 3 + a]; return s / n; }), best = new Map(), keys = [], sums = new Map();
+  const at = (x, y, z) => x + ',' + y + ',' + z, box = p => p.map(v => round(v / cell));
+  if (sticks) for (let i = 0; i < n; i++) { const p = q(i), k = box(p).join(), s = sums.get(k) || sums.set(k, [0, 0, 0, 0]).get(k); for (let a = 0; a < 3; a++) s[a] += p[a]; s[3]++; }
+  const centre = p => { const [x, y, z] = box(p), c = [0, 0, 0, 0]; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const s = sums.get(at(x + i, y + j, z + k)); if (s) for (let a = 0; a < 4; a++) c[a] += s[a]; } return [c[0] / c[3], c[1] / c[3], c[2] / c[3]]; };
+  for (let i = 0; i < n; i++) { const p = q(i), k = box(p).join(), d = V.len(V.sub(p, sticks ? centre(p) : mid)); keys.push(k); if (!best.has(k) || best.get(k)[1] < d) best.set(k, [i, d]); }
   const out = [], seen = new Set();
   for (let t = 0; t < m.idx.length; t += 3) {
     const T = [0, 1, 2].map(k => best.get(keys[m.idx[t + k]])[0]);

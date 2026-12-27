@@ -419,7 +419,7 @@ class Hollow extends Walker {
       getUp: { low: 6, free: { x1: [0] } },
       left: K.left,
       loose: true,
-      bulk: { size: s, trunk: 0.2, thigh: 0.14, head: K.helm === 'neck' ? 0.1 : 0.15 },
+      bulk: { size: s, trunk: 0.21, thigh: 0.165, head: K.helm === 'neck' ? 0.1 : 0.15 },
       speed: K.speed,
       blade: K.blade.map(v => v * s),
       gait: { stride: 1, sway: 0.25, ...(K.gait || {}) },
@@ -574,18 +574,19 @@ class Hollow extends Walker {
             [P[HB.LN + 1], P[HB.LN + 4], 0.03 * s],
           ];
         },
-        layer: c.wet ? 31 : 5,
-        cl: [1, 1.2, 0, 0],
+        layer: c.kind === 1 ? 31 : c.kind === 2 ? 5 : 25, // oilskin, canvas, wool
+        cl: [1.4, 2.3, 0, 0],
         it: 4,
       });
     cape.anchor = () => [g.P[3][0], g.P[3][1], g.P[3][2], g.yaw];
     cape.inh = 0.55;
     cape.bk = 0.22;
-    Object.assign(cape, capeArt(c, this.seed + HOLLOWS.findIndex(h => h.key === this.K.key) * 7));
+    if (!window.NOART) Object.assign(cape, HollowArt.take(this.K.key, c));
     return cape;
   }
   dispose() {
-    if (this.cape) for (const t of [this.cape.art, this.cape.art2]) if (t && t.free) t.free();
+    if (this.cape && this.cape.art) HollowArt.drop(this.K.key);
+    this.cape = null;
     super.dispose();
   }
   reset() {
