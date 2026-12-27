@@ -2226,6 +2226,10 @@ class Mourner extends Beast {
       G.stanceBroken(this);
     } else super.breakOpen(this.stagger);
   }
+  // it bows as it is run through, and its glass comes down in front of it. On its knees it is turned to face him; on its back it is not
+  get coup() {
+    return this.lying ? { by: 'ripoD', far: 1.05, still: 1 } : { by: 'ripo', far: 1.3, near: 0.55 };
+  }
   // how far from its hips the hero must stand to have the blade in its heart, whichever side of it he is on
   get ripR() {
     if (!this.sk || this.up) return 1.5;
@@ -2237,13 +2241,12 @@ class Mourner extends Beast {
       a = h[0] - this.pos[0],
       b = h[2] - this.pos[2],
       k = (a * x + b * z) / l;
-    return max(0.6, k + sqrt(max(0, 1.45 * 1.45 - (a * a + b * b - k * k))));
+    return max(0.6, k + sqrt(max(0, 1.75 * 1.75 - (a * a + b * b - k * k))));
   }
   set ripR(v) {}
   onRiposte(p) {
-    const y = this.yaw;
     super.onRiposte(p);
-    if (this.lying) this.yaw = y; // it is not going to turn round for him
+    if (this.lying) this.about = null; // it is not going to turn round for him
   }
   onStab() {
     this.jar.knock([0, 0.2, 0.1], 1.4);
@@ -2280,7 +2283,8 @@ class Mourner extends Beast {
       return;
     }
     if (S === 'spit') {
-      if (this.diePend && this.st > 1.12) this.die();
+      this.brought();
+      if (this.diePend && this.st > this.pulled) this.die();
       else if (this.st > 1.75) {
         this.diePend = false;
         this.stance = 0;
