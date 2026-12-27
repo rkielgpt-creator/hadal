@@ -1,7 +1,7 @@
 // node tools/sharp.mjs [region] --cfg '{"today":{},"up":{"scaleMul":0.66,"outMul":1}}' [--case still,turn,run,fight] [--ref 24] [--out dir] [--tier 1] [--size 844x390] [--dpr 3]
 // How good is the picture? Several ways of making it (--cfg: fields laid on R; px is the tier's pixel count) are given the SAME
 // moments of the game, frame for frame, each with its own buffers and history, and each is held against a reference: the frozen
-// moment drawn at the full size of the canvas --ref times, shaken to a different place within the pixel each time, and averaged.
+// moment drawn at the full size of the screen --ref times, shaken to a different place within the pixel each time, and averaged.
 // Run python3 tools/prepare.py and python3 tools/manifest.py first.
 //
 // The cases (camera and game are the same every run; the Shoal's fish are not quite):
@@ -158,10 +158,20 @@ try {
         take(c);
         return f;
       };
+      // a way's picture as the page shows it: the canvas is as large as the shown picture, and is stretched over the full size (bilinear, as a compositor does)
+      const cv3 = document.createElement('canvas'), g3 = cv3.getContext('2d', { willReadFrequently: true });
+      cv3.width = W;
+      cv3.height = H;
+      g3.imageSmoothingQuality = 'low';
+      const fit = c => {
+        if (App.cv.width !== c.comp.w) App.cv.width = c.comp.w;
+        if (App.cv.height !== c.comp.h) App.cv.height = c.comp.h;
+      };
       const grab = () => {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, raw);
-        return raw.slice();
+        g3.drawImage(App.cv, 0, 0, W, H);
+        const d = g3.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H * 4);
+        for (let y = 0; y < H; y++) o.set(d.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+        return o;
       };
       const cv2 = document.createElement('canvas'), g2 = cv2.getContext('2d');
       cv2.width = W;
@@ -181,6 +191,7 @@ try {
         fresh = true;
         for (const c of ways) {
           R.frame = f;
+          if (last) fit(c);
           draw(c);
           fresh = false;
           if (last) got.push(grab());
