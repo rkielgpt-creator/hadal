@@ -2479,7 +2479,7 @@ const BodyParts = {
       if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
       const set = new Uint8Array(an.nb);
       for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
-      limbSide(P, an.u8, an.d.st, n, set, c, nn, sd * 50, side);
+      Carve.limb(h, set, c, nn, ax, sd * 50, side);
     } else {
       const id = this.shell(h, q),
         I = an.islands();
@@ -2534,6 +2534,8 @@ const BodyParts = {
         loc[b] = map.length;
         map.push(b);
       }
+    // skin along the cut may hang on a bone that stays: it goes with the one that was cut
+    for (let b = 0; b < 256; b++) if (!seen[b]) loc[b] = o.bone === undefined ? 0 : loc[o.bone];
     while (Debris.pieces.length >= Debris.maxPieces) Debris.pieces.shift().free();
     const slot = PieceBones.take(map.length);
     if (!slot) return null;
@@ -2550,7 +2552,8 @@ const BodyParts = {
       W = (this.W = this.W || new Float32Array((CARVE_MAX / 3 + 2) * 3)),
       m = posedPoints(B.b, B.u16, B.n, an.d.lo, an.d.ext / 65535, R.bones, h.act.row * MAXB * 12, W, X),
       dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
-    pieceSkin(B.b, B.from, B.n, loc, slot.from, h.dm, dm, o.n ? 60 : 0);
+    B.damage(dm, o.n && !o.dry ? 60 : 0);
+    for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
     const pts = [];
     let r = 0;
     for (const d of PIECE_CORNERS) {
@@ -2560,6 +2563,7 @@ const BodyParts = {
     }
     r = max(0.03, r);
     const mesh = B.mesh(an.d.ext, dm);
+    mesh.pic = B.tex ? h.mesh.pic : null; // its painted surface stays on it
     B.done();
     // the wounds that were on it go with it
     const line = GoreTable.take(),

@@ -71,6 +71,7 @@ const Debris = {
   maxPieces: 10,
   things: [], // breakable things standing about
   init() {
+    Section.init();
     // one irregular stone, squashed and stretched into every chip there is
     const P = [],
       N = [],
