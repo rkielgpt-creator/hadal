@@ -2,7 +2,8 @@
 // Nobody can catch one and nothing depends on them. They keep together, make way for whatever walks, bolt from a blow, and come to a light that stands still.
 // They will not go near something that lies in wait, and a player can learn to read that.
 // A region says what swims in it: fish: [{ kind, n: how many at the middle quality, … }], with whatever differs from SWIM.
-// The dice are their own: a seeded game plays the same with them and without. Nothing here is made anew from one picture to the next.
+// The dice are their own: a seeded game plays the same with them and without. Nothing here is made anew from one picture to the next, and where
+// it is done for every fish the distance is written out as a root: a call would put its answer on the heap.
 const FISH_KIN = 6, // how many of its neighbours a fish minds
   FISH_WALLS = 24;
 const SWIM = {
@@ -142,11 +143,11 @@ const Fish = {
         return { vb, eb, k: d.k };
       }));
   },
-  draw(pre, VP, eye, pl) {
+  draw(pre, VP, eye) {
     if (pre === 'r' && !R.q) return; // a phone that is short of breath does without their reflections
     let p = null;
     for (const s of this.swarms) {
-      if (!s.seen(eye, pl)) continue;
+      if (!(pre === 'd' ? s.nShade : pre === 'r' && R.q < 2 ? s.nNear : s.nSeen)) continue;
       if (!p) {
         p = R.P[pre + 'fish'].use();
         p.set('uVP', VP);
@@ -183,14 +184,14 @@ class Swarm {
     this.len = f(1);
     this.kin = new Uint16Array(n * FISH_KIN);
     this.D = new Float32Array(FISH_KIN);
-    this.B = f(16); // what goes to the card
-    this.nNear = 0;
+    this.B = f(32); // what goes to the card
+    this.nNear = this.nSeen = this.nShade = 0;
     this.schools = [];
     // the first school is the biggest
     for (let s = 0, a = 0, S = o.schools; s < S; s++) {
       const b = s === S - 1 ? n : a + round((n * (S - s) * 2) / (S * (S + 1)));
-      // x y z: where it is heading as one; tx ty tz: the place it goes to; cx cy cz, R: a ball round all of it
-      this.schools.push({ a, b, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tx: 0, ty: 0, tz: 0, t: 0, r: o.wide * pow((b - a) / 50, 0.4), spin: s % 2 ? -1 : 1, ring: 0, lamp: null, lost: true, age: 0, cx: 0, cy: 0, cz: 0, R: 0, walls: new Float32Array(FISH_WALLS * 4), nw: 0 });
+      // x y z: where it is heading as one; tx ty tz: the place it goes to; cx cz, R: a circle round all of it
+      this.schools.push({ a, b, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tx: 0, ty: 0, tz: 0, t: 0, r: o.wide * pow((b - a) / 50, 0.4), spin: s % 2 ? -1 : 1, ring: 0, lamp: null, lost: true, age: 0, cx: 0, cz: 0, R: 0, edge: true, walls: new Float32Array(FISH_WALLS * 4), nw: 0 });
       a = b;
     }
     for (let i = 0; i < n; i++) {
@@ -239,6 +240,7 @@ class Swarm {
       g.vy = g.t = g.ring = 0;
       g.lamp = null;
       g.lost = false;
+      g.edge = true;
       g.age = dark ? 9 : 0;
       for (let i = g.a; i < g.b; i++) {
         const e = i * 4,
@@ -412,7 +414,7 @@ class Swarm {
       // round and round the light, each at a distance of its own, the inner ones higher
       dx = x - g.x;
       dz = z - g.z;
-      d = hypot(dx, dz) || 1e-3;
+      d = sqrt(dx * dx + dz * dz) || 1e-3;
       const his = g.ring === 1,
         r = lerp(o.ring[0], o.ring[1], 0.5 + 0.7 * A[e]) * (his ? 1 : 0.55),
         k = clamp((r - d) * 1.1, -1.4, 1.4),
@@ -425,7 +427,7 @@ class Swarm {
       dx = g.x + A[e] * g.r - x;
       dy = g.y + A[e + 1] * g.r * o.flat - y;
       dz = g.z + A[e + 2] * g.r - z;
-      d = hypot(dx, dy, dz);
+      d = sqrt(dx * dx + dy * dy + dz * dz);
       const s = min(1.1 + d * 0.25, 2.6) / max(d, 0.7);
       ux = g.vx + dx * s;
       uy = g.vy + dy * s * 0.8;
@@ -448,7 +450,7 @@ class Swarm {
       dx = x - P[b];
       dy = y - P[b + 1];
       dz = z - P[b + 2];
-      d = hypot(dx, dy, dz) || 1e-3;
+      d = sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
       if (d < 1.1 && this.fear[a] > fr) fr = this.fear[a];
       if (d > own) continue;
       const s = ((1 - d / own) * 1.5) / d;
@@ -471,7 +473,7 @@ class Swarm {
     // him: they part before he is there
     dx = x - H[0];
     dz = z - H[2];
-    d = hypot(dx, dz) || 1e-3;
+    d = sqrt(dx * dx + dz * dz) || 1e-3;
     const near = Fish.room * o.shun;
     if (d < near && y < H[1] + (G.combat ? 3 + o.roam[1] : 2.5)) {
       const s = ((1 - d / near) * (3 + Fish.fast + (G.combat ? 3 : 0))) / d;
@@ -482,7 +484,7 @@ class Swarm {
     for (let a = 0, S = Fish.shy, n = Fish.nShy * 4; a < n; a += 4) {
       dx = x - S[a];
       dz = z - S[a + 1];
-      d = hypot(dx, dz) || 1e-3;
+      d = sqrt(dx * dx + dz * dz) || 1e-3;
       if (d > S[a + 2] || y > S[a + 3]) continue;
       const s = (1 - d / S[a + 2]) * 6;
       ux += (dx / d) * s;
@@ -495,21 +497,23 @@ class Swarm {
       dx = x - C[0];
       dy = y - C[1];
       dz = z - C[2];
-      d = hypot(dx, dy, dz) || 1e-3;
+      d = sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
       const m = o.lens + Fish.fast * 0.25;
       if (d < m) {
         const s = ((m - d) * 4) / d;
         ux += dx * s;
         uy += (o.over ? abs(dy) : dy) * s;
         uz += dz * s;
+        // it comes on behind him faster than they can stroll out of its way
+        if (Fish.fast > 2 && fear < 0.4 && d < o.lens * 0.95) this.bolt(i, 0.5, dx / d, dy / d, dz / d);
       }
-      if (dy < o.over && hypot(dx, dz) < 9) uy += (o.over - dy) * 1.3;
+      if (dy < o.over && dx * dx + dz * dz < 81) uy += (o.over - dy) * 1.3;
     }
     for (let a = 0, S = g.walls, m = o.berth * 0.67; a < g.nw; a += 4) {
       if (y > S[a + 3] + 0.3) continue;
       dx = x - S[a];
       dz = z - S[a + 1];
-      d = hypot(dx, dz) || 1e-3;
+      d = sqrt(dx * dx + dz * dz) || 1e-3;
       const q = d - S[a + 2];
       if (q > m) continue;
       const s = ((m - q) * 5) / d;
@@ -517,13 +521,14 @@ class Swarm {
       uz += dz * s + dx * s * 0.3 * g.spin;
     }
     // the ground, the edge of it, and the top
-    const h = (this.low[i] = World.height(x, z)),
-      w = World.walk(x, z) + 0.75;
+    if (fear > 0.3 || (Fish.turn + i) % 2) this.low[i] = World.height(x, z);
+    const h = this.low[i],
+      w = g.edge ? World.walk(x, z) + 0.75 : 0;
     if (w > 0) {
       const q = 0.35,
         gx = World.walk(x + q, z) - World.walk(x - q, z),
         gz = World.walk(x, z + q) - World.walk(x, z - q),
-        s = (min(w, 2) * 4.5) / (hypot(gx, gz) || 1);
+        s = (min(w, 2) * 4.5) / (sqrt(gx * gx + gz * gz) || 1);
       ux -= gx * s;
       uz -= gz * s;
     }
@@ -531,7 +536,7 @@ class Swarm {
     if (y < low) uy += (low - y) * 7;
     const top = max(h, 0) + o.roam[1] + 1.6;
     if (y > top) uy -= (y - top) * 3;
-    const l = hypot(ux, uy, uz) || 1e-3;
+    const l = sqrt(ux * ux + uy * uy + uz * uz) || 1e-3;
     this.w[i] = clamp(l, o.cruise * 0.35, lerp(o.cruise * 2.1, o.bolt, sat(fear * 1.6)));
     this.u[j] = ux / l;
     this.u[j + 1] = clamp(uy / l, -o.tilt, o.tilt);
@@ -544,7 +549,8 @@ class Swarm {
       o = this.o,
       own = this.own[i * 4 + 3],
       fear = (this.fear[i] = max(0, this.fear[i] - dt * (this.fear[i] > 0.6 ? 0.55 : 0.4))),
-      k = 1 - exp(-(o.agile + 13 * fear) * dt),
+      e = (o.agile + 13 * fear) * dt,
+      k = e / (1 + e),
       a = F[j],
       c = F[j + 2];
     let x = a + (U[j] - a) * k,
@@ -556,21 +562,23 @@ class Swarm {
       x += c * s;
       z -= a * s;
     }
-    const l = hypot(x, y, z) || 1;
+    const l = sqrt(x * x + y * y + z * z) || 1;
     F[j] = x /= l;
     F[j + 1] = y /= l;
     F[j + 2] = z /= l;
     const come = clamp((c * x - a * z) / max(dt, 1e-4), -9, 9), // how fast it comes about
-      v = (this.v[i] += (this.w[i] - this.v[i]) * (1 - exp(-(o.agile * 0.55 + 9 * fear) * dt)));
-    this.turn[i] += (come - this.turn[i]) * (1 - exp(-9 * dt));
-    this.roll[i] += (clamp(this.turn[i] * o.lean, -1.25, 1.25) - this.roll[i]) * (1 - exp(-2 * o.agile * dt));
+      q = (o.agile * 0.55 + 9 * fear) * dt,
+      v = (this.v[i] += ((this.w[i] - this.v[i]) * q) / (1 + q));
+    this.turn[i] += ((come - this.turn[i]) * 9 * dt) / (1 + 9 * dt);
+    this.roll[i] += ((clamp(this.turn[i] * o.lean, -1.25, 1.25) - this.roll[i]) * 2 * o.agile * dt) / (1 + 2 * o.agile * dt);
     this.p[j] += x * v * dt;
     this.p[j + 1] = max(this.p[j + 1] + y * v * dt, this.low[i] + 0.12);
     this.p[j + 2] += z * v * dt;
     // a few strokes, then it lets itself glide
     const t = (G.time * (0.55 + 0.35 * own) * o.pace + own * 7) % 1,
-      go = fear > 0.1 || this.w[i] > v * 1.12 || abs(this.turn[i]) > 1.2 ? 1 : smooth(0, 0.1, t) * (1 - smooth(0.55, 0.72, t));
-    this.amp[i] += (0.16 + 0.84 * go + 0.5 * fear - this.amp[i]) * (1 - exp(-10 * o.pace * dt));
+      go = fear > 0.1 || this.w[i] > v * 1.12 || abs(this.turn[i]) > 1.2 || (t > 0.05 && t < 0.62) ? 1 : 0,
+      b = 9 * o.pace * dt;
+    this.amp[i] += ((0.16 + 0.84 * go + 0.5 * fear - this.amp[i]) * b) / (1 + b);
     this.ph[i] = (this.ph[i] + TAU * dt * (0.8 * o.pace + (o.beat * v) / this.len[i]) * (0.35 + 0.65 * go)) % 6283.1853;
   }
   // the nearest of its own school, looked for now and then
@@ -603,25 +611,29 @@ class Swarm {
       const g = this.schools[s];
       this.plan(g, dt);
       if (g.lost) continue;
-      if ((turn + s * 5) % 14 === 0) this.feel(g);
+      if ((turn + s * 5) % 14 === 0) {
+        this.feel(g);
+        g.edge = World.walk(g.cx, g.cz) > -g.R - 1.2; // or none of them is anywhere near it
+      }
       for (let i = g.a + (turn % 3); i < g.b; i += 3) this.think(i, g);
       for (let i = g.a + (turn % 23); i < g.b; i += 23) this.meet(i, g);
       let x = 0,
-        y = 0,
         z = 0,
         r = 0;
       for (let i = g.a; i < g.b; i++) {
         this.swim(i, dt);
         x += this.p[i * 3];
-        y += this.p[i * 3 + 1];
         z += this.p[i * 3 + 2];
       }
       const n = g.b - g.a;
       g.cx = x /= n;
-      g.cy = y /= n;
       g.cz = z /= n;
-      for (let i = g.a; i < g.b; i++) r = max(r, hypot(this.p[i * 3] - x, this.p[i * 3 + 1] - y, this.p[i * 3 + 2] - z));
-      g.R = r + this.k.size;
+      for (let i = g.a; i < g.b; i++) {
+        const a = this.p[i * 3] - x,
+          c = this.p[i * 3 + 2] - z;
+        r = max(r, a * a + c * c);
+      }
+      g.R = sqrt(r) + this.k.size;
     }
     this.fill();
   }
@@ -662,47 +674,72 @@ class Swarm {
     for (const m of this.vao) gl.deleteVertexArray(m.v);
     gl.deleteBuffer(this.ib);
   }
-  // near ones first, so that one call draws them finely and the next the rest
+  // What the lens can see: near ones first, so that one call draws them finely and the next the rest. Behind those, in the second half,
+  // the ones that are near enough to him to throw a shadow, wherever they are
   fill() {
     const B = this.B,
-      C = R.cam && R.cam.pos,
-      far = [3.5, 5.5, 8][R.q || 0] * this.o.near;
+      c = R.cam,
+      H = G.player.pos;
+    this.nNear = this.nSeen = this.nShade = 0;
+    if (!c || !c.right) return;
+    const C = c.pos,
+      f = c.fwd,
+      r = c.right,
+      wide = 1 / c.P[0],
+      slant = sqrt(1 + wide * wide),
+      end = this.k.wings ? 60 : 27, // there the dark has them
+      fine = [3.5, 5.5, 8][R.q || 0] * this.o.near;
     let a = 0,
-      b = this.n;
+      b = this.n,
+      e = this.n;
     for (const g of this.schools) {
-      const s = g.lost ? 0 : smooth(0, 1.6, g.age);
+      if (g.lost) continue;
+      const s = smooth(0, 1.6, g.age);
       for (let i = g.a; i < g.b; i++) {
         const j = i * 3,
-          d = C && s ? hypot(this.p[j] - C[0], this.p[j + 1] - C[1], this.p[j + 2] - C[2]) : 1e9,
-          o = (d < far ? a++ : --b) * 16;
-        B[o] = this.p[j];
-        B[o + 1] = this.p[j + 1];
-        B[o + 2] = this.p[j + 2];
-        B[o + 3] = s * this.len[i] * smooth(0.5, 1.1, d / max(0.6, this.len[i])); // never a wall across the lens
-        B[o + 4] = this.f[j];
-        B[o + 5] = this.f[j + 1];
-        B[o + 6] = this.f[j + 2];
-        B[o + 7] = this.roll[i];
-        B[o + 8] = this.ph[i];
-        B[o + 9] = this.amp[i];
-        B[o + 10] = clamp(this.turn[i] * 0.13, -0.5, 0.5);
-        B[o + 11] = this.own[i * 4 + 3];
-        B[o + 12] = clamp(1.3 - this.v[i] / this.o.cruise, 0, 1);
-        B[o + 13] = 1;
+          x = this.p[j] - C[0],
+          y = this.p[j + 1] - C[1],
+          z = this.p[j + 2] - C[2],
+          l = this.len[i],
+          deep = x * f[0] + y * f[1] + z * f[2],
+          side = x * r[0] + y * r[1] + z * r[2];
+        if (deep > -l && deep < end && abs(side) < deep * wide + (l + 0.3) * slant) {
+          const d = sqrt(x * x + y * y + z * z);
+          // never a wall across the lens, and out of the dark as they came into it
+          this.put(d < fine ? a++ : --b, i, s * l * clamp((d / max(0.6, l) - 0.5) * 1.6, 0, 1) * min(1, (end - deep) * 0.25));
+        }
+        const u = this.p[j] - H[0],
+          v = this.p[j + 2] - H[2];
+        if (u * u + v * v < 150) this.put(e++, i, s * l);
       }
     }
+    // close the gap between the near and the far
+    if (b < this.n && b > a) B.copyWithin(a * 16, b * 16, this.n * 16);
     this.nNear = a;
+    this.nSeen = a + this.n - b;
+    this.nShade = e - this.n;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ib);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, this.n * 16);
+    if (this.nSeen) gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, this.nSeen * 16);
+    if (this.nShade) gl.bufferSubData(gl.ARRAY_BUFFER, this.n * 64, B, this.n * 16, this.nShade * 16);
   }
-  seen(eye, pl) {
-    for (const g of this.schools) {
-      if (g.lost || hypot(g.cx - eye[0], g.cz - eye[2]) > 60) continue;
-      let ok = true;
-      for (const q of pl) if (q[0] * g.cx + q[1] * g.cy + q[2] * g.cz + q[3] < -g.R) ok = false;
-      if (ok) return true;
-    }
-    return false;
+  put(to, i, size) {
+    const B = this.B,
+      o = to * 16,
+      j = i * 3;
+    B[o] = this.p[j];
+    B[o + 1] = this.p[j + 1];
+    B[o + 2] = this.p[j + 2];
+    B[o + 3] = size;
+    B[o + 4] = this.f[j];
+    B[o + 5] = this.f[j + 1];
+    B[o + 6] = this.f[j + 2];
+    B[o + 7] = this.roll[i];
+    B[o + 8] = this.ph[i];
+    B[o + 9] = this.amp[i];
+    B[o + 10] = clamp(this.turn[i] * 0.13, -0.5, 0.5);
+    B[o + 11] = this.own[i * 4 + 3];
+    B[o + 12] = clamp(1.3 - this.v[i] / this.o.cruise, 0, 1);
+    B[o + 13] = 1;
   }
   run(m, from, n) {
     if (!n) return;
@@ -720,10 +757,11 @@ class Swarm {
     p.set('uGait', this.gait);
     if (pre !== 'd') p.all(this.skin);
     // in the shadow and in the water they are coarse, all of them
-    if (pre) this.run(this.vao[1], 0, pre === 'r' && R.q < 2 ? this.nNear : this.n);
+    if (pre === 'd') this.run(this.vao[1], this.n, this.nShade);
+    else if (pre) this.run(this.vao[1], 0, R.q < 2 ? this.nNear : this.nSeen);
     else {
       this.run(this.vao[0], 0, this.nNear);
-      this.run(this.vao[1], this.nNear, this.n - this.nNear);
+      this.run(this.vao[1], this.nNear, this.nSeen - this.nNear);
     }
   }
 }
@@ -735,7 +773,7 @@ class Swarm {
     P.rfish = new Program('rfish', VS_FISH, FS_FISH, 'REFL=1');
     P.dfish = new Program('dfish', VS_FISH, FS_FISH_D, 'DEPTH=1');
     init.call(this, q);
-    this.living.push((pre, VP, eye, pl) => Fish.draw(pre, VP, eye, pl));
+    this.living.push((pre, VP, eye) => Fish.draw(pre, VP, eye));
   };
 }
 Bus.on('title', () => Fish.enter(G.region));

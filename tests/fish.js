@@ -115,15 +115,19 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
 
   // he stands, and they come to his lantern and go round it
   Fish.scare(p.pos, 0);
-  let near = 0,
-    all = 0;
+  let all = 0;
+  const lamp = p.body.flame,
+    close = () => {
+      let n = (all = 0);
+      small((s, g, i, x, y, z) => (all++, hypot(x - lamp[0], z - lamp[2]) < 4.2 && n++));
+      return n;
+    };
   for (let t = 0; t < 1080; t++) {
     step(1);
     alone();
     if (t % 10 === 0) look();
   }
-  const lamp = p.body.flame;
-  small((s, g, i, x, y, z) => (all++, hypot(x - lamp[0], z - lamp[2]) < 4.2 && near++));
+  const near = close();
   check(near > all * 0.7, `only ${near} of ${all} came to the light`);
   clean('round the light');
 
@@ -139,7 +143,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   const fled = far();
   check(fled > before + 0.6, `the flare moved them from ${before.toFixed(1)} to ${fled.toFixed(1)} m`);
   step(780);
-  check(far() < fled - 0.8, 'they did not come back');
+  check(close() > all * 0.7 && far() < fled - 0.3, `they did not come back: ${close()} of ${all}, ${far().toFixed(1)} m after ${fled.toFixed(1)}`);
 
   // a foe: they leave him the room to see it by
   await G.spawnFoe('chorister', { x: p.pos[0] + sin(p.yaw) * 4, z: p.pos[2] + cos(p.yaw) * 4, yaw: p.yaw + PI, seed: 5 });

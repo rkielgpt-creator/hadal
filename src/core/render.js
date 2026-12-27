@@ -442,7 +442,7 @@ const R = {
     }
     last = null;
     if (main) Gore.solid(VP, eye);
-    for (const f of this.living) f(pre, VP, eye, pl); // what brings its own program (world/fish.js)
+    for (const f of this.living) f(pre, VP, eye); // what brings its own program (world/fish.js)
     gl.disable(gl.CULL_FACE);
     for (const c of this.cloths) {
       if (c.hide) continue;
