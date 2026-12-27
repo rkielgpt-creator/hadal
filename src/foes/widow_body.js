@@ -167,7 +167,8 @@ class WidowCloth {
         ties: [[0, 2], [2, 4], [4, 5], [5, 3], [3, 1]],
       },
     ]);
-    this.legs = tail(WDB.hips, WDB.legs, 4, { r: 0.075, grav: -10, drag: 5, stir: 0.03 });
+    // they trail out behind him as they were modelled, and are not let curl up under him
+    this.legs = tail(WDB.hips, WDB.legs, 4, { r: 0.075, grav: -10, drag: 5, stir: 0.03, target: i => sk.attach(WDB.hips, b[WDB.legs + i]), pull: [0, 9, 6, 4] });
     this.shirt = [0, 1].map(i => tail(WDB.hips, WDB.shirt + i * 2, 2, { r: 0.05, grav: -6, drag: 4, stir: 0.15 }));
     this.roots = [0, 1, 2].map(i => tail(WDB.lamp, WDB.roots + i * 2, 2, { r: 0.02, grav: -4, drag: 3.4, stir: 0.35 }));
     this.o = { floor: 0, hold: 1, loose: 0 };
