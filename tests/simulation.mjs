@@ -1,6 +1,7 @@
 // node tests/simulation.mjs [paired runs=3]
 // Check identical gameplay against 0.5, on the same generated maps in the
 // same JS engine. Timings compare these CPU kernels, not display frame rates.
+// The camera is not among it any more, because it is another one: see tests/camera.js.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -10,13 +11,12 @@ const runs = Number(process.argv[2] ?? 3);
 const gen = load(',segD,SILT'), shore = envField();
 gen.setSizes(sizes());
 function simulation(dir) {
-  const scripts = ['core/math', 'game/game', 'game/camera', 'game/doors', 'world/world', 'world/stream'];
+  const scripts = ['core/math', 'game/game', 'game/doors', 'world/world', 'world/stream'];
   const code = scripts.map(name => fs.readFileSync(dir + name + '.js', 'utf8')).join('\n');
   return vm.runInThisContext(`(function({hullD,lockAt,segD,SILT}){
-    const Save={part(){}}, Bus={on(){}}, matchMedia=()=>({matches:false}), Snd={listen(){}}, FX={},
-      Stage={w:393,h:852}, Input={touch:true}, R={setCamera(...args){this.cam=args}};
+    const Save={part(){}}, Bus={on(){}}, matchMedia=()=>({matches:false}), FX={}, Input={touch:true}, R={};
     ${code}
-    return {G,World,n1,Stage,R};
+    return {G,World,n1};
   })`)(gen);
 }
 const old = simulation(HOME + '/v/9e6aa27d13/js/'), next = simulation(HOME + '/src/');
@@ -80,16 +80,7 @@ measure('strikes', ({G})=>{
   return y;
 });
 
-const stats = { strikes:strikes.length, noise:noise.length+90, moves:0, views:0, visits:0, layouts:[] };
-const input = {cx:0.03,cy:0.0001};
-function view({G,Stage,R}, p, i) {
-  G.player.pos = G.player.rig.P[1] = p;
-  G.player.lock = i%19 < 8 ? {pos:[p[0]+2,p[1],p[2]-3],tall:1} : null;
-  Stage.w = i%2 ? 393 : 852;
-  Stage.h = i%2 ? 852 : 393;
-  G.camera(1/60,1/60,input);
-  return R.cam;
-}
+const stats = { strikes:strikes.length, noise:noise.length+90, moves:0, visits:0, layouts:[] };
 for (const region of ['shoal','parish','kelp']) {
   const realm = new gen.Realm(region,112), baked = region==='shoal';
   if (baked) realm.baseField=shore;
@@ -103,7 +94,6 @@ for (const region of ['shoal','parish','kelp']) {
     W.sq.clear();
     Object.assign(W, {realm,nodes:realm.nodes,baseNode:base,baked:baked?shore.solids:null,
       h:baked?shore.h:null,hd:shore.meta.heightDim});
-    G.cam = { yaw:0, pitch:0.12, dist:4.2, f:focus.slice(), d:4.2, idle:0, side:0.34 };
     G.player = {pos:focus, rig:{P:[]},sp:1,cast:{}};
     G.beacons = [{act:true,p:focus},{act:false,p:focus}];
     G.curtains = [{closed:true,nx:0,nz:1,p:focus,w:2}];
@@ -126,16 +116,11 @@ for (const region of ['shoal','parish','kelp']) {
     const z = near ? site.z+sample(15) : s[1]+sample(s[2]);
     return [x,z,i%257 ? 0.5+sample(0.4) : 12];
   });
-  for (const [i,[x,z,r]] of moves.entries()) {
-    const p = [x,A.height(x,z),z];
-    pairs(p[1],B.height(x,z));
+  for (const [x,z,r] of moves) {
+    pairs(A.height(x,z),B.height(x,z));
     pairs(A.walk(x,z),B.walk(x,z));
     pairs(A.collide(x,z,r),B.collide(x,z,r));
     stats.moves++;
-    if (i%12===0) {
-      pairs(view(old,p,i/12),view(next,p,i/12));
-      stats.views++;
-    }
   }
   for (const n of realm.nodes) for (let i=0;i<16;i++) {
     const p = [n.x+sample(30),0,n.z+sample(30)];
@@ -154,16 +139,6 @@ for (const region of ['shoal','parish','kelp']) {
     for (const [x,z,r] of moves) {
       const q=W.collide(x,z,r);
       v+=q[0]+q[1]+W.height(q[0],q[1]);
-    }
-    return v;
-  });
-  measure(region+' camera', env=>{
-    const G = env.G;
-    G.cam = { yaw:0, pitch:0.12, dist:4.2, f:focus.slice(), d:4.2, idle:0, side:0.34 };
-    let v=0;
-    for (let i=0;i<3000;i++) {
-      const [x,z]=moves[i];
-      v+=view(env,[x,0,z],i)[0][0];
     }
     return v;
   });

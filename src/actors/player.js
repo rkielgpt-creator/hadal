@@ -397,26 +397,7 @@ class Player {
     if (this.clip) this.runClip(this.clip, dt, I);
     this.settleGround(dt);
     this.present(dt, I);
-    this.frameFight(dt);
     Growth.fire('frame', { dt });
-  }
-  // the camera helps a little when the player is not steering it, and never takes over: it lets the foe he is fighting drift no
-  // further than the edge of the picture, and looks along the chain while the anchor is out
-  frameFight(dt) {
-    const c = G.cam;
-    if (!c || G.cut || G.cine || this.dead || (this.lock && !this.lock.dead) || !((c.idle || 0) > 0.35)) return;
-    const f = this.aimF && !this.aimF.dead && !this.aimF.gone ? this.aimF : null,
-      out = this.cast.on && this.cast.phase !== 'wind' && this.cast.phase !== 'ring' && this.cast.phase !== 'swing';
-    let at = null,
-      slack = 0.5;
-    if (out && this.cast.o) {
-      at = this.cast.o;
-      slack = 0.22;
-    } else if (f && this.wary > 0 && dist2(f.pos, this.pos) < 7) at = f.pos;
-    if (!at) return;
-    const a = wrapA(yawOf(this.pos, at) - c.yaw),
-      over = abs(a) - slack;
-    if (over > 0) c.yaw += sign(a) * over * (1 - exp(-(Input.touch ? 2.6 : 1.7) * dt));
   }
   travel(dt, I) {
     const st = this.state,

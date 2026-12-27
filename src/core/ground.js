@@ -663,6 +663,9 @@ Object.assign(R, {
     for (const s of this.statics) put(s, null);
     for (const t of this.tiles.values()) if (this.vis_(pl, t)) for (const s of t.statics) put(s, t.b);
     gl.enable(gl.CULL_FACE);
+    // how far away anything can stand between the eye and those it must not lose
+    const W = this.way, near = refl || !W[3] ? 0 : max(hypot(W[0] - E[0], W[1] - E[1], W[2] - E[2]), W[7] ? hypot(W[4] - E[0], W[5] - E[1], W[6] - E[2]) : 0);
+    Batches.barred = 0;
     const O = GROUND_ORDER;
     for (let i = 0; i < O.length; i++) {
       const l = G.get(pre + O[i]);
@@ -687,10 +690,22 @@ Object.assign(R, {
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
         if (p.u.uCoat) this.coat(p, s.coat);
         if (s.two) gl.disable(gl.CULL_FACE);
-        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px);
+        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, near);
         else Batches.whole(s, refl, lk);
         if (s.two) gl.enable(gl.CULL_FACE);
       }
+    }
+    // what is in the eye's way, whole and close by, in the programs that can throw pixels away
+    for (let i = 0; i < Batches.barred; i++) {
+      const J = Batches.jobs[i], s = J.list[J.start], p = use(this.P[s.kind + 'C']);
+      if (p.u.uOwn) p.set('uOwn', 1);
+      p.set('uFar', s.far || 0).set('uFx', s.em === undefined ? 1 : s.em, 1, 0, 0);
+      this.mesh(p, s.mesh);
+      this.born(p, null);
+      if (s.two) gl.disable(gl.CULL_FACE);
+      Batches.send(J.list, J.start, J.end, J.first, 'way', J.ids, J.count, 0, false);
+      if (s.two) gl.enable(gl.CULL_FACE);
+      J.list = J.first = null;
     }
   },
   // what lies about on this ground: {m: layer, s: tiles to the metre, much: how much there is (0..1), drift: how unevenly, hues: four of [colour, roughness]}

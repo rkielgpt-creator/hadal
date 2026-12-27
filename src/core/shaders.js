@@ -237,7 +237,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform vec4 uWay[2];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -344,6 +344,14 @@ void main(){
  #endif
  // dissolve: matter turns to rising water
  #ifdef CUT
+ if(uDis.w>0.&&fract(ign(gl_FragCoord.xy)+uDis.y)<uDis.w)discard; // somebody in the eye's way (R.gone)
+ #if defined(BORN)&&!defined(TERRAIN)
+ // Scenery that is in the eye's way opens round him, and round the foe he watches. uWay: where they are, and half as wide as it opens there. It opens as far
+ // down, but farther up: what lies at their feet stays. What is right before the lens fades altogether
+ if(uWay[0].w>0.){vec3 q=-V*dist;float k=1.-smoothstep(.45,1.3,dist);
+  for(int i=0;i<2;i++)if(uWay[i].w>0.){vec3 a=uWay[i].xyz-uEye;float l=length(a),z=dot(q,a)/l;vec3 e=q-a*(z/l);if(e.y>0.)e.y*=.6;k=max(k,(1.-smoothstep(.4,1.,length(e)*l/(uWay[i].w*max(z,.01))))*(1.-smoothstep(l-1.2,l-.6,z)));}
+  if(fract(ign(gl_FragCoord.xy)+uFrm)<k*.94)discard;}
+ #endif
  if(uDis.x>0.){float q=texture(uCau,vB.xy*.35+vB.z*.21).b*.55+texture(uCau,vB.zy*.9).a*.25+.2*fract(vP.y*.5);
  #ifdef WND
  q-=geat()*.38*smoothstep(0.,.25,uDis.x);
