@@ -169,7 +169,7 @@ class Penitent extends Beast {
   constructor(assets, row, o) {
     super(assets, row, {
       kind: 'penitent',
-      hp: 112,
+      hp: 146,
       stanceMax: 72,
       mass: 1.55,
       flinch: 17,
@@ -304,7 +304,7 @@ class Penitent extends Beast {
     const r = super.hurt(d * k, poise, h);
     if (turned && !this.dead) {
       // it rings, and a piece of it comes away
-      Snd.play('strikeStone', { p: h.p, v: 0.9, r: rnd(0.8, 1) });
+      Snd.play('crustHit', { p: h.p, v: 0.9, r: rnd(0.8, 1) });
       FX.sparks(h.p, h.heavy ? 30 : 18, vmul(h.dir, -1), [3.2, 1.5, 0.45], 6);
       Debris.throwChips(h.p, vmul(h.dir, -0.7), 'slag', h.heavy ? 7 : 4);
       return r === 'flesh' ? 'metal' : r;
@@ -390,7 +390,8 @@ class Penitent extends Beast {
   crash() {
     this.hold = 0;
     const q = [this.pos[0] + sin(this.yaw) * 0.5, this.pos[1] + 0.5, this.pos[2] + cos(this.yaw) * 0.5];
-    Snd.play('hammerStone', { p: q });
+    Snd.play('slam', { p: q });
+    Snd.play('crustCrack', { p: q });
     G.shake(0.35);
     FX.sparks(q, 34, vmul(dirY(this.yaw), -1), [3.2, 1.4, 0.4], 7);
     Debris.throwChips(q, vadd(vmul(dirY(this.yaw), -1), [0, 0.6, 0]), 'slag', 16);
@@ -566,7 +567,7 @@ class Penitent extends Beast {
           g = [q[0], World.height(q[0], q[2]) + 0.03, q[2]],
           big = m.name === 'slam';
         if (q[1] - g[1] > 0.75) return;
-        Impact.land(g, big ? 2.6 : 1.2, { snd: big ? 'hammerStone' : 'strikeStone' });
+        Impact.land(g, big ? 2.6 : 1.2, { snd: big ? 'slam' : 'thudStone' });
         for (let i = 0; i < (big ? 5 : 2); i++) {
           const a = rnd(TAU);
           Spill.burst(vadd(g, [0, 0.06, 0]), vnorm([sin(a), 0.9, cos(a)]), { blood: 'slag', amount: 0.55, speed: big ? 3.6 : 2.4, wide: 0.5 });

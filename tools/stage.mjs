@@ -2,7 +2,8 @@
 //   node tools/stage.mjs out.jpg script.js        the script runs in the page, after boot, with the helpers below
 //   node tools/stage.mjs out.jpg --mesh gleaner   the mesh as it was sculpted, from eight sides (its pack is found by name; several with commas)
 //   node tools/stage.mjs out.jpg --foe gleaner    the living creature: at rest, on guard, each of its moves at the blow, broken, dead
-// SIZE=480x480 of each picture, COLS=4, TIER=2 (0 plain, 2 rich), REGION=shoal|parish|kelp, DIM=1 leaves the region's own light alone
+// SIZE=480x480 of each picture, COLS=4, TIER=2 (0 plain, 2 rich), REGION=shoal|parish|kelp|vents, DIM=1 leaves the region's own light alone,
+// PLAY=1 leaves the game's own camera and light alone: what the player sees (view() does nothing then)
 // In a script: await stand(id, { x, z, … }) → creature · step(frames) · view([x,y,z], yaw°, pitch°, metres, fov) · await snap('words') · G, R, FX as ever
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -68,7 +69,7 @@ try {
     window.HERE = [at[0], World.height(at[0], at[2]), at[2]];
     const cam = {};
     window.view = (p, yaw, pitch, d, fov = 0.6) => Object.assign(cam, { p, yaw: yaw * D2R, pitch: pitch * D2R, d, fov });
-    G.camera = function () {
+    if (!o.play) G.camera = function () {
       const { p, yaw, pitch, d, fov } = cam, e = [p[0] + sin(yaw) * cos(pitch) * d, p[1] + sin(pitch) * d, p[2] + cos(yaw) * cos(pitch) * d];
       R.setCamera(e, p, [0, 1, 0], fov, App.cv.width / App.cv.height);
       R.dof = [d, d, 0, 1];
@@ -77,7 +78,7 @@ try {
       this.lastCam = { pos: e, look: p };
     };
     view(HERE, 0, 10, 4);
-    if (!o.dim) {
+    if (!o.dim && !o.play) {
       // a photographer's light from beside the camera
       const lights = G.lights;
       G.lights = function (dt) {
@@ -109,7 +110,7 @@ try {
     const cv = document.createElement('canvas'), cx = cv.getContext('2d'), shots = [];
     window.snap = async words => {
       UI.el && UI.el.root && (UI.el.root.style.display = 'none');
-      G.camera(0, 0, {});
+      if (!o.play) G.camera(0, 0, {});
       const keep = R.actors.length;
       for (let i = 0; i < 4; i++) R.render(HERE);
       const b = await createImageBitmap(App.cv);
@@ -131,7 +132,7 @@ try {
       });
       return cv.toDataURL('image/jpeg', 0.88);
     };
-  }, { tier: +(env.TIER || 2), region: env.REGION || 'shoal', dim: !!env.DIM });
+  }, { tier: +(env.TIER || 2), region: env.REGION || 'shoal', dim: !!env.DIM, play: !!env.PLAY });
   let code;
   if (what === '--mesh') {
     const names = name.split(',');

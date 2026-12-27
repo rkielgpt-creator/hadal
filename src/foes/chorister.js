@@ -988,7 +988,8 @@ class DrownedCloth {
 class Chorister extends Walker {
   constructor(assets, row, o) {
     const seed = o.seed === undefined ? random() * 1000 : o.seed,
-      part = o.part || (o.only ? 'tenor' : pick(['tenor', 'tenor', 'treble', 'bass'])),
+      // the same one has the same voice every time you meet it
+      part = o.part || (o.only ? 'tenor' : ['tenor', 'tenor', 'treble', 'bass'][o.seed === undefined ? (random() * 4) | 0 : (gmix(o.seed, 29) >>> 0) % 4]),
       V = VOICES[part];
     super(assets, row, {
       kind: 'chorister',
