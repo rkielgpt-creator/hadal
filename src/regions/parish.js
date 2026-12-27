@@ -39,6 +39,7 @@ Regions.add('parish', {
     open: 0.26,
     mat: 'sand',
     rock: 'stone',
+    coat: { m: 'wrack', s: 0.66, much: 0.36, drift: 1, hues: [['#10141f', 0.32], ['#33271c', 0.78], ['#8f8468', 0.66], ['#5f7f6c', 0.5]] },
     tint: { floor: ['#2c2f28', '#5c5a4a'], wet: '#1b221c', rock: ['#262b26', '#4c5147'], growth: '#24382a' },
   },
   kit: [
@@ -389,4 +390,5 @@ Regions.add('parish', {
   far: { m: 'par_cathedral', role: 'own', s: 1.35, y: -2 },
   dress: { hang: 1.5, grow: 0.3 },
   snd: { music: 'parish', amb: 'parishAmb' },
+  fish: [{ kind: 'candle', n: 96, schools: 4, cruise: 0.55, bolt: 3.6, room: 1.7, wide: 1.7, flat: 0.5, roam: [0.9, 3.4], ring: [1.2, 2.3], lure: 0.6 }],
 });

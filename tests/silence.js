@@ -197,5 +197,24 @@ await E.go(0.2);
 await G.travel('parish', { land: true, seed: 112 });
 await E.go(1.8);
 check(!E.now().some(q => q.rec.name === 'bell' && max(q.lv, q.wet) > -55), 'the bell came with him');
+
+// ───── every room answers in its own way, and what hangs in the air of one is left behind in the next
+for (let r = World.realm, i = 0; r.front() && i < 60; i++) if (!r.decide(...r.front())) break;
+const rooms = World.nodes.filter(n => n.r && Snd.hangs(Snd.airOf(n))),
+  far = n => rooms.find(m => Snd.airOf(m) !== Snd.airOf(n) && hypot(m.x - n.x, m.z - n.z) > 70),
+  one = rooms.find(far);
+report.airs = [];
+for (const n of [one, far(one), one]) {
+  await World.settle([n.x, n.y, n.z], false);
+  G.put({ p: [n.x, World.height(n.x, n.z), n.z], yaw: n.yaw });
+  for (const f of G.foes) f.dormant = true;
+  await E.go(4);
+  const kind = Snd.airOf(n),
+    hung = E.now().filter(q => /Air[A-Z]/.test(q.rec.n) && q.lv > -60);
+  check(Snd.air === kind, `${n.tpl} should be ${kind} and is ${Snd.air}`);
+  check(Snd.hall.outs.size === 1, Snd.hall.outs.size + ' rooms answer at once');
+  check(hung.length && hung.every(q => q.rec.n === Snd.hangs(kind)), `in ${n.tpl} hangs ${hung.map(q => q.rec.n)}`);
+  report.airs.push(n.tpl + ': ' + kind);
+}
 check(![...E.lost].length, 'nothing is called ' + [...E.lost].join(', '));
 return report;

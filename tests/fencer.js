@@ -48,6 +48,12 @@ const set = (d = 4) => {
   },
   behind = on => (f.yaw = on ? 0 : PI);
 
+// one who has seen nobody yet stands and curls his moustache, and is still there afterwards
+const g = await G.spawnFoe('fencer', { x: 0, z: 30, yaw: 0, seed: 6 });
+for (let i = 0; i < 720; i++) step(1);
+check(G.foes.includes(g) && g.state === 'calm', 'he left before anyone came');
+G.foes.splice(G.foes.indexOf(g), 1);
+
 // left to himself he fades until there is little of him, and never nothing
 set(5);
 f.fight = () => {};

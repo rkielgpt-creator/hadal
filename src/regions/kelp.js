@@ -74,6 +74,7 @@
       mat: 29, // moss, by number until terrain.js knows the newer layers by name
       matScale: 0.8,
       rock: 'stone',
+      coat: { m: 'litter', s: 0.62, much: 0.46, drift: 1, hues: [['#17110f', 0.9], ['#40261a', 0.78], ['#6b5a22', 0.66], ['#b9822c', 0.55]] },
       tint: { floor: ['#23241a', '#575433'], wet: '#14130f', rock: ['#28243a', '#57506a'], growth: '#3a4419' },
     },
     kit,
@@ -107,5 +108,6 @@
       airC: { motes: [[0.55, 0.62, 0.22], [0.9, 0.75, 0.3]], spores: [[0.42, 0.46, 0.12], [0.8, 0.6, 0.18]], rain: [[0.2, 0.26, 0.14], [0.2, 0.26, 0.14]] },
     },
     snd: { music: 'kelp', amb: 'kelpAmb' },
+    fish: [{ kind: 'wrack', n: 90, schools: 4, cruise: 0.5, bolt: 3.8, room: 1.9, wide: 2.1, flat: 0.6, roam: [0.9, 4.2], ring: [1.5, 2.9], lure: 0.15 }],
   });
 }

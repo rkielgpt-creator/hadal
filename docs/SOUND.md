@@ -30,7 +30,9 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
 
-**A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music steps back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.
+**The air of a room:** `Rooms.add(id, { air: 'cabin', … })`, or a word in the list `AIR_OF` in `score.js`. It decides three things, which `HALLS` there spells out for each kind of air: how the room answers a blow or a step, how much of the sea outside is let in, and what hangs in it, a quiet loop that is heard left and right of him. A room that says nothing is like most of its place (`air` in `PLACES`). The road to a room is not in it: a way may have an air of its own, or it has that of the place. The hand-made shore has no rooms, so its airs and sounds are laid along it by hand in `SHORE`.
+
+**A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music and the echo of the last blow step back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.
 
 **Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
 
@@ -49,7 +51,7 @@ E.log.filter(r => r.name === 'stepStone' && r.far > 20)   // { n, name, t, end, 
 E.lost                          // names that were asked for and do not exist
 ```
 
-`tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, and what was cut off lies still. Run it after touching the engine, a creature's `voice()`, or how things fall.
+`tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, what was cut off lies still, and one room answers at a time. Run it after touching the engine, a creature's `voice()`, or how things fall.
 
 ## Making a new sound
 
@@ -67,6 +69,10 @@ node tools/sound/bake.mjs             # all of them, into assets/sound (needs ff
 python3 tools/prepare.py
 node tests/sounds.mjs                 # nothing the game asks for is missing
 ```
+
+**How a kind of room answers** is worked out from its walls. `halls` in `tools/sound/recipes/airs.mjs` says how wide, long and high it is, what the walls, floor and roof are made of, and how slowly the lows and highs die; `tools/sound/halls.mjs` follows the first echoes one by one and blurs the rest. How loud it is beside what is said in it stands in `HALLS`: about −12 dB for a closed room, −14 for open water, −22 among leaves, which give almost nothing back. More than that and a fight turns to mud.
+
+**What hangs in it** is a loop of ten seconds in the same file, called `REGIONAirKIND`. Nothing in it may stand out, or it will be recognised every ten seconds: a drop or a knock belongs to a thing in the room (`src/gen/heard.js`). Every part of it is first made equally loud, so the numbers are dB beside each other. What sings in it sings in the key of the music there: d in the Shoal and the Long Kelp, e in the Parish and the Vents.
 
 When two branches both add sounds, merge the recipes, then bake again rather than merging `assets/sound`.
 
