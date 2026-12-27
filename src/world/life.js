@@ -36,10 +36,12 @@ const Life = {
       out.push(() => G.removeBeacon(b));
     });
     n.foes.forEach((q, i) => {
-      if (!Bestiary.defs[q.id]) return;
+      // a keeper who is still on the way can name someone to stand in
+      const who = Bestiary.defs[q.id] ? q.id : q.o.stand;
+      if (!Bestiary.defs[who]) return;
       const p = clear(q.p, q.o.keeper ? 1.2 : 0.65);
       avoid.push([p[0], p[2], 0.65]);
-      const s = G.spawnFoe(q.id, { ...q.o, x: p[0], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
+      const s = G.spawnFoe(who, { ...q.o, x: p[0], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
       out.push(() => G.removeFoe(s));
     });
     for (const q of n.curtains) {
@@ -54,6 +56,7 @@ const Life = {
     n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
     Logbook.place(n);
     Ferry.place(n, out);
+    Dare.place(n, out);
     n.signs.forEach((q, i) => {
       const text = q.text === 'parish.pegs' ? 'Examine the low peg' : q.text === 'parish.whistle' ? 'Read the tag' : 'Read';
       const o = G.offer({ p: q.p, r: 1.9, text, run: () => Bus.emit('read', { text: q.text, node: n, i, p: q.p }) });

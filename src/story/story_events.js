@@ -385,9 +385,10 @@ Object.assign(Story, {
     if (/^page\./.test(id)) this.page(id);
     if (/^lead\./.test(id)) {
       // Leave the keeper's last words first.
-      const n = this.flag('leads');
+      // The home bell counts only the first two. The Foundry's weight has nothing to add until all three are in hand.
+      const count = () => (this.flag('leads') > 2 ? 3 : (this.F['lead.parish'] ? 1 : 0) + (this.F['lead.kelp'] ? 1 : 0)), n = count();
       this.moment('pickup:' + id, { wait: 4 });
-      this.moment('leads:' + n, { wait: 9, valid: () => this.flag('leads') === n });
+      if (n && (id !== 'lead.vents' || n > 2)) this.moment('leads:' + n, { wait: 9, valid: () => count() === n });
     } else this.moment('pickup:' + id, { wait: 0.8 });
   },
 });

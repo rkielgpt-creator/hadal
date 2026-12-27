@@ -54,7 +54,7 @@ Object.assign(G, {
       if (L.length < 8)
         L.push({
           p: [f.p[0], f.p[1] + 0.25, f.p[2]],
-          c: vmul([0.35, 1.5, 1.65], (0.62 + 0.1 * n1(this.time * 7 + f.p[2])) * Impact.flame(f.p) * R.stood(f.p)),
+          c: vmul(f.col || [0.35, 1.5, 1.65], (0.62 + 0.1 * n1(this.time * 7 + f.p[2])) * Impact.flame(f.p) * R.stood(f.p)),
           r: 5.5,
           v: 0.8,
         });

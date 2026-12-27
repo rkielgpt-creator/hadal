@@ -21,7 +21,7 @@ const knee = s => {
     b = vnorm(vsub(P[t + 2], P[t + 1]));
   return 180 - acos(clamp(vdot(a, b), -1, 1)) / D2R; // 0 is a straight leg
 };
-for (const [name, mag, run] of [['walk', 0.5, false], ['jog', 1, false], ['sprint', 1, true]]) {
+for (const [name, mag, run] of [['stroll', 0.3, false], ['walk', 0.5, false], ['jog', 1, false], ['sprint', 1, true]]) {
   p.reset([0, 0, 0], 0);
   Object.assign(I, { mag, run });
   for (let i = 0; i < 150; i++) (p.st = 100), G.update(1 / 60);
@@ -57,7 +57,7 @@ for (const [name, mag, run] of [['walk', 0.5, false], ['jog', 1, false], ['sprin
   out.push(JSON.stringify(r));
   if (r.slip > 0.002) bad.push(name + ': a planted foot slides');
   if (r.pushOff > (name === 'sprint' ? 32 : 28)) bad.push(name + ': the driving leg never straightens');
-  if (r.midStance > 64) bad.push(name + ': crouched');
+  if (r.midStance > (name === 'stroll' || name === 'walk' ? 30 : 64)) bad.push(name + ': crouched');
   if (r.hips < 0.87) bad.push(name + ': hips too low');
   if (name === 'sprint' && r.flight < 0.15) bad.push('sprint: never leaves the ground');
 }
