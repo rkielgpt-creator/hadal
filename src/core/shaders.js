@@ -262,7 +262,7 @@ void main(){
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
  vec4 a1=texture(uArt,vU),a2=texture(uArt2,vU);if(a1.a<.5)discard;alb=a1.rgb*a1.rgb*uTint;rough=max(a2.r,.06);metal=a2.g;em=a2.b;sss=.18;
- {vec2 e=1.2/vec2(textureSize(uArt2,0));n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
+ {vec2 e=1.2/vec2(textureSize(uArt2,0));nm=n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
  #elif defined(CLOTH)
  clothPaint(alb,rough,metal,em,sss,ao);
  #endif
