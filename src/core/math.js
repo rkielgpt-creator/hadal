@@ -297,6 +297,143 @@ const qlookZ = (z, y) => {
   _z[2] = z2;
   return qbasis(_x, _y, _z);
 };
+// The same sums as the helpers above, to the bit, written into a list the caller already has (o) instead of a new one: for what is made and thrown away
+// many times a frame. o may be one of the things read from. What is kept anywhere must not be made this way: use the plain helper for that.
+const vset = (o, x, y, z) => {
+  o[0] = x;
+  o[1] = y;
+  o[2] = z;
+  return o;
+};
+const vaddTo = (o, a, b) => vset(o, a[0] + b[0], a[1] + b[1], a[2] + b[2]),
+  vsubTo = (o, a, b) => vset(o, a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+  vmulTo = (o, a, s) => vset(o, a[0] * s, a[1] * s, a[2] * s),
+  vmadTo = (o, a, b, s) => vset(o, a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s),
+  vlerpTo = (o, a, b, t) => vset(o, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t),
+  vcrossTo = (o, a, b) => vset(o, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+const vnormTo = (o, a) => {
+  const l = vlen(a);
+  return l > 1e-9 ? vset(o, a[0] / l, a[1] / l, a[2] / l) : vset(o, 0, 1, 0);
+};
+const rotYTo = (o, v, y) => {
+  const s = sin(y),
+    c = cos(y);
+  return vset(o, c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]);
+};
+const qset = (o, x, y, z, w) => {
+  o[0] = x;
+  o[1] = y;
+  o[2] = z;
+  o[3] = w;
+  return o;
+};
+const qaxisTo = (o, x, y, z, a) => {
+  const s = sin(a / 2);
+  return qset(o, x * s, y * s, z * s, cos(a / 2));
+};
+const qmulTo = (o, a, b) =>
+  qset(
+    o,
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+  );
+const qconjTo = (o, q) => qset(o, -q[0], -q[1], -q[2], q[3]);
+const qrotTo = (o, q, v) => {
+  const x = q[0],
+    y = q[1],
+    z = q[2],
+    w = q[3],
+    tx = 2 * (y * v[2] - z * v[1]),
+    ty = 2 * (z * v[0] - x * v[2]),
+    tz = 2 * (x * v[1] - y * v[0]);
+  return vset(o, v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx);
+};
+const qslerpTo = (o, a, b, t) => {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3],
+    s = 1;
+  if (d < 0) {
+    d = -d;
+    s = -1;
+  }
+  let u, v;
+  if (d > 0.9995) {
+    u = 1 - t;
+    v = t * s;
+  } else {
+    const k = acos(d),
+      so = sin(k);
+    u = sin((1 - t) * k) / so;
+    v = (s * sin(t * k)) / so;
+  }
+  const x = a[0] * u + b[0] * v,
+    y = a[1] * u + b[1] * v,
+    z = a[2] * u + b[2] * v,
+    w = a[3] * u + b[3] * v,
+    l = hypot(x, y, z, w) || 1;
+  return qset(o, x / l, y / l, z / l, w / l);
+};
+const qfromToTo = (o, a, b) => {
+  const d = vdot(a, b);
+  if (d < -0.99999) {
+    const x = qfromTo(a, b); // nearly never: opposite ways
+    return qset(o, x[0], x[1], x[2], x[3]);
+  }
+  const x = a[1] * b[2] - a[2] * b[1],
+    y = a[2] * b[0] - a[0] * b[2],
+    z = a[0] * b[1] - a[1] * b[0],
+    w = 1 + d,
+    l = hypot(x, y, z, w) || 1;
+  return qset(o, x / l, y / l, z / l, w / l);
+};
+const qbasisTo = (o, x, y, z) => {
+  const t = x[0] + y[1] + z[2];
+  let s;
+  if (t > 0) {
+    s = sqrt(t + 1) * 2;
+    return qset(o, (y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4);
+  }
+  if (x[0] > y[1] && x[0] > z[2]) {
+    s = sqrt(1 + x[0] - y[1] - z[2]) * 2;
+    return qset(o, s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s);
+  }
+  if (y[1] > z[2]) {
+    s = sqrt(1 + y[1] - x[0] - z[2]) * 2;
+    return qset(o, (y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s);
+  }
+  s = sqrt(1 + z[2] - x[0] - y[1]) * 2;
+  return qset(o, (z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s);
+};
+// yaw * pitch * roll, as qeuler
+const qeulerTo = (o, p, y, r) => {
+  const sy = sin(y / 2),
+    sp = sin(p / 2),
+    sr = sin(r / 2),
+    a0 = 0 * sy,
+    a1 = 1 * sy,
+    a2 = 0 * sy,
+    a3 = cos(y / 2),
+    b0 = 1 * sp,
+    b1 = 0 * sp,
+    b2 = 0 * sp,
+    b3 = cos(p / 2),
+    c0 = a3 * b0 + a0 * b3 + a1 * b2 - a2 * b1,
+    c1 = a3 * b1 - a0 * b2 + a1 * b3 + a2 * b0,
+    c2 = a3 * b2 + a0 * b1 - a1 * b0 + a2 * b3,
+    c3 = a3 * b3 - a0 * b0 - a1 * b1 - a2 * b2,
+    d0 = 0 * sr,
+    d1 = 0 * sr,
+    d2 = 1 * sr,
+    d3 = cos(r / 2);
+  return qset(
+    o,
+    c3 * d0 + c0 * d3 + c1 * d2 - c2 * d1,
+    c3 * d1 - c0 * d2 + c1 * d3 + c2 * d0,
+    c3 * d2 + c0 * d1 - c1 * d0 + c2 * d3,
+    c3 * d3 - c0 * d0 - c1 * d1 - c2 * d2
+  );
+};
 // column-major 4x4
 const m4 = () => {
   const m = new Float32Array(16);
