@@ -45,6 +45,8 @@ const Growth = {
   worn: [null, null, null],
   own: [],
   slots: 3,
+  gifts: [], // what the Toll has given, for as long as it rings
+  toll: null, // and what it takes
   m: { ...MODS },
   st: {}, // small memories sinkers keep between events; emptied at a rest
   total() {
@@ -120,6 +122,8 @@ const Growth = {
       const s = id && Sinkers.defs[id];
       if (s && s.mods) for (const k in s.mods) add(k, s.mods[k]);
     }
+    for (const g of this.gifts) for (const k in g.mods) add(k, g.mods[k]);
+    for (const k in this.toll) add(k, this.toll[k]);
     this.m = m;
     return m;
   },
