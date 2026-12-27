@@ -557,7 +557,7 @@ class Abbess extends Foe {
       it: 4,
       grav: -3.2,
       drag: 2.6,
-      sub: 2,
+      sub: 3,
     });
     this.veil.anchor = () => [g.P[3][0], g.P[3][1], g.P[3][2], g.yaw];
     this.veil.inh = 0.5;
@@ -1650,6 +1650,7 @@ class Abbess extends Foe {
       .set('uCol2', vlerp([0.55, 0.45, 1.1], [1.7, 0.35, 0.12], k))
       .set('uA', 1 - smooth(0, 0.5, this.disv || 0))
       .set('uPul', 1 + this.alarm * 1.5 + this.burnV * 2)
+      .set('uEnv', R.env)
       .set('uLay', 0);
     this.veil.draw();
   }
