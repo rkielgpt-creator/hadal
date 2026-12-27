@@ -79,7 +79,8 @@ Object.assign(Snd, {
     const def = Wounds.defs[f.kindName];
     if (!f.hides && !(def && def.inside)) return null;
     const d = Wounds.facts(f).inside,
-      n = (d && d.is) || d;
+      k = (d && d.is) || d,
+      n = (INSIDE[k] && INSIDE[k].like) || k;
     return typeof n === 'string' && this.ix && this.ix.packs['in_' + n] ? n : 'drowned';
   },
   cap: n => n[0].toUpperCase() + n.slice(1),

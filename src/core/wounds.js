@@ -30,7 +30,7 @@ const MATTER = {
 };
 // ───── what is under the surface. fat [r,g,b, how thick], flesh [r,g,b], fibre how stringy, bone [r,g,b, how deep it lies], deep [r,g,b, from what depth],
 // glow [r,g,b] in the depth, roe how much of it, organ [r,g,b] of what lies behind the ribs.
-// look: the way the shader builds it (0 meat, 1 drowned, 2 blubber, 3 jelly, 4 hollow, 5 wood, 6 rope, 7 wax, 8 marrow, 9 stone, 10 slag, 11 silt, 12 light, 13 mantle)
+// like: whose sounds it has, if it has none of its own. look: the way the shader builds it (0 meat, 1 drowned, 2 blubber, 3 jelly, 4 hollow, 5 wood, 6 rope, 7 wax, 8 marrow, 9 stone, 10 slag, 11 silt, 12 light, 13 mantle)
 const INSIDE = {
   meat: { look: 0, fat: [0.8, 0.6, 0.38, 0.0036], flesh: [0.36, 0.034, 0.028], deep: [0.17, 0.014, 0.013, 0.05], bone: [0.72, 0.66, 0.52, 0.05], organ: [0.2, 0.035, 0.04], fibre: 1, rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
   drowned: { look: 1, fat: [0.6, 0.56, 0.47, 0.0032], flesh: [0.33, 0.07, 0.085], deep: [0.14, 0.022, 0.034, 0.042], glow: [0.012, 0.004, 0.003], bone: [0.56, 0.6, 0.52, 0.056], organ: [0.13, 0.1, 0.15], fibre: 0.85, roe: 0.14, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
@@ -46,7 +46,7 @@ const INSIDE = {
   silt: { look: 11, fat: [0.2, 0.19, 0.15, 0.02], flesh: [0.13, 0.125, 0.1], deep: [0.03, 0.03, 0.027, 0.05], rough: 1, sss: 0, coat: 0, n: 1, tex: 'SAND', s: 5 },
   light: { look: 12, fat: [0.4, 0.6, 0.62, 0.006], flesh: [0.2, 0.5, 0.55], deep: [0.1, 0.4, 0.5, 0.03], glow: [0.4, 2.0, 2.4], rough: 0.2, sss: 1, coat: 0.5, n: 0.5, tex: 'MEMBRANE', s: 4 },
   // the body wall of a squid or a cuttle: pale, rubbery, a little clear, wound in fine rings round the animal instead of bundles along it
-  mantle: { look: 13, fat: [0.8, 0.76, 0.74, 0.003], flesh: [0.74, 0.7, 0.7], deep: [0.5, 0.42, 0.46, 0.05], organ: [0.16, 0.1, 0.13], fibre: 0.5, rough: 0.22, sss: 1, coat: 0.9, n: 0.6, tex: 'MEMBRANE', s: 6 },
+  mantle: { look: 13, like: 'blubber', fat: [0.8, 0.76, 0.74, 0.003], flesh: [0.74, 0.7, 0.7], deep: [0.5, 0.42, 0.46, 0.05], organ: [0.16, 0.1, 0.13], fibre: 0.5, rough: 0.22, sss: 1, coat: 0.9, n: 0.6, tex: 'MEMBRANE', s: 6 },
 };
 // ───── which matter each detail layer is
 const LAYER_IS = {
