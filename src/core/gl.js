@@ -199,16 +199,6 @@ function texture(o) {
     },
   };
 }
-// a picture painted on a canvas (or an image) as a texture with mipmaps. Colour is kept as it looks on screen; shaders square it
-function canvasTexture(cv, o = {}) {
-  const t = texture({ w: cv.width, h: cv.height, ifmt: gl.RGBA8, levels: floor(Math.log2(max(cv.width, cv.height))) + 1, aniso: 4, wrap: o.wrap });
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!o.flip);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cv);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  return t;
-}
 const HDR = () => (caps.half ? { ifmt: gl.RGBA16F, fmt: gl.RGBA, type: gl.HALF_FLOAT } : { ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE });
 class Target {
   // framebuffer with one colour texture and optional depth texture
@@ -363,7 +353,7 @@ function* meshSteps(buf, m) {
     undelta16(src, o, n, uv, 0, 2, 1);
     undelta16(src, o + 2 * n, n, uv, 1, 2, 1);
   }
-  return { ab, ix, ix2, st, big, n, k, k2, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut, uv };
+  return { ab, ix, ix2, st, big, n, k, k2, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut, uv, far: m.far };
 }
 function decodeMesh(buf, m) {
   const g = meshSteps(buf, m);
@@ -450,12 +440,13 @@ class Mesh {
   constructor(d) {
     this.balls = d.sk ? boneBalls(d) : null;
     // A body may show its coarse level to the eye itself only where that level is the same body with fewer triangles: some were made
-    // for shadows and mirrors alone and leave whole pieces out. e2: how long its edges are, 0 where it will not do (R.coarse)
+    // for shadows and mirrors alone and leave whole pieces out. e2: how long its edges are, 0 where it will not do (R.coarse).
+    // far: its maker has looked at it and answers for it, though it has less surface: a net whose cords show the distance their outer side alone
     this.e2 = 0;
     if (d.k2) {
       const a = meshSize(d, d.ix, d.k),
         b = meshSize(d, d.ix2, d.k2);
-      if (b[1] > a[1] * 0.95) this.e2 = b[0];
+      if (d.far || b[1] > a[1] * 0.95) this.e2 = b[0];
     }
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
