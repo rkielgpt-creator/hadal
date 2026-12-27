@@ -487,7 +487,7 @@ const CARRY = [
   // cries, and what is let go of for good
   [/(Cry|Call|Wail|Howl|Notice|Die|Scream|Sing|Alone|Last|Burst)$|^(pop|column|erupt|wave|burn)$/, 15],
   // bells, falling masses, the sea itself
-  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould)$/, 20],
+  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould|strikeBronze)$/, 20],
 ];
 // what comes out of a throat, of which each creature has one, and what is left to say when it is dead
 const CRY = /(Idle|Notice|Atk|Hurt|Cry|Call|Wail|Howl|Die|Stagger|Wind|Heavy|Drone|Hum|Last|Scream|Sing|Pray|Moan|Wake|Lure|Alone|Hush)$|^(choirCut|gurgle)$/,
@@ -500,6 +500,8 @@ const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
 const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'rest2', 'drown', 'death', 'death2', 'tamsinSet']);
+// …and on a phone what one region or another is made of (SOLID in strikes.js)
+const ASIDE = /^(strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(Slag|Iron|Reef|Moss))[A-Z]?/;
 // A phone's own speaker plays next to nothing below 400 Hz. These live down there: how strong the overtones are that a phone gives them (Snd.overtones).
 // `node tools/sound/small.mjs` says what is lost without, and how much would bring it back
 const SMALL = {};

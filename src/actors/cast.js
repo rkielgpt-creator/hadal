@@ -379,6 +379,9 @@ class Cast {
       else FX.sparks(tip, 20, vmul(this.d, -1), [3.2, 1.7, 0.6], 6);
       G.shake(0.12);
       Load.knock(tip, { v: vmul(this.d, 25), by: p });
+      const wall = Snd.stands(tip);
+      if (wall) Snd.strikes(wall, { p: tip, v: 0.5, r: 1.08, layer: true });
+      else if (g > -0.01) Snd.touches(Clash.under(tip[0], tip[2], g), { p: tip, v: 0.5, r: 1.1, layer: true });
     }
     Snd.play('castMiss', { p: tip });
     this.phase = 'back';
