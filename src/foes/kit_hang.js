@@ -14,6 +14,14 @@
 //     over    true: that goes behind it, whichever side it had got to. Otherwise it slides off to the nearer side. One for all of them, or a list
 //   step(dt, t, { floor, hold: 0..1, loose: 0..1 })
 //     loose   1: it is not standing any more. Nothing is remembered then, and nothing is too high
+// A skirt is asked for sixty times a second and has fifty joints: nothing here makes a list while it runs. These are what it does its sums on.
+const HANG_D = [0, 0, 0],
+  HANG_E = [0, 0, 0],
+  HANG_N = [0, 0, 0],
+  HANG_Z = [0, 0, 0],
+  HANG_OUT = [0, 0, 0],
+  HANG_UP = [0, 0, 0, 1],
+  HANG_FRONT = [0, 0, 1];
 class Hangings {
   constructor(rig, groups) {
     this.g = rig;
@@ -46,8 +54,8 @@ class Hangings {
           rest: [],
           back: [],
           r0: [0, 0, 0],
-          r1: null,
-          F: null,
+          r1: [0, 0, 0],
+          F: [0, 0, 0, 1],
           fx: 0,
           fz: 1,
         });
@@ -68,11 +76,15 @@ class Hangings {
     this.v = new Float32Array(n * 3);
     this.w = new Float32Array(n * 3); // where it was
     this.l = new Float32Array(n);
+    this.d = new Float64Array(n * 3); // from the joint above to this one, as it was modelled, the way its chain is turned now
+    this.P = Array.from({ length: n }, () => [0, 0, 0]);
+    this.R = Array.from({ length: n }, () => [0, 0, 0, 1]);
     this.top = new Uint8Array(n); // 1: it is sewn on here
     this.C = new Float32Array(this.caps.length * 8);
-    this.t = [];
     this.yaw = 0;
-    const at = (s, k) => b[s.first + k];
+    const at = (s, k) => b[s.first + k],
+      A = [], // where all of them were modelled
+      t = [];
     for (const s of S) {
       this.top[s.o] = 1;
       s.rest = [[0, 0, 0]];
@@ -81,67 +93,81 @@ class Hangings {
         s.rest.push(d);
         this.l[s.o + k] = vlen(d);
       }
+      for (let k = 0; k < s.m; k++) A.push(...at(s, k).slice(0, 3));
     }
-    for (const G of groups) for (const [A, B, k0] of G.t) for (let k = k0; k < A.m; k++) this.t.push([A.o + k, B.o + k, vdist(at(A, k), at(B, k)), k]);
-    for (const s of S) s.back = this.faces(s, s.out, at).map(qconj);
+    for (const G of groups) for (const [A, B, k0] of G.t) for (let k = k0; k < A.m; k++) t.push([A.o + k, B.o + k, vdist(at(A, k), at(B, k)), k]);
+    this.ti = Uint16Array.from(t.flatMap(([i, j]) => [i * 3, j * 3])); // which two joints are tied
+    this.td = Float64Array.from(t.flatMap(([, , d, k]) => [d, 1.12 + 0.12 * k])); // how far apart they were, and how much more it may be
+    for (const s of S) {
+      this.faces(s, s.out, A);
+      s.back = this.R.slice(s.o, s.o + s.m).map(qconj);
+    }
     this.fresh = true;
   }
-  // how every joint of a chain is turned, from where they all are: down its own length, and facing across its strips if it has neighbours there
-  faces(s, out, at) {
-    const L = [];
-    let z = out;
+  // how every joint of a chain is turned, from where they all are (A): down its own length, and facing across its strips if it has neighbours there
+  faces(s, out, A) {
+    const { S, R } = this,
+      d = HANG_D,
+      z = vcopy(HANG_Z, out);
     for (let k = 0; k < s.m; k++) {
-      const j = k < s.m - 1 ? k : k - 1,
-        a = at(s, j),
-        b = at(s, j + 1),
-        d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const j = (s.o + (k < s.m - 1 ? k : k - 1)) * 3,
+        r = R[s.o + k];
+      vset(d, A[j + 3] - A[j], A[j + 4] - A[j + 1], A[j + 5] - A[j + 2]);
       if (k >= s.tie) {
-        const e = at(s.prev < 0 ? s : this.S[s.prev], k),
-          f = at(s.next < 0 ? s : this.S[s.next], k),
-          n = vcross(d, vsub(f, e)),
+        const e = ((s.prev < 0 ? s.o : S[s.prev].o) + k) * 3,
+          f = ((s.next < 0 ? s.o : S[s.next].o) + k) * 3,
+          n = vcrossTo(HANG_N, d, vset(HANG_E, A[f] - A[e], A[f + 1] - A[e + 1], A[f + 2] - A[e + 2])),
           l = vlen(n);
-        if (l > 1e-6) z = vmad(vmul(z, 0.35), n, (vdot(n, z) < 0 ? -0.65 : 0.65) / l);
+        if (l > 1e-6) {
+          const q = (vdot(n, z) < 0 ? -0.65 : 0.65) / l;
+          vmadTo(z, vmulTo(z, z, 0.35), n, q);
+        }
       }
-      const r = qlookY(d, z);
-      L.push(r);
+      qlookYTo(r, d, z);
       // and from joint to joint the way it faces is carried along
-      z = vmad(vmul(out, 0.35), qrot(r, [0, 0, 1]), 0.65);
+      qrotTo(HANG_E, r, HANG_FRONT);
+      vmadTo(z, vmulTo(z, out, 0.35), HANG_E, 0.65);
     }
-    return L;
   }
   step(dt, t, o) {
     const { g, S, p, v, C } = this,
       P = g.P,
       loose = o.loose || 0,
       keep = (o.hold === undefined ? 1 : o.hold) * (1 - loose),
-      u = qrot(g.R[1], [0, 0, 1]);
+      u = qrotTo(HANG_E, g.R[1], HANG_FRONT);
     if (hypot(u[0], u[2]) > 0.35) this.yaw = atan2(u[0], u[2]);
-    const up = qaxis(0, 1, 0, this.yaw);
+    const up = qaxisTo(HANG_UP, 0, 1, 0, this.yaw);
     for (const s of S) {
-      const r = (s.r1 = g.attach(s.from, g.bind[s.first])),
+      const r = g.attachTo(s.r1, s.from, g.bind[s.first]),
         e = s.o * 3;
-      s.F = s.G.tilt ? qslerp(up, g.R[s.from], s.G.tilt) : up;
-      const f = qrot(s.F, s.out),
+      if (s.G.tilt) qslerpTo(s.F, up, g.R[s.from], s.G.tilt);
+      else qset(s.F, up[0], up[1], up[2], up[3]);
+      const f = qrotTo(HANG_OUT, s.F, s.out),
         l = 1 / (hypot(f[0], f[2]) + 1e-9);
       s.fx = f[0] * l;
       s.fz = f[2] * l;
+      for (let k = 1; k < s.m; k++) {
+        const q = qrotTo(HANG_E, s.F, s.rest[k]);
+        for (let c = 0; c < 3; c++) this.d[e + k * 3 + c] = q[c];
+      }
       if (this.fresh || abs(r[0] - p[e]) + abs(r[1] - p[e + 1]) + abs(r[2] - p[e + 2]) > 2.6) {
-        let a = r;
-        for (let k = 0; k < s.m; k++) {
-          if (k) a = vadd(a, qrot(s.F, s.rest[k]));
+        const a = vcopy(HANG_D, r);
+        for (let k = 0; k < s.m; k++)
           for (let c = 0; c < 3; c++) {
+            if (k) a[c] += this.d[e + k * 3 + c];
             p[e + k * 3 + c] = a[c];
             v[e + k * 3 + c] = 0;
           }
-        }
       }
       for (let c = 0; c < 3; c++) s.r0[c] = p[e + c];
     }
     this.fresh = false;
-    this.caps.forEach(([a, b, r], i) => {
-      const e = i * 8,
-        A = P[a],
-        B = P[b],
+    for (let i = 0; i < this.caps.length; i++) {
+      const q = this.caps[i],
+        e = i * 8,
+        r = q[2],
+        A = P[q[0]],
+        B = P[q[1]],
         x = B[0] - A[0],
         y = B[1] - A[1],
         z = B[2] - A[2];
@@ -153,25 +179,23 @@ class Hangings {
       C[e + 5] = z;
       C[e + 6] = r;
       C[e + 7] = 1 / (x * x + y * y + z * z + 1e-9);
-    });
+    }
     const N = dt > 0.012 ? 2 : 1,
       h = min(dt, 0.04) / N;
     if (h > 1e-5) for (let z = 1; z <= N; z++) this.sub(h, t + z * h, z / N, keep, loose, o.floor);
     else for (const s of S) for (let c = 0; c < 3; c++) p[s.o * 3 + c] = s.r1[c];
-    const at = (s, k) => {
-      const j = (s.o + k) * 3;
-      return [p[j], p[j + 1], p[j + 2]];
-    };
     for (const s of S) {
-      const L = this.faces(s, qrot(s.F, s.out), at);
+      this.faces(s, qrotTo(HANG_OUT, s.F, s.out), p);
       for (let k = 0; k < s.m; k++) {
-        g.P[s.first + k] = at(s, k);
-        g.R[s.first + k] = qmul(L[k], s.back[k]);
+        const i = s.o + k,
+          j = i * 3;
+        g.P[s.first + k] = vset(this.P[i], p[j], p[j + 1], p[j + 2]);
+        g.R[s.first + k] = qmulTo(this.R[i], this.R[i], s.back[k]);
       }
     }
   }
   sub(h, t, a, keep, loose, floor) {
-    const { S, p, v, w, top } = this,
+    const { S, p, v, w, d, top, ti, td } = this,
       wx = drift(t * 0.31 + 3),
       wz = drift(t * 0.27 + 9);
     w.set(p);
@@ -195,24 +219,23 @@ class Hangings {
         p[j + 2] += v[j + 2] * h;
         const m = G.hold[k - 1] * keep;
         if (m > 0) {
-          const r = qrot(s.F, s.rest[k]),
-            x = 1 - exp(-m * h);
-          p[j] += (p[j - 3] + r[0] - p[j]) * x;
-          p[j + 1] += (p[j - 2] + r[1] - p[j + 1]) * x;
-          p[j + 2] += (p[j - 1] + r[2] - p[j + 2]) * x;
+          const x = 1 - exp(-m * h);
+          p[j] += (p[j - 3] + d[j] - p[j]) * x;
+          p[j + 1] += (p[j - 2] + d[j + 1] - p[j + 1]) * x;
+          p[j + 2] += (p[j - 1] + d[j + 2] - p[j + 2]) * x;
         }
       }
     }
     for (let z = 0; z < 2; z++) {
       // no farther from the next strip than there is cloth between them, and no nearer than its folds are thick
-      for (const [i, j, d, k] of this.t) {
-        const a = i * 3,
-          b = j * 3,
+      for (let i = 0; i < ti.length; i += 2) {
+        const a = ti[i],
+          b = ti[i + 1],
           x = p[b] - p[a],
           y = p[b + 1] - p[a + 1],
           q = p[b + 2] - p[a + 2],
           m = hypot(x, y, q) + 1e-9,
-          to = clamp(m, d * 0.45, d * (1.12 + 0.12 * k));
+          to = clamp(m, td[i] * 0.45, td[i] * td[i + 1]);
         if (to === m) continue;
         const f = ((m - to) / m) * 0.5;
         p[a] += x * f;

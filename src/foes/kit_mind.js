@@ -108,6 +108,7 @@ const Troupe = {
         (f.state === 'attack' ? 2 : 0) +
         (Watch.shown(f.pos) ? 0.25 : 0) -
         (this.last === f ? 0.5 : 0) -
+        (f.armful ? 9 : 0) - // it is after something to throw: somebody else, then
         m.fright * 0.5;
     }
     L.sort((a, b) => b._e - a._e);
@@ -116,7 +117,7 @@ const Troupe = {
         r = i < K ? 'press' : m.o.caller && i === L.length - 1 ? 'call' : m.breath < 35 || m.fright > 0.7 ? 'wait' : 'flank';
       if (r !== f.role) {
         f.role = r;
-        m.pd = min(m.pd, 0.15); // think again soon
+        if (!f.armful) m.pd = min(m.pd, 0.15); // think again soon
       }
     });
   },

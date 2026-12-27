@@ -1254,8 +1254,24 @@ function loosePush(X, from, to, C, nc, gy) {
     if (X[k + 1] < gy + 0.02) X[k + 1] = gy + 0.02;
   }
 }
+// wet cloth is heavy: it swings out so far and no further (wide: radians from straight down, for its end; its beginning a little less)
+function looseHang(X, at, n, L, wide) {
+  for (let i = 1; i < n; i++) {
+    const a = (at + i) * 3,
+      b = a - 3,
+      e = wide * (0.72 + (0.28 * i) / (n - 1)),
+      top = -Math.cos(e) * L[at + i];
+    if (X[a + 1] - X[b + 1] <= top) continue;
+    const dx = X[a] - X[b],
+      dz = X[a + 2] - X[b + 2],
+      f = (Math.sin(e) * L[at + i]) / (Math.sqrt(dx * dx + dz * dz) + 1e-6);
+    X[a] = X[b] + dx * f;
+    X[a + 1] = X[b + 1] + top;
+    X[a + 2] = X[b + 2] + dz * f;
+  }
+}
 class Loose {
-  // chains: [{ from: bone it hangs from, first, n, free: [first point, last], hold: how much it keeps its cut, grav, drag }]
+  // chains: [{ from: bone it hangs from, first, n, free: [first point, last], hold: how much it keeps its cut, grav, drag, wide: how far it may swing out }]
   constructor(bones, chains) {
     this.b = bones;
     this.ch = chains;
@@ -1336,6 +1352,12 @@ class Loose {
         for (const c of this.ch) loosePush(X, c.at + 1, c.at + c.n, this.C[c.by || 0], this.nc[c.by || 0], gy);
       }
       looseHold(X, this.n, this.P, this.L, this.S, T, this.W, 0);
+      for (const c of this.ch) {
+        if (!c.wide) continue;
+        // where there is no room to hang, on the ground, it lies as it likes
+        looseHang(X, c.at, c.n, this.L, lerp(1.9, c.wide, smooth(0.5, 0.95, X[c.at * 3 + 1] - gy)));
+        for (let i = 1; i < c.n; i++) X[(c.at + i) * 3 + 1] = max(X[(c.at + i) * 3 + 1], gy + 0.02);
+      }
     }
     // points to bones: each turns only as far as it must from the bone it hangs on
     for (const c of this.ch) {
@@ -1431,8 +1453,8 @@ class Mourner extends Beast {
     this.wander = null;
     this.tl = new Springs(6, 9, 0.55); // trunk leaning side and fore, jar swinging side and fore, hips hitched and turned by the walk
     this.loose = new Loose(J, [
-      ...[0, 1, 2, 3, 4, 5].map(i => ({ from: MB.PEL, first: MB.SKIRT + i * 4, n: 4, hold: 0.014 })),
-      { from: MB.CH, first: MB.TAIL, n: 4, hold: 0.0008, by: 1, drag: 4 },
+      ...[0, 1, 2, 3, 4, 5].map(i => ({ from: MB.PEL, first: MB.SKIRT + i * 4, n: 4, hold: 0.014, wide: 1.15 })),
+      { from: MB.CH, first: MB.TAIL, n: 4, hold: 0.0008, by: 1, drag: 4, wide: 1.3 },
       { from: MB.JAR, first: MB.WEEP, n: 4, hold: 0.0004, by: 1, drag: 5, grav: -10 },
       { from: MB.JAR, first: MB.WEEP + 4, n: 4, hold: 0.0004, by: 1, drag: 5, grav: -10 },
     ]);

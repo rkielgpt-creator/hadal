@@ -84,6 +84,18 @@ Give the shaft a bone of its own, a child of the hand, at the grip. Each frame s
 ## Something swung on a chain
 
 `ClockWeight` (`src/foes/sisters_weight.js`) is two heavy points on a chain of changing length. A blow leads it, it is not posed: `lead` 0 lets it swing, 1 takes it where `aim` says. Let `lead` fall to 0 before it lands, or the hand goes on pulling and it jumps. For a wind-up over the head, count the angle back from the moment when it has to come down (`orbit`), so that it is behind her then, however long the blow is held.
+
+## A puppet, and a body that is new to itself
+
+Saint Ebb has two bodies on one skeleton, and `f.now` is the one that has him. `EbbHung` (`src/foes/ebb_hung.js`) is hauled about in chains: a move there says where the chains have his wrists, his crown and his boat, and everything that nobody holds hangs from that. `EbbStand` (`ebb_stand.js`) has `Feet` and `Arms`. Going over from one to the other is a snapshot of the old joints that fades (`meld`).
+
+- `EbbHeft` (`ebb_body.js`) is what gives a heavy thing its weight. The pose is only what is asked of it, and every dial follows on a spring of its own, slow for the trunk and quick for a hand. It also gets the speed that is asked for, so it is there on time. `will` 0 is dragged into everything; near 1 it makes the effort beforehand, as anybody does who moves himself.
+- A strap, a stop or a floor belongs after the springs and not in the pose: see `bottom()`.
+- `EbbLimb` is an arm or a leg that hangs, with a joint that gives one way only. `EbbChain` hangs, is cut, falls and heaps up. `EbbWeight` is the lead on its chain.
+- Somebody who has never stood sets his feet wide apart, lifts them too high, falls from one to the other and keeps his head level. `sure` goes from 0 to 1 in 45 seconds, and all of that goes with it.
+
+`breakOpen(seconds)` is what bells, loads and a parry call to bring a creature to its knees; a keeper that is no `Walker` has to have one. `tall` moves the camera back, from 0 (your size) to 1 (five metres), and with it a creature that goes up into the roof stays in the picture. `node tools/dry.mjs tests/ebb.js --seed 112` follows him through every move of both halves.
+
 ## Arms like an octopus, strings and beads
 
 A `Strand` (`core/anim.js`) is a row of joints that keep their distance. Give it a direction for its root and it stands off like a hair, give it none and it hangs. `target` and `k` are where its muscles want each joint and how hard, and `k` may be a list with one number for each. A `Tail` takes `target` and `pull` for the same: the hound's loose line stands out while it whirls. That is how the arms under Ondrel's gown walk (`abbess_body.js`): an arm that stands keeps its last joints where they are, 60 against 6 at the shoulder, and the rest of it follows her. `Gown` there chooses which arm steps next and holds the shapes they take (`rest`, `trail`, `spread`, …), `Orison` moves a second pair of hands by where their fingertips are, and `Rosary` hangs beads between them.
@@ -127,6 +139,29 @@ He can also swing and throw what stands about: jars, casks, baskets ([BREAKS.md]
 - What a creature does when it can think of nothing else goes through `beside(dt)`. Answer `true` and it does not think about the fight that frame. Call the one that was there before.
 
 `burnsWell` in `src/game/soak.js` goes by what is inside it: wood, rope and wax burn better, stone hardly.
+
+## When it throws one back at him
+
+`f.hurls` names the way a creature throws what stands about, a word of `HURL.ways` in `src/foes/hurl.js`. Set it on the class. A `Chorister` has `'claw'`: it takes a jar by the rim, lifts it over its head and throws it. A `Hollow` has `'boot'`: he goes round behind it and kicks. Without the word a creature leaves such things alone.
+
+Nothing else is needed for a creature that uses one of the two. One of them at a time does it, then nobody for 11 to 19 seconds. Those who wait their turn with him run up to ten metres for a jar, the one that is at him only a few. On the Shoal nobody does it before he has thrown something himself. The scripted player of `tests/balance.js`, who is always close to somebody, sees it in one fight of four.
+
+A way of its own is one more entry in `HURL.ways`:
+
+| Word | |
+| --- | --- |
+| `clip` | gives the move, made from the creature's standing pose. `takes` is the second at which it has hold of the thing, `lets` the one at which it lets go. Between them the thing is in its hand |
+| `arm` | the arm it needs. Without that arm it does not try |
+| `most`, `tall` | how heavy (1 is a grown man, for a body of mass 1) and how high a thing may be |
+| `off` | metres from the rim to the middle of whoever takes it |
+| `up` | for what is tall: how much higher its hips stay, and how much less it bends |
+| `speed` | metres a second for a thing as heavy as a man. At six metres he needs at least 18 frames to see it come |
+| `waits` | seconds it holds it up while another is in the middle of a blow |
+| `kicks` | it never has it in its hands, and stands behind it |
+
+The clip need not reach the thing by itself. `Armful.pose` puts the hand on the rim, or the sole against the middle, wherever the thing stands. Whoever is struck while it holds one gets it over its own head, and `f.armful` is `null` again.
+
+It says so on the bus: `lifts` and `kicks` when it begins, `hurled` when the thing is on its way, `overhead` when it broke over its own head. What the hero can do about it, and what it does to him, is `src/game/hurled.js`; see [BREAKS.md](BREAKS.md). `node tools/dry.mjs tests/hurl.js --seed 112` lets each of them throw and tries every answer.
 
 ## When something comes down on it
 
@@ -190,6 +225,8 @@ node tools/stage.mjs /tmp/a.jpg --mesh NAME        # eight sides
 node tools/stage.mjs /tmp/a.jpg --foe NAME         # through its moves
 REGION=kelp TIER=1 SIZE=400x300 COLS=5 node tools/stage.mjs /tmp/a.jpg script.js
 ```
+
+`node tools/film.mjs shots.mjs --studio 1` films movement, frame by frame, on a ruled floor. With `game: 1` a shot is seen by the game's own camera, which is the one that counts for a boss: what he does above or behind the picture is not there.
 
 A script can use `await stand(id, { x, z, seed })`, `step(frames)`, `view([x, y, z], yaw°, pitch°, metres)`, `await snap('words')`, `HERE`, and everything in the game. Set `f.mind.think = () => null` to stop it choosing for itself. Look at it in the region it lives in and in a fight, list what is weak, and go round again. Three or four rounds are usual.
 

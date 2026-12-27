@@ -60,6 +60,10 @@ Object.assign(G, {
       if (!port) fov += tall * 0.08;
       pitch = lerp(0.27, port ? 0.17 : 0.02, tall) + (d < 2.8 ? 0.07 : 0);
       side = port ? 0.05 : lerp(0.66, 0.5, tall);
+      // a keeper who has gone up into the roof: from further back, and from lower down, so that he and the floor under him are both in the picture
+      const up = tall && lk.lockP ? tall * clamp(lk.lockP()[1] - p.pos[1] - 4.6, 0, 6) : 0;
+      dist += up * 0.7;
+      pitch -= up * 0.035;
       const f = port ? tall * 0.1 + 0.06 : tall * 0.2 + 0.1;
       tgt[0] = lerp(tgt[0], lk.pos[0], f);
       tgt[2] = lerp(tgt[2], lk.pos[2], f);
