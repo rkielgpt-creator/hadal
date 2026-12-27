@@ -3,7 +3,7 @@ const GLSL_COMMON = `
 #define PI 3.14159265
 #define TAU 6.2831853
 #define SEA 44.
-uniform vec3 uEye;uniform float uT;uniform vec3 uL;uniform vec3 uLC;uniform vec3 uFogA;uniform vec3 uFogB;uniform float uFogD;
+uniform vec3 uEye;uniform float uT;uniform vec3 uL;uniform vec3 uLC;uniform vec3 uFogA;uniform vec3 uFogB;uniform vec4 uLow;uniform float uFogD;
 uniform sampler2D uCau;uniform vec4 uLev;uniform vec4 uLev2;uniform vec4 uCur; // the current: heading x z, strength, leaves overhead
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -34,7 +34,9 @@ float cookieL(vec2 s,float l){float big=textureLod(uCau,s*.0075+vec2(.0021,-.001
  float a=textureLod(uCau,s*.050+vec2(.010,.006)*uT,l-4.3219).r,b=textureLod(uCau,mat2(.0402,.0536,-.0536,.0402)*s-vec2(.008,.011)*uT,l-3.8997).r;
  return (.30+3.4*twine(a,b))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
 float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b;c*=sqrt(c)*7.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s,2.,3.)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
-vec3 fogCol(vec3 d){float g=max(dot(d,uL),0.),g2=g*g,g8=g2*g2;g8*=g8;return mix(uFogA,uFogB,clamp(g2*g*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*(g8*g8*g8)*.035;}
+vec3 fogUp(vec3 d){float g=max(dot(d,uL),0.),g2=g*g,g8=g2*g2;g8*=g8;return mix(uFogA,uFogB,clamp(g2*g*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*(g8*g8*g8)*.035;}
+// smoke that lies on the ground: it glows from the fires in it (uLow.rgb) and keeps out the light from above (uLow.a). From afar, a band along the horizon that thins upward
+vec3 fogCol(vec3 d){float lo=exp(-8.*max(d.y,0.));return fogUp(d)*(1.-uLow.a*lo)+uLow.rgb*lo*.8;}
 // underside of the hanging sea
 vec3 sky(vec3 d,vec3 eye){vec3 fc=fogCol(normalize(vec3(d.x,max(d.y,.0),d.z)));if(d.y<.012)return fc;float t=(SEA-eye.y)/d.y;vec2 p=eye.xz+d.xz*t;
  vec2 n=(texture(uCau,p*.0105+vec2(.0035,.0021)*uT).ba-.5)*1.1+(texture(uCau,p.yx*.034-vec2(.006,.0045)*uT).ab-.5)*.62;float lod=clamp(log2(t*.02)-log2(max(d.y,.01))*smoothstep(.6,.15,d.y),0.,8.);n/=1.+lod*.55;
@@ -629,12 +631,12 @@ void main(){
  // each small pixel stands for a square of the picture and follows its farthest corner. So a rope is never in it, here or there along its length, and FS_COMP can treat the whole rope alike
  vec2 cr=.375*vec2(dFdx(uv.x),dFdy(uv.y)),cl=vec2(cr.x,-cr.y);float z=max(max(texture(uZ,uv+cr).r,texture(uZ,uv-cr).r),max(texture(uZ,uv+cl).r,texture(uZ,uv-cl).r));
  vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=h.xyz/h.w;vec3 d=p-uEye;float T=length(d);d/=T;float TT=min(T,120.);
- float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d),S=fc;float pt=0.,den=0.,sum=0.,far=0.;
- for(int i=0;i<N;i++){float u=(float(i)+j)/float(N);float t=M*u*u*.55+M*u*.45;float dt=t-pt,lg=log2(dt*256.);pt=t;vec3 q=uEye+d*t;den=uFogD*(uMist.x+uMist.y*exp(-max(q.y,0.)*uMist.z));den*=.45+1.1*textureLod(uCau,q.xz*.021+vec2(q.y*.013,-q.y*.02)+vec2(.004,.002)*uT,lg-5.57).g;
+ float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d),fu=fogUp(d),S=fc;float pt=0.,den=0.,sum=0.,far=0.;
+ for(int i=0;i<N;i++){float u=(float(i)+j)/float(N);float t=M*u*u*.55+M*u*.45;float dt=t-pt,lg=log2(dt*256.);pt=t;vec3 q=uEye+d*t;den=uFogD*(uMist.x+uMist.y*exp(-max(q.y,0.)*uMist.z));float bank=.45+1.1*textureLod(uCau,q.xz*.021+vec2(q.y*.013,-q.y*.02)+vec2(.004,.002)*uT,lg-5.57).g;den*=bank;
   float sh=seaSh1(q,.0008);float vis=visAt(q);
   // no taps of the light in full shade. The mips are chosen by hand: steps of neighbouring rays lie far apart, and their slopes say nothing
-  S=fc*(.25+.75*vis)*.72;
-  if(sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21*mix(.2,1.,smoothstep(2.,12.,t)); // a shaft right before the eye would only wash out what it looks at
+  float lo=exp(-.3*max(q.y,0.)),up=1.-uLow.a*lo;S=fu*(.25+.75*vis)*.72*up+uLow.rgb*bank*lo;
+  if(sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21*mix(.2,1.,smoothstep(2.,12.,t))*up; // a shaft right before the eye would only wash out what it looks at
   #ifdef GLOW
   {vec3 u=(q-uGLo)/uGSz;if(all(greaterThan(u,vec3(0.)))&&all(lessThan(u,vec3(1.)))){vec3 g=texture(uGlow,u).rgb;S+=g*g*.55;}}
   #endif

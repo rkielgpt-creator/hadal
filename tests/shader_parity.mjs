@@ -43,7 +43,7 @@ const old = bundle('v/9e6aa27d13/js'), current = bundle('src');
     /void main\(\)\{[^]*?(?=vec3 acc=vec3\(0\))/, // where a ray ends
     /vec3 fc=fogCol\(d\).*\n/, // what is carried from step to step
     /for\(int i=0;i<N;i\+\+\).*\n/, // how thick the water is
-    /(?:vec3 )?S=fc\*\(/,
+    /(?:float lo=[^;]*;)?(?:vec3 )?S=f[cu]\*\(/, // the light of each step, less what the smoke on the ground keeps out
     /\*ph\*uGod\*\.21.*?;/, // how much of a shaft is seen
     /  float ex=exp\(-den\*dt\);[^]*?(?= for\(int i=0;i<uPN)/, // the way it adds up
   ];
@@ -51,7 +51,8 @@ const old = bundle('v/9e6aa27d13/js'), current = bundle('src');
     assert(re.test(now) && re.test(old.FS_VOL), 'the march has moved');
     old.FS_VOL = old.FS_VOL.replace(re, () => now.match(re)[0]);
   }
-  old.FS_VOL = old.FS_VOL.replace(/(?=uniform mat4 uIVP;uniform vec4 uPL)/, 'uniform vec2 uNF;').replace(/(?=void main)/, 'vec2 way;');
+  // The smoke itself is left at nothing here, where it must not change a thing.
+  old.FS_VOL = old.FS_VOL.replace(/(?=uniform mat4 uIVP;uniform vec4 uPL)/, 'uniform vec2 uNF;').replace(/(?=void main)/, 'vec2 way;uniform vec4 uLow;vec3 fogUp(vec3 d){return fogCol(d);}');
 }
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
