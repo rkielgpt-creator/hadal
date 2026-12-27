@@ -340,6 +340,7 @@ const P_FEN = mkPose(FEN_GUARD),
       peak: 0.12,
       release: 1.7,
       win: [0.16, 1.66],
+      uses: 'armR',
       track: 0.9,
       hold: 0,
       dmg: 0,
@@ -433,7 +434,7 @@ const P_FEN = mkPose(FEN_GUARD),
       trail: false,
       uses: 'armL',
       hold: 0.4,
-      use: { near: 1.5, far: 4.4, arc: 0.4, w: 1.2, cost: 18, cool: 6, tags: ['chase', 'opener', 'punish'], when: m => m.f.bare > 0.9 },
+      use: { near: 1.5, far: 4.4, arc: 0.4, w: 1.2, cost: 18, cool: 6, tags: ['chase', 'opener', 'punish'], when: m => m.f.bare > 0.9 && !m.f.lost.feeler },
       next: { thrust: 0.9, lunge: 0.4 },
       link: 0.98,
     },
@@ -693,6 +694,66 @@ class FencerMantle {
 }
 
 // ───── the arms round his mouth: a moustache (50 left, 53 right) and a pointed beard (56 left, 59 right), three joints each, always a little late
+// ───── the light in his bands is a skin over his skin, one mesh for every fifth band. A cut in him goes through it, what is cut off him takes its light along,
+// and far off it is as coarse as he is. The renderer asks it as it would ask a Hide (core/wounds.js)
+class FencerLight {
+  constructor(f, mesh) {
+    this.f = f;
+    this.mesh = mesh;
+    this.of = null; // whose triangles are left out of `vao`, and how many he had left then
+    this.left = 0;
+  }
+  get on() {
+    const h = this.f.hides && this.f.hides[0];
+    return !!h && h.line >= 0 && !!(h.on || this.f.act._lo || R.lodK < 0.5);
+  }
+  bind(p) {
+    this.f.hides[0].bind(p);
+  }
+  draw(v, n) {
+    const h = this.f.hides[0],
+      m = this.mesh;
+    gl.vertexAttrib4f(10, 0, 0, 0, 0);
+    gl.vertexAttrib4f(11, 0, 0, 0, 0);
+    if (!h.k) return m.draw(null, n, h.on ? 0 : this.f.act._lo);
+    if (this.of !== h || this.left !== h.k) this.trim(h);
+    if (!this.k) return;
+    gl.bindVertexArray(this.vao);
+    Mesh.tris += this.k / 3;
+    Mesh.calls++;
+    gl.drawElements(gl.TRIANGLES, this.k, m.itype, 0);
+  }
+  trim(h) {
+    const d = this.mesh.cpu,
+      gone = Uint8Array.from(this.under(h), i => h.gone[i]),
+      ix = new d.ix.constructor(d.k);
+    this.of = h;
+    this.left = h.k;
+    this.k = carveKeep(d.ix, d.k, gone, ix);
+    if (!this.vao) {
+      this.vao = this.mesh.mkvao(null, null, 0);
+      this.ib = gl.createBuffer();
+    }
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix.subarray(0, max(3, this.k)), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+  }
+  // which vertex of the body lies under each of these: the one with the same place in the picture
+  under(h) {
+    const m = this.mesh;
+    if (m.under) return m.under;
+    const key = (u, i) => (u[i * 2] << 16) | (u[i * 2 + 1] & 65535),
+      at = (h.mesh.at = h.mesh.at || new Map());
+    if (!at.size) for (let i = 0, u = h.mesh.cpu.uv; i < h.mesh.n; i++) at.set(key(u, i), i);
+    return (m.under = Uint32Array.from({ length: m.n }, (_, i) => at.get(key(m.cpu.uv, i)) || 0));
+  }
+  free() {
+    if (this.vao) gl.deleteVertexArray(this.vao);
+    if (this.ib) gl.deleteBuffer(this.ib);
+    this.vao = this.ib = this.of = null;
+  }
+}
 class FencerWhiskers {
   constructor(rig) {
     this.g = rig;
@@ -828,6 +889,7 @@ class Fencer extends Walker {
     this.act.rim = 0.34;
     // the light in the bands: every fifth band is one mesh, so that it can run
     this.bands = Array.from({ length: 5 }, (_, i) => ({ mesh: assets['fencerBand' + i], skin: 1, row, em: 0, emc: [1, 1, 1], rim: 0.34, hide: true, copies: 1, stride: 0, noShadow: true, noRefl: true }));
+    for (const b of this.bands) b.wnd = new FencerLight(this, b.mesh);
     this.acts = [this.act, ...this.bands];
     this.wave = { c: FEN_HUES.gold.slice(), k: 0, to: 0, ph: 0, rate: 2.4, all: 0 };
     this.hueT = null;
@@ -837,6 +899,7 @@ class Fencer extends Walker {
     this.flareK = 0; // how far the mantle is spread
     this.bare = 0; // how much of his left hand he has stopped hiding
     this.inks = [];
+    this.bits = []; // what has been cut off him
     this.lies = 2.5;
     this.fp = null; // the feeler's joints
     this.tail = 0;
@@ -844,6 +907,10 @@ class Fencer extends Walker {
     this.outRest = qconj(qlookY(this.outAx, [0, 0, 1]));
     this.sawT = 0;
     this.dodged = -9;
+  }
+  dispose() {
+    super.dispose();
+    for (const b of this.bands) b.wnd.free();
   }
   stand() {
     super.stand();
@@ -858,6 +925,7 @@ class Fencer extends Walker {
     this.half = 0;
     this.inks.length = 0;
     this.wave.to = this.wave.k = 0;
+    this.hat = null;
   }
   // it has gone badly, and he would rather be somewhere else
   pressed() {
@@ -888,7 +956,7 @@ class Fencer extends Walker {
       return;
     }
     if (!p.dead && !G.cut && !this.crawling) {
-      if (!this.unveiled && this.hp < this.maxHp * 0.5 && !this.lost.armL && !this.lost.feeler) {
+      if (!this.unveiled && (this.hp < this.maxHp * 0.5 || this.lost.armR) && !this.lost.armL && !this.lost.feeler) {
         // he likes room for it
         this.half = (this.half || 0) + dt;
         if (this.dist() > 2.1 || this.half > 6) {
@@ -1070,7 +1138,18 @@ class Fencer extends Walker {
     }
     this.show(4.5);
     this.pale = 1;
+    if (h.bone === FEN_HAT || (h.bone === 5 && h.heavy)) this.hat = h.v || [0, 0, 0];
     return super.hurt(d, poise, h);
+  }
+  // his hat is only put on: a blow that touches it takes it, and so does the ground. There is nothing of him in it, so nothing runs out of it
+  doff(v) {
+    const h = Wounds.ready(this)[0];
+    this.hat = null;
+    if (this.lost.hat || !h) return;
+    this.lost.hat = true;
+    const side = Float32Array.from(h.an.dom, b => (b === FEN_HAT ? 1 : -1)),
+      q = BodyParts.part(this, h, side, { n: null, matter: 'cloth', seed: random(), v, id: 'hat' });
+    if (q) Object.assign(q, { sound: 'clothSnap', blood: SPILLS.water, floats: 1.12 });
   }
   // your blade on his: it slides off, and he is already coming back along it
   turned(h) {
@@ -1110,13 +1189,15 @@ class Fencer extends Walker {
   onLose(part, h) {
     super.onLose(part, h);
     this.show(6);
+    this.bits.push({ a: Debris.pieces[Debris.pieces.length - 1].act, t: 0 });
+    this.mind.next = null; // whatever he had in mind, he had it in mind with that arm
     if (part.id === 'feeler' || part.id === 'armL') this.unveiled = true;
   }
   // ───── the feeler has you: a step and a half nearer than you were
   onLanded(m) {
     if (!m.feeler) return;
     this.tug = { t: 0 };
-    this.mind.next = 'thrust';
+    if (!this.lost.armR) this.mind.next = 'thrust';
   }
   pull(dt) {
     const p = G.player,
@@ -1144,19 +1225,25 @@ class Fencer extends Walker {
         r = 0.2 * rnd(0.3, 1);
       this.sepia([p[0] + sin(a) * r, y + 0.2 + 1.6 * u, p[2] + cos(a) * r], [sin(a) * rnd(0.3, 1.1), rnd(-0.1, 0.4), cos(a) * rnd(0.3, 1.1)], rnd(0.2, 0.32), rnd(0.65, 1), rnd(1.8, 3.2), 0.96);
     }
-    this.threads([p[0], y + 1, p[2]], 16, 1.7, 0.75);
+    this.fingers([p[0], y + 1, p[2]], 7, 1.5, 0.75);
   }
   // one puff of it: black where it is thick, brown where it thins
   sepia(p, v, s, s1, l, a) {
     const k = rnd(0.7, 1.5);
     FX.add({ p, v, t: 1, s, s1, c: [0.016 * k, 0.0085 * k, 0.0065 * k], a, l, d: 2.3, w: rnd(-0.5, 0.5), sw: 0.5, fi: 0.04 });
   }
-  // and the threads it goes out in, which run ahead of the cloud and curl as they slow
-  threads(p, n, v, tall) {
+  // and the fingers it goes out in: each a row of puffs of which the smallest goes furthest, bending as it slows
+  fingers(p, n, v, tall) {
     for (let i = 0; i < n * FX.q; i++) {
-      const d = vnorm([rnd(-1, 1), rnd(-0.5, 0.8), rnd(-1, 1)]),
-        q = [p[0] + d[0] * 0.15, p[1] + rnd(-1, 1) * tall, p[2] + d[2] * 0.15];
-      FX.add({ p: q, v: vmul(d, v * rnd(0.6, 1.6)), t: 2, s: rnd(0.03, 0.06), s1: rnd(0.05, 0.09), c: [0.012, 0.0065, 0.005], a: 0.95, l: rnd(0.6, 1.3), d: 2.4, st: rnd(3, 6), sw: 6, fi: 0.03 });
+      const a = rnd(TAU),
+        up = rnd(-0.35, 0.6),
+        bend = rnd(-0.22, 0.22),
+        y = p[1] + rnd(-1, 1) * tall;
+      for (let k = 0; k < 5; k++) {
+        const b = a + bend * k,
+          w = v * (0.55 + 0.42 * k);
+        this.sepia([p[0] + sin(a) * 0.2, y, p[2] + cos(a) * 0.2], [sin(b) * w, (up + 0.05 * k * k * bend) * w, cos(b) * w], 0.17 - 0.026 * k, 0.4 - 0.062 * k, rnd(1.1, 1.6) - 0.09 * k, 0.94);
+      }
     }
   }
   // the ink he had left when he died
@@ -1168,7 +1255,7 @@ class Fencer extends Walker {
       const d = vnorm([rnd(-1, 1), rnd(-0.1, 1), rnd(-1, 1)]);
       this.sepia(vmad(p, d, 0.12), vmul(d, rnd(0.4, 2.2)), rnd(0.14, 0.24), rnd(0.45, 0.8), rnd(1.4, 2.6), 0.9);
     }
-    this.threads(p, 10 * k, 1.5, 0.2);
+    this.fingers(p, 5 * k, 1.4, 0.2);
   }
   clear(p, r) {
     for (const k of this.inks)
@@ -1313,7 +1400,10 @@ class Fencer extends Walker {
       S = this.state;
     this.shown = max(0, this.shown - dt);
     this.cloud(dt);
+    for (const b of this.bits) if (b.t < 4) this.twitch(b, dt);
     if (this.tug) this.pull(dt);
+    if (this.hat && !Wounds.blows.some(b => b.on && b.foe === this)) this.doff(this.hat);
+    if (this.fall.on && !this.lost.hat && this.rig.P[5][1] < World.height(this.pos[0], this.pos[2]) + 0.26) this.doff([this.push[0] * 2, 1, this.push[1] * 2]);
     // the veil comes down slowly and goes up at once
     const hid = !this.dead && !this.crawling && !this.fall.on && this.shown <= 0 && w.to === 0 && (S === 'calm' || S === 'wary' || S === 'fight' || (S === 'attack' && this.clip && this.clip.ink)) && !G.player.dead;
     this.veil = damp(this.veil, hid ? (S === 'calm' ? 1 : 0.92) : 0, hid ? 1.5 : 11, dt);
@@ -1368,6 +1458,16 @@ class Fencer extends Walker {
     } else a.rim = 0.34;
     a.tint = T;
   }
+  // a piece of him does not know yet that it is one: for a few seconds the colours go on, in fits, and then it is as white as the rest of him will be
+  twitch(b, dt) {
+    const t = (b.t += dt),
+      w = exp(-t * 0.75) * max(0, sin(t * 13 + 3 * sin(t * 4.1))) ** 2,
+      white = 0.42 * smooth(0.6, 3.6, t) + 0.75 * w,
+      h = t * 2.6;
+    b.a.tint = [1 + white * 0.7, 1 + white * 0.68, 1 + white * 0.6];
+    b.a.em = 1.7 * w + 0.35 * (1 - smooth(1.5, 3.6, t));
+    b.a.emc = [1.2 + cos(h), 1.2 + cos(h - 2.1), 1.2 + cos(h - 4.2)];
+  }
   lights(L) {
     const k = this.lit || 0,
       c = this.wave.c;
@@ -1386,7 +1486,6 @@ if (typeof Wounds !== 'undefined')
       { id: 'legL', bone: 15, hp: 42 },
       { id: 'legR', bone: 19, hp: 42 },
       { id: 'feeler', bone: FEN_FEELER + 1, hp: 16 },
-      { id: 'hat', bone: FEN_HAT, hp: 12 },
       { id: 'head', bone: 4, hp: 60, only: 'dead' },
     ],
     cleave: true,
