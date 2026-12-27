@@ -227,6 +227,7 @@ class HeroMotion {
     this.hit = [0, 1, 2].map(() => ({ x: 0, v: 0 })); // blows taken and given: pitch, twist, roll
     this.recoil = { x: 0, v: 0 };
     this.fid = null;
+    this.waits = [];
     this.idle = 0;
     this.nudge = [0, 0, 0, 0];
     this.nT = 2;
@@ -359,6 +360,10 @@ class HeroMotion {
     // authored move
     let upper = 0;
     if (m.clip) {
+      if (this.fid && this.fid.guard) {
+        this.fid = null; // the move has the body now
+        this.idle = 0;
+      }
       m.clip.eval(m.ct, this.tmp);
       upper = m.upper || 0;
       if (upper > 0) {
@@ -547,7 +552,17 @@ class HeroMotion {
     if (m.won && !this.fid && s < 0.3 && !(m.want > 0.1) && !m.busy) m.shed = this.startFidget('i_shed');
     const f = this.fid,
       shed = f && f.n === 'i_shed' && !m.foes;
-    if ((m.fight && !shed) || s > 0.3 || m.want > 0.1 || m.busy) {
+    // face to face and nobody moving: something small, every few seconds
+    const wait = m.fight && m.foes && !shed && s < 0.3 && !(m.want > 0.1) && !m.busy && this.fight > 0.9;
+    if (wait && (!f || f.guard)) {
+      this.idle += dt;
+      if (!f && this.idle > (this.nextG || 2.5) && this.hurt < 0.3 && this.spent < 0.3) {
+        const n = HWAITS.filter(x => !this.waits.includes(x)),
+          k = n[(random() * n.length) | 0];
+        this.startFidget(k, true);
+      }
+      if (f) f.w = min(1, f.w + dt / 0.25);
+    } else if ((m.fight && !shed) || s > 0.3 || m.want > 0.1 || m.busy) {
       this.idle = 0;
       if (f) {
         f.w -= dt / 0.16;
@@ -586,9 +601,15 @@ class HeroMotion {
       if (!b.swordFree) b.swordFree = { p: this.rig.swordP.slice(), q: this.rig.swordQ.slice(), k: 1 };
     } else if (b.swordFree && b.swordFree.k === 1) b.swordFree.k = 0.999;
   }
-  startFidget(n) {
+  startFidget(n, guard) {
     if (!HC[n]) return false;
-    this.fid = { c: HC[n], n, t: 0, w: 0, did: {} };
+    this.fid = { c: HC[n], n, t: 0, w: 0, did: {}, guard };
+    if (guard) {
+      this.waits = [n, ...this.waits].slice(0, 2);
+      this.nextG = rnd(1.8, 4.5);
+      this.blend.switch(12);
+      return true;
+    }
     // nothing is seen again until four others have been
     this.past = [n, ...this.past].slice(0, 4);
     this.blend.switch(9);
@@ -604,4 +625,5 @@ class HeroMotion {
   }
 }
 const HCARRY = vnorm([0.72, 0.48, 0.5]); // how the anchor lies on the shoulder, so that its arms miss the neck
+const HWAITS = ['g_grip', 'g_neck', 'g_lamp', 'g_rock', 'g_knock'];
 const HIDLES = ['i_lamp', 'i_line', 'i_salt', 'i_sky', 'i_roll', 'i_blade', 'i_back', 'i_floor', 'i_sigh'];

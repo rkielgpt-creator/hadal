@@ -37,6 +37,14 @@ const P_KNEEL = mkPose({
   le: [0],
 });
 const HC = {};
+// the end of the anchor touches whatever is under it
+const knock = (b, v, r) => {
+  const p = b.blade(1.3),
+    y = b.rig.ground(p[0], p[2]);
+  if (p[1] - y > 0.3) return;
+  Snd.play('strikeStone', { p, v, r });
+  FX.sparks([p[0], y + 0.03, p[2]], 4, [0, 1, 0], [1.6, 0.9, 0.35], 2);
+};
 // the anchor whirled overhead (cast.js): seconds to a turn, turns, metres of chain, what each turn does and takes, and what it adds to the throw
 const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, force: 0.22 };
 // one key pose to a line: laid out by hand so that a move can be read from top to bottom
@@ -919,6 +927,43 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
     ],
     { lag: 0.6, ev: [[0.44, b => { const p = b.rig.pos; Snd.play('swing', { p, v: 0.55, r: 1.25 }); FX.sparks(b.blade(1.1), 5, vnorm(qrot(b.rig.R[0], [-1, -0.3, 0.2])), [0.5, 0.9, 0.9], 4); }]] },
   );
+  // ───── on guard, with nobody striking yet: short, and never with his eyes off the foe
+  const W = (n, d, k, o = {}) => (HC[n] = new Clip(n, d, P_READY, [[0, HGUARD], ...k, [d, HGUARD]], { lag: 0.6, ...o }));
+  // lets the anchor drop through his fingers and takes a better hold
+  W('g_grip', 1.5, [
+    [0.3, { rh: [-0.3, -0.27, 0.24], sw: [16, -8], ch: [4, -10, 0], hip: [0, -0.075, 0], re: [14] }],
+    [0.48, { rh: [-0.31, -0.42, 0.22], sw: [24, -36], ch: [10, -8, 1], hip: [0, -0.115, 0.01], hd: [-9, 28, 0], re: [2] }],
+    [0.72, { rh: [-0.33, -0.33, 0.17], sw: [2, -20], ch: [6, -13, 0], hip: [0, -0.085, 0], re: [16] }],
+    [1.0, { rh: [-0.32, -0.36, 0.19], sw: [18, -28], ch: [6, -8, 0] }],
+  ]);
+  // rolls the shoulder that carries the weight, and works the stiffness out of his neck
+  W('g_neck', 1.9, [
+    [0.35, { hd: [-3, 28, 15], ch: [3, -12, -5], rh: [-0.33, -0.27, 0.15], sw: [8, -22] }],
+    [0.6, { hd: [-2, 28, 17], ch: [2, -16, -6], rh: [-0.36, -0.25, 0.1], sw: [6, -20] }],
+    [1.0, { hd: [-4, 28, -13], ch: [6, -6, 5], rh: [-0.33, -0.37, 0.14], sw: [14, -27], hip: [0.015, -0.095, 0] }],
+    [1.25, { hd: [-4, 29, -14], ch: [7, -6, 5], hip: [0.015, -0.095, 0] }],
+  ]);
+  // holds the light up to see what it does with it
+  W('g_lamp', 2.3, [
+    [0.5, { lh: [0.24, 0.16, 0.47], la: [20, 10], ch: [2, 2, -2], hipR: [4, -16, 0], hip: [0.01, -0.07, 0.03], hd: [-1, 18, 4], rh: [-0.34, -0.38, 0.1], sw: [22, -30] }],
+    [1.1, { lh: [0.12, 0.18, 0.5], la: [10, 10], ch: [4, 5, -2], hipR: [4, -15, 0], hip: [0.01, -0.075, 0.035], hd: [-2, 15, 7], rh: [-0.35, -0.38, 0.08], sw: [24, -31] }],
+    [1.6, { lh: [0.3, 0.13, 0.44], la: [22, 8], ch: [3, 0, -1], hd: [-2, 20, -3], rh: [-0.34, -0.38, 0.1], sw: [22, -30] }],
+  ], { lag: 0.8 });
+  // rocks from the back foot to the front, and the point draws a slow ring in the water
+  W('g_rock', 2.2, [
+    [0.4, { hip: [-0.02, -0.105, -0.06], hipR: [2, -25, 0], ch: [2, -14, 1], hd: [-2, 34, 0], rh: [-0.34, -0.3, 0.12], sw: [-2, -14], lh: [0.31, -0.03, 0.36] }],
+    [0.85, { hip: [0.02, -0.12, 0.05], hipR: [8, -19, 0], ch: [12, -5, -1], hd: [-10, 24, 0], rh: [-0.27, -0.33, 0.25], sw: [28, -20], lh: [0.35, -0.1, 0.28] }],
+    [1.3, { hip: [0.02, -0.125, 0.045], hipR: [8, -18, 0], ch: [12, -6, -1], hd: [-10, 25, 0], rh: [-0.29, -0.4, 0.23], sw: [20, -38] }],
+    [1.75, { hip: [-0.01, -0.095, -0.03], hipR: [4, -23, 0], ch: [5, -11, 0], hd: [-4, 31, 0], rh: [-0.33, -0.36, 0.16], sw: [4, -28] }],
+  ]);
+  // knocks the iron on the floor, twice. Come on, then
+  W('g_knock', 1.7, [
+    [0.24, { rh: [-0.31, -0.29, 0.21], sw: [12, -14], ch: [5, -10, 0] }],
+    [0.4, { rh: [-0.3, -0.42, 0.23], sw: [12, -47], ch: [10, -8, 1], hip: [0, -0.1, 0.01], hd: [-9, 28, 0] }],
+    [0.58, { rh: [-0.31, -0.33, 0.21], sw: [12, -24], ch: [6, -9, 0], hip: [0, -0.085, 0], hd: [-5, 29, 0] }],
+    [0.76, { rh: [-0.3, -0.43, 0.23], sw: [12, -48], ch: [11, -7, 1], hip: [0, -0.105, 0.01], hd: [-10, 27, 0] }],
+    [1.05, { rh: [-0.31, -0.36, 0.2], sw: [13, -27], ch: [4, -10, 0], hd: [-2, 29, -4], lh: [0.35, -0.02, 0.34] }],
+  ], { lag: 0, ev: [[0.4, b => knock(b, 0.28, 1)], [0.76, b => knock(b, 0.36, 0.9)]] });
   // over the other shoulder: the same roll with the turn of the back reversed
   {
     const r = HC.roll, m = (HC.rollL = Object.assign(Object.create(Clip.prototype), r)), g = GROUPS;
