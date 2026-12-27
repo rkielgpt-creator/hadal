@@ -147,10 +147,10 @@ class WidowCloth {
       tail = (from, first, n, o) => new Tail(sk, from, b[first], first, n, Array.from({ length: n - 1 }, (_, i) => vdist(b[first + i], b[first + i + 1])).reduce((x, y) => x + y, 0), { round: true, rest: true, ...o });
     this.sets = new Hangings(sk, [
       {
-        chains: chain(WDB.skirts, 8, 4), m: 4, g: 7, air: 3.2, hold: [7, 3, 1], tilt: 0.45, rise: 0.22, flap: 1.3,
+        chains: chain(WDB.skirts, 8, 4), m: 4, g: 7, air: 3.2, hold: [7, 3, 1], tilt: 0.12, rise: 0.22, flap: 1.3,
         limbs: [
           [WDB.body, WDB.loins, 0.33], [WDB.armL + 1, WDB.armL + 2, 0.06], [WDB.armR + 1, WDB.armR + 2, 0.06], [WDB.hisL, WDB.hisL + 1, 0.09], [WDB.hisR, WDB.hisR + 1, 0.09],
-          ...[0, 2].map(i => [WDB.edge + i, WDB.edge + i + 1, 0.07]), ...[4, 6].map(i => [WDB.edge + i, WDB.edge + i + 1, 0.09]), // the edges of her jaws
+          ...[0, 2].map(i => [WDB.edge + i, WDB.edge + i + 1, 0.08, 1]), ...[4, 6].map(i => [WDB.edge + i, WDB.edge + i + 1, 0.1, 1]), // the edges of her jaws
         ],
         ties: [[0, 2], [2, 4], [4, 6], [1, 3], [3, 5], [5, 7]],
       },

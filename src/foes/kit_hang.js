@@ -10,7 +10,7 @@
 //     tilt    0: it hangs down whatever that bone does, 1: its shape turns with the bone
 //     rise    how far up a piece of it may point: the sine of the angle. Cloth that is flung does not stand up like a board
 //     flap    how much it flutters when it moves      out  which way each chain faces, when it is not away from the middle of the body
-//     limbs   [[bone, bone, radius], …]: what it lies on
+//     limbs   [[bone, bone, radius], …]: what it lies on. A fourth number of 1: the cloth is over this one, whatever becomes of `over`
 //     over    true: that goes behind it, whichever side it had got to. Otherwise it slides off to the nearer side. One for all of them, or a list
 //   step(dt, t, { floor, hold: 0..1, loose: 0..1 })
 //     loose   1: it is not standing any more. Nothing is remembered then, and nothing is too high
@@ -81,6 +81,7 @@ class Hangings {
     this.R = Array.from({ length: n }, () => [0, 0, 0, 1]);
     this.top = new Uint8Array(n); // 1: it is sewn on here
     this.C = new Float32Array(this.caps.length * 8);
+    this.under = Uint8Array.from(this.caps, q => q[3] || 0);
     this.yaw = 0;
     const at = (s, k) => b[s.first + k],
       A = [], // where all of them were modelled
@@ -299,7 +300,7 @@ class Hangings {
   }
   // the middle of two or four joints
   push(s, a, b, c, d) {
-    const { p, C } = this,
+    const { p, C, under } = this,
       two = c >= 0,
       A = a * 3,
       B = b * 3,
@@ -325,7 +326,7 @@ class Hangings {
         dz = Z - C[e + 5] * u,
         d2 = dx * dx + dy * dy + dz * dz;
       let mx, my, mz;
-      if (s.over) {
+      if (s.over || under[i]) {
         const n = dx * s.fx + dz * s.fz,
           side = d2 - n * n;
         if (side > r * r || n < -0.24) continue;
