@@ -118,6 +118,7 @@ const R = {
     this.vis = texture({ w: 1, h: 1, d: 1, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.vLo = [-50, 0, -50];
     this.vSz = [100, 40, 100];
+    this.white = texture({ w: 1, h: 1, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.hgt = texture({ w: 1, h: 1, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: new Float32Array([-0.1]) });
     this.hr = [-50, -50, 100, 100];
     // the ripples keep a height and the height before it: two channels, half the bytes of four
@@ -618,7 +619,9 @@ const R = {
     gl.disable(gl.BLEND);
     // 4 contact shade, then volumetric light
     gl.disable(gl.DEPTH_TEST);
-    this.drawContact(J);
+    // nobody stands near the ground and no corners are shaded: no pass for that, and FS_COMP reads one white pixel
+    const shade = P.ao || this.touchN;
+    if (shade) this.drawContact(J);
     this.vol.bind(1);
     const v = P.vol.use();
     this.lit(v, c.pos);
@@ -640,7 +643,7 @@ const R = {
     P.comp
       .use()
       .set('uC', this.main.c)
-      .set('uO', this.occ.c)
+      .set('uO', shade ? this.occ.c : this.white)
       .set('uV', this.vol2.c)
       .set('uI', this.vol.e)
       .set('uZ', this.main.d)
