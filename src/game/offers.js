@@ -17,8 +17,9 @@ Object.assign(G, {
     let best = null,
       text = null,
       bs = 1e9;
-    if (!this.cut && !p.dead && p.state === 'move' && !this.combat && !Toll.on)
+    if (!this.cut && !p.dead && p.state === 'move' && !Toll.on)
       for (const o of this.offers) {
+        if (this.combat && !(o.calm && o.calm())) continue; // calm(): may be taken with foes in sight
         const d = dist2(o.p, p.pos);
         if (o.near ? !o.near(p) : d > o.r || abs((o.p[1] || 0) - p.pos[1]) > 2.6) continue;
         const s = d - (o.over || 0) * 100;

@@ -276,7 +276,7 @@ const Snd = {
     this.silent = a;
   },
   now() {
-    return this.ctx.currentTime;
+    return this.ctx ? this.ctx.currentTime : 0; // a fidget may ask before the first touch has let sound begin
   },
   on() {
     const c = this.ctx;
