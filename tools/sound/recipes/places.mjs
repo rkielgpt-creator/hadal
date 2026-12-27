@@ -64,4 +64,17 @@ export default {
     kelpWhisper: { n: 4, lufs: -35, make: r => { const d = make(2.8); let t = 0.1; const f = r.in(0.9, 1.15); for (let i = r.int(4, 7); i--; t += r.in(0.24, 0.42)) { const v = r.of(['ah', 'ee', 'oo', 'er']); add(d, gain(mix(0.3, ...VOW[v].map(([c, w, a]) => [bp(noise(0.28, r), c * f, c / (w * 1.8)), 0, a * 2])), t2 => Math.sin(Math.min(1, t2 / 0.27) * Math.PI)), t, r.in(0.5, 1)); if (r() < 0.5) add(d, burst(0.12, r, r.in(4200, 7000), 1, 0.09, 0.02), t - 0.05, 0.5); } return near(d, r, 0.7, 2.6); } },
     kelpBladder: { n: 4, lufs: -31, make: r => mix(0.7, [thump(0.2, 420 * r.wob(0.2), 190, 0.06, 0.01), 0, 1], [bubbles(0.6, r, { n: 9, f: [500, 1700], from: 0.01, to: 0.4 }), 0, 0.6], [burst(0.05, r, 2600, 1, 0.02, 0.0005), 0, 0.5]) },
   },
+  amb_vents: {
+    // a black smoker: a hoarse roar with something heavy turning over in it
+    ventsChimney: { lufs: -25, loop: 6, make: r => { const d = wind(8, r, { tones: [[170, 0.8, 1], [430, 0.7, 0.7], [1300, 0.6, 0.3]], rate: 2.4 }); add(d, bubbles(8, r, { n: 300, f: [110, 620] }), 0, 0.4); add(d, gain(hp(lp(noise(8, r, 'brown'), 180), 60), 0.6)); return near(d, r, 0.3, 2); } },
+    // bronze running in a gutter: thick, slow, spitting
+    ventsPour: { lufs: -25, loop: 5, make: r => { const d = gain(bubbles(7, r, { n: 260, f: [180, 900] }), 0.7); add(d, wind(7, r, { tones: [[260, 1, 0.7], [2600, 0.8, 0.22]], rate: 1.8 })); add(d, fire(7, r, { f: 300, snap: 16, crack: 0.8 }), 0, 0.5); return near(d, r, 0.25, 1.6); } },
+    // breathes in, holds, breathes out
+    ventsBellows: { lufs: -26, loop: 6, make: r => { const d = make(8), b = t => (((t % 3) + 3) % 3) / 3; add(d, gain(bp(noise(8, r, 'pink'), t => (b(t) < 0.45 ? 420 : 900), 0.8), t => { const k = b(t); return k < 0.42 ? 0.4 * Math.sin((Math.PI * k) / 0.42) : k < 0.5 ? 0 : 1.1 * Math.sin((Math.PI * (k - 0.5)) / 0.5) ** 1.4; }), 0, 1.6); for (let t = 0.05; t < 7; t += 3) { add(d, creak(1.1, r, bend([0, 46], [1, 80]), 190), t, 0.35); add(d, strike('wood', 120, r, { sec: 0.4, ring: 1.4, ms: 2.4 }), t + 1.38, 0.3); } return near(d, r, 0.35, 2); } },
+    ventsHammer: { n: 3, from: 4, lufs: -27, make: r => far(mix(5, ...[0, 0.9, 1.8].slice(0, r.int(2, 3)).map(t => [strike('beam', r.in(300, 380), r, { sec: 2.4, ring: 1.1, ms: 1 }), t * r.wob(0.04), r.in(0.7, 1)]), [thump(0.8, 90, 45, 0.4), 0, 0.7]), r, 1900) },
+    ventsBurst: { n: 3, from: 4, lufs: -24, make: r => near(mix(3, [gain(wind(2.9, r, { tones: [[240, 0.8, 1], [1100, 0.7, 0.6]], rate: 3 }), line([0, 0], [0.08, 1], [0.9, 0.5], [2.8, 0])), 0, 1], [bubbles(2.8, r, { n: 120, f: [130, 900], to: 1.9, lean: 1.4 }), 0.05, 0.6], [thump(0.9, 95, 42, 0.6, 0.06), 0, 0.9]), r, 0.4, 2.2) },
+    // chain running out over a beam somewhere above
+    ventsChain: { n: 3, lufs: -29, make: r => far(mix(2.8, [litter(2.4, r, { kind: 'plate', f: [700, 2600], n: r.int(34, 60), to: 2, bounce: 0.2, each: 0.1, ring: 0.25 }), 0, 1], [strike('beam', 260, r, { sec: 1, ring: 0.6 }), 2, 0.5]), r, 2600) },
+    ventsSlag: { n: 3, from: 3, lufs: -31, make: r => near(mix(2.4, [fire(2.2, r, { f: 280, snap: 14, crack: 0.8 }), 0, 0.5], [litter(2, r, { kind: 'glass', f: [1400, 5200], n: r.int(8, 18), to: 1.6, each: 0.08, ring: 0.08 }), 0, 0.5]), r, 0.3, 1.8) },
+  },
 };

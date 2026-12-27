@@ -43,8 +43,8 @@ When two branches both add sounds, merge the recipes, then bake again rather tha
 
 Which music plays where is in `src/audio/score.js`. A region has a `bed`, a `lean` for unease, phrases (`says`) and a fight; a keeper has one or more forms. Each piece is a stereo file called a cell, and its last notes ring on over the start of the next.
 
-A recipe file that exports `cells` makes them. `tools/sound/recipes/kelp_music.mjs` is the example: parts are written as notes and lengths in beats (`d4:2`, chords `d3+a3+f4:1`, rests `-:3`, bars marked with `|`), each played by an instrument from `tools/sound/music.mjs`: `pluck`, `bow`, `reed`, `sing`, `glass`, `bell` or `drum`. The baker stops if a part does not add up to the `beats` of its cell. Fight cells must have the same tempo and bar as their entry in `score.js`, because the drums are struck live from the kit named there.
+A recipe file that exports `cells` makes them. `tools/sound/recipes/kelp_music.mjs` is the example: parts are written as notes and lengths in beats (`d4:2`, chords `d3+a3+f4:1`, rests `-:3`, bars marked with `|`), each played by an instrument from `tools/sound/music.mjs`: `pluck`, `bow`, `reed`, `sing`, `glass`, `bell`, `horn`, `anvil` or `drum`. The baker stops if a part does not add up to the `beats` of its cell. Fight cells must have the same tempo and bar as their entry in `score.js`, because the drums are struck live from the kit named there.
 
 `lufs` is the loudest three seconds with both channels added: about −34 for a bed, −24.5 for a phrase, −18.5 for a fight and −16 for a keeper at their worst.
 
-The Long Kelp and its two keepers have music. The Vents, Ossuary, Unsounded and their keepers are named in the score but have none, and are silent if reached.
+The Long Kelp, the Vents and their keepers have music written this way. The Ossuary, the Unsounded and their keepers are named in the score but have none, and are silent if reached.
