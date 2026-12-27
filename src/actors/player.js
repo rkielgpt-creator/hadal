@@ -328,9 +328,12 @@ class Player {
       side = abs(wrapA(yawOf(f.pos, this.pos) - f.yaw)),
       big = f.heft !== undefined ? f.heft > 0 : f.r > 0.6,
       n = big && HC.ripoB ? 'ripoB' : side > 1.05 && HC.ripoS ? 'ripoS' : 'ripo',
-      c = HC[n];
+      // never the same finish twice running
+      by = this.lastRipo && this.lastRipo[n] === n ? { ripo: 'ripoK', ripoS: 'ripoT', ripoB: 'ripoC' }[n] : n,
+      c = HC[by];
+    (this.lastRipo = this.lastRipo || {})[n] = by;
     this.yaw = y;
-    this.start(n, 18);
+    this.start(n, 18, by);
     this.last = null;
     this.rf = f;
     const d = f.ripR * (c.near || 1);
@@ -1024,7 +1027,8 @@ class Player {
       this.cast.drop();
       this.turnY = abs(rel) < 1.6 ? y : y + PI;
       this.turnT = 0.25;
-      this.start(h.kind === 'slam' && abs(rel) < 1.6 ? 'dieB' : 'die', 14);
+      const how = h.kind === 'slam' && abs(rel) < 1.6 ? 'dieB' : 'die';
+      this.start(how, 14, how === 'die' && (this.knelt = !this.knelt) ? 'dieK' : how);
       Snd.play('death', {});
       G.onDeath();
       return 'hit';
@@ -1051,6 +1055,7 @@ class Player {
   // the side a blow came from shows; one from straight ahead lands differently from the last
   flinch(n, rel) {
     if (n === 'stagger') return (this.reeled = !this.reeled) ? 'stagger' : 'staggerT';
+    if (n === 'down') return (this.felled = !this.felled) ? 'down' : 'downK';
     if (n !== 'hit') return n;
     if (abs(rel) > 0.55) return rel > 0 ? 'hitL' : 'hitR';
     const l = ['hit', 'hitL', 'hitR', 'hitG'].filter(q => q !== this.felt);

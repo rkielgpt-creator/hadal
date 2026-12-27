@@ -573,7 +573,7 @@ class Walker extends Creature {
       for (const b of [2, 3, 4]) F.lift[F.at[b]] = 1 + 1.6 * k;
       for (const b of [9, 13, 16, 17, 20, 21]) F.lift[F.at[b]] = 1 - 0.75 * k;
     }
-    if (random() < dt * 70 && this.disv > 0.02 && this.disv < 0.95) FX.dissolve(this.core(), 0.5, 2);
+    if (random() < dt * 70 && this.disv > 0.02 && this.disv < 0.95) Passing.motes(this, this.core(), 0.5, 2);
     if (this.disv >= 1) this.gone = true;
   }
   // a foot has come down

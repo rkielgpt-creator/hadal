@@ -16,7 +16,12 @@ const p = G.player,
   now = () => Object.keys(HC).find(k => HC[k] === p.clip);
 for (const k of ['hitL', 'hitR', 'hitG']) same('hit', k, 'plays by other rules');
 same('stagger', 'staggerT', 'plays by other rules');
+same('down', 'downK', 'plays by other rules');
 same('roll', 'rollL', 'plays by other rules');
+for (const [a, b] of [['ripo', 'ripoK'], ['ripoS', 'ripoT'], ['ripoB', 'ripoC']]) {
+  same(a, b, 'plays by other rules');
+  for (const k of ['stab', 'burn', 'rip', 'dmg', 'chain', 'hit', 'near']) need(JSON.stringify(HC[a][k]) === JSON.stringify(HC[b][k]), `${b} finishes by other rules: ${k}`);
+}
 const struck = (rel, kind) => {
   p.reset([1.1, 0, 14.5], 0.1);
   p.hp = 100;
@@ -64,5 +69,36 @@ for (let i = 0; i < 480; i++) {
   was = n;
 }
 need(times === 1, 'cleared the blade ' + times + ' times');
+G.clearFoes();
+const e = await G.spawnFoe('hollow', { x: 1.1, z: 16.5, yaw: 3.2 }),
+  ends = [];
+for (let i = 0; i < 4; i++) {
+  e.yaw = yawOf(e.pos, p.pos);
+  e.hp = e.maxHp;
+  p.riposte(e);
+  ends.push(now());
+  p.stop();
+}
+need(ends[0] !== ends[1] && ends[1] !== ends[2] && ends[0] === ends[2] && ends.length === 4, 'the same finish twice running: ' + ends);
+// waiting on guard he does small things, not the same one twice running, and an attack comes out of them at once
+G.clearFoes();
+p.reset([1.1, 0, 14.5], 0.1);
+const w = await G.spawnFoe('hollow', { x: 1.1, z: 19, yaw: 3.2 });
+w.update = () => {};
+const waits = [];
+for (let i = 0; i < 60 * 45; i++) {
+  p.lock = w;
+  p.inv = 9;
+  step(1);
+  const d = p.mo.fid;
+  if (d && d.guard && d.t < 0.02) waits.push(d.n);
+}
+need(waits.length > 6 && new Set(waits).size > 3, 'stands there like a post: ' + waits);
+need(waits.every((n, i) => !i || n !== waits[i - 1]), 'the same thing twice running: ' + waits);
+p.mo.startFidget('g_lamp', true);
+step(20);
+p.start('L1');
+step(2);
+need(!p.mo.fid, 'still fidgeting in the middle of a blow');
 if (App.err) throw Error(App.err);
 return 'hero moves ok';

@@ -1,22 +1,76 @@
-// ───────────────────────── how the great ones end. What each is made of decides it ─────────────────────────
+// ───────────────────────── how things end. What each is made of decides it, and what killed it ─────────────────────────
+// The great ones have a death of their own (Passing.of). Everything else goes by what is inside it (Passing.stuff, the words of INSIDE), and by its end:
+//   burnt   the lantern was in it, or it was alight. It chars, and leaves as embers and ash
+//   hewn    a heavy blow. What is in it comes out at once
+//   spent   anything else. It runs out slowly
 // Passing.of[name](f, t, dt): called every frame while a creature of that name lies dead, t seconds after. The name is its story's, or its own.
 // It only adds to what the creature does itself; how it falls stays in its own file. tone: what the edge looks like as the body goes
 // (0 water, 1 embers, 2 pale gold light)
 const Passing = {
-  tone: { abbess: 2, ebb: 1, sisters: 2 },
+  tone: { abbess: 2, hermit: 0, ebb: 1, sisters: 2 },
   name: f => f.story || f.kindName,
   step(dt) {
     for (const f of G.foes) {
       if (!f.dead || f.gone) continue;
       const n = this.name(f),
         go = this.of[n];
-      if (!go) continue;
       f.passT = (f.passT || 0) + dt;
-      f.passed = f.passed || {};
-      go.call(this, f, f.passT, dt);
-      const c = this.tone[n];
+      if (!f.passed) {
+        f.passed = {};
+        f.end = this.end(f);
+      }
+      let c = this.tone[n] || 0;
+      if (go) c = go.call(this, f, f.passT, dt) || c;
+      else c = this.common(f, f.passT, dt);
       if (c) for (const a of f.acts || [f.act]) if (a && a.dis) a.dis[2] = c;
     }
+  },
+  end(f) {
+    if (f.alight || (f.burn > 0 && !f.deathBy)) return 'burnt';
+    for (const h of f.hides || []) if (h.ember > 0.4) return 'burnt';
+    return f.deathBy && f.deathBy.heavy ? 'hewn' : 'spent';
+  },
+  // returns what the edge of it looks like as it goes
+  common(f, t, dt) {
+    const d = Wounds.facts(f),
+      is = d.inside.is || d.inside,
+      go = this.stuff[is] || this.stuff.meat,
+      cold = is === 'stone' || is === 'light' || is === 'slag';
+    if (Wounds.level === 'none') return 0;
+    if (f.end === 'burnt' && !cold) {
+      this.burnt(f, t);
+      return 1;
+    }
+    go.call(this, f, t, dt, d.blood, f.end === 'hewn');
+    return is === 'light' || is === 'wax' ? 2 : is === 'slag' ? 1 : 0;
+  },
+  burnt(f, t) {
+    this.at(f, 0.15, 'char', () => Wounds.burn(f, f.core(), 0.3, 1));
+    this.at(f, 0.6, 'char2', () => Wounds.burn(f, f.core(), 0.65, 1));
+    // it glows, and then it is coal: black by the time it lies still, until the edge of its going lights it again
+    const k = 0.62 * smooth(0.1, 0.5, t) * (1 - 0.72 * smooth(0.7, 1.7, t)) + 0.3 * smooth(0.02, 0.4, f.disv || 0);
+    for (const h of f.hides || []) if (h.on) h.ember = k;
+    if (f.disv > 0.3)
+      this.at(f, 0, 'ash', () => {
+        const p = f.core();
+        FX.dust(p, 6, 0.8, [0.022, 0.019, 0.018]);
+        FX.embers(p, 18, 1.4);
+        Stains.add(p[0], p[2], 0.35 + 0.4 * min(1.4, f.r || 0.5), { kind: 'scorch', col: [0.006, 0.005, 0.005], k: 0.75 });
+      });
+  },
+  // what rises off a body while it goes. Creatures call it instead of FX.dissolve
+  motes(f, p, r, n) {
+    if (Wounds.level !== 'none' && f.passed && !(this.name(f) in this.tone)) {
+      const d = Wounds.facts(f),
+        is = d.inside.is || d.inside,
+        q = [p[0] + rnd(-r, r), p[1] + rnd(-r, r) * 0.6, p[2] + rnd(-r, r)];
+      if (f.end === 'burnt') return FX.embers(q, n + 1, 0.6);
+      if (is === 'drowned' && random() < 0.5) return FX.embers(q, n, 0.32, [1.25, 0.6, 0.22]); // its roe drifts off
+      if (is === 'light') return FX.embers(q, n + 1, 0.5, [0.7, 1.7, 1.9]);
+      if (is === 'wax') return FX.embers(q, n, 0.4, [1.8, 1.2, 0.5]);
+      if ((is === 'stone' || is === 'silt' || is === 'wood' || is === 'rope') && random() < 0.2) return FX.dust(q, 2, 0.3, [0.1, 0.09, 0.075]);
+    }
+    FX.dissolve(p, r, n);
   },
   at(f, t, k, go) {
     if (f.passT < t || f.passed[k]) return;
@@ -53,7 +107,7 @@ const Passing = {
           Debris.throwChips(p, d, 'shell', 5);
           FX.flash(p, 0.6 + 0.12 * i, [0.9, 1.5, 1.7], 0.22);
           G.light(p, [1.2, 2.4, 2.6], 6, 0.3);
-          Snd.play('crackShell', { p, v: 0.5 + 0.05 * i, r: 0.8 + 0.07 * i });
+          Snd.play('nacreCrack', { p, v: 0.55 + 0.06 * i, r: 0.88 + 0.045 * i });
         }),
       );
       this.at(f, 3.5, 'all', () => {
@@ -62,7 +116,7 @@ const Passing = {
         G.light(p, [3.4, 5.4, 5.6], 15, 0.9);
         for (let i = 0; i < 4; i++) Debris.throwChips(p, vnorm([rnd(-1, 1), 0.7, rnd(-1, 1)]), 'shell', 8);
         FX.embers(p, 46, 2.6, [1.5, 1.9, 1.7]);
-        Snd.play('crackGlass', { p, v: 1, r: 0.7 });
+        Snd.play('abbessBurst', { p, keep: true });
       });
     },
     // the bell gives before the arms do
@@ -72,11 +126,12 @@ const Passing = {
           const w = this.crack(f, 1, { kind: 'cut', matter: 'bronze', size: 1.6 + 0.7 * i }),
             p = w ? w.world([0, 0, 0]) : f.core();
           FX.sparks(p, 12 + 6 * i, [0, 0.4, 0], [3.2, 2, 0.8], 6);
-          Snd.play('gougeMetal', { p, v: 0.8, r: 0.7 - 0.08 * i });
+          Snd.play('bellCrack', { p, v: 0.8 + 0.1 * i, r: 1 - 0.06 * i });
         }),
       );
       this.at(f, 1.22, 'split', () => {
         const p = f.core();
+        Snd.play('bellPart', { p, keep: true });
         for (let i = 0; i < 3; i++) Debris.throwChips(p, vnorm([rnd(-1, 1), 0.8, rnd(-1, 1)]), 'bronze', 9);
         for (let i = 0; i < 3; i++) Spill.burst(this.place(f), [rnd(-0.5, 0.5), 0.8, rnd(-0.5, 0.5)], { blood: 'blood', amount: 1.2, speed: 2.6, wide: 0.8 });
       });
@@ -91,11 +146,14 @@ const Passing = {
           w.heat = 1;
           Fire.add(p, 0.2 + 0.05 * i, 3.2, 0, w, f);
           Debris.throwChips(p, [rnd(-0.5, 0.5), 0.7, rnd(-0.5, 0.5)], 'wood', 8);
-          Snd.play(i ? 'gashWood' : 'oilCatch', { p, v: 0.8, r: rnd(0.6, 0.8) });
+          Snd.play('keelBreak', { p, v: 0.75 + 0.06 * i, r: rnd(0.9, 1.06) });
         }),
       );
       for (const h of f.hides || []) if (h.on) h.ember = max(h.ember || 0, 0.9 * smooth(0.2, 1.6, t));
-      this.at(f, 0.9, 'burn', () => Wounds.burn(f, f.core(), 1.4, 1));
+      this.at(f, 0.9, 'burn', () => {
+        Wounds.burn(f, f.core(), 1.4, 1);
+        Snd.play('ebbBlaze', { p: f.core(), keep: true });
+      });
       this.at(f, 1.9, 'burn2', () => Wounds.burn(f, vadd(f.core(), [0, 0.8, 0]), 1.8, 1));
       if (random() < dt * 14 * FX.q) FX.embers(this.place(f), 3, 1.8);
       // he comes down on his face, and the fire goes up from under him
@@ -112,6 +170,7 @@ const Passing = {
       this.at(f, 0.02, 'last', () => {
         f.lastOne = !f.sister();
         f.lampAt = [f.pos[0], 0, f.pos[2]];
+        if (!f.lastOne) Snd.play('lampGiven', { p: f.core() });
       });
       if (!f.lastOne) {
         if (t < 1.5 && random() < dt * 30 * FX.q) FX.embers(f.core(), 2, 1.1, [0.6, 1.0, 1.5]);
@@ -128,12 +187,94 @@ const Passing = {
           p = [x, World.height(x, z) + 0.2, z];
         f.lampAt[1] = p[1];
         Debris.throwChips(p, [0, 0.9, 0], 'glass', 12);
-        Snd.play('crackGlass', { p, v: 0.9 });
+        Snd.play('lampBreaks', { p, keep: true });
         Stains.pool(x, z, 0.7, SPILLS.oil, 1);
         G.light(p, [3, 1.9, 0.6], 8, 0.5);
       });
       this.at(f, 1.1, 'light', () => Fire.touch(f.lampAt, 1.4));
       if (t > 0.6 && t < 3.4 && random() < dt * 22 * FX.q) FX.embers(vadd(f.lampAt, [rnd(-0.3, 0.3), 0.2, rnd(-0.3, 0.3)]), 2, 1.3, [2.2, 1.4, 0.5]);
     },
+    // a bundle of what it picked off the dead. When the hands let go, all of it falls out
+    gleaner(f, t, dt) {
+      const d = Wounds.facts(f),
+        full = Wounds.level !== 'none',
+        burnt = full && f.end === 'burnt';
+      if (burnt) this.burnt(f, t);
+      else if (full) this.stuff.hollow.call(this, f, t, dt, d.blood, f.end === 'hewn');
+      [1.4, 1.52, 1.66, 1.8].forEach((s, i) =>
+        this.at(f, s, 'drop' + i, () => {
+          const p = this.middle(f);
+          for (let j = 0; j < 6 * Spill.q; j++) {
+            const m = MATTER[pick(['bronze', 'bronze', 'bone', 'iron', 'wood'])],
+              a = rnd(TAU);
+            Debris.chip(m.chips || 'shard', p, [sin(a) * rnd(0.8, 2.6), rnd(1, 3), cos(a) * rnd(0.8, 2.6)], m.c, m.metal, m.rough, rnd(2, 3.6));
+          }
+          Snd.play(['clatter', 'hitWood', 'clatter', 'hitMetal'][i], { p, v: 0.4, r: rnd(1.1, 1.4) });
+        }),
+      );
+      return burnt ? 1 : 0;
+    },
+  },
+  middle: f => (f.sk ? f.sk.P[2].slice() : f.core()),
+  // t seconds dead, s what runs in it (SPILLS), big: it was hewn
+  stuff: {
+    meat(f, t, dt, s, big) {
+      if (big) this.at(f, 0.06, 'burst', () => Spill.burst(this.place(f), f.deathBy.dir, { blood: s, amount: 1.1, speed: 3, wide: 0.8 }));
+      // the heart goes on a little while, each beat weaker
+      [0.35, 0.85, 1.45].forEach((q, i) => this.at(f, q, i, () => Spill.burst(this.place(f), [rnd(-0.4, 0.4), 0.8, rnd(-0.4, 0.4)], { blood: s, amount: 0.5 - 0.14 * i, speed: 1.7 - 0.4 * i })));
+    },
+    drowned(f, t, dt, s, big) {
+      this.stuff.meat.call(this, f, t, dt, s, big);
+      // the last air it was holding
+      const m = f.rig && f.rig.P[4];
+      if (m && !(f.lost && f.lost.head)) [0.5, 0.95, 1.25].forEach((q, i) => this.at(f, q, 'air' + i, () => FX.dissolve(m, 0.06, 7 - 2 * i)));
+    },
+    // nobody in it: the sea it was full of runs out, and the skin goes flat
+    hollow(f, t, dt, s, big) {
+      this.at(f, big ? 0.05 : 0.3, 'run', () => {
+        for (let i = 0; i < (big ? 3 : 2); i++) Spill.burst(this.place(f), [rnd(-0.6, 0.6), 0.5, rnd(-0.6, 0.6)], { blood: s, amount: big ? 1 : 0.6, speed: 2.2, wide: 0.7 });
+      });
+      this.at(f, 1.5, 'out', () => {
+        const p = this.middle(f),
+          y = World.height(p[0], p[2]);
+        FX.splash([p[0], y, p[2]], 0.5, 14);
+        Stains.pool(p[0], p[2], 0.8, s, 3);
+      });
+    },
+    wood(f, t, dt, s, big) {
+      (big ? [0.05, 0.3, 0.7] : [0.4, 0.9]).forEach((q, i) =>
+        this.at(f, q, i, () => {
+          const p = this.place(f);
+          Debris.throwChips(p, [rnd(-0.6, 0.6), 0.7, rnd(-0.6, 0.6)], 'wood', big ? 8 : 5);
+          Snd.play('gashWood', { p, v: 0.6, r: rnd(0.7, 0.95) });
+        }),
+      );
+    },
+    stone(f, t, dt, s, big) {
+      (big ? [0.05, 0.25, 0.6, 1] : [0.4, 0.8, 1.2]).forEach((q, i) =>
+        this.at(f, q, i, () => {
+          const p = this.place(f);
+          Debris.throwChips(p, [rnd(-0.6, 0.6), 0.6, rnd(-0.6, 0.6)], 'stone', 7);
+          FX.dust(p, 4, 0.5, [0.11, 0.105, 0.095]);
+          Snd.play('crackStone', { p, v: 0.6, r: rnd(0.8, 1) });
+        }),
+      );
+    },
+    light(f, t, dt, s, big) {
+      this.at(f, big ? 0.1 : 0.7, 'out', () => {
+        const p = f.core();
+        FX.flash(p, 1.1, [0.8, 1.7, 1.9], 0.3);
+        G.light(p, [1.2, 3, 3.2], 7, 0.6);
+        FX.embers(p, 22, 1.5, [0.7, 1.7, 1.9]);
+      });
+    },
+    wax(f, t, dt, s) {
+      this.at(f, 0.5, 'melt', () => Stains.pool(f.pos[0], f.pos[2], 0.6, s, 3));
+    },
+    silt(f, t, dt, s) {
+      [0.2, 0.7, 1.2].forEach((q, i) => this.at(f, q, i, () => FX.dust(this.place(f), 5, 0.6, [0.12, 0.112, 0.09])));
+    },
   },
 };
+Passing.stuff.rope = Passing.stuff.silt;
+Passing.stuff.slag = Passing.stuff.stone;

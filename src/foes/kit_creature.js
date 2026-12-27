@@ -566,9 +566,10 @@ class Creature extends Foe {
   }
   dying(dt) {
     this.deadT += dt;
-    this.disv = smooth(0.7, 2.9, this.deadT);
-    if (random() < dt * 70 && this.disv < 0.95) FX.dissolve(this.core(), 0.5, 2);
-    if (this.deadT > 3.1) this.gone = true;
+    const T = this.lies || 0.7;
+    this.disv = smooth(T, T + 2.2, this.deadT);
+    if (random() < dt * 70 && this.disv > 0.02 && this.disv < 0.95) Passing.motes(this, this.core(), 0.5, 2);
+    if (this.deadT > T + 2.4) this.gone = true;
   }
   // the body follows the mind as fast as its weight allows
   travel(dt) {

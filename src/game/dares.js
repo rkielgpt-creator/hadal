@@ -82,7 +82,7 @@ Object.assign(Dare, {
     for (const s of L) d.mid = vadd(d.mid, vmul([s.o.x, 0, s.o.z], 1 / L.length));
     d.fail = why => this.end('lost', why);
     if (t.start) t.start(d);
-    Snd.play('tie', { p, v: 0.8 });
+    Snd.play('dareTake', { p });
     FX.flash(p, 2.4, this.C, 0.5);
     FX.embers(p, 18, 1.6, this.C);
     UI.note({ title: t.name, text: t.text(d), secs: 6, valid: () => this.on === d });
@@ -98,14 +98,14 @@ Object.assign(Dare, {
       d.n.flags.dare = 1;
       this.won++;
       Growth.earn(d.pay);
-      Snd.play('bell', { p: d.p, v: 0.6, r: 1.5 });
+      Snd.play('dareWon');
       FX.embers(G.player.chest, 34, 2.6, this.C);
       FX.dome(G.player.chest, 3, vmul(this.C, 0.3), 0.7);
       const gift = this.GIFTS[this.won];
       if (!gift || !Growth.give(gift)) UI.note({ title: 'The dare is won', text: `${d.pay} nacre.`, secs: 5 });
       Save.soon('dare');
     } else if (how === 'lost') {
-      Snd.play('deny', { v: 0.5 });
+      Snd.play('dareLost');
       if (!G.player.dead) UI.note({ title: 'The lamp goes out', text: `${why} Rest, and you can try again.`, secs: 5 });
     }
     Bus.emit('dare', { phase: how, id: d.id, node: d.n });

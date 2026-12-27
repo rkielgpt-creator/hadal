@@ -883,7 +883,7 @@ const Snd = {
       'kit_' + ((SCORE[id] && SCORE[id].fight && SCORE[id].fight.kit) || ''),
     ]);
     if (rg) for (const f in rg.foes || {}) want.add('foe_' + f);
-    if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f));
+    if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f)).add('foe_' + f.story);
     for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(P);
@@ -1193,6 +1193,7 @@ const Snd = {
       for (const f of G.foes) {
         if (f.dead) continue;
         this.need('foe_' + this.kind(f));
+        if (f.story) this.need('foe_' + f.story); // what is said of one alone, where many share a voice
         if (f.throat || !this.has(this.kind(f) + 'Hurt')) this.need('foe_' + this.lent(f));
       }
     }
