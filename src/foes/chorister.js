@@ -885,6 +885,7 @@ function drownedPush(p, n, m, C, nc) {
     }
   }
 }
+const CH_Q = [0, 0, 0, 1], CH_Q2 = [0, 0, 0, 1], CH_Z0 = [0, 0, 0]; // a turn or two on the way to one that is kept, and the way a strip starts out
 class DrownedCloth {
   // rig: the figure. strands: [{from: bone it hangs from, first: its first bone, out: which way it faces at rest}]
   constructor(rig, strands) {
@@ -973,7 +974,7 @@ class DrownedCloth {
       zs = this.sz || (this.sz = [0, 0, 0]);
     for (let i = 0; i < n; i++) {
       const s = st[i],
-        z0 = qrot(G_[s.from], s.out);
+        z0 = qrotTo(CH_Z0, G_[s.from], s.out);
       let z = z0;
       for (let k = 0; k < m; k++) {
         const o = (i * m + k) * 3,
@@ -991,7 +992,7 @@ class DrownedCloth {
           d[1] = 1;
           d[2] = 0;
         }
-        const r = qlookY(d, z),
+        const r = qlookYTo(CH_Q, d, z),
           x = r[0],
           y = r[1],
           zz = r[2],
@@ -1387,11 +1388,11 @@ class Chorister extends Walker {
       const o = F.x[i],
         u = max(0, o),
         a = 22 + i * 2,
-        q1 = qmul(q5, qmul(qaxis(0, 0, 1, s * (1.5 - k) * 0.3 * u), qaxis(0, 1, 0, s * (1.25 * u + 0.25 * min(0, o)))));
+        q1 = qmul(q5, qmulTo(CH_Q, qaxisTo(CH_Q, 0, 0, 1, s * (1.5 - k) * 0.3 * u), qaxisTo(CH_Q2, 0, 1, 0, s * (1.25 * u + 0.25 * min(0, o)))));
       g.P[a] = g.attach(5, b[a]);
       g.R[a] = q1;
       g.P[a + 1] = g.attach(a, b[a + 1]);
-      g.R[a + 1] = qmul(q1, qaxis(0, 1, 0, s * (0.75 * u - 0.12 * (1 - u) * this.sway.b)));
+      g.R[a + 1] = qmul(q1, qaxisTo(CH_Q, 0, 1, 0, s * (0.75 * u - 0.12 * (1 - u) * this.sway.b)));
     }
     F.step(dt);
     g.P[38] = g.attach(3, b[38]);
@@ -1399,7 +1400,7 @@ class Chorister extends Walker {
     const c = clamp(P[G_.x2.o], -0.8, 1.3) + 0.08 * this.sway.n(50, 0.7),
       A = this.curlAx;
     g.P[59] = g.attach(9, b[59]);
-    g.R[59] = qmul(g.R[9], qaxis(A[0], A[1], A[2], c * 0.75));
+    g.R[59] = qmul(g.R[9], qaxisTo(CH_Q, A[0], A[1], A[2], c * 0.75));
     this.cloth.step(dt, G.time, g.ground(this.pos[0], this.pos[2]), this.dead ? 0.6 : 1);
   }
   rest22(P, dt) {

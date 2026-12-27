@@ -405,6 +405,85 @@ const qbasisTo = (o, x, y, z) => {
   s = sqrt(1 + z[2] - x[0] - y[1]) * 2;
   return qset(o, (z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s);
 };
+// the two looks, into o
+const qlookYTo = (o, y, z) => {
+  let l = sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]),
+    y0 = 0,
+    y1 = 1,
+    y2 = 0;
+  if (l > 1e-9) {
+    y0 = y[0] / l;
+    y1 = y[1] / l;
+    y2 = y[2] / l;
+  }
+  let x0 = y1 * z[2] - y2 * z[1],
+    x1 = y2 * z[0] - y0 * z[2],
+    x2 = y0 * z[1] - y1 * z[0];
+  if (sqrt(x0 * x0 + x1 * x1 + x2 * x2) < 1e-4) {
+    x0 = y1 * 0 - y2 * 0;
+    x1 = y2 * 1 - y0 * 0;
+    x2 = y0 * 0 - y1 * 1;
+  }
+  l = sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+  if (l > 1e-9) {
+    x0 /= l;
+    x1 /= l;
+    x2 /= l;
+  } else {
+    x0 = 0;
+    x1 = 1;
+    x2 = 0;
+  }
+  _x[0] = x0;
+  _x[1] = x1;
+  _x[2] = x2;
+  _y[0] = y0;
+  _y[1] = y1;
+  _y[2] = y2;
+  _z[0] = x1 * y2 - x2 * y1;
+  _z[1] = x2 * y0 - x0 * y2;
+  _z[2] = x0 * y1 - x1 * y0;
+  return qbasisTo(o, _x, _y, _z);
+};
+const qlookZTo = (o, z, y) => {
+  let l = sqrt(z[0] * z[0] + z[1] * z[1] + z[2] * z[2]),
+    z0 = 0,
+    z1 = 1,
+    z2 = 0;
+  if (l > 1e-9) {
+    z0 = z[0] / l;
+    z1 = z[1] / l;
+    z2 = z[2] / l;
+  }
+  let x0 = y[1] * z2 - y[2] * z1,
+    x1 = y[2] * z0 - y[0] * z2,
+    x2 = y[0] * z1 - y[1] * z0;
+  if (sqrt(x0 * x0 + x1 * x1 + x2 * x2) < 1e-4) {
+    x0 = 0 * z2 - 0 * z1;
+    x1 = 0 * z0 - 1 * z2;
+    x2 = 1 * z1 - 0 * z0;
+  }
+  l = sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+  if (l > 1e-9) {
+    x0 /= l;
+    x1 /= l;
+    x2 /= l;
+  } else {
+    x0 = 0;
+    x1 = 1;
+    x2 = 0;
+  }
+  _x[0] = x0;
+  _x[1] = x1;
+  _x[2] = x2;
+  _y[0] = z1 * x2 - z2 * x1;
+  _y[1] = z2 * x0 - z0 * x2;
+  _y[2] = z0 * x1 - z1 * x0;
+  _z[0] = z0;
+  _z[1] = z1;
+  _z[2] = z2;
+  return qbasisTo(o, _x, _y, _z);
+};
 // yaw * pitch * roll, as qeuler
 const qeulerTo = (o, p, y, r) => {
   const sy = sin(y / 2),
