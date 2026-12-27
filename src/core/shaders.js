@@ -237,7 +237,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform float uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -269,11 +269,12 @@ void clothPaint(inout vec3 alb,inout float rough,inout float metal,inout float e
  float bd=abs(edge-.055);float line=smoothstep(.0055,.0025,bd)+smoothstep(.004,.0015,abs(edge-.075));float tk=step(abs(fract(q.y*14.)-.5),.10)*step(edge,.072)*step(.055,edge);float big=step(abs(fract(q.y*2.8)-.5),.03)*step(edge,.115)*step(.055,edge);
  float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao=mix(.55,1.,smoothstep(0.,.35,u.y));}
 #endif
-// dx, dy: the slopes of p, taken by the caller where every pixel passes
-vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);dx+=dx*uMip.y;dy+=dy*uMip.y;
- if(w.x>.04){vec4 a=textureGrad(uDet,vec3(p.zy,l),dx.zy,dy.zy);vec2 t=a.xy*2.-1.;dn+=vec3(0.,t.y,t.x)*w.x;r+=a*w.x;}
- if(w.y>.04){vec4 a=textureGrad(uDet,vec3(p.xz,l),dx.xz,dy.xz);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
- if(w.z>.04){vec4 a=textureGrad(uDet,vec3(p.xy,l),dx.xy,dy.xy);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
+// the slopes are left to texture(): handed over by name they cost several plain looks, on phones too. p is known where every pixel passes, and where a side
+// begins to count it counts for next to nothing, so a chip that guesses the slopes along that line does not show
+vec4 tri(vec3 p,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);
+ if(w.x>.04){vec4 a=texture(uDet,vec3(p.zy,l),uMip);vec2 t=a.xy*2.-1.;dn+=vec3(0.,t.y,t.x)*w.x;r+=a*w.x;}
+ if(w.y>.04){vec4 a=texture(uDet,vec3(p.xz,l),uMip);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
+ if(w.z>.04){vec4 a=texture(uDet,vec3(p.xy,l),uMip);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
 void main(){
  #ifdef REFL
  if(vP.y<uClipY)discard;
@@ -282,7 +283,7 @@ void main(){
  vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
  #ifdef PIC
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
- if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
+ if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip),b=texture(uPic,vec3(vPc,1.),uMip);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
  #endif
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
@@ -298,7 +299,7 @@ void main(){
  #ifdef REFL
  vec3 N=normalize(vR*n0);float cavd=1.;
  #else
- vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 bx=dFdx(vB),by=dFdy(vB);vec3 dn;vec4 dt=tri(vB,bx,by,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
+ vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 bx=dFdx(vB),by=dFdy(vB);vec3 dn;vec4 dt=tri(vB,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
  #ifdef CUT
  if(vF.w==1.){ // knotted net: far away the holes turn to a steady stipple instead of closing
   float fp=max(length(bx),length(by))*float(textureSize(uDet,0).x);if(dt.b<mix(.20,.62*ign(gl_FragCoord.xy)+.02,smoothstep(1.2,5.,fp)))discard;}
@@ -306,14 +307,14 @@ void main(){
  #ifdef TERRAIN
  float bare=0.,lain=0.;
  // the rock shows where its hollows are deeper than the ground's. No hollow is deeper than 1: where even that would not bring it out, do not ask for it
- if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
+ if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
  #endif
  vec3 n1=normalize(nm+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
  #ifdef TERRAIN
  // What lies about on the ground, in drifts that gather in hollows and at the foot of things. Every piece has a rank: a thin scatter shows the first
  // of them whole and leaves out the rest, down to the shade they throw. Far off, where pieces are smaller than pixels, they count by their number
  if(uCoat.z>0.){vec4 nz=texture(uCau,vP.xz*.045+.31);float cov=min(uCoat.z+((nz.b-.5)*1.5+(nz.a-.5)*.7)*uCoat.w+(1.-vK.r)*.45,1.)*(1.-bare)*smoothstep(.55,.85,n0.y);
-  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=textureGrad(uDet,vec3(g,uCoat.x),gx+gx*uMip.y,gy+gy*uMip.y);
+  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=texture(uDet,vec3(g,uCoat.x),uMip);
    float t=1.-.82*cov,la=length(gx),lb=length(gy),far=smoothstep(1.2,6.,max(min(la,lb),max(la,lb)*.35)*float(textureSize(uDet,0).x));lain=mix(clamp((c.b-t)/.035+.5,0.,1.),cov*.85,far);
    float under=clamp((c.b*5.26-t)/(1.05-t),0.,1.)*step(c.b,.2)*(1.-far);float h=clamp(c.a,0.,1.)*3.;vec4 hue=h<1.?mix(uHues[0],uHues[1],h):h<2.?mix(uHues[1],uHues[2],h-1.):mix(uHues[2],uHues[3],h-2.);
    alb=mix(alb*(1.-.55*under),mix(hue.rgb*mix(.5,1.2,smoothstep(.25,.85,c.b)),alb,.15),lain);rough=mix(rough,hue.a,lain);ao=mix(ao*(1.-.35*under),vK.r,lain);N=normalize(vR*normalize(nm+mix(dn*ds,vec3(c.x*2.-1.,0.,c.y*2.-1.),lain)));}}

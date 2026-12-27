@@ -42,8 +42,7 @@ const R = {
   frame: 0,
   scaleMul: 1,
   outMul: 0, // the shown picture's pixels, as scaleMul is the drawn one's; 0: the same
-  mip: [0, 0],
-  mip0: [0, 0],
+  mip: 0,
   mipK: 1,
   UP: [2.3, 0.8, 0.5, -0.5],
   UQ: [0, 0, 2, 0.8], // how much more than the pixels around it the history may keep: [of their spread, flat, gone at 1/z pixels of movement]; w: how much of its past a body keeps
@@ -334,7 +333,7 @@ const R = {
       .set('uFrm', this.frm || 0)
       .set('uRef', this.refl.c)
       .set('uRes', this.main.w, this.main.h)
-      .set('uMip', this.mip[0], this.mip[1])
+      .set('uMip', this.mip)
       .set('uDet', TEX.det)
       .set('uBall', this.ballA)
       .set('uBn', this.ballN)
@@ -594,9 +593,9 @@ const R = {
     this.main.bind(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     // a small picture that will be shown large asks its textures for the detail of the large one
-    if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
+    if (this.up && !this.noTaa) this.mip = -0.5 * Math.log2(this.up) * this.mipK;
     this.tally('main', () => this.drawScene('', J.VP, c.pos));
-    this.mip = this.mip0;
+    this.mip = 0;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
     gl.enable(gl.BLEND);
