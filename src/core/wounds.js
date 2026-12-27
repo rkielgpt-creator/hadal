@@ -2570,6 +2570,29 @@ const BodyParts = {
     const other = (x, s) => planeSide(x.an.pos, x.an.dom, x.an.n, R.bones, x.act.row * MAXB * 12, p, N, rule, s);
     return this.part(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, other, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
   },
+  // how it leaves. A limb is carried on by the edge and swings about its cut end; the upper half of a body slides down the slope of the cut, and topples
+  launch(h, o, r) {
+    const v = o.v || [0, 0, 0],
+      out = o.n ? h.turnWorld(o.bone, o.n) : [0, 0.5, 0],
+      small = clamp(0.32 / r, 0.4, 1.6);
+    if (o.whole) {
+      let s = [out[0] * out[1], out[1] * out[1] - 1, out[2] * out[1]]; // down along the cut
+      const l = vlen(s);
+      s = l > 0.12 ? vmul(s, 1 / l) : vnorm([v[0], 0, v[2] + 1e-4]);
+      const k = 0.7 + 0.5 * l,
+        t = rnd(1, 1.7);
+      return {
+        v: [s[0] * k + v[0] * 0.09 + out[0] * 0.25, s[1] * k * 0.5 + 0.35 + out[1] * 0.2, s[2] * k + v[2] * 0.09 + out[2] * 0.25],
+        w: [s[2] * t + rnd(-0.3, 0.3), rnd(-0.6, 0.6), -s[0] * t + rnd(-0.3, 0.3)],
+      };
+    }
+    const a = vnorm([out[2] + v[2] * 0.12 + rnd(-0.2, 0.2), rnd(-0.35, 0.35), -out[0] - v[0] * 0.12 + rnd(-0.2, 0.2)]),
+      t = rnd(2.4, 6) * small * (random() < 0.75 ? 1 : -1);
+    return {
+      v: [v[0] * 0.2 * small + out[0] * 0.9 + rnd(-0.35, 0.35), v[1] * 0.16 * small + out[1] * 0.6 + rnd(0.7, 1.7) * min(1.2, small), v[2] * 0.2 * small + out[2] * 0.9 + rnd(-0.35, 0.35)],
+      w: vadd(vmul(a, t), [rnd(-1, 1), rnd(-1.5, 1.5), rnd(-1, 1)]),
+    };
+  },
   part(f, h, side, o) {
     const an = h.an,
       seen = (this.seen = this.seen || new Uint8Array(256)),
@@ -2660,10 +2683,7 @@ const BodyParts = {
       T.touch(line);
     }
     h.on = true;
-    const a = h.act,
-      v = o.v || [0, 0, 0],
-      out = o.n ? h.turnWorld(o.bone, o.n) : [0, 0.5, 0],
-      small = clamp(0.32 / r, 0.4, 1.6);
+    const a = h.act;
     const pc = new BodyPiece({
       mesh,
       hide,
@@ -2674,12 +2694,11 @@ const BodyParts = {
       x: X,
       pts,
       r,
-      v: [v[0] * 0.2 * small + out[0] * 1.1 + rnd(-0.4, 0.4), v[1] * 0.16 * small + out[1] * 0.8 + rnd(0.9, 2) * min(1.2, small), v[2] * 0.2 * small + out[2] * 1.1 + rnd(-0.4, 0.4)],
-      w: [rnd(-5, 5) * small, rnd(-5, 5) * small, rnd(-5, 5) * small],
+      ...this.launch(h, o, r),
       matter: o.matter,
       sound: { iron: 'thudIron', bronze: 'thudIron', wood: 'thudWood', shell: 'thudShell', bone: 'thudShell', stone: 'thudStone', glass: 'thudShell' }[o.matter] || 'thudFlesh',
       blood: h.def.blood,
-      wetT: o.n && !o.dry ? 0.5 : 0,
+      wetT: 0, // how much it has left to lose: `bleed` says
       life: o.life,
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1 },
     });
@@ -2696,50 +2715,107 @@ const BodyParts = {
     if (m.hard > 0.5) Debris.throwChips(p, vnorm(pc.v), pc.matter, 3, null, pc.v);
     else FX.dust(p, 3, 0.2);
   },
+  // What runs out, by what it is and by where the cut found it. A heart drives it out of the arteries in leaps, more weakly each time; water that was all the
+  // body had in it falls out at once; metal creeps over the lowest place of the rim; dust pours. In the end all of it only drips from that lowest place
   bleed(f, h, o, pc, plan) {
-    const s = h.def.blood,
-      c = o.c.slice(),
-      n = o.n.slice(),
+    const s = spillOf(h.def.blood),
       b = o.bone,
-      p = h.toWorld(b, c),
+      sb = o.sbone === undefined ? b : o.sbone,
+      n = o.n.slice(),
+      S = plan,
+      big = clamp(pc.r * 4, 0.5, 2.2),
+      n1_ = vmul(n, -1),
+      stump = h.extra && h.extra[h.extra.length - 1],
+      // a place in the face, in the pose the body was made in
+      spot = S ? (x, y) => [0, 1, 2].map(i => S.c[i] + S.U[i] * x + S.V[i] * y + S.n[i] * S.zm) : () => o.c.slice(),
+      mid = S ? spot(S.mx, S.my) : o.c.slice(),
+      R_ = S ? S.R : clamp(pc.r * 0.3, 0.02, 0.1),
+      p = h.toWorld(b, mid),
       d = h.turnWorld(b, n),
-      big = clamp(pc.r * 4, 0.5, 2.2);
+      down = h.turnBind(sb, [0, -1, 0]);
     Snd.play(o.whole ? 'cleave' : 'sever', { p, v: 0.7 + 0.2 * big, r: 1.2 - 0.12 * big });
-    Spill.burst(p, vnorm([d[0] + 0.1, d[1] + 0.5, d[2]]), { blood: s, amount: 1.3 * big, speed: 3.4, wide: 0.6 });
-    Spill.pour(p, {
-      blood: s,
-      rate: 1.5 * big,
-      time: 2.6,
-      speed: 2.2,
-      pulse: 1,
-      follow: (q, e) => {
-        if (h.line < 0 || f.gone) return false;
-        h.toWorld(b, c, q);
-        h.turnWorld(b, n, e);
-        e[1] += 0.2;
+    // the lowest places of the rim, on what stands and on what falls
+    const low = (q, k) => {
+      const L = [];
+      if (S)
+        for (let e = 0; e < S.ne; e++) {
+          const x = S.F[e * 8],
+            y = S.F[e * 8 + 1];
+          L.push([x * vdot(S.U, q) + y * vdot(S.V, q), x, y]);
+        }
+      if (!L.length) return [mid];
+      L.sort((i, j) => j[0] - i[0]);
+      const out = [L[0]];
+      for (const e of L) if (out.length < k && L[0][0] - e[0] < R_ * 0.8 && out.every(z => hypot(z[1] - e[1], z[2] - e[2]) > R_ * 0.45)) out.push(e);
+      return out.map(e => spot(e[1], e[2]));
+    };
+    const heart = (s.is === 'blood' || s.is === 'brine' || s.is === 'ink' || s.is === 'light') && S && S.fleshy,
+      here = P => (q, e) => {
+        if (h.line < 0 || f.gone || (stump && !h.extra.includes(stump))) return false;
+        h.toWorld(sb, P, q);
+        h.turnWorld(sb, n, e);
+        e[1] += 0.12;
       },
+      k = pc.map.indexOf(b),
+      there = (P, long) => (q, e) => {
+        pc.carry(k, P, q);
+        if (e) pc.carry(k, n1_, e, 0);
+        return pc.t < long && pc.mesh !== null;
+      },
+      pour = (P, follow, q) => Spill.pour(P, { blood: s, ...q, follow });
+    // the blow itself: gouts from all over the face, not a fountain out of its middle
+    const G_ = S && S.bundles.length ? S.bundles : [{ x: S ? S.mx : 0, y: S ? S.my : 0 }],
+      m = o.whole ? 6 : R_ > 0.045 ? 3 : 2;
+    for (let i = 0; i < m; i++) {
+      const g = G_[floor(random() * G_.length)],
+        q = h.toWorld(b, spot(g.x, g.y)),
+        w = o.v || [0, 0, 0];
+      Spill.burst(q, vnorm([d[0] * 0.6 + w[0] * 0.09 + rnd(-0.4, 0.4), d[1] * 0.5 + w[1] * 0.06 + rnd(0.1, 0.6), d[2] * 0.6 + w[2] * 0.09 + rnd(-0.4, 0.4)]), { blood: s, amount: (o.whole ? 0.5 : 0.42) * rnd(0.7, 1.05), speed: rnd(1.4, 3.2), wide: 0.55 });
+    }
+    if (!s.run) {
+      Spill.burst(p, d, { blood: s, amount: 1, speed: 1.2, wide: 0.8 });
+      return;
+    }
+    const V = heart ? S.vessels.filter(v => v.ty === 0).sort((i, j) => j.r - i.r) : [],
+      life = f.dead || o.whole ? 0.42 : 1;
+    V.slice(0, o.whole ? 1 : 2).forEach((v, i) => {
+      const P = spot(v.x, v.y);
+      pour(P, here(P), { rate: (1.1 + 260 * v.r) * (i ? 0.6 : 1), time: (3.6 + 2.6 * v.sd) * life * (i ? 0.7 : 1), speed: (1.5 + 330 * min(v.r, 0.004)) * (0.6 + 0.4 * life), pulse: 1 });
+      if (!i) pour(P, there(P, 1.6), { rate: 0.9 + 120 * v.r, time: 1.3, speed: 0.7 });
     });
-    const k = pc.map.indexOf(b);
-    if (k >= 0) {
-      const at = out => {
-        const o2 = (pc.bones.row * MAXB + pc.bones.from + k) * 12,
-          B = R.bones;
-        for (let i = 0; i < 3; i++) out[i] = B[o2 + i * 4] * c[0] + B[o2 + i * 4 + 1] * c[1] + B[o2 + i * 4 + 2] * c[2] + B[o2 + i * 4 + 3];
-        return pc.t < 3;
-      };
-      Spill.pour(p, { blood: s, rate: 0.8 * big, time: 1.4, speed: 0.6, follow: q => at(q) });
-      for (let i = 0; i < 3; i++) {
-        const u = vmad(c, vcross(n, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]), pc.r * 0.25);
+    const A = low(down, s.hot ? 3 : s.is === 'water' ? 3 : 2),
+      B = low(h.turnBind(b, [0, -1, 0]), 2);
+    if (S && S.look === 4) {
+      // there was nothing in it but this
+      A.forEach((P, i) => {
+        const q = pour(P, here(P), { rate: (2.1 - 0.5 * i) * big, time: rnd(0.7, 1.5), speed: rnd(0.7, 1.3) });
+        if (q) q.gush = 1;
+      });
+    } else if (s.hot) A.forEach((P, i) => pour(P, here(P), { rate: rnd(0.7, 1.3), time: rnd(2.4, 5) * (i ? 0.7 : 1), speed: rnd(0.08, 0.2) }));
+    else if (A[1]) {
+      const q = pour(A[1], here(A[1]), { rate: 1.1 * big, time: 0.9, speed: 0.5 });
+      if (q) q.gush = 1;
+    }
+    pour(A[0], here(A[0]), { rate: (s.is === 'water' ? 0.35 : 0.55) * s.run, time: s.hot ? 3 : rnd(6, 9), speed: 0.1 });
+    pour(B[0], there(B[0], 3), { rate: 0.7 * s.run, time: 2.4, speed: 0.25 });
+    // the last threads between the two, from meat to meat
+    if (k >= 0 && !s.dust)
+      for (let i = 0; i < (o.whole ? 4 : 3); i++) {
+        const g = G_[floor(random() * G_.length)],
+          u = spot(g.x, g.y),
+          a = there(u, 3);
         Spill.tie(
-          out => h.line >= 0 && !f.gone && h.toWorld(b, u, out),
-          out => at(out),
+          out => h.line >= 0 && !f.gone && h.toWorld(sb, u, out),
+          out => (a(out), out),
           s,
-          rnd(0.003, 0.006) * (s.thick || 1),
+          rnd(0.0025, 0.0055) * (s.thick || 1),
           0.75,
         );
       }
-    }
-  },
+    // the piece knows where it is open: it smears the floor with that end, and there its pool spreads
+    pc.open = { k, p: mid, r: R_, out: n1_ };
+    pc.wetT = s.dust ? 0 : clamp(R_ * 9, 0.3, 1.4) * (s.run < 0.8 ? 0.6 : 1);
+  }
 };
 // ───── the hero is armour with nobody in it. Blows groove and dent it; blood lands on it; water and rest put it right
 const GORE_HERO = Wounds.body('hero', {

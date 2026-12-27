@@ -321,6 +321,7 @@ const PieceBones = {
     if (b) this.used[b.line].fill(0, b.from, b.from + b.n);
   },
 };
+const SMEAR = [0, 0, 0];
 class BodyPiece {
   // o: {mesh, hide, bones: slot in PieceBones, map: bone numbers of the body in order, src: line of R.bones they came from, act, matter, blood, v, w}
   constructor(o) {
@@ -331,6 +332,7 @@ class BodyPiece {
     this.sunk = false;
     const n = this.map.length;
     this.M = new Float32Array(n * 12); // each bone, relative to the middle of the piece, as it was when it parted
+    this.heft();
     const c = this.x;
     for (let i = 0; i < n; i++) {
       const s = (this.src * MAXB + this.map[i]) * 12;
@@ -368,6 +370,46 @@ class BodyPiece {
         for (let k = 0; k < 3; k++) this.jx[o + 3 + k] = a[k];
       }
     this.pose();
+  }
+  // How it resists being turned, from where its corners lie: what is long spins easily about its length and hardly end over end. Kept the other way round (iI),
+  // as that is all that is asked for
+  heft() {
+    const P = this.pts,
+      N = P.length / 3,
+      r2 = this.r * this.r,
+      A = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < P.length; i += 3) {
+      const x = P[i],
+        y = P[i + 1],
+        z = P[i + 2];
+      A[0] += y * y + z * z;
+      A[1] += x * x + z * z;
+      A[2] += x * x + y * y;
+      A[3] -= x * y;
+      A[4] -= x * z;
+      A[5] -= y * z;
+    }
+    for (let k = 0; k < 6; k++) A[k] = (A[k] / N) * 0.42 + (k < 3 ? 0.07 * r2 : 0);
+    const [a, b, c, d, e, f] = A,
+      p = b * c - f * f,
+      q = e * f - d * c,
+      s = d * f - b * e,
+      t = 1 / (a * p + d * q + e * s);
+    this.iI = [p * t, q * t, s * t, (a * c - e * e) * t, (d * e - a * f) * t, (a * b - d * d) * t];
+  }
+  // the turn that a push T gives it as it lies now
+  spin(T) {
+    const q = this.q,
+      I = this.iI,
+      [x, y, z] = qrot([-q[0], -q[1], -q[2], q[3]], T);
+    return qrot(q, [I[0] * x + I[1] * y + I[2] * z, I[1] * x + I[3] * y + I[4] * z, I[2] * x + I[4] * y + I[5] * z]);
+  }
+  // where a place told in the pose the body was made in is now, on bone k of the piece. t = 0: a direction
+  carry(k, p, out, t = 1) {
+    const o = (this.bones.row * MAXB + this.bones.from + max(0, k)) * 12,
+      B = R.bones;
+    for (let i = 0; i < 3; i++) out[i] = B[o + i * 4] * p[0] + B[o + i * 4 + 1] * p[1] + B[o + i * 4 + 2] * p[2] + B[o + i * 4 + 3] * t;
+    return out;
   }
   // let the joints follow the spin of the whole
   limp(dt) {
@@ -503,7 +545,27 @@ class BodyPiece {
       h = min(dt, 0.033) / N;
     for (let s = 0; s < N; s++) this.sub(h);
     this.pose();
+    this.smear();
     return true;
+  }
+  // the open end wipes the floor as it goes: a broken streak, wide where it presses, thinner the less is left in it
+  smear() {
+    const o = this.open;
+    if (!o || this.wetT <= 0 || this.sunk || !this.on_) return;
+    const p = this.carry(o.k, o.p, SMEAR),
+      g = World.height(p[0], p[2]),
+      l = this.sm || (this.sm = [p[0], p[2], 0]),
+      dx = p[0] - l[0],
+      dz = p[2] - l[1],
+      d = hypot(dx, dz),
+      up = p[1] - g - o.r * 0.9;
+    if (d < 0.035 + o.r * 0.25) return;
+    l[0] = p[0];
+    l[1] = p[2];
+    if (up > 0.05 || g < -0.004 || d > 0.5) return;
+    const k = clamp(this.wetT * 1.2, 0.15, 1) * (1 - 0.6 * sat(up / 0.05));
+    this.wetT -= 0.02 + d * 0.1;
+    Stains.add(p[0] - dx * 0.5, p[2] - dz * 0.5, o.r * rnd(0.55, 0.85), { kind: 'drag', blood: this.blood, dir: atan2(dz, dx), long: clamp(d / o.r, 1.2, 2.6), k: 0.75 * k });
   }
   sub(h) {
     const X = this.x,
@@ -544,8 +606,7 @@ class BodyPiece {
     for (let c = 0; c < 4; c++) q[c] *= l;
     // each of its corners against the ground
     let on = 0;
-    const im = 1,
-      ii = 1 / (0.32 * this.r * this.r);
+    const im = 1;
     for (let i = 0; i < P.length; i += 3) {
       const p = qrot(q, [P[i], P[i + 1], P[i + 2]]),
         x = X[0] + p[0],
@@ -564,24 +625,21 @@ class BodyPiece {
       if (g - y > 0.006) X[1] += (g - y - 0.006) * 0.35; // lifted right out, it would fall again, and rattle where it lies for as long as it is there
       if (vn > 0) continue;
       const rn = vcross(p, n),
-        k = 1 / (im + ii * vdot(rn, rn)),
+        k = 1 / (im + vdot(rn, this.spin(rn))),
         j = -(1 + (vn < -1.2 ? (this.matter === 'flesh' ? 0.12 : 0.32) : 0)) * vn * k;
       if (vn < -1.1) this.knock(-vn, [x, g, z]);
       const ut = vmad(u, n, -vn),
         ul = vlen(ut),
         rt = vcross(p, vmul(ut, 1 / max(ul, 1e-4))),
-        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (im + ii * vdot(rt, rt))) / ul : 0;
+        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (im + vdot(rt, this.spin(rt)))) / ul : 0;
       const J = [n[0] * j - ut[0] * f, n[1] * j - ut[1] * f, n[2] * j - ut[2] * f];
       for (let c = 0; c < 3; c++) v[c] += J[c] * im;
-      const T = vcross(p, J);
-      for (let c = 0; c < 3; c++) w[c] += T[c] * ii;
+      const T = this.spin(vcross(p, J));
+      for (let c = 0; c < 3; c++) w[c] += T[c];
       const wl = vlen(w);
       if (wl > 16) for (let c = 0; c < 3; c++) w[c] *= 16 / wl;
-      if (ul > 0.5 && this.wetT > 0 && random() < 0.25) {
-        this.wetT -= 0.02;
-        Stains.add(x, z, rnd(0.04, 0.09), { kind: 'drag', blood: this.blood, dir: atan2(v[2], v[0]), long: 1.8, k: 0.6 });
-      }
     }
+    this.on_ = on;
     for (const s of World.solids) {
       const dx = X[0] - s[0],
         dz = X[2] - s[1],
@@ -619,7 +677,12 @@ class BodyPiece {
       this.rest = this.still_ > 0.35 ? this.rest + h : 0;
       if (this.rest > 0.3 && !this.lain) {
         this.lain = true;
-        if (this.wetT > 0 && !this.sunk) Stains.pool(X[0], X[2], clamp(this.r * 0.9, 0.08, 0.4), this.blood, 6);
+        const o = this.open;
+        if (o && this.wetT > 0 && !this.sunk) {
+          // what is still in it runs out where it is open
+          const p = this.carry(o.k, vmad(o.p, o.out, o.r * 0.5), [0, 0, 0]);
+          Stains.pool(p[0], p[2], clamp(o.r * 1.9 * (0.5 + 0.5 * min(1, this.wetT)), 0.05, 0.5), this.blood, 9);
+        }
       }
     } else this.rest = 0;
   }
