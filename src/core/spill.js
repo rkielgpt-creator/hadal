@@ -14,13 +14,13 @@ const SPILLS = {
   tar: { is: 'tar', col: [0.006, 0.005, 0.004], c2: [0.03, 0.017, 0.008, 0.6], glow: 0, op: 1, run: 0.55, g: 9.8, hold: 0.7, spread: 0.6, dry: 500, thick: 1.5 },
   oil: { is: 'oil', col: [0.2, 0.115, 0.02], c2: [0.32, 0.2, 0.04, 0.5], glow: 0, op: 0.55, run: 1.1, g: 9.4, hold: 0.22, spread: 1.8, dry: 90, burns: 1, sheen: 1 },
   wax: { is: 'wax', col: [0.62, 0.46, 0.25], glow: 0, op: 1, rough: 0.35, run: 0.5, g: 9.8, hold: 0.3, spread: 0.5, dry: 2, thick: 1.2 },
-  silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1 },
+  silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1, thick: 0.6 },
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
   ink: { is: 'ink', col: [0.004, 0.004, 0.009], c2: [0.025, 0.012, 0.045, 0.7], glow: 0, op: 1, run: 0.8, g: 3.5, lift: 0.12, all: 1, hold: 0.5, spread: 1.3, dry: 60, cloud: 1 },
   slag: { is: 'slag', col: [1.0, 0.13, 0.012], c2: [0.05, 0.02, 0.015, 0.8], glow: 1.8, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
   // what Tamsin and her work have for blood. It sets as what it is
   bell: { is: 'bell', col: [1.0, 0.2, 0.02], c2: [0.34, 0.19, 0.075, 0.8], glow: 2.1, op: 1, rough: 0.3, run: 0.85, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
-  dust: { is: 'dust', col: [0.42, 0.38, 0.31], glow: 0, op: 1, rough: 1, run: 0, g: 6, hold: 0, spread: 0.7, dry: 0, dust: 1 },
+  dust: { is: 'dust', col: [0.42, 0.38, 0.31], glow: 0, op: 1, rough: 1, run: 0, g: 6, hold: 0, spread: 0.7, dry: 0, dust: 1, thick: 0.6 },
 };
 const SPILL_ID = Object.keys(SPILLS);
 const spillOf = b => {
@@ -629,12 +629,13 @@ const Stains = {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const put = s => {
       const whole = s.kind === 'terr' || s.kind === 'plain';
-      if ((!whole && s.kind !== 'inst') || /gravel|kelp|bones|chain/.test(s.name || '') || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75)) return;
+      if ((!whole && s.kind !== 'inst') || /gravel|kelp|bones|chain/.test(s.name || '') || (q.skip && q.skip.test(s.name || '')) || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75)) return;
       const p = (whole ? R.P.dplain : R.P.dinst).use();
       p.set('uVP', m).set('uT', 0);
       if (whole) p.set('uM', s.m || (R._id = R._id || m4()));
       R.mesh(p, s.mesh);
-      s.mesh.draw(s.vao, s.n, 0);
+      const far = q.skip && s.vao2 ? 1 : 0; // cells of five centimetres: the coarse body of a stone will do
+      s.mesh.draw(far ? s.vao2 : s.vao, s.n, far);
     };
     for (const s of R.statics) put(s);
     if (R.tiles) for (const t of R.tiles.values()) for (const s of t.statics) put(s);
@@ -674,7 +675,7 @@ const Stains = {
       p.set('uH', q.h.d)
         .set('uCau', TEX.cau)
         .set('uQ', q.src)
-        .set('uK', FLOOR_D * 1000, n, 1.35 * (q.p.blood.thick ? 1.5 : 1), 0.115)
+        .set('uK', FLOOR_D * 1000, n, 1.35 * (q.p.blood.thick > 1 ? 1.5 : 1), 0.115)
         .set('uO', q.x - q.M / 2, q.z - q.M / 2, q.M, 0);
       for (let i = 0; i < I; i++) {
         (i & 1 ? q.s : this.swap).bind();
@@ -900,7 +901,7 @@ const Lying = {
   when: -9,
   init() {
     const N = this.N,
-      t = { h: new Target(N, N, { color: false, depth: 'tex' }), M: this.M, up: 0.6, x: 0, z: 0, y: 0 };
+      t = { h: new Target(N, N, { color: false, depth: 'tex' }), M: this.M, up: 0.6, x: 0, z: 0, y: 0, skip: /anemone|branch|fan|tubes|spire|saint|candles|rib|pillar|ship|beacon|skull|portal|anchor|vertebra|link/ }; // nothing comes to rest on those
     this.q = t;
     this.t = new Target(N, N, { color: { ifmt: gl.RGBA8 }, filter: gl.NEAREST });
     this.px = new Uint8Array(N * N * 4);
@@ -915,7 +916,7 @@ const Lying = {
   },
   // something is about to fall here
   near(x, z) {
-    if (max(abs(x - this.x), abs(z - this.z)) > 1.5 || G.time - this.when > 30) this.ask = [x, z];
+    if (max(abs(x - this.x), abs(z - this.z)) > 1.8 || G.time - this.when > 30) this.ask = [x, z];
   },
   at(x, z) {
     const g = World.height(x, z),
@@ -943,7 +944,7 @@ const Lying = {
       this.z = q.z;
       return;
     }
-    if (!this.ask || G.time - this.when < 0.4) return;
+    if (!this.ask || G.time - this.when < 1) return;
     this.when = G.time;
     q.x = this.ask[0];
     q.z = this.ask[1];
@@ -1600,7 +1601,8 @@ const Spill = {
     if (!f) {
       if (!full || !s.hold || s.dust) {
         // dry stuff: grains, and a little cloud of it at every other step
-        if (s.dust && random() < 0.4 * this.q) Haze.add(k, p, v[0] * 0.2 + back[0] * 0.5 + rnd(-0.5, 0.5), v[1] * 0.2 + rnd(-0.2, 0.7), v[2] * 0.2 + back[2] * 0.5 + rnd(-0.5, 0.5), 0.03, rnd(0.12, 0.26), rnd(0.8, 1.8), rnd(0.8, 1.6), 0.5);
+        if (s.dust && random() < 0.45 * this.q)
+          Haze.add(k, p, v[0] * rnd(0.12, 0.34) + back[0] * 0.5 + rnd(-0.5, 0.5), v[1] * 0.2 + rnd(-0.2, 0.7), v[2] * rnd(0.12, 0.34) + back[2] * 0.5 + rnd(-0.5, 0.5), 0.03, rnd(0.14, 0.32), rnd(0.8, 1.8), rnd(0.16, 0.4), rnd(0.9, 1.6));
         return this.flying(null, k, p, v, back, pw, less ? 0.2 : 0.6);
       }
       const up = pl[1] < -0.15 || (abs(pl[1]) <= 0.15 && random() < 0.5) ? -1 : 1;
@@ -1770,7 +1772,7 @@ const Spill = {
         a = v * (0.2 + 1.1 * u),
         e = 0.4 * a;
       // the fast ones are small and torn, the slow ones large
-      Haze.add(k, p, dir[0] * a + rnd(-e, e), dir[1] * a + rnd(-e * 0.4, e), dir[2] * a + rnd(-e, e), rnd(0.03, 0.06), rnd(0.8, 1.2) * (0.4 - 0.2 * u) * (0.7 + 0.3 * min(2, am)), rnd(0.8, 1.9) * (s.cloud ? 2 : 1), rnd(0.6, 1.2), 0.2 + 0.5 * u);
+      Haze.add(k, p, dir[0] * a + rnd(-e, e), dir[1] * a + rnd(-e * 0.4, e), dir[2] * a + rnd(-e, e), rnd(0.03, 0.06), rnd(0.8, 1.2) * (0.4 - 0.2 * u) * (0.7 + 0.3 * min(2, am)), rnd(0.8, 1.9) * (s.cloud ? 2 : 1), rnd(0.6, 1.2) * (s.dust ? 0.36 : 1), s.dust ? 0.5 + u : 0.2 + 0.5 * u);
     }
   },
   // a film with no stroke behind it: thrown out of one place, like the crown round a stone dropped in water, but only on the side d points to
@@ -2888,7 +2890,7 @@ const WallMarks = {
       const was = d[o + 18],
         g = max(0, World.height(d[o] + d[o + 4] * 0.1, d[o + 2] + d[o + 5] * 0.1)),
         room = max(0, d[o + 1] - g),
-        now = was + (this.to[j] - was) * (1 - exp(-dt * (s.thick ? 0.25 : 0.75)));
+        now = was + (this.to[j] - was) * (1 - exp(-dt * (s.thick > 1 ? 0.25 : 0.75)));
       d[o + 18] = min(now, room + 0.03);
       if (now > room) Stains.feed(d[o] + d[o + 4] * 0.05, d[o + 2] + d[o + 5] * 0.05, (now - was) * 6, s), (this.to[j] -= (now - was) * 0.5);
       this.dirty = true;
