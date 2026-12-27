@@ -10,3 +10,4 @@ Tools of the sound thread that were never meant for main. They expect to lie in 
   heard after a death, what is heard from the horizon.
 - `rec/dark.js` with `DARK=1`: covers the lantern, creeps, and has WHO look for him (the track `wear` is then the blood in his ears).
 - `sheet.py OUT.png NAME…` draws a sheet of spectrograms of the wavs in `build/listen`; `tails.py` finds the ones that are cut off at the end.
+- `occ.js` (dry): what stands round a room and how high, for a sound that comes from behind a wall. `alike.txt`: takes that are nearly the same (`node tools/sound/alike.mjs`).

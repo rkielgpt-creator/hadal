@@ -1,0 +1,46 @@
+ 3.1 dB 6 takes hurtBig hurtBig1 hurtBig2
+ 3.9 dB 3 takes leap leap2 leap3
+ 3.9 dB 14 takes stepMoss stepMoss5 stepMoss11
+ 4.1 dB 8 takes ventsBurst ventsBurst1 ventsBurst2 ventsBurst3
+ 4.3 dB 3 takes flenserHurt flenserHurt1 flenserHurt2 flenserHurt3
+ 4.3 dB 5 takes thruThreads thruThreads3 thruThreads4
+ 4.4 dB 5 takes cutLeather cutLeather1 cutLeather4
+ 4.4 dB 3 takes houndHeave houndHeave1 houndHeave3
+ 4.5 dB 5 takes slam slam1 slam2
+ 4.5 dB 4 takes bootWare bootWare1 bootWare2 bootWare4
+ 4.6 dB 5 takes groundBack groundBack2 groundBack4
+ 4.6 dB 3 takes stance stance2 stance3
+ 4.6 dB 7 takes wickCatch wickCatch1 wickCatch2 wickCatch4 wickCatch5 wickCatch6
+ 4.6 dB 4 takes gustLeaves gustLeaves1 gustLeaves2
+ 4.6 dB 2 takes loadFall loadFall1 loadFall2
+ 4.6 dB 6 takes landLight landLight1 landLight2
+ 4.6 dB 5 takes inSilt inSilt1 inSilt5
+ 4.6 dB 2 takes dazzle dazzle1 dazzle2
+ 4.7 dB 4 takes hollowIdle hollowIdle1 hollowIdle3
+ 4.7 dB 3 takes nearSoot nearSoot2 nearSoot3
+ 4.7 dB 3 takes parishWing parishWing1 parishWing3
+ 4.7 dB 5 takes choristerWind choristerWind1 choristerWind2
+ 4.7 dB 3 takes nearGutter nearGutter1 nearGutter3
+ 4.7 dB 4 takes choristerStep choristerStep1 choristerStep2 choristerStep3
+ 4.7 dB 4 takes bell bell3 bell4
+ 4.7 dB 9 takes castingHand castingHand5 castingHand9
+ 4.8 dB 9 takes widowStep widowStep4 widowStep9
+ 4.8 dB 5 takes vaelHurt vaelHurt1 vaelHurt4
+ 4.8 dB 3 takes deaconStep deaconStep1 deaconStep3
+ 4.8 dB 6 takes ventsHammer ventsHammer2 ventsHammer3
+ 4.8 dB 5 takes fencerStep fencerStep2 fencerStep3
+ 4.9 dB 5 takes gleanerHurt gleanerHurt1 gleanerHurt2
+ 4.9 dB 4 takes landIron landIron3 landIron4
+ 4.9 dB 5 takes vaelHeavy vaelHeavy1 vaelHeavy2
+ 4.9 dB 3 takes choirCut choirCut1 choirCut2 choirCut3
+ 4.9 dB 5 takes fishDart fishDart2 fishDart4
+ 4.9 dB 3 takes tamsinLob tamsinLob1 tamsinLob3
+ 4.9 dB 4 takes vesperWind vesperWind1 vesperWind3
+ 4.9 dB 6 takes wakeLampweed wakeLampweed1 wakeLampweed3
+ 4.9 dB 4 takes tamsinWind tamsinWind1 tamsinWind4
+ 4.9 dB 6 takes hollowHurt hollowHurt2 hollowHurt3
+ 5.0 dB 3 takes heaveLoose heaveLoose1 heaveLoose2
+ 5.0 dB 4 takes skid skid1 skid2
+ 5.0 dB 3 takes ebbCrown ebbCrown2 ebbCrown3
+ 5.0 dB 9 takes gleanerStep gleanerStep1 gleanerStep3
+ 5.0 dB 3 takes sistersHook sistersHook1 sistersHook3
