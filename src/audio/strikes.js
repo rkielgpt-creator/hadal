@@ -10,6 +10,7 @@ const MET = {
   tar: ['hitFlesh', 'cutTar', 1],
   silt: ['hitCloth', 'cutSilt', 0.9],
   stone: ['hitStone', 'crackStone', 0.9],
+  chalk: ['hitStone', 'crackStone', 0.7],
   slag: ['hitStone', 'crackSlag', 1],
   bronze: ['hitMetal', 'ringBronze', 1],
   rope: ['hitCloth', 'cutRope', 1],
