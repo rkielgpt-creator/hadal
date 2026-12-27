@@ -251,6 +251,24 @@ const symTo = (S, i, v) => {
   ];
 };
 // two-bone reach from S to W; returns where the wrist or ankle really got to
+// where joint i is when it rides on bone `par`: P[par] + R[par] turned (J[i] − J[par]), in one list instead of three
+function boneRide(P, Rr, J, par, i) {
+  const a = J[i],
+    b = J[par],
+    o = P[par],
+    q = Rr[par],
+    x = q[0],
+    y = q[1],
+    z = q[2],
+    w = q[3],
+    v0 = a[0] - b[0],
+    v1 = a[1] - b[1],
+    v2 = a[2] - b[2],
+    tx = 2 * (y * v2 - z * v1),
+    ty = 2 * (z * v0 - x * v2),
+    tz = 2 * (x * v1 - y * v0);
+  return [o[0] + (v0 + w * tx + y * tz - z * ty), o[1] + (v1 + w * ty + z * tx - x * tz), o[2] + (v2 + w * tz + x * ty - y * tx)];
+}
 // Four limbs of every figure come through here each frame, so it works in plain numbers: the sums are those of the vector helpers, in their
 // order, and only what is kept (elbow, the two turns, a wrist that had to be pulled in) is made anew.
 const IKX = [0, 0, 0],
@@ -386,23 +404,35 @@ function bindGrip(arm, hand, grip) {
 // same reach limits, but supply different shoulder and elbow targets.
 function reachGrip(body, s, G, S, dir, pole, ua) {
   const rig = body.arms[s], fa = ua + 1, hn = ua + 2;
-  let fd = body.fDir[s], q, W;
+  const fd = body.fDir[s], off = rig.offset, o0 = off[0], o1 = off[1], o2 = off[2];
+  let f0 = fd[0], f1 = fd[1], f2 = fd[2], q, W, r0 = 0, r1 = 0, r2 = 0;
   for (let it = 0; it < 2; it++) {
-    let axis = vsub(fd, vmul(dir, vdot(fd, dir)));
-    if (vlen(axis) < 0.12) {
-      const back = vmul(pole, -1);
-      axis = vsub(back, vmul(dir, vdot(back, dir)));
+    // the same sums as the vector helpers made, in plain numbers
+    let k = f0 * dir[0] + f1 * dir[1] + f2 * dir[2],
+      x0 = f0 - dir[0] * k, x1 = f1 - dir[1] * k, x2 = f2 - dir[2] * k;
+    if (sqrt(x0 * x0 + x1 * x1 + x2 * x2) < 0.12) {
+      const b0 = pole[0] * -1, b1 = pole[1] * -1, b2 = pole[2] * -1;
+      k = b0 * dir[0] + b1 * dir[1] + b2 * dir[2];
+      x0 = b0 - dir[0] * k; x1 = b1 - dir[1] * k; x2 = b2 - dir[2] * k;
     }
-    axis = vnorm(axis);
-    q = qmul(qbasis(axis, vcross(dir, axis), dir), rig.inverse);
-    W = vsub(G, qrot(q, rig.offset));
-    W = limbIK(body, S, W, body.len.ua, body.len.fa, pole, rig, ua, fa, it === 1);
-    fd = vnorm(vsub(W, body.P[fa]));
+    let l = sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+    if (l > 1e-9) { x0 /= l; x1 /= l; x2 /= l; } else { x0 = 0; x1 = 1; x2 = 0; }
+    IKX[0] = x0; IKX[1] = x1; IKX[2] = x2;
+    IKY[0] = dir[1] * x2 - dir[2] * x1; IKY[1] = dir[2] * x0 - dir[0] * x2; IKY[2] = dir[0] * x1 - dir[1] * x0;
+    q = qmul(qbasis(IKX, IKY, dir), rig.inverse);
+    const x = q[0], y = q[1], z = q[2], w = q[3],
+      tx = 2 * (y * o2 - z * o1), ty = 2 * (z * o0 - x * o2), tz = 2 * (x * o1 - y * o0);
+    r0 = o0 + w * tx + y * tz - z * ty; r1 = o1 + w * ty + z * tx - x * tz; r2 = o2 + w * tz + x * ty - y * tx;
+    W = limbIK(body, S, [G[0] - r0, G[1] - r1, G[2] - r2], body.len.ua, body.len.fa, pole, rig, ua, fa, it === 1);
+    const E = body.P[fa];
+    f0 = W[0] - E[0]; f1 = W[1] - E[1]; f2 = W[2] - E[2];
+    l = sqrt(f0 * f0 + f1 * f1 + f2 * f2);
+    if (l > 1e-9) { f0 /= l; f1 /= l; f2 /= l; } else { f0 = 0; f1 = 1; f2 = 0; }
   }
-  body.fDir[s] = fd;
+  body.fDir[s] = [f0, f1, f2];
   body.P[hn] = W;
   body.R[hn] = q;
-  return vadd(W, qrot(q, rig.offset));
+  return [W[0] + r0, W[1] + r1, W[2] + r2];
 }
 class Humanoid {
   // o.shape: proportions, see above
@@ -559,7 +589,7 @@ class Humanoid {
     P[0] = this.pos.slice();
     Rr[0] = qy;
     const fk = (i, par, q) => {
-      P[i] = vadd(P[par], qrot(Rr[par], vsub(J[i], J[par])));
+      P[i] = boneRide(P, Rr, J, par, i);
       Rr[i] = q;
     };
     const sp = [at('ch', 0), at('ch', 1), at('ch', 2)];
@@ -569,7 +599,7 @@ class Humanoid {
     let ly = 0,
       lp = 0;
     if (this.look) {
-      const hp = vadd(P[3], qrot(Rr[3], vsub(J[5], J[3]))),
+      const hp = boneRide(P, Rr, J, 3, 5),
         dl = vsub(this.look, hp),
         l = qrot(qconj(Rr[3]), dl);
       ly = clamp(atan2(l[0], l[2]), -1.15, 1.15);
@@ -600,13 +630,13 @@ class Humanoid {
       let dir = [sin(ay) * cos(ap), sin(ap), cos(ay) * cos(ap)];
       dir = qrot(qA, dir);
       // shoulder rises and rolls toward where the hand goes
-      const S0 = vadd(P[3], qrot(Rr[3], vsub(J[ua], J[3]))),
+      const S0 = boneRide(P, Rr, J, 3, ua),
         aim = vnorm(vsub(G, S0)),
         bindA = qrot(Rr[3], rig.a),
         qs = qslerp(Q(), qfromTo(bindA, aim), 0.24);
-      P[cl] = vadd(P[3], qrot(Rr[3], vsub(J[cl], J[3])));
+      P[cl] = boneRide(P, Rr, J, 3, cl);
       Rr[cl] = qmul(qs, Rr[3]);
-      const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
+      const S = boneRide(P, Rr, J, cl, ua);
       const el = at(R_ ? 're' : 'le');
       let pole = [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)];
       pole = qrot(qA, pole);
@@ -658,7 +688,7 @@ class Humanoid {
       const bw = vadd(f.w, qrot(fq0, vsub(ball, cx)));
       let A = f.pit > 0 ? vadd(bw, qrot(fq, vsub(ank, ball))) : vadd(f.w, qrot(fq, [0, ank[1], 0]));
       if (air > 0) A = vlerp(A, f.w, air);
-      const T = vadd(P[1], qrot(Rr[1], vsub(J[th], J[1])));
+      const T = boneRide(P, Rr, J, 1, th);
       let pole = qrot(fq0, [sx * 0.16, 0.12, 1]);
       if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
       A = this.ik(T, A, this.len.th, this.len.sh, pole, this.legs[s], th, sh);

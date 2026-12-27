@@ -80,13 +80,13 @@ class HeroRig {
       rig = this.arms[s],
       sx = s ? -1 : 1;
     // the shoulder rises and rolls toward where the hand goes, more so when it goes up
-    const S0 = vadd(P[3], qrot(Rr[3], vsub(J[ua], J[3]))),
+    const S0 = boneRide(P, Rr, J, 3, ua),
       aim = vnorm(vsub(G, S0)),
       up = sat(aim[1] * 1.4),
       qs = qslerp(Q(), qfromTo(qrot(Rr[3], rig.a), aim), 0.22 + 0.16 * up);
-    P[cl] = vadd(P[3], qrot(Rr[3], vsub(J[cl], J[3])));
+    P[cl] = boneRide(P, Rr, J, 3, cl);
     Rr[cl] = qmul(qmul(qs, Rr[3]), qaxis(0, 0, 1, sx * this.breath * 0.05));
-    const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
+    const S = boneRide(P, Rr, J, cl, ua);
     const pole = qrot(qA, [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)]);
     return reachGrip(this, s, G, S, dir, pole, ua);
   }
@@ -174,7 +174,7 @@ class HeroRig {
     let ly = 0,
       lp = 0;
     if (this.look && this.lookW > 0.01) {
-      const hp = vadd(P[3], qrot(Rr[3], vsub(J[5], J[3]))),
+      const hp = boneRide(P, Rr, J, 3, 5),
         l = qrot(qconj(Rr[3]), vsub(this.look, hp)),
         a = atan2(l[0], l[2]);
       if (abs(a) < 2.2) {
@@ -226,7 +226,7 @@ class HeroRig {
         f = F[s],
         sx = s ? -1 : 1,
         { a, fq, fq0 } = A[s];
-      const T = vadd(P[1], qrot(Rr[1], vsub(J[th], J[1])));
+      const T = boneRide(P, Rr, J, 1, th);
       let pole = qrot(fq0, [sx * 0.2, 0.12, 1]);
       if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
       P[ft] = limbIK(this, T, a, this.len.th, this.len.sh, pole, this.legs[s], th, th + 1);
