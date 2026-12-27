@@ -94,7 +94,7 @@ const R = {
     P.vol = new Program('vol', FSV, FS_VOL, 'STEPS=' + this.Q.steps + (this.Q.hq ? ' GLOW=1' : ''));
     if (this.Q.hq) P.ao = new Program('ao', FSV, FS_AO);
     P.occ = new Program('contact', VS_OCC, FS_OCC);
-    P.comp = new Program('comp', FSV, FS_COMP);
+    P.comp = new Program('comp', FSV, FS_COMP, this.Q.hq ? 'AO=1' : '');
     if (this.Q.taa) P.taa = new Program('taa', FSV, FS_TAA, this.Q.hq ? 'HQ=1' : '');
     P.vblur = new Program('vblur', FSV, FS_VBLUR);
     P.down = new Program('down', FSV, FS_DOWN);

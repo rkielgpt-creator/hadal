@@ -16,9 +16,11 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **A thing that stands in rooms:** give its mesh a line in `src/gen/heard.js` and every room that has one can be heard: `HEARD` for what it does by itself, `BRUSHED` for what sounds when he walks through it. A room has at most four such voices, first those of things placed by hand. `node tools/dry.mjs tests/heard.js --seed 112` lists them and names the rooms that have none.
 
-**Anything else:** `Snd.play('name', { p: [x, y, z], v: 0.8, r: 1.1 })`. `v` is level, `r` is pitch, `reach` is how far it carries in metres. Leave `p` out for menus. A name with numbered takes (`hitFlesh1`, `hitFlesh2` …) is asked for without the number.
+**Anything else:** `Snd.play('name', { p: [x, y, z], v: 0.8, r: 1.1 })`. `v` is level, `r` is pitch, `reach` is how far it carries: the metres to half its strength. Leave `reach` out and the kind of sound decides (`CARRY` in `src/audio/score.js`): 4.5 for a step, 15 for a cry, 20 for a bell. At five times that it is silence. Leave `p` out for menus. A name with numbered takes (`hitFlesh1`, `hitFlesh2` …) is asked for without the number.
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
+
+**One throat each:** give a creature's sounds its own `pos` as `p`, not a copy. Then a long one goes where it goes, a new cry ends the last one, and when it dies nothing is left but its `Die`. What counts as a cry is `CRY` in `score.js`.
 
 **One creature among many that share a voice:** give it a `story` name. The pack `foe_` with that name is loaded with it, as `foe_sisters` is for Vael and Vesper.
 
@@ -31,6 +33,19 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 **Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). Never fold a sound that warns of a blow.
 
 A name that does not exist is silent for the player and a warning in the console of `dev.html`.
+
+## Listening without ears
+
+`tools/ear.js` runs the real sound engine in node on a device that only counts, and writes down what a player would hear and how loud. It is there in every script for `tools/dry.mjs`:
+
+```js
+const E = await ear();          // ear({ lean: true }) is a phone
+await E.go(30);                 // half a minute of the game, with its sound, in about three seconds
+E.log.filter(r => r.name === 'stepStone' && r.far > 20)   // { n, name, t, end, lv, p, d, far, mode, music, drum }
+E.lost                          // names that were asked for and do not exist
+```
+
+`tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, and what was cut off lies still. Run it after touching the engine, a creature's `voice()`, or how things fall.
 
 ## Making a new sound
 
