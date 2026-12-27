@@ -9,7 +9,8 @@
 //   gc       collections during the timed frames, as V8 reports them (scavenges + full)
 //   sum      a number made of where everybody stands and how hurt they are at the end, the next number the seeded dice would give, and a hash of
 //            every bone matrix and cloth vertex of every measured frame: the same seed must give the same three in two builds that play and
-//            move the same, to the bit.
+//            move the same, to the bit. (Spoken lines are still timed by the wall clock: once in a while a run of either build differs from
+//            its own others. Run it again before believing a difference.)
 // Timings on a shared machine are noisy: compare two builds back to back and trust the median.
 import v8 from 'node:v8';
 import fs from 'node:fs';
@@ -54,6 +55,8 @@ if (!window.BENCH_UP) {
   G.pause = async () => {};
   Snd.init = () => {};
   Opt.v.shake = 0;
+  // the lantern stirs with a spoken line, by the wall clock: here it keeps still
+  Voice.loud = () => 0;
   await settle();
   random.seed(112);
   UI.start(true, 0, 112);
