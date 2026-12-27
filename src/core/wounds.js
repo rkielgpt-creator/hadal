@@ -2043,7 +2043,8 @@ const Wounds = {
 const BodyParts = {
   // the skeleton as the baker wrote it: [x, y, z, parent]
   bones(f, h) {
-    return (f.rig && f.rig.b) || f.b || f.bones || [];
+    // a Beast keeps its own in f.sk, and only the name of them in f.bones
+    return (f.rig && f.rig.b) || (f.sk && f.sk.b) || f.b || (Array.isArray(f.bones) ? f.bones : []);
   },
   under(B, j, k) {
     // is bone k at or beyond bone j?
