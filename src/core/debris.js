@@ -1153,7 +1153,10 @@ class BodyPiece {
         this.lookT = 0;
       }
       this.creep = vlen(v) + vlen(w) * this.r < 0.35 ? (this.creep || 0) + h : 0;
-      if (this.still_ > 0.1 || this.creep > 1) for (let c = 0; c < 3; c++) (v[c] *= exp(-9 * h)), (w[c] *= exp(-9 * h)); // small rockings die away, and nothing creeps down a slope for good
+      // An arm rolls down a slope like a log. But it is soft and lies flat on what it presses: the longer it rolls at a walk without a new push, the harder it goes
+      this.roll = vlen(v) < 0.9 && this.rest < 0.3 ? (this.roll || 0) + h : 0;
+      const tire = max(this.still_ > 0.1 || this.creep > 1 ? 9 : 0, (this.roll - 1.2) * 5);
+      if (tire > 0) for (let c = 0; c < 3; c++) (v[c] *= exp(-tire * h)), (w[c] *= exp(-tire * h)); // small rockings die away, and nothing creeps down a slope for good
       this.rest = this.still_ > 0.35 ? this.rest + h : 0;
       if (this.rest > 0.3 && !this.lain) {
         this.lain = true;
