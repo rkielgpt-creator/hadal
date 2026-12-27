@@ -17,7 +17,11 @@ function fallMove(p, q, n, dr, gy, lift, h2) {
     q[k + 2] = z;
   }
 }
+// w: how much of it the first of the two gives way. What one end takes and the other does not is shared out among the whole of it: no body pulls itself along
 function fallSticks(p, a, b, lo, hi, s, w, m) {
+  let sx = 0,
+    sy = 0,
+    sz = 0;
   for (let c = 0; c < m; c++) {
     const i = a[c],
       j = b[c],
@@ -36,6 +40,16 @@ function fallSticks(p, a, b, lo, hi, s, w, m) {
     p[j] -= dx * v;
     p[j + 1] -= dy * v;
     p[j + 2] -= dz * v;
+    sx += dx * (v - u);
+    sy += dy * (v - u);
+    sz += dz * (v - u);
+  }
+  const n = p.length,
+    e = 3 / n;
+  for (let i = 0; i < n; i += 3) {
+    p[i] += sx * e;
+    p[i + 1] += sy * e;
+    p[i + 2] += sz * e;
   }
 }
 // a joint at j between i and k may only bend toward (x, y, z)
@@ -267,7 +281,10 @@ class Fall {
     this.r1 = new Float32Array(n);
     if (this.man) {
       // what may not go through what: [a, b, k, j, how near before and behind, how near to the side]
-      const w = rig.build || { trunk: vdist(B[7], B[11]) * 0.42, head: 0.11, thigh: 0.075, shin: 0.06, fore: 0.035, blade: 0.02 },
+      const u = rig.build,
+        w = u
+          ? Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v * u.size]))
+          : { trunk: vdist(B[7], B[11]) * 0.42, head: 0.11, thigh: 0.075, shin: 0.06, fore: 0.035, blade: 0.02 },
         L = (this.away = []),
         i = ends.findIndex(e => e.b === 9 || e.b === 13),
         k = a => a * 3,
@@ -275,7 +292,7 @@ class Fall {
         H = [k(at[4]), k(ids.length)], // the crown is the first of the ends
         limbs = [[k(at[8]), k(at[9]), w.fore], [k(at[12]), k(at[13]), w.fore]],
         legs = [[k(at[14]), k(at[15]), w.thigh], [k(at[18]), k(at[19]), w.thigh], [k(at[15]), k(at[16]), w.shin], [k(at[19]), k(at[20]), w.shin]];
-      if (i >= 0) limbs.push([k(at[ends[i].b]), k(ids.length + i), w.blade]);
+      if (i >= 0) limbs.push([k(at[ends[i].b]), k(ids.length + i), max(w.blade, ends[i].r || 0)]);
       for (const [a, b, r] of limbs) {
         L.push(...T, a, b, w.trunk * 0.85 + r, w.trunk * 1.05 + r, ...H, a, b, w.head + r, w.head + r);
         for (const g of legs) L.push(g[0], g[1], a, b, g[2] + r, g[2] + r);
@@ -345,6 +362,7 @@ class Fall {
         b = this.mb[i];
       this.ml[i] = hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
     }
+    this.roll = 0;
     this.knees = o.knees === undefined ? 1 : o.knees; // strength of the legs against the rest: 0 gives way at once
     this.reach = o.reach || 0; // puts out its hands to save itself
     this.r2 = this.r2 || new Float32Array(n);
@@ -402,7 +420,8 @@ class Fall {
       };
     while (this.acc >= h && N++ < 6) {
       this.acc -= h;
-      fallMove(p, q, n, exp(-this.drag * h), this.grav, this.lift, h * h);
+      // once it is down the water and its own slack flesh bring it to rest: it does not go on rolling about on what it holds
+      fallMove(p, q, n, exp(-(this.drag + (this.touch > 2 ? 3 * smooth(0.8, 1.7, this.t) : 0)) * h), this.grav, this.lift, h * h);
       const tone = this.tone;
       if (tone > 0.004) {
         this.ms.fill(tone);
@@ -452,7 +471,7 @@ class Fall {
   // his arms lie beside him and not in him, and so does what they hold
   aside() {
     const { p, at, away: L } = this,
-      s = 0.35 * smooth(0.05, 0.35, this.t),
+      s = 0.5 * smooth(0.05, 0.35, this.t),
       l = at[7] * 3,
       r = at[11] * 3,
       x = this._x || (this._x = [1, 0, 0]);
@@ -556,6 +575,7 @@ class Fall {
     limb(3, q[18], q[19], q[20], g.legs[1], 18, 19);
     R[9] = qmul(R[8], this.handL);
     R[13] = qmul(R[12], this.handR);
+    this.ends.forEach((e, i) => e.firm && (e.b === 9 || e.b === 13) && this.point(e.b, this.tip(i), this.endAt[i]));
     for (const [f, t, k] of [
       [16, 17, 15],
       [20, 21, 19],
@@ -565,6 +585,21 @@ class Fall {
     }
     // the hands hang from the wrist after a while
     this.handL = qslerp(this.handL, Q(), 0.02);
+  }
+  // what is part of hand h stands out from it to where its weight has gone, and the forearm turns half the way round with it
+  point(h, to, rest) {
+    const { P, R, b } = this.rig,
+      d = vnorm(vsub(to, P[h])),
+      f = vnorm(qrot(R[h], vsub(rest, b[h]))),
+      a = vnorm(vsub(P[h], P[h - 1])),
+      u = vmad(d, a, -vdot(d, a)),
+      v = vmad(f, a, -vdot(f, a)),
+      was = this.roll || 0,
+      far = was + wrapA(atan2(vdot(vcross(v, u), a), vdot(v, u)) - was);
+    this.roll = lerp(was, far, 0.4 * smooth(0.05, 0.3, min(vlen(u), vlen(v))));
+    const q = qaxis(a[0], a[1], a[2], this.roll * 0.5);
+    R[h - 1] = qmul(q, R[h - 1]);
+    R[h] = qmul(qfromTo(qrot(q, f), d), qmul(q, R[h]));
   }
   wearAny() {
     const g = this.rig,
