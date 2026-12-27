@@ -1,10 +1,10 @@
 // Tamsin's belly: a cupola furnace. Riveted iron, a grate in a door, brick behind it, and what boils there
 import { Group, box, cut, drum } from '../../sdf.mjs';
 import { make } from '../../mesh.mjs';
-import { DARK, EMBER, IRON, J, LAY, TAU, V, abs, atan2, ball, bar, cos, field, hash, hypot, limb, max, min, mix, noise, ring, rope, sin, smooth, sqrt } from './_rig.mjs';
+import { BRASS, DARK, EMBER, IRON, J, LAY, TAU, V, abs, atan2, ball, bar, cos, field, hash, hypot, limb, max, min, mix, noise, ring, rope, sin, smooth, sqrt, text } from './_rig.mjs';
 import { BRICK, D, FLAT, HOT, R, side, wall } from './_trunk.mjs';
 
-export const fine = p => (p[2] < -0.1 ? 0.9 : p[2] > 0.1 && Math.abs(p[0]) < 0.3 ? 1.2 : 1);
+export const fine = p => (p[2] < -0.1 ? (Math.hypot(p[0], p[1] - 1.72) < 0.15 ? 1.25 : 0.9) : p[2] > 0.1 && Math.abs(p[0]) < 0.3 ? 1.2 : 1);
 export default () => {
   const L = [];
   // ───── the drum
@@ -29,7 +29,23 @@ export default () => {
     }, { paint: DARK, bone: D, k: 0.0015 }));
     if (h > 0.01) for (let i = 0; i < 26; i++) L.push(ball(side((i / 26) * TAU + 0.12, y, w + 0.005), [0.0115, 0.0115, 0.0095], { paint: IRON, bone: D, k: 0.0015 }));
   }
-  // where it was made: a plate behind, and a tap hole with a clay plug under the door
+  // where it was made: a plate behind, with a bell on it and its founders' name round the bell
+  const Z = z => -(z + 0.03) - 0.38, plate = [[0, 'TAMSIN'], [1, 'FOUNDRY']].map(([low, w]) => text(w, 0.026, low ? 0.19 : 0.17, 0.0042, 0.0038));
+  L.push(field([0, 1.72, -0.41, 0.19], (x, y, z) => {
+    if (z > -0.2) return 0.2;
+    // it follows the curve of the belly
+    const d = wall(x, y, z), v = y - 1.72, o = hypot(x / 1.05, v) - 0.132, bell = max(hypot(x, max(v - 0.028, 0)) - (0.034 + 0.028 * smooth(0.03, -0.055, v) + 0.012 * smooth(-0.036, -0.056, v)), -0.058 - v), clap = hypot(x, v + 0.062) - 0.013, ear = abs(hypot(x, v - 0.071) - 0.011) - 0.0045;
+    let h = 0.0105 + 0.006 * smooth(0.0035, -0.0035, abs(o + 0.01) - 0.005) + 0.012 * smooth(0.004, -0.007, min(bell, clap, ear));
+    const u = -x, up = plate[0](u + 0.085, v - 0.0905 + 0.6 * x * x), dn = plate[1](u + 0.095, v + 0.1165 - 0.6 * x * x);
+    h += 0.95 * max(up, dn) - 0.0016 * smooth(0.0, 0.003, bell) * smooth(0.004, 0, abs(abs(v) - 0.082) - 0.001);
+    return max(d - h, o, -d - 0.02) * 0.7;
+  }, { paint: BRASS, bone: D, k: 0.0015 }));
+  void Z;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + TAU / 16, x = sin(a) * 0.128, y = 1.72 + cos(a) * 0.122, r = side(TAU / 2, y)[2];
+    L.push(ball([x, y, -0.03 - FLAT * sqrt(max(0, ((r + 0.03) / FLAT) ** 2 - x * x)) - 0.014], [0.0085, 0.0085, 0.0075], { paint: IRON, bone: D, k: 0.0015 }));
+  }
+  // the mouth
   L.push(cut(drum([0, 1.72, 0.3], R + 0.006, 0.16, 0.004, { to: [0, 0, 1], paint: BRICK, bone: D, k: 0.002 })));
   // the hearth: a dome of brick, and what boils in it
   L.push(cut(ball([0, 1.735, 0.08], [0.255, 0.225, 0.215], { paint: mix(EMBER, { glow: 0.85, lay: LAY.stone }), bone: D, k: 0.004 })));
