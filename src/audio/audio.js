@@ -1763,6 +1763,7 @@ const Snd = {
     this.around(dt);
     this.brushed(dt);
     this.meadows(dt);
+    this.rising();
     this.stirring(dt);
     this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
@@ -2124,9 +2125,9 @@ if (typeof Bus !== 'undefined') {
   on('boss', e => Snd.boss(e.id || Snd.kind(e.foe || {}), e.phase));
   on('hit', () => (Snd.stir = Math.min(0.3, (Snd.stir || 0) + 0.05)));
   on('hurt', () => (Snd.stir = Math.min(0.35, (Snd.stir || 0) + 0.12)));
-  on('lit', e => Snd.play(e.node && /vista|lair|refuge/.test(e.node.kind || '') ? 'becomeBig' : 'become', { p: at(e.node), reach: 20 }));
   // sounds that rooms put in a place; the three ways out of the Shoal among them
   on('ground', ({ node: n }) => {
+    if (n) Snd.rises(n);
     if (!n || !n.sounds) return;
     n.told = [...Snd.hang(n), ...n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }))];
     // and the things that stand there (src/gen/heard.js)

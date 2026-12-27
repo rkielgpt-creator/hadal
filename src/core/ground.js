@@ -242,6 +242,7 @@ Object.assign(R, {
           p = [f.p[0], f.p[1] + f.s * 0.5, f.p[2]];
         FX.flash(p, clamp(f.s * 5, 0.25, 1.1), vmul(col, 0.7), 0.4, 0);
         if (f.s > 0.05) FX.embers(p, f.s > 0.12 ? 7 : 3, 0.5, vmul(col, 1.6));
+        Snd.catches(f);
       }
     }
   },

@@ -97,6 +97,23 @@ const BRUSHED = {
   kel_bullb: ['kelpFruit', 0.9],
   par_net: ['parishNets', 1.6],
 };
+// What is heard to set when the light first gets to a room (src/audio/rising.js): the greatest things that stand there, as [x, y, z, how high, how great,
+// what it is made of]. Of a hundred alike only a few are named
+function setting(puts, G) {
+  const seen = new Map();
+  return puts
+    .filter(p => !p.air && !/^(spire|path|grow)$/.test(p.role) && p.k.h * p.s > 0.7)
+    .map(p => [p, Math.sqrt(p.k.h * Math.max(p.k.w, p.k.d)) * p.s])
+    .sort((a, b) => b[1] - a[1] || a[0].wx - b[0].wx || a[0].wz - b[0].wz)
+    .map(([p, g]) => {
+      const n = seen.get(p.m) || 0;
+      seen.set(p.m, n + 1);
+      return [p, g, g * Math.pow(0.8, n)];
+    })
+    .sort((a, b) => b[2] - a[2])
+    .slice(0, 18)
+    .map(([p, g]) => [G(p.wx), G(p.gy), G(p.wz), G(p.k.h * p.s), G(g), MADE[p.m] || 'stone']);
+}
 // At most four voices to a room, each from one of the things that make it. What the room was given by hand comes before what grew there, and what
 // there is least of before what there is most of: that is what the room is about. `said` are sounds the room asked for itself
 function overheard(puts, G, said = []) {
@@ -122,5 +139,5 @@ function overheard(puts, G, said = []) {
         h = HEARD[p.m];
       return { name, p: [G(p.wx), G(p.gy + h[1] * p.s), G(p.wz)], every: own ? [h[2], h[3]] : [h[2] * 1.7, h[3] * 1.7] };
     });
-  return { sounds, brush };
+  return { sounds, brush, sets: setting(puts, G) };
 }
