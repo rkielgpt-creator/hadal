@@ -67,7 +67,7 @@ const HND_MOVES = {};
     [0.88, { pitch: 8, arch: -8, neck: [22, 0], head: [-22, 0, 0], jaw: 6, fore: [0.12, 0.24], hind: [0.2, -0.2], kF: 1, kH: 1, air: 0.3 }],
     [1.0, { y: -0.16, pitch: 16, arch: 18, neck: [4, 0], head: [-18, 0, 0], jaw: 8, fore: [0, 0.05], hind: [0.12, 0.16], kF: 0, kH: 0.6, air: 0 }],
     [1.5, all],
-  ], { root: [[0, 0], [0.52, -0.25], [0.6, 0], [0.98, 3.1], [1.12, 3.4]], reach: 0.55, least: 0.4, most: 1.45, stop: 0.1, hit: [[0.66, 0.92]], dmg: 14, peak: 0.52, release: 0.58, hold: 0.45,
+  ], { root: [[0, 0], [0.52, -0.25], [0.6, 0], [0.98, 3.1], [1.12, 3.4]], swing: 'houndHeavy', reach: 0.55, least: 0.4, most: 1.45, stop: 0.1, hit: [[0.66, 0.92]], dmg: 14, peak: 0.52, release: 0.58, hold: 0.45,
     use: { near: 1.6, far: 4.8, arc: 0.4, w: 1.2, cost: 24, cool: 5, tags: ['chase', 'opener', 'punish'] }, next: { back: 0.5 }, link: 1.15 });
   // in under your guard, for the hem or the ankle, and then it holds on
   K('tug', 1.25, [
