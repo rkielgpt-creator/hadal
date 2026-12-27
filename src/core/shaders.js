@@ -197,8 +197,11 @@ in mat3 vR;
 #endif
 uniform sampler2DArray uDet;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
+uniform vec4 uFront;uniform vec3 uBnC;
 #ifdef BORN
 in float vQ;uniform vec4 uBorn;uniform vec4 uBorn2;uniform vec3 uSilt;
+// the chart draws itself on new ground: a line for every depth, a heavier one for every fifth
+float isoline(float v,float px){float w=fwidth(v)*px;return (1.-smoothstep(w*.4,w,abs(fract(v+.5)-.5)))*smoothstep(.45,.12,w);}
 #endif
 #ifdef CLOTH
 // oxblood wool: whole at the shoulders, worn to strips and threads at the hem, salted by the tide from below, stitched with a sounding-line scale
@@ -266,7 +269,15 @@ void main(){
   float e=vQ*1.5-.06-(min(v1*1.5+v2*.55,1.)*.70+sand*.32);if(e<0.)discard;
   float q=vQ+(big-.5)*.55+(v1-.25)*.10,w=max(.013,fwidth(vQ)*1.3),seam=exp(-(q-.90)*(q-.90)/(w*w)),raw=1.-smoothstep(.875,.92,q);
   alb=mix(alb,uSilt*(.45+1.1*sand),raw);rough=mix(rough,.97,raw);metal*=1.-raw;em*=1.-raw;sss*=1.-raw;N=normalize(mix(N,Ng,raw*.75));
-  float warm=exp(-abs(q-.90)*(q>.90?9.:16.));gold=(vec3(8.,3.4,.80)*seam*(.30+1.2*v2)+vec3(.26,.095,.020)*warm+vec3(2.4,1.05,.27)*step(.972,sand)*raw*smoothstep(.2,.8,vQ))*uBorn2.y;}
+  float warm=exp(-abs(q-.90)*(q>.90?9.:16.));gold=(uBnC*8.*seam*(.30+1.2*v2)+uBnC*uBnC*.05+uBnC*.24*warm+uBnC*2.4*step(.972,sand)*raw*smoothstep(.2,.8,vQ))*uBorn2.y;}
+ if(uBorn2.y>0.&&uBorn.w>0.&&uBorn2.x>1.){float q0=(uBorn.z-distance(vP.xz,uBorn.xy)-max(vP.y,0.)*.35)/uBorn.w,ink=smoothstep(.85,1.05,vQ)*smoothstep(1.95,1.15,q0);
+  if(ink>.003){
+  #ifdef TERRAIN
+  float l=isoline(vP.y*12.5,1.1)*.45+isoline(vP.y*2.5,1.7);
+  #else
+  float l=isoline(vP.y*4.,1.2)*.5;
+  #endif
+  gold+=uBnC*(l*(1.1+2.6*exp(-abs(q0-1.05)*7.)))*ink*ink;}}
  #endif
  // dissolve: matter turns to rising water
  #ifdef CUT
@@ -365,6 +376,10 @@ ${GORE.g}
  #ifdef BORN
  col+=gold;
  #endif
+ #if !defined(REFL)&&defined(GLOW)
+ if(uFront.w>.004){vec2 f2=vP.xz-uFront.xy;float fl=max(length(f2),.3),fd=uFront.z-3.-fl;vec3 fn=normalize(vec3(f2/fl*(fd<0.?-1.:1.),.45).xzy);
+  col+=uBnC*(alb*(.25+max(dot(N,fn),0.))+fsch(f0,nv)*pow(max(dot(reflect(-V,N),fn),0.),6.)*(1.-rough))*uFront.w*1.5*smoothstep(46.,16.,uFront.z)/(1.+fd*fd*.22)*exp(-max(vP.y-1.,0.)*.28);}
+ #endif
  #ifdef REFL
  float f=1.-exp(-pow(dist*uFogD*.55,1.2));col=mix(col,fogCol(-V),f);
  #endif
@@ -384,7 +399,7 @@ in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d;
 #else
 uniform mat4 uM;
 #endif
-uniform mat4 uVP;uniform vec3 uLo;uniform float uExt;uniform vec4 uPt;uniform vec3 uSilt;uniform vec3 uAmbU;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform vec2 uRes;out vec3 vG;flat out vec3 vS;
+uniform mat4 uVP;uniform vec3 uLo;uniform float uExt;uniform vec4 uPt;uniform vec3 uSilt;uniform vec3 uBnC;uniform vec3 uBnD;uniform vec3 uAmbU;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform vec2 uRes;out vec3 vG;flat out vec3 vS;
 float hs(float n){return fract(sin(n)*43758.5453);}
 void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 p;
 #ifdef INST
@@ -401,7 +416,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 p;
  vec3 v0=veil(p,h,0.);float u=1.-smoothstep(-.6,.62,t),u1=1.-smoothstep(-.6,.62,t-.035);
  vec3 w=p+veil(p,h,u)*u*(.3+.7*u),w1=p+veil(p,h,u1)*u1*(.3+.7*u1);w.y=max(w.y,.02);w1.y=max(w1.y,.02);vec4 c=uVP*vec4(w,1.),c1=uVP*vec4(w1,1.);if(c.w<.5||c1.w<.5)return;
  float near=smoothstep(.10,.60,t);float d2=dot(w-uPL[0].xyz,w-uPL[0].xyz);vec3 lamp=uPC[0].rgb*(2.4/(d2+3.));
- float spark=step(.86,h.z);vG=uSilt*(.5+1.2*h.x)*(uAmbU*1.7+lamp)*on+(vec3(2.6,1.05,.24)*(near*(.10+1.7*spark)+spark*.22)+vec3(.10,.42,.46)*(1.-near)*spark*.35)*uBorn2.y*on;
+ float spark=step(.86,h.z);vG=uSilt*(.5+1.2*h.x)*(uAmbU*1.7+lamp)*on+(uBnC*2.6*(near*(.10+1.7*spark)+spark*.22)+uBnD*(1.-near)*spark*.35)*uBorn2.y*on;
  vec2 d=(c.xy/c.w-c1.xy/c1.w)*uRes*.5;float L=min(length(d),uPt.y*2.5)*(uBorn2.x<1.?.3:1.),sz=clamp(uPt.x*(.6+h.y*.9+spark*.4)/c.w,uPt.w,uPt.y);
  gl_PointSize=sz+L;vS=vec3(d/max(length(d),1e-3)*vec2(1.,-1.),sz/(sz+L));gl_Position=c;}`;
 const FS_GRAIN = `in vec3 vG;flat in vec3 vS;out vec4 o;void main(){if(vS.z<.8){vec2 q=gl_PointCoord*2.-1.;float a=abs(dot(q,vec2(-vS.y,vS.x)));if(a>vS.z)discard;}o=vec4(vG,0.);}`;
@@ -409,15 +424,15 @@ const FS_GRAIN = `in vec3 vG;flat in vec3 vS;out vec4 o;void main(){if(vS.z<.8){
 const VS_SILT =
   GLSL_COMMON +
   `
-uniform mat4 uVP;uniform vec4 uB;uniform vec4 uFr;uniform vec4 uPt;uniform vec3 uSilt;uniform vec3 uAmbU;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform sampler2D uHgt;uniform vec4 uHR;out vec3 vG;flat out vec3 vS;
+uniform mat4 uVP;uniform vec4 uB;uniform vec4 uFront;uniform vec4 uPt;uniform vec3 uSilt;uniform vec3 uBnD;uniform vec3 uAmbU;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform sampler2D uHgt;uniform vec4 uHR;out vec3 vG;flat out vec3 vS;
 float hs(float n){return fract(sin(n)*43758.5453);}
 void main(){float i=float(gl_VertexID);vec3 h=vec3(hs(i*.7131+.3),hs(i*1.317+3.1),hs(i*2.113+7.7));gl_PointSize=1.;gl_Position=vec4(0.,0.,2.,1.);vG=vec3(0.);vS=vec3(0.,0.,1.);
  float a=h.x*TAU+uT*.013*(h.y-.5),r=sqrt(h.y)*uB.z;vec3 w=vec3(uB.x+sin(a)*r,0.,uB.y+cos(a)*r);
  vec4 n=textureLod(uCau,w.xz*.057+vec2(uT*.0041,uT*.0023),1.),m=textureLod(uCau,w.zx*.121-vec2(uT*.0052,0.),1.);
  w.xz+=(n.ba-.5)*5.;float lift=pow(h.z,2.4)*(1.+4.*smoothstep(.3,.9,m.g));w.y=max(texture(uHgt,(w.xz-uHR.xy)/uHR.zw).r,0.)+.03+lift+.10*sin(uT*.6+i);
- float wisp=smoothstep(.30,.56,m.b*.6+n.g*.35);float on=uB.w*smoothstep(1.,.7,distance(w.xz,uB.xy)/uB.z)*wisp;if(uFr.w>0.)on*=mix(1.,smoothstep(.0,3.5,distance(w.xz,uFr.xy)-uFr.z),uFr.w);if(on<.06+.5*hs(i*3.71))return;
+ float wisp=smoothstep(.30,.56,m.b*.6+n.g*.35);float on=uB.w*smoothstep(1.,.7,distance(w.xz,uB.xy)/uB.z)*wisp;if(uFront.w>0.)on*=mix(1.,smoothstep(.0,3.5,distance(w.xz,uFront.xy)-uFront.z),uFront.w);if(on<.06+.5*hs(i*3.71))return;
  vec4 c=uVP*vec4(w,1.);if(c.w<.6)return;float d2=dot(w-uPL[0].xyz,w-uPL[0].xyz);float sp=step(.93,h.x);
- vG=uSilt*(.5+h.y)*(uAmbU*1.6+uPC[0].rgb*2.6/(d2+2.))+sp*(.6+.4*sin(uT*(1.+h.z)+i))*(uPC[0].rgb*1.6/(d2+4.)+vec3(.05,.20,.21));gl_PointSize=clamp(uPt.x*(.5+h.z)/c.w,uPt.w,uPt.y);gl_Position=c;}`;
+ vG=uSilt*(.5+h.y)*(uAmbU*1.6+uPC[0].rgb*2.6/(d2+2.))+sp*(.6+.4*sin(uT*(1.+h.z)+i))*(uPC[0].rgb*1.6/(d2+4.)+uBnD*.47);gl_PointSize=clamp(uPt.x*(.5+h.z)/c.w,uPt.w,uPt.y);gl_Position=c;}`;
 // ─── simulated cloth: position, normal, tangent, uv come straight from the solver
 const VS_CLOTH =
   GLSL_COMMON +
@@ -499,10 +514,11 @@ const FS_WATER =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `in vec3 vP;out vec4 o;uniform sampler2D uRef;uniform sampler2D uHgt;uniform vec4 uHR;uniform sampler2D uHgt2;uniform vec4 uHR2;uniform float uHgtK;uniform sampler2D uRip;uniform vec4 uRR;uniform vec2 uRes;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uRefOn;uniform float uRain;${GORE.wd}
+  `in vec3 vP;out vec4 o;uniform sampler2D uRef;uniform sampler2D uHgt;uniform vec4 uHR;uniform sampler2D uHgt2;uniform vec4 uHR2;uniform float uHgtK;uniform sampler2D uRip;uniform vec4 uRR;uniform vec2 uRes;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uRefOn;uniform float uRain;uniform vec4 uFront;uniform vec3 uBnC;${GORE.wd}
 // rain leaves this water upward: each drop lets go with a ring
 vec3 lift(vec2 p,float s){vec2 g=p*s,c=floor(g);vec3 r=vec3(0.);float a=fract(sin(dot(c,vec2(12.99,78.23)))*43758.55),b=fract(a*917.3);float t=fract(uT*(.55+.5*b)+a*9.);vec2 d=g-c-.5-(vec2(a,b)-.5)*.5;float l=length(d),q=l-t*.46;float w=exp(-q*q*900.)*(1.-t)*step(l,.5);r.xy=d/max(l,.01)*w*sin(q*70.);r.z=w;return r;}
 vec3 wv(vec2 p){vec2 a=(texture(uCau,p*.085+vec2(.013,.009)*uT).ba-.5),b=(texture(uCau,p.yx*.21-vec2(.017,.021)*uT).ab-.5);return vec3(a*.075+b*.055,0.);}
+float l0(vec2 p){return texture(uCau,p*.31+vec2(.02,-.013)*uT).b;}
 void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)hg=mix(hg,texture(uHgt2,(p-uHR2.xy)/uHR2.zw).r,uHgtK);float dep=-hg;if(dep<-.012)discard;vec3 V=uEye-vP;float dist=length(V);V/=dist;
  float chop=0.;vec2 n=wv(p).xy*(.35+.65*smoothstep(0.,.25,dep));vec2 ru=(p-uRR.xy)/uRR.z+.5;if(all(greaterThan(ru,vec2(.01)))&&all(lessThan(ru,vec2(.99)))){float e=1./float(textureSize(uRip,0).x);float hx=texture(uRip,ru+vec2(e,0.)).r-texture(uRip,ru-vec2(e,0.)).r,hy=texture(uRip,ru+vec2(0.,e)).r-texture(uRip,ru-vec2(0.,e)).r;n+=vec2(hx,hy)*1.5;chop=abs(texture(uRip,ru).r)+length(vec2(hx,hy))*1.5;}
  if(uRain>0.&&dist<13.){float k=uRain*smoothstep(13.,5.,dist);vec3 a=lift(p,2.1),b=lift(p.yx+3.7,3.3);n+=(a.xy+b.yx*.8)*.55*k;}
@@ -512,7 +528,7 @@ void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)
  float sh=shadowAt(vP,vec3(0,1,0),1.,gl_FragCoord.xy);float ck=cookie(vP);vec3 H=normalize(uL+V);float sp=dggx(clamp(dot(N,H),0.,1.),.035)*.25;vec3 sc3=uLC*sh*ck;
  float d=max(dep,0.);float trans=exp(-d*5.5);vec3 tint=mix(vec3(.012,.055,.058),uFogB*.35,.35);float vis=visAt(vP+vec3(0,.4,0));vec3 body=tint*(uAmbU*1.2*vis+sc3*.10);
  vec3 pl=vec3(0),pl0=vec3(0);for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float dl=sqrt(d2);l/=dl;float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);vec3 h=normalize(l+V);pl0+=uPC[i].rgb*wn*wn/(d2+.6)*.32;pl+=uPC[i].rgb*wn*wn/(d2+.09)*(dggx(clamp(dot(N,h),0.,1.),.05)*.10*max(dot(N,l),0.)+tint*.35);}
- float al=1.-trans*(1.-F);float shore=smoothstep(-.012,.02,dep);vec3 c=rf*F+sc3*sp*F*3.+body*(1.-trans)+pl;c+=uRgC*glow*.75;
+ float al=1.-trans*(1.-F);float shore=smoothstep(-.012,.02,dep);vec3 c=rf*F+sc3*sp*F*3.+body*(1.-trans)+pl;c+=uRgC*glow*.75;if(uFront.w>.004){float fd=distance(p,uFront.xy)-uFront.z+3.;c+=uBnC*uFront.w*smoothstep(46.,16.,uFront.z)*(F*.9+.05+chop*2.)*(.4+l0(p))/(1.+fd*fd*.35);}
  // foam: a lace that comes and goes at the edge, and what feet and tails beat up
  float ln=texture(uCau,p*.42+vec2(.011,-.007)*uT).b,l2=texture(uCau,p*1.9-vec2(.013,.017)*uT).r,l3=texture(uCau,p.yx*1.27+vec2(.02,-.012)*uT).a;float wash=sin(uT*.55+ln*7.+p.x*.21)*.5+.5;
  float edge=smoothstep(.030+.050*wash,.0,abs(dep-.014-.035*wash));float foam=edge*smoothstep(.36,.85,ln*.55+l2*.75)*.62+smoothstep(.022,.0,abs(dep-.004))*.22*l3;foam=max(foam,smoothstep(.012,.075,chop)*smoothstep(.35,.85,l2*.7+l3*.55));
@@ -527,11 +543,14 @@ const FS_VOL =
   `
 #ifdef GLOW
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
+#define FRN (.35+1.3*texture(uCau,q.xz*.09+vec2(q.y*.16,-uT*.05)).g)
+#else
+#define FRN 1.
 #endif
-in vec2 uv;out vec4 o;uniform sampler2D uZ;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec3 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFr;uniform int uSln;uniform vec3 uSilt;
+in vec2 uv;out vec4 o;uniform sampler2D uZ;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec3 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;
 // banks of ground that has not decided: thick, slow, dark. The front of the light eats them away
 float siltAt(vec3 q){float s=0.;for(int i=0;i<uSln;i++){float d=distance(q.xz,uSl[i].xy)/uSl[i].z;s=max(s,uSl[i].w*smoothstep(1.,.35,d));}
- if(s<=0.)return 0.;if(uFr.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFr.xy)-uFr.z),uFr.w);float n=texture(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT).g,m=texture(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT).g;
+ if(s<=0.)return 0.;if(uFront.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFront.xy)-uFront.z),uFront.w);float n=texture(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT).g,m=texture(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT).g;
  return s*smoothstep(.55,1.25,n*.62+m*.50+s*.55-max(q.y-2.2,0.)*.075+.35*exp(-max(q.y,0.)*1.4));}
 void main(){float z=texture(uZ,uv).r;vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=h.xyz/h.w;vec3 d=p-uEye;float T=length(d);d/=T;bool skyp=z>=.99999;float TT=min(T,skyp?120.:T);
  float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d);float pt=0.;
@@ -545,6 +564,8 @@ void main(){float z=texture(uZ,uv).r;vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 
   {vec3 u=(q-uGLo)/uGSz;if(all(greaterThan(u,vec3(0.)))&&all(lessThan(u,vec3(1.)))){vec3 g=texture(uGlow,u).rgb;S+=g*g*.55;}}
   #endif
   if(uSln>0){float sl=siltAt(q);if(sl>0.){float sd=sl*1.15;vec3 l=q-uPL[0].xyz;vec3 lit=uSilt*(uAmbU*.42+uPC[0].rgb*2.6/(dot(l,l)+1.2));S=mix(S,lit,sd/(sd+den));den+=sd;}}
+  // the front itself: a low curtain of lit silt that runs outward
+  if(uFront.w>.004){float fd=distance(q.xz,uFront.xy)-uFront.z+3.,w=exp(-fd*fd*(fd>0.?.5:.10))*exp(-max(q.y,0.)*.55)*uFront.w*smoothstep(46.,16.,uFront.z)*FRN;if(w>.004){acc+=tr*uBnC*w*min(dt,3.)*.085;}}
   float ex=exp(-den*dt);acc+=tr*(1.-ex)*S;tr*=ex;}
  float R=TT-M;if(R>0.){float ex=exp(-R*uFogD*.55);acc+=tr*(1.-ex)*fc;tr*=ex;}
  if(skyp){tr=mix(1.,tr,smoothstep(.10,-.02,d.y));acc*=mix(.75,1.,smoothstep(.25,0.,d.y));}

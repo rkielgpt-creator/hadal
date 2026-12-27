@@ -74,7 +74,7 @@ Object.assign(R, {
       // the front has to pass the farthest corner before the tile is finished
       let far = 0;
       for (const s of t.statics) far = max(far, hypot(s.c[0] - f[0], s.c[2] - f[1]) + s.rad);
-      t.b = { x: f[0], z: f[1], r: 0, end: far + b.band * 1.6 + hi[1] * 0.35, age: 0, dir: 1, sd: random(), ...b };
+      t.b = { x: f[0], z: f[1], r: 0, end: far + b.band * (b.gold ? 2 : 1.6) + hi[1] * 0.35, age: 0, dir: 1, sd: random(), ...b };
       t.b.cap = t.hold === undefined ? 9 : t.hold;
     }
     this.tiles.set(t.key, t);
@@ -185,6 +185,7 @@ Object.assign(R, {
       if (t.b && !t.b.out && t.b.cap > 1 && t.b.gold && (!front || t.b.age < front.age)) front = t.b;
     }
     if (front) this.front = front;
+    if (front) this.wake(front, dt);
     const F = this.front;
     this.frontK = damp(this.frontK || 0, front ? 1 : 0, front ? 6 : 0.7, dt);
     if (F && !front) F.r += F.speed * dt; // the last front runs on after its tile has set
@@ -203,6 +204,39 @@ Object.assign(R, {
       .slice(0, 3)
       .map(a => a[1]);
   },
+  // the front runs over water as a ring of small rises, and every wick it passes catches
+  wake(b, dt) {
+    if (typeof World === 'undefined' || !World.height) return;
+    const c = this.rr;
+    this.wakeT = (this.wakeT || 0) + dt;
+    if (this.q && this.wakeT > 0.05 && b.r < 34) {
+      this.wakeT = 0;
+      for (let i = 0; i < 6; i++) {
+        const a = random() * TAU,
+          x = b.x + sin(a) * (b.r - 3),
+          z = b.z + cos(a) * (b.r - 3);
+        if (max(abs(x - c[0]), abs(z - c[1])) < c[2] * 0.45 && World.height(x, z) < -0.03) {
+          this.splash(x, z, 0.35, 0.05);
+          break;
+        }
+      }
+    }
+    for (const f of FX.flames) {
+      if (f.caught || f.still) continue;
+      const d = b.r - hypot(f.p[0] - b.x, f.p[2] - b.z);
+      if (d < 0 || d > b.band * 2 + 6) continue;
+      const k = this.stood(f.p);
+      if (f.caught === undefined) f.caught = k < 0.4 ? 0 : 1;
+      else if (k >= 0.4) {
+        f.caught = 1;
+        if (dist2(f.p, this.cam.pos) > 30) continue;
+        const col = f.col || (f.cold ? [0.2, 0.95, 1.05] : [1.5, 0.62, 0.16]),
+          p = [f.p[0], f.p[1] + f.s * 0.5, f.p[2]];
+        FX.flash(p, clamp(f.s * 5, 0.25, 1.1), vmul(col, 0.7), 0.4, 0);
+        if (f.s > 0.05) FX.embers(p, f.s > 0.12 ? 7 : 3, 0.5, vmul(col, 1.6));
+      }
+    }
+  },
   siltUniforms(p) {
     const l = this.nearBanks || [],
       a = (this._sl = this._sl || new Float32Array(12));
@@ -212,7 +246,8 @@ Object.assign(R, {
   },
   frontUniform(p) {
     const F = this.front;
-    F ? p.set('uFr', F.x, F.z, F.r, this.frontK) : p.set('uFr', 0, 0, 0, 0);
+    F ? p.set('uFront', F.x, F.z, F.r, this.frontK) : p.set('uFront', 0, 0, 0, 0);
+    p.set('uBnC', this.bornC).set('uBnD', this.bornD);
   },
   drawSilt(use) {
     const l = this.nearBanks || [];
@@ -647,6 +682,8 @@ Object.assign(R, {
         if (!p) {
           p = use(this.P[O_GRAIN[i + 1]]);
           p.set('uSilt', this.silt)
+            .set('uBnC', this.bornC)
+            .set('uBnD', this.bornD)
             .set('uPt', px * 0.016, this.q > 1 ? 7 : 5, 0.3, this.main.h > 900 ? 1.9 : 1.4)
             .set('uRes', this.main.w, this.main.h);
         }
