@@ -32,7 +32,7 @@
     { m: 'ven_anvil', role: [], w: 1, d: 0.7, h: 1, r: 0.42, lod: 11, solid: [[0, 0, 0.42]] },
     { m: 'ven_table', role: [], w: 2.2, d: 1.8, h: 1.1, r: 1, lod: 12, solid: [[-0.7, 0, 0.42], [0, 0, 0.42], [0.7, 0, 0.42]] },
     { m: 'ven_scale', role: [], w: 2.2, d: 2, h: 3, r: 1.1, lod: 14, solid: [[0, -0.85, 0.34]] },
-    { m: 'ven_runnel', role: [], w: 1.1, d: 3.05, h: 0.2, r: 0.6, lod: 13, noRefl: true, glow: [[0, 0.45, -0.75, 1.9, 0.62, 0.09, 6], [0, 0.45, 0.75, 1.9, 0.62, 0.09, 6]], solid: [[0, -1.1, 0.5], [0, -0.35, 0.5], [0, 0.35, 0.5], [0, 1.1, 0.5]] },
+    { m: 'ven_runnel', role: [], w: 1.1, d: 3.05, h: 0.2, r: 0.6, lod: 13, noRefl: true, glow: [[0, 0.45, -0.75, 1.9, 0.62, 0.09, 9], [0, 0.45, 0.75, 1.9, 0.62, 0.09, 9]], solid: [[0, -1.1, 0.5], [0, -0.35, 0.5], [0, 0.35, 0.5], [0, 1.1, 0.5]] },
   ];
   Regions.add('vents', {
     name: 'The Foundry of Black Smokers',
@@ -60,7 +60,7 @@
     undergrowth: [
       { kind: 'filaments', n: 9, patch: [0.19, -0.1, 0.35], zone: [0.4, 1, 0.8], foot: 0.8, s: [1, 2], low: 0.65 },
       { kind: 'tubeworms', n: 5, patch: [0.31, 0.24, 0.52], zone: [0.25, 1, 1], foot: 1.2, s: [0.7, 2.3], low: 0.6, keep: 1.5 },
-      { kind: 'sulphur', n: 3, patch: [0.42, 0.12, 0.45], zone: [0.5, 1, 1], foot: 1.6, s: [0.8, 2], low: 0.8, keep: 1.6 },
+      { kind: 'sulphur', n: 8, patch: [0.36, 0.25, 0.5], zone: [0.1, 0.55, 1], foot: 1.6, s: [0.8, 2], low: 0.8, keep: 1.6 },
       { kind: 'embers', n: 2.8, patch: [0.3, 0.04, 0.42], zone: [0.5, 1, 1], foot: 0.9, s: [1, 1.8], low: 0.8, keep: 2.5 },
     ],
     kit,
