@@ -1,6 +1,6 @@
 # Building and publishing Hadal
 
-Use Node 20 or newer and Python 3.10 or newer. The versioned game contains the baked meshes, animations, sound and voice. Recover the editable build inputs from the checked-in release after a fresh clone. The preparation step verifies digests and preserves locally changed assets.
+Use Node 20 or newer and Python 3.10 or newer. The versioned game contains the baked meshes, animations, sound and voice. Recover the editable build inputs from the checked-in release after a fresh clone. The preparation step verifies digests, preserves locally changed assets and bakes any new models. See [Sculpting and baking](BAKER.md).
 
 ```sh
 python3 tools/prepare.py
