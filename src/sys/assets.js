@@ -41,12 +41,16 @@ const Assets = {
         const d = yield* meshSteps(bin, m);
         if (k.off) return;
         v = new Mesh(d);
+      } else if (m && m.jpg) {
+        v = yield* Picture.unpack(bin, m);
+        if (k.off) return v && v.free();
       }
       if (n in this.all) console.warn(`"${n}" is in two packs; the one from ${k.name} wins`);
       this.all[n] = v;
       k.names.push(n);
       yield;
     }
+    for (const n in meta) if (meta[n] && meta[n].v && meta[n].map) this.all[n].pic = this.all[meta[n].map];
     if (k.keep) {
       k.meta = meta;
       k.bin = bin;
@@ -56,7 +60,7 @@ const Assets = {
     k.off = true; // a load still under way stops at its next step
     for (const n of k.names) {
       const v = this.all[n];
-      if (v instanceof Mesh) v.free();
+      if (v instanceof Mesh || v instanceof Picture) v.free();
       delete this.all[n];
     }
     k.names.length = 0;

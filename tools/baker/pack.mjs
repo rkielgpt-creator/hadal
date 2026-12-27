@@ -11,6 +11,7 @@
 //   bi, bw                 skinned meshes only: Uint8Array 4n bones, Float32Array 4n weights
 //   idx  Uint32Array       triangles, counter-clockwise from outside
 //   idx2 Uint32Array       the same mesh with fewer triangles, for when it is far away (optional)
+//   uv, map                meshes with a picture of their surface only (atlas.mjs): Float32Array 2n places in it, 0..1, and the picture's name
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -76,7 +77,7 @@ export function cacheOrder(idx, n, size = 24) {
   }
   return out;
 }
-const STRIDE = { pos: 3, nrm: 3, col: 4, mat: 4, lay: 1, scl: 1, bi: 4, bw: 4 };
+const STRIDE = { pos: 3, nrm: 3, col: 4, mat: 4, lay: 1, scl: 1, bi: 4, bw: 4, uv: 2 };
 // keeps only the vertices the triangles use, in order of first use
 export function compact(m) {
   const n = m.pos.length / 3, to = new Int32Array(n).fill(-1), from = [];
@@ -104,10 +105,10 @@ export function order(m) {
   return compact({ ...m, idx: cacheOrder(m.idx, n), ...(m.idx2 ? { idx2: cacheOrder(m.idx2, n) } : {}) });
 }
 
-// ───── numbers to bytes. q holds whole numbers already: p (3 lists), lay, scl, e (2 lists), b (8 or 16 byte lists), ix, ix2
+// ───── numbers to bytes. q holds whole numbers already: p (3 lists), lay, scl, e (2 lists), b (8 or 16 byte lists), ix, ix2, and uv (2 lists) if it has a picture
 export function encodeRaw(q) {
   const n = q.lay.length, k = q.ix.length, k2 = q.ix2 ? q.ix2.length : 0;
-  const out = Buffer.alloc(n * (6 + 2 + 4 + q.b.length) + 3 * (k + k2));
+  const out = Buffer.alloc(n * (6 + 2 + 4 + q.b.length + (q.uv ? 4 : 0)) + 3 * (k + k2));
   let o = 0;
   const zig = d => (d < 0 ? -d * 2 - 1 : d * 2);
   const wide = a => {
@@ -148,6 +149,8 @@ export function encodeRaw(q) {
     three(i, k2, zig(q.ix2[i] - p));
     p = q.ix2[i];
   }
+  o += 3 * k2;
+  if (q.uv) q.uv.forEach(wide);
   return out;
 }
 
@@ -186,15 +189,17 @@ export function encodeMesh(mesh, o = {}) {
     }
     for (const a of [m.bi, W]) for (let c = 0; c < 4; c++) b.push(Uint8Array.from({ length: n }, (_, i) => a[i * 4 + c]));
   }
-  const bin = encodeRaw({ p, e, b, lay: m.lay, scl: Uint8Array.from(m.scl, s => clamp(Math.round(s * 16), 1, 255)), ix: m.idx, ix2: m.idx2 });
+  const uv = m.uv && [0, 1].map(c => Int32Array.from({ length: n }, (_, i) => clamp(Math.round(m.uv[i * 2 + c] * 32767), 0, 32767)));
+  const bin = encodeRaw({ p, e, b, lay: m.lay, scl: Uint8Array.from(m.scl, s => clamp(Math.round(s * 16), 1, 255)), ix: m.idx, ix2: m.idx2, uv });
   const f = (x, d) => +x.toFixed(d);
   return {
-    head: { v: n, i: m.idx.length, i2: m.idx2 ? m.idx2.length : 0, lo: lo.map(x => f(x, 5)), ext: f(ext, 6), pb, nb, sk, off: 0, len: bin.length, hi: hi.map(x => f(x, 4)) },
+    head: { v: n, i: m.idx.length, i2: m.idx2 ? m.idx2.length : 0, lo: lo.map(x => f(x, 5)), ext: f(ext, 6), pb, nb, sk, off: 0, len: bin.length, hi: hi.map(x => f(x, 4)), ...(uv ? { map: m.map } : {}) },
     bin,
   };
 }
 
-// things: { name: mesh | any plain value }. Meshes may carry { pb, nb }. Names must be unique across the whole game
+// things: { name: mesh | any plain value }. Meshes may carry { pb, nb }. Names must be unique across the whole game.
+// Also { head, bin }, a mesh taken over from an old pack as it is (same in old.mjs), and { size, jpg }, a picture of a surface (wrap in atlas.mjs)
 export function writePack(dir, name, things) {
   const meta = {}, bins = [];
   let off = 0;
@@ -205,6 +210,13 @@ export function writePack(dir, name, things) {
       meta[k] = { ...head, off };
       off += bin.length;
       bins.push(bin);
+    } else if (t && t.head && t.bin) {
+      meta[k] = { ...t.head, off };
+      off += t.bin.length;
+      bins.push(t.bin);
+    } else if (t && t.jpg) {
+      meta[k] = { size: t.size, jpg: t.jpg.map(b => [(off += b.length) - b.length, b.length]) };
+      bins.push(...t.jpg);
     } else meta[k] = t;
   }
   fs.mkdirSync(dir, { recursive: true });
@@ -240,5 +252,6 @@ export function decodeRaw(buf, m) {
   }
   o += 3 * m.i;
   for (let i = 0, q = 0; i < ix2.length; i++) ix2[i] = q += zag(get(i, m.i2));
-  return { p, lay, scl, e, b, ix, ix2 };
+  o += 3 * ix2.length;
+  return { p, lay, scl, e, b, ix, ix2, ...(m.map ? { uv: [wide(), wide()] } : {}) };
 }
