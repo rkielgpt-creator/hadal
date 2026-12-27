@@ -307,13 +307,21 @@ class HeroMotion {
       E = smooth(0, 1, this.spent) * (1 - U) * (1 - this.dash);
     // which way are the hips pointing? they turn toward the way he is walking, and he backs up when that is behind him
     const dl = s > 0.5 ? atan2(lx, lz) : m.want > 0.1 ? wrapA(m.dir - m.yaw) : 0;
-    let lt = 0;
+    let lt = 0,
+      shuf = 0,
+      wary = 0;
     if (m.lock && (s > 0.35 || m.want > 0.1)) {
       const back = this.back ? abs(dl) > 1.45 : abs(dl) > 1.85;
       this.back = back;
       lt = back ? wrapA(dl + PI) : dl;
       lt = clamp(lt, -1.15, 1.15) * smooth(0.2, 1.6, max(s, m.want * 0.6));
+      const slow = 1 - smooth(2, 2.9, s);
+      shuf = smooth(0.75, 0.97, abs(sin(dl))) * slow;
+      wary = smooth(0.5, 0.95, -cos(dl));
+      lt *= 1 - 0.72 * shuf;
     } else this.back = false;
+    this.shuf = damp(this.shuf || 0, shuf, 7, dt);
+    this.wary = damp(this.wary || 0, wary, 7, dt);
     this.leg = damp(this.leg, lt, 9, dt);
     // stance
     const walk = smooth(0.25, 1.3, s),
@@ -341,6 +349,8 @@ class HeroMotion {
         heavy: 1 + 0.35 * U + 0.3 * E,
         limp: U * 0.9 * (1 - run),
         arms: lerp(0.55, 1, F),
+        shuffle: this.shuf,
+        back: this.wary,
       });
     else {
       P[g.hipR.o + 1] += this.leg * 0.7;
@@ -376,6 +386,8 @@ class HeroMotion {
     o.turn = this.turn;
     o.ground = this.rig.ground;
     o.limp = U;
+    o.shuffle = this.shuf;
+    o.back = this.wary;
     o.w = 0.12 + 0.02 * F;
     o.key = m.key;
     o.slack = m.clip && m.clip.slack;
