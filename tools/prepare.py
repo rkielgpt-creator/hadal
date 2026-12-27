@@ -75,8 +75,8 @@ def give_way():
             print(name, 'gives way:', ' '.join(sorted(set(meta) - set(keep))) or 'nothing')
 
 
-packed = {}
-for path, (length, digest, _) in json.loads(listing)['files'].items():
+packed, whole = {}, json.loads(listing)
+for path, (length, digest, _) in {**whole['files'], **whole.get('rich', {})}.items():
     if not re.fullmatch(r'(data|audio|voice)/[A-Za-z0-9_.-]+', path):
         continue
     kind, name = path.split('/')
