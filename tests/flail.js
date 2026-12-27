@@ -247,7 +247,7 @@ for (const how of ['blow', 'roll']) {
     return false;
   });
   check(n === 12 && !C.on && (Flail.list.length || a.landed0), how + ' did not end it');
-  step(300);
+  for (let i = 0; i < 480 && a.state !== 'fight'; i++) step(1); // some lie there longer than others
   check(a.state === 'fight' && !p.body.swordFree, how + ': ' + a.state);
 }
 // killed on the chain it still goes round, and its light goes with it

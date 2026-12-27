@@ -400,6 +400,7 @@ class Walker extends Creature {
     this.clip = null;
     if (G.token === this) G.token = null;
     this.set('down', 9);
+    this.stance = 0; // it gets up with all of its balance
     this.lie = rnd(0.25, 1.1) * (0.6 + this.mind.te.patient);
     this.voice('hurt');
     this.drop0(h, min(5, 2.4 + f * 0.6), { tone: 0.5, fade: 2.6, up: 0.4 + 0.5 * ((h && h.lift) || 0), reach: 1 });

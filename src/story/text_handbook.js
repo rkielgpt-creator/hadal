@@ -79,7 +79,7 @@ const Handbook = Registry('handbook page');
       text: [
         'Every blow wears down a foe’s balance as well as its life. Heavy strikes do it fastest. If you leave a foe alone, it steadies itself again.',
         'When its balance breaks, it stands open. Step in close and press {atk} for a finishing blow, which is worth many ordinary ones.',
-        'A keeper has a second, thinner bar under its life. When that bar is full, the keeper staggers.',
+        'Under every foe’s life is a second, thinner bar. It fills as the foe’s balance goes. When it is full, the foe staggers. If it burns bright, one heavy strike will fill it.',
       ],
     },
     cast: {

@@ -772,7 +772,7 @@ const VOICES = {
     own: 'choirBass',
     note: 0.67,
     hp: 150,
-    stanceMax: 92,
+    stanceMax: 100,
     mass: 2.1,
     flinch: 22,
     r: 0.44,
