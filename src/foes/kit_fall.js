@@ -17,6 +17,7 @@ function fallMove(p, q, n, dr, gy, lift, h2) {
     q[k + 2] = z;
   }
 }
+const FALL_RUB = 0.16; // how the ground holds what slides on it
 // w: how much of it the first of the two gives way. What one end takes and the other does not is shared out among the whole of it: no body pulls itself along
 function fallSticks(p, a, b, lo, hi, s, w, m) {
   let sx = 0,
@@ -334,6 +335,7 @@ class Fall {
     const { p, q, v, n, rig } = this;
     this.on = true;
     this.lid = null;
+    this.rub = FALL_RUB;
     this.t = 0;
     this.tone = o.tone === undefined ? 0.35 : o.tone;
     this.fade = o.fade || 2.2;
@@ -381,6 +383,14 @@ class Fall {
     const k = this.at[b] * 3;
     if (k < 0) return;
     for (let c = 0; c < 3; c++) this.q[k + c] -= vel[c] * this.h;
+  }
+  // its feet are taken from under it: they go off along d at s metres a second, and head and chest as much the other way, so that the whole of it goes on as it did
+  sweep(d, s) {
+    const legs = [15, 16, 17, 19, 20, 21],
+      top = [2, 3, 4, 5, 7, 11],
+      up = 0.34;
+    for (const b of legs) this.kick(b, [d[0] * s, up * s, d[2] * s]);
+    for (const b of top) this.kick(b, [-d[0] * s, -up * s, -d[2] * s]);
   }
   // how the whole of it is moving, metres a second
   drift() {
@@ -453,7 +463,7 @@ class Fall {
           fallHinge(p, at[11] * 3, at[12] * 3, at[13] * 3, -f[3], -f[4], -f[5], 0.006);
           this.aside();
         }
-        this.touch = fallFloor(p, q, r, g, n, 0.16);
+        this.touch = fallFloor(p, q, r, g, n, this.rub);
       }
       if (this.lid) this.press();
     }

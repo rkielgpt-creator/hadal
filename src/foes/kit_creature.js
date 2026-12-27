@@ -386,6 +386,14 @@ class Creature extends Foe {
     this.push[0] += h.dir[0] * k;
     this.push[1] += h.dir[2] * k;
   }
+  // it runs over something slippery at v (src/game/slick.js). Whoever can't fall is carried on, and has to find its feet again
+  skids(v) {
+    if (this.heft) return false;
+    this.reel({ dir: vnorm(v), p: this.pos.slice() }, 1.6);
+    this.push[0] += v[0] * 1.3;
+    this.push[1] += v[2] * 1.3;
+    return true;
+  }
   // knocked off its feet. Bodies that can fall say how, and return true
   fell(h, f) {
     return false;

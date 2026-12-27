@@ -787,7 +787,7 @@ class Player {
           w = c.near || 0.3;
         if (gap < w + 0.45) d *= sat((gap - w) / 0.45);
       }
-    } else if (st === 'roll') d *= this.mods.roll;
+    } else if (st === 'roll') d *= this.mods.roll * Slick.far(this);
     const a = this.moveYaw;
     this.pos[0] += sin(a) * d;
     this.pos[2] += cos(a) * d;
