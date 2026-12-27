@@ -208,39 +208,47 @@ chimney('ven_crag', {
   shelves: [{ y: 0.66, a: 1.1, w: 0.2, from: [0, 0.6, 0], t: 0.12 }],
 });
 
-// ───── tube worms: the only thing here that has come to live. White tubes, crowded, each with a red plume of fine blades that sifts the hot water
+// ───── tube worms: the only thing here that has come to live. White tubes, crowded, each with a red quill of fine blades that sifts the hot water
 {
-  const TUBE = 2, PLUSH = 25; // bone for the tubes: fine lines down their length. Velvet for the plumes, which are all soft edges
-  const worm = (q, s) => {
-    const { a, r, h, lean, open } = q, foot = [sin(a) * r, -0.05, cos(a) * r], out = [sin(a), 0, cos(a)], side = [cos(a), 0, -sin(a)], w = 0.1 * (hash(s, 1) - 0.5);
-    const at = v => V.mad(V.mad([foot[0], foot[1] + h * v, foot[2]], out, lean * h * max(v, 0) ** 1.6), side, w * sin(v * 5 + s) * v);
-    const R = 0.017 + 0.006 * hash(s, 2) + 0.004 * h, young = smooth(0.75, 0.45, h), age = hash(s, 3);
-    const parts = [stalk(at, v => R * (0.82 + 0.3 * v) * (1 + 0.1 * sin(v * 19 + s)), 5, (u, v) => {
-      const ring = 0.5 + 0.5 * sin(v * h * 55 + s), k = (0.8 + 0.28 * noise(v * 9, u * 2, s)) * (0.86 + 0.16 * ring);
-      return { c: mix(mix([0.42, 0.27, 0.15], [0.76, 0.7, 0.58], smooth(0, 0.45 + 0.3 * age, v)), [0.84, 0.8, 0.72], 0.6 * v * v).map(c => c * k), rough: 0.55, soft: 0.22, ao: lerp(0.3, 1, smooth(0.05, 0.55, v)), lay: TUBE, scl: 3.2 };
+  const TUBE = 27, PLUSH = 25; // ivory for the tubes: a few long cracks. Velvet for the quills, which are all fine strokes
+  const BLOOD = [[0.5, 0.012, 0.03], [0.66, 0.03, 0.03], [0.4, 0.01, 0.045]], PALE = [0.92, 0.6, 0.5];
+  const worm = ({ a, r, h, reach, open }, s) => {
+    const foot = [sin(a) * r, -0.06, cos(a) * r], turn = a + 0.7 * (hash(s, 1) - 0.5), out = [sin(turn), 0, cos(turn)], side = [cos(turn), 0, -sin(turn)], bend = 0.09 * (hash(s, 2) - 0.5), ph = hash(s, 3) * TAU;
+    // it leaves the crust leaning outward and then turns up
+    const path = t => V.mad(V.mad([foot[0], foot[1] + (h + 0.06) * t, foot[2]], out, reach * (1 - (1 - clamp(t)) ** 1.9)), side, bend * sin(t * 4.2 + ph) * t);
+    const at = v => path(v < 0.75 ? v * 1.24 : 0.93 + (v - 0.75) * 0.28), R = 0.02 + 0.009 * hash(s, 4) + 0.004 * h, old = hash(s, 5), grey = 0.86 + 0.2 * hash(s, 6);
+    const parts = [stalk(at, v => R * (0.86 + 0.16 * noise(v * 3, s, 1.5) * 2 + 0.34 * smooth(0.8, 1, v)), 4, (u, v) => {
+      const k = grey * (0.86 + 0.3 * noise(v * 5, u * 2, s)), rust = smooth(0.62 + 0.3 * old, 0.02, v);
+      return { c: mix([0.8, 0.75, 0.66], [0.36, 0.2, 0.1], rust * 0.9).map(c => c * k), rough: 0.5, soft: 0.2, ao: lerp(0.25, 1, smooth(0.05, 0.6, v)), lay: TUBE, scl: 2.2 };
     })];
-    const top = at(1), T = V.norm(V.sub(top, at(0.95))), X = V.norm(V.cross(T, [0.3, 0.1, 1])), Y = V.cross(X, T);
-    if (!open) return parts; // drawn in: nothing but the mouth of the tube
-    const n = 7, L = (0.2 + 0.1 * hash(s, 4)) * lerp(1, 0.62, young), W = L * 0.2, B = L * (0.17 + 0.06 * hash(s, 5));
+    const top = path(1), T = V.norm(V.sub(top, path(0.94))), X = V.norm(V.cross(T, [0.3, 0.1, 1])), Y = V.cross(X, T);
+    const ring = (f, o, y) => V.mad(V.mad(V.mad(top, T, y), X, cos(f) * o), Y, sin(f) * o);
+    if (!open) return [...parts, far(sheet(5, 1, (u, v) => ring(-u * TAU, R * 1.2 * (1 - v), -0.06 * v), (u, v) => ({ c: mix([0.6, 0.5, 0.4], [0.03, 0.01, 0.01], v), rough: 0.7, soft: 0.2, ao: 1 - v, lay: TUBE })), 5, [0, 2, 4, 5], [0, 1], [0, 2, 4, 5], [0, 1])]; // drawn in: a dark mouth
+    // the quill: six blades round a pale one, wound a little about each other, their tips at different heights
+    const n = 7, L = (0.3 + 0.2 * hash(s, 7)) * smooth(0.1, 1.1, h + 0.25), red = BLOOD[(hash(s, 8) * 3) | 0], wind = 0.5 + 0.9 * hash(s, 9), B = R * (0.75 + 0.45 * hash(s, 10));
     for (let i = 0; i < n; i++) {
-      const f = ((i + 0.5 * hash(s + i, 6)) / n) * TAU, O = V.add(V.mul(X, cos(f)), V.mul(Y, sin(f))), S = V.sub(V.mul(Y, cos(f)), V.mul(X, sin(f))), l = L * lerp(0.78, 1.06, hash(s + i, 7)), b = B * lerp(0.75, 1.25, hash(s + i, 8)), hue = hash(s + i, 9);
-      // a blade: out of the tube, bowed outward, its tip back over the middle
-      parts.push(far(sheet(1, 3, (u, v0) => {
-        const v = [0, 0.36, 0.72, 1][Math.round(v0 * 3)] + (v0 * 3 - Math.round(v0 * 3)) * 0.35, o = R * 0.5 + b * sin(clamp(v) * 2.55) ** 0.8, k = u * 2 - 1;
-        return V.mad(V.mad(V.mad(top, T, l * v - 0.012), O, o), S, k * W * (0.32 + 0.75 * sin(min(1, v * 0.95 + 0.08) * 3.05)));
-      }, (u, v) => ({ c: mix(mix([0.3, 0.012, 0.03], [0.74, 0.035 + 0.05 * hue, 0.05], smooth(0, 0.45, v)), [0.96, 0.36, 0.3], 0.6 * smooth(0.55, 1, v)), rough: 0.6, soft: 0.8, metal: (0.09 * v) / 1.35, glow: 0.035 + 0.05 * v, ao: lerp(0.45, 1, v), lay: PLUSH, scl: 7 })), 1, [0, 1], [0, 2, 3], [0, 1], [0, 1, 2, 3]));
+      const pale = i === 0, f0 = ((i + 0.4 * (hash(s + i, 11) - 0.5)) / n) * TAU, l = L * (pale ? 1 : lerp(0.66, 1.05, hash(s + i, 12))), W = R * (pale ? 0.42 : lerp(0.75, 1.05, hash(s + i, 13))), fray = pale ? 0 : hash(s + i, 14) ** 2, tint = 0.75 + 0.5 * hash(s + i, 15);
+      parts.push(far(sheet(1, 3, (u, v) => {
+        const q = clamp(v), o = R * 0.6 + B * sin(min(1, q * 1.25) * 2.2) - (R * 0.6 + B * 0.55) * smooth(0.45, 1, q) * (1 - fray * 1.5), w = W * (0.6 + 0.7 * sin(min(1, 0.12 + q * 0.95) * 3.1)) * (1 - 0.8 * smooth(0.68, 1, q)) * (u - 0.5) * 2, f = f0 + wind * q;
+        return V.mad(V.mad(ring(f, o, l * v - 0.015), X, -sin(f) * w), Y, cos(f) * w);
+      }, (u, v) => ({ c: (pale ? mix([0.5, 0.1, 0.08], PALE, smooth(0.1, 0.6, v)) : mix(mix([0.13, 0.004, 0.016], red, smooth(0, 0.55, v)), [0.86, 0.17, 0.1], 0.55 * smooth(0.5, 1, v))).map(c => c * tint * (u ? 1.12 : 0.8)), rough: 0.55, soft: 0.78, metal: (0.07 * v) / 1.35, glow: 0.02 + 0.03 * v, ao: lerp(0.35, 1, smooth(0, 0.6, v)), lay: PLUSH, scl: 6 })), 1, [0, 1], [0, 1, 3], [0, 1], [0, 1, 3]));
     }
     return parts;
   };
   M.ven_worms = () => {
-    const L = [];
-    for (let i = 0; i < 19; i++) {
-      const a = i * 2.39996 + 0.35 * hash(i, 11), r = 0.085 * sqrt(i + 0.3) * 1.18, mid = 1 - i / 19, h = lerp(0.5, 1.42, mid ** 0.7) * lerp(0.72, 1.06, hash(i, 12));
-      L.push(worm({ a, r, h, lean: 0.12 + 0.3 * (1 - mid) * lerp(0.6, 1.2, hash(i, 13)), open: hash(i, 14) > 0.12 }, i * 17 + 5));
+    const L = [], n = 25;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + 0.5 * hash(i, 21), out = sqrt((i + 0.4) / n), h = lerp(1.44, 0.42, out ** 1.5) * lerp(0.76, 1.05, hash(i, 22));
+      L.push(worm({ a, r: 0.36 * out, h, reach: 0.34 * out * lerp(0.55, 1.15, hash(i, 23)), open: i % 8 !== 5 }, i * 17 + 5));
+    }
+    // and between them the stumps of the dead ones, and the young
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.39996 + 1.3, r = 0.44 * sqrt((i + 1.5) / 17), h = 0.12 + 0.34 * hash(i, 24) * (1.3 - r), R = 0.018 + 0.012 * hash(i, 25), lean = 0.5 * r + 0.12 * (hash(i, 26) - 0.5), k = 0.7 + 0.35 * hash(i, 27);
+      L.push(far(sheet(3, 1, (u, v) => [sin(a) * (r + lean * h * 2 * v) + cos(-u * TAU + i) * R * (1 + 0.2 * v), -0.04 + (h + 0.04) * v + 0.03 * v * sin(u * TAU + i), cos(a) * (r + lean * h * 2 * v) + sin(-u * TAU + i) * R * (1 + 0.2 * v)], (u, v) => ({ c: mix([0.3, 0.17, 0.09], [0.66, 0.58, 0.47], v).map(c => c * k), rough: 0.65, soft: 0.1, ao: lerp(0.3, 0.9, v), lay: TUBE, scl: 2.2 })), 3, [0, 1, 2, 3], i & 1 ? [0] : [0, 1], [0, 1, 2, 3], [0, 1]));
     }
     // the crust they are rooted in
-    const paint = { c: [1, 1, 1], rough: 0.85, lay: SINTER, scl: 2.4, amp: 0.05, bump: (x, y, z) => 0.05 * grape(x, y, z, 6, 5), tone: (x, y, z) => mix(mix(BROWN, BLACK, smooth(0.1, -0.2, noise(x * 4, y * 4, z * 4, 3))), SULPHUR, 0.5 * smooth(0.15, 0.5, noise(x * 5, y * 5, z * 5, 9))) };
-    const crust = make(new Group([ball([0, -0.05, 0], [0.5, 0.13, 0.48], { paint }), ball([0.3, -0.05, 0.22], [0.26, 0.12, 0.22], { k: 0.08, paint }), ball([-0.28, -0.05, -0.2], [0.27, 0.1, 0.24], { k: 0.08, paint })]), { name: 'ven_worms, crust', h: 0.03, tris: 300, tris2: 60, tris3: 140, ao: 0.2 });
+    const paint = { c: [1, 1, 1], rough: 0.85, lay: SINTER, scl: 2.4, amp: 0.05, bump: (x, y, z) => 0.05 * grape(x, y, z, 6, 5), tone: (x, y, z) => mix(mix(BROWN, BLACK, smooth(0.1, -0.2, noise(x * 4, y * 4, z * 4, 3))), SULPHUR, 0.4 * smooth(0.2, 0.5, noise(x * 5, y * 5, z * 5, 9))) };
+    const crust = make(new Group([ball([0, -0.05, 0], [0.5, 0.13, 0.48], { paint }), ball([0.3, -0.05, 0.22], [0.26, 0.12, 0.22], { k: 0.08, paint }), ball([-0.28, -0.05, -0.2], [0.27, 0.1, 0.24], { k: 0.08, paint })]), { name: 'ven_worms, crust', h: 0.03, tris: 260, tris2: 60, tris3: 130, ao: 0.2 });
     const m = join(crust, L);
     console.log(`  ven_worms: ${m.idx.length / 3} → ${m.idx3.length / 3} → ${m.idx2.length / 3} triangles, ${m.lay.length} vertices`);
     return m;

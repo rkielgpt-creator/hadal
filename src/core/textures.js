@@ -233,9 +233,14 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
  else if(uL==22){ // net: twine knotted into diamonds. Height is also the cut-out
   vec2 w=vec2(fb(u,4,3,1),fb(u,4,3,5))*.055;vec2 q=vec2(u.x+u.y,u.x-u.y)*7.+w*vec2(7.);vec2 f=fract(q)-.5;float wd=.085;float a=abs(f.x)/wd,b=abs(f.y)/wd;float ta=.5+.5*sin((f.y+f.x*.7)*TAU*7.),tb=.5+.5*sin((f.x+f.y*.7)*TAU*7.);
   float ha=a<1.?sqrt(1.-a*a)*(.70+.24*ta):0.,hb=b<1.?sqrt(1.-b*b)*(.70+.24*tb):0.;float k=length(f*vec2(1.,1.18))/.205;float hk=k<1.?sqrt(1.-k*k)*(.92+.08*sin(atan(f.y,f.x)*3.+k*7.)):0.;h=max(max(ha,hb),hk);r=.66+.2*ta;}
- else if(uL==23){ // cooled lava: ropy plates over deep cracks. The depth of the crack decides how it glows
-  vec2 q=u+vec2(fb(u,4,4,1),fb(u,4,4,9))*.10;vec3 v=vor(q*5.,5,6,1.),v2=vor(q*13.,13,4,1.);float c1=smoothstep(.0,.20,v.y-v.x),c2=smoothstep(.0,.13,v2.y-v2.x);float cm=step(.35,fract(v.z*7.));float rope=.5+.5*sin((q.y*15.+fb(u,5,3,3)*3.4+v.z*9.)*TAU);vec3 p=vor(u*48.,48,2,1.);
-  float pit=smoothstep(.30,.08,p.x)*step(.62,p.z);h=c1*mix(1.,c2*.72+.28,cm*.8)*(.62+.20*rope*rope+fb(u,9,5,3)*.55-pit*.25);h=.06+h*.94;r=.52+fb(u,10,4,2)*.6-.14*rope;}
+ else if(uL==23){ // cooled slag: a skin that wrinkled into ropes while it still ran, tore open as it shrank, and let its bubbles out. Its cracks open and close along their way, and their depth decides how they glow
+  vec2 w1=vec2(fb(u,3,4,1),fb(u,3,4,9)),tooth=vec2(fb(u,38,3,6),fb(u,38,3,7)),q=u+w1*.17+tooth*.012;vec2 e=vob(q*4.,4,5),e2=vob(q*10.+w1*.6,10,11);
+  float wide=smoothstep(-.20,.26,fb(u,4,3,21)+(e.y-.5)*.42),c1=e.y<.16?0.:pow(max(0.,1.-e.x/(.018+.17*wide)),.75)*(.45+.55*wide),near=smoothstep(.34,.04,e.x);
+  float wide2=smoothstep(.02,.26,fb(u,7,2,27)+(e2.y-.55)*.4)*(.35+.65*near),c2=pow(max(0.,1.-e2.x/(.012+.13*wide2)),.8)*wide2;
+  float calm=smoothstep(-.10,.16,fb(u,3,3,33)),run=q.y*11.+fb(u,2,3,35)*11.,rope=sqrt(1.-pow(abs(fract(run)*2.-1.),2.6)),fold=fb2(u+w1*.2,ivec2(3,22),3,8);
+  vec4 b1=vod(u*17.+w1*2.,17,41,1.),b2=vod(u*39.+w1*3.,39,43,1.);float many=smoothstep(.0,.24,fb(u,5,2,51)),d1=b1.z/(.16+.26*fract(b1.w*7.)),d2=b2.z/(.18+.2*fract(b2.w*5.)),h1=step(.72,b1.w)*(.3+.7*many),h2b=step(.6,b2.w)*many;
+  float pit=max(smoothstep(1.,.62,d1)*h1,smoothstep(1.,.5,d2)*h2b*.7),lip=smoothstep(1.7,1.08,d1)*smoothstep(.8,1.08,d1)*h1;
+  h=.70+(rope-.6)*.24*(1.-calm*.75)+fold*.22+fb(u,5,4,2)*.20+lip*.07-pit*.30+tooth.x*.05;h=mix(h,.06+.10*fb(u,14,3,4),clamp(max(c1,c2*.82),0.,1.));r=.40+calm*-.10+pit*.25+fb(u,12,4,2)*.42+c1*.35;}
  else if(uL==24){ // soot: fur of dust, flakes that curl, threads of cobweb
   vec3 v=vor(u*19.+fb(u,9,3,3)*1.4,19,5,1.);float fl=smoothstep(.0,.22,v.y-v.x)*step(.5,v.z);float th=1.-abs(fb(u,9,4,6))*7.;h=.36+fb(u,12,5,2)*.75+fl*.16+max(th,0.)*.10;r=.72+fb(u,16,3,5)*.4;}
  else if(uL==25){ // velvet: pile, crushed this way and that

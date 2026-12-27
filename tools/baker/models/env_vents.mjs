@@ -64,23 +64,7 @@ export const crust = v => {
 export const M = {};
 const add = (name, h, tris, tris2, list, o = {}) => (M[name] = () => make(new Group(list), { name, h, tris, tris2, ao: 0.7, touch: crust, ...o }));
 
-// ───── what the ground made (its chimneys and worms are in env_smokers.mjs)
-{
-  // slag tipped hot over the edge, one pour over another
-  const lap = Array.from({ length: 13 }, (_, i) => { const x = -2.25 + (i % 7) * 0.74 + (i > 6 ? 0.36 : 0), hi = i > 6; return ball([x, hi ? 1.35 : 0.5, hi ? -0.3 : 0.12 + 0.18 * sin(i * 2.4)], [0.55, hi ? 1.05 + 0.35 * sin(i * 1.9) : 0.85, hi ? 0.65 : 0.8], { k: 0.09, paint: CLINKER }); });
-  const crack = { ...CLINKER, glow: (x, y, z) => { const [a, b] = cells(x * 1.5, y * 1.1, z * 1.5, 61); return 0.75 * smooth(0.09, 0.015, b - a) * smooth(1.5, 0.3, y); }, tone: (x, y, z) => { const [a, b] = cells(x * 1.5, y * 1.1, z * 1.5, 61), k = smooth(0.09, 0.015, b - a) * smooth(1.5, 0.3, y); return [1 + 6 * k, 1 + 2 * k, 1]; } };
-  add('ven_slagwall', 0.06, 3600, 800, [box([0, 0.7, -0.35], [2.5, 1, 0.5], 0.2, { paint: crack }), lap.map(s => Object.assign(s, { paint: crack }))]);
-  add('ven_slag', 0.045, 1700, 420, [ball([0, 0.2, 0], [1.05, 0.75, 0.85], { paint: crack }), ball([0.5, 0.35, 0.35], [0.6, 0.62, 0.5], { k: 0.07, paint: crack }), ball([-0.55, 0.15, 0.4], [0.55, 0.45, 0.5], { k: 0.07, paint: crack }), ball([0.1, 0.75, -0.2], [0.5, 0.42, 0.45], { k: 0.07, paint: crack })]);
-}
-// ───── what the bellfounders built
-add('ven_stack', 0.06, 3000, 640, [
-  drum([0, 0.5, 0], 1.05, 0.5, 0.05, { paint: BRICK }),
-  lathe([0, 0, 0], [[0.86, 0.9], [0.72, 4.5], [0.6, 9.4], [0.74, 10], [0.62, 10.15]], 0.09, { paint: { ...FE, tone: (x, y, z) => { const s = smooth(6, 10, y), q = FE.tone(x, y, z); return q.map(v => v * (1 - 0.6 * s)); } } }),
-  [1.6, 3.4, 5.2, 7, 8.8].map(y => [ring([0, y, 0], 0.9 - y * 0.03, 0.055, { paint: FE }), rivets(12, 0.95 - y * 0.03, y, 0.035)]),
-  drum([0, 9.7, 0], 0.55, 0.08, 0.02, { paint: EMBER }),
-  beam([0.9, 0, 0.55], [0.55, 9, 0.35], 0.025, 0.025), beam([0.6, 0, 0.95], [0.32, 9, 0.6], 0.025, 0.025),
-  Array.from({ length: 17 }, (_, i) => { const t = i / 17; return bar([0.89 - 0.35 * t, 0.5 * i + 0.3, 0.55 - 0.2 * t], [0.6 - 0.28 * t, 0.5 * i + 0.3, 0.95 - 0.35 * t], 0.022, 0.022, { paint: FE }); }),
-]);
+// ───── what the bellfounders built (what the ground made is in env_smokers.mjs, what they threw away and their stacks are in env_slag.mjs)
 {
   const mouth = [0, 0.95, 1.5];
   add('ven_furnace', 0.05, 6000, 1300, [
@@ -198,8 +182,8 @@ add('ven_clinker', 0.02, 420, 130, Array.from({ length: 9 }, (_, i) => { const a
 }
 // how far off each of them takes its far version, as its kit in src/regions/vents.js has it. What stands on the horizon (ven_far) has none
 const lod = {
-  ven_clinker: 8, ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_table: 12, ven_slag: 13, ven_lamp: 13, ven_hook: 13, ven_mould: 13, ven_brokenbell: 13, ven_tub: 13, ven_runnel: 13,
-  ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_slagwall: 16, ven_gate: 18, ven_bell: 18, ven_crane: 18, ven_furnace: 20, ven_stack: 22,
+  ven_clinker: 8, ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_table: 12, ven_lamp: 13, ven_hook: 13, ven_mould: 13, ven_brokenbell: 13, ven_tub: 13, ven_runnel: 13,
+  ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_gate: 18, ven_bell: 18, ven_crane: 18, ven_furnace: 20,
 };
 export default () => {
   const want = (process.env.ONLY || '').split(',').filter(Boolean), out = {};
