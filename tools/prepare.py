@@ -8,6 +8,8 @@ import re
 import subprocess
 import zlib
 
+from mend import mend
+
 root = Path(__file__).resolve().parents[1]
 v = json.loads((root / 'version.json').read_bytes())
 if not re.fullmatch('[a-f0-9]{10}', v['hash']):
@@ -65,6 +67,7 @@ for path, (length, digest, _) in json.loads(listing)['files'].items():
             if len(raw) != pack['size']:
                 raise ValueError('Bad pack size ' + name)
         stem = Path(name).stem
+        raw = mend(stem, pack['meta'], raw)
         published[stem] = pack['meta'], raw
         if not (build / name).exists() or not (build / (stem + '.bin')).exists():
             put(build / name, json.dumps(pack['meta'], separators=(',', ':')).encode())
