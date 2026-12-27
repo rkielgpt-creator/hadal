@@ -112,7 +112,7 @@ const rate = x => {
   return e(10500) < all ? 24000 : e(14500) < all * 4 ? 32000 : 44100;
 };
 // to a file, because the header that tells players where the sound truly begins is written last
-// q: 4 is plain, 6 is for what is heard from afar, 9 for what goes on and on there
+// q: 4 is plain, 6 is for what is heard from afar, 7 if it lasts, 9 for what goes on and on there
 const mp3 = (q, sr, ...x) => {
   const f = path.join(os.tmpdir(), `hadal-${process.pid}-${threadId}.mp3`),
     r = spawnSync('ffmpeg', ['-v', 'error', '-i', '-', '-ar', String(sr), '-c:a', 'libmp3lame', '-q:a', q, '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-y', f], { input: wav(...x), maxBuffer: 1 << 28 });
@@ -132,9 +132,10 @@ if (!isMainThread) {
     }
     const { x, vol } = render(s),
       keep = rate(x),
-      far = /amb_/.test(s.pack),
-      sr = far && s.q.loop ? keep : D.SR; // a loop lasts long: its file holds no more than will be kept of it
-    parentPort.postMessage({ k, vol, n: x.length, rate: keep, sr, data: workerData.listen ? wav(x) : mp3(!far ? '4' : s.q.loop ? '9' : '6', sr, x) });
+      far = /amb_/.test(s.pack) || s.q.far,
+      long = far && (s.q.loop || x.length > 1.2 * D.SR),
+      sr = long ? keep : D.SR; // what lasts long: its file holds no more than will be kept of it
+    parentPort.postMessage({ k, vol, n: x.length, rate: keep, sr, data: workerData.listen ? wav(x) : mp3(!far ? '4' : s.q.loop ? '9' : long ? '7' : '6', sr, x) });
   });
 } else {
   const all = await recipes(),
