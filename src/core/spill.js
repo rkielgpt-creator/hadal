@@ -99,19 +99,20 @@ void put(float f,float r,float z,float heat,float mx,float fr,vec2 nb){
 #endif
 }`;
 const VS_BEAD = `layout(location=0) in vec4 b_a;layout(location=1) in vec4 b_b;layout(location=2) in vec4 b_c;layout(location=3) in vec4 b_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uFw;uniform vec3 uU;uniform float uPix;uniform float uBig;
-out vec2 vQ;out float vZ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;flat out vec2 vE;
+out vec2 vQ;out float vZ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;flat out vec4 vE;
 // a: one end and its radius, b: the other. c: second colour, froth, heat, how thin the neck between them is (below nought: one long drop). d: seed, lumps, and where
 // the thread of the second colour lies at either end: it winds through a stream without a break
 // far off a small drop is drawn as large as it must be to be seen, near by as fine as it is: from where the player looks, a true drop is less than a pixel. What is large needs no help
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.2,k=clamp(.44+el*.33,.5,2.5)*uBig;k=mix(k,min(k,1.),smoothstep(.0022,.0062,max(b_a.w,b_b.w))*.85);float t0=b_a.w*k,t1=b_b.w*k,r0=max(t0,mn),r1=max(t1,mn);float am=min(1.,max(t0,t1)/mn);
  vec3 u=b_a.xyz-b_b.xyz;u-=f*dot(u,f);float L=length(u);u=L>1e-5?u/L:uU;vec3 s=cross(u,f);float rm=max(r0,r1)*1.12;
- vQ=vec2(q.x*rm*1.36,q.y>0.?L+r0*1.36:-r1*1.36);vG=vec4(r0,r1,max(L,1e-5),max(am*am,.33)*smoothstep(.10,.30,el));vC=b_c;vE=b_d.zw;vD=vec4(b_d.xy,mn,el);vec3 p=b_b.xyz+s*vQ.x+u*vQ.y;vZ=dot(p-uEye,uFw);gl_Position=vG.w<.2?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);}`;
+ vQ=vec2(q.x*rm*1.36,q.y>0.?L+r0*1.36:-r1*1.36);vG=vec4(r0,r1,max(L,1e-5),max(am*am,.33)*smoothstep(.10,.30,el));vC=b_c;vE=vec4(b_d.zw,exp(-L*L/(2.4*r0*r0)),exp(-L*L/(2.4*r1*r1)));vD=vec4(b_d.xy,mn,el);vec3 p=b_b.xyz+s*vQ.x+u*vQ.y;vZ=dot(p-uEye,uFw);gl_Position=vG.w<.2?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);}`;
 const FS_BEAD =
   GLSL_POOL +
-  `in vec2 vQ;in float vZ;flat in vec4 vG;flat in vec4 vC;flat in vec4 vD;flat in vec2 vE;
+  `in vec2 vQ;in float vZ;flat in vec4 vG;flat in vec4 vC;flat in vec4 vD;flat in vec4 vE;
 void main(){float L=vG.z,t=clamp(vQ.y/L,0.,1.);
- // two drops on a thread keep their roundness, and between them the thread goes thin, the thinner the further it is drawn
- float a1=t*L,a0=L-a1,th=max(min(vG.x,vG.y)*(1.-vC.w),vD.z*.8),r=min(th+(vG.x-th)*exp(-a0*a0/(2.4*vG.x*vG.x))+(vG.y-th)*exp(-a1*a1/(2.4*vG.y*vG.y)),max(vG.x,vG.y));
+ // two drops on a thread keep their roundness, and between them the thread goes thin, the thinner the further it is drawn. At either end it has just the width it is told
+ // there, or a thread made of short pieces has steps in it
+ float a1=t*L,a0=L-a1,th=max(min(vG.x,vG.y)*(1.-vC.w),vD.z*.8),r=min(th+(vG.x-th)*clamp((exp(-a0*a0/(2.4*vG.x*vG.x))-vE.z)/max(1.-vE.z,1e-4),0.,1.)+(vG.y-th)*clamp((exp(-a1*a1/(2.4*vG.y*vG.y))-vE.w)/max(1.-vE.w,1e-4),0.,1.),max(vG.x,vG.y));
  if(vC.w<0.)r=mix(vG.y,vG.x,t)*(.50+.62*sqrt(4.*t*(1.-t)+.03)); // alone: full in the middle, drawn to a point at its ends
  r*=1.+vD.y*sin(vQ.y/(r*1.9)+vD.x*40.);
  vec2 e=vec2(vQ.x,vQ.y-a1)/(r*WIDE);float x=dot(e,e);if(x>=1.)discard;float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float s=clamp((sz-vZ)/(r*1.2)+.7,0.,1.);if(s<=0.)discard;
@@ -196,7 +197,7 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=pt(q);if(a.x<.02)discard;vec4 
   vec3 h2=normalize(lv+V);n2=max(n2,0.);sp+=lc*n2*min(dggx(max(dot(N,h2),0.),max(al2,.03))*vsm(nv,n2,al2),14.)*fsch(vec3(uK2.z),max(dot(V,h2),0.));}
  for(int i=0;i<2;i++){vec3 lv=uRimD[i],h2=normalize(lv+V);float n2=max(dot(N,lv),0.);sp+=uRimC[i]*n2*(.3+.7*sh)*min(dggx(max(dot(N,h2),0.),max(al2,.06))*vsm(nv,n2,al2),6.)*fsch(vec3(uK2.z),max(dot(V,h2),0.))*.7;thr+=nt(uRimC[i])*pow(clamp(dot(D,lv),0.,1.),2.)*.16*(.3+.7*sh);}
  vec3 col=mix(bg*tr+near*thr*exp(-ab*T*.35)*(1.-exp(-milk*T*.8))*thin,c*E,op);
- if(uK3.y>.5){float sd=a.w/a.x;vec2 lq=vec2(dot(uL,uR),dot(uL,uU)),e=(vec2(fract(sd*7.3),fract(sd*17.9))-.5)*.8;float near_=smoothstep(2.5,7.,rb/px),dk=smoothstep(.46,.22,length(n.xy-e)+.10*sin(sd*50.+n.x*5.))*near_,lit=smoothstep(-.1,.9,dot(n.xy,-lq/max(length(lq),.2)));col*=1.-.45*near_*smoothstep(.6,1.,length(n.xy));col+=near*(E*.30+thr*.8)*lit*lit*(1.-.7*dk);col*=1.-.86*dk;}
+ if(uK3.y>.5){float sd=a.w/a.x;vec2 lq=vec2(dot(uL,uR),dot(uL,uU)),e=vec2(cos(sd*6.2832),sin(sd*6.2832))*.30;float near_=smoothstep(2.5,7.,rb/px),dk=smoothstep(.46,.22,length(n.xy-e)+.10*sin(sd*6.+n.x*5.))*near_,lit=smoothstep(-.1,.9,dot(n.xy,-lq/max(length(lq),.2)));col*=1.-.45*near_*smoothstep(.6,1.,length(n.xy));col+=near*(E*.30+thr*.8)*lit*lit*(1.-.7*dk);col*=1.-.86*dk;}
  float F=mix(uK2.z*1.6,uK2.z+(1.-uK2.z)*pow(1.-nv,5.),smoothstep(1.,7.,rb/px));vec3 en=textureLod(uEnv,reflect(D,N),.6+al2*3.).rgb*(.25+.75*sh);col=mix(col,en,clamp(F*1.25,0.,1.))+sp;
  // what glows of itself: metal that has not cooled, brightest where it is thick, dark where a skin has formed on it. And light, which gathers at its rims and in its thick
  // places, and is only a veil where it is thin
@@ -2331,14 +2332,15 @@ const Spill = {
         ag = a / threadLasts(this.A[k], sd, B.r[i]),
         // drawn out it grows thin, for there is only so much in it. What runs out of a wound is fed from behind and stays full
         st = roe ? 0.92 : min(0.92, max((1.05 * d) / (s.hold + 0.03), 0.95 * ag * ag, f & 72 ? 0 : 1 - sqrt(min(1, (2.4 * r) / max(d, 1e-4))))),
-        r1 = B.r[j];
+        r1 = B.r[j],
+        bd = d < 2.2 * (r + r1) ? 1 : bend; // two that all but touch are one piece: there is nothing to bend
       let q = o;
       D[o] = B.x[i];
       D[o + 1] = B.y[i];
       D[o + 2] = B.z[i];
       D[o + 3] = r;
-      for (let h = 1; h <= bend; h++) {
-        const u = h / bend,
+      for (let h = 1; h <= bd; h++) {
+        const u = h / bd,
           u2 = u * u,
           u3 = u2 * u,
           w0 = -0.5 * u + u2 - 0.5 * u3,
@@ -2348,10 +2350,10 @@ const Spill = {
         D[q + 4] = B.x[x0] * w0 + B.x[i] * w1 + B.x[j] * w2 + B.x[x3] * w3;
         D[q + 5] = B.y[x0] * w0 + B.y[i] * w1 + B.y[j] * w2 + B.y[x3] * w3;
         D[q + 6] = B.z[x0] * w0 + B.z[i] * w1 + B.z[j] * w2 + B.z[x3] * w3;
-        D[q + 7] = (r + (r1 - r) * u) * (h === bend ? 1 : 1 - st * 0.8);
-        D[q + 11] = bend > 1 ? st * 0.35 : st;
+        D[q + 7] = (r + (r1 - r) * u) * (h === bd ? 1 : 1 - st * 0.8);
+        D[q + 11] = bd > 1 ? st * 0.35 : st;
         D[q + 15] = lerp(sd, B.s[j], u);
-        if (h === bend) break;
+        if (h === bd) break;
         const n = m++ * 16;
         D.copyWithin(n, q, q + 16);
         for (let c = 0; c < 4; c++) D[n + c] = D[q + 4 + c];
