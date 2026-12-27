@@ -5,11 +5,9 @@ const PI = Math.PI,
   { sin, cos, abs, sqrt, min, max, floor, exp, pow, atan2, acos, random, sign, round } = Math;
 // Math.hypot itself takes any number of arguments, which costs it a list on the heap at every call, and it is called for every distance in the game.
 // This is the same sum for two to four numbers, step for step (largest taken out, compensated sum, one root): every result is the same to the bit.
-// How many came is told from which are there, not from the list of them: asking for that list makes it, on the heap, at every call from code the
-// engine has not yet worked out (46 KB a frame in a fight, measured). Nobody hands it more than four, or an empty place in the middle.
-const hypot = function (a, b, c, d, x) {
-  const n = d !== undefined ? 4 : c !== undefined ? 3 : 2;
-  if (b === undefined || x !== undefined) return c === undefined && d === undefined && x === undefined ? (a === undefined ? 0 : Math.hypot(a)) : Math.hypot(a, b, c, d, x);
+const hypot = function (a, b, c, d) {
+  const n = arguments.length;
+  if (n < 2 || n > 4) return Math.hypot.apply(Math, arguments);
   a = +a;
   b = +b;
   let nan = a !== a || b !== b,
