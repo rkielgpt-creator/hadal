@@ -27,6 +27,49 @@ const put = q => {
 const seen = q => abs(q[0]) < 1 && abs(q[1]) < 1;
 const share = a => a.reduce((x, y) => x + y, 0) / max(1, a.length);
 
+// ───── the great foes of the Shoal stand clear of their name and their life
+const great = async () => {
+  for (const k of ['wee', 'port']) {
+    screen(k);
+    for (const id of ['hermit', 'ondrel']) {
+      Shoal[id].dead = false;
+      G.restage(true);
+      p.reset([0, 0, id === 'hermit' ? 49 : 88], 0);
+      G.easy = 1;
+      step(3);
+      for (let i = 0; i < 400 && !Shoal[id].foe; i++) {
+        step(1);
+        await new Promise(r => setTimeout(r, 1));
+      }
+      const f = Shoal[id].foe;
+      check(f, 'no ' + id);
+      for (const o of G.foes) if (o !== f) o.dormant = true;
+      if (id === 'ondrel') {
+        Shoal.met = true;
+        Shoal.begin(f, true);
+      } else if (f.rouse) f.rouse(true);
+      f.hp = f.maxHp = 1e6;
+      const V = VIEW[k], ok = [];
+      for (let i = 0; i < 1500; i++) {
+        hand.think(null);
+        step(1);
+        p.hp = p.maxHp;
+        p.st = max(p.st, 30);
+        if (i % 30 === 0) await null;
+        if (G.cine || G.rc || G.cut || p.lock !== f) continue;
+        const top = put([f.pos[0], G.crownOf(f), f.pos[2]])[1], feet = put(p.pos)[1];
+        ok.push(top < V.top[1] + 0.12 && feet > V.low[1] - 0.12 && seen(put(f.core())) ? 1 : 0);
+      }
+      if (ENV.LOOK) console.log(k, id, 'whole and clear of the bar', share(ok).toFixed(3), 'of', ok.length);
+      // the hermit leaps higher than any picture, and lives between banks and columns that leave the eye little room
+      check(ok.length > 300 && share(ok) > (id === 'hermit' ? 0.4 : 0.8), k + ' ' + id + ': whole only ' + share(ok) + ' of ' + ok.length);
+      G.bossF = null;
+      f.dormant = true;
+      p.lock = null;
+    }
+  }
+};
+
 // ───── fights
 // at most so much of the time: he is cut off, his foe is out of the picture (once the view has had time to turn to that one), or stands behind his back
 const MOST = { wee: { cut: 0.12, lost: 0.03, behind: 0.2 }, port: { cut: 0.06, lost: 0.04, behind: 0.24 }, desk: { cut: 0.24, lost: 0.1, behind: 0.3 } };
@@ -69,6 +112,7 @@ for (const region of ENV.REGION ? [ENV.REGION] : ['shoal', 'parish', 'kelp', 've
       }
     }
   }
+  if (region === 'shoal') await great();
 }
 for (const k in all) {
   const T = all[k], most = MOST[k], top = a => a.slice().sort((x, y) => x - y)[floor(a.length * 0.999)];
@@ -79,48 +123,6 @@ for (const k in all) {
   check(share(T.in) < 0.03, k + ': the eye inside something ' + share(T.in));
   check(top(T.turn) < 4.3, k + ': turns at ' + top(T.turn));
   check(top(T.move) < 45, k + ': the eye jumps, ' + top(T.move) + ' m/s');
-}
-
-// ───── the great foes stand clear of their name and their life
-await hand.land('shoal');
-for (const k of ['wee', 'port']) {
-  screen(k);
-  for (const id of ['hermit', 'ondrel']) {
-    Shoal[id].dead = false;
-    G.restage(true);
-    p.reset([0, 0, id === 'hermit' ? 49 : 88], 0);
-    G.easy = 1;
-    step(3);
-    for (let i = 0; i < 400 && !Shoal[id].foe; i++) {
-      step(1);
-      await new Promise(r => setTimeout(r, 1));
-    }
-    const f = Shoal[id].foe;
-    check(f, 'no ' + id);
-    for (const o of G.foes) if (o !== f) o.dormant = true;
-    if (id === 'ondrel') {
-      Shoal.met = true;
-      Shoal.begin(f, true);
-    } else if (f.rouse) f.rouse(true);
-    f.hp = f.maxHp = 1e6;
-    const V = VIEW[k], ok = [];
-    for (let i = 0; i < 1500; i++) {
-      hand.think(null);
-      step(1);
-      p.hp = p.maxHp;
-      p.st = max(p.st, 30);
-      if (i % 30 === 0) await null;
-      if (G.cine || G.rc || G.cut || p.lock !== f) continue;
-      const top = put([f.pos[0], G.crownOf(f), f.pos[2]])[1], feet = put(p.pos)[1];
-      ok.push(top < V.top[1] + 0.12 && feet > V.low[1] - 0.12 && seen(put(f.core())) ? 1 : 0);
-    }
-    if (ENV.LOOK) console.log(k, id, 'whole and clear of the bar', share(ok).toFixed(3), 'of', ok.length);
-    // the hermit leaps higher than any picture, and lives between banks and columns that leave the eye little room
-    check(ok.length > 300 && share(ok) > (id === 'hermit' ? 0.4 : 0.8), k + ' ' + id + ': whole only ' + share(ok) + ' of ' + ok.length);
-    G.bossF = null;
-    f.dormant = true;
-    p.lock = null;
-  }
 }
 
 // ───── what it makes room for: a wall, something low, a post far from the eye and one before it, the ground where it rises
@@ -229,7 +231,7 @@ for (const id of kinds) {
   }
   const high = G.crownOf(mark) - mark.pos[1], top = put([mark.pos[0], mark.pos[1] + high, mark.pos[2]]), feet = put(p.pos);
   if (ENV.LOOK) console.log(id, 'high', high.toFixed(2), 'its crown at', top[1].toFixed(2), 'his feet at', feet[1].toFixed(2), 'from', G.cam.d.toFixed(1), 'm');
-  check(high > 0.5 && high < 7, id + ' is ' + high + ' m high');
+  check(high > 0.5 && high < 12, id + ' is ' + high + ' m high'); // the saint hangs up in the roof before he comes down
   check(top[1] < 0.8 && feet[1] > -1, id + ': not both of them whole ' + [top[1], feet[1]]);
   mark.dormant = false;
 }

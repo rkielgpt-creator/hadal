@@ -393,7 +393,7 @@ Object.assign(G, {
       }
       if (c.idle > 0.35 && !this.cut && !this.cine && this.mode === 'play') {
         const at = this.drift(),
-          by = this.aside(raw, dist, c.pitch, tx, at ? at[0] : n ? near[0].pos : null);
+          by = p.cast.on ? 0 : this.aside(raw, dist, c.pitch, tx, at ? at[0] : n ? near[0].pos : null); // he aims the anchor by where the eye looks
         if (by) spin = clamp(by * 2.2, -1.5, 1.5) * smooth(0.5, 1, c.idle);
         else if (at) {
           const a = wrapA(yawOf(p.pos, at[0]) - c.yaw);

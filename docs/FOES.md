@@ -19,7 +19,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 2. `D.clip(name, seconds, base, keys, facts)` makes a move. A key holds only the dials that change. Put the first and last keys on the stance.
 3. The constructor hands `super` the stats, `mesh`, `bones`, `dials`, `stance` (the pose it stands in), `ease`, `moves`, `loose` (springs: `[stiffness, damping]`) and `feet` (`homes`, `phase`, `stride`, …).
 4. `shape(P, dt)` turns the finished pose into bones: `K.root`, `K.T[i]` for a shift, `K.bend(i, nod, turn, tilt)`, `K.fk(a, b)`, then `K.limb(a, b, c, W, pole)` for each leg and arm, then the `Tail`s.
-5. `weapon(m)` gives `[a, b, radius]` in the world, or a list of them. `caps()` is what a sword can find. `core()` is its middle and `lockP()` where the camera looks.
+5. `weapon(m)` gives `[a, b, radius]` in the world, or a list of them. `caps()` is what a sword can find, and the top of it is how high the picture has to reach ([Camera](CAMERA.md)). `core()` is its middle and `lockP()` where the mark of the lock sits.
 6. `standing(B, dt)` is breath and fidgets. `over(P, dt)` is for what happens during a move: `this.at(t, 'key', fn)` runs once.
 7. `glow(dt)` and `lights(L)`. One light at most, and only if it means something.
 
@@ -94,7 +94,7 @@ Saint Ebb has two bodies on one skeleton, and `f.now` is the one that has him. `
 - `EbbLimb` is an arm or a leg that hangs, with a joint that gives one way only. `EbbChain` hangs, is cut, falls and heaps up. `EbbWeight` is the lead on its chain.
 - Somebody who has never stood sets his feet wide apart, lifts them too high, falls from one to the other and keeps his head level. `sure` goes from 0 to 1 in 45 seconds, and all of that goes with it.
 
-`breakOpen(seconds)` is what bells, loads and a parry call to bring a creature to its knees; a keeper that is no `Walker` has to have one. `tall` moves the camera back, from 0 (your size) to 1 (five metres), and with it a creature that goes up into the roof stays in the picture. `node tools/dry.mjs tests/ebb.js --seed 112` follows him through every move of both halves.
+`breakOpen(seconds)` is what bells, loads and a parry call to bring a creature to its knees; a keeper that is no `Walker` has to have one. `tall`, from 0 (your size) to 1 (five metres) and beyond, lets the camera stand farther back and lower. How far is worked out from `caps()` in every picture, so a creature that goes up into the roof stays in it. `node tools/dry.mjs tests/ebb.js --seed 112` follows him through every move of both halves.
 
 ## Arms like an octopus, strings and beads
 
