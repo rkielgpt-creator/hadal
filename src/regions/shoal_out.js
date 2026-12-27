@@ -41,6 +41,13 @@ Object.assign(Regions.defs.shoal, {
     open: 0.45,
     coat: { m: 'shingle', s: 0.7, much: 0.4, drift: 1, hues: [['#1f252b', 0.5], ['#49514e', 0.6], ['#a3967c', 0.62], ['#cf7f63', 0.5]] },
   },
+  undergrowth: [
+    { kind: 'eelgrass', n: 13, patch: [0.13, -0.02, 0.4], zone: [0.35, 1, 0.9], foot: 0.5, s: [1, 1.8], low: 0.5 },
+    { kind: 'featherstar', n: 1.4, patch: [0.35, 0.02, 0.4], zone: [0.35, 1, 1.2], foot: 1.4, s: [1, 1.6], low: 0.8, keep: 2.5 },
+    { kind: 'anemone', n: 2.4, patch: [0.5, 0.08, 0.45], zone: [0.4, 1, 1], foot: 1.6, s: [1, 1.7], low: 0.85, keep: 2 },
+    { kind: 'seafan', n: 1.4, patch: [0.3, 0, 0.45], zone: [0.05, 0.7, 1.5], foot: 1.8, y: [0.03, 9], s: [1.2, 2.6], keep: 2 },
+    { kind: 'scallop', n: 1.1, patch: [0.6, -0.1, 0.35], zone: [0.9, 1, 0.6], foot: 0.2, steep: 0.93, s: [0.8, 1.3], low: 1 },
+  ],
   kit: [
     { m: 'rock1', role: ['wall', 'bank'], s: [1.5, 2.5], sink: [0.15, 0.4], lean: 10, yaw: 'any', weight: 2, solid: [[0, 0, 0.8]], lod: 18 },
     { m: 'rock0', role: ['wall', 'bank'], s: [1.1, 2.4], sink: [0.1, 0.3], lean: 12, yaw: 'any', weight: 2, solid: [[0, 0, 1.15]], lod: 16 },

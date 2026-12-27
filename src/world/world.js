@@ -26,6 +26,7 @@ const World = {
   },
   leave() {
     if (this.shrink) this.shrink();
+    Undergrowth.leave();
     for (const s of this.statics) if (s.free) s.free();
     this.statics = R.statics = [];
     this.solids = [];
