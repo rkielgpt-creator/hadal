@@ -1,10 +1,10 @@
-// What breaks in the Foundry, in its parts (src/game/breaks_kinds.js): crucibles, a mould with a bell in it, a basket of coals on three legs. The whole ones are
+// What breaks in the Foundry, in its parts (src/game/breaks_kinds.js): crucibles, a mould with a bell in it, a basket of coals on three legs, a tub of water. The whole ones are
 // in env_vents.mjs, and MADE there is what they are made of: each thing is made again by itself, and cut up.
 import { Group, V, TAU, clamp, drum, fbm, hash, noise, smooth } from '../sdf.mjs';
 import { make } from '../mesh.mjs';
-import { Cleaver, crumble } from '../cleave.mjs';
+import { Cleaver, crumble, splinters } from '../cleave.mjs';
 import { Wreck } from './_crack.mjs';
-import { BELL, CLAY, EMBER, MADE, bell, crust } from './env_vents.mjs';
+import { BELL, CLAY, EMBER, MADE, STAVES, bell, crust } from './env_vents.mjs';
 const { sin, cos, max, floor, sqrt, atan2, PI } = Math;
 
 const UP = [0, 1, 0], flat = a => [sin(a), 0, cos(a)];
@@ -85,7 +85,34 @@ function lamp(W) {
   for (const p of C.pieces(0.0018, 3e-8)) W.part({ kind: 'coal', mat: 'stone', hold: 0.35 }, M => M.piece(p, { fresh: COAL }));
 }
 
+// ───── a tub of water: it opens at its seams, and every other stave snaps
+const WOOD = { c: [0.46, 0.34, 0.21], rough: 0.85, lay: 10, scl: 7, tone: (x, y, z) => 0.7 + 0.6 * noise(x * 60, y * 60, z * 60, 3) };
+function quench(W) {
+  const { staves, base, water, hoops, rings, tongs } = MADE.quench, o = { ao: 0.35 }, solid = s => new Cleaver(s).P;
+  const C = new Cleaver(one(staves, 0.016, 900, [hoops, base, water], o), { fine: 0.06 });
+  for (let i = 0; i < STAVES / 2; i++) { const a = (i / STAVES) * TAU; C.cut({ n: [cos(a), 0, -sin(a)], d: 0 }); }
+  const which = p => floor(((atan2(p.mid[0], p.mid[2]) / TAU + 1) * STAVES) % STAVES);
+  for (let i = 0; i < STAVES; i++) if (i % 2 || i === 4) C.cut({ n: UP, d: 0.2 + 0.16 * hash(i, 2, 6), tear: splinters(i * 3 + 1, 0.9) }, p => which(p) === i);
+  for (const p of C.pieces(0.0012, 2e-7)) W.part({ kind: 'stave', hold: p.mid[1] > 0.3 ? 0.9 : 1.1 }, M => M.piece(p, { fresh: WOOD }));
+  hoops.forEach((s, k) => {
+    const B = new Cleaver(one(s, 0.012, 260, [staves], o)), a = 0.7 + k * 1.3;
+    B.cut({ n: [cos(a), 0, -sin(a)], d: 0.001 });
+    for (const p of B.pieces(0.0012)) W.part({ kind: 'hoop', mat: 'iron', hold: 1.4, pts: 12 }, M => M.piece(p, { fresh: { ...BELL, c: [0.3, 0.28, 0.27] } }));
+  });
+  const D = new Cleaver(one(base, 0.016, 160, [staves], o), { fine: 0.1 });
+  D.cut({ n: [1, 0, 0.2], d: 0.03, tear: splinters(8, 0.7) });
+  for (const p of D.pieces(0.001)) W.part({ kind: 'board', hold: 0.8 }, M => M.piece(p, { fresh: WOOD }));
+  W.part({ kind: 'water', mat: 'cloth', hold: 0.4 }, M => solid(one(water, 0.012, 120, [staves], o)).forEach(p => M.piece(p, {})));
+  for (const s of rings) W.part({ kind: 'ring', mat: 'iron', hold: 1.2 }, M => solid(one(s, 0.008, 90, [staves], o)).forEach(p => M.piece(p, {})));
+  for (const s of tongs) W.part({ kind: 'tong', mat: 'iron', loose: true, pts: 12 }, M => solid(one(s, 0.012, 60, [staves, water], o)).forEach(p => M.piece(p, {})));
+}
+
 export const M = {
+  x_quench: () => {
+    const W = new Wreck();
+    quench(W);
+    return W.done('x_quench', { touch: 0.012, tie: (a, b) => (a.kind === 'stave' && b.kind === 'stave' ? 0.8 : 1) });
+  },
   x_crucibles: () => {
     const W = new Wreck();
     crucibles(W);
