@@ -348,11 +348,18 @@ class Hermit extends Foe {
         k = 12;
       }
       hitT.forEach((h, i) => {
+        // both are loudest as it comes down
+        if (c > h - 0.55 && !this.ev['c' + i]) {
+          this.ev['c' + i] = 1;
+          Snd.play('hermitAtk', { p: this.pos, v: 0.9, top: h - 0.08 - c });
+        }
+        if (c > h - 0.36 && !this.ev['w' + i]) {
+          this.ev['w' + i] = 1;
+          Snd.play('swingBig', { p: this.pos, r: 0.85, top: h - 0.06 - c });
+        }
         if (c > h - 0.16 && !this.ev['s' + i]) {
           this.ev['s' + i] = 1;
           this.ev.hit = 0;
-          Snd.play('swingBig', { p: this.pos, r: 0.85 });
-          Snd.play('hermitAtk', { p: this.pos, v: 0.9 });
         }
         if (c > h - 0.1 && c < h + 0.1) this.lash(28, 'heavy', true);
         if (c > h && !this.ev['g' + i]) {
@@ -370,6 +377,14 @@ class Hermit extends Foe {
       const w = 0.78,
         u = T - w,
         s = this.side;
+      if (u > -0.45 && !this.ev.c) {
+        this.ev.c = 1;
+        Snd.play('hermitAtk', { p: this.pos, v: 0.9, r: 1.08, top: 0.04 - u });
+      }
+      if (u > -0.22 && !this.ev.w) {
+        this.ev.w = 1;
+        Snd.play('swingBig', { p: this.pos, r: 0.95, top: 0.13 - u }); // loudest halfway round
+      }
       if (u < 0) {
         tip = at(0.5, 0.9, 2.3 * s);
         // wound up like a spring, low on the side it will strike from
@@ -389,11 +404,6 @@ class Hermit extends Foe {
         paw = (n, sd, al, fore) => (fore && sd === -s ? [0.1, 0.35, 0.35] : null);
         this.trailOn = 1;
         this.lash(22, 'light', true);
-        if (!this.ev.s) {
-          this.ev.s = 1;
-          Snd.play('swingBig', { p: this.pos, r: 0.95 });
-          Snd.play('hermitAtk', { p: this.pos, v: 0.9, r: 1.08 });
-        }
       } else {
         // it swings past, and has to catch itself
         const e = 1 - smooth(0.4, 0.95, u);
@@ -573,6 +583,7 @@ class Hermit extends Foe {
     this.side = random() < 0.5 ? 1 : -1;
     this.combo++;
     this.two = random() < 0.5 && this.hp < this.maxHp * 0.7;
+    if (s !== 'slam') Snd.play('hermitWind', { p: this.pos, v: 0.8 }); // before the leap it takes a longer one
   }
   done(c) {
     this.set('hunt');

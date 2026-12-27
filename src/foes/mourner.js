@@ -1590,14 +1590,15 @@ class Mourner extends Beast {
       z = q[2] - this.pos[2];
     return [c * x - s * z, q[1] - this.pos[1], s * x + c * z];
   }
-  voice(what, m) {
+  voice(what, m, o) {
     const p = this.jar.p,
-      say = (n, v = 1, r = 1) => Snd.play('mourner' + n, { p, v, r: r * (0.94 + 0.12 * ((this.seed * 7) % 1)) });
+      say = (n, v = 1, r = 1) => Snd.play('mourner' + n, { p, v, r: r * (0.94 + 0.12 * ((this.seed * 7) % 1)), of: this.pos, ...o });
     if (what === 'notice') say('Notice');
-    else if (what === 'attack') {
-      if (m.cry) return;
-      say(m.kind === 'light' ? 'Atk' : 'Wind');
+    else if (what === 'wind') {
+      say('Wind');
       Snd.play('mournerCreak', { p: this.pos, v: 0.7, r: rnd(0.85, 1.1) });
+    } else if (what === 'attack') {
+      if (!m.cry) say(Creature.heavy(m, o && o.i) ? 'Heavy' : 'Atk', 0.85);
     } else if (what === 'hurt') say('Hurt', 0.8);
     else if (what === 'open') say('Stagger');
     else if (what === 'die') say('Die', 1.1);
@@ -1766,6 +1767,32 @@ class Mourner extends Beast {
     this.planted = false;
     this.voice('open');
     Snd.play('mournerCreak', { p: this.pos, v: 1.1, r: 0.7 });
+    const at = this.lands();
+    Snd.play('mournerFall', { p: at.p, v: 1.2, top: at.T });
+  }
+  // a moment of going over. Its knees give on the way down
+  topples(F, h) {
+    const m = hypot(F.t[0], F.t[1]),
+      a = m > 1e-3 ? (4.1 * sin(min(m, 1.5))) / m : 0;
+    for (let k = 0; k < 2; k++) {
+      F.v[k] += a * F.t[k] * h;
+      F.t[k] += F.v[k] * h;
+    }
+    F.L = lerp(F.L0, min(F.L0, 2.7), smooth(0.35, 1.3, hypot(F.t[0], F.t[1])));
+  }
+  // The same fall gone through beforehand: how long it will take, and where its body comes down. What is heard of it has to set out in time
+  lands() {
+    const F = { ...this.F, t: this.F.t.slice(), v: this.F.v.slice() },
+      low = this.pos[1] + 0.3 - F.p[1];
+    let T = 0,
+      m = 0;
+    while (T < 4 && cos(m) * F.L >= low) {
+      this.topples(F, 0.016);
+      T += 0.016;
+      m = hypot(F.t[0], F.t[1]);
+    }
+    const r = (sin(min(m, 1.55)) * F.L) / (m || 1);
+    return { T, p: [F.p[0] + F.t[0] * r, this.pos[1], F.p[2] + F.t[1] * r] };
   }
   falling(dt) {
     const F = this.F,
@@ -1780,17 +1807,10 @@ class Mourner extends Beast {
       F.t = [F.d[0] * m, F.d[1] * m];
       if (u >= 1) return this.risen();
     } else
-      for (let i = 0; i < n; i++) {
-        const m = hypot(F.t[0], F.t[1]),
-          a = m > 1e-3 ? (4.1 * sin(min(m, 1.5))) / m : 0;
-        for (let k = 0; k < 2; k++) {
-          F.v[k] += a * F.t[k] * h;
-          F.t[k] += F.v[k] * h;
-        }
-      }
+      for (let i = 0; i < n; i++) this.topples(F, h);
     const m = hypot(F.t[0], F.t[1]) || 1e-6;
-    // its knees give on the way down, and are the last thing to straighten on the way up
-    F.L = F.rise ? lerp(F.L0, 2.88, smooth(0.62, 1, F.s / F.rise)) : lerp(F.L0, min(F.L0, 2.7), smooth(0.35, 1.3, m));
+    // its knees are the last thing to straighten on the way up
+    if (F.rise) F.L = lerp(F.L0, 2.88, smooth(0.62, 1, F.s / F.rise));
     const r = sin(min(m, 1.55)) * F.L,
       x = F.p[0] + (F.t[0] / m) * r,
       z = F.p[2] + (F.t[1] / m) * r;
@@ -1813,7 +1833,6 @@ class Mourner extends Beast {
     const at = [this.pos[0], this.pos[1], this.pos[2]],
       j = k.P[MB.JAR],
       body = [this.bp[0], this.bp[1], this.bp[2]];
-    Snd.play('mournerFall', { p: at, v: 1.2 });
     G.shake(0.85);
     G.kick(0.04);
     FX.splashOrDust(at, 1.7);
@@ -2037,7 +2056,9 @@ class Mourner extends Beast {
           w.z = cos(this.yaw) * k;
         }
     this.leg.quick = m.kick ? 34 : 16;
-    if (m.kick)
+    if (m.kick) {
+      // heard from when the oar comes off the ground, loudest as the water flies
+      if (t > this.peak) this.at(0, 'rows', () => Snd.play('mournerRow', { p: this.leg.f[m.foot].p, v: 1, top: m.kick - t, of: this.pos }));
       this.at(m.kick, 'row', () => {
         // what the blade throws: a low sheet of it, straight out, as wide as a door
         const q = this.leg.f[m.foot].p,
@@ -2053,12 +2074,11 @@ class Mourner extends Beast {
         });
         FX.splashOrDust(q, 1.4);
         G.shake(0.25);
-        Snd.play('mournerRow', { p: q, v: 1 });
         // and that is all its weight on one oar
         this.leg.shove(s * 0.35, c * 0.35, -1);
         this.unsteady = 1.4;
       });
-    else if (m.foot !== undefined) {
+    } else if (m.foot !== undefined) {
       // over you, then where you were
       const j = m.foot,
         up = this.p(j ? 'rf' : 'lf', 1);

@@ -278,9 +278,10 @@ class Casting extends Beast {
     if (m.name === 'throw') return [K.attach(3, [0, 0.4, 0.05]), K.attach(5, [0, 0.98, 0.05]), 0.24];
     return m.uses === 'armR' ? [K.P[13], K.attach(15, [-0.44, -0.16, 0.03]), 0.11] : [K.P[8], K.attach(10, [0.44, -0.14, 0.05]), 0.1];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.94, 1.06) * (0.8 + 0.2 * this.heat) };
-    if (what === 'attack') Snd.play(m && m.kind === 'heavy' ? 'castingWind' : 'castingAtk', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.94, 1.06) * (0.8 + 0.2 * this.heat), ...o };
+    if (what === 'wind') Snd.play('castingWind', at);
+    else if (what === 'attack') Snd.play('castingAtk', at);
     else if (what === 'hurt' || what === 'stab' || what === 'open') Snd.play('castingHurt', at);
     else if (what === 'emerge') Snd.play('castingBorn', at);
   }

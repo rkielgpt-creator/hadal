@@ -193,9 +193,11 @@ class Gleaner extends Beast {
     }
     return L;
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.95, 1.05) };
-    if (what === 'attack') Snd.play(m.name === 'mend' ? 'gleanerMend' : m.kind === 'heavy' ? 'gleanerWind' : 'gleanerAtk', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.95, 1.05), ...o };
+    if (what === 'wind') Snd.play('gleanerWind', at);
+    // where all of it comes down, that is what is heard (over)
+    else if (what === 'attack') m.slam || Snd.play(m.name === 'mend' ? 'gleanerMend' : 'gleanerAtk', at);
     else if (what === 'notice') Snd.play('gleanerNotice', at);
     else if (what === 'hurt') Snd.play('gleanerHurt', at);
     else if (what === 'open') Snd.play('gleanerStagger', at);

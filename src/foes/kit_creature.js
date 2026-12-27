@@ -78,9 +78,15 @@ class Creature extends Foe {
     }
     w.turn = 0.35;
   }
-  // 'notice' 'attack' 'hurt' 'open' 'die' 'stab': make the noise. Sounds named after the creature are found by themselves (docs/SOUND.md)
-  voice(what, m) {
-    Snd.voice(this, what === 'attack' && m && (m.heavy || /heavy|slam/.test(m.kind || '')) ? 'heavy' : what);
+  // 'notice' 'wind' 'attack' 'hurt' 'open' 'die' 'stab': make the noise. Sounds named after the creature are found by themselves (docs/SOUND.md).
+  // 'wind' is the breath it draws at the start of a move, 'attack' the cry that goes with the blow: o.top says in how many seconds that is to be loudest
+  voice(what, m, o) {
+    Snd.voice(this, what === 'attack' && Creature.heavy(m, o && o.i) ? 'heavy' : what, o);
+  }
+  // is it a heavy one? i: its i-th blow
+  static heavy(m, i) {
+    const k = m && (Array.isArray(m.kind) && i !== undefined ? m.kind[i] : m.kind);
+    return !!m && (!!m.heavy || /heavy|slam/.test(k || ''));
   }
   // ───── moves
   // begin a move by name. o.wind, o.hold, o.rec override the timing the mind would choose
@@ -101,7 +107,9 @@ class Creature extends Foe {
     this.feint = m.feint && !(o && o.sure) && this.mind.feints(m); // it may think better of it at the top
     this.mind.began(name);
     Troupe.began(this);
-    this.voice('attack', m);
+    // what strikes nothing says at once what it has to say
+    if (m.swing === false) this.voice('attack', m);
+    else if (Creature.heavy(m) || this.until(m.hit[0][0]) > 0.38) this.voice('wind', m);
     if (this.onMove) this.onMove(name, m);
   }
   // play any clip from its start, keeping the momentum of whatever came before
@@ -139,6 +147,12 @@ class Creature extends Foe {
     } else if (this.ct > last + 0.08) this.ct += dt / W.rec;
     else this.ct += dt;
   }
+  // how many seconds until its clip gets to t, if nothing comes between
+  until(t) {
+    const W = this.warp,
+      c = this.ct;
+    return c < this.peak && t >= this.peak ? (this.peak - c) * W.wind + max(0, W.hold - W.held) + t - this.peak : t - c;
+  }
   get strain() {
     return this.state === 'attack' ? sat(this.warp.held * 4) * (this.ct < this.peak ? 1 : 0) : 0;
   }
@@ -175,6 +189,7 @@ class Creature extends Foe {
     } else if (this.ct > m.hit[n - 1][1]) A.k = damp(A.k, 0, 5, dt);
     if (this.feint && this.ct >= this.peak - 0.03) {
       // it was never going to fall. What follows has a wind-up of its own
+      Snd.broke(this.pos);
       const k = this.mind.turnInto(m.feint);
       this.feint = false;
       Troupe.struck(this);
@@ -192,11 +207,23 @@ class Creature extends Foe {
     // blows
     for (let i = 0; i < n; i++) {
       const h = m.hit[i];
+      // it cries out with the blow, and again with a later one if there is time to draw breath
+      if (m.swing !== false && !this.ev['c' + i] && (!i || (this.ct > m.hit[i - 1][1] && h[0] - m.hit[i - 1][1] > 0.35))) {
+        const left = this.until(h[0]);
+        if (left < 0.6) {
+          this.ev['c' + i] = 1;
+          this.voice('attack', m, { top: max(0, left - 0.05), i });
+        }
+      }
+      // its sound sets out as soon as the weapon does, and is loudest when that is fastest
+      if (m.swing !== false && !this.ev['s' + i] && this.ct > (i ? m.hit[i - 1][1] : this.peak) && h[0] - this.ct < 0.3) {
+        this.ev['s' + i] = 1;
+        Snd.swung(this, m, i, h[0] - this.ct);
+      }
       if (this.ct > h[0] - 0.03 && !this.ev['w' + i]) {
         this.ev['w' + i] = 1;
         this.hitOn = {};
         this.la = null;
-        if (m.swing !== false) Snd.swung(this, m);
       }
       if (this.ct >= h[0] && this.ct <= h[1]) this.bite(m, i);
     }
@@ -228,6 +255,7 @@ class Creature extends Foe {
     if (!W) return;
     const L = typeof W[2] === 'number' ? [W] : W;
     if (!this.la) this.la = L.map(w => [w[0].slice(), w[1].slice()]);
+    else if (L[0]) Snd.passes(m, i, this.ct - m.hit[i][0], vdist(L[0][1], this.la[0][1]));
     for (let k = 0; k < L.length && !this.hitOn.p; k++) {
       const w = L[k],
         o = this.la[k] || w,

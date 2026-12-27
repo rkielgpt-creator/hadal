@@ -102,6 +102,8 @@ class Player {
   // as: another clip that plays the same move. Rules go by the name of the move, the body by the clip
   start(name, w = 16, as = name) {
     if (!HC[name]) return null;
+    // a blow that was broken off before it came
+    if (this.clip && this.clip.win && this.ct < this.clip.win[this.clip.win.length - 1][0]) Snd.broke(this.pos);
     const c = (this.clip = HC[as] || HC[name]);
     this.state = name;
     this.ct = 0;
@@ -788,11 +790,18 @@ class Player {
   events(c, st, t, dt) {
     for (const [at, f] of c.ev || []) this.once('e' + at, at, () => f(this, c));
     if (this.clip !== c) return;
+    // it is loudest when the blade is fastest, so it sets out before that
     if (c.whoosh !== undefined)
       []
         .concat(c.whoosh)
         .forEach((w, i) =>
-          this.once('w' + i, w, () => Snd.play(c.heavy ? 'swingBig' : 'swing', { p: this.pos, r: rnd(0.92, 1.08) * (c.pitch || 1) })),
+          this.once('w' + i, max(w - 0.2, c.hold ? c.hold + 1e-3 : 0), () =>
+            Snd.play(c.heavy ? 'swingBig' : 'swing', {
+              p: this.pos,
+              r: rnd(0.92, 1.08) * (c.pitch || 1),
+              top: (c.win && c.win[i] ? c.win[i][0] + Snd.passing(c, i) : w + 0.06) - this.ct,
+            }),
+          ),
         );
     // blade
     if (c.hit) {
@@ -924,6 +933,7 @@ class Player {
       b = c.body ? vadd(vmad(this.pos, fwd, c.body[1]), [0, c.body[2], 0]) : this.body.blade(1.32),
       la = this.lastA || a,
       lb = this.lastB || b;
+    if (this.lastB) Snd.passes(c, wi, this.ct - c.win[wi][0], vdist(b, lb));
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);

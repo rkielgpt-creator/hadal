@@ -210,11 +210,12 @@ class Hound extends Beast {
     const P = this.sk.P;
     return [[P[1], P[3], 0.19, 'body'], [P[4], this.sk.attach(5, [0, 0.93, 0.74]), 0.13, 'head']];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: (1.06 - 0.5 * (this.size - 1)) * rnd(0.95, 1.05) };
-    if (what === 'attack') {
-      if (m.name === 'leap') Snd.play('houndWind', at);
-      else if (m.name === 'howl') Snd.play('houndHowl', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: (1.06 - 0.5 * (this.size - 1)) * rnd(0.95, 1.05), ...o };
+    if (what === 'wind') Snd.play('houndWind', at);
+    else if (what === 'attack') {
+      if (m.name === 'leap') return; // that is one great bark (swing)
+      if (m.name === 'howl') Snd.play('houndHowl', at);
       else if (m.name === 'pull') Snd.play('houndPull', at);
       else if (m.name !== 'back') Snd.play('houndAtk', at);
     } else if (what === 'notice') Snd.play('houndNotice', at);

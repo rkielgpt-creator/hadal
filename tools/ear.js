@@ -2,7 +2,8 @@
 // It keeps time with the test, knows how long every sound is, and writes down what a player would hear.
 //   await E.go(seconds, f)   plays on, sixty times a second, with the sound; f(i) before each step
 //   E.log                    every sound begun: { n: the take, name: what was asked for, t, end, lv: loudness at the ear in LUFS, p, d: metres
-//                            from the ear, far: metres from him, mode, paused, music: a long piece, drum: struck by the music }
+//                            from the ear, far: metres from him, mode, paused, music: a long piece, drum: struck by the music, off: seconds
+//                            of it that were left out at the beginning, rate }
 //   E.now()                  what is sounding: [{ rec, lv: straight to the ear, wet: by way of the echo }]
 //   E.lost                   names nothing is called
 // ear({ lean: true }) is a phone.
@@ -93,7 +94,7 @@ var ear = async ({ lean = false } = {}) => {
         t = Math.max(E.t, when),
         at = E.ear || [0, 0, 0];
       this.end = this.loop ? Infinity : t + Math.max(0, b.duration - off) / Math.max(0.01, this.playbackRate.at(t));
-      this.rec = { n: b.tag || '?', t, end: this.end, mode: G.mode + (G.cut ? '+cut' : ''), paused: !!Snd.paused, loop: this.loop, music: !!b.cell, src: this, ear: at.slice() };
+      this.rec = { n: b.tag || '?', t, end: this.end, mode: G.mode + (G.cut ? '+cut' : ''), paused: !!Snd.paused, loop: this.loop, music: !!b.cell, src: this, ear: at.slice(), off, rate: this.playbackRate.at(t) };
       this.rec.lv = Math.max(...Object.values(E.level(this)));
       E.on.add(this);
       E.log.push(this.rec);
@@ -179,6 +180,8 @@ var ear = async ({ lean = false } = {}) => {
     else b.meta = { vol: m[2], lufs: m[3] };
     return b;
   };
+  // nothing can be heard in them either, so what goes past is loudest after a third of it, about where whooshes are
+  Snd.topOf = s => (E.tops && E.tops[s.b.tag]) || (/swing|whirl/i.test(s.b.tag) ? s.b.duration / 3 : 0);
   const play = Snd.play_;
   Snd.play_ = function (name, o) {
     const s = play.call(Snd, name, o);

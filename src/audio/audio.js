@@ -239,6 +239,56 @@ const Snd = {
     const extra = b.length / b.sampleRate - n / 44100;
     return extra > 0.018 ? Math.min(extra, 1105 / sr) : 0;
   },
+  // when a take is loudest, in seconds from its beginning. Found by listening to it, the first time somebody wants to know: thirty milliseconds at a
+  // time, and more to what is high than to what is low, as an ear does
+  topOf(s) {
+    if (s.top === undefined) {
+      const x = s.b.getChannelData(0),
+        w = Math.round(s.b.sampleRate * 0.01),
+        i0 = Math.round(s.off * s.b.sampleRate),
+        n = Math.floor((x.length - i0) / w);
+      let a = 0,
+        b = 0,
+        most = 0,
+        was = 0;
+      s.top = 0;
+      for (let k = 0; k < n; k++) {
+        let c = 0;
+        for (let i = i0 + k * w, e = i + w; i < e; i++) {
+          const d = x[i] - 0.8 * was;
+          was = x[i];
+          c += d * d;
+        }
+        if (a + b + c > most) (most = a + b + c), (s.top = Math.max(0, k - 0.5) * 0.01);
+        a = b;
+        b = c;
+      }
+    }
+    return s.top;
+  },
+  // how much later than the picture a sound reaches him. The device says so, and a phone may need a tenth of a second
+  lag() {
+    const c = this.ctx;
+    return Math.min(0.2, Math.max(0, (c.baseLatency || 0) + (c.outputLatency || 0) - 0.03));
+  },
+  // in how many seconds will the game be s seconds further? It stands still after a hard blow, and goes slowly after a great one (G.update)
+  real(s) {
+    if (typeof G === 'undefined' || s <= 0) return s;
+    let T = 0;
+    const back = Math.min(0.2, Math.max(0, G.slowT)),
+      from = 1 + (G.slowK - 1) * back * 5;
+    for (const [l, k] of [
+      [G.stop, 0.035],
+      [G.slowT - back, G.slowK],
+      [back, (1 + from) / 2],
+    ]) {
+      if (!(l > 0)) continue;
+      if (s < l * k) return T + s / k;
+      T += l;
+      s -= l * k;
+    }
+    return T + s;
+  },
   // the packs that come with a creature or a place; asking twice costs nothing
   need(p) {
     const k = this.ix && this.ix.packs[p];
@@ -342,6 +392,15 @@ const Snd = {
     }
     return all[0];
   },
+  // a cry that can still be at its loudest in s seconds, if there is one among the next few
+  fits(name, s) {
+    let n;
+    for (let i = 0; i < 3; i++) {
+      n = this.pick(name);
+      if (!this.buf[n] || this.topOf(this.buf[n]) < s + 0.06) break;
+    }
+    return n;
+  },
   // unfold what will be wanted in a second, so that it does not come late
   warm(...names) {
     for (const name of names) for (const n of (this.vary && this.vary[name]) || [name]) if (!this.buf[n] && this.folded[n]) this.folded[n]();
@@ -401,12 +460,12 @@ const Snd = {
     if (name === 'step' || name === 'stepWet') {
       if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet' });
     }
-    const n = o.take || this.pick(name),
+    const n = o.take || (o.top !== undefined && CRY.test(name) ? this.fits(name, o.top) : this.pick(name)),
       s = this.buf[n];
     if (!s) {
       const w = this.where[n],
         // on its way: better a moment late than not at all, but only a moment
-        soon = k => () => this.now() - t < k && this.play(name, { ...o, take: n, raw: true, again: true });
+        soon = k => () => this.now() - t < k && this.play(name, { ...o, take: n, raw: true, again: true, top: o.top === undefined ? undefined : o.top - (this.now() - t) });
       if (!w) this.lost(name);
       else if (o.again) return null;
       else if (this.folded[n]) this.folded[n]().then(soon(0.4));
@@ -451,7 +510,6 @@ const Snd = {
       sung = cry && this.throats.get(by);
     if (cry && !last && (by.dead || (sung && sung.last && this.live.has(sung)))) return null;
     if (!ui && !this.room(lv, o.keep)) return null;
-    if (sung) this.cease(sung, 0.03);
     if (!o.layer) this.top = Math.max(this.top, lv);
     this.last[name] = t;
     this.lastAt[name] = { lv, p: o.p && [o.p[0], 0, o.p[2]] };
@@ -462,11 +520,24 @@ const Snd = {
     if (this.lean) this.asked[s.from] = t;
     const slow = typeof G !== 'undefined' && G.slowT > 0.05 && !o.flat ? 1 - 0.3 * (1 - G.slowK) : 1,
       wob = o.r === undefined && !o.flat && !this.UI[name] ? 0.97 + Math.random() * 0.06 : 1;
-    src.playbackRate.value = (o.r || 1) * slow * wob;
+    const rate = (o.r || 1) * slow * wob;
+    src.playbackRate.value = rate;
     g.gain.value = v * s.vol;
+    // what whistles past is loudest as it passes: it sets out that much earlier, or, if there is no time for that, begins in the middle. A cry does not
+    let at = o.at || 0,
+      skip = 0;
+    if (o.top !== undefined) {
+      const wait = Math.max(0, this.real(o.top) - this.lag()) - this.topOf(s) / rate;
+      if (wait > 0) at = t + wait;
+      else if (!cries) {
+        skip = -wait * rate;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(v * s.vol, t + 0.014);
+      }
+    }
     // what lasts goes where its maker goes, and turns as he turns (follow), unless it is told to stay (fix)
     const long = !!o.p && s.b.duration > 0.55 && !o.fix,
-      me = { lv, src, g, keep: o.keep, name, last, ui };
+      me = { lv, src, g, keep: o.keep, name, last, ui, of: o.top !== undefined && (o.of || o.p), due: t + (o.top || 0) };
     let e = src;
     if (h.cut < 13000 || long) {
       const f = c.createBiquadFilter();
@@ -500,6 +571,7 @@ const Snd = {
       e.connect(w);
       w.connect(this.send);
     }
+    if (sung) this.cease(sung, 0.03, Math.max(t, at));
     this.live.add(me);
     if (cry) this.throats.set(by, me);
     src.onended = () => {
@@ -507,11 +579,11 @@ const Snd = {
       e.disconnect();
       if (w) w.disconnect();
     };
-    src.start(o.at || 0, s.off);
-    if (warns) this.way(Math.min(0.8, s.b.duration));
+    src.start(at, s.off + skip);
+    if (warns) this.way(Math.min(0.8, (at ? at - t : 0) + s.b.duration));
     const D = this.DUCK[name];
     if (D && v > 0.3) this.duck(D[0], D[1]);
-    if (!o.layer && !ui && LAID[name] && h.g > 0.25) this.lay(LAID[name], o, v / h.g);
+    if (!o.layer && !ui && LAID[name] && h.g > 0.25) this.lay(LAID[name], o, v / h.g, (at ? at - t : 0) - skip / rate);
     if (this.late && !o.late && !o.layer && !o.amb && !ui && Math.random() < 0.5)
       this.past.push({ t: t + 2.5 + Math.random() * 5, name, p: o.p, v: v * 0.5, r: (o.r || 1) * (0.55 + Math.random() * 0.3) });
     return src;
@@ -533,10 +605,11 @@ const Snd = {
     }
   },
   // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
-  lay(L, o, v) {
+  // begins: in so many seconds the sound that they lie over does, or would have so many ago
+  lay(L, o, v, begins = 0) {
     for (const [n, k, chance, late] of L) {
       if (Math.random() > (this.lean ? chance * 0.7 : chance)) continue;
-      this.play_(n, { p: o.p, v: v * k * (0.7 + Math.random() * 0.6), r: 0.9 + Math.random() * 0.22, layer: true, at: this.now() + (late || 0) * (0.7 + Math.random() * 0.6) });
+      this.play_(n, { p: o.p, v: v * k * (0.7 + Math.random() * 0.6), r: 0.9 + Math.random() * 0.22, layer: true, at: this.now() + Math.max(0, begins + (late || 0) * (0.7 + Math.random() * 0.6)) });
     }
   },
   // of what comes in showers only so many a second are heard, unevenly, as drops fall
@@ -568,10 +641,9 @@ const Snd = {
       }
     return near;
   },
-  // lets go of something that is sounding, softly
-  cease(q, k = 0.012) {
+  // lets go of something that is sounding, softly, at t
+  cease(q, k = 0.012, t = this.now()) {
     if (!this.live.delete(q)) return;
-    const t = this.now();
     q.g.gain.cancelScheduledValues(t);
     q.g.gain.setTargetAtTime(0, t, k);
     try {
@@ -618,15 +690,17 @@ const Snd = {
     this.cease(low);
     return true;
   },
-  // what a creature says: 'notice' 'attack' 'hurt' 'open' 'die' 'stab' 'step' 'idle'. Its own sounds are called KINDAtk, KINDHurt…
+  // what a creature says: 'notice', 'wind' as it draws back, 'attack' or 'heavy' with the blow, 'hurt' 'open' 'die' 'stab' 'step' 'idle'. Its own sounds
+  // are called KINDWind, KINDAtk, KINDHurt…
   // One without any borrows a voice: f.throat names whose, or else its weight decides (docs/SOUND.md)
-  SAYS: { notice: ['Notice'], attack: ['Atk'], heavy: ['Heavy', 'Wind', 'Atk'], hurt: ['Hurt'], open: ['Stagger', 'Hurt'], stab: ['Hurt'], die: ['Die'], step: ['Step'], idle: ['Idle'], swing: ['Swing'], wind: ['Wind'] },
+  SAYS: { notice: ['Notice'], attack: ['Atk'], heavy: ['Heavy', 'Atk'], hurt: ['Hurt'], open: ['Stagger', 'Hurt'], stab: ['Hurt'], die: ['Die'], step: ['Step'], idle: ['Idle'], swing: ['Swing'], wind: ['Wind'] },
   lent(f) {
     const m = f.mass || 1;
     return f.throat || (m > 5 ? 'ebb' : m > 2.4 ? 'penitent' : m > 1.4 ? 'flenser' : m > 0.8 ? 'gleaner' : 'hound');
   },
   voice(f, what, o = {}) {
     if (!this.on()) return null;
+    if (/^(hurt|open|die)$/.test(what)) this.broke(f.pos);
     const own = this.kind(f),
       lent = this.lent(f);
     for (const id of [own, lent])
@@ -638,14 +712,39 @@ const Snd = {
         }
     return null;
   },
-  // a creature's weapon goes through the air: its own, or that of the one whose voice it borrows, or any
-  swung(f, m) {
+  // A creature's weapon goes through the air: its own sound, or that of the one whose voice it borrows, or any. It is the i-th blow of this move, and
+  // could land in `left` seconds
+  swung(f, m, i = 0, left = 0) {
     const plain = !m.swing || m.swing === 'swing',
       // one that a move names, and that is its owner's own, is taken as it is
       n = plain ? [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)) : m.swing.startsWith(this.kind(f)) && m.swing,
-      heavy = m.heavy || /heavy|slam/.test(m.kind || '');
-    if (n) this.play(n, { p: f.pos, r: (heavy ? 0.86 : 0.97) * (0.94 + Math.random() * 0.12), v: heavy ? 1.05 : 0.9 });
-    else this.play(m.swing || 'swing', { p: f.pos, r: 0.78 + Math.random() * 0.12, v: 0.8 });
+      heavy = m.heavy || /heavy|slam/.test(m.kind || ''),
+      // a creak in its place begins now, whole
+      top = /creak|reach/i.test(n || m.swing || '') ? undefined : left + this.passing(m, i);
+    if (n) this.play(n, { p: f.pos, r: (heavy ? 0.86 : 0.97) * (0.94 + Math.random() * 0.12), v: heavy ? 1.05 : 0.9, top });
+    else this.play(m.swing || 'swing', { p: f.pos, r: 0.78 + Math.random() * 0.12, v: 0.8, top });
+  },
+  // A blow that is broken off before it has come is not heard any further. p: the place of whoever struck it, the list itself (of, or p)
+  broke(p) {
+    const t = this.now();
+    for (const q of [...this.live]) if (q.of === p && q.due > t) this.cease(q, 0.04);
+  },
+  // When is a weapon at its fastest? Then its whoosh has to be loudest. Whoever moves one says in every picture of a blow how far it came (passes), and
+  // what is learned from one blow is known for the next. Until then it is a little after the moment when it could first land
+  quick: new WeakMap(), // a move → for each of its blows { t: seconds after it could first land, at, far: what the last one did }
+  // fast: a move can say so itself
+  passing(m, i) {
+    if (m.fast !== undefined) return m.fast;
+    const k = (this.quick.get(m) || [])[i];
+    if (!k) return 0.03;
+    if (k.far) (k.t += (k.at - k.t) * (k.n++ ? 0.4 : 1)), (k.far = 0);
+    return k.t;
+  },
+  passes(m, i, t, far) {
+    let q = this.quick.get(m);
+    if (!q) this.quick.set(m, (q = []));
+    const k = q[i] || (q[i] = { t: 0.03, at: 0, far: 0, n: 0 });
+    if (far > k.far) (k.far = far), (k.at = t);
   },
   // a sound that goes on in one place
   at(name, p, o = {}) {

@@ -49,7 +49,7 @@ const WID_MOVES = {};
     [0.89, { y: -0.04, z: 0.3, pitch: 12, head: [10, 0], jaw: -21, rod: [12, 8] }],
     [1.1, { y: -0.06, z: 0.24, pitch: 10, head: [10, 8], jaw: -14, rod: [4, 0] }],
     [1.65, all],
-  ], { root: [[0, 0], [0.66, -0.25], [0.9, 1.6], [1.05, 1.7]], reach: 0.95, least: 0.3, most: 1.5, stop: 0.1, hit: [[0.8, 0.92]], dmg: 24, kind: 'heavy', peak: 0.68,
+  ], { root: [[0, 0], [0.66, -0.25], [0.9, 1.6], [1.05, 1.7]], reach: 0.95, least: 0.3, most: 1.5, stop: 0.1, hit: [[0.8, 0.92]], dmg: 24, kind: 'heavy', peak: 0.68, swing: 'widowBite', fast: 0.085,
     use: { near: 0, far: 3.0, arc: 0.55, w: 1.2, cost: 24, cool: 4, tags: ['punish', 'opener', 'patient'] }, next: { rake: 0.6 }, link: 1.2 });
   K('rake', 1.15, [
     [0, all],
@@ -223,10 +223,11 @@ class Widow extends Beast {
       [P[13], P[14], 0.09, 'arm'],
     ];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.95, 1.05) };
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.95, 1.05), ...o };
     if (what === 'attack' && (m.name === 'beckon' || m.name === 'douse')) return; // then it is the lamp that is heard (sounding)
-    if (what === 'attack') Snd.play(m.name === 'bite' ? 'widowBite' : 'widowAtk', at);
+    if (what === 'wind') Snd.play('widowWind', at);
+    else if (what === 'attack') m.name === 'bite' || Snd.play('widowAtk', at); // with her mouth full she says nothing
     else if (what === 'notice') Snd.play('widowRise', at);
     else if (what === 'hurt' || what === 'open' || what === 'stab') Snd.play('widowHurt', at);
     else if (what === 'die') Snd.play('widowDie', at);

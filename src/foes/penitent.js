@@ -242,9 +242,12 @@ class Penitent extends Beast {
       [P[17], P[18] || P[17], 0.07, 'leg'],
     ];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: rnd(0.94, 1.05) };
-    if (what === 'attack') Snd.play(m.name === 'roll' ? 'penitentCurl' : m.name === 'pray' ? 'penitentUncurl' : m.kind === 'heavy' ? 'penitentWind' : 'penitentAtk', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: rnd(0.94, 1.05), ...o };
+    if (what === 'wind') Snd.play('penitentWind', at);
+    // it is round when the last plate shuts
+    else if (what === 'attack' && m.name === 'roll') Snd.play('penitentCurl', { ...at, top: 0.6 * this.warp.wind });
+    else if (what === 'attack') Snd.play(m.name === 'pray' ? 'penitentUncurl' : m.swing === false ? 'penitentWind' : 'penitentAtk', at);
     else if (what === 'notice') Snd.play('penitentNotice', at);
     else if (what === 'open') Snd.play('penitentStagger', at);
     else if (what === 'hurt' || what === 'stab') Snd.play('penitentHurt', at);

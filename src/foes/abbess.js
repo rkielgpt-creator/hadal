@@ -734,9 +734,12 @@ class Abbess extends Foe {
         this.ev.cry = 1;
         Snd.play(n === 'nova' ? 'abbessNova' : 'abbessAtk', { p: this.pos, r: rnd(0.95, 1.05) });
       }
+      if (c.whoosh && T > c.whoosh - 0.25 && !this.ev.s) {
+        this.ev.s = 1;
+        Snd.play('swingBig', { p: this.pos, r: 0.8, v: 1.1, top: c.hit[0] + Snd.passing(c, 0) - T }); // loudest when it goes past
+      }
       if (c.whoosh && T > c.whoosh && !this.ev.w) {
         this.ev.w = 1;
-        Snd.play('swingBig', { p: this.pos, r: 0.8, v: 1.1 });
         Snd.play('clothSnap', { p: this.pos, r: 0.65, v: 0.9 });
       }
       if (c.hit && T >= c.hit[0] && T <= c.hit[1]) this.bite(c);
@@ -1023,6 +1026,7 @@ class Abbess extends Foe {
       a = c.claw ? this.rig.P[8] : this.staffAt(-0.3),
       b = c.claw ? this.rig.attach(9, [2.45, 1.42, 0.1]) : this.staffAt(3.15);
     const h = G.sweep(this.la || a, this.lb || b, a, b, p.caps(), c.claw ? 0.32 : 0.2);
+    if (this.lb && this.ct > c.hit[0] + 0.02) Snd.passes(c, 0, this.ct - c.hit[0], vdist(b, this.lb));
     this.la = a;
     this.lb = b;
     if (this.ct < c.hit[0] + 0.02) {

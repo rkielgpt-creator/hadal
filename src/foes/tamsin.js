@@ -461,16 +461,14 @@ class Tamsin extends Beast {
     super.breakOpen(t);
   }
   // a breath before a heavy one, and the rest of it as she lets go
-  voice(what, m) {
-    const heavy = what === 'attack' && m && (m.heavy || /heavy|slam/.test(m.kind || ''));
-    if (heavy) Snd.voice(this, 'wind');
-    else super.voice(what, m);
+  voice(what, m, o) {
+    if (what === 'attack' && m.swing === false && Creature.heavy(m)) what = 'wind';
+    super.voice(what, m, what === 'attack' ? { r: this.phase === 2 ? 0.97 : 1.02, ...o } : o);
   }
   // ───── what her moves do
   over(P, dt) {
     const m = this.clip;
     if (!m) return;
-    if (this.state === 'attack' && m.swing !== false && /heavy|slam/.test(m.kind)) this.at(max(0, this.release - 0.03), 'effort', () => Snd.voice(this, 'heavy', { r: this.phase === 2 ? 0.97 : 1.02 }));
     const f = this['on_' + m.name];
     if (f) f.call(this, dt, m, P);
     if (this.clip !== m || this.state !== 'attack') return;
@@ -1031,7 +1029,7 @@ class Tamsin extends Beast {
       this.held = false;
       const d = qrot(qaxis(0, 1, 0, this.yaw), [0.75, 0, 0.66]);
       this.toss = { p: this.lp.slice(), q: this.ladQ.slice(), v: [d[0] * 5.6, 3.4, d[2] * 5.6], w: qrot(this.ladQ, [2.2, 6.4, 1.5]), on: 0 };
-      Snd.play('swingBig', { p: this.lp });
+      Snd.play('swingBig', { p: this.lp, top: 0.1 });
     });
     this.at(2.3, 'open', () => this.clang(true));
     this.at(2.92, 'in', () => {

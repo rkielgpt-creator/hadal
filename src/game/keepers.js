@@ -218,9 +218,9 @@ class SaintEbb extends Foe {
       }
       this.foot = foot;
     }
-    if (this.state === 'wind' && !this.swung && this.st > this.dur - 0.4) {
+    if (this.state === 'wind' && !this.swung && this.st > this.dur - 0.6) {
       this.swung = true;
-      Snd.play('ebbSwing', { p: this.rig.P[this.move === 'left' ? 9 : 13] });
+      Snd.play('ebbSwing', { p: this.rig.P[this.move === 'left' ? 9 : 13], top: this.dur - 0.06 - this.st, of: this.pos }); // loudest just before it lands
     }
     if ((this.quiet = (this.quiet === undefined ? 2 : this.quiet) - dt) > 0) return;
     const asleep = this.state === 'sleep';
@@ -285,15 +285,18 @@ class SaintEbb extends Foe {
     if (dt > 0) b.step(dt);
     else b.still();
     const x = b.x, sink = knee * 1.62 + dip - heave * 0.07;
-    // Landing on its knees, and later on its face, is felt through the floor.
+    // Landing on its knees, and later on its face, is felt through the floor. The second is heard coming.
     if (this.dead && dt > 0) {
-      const n = over >= 1 ? 2 : kneeD > 0.9 ? 1 : 0;
+      const n = over >= 1 ? 2 : kneeD > 0.9 ? 1 : 0, at = k => { const x = P[0] + s * k * 1.4, z = P[2] + c * k * 1.4; return [x, World.height(x, z), z]; };
+      if (over > 0 && !this.falls) {
+        this.falls = 1;
+        Snd.play('ebbFall', { p: at(2), keep: true, top: 2.4 - st });
+      }
       if (n > (this.thuds || 0)) {
         this.thuds = n;
-        const f = vadd(P, [s * n * 1.4, 0, c * n * 1.4]);
-        f[1] = World.height(f[0], f[2]);
+        const f = at(n);
         FX.splash(f, 0.5 + n * 0.3, 14 + n * 10);
-        Snd.play(n > 1 ? 'ebbFall' : 'ebbSlam', { p: f, keep: true });
+        if (n < 2) Snd.play('ebbSlam', { p: f, keep: true });
         G.shake(0.14 + n * 0.14);
         b.kick(EBB.head, n * 3);
         b.kick(EBB.boat, n * 0.9);
