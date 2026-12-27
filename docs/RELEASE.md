@@ -25,13 +25,14 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/toll.js --seed 112` to ring the bell in all three regions, choose gifts, stop, walk away and drown.
 - Run `node tests/sounds.mjs` after changing anything that makes a noise. It fails if a script asks for a sound that does not exist. See [Sounds](SOUND.md).
 - Run `node tools/dry.mjs tests/traits.js --seed 112` to check every trait on every ordinary creature.
+- Run `node tools/dry.mjs tests/sisters.js --seed 112` to play Vael and Vesper through the passing lamp, the hauled line, a flare and the last one alone.
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.
 
 ## Checking mobile graphics
 
 Build `dist` before testing. Use the same settings, viewport, seed and steps for both releases. Run timing tests on an idle machine. The CPU tests exclude the graphics driver and the frame test uses a software GPU, so none of these timings indicate iPhone frame rate.
 
-- Run `node tools/dry.mjs tests/gait.js --seed 112` to measure how the hero carries himself at each speed, and `node tools/dry.mjs tests/hero_moves.js --seed 112` for which flinch, roll or idle he is given. `tests/walkers.js` does the same for foes on two legs, and fails if their hips sink. To judge a move by eye, `node tools/film.mjs shots.js` films it in the real game as a contact sheet. The top of the script describes a shot.
+- Run `node tools/dry.mjs tests/gait.js --seed 112` to measure how the hero carries himself at each speed, and `node tools/dry.mjs tests/hero_moves.js --seed 112` for which flinch, roll or idle he is given. `tests/walkers.js` does the same for foes on two legs, and fails if their hips sink. `tests/ebb.js` fails if Saint Ebb loses a joint or goes through the floor. To judge a move by eye, `node tools/film.mjs shots.js` films it in the real game as a contact sheet. The top of the script describes a shot.
 - Run `node tests/animation.mjs 420 4` to alternate the old and new rigs and compare bone palettes and cloth vertices. With Playwright installed, set `CHROME` to a Chromium executable for a second pass in the browser.
 - Run `node tests/simulation.mjs 9` for paired camera, collision, weapon and streaming checks on the same layouts. The final number sets the number of timing pairs.
 - Run `node tools/dry.mjs tests/pose_bounds.js --seed 112` and `node tools/dry.mjs tests/picture.js --seed 112` to exercise conservative bounds, buffer reuse and cleanup, the saved preset and the frame meter.
