@@ -4,7 +4,8 @@
 //   node tools/stage.mjs out.jpg --foe gleaner    the living creature: at rest, on guard, each of its moves at the blow, broken, dead
 //   node tools/stage.mjs out.jpg --file x.mjs     a sculpture straight from its source, baked for this picture alone: export default () => ({ name: mesh, … }).
 //                                                 With bones: [[x, y, z, parent], …] and poses: { name: { bone: [x°, y°, z°], … } } it is photographed bent as well
-// SIZE=480x480 of each picture, COLS=4, TIER=2 (0 plain, 2 rich), REGION=shoal|parish|kelp, DIM=1 leaves the region's own light alone
+// SIZE=480x480 of each picture, COLS=4, TIER=2 (0 plain, 2 rich), REGION=shoal|parish|kelp|vents, DIM=1 leaves the region's own light alone
+// PLAY=1 leaves the game's own camera and light alone: what the player sees (view() does nothing then)
 // STUDIO=1: no world, no fog, plain lamps, a grey room. For judging form and surface; judge the look with it off
 // VIEWS='[[yaw°, pitch°, zoom, [x, y, z]], …]' for --mesh and --file: zoom 1 is all of it, .3 close, and the point to look at in the sculpture's own metres
 // KEEP=1: the stage stays open for the next picture, which then takes a few seconds. Everybody shares it, one picture after the other. It starts afresh
@@ -29,7 +30,7 @@ const newest = (d, out = 0) => fs.readdirSync(d, { withFileTypes: true }).reduce
 function furnish(o) {
   const cam = {};
   window.view = (p, yaw, pitch, d, fov = 0.6) => Object.assign(cam, { p, yaw: yaw * D2R, pitch: pitch * D2R, d, fov });
-  G.camera = function () {
+  if (!o.play) G.camera = function () {
     const { p, yaw, pitch, d, fov } = cam, e = [p[0] + sin(yaw) * cos(pitch) * d, p[1] + sin(pitch) * d, p[2] + cos(yaw) * cos(pitch) * d];
     R.setCamera(e, p, [0, 1, 0], fov, App.cv.width / App.cv.height);
     R.dof = [d, d, 0, 1];
@@ -60,7 +61,7 @@ function furnish(o) {
       wall.use().set('uIVP', I);
       fsTri();
     };
-  } else if (!o.dim)
+  } else if (!o.dim && !o.play)
     // a photographer's light from beside the camera
     lamps(({ p, yaw, d }, L) => [{ p: [p[0] + sin(yaw + 0.8) * d * 0.9, p[1] + d * 0.5, p[2] + cos(yaw + 0.8) * d * 0.9], c: vmul([2.4, 2.2, 2], d * d * 0.7), r: d * 4, v: 1 }, ...L]);
   window.step = (n = 1) => {
@@ -121,7 +122,7 @@ function furnish(o) {
   const cv = document.createElement('canvas'), cx = cv.getContext('2d'), shots = [];
   window.snap = async words => {
     UI.el && UI.el.root && (UI.el.root.style.display = 'none');
-    G.camera(0, 0, {});
+    if (!o.play) G.camera(0, 0, {});
     for (let i = 0; i < o.passes; i++) R.render(o.studio && window.HERE_ ? HERE_ : HERE);
     shots.push([await createImageBitmap(App.cv), words]);
   };
@@ -275,7 +276,7 @@ class House {
 // ───── what is wanted, as code for the page
 async function order([out, what, name]) {
   const list = env.VIEWS ? Function('return ' + env.VIEWS)() : null;
-  const j = { size: (env.SIZE || '480x480').split('x').map(Number), cols: +(env.COLS || 4), tier: +(env.TIER || 2), region: env.REGION || 'shoal', dim: !!env.DIM, studio: !!+(env.STUDIO || 0), lift: +(env.LIFT || 0), passes: +(env.PASSES || 4) };
+  const j = { size: (env.SIZE || '480x480').split('x').map(Number), cols: +(env.COLS || 4), tier: +(env.TIER || 2), region: env.REGION || 'shoal', dim: !!env.DIM, play: !!env.PLAY, studio: !!+(env.STUDIO || 0), lift: +(env.LIFT || 0), passes: +(env.PASSES || 4) };
   const turntable = (names, bones, poses) => `alone();const T=show(${JSON.stringify(names)},${JSON.stringify(bones || null)}),{at,lo,hi}=T,c=[0,1,2].map(a=>at[a]+(lo[a]+hi[a])/2),r=vlen(vsub(hi,lo))*${env.ZOOM || 1};
     try{for(const [a,p,k,to] of ${JSON.stringify(list || [[0, 5, 1], [45, 5, 1], [90, 5, 1], [135, 8, 1], [180, 5, 1], [270, 5, 1], [20, 40, 1], [0, 3, 0.45]])}){const t=to?vadd(at,to):k<1?[c[0],at[1]+hi[1]-(hi[1]-lo[1])*.16,c[2]]:c;view(t,a,p,r*1.75*k);step(1);await snap(a+'° '+p+'°'+(to?' at '+to:''));}
     const poses=${JSON.stringify(poses || {})};for(const n in poses){T.bend(poses[n]);view(c,poses[n].from||35,8,r*1.75);step(1);await snap(n);}}finally{T.free();}`;

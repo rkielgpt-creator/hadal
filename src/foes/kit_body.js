@@ -516,7 +516,7 @@ class Skel {
 // ───────── loose things: ribbons, tails, straps, hair, chains. A strand hung from a bone, written straight into bones [first, first+n)
 class Tail {
   // rig: Humanoid or Skel. from: the bone it hangs from. at: its root in the rest pose. first, n: its own bones. len: its length
-  // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a line modelled hanging straight down
+  // o: r thickness, grav (+ floats up), drag, stir how much the water moves it, dir its rest direction in the parent's rest frame, round for a cord or a chain (bind: the way it was modelled, if not straight down)
   constructor(rig, from, at, first, n, len, o = {}) {
     this.rig = rig;
     this.from = from;
@@ -544,7 +544,7 @@ class Tail {
     if (o.round) {
       // a round line has no front: each joint turns only as far as it must from the one above, so it never wrings itself flat
       let r = q,
-        d = qrot(q, [0, -1, 0]);
+        d = qrot(q, o.bind || [0, -1, 0]);
       for (let k = 0; k < this.n; k++) {
         if (k < this.n - 1) {
           const e = vnorm(vsub(P[k + 1], P[k]));
