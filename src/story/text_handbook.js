@@ -121,6 +121,7 @@ const Handbook = Registry('handbook page');
       text: () => [
         'You can break many of the things that stand about, such as jars, casks and baskets. Strike them, throw your anchor at them with {cast}, or throw a foe into them. You can roll through the light ones, and run straight through jars and baskets.',
         'Some of them are full of lamp oil. Stand beside the oil and press {flare} to raise your lantern. The oil burns for a few seconds, and it hurts everybody who’s standing in it. That could be you, so step back.',
+        'Oil on the ground is slippery. A foe who runs over it falls down, and gets up covered in oil. You don’t fall, and if you roll across it, you slide farther.',
         ...Object.values(Break.defs).filter(d => d.tells && G.did['broke.' + d.id]).map(d => d.tells),
         'Whatever you break stays broken until you rest at a beacon.',
       ],

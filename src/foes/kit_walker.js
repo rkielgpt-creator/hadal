@@ -422,8 +422,8 @@ class Walker extends Creature {
   // both feet shoot away in front of it, and it comes down on its back
   skids(v) {
     if (this.heft || !this.fell(null, 0)) return false;
-    this.fall.tone = 0.22;
-    this.fall.sweep(vnorm(v), 3.4 + 0.35 * vlen(v));
+    this.fall.tone = 0.45; // with less left in its muscles, and with more of a sweep, the light ones went heels over head
+    this.fall.sweep(vnorm(v), 3.1 * this.rig.hipH - 1 + 0.2 * vlen(v)); // the longer its legs, the more it takes
     return true;
   }
   // one that is down does not reel or kneel: it is pushed along the ground

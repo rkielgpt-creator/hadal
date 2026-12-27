@@ -153,6 +153,7 @@ Object.assign(Story, {
     oil: [9, () => G.did.oil],
     hurl: [25, () => G.did.smashed > 2 && !G.did.hurled],
     oiled: [6, () => G.did.oiled],
+    slick: [4, () => G.did.slick],
     thrown: [9, () => G.did.hurledAt > 1],
     oiledHim: [6, () => G.did.oiledHim],
     mould: [9, () => G.did['broke.mould']],

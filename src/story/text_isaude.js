@@ -136,6 +136,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
   },
   { id: 'isa.trick.hurl', on: 'first:hurl', text: 'Don’t just break those things, Kit! Catch one on your anchor, swing it round you, and throw it at somebody.', how: 'dry, enjoying it' },
   { id: 'isa.trick.oiled', on: 'first:oiled', text: 'I can hear oil dripping off one of them. Hold your lantern close to it, Kit, and it’ll catch fire!', how: 'listening, then keen' },
+  { id: 'isa.trick.slick', on: 'first:slick', text: 'Did one of them just slip on the oil? Pour some more between you and them, Kit, and they’ll all fall over!', how: 'laughing' },
   { id: 'isa.trick.thrown', on: 'first:thrown', text: 'Are they throwing things at you now? Hit whatever it is while it’s still in the air, and it’ll never reach you.', how: 'startled, then practical' },
   { id: 'isa.trick.oiledHim', on: 'first:oiledHim', text: 'I can hear oil dripping off you, Kit! Keep your lantern down until it’s gone. Roll on the ground, or get into the sea.', how: 'quick, a warning' },
   { id: 'isa.trick.mould', on: 'first:mould', text: 'You’ve knocked the clay off a new bell! Strike it when they’re close to you, Kit. The sound will push them all back.', how: 'listening, then keen' },
