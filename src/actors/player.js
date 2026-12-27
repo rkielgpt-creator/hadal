@@ -65,6 +65,7 @@ class Player {
     this.flareK = 0;
     this.sp = 0;
     this.gone = 0;
+    Answer.clear();
     this.wary = 0;
     this.fallV = 0;
     this.airY = 0;
@@ -353,7 +354,8 @@ class Player {
     this.hurtT = max(0, this.hurtT - dt);
     const c0 = this.clip;
     if (this.stT <= 0 && !(c0 && c0.heavy)) this.st = min(100, this.st + (this.state === 'drink' ? 22 : 46) * M.regen * dt);
-    this.ghost = this.ghost > this.hp ? max(this.hp, this.ghost - (this.hurtT > 0 ? 0 : 38) * dt) : this.hp;
+    const owed = Answer.hold(this, dt); // what striking back would return
+    this.ghost = this.ghost > owed ? max(owed, this.ghost - (this.hurtT > 0 ? 0 : 38) * dt) : owed;
     if (this.healT > 0) {
       const d = min(this.healT, 80 * dt);
       this.healT -= d;
@@ -875,6 +877,7 @@ class Player {
       this.burnK = 1;
       this.flareK = 4;
       f.onBurn(this, c.dmg * this.mods.dmg * this.mods.ripo * (this.heat > 0 ? 1.2 : 1));
+      Answer.struck(this, 1e3, 'flesh'); // a finish returns all of it
       Growth.fire('riposte', { foe: f });
       const p = f.core();
       FX.flash(p, 2.6, [3, 1.5, 0.5], 0.4);
@@ -903,7 +906,9 @@ class Player {
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);
       if (!h) continue;
       this.hits.add(f);
-      const k =
+      const counter = Answer.blow(this),
+        k =
+          counter *
           (1 + (this.charge || 0) * 0.55) *
           (this.heat > 0 ? 1.25 : 1) *
           this.row *
@@ -915,7 +920,7 @@ class Player {
         dir = vnorm(vadd(dirY(yawOf(this.pos, f.pos)), [0, 0.15, 0])),
         sw = vsub(b, lb),
         swing = vlen(sw) > 1e-3 ? vnorm(sw) : dir;
-      const res = f.hurt((w[2] || c.dmg) * k * (1.6 - 0.6 * G.easy), c.poise * M.poise * (1 + this.charge), {
+      const res = f.hurt((w[2] || c.dmg) * k * (1.6 - 0.6 * G.easy), c.poise * M.poise * (1 + this.charge) * counter, {
         p: h.p,
         dir,
         swing,
@@ -926,6 +931,7 @@ class Player {
         lift: c.lift || 0,
         shove: c.shove || 0,
       });
+      Answer.struck(this, (w[2] || c.dmg) * k, res);
       if (c.shove && f.onShove) f.onShove({ dir, by: this, k: c.shove });
       Bus.emit('hit', { foe: f, dmg: c.dmg * k, heavy: !!c.heavy, part: h.part, p: h.p, move: this.state });
       const big = c.heavy || c.big;
@@ -964,6 +970,7 @@ class Player {
       if (!this.ev.dodged) {
         this.ev.dodged = 1;
         Growth.fire('dodge', { foe: h.foe });
+        Answer.dodged(this, t - c.iframe[0], h);
         G.dodged(h);
       }
       return 'dodge';
@@ -992,6 +999,7 @@ class Player {
     this.hp -= dmg;
     this.hurtT = 0.45;
     this.healT = 0;
+    Answer.took(this, dmg);
     this.wary = 5;
     const from = h.from || (h.foe && h.foe.pos) || this.pos,
       y = yawOf(this.pos, from),

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import subprocess
 import zlib
 
 root = Path(__file__).resolve().parents[1]
@@ -46,4 +47,6 @@ for path, (length, digest, _) in json.loads(listing)['files'].items():
     else:
         put(build / ('snd' if kind == 'audio' else 'voice') / 'ship' / name, data)
 put(build / 'icon180.png', (root / 'icons/icon180.png').read_bytes())
+# models that are written as code (docs/BAKER.md)
+subprocess.run(['node', str(root / 'tools/baker/bake.mjs')], check=True)
 print('Assets ready for', v['version'], v['hash'])

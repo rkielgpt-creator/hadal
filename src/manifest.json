@@ -102,6 +102,7 @@
   "story/text_small",
   "story/text_wick",
   "game/game",
+  "game/answer",
   "game/camera",
   "game/doors",
   "game/ferry",
