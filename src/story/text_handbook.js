@@ -88,8 +88,18 @@ const Handbook = Registry('handbook page');
         'Press {cast} to throw the anchor on its chain. A light foe is hauled to you. A heavy one stays put, and you are hauled to it.',
         'Hold {cast}, and the anchor swings round you first, up to three times. It strikes everyone near, and each turn makes the throw harder. Every turn after the first takes stamina.',
         'While the chain hauls a light foe in, hold {cast} again. You swing the foe round you, and when you let go, it flies at whoever you are looking at.',
-        'In the Long Kelp, the anchor can also pull down the great stones that hang overhead.',
+        'The anchor also bites into things in the sea: some can be pulled over, some pull you up to them, and what hangs overhead comes down.',
       ],
+    },
+    loads: {
+      name: 'What hangs overhead',
+      text: () => [
+        'Over some fights something heavy hangs on a line. Where something drips on the ground, look up. Cast the anchor at it with {cast}, and it comes down on whoever is below. It hits you too, if you stand close.',
+        'When it glints brightly, a foe is right under it.',
+        ...Object.values(Load.defs).filter(d => G.did['load.' + d.id]).map(d => d.tells),
+        'Rest at a beacon, and it is hauled up again.',
+      ],
+      needs: () => !!G.did.loads,
     },
     lock: {
       name: 'Locking on',

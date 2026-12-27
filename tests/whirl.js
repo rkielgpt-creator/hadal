@@ -1,6 +1,6 @@
 // node tools/dry.mjs tests/whirl.js --seed 112
 // The anchor whirled on its chain: a tap still throws, a held button goes round and strikes everyone near once a turn, takes breath, throws
-// harder when let go, ends by itself, is drawn in by a wall, stopped by iron, dropped by a blow and rolled out of.
+// harder when let go, ends by itself, is drawn in by a wall, stopped by iron, dropped by a blow and rolled out of. A sinker can make tearing it out hurt more.
 const check = (ok, why) => {
   if (!ok) throw Error(why);
 };
@@ -125,5 +125,23 @@ for (const how of ['blow', 'roll']) {
   check(!p.body.swordFree, how + ': the anchor stayed away');
 }
 Input.held.cast = 0;
+
+// hauled in, and the anchor torn out of it again
+const torn = async k => {
+  fresh();
+  const f = await foe(0, 5),
+    haul = p.mods.haul;
+  p.lock = f;
+  p.mods.haul = k;
+  cast(false);
+  for (let i = 0; i < 60 && !f.log.some(h => h.move === 'castR'); i++) step(1);
+  p.mods.haul = haul;
+  const h = f.log.find(h => h.move === 'castR');
+  check(h, 'nothing is torn out: ' + f.log.map(h => h.move));
+  return h.d;
+};
+const plain = await torn(1),
+  cork = await torn(2.2);
+check(abs(cork / plain - 2.2) < 0.02, `a haul that hurts: ${plain} ${cork}`);
 if (App.err) throw Error(App.err);
 return 'whirl ok';

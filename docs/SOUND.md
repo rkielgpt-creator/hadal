@@ -20,6 +20,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
 
+**A long one that has to be on time:** `Snd.warm('chainPour')` a second before it is wanted. Long sounds that belong to a place stay packed until they are first asked for, and unpacking one takes a moment.
+
 **One throat each:** give a creature's sounds its own `pos` as `p`, not a copy. Then a long one goes where it goes, a new cry ends the last one, and when it dies nothing is left but its `Die`. What counts as a cry is `CRY` in `score.js`.
 
 **One creature among many that share a voice:** give it a `story` name. The pack `foe_` with that name is loaded with it, as `foe_sisters` is for Vael and Vesper.

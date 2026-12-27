@@ -307,6 +307,10 @@ const Snd = {
     }
     return all[0];
   },
+  // unfold what will be wanted in a second, so that it does not come late
+  warm(...names) {
+    for (const name of names) for (const n of (this.vary && this.vary[name]) || [name]) if (!this.buf[n] && this.folded[n]) this.folded[n]();
+  },
   has(name) {
     name = ALIAS[name] || name;
     return !!this.where && !!(this.where[name] || this.vary[name]);

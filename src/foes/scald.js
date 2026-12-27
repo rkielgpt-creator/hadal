@@ -1,6 +1,7 @@
 // ───────────────────────── ground that burns ─────────────────────────
-// Molten metal on the floor. Scald.pour(x, z, radius, { dmg, foe, time, spread }): it spreads for a moment and stays bright for a few seconds, and burns
-// whoever stands in it. Once a skin has formed on it (it goes red, then dark) it can be walked on. How it looks is Stains' business (src/core/spill.js)
+// Molten metal on the floor. Scald.pour(x, z, radius, { dmg, foe, time, spread, all }): it spreads for a moment and stays bright for a few seconds, and burns
+// the hero if he stands in it. Once a skin has formed on it (it goes red, then dark) it can be walked on. How it looks is Stains' business (src/core/spill.js)
+// Foes know where they have put theirs, and burn only when they are thrown down into it. `all`: nobody put it there on purpose, and it burns whoever comes
 const Scald = {
   list: [],
   wait: 0,
@@ -15,7 +16,7 @@ const Scald = {
     Stains.pool(x, z, r, 'slag', o.spread || 1);
     Snd.play('sizzle', { p: [x, 0, z], v: 0.55, r: rnd(0.8, 0.95) });
     if (this.list.length > 23) this.list.shift();
-    const s = { x, z, r, t: 0, time: o.time || 3, spread: o.spread || 1, dmg: o.dmg || 7, foe: o.foe || null };
+    const s = { x, z, r, t: 0, time: o.time || 3, spread: o.spread || 1, dmg: o.dmg || 7, foe: o.foe || null, all: !!o.all };
     this.list.push(s);
     return s;
   },
@@ -28,6 +29,7 @@ const Scald = {
     this.wait -= dt;
     if (!this.list.length) return;
     for (let i = this.list.length - 1; i >= 0; i--) if ((this.list[i].t += dt) > this.list[i].time) this.list.splice(i, 1);
+    this.foes();
     const p = G.player;
     if (!p || p.dead || this.wait > 0 || p.pos[1] > World.height(p.pos[0], p.pos[2]) + 0.25) return;
     const s = this.at(p.pos[0], p.pos[2], 0.04);
@@ -37,6 +39,27 @@ const Scald = {
     const q = [p.pos[0], p.pos[1] + 0.1, p.pos[2]];
     FX.embers(q, 12, 1.2, [2, 0.5, 0.1]);
     Snd.play('sizzle', { p: q, v: 0.7, r: rnd(0.95, 1.1) });
+  },
+  FOE: 2.2, // times what it does to the hero, twice a second
+  // nothing to those who are made of it
+  proof: f => !!Wounds.facts(f).blood.hot,
+  foes() {
+    for (const f of G.foes) {
+      if (f.gone || f.dormant || f.within || f.far || G.time < (f.scaldT || 0)) continue;
+      const lies = (f.fall && f.fall.on) || f.state === 'slung',
+        q = lies ? f.core() : f.pos,
+        s = this.at(q[0], q[2], lies ? 0.25 : f.r * 0.4),
+        g = s && World.height(q[0], q[2]);
+      if (!s || !(s.all || lies) || q[1] > g + (lies ? 0.5 : 0.3) || this.proof(f)) continue;
+      f.scaldT = G.time + 0.5;
+      const at = [q[0], g + (lies ? 0.12 : 0.2), q[2]];
+      if (!f.dead) f.hurt(s.dmg * this.FOE, 13, { p: at, dir: [0, 1, 0], part: 'leg', by: G.player, move: 'melt' });
+      // it chars from the ground up, for as long as it is in it
+      Wounds.burn(f, at, lies ? 0.75 : 0.4, 0.85);
+      FX.embers(at, 12, 1.5, [2, 0.55, 0.1]);
+      for (let i = 0; i < 2; i++) FX.add({ p: at, v: [rnd(-0.2, 0.2), rnd(0.6, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.12, s1: rnd(0.4, 0.8), c: [0.05, 0.045, 0.045], a: 0.4, l: rnd(0.9, 1.6), d: 1.1 });
+      Snd.play('sizzle', { p: at, v: 0.75, r: rnd(0.8, 0.95) });
+    }
   },
 };
 {
