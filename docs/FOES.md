@@ -29,6 +29,7 @@ Give a `Walker` `bulk` and it knows how thick it is: its fists, forearms and wea
 
 - `held: true` in the constructor when the weapon is a mesh of its own. Draw it at `rig.swordP`, `rig.swordQ`. Left out, hand and weapon are one sculpture, and the wrist does all the turning.
 - `rig.long` and `rig.butt`: how far it reaches from the fist, to its point and to its other end. `rig.wide`: how thick that point is, or, with `rig.belly`, how thick it is that far along. `rig.guard = [u, r, w]`: `u` along it something stands out, `r` on the edge and `w` to the flat side, and it lies flat when it is on the ground. `rig.dig`: how deep it may bite, so make it larger while a slam plays.
+- `rig.slide`: how far it has let the shaft run through its hand, more in front (above 0) or more behind. A staff that is swung wide has to be held by its foot, or the other end goes through its owner, and the fists have to go before it. `rig.two` and `rig.grip2` close the left hand on the same shaft. The sweeps in `abbess.js` do all of that.
 - `fall: { ends: [{ b: 13, p, r, firm: 1, heavy: 2 }] }` for a blade that is part of the hand: `p` is its point in the rest pose. What is only held needs nothing.
 - `getUp: { low, free }`: which way a long shaft points while it gets up, and what it lets go of until it stands.
 
@@ -67,6 +68,11 @@ Give the shaft a bone of its own, a child of the hand, at the grip. Each frame s
 ## Something swung on a chain
 
 `ClockWeight` (`src/foes/sisters_weight.js`) is two heavy points on a chain of changing length. A blow leads it, it is not posed: `lead` 0 lets it swing, 1 takes it where `aim` says. Let `lead` fall to 0 before it lands, or the hand goes on pulling and it jumps. For a wind-up over the head, count the angle back from the moment when it has to come down (`orbit`), so that it is behind her then, however long the blow is held.
+## Arms like an octopus, strings and beads
+
+A `Strand` (`core/anim.js`) is a row of joints that keep their distance. Give it a direction for its root and it stands off like a hair, give it none and it hangs. `target` and `k` are where its muscles want each joint and how hard, and `k` may be a list with one number for each. That is how the arms under Ondrel's gown walk (`abbess_body.js`): an arm that stands keeps its last joints where they are, 60 against 6 at the shoulder, and the rest of it follows her. `Gown` there chooses which arm steps next and holds the shapes they take (`rest`, `trail`, `spread`, …), `Orison` moves a second pair of hands by where their fingertips are, and `Rosary` hangs beads between them.
+
+Bones that only follow others can be laid on a strand too: set `rig.P[i]` and `rig.R[i]` after `rig.solve`. `SHOW=20 node tools/dry.mjs tests/abbess.js --seed 112` measures all of her.
 
 ## The facts of a move
 

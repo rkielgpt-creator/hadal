@@ -85,8 +85,9 @@ const ALIVE = {
     }
     l.x[1] = damp(l.x[1], y, 12, dt);
     // its head goes first, swinging from side to side; its back stays up
-    const h = dirY(a.way + 0.35 * k * sin(a.ph + 1.2)),
-      to = qmul(qbasis(h, [0, 1, 0], vcross(h, [0, 1, 0])), qconj(a.off));
+    const n = Alive.up(T, a, 0.16, dt),
+      h = Alive.over(dirY(a.way + 0.35 * k * sin(a.ph + 1.2)), n),
+      to = qmul(qbasis(h, n, vcross(h, n)), qconj(a.off));
     l.q = qnorm(qslerp(a.from, to, smooth(0, 0.5, a.up)));
     l.rest = 1;
     l.v = [0, 0, 0];
@@ -134,7 +135,9 @@ const ALIVE = {
     }
     l.x[1] = damp(l.x[1], y, 14, dt);
     // its side goes first, its back stays up
-    const to = qmul(qbasis([go[2], 0, -go[0]], [0, 1, 0], go), qconj(a.off));
+    const n = Alive.up(T, a, 0.14, dt),
+      f = Alive.over(go, n),
+      to = qmul(qbasis(vcross(n, f), n, f), qconj(a.off));
     l.q = qnorm(qslerp(a.from, to, k));
     l.rest = 1;
     l.v = [0, 0, 0];
@@ -161,10 +164,22 @@ const Alive = {
     for (let i = L.length - 1; i >= 0; i--) {
       const a = L[i];
       if (a.on) continue; // it has hold of somebody (cling.js)
-      if ((a.t -= dt) <= 0 || !a.l.parts.length) L.splice(i, 1);
-      else ALIVE[a.kind](T, a, dt);
+      if ((a.t -= dt) > 0 && a.l.parts.length) ALIVE[a.kind](T, a, dt);
+      else {
+        L.splice(i, 1);
+        if (!a.up || !a.l.parts.length) continue;
+        T.wreck.rouse(a.l); // no more will of its own: it comes to lie as anything does
+        a.l.t = 5; // and soon
+      }
     }
   },
+  // which way is up for what lies flat there: on a bank it lies along the bank. r: how far round it that is felt
+  up({ wreck: w }, a, r, dt) {
+    const [x, , z] = a.l.x,
+      n = vnorm([w.floor(x - r, z) - w.floor(x + r, z), 2 * r, w.floor(x, z - r) - w.floor(x, z + r)]);
+    return (a.n = a.n ? vnorm(vlerp(a.n, n, 1 - exp(-14 * dt))) : n);
+  },
+  over: (d, n) => vnorm(vmad(d, n, -vdot(d, n))), // the way d, along that ground
   // the way to the nearest water, not past him; failing that, away from him
   shore(x, p) {
     let best = atan2(x[0] - p[0], x[2] - p[2]) + rnd(-0.5, 0.5),

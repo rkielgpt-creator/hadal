@@ -42,6 +42,7 @@ const JOINTS = {
   'right oar': MB.OAR,
 };
 for (const part of (ENV.PART || 'tall,low,fall').split(',')) {
+  Math.random.seed(+(ENV.LUCK || 5)); // whatever else draws lots in the game, it does the same. LUCK=n for another go
   const f = await G.spawnFoe('mourner', { x: 0, z: 4, yaw: PI, seed: 5, trait: false, fallen: part === 'low' });
   if (f.dormant) f.wake();
   f.mind.think = f.mind.follow = () => null;
