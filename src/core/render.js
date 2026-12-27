@@ -103,7 +103,10 @@ const R = {
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
-    this.shD = new Target(this.Q.sh, this.Q.sh, { color: false, depth: 'shadow' });
+    // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
+    this.shDs = {};
+    for (const side of [8, 16, 32]) this.shDs[side] = new Target((this.Q.sh * side) / 32, (this.Q.sh * side) / 32, { color: false, depth: 'shadow' });
+    this.shD = this.shDs[32];
     this.vis = texture({ w: 1, h: 1, d: 1, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.vLo = [-50, 0, -50];
     this.vSz = [100, 40, 100];
@@ -282,6 +285,8 @@ const R = {
       .set('uAmbD', this.ambD)
       .set('uShD', this.shD.d)
       .set('uMD', this.MD)
+      .set('uCast', ShadowGrid.rows)
+      .set('uPage', ShadowGrid.page)
       .set('uShT', 1 / this.Q.shS, 1 / this.Q.sh)
       .set('uFrm', this.frm || 0)
       .set('uRef', this.refl.c)
@@ -508,7 +513,11 @@ const R = {
     this.stepGlow(focus);
     // 1 dynamic shadows
     this.MD = this.followMatrix(focus, this.shR || 11, this.Q.sh);
-    this.shD.bind();
+    // only the page of it that holds something is drawn and kept. The view is the whole map's, moved by whole texels
+    const whole = this.shDs[32].w;
+    this.shD = this.shDs[ShadowGrid.plan(this, this.frustum(this.MD), whole)];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shD.f);
+    gl.viewport(-ShadowGrid.page[0] * whole, -ShadowGrid.page[1] * whole, whole, whole);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.2, 2);

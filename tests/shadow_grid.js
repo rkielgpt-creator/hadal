@@ -1,0 +1,103 @@
+// node tools/dry.mjs tests/shadow_grid.js --seed 112
+// The moving things' shadow map is drawn and read only where something moves (core/shadow_grid.js). Whatever the map is asked,
+// within the reach of its filter round anything drawn into it, must fall in a marked cell and on the page that is kept.
+const check = (x, what) => {
+  if (!x) throw Error('shadow grid: ' + what);
+};
+await boot();
+const S = ShadowGrid, I = m4();
+let tested = 0;
+const covered = (u, v) => {
+  if (u < 0 || v < 0 || u >= 1 || v >= 1) return;
+  const x = floor(u * 32), y = floor(v * 32);
+  check(S.rows[y] & (1 << x), 'a cell within reach of the filter is not marked ' + [x, y]);
+  const a = (u - S.page[0]) * S.page[2], b = (v - S.page[1]) * S.page[2];
+  check(a >= 0 && a < 1 && b >= 0 && b < 1, 'a marked cell is off the page');
+  tested++;
+};
+// boxes anywhere, under any flat projection: all eight corners, and three texels round each of them
+for (const res of [1024, 2048])
+  for (let k = 0; k < 1600; k++) {
+    const M = m4(), boxes = [];
+    for (const i of [0, 1, 4, 5, 8, 9, 12, 13]) M[i] = random() * 2 - 1;
+    S.begin(M, res);
+    for (let j = 0; j <= k % 4; j++) {
+      const b = Array.from({ length: 3 }, () => random() * 2 - 1);
+      b.push(...b.map(x => x + random() ** 3));
+      S.mark(b);
+      boxes.push(b);
+    }
+    const side = S.fit();
+    check(S.page[2] * side === 32 && Number.isInteger(S.page[0] * res) && Number.isInteger(S.page[1] * res), 'the page is not on whole texels');
+    for (const b of boxes)
+      for (let c = 0; c < 8; c++) {
+        const q = m4pt(M, [b[c & 1 ? 3 : 0], b[c & 2 ? 4 : 1], b[c & 4 ? 5 : 2]]);
+        for (const v of [-3 / res, 0, 3 / res]) for (const u of [-3 / res, 0, 3 / res]) covered(q[0] * 0.5 + 0.5 + u, q[1] * 0.5 + 0.5 + v);
+      }
+  }
+const whole = () => S.full && S.fit() === 32 && S.rows.every(x => x === 0xffffffff) && S.page.join() === '0,0,1';
+S.begin(I, 1024);
+S.mark([-1, -1, 0, 1, 1, 0]);
+check(S.fit() === 32 && S.rows.every(x => x === 0xffffffff), 'a caster as wide as the map');
+S.begin(I, 1024);
+check(S.fit() === 8 && S.rows.every(x => x === 0), 'an empty map');
+S.begin(I, 2048);
+S.cloth({ rx: 1, ry: 2, vd: new Float32Array([-0.33, 0.65, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.52, 0.73, 0, 0, 0, 0, 0, 0, 0, 0, 0]) });
+check(S.fit() === 8, 'a small cloth');
+covered(0.335, 0.825);
+covered(0.24, 0.865);
+// what cannot be bounded takes the whole map
+for (const f of [() => S.cloth({}), () => S.mark([0, NaN, 1, 1, 2, 2]), () => S.mark(null), () => S.actor({ mesh: {} }, 0), () => S.actor({ mesh: { lo: [0, 0, 0], hi: [1, 1, 1] }, m: I, wnd: { on: true } }, 0), () => S.actor({ skin: true, row: 1, mesh: {} }, 0)]) {
+  S.begin(I, 1024);
+  f();
+  check(whole(), 'something without bounds did not take the whole map');
+}
+// a body in two copies, each posed from its own stretch of the row
+const row = R.takeRow(), base = row * MAXB * 12;
+const a = { skin: true, row, mesh: { sk: true, poseBounds: new Float64Array([0, 0, 0, 0, 0.01, 0.01, 0.01]) }, copies: 2, stride: 3 };
+const pose = (i, x) => R.bones.set([1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, 0], base + 12 * i);
+pose(0, -0.8);
+pose(3, 0.8);
+S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+check(!S.full, 'a posed body took the whole map');
+covered(0.1, 0.5);
+covered(0.9, 0.5);
+check(!(S.rows[16] & (1 << 16)), 'the middle is marked, where nothing stands');
+a.wnd = { on: true };
+S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+check(whole(), 'a wounded body was trusted to its boxes');
+// wounds that are paint leave the body where its boxes are; a cut does not
+for (const C of [Hide, Coat]) {
+  a.wnd = Object.assign(Object.create(C.prototype), { on: true, mesh: a.mesh, k: 0 });
+  S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+  check(!S.full && S.fit() === 32, 'a painted body took the whole map');
+  covered(0.1, 0.5);
+  a.wnd.k = 3;
+  S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+  check(S.full === (C === Hide), 'a cut body, or a wet blade, took the wrong way');
+}
+a.wnd.on = false;
+a.hide = true;
+S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+check(!S.full && S.rows.every(x => x === 0), 'a hidden body was marked');
+a.hide = false;
+a.stride = MAXB;
+S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+check(whole(), 'a copy beyond the row was read');
+R.freeRow(row);
+// the game itself: every picture takes a page, and the page is one of the three targets
+step(30);
+UI.start(true);
+step(520);
+G.player.reset([1.1, 0, 14.5], 0.1);
+step(240);
+const sides = {};
+for (let i = 0; i < 40; i++) {
+  step(3);
+  R.render(G.player.pos);
+  const side = 32 / S.page[2];
+  check(R.shD === R.shDs[side] && R.shD.w === (R.shDs[32].w * side) / 32, 'the map and its page disagree');
+  sides[side] = (sides[side] || 0) + 1;
+}
+check(sides[8] || sides[16], 'the map was never cut down');
+return { tested, sides };

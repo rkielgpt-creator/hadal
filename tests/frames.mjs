@@ -118,6 +118,20 @@ try {
         const actual=read(target);
         Batches.draw=unbatched; PoseBounds.visible=()=>true;
         this.follow=a=>a._id||0; // TAA motion history advances only once
+        // The reference reads the moving things' shadow from the whole map, drawn again with nothing left out
+        // and every cell marked. Whatever follows in this picture reads that one too.
+        if (pre==='' && this.shD!==this.shDs[32]) {
+          checks.cropped=(checks.cropped||0)+1;
+          this.shD=this.shDs[32];
+          ShadowGrid.whole();
+          this.shD.bind();
+          gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+          gl.clear(gl.DEPTH_BUFFER_BIT);
+          gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.2,2);
+          scene.call(this,'d',this.MD,args[1]);
+          gl.disable(gl.POLYGON_OFFSET_FILL);
+          target.bind();
+        }
         try {
           gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
           gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

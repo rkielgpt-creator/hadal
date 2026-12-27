@@ -116,7 +116,8 @@ try {
     const taa={uIVP:identity,uRe:identity,uPVP:identity,uMv:Array(12).fill(identity).flat(),uJit:[.25/W,-.16/H]};
     taa.uMv[3*16+12]=.023;
     const values = {
-      uShK:.4,uMS:sh,uMS2:sh2,uMD:dyn,uShT:[1/2048,1/2048],uFrm:.382,uT:19.5,uCur:[1,0,1,0],
+      // the moving things' map is whole here and every cell of it may hold a caster: the shipped lookup is that case of the new one
+      uPage:[0,0,1],uShK:.4,uMS:sh,uMS2:sh2,uMD:dyn,uShT:[1/2048,1/2048],uFrm:.382,uT:19.5,uCur:[1,0,1,0],
       uLev:[23,10,.7,.75],uEye:[0,3.5,5],uL:[.3,.8,.52],uFogD:.019,uFogA:[.1,.2,.3],
       uHR:[-28,-28,56,56],uRR:[0,0,13,0],uRefOn:1,uRain:1,uRes:[W,H],uFogB:[.3,.5,.7],uLC:[1.9,3.5,3.6],uAmbU:[.2,.3,.4],uAmbD:[.15,.18,.22],
       uIVP:[22,0,0,0,0,18,0,0,0,0,15,0,0,0,-4,1],uShaft:[.5,.9,.8],uGod:1,
@@ -165,6 +166,7 @@ try {
           case gl.SAMPLER_2D_ARRAY:bind(detail,gl.TEXTURE_2D_ARRAY);break;
           case gl.SAMPLER_CUBE:bind(cube,gl.TEXTURE_CUBE_MAP);break;
           case gl.SAMPLER_3D:bind(tex3,gl.TEXTURE_3D);break;
+          case gl.UNSIGNED_INT_VEC4:gl.uniform4uiv(loc,new Uint32Array(32).fill(0xffffffff));break;
           default:
             if(!(k in v))break;
             if(a.type===gl.FLOAT_MAT4)gl.uniformMatrix4fv(loc,false,v[k]);

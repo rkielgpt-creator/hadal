@@ -60,11 +60,13 @@ float visAt(vec3 p){float a=texture(uVis,clamp((p-uVLo)/uVSz,.01,.99)).r;if(uVis
 `;
 // Rotate one fixed disk per pixel. Emit literal offsets to avoid both
 // dynamic array indexing and a trigonometric call for each shadow tap.
-function shadowTaps(n, spiral) {
+// moving: the map of the moving things is kept as a page cut out of the whole (ShadowGrid). The tap is worked out where it always
+// was, then carried on to the page.
+function shadowTaps(n, spiral, moving) {
   return Array.from({ length: n }, (_, i) => {
     const a = Math.fround(i * Math.fround(spiral ? 2.39996 : 1.5708)), r = spiral ? Math.sqrt((i + 0.5) / n) : 1.5;
     const v = 'vec2(' + (r * Math.cos(a)).toFixed(10) + ',' + (r * Math.sin(a)).toFixed(10) + ')';
-    return 'r+=texture(tex,vec3(s.xy+' + v + '*spin,s.z));';
+    return 'r+=texture(tex,vec3(' + (moving ? '(s.xy+' + v + '*spin-uPage.xy)*uPage.z' : 's.xy+' + v + '*spin') + ',s.z));';
   }).join('\n');
 }
 const GLSL_LIGHT = `
@@ -98,6 +100,21 @@ float shadowFade(sampler2DShadow tex,vec3 s,mat2 spin){
  ${shadowTaps(4,false)}
  return r*.25;
 }
+// the moving things' map: uCast has a bit for each cell of 32 by 32 that anything is drawn into or beside (row y is word y); a point
+// in any other cell is lit, as the empty map would have answered. uPage: where the page that is kept begins, and how many times
+// it goes into the whole
+uniform highp uvec4 uCast[8];uniform vec3 uPage;
+float movingDisk(sampler2DShadow tex,vec3 s,mat2 spin){
+ float r=0.;
+ #ifdef HQ
+ ${shadowTaps(8,true,true)}
+ return r*.125;
+ #else
+ ${shadowTaps(4,true,true)}
+ return r*.25;
+ #endif
+}
+bool mayCast(vec2 uv){ivec2 t=clamp(ivec2(uv*32.),ivec2(0),ivec2(31));return (uCast[t.y>>2][t.y&3]&(1u<<uint(t.x)))!=0u;}
 float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
  vec3 q=p+n*(.035+.05*(1.-nl)),s=(uMS*vec4(q,1.)).xyz*.5+.5;
  mat2 spin=r2((ign(fc)+uFrm)*TAU);float sh=1.;
@@ -108,8 +125,8 @@ float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
   sh=mix(sh,s2,uShK);
  }
  s=(uMD*vec4(p+n*.018,1.)).xyz*.5+.5;
- if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997))))
-  sh*=shadowDisk(uShD,vec3(s.xy,s.z-.0012),spin*(1.9*uShT.y));
+ if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997)))&&mayCast(s.xy))
+  sh*=movingDisk(uShD,vec3(s.xy,s.z-.0012),spin*(1.9*uShT.y));
  return sh;}
 `;
 // ─── uber vertex shader: SKIN | INST | plain, REFL / DEPTH variants
