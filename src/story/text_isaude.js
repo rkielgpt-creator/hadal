@@ -31,7 +31,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 6 }, [
     id: 'isa.teach.lamp',
     on: 'teach:lamp',
     pri: 5,
-    text: 'There’s a lamp gone out by you. Light it, would you. I like to know where you’ve been.',
+    text: 'There’s a beacon gone out beside you. Light it, would you? I like to know where you’ve been.',
     how: 'as if asking you to shut a gate',
   },
   {
@@ -45,7 +45,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 6 }, [
   {
     id: 'isa.teach.flare',
     on: 'teach:flare',
-    text: 'Lift the lamp as the blow comes. Not before. As. They can’t bear to be looked at.',
+    text: 'Raise your lantern just as the blow comes, not before. They can’t bear the light.',
     how: 'urgent, then a shade sorry for them',
   },
   { id: 'isa.teach.ripo', on: 'teach:ripo', text: 'It’s open. Go in.', how: 'low, fast' },

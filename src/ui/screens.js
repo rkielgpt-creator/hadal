@@ -698,7 +698,7 @@ Object.assign(UI, {
       U && U.past && U.past.length
         ? `<details class="past"><summary>What is new</summary>${U.past.map(p => `<h4>${esc(p.version)}${p.date ? `, ${esc(p.date)}` : ''}</h4><ul class="memo">${p.memo.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}</details>`
         : ''
-    }`;
+    }${this.THANKS.map(t => `<p class="owed">${esc(t)}</p>`).join('')}`;
     if (home)
       box.querySelector('.home').addEventListener('click', () => {
         this.tick();

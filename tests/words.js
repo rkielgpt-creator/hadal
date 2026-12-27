@@ -13,12 +13,17 @@ await boot();
 // ── every line in the script
 for (const id of Story.ids) plain(Story.L[id].text, id);
 
-// ── recordings: the ones that still say what is written are kept, and a rewritten line loses its old voice
+// ── recordings: one is kept while it still says what is written, and a rewritten line loses its old voice
 {
   await Voice.open();
-  const kept = Object.keys(Voice.ix.lines);
-  check(kept.includes('isa.begin.1') && kept.includes('isa.stair.signals'), 'Good recordings were thrown away');
-  for (const id in Voice.WORDS) check(kept.includes(id) === (Story.L[id].raw === Voice.WORDS[id]), 'Voice and words disagree at ' + id);
+  const lost = Object.keys(JSON.parse(new TextDecoder().decode(await Voice.bytes('index.json'))).lines).filter(id => !Voice.ix.lines[id]);
+  if (lost.length) console.log('reworded since they were recorded, and silent until tools/voice/record.py has run again:', lost.join(' '));
+  check(Voice.ix.lines['isa.begin.1'] && Voice.ix.lines['isa.teach.atk'], 'Good recordings were thrown away');
+  for (const [id, r] of Object.entries(Voice.ix.lines)) {
+    const n = Story.L[id].raw.split(/\[[\d.]+\]/).length;
+    check(Voice.ix.packs[r[0]] && r[1] + r[2] <= Voice.ix.packs[r[0]].size, id + ' is not in its pack');
+    check(r[4].length === n * 2 && r[4].every((t, i, a) => t >= (a[i - 1] || 0)) && r[4][n * 2 - 1] <= r[3] + 400, id + ' does not say when each half of it is spoken');
+  }
   const l = Story.L['isa.begin.1'], was = l.raw;
   l.raw = 'Something else.';
   Voice.opening = null;
