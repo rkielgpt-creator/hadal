@@ -8,7 +8,8 @@ const Pressed = {
   LEFT: 0.12, // metres of its height that are left where the weight was greatest
   under(f, lid, o = {}) {
     const F = f.fall;
-    if (!F || !f.drop0) return; // a Beast dies its own way, and is only flattened
+    f.lid = lid;
+    if (!F || !f.drop0) return; // a Beast dies its own way, and is only flattened: lay() keeps all of it under
     if (!F.on) f.drop0({ p: f.core(), dir: [0, -1, 0] }, o.f === undefined ? 3 : o.f, { tone: 0.05, fade: 8, knees: 0 });
     F.tone = min(F.tone, 0.05);
     F.lid = lid;
@@ -23,7 +24,8 @@ const Pressed = {
   lay(f, dt) {
     const F = f.flat,
       P = (f.rig && f.rig.P) || (f.sk && f.sk.P),
-      n = R.rowNew[f.row];
+      n = R.rowNew[f.row],
+      lid = f.lid; // dying, it still moves, and the weight may roll on over what stood or was held beside it
     F.t += dt;
     if (f.act) f.act.em *= exp(-5 * F.t); // and the light in it goes out
     if (!P || !n) return;
@@ -34,10 +36,17 @@ const Pressed = {
       if (!p) continue;
       let k = F.k[i];
       if (k === undefined) k = F.k[i] = 1 - smooth(F.r * 0.8, F.r * 1.2, hypot(p[0] - F.x, p[2] - F.z));
+      const g = World.height(p[0], p[2]),
+        h = max(0, p[1] - g),
+        low = min(0.45, this.LEFT / (h + 0.06));
+      if (lid && h > 0.1) {
+        // as low as the weight is over it now, and it does not get up again
+        const y = max(0, lid(p[0], p[2]) - g - 0.08);
+        if (y < h) k = F.k[i] = max(k, sat((1 - y / h) / (1 - low)));
+      }
       k *= u;
       if (k < 0.02) continue;
-      const g = World.height(p[0], p[2]),
-        sy = lerp(1, min(0.45, this.LEFT / (max(0, p[1] - g) + 0.06)), k),
+      const sy = lerp(1, low, k),
         sx = 1 + 0.26 * k,
         o = (f.row * MAXB + i) * 12;
       for (let c = 0; c < 4; c++) {

@@ -864,7 +864,7 @@ class Fencer extends Walker {
       mesh: 'fencer',
       bones: 'fencerRig',
       hp: 148,
-      stanceMax: 118,
+      stanceMax: 96,
       r: 0.34,
       mass: 0.95,
       flinch: 13,
@@ -884,7 +884,6 @@ class Fencer extends Walker {
       ...o,
       mind: { temper: { bold: 0.5, patient: 0.6, cunning: 0.75, fear: 0.35, tempo: 1.04 }, near: 1.5, ring: 2.7, react: 0.26, eyes: { range: 12, wide: 1.25 }, plans: FEN_PLANS, ...(o.mind || {}) },
     });
-    this.stance = 0; // `stance` above is the pose he stands in, and Foe takes it for how much of his balance is gone
     this.mantle = new FencerMantle(this.rig);
     this.face = new FencerWhiskers(this.rig);
     this.act.rim = 0.34;

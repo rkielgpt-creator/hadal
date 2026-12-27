@@ -137,9 +137,9 @@ const near = drawn(false),
 check(near > 0.6 && near < 2 && f.pos[2] - near > 0.8, 'it should draw you in a little: ' + near);
 check(free < 0.2, 'it should let go of one who rolls: ' + free);
 
-// his balance
+// his balance: two heavy strikes
 set(2);
-f.hurt(1, 200, { p: f.core(), dir: [0, 0, 1], heavy: true });
+for (let i = 0; i < 2; i++) f.hurt(1, 60, { p: f.core(), dir: [0, 0, 1], heavy: true });
 check(f.open > 0, 'he should break');
 until(() => !f.open, 900);
 

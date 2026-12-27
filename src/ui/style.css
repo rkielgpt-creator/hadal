@@ -211,6 +211,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .touch #boss{bottom:max(10px,calc(var(--ib) + 2px));width:min(35%,420px);text-align:center;--gh:12px}
 .port.touch #boss,.port #boss{bottom:auto;top:calc(max(16px,calc(var(--it) + 8px)) + 94px);width:88%;text-align:center}
 .foe{position:absolute;left:0;top:0;width:76px;--gh:7px;transition:opacity .3s}.foe b{background:linear-gradient(180deg,#f0a08f,#b8402f)}
+.foe em{position:absolute;left:8%;right:8%;top:calc(100% + 2px);height:1.5px;background:linear-gradient(90deg,#f6e6b000,#f6e6b0 18% 82%,#f6e6b000);transform:scaleX(0);opacity:.75}.foe em.due{background:linear-gradient(90deg,#ffb45a00,#fff1c8 18% 82%,#ffb45a00);box-shadow:0 0 5px 1px #ff9d3c8c;opacity:1}
 /* A single subtitle or notice. At a desk it sits above the action key.
    On a phone, keep it near the gauges and well clear of both thumbs. */
 #stage{--speech:17px;--grip:1;--edge:max(12px,var(--il),var(--ir));--deck:max(12px,var(--ib))}

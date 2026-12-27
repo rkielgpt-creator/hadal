@@ -93,8 +93,17 @@ const still = () => {
 const flat = f => {
   check(f.dead && f.flat, `${f.kindName} lives: ${f.hp}`);
   step(24); // the blow stops time for a moment
-  const P = (f.rig || f.sk).P;
-  for (let i = 0; i < P.length; i++) if (P[i] && hypot(P[i][0] - L.x, P[i][2] - L.z) < L.d.r * 0.6) check(P[i][1] < World.height(P[i][0], P[i][2]) + 0.4, `it stands up through ${L.id}: ${(P[i][1] - World.height(P[i][0], P[i][2])).toFixed(2)}`);
+  // as it is drawn: a Beast's skeleton goes on lying down while the weight holds the rest of it where it is
+  const S = f.rig || f.sk;
+  for (let i = 0; i < S.P.length; i++) {
+    const p = S.P[i],
+      b = (S.bind || S.b)[i],
+      o = (f.row * MAXB + i) * 12;
+    if (!p || !b) continue;
+    const y = R.bones[o + 4] * b[0] + R.bones[o + 5] * b[1] + R.bones[o + 6] * b[2] + R.bones[o + 7],
+      top = min(f.lid(p[0], p[2]) + 0.05, hypot(p[0] - L.x, p[2] - L.z) < L.d.r * 0.6 ? World.height(p[0], p[2]) + 0.4 : 1e9);
+    check(y < max(top, World.height(p[0], p[2]) + 0.15), `bone ${i} of it stands up through ${L.id}: ${(y - top).toFixed(2)}`);
+  }
 };
 // what each does with the one below it
 const does = {
@@ -157,10 +166,12 @@ const does = {
     check(World.live.get(L.n.id).r.solids.every(s => L.solids.includes(s) || hypot(s[0] - L.x, s[1] - L.z) > s[2] + 0.9 * L.s), 'into something');
     check(hypot(L.n.flags[L.key][0] - L.x, L.n.flags[L.key][1] - L.z) < 0.15, 'kept in the wrong place');
     // one that goes on all fours hears it as well, and stays where it is
-    const [c] = await set([['hound', 0.05, 0]]);
-    drop();
-    flat(c);
-    still();
+    for (const [x, z] of [[0.05, 0], [-0.3, 0.2], [0.3, -0.2]]) {
+      const [c] = await set([['hound', x, z]]);
+      drop();
+      flat(c);
+      still();
+    }
   },
   async ladle() {
     const [a, b, c] = await set([['chorister', 0.05, 0], ['chorister', 0.2, 2.2], ['hollow', 1.4, -0.4]]);

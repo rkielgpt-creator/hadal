@@ -16,7 +16,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 
 1. `const D = new Dials({ y: 1, neck: [2, 'deg'] })` names every number a pose has. A dial is worth having if a key will move it.
 2. `D.clip(name, seconds, base, keys, facts)` makes a move. A key holds only the dials that change. Put the first and last keys on the stance.
-3. The constructor hands `super` the stats, `mesh`, `bones`, `dials`, `stance`, `ease`, `moves`, `loose` (springs: `[stiffness, damping]`) and `feet` (`homes`, `phase`, `stride`, …).
+3. The constructor hands `super` the stats, `mesh`, `bones`, `dials`, `stance` (the pose it stands in), `ease`, `moves`, `loose` (springs: `[stiffness, damping]`) and `feet` (`homes`, `phase`, `stride`, …).
 4. `shape(P, dt)` turns the finished pose into bones: `K.root`, `K.T[i]` for a shift, `K.bend(i, nod, turn, tilt)`, `K.fk(a, b)`, then `K.limb(a, b, c, W, pole)` for each leg and arm, then the `Tail`s.
 5. `weapon(m)` gives `[a, b, radius]` in the world, or a list of them. `caps()` is what a sword can find. `core()` is its middle and `lockP()` where the camera looks.
 6. `standing(B, dt)` is breath and fidgets. `over(P, dt)` is for what happens during a move: `this.at(t, 'key', fn)` runs once.
@@ -58,6 +58,18 @@ Over some rooms hangs something heavy that the hero can bring down (`src/game/lo
 Light that moves over a body is a mesh of its own, a millimetre above the skin, drawn with `copies: 1` so that no blade finds it (the fencer's bands). Give its act a `wnd` as `FencerLight` in `fencer.js` does. Without it a cut in the body stops at the light, and the light of a severed arm stays hanging in the air.
 
 A hat or a helmet has no flesh in it. Leave it out of `Wounds.body(…).parts` and take it off with `BodyParts.part(f, h, side, { n: null, … })`, as `doff` does, and it comes off without blood.
+
+## Its balance
+
+Every blow adds to `f.stance`, and at `stanceMax` the creature stands open to a finishing blow. A heavy strike of his adds 60 out of standing, 62 out of a run, 46 or 38 inside a chain. A light one adds only six tenths of its 22 to 34 (`LIGHT_SHAKES` in `kit_creature.js`), because opening foes is what heavy strikes are for. Half a second after the last blow it comes back, 6 a second. The line under a foe's life shows it, and burns bright when one heavy strike will do.
+
+| `stanceMax` | Opened by | For |
+| --- | --- | --- |
+| to 60 | one heavy strike, or a light chain and a half | the small ones |
+| 61 to 120 | two, or a chain with one in it | most |
+| above | three | the big and the skilful |
+
+`node tools/dry.mjs tests/stance.js --seed 112` counts the strikes for every creature there is. Then see what that does to the fight, for a player who never strikes heavily and for one who likes to: `MODE=duel WHO=NAME HEAVY=0.6 RUNS=25 node tools/dry.mjs tests/balance.js --seed 1`. The first should find it nearly as hard as if it could not be opened at all.
 
 ## How he finishes it
 
