@@ -1,0 +1,334 @@
+// ───────────────────────── the mirror, only where the picture reads it
+// The planar reflection is read by the water, and by the wet ground and the wet props up to a metre above it (FS_WATER, and WETREF in
+// FS_MAIN): each at its own place on the picture, moved a little by ripples, by the lie of the ground and by the streak a rough
+// surface draws downward. So before the mirror is drawn, the low ground that the eye can see is laid on a grid of 48 by 24 cells of
+// the picture:
+//   need   cells that hold ground below a metre: World.height along rays fanned out from under the eye, each patch between four
+//          samples taken as the column from its lowest ground up to one metre, which also holds the water and any prop standing in
+//          it. Ground that nearer ground hides is left out; props hide nothing here
+//   read   need, each patch widened by how far its own lookups reach (`reach`): the texels of the mirror this picture can ask for
+//   good   read, and a cell more all round where the mirror is drawn every other picture: what the mirror is drawn for
+//   box    the rectangle round `good`. The mirror is drawn inside it and nowhere else (scissor), its four edges are handed to
+//          drawScene as planes beside the waterline, and a body or a cluster whose mirrored box touches no cell of `good` is left out
+// No cell at all: no mirror at all. Texels outside `good` keep whatever they held; nothing asks for them.
+// Where the mirror is drawn every other picture (R.half), it is drawn at once if the picture in between reads a texel that was not
+// covered: the camera has turned towards water. Whatever cannot be bounded for certain takes the whole mirror, as before.
+const Mirror = {
+  W: 48,
+  H: 24,
+  RAYS: 28,
+  LOW: 1.35, // the shader stops at one metre; the rest is for ground that dips between two samples
+  OVER: 0.4, // and ground that hides is taken this much lower than the samples say
+  need: new Uint8Array(48 * 24),
+  read: new Uint8Array(48 * 24),
+  good: new Uint8Array(48 * 24), // what the mirror that was last drawn is good for
+  sum: new Uint16Array(49 * 25),
+  dn: new Int16Array(50 * 26), // rectangles being added up: need, read
+  dr: new Int16Array(50 * 26),
+  box: [0, 0, 48, 24],
+  planes: [],
+  any: false, // whether this picture reads the mirror at all
+  on: false, // whether the mirror that was last drawn left anything out
+  node: new Float32Array(0),
+  whole() {
+    this.need.fill(1);
+    this.read.fill(1);
+    return (this.any = true);
+  },
+  // How far a lookup lands from the point that makes it, in parts of the picture: [to either side, downward, upward].
+  // d: metres from the eye at the least, wet: the ground mirrors (WETREF), water: the patch may lie under water, stir: how much the
+  // water's slope can be beyond its swell (rain within 13 m, ripples round the player, shock rings).
+  // The water looks up 0.55 of its slope to the side and 0.8 of it downward, flatter with distance. The wet ground 0.134 to the side
+  // by its bumps and 0.009 by its grain; downward 0.084 by its bumps, 0.08 by its streak, and by its height over the water when the
+  // eye is near; upward by its depth under it, of which a metre is all that shows.
+  reach(d, wet, water, stir) {
+    const A = this.arm,
+      near = 0.06 / max(d * 0.25, 0.6),
+      n = water ? (0.065 + stir) / (1 + d * 0.035) : 0;
+    // and two texels more: the mirror is not shaken as the picture is, and the card blends neighbours
+    A[0] = max(wet ? 0.143 : 0, 0.55 * n) + 0.005;
+    A[1] = max(wet ? 0.164 + near : 0, 0.8 * n) + 0.01;
+    A[2] = (wet && water ? near : 0) + 0.01;
+    return A;
+  },
+  arm: [0, 0, 0],
+  // Lays the low ground in view on the grid, and how far it reaches. c: the camera. True if the picture reads the mirror anywhere.
+  look(r, c) {
+    const W = this.W,
+      H = this.H,
+      E = c.pos,
+      V = c.V,
+      m = c.VP;
+    // an eye in among the wet things sees them at any height of the picture
+    if (r.mirAll || !(E[1] > this.LOW + 0.3) || !(c.far > 1)) return this.whole();
+    const dn = this.dn,
+      dr = this.dr,
+      K = W + 2;
+    dn.fill(0);
+    dr.fill(0);
+    this.any = false;
+    // the fan: as wide as the picture's corners reach round the eye, and all the way round when it looks down past its own feet
+    const fx = -V[2],
+      fz = -V[10],
+      tx = 1 / c.P[0],
+      ty = 1 / c.P[5],
+      a0 = atan2(fx, fz);
+    let half = 0,
+      steep = 0;
+    for (let i = 0; i < 4; i++) {
+      const x = i & 1 ? tx : -tx,
+        y = i & 2 ? ty : -ty,
+        dx = V[0] * x + V[1] * y - V[2],
+        dy = V[4] * x + V[5] * y - V[6],
+        dz = V[8] * x + V[9] * y - V[10];
+      let a = abs(atan2(dx, dz) - a0);
+      if (a > PI) a = TAU - a;
+      half = max(half, a);
+      steep = max(steep, -dy / max(hypot(dx, dz), 1e-6));
+    }
+    // nothing below a metre lies above the horizon of an eye that stands higher
+    if (steep <= 0) return this.sumUp();
+    half = half * 1.04 + 0.03;
+    if (hypot(fx, fz) < 0.02 || (V[6] > 0 && abs(V[4]) <= tx * V[6] * 1.1 && abs(V[5]) <= ty * V[6] * 1.1) || half > 2.6) half = PI;
+    const n = half === PI ? this.RAYS * 3 : this.RAYS,
+      far = min(c.far, 260),
+      D = this.dist;
+    let steps = 0;
+    for (let q = 0.3; q < far; q = q * 1.09 + 0.15) D[steps++] = q;
+    D[steps++] = far;
+    if (this.node.length < (n + 1) * steps * 4) this.node = new Float32Array((n + 1) * steps * 4);
+    // each sample: the height of the ground, and where its column stands at the height of the water, before the divide (x, y, w)
+    const N = this.node,
+      hr = r.hr,
+      h2 = r.hgt2 ? r.hr2 : null,
+      LOW = this.LOW,
+      P = this.pts,
+      wet = !!(r.Q.wet && r.wet > 0),
+      rain = r.rain > 0 ? 1 : 0;
+    // how far from the eye the water can be stirred: the ripples' window round the player, and the shock rings
+    let stirred = hypot(r.rr[0] - E[0], r.rr[1] - E[2]) + r.rr[2] * 0.71;
+    for (let i = 0; i < 16; i += 4) if (r.rings[i + 3] > 0) stirred = max(stirred, hypot(r.rings[i] - E[0], r.rings[i + 1] - E[2]) + r.rings[i + 2] + 2);
+    for (let i = 0; i <= n; i++) {
+      const a = a0 - half + (2 * half * i) / n,
+        sx = sin(a),
+        sz = cos(a);
+      for (let j = 0, o = i * steps * 4; j < steps; j++, o += 4) {
+        const x = E[0] + sx * D[j],
+          z = E[2] + sz * D[j];
+        // past the end of the height window the water goes by the window's last value, which is not known here
+        const h = x < hr[0] || z < hr[1] || x > hr[0] + hr[2] || z > hr[1] + hr[3] || (h2 && (x < h2[0] || z < h2[1] || x > h2[0] + h2[2] || z > h2[1] + h2[3])) ? -2 : World.height(x, z);
+        N[o] = h >= -2 ? h : -2; // deeper than that the water shows nothing of the ground
+        N[o + 1] = m[0] * x + m[8] * z + m[12];
+        N[o + 2] = m[1] * x + m[9] * z + m[13];
+        N[o + 3] = m[3] * x + m[11] * z + m[15];
+      }
+    }
+    // what the ground itself hides: along each ray, the steepest line of sight that any nearer ground has reached, and the lowest
+    // of four neighbouring rays for the patch between the middle two. The ground is taken lower than it says, by OVER.
+    const Hz = this.hor.length < (n + 1) * steps ? (this.hor = new Float32Array((n + 1) * steps)) : this.hor,
+      e = E[1];
+    for (let i = 0; i <= n; i++)
+      for (let j = 0, o = i * steps, top = -1e9; j < steps; j++) {
+        Hz[o + j] = top;
+        top = max(top, (N[(o + j) * 4] - this.OVER - e) / D[j]);
+      }
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < steps - 1; j++) {
+        const o = (i * steps + j) * 4;
+        const lowest = min(N[o], N[o + 4], N[o + steps * 4], N[o + steps * 4 + 4]);
+        if (lowest >= LOW) continue;
+        const hz = min(Hz[max(i - 1, 0) * steps + j], Hz[i * steps + j], Hz[(i + 1) * steps + j], Hz[min(i + 2, n) * steps + j]);
+        if (e + hz * D[j + 1] > 1) continue;
+        // the patch as a column of eight corners: from the ground, a metre at most, or from where it comes into sight, up to one metre
+        for (let k = 0; k < 4; k++) {
+          const q = o + (k & 1 ? 4 : 0) + (k & 2 ? steps * 4 : 0),
+            y = min(max(N[q], e + hz * D[j + (k & 1)]), 1);
+          P[k * 6] = N[q + 1] + m[4] * y;
+          P[k * 6 + 1] = N[q + 2] + m[5] * y;
+          P[k * 6 + 2] = N[q + 3] + m[7] * y;
+          P[k * 6 + 3] = N[q + 1] + m[4];
+          P[k * 6 + 4] = N[q + 2] + m[5];
+          P[k * 6 + 5] = N[q + 3] + m[7];
+        }
+        let x0 = 1e9,
+          x1 = -1e9,
+          y0 = 1e9,
+          y1 = -1e9;
+        for (let k = 0; k < 24; k += 3) {
+          const w = P[k + 2];
+          if (w >= 0.05) {
+            const u = P[k] / w,
+              v = P[k + 1] / w;
+            x0 = min(x0, u);
+            x1 = max(x1, u);
+            y0 = min(y0, v);
+            y1 = max(y1, v);
+          } else
+            for (let l = 0; l < 24; l += 3) {
+              // an edge that leaves through the eye's own plane: as far as it can be followed
+              const w2 = P[l + 2];
+              if (w2 < 0.05) continue;
+              const t = (w2 - 0.05) / (w2 - w),
+                u = (P[l] + (P[k] - P[l]) * t) / 0.05,
+                v = (P[l + 1] + (P[k + 1] - P[l + 1]) * t) / 0.05;
+              x0 = min(x0, u);
+              x1 = max(x1, u);
+              y0 = min(y0, v);
+              y1 = max(y1, v);
+            }
+        }
+        if (!(x1 >= x0)) continue;
+        const cx0 = max(0, floor((x0 * 0.5 + 0.5) * W)),
+          cx1 = min(W - 1, floor((x1 * 0.5 + 0.5) * W)),
+          cy0 = max(0, floor((y0 * 0.5 + 0.5) * H)),
+          cy1 = min(H - 1, floor((y1 * 0.5 + 0.5) * H));
+        if (cx0 > cx1 || cy0 > cy1) continue;
+        dn[cy0 * K + cx0]++;
+        dn[cy0 * K + cx1 + 1]--;
+        dn[(cy1 + 1) * K + cx0]--;
+        dn[(cy1 + 1) * K + cx1 + 1]++;
+        // the same patch, as far as its lookups reach. Kept before rounding, so that part of a cell is not counted twice
+        const d = D[j],
+          A = this.reach(d, wet, lowest < 0.36, (d < 13 ? rain : 0) + (d < stirred ? 0.7 : 0)),
+          rx0 = max(0, floor(((x0 * 0.5 + 0.5) - A[0]) * W)),
+          rx1 = min(W - 1, floor(((x1 * 0.5 + 0.5) + A[0]) * W)),
+          ry0 = max(0, floor(((y0 * 0.5 + 0.5) - A[1]) * H)),
+          ry1 = min(H - 1, floor(((y1 * 0.5 + 0.5) + A[2]) * H));
+        dr[ry0 * K + rx0]++;
+        dr[ry0 * K + rx1 + 1]--;
+        dr[(ry1 + 1) * K + rx0]--;
+        dr[(ry1 + 1) * K + rx1 + 1]++;
+      }
+    return this.sumUp();
+  },
+  sumUp() {
+    const W = this.W,
+      H = this.H,
+      K = W + 2,
+      dn = this.dn,
+      dr = this.dr,
+      need = this.need,
+      read = this.read;
+    let any = 0;
+    for (let y = 0, p = 0; y < H; y++)
+      for (let x = 0, o = y * K; x < W; x++, o++, p++) {
+        if (x) (dn[o] += dn[o - 1]), (dr[o] += dr[o - 1]);
+        if (y) (dn[o] += dn[o - K]), (dr[o] += dr[o - K]);
+        if (x && y) (dn[o] -= dn[o - K - 1]), (dr[o] -= dr[o - K - 1]);
+        need[p] = dn[o] > 0 ? 1 : 0;
+        any |= read[p] = dr[o] > 0 ? 1 : 0;
+      }
+    return (this.any = !!any);
+  },
+  dist: new Float32Array(96),
+  hor: new Float32Array(0),
+  pts: new Float64Array(24),
+  // whether the mirror as it was last drawn holds all that this picture reads
+  covers() {
+    const read = this.read,
+      good = this.good;
+    for (let i = 0; i < read.length; i++) if (read[i] && !good[i]) return false;
+    return true;
+  },
+  // Before the mirror is drawn. VP: the mirrored eye's matrix, spare: cells to add all round, for the picture that will read this
+  // mirror after the camera has moved on. False if there is nothing to draw.
+  plan(VP, spare) {
+    const W = this.W,
+      H = this.H,
+      good = this.good,
+      read = this.read,
+      S = this.sum,
+      B = this.box;
+    good.fill(0);
+    this.planes.length = 0;
+    this.on = false;
+    if (!this.any) return false;
+    let x0 = W,
+      x1 = -1,
+      y0 = H,
+      y1 = -1,
+      count = 0;
+    for (let y = 0, p = 0; y < H; y++)
+      for (let x = 0; x < W; x++, p++) {
+        if (!read[p]) continue;
+        for (let v = max(0, y - spare); v <= min(H - 1, y + spare); v++) for (let u = max(0, x - spare); u <= min(W - 1, x + spare); u++) good[v * W + u] = 1;
+      }
+    for (let y = 0, p = 0; y < H; y++)
+      for (let x = 0; x < W; x++, p++) {
+        S[(y + 1) * (W + 1) + x + 1] = good[p] + S[y * (W + 1) + x + 1] + S[(y + 1) * (W + 1) + x] - S[y * (W + 1) + x];
+        if (!good[p]) continue;
+        count++;
+        x0 = min(x0, x);
+        x1 = max(x1, x);
+        y0 = min(y0, y);
+        y1 = max(y1, y);
+      }
+    B[0] = x0;
+    B[1] = y0;
+    B[2] = x1 + 1;
+    B[3] = y1 + 1;
+    this.VP = VP;
+    if (count === W * H) return true;
+    this.on = true;
+    // the box as four planes, a texel wider than the scissor
+    const m = VP,
+      e = 0.01;
+    for (const [i, s, k] of [
+      [0, 1, 1 - (2 * x0) / W + e],
+      [0, -1, (2 * (x1 + 1)) / W - 1 + e],
+      [1, 1, 1 - (2 * y0) / H + e],
+      [1, -1, (2 * (y1 + 1)) / H - 1 + e],
+    ]) {
+      const a = k * m[3] + s * m[i],
+        b = k * m[7] + s * m[4 + i],
+        c = k * m[11] + s * m[8 + i],
+        d = k * m[15] + s * m[12 + i],
+        l = hypot(a, b, c);
+      this.planes.push([a / l, b / l, c / l, d / l]);
+    }
+    return true;
+  },
+  // the box in texels of a target w by h: [x, y, width, height]
+  rect(w, h) {
+    const B = this.box,
+      x = floor((B[0] * w) / this.W),
+      y = floor((B[1] * h) / this.H);
+    return [x, y, Math.ceil((B[2] * w) / this.W) - x, Math.ceil((B[3] * h) / this.H) - y];
+  },
+  // Whether the mirror shows any of a box (lx..hz, in the world, the right way up) where the picture reads it.
+  // Only what stands above the water is mirrored. A box that reaches behind the mirrored eye is taken as seen.
+  sees(lx, ly, lz, hx, hy, hz) {
+    if (!this.on) return true;
+    if (hy <= 0) return false;
+    if (ly < 0) ly = 0;
+    const m = this.VP,
+      W = this.W,
+      H = this.H;
+    let x0 = 1e9,
+      x1 = -1e9,
+      y0 = 1e9,
+      y1 = -1e9;
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? hx : lx,
+        y = i & 2 ? hy : ly,
+        z = i & 4 ? hz : lz,
+        w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (w < 0.05) return true;
+      const u = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
+        v = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
+      x0 = min(x0, u);
+      x1 = max(x1, u);
+      y0 = min(y0, v);
+      y1 = max(y1, v);
+    }
+    // half a cell more than the box: the mirror has fewer texels than the picture, and the card blends two of them
+    const a = max(0, floor((x0 * 0.5 + 0.5) * W - 0.5)),
+      b = min(W, floor((x1 * 0.5 + 0.5) * W + 0.5) + 1),
+      c = max(0, floor((y0 * 0.5 + 0.5) * H - 0.5)),
+      d = min(H, floor((y1 * 0.5 + 0.5) * H + 0.5) + 1);
+    if (a >= b || c >= d) return false;
+    const S = this.sum,
+      k = W + 1;
+    return S[d * k + b] - S[c * k + b] - S[d * k + a] + S[c * k + a] > 0;
+  },
+};

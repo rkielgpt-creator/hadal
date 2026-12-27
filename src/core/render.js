@@ -406,7 +406,7 @@ const R = {
       P = this.P,
       Z = [0, 0, 0, 0];
     // Only the part above the waterline survives the reflection shader.
-    if (pre === 'r') pl.push([0, 1, 0, -clip]);
+    if (pre === 'r') pl.push([0, 1, 0, -clip], ...Mirror.planes);
     let last = null;
     const main = pre === '';
     const use = p => {
@@ -557,16 +557,26 @@ const R = {
     const eR = [c.pos[0], -c.pos[1], c.pos[2]],
       V2 = m4mul(c.V, S),
       VP2 = m4mul(c.P, V2);
-    if (!this.half || this.frame % 2 || !this._rf) {
+    // only the part of it that this picture reads (Mirror), and none where it reads nothing
+    Mirror.look(this, c);
+    if (!this.half || this.frame % 2 || !this._rf || !Mirror.covers()) {
       this._rf = 1;
-      this.refl.bind(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.frontFace(gl.CW);
-      this.tally('refl', () => this.drawScene('r', VP2, eR, 0.0));
-      gl.frontFace(gl.CCW);
-      gl.disable(gl.CULL_FACE);
-      this.sky(m4inv(VP2), eR);
-      gl.invalidateFramebuffer(gl.FRAMEBUFFER, (this._da = this._da || [gl.DEPTH_ATTACHMENT]));
+      this.cost.refl[0] = this.cost.refl[1] = 0;
+      if (Mirror.plan(VP2, this.half ? 1 : 0)) {
+        this.refl.bind(!Mirror.on); // what is left out keeps the picture it had
+        if (Mirror.on) {
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(...Mirror.rect(this.refl.w, this.refl.h));
+        }
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.frontFace(gl.CW);
+        this.tally('refl', () => this.drawScene('r', VP2, eR, 0.0));
+        gl.frontFace(gl.CCW);
+        gl.disable(gl.CULL_FACE);
+        this.sky(m4inv(VP2), eR);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.invalidateFramebuffer(gl.FRAMEBUFFER, (this._da = this._da || [gl.DEPTH_ATTACHMENT]));
+      }
     }
     // 3 main pass, moved by a fraction of a pixel when pictures are being added up
     const J = this.shake(c);
