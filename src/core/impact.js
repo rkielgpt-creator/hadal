@@ -222,7 +222,7 @@ const Impact = {
       s = K[key] || (K[key] = { ...SPILLS.dust, col: c.map(x => x * 1.05) });
     for (let i = 0; i < n; i++) {
       const v = go(rnd(0.08, 0.34));
-      Haze.add(Spill.id(s), p, v[0], v[1], v[2], 0.03, rnd(0.11, 0.24) * (0.7 + 0.3 * pw), rnd(0.6, 1.5), rnd(1.2, 2.6), rnd(0.2, 0.6), 0);
+      Haze.add(Spill.id(s), p, v[0], v[1], v[2], 0.05, rnd(0.16, 0.34) * (0.7 + 0.3 * pw), rnd(0.6, 1.5), rnd(0.16, 0.42) / (0.5 + 1.1 * c[1]), rnd(0.4, 0.8), 0);
     }
   },
   spot(f, p, n, k) {

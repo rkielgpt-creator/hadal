@@ -538,7 +538,7 @@ void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_Fra
  else if(ty==3.){float e=smoothstep(1.,.72,r);a=e*(.35+.65*smoothstep(.45,.95,r));c+=vC.rgb*2.5*smoothstep(.35,.0,length(vQ-vec2(-.3,.35)));}
  else if(ty==4.){vec2 q=vQ;q.y=q.y*.5+.5;float t=uT*2.6+sd*31.;float w=(texture(uCau,vec2(q.x*.10+sd,q.y*.18-t*.12)).b-.5)*q.y*1.5+sin(t*3.1+q.y*5.)*.06*q.y;q.x+=w;float wd=.40*pow(max(1.-q.y,0.),.62)*smoothstep(-.02,.20,q.y)+.02;float d=abs(q.x)/wd;a=smoothstep(1.,.15,d)*smoothstep(1.,.82,q.y);float core=smoothstep(.75,.0,d)*smoothstep(.75,.12,q.y);c=mix(c,vec3(1.)*dot(c,vec3(.45)),core*.75)*(1.+core*2.2);}
  else if(ty==5.){float q=r-life;a=(exp(-q*q*260.)+.35*exp(-abs(q)*9.)*step(q,0.))*step(r,1.);}
- else if(ty==6.){float an=atan(vQ.y,vQ.x)*.477465,n=texture(uCau,vec2(an+sd*7.,sd*3.1)).a*.6+texture(uCau,vec2(an*2.+sd*3.,sd*5.7)).b*.4;a=pow(max(1.-r,0.),2.)*(.5*exp(-r*7.)+1.1*smoothstep(.50,.74,n)*exp(-r*2.));}
+ else if(ty==6.){float an=atan(vQ.y,vQ.x)*.477465,n=texture(uCau,vec2(an+sd*7.,sd*3.1)).a*.6+texture(uCau,vec2(an*2.+sd*3.,sd*5.7)).b*.4;a=pow(max(1.-r,0.),2.)*(.30*exp(-r*6.)+.55*smoothstep(.52,.80,n)*exp(-r*(5.+6.*fract(sd*9.+floor(an*7.)*.37))));}
  else if(ty==10.){float y=vQ.y,w=.02+.07*life,d=abs(vQ.x-sin(y*2.1+sd*40.+uT*1.7)*.36-sin(y*4.9+sd*91.-uT*1.1)*.17*(1.+y)),px=fwidth(vQ.x)*1.2;a=smoothstep(w+px,w*.6,d)*min(1.,w*2./px)*smoothstep(1.,.8,abs(y));c*=.75+.5*step(0.,sin(y*31.+sd*50.));}
  else if(ty==7.){float n=texture(uCau,vQ*.22+sd*5.).b;a=smoothstep(.85,.55,r+(.5-n)*.95);}
  else if(ty==9.){vec2 u=vQ*.21+vec2(sd*7.3,sd*3.1);float n=texture(uCau,u+vec2(.031,-.047)*uT).b*.6+texture(uCau,u*2.9-vec2(.06,.021)*uT).a*.4;float h=(1.-r*r)*1.2+(n-.5)*2.3-life*1.3;a=smoothstep(0.,.3,h);
