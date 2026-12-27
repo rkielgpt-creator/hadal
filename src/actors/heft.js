@@ -229,7 +229,7 @@ class Heft {
     this.from = new Float32Array(NCH);
     this.to = new Float32Array(NCH);
     this.add = new Float32Array(NCH);
-    this.on = null; // called when it comes down on his shoulder
+    this.on = null; // called in every picture while it is on its way: with one of HEFTS, and from when to when in it
     this.reset();
   }
   reset() {
@@ -339,7 +339,7 @@ class Heft {
         h = add[GROUPS.x2.o];
       add[GROUPS.x1.o] = add[GROUPS.x2.o] = 0;
       for (const i of HARM) o[i] = a[i] + (b[i] - a[i]) * (i === i0 || i === i0 + 1 ? u : h);
-      if (t < c.land && this.t >= c.land && this.on) this.on();
+      if (this.on) this.on(c.name, t, this.t);
       if (this.t >= c.dur) {
         this.c = null;
         if (this.over) {

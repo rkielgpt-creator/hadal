@@ -20,7 +20,7 @@ class Player {
     this.body.groundAt = (x, z) => World.height(x, z);
     this.mo = new HeroMotion(this.body);
     this.mo.steps.on = (k, v) => this.step(k, v);
-    this.mo.heft.on = () => Snd.play('armor', { p: this.pos, v: 0.4, r: rnd(0.8, 0.92) }); // the anchor comes down on his shoulder
+    this.mo.heft.on = (way, from, to) => Snd.hefts(this.pos, way, from, to); // the anchor on its way from one place to another
     this.mo.onBreath = (e, hurt) => Snd.breath(this.rig.P[5], e, hurt, e > 0.5 ? rnd(0.94, 1.06) : 1);
     this.r = 0.36;
     this.trail = new Trail({ life: 0.2, c: [0.75, 1.35, 1.4], c2: [0.06, 0.3, 0.36] });

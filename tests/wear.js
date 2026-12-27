@@ -1,6 +1,6 @@
 // node tools/dry.mjs tests/wear.js --seed 112
 // What a body wears is heard as it moves (src/audio/wear.js): everybody has a sound of his own, it follows his limbs at once, is silent while he keeps still and when he is
-// dead, and there are never more of them than a phone can bear. LEAN=1 listens as a phone does.
+// dead, and there are never more of them than a phone can bear. The anchor he carries is heard on its way to his shoulder and from it. LEAN=1 listens as a phone does.
 const check = (ok, why) => {
   if (!ok) throw Error(why);
 };
@@ -58,6 +58,26 @@ const walks = mean(await hears(2.5, 'wearHero'));
 I.mag = 1;
 I.run = true;
 const runs = mean(await hears(2.5, 'wearHero'));
+// the anchor on its way (src/actors/heft.js): he stops, and it goes up on his shoulder; he runs, and it slides off; and if a blow cuts in, it never comes down
+{
+  let from = 0;
+  const go = (mag, run) => ((from = E.log.length), (I.mag = mag), (I.run = run)),
+    hefted = () => E.log.slice(from).filter(q => /^heft/.test(q.n)),
+    said = l => l.map(q => q.n.replace(/\d+$/, '')).join(' ');
+  go(0, false);
+  await hears(1.5, 'wearHero');
+  const up = hefted();
+  check(said(up) === 'heftLift heftLand' && abs(up[1].t - up[0].t - 0.51) < 0.05, `he stops, and of the anchor is heard: ${up.map(q => q.n + ' at ' + (q.t - up[0].t).toFixed(2))}`);
+  go(1, true);
+  await hears(1, 'wearHero');
+  check(said(hefted()) === 'heftSlide heftCatch', 'he sets off, and of the anchor is heard: ' + said(hefted()));
+  go(0, false);
+  await hears(0.4, 'wearHero');
+  p.press('atk');
+  await hears(1, 'wearHero');
+  check(said(hefted()) === 'heftLift', 'he strikes before it is up, and of the anchor is heard: ' + said(hefted()));
+  report.hefts = up.map(q => q.lv.toFixed(0)).join(' ');
+}
 I.mag = 0;
 I.run = false;
 await hears(1.5, 'wearHero');

@@ -8,7 +8,16 @@ const WEAR = {
     ...{ hero: 3, hollow: 2.6, chorister: 3, widow: 2.6, hound: 3.4, fencer: 3.2, penitent: 1.8, gleaner: 2.8, mourner: 2.4, vael: 2.4, vesper: 2.4 },
     ...{ tamsin: 3, casting: 1.6, abbess: 7, hermit: 6, ebb: 9 },
   },
-  JOINTS = 12; // so many places on it are watched
+  JOINTS = 12, // so many places on it are watched
+  // The anchor between blows (src/actors/heft.js, tools/sound/recipes/heft.mjs): for each way from one place to another, [seconds into it, what is heard, how loud]
+  HEFTED = {
+    trailrest: [[0.1, 'heftLift', 1], [0.61, 'heftLand', 1]],
+    frontrest: [[0.12, 'heftLift', 0.8], [0.64, 'heftLand', 1]],
+    restfront: [[0.04, 'heftLift', 0.55], [0.31, 'heftCatch', 1]],
+    resttrail: [[0.05, 'heftSlide', 1], [0.34, 'heftCatch', 0.6]],
+    fronttrail: [[0.05, 'heftBy', 1]],
+    trailfront: [[0.18, 'heftBy', 1], [0.57, 'heftCatch', 0.75]],
+  };
 
 Object.assign(Snd, {
   bodies: new Map(), // whoever is near → { P: where his joints are, at, u: where they were and how fast they went, e: how much of that changes, h: the sound }
@@ -86,4 +95,8 @@ Object.assign(Snd, {
     }
   },
   wearing: k => 'wear' + k[0].toUpperCase() + k.slice(1),
+  // Each part of it is played when it happens: a blow may cut in at any time, and then the anchor does not come down
+  hefts(p, way, from, to) {
+    if (this.on()) for (const [t, n, v] of HEFTED[way] || []) if (from < t && to >= t) this.play(n, { p, v: v * (Dark.on ? 0.55 : 1) });
+  },
 });

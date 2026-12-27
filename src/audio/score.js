@@ -499,7 +499,7 @@ const CARRY = [
   [/^(hound|chorister|fencer)Fall$|^(penitentKnees|gleanerSlip|houndBite)$/, 8],
   // what a foot, a hand or a drop does, and the leaves it goes through
   [/^(thru|tread|shy|wake)[A-Z]/, 4.5],
-  [/^(step|scuff|creep|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife|jellyHum|blood|sparkle|cover|uncover)|(Step|Tap|Mend|Lantern|Candle|Kneel|Sniff)$/, 4.5],
+  [/^(step|scuff|creep|under|patten|layGear|heft|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife|jellyHum|blood|sparkle|cover|uncover)|(Step|Tap|Mend|Lantern|Candle|Kneel|Sniff)$/, 4.5],
   // what a body does as it moves
   [/^(lay|swing|plop|gush|gust|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|clink|rip|tear|cut|slapFish|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$|^hound(Line|Seat|Snap|Drop|Shake|Coil|Land)$/, 7],
   // cries, and what is let go of for good
