@@ -295,8 +295,26 @@ class Fall {
     if (k < 0) return;
     for (let c = 0; c < 3; c++) this.q[k + c] -= vel[c] * this.h;
   }
+  // how the whole of it is moving, metres a second
+  drift() {
+    const { p, q, n, h } = this,
+      u = [0, 0, 0];
+    for (let i = 0; i < n * 3; i++) u[i % 3] += (p[i] - q[i]) / (n * h);
+    return u;
+  }
+  // from now on the whole of it moves at v. own: how much of what each limb was doing beside that is left to it
+  hurl(v, own = 0.15) {
+    const { p, q, n, h } = this,
+      u = this.drift();
+    for (let i = 0; i < n * 3; i++) {
+      const c = i % 3;
+      q[i] = p[i] - (v[c] + clamp((p[i] - q[i]) / h - u[c], -14, 14) * own) * h;
+    }
+    this.speed = 9;
+  }
+  // `pin` {k: first of its three numbers in p, p: where it is held}: one point carried by something stronger, and the rest hangs from it
   step(dt, ground) {
-    const { p, q, n, g, at } = this,
+    const { p, q, n, g, at, pin } = this,
       r = this.r2,
       h = this.h;
     this.t += dt;
@@ -307,6 +325,11 @@ class Fall {
       r[i] = lerp(this.r1[i], this.r[i], ease);
     }
     let N = 0;
+    const all = max(1, min(6, floor(this.acc / h))),
+      from = pin && [p[pin.k], p[pin.k + 1], p[pin.k + 2]],
+      held = u => {
+        for (let c = 0; c < 3; c++) p[pin.k + c] = lerp(from[c], pin.p[c], u);
+      };
     while (this.acc >= h && N++ < 6) {
       this.acc -= h;
       fallMove(p, q, n, exp(-this.drag * h), this.grav, this.lift, h * h);
@@ -330,6 +353,7 @@ class Fall {
         this.tone *= exp(-this.fade * h);
       }
       for (let k = 0; k < 7; k++) {
+        if (pin) held(min(1, N / all));
         fallSticks(p, this.sa, this.sb, this.lo, this.hi, this.sk, this.sw, this.m);
         if (this.man && k > 2) {
           const f = this.front();
