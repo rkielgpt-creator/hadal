@@ -245,6 +245,7 @@ const PLACES = {
       { n: 'seaGust', every: [14, 40], d: [8, 18], y: 8, r: [0.8, 1.15] },
       { n: 'seaDeep', every: [80, 200], d: [26, 42], y: 20, r: [0.8, 1.05] },
       { n: 'kelpSnap', every: [140, 320], d: [24, 40], y: 12, v: 0.5 },
+      { n: 'kelpStone', every: [180, 420], d: [28, 44], y: 0, v: 0.5 },
     ],
   },
   vents: {
@@ -337,5 +338,7 @@ const FLOOR_OF = id =>
       : /\.(ropewalk|nets|rackyard)$/.test(id)
         ? 'rope'
         : null;
-// long and rare: decoded the first time they are wanted
-const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong']);
+// Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
+const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
+// …and these however long they are
+const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'drown', 'death']);
