@@ -1,10 +1,11 @@
 // MODE=opening|traits|toll SKILL=0.35 RUNS=10 WHERE=kelp node tools/dry.mjs tests/balance.js --seed 1
 // A scripted player fights with late, imperfect hands, to compare one set of rules with another on the same script. Not a judge of fun, and its
 // numbers are only worth something beside each other. SKILL: how many blows it sees coming. PLAIN=1 turns off winning back and slack water.
+// MODE=hermit|ondrel: the bigger fights of the first shore. Their tells are not read from their moves: SKILL is the share of blows rolled through.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
 await boot();
 Work.ms = 100;
-const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0);
+const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
 if (ENV.PLAIN) Answer.EDGE = -9, Answer.SHARE = 0;
 UI.start(true, 0, 112);
 step(510);
@@ -32,7 +33,7 @@ const think = goal => {
   const I = bot.I;
   I.run = false;
   I.heavyHeld = false;
-  const L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && dist2(f.pos, p.pos) < 14).sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos)), f = L[0];
+  const L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && dist2(f.pos, p.pos) < (BOSS ? 40 : 14)).sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos)), f = L[0];
   for (const o of L) {
     // sees a blow coming, or does not, and is early or late
     const hit = o.state === 'attack' && o.clip && o.clip.hit && o.clip.hit[0];
@@ -83,9 +84,45 @@ const fresh = (at, yaw = 0) => {
   G.easy = 1;
   step(3);
 };
+if (BOSS) {
+  const take = p.takeHit;
+  p.takeHit = function (h) {
+    if (this.dead || G.cut || this.inv > 0) return 'none';
+    if (this.st > 5 && random() < SKILL) {
+      this.st -= 20;
+      this.inv = 0.3;
+      Answer.dodged(this, random() * 0.35, h);
+      seen.rolls++;
+      return 'dodge';
+    }
+    return take.call(this, h);
+  };
+}
 const out = { MODE, SKILL, rules: ENV.PLAIN ? 'plain' : 'new', WHIRL };
 const tally = n => Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +(v / n).toFixed(1)]));
-if (MODE === 'opening') {
+if (BOSS) {
+  let won = 0, secs = 0, left = 0;
+  for (let i = 0; i < RUNS; i++) {
+    G.slain = {};
+    G.cine = G.bossF = null;
+    G.cut = false;
+    for (const s of ['c1', 'c2', 'c3', 'c4', 'hermit', 'ondrel']) Shoal[s].dead = false;
+    Shoal.fight = Shoal.arena = false;
+    fresh([0, 0, MODE === 'hermit' ? 49 : 90]);
+    await null;
+    p.flask = p.maxFlask;
+    for (const s of ['c1', 'c2', 'c3', 'c4', 'hermit']) if (s !== MODE && Shoal[s].foe) Shoal[s].foe.dormant = true;
+    const f = Shoal[MODE].foe;
+    if (MODE === 'ondrel') {
+      Shoal.met = true;
+      Shoal.begin(f, true);
+    }
+    secs += life(() => f.pos, () => f.dead, 240);
+    if (f.dead) won++;
+    left += max(0, f.hp) / f.maxHp;
+  }
+  Object.assign(out, { won: won / RUNS, left: +(left / RUNS).toFixed(2), secs: round(secs / RUNS), ...tally(RUNS) });
+} else if (MODE === 'opening') {
   // from the first light to the last singer before the bell, on one life
   let won = 0, secs = 0, far = 0, slow = 0;
   const all = () => ['c1', 'c2', 'c3', 'c4'].map(k => Shoal[k]);
