@@ -73,12 +73,19 @@ const BEADS = 900,
   SPILL_DRAW = 1500; // pieces drawn: a thread between two beads is bent into up to three
 // The picture of the liquid. Every bead, thread and film adds to it: how much of it is here (1 in the middle of a drop, and where the sum falls under SPILL_EDGE
 // it ends), half its thickness, how far away it is, how hot | how much of the second colour, how frothy, which way a film faces. Kept in centimetres where
-// metres would be too small for half floats
+// metres would be too small for half floats. Where the machine has no floats to draw into (LOW) it is squeezed into bytes, and the strongest counts instead of the sum
 const GLSL_POOL = `
 #define EDGE .2035
 #define WIDE 1.35
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uEye;uniform float uPix;
-float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}`;
+float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
+void put(float f,float r,float z,float heat,float mx,float fr,vec2 nb){
+#ifdef LOW
+ f=min(f,1.);o0=vec4(f,min(r*40.,1.)*f,clamp((z-.3)/12.,0.,1.)*f,heat*f);o1=vec4(mx*f,min(fr,1.)*f,(clamp(nb,-1.,1.)*.5+.5)*f);
+#else
+ o0=vec4(f,r*100.*f,z*f,heat*f);o1=vec4(mx*f,fr*f,nb*f);
+#endif
+}`;
 const VS_BEAD = `layout(location=0) in vec4 b_a;layout(location=1) in vec4 b_b;layout(location=2) in vec4 b_c;layout(location=3) in vec4 b_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uFw;uniform vec3 uU;uniform float uPix;uniform float uBig;
 out vec2 vQ;out float vZ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;flat out vec2 vE;
 // a: one end and its radius, b: the other. c: second colour, froth, heat, how thin the neck between them is (below nought: one long drop). d: seed, lumps, and where
@@ -96,7 +103,7 @@ void main(){float L=vG.z,t=clamp(vQ.y/L,0.,1.);
  if(vC.w<0.)r=mix(vG.y,vG.x,t)*(.50+.62*sqrt(4.*t*(1.-t)+.03)); // alone: full in the middle, drawn to a point at its ends
  r*=1.+vD.y*sin(vQ.y/(r*1.9)+vD.x*40.);
  vec2 e=vec2(vQ.x,vQ.y-a1)/(r*WIDE);float x=dot(e,e);if(x>=1.)discard;float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float s=clamp((sz-vZ)/(r*1.2)+.7,0.,1.);if(s<=0.)discard;
- float f=(1.-x)*(1.-x)*vG.w*s;o0=vec4(f,r*100.*f,vZ*f,vC.z*f);float mx=vC.x*smoothstep(1.,.35,abs(vQ.x/r-(mix(vE.y,vE.x,t)*1.5-.75))/(.22+.55*vC.x));o1=vec4(mx*f,vC.y*f,0.,0.);}`;
+ float f=(1.-x)*(1.-x)*vG.w*s,mx=vC.x*smoothstep(1.,.35,abs(vQ.x/r-(mix(vE.y,vE.x,t)*1.5-.75))/(.22+.55*vC.x));put(f,r,vZ,vC.z,mx,vC.y,vec2(0.));}`;
 // cells that fit together, for the way a film goes to pieces: how far to the edge between two of them, how far to the middle of this one, a number for the
 // cell, and soft noise. Some cells are missing, so there are large ones among the small
 const FS_CELLS = `in vec2 uv;out vec4 o;
@@ -134,7 +141,7 @@ void main(){float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz
  // the second colour lies in it in streaks, drawn out the way it flew
  float mx=smoothstep(.62-.34*uWeb.y,.70-.22*uWeb.y,st)*step(.001,uWeb.y);
  vec2 nb=vec2(dot(n,uR),dot(n,uU))+w*.55;float fr2=uWeb.z*(.25+.75*rim)*(.6+.4*torn);
- o0=vec4(f,r*100.*f,vZ*f,vB.z*f);o1=vec4(mx*f,fr2*f,nb*f);}`;
+ put(f,r,vZ,vB.z,mx,fr2,nb);}`;
 // the liquid lit, once for every point of the picture
 const FS_FLUID =
   GLSL_COMMON +
@@ -147,9 +154,18 @@ float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 float hh(vec4 a){return a.y/max(a.x,1e-3)*.01*sqrt(max(0.,(sqrt(a.x)-.4511)*1.8218));}
 // red has nothing to live on in the light of the deep, so part of every light is taken as white
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),uK2.w);}
-void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uF0,q,0);if(a.x<.02)discard;vec4 l=texelFetch(uF0,q-ivec2(1,0),0),r=texelFetch(uF0,q+ivec2(1,0),0),d=texelFetch(uF0,q-ivec2(0,1),0),u=texelFetch(uF0,q+ivec2(0,1),0);
+vec4 pt(ivec2 q){vec4 a=texelFetch(uF0,q,0);
+#ifdef LOW
+ a.y*=2.5;a.z=a.z*12.+.3*a.x;
+#endif
+ return a;}
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=pt(q);if(a.x<.02)discard;vec4 l=pt(q-ivec2(1,0)),r=pt(q+ivec2(1,0)),d=pt(q-ivec2(0,1)),u=pt(q+ivec2(0,1));
  vec2 gf=vec2(r.x-l.x,u.x-d.x)*.5;float al=clamp((a.x-EDGE)/max(length(gf),.03)+.5,0.,1.);if(al<=.004)discard;
- vec4 b=texelFetch(uF1,q,0)/a.x;float z=a.z/a.x,px=z*uLens.z,rb=a.y/a.x*.01,h=max(hh(a),rb*.22);vec2 gh=vec2(hh(r)-hh(l),hh(u)-hh(d))/(2.*px),bn=b.zw;bn*=min(1.,.97/max(length(bn),1e-3));
+ vec4 b=texelFetch(uF1,q,0)/a.x;
+#ifdef LOW
+ b.zw=b.zw*2.-1.;
+#endif
+ float z=a.z/a.x,px=z*uLens.z,rb=a.y/a.x*.01,h=max(hh(a),rb*.22);vec2 gh=vec2(hh(r)-hh(l),hh(u)-hh(d))/(2.*px),bn=b.zw;bn*=min(1.,.97/max(length(bn),1e-3));
  vec2 sc=gl_FragCoord.xy/uRes*2.-1.;vec3 D=normalize(uFw+uR*sc.x*uLens.x+uU*sc.y*uLens.y),V=-D,P=uEye+D*(z/dot(D,uFw));vec3 n=normalize(vec3(bn-gh,sqrt(1.-dot(bn,bn))+.02));vec3 N=normalize(uR*n.x+uU*n.y+V*n.z);
  float mx=clamp(b.x,0.,1.),T=1.25*h,nv=clamp(dot(N,V),.03,1.),dist=length(P-uEye);vec3 ab=mix(uAb[0],uAb[1],mx),near=mix(uNear[0],uNear[1],mx),deep=mix(uDeep[0],uDeep[1],mx);float milk=mix(uK.x,uK.y,mx),fro=b.y;
  // what is behind it, bent by it, and robbed of its green and blue on the way through
@@ -1361,8 +1377,10 @@ const Spill = {
     this.mesh = new Float32Array(FILM_R * FILM_C * 16);
     const P = R.P;
     P.cells = new Program('cells', FSV, FS_CELLS);
-    P.film = new Program('film', VS_FILM, FS_FILM);
-    P.fluid = new Program('fluid', FSV, FS_FLUID);
+    const low = caps.half ? '' : 'LOW=1';
+    if (low) P.bead = new Program('bead', VS_BEAD, FS_BEAD, low);
+    P.film = new Program('film', VS_FILM, FS_FILM, low);
+    P.fluid = new Program('fluid', FSV, FS_FLUID, low);
     Haze.init();
     BloodWater.init();
   },
@@ -2227,6 +2245,7 @@ const Spill = {
     gl.clearBufferfv(gl.COLOR, 1, NOUGHT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
+    if (!caps.half) gl.blendEquation(gl.MAX);
     const set = p =>
       p
         .use()
@@ -2256,6 +2275,7 @@ const Spill = {
       for (const f of this.sheets) if (f.k === k && f.n > 1) gl.drawElements(gl.TRIANGLES, (f.n - 1) * (FILM_C - 1) * 6, gl.UNSIGNED_SHORT, f.i * (FILM_R - 1) * (FILM_C - 1) * 12);
     }
     // lit, over the finished picture
+    if (!caps.half) gl.blendEquation(gl.FUNC_ADD);
     const taa = R.hisA && !R.noTaa;
     gl.bindFramebuffer(gl.FRAMEBUFFER, taa && R.dual ? R.hisA.f : R.comp.f);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
