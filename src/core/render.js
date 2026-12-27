@@ -282,6 +282,7 @@ const R = {
       .set('uLC', this.LC)
       .set('uFogA', this.fogA)
       .set('uFogB', this.fogB)
+      .set('uLow', this.low)
       .set('uFogD', this.fogD)
       .set('uCau', TEX.cau)
       .set('uLev', this.lev)

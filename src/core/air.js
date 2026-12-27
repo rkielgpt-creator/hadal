@@ -7,6 +7,7 @@ const LOOK = {
   fogA: [0.0032, 0.012, 0.0165], // fog away from the light, and towards it
   fogB: [0.03, 0.108, 0.122],
   fogD: 0.0195, // thickness
+  low: [0, 0, 0, 0], // smoke on the ground: how it glows from the fires in it, and how much of the light from above it keeps out
   mist: [0.42, 1.7, 0.42], // how the fog lies: everywhere, extra on the ground, how fast that thins upward
   ambU: [0.115, 0.27, 0.285], // light from above and from below in the shade
   ambD: [0.03, 0.052, 0.05],
