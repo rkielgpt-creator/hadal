@@ -2,7 +2,6 @@
 const MAXP = 1500,
   FLAME_COLD = [0.2, 0.95, 1.05],
   FLAME_WARM = [1.5, 0.62, 0.16],
-  FLAME_AT = [0, 0, 0],
   FX = {
     n: 0,
     list: [],
@@ -114,26 +113,6 @@ const MAXP = 1500,
     draw(c) {
       const B = this.buf;
       let n = 0;
-      const push = (p, s, r, g, b, a, vx, vy, vz, st, ty, ro, life, sd) => {
-        if (n >= MAXP) return;
-        const o = n++ * 16;
-        B[o] = p[0];
-        B[o + 1] = p[1];
-        B[o + 2] = p[2];
-        B[o + 3] = s;
-        B[o + 4] = r;
-        B[o + 5] = g;
-        B[o + 6] = b;
-        B[o + 7] = a;
-        B[o + 8] = vx;
-        B[o + 9] = vy;
-        B[o + 10] = vz;
-        B[o + 11] = st;
-        B[o + 12] = ty;
-        B[o + 13] = ro;
-        B[o + 14] = life;
-        B[o + 15] = sd;
-      };
       for (const o of this.list) {
         const u = 1 - o.l / o.t0,
           fire = o.t === 9, // it opens fast and goes out by tearing, not by fading
@@ -165,8 +144,7 @@ const MAXP = 1500,
       }
       // standing flames near the camera, each with its own soft halo
       const E = c.pos,
-        F = c.fwd,
-        at = FLAME_AT;
+        F = c.fwd;
       for (const f of this.flames) {
         const dx = f.p[0] - E[0],
           dy = f.p[1] - E[1],
@@ -179,18 +157,27 @@ const MAXP = 1500,
         const k = on * (1 + 0.12 * n1(R.t * 9 + sd * 50)),
           col = f.col || (f.cold ? FLAME_COLD : FLAME_WARM);
         // a still light (glowing fruit, a lamp behind glass) has the halo without the tongue, and breathes with the kelp
-        if (f.still) {
-          const b = k * lerp(0.55, 1.2, R.breath || 0.5);
-          push(f.p, f.s * 6 * b, col[0] * 0.14, col[1] * 0.14, col[2] * 0.14, 0, 0, 0, 0, 0, 0, 0, 1, sd);
-          continue;
+        // (j: 0 the tongue, 1 its halo, 2 the still light. Written straight into the buffer, as the particles above are and for the same reason)
+        const still = f.still,
+          b = still ? k * lerp(0.55, 1.2, R.breath || 0.5) : 0,
+          h = f.bowl ? 5.5 : 7,
+          fp = f.p,
+          fs = f.s; // looked up once: flames are things of many kinds
+        for (let j = still ? 2 : 0; j < (still ? 3 : 2) && n < MAXP; j++) {
+          const o = n++ * 16,
+            m = j === 0 ? 1.6 : j === 1 ? 0.11 : 0.14;
+          B[o] = fp[0];
+          B[o + 1] = j === 0 ? fp[1] + fs * 0.95 : j === 1 ? fp[1] + fs * 0.6 : fp[1];
+          B[o + 2] = fp[2];
+          B[o + 3] = j === 0 ? fs * k : j === 1 ? fs * h * k : fs * 6 * b;
+          B[o + 4] = col[0] * m;
+          B[o + 5] = col[1] * m;
+          B[o + 6] = col[2] * m;
+          B[o + 7] = B[o + 8] = B[o + 9] = B[o + 10] = B[o + 11] = B[o + 13] = 0;
+          B[o + 12] = j === 0 ? 4 : 0;
+          B[o + 14] = 1;
+          B[o + 15] = sd;
         }
-        at[0] = f.p[0];
-        at[1] = f.p[1] + f.s * 0.95;
-        at[2] = f.p[2];
-        push(at, f.s * k, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 0, 0, 0, 0, 0, 4, 0, 1, sd);
-        const h = f.bowl ? 5.5 : 7;
-        at[1] = f.p[1] + f.s * 0.6;
-        push(at, f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd);
       }
       // The nearest chimneys smoke. A puff is worked out from the time alone, so nothing is stored and none are ever spawned
       if (this.smoke.length) {
@@ -205,14 +192,41 @@ const MAXP = 1500,
           const sd = q.sd === undefined ? (q.sd = random()) : q.sd, k = R.stood(q.p) * smooth(3600, 2300, d);
           if (k < 0.02) continue;
           for (let i = 0; i < K; i++) {
-            const t = R.t * 0.11 + sd + i / K, u = t % 1, n = Math.floor(t) + i * 7.3 + sd * 40, r = q.s * (0.75 + 5.2 * u), w = u * u * 3.4 * blow,
-              p = [q.p[0] + sin(way) * w + sin(n * 5.1) * r * 0.22, q.p[1] + q.s * 0.4 + 8.5 * u * (1 - 0.3 * u), q.p[2] + cos(way) * w + cos(n * 3.7) * r * 0.22],
-              hot = smooth(0.16, 0, u);
-            push(p, r, 0.012 + hot * 0.5, 0.011 + hot * 0.12, 0.012 + hot * 0.016, 0.8 * k * smooth(0, 0.07, u) * smooth(1, 0.45, u), 0, 0, 0, 0, 1, n + R.t * 0.12, 1, (n * 0.377) % 1);
+            if (n >= MAXP) break;
+            const t = R.t * 0.11 + sd + i / K, u = t % 1, sn = Math.floor(t) + i * 7.3 + sd * 40, r = q.s * (0.75 + 5.2 * u), w = u * u * 3.4 * blow,
+              hot = smooth(0.16, 0, u), o = n++ * 16;
+            B[o] = q.p[0] + sin(way) * w + sin(sn * 5.1) * r * 0.22;
+            B[o + 1] = q.p[1] + q.s * 0.4 + 8.5 * u * (1 - 0.3 * u);
+            B[o + 2] = q.p[2] + cos(way) * w + cos(sn * 3.7) * r * 0.22;
+            B[o + 3] = r;
+            B[o + 4] = 0.012 + hot * 0.5;
+            B[o + 5] = 0.011 + hot * 0.12;
+            B[o + 6] = 0.012 + hot * 0.016;
+            B[o + 7] = 0.8 * k * smooth(0, 0.07, u) * smooth(1, 0.45, u);
+            B[o + 8] = B[o + 9] = B[o + 10] = B[o + 11] = 0;
+            B[o + 12] = 1;
+            B[o + 13] = sn + R.t * 0.12;
+            B[o + 14] = 1;
+            B[o + 15] = (sn * 0.377) % 1;
           }
         }
       }
-      for (const g of this.glows || []) push(g.p, g.s, g.c[0], g.c[1], g.c[2], 0, 0, 0, 0, 0, g.t || 0, g.r || 0, 1, 0.5);
+      for (const g of this.glows || []) {
+        if (n >= MAXP) break;
+        const o = n++ * 16;
+        B[o] = g.p[0];
+        B[o + 1] = g.p[1];
+        B[o + 2] = g.p[2];
+        B[o + 3] = g.s;
+        B[o + 4] = g.c[0];
+        B[o + 5] = g.c[1];
+        B[o + 6] = g.c[2];
+        B[o + 7] = B[o + 8] = B[o + 9] = B[o + 10] = B[o + 11] = 0;
+        B[o + 12] = g.t || 0;
+        B[o + 13] = g.r || 0;
+        B[o + 14] = 1;
+        B[o + 15] = 0.5;
+      }
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.disable(gl.DEPTH_TEST);
