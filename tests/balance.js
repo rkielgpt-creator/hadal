@@ -211,8 +211,10 @@ if (BOSS) {
     for (const k in Growth.lv) Growth.lv[k] = +(ENV.LEVEL || 0);
     Growth.tally();
     const b = await land(ENV.WHERE || 'kelp'), at = Toll.spots(b);
-    for (const id of Restless.who(G.region))
-      for (const rank of [0, 5]) {
+    out.LEVEL = +(ENV.LEVEL || 0);
+    for (const id of ENV.ONLY ? [ENV.ONLY] : Restless.who(G.region))
+      for (const rank of [-1, 0, 5]) {
+        // -1: an ordinary one with the same trait, to compare with
         let won = 0, secs = 0;
         const was = seen.taken;
         for (let i = 0; i < RUNS; i++) {
@@ -222,7 +224,7 @@ if (BOSS) {
           const q = at[(i * 7) % at.length], s = G.spawnFoe(id, { x: q[0], z: q[2], guest: true, trait: ['barnacled', 'riptide', 'thirsting', 'lampdrunk'][i % 4], seed: i });
           step(2);
           await null;
-          Restless.dress(s.foe, { name: 0, rank });
+          if (rank >= 0) Restless.dress(s.foe, { name: 0, rank });
           s.foe.rouse && s.foe.rouse(true);
           secs += life(() => s.foe.pos, () => s.dead, 150);
           if (s.dead) won++;

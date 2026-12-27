@@ -16,12 +16,11 @@ const Restless = {
   pay: rank => 90 + 30 * min(rank, 8),
   // times the life of an ordinary one. Small creatures gain the most: a hollow diver is most of a boss already
   tough: (rank, id) => 1 + (0.7 + 0.15 * min(rank, 8)) * ((ENCOUNTER_COST[id] || 1) > 3 ? 0.45 : (ENCOUNTER_COST[id] || 1) > 1 ? 1.3 : 1.7),
+  // the region's own, without the heaviest for the first two: whoever has only just felled one keeper has raised little
   who(region) {
-    const t = Regions.defs[region].foes || {};
-    return Object.keys(t).filter(id => {
-      const d = Bestiary.defs[id];
-      return t[id] > 0 && d && !d.plain && !(d.tags || []).includes('keeper') && !(d.packs || []).some(n => Assets.absent(n));
-    });
+    const L = Toll.who(region).filter(id => !Bestiary.defs[id].plain),
+      light = L.filter(id => (ENCOUNTER_COST[id] || 1) < 4);
+    return this.laid < 2 && light.length ? light : L;
   },
   // quiet ground he has walked, with room to fight, no light on it and nobody to be hurt
   rooms(realm) {
