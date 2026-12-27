@@ -207,6 +207,14 @@ const Handbook = Registry('handbook page');
         'If you drown, you lose what you earned there. If you walk away from the beacon, you keep it. Beat five waves, and a sinker is yours.',
       ],
     },
+    fish: {
+      name: 'Fish',
+      text: [
+        'The sea has gone up, but fish still swim down here, through the air, as if nothing had happened. They do you no harm, and you can’t catch them.',
+        'Stand still for a few seconds with your lantern lit, and they come and circle it. Blows frighten them off, and so does raising the lantern.',
+        'They keep well away from foes, even from one that lies still and waits for you. Where they swim round a spot that looks empty, be ready.',
+      ],
+    },
     log: {
       name: 'Wick’s lost pages',
       text: [

@@ -87,5 +87,6 @@
       airC: { rain: [[0.26, 0.18, 0.13], [0.26, 0.18, 0.13]], bubbles: [[0.42, 0.26, 0.16], [0.55, 0.4, 0.3]] },
     },
     snd: { music: 'vents', amb: 'ventsAmb' },
+    fish: [{ kind: 'cinder', n: 120, schools: 4, cruise: 1.15, bolt: 5.2, room: 1.4, roam: [1, 4], lure: 0.4 }],
   });
 }

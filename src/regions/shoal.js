@@ -27,4 +27,8 @@ Regions.add('shoal', {
     skyK: 1,
   },
   snd: { music: 'explore', amb: 'amb' },
+  fish: [
+    { kind: 'sprat', n: 160, schools: 4 },
+    { kind: 'ray', n: 3, schools: 1, cruise: 1.55, bolt: 3.2, agile: 1.2, tilt: 0.3, shun: 1.6, lean: 0.75, pace: 0.42, beat: 0.35, room: 1.5, wide: 7, flat: 0.12, roam: [4.3, 6.8], berth: 2.1, lens: 3.4, over: 2, off: 6, ring: null, lure: 0, near: 4 },
+  ],
 });
