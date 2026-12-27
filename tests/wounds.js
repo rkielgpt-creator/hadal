@@ -4,10 +4,10 @@ await boot();
 UI.start(true, 0, 112);
 step(525);
 const must = (x, m) => { if (!x) throw Error(m); };
-const swing = (f, h, side, heavy, dmg) => {
+const swing = (f, h, side, heavy, dmg, dt = 0.05) => {
   const d = [side, -0.3 * side, 0.15], a = vadd(f.core(), [0, h, -1.5]), tip = p => vadd(p, [0, 0, 1.7]),
     a0 = vmad(a, d, -0.5), a1 = vmad(a, d, 0.5);
-  Wounds.swing({ who: G.player, a0, b0: tip(a0), a1, b1: tip(a1), kind: 'cut', power: heavy ? 1.7 : 1, ed: [0, 1, 0], dt: 0.05, blade: u => vlerp(a, tip(a), u) });
+  Wounds.swing({ who: G.player, a0, b0: tip(a0), a1, b1: tip(a1), kind: 'cut', power: heavy ? 1.7 : 1, ed: [0, 1, 0], dt, blade: u => vlerp(a, tip(a), u) });
   f.hurt(dmg, 1, { p: vadd(f.core(), [0, h, -0.2]), dir: [0, 0, 1], swing: vnorm(d), by: G.player, heavy });
   Wounds.still(1 / 60);
   Wounds.finish();
@@ -27,6 +27,13 @@ for (const id of ['chorister', 'hermit', 'hollow', 'mourner', 'ebb', 'abbess']) 
   f.hp = f.maxHp = 9000;
   f.stanceMax = 1e9;
   for (const h of [0.2, 0, -0.2, 0.35]) swing(f, h, h > 0 ? 1 : -1, true, 1);
+  // a hit all but stops time. What flies off must not take that for speed
+  const bead = Spill.bead;
+  let top = 0;
+  Spill.bead = function (...a) { top = max(top, hypot(a[4], a[5], a[6])); return bead.apply(this, a); };
+  swing(f, 0.1, 1, true, 1, 0.0003);
+  Spill.bead = bead;
+  must(top < 16, `${id} bleeds at ${top.toFixed(0)} metres a second`);
   const on = f.hides.flatMap(h => h.w.filter(w => w.on));
   must(on.length, `${id} took no wound (${f.state}, ${f.hp})`);
   // sheets, jolts and heat all come to an end
