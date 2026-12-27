@@ -127,6 +127,11 @@ const qnorm = q => {
   const l = hypot(q[0], q[1], q[2], q[3]) || 1;
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
 };
+// The longer recipes below work in plain numbers and three scratch vectors, and make one list each (their answer) where they used to make
+// up to five. Every sum is the one it was, in the order it was.
+const _x = [0, 0, 0],
+  _y = [0, 0, 0],
+  _z = [0, 0, 0];
 const qslerp = (a, b, t) => {
   let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3],
     s = 1;
@@ -144,9 +149,41 @@ const qslerp = (a, b, t) => {
     u = sin((1 - t) * o) / so;
     v = (s * sin(t * o)) / so;
   }
-  return qnorm([a[0] * u + b[0] * v, a[1] * u + b[1] * v, a[2] * u + b[2] * v, a[3] * u + b[3] * v]);
+  const x = a[0] * u + b[0] * v,
+    y = a[1] * u + b[1] * v,
+    z = a[2] * u + b[2] * v,
+    w = a[3] * u + b[3] * v,
+    l = hypot(x, y, z, w) || 1;
+  return [x / l, y / l, z / l, w / l];
 };
-const qeuler = (p, y, r) => qmul(qmul(qaxis(0, 1, 0, y), qaxis(1, 0, 0, p)), qaxis(0, 0, 1, r)); // yaw * pitch * roll
+// yaw * pitch * roll
+const qeuler = (p, y, r) => {
+  const sy = sin(y / 2),
+    sp = sin(p / 2),
+    sr = sin(r / 2),
+    a0 = 0 * sy,
+    a1 = 1 * sy,
+    a2 = 0 * sy,
+    a3 = cos(y / 2),
+    b0 = 1 * sp,
+    b1 = 0 * sp,
+    b2 = 0 * sp,
+    b3 = cos(p / 2),
+    c0 = a3 * b0 + a0 * b3 + a1 * b2 - a2 * b1,
+    c1 = a3 * b1 - a0 * b2 + a1 * b3 + a2 * b0,
+    c2 = a3 * b2 + a0 * b1 - a1 * b0 + a2 * b3,
+    c3 = a3 * b3 - a0 * b0 - a1 * b1 - a2 * b2,
+    d0 = 0 * sr,
+    d1 = 0 * sr,
+    d2 = 1 * sr,
+    d3 = cos(r / 2);
+  return [
+    c3 * d0 + c0 * d3 + c1 * d2 - c2 * d1,
+    c3 * d1 - c0 * d2 + c1 * d3 + c2 * d0,
+    c3 * d2 + c0 * d1 - c1 * d0 + c2 * d3,
+    c3 * d3 - c0 * d0 - c1 * d1 - c2 * d2,
+  ];
+};
 const qfromTo = (a, b) => {
   const d = vdot(a, b);
   if (d < -0.99999) {
@@ -155,8 +192,12 @@ const qfromTo = (a, b) => {
     x = vnorm(x);
     return [x[0], x[1], x[2], 0];
   }
-  const c = vcross(a, b);
-  return qnorm([c[0], c[1], c[2], 1 + d]);
+  const x = a[1] * b[2] - a[2] * b[1],
+    y = a[2] * b[0] - a[0] * b[2],
+    z = a[0] * b[1] - a[1] * b[0],
+    w = 1 + d,
+    l = hypot(x, y, z, w) || 1;
+  return [x / l, y / l, z / l, w / l];
 };
 const qbasis = (x, y, z) => {
   const t = x[0] + y[1] + z[2];
@@ -178,19 +219,83 @@ const qbasis = (x, y, z) => {
 };
 // orientation taking +Y to `y` with local +Z as close as possible to `z`
 const qlookY = (y, z) => {
-  const yy = vnorm(y);
-  let x = vcross(yy, z);
-  if (vlen(x) < 1e-4) x = vcross(yy, [1, 0, 0]);
-  x = vnorm(x);
-  return qbasis(x, yy, vcross(x, yy));
+  let l = sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]),
+    y0 = 0,
+    y1 = 1,
+    y2 = 0;
+  if (l > 1e-9) {
+    y0 = y[0] / l;
+    y1 = y[1] / l;
+    y2 = y[2] / l;
+  }
+  let x0 = y1 * z[2] - y2 * z[1],
+    x1 = y2 * z[0] - y0 * z[2],
+    x2 = y0 * z[1] - y1 * z[0];
+  if (sqrt(x0 * x0 + x1 * x1 + x2 * x2) < 1e-4) {
+    x0 = y1 * 0 - y2 * 0;
+    x1 = y2 * 1 - y0 * 0;
+    x2 = y0 * 0 - y1 * 1;
+  }
+  l = sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+  if (l > 1e-9) {
+    x0 /= l;
+    x1 /= l;
+    x2 /= l;
+  } else {
+    x0 = 0;
+    x1 = 1;
+    x2 = 0;
+  }
+  _x[0] = x0;
+  _x[1] = x1;
+  _x[2] = x2;
+  _y[0] = y0;
+  _y[1] = y1;
+  _y[2] = y2;
+  _z[0] = x1 * y2 - x2 * y1;
+  _z[1] = x2 * y0 - x0 * y2;
+  _z[2] = x0 * y1 - x1 * y0;
+  return qbasis(_x, _y, _z);
 };
 // orientation taking +Z to `z` with local +Y as close as possible to `y`
 const qlookZ = (z, y) => {
-  const zz = vnorm(z);
-  let x = vcross(y, zz);
-  if (vlen(x) < 1e-4) x = vcross([1, 0, 0], zz);
-  x = vnorm(x);
-  return qbasis(x, vcross(zz, x), zz);
+  let l = sqrt(z[0] * z[0] + z[1] * z[1] + z[2] * z[2]),
+    z0 = 0,
+    z1 = 1,
+    z2 = 0;
+  if (l > 1e-9) {
+    z0 = z[0] / l;
+    z1 = z[1] / l;
+    z2 = z[2] / l;
+  }
+  let x0 = y[1] * z2 - y[2] * z1,
+    x1 = y[2] * z0 - y[0] * z2,
+    x2 = y[0] * z1 - y[1] * z0;
+  if (sqrt(x0 * x0 + x1 * x1 + x2 * x2) < 1e-4) {
+    x0 = 0 * z2 - 0 * z1;
+    x1 = 0 * z0 - 1 * z2;
+    x2 = 1 * z1 - 0 * z0;
+  }
+  l = sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+  if (l > 1e-9) {
+    x0 /= l;
+    x1 /= l;
+    x2 /= l;
+  } else {
+    x0 = 0;
+    x1 = 1;
+    x2 = 0;
+  }
+  _x[0] = x0;
+  _x[1] = x1;
+  _x[2] = x2;
+  _y[0] = z1 * x2 - z2 * x1;
+  _y[1] = z2 * x0 - z0 * x2;
+  _y[2] = z0 * x1 - z1 * x0;
+  _z[0] = z0;
+  _z[1] = z1;
+  _z[2] = z2;
+  return qbasis(_x, _y, _z);
 };
 // column-major 4x4
 const m4 = () => {
