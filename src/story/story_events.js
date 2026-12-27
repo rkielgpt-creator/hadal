@@ -146,6 +146,8 @@ Object.assign(Story, {
     dare: [9, () => G.did.dares],
     load: [9, () => G.did.loads],
     bell: [5, () => G.did.belled],
+    oil: [9, () => G.did.oil],
+    mould: [9, () => G.did['broke.mould']],
     marked: [9, () => Traits.ids().some(id => G.did['trait.' + id])],
     restless: [240, () => !!Restless.now[G.region]], // it comes up while he is still sitting by the beacon
     fish: [3, () => Story.quiet > 9 && Story.peace() && Fish.swarms.some(s => s.schools.some(g => !g.lost && dist2([g.cx, 0, g.cz], G.player.pos) < 7))],
@@ -202,8 +204,9 @@ Object.assign(Story, {
       });
     const singing = () => G.combat && G.foes.filter(f => G.awake(f) && this.idOf(f) === 'chorister').length > 1;
     if (singing()) this.moment('shoal:two', { ttl: 3, valid: singing });
-    if (z > 65 && z < 72 && Shoal.last?.on && !G.slain.ondrel)
-      this.moment('boss:abbess:before', { wait: 4, ttl: 12, valid: () => !G.cut && !Shoal.arena && p.pos[2] > 62 });
+    // Who Ondrel is, and what she has against a lantern, takes two lines. They have to be over before the wall of water in front of her door
+    if (z > 59 && z < 72 && !G.slain.ondrel && G.slain.hermit)
+      this.moment('boss:abbess:before', { wait: 1.5, ttl: 16, valid: () => !G.cut && !Shoal.arena && p.pos[2] > 56 });
     if (G.did.lv && G.lev && !this.F.lev) {
       this.set('lev');
       const passing = G.lev;
@@ -229,6 +232,10 @@ Object.assign(Story, {
       this.moment(this.dice.next() < 0.35 ? 'hum' : 'tug') || this.moment('tug');
     }
   },
+  // would he ask her to talk? Not while she is talking, or has only just stopped
+  wouldAsk() {
+    return !this.run && this.quiet > 3;
+  },
   // two pulls on the line, from the hero’s own hands: talk to me. She answers, unless she has only just been talking
   tugged() {
     if (this.F.hushed) {
@@ -241,8 +248,10 @@ Object.assign(Story, {
     if (this.quiet > 4 && !(this.clock - this.w.pulled < 8)) {
       this.w.pulled = this.clock;
       this.w.chat = this.dice.rnd(40, 70);
-      // with all her news told, she still answers
-      for (const m of ['pull', 'tug', 'pull:again']) if (this.moment(m, { wait: 0.9, pri: 4 })) break;
+      // The first time she says what two pulls mean, and then goes on to what she has to tell. With all her news told, she still answers
+      const o = { wait: 0.9, pri: 4, ttl: 24 };
+      if (this.moment('pull', o)) this.moment('tug', o);
+      else this.moment('tug', o) || this.moment('pull:again', o);
     }
   },
   // ───── a new place, a room
@@ -286,7 +295,8 @@ Object.assign(Story, {
     const r = World.realm;
     if (n.slot >= 0 && Rooms.defs[r?.slots?.[n.slot + 1]]?.kind === 'lair' && !r.nodes.some(m => m.kind === 'lair' && m.flags?.fallen))
       this.moment(`boss:${this.LAIR[G.region]}:before`, { wait: 3, ttl: 300 });
-    const spoke = this.moment('room:' + room, { wait: 1, ttl: 9 });
+    // What a room is can be told after the fight in it. What to look out for there (warn: 1) can't
+    const spoke = this.moment('room:' + room, { wait: 1, ttl: this.M['room:' + room]?.[0].warn ? 9 : 75 });
     if (this.F[k]) {
       if (!(this.clock - last < 240) && this.dice.next() < 0.3) this.moment('back', { wait: 1 });
       return;
@@ -405,7 +415,7 @@ Object.assign(Story, {
     if (by) this.more('by.' + this.idOf(by));
     if (G.bossF) this.moment(`boss:${this.idOf(G.bossF)}:kill`, { foe: G.bossF, wait: 1.6, ttl: 6 });
   },
-  // the armour has fallen in with nothing in it, and the sounding book is left
+  // the coat has fallen in with nothing in it, and a notebook is left
   leave(who, foe) {
     const b = HOLLOW_BOOK[who];
     if (!b || !foe || !foe.pos) return;
@@ -417,7 +427,7 @@ Object.assign(Story, {
         this.paper({
           id: 'last.' + who,
           kind: 'page',
-          title: who === 'last' ? 'A sounding book with the name unpicked' : `${b.name}’s sounding book`,
+          title: who === 'last' ? 'The last page of a notebook with no name in it' : `The last page of ${b.name}’s notebook`,
           text: b.last,
         }),
     });

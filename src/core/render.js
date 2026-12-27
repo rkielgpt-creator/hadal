@@ -109,6 +109,7 @@ const R = {
     P.up = new Program('up', FSV, FS_UP);
     P.grade = new Program('grade', FSV, FS_GRADE);
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
+    if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
     // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
@@ -454,14 +455,14 @@ const R = {
       if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
       // Keep the original history slot even if this draw is rejected.
       // The shadow and reflected eye use independent planes.
-      const owner = main ? (a.still ? 1 : this.follow(a)) : 0;
+      const owner = main ? (a.still ? 1 : a.loose ? 0 : this.follow(a)) : 0;
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
         cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
         p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
         M = G_ || a.mesh;
       if (G_ && main) G_.bind(p);
-      if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', 0);
+      if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', a.off || 0);
       else p.set('uM', a.m);
       this.mesh(p, a.mesh);
       if (main) p.set('uOwn', owner);
@@ -698,7 +699,8 @@ const R = {
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    P.fxaa.use().set('uC', this.ldr.c).set('uSh', this.hisA && !this.noTaa ? 0.24 : 0.14);
+    if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
+    else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();
   },
   // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other

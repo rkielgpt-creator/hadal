@@ -32,7 +32,7 @@ class Hermit extends Foe {
         a = vnorm(vsub(E, S)),
         b = vnorm(vsub(W, E)),
         r = vnorm([S[0], 0, S[2]]),
-        n = vnorm(vcross(r, [0, 1, 0])),
+        n = vnorm(vcross([0, 1, 0], r)), // as limbIK has it. The other way round, every arm was wrung half a turn between shoulder and hand
         nb = vnorm(vsub(n, vmul(b, vdot(n, b)))),
         na = vnorm(vsub(n, vmul(a, vdot(n, a))));
       this.legs.push({
@@ -727,6 +727,10 @@ class Hermit extends Foe {
           : up1 > 0.02
             ? qmul(qaxis(0, 1, 0, hy), qaxis(cos(l.a), 0, -sin(l.a), min(1, up1 * 1.1)))
             : qaxis(0, 1, 0, hy);
+      // a wrist bends so far and no further. In the leap the arms fly up past their hands, and then those go with them
+      const wr = qmul(qconj(Rr[l.i + 1]), Rr[l.i + 2]),
+        bent = 2 * acos(min(1, abs(wr[3])));
+      if (bent > 1.35) Rr[l.i + 2] = qslerp(Rr[l.i + 1], Rr[l.i + 2], 1.35 / bent);
     });
     // tongue: pulled along an arc to its aim point
     const root = bw([0, 1.18, 0.16]),

@@ -199,16 +199,6 @@ function texture(o) {
     },
   };
 }
-// a picture painted on a canvas (or an image) as a texture with mipmaps. Colour is kept as it looks on screen; shaders square it
-function canvasTexture(cv, o = {}) {
-  const t = texture({ w: cv.width, h: cv.height, ifmt: gl.RGBA8, levels: floor(Math.log2(max(cv.width, cv.height))) + 1, aniso: 4, wrap: o.wrap });
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!o.flip);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cv);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  return t;
-}
 const HDR = () => (caps.half ? { ifmt: gl.RGBA16F, fmt: gl.RGBA, type: gl.HALF_FLOAT } : { ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE });
 class Target {
   // framebuffer with one colour texture and optional depth texture
@@ -345,7 +335,8 @@ function* meshSteps(buf, m) {
     k2 = m.i2 || 0,
     big = n > 65535,
     ix = big ? new Uint32Array(k) : new Uint16Array(k),
-    ix2 = k2 ? (big ? new Uint32Array(k2) : new Uint16Array(k2)) : null;
+    k3 = m.i3 || 0,
+    ix2 = k2 ? (big ? new Uint32Array(k2 + k3) : new Uint16Array(k2 + k3)) : null; // the coarse level, and behind it the middle one if there is one
   for (let a = 0, hw = 0; a < k; a += CH) {
     hw = unindex(src, o, k, a, min(k, a + CH), ix, hw);
     yield;
@@ -356,6 +347,12 @@ function* meshSteps(buf, m) {
     yield;
   }
   o += 3 * k2;
+  if (k3)
+    for (let a = 0, p = 0, L = ix2.subarray(k2); a < k3; a += CH) {
+      p = unindex2(src, o, k3, a, min(k3, a + CH), L, p);
+      yield;
+    }
+  o += 3 * k3;
   // where each vertex lies in the picture of its surface (core/picture.js), if it has one
   let uv = null;
   if (m.map) {
@@ -363,7 +360,7 @@ function* meshSteps(buf, m) {
     undelta16(src, o, n, uv, 0, 2, 1);
     undelta16(src, o + 2 * n, n, uv, 1, 2, 1);
   }
-  return { ab, ix, ix2, st, big, n, k, k2, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut, uv };
+  return { ab, ix, ix2, st, big, n, k, k2, k3, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut, uv, far: m.far };
 }
 function decodeMesh(buf, m) {
   const g = meshSteps(buf, m);
@@ -417,14 +414,16 @@ function ballBounds(n, st, h, u16, u8, lo, hi, num) {
     }
   }
 }
-// one level of detail of a mesh measured in its own metres: [how long an edge of its triangles is on average, how much surface it has]
+// one level of detail of a mesh measured in its own metres: [how long an edge of its triangles is on average, how much surface it has, how much of it shines]
 function meshSize(d, ix, k) {
-  if (!ix || !k || !d.ab) return [0, 0];
+  if (!ix || !k || !d.ab) return [0, 0, 0];
   const u = new Uint16Array(d.ab, 0, (d.n * d.st) >> 1),
+    m = new Uint8Array(d.ab), // the glow is the third byte of a_mat
     h = d.st >> 1,
     q = d.ext / 65535;
   let sum = 0,
-    area = 0;
+    area = 0,
+    glow = 0;
   for (let i = 0; i + 2 < k; i += 3) {
     const a = ix[i] * h,
       b = ix[i + 1] * h,
@@ -442,20 +441,25 @@ function meshSize(d, ix, k) {
       s = z * X - x * Z,
       t = x * Y - y * X;
     sum += sqrt(x * x + y * y + z * z) + sqrt(X * X + Y * Y + Z * Z) + sqrt(e * e + f * f + g * g);
-    area += sqrt(r * r + s * s + t * t);
+    const l = sqrt(r * r + s * s + t * t);
+    area += l;
+    glow += l * (m[ix[i] * d.st + 18] + m[ix[i + 1] * d.st + 18] + m[ix[i + 2] * d.st + 18]);
   }
-  return [(sum / k) * q, area * 0.5 * q * q];
+  return [(sum / k) * q, area * 0.5 * q * q, ((glow / 765) * q * q) / 2];
 }
 class Mesh {
   constructor(d) {
     this.balls = d.sk ? boneBalls(d) : null;
     // A body may show its coarse level to the eye itself only where that level is the same body with fewer triangles: some were made
-    // for shadows and mirrors alone and leave whole pieces out. e2: how long its edges are, 0 where it will not do (R.coarse)
+    // for shadows and mirrors alone and leave whole pieces out. e2: how long its edges are, 0 where it will not do (R.coarse).
+    // far: its maker has looked at it and answers for it, though it has less surface: a net whose cords show the distance their outer side alone
     this.e2 = 0;
+    this.lacks = 0; // 1 if the coarse level leaves out much of the surface or of what shines, and had better be seen only from afar (Batches.draw)
     if (d.k2) {
       const a = meshSize(d, d.ix, d.k),
         b = meshSize(d, d.ix2, d.k2);
-      if (b[1] > a[1] * 0.95) this.e2 = b[0];
+      if (d.far || b[1] > a[1] * 0.95) this.e2 = b[0];
+      if (!d.k3 && !d.far && (b[1] < a[1] * 0.92 || (a[2] > 1e-3 && b[2] < a[2] * 0.8))) this.lacks = 1;
     }
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
@@ -474,6 +478,7 @@ class Mesh {
     this.ib = gl.createBuffer();
     this.vao = this.mkvao(null, d.ix);
     this.k2 = d.k2;
+    this.k3 = d.k3 || 0;
     if (d.k2) {
       this.ib2 = gl.createBuffer();
       gl.bindVertexArray(null);
@@ -562,13 +567,17 @@ class Mesh {
     for (const b of [this.vb, this.ib, this.ib2, this.ub]) if (b) gl.deleteBuffer(b);
     this.vao = this.vao2 = this.vb = this.ib = this.ib2 = this.ub = this.pic = null;
   }
+  // lod: 0 all of it, 1 the coarse level, 2 the middle one, which lies behind the coarse one in the same buffer
   draw(vao, n, lod) {
     if (!this.k2) lod = 0;
+    else if (lod === 2 && !this.k3) lod = 1;
+    const k = lod ? (lod === 2 ? this.k3 : this.k2) : this.k,
+      at = lod === 2 ? this.k2 * (this.itype === gl.UNSIGNED_INT ? 4 : 2) : 0;
     gl.bindVertexArray(vao || (lod ? this.vao2 : this.vao));
-    Mesh.tris += ((lod ? this.k2 : this.k) / 3) * (n || 1);
+    Mesh.tris += (k / 3) * (n || 1);
     Mesh.calls++;
-    if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, lod ? this.k2 : this.k, this.itype, 0, n);
-    else gl.drawElements(gl.TRIANGLES, lod ? this.k2 : this.k, this.itype, 0);
+    if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, k, this.itype, at, n);
+    else gl.drawElements(gl.TRIANGLES, k, this.itype, at);
   }
 }
 Mesh.tris = 0;

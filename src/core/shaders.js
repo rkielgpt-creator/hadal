@@ -777,7 +777,7 @@ vec3 tm(vec3 x){ // AgX-like curve in a rotated space
  float l=dot(x,vec3(.2126,.7152,.0722));x=l+(x-l)*1.28;x=pow(max(x,0.),vec3(1.22));return clamp(B*x,0.,1.);}
 void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(uCau,vec2(uv.x*2.2,uv.y*1.3-uT*.22)).ba+texture(uCau,vec2(uv.x*5.1+.3,uv.y*2.7-uT*.41)).ab*.5-.75;u_+=w*uHeat*.0075*smoothstep(3.,16.,z);}
  #define uv u_
- vec2 c=uv-.5;float r2=dot(c,c);vec2 ab=c*r2*uAb;vec3 col=vec3(texture(uC,uv+ab).r,texture(uC,uv).g,texture(uC,uv-ab).b);
+ vec2 c=uv-.5;float r2=dot(c,c);vec3 col=texture(uC,uv).rgb;if(uAb>0.){vec2 ab=c*r2*uAb;col.r=texture(uC,uv+ab).r;col.b=texture(uC,uv-ab).b;}
  if(uRad.z>0.){vec3 s=col;for(int i=1;i<6;i++)s+=texture(uC,uv+(uRad.xy-uv)*uRad.z*float(i)*.02).rgb;col=s/6.;}
  if(uDof.z>0.){float z=lz(texture(uZ,uv).r);float k=clamp((abs(z-uDof.x)-uDof.y)/max(uDof.y,.1)*.6,0.,1.)*uDof.z;vec3 b1=texture(uB,uv).rgb*.25;col=mix(col,b1,k);}
  vec3 bl=texture(uB2,uv).rgb;col=mix(col,bl*.21,uBK*2.2);col*=uExp;col=mix(col,col*vec3(1.25,.45,.42),uHurt*smoothstep(.05,.5,r2)*1.2);
@@ -785,6 +785,14 @@ void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(
  // split tone: cold ink in the shadows, bone in the lights
  float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,uSat);col+=uTs*(1.-l)*(1.-l)+uTh*l*l;col=mix(col,col*col*(3.-2.*col),uCon);
  vec3 p3=fract(vec3(gl_FragCoord.xyx+floor(uT*24.)*vec3(17.,59.,17.))*.1031);p3+=dot(p3,p3.yzx+33.33);float g=fract((p3.x+p3.y)*p3.z)-.5;col+=g*.018*(1.-l*.6);col=mix(col,uFade.rgb,uFade.a);o=vec4(clamp(col,0.,1.),dot(col,vec3(.299,.587,.114)));}`;
+// The last step to the screen where several pictures were put together before it (TAA, TSR). What moves on its own has no such past: where an edge steps from one row to
+// the next, the pixel is brighter than one neighbour along the edge and darker than the other, and takes the middle of the two. A small light is brighter than both and is
+// left alone. Then every pixel is pushed away from its four neighbours as far as their own range allows and no farther, so nothing rings
+const FS_KEEN = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uSh;void main(){vec2 e=1./vec2(textureSize(uC,0));vec4 m=texture(uC,uv),a=texture(uC,uv+vec2(0.,-e.y)),b=texture(uC,uv+vec2(0.,e.y)),c=texture(uC,uv+vec2(-e.x,0.)),d=texture(uC,uv+vec2(e.x,0.));
+ vec2 g=vec2(d.a-c.a,b.a-a.a);float l=length(g);
+ if(l>.06){vec2 t=vec2(-g.y,g.x)/l*e;vec4 p=textureLod(uC,uv+t,0.),q=textureLod(uC,uv-t,0.);float s=(p.a-m.a)*(m.a-q.a);m=mix(m,(p+q)*.5,.75*smoothstep(0.,.0009,s));}
+ vec3 lo=min(min(a,b),min(c,d)).rgb,hi=max(max(a,b),max(c,d)).rgb,k=min(min(lo,m.rgb)/(4.*hi+1e-3),(1.-max(hi,m.rgb))/(4.001-4.*lo));float w=min(min(k.r,min(k.g,k.b)),.1875)*uSh;o=vec4((m.rgb-w*(a+b+c+d).rgb)/(1.-4.*w),1.);}`;
+// The same where every picture stands alone (tier 0): FXAA, but for what is brighter or darker than both its neighbours along the edge, which is a small light and would become a cross
 const FS_FXAA = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uSh;void main(){vec2 e=1./vec2(textureSize(uC,0));vec4 m=texture(uC,uv);float a=texture(uC,uv+e*vec2(-1,-1)).a,b=texture(uC,uv+e*vec2(1,-1)).a,c=texture(uC,uv+e*vec2(-1,1)).a,d=texture(uC,uv+e*vec2(1,1)).a;float mn=min(m.a,min(min(a,b),min(c,d))),mx=max(m.a,max(max(a,b),max(c,d)));vec3 r=m.rgb;
- if(mx-mn>max(.035,mx*.11)){vec2 dir=vec2(-((a+b)-(c+d)),((a+c)-(b+d)));float re=max((a+b+c+d)*.03125,.0078);float rc=1./(min(abs(dir.x),abs(dir.y))+re);dir=clamp(dir*rc,-8.,8.)*e;vec3 A=.5*(texture(uC,uv+dir*(1./3.-.5)).rgb+texture(uC,uv+dir*(2./3.-.5)).rgb);vec3 B=A*.5+.25*(texture(uC,uv-dir*.5).rgb+texture(uC,uv+dir*.5).rgb);float lb=dot(B,vec3(.299,.587,.114));r=(lb<mn||lb>mx)?A:B;}
+ if(mx-mn>max(.035,mx*.11)){vec2 dir=vec2(-((a+b)-(c+d)),((a+c)-(b+d)));float re=max((a+b+c+d)*.03125,.0078);float rc=1./(min(abs(dir.x),abs(dir.y))+re);dir=clamp(dir*rc,-8.,8.)*e;vec4 p=texture(uC,uv+dir*(1./3.-.5)),q=texture(uC,uv+dir*(2./3.-.5));vec3 A=.5*(p+q).rgb;vec3 B=A*.5+.25*(texture(uC,uv-dir*.5).rgb+texture(uC,uv+dir*.5).rgb);float lb=dot(B,vec3(.299,.587,.114));r=mix(r,(lb<mn||lb>mx)?A:B,smoothstep(-.0009,0.,(p.a-m.a)*(m.a-q.a)));}
  else{vec3 s=texture(uC,uv+e*vec2(0,-1)).rgb+texture(uC,uv+e*vec2(0,1)).rgb+texture(uC,uv+e*vec2(1,0)).rgb+texture(uC,uv+e*vec2(-1,0)).rgb;r=clamp(r+(r*4.-s)*uSh,0.,1.);}o=vec4(r,1.);}`;

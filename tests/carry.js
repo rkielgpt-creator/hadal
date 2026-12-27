@@ -7,13 +7,8 @@ const check = (ok, why) => {
 };
 const bad = [];
 window.STRICT = true;
-const Mesh0 = Mesh;
-Mesh = class extends Mesh0 {
-  constructor(d) {
-    super(d);
-    this.data = d; // else it is let go of once it is on the GPU
-  }
-};
+const { keep, vertices, some, through, tube } = eval(await (await fetch('tests/kit/tubes.js')).text());
+keep();
 await boot();
 step(30);
 UI.start(true, 0, 112);
@@ -24,27 +19,8 @@ World.height = () => 0;
 World.collide = (x, z) => [x, z];
 const p = G.player;
 p.takeHit = () => 'hit';
-// [x, y, z, bone, how much of it is that bone's]
-const vertices = mesh => {
-  const d = mesh.data,
-    at = new Uint16Array(d.ab),
-    by = new Uint8Array(d.ab),
-    h = d.st >> 1;
-  return Array.from({ length: d.n }, (_, i) => {
-    const v = [0, 1, 2].map(a => d.lo[a] + (d.ext * at[i * h + a]) / 65535);
-    if (!d.sk) return [...v, -1, 1];
-    const o = i * d.st + 20;
-    let k = 0;
-    for (let j = 1; j < 4; j++) if (by[o + 4 + j] > by[o + 4 + k]) k = j;
-    return [...v, by[o + k], by[o + 4 + k] / 255];
-  });
-};
-const some = (V, n) => Array.from({ length: min(n, V.length) }, (_, i) => V[Math.floor(((i + 0.5) * V.length) / min(n, V.length))]),
-  through = (m, v) => [0, 1, 2].map(i => m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2] + m[12 + i]);
-// a body as a dozen tubes, each as thick at every height and on every side as its meshes are there
-const ROUND = 24,
-  TALL = 0.02,
-  tubesOf = (f, J, skin) => {
+// a body as a dozen tubes
+const tubesOf = (f, J, skin) => {
     const top = max(...skin.filter(v => v[3] === 5 && v[4] > 0.5).map(v => v[1]));
     return [
       [1, [J[1][0], J[1][1] - 0.13, J[1][2]], 'hips'],
@@ -60,40 +36,8 @@ const ROUND = 24,
       [18, J[19], 'right thigh'],
       [19, J[20], 'right shin'],
     ].map(([bone, end, name]) => {
-      const a = vsub(end, J[bone]),
-        len = vlen(a),
-        ax = vmul(a, 1 / len),
-        x = across(abs(ax[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0], ax, [1, 0, 0]),
-        y = vcross(ax, x),
-        n = Math.ceil(len / TALL),
-        cells = Array.from({ length: n * ROUND }, () => []),
-        off = q => hypot(vdot(q, x), vdot(q, y)),
-        cell = q => {
-          const u = vdot(q, ax);
-          if (u < 0 || u >= len) return -1;
-          return min(n - 1, (u / TALL) | 0) * ROUND + ((((atan2(vdot(q, y), vdot(q, x)) / (2 * PI) + 1) % 1) * ROUND) | 0);
-        };
-      for (const v of skin) {
-        if (v[3] !== bone || v[4] < 0.5) continue;
-        const q = vsub(v, J[bone]),
-          c = cell(q);
-        if (c >= 0) cells[c].push(off(q));
-      }
-      const R_ = cells.map(c => (c.length < 3 ? 0 : c.sort((i, j) => i - j)[(c.length * 0.8) | 0]));
-      // a cell without vertices is as thick as those beside it
-      for (let pass = 0; pass < 4; pass++)
-        for (let i = 0; i < n; i++)
-          for (let k = 0; k < ROUND; k++) {
-            const c = i * ROUND + k;
-            if (R_[c] > 0.02) continue;
-            const by = [-1, 1].map(e => R_[i * ROUND + ((k + e + ROUND) % ROUND)]).filter(q => q > 0.02);
-            R_[c] = by.length ? (by[0] + by[by.length - 1]) / 2 : max(R_[c - ROUND] || 0, R_[c + ROUND] || 0);
-          }
-      const t = { name, bone, depth: w => {
-        const q = vsub(through(t.I, w), J[bone]),
-          c = cell(q);
-        return c < 0 ? -1 : (R_[c] - off(q)) * t.k;
-      } };
+      const deep = tube(skin, bone, J[bone], end),
+        t = { name, bone, depth: w => deep(vsub(through(t.I, w), J[bone])) * t.k };
       return t;
     });
   },
