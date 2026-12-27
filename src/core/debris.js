@@ -560,7 +560,7 @@ class BodyPiece {
         u = vadd(v, vcross(w, p)),
         vn = vdot(u, n);
       on++;
-      X[1] += (g - y) * 0.35;
+      if (g - y > 0.006) X[1] += (g - y - 0.006) * 0.35; // lifted right out, it would fall again, and rattle where it lies for as long as it is there
       if (vn > 0) continue;
       const rn = vcross(p, n),
         k = 1 / (im + ii * vdot(rn, rn)),
@@ -604,10 +604,18 @@ class BodyPiece {
       for (let c = 0; c < 3; c++) w[c] *= e;
       v[0] *= exp(-1.2 * h);
       v[2] *= exp(-1.2 * h);
-      const mv = vlen(v) + vlen(w) * this.r;
-      this.still_ = mv < 0.35 ? (this.still_ || 0) + h : 0;
-      if (this.still_ > 0.25) for (let c = 0; c < 3; c++) (v[c] *= exp(-9 * h)), (w[c] *= exp(-9 * h)); // small rockings die away
-      this.rest = mv < 0.2 ? this.rest + h : 0;
+      // Whether it lies still is told by where it has got to and not by its speed: on a few hard corners it would tremble, and knock, for good
+      if ((this.lookT = (this.lookT || 0) + h) > 0.2) {
+        const o = this.lay || (this.lay = [1e9, 0, 0, 0, 0, 0, 0]),
+          turn = q[0] * o[3] + q[1] * o[4] + q[2] * o[5] + q[3] * o[6],
+          far = hypot(X[0] - o[0], X[1] - o[1], X[2] - o[2]) + 2 * this.r * Math.sqrt(max(0, 1 - turn * turn));
+        this.still_ = far < 0.025 ? (this.still_ || 0) + this.lookT : 0;
+        for (let c = 0; c < 3; c++) o[c] = X[c];
+        for (let c = 0; c < 4; c++) o[3 + c] = q[c];
+        this.lookT = 0;
+      }
+      if (this.still_ > 0.1) for (let c = 0; c < 3; c++) (v[c] *= exp(-9 * h)), (w[c] *= exp(-9 * h)); // small rockings die away
+      this.rest = this.still_ > 0.35 ? this.rest + h : 0;
       if (this.rest > 0.3 && !this.lain) {
         this.lain = true;
         if (this.wetT > 0 && !this.sunk) Stains.pool(X[0], X[2], clamp(this.r * 0.9, 0.08, 0.4), this.blood, 6);
@@ -617,8 +625,11 @@ class BodyPiece {
   knock(v, p) {
     if (this.t - (this.kt || -1) < 0.09) return;
     this.kt = this.t;
-    const k = min(1, v * 0.22);
-    Snd.play(this.sound || 'thudFlesh', { p, v: 0.35 + 0.6 * k, r: clamp(1.5 - this.r * 1.4, 0.7, 1.4) * rnd(0.93, 1.07) });
+    // thrown or kicked it is loud. What follows, as it comes to rest, is less each time, and then nothing
+    this.said = v > 2.6 ? 0 : (this.said || 0) + 1;
+    const k = min(1, v * 0.22) * (1 - this.said * 0.15);
+    if (k <= 0) return;
+    Snd.play(this.sound || 'thudFlesh', { p, v: (0.35 + 0.6 * k) * (1 - this.said * 0.1), r: clamp(1.5 - this.r * 1.4, 0.7, 1.4) * rnd(0.93, 1.07) });
     if (this.wetT > 0) {
       Spill.burst([p[0], p[1] + 0.03, p[2]], [0, 0.7, 0], { blood: this.blood, amount: 0.35 * k, speed: 1.4 * v * 0.5, wide: 0.9 });
       Stains.add(p[0], p[2], rnd(0.5, 1) * this.r * (0.4 + k), { blood: this.blood, dir: atan2(this.v[2], this.v[0]), long: 1.3, tail: 0.5 });

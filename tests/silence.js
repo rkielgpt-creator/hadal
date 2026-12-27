@@ -1,0 +1,179 @@
+// node tools/dry.mjs tests/silence.js --seed 112
+// When it is over it is quiet. The real sound engine listens (tools/ear.js) while creatures are fought and felled: nothing goes on sounding for
+// the dead, no drum is struck for nobody, a limb that was cut off lies still, steps a street away are silence, and a phone has every creature's
+// sounds in time although it lets go of them again.
+const check = (ok, why) => {
+  if (!ok) throw Error((G.region || 'boot') + ': ' + why);
+};
+await boot();
+Work.ms = 100;
+UI.start(true, 0, 112);
+step(510);
+G.pause = async () => {};
+Opt.v.hints = 0;
+const p = G.player,
+  E = await ear({ lean: true }),
+  report = {};
+Input.read = () => ({ mag: 0, yaw: 0, run: false, heavyHeld: false, cx: 0, cy: 0, cxr: 0 });
+Input.take = () => [];
+// which packs were not there yet when something of theirs was to be played
+const late = [];
+{
+  const need = Snd.need,
+    play = Snd.play_;
+  let asking = null;
+  Snd.play_ = function (n, o) {
+    const was = asking;
+    asking = n;
+    const s = play.call(this, n, o);
+    asking = was;
+    return s;
+  };
+  Snd.need = function (k) {
+    if (asking && this.ix.packs[k] && !this.packs[k]) late.push(asking);
+    return need.call(this, k);
+  };
+}
+const here = () => [p.pos[0], p.pos[1], p.pos[2]];
+const strike = (f, dmg) => f.hurt(dmg, 5, { p: f.core(), n: [0, 0, -1], v: [0, 0, 9], dir: [0, 0, 1], swing: [1, 0, 0], heavy: false, by: p, kind: 'slash' });
+const since = t => E.log.filter(r => r.t >= t && r.end > r.t);
+
+// ───── how far things carry
+const loud = (name, far) => {
+  const n = E.log.length;
+  Snd.last = {};
+  Snd.top = -60;
+  Snd.play(name, { p: [Snd.pos[0], Snd.pos[1], Snd.pos[2] + far], keep: true, r: 1 });
+  return E.log.length > n ? E.log[n].lv : -99;
+};
+check(loud('stepStone', 4) > -36, 'a step beside him cannot be heard');
+check(loud('stepStone', 27) < -58, 'a step 27 metres away can be heard');
+check(loud('bell', 27) > -30, 'a bell 27 metres away cannot be heard');
+
+// ───── every creature: its sounds are there in time, it has one throat, and it is silent when it is dead
+await G.travel('kelp', { land: true, seed: 112 });
+await App.follow;
+await E.go(1);
+for (const f of G.foes) f.dormant = true;
+report.creatures = {};
+for (const id of Object.keys(Bestiary.defs)) {
+  if (/abbess|hermit|ebb/.test(id)) continue; // they belong to their own stages: tests/hermit.js, tests/ebb.js, tests/journey_shoal.js
+  for (const q of Object.keys(Snd.packs)) if (/^(more_)?(foe|in)_/.test(q)) Snd.free(q);
+  Snd.lookT = 0;
+  const f = await G.spawnFoe(id, { x: p.pos[0] + 3, z: p.pos[2] + 3, yaw: PI, guest: true, trait: false, seed: 5 });
+  check(f && f.core, 'no ' + id);
+  p.inv = 1e9;
+  await E.go(1.6); // it has been near for a moment
+  late.length = 0;
+  const t0 = E.t;
+  f.dormant = false;
+  if (f.rouse) f.rouse(true);
+  let k = 0,
+    mine = [];
+  for (let n = 0; n < 7 && (n < 2 || !mine.length); n++) {
+    await E.go(3, i => {
+      p.hp = p.maxHp;
+      if (i % 50 === 20 && !f.dead) {
+        f.inv = 0;
+        strike(f, 2 + (k++ % 3) * 8);
+        f.hp = max(f.hp, 20);
+      }
+    });
+    mine = since(t0).filter(r => r.p && dist2(r.p, f.pos) < 3 && CRY.test(ALIAS[r.name] || r.name) && !r.layer);
+  }
+  check(mine.length, id + ' has nothing to say');
+  for (let i = 1; i < mine.length; i++) check(mine[i - 1].end - mine[i].t < 0.3, `${id} cries ${mine[i - 1].n} and ${mine[i].n} with one throat`);
+  for (let i = 0; i < 40 && !f.dead; i++) {
+    f.inv = 0;
+    f.hp = 1;
+    strike(f, 9999);
+    await E.go(0.1);
+  }
+  check(f.dead, id + ' will not die');
+  const t1 = E.t;
+  if (f.other && !f.other.dead) G.removeFoe(f.other.spot);
+  await E.go(12);
+  const on = since(t1 + 5).filter(r => !r.music && !r.loop && r.name && r.p && dist2(r.p, f.pos) < 9 && dist2(r.p, p.pos) > 0.9 && !/^(sea|shoal|parish|kelp|vents|drip)/.test(r.name));
+  check(on.length < 3, `${id} is dead and ${on.map(r => r.name).join(', ')}`);
+  check(!since(t1 + 5).some(r => r.drum), 'the drums go on after ' + id);
+  check(!late.length, `${id} asked for ${[...new Set(late)].join(', ')} before a phone had it`);
+  report.creatures[id] = mine.length;
+  G.removeFoe(f.spot);
+  while (Debris.pieces.length) Debris.pieces.shift().free();
+}
+
+// ───── the drums hold still when they are turned down, and end with the fight
+Snd.music('explore');
+Snd.vol('music', 0);
+let t = E.t;
+await E.go(8, () => Snd.heat(0.9));
+let beats = E.log.filter(r => r.drum && r.t > t + 1 && r.t < E.t);
+check(beats.length > 6, 'there was no fight to listen to');
+check(beats.every(r => r.lv < -80), 'drums can be heard with the music turned down');
+Snd.vol('music', 1);
+await E.go(1, () => Snd.heat(0.9));
+Snd.boss('ebb', 'start');
+await E.go(2);
+Snd.boss('ebb', 'phase'); // ten seconds of strokes are laid out at once
+await E.go(3);
+check(E.log.some(r => r.drum && r.t > E.t + 2), 'nothing is laid out ahead');
+Snd.boss('ebb', 'end');
+check(!since(E.t + 0.4).some(r => r.drum), 'the drums outlive the saint');
+await E.go(1.5, () => (Snd.hot = 0.9));
+t = E.t;
+Snd.music('explore');
+Snd.track = 'explore';
+Snd.told = null;
+await E.go(4);
+check(!since(t).some(r => r.drum), 'an ordinary fight is struck up over a fallen keeper');
+
+// ───── what was cut off lies still
+const parts = [];
+for (const id of ['chorister', 'gleaner', 'widow', 'hound']) {
+  const f = await G.spawnFoe(id, { x: p.pos[0] + 2, z: p.pos[2] + 2, yaw: 1, guest: true, trait: false, seed: 9 });
+  await E.go(0.4);
+  for (const q of Wounds.defs[id].parts || []) if (Wounds.sever(f, q.id)) parts.push({ ...Debris.pieces[Debris.pieces.length - 1] });
+  G.removeFoe(f.spot);
+}
+const height = World.height,
+  solids = World.solids;
+World.solids = [];
+let secs = 0,
+  knocks = 0,
+  most = 0;
+for (let i = 0; i < 400; i++) {
+  const tilt = (i % 4) * 0.09,
+    q = Object.assign(Object.create(BodyPiece.prototype), parts[i % parts.length], {
+      x: [0, rnd(0.4, 1.4), 0],
+      v: [rnd(-2, 2), rnd(0, 2), rnd(-2, 2)],
+      w: [rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)],
+      q: [0, 0, 0, 1],
+      ...{ t: 0, kt: -1, rest: 0, still_: 0, said: 0, lookT: 0, lay: null, lain: true, sunk: false, wetT: 0, life: 99, tree: null, act: {} },
+      pose() {},
+    });
+  World.height = x => 5 + x * tilt;
+  const n = E.log.length;
+  while (q.rest <= 0.4 && q.t < 20) {
+    q.step(1 / 60);
+    E.t += 1 / 60;
+  }
+  check(q.t < 20, 'a severed part never lies still');
+  const heard = E.log.length - n;
+  secs += q.t;
+  knocks += heard;
+  most = max(most, heard);
+}
+World.height = height;
+World.solids = solids;
+check(most < 12, `one severed part knocked ${most} times`);
+report.limbs = { rest: +(secs / 400).toFixed(1) + ' s', knocks: +(knocks / 400).toFixed(1), most };
+
+// ───── he is somewhere else: what had a place there is not heard here
+Snd.play('bell', { p: here(), keep: true });
+Snd.play('kindle', {});
+await E.go(0.2);
+await G.travel('parish', { land: true, seed: 112 });
+await E.go(1.8);
+check(!E.now().some(q => q.rec.name === 'bell' && max(q.lv, q.wet) > -55), 'the bell came with him');
+check(![...E.lost].length, 'nothing is called ' + [...E.lost].join(', '));
+return report;
