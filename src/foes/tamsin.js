@@ -117,6 +117,7 @@ class Tamsin extends Beast {
     this.r = 0.62;
     this.glove.hide = true;
     this.lies = 1e9; // what is left of her stays
+    this.brings = ['casting'];
   }
   reset() {
     super.reset();

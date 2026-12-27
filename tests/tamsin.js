@@ -197,8 +197,11 @@ const g = await new Promise(yes => {
 });
 f.hurt(9999, 0, { p: f.core(), dir: [0, 0, 1], heavy: true });
 check(f.dead, 'she would not lie down');
+const t = E.t;
 until(() => g.dead || g.cold, 'the last of her men to stop', 600);
-await E.go(9);
+await E.go(12);
+const after = E.log.filter(r => r.t > t + 9 && /^(tamsin|casting|sizzle|hitMetal|land)/.test(r.name));
+check(!after.length, 'somebody is still at work: ' + after.map(r => r.name));
 check(f.passed && f.passed.set && !f.gone, 'she did not set');
 check(!f.blobs.length && !f.later.length && !Scald.at(f.pos[0], f.pos[2]), 'something of hers is still burning');
 check(![...Snd.held].some(h => /tamsin|casting/.test((h.in || h).name)), 'the fire went on without her');

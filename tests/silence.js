@@ -57,7 +57,7 @@ await E.go(1);
 for (const f of G.foes) f.dormant = true;
 report.creatures = {};
 for (const id of Object.keys(Bestiary.defs)) {
-  if (/abbess|hermit|ebb/.test(id)) continue; // they belong to their own stages: tests/hermit.js, tests/ebb.js, tests/journey_shoal.js
+  if (/abbess|hermit|ebb|tamsin/.test(id)) continue; // they belong to their own stages: tests/hermit.js, tests/ebb.js, tests/tamsin.js, tests/journey_shoal.js
   for (const q of Object.keys(Snd.packs)) if (/^(more_)?(foe|in)_/.test(q)) Snd.free(q);
   Snd.lookT = 0;
   const f = await G.spawnFoe(id, { x: p.pos[0] + 3, z: p.pos[2] + 3, yaw: PI, guest: true, trait: false, seed: 5 });
@@ -90,12 +90,13 @@ for (const id of Object.keys(Bestiary.defs)) {
     await E.go(0.1);
   }
   check(f.dead, id + ' will not die');
-  const t1 = E.t;
+  const t1 = E.t,
+    over = clamp((f.lies || 0) + 4.5, 5, 8.5); // some take their time about it, and a hat has to land
   if (f.other && !f.other.dead) G.removeFoe(f.other.spot);
   await E.go(12);
-  const on = since(t1 + 5).filter(r => !r.music && !r.loop && r.name && r.p && dist2(r.p, f.pos) < 9 && dist2(r.p, p.pos) > 0.9 && !/^(sea|shoal|parish|kelp|vents|drip)/.test(r.name));
+  const on = since(t1 + over).filter(r => !r.music && !r.loop && r.name && r.p && dist2(r.p, f.pos) < 9 && dist2(r.p, p.pos) > 0.9 && !/^(sea|shoal|parish|kelp|vents|drip)/.test(r.name));
   check(on.length < 3, `${id} is dead and ${on.map(r => r.name).join(', ')}`);
-  check(!since(t1 + 5).some(r => r.drum), 'the drums go on after ' + id);
+  check(!since(t1 + over).some(r => r.drum), 'the drums go on after ' + id);
   check(!late.length, `${id} asked for ${[...new Set(late)].join(', ')} before a phone had it`);
   report.creatures[id] = mine.length;
   G.removeFoe(f.spot);

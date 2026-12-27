@@ -1568,6 +1568,7 @@ const Snd = {
     const l = ['foe_' + this.kind(f)],
       i = this.inner(f);
     if (f.story) l.push('foe_' + f.story); // what is said of one alone, where many share a voice
+    for (const k of f.brings || []) l.push('foe_' + k); // who may come out of it, or at its call
     if (f.throat || !this.has(this.kind(f) + 'Hurt')) l.push('foe_' + this.lent(f));
     if (i) l.push('in_' + i); // what it is full of
     return l;
