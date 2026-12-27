@@ -4,22 +4,7 @@
 const HST = {}; // stance poses, one per way of being, for standing (i), walking (w) and running (r)
 {
   const guard = HGUARD,
-    calm = {
-      hip: [0.018, -0.022, 0],
-      hipR: [1, -7, 1.5],
-      ch: [1, -2, -1.5],
-      hd: [1, 8, 0],
-      rh: [-0.255, 0.05, 0.27],
-      sw: [-175, 47],
-      lh: [0.31, -0.24, 0.24],
-      la: [20, 0],
-      lf: [0.13, 0, 0.1],
-      lfR: [12, 0],
-      rf: [-0.13, 0, -0.06],
-      rfR: [-20, 0],
-      re: [16],
-      le: [-6],
-    },
+    calm = HCALM,
     P = (n, b, o) => (HST[n] = mkPose({ ...b, ...o }));
   P('calm_i', calm, {});
   P('calm_w', calm, {
@@ -27,6 +12,7 @@ const HST = {}; // stance poses, one per way of being, for standing (i), walking
     hipR: [2, 0, 0],
     ch: [2, 1, 0],
     hd: [0, 0, 0],
+    rh: [-0.265, -0.03, 0.375],
     lh: [0.32, -0.23, 0.26],
     lf: [0.1, 0, 0.05],
     rf: [-0.1, 0, -0.05],
@@ -36,8 +22,8 @@ const HST = {}; // stance poses, one per way of being, for standing (i), walking
     hipR: [3, 0, 0],
     ch: [3, 2, 0],
     hd: [0, 0, 0],
-    rh: [-0.25, 0.02, 0.28],
-    sw: [-176, 44],
+    rh: [-0.26, -0.03, 0.385],
+    sw: [-172, 41],
     lh: [0.35, -0.2, 0.27],
     lf: [0.1, 0, 0.05],
     rf: [-0.1, 0, -0.05],
@@ -479,8 +465,14 @@ class HeroMotion {
     }
     this.rig.look = m.look || null;
     this.rig.lookW = damp(this.rig.lookW, m.look ? (m.lookW === undefined ? 0.85 : m.lookW) : 0, 6, dt);
-    this.rig.flat = !m.clip && !(this.fid && this.fid.w > 0.3) && F < 0.3 && U < 0.4 && dash < 0.3 && E < 0.5 ? HCARRY : null;
+    // on his shoulder it lies the way that keeps its arms clear of his neck and his iron
+    const up = P[g.sw.o + 1];
+    this.rig.flat = !m.clip && sin(up) > 0.3 && cos(P[g.sw.o]) * cos(up) < -0.3 ? HCARRY : null;
     this.rig.dig = (m.clip && m.clip.dig) || 0.05;
+    this.rig.haul = m.clip && m.clip.haul;
+    const away = this.body.swordFree;
+    this.rig.free = away ? smooth(0, 1, away.k) : 0;
+    this.rig.aim = m.into ? m.into.k : 0;
     this.rig.pos = m.pos;
     this.rig.yaw = m.yaw;
     this.body.frame(P, dt, m.t, this.steps.f);
@@ -696,6 +688,6 @@ class HeroMotion {
     if (b.swordFree && b.swordFree.k === 1) b.swordFree.k = 0.999;
   }
 }
-const HCARRY = vnorm([0.72, 0.48, 0.5]); // how the anchor lies on the shoulder, so that its arms miss the neck
+const HCARRY = vnorm([0.94, 0.32, 0.15]); // which way its arms point then
 const HWAITS = ['g_grip', 'g_neck', 'g_lamp', 'g_rock', 'g_knock'];
 const HIDLES = ['i_lamp', 'i_line', 'i_salt', 'i_sky', 'i_roll', 'i_blade', 'i_back', 'i_floor', 'i_sigh'];

@@ -3,10 +3,11 @@
 // Exercise both solvers with identical full-detail hero, gear and enemy bones.
 // Compare every cloth vertex (including normals, UVs and tangents) before
 // the GPU. Timings are diagnostic only and exclude GL driver and drawing.
-// Arms reach for what they hold differently since 0.7, on purpose (tests/hands.js
-// is about them). For the comparison the current solver is given back the arm of
-// the old one, so that everything else must still agree to the last bit. The
-// timings are those of the real arms.
+// Since 0.7 arms reach for what they hold differently, go round the body, and the
+// lantern hangs with friction, all on purpose (tests/hands.js and tests/clearance.js
+// are about them). For the comparison the current solver is given back the arm and
+// the lantern of the old one, so that everything else must still agree to the last
+// bit. The timings are those of the real ones.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +18,31 @@ const old = 'v/9e6aa27d13/';
 const assets = JSON.parse(read(old + 'data/hero.json')).meta;
 // Later declarations of a function win, so these take the place of the current ones.
 const ARM = `
-function reachGrip(body, s, G, S, dir, pole) {
+Bulk.prototype.off = p => p;
+Bulk.prototype.lean = HeroRig.prototype.perch = (G, d) => d;
+HeroRig.prototype.fill = function () { this.bulk.P = this.P; };
+Pendant.prototype.step = function (h, dt, floor, bulk) {
+  if (!this.at || vdist(this.at, h) > 1) this.was = this.at = [h[0], h[1] - 0.25, h[2]];
+  const dd = min(dt, 0.04) / 3;
+  for (let i = 0; i < 3; i++) {
+    const v = vmul(vsub(this.at, this.was), exp(-2.2 * dd));
+    this.was = this.at;
+    this.at = vadd(this.at, v);
+    this.at[1] -= 9.8 * dd * dd;
+    this.at = vmad(h, vnorm(vsub(this.at, h)), 0.25);
+    if (this.at[1] < floor) this.at[1] = floor;
+    for (const a of [14, 15]) {
+      const A = bulk.P[a], ba = vsub(bulk.P[a + 1], A), u = sat(vdot(vsub(this.at, A), ba) / vdot(ba, ba)),
+        d = vsub(this.at, vmad(A, ba, u)), L = vlen(d);
+      if (L < 0.17 && L > 1e-4) this.at = vmad(this.at, d, (0.17 - L) / L);
+    }
+  }
+  this.h = h;
+  this.w = this.at.map((x, i) => (x - this.was[i]) / dd);
+  return (this.d = vmul(vnorm(vsub(h, this.at)), -1));
+};
+function reachGrip(body, s, G, S, dir, pole, dt, hold, hang) {
+  if (!s && hang) dir = hold > 0 ? vnorm(vlerp(hang, dir, hold)) : hang;
   const rig = body.arms[s], ua = s ? 11 : 7, back = vmul(pole, -1);
   let fd = (body.fDir || (body.fDir = [[0, -1, 0], [0, -1, 0]]))[s], q, W;
   for (let it = 0; it < 2; it++) {

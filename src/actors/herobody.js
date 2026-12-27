@@ -310,7 +310,7 @@ class HeroBody {
     this.worn = [];
     this.buildCloth(g, o);
     this.fresh = 1;
-    this.tip = null;
+    this.hang = new Pendant(0.26, 0.13, 0.085);
     this.lampOn = 1;
     this.flick = 1;
     this.t = 0;
@@ -545,34 +545,7 @@ class HeroBody {
   swingLamp(dt, t, gy) {
     const g = this.rig,
       h = g.lampP;
-    if (!this.tip || vdist(this.tip, h) > 1) {
-      this.tip = [h[0], h[1] - 0.25, h[2]];
-      this.tipO = this.tip.slice();
-    }
-    const N = 3,
-      dd = min(dt, 0.04) / N;
-    for (let i = 0; i < N; i++) {
-      const dr = exp(-2.2 * dd),
-        v = vmul(vsub(this.tip, this.tipO), dr);
-      this.tipO = this.tip.slice();
-      this.tip = vadd(this.tip, v);
-      this.tip[1] -= 9.8 * dd * dd;
-      this.tip = vmad(h, vnorm(vsub(this.tip, h)), 0.25);
-      if (this.tip[1] < gy + 0.07) this.tip[1] = gy + 0.07;
-      // it knocks against the thigh rather than passing through it
-      for (const [a, b] of [
-        [14, 15],
-        [15, 16],
-      ]) {
-        const A = g.P[a],
-          ba = vsub(g.P[b], A),
-          u = sat(vdot(vsub(this.tip, A), ba) / vdot(ba, ba)),
-          d = vsub(this.tip, vmad(A, ba, u)),
-          L = vlen(d);
-        if (L < 0.17 && L > 1e-4) this.tip = vmad(this.tip, d, (0.17 - L) / L);
-      }
-    }
-    const dn = vnorm(vsub(h, this.tip)),
+    const dn = vmul(this.hang.step(h, dt, gy + 0.07, g.bulk), -1),
       qf = qmul(qfromTo([0, 1, 0], dn), qaxis(0, 1, 0, g.yaw + 0.4));
     this.lamp.m = m4trs(h, qf);
     const o = {
@@ -580,7 +553,7 @@ class HeroBody {
       flare: this.lampOn > 1 ? this.lampOn - 1 : 0,
       dead: this.lampOn < 0.4,
       voice: typeof Voice !== 'undefined' && Voice.loud ? Voice.loud() : 0,
-      push: dt > 0 ? [clamp(((this.tip[0] - this.tipO[0]) / dd) * 0.35, -1, 1), clamp(((this.tip[2] - this.tipO[2]) / dd) * 0.35, -1, 1)] : null,
+      push: dt > 0 ? [0, 2].map(i => clamp((this.hang.v[i] + this.hang.w[i]) * 0.35, -1, 1)) : null,
     };
     const at = vmad(h, dn, -0.176);
     this.jelly.step(qf, at, dt, t, o);
