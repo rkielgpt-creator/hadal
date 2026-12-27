@@ -130,8 +130,8 @@ const Batches = {
         // uFar has shrunk it to a point by here
         if (far && hypot(source[at + 3] - ex, source[at + 11] - ez) >= far) continue;
         const d = hypot(max(0, abs(B[k] - ex) - B[k + 3]), max(0, abs(B[k + 1] - ey) - B[k + 4]), max(0, abs(B[k + 2] - ez) - B[k + 5]));
-        // less than two pixels across, or eight of the mirror's, which the water blurs
-        if (hypot(B[k + 3], B[k + 4], B[k + 5]) * (mirror ? px * 0.25 : px) < d) continue;
+        // less than two pixels across
+        if (hypot(B[k + 3], B[k + 4], B[k + 5]) * px < d) continue;
         let l = 1; // as in Mesh.draw: 0 fine, 1 coarse, 2 between them
         if (!mirror) {
           const own = from * Z[i], was = L[i];

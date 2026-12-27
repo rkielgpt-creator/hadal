@@ -117,6 +117,8 @@ function skin(g, h) {
 
 // ───── fewer triangles. Every vertex remembers the planes it stood for; the edge whose loss moves the surface least goes first.
 // cost(a, b) may add to that. stay: vertices keep their places (so a coarse version can share them). edge: no side grows longer than this (metres)
+// hold: with stay, what a square metre of lost surface costs (0.025 is a good start). A rope, a net or a lamp is so thin or so small that its loss moves
+// the surface next to nothing, and yet it is there to be seen. light: how much each vertex shines, 0..1, which makes its surface count for up to ten times as much
 export function thin(pos, idx, goal, o = {}) {
   const long2 = o.edge ? o.edge * o.edge : 0;
   const n = pos.length / 3, p = Float64Array.from(pos), Q = new Float64Array(n * 10), tri = Uint32Array.from(idx), T = tri.length / 3, dead = new Uint8Array(T), gone = new Uint8Array(n), ver = new Uint32Array(n), F = Array.from({ length: n }, () => []);
@@ -170,6 +172,18 @@ export function thin(pos, idx, goal, o = {}) {
     const i = a * 10, j = b * 10, q = k => Q[i + k] + Q[j + k];
     return max(0, q(0) * x * x + 2 * q(1) * x * y + 2 * q(2) * x * z + 2 * q(3) * x + q(4) * y * y + 2 * q(5) * y * z + 2 * q(6) * y + q(7) * z * z + 2 * q(8) * z + q(9));
   };
+  const seen = (i, j, k) => V.len(plane(i, j, k)) * (o.light ? 1 + 3 * (o.light[i] + o.light[j] + o.light[k]) : 1);
+  // how much less there is to see when vertex a goes where b is
+  const lost = (a, b) => {
+    let s = 0;
+    for (const t of F[a]) {
+      if (dead[t]) continue;
+      const i = tri[t * 3], j = tri[t * 3 + 1], k = tri[t * 3 + 2];
+      s -= seen(i, j, k);
+      if (i !== b && j !== b && k !== b) s += seen(i === a ? b : i, j === a ? b : j, k === a ? b : k);
+    }
+    return abs(s);
+  };
   const best = (a, b) => {
     const A = [p[a * 3], p[a * 3 + 1], p[a * 3 + 2]], C = [p[b * 3], p[b * 3 + 1], p[b * 3 + 2]];
     let c = [A, C];
@@ -185,7 +199,7 @@ export function thin(pos, idx, goal, o = {}) {
     }
     let r = null;
     for (const x of c) {
-      const e = err(a, b, x[0], x[1], x[2]);
+      const e = err(a, b, x[0], x[1], x[2]) + (o.hold && o.stay ? o.hold * (x === A ? lost(b, a) : lost(a, b)) : 0);
       if (!r || e < r.e) r = { e, x };
     }
     const l = (A[0] - C[0]) ** 2 + (A[1] - C[1]) ** 2 + (A[2] - C[2]) ** 2;
@@ -423,7 +437,8 @@ function crisp(m, near, h, { deg = 34, flat = 0.6 } = {}) {
   return m;
 }
 
-// o: h size of the finest detail (metres), tris, tris2 (far away; default a quarter), tris3 (between the two, for what is seen large at a middle distance; none unless asked for), ao how far shade reaches, melt how far bones pull (metres, 0.05),
+// o: h size of the finest detail (metres), tris, tris2 (far away; default a quarter), tris3 (between the two, for what is seen large at a middle distance; none unless asked for),
+//    hold how hard both hold on to thin and to shining parts (see thin; 0.025 for scenery with ropes, nets or lamps), ao how far shade reaches, melt how far bones pull (metres, 0.05),
 //    crisp { deg, flat } for things that break rather than bend: stone, ice, glass, planks
 //    touch(v) a last word on each vertex: v = { p, n, c, rough, metal, glow, soft, ao, edge (+ on ridges, - in creases), who } to change in place
 //    shade more shapes, that are not part of it but keep the sky off it: a cloak over a back, an arm beside a chest
@@ -539,8 +554,9 @@ export function make(g, o = {}) {
       });
     });
   }
-  if (o.tris2 !== 0) m.idx2 = thin(m.pos, idx, o.tris2 || floor(idx.length / 12), { stay: true }).idx;
-  if (o.tris3) m.idx3 = thin(m.pos, idx, o.tris3, { stay: true }).idx;
+  const far = { stay: true, ...(o.hold ? { hold: o.hold, light: Float32Array.from(m.lay, (_, i) => m.mat[i * 4 + 2]) } : {}) };
+  if (o.tris2 !== 0) m.idx2 = thin(m.pos, idx, o.tris2 || floor(idx.length / 12), far).idx;
+  if (o.tris3) m.idx3 = thin(m.pos, idx, o.tris3, far).idx;
   if (o.crisp) crisp(m, near, h, o.crisp);
   if (o.log !== false) console.log(`  ${o.name || 'mesh'}: ${raw.idx.length / 3} → ${idx.length / 3} → ${m.idx3 ? m.idx3.length / 3 + ' → ' : ''}${m.idx2 ? m.idx2.length / 3 : 0} triangles, ${m.lay.length} vertices, ${((t1 - t0) / 1000).toFixed(1)} + ${((t2 - t1) / 1000).toFixed(1)} + ${((Date.now() - t2) / 1000).toFixed(1)} s`);
   m.ats = [asker(g, h, o)];
