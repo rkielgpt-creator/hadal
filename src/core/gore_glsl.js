@@ -247,7 +247,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
    // light down there is never even: it drifts, and gathers in the deepest of it
    if(i3.r+i3.b>.001)wEm+=i3.rgb*df*df*(.35+.9*hb)*(1.-.6*f.z)*(.12+2.6*smoothstep(-.16,.24,gn(P*5.+uT*vec2(.011,-.017)+e.z*7.,wfp*5.).x+(df-.6)*.25));
    // what runs out films the walls, most where it gathers, and sets dark as it dries. In the low part it stands
-   vec3 bl=gblood(P,wfp);float wt=f.y*(1.-.6*f.z),tr=smoothstep(-.1,.2,gn(vec2(P.y*14.+e.z,P.x*1.6),wfp*14.).x),fm=sat01(wt*(.06+.3*tr*smoothstep(.0,.5,df)+1.1*df*df*df))*i5.y;
+   vec3 bl=gblood(P,wfp);float wt=f.y*(1.-.6*f.z),tr=smoothstep(-.1,.2,gn(vec2(P.y*14.+e.z,P.x*1.6),wfp*14.).x),fm=sat01(wt*(.06+.3*tr*smoothstep(.0,.5,df)+1.1*df*df*df+.75*smoothstep(.45,.9,dot(Nw,nO))))*i5.y;
    ca=mix(ca,bl*(.45+.4*hb),fm*(1.-cm*.5));cr=mix(cr,i5.z,fm);cc=max(cc,fm);
    float clot=f.z*smoothstep(.05,.3,gn(P*9.+e.z*5.,wfp*9.).y+df*.4-.1)*i5.y;ca=mix(ca,bl*.22,clot*.8);cr=mix(cr,.6,clot);cc*=1.-.6*clot;
    if(pl){float op=1.-exp(-pth*520.);ca=mix(ca*.6,bl*mix(.5,.22,sat01(pth*90.)),op*i5.y);cr=mix(cr,.04,op);cc=1.;cs=mix(cs,.3,op);Nw=normalize(mix(Nw,-g.xyz,.35+.6*op));wEm+=uGB.rgb*uGB.w*op*.8;cm*=1.-op;}
