@@ -729,6 +729,8 @@ void main(){resolveHistory();history=o;}`;
 // starts from the smooth small picture and is sharp again within a few frames. The shake has more places to stand (R.shake), and the
 // history is read where the pixel itself was, not where the shaken sample was
 const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
+// the smooth small picture, for a pixel with little or no past. Most pixels never ask for it
+#define SOFT textureLod(uC,uv+uJit,0.).rgb
 vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
 vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
 void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize(uH,0)),ph=1./nh,rr=nh*px;
@@ -742,17 +744,16 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize
  float z=texture(uZ,su).r;vec2 zo=vec2(0.);
  for(int i=0;i<K;i++){vec4 t=texture(uC,su+D[i]*px);vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;if(i<4){float q=texture(uZ,su+D[i]*px).r;if(q<z){z=q;zo=D[i]*px;la=t.a;}}}
  float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));cur/=ws;
- vec3 soft=texture(uC,uv+uJit).rgb;
- int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(soft,0.);return;}
+ int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(SOFT,0.);return;}
  vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
- if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(soft,0.);return;}
+ if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(SOFT,0.);return;}
  vec3 h;float W;
  {vec2 p=v*nh-.5,f=fract(p);p=floor(p)+.5;vec2 g=1.-f,w0=uUp.w*f*g*g,w3=uUp.w*f*f*g,w1=1.+f*f*((uUp.w+2.)*f-uUp.w-3.),w2=1.-w0-w1-w3,w=w1+w2,t1=(p+w2/w)*ph,t0=(p-1.)*ph,t3=(p+2.)*ph;vec4 mid=texture(uH,t1);W=mid.a;
   vec4 a=vec4(texture(uH,vec2(t1.x,t0.y)).rgb,1.)*w.x*w0.y+vec4(texture(uH,vec2(t0.x,t1.y)).rgb,1.)*w0.x*w.y+vec4(mid.rgb,1.)*w.x*w.y+vec4(texture(uH,vec2(t3.x,t1.y)).rgb,1.)*w3.x*w.y+vec4(texture(uH,vec2(t1.x,t3.y)).rgb,1.)*w.x*w3.y;h=max(a.rgb/a.a,0.);}
  float mv=length((v-uv)*nh);vec3 y=a_(h),sl=(sd*uUq.x+uUq.y)*(1.-body)*(1.-clamp(mv*uUq.z,0.,1.)),a=max(lo,m1-sd*mix(1.15,.85,body))-sl,b=min(hi,m1+sd*mix(1.15,.85,body))+sl,cc=(a+b)*.5,ex=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/ex);float mx=max(r.x,max(r.y,r.z));if(mx>1.){y=cc+d/mx;W/=mx;}
  float k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,uUq.w,body);W=min(W,uUp.y*k/(1.-k));
- cur=mix(a_(soft),cur,clamp(W*uUp.z,0.,1.));
- o=vec4(b_(mix(y,cur,ws/(W+ws))),W+ws);if(!(o.r>=0.))o=vec4(soft,0.);}
+ float fr=clamp(W*uUp.z,0.,1.);if(fr<1.)cur=mix(a_(SOFT),cur,fr);
+ o=vec4(b_(mix(y,cur,ws/(W+ws))),W+ws);if(!(o.r>=0.))o=vec4(SOFT,0.);}
 void main(){resolveHistory();history=o;}`;
 // ─── bloom
 const FS_DOWN = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uFirst;vec3 s(vec2 p){return min(texture(uC,p).rgb,vec3(40.));}

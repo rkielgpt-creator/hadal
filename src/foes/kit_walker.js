@@ -834,10 +834,12 @@ class Walker extends Creature {
   }
   // bones past the first twenty-two ride on their parents unless `extras` moves them
   rest22(P, dt) {
-    const g = this.rig;
+    // (each of these bones has a list of its own here, written anew in every frame instead of made anew: whoever keeps such a place takes a copy)
+    const g = this.rig,
+      own = this.own22 || (this.own22 = []);
     for (let i = 22; i < g.n; i++) {
       const p = g.b[i][3];
-      g.P[i] = g.attach(p, g.bind[i]);
+      g.P[i] = g.attachTo(own[i] || (own[i] = [0, 0, 0]), p, g.bind[i]);
       g.R[i] = g.R[p];
     }
     if (this.extras) this.extras(P, dt); // cloth, tails, jaws
@@ -867,7 +869,11 @@ class Walker extends Creature {
     vcopy(was, this.pos);
     this.mood = damp(this.mood, this.roused && !this.dead ? 1 : 0, 3.2, dt);
     this.weary = damp(this.weary, max(sat(1 - this.mind.breath / 45) * 0.8, sat(0.4 - this.hp / this.maxHp) * 1.6), 1.2, dt);
-    for (let i = 0; i < NCH; i++) B[i] = lerp(this.ease[i], this.guard[i], this.mood);
+    // (lerp, written out: in a function of this length it is not taken in, and every channel's three numbers and its answer went on the heap)
+    const ea = this.ease,
+      gd = this.guard,
+      md = this.mood;
+    for (let i = 0; i < NCH; i++) B[i] = ea[i] + (gd[i] - ea[i]) * md;
     if (this.standing) this.standing(B, dt); // a creature may change its standing pose from moment to moment
     this.carry(B, this.life, dt);
     const s = sin(this.yaw),
