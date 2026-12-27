@@ -1,0 +1,12 @@
+alone();
+const f = await stand('abbess', { x: HERE[0], z: HERE[2] + 5, yaw: PI });
+f.dormant = false; f.set('hunt'); f.think = () => {}; f.cool = f.say = 1e9; f.maxHp = f.hp = 1e6;
+f.gown.fresh(); f.beads.fresh(); f.veil.reset();
+step(150);
+const g = f.rig, y = () => f.yaw / D2R, on = (b, p) => g.attach(b, p);
+view(on(3, [0, 3.1, 0]), y() + 22, 2, 13, 0.6); await snap('standing');
+view(on(1, [0, 1.2, 0]), y() + 25, 4, 5.4, 0.6); await snap('gown and arms');
+view(on(1, [0, 1.0, 0]), y() + 60, -12, 2.8, 0.8); await snap('under the gown');
+f.vel = [0, 0]; for (let i = 0; i < 90; i++) { f.pos[2] -= 0.05; step(1); } view(on(1, [0, 1.2, 0]), y() + 70, 4, 6.5, 0.6); await snap('gliding');
+f.attack('nova'); step(100); view(on(1, [0, 1.4, 0]), y() + 25, 0, 8.5, 0.6); await snap('nova: spread');
+f.set('hunt'); f.cool = 1e9; step(150); f.breakOpen(); step(110); view(on(1, [0, 1.4, 0.3]), y() + 30, 8, 7, 0.62); await snap('broken, limp');
