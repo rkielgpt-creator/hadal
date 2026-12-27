@@ -268,7 +268,7 @@ const FS_LAID = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out
 ${GLSL_LAID}
 void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uA,i,0),w=texelFetch(uW,i,0);if(a.a<.004||w.a<.004){o=vec4(0.);q=vec4(0.,.5,0.,0.);return;}vec3 c=a.rgb/a.a,b=w.rgb/w.a;
  if(b.z<.56){o=a;q=vec4(b.x*a.a,.5+(b.z-.5)*a.a,0.,a.a);return;} // no liquid: soot, silt, a cut in the stone
- bool hot=b.z<.609;float T=a.a*a.a*${STAIN_T}.,set=hot?1.:step(.36,b.y);vec2 g;vec4 l=laid(c*c,T,hot?0.:b.x,hot?1.:clamp((b.z-.62)/.38,0.,1.),set,texture(uCau,gl_FragCoord.xy*uN*.9).a-.5,g);
+ bool hot=b.z<.609;float T=a.a*a.a*${STAIN_T}.,set=hot?1.:step(.36,b.y);vec2 g;if(set>.5&&!hot){float r=texture(uCau,gl_FragCoord.xy*uN*5.).b*.45+texture(uCau,gl_FragCoord.xy*uN*13.+.3).b*.55;T=mix(T,2.7*smoothstep(.30,.66,r)+.35,smoothstep(.5,1.6,T));}vec4 l=laid(c*c,T,hot?0.:b.x,hot?1.:clamp((b.z-.62)/.38,0.,1.),set,texture(uCau,gl_FragCoord.xy*uN*.9).a-.5,g);
  o=vec4(sqrt(l.rgb)*l.a,l.a);q=vec4(g.x*l.a,.5+.5*min(1.,T/2.6)*mix(.45+.5*set,1.,g.y),hot?b.x*(.55+.45*smoothstep(.1,1.6,T))*l.a:0.,l.a);}`; // its blue is heat
 // one patch of it dries on, where it lies thick much more slowly
 const FS_DRY = `in vec2 uv;out vec4 o;uniform sampler2D uA;uniform sampler2D uW;uniform vec4 uO;void main(){vec4 w=texelFetch(uW,ivec2(gl_FragCoord.xy-uO.xy),0);if(w.a>.004){float k=w.g/w.a,a=texelFetch(uA,ivec2(gl_FragCoord.xy),0).a;w.r=max(0.,w.r-k*k*uO.z*w.a*mix(1.5,.18,1.-exp(-a*a*${STAIN_T}.*.9))+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uO.w)*43758.5453)-.5)*.0036);}o=w;}`;
