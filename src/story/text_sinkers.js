@@ -4,28 +4,28 @@ if (typeof Sinkers !== 'undefined') {
   const add = (id, d) => (Sinkers.defs[id] ? Object.assign(Sinkers.defs[id], d) : Sinkers.add(id, d));
   add('spoon', {
     name: 'Teaspoon',
-    text: 'Six spoons in the drawer. Only this one went to sea.',
+    text: 'Somebody’s kitchen drawer is one spoon short.',
     rule: 'Carry one extra drink. Each drink heals 20% less.',
     where: 'shoal',
     mods: { flask: 1, heal: 0.8 },
   });
   add('veilpin', {
     name: 'Veil Pin',
-    text: 'Bent where a sleeping cheek pressed against it.',
+    text: 'It held a sleeper’s veil in place. It’s bent where she lay on it.',
     rule: 'Flares reach 50% farther. Your lantern is 20% dimmer.',
     where: 'shoal',
     mods: { flare: 1.5, lamp: 0.8 },
   });
   add('oar', {
     name: 'Splint from an Oar',
-    text: 'Bound in a white glove. Even the fingertips are spotless.',
+    text: 'A Mourner mended one of his stilts with it, and wrapped it in a clean white glove.',
     rule: 'Deal 35% more stagger damage but 8% less damage to life.',
     where: 'parish',
     mods: { poise: 1.35, dmg: 0.92 },
   });
   add('needle', {
     name: 'Whale-Ivory Needle',
-    text: 'Leave it threaded overnight. By morning the tear is smaller.',
+    text: 'If you leave it threaded overnight, the tear is smaller in the morning.',
     rule: 'Killing a foe restores up to 9 life.',
     where: 'parish',
     on: {
@@ -43,14 +43,14 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('collar', {
     name: 'Rope Collar',
-    text: 'The dog chewed through it from the inside.',
+    text: 'A Haul Hound’s collar. The dog chewed its way out of it.',
     rule: 'Move 10% faster and roll 12% farther. Take 12% more damage.',
     where: 'kelp',
     mods: { speed: 1.1, roll: 1.12, hurt: 1.12 },
   });
   add('pound', {
     name: 'One-Pound Weight',
-    text: 'The stamp says one pound. The scales disagree.',
+    text: 'The grocer who owned it was a cheat. It weighs a good deal more than a pound.',
     rule: 'Heavy strikes deal 32% more damage. Spend 10% more stamina.',
     where: 'vents',
     mods: { heavy: 1.32, stam: 1.1 },
@@ -75,14 +75,14 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('glove', {
     name: 'Left-Hand Glove',
-    text: 'A rope has worn a groove straight through the palm.',
+    text: 'It belonged to somebody who held ropes for a living. The palm is worn right through.',
     rule: 'Spend 20% less stamina. Recover it 15% more slowly.',
     where: 'bight',
     mods: { stam: 0.8, regen: 0.85 },
   });
   add('earbone', {
     name: 'Little Bone',
-    text: 'Press it to your ear. Someone is listening back.',
+    text: 'A bone from a whale’s ear. Hold it to your own, and it feels as if somebody is listening.',
     rule: 'Every fourth hit restores 5 life. Taking damage resets the count.',
     where: 'ossuary',
     on: {
@@ -96,14 +96,14 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('feather', {
     name: 'Gull Feather',
-    text: 'A gull dropped it before the sea rose.',
+    text: 'It’s from a time when there were still gulls down here.',
     rule: 'Roll 20% farther, and stay safe in it 0.05 seconds longer. Deal 15% less stagger damage.',
     where: 'ossuary',
     mods: { roll: 1.2, iframe: 0.05, poise: 0.85 },
   });
   add('dividers', {
     name: 'Brass Dividers',
-    text: 'Wick keeps one point at home while the other travels.',
+    text: 'Wick measures his chart with them. One point stays at home while the other travels.',
     rule: 'Cast 20% farther. A lantern parry restores 10% of your max life.',
     where: 'wick',
     found: 1,
@@ -119,28 +119,28 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('gauze', {
     name: 'Salt Gauze',
-    text: 'It has been wrung out many times. It is still wet, and still warm.',
+    text: 'A bandage from Ondrel’s house. It has been wrung out many times, and it’s still warm.',
     rule: 'Striking back wins back 70% more lost life. Drinks heal 15% less.',
     where: 'shoal',
     mods: { rally: 1.7, heal: 0.85 },
   });
   add('glass', {
     name: 'Half-Minute Glass',
-    text: 'For timing the log line. The sand has stopped just short of the end.',
+    text: 'Sailors timed their speed with it. The last few grains of sand never fall.',
     rule: 'Last-instant rolls are easier to time.',
     where: 'parish',
     mods: { grace: 0.07 },
   });
   add('gaffhook', {
     name: 'Barb of a Gaff',
-    text: 'Someone filed off the maker’s name, then started on the barb, then thought better of it.',
+    text: 'The barb off a fishing hook. Somebody began to file it smooth, and then thought better of it.',
     rule: 'Counters after a last-instant roll deal 35% more damage. Spend 8% more stamina.',
     where: 'kelp',
     mods: { slip: 1.35, stam: 1.08 },
   });
   add('match', {
     name: 'A Dry Match',
-    text: 'Nineteen years under the sea, and still dry. Nobody can say how.',
+    text: 'It has been under the sea for nineteen years, and it’s still dry. Nobody can say how.',
     rule: 'A last-instant roll sets your anchor burning for 6 seconds.',
     where: 'any',
     on: {
@@ -151,7 +151,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('clapper', {
     name: 'Cold Clapper',
-    text: 'The bell rang five times. This is what was doing the ringing.',
+    text: 'You rang the bell through all five waves. This is the tongue that did the ringing.',
     rule: 'Killing a foe sets your anchor burning for 5 seconds.',
     where: 'none',
     found: 1,
@@ -164,7 +164,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('swivel', {
     name: 'Chain Swivel',
-    text: 'It lets a chain turn without twisting. The ship it came from could have used it.',
+    text: 'It lets a chain turn without getting twisted.',
     rule: 'The whirled anchor, or a foe swung on its chain, can make two more turns.',
     where: 'none',
     found: 1,
@@ -173,7 +173,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('die', {
     name: 'Weighted Die',
-    text: 'It has come up six every time for nineteen years. Nobody was down here to pay.',
+    text: 'It always comes up six. Whoever owned it won a great deal of money, until somebody noticed.',
     rule: 'Killing a foe restores 8% of your max life, if nothing has hurt you since the last kill.',
     where: 'none',
     found: 1,
@@ -190,7 +190,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('manacle', {
     name: 'Broken Manacle',
-    text: 'Whoever wore it got one hand out. It is still locked.',
+    text: 'It’s still locked. Whoever wore it must have pulled their hand out.',
     rule: 'Striking a foe that is marked or restless deals 15% more damage.',
     where: 'none',
     found: 1,
@@ -198,7 +198,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('gravechain', {
     name: 'Grave Chain',
-    text: 'It was put up round an empty grave. It was found at the bottom of it.',
+    text: 'It used to hang round an empty grave, to keep people from falling in. It was found at the bottom.',
     rule: 'Cast 15% farther, tear the anchor out of foes 30% harder, and whirl it one more turn.',
     where: 'none',
     found: 1,
@@ -207,7 +207,7 @@ if (typeof Sinkers !== 'undefined') {
   });
   add('ticket', {
     name: 'Ticket, Child, One Way',
-    text: 'Corrow never clipped her ticket.',
+    text: 'It belonged to Loveday, Corrow’s daughter. He never clipped it.',
     rule: 'Earn 20% more nacre.',
     where: 'corrow',
     bound: 1,
@@ -223,45 +223,45 @@ if (typeof Sinkers !== 'undefined') {
     if (name) s.name = name;
   };
   describe('candle', 'shoal',
-    'A candle for a sailor. Only the side facing you is warm.',
+    'People light one for a missing sailor. This one has been burning for years, and it’s no shorter.',
     'Below 30% life, your strikes deal 35% more damage.');
   describe('tallow', 'any',
-    'Sounders use tallow to sample the seabed. This cup came back full of hair.',
+    'Sailors lowered a cup of tallow to find out what the sea bed was made of. This one came up full of hair.',
     'Every third finishing blow on a staggered foe restores one drink.');
   describe('tooth', 'any',
-    'The seventh wave is the Grey Mare. Someone bit her back.',
+    'Sailors call the seventh wave the Grey Mare, because it’s the biggest. They say that this is one of her teeth.',
     'Strikes out of a run, a hop back or a fall deal 40% more damage.', 'Grey Mare’s Tooth');
   describe('shoe', 'parish',
-    'A child’s shoe, heavy with lead. It would have sunk at once.',
+    'A child’s shoe. Somebody has filled it with lead, so that it would sink.',
     'Light hits cannot interrupt your strikes. Your rolls are 22% shorter.', 'A Child’s Shoe');
   describe('ring', 'parish',
-    'A thumb has rubbed one side of the gold paper-thin.',
+    'A wedding ring. Somebody’s thumb has rubbed one side of it paper-thin.',
     'Survive a fatal hit with 1 life, once between rests.');
   describe('cork', 'parish',
-    'Throw it out to sea. By evening it’s back in your pocket.',
+    'However far out you throw it, it’s back in your pocket by the evening.',
     'Cast 30% farther. Tearing the anchor out of a foe you hauled in deals double damage, and foes thrown off the chain fly much harder.');
   describe('whistle', 'parish',
-    'One note for up, one for down. No note for “I’m still here.”',
+    'It was used to give orders on a ship. One note meant up, and another meant down.',
     'Hauling in your anchor restores 34 stamina.', 'Bosun’s Pipe');
   describe('deadeye', 'parish',
-    'A wooden block from the rigging. Two eyes and a mouth wide open.',
+    'A wooden block from a ship’s rigging. Its three holes make it look like a shocked face.',
     'Flares can parry for 0.09 seconds longer and cost 8 extra stamina.');
   describe('thimble', 'kelp',
-    'She mended nets by touch. The needle is still in there somewhere.',
+    'It belonged to a blind woman who mended nets by touch.',
     'Gain 3.5% damage per hit, up to 28%. Taking damage resets it.');
   describe('knot', 'kelp',
-    'The first knot held. The second was for peace of mind.',
+    'Whoever tied it didn’t trust the first knot, so they tied a second one on top.',
     'Rolling through a blow restores 32 stamina.');
   describe('float', 'kelp',
-    'A single breath, sealed in glass.',
+    'A glass float off a fishing net. The air inside it is the glassblower’s breath.',
     'Fall more slowly.');
   describe('letter', 'kelp',
-    'Only the greeting is legible. You keep checking the name.',
+    'The water has washed out everything but the first line. You keep hoping that it’s for you.',
     'Earn 30% more nacre. Take 12% more damage.');
   describe('tongue', 'vents',
-    'It rang four times for a missing crew. It still counts to four.',
+    'The tongue of a bell that was rung four times for every missing crew.',
     'Fully charged and plunging strikes shake the ground 1.3 m farther out.');
   describe('nail', 'ossuary',
-    'They sent him out in a boat. The coffin stayed on shore.',
+    'A nail from a coffin that was never used. They never found the body.',
     'Max life rises 28%. Drinks heal 28% less.');
 }
