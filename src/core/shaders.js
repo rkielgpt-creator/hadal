@@ -540,7 +540,9 @@ void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)
  float glow=0.;for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;vec2 dd=p-uRing[i].xy;float l=length(dd),q=l-uRing[i].z;float g=exp(-q*q*5.);n+=dd/max(l,.01)*q*g*1.6*uRing[i].w;glow+=uRing[i].w*(g+.2*exp(-abs(q)*1.1)*step(q,0.));}
  float fl=1./(1.+dist*.035);n*=fl;vec3 N=normalize(vec3(-n.x,1.,-n.y));float nv=clamp(dot(N,V),.001,1.),iv=1.-nv,iv2=iv*iv;float F=.022+.978*(iv2*iv2*iv);
  vec2 sc=gl_FragCoord.xy/uRes;vec3 rf=texture(uRef,vec2(sc.x,sc.y)+vec2(n.x,-abs(n.y))*vec2(.55,.8)).rgb;vec3 R=reflect(-V,N);if(uRefOn<.5)rf=textureLod(uEnv,vec3(R.x,abs(R.y),R.z),1.).rgb;
- float sh=shadowAt(vP,vec3(0,1,0),1.,gl_FragCoord.xy);float ck=cookie(vP);vec3 H=normalize(uL+V);float sp=dggx(clamp(dot(N,H),0.,1.),.035)*.25;vec3 sc3=uLC*sh*ck;
+ // as on the ground: no caustics where the water lies in full shade
+ vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);float cl=.5*log2(max(dot(csx,csx),dot(csy,csy)))+log2(float(textureSize(uCau,0).x));
+ float sh=shadowAt(vP,vec3(0,1,0),1.,gl_FragCoord.xy);float ck=0.;if(sh>0.)ck=cookieL(cs,cl);vec3 H=normalize(uL+V);float sp=dggx(clamp(dot(N,H),0.,1.),.035)*.25;vec3 sc3=uLC*sh*ck;
  float d=max(dep,0.);float trans=exp(-d*5.5);vec3 tint=mix(vec3(.012,.055,.058),uFogB*.35,.35);float vis=visAt(vP+vec3(0,.4,0));vec3 body=tint*(uAmbU*1.2*vis+sc3*.10);
  vec3 pl=vec3(0),pl0=vec3(0);for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float dl=sqrt(d2);l/=dl;float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);vec3 h=normalize(l+V);pl0+=uPC[i].rgb*wn*wn/(d2+.6)*.32;pl+=uPC[i].rgb*wn*wn/(d2+.09)*(dggx(clamp(dot(N,h),0.,1.),.05)*.10*max(dot(N,l),0.)+tint*.35);}
  float al=1.-trans*(1.-F);float shore=smoothstep(-.012,.02,dep);vec3 c=rf*F+sc3*sp*F*3.+body*(1.-trans)+pl;c+=uRgC*glow*.75;if(uFront.w>.004){float fd=distance(p,uFront.xy)-uFront.z+3.;c+=uBnC*uFront.w*smoothstep(46.,16.,uFront.z)*(F*.9+.05+chop*2.)*(.4+l0(p))/(1.+fd*fd*.35);}
