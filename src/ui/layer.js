@@ -30,6 +30,8 @@ const Layer = {
     const i = this.stack.findIndex(l => l.el === el);
     if (i < 0) return;
     const [l] = this.stack.splice(i, 1);
+    const is = c => el.classList.contains(c);
+    if (is('scr') && !is('held') && !is('fin')) UI.tick(is('booked') || is('charted') ? 'fold' : 'shut');
     el.classList.remove('in');
     el.classList.add('out');
     el.inert = true;
@@ -83,7 +85,7 @@ const Layer = {
         b.innerHTML = a.main ? LET(a.t) : `<span>${a.t}</span>`;
         b.addEventListener('click', ev => {
           ev.stopPropagation();
-          UI.tick();
+          UI.tick(a.f || a.main ? '' : 'back');
           if (!a.stay) close();
           if (a.f) a.f();
         });
@@ -118,6 +120,13 @@ const Layer = {
     const before = pane.scrollTop;
     pane.scrollTop += dy * pane.clientHeight * 0.75;
     return pane.scrollTop !== before;
+  },
+  // a mouse passes over something that can be chosen. Keys and the pad say so themselves (move)
+  passing(e) {
+    const b = e.pointerType === 'mouse' && e.target.closest ? e.target.closest('button') : null;
+    if (b === this.over) return;
+    this.over = b;
+    if (b && !b.disabled && this.root()?.contains(b)) UI.tick(1);
   },
   // ── moving about without a pointer
   items(root) {
@@ -186,7 +195,7 @@ const Layer = {
     const t = this.top;
     if (!t) return false;
     if (t.back) {
-      UI.tick();
+      UI.tick('back');
       t.back();
     }
     return true;
@@ -245,3 +254,4 @@ const Layer = {
     requestAnimationFrame(f);
   },
 };
+addEventListener('pointerover', e => Layer.passing(e), { passive: true });

@@ -48,7 +48,7 @@ const Snd = {
     hermitDie: [0.4, 2.5],
     leviathan: [0.6, 4],
   },
-  UI: { ui: 1, deny: 1, lock: 1, hover: 1, page: 1 },
+  UI: { ui: 1, deny: 1, lock: 1, hover: 1, page: 1, fold: 1, uiBack: 1, uiOn: 1, uiOff: 1, uiNotch: 1, uiOpen: 1, uiShut: 1, breathHeld: 1, breathFree: 1 },
 
   // ───── starting up
   init(o) {
@@ -358,9 +358,10 @@ const Snd = {
               if (this.lean) b = await this.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
               if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100), used: this.now(), from: p.replace(/^more_/, '') };
             };
-            // a phone keeps two of every three new takes, and what is hardly ever heard stays folded until it is asked for
-            if (this.lean && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
-            if (SELDOM.has(n) || (this.lean && ASIDE.test(n)) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
+            // what is hardly ever heard stays folded until it is asked for. Of what a phone has to keep at hand, it keeps two of every three new takes
+            const aside = /moments$/.test(p) || (this.lean && ASIDE.test(n));
+            if (this.lean && !aside && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
+            if (SELDOM.has(n) || aside || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
             else await open();
           }),
         ),
@@ -541,7 +542,7 @@ const Snd = {
     if (o.p && typeof G !== 'undefined' && G.mode === 'away') return null;
     if (name === 'kindle' && o.v === 0.5) return this.play_('rest', { p: o.p });
     if (name === 'step' || name === 'stepWet') {
-      if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet' });
+      if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet', soft: o.soft });
     }
     const n = o.take || (o.top !== undefined && CRY.test(name) ? this.fits(name, this.real(o.top), o.r) : this.pick(name)),
       s = this.buf[n];
@@ -657,6 +658,7 @@ const Snd = {
       w.connect(this.send);
     }
     if (sung) this.cease(sung, 0.03, Math.max(t, at));
+    if (MOUTH.has(name) && (!o.p || o.p === this.his())) this.gasps();
     this.live.add(me);
     if (cry) this.throats.set(by, me), (me.sung = at > t ? sung : null), (me.begins = at);
     src.onended = () => {
@@ -1068,8 +1070,9 @@ const Snd = {
       grown = !o.mat && this.through(p, v, r),
       under = p && !o.wet && !o.mat && !(this.lean && grown) && this.natural(p) && this.crunch(p, v, r);
     // his own feet carry everything that hangs from him
-    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && (under || grown))) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
-    return this.play('step' + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
+    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && (under || grown))) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)) * (o.soft ? 0.6 : 1), layer: true });
+    // soft: a foot that is only moved, with no weight on it
+    return this.play((o.soft ? 'scuff' : 'step') + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
       p,
       v,
       r: (o.r || 0.94 + Math.random() * 0.12) * r,
