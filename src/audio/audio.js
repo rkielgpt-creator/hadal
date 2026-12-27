@@ -49,10 +49,13 @@ const Snd = {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     let c = o && o.ctx;
+    this.lean = matchMedia('(pointer: coarse)').matches;
     if (!c) {
       if (!AC) return;
       try {
-        c = new AC({ latencyHint: 'interactive' });
+        // A phone mixes in larger portions, so that a busy moment does not tear a hole in the sound, and 32,000 times a second instead of 48,000:
+        // what is lost lies above 16 kHz. Only Chromium is asked for that, for Safari has been unwell at any rate but the device's own
+        c = new AC(this.lean ? { latencyHint: 'balanced', ...(navigator.userAgentData && { sampleRate: 32000 }) } : { latencyHint: 'interactive' });
       } catch (e) {
         try {
           c = new AC();
@@ -62,7 +65,7 @@ const Snd = {
       }
     } else this.offline = true;
     this.ctx = c;
-    this.lean = matchMedia('(pointer: coarse)').matches;
+    this.clear = Math.min(20000, c.sampleRate / 2); // a filter as open as it can be
     try {
       this.muted = localStorage.getItem('hadal.mute') === '1';
       Object.assign(this.vols, JSON.parse(localStorage.getItem('hadal.vol') || '{}'));
@@ -94,33 +97,54 @@ const Snd = {
     cp.release.value = 0.2;
     cp.connect(post);
     this.pre = g(1, cp);
-    const low = to => {
-      const f = c.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = 20000;
-      f.Q.value = 0.3;
+    // A filter that is wanted now and then. The sound goes past it until it is sent through (pass), for one that changes nothing is as much work as
+    // one that does
+    const aside = (from, to, type, hz, q, gain = 0) => {
+      const f = c.createBiquadFilter(),
+        w = { f, past: g(1, to), into: g(0, f) };
+      f.type = type;
+      f.frequency.value = hz;
+      f.Q.value = q;
+      f.gain.value = gain;
       f.connect(to);
-      return f;
+      from.connect(w.past);
+      from.connect(w.into);
+      return w;
     };
-    // groups: settings, then pause and hurt filters, then ducking
+    // groups: settings, then the wall that pause and wounds put up, then ducking
     this.gMus = g(1, this.pre);
     this.gFx = g(1, this.pre);
     this.gSay = g(1, this.pre);
-    this.lp = low(this.gMus);
-    this.mid = c.createBiquadFilter(); // the middle of the music, where voices are
-    this.mid.type = 'peaking';
-    this.mid.frequency.value = 800;
-    this.mid.Q.value = 0.4;
-    this.mid.connect(this.lp);
-    this.mus = g(1, this.mid);
-    this.lpA = low(this.gFx);
-    this.amb = g(1.3, this.lpA);
+    this.mus = g(1);
+    this.amb = g(1.3);
     this.sfx = g(0.84, this.gFx);
     this.ui = g(1, this.gFx);
-    // the place: everything sends a little of itself here, as loud as its own group is set. It answers from behind the same wall as the rest
-    this.lpW = low(this.pre);
-    this.wetWay = g(1, this.lpW);
+    this.wetWay = g(1);
     this.wetK = g(1, this.wetWay);
+    const mus = g(1);
+    this.mid = aside(this.mus, mus, 'peaking', 800, 0.4, -8); // takes out the middle of the music, where voices are
+    this.walls = [
+      [mus, this.gMus],
+      [this.amb, this.gFx],
+      [this.wetWay, this.pre],
+    ].map(([from, to]) => aside(from, to, 'lowpass', this.clear, 0.3));
+    // the place: everything sends a little of itself here, as loud as its own group is set. It answers from behind the same wall as the rest
+    this.wetIn = this.wetK;
+    if (this.lean) {
+      // A phone works out the answer for one ear. Both get it, and a hundredth of a second later once more, the one of them upside down: that is as
+      // wide as a room, for half the work
+      const d = c.createDelay(0.05),
+        both = c.createChannelMerger(2);
+      this.wetIn = g(0.8, this.wetK);
+      d.delayTime.value = 0.011;
+      this.wetIn.connect(d);
+      for (const k of [0, 1]) {
+        const n = g(k ? -0.75 : 0.75);
+        d.connect(n);
+        n.connect(both, 0, k);
+      }
+      both.connect(this.wetK);
+    }
     this.hall = g(1);
     this.send = g(1, this.hall);
     this.sendMus = g(1, this.hall);
@@ -350,7 +374,7 @@ const Snd = {
     o.g = (1 / (1 + Math.pow(far / R, 1.5))) * (1 - out) * (1 - out);
     o.pan = Math.max(-1, Math.min(1, -Math.sin(a) * near * 0.75));
     // distance takes the edge off; so does being behind you
-    o.cut = 17000 / (1 + far * 0.11 + near * (0.5 - 0.5 * Math.cos(a)) * 0.7);
+    o.cut = Math.min(this.clear, 17000 / (1 + far * 0.11 + near * (0.5 - 0.5 * Math.cos(a)) * 0.7));
     return o;
   },
   play(name, o = {}) {
@@ -448,12 +472,16 @@ const Snd = {
       me.pan = e = p;
     }
     if (o.p) me.p = long && by ? by.pos : long && o.p === this.his() ? o.p : [o.p[0], o.p[1] || 0, o.p[2]];
-    if (long) Object.assign(me, { long, reach, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
+    if (long) {
+      Object.assign(me, { long, reach, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
+      this.coarse(me.f, me.pan);
+    }
     const to = this.UI[name] ? this.ui : o.amb ? this.amb : this.sfx;
     e.connect(to);
-    // the further off, the more of it comes from the place and the less from the thing
+    // the further off, the more of it comes from the place and the less from the thing. On a phone what is faint has no echo: that is the most costly
+    // thing here, and rests when nothing calls
     let w = null;
-    if (to !== this.ui && o.wet !== 0) {
+    if (to !== this.ui && o.wet !== 0 && !(this.lean && lv < -40)) {
       w = c.createGain();
       w.gain.value = (o.wet || 1) * (0.5 + 1.1 * (1 - h.g));
       e.connect(w);
@@ -481,10 +509,14 @@ const Snd = {
     const t = this.now();
     if (t + s < this.wayT) return;
     this.wayT = t + s;
-    for (const [g, low, high] of [[this.mid.gain, -8, 0], [this.wetWay.gain, 0.5, 1]]) {
-      g.cancelScheduledValues(t);
-      g.setTargetAtTime(low, t, 0.035);
-      g.setTargetAtTime(high, t + s, 0.25);
+    for (const [n, now, then] of [
+      [this.mid.past, 0, 1],
+      [this.mid.into, 1, 0],
+      [this.wetWay, 0.5, 1],
+    ]) {
+      n.gain.cancelScheduledValues(t);
+      n.gain.setTargetAtTime(now, t, 0.035);
+      n.gain.setTargetAtTime(then, t + s, 0.25);
     }
   },
   // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
@@ -549,7 +581,12 @@ const Snd = {
       this.steer(q, q.is, h.g, h.g * q.amp, Math.min(h.cut, q.tone), h.pan, t, 0.06);
     }
   },
-  // turns the three dials of one sound, each only if it is not nearly there: one that is being turned costs a phone far more than one that stands
+  // The dials of a filter and of a side are read 48,000 times a second while they turn, with a sine and a cosine each time. Once in 128 is enough:
+  // nobody hears the steps
+  coarse(...nodes) {
+    for (const n of nodes) for (const k of ['frequency', 'detune', 'Q', 'gain', 'pan']) if (n && n[k]) n[k].automationRate = 'k-rate';
+  },
+  // turns the three dials of one sound, each only if it is not nearly there: one that is being turned costs a phone more than one that stands
   steer(q, is, g, gain, cut, pan, t, tc) {
     if (Math.abs(g - is.g) > 0.02 * is.g + 1e-4) q.g.gain.setTargetAtTime(gain, t, tc), (is.g = g);
     if (q.f && Math.abs(cut - is.cut) > 0.05 * is.cut) q.f.frequency.setTargetAtTime(Math.max(500, cut), t, tc), (is.cut = cut);
@@ -609,10 +646,10 @@ const Snd = {
     if (!meta[7]) return this.nowAndThen(name, p, o);
     const c = this.ctx,
       src = c.createBufferSource(),
-      f = c.createBiquadFilter(),
+      f = o.air ? null : c.createBiquadFilter(), // the air of a room is not dulled by distance
       g = c.createGain(),
       pan = c.createStereoPanner ? c.createStereoPanner() : null,
-      // on a phone what goes on and on stays out of the echo, which can then rest: it is the most costly thing here
+      // on a phone what goes on and on stays out of the echo, or that would never rest
       w = this.lean || o.air ? null : c.createGain();
     src.buffer = s.b;
     src.loop = true;
@@ -620,11 +657,14 @@ const Snd = {
     src.loopStart = s.off + 0.2;
     src.loopEnd = src.loopStart + meta[7];
     src.playbackRate.value = o.r || 1;
-    f.type = 'lowpass';
-    f.Q.value = 0.3;
     g.gain.value = 0;
-    src.connect(f);
-    f.connect(g);
+    if (f) {
+      f.type = 'lowpass';
+      f.Q.value = 0.3;
+      src.connect(f);
+      f.connect(g);
+    } else src.connect(g);
+    this.coarse(f, pan);
     let e = g;
     if (pan) {
       g.connect(pan);
@@ -641,7 +681,7 @@ const Snd = {
       dials = { g, f, pan },
       is = { g: 0, cut: 1, pan: 9 },
       set = tc => {
-        const h = p ? me.hear(p, { reach: o.reach || 7 }) : { g: 1, pan: 0, cut: 20000 },
+        const h = p ? me.hear(p, { reach: o.reach || 7 }) : { g: 1, pan: 0, cut: me.clear },
           v = h.g * (o.v === undefined ? 1 : o.v);
         me.steer(dials, is, v, v * s.vol, h.cut, h.pan, c.currentTime, tc);
       };
@@ -965,12 +1005,27 @@ const Snd = {
   // paused, dying or badly hurt: the world goes behind a wall of water
   shade() {
     const t = this.now(),
-      f = this.paused ? 420 : this.under ? 520 : this.weak ? 2100 : 20000;
+      wide = this.clear,
+      f = this.paused ? 420 : this.under ? 520 : this.weak ? 2100 : wide;
     if (f === this.shadeF) return;
     this.shadeF = f;
-    for (const l of [this.lp, this.lpA, this.lpW]) {
-      l.frequency.cancelScheduledValues(t);
-      l.frequency.setTargetAtTime(f, t, f < 20000 ? 0.12 : 0.3);
+    for (const w of this.walls) {
+      w.f.frequency.cancelScheduledValues(t);
+      w.f.frequency.setTargetAtTime(f, t, f < wide ? 0.12 : 0.3);
+      if (f < wide) this.pass(w, true);
+    }
+    // when it has quite opened again it is taken away
+    if (f === wide) this.after(2, () => this.shadeF === wide && this.walls.forEach(w => this.pass(w, false)));
+  },
+  // sends a group through a filter that stands beside its way, or past it
+  pass(w, through) {
+    const t = this.now();
+    for (const [n, v] of [
+      [w.past, through ? 0 : 1],
+      [w.into, through ? 1 : 0],
+    ]) {
+      n.gain.cancelScheduledValues(t);
+      n.gain.setTargetAtTime(v, t, 0.02);
     }
   },
   listen(p, yaw) {
@@ -1183,23 +1238,27 @@ const Snd = {
       sr = o.b.sampleRate,
       i0 = Math.floor(o.off * sr), // it must start at once
       all = o.b.length - i0,
-      // a phone hears the first 1.2 s of the place, let down gently: half the work, and what is missing lies under everything else
+      // a phone hears the first 1.2 s of the place, let down gently, for what is missing lies under everything else, and works it out for one ear (wetIn)
       n = this.lean ? Math.min(all, Math.round(1.2 * sr)) : all,
-      b = c.createBuffer(o.b.numberOfChannels, n, sr);
-    let e = 0;
-    for (let k = 0; k < b.numberOfChannels; k++) {
-      const x = o.b.getChannelData(k).subarray(i0),
-        y = x.slice(0, n);
-      for (let i = 0; i < x.length; i++) e += x[i] * x[i];
-      if (n < all) for (let i = Math.floor(n * 0.6); i < n; i++) y[i] *= Math.cos(((i / n - 0.6) / 0.4) * 1.5708);
-      b.copyToChannel(y, k);
+      ears = [...Array(o.b.numberOfChannels).keys()].map(k => o.b.getChannelData(k).slice(i0));
+    if (this.lean) {
+      for (const x of ears.splice(1)) for (let i = 0; i < all; i++) ears[0][i] += x[i];
+      v.channelCount = 1;
+      v.channelCountMode = 'explicit';
     }
+    const b = c.createBuffer(ears.length, n, sr);
+    let e = 0;
+    ears.forEach((x, k) => {
+      for (let i = 0; i < all; i++) e += x[i] * x[i];
+      if (n < all) for (let i = Math.floor(n * 0.6); i < n; i++) x[i] *= Math.cos(((i / n - 0.6) / 0.4) * 1.5708);
+      b.copyToChannel(x.subarray(0, n), k);
+    });
     v.normalize = false;
     v.buffer = b;
     v.connect(g);
-    g.connect(this.wetK);
+    g.connect(this.wetIn);
     g.gain.value = 0;
-    return { v, g, loud: e > 0 ? 1 / Math.sqrt(e / b.numberOfChannels) : 1, used: 0 };
+    return { v, g, loud: e > 0 ? 1 / Math.sqrt(e / ears.length) : 1, used: 0 };
   },
   // a seamless bed: each turn starts under the ringing end of the last
   loop(n, to, v = 1, fade = 2) {
@@ -1432,7 +1491,10 @@ const Snd = {
   update(dt) {
     if (!this.on()) return;
     this.sense(dt);
-    this.clock();
+    if ((this.clockT = (this.clockT || 0) - dt) <= 0) {
+      this.clockT = 0.03; // it looks far enough ahead
+      this.clock();
+    }
     const t = this.now();
     // far things, seldom, and never over a fight
     if (this.evs && this.hot < 0.4 && !this.paused)
