@@ -40,7 +40,7 @@ const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._
 // the sea's shadow: within so many metres of the middle of the map a prop is drawn in full detail; and the order of a share of casters
 const SEA_FINE = 17,
   CAST_ORDER = (a, b) => (a.kind === 'terr' || a.kind === 'plain' ? 0 : 1) - (b.kind === 'terr' || b.kind === 'plain' ? 0 : 1) || (a.mesh._no || 0) - (b.mesh._no || 0);
-const GROUND_ORDER = ['plain', 'plainC', 'inst', 'instC', 'sway', 'swayC', 'terr', 'terrC'],
+const GROUND_ORDER = ['plain', 'plainC', 'instS', 'inst', 'instC', 'sway', 'swayC', 'terrS', 'terr', 'terrC'],
   NO_LIGHT = new Float32Array(32),
   O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
 Object.assign(R, {
@@ -658,7 +658,7 @@ Object.assign(R, {
         m._d = d;
       } else if (d < m._d) m._d = d;
       const cut = !refl && (b || s.mesh.cut || s.fringe),
-        n = pre + s.kind + (cut ? 'C' : '');
+        n = pre + s.kind + (cut ? 'C' : s.mesh.stone && !refl && (s.kind === 'inst' || s.kind === 'terr') ? 'S' : '');
       let l = G.get(n);
       if (!l) G.set(n, (l = []));
       l.push(s);

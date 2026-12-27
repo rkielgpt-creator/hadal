@@ -283,7 +283,12 @@ void main(){
  if(vP.y<uClipY)discard;
  #endif
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 n0=normalize(vN);
- vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
+ vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b;float layer=vL.x;vec3 nm=n0;
+ #ifdef STONE
+ const float sss=0.,coat=0.; // nothing in the whole mesh is flesh, or wet (Mesh.stone)
+ #else
+ float sss=vK.a;
+ #endif
  #ifdef PIC
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
  if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip),b=texture(uPic,vec3(vPc,1.),uMip);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
@@ -367,7 +372,10 @@ ${GORE.g}
  if(vF.w==3.){float th=.9+.9*texture(uCau,vB.xy*.13).b+.5*texture(uCau,vB.zy*.31).a;vec3 ir=.5+.5*cos(TAU*(th*vec3(1.,1.22,1.48)*sqrt(1.-(1.-nv*nv)*.45)*1.4+vec3(0.,.33,.6)));f0=mix(f0,mix(vec3(.10),ir*.55,.8),.9);df*=mix(vec3(1.),.5+ir*.7,.5);}
  vec3 col=vec3(0);
  // clear wet skin over the surface: levels the small relief, adds its own tight highlight
- float coat=vF.x,fuzz=vF.y,thr=vF.z;${GORE.fc}
+ #ifndef STONE
+ float coat=vF.x;
+ #endif
+ float fuzz=vF.y,thr=vF.z;${GORE.fc}
  #ifdef TERRAIN
  fuzz*=1.-lain;thr*=1.-lain;
  #endif

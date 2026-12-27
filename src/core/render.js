@@ -66,6 +66,10 @@ const R = {
     P.plainC = new Program('plainC', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 CUT=1 BORN=1 PIC=1');
     P.terr = new Program('terrain', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1');
     P.terrC = new Program('terrainC', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1 CUT=1 BORN=1');
+    // and those with an S are for stone, wood, metal and the moss on them (Mesh.stone), which is most of the picture. A shader that knows nothing of flesh and wet
+    // skin needs half the registers, so that a phone can have twice as many pixels in hand
+    P.instS = new Program('instS', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1 STONE=1');
+    P.terrS = new Program('terrainS', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1 STONE=1');
     P.grI = new Program('grainI', VS_GRAIN, FS_GRAIN, 'INST=1');
     P.grP = new Program('grainP', VS_GRAIN, FS_GRAIN, 'PLAIN=1');
     P.silt = new Program('silt', VS_SILT, FS_GRAIN);
