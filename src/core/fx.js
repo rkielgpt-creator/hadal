@@ -256,20 +256,20 @@ const MAXP = 1500,
       const m = (n * this.q * 1.3) | 0,
         fl = max(0, World.height(p[0], p[2])) + 0.012;
       for (let i = 0; i < m; i++) {
-        const k = sp * (0.25 + 1.45 * random() ** 1.6),
-          e = 0.34 * k,
-          s = rnd(0.0016, 0.0034),
-          h = rnd(1.1, 2.4);
+        const k = sp * (0.2 + 1.5 * random() ** 1.6),
+          e = (0.2 + 0.5 * random()) * k, // most of them close to its way, some far off it
+          s = 0.0013 + 0.0026 * random() ** 2,
+          h = rnd(0.8, 2.6);
         this.add({
           p,
           v: [dir[0] * k + rnd(-e, e), dir[1] * k + rnd(-e, e) + rnd(0, 0.12 * sp), dir[2] * k + rnd(-e, e)],
           t: 2,
           s,
           c: [c[0] * h, c[1] * h, c[2] * h],
-          l: rnd(0.12, 0.5),
+          l: 0.1 + 0.5 * random() ** 1.5,
           g: -8,
-          d: 3.4,
-          st: 0.0075 / s,
+          d: rnd(2.6, 5),
+          st: rnd(0.0035, 0.0085) / s,
           fl,
           cool: 1,
         });
@@ -360,7 +360,7 @@ const MAXP = 1500,
       n = (n * this.q) | 0;
       const cool = c[0] > c[1] && c[1] > c[2] ? 1 : 0;
       for (let i = 0; i < n; i++) {
-        const s = 0.0045 + 0.0095 * random() ** 3,
+        const s = 0.004 + 0.0065 * random() ** 3,
           h = rnd(1.4, 3);
         this.add({
           p: [p[0] + rnd(-0.1, 0.1), p[1] + rnd(-0.1, 0.1), p[2] + rnd(-0.1, 0.1)],

@@ -2137,7 +2137,7 @@ const Spill = {
         if (fast) for (let c = 0; c < 3; c++) v[c] += rnd(-0.07, 0.07) * k * fast;
         for (let c = 0; c < 3; c++) FILM_D[c] = lerp(q.was[c], q.p[c], q.lanes > 1 ? 1 : e) + v[c] * dt * (1 - e);
         if (q.t >= q.late[q.turn]) {
-          const b = (q.last[q.turn] = this.rope(random() < 0.2 * fast ? -1 : q.last[q.turn], q.k, FILM_D, v, r0 * sqrt(u) * lerp(rnd(0.7, 1.3), 0.4 + 1.25 * random() ** 2, fast) * (1 + 0.3 * sin(w * 2.3)), 2.6));
+          const b = (q.last[q.turn] = this.rope(random() < (q.s.hot ? 0.55 : 0.2) * fast ? -1 : q.last[q.turn], q.k, FILM_D, v, r0 * sqrt(u) * lerp(rnd(0.7, 1.3), 0.4 + 1.25 * random() ** 2, fast) * (1 + 0.3 * sin(w * 2.3)), 2.6));
           if (b >= 0) Beads.f[b] = 64; // it swells once it is out: where it wells up slowly the drops would lie in a heap else, as one ball
         }
         if ((q.pulse || (q.gush && fast)) && P > 0.3 && random() < 0.5) {
