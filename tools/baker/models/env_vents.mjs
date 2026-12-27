@@ -64,24 +64,7 @@ export const crust = v => {
 export const M = {};
 const add = (name, h, tris, tris2, list, o = {}) => (M[name] = () => make(new Group(list), { name, h, tris, tris2, ao: 0.7, touch: crust, ...o }));
 
-// ───── what the bellfounders built (what the ground made is in env_smokers.mjs, what they threw away and their stacks are in env_slag.mjs)
-{
-  const mouth = [0, 0.95, 1.5];
-  add('ven_furnace', 0.05, 6000, 1300, [
-    drum([0, 0.2, 0], 1.95, 0.22, 0.05, { paint: { ...BRICK, tone: () => 0.6 } }),
-    lathe([0, 0, 0], [[1.6, 0.2], [1.55, 1.7], [1.05, 2.7], [0.62, 3.3], [0.58, 4.6], [0.7, 4.75]], 0.17, { paint: BRICK }),
-    drum([0, 1.1, 0], 1.6, 0.95, 0.05, { paint: SOOTY }),
-    box(mouth, [0.78, 0.72, 0.35], 0.08, { k: 0.03, paint: BRICK }), drum([0, 1.62, 1.5], 0.78, 0.35, 0.05, { to: [0, 0, 1], k: 0.03, paint: BRICK }),
-    cut(box([0, 0.92, 1.5], [0.5, 0.52, 0.75], 0.04, { paint: { ...SOOTY, lay: SLAG, scl: 1.8, glow: (x, y, z) => 0.75 * smooth(1.5, 0.3, y), c: [0.62, 0.17, 0.03] } })), cut(drum([0, 1.42, 1.5], 0.5, 0.75, 0.04, { to: [0, 0, 1], paint: { ...SOOTY, lay: SLAG, scl: 1.8, glow: 0.22, c: [0.5, 0.13, 0.03] } })),
-    ball([0, 0.5, 0.95], [0.5, 0.36, 0.4], { paint: { ...EMBER, amp: 0.06, bump: (x, y, z) => 0.06 * noise(x * 8, y * 8, z * 8, 5) } }),
-    [0.7, 2, 2.75, 3.6].map((y, i) => [ring([0, y, 0], [1.76, 1.6, 1.2, 0.78][i], 0.045, { paint: FE }), rivets(16, [1.8, 1.64, 1.24, 0.82][i], y, 0.035)]),
-    beam([-0.72, 0.4, 1.9], [-0.72, 1.9, 1.9], 0.05, 0.05), beam([0.72, 0.4, 1.9], [0.72, 1.9, 1.9], 0.05, 0.05), beam([-0.95, 1.98, 1.9], [0.95, 1.98, 1.9], 0.07, 0.06),
-    // the lip it is tapped from, and what is left in it
-    box([1.75, 0.55, 0.3], [0.55, 0.12, 0.24], 0.03, { side: [1, -0.2, 0], paint: BRICK }), box([1.8, 0.63, 0.3], [0.5, 0.045, 0.11], 0.02, { paint: MOLTEN }),
-    // bellows
-    box([-1.95, 0.75, -0.2], [0.5, 0.06, 0.42], 0.03, { to: [0.25, 1, 0], paint: PLANK }), box([-1.95, 0.42, -0.2], [0.5, 0.05, 0.42], 0.03, { paint: PLANK }), box([-1.95, 0.58, -0.2], [0.42, 0.16, 0.36], 0.05, { paint: { c: [0.2, 0.11, 0.08], rough: 0.7, lay: 6, scl: 3, amp: 0.03, bump: (x, y) => 0.025 * sin(y * 60) } }),
-  ]);
-}
+// ───── what the bellfounders built (what the ground made is in env_smokers.mjs, what they threw away in env_slag.mjs, their stacks, the furnace and the whole moulds in env_works.mjs)
 add('ven_bell', 0.032, 3000, 700, [bell(1.05, 1.9), bar([0, 2.05, 0], [0, 2.55, 0], 0.05, 0.05, { paint: FE }), chain(0, 2.5, 4.6, 0, 1.5)]);
 add('ven_bells', 0.012, 6200, 560, [
   bell(0.42, 0.72, { at: [0, 0, 0] }), chain(0, 0.8, 3.4, 0, 0.8),
@@ -121,7 +104,6 @@ export const MADE = {
   },
 };
 add('ven_lamp', 0.02, 1700, 400, Object.values(MADE.lamp), { ao: 0.3 });
-add('ven_mould', 0.035, 2000, 460, Object.values(MADE.mould));
 add('ven_ladle', 0.035, 2600, 580, [
   lathe([0, 1.05, 0], [[0.02, 0], [0.55, 0.05], [0.68, 0.35], [0.72, 1]], 0.055, { paint: FE }), ring([0, 2.05, 0], 0.73, 0.05, { paint: EDGE }), ring([0, 1.55, 0], 0.76, 0.045, { paint: FE }),
   drum([0, 1.86, 0], 0.68, 0.06, 0.03, { paint: { ...MOLTEN, amp: 0.02, bump: (x, y, z) => 0.02 * noise(x * 5, 0, z * 5, 6) } }),
@@ -182,8 +164,8 @@ add('ven_clinker', 0.02, 420, 130, Array.from({ length: 9 }, (_, i) => { const a
 }
 // how far off each of them takes its far version, as its kit in src/regions/vents.js has it. What stands on the horizon (ven_far) has none
 const lod = {
-  ven_clinker: 8, ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_table: 12, ven_lamp: 13, ven_hook: 13, ven_mould: 13, ven_brokenbell: 13, ven_tub: 13, ven_runnel: 13,
-  ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_gate: 18, ven_bell: 18, ven_crane: 18, ven_furnace: 20,
+  ven_clinker: 8, ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_table: 12, ven_lamp: 13, ven_hook: 13, ven_brokenbell: 13, ven_tub: 13, ven_runnel: 13,
+  ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_gate: 18, ven_bell: 18, ven_crane: 18,
 };
 export default () => {
   const want = (process.env.ONLY || '').split(',').filter(Boolean), out = {};
