@@ -2432,13 +2432,43 @@ const BodyParts = {
           bd = d;
           best = q;
         }
-      } else if (q.at && h.an.islands()[h.an.d.ix[tri]] === this.shell(h, q)) return q;
+      } else if (q.at ? this.shell(h, q).includes(h.an.islands()[h.an.d.ix[tri]]) : q.dry) return q; // (a dry part with neither bone nor place is its whole mesh)
     }
     return best;
   },
+  // the skins a part told by its place is made of: `at` is one point on it, or a list of them
   shell(h, q) {
-    if (q.isl === undefined) q.isl = h.an.islands()[h.near(q.at)];
+    if (q.isl === undefined) q.isl = (Array.isArray(q.at[0]) ? q.at : [q.at]).map(p => h.an.islands()[h.near(p)]);
     return q.isl;
+  },
+  // Worn things go whole: every skin of a mesh that rides on these bones for the greater part of it. How many of its vertices that is
+  worn(h, set, side) {
+    const an = h.an,
+      I = an.islands(),
+      all = new Map();
+    for (let i = 0; i < an.n; i++) {
+      const q = all.get(I[i]) || all.set(I[i], [0, 0]).get(I[i]);
+      q[0]++;
+      if (set[an.dom[i]]) q[1]++;
+    }
+    let n = 0;
+    for (let i = 0; i < an.n; i++) {
+      const q = all.get(I[i]);
+      side[i] = q[1] > q[0] * 0.6 ? (n++, 1) : -1;
+    }
+    return n;
+  },
+  // what most of what is taken is made of
+  stuff(h, side) {
+    const n = {};
+    let b = 'skin';
+    for (let i = 0; i < h.an.n; i += 3) {
+      if (side[i] <= 0) continue;
+      const m = h.matterAt(i);
+      n[m] = (n[m] || 0) + 1;
+      if (n[m] > (n[b] || 0)) b = m;
+    }
+    return b;
   },
   axis(h, B, j) {
     // which way a limb goes: towards the next joint, or towards the middle of its flesh
@@ -2454,7 +2484,7 @@ const BodyParts = {
   },
   // take a part off. at: {c, n: place and plane of the cut in bind space, bone, matter, v: how fast the edge was going, h}
   off(f, h, q, at) {
-    if (Wounds.level !== 'full') return null;
+    if (Wounds.level !== 'full' && !q.dry) return null; // (a hat may fall off whatever the player wants to see)
     const an = h.an,
       n = an.n,
       P = an.pos,
@@ -2468,7 +2498,7 @@ const BodyParts = {
     if (q.bone !== undefined) {
       const B = this.bones(f, h);
       if (!B.length) return null;
-      if (!this.under(B, q.bone, j)) j = q.bone;
+      if (q.dry || !this.under(B, q.bone, j)) j = q.bone;
       let ax = this.axis(h, B, j);
       const J = [B[j][0], B[j][1], B[j][2]],
         rc = this.reach(h, j, B, ax),
@@ -2476,8 +2506,11 @@ const BodyParts = {
         l = up ? vlen(up) : 0;
       const set = new Uint8Array(an.nb);
       for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
+      // Something worn is not cut: it comes away as it was put on. Only if it is one skin with what wears it does the blade have to part them
+      const whole = q.dry && this.worn(h, set, side) >= 20;
       // through the place that was struck, but not so near the joint that it would open the body. A head comes off at the neck, wherever on it the blow fell
-      if (l > 0.02) {
+      if (whole) c = J;
+      else if (l > 0.02) {
         const m = [0, 0, 0]; // the middle of the head: that way the neck runs
         for (let i = 0, k = 0; i < n; i++)
           if (set[an.dom[i]] && ++k) for (let e = 0; e < 3; e++) m[e] += (P[i * 3 + e] - m[e]) / k;
@@ -2485,21 +2518,23 @@ const BodyParts = {
         c = vmad(J, ax, -l * rnd(0.16, 0.32));
         sb = B[j][3];
       } else {
-        const s = vdot(vsub(c, J), ax);
-        c = vmad(c, ax, clamp(s, rc * 0.14 + 0.012, rc * 0.92) - s);
+        const s = q.dry ? 0 : vdot(vsub(c, J), ax);
+        c = vmad(q.dry ? J : c, ax, clamp(s, rc * 0.14 + 0.012, rc * 0.92) - s);
       }
-      nn = at.n;
-      if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
-      const k = vdot(nn, ax);
-      if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
-      const girth = Carve.limb(h, set, c, nn, ax, sd * 50, side);
-      other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth);
+      if (!whole) {
+        nn = at.n;
+        if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
+        const k = vdot(nn, ax);
+        if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
+        const girth = Carve.limb(h, set, c, nn, ax, sd * 50, side);
+        other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth);
+      }
     } else {
-      const id = this.shell(h, q),
+      const ids = q.at && this.shell(h, q),
         I = an.islands();
-      for (let i = 0; i < n; i++) side[i] = I[i] === id ? 1 : -1;
+      for (let i = 0; i < n; i++) side[i] = !ids || ids.includes(I[i]) ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, bone: j, sbone: sb, other, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life });
+    const r = this.part(f, h, side, { c, n: nn, bone: j, sbone: sb, other, matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
@@ -2634,7 +2669,7 @@ const BodyParts = {
       hide,
       bones: slot,
       map,
-      tree: B0.length ? B0 : null,
+      tree: B0.length && !o.dry ? B0 : null, // (no joint of a helmet goes limp)
       src: a.row,
       x: X,
       pts,
@@ -2644,13 +2679,22 @@ const BodyParts = {
       matter: o.matter,
       sound: { iron: 'thudIron', bronze: 'thudIron', wood: 'thudWood', shell: 'thudShell', bone: 'thudShell', stone: 'thudStone', glass: 'thudShell' }[o.matter] || 'thudFlesh',
       blood: h.def.blood,
-      wetT: o.n ? 0.5 : 0,
+      wetT: o.n && !o.dry ? 0.5 : 0,
       life: o.life,
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1 },
     });
     Debris.pieces.push(pc);
-    if (o.n) this.bleed(f, h, o, pc, plan);
+    if (o.dry) this.shed(pc);
+    else if (o.n) this.bleed(f, h, o, pc, plan);
     return pc;
+  },
+  // something worn has been knocked off: the sound of its stuff, and a few chips of it if it is brittle
+  shed(pc) {
+    const p = pc.x.slice(),
+      m = MATTER[pc.matter] || MATTER.cloth;
+    Snd.play(pc.sound, { p, v: 0.5, r: clamp(1.7 - pc.r * 1.4, 0.9, 1.6) });
+    if (m.hard > 0.5) Debris.throwChips(p, vnorm(pc.v), pc.matter, 3, null, pc.v);
+    else FX.dust(p, 3, 0.2);
   },
   bleed(f, h, o, pc, plan) {
     const s = h.def.blood,

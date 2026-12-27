@@ -1,6 +1,6 @@
 # Wounds
 
-Every blow is swept through the posed body. Where the edge truly met the skin a wound is opened, and everything else follows from what it met: the look, the spray, the sound, the weight of the stop. The code is `src/core/wounds.js`, `gore_glsl.js`, `carve.js`, `spill.js` and `debris.js`.
+Every blow is swept through the posed body. Where the edge truly met the skin a wound is opened, and everything else follows from what it met: the look, the spray, the sound, the weight of the stop. The code is `src/core/wounds.js`, `gore_glsl.js`, `carve.js`, `section.js` with `section_glsl.js` (what is seen in a cut), `spill.js` and `debris.js`.
 
 ## A new creature
 
@@ -12,14 +12,30 @@ Wounds.body('gleaner', {
   inside: 'blubber',                   // a name in INSIDE, or { is: 'meat', fibre: 0.5 }
   tough: 1,                            // under 1 cuts go less deep
   where: { layer: { SKIN: 'wood' }, bone: { 3: 'bronze' }, at: p => null }, // what the surface is, if its layers mislead
-  parts: [{ id: 'armL', bone: 7, hp: 40 }, { id: 'head', bone: 4, only: 'dead' }], // what can come off
+  parts: [{ id: 'armL', bone: 7, hp: 40 }, { id: 'head', bone: 4, only: 'dead' }, { id: 'hat', at: [0, 1.7, 0.1], hp: 15, dry: true }], // what can come off
   cleave: true,                        // a heavy killing blow may halve it
 });
 ```
 
-- **Surfaces** (`MATTER`): skin flesh cloth leather rope wood wax tar shell bone stone glass iron bronze slag silt.
-- **Insides** (`INSIDE`): meat drowned blubber jelly hollow wood rope wax marrow stone slag silt light. `fibre` is how stringy it is, `bone: [r, g, b, depth]` shows bone at the bottom of a cut deeper than `depth` metres.
+- **Surfaces** (`MATTER`): skin flesh cloth leather rope wood wax tar shell bone stone glass iron bronze slag silt chalk.
+- **Insides** (`INSIDE`): meat drowned blubber jelly hollow wood rope wax marrow stone slag silt light mantle. `fibre` is how stringy it is, `bone: [r, g, b, depth]` shows bone at the bottom of a cut deeper than `depth` metres.
 - **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag dust.
+
+### Parts
+
+A part is what goes when enough blows have landed on it (`hp`), or, with `only: 'dead'`, when the killing blow lands there. It is told in one of three ways:
+
+- `bone: 7` (and `bones: [7, 8]` to leave some of what hangs from it): a limb. It is cut across, and both sides show what the creature is made of. Whatever other meshes of the creature ride on it (a weapon grown into the hand, a crown) go with it.
+- `at: [x, y, z]`, or a list of such points: the closed skins nearest to those places in the pose the body was made in. They come away whole.
+- `mesh: 1`: the number of the mesh the part belongs to, if not the first. With `dry` and neither `bone` nor `at`, all of that mesh.
+
+**`dry: true`** is for what is worn: hats, helmets, masks, crowns, shields. It comes off without blood, without flesh and without a fleshy face, whatever the player's setting for wounds, and it is stiff: no joint in it goes limp. With `bone`, every closed skin that rides on that bone for the greater part comes away as it was put on, so give a helmet a bone of its own, or tell it by `at`; otherwise the head goes with it. If it is one skin with what wears it, the edge parts them, and both sides get a plain end in their own colour, the thing itself dark within. What was under it must be there to be seen: the baker leaves out skin that lies hidden inside another part, so bake the wearer whole, or give the hat a mesh of its own. `sever` is told on the `Bus` and `f.lost[id]` is set as for any other part.
+
+### What is seen in a cut
+
+Nothing has to be said about it. `Section` lays the edges of the cut end to end and sorts them: the body itself, cloth and rope that hang over it, hard things it wears. The body gets a face with its bones where `Skeleton` has them, muscles in bundles, vessels, and in a trunk ribs, spine and organs, all placed by the seed of the cut. What it shows is chosen by `inside`; the colours are those of `INSIDE`. Cloth and rope end in threads. Hard things end in a clean new surface. The picture of a face is painted once and shared by both sides. If the creature's `Skeleton` is wrong, the bones in its cuts are wrong too.
+
+A body with a painted surface (`PIC` in `shaders.js`) keeps it on its pieces and round its stumps. New faces are kept free of it by attribute 13.
 
 ## What happens by itself
 

@@ -131,6 +131,7 @@ const Section = {
       soft = this.chain(S, 1),
       hard = this.chain(S, 2);
     this.choose(S, own, soft);
+    if (o.dry) return this.shut(S, own, soft, hard);
     const face = S.loops.length > 0;
     S.dl = this.dl || (this.dl = new Float32Array(SEC_SEG * 2));
     S.dl.fill(0, 0, m * 2);
@@ -154,6 +155,14 @@ const Section = {
       if (face) M.parts.push({ from: i0, to: M.ni, map: this.hold(S.map) });
     }
     return face ? S : null;
+  },
+  // Something worn had to be parted from what wears it: no flesh, no blood. Where it was, a plain end in the colour of the thing; the thing itself is a shell
+  shut(S, own, soft, hard) {
+    S.dl = this.dl || (this.dl = new Float32Array(SEC_SEG * 2));
+    S.dl.fill(0, 0, S.m * 2);
+    for (const sg of [1, -1]) for (const L of [own, soft, hard]) for (const l of L) this.plug(S, sg > 0 ? S.A : S.B, sg, l, 'dry');
+    S.A.ends = S.B.ends = true;
+    return null;
   },
   dice(s) {
     let a = (s * 4294967296) >>> 0;
@@ -1452,7 +1461,8 @@ const Section = {
       s = l.s,
       at = sg > 0 ? 1 : 3,
       raw = mt === 'raw',
-      own = raw ? 'flesh' : mt || this.most(S, l),
+      dry = mt === 'dry',
+      own = raw ? 'flesh' : dry ? this.most(S, l) : mt || this.most(S, l),
       Mt = MATTER[own] || MATTER.skin,
       st = max(1, Math.ceil(s.length / 44)),
       P = [],
@@ -1461,7 +1471,7 @@ const Section = {
     if (P.length < 3) return;
     const col = raw ? (S.I || INSIDE[S.o.inside.is] || INSIDE.meat).flesh : Mt.c,
       set = (v, x, y, q) => {
-        M.tint(v, col, max(0, LAYERS.indexOf(Mt.tex)), Mt.s, Mt.rough, Mt.metal || 0);
+        if (!dry) M.tint(v, col, max(0, LAYERS.indexOf(Mt.tex)), Mt.s, Mt.rough, Mt.metal || 0);
         if (l.pic) this.mark(M, v, (x - S.cx) / (2 * S.hs) + 0.5, (y - S.cy) / (2 * S.hs) + 0.5, 1, S.hs / 2);
         else this.mark(M, v, x * 0.25 + 0.5, y * 0.25 + 0.5, raw ? 6 : 4, raw ? q : Mt.look / 16);
         return v;
@@ -1474,7 +1484,7 @@ const Section = {
       cr = (a, b, e) => (x(b) - x(a)) * (y(e) - y(a)) - (x(e) - x(a)) * (y(b) - y(a)),
       tri = (a, b, e) => (sg > 0 ? M.tri(a, b, e) : M.tri(a, e, b));
     // most are round enough to be closed from their middle, which stands out a little
-    if (raw || l.pic) {
+    if (raw || dry || l.pic) {
       let ok = true,
         z = 0;
       for (let i = 0; i < P.length; i++) {
@@ -1484,8 +1494,9 @@ const Section = {
       }
       if (ok) {
         const { c, U, V } = S,
-          h = z + sg * (raw ? size * 0.12 : 0.0006),
+          h = z + sg * (raw ? size * 0.12 : dry ? (sg > 0 ? size * 0.15 : -size * 0.8) : 0.0006),
           q = set(M.twin(vs[0], [0, 1, 2].map(k => c[k] + U[k] * l.x + V[k] * l.y + n[k] * h), vmul(n, sg)), l.x, l.y, min(1, size / 0.03));
+        if (dry && sg < 0) M.tint(q, [0.004, 0.004, 0.004], 0, 8, 0.95, 0); // looking up into it, it is dark
         for (let i = 0; i < P.length; i++) tri(vs[i], vs[(i + 1) % P.length], q);
         return;
       }
