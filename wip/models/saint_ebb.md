@@ -1,6 +1,6 @@
 # Saint Ebb: what a new sculpture has to keep, and what he should become
 
-Nothing of him is sculpted yet (27 December 2026). This is the plan. `photo/ebb_up.js` photographs him in 21 views of both halves of his fight; how he looks today: project files, `models/work/saint-ebb-today.jpg`.
+**Paused by Ryan on 27 December 2026, 23:41 UTC ("Wounds first, pause the rest"): go on only when Ryan says so.** Nothing of him is sculpted yet; his frame file `tools/baker/models/ebb/frame.mjs` (bones, measures, woods, flesh paint, gilding, blue with stars, iron, pitch, wax, velvet) is written and its materials were looked at in the studio. This is the plan. `photo/ebb_up.js` photographs him in 21 views of both halves of his fight; how he looks today: project files, `models/work/saint-ebb-today.jpg`.
 
 ## Who he is
 A wooden saint of seven metres, let down on chains through the church roof into the sea every year, to look for the lost. The chains were always a hand too short: he has never touched one of them. There was a real Ebb before him, who went down on a rope, and only the rope came back. The Parish hung a great sounding lead on his right hand, "the Bishop", because wood floats. He is sorry for what his hands do. In the first half of the fight the chains throw him about, lashed into his boat. The hero breaks three of them. He tears himself loose, stands on his own feet, opens his face and wants a light to look by. When he dies he burns from inside. Tar for blood.
@@ -54,7 +54,13 @@ Together at most 45,000 / 9,000 in the second half, 65,000 / 12,000 with boat an
 2. **Body**: trunk with its back, breast, arms, legs, joints, hands, feet, cuffs, bands.
 3. **Clothes and boat**: robe, sleeve, girdle, ex-votos; boat, chains, weight, heaps, wreckage.
 
-Before them: `tools/baker/models/ebb/frame.mjs`, with his bones, his two woods, flesh paint, gilding, blue, velvet, iron and wax, shared by all three (see `abbess/frame.mjs`). The general brief is `brief_common.md`.
+The general brief is `brief_common.md`; the shared frame file is `tools/baker/models/ebb/frame.mjs`.
+
+## Next step when work goes on: boat, chains and weight first
+They can be made by one pair of hands, need no helpers, and can go into main by themselves (they save about 60,000 triangles in the first half of the fight).
+- Boat, height: half width at the gunwale / gunwale z / keel z. 0.42: .04/.05/-.08 · 0.9: .41/.02/-.5 · 1.4: .71/0/-.78 · 1.9: .96/-.02/-.96 · 2.4: 1.12/-.03/-1.1 · 2.9: 1.24/-.05/-1.22 · 3.4: 1.31/-.06/-1.3 · 3.9: 1.34/-.07/-1.34 · 4.4: 1.33/-.06/-1.33 · 4.9: 1.28/-.04/-1.28 · 5.4: 1.19/.02/-1.19 · 5.9: 1.07/.08/-1.03 · 6.4: .9/.17/-.82 · 6.9: .67/.3/-.54 · 7.4: .42/.46/-.15 · 7.75: .2/.62/.3 · 7.95: .05/.75/.62; the stem goes on up to the ring at [0 8.3 .88]. The chain lies on the keel along `EBB.keel`, 8 cm outside it.
+- Build it of `strips`: nine strakes a side, each as two open strips (inner face with its upper edge, blue with `stars`; outer face with its lower edge, tarred oak), columns doubled at the corners so that they stay hard, 22 rows, `sparse` for the far version. Laps 3.5 cm. Eleven gilded ribs that read as rays round him, gunwale a gilded cable, sawn stubs of three thwarts, staples and cut ropes, keel and stem as bars, a carved scroll at the stem's head.
+- Chain: links .35 m apart, as the lowest bones are, .30 wide. The first 14 links fine, 17 middling, the rest above 11 m four-sided boxes turned a quarter each: about 3,900 triangles instead of 10,392.
 
 ## Then
 Tests: ebb, coup, timing, passing, wounds, limbs, pose_bounds, wrung, stance, carry, clearance, render, streaming, hermit and abbess for shared code, `tools/baker/test.mjs`. Pictures before and now. Tell the damage thread (his name), the engine thread (triangles), the animation thread (what changed in ebb files). Remove `wip/` before merging.

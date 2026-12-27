@@ -1,5 +1,7 @@
 # Next in line: Saint Ebb sculpted afresh
 
+**Paused by Ryan on 27 December 2026, 23:41 UTC ("Wounds first, pause the rest"). Go on only when Ryan says to resume. Next step: `saint_ebb.md`, "Next step when work goes on".**
+
 State of 27 December 2026, 23:40 UTC. This folder holds working notes and belongs on this branch only: take it out before merging into main.
 
 - Done and merged: the hero (PR 63), the Hollow Fathomers (77), Choristers, Hermit and Mourner (99), Ondrel (113).
