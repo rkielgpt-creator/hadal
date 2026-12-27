@@ -97,6 +97,7 @@ const R = {
       'VEIL=1',
     );
     P.sky = new Program('sky', VS_SKY, FS_SKY);
+    P.far = new Program('far', VS_FAR, FS_FAR);
     P.env = new Program('env', FSV, FS_ENV);
     P.water = new Program('water', VS_WATER, FS_WATER, hq + 'WATER=1');
     P.rip = new Program('ripple', FSV, FS_RIPPLE);
@@ -581,7 +582,10 @@ const R = {
       this.refl.bind(1);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.frontFace(gl.CW);
-      this.tally('refl', () => this.drawScene('r', VP2, eR, 0.0));
+      this.tally('refl', () => {
+        this.drawScene('r', VP2, eR, 0.0);
+        Skyline.draw(VP2, eR, true);
+      });
       gl.frontFace(gl.CCW);
       gl.disable(gl.CULL_FACE);
       this.sky(m4inv(VP2), eR);
@@ -595,7 +599,10 @@ const R = {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     // a small picture that will be shown large asks its textures for the detail of the large one
     if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
-    this.tally('main', () => this.drawScene('', J.VP, c.pos));
+    this.tally('main', () => {
+      this.drawScene('', J.VP, c.pos);
+      Skyline.draw(J.VP, c.pos);
+    });
     this.mip = this.mip0;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
@@ -653,6 +660,7 @@ const R = {
       .set('uZ', this.main.d)
       .set('uNF', c.near, c.far)
       .set('uTan', tx, ty)
+      .set('uVeil', Skyline.veil)
       .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
     const color = this.addUp(c, J);

@@ -3,7 +3,8 @@ Regions.add('shoal', {
   name: 'The Hanging Sea',
   sub: 'Shoal of the First Fathom',
   order: 0,
-  packs: ['env', 'env_shoal1', 'env_shoal2', 'env_stone', 'env_carved', 'env_growth'],
+  packs: ['env', 'env_shoal1', 'env_shoal2', 'env_stone', 'env_carved', 'env_growth', 'sky_shoal'],
+  skyline: { m: 'sky_shoal', veil: 0.6, haze: [0.14, 0.0026, 0.24, 0.14] }, // in water as thick as this it stands paler
   ground: 'env', // a finished level in this pack, instead of generated ground
   box: [
     [-26, -2, -14],
