@@ -524,6 +524,7 @@ Object.assign(R, {
   },
   // ───── where the bodies are, as balls: a few stand in the lantern's light, the lowest of each touch the ground
   ballA: new Float32Array(16 * 4),
+  ballR: new Float32Array(16 * 2),
   ballN: 0,
   touch: new Float32Array(48 * 4),
   touchN: 0,
@@ -565,10 +566,14 @@ Object.assign(R, {
           Z = B[o + 8] * px + B[o + 9] * py + B[o + 10] * pz + B[o + 11];
         if (ground === null) ground = gy ? gy.call(World, X, Z) : 0;
         if (cap && L && na < cap && took < (i ? 5 : 7) && w > 0.05 && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) < min(L.r, 7) && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) > w * 1.05) {
-          A[na * 4] = X;
-          A[na * 4 + 1] = Y;
-          A[na * 4 + 2] = Z;
-          A[na * 4 + 3] = w;
+          // from the flame to it, and what else ballSh would have to work out for every pixel
+          const x = X - L.p[0], y = Y - L.p[1], z = Z - L.p[2];
+          A[na * 4] = x;
+          A[na * 4 + 1] = y;
+          A[na * 4 + 2] = z;
+          A[na * 4 + 3] = x * x + y * y + z * z;
+          this.ballR[na * 2] = w * 0.72 - 0.02;
+          this.ballR[na * 2 + 1] = w * 0.28 + 0.04;
           na++;
           took++;
         }

@@ -336,6 +336,7 @@ const R = {
       .set('uMip', this.mip)
       .set('uDet', TEX.det)
       .set('uBall', this.ballA)
+      .set('uBallR', this.ballR)
       .set('uBn', this.ballN)
       .set('uRing', this.rings)
       .set('uRgC', this.ringC || [0.25, 0.95, 1])

@@ -89,9 +89,12 @@ float dggx(float nh,float a){float a2=a*a,d=(nh*a2-nh)*nh+1.;return a2/(PI*d*d+1
 float vsm(float nv,float nl,float a){return .5/(nl*(nv*(1.-a)+a)+nv*(nl*(1.-a)+a)+1e-4);}
 vec3 fsch(vec3 f0,float u){float f=clamp(1.-u,0.,1.),f2=f*f;f*=f2*f2;return f+f0*(1.-f);}
 #ifdef BALLS
-// the lantern has no shadow map; the bodies near it are a few balls, and a ball between here and the flame is easy to see
-uniform vec4 uBall[BALLS];uniform int uBn;
-float ballSh(vec3 p,vec3 d,float T){float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];vec3 c=b.xyz-p;float t=dot(c,d);if(t<=.0||t>=T)continue;float w=.02+.16*t/max(T-t,.12);s=min(s,mix(.10,1.,smoothstep(b.w*.72-w,b.w+w,length(c-d*t))));}return s;}
+// the lantern has no shadow map; the bodies near it are a few balls, and a ball between here and the flame is easy to see.
+// uBall: the way from the flame to each ball, and the square of its length. uBallR: .72 of its radius less two centimetres, .28 of it and four more (R.bodies)
+uniform vec4 uBall[BALLS];uniform vec2 uBallR[BALLS];uniform int uBn;
+// d: which way the flame lies, T: how far. u: how far from the flame the ball stands on that line, t: how far from here. The nearer the flame, the softer its shade
+float ballSh(vec3 d,float T){float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];float u=-dot(b.xyz,d),t=T-u;if(t<=.0||u<=.0)continue;
+ float g=max(u,.12),q=clamp(((sqrt(max(b.w-u*u,0.))-uBallR[i].x)*g+.16*t)/(uBallR[i].y*g+.32*t),0.,1.);s=min(s,.1+.9*q*q*(3.-2.*q));}return s;}
 #endif
 float shadowDisk(sampler2DShadow tex,vec3 s,mat2 spin){
  float r=0.;
@@ -309,7 +312,7 @@ void main(){
  // the rock shows where its hollows are deeper than the ground's. No hollow is deeper than 1: where even that would not bring it out, do not ask for it
  if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
  #endif
- vec3 n1=normalize(nm+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
+ vec3 N=normalize(vR*(nm+dn*ds));float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
  #ifdef TERRAIN
  // What lies about on the ground, in drifts that gather in hollows and at the foot of things. Every piece has a rank: a thin scatter shows the first
  // of them whole and leaves out the rest, down to the shade they throw. Far off, where pieces are smaller than pixels, they count by their number
@@ -368,14 +371,16 @@ ${GORE.g}
  #ifdef TERRAIN
  fuzz*=1.-lain;thr*=1.-lain;
  #endif
- #ifdef REFL
- vec3 Nc=N;float ac=.05;
- #else
- vec3 Nc=normalize(mix(N,Ng,.55));float ac=sqrt(clamp(.0009+kr*.6,.0009,.2));df*=1.-.55*max(thr-.5,0.);
+ vec3 Nc=N;float ac=.05,nvc=nv;
+ #ifndef REFL
+ if(coat>0.){Nc=normalize(mix(N,Ng,.55));ac=sqrt(clamp(.0009+kr*.6,.0009,.2));nvc=clamp(dot(Nc,V),.02,1.);}
+ df*=1.-.55*max(thr-.5,0.);
  #endif
- float iv=1.-nv,iv3=iv*iv*iv,fzr=fuzz*iv3,nvc=clamp(dot(Nc,V),.02,1.);
+ float iv=1.-nv,iv3=iv*iv*iv,fzr=fuzz*iv3;
  // sea light
- float nl=dot(N,uL);float wrap=sss*.45;vec3 wr3=sss*mix(vec3(.30),clamp(alb*1.5/(max(alb.r,max(alb.g,alb.b))+.02),0.,1.4)*.45,.8);vec3 dif=clamp((nl+wr3)/((1.+wr3)*(1.+wr3)),0.,1.);
+ float nl=dot(N,uL),wrap=sss*.45;vec3 wr3=vec3(0.),wrk=vec3(1.);
+ if(sss>0.){wr3=sss*mix(vec3(.30),clamp(alb*1.5/(max(alb.r,max(alb.g,alb.b))+.02),0.,1.4)*.45,.8);wrk=1./((1.+wr3)*(1.+wr3));}
+ vec3 dif=clamp((nl+wr3)*wrk,0.,1.);
  #ifdef REFL
  float sh=1.;float ck=.8;
  #else
@@ -398,9 +403,9 @@ ${GORE.g}
   float n2=dot(N,l);
   if(n2<=0.&&sss==0.&&thr==0.&&coat==0.)continue;
   #if defined(BALLS)&&!defined(SKIN)&&!defined(CLOTH)
-  if(i==0)at*=ballSh(vP,l,d);
+  if(i==0)at*=ballSh(l,d);
   #endif
-  vec3 dd=clamp((n2+wr3)/((1.+wr3)*(1.+wr3)),0.,1.);vec3 h=normalize(l+V);
+  vec3 dd=clamp((n2+wr3)*wrk,0.,1.);vec3 h=normalize(l+V);
   // each part only where it can be other than nothing: the highlight on the lit side, the glow through flesh and leaf where there is any
   float gs=smoothstep(-.12,.2,dot(Ng,l)),vh=clamp(dot(V,h),0.,1.);vec3 sp=vec3(0.);if(n2>0.)sp=gs*n2*dggx(clamp(dot(N,h),0.,1.),max(a,.02))*vsm(nv,n2,a)*fsch(f0,vh);
   float ts=0.,tt=0.;if(sss>0.){ts=clamp(dot(V,-normalize(l+N*.4)),0.,1.);ts*=ts*sss*.35;}
@@ -439,9 +444,9 @@ ${GORE.g}
   col+=uRimC[i]*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
   col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
  #else
- col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
+ if(uFx.z>0.)col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
  #endif
- col=mix(col,uFlash.rgb,uFlash.a*(.25+.75*iv*sqrt(iv)));
+ if(uFlash.a>0.)col=mix(col,uFlash.rgb,uFlash.a*(.25+.75*iv*sqrt(iv)));
  #endif
  #if defined(TERRAIN)||defined(RINGS)
  for(int i=0;i<4;i++)if(uRing[i].w>0.)col+=uRgC*shock(vP.xz,uRing[i]);
