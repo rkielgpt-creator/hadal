@@ -55,8 +55,9 @@ const App = {
       const fresh = this.cv.width !== R.ow || this.cv.height !== R.oh;
       if (this.cv.width !== R.ow) this.cv.width = R.ow;
       if (this.cv.height !== R.oh) this.cv.height = R.oh;
-      // a new canvas is an empty one, and behind a pause nothing would fill it again
-      if (fresh && this.ready && this.paused && !this.err && G.mode !== 'away') for (let i = 0; i < 2; i++) R.render(G.focus || G.player.pos);
+      // a new canvas is an empty one, and behind a pause nothing would fill it again. In play it is filled at once as well:
+      // a change of level (adapt) comes after the frame's picture, and the screen would show one empty frame
+      if (fresh && this.ready && !this.err && G.mode !== 'away') for (let i = 0; i < (this.paused ? 2 : 1); i++) R.render(G.focus || G.player.pos);
     }
   },
   // the window changed. The page is laid out at once; the picture's own buffers are made again at once the first time,

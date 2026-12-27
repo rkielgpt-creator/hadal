@@ -1,4 +1,4 @@
-// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--up [0.62,1.55]] [--heading 0]
+// node tools/perf.mjs [region] [--tier 1] [--frames 5] [--shot out.png] [--size 844x390] [--dpr 3] [--meshes] [--turn 180] [--eval file.js] [--walk 10] [--up [0.62,1.55]] [--heading 0] [--no EXT_color_buffer_float,dual]
 // Measures one repeatable view of the game from the source tree (dev.html).
 // Run python3 tools/prepare.py and python3 tools/manifest.py first.
 //
@@ -29,6 +29,7 @@ const opt = (k, d) => {
 const tier = +opt('tier', 1), frames = +opt('frames', 5), shot = opt('shot', ''), dpr = +opt('dpr', 3);
 const meshes = A.includes('--meshes') && A.splice(A.indexOf('--meshes'), 1).length > 0; // also list which meshes carry the triangles of each pass
 const walk = +opt('walk', 0), heading = +opt('heading', 0);
+const no = opt('no', '').split(',').filter(Boolean); // --no: GL extensions the browser shall not have, to walk the fallbacks; 'dual' is the second colour output of the adding up
 const turn = +opt('turn', 0), evalFile = opt('eval', ''), up = JSON.parse(opt('up', 'null')); // --turn: the camera swung round by so many degrees; --eval: a file whose expression is worked out in the page after the measured frames
 const code = evalFile ? fs.readFileSync(evalFile, 'utf8') : '';
 const [width, height] = opt('size', '844x390').split('x').map(Number);
@@ -58,6 +59,13 @@ try {
   page.on('console', m => {
     if (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) console.error(m.text().slice(0, 300));
   });
+  await page.addInitScript(no => {
+    const get = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (n) {
+      return no.includes(n) ? null : get.call(this, n);
+    };
+    window.NO_DUAL = no.includes('dual');
+  }, no);
   await page.addInitScript(() => {
     let seed = 351;
     Math.random = () => {
@@ -77,6 +85,19 @@ try {
       // Everything before the measured frames runs at a tiny picture: only the measured frames need phone resolution.
       const px = QUALITY[tier].px;
       QUALITY[tier].px = 2e4;
+      if (window.NO_DUAL) {
+        const f = R.resolveTargets;
+        R.resolveTargets = function () {
+          f.call(this);
+          for (const t of [this.hisA, this.hisB]) {
+            t.bind();
+            gl.drawBuffers(this.onlyColor);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.c.t, 0);
+          }
+          return false;
+        };
+      }
       await App.boot();
       App.qmode = tier;
       const step = n => {

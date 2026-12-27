@@ -183,6 +183,17 @@ const R = {
     this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
     this.main = new Target(w, h, { depth: 'tex' });
+    // the glow's pictures are blurred ones whose alpha nobody reads: three small floats in 32 bits hold them in half the bytes, where the driver can draw
+    // to such a picture. Its steps, 32 to 64 to a doubling of the light, are finer than the screen's. Not for a history, where small shares
+    // are added up and would stall, and not for comp either: many faint sprites laid on it would each be rounded away (tried: the Parish's candle haze thinned)
+    const lean = (a, b) => {
+      if (caps.float) {
+        const t = new Target(a, b, { color: { ifmt: gl.R11F_G11F_B10F } });
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) return t;
+        t.free();
+      }
+      return new Target(a, b);
+    };
     // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
     this.comp = new Target(W, H);
     this.lit_ = this.up ? new Target(w, h) : this.comp;
@@ -204,7 +215,7 @@ const R = {
     for (let i = 0; i < 6; i++) {
       a = max(2, a >> 1);
       b = max(2, b >> 1);
-      this.chain.push(new Target(a, b));
+      this.chain.push(lean(a, b));
     }
   },
   // Once the composite has consumed main.c, the original scene colour is
