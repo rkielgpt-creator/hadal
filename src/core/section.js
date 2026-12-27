@@ -14,7 +14,8 @@ const SEC_OWN = {
   marrow: { bone: 1, skin: 1, flesh: 1 },
   wax: { wax: 1, skin: 1, flesh: 1 },
   silt: { silt: 1, skin: 1, flesh: 1 },
-  hollow: { skin: 1, flesh: 1 },
+  hollow: { skin: 1, flesh: 1, rope: 1 },
+  rope: { rope: 1, skin: 1, flesh: 1 },
 };
 const SEC_FRAY = { cloth: 1, leather: 2, rope: 3 }; // what ends in threads when it is parted, and how the shader draws them
 const Section = {
@@ -158,7 +159,7 @@ const Section = {
       yield;
       if (face) this.face(S, M, sg);
       yield;
-      for (const l of S.lips) this.lip(S, M, sg, l);
+      for (const l of S.lips) S.turns ? this.fringe(S, M, sg, l) : this.lip(S, M, sg, l);
       yield;
       for (const l of S.plugs) this.plug(S, M, sg, l, S.fleshy ? 'raw' : S.outer);
       for (const l of soft) if (!l.used) this.fringe(S, M, sg, l);
@@ -188,7 +189,6 @@ const Section = {
   link(S) {
     const { h, E, m, o, X } = S,
       isl = h.an.islands(),
-      own = SEC_OWN[o.inside.is] || { skin: 1, flesh: 1, tar: 1, wax: 1 },
       cls = (S.cls = new Uint8Array(m)),
       mat = (S.mat = new Array(m)),
       nx = (S.nx = new Int32Array(m).fill(-1)),
@@ -197,6 +197,9 @@ const Section = {
       at = new Map(),
       Q = 3000,
       key = (x, y) => x * 262147 + y;
+    let own = SEC_OWN[o.inside.is] || { skin: 1, flesh: 1, tar: 1, wax: 1 },
+      some = false;
+    const len = {};
     S.isl = new Int32Array(m);
     S.br = new Uint8Array(m);
     for (let i = 0; i < m; i++) {
@@ -204,9 +207,16 @@ const Section = {
         q = key(Math.round(X[i * 8] * Q), Math.round(X[i * 8 + 1] * Q)),
         w = at.get(q);
       mat[i] = this.matter(h, v);
+      if (own[mat[i]]) some = true;
+      len[mat[i]] = (len[mat[i]] || 0) + hypot(X[i * 8 + 3] - X[i * 8], X[i * 8 + 4] - X[i * 8 + 1]);
       S.isl[i] = isl[v];
       if (w !== undefined) same[i] = w;
       at.set(q, i);
+    }
+    // none of the usual kinds of hide: then it is what most of it is made of (a shell of iron, of glass)
+    if (!some && SEC_OWN[o.inside.is]) {
+      const k = Object.keys(len).reduce((a, b) => (len[b] > len[a] ? b : a));
+      if (k !== 'cloth' && k !== 'leather') own = { [k]: 1 };
     }
     for (let i = 0; i < m; i++) {
       const x = X[i * 8 + 3],
@@ -377,6 +387,7 @@ const Section = {
     }
     S.outer = null;
     S.clad = 0;
+    S.solid = S.turns = false;
     S.T = 0.003;
     if (!big || big.area < 1.6e-4) {
       // nothing but clothes was cut: if a garment is as thick as a limb, the limb is in it
@@ -408,12 +419,17 @@ const Section = {
     if (!big) return;
     if (!S.outer) S.outer = this.most(S, big);
     S.big = big;
-    const r = Math.sqrt(abs(big.area) / PI);
+    // what is made of rope is made of many turns, each a shell of its own: all of them that were cut are the face
+    const r = Math.sqrt(abs(big.area) / PI),
+      turns = (S.turns = S.outer === 'rope' && (is === 'hollow' || is === 'rope'));
     for (const l of own) {
       const far = hypot(l.x - big.x, l.y - big.y),
         thick = (2 * abs(l.area)) / l.len; // rags are all edge: they have no inside to show
-      if (l === big || (l.closed && l.isl === big.isl && l.off < 0.03 && abs(l.area) > max(2e-4, big.area * 0.05) && far < r * 3 && thick > 0.007 && (l.area > 0 || far < r * 1.2))) S.loops.push(l);
-      else if (l.closed && l.area > 6e-6 && l.miss < l.len * 0.2 && l.off < 0.03) S.plugs.push(l);
+      if (l === big || (l.closed && (turns || l.isl === big.isl) && l.off < (turns ? 0.06 : 0.03) && abs(l.area) > max(2e-4, big.area * (turns ? 0.01 : 0.05)) && far < r * 3 && thick > 0.007 && (l.area > 0 || far < r * 1.2))) {
+        S.loops.push(l);
+        // its inner side was cut too: then what lies between the two is the wall, and the hollow is really there
+        if (turns && l.area < -big.area * 0.1) S.solid = true;
+      } else if (l.closed && l.area > 6e-6 && l.miss < l.len * 0.2 && l.off < 0.03) S.plugs.push(l);
       if (!l.used || S.clad) S.lips.push(l);
     }
     if (big.area < 1.2e-4) {
@@ -681,7 +697,7 @@ const Section = {
     const { h, o, U, V, n, c, rnd: r } = S,
       I = (S.I = { ...(INSIDE[o.inside.is] || INSIDE.meat), ...o.inside }),
       I0 = INSIDE[o.inside.is] || INSIDE.meat,
-      look = (S.look = I.look),
+      look = (S.look = S.solid ? 6 : I.look),
       M = MATTER[S.outer] || MATTER.skin,
       R_ = S.R,
       flesh = (S.fleshy = look <= 2 || look === 8 || look === 13 || (look === 10 && (I.fibre || 0) > 0.3));
@@ -1109,8 +1125,9 @@ const Section = {
       const l = v[0] * 0.25 + v[1] * 0.68 + v[2] * 0.07;
       return [lerp(v[0], l * 2.1, 0.5), lerp(v[1], l * 0.46, 0.5), lerp(v[2], l * 0.42, 0.62)];
     };
-    e3(0, 4, I.fat, I.fibre || 0);
-    e3(0, 5, meat(I.flesh), I.sss);
+    const J = S.bundles.length && !S.fleshy ? INSIDE.rope : I; // (a wall of rope is of rope, whatever it holds)
+    e3(0, 4, J.fat, I.fibre || 0);
+    e3(0, 5, meat(J.flesh), I.sss);
     e3(0, 6, meat(I.deep), 0);
     e3(0, 7, I.bone || [0.7, 0.62, 0.48], 0);
     e3(0, 8, I.organ || I.deep, I.roe || 0);
