@@ -30,7 +30,7 @@ const ROOMS = {
   shoal: { jars: 'shoal.choir', wax: 'shoal.choir', bones: 'shoal.choir' },
   parish: { cask: 'parish.lodge', creels: 'parish.refuge', pew: 'parish.nave', candles: 'parish.nave' },
   kelp: { creel: 'kelp.ropewalk', coracle: 'kelp.boats' },
-  vents: { crucibles: 'vents.gate', lamp: 'vents.gate', mould: 'vents.moulds' },
+  vents: { crucibles: 'vents.gate', lamp: 'vents.gate', mould: 'vents.moulds', quench: 'vents.moulds' },
 };
 for (const id in Break.defs) check(Object.values(ROOMS).some(r => r[id]), `no room here shows a ${id}`);
 const go = async room => {

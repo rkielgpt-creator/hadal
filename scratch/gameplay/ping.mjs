@@ -1,0 +1,1 @@
+export default async ({ ev, args }) => { const t = Date.now(); const r = await ev(() => [window.BEGUN, window.ROOM_, G.region, G.time, window.LAND, Dark.on]); return JSON.stringify([r, Date.now() - t]); };
