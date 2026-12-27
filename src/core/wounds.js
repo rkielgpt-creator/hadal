@@ -2419,6 +2419,7 @@ const BodyParts = {
     // which of its parts is this? the smallest that contains the place
     const L = h.def.parts;
     if (!L) return null;
+    this.ahead(f, h, L);
     const B = this.bones(f, h);
     let best = null,
       bd = -1;
@@ -2435,6 +2436,55 @@ const BodyParts = {
       } else if (q.at ? this.shell(h, q).includes(h.an.islands()[h.an.d.ix[tri]]) : q.dry) return q; // (a dry part with neither bone nor place is its whole mesh)
     }
     return best;
+  },
+  // The first limb to come off would cost ten times what later ones do: none of this has run for minutes, and the bones of this kind of body have not been
+  // laid yet. So with the first blow on a body that has something to lose, one cut is rehearsed on it, unseen, in small pieces between the frames
+  ahead(f, h, L) {
+    const K = this.known || (this.known = new WeakMap()),
+      t = K.get(h.an);
+    if (Wounds.level !== 'full' || typeof Work === 'undefined' || !Work.add || (t !== undefined && G.time - this.warm < 100 && G.time >= this.warm)) return;
+    K.set(h.an, 1);
+    this.warm = G.time;
+    const q = L.find(q => q.bone !== undefined && !q.dry && !(f.lost && f.lost[q.id]));
+    if (q) Work.add(this.rehearse(f, h, q, t === undefined ? 3 : 2)).catch(() => 0); // (it is only a rehearsal)
+  },
+  *rehearse(f, h, q, times) {
+    const an = h.an,
+      n = an.n,
+      P = an.pos,
+      B = this.bones(f, h),
+      j = q.bone;
+    if (!B.length || !B[j]) return;
+    an.islands();
+    yield;
+    Skeleton.of(h);
+    yield;
+    const ax = this.axis(h, B, j),
+      c = vmad([B[j][0], B[j][1], B[j][2]], ax, this.reach(h, j, B, ax) * 0.4),
+      set = new Uint8Array(an.nb),
+      side = new Float32Array(n),
+      inside = typeof h.def.inside === 'string' ? { is: h.def.inside } : h.def.inside,
+      W = new Float32Array((CARVE_MAX / 3 + 2) * 3),
+      late = B => {
+        if (h.line < 0) return;
+        const m = posedPoints(B.b, B.u16, B.n, an.d.lo, an.d.ext / 65535, R.bones, h.act.row * MAXB * 12, W, [0, 0, 0]);
+        for (const d of PIECE_CORNERS) farthest(W, m, c, d[0], d[1], d[2]);
+      };
+    for (let b = 0; b < an.nb; b++) set[b] = this.under(B, j, b) ? 1 : 0;
+    for (let k = 0; k < times && h.line >= 0; k++) {
+      Carve.limb(h, set, c, ax, ax, k * 9, side);
+      yield;
+      yield* Carve.steps(h, side, { c, n: ax, bone: j, inside, matter: 'skin', seed: 0.13 + 0.29 * k, id: q.id, v: [1, 0, 0], with: late }, true);
+      yield;
+      if (!k || !h.def.cleave) continue;
+      // and once or twice through the trunk
+      const b = B[1] ? 1 : 0,
+        o = an.ball,
+        t = [o[b * 4], o[b * 4 + 1] + o[b * 4 + 3] * 0.4, o[b * 4 + 2]];
+      for (let i = 0; i < n; i++) side[i] = P[i * 3 + 1] - t[1] + (P[i * 3] - t[0]) * 0.2;
+      yield* Carve.steps(h, side, { c: t, n: vnorm([0.2, 1, 0]), bone: b, inside, matter: 'skin', seed: 0.41 * k, id: 'half', whole: 1, v: [1, 0, 0], with: late }, true);
+      yield;
+    }
   },
   // the skins a part told by its place is made of: `at` is one point on it, or a list of them
   shell(h, q) {

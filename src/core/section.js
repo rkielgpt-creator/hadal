@@ -79,8 +79,9 @@ const Section = {
     if (w && w.layer && w.layer[l]) return w.layer[l];
     return LAYER_IS[l] || 'skin';
   },
-  // ───── everything that is seen in the cut, on both sides of it. A stays, B goes. Returns the plan (where its vessels lie: the bleeding asks), or null
-  close(E, h, A, B, o) {
+  // ───── everything that is seen in the cut, on both sides of it. A stays, B goes. Returns the plan (where its vessels lie: the bleeding asks), or null.
+  // In steps, for a cut may be rehearsed (BodyParts.ahead)
+  *close(E, h, A, B, o) {
     const m = E.n;
     if (m < 3) return null;
     const n = o.n,
@@ -126,10 +127,13 @@ const Section = {
         W[w + 4] = t;
       }
     }
+    yield;
     this.link(S);
+    yield;
     const own = this.chain(S, 0),
       soft = this.chain(S, 1),
       hard = this.chain(S, 2);
+    yield;
     this.choose(S, own, soft);
     if (o.dry) return this.shut(S, own, soft, hard);
     const face = S.loops.length > 0;
@@ -137,18 +141,25 @@ const Section = {
     S.dl.fill(0, 0, m * 2);
     if (face && S.fleshy && !S.clad) this.shrink(S, own);
     if (face) {
+      yield;
       this.grid(S);
+      yield;
       S.shown = hard.filter(l => l.closed && l.area > 1.2e-5 && l.area < 0.004 && this.most(S, l) === 'bone' && abs(l.x - S.cx) < S.hs * 0.94 && abs(l.y - S.cy) < S.hs * 0.94);
       this.plan(S);
+      yield;
       this.relief(S);
+      yield;
       this.paint(S);
     }
     for (const sg of [1, -1]) {
       const M = sg > 0 ? A : B,
         i0 = M.ni;
       M.ends = true;
+      yield;
       if (face) this.face(S, M, sg);
+      yield;
       for (const l of S.lips) this.lip(S, M, sg, l);
+      yield;
       for (const l of S.plugs) this.plug(S, M, sg, l, S.fleshy ? 'raw' : S.outer);
       for (const l of soft) if (!l.used) this.fringe(S, M, sg, l);
       for (const l of hard) this.plug(S, M, sg, l, null);
@@ -274,20 +285,35 @@ const Section = {
       if (!O.length) return;
       O.sort((a, b) => b[0] - a[0]);
       if (O.length > 60) O.length = 60;
-      const L = [];
-      for (const [, , t] of O)
-        for (const [, w] of O) {
-          if (one && S.isl[t] !== S.isl[w]) continue;
-          const d = hypot(X[t * 8 + 3] - X[w * 8], X[t * 8 + 4] - X[w * 8 + 1], (X[t * 8 + 5] - X[w * 8 + 2]) * 0.5);
-          if (d < lim && (t !== w || d < 0.004)) L.push([d, t, w]);
+      // the nearest first; whoever finds his place taken looks again
+      for (let pass = 0; pass < 9; pass++) {
+        const L = [];
+        for (const [, , t] of O) {
+          if (nx[t] >= 0) continue;
+          let b = -1,
+            bd = lim * lim;
+          for (const [, w] of O) {
+            if (pv[w] >= 0 || (one && S.isl[t] !== S.isl[w])) continue;
+            const x = X[t * 8 + 3] - X[w * 8],
+              y = X[t * 8 + 4] - X[w * 8 + 1],
+              z = (X[t * 8 + 5] - X[w * 8 + 2]) * 0.5,
+              d = x * x + y * y + z * z;
+            if (d < bd && (t !== w || d < 1.6e-5)) {
+              bd = d;
+              b = w;
+            }
+          }
+          if (b >= 0) L.push([bd, t, b]);
         }
-      L.sort((a, b) => a[0] - b[0]);
-      for (const [d, t, w] of L)
-        if (nx[t] < 0 && pv[w] < 0) {
-          nx[t] = w;
-          pv[w] = t;
-          br[t] = d > 0.0008 ? 1 : 0;
-        }
+        if (!L.length) break;
+        L.sort((a, b) => a[0] - b[0]);
+        for (const [d, t, w] of L)
+          if (nx[t] < 0 && pv[w] < 0) {
+            nx[t] = w;
+            pv[w] = t;
+            br[t] = d > 6.4e-7 ? 1 : 0;
+          }
+      }
     };
     join((hi - lo) * (k ? 0.1 : 0.45), true);
     if (!k) join((hi - lo) * 0.42, false);

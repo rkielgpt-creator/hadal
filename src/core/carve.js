@@ -407,13 +407,23 @@ function carveKeep(ix, k, gone, o) {
 }
 const Carve = {
   // o: {c, n: the cut in bind space (n towards the piece), inside, matter, seed, bone: whose bone the piece's face hangs on, sbone: the stump's, if another}
-  // Returns {piece: CarveMesh, segs}. Changes the hide: its triangles, its stump.
+  // Returns the piece, a CarveMesh. Changes the hide: its triangles, its stump.
   split(h, side, o) {
+    this.turn++; // (a rehearsal under way sees by this that its papers have been taken, and stops)
+    const g = this.steps(h, side, o);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value;
+    }
+  },
+  turn: 0,
+  // The same in steps. dry: only to have done it; the hide is left as it is, and nothing comes of it
+  *steps(h, side, o, dry = false) {
     const an = h.an,
       d = an.d,
       src = an.u8,
       n = d.n,
-      gone = h.gone || (h.gone = new Uint8Array(n)),
+      gone = h.gone || (dry ? new Uint8Array(n) : (h.gone = new Uint8Array(n))),
       A = new CarveMesh(d.lo, d.ext), // what stays by the cut
       B = new CarveMesh(d.lo, d.ext), // what goes
       ix = d.ix,
@@ -432,6 +442,26 @@ const Carve = {
         B.uv[v * 2 + 1] = d.uv[B.from[v] * 2 + 1];
       }
     for (let i = 0; i < M.N[1]; i++) this.cross(ix, M.C[i], src, side, A, B, M.to, cut);
+    if (dry) {
+      const turn = this.turn,
+        g = Section.close(cut, h, A, B, o);
+      while (this.turn === turn && !g.next().done) yield;
+      if (this.turn === turn) yield o.with && o.with(B);
+      if (this.turn === turn) {
+        // what follows on it: the damage it carries, its buffers, what is left of the body
+        const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
+        B.damage(dm, 60);
+        yield;
+        B.mesh(d.ext, dm).free();
+        B.parts = [];
+        if (this.turn === turn) yield carveKeep(ix, d.k, gone, new ix.constructor(d.k));
+      }
+      for (const M of [A, B]) {
+        for (const q of M.parts) Section.drop(q.map);
+        M.done();
+      }
+      return null;
+    }
     for (let v = 0; v < n; v++) if (side[v] > 0) gone[v] = 1;
     // stumps left by earlier cuts go with it if they hang on what went
     for (let i = (h.extra || []).length - 1; i >= 0; i--) {
@@ -451,7 +481,10 @@ const Carve = {
         h.extra.splice(i, 1);
       }
     }
-    o.plan = cut && Section.close(cut, h, A, B, o);
+    if (cut) {
+      const g = Section.close(cut, h, A, B, o);
+      for (let r; !(r = g.next()).done || ((o.plan = r.value), false); );
+    }
     this.trim(h, d, gone);
     if (A.ni) {
       const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
