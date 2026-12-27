@@ -25,6 +25,7 @@ def sizes(q):
     W, H = fit(u[1]) if u else (w, h)
     w0, h0 = fit(1)
     return (w, h), (max(w, W), max(h, H)), (w0 // q['vd'], h0 // q['vd'])
+tier = A[0] if A else 'medium'
 def frame(q, now):
     d, s, v = sizes(q)
     up = s != d
@@ -56,14 +57,10 @@ def frame(q, now):
     for i in range(5, 0, -1):
         add('glow up %d' % (i - 1), glow, ch[i - 1], [('glow', glow, ch[i], 4)], load=px(ch[i - 1]) * B[glow])
     cv = s if now else (CW, CH)
-    if now and MERGED:
-        add('grade and sharpen to canvas', 'RGBA8', cv, [('shown', 'RGBA16F', s, 11), ('glow', glow, ch[0], 1)])
-    else:
-        add('grade', 'RGBA8', s, [('shown', 'RGBA16F', s, 3), ('glow', glow, ch[0], 1)])
-        add('FXAA and sharpen to canvas', 'RGBA8', cv, [('graded', 'RGBA8', s, 9)])
+    # the colours are parted (two reads more) only while a blow lands, except on the high tier
+    add('grade', 'RGBA8', s, [('shown', 'RGBA16F', s, 3 if tier == 'high' else 1), ('glow', glow, ch[0], 1)])
+    add('sharpen to canvas', 'RGBA8', cv, [('graded', 'RGBA8', s, 9 if tier == 'low' else 5)])
     return P
-MERGED = True
-tier = A[0] if A else 'medium'
 q = Q[tier]
 bef, aft = frame(q, False), frame(q, True)
 print('%s, canvas backing %dx%d, level %s' % (tier, CW, CH, opt('level', 0)))
