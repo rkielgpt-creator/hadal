@@ -462,8 +462,18 @@ class Tamsin extends Beast {
   }
   // a breath before a heavy one, and the rest of it as she lets go
   voice(what, m, o) {
-    if (what === 'attack' && m.swing === false && Creature.heavy(m)) what = 'wind';
-    super.voice(what, m, what === 'attack' ? { r: this.phase === 2 ? 0.97 : 1.02, ...o } : o);
+    if (what === 'attack') {
+      o = { r: this.phase === 2 ? 0.97 : 1.02, ...o };
+      if (m.swing === false) {
+        // she shouts after what she stamps on or throws. While the iron runs, it is the iron that is heard
+        const left = this.until(m.hit[0][0]),
+          after = m.slam || m.name === 'lob' || m.name === 'fling';
+        if (!after || left > 0.6) Snd.voice(this, 'wind');
+        if (!after) return;
+        o.top = max(0, left - 0.05);
+      }
+    }
+    super.voice(what, m, o);
   }
   // ───── what her moves do
   over(P, dt) {
@@ -1109,7 +1119,7 @@ class Tamsin extends Beast {
       for (const f of this.men) if (!f.dead && !f.gone && !f.cold) f.last = rnd(1.4, 3);
     });
     this.at(1.85, 'down', () => {
-      Impact.land(this.pos, 3, { snd: 'thudStone' });
+      Impact.land(this.pos, 3, { snd: 'tamsinKnees' });
       this.peal.toll(0.7);
     });
     this.at(4.4, 'last', () => this.peal.toll(0.5));

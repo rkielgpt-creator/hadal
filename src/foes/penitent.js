@@ -142,7 +142,7 @@ const PEN_MOVES = {};
     [1.5, { ...PEN_KNEEL, back: [12, 4, 4], neck: 12, head: [6, -8, -6], jaw: 16, L: [0.42, 0.78, 0.1], R: [-0.4, 0.72, 0.1], fire: 1, curl: 0 }],
     [2.6, { ...PEN_KNEEL, back: [24, 0, 0], neck: 14, head: [4, 0, 0], jaw: 12, L: [0.4, 0.8, 0.14], R: [-0.4, 0.74, 0.12], fire: 0.9, curl: 0 }],
     [3.2, all],
-  ], { feet: 1 });
+  ], { feet: 1, lands: [[0.58, 1, 'penitentKnees', 0.85]] });
   K('spit', 1.7, [
     [0, { ...PEN_KNEEL, back: [16, 0, 0], fire: 1 }],
     [0.3, { ...PEN_KNEEL, hip: [0, -0.34, -0.06], back: [-28, 0, 6], neck: -16, head: [-30, 0, 10], jaw: 44, L: [0.3, 1.2, 0.4], R: [-0.5, 1.22, 0.2], elL: 90, elR: 90, flare: 44, fire: 1.5 }],
@@ -157,7 +157,7 @@ const PEN_MOVES = {};
     [1.6, { ...PEN_KNEEL, back: [4, 0, 0], neck: -4, head: [-16, 0, 0], jaw: 6, L: [0.115, 1.18, 0.29], R: [-0.01, 1.17, 0.28], elL: 84, elR: 84, pray: 1, flare: 4, fire: 0.8, curl: 0 }],
     [2.5, { ...PEN_KNEEL, hip: [0, -0.45, -0.05], back: [28, 0, 0], neck: 18, head: [16, 0, 0], jaw: 0, L: [0.115, 1.2, 0.27], R: [-0.01, 1.19, 0.26], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0.3, curl: 0 }],
     [3.6, { ...PEN_KNEEL, hip: [0, -0.46, -0.05], back: [30, 0, 0], neck: 20, head: [18, 0, 0], jaw: 0, L: [0.115, 1.2, 0.27], R: [-0.01, 1.19, 0.26], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0, curl: 0 }],
-  ], { feet: 1, dead: true });
+  ], { feet: 1, dead: true, lands: [[0.78, 1.2, 'penitentKnees']] });
 }
 const SPEW_V = 6.4, // how fast it is sick
   PEN_R = 0.455, // how big a ball it makes

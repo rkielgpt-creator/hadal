@@ -64,8 +64,9 @@ var ear = async ({ lean = false } = {}) => {
     linearRampToValueAtTime(v, t) {
       return this.plan({ v, t, ramp: true });
     }
-    cancelScheduledValues() {
-      this.value = this.at(E.t); // as browsers do: it stays where it had got to
+    cancelScheduledValues(t = 0) {
+      if (t > E.t) this.q = this.q.filter(e => e.t < t);
+      else this.value = this.at(E.t); // as browsers do: it stays where it had got to
       return this;
     }
   }
@@ -95,7 +96,7 @@ var ear = async ({ lean = false } = {}) => {
         at = E.ear || [0, 0, 0];
       this.end = this.loop ? Infinity : t + Math.max(0, b.duration - off) / Math.max(0.01, this.playbackRate.at(t));
       this.rec = { n: b.tag || '?', t, end: this.end, mode: G.mode + (G.cut ? '+cut' : ''), paused: !!Snd.paused, loop: this.loop, music: !!b.cell, src: this, ear: at.slice(), off, rate: this.playbackRate.at(t) };
-      this.rec.lv = Math.max(...Object.values(E.level(this)));
+      this.rec.lv = Math.max(...Object.values(E.level(this, t + 0.03))); // once it has faded in
       E.on.add(this);
       E.log.push(this.rec);
     }
@@ -124,8 +125,8 @@ var ear = async ({ lean = false } = {}) => {
     createWaveShaper: () => new Knot('shape'),
     createDynamicsCompressor: () => Object.assign(new Knot('hold'), { threshold: new Par(-24), knee: new Par(30), ratio: new Par(12), attack: new Par(0.003), release: new Par(0.25) }),
   };
-  // how loud a source is at the ear just now, straight and by way of the echo. Filters and the ceiling are not counted
-  E.level = s => {
+  // how loud a source is at the ear just now, or at t, straight and by way of the echo. Filters and the ceiling are not counted
+  E.level = (s, t = E.t) => {
     const m = s.buffer.meta,
       raw = m ? m.lufs - db(m.vol) : 0,
       sum = { lv: 0, wet: 0 };
@@ -133,7 +134,7 @@ var ear = async ({ lean = false } = {}) => {
       if (deep > 24 || g < 1e-6) return;
       for (const o of n.outs) {
         if (o.kind === 'out') sum[wet ? 'wet' : 'lv'] += g * g;
-        else walk(o, o.gain && o.kind === 'gain' ? g * o.gain.at(E.t) : g, wet || o.kind === 'echo', deep + 1);
+        else walk(o, o.gain && o.kind === 'gain' ? g * o.gain.at(t) : g, wet || o.kind === 'echo', deep + 1);
       }
     };
     walk(s, 1, false, 0);

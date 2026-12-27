@@ -74,7 +74,7 @@ const AB = {
       kind: 'heavy',
       chain: 1.42,
       next: 'sweep2',
-      cry: 0.3,
+      voice: true,
       whoosh: 0.98,
     },
   );
@@ -141,7 +141,7 @@ const AB = {
       dmg: 38,
       kind: 'slam',
       slam: 1.43,
-      cry: 0.55,
+      voice: true,
       whoosh: 1.28,
     },
   );
@@ -192,7 +192,7 @@ const AB = {
       dmg: 26,
       kind: 'heavy',
       claw: true,
-      cry: 0.4,
+      voice: true,
       whoosh: 0.92,
     },
   );
@@ -734,6 +734,15 @@ class Abbess extends Foe {
         this.ev.cry = 1;
         Snd.play(n === 'nova' ? 'abbessNova' : 'abbessAtk', { p: this.pos, r: rnd(0.95, 1.05) });
       }
+      // before a blow she hums as she draws back, louder and louder, and the word itself comes with it
+      if (c.voice && T > c.hit[0] - 1 && !this.ev.hum) {
+        this.ev.hum = 1;
+        Snd.play('abbessWind', { p: this.pos, r: rnd(0.95, 1.05), top: c.hit[0] - 0.33 - T });
+      }
+      if (c.voice && T > c.hit[0] - 0.6 && !this.ev.word) {
+        this.ev.word = 1;
+        Snd.play('abbessAtk', { p: this.pos, r: rnd(0.95, 1.05), top: c.hit[0] - 0.05 - T });
+      }
       if (c.whoosh && T > c.whoosh - 0.25 && !this.ev.s) {
         this.ev.s = 1;
         Snd.play('swingBig', { p: this.pos, r: 0.8, v: 1.1, top: c.hit[0] + Snd.passing(c, 0) - T }); // loudest when it goes past
@@ -850,6 +859,10 @@ class Abbess extends Foe {
     } else if (S === 'phase') {
       clip = this.clip;
       mode = this.ct < 2.9 ? 'limp' : 'spread';
+      if (this.ct > clip.crack - 0.3 && !this.ev.c0) {
+        this.ev.c0 = 1;
+        Snd.play('crack', { top: clip.crack - this.ct }); // it starts to give a moment before
+      }
       if (this.ct > clip.crack && !this.ev.cr) {
         this.ev.cr = 1;
         this.phase2 = 1;
@@ -869,7 +882,6 @@ class Abbess extends Foe {
             st: 0.1,
           });
         G.shake(1.3);
-        Snd.play('crack', {});
         Snd.play('abbessScream', { v: 1.2 });
         FX.splash([this.pos[0], 0, this.pos[2]], 3, 40);
         const w = FX.ring(this.pos[0], this.pos[2], 1.5);

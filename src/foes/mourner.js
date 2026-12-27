@@ -1767,7 +1767,7 @@ class Mourner extends Beast {
     this.planted = false;
     this.voice('open');
     Snd.play('mournerCreak', { p: this.pos, v: 1.1, r: 0.7 });
-    const at = this.lands();
+    const at = this.where();
     Snd.play('mournerFall', { p: at.p, v: 1.2, top: at.T });
   }
   // a moment of going over. Its knees give on the way down
@@ -1781,7 +1781,7 @@ class Mourner extends Beast {
     F.L = lerp(F.L0, min(F.L0, 2.7), smooth(0.35, 1.3, hypot(F.t[0], F.t[1])));
   }
   // The same fall gone through beforehand: how long it will take, and where its body comes down. What is heard of it has to set out in time
-  lands() {
+  where() {
     const F = { ...this.F, t: this.F.t.slice(), v: this.F.v.slice() },
       low = this.pos[1] + 0.3 - F.p[1];
     let T = 0,

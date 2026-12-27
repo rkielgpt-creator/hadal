@@ -392,12 +392,12 @@ const Snd = {
     }
     return all[0];
   },
-  // a cry that can still be at its loudest in s seconds, if there is one among the next few
-  fits(name, s) {
+  // a cry that, at this pitch, can still be at its loudest in s seconds, if there is one among the next few
+  fits(name, s, r = 1) {
     let n;
     for (let i = 0; i < 3; i++) {
       n = this.pick(name);
-      if (!this.buf[n] || this.topOf(this.buf[n]) < s + 0.06) break;
+      if (!this.buf[n] || this.topOf(this.buf[n]) / r < s + 0.06) break;
     }
     return n;
   },
@@ -460,7 +460,7 @@ const Snd = {
     if (name === 'step' || name === 'stepWet') {
       if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet' });
     }
-    const n = o.take || (o.top !== undefined && CRY.test(name) ? this.fits(name, o.top) : this.pick(name)),
+    const n = o.take || (o.top !== undefined && CRY.test(name) ? this.fits(name, this.real(o.top), o.r) : this.pick(name)),
       s = this.buf[n];
     if (!s) {
       const w = this.where[n],
@@ -525,19 +525,21 @@ const Snd = {
     g.gain.value = v * s.vol;
     // what whistles past is loudest as it passes: it sets out that much earlier, or, if there is no time for that, begins in the middle. A cry does not
     let at = o.at || 0,
-      skip = 0;
+      skip = o.from || 0, // so many seconds into the take, if what it tells of is already under way
+      top = 0;
     if (o.top !== undefined) {
-      const wait = Math.max(0, this.real(o.top) - this.lag()) - this.topOf(s) / rate;
+      top = Math.max(0, this.real(o.top));
+      const wait = Math.max(0, top - this.lag()) - this.topOf(s) / rate;
       if (wait > 0) at = t + wait;
-      else if (!cries) {
-        skip = -wait * rate;
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(v * s.vol, t + 0.014);
-      }
+      else if (!cries) skip = -wait * rate;
+    }
+    if (skip) {
+      g.gain.setValueAtTime(0, Math.max(t, at));
+      g.gain.linearRampToValueAtTime(v * s.vol, Math.max(t, at) + 0.014);
     }
     // what lasts goes where its maker goes, and turns as he turns (follow), unless it is told to stay (fix)
     const long = !!o.p && s.b.duration > 0.55 && !o.fix,
-      me = { lv, src, g, keep: o.keep, name, last, ui, of: o.top !== undefined && (o.of || o.p), due: t + (o.top || 0) };
+      me = { lv, src, g, keep: o.keep, name, last, ui, of: o.top !== undefined && (o.of || o.p), due: t + top };
     let e = src;
     if (h.cut < 13000 || long) {
       const f = c.createBiquadFilter();
@@ -557,7 +559,7 @@ const Snd = {
     }
     if (o.p) me.p = long && by ? by.pos : long && o.p === this.his() ? o.p : [o.p[0], o.p[1] || 0, o.p[2]];
     if (long) {
-      Object.assign(me, { long, reach, go: o.go, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
+      Object.assign(me, { long, reach, go: o.go, on: o.on, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
       this.coarse(me.f, me.pan);
     }
     const to = this.UI[name] ? this.ui : o.amb ? this.amb : this.sfx;
@@ -661,6 +663,7 @@ const Snd = {
       h = {};
     for (const q of this.live) {
       if (!q.long) continue;
+      if (q.on) q.p = q.on.o; // a thing that rolls
       if (q.go) {
         q.p[0] += q.go[0] * dt;
         q.p[2] += q.go[1] * dt;
@@ -700,7 +703,6 @@ const Snd = {
   },
   voice(f, what, o = {}) {
     if (!this.on()) return null;
-    if (/^(hurt|open|die)$/.test(what)) this.broke(f.pos);
     const own = this.kind(f),
       lent = this.lent(f);
     for (const id of [own, lent])

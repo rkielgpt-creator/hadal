@@ -164,6 +164,7 @@ class Twolight extends Chorister {
     this.acts = [this.act];
     this.wounds = Wounds.defs.sisters;
     this.cryC = [2, 1.25, 0.5];
+    this.lungs = 0.95; // big and slow
     this.spite = 0;
     this.watch = 0;
     this.sight = 0; // her lens: 1 with the lamp in her hand

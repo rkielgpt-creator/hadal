@@ -33,6 +33,7 @@ class Creature extends Foe {
     this.act = { mesh: assets[o.mesh], skin: 1, row, em: 1, rim: 0.4 };
     this.flashK = 0;
     this.effort = 0;
+    this.lungs = 0.6; // so many seconds before a blow it begins to shout: as long as its longest shout takes to be at its loudest
     this.fed = 0; // how sick it is of being hit
     this.dormant = !!o.sleep;
     this.state = this.dormant ? 'idle' : 'calm';
@@ -129,6 +130,10 @@ class Creature extends Foe {
       fn();
     }
   }
+  // a clip knows when its body meets the floor, and how heavily. lands: [[seconds, weight, a sound of its own, how loud], …]
+  lands(m) {
+    m.lands.forEach(([t, w, snd, v], i) => this.at(t, 'land' + i, () => Impact.land(this.pos, w, { snd, v })));
+  }
   clock(dt) {
     const m = this.clip,
       W = this.warp;
@@ -210,7 +215,7 @@ class Creature extends Foe {
       // it cries out with the blow, and again with a later one if there is time to draw breath
       if (m.swing !== false && !this.ev['c' + i] && (!i || (this.ct > m.hit[i - 1][1] && h[0] - m.hit[i - 1][1] > 0.35))) {
         const left = this.until(h[0]);
-        if (left < 0.6) {
+        if (left < this.lungs) {
           this.ev['c' + i] = 1;
           this.voice('attack', m, { top: max(0, left - 0.05), i });
         }
@@ -549,6 +554,7 @@ class Creature extends Foe {
       w = this.want,
       c = this.clip;
     if (c) this.clock(dt);
+    if (c && c.lands) this.lands(c);
     if (S === 'attack') this.attack(dt);
     else if (S === 'fight') this.fight(dt);
     else if (S === 'calm') {
