@@ -38,8 +38,8 @@ const lets = async (n, w) => {
   });
   return seen;
 };
-const comes = async id => {
-  const f = await G.spawnFoe(id, { x: p.pos[0] + 2.4, z: p.pos[2] + 2.4, yaw: PI, guest: true, trait: false, seed: 4 });
+const comes = async (id, part) => {
+  const f = await G.spawnFoe(id, { x: p.pos[0] + 2.4, z: p.pos[2] + 2.4, yaw: PI, guest: true, trait: false, seed: 4, part });
   check(f, 'no ' + id);
   f.dormant = false;
   await E.go(2, alive);
@@ -77,9 +77,9 @@ const does = async (f, name, o, until) => {
 
 // ───── every creature, every move that is a blow
 report.blows = {};
-for (const id of Object.keys(Bestiary.defs)) {
-  if (/abbess|hermit|ebb|tamsin|sisters/.test(id)) continue; // keepers: below, and tests/hermit.js, tests/ebb.js, tests/tamsin.js, tests/sisters.js
-  const f = await comes(id);
+for (const [id, part] of [...Object.keys(Bestiary.defs).filter(id => id !== 'sisters').map(id => [id]), ['sisters', 'treble'], ['sisters', 'bass']]) {
+  if (/abbess|hermit|ebb|tamsin/.test(id)) continue; // keepers: below, and tests/hermit.js, tests/ebb.js, tests/tamsin.js
+  const f = await comes(id, part);
   let n = 0,
     cries = 0;
   for (const name of Object.keys(f.moves)) {
@@ -105,7 +105,7 @@ for (const id of Object.keys(Bestiary.defs)) {
     if (f.state === 'attack') f.ready(1);
     await E.go(0.3, alive);
   }
-  report.blows[id] = [n, cries];
+  report.blows[part ? f.name : id] = [n, cries];
   G.removeFoe(f.spot || f);
   await E.go(0.2);
 }
