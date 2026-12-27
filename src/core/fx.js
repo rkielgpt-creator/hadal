@@ -60,13 +60,15 @@ const MAXP = 1500,
     // o: {p,v,t(ype),s(ize),s1(end size),c[r,g,b],a(lpha 0=additive),l(ife),g(ravity),d(rag),st(retch),r(ot),w(spin),up(delay before gravity flips),fl(oor)}
     add(o) {
       if (this.list.length > MAXP - 260) return;
-      o.t0 = o.l;
-      o.sd = random();
-      o.r = o.r === undefined ? rnd(TAU) : o.r;
-      o.p = o.p.slice();
-      o.v = o.v ? o.v.slice() : [0, 0, 0];
-      this.list.push(o);
-      return o;
+      // Every particle in the list is one and the same kind of thing, whatever it was asked for with: read and counted down for each of them in every
+      // frame, a number in a thing of many kinds is put on the heap anew each time it is looked at, and one in a thing of one kind is not
+      const sd = random(),
+        q = {
+          p: o.p.slice(), v: o.v ? o.v.slice() : [0, 0, 0], c: o.c, l: o.l, t0: o.l, sd, r: o.r === undefined ? rnd(TAU) : o.r,
+          t: o.t, s: o.s, s1: o.s1, a: o.a, g: o.g, d: o.d, st: o.st, w: o.w, up: o.up, fl: o.fl, sw: o.sw, fi: o.fi, hold: o.hold,
+        };
+      this.list.push(q);
+      return q;
     },
     step(dt) {
       const L = this.list;
