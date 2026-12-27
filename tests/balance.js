@@ -2,6 +2,7 @@
 // A scripted player fights with late, imperfect hands, to compare one set of rules with another on the same script. Not a judge of fun, and its
 // numbers are only worth something beside each other. SKILL: how many blows it sees coming. PLAIN=1 turns off winning back and slack water.
 // MODE=hermit|ondrel: the bigger fights of the first shore. Their tells are not read from their moves: SKILL is the share of blows rolled through.
+// MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, and which of its moves landed.
 // MODE=rooms: the fights of a region as they stand (WHERE), one life each. Every dare is taken by a player who does nothing special to win it.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
 await boot();
@@ -151,7 +152,29 @@ if (BOSS) {
     }
     return G.beacons.find(b => b.on && b.node != null);
   };
-  if (MODE === 'traits') {
+  if (MODE === 'duel') {
+    // each creature by itself on open ground against a fresh hero, with as many of them as it says
+    World.height = () => 0;
+    World.collide = (x, z) => [x, z];
+    out.duel = {};
+    for (const w of (ENV.WHO || 'chorister,hollow').split(',')) {
+      const [id, n] = w.split('*'), by = {}, was = { ...seen };
+      let won = 0, secs = 0;
+      const off = Bus.on('hurt', e => e.by && e.by.move && (by[e.by.move] = (by[e.by.move] || 0) + 1));
+      for (let i = 0; i < RUNS; i++) {
+        fresh([0, 0, 0]);
+        G.clearFoes();
+        p.flask = 0;
+        const L = [];
+        for (let k = 0; k < (n || 1); k++) L.push(await G.spawnFoe(id, { x: (k - ((n || 1) - 1) / 2) * 2.4, z: 7, yaw: PI, seed: 31 * i + k }));
+        for (const f of L) f.rouse(true);
+        secs += life(() => null, () => L.every(f => f.dead), 120);
+        if (L.every(f => f.dead)) won++;
+      }
+      off && off();
+      out.duel[w] = { won: won / RUNS, secs: round(secs / RUNS), taken: round((seen.taken - was.taken) / RUNS), hits: +((seen.hits - was.hits) / RUNS).toFixed(1), by };
+    }
+  } else if (MODE === 'traits') {
     // the same pair of singers, one of them marked
     const b = await land('shoal'), at = Toll.spots(b);
     out.traits = {};

@@ -138,7 +138,7 @@ class Gleaner extends Beast {
   constructor(assets, row, o) {
     super(assets, row, {
       kind: 'gleaner',
-      hp: 132,
+      hp: 176,
       stanceMax: 74,
       mass: 1.55,
       flinch: 17,

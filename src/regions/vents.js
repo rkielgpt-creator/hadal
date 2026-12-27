@@ -40,7 +40,7 @@
     packs: ['env_vents'],
     chain: ['vents.gate', [2, 3], 'vents.canteen', [2, 3], 'vents.northface', [2, 3], 'vents.lair'],
     rooms: { fight: 4, quiet: 2, vista: 0.8, treasure: 1 },
-    foes: { chorister: 2.4, hollow: 3.2, mourner: 1.2 },
+    foes: { chorister: 2.4, hollow: 3.2, mourner: 1.2, penitent: 3.4 },
     fork: 0.5,
     side: 0.6,
     way: { w: [2, 2.7], len: [15, 26], bend: 0.7, lamps: 12 },

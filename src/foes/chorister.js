@@ -988,7 +988,8 @@ class DrownedCloth {
 class Chorister extends Walker {
   constructor(assets, row, o) {
     const seed = o.seed === undefined ? random() * 1000 : o.seed,
-      part = o.part || (o.only ? 'tenor' : pick(['tenor', 'tenor', 'treble', 'bass'])),
+      // the same one has the same voice every time you meet it
+      part = o.part || (o.only ? 'tenor' : ['tenor', 'tenor', 'treble', 'bass'][o.seed === undefined ? (random() * 4) | 0 : (gmix(o.seed, 29) >>> 0) % 4]),
       V = VOICES[part];
     super(assets, row, {
       kind: 'chorister',
@@ -1060,7 +1061,8 @@ class Chorister extends Walker {
       this.cry = m.hit[0][0] - 0.34;
     } else if (what === 'notice') Snd.play('choirCut', { ...at, r: this.note });
     else if (what === 'hurt' && random() < 0.6) Snd.play('choirHurt', at);
-    else if (what === 'open' || what === 'stab') Snd.play('choirCry', { ...at, v: 0.9 });
+    else if (what === 'open') Snd.play('choristerStagger', at);
+    else if (what === 'stab') Snd.play('choirCry', { ...at, v: 0.9 });
     else if (what === 'die') Snd.play('choirDie', at);
   }
   // ───── alone: one line, then the arm comes down, and it listens for the reply
@@ -1073,13 +1075,15 @@ class Chorister extends Walker {
       this.singing = damp(this.singing, 1, 1.6, dt);
       if (!this.sung) {
         this.sung = 1;
-        Snd.play('choirHum', { p: this.pos, r: this.note, v: 0.9 });
+        // mostly to itself; now and then the whole line, for anybody who is left
+        Snd.play(random() < 0.25 ? 'choristerCall' : 'choirHum', { p: this.pos, r: this.note, v: 0.9 });
       }
       if (this.lineT < 0) {
         this.line = 'listen';
         this.lineT = rnd(2.2, 4.5);
         this.singing = 0.3;
         this.sung = 0;
+        if (random() < 0.5) G.after(0.9, () => !this.dead && !this.roused && Snd.play('choristerIdle', { p: this.pos, r: this.note }));
         Choir.done(this);
         const n = Choir.near(this, 26);
         this.toward = n.length ? yawOf(this.pos, pick(n).pos) : this.yaw + rnd(-1.4, 1.4);

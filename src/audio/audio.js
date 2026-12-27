@@ -11,7 +11,7 @@ const Snd = {
   lastAt: {}, // where that was, and how loud
   turn: {}, // a shuffled hand of each sound's takes: none comes twice until all have been
   missed: new Set(),
-  folded: {}, // name → what decodes it, for sounds hardly ever heard
+  folded: {}, // name → what decodes it, for long sounds heard now and then. They are let go again when nobody has asked for a while
   live: new Set(), // what is sounding: { lv, src, g }
   lean: false, // a phone or tablet: fewer at once, thinner layers
   pos: [0, 0, 0],
@@ -212,14 +212,15 @@ const Snd = {
       .then(u =>
         Promise.all(
           Object.keys(k.at).map(async n => {
-            const a = k.at[n],
-              open = async () => {
-                const b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
-                if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100) };
-              };
+            const a = k.at[n];
+            let coming = null;
+            const open = async () => {
+              const b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
+              if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100), used: this.now() };
+            };
             // a phone keeps two of every three new takes, and what is hardly ever heard stays folded until it is asked for
             if (this.lean && p === 'more_core' && /[369]$/.test(n)) return;
-            if (SELDOM.has(n)) this.folded[n] = open;
+            if (SELDOM.has(n) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
             else await open();
           }),
         ),
@@ -289,7 +290,7 @@ const Snd = {
     if (!all) return name;
     for (let k = 0; k < 2; k++) {
       const hand = this.turn[name] || (this.turn[name] = []),
-        i = hand.findIndex(n => this.buf[n]);
+        i = hand.findIndex(n => this.buf[n] || this.folded[n]);
       if (i >= 0) return (this.turn[name].was = hand.splice(i, 1)[0]);
       // deal again; the one just heard goes to the bottom
       const was = hand.was;
@@ -339,20 +340,20 @@ const Snd = {
     if (name === 'step' || name === 'stepWet') {
       if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet' });
     }
-    const n = this.pick(name),
+    const n = o.take || this.pick(name),
       s = this.buf[n];
     if (!s) {
       const w = this.where[n],
         f = this.folded[n];
       if (f) {
-        delete this.folded[n];
-        f().then(() => this.now() - t < 0.4 && this.play(name, { ...o, again: true }));
+        if (!o.again) f().then(() => this.now() - t < 0.4 && this.play(name, { ...o, take: n, again: true }));
       } else if (!w) this.lost(name);
       // on its way: better a moment late than not at all, but only a moment
       else if (!o.again) this.need(w).then(() => this.now() - t < 0.18 && this.play(name, { ...o, raw: true, again: true }));
       return null;
     }
     const h = o.p ? this.hear(o.p, { reach: o.reach }) : { g: 1, pan: o.pan || 0, far: 0, cut: 20000 };
+    if (o.tone) h.cut = Math.min(h.cut, o.tone);
     const v = (o.v === undefined ? 1 : o.v) * h.g,
       lv = s.lufs + 20 * Math.log10(Math.max(v, 1e-4));
     const ui = !!this.UI[name],
@@ -370,6 +371,7 @@ const Snd = {
     const src = c.createBufferSource(),
       g = c.createGain();
     src.buffer = s.b;
+    s.used = t;
     const slow = typeof G !== 'undefined' && G.slowT > 0.05 && !o.flat ? 1 - 0.3 * (1 - G.slowK) : 1,
       wob = o.r === undefined && !o.flat && !this.UI[name] ? 0.97 + Math.random() * 0.06 : 1;
     src.playbackRate.value = (o.r || 1) * slow * wob;
@@ -457,6 +459,14 @@ const Snd = {
           return this.play(id + w, { p: f.pos, ...o, r: (o.r || 0.95 + Math.random() * 0.1) * r });
         }
     return null;
+  },
+  // a creature's weapon goes through the air: its own, or that of the one whose voice it borrows, or any
+  swung(f, m) {
+    const plain = !m.swing || m.swing === 'swing',
+      n = plain && [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)),
+      heavy = m.heavy || /heavy|slam/.test(m.kind || '');
+    if (n) this.play(n, { p: f.pos, r: (heavy ? 0.86 : 0.97) * (0.94 + Math.random() * 0.12), v: heavy ? 1.05 : 0.9 });
+    else this.play(m.swing || 'swing', { p: f.pos, r: 0.78 + Math.random() * 0.12, v: 0.8 });
   },
   // a sound that goes on in one place
   at(name, p, o = {}) {
@@ -562,22 +572,24 @@ const Snd = {
         },
       };
     this.held.add(h);
-    this.need(this.where[name]).then(() => {
-      if (h.dead) return;
-      if (me.buf[name]) h.in = me.at(name, p, o);
-      else h.stop();
-    });
+    this.need(this.where[name])
+      .then(() => !me.buf[name] && me.folded[name] && me.folded[name]())
+      .then(() => {
+        if (h.dead) return;
+        if (me.buf[name]) h.in = me.at(name, p, o);
+        else h.stop();
+      });
     return h;
   },
   // something in one place that is only heard from time to time: a groan, a bell, somebody tying knots
   nowAndThen(name, p, o) {
     const me = this,
       h = {
-        t: Math.random() * 4,
+        t: o.every ? Math.random() * o.every[1] : Math.random() * 4,
         move(q, dt = 0) {
           if (q) p = q;
           if ((h.t -= dt) > 0) return;
-          h.t = 6 + Math.random() * 14;
+          h.t = o.every ? o.every[0] + Math.random() * (o.every[1] - o.every[0]) : 6 + Math.random() * 14;
           me.play(name, { p, v: o.v, r: o.r, reach: o.reach || 14, amb: true, keep: true });
         },
         vol(v) {
@@ -596,6 +608,25 @@ const Snd = {
   },
   // places with a voice of their own: what rooms ask for, and every fire near you. Only the closest few are sounding
   spots: [],
+  // things that sound when he goes through them, by room
+  brush: new Map(),
+  brushed(dt) {
+    if ((this.brushT = (this.brushT || 0) - dt) > 0) return;
+    this.brushT = 0.1;
+    const h = typeof G !== 'undefined' && G.player,
+      p = h && h.pos;
+    if (!p) return;
+    const was = this.brushAt || p,
+      v = Math.hypot(p[0] - was[0], p[2] - was[2]);
+    this.brushAt = [p[0], p[1], p[2]];
+    for (const l of this.brush.values())
+      for (const q of l) {
+        const near = Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) < q.r && Math.abs(q.p[1] - p[1]) < 2.5;
+        // faster is louder; standing in it, or being set down in it, is silent
+        if (near && !q.in && v > 0.05 && v < 2) this.play(q.name, { p, v: Math.min(1, 0.35 + v * 1.4), r: 0.92 + Math.random() * 0.16, raw: true });
+        q.in = near && (q.in || v > 0.05);
+      }
+  },
   spot(name, p, o = {}) {
     const q = { name, p, o, h: null };
     this.spots.push(q);
@@ -841,8 +872,11 @@ const Snd = {
       });
     return o.p;
   },
-  // let go of long pieces nobody will want soon
+  // let go of long sounds and pieces nobody will want soon
   tidy() {
+    const t = this.now();
+    for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30) delete this.buf[n];
+    if (this.lean) for (const p in this.packs) if (/^(foe|in)_/.test(p) && !(t - this.asked[p] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
     for (const n in this.cells) if (!keep.has(n) && this.cells[n].b) delete this.cells[n];
@@ -850,14 +884,19 @@ const Snd = {
   wanted() {
     const s = SCORE[this.place] || {},
       a = PLACES[this.place] || {},
-      l = [a.bed, s.bed, s.lean, s.title, ...(s.says || [])];
-    if (s.fight) l.push(...s.fight.cells, ...(s.fight.high || []));
+      // phrases are fetched one by one as their turn comes, and the rest of a fight once it has begun
+      l = [a.bed, s.bed, s.lean, this.calm && this.calm.isTitle && s.title];
+    if (s.fight) l.push(s.fight.cells[0], (s.fight.high || [])[0]);
     for (const id of this.expect || []) {
       const k = KEEPERS[id];
-      if (k) for (const f of k.form) l.push(...f.cells, ...(f.high || []), f.in, f.out);
+      if (k) l.push(...this.all(k.form[0]));
     }
+    const f = this.fight,
+      on = f && f.keeper && KEEPERS[f.id] && KEEPERS[f.id].form[f.part + 1];
+    if (on) l.push(...this.all(on));
     return l.filter(Boolean);
   },
+  all: f => [f.in, ...f.cells, ...(f.high || []), f.out],
   bands: [],
 
   // ───── where we are
@@ -871,6 +910,7 @@ const Snd = {
     const P = PLACES[id] || PLACES.shoal,
       rg = typeof Regions !== 'undefined' && Regions.defs[id];
     this.late = !!P.late;
+    this.expect = null;
     this.past = [];
     for (const q of this.held) q.stop(0.4);
     // packs: this place, its creatures; the rest is let go
@@ -882,8 +922,13 @@ const Snd = {
       ...(P.packs || []),
       'kit_' + ((SCORE[id] && SCORE[id].fight && SCORE[id].fight.kit) || ''),
     ]);
-    if (rg) for (const f in rg.foes || {}) want.add('foe_' + f);
-    if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f)).add('foe_' + f.story);
+    if (this.lean) this.lookT = 0; // a phone opens what a creature needs when it comes near (attend)
+    else {
+      if (rg) for (const f in rg.foes || {}) want.add('foe_' + f);
+      if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f)).add('foe_' + f.story).add('in_' + this.inner(f));
+      // most of what walks here is drowned, or empty
+      want.add('in_drowned').add('in_hollow');
+    }
     for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(P);
@@ -1080,6 +1125,8 @@ const Snd = {
     if (this.fight) this.fight.stop(0.25);
     if (this.track !== 'hermit' && this.track !== 'boss' && this.track !== 'boss2') this.track = 'keeper';
     this.fight = new Fight(this, k.form[i], { id, part: i, keeper: true });
+    // and what comes after it, while there is time
+    this.after(5, () => this.fight && this.fight.id === id && this.wanted().forEach(n => this.cell(n)));
   },
   // get a keeper's music ready before the doors open
   expects(...ids) {
@@ -1182,6 +1229,11 @@ const Snd = {
         }
     for (const h of this.held) h.move(null, dt);
     this.around(dt);
+    this.brushed(dt);
+    if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
+      this.tidyT = 20;
+      this.tidy();
+    }
     // she stayed; nobody has told her heart. It stops when the Deacon does
     if (PLACES[this.place] && PLACES[this.place].heart && !this.stilled && (this.whaleT = (this.whaleT || 0) - dt) < 0) {
       this.whaleT = PLACES[this.place].heart;
@@ -1190,15 +1242,21 @@ const Snd = {
     }
     if ((this.lookT = (this.lookT || 0) - dt) < 0 && typeof G !== 'undefined' && G.foes) {
       this.lookT = 1.5;
-      for (const f of G.foes) {
-        if (f.dead) continue;
-        this.need('foe_' + this.kind(f));
-        if (f.story) this.need('foe_' + f.story); // what is said of one alone, where many share a voice
-        if (f.throat || !this.has(this.kind(f) + 'Hurt')) this.need('foe_' + this.lent(f));
-      }
+      for (const f of G.foes) if (!f.dead) this.attend(f);
     }
     this.small(dt);
   },
+  // the packs a creature needs. A phone has them only while it is near: a keeper's alone can be nine megabytes
+  attend(f) {
+    if (this.lean && f.pos && Math.hypot(f.pos[0] - this.pos[0], f.pos[2] - this.pos[2]) > 55) return;
+    const l = ['foe_' + this.kind(f)],
+      i = this.inner(f);
+    if (f.story) l.push('foe_' + f.story); // what is said of one alone, where many share a voice
+    if (f.throat || !this.has(this.kind(f) + 'Hurt')) l.push('foe_' + this.lent(f));
+    if (i) l.push('in_' + i); // what it is full of
+    for (const p of l) (this.asked[p] = this.now()), this.need(p);
+  },
+  asked: {},
   // the lantern's small life, a kindled beacon's hum, your own heart
   small(dt) {
     if (typeof G === 'undefined' || !G.player || !G.player.pos) return;
@@ -1256,9 +1314,10 @@ class Calm {
     });
   }
   names() {
-    return [];
+    return this.next ? [this.next] : [];
   }
   title(v) {
+    if (v !== this.isTitle) this.next = null;
     if (v && !this.isTitle) this.t = this.s.now() + 1.5;
     this.isTitle = v;
   }
@@ -1303,13 +1362,20 @@ class Calm {
       this.bedT = t + (this.quiet ? 22 + Math.random() * 20 : 45 + Math.random() * 40);
       this.bed.vol(this.quiet ? 0 : this.bed.full, 4);
     }
-    if (t > this.t && hot < 0.12 && d.says && d.says.length) {
+    if (!d.says || !d.says.length || hot >= 0.12) return true;
+    // what is said next is chosen and fetched a little ahead
+    if (t > this.t - 6 && !this.next) {
       if (!this.order.length) {
         this.order = d.says.slice().sort(() => Math.random() - 0.5);
         if (this.order[0] === this.lastSay && this.order.length > 1) this.order.push(this.order.shift());
       }
-      const n = this.isTitle && d.title ? d.title : (this.lastSay = this.order.shift()),
+      this.next = this.isTitle && d.title ? d.title : (this.lastSay = this.order.shift());
+      s.cell(this.next);
+    }
+    if (t > this.t) {
+      const n = this.next,
         m = s.ix.cells[n];
+      this.next = null;
       this.say = s.once(n, { to: this.g });
       this.t = t + (m ? m.n / 44100 : 12) + (this.isTitle ? 9 : 9 + Math.random() * 24);
     }
@@ -1490,11 +1556,16 @@ if (typeof Bus !== 'undefined') {
   // sounds that rooms put in a place; the three ways out of the Shoal among them
   on('ground', ({ node: n }) => {
     if (!n || !n.sounds) return;
-    n.heard = n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }));
+    n.told = n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }));
+    // and the things that stand there (src/gen/heard.js)
+    if (!n.heard) return;
+    for (const q of n.heard.sounds) n.told.push(Snd.spot(q.name, q.p, { reach: 7, far: 24, every: q.every, r: 0.94 + Math.random() * 0.12 }));
+    if (n.heard.brush.length) Snd.brush.set(n, n.heard.brush);
   });
   on('unground', ({ node: n }) => {
-    for (const q of (n && n.heard) || []) q.remove();
-    if (n) n.heard = null;
+    for (const q of (n && n.told) || []) q.remove();
+    if (n) n.told = null;
+    Snd.brush.delete(n);
   });
   // a fork: each half-shape can be heard for what it might be
   let forks = [];

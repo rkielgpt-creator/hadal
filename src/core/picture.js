@@ -1,0 +1,56 @@
+// ───────────────────────── pictures of surfaces: all that a sculpture had, laid over a few triangles ─────────────────────────
+// tools/baker/atlas.mjs unwraps a creature and paints three images: its fine relief, its colours, its roughness beside its metal. The browser unpacks
+// them on its own time; here they are set together on the graphics card as one texture of two layers:
+//   0  what to add to the smooth normal, in the pose the body was made in (x y z about grey), and roughness      1  colour, and metal
+// A mesh whose picture has not come yet is drawn with the colours of its vertices, and so are its shadow, its reflection and its distant version.
+const FS_PICTURE = `in vec2 uv;layout(location=0) out vec4 a;layout(location=1) out vec4 b;uniform sampler2D uR;uniform sampler2D uC;uniform sampler2D uM;
+void main(){float e=.5/float(textureSize(uM,0).x),x=clamp(uv.x*.5,e,.5-e);a=vec4(texture(uR,uv).rgb,texture(uM,vec2(x,uv.y)).r);b=vec4(texture(uC,uv).rgb,texture(uM,vec2(x+.5,uv.y)).r);}`;
+class Picture {
+  // L: the three images. size: of the texture, which may be smaller than theirs
+  constructor(L, size) {
+    const P = Picture,
+      t = texture({ w: size, h: size, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, mips: true, aniso: 4 }),
+      src = L.map(i => {
+        const s = texture({ w: i.width, h: i.height, ifmt: gl.RGBA8 });
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, i);
+        if (i.close) i.close();
+        return s;
+      }),
+      on = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE].filter(k => gl.isEnabled(k));
+    P.prog = P.prog || new Program('picture', FSV, FS_PICTURE);
+    P.fbo = P.fbo || gl.createFramebuffer();
+    for (const k of on) gl.disable(k);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.fbo);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t.t, 0, 0);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, t.t, 0, 1);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.viewport(0, 0, size, size);
+    P.prog.use().set('uR', src[0]).set('uC', src[1]).set('uM', src[2]);
+    fsTri();
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, null, 0, 0);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, null, 0, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const k of on) gl.enable(k);
+    for (const s of src) s.free();
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    this.size = size;
+    this.t = t.t;
+    this.target = t.target;
+    this.free = t.free;
+  }
+  // m: { size, jpg: [[offset, length], …] } as the pack has it. Runs among the other heavy work (sys/work.js)
+  static *unpack(bin, m) {
+    if (typeof createImageBitmap !== 'function') return null; // no pictures here (tools/dry.mjs)
+    const L = yield Promise.all(m.jpg.map(([o, n]) => Picture.image(new Blob([bin.subarray(o, o + n)], { type: 'image/jpeg' }))));
+    return new Picture(L, R.q ? m.size : m.size >> 1);
+  }
+  static image(blob) {
+    // numbers, not a photograph: nobody may correct its colours
+    return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => createImageBitmap(blob));
+  }
+}

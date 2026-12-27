@@ -120,6 +120,9 @@ in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d;flat out vec4 vI;
 uniform mat4 uM;
 #endif
 uniform mat4 uVP;uniform vec3 uLo;uniform float uExt;uniform float uFar;${GORE.vd}
+#ifdef PIC
+layout(location=12) in vec2 a_uv;out vec2 vPc;
+#endif
 #ifdef BORN
 out float vQ;
 #endif
@@ -167,6 +170,9 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
 #if defined(REFL)&&!defined(SKIN)
  if(uBorn.w>0.)p.y=mix(-1.,p.y,smoothstep(.15,.95,bec(p))); // in the water a thing that becomes simply rises
 #endif
+#ifdef PIC
+ vPc=a_uv;
+#endif
 #ifndef DEPTH
  vP=p;vN=n;vR=R;vC=a_col;vK=a_mat;
  #ifdef SWAY
@@ -199,6 +205,9 @@ in mat3 vR;
 #endif
 uniform sampler2DArray uDet;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
+#ifdef PIC
+in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
+#endif
 uniform vec4 uFront;uniform vec3 uBnC;
 #ifdef BORN
 in float vQ;uniform vec4 uBorn;uniform vec4 uBorn2;uniform vec3 uSilt;
@@ -235,7 +244,11 @@ void main(){
  if(vP.y<uClipY)discard;
  #endif
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 n0=normalize(vN);
- vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;
+ vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
+ #ifdef PIC
+ // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
+ if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.)),b=texture(uPic,vec3(vPc,1.));nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
+ #endif
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
  vec4 a1=texture(uArt,vU),a2=texture(uArt2,vU);if(a1.a<.5)discard;alb=a1.rgb*a1.rgb*uTint;rough=max(a2.r,.06);metal=a2.g;em=a2.b;sss=.18;
@@ -258,7 +271,7 @@ void main(){
  #ifdef TERRAIN
  vec3 dn2;vec4 d2=tri(vB*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);metal=0.;
  #endif
- vec3 n1=normalize(n0+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
+ vec3 n1=normalize(nm+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
  #endif
  if(!gl_FrontFacing)N=-N;
  vec3 Ng=normalize(vR*n0);

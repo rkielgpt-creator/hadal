@@ -193,7 +193,7 @@ class Creature extends Foe {
         this.ev['w' + i] = 1;
         this.hitOn = {};
         this.la = null;
-        if (m.swing !== false) Snd.play(m.swing || 'swing', { p: this.pos, r: rnd(0.78, 0.9), v: 0.8 });
+        if (m.swing !== false) Snd.swung(this, m);
       }
       if (this.ct >= h[0] && this.ct <= h[1]) this.bite(m, i);
     }
@@ -332,8 +332,7 @@ class Creature extends Foe {
     return 'flesh';
   }
   bleed(h) {
-    FX.ichor(h.p, h.dir, h.heavy ? 34 : 20, this.blood);
-    Snd.play('hitFlesh', { p: this.pos, v: h.heavy ? 1.1 : 0.85, r: rnd(0.92, 1.08) });
+    FX.ichor(h.p, h.dir, h.heavy ? 34 : 20, this.blood); // what it sounds like: src/audio/strikes.js
   }
   // thrown back, and round the place it was struck. Bodies add their own part
   shove(h, f) {

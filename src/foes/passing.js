@@ -67,6 +67,7 @@ const Passing = {
       if (f.end === 'burnt') return FX.embers(q, n + 1, 0.6);
       if (is === 'drowned' && random() < 0.5) return FX.embers(q, n, 0.32, [1.25, 0.6, 0.22]); // its roe drifts off
       if (is === 'light') return FX.embers(q, n + 1, 0.5, [0.7, 1.7, 1.9]);
+      if (is === 'slag') return random() < 0.35 ? FX.dust(q, 1, 0.3, [0.085, 0.058, 0.045]) : FX.embers(q, n, 0.5, [1.9, 0.5, 0.1]);
       if (is === 'wax') return FX.embers(q, n, 0.4, [1.8, 1.2, 0.5]);
       if ((is === 'stone' || is === 'silt' || is === 'wood' || is === 'rope') && random() < 0.2) return FX.dust(q, 2, 0.3, [0.1, 0.09, 0.075]);
     }
@@ -135,6 +136,31 @@ const Passing = {
         for (let i = 0; i < 3; i++) Debris.throwChips(p, vnorm([rnd(-1, 1), 0.8, rnd(-1, 1)]), 'bronze', 9);
         for (let i = 0; i < 3; i++) Spill.burst(this.place(f), [rnd(-0.5, 0.5), 0.8, rnd(-0.5, 0.5)], { blood: 'blood', amount: 1.2, speed: 2.6, wide: 0.8 });
       });
+    },
+    // let off. The fire goes down in it, the crust closes over the last of it, ticking as it cools, and then there is nothing in there to hold it up
+    penitent(f, t) {
+      [1.35, 1.62, 1.95, 2.2, 2.5, 2.75].forEach((s, i) =>
+        this.at(f, s, i, () => {
+          const p = this.place(f);
+          Snd.play('drip', { p, v: 0.5, r: 1.5 - 0.12 * i });
+          FX.embers(p, 3, 0.4, [1.6, 0.4, 0.08]);
+        }),
+      );
+      for (const h of f.hides || []) h.ember = -0.93 * smooth(1.2, 2.9, t);
+      const c = f.disv || 0;
+      [0.04, 0.22, 0.42, 0.62].forEach((s, i) => {
+        if (c < s) return;
+        this.at(f, 0, 'fall' + i, () => {
+          for (let k = 0; k < 2; k++) {
+            const p = this.place(f);
+            Debris.throwChips(p, [rnd(-0.5, 0.5), 0.35, rnd(-0.5, 0.5)], 'slag', 9);
+            FX.dust(p, 3, 0.45, [0.085, 0.058, 0.045]);
+          }
+          Snd.play('crackStone', { p: f.core(), v: 0.6 - 0.08 * i, r: 0.75 + 0.07 * i });
+          if (i === 1) Stains.add(f.pos[0], f.pos[2], 0.62, { kind: 'scorch', col: [0.008, 0.006, 0.006], k: 0.8 });
+        });
+      });
+      return 1;
     },
     // old keels and pitch, and a crown of lit candles: he burns from inside, as ships do
     ebb(f, t, dt) {

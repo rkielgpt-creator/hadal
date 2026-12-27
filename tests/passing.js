@@ -59,7 +59,7 @@ const die = async (id, how, inside) => {
   if (how === 'burnt' && !cold) must(edge === 1, id + ' burns without embers');
   report[`${inside || id} ${how}`] = +f.passT.toFixed(1);
 };
-for (const id of ['chorister', 'gleaner', 'mourner', 'hollow', 'hound', 'widow']) for (const how of ['burnt', 'hewn', 'spent']) await die(id, how);
+for (const id of ['chorister', 'gleaner', 'mourner', 'hollow', 'hound', 'widow', 'penitent']) for (const how of ['burnt', 'hewn', 'spent']) await die(id, how);
 for (const inside in INSIDE) must(Passing.stuff[inside] || ['blubber', 'jelly', 'marrow'].includes(inside), 'nobody said how ' + inside + ' dies');
 for (const inside of ['wood', 'stone', 'light', 'wax', 'silt', 'rope']) for (const how of ['hewn', 'burnt']) await die('chorister', how, inside);
 return report;

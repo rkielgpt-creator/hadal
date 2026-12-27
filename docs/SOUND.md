@@ -10,6 +10,12 @@ Hadal's sounds are computed, never recorded. The program that made those up to 0
 
 For more, call `Snd.voice(this, 'idle')`, or `'step'`, `'swing'`, `'wind'`, `'attack'`, `'heavy'`, `'hurt'`, `'open'`, `'die'`. Any other word is used as it is: `Snd.voice(this, 'Bite')` plays `widowBite`.
 
+Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` if there is one.
+
+**A blow** needs nothing. `src/audio/strikes.js` reads the wound and builds the sound from it: the surface that was struck (`MATTER`), what is inside (`INSIDE`), how squarely, how hard and how far along the blade, then how long and deep the cut was, whether it reached bone, and what runs out and lands on the floor. So say what a creature is made of with `Wounds.body` (docs/WOUNDS.md) and do not play `hitFlesh` yourself. A new surface gets a line in `MET`, a new fluid one in `FALLS`, a new inside a pack `in_NAME` with `inName` and `outName`, and `ARMED` says what a creature hits the hero with.
+
+**A thing that stands in rooms:** give its mesh a line in `src/gen/heard.js` and every room that has one can be heard: `HEARD` for what it does by itself, `BRUSHED` for what sounds when he walks through it. A room has at most four such voices, first those of things placed by hand. `node tools/dry.mjs tests/heard.js --seed 112` lists them and names the rooms that have none.
+
 **Anything else:** `Snd.play('name', { p: [x, y, z], v: 0.8, r: 1.1 })`. `v` is level, `r` is pitch, `reach` is how far it carries in metres. Leave `p` out for menus. A name with numbered takes (`hitFlesh1`, `hitFlesh2` …) is asked for without the number.
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
@@ -22,11 +28,13 @@ For more, call `Snd.voice(this, 'idle')`, or `'step'`, `'swing'`, `'wind'`, `'at
 
 **Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
 
+**Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). Never fold a sound that warns of a blow.
+
 A name that does not exist is silent for the player and a warning in the console of `dev.html`.
 
 ## Making a new sound
 
-Add a recipe under the pack it belongs to: `core` is always loaded, `moments` too, `foe_NAME` comes with the creature, `amb_REGION` with the place.
+Add a recipe under the pack it belongs to: `core` is always loaded, `moments` too, `foe_NAME` comes with the creature, `in_NAME` with creatures that have that inside, `amb_REGION` with the place.
 
 ```js
 eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1], [burst(0.1, r, 3000, 0.7, 0.04), 0, 0.8]) },
