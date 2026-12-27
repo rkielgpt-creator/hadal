@@ -39,7 +39,7 @@ const SPILL_LOOK = {
   blood: { near: [0.112, 0.0032, 0.0021], ab: [260, 2300, 2700], milk: 1250, dark: 1.02, neu: 0.7, froth: 0.03, live: 0.17, web: 0.85 },
   water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.7, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
-  oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.22, web: 1.1, f0: 0.05, neu: 0.85, go: 0.85 },
+  oil: { near: [0.46, 0.23, 0.032], ab: [30, 150, 900], milk: 42, froth: 0.03, live: 0.22, web: 1.1, f0: 0.06, neu: 0.7, go: 0.85 },
   wax: { near: [0.8, 0.68, 0.5], ab: [60, 110, 220], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
   silt: { near: [0.3, 0.28, 0.22], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
   light: { near: [0.12, 0.72, 0.95], ab: [40, 12, 10], milk: 90, froth: 0, live: 0.27, web: 1, neu: 0, go: 0.6 },
@@ -1226,12 +1226,12 @@ const HAZE_LOOK = {
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
   wax: { c: [0.27, 0.245, 0.2], d: 1.3, drag: 5, rise: -0.6, edge: 0.7 },
-  silt: { c: [0.15, 0.14, 0.11], d: 6, drag: 3, rise: -0.06, edge: 0.7 },
+  silt: { c: [0.15, 0.14, 0.11], d: 6, drag: 3, rise: -0.06, edge: 0.5 },
   light: { c: [0.05, 0.3, 0.42], d: 1.6, drag: 2.2, rise: 0.35, edge: 0.9, glow: 0.42 },
   ink: { c: [0.024, 0.023, 0.032], d: 46, drag: 2.6, rise: 0.05, edge: 0.4 },
   slag: { c: [0.05, 0.042, 0.038], d: 4, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.1 },
   bell: { c: [0.09, 0.07, 0.05], d: 3, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.12 },
-  dust: { c: [0.23, 0.21, 0.17], d: 6.5, drag: 3.2, rise: -0.05, edge: 0.7 },
+  dust: { c: [0.23, 0.21, 0.17], d: 6.5, drag: 3.2, rise: -0.05, edge: 0.5 },
 };
 const VS_HAZE = `layout(location=0) in vec4 h_a;layout(location=1) in vec4 h_b;layout(location=2) in vec4 h_c;layout(location=3) in vec4 h_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;out vec3 vW;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;
 // a: middle, radius. b: colour, thickness. c: seed, churn, how far eaten away, glow. d: which way it is drawn out, softness
@@ -1245,12 +1245,12 @@ const FS_HAZE =
   `in vec3 vW;flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;out vec4 o;uniform sampler2D uZ;uniform sampler3D uNz;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uFw;uniform vec2 uHz; // how much of the light is taken as white, steps
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),uHz.x);}
-// how much of it there is at u (the middle is 0, the edge 1 from it): round heads on round heads, as a cloud has, turned over slowly
-float den(vec3 u,bool fine){float l=dot(vD.xyz,vD.xyz);vec3 al=vD.xyz*(dot(u,vD.xyz)/max(l,1e-4)),v=u+(u-al)*1.4*l;float e=1.-dot(v,v);if(e<=0.)return 0.;vec3 q=(u-al*.7*l)*(.34+.34*l)+vec3(vC.x*7.3,vC.x*3.1,vC.x*5.7);
+// how much of it there is at u (the middle is 0, the edge 1 from it): round heads on round heads, as a cloud has, turned over slowly. Powder (softness .5) was never one ball: it is pulled out of shape and torn
+float den(vec3 u,bool fine){float e0=1.-dot(u,u);if(vD.w==.5)u+=(texture(uNz,u*.33+vC.x*5.3).gba-.5)*1.5;float l=dot(vD.xyz,vD.xyz);vec3 al=vD.xyz*(dot(u,vD.xyz)/max(l,1e-4)),v=u+(u-al)*1.4*l;float e=min(1.-dot(v,v),e0*2.2);if(e<=0.)return 0.;vec3 q=(u-al*.7*l)*(.34+.34*l)+vec3(vC.x*7.3,vC.x*3.1,vC.x*5.7);
  q+=(texture(uNz,q*.55+vec3(0.,-vC.y*.05,vC.y*.02)).gba-.5)*.42;
  if(vD.w<0.){vec3 g=texture(uNz,q*1.35+vec3(vC.y*.013)).gba-.5;float s=max(1.-length(g.xy)*5.2,.62-abs(g.z)*4.2);if(fine){g=texture(uNz,q*3.1+g*.5).gba-.5;s=s*.72+.40*(1.-length(g.yz)*4.2);}return smoothstep(0.,-vD.w,s*1.5+e*(.75-.35*vC.z)-1.02-vC.z*.18);}
  float b=texture(uNz,q+vec3(0.,-vC.y*.03,0.)).r;if(fine){vec4 f=texture(uNz,q*2.9+vC.y*.03);b=b*.60+f.r*.28+texture(uNz,q*7.3+f.gba*.35).r*.14;}else b=b*.60+.21;
- return smoothstep(0.,vD.w,e*(1.2-.5*vC.z)-(.47-b)*2.3-.46-vC.z*.5);}
+ return smoothstep(0.,vD.w,e*(1.2-.5*vC.z)-(.47-b)*(vD.w==.5?3.6:2.3)-.46-vC.z*.5);}
 void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot(oc,oc)+vA.w*vA.w;bool in_=h>0.;h=sqrt(max(h,0.));float t0=max(-b-h,.10),t1=min(-b+h,lz(texture(uZ,gl_FragCoord.xy/uRes).r)/max(dot(D,uFw),.05));in_=in_&&t1>t0;
  float N=uHz.y,dt=(t1-t0)/N,t=t0+dt*(.3+.4*ign(gl_FragCoord.xy)),T=1.;vec3 S=vec3(0.),P=uEye+D*(t0+t1)*.5;
  float sh=visAt(P);vec3 L0=nt(uLC*cookieSoft(P)*sh)*(.16+.30*pow(clamp(dot(D,uL)*.5+.5,0.,1.),3.)),up=nt(uAmbU)*(.5+.5*sh),dn=nt(uAmbD)*(.5+.5*sh),pl=vec3(0.);
