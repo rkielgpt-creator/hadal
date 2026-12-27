@@ -356,7 +356,16 @@ function line() {
   return { ...m, pos: Float32Array.from(m.pos), nrm: Float32Array.from(m.nrm), col: Float32Array.from(m.col), mat: Float32Array.from(m.mat), lay: Uint8Array.from(m.lay), scl: Float32Array.from(m.scl), bi: Uint8Array.from(m.bi), bw: Float32Array.from(m.bw), idx: Uint32Array.from(m.idx) };
 }
 
-export default () => {
-  const [a, ra] = vael(), [b, rb] = vesper();
-  return { sisVael: a, sisVaelRig: ra, sisVesper: b, sisVesperRig: rb, sisLamp: lamp(), sisLine: line() };
+import { parts } from '../parts.mjs';
+import { rig as rig2 } from './sisters/_rig.mjs';
+import { HAIR as H2, BEHIND as B2 } from './sisters/vael_chains.mjs';
+export default async () => {
+  const [b, rb] = vesper();
+  return {
+    ...(await parts(import.meta.url, {
+      sisVael: ['./sisters/vael_body.mjs', './sisters/vael_cape.mjs', './sisters/vael_head.mjs', './sisters/vael_gallery.mjs', './sisters/vael_hair.mjs', './sisters/vael_legs.mjs', './sisters/vael_kit.mjs', './sisters/vael_hands.mjs'],
+      sisLamp: './sisters/lamp.mjs',
+    }, { name: 'sisMap', size: 2048 })),
+    sisVaelRig: rig2(H2, B2), sisVesper: b, sisVesperRig: rb, sisLine: line(),
+  };
 };

@@ -179,7 +179,7 @@ class Twolight extends Chorister {
     this.cloth = new DrownedCloth(this.rig, [
       ...[0, 1, 2, 3].map(k => ({ from: 1, first: 39 + k * 4, out: out(k) })),
       { from: 3, first: 55, out: [0, 0, -1] },
-      ...[0, 1, 2, 3].map(k => ({ from: 5, first: 22 + k * 4, out: vnorm([b[24 + k * 4][0], 0, b[24 + k * 4][2]]) })),
+      ...[0, 1, 2, 3].map(k => ({ from: b[22 + k * 4][3], first: 22 + k * 4, out: vnorm([b[24 + k * 4][0], 0, b[24 + k * 4][2]]) })),
     ]);
     this.cloth.chest = 0.15;
   }
