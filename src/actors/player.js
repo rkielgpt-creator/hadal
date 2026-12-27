@@ -65,6 +65,7 @@ class Player {
     this.flareK = 0;
     this.sp = 0;
     this.gone = 0;
+    Answer.clear();
     this.wary = 0;
     this.fallV = 0;
     this.airY = 0;
@@ -98,9 +99,10 @@ class Player {
     ];
   }
   // ───── moves
-  start(name, w = 16) {
+  // as: another clip that plays the same move. Rules go by the name of the move, the body by the clip
+  start(name, w = 16, as = name) {
     if (!HC[name]) return null;
-    const c = (this.clip = HC[name]);
+    const c = (this.clip = HC[as] || HC[name]);
     this.state = name;
     this.ct = 0;
     this.rootL = 0;
@@ -242,7 +244,7 @@ class Player {
     } else if (a === 'roll') {
       this.last = null;
       if (I.mag > 0.2) {
-        this.start('roll', 18);
+        this.start('roll', 18, (this.over = !this.over) ? 'roll' : 'rollL');
         this.moveYaw = this.rollTurn = I.yaw;
       } else this.start('back', 18);
       Snd.play('roll', { p: this.pos });
@@ -352,7 +354,8 @@ class Player {
     this.hurtT = max(0, this.hurtT - dt);
     const c0 = this.clip;
     if (this.stT <= 0 && !(c0 && c0.heavy)) this.st = min(100, this.st + (this.state === 'drink' ? 22 : 46) * M.regen * dt);
-    this.ghost = this.ghost > this.hp ? max(this.hp, this.ghost - (this.hurtT > 0 ? 0 : 38) * dt) : this.hp;
+    const owed = Answer.hold(this, dt); // what striking back would return
+    this.ghost = this.ghost > owed ? max(owed, this.ghost - (this.hurtT > 0 ? 0 : 38) * dt) : owed;
     if (this.healT > 0) {
       const d = min(this.healT, 80 * dt);
       this.healT -= d;
@@ -548,6 +551,10 @@ class Player {
     m.want = this.want;
     m.dir = this.dir;
     m.fight = !!(G.combat || lk || this.wary > 0);
+    m.foes = !!(G.combat || lk);
+    m.won = !m.shed && !m.foes && this.wary > 0 && this.wary < 3 && G.kills > (this.killed || 0);
+    if (m.shed || this.wary <= 0) this.killed = G.kills; // once for each fight
+    m.shed = false;
     m.hurt = this.dead ? 0 : smooth(0.36, 0.2, hp);
     m.spent = smooth(26, 6, this.st) * (this.dash ? 0 : 1);
     m.dash = this.dash && this.want > 0;
@@ -698,7 +705,7 @@ class Player {
     // walking off cuts the tail of a move
     if (!c.end && !this.cast.on && c.cancel !== undefined && t > c.cancel && I.mag > 0.35 && !c.stay && !c.walk) {
       if (c.next) this.comboT = 0.34;
-      this.stop(9);
+      this.stop(c.exit || 9);
     }
   }
   turnAndStep(c, st, t, dt) {
@@ -870,6 +877,7 @@ class Player {
       this.burnK = 1;
       this.flareK = 4;
       f.onBurn(this, c.dmg * this.mods.dmg * this.mods.ripo * (this.heat > 0 ? 1.2 : 1));
+      Answer.struck(this, 1e3, 'flesh'); // a finish returns all of it
       Growth.fire('riposte', { foe: f });
       const p = f.core();
       FX.flash(p, 2.6, [3, 1.5, 0.5], 0.4);
@@ -898,7 +906,9 @@ class Player {
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);
       if (!h) continue;
       this.hits.add(f);
-      const k =
+      const counter = Answer.blow(this),
+        k =
+          counter *
           (1 + (this.charge || 0) * 0.55) *
           (this.heat > 0 ? 1.25 : 1) *
           this.row *
@@ -910,7 +920,7 @@ class Player {
         dir = vnorm(vadd(dirY(yawOf(this.pos, f.pos)), [0, 0.15, 0])),
         sw = vsub(b, lb),
         swing = vlen(sw) > 1e-3 ? vnorm(sw) : dir;
-      const res = f.hurt((w[2] || c.dmg) * k * (1.6 - 0.6 * G.easy), c.poise * M.poise * (1 + this.charge), {
+      const res = f.hurt((w[2] || c.dmg) * k * (1.6 - 0.6 * G.easy), c.poise * M.poise * (1 + this.charge) * counter, {
         p: h.p,
         dir,
         swing,
@@ -921,6 +931,7 @@ class Player {
         lift: c.lift || 0,
         shove: c.shove || 0,
       });
+      Answer.struck(this, (w[2] || c.dmg) * k, res);
       if (c.shove && f.onShove) f.onShove({ dir, by: this, k: c.shove });
       Bus.emit('hit', { foe: f, dmg: c.dmg * k, heavy: !!c.heavy, part: h.part, p: h.p, move: this.state });
       const big = c.heavy || c.big;
@@ -959,6 +970,7 @@ class Player {
       if (!this.ev.dodged) {
         this.ev.dodged = 1;
         Growth.fire('dodge', { foe: h.foe });
+        Answer.dodged(this, t - c.iframe[0], h);
         G.dodged(h);
       }
       return 'dodge';
@@ -987,6 +999,7 @@ class Player {
     this.hp -= dmg;
     this.hurtT = 0.45;
     this.healT = 0;
+    Answer.took(this, dmg);
     this.wary = 5;
     const from = h.from || (h.foe && h.foe.pos) || this.pos,
       y = yawOf(this.pos, from),
@@ -1026,7 +1039,7 @@ class Player {
     const behind = abs(rel) > 1.75;
     let n = h.kind === 'slam' ? 'down' : h.kind === 'heavy' ? 'stagger' : 'hit';
     if (behind && HC[n + 'B']) n += 'B';
-    this.start(n, 20);
+    this.start(n, 20, this.flinch(n, rel));
     if (!small || behind) {
       this.turnY = behind && HC[n].reel !== undefined ? y + PI : y;
       this.turnT = 0.16;
@@ -1034,6 +1047,14 @@ class Player {
     this.inv = small ? 0.38 : 0.9;
     this.stT = 0.4;
     return 'hit';
+  }
+  // the side a blow came from shows; one from straight ahead lands differently from the last
+  flinch(n, rel) {
+    if (n === 'stagger') return (this.reeled = !this.reeled) ? 'stagger' : 'staggerT';
+    if (n !== 'hit') return n;
+    if (abs(rel) > 0.55) return rel > 0 ? 'hitL' : 'hitR';
+    const l = ['hit', 'hitL', 'hitR', 'hitG'].filter(q => q !== this.felt);
+    return (this.felt = pick(l));
   }
   parry(f) {
     this.st = min(100, this.st + 40);

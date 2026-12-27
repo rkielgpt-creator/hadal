@@ -1,0 +1,52 @@
+// node tools/dry.mjs tests/hero_moves.js --seed 112
+// Which body a move is given: flinches show the side a blow came from and do not repeat, every flinch has the rules of the first, rolls change
+// shoulder, and after the last kill he clears the blade once.
+await boot();
+step(30);
+UI.start(true, 0, 112);
+step(525);
+G.clearFoes();
+const p = G.player,
+  need = (ok, t) => {
+    if (!ok) throw Error(t);
+  },
+  same = (a, b, why) => {
+    for (const k of ['dur', 'cancel', 'root', 'iframe', 'stam', 'reel']) need(JSON.stringify(HC[a][k]) === JSON.stringify(HC[b][k]), `${b} ${why}: ${k}`);
+  },
+  now = () => Object.keys(HC).find(k => HC[k] === p.clip);
+for (const k of ['hitL', 'hitR', 'hitG']) same('hit', k, 'plays by other rules');
+same('stagger', 'staggerT', 'plays by other rules');
+same('roll', 'rollL', 'plays by other rules');
+const struck = (rel, kind) => {
+  p.reset([1.1, 0, 14.5], 0.1);
+  p.hp = 100;
+  p.takeHit({ dmg: 1, kind, from: [1.1 + sin(0.1 + rel) * 2, 0, 14.5 + cos(0.1 + rel) * 2] });
+  return now();
+};
+need(struck(1.2, 'light') === 'hitL' && struck(-1.2, 'light') === 'hitR', 'a flinch faces the wrong way');
+const seen = new Set();
+for (let i = 0, was; i < 60; i++) {
+  const k = struck(0, 'light');
+  need(k !== was, 'the same flinch twice running');
+  seen.add((was = k));
+}
+need(seen.size === 4, 'only ' + [...seen]);
+need(struck(0, 'heavy') !== struck(0, 'heavy'), 'the same stagger twice running');
+p.reset([1.1, 0, 14.5], 0.1);
+step(60);
+const f = await G.spawnFoe('hollow', { x: 1.1, z: 16.5, yaw: 3.2 });
+step(20);
+p.start('L1');
+f.hurt(9999, 999, { p: f.core(), dir: [0, 0, 1], swing: [0, 0, 1] });
+need(f.dead, 'the foe lived');
+let times = 0,
+  was = null;
+for (let i = 0; i < 480; i++) {
+  step(1);
+  const n = p.mo.fid && p.mo.fid.n;
+  if (n === 'i_shed' && was !== n) times++;
+  was = n;
+}
+need(times === 1, 'cleared the blade ' + times + ' times');
+if (App.err) throw Error(App.err);
+return 'hero moves ok';
