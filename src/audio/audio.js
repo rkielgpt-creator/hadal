@@ -1359,10 +1359,11 @@ const Snd = {
     for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(this.airOf(typeof World === 'undefined' ? null : World.node, this.pos));
+    this.onRoad = 0;
     if (this.bedOn) this.bedOn.stop(2);
     this.bedOn = null;
     if (P.bed) this.bedOn = this.loop(P.bed, this.amb, this.sea, 3);
-    this.evs = (P.events || []).map(e => ({ e, t: e.every[0] * Math.random() + 3 }));
+    this.evs = (P.events || []).map(e => ({ e, t: e.first ? e.first * (0.8 + 0.4 * Math.random()) : e.every[0] * Math.random() + 3 }));
     if (this.coda && this.track !== 'end') this.coda.stop(1.5);
     if (this.track === 'explore' || this.track === 'title') {
       const t = this.track;
@@ -1768,6 +1769,7 @@ const Snd = {
     this.meadows(dt);
     this.rising();
     this.stirring(dt);
+    this.lampRuns();
     this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
       this.tidyT = 20;

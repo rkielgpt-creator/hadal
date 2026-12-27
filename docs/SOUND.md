@@ -54,6 +54,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **What happens far off:** a line in the `events` of the place (`PLACES` in `score.js`): the sound, how seldom, how far away and how high above his feet. With `go: 3` it passes him at three metres a second, nearest halfway, so it crosses from one ear to the other; write such a sound so that it swells and sinks a little by itself. With `back: [2, 5]` another take of it answers from the other side after so many seconds. Behind walls it is fainter and duller.
 
+**What stands on the horizon** (docs/SKYLINE.md) is heard from where it stands, so the road can be followed by ear (`src/audio/horizon.js`). Its line in `events` has `at` instead of a distance: so many degrees to the right of the landmark, the same number as in `tools/baker/models/sky_*.mjs`, or several to choose from. `end: true` is for the landmark itself: it is louder the further along his road he is, and silent before the real one. `first: 10` lets it speak ten seconds after he has come. With `round: [56, 84, …]` one after another is heard, on five notes that belong together: these are the bells that hold up the sea. The lamp of the two lights sings on its line whenever it crosses and nobody fights, about every fourth time. Recipes: `tools/sound/recipes/horizon.mjs`, where `vast` puts a sound a mile away. A place whose road leads somewhere should have a sound with `first` and `end`. If something is moved in a sky, its number here moves with it; `tests/horizon.js` looks after the bells.
+
 **What lies on the ground:** a region's `coat` (docs/GROUND.md) crunches under a step, a roll and a fall wherever it is seen to lie: `Snd.lies` works out the same noise that the shader paints by. A new coat called `gravel` needs a sound called `underGravel` in the pack of its region.
 
 **What grows on the ground** (docs/UNDERGROWTH.md) is heard by the names of its kinds. A kind called `reeds` may have up to four sounds, kept in the pack of its region: `thruReeds` when a leg or a falling body goes through it, `treadReeds` when a foot comes down in the midst of it, `shyReeds` when it closes before him, `wakeReeds` when it lights up. The region has two more: `REGIONGrows` for new ground on which everything comes up, and the loop `REGIONMeadow` for where it stands thick. Only what is drawn is heard, so a phone, which draws less, hears less. All of this is in `src/audio/meadow.js`, the sounds in `recipes/growth.mjs`; `tests/meadow.js` walks through every kind.
@@ -92,6 +94,8 @@ What it plays is empty, so the listener takes a swish to be loudest after a thir
 `tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, what was cut off lies still, and one room answers at a time. Run it after touching the engine, a creature's `voice()`, or how things fall.
 
 `tests/wild.js` uses it too: what goes by crosses over, nothing small stirs in a fight, every kind of air has something that happens in it, and the ground and the fish sound as they are drawn.
+
+`tests/horizon.js` uses it: what stands on the horizon is heard from its side, whichever way he looks, the landmark is plainer at the end of the road than at its beginning, and the lamp goes from one side to the other.
 
 ## Making a new sound
 
