@@ -17,7 +17,7 @@ const SPILLS = {
   silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1, thick: 0.6 },
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
   ink: { is: 'ink', col: [0.004, 0.004, 0.009], c2: [0.025, 0.012, 0.045, 0.7], glow: 0, op: 1, run: 0.8, g: 3.5, lift: 0.12, all: 1, hold: 0.5, spread: 1.3, dry: 60, cloud: 1 },
-  slag: { is: 'slag', col: [1.0, 0.13, 0.012], c2: [0.05, 0.02, 0.015, 0.8], glow: 1.8, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
+  slag: { is: 'slag', col: [1.0, 0.13, 0.012], c2: [0.036, 0.027, 0.024, 0.8], glow: 1.8, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
   // what Tamsin and her work have for blood. It sets as what it is
   bell: { is: 'bell', col: [1.0, 0.2, 0.02], c2: [0.34, 0.19, 0.075, 0.8], glow: 2.1, op: 1, rough: 0.3, run: 0.85, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
   dust: { is: 'dust', col: [0.42, 0.38, 0.31], glow: 0, op: 1, rough: 1, run: 0, g: 6, hold: 0, spread: 0.7, dry: 0, dust: 1, thick: 0.6 },
@@ -2039,6 +2039,11 @@ const Spill = {
     if (g < -0.004) {
       if (r > 0.004) R.splash(x, z, 0.05 + r * 5, -0.015 - r * 2.2);
       if (r > 0.003) BloodWater.cloud(x, z, r * 9 * s.op, s);
+      if (s.hot && r > 0.002 && G.time - (this.hissT || 0) > 0.05) {
+        // it is quenched with a hiss: a wisp of steam stands up where it went in
+        this.hissT = G.time;
+        Haze.add(this.id('water'), [x, 0.02, z], B.vx[i] * 0.06, rnd(0.7, 1.5), B.vz[i] * 0.06, 0.02, rnd(0.12, 0.26), rnd(0.7, 1.5), 1.6, 0.3, 0);
+      }
     } else if (B.f[i] & 1 && r <= 0.0026) {
       // the finest leave no mark of their own, but here and there one stands for the shower it came in
       if (R.q && !s.dust && G.time - (this.showT || 0) > 0.02 && random() < 0.4 && !Stains.feed(x, z, 0.02, s)) {
@@ -2604,8 +2609,8 @@ const PLUME_LOOK = {
   dust: { k: 0.45, life: 8 },
   light: { k: 0.5, life: 9, glow: 1 },
   ink: { k: 3.4, life: 26 },
-  slag: { k: 0.7, life: 8 },
-  bell: { k: 0.6, life: 7 },
+  slag: { k: 0.9, life: 7, col: [0.045, 0.04, 0.037] }, // what was molten is quenched: grit and scale
+  bell: { k: 0.6, life: 6, col: [0.06, 0.045, 0.03] },
 };
 const VS_DYE = `uniform mat4 uVP;uniform vec4 uBx;out vec3 vP;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);vP=vec3(mix(uBx.x,uBx.z,q.x),0.,mix(uBx.y,uBx.w,q.y));gl_Position=uVP*vec4(vP,1.);}`;
 const FS_DYE =
@@ -2705,7 +2710,7 @@ const BloodWater = {
     q.s = s;
     q.L = L;
     q.sd = random();
-    for (let c = 0; c < 3; c++) q.col[c] = L.thread ? c2[c] * 1.5 : L.glow < 0 ? lies(s).col[c] : L.film ? s.col[c] * 1.3 : s.dust ? s.col[c] : look.near[c];
+    for (let c = 0; c < 3; c++) q.col[c] = L.col ? L.col[c] : L.thread ? c2[c] * 1.5 : L.glow < 0 ? lies(s).col[c] : L.film ? s.col[c] * 1.3 : s.dust ? s.col[c] : look.near[c];
     this.by.unshift(q);
   },
   step(dt) {
@@ -2795,26 +2800,27 @@ void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)d
   // what is too much to hold goes down the wall: a few runs, each from its own place and as far as there is liquid for it. Behind it lies a thin track with a rim on either side,
   // before it goes a round drop, which gets smaller the longer the track
   if(vE.z>.004&&p.y<r*.6)for(int i=0;i<5;i++){float fi=float(i),a=h(s+fi*3.7+2.),b=h(s+fi*5.1+7.),y=.25*r-p.y,L=vE.z*(i==0?1.:.12+.75*b*b)+.25*r;if(y<0.||y>L+.03)continue;
-   float wa=smoothstep(0.,.10,y),x=p.x-(a-.5)*r*(i==0?.6:1.7)-(texture(uCau,vec2(y*.9+a*7.,b*3.)).b-.5)*.055*wa-(texture(uCau,vec2(y*3.1-b*5.,a)).a-.5)*.014*wa,w0=(.0021+.0024*h(s+fi*9.1))*min(1.5,.55+r*16.)*(1.-.35*y/L),w=max(w0,px*.6),e=abs(x)/w,k=min(1.,w0/w);
-   float tr=smoothstep(1.15,.75,e)*smoothstep(L+w,L-w,y)*k;cv=max(cv,tr);t=max(t,tr*(.13+.42*exp(-pow((e-.72)/.26,2.)))*(.7+.6*texture(uCau,vec2(b,y*2.3)).a));
-   float ws=w0*mix(2.3,1.35,clamp(vE.z*2.,0.,1.)),u=max(ws,px*.6);vec2 q=vec2(x/u,(y-L)/(u*(y>L?1.1:3.6)));float ti=1.-dot(q,q);cv=max(cv,smoothstep(0.,.3,ti)*min(1.,ws/u));t=max(t,sqrt(max(0.,ti))*1.7*min(1.,ws/u));}}
+   float wa=smoothstep(0.,.10,y),st=smoothstep(0.,.022,y),x=p.x-(a-.5)*r*(i==0?.6:1.7)-(texture(uCau,vec2(y*.9+a*7.,b*3.)).b-.5)*.055*wa-(texture(uCau,vec2(y*3.1-b*5.,a)).a-.5)*.014*wa,w0=(.0021+.0024*h(s+fi*9.1))*min(1.5,.55+r*16.)*(1.-.35*y/L),w=max(w0,px*.6),e=abs(x)/w,k=min(1.,w0/w);
+   float tr=smoothstep(1.15,.75,e)*smoothstep(L+w,L-w,y)*k*st;cv=max(cv,tr);t=max(t,tr*(.13+.42*exp(-pow((e-.72)/.26,2.)))*(.7+.6*texture(uCau,vec2(b,y*2.3)).a));
+   float ws=w0*mix(2.3,1.35,clamp(vE.z*2.,0.,1.)),u=max(ws,px*.6);vec2 q=vec2(x/u,(y-L)/(u*(y>L?1.1:3.6)));float ti=(1.-dot(q,q))*st;cv=max(cv,smoothstep(0.,.3,ti)*min(1.,ws/u));t=max(t,sqrt(max(0.,ti))*1.7*min(1.,ws/u));}}
  else{ // the finest of it: a cloud of dots, thicker towards the middle of what struck here
   float ca=cos(vD.x),sa=sin(vD.x);vec2 q=vec2((p.x*ca+p.y*sa)/vD.y,p.y*ca-p.x*sa)/r;float l=dot(q,q);for(int j=0;j<3;j++){float fj=float(j),m=(9.+8.*fj)*r*5.;vec2 c=q*m+vec2(s,fj*7.3),id=floor(c),f=fract(c)-.5;float a=h(dot(id,vec2(1.7,5.3))+s),b=h(dot(id,vec2(3.1,.9))+s*2.);vec2 of=(vec2(a,b)-.5)*.5;float rr=.07+.20*a*b;
    float on=step(h(dot(id,vec2(.7,2.9))+s*3.),vD.w*exp(-l*4.5)*1.3-.03),R=max(rr,sf*m*.4),k=smoothstep(R,R*.55,length((f-of)*vec2(1./(1.+.6*(vD.y-1.)),1.)))*on*rr*rr/(R*R);cv=max(cv,k);t=max(t,k*.55);}}
  // its own shoulders, out of how thick it lies here and beside here
  vec3 r1=cross(Y,Ng),r2=cross(Ng,X);float H=min(t,2.2)*.0019,D=dot(X,r1);vec3 G=(dFdx(H)*r1+dFdy(H)*r2)*sign(D),n=normalize(abs(D)*Ng-G*step(length(X)+length(Y),px*9.));
  if(cv<.01||t<.006)discard;
- float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));if(vG.w>.5){float f=smoothstep(.03,.2,t)*exp(-t*1.2);c=mix(c,c*.6+(.5+.5*cos(6.2832*(t*2.6+nz(p*2.3).x*2.2)+vec3(0.,2.1,4.2)))*vec3(.16,.14,.17),f*.6);}vec4 la=laid(c,t,b,vC.w,set,no,g);la.rgb*=mix(vec3(1.),vec3(.52,.36,.36)*mix(1.12,.72,smoothstep(.25,1.1,t)),smoothstep(0.,.08,c.r-c.g*2.-c.b));float al=la.a*min(1.,cv*1.2)*to;
+ float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 f0=vE.w>0.?max(vF.rgb*1.1,vec3(.04)):vec3(.04),c=vE.w>0.?vF.rgb*(.20+.5*(no+.5)*(no+.5)):mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));if(vG.w>.5){float f=smoothstep(.03,.2,t)*exp(-t*1.2);c=mix(c*.42,c*.3+(.5+.5*cos(6.2832*(t*2.6+nz(p*2.3).x*2.2)+vec3(0.,2.1,4.2)))*vec3(.13,.12,.14),f*.7);}vec4 la=laid(c,t,b,vC.w,set,no,g);la.rgb*=mix(vec3(1.),vec3(.52,.36,.36)*mix(1.12,.72,smoothstep(.25,1.1,t)),smoothstep(0.,.08,c.r-c.g*2.-c.b));float al=la.a*min(1.,cv*1.2)*to;
  vec2 e=vec2(5.)/uRes;vec3 un=(textureLod(uSc,sc,0.).rgb*2.+textureLod(uSc,sc+e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc+e*vec2(-.4,1.),0.).rgb+textureLod(uSc,sc-e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc-e*vec2(-.4,1.),0.).rgb)/6.;
- float vis=visAt(P+Ng*.2),nv=clamp(dot(n,V),.05,1.),al2=mix(.30,.010,g.x);vec3 L0=nt(uLC*cookieSoft(P)*vis),sp=vec3(0.),col=la.rgb*min(nt(un)*7.5+nt(mix(uAmbD,uAmbU,n.y*.5+.5))*.12*(.3+.7*vis),vec3(3.));{float nl=max(dot(n,uL),0.);vec3 h2=normalize(uL+V);sp+=L0*nl*min(dggx(max(dot(n,h2),0.),al2)*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
+ float vis=visAt(P+Ng*.2),nv=clamp(dot(n,V),.05,1.),al2=mix(.30,.010,g.x);vec3 L0=nt(uLC*cookieSoft(P)*vis),sp=vec3(0.),col=la.rgb*min(nt(un)*7.5+nt(mix(uAmbD,uAmbU,n.y*.5+.5))*.12*(.3+.7*vis),vec3(3.));{float nl=max(dot(n,uL),0.);vec3 h2=normalize(uL+V);sp+=L0*nl*min(dggx(max(dot(n,h2),0.),al2)*vsm(nv,nl,al2),14.)*fsch(f0,max(dot(V,h2),0.))*g.x;}
  // what is clear has no colour to show (cl): it soaks into the stone, which makes it half as bright however thin it lies, soft at its edge, and fades as one when it dries. A drop of it
  // gathers the light at its lower edge
  float on=min(1.,cv*1.2)*to,dr=smoothstep(0.,.6,b);if(cl>0.){al=mix(al,.56*smoothstep(0.,.10,t)*on*dr,cl);col=mix(col,un*2.6*smoothstep(.10,.6,t)*clamp((Ng.y-n.y)*1.7,0.,1.),cl);}
- for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),Rr=uPL[i].w;if(d2>Rr*Rr)continue;l/=sqrt(d2);float wn=1.-pow(d2/(Rr*Rr),2.),nl=max(dot(n,l),0.);vec3 h2=normalize(l+V);sp+=nt(uPC[i].rgb)*wn*wn/(d2+.09)*nl*min(dggx(max(dot(n,h2),0.),max(al2,.03))*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
- {vec3 rf=reflect(-V,n);sp+=(nt(textureLod(uEnv,rf,1.+al2*8.).rgb)*(.3+.7*vis)*1.6+nt(un)*1.2)*(.045+.955*pow(1.-nv,5.))*g.x;}
- if(vE.w>.0){float k=vE.w*exp(-age*.55)*smoothstep(.02,.6,t);col+=vec3(1.,.05+.4*k*k,.12*k*k*k)*(.12*k+3.*k*k*k);}
+ for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),Rr=uPL[i].w;if(d2>Rr*Rr)continue;l/=sqrt(d2);float wn=1.-pow(d2/(Rr*Rr),2.),nl=max(dot(n,l),0.);vec3 h2=normalize(l+V);sp+=nt(uPC[i].rgb)*wn*wn/(d2+.09)*nl*min(dggx(max(dot(n,h2),0.),max(al2,.03))*vsm(nv,nl,al2),14.)*fsch(f0,max(dot(V,h2),0.))*g.x;}
+ {vec3 rf=reflect(-V,n);sp+=(nt(textureLod(uEnv,rf,1.+al2*8.).rgb)*(.3+.7*vis)*1.6+nt(un)*1.2)*(f0*1.1+.955*pow(1.-nv,5.))*g.x;}
+ // what was molten gets a crust, or sets as the metal it is, and the last of its glow is in the cracks
+ if(vE.w>.0){float k=vE.w*exp(-age*.55)*smoothstep(.02,.6,t);k*=mix(1.5*smoothstep(.50,.30,texture(uCau,p*6.1+vB.z).a),1.,smoothstep(.30,.75,k));col+=vec3(1.,.05+.4*k*k,.12*k*k*k)*(.12*k+3.*k*k*k);}
  else if(vE.w<0.){float k=-vE.w*exp(-age*vE.y*1.6);col+=mix(vC.rgb,vF.rgb,.35*smoothstep(.4,1.6,t))*k*(.10+.42*smoothstep(.05,1.3,t));al*=1.+.3*k;}
- o=vec4((col*al+sp*mix(al,on*dr,cl))*fg,al*fg);}`;
+ o=vec4((col*al+sp*mix(al,on*dr,max(cl,vG.w)))*fg,al*fg);}`;
 const WallMarks = {
   n: 0,
   at: 0,
