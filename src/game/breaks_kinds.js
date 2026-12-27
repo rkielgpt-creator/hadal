@@ -8,7 +8,7 @@ const Inside = {
     const d = vnorm([h.d[0], max(0.25, h.d[1] + 0.3), h.d[2]]),
       g = [h.p[0], World.height(h.p[0], h.p[2]), h.p[2]];
     Spill.burst([h.p[0], max(h.p[1], g[1] + 0.2), h.p[2]], d, { blood, amount: o.amount || 2.2, speed: o.speed || 3.4, wide: 0.75 });
-    const at = T.foot(h.of),
+    const at = h.at || T.foot(h.of),
       go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]);
     Break.pour(at[0], at[2], r, blood);
     G.after(0.25, () => Break.pour(at[0] + go[0] * r * 0.95, at[2] + go[2] * r * 0.95, r * 0.75, blood));
@@ -17,7 +17,7 @@ const Inside = {
   free(T, h, kind) {
     const { is } = T.wreck,
       L = is.kind.map((k, i) => (k === kind && is.of[i] === h.of ? i : -1)).filter(i => i >= 0),
-      p = [h.p[0], max(h.p[1], T.p[1] + 0.25), h.p[2]];
+      p = [h.p[0], max(h.p[1], (h.at || T.p)[1] + 0.25), h.p[2]];
     return T.wreck.out(L, p, vadd(vmul(h.d, 1.6), [0, 0.8, 0]));
   },
   nacre(T, h, n) {
@@ -160,6 +160,7 @@ const Alive = {
     T.wreck.act.loose = true;
     for (let i = L.length - 1; i >= 0; i--) {
       const a = L[i];
+      if (a.on) continue; // it has hold of somebody (cling.js)
       if ((a.t -= dt) <= 0 || !a.l.parts.length) L.splice(i, 1);
       else ALIVE[a.kind](T, a, dt);
     }
@@ -210,6 +211,7 @@ const Alive = {
 // Lamp oil that pilgrims have brought the saints: a tall jar, a jug, and a pot with a dipper's worth left in it
 Break.add('jars', {
   whole: 'sho_jars',
+  called: 'jar',
   tells: 'In the Shoal, the jars at the feet of the statues are full of lamp oil.',
   parts: 'x_jars',
   pack: 'brk_shoal',
@@ -223,6 +225,7 @@ Break.add('jars', {
   frail: true,
   sound: 'breakJug',
   crack: 'thudClay',
+  haul: { 0: { m: 0.75, drips: 'oil', soaks: 'oil', shards: 5, fine: true }, 1: { m: 0.6, drips: 'oil', soaks: 'oil', shards: 4, fine: true }, 2: { m: 0.5, drips: 'oil', soaks: 'oil', shards: 3, fine: true } },
   holds(T, h) {
     if (h.of === 2) T.wreck.is.kind.forEach((k, i) => k === 'oil' && T.wreck.shed(i));
     Inside.gush(T, h, 'oil', [0.8, 0.62, 0.45][h.of], { amount: [2.4, 1.7, 1.1][h.of] });
@@ -269,6 +272,7 @@ Break.add('bones', {
 // Casks come in pairs. The one that stands with a rope coiled on it was filled with lamp oil; the one that lies was filled with herring
 Break.add('cask', {
   whole: 'par_cask',
+  called: 'cask',
   tells: 'In the Drowned Parish, the casks that stand upright are full of lamp oil. The ones that lie on their side have fish in them.',
   parts: 'x_cask',
   pack: 'brk_parish',
@@ -277,6 +281,7 @@ Break.add('cask', {
   matter: 'wood',
   sound: 'breakCrate',
   crack: 'strikeWood',
+  haul: { 0: { m: 1.25, tough: 2, soaks: 'oil' }, 1: { m: 1.15, tough: 2, drips: 'water', soaks: 'water' } },
   holds(T, h) {
     if (!h.of) Inside.gush(T, h, 'oil', 0.95);
     else {
@@ -289,6 +294,8 @@ Break.add('cask', {
 // Four pots in a heap, and a crab in some of them
 Break.add('creels', {
   whole: 'par_creels',
+  called: 'basket',
+  tells: 'In the Drowned Parish, there are crabs in the baskets. Throw a basket at a foe, and the crab holds on to it and pinches. For a few seconds, the foe forgets about you.',
   parts: 'x_creels',
   pack: 'brk_parish',
   caps: [[[0, 0.24, -0.36], [0, 0.24, 0.34], 0.25, 0], [[0.02, 0.24, 0.3], [0.07, 0.24, 0.95], 0.25, 1], [[-0.05, 0.72, -0.1], [0.08, 0.72, 0.65], 0.25, 2], [[-1.32, 0.25, 0.36], [-0.65, 0.2, 0.68], 0.25, 3]],
@@ -299,13 +306,15 @@ Break.add('creels', {
   frail: true,
   sound: 'breakCreel',
   crack: 'breakCreel',
+  haul: { 0: { m: 0.6 }, 1: { m: 0.6 }, 2: { m: 0.6 }, 3: { m: 0.6 } },
   holds(T, h) {
-    if (T.luck(h.of) < 0.6) Alive.add(T, 'crab', Inside.free(T, h, 'crab'), 14);
+    if (h.ware || T.luck(h.of) < 0.6) Alive.add(T, 'crab', Inside.free(T, h, 'crab'), 14);
     if (T.luck(9 + h.of) < 0.05) Inside.nacre(T, h, 6);
   },
 });
 Break.add('pew', {
   whole: 'par_pew',
+  called: 'pew',
   parts: 'x_pew',
   pack: 'brk_parish',
   caps: [[[-1.1, 0.42, 0.02], [1.1, 0.42, 0.02], 0.16, 0], [[-1.1, 0.72, -0.27], [1.1, 0.72, -0.27], 0.2, 0], [[-1.2, 1.06, -0.33], [1.2, 1.06, -0.33], 0.07, 0]],
@@ -313,6 +322,7 @@ Break.add('pew', {
   matter: 'wood',
   sound: 'breakPew',
   crack: 'strikeWood',
+  haul: { 0: { m: 1.9, tough: 4 } },
 });
 // A boat full of burning candles. They go out as they fall, unless what they fall into burns
 Break.add('candles', {
@@ -337,6 +347,8 @@ Break.add('candles', {
 // A cutter's basket with eels in it, and a coil of line beside it
 Break.add('creel', {
   whole: 'kel_creel',
+  called: 'basket',
+  tells: 'In the Long Kelp, there are eels in the baskets, and water to keep them alive. Throw one at a foe, and the eels hold on to it and bite.',
   parts: 'x_creel',
   pack: 'brk_kelp',
   caps: [[[0.01, 0.1, 0], [0.05, 0.6, 0], 0.27, 0], [[0.62, 0.06, 0.22], [0.62, 0.17, 0.22], 0.25, 1]],
@@ -347,16 +359,18 @@ Break.add('creel', {
   frail: true,
   sound: 'breakCreel',
   crack: 'breakCreel',
+  haul: { 0: { m: 0.7, drips: 'water', soaks: 'water' } },
   holds(T, h) {
     if (h.of) return;
     Inside.gush(T, h, 'water', 0.5, { amount: 1.2 });
-    if (T.luck(1) < 0.75) Alive.add(T, 'eel', Inside.free(T, h, 'eel').slice(0, 9), 15);
+    if (h.ware || T.luck(1) < 0.75) Alive.add(T, 'eel', Inside.free(T, h, 'eel').slice(0, 9), 15);
     if (T.luck(2) < 0.08) Inside.nacre(T, h, 8);
   },
 });
 // A boat of hide. Whichever way up it lies, crabs live in the shade of it
 Break.add('coracle', {
   whole: 'kel_coracle',
+  called: 'boat',
   parts: 'x_coracle',
   pack: 'brk_kelp',
   caps: [[[-0.5, 0.16, 0], [0.5, 0.16, 0], 0.17, 0], [[-0.86, 0.46, -0.3], [-0.86, 0.46, 0.3], 0.14, 0], [[0.86, 0.46, -0.3], [0.86, 0.46, 0.3], 0.14, 0], [[-0.5, 0.46, -0.68], [0.5, 0.46, -0.68], 0.14, 0], [[-0.5, 0.46, 0.68], [0.5, 0.46, 0.68], 0.14, 0]],
@@ -366,6 +380,7 @@ Break.add('coracle', {
   wide: 1.35,
   sound: 'breakHide',
   crack: 'strikeWood',
+  haul: { 0: { m: 1.1, tough: 3 } },
   holds(T, h) {
     Alive.add(T, 'crab', Inside.free(T, { ...h, p: vlerp(h.p, T.mid, 0.6) }, 'crab').filter((_, i) => T.luck(i) < 0.7), 15);
   },
@@ -375,6 +390,7 @@ Break.add('coracle', {
 // Three crucibles and one on top of them. In one the metal is still liquid, and it runs out over whoever stands there
 Break.add('crucibles', {
   whole: 'ven_crucibles',
+  called: 'clay pot',
   tells: 'In the Foundry, the heaps of clay pots are for melting metal, and one pot in every heap is still full. If you break it, the hot metal runs out, and it burns everybody it reaches until it’s cold.',
   parts: 'x_crucibles',
   pack: 'brk_vents',
@@ -387,10 +403,11 @@ Break.add('crucibles', {
   sound: 'breakCrucible',
   crack: 'strikeStone',
   spills: 0.2,
+  haul: { 0: { m: 0.9, shards: 4, fine: true }, 1: { m: 1, drips: 'slag', embers: true, soaks: 'melt', shards: 2, fine: true }, 2: { m: 0.8, shards: 3, fine: true }, 3: { m: 0.8, shards: 3, fine: true } },
   holds(T, h) {
     if (h.of !== 1) return void (T.luck(h.of) < 0.07 && Inside.nacre(T, h, 10));
     const { is } = T.wreck,
-      at = T.foot(1),
+      at = h.at || T.foot(1),
       go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]);
     is.kind.forEach((k, i) => k === 'melt' && T.wreck.shed(i));
     Spill.burst([h.p[0], max(h.p[1], at[1] + 0.25), h.p[2]], vnorm([go[0], 0.45, go[2]]), { blood: 'slag', amount: 2.4, speed: 2.8, wide: 0.6 });
@@ -460,6 +477,7 @@ Break.add('mould', {
 // A basket of coals on three legs
 Break.add('lamp', {
   whole: 'ven_lamp',
+  called: 'fire basket',
   tells: 'If you knock over a fire basket, the hot coals fall out in front of you. They burn for a few seconds, and they set fire to oil.',
   parts: 'x_lamp',
   pack: 'brk_vents',
@@ -472,16 +490,18 @@ Break.add('lamp', {
   sound: 'breakLamp',
   crack: 'hitMetal',
   spills: 0.12,
+  haul: { 0: { m: 0.95, embers: true, soaks: 'coals', loose: 'coal' } },
   cools: 11,
   glows: [[1.7, 0.5, 0.09], 3.4],
   holds(T, h) {
     const go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]),
-      x = T.p[0] + go[0] * 0.7,
-      z = T.p[2] + go[2] * 0.7;
+      at = h.at || T.p,
+      x = at[0] + go[0] * (h.at ? 0.25 : 0.7),
+      z = at[2] + go[2] * (h.at ? 0.25 : 0.7);
     T.lit = [x, World.height(x, z) + 0.35, z];
-    FX.embers([T.p[0], T.p[1] + 1.35 * T.s, T.p[2]], 46, 2.8, [2.6, 0.95, 0.2]);
+    FX.embers(h.at ? h.p : [T.p[0], T.p[1] + 1.35 * T.s, T.p[2]], 46, 2.8, [2.6, 0.95, 0.2]);
     // for as long as they are bright they burn whoever walks in them
-    G.after(0.35, () => {
+    G.after(h.at ? 0.1 : 0.35, () => {
       if (World.height(x, z) < -0.05) return void Snd.play('sizzle', { p: [x, 0, z], v: 1 });
       Scald.list.push({ x, z, r: 0.8, t: 0.3, time: 5, spread: 0.3, dmg: 5, foe: null, all: true });
       Break.kindle([x, World.height(x, z), z], 0.9);

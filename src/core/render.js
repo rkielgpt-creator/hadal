@@ -121,6 +121,7 @@ const R = {
     this.vis = texture({ w: 1, h: 1, d: 1, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.vLo = [-50, 0, -50];
     this.vSz = [100, 40, 100];
+    this.white = texture({ w: 1, h: 1, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.hgt = texture({ w: 1, h: 1, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: new Float32Array([-0.1]) });
     this.hr = [-50, -50, 100, 100];
     // the ripples keep a height and the height before it: two channels, half the bytes of four
@@ -172,6 +173,9 @@ const R = {
     if (this.main && this.main.w === w && this.main.h === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch) return;
     this.cw = cw;
     this.ch = ch;
+    // what the canvas needs to hold: the shown picture. Whoever owns the canvas makes it so (App.resize); a larger one is filled all the same
+    this.ow = W;
+    this.oh = H;
     this._rf = 0;
     this.up = W > w || H > h ? (W * H) / (w * h) : 0;
     // what does not gain from either size keeps the one it had when both pictures were one: where the coarse meshes come in, the light in the water
@@ -183,6 +187,17 @@ const R = {
     this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
     this.main = new Target(w, h, { depth: 'tex' });
+    // the glow's pictures are blurred ones whose alpha nobody reads: three small floats in 32 bits hold them in half the bytes, where the driver can draw
+    // to such a picture. Its steps, 32 to 64 to a doubling of the light, are finer than the screen's. Not for a history, where small shares
+    // are added up and would stall, and not for comp either: many faint sprites laid on it would each be rounded away (tried: the Parish's candle haze thinned)
+    const lean = (a, b) => {
+      if (caps.float) {
+        const t = new Target(a, b, { color: { ifmt: gl.R11F_G11F_B10F } });
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) return t;
+        t.free();
+      }
+      return new Target(a, b);
+    };
     // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
     this.comp = new Target(W, H);
     this.lit_ = this.up ? new Target(w, h) : this.comp;
@@ -204,7 +219,7 @@ const R = {
     for (let i = 0; i < 6; i++) {
       a = max(2, a >> 1);
       b = max(2, b >> 1);
-      this.chain.push(new Target(a, b));
+      this.chain.push(lean(a, b));
     }
   },
   // Once the composite has consumed main.c, the original scene colour is
@@ -282,6 +297,7 @@ const R = {
       .set('uLC', this.LC)
       .set('uFogA', this.fogA)
       .set('uFogB', this.fogB)
+      .set('uLow', this.low)
       .set('uFogD', this.fogD)
       .set('uCau', TEX.cau)
       .set('uLev', this.lev)
@@ -607,7 +623,9 @@ const R = {
     gl.disable(gl.BLEND);
     // 4 contact shade, then volumetric light
     gl.disable(gl.DEPTH_TEST);
-    this.drawContact(J);
+    // nobody stands near the ground and no corners are shaded: no pass for that, and FS_COMP reads one white pixel
+    const shade = P.ao || this.touchN;
+    if (shade) this.drawContact(J);
     this.vol.bind(1);
     const v = P.vol.use();
     this.lit(v, c.pos);
@@ -629,7 +647,7 @@ const R = {
     P.comp
       .use()
       .set('uC', this.main.c)
-      .set('uO', this.occ.c)
+      .set('uO', shade ? this.occ.c : this.white)
       .set('uV', this.vol2.c)
       .set('uI', this.vol.e)
       .set('uZ', this.main.d)
@@ -684,7 +702,7 @@ const R = {
     g.set('uBK', 0.035).set('uHeat', this.heat).set('uCau', TEX.cau).set('uCon', this.con).set('uTs', this.tintS).set('uTh', this.tintH);
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.cw, this.ch);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
     else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();

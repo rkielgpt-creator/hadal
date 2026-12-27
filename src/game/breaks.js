@@ -47,7 +47,7 @@ class Thing {
     this.p = [m[3], m[7], m[11]];
     this.key = 'k' + (gname(d.whole) % 97) + '_' + round(4 * (this.p[0] - n.x)) + '_' + round(4 * (this.p[2] - n.z)); // in n.flags
     this.caps = d.caps.map(([a, b, r, of = 0]) => [this.to(a), this.to(b), r * k, of]);
-    this.far = Math.max(...this.caps.map(c => max(vdist(c[0], this.p), vdist(c[1], this.p)) + c[2]));
+    this.far = this.far0 = Math.max(...this.caps.map(c => max(vdist(c[0], this.p), vdist(c[1], this.p)) + c[2]));
     this.mid = vmul(this.caps.reduce((a, c) => vadd(a, vadd(c[0], c[1])), [0, 0, 0]), 0.5 / this.caps.length);
     this.done = new Set(); // those of its things that have given what they held
     this.shell = d.core ? this.caps.filter(c => c[3] !== d.core.of) : this.caps; // what is met of it while it is whole
@@ -187,15 +187,34 @@ class Thing {
     Snd.play(gave && (now - was > 0.12 || was === 0) ? d.sound || 'breakCrate' : d.crack || 'strikeWood', { p: h.p, v: 0.55 + 0.5 * k, r: rnd(0.93, 1.07) / sqrt(this.s) });
     Debris.throwChips(h.p, vnorm(vadd(vmul(h.d, 0.6), [0, 0.7, 0])), d.matter || 'wood', round(6 + 12 * k), d.chips, vmul(h.d, 4 + 3 * k));
     FX.dust(h.p, 2 + round(5 * k), 0.25 + 0.3 * k, d.chips && vmul(d.chips, 0.6));
-    for (const c of this.shell) {
-      const of = c[3];
-      if (this.done.has(of) || w.share(of) < (d.spills || 0.16)) continue;
-      this.done.add(of);
-      if (d.holds) d.holds(this, { ...h, of, c });
-      Bus.emit('broken', { thing: this, id: d.id, of, p: h.p, by: h.by, node: this.n });
-    }
+    this.spill(h);
     this.settle();
     return gave || n > 0;
+  }
+  // those of its things that have lost too much give up what they hold
+  spill(h) {
+    for (const [, , , of] of this.shell) {
+      if (this.done.has(of) || this.wreck.share(of) < (this.d.spills || 0.16)) continue;
+      this.done.add(of);
+      this.give(h, of);
+    }
+  }
+  give(h, of) {
+    if (this.d.holds) this.d.holds(this, { ...h, of });
+    Bus.emit('broken', { thing: this, id: this.d.id, of, p: h.p, by: h.by, node: this.n });
+  }
+  // one of its things goes off its place whole, on his chain (wares.js). It keeps what it holds until it bursts, wherever that is. → its body, or null
+  lift(of, by) {
+    if (!this.wreck && ((this.empty && !this.due) || !Assets.want([this.d.pack]) || !this.open())) return null;
+    const l = this.done.has(of) ? null : this.wreck.lift(of);
+    if (!l) return null;
+    this.done.add(of);
+    this.by = by;
+    this.at = G.time;
+    this.n.flags[this.key] = 1;
+    this.spill({ p: l.x.slice(), d: [0, 1, 0], hard: 1, wide: 0.4, by });
+    this.settle();
+    return l;
   }
   // what of it is still in the way, and which of its flames still burn
   settle() {
@@ -222,7 +241,8 @@ class Thing {
         }
         f.part = b;
       }
-      if (w.lot[f.part] >= 0) Clash.snuff(f, [rnd(-1, 1), 1, rnd(-1, 1)]);
+      const on = w.lots[w.lot[f.part]];
+      if (on && !on.held) Clash.snuff(f, [rnd(-1, 1), 1, rnd(-1, 1)]);
       else lit++;
     }
     if (!this.flames.length) return;
@@ -236,19 +256,19 @@ class Thing {
     if (far > BREAK.see && !w.awake) return;
     w.step(dt);
     this.heat();
-    if (far < 12) this.feet(w);
+    if (far < 12 || this.roams) this.feet(w);
     Alive.step(this, dt);
     const cam = R.cam;
-    if (cam && far > 14 && vdot(vsub(this.mid, cam.pos), vsub(cam.look, cam.pos)) < 0) return;
+    if (cam && far > 14 && !this.roams && vdot(vsub(this.mid, cam.pos), vsub(cam.look, cam.pos)) < 0) return;
     R.actors.push(w.act);
   }
   // whoever walks through it sends the pieces rolling
   feet(w) {
     for (const f of Break.walkers) {
-      if (abs(f.pos[0] - this.p[0]) > 3 || abs(f.pos[2] - this.p[2]) > 3) continue;
+      if (!this.roams && (abs(f.pos[0] - this.p[0]) > 3 || abs(f.pos[2] - this.p[2]) > 3)) continue;
       const v = hypot(f.v[0], f.v[1]);
       for (const l of w.lots) {
-        if (!l.parts.length || l.t < 0.4 || G.time - (l.trod || -9) < 0.35 || abs(l.x[1] - f.pos[1]) > 0.5) continue;
+        if (!l.parts.length || l.held || l.t < 0.4 || G.time - (l.trod || -9) < 0.35 || abs(l.x[1] - f.pos[1]) > 0.5) continue;
         const dx = l.x[0] - f.pos[0],
           dz = l.x[2] - f.pos[2],
           d = hypot(dx, dz) || 1;
@@ -264,7 +284,8 @@ class Thing {
     this.drop();
     this.empty = false;
     this.due = null;
-    this.gone = this.cold = false;
+    this.gone = this.cold = this.roams = false;
+    this.far = this.far0;
     this.done.clear();
     Batches.hide(this.stat, this.i, false);
     for (const s of this.solids) this.stand(s, true);
@@ -475,7 +496,7 @@ Object.assign(Break, {
   // did, it has to be the nearer one by far
   spare(but) {
     const far = t => dist2(t.p, G.player.pos),
-      L = this.list.filter(t => t.wreck && t !== but && !(but.due && (t.wreck.awake || far(t) < far(but) + 8))),
+      L = this.list.filter(t => t.wreck && t !== but && !t.wreck.lots.some(l => l.held) && !(but.due && (t.wreck.awake || far(t) < far(but) + 8))),
       miss = t => far(t) + (t.wreck.awake ? 0 : 1000);
     if (!L.length) return false;
     const t = L.reduce((a, b) => (miss(b) > miss(a) ? b : a));
@@ -495,7 +516,7 @@ Object.assign(Break, {
       l = hypot(b1[0] - a1[0], b1[2] - a1[2]) / 2 + 0.6,
       met = [];
     for (const t of this.list) {
-      if ((t.empty && !t.due) || abs(t.p[0] - x) > t.far + l || abs(t.p[2] - z) > t.far + l || (t.by === h.by && G.time - t.at < 0.3)) continue;
+      if (t === h.but || (t.empty && !t.due) || abs(t.p[0] - x) > t.far + l || abs(t.p[2] - z) > t.far + l || (t.by === h.by && G.time - t.at < 0.3)) continue;
       const q = G.sweep(a0, b0, a1, b1, t.wreck ? t.left : t.shell, r),
         v = vsub(b1, b0),
         w = vsub(a1, a0),

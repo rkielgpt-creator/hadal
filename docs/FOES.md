@@ -92,6 +92,18 @@ The anchor hauls a creature with `heft` 0 in to him, and hauls him to one with `
 
 A light one can also be swung round and thrown (`src/actors/flail.js`). A `Walker` needs nothing for that, because its `fall` carries the weight. A `Beast` needs `onSling(o)`: put its chest at `o.p`, let the rest trail away from the hand along `o.out`, and expect `null` when it is down. `hound.js` shows how. `flail: false` keeps a creature on its feet. `node tools/dry.mjs tests/flail.js --seed 112` swings every light creature.
 
+## When a jar comes flying at it
+
+He can also swing and throw what stands about: jars, casks, baskets ([BREAKS.md](BREAKS.md)). Every creature gets wet, burns and is bitten without a word of its own. These are for one that has something to add:
+
+- `evade(side, t)`: it has seen something coming and has `t` seconds. `side` points to where there is room. Do something about it and answer `true`, or answer `false` and be hit. Everybody has one: the more cunning (`mind.te.cunning`), the more often it slips to the side (`slip(side)`). A `Hollow` rolls or gets his lantern up instead, whichever is his habit. It is only asked while it stands in the fight and looks that way.
+- `wards(dir)`: does it hold something in the way of what comes along `dir`? Then the thing bursts on that, and does three tenths of its harm.
+- `onSoak(what, k)`: `'oil'`, `'water'` or `'fire'` has got to it, `k` (0 to 1) of it. If it carries a lamp, water should put it out, as it does for the `Hollow` and the `Widow`.
+- `f.alight`: it burns. A `Walker` beats at the flames by itself (`ablaze`). A `Beast` only runs.
+- What a creature does when it can think of nothing else goes through `beside(dt)`. Answer `true` and it does not think about the fight that frame. Call the one that was there before.
+
+`burnsWell` in `src/game/soak.js` goes by what is inside it: wood, rope and wax burn better, stone hardly.
+
 ## When something comes down on it
 
 Over some rooms hangs something heavy that the hero can bring down (`src/game/loads.js`). A creature needs nothing for it: small ones are flattened (`src/foes/pressed.js`), big ones thrown aside and left open. Two things it can be asked to do, by anybody:

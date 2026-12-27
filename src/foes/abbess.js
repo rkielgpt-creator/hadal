@@ -359,6 +359,8 @@ const AB = {
     {},
   );
 }
+// what her strands and the hem of her veil are worked out in and handed on to be read at once: never kept
+const AB_T = [0, 0, 0], AB_B = [0, 0, 0], AB_Q = [0, 0, 0, 1], AB_FLIP = [-1, 0, 0, 0], AB_PR = [0.03, 0.215, 0.325, 0.375], AB_PY = [4.835, 4.775, 4.625, 4.43];
 class Abbess extends Foe {
   constructor(assets, row, o) {
     super({
@@ -419,9 +421,12 @@ class Abbess extends Foe {
       pin: (i, j) => {
         const a = PI + ((i / (NX - 1)) * 2 - 1) * 2.53,
           pu = 1 + 0.05 * sin(G.time * 2.4) * (j / 3),
-          r = [0.03, 0.215, 0.325, 0.375][j] * pu,
-          y = [4.835, 4.775, 4.625, 4.43][j] + 0.02 * sin(G.time * 2.4 + 1);
-        return g.attach(5, [sin(a) * r, y, cos(a) * r * 1.08 - 0.035]);
+          r = AB_PR[j] * pu,
+          y = AB_PY[j] + 0.02 * sin(G.time * 2.4 + 1);
+        AB_T[0] = sin(a) * r;
+        AB_T[1] = y;
+        AB_T[2] = cos(a) * r * 1.08 - 0.035;
+        return g.attach(5, AB_T);
       },
       colliders: () => {
         const P = g.P,
@@ -1298,47 +1303,55 @@ class Abbess extends Foe {
       let k = 3.2,
         f,
         grav = -3;
-      const w = (u, sp, am) => sin(t * sp + ph + u * 3.2) * am * u;
+      // (the sway of a point u of the way along, sin(t * speed + ph + u * 3.2) * breadth * u, is written out below, and each place goes into one list
+      // that step only reads: asked for sixteen times a strand in every frame, a small function was handed its numbers on the heap, and each answer was a new list)
       if (mode === 'rest') {
         const h = max(0.05, r0[1]);
         f = j => {
           const u = j / 8,
-            r = 0.15 + 1.55 * pow(u, 1.25) + w(u, 1.1, 0.28),
+            r = 0.15 + 1.55 * pow(u, 1.25) + (sin(t * 1.1 + ph + u * 3.2) * 0.28 * u),
             y = max(0.07, h * (1 - smooth(0, 0.62, u)) + 0.1 + 0.1 * sin(t * 1.6 + ph + u * 5) * u);
-          return [r0[0] + out[0] * r + sd[0] * w(u, 0.8, 0.45), y, r0[2] + out[2] * r + sd[2] * w(u, 0.8, 0.45)];
+          AB_T[0] = r0[0] + out[0] * r + sd[0] * (sin(t * 0.8 + ph + u * 3.2) * 0.45 * u);
+          AB_T[1] = y;
+          AB_T[2] = r0[2] + out[2] * r + sd[2] * (sin(t * 0.8 + ph + u * 3.2) * 0.45 * u);
+          return AB_T;
         };
       } else if (mode === 'trail') {
         f = j => {
           const u = j / 8;
-          return [
-            r0[0] + out[0] * (0.25 * u + w(u, 1.6, 0.2)) - (this.v[0] || 0) * u * 0.1 + sd[0] * w(u, 1.2, 0.3),
-            r0[1] - 2.7 * u + (this.y > 2 ? 0 : max(0, 0.1 - (r0[1] - 2.7 * u))),
-            r0[2] + out[2] * (0.25 * u + w(u, 1.6, 0.2)) + sd[2] * w(u, 1.2, 0.3),
-          ];
+          AB_T[0] = r0[0] + out[0] * (0.25 * u + (sin(t * 1.6 + ph + u * 3.2) * 0.2 * u)) - (this.v[0] || 0) * u * 0.1 + sd[0] * (sin(t * 1.2 + ph + u * 3.2) * 0.3 * u);
+          AB_T[1] = r0[1] - 2.7 * u + (this.y > 2 ? 0 : max(0, 0.1 - (r0[1] - 2.7 * u)));
+          AB_T[2] = r0[2] + out[2] * (0.25 * u + (sin(t * 1.6 + ph + u * 3.2) * 0.2 * u)) + sd[2] * (sin(t * 1.2 + ph + u * 3.2) * 0.3 * u);
+          return AB_T;
         };
         k = 2.2;
       } else if (mode === 'splat') {
         f = j => {
           const u = j / 8,
             r = 0.2 + 2.3 * u;
-          return [r0[0] + out[0] * r, max(0.06, r0[1] * pow(1 - u, 2.4)), r0[2] + out[2] * r];
+          AB_T[0] = r0[0] + out[0] * r;
+          AB_T[1] = max(0.06, r0[1] * pow(1 - u, 2.4));
+          AB_T[2] = r0[2] + out[2] * r;
+          return AB_T;
         };
         k = 20;
       } else if (mode === 'plunge') {
         f = j => {
           const u = j / 8,
             r = 0.25 + 1.15 * sin(u * PI * 0.62);
-          return [r0[0] + out[0] * r + sd[0] * w(u, 9, 0.05), r0[1] * (1 - u) + 0.55 * sin(PI * u) - 1.0 * smooth(0.7, 1, u), r0[2] + out[2] * r];
+          AB_T[0] = r0[0] + out[0] * r + sd[0] * (sin(t * 9 + ph + u * 3.2) * 0.05 * u);
+          AB_T[1] = r0[1] * (1 - u) + 0.55 * sin(PI * u) - 1.0 * smooth(0.7, 1, u);
+          AB_T[2] = r0[2] + out[2] * r;
+          return AB_T;
         };
         k = 8;
       } else if (mode === 'spread') {
         f = j => {
           const u = j / 8;
-          return [
-            r0[0] + out[0] * (2.5 * u) + sd[0] * w(u, 5, 0.35),
-            r0[1] * (1 - u * 0.4) + 1.1 * u * u + w(u, 4, 0.3),
-            r0[2] + out[2] * (2.5 * u) + sd[2] * w(u, 5, 0.35),
-          ];
+          AB_T[0] = r0[0] + out[0] * (2.5 * u) + sd[0] * (sin(t * 5 + ph + u * 3.2) * 0.35 * u);
+          AB_T[1] = r0[1] * (1 - u * 0.4) + 1.1 * u * u + (sin(t * 4 + ph + u * 3.2) * 0.3 * u);
+          AB_T[2] = r0[2] + out[2] * (2.5 * u) + sd[2] * (sin(t * 5 + ph + u * 3.2) * 0.35 * u);
+          return AB_T;
         };
         k = 7;
       } else if (mode === 'gather') {
@@ -1346,7 +1359,10 @@ class Abbess extends Foe {
           const u = j / 8,
             sp = a + this.yaw + u * 4.4,
             r = 0.55 + 0.3 * sin(u * PI);
-          return [pv[0] + sin(sp) * r, r0[1] - 1.1 * u + 0.4 * sin(u * 3), pv[2] + cos(sp) * r];
+          AB_T[0] = pv[0] + sin(sp) * r;
+          AB_T[1] = r0[1] - 1.1 * u + 0.4 * sin(u * 3);
+          AB_T[2] = pv[2] + cos(sp) * r;
+          return AB_T;
         };
         k = 6;
       } else {
@@ -1355,7 +1371,10 @@ class Abbess extends Foe {
         k = 0;
       }
       s.step(dt, r0, vnorm(vadd(vmul(qrot(qv, [0, -1, 0]), 1), vmul(out, 0.45))), f, k, gy, grav, 2.4);
-      s.frames(vmul(out, -1), (j, q, pp) => R.setBone(this.rowT, i * 9 + j, qmul(q, [-1, 0, 0, 0]), pp, [0, (-j / 8) * 2.85, 0]));
+      s.frames(vmul(out, -1), (j, q, pp) => {
+        AB_B[1] = (-j / 8) * 2.85;
+        R.setBone(this.rowT, i * 9 + j, qmulTo(AB_Q, q, AB_FLIP), pp, AB_B);
+      });
     });
     this.veil.step(dt, t, 0.05);
     this.veil.upload();
