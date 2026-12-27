@@ -25,7 +25,11 @@ KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
 - `old.mjs` lends pieces of the first creatures. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
 - `pack.mjs` writes the format that `src/core/gl.js` reads. Run `node tools/baker/test.mjs` after changing it. It re-encodes every shipped mesh and compares the bytes.
 
-Leave out `bone` for scenery. Mesh and value names must be unique across the whole game. A creature reads its pack through `packs: ['foe_name']` in its `Bestiary.add`, which is also what puts the pack into a release.
+Leave out `bone` for scenery. Mesh and value names must be unique across the whole game, with one exception: a sculpture may take the name of a model from before this tool. It then stands in its place everywhere, because `python3 tools/prepare.py` takes the old one out of its pack. Bake it into the box the old one had (`fit` in `models/_rock.mjs`). Rooms, paths and collisions were measured from that box.
+
+Things that break rather than bend, such as stone, ice and planks, want `crisp: { deg: 32, flat: 0.65 }` in `make`. A vertex on a sharp edge then gets one normal for each side. `models/_rock.mjs` has living rock to build from: `crag` makes a stone with beds, joints and broken faces, and `weather` colours it.
+
+A creature reads its pack through `packs: ['foe_name']` in its `Bestiary.add`, which is also what puts the pack into a release.
 
 Phones draw every triangle several times a frame, for the picture, the shadow and the reflection. The shadow and reflection use the distant version. Aim for 15,000 to 25,000 triangles for a creature that comes in groups and 45,000 for a keeper that fights alone.
 
