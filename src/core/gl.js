@@ -395,6 +395,7 @@ class Mesh {
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
     this.live = new Set(); // instance lists made from this mesh
+    this._no = ++Mesh.made;
     if (d.sk) this.cpu = d; // blows are worked out against the real triangles (core/wounds.js)
     this.vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
@@ -496,3 +497,4 @@ class Mesh {
 }
 Mesh.tris = 0;
 Mesh.calls = 0;
+Mesh.made = 0;
