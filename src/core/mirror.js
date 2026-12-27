@@ -103,6 +103,7 @@ const Mirror = {
     if (this.node.length < (n + 1) * steps * 9) {
       this.node = new Float32Array((n + 1) * steps * 9);
       this.hor = new Float32Array((n + 1) * steps);
+      this.low = new Float32Array((n + 1) * steps);
     }
     // each sample: the height of the ground; where its column stands at the height of the water, before the divide (x, y, w); the
     // height its column is seen from; and where that foot and its top at one metre stand on the picture (x, y, x, y)
@@ -116,6 +117,8 @@ const Mirror = {
       wz1 = min(hr[1] + hr[3], h2[1] + h2[3]) - 0.5,
       LOW = this.LOW,
       OVER = this.OVER,
+      NEAR = 8,
+      WIDE = 1.5,
       P = this.pts,
       e = E[1],
       wet = !!(r.Q.wet && r.wet > 0),
@@ -123,26 +126,51 @@ const Mirror = {
     // how far from the eye the water can be stirred: the ripples' window round the player, and the shock rings
     let stirred = hypot(r.rr[0] - E[0], r.rr[1] - E[2]) + r.rr[2] * 0.71;
     for (let i = 0; i < 16; i += 4) if (r.rings[i + 3] > 0) stirred = max(stirred, hypot(r.rings[i] - E[0], r.rings[i + 1] - E[2]) + r.rings[i + 2] + 2);
-    // what the ground itself hides: along each ray, the steepest line of sight that any nearer ground has reached. The ground is
-    // taken lower than it says, by OVER. Props hide nothing here
+    let nearest = 1e9;
     for (let i = 0; i <= n; i++) {
       const a = a0 - half + (2 * half * i) / n,
         sx = sin(a),
         sz = cos(a);
-      for (let j = 0, o = i * steps * 9, top = -1e9; j < steps; j++, o += 9) {
+      for (let j = 0, o = i * steps * 9; j < steps; j++, o += 9) {
         const x = E[0] + sx * D[j],
           z = E[2] + sz * D[j];
         // past the end of the height window the water goes by the window's last value
         let h = World.height(x, z);
         if (x < wx0 || z < wz0 || x > wx1 || z > wz1) h = min(h, World.height(min(max(x, wx0), wx1), min(max(z, wz0), wz1)));
-        N[o] = h = h >= -2 ? h : -2; // deeper than that the water shows nothing of the ground
+        Hz[i * steps + j] = h >= -2 ? h : -2; // deeper than that the water shows nothing of the ground
         N[o + 1] = m[0] * x + m[8] * z + m[12];
         N[o + 2] = m[1] * x + m[9] * z + m[13];
         N[o + 3] = m[3] * x + m[11] * z + m[15];
-        Hz[i * steps + j] = top;
-        top = max(top, (h - OVER - e) / D[j]);
+        if (D[j] < NEAR && h < nearest) nearest = h;
       }
     }
+    // The ground that is drawn is a mesh of one-metre cells, and beside a drop it can lie a cell's width from where the heights say.
+    // So each sample takes the lowest height within a metre and a half of it, along its ray and across the rays; round the eye,
+    // where the rays stand closer than that, the lowest of all that is near.
+    const da = (2 * half) / n,
+      T = this.low;
+    for (let i = 0; i <= n; i++)
+      for (let j = 0, q = i * steps; j < steps; j++) {
+        let h = Hz[q + j];
+        for (let k = j - 1; k >= 0 && (k === j - 1 || D[j] - D[k] <= WIDE); k--) h = min(h, Hz[q + k]);
+        for (let k = j + 1; k < steps && (k === j + 1 || D[k] - D[j] <= WIDE); k++) h = min(h, Hz[q + k]);
+        T[q + j] = D[j] < NEAR ? min(h, nearest) : h;
+      }
+    for (let j = 0; j < steps; j++) {
+      const k = D[j] < NEAR ? 0 : min(3, Math.ceil(WIDE / (D[j] * da)));
+      for (let i = 0; i <= n; i++) {
+        let h = T[i * steps + j];
+        for (let l = max(0, i - k); l <= min(n, i + k); l++) h = min(h, T[l * steps + j]);
+        N[(i * steps + j) * 9] = h;
+      }
+    }
+    // what the ground itself hides: along each ray, the steepest line of sight that any nearer ground has reached. The ground is
+    // taken lower again than it says, by OVER. Props hide nothing here
+    for (let i = 0; i <= n; i++)
+      for (let j = 0, q = i * steps, top = -1e9; j < steps; j++) {
+        Hz[q + j] = top;
+        top = max(top, (N[(q + j) * 9] - OVER - e) / D[j]);
+      }
     for (let i = 0; i <= n; i++)
       for (let j = 0, o = i * steps * 9, q = i * steps, l = (i ? i - 1 : 0) * steps, g = (i < n ? i + 1 : n) * steps; j < steps; j++, o += 9) {
         // a column is seen from where the lowest of its own ray's line and its two neighbours' lets it be
@@ -265,6 +293,7 @@ const Mirror = {
   },
   dist: new Float32Array(96),
   hor: new Float32Array(0),
+  low: new Float32Array(0),
   pts: new Float64Array(24),
   // whether the mirror as it was last drawn holds all that this picture reads
   covers() {
