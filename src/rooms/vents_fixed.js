@@ -179,11 +179,10 @@ Rooms.add('vents.lair', {
     c.place('ven_crane', -13.4, 6.8, { yaw: 1.9, s: 1.3 });
     c.gate(c.in, 'ven_gate', { at: 1 });
     if (c.out) c.gate(c.out, 'ven_gate', { at: 1 });
-    // bells all round above, and the great one in the middle of them, higher than she can reach
+    // bells all round above. The great one in the middle of them is hers, and hangs on her (src/foes/tamsin_bell.js)
     c.ring('ven_bell', 12, R + 1.4, { y: 7.4, s: 1.5, gap: 0, air: true, solid: false });
-    c.place('ven_bell', 0, 0, { y: 10.5, s: 3.4, air: true, solid: false });
     c.focus(0, 3);
-    c.foe('tamsin', 0, 3, { keeper: true, stand: 'hollow' });
+    c.foe('tamsin', 0, 3, { keeper: true });
     c.curtain(c.in);
     c.trigger(0, 11, 3, 'to_stair');
   },

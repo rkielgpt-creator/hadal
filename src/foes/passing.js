@@ -7,7 +7,7 @@
 // It only adds to what the creature does itself; how it falls stays in its own file. tone: what the edge looks like as the body goes
 // (0 water, 1 embers, 2 pale gold light)
 const Passing = {
-  tone: { abbess: 2, hermit: 0, ebb: 1, sisters: 2 },
+  tone: { abbess: 2, hermit: 0, ebb: 1, sisters: 2, tamsin: 1, casting: 1 },
   name: f => f.story || f.kindName,
   step(dt) {
     for (const f of G.foes) {
@@ -257,6 +257,29 @@ const Passing = {
       });
       if (full) this.at(f, big ? 1.3 : f.colours + 2.9, 'pool', () => Stains.pool(f.core()[0], f.core()[2], big ? 1.1 : 0.8, Wounds.facts(f).blood, 3));
     },
+    // she sets. What still runs in her gets as far as it gets. The fire behind the door goes down to a red eye, and out, and then she is what she cast:
+    // she ticks as she cools, slower and lower, and at the end she rings once, by herself
+    tamsin(f, t) {
+      const full = Wounds.level !== 'none';
+      if (full)
+        [0.5, 0.95, 1.5, 2.2, 3.0].forEach((s, i) =>
+          this.at(f, s, i, () => {
+            const p = this.place(f);
+            Spill.burst(p, [rnd(-0.4, 0.4), 0.5, rnd(-0.4, 0.4)], { blood: Wounds.facts(f).blood, amount: 0.9 - 0.15 * i, speed: 2.4 - 0.35 * i, wide: 0.6 });
+            FX.embers(p, 9 - i, 0.8);
+          }),
+        );
+      for (const h of f.hides || []) h.ember = -0.97 * smooth(2, 6.4, t);
+      [3.1, 3.5, 4.0, 4.7, 5.5, 6.3].forEach((s, i) => this.at(f, s, 'tick' + i, () => Snd.play('tamsinTick', { p: this.place(f), v: 0.75 - 0.05 * i, r: 1.25 - 0.09 * i })));
+      this.at(f, 7.3, 'set', () => {
+        const p = f.core();
+        Snd.play('tamsinSet', { p, keep: true });
+        FX.dust(p, 5, 0.7);
+      });
+      return 1;
+    },
+    // what comes of him he sees to himself (casting.js): he bursts, or he breaks
+    casting: () => 1,
   },
   middle: f => (f.sk ? f.sk.P[2].slice() : f.core()),
   // t seconds dead, s what runs in it (SPILLS), big: it was hewn
