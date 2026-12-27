@@ -33,8 +33,8 @@ const spillOf = b => {
 // kind; dark: how much darker it is in a thick drop than lying on something; live: seconds a film of it lasts; web: how wide the holes in it are; pull: it draws out into strings instead; f0: how it mirrors; neu: how much of the light on it
 // is taken as white
 const SPILL_LOOK = {
-  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.12, live: 0.28, web: 0.85, f0: 0.05, far: { near: [0.25, 0.0065, 0.0038], ab: [230, 2100, 2500], milk: 1000, dark: 0.75 } },
-  blood: { near: [0.25, 0.0065, 0.0036], ab: [230, 2100, 2500], milk: 1250, dark: 0.8, froth: 0.03, live: 0.3, web: 0.85 },
+  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.12, live: 0.28, web: 0.85, f0: 0.05, far: { near: [0.225, 0.0062, 0.0036], ab: [230, 2100, 2500], milk: 1000, dark: 1.3 } },
+  blood: { near: [0.225, 0.0062, 0.0036], ab: [230, 2100, 2500], milk: 1250, dark: 1.4, neu: 0.7, froth: 0.03, live: 0.3, web: 0.85 },
   water: { near: [0.5, 0.66, 0.64], ab: [26, 9, 9], milk: 26, froth: 0.62, live: 0.25, web: 0.75, f0: 0.1, neu: 0.2 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.62, web: 1.1, f0: 0.055, pull: 1 },
   oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.36, web: 1.1, f0: 0.05, neu: 0.85 },
@@ -156,15 +156,15 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uF0,q,0);if(a.x<.02
  vec2 off=-n.xy*min(T*1.25/px,38.);vec2 su=(gl_FragCoord.xy+off)/uRes;if(lz(texture(uZ,su).r)<z-.05)su=gl_FragCoord.xy/uRes;vec3 bg=textureLod(uSc,clamp(su,.002,.998),0.).rgb;vec3 tr=exp(-ab*T);float op=1.-exp(-milk*T);
  vec3 c=mix(deep,near,exp(-T*950.));float w=clamp(fro,0.,1.);c=mix(c,vec3(.72,.80,.78),w*.8);op=mix(op,1.,w*.75);
  // light on it, light through it
- float sh=visAt(P+V*.05);vec3 L0=nt(uLC*cookieSoft(P)*sh),am=nt(mix(uAmbD,uAmbU,N.y*.5+.5))*(.25+.75*sh);float nl=dot(N,uL),wr=clamp((nl+.55)/1.55,0.,1.);
- float thin=exp(-T*260.);vec3 E=L0*(wr*wr*.46+.10*thin)+am*.95,thr=L0*(.10+.55*pow(clamp(dot(D,uL)*.5+.5,0.,1.),4.))+am*.35;
+ float sh=visAt(P+V*.05);vec3 L0=nt(uLC*cookieSoft(P)*sh),am=nt(mix(uAmbD,uAmbU,N.y*.5+.5))*(.55+.45*sh)+nt(textureLod(uEnv,N,5.).rgb)*.7;float nl=dot(N,uL),wr=clamp((nl+.55)/1.55,0.,1.);
+ float thin=exp(-T*260.);vec3 E=L0*(wr*wr*.46+.10*thin)+am*.95+vec3(.20,.18,.17)*(.35+.65*nv)*uK2.w*(1.-thin*.6),thr=L0*(.10+.55*pow(clamp(dot(D,uL)*.5+.5,0.,1.),4.))+am*.35;
  float al2=max(uK.z*uK.z,.012);{vec3 nx=dFdx(N),ny=dFdy(N);al2=sqrt(min(al2*al2+min(.5*(dot(nx,nx)+dot(ny,ny)),.10),1.));}
  vec3 sp=vec3(0.);{vec3 H=normalize(uL+V);float nl0=max(nl,0.);sp+=L0*nl0*min(dggx(max(dot(N,H),0.),al2)*vsm(nv,nl0,al2),18.)*fsch(vec3(uK2.z),max(dot(V,H),0.));}
  for(int i=0;i<uPN&&i<4;i++){vec3 lv=uPL[i].xyz-P;float d2=dot(lv,lv),Rr=uPL[i].w;if(d2>Rr*Rr)continue;lv/=sqrt(d2);float wn=clamp(1.-pow(d2/(Rr*Rr),2.),0.,1.);vec3 lc=nt(uPC[i].rgb)*wn*wn/(d2+.09);float n2=dot(N,lv),w2=clamp((n2+.55)/1.55,0.,1.);E+=lc*w2*w2*.34;thr+=lc*pow(clamp(dot(D,lv)*.5+.5,0.,1.),3.)*.5;
   vec3 h2=normalize(lv+V);n2=max(n2,0.);sp+=lc*n2*min(dggx(max(dot(N,h2),0.),max(al2,.03))*vsm(nv,n2,al2),14.)*fsch(vec3(uK2.z),max(dot(V,h2),0.));}
  for(int i=0;i<2;i++){vec3 lv=uRimD[i],h2=normalize(lv+V);float n2=max(dot(N,lv),0.);sp+=uRimC[i]*n2*(.3+.7*sh)*min(dggx(max(dot(N,h2),0.),max(al2,.06))*vsm(nv,n2,al2),6.)*fsch(vec3(uK2.z),max(dot(V,h2),0.))*.7;thr+=nt(uRimC[i])*pow(clamp(dot(D,lv),0.,1.),2.)*.16*(.3+.7*sh);}
  vec3 col=mix(bg*tr+near*thr*exp(-ab*T*.35)*(1.-exp(-milk*T*.8))*thin,c*E,op);
- float F=uK2.z+(1.-uK2.z)*pow(1.-nv,5.);vec3 en=textureLod(uEnv,reflect(D,N),.6+al2*3.).rgb*(.25+.75*sh);col=mix(col,en,clamp(F*1.25,0.,1.))+sp;
+ float F=mix(uK2.z*1.6,uK2.z+(1.-uK2.z)*pow(1.-nv,5.),smoothstep(1.,7.,rb/px));vec3 en=textureLod(uEnv,reflect(D,N),.6+al2*3.).rgb*(.25+.75*sh);col=mix(col,en,clamp(F*1.25,0.,1.))+sp;
  // what glows of itself: metal that has not cooled, brightest where it is thick, dark where a skin has formed on it. And light, which gathers at its rims and in its thick
  // places, and is only a veil where it is thin
  float full=smoothstep(EDGE,.95,a.x),heat=clamp(a.w/a.x,0.,1.);if(uK2.y>.5){float k=heat*(.45+.55*full)*(.80+.35*smoothstep(.0002,.0022,T)),cr=smoothstep(.36,.70,texture(uCau,sc*3.1+b.zw*.4).b*.7+texture(uCau,sc.yx*9.7).a*.3+k*.62-.30);vec3 bb=vec3(1.,.04+.40*k*k,.13*k*k*k*k)*(.10*k+3.4*k*k*k*k);col=mix(col*vec3(.30,.27,.26)+bb*.04,bb,cr);}
@@ -652,6 +652,266 @@ class Film {
     if (old > this.life * 1.7 || (!this.live && this.n < 2)) this.on = false;
   }
 }
+// ───────────────────────── what hangs: ink, dust, silt, light, and the finest of the blood ─────────────────────────
+// A puff is a ball of noise the eye looks through in a few steps. It is thrown, the water stops it, it swells and churns, hangs, and is eaten away from its
+// edges. Many of them, each with its own place in the same noise, make one cloud
+const HAZES = 64;
+// c: colour of it with light on it; d: how thick (per metre); drag; rise (m/s²); edge: how soft it ends
+const HAZE_LOOK = {
+  brine: { c: [0.13, 0.045, 0.042], d: 2, drag: 5, rise: -0.5, edge: 0.7 },
+  blood: { c: [0.13, 0.0065, 0.0042], d: 3, drag: 5, rise: -0.7, edge: 0.7 },
+  water: { c: [0.2, 0.25, 0.25], d: 2.4, drag: 4.5, rise: -1, edge: 0.7 },
+  tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
+  oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
+  wax: { c: [0.36, 0.28, 0.18], d: 1.8, drag: 5, rise: -0.6, edge: 0.7 },
+  silt: { c: [0.15, 0.14, 0.11], d: 6, drag: 3, rise: -0.06, edge: 0.7 },
+  light: { c: [0.05, 0.3, 0.42], d: 1.6, drag: 2.2, rise: 0.35, edge: 0.9, glow: 0.42 },
+  ink: { c: [0.024, 0.023, 0.032], d: 46, drag: 2.6, rise: 0.05, edge: 0.4 },
+  slag: { c: [0.05, 0.042, 0.038], d: 4, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.1 },
+  dust: { c: [0.23, 0.21, 0.17], d: 6.5, drag: 3.2, rise: -0.05, edge: 0.7 },
+};
+const VS_HAZE = `layout(location=0) in vec4 h_a;layout(location=1) in vec4 h_b;layout(location=2) in vec4 h_c;layout(location=3) in vec4 h_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;out vec3 vW;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;
+// a: middle, radius. b: colour, thickness. c: seed, churn, how far eaten away, glow. d: which way it is drawn out, softness
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vA=h_a;vB=h_b;vC=h_c;vD=h_d;vec3 f=h_a.xyz-uEye;float d=length(f);
+ if(d<h_a.w*1.2){vW=uEye+uFw+uR*q.x*uLens.x+uU*q.y*uLens.y;gl_Position=vec4(q,0.,1.);return;} // the eye is inside it
+ f/=d;vec3 r=normalize(cross(f,uU)),u=cross(r,f);vW=h_a.xyz+(r*q.x+u*q.y)*h_a.w*d/sqrt(d*d-h_a.w*h_a.w);gl_Position=uVP*vec4(vW,1.);}`;
+const FS_HAZE =
+  GLSL_COMMON +
+  GLSL_SEA +
+  GLSL_LIGHT +
+  `in vec3 vW;flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;out vec4 o;uniform sampler2D uZ;uniform sampler3D uNz;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uFw;uniform vec2 uHz; // how much of the light is taken as white, steps
+float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
+vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),uHz.x);}
+// how much of it there is at u (the middle is 0, the edge 1 from it): round heads on round heads, as a cloud has, turned over slowly
+float den(vec3 u,bool fine){float l=dot(vD.xyz,vD.xyz);vec3 al=vD.xyz*(dot(u,vD.xyz)/max(l,1e-4)),v=u+(u-al)*1.4*l;float e=1.-dot(v,v);if(e<=0.)return 0.;vec3 q=(u-al*.7*l)*(.34+.34*l)+vec3(vC.x*7.3,vC.x*3.1,vC.x*5.7);
+ q+=(texture(uNz,q*.55+vec3(0.,-vC.y*.05,vC.y*.02)).gba-.5)*.42;float b=texture(uNz,q+vec3(0.,-vC.y*.03,0.)).r;if(fine){vec4 f=texture(uNz,q*2.9+vC.y*.03);b=b*.60+f.r*.28+texture(uNz,q*7.3+f.gba*.35).r*.14;}else b=b*.60+.21;
+ return smoothstep(0.,vD.w,e*(1.2-.5*vC.z)-(.47-b)*2.3-.46-vC.z*.5);}
+void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot(oc,oc)+vA.w*vA.w;if(h<=0.)discard;h=sqrt(h);float t0=max(-b-h,.10),t1=min(-b+h,lz(texture(uZ,gl_FragCoord.xy/uRes).r)/max(dot(D,uFw),.05));if(t1<=t0)discard;
+ float N=uHz.y,dt=(t1-t0)/N,t=t0+dt*(.3+.4*ign(gl_FragCoord.xy)),T=1.;vec3 S=vec3(0.),P=uEye+D*(t0+t1)*.5;
+ float sh=visAt(P);vec3 L0=nt(uLC*cookieSoft(P)*sh)*(.16+.30*pow(clamp(dot(D,uL)*.5+.5,0.,1.),3.)),up=nt(uAmbU)*(.5+.5*sh),dn=nt(uAmbD)*(.5+.5*sh),pl=vec3(0.);
+ for(int i=0;i<uPN&&i<4;i++){vec3 lv=uPL[i].xyz-P;float d2=dot(lv,lv),r=uPL[i].w;if(d2>r*r)continue;float w=clamp(1.-pow(d2/(r*r),2.),0.,1.);pl+=nt(uPC[i].rgb)*w*w/(d2+.25)*.22;}
+ float k=vB.w*vA.w;
+ for(int i=0;i<12;i++){if(float(i)>=N||T<.02)break;vec3 u=(uEye+D*t-vA.xyz)/vA.w;float d=den(u,true);if(d>.004){
+   float s=den(u+uL*.34,false),a=1.-exp(-d*vB.w*dt);vec3 l=L0*exp(-s*k*.55)*2.2+mix(dn,up,u.y*.5+.5)*(1.-.55*min(1.,s*k*.15))+pl*(1.-.4*min(1.,s*k*.1));
+   S+=T*a*(vB.rgb*l+vB.rgb*vC.w*(.35+1.6*d*d));T*=1.-a;}t+=dt;}
+ float al=1.-T,ds=length(P-uEye),fg=exp(-pow(ds*uFogD*.45,1.2));if(al<.003)discard;o=vec4(S,al)*fg;}`;
+const Haze = {
+  n: 0,
+  cap: HAZES,
+  a: new Float32Array(HAZES * 16), // what is drawn: see VS_HAZE
+  x: new Float32Array(HAZES * 6), // place, speed
+  r: new Float32Array(HAZES * 6), // radius at first and at last, age, life, thickness, how fast it turns over
+  k: new Uint8Array(HAZES),
+  g: new Uint8Array(HAZES), // 1: it is blood, and goes when no blood is wanted
+  o: new Int16Array(HAZES),
+  init() {
+    this.cap = [22, 40, HAZES][R.q];
+    this.n = 0;
+    this.b = new Float32Array(HAZES * 16);
+    this.far = new Float32Array(HAZES);
+    // noise that fits together on all sides. r: round heads, small ones on large ones; gba: soft, for turning it over
+    const N = 32,
+      D = new Uint8Array(N * N * N * 4),
+      hash = (x, y, z, q) => {
+        let n = Math.imul(x + 1, 0x1f35 + q * 2) ^ Math.imul(y + 7, 0x3a91) ^ Math.imul(z + 13, 0x51d7) ^ Math.imul(q + 3, 0x2c1b3c6d);
+        n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+        n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
+        return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+      },
+      cells = C => {
+        const f = new Float32Array(C * C * C * 3);
+        for (let i = 0, z = 0; z < C; z++) for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) for (let c = 0; c < 3; c++) f[i++] = hash(x, y, z, C + c * 5);
+        return f;
+      },
+      head = (F, C, x, y, z) => {
+        // how near the nearest of a few scattered points is
+        const u = (x / N) * C,
+          v = (y / N) * C,
+          w = (z / N) * C,
+          X = floor(u),
+          Y = floor(v),
+          Z = floor(w);
+        let m = 9;
+        for (let c = -1; c < 2; c++)
+          for (let b = -1; b < 2; b++)
+            for (let a = -1; a < 2; a++) {
+              const i = (((Z + c + C) % C) * C * C + ((Y + b + C) % C) * C + ((X + a + C) % C)) * 3,
+                dx = X + a + F[i] - u,
+                dy = Y + b + F[i + 1] - v,
+                dz = Z + c + F[i + 2] - w,
+                d = dx * dx + dy * dy + dz * dz;
+              if (d < m) m = d;
+            }
+        return 1 - Math.sqrt(m);
+      },
+      soft = (C, x, y, z, q) => {
+        const u = (x / N) * C,
+          v = (y / N) * C,
+          w = (z / N) * C,
+          X = floor(u),
+          Y = floor(v),
+          Z = floor(w),
+          s = t => t * t * (3 - 2 * t),
+          a = s(u - X),
+          b = s(v - Y),
+          c = s(w - Z),
+          h = (i, j, k) => hash((X + i) % C, (Y + j) % C, (Z + k) % C, q);
+        return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), a), lerp(h(0, 1, 0), h(1, 1, 0), a), b), lerp(lerp(h(0, 0, 1), h(1, 0, 1), a), lerp(h(0, 1, 1), h(1, 1, 1), a), b), c);
+      },
+      F3 = cells(3),
+      F7 = cells(7);
+    for (let i = 0, z = 0; z < N; z++)
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          D[i++] = 255 * sat(head(F3, 3, x, y, z) * 0.72 + head(F7, 7, x, y, z) * 0.34 + 0.02);
+          for (let c = 0; c < 3; c++) D[i++] = 255 * (soft(4, x, y, z, 11 + c) * 0.65 + soft(9, x, y, z, 17 + c) * 0.35);
+        }
+    this.nz = texture({ w: N, h: N, d: N, target: gl.TEXTURE_3D, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: D, wrap: gl.REPEAT });
+    this.vb = gl.createBuffer();
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, this.b.byteLength, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 4; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.bindVertexArray(null);
+    R.P.haze = new Program('haze', VS_HAZE, FS_HAZE);
+  },
+  // one puff: thrown at v from p, r0 wide at first and r1 at last. k: number of the substance; thick: against what is usual; long: how much it is drawn out
+  add(k, p, vx, vy, vz, r0, r1, life, thick = 1, long = 0, gore = 1) {
+    if (!this.nz) return;
+    let i = this.n;
+    if (i >= this.cap) {
+      // the one nearest its end makes room
+      let m = 9;
+      for (let j = 0; j < this.n; j++) {
+        const u = 1 - this.r[j * 6 + 2] / this.r[j * 6 + 3];
+        if (u < m) {
+          m = u;
+          i = j;
+        }
+      }
+    } else this.n++;
+    const s = Spill.kinds[k],
+      L = HAZE_LOOK[s.is] || HAZE_LOOK.brine,
+      A = this.a,
+      o = i * 16,
+      q = i * 6,
+      v = hypot(vx, vy, vz) || 1,
+      own = SPILLS[s.is] || s;
+    this.x[q] = p[0];
+    this.x[q + 1] = p[1];
+    this.x[q + 2] = p[2];
+    this.x[q + 3] = vx;
+    this.x[q + 4] = vy;
+    this.x[q + 5] = vz;
+    this.r[q] = r0;
+    this.r[q + 1] = r1;
+    this.r[q + 2] = 0;
+    this.r[q + 3] = life;
+    this.r[q + 4] = L.d * thick;
+    this.r[q + 5] = rnd(0.7, 1.4);
+    this.k[i] = k;
+    this.g[i] = gore;
+    A[o + 12] = vx;
+    A[o + 13] = vy;
+    A[o + 14] = vz;
+    for (let c = 0; c < 3; c++) {
+      A[o + 4 + c] = own === s || own.col === s.col ? L.c[c] : min(1, (L.c[c] * s.col[c]) / max(own.col[c], 1e-3)); // some creatures bend what they bleed
+      A[o + 12 + c] *= Math.sqrt(long) / v;
+    }
+    A[o + 8] = random();
+    A[o + 11] = (L.glow || 0) * (s.glow || 0);
+    A[o + 15] = L.edge;
+  },
+  step(dt) {
+    const X = this.x,
+      Q = this.r,
+      A = this.a,
+      gone = Wounds.level === 'none';
+    for (let i = this.n - 1; i >= 0; i--) {
+      const q = i * 6,
+        o = i * 16,
+        L = HAZE_LOOK[Spill.kinds[this.k[i]].is] || HAZE_LOOK.brine,
+        t = (Q[q + 2] += dt),
+        u = t / Q[q + 3];
+      if (u >= 1 || (gone && this.g[i])) {
+        // the last one takes its place
+        const l = --this.n;
+        if (l !== i) {
+          X.copyWithin(q, l * 6, l * 6 + 6);
+          Q.copyWithin(q, l * 6, l * 6 + 6);
+          A.copyWithin(o, l * 16, l * 16 + 16);
+          this.k[i] = this.k[l];
+          this.g[i] = this.g[l];
+        }
+        continue;
+      }
+      const d = Math.exp(-L.drag * dt);
+      X[q + 3] *= d;
+      X[q + 4] = X[q + 4] * d + L.rise * dt;
+      X[q + 5] *= d;
+      for (let c = 0; c < 3; c++) A[o + c] = X[q + c] += X[q + 3 + c] * dt;
+      // it swells fast and then slowly; what there is of it stays the same, so it thins
+      const R1 = Q[q + 1],
+        r = R1 - (R1 - Q[q]) * Math.exp((-3.4 * t) / Math.sqrt(Q[q + 3]));
+      A[o + 1] = max(A[o + 1], 0.05);
+      A[o + 3] = r;
+      A[o + 7] = Q[q + 4] * min(1, t * 24) * pow(min(1, Q[q] / r + 0.25), 0.8) * min(1, (1 - u) * 3);
+      A[o + 9] = t * Q[q + 5] * 1.6 + A[o + 8] * 40;
+      A[o + 10] = u * u * 0.9;
+    }
+  },
+  draw(c) {
+    const n = this.n;
+    if (!n) return;
+    // the farthest first
+    const O = this.o,
+      A = this.a,
+      B = this.b,
+      far = this.far,
+      f = c.fwd;
+    for (let i = 0; i < n; i++) {
+      const o = i * 16,
+        z = (A[o] - c.pos[0]) * f[0] + (A[o + 1] - c.pos[1]) * f[1] + (A[o + 2] - c.pos[2]) * f[2];
+      let j = i;
+      while (j > 0 && far[O[j - 1]] < z) {
+        O[j] = O[j - 1];
+        j--;
+      }
+      O[j] = i;
+      far[i] = z;
+    }
+    let m = 0;
+    for (let j = 0; j < n; j++) {
+      const o = O[j] * 16;
+      if (far[O[j]] < -A[o + 3]) continue;
+      for (let c = 0; c < 16; c++) B[m * 16 + c] = A[o + c];
+      m++;
+    }
+    if (!m) return;
+    const p = R.P.haze.use();
+    R.lit(p, c.pos);
+    p.set('uVP', c.VP)
+      .set('uR', c.right)
+      .set('uU', c.up)
+      .set('uFw', c.fwd)
+      .set('uLens', 1 / c.P[0], 1 / c.P[5], 0)
+      .set('uZ', R.main.d)
+      .set('uNF', c.near, c.far)
+      .set('uRes', R.comp.w, R.comp.h)
+      .set('uNz', this.nz)
+      .set('uHz', 0.6, [4, 6, 9][R.q]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, m * 16);
+    gl.bindVertexArray(this.vao);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m);
+  },
+};
 const FILM_V = [0, 0, 0],
   FILM_D = [0, 0, 0];
 const Spill = {
@@ -712,6 +972,7 @@ const Spill = {
     P.cells = new Program('cells', FSV, FS_CELLS);
     P.film = new Program('film', VS_FILM, FS_FILM);
     P.fluid = new Program('fluid', FSV, FS_FLUID);
+    Haze.init();
   },
   rule(i, k) {
     this.G[i] = k.g;
@@ -874,51 +1135,43 @@ const Spill = {
       w = o.wide === undefined ? 0.45 : o.wide,
       th = s.thick || 1;
     this.walls(p);
-    // it leaves in a few jets, fast at the tip and slow at the root, each a little bent: they stretch as they fly, neck, and part into drops
-    const J = s.hold ? max(1, round(am * rnd(1.6, 3.2))) : 0,
-      B = Beads;
+    // the first of it is a ragged crown of film, gone in a blink
+    if (s.hold && !s.dust && am > 0.45 && R.q && Wounds.level === 'full') this.crown(p, dir, k, min(1.3, 0.5 + 0.35 * am), sp * rnd(0.8, 1), 0.01).life *= 0.7;
+    // short thick gouts, no two alike, that pull themselves together into heavy drops
+    const J = s.hold ? max(1, round(am * rnd(1.4, 2.6))) : 0;
     for (let j = 0; j < J; j++) {
-      const m = 3 + ((random() * 5) | 0),
-        v = sp * rnd(0.55, 1.25),
-        ax = dir[0] + rnd(-w, w) * 0.8,
-        ay = dir[1] + rnd(-w, w) * 0.8 + 0.12,
-        az = dir[2] + rnd(-w, w) * 0.8,
-        bx = rnd(-0.4, 0.4),
-        by = rnd(-0.25, 0.4),
-        bz = rnd(-0.4, 0.4),
-        r = (0.0036 + 0.0062 * pow(random(), 1.7)) * th,
-        ph = rnd(TAU),
-        cu = rnd(0.12, 0.34);
+      const m = 2 + ((random() * 4) | 0),
+        v = sp * rnd(0.45, 1.1),
+        d = FILM_D,
+        r = (0.0042 + 0.0058 * pow(random(), 1.6)) * th;
+      for (let c = 0; c < 3; c++) d[c] = (dir[c] + rnd(-w, w) * 0.9 + (c === 1 ? 0.12 : 0)) * v;
       let last = -1;
       for (let i = 0; i < m; i++) {
-        const u = i / (m - 1),
-          q = v * (0.3 + 0.9 * u),
-          // no jet is straight: it leaves a moving, ragged mouth
-          x = (ax + bx * u + cu * sin(ph + u * 4.3)) * q,
-          y = (ay + by * u + cu * sin(ph * 1.7 + u * 5.1)) * q,
-          z = (az + bz * u + cu * cos(ph + u * 3.7)) * q,
-          k_ = this.bead(k, p[0] + x * 0.006, p[1] + y * 0.006, p[2] + z * 0.006, x, y, z, r * rnd(0.45, 1.15) * (1.2 - 0.5 * u), rnd(1.4, 2.6));
+        const u = 0.75 + (0.4 * i) / m,
+          e = 0.13 * v,
+          k_ = this.bead(k, p[0] + d[0] * u * 0.008, p[1] + d[1] * u * 0.008, p[2] + d[2] * u * 0.008, d[0] * u + rnd(-e, e), d[1] * u + rnd(-e, e), d[2] * u + rnd(-e, e), r * rnd(0.55, 1.2), rnd(1.4, 2.6));
         if (k_ < 0) break;
         if (last >= 0) {
-          B.l[k_] = last;
-          B.L[k_] = 0.014;
+          Beads.l[k_] = last;
+          Beads.L[k_] = 0.012;
         }
         last = k_;
       }
     }
-    const n = round((J ? 14 : 16) * am);
+    // and drops of every size: the small ones leave fastest, and the air stops them first
+    const n = round((J ? 20 : 18) * am);
     for (let i = 0; i < n; i++) {
-      const v = sp * (0.25 + 0.95 * random()),
-        r = dropSize(th),
-        fine = r < 0.0014;
+      const r = dropSize(th),
+        fine = r < 0.0015,
+        v = sp * (0.25 + 0.85 * random()) * (fine ? 1.35 : 1);
       this.bead(
         k,
         p[0] + rnd(-0.02, 0.02),
         p[1] + rnd(-0.02, 0.02),
         p[2] + rnd(-0.02, 0.02),
-        dir[0] * v + rnd(-w, w) * sp * 0.6,
-        dir[1] * v + rnd(-w, w) * sp * 0.6 + rnd(0, 0.9),
-        dir[2] * v + rnd(-w, w) * sp * 0.6,
+        dir[0] * v + rnd(-w, w) * sp * 0.7,
+        dir[1] * v + rnd(-w, w) * sp * 0.7 + rnd(0, 0.9),
+        dir[2] * v + rnd(-w, w) * sp * 0.7,
         r,
         rnd(1.2, 2.6),
         (fine ? 1 : 0) | (s.lift !== undefined && (s.all || fine) ? 2 : 0),
@@ -930,24 +1183,35 @@ const Spill = {
   eggs(k, p, dir, sp, n) {
     for (let i = 0; i < n; i++) this.bead(k, p[0], p[1], p[2], dir[0] * sp * rnd(0.3, 0.9) + rnd(-0.8, 0.8), dir[1] * sp * 0.5 + rnd(0.4, 1.8), dir[2] * sp * rnd(0.3, 0.9) + rnd(-0.8, 0.8), rnd(0.0055, 0.0082), rnd(4, 7), 4);
   },
+  // a cloud that hangs: ink from a cuttlefish, silt out of a burst sack. It shoots out along dir, billows, hangs and thins over `time` seconds, and hides what is
+  // behind it. size 1: about a metre and a half across. It is no blood, so it comes at every level of gore
+  cloud(p, dir, blood = 'ink', size = 1, time = 6) {
+    const s = spillOf(blood),
+      k = this.id(blood),
+      n = round([7, 12, 20][R.q] * clamp(size, 0.4, 1.6)),
+      v = 3.4 * sqrt(size),
+      w = 0.42;
+    for (let i = 0; i < n; i++) {
+      // the first of it gets furthest; what follows piles up behind
+      const u = (i + random()) / n,
+        a = v * (0.15 + 0.95 * u) * rnd(0.85, 1.15),
+        e = w * a * (0.7 + 0.5 * (1 - u));
+      Haze.add(k, p, dir[0] * a + rnd(-e, e), dir[1] * a + rnd(-e, e) * 0.8, dir[2] * a + rnd(-e, e), 0.07 * size, rnd(0.34, 0.56) * size * (1.15 - 0.35 * u), time * rnd(0.6, 1) * (1.1 - 0.3 * u), 1, 0, 0);
+    }
+    return s;
+  },
   puff(p, dir, s, am) {
     // things that hang in the air: ink, dust, light
-    const n = max(1, round(3 * am));
-    for (let i = 0; i < n; i++)
-      FX.add({
-        p,
-        v: vadd(vmul(dir, rnd(0.3, 1.3)), [rnd(-0.4, 0.4), rnd(0, 0.5), rnd(-0.4, 0.4)]),
-        t: s.is === 'light' ? 0 : 1,
-        s: rnd(0.05, 0.12),
-        s1: rnd(0.3, 0.6) * (s.cloud ? 1.3 : 1),
-        c: s.is === 'light' ? vmul(s.col, 1.2) : vmul(s.col, 0.5),
-        a: s.is === 'light' ? 0 : s.cloud ? 0.9 : 0.4,
-        l: rnd(0.7, 1.6) * (s.cloud ? 1.6 : 1),
-        g: s.cloud ? 0.9 : s.is === 'light' ? 1.2 : 0.1,
-        d: 2.2,
-        w: rnd(-0.8, 0.8),
-        sw: 1,
-      });
+    const n = max(2, round((s.cloud ? 5 : 6) * am * [0.5, 0.75, 1][R.q])),
+      k = this.id(s),
+      v = s.cloud ? 1.9 : s.dust ? 1.7 : 1;
+    for (let i = 0; i < n; i++) {
+      const u = random(),
+        a = v * (0.2 + 1.1 * u),
+        e = 0.4 * a;
+      // the fast ones are small and torn, the slow ones large
+      Haze.add(k, p, dir[0] * a + rnd(-e, e), dir[1] * a + rnd(-e * 0.4, e), dir[2] * a + rnd(-e, e), rnd(0.03, 0.06), rnd(0.8, 1.2) * (0.4 - 0.2 * u) * (0.7 + 0.3 * min(2, am)), rnd(0.8, 1.9) * (s.cloud ? 2 : 1), rnd(0.6, 1.2), 0.2 + 0.5 * u);
+    }
   },
   // a film with no stroke behind it: thrown out of one place, like the crown round a stone dropped in water, but only on the side d points to
   sheet(p, d, blood, k = 1) {
@@ -984,16 +1248,18 @@ const Spill = {
   },
   // the finest of it hangs for a moment as a haze
   mist(p, d, s, k = 1) {
-    const c = s.c2 && s.c2[0] > s.col[0] ? vlerp(s.col, s.c2, 0.5) : s.col,
-      n = R.q === 0 ? 1 : k > 1.2 ? 3 : 2;
-    if (s.op < 0.3) {
-      // clear water shows by its froth: a pale puff, and drops that catch the light
-      for (let i = 0; i < n + 1; i++)
-        FX.add({ p: vmad(p, d, 0.04 + 0.07 * i), v: vadd(vmul(d, rnd(0.8, 2.2) * k), [rnd(-0.4, 0.4), rnd(0, 0.5), rnd(-0.4, 0.4)]), t: 1, s: rnd(0.05, 0.1), s1: rnd(0.26, 0.46) * (0.7 + 0.3 * k), c: [0.17, 0.25, 0.25], a: 0.34, l: rnd(0.3, 0.6), d: 4.5, g: -1.4, w: rnd(-1, 1), fi: 0.05 });
-      return;
+    if (Wounds.level === 'none') return;
+    const n = R.q === 0 ? 1 : k > 1.1 ? 4 : 3,
+      q = this.id(s),
+      o = FILM_D;
+    for (let i = 0; i < n; i++) {
+      // drawn out the way it was thrown, the first of it furthest
+      const u = (i + random()) / n,
+        a = (1.4 + 2.8 * u) * (0.6 + 0.4 * k),
+        e = 0.16 * a;
+      for (let c = 0; c < 3; c++) o[c] = p[c] + d[c] * (0.03 + 0.05 * u);
+      Haze.add(q, o, d[0] * a + rnd(-e, e), d[1] * a + rnd(-e, e), d[2] * a + rnd(-e, e), 0.06, rnd(0.26, 0.46) * (0.7 + 0.3 * k), rnd(0.4, 0.9), rnd(0.6, 1.2), 0.8);
     }
-    for (let i = 0; i < n; i++)
-      FX.add({ p: vmad(p, d, 0.05 + 0.08 * i), v: vadd(vmul(d, rnd(0.7, 2) * k), [rnd(-0.3, 0.3), rnd(-0.1, 0.35), rnd(-0.3, 0.3)]), t: 1, s: rnd(0.05, 0.09), s1: rnd(0.24, 0.42) * (0.7 + 0.3 * k), c: vmul(c, 0.5), a: 0.3, l: rnd(0.35, 0.75), d: 4.5, g: -0.8, w: rnd(-1, 1), fi: 0.06 });
   },
   stepSheets(dt) {
     for (let i = this.sheets.length - 1; i >= 0; i--) {
@@ -1060,7 +1326,7 @@ const Spill = {
     let q;
     if (art) {
       // a heart drives it: it leaps with every beat, further than the last one at first, then less and less
-      if ((q = this.tap(s, 1.15 * min(1.4, pw), 4.6 + 2 * w.seed, 2.7 + 0.5 * pw, true))) this.from(q, w, 1);
+      if ((q = this.tap(s, 1.9 * min(1.4, pw), 4.6 + 2 * w.seed, 2.7 + 0.5 * pw, true))) this.from(q, w, 1);
     }
     if (stab) {
       // the blade was the stopper
@@ -1143,6 +1409,7 @@ const Spill = {
     if (!this.kinds || dt <= 0) return;
     // a hit all but stops the clock. The liquid is let run on, slowly: it is the one thing that moves
     this.dt = dt = G.stop > 0 && G.tock.raw < 0.06 ? max(dt, G.tock.raw * 0.22) : dt;
+    Haze.n && Haze.step(dt);
     this.sheets.length && this.stepSheets(dt);
     this.ties.length && this.stepTies(dt);
     this.pours.length && this.stepPours(dt);
@@ -1242,7 +1509,7 @@ const Spill = {
           u = q.full[q.turn],
           w = q.t * 9 + q.sd + q.turn * 2.1,
           k = sp * rnd(0.95, 1.05) * (0.45 + 0.55 * u) * (1 + 0.3 * n1(w * 1.9)); // it comes in surges, and wavers: no hose
-        for (let c = 0; c < 3; c++) v[c] = q.d[c] * k + q.go[c] * 0.8 + 0.09 * k * sin(w * (1 + c * 0.37)) + 0.16 * k * n1(w * 2.6 + c * 31) + 0.025 * sin(w * 2.7 + c * 2);
+        for (let c = 0; c < 3; c++) v[c] = q.d[c] * k + q.go[c] * 0.8 + 0.09 * k * sin(w * (1 + c * 0.37)) + 0.11 * k * n1(w * 1.7 + c * 31) + 0.025 * sin(w * 2.7 + c * 2);
         for (let c = 0; c < 3; c++) FILM_D[c] = lerp(q.was[c], q.p[c], q.lanes > 1 ? 1 : e) + v[c] * dt * (1 - e);
         if (q.t >= q.late[q.turn]) q.last[q.turn] = this.rope(q.last[q.turn], q.k, FILM_D, v, r0 * sqrt(u) * rnd(0.7, 1.3) * (1 + 0.3 * sin(w * 2.3)), 2.6);
         if (q.pulse && P > 0.3 && random() < 0.45) {
@@ -1588,7 +1855,7 @@ const Spill = {
     gl.disable(gl.SCISSOR_TEST);
   },
   draw(c) {
-    if (!this.n && !this.sheets.length) return;
+    if (!this.n && !this.sheets.length) return this.hang(c);
     const B = Beads,
       S = this.seen,
       T = this.to;
@@ -1613,8 +1880,15 @@ const Spill = {
     }
     for (let k = 0; k < this.kinds.length; k++) if (S[k]) this.group(k, c, false);
     if (eggs) this.group(eggs - 1, c, true);
+    this.hang(c);
+  },
+  // the haze lies over it
+  hang(c) {
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    Haze.draw(c);
   },
 };
 const NOUGHT = new Float32Array(4);
