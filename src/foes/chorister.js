@@ -971,7 +971,8 @@ class DrownedCloth {
     // every strip bone of every chorister comes through here: the direction and the carried axis live in two scratch lists, the sums are as they were
     const G_ = g.R,
       d = this.sd || (this.sd = [0, 0, 0]),
-      zs = this.sz || (this.sz = [0, 0, 0]);
+      zs = this.sz || (this.sz = [0, 0, 0]),
+      bq = this.bq || (this.bq = []);
     for (let i = 0; i < n; i++) {
       const s = st[i],
         z0 = qrotTo(CH_Z0, G_[s.from], s.out);
@@ -1000,8 +1001,14 @@ class DrownedCloth {
           tx = 2 * (y * 1 - zz * 0),
           ty = 2 * (zz * 0 - x * 1),
           tz = 2 * (x * 0 - y * 0);
-        g.P[s.first + k] = [p[o], p[o + 1], p[o + 2]];
-        g.R[s.first + k] = qmul(r, s.rest[k]);
+        // (a strip bone's place and turn each have a list of their own here, written anew in every frame instead of made anew)
+        const bp = bq[i * m + k] || (bq[i * m + k] = [[0, 0, 0], [0, 0, 0, 1]]),
+          at = bp[0];
+        at[0] = p[o];
+        at[1] = p[o + 1];
+        at[2] = p[o + 2];
+        g.P[s.first + k] = at;
+        g.R[s.first + k] = qmulTo(bp[1], r, s.rest[k]);
         zs[0] = z0[0] + (0 + w * tx + y * tz - zz * ty - z0[0]) * 0.7;
         zs[1] = z0[1] + (0 + w * ty + zz * tx - x * tz - z0[1]) * 0.7;
         zs[2] = z0[2] + (1 + w * tz + x * ty - y * tx - z0[2]) * 0.7;
@@ -1381,7 +1388,8 @@ class Chorister extends Walker {
       G_ = GROUPS,
       F = this.face,
       open = clamp(P[G_.x1.o], -0.4, 1.2),
-      q5 = g.R[5];
+      q5 = g.R[5],
+      Q = this.xq || (this.xq = Array.from({ length: 17 }, () => [0, 0, 0, 1])); // and their turns have lists of their own here
     for (let i = 0; i < 8; i++) {
       const s = i < 4 ? 1 : -1,
         k = i % 4;
@@ -1389,11 +1397,11 @@ class Chorister extends Walker {
       const o = F.x[i],
         u = max(0, o),
         a = 22 + i * 2,
-        q1 = qmul(q5, qmulTo(CH_Q, qaxisTo(CH_Q, 0, 0, 1, s * (1.5 - k) * 0.3 * u), qaxisTo(CH_Q2, 0, 1, 0, s * (1.25 * u + 0.25 * min(0, o)))));
+        q1 = qmulTo(Q[i * 2], q5, qmulTo(CH_Q, qaxisTo(CH_Q, 0, 0, 1, s * (1.5 - k) * 0.3 * u), qaxisTo(CH_Q2, 0, 1, 0, s * (1.25 * u + 0.25 * min(0, o)))));
       g.attachTo(g.P[a], 5, b[a]);
       g.R[a] = q1;
       g.attachTo(g.P[a + 1], a, b[a + 1]);
-      g.R[a + 1] = qmul(q1, qaxisTo(CH_Q, 0, 1, 0, s * (0.75 * u - 0.12 * (1 - u) * this.sway.b)));
+      g.R[a + 1] = qmulTo(Q[i * 2 + 1], q1, qaxisTo(CH_Q, 0, 1, 0, s * (0.75 * u - 0.12 * (1 - u) * this.sway.b)));
     }
     F.step(dt);
     g.attachTo(g.P[38], 3, b[38]);
@@ -1401,7 +1409,7 @@ class Chorister extends Walker {
     const c = clamp(P[G_.x2.o], -0.8, 1.3) + 0.08 * this.sway.n(50, 0.7),
       A = this.curlAx;
     g.attachTo(g.P[59], 9, b[59]);
-    g.R[59] = qmul(g.R[9], qaxisTo(CH_Q, A[0], A[1], A[2], c * 0.75));
+    g.R[59] = qmulTo(Q[16], g.R[9], qaxisTo(CH_Q, A[0], A[1], A[2], c * 0.75));
     this.cloth.step(dt, G.time, g.ground(this.pos[0], this.pos[2]), this.dead ? 0.6 : 1);
   }
   rest22(P, dt) {

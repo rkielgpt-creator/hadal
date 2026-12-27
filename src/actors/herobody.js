@@ -174,7 +174,7 @@ class HeroChain {
             up[1] = 1;
             up[2] = 0;
           }
-          const q = qmul(qlookZ(t, up), m & 1 ? odd : even);
+          const q = qmulTo(HB_Q, qlookZTo(HB_Q, t, up), m & 1 ? odd : even); // setBoneS takes what it needs of it at once
           at[0] = A[0] + t[0] * s;
           at[1] = A[1] + t[1] * s;
           at[2] = A[2] + t[2] * s;
@@ -290,7 +290,7 @@ class Jelly {
   }
 }
 const HB_O = [0, 1.485, -0.1], // read only
-  HB_HIPS = [0, 0, 0], HB_FY = [0, 0, 0], HB_UP = [0, 0, 0], HB_FWD = [0, 0, 0], HB_Y = [0, 0, 0], HB_Z = [0, 0, 0], HB_X = [0, 0, 0], HB_T = [0, 0, 0];
+  HB_Q = [0, 0, 0, 1], HB_HIPS = [0, 0, 0], HB_FY = [0, 0, 0], HB_UP = [0, 0, 0], HB_FWD = [0, 0, 0], HB_Y = [0, 0, 0], HB_Z = [0, 0, 0], HB_X = [0, 0, 0], HB_T = [0, 0, 0];
 class HeroBody {
   constructor(assets, row, o = {}) {
     this.rig = new HeroRig(assets.heroBones, { ground: (x, z) => this.groundAt(x, z) });
@@ -404,10 +404,14 @@ class HeroBody {
         fy[0] = sin(g.yaw); fy[1] = 0; fy[2] = cos(g.yaw);
         for (let j = 1; j < NY; j++) {
           // Upper rows answer to the ribs, lower ones to the hips.
-          const v = j / (NY - 1), k = smooth(0.25, 0.7, v), r = j * 14,
-            Y = vnormTo(HB_Y, vlerpTo(HB_Y, up, V_UP, k)),
-            Z = vnormTo(HB_Z, vlerpTo(HB_Z, forward, fy, k)),
-            o = vlerpTo(HB_T, O, hips, k * 0.8), X = vnormTo(HB_X, vcrossTo(HB_X, Y, Z));
+          // (the blends are written out: handed to a helper, k went on the heap for each of them)
+          const v = j / (NY - 1), k = smooth(0.25, 0.7, v), r = j * 14, k8 = k * 0.8, Y = HB_Y, Z = HB_Z, o = HB_T;
+          Y[0] = up[0] + (0 - up[0]) * k; Y[1] = up[1] + (1 - up[1]) * k; Y[2] = up[2] + (0 - up[2]) * k;
+          Z[0] = forward[0] + (fy[0] - forward[0]) * k; Z[1] = forward[1] + (fy[1] - forward[1]) * k; Z[2] = forward[2] + (fy[2] - forward[2]) * k;
+          o[0] = O[0] + (hips[0] - O[0]) * k8; o[1] = O[1] + (hips[1] - O[1]) * k8; o[2] = O[2] + (hips[2] - O[2]) * k8;
+          vnormTo(Y, Y);
+          vnormTo(Z, Z);
+          const X = vnormTo(HB_X, vcrossTo(HB_X, Y, Z));
           F[r] = o[0]; F[r + 1] = o[1]; F[r + 2] = o[2];
           F[r + 3] = X[0]; F[r + 4] = X[2];
           F[r + 5] = Y[0]; F[r + 6] = Y[1]; F[r + 7] = Y[2];
