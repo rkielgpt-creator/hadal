@@ -20,6 +20,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
 
+**Something that lasts as long as somebody does it**, a chain running out, an anchor dragged over stone: `Snd.run(this, 'chainRun', p, v, r)` in every frame in which it happens. `v` and `r` may follow the speed. When nobody says so any more it stops, whatever has become of him. Such a sound is a loop, and a loop is never given to `Snd.play`: it would go on for a while after its cause and then break off. `tests/sounds.mjs` looks for that.
+
 **A long one that has to be on time:** `Snd.warm('chainPour')` a second before it is wanted. Long sounds that belong to a place stay packed until they are first asked for, and unpacking one takes a moment.
 
 **One throat each:** give a creature's sounds its own `pos` as `p`, not a copy. Then a long one goes where it goes, a new cry ends the last one, and when it dies nothing is left but its `Die`. What counts as a cry is `CRY` in `score.js`.
@@ -31,6 +33,14 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 **A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
 
 **The air of a room:** `Rooms.add(id, { air: 'cabin', … })`, or a word in the list `AIR_OF` in `score.js`. It decides three things, which `HALLS` there spells out for each kind of air: how the room answers a blow or a step, how much of the sea outside is let in, and what hangs in it, a quiet loop that is heard left and right of him. A room that says nothing is like most of its place (`air` in `PLACES`). The road to a room is not in it: a way may have an air of its own, or it has that of the place. The hand-made shore has no rooms, so its airs and sounds are laid along it by hand in `SHORE`.
+
+**What happens in a room:** besides its loop a kind of air has small things of its own, now and then and never twice in the same place: a plank overhead, claws, a pipe that speaks by itself. `HAPPENS` in `score.js` lists them for each kind of air, with the seconds between, the height, and whether they move (`go`) or are startled by somebody who runs (`shy`). They keep still during a fight and for some seconds after it.
+
+**What happens far off:** a line in the `events` of the place (`PLACES` in `score.js`): the sound, how seldom, how far away and how high above his feet. With `go: 3` it passes him at three metres a second, nearest halfway, so it crosses from one ear to the other; write such a sound so that it swells and sinks a little by itself. With `back: [2, 5]` another take of it answers from the other side after so many seconds. Behind walls it is fainter and duller.
+
+**What lies on the ground:** a region's `coat` (docs/GROUND.md) crunches under a step, a roll and a fall wherever it is seen to lie: `Snd.lies` works out the same noise that the shader paints by. A new coat called `gravel` needs a sound called `underGravel` in the pack of its region.
+
+**Fish** need nothing (docs/FISH.md): a school near him flutters and goes round him when it circles his lamp, slaps when it bolts, and what has `wings` is heard once for every beat that is drawn. The size of the kind decides the pitch. All of this is in `src/audio/wild.js`.
 
 **A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music and the echo of the last blow step back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.
 
@@ -55,6 +65,8 @@ E.lost                          // names that were asked for and do not exist
 
 `tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, what was cut off lies still, and one room answers at a time. Run it after touching the engine, a creature's `voice()`, or how things fall.
 
+`tests/wild.js` uses it too: what goes by crosses over, nothing small stirs in a fight, every kind of air has something that happens in it, and the ground and the fish sound as they are drawn.
+
 ## Making a new sound
 
 Add a recipe under the pack it belongs to: `core` is always loaded, `moments` too, `foe_NAME` comes with the creature, `in_NAME` with creatures that have that inside, `amb_REGION` with the place.
@@ -63,7 +75,9 @@ Add a recipe under the pack it belongs to: `core` is always loaded, `moments` to
 eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1], [burst(0.1, r, 3000, 0.7, 0.04), 0, 0.8]) },
 ```
 
-`n` is the number of takes, `from` the first number if older takes exist, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats. For somebody who has vocal cords use `cords(seconds, r, { f0, env, form, size, sharp, growl, wild, breath, vib })`: beats of the cords through a mouth, where `growl` makes every other beat late and weak and `sharp` how hard they close. Give `f0` and `form` as curves, because a voice that stands still is a horn. `foundry.mjs` has a woman's and that of somebody made of dough.
+`n` is the number of takes, `from` the first number if older takes exist, `anew: true` if they replace the older ones, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. A loop has one take: of several, `Snd.at` would play one now and then. A phone leaves out every third take that is laid over an older pack (`3`, `6`, `9` in `more_core` and `more_foe_…`), so what matters most belongs in the others. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats. For somebody who has vocal cords use `cords(seconds, r, { f0, env, form, size, sharp, growl, wild, breath, vib })`: beats of the cords through a mouth, where `growl` makes every other beat late and weak and `sharp` how hard they close. Give `f0` and `form` as curves, because a voice that stands still is a horn. `foundry.mjs` has a woman's and that of somebody made of dough.
+
+**More of an old sound.** Those from before these tools (the first creatures, his armour and breath, the lantern) were made by another kit, and what is made with `dsp.mjs` does not sound like their kin. `tools/sound/kit.mjs` is that kit in JavaScript, function by function and checked against it. `recipes/voices.mjs` gives ten creatures more to say with it, and `recipes/again.mjs` the hero and small things. The throat of each creature is a short function at the top of `voices.mjs`. For another cry change its length, its vowels, how it bends and how it is strained; one that differs in pitch alone is heard as the same take again.
 
 ```sh
 node tools/sound/bake.mjs eelBite     # to build/listen/*.wav, to hear it

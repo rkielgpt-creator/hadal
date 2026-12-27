@@ -13,7 +13,10 @@ const Batches = {
     // plant can move a point by at most radius times angle in radians.
     const bounds = I.boxes = new Float32Array(I.n * 6);
     const r = hypot(max(abs(lo[0]), abs(hi[0])), max(abs(lo[2]), abs(hi[2])));
+    I.size = new Float32Array(I.n); // how much larger than its model each one is
+    I.level = new Uint8Array(I.n); // the level of detail its distance gave it in the last picture
     for (let i = 0; i < I.n; i++) {
+      I.size[i] = max(0.7, hypot(data[16 * i], data[16 * i + 4], data[16 * i + 8]));
       const spin = r * min(2, abs(data[16 * i + 15]));
       for (let a = 0; a < 3; a++) {
         const o = i * 16 + a * 4;
@@ -47,11 +50,11 @@ const Batches = {
   },
   free(I) {
     this.lists.delete(I.vao);
-    for (const p of [I.view, I.coarse, I.mirror, I.light, I.light2]) if (p) {
+    for (const p of [I.view, I.middle, I.coarse, I.mirror, I.light, I.light2]) if (p) {
       gl.deleteVertexArray(p.vao);
       gl.deleteBuffer(p.buf);
     }
-    I.source = I.boxes = I.hidden = I.view = I.coarse = I.mirror = I.light = I.light2 = null;
+    I.source = I.boxes = I.size = I.level = I.hidden = I.view = I.middle = I.coarse = I.mirror = I.light = I.light2 = null;
   },
   // Instance i of static s is hidden (on, the default) or shown again (on = false) in every view: the eye's, the mirror's and both
   // lights'. The lists leave it out, and where a cluster is still drawn whole (while its tile becomes, or with too many props for a
@@ -82,13 +85,19 @@ const Batches = {
     }
     return true;
   },
-  // One list of instances for the eye near by, one for the eye far off, one for the mirror and two for the sea's light, each with the level of detail it is drawn in.
+  // Lists of instances: three for the eye (near by, at a middle distance and far off), one for the mirror and two for the sea's light, each with the level of detail it is drawn in.
   port(I, key, lod) {
     const buf = gl.createBuffer();
     return (I[key] = { buf, vao: I.mesh.mkvao(buf, null, lod) });
   },
+  MIDDLE: 0.42, // where a middle level begins, as a share of the distance at which the coarse one does
+  HOLD: 0.92, // how much nearer than it began a level ends, so that nobody who stands at the limit sees a prop go back and forth
+  CALL: 2700, // indices: a level that would save less goes out with the next finer one, because another draw costs more
   ids: new Float64Array(128),
   ids2: new Float64Array(128),
+  ids3: new Float64Array(128),
+  found: new Float64Array(128),
+  as: new Uint8Array(128),
   data: new Float32Array(128 * 16),
   // s alone, whole, by the distance of its cluster: for what has no list here
   whole(s, mirror, lk) {
@@ -96,8 +105,10 @@ const Batches = {
     s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
   },
   // E: the eye of this pass, px: how many pixels a metre covers at one metre from it.
-  // Neighbours of one mesh go out together, the fine ones in one draw and the coarse in another. Which level a prop takes is still its
-  // cluster's choice: the coarse meshes leave ropes and netting out, and are not fit to be seen any nearer than they were made for.
+  // Neighbours of one mesh go out together, in one draw for each level of detail. A prop takes its level by its own distance, measured to the
+  // nearest side of it, and by its size: one three times as large keeps its fine shape three times as far. s.lod says how near the coarse
+  // level may come, and MIDDLE at what share of that a mesh with a middle level goes over to it. Where the coarse level lacks ropes, netting
+  // or lamps, the whole cluster is coarse or none of it, so that they go out as far away as can be. Better to bake it one that has them.
   draw(list, start, pl, mirror, lk, E, px) {
     const s = list[start], first = this.lists.get(s.vao);
     if (!first || first.n !== s.n || first.n > this.ids.length) {
@@ -105,10 +116,11 @@ const Batches = {
       return start;
     }
     const sway = s.kind === 'sway' ? abs(R.sway[1]) : 0, k2 = s.mesh.k2, far = s.far || 0,
-      ex = E[0], ey = E[1], ez = E[2];
-    let count = 0, count2 = 0, end = start, I = first, lod = k2 && (mirror || s.d > (s.lod || 24) * lk);
+      ex = E[0], ey = E[1], ez = E[2], k3 = s.mesh.k3, half = k3 ? this.MIDDLE : 1, lacks = s.mesh.lacks, hold = this.HOLD,
+      reach = q => !k2 ? 1e9 : mirror ? -1 : !lacks ? (q.lod || 24) * lk : q.d > (q.lod || 24) * lk ? -1 : 1e9;
+    let all = 0, end = start, I = first, from = reach(s), n1 = 0, n2 = 0;
     for (;;) {
-      const source = I.source, B = I.boxes, H = I.off ? I.hidden : null;
+      const source = I.source, B = I.boxes, Z = I.size, L = I.level, H = I.off ? I.hidden : null;
       for (let i = 0; i < I.n; i++) {
         const at = 16 * i, k = 6 * i;
         if (H && H[i]) continue;
@@ -120,19 +132,46 @@ const Batches = {
         const d = hypot(max(0, abs(B[k] - ex) - B[k + 3]), max(0, abs(B[k + 1] - ey) - B[k + 4]), max(0, abs(B[k + 2] - ez) - B[k + 5]));
         // less than two pixels across
         if (hypot(B[k + 3], B[k + 4], B[k + 5]) * px < d) continue;
-        if (lod) this.ids2[count2++] = I.first + i;
-        else this.ids[count++] = I.first + i;
+        let l = 1; // as in Mesh.draw: 0 fine, 1 coarse, 2 between them
+        if (!mirror) {
+          const own = from * Z[i], was = L[i];
+          L[i] = l = d > (was === 1 ? own * hold : own) ? 1 : d > (was ? own * half * hold : own * half) ? 2 : 0;
+        } else if (!k2) l = 0;
+        if (l === 1) n1++;
+        else if (l) n2++;
+        this.as[all] = l;
+        this.found[all++] = I.first + i;
       }
       const t = list[end + 1];
       if (!t || t.mesh !== s.mesh || t.b || t.two !== s.two || t.em !== s.em || t.far !== s.far ||
-          count + count2 + t.n > this.ids.length) break;
+          all + t.n > this.ids.length) break;
       I = this.lists.get(t.vao);
       if (!I || I.n !== t.n) break;
-      lod = k2 && (mirror || t.d > (t.lod || 24) * lk);
+      from = reach(t);
       end++;
+    }
+    // the level in which those found coarse and those found between go out: a few small ones are not worth a draw of their own
+    let coarse = 1, middle = 2;
+    const n0 = all - n1 - n2, k = s.mesh.k;
+    if (n1 && n2 && n1 * (k3 - k2) < this.CALL) {
+      coarse = 2;
+      n2 += n1;
+    }
+    if (n2 && n0 && n2 * (k - k3) < this.CALL) {
+      middle = 0;
+      if (coarse === 2) coarse = 0;
+    }
+    if (n1 && n0 && coarse === 1 && !(n2 && middle) && n1 * (k - k2) < this.CALL) coarse = 0;
+    let count = 0, count2 = 0, count3 = 0;
+    for (let i = 0; i < all; i++) {
+      const l = this.as[i] === 1 ? coarse : this.as[i] ? middle : 0;
+      if (l === 1) this.ids2[count2++] = this.found[i];
+      else if (l) this.ids3[count3++] = this.found[i];
+      else this.ids[count++] = this.found[i];
     }
     const one = end === start;
     if (count) this.send(list, start, end, first, 'view', this.ids, count, 0, one);
+    if (count3) this.send(list, start, end, first, 'middle', this.ids3, count3, 2, one);
     if (count2) this.send(list, start, end, first, mirror ? 'mirror' : 'coarse', this.ids2, count2, 1, one);
     return end;
   },

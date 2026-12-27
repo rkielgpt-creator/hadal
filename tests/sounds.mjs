@@ -9,7 +9,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   ix = JSON.parse(fs.readFileSync(path.join(ship, 'index.json'))),
   bad = [],
   have = new Set(),
-  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE })'),
+  loops = new Set(), // without an end: something has to stop them
+  T = vm.runInNewContext(fs.readFileSync(path.join(root, 'src/audio/score.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/audio/layers.js'), 'utf8') + ';({ ALIAS, TREAD, PLACES, LAID, SCORE, KEEPERS, HALLS, AIR_OF, SHORE, HAPPENS })'),
   // tables that stand alone in other files
   table = (f, ...names) => names.map(n => vm.runInNewContext('(' + new RegExp('^const ' + n + ' = (\\{[\\s\\S]*?\\n?\\});', 'm').exec(fs.readFileSync(path.join(root, f), 'utf8'))[1] + ')')),
   [MET, FALLS, ARMED] = table('src/audio/strikes.js', 'MET', 'FALLS', 'ARMED'),
@@ -26,8 +27,10 @@ for (const [p, k] of Object.entries(ix.packs)) {
     if (!(vol > 0 && vol < 12) || !(samples > 1000)) bad.push(`${p}/${n} has strange numbers`);
     have.add(n);
     have.add(n.replace(/(\D)\d+$/, '$1'));
+    if (a[7] > 0) loops.add(n);
   }
 }
+for (const n of loops) if (have.has(n + '1') || have.has(n + '2')) bad.push(`${n} goes round and has more than one take: Snd.at would play it now and then`);
 for (const [n, c] of Object.entries(ix.cells)) if (!fs.existsSync(path.join(ship, c.f))) bad.push('no file for ' + n);
 
 const want = new Map(),
@@ -40,18 +43,25 @@ for (const f of walk(path.join(root, 'src')))
     .split('\n')
     .forEach((l, i) => {
       const where = path.relative(root, f) + ':' + (i + 1);
-      for (const m of l.matchAll(/(?:Snd|this)\.(?:play_?|at|spot)\(\s*([^{;]*)|\bc\.sound\(\s*('[^']+')/g)) {
+      for (const m of l.matchAll(/(?:Snd|this)\.(?:play_?|at|spot|run)\((?:\s*(?:this|A), )?\s*([^{;]*)|\bc\.sound\(\s*('[^']+')/g)) {
         if (/Snd|\.sound/.test(m[0]) || /audio[\\/]/.test(f)) {
           // only the first argument, with both sides of a choice
           const first = (m[1] || m[2]).split(',')[0];
-          for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g)) if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+`).test(first)) ask(q[1], where);
+          for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g))
+            if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+`).test(first)) {
+              ask(q[1], where);
+              if (/play/.test(m[0]) && loops.has(q[1])) bad.push(`${where} plays ${q[1]}, which has no end: it breaks off after a while. Use Snd.run or Snd.at`);
+            }
         }
       }
       for (const m of l.matchAll(/\b(?:snd|swing|sound|old): '(\w+)'/g)) ask(m[1], where);
+      // what lies on the ground of a region is trodden on (Snd.crunch)
+      for (const m of l.matchAll(/\bcoat: \{ m: '(\w)(\w+)'/g)) ask('under' + m[1].toUpperCase() + m[2], where);
     });
 for (const p in T.PLACES) for (const e of T.PLACES[p].events || []) ask(e.n, 'PLACES.' + p);
 for (const [n] of T.SHORE.sounds) ask(n, 'SHORE');
 for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
+for (const k in T.HAPPENS) for (const e of T.HAPPENS[k]) ask(e[0], 'HAPPENS.' + k);
 for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 // blows, and what stands in rooms
 for (const [m, [a, b]] of Object.entries(MET)) ask(a, 'MET.' + m), ask(b, 'MET.' + m);

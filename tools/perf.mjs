@@ -139,8 +139,8 @@ try {
           pass = '';
         };
         Mesh.prototype.draw = function (vao, n, lod) {
-          const k = pass + ' ' + (names.get(this) || 'ground') + (lod && this.k2 ? ' lod' : ''),
-            e = (by[k] = by[k] || { tris: 0, draws: 0, inst: 0, each: (lod && this.k2 ? this.k2 : this.k) / 3, coarse: this.k2 ? this.k2 / 3 : 0 });
+          const k = pass + ' ' + (names.get(this) || 'ground') + (lod && this.k2 ? (lod === 2 ? ' mid' : ' lod') : ''),
+            e = (by[k] = by[k] || { tris: 0, draws: 0, inst: 0, each: (lod && this.k2 ? (lod === 2 ? this.k3 : this.k2) : this.k) / 3, coarse: this.k2 ? this.k2 / 3 : 0 });
           e.tris += e.each * (n || 1);
           e.inst += n || 1;
           e.draws++;

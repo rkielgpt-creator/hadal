@@ -261,14 +261,14 @@ M.saint = () => {
   };
   const B = habit(), H = hood(), A = face(), L = lamp(), K = cord(), P = plinth(), pit = { deg: 40, flat: 0.2 };
   const parts = [
-    make(B, { name: 'saint, habit', h: 0.0165, tris: 7800, tris2: 1200, ao: 0.6, hue: 0.25, crisp: hard, shade: [H, L, P], touch: look }),
-    make(H, { name: 'saint, hood', h: 0.0095, tris: 1300, tris2: 260, ao: 0.4, hue: 0.25, crisp: hard, shade: [B, A], touch: look }),
-    make(A, { name: 'saint, face', h: 0.0042, tris: 2300, tris2: 200, ao: 0.3, hue: 0.4, crisp: pit, shade: [H, B], touch: clean }),
-    make(L, { name: 'saint, lamp', h: 0.0055, tris: 2700, tris2: 340, ao: 0.25, hue: 0.2, crisp: pit, shade: [B], touch: clean }),
-    make(wax(), { name: 'saint, wax', h: 0.0048, tris: 700, tris2: 70, ao: 0.15, hue: 0.1, shade: [L] }),
-    make(K, { name: 'saint, cord', h: 0.006, tris: 900, tris2: 60, ao: 0.25, hue: 0.2, crisp: pit, shade: [B], touch: clean }),
-    make(P, { name: 'saint, plinth', h: 0.0125, tris: 1000, tris2: 140, ao: 0.4, hue: 0.3, crisp: { deg: 32, flat: 0.5 }, shade: [B], touch: look }),
-    make(guests(), { name: 'saint, coral', h: 0.008, tris: 700, tris2: 140, ao: 0.2, hue: 0.4, shade: [B] }),
+    make(B, { name: 'saint, habit', h: 0.0165, tris: 7800, tris2: 640, tris3: 2500, ao: 0.6, hue: 0.25, crisp: hard, shade: [H, L, P], touch: look }),
+    make(H, { name: 'saint, hood', h: 0.0095, tris: 1300, tris2: 130, tris3: 440, ao: 0.4, hue: 0.25, crisp: hard, shade: [B, A], touch: look }),
+    make(A, { name: 'saint, face', h: 0.0042, tris: 2300, tris2: 90, tris3: 620, ao: 0.3, hue: 0.4, crisp: pit, shade: [H, B], touch: clean }),
+    make(L, { name: 'saint, lamp', h: 0.0055, tris: 2700, tris2: 160, tris3: 800, ao: 0.25, hue: 0.2, crisp: pit, shade: [B], touch: clean }),
+    make(wax(), { name: 'saint, wax', h: 0.0048, tris: 700, tris2: 36, tris3: 180, ao: 0.15, hue: 0.1, shade: [L] }),
+    make(K, { name: 'saint, cord', h: 0.006, tris: 900, tris2: 30, tris3: 240, ao: 0.25, hue: 0.2, crisp: pit, shade: [B], touch: clean }),
+    make(P, { name: 'saint, plinth', h: 0.0125, tris: 1000, tris2: 80, tris3: 300, ao: 0.4, hue: 0.3, crisp: { deg: 32, flat: 0.5 }, shade: [B], touch: look }),
+    make(guests(), { name: 'saint, coral', h: 0.008, tris: 700, tris2: 60, tris3: 220, ao: 0.2, hue: 0.4, shade: [B] }),
   ];
   return fit(join(...parts), [-0.81138, -0.0764, -0.7504], [0.814, 3.4667, 0.8378]);
 };
@@ -359,10 +359,11 @@ const pillar = (name, box, [a, a2, b, b2, c, c2], o) => () => {
     if (v.lay === MOSS) v.lay = CUT;
     v.c = V.lerp(v.c, ASHLAR.c, 0.25);
   };
+  const mid = (x, y) => Math.round(Math.sqrt(x * y)); // how many triangles at a middle distance
   return fit(join(...[
-    make(S, { ...all, touch: bare, name: name + ', shafts', h: 0.021, tris: a, tris2: a2, crisp: { deg: 58, flat: 0.12 }, shade: C ? [F, C] : [F] }),
-    make(F, { ...all, touch: base, name: name + ', foot', h: 0.02, tris: b, tris2: b2, edge: 0.42, crisp: { deg: 40, flat: 0.25 }, shade: [S] }),
-    C && make(C, { ...all, name: name + ', crown', h: 0.0145, tris: c, tris2: c2, crisp: { deg: 58, flat: 0.12 }, shade: [S] }),
+    make(S, { ...all, touch: bare, name: name + ', shafts', h: 0.021, tris: a, tris2: a2, tris3: mid(a, a2), crisp: { deg: 58, flat: 0.12 }, shade: C ? [F, C] : [F] }),
+    make(F, { ...all, touch: base, name: name + ', foot', h: 0.02, tris: b, tris2: b2, tris3: mid(b, b2), edge: 0.42, crisp: { deg: 40, flat: 0.25 }, shade: [S] }),
+    C && make(C, { ...all, name: name + ', crown', h: 0.0145, tris: c, tris2: c2, tris3: mid(c, c2), crisp: { deg: 58, flat: 0.12 }, shade: [S] }),
   ].filter(Boolean)), ...box);
 };
 M.pillarA = pillar('pillarA', [[-1.20131, -0.1432, -1.21708], [1.2122, 7.2141, 1.1904]], [2900, 560, 900, 150, 3300, 620], { s: 201, rings: [2.05, 3.9], top: 6.32, crown: 6.26, lost: [[3, 2.55, 3.5], [6, 5.0, 5.7, -1]], blows: [[0.6, 1.5, 0.5, 1.1, 0.5], [3.9, 4.6, 0.5, 0.7, 1.3], [5.2, 2.9, 0.53, 0.9, 0.6]] });

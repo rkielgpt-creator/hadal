@@ -314,6 +314,10 @@ function* buildNode(realm, id) {
   const ao = shadeGround(lat, puts),
     terr = yield* terrainMesh(lat, ao, T);
   yield;
+  if (realm.def.undergrowth) {
+    const g = yield* undergrow({ x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
+    if (g) out.growth = g;
+  }
 
   // what the room asked for, in world terms
   const W = (x, z) => [cm(site.wx(x, z)), cm(site.wz(x, z))],
