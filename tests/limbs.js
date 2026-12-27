@@ -58,5 +58,5 @@ for (const region of ['parish', 'kelp', 'vents']) {
     step(2);
   }
 }
-check(out.gleaner.length === 6 && out.widow.length === 2 && out.hound.length === 1 && out.chorister.length === 5, 'parts ' + JSON.stringify(out));
+check(out.gleaner.length === 6 && out.widow.length === 4 && out.hound.length === 1 && out.chorister.length === 5, 'parts ' + JSON.stringify(out));
 return { limbs: 'ok', out };

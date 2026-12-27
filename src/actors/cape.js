@@ -1,8 +1,10 @@
 // ───────────────────────── the Fathomer's cloth: cut like a garment, heavy with water, and it stays behind him ─────────────────────────
 // Cloth (anim.js) does the threads; this adds a cutting pattern, slits, and the rule that a cape never comes up over its wearer's head.
-function capeBehind(p, q, n0, n, NX, F, k) {
+function capeBehind(p, q, n0, n, NX, F, k, free = 0) {
   // F, for each row: a frame (origin, across, up, forward) and how high and how far forward its threads may go
+  // free: so many threads from the left edge go where his hand takes them
   for (let i = n0; i < n; i++) {
+    if (free && i % NX < free) continue;
     const r = ((i / NX) | 0) * 14,
       o = i * 3,
       x = p[o] - F[r],
@@ -112,9 +114,10 @@ function clothOut(p, o, up, down) {
   return vdot(N, [p[o] - (p[l] + p[r]) / 2, p[o + 1] - (p[l + 1] + p[r + 1]) / 2, p[o + 2] - (p[l + 2] + p[r + 2]) / 2]);
 }
 // Slung round to one side by a fall, it does not stay there: each thread slides back across his back to where it hung, without gathering speed.
-// home: how far across from the middle of the pins each belongs · at: that middle · s, c: sine and cosine of the way he faces
-function clothHome(p, q, home, n0, n, at, s, c, k) {
+// home: how far across from the middle of the pins each belongs · at: that middle · s, c: sine and cosine of the way he faces · free: as above
+function clothHome(p, q, home, n0, n, at, s, c, k, nx, free) {
   for (let i = n0, o = n0 * 3; i < n; i++, o += 3) {
+    if (free && i % nx < free) continue;
     const f = (home[i] - (p[o] - at[0]) * c + (p[o + 2] - at[2]) * s) * k;
     p[o] += c * f;
     q[o] += c * f;
@@ -189,6 +192,18 @@ class HeroCloth extends Cloth {
     }
     this.F = o.back ? new Float32Array(ny * 14) : null;
   }
+  // threads that a hand has hold of. g: { k: how firmly, 0 to 1, free, at: [[thread, [x, y, z], and this one more or less firmly, 1 if left out], …] }
+  pull(g) {
+    const { p, q } = this;
+    for (const [i, a, firm = 1] of g.at) {
+      const o = i * 3;
+      for (let j = 0; j < 3; j++) {
+        const d = (a[j] - p[o + j]) * g.k * firm;
+        p[o + j] += d;
+        q[o + j] += d; // it goes along with the hand and is not flung by it
+      }
+    }
+  }
   step(dt, t, ground) {
     const { p, q, nx: NX, ny } = this,
       np = NX * this.pr,
@@ -248,13 +263,16 @@ class HeroCloth extends Cloth {
         q[k + 1] = p[k + 1] = lerp(p[k + 1], a[1], f);
         q[k + 2] = p[k + 2] = lerp(p[k + 2], a[2], f);
       }
-      if (this.home && calm) clothHome(p, q, this.home, np, n, mid, sin(an[3]), cos(an[3]), 1 - exp(-1.4 * calm * h));
+      const g = this.grips;
+      if (this.home && calm) clothHome(p, q, this.home, np, n, mid, sin(an[3]), cos(an[3]), 1 - exp(-1.4 * calm * h), NX, g ? g.free : 0);
       for (let it = 0; it < its; it++) {
+        if (g) this.pull(g);
         clothSolve(p, this.a, this.b, this.l, this.wa, this.wb, m);
         if (this.set && it < 2) clothSet(p, this.set, np, n, NX, 0.25);
         if (it >= its - 2) clothPush(p, q, np, n, cb, nc);
-        if (this.F && it === its - 2) capeBehind(p, q, np, n, NX, this.F, 0.55);
+        if (this.F && it === its - 2) capeBehind(p, q, np, n, NX, this.F, 0.55, g ? g.free : 0);
       }
+      if (g) this.pull(g);
       if (!clothFloor(p, q, np, n, ground + 0.015)) {
         this.reset();
         return;

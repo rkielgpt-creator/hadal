@@ -131,7 +131,7 @@ const Toll = {
     s.then(f => {
       if (!f) return;
       f.maxHp = f.hp = f.ghost = f.maxHp * strong;
-      if (f.dormant && f.wake) f.wake();
+      if (f.dormant && f.wake) f.wake(true);
       else {
         FX.splashOrDust(best, 1.4);
         FX.column([best[0], max(0, best[1]), best[2]], 0.7, 2.6, [0.1, 0.32, 0.34], 0.9);

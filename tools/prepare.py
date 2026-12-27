@@ -8,8 +8,6 @@ import re
 import subprocess
 import zlib
 
-from mend import mend
-
 root = Path(__file__).resolve().parents[1]
 v = json.loads((root / 'version.json').read_bytes())
 if not re.fullmatch('[a-f0-9]{10}', v['hash']):
@@ -94,7 +92,6 @@ for name in packed:
     if '.' in stem:
         continue  # a picture: it comes with its pack
     meta, raw = unpack(name, packed)
-    raw = mend(stem, meta, raw)
     published[stem] = meta, raw
     if not (build / (stem + '.json')).exists() or not (build / (stem + '.bin')).exists():
         put(build / (stem + '.json'), json.dumps(meta, separators=(',', ':')).encode())

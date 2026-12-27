@@ -925,6 +925,22 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
     ],
     { lag: 0.5, fire: 0.95, cancel: 2.0, stay: 1 },
   );
+  // a wild jellyfish is let into the lantern: he holds it out from under the cape, keeps still, and then looks at what he has caught
+  K(
+    'catch',
+    2.25,
+    [
+      [0, up],
+      [0.34, { lh: [0.15, 0.12, 0.5], la: [10, 10], ch: [2, -30, -1], hipR: [4, -22, 0], hd: [-10, 38, 0], hip: [0.01, -0.1, 0.05], rh: [-0.42, -0.42, -0.04], sw: [-62, -32], le: [18] }],
+      [0.62, { lh: [0.13, 0.18, 0.53], la: [10, 16], ch: [-1, -33, -2], hd: [-15, 42, 0], hip: [0.01, -0.07, 0.07] }],
+      [0.94, { lh: [0.13, 0.19, 0.53], ch: [-1, -33, -2], hd: [-14, 42, 0] }],
+      [1.05, { lh: [0.13, 0.1, 0.49], la: [10, 8], ch: [4, -31, 0], hd: [-2, 38, 0], hip: [0.01, -0.12, 0.05], hipR: [6, -22, 0] }],
+      [1.42, { lh: [0.11, 0.16, 0.39], la: [10, 22], ch: [6, -18, 3], hipR: [4, -16, 0], hd: [8, 28, 11], le: [28], hip: [0.02, -0.06, 0.02], rh: [-0.38, -0.41, 0.02], sw: [-40, -34] }],
+      [1.74, { lh: [0.1, 0.175, 0.385], ch: [6, -18, 3], hd: [9, 27, 13], le: [28] }],
+      [2.25, all],
+    ],
+    { lag: 0.5, in: [0.5, 1.02], cancel: 1.45, stay: 1 },
+  );
   // ───── what he does when he thinks no one is watching (HeroMotion.fidget lays these over the calm stance)
   const calm = HCALM,
     P_CALM = mkPose(calm),

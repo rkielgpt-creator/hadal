@@ -3,8 +3,6 @@
 // Nothing measures that but the eye, and for a year the Hermit stood on six hands that hung from his arms by a string. So: every creature stands,
 // walks for a while, and what is solid about it has to keep some of its girth between any two bones. Cloth, rope and weed may fold as they like.
 const SOFT = ['CLOTH', 'VELVET', 'WOOL', 'OILSKIN', 'MEMBRANE', 'KELP', 'NET', 'ROPE', 'LEAF'].map(k => LAYERS.indexOf(k));
-// known, and to be mended with the body it belongs to: her upper arms are turned half round while she works
-const OWED = ['widow 1-16', 'widow 1-19'];
 await boot();
 UI.start(true, 0, 112);
 step(525);
@@ -56,7 +54,7 @@ for (const id of ENV.WHO ? ENV.WHO.split(',') : Bestiary.ids()) {
       }
     }
   }
-  for (const [k, n] of thin) if (n >= 3 && !OWED.includes(k)) out.push(`${k}: ${n.toFixed(0)} vertices`);
+  for (const [k, n] of thin) if (n >= 3) out.push(`${k}: ${n.toFixed(0)} vertices`);
 }
 if (out.length) throw Error('wrung to a thread, bone by bone:\n' + out.join('\n'));
 return 'nobody is wrung';
