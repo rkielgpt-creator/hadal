@@ -47,12 +47,11 @@ const Batches = {
   },
   free(I) {
     this.lists.delete(I.vao);
-    for (const p of [I.view, I.mirror]) if (p) {
+    for (const p of [I.view, I.coarse, I.mirror]) if (p) {
       gl.deleteVertexArray(p.vao);
-      if (p.vao2) gl.deleteVertexArray(p.vao2);
       gl.deleteBuffer(p.buf);
     }
-    I.source = I.boxes = I.view = I.mirror = null;
+    I.source = I.boxes = I.view = I.coarse = I.mirror = null;
   },
   visible(pl, box, i, margin) {
     const x = box[i], y = box[i+1], z = box[i+2],
@@ -63,60 +62,81 @@ const Batches = {
     }
     return true;
   },
-  port(I, mirror) {
+  // One list of instances for the eye near by, one for the eye far off and one for the mirror, each with the level of detail it is drawn in.
+  port(I, key, lod) {
     const buf = gl.createBuffer();
-    const p = { buf, vao: I.mesh.mkvao(buf), vao2: I.mesh.k2 ? I.mesh.mkvao(buf, null, 1) : null };
-    if (mirror) I.mirror = p;
-    else I.view = p;
-    return p;
+    return (I[key] = { buf, vao: I.mesh.mkvao(buf, null, lod) });
   },
   ids: new Float64Array(128),
+  ids2: new Float64Array(128),
   data: new Float32Array(128 * 16),
-  draw(list, start, pl, mirror, lod, lk) {
+  // s alone, whole, by the distance of its cluster: for what has no list here
+  whole(s, mirror, lk) {
+    const lod = s.vao2 && (mirror || s.d > (s.lod || 24) * lk) ? 1 : 0;
+    s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
+  },
+  // E: the eye of this pass, px: how many pixels a metre covers at one metre from it.
+  // Neighbours of one mesh go out together, the fine ones in one draw and the coarse in another. Which level a prop takes is still its
+  // cluster's choice: the coarse meshes leave ropes and netting out, and are not fit to be seen any nearer than they were made for.
+  draw(list, start, pl, mirror, lk, E, px) {
     const s = list[start], first = this.lists.get(s.vao);
     if (!first || first.n !== s.n || first.n > this.ids.length) {
-      s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
+      this.whole(s, mirror, lk);
       return start;
     }
-    const sway = s.kind === 'sway' ? abs(R.sway[1]) : 0;
-    let count = 0, end = start, I = first;
+    const sway = s.kind === 'sway' ? abs(R.sway[1]) : 0, k2 = s.mesh.k2, far = s.far || 0,
+      ex = E[0], ey = E[1], ez = E[2];
+    let count = 0, count2 = 0, end = start, I = first, lod = k2 && (mirror || s.d > (s.lod || 24) * lk);
     for (;;) {
-      const source = I.source;
+      const source = I.source, B = I.boxes;
       for (let i = 0; i < I.n; i++) {
-        const at = 16 * i;
+        const at = 16 * i, k = 6 * i;
         // VS_MAIN adds the current, free ends and leaf flutter in world space.
         const pad = sway ? sway * (2.25 + 1.4 * abs(source[at + 14])) : 0;
-        if (!this.visible(pl, I.boxes, i * 6, pad)) continue;
-        this.ids[count++] = I.first + i;
+        if (!this.visible(pl, B, k, pad)) continue;
+        // uFar has shrunk it to a point by here
+        if (far && hypot(source[at + 3] - ex, source[at + 11] - ez) >= far) continue;
+        const d = hypot(max(0, abs(B[k] - ex) - B[k + 3]), max(0, abs(B[k + 1] - ey) - B[k + 4]), max(0, abs(B[k + 2] - ez) - B[k + 5]));
+        // less than two pixels across
+        if (hypot(B[k + 3], B[k + 4], B[k + 5]) * px < d) continue;
+        if (lod) this.ids2[count2++] = I.first + i;
+        else this.ids[count++] = I.first + i;
       }
       const t = list[end + 1];
       if (!t || t.mesh !== s.mesh || t.b || t.two !== s.two || t.em !== s.em || t.far !== s.far ||
-          (t.vao2 && (mirror || t.d > (t.lod || 24) * lk) ? 1 : 0) !== lod || count + t.n > this.ids.length) break;
+          count + count2 + t.n > this.ids.length) break;
       I = this.lists.get(t.vao);
       if (!I || I.n !== t.n) break;
+      lod = k2 && (mirror || t.d > (t.lod || 24) * lk);
       end++;
     }
-    if (!count) return end;
-    if (end === start && count === s.n) {
+    const one = end === start;
+    if (count) this.send(list, start, end, first, 'view', this.ids, count, 0, one);
+    if (count2) this.send(list, start, end, first, mirror ? 'mirror' : 'coarse', this.ids2, count2, 1, one);
+    return end;
+  },
+  send(list, start, end, first, key, ids, count, lod, one) {
+    const s = list[start];
+    if (one && count === s.n) {
       s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
-      return end;
+      return;
     }
-    // Keep the mirror separate. When the same instances remain visible
+    // Keep the lists separate. When the same instances remain in one
     // the GPU already has the exact data. Tile replacements get new IDs.
-    const p = (mirror ? first.mirror : first.view) || this.port(first, mirror);
+    const p = first[key] || this.port(first, key, lod);
     let k = 0;
-    if (p.count === count) while (k < count && p.ids[k] === this.ids[k]) k++;
+    if (p.count === count) while (k < count && p.ids[k] === ids[k]) k++;
     if (k < count) {
       if (!p.ids || p.ids.length < count) p.ids = new Float64Array(max(16, count * 2));
-      for (; k < count; k++) p.ids[k] = this.ids[k];
+      for (; k < count; k++) p.ids[k] = ids[k];
       p.count = count;
       // Copy matrices only on a cache miss. IDs from each list occur
-      // together and in source order, even when some are out of view.
+      // together and in source order, even when some are left out.
       let cursor = 0;
       for (let j = start; j <= end && cursor < count; j++) {
         const group = this.lists.get(list[j].vao), src = group.source;
         while (cursor < count) {
-          const i = this.ids[cursor] - group.first;
+          const i = ids[cursor] - group.first;
           if (i < 0 || i >= group.n) break;
           const from = i * 16, to = 16 * cursor++;
           for (let n = 0; n < 16; n++) this.data[to + n] = src[from + n];
@@ -125,7 +145,6 @@ const Batches = {
       gl.bindBuffer(gl.ARRAY_BUFFER, p.buf);
       gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW, 0, count * 16);
     }
-    s.mesh.draw(lod ? p.vao2 : p.vao, count, lod);
-    return end;
+    s.mesh.draw(p.vao, count, lod);
   },
 };

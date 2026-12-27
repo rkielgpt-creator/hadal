@@ -45,6 +45,11 @@ const PoseBounds = {
   // Pose the boxes once per actor per frame, before testing the light,
   // reflected eye and main eye against their own clipping planes.
   cache: new WeakMap(),
+  // the box round the body as it stands in this picture, [low, high], once visible() has posed it
+  box(actor) {
+    const box = this.cache.get(actor);
+    return box && box.frame === R.frame && box.row === actor.row ? box.data : null;
+  },
   visible(actor, planes) {
     const boxes = actor.mesh?.poseBounds, row = actor.row;
     if (!actor.skin || !actor.mesh?.sk || !(boxes instanceof Float64Array) || !boxes.length ||

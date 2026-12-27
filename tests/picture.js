@@ -56,7 +56,7 @@ const a = group(-100,100), b = group(-160,160), c = group(-140,140);
 Batches.enclose(a);
 check(R.vis_([[1,0,0,-99]], a), 'coarse check rejected a visible frond');
 const test = (other, mirror) => {
-  const i = Batches.draw([a, other], 0, [[mirror ? -1 : 1, 0, 0, 0]], mirror, mirror && a.vao2 ? 1 : 0, 1);
+  const i = Batches.draw([a, other], 0, [[mirror ? -1 : 1, 0, 0, 0]], mirror, 1, [0, 0, 0], 1e6);
   check(i === 1, 'did not merge adjacent instances');
 };
 test(b,false); test(b,true); test(b,false); test(c,false); test(b,true);
