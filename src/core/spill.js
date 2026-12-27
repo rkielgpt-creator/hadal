@@ -2818,8 +2818,16 @@ const FS_WALL =
 ${GLSL_DROP}
 ${GLSL_LAID}
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),.7);}
-void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)discard;vec4 w4=uIVP*vec4(vec3(sc,z)*2.-1.,1.);vec3 P=w4.xyz/w4.w,d=P-vA.xyz,N=vec3(vB.x,0.,vB.y),T=vec3(vB.y,0.,-vB.x),X=dFdx(P),Y=dFdy(P),V=uEye-P;float dn=dot(d,N),dist=length(V);V/=dist;
- vec3 Ng=normalize(cross(X,Y));if(dot(Ng,V)<0.)Ng=-Ng;float in_=max(-dn,0.),age=uW.x-vE.x-in_*vG.z;vec3 fl=normalize(N-T*vG.x-vec3(0.,vG.y,0.));float to=smoothstep(.12,.45,dot(Ng,fl))*smoothstep(-.55,-.46,dn);if(dn>.17||age<0.||to<.01)discard;
+// where a point of the depth stands in the world
+vec3 at(ivec2 t){vec4 w=uIVP*vec4(vec3((vec2(t)+.5)/vec2(textureSize(uZ,0)),texelFetch(uZ,t,0).r)*2.-1.,1.);return w.xyz/w.w;}
+void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)discard;
+ // Which way the wall faces, by the neighbours in the depth and not in the picture: that may be the larger of the two, and then dFdx finds a step at one of its points and none
+ // at the next, which hatches the mark. At an edge the nearer neighbour is the one on the same thing. The point looked at is then put on that very plane
+ ivec2 tx=ivec2(sc*vec2(textureSize(uZ,0)));vec3 c0=at(tx),x0=c0-at(tx-ivec2(1,0)),x1=at(tx+ivec2(1,0))-c0,y0=c0-at(tx-ivec2(0,1)),y1=at(tx+ivec2(0,1))-c0;
+ vec3 Ng=normalize(cross(dot(x0,x0)<dot(x1,x1)?x0:x1,dot(y0,y0)<dot(y1,y1)?y0:y1));if(dot(Ng,uEye-c0)<0.)Ng=-Ng;
+ vec4 w4=uIVP*vec4(vec3(sc,z)*2.-1.,1.);vec3 P=w4.xyz/w4.w,ray=P-uEye;P=uEye+ray*clamp(dot(c0-uEye,Ng)/min(dot(ray,Ng),-1e-4),.98,1.02);
+ vec3 d=P-vA.xyz,N=vec3(vB.x,0.,vB.y),T=vec3(vB.y,0.,-vB.x),X=dFdx(P),Y=dFdy(P),V=uEye-P;float dn=dot(d,N),dist=length(V);V/=dist;
+ float in_=max(-dn,0.),age=uW.x-vE.x-in_*vG.z;vec3 fl=normalize(N-T*vG.x-vec3(0.,vG.y,0.));float to=smoothstep(.12,.45,dot(Ng,fl))*smoothstep(-.55,-.46,dn);if(dn>.17||age<0.||to<.01)discard;
  float r=vA.w,s=vB.z*61.,px=dist*uW.y/max(.3,dot(Ng,V)),sf=clamp(px/r*1.2,.03,.9),t=0.,cv=0.,cl=1.-smoothstep(.46,.58,vC.w),fg=exp(-pow(dist*uFogD*.45,1.2));vec2 p=vec2(dot(d,T),d.y)-vG.xy*in_;
  if(vB.w>.5&&vB.w<1.5){ // a cut in the stone: dark at the bottom, a fresh pale lip where it chipped
   float ca=cos(vD.x),sa=sin(vD.x);vec2 q=vec2((p.x*ca+p.y*sa)/(r*vD.y),(p.y*ca-p.x*sa)/r);float n=nz(q*vec2(.7,.2)+vB.z).y,wd=(.10+.10*n)*(1.-q.x*q.x),e=q.y+n*.12,a=smoothstep(wd+sf*.4,wd*.4,abs(e))*step(abs(q.x),1.),ch=smoothstep(wd*2.1+sf*.3,wd,abs(e+n*.2))*step(abs(q.x),.9)*step(.05,n);if(a+ch<.01)discard;
