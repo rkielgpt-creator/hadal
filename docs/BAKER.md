@@ -27,7 +27,8 @@ KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
 - `drape.mjs` cuts, sews and hangs cloth: robes, skirts, capes, stoles, sleeves, veils and rope belts, as closed meshes with bones.
 - `armour.mjs` bends plates round a limb and adds straps, buckles and hinges. Its `forge` is a `make` that leaves out what nobody can see.
 - `strips.mjs` makes many thin things as one mesh: kelp, feathers, straps, fringes.
-- `old.mjs` lends pieces of the first creatures. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
+- `old.mjs` lends pieces of the first creatures and the first scenery. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
+- `far.mjs` makes the versions of scenery that are seen from a distance.
 - `pack.mjs` writes the format that `src/core/gl.js` reads. Run `node tools/baker/test.mjs` after changing it. It re-encodes every shipped mesh and compares the bytes.
 
 Leave out `bone` for scenery. Mesh and value names must be unique across the whole game, with one exception: a sculpture may take the name of a model from before this tool. It then stands in its place everywhere, because `python3 tools/prepare.py` takes the old one out of its pack. Bake it into the box the old one had (`fit` in `models/_rock.mjs`). Rooms, paths and collisions were measured from that box.
@@ -36,7 +37,11 @@ Things that break rather than bend, such as stone, ice and planks, want `crisp: 
 
 A creature reads its pack through `packs: ['foe_name']` in its `Bestiary.add`, which is also what puts the pack into a release.
 
-Phones draw every triangle several times a frame, for the picture, the shadow and the reflection. The shadow and reflection use the distant version (`tris2`). It must keep at least 95% of the surface: the eye is only ever shown a creature's distant version when it does. Scenery that is seen large at a middle distance, such as rocks, statues and trunks, wants a third version between the two (`tris3`, or `idx3` for a mesh you lay by hand). A prop goes over to it at `MIDDLE` times the `lod` distance of its kit entry and to the distant one at `lod`, both multiplied by its own size (`src/core/batches.js`). Aim for 15,000 to 25,000 triangles for a creature that comes in groups and 45,000 for a keeper that fights alone.
+Phones draw every triangle several times a frame, for the picture, the shadow and the reflection. The shadow and reflection use the distant version (`tris2`). It must keep at least 95% of the surface: the eye is only ever shown a creature's distant version when it does. Scenery that is seen large at a middle distance, such as rocks, statues and trunks, wants a third version between the two (`tris3`, or `idx3` for a mesh you lay by hand). A prop goes over to it at `MIDDLE` times the `lod` distance of its kit entry and to the distant one at `lod`, both multiplied by its own size (`src/core/batches.js`).
+
+For scenery, let `far.mjs` make those versions: `distant(make(…), { lod: 16 })`, with the `lod` of its kit entry. `tris2` only looks after the shape. `distant` also looks after what is painted on it, its lamps, and ropes, nets and leaves, and it takes as many triangles as it needs to be off by no more than a phone's pixel at the distance where each version comes in. It prints what each version kept, with a `!` where it could not keep enough. `again` does the same for a whole pack from before this tool. After a bake, look at that list: a model that cannot get smaller has usually come out full of holes, because its walls are thinner than `h`.
+
+Aim for 15,000 to 25,000 triangles for a creature that comes in groups and 45,000 for a keeper that fights alone.
 
 ## Pictures of surfaces
 

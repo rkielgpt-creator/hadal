@@ -1,6 +1,7 @@
 // More of the Long Kelp: a loom, a house hung in a stalk, sponges, and the flower at the bottom of the forest.
 import { Group, V, TAU, ball, bar, box, cut, drum, fbm, lathe, lerp, limb, noise, plate, ring, rope, smooth } from '../sdf.mjs';
 import { join, make, sheet } from '../mesh.mjs';
+import { distant } from '../far.mjs';
 const { sin, cos, abs, max, PI } = Math;
 const WOOD = 10, KELP = 13, ROPE = 14, SKIN = 7, REEF = 9, LEAF = 30, MEMBRANE = 33;
 const mottled = s => (x, y, z) => 0.8 + 0.45 * fbm(x * 1.7, y * 1.7, z * 1.7, 3, s);
@@ -43,4 +44,6 @@ M.kel_nest = () => make(new Group([
 ]), { name: 'kel_nest', h: 0.04, tris: 4600, tris2: 900, ao: 0.6 });
 // barrel sponges, tall enough to stand in
 M.kel_sponge = () => make(new Group([[0, 0, 1], [1.05, 0.25, 0.72], [0.35, 0.95, 0.5], [-0.75, 0.6, 0.42]].map(([x, z, s], i) => lathe([x, -0.1, z], [[0.34 * s, 0], [0.55 * s, 0.7 * s], [0.6 * s, 1.5 * s], [0.46 * s, 2.15 * s]], 0.1 * s, { k: 0.08, reach: 0.12, warp: a => 0.085 * s * cos(a * 9 + i), paint: { c: [[0.5, 0.26, 0.4], [0.62, 0.42, 0.24], [0.44, 0.3, 0.5], [0.6, 0.34, 0.3]][i], rough: 0.85, soft: 0.3, lay: REEF, scl: 2.4, tone: (a, y, c) => 0.62 + 0.55 * smooth(0, 2 * s, y), glow: (a, y) => 0.22 * smooth(1.7 * s, 2.15 * s, y) } }))), { name: 'kel_sponge', h: 0.036, tris: 3400, tris2: 680, ao: 0.6 });
-export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, f()]));
+// how far off each of them takes its far version, as its kit has it
+const lod = { kel_bloom: 18, kel_loom: 14, kel_nest: 20, kel_sponge: 14 };
+export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, distant(f(), { name: k, lod: lod[k] })]));

@@ -4,7 +4,7 @@ Regions.add('parish', {
   name: 'The Drowned Parish',
   sub: 'Every roof is somebody',
   order: 1,
-  packs: ['env_parish', 'env_parish2'],
+  packs: ['env_parish1', 'env_parish2'],
   chain: ['parish.gate', [2, 3], 'parish.refuge', [2, 3], 'parish.nave', [1, 2], 'parish.lair'],
   rooms: { fight: 4, quiet: 2, vista: 1, treasure: 1 },
   foes: { mourner: 3, chorister: 2, gleaner: 2, widow: 1.6, ebb: 0 },
