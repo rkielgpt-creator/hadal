@@ -122,8 +122,64 @@ const Impact = {
     }
     return max(0, k);
   },
+  // ── the light of a blow on the body it struck ──
+  // A creature says that it was struck through act.flash (Foe.flashV). Painted over with a colour it would look like clear glass, and hide the wound just when that opens. So here the
+  // flash becomes light: it springs up beside the place of contact and runs out over the body in a ring, warm, for a fifth of a second (uFlash in core/shaders.js)
+  clock: 0, // it runs on through the stop of a hit, at half speed
+  hook() {
+    if (this.hooked || typeof Foe === 'undefined') return;
+    this.hooked = true;
+    const flashV = Foe.prototype.flashV,
+      tell = Wounds.tell;
+    Foe.prototype.flashV = function () {
+      return Impact.glow(this, flashV.call(this));
+    };
+    // the edge itself knows best where it met the body, which way the skin faces there and what it is made of
+    Wounds.tell = function (x, h, e) {
+      tell.call(this, x, h, e);
+      if (x.foe) Impact.spot(x.foe, h.p, h.n, h.heavy ? 1.25 : 1);
+    };
+    Bus.on('hit', h => h.foe && h.p && Impact.fresh(h.foe) < 0 && Impact.spot(h.foe, h.p, null, h.heavy ? 1.25 : 1));
+  },
+  spot(f, p, n, k) {
+    const c = f.pos,
+      o = n || vnorm([p[0] - c[0], 0.05, p[2] - c[2]]),
+      s = f.litAt || (f.litAt = { v: [0, 0, 0, -1, 0, 0, 0, 0], x: 0, y: 0, z: 0, t: 0, k: 1, hit: 0 });
+    s.x = p[0] + o[0] * 0.24 - c[0];
+    s.y = p[1] + o[1] * 0.24 - c[1];
+    s.z = p[2] + o[2] * 0.24 - c[2];
+    s.t = this.clock;
+    s.k = k;
+    s.hit = 1; // more than it will read: this is the hit it is about
+    return s;
+  },
+  // how long ago this one was told of; below 0: not at all, or that is over
+  fresh(f) {
+    return f.litAt && f.litAt.t === this.clock ? 0 : -1;
+  },
+  glow(f, v) {
+    let s = f.litAt;
+    if (v && (!s || f.hitT > s.hit + 0.05)) s = this.spot(f, f.core(), null, 1); // hurt by something that did not say where
+    if (!s) return null;
+    s.hit = f.hitT;
+    const u = (this.clock - s.t) / 0.2;
+    if (u >= 1) return null;
+    const a = s.v,
+      k = 2.6 * s.k * (1 - u) ** 1.4 * (typeof Opt !== 'undefined' && Opt.v && Opt.v.flash !== undefined ? Opt.v.flash : 1);
+    a[0] = k;
+    a[1] = 0.62 * k;
+    a[2] = 0.33 * k;
+    a[3] = -1;
+    a[4] = f.pos[0] + s.x;
+    a[5] = f.pos[1] + s.y;
+    a[6] = f.pos[2] + s.z;
+    a[7] = 0.36 + 1.7 * (1 - (1 - u) ** 1.6);
+    return a;
+  },
   step(dt) {
     const pl = G.player;
+    this.hook();
+    this.clock += G.stop > 0 ? max(dt, G.tock.raw * 0.5) : dt;
     for (const g of this.gusts) {
       const was = g.r;
       g.r += g.sp * dt;

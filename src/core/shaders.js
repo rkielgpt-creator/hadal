@@ -231,7 +231,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash[2];uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -441,7 +441,11 @@ ${GORE.g}
  #else
  col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
  #endif
- col=mix(col,uFlash.rgb,uFlash.a*(.25+.75*iv*sqrt(iv)));
+ // struck (Impact.glow marks it with a<0): the light of the blow. [1]: a place just outside the body where the edge met it, and how far the ring has run. It is light, so
+ // what is dark and red stays dark and red under it, and nearest to the wound there is none
+ if(uFlash[0].a<0.){vec3 q=uFlash[1].xyz-vP;float e=length(q),g=(e-uFlash[1].w)/(.08+.26*uFlash[1].w);g=exp(-g*g*(g>0.?2.5:.7))*smoothstep(.24,.40,e);float l=max(dot(N,q/max(e,.02))*.7+.3,0.);
+  col+=uFlash[0].rgb*g*(alb*l*l+(.05+.25*f0)*iv*iv*smoothstep(-.6,.2,dot(N,q/max(e,.02))));}
+ else col=mix(col,uFlash[0].rgb,uFlash[0].a*(.25+.75*iv*sqrt(iv)));
  #endif
  #if defined(TERRAIN)||defined(RINGS)
  for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;float q=length(vP.xz-uRing[i].xy)-uRing[i].z;col+=uRgC*uRing[i].w*(exp(-q*q*5.)+.25*exp(-abs(q)*1.2)*(1.-smoothstep(-.3,.3,q)));}
