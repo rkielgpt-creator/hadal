@@ -82,7 +82,8 @@ void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);
    float w1=sw*(.5+.7*n2),w2=fw*smoothstep(.35,.65,n1)*(.4+1.2*n2),f1=smoothstep(w1*.7,w1*1.2,e),f2=smoothstep(w1+w2*.6,w1+w2*1.25+.0003,e);
    vec3 pale=mix(sk*.8,mix(vec3(.86,.78,.72),sk*1.3,.4),.6),fc=fat*mix(vec3(.8,.5,.42),vec3(1.),smoothstep(.2,.5,n2))*(.72+.4*n2);
    // the flesh: darker where its bundles lie deeper, scraps of fat still clinging to it, blood lying in its hollows
-   vec3 mc=mix(fl,dp,.4+.55*smoothstep(.35,.75,n1*.75+st*.25))*(.5+.45*n2);
+   float n3=textureGrad(uCau,vT.yx*7.3+z*2.3,gx.yx*7.3,gy.yx*7.3).a;
+   vec3 mc=mix(fl,dp,.45+.55*smoothstep(.3,.7,n1*.6+n3*.5))*(.42+.4*n2);
    mc=mix(mc,fat*vec3(.9,.55,.45),smoothstep(.66,.82,n2*.7+n1*.45)*.5);mc=mix(mc,bl*.3,smoothstep(.45,.7,n1)*.5);
    vec3 c=mix(mix(pale,fc,f1),mc,f2);
    tC=vec4(sqrt(tisNt(c,.6*f1)),mix(.45,.17,f2));tK=vec4(mix(1.,.75+.25*n1,f2),0.,0.,mix(.5,.85,f1));tF=vec4(mix(.5,1.,f1),0.,gel*.6*smoothstep(.006,0.,e),0.);tN=normalize(vec3((n2-.5)*.6*f2,(n1-.5)*.5*f2,1.));

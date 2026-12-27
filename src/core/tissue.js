@@ -2524,13 +2524,16 @@ const Tissue = {
       low = site.T[1] > 0 ? -1 : 1,
       // how far the free edge of what the blade lifted was carried along with it
       drag = kind === 'cut' || kind === 'tear' ? clamp(0.012 * pw, 0, 0.03) : 0;
+    // wounds that lie on one another: what the first grew stands in the way of the rest, and a place hacked again and again is pulp, not a row of flaps
+    let crowd = 0;
+    for (const o of this.sites) if (o.on && o !== site && o.h === h && !o.gone && hypot(o.c[0] - site.c[0], o.c[1] - site.c[1], o.c[2] - site.c[2]) < (o.L + L) * 0.8) crowd++;
     // ── hide that hangs. A nick grows nothing, or at most one soft lip; a cut lifts one flap, on the side the blade went in under; only a long gash or
     // a heavy blow lifts a second; a blow that burst the skin folds two or three petals of it outward
-    if (fleshy && full) {
+    if (fleshy && full && crowd < 2) {
       const th0 = clamp(In.ft * 0.5 + 0.006, 0.006, 0.014) * (1 - 0.3 * burnt),
         soft = In.soft,
-        kf = lerp(0.55, 0.3, min(1, soft / 1.5)) * (1 + burnt),
-        base = { th0, th1: th0 * 0.42, is: 1, flesh: true, inLayer, inS: I.s, top: null, soft, fringe: q ? 0.003 : 0, coarse: !q, grav: 0.8, damp: lerp(2.6, 1.7, min(1, soft)), k0: kf, k1: kf * 0.8 },
+        kf = lerp(0.42, 0.2, min(1, soft / 1.5)) * (1 + burnt),
+        base = { th0, th1: th0 * 0.42, is: 1, flesh: true, inLayer, inS: I.s, top: null, soft, fringe: q ? 0.003 : 0, coarse: !q, grav: 1, damp: lerp(2.6, 1.7, min(1, soft)), k0: kf, k1: kf * 0.8 },
         nuB = q > 1 ? 7 : q ? 6 : 4,
         nvB = q ? 6 : 5,
         // a tongue of hide rooted on the lip about uc: as wide as wd metres at its root, len long
@@ -2570,9 +2573,9 @@ const Tissue = {
           under = abs(lean) > 0.25, // the blade went in under this lip: what it lifted is folded right back
           len = clamp(W * 0.5 + abs(lean) * D * 0.5 + 0.012, 0.014, 0.045) * rr(0.85, 1.15) * (heavy ? 1.25 : 1) * (kind === 'tear' ? 1.25 : 1),
           uc = rr(-0.35, 0.35);
-        if (under || heavy || rnd() < 0.55)
+        if (crowd ? under && rnd() < 0.5 : under || heavy || rnd() < 0.55)
           hide(uc, len * rr(1.4, 2.6), side, len, { nu: nuB, nv: nvB, sub: q > 1 ? 3 : 2, open: under ? rr(1.4, 2.2) : rr(0.9, 1.7), curl: rr(0.45, 0.85) * (1 + burnt), pop: 1, rag: kind === 'tear' ? 0.34 : 0.2 });
-        if (long > 0.09 && q && (heavy || rnd() < 0.5)) {
+        if (long > 0.09 && q && !crowd && (heavy || rnd() < 0.5)) {
           const l2 = len * rr(0.45, 0.7);
           hide(clamp(uc + pick() * rr(0.4, 0.6), -0.75, 0.75), l2 * rr(1.2, 2.2), rnd() < 0.6 ? -side : side, l2, { nu: 5, nv: 5, sub: 2, open: rr(0.9, 2.1), curl: rr(0.4, 0.9), pop: 0.6, th0: th0 * 0.8, th1: th0 * 0.35 });
         }
@@ -2700,7 +2703,7 @@ const Tissue = {
       }
     }
     // ── the wet inside: a string or two of it still spans the gape where the gape is narrow, and in a deep gash a few bundles of muscle still hold
-    if (full && wetIn && D > 0.008 && long >= 0.03) {
+    if (full && wetIn && D > 0.008 && long >= 0.03 && crowd < 2) {
       if (kind !== 'stab' && W > 0.007) {
         const n = min(q ? 3 : 1, round((0.6 + L * 14) * rr(0.6, 1.3)));
         for (let i = 0; i < n; i++) {
@@ -2708,27 +2711,31 @@ const Tissue = {
           let u = rr(-0.8, 0.8);
           for (let t = 0; t < 4 && site.half(u) > 0.028; t++) u = sign(u || 1) * lerp(abs(u), 1, 0.45);
           if (site.half(u) > 0.034) continue;
-          const hw = site.half(u) * 0.93,
-            mx = site.mid(u),
+          // it holds between the walls, some way down: the gape is narrower there
+          const thick = D > 0.025 && i === 0, // the first in a deep gash is a bundle of muscle, not a string
+            dd = site.deep(u) * (thick ? rr(0.3, 0.5) : rr(0.12, 0.35)),
+            hw = site.half(u) * (1 - (0.7 * dd) / max(0.004, site.deep(u))),
+            mx = lerp(site.mid(u), site.floorX(u), (0.7 * dd) / max(0.004, site.deep(u))),
             nk = q ? 8 : 6,
-            thick = D > 0.025 && i === 0, // the first in a deep gash is a bundle of muscle, not a string
-            r0 = thick ? rr(0.0022, 0.0038) : rr(0.0008, 0.0016),
-            P = thick ? flesh : tisMix(tisMix(flesh, fat, 0.5 * rnd()), wet, 0.2),
-            parts = !thick && rnd() < 0.5;
+            r0 = thick ? rr(0.002, 0.0034) : rr(0.0007, 0.0013),
+            P = thick ? tisMix(flesh, wet, 0.25) : tisMix(tisMix(flesh, fat, 0.5 * rnd()), wet, 0.3),
+            parts = !thick && rnd() < 0.5,
+            ph = rnd() * 9;
           chain({
             n: nk,
             K: thick ? (q ? 6 : 4) : q ? 4 : 3,
             sub: 2,
             is: thick ? 4 : 2,
             p2: 1,
-            a: [mx - hw, u * L, thick ? min(D * 0.4, 0.012) : 0.0015, hw],
-            b: [mx + hw, u * L + rr(-0.012, 0.012), thick ? min(D * 0.4, 0.012) : 0.0015, hw],
-            len: 2 * hw * (parts ? rr(0.5, 0.8) : rr(1, 1.12)),
-            r: f => r0 * (thick ? 0.75 + 0.6 * pow(abs(f * 2 - 1), 2) : 1 + 1.2 * pow(abs(f * 2 - 1), 3)),
+            a: [mx - hw, u * L, dd, site.half(u)],
+            b: [mx + hw, u * L + rr(-0.012, 0.012), dd, site.half(u)],
+            len: 2 * hw * (parts ? rr(0.5, 0.8) : rr(1.04, 1.2)),
+            // thick where it joins the walls, drawn thin between, and never quite even
+            r: f => r0 * (thick ? 0.55 + 1.3 * pow(abs(f * 2 - 1), 2) : 0.5 + 2.6 * pow(abs(f * 2 - 1), 2.5)) * (1 + 0.25 * sin(f * 17 + ph)),
             paint: () => P,
             brk: parts ? rr(1.05, 1.5) : 0,
             weak: 2 + ((rnd() * (nk - 4)) | 0),
-            grav: 0.6,
+            grav: 0.8,
             damp: 8,
             drag: 0.85,
             hole: true,
