@@ -192,6 +192,7 @@ class Hound extends Beast {
     this.wag = 0;
     this.turnH = 0;
     this.nodH = 0;
+    this.lies = 1.3; // it is down on its side before it goes
     this.stand();
   }
   stand() {
