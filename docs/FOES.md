@@ -92,11 +92,17 @@ When a creature stands open the hero ends it with one great blow, and it is what
 - `far`: how far his feet are from its heart as the blade goes in. Look at it from the side until he stands clear of its jaws and legs. `near`: how close his fist may come. `eye`: how far off the camera watches from.
 - `still: 1` for one too big to be turned round: he has to come to where its heart is.
 
-`node tools/dry.mjs tests/coup.js --seed 112` looks at every creature from three sides and says where a blade misses.
+One that outlives it is never open again for that same opening (`outlive()` in `kit_creature.js`). A Walker falls off the blade and gets up, anything else stays down for a breath and gets up the way its move `open` ends, so let `spit` end in the pose that `open` holds. A keeper with a second half must not be finished in its first: give it a floor in `onBurn` as well as in `hurt`, as Tamsin's `yields` does.
+
+`node tools/dry.mjs tests/coup.js --seed 112` looks at every creature from three sides, says where a blade misses, and waits until who outlives it is back in the fight.
+
+## What a keeper is known for
+
+A player who stays at its side may never see the best of it, because the mind picks blows by distance. Decide what has to be seen once in every fight and by when, and let the creature do it then wherever he stands: `due` in `src/foes/tamsin.js`. A fight played by a machine shows what is missing (`tests/balance.js`, or a script like it that counts `f.move`).
 
 ## Molten ground
 
-`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is. With `all: true` it burns foes as well as him, wherever it came from; without it, only those who lie in it. Whoever has slag for blood does not feel it.
+`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is. With `all: true` it burns foes as well as him, wherever it came from; without it, only those who lie in it. Whoever has slag or bell metal for blood does not feel it.
 
 ## Putting it into the world
 

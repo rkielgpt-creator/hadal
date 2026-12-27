@@ -352,6 +352,7 @@ class Mind {
   }
   fits(n) {
     const u = n.use;
+    if (n.uses && this.f.lost && this.f.lost[n.uses]) return false; // the arm it had in mind is on the floor
     return this.d >= u.near - 0.15 && this.d <= u.far && abs(this.a) < (u.arc || 0.6) && (!u.when || u.when(this));
   }
   // every blow it knows, weighed against this moment

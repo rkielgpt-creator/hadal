@@ -1,6 +1,7 @@
 // node tools/dry.mjs tests/coup.js --seed 112
 // The finishing blow, on every creature there is, from in front, from its side and from behind, both ways he has of doing it:
 // from the thrust until he pulls it out, the line of the blade goes through where its life is, and the point gets there; and his hands stay out of its body.
+// And nobody is run through twice for one opening: one that outlives it is not open again until it has been broken again, and it is soon back in the fight.
 await boot();
 step(30);
 UI.start(true, 0, 112);
@@ -13,7 +14,8 @@ const p = G.player,
   bad = [],
   first = { ripo: 'ripo', ripoS: 'ripoS', ripoB: 'ripoB', ripoD: 'ripoD' };
 let done = 0,
-  worst = 0;
+  worst = 0,
+  slow = 0;
 for (const id of (ENV.WHO || Bestiary.ids().join()).split(',')) {
   for (const side of [0, 1.7, PI])
     for (const again of [0, 1]) {
@@ -24,6 +26,7 @@ for (const id of (ENV.WHO || Bestiary.ids().join()).split(',')) {
       p.st = 100;
       const f = await G.spawnFoe(id, { x: 0, z: 3, yaw: PI + side, seed: 5 + again });
       f.dormant = false;
+      if (!side) f.hp = f.maxHp = 6000;
       if (f.rouse) f.rouse(true);
       if (f.mind) f.mind.think = () => null;
       step(20);
@@ -60,7 +63,19 @@ for (const id of (ENV.WHO || Bestiary.ids().join()).split(',')) {
         else if (along < 0.2) bad.push(`${who}, ${c.name} at ${t.toFixed(2)}: his fist is in it, ${along.toFixed(2)} m from its heart`);
       }
       done++;
+      if (side) continue;
+      let up = 0;
+      for (let i = 0; i < 60 * 9 && !up; i++) {
+        step(1);
+        if (f.open > 0) {
+          bad.push(`${who}: it outlived ${c.name} and stands open again after ${(i / 60).toFixed(1)} s`);
+          break;
+        }
+        if (!/^(spit|open|hit|stun|fall|down|rise|gather|mount)$/.test(f.state)) up = i + 1;
+      }
+      if (!up && !(f.open > 0)) bad.push(`${who}: nine seconds after ${c.name} it is still ${f.state}`);
+      slow = max(slow, up);
     }
 }
 G.clearFoes();
-return bad.length ? 'BAD ' + bad.length + ' of ' + done + '\n' + bad.join('\n') : `every finish goes in: ${done} looked at, ${worst.toFixed(2)} m off at the worst`;
+return bad.length ? 'BAD ' + bad.length + ' of ' + done + '\n' + bad.join('\n') : `every finish goes in: ${done} looked at, ${worst.toFixed(2)} m off at the worst; who outlives one is back within ${(slow / 60).toFixed(1)} s`;

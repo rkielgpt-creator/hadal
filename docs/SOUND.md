@@ -10,7 +10,7 @@ Hadal's sounds are computed, never recorded. The program that made those up to 0
 
 For more, call `Snd.voice(this, 'idle')`, or `'step'`, `'swing'`, `'wind'`, `'attack'`, `'heavy'`, `'hurt'`, `'open'`, `'die'`. Any other word is used as it is: `Snd.voice(this, 'Bite')` plays `widowBite`.
 
-Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` if there is one.
+Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` if there is one. A move with a swing of its own names it, and a name that starts with the creature's kind is played as it is: `swing: 'tamsinFireSwing'`.
 
 **A blow** needs nothing. `src/audio/strikes.js` reads the wound and builds the sound from it: the surface that was struck (`MATTER`), what is inside (`INSIDE`), how squarely, how hard and how far along the blade, then how long and deep the cut was, whether it reached bone, and what runs out and lands on the floor. So say what a creature is made of with `Wounds.body` (docs/WOUNDS.md) and do not play `hitFlesh` yourself. A new surface gets a line in `MET`, a new fluid one in `FALLS`, a new inside a pack `in_NAME` with `inName` and `outName`, and `ARMED` says what a creature hits the hero with.
 
@@ -63,7 +63,7 @@ Add a recipe under the pack it belongs to: `core` is always loaded, `moments` to
 eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1], [burst(0.1, r, 3000, 0.7, 0.04), 0, 0.8]) },
 ```
 
-`n` is the number of takes, `from` the first number if older takes exist, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats.
+`n` is the number of takes, `from` the first number if older takes exist, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats. For somebody who has vocal cords use `cords(seconds, r, { f0, env, form, size, sharp, growl, wild, breath, vib })`: beats of the cords through a mouth, where `growl` makes every other beat late and weak and `sharp` how hard they close. Give `f0` and `form` as curves, because a voice that stands still is a horn. `foundry.mjs` has a woman's and that of somebody made of dough.
 
 ```sh
 node tools/sound/bake.mjs eelBite     # to build/listen/*.wav, to hear it

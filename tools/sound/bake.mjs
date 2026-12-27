@@ -17,7 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)),
   OUT = path.join(ROOT, 'assets/sound');
 
 // packs that 0.7 did not have at all; the others are laid beside the old one of the same name
-const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|in_\w+)$/;
+const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|in_\w+)$/;
 async function recipes() {
   const all = [];
   for (const f of fs.readdirSync(path.join(HERE, 'recipes')).sort()) {

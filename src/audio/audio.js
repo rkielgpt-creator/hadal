@@ -39,6 +39,12 @@ const Snd = {
     abbessNova: [0.5, 0.9],
     abbessScream: [0.25, 2.4],
     abbessDie: [0.3, 6],
+    tamsinFalls: [0.3, 1.5],
+    tamsinRoar: [0.6, 0.8],
+    tamsinGush: [0.6, 1.8],
+    tamsinCry: [0.4, 1.7],
+    tamsinDie: [0.35, 5],
+    tamsinSet: [0.3, 5],
     hermitDie: [0.4, 2.5],
     leviathan: [0.6, 4],
   },
@@ -624,7 +630,8 @@ const Snd = {
   // a creature's weapon goes through the air: its own, or that of the one whose voice it borrows, or any
   swung(f, m) {
     const plain = !m.swing || m.swing === 'swing',
-      n = plain && [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)),
+      // one that a move names, and that is its owner's own, is taken as it is
+      n = plain ? [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)) : m.swing.startsWith(this.kind(f)) && m.swing,
       heavy = m.heavy || /heavy|slam/.test(m.kind || '');
     if (n) this.play(n, { p: f.pos, r: (heavy ? 0.86 : 0.97) * (0.94 + Math.random() * 0.12), v: heavy ? 1.05 : 0.9 });
     else this.play(m.swing || 'swing', { p: f.pos, r: 0.78 + Math.random() * 0.12, v: 0.8 });
@@ -1561,6 +1568,7 @@ const Snd = {
     const l = ['foe_' + this.kind(f)],
       i = this.inner(f);
     if (f.story) l.push('foe_' + f.story); // what is said of one alone, where many share a voice
+    for (const k of f.brings || []) l.push('foe_' + k); // who may come out of it, or at its call
     if (f.throat || !this.has(this.kind(f) + 'Hurt')) l.push('foe_' + this.lent(f));
     if (i) l.push('in_' + i); // what it is full of
     return l;
