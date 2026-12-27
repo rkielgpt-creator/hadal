@@ -36,6 +36,12 @@ const ShadowGrid = {
       else this.actor(a, 0);
     }
     for (const c of r.cloths) if (!c.hide) this.cloth(c);
+    // what brings its own program says itself where its shadows fall: f.cast(grid) marks them. One that does not say takes the whole map
+    for (const f of r.living || []) {
+      if (this.full) break;
+      if (f.cast) f.cast(this);
+      else this.whole();
+    }
     return this.fit();
   },
   fit() {
@@ -70,6 +76,17 @@ const ShadowGrid = {
     this.top = max(this.top, y1);
     const span = (-1 << x0) & (0xffffffff >>> (31 - x1));
     for (let j = y0; j <= y1; j++) this.rows[j] |= span;
+  },
+  // a ball in the world
+  ball(x, y, z, r) {
+    const b = this.work;
+    b[0] = x - r;
+    b[1] = y - r;
+    b[2] = z - r;
+    b[3] = x + r;
+    b[4] = y + r;
+    b[5] = z + r;
+    this.mark(b);
   },
   // off: where in its row of bones this copy of the body begins
   actor(a, off) {

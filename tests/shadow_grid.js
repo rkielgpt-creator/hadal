@@ -85,6 +85,14 @@ a.stride = MAXB;
 S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
 check(whole(), 'a copy beyond the row was read');
 R.freeRow(row);
+// what brings its own program: it says where it is, or takes the whole map
+const f = () => {};
+S.plan({ MD: I, actors: [], cloths: [], living: [f] }, [], 1024);
+check(whole(), 'something with its own program was not asked, and got no map');
+f.cast = s => s.ball(0.5, -0.5, 0, 0.02);
+S.plan({ MD: I, actors: [], cloths: [], living: [f] }, [], 1024);
+check(!S.full && S.fit() === 8, 'a small ball took too much of the map');
+covered(0.75, 0.25);
 // the game itself: every picture takes a page, and the page is one of the three targets
 step(30);
 UI.start(true);
@@ -92,12 +100,22 @@ step(520);
 G.player.reset([1.1, 0, 14.5], 0.1);
 step(240);
 const sides = {};
+let fish = 0;
 for (let i = 0; i < 40; i++) {
   step(3);
   R.render(G.player.pos);
   const side = 32 / S.page[2];
   check(R.shD === R.shDs[side] && R.shD.w === (R.shDs[32].w * side) / 32, 'the map and its page disagree');
   sides[side] = (sides[side] || 0) + 1;
+  // every fish that throws a shadow has its cell, from nose to tail
+  for (const s of Fish.swarms)
+    for (let j = 0, o = s.n * 16; j < s.nShade; j++, o += 16)
+      for (const k of [-0.5, 0, 0.5]) {
+        const q = m4pt(R.MD, [0, 1, 2].map(a => s.B[o + a] + s.B[o + 3] * k * s.B[o + 4 + a]));
+        covered(q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5);
+        fish++;
+      }
 }
 check(sides[8] || sides[16], 'the map was never cut down');
-return { tested, sides };
+check(fish > 100, 'no fish threw a shadow');
+return { tested, fish, sides };
