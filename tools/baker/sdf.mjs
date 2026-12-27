@@ -309,10 +309,19 @@ export function shell(s, t, o = {}) {
   e.around = [...s.around.slice(0, 3), s.around[3] + t];
   return e;
 }
+// the same shape put to another use. What is left of it after pruning must keep that use
+const used = (s, o) => {
+  const e = Object.assign(Object.create(s), o);
+  e.prune = (x, y, z, R, slack) => {
+    const q = s.prune(x, y, z, R, slack);
+    return q === s ? e : q && Object.assign(Object.create(q), o);
+  };
+  return e;
+};
 // takes away instead of adding; its paint colours the wound
-export const cut = (s, o = {}) => Object.assign(Object.create(s), o, { op: 'cut' });
+export const cut = (s, o = {}) => used(s, { ...o, op: 'cut' });
 // keeps only what lies inside it
-export const only = (s, o = {}) => Object.assign(Object.create(s), o, { op: 'only' });
+export const only = (s, o = {}) => used(s, { ...o, op: 'only' });
 
 // ───── the other half of a body. bones: { from: to } for those that change sides
 const flipV = p => [-p[0], p[1], p[2]];
@@ -447,4 +456,15 @@ export class Group {
       }
     return out;
   }
+}
+// where a line from outside first meets a shape: from `far` metres out along `out`, inward past p. For laying a crack, a seam or a drip on a surface
+export function land(g, p, out, far = 0.15) {
+  const n = V.norm(out);
+  let a = far;
+  for (let i = 0; i < 60 && a > -far; i++) {
+    const d = g.d(...V.mad(p, n, a));
+    if (d < 0.0004) break;
+    a -= max(d * 0.7, 0.0005);
+  }
+  return V.mad(p, n, a);
 }
