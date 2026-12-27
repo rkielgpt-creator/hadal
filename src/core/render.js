@@ -118,6 +118,7 @@ const R = {
       this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
     }
     this.ripB = new Target(this.Q.rip, this.Q.rip, { color: f });
+    this.pair = f.ifmt; // a format for two numbers that can be drawn to
     for (const t of [this.ripA, this.ripB]) {
       t.bind();
       gl.clearColor(0, 0, 0, 1);
@@ -165,7 +166,7 @@ const R = {
       this.dual = this.resolveTargets();
     }
     this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
-    this.vol = new Target(w / this.Q.vd, h / this.Q.vd);
+    this.vol = new Target(w / this.Q.vd, h / this.Q.vd, { also: this.pair }); // the light in the water, and where it lies along the way
     this.vol2 = new Target(w / this.Q.vd, h / this.Q.vd);
     this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
     this.chain = [];
@@ -575,14 +576,26 @@ const R = {
       .set('uJ', (this.frame % 8) / 8)
       .set('uGod', this.god)
       .set('uMist', this.mist)
-      .set('uShaft', this.shaft);
+      .set('uShaft', this.shaft)
+      .set('uNF', c.near, c.far);
     this.siltUniforms(v);
     fsTri();
     this.vol2.bind(1);
-    P.vblur.use().set('uV', this.vol.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
+    P.vblur.use().set('uV', this.vol.c).set('uI', this.vol.e);
     fsTri();
     this.comp.bind(1);
-    P.comp.use().set('uC', this.main.c).set('uO', this.occ.c).set('uV', this.vol2.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
+    const tx = 1 / c.P[0],
+      ty = 1 / c.P[5];
+    P.comp
+      .use()
+      .set('uC', this.main.c)
+      .set('uO', this.occ.c)
+      .set('uV', this.vol2.c)
+      .set('uI', this.vol.e)
+      .set('uZ', this.main.d)
+      .set('uNF', c.near, c.far)
+      .set('uTan', tx, ty)
+      .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
     const color = this.addUp(c, J);
     // 5 transparent layers: sprites, trails, veils

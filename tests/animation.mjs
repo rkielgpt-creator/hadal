@@ -19,8 +19,19 @@ const assets = JSON.parse(read(old + 'data/hero.json')).meta;
 // Later declarations of a function win, so these take the place of the current ones.
 const ARM = `
 Bulk.prototype.off = p => p;
-Bulk.prototype.lean = HeroRig.prototype.perch = (G, d) => d;
+Bulk.prototype.lean = (G, d) => d;
 HeroRig.prototype.fill = function () { this.bulk.P = this.P; };
+{
+  // the point of the anchor went through the floor while he tumbled
+  const rest = HeroRig.prototype.rest;
+  HeroRig.prototype.rest = function (G, dir, tip, k) {
+    const deep = this.dig;
+    if (k <= 0.5) this.dig = 99;
+    dir = rest.call(this, G, dir, tip, k);
+    this.dig = deep;
+    return dir;
+  };
+}
 Pendant.prototype.step = function (h, dt, floor, bulk) {
   if (!this.at || vdist(this.at, h) > 1) this.was = this.at = [h[0], h[1] - 0.25, h[2]];
   const dd = min(dt, 0.04) / 3;

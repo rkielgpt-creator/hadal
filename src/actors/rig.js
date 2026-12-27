@@ -239,7 +239,8 @@ class HeroRig {
     let GR = this.bulk.off(rh, 0.055, fw),
       dir = sw;
     if (this.free < 1) {
-      dir = this.perch(GR, this.bulk.lean(GR, sw, -0.24, HBLADE, 0.03), dt);
+      dir = this.bulk.lean(GR, sw, -0.24, HBLADE, 0.03);
+      if ((this.onSh = damp(this.onSh, this.flat ? 1 : 0, 12, dt)) >= 0.01) dir = perch(GR, dir, this.attach(3, [-0.24, 1.585, 0]), this.onSh);
       if (this.aim > 0) {
         GR = vlerp(GR, rh, this.aim);
         dir = swing(dir, sw, this.aim);
@@ -250,7 +251,7 @@ class HeroRig {
     const Ga = this.arm(1, GR, dir, at('re'), qA, dt, 1 - this.free, sw);
     this.swordP = Ga;
     this.swordD = dir;
-    this.turnEdge(dir, dt, qy);
+    turnEdge(this, dir, dt, qy);
     // the left hand: holding the lantern, or closed round the end of the grip under the right
     const two = sat(at('x1'));
     const la = point('la');
@@ -266,61 +267,16 @@ class HeroRig {
     this.bulk.put(P[12], P[13], 0.06);
     for (const q of this.sw) this.swing(q, dt);
   }
-  // carried at ease (flat) the shank lies on his right shoulder: it may come up off it, but it does not sink in, whatever hand and shoulder are doing
-  perch(G, d, dt) {
-    const k = (this.onSh = damp(this.onSh, this.flat ? 1 : 0, 12, dt));
-    if (k < 0.01) return d;
-    const A = this.attach(3, [-0.24, 1.585, 0]),
-      h = hypot(d[0], d[2]) || 1e-6,
-      out = ((A[0] - G[0]) * d[0] + (A[2] - G[2]) * d[2]) / h; // how far away the shoulder is, along the shank
-    if (out < 0.08) return d;
-    const at = atan2(d[1], h),
-      off = abs((A[0] - G[0]) * d[2] - (A[2] - G[2]) * d[0]) / h, // and how far to one side of it
-      p = at + soft(at - atan2(A[1] - G[1], out), 0.05) * k * smooth(0.08, 0.24, out) * (1 - smooth(0.12, 0.24, off)),
-      c = cos(p) / h;
-    return [d[0] * c, sin(p), d[2] * c];
-  }
   // tip: 1 lets the point of the blade rest on the floor. It never goes through the floor in any case, except to bite
   rest(G, dir, tip, k) {
-    const at = u => this.ground(G[0] + dir[0] * u, G[2] + dir[2] * u),
-      to = y => {
-        const s = clamp((y - G[1]) / HBLADE, -0.985, 0.6),
-          c = sqrt(1 - s * s),
-          h = hypot(dir[0], dir[2]) || 1;
-        return [(dir[0] / h) * c, s, (dir[2] / h) * c];
-      },
-      gy = at(HBLADE * 0.8);
+    const u = HBLADE * 0.8,
+      gy = this.ground(G[0] + dir[0] * u, G[2] + dir[2] * u);
     this.tipGap = G[1] + dir[1] * HBLADE - gy;
     if (tip > 0.01) {
-      dir = vnorm(vlerp(dir, to(gy + 0.015), tip * k));
+      dir = vnorm(vlerp(dir, tilt(G, dir, HBLADE, gy + 0.015), tip * k));
       this.tipGap = lerp(this.tipGap, 0, tip * k);
     }
-    const deep = this.dig || 0.05;
-    if (k > 0.5 && G[1] + dir[1] * HBLADE < gy - deep) dir = to(gy - deep);
-    return dir;
-  }
-  // the edge turns into the direction of travel, and settles upright when the blade rests
-  turnEdge(dir, dt, qy) {
-    const v = vsub(dir, this._pd || dir);
-    this._pd = dir;
-    let e = vsub(v, vmul(dir, vdot(v, dir))),
-      e0 = this.edge;
-    const sp = vlen(e) / max(dt, 1e-3);
-    if (this.flat) {
-      let u = qrot(qy, this.flat);
-      if (vdot(u, e0) < 0) u = vmul(u, -1);
-      e0 = vlerp(e0, u, 1 - exp(-16 * dt));
-    } else if (sp > 0.4) {
-      e = vnorm(e);
-      if (vdot(e, e0) < 0) e = vmul(e, -1);
-      e0 = vlerp(e0, e, 1 - exp(-min(sp * 3, 30) * dt));
-    } else {
-      let u = abs(dir[1]) > 0.9 ? qrot(qy, [1, 0, 0]) : [0, 1, 0];
-      if (vdot(u, e0) < 0) u = vmul(u, -1);
-      e0 = vlerp(e0, u, 1 - exp(-2.5 * dt));
-    }
-    this.edge = vnorm(vsub(e0, vmul(dir, vdot(e0, dir))));
-    this.swordQ = qlookZ(dir, this.edge);
+    return above(G, dir, HBLADE, gy - (this.dig || 0.05), 1 - k);
   }
   // a hanging thing: a weight on a short line, pulled gently back to how it was sewn on
   swing(q, dt) {
