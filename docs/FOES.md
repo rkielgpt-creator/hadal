@@ -52,6 +52,22 @@ A weapon longer than its owner needs a plan for the end nobody is looking at. `B
 
 `SHOW=20 node tools/dry.mjs tests/mourner.js --seed 112` is the Mourner's version of `tests/carry.js`. Both are built on `tests/kit/tubes.js`, which turns a mesh into something that can be asked how deep a point is inside it.
 
+## Four legs
+
+A dog goes on its toes. What looks like a knee bent the wrong way is its heel, and its real shoulder is a blade that only muscle holds to the neck. `Paws` (`src/foes/kit_paws.js`) walks, trots and gallops a body like that. `hound.js` is the example, and its first lines say what everything means.
+
+1. Model each fore leg with a blade, two long bones, a paw and toes, and each hind leg without the blade. In the constructor: `new Paws(this.sk, this.steps, { legs, spine: [hips, loin, back, chest] })`, with the feet in the order left fore, right fore, left hind, right hind.
+2. `gait(dt, speed)` in `over`, `back(dt, { front, rear, arch, side, … })` and then `legs(dt, { hang, set, fold, lie })` in `shape`. Ask for the heights of withers and hips, not for a pitch: the spine then bends as it likes and the legs still reach.
+3. `pace()` says how fast it goes over the ground. If a lunge carries it further than its own speed does, say so there, or its feet are left behind and catch up in a shuffle.
+4. In a move the feet belong to the ground unless the move says `paws: true` (a flag of the hound's own, read in `footing`). Then each key says where every paw is, `[out, up, forward]` from where it rests. A whirl, a leap and a brace need it.
+5. `hang: [1, 1]` gives the legs to the body, for lying down and for being carried. `lie` keeps knees from standing up like tent poles while it is down.
+
+Film a gallop from the side, frame by frame. Both hind feet, both fore feet, and twice in the air: if it never gathers and never stretches it is a table on wheels.
+
+**What is thrown on a line.** The hound's head is a bone that stops following its neck: `offNeck` gives it a place, a speed and a turn of its own, `whereabouts` says what it is doing out there, and `payOut` lays the line between them into a row of bones that is only taken (`R.takeRow`) while it is out. Give the row back in `dispose` and wherever the creature may be cut short, and ask `R.rowsFree()` before the move is chosen. `tests/hound.js` counts them. On the way home the line may only get shorter, or whoever is on it is let go of and caught again.
+
+**What it does when it is alone.** Poses for rest cost nothing and are what people remember: a sit, a sleep, a stretch. Lay them over the others in `standing`, each with one number that eases from 0 to 1 (`sits`, `curl`), and let `rouse` get it up out of them.
+
 ## What hangs from it
 
 Skirts, coat tails, hair, a plait, a bunch of keys: `Hangings` (`src/foes/kit_hang.js`, its first lines say what everything means). `sisters.js` is the example. A skirt is chains of four bones round the hips, tied to their neighbours. Eight of them fold like wool; four look like boards.
@@ -70,7 +86,7 @@ Give the shaft a bone of its own, a child of the hand, at the grip. Each frame s
 `ClockWeight` (`src/foes/sisters_weight.js`) is two heavy points on a chain of changing length. A blow leads it, it is not posed: `lead` 0 lets it swing, 1 takes it where `aim` says. Let `lead` fall to 0 before it lands, or the hand goes on pulling and it jumps. For a wind-up over the head, count the angle back from the moment when it has to come down (`orbit`), so that it is behind her then, however long the blow is held.
 ## Arms like an octopus, strings and beads
 
-A `Strand` (`core/anim.js`) is a row of joints that keep their distance. Give it a direction for its root and it stands off like a hair, give it none and it hangs. `target` and `k` are where its muscles want each joint and how hard, and `k` may be a list with one number for each. That is how the arms under Ondrel's gown walk (`abbess_body.js`): an arm that stands keeps its last joints where they are, 60 against 6 at the shoulder, and the rest of it follows her. `Gown` there chooses which arm steps next and holds the shapes they take (`rest`, `trail`, `spread`, …), `Orison` moves a second pair of hands by where their fingertips are, and `Rosary` hangs beads between them.
+A `Strand` (`core/anim.js`) is a row of joints that keep their distance. Give it a direction for its root and it stands off like a hair, give it none and it hangs. `target` and `k` are where its muscles want each joint and how hard, and `k` may be a list with one number for each. A `Tail` takes `target` and `pull` for the same: the hound's loose line stands out while it whirls. That is how the arms under Ondrel's gown walk (`abbess_body.js`): an arm that stands keeps its last joints where they are, 60 against 6 at the shoulder, and the rest of it follows her. `Gown` there chooses which arm steps next and holds the shapes they take (`rest`, `trail`, `spread`, …), `Orison` moves a second pair of hands by where their fingertips are, and `Rosary` hangs beads between them.
 
 Bones that only follow others can be laid on a strand too: set `rig.P[i]` and `rig.R[i]` after `rig.solve`. `SHOW=20 node tools/dry.mjs tests/abbess.js --seed 112` measures all of her.
 
@@ -79,6 +95,8 @@ Bones that only follow others can be laid on a strand too: set `rig.P[i]` and `r
 `root` (ground covered, `[[t, metres], …]`), `reach`, `hit` (`[[from, to], …]`), `dmg`, `kind` (`'heavy'`), `peak` (top of the wind-up), `release` (no more aiming after this), `hold`, `least` and `most` (how far the lunge may be shortened or stretched), `stop`, `uses: 'armL'`, `next: { other: weight }`, `link`, `feint`. `edge: false` when the harm is done some other way.
 
 `spin: [[t, degrees], …]` turns the whole body. It eases in and out at every key, so a whirl with four keys stops four times: use two. Then find out when the weapon comes by in front, and give each pass a `hit` of its own. `swing` names the sound it makes in the air (`false` for none), `met` what the hero is struck with if it is not what `ARMED` in `src/audio/strikes.js` says.
+
+`lands: [[t, weight, 'eelFall', level], …]` is when its body meets the floor. `cues: [{ at: 0.43, snd: 'eelSnap', v: 0.7, r: 1 }, …]` is whatever else is heard on the way: teeth, a chain, paws. Both work in every clip, those for falling and dying too.
 
 `use: { near, far, arc, w, cost, cool, tags, when, score }` tells the mind when. Tags: `opener`, `punish`, `answer`, `chase`, `escape`, `patient`, `group`, `behind`, `finish`.
 
