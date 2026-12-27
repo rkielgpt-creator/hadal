@@ -612,7 +612,7 @@ const R = {
         gl.disable(gl.SCISSOR_TEST);
         gl.invalidateFramebuffer(gl.FRAMEBUFFER, (this._da = this._da || [gl.DEPTH_ATTACHMENT]));
       }
-    }
+    } else this.cost.refl[0] = this.cost.refl[1] = 0;
     // 3 main pass, moved by a fraction of a pixel when pictures are being added up
     const J = this.shake(c);
     this.rims(c);

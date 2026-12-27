@@ -16,7 +16,7 @@
 const Mirror = {
   W: 48,
   H: 24,
-  RAYS: 28,
+  RAYS: 20,
   LOW: 1.35, // the shader stops at one metre; the rest is for ground that dips between two samples
   OVER: 0.4, // and ground that hides is taken this much lower than the samples say
   need: new Uint8Array(48 * 24),
@@ -28,6 +28,8 @@ const Mirror = {
   box: [0, 0, 48, 24],
   planes: [],
   any: false, // whether this picture reads the mirror at all
+  REST: 7,
+  rest: 0,
   on: false, // whether the mirror that was last drawn left anything out
   node: new Float32Array(0),
   whole() {
@@ -61,6 +63,8 @@ const Mirror = {
       m = c.VP;
     // an eye in among the wet things sees them at any height of the picture
     if (r.mirAll || !(E[1] > this.LOW + 0.3) || !(c.far > 1)) return this.whole();
+    // where nearly all of it is read there is nothing to gain by asking: the whole mirror, and the question again a little later
+    if (this.rest > 0) return this.rest-- && this.whole();
     const dn = this.dn,
       dr = this.dr,
       K = W + 2;
@@ -94,106 +98,144 @@ const Mirror = {
       far = min(c.far, 260),
       D = this.dist;
     let steps = 0;
-    for (let q = 0.3; q < far; q = q * 1.09 + 0.15) D[steps++] = q;
+    for (let q = 0.3; q < far; q = q * 1.12 + 0.15) D[steps++] = q;
     D[steps++] = far;
-    if (this.node.length < (n + 1) * steps * 4) this.node = new Float32Array((n + 1) * steps * 4);
-    // each sample: the height of the ground, and where its column stands at the height of the water, before the divide (x, y, w)
+    if (this.node.length < (n + 1) * steps * 9) {
+      this.node = new Float32Array((n + 1) * steps * 9);
+      this.hor = new Float32Array((n + 1) * steps);
+    }
+    // each sample: the height of the ground; where its column stands at the height of the water, before the divide (x, y, w); the
+    // height its column is seen from; and where that foot and its top at one metre stand on the picture (x, y, x, y)
     const N = this.node,
+      Hz = this.hor,
       hr = r.hr,
-      h2 = r.hgt2 ? r.hr2 : null,
+      h2 = r.hgt2 ? r.hr2 : hr,
+      wx0 = max(hr[0], h2[0]) + 0.5,
+      wz0 = max(hr[1], h2[1]) + 0.5,
+      wx1 = min(hr[0] + hr[2], h2[0] + h2[2]) - 0.5,
+      wz1 = min(hr[1] + hr[3], h2[1] + h2[3]) - 0.5,
       LOW = this.LOW,
+      OVER = this.OVER,
       P = this.pts,
+      e = E[1],
       wet = !!(r.Q.wet && r.wet > 0),
       rain = r.rain > 0 ? 1 : 0;
     // how far from the eye the water can be stirred: the ripples' window round the player, and the shock rings
     let stirred = hypot(r.rr[0] - E[0], r.rr[1] - E[2]) + r.rr[2] * 0.71;
     for (let i = 0; i < 16; i += 4) if (r.rings[i + 3] > 0) stirred = max(stirred, hypot(r.rings[i] - E[0], r.rings[i + 1] - E[2]) + r.rings[i + 2] + 2);
+    // what the ground itself hides: along each ray, the steepest line of sight that any nearer ground has reached. The ground is
+    // taken lower than it says, by OVER. Props hide nothing here
     for (let i = 0; i <= n; i++) {
       const a = a0 - half + (2 * half * i) / n,
         sx = sin(a),
         sz = cos(a);
-      for (let j = 0, o = i * steps * 4; j < steps; j++, o += 4) {
+      for (let j = 0, o = i * steps * 9, top = -1e9; j < steps; j++, o += 9) {
         const x = E[0] + sx * D[j],
           z = E[2] + sz * D[j];
-        // past the end of the height window the water goes by the window's last value, which is not known here
-        const h = x < hr[0] || z < hr[1] || x > hr[0] + hr[2] || z > hr[1] + hr[3] || (h2 && (x < h2[0] || z < h2[1] || x > h2[0] + h2[2] || z > h2[1] + h2[3])) ? -2 : World.height(x, z);
-        N[o] = h >= -2 ? h : -2; // deeper than that the water shows nothing of the ground
+        // past the end of the height window the water goes by the window's last value
+        let h = World.height(x, z);
+        if (x < wx0 || z < wz0 || x > wx1 || z > wz1) h = min(h, World.height(min(max(x, wx0), wx1), min(max(z, wz0), wz1)));
+        N[o] = h = h >= -2 ? h : -2; // deeper than that the water shows nothing of the ground
         N[o + 1] = m[0] * x + m[8] * z + m[12];
         N[o + 2] = m[1] * x + m[9] * z + m[13];
         N[o + 3] = m[3] * x + m[11] * z + m[15];
+        Hz[i * steps + j] = top;
+        top = max(top, (h - OVER - e) / D[j]);
       }
     }
-    // what the ground itself hides: along each ray, the steepest line of sight that any nearer ground has reached, and the lowest
-    // of four neighbouring rays for the patch between the middle two. The ground is taken lower than it says, by OVER.
-    const Hz = this.hor.length < (n + 1) * steps ? (this.hor = new Float32Array((n + 1) * steps)) : this.hor,
-      e = E[1];
     for (let i = 0; i <= n; i++)
-      for (let j = 0, o = i * steps, top = -1e9; j < steps; j++) {
-        Hz[o + j] = top;
-        top = max(top, (N[(o + j) * 4] - this.OVER - e) / D[j]);
-      }
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < steps - 1; j++) {
-        const o = (i * steps + j) * 4;
-        const lowest = min(N[o], N[o + 4], N[o + steps * 4], N[o + steps * 4 + 4]);
-        if (lowest >= LOW) continue;
-        const hz = min(Hz[max(i - 1, 0) * steps + j], Hz[i * steps + j], Hz[(i + 1) * steps + j], Hz[min(i + 2, n) * steps + j]);
-        if (e + hz * D[j + 1] > 1) continue;
-        // the patch as a column of eight corners: from the ground, a metre at most, or from where it comes into sight, up to one metre
-        for (let k = 0; k < 4; k++) {
-          const q = o + (k & 1 ? 4 : 0) + (k & 2 ? steps * 4 : 0),
-            y = min(max(N[q], e + hz * D[j + (k & 1)]), 1);
-          P[k * 6] = N[q + 1] + m[4] * y;
-          P[k * 6 + 1] = N[q + 2] + m[5] * y;
-          P[k * 6 + 2] = N[q + 3] + m[7] * y;
-          P[k * 6 + 3] = N[q + 1] + m[4];
-          P[k * 6 + 4] = N[q + 2] + m[5];
-          P[k * 6 + 5] = N[q + 3] + m[7];
+      for (let j = 0, o = i * steps * 9, q = i * steps, l = (i ? i - 1 : 0) * steps, g = (i < n ? i + 1 : n) * steps; j < steps; j++, o += 9) {
+        // a column is seen from where the lowest of its own ray's line and its two neighbours' lets it be
+        const y1 = e + min(Hz[q + j], Hz[l + j], Hz[g + j]) * D[j],
+          y = y1 > 1 ? 1 : max(N[o], y1) > 1 ? 1 : max(N[o], y1),
+          w0 = N[o + 3] + m[7] * y,
+          w1 = N[o + 3] + m[7];
+        N[o + 4] = y1 > 1 ? 2 : y; // 2: wholly hidden
+        if (w0 < 0.05 || w1 < 0.05) {
+          N[o + 5] = NaN; // behind the eye's own plane
+          continue;
         }
-        let x0 = 1e9,
-          x1 = -1e9,
-          y0 = 1e9,
-          y1 = -1e9;
-        for (let k = 0; k < 24; k += 3) {
-          const w = P[k + 2];
-          if (w >= 0.05) {
-            const u = P[k] / w,
-              v = P[k + 1] / w;
-            x0 = min(x0, u);
-            x1 = max(x1, u);
-            y0 = min(y0, v);
-            y1 = max(y1, v);
-          } else
-            for (let l = 0; l < 24; l += 3) {
-              // an edge that leaves through the eye's own plane: as far as it can be followed
-              const w2 = P[l + 2];
-              if (w2 < 0.05) continue;
-              const t = (w2 - 0.05) / (w2 - w),
-                u = (P[l] + (P[k] - P[l]) * t) / 0.05,
-                v = (P[l + 1] + (P[k + 1] - P[l + 1]) * t) / 0.05;
+        N[o + 5] = (N[o + 1] + m[4] * y) / w0;
+        N[o + 6] = (N[o + 2] + m[5] * y) / w0;
+        N[o + 7] = (N[o + 1] + m[4]) / w1;
+        N[o + 8] = (N[o + 2] + m[5]) / w1;
+      }
+    const S = steps * 9;
+    for (let i = 0; i < n; i++)
+      for (let j = 0, o = i * S; j < steps - 1; j++, o += 9) {
+        const b = o + 9,
+          c2 = o + S,
+          d2 = c2 + 9,
+          lowest = min(N[o], N[b], N[c2], N[d2]);
+        if (lowest >= LOW || (N[o + 4] === 2 && N[b + 4] === 2 && N[c2 + 4] === 2 && N[d2 + 4] === 2)) continue;
+        let x0, x1, y0, y1;
+        if (N[o + 5] === N[o + 5] && N[b + 5] === N[b + 5] && N[c2 + 5] === N[c2 + 5] && N[d2 + 5] === N[d2 + 5]) {
+          x0 = min(N[o + 5], N[o + 7], N[b + 5], N[b + 7], N[c2 + 5], N[c2 + 7], N[d2 + 5], N[d2 + 7]);
+          x1 = max(N[o + 5], N[o + 7], N[b + 5], N[b + 7], N[c2 + 5], N[c2 + 7], N[d2 + 5], N[d2 + 7]);
+          y0 = min(N[o + 6], N[o + 8], N[b + 6], N[b + 8], N[c2 + 6], N[c2 + 8], N[d2 + 6], N[d2 + 8]);
+          y1 = max(N[o + 6], N[o + 8], N[b + 6], N[b + 8], N[c2 + 6], N[c2 + 8], N[d2 + 6], N[d2 + 8]);
+        } else {
+          // the patch as a column of eight corners, cut where it passes behind the eye
+          x0 = y0 = 1e9;
+          x1 = y1 = -1e9;
+          for (let k = 0; k < 4; k++) {
+            const q = k === 0 ? o : k === 1 ? b : k === 2 ? c2 : d2,
+              y = min(N[q + 4], 1);
+            P[k * 6] = N[q + 1] + m[4] * y;
+            P[k * 6 + 1] = N[q + 2] + m[5] * y;
+            P[k * 6 + 2] = N[q + 3] + m[7] * y;
+            P[k * 6 + 3] = N[q + 1] + m[4];
+            P[k * 6 + 4] = N[q + 2] + m[5];
+            P[k * 6 + 5] = N[q + 3] + m[7];
+          }
+          for (let k = 0; k < 24; k += 3) {
+            const w = P[k + 2];
+            if (w >= 0.05) {
+              const u = P[k] / w,
+                v = P[k + 1] / w;
               x0 = min(x0, u);
               x1 = max(x1, u);
               y0 = min(y0, v);
               y1 = max(y1, v);
-            }
+            } else
+              for (let l = 0; l < 24; l += 3) {
+                // an edge that leaves through the eye's own plane: as far as it can be followed
+                const w2 = P[l + 2];
+                if (w2 < 0.05) continue;
+                const t = (w2 - 0.05) / (w2 - w),
+                  u = (P[l] + (P[k] - P[l]) * t) / 0.05,
+                  v = (P[l + 1] + (P[k + 1] - P[l + 1]) * t) / 0.05;
+                x0 = min(x0, u);
+                x1 = max(x1, u);
+                y0 = min(y0, v);
+                y1 = max(y1, v);
+              }
+          }
+          if (!(x1 >= x0)) continue;
         }
-        if (!(x1 >= x0)) continue;
-        const cx0 = max(0, floor((x0 * 0.5 + 0.5) * W)),
-          cx1 = min(W - 1, floor((x1 * 0.5 + 0.5) * W)),
-          cy0 = max(0, floor((y0 * 0.5 + 0.5) * H)),
-          cy1 = min(H - 1, floor((y1 * 0.5 + 0.5) * H));
-        if (cx0 > cx1 || cy0 > cy1) continue;
-        dn[cy0 * K + cx0]++;
-        dn[cy0 * K + cx1 + 1]--;
-        dn[(cy1 + 1) * K + cx0]--;
-        dn[(cy1 + 1) * K + cx1 + 1]++;
-        // the same patch, as far as its lookups reach. Kept before rounding, so that part of a cell is not counted twice
+        if (x1 < -1.5 || x0 > 1.5 || y1 < -1.1 || y0 > 2.2) continue; // out of the picture and out of reach of it
+        x0 = x0 * 0.5 + 0.5;
+        x1 = x1 * 0.5 + 0.5;
+        y0 = y0 * 0.5 + 0.5;
+        y1 = y1 * 0.5 + 0.5;
+        const cx0 = max(0, floor(x0 * W)),
+          cx1 = min(W - 1, floor(x1 * W)),
+          cy0 = max(0, floor(y0 * H)),
+          cy1 = min(H - 1, floor(y1 * H));
+        if (cx0 <= cx1 && cy0 <= cy1) {
+          dn[cy0 * K + cx0]++;
+          dn[cy0 * K + cx1 + 1]--;
+          dn[(cy1 + 1) * K + cx0]--;
+          dn[(cy1 + 1) * K + cx1 + 1]++;
+        }
+        // the same patch, as far as its lookups reach: a point of the picture that is not on it reads the mirror's edge
         const d = D[j],
           A = this.reach(d, wet, lowest < 0.36, (d < 13 ? rain : 0) + (d < stirred ? 0.7 : 0)),
-          rx0 = max(0, floor(((x0 * 0.5 + 0.5) - A[0]) * W)),
-          rx1 = min(W - 1, floor(((x1 * 0.5 + 0.5) + A[0]) * W)),
-          ry0 = max(0, floor(((y0 * 0.5 + 0.5) - A[1]) * H)),
-          ry1 = min(H - 1, floor(((y1 * 0.5 + 0.5) + A[2]) * H));
+          rx0 = max(0, floor((max(x0, 0) - A[0]) * W)),
+          rx1 = min(W - 1, floor((min(x1, 1) + A[0]) * W)),
+          ry0 = max(0, floor((max(y0, 0) - A[1]) * H)),
+          ry1 = min(H - 1, floor((min(y1, 1) + A[2]) * H));
+        if (cx0 > cx1 || cy0 > cy1 || rx0 > rx1 || ry0 > ry1) continue;
         dr[ry0 * K + rx0]++;
         dr[ry0 * K + rx1 + 1]--;
         dr[(ry1 + 1) * K + rx0]--;
@@ -216,8 +258,9 @@ const Mirror = {
         if (y) (dn[o] += dn[o - K]), (dr[o] += dr[o - K]);
         if (x && y) (dn[o] -= dn[o - K - 1]), (dr[o] -= dr[o - K - 1]);
         need[p] = dn[o] > 0 ? 1 : 0;
-        any |= read[p] = dr[o] > 0 ? 1 : 0;
+        any += read[p] = dr[o] > 0 ? 1 : 0;
       }
+    if (any > 0.8 * W * H) this.rest = this.REST;
     return (this.any = !!any);
   },
   dist: new Float32Array(96),
