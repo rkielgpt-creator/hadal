@@ -24,8 +24,8 @@ function initGL(canvas) {
 // programs compile in parallel; status is only checked on first use
 const GLSL_HEAD =
   '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler2DShadow;precision highp sampler3D;precision highp samplerCube;\n' +
-  // smoothstep with reversed edges is undefined in the spec, so use our own everywhere
-  'float smst(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}vec2 smst(vec2 a,vec2 b,vec2 x){vec2 t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}\n#define smoothstep smst\n';
+  // smoothstep with reversed edges is undefined in the spec, so use our own everywhere. Nearly every call has fixed edges: written as a product, 1/(b-a) is worked out when the shader is built and no pixel divides
+  'float smst(float a,float b,float x){float t=clamp((x-a)*(1./(b-a)),0.,1.);return t*t*(3.-2.*t);}vec2 smst(vec2 a,vec2 b,vec2 x){vec2 t=clamp((x-a)*(1./(b-a)),0.,1.);return t*t*(3.-2.*t);}\n#define smoothstep smst\n';
 class Program {
   constructor(name, vs, fs, defs = '') {
     this.name = name;
