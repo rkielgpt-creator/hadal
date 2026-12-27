@@ -287,11 +287,12 @@ const Story = {
     // A player can heal, move or change a flag while someone else speaks.
     this.wait = this.wait.filter(e => e.ttl > 0 && (!e.valid || e.valid()));
     if (this.run) return;
-    const n = this.wait
-      .sort((a, b) => (b.lines[0].now || 0) - (a.lines[0].now || 0) || b.pri - a.pri)
-      .find(e => e.hold <= 0 && this.may(e.lines[0], e) &&
-        this.quiet > (e.lines[0].now ? 0.2 : e.pri >= 8 ? 0.65 : e.pri >= 6 ? 1.25 : e.pri >= 3 ? 3.5 : 9) &&
-        this.fits(e.lines[0], e));
+    this.wait.sort((a, b) => (b.lines[0].now || 0) - (a.lines[0].now || 0) || b.pri - a.pri);
+    // Who, where and why get the first calm moment. Lighter talk is not to slip in ahead of them while it settles
+    const first = !G.combat && !G.cut && !G.bossF && this.wait.find(e => e.lines[0].calm && e.hold <= 0 && this.fits(e.lines[0], e));
+    const n = this.wait.find(e => e.hold <= 0 && !(first && e.pri < first.pri) && this.may(e.lines[0], e) &&
+      this.quiet > (e.lines[0].now ? 0.2 : e.pri >= 8 ? 0.65 : e.pri >= 6 ? 1.25 : e.pri >= 3 ? 3.5 : 9) &&
+      this.fits(e.lines[0], e));
     if (!n) return;
     listDrop(this.wait, n);
     this.run = n;
