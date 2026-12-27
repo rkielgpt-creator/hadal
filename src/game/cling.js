@@ -110,6 +110,7 @@ const Cling = {
     const [s] = this.list.splice(j, 1),
       { a, w, f } = s,
       { l } = a;
+    if (f.bitten > 0.3 && !this.list.some(o => o.f === f)) f.bitten = 0.3; // that was the last of them
     a.on = null;
     a.t = rnd(8, 14);
     a.age = 0;

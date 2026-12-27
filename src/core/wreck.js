@@ -249,19 +249,24 @@ class Wreck {
     let best = -1,
       s = 0.3;
     for (let i = 0; i < this.n; i++) {
-      if (this.lot[i] !== -1 || (of >= 0 && this.is.of[i] !== of)) continue;
-      const c = this.X(i);
-      if (vdist(c, p) > 1.4 * this.s) continue;
-      for (const q of this.corners(i)) {
-        const e = vsub(q, c),
-          d = vdist(p, vmad(c, e, sat(vdot(vsub(p, c), e) / (vdot(e, e) || 1))));
-        if (d < s) {
-          s = d;
-          best = i;
-        }
+      if (this.lot[i] !== -1 || (of >= 0 && this.is.of[i] !== of) || vdist(this.X(i), p) > 1.4 * this.s) continue;
+      const d = this.gap(i, p);
+      if (d < s) {
+        s = d;
+        best = i;
       }
     }
     return best;
+  }
+  // how far p is from a part, seen as spokes from its middle to its corners
+  gap(i, p) {
+    const c = this.X(i);
+    let s = 1e9;
+    for (const q of this.corners(i)) {
+      const e = vsub(q, c);
+      s = min(s, vdist(p, vmad(c, e, sat(vdot(vsub(p, c), e) / (vdot(e, e) || 1)))));
+    }
+    return s;
   }
   // where a bond is once its parts have moved
   whereabouts(b) {
@@ -455,11 +460,13 @@ class Wreck {
     l.I = l.I.map(k => k / g ** 5);
     for (const a of l.at) this.carry(l, a);
   }
-  // a body that is held is struck at p: some of it comes off, and the most of it stays where it is held. → that
+  // a body that is held is struck at p: something comes off it, and the most of it stays where it is held. → that
   crack(l, p, d, hard, wide) {
-    const n = this.lots.length;
+    const n = this.lots.length,
+      far = l.parts.map(i => this.gap(i, p)),
+      i = l.parts[far.indexOf(min(...far))];
     l.held = false;
-    this.blow(p, d, hard, wide, true, this.is.of[l.parts[0]]);
+    for (let k = 0; k < 4 && l.parts.length > 1 && this.lots.length === n; k++) this.blow(p, d, hard * (1 + 0.7 * k), wide, true, this.is.of[i], i);
     if (l.parts.length) {
       l.held = true;
       return l;
