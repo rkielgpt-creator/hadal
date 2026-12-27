@@ -115,6 +115,30 @@ export const PLAY = {
   },
   glass: (f, s, r) => strike('glass', f, r, { sec: 3, ring: 3.2, ms: 2.4, tilt: 1.2 }),
   bell: (f, s, r) => lp(strike('bell', f, r, { sec: 4, ring: 0.8, ms: 1.4 }), 3600),
+  // brass, or what is left of it: opens as it is blown harder, and splits a little at the top
+  horn(f, s, r, o) {
+    const n = Math.round((s + 0.25) * SR),
+      x = new Float32Array(n),
+      w = table(f, 0.7, 0),
+      a = o.a || 0.07,
+      env = t => Math.min(1, t / a) * (0.72 + 0.28 * Math.exp(-t * 2.2) + (o.swell || 0) * Math.min(1, t / s)) * (t > s ? Math.max(0, 1 - (t - s) / 0.22) : 1),
+      wob = wander(r, 3);
+    for (let v = 0; v < 2; v++) {
+      let p = r() * T;
+      for (let i = 0; i < n; i++) {
+        const t = i / SR;
+        p += ((f * (1 + (v ? 0.0024 : -0.002) - 0.02 * Math.exp(-t / 0.025) + 0.0016 * wob(t + v * 5))) / SR) * T;
+        if (p >= T) p -= T;
+        const j = p | 0;
+        x[i] += (w[j] + (w[j + 1] - w[j]) * (p - j)) * 0.4;
+      }
+    }
+    const y = lp(lp(x, t => Math.min(5200, 180 + f * 1.2 + (o.cut || 1900) * env(t) ** 1.6), 0.8), 5200, 0.5);
+    for (let i = 0; i < n; i++) y[i] = Math.tanh(y[i] * 1.5) * env(i / SR) * 0.75;
+    return hp(y, 45);
+  },
+  // a bar of iron struck with iron
+  anvil: (f, s, r, o) => lp(strike('beam', f, r, { sec: 1.6, ring: o.ring || 0.55, ms: 0.6, tilt: 0.8 }), 6000),
   drum: (f, s, r) => { const x = thump(1.2, f * 1.7, f, 0.9, 0.03), n = lp(noise(0.05, r), 1200); for (let i = 0; i < n.length; i++) x[i] += n[i] * 0.5 * (1 - i / n.length); return x; },
 };
 
