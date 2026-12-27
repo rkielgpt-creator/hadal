@@ -19,10 +19,11 @@ NAMES = {
     'whelks': 'wˈɛlks', 'ropewalk': 'ɹˈQpwɔːk', 'oilskin': 'ˈYlskˌɪn', 'oilskins': 'ˈYlskˌɪnz', 'slipway': 'slˈɪpwˌA', 'winch': 'wˈɪnʧ', 'nought': 'nˈɔːt',
     'grandchildren': 'ɡɹˈandʧɪldɹən', 'heavier': 'hˈɛviə', 'sturdier': 'stˈɜːdiə', "that'll": 'ðˈatᵊl', 'hauled': 'hˈɔːld', 'asking': 'ˈɑːskɪŋ',
     'drawer': 'dɹˈɔː', 'graves': 'ɡɹˈAvz', 'prayer': 'pɹˈɛː', 'prayers': 'pɹˈɛːz', 'ooh': 'ˈuː', 'ow': 'ˈW', 'ah': 'ˈɑː', 'oh': 'ˈQ', 'mm': 'mˈm', 'hm': 'hˈm', 'aye': 'ˈI',
+    'clerk': 'klˈɜːk',  # an American would hear the British one as the name Clark
 }  # fmt: skip
 
-# two words that change when they stand together: 'used' is said differently in 'used to' and in 'used it', and nobody leans on the 'Saint' of a name
-TOGETHER = {('used', 'to'): 'jˈuːst', ('saint', 'ebb'): 'sənt'}
+# two words that change when they stand together: 'used' is said differently in 'used to' and in 'used it', and the 'Saint' of a name is said in full, but not leaned on
+TOGETHER = {('used', 'to'): 'jˈuːst', ('saint', 'ebb'): 'sˌAnt'}
 
 # little words that somebody reading aloud would stress and somebody talking would not
 SMALL = set(
