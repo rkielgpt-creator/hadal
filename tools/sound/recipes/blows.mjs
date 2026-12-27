@@ -1,6 +1,6 @@
 // The anchor, what it meets, and the body that swings it. More takes of what 0.7 had, and thin layers that are laid over the old ones.
 import * as D from '../dsp.mjs';
-const { make, mix, add, gain, noise, bp, lp, hp, burst, thump, strike, modes, ring, tap, litter, bubbles, splash, whoosh, fire, slip, line, bend, near, sat, trim, wander } = D;
+const { make, mix, blend, add, gain, noise, bp, lp, hp, burst, thump, strike, modes, ring, tap, litter, bubbles, splash, whoosh, fire, slip, line, bend, near, sat, trim, wander } = D;
 
 const flesh = (r, k = 1) => {
   // the slap of skin, the give of what is under it, and wet closing behind the blow
@@ -35,21 +35,30 @@ export default {
         return d;
       },
     },
-    whiff: { n: 3, from: 3, lufs: -25, make: r => whoosh(0.32, r, { at: 0.4, f: [500, r.in(1500, 2200)], q: 0.9, sharp: 2 }) },
+    // short and high, long and low, and one that is only the tip
+    whiff: { n: 4, from: 3, lufs: -25, make: (r, i) => { const [s, at, a, b, sharp, edge] = [[0.24, 0.36, 700, 2700, 2.4, 0.9], [0.42, 0.55, 320, 1250, 1.6, 0.3], [0.3, 0.45, 520, 1800, 2, 0.6], [0.2, 0.6, 1100, 3900, 3.2, 1.1]][i]; return whoosh(s, r, { at, f: [a, b * r.wob(0.08)], q: 0.9, sharp, edge, low: i === 1 ? 0.7 : 0 }); } },
     clothSnap: { n: 3, from: 4, lufs: -26, make: r => mix(0.34, [whoosh(0.3, r, { at: 0.3, f: [300, 1500], q: 0.7, sharp: 1.6 })], [burst(0.12, r, r.in(1200, 2000), 0.8, 0.05, 0.002), r.in(0.07, 0.1), 0.9], [burst(0.1, r, 2600, 0.8, 0.03, 0.001), r.in(0.13, 0.18), 0.5]) },
+    // shoulder, back, hip, foot; plates and leather between them. Fast and low, or heavily and with everything he carries
     roll: {
-      n: 3,
+      n: 4,
       from: 4,
       lufs: -21,
-      make: r => {
-        // shoulder, back, hip, foot; plates and leather between them
-        const d = make(0.66);
-        [0.06, 0.18, 0.29, 0.42].forEach((t, i) => {
-          add(d, thump(0.2, 190 * r.wob(0.15), 100, 0.11), t, [0.7, 1, 0.8, 0.55][i]);
-          add(d, burst(0.12, r, r.in(500, 1100), 0.6, 0.07, 0.006), t, 0.7);
-          if (i) add(d, strike('plate', r.in(520, 1100), r, { sec: 0.2, ring: 0.16 }), t + 0.01, 0.12);
+      make: (r, i) => {
+        const [on, k, cloth, metal, len] = [
+            [[0.06, 0.18, 0.29, 0.42], [0.7, 1, 0.8, 0.55], 1900, 0.12, 0.66],
+            [[0.03, 0.12, 0.2, 0.31, 0.36], [1, 0.7, 0.55, 0.7, 0.4], 2800, 0.05, 0.54],
+            [[0.05, 0.2, 0.37, 0.5], [0.5, 1, 0.65, 0.8], 1150, 0.3, 0.76],
+            [[0.08, 0.24, 0.43], [0.8, 0.9, 0.6], 1500, 0, 0.64],
+          ][i],
+          d = make(len + 0.1);
+        on.forEach((t, j) => {
+          t *= r.wob(0.05);
+          add(d, thump(0.2, [190, 230, 150, 172][i] * r.wob(0.12), [100, 122, 82, 92][i], [0.11, 0.08, 0.14, 0.12][i]), t, k[j]);
+          add(d, burst(0.12, r, r.in(500, 1100) * [1, 1.5, 0.7, 0.8][i], 0.6, 0.07, 0.006), t, 0.75 * k[j]);
+          if (j && metal) add(d, strike('plate', r.in(520, 1100), r, { sec: 0.2, ring: i === 2 ? 0.3 : 0.16 }), t + 0.01, metal);
         });
-        return add(d, gain(bp(noise(0.66, r), 1900, 0.5), line([0, 0], [0.12, 1], [0.4, 0.6], [0.62, 0])), 0, 0.22);
+        if (i === 2) add(d, litter(0.7, r, { kind: 'beam', f: [1400, 3400], n: 11, from: 0.1, to: 0.62, lean: 1, each: 0.12, ring: 0.04 }), 0, 0.12);
+        return add(d, gain(bp(noise(len, r), cloth, 0.5), line([0, 0], [0.12, 1], [len * 0.65, 0.6], [len, 0])), 0, i === 1 ? 0.34 : 0.22);
       },
     },
     // ───── flesh
@@ -112,7 +121,15 @@ export default {
     hitShell: { n: 3, from: 4, lufs: -14, make: r => sat(mix(0.36, [strike('shell', r.in(420, 640), r, { sec: 0.36, ring: 1.6, ms: 0.5 }), 0, 1], [thump(0.25, 260, 135, 0.1), 0, 1.4], [crunch(0.3, r, 'shell', [1100, 4200], 10, 0.09), 0.006, 0.5]), 1.5) },
     hitBone: { n: 3, from: 4, lufs: -13, make: r => sat(mix(0.32, [strike('wood', r.in(520, 760), r, { sec: 0.3, ring: 0.8, ms: 0.45 }), 0, 1], [thump(0.2, 260, 130, 0.09), 0, 1.4], [crunch(0.25, r, 'shell', [900, 3000], 7, 0.07), 0.004, 0.45]), 1.5) },
     hitWood: { n: 3, from: 4, lufs: -13, make: r => sat(mix(0.4, [strike('wood', r.in(150, 250), r, { sec: 0.4, ring: 1.5, ms: 1 }), 0, 1.2], [thump(0.25, 190, 95, 0.12), 0, 1.1], [litter(0.35, r, { kind: 'wood', f: [900, 3200], n: 8, to: 0.12 }), 0.005, 0.4]), 1.4) },
-    hitCloth: { n: 3, from: 4, lufs: -16, make: r => mix(0.34, [burst(0.3, r, r.in(420, 700), 0.6, 0.1, 0.002), 0, 1.4], [thump(0.25, 200, 105, 0.1), 0, 0.8], [burst(0.2, r, 2400, 0.6, 0.07, 0.006), 0.01, 0.4]) },
+    // a coat lying close, one that hangs in folds, and one that is stretched
+    hitCloth: { n: 5, from: 4, lufs: -16, make: (r, i) => {
+      const k = [0, 1, 2, 1, 2][i],
+        d = blend(0.4, [thump(0.25, [200, 172, 236][k] * r.wob(0.06), [104, 88, 128][k], [0.1, 0.13, 0.075][k]), 0, 0], [burst(0.3, r, [560, 400, 980][k] * r.wob(0.12), [0.6, 0.5, 1.1][k], [0.1, 0.14, 0.05][k], 0.002), 0, [1, 2, -2][k]], [burst(0.2, r, [2400, 1700, 3400][k], 0.6, [0.07, 0.1, 0.03][k], [0.006, 0.012, 0.0006][k]), 0.004, -7]);
+      // the folds fall shut one after the other; what was stretched flaps
+      if (k === 1) for (const t of [0.045, 0.085, 0.15]) add(d, burst(0.12, r, r.log(700, 1700), 0.8, 0.06, 0.005), t * r.wob(0.2), 0.45 * D.top(d));
+      if (k === 2) for (const t of [0.07, 0.12, 0.165]) add(d, burst(0.06, r, r.log(1300, 2600), 0.9, 0.022, 0.002), t * r.wob(0.12), 0.4 * D.top(d));
+      return d;
+    } },
     crackShell: { n: 3, from: 4, lufs: -14, make: r => mix(0.5, [strike('shell', r.in(560, 900), r, { sec: 0.3, ms: 0.25 }), 0, 1], [crunch(0.45, r, 'shell', [900, 5200], 26, 0.28), 0.008, 0.8], [thump(0.2, 300, 150, 0.08), 0, 0.7], [burst(0.06, r, 4800, 0.7, 0.03, 0.0002), 0, 0.9]) },
     crackBone: { n: 3, from: 4, lufs: -14, make: r => mix(0.36, [strike('wood', r.in(700, 1100), r, { sec: 0.3, ms: 0.2, ring: 0.5 }), 0, 1.2], [crunch(0.3, r, 'shell', [700, 2600], 12, 0.1), 0.012, 0.8], [thump(0.2, 270, 140, 0.09), 0, 1.3], [burst(0.04, r, 3600, 0.7, 0.018, 0.0002), 0, 1.1]) },
     gashWood: { n: 2, from: 4, lufs: -14, make: r => mix(0.46, [thump(0.3, 200, 100, 0.12), 0, 1.1], [strike('wood', r.in(210, 320), r, { sec: 0.4, ring: 1.1, ms: 0.6 }), 0, 1], [bp(slip(0.3, r, { rate: bend([0, 500], [0.12, 90]), to: 0.13, loose: 0.6 }), 1700, 0.7), 0.004, 1], [litter(0.42, r, { kind: 'wood', f: [800, 3600], n: 14, to: 0.26 }), 0.02, 0.45]) },
@@ -169,15 +186,69 @@ export default {
     waterCrown: { n: 2, from: 2, lufs: -15, make: r => mix(1.7, [splash(1.3, r, 3), 0, 1], [bubbles(1.7, r, { n: 70, f: [500, 3600], from: 0.35, to: 1.6, lean: 1.4 }), 0, 0.35]) },
     skid: { n: 2, from: 3, lufs: -22, make: r => gain(add(bp(noise(0.5, r), 1500, 0.5), litter(0.5, r, { kind: 'stone', f: [1200, 5000], n: 40, to: 0.4 }), 0, 0.7), line([0, 0], [0.05, 1], [0.45, 0])) },
     // ───── layers: never heard alone, laid thinly over the sounds above (see src/audio/layers.js)
-    layIron: { n: 5, lufs: -24, make: r => iron(1, r, r.in(205, 245), 0.4, 0.3) },
+    // the anchor rings: as a rule freely, sometimes under his hand, twice, or higher up the shank
+    layIron: { n: 8, lufs: -24, make: (r, i) => (i < 5 ? iron(1, r, r.in(205, 245), 0.4, 0.3) : i === 5 ? iron(0.4, r, 262, 0.07, 0.4) : i === 6 ? add(iron(0.9, r, 188, 0.26, 0.35), iron(0.8, r, 231, 0.3, 0.25), 0.037, 0.8) : iron(1, r, 342, 0.5, 0.2)) },
     layCrunch: { n: 5, lufs: -20, make: r => crunch(0.4, r, r.of(['shell', 'wood']), [500, 3200], r.int(8, 18), r.in(0.1, 0.24)) },
     layWet: { n: 6, lufs: -22, make: r => squelch(0.5, r, r.in(0.22, 0.42)) },
-    layLow: { n: 4, lufs: -14, make: r => thump(0.6, r.in(95, 125), r.in(34, 42), r.in(0.28, 0.42), 0.035) },
-    layAir: { n: 4, lufs: -24, make: r => burst(0.12, r, r.in(5200, 8200), 0.6, r.in(0.03, 0.06), 0.0003) },
+    // what is felt more than heard: it drops, drops twice, rolls on, swells, shakes
+    layLow: {
+      n: 5,
+      lufs: -14,
+      make: (r, i) => {
+        const one = (s = 0.6, a = r.in(100, 122), b = r.in(36, 42), t = 0.34) => thump(s, a, b, t, 0.035);
+        if (!i) return one();
+        if (i === 1) return add(one(0.6, 128, 48, 0.16), one(0.5, 104, 35, 0.34), 0.082, 1);
+        if (i === 2) return add(one(0.9, 96, 33, 0.3), gain(lp(noise(0.9, r, 'brown'), 95), line([0, 0], [0.05, 1], [0.3, 0.5], [0.88, 0])), 0, 1.7);
+        if (i === 3) return gain(thump(0.7, 58, 44, 0.8, 0.2), line([0, 0], [0.075, 1], [0.2, 0.7], [0.66, 0]));
+        return gain(thump(0.75, 118, 46, 0.6, 0.05), t => 0.55 + 0.45 * Math.cos(6.283 * 13 * t));
+      },
+    },
+    // the very front of a hard blow: one tick, two, a spray of them, a crack like a whip's, a splinter that flies
+    layAir: {
+      n: 6,
+      lufs: -24,
+      make: (r, i) => {
+        const one = (f, t) => burst(0.12, r, f, 0.6, t, 0.0003),
+          d = one([6400, 7600, 5200, 8400, 5800, 4600][i], [0.045, 0.022, 0.016, 0.03, 0.05, 0.028][i]);
+        if (i === 1) add(d, one(5600, 0.03), 0.013, 0.8);
+        if (i === 2) for (let j = 0; j < 9; j++) add(d, burst(0.02, r, r.log(3600, 9000), 1.4, r.in(0.004, 0.011), 0.0003), 0.004 + 0.075 * r() ** 1.4, r.in(0.3, 0.9));
+        if (i === 3) return gain(bp(noise(0.12, r), bend([0, 9500], [0.03, 4200], [0.1, 2200]), 0.8), t => Math.min(1, t / 0.0004) * Math.exp(-t * 48));
+        if (i === 5) add(d, gain(bp(noise(0.12, r), bend([0, 3200], [0.1, 6800]), 9), t => Math.min(1, t / 0.004) * Math.exp(-t * 34)), 0.004, 3.4);
+        return d;
+      },
+    },
     layBits: { n: 5, lufs: -26, make: r => litter(1, r, { kind: 'stone', f: [900, 5200], n: 26, from: 0.06, to: 0.95, bounce: 0.5 }) },
     layRain: { n: 5, lufs: -26, make: r => mix(0.9, [bubbles(0.9, r, { n: 34, f: [700, 4200], from: 0.12, to: 0.85, lean: 1.3 }), 0, 0.7], [litter(0.9, r, { kind: 'stone', f: [2200, 6000], n: 14, from: 0.14, to: 0.8, each: 0.03 }), 0, 0.2]) },
     // what hangs from him: buckles, the lantern on its bail, rope, wet wool
-    layGear: { n: 8, lufs: -34, make: r => { const d = make(0.3); for (let i = r.int(2, 4); i--; ) add(d, strike(r.of(['plate', 'beam']), r.log(900, 2900), r, { sec: 0.2, ring: 0.14, ms: 0.5 }), r.in(0, 0.09), r.in(0.2, 1)); return add(d, burst(0.2, r, r.in(900, 1700), 0.6, 0.09, 0.02), 0, 0.8); } },
+    layGear: {
+      n: 14,
+      lufs: -34,
+      make: (r, i) => {
+        const d = make(0.3),
+          wool = (f = r.in(900, 1700), t = 0.09, a = 0.02) => burst(0.2, r, f, 0.6, t, a);
+        if (i < 8) {
+          for (let j = r.int(2, 4); j--; ) add(d, strike(r.of(['plate', 'beam']), r.log(900, 2900), r, { sec: 0.2, ring: 0.14, ms: 0.5 }), r.in(0, 0.09), r.in(0.2, 1));
+          return add(d, wool(), 0, 0.8);
+        }
+        return blend(
+          0.3,
+          ...[
+            // the chain at his belt, link after link
+            () => [[litter(0.26, r, { kind: 'beam', f: [1500, 3900], n: 8, to: 0.12, lean: 1, each: 0.1, ring: 0.035 }), 0, 0], [wool(), 0, -4]],
+            // a strap creaks
+            () => [[ring(gain(slip(0.22, r, { rate: bend([0, 105], [0.14, 215]), to: 0.15, loose: 0.16, soft: 8, amp: line([0, 0.2], [0.09, 1], [0.15, 0]) }), 0.3), modes('wood', 720, r, { ring: 0.6, tilt: 0.3 })), 0, 0], [wool(1100, 0.12), 0, -3]],
+            // the lantern goes to and fro on its bail
+            () => [[strike('plate', 1240, r, { sec: 0.2, ring: 0.14, ms: 0.4 }), 0, -2], [strike('plate', 1420, r, { sec: 0.18, ring: 0.14, ms: 0.4 }), 0.105, 0], [wool(800), 0, -5]],
+            // a buckle
+            () => [[strike('beam', 2650, r, { sec: 0.12, ring: 0.03, ms: 0.2 }), 0, 0], [strike('beam', 2100, r, { sec: 0.12, ring: 0.04, ms: 0.25 }), 0.028, -3], [wool(1500, 0.06), 0, -2]],
+            // two bottles in a bag
+            () => [[strike('glass', 1750, r, { sec: 0.2, ring: 0.16, ms: 0.9 }), 0, 0], [strike('glass', 2080, r, { sec: 0.16, ring: 0.12, ms: 0.9 }), 0.045, -4], [wool(700, 0.12), 0, 0]],
+            // a plate rubs against the next
+            () => [[ring(gain(slip(0.24, r, { rate: bend([0, 560], [0.13, 240]), to: 0.14, loose: 0.45, soft: 3, amp: line([0, 0.3], [0.05, 1], [0.14, 0]) }), 0.3), modes('plate', 1320, r, { ring: 0.12, tilt: 0.2 })), 0, 0], [wool(1200), 0, -4]],
+          ][i - 8](),
+        );
+      },
+    },
     // ───── missing until now
     chargeUp: {
       lufs: -20,

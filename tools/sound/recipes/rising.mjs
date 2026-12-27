@@ -2,16 +2,10 @@
 // it (REGIONRing); what stands there gathers itself out of the grains and closes (sets…, one for each matter, loudest at that moment); as the gold runs over
 // it, it gives a note (REGIONNote), so that every place has a tune of its own, laid out by where its things stand; and wicks that the ring passes catch.
 import * as D from '../dsp.mjs';
-const { make, add, gain, noise, bp, lp, hp, burst, thump, strike, litter, bubbles, slip, line, bend, wander, loudness, SR } = D;
+const { make, blend, add, gain, noise, bp, lp, hp, burst, thump, strike, litter, bubbles, slip, line, bend, wander, SR } = D;
 
 const { PI, sin, exp, min, max, pow } = Math,
   TAU = PI * 2,
-  // [what, when, how loud]: each part is first made equally loud, so that the numbers are dB beside each other
-  blend = (s, ...parts) => {
-    const d = make(s);
-    for (const [x, at, db] of parts) add(d, x, at, 0.1 * pow(10, (db - loudness(x, 0.05)) / 20));
-    return d;
-  },
   die = (a, k) => t => exp(-t * k) * min(1, t / a),
   tone = (s, f, env) => {
     const x = make(s);
