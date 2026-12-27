@@ -1196,8 +1196,8 @@ class Film {
 const HAZES = 64;
 // c: colour of it with light on it; d: how thick (per metre); drag; rise (m/s²); edge: how soft it ends
 const HAZE_LOOK = {
-  brine: { c: [0.05, 0.012, 0.011], d: 4, drag: 5, rise: -0.35, edge: 0.5 },
-  blood: { c: [0.042, 0.0026, 0.002], d: 6, drag: 5, rise: -0.4, edge: 0.5 },
+  brine: { c: [0.021, 0.0042, 0.0037], d: 12, drag: 5, rise: -0.3, edge: -0.34 }, // edge: how soft; below nought: it draws out into strings and veils, as blood does in water
+  blood: { c: [0.0165, 0.001, 0.0008], d: 21, drag: 5, rise: -0.32, edge: -0.34 },
   water: { c: [0.15, 0.19, 0.19], d: 1.7, drag: 4.5, rise: -1, edge: 0.9 },
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
@@ -1223,17 +1223,21 @@ float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),uHz.x);}
 // how much of it there is at u (the middle is 0, the edge 1 from it): round heads on round heads, as a cloud has, turned over slowly
 float den(vec3 u,bool fine){float l=dot(vD.xyz,vD.xyz);vec3 al=vD.xyz*(dot(u,vD.xyz)/max(l,1e-4)),v=u+(u-al)*1.4*l;float e=1.-dot(v,v);if(e<=0.)return 0.;vec3 q=(u-al*.7*l)*(.34+.34*l)+vec3(vC.x*7.3,vC.x*3.1,vC.x*5.7);
- q+=(texture(uNz,q*.55+vec3(0.,-vC.y*.05,vC.y*.02)).gba-.5)*.42;float b=texture(uNz,q+vec3(0.,-vC.y*.03,0.)).r;if(fine){vec4 f=texture(uNz,q*2.9+vC.y*.03);b=b*.60+f.r*.28+texture(uNz,q*7.3+f.gba*.35).r*.14;}else b=b*.60+.21;
+ q+=(texture(uNz,q*.55+vec3(0.,-vC.y*.05,vC.y*.02)).gba-.5)*.42;
+ if(vD.w<0.){vec3 g=texture(uNz,q*1.35+vec3(vC.y*.013)).gba-.5;float s=max(1.-length(g.xy)*5.2,.62-abs(g.z)*4.2);if(fine){g=texture(uNz,q*3.1+g*.5).gba-.5;s=s*.72+.40*(1.-length(g.yz)*4.2);}return smoothstep(0.,-vD.w,s*1.5+e*(.75-.35*vC.z)-1.02-vC.z*.18);}
+ float b=texture(uNz,q+vec3(0.,-vC.y*.03,0.)).r;if(fine){vec4 f=texture(uNz,q*2.9+vC.y*.03);b=b*.60+f.r*.28+texture(uNz,q*7.3+f.gba*.35).r*.14;}else b=b*.60+.21;
  return smoothstep(0.,vD.w,e*(1.2-.5*vC.z)-(.47-b)*2.3-.46-vC.z*.5);}
-void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot(oc,oc)+vA.w*vA.w;if(h<=0.)discard;h=sqrt(h);float t0=max(-b-h,.10),t1=min(-b+h,lz(texture(uZ,gl_FragCoord.xy/uRes).r)/max(dot(D,uFw),.05));if(t1<=t0)discard;
+void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot(oc,oc)+vA.w*vA.w;bool in_=h>0.;h=sqrt(max(h,0.));float t0=max(-b-h,.10),t1=min(-b+h,lz(texture(uZ,gl_FragCoord.xy/uRes).r)/max(dot(D,uFw),.05));in_=in_&&t1>t0;
  float N=uHz.y,dt=(t1-t0)/N,t=t0+dt*(.3+.4*ign(gl_FragCoord.xy)),T=1.;vec3 S=vec3(0.),P=uEye+D*(t0+t1)*.5;
  float sh=visAt(P);vec3 L0=nt(uLC*cookieSoft(P)*sh)*(.16+.30*pow(clamp(dot(D,uL)*.5+.5,0.,1.),3.)),up=nt(uAmbU)*(.5+.5*sh),dn=nt(uAmbD)*(.5+.5*sh),pl=vec3(0.);
  for(int i=0;i<uPN&&i<4;i++){vec3 lv=uPL[i].xyz-P;float d2=dot(lv,lv),r=uPL[i].w;if(d2>r*r)continue;float w=clamp(1.-pow(d2/(r*r),2.),0.,1.);pl+=nt(uPC[i].rgb)*w*w/(d2+.25)*.22;}
  float k=vB.w*vA.w;
- for(int i=0;i<12;i++){if(float(i)>=N||T<.02)break;vec3 u=(uEye+D*t-vA.xyz)/vA.w;float d=den(u,true);if(d>.004){
+ for(int i=0;i<12;i++){if(!in_||float(i)>=N||T<.02)break;vec3 u=(uEye+D*t-vA.xyz)/vA.w;float d=den(u,true);if(d>.004){
    float s=den(u+uL*.34,false),a=1.-exp(-d*vB.w*dt);vec3 l=L0*exp(-s*k*.55)*2.2+mix(dn,up,u.y*.5+.5)*(1.-.55*min(1.,s*k*.15))+pl*(1.-.4*min(1.,s*k*.1));
    S+=T*a*(vB.rgb*l+vB.rgb*vC.w*(.35+1.6*d*d));T*=1.-a;}t+=dt;}
- float al=1.-T,ds=length(P-uEye),fg=exp(-pow(ds*uFogD*.45,1.2));if(al<.003)discard;o=vec4(S,al)*fg;}`;
+
+ // the steps begin somewhere else in every point, so that they do not show as shells. What that leaves of grain is taken out again among four points side by side
+ vec4 c=vec4(S,1.-T);vec2 w=(mod(floor(gl_FragCoord.xy),2.)*2.-1.)*.5;vec4 cx=dFdx(c),cy=dFdy(c);c=max(c-cx*w.x-cy*w.y,vec4(0.));float ds=length(P-uEye),fg=exp(-pow(ds*uFogD*.45,1.2));if(c.a<.003)discard;o=c*fg;}`;
 const Haze = {
   n: 0,
   cap: HAZES,
@@ -1364,7 +1368,7 @@ const Haze = {
     }
     A[o + 8] = random();
     A[o + 11] = (L.glow || 0) * (s.glow || 0);
-    A[o + 15] = L.edge;
+    A[o + 15] = R.q ? L.edge : abs(L.edge); // four steps through it are too few to see strings
   },
   step(dt) {
     const X = this.x,
@@ -1443,7 +1447,7 @@ const Haze = {
       .set('uNF', c.near, c.far)
       .set('uRes', R.comp.w, R.comp.h)
       .set('uNz', this.nz)
-      .set('uHz', 0.6, [4, 6, 9][R.q]);
+      .set('uHz', 0.6, [4, 7, 11][R.q]);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, m * 16);
     gl.bindVertexArray(this.vao);
@@ -1827,7 +1831,7 @@ const Spill = {
         a = (1.2 + 3.2 * u) * (0.6 + 0.4 * k),
         e = 0.22 * a;
       for (let c = 0; c < 3; c++) o[c] = p[c] + d[c] * (0.03 + 0.05 * u);
-      Haze.add(q, o, d[0] * a + rnd(-e, e), d[1] * a + rnd(-e, e), d[2] * a + rnd(-e, e), 0.03, rnd(0.12, 0.26) * (0.7 + 0.3 * k), rnd(0.6, 1.4), rnd(0.6, 1.3), 0.88);
+      Haze.add(q, o, d[0] * a + rnd(-e, e), d[1] * a + rnd(-e, e), d[2] * a + rnd(-e, e), 0.03, rnd(0.14, 0.3) * (0.7 + 0.3 * k), rnd(0.9, 2.2), rnd(0.6, 1.3), 0.88);
     }
   },
   stepSheets(dt) {
@@ -2766,7 +2770,7 @@ void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)d
  // its own shoulders, out of how thick it lies here and beside here
  vec3 r1=cross(Y,Ng),r2=cross(Ng,X);float H=min(t,2.2)*.0019,D=dot(X,r1);vec3 G=(dFdx(H)*r1+dFdy(H)*r2)*sign(D),n=normalize(abs(D)*Ng-G*step(length(X)+length(Y),px*9.));
  if(cv<.01||t<.006)discard;
- float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));vec4 la=laid(c,t,b,vC.w,set,no,g);la.rgb*=mix(vec3(1.),vec3(.66,.5,.5),smoothstep(0.,.08,c.r-c.g*2.-c.b));float al=la.a*min(1.,cv*1.2)*to;
+ float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));if(vG.w>.5){float f=smoothstep(.03,.2,t)*exp(-t*1.2);c=mix(c,c*.6+(.5+.5*cos(6.2832*(t*2.6+nz(p*2.3).x*2.2)+vec3(0.,2.1,4.2)))*vec3(.16,.14,.17),f*.6);}vec4 la=laid(c,t,b,vC.w,set,no,g);la.rgb*=mix(vec3(1.),vec3(.66,.5,.5),smoothstep(0.,.08,c.r-c.g*2.-c.b));float al=la.a*min(1.,cv*1.2)*to;
  vec2 e=vec2(5.)/uRes;vec3 un=(textureLod(uSc,sc,0.).rgb*2.+textureLod(uSc,sc+e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc+e*vec2(-.4,1.),0.).rgb+textureLod(uSc,sc-e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc-e*vec2(-.4,1.),0.).rgb)/6.;
  float vis=visAt(P+Ng*.2),nv=clamp(dot(n,V),.05,1.),al2=mix(.30,.010,g.x);vec3 L0=nt(uLC*cookieSoft(P)*vis),col=la.rgb*min(nt(un)*7.5+nt(mix(uAmbD,uAmbU,n.y*.5+.5))*.12*(.3+.7*vis),vec3(3.));{float nl=max(dot(n,uL),0.);vec3 h2=normalize(uL+V);col+=L0*nl*min(dggx(max(dot(n,h2),0.),al2)*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
  for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),Rr=uPL[i].w;if(d2>Rr*Rr)continue;l/=sqrt(d2);float wn=1.-pow(d2/(Rr*Rr),2.),nl=max(dot(n,l),0.);vec3 h2=normalize(l+V);col+=nt(uPC[i].rgb)*wn*wn/(d2+.09)*nl*min(dggx(max(dot(n,h2),0.),max(al2,.03))*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
@@ -2832,6 +2836,7 @@ const WallMarks = {
     const sh = s.c2 ? (s.c2[3] === undefined ? 1 : s.c2[3]) : 0;
     d[o + 23] = s.dry < 7 || s.hot ? -max(sh, 0.001) : sh; // below nought: it does not dry, it sets
     d[o + 24] = d[o + 25] = d[o + 26] = 0;
+    d[o + 27] = s.sheen ? 1 : 0;
     this.to[j] = run;
     this.s[j] = s;
     this.till = max(this.till, G.time + 9);
