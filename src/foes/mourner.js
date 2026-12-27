@@ -1134,6 +1134,7 @@ function loosePush(X, from, to, C, nc, gy) {
     if (X[k + 1] < gy + 0.02) X[k + 1] = gy + 0.02;
   }
 }
+const LS_A = [0, 0, 0], LS_B = [0, 0, 0], LS_Q = [0, 0, 0, 1];
 class Loose {
   // chains: [{ from: bone it hangs from, first, n, free: [first point, last], hold: how much it keeps its cut, grav, drag }]
   constructor(bones, chains) {
@@ -1182,6 +1183,7 @@ class Loose {
     C[o + 5] = b[2] - a[2];
     C[o + 6] = r;
   }
+  // (LS_A, LS_B and LS_Q, before the class, are what it works with and throws away: only each bone's turn is made anew)
   step(dt, t, sk, gy) {
     const { X, Y, T, b } = this,
       N = 2,
@@ -1192,7 +1194,7 @@ class Loose {
         o = b[c.from];
       for (let i = 0; i < c.n; i++) {
         const k = (c.at + i) * 3,
-          w = qrot(q, vsub(b[c.first + i], o));
+          w = qrotTo(LS_A, q, vsubTo(LS_A, b[c.first + i], o));
         T[k] = P[0] + w[0];
         T[k + 1] = P[1] + w[1];
         T[k + 2] = P[2] + w[2];
@@ -1225,9 +1227,12 @@ class Loose {
         const k = (c.at + i) * 3,
           j = c.first + i;
         if (i < c.n - 1) {
-          const rest = vnorm(qrot(R0, vsub(b[j + 1], b[j]))),
-            now = vnorm([X[k + 3] - X[k], X[k + 4] - X[k + 1], X[k + 5] - X[k + 2]]);
-          q = qmul(qfromTo(rest, now), R0);
+          const rest = vnormTo(LS_A, qrotTo(LS_A, R0, vsubTo(LS_A, b[j + 1], b[j]))),
+            now = LS_B;
+          now[0] = X[k + 3] - X[k];
+          now[1] = X[k + 4] - X[k + 1];
+          now[2] = X[k + 5] - X[k + 2];
+          q = qmul(qfromToTo(LS_Q, rest, vnormTo(now, now)), R0);
         }
         const p = sk.P[j];
         p[0] = X[k];
@@ -1240,6 +1245,7 @@ class Loose {
   }
 }
 
+const MA_X = [0, 0, 0], MA_F = [0, 0, 0], MA_T = [0, 0, 0], MA_Q = [0, 0, 0, 1], MA_Q2 = [0, 0, 0, 1]; // its hands are worked out in these: never kept
 class Mourner extends Beast {
   constructor(assets, row, o) {
     super(assets, row, {
@@ -2888,24 +2894,24 @@ class Mourner extends Beast {
   // lay a hand on a pole: grip point g, pole axis u (toward its top), wrist found from the way the forearm runs
   hold(i, g, u) {
     const h = this.hand[i],
-      x = vmul(u, h.side < 0 ? 1 : -1); // thumb toward the top
-    let f = vsub(this.fa[i], vmul(u, vdot(this.fa[i], u)));
+      x = vmulTo(MA_X, u, h.side < 0 ? 1 : -1); // thumb toward the top
+    let f = vsubTo(MA_F, this.fa[i], vmulTo(MA_F, u, vdot(this.fa[i], u)));
     if (vlen(f) < 0.15) f = vcross(u, [0, 1, 0.01]);
-    f = vnorm(f);
-    const q = qmul(qbasis(f, x, vcross(f, x)), h.basis);
-    return [vsub(g, qrot(q, h.grip)), q];
+    f = vnormTo(MA_F, f);
+    const q = qmul(qbasisTo(MA_Q, f, x, vcrossTo(MA_T, f, x)), h.basis);
+    return [vsub(g, qrotTo(MA_T, q, h.grip)), q];
   }
   reach(i, W, q, pole) {
     const k = this.sk,
       b = k.b,
       cl = i ? MB.CLR : MB.CLL,
       ua = cl + 1,
-      S0 = vadd(k.P[3], qrot(k.R[3], vsub(b[ua], b[3]))),
-      rest = qrot(k.R[3], vnorm(vsub(b[ua + 1], b[ua]))),
-      qs = qslerp(Q(), qfromTo(rest, vnorm(vsub(W, S0))), 0.26);
-    k.P[cl] = vadd(k.P[3], qrot(k.R[3], vsub(b[cl], b[3])));
+      S0 = vaddTo(MA_X, k.P[3], qrotTo(MA_X, k.R[3], vsubTo(MA_X, b[ua], b[3]))),
+      rest = qrotTo(MA_F, k.R[3], vnormTo(MA_F, vsubTo(MA_F, b[ua + 1], b[ua]))),
+      qs = qslerpTo(MA_Q, QID, qfromToTo(MA_Q, rest, vnormTo(MA_X, vsubTo(MA_X, W, S0))), 0.26);
+    k.P[cl] = vadd(k.P[3], qrotTo(MA_T, k.R[3], vsubTo(MA_T, b[cl], b[3])));
     k.R[cl] = qmul(qs, k.R[3]);
-    k.P[ua] = vadd(k.P[cl], qrot(k.R[cl], vsub(b[ua], b[cl])));
+    k.P[ua] = vadd(k.P[cl], qrotTo(MA_T, k.R[cl], vsubTo(MA_T, b[ua], b[cl])));
     const w = k.limb(ua, ua + 1, ua + 2, W, pole);
     k.R[ua + 2] = q;
     this.fa[i] = vnorm(vsub(w, k.P[ua + 1]));
@@ -2920,15 +2926,15 @@ class Mourner extends Beast {
       l = this.hand[i].l,
       d = this.hand[i].d,
       set = (j, par, qq) => {
-        k.P[j] = vadd(k.P[par], qrot(k.R[par], vsub(b[j], b[par])));
+        k.P[j] = vadd(k.P[par], qrotTo(MA_T, k.R[par], vsubTo(MA_T, b[j], b[par])));
         k.R[j] = qq;
       },
-      bend = v => qmul(q, qaxis(l[0], l[1], l[2], v));
+      bend = v => qmul(q, qaxisTo(MA_Q, l[0], l[1], l[2], v));
     set(o, h, bend(f * 1.45));
     set(o + 1, o, bend(f * 1.45 + g * 1.7));
     set(o + 2, h, bend(a * 1.45));
     set(o + 3, o + 2, bend(a * 1.45 + b2 * 1.7));
-    set(o + 4, h, qmul(q, qmul(qaxis(d[0], d[1], d[2], t * 0.9 * this.hand[i].side), qaxis(l[0], l[1], l[2], t * 0.5))));
+    set(o + 4, h, qmul(q, qmulTo(MA_Q, qaxisTo(MA_Q, d[0], d[1], d[2], t * 0.9 * this.hand[i].side), qaxisTo(MA_Q2, l[0], l[1], l[2], t * 0.5))));
   }
   arms(p, dt) {
     const k = this.sk,
@@ -2940,7 +2946,15 @@ class Mourner extends Beast {
       ch = k.P[3],
       ride = this.up ? 0.35 : 0.55,
       // hands ride on the chest, and turn a little with it
-      from = (x, y, z) => vadd(ch, vlerp(rot(x, y, z), qrot(k.R[3], [x, y, z]), ride)),
+      from = (x, y, z) => {
+        MA_X[0] = c * x + s * z;
+        MA_X[1] = y;
+        MA_X[2] = -s * x + c * z;
+        MA_T[0] = x;
+        MA_T[1] = y;
+        MA_T[2] = z;
+        return vadd(ch, vlerpTo(MA_X, MA_X, qrotTo(MA_T, k.R[3], MA_T), ride));
+      },
       falling = this.F && this.F.on && !this.F.rise ? 1 : 0;
     // ── the crutch. When it looks after itself it is planted beside the way it is going, and moved on with the left foot; or, on the ground, reached out ahead to row with
     const cane = p('cane') * (1 - falling),
