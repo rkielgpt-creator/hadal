@@ -1,6 +1,7 @@
 // ───────────────────────── animation: control-rig channels, splined clips, IK solve, cloth, strands ─────────────────────────
 // The same sums as the plain helpers of math.js, to the bit, written into a list the caller already has (o) instead of a new one: for what is made and thrown away
 // many times a frame. o may be one of the things read from. What is kept anywhere must not be made this way: use the plain helper for that.
+// Each stores for itself and hands its numbers to no other function: taken into a long function, a call left inside it would put every one of them on the heap.
 // (They stand here and not with the plain ones: tests/animation.mjs plays this file against the mathematics of an old release.)
 const vset = (o, x, y, z) => {
   o[0] = x;
@@ -8,20 +9,86 @@ const vset = (o, x, y, z) => {
   o[2] = z;
   return o;
 };
-const vaddTo = (o, a, b) => vset(o, a[0] + b[0], a[1] + b[1], a[2] + b[2]),
-  vsubTo = (o, a, b) => vset(o, a[0] - b[0], a[1] - b[1], a[2] - b[2]),
-  vmulTo = (o, a, s) => vset(o, a[0] * s, a[1] * s, a[2] * s),
-  vmadTo = (o, a, b, s) => vset(o, a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s),
-  vlerpTo = (o, a, b, t) => vset(o, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t),
-  vcrossTo = (o, a, b) => vset(o, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+const vaddTo = (o, a, b) => {
+    const o0 = a[0] + b[0],
+      o1 = a[1] + b[1],
+      o2 = a[2] + b[2];
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    return o;
+  },
+  vsubTo = (o, a, b) => {
+    const o0 = a[0] - b[0],
+      o1 = a[1] - b[1],
+      o2 = a[2] - b[2];
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    return o;
+  },
+  vmulTo = (o, a, s) => {
+    const o0 = a[0] * s,
+      o1 = a[1] * s,
+      o2 = a[2] * s;
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    return o;
+  },
+  vmadTo = (o, a, b, s) => {
+    const o0 = a[0] + b[0] * s,
+      o1 = a[1] + b[1] * s,
+      o2 = a[2] + b[2] * s;
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    return o;
+  },
+  vlerpTo = (o, a, b, t) => {
+    const o0 = a[0] + (b[0] - a[0]) * t,
+      o1 = a[1] + (b[1] - a[1]) * t,
+      o2 = a[2] + (b[2] - a[2]) * t;
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    return o;
+  },
+  vcrossTo = (o, a, b) => {
+    const o0 = a[1] * b[2] - a[2] * b[1],
+      o1 = a[2] * b[0] - a[0] * b[2],
+      o2 = a[0] * b[1] - a[1] * b[0];
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    return o;
+  };
 const vnormTo = (o, a) => {
   const l = vlen(a);
-  return l > 1e-9 ? vset(o, a[0] / l, a[1] / l, a[2] / l) : vset(o, 0, 1, 0);
+  if (l > 1e-9) {
+    const o0 = a[0] / l,
+      o1 = a[1] / l,
+      o2 = a[2] / l;
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+  } else {
+    o[0] = 0;
+    o[1] = 1;
+    o[2] = 0;
+  }
+  return o;
 };
 const rotYTo = (o, v, y) => {
   const s = sin(y),
     c = cos(y);
-  return vset(o, c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]);
+  const o0 = c * v[0] + s * v[2],
+    o1 = v[1],
+    o2 = -s * v[0] + c * v[2];
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  return o;
 };
 const qset = (o, x, y, z, w) => {
   o[0] = x;
@@ -32,17 +99,38 @@ const qset = (o, x, y, z, w) => {
 };
 const qaxisTo = (o, x, y, z, a) => {
   const s = sin(a / 2);
-  return qset(o, x * s, y * s, z * s, cos(a / 2));
+  const o0 = x * s,
+    o1 = y * s,
+    o2 = z * s,
+    o3 = cos(a / 2);
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  o[3] = o3;
+  return o;
 };
-const qmulTo = (o, a, b) =>
-  qset(
-    o,
-    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
-  );
-const qconjTo = (o, q) => qset(o, -q[0], -q[1], -q[2], q[3]);
+const qmulTo = (o, a, b) => {
+  const o0 = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    o1 = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    o2 = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    o3 = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  o[3] = o3;
+  return o;
+};
+const qconjTo = (o, q) => {
+  const o0 = -q[0],
+    o1 = -q[1],
+    o2 = -q[2],
+    o3 = q[3];
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  o[3] = o3;
+  return o;
+};
 const qrotTo = (o, q, v) => {
   const x = q[0],
     y = q[1],
@@ -51,7 +139,13 @@ const qrotTo = (o, q, v) => {
     tx = 2 * (y * v[2] - z * v[1]),
     ty = 2 * (z * v[0] - x * v[2]),
     tz = 2 * (x * v[1] - y * v[0]);
-  return vset(o, v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx);
+  const o0 = v[0] + w * tx + y * tz - z * ty,
+    o1 = v[1] + w * ty + z * tx - x * tz,
+    o2 = v[2] + w * tz + x * ty - y * tx;
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  return o;
 };
 const qslerpTo = (o, a, b, t) => {
   let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3],
@@ -75,7 +169,15 @@ const qslerpTo = (o, a, b, t) => {
     z = a[2] * u + b[2] * v,
     w = a[3] * u + b[3] * v,
     l = hypot(x, y, z, w) || 1;
-  return qset(o, x / l, y / l, z / l, w / l);
+  const o0 = x / l,
+    o1 = y / l,
+    o2 = z / l,
+    o3 = w / l;
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  o[3] = o3;
+  return o;
 };
 const qfromToTo = (o, a, b) => {
   const d = vdot(a, b);
@@ -88,25 +190,65 @@ const qfromToTo = (o, a, b) => {
     z = a[0] * b[1] - a[1] * b[0],
     w = 1 + d,
     l = hypot(x, y, z, w) || 1;
-  return qset(o, x / l, y / l, z / l, w / l);
+  const o0 = x / l,
+    o1 = y / l,
+    o2 = z / l,
+    o3 = w / l;
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  o[3] = o3;
+  return o;
 };
 const qbasisTo = (o, x, y, z) => {
   const t = x[0] + y[1] + z[2];
   let s;
   if (t > 0) {
     s = sqrt(t + 1) * 2;
-    return qset(o, (y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4);
+    const o0 = (y[2] - z[1]) / s,
+      o1 = (z[0] - x[2]) / s,
+      o2 = (x[1] - y[0]) / s,
+      o3 = s / 4;
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    o[3] = o3;
+    return o;
   }
   if (x[0] > y[1] && x[0] > z[2]) {
     s = sqrt(1 + x[0] - y[1] - z[2]) * 2;
-    return qset(o, s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s);
+    const o0 = s / 4,
+      o1 = (y[0] + x[1]) / s,
+      o2 = (z[0] + x[2]) / s,
+      o3 = (y[2] - z[1]) / s;
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    o[3] = o3;
+    return o;
   }
   if (y[1] > z[2]) {
     s = sqrt(1 + y[1] - x[0] - z[2]) * 2;
-    return qset(o, (y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s);
+    const o0 = (y[0] + x[1]) / s,
+      o1 = s / 4,
+      o2 = (z[1] + y[2]) / s,
+      o3 = (z[0] - x[2]) / s;
+    o[0] = o0;
+    o[1] = o1;
+    o[2] = o2;
+    o[3] = o3;
+    return o;
   }
   s = sqrt(1 + z[2] - x[0] - y[1]) * 2;
-  return qset(o, (z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s);
+  const o0 = (z[0] + x[2]) / s,
+    o1 = (z[1] + y[2]) / s,
+    o2 = s / 4,
+    o3 = (x[1] - y[0]) / s;
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  o[3] = o3;
+  return o;
 };
 const LK_X = [0, 0, 0],
   LK_Y = [0, 0, 0],
@@ -211,13 +353,15 @@ const qeulerTo = (o, p, y, r) => {
     d1 = 0 * sr,
     d2 = 1 * sr,
     d3 = cos(r / 2);
-  return qset(
-    o,
-    c3 * d0 + c0 * d3 + c1 * d2 - c2 * d1,
-    c3 * d1 - c0 * d2 + c1 * d3 + c2 * d0,
-    c3 * d2 + c0 * d1 - c1 * d0 + c2 * d3,
-    c3 * d3 - c0 * d0 - c1 * d1 - c2 * d2
-  );
+  const o0 = c3 * d0 + c0 * d3 + c1 * d2 - c2 * d1,
+    o1 = c3 * d1 - c0 * d2 + c1 * d3 + c2 * d0,
+    o2 = c3 * d2 + c0 * d1 - c1 * d0 + c2 * d3,
+    o3 = c3 * d3 - c0 * d0 - c1 * d1 - c2 * d2;
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  o[3] = o3;
+  return o;
 };
 // Channels. Character space: +Z forward, +X the character's left, angles in degrees when authored, radians at runtime.
 const CH = {};
@@ -488,7 +632,13 @@ function boneRideTo(o, P, Rr, J, par, i) {
     tx = 2 * (y * v2 - z * v1),
     ty = 2 * (z * v0 - x * v2),
     tz = 2 * (x * v1 - y * v0);
-  return vset(o, c[0] + (v0 + w * tx + y * tz - z * ty), c[1] + (v1 + w * ty + z * tx - x * tz), c[2] + (v2 + w * tz + x * ty - y * tx));
+  const o0 = c[0] + (v0 + w * tx + y * tz - z * ty),
+    o1 = c[1] + (v1 + w * ty + z * tx - x * tz),
+    o2 = c[2] + (v2 + w * tz + x * ty - y * tx);
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  return o;
 }
 function boneRide(P, Rr, J, par, i) {
   const a = J[i],
@@ -945,7 +1095,11 @@ const acrossTo = (o, v, n, other) => {
   const k = v[0] * n[0] + v[1] * n[1] + v[2] * n[2],
     x = v[0] - n[0] * k, y = v[1] - n[1] * k, z = v[2] - n[2] * k,
     l = sqrt(x * x + y * y + z * z);
-  return l > 0.02 ? vset(o, x / l, y / l, z / l) : other;
+  if (!(l > 0.02)) return other;
+  o[0] = x / l;
+  o[1] = y / l;
+  o[2] = z / l;
+  return o;
 };
 // the unit vector v, square to the unit axis n, turned about it
 const roll = (v, n, a) => {
@@ -964,7 +1118,13 @@ function swing(a, b, k) {
 }
 const rollTo = (o, v, n, a) => {
   const c = cos(a), s = sin(a);
-  return vset(o, v[0] * c + (n[1] * v[2] - n[2] * v[1]) * s, v[1] * c + (n[2] * v[0] - n[0] * v[2]) * s, v[2] * c + (n[0] * v[1] - n[1] * v[0]) * s);
+  const o0 = v[0] * c + (n[1] * v[2] - n[2] * v[1]) * s,
+    o1 = v[1] * c + (n[2] * v[0] - n[0] * v[2]) * s,
+    o2 = v[2] * c + (n[0] * v[1] - n[1] * v[0]) * s;
+  o[0] = o0;
+  o[1] = o1;
+  o[2] = o2;
+  return o;
 };
 // S: shoulder; G: where the middle of the fist belongs; dir: which way the shaft in it points; pole: where the pose would have the elbow.
 // hold: 1 for a fist closed round a shaft, 0 for one that only has something hanging from it and may turn as it likes (hang: which way the pose turns that
@@ -1312,7 +1472,13 @@ class Humanoid {
         const rx = o[0],
           ry = o[1] + cy,
           rz = o[2];
-        return vset(o, pos[0] + yc * rx + ys * rz, pos[1] + ry, pos[2] - ys * rx + yc * rz);
+        const o0 = pos[0] + yc * rx + ys * rz,
+          o1 = pos[1] + ry,
+          o2 = pos[2] - ys * rx + yc * rz;
+        o[0] = o0;
+        o[1] = o1;
+        o[2] = o2;
+        return o;
       },
       qB = qmulTo(HS_QB, qy, qb);
     const rq = this.react.q,
