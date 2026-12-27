@@ -608,6 +608,7 @@ class TisSite {
     this.n = 0;
     this.shut = 1;
     this.gone = 0;
+    this.mark();
     const R_ = (this.R = max(w.L, w.W) + 0.05);
     TisSkin.gather(h, w.c, w.nn, R_ * 1.45);
     TisSkin.bin(w.c, this.s, this.t, R_ * 1.45);
@@ -790,6 +791,11 @@ class TisSite {
       s = this.s,
       t = this.t;
     return TisSkin.cast(c[0] + s[0] * x + t[0] * y, c[1] + s[1] * x + t[1] * y, c[2] + s[2] * x + t[2] * y, this.nn, at, tol);
+  }
+  // how burnt the wound is, how hot still, and how dry (WOUND: char, heat, dry), in one whole number: each piece carries it on top of its seed (tisPre)
+  mark() {
+    const w = this.w;
+    this.tag = round(clamp(w.char || 0, 0, 1) * 15) + 16 * round(clamp(w.heat || 0, 0, 1) * 15) + 256 * round(clamp(w.dry || 0, 0, 1) * 7);
   }
   // how high the skin stands there over the wound's plane, from the grid
   skin(x, y) {
@@ -1585,7 +1591,7 @@ class TisSheet {
     C[o + 1] = this.nv;
     C[o + 2] = this.fade;
     C[o + 3] = this.sg;
-    C[o + 4] = this.seed;
+    C[o + 4] = this.seed + this.site.tag;
     C[o + 5] = this.p1;
     C[o + 6] = this.p2;
     C[o + 7] = this.jig;
@@ -2209,7 +2215,7 @@ class TisChain {
     C[o + 1] = this.cut;
     C[o + 2] = this.thin;
     C[o + 3] = this.fade;
-    C[o + 4] = this.seed;
+    C[o + 4] = this.seed + s.tag;
     C[o + 5] = this.cool ? max(0, 1 - this.age / this.cool) : this.p1;
     C[o + 6] = this.p2;
     C[o + 7] = this.hole ? s.row : -1;
@@ -2389,7 +2395,7 @@ class TisBit {
     C[o + 12] = this.fade * (0.3 + 0.7 * g);
     C[o + 13] = this.hole ? s.row : -1;
     C[o + 14] = C[o + 15] = 0;
-    C[o + 16] = this.seed;
+    C[o + 16] = this.seed + s.tag;
     C[o + 17] = this.p1;
     C[o + 18] = this.p2;
     C[o + 19] = C[o + 23] = 0;
@@ -2736,8 +2742,17 @@ const Tissue = {
       const free = [0, 0, 0, 0];
       for (const x of this.items) if (!x.on) free[x.kind]++;
       if (free[0] >= 2 && free[1] >= (R.q ? 8 : 5) && free[2] >= (R.q ? 5 : 3) && free[3] >= (R.q ? 1 : 0) && this.sites.some(s => !s.on)) return;
-      let old = null;
-      for (const s of this.sites) if (s.on && (!old || s.born < old.born)) old = s;
+      // the oldest goes, but one nobody is looking at before one in view
+      let old = null,
+        b = 0;
+      const E = this.eye,
+        C = R.cam && R.cam.fwd;
+      for (const s of this.sites) {
+        if (!s.on) continue;
+        const d = [s.X[0] - E[0], s.X[1] - E[1], s.X[2] - E[2]],
+          k = s.born - (vdot(d, d) > 100 || (C && vdot(d, C) < 0) ? 1e6 : 0);
+        if (!old || k < b) ((old = s), (b = k));
+      }
       if (!old) return;
       for (const x of this.items) if (x.on && x.site === old) x.on = false;
       old.on = false;
@@ -2802,6 +2817,7 @@ const Tissue = {
         continue;
       }
       if (!s.gone && (!s.w.on || s.w.seed !== s.seed)) s.gone = 1;
+      if (!s.gone) s.mark();
       s.pose();
       // too far off to be seen swinging: it only rides along
       const E = this.eye;
@@ -2995,6 +3011,7 @@ const tisMix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
 // look: which inside it is (INSIDE), k: how much of its own colour it keeps besides
 const tisRed = (c, look, k) => {
   if (look > 2) return [c[0], c[1], c[2]];
-  const l = c[0] * 0.25 + c[1] * 0.68 + c[2] * 0.07;
-  return [lerp(c[0], max(c[0], l * 2), 0.6), lerp(c[1], l * 0.36, 0.62 * (1 - k)), lerp(c[2], l * 0.34, 0.7 * (1 - k))];
+  const l = c[0] * 0.25 + c[1] * 0.68 + c[2] * 0.07,
+    q = 1 - smooth(0.28, 0.5, l); // but flesh that is white, as a cuttlefish's is, stays white
+  return [lerp(c[0], max(c[0], l * 2), 0.6 * q), lerp(c[1], l * 0.36, 0.62 * (1 - k) * q), lerp(c[2], l * 0.34, 0.7 * (1 - k) * q)];
 };

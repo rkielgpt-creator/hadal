@@ -56,7 +56,7 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);vec3 P,n,ta,tb;vec
   // soft fat shivers when the body under it moves (q2.w, from the script), most where it hangs free
   float jg=q2.w*sin(uT*27.+t_x.x*70.+t_x.y*45.)*smoothstep(1.,3.5,v);
   // cloth falls in folds that grow from its root to its end (q3.z how deep, q3.w how close together)
-  if(q3.z>0.){float fa=q3.z*smoothstep(.8,3.8,v),fp=u*q3.w+q2.x*40.+v*.35*sin(q2.x*90.);jg+=fa*(sin(fp)+.35*sin(fp*2.3+v));float sl=fa*q3.w*(cos(fp)+.8*cos(fp*2.3+v))/max(ul,1e-4);
+  if(q3.z>0.){float fa=q3.z*smoothstep(.8,3.8,v),sd=fract(q2.x),fp=u*q3.w+sd*40.+v*.35*sin(sd*90.);jg+=fa*(sin(fp)+.35*sin(fp*2.3+v));float sl=fa*q3.w*(cos(fp)+.8*cos(fp*2.3+v))/max(ul,1e-4);
    n=normalize(t*(t_n.x-sl*t_n.z)+bt*t_n.y+N*(t_n.z+sl*t_n.x));ta=normalize(t+N*sl);}
   P=S.xyz+N*(t_p.z*q.z*q3.y+jg);lift*=S.w;
  }else if(md==1){
@@ -91,29 +91,37 @@ const TIS_FS =
   GLSL_TIS +
   `
 in vec4 vT;flat in vec4 vTk;flat in int vSt;in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;uniform vec4 uTI[5];uniform sampler2DArray uTP;uniform vec4 uTW;
-vec4 tC,tK,tF,tFx,tA,tB;vec3 tN,tDn,tLC,tAU,tAD;float tO,tRaw,tEv,tNt,tRt;
+vec4 tC,tK,tF,tFx,tA,tB;vec3 tN,tDn,tLC,tAU,tAD;float tO,tRaw,tEv,tNt,tRt,tSd,tCh,tHt,tDy;
 // red has nothing to live on in the light of the deep: what is raw and wet takes part (k) of the sea's light as white, as the liquid and the cut faces do (nt, scW)
 vec3 tnt(vec3 c,float k){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),k);}
 // the two pictures of stuff l at q, and the relief they give, h strong
 void tp(float l,vec2 q,vec2 dx,vec2 dy,float h){tA=textureGrad(uTP,vec3(q,l*2.),dx,dy);tB=textureGrad(uTP,vec3(q,l*2.+1.),dx,dy);tDn=vec3((tB.xy-.5)*2.5*h,0.);}
 // what is wet and raw: colour c, roughness r, how clear the wet skin over it is, how far light goes into it, how much of the light it takes as white
-void raw(vec3 c,float r,float coat,float sss,float nt){tC=vec4(sqrt(clamp(c,0.,1.)),r);tK=vec4(tK.r,0.,0.,sss);tF=vec4(coat,0.,tF.z,0.);tRaw=1.;tLC=tnt(uLC,nt);tAU=tnt(uAmbU,nt);tAD=tnt(uAmbD,nt);tNt=nt;}
+// what has white flesh (a cuttlefish) has nothing red in it: its strings and skins are as white as the rest
+void raw(vec3 c,float r,float coat,float sss,float nt){float g=dot(c,vec3(.25,.68,.07));c=mix(c,(c*.25+g*vec3(1.02,.98,.99))*1.25,smoothstep(.30,.50,dot(uTI[1].rgb,vec3(.25,.68,.07))));if(uTI[2].w<.01){c*=mix(vec3(1.),vec3(.66,.50,.46),tDy);r=mix(r,r*.6+.34,tDy);coat*=1.-.65*tDy;}tC=vec4(sqrt(clamp(c,0.,1.)),r);tK=vec4(tK.r,0.,0.,sss);tF=vec4(coat,0.,tF.z,0.);tRaw=1.;tLC=tnt(uLC,nt);tAU=tnt(uAmbU,nt);tAD=tnt(uAmbD,nt);tNt=nt;}
 // what it mirrors: down in a wound that is mostly the wound itself, and nowhere the whole bright sea, or it would look like glass
 vec4 tisEnv(samplerCube s,vec3 c,float l){return vec4(tnt(textureLod(s,c,l).rgb,tNt)*tEv,1.);}
 // blood lying on it: k how much, 0 to 1. Thin it only colours; where it stands it is itself, dark and level
 void bleed(inout vec3 c,inout float r,float k,vec3 bl){float th=smoothstep(.45,.80,k),fi=smoothstep(0.,.45,k);c*=mix(vec3(1.),mix(vec3(1.),bl/max(max(bl.r,bl.g),max(bl.b,1e-4)),.70)*.80,fi);c=mix(c,bl*mix(1.15,.55,smoothstep(.6,1.,k)),th*.92);r=mix(r,.09,th);tDn*=1.-.85*th;}
-void tisPre(){tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;tAU=uAmbU;tAD=uAmbD;tO=1.;tRaw=tNt=0.;tEv=tRt=1.;float wl=1.;
+// what a hot or a burning edge has done to it: brown and shrunk first, a black crust from its torn border inwards, and while it is hot, embers in the crust.
+// Metal does not burn, it only glows where it was cut
+void tisBurn(int kd){if(tCh+tHt<.03||kd==5||kd==15)return;
+ float e=max(vT.w,0.),n=textureLod(uCau,vT.xy*27.+tSd*7.,.5).b,f=textureLod(uCau,vT.xy*83.+tSd*3.,.5).a;vec3 c=tC.rgb*tC.rgb;bool me=kd==13;float m=me?0.:smoothstep(.0,.30,tCh*1.05-.80*smoothstep(0.,.018,e)-(n-.5)*.9);
+ c=mix(c,c*vec3(.58,.40,.32),me?0.:tCh*.85);c=mix(c,vec3(.017,.013,.011)*(.5+1.1*f),m);tC.a=mix(tC.a,.62+.3*f,max(m,me?0.:tCh*.4));tF.x*=1.-.9*m;tK.w*=1.-.8*m;tEv*=1.-.7*m;tDn+=vec3((n-.5)*2.,(f-.5)*2.,0.)*m*.5;
+ float g=tHt*(me?smoothstep(.012,.0,e+(n-.5)*.005)*.9:max(smoothstep(.006,.0,e+(n-.4)*.012),smoothstep(.055,.0,abs(n-.52))*m*.8));if(g>.004){c=mix(c,mix(vec3(.75,.030,.006),vec3(1.,.27,.045),smoothstep(.1,.8,tHt)),sat1(g*1.6));tK.z=max(tK.z,g*(me?.25+1.1*tHt:.5+3.2*tHt));}
+ tC.rgb=sqrt(c);}
+void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(floor(tg/16.),16.)/15.;tDy=floor(tg/256.)/7.;tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;tAU=uAmbU;tAD=uAmbD;tO=1.;tRaw=tNt=0.;tEv=tRt=1.;float wl=1.;
  vec2 gx=dFdx(vT.xy),gy=dFdy(vT.xy),qx=dFdx(vPc),qy=dFdy(vPc);int kd=int(vTk.x+.5);float ai=1.;
  if(vSt>=0){vec4 o=tisOut(vSt,vP,normalize(uEye-vP));
   // it darkens by and by as it goes down between the lips
   if(o.x!=0.){if(o.y<0.)discard;float dn=smoothstep(0.,.014,o.z);ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=mix(1.,l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y)),dn);
    // and where it grows out of the wall it sinks into the wall: no edge is seen there. What has pushed its way out of the belly presses the walls apart
-   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+vTk.y*9.).b-.5)*.004);tRt=smoothstep(-.001,gu?.012:kd==4?.009:kd==2&&vT.z<1.5?.0018:.005,wl);if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
+   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+tSd*9.).b-.5)*.004);tRt=smoothstep(-.001,gu||kd==2&&vT.z>1.5?.012:kd==4?.009:kd==2?.0018:.005,wl);if(kd==2&&vT.z>1.5)tRt=max(tRt,1.-smoothstep(.003,.010,o.z));if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
  tEv=mix(.05,.38,ai*ai);
  if(kd==0)return;
- const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=vTk.y;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
+ const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=tSd;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
  vec4 nz=textureGrad(uCau,vT.xy*19.+z*37.,gx*19.,gy*19.),nf=textureGrad(uCau,vT.xy*67.+z*61.,gx*67.,gy*67.);float n1=nz.b,n2=nf.a;
- vec3 fat=uTI[0].rgb,fl=uTI[1].rgb,bl=uTI[2].rgb,dp=uTI[3].rgb,org=uTI[4].rgb;float fk=uTI[0].w,gel=uTI[1].w,wet=uTW.x;
+ vec3 fat=uTI[0].rgb,fl=uTI[1].rgb,bl=uTI[2].rgb,dp=uTI[3].rgb,org=uTI[4].rgb;float fk=uTI[0].w,gel=uTI[1].w,wet=uTW.x*(1.-.55*tDy);
  vec3 fa=mix(fat,vec3(.92,.77,.64)*max(fat.r,.5)*1.1,.6);vec3 c=tC.rgb*tC.rgb;float r=tC.a;
  if(kd==1){ // ── a flap of hide
   if(uPicOn>0.){vec4 pa=textureGrad(uPic,vec3(vPc,0.),qx,qy),pb=textureGrad(uPic,vec3(vPc,1.),qx,qy);c=pb.rgb*pb.rgb;r=pa.w;tK.g=pb.w;}
@@ -221,7 +229,7 @@ vec4 tisTri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){if(tRaw>.5){dn=tD
 #define uAmbU tAU
 #define uAmbD tAD
 #define textureLod tisEnv
-void tisMain(){tisPre();if(tRaw>.5){tFx.yw=vec2(1.,0.);tFx.z*=.35*tEv;}`;
+void tisMain(){tisPre();tisBurn(int(vTk.x+.5));if(tRaw>.5){tFx.yw=vec2(1.,0.);tFx.z*=.35*tEv;}`;
 // the body's shader with those lines in front of its own. If it ever changes its shape so that they cannot be let in, tissue is drawn plain rather than not at all.
 // What is thin enough to see through (tO) lets the wound behind it show, and keeps its shine whole; what grows out of a wall fades into it (tRt), shine and all
 const FS_TISSUE = (() => {
