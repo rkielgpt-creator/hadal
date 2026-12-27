@@ -46,10 +46,6 @@ class HeroRig {
     this.lampP = [0, 0, 0];
     this.lampD = [0, 0, 1];
     this.feet = [0, 1].map(() => ({ w: [0, 0, 0], gy: 0, lift: 0, yaw: 0, pit: 0, sp: 0, sr: 0 }));
-    this.fDir = [
-      [0, -1, 0],
-      [0, -1, 0],
-    ];
     this.ground = o.ground || (() => 0);
     this.react = { q: Q(), p: [0, 0, 0] };
     this.sink = 0;
@@ -73,7 +69,7 @@ class HeroRig {
     this.R[i] = q;
   }
   // s: 0 left, 1 right. G: where the grip should be, dir: where the fist's tunnel points
-  arm(s, G, dir, el, qA) {
+  arm(s, G, dir, el, qA, dt, loose) {
     const { P, R: Rr, b: J } = this,
       cl = s ? 10 : 6,
       ua = cl + 1,
@@ -88,7 +84,7 @@ class HeroRig {
     Rr[cl] = qmul(qmul(qs, Rr[3]), qaxis(0, 0, 1, sx * this.breath * 0.05));
     const S = vadd(P[cl], qrot(Rr[cl], vsub(J[ua], J[cl])));
     const pole = qrot(qA, [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)]);
-    return reachGrip(this, s, G, S, dir, pole, ua);
+    return reachGrip(this, s, G, S, dir, pole, dt, loose);
   }
   // F: two feet {w, gy, lift, yaw, pit, sp, sr}
   solve(p, dt, F = this.feet) {
@@ -204,7 +200,7 @@ class HeroRig {
     };
     const GR = target('rh'),
       dir = this.rest(GR, point('sw'), sat(at('x2')), 1 - air),
-      Ga = this.arm(1, GR, dir, at('re'), qA);
+      Ga = this.arm(1, GR, dir, at('re'), qA, dt, 0);
     this.swordP = Ga;
     this.swordD = dir;
     this.turnEdge(dir, dt, qy);
@@ -214,9 +210,9 @@ class HeroRig {
       dl = point('la');
     if (two > 0.001) {
       GL = vlerp(GL, vmad(Ga, dir, -0.15), two);
-      dl = vnorm(vlerp(dl, dir, two));
+      dl = swing(dl, dir, two);
     }
-    this.lampP = this.arm(0, GL, dl, at('le'), qA);
+    this.lampP = this.arm(0, GL, dl, at('le'), qA, dt, 1 - two);
     this.lampD = dl;
     // legs
     for (let s = 0; s < 2; s++) {
