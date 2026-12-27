@@ -6,19 +6,10 @@
 const FS_PICTURE = `in vec2 uv;layout(location=0) out vec4 a;layout(location=1) out vec4 b;uniform sampler2D uR;uniform sampler2D uC;uniform sampler2D uM;
 void main(){float e=.5/float(textureSize(uM,0).x),x=clamp(uv.x*.5,e,.5-e);a=vec4(texture(uR,uv).rgb,texture(uM,vec2(x,uv.y)).r);b=vec4(texture(uC,uv).rgb,texture(uM,vec2(x+.5,uv.y)).r);}`;
 class Picture {
-  // L: the three images. size: of the texture, which may be smaller than theirs
-  constructor(L, size) {
+  // src: the three images, each on the card (load), which are let go of here. size: of the texture, which may be smaller than theirs
+  constructor(src, size) {
     const P = Picture,
       t = texture({ w: size, h: size, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, mips: true, aniso: 4 }),
-      src = L.map(i => {
-        const s = texture({ w: i.width, h: i.height, ifmt: gl.RGBA8 });
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, i);
-        if (i.close) i.close();
-        return s;
-      }),
       on = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE].filter(k => gl.isEnabled(k));
     P.prog = P.prog || new Program('picture', FSV, FS_PICTURE);
     P.fbo = P.fbo || gl.createFramebuffer();
@@ -43,12 +34,26 @@ class Picture {
     this.target = t.target;
     this.free = t.free;
   }
-  // m: { size, jpg: [[offset, length], …] } as the pack has it. Runs among the other heavy work (sys/work.js)
-  static *unpack(bin, m) {
+  // m: { size, jpg: [[offset, length], …] } as the pack has it. size: of the texture. Painted for the rich level, half as wide everywhere else: a quarter of
+  // the memory, and on a phone's screen nobody sees the difference. Runs among the other heavy work (sys/work.js)
+  // One image after the other, each in a piece of its own, so that a creature can come in the middle of play and never three lie open at once
+  static *unpack(bin, m, size) {
     if (typeof createImageBitmap !== 'function') return null; // no pictures here (tools/dry.mjs)
-    const L = yield Promise.all(m.jpg.map(([o, n]) => Picture.image(new Blob([bin.subarray(o, o + n)], { type: 'image/jpeg' }))));
-    // painted for the rich level, half as wide everywhere else: a quarter of the memory, and on a phone's screen nobody sees the difference
-    return new Picture(L, R.q > 1 ? m.size : m.size >> 1);
+    const src = [];
+    for (const [o, n] of m.jpg) {
+      src.push(Picture.load(yield Picture.image(new Blob([bin.subarray(o, o + n)], { type: 'image/jpeg' }))));
+      yield;
+    }
+    return new Picture(src, size);
+  }
+  static load(i) {
+    const s = texture({ w: i.width, h: i.height, ifmt: gl.RGBA8 });
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, i);
+    if (i.close) i.close();
+    return s;
   }
   static image(blob) {
     // numbers, not a photograph: nobody may correct its colours
