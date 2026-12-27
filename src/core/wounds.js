@@ -410,10 +410,52 @@ class Anatomy {
     this.vb = anBlockBones(this.u8, n, st);
     this.tr = anTriBlocks(d.ix, d.k);
     this.tr2 = d.k2 ? anTriBlocks(d.ix2, d.k2) : null;
+    this.none = new Uint8Array(n); // nothing of it is gone: what a whole body shows the edge (Wounds.probe), so that one with a part off is nothing new
+    yield;
+    this.rehearse();
     yield;
     this.islands();
     yield;
     if (n < 60000) this.web();
+  }
+  // An edge is passed through every bone's share once, here, while nothing is happening: the sums in cutTriangles then have met a triangle from
+  // the front, from behind and not at all before the first blow does. A script engine works out slowly whatever it meets for the first time,
+  // and that was the first blow of every fight. Nothing is kept of it: every probe sets gHu… anew.
+  rehearse() {
+    const L = gEdgeL,
+      a = this.ball;
+    for (let b = 0; b < this.nb; b++) {
+      if (this.to[b + 1] === this.to[b]) continue;
+      const g = b * 4,
+        r = a[g + 3];
+      for (let way = 0; way < 3; way++) {
+        const K = way ? 6 : 1,
+          dx = way === 1 ? 0.2 : 1,
+          dy = way === 1 ? 1 : 0.3,
+          dz = way === 2 ? 1 : 0.1,
+          l = Math.sqrt(dx * dx + dy * dy + dz * dz),
+          // the edge lies along d and goes sideways along m, which is square to it
+          mx = dy,
+          my = -dx,
+          ml = Math.sqrt(mx * mx + my * my),
+          nx = (-dz * dx) / l / ml,
+          ny = (-dz * dy) / l / ml,
+          nz = (dx * dx + dy * dy) / l / ml;
+        for (let k = 0; k < K; k++) {
+          const o = k * 6,
+            u = ((k + 0.5) / K - 0.5) * r * 0.6;
+          L[o] = a[g] - (dx / l) * r * 1.5 + (mx / ml) * u;
+          L[o + 1] = a[g + 1] - (dy / l) * r * 1.5 + (my / ml) * u;
+          L[o + 2] = a[g + 2] - (dz / l) * r * 1.5;
+          L[o + 3] = a[g] + (dx / l) * r * 1.5 + (mx / ml) * u;
+          L[o + 4] = a[g + 1] + (dy / l) * r * 1.5 + (my / ml) * u;
+          L[o + 5] = a[g + 2] + (dz / l) * r * 1.5;
+          gHu[k] = 2;
+          gHo[k] = -1;
+        }
+        cutTriangles(this.pos, this.d.ix, this.tb, this.to[b], this.to[b + 1], L, K, nx, ny, nz, nx * L[3] + ny * L[4] + nz * L[5], 0.004, b, this.none, this.runs, this.runAt[b] * 6);
+      }
+    }
   }
   islands() {
     if (!this.isl) {
@@ -1877,7 +1919,7 @@ const Wounds = {
         ny = n[1] / sc,
         nz = n[2] / sc,
         nd = nx * gEdgeL[3] + ny * gEdgeL[4] + nz * gEdgeL[5];
-      cutTriangles(an.pos, an.d.ix, an.tb, an.to[b], an.to[b + 1], gEdgeL, K, nx, ny, nz, nd, (mar * 2) / sc, b, h.gone, an.runs, an.runAt[b] * 6);
+      cutTriangles(an.pos, an.d.ix, an.tb, an.to[b], an.to[b + 1], gEdgeL, K, nx, ny, nz, nd, (mar * 2) / sc, b, h.gone || an.none, an.runs, an.runAt[b] * 6);
     }
     let c = 0;
     for (let k = 0; k < K; k++) if (gHu[k] <= 1) c++;
