@@ -1,5 +1,8 @@
 // ───────────────────────── effects: particles, trails, flames, ambient drift, effect surfaces ─────────────────────────
 const MAXP = 1500,
+  FLAME_COLD = [0.2, 0.95, 1.05],
+  FLAME_WARM = [1.5, 0.62, 0.16],
+  FLAME_AT = [0, 0, 0],
   FX = {
     n: 0,
     list: [],
@@ -95,8 +98,12 @@ const MAXP = 1500,
         L[k++] = o;
       }
       L.length = k;
-      for (const s of this.surf) s.t += dt;
-      this.surf = this.surf.filter(s => s.keep || s.t < s.life);
+      let spent = false;
+      for (const s of this.surf) {
+        s.t += dt;
+        if (!s.keep && !(s.t < s.life)) spent = true;
+      }
+      if (spent) this.surf = this.surf.filter(s => s.keep || s.t < s.life);
       for (const t of this.trails) t.step(dt);
       Impact.step(dt);
     },
@@ -128,11 +135,33 @@ const MAXP = 1500,
           s = lerp(o.s, o.s1 === undefined ? o.s : o.s1, o.t === 5 ? 1 : u),
           fi = o.fi ? min(1, u / o.fi) : 1,
           f = fi * (o.t === 5 ? pow(1 - u, 1.4) : o.hold ? min(1, (1 - u) * 4) : 1 - u * u);
-        push(o.p, s, o.c[0] * f, o.c[1] * f, o.c[2] * f, (o.a || 0) * f, o.v[0], o.v[1], o.v[2], o.st || 0, o.t || 0, o.r, o.t === 5 ? u : 1, o.sd);
+        // written straight into the buffer: a call with fourteen numbers puts each of them on the heap first, for every particle in every frame
+        if (n >= MAXP) continue;
+        const k = n++ * 16,
+          p = o.p,
+          c = o.c,
+          v = o.v;
+        B[k] = p[0];
+        B[k + 1] = p[1];
+        B[k + 2] = p[2];
+        B[k + 3] = s;
+        B[k + 4] = c[0] * f;
+        B[k + 5] = c[1] * f;
+        B[k + 6] = c[2] * f;
+        B[k + 7] = (o.a || 0) * f;
+        B[k + 8] = v[0];
+        B[k + 9] = v[1];
+        B[k + 10] = v[2];
+        B[k + 11] = o.st || 0;
+        B[k + 12] = o.t || 0;
+        B[k + 13] = o.r;
+        B[k + 14] = o.t === 5 ? u : 1;
+        B[k + 15] = o.sd;
       }
       // standing flames near the camera, each with its own soft halo
       const E = c.pos,
-        F = c.fwd;
+        F = c.fwd,
+        at = FLAME_AT;
       for (const f of this.flames) {
         const dx = f.p[0] - E[0],
           dy = f.p[1] - E[1],
@@ -143,16 +172,20 @@ const MAXP = 1500,
           on = (f.on === undefined ? 1 : f.on) * R.stood(f.p) * (Impact.gusts.length ? Impact.flame(f.p) : 1);
         if (on <= 0.01) continue;
         const k = on * (1 + 0.12 * n1(R.t * 9 + sd * 50)),
-          col = f.col || (f.cold ? [0.2, 0.95, 1.05] : [1.5, 0.62, 0.16]);
+          col = f.col || (f.cold ? FLAME_COLD : FLAME_WARM);
         // a still light (glowing fruit, a lamp behind glass) has the halo without the tongue, and breathes with the kelp
         if (f.still) {
           const b = k * lerp(0.55, 1.2, R.breath || 0.5);
           push(f.p, f.s * 6 * b, col[0] * 0.14, col[1] * 0.14, col[2] * 0.14, 0, 0, 0, 0, 0, 0, 0, 1, sd);
           continue;
         }
-        push([f.p[0], f.p[1] + f.s * 0.95, f.p[2]], f.s * k, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 0, 0, 0, 0, 0, 4, 0, 1, sd);
+        at[0] = f.p[0];
+        at[1] = f.p[1] + f.s * 0.95;
+        at[2] = f.p[2];
+        push(at, f.s * k, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 0, 0, 0, 0, 0, 4, 0, 1, sd);
         const h = f.bowl ? 5.5 : 7;
-        push([f.p[0], f.p[1] + f.s * 0.6, f.p[2]], f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd);
+        at[1] = f.p[1] + f.s * 0.6;
+        push(at, f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd);
       }
       // The nearest chimneys smoke. A puff is worked out from the time alone, so nothing is stored and none are ever spawned
       if (this.smoke.length) {
@@ -202,7 +235,7 @@ const MAXP = 1500,
       for (const t of this.trails) t.draw(com);
       if (n) {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, B.subarray(0, n * 16));
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 16);
         com(P.spr);
         gl.bindVertexArray(this.vao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
