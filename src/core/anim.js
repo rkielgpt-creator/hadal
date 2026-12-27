@@ -855,8 +855,60 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
   body.R[ua + 2] = q;
   return vadd(W, qrot(q, of));
 }
+// dir, tilted so far that a shaft held at G, long metres of it, ends at height y
+const tilt = (G, dir, long, y) => {
+  const s = clamp((y - G[1]) / long, -0.985, 0.6),
+    c = sqrt(1 - s * s),
+    h = hypot(dir[0], dir[2]) || 1;
+  return [(dir[0] / h) * c, s, (dir[2] / h) * c];
+};
+// and tilted only if the end of it would go lower than that. air: it is tumbling, and what points straight down then has no side to be tilted to
+const above = (G, dir, long, y, air) => {
+  if (G[1] + dir[1] * long >= y) return dir;
+  const t = tilt(G, dir, long, y);
+  return air > 0.5 ? vnorm(vlerp(dir, t, smooth(0.2, 0.5, hypot(dir[0], dir[2])))) : t;
+};
+// A shaft held at G lies along d on a shoulder whose top is A: it may come up off it, but does not sink in, whatever hand and shoulder are doing.
+// k: how much of its weight is on there
+function perch(G, d, A, k) {
+  const h = hypot(d[0], d[2]) || 1e-6,
+    out = ((A[0] - G[0]) * d[0] + (A[2] - G[2]) * d[2]) / h; // how far away the shoulder is, along the shaft
+  if (out < 0.08) return d;
+  const at = atan2(d[1], h),
+    off = abs((A[0] - G[0]) * d[2] - (A[2] - G[2]) * d[0]) / h, // and how far to one side of it
+    p = at + soft(at - atan2(A[1] - G[1], out), 0.05) * k * smooth(0.08, 0.24, out) * (1 - smooth(0.12, 0.24, off)),
+    c = cos(p) / h;
+  return [d[0] * c, sin(p), d[2] * c];
+}
+// Which way the arms of the anchor point, or the edge of a blade: into the direction it travels, upright when it rests, and along g.flat (body space)
+// while it lies on a shoulder. g: whose hand it is in
+function turnEdge(g, dir, dt, qy) {
+  const v = vsub(dir, g._pd || dir);
+  g._pd = dir;
+  let e = vsub(v, vmul(dir, vdot(v, dir))),
+    e0 = g.edge;
+  const sp = vlen(e) / max(dt, 1e-3);
+  if (g.flat) {
+    let u = qrot(qy, g.flat);
+    if (vdot(u, e0) < 0) u = vmul(u, -1);
+    e0 = vlerp(e0, u, 1 - exp(-16 * dt));
+  } else if (sp > 0.4) {
+    e = vnorm(e);
+    if (vdot(e, e0) < 0) e = vmul(e, -1);
+    e0 = vlerp(e0, e, 1 - exp(-min(sp * 3, 30) * dt));
+  } else {
+    let u = abs(dir[1]) > 0.9 ? qrot(qy, [1, 0, 0]) : [0, 1, 0];
+    if (vdot(u, e0) < 0) u = vmul(u, -1);
+    e0 = vlerp(e0, u, 1 - exp(-2.5 * dt));
+  }
+  g.edge = vnorm(vsub(e0, vmul(dir, vdot(e0, dir))));
+  g.swordQ = qlookZ(dir, g.edge);
+}
+// how thick a figure of the hero's build is; o.bulk of a Humanoid may differ from it, and size multiplies all of it
+const BUILD = { size: 1, trunk: 0.185, head: 0.135, thigh: 0.095, shin: 0.08, arm: 0.07, fore: 0.062, fist: 0.055, blade: 0.03 };
 class Humanoid {
-  // o.shape: proportions, see above; o.held: what is in the right hand is a thing by itself, not part of the sculpture
+  // o.shape: proportions, see above; o.held: what is in the right hand is a thing by itself, not part of the sculpture; o.left: it is in the left one.
+  // o.bulk: how thick it is where it is not built like BUILD ({} if it is). Then its arms, and what it holds, go round it and stay out of the floor
   constructor(bones, o = {}) {
     this.bind = bones; // as modelled
     this.S = null;
@@ -898,9 +950,33 @@ class Humanoid {
       return { a, b, qa: qconj(qbasis(a, n, vcross(a, n))), qb: qconj(qbasis(b, nb, vcross(b, nb))) };
     };
     this.arms = [arm(7, 8, 9), arm(11, 12, 13)];
-    this.arms[1].fused = !o.held;
+    this.main = o.left ? 0 : 1; // the hand its weapon is in: swordP, swordD and swordQ are that one's, lampP and lampD the other's
+    this.arms[this.main].fused = !o.held;
+    this.bulk = null;
+    if (o.bulk) {
+      const w = (this.build = { ...BUILD, ...o.bulk });
+      for (const k in w) if (k !== 'size') w[k] *= w.size;
+      this.bulk = new Bulk();
+    }
+    this.long = 1.3; // from the middle of the fist to the point of what it holds
+    this.butt = 0.35; // and to the other end
+    this.wide = 0; // and how thick it is there
+    this.belly = 0; // or, where the end of it is thin, how far along it is that thick
+    this.guard = null; // [u, r, w]: u metres along it something stands out from it, r metres on the edge and w to the flat side
+    this.dig = 0.05; // how deep that may go into the floor
+    this.slip = 0; // how far it has slid through a hand that let go, toward its point
+    this.two = 0; // 1: the other hand is closed on the same shaft, grip2 metres further along it
+    this.grip2 = -0.17;
+    this.loose = !!o.loose; // that other hand is closed round nothing that has a direction: it turns as it likes
+    this.prop = 0; // 1: it leans on what it holds, and the hand is as high as that makes it
+    this.bob = 0; // and as much higher as it has lifted that to knock with it
+    this.flat = null; // it carries that on its shoulder: which way the arms of it point then
+    this.shoulder = [this.main ? -0.24 : 0.24, 1.59, 0]; // the top of that shoulder, at rest
+    this.onSh = 0;
+    this.breath = 0;
     bindGrip(this.arms[0], bones[9], this.gripL);
     bindGrip(this.arms[1], bones[13], this.gripR);
+    for (const a of this.arms) a.far = this.len.ua + this.len.fa + hypot(a.offset[0], a.offset[1]);
     this.legs = [leg(14, 15, 16), leg(18, 19, 20)];
     this.edge = [0, 1, 0];
     this.swordQ = Q();
@@ -1029,64 +1105,6 @@ class Humanoid {
     const hq = qeuler((at('hd', 0) + this.lookPit) * 0.5, (at('hd', 1) + this.lookYaw) * 0.5, at('hd', 2) * 0.5);
     fk(4, 3, qmul(Rr[3], hq));
     fk(5, 4, qmul(Rr[4], hq));
-    // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
-    const chN = body([0, J[3][1], 0]),
-      chD = vsub(P[3], chN);
-    for (let s = 0; s < 2; s++) {
-      const R_ = s === 1,
-        k = R_ ? 'rh' : 'lh',
-        cl = R_ ? 10 : 6,
-        ua = cl + 1,
-        rig = this.arms[s],
-        sx = R_ ? -1 : 1;
-      let G = body([at(k, 0), J[3][1] + at(k, 1), at(k, 2)]);
-      G = vadd(G, vmul(chD, 0.85));
-      if (rq[3] < 0.99999) G = vadd(P[1], qrot(rq, vsub(G, P[1])));
-      const an = R_ ? 'sw' : 'la',
-        ay = at(an, 0),
-        ap = at(an, 1);
-      let dir = [sin(ay) * cos(ap), sin(ap), cos(ay) * cos(ap)];
-      dir = qrot(qA, dir);
-      // shoulder rises and rolls toward where the hand goes
-      const S0 = boneRide(P, Rr, J, 3, ua),
-        aim = vnorm(vsub(G, S0)),
-        bindA = qrot(Rr[3], rig.a),
-        qs = qslerp(Q(), qfromTo(bindA, aim), 0.24);
-      P[cl] = boneRide(P, Rr, J, 3, cl);
-      Rr[cl] = qmul(qs, Rr[3]);
-      const S = boneRide(P, Rr, J, cl, ua);
-      const el = at(R_ ? 're' : 'le');
-      let pole = [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)];
-      pole = qrot(qA, pole);
-      const Ga = reachGrip(this, s, G, S, dir, pole, dt);
-      if (R_) {
-        // blade: edge turns into the direction of travel
-        const od = this._pd || dir,
-          v = vsub(dir, od);
-        this._pd = dir;
-        let e = vsub(v, vmul(dir, vdot(v, dir)));
-        const sp_ = vlen(e) / max(dt, 1e-3);
-        let e0 = this.edge;
-        if (sp_ > 0.4) {
-          e = vnorm(e);
-          if (vdot(e, e0) < 0) e = vmul(e, -1);
-          e0 = vlerp(e0, e, 1 - exp(-min(sp_ * 3, 30) * dt));
-        } else {
-          let u = [0, 1, 0];
-          if (abs(dir[1]) > 0.9) u = qrot(qy, [1, 0, 0]);
-          if (vdot(u, e0) < 0) u = vmul(u, -1);
-          e0 = vlerp(e0, u, 1 - exp(-2.5 * dt));
-        }
-        e0 = vsub(e0, vmul(dir, vdot(e0, dir)));
-        this.edge = vnorm(e0);
-        this.swordQ = qlookZ(dir, this.edge);
-        this.swordP = Ga;
-        this.swordD = dir;
-      } else {
-        this.lampP = Ga;
-        this.lampD = dir;
-      }
-    }
     // legs
     for (let s = 0; s < 2; s++) {
       const th = s ? 18 : 14,
@@ -1116,7 +1134,177 @@ class Humanoid {
       Rr[to] = f.pit > 0 ? qmul(fq0, qaxis(1, 0, 0, f.pit * 0.15)) : fq;
       f.a = A;
     }
+    // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
+    const chN = body([0, J[3][1], 0]),
+      chD = vsub(P[3], chN),
+      B = this.bulk,
+      fw = B && qrot(qA, [0, 0, 1]);
+    if (B) this.fill();
+    // the armed one first: the other may have hold of the same shaft
+    for (const s of this.main ? [1, 0] : [0, 1]) {
+      const R_ = s === 1,
+        armed = s === this.main,
+        k = R_ ? 'rh' : 'lh',
+        cl = R_ ? 10 : 6,
+        ua = cl + 1,
+        rig = this.arms[s],
+        sx = R_ ? -1 : 1;
+      let G = body([at(k, 0), J[3][1] + at(k, 1), at(k, 2)]);
+      G = vadd(G, vmul(chD, 0.85));
+      if (rq[3] < 0.99999) G = vadd(P[1], qrot(rq, vsub(G, P[1])));
+      const an = R_ ? 'sw' : 'la',
+        ay = at(an, 0),
+        ap = at(an, 1);
+      let dir = [sin(ay) * cos(ap), sin(ap), cos(ay) * cos(ap)];
+      dir = qrot(qA, dir);
+      const own = dir;
+      let hold = 1;
+      if (B) {
+        // no farther than the arm goes, or what it holds would be aimed from where the hand is not
+        const S1 = boneRide(P, Rr, J, 3, ua),
+          far = vdist(G, S1);
+        if (far > rig.far) G = vlerp(S1, G, rig.far / far);
+        G = B.off(G, this.build.fist, fw);
+        // and a hand it leans on is on the floor, not in it
+        if (G[1] < this.pos[1] + 0.5) G[1] = max(G[1], this.ground(G[0], G[2]) + this.build.fist);
+        if (armed) {
+          if (this.prop > 0) {
+            // whichever end of it points down stands on the floor
+            const u = dir[1] < 0 ? this.long : -this.butt;
+            G = [G[0], lerp(G[1], this.ground(G[0] + dir[0] * u, G[2] + dir[2] * u) - dir[1] * u - 0.01 + this.bob, this.prop), G[2]];
+          }
+          dir = B.lean(G, dir, rig.fused ? 0 : this.butt > 0.4 ? -0.9 * this.butt : -0.24 * this.build.size, this.long, this.build.blade); // a long shaft is in the way behind the hand too
+          if (this.belly) dir = vnorm(vsub(B.off(vmad(G, dir, this.belly), this.wide * 0.85, fw), G));
+          if ((this.onSh = damp(this.onSh, this.flat ? 1 : 0, 12, dt)) > 0.01) dir = perch(G, dir, vadd(P[3], qrot(Rr[3], vsub(this.shoulder, J[3]))), this.onSh);
+          dir = this.clear(G, dir, air);
+        } else {
+          if (this.two > 0) G = vlerp(G, vmad(this.swordP, this.swordD, this.grip2), this.two);
+          if (this.loose) {
+            hold = this.two;
+            dir = this.swordD;
+          } else if (this.two > 0) dir = swing(dir, this.swordD, this.two);
+        }
+      }
+      // shoulder rises and rolls toward where the hand goes
+      const S0 = boneRide(P, Rr, J, 3, ua),
+        aim = vnorm(vsub(G, S0)),
+        bindA = qrot(Rr[3], rig.a),
+        qs = qslerp(Q(), qfromTo(bindA, aim), B ? 0.22 + 0.16 * sat(aim[1] * 1.4) : 0.24);
+      P[cl] = boneRide(P, Rr, J, 3, cl);
+      Rr[cl] = qmul(qs, Rr[3]);
+      if (this.breath) Rr[cl] = qmul(Rr[cl], qaxis(0, 0, 1, sx * this.breath * 0.05));
+      const S = boneRide(P, Rr, J, cl, ua);
+      const el = at(R_ ? 're' : 'le');
+      let pole = [sx * (0.55 + 0.5 * sin(el)), -0.75 * cos(el), -0.62 + 0.3 * sin(el)];
+      pole = qrot(qA, pole);
+      let Ga = reachGrip(this, s, G, S, dir, pole, dt, hold, hold < 1 ? own : undefined);
+      if (armed) {
+        turnEdge(this, dir, dt, qy);
+        if (this.slip > 1e-3) Ga = vmad(Ga, dir, (this.slip *= exp(-7 * dt)));
+        this.swordP = Ga;
+        this.swordD = dir;
+        if (this.guard) this.lay(dir);
+      } else {
+        this.lampP = Ga;
+        this.lampD = hold < 1 ? swing(own, dir, hold) : dir;
+      }
+    }
+    if (B) this.fillArms();
     this.feet = F;
+  }
+  // what is in the way of its hands: trunk, head and brow, thighs, shins
+  fill() {
+    const { P, R: Rr, bulk: b, build: w } = this,
+      m = w.size,
+      on = (i, y, z) => vadd(P[i], qrot(Rr[i], [0, y * m, z * m]));
+    b.clear();
+    b.put(on(1, -0.05, 0), on(3, 0.1, 0.01), w.trunk);
+    b.put(on(5, 0.1, 0), on(5, 0.14, 0.07), w.head);
+    b.put(P[14], P[15], w.thigh);
+    b.put(P[15], P[16], w.shin);
+    b.put(P[18], P[19], w.thigh);
+    b.put(P[19], P[20], w.shin);
+  }
+  // and its arms are in the way of what hangs from them
+  fillArms() {
+    const { P, bulk: b, build: w } = this;
+    b.put(P[7], P[8], w.arm);
+    b.put(P[8], P[9], w.fore);
+    b.put(P[11], P[12], w.arm);
+    b.put(P[12], P[13], w.fore);
+  }
+  // what it holds at G does not go into the floor, but for as deep as it may bite
+  clear(G, dir, air) {
+    const L = this.long,
+      gy = this.ground(G[0] + dir[0] * L * 0.8, G[2] + dir[2] * L * 0.8),
+      m = this.belly,
+      y = gy - this.dig + (m ? 0.08 : this.wide) * hypot(dir[0], dir[2]);
+    dir = above(G, dir, L, y, air);
+    if (m) dir = above(G, dir, m, gy - this.dig + this.wide * hypot(dir[0], dir[2]), air);
+    // nor does the other end
+    const e = this.butt;
+    if (e < 0.2 || G[1] - dir[1] * e > y) return dir;
+    return vmul(above(G, vmul(dir, -1), e, this.ground(G[0] - dir[0] * e, G[2] - dir[2] * e) - this.dig, air), -1);
+  }
+  // what stands out from it on the edge is not in the floor either: down there it lies flat, and turns upright as it is lifted
+  lay(d) {
+    const [u, r] = this.guard,
+      p = vmad(this.swordP, d, u),
+      h = hypot(d[0], d[2]) + 1e-6,
+      most = max(0, p[1] - this.ground(p[0], p[2]) + this.dig) / (r * h),
+      up = [(-d[1] * d[0]) / h, h, (-d[1] * d[2]) / h],
+      s = vdot(this.edge, up);
+    if (abs(s) <= most) return;
+    const side = [d[2] / h, 0, -d[0] / h],
+      c = sqrt(1 - most * most) * (vdot(this.edge, side) < 0 ? -1 : 1);
+    this.edge = vadd(vmul(up, most * sign(s)), vmul(side, c));
+    this.swordQ = qlookZ(d, this.edge);
+  }
+  // its bones were moved by something else than solve: it has fallen, or is getting up. What it holds goes with the hands, and points along d.
+  // limp: the hand has let go of the pose too, and turns with the shaft; the blade comes to lie flat
+  keep(d, dt, limp) {
+    const { P, R: Rr } = this,
+      h = this.main ? 13 : 9,
+      o = 22 - h,
+      rig = this.arms[this.main];
+    if (limp) {
+      const f = vnorm(vsub(P[h], P[h - 1])),
+        t = across(d, f, qrot(Rr[h], [0, 0, 1]));
+      Rr[h] = qmul(qbasis(f, vcross(t, f), t), rig.inverse);
+    }
+    let S = vadd(P[h], qrot(Rr[h], rig.offset));
+    if (this.bulk) {
+      // it lies on the floor, and not in it. Where its other end meets that first the hand slides down the shaft, and up again when it is lifted
+      const gy = this.ground(S[0], S[2]);
+      S[1] = max(S[1], gy + 0.02);
+      if (!limp) this.slip *= exp(-3 * dt);
+      if (d[1] > 0.15) this.slip = max(this.slip, min(this.butt * 0.94, this.butt - (S[1] - gy) / d[1]));
+      if (this.slip > 1e-3) S = vmad(S, d, this.slip);
+      d = limp ? above(S, d, this.long, gy + (this.guard && this.guard[2] ? this.guard[2] : 0.015), 1) : this.clear(S, d, 1);
+    }
+    if (limp) {
+      const u = across([d[2], 0, -d[0]], d, this.edge);
+      this.edge = vlerp(this.edge, vdot(u, this.edge) < 0 ? vmul(u, -1) : u, 1 - exp(-5 * dt));
+    }
+    this.edge = across(this.edge, d, [0, 1, 0]);
+    this.swordP = S;
+    this.swordD = this._pd = d;
+    this.swordQ = qlookZ(d, this.edge);
+    if (this.guard) this.lay(d);
+    this.lampP = vadd(P[o], qrot(Rr[o], this.arms[1 - this.main].offset));
+    if (this.bulk) {
+      this.fill();
+      this.fillArms();
+    }
+  }
+  // the same for one whose weapon is part of its hand: that turns until none of it is in the floor
+  unearth() {
+    if (!this.bulk) return;
+    const R_ = this.R,
+      h = this.main ? 13 : 9,
+      d = qrot(R_[h], [0, 0, 1]),
+      e = this.clear(vadd(this.P[h], qrot(R_[h], this.arms[this.main].offset)), d, 1);
+    if (vdot(d, e) < 0.99999) R_[h] = qmul(qfromTo(d, e), R_[h]);
   }
   upload(row) {
     if (this.S) for (let i = 0; i < this.n; i++) setBoneShaped(row, i, this.R[i], this.P[i], this.bind[i], this.S);

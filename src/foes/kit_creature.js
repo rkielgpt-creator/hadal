@@ -2,9 +2,11 @@
 // Creature: everything the director expects of a foe, for any body. It notices, fights through its Mind, plays moves on a clock
 // that is never quite the same twice, aims and stretches at you until it commits, is shoved, broken open, killed.
 // You give it stats, moves, a weapon and a pose. For two-legged bodies start from Walker (kit_walker.js) instead.
+const LIGHT_SHAKES = 0.6; // of its poise is what a light blow does to a foe's balance. A heavy one does it whole: that is what heavy ones are for
 class Creature extends Foe {
   constructor(assets, row, o) {
-    super({ stanceMax: 58, mass: 1, flinch: 12, stagger: 3, ...o, hp: o.hp || 90, maxHp: o.hp || 90 });
+    // o.stance is the pose it stands in; this.stance is how much of its balance is gone
+    super({ stanceMax: 58, mass: 1, flinch: 12, stagger: 3, ...o, stance: 0, hp: o.hp || 90, maxHp: o.hp || 90 });
     this.kindName = o.kind || this.kindName || 'foe';
     this.a = assets;
     this.row = row;
@@ -24,6 +26,7 @@ class Creature extends Foe {
     this.gaze = 0;
     this.clip = null; // the move being played, and where in it we are
     this.ct = 0;
+    this.ev = {}; // what has already happened in it (at)
     this.warp = { wind: 1, hold: 0, rec: 1, held: 0 };
     this.aim = { yaw: 0, up: 0, gap: 0, k: 0, reach: 1 };
     this.vary = new Float32Array(8);
@@ -260,8 +263,10 @@ class Creature extends Foe {
   }
   // a ring that runs out over ground and water from p. o: {speed 6, max 5 metres, dmg, kind, w how strong it looks}. Roll through it
   shock(p, o = {}) {
+    const i = FX.ring(p[0], p[2], o.w || 1.2);
     (this.shocks = this.shocks || []).push({
-      i: FX.ring(p[0], p[2], o.w || 1.2),
+      i,
+      at: [R.rings[i], R.rings[i + 1]],
       r: 0.3,
       x: p[0],
       z: p[2],
@@ -274,14 +279,17 @@ class Creature extends Foe {
       p = G.player;
     for (const w of this.shocks) {
       w.r += w.o.speed * dt;
-      A[w.i + 2] = w.r;
-      A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
+      if (A[w.i] === w.at[0] && A[w.i + 1] === w.at[1]) {
+        // still its own ring: there are only four
+        A[w.i + 2] = w.r;
+        A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
+      }
       if (!w.hit && w.o.dmg && abs(hypot(p.pos[0] - w.x, p.pos[2] - w.z) - w.r) < 0.38 && w.r < w.o.max * 0.92) {
         const r = p.takeHit({ dmg: w.o.dmg, kind: w.o.kind, foe: this, parry: false, from: [w.x, 0, w.z] });
         if (r === 'hit' || r === 'dodge') w.hit = true;
       }
     }
-    this.shocks = this.shocks.filter(w => w.r < w.o.max || (A[w.i + 3] = 0));
+    this.shocks = this.shocks.filter(w => w.r < w.o.max);
   }
   ready(w = 9) {
     // back on guard
@@ -304,7 +312,7 @@ class Creature extends Foe {
     const crit = this.open > 0;
     if (crit) d *= 1.4;
     this.hp -= d;
-    this.stance += poise;
+    if (this.state !== 'open') this.stance += h.heavy ? poise : poise * LIGHT_SHAKES; // one that has lost its balance has none to lose
     this.effort = 1;
     this.bleed(h);
     this.mind.tell('hurt', d / this.maxHp);
@@ -319,11 +327,12 @@ class Creature extends Foe {
     }
     if (this.state === 'down' || this.state === 'slung' || this.crawling) return 'flesh';
     if (this.state === 'rise' && h.heavy && this.fell(h, f)) return 'flesh';
+    // a blow that throws it off its feet does that, whatever is left of its balance. A lesser one leaves it standing, and open if that was the last of it
+    if (this.topple && (poise / this.mass) * (1 + 0.6 * (h.lift || 0)) >= this.topple && !crit && this.fell(h, f)) return 'flesh';
     if (this.stance >= this.stanceMax && !crit) {
       this.breakOpen(this.stagger);
       return 'flesh';
     }
-    if (this.topple && (poise / this.mass) * (1 + 0.6 * (h.lift || 0)) >= this.topple && !crit && this.fell(h, f)) return 'flesh';
     const m = this.clip,
       committed = this.state === 'attack' && ((this.ct > m.hit[0][0] - 0.22 && this.ct < m.hit[m.hit.length - 1][1]) || m.armour),
       gives = poise / this.mass >= this.flinch;
@@ -429,6 +438,18 @@ class Creature extends Foe {
     this.burn = 1;
     this.diePend = this.hp <= 0;
   }
+  // it has outlived a finish. Nobody is run through twice for one opening: it stays down for a breath, and gets up the way it gets up out of standing open
+  outlive() {
+    const m = this.moves.open,
+      t = m ? min(m.dur, 1.2) : 0.8;
+    this.open = this.stance = 0;
+    this.set('open', t);
+    this.clip = null;
+    if (!m) return;
+    this.play(m, 12);
+    this.ct = m.dur - t;
+    if (m.root) this.rootL = m.rootAt(this.ct);
+  }
   die(h) {
     this.dead = true;
     this.deadT = 0;
@@ -474,6 +495,13 @@ class Creature extends Foe {
     if (this.blend) this.blend.fresh = true;
     Troupe.cry(this);
   }
+  // something overhead: it stops where it is, and looks up at p for t seconds. One that is busy does not hear it
+  gape(p, t) {
+    if (this.dormant || this.dead || !/^(calm|wary|notice|fight)$/.test(this.state)) return;
+    this.up = p;
+    this.upT = G.time + t;
+    this.mind.cool = max(this.mind.cool, t);
+  }
   // ───── each frame
   update(dt) {
     if (this.dormant) {
@@ -517,6 +545,8 @@ class Creature extends Foe {
       if (S !== 'hauled') w.turn = 0;
       this.other(dt, S);
     }
+    if (this.up && G.time > this.upT) this.up = null;
+    if (this.up) w.x = w.z = w.turn = 0;
     this.travel(dt);
     this.pose(dt);
     if (this.shocks && this.shocks.length) this.ripple(dt);
@@ -560,7 +590,7 @@ class Creature extends Foe {
     } else if (S === 'spit') {
       this.brought();
       if (this.diePend && this.st > this.pulled) this.die();
-      else if (this.st > (c ? c.dur : 1.6)) this.breakOpen(1.2);
+      else if (this.st > (c ? c.dur : 1.6)) this.outlive();
     } else if (S === 'emerge') {
       if (!c || this.ct >= c.dur) this.ready(9);
     } else if (S === 'die') this.dying(dt);
@@ -612,7 +642,7 @@ class Creature extends Foe {
       this.yaw += (z - (this.spinL || 0)) * D2R;
       this.spinL = z;
     }
-    if (m && m.root && this.state !== 'spit') {
+    if (m && m.root && this.state !== 'spit' && !(this.up && this.state === 'notice')) {
       const z = m.rootAt(this.ct);
       let d = z - this.rootL;
       this.rootL = z;

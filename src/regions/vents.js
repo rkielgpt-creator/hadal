@@ -50,10 +50,11 @@
       bank: { w: [3, 5.6], drop: 0.5 },
       wall: { h: [1.8, 5.4], steep: 0.82, rough: 0.95, cover: 0.84, at: 2 },
       open: 0.4,
-      mat: 24, // soot, trodden flat
-      matScale: 0.7,
+      mat: 'sand', // black, and rippled like any other
+      matScale: 0.5,
       rock: 'slag',
-      tint: { floor: ['#19191d', '#43393a'], wet: '#0d0c0e', rock: ['#1c191d', '#51403a'], growth: '#6b4a1a' },
+      coat: { m: 'cinder', s: 0.7, much: 0.58, drift: 1, hues: [['#0e0d10', 0.42], ['#3d2620', 0.75], ['#857a74', 0.88], ['#cfa02c', 0.75]] },
+      tint: { floor: ['#1c1b20', '#544847'], wet: '#0d0c0e', rock: ['#1c191d', '#51403a'], growth: '#6b4a1a' },
     },
     kit,
     far: { m: 'ven_far', s: 1.7, y: -2 },
@@ -75,6 +76,7 @@
       tintS: [-0.004, 0.001, 0.022],
       tintH: [0.024, 0.006, -0.02],
       silt: [0.052, 0.045, 0.045],
+      dust: [0.4, 0.19, 0.08], // the silt is grey, and in this light a cloud of it looks blue
       bornC: [1, 0.25, 0.04], // new ground sets like a casting
       bornD: [0.62, 0.3, 0.08],
       heat: 0.6,
@@ -87,5 +89,6 @@
       airC: { rain: [[0.26, 0.18, 0.13], [0.26, 0.18, 0.13]], bubbles: [[0.42, 0.26, 0.16], [0.55, 0.4, 0.3]] },
     },
     snd: { music: 'vents', amb: 'ventsAmb' },
+    fish: [{ kind: 'cinder', n: 120, schools: 4, cruise: 1.15, bolt: 5.2, room: 1.4, roam: [1, 4], lure: 0.4 }],
   });
 }

@@ -108,7 +108,7 @@ try {
       Layer.top.keep();
       await turn;
       await t.say(Story.L['wick.e3'],1,true);
-      const replies = ['Give him the Shoal page','Tap the chart','Touch the wick','Pull the line twice','Stamp on the floor','Get up'];
+      const replies = ['Give him the Shoal page','Tap the chart','Examine the candlewick','Pull the rope twice','Tap the floor with your heel','Get up'];
       const answer = t.ask(replies);
       const box = e.querySelector('.answers');
       check(inside(box) && inside(box,rect(e.firstChild)) && inside(said,rect(e.firstChild)), 'answers overflow');

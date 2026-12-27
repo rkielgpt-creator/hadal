@@ -103,11 +103,13 @@ const twist = {
   dry: { bad: () => (p.flask--, step(2)), good: () => (p.flask = p.maxFlask) },
   turned: { bad: all, good: () => (Bus.emit('slip', {}), Bus.emit('parry', {})) },
   chain: { bad: all, good: L => ((p.cast.phase = 'come'), kill(L[0]), (p.cast.phase = '')) },
+  above: { bad: all, good: L => ((Load.striking = true), kill(L[0]), (Load.striking = false)) },
   heavy: { bad: () => hit(false, 'L1'), good: () => (hit(true, 'H1'), hit(false, 'castS'), hit(false, 'SH')) },
   together: { bad: L => (kill(L[0]), step(60 * (Dare.on.limit + 1))), good: L => (kill(L[0]), step(60)) },
 };
 check(Dare.ids().every(k => twist[k]), 'a dare without a test');
 const many = N.foes.length > 1;
+if (!Load.in(N)) Dare.defs.above.able = () => true; // tests/loads.js brings a real one down
 for (const k of Dare.ids()) {
   if (k === 'together' && !many) continue;
   let L = await ready(k);

@@ -114,6 +114,7 @@ const Flail = {
     G.hitstop(0.07);
     G.shake(0.4);
     Input.buzz(45);
+    Load.knock(vmad(p, into, 0.3), { v: vmul(into, speed), by });
   },
   // harm it comes to by itself
   own(f, dmg, poise, h) {

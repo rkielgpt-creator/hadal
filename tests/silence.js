@@ -57,7 +57,7 @@ await E.go(1);
 for (const f of G.foes) f.dormant = true;
 report.creatures = {};
 for (const id of Object.keys(Bestiary.defs)) {
-  if (/abbess|hermit|ebb/.test(id)) continue; // they belong to their own stages: tests/hermit.js, tests/ebb.js, tests/journey_shoal.js
+  if (/abbess|hermit|ebb|tamsin/.test(id)) continue; // they belong to their own stages: tests/hermit.js, tests/ebb.js, tests/tamsin.js, tests/journey_shoal.js
   for (const q of Object.keys(Snd.packs)) if (/^(more_)?(foe|in)_/.test(q)) Snd.free(q);
   Snd.lookT = 0;
   const f = await G.spawnFoe(id, { x: p.pos[0] + 3, z: p.pos[2] + 3, yaw: PI, guest: true, trait: false, seed: 5 });
@@ -90,16 +90,64 @@ for (const id of Object.keys(Bestiary.defs)) {
     await E.go(0.1);
   }
   check(f.dead, id + ' will not die');
-  const t1 = E.t;
+  const t1 = E.t,
+    over = clamp((f.lies || 0) + 4.5, 5, 8.5); // some take their time about it, and a hat has to land
   if (f.other && !f.other.dead) G.removeFoe(f.other.spot);
   await E.go(12);
-  const on = since(t1 + 5).filter(r => !r.music && !r.loop && r.name && r.p && dist2(r.p, f.pos) < 9 && dist2(r.p, p.pos) > 0.9 && !/^(sea|shoal|parish|kelp|vents|drip)/.test(r.name));
+  const on = since(t1 + over).filter(r => !r.music && !r.loop && r.name && r.p && dist2(r.p, f.pos) < 9 && dist2(r.p, p.pos) > 0.9 && !/^(sea|shoal|parish|kelp|vents|drip|near|fish|ray)/.test(r.name));
   check(on.length < 3, `${id} is dead and ${on.map(r => r.name).join(', ')}`);
-  check(!since(t1 + 5).some(r => r.drum), 'the drums go on after ' + id);
+  check(!since(t1 + over).some(r => r.drum), 'the drums go on after ' + id);
   check(!late.length, `${id} asked for ${[...new Set(late)].join(', ')} before a phone had it`);
   report.creatures[id] = mine.length;
   G.removeFoe(f.spot);
   while (Debris.pieces.length) Debris.pieces.shift().free();
+}
+
+// ───── the music gives way to what is about to strike him, near him, and for a moment only
+{
+  const f = await G.spawnFoe('hound', { x: p.pos[0] + 2, z: p.pos[2] + 2, yaw: PI, guest: true, trait: false, seed: 5 }),
+    mid = () => Snd.mid.into.gain.value; // how much of it goes through the filter that takes out its middle
+  f.update = () => {}; // it says only what it is told to
+  await E.go(3);
+  check(mid() < 0.05, 'the music gives way to nothing');
+  Snd.play('houndAtk', { p: f.pos });
+  await E.go(0.15);
+  check(mid() > 0.7, 'the music covers a hound about to bite');
+  await E.go(2.5);
+  check(mid() < 0.05, 'the music does not come back');
+  G.put({ p: [p.pos[0] + 22, p.pos[1], p.pos[2]], yaw: 0 });
+  Snd.pos = [f.pos[0] + 22, f.pos[1], f.pos[2]];
+  Snd.play('houndAtk', { p: f.pos });
+  await E.go(0.15);
+  check(mid() < 0.05, 'the music gives way to a hound across the bay');
+  G.put({ p: [f.pos[0] - 2, p.pos[1], f.pos[2] - 2], yaw: 0 });
+  G.removeFoe(f.spot);
+  await E.go(1);
+}
+
+// ───── the wall that a pause puts up stands in the way only while it is wanted, and what is faint does not wake a phone's echo
+{
+  const share = () => Snd.walls.map(w => [w.past.gain.value, w.into.gain.value]),
+    open = () => share().every(([a, b]) => a > 0.99 && b < 0.001);
+  await E.go(3);
+  check(open(), 'he is behind a wall and nobody has paused: ' + share());
+  Snd.pause(true);
+  await E.go(0.6);
+  check(share().every(([a, b]) => a < 0.001 && b > 0.99) && Snd.walls.every(w => w.f.frequency.value < 600), 'a pause is not behind a wall: ' + share());
+  Snd.pause(false);
+  await E.go(5);
+  check(open(), 'the wall stays when the pause is over: ' + share());
+  const seen = [0, 0];
+  for (let far = 3; far < 26; far += 2) {
+    Snd.last = {};
+    Snd.top = -60;
+    const s = Snd.play_('stepStone', { p: [Snd.pos[0], Snd.pos[1], Snd.pos[2] + far], keep: true, r: 1 }),
+      lv = s ? [...Snd.live].pop().lv : -99;
+    if (!s) continue;
+    seen[+(lv > -40)]++;
+    check(E.level(s).wet > -90 === lv > -40, `a step of ${lv.toFixed(0)} dB ${lv > -40 ? 'has no echo' : 'wakes the echo'}`);
+  }
+  check(seen[0] && seen[1], 'no step was near enough, or none far enough');
 }
 
 // ───── the drums hold still when they are turned down, and end with the fight
@@ -175,5 +223,24 @@ await E.go(0.2);
 await G.travel('parish', { land: true, seed: 112 });
 await E.go(1.8);
 check(!E.now().some(q => q.rec.name === 'bell' && max(q.lv, q.wet) > -55), 'the bell came with him');
+
+// ───── every room answers in its own way, and what hangs in the air of one is left behind in the next
+for (let r = World.realm, i = 0; r.front() && i < 60; i++) if (!r.decide(...r.front())) break;
+const rooms = World.nodes.filter(n => n.r && Snd.hangs(Snd.airOf(n))),
+  far = n => rooms.find(m => Snd.airOf(m) !== Snd.airOf(n) && hypot(m.x - n.x, m.z - n.z) > 70),
+  one = rooms.find(far);
+report.airs = [];
+for (const n of [one, far(one), one]) {
+  await World.settle([n.x, n.y, n.z], false);
+  G.put({ p: [n.x, World.height(n.x, n.z), n.z], yaw: n.yaw });
+  for (const f of G.foes) f.dormant = true;
+  await E.go(4);
+  const kind = Snd.airOf(n),
+    hung = E.now().filter(q => /Air[A-Z]/.test(q.rec.n) && q.lv > -60);
+  check(Snd.air === kind, `${n.tpl} should be ${kind} and is ${Snd.air}`);
+  check(Snd.hall.outs.size === 1, Snd.hall.outs.size + ' rooms answer at once');
+  check(hung.length && hung.every(q => q.rec.n === Snd.hangs(kind)), `in ${n.tpl} hangs ${hung.map(q => q.rec.n)}`);
+  report.airs.push(n.tpl + ': ' + kind);
+}
 check(![...E.lost].length, 'nothing is called ' + [...E.lost].join(', '));
 return report;

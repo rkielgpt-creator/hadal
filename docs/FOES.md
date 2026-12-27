@@ -8,6 +8,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 | Many legs, no face | `gleaner.js` | `Beast` |
 | Arms, a mouth, something on a rod, cloth | `widow.js` | `Beast` |
 | A person with a weapon | `sisters.js`, `hollow.js` | `Walker` |
+| A person in living cloth, with light that runs over it | `fencer.js` | `Walker` |
 
 `Creature` (`kit_creature.js`) is the whole life of a foe: it notices, fights through its `Mind`, plays moves, is hurt, broken open and killed. `Beast` (`kit_beast.js`) adds a skeleton and dials of your own. `Walker` (`kit_walker.js`) adds the human rig.
 
@@ -15,11 +16,24 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 
 1. `const D = new Dials({ y: 1, neck: [2, 'deg'] })` names every number a pose has. A dial is worth having if a key will move it.
 2. `D.clip(name, seconds, base, keys, facts)` makes a move. A key holds only the dials that change. Put the first and last keys on the stance.
-3. The constructor hands `super` the stats, `mesh`, `bones`, `dials`, `stance`, `ease`, `moves`, `loose` (springs: `[stiffness, damping]`) and `feet` (`homes`, `phase`, `stride`, …).
+3. The constructor hands `super` the stats, `mesh`, `bones`, `dials`, `stance` (the pose it stands in), `ease`, `moves`, `loose` (springs: `[stiffness, damping]`) and `feet` (`homes`, `phase`, `stride`, …).
 4. `shape(P, dt)` turns the finished pose into bones: `K.root`, `K.T[i]` for a shift, `K.bend(i, nod, turn, tilt)`, `K.fk(a, b)`, then `K.limb(a, b, c, W, pole)` for each leg and arm, then the `Tail`s.
 5. `weapon(m)` gives `[a, b, radius]` in the world, or a list of them. `caps()` is what a sword can find. `core()` is its middle and `lockP()` where the camera looks.
 6. `standing(B, dt)` is breath and fidgets. `over(P, dt)` is for what happens during a move: `this.at(t, 'key', fn)` runs once.
 7. `glow(dt)` and `lights(L)`. One light at most, and only if it means something.
+
+## Where a Walker's hands and weapon may not go
+
+Give a `Walker` `bulk` and it knows how thick it is: its fists, forearms and weapon go round its own body whatever the pose says, and nothing it holds goes into the floor. `bulk: {}` is the hero's build. `{ size, trunk, head, thigh, shin, arm, fore, fist, blade }` are radii in metres, and `size` multiplies them all. Then tell its `rig` about the weapon:
+
+- `held: true` in the constructor when the weapon is a mesh of its own. Draw it at `rig.swordP`, `rig.swordQ`. Left out, hand and weapon are one sculpture, and the wrist does all the turning.
+- `rig.long` and `rig.butt`: how far it reaches from the fist, to its point and to its other end. `rig.wide`: how thick that point is, or, with `rig.belly`, how thick it is that far along. `rig.guard = [u, r, w]`: `u` along it something stands out, `r` on the edge and `w` to the flat side, and it lies flat when it is on the ground. `rig.dig`: how deep it may bite, so make it larger while a slam plays.
+- `fall: { ends: [{ b: 13, p, r, firm: 1, heavy: 2 }] }` for a blade that is part of the hand: `p` is its point in the rest pose. What is only held needs nothing.
+- `getUp: { low, free }`: which way a long shaft points while it gets up, and what it lets go of until it stands.
+
+Its feet stand where `ease` and `stance` have them (`lf`, `rf`, `lfR`, `rfR`), so noticing you is a step. In a move that covers more than 6 metres a second they leave the ground and go with the body.
+
+`WHO=NAME SHOW=12 node tools/dry.mjs tests/carry.js --seed 112` plays every move, every blow against it, its falls and its getting up, and lists what is inside what, and for how long.
 
 ## The facts of a move
 
@@ -43,6 +57,33 @@ The anchor hauls a creature with `heft` 0 in to him, and hauls him to one with `
 
 A light one can also be swung round and thrown (`src/actors/flail.js`). A `Walker` needs nothing for that, because its `fall` carries the weight. A `Beast` needs `onSling(o)`: put its chest at `o.p`, let the rest trail away from the hand along `o.out`, and expect `null` when it is down. `hound.js` shows how. `flail: false` keeps a creature on its feet. `node tools/dry.mjs tests/flail.js --seed 112` swings every light creature.
 
+## When something comes down on it
+
+Over some rooms hangs something heavy that the hero can bring down (`src/game/loads.js`). A creature needs nothing for it: small ones are flattened (`src/foes/pressed.js`), big ones thrown aside and left open. Two things it can be asked to do, by anybody:
+
+- `f.gape(p, seconds)`: it stops where it is and looks up at `p`. A `Beast` that has a head should turn it to `this.up`, as `hound.js` does.
+- `f.within = dt => true`: it is inside something. It neither thinks, moves nor is seen until `f.within` is `null` again.
+
+`REGION=kelp node tools/dry.mjs tests/loads.js --seed 112` drops one region's load on it and on others.
+
+## Light that runs, and things that are only worn
+
+Light that moves over a body is a mesh of its own, a millimetre above the skin, drawn with `copies: 1` so that no blade finds it (the fencer's bands). Give its act a `wnd` as `FencerLight` in `fencer.js` does. Without it a cut in the body stops at the light, and the light of a severed arm stays hanging in the air.
+
+A hat or a helmet has no flesh in it. Leave it out of `Wounds.body(…).parts` and take it off with `BodyParts.part(f, h, side, { n: null, … })`, as `doff` does, and it comes off without blood.
+
+## Its balance
+
+Every blow adds to `f.stance`, and at `stanceMax` the creature stands open to a finishing blow. A heavy strike of his adds 60 out of standing, 62 out of a run, 46 or 38 inside a chain. A light one adds only six tenths of its 22 to 34 (`LIGHT_SHAKES` in `kit_creature.js`), because opening foes is what heavy strikes are for. Half a second after the last blow it comes back, 6 a second. The line under a foe's life shows it, and burns bright when one heavy strike will do.
+
+| `stanceMax` | Opened by | For |
+| --- | --- | --- |
+| to 60 | one heavy strike, or a light chain and a half | the small ones |
+| 61 to 120 | two, or a chain with one in it | most |
+| above | three | the big and the skilful |
+
+`node tools/dry.mjs tests/stance.js --seed 112` counts the strikes for every creature there is. Then see what that does to the fight, for a player who never strikes heavily and for one who likes to: `MODE=duel WHO=NAME HEAVY=0.6 RUNS=25 node tools/dry.mjs tests/balance.js --seed 1`. The first should find it nearly as hard as if it could not be opened at all.
+
 ## How he finishes it
 
 When a creature stands open the hero ends it with one great blow, and it is what people remember of the fight. He bends his hips and back and moves his hands until the blade goes through `vital()` (its `core()`, unless it says otherwise), so it always meets. What suits its body is yours to say, with `coup`:
@@ -51,11 +92,17 @@ When a creature stands open the hero ends it with one great blow, and it is what
 - `far`: how far his feet are from its heart as the blade goes in. Look at it from the side until he stands clear of its jaws and legs. `near`: how close his fist may come. `eye`: how far off the camera watches from.
 - `still: 1` for one too big to be turned round: he has to come to where its heart is.
 
-`node tools/dry.mjs tests/coup.js --seed 112` looks at every creature from three sides and says where a blade misses.
+One that outlives it is never open again for that same opening (`outlive()` in `kit_creature.js`). A Walker falls off the blade and gets up, anything else stays down for a breath and gets up the way its move `open` ends, so let `spit` end in the pose that `open` holds. A keeper with a second half must not be finished in its first: give it a floor in `onBurn` as well as in `hurt`, as Tamsin's `yields` does.
+
+`node tools/dry.mjs tests/coup.js --seed 112` looks at every creature from three sides, says where a blade misses, and waits until who outlives it is back in the fight.
+
+## What a keeper is known for
+
+A player who stays at its side may never see the best of it, because the mind picks blows by distance. Decide what has to be seen once in every fight and by when, and let the creature do it then wherever he stands: `due` in `src/foes/tamsin.js`. A fight played by a machine shows what is missing (`tests/balance.js`, or a script like it that counts `f.move`).
 
 ## Molten ground
 
-`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is.
+`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is. With `all: true` it burns foes as well as him, wherever it came from; without it, only those who lie in it. Whoever has slag or bell metal for blood does not feel it.
 
 ## Putting it into the world
 
@@ -63,6 +110,7 @@ When a creature stands open the hero ends it with one great blow, and it is what
 - `ENCOUNTER_COST` in `src/gen/room.js`, and the region's `foes` table.
 - **`NEWCOMERS` in `src/gen/room.js`.** Rooms draw their walls and their creatures from one stream of random numbers, so a creature that is not listed there reshapes rooms in worlds people have saved. `node tests/seaways.mjs 24` must pass. Ten seeds are too few.
 - Its pack in `tests/pose_bounds.js`, its id in `tests/passing.js`, and anything that takes hold of the hero in `tests/holds.js`.
+- If it plays by rules of its own, a small test of them: `tests/penitent.js` and `tests/fencer.js`.
 
 ## Looking at it
 

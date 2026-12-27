@@ -2,7 +2,7 @@
 // px: pixels of the picture, shS/shR: size of the sea-shadow map and half the width it covers in metres, sh: the moving things' map
 const QUALITY = [
   { name: 'low', px: 0.42e6, sh: 1024, shS: 1024, shR: 30, vd: 5, steps: 9, rs: 0.34, hq: false, det: 256, rip: 128, balls: 0, taa: 0 },
-  { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.42, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88 },
+  { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.42, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88, up: [0.62, 1] },
   { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
 ];
 const MAXB = 200,
@@ -33,6 +33,7 @@ const R = {
   actors: [],
   cloths: [],
   transp: [],
+  living: [],
   bones: new Float32Array(MAXB * 3 * 4 * MAXROW),
   rowUsed: new Uint8Array(MAXROW).fill(1, 0, 1), // row 0 is always the hero's
   rowNew: new Uint16Array(MAXROW), // end of the dirty bone prefix in each row
@@ -40,6 +41,12 @@ const R = {
   t: 0,
   frame: 0,
   scaleMul: 1,
+  outMul: 0, // the shown picture's pixels, as scaleMul is the drawn one's; 0: the same
+  mip: [0, 0],
+  mip0: [0, 0],
+  mipK: 1,
+  UP: [2.3, 0.8, 0.5, -0.5],
+  UQ: [0, 0, 2, 0.8], // how much more than the pixels around it the history may keep: [of their spread, flat, gone at 1/z pixels of movement]; w: how much of its past a body keeps
   water: [-60, -30, 60, 150],
   init(q) {
     this.q = q;
@@ -96,6 +103,7 @@ const R = {
     P.occ = new Program('contact', VS_OCC, FS_OCC);
     P.comp = new Program('comp', FSV, FS_COMP, this.Q.hq ? 'AO=1' : '');
     if (this.Q.taa) P.taa = new Program('taa', FSV, FS_TAA, this.Q.hq ? 'HQ=1' : '');
+    if (this.Q.taa && caps.half) P.tsr = new Program('tsr', FSV, FS_TSR, this.Q.hq ? 'HQ=1' : '');
     P.vblur = new Program('vblur', FSV, FS_VBLUR);
     P.down = new Program('down', FSV, FS_DOWN);
     P.up = new Program('up', FSV, FS_UP);
@@ -103,7 +111,10 @@ const R = {
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
-    this.shD = new Target(this.Q.sh, this.Q.sh, { color: false, depth: 'shadow' });
+    // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
+    this.shDs = {};
+    for (const side of [8, 16, 32]) this.shDs[side] = new Target((this.Q.sh * side) / 32, (this.Q.sh * side) / 32, { color: false, depth: 'shadow' });
+    this.shD = this.shDs[32];
     this.vis = texture({ w: 1, h: 1, d: 1, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
     this.vLo = [-50, 0, -50];
     this.vSz = [100, 40, 100];
@@ -118,6 +129,7 @@ const R = {
       this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
     }
     this.ripB = new Target(this.Q.rip, this.Q.rip, { color: f });
+    this.pair = f.ifmt; // a format for two numbers that can be drawn to
     for (const t of [this.ripA, this.ripB]) {
       t.bind();
       gl.clearColor(0, 0, 0, 1);
@@ -145,32 +157,47 @@ const R = {
   },
   resize(cw, ch) {
     // cw,ch: canvas backing size
-    const s = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
+    // the picture that is shown may be larger than the one that is drawn: W,H is the shown one, gathered from several drawn ones (FS_TSR).
+    // Q.up says how: [the part of the pixels that is drawn, how many times the pixels the shown one has]
+    const u = this.P.tsr ? this.upK || this.Q.up : 0,
+      s = min(1, sqrt((this.Q.px * this.scaleMul * (u ? u[0] : 1)) / (cw * ch))),
       w = max(64, round(cw * s)),
       h = max(64, round(ch * s));
-    if (this.main && this.main.w === w && this.main.h === h && this.cw === cw && this.ch === ch) return;
+    const S = this.P.tsr ? min(1, sqrt((this.Q.px * max(this.outMul || 0, this.scaleMul * (u ? u[1] : 1))) / (cw * ch))) : s,
+      W = max(w, round(cw * S)),
+      H = max(h, round(ch * S));
+    if (this.main && this.main.w === w && this.main.h === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch) return;
     this.cw = cw;
     this.ch = ch;
     this._rf = 0;
+    this.up = W > w || H > h ? (W * H) / (w * h) : 0;
+    // what does not gain from either size keeps the one it had when both pictures were one: where the coarse meshes come in, the light in the water
+    const s0 = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
+      w0 = max(64, round(cw * s0)),
+      h0 = max(64, round(ch * s0));
+    this.lodH = h0;
     for (const k of ['main', 'comp', 'ldr', 'vol', 'vol2', 'refl', 'occ', 'hisA', 'hisB']) this[k] && this[k].free();
+    this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
     this.main = new Target(w, h, { depth: 'tex' });
-    this.comp = new Target(w, h);
-    this.ldr = new Target(w, h, { color: { ifmt: gl.RGBA8 } });
+    // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
+    this.comp = new Target(W, H);
+    this.lit_ = this.up ? new Target(w, h) : this.comp;
+    this.ldr = new Target(W, H, { color: { ifmt: gl.RGBA8 } });
     this.hisA = this.hisB = null;
     this.hisOk = 0;
     if (this.Q.taa) {
-      this.hisA = new Target(w, h);
-      this.hisB = new Target(w, h);
+      this.hisA = new Target(W, H);
+      this.hisB = new Target(W, H);
       this.dual = this.resolveTargets();
     }
     this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
-    this.vol = new Target(w / this.Q.vd, h / this.Q.vd);
-    this.vol2 = new Target(w / this.Q.vd, h / this.Q.vd);
+    this.vol = new Target(w0 / this.Q.vd, h0 / this.Q.vd, { also: this.pair }); // the light in the water, and where it lies along the way
+    this.vol2 = new Target(w0 / this.Q.vd, h0 / this.Q.vd);
     this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
     this.chain = [];
-    let a = w,
-      b = h;
+    let a = W,
+      b = H;
     for (let i = 0; i < 6; i++) {
       a = max(2, a >> 1);
       b = max(2, b >> 1);
@@ -186,7 +213,7 @@ const R = {
     this.onlyColor = [gl.COLOR_ATTACHMENT0];
     for (const t of [this.hisA, this.hisB]) {
       t.bind();
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.main.c.t, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (this.up ? this.comp : this.main).c.t, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t.c.t, 0);
       gl.drawBuffers(both);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
@@ -282,10 +309,13 @@ const R = {
       .set('uAmbD', this.ambD)
       .set('uShD', this.shD.d)
       .set('uMD', this.MD)
+      .set('uCast', ShadowGrid.rows)
+      .set('uPage', ShadowGrid.page)
       .set('uShT', 1 / this.Q.shS, 1 / this.Q.sh)
       .set('uFrm', this.frm || 0)
       .set('uRef', this.refl.c)
       .set('uRes', this.main.w, this.main.h)
+      .set('uMip', this.mip[0], this.mip[1])
       .set('uDet', TEX.det)
       .set('uBall', this.ballA)
       .set('uBn', this.ballN)
@@ -359,7 +389,7 @@ const R = {
       s = max(hypot(M[0], M[1], M[2]), hypot(M[4], M[5], M[6]), hypot(M[8], M[9], M[10]));
       d = max(0, hypot(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
     }
-    return (a._lo = m.e2 * s * this.cam.P[5] * this.main.h * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
+    return (a._lo = m.e2 * s * this.cam.P[5] * this.lodH * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
   },
   // what each pass of the last picture cost: [triangles, draw calls]
   cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
@@ -440,6 +470,7 @@ const R = {
     }
     last = null;
     if (main) Gore.solid(VP, eye);
+    for (const f of this.living) f(pre, VP, eye); // what brings its own program (world/fish.js)
     gl.disable(gl.CULL_FACE);
     for (const c of this.cloths) {
       if (c.hide) continue;
@@ -508,7 +539,11 @@ const R = {
     this.stepGlow(focus);
     // 1 dynamic shadows
     this.MD = this.followMatrix(focus, this.shR || 11, this.Q.sh);
-    this.shD.bind();
+    // only the page of it that holds something is drawn and kept. The view is the whole map's, moved by whole texels
+    const whole = this.shDs[32].w;
+    this.shD = this.shDs[ShadowGrid.plan(this, this.frustum(this.MD), whole)];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shD.f);
+    gl.viewport(-ShadowGrid.page[0] * whole, -ShadowGrid.page[1] * whole, whole, whole);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.2, 2);
@@ -539,7 +574,10 @@ const R = {
     this.mvN = 0;
     this.main.bind(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
+    // a small picture that will be shown large asks its textures for the detail of the large one
+    if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
     this.tally('main', () => this.drawScene('', J.VP, c.pos));
+    this.mip = this.mip0;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
     gl.enable(gl.BLEND);
@@ -575,14 +613,26 @@ const R = {
       .set('uJ', (this.frame % 8) / 8)
       .set('uGod', this.god)
       .set('uMist', this.mist)
-      .set('uShaft', this.shaft);
+      .set('uShaft', this.shaft)
+      .set('uNF', c.near, c.far);
     this.siltUniforms(v);
     fsTri();
     this.vol2.bind(1);
-    P.vblur.use().set('uV', this.vol.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
+    P.vblur.use().set('uV', this.vol.c).set('uI', this.vol.e);
     fsTri();
-    this.comp.bind(1);
-    P.comp.use().set('uC', this.main.c).set('uO', this.occ.c).set('uV', this.vol2.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
+    this.lit_.bind(1);
+    const tx = 1 / c.P[0],
+      ty = 1 / c.P[5];
+    P.comp
+      .use()
+      .set('uC', this.main.c)
+      .set('uO', this.occ.c)
+      .set('uV', this.vol2.c)
+      .set('uI', this.vol.e)
+      .set('uZ', this.main.d)
+      .set('uNF', c.near, c.far)
+      .set('uTan', tx, ty)
+      .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
     const color = this.addUp(c, J);
     // 5 transparent layers: sprites, trails, veils
@@ -658,7 +708,8 @@ const R = {
       J.x = J.y = 0;
       return J;
     }
-    const i = (this.frame % 8) + 1,
+    // the larger the shown picture beside the drawn one, the more places the shake needs to fill it
+    const i = (this.frame % (this.up ? min(32, round(8 * this.up)) : 8)) + 1,
       ha = (n, b) => {
         let f = 1,
           r = 0;
@@ -718,16 +769,15 @@ const R = {
     return id;
   },
   addUp(c, J) {
-    if (!this.hisA || this.noTaa) return this.comp.c;
+    if (!this.hisA || this.noTaa) return this.up ? this.enlarge() : this.comp.c;
     const cut = !this._pVP || vdist(this._pE, c.pos) > 2.5 || vdot(this._pF, c.fwd) < 0.6; // a cut in the film: start afresh
     this.hisB.bind(!this.dual);
     if (this.dual) {
       gl.drawBuffers(this.both);
       gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.both);
     }
-    this.P.taa
-      .use()
-      .set('uC', this.comp.c)
+    (this.up ? this.P.tsr.use().set('uUp', this.UP).set('uUq', this.UQ) : this.P.taa.use())
+      .set('uC', this.lit_.c)
       .set('uH', this.hisA.c)
       .set('uZ', this.main.d)
       .set('uRe', m4mul(this._pVP || c.VP, J.I))
@@ -753,7 +803,15 @@ const R = {
     this._pVP = c.VP;
     this._pE = c.pos.slice();
     this._pF = c.fwd.slice();
-    return this.dual ? this.main.c : this.comp.c;
+    return this.dual && !this.up ? this.main.c : this.comp.c;
+  },
+  // no history to gather from (R.noTaa): the drawn picture is only stretched
+  enlarge() {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.lit_.f);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.comp.f);
+    gl.blitFramebuffer(0, 0, this.lit_.w, this.lit_.h, 0, 0, this.comp.w, this.comp.h, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    this.comp.bind();
+    return this.comp.c;
   },
   sky(I, eye) {
     const p = this.P.sky.use();

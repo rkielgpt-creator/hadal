@@ -98,7 +98,7 @@ for (let i = 0; i < 130 && distance() > 0.7; i++) {
 key('KeyW', 'keyup');
 step(15);
 check(distance() < 1 && World.fork === fork && M.nodes.length === count, 'walking spent the offer or missed the fork');
-check(G.useO === fork.action && G.useA === 'Choose a bearing' && !UI.el.use.classList.contains('off'), 'no use prompt');
+check(G.useO === fork.action && G.useA === 'Choose a path' && !UI.el.use.classList.contains('off'), 'no use prompt');
 
 // Use via keyboard, tap and gamepad. Neither cancel path may spend the choice.
 key('KeyE');

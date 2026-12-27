@@ -10,7 +10,7 @@ Hadal's sounds are computed, never recorded. The program that made those up to 0
 
 For more, call `Snd.voice(this, 'idle')`, or `'step'`, `'swing'`, `'wind'`, `'attack'`, `'heavy'`, `'hurt'`, `'open'`, `'die'`. Any other word is used as it is: `Snd.voice(this, 'Bite')` plays `widowBite`.
 
-Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` if there is one.
+Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` if there is one. A move with a swing of its own names it, and a name that starts with the creature's kind is played as it is: `swing: 'tamsinFireSwing'`.
 
 **A blow** needs nothing. `src/audio/strikes.js` reads the wound and builds the sound from it: the surface that was struck (`MATTER`), what is inside (`INSIDE`), how squarely, how hard and how far along the blade, then how long and deep the cut was, whether it reached bone, and what runs out and lands on the floor. So say what a creature is made of with `Wounds.body` (docs/WOUNDS.md) and do not play `hitFlesh` yourself. A new surface gets a line in `MET`, a new fluid one in `FALLS`, a new inside a pack `in_NAME` with `inName` and `outName`, and `ARMED` says what a creature hits the hero with.
 
@@ -20,6 +20,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
 
+**A long one that has to be on time:** `Snd.warm('chainPour')` a second before it is wanted. Long sounds that belong to a place stay packed until they are first asked for, and unpacking one takes a moment.
+
 **One throat each:** give a creature's sounds its own `pos` as `p`, not a copy. Then a long one goes where it goes, a new cry ends the last one, and when it dies nothing is left but its `Die`. What counts as a cry is `CRY` in `score.js`.
 
 **One creature among many that share a voice:** give it a `story` name. The pack `foe_` with that name is loaded with it, as `foe_sisters` is for Vael and Vesper.
@@ -28,9 +30,23 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
 
+**The air of a room:** `Rooms.add(id, { air: 'cabin', … })`, or a word in the list `AIR_OF` in `score.js`. It decides three things, which `HALLS` there spells out for each kind of air: how the room answers a blow or a step, how much of the sea outside is let in, and what hangs in it, a quiet loop that is heard left and right of him. A room that says nothing is like most of its place (`air` in `PLACES`). The road to a room is not in it: a way may have an air of its own, or it has that of the place. The hand-made shore has no rooms, so its airs and sounds are laid along it by hand in `SHORE`.
+
+**What happens in a room:** besides its loop a kind of air has small things of its own, now and then and never twice in the same place: a plank overhead, claws, a pipe that speaks by itself. `HAPPENS` in `score.js` lists them for each kind of air, with the seconds between, the height, and whether they move (`go`) or are startled by somebody who runs (`shy`). They keep still during a fight and for some seconds after it.
+
+**What happens far off:** a line in the `events` of the place (`PLACES` in `score.js`): the sound, how seldom, how far away and how high above his feet. With `go: 3` it passes him at three metres a second, nearest halfway, so it crosses from one ear to the other; write such a sound so that it swells and sinks a little by itself. With `back: [2, 5]` another take of it answers from the other side after so many seconds. Behind walls it is fainter and duller.
+
+**What lies on the ground:** a region's `coat` (docs/GROUND.md) crunches under a step, a roll and a fall wherever it is seen to lie: `Snd.lies` works out the same noise that the shader paints by. A new coat called `gravel` needs a sound called `underGravel` in the pack of its region.
+
+**Fish** need nothing (docs/FISH.md): a school near him flutters and goes round him when it circles his lamp, slaps when it bolts, and what has `wings` is heard once for every beat that is drawn. The size of the kind decides the pitch. All of this is in `src/audio/wild.js`.
+
+**A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music and the echo of the last blow step back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.
+
 **Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
 
 **Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). Never fold a sound that warns of a blow.
+
+**What it costs a phone:** the echo most of all, then every filter, and a filter or a side (panner) that is being turned far more than one that stands still. So a phone mixes 32,000 times a second (in Chromium), works the echo out for one ear and spreads it over both, and gives none to what is fainter than −40 or goes on and on. When you add to `src/audio/audio.js`: a filter for a whole group stands beside its way until it is wanted (`aside`, `pass`), and one that follows something gets `Snd.coarse(filter, side)`.
 
 A name that does not exist is silent for the player and a warning in the console of `dev.html`.
 
@@ -45,7 +61,9 @@ E.log.filter(r => r.name === 'stepStone' && r.far > 20)   // { n, name, t, end, 
 E.lost                          // names that were asked for and do not exist
 ```
 
-`tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, and what was cut off lies still. Run it after touching the engine, a creature's `voice()`, or how things fall.
+`tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, what was cut off lies still, and one room answers at a time. Run it after touching the engine, a creature's `voice()`, or how things fall.
+
+`tests/wild.js` uses it too: what goes by crosses over, nothing small stirs in a fight, every kind of air has something that happens in it, and the ground and the fish sound as they are drawn.
 
 ## Making a new sound
 
@@ -55,7 +73,7 @@ Add a recipe under the pack it belongs to: `core` is always loaded, `moments` to
 eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1], [burst(0.1, r, 3000, 0.7, 0.04), 0, 0.8]) },
 ```
 
-`n` is the number of takes, `from` the first number if older takes exist, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats.
+`n` is the number of takes, `from` the first number if older takes exist, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats. For somebody who has vocal cords use `cords(seconds, r, { f0, env, form, size, sharp, growl, wild, breath, vib })`: beats of the cords through a mouth, where `growl` makes every other beat late and weak and `sharp` how hard they close. Give `f0` and `form` as curves, because a voice that stands still is a horn. `foundry.mjs` has a woman's and that of somebody made of dough.
 
 ```sh
 node tools/sound/bake.mjs eelBite     # to build/listen/*.wav, to hear it
@@ -63,6 +81,10 @@ node tools/sound/bake.mjs             # all of them, into assets/sound (needs ff
 python3 tools/prepare.py
 node tests/sounds.mjs                 # nothing the game asks for is missing
 ```
+
+**How a kind of room answers** is worked out from its walls. `halls` in `tools/sound/recipes/airs.mjs` says how wide, long and high it is, what the walls, floor and roof are made of, and how slowly the lows and highs die; `tools/sound/halls.mjs` follows the first echoes one by one and blurs the rest. How loud it is beside what is said in it stands in `HALLS`: about −12 dB for a closed room, −14 for open water, −22 among leaves, which give almost nothing back. More than that and a fight turns to mud.
+
+**What hangs in it** is a loop of ten seconds in the same file, called `REGIONAirKIND`. Nothing in it may stand out, or it will be recognised every ten seconds: a drop or a knock belongs to a thing in the room (`src/gen/heard.js`). Every part of it is first made equally loud, so the numbers are dB beside each other. What sings in it sings in the key of the music there: d in the Shoal and the Long Kelp, e in the Parish and the Vents.
 
 When two branches both add sounds, merge the recipes, then bake again rather than merging `assets/sound`.
 

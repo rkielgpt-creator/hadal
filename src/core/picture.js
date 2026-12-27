@@ -47,7 +47,8 @@ class Picture {
   static *unpack(bin, m) {
     if (typeof createImageBitmap !== 'function') return null; // no pictures here (tools/dry.mjs)
     const L = yield Promise.all(m.jpg.map(([o, n]) => Picture.image(new Blob([bin.subarray(o, o + n)], { type: 'image/jpeg' }))));
-    return new Picture(L, R.q ? m.size : m.size >> 1);
+    // painted for the rich level, half as wide everywhere else: a quarter of the memory, and on a phone's screen nobody sees the difference
+    return new Picture(L, R.q > 1 ? m.size : m.size >> 1);
   }
   static image(blob) {
     // numbers, not a photograph: nobody may correct its colours

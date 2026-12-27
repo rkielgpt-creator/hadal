@@ -37,6 +37,9 @@ function packGlow(F, B, n) {
   }
 }
 const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._no || 0);
+// the sea's shadow: within so many metres of the middle of the map a prop is drawn in full detail; and the order of a share of casters
+const SEA_FINE = 17,
+  CAST_ORDER = (a, b) => (a.kind === 'terr' || a.kind === 'plain' ? 0 : 1) - (b.kind === 'terr' || b.kind === 'plain' ? 0 : 1) || (a.mesh._no || 0) - (b.mesh._no || 0);
 const GROUND_ORDER = ['plain', 'plainC', 'inst', 'instC', 'sway', 'swayC', 'terr', 'terrC'],
   O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
 Object.assign(R, {
@@ -381,9 +384,16 @@ Object.assign(R, {
       };
     for (const s of this.statics) put(s);
     for (const t of this.tiles.values()) if (!t.b || (t.b.sh === 2 && !t.b.out)) for (const s of t.statics) put(s);
+    // what each cluster is charged against the allowance: its triangles as it used to be drawn, whole and at one level of detail
+    l.far = Uint8Array.from(l, s => (s.vao2 && s.c && dist2(s.c, m.c) - s.rad > SEA_FINE ? 1 : 0));
+    l.cost = Float64Array.from(l, (s, i) => ((l.far[i] && s.mesh.k2 ? s.mesh.k2 : s.mesh.k) / 3) * (s.n || 1));
+    l.planes = this.frustum(m.M);
     return l;
   },
   // draws casters until the allowance is spent; true when the map is finished
+  // The allowance is counted in the triangles the clusters used to cost, so a map takes as many pictures as it always did and the fade
+  // between two maps begins when it did. What is sent is less: every prop decides for itself (Batches.cast), and all the props of
+  // one mesh in a picture's share go out together. A depth map does not care in which order it is drawn.
   castSome(m, l, tris) {
     m.t.bind();
     gl.enable(gl.DEPTH_TEST);
@@ -396,17 +406,29 @@ Object.assign(R, {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       l.cursor = 0;
     }
-    while (l.cursor < l.length && tris > 0) {
-      const s = l[l.cursor++],
-        whole = s.kind === 'terr' || s.kind === 'plain',
-        p = (whole ? this.P.dplain : this.P.dinst).use(),
-        far = s.vao2 && s.c && dist2(s.c, m.c) - s.rad > 17 ? 1 : 0;
-      p.set('uVP', m.M).set('uT', 0);
-      if (whole) p.set('uM', s.m || (this._id = this._id || m4()));
-      this.mesh(p, s.mesh);
-      s.mesh.draw(far ? s.vao2 : s.vao, s.n, far);
-      tris -= ((far && s.mesh.k2 ? s.mesh.k2 : s.mesh.k) / 3) * (s.n || 1);
+    let end = l.cursor;
+    while (end < l.length && tris > 0) tris -= l.cost[end++];
+    const part = (this._cast = this._cast || []),
+      texel = (2 * this.sea.r) / m.t.w;
+    part.length = 0;
+    for (let i = l.cursor; i < end; i++) {
+      l[i].far_ = l.far[i];
+      part.push(l[i]);
     }
+    part.sort(CAST_ORDER);
+    let lp = null,
+      lm = null;
+    for (let i = 0; i < part.length; i++) {
+      const s = part[i],
+        whole = s.kind === 'terr' || s.kind === 'plain',
+        p = whole ? this.P.dplain : this.P.dinst;
+      if (p !== lp) (lp = p).use().set('uVP', m.M).set('uT', 0);
+      if (whole) p.set('uM', s.m || (this._id = this._id || m4()));
+      if (s.mesh !== lm) this.mesh(p, (lm = s.mesh));
+      if (!whole && s.n) i = Batches.cast(part, i, l.planes, m.c, SEA_FINE, texel);
+      else s.mesh.draw(s.far_ ? s.vao2 : s.vao, s.n, s.far_);
+    }
+    l.cursor = end;
     gl.disable(gl.POLYGON_OFFSET_FILL);
     return l.cursor >= l.length;
   },
@@ -661,6 +683,7 @@ Object.assign(R, {
         if (em !== le) p.set('uFx', (le = em), 1, 0, 0);
         if (s.b !== lb) this.born(p, (lb = s.b));
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
+        if (p.u.uCoat) this.coat(p, s.coat);
         if (s.two) gl.disable(gl.CULL_FACE);
         if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px);
         else Batches.whole(s, refl, lk);
@@ -671,6 +694,12 @@ Object.assign(R, {
       this.drawGrains(G, use);
       this.drawSilt(use);
     }
+  },
+  // what lies about on this ground: {m: layer, s: tiles to the metre, much: how much there is (0..1), drift: how unevenly, hues: four of [colour, roughness]}
+  coat(p, c) {
+    if (!c) return p.set('uCoat', 0, 0, 0, 0);
+    if (!c.set) c.set = { l: max(0, LAYERS.indexOf(c.m.toUpperCase())), hues: Float32Array.from(c.hues.flatMap(h => [...hexRGB(h[0]), h[1]])) };
+    p.set('uCoat', c.set.l, c.s, c.much, c.drift).set('uHues', c.set.hues);
   },
   born(p, b) {
     const k = b && b.out ? 1 - b.k : 0;

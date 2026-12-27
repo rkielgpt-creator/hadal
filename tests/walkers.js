@@ -37,6 +37,44 @@ for (const [id, o] of [['hollow', { seed: 1 }], ['hollow', { seed: 4 }], ['hollo
   }
   out.push(`${(id + ' ' + (f.kindName || f.kind || '')).padEnd(20)} leg ${(f.rig.len.th + f.rig.len.sh).toFixed(2)}  speed: hips/sink  ${row.join('  ')}`);
 }
+// Nobody walks one way for ever: it sets off from any footing in any direction, turns, and changes its mind on the way. A foot left standing
+// behind it must come after it in time.
+const minds = [];
+for (const [id, o] of [['hollow', { who: 'last' }], ['hollow', { who: 'osmund' }], ['chorister', { part: 'tenor' }], ['chorister', { part: 'bass' }]]) {
+  G.clearFoes();
+  G.player.reset([0, 0, 0], 0);
+  const f = await G.spawnFoe(id, { x: 0, z: 9, yaw: 0, seed: 3, trait: false, ...o });
+  if (f.dormant) f.wake();
+  f.pos = [0, 0, 0];
+  f.was = null;
+  f.yaw = 0;
+  f.clip = null;
+  f.steps.fresh = true;
+  let v = [0, 0],
+    want = [0, 0],
+    face = 0,
+    next = 0,
+    sink = 0;
+  for (let i = 0; i < 60 * 90; i++) {
+    if (--next < 0) {
+      next = 20 + random() * 150;
+      const a = random() * TAU,
+        s = random() < 0.35 ? 0 : [0.6, 1.2, 1.5, 1.7, 2.2, 3.2, 4][(random() * 7) | 0];
+      want = [sin(a) * s, cos(a) * s];
+      if (s > 2) face = a; // nobody runs backward
+      else if (random() < 0.4) face = f.yaw + rnd(-2, 2);
+    }
+    v = v.map((q, j) => q + (want[j] - q) * (1 - exp(-7 / 60)));
+    f.yaw += clamp(wrapA(face - f.yaw) * 0.1, -0.08, 0.08);
+    f.pos[0] += v[0] / 60;
+    f.pos[2] += v[1] / 60;
+    f.pose(1 / 60);
+    sink = max(sink, f.drop);
+  }
+  minds.push(`${f.kindName || o.who || o.part} ${sink.toFixed(2)}`);
+  if (sink > 0.24) bad.push(`${o.who || o.part}, setting off and turning as it likes, sinks ${sink.toFixed(2)} m`);
+}
+out.push('going as they like, the deepest they sink  ' + minds.join('  '));
 // Knocked off its feet it is a thrown stone with limbs: whatever its muscles do, the whole of it can only go where the blow sent it. And it lands
 // where a blow could throw somebody, a step or two away, and lies still soon.
 const falls = [];
@@ -71,7 +109,7 @@ for (const part of ['tenor', 'treble', 'bass'])
       const b = mid(),
         e = (1 - exp(-F.drag * T)) / F.drag,
         off = hypot(b[0] - a[0] - u[0] * e, b[2] - a[2] - u[2] * e);
-      if (off > 1.6) bad.push(`${part}: ${off.toFixed(1)} m beside its path after a second in the air`);
+      if (off > 0.2) bad.push(`${part}: ${off.toFixed(1)} m beside its path after a second in the air`);
       F.on = false;
       F.p.set(p0);
       F.v.set(v0);

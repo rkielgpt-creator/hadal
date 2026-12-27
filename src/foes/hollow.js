@@ -4,9 +4,10 @@
 //
 // helm prow bell hood neck · hull whole bare · pads reef lead · over kelp net · arm fluke stub maul pike · cape a name in CAPES
 // skill: how readily each answer comes to him. moves: what he knows, and how much he likes it (0: only ever follows another blow)
+const UPRIGHT = vnorm([-0.3, 0.95, 0]);
 const HOL_BASE = {
   hp: 300,
-  guard: 112,
+  guard: 82,
   mass: 1.15,
   size: 1,
   speed: { walk: 1.65, run: 4.4, side: 1.5, back: 1.45, accel: 9, turn: 5.2 },
@@ -33,7 +34,7 @@ const HOLLOWS = [
     grip2: -0.24,
     blade: [0.55, 1.02],
     hp: 430,
-    guard: 170,
+    guard: 124,
     mass: 1.5,
     speed: { walk: 1.35, run: 3.2, side: 1.05, back: 1.05, accel: 6, turn: 3.6 },
     temper: { bold: 0.5, patient: 0.8, cunning: 0.12, fear: 0.1, tempo: 0.92 },
@@ -55,7 +56,7 @@ const HOLLOWS = [
     stance: 'crouch',
     blade: [0.15, 0.62],
     hp: 270,
-    guard: 104,
+    guard: 76,
     mass: 0.85,
     speed: { walk: 1.9, run: 5.2, side: 1.9, back: 1.9, accel: 14, turn: 7 },
     temper: { bold: 0.3, patient: 0.35, cunning: 0.3, fear: 0.95, tempo: 1.12 },
@@ -78,7 +79,7 @@ const HOLLOWS = [
     size: 1.06,
     stance: 'tail',
     hp: 410,
-    guard: 156,
+    guard: 114,
     mass: 1.45,
     speed: { walk: 1.45, run: 3.8, side: 1.2, back: 1.2, accel: 7, turn: 4 },
     ring: 4.2,
@@ -101,7 +102,7 @@ const HOLLOWS = [
     grip2: 0.44,
     blade: [1.2, 1.84],
     hp: 340,
-    guard: 128,
+    guard: 93,
     mass: 1,
     speed: { walk: 1.6, run: 4.2, side: 1.7, back: 2.0, accel: 11, turn: 5.4 },
     ring: 3.6,
@@ -122,7 +123,7 @@ const HOLLOWS = [
     stance: 'crouch',
     blade: [0.15, 0.62],
     hp: 320,
-    guard: 120,
+    guard: 88,
     mass: 1,
     speed: { walk: 2.0, run: 5.0, side: 1.8, back: 1.3, accel: 13, turn: 7 },
     ring: 1.8,
@@ -144,7 +145,7 @@ const HOLLOWS = [
     stance: 'loose',
     blade: [0.15, 0.62],
     hp: 300,
-    guard: 112,
+    guard: 82,
     mass: 0.95,
     speed: { walk: 1.7, run: 4.9, side: 1.8, back: 1.8, accel: 12, turn: 6 },
     ring: 3.4,
@@ -167,7 +168,7 @@ const HOLLOWS = [
     size: 0.98,
     left: 1,
     hp: 340,
-    guard: 128,
+    guard: 93,
     mass: 1,
     speed: { walk: 1.8, run: 4.6, side: 1.9, back: 1.6, accel: 12, turn: 6 },
     temper: { bold: 0.65, patient: 0.4, cunning: 0.5, fear: 0.35, tempo: 1.16 },
@@ -186,7 +187,7 @@ const HOLLOWS = [
     size: 1.01,
     stance: 'loose',
     hp: 330,
-    guard: 128,
+    guard: 93,
     mass: 1.05,
     speed: { walk: 1.55, run: 4.2, side: 1.6, back: 1.4, accel: 8, turn: 4.6 },
     temper: { bold: 0.6, patient: 0.4, cunning: 0.5, fear: 0.3, tempo: 0.98 },
@@ -208,7 +209,7 @@ const HOLLOWS = [
     size: 0.99,
     stance: 'candle',
     hp: 400,
-    guard: 180,
+    guard: 131,
     mass: 1.6,
     speed: { walk: 1.25, run: 1.25, side: 0.7, back: 0.4, accel: 5, turn: 3.4 },
     ring: 1.1,
@@ -234,7 +235,7 @@ const HOLLOWS = [
     stance: 'wide',
     blade: [0.15, 0.62],
     hp: 370,
-    guard: 136,
+    guard: 99,
     mass: 1.1,
     speed: { walk: 1.7, run: 4.6, side: 1.7, back: 1.5, accel: 10, turn: 5.5 },
     ring: 2.4,
@@ -254,7 +255,7 @@ const HOLLOWS = [
     arm: 'fluke',
     size: 1.03,
     hp: 390,
-    guard: 146,
+    guard: 107,
     mass: 1.35,
     speed: { walk: 1.4, run: 3.8, side: 1.2, back: 1.3, accel: 7, turn: 4.2 },
     temper: { bold: 0.4, patient: 0.75, cunning: 1, fear: 0.3, tempo: 0.98 },
@@ -274,7 +275,7 @@ const HOLLOWS = [
     arm: 'fluke',
     cape: 'oxblood',
     hp: 390,
-    guard: 140,
+    guard: 102,
     temper: { bold: 0.6, patient: 0.45, cunning: 0.55, fear: 0.35, tempo: 1.06 },
     skill: { dodge: 0.55, hop: 0.25, parry: 0.4, thief: 0.5, thirst: 0.6, eye: 0.21 },
     moves: {
@@ -310,7 +311,7 @@ const HOLLOWS = [
     size: 1.04,
     tied: 1,
     hp: 430,
-    guard: 156,
+    guard: 114,
     mass: 1.2,
     temper: { bold: 0.65, patient: 0.6, cunning: 0.55, fear: 0.1, tempo: 1.08 },
     skill: { dodge: 0.55, hop: 0.35, parry: 0.4, thief: 0.4, thirst: 0.6, eye: 0.2 },
@@ -345,7 +346,7 @@ const HOLLOWS = [
     cape: 'slate',
     size: 1,
     hp: 360,
-    guard: 134,
+    guard: 98,
     temper: { bold: 0.55, patient: 0.6, cunning: 0.2, fear: 0.3, tempo: 1 },
     skill: { dodge: 0.3, hop: 0.2, parry: 0.15, thief: 0.4, thirst: 0.4 },
     moves: { cut: 1.2, cross: 0, lunge: 0.5, turn: 0.8 },
@@ -415,6 +416,10 @@ class Hollow extends Walker {
       gripR: [-0.632 * s, 0.995 * s, 0.03 * s],
       gripL: [0.632 * s, 0.995 * s, 0.03 * s],
       held: true,
+      getUp: { low: 6, free: { x1: [0] } },
+      left: K.left,
+      loose: true,
+      bulk: { size: s, trunk: 0.2, thigh: 0.14, head: K.helm === 'neck' ? 0.1 : 0.15 },
       speed: K.speed,
       blade: K.blade.map(v => v * s),
       gait: { stride: 1, sway: 0.25, ...(K.gait || {}) },
@@ -447,13 +452,21 @@ class Hollow extends Walker {
           }
         }
     }
+    if (K.pads === 'lead') this.rig.shoulder = [-0.25, 1.74, 0]; // over the lead
+    Object.assign(
+      this.rig,
+      {
+        maul: { long: 1.03 * s, butt: 0.45 * s, wide: 0.22 * s, guard: [0.88 * s, 0.29 * s, 0.07 * s] },
+        pike: { butt: 0.72 * s, guard: [1.45 * s, 0.12 * s] },
+        fluke: { guard: [0.32 * s, 0.2 * s] },
+        stub: { guard: [0.2 * s, 0.19 * s] },
+      }[K.arm],
+    );
     this.dress(assets, row);
     this.lit = 0; // light he has taken, 1 .. 0
     this.glowK = 0;
     this.swallow = K.swallow ? 1 : 0;
     this.both = two ? 1 : 0;
-    this.round = null; // how far round the left hand turns to take hold
-    this.edge = [0, 1, 0];
     this.bladeQ = Q();
     if (K.sits) this.clip = HOL_ACTS.kneel || null;
   }
@@ -511,6 +524,7 @@ class Hollow extends Walker {
     this.sword = { mesh: A['hol_' + K.arm], m: m4(), em: 0, ds: 0.6, rim: 0.2 };
     this.acts.push(this.sword);
     this.lamp = K.lamp ? { mesh: A.hol_lamp, m: m4(), em: 0, rim: 0.12 } : null;
+    this.hang = new Pendant(0.29 * s, 0.17 * s, 0.075 * s);
     if (this.lamp) this.acts.push(this.lamp);
     this.chain = new HollowChain(A, row);
     if (this.chain.act.mesh) this.acts.push(this.chain.act);
@@ -595,16 +609,16 @@ class Hollow extends Walker {
   }
   // ───── the hand that holds the anchor
   hilt() {
-    return this.K.left ? this.rig.lampP : this.rig.swordP;
+    return this.rig.swordP;
   }
   point() {
-    return (this.K.left ? this.rig.lampD : this.rig.swordD) || dirY(this.yaw);
+    return this.rig.swordD || dirY(this.yaw);
   }
   along(u) {
     return vmad(this.hilt(), this.point(), u);
   }
   lampHand() {
-    return this.K.left ? this.rig.swordP : this.rig.lampP;
+    return this.rig.lampP;
   }
   weapon(m, i) {
     const k = this.k,
@@ -877,9 +891,6 @@ class Hollow extends Walker {
   onRiposte(p) {
     this.dropAnchor();
     super.onRiposte(p);
-  }
-  onBurn(p, d) {
-    super.onBurn(p, d * 0.7); // there is not much in there to burn
   }
   voice(what, m) {
     const p = { p: this.pos, r: (1.06 - (this.k - 1) * 2.2) * rnd(0.96, 1.04) };
@@ -1176,23 +1187,20 @@ class Hollow extends Walker {
       one =
         (m && (m.one || m.lamp || m.mouth || m.body || m.win || m.sip || m.taps || m.tugs)) || (!this.roused && this.two) || this.state === 'open',
       want = one ? 0 : sat(P[G_.x1.o]);
+    const g = this.rig,
+      t = this.ct,
+      q = m && m.prop;
     this.both = damp(this.both, want, 15, dt);
-    if (this.both > 0.01) {
-      // the left hand closes on the grip
-      const y = P[G_.sw.o],
-        p = P[G_.sw.o + 1],
-        d = [sin(y) * cos(p), sin(p), cos(y) * cos(p)],
-        k = this.both;
-      for (let i = 0; i < 3; i++) P[G_.lh.o + i] = lerp(P[G_.lh.o + i], P[G_.rh.o + i] + d[i] * K.grip2, k);
-      // round by the way it began, even when the other way becomes the shorter: a change of mind half-way there would snap the wrist over
-      const w = wrapA(y - P[G_.la.o]);
-      this.round = this.round === null ? w : this.round + wrapA(w - this.round);
-      if (abs(this.round) > 5) this.round = w;
-      P[G_.la.o] += this.round * k;
-      P[G_.la.o + 1] = lerp(P[G_.la.o + 1], p, k);
-    } else this.round = null;
-    if (this.dead && this.K.arm === 'pike') P[G_.sw.o + 1] = lerp(P[G_.sw.o + 1], 1.5, smooth(0.7, 1.5, this.deadT)); // a pole is stood on its foot
-    if (this.dead && this.K.arm === 'stub') P[G_.rh.o + 1] -= 0.5 * smooth(0.7, 1.5, this.deadT);
+    g.two = this.both < 0.01 ? 0 : this.both; // the left hand closes on the grip
+    // leaning on it: as high as it is long. A pole is stood on its foot
+    g.prop = q ? smooth(q[0], q[1], t) * (1 - smooth(q[2], q[3], t)) : 0;
+    if (g.prop && K.arm === 'pike') P[G_.sw.o + 1] = lerp(P[G_.sw.o + 1], 1.5, g.prop);
+    g.bob = q && m.bob ? this.whirl(m.bob, t) : 0;
+    g.dig = m && m.slam ? 0.16 : m && m.hit ? 0.05 : 0.015;
+    // on his shoulder it lies across the lead, its arms upright, or one of them is in his neck; and his hands move together under it
+    g.flat = !m && K.stance === 'carry' && P[G_.sw.o + 1] > 0.3 ? UPRIGHT : null;
+    g.grip2 = lerp(K.grip2, -0.19, g.onSh) * this.k;
+    g.breath = this.life * this.sway.b * (0.4 + 0.6 * this.sway.deep);
     if (K.left) this.mirror(P);
   }
   whirl(L, t) {
@@ -1332,49 +1340,21 @@ class Hollow extends Walker {
       return;
     }
     if (!this.chain.act.hide) this.chain.hide();
-    if (!this.K.left) this.sword.m = m4trs(g.swordP, g.swordQ, this.k);
-    else {
-      const dir = this.point(),
-        v = vsub(dir, this.pd || dir);
-      this.pd = dir;
-      let e = vsub(v, vmul(dir, vdot(v, dir))),
-        e0 = this.edge;
-      const sp = vlen(e) / max(dt, 1e-3);
-      let u = abs(dir[1]) > 0.9 ? qrot(qaxis(0, 1, 0, g.yaw), [1, 0, 0]) : [0, 1, 0];
-      if (sp > 0.4) u = vnorm(e);
-      if (vdot(u, e0) < 0) u = vmul(u, -1);
-      e0 = vlerp(e0, u, 1 - exp(-(sp > 0.4 ? min(sp * 3, 30) : 2.5) * dt));
-      this.edge = vnorm(vsub(e0, vmul(dir, vdot(e0, dir))));
-      this.sword.m = m4trs(this.hilt(), qlookZ(dir, this.edge), this.k);
-    }
+    this.sword.m = m4trs(g.swordP, g.swordQ, this.k);
   }
   swingLamp(dt, gy) {
     const g = this.rig,
       s = this.k,
-      L = 0.25 * s,
+      c = this.clip,
       hand = this.lampHand(),
+      // one who needs both hands for his weapon hangs it on his belt, far enough back to be out of the way of his knee
       hip = this.two ? sat(this.both * 1.6) : 0,
-      h = hip > 0 ? vlerp(hand, g.attach(1, vmul([this.K.left ? -0.19 : 0.19, 1.05, 0.12], s)), hip) : hand;
+      h = hip > 0 ? vlerp(hand, g.attach(1, vmul([this.K.left ? -0.22 : 0.22, 1.05, -0.09], s)), hip) : hand;
     if (this.heap && !this.lampDown) this.lampDown = [h[0], h[1], h[2]];
     if (this.lampDown) return;
-    if (!this.tip || vdist(this.tip, h) > 1) {
-      this.tip = [h[0], h[1] - L, h[2]];
-      this.tipO = this.tip.slice();
-    }
-    const N = 2,
-      dd = min(dt, 0.04) / N,
-      swung = this.clip && this.clip.lamp && this.state === 'attack';
-    for (let i = 0; i < N; i++) {
-      const v = vmul(vsub(this.tip, this.tipO), exp(-(swung ? 0.6 : 2.2) * dd));
-      this.tipO = this.tip;
-      this.tip = vadd(this.tip, v);
-      this.tip[1] -= 9.8 * dd * dd;
-      this.tip = vmad(h, vnorm(vsub(this.tip, h)), L);
-      if (this.tip[1] < gy + 0.07) this.tip[1] = gy + 0.07;
-    }
-    const dn = vnorm(vsub(h, this.tip));
-    this.lamp.m = m4trs(h, qmul(qfromTo([0, 1, 0], dn), qaxis(0, 1, 0, g.yaw + 0.4)), s);
-    this.flame = vmad(h, dn, -0.178 * s);
+    const d = this.hang.step(h, dt, gy + 0.04, g.bulk, this.state === 'attack' && c && c.lamp ? 1 : 0);
+    this.lamp.m = m4trs(h, qmul(qfromTo([0, 1, 0], vmul(d, -1)), qaxis(0, 1, 0, g.yaw + 0.4)), s);
+    this.flame = vmad(h, d, 0.178 * s);
   }
   look() {
     if (this.dead) return null;

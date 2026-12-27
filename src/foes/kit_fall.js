@@ -17,7 +17,11 @@ function fallMove(p, q, n, dr, gy, lift, h2) {
     q[k + 2] = z;
   }
 }
+// w: how much of it the first of the two gives way. What one end takes and the other does not is shared out among the whole of it: no body pulls itself along
 function fallSticks(p, a, b, lo, hi, s, w, m) {
+  let sx = 0,
+    sy = 0,
+    sz = 0;
   for (let c = 0; c < m; c++) {
     const i = a[c],
       j = b[c],
@@ -36,6 +40,16 @@ function fallSticks(p, a, b, lo, hi, s, w, m) {
     p[j] -= dx * v;
     p[j + 1] -= dy * v;
     p[j + 2] -= dz * v;
+    sx += dx * (v - u);
+    sy += dy * (v - u);
+    sz += dz * (v - u);
+  }
+  const n = p.length,
+    e = 3 / n;
+  for (let i = 0; i < n; i += 3) {
+    p[i] += sx * e;
+    p[i + 1] += sy * e;
+    p[i + 2] += sz * e;
   }
 }
 // a joint at j between i and k may only bend toward (x, y, z)
@@ -71,6 +85,55 @@ function fallFloor(p, q, r, g, n, rub) {
   }
   return on;
 }
+// A body is not only lines: a forearm or a shaft from k to j comes no nearer to the line from a to b than `deep`, or `wide` where it lies to the side of it,
+// along x. Both move, by as much: or he would row himself along the ground
+function fallApart(p, a, b, k, j, x, deep, wide, s) {
+  const ux = p[b] - p[a],
+    uy = p[b + 1] - p[a + 1],
+    uz = p[b + 2] - p[a + 2],
+    vx = p[j] - p[k],
+    vy = p[j + 1] - p[k + 1],
+    vz = p[j + 2] - p[k + 2],
+    rx = p[a] - p[k],
+    ry = p[a + 1] - p[k + 1],
+    rz = p[a + 2] - p[k + 2],
+    A = ux * ux + uy * uy + uz * uz + 1e-9,
+    E = vx * vx + vy * vy + vz * vz + 1e-9,
+    B = ux * vx + uy * vy + uz * vz,
+    C = ux * rx + uy * ry + uz * rz,
+    F = vx * rx + vy * ry + vz * rz,
+    D = A * E - B * B;
+  // where they are nearest: t of the way from a to b, u from k to j
+  let t = D > 1e-6 * A * E ? sat((B * F - C * E) / D) : 0,
+    u = (B * t + F) / E;
+  if (u < 0) (u = 0), (t = sat(-C / A));
+  else if (u > 1) (u = 1), (t = sat((B - C) / A));
+  const dx = vx * u - ux * t - rx,
+    dy = vy * u - uy * t - ry,
+    dz = vz * u - uz * t - rz,
+    d = sqrt(dx * dx + dy * dy + dz * dz) + 1e-6;
+  if (d >= wide) return;
+  const c = (dx * x[0] + dy * x[1] + dz * x[2]) / d,
+    r = deep + (wide - deep) * c * c;
+  if (d >= r) return;
+  const f = ((r - d) / d) * s,
+    fk = f * (1 - u),
+    fj = f * u,
+    fa = f * (1 - t),
+    fb = f * t;
+  p[k] += dx * fk;
+  p[k + 1] += dy * fk;
+  p[k + 2] += dz * fk;
+  p[j] += dx * fj;
+  p[j + 1] += dy * fj;
+  p[j + 2] += dz * fj;
+  p[a] -= dx * fa;
+  p[a + 1] -= dy * fa;
+  p[a + 2] -= dz * fa;
+  p[b] -= dx * fb;
+  p[b + 1] -= dy * fb;
+  p[b + 2] -= dz * fb;
+}
 const rig_floor = (g, x, z) => (g ? g(x, z) : World.height(x, z));
 const vtri = (x, y) => {
   // a turn from two directions: first along x, second near y
@@ -80,7 +143,8 @@ const vtri = (x, y) => {
 };
 class Fall {
   // rig: a Humanoid, or a Skel. o: bones to give weight (default all, or a person's joints), r {bone: radius}, fold how far neighbours may close (.5),
-  // ends [{b: bone, p: [rest point], r, firm: 1}] tips with no bone of their own: a crown, claws, a blade. sticks [[a, b, least, most], …] in rest lengths
+  // ends [{b: bone, p: [rest point], r, firm: 1, at}] tips with no bone of their own: a crown, claws, a blade; at() says where it is if it does not ride on
+  // that bone. sticks [[a, b, least, most], …] in rest lengths
   constructor(rig, o = {}) {
     this.rig = rig;
     this.man = !!rig.arms;
@@ -215,6 +279,26 @@ class Fall {
     this.mw = new Float32Array(M.length).fill(0.5);
     this.legs = this.man ? [0, 1, 4, 15, 16] : []; // which of those are legs, so they can give way first
     this.r1 = new Float32Array(n);
+    if (this.man) {
+      // what may not go through what: [a, b, k, j, how near before and behind, how near to the side]
+      const u = rig.build,
+        w = u
+          ? Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v * u.size]))
+          : { trunk: vdist(B[7], B[11]) * 0.42, head: 0.11, thigh: 0.075, shin: 0.06, fore: 0.035, blade: 0.02 },
+        L = (this.away = []),
+        i = ends.findIndex(e => e.b === 9 || e.b === 13),
+        k = a => a * 3,
+        T = [k(at[1]), k(at[4])],
+        H = [k(at[4]), k(ids.length)], // the crown is the first of the ends
+        limbs = [[k(at[8]), k(at[9]), w.fore], [k(at[12]), k(at[13]), w.fore]],
+        legs = [[k(at[14]), k(at[15]), w.thigh], [k(at[18]), k(at[19]), w.thigh], [k(at[15]), k(at[16]), w.shin], [k(at[19]), k(at[20]), w.shin]];
+      if (i >= 0) limbs.push([k(at[ends[i].b]), k(ids.length + i), max(w.blade, ends[i].r || 0)]);
+      for (const [a, b, r] of limbs) {
+        L.push(...T, a, b, w.trunk * 0.85 + r, w.trunk * 1.05 + r, ...H, a, b, w.head + r, w.head + r);
+        for (const g of legs) L.push(g[0], g[1], a, b, g[2] + r, g[2] + r);
+      }
+      L.push(limbs[0][0], limbs[0][1], limbs[1][0], limbs[1][1], w.fore * 2, w.fore * 2);
+    }
     this.on = false;
     this.grav = -9.8;
     this.drag = 0.5;
@@ -235,7 +319,8 @@ class Fall {
       k = dt > 1e-4 ? 1 / dt : 0,
       e = 1 - exp(-22 * dt);
     for (let i = 0; i < n; i++) {
-      const a = i < ids.length ? rig.P[ids[i]] : rig.attach(this.ends[i - ids.length].b, this.ends[i - ids.length].p),
+      const E = i < ids.length ? null : this.ends[i - ids.length],
+        a = !E ? rig.P[ids[i]] : E.at ? E.at() : rig.attach(E.b, E.p),
         o = i * 3;
       for (let c = 0; c < 3; c++) {
         const s = clamp((a[c] - p[o + c]) * k, -9, 9);
@@ -248,6 +333,7 @@ class Fall {
   start(h, f = 2, o = {}) {
     const { p, q, v, n, rig } = this;
     this.on = true;
+    this.lid = null;
     this.t = 0;
     this.tone = o.tone === undefined ? 0.35 : o.tone;
     this.fade = o.fade || 2.2;
@@ -276,6 +362,7 @@ class Fall {
         b = this.mb[i];
       this.ml[i] = hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
     }
+    this.roll = 0;
     this.knees = o.knees === undefined ? 1 : o.knees; // strength of the legs against the rest: 0 gives way at once
     this.reach = o.reach || 0; // puts out its hands to save itself
     this.r2 = this.r2 || new Float32Array(n);
@@ -333,7 +420,8 @@ class Fall {
       };
     while (this.acc >= h && N++ < 6) {
       this.acc -= h;
-      fallMove(p, q, n, exp(-this.drag * h), this.grav, this.lift, h * h);
+      // once it is down the water and its own slack flesh bring it to rest: it does not go on rolling about on what it holds
+      fallMove(p, q, n, exp(-(this.drag + (this.touch > 2 ? 3 * smooth(0.8, 1.7, this.t) : 0)) * h), this.grav, this.lift, h * h);
       const tone = this.tone;
       if (tone > 0.004) {
         this.ms.fill(tone);
@@ -363,9 +451,11 @@ class Fall {
           fallHinge(p, at[18] * 3, at[19] * 3, at[20] * 3, f[0], f[1], f[2], 0.012);
           fallHinge(p, at[7] * 3, at[8] * 3, at[9] * 3, -f[3], -f[4], -f[5], 0.006);
           fallHinge(p, at[11] * 3, at[12] * 3, at[13] * 3, -f[3], -f[4], -f[5], 0.006);
+          this.aside();
         }
         this.touch = fallFloor(p, q, r, g, n, 0.16);
       }
+      if (this.lid) this.press();
     }
     if (N) {
       let s = 0;
@@ -377,6 +467,33 @@ class Fall {
       return false;
     }
     return true;
+  }
+  // his arms lie beside him and not in him, and so does what they hold
+  aside() {
+    const { p, at, away: L } = this,
+      s = 0.5 * smooth(0.05, 0.35, this.t),
+      l = at[7] * 3,
+      r = at[11] * 3,
+      x = this._x || (this._x = [1, 0, 0]);
+    if (s <= 0) return;
+    let w = 0;
+    for (let c = 0; c < 3; c++) w += (x[c] = p[l + c] - p[r + c]) ** 2;
+    w = 1 / (sqrt(w) + 1e-9);
+    for (let c = 0; c < 3; c++) x[c] *= w;
+    for (let i = 0; i < L.length; i += 6) fallApart(p, L[i], L[i + 1], L[i + 2], L[i + 3], x, L[i + 4], L[i + 5], s);
+  }
+  // `lid(x, z)`: something heavy lies on it, or is coming down on it, and that is how high its underside is there. It does not give, so the body does
+  press() {
+    const { p, q, n, g, lid } = this;
+    for (let i = 0; i < n * 3; i += 3) {
+      const y = max(lid(p[i], p[i + 2]) - 0.03, g[i / 3] + 0.012);
+      if (p[i + 1] <= y) continue;
+      p[i + 1] = y;
+      q[i + 1] = max(q[i + 1], y);
+      // and holds what it has caught
+      q[i] += (p[i] - q[i]) * 0.7;
+      q[i + 2] += (p[i + 2] - q[i + 2]) * 0.7;
+    }
   }
   // which way the hips and the chest face
   front() {
@@ -458,6 +575,7 @@ class Fall {
     limb(3, q[18], q[19], q[20], g.legs[1], 18, 19);
     R[9] = qmul(R[8], this.handL);
     R[13] = qmul(R[12], this.handR);
+    this.ends.forEach((e, i) => e.firm && (e.b === 9 || e.b === 13) && this.point(e.b, this.tip(i), this.endAt[i]));
     for (const [f, t, k] of [
       [16, 17, 15],
       [20, 21, 19],
@@ -467,6 +585,21 @@ class Fall {
     }
     // the hands hang from the wrist after a while
     this.handL = qslerp(this.handL, Q(), 0.02);
+  }
+  // what is part of hand h stands out from it to where its weight has gone, and the forearm turns half the way round with it
+  point(h, to, rest) {
+    const { P, R, b } = this.rig,
+      d = vnorm(vsub(to, P[h])),
+      f = vnorm(qrot(R[h], vsub(rest, b[h]))),
+      a = vnorm(vsub(P[h], P[h - 1])),
+      u = vmad(d, a, -vdot(d, a)),
+      v = vmad(f, a, -vdot(f, a)),
+      was = this.roll || 0,
+      far = was + wrapA(atan2(vdot(vcross(v, u), a), vdot(v, u)) - was);
+    this.roll = lerp(was, far, 0.4 * smooth(0.05, 0.3, min(vlen(u), vlen(v))));
+    const q = qaxis(a[0], a[1], a[2], this.roll * 0.5);
+    R[h - 1] = qmul(q, R[h - 1]);
+    R[h] = qmul(qfromTo(qrot(q, f), d), qmul(q, R[h]));
   }
   wearAny() {
     const g = this.rig,

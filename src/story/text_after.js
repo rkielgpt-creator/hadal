@@ -97,7 +97,7 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', needs: 'cut', pri: 2 }, [
   {
     id: 'isa.x.tug.18',
     once: 1,
-    text: 'Nine hundred miles from here, I’ve just felt your first step.',
+    text: 'Nine hundred miles away, a part of me has only just felt your first step.',
     how: 'pleased. She has no idea how that sounds',
   },
   {
@@ -208,7 +208,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: 'cut', pri: 8 }, [
     text: 'It can copy any shape. Keep your lamp on it.',
     how: 'quick, fellow feeling',
   },
-  { id: 'isa.see.hollow.x', on: 'see:hollow', pri: 7, text: 'Another Fathomer. [0.5] I wish I knew which one.', how: 'ashamed' },
+  { id: 'isa.see.hollow.x', on: 'see:hollow', pri: 7, text: 'Another diver. [0.5] I wish I knew which one.', how: 'ashamed' },
 ]);
 
 // ── Wick reads the name in your collar. She hears it when you do

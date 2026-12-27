@@ -10,13 +10,14 @@ import { Worker, isMainThread, parentPort, threadId, workerData } from 'node:wor
 import { fileURLToPath } from 'node:url';
 import * as D from './dsp.mjs';
 import { piece, beats } from './music.mjs';
+import { hall } from './halls.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.resolve(HERE, '../..'),
   OUT = path.join(ROOT, 'assets/sound');
 
 // packs that 0.7 did not have at all; the others are laid beside the old one of the same name
-const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|in_\w+)$/;
+const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|in_\w+)$/;
 async function recipes() {
   const all = [];
   for (const f of fs.readdirSync(path.join(HERE, 'recipes')).sort()) {
@@ -29,6 +30,7 @@ async function recipes() {
         if (Math.abs(beats(p.notes) - q.beats) > 1e-6) throw Error(`${id}: the ${p.on} plays ${beats(p.notes)} beats of ${q.beats}`);
       all.push({ cell: true, id, q });
     }
+    for (const id in m.halls || {}) all.push({ cell: true, hall: true, id, q: m.halls[id] });
     for (const pack in packs)
       for (const name in packs[pack]) {
         const q = packs[pack][name],
@@ -73,6 +75,16 @@ function compose({ id, q }) {
   const loud = 10 * Math.log10(x.reduce((a, c) => a + Math.pow(10, D.loudness(c, 3) / 10), 0));
   return { x, len, vol: +Math.pow(10, (q.lufs - loud) / 20).toFixed(4) };
 }
+// how a place answers. The game sets how loud it is (HALLS in src/audio/score.js), so here it is only as loud as the file can hold
+function answer({ id, q }) {
+  const x = hall(D.rng(id), q),
+    m = 0.89 / Math.max(...x.map(D.top));
+  for (const c of x) {
+    D.gain(c, m);
+    for (const v of c) if (!Number.isFinite(v)) throw Error(id + ' is not a number');
+  }
+  return { x, len: q.sec, vol: 1 };
+}
 function render({ id, q, i }) {
   let x = D.hp(q.make(D.rng(id), i), 24);
   if (q.loop) {
@@ -87,8 +99,8 @@ function render({ id, q, i }) {
   }
   D.norm(x, 0.89);
   for (const v of x) if (!Number.isFinite(v)) throw Error(id + ' is not a number');
-  // 2.1: what brings this scale into line with the sounds baked before 0.8
-  return { x, vol: +Math.pow(10, (q.lufs - 2.1 - D.loudness(x)) / 20).toFixed(4) };
+  // 2.1: what brings this scale into line with the sounds baked before 0.8. win: over how many seconds it is judged, if not by its loudest moment
+  return { x, vol: +Math.pow(10, (q.lufs - 2.1 - D.loudness(x, q.win)) / 20).toFixed(4) };
 }
 // kept in memory at no higher a rate than there is anything to hear at: phones have little to spare
 const rate = x => {
@@ -100,10 +112,10 @@ const rate = x => {
   return e(10500) < all ? 24000 : e(14500) < all * 4 ? 32000 : 44100;
 };
 // to a file, because the header that tells players where the sound truly begins is written last
-// q: 4 is plain, 6 is for what is heard from afar
-const mp3 = (q, ...x) => {
+// q: 4 is plain, 6 is for what is heard from afar, 7 if it lasts, 9 for what goes on and on there
+const mp3 = (q, sr, ...x) => {
   const f = path.join(os.tmpdir(), `hadal-${process.pid}-${threadId}.mp3`),
-    r = spawnSync('ffmpeg', ['-v', 'error', '-i', '-', ...(x.length > 1 ? ['-ar', '32000'] : []), '-c:a', 'libmp3lame', '-q:a', q, '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-y', f], { input: wav(...x), maxBuffer: 1 << 28 });
+    r = spawnSync('ffmpeg', ['-v', 'error', '-i', '-', '-ar', String(sr), '-c:a', 'libmp3lame', '-q:a', q, '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-y', f], { input: wav(...x), maxBuffer: 1 << 28 });
   if (r.status) throw Error('ffmpeg: ' + r.stderr);
   const b = fs.readFileSync(f);
   fs.unlinkSync(f);
@@ -115,12 +127,15 @@ if (!isMainThread) {
   parentPort.on('message', k => {
     const s = all[k];
     if (s.cell) {
-      const { x, vol, len } = compose(s);
-      return parentPort.postMessage({ k, vol, len, n: x[0].length, data: workerData.listen ? wav(...x) : mp3('5', ...x) });
+      const { x, vol, len } = s.hall ? answer(s) : compose(s);
+      return parentPort.postMessage({ k, vol, len, n: x[0].length, data: workerData.listen ? wav(...x) : mp3(s.hall ? '3' : '5', 32000, ...x) });
     }
     const { x, vol } = render(s),
-      data = workerData.listen ? wav(x) : mp3(/amb_/.test(s.pack) ? '6' : '4', x);
-    parentPort.postMessage({ k, vol, n: x.length, rate: rate(x), data });
+      keep = rate(x),
+      far = /amb_/.test(s.pack) || s.q.far,
+      long = far && (s.q.loop || x.length > 1.2 * D.SR),
+      sr = long ? keep : D.SR; // what lasts long: its file holds no more than will be kept of it
+    parentPort.postMessage({ k, vol, n: x.length, rate: keep, sr, data: workerData.listen ? wav(x) : mp3(!far ? '4' : s.q.loop ? '9' : long ? '7' : '6', sr, x) });
   });
 } else {
   const all = await recipes(),
@@ -158,7 +173,8 @@ if (!isMainThread) {
         m = done[k];
       if (s.cell) {
         fs.writeFileSync(path.join(OUT, s.id + '.mp3'), m.data);
-        cells[s.id] = { f: s.id + '.mp3', n: m.n, sr: 32000, vol: m.vol, len: +m.len.toFixed(6), pre: 0.14, bpm: s.q.bpm, beats: s.q.beats, rate: 24000 };
+        cells[s.id] = { f: s.id + '.mp3', n: m.n, sr: 32000, vol: m.vol, len: +m.len.toFixed(6) };
+        Object.assign(cells[s.id], s.hall ? { pre: 0, rate: 0 } : { pre: 0.14, bpm: s.q.bpm, beats: s.q.beats, rate: 24000 });
         continue;
       }
       const p = (packs[s.pack] = packs[s.pack] || { f: s.pack + '.bin', at: {} }),
@@ -167,7 +183,7 @@ if (!isMainThread) {
         data = Buffer.from(m.data);
       b.push(data);
       // offset, bytes, gain, loudness, samples at 44100, rate to keep it at, rate of the file, seconds of the loop
-      p.at[s.id] = [at, data.length, m.vol, s.q.lufs, m.n, m.rate, D.SR, s.q.loop || 0];
+      p.at[s.id] = [at, data.length, m.vol, s.q.lufs, m.n, m.rate, m.sr, s.q.loop || 0];
     }
     for (const p in bin) fs.writeFileSync(path.join(OUT, packs[p].f), Buffer.concat(bin[p]));
     const f = path.join(OUT, 'index.json');

@@ -111,6 +111,7 @@ class Feet {
       max: 0.95, // a foot is dragged rather than left further behind than this
       free: max(1, o.homes.length >> 1), // feet allowed off the ground at once while standing
       toe: 0.1, // toes turned out
+      turn: null, // or, while it stands, how far each foot is turned
       stagger: 1, // how much of the standing feet's fore and aft offset is kept while it walks. On two legs a guard's back foot would trail for ever
       span: 9, // a planted foot is never asked to reach further than this before or behind the body: past it the hips would have to sink
       ...o,
@@ -134,6 +135,8 @@ class Feet {
       dur: 0.25,
       from: [0, 0, 0],
       fy: 0,
+      ty: 0,
+      fp: 0,
       done: false,
       own: false,
       ox: 0,
@@ -154,13 +157,19 @@ class Feet {
       f.p[0] = pos[0] + c * h[0] + s * h[1];
       f.p[2] = pos[2] - s * h[0] + c * h[1];
       f.p[1] = ground(f.p[0], f.p[2]);
-      f.yaw = yaw + f.side * this.o.toe;
+      f.yaw = yaw + this.out(i, 0);
       f.pit = f.up = 0;
       f.on = true;
       f.u = 1;
       f.own = f.done = false;
     });
     this.fresh = this.go = false;
+  }
+  // which way foot i points, from the body: as the stance has it while it stands, straight ahead with the toes a little out once it walks
+  out(i, sp) {
+    const o = this.o,
+      t = this.f[i].side * o.toe;
+    return o.turn ? lerp(o.turn[i], t, smooth(0.5, 2.4, sp)) : t;
   }
   lift(f, dur) {
     f.on = false;
@@ -171,6 +180,8 @@ class Feet {
     f.from[1] = f.p[1];
     f.from[2] = f.p[2];
     f.fy = f.yaw;
+    f.ty = 0;
+    f.fp = f.pit;
   }
   down(f, i, k) {
     f.on = true;
@@ -195,26 +206,49 @@ class Feet {
       c = cos(yaw),
       go = !want && sp > 0.22;
     if (go && !this.go) {
-      // set off with the foot that trails furthest behind the way it is going
+      // set off with the foot that is in the air already, or else the one that trails furthest behind the way it is going
       let k = 0,
-        m = 1e9;
+        m = 1e9,
+        u = 0;
       this.f.forEach((f, i) => {
-        const d = (f.p[0] - pos[0]) * vx + (f.p[2] - pos[2]) * vz;
+        const d = f.on ? (f.p[0] - pos[0]) * vx + (f.p[2] - pos[2]) * vz : -1e6 - f.u;
         if (d < m) {
           m = d;
           k = i;
+          u = f.on ? 0 : f.u;
         }
         f.done = false;
       });
-      this.ph = (duty + 0.002 - o.phase[k] + 2) % 1;
+      this.ph = (duty + 0.002 + (1 - duty) * u - o.phase[k] + 2) % 1;
     }
     this.go = go;
-    if (go) {
-      this.ph = (this.ph + dt / T) % 1;
-      this.stood = 0;
-    } else this.stood += dt;
     this.air = 0;
     for (let i = 0; i < this.n; i++) if (!this.f[i].on) this.air++;
+    const A = (duty * T * max(sp, 0.35)) / 2; // it sets a foot down this far ahead of where it stands, and picks it up as far behind
+    let beat = dt / T;
+    if (go) {
+      // Shoved, setting off or changing its mind, it has a foot further behind than the beat would have it: the beat hurries until they agree,
+      // and with nothing else in the air a foot that is much too far behind goes at once.
+      let late = 0;
+      for (let i = 0; i < this.n; i++) {
+        const f = this.f[i],
+          h = o.homes[i],
+          q = (this.ph + o.phase[i]) % 1;
+        if (!f.on || q >= duty) continue;
+        const x = f.p[0] - pos[0] - c * h[0] - s * h[1] * o.stagger,
+          z = f.p[2] - pos[2] + s * h[0] - c * h[1] * o.stagger,
+          back = -(x * vx + z * vz) / sp,
+          e = hypot(max(0, back), (x * vz - z * vx) / sp) / A;
+        late = max(late, (back / A + 1) * duty * 0.5 - q);
+        if (e > 1.25 && !this.air) {
+          this.ph = (this.ph + duty - q) % 1;
+          this.air++;
+        }
+      }
+      beat *= 1 + clamp((late - 0.04) * 8, 0, 1.7);
+      this.ph = (this.ph + beat) % 1;
+      this.stood = 0;
+    } else this.stood += dt;
     if (this.drag) {
       // pulled along: feet trail on their toes, never lifted
       for (let i = 0; i < this.n; i++) {
@@ -261,7 +295,7 @@ class Feet {
               hz = h[1] + f.rz,
               ex = pos[0] + c * hx + s * hz - f.p[0],
               ez = pos[2] - s * hx + c * hz - f.p[2],
-              e = hypot(ex, ez) / o.reach + abs(wrapA(yaw + f.side * o.toe + f.ry - f.yaw)) / o.twist,
+              e = hypot(ex, ez) / o.reach + abs(wrapA(yaw + this.out(i, 0) + f.ry - f.yaw)) / o.twist,
               m = this.stood > 0.45 ? e * 1.9 : e; // having stopped, it tidies its stance
             if (m > 1 && m > wm) {
               wm = m;
@@ -270,8 +304,9 @@ class Feet {
           }
         } else {
           // in the air: the place it will land is worked out afresh every frame, so it always lands under a moving body
-          f.u += dt / f.dur;
-          const left = max(0, 1 - f.u) * f.dur,
+          const du = go ? min(dt / 0.09, beat / (1 - duty)) : dt / f.dur;
+          f.u += du;
+          const left = (max(0, 1 - f.u) * dt) / du,
             y2 = yaw + w * left,
             s2 = sin(y2),
             c2 = cos(y2),
@@ -283,7 +318,7 @@ class Feet {
             i,
             pos[0] + vx * k + c2 * hx + s2 * hz,
             pos[2] + vz * k - s2 * hx + c2 * hz,
-            y2 + f.side * o.toe + (go ? 0 : f.ry),
+            y2 + this.out(i, go ? sp : 0) + (go ? 0 : f.ry),
             run,
             ground,
             go,
@@ -326,8 +361,10 @@ class Feet {
     f.p[2] = lerp(f.from[2], tz, e);
     f.p[1] = lerp(f.from[1], ground(tx, tz), e);
     f.up = lf * pow(sin(PI * pow(u, 0.82)), 1.15);
-    f.yaw = f.fy + wrapA(ty - f.fy) * e;
-    f.pit = go ? lerp(lerp(0.55, 1.15, run), -0.22, smooth(0, 0.8, u)) : sin(PI * u) * 0.3;
+    // the way it began to turn is the way it goes on turning, however far the body spins meanwhile
+    f.ty += wrapA(ty - f.fy - f.ty);
+    f.yaw = f.fy + f.ty * e;
+    f.pit = lerp(f.fp, go ? lerp(lerp(0.55, 1.15, run), -0.22, smooth(0, 0.8, u)) : sin(PI * u) * 0.3, smooth(0, go ? 0.2 : 0.5, u));
     if (f.u >= 1) {
       f.p[1] = ground(f.p[0], f.p[2]);
       this.down(f, i, go ? 1 : 0.4);
@@ -336,9 +373,12 @@ class Feet {
   obey(dt, f, i, t, pos, yaw, s, c, vx, vz, ground) {
     const o = this.o,
       wx = pos[0] + c * t[0] + s * t[2],
-      wz = pos[2] - s * t[0] + c * t[2];
+      wz = pos[2] - s * t[0] + c * t[2],
+      // faster than anything can step it leaps. The foot it pushes off from stays until the leg is out, and then both go with the body
+      sp = hypot(vx, vz),
+      leap = f.own ? sp > 4.5 : sp > 6 && (wx - f.p[0]) * vx + (wz - f.p[2]) * vz > 0.12 * sp;
     f.done = false;
-    if (t[1] > 0.012 && (f.on || f.own || f.u > 0.6)) {
+    if (leap || (t[1] > 0.012 && (f.on || f.own || f.u > 0.6))) {
       // the pose has this foot in the air
       if (!f.own) {
         f.own = true;
@@ -346,15 +386,15 @@ class Feet {
         f.ox = f.p[0] - wx;
         f.oz = f.p[2] - wz;
       }
-      const k = exp(-13 * dt);
+      const k = exp((leap ? -24 : -13) * dt);
       f.ox *= k;
       f.oz *= k;
       f.p[0] = wx + f.ox;
       f.p[2] = wz + f.oz;
       f.p[1] = damp(f.p[1], ground(f.p[0], f.p[2]), 20, dt);
-      f.up = damp(f.up, t[1], 30, dt);
+      f.up = damp(f.up, leap ? max(t[1], 0.05) : t[1], 30, dt);
       f.yaw = dampA(f.yaw, yaw + t[3], 16, dt);
-      f.pit = damp(f.pit, t[4], 22, dt);
+      f.pit = damp(f.pit, leap && t[2] > 0.3 ? t[4] - 0.3 : t[4], 22, dt); // the one in front comes down on its heel
       return;
     }
     if (f.own) {

@@ -3,7 +3,7 @@ import { V, TAU, ball, bar, box, clamp, curve, cut, drum, fbm, frame, hash, lath
 import { sheet } from '../mesh.mjs';
 const { sin, cos, abs, max, min, atan2, hypot, floor } = Math;
 
-export const LAY = { stone: 0, sand: 1, bone: 2, iron: 3, brass: 4, cloth: 5, leather: 6, skin: 7, slime: 8, reef: 9, wood: 10, nacre: 11, mail: 12, kelp: 13, rope: 14, flesh: 15, glass: 16, fish: 17, wax: 18, tar: 19, gilt: 20, barnacle: 21, net: 22, slag: 23, soot: 24, velvet: 25, wool: 26, ivory: 27, marrow: 28, moss: 29, leaf: 30, oilskin: 31, silver: 32, membrane: 33, plaster: 34, scale: 35, lime: 36 };
+export const LAY = { stone: 0, sand: 1, bone: 2, iron: 3, brass: 4, cloth: 5, leather: 6, skin: 7, slime: 8, reef: 9, wood: 10, nacre: 11, mail: 12, kelp: 13, rope: 14, flesh: 15, glass: 16, fish: 17, wax: 18, tar: 19, gilt: 20, barnacle: 21, net: 22, slag: 23, soot: 24, velvet: 25, wool: 26, ivory: 27, marrow: 28, moss: 29, leaf: 30, oilskin: 31, silver: 32, membrane: 33, plaster: 34, scale: 35, lime: 36, steel: 37 };
 // colour that is never flat: broad stains and small ones
 export const stain = (amount = 0.35, size = 5, seed = 1) => (x, y, z) => 1 - amount * 0.5 + amount * fbm(x * size, y * size, z * size, 4, seed);
 export const M = {

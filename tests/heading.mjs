@@ -7,7 +7,7 @@ import { HOME, load, sizes, envField } from '../tools/genload.mjs';
 
 const count = Number(process.argv[2] || 128);
 assert(Number.isSafeInteger(count) && count > 0, 'expected a positive seed count');
-const X = load(), field = envField(), dice = new X.Chance(17);
+const X = load(',Registry'), field = envField(), dice = new X.Chance(17);
 X.setSizes(sizes());
 const copy = o => JSON.parse(JSON.stringify(o));
 const scripts = JSON.parse(fs.readFileSync(HOME + '/src/manifest.json')).scripts;
@@ -15,7 +15,7 @@ const src = scripts.filter(s => s.startsWith('story/')).map(s => fs.readFileSync
 const G = {};
 let save;
 const story = vm.runInNewContext(src + '\nStory', {
-  G, console, min: Math.min, max: Math.max, floor: Math.floor, random: () => dice.rnd(),
+  G, console, Registry: X.Registry, Chance: X.Chance, min: Math.min, max: Math.max, floor: Math.floor, random: () => dice.rnd(),
   Bus: { on() {}, emit() {} },
   Save: { part(id, part) { if (id === 'story') save = part; } },
 });

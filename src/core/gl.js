@@ -78,7 +78,7 @@ class Program {
       // Every field set() will ever write is here from the start, so that all uniforms of all programs have one shape, and `kind` says which
       // call uploads it without asking the context for its constants at every set.
       const t = a.type,
-        kind = t === gl.FLOAT ? 1 : t === gl.FLOAT_VEC2 ? 2 : t === gl.FLOAT_VEC3 ? 3 : t === gl.FLOAT_VEC4 ? 4 : t === gl.FLOAT_MAT4 ? 5 : t === gl.INT || t === gl.BOOL ? 6 : 0;
+        kind = t === gl.FLOAT ? 1 : t === gl.FLOAT_VEC2 ? 2 : t === gl.FLOAT_VEC3 ? 3 : t === gl.FLOAT_VEC4 ? 4 : t === gl.FLOAT_MAT4 ? 5 : t === gl.INT || t === gl.BOOL ? 6 : t === gl.UNSIGNED_INT_VEC4 ? 7 : 0;
       this.u[k] = { l, t, n: a.size, kind, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null };
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
         const slot = Program.fixed[k] ?? unit++;
@@ -145,6 +145,9 @@ class Program {
         break;
       case 6:
         gl.uniform1i(u.l, v);
+        break;
+      case 7:
+        gl.uniform4uiv(u.l, v);
         break;
     }
     return this;
@@ -217,6 +220,17 @@ class Target {
     if (o.color !== false) {
       this.c = texture({ w, h, ...(o.color || HDR()), filter: o.filter, wrap: o.wrap });
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.c.t, 0);
+      if (o.also) {
+        // a second picture, written in the same pass. A driver that cannot mix the two formats gets the first one twice
+        this.all = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
+        gl.drawBuffers(this.all);
+        for (const ifmt of [o.also, (o.color || HDR()).ifmt]) {
+          this.e && this.e.free();
+          this.e = texture({ w, h, ifmt });
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.e.t, 0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break;
+        }
+      }
     } else {
       gl.drawBuffers([gl.NONE]);
       gl.readBuffer(gl.NONE);
@@ -239,11 +253,12 @@ class Target {
   bind(fresh) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f);
     gl.viewport(0, 0, this.w, this.h);
-    if (fresh && this.c) gl.invalidateFramebuffer(gl.FRAMEBUFFER, (Target.CA = Target.CA || [gl.COLOR_ATTACHMENT0]));
+    if (fresh && this.c) gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.all || (Target.CA = Target.CA || [gl.COLOR_ATTACHMENT0]));
     return this;
   } // fresh: tile GPUs need not load the old picture
   free() {
     this.c && this.c.free();
+    this.e && this.e.free();
     this.d && this.d.free();
     this.r && gl.deleteRenderbuffer(this.r);
     gl.deleteFramebuffer(this.f);

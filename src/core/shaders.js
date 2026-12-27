@@ -21,17 +21,19 @@ float twine(float a,float b){a*=a;b*=b;return .29*(a+b)+2.1*a*b;}
 float web(vec2 s){return twine(texture(uCau,s*.050+vec2(.010,.006)*uT).r,texture(uCau,mat2(.0402,.0536,-.0536,.0402)*s-vec2(.008,.011)*uT).r);}
 // a roof of leaves lets the light through in holes, and the holes wander
 float roof(vec2 s){float n=texture(uCau,s*.021+uCur.xy*.03*sin(uT*.31)).b*.6+texture(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47)).a*.4;return mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w);}
+// and for whoever knows how coarse a look it wants: l is the mip of the wide holes, k of the small ones
+float roof(vec2 s,float l,float k){float n=textureLod(uCau,s*.021+uCur.xy*.03*sin(uT*.31),l).b*.6+textureLod(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47),k).a*.4;return mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w);}
 float cookie(vec3 p){vec2 s=seaP(p);float big=texture(uCau,s*.0075+vec2(.0021,-.0013)*uT).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.30+3.4*web(s))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
 // the same light for a shader that asks only where the sun reaches. It brings s=seaP(p) and l, the mip that texture() would choose for s itself (log2 of the steeper slope of s in texels), found where every pixel passes. Each tap is s scaled, so its mip is l plus the log2 of its scale
 float cookieL(vec2 s,float l){float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,l-7.0589).g;
- if(uCur.w>0.){float n=textureLod(uCau,s*.021+uCur.xy*.03*sin(uT*.31),l-5.5735).b*.6+textureLod(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47),l-4.2379).a*.4;big=(big+.17)*mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w)-.17;}
+ if(uCur.w>0.)big=(big+.17)*roof(s,l-5.5735,l-4.2379)-.17;
  float a=textureLod(uCau,s*.050+vec2(.010,.006)*uT,l-4.3219).r,b=textureLod(uCau,mat2(.0402,.0536,-.0536,.0402)*s-vec2(.008,.011)*uT,l-3.8997).r;
  return (.30+3.4*twine(a,b))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
-float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b;c*=sqrt(c)*7.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
+float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b;c*=sqrt(c)*7.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s,2.,3.)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
 vec3 fogCol(vec3 d){float g=max(dot(d,uL),0.),g2=g*g,g8=g2*g2;g8*=g8;return mix(uFogA,uFogB,clamp(g2*g*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*(g8*g8*g8)*.035;}
 // underside of the hanging sea
 vec3 sky(vec3 d,vec3 eye){vec3 fc=fogCol(normalize(vec3(d.x,max(d.y,.0),d.z)));if(d.y<.012)return fc;float t=(SEA-eye.y)/d.y;vec2 p=eye.xz+d.xz*t;
- vec2 n=(texture(uCau,p*.0105+vec2(.0035,.0021)*uT).ba-.5)*1.1+(texture(uCau,p.yx*.034-vec2(.006,.0045)*uT).ab-.5)*.62;float lod=clamp(log2(t*.02),0.,4.);n/=1.+lod*.55;
+ vec2 n=(texture(uCau,p*.0105+vec2(.0035,.0021)*uT).ba-.5)*1.1+(texture(uCau,p.yx*.034-vec2(.006,.0045)*uT).ab-.5)*.62;float lod=clamp(log2(t*.02)-log2(max(d.y,.01))*smoothstep(.6,.15,d.y),0.,8.);n/=1.+lod*.55;
  vec3 N=normalize(vec3(n.x,-1.,n.y));float c=1.-clamp(dot(-d,N),0.,1.),c2=c*c;float fr=.02+.98*(c2*c2*c);
  vec3 r=refract(d,N,.7518);vec3 lw=normalize(vec3(uL.x*.75,uL.y,uL.z*.75));float s=max(dot(r,lw),0.);
  // whole powers of s by squaring: s3 s6 s8 s60 s900
@@ -60,11 +62,13 @@ float visAt(vec3 p){float a=texture(uVis,clamp((p-uVLo)/uVSz,.01,.99)).r;if(uVis
 `;
 // Rotate one fixed disk per pixel. Emit literal offsets to avoid both
 // dynamic array indexing and a trigonometric call for each shadow tap.
-function shadowTaps(n, spiral) {
+// moving: the map of the moving things is kept as a page cut out of the whole (ShadowGrid). The tap is worked out where it always
+// was, then carried on to the page.
+function shadowTaps(n, spiral, moving) {
   return Array.from({ length: n }, (_, i) => {
     const a = Math.fround(i * Math.fround(spiral ? 2.39996 : 1.5708)), r = spiral ? Math.sqrt((i + 0.5) / n) : 1.5;
     const v = 'vec2(' + (r * Math.cos(a)).toFixed(10) + ',' + (r * Math.sin(a)).toFixed(10) + ')';
-    return 'r+=texture(tex,vec3(s.xy+' + v + '*spin,s.z));';
+    return 'r+=texture(tex,vec3(' + (moving ? '(s.xy+' + v + '*spin-uPage.xy)*uPage.z' : 's.xy+' + v + '*spin') + ',s.z));';
   }).join('\n');
 }
 const GLSL_LIGHT = `
@@ -98,6 +102,21 @@ float shadowFade(sampler2DShadow tex,vec3 s,mat2 spin){
  ${shadowTaps(4,false)}
  return r*.25;
 }
+// the moving things' map: uCast has a bit for each cell of 32 by 32 that anything is drawn into or beside (row y is word y); a point
+// in any other cell is lit, as the empty map would have answered. uPage: where the page that is kept begins, and how many times
+// it goes into the whole
+uniform highp uvec4 uCast[8];uniform vec3 uPage;
+float movingDisk(sampler2DShadow tex,vec3 s,mat2 spin){
+ float r=0.;
+ #ifdef HQ
+ ${shadowTaps(8,true,true)}
+ return r*.125;
+ #else
+ ${shadowTaps(4,true,true)}
+ return r*.25;
+ #endif
+}
+bool mayCast(vec2 uv){ivec2 t=clamp(ivec2(uv*32.),ivec2(0),ivec2(31));return (uCast[t.y>>2][t.y&3]&(1u<<uint(t.x)))!=0u;}
 float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
  vec3 q=p+n*(.035+.05*(1.-nl)),s=(uMS*vec4(q,1.)).xyz*.5+.5;
  mat2 spin=r2((ign(fc)+uFrm)*TAU);float sh=1.;
@@ -108,8 +127,8 @@ float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
   sh=mix(sh,s2,uShK);
  }
  s=(uMD*vec4(p+n*.018,1.)).xyz*.5+.5;
- if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997))))
-  sh*=shadowDisk(uShD,vec3(s.xy,s.z-.0012),spin*(1.9*uShT.y));
+ if(sh>0.&&all(greaterThan(s.xy,vec2(.003)))&&all(lessThan(s,vec3(.997)))&&mayCast(s.xy))
+  sh*=movingDisk(uShD,vec3(s.xy,s.z-.0012),spin*(1.9*uShT.y));
  return sh;}
 `;
 // ─── uber vertex shader: SKIN | INST | plain, REFL / DEPTH variants
@@ -212,7 +231,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -245,7 +264,7 @@ void clothPaint(inout vec3 alb,inout float rough,inout float metal,inout float e
  float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao=mix(.55,1.,smoothstep(0.,.35,u.y));}
 #endif
 // dx, dy: the slopes of p, taken by the caller where every pixel passes
-vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);
+vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);dx+=dx*uMip.y;dy+=dy*uMip.y;
  if(w.x>.04){vec4 a=textureGrad(uDet,vec3(p.zy,l),dx.zy,dy.zy);vec2 t=a.xy*2.-1.;dn+=vec3(0.,t.y,t.x)*w.x;r+=a*w.x;}
  if(w.y>.04){vec4 a=textureGrad(uDet,vec3(p.xz,l),dx.xz,dy.xz);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
  if(w.z>.04){vec4 a=textureGrad(uDet,vec3(p.xy,l),dx.xy,dy.xy);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
@@ -257,12 +276,12 @@ void main(){
  vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
  #ifdef PIC
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
- if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.)),b=texture(uPic,vec3(vPc,1.));nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
+ if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
  #endif
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
  vec4 a1=texture(uArt,vU),a2=texture(uArt2,vU);if(a1.a<.5)discard;alb=a1.rgb*a1.rgb*uTint;rough=max(a2.r,.06);metal=a2.g;em=a2.b;sss=.18;
- {vec2 e=1.2/vec2(textureSize(uArt2,0));n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
+ {vec2 e=1.2/vec2(textureSize(uArt2,0));nm=n0=normalize(vec3((texture(uArt2,vU-vec2(e.x,0.)).a-texture(uArt2,vU+vec2(e.x,0.)).a)*1.6,(texture(uArt2,vU-vec2(0.,e.y)).a-texture(uArt2,vU+vec2(0.,e.y)).a)*1.6,1.));}
  #elif defined(CLOTH)
  clothPaint(alb,rough,metal,em,sss,ao);
  #endif
@@ -279,10 +298,20 @@ void main(){
   float fp=max(length(bx),length(by))*float(textureSize(uDet,0).x);if(dt.b<mix(.20,.62*ign(gl_FragCoord.xy)+.02,smoothstep(1.2,5.,fp)))discard;}
  #endif
  #ifdef TERRAIN
+ float bare=0.,lain=0.;
  // the rock shows where its hollows are deeper than the ground's. No hollow is deeper than 1: where even that would not bring it out, do not ask for it
- if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);}metal=0.;
+ if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
  #endif
  vec3 n1=normalize(nm+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
+ #ifdef TERRAIN
+ // What lies about on the ground, in drifts that gather in hollows and at the foot of things. Every piece has a rank: a thin scatter shows the first
+ // of them whole and leaves out the rest, down to the shade they throw. Far off, where pieces are smaller than pixels, they count by their number
+ if(uCoat.z>0.){vec4 nz=texture(uCau,vP.xz*.045+.31);float cov=min(uCoat.z+((nz.b-.5)*1.5+(nz.a-.5)*.7)*uCoat.w+(1.-vK.r)*.45,1.)*(1.-bare)*smoothstep(.55,.85,n0.y);
+  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=textureGrad(uDet,vec3(g,uCoat.x),gx+gx*uMip.y,gy+gy*uMip.y);
+   float t=1.-.82*cov,la=length(gx),lb=length(gy),far=smoothstep(1.2,6.,max(min(la,lb),max(la,lb)*.35)*float(textureSize(uDet,0).x));lain=mix(clamp((c.b-t)/.035+.5,0.,1.),cov*.85,far);
+   float under=clamp((c.b*5.26-t)/(1.05-t),0.,1.)*step(c.b,.2)*(1.-far);float h=clamp(c.a,0.,1.)*3.;vec4 hue=h<1.?mix(uHues[0],uHues[1],h):h<2.?mix(uHues[1],uHues[2],h-1.):mix(uHues[2],uHues[3],h-2.);
+   alb=mix(alb*(1.-.55*under),mix(hue.rgb*mix(.5,1.2,smoothstep(.25,.85,c.b)),alb,.15),lain);rough=mix(rough,hue.a,lain);ao=mix(ao*(1.-.35*under),vK.r,lain);N=normalize(vR*normalize(nm+mix(dn*ds,vec3(c.x*2.-1.,0.,c.y*2.-1.),lain)));}}
+ #endif
  #endif
  if(!gl_FrontFacing)N=-N;
  vec3 Ng=normalize(vR*n0);
@@ -327,6 +356,9 @@ ${GORE.g}
  vec3 col=vec3(0);
  // clear wet skin over the surface: levels the small relief, adds its own tight highlight
  float coat=vF.x,fuzz=vF.y,thr=vF.z;${GORE.fc}
+ #ifdef TERRAIN
+ fuzz*=1.-lain;thr*=1.-lain;
+ #endif
  #ifdef REFL
  vec3 Nc=N;float ac=.05;
  #else
@@ -391,7 +423,7 @@ ${GORE.g}
  col+=fzr*amb*alb*2.2*ao;
  if(coat>0.)col+=coat*textureLod(uEnv,reflect(-V,Nc),1.2).rgb*(.12+.88*vis)*(.04+.96*fsch(vec3(0.),nvc).r)*aoS;
  if(thr>0.)col+=thr*alb*textureLod(uEnv,normalize(-V+N*.25),3.).rgb*(.2+.8*vis)*.9;
- // coloured emissive (alb carries colour), character rim and hit flash
+ // coloured emissive (alb carries colour), character rim (the colour of the bright water of the place) and hit flash
  if(vF.w==2.){ // cooled crust: heat shows only down in the cracks, and breathes
   #ifdef REFL
   float hot=em*.25;
@@ -405,14 +437,14 @@ ${GORE.g}
  // two lights that follow the camera round behind the subject, where the bright water is: they draw the outline of whatever is alive
  {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*(.30+.70*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
   col+=uRimC[i]*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
-  col+=uFx.z*iv3*mix(vec3(.25,.75,.8),alb,.2)*(.3+.7*vis)*ao*.6;}
+  col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
  #else
- col+=uFx.z*iv3*mix(vec3(.25,.75,.8),alb,.2)*(.3+.7*vis)*ao;
+ col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
  #endif
  col=mix(col,uFlash.rgb,uFlash.a*(.25+.75*iv*sqrt(iv)));
  #endif
  #if defined(TERRAIN)||defined(RINGS)
- for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;float q=length(vP.xz-uRing[i].xy)-uRing[i].z;col+=uRgC*uRing[i].w*(exp(-q*q*5.)+.25*exp(-abs(q)*1.2)*step(q,0.));}
+ for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;float q=length(vP.xz-uRing[i].xy)-uRing[i].z;col+=uRgC*uRing[i].w*(exp(-q*q*5.)+.25*exp(-abs(q)*1.2)*(1.-smoothstep(-.3,.3,q)));}
  #endif
  #ifdef BORN
  col+=gold;
@@ -504,6 +536,8 @@ void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_Fra
  else if(ty==5.){float q=r-life;a=(exp(-q*q*260.)+.35*exp(-abs(q)*9.)*step(q,0.))*step(r,1.);}
  else if(ty==6.){float an=atan(vQ.y,vQ.x);float ray=.5+.5*cos(an*6.+sd*20.)*.6+.4*cos(an*11.+sd*9.);a=pow(max(1.-r,0.),2.6)*(.5+1.6*ray*ray);}
  else if(ty==7.){float n=texture(uCau,vQ*.22+sd*5.).b;a=smoothstep(.85,.55,r+(.5-n)*.95);}
+ else if(ty==9.){vec2 u=vQ*.21+vec2(sd*7.3,sd*3.1);float n=texture(uCau,u+vec2(.031,-.047)*uT).b*.6+texture(uCau,u*2.9-vec2(.06,.021)*uT).a*.4;float h=(1.-r*r)*1.2+(n-.5)*2.3-life*1.3;a=smoothstep(0.,.3,h);
+  c=mix(mix(vec3(.30,.022,.002),vec3(1.35,.27,.022),smoothstep(.04,.5,h)),vec3(2.7,1.25,.30),smoothstep(.45,1.15,h))*vC.rgb;}
  else{float e=smoothstep(1.,.86,r)*smoothstep(.55,.95,r);a=e*.8+.9*smoothstep(.22,.05,length(vQ-vec2(-.38,.42)));}
  float dist=length(vW-uEye);float fg=exp(-pow(dist*uFogD*.45,1.2));a*=soft*smoothstep(.15,.7,dist);o=vec4(c*a*fg*(al>0.?al:1.),al*a*fg);}`;
 // what floats in the air (src/core/air.js): places worked out here from nothing but a number, wrapped round the camera
@@ -563,7 +597,7 @@ float l0(vec2 p){return texture(uCau,p*.31+vec2(.02,-.013)*uT).b;}
 void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)hg=mix(hg,texture(uHgt2,(p-uHR2.xy)/uHR2.zw).r,uHgtK);float dep=-hg;vec4 px=vec4(dFdx(p),dFdy(p));float climb=length(vec2(dFdx(hg),dFdy(hg)))/max(length(px),1e-4);if(dep<-.012)discard;vec3 V=uEye-vP;float dist=length(V);V/=dist;
  float chop=0.;vec2 n=wv(p).xy*(.35+.65*smoothstep(0.,.25,dep));vec2 ru=(p-uRR.xy)/uRR.z+.5;if(all(greaterThan(ru,vec2(.01)))&&all(lessThan(ru,vec2(.99)))){float e=1./float(textureSize(uRip,0).x);float hx=texture(uRip,ru+vec2(e,0.)).r-texture(uRip,ru-vec2(e,0.)).r,hy=texture(uRip,ru+vec2(0.,e)).r-texture(uRip,ru-vec2(0.,e)).r;n+=vec2(hx,hy)*1.5;chop=abs(texture(uRip,ru).r)+length(vec2(hx,hy))*1.5;}
  if(uRain>0.&&dist<13.){float k=uRain*smoothstep(13.,5.,dist);vec3 a=lift(p,2.1),b=lift(p.yx+3.7,3.3);n+=(a.xy+b.yx*.8)*.55*k;}
- float glow=0.;for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;vec2 dd=p-uRing[i].xy;float l=length(dd),q=l-uRing[i].z;float g=exp(-q*q*5.);n+=dd/max(l,.01)*q*g*1.6*uRing[i].w;glow+=uRing[i].w*(g+.2*exp(-abs(q)*1.1)*step(q,0.));}
+ float glow=0.;for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;vec2 dd=p-uRing[i].xy;float l=length(dd),q=l-uRing[i].z;float g=exp(-q*q*5.);n+=dd/max(l,.01)*q*g*1.6*uRing[i].w;glow+=uRing[i].w*(g+.2*exp(-abs(q)*1.1)*(1.-smoothstep(-.3,.3,q)));}
  float fl=1./(1.+dist*.035);n*=fl;vec3 N=normalize(vec3(-n.x,1.,-n.y));float nv=clamp(dot(N,V),.001,1.),iv=1.-nv,iv2=iv*iv;float F=.022+.978*(iv2*iv2*iv);
  vec2 sc=gl_FragCoord.xy/uRes;vec3 rf=texture(uRef,vec2(sc.x,sc.y)+vec2(n.x,-abs(n.y))*vec2(.55,.8)).rgb;vec3 R=reflect(-V,N);if(uRefOn<.5)rf=textureLod(uEnv,vec3(R.x,abs(R.y),R.z),1.).rgb;
  // as on the ground: no caustics where the water lies in full shade
@@ -588,34 +622,39 @@ const FS_VOL =
   `
 #ifdef GLOW
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
-#define FRN (.35+1.3*texture(uCau,q.xz*.09+vec2(q.y*.16,-uT*.05)).g)
+#define FRN (.35+1.3*textureLod(uCau,q.xz*.09+vec2(q.y*.16,-uT*.05),lg-3.47).g)
 #else
 #define FRN 1.
 #endif
-in vec2 uv;out vec4 o;uniform sampler2D uZ;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec3 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;
+in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec3 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;
 // banks of ground that has not decided: thick, slow, dark. The front of the light eats them away
-float siltAt(vec3 q){float s=0.;for(int i=0;i<uSln;i++){float d=distance(q.xz,uSl[i].xy)/uSl[i].z;s=max(s,uSl[i].w*smoothstep(1.,.35,d));}
- if(s<=0.)return 0.;if(uFront.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFront.xy)-uFront.z),uFront.w);float n=texture(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT).g,m=texture(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT).g;
+float siltAt(vec3 q,float lg){float s=0.;for(int i=0;i<uSln;i++){float d=distance(q.xz,uSl[i].xy)/uSl[i].z;s=max(s,uSl[i].w*smoothstep(1.,.35,d));}
+ if(s<=0.)return 0.;if(uFront.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFront.xy)-uFront.z),uFront.w);float n=textureLod(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT,lg-4.54).g,m=textureLod(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT,lg-3.1).g;
  return s*smoothstep(.55,1.25,n*.62+m*.50+s*.55-max(q.y-2.2,0.)*.075+.35*exp(-max(q.y,0.)*1.4));}
-void main(){float z=texture(uZ,uv).r;vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=h.xyz/h.w;vec3 d=p-uEye;float T=length(d);d/=T;bool skyp=z>=.99999;float TT=min(T,skyp?120.:T);
- float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d);float pt=0.;
- for(int i=0;i<N;i++){float u=(float(i)+j)/float(N);float t=M*u*u*.55+M*u*.45;float dt=t-pt;pt=t;vec3 q=uEye+d*t;float den=uFogD*(uMist.x+uMist.y*exp(-max(q.y,0.)*uMist.z));den*=.45+1.1*texture(uCau,q.xz*.021+vec2(q.y*.013,-q.y*.02)+vec2(.004,.002)*uT).g;
+void main(){
+ // each small pixel stands for a square of the picture and follows its farthest corner. So a rope is never in it, here or there along its length, and FS_COMP can treat the whole rope alike
+ vec2 cr=.375*vec2(dFdx(uv.x),dFdy(uv.y)),cl=vec2(cr.x,-cr.y);float z=max(max(texture(uZ,uv+cr).r,texture(uZ,uv-cr).r),max(texture(uZ,uv+cl).r,texture(uZ,uv-cl).r));
+ vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=h.xyz/h.w;vec3 d=p-uEye;float T=length(d);d/=T;float TT=min(T,120.);
+ float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d),S=fc;float pt=0.,den=0.,sum=0.,far=0.;
+ for(int i=0;i<N;i++){float u=(float(i)+j)/float(N);float t=M*u*u*.55+M*u*.45;float dt=t-pt,lg=log2(dt*256.);pt=t;vec3 q=uEye+d*t;den=uFogD*(uMist.x+uMist.y*exp(-max(q.y,0.)*uMist.z));den*=.45+1.1*textureLod(uCau,q.xz*.021+vec2(q.y*.013,-q.y*.02)+vec2(.004,.002)*uT,lg-5.57).g;
   float sh=seaSh1(q,.0008);float vis=visAt(q);
-  // No caustic taps in full shade. Keep roof() in uniform control flow
-  // when a canopy is active because its mip selection uses derivatives.
-  vec3 S=fc*(.25+.75*vis)*.72;
-  if(uCur.w>0.||sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21;
+  // no taps of the light in full shade. The mips are chosen by hand: steps of neighbouring rays lie far apart, and their slopes say nothing
+  S=fc*(.25+.75*vis)*.72;
+  if(sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21*mix(.2,1.,smoothstep(2.,12.,t)); // a shaft right before the eye would only wash out what it looks at
   #ifdef GLOW
   {vec3 u=(q-uGLo)/uGSz;if(all(greaterThan(u,vec3(0.)))&&all(lessThan(u,vec3(1.)))){vec3 g=texture(uGlow,u).rgb;S+=g*g*.55;}}
   #endif
-  if(uSln>0){float sl=siltAt(q);if(sl>0.){float sd=sl*1.15;vec3 l=q-uPL[0].xyz;vec3 lit=uSilt*(uAmbU*.42+uPC[0].rgb*2.6/(dot(l,l)+1.2));S=mix(S,lit,sd/(sd+den));den+=sd;}}
+  if(uSln>0){float sl=siltAt(q,lg);if(sl>0.){float sd=sl*1.15;vec3 l=q-uPL[0].xyz;vec3 lit=uSilt*(uAmbU*.42+uPC[0].rgb*2.6/(dot(l,l)+1.2));S=mix(S,lit,sd/(sd+den));den+=sd;}}
   // the front itself: a low curtain of lit silt that runs outward
   if(uFront.w>.004){float fd=distance(q.xz,uFront.xy)-uFront.z+3.,w=exp(-fd*fd*(fd>0.?.5:.10))*exp(-max(q.y,0.)*.55)*uFront.w*smoothstep(46.,16.,uFront.z)*FRN;if(w>.004){acc+=tr*uBnC*w*min(dt,3.)*.085;}}
-  float ex=exp(-den*dt);acc+=tr*(1.-ex)*S;tr*=ex;}
- float R=TT-M;if(R>0.){float ex=exp(-R*uFogD*.55);acc+=tr*(1.-ex)*fc;tr*=ex;}
- if(skyp){tr=mix(1.,tr,smoothstep(.10,-.02,d.y));acc*=mix(.75,1.,smoothstep(.25,0.,d.y));}
- for(int i=0;i<uPN&&i<6;i++){vec3 c=uPL[i].xyz-uEye;float b=dot(c,d);float hh=sqrt(max(dot(c,c)-b*b,.012));float I=(atan((TT-b)/hh)+atan(b/hh))/hh;acc+=uPC[i].rgb*I*uFogD*.10*uPC[i].w;}
- o=vec4(acc,tr);}`;
+  float ex=exp(-den*dt);acc+=tr*(1.-ex)*S;tr*=ex;float l=acc.r+acc.g+acc.b;far+=(l-sum)*t;sum=l;}
+ // the last step stands for what is left before the wall too, or every point would lose another share of the water
+ {float ex=exp(-den*(M-pt));acc+=tr*(1.-ex)*S;tr*=ex;float l=acc.r+acc.g+acc.b;far+=(l-sum)*M;}
+ float R=TT-M;if(R>0.){float ex=exp(-R*uFogD*.55);vec3 a=tr*(1.-ex)*fc;acc+=a;far+=(a.r+a.g+a.b)*(M+.4*R);tr*=ex;}
+ for(int i=0;i<uPN&&i<6;i++){vec3 c=uPL[i].xyz-uEye;float b=dot(c,d);float hh=sqrt(max(dot(c,c)-b*b,.012));float I=(atan((TT-b)/hh)+atan(b/hh))/hh;vec3 a=uPC[i].rgb*I*uFogD*.10*uPC[i].w;acc+=a;far+=(a.r+a.g+a.b)*clamp(b,0.,TT);}
+ o=vec4(acc,tr);
+ // for FS_COMP: one over the distance of this point, and how far along the way to it the light in the water lies on the average
+ way=vec2((uNF.y-z*(uNF.y-uNF.x))/(uNF.x*uNF.y),far/max((acc.r+acc.g+acc.b)*TT,1e-6));}`;
 // ─── shade in corners and folds, from the depth alone (high tier). Noisy by itself; adding pictures up makes it smooth
 const FS_AO = `in vec2 uv;out vec4 o;uniform sampler2D uZ;uniform mat4 uIVP;uniform vec3 uEye;uniform vec2 uPrj;uniform float uFrm;float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec3 wp(vec2 u){vec4 h=uIVP*vec4(vec3(u,texture(uZ,u).r)*2.-1.,1.);return h.xyz/h.w;}
@@ -627,13 +666,32 @@ void main(){if(texture(uZ,uv).r>=.99995){o=vec4(1.);return;}vec3 p=wp(uv);float 
 const VS_OCC = `uniform mat4 uVP;uniform vec4 uB[48];uniform vec3 uEye;flat out vec4 vB;void main(){int i=gl_VertexID;ivec3 k=ivec3[36](ivec3(0,0,0),ivec3(1,1,0),ivec3(1,0,0),ivec3(1,1,0),ivec3(0,0,0),ivec3(0,1,0),ivec3(0,0,1),ivec3(1,0,1),ivec3(1,1,1),ivec3(1,1,1),ivec3(0,1,1),ivec3(0,0,1),ivec3(0,1,1),ivec3(0,1,0),ivec3(0,0,0),ivec3(0,0,0),ivec3(0,0,1),ivec3(0,1,1),ivec3(1,1,1),ivec3(1,0,0),ivec3(1,1,0),ivec3(1,0,0),ivec3(1,1,1),ivec3(1,0,1),ivec3(0,0,0),ivec3(1,0,0),ivec3(1,0,1),ivec3(1,0,1),ivec3(0,0,1),ivec3(0,0,0),ivec3(0,1,0),ivec3(1,1,1),ivec3(1,1,0),ivec3(1,1,1),ivec3(0,1,0),ivec3(0,1,1))[i];vB=uB[gl_InstanceID];gl_Position=uVP*vec4(vB.xyz+(vec3(k)*2.-1.)*vB.w*3.2,1.);}`;
 const FS_OCC = `flat in vec4 vB;out vec4 o;uniform sampler2D uZ;uniform mat4 uIVP;uniform vec2 uRes;void main(){vec2 uv=gl_FragCoord.xy/uRes;vec4 h=uIVP*vec4(uv*2.-1.,texture(uZ,uv).r*2.-1.,1.);vec3 p=h.xyz/h.w,d=vB.xyz-p;float l2=dot(d,d),R=vB.w*3.2;if(l2>R*R)discard;float l=sqrt(l2);
  float f=1.-l/R;o=vec4(vec3(clamp(.80*vB.w*vB.w/max(l2,vB.w*vB.w*.45)*clamp(d.y/l+.35,0.,1.),0.,.72)*f*f*(3.-2.*f)*1.25),1.);}`;
+// the light in the water v up to a part n of the way only. far says where along the way it lies on the average: near the eye most of it stays, and of a shaft that falls behind this point little
+const GLSL_SHARE = `vec4 share(vec4 v,float far,float n){return vec4(v.rgb*pow(min(n,1.),far/(1.01-min(far,1.))),pow(max(v.a,1e-4),min(n,4.)));}
+`;
 // ─── depth-aware blur of the light buffer, hides the march dither
-const FS_VBLUR = `in vec2 uv;out vec4 o;uniform sampler2D uV;uniform sampler2D uZ;uniform vec2 uNF;float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
-void main(){vec2 e=1./vec2(textureSize(uV,0));float z=lz(texture(uZ,uv).r);vec4 s=texture(uV,uv);float w=1.;for(int i=0;i<14;i++){float a=float(i)*2.39996,r=.9+sqrt(float(i)+.5)*.92;vec2 q=uv+vec2(cos(a),sin(a))*r*e;float zz=lz(texture(uZ,q).r);float k=exp(-abs(zz-z)/max(z,.5)*9.)*(1.-float(i)*.035);s+=texture(uV,q)*k;w+=k;}o=s/w;}`;
+const FS_VBLUR = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uV;uniform sampler2D uI;
+// uI holds one over the distance, which changes evenly along a plane. Past the reach of the shafts one distance is as good as another
+float at(vec2 q){return max(texture(uI,q).r,.0167);}
+void main(){vec2 e=1./vec2(textureSize(uV,0));float b=at(uv);vec4 s=texture(uV,uv);float w=1.;
+ // a floor seen along its length lies deeper with every row, and would only be blurred sideways: neighbours are held against the plane through this point, if there is one
+ float l=b-at(uv-vec2(e.x,0.)),r=at(uv+vec2(e.x,0.))-b,d=b-at(uv-vec2(0.,e.y)),u=at(uv+vec2(0.,e.y))-b;vec2 g=vec2(l*r>0.?(abs(l)<abs(r)?l:r):0.,d*u>0.?(abs(d)<abs(u)?d:u):0.);
+ // this spiral is fitted to ign(): the pattern that scatters the steps of the march all but adds up to nothing in it
+ for(int i=0;i<14;i++){float a=float(i)*2.3904+2.665;vec2 c=vec2(cos(a),sin(a))*(.338+sqrt(float(i)+.5)*.9652),q=uv+c*e,m=texture(uI,q).rg;float n=max(m.r,.0167),p=max(b+dot(g,c),.0167),k=exp(-abs(n-p)/min(n,p)*9.);vec4 v=texture(uV,q);
+  // the tip of a leaf has few neighbours at its own distance and would keep its grain. What lies behind it knows the water too: it lends the share up to here, as in FS_COMP
+  if(n<p*.9)v=share(v,m.g,max(m.r,.0083)/p),k=max(k,.3);
+  k*=1.-float(i)*.035;s+=v*k;w+=k;}o=s/w;}`;
 // ─── depth-aware upsample + composite
-const FS_COMP = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform vec2 uNF;float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
-void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float z=lz(texture(uZ,uv).r);vec4 s=vec4(0);float w=0.;for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;float zz=lz(texture(uZ,c).r);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(zz-z)/max(z,.1)*6.);s+=texture(uV,c)*k;w+=k;}s/=w;vec4 c=texture(uC,uv);
+const FS_COMP = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform sampler2D uI;uniform vec2 uNF;uniform vec3 uRise;uniform vec2 uTan;
+void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float d=texture(uZ,uv).r,near=max((uNF.y-d*(uNF.y-uNF.x))/(uNF.x*uNF.y),.0083);
+ vec4 s=vec4(0);float w=0.;vec2 m=vec2(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;vec2 g=texture(uI,c).rg;float n=max(g.r,.0083);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(n-near)/min(n,near)*6.);s+=texture(uV,c)*k;m+=vec2(n,g.g)*k;w+=k;}s/=w;m/=w;vec4 c=texture(uC,uv);
+ // the small picture of the shafts holds all the water in front of whatever is broad enough for it. A rope that hangs nearer gets the share up to its own distance
+ s=share(s,m.g,m.r/near);
+ // overhead the sea is seen through clear water
+ if(d>=.99999){vec2 n=uv*2.-1.;float y=dot(uRise,vec3(n,1.))/length(vec3(n*uTan,1.));s.a=mix(1.,s.a,smoothstep(.10,-.02,y));s.rgb*=mix(.75,1.,smoothstep(.25,0.,y));}
  #ifdef AO
+ #define lz(z) (uNF.x*uNF.y/(uNF.y-(z)*(uNF.y-uNF.x)))
+ float z=lz(d);
  // the shade is worked out for every fourth pixel from a few guesses each: sixteen neighbours together, those at the same depth, hide the grain
  if(c.a>.99){vec2 e=1./vec2(textureSize(uO,0));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,u).r*k;n+=k;}c.rgb*=a/n;}
  #else
@@ -667,6 +725,36 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,u
  vec3 y=a_(h),a=max(lo,m1-sd*mix(1.15,.85,body)),b=min(hi,m1+sd*mix(1.15,.85,body)),cc=(a+b)*.5,e=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/e);float mx=max(r.x,max(r.y,r.z));if(mx>1.)y=cc+d/mx;
  float mv=length((v-uv)*n),k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,.80,body);o=vec4(b_(mix(m,y,k)),1.);if(!(o.r>=0.))o=vec4(c.rgb,1.);}
 // Preserve identical history while the transparent pass edits only the display.
+void main(){resolveHistory();history=o;}`;
+// ─── the same, into a larger picture than the one that was drawn (R.up). Every pixel of the large one takes what the small one
+// has near it, the nearer the more, and keeps the weight of all it has gathered in the history's alpha: a pixel that lost its past
+// starts from the smooth small picture and is sharp again within a few frames. The shake has more places to stand (R.shake), and the
+// history is read where the pixel itself was, not where the shaken sample was
+const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
+vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
+vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
+void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize(uH,0)),ph=1./nh,rr=nh*px;
+ // the sample nearest this pixel, and how far off it stands, in pixels of the large picture
+ vec2 sp=(uv+uJit)*n,ce=floor(sp)+.5,d0=ce-sp,su=ce*px,e=d0*rr;vec4 c=texture(uC,su);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a,w=exp(-uUp.x*dot(e,e)),ws=w;vec3 cur=m*w;
+ #ifdef HQ
+ const int K=8;vec2 D[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),vec2(1,1),vec2(-1,1),vec2(1,-1),vec2(-1,-1));
+ #else
+ const int K=4;vec2 D[4]=vec2[4](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1));
+ #endif
+ float z=texture(uZ,su).r;vec2 zo=vec2(0.);
+ for(int i=0;i<K;i++){vec4 t=texture(uC,su+D[i]*px);vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;if(i<4){float q=texture(uZ,su+D[i]*px).r;if(q<z){z=q;zo=D[i]*px;la=t.a;}}}
+ float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));cur/=ws;
+ vec3 soft=texture(uC,uv+uJit).rgb;
+ int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(soft,0.);return;}
+ vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
+ if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(soft,0.);return;}
+ vec3 h;float W;
+ {vec2 p=v*nh-.5,f=fract(p);p=floor(p)+.5;vec2 g=1.-f,w0=uUp.w*f*g*g,w3=uUp.w*f*f*g,w1=1.+f*f*((uUp.w+2.)*f-uUp.w-3.),w2=1.-w0-w1-w3,w=w1+w2,t1=(p+w2/w)*ph,t0=(p-1.)*ph,t3=(p+2.)*ph;vec4 mid=texture(uH,t1);W=mid.a;
+  vec4 a=vec4(texture(uH,vec2(t1.x,t0.y)).rgb,1.)*w.x*w0.y+vec4(texture(uH,vec2(t0.x,t1.y)).rgb,1.)*w0.x*w.y+vec4(mid.rgb,1.)*w.x*w.y+vec4(texture(uH,vec2(t3.x,t1.y)).rgb,1.)*w3.x*w.y+vec4(texture(uH,vec2(t1.x,t3.y)).rgb,1.)*w.x*w3.y;h=max(a.rgb/a.a,0.);}
+ float mv=length((v-uv)*nh);vec3 y=a_(h),sl=(sd*uUq.x+uUq.y)*(1.-body)*(1.-clamp(mv*uUq.z,0.,1.)),a=max(lo,m1-sd*mix(1.15,.85,body))-sl,b=min(hi,m1+sd*mix(1.15,.85,body))+sl,cc=(a+b)*.5,ex=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/ex);float mx=max(r.x,max(r.y,r.z));if(mx>1.){y=cc+d/mx;W/=mx;}
+ float k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,uUq.w,body);W=min(W,uUp.y*k/(1.-k));
+ cur=mix(a_(soft),cur,clamp(W*uUp.z,0.,1.));
+ o=vec4(b_(mix(y,cur,ws/(W+ws))),W+ws);if(!(o.r>=0.))o=vec4(soft,0.);}
 void main(){resolveHistory();history=o;}`;
 // ─── bloom
 const FS_DOWN = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uFirst;vec3 s(vec2 p){return min(texture(uC,p).rgb,vec3(40.));}

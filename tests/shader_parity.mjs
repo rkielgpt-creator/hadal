@@ -21,11 +21,37 @@ const old = bundle('v/9e6aa27d13/js'), current = bundle('src');
 }
 // So was the net of light that the sea throws on everything: it is traced now (FS_RAYS in textures.js), and three lines read it in another way.
 {
-  const web = /(?:\/\/ two sheets of light.*\n.*twine.*\n)?float web\(vec2 s\).*\n/, shafts = /float c=a\*b.*?(?=float big)/, roof = /float wb=.*?;(?=\n)/, now = current.GLSL_COMMON;
-  for (const re of [web, shafts, roof]) {
+  const web = /(?:\/\/ two sheets of light.*\n.*twine.*\n)?float web\(vec2 s\).*\n/, roof = /float wb=.*?;(?=\n)/, now = current.GLSL_COMMON;
+  // Leaves overhead are asked for by mip in the shafts, and the web on the sea overhead takes a mip that knows how flat the look is.
+  const leaves = /float roof\(vec2 s\).*\n(?:\/\/ .*\nfloat roof\(vec2 s,.*\n)?/, shafts = /float cookieSoft\(.*\n/, lod = /float lod=clamp\(.*?;/;
+  for (const re of [web, roof, leaves, shafts, lod]) {
     assert(re.test(now) && re.test(old.GLSL_COMMON), 'the light under the sea has moved');
     for (const k in old) old[k] = old[k].replace(re, () => now.match(re)[0]);
   }
+}
+// The faint light round the edge of whatever is alive was the same blue in every place. It is the colour of the bright water there now.
+{
+  const edge = /mix\(vec3\(\.25,\.75,\.8\),alb,\.2\)/g, now = current.FS_MAIN.match(/iv3\*(mix\(uFogB.*?,alb,\.2\))/);
+  assert(now && edge.test(old.FS_MAIN), 'the edge of things has moved');
+  old.FS_MAIN = old.FS_MAIN.replace(edge, () => now[1]);
+}
+// The march through the water changed too: it follows the farthest corner of each small pixel, takes its clouds by mip, counts what is left
+// behind the last step, thins the shafts right before the eye, and leaves the clear water overhead to FS_COMP. The glow round the lamps, and
+// the shade that each step stands in, are held to the old picture.
+{
+  const now = current.FS_VOL, parts = [
+    /void main\(\)\{[^]*?(?=vec3 acc=vec3\(0\))/, // where a ray ends
+    /vec3 fc=fogCol\(d\).*\n/, // what is carried from step to step
+    /for\(int i=0;i<N;i\+\+\).*\n/, // how thick the water is
+    /(?:vec3 )?S=fc\*\(/,
+    /\*ph\*uGod\*\.21.*?;/, // how much of a shaft is seen
+    /  float ex=exp\(-den\*dt\);[^]*?(?= for\(int i=0;i<uPN)/, // the way it adds up
+  ];
+  for (const re of parts) {
+    assert(re.test(now) && re.test(old.FS_VOL), 'the march has moved');
+    old.FS_VOL = old.FS_VOL.replace(re, () => now.match(re)[0]);
+  }
+  old.FS_VOL = old.FS_VOL.replace(/(?=uniform mat4 uIVP;uniform vec4 uPL)/, 'uniform vec2 uNF;').replace(/(?=void main)/, 'vec2 way;');
 }
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
@@ -116,10 +142,11 @@ try {
     const taa={uIVP:identity,uRe:identity,uPVP:identity,uMv:Array(12).fill(identity).flat(),uJit:[.25/W,-.16/H]};
     taa.uMv[3*16+12]=.023;
     const values = {
-      uShK:.4,uMS:sh,uMS2:sh2,uMD:dyn,uShT:[1/2048,1/2048],uFrm:.382,uT:19.5,uCur:[1,0,1,0],
+      // the moving things' map is whole here and every cell of it may hold a caster: the shipped lookup is that case of the new one
+      uPage:[0,0,1],uShK:.4,uMS:sh,uMS2:sh2,uMD:dyn,uShT:[1/2048,1/2048],uFrm:.382,uT:19.5,uCur:[1,0,1,0],
       uLev:[23,10,.7,.75],uEye:[0,3.5,5],uL:[.3,.8,.52],uFogD:.019,uFogA:[.1,.2,.3],
       uHR:[-28,-28,56,56],uRR:[0,0,13,0],uRefOn:1,uRain:1,uRes:[W,H],uFogB:[.3,.5,.7],uLC:[1.9,3.5,3.6],uAmbU:[.2,.3,.4],uAmbD:[.15,.18,.22],
-      uIVP:[22,0,0,0,0,18,0,0,0,0,15,0,0,0,-4,1],uShaft:[.5,.9,.8],uGod:1,
+      uNF:[.12,400],uIVP:[22,0,0,0,0,18,0,0,0,0,15,0,0,0,-4,1],uShaft:[.5,.9,.8],uGod:1,
       uGLo:[-16,-16,-16],uGSz:[32,32,32],uStR:[0,0,16,0],
       uVLo:[-25,-25,-25],uVSz:[50,50,50],uMist:[.4,.8,.45],uK:.95,uTint:[1,1,1],uFx:[1,1,.05,0],
       uPN:8,uBn:16,uBall:Array.from({length:16},()=>[rand()*6-3,rand()*3,rand()*6-3,.6]).flat(),
@@ -165,6 +192,7 @@ try {
           case gl.SAMPLER_2D_ARRAY:bind(detail,gl.TEXTURE_2D_ARRAY);break;
           case gl.SAMPLER_CUBE:bind(cube,gl.TEXTURE_CUBE_MAP);break;
           case gl.SAMPLER_3D:bind(tex3,gl.TEXTURE_3D);break;
+          case gl.UNSIGNED_INT_VEC4:gl.uniform4uiv(loc,new Uint32Array(32).fill(0xffffffff));break;
           default:
             if(!(k in v))break;
             if(a.type===gl.FLOAT_MAT4)gl.uniformMatrix4fv(loc,false,v[k]);

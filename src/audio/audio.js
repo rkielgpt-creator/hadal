@@ -39,6 +39,12 @@ const Snd = {
     abbessNova: [0.5, 0.9],
     abbessScream: [0.25, 2.4],
     abbessDie: [0.3, 6],
+    tamsinFalls: [0.3, 1.5],
+    tamsinRoar: [0.6, 0.8],
+    tamsinGush: [0.6, 1.8],
+    tamsinCry: [0.4, 1.7],
+    tamsinDie: [0.35, 5],
+    tamsinSet: [0.3, 5],
     hermitDie: [0.4, 2.5],
     leviathan: [0.6, 4],
   },
@@ -49,10 +55,13 @@ const Snd = {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     let c = o && o.ctx;
+    this.lean = matchMedia('(pointer: coarse)').matches;
     if (!c) {
       if (!AC) return;
       try {
-        c = new AC({ latencyHint: 'interactive' });
+        // A phone mixes in larger portions, so that a busy moment does not tear a hole in the sound, and 32,000 times a second instead of 48,000:
+        // what is lost lies above 16 kHz. Only Chromium is asked for that, for Safari has been unwell at any rate but the device's own
+        c = new AC(this.lean ? { latencyHint: 'balanced', ...(navigator.userAgentData && { sampleRate: 32000 }) } : { latencyHint: 'interactive' });
       } catch (e) {
         try {
           c = new AC();
@@ -62,7 +71,7 @@ const Snd = {
       }
     } else this.offline = true;
     this.ctx = c;
-    this.lean = matchMedia('(pointer: coarse)').matches;
+    this.clear = Math.min(20000, c.sampleRate / 2); // a filter as open as it can be
     try {
       this.muted = localStorage.getItem('hadal.mute') === '1';
       Object.assign(this.vols, JSON.parse(localStorage.getItem('hadal.vol') || '{}'));
@@ -94,28 +103,54 @@ const Snd = {
     cp.release.value = 0.2;
     cp.connect(post);
     this.pre = g(1, cp);
-    const low = to => {
-      const f = c.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = 20000;
-      f.Q.value = 0.3;
+    // A filter that is wanted now and then. The sound goes past it until it is sent through (pass), for one that changes nothing is as much work as
+    // one that does
+    const aside = (from, to, type, hz, q, gain = 0) => {
+      const f = c.createBiquadFilter(),
+        w = { f, past: g(1, to), into: g(0, f) };
+      f.type = type;
+      f.frequency.value = hz;
+      f.Q.value = q;
+      f.gain.value = gain;
       f.connect(to);
-      return f;
+      from.connect(w.past);
+      from.connect(w.into);
+      return w;
     };
-    // groups: settings, then pause and hurt filters, then ducking
+    // groups: settings, then the wall that pause and wounds put up, then ducking
     this.gMus = g(1, this.pre);
     this.gFx = g(1, this.pre);
     this.gSay = g(1, this.pre);
-    this.lp = low(this.gMus);
-    this.mus = g(1, this.lp);
-    this.lpA = low(this.gFx);
-    this.amb = g(1.3, this.lpA);
+    this.mus = g(1);
+    this.amb = g(1.3);
     this.sfx = g(0.84, this.gFx);
     this.ui = g(1, this.gFx);
+    this.wetWay = g(1);
+    this.wetK = g(1, this.wetWay);
+    const mus = g(1);
+    this.mid = aside(this.mus, mus, 'peaking', 800, 0.4, -8); // takes out the middle of the music, where voices are
+    this.walls = [
+      [mus, this.gMus],
+      [this.amb, this.gFx],
+      [this.wetWay, this.pre],
+    ].map(([from, to]) => aside(from, to, 'lowpass', this.clear, 0.3));
     // the place: everything sends a little of itself here, as loud as its own group is set. It answers from behind the same wall as the rest
-    this.lpW = low(this.pre);
-    this.wetK = g(1, this.lpW);
-    this.wetOut = g(0, this.wetK);
+    this.wetIn = this.wetK;
+    if (this.lean) {
+      // A phone works out the answer for one ear. Both get it, and a hundredth of a second later once more, the one of them upside down: that is as
+      // wide as a room, for half the work
+      const d = c.createDelay(0.05),
+        both = c.createChannelMerger(2);
+      this.wetIn = g(0.8, this.wetK);
+      d.delayTime.value = 0.011;
+      this.wetIn.connect(d);
+      for (const k of [0, 1]) {
+        const n = g(k ? -0.75 : 0.75);
+        d.connect(n);
+        n.connect(both, 0, k);
+      }
+      both.connect(this.wetK);
+    }
     this.hall = g(1);
     this.send = g(1, this.hall);
     this.sendMus = g(1, this.hall);
@@ -307,6 +342,10 @@ const Snd = {
     }
     return all[0];
   },
+  // unfold what will be wanted in a second, so that it does not come late
+  warm(...names) {
+    for (const name of names) for (const n of (this.vary && this.vary[name]) || [name]) if (!this.buf[n] && this.folded[n]) this.folded[n]();
+  },
   has(name) {
     name = ALIAS[name] || name;
     return !!this.where && !!(this.where[name] || this.vary[name]);
@@ -341,7 +380,7 @@ const Snd = {
     o.g = (1 / (1 + Math.pow(far / R, 1.5))) * (1 - out) * (1 - out);
     o.pan = Math.max(-1, Math.min(1, -Math.sin(a) * near * 0.75));
     // distance takes the edge off; so does being behind you
-    o.cut = 17000 / (1 + far * 0.11 + near * (0.5 - 0.5 * Math.cos(a)) * 0.7);
+    o.cut = Math.min(this.clear, 17000 / (1 + far * 0.11 + near * (0.5 - 0.5 * Math.cos(a)) * 0.7));
     return o;
   },
   play(name, o = {}) {
@@ -380,13 +419,25 @@ const Snd = {
       }
       return null;
     }
+    // what goes by is nearest halfway: it starts that much further back
+    if (o.go) {
+      const k = s.b.duration / 2;
+      o.p = [o.p[0] - o.go[0] * k, o.p[1], o.p[2] - o.go[1] * k];
+    }
     const reach = o.reach || this.carry(name),
       h = o.p ? this.hear(o.p, { reach }) : { g: 1, pan: o.pan || 0, far: 0, cut: 20000 };
     if (o.tone) h.cut = Math.min(h.cut, o.tone);
-    const v = (o.v === undefined ? 1 : o.v) * h.g,
-      lv = s.lufs + 20 * Math.log10(Math.max(v, 1e-4));
+    // rolling, falling and the like stir up what lies on the ground
+    if (this.STIRS[name] && o.p && !o.layer && h.far < 12) this.stirred(name, o.p, (o.v === undefined ? 1 : o.v) * 0.9);
     const ui = !!this.UI[name],
-      was = this.lastAt[name];
+      was = this.lastAt[name],
+      cries = CRY.test(name) && !o.late && !o.layer,
+      by = o.p && this.maker(o.p, cries && name),
+      // what is about to hit him comes to the front
+      warns = by && !by.dead && !o.layer && h.far < 8 && WARN.test(name),
+      own = (o.v === undefined ? 1 : o.v) * (warns && s.lufs < -15 ? 1.35 : 1),
+      v = own * h.g,
+      lv = s.lufs + 20 * Math.log10(Math.max(v, 1e-4));
     // the same thing twice in one instant is one sound, unless it happens somewhere else or is plainly louder
     if (t - (this.last[name] === undefined ? -1 : this.last[name]) < 0.035 && (!was || lv < was.lv + 3) && (!o.p || !was.p || Math.hypot(o.p[0] - was.p[0], o.p[2] - was.p[2]) < 2)) return null;
     if (SPARSE[name] && this.shower(name, SPARSE[name])) return null;
@@ -395,9 +446,7 @@ const Snd = {
     this.topT = t;
     if (lv < -58 || (!ui && !o.keep && lv < this.top - (o.layer ? 34 : 26))) return null;
     // a creature has one throat: what it cries now ends what it was crying, and the dead only finish dying
-    const cries = CRY.test(name) && !o.late && !o.layer,
-      by = o.p && this.maker(o.p, cries && name),
-      cry = by && cries,
+    const cry = by && cries,
       last = cry && LAST.test(name),
       sung = cry && this.throats.get(by);
     if (cry && !last && (by.dead || (sung && sung.last && this.live.has(sung)))) return null;
@@ -415,8 +464,8 @@ const Snd = {
       wob = o.r === undefined && !o.flat && !this.UI[name] ? 0.97 + Math.random() * 0.06 : 1;
     src.playbackRate.value = (o.r || 1) * slow * wob;
     g.gain.value = v * s.vol;
-    // what lasts goes where its maker goes, and turns as he turns (follow)
-    const long = !!o.p && s.b.duration > 0.55,
+    // what lasts goes where its maker goes, and turns as he turns (follow), unless it is told to stay (fix)
+    const long = !!o.p && s.b.duration > 0.55 && !o.fix,
       me = { lv, src, g, keep: o.keep, name, last, ui };
     let e = src;
     if (h.cut < 13000 || long) {
@@ -436,12 +485,16 @@ const Snd = {
       me.pan = e = p;
     }
     if (o.p) me.p = long && by ? by.pos : long && o.p === this.his() ? o.p : [o.p[0], o.p[1] || 0, o.p[2]];
-    if (long) Object.assign(me, { long, reach, tone: o.tone || 20000, amp: (o.v === undefined ? 1 : o.v) * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
+    if (long) {
+      Object.assign(me, { long, reach, go: o.go, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
+      this.coarse(me.f, me.pan);
+    }
     const to = this.UI[name] ? this.ui : o.amb ? this.amb : this.sfx;
     e.connect(to);
-    // the further off, the more of it comes from the place and the less from the thing
+    // the further off, the more of it comes from the place and the less from the thing. On a phone what is faint has no echo: that is the most costly
+    // thing here, and rests when nothing calls
     let w = null;
-    if (to !== this.ui && o.wet !== 0) {
+    if (to !== this.ui && o.wet !== 0 && !(this.lean && lv < -40)) {
       w = c.createGain();
       w.gain.value = (o.wet || 1) * (0.5 + 1.1 * (1 - h.g));
       e.connect(w);
@@ -455,12 +508,29 @@ const Snd = {
       if (w) w.disconnect();
     };
     src.start(o.at || 0, s.off);
+    if (warns) this.way(Math.min(0.8, s.b.duration));
     const D = this.DUCK[name];
     if (D && v > 0.3) this.duck(D[0], D[1]);
     if (!o.layer && !ui && LAID[name] && h.g > 0.25) this.lay(LAID[name], o, v / h.g);
     if (this.late && !o.late && !o.layer && !o.amb && !ui && Math.random() < 0.5)
       this.past.push({ t: t + 2.5 + Math.random() * 5, name, p: o.p, v: v * 0.5, r: (o.r || 1) * (0.55 + Math.random() * 0.3) });
     return src;
+  },
+  // For as long as it takes to hear what is coming, the music is held back where it would cover it, and the echo of the last blow. The drums of
+  // the music and its air stay as they are
+  way(s) {
+    const t = this.now();
+    if (t + s < this.wayT) return;
+    this.wayT = t + s;
+    for (const [n, now, then] of [
+      [this.mid.past, 0, 1],
+      [this.mid.into, 1, 0],
+      [this.wetWay, 0.5, 1],
+    ]) {
+      n.gain.cancelScheduledValues(t);
+      n.gain.setTargetAtTime(now, t, 0.035);
+      n.gain.setTargetAtTime(then, t + s, 0.25);
+    }
   },
   // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
   lay(L, o, v) {
@@ -513,18 +583,27 @@ const Snd = {
     for (const q of [...this.live]) if (q.p && !q.ui) this.cease(q, k);
     this.past = [];
   },
-  // what lasts longer than a blow is moved along: with the one who makes it, and with his own head
-  follow() {
+  // what lasts longer than a blow is moved along: with the one who makes it, on its own way (go, metres a second), and with his own head
+  follow(dt = 0) {
     const t = this.now(),
       h = {};
     for (const q of this.live) {
       if (!q.long) continue;
+      if (q.go) {
+        q.p[0] += q.go[0] * dt;
+        q.p[2] += q.go[1] * dt;
+      }
       h.reach = q.reach;
       this.hear(q.p, h);
       this.steer(q, q.is, h.g, h.g * q.amp, Math.min(h.cut, q.tone), h.pan, t, 0.06);
     }
   },
-  // turns the three dials of one sound, each only if it is not nearly there: one that is being turned costs a phone far more than one that stands
+  // The dials of a filter and of a side are read 48,000 times a second while they turn, with a sine and a cosine each time. Once in 128 is enough:
+  // nobody hears the steps
+  coarse(...nodes) {
+    for (const n of nodes) for (const k of ['frequency', 'detune', 'Q', 'gain', 'pan']) if (n && n[k]) n[k].automationRate = 'k-rate';
+  },
+  // turns the three dials of one sound, each only if it is not nearly there: one that is being turned costs a phone more than one that stands
   steer(q, is, g, gain, cut, pan, t, tc) {
     if (Math.abs(g - is.g) > 0.02 * is.g + 1e-4) q.g.gain.setTargetAtTime(gain, t, tc), (is.g = g);
     if (q.f && Math.abs(cut - is.cut) > 0.05 * is.cut) q.f.frequency.setTargetAtTime(Math.max(500, cut), t, tc), (is.cut = cut);
@@ -562,7 +641,8 @@ const Snd = {
   // a creature's weapon goes through the air: its own, or that of the one whose voice it borrows, or any
   swung(f, m) {
     const plain = !m.swing || m.swing === 'swing',
-      n = plain && [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)),
+      // one that a move names, and that is its owner's own, is taken as it is
+      n = plain ? [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)) : m.swing.startsWith(this.kind(f)) && m.swing,
       heavy = m.heavy || /heavy|slam/.test(m.kind || '');
     if (n) this.play(n, { p: f.pos, r: (heavy ? 0.86 : 0.97) * (0.94 + Math.random() * 0.12), v: heavy ? 1.05 : 0.9 });
     else this.play(m.swing || 'swing', { p: f.pos, r: 0.78 + Math.random() * 0.12, v: 0.8 });
@@ -584,22 +664,25 @@ const Snd = {
     if (!meta[7]) return this.nowAndThen(name, p, o);
     const c = this.ctx,
       src = c.createBufferSource(),
-      f = c.createBiquadFilter(),
+      f = o.air ? null : c.createBiquadFilter(), // the air of a room is not dulled by distance
       g = c.createGain(),
       pan = c.createStereoPanner ? c.createStereoPanner() : null,
-      // on a phone what goes on and on stays out of the echo, which can then rest: it is the most costly thing here
-      w = this.lean ? null : c.createGain();
+      // on a phone what goes on and on stays out of the echo, or that would never rest
+      w = this.lean || o.air ? null : c.createGain();
     src.buffer = s.b;
     src.loop = true;
     // a going-on sound runs a little past its own beginning, so it can close on itself anywhere
     src.loopStart = s.off + 0.2;
     src.loopEnd = src.loopStart + meta[7];
     src.playbackRate.value = o.r || 1;
-    f.type = 'lowpass';
-    f.Q.value = 0.3;
     g.gain.value = 0;
-    src.connect(f);
-    f.connect(g);
+    if (f) {
+      f.type = 'lowpass';
+      f.Q.value = 0.3;
+      src.connect(f);
+      f.connect(g);
+    } else src.connect(g);
+    this.coarse(f, pan);
     let e = g;
     if (pan) {
       g.connect(pan);
@@ -611,17 +694,18 @@ const Snd = {
       e.connect(w);
       w.connect(this.send);
     }
-    src.start(0, s.off + 0.2 + Math.random() * 0.5);
+    src.start(0, src.loopStart + Math.random() * meta[7]); // two of a kind are never in step
     const me = this,
       dials = { g, f, pan },
       is = { g: 0, cut: 1, pan: 9 },
       set = tc => {
-        const h = p ? me.hear(p, { reach: o.reach || 7 }) : { g: 1, pan: 0, cut: 20000 },
+        const h = p ? me.hear(p, { reach: o.reach || 7 }) : { g: 1, pan: 0, cut: me.clear },
           v = h.g * (o.v === undefined ? 1 : o.v);
         me.steer(dials, is, v, v * s.vol, h.cut, h.pan, c.currentTime, tc);
       };
     set(0.15);
     const h = {
+      name,
       move(q) {
         if (q) p = q;
         set(0.08);
@@ -721,6 +805,8 @@ const Snd = {
     const was = this.brushAt || p,
       v = Math.hypot(p[0] - was[0], p[2] - was[2]);
     this.brushAt = [p[0], p[1], p[2]];
+    this.gait = v < 2 ? v * 10 : 0; // how fast he goes, and where to
+    if (v > 0.05) this.heading = Math.atan2(p[0] - was[0], p[2] - was[2]);
     for (const l of this.brush.values())
       for (const q of l) {
         const near = Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) < q.r && Math.abs(q.p[1] - p[1]) < 2.5;
@@ -745,10 +831,9 @@ const Snd = {
     this.spotT = 0.4;
     const at = q => Math.hypot(q.p[0] - this.pos[0], q.p[2] - this.pos[2]);
     for (const q of this.spots) q.d = at(q);
-    const near = this.spots
-      .filter(q => q.d < (q.o.far || 30))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 7);
+    const all = this.spots.filter(q => q.d < (q.o.far || 30)).sort((a, b) => a.d - b.d),
+      // the air of two rooms, or on a phone of one, and the closest things
+      near = [...all.filter(q => q.o.air).slice(0, this.lean ? 1 : 4), ...all.filter(q => !q.o.air).slice(0, 7)];
     for (const q of this.spots) {
       if (near.includes(q)) {
         if (!q.h || q.h.dead) q.h = this.at(q.name, q.p, { ...q.o, amb: true });
@@ -763,8 +848,9 @@ const Snd = {
   step(p, o = {}) {
     const m = o.wet ? 'wet' : o.mat || this.floor(p),
       q = typeof G !== 'undefined' && G.player && G.player.pos;
-    // his own feet carry everything that hangs from him
-    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
+    const under = p && !o.wet && !o.mat && this.natural(p) && this.crunch(p, (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1), o.heavy ? 0.82 : 1);
+    // his own feet carry everything that hangs from him. On a phone what crunches under them drowns it out
+    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && under)) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
     return this.play('step' + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
       p,
       v: (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1),
@@ -940,12 +1026,27 @@ const Snd = {
   // paused, dying or badly hurt: the world goes behind a wall of water
   shade() {
     const t = this.now(),
-      f = this.paused ? 420 : this.under ? 520 : this.weak ? 2100 : 20000;
+      wide = this.clear,
+      f = this.paused ? 420 : this.under ? 520 : this.weak ? 2100 : wide;
     if (f === this.shadeF) return;
     this.shadeF = f;
-    for (const l of [this.lp, this.lpA, this.lpW]) {
-      l.frequency.cancelScheduledValues(t);
-      l.frequency.setTargetAtTime(f, t, f < 20000 ? 0.12 : 0.3);
+    for (const w of this.walls) {
+      w.f.frequency.cancelScheduledValues(t);
+      w.f.frequency.setTargetAtTime(f, t, f < wide ? 0.12 : 0.3);
+      if (f < wide) this.pass(w, true);
+    }
+    // when it has quite opened again it is taken away
+    if (f === wide) this.after(2, () => this.shadeF === wide && this.walls.forEach(w => this.pass(w, false)));
+  },
+  // sends a group through a filter that stands beside its way, or past it
+  pass(w, through) {
+    const t = this.now();
+    for (const [n, v] of [
+      [w.past, through ? 0 : 1],
+      [w.into, through ? 1 : 0],
+    ]) {
+      n.gain.cancelScheduledValues(t);
+      n.gain.setTargetAtTime(v, t, 0.02);
     }
   },
   listen(p, yaw) {
@@ -978,7 +1079,8 @@ const Snd = {
   // let go of long sounds and pieces nobody will want soon
   tidy() {
     const t = this.now();
-    for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30) delete this.buf[n];
+    const going = new Set([...this.held].map(h => (h.in || h).name));
+    for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30 && !going.has(n)) delete this.buf[n];
     if (this.lean) for (const p in this.packs) if (/^(more_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^more_/, '')] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
@@ -1034,10 +1136,10 @@ const Snd = {
     }
     for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
-    this.echo(P);
+    this.echo(this.airOf(typeof World === 'undefined' ? null : World.node, this.pos));
     if (this.bedOn) this.bedOn.stop(2);
     this.bedOn = null;
-    if (P.bed) this.bedOn = this.loop(P.bed, this.amb, 1, 3);
+    if (P.bed) this.bedOn = this.loop(P.bed, this.amb, this.sea, 3);
     this.evs = (P.events || []).map(e => ({ e, t: e.every[0] * Math.random() + 3 }));
     if (this.coda && this.track !== 'end') this.coda.stop(1.5);
     if (this.track === 'explore' || this.track === 'title') {
@@ -1050,54 +1152,135 @@ const Snd = {
   kind(f) {
     return f.kindName || (f.row && f.row.id) || f.id || '';
   },
-  async echo(P) {
-    const c = this.ctx,
-      o = await this.cell(P.echo),
-      old = this.conv;
-    if (this.place && PLACES[this.place] && PLACES[this.place].echo !== P.echo) return;
-    if (!o) return;
-    // the response must start at once and match the clock of the device
-    const i0 = Math.floor(o.off * o.b.sampleRate),
-      all = o.b.length - i0,
-      n = this.lean ? Math.min(all, Math.round(1.2 * o.b.sampleRate)) : all,
-      b = c.createBuffer(o.b.numberOfChannels, n, o.b.sampleRate);
-    for (let k = 0; k < b.numberOfChannels; k++) b.copyToChannel(o.b.getChannelData(k).subarray(i0, i0 + n), k);
-    // a phone hears the first 1.2 s of the place, let down gently: half the work, and what is missing lies under everything else
-    const loud = n < all ? this.shorten(b, o.b, i0) : 1;
-    const v = c.createConvolver(),
-      g = c.createGain();
-    v.buffer = b;
-    this.hall.connect(v);
-    v.connect(g);
-    g.connect(this.wetOut);
-    g.gain.value = 0;
-    g.gain.setTargetAtTime(loud, c.currentTime, 0.6);
-    this.wetOut.gain.setTargetAtTime(P.wet === undefined ? 0.3 : P.wet, c.currentTime, 0.5);
-    this.conv = { v, g };
-    delete this.cells[P.echo];
-    if (old) {
-      old.g.gain.setTargetAtTime(0, c.currentTime, 0.5);
-      this.after(4, () => {
-        this.hall.disconnect(old.v);
-        old.g.disconnect();
-      });
-    }
+  // ───── the air of a room: how it answers, and what hangs in it
+  // what a room says of itself (air) comes before the list (AIR_OF)
+  airIn(tpl) {
+    const T = typeof Rooms !== 'undefined' && Rooms.defs && Rooms.defs[tpl],
+      [place, room] = (tpl || '').split('.'),
+      l = AIR_OF[place];
+    return (T && T.air) || (l && Object.keys(l).find(k => l[k].split(' ').includes(room))) || null;
   },
-  // lets the end of a cut response down to nothing, and says how much louder it has to be: browsers level a response by its average, which is higher without the tail
-  shorten(b, all, i0) {
-    let was = 0,
-      is = 0;
-    const n = b.length,
-      m = all.length - i0,
-      k0 = Math.floor(n * 0.6);
-    for (let c = 0; c < b.numberOfChannels; c++) {
-      const x = all.getChannelData(c),
-        y = b.getChannelData(c);
-      for (let i = i0; i < all.length; i++) was += x[i] * x[i];
-      for (let i = k0; i < n; i++) y[i] *= Math.cos(((i - k0) / (n - k0)) * 1.5708);
-      for (let i = 0; i < n; i++) is += y[i] * y[i];
+  // of a piece of ground, or of a point on it: the way to a room is part of it, but not of its air
+  airOf(n, p) {
+    const id = (typeof World !== 'undefined' && World.region) || this.place;
+    let k = null;
+    if (n && n.kind === 'base') k = SHORE.air.find(q => p[2] < q[0])[1];
+    else if (n) k = this.airIn(p && n.way && !(Math.hypot(p[0] - n.x, p[2] - n.z) < n.r + 1.5) ? n.way.tpl : n.tpl);
+    return k || (PLACES[id] || PLACES.shoal).air;
+  },
+  // the loop that hangs in such air, if this place has one
+  hangs(kind) {
+    const id = (typeof World !== 'undefined' && World.region) || this.place,
+      n = kind && id + 'Air' + ((HALLS[kind] || [])[3] || kind[0].toUpperCase() + kind.slice(1));
+    return n && this.has(n) ? n : null;
+  },
+  // Two of it in a room, left and right of the middle and a little out of step, so that it is all round him and turns as he turns. A phone has
+  // one, and so has a way that is like no other
+  hang(n) {
+    const l = [],
+      put = (kind, x, z, R, sides) => {
+        const name = this.hangs(kind);
+        if (name)
+          for (const k of sides)
+            l.push(
+              this.spot(name, [x + Math.cos(n.yaw || 0) * k * R * 0.55, World.height(x, z) + 2.5, z - Math.sin(n.yaw || 0) * k * R * 0.55], {
+                air: true,
+                reach: Math.max(6, R * 0.75),
+                far: R + 16,
+                r: 1 + k * 0.045,
+              }),
+            );
+      };
+    if (n.r) put(this.airOf(n), n.x, n.z, n.r, this.lean ? [0] : [-1, 1]);
+    if (n.way && n.way.tpl) {
+      const w = Realm.line(n);
+      put(this.airIn(n.way.tpl), ...w[w.length >> 1], 7, [0]);
     }
-    return was > 0 ? Math.sqrt(is / n / (was / m)) : 1;
+    return l;
+  },
+  // the hand-made shore
+  coast() {
+    const n = typeof World !== 'undefined' && World.nodes && World.nodes[0],
+      here = this.place === 'shoal' && !!n && n.kind === 'base';
+    if (here === !!this.coastOn) return;
+    if (this.coastOn) for (const q of this.coastOn) q.remove();
+    this.coastOn = here && SHORE.sounds.map(([name, p, a, b], i) => this.spot(name, p, a ? { every: [a, b], reach: 7, far: 34 } : { air: true, reach: 7, far: 24, r: 0.96 + ((i * 0.618) % 1) * 0.08 }));
+  },
+  // a new room answers once he is well inside it. One step over the sill and back changes nothing
+  breathe(dt) {
+    if ((this.airT = (this.airT || 0) - dt) > 0) return;
+    this.airT = 0.3;
+    const k = this.airOf(typeof World === 'undefined' ? null : World.node, this.pos);
+    if (k !== this.air && k === this.airNext) this.echo(k);
+    this.airNext = k;
+  },
+  async echo(kind) {
+    const [name, db, sea] = HALLS[kind] || HALLS.open;
+    this.air = kind;
+    this.room_(kind);
+    // walls keep out what goes on outside: the bed of the place, and what happens far off
+    this.sea = sea;
+    if (this.bedOn) this.bedOn.vol(this.bedOn.full * sea, 0.5);
+    const h = await this.answer(name);
+    if (!h || this.air !== kind) return;
+    const t = this.now(),
+      old = this.conv;
+    if (h !== old) {
+      this.hall.connect(h.v);
+      this.conv = h;
+      if (old) {
+        old.g.gain.setTargetAtTime(0, t, 0.35);
+        old.till = t + 2.5;
+        this.after(2.5, () => old !== this.conv && this.now() > old.till - 0.1 && this.hall.disconnect(old.v));
+      }
+    }
+    h.g.gain.setTargetAtTime(h.loud * Math.pow(10, db / 20), t, 0.35);
+  },
+  // the last few answers are kept at hand, for he goes back and forth
+  sea: 1,
+  answers: {}, // { v, g, loud: what makes it as strong as what goes in, used }
+  async answer(name) {
+    const all = this.answers,
+      o = all[name] || (await this.cell(name)),
+      h = all[name] || (o && (all[name] = this.answering(o)));
+    delete this.cells[name];
+    if (!h) return null;
+    h.used = this.now();
+    for (const n of Object.keys(all).sort((a, b) => all[b].used - all[a].used).slice(3))
+      if (all[n] !== this.conv && !(all[n].till > this.now())) {
+        all[n].g.disconnect();
+        delete all[n];
+      }
+    return h;
+  },
+  answering(o) {
+    const c = this.ctx,
+      v = c.createConvolver(),
+      g = c.createGain(),
+      sr = o.b.sampleRate,
+      i0 = Math.floor(o.off * sr), // it must start at once
+      all = o.b.length - i0,
+      // a phone hears the first 1.2 s of the place, let down gently, for what is missing lies under everything else, and works it out for one ear (wetIn)
+      n = this.lean ? Math.min(all, Math.round(1.2 * sr)) : all,
+      ears = [...Array(o.b.numberOfChannels).keys()].map(k => o.b.getChannelData(k).slice(i0));
+    if (this.lean) {
+      for (const x of ears.splice(1)) for (let i = 0; i < all; i++) ears[0][i] += x[i];
+      v.channelCount = 1;
+      v.channelCountMode = 'explicit';
+    }
+    const b = c.createBuffer(ears.length, n, sr);
+    let e = 0;
+    ears.forEach((x, k) => {
+      for (let i = 0; i < all; i++) e += x[i] * x[i];
+      if (n < all) for (let i = Math.floor(n * 0.6); i < n; i++) x[i] *= Math.cos(((i / n - 0.6) / 0.4) * 1.5708);
+      b.copyToChannel(x.subarray(0, n), k);
+    });
+    v.normalize = false;
+    v.buffer = b;
+    v.connect(g);
+    g.connect(this.wetIn);
+    g.gain.value = 0;
+    return { v, g, loud: e > 0 ? 1 / Math.sqrt(e / ears.length) : 1, used: 0 };
   },
   // a seamless bed: each turn starts under the ringing end of the last
   loop(n, to, v = 1, fade = 2) {
@@ -1330,25 +1513,17 @@ const Snd = {
   update(dt) {
     if (!this.on()) return;
     this.sense(dt);
-    this.clock();
+    if ((this.clockT = (this.clockT || 0) - dt) <= 0) {
+      this.clockT = 0.03; // it looks far enough ahead
+      this.clock();
+    }
     const t = this.now();
     // far things, seldom, and never over a fight
     if (this.evs && this.hot < 0.4 && !this.paused)
       for (const q of this.evs) {
         if ((q.t -= dt) > 0) continue;
-        const e = q.e,
-          a = Math.random() * 6.28,
-          d = e.d[0] + Math.random() * (e.d[1] - e.d[0]);
-        q.t = e.every[0] + Math.random() * (e.every[1] - e.every[0]);
-        this.play(e.n, {
-          p: [this.pos[0] + Math.sin(a) * d, e.y === undefined ? 2 : e.y, this.pos[2] + Math.cos(a) * d],
-          v: e.v === undefined ? 1 : e.v,
-          r: e.r ? e.r[0] + Math.random() * (e.r[1] - e.r[0]) : undefined,
-          reach: e.reach || 30,
-          wet: e.wet || 1.4,
-          amb: true,
-          keep: true,
-        });
+        q.t = q.e.every[0] + Math.random() * (q.e.every[1] - q.e.every[0]);
+        this.afar(q.e);
       }
     // at the bottom, what you did comes back to you
     if (this.late)
@@ -1361,11 +1536,14 @@ const Snd = {
     // fifteen times a second is enough for the ear
     if ((this.heldT = (this.heldT || 0) + dt) > 0.066) {
       for (const h of this.held) h.move(null, this.heldT);
-      this.follow();
+      this.follow(this.heldT);
       this.heldT = 0;
     }
+    this.breathe(dt);
     this.around(dt);
     this.brushed(dt);
+    this.stirring(dt);
+    this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
       this.tidyT = 20;
       this.tidy();
@@ -1396,6 +1574,7 @@ const Snd = {
     const l = ['foe_' + this.kind(f)],
       i = this.inner(f);
     if (f.story) l.push('foe_' + f.story); // what is said of one alone, where many share a voice
+    for (const k of f.brings || []) l.push('foe_' + k); // who may come out of it, or at its call
     if (f.throat || !this.has(this.kind(f) + 'Hurt')) l.push('foe_' + this.lent(f));
     if (i) l.push('in_' + i); // what it is full of
     return l;
@@ -1717,7 +1896,10 @@ class Fight {
 if (typeof Bus !== 'undefined') {
   const on = (e, f) => Bus.on(e, d => f(d || {})),
     at = n => (n && n.x !== undefined ? [n.x, 1, n.z] : undefined);
-  on('region', e => Snd.region(e.id));
+  on('region', e => {
+    Snd.region(e.id);
+    Snd.coast();
+  });
   on('boss', e => Snd.boss(e.id || Snd.kind(e.foe || {}), e.phase));
   on('hit', () => (Snd.stir = Math.min(0.3, (Snd.stir || 0) + 0.05)));
   on('hurt', () => (Snd.stir = Math.min(0.35, (Snd.stir || 0) + 0.12)));
@@ -1725,7 +1907,7 @@ if (typeof Bus !== 'undefined') {
   // sounds that rooms put in a place; the three ways out of the Shoal among them
   on('ground', ({ node: n }) => {
     if (!n || !n.sounds) return;
-    n.told = n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }));
+    n.told = [...Snd.hang(n), ...n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }))];
     // and the things that stand there (src/gen/heard.js)
     if (!n.heard) return;
     for (const q of n.heard.sounds) n.told.push(Snd.spot(q.name, q.p, { reach: 7, far: 24, every: q.every, r: 0.94 + Math.random() * 0.12 }));

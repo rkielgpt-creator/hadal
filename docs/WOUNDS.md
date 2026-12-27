@@ -17,9 +17,11 @@ Wounds.body('gleaner', {
 });
 ```
 
-- **Surfaces** (`MATTER`): skin flesh cloth leather rope wood wax tar shell bone stone glass iron bronze slag silt chalk.
-- **Insides** (`INSIDE`): meat drowned blubber jelly hollow wood rope wax marrow stone slag silt light mantle. `fibre` is how stringy it is, `bone: [r, g, b, depth]` shows bone at the bottom of a cut deeper than `depth` metres.
-- **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag dust.
+- **Surfaces** (`MATTER`): skin flesh cloth leather rope wood wax tar shell bone stone glass iron bronze slag silt chalk. A creature may add its own in its file (`bellskin`, `hem` and `dough` in `tamsin_moves.js`): `T` thickness, `rag` how torn the edge, `lip` how high it stands up, `metal`, `wide` how far it gapes for its depth, `hot`, `sound`. `where` is asked first by place (`at`), then by bone, then by layer.
+- **Insides** (`INSIDE`): meat drowned blubber jelly hollow wood rope wax marrow stone slag silt light mantle. `fibre` is how stringy it is, `bone: [r, g, b, depth]` shows bone at the bottom of a cut deeper than `depth` metres. `rings: 'ringBronze'` is what it sounds like down there if those are not bones.
+- **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag bell dust. `slag` cools black, `bell` (bell metal) cools to bronze.
+- An act with `numb: 1` is never cut: things a creature owns that are not its body.
+- A creature may carry facts of its own in `this.wounds`, when they change from one moment to the next (`casting.js`: `where.at` says dough while he is hot and bronze when he is not).
 
 ### Parts
 
@@ -75,6 +77,8 @@ A creature that overrides `hurt()` needs no extra call. Set `h.by`, `h.p`, `h.di
 ## How things end
 
 An ordinary creature needs nothing extra: `src/foes/passing.js` goes by what is inside it and by what killed it. Burnt by the lantern, it glows, turns to coal and leaves as embers and ash. A heavy blow lets everything in it out at once. Anything else runs out slowly. `Passing.stuff` has an entry for each kind of inside (roe and last breath from the drowned, water from the hollow, splinters from wood), and flesh is the default. Call `Passing.motes` instead of `FX.dissolve` for what rises off a body as it goes. Set `this.lies` to the seconds it lies there first.
+
+Killed by something that comes down on it, a body stays pressed: `Pressed.under(f, lid)` while it is on its way (`lid(x, z)`: how high its underside is there), `Pressed.flat(f, x, z, r)` when it has met the ground, and `Pressed.burst(f, x, z, r)` for what is driven out all round.
 
 ## How a boss ends
 

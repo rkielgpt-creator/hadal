@@ -1140,7 +1140,8 @@ class BodyPiece {
         for (let c = 0; c < 4; c++) o[3 + c] = q[c];
         this.lookT = 0;
       }
-      if (this.still_ > 0.1) for (let c = 0; c < 3; c++) (v[c] *= exp(-9 * h)), (w[c] *= exp(-9 * h)); // small rockings die away
+      this.creep = vlen(v) + vlen(w) * this.r < 0.35 ? (this.creep || 0) + h : 0;
+      if (this.still_ > 0.1 || this.creep > 1) for (let c = 0; c < 3; c++) (v[c] *= exp(-9 * h)), (w[c] *= exp(-9 * h)); // small rockings die away, and nothing creeps down a slope for good
       this.rest = this.still_ > 0.35 ? this.rest + h : 0;
       if (this.rest > 0.3 && !this.lain) {
         this.lain = true;

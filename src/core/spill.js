@@ -18,6 +18,8 @@ const SPILLS = {
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
   ink: { is: 'ink', col: [0.004, 0.004, 0.009], c2: [0.025, 0.012, 0.045, 0.7], glow: 0, op: 1, run: 0.8, g: 3.5, lift: 0.12, all: 1, hold: 0.5, spread: 1.3, dry: 60, cloud: 1 },
   slag: { is: 'slag', col: [1.0, 0.13, 0.012], c2: [0.05, 0.02, 0.015, 0.8], glow: 1.8, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
+  // what Tamsin and her work have for blood. It sets as what it is
+  bell: { is: 'bell', col: [1.0, 0.2, 0.02], c2: [0.34, 0.19, 0.075, 0.8], glow: 2.1, op: 1, rough: 0.3, run: 0.85, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
   dust: { is: 'dust', col: [0.42, 0.38, 0.31], glow: 0, op: 1, rough: 1, run: 0, g: 6, hold: 0, spread: 0.7, dry: 0, dust: 1 },
 };
 const SPILL_ID = Object.keys(SPILLS);
@@ -43,6 +45,7 @@ const SPILL_LOOK = {
   light: { near: [0.12, 0.72, 0.95], ab: [40, 12, 10], milk: 90, froth: 0, live: 0.42, web: 1, neu: 0 },
   ink: { near: [0.017, 0.011, 0.03], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.45, web: 1.1, f0: 0.05 },
   slag: { near: [1, 0.13, 0.012], ab: [300, 900, 2000], milk: 3000, froth: 0, live: 0.34, web: 1, f0: 0.08 },
+  bell: { near: [1, 0.2, 0.02], ab: [250, 800, 1900], milk: 3000, froth: 0, live: 0.36, web: 1, f0: 0.2 },
   dust: { near: [0.42, 0.38, 0.31], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
 };
 // a substance some creature has bent (hero's light is amber, not blue) keeps the look of its kind, in its own colour
@@ -1084,6 +1087,7 @@ const HAZE_LOOK = {
   light: { c: [0.05, 0.3, 0.42], d: 1.6, drag: 2.2, rise: 0.35, edge: 0.9, glow: 0.42 },
   ink: { c: [0.024, 0.023, 0.032], d: 46, drag: 2.6, rise: 0.05, edge: 0.4 },
   slag: { c: [0.05, 0.042, 0.038], d: 4, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.1 },
+  bell: { c: [0.09, 0.07, 0.05], d: 3, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.12 },
   dust: { c: [0.23, 0.21, 0.17], d: 6.5, drag: 3.2, rise: -0.05, edge: 0.7 },
 };
 const VS_HAZE = `layout(location=0) in vec4 h_a;layout(location=1) in vec4 h_b;layout(location=2) in vec4 h_c;layout(location=3) in vec4 h_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;out vec3 vW;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;
@@ -2379,6 +2383,7 @@ const PLUME_LOOK = {
   light: { k: 0.5, life: 9, glow: 1 },
   ink: { k: 3.4, life: 26 },
   slag: { k: 0.7, life: 8 },
+  bell: { k: 0.6, life: 7 },
 };
 const VS_DYE = `uniform mat4 uVP;uniform vec4 uBx;out vec3 vP;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);vP=vec3(mix(uBx.x,uBx.z,q.x),0.,mix(uBx.y,uBx.w,q.y));gl_Position=uVP*vec4(vP,1.);}`;
 const FS_DYE =

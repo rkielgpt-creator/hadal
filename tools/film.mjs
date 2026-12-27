@@ -1,9 +1,11 @@
-// node tools/film.mjs shots.js [--out dir] [--only name,name] [--root dir]
+// node tools/film.mjs shots.js [--out dir] [--only name,name] [--root dir] [--studio 1]
 // Contact sheets of motion from the real game: scripted input in, one row of frames per move out. Movement is judged by looking at it, and this is
 // how to look. Needs Playwright with Chromium (CHROME=/path/to/chromium to choose one). A shot is
 //   { name, at: [x, z, yaw], n, every, from, cam: [turn from behind him, distance, height, look height], size: [w, h], cols, setup, each }
 // from: steps of 1/60 s before the first picture; every: steps between pictures; n: pictures. setup() and each(i, I) run in the page: i counts steps
 // and I is what the player's hands are doing, to be written to. follow() says what the camera follows (the hero, unless it returns another body).
+// studio: a level grey room, plain lamps, and a floor ruled every half metre, where a foot that slides or a blade in a body has nowhere to hide. Judge
+// movement there, and the look without it. alone: the hero is left out of the picture
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -19,6 +21,7 @@ const A = process.argv.slice(2),
 const root = path.resolve(opt('root', path.join(path.dirname(fileURLToPath(import.meta.url)), '..'))),
   out = path.resolve(opt('out', path.join(root, 'build', 'film'))),
   only = opt('only', ''),
+  studio = !!+opt('studio', 0),
   { default: all } = await import(pathToFileURL(path.resolve(A[0])));
 const shots = only ? all.filter(s => only.split(',').some(o => s.name.startsWith(o))) : all;
 fs.mkdirSync(out, { recursive: true });
@@ -66,6 +69,39 @@ try {
     window.HANDS = {};
     Input.read = () => ({ mag: 0, yaw: G.player.yaw, run: false, heavyHeld: false, atkHeld: false, castHeld: false, cx: 0, cy: 0, cxr: 0, ...HANDS });
   });
+  if (studio)
+    await page.evaluate(() => {
+      const Y = 60,
+        room = new Program(
+          'room',
+          VS_SKY,
+          `in vec3 vD;out vec4 o;uniform vec3 uEye;uniform float uY;uniform sampler2DShadow uShD;uniform mat4 uMD;
+          void main(){vec3 d=normalize(vD),c=vec3(.13,.135,.14)*(1.-.45*abs(d.y));
+            float t=d.y<-.001?(uY-uEye.y)/d.y:1e3;vec3 p=uEye+d*min(t,1e3);vec2 q=p.xz*2.,g=abs(fract(q-.5)-.5)/(fwidth(q)+1e-4);
+            if(d.y<-.001){vec3 s=(uMD*vec4(p,1.)).xyz*.5+.5;c=mix(c,vec3(.23,.235,.24)*mix(.42,1.,texture(uShD,vec3(s.xy,s.z-.0015)))+.05*(1.-min(min(g.x,g.y),1.)),exp(-t*.05));}
+            o=vec4(c,1.);}`,
+        );
+      World.height = () => Y;
+      World.collide = (x, z) => [x, z];
+      R.drawGround = () => {};
+      R.sky = (I, eye) => {
+        room.use().set('uIVP', I).set('uEye', eye).set('uY', Y).set('uShD', R.shD.d).set('uMD', R.MD);
+        fsTri();
+      };
+      // the light from over the camera's left shoulder, a soft lamp low on the right, a cold one behind
+      window.ROOM = (at, yaw, d) => {
+        const side = (y, p, r) => [at[0] - Math.sin(yaw + y) * Math.cos(p) * r, at[1] + Math.sin(p) * r, at[2] - Math.cos(yaw + y) * Math.cos(p) * r],
+          l = side(-0.75, 0.8, 1);
+        Object.assign(R, { L: vnorm(vsub(l, at)), LC: [3.6, 3.5, 3.4], fogA: [0.1, 0.105, 0.11], fogB: [0.1, 0.105, 0.11], fogD: 0.0006 });
+        Object.assign(R, { ambU: [0.3, 0.31, 0.33], ambD: [0.13, 0.12, 0.11], god: 0, exp: 1, sat: 1, con: 0.3, tintS: [0, 0, 0], tintH: [0, 0, 0] });
+        Object.assign(R, { rimK: 0.35, wet: 0.25, heat: 0, rain: 0, hurt: 0, silt: [0.076, 0.078, 0.08] });
+        R.lights = [
+          { p: side(1.1, 0.1, d * 1.2), c: vmul([1, 0.93, 0.85], d * d * 0.5), r: d * 5, v: 0 },
+          { p: side(2.6, 0.5, d * 1.1), c: vmul([0.8, 1, 1.2], d * d * 0.9), r: d * 5, v: 0 },
+        ];
+        G.mirror();
+      };
+    });
   for (const s of shots) {
     const url = await page.evaluate(
       async ({ s, setup, each, follow }) => {
@@ -115,7 +151,13 @@ try {
           R.dof = [d, d, 0, 1];
           R.fresh = 1;
           const was = [R.exp, R.fogD];
-          if (s.light !== false) (R.exp *= 1.7 * (s.lamp || 1)), (R.fogD *= 0.3); // the sea is dark: enough light to judge a pose by
+          if (window.ROOM) ROOM(t, y, d);
+          else if (s.light !== false) (R.exp *= 1.7 * (s.lamp || 1)), (R.fogD *= 0.3); // the sea is dark: enough light to judge a pose by
+          if (s.alone) {
+            const his = new Set(p.body.actors);
+            R.actors = R.actors.filter(a => !his.has(a));
+            R.cloths = R.cloths.filter(c => !p.body.cloths.includes(c));
+          }
           for (let j = 0; j < 2; j++) R.render(b.pos);
           [R.exp, R.fogD] = was;
           cx.drawImage(App.cv, (k % cols) * w, Math.floor(k / cols) * h);
