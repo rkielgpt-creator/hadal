@@ -12,9 +12,7 @@ export default () =>
     14: 'kel_line kel_log',
     15: 'kel_washing',
     16: 'kel_rootwall kel_curtain kel_kiln',
-    18: 'kel_standb kel_trunkb',
-    20: 'kel_stand kel_gate kel_coracles kel_fist',
-    22: 'kel_trunk',
+    20: 'kel_gate kel_coracles kel_fist',
     30: 'kel_spire kel_hollow',
     40: 'kel_canopy kel_ropewalk kel_tower',
   }, { kel_lamp: { far: 600 }, kel_rounds: { mid: 0 } });

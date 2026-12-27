@@ -45,12 +45,13 @@ const LAYERS = [
   'WRACK',
   'CINDER',
   'SINTER',
+  'BARK',
 ];
 // how strongly each layer dents the surface, and which keep their height unmixed because the shader cuts or lights by it
 const LAYER_N = [3.2, 2.2, 2.6, 2.6, 2.0, 2.4, 2.4, 2.4, 2.4, 3.2, 2.8, 1.2, 3.4, 2.2, 2.6, 2.4].concat([
-  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 2.9, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6, 4.2,
+  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 2.9, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6, 4.2, 3.6,
 ]);
-const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2, 42: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
+const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2, 42: 2, 43: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
 // These four are not surfaces but what lies about on one: b is the rank of each piece in the heap and a is its colour (FS_DETAIL_H3).
 const isCoat = i => i >= 38 && i <= 41;
 // what the surface does with light beyond the usual: [coat (a clear wet skin over it), fuzz (velvet, wool, moss), through (light passes from behind), kind: 1 cut-out net, 2 glowing cracks, 3 mother of pearl]
@@ -109,6 +110,7 @@ for (const [i, ...k] of [
   [36, 0.66, 0.66, 0.56],
   [37, 0.6, 0.56, 0.54],
   [42, 0.6, 0.46, 0.38],
+  [43, 0.7, 0.42, 0.4],
 ])
   LAYER_T.set(k, i * 3);
 const HARD = [0, 1, 2, 3, 4, 9, 10]; // painted by the first program
@@ -280,6 +282,14 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
   for(int j=0;j<3;j++){int c=j==0?7:j==1?16:35;vec4 v=vod(q*float(c)+vec2(fb(u,c,2,j+3),fb(u,c,2,j+13))*.45,c,5+j*7,1.);float s=.50+.22*v.w,d=v.z/s;if(d>=1.)continue;float z=sqrt(1.-d*d)*(j==0?.30:j==1?.21*(.4+.6*sm):.12*(.25+.75*sm))*(.7+.3*v.w);h+=z;up+=z;}
   vec4 a=vod(q*9.+3.,9,41,1.);float e=a.z/.20,pore=step(.80,a.w)*smoothstep(1.,.55,e),lip=step(.80,a.w)*smoothstep(1.9,1.05,e)*smoothstep(.7,1.,e);float fine=fb(u,64,3,7);
   h+=lip*.12-pore*.42+fine*.07;r=.60+n*.2+fine*.3-up*.35+pore*.2;k=clamp(.10+up*1.25+run*.14+n*.12+lip*.18-pore*.5+fine*.12,0.,1.);}
+ else if(uL==43){ // bark of the great kelp: cords that climb, part round an eye and close again, split into plates that lift at their lower end, all of it fibre
+  #define HL(q) h2(ivec2((q.x%n.x+n.x)%n.x,(q.y%n.y+n.y)%n.y),4096,s)
+  float tone=0.,seam=1.,open=smoothstep(-.16,.22,fb(u,4,3,71));h=0.;for(int j=0;j<2;j++){ivec2 n=j==0?ivec2(8,2):ivec2(21,5);int s=j==0?3:11;vec2 q=u*vec2(n)+vec2(fb2(u,j==0?ivec2(3,3):ivec2(6,7),j==0?2:3,s+20)*(j==0?1.35:.8),fb(u,4,2,s+30)*.6);
+   ivec2 i=ivec2(floor(q)),c=ivec2(0);vec2 f=fract(q),m=vec2(0.);float d=9.,a=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y)+HL((i+ivec2(x,y)))-f;float e=dot(g,g);if(e<d){d=e;m=g;c=ivec2(x,y);}}
+   vec2 id=HL((i+c));for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 w=c+ivec2(x,y);vec2 g=vec2(w)+HL((i+w))-f;if(dot(g-m,g-m)>1e-5){vec2 t=normalize(g-m);a=min(a,dot(.5*(m+g),t)+.11*t.y*t.y*t.y*t.y);}}
+   float own=fract(id.x*7.3+id.y*3.1),wide=j==0?.05+.13*open:.10,edge=smoothstep(wide*.35,wide+.05,a),dome=1.-pow(1.-min(a/.48,1.),2.);float amp=j==0?.42:.17*(.5+.5*seam);
+   h+=amp*edge*(.62+.38*dome+(own-.5)*.5-m.y*(j==0?.34:.10)*own);seam*=mix(j==0?.0:.45,1.,edge);tone+=(own-.5)*(j==0?.34:.16);}
+  float fib=fb2(u+vec2(fb(u,5,3,51)*.03,0.),ivec2(66,4),3,41),n=fb(u,4,4,61);h=.12+h+fib*.10*(.4+.6*seam)+n*.06;r=.60-.22*seam+n*.3+fib*.12;k=clamp(.05+(.42+tone+fib*.40+n*.22)*seam,0.,1.);}
  else { // steel, ground flat and polished along the plate: strokes that cross at narrow angles, hairlines from use, pinpricks. Even all over, so that a plate shows no patch twice
   #define ST(a,b,p,q,s) fb2(vec2(u.x*a+u.y*b,u.y*a-u.x*b),ivec2(p,q),2,s)
   float lay=ST(1.,0.,3,128,3)*.55+ST(4.,1.,1,31,5)*.45+ST(4.,-1.,1,29,7)*.40+ST(3.,-2.,1,26,9)*.22,hair=max(scratch(u,9,14,.016),max(scratch(u,13,17,.020)*.7,scratch(u,21,24,.030)*.45));vec4 a=vod(u*31.,31,5,1.),b=vod(u*53.,53,8,1.);
