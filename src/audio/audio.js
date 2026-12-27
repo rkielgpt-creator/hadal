@@ -1128,7 +1128,7 @@ const Snd = {
       here = this.place === 'shoal' && !!n && n.kind === 'base';
     if (here === !!this.coastOn) return;
     if (this.coastOn) for (const q of this.coastOn) q.remove();
-    this.coastOn = here && SHORE.sounds.map(([name, p, a, b]) => this.spot(name, p, a ? { every: [a, b], reach: 7, far: 34 } : { air: true, reach: 7, far: 24, r: 0.96 + Math.random() * 0.08 }));
+    this.coastOn = here && SHORE.sounds.map(([name, p, a, b], i) => this.spot(name, p, a ? { every: [a, b], reach: 7, far: 34 } : { air: true, reach: 7, far: 24, r: 0.96 + ((i * 0.618) % 1) * 0.08 }));
   },
   // a new room answers once he is well inside it. One step over the sill and back changes nothing
   breathe(dt) {
