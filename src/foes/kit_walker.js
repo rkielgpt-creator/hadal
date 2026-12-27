@@ -945,6 +945,7 @@ class Walker extends Creature {
     this.wild = damp(this.wild || 0, this.panic > 0 && S === 'fight' && !m ? 1 : 0, 9, dt);
     if (this.wild > 0.02) this.ablaze(P, this.wild);
     if (this.over) this.over(P, dt); // last word on the pose for the creature itself
+    if (this.armful) this.armful.pose(P); // but for the hand that takes something up (hurl.js)
     this.blend.apply(P, dt);
     // follow-through
     const L = this.lag;

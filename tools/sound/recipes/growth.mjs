@@ -3,16 +3,10 @@
 // The names are made of the kinds in src/core/plants.js: thruFern, treadMussels, shyPlumose, wakeLampweed. src/audio/growth.js plays them, and knows
 // them by these names alone. All of it is quiet: a step is -27, and this lies beside a step.
 import * as D from '../dsp.mjs';
-const { SR, make, add, gain, noise, bp, burst, thump, strike, modes, ring, tap, litter, bubble, bubbles, slip, bend, near, wander, loudness } = D;
+const { SR, make, blend, add, gain, noise, bp, burst, thump, strike, modes, ring, tap, litter, bubble, bubbles, slip, bend, near, wander } = D;
 
 const { PI, sin, exp, min, max, abs, pow, sqrt } = Math,
   val = (f, t) => (typeof f === 'function' ? f(t) : f),
-  // the parts of one sound: [what, when, how loud]. Each is first made equally loud, so that the numbers are dB beside each other
-  blend = (s, ...parts) => {
-    const d = make(s);
-    for (const [x, at, db] of parts) add(d, x, at, 0.1 * pow(10, (db - loudness(x, 0.05)) / 20));
-    return d;
-  },
   // it comes and it goes: fastest at k of its time
   pass = (s, k = 0.45, sharp = 1.6) => t => pow(max(0, sin((PI / 2) * (t < s * k ? t / (s * k) : (s - t) / (s * (1 - k))))), sharp),
   // a leg goes through blades. Each of them slides over it for a moment, most of them where it is fastest, and there they are loudest and brightest.

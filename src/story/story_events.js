@@ -149,6 +149,8 @@ Object.assign(Story, {
     oil: [9, () => G.did.oil],
     hurl: [25, () => G.did.smashed > 2 && !G.did.hurled],
     oiled: [6, () => G.did.oiled],
+    thrown: [9, () => G.did.hurledAt > 1],
+    oiledHim: [6, () => G.did.oiledHim],
     mould: [9, () => G.did['broke.mould']],
     marked: [9, () => Traits.ids().some(id => G.did['trait.' + id])],
     restless: [240, () => !!Restless.now[G.region]], // it comes up while he is still sitting by the beacon

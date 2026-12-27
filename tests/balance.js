@@ -64,10 +64,12 @@ const think = goal => {
   const I = bot.I;
   I.run = false;
   I.heavyHeld = false;
+  if (p.held) return void (random() < 0.2 && p.press('roll')); // and whoever is held struggles
   const L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && dist2(f.pos, p.pos) < (BOSS ? 40 : 14)).sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos)), f = L[0];
   for (const o of L) {
     // sees a blow coming, or does not, and is early or late
-    const hit = o.state === 'attack' && o.clip && o.clip.hit && o.clip.hit[0];
+    // (a keeper that is not a Walker has a 'wind' as long as its blow takes to land)
+    const at = o.state === 'wind' ? o.st : o.ct, hit = o.state === 'wind' ? o.dur : o.state === 'attack' && o.clip && o.clip.hit && o.clip.hit[0];
     if (!hit) {
       o._sees = null;
       continue;
@@ -76,7 +78,7 @@ const think = goal => {
       o._sees = o.move + o.clip;
       o._lead = random() < SKILL ? max(0.02, gauss(0.17, 0.09)) : -1;
     }
-    if (o._lead > 0 && dist2(o.pos, p.pos) < 4.2 && hit[0] - o.ct < o._lead && o.ct < hit[0]) {
+    if (o._lead > 0 && dist2(o.pos, p.pos) < (o.tall ? 7 : 4.2) && hit - at < o._lead && at < hit) {
       o._lead = -1;
       if (p.st > 5) {
         const side = random() < 0.5 ? 1 : -1;
@@ -201,7 +203,7 @@ if (BOSS) {
         p.flask = 0;
         const L = [];
         for (const [k, [id, kind]] of who.entries()) L.push(await G.spawnFoe(id, { x: (k - (who.length - 1) / 2) * 2.4, z: 7, yaw: PI, seed: 31 * i + k, ...(kind && { part: kind, who: kind }) }));
-        for (const f of L) f.rouse(true);
+        for (const f of L) f.rouse ? f.rouse(true) : (f.intro || f.begin || f.wake).call(f);
         secs += life(() => null, () => L.every(f => f.dead), 120);
         if (L.every(f => f.dead)) won++;
       }

@@ -62,6 +62,12 @@ export const mix = (sec, ...parts) => {
   for (const [s, at = 0, g = 1] of parts) add(d, s, at, g);
   return d;
 };
+// the same, but each part is first made equally loud, so that the numbers are dB beside each other: [what, when, how loud]
+export const blend = (sec, ...parts) => {
+  const d = make(sec);
+  for (const [x, at, db] of parts) add(d, x, at, 0.1 * Math.pow(10, (db - loudness(x, 0.05)) / 20));
+  return d;
+};
 
 export function noise(sec, r, colour = 'white') {
   const x = make(sec);

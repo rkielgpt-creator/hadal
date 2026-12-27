@@ -31,7 +31,7 @@ for (const t of Object.values(TREAD)) check(MATTER[Snd.madeOf(Object.keys(TREAD)
     kinds = new Set([...Object.keys(MADE), ...Object.values(Regions.defs).flatMap(d => (d.kit || []).filter(e => e.solid).map(e => e.m))]),
     wrong = [];
   let n = 0;
-  for (const pack of ['env_shoal1', 'env_shoal2', 'env_stone', 'env_carved', 'env_growth', 'env_parish1', 'env_parish2', 'env_kelp1', 'env_kelp2', 'env_vents']) {
+  for (const pack of ['env_shoal1', 'env_shoal2', 'env_stone', 'env_carved', 'env_growth', 'env_parish1', 'env_parish2', 'env_kelp1', 'env_kelp2', 'env_vents', 'env_smokers', 'env_slag', 'env_works', 'env_yard']) {
     const { meta, bin } = await run(Files.pack(pack));
     for (const m in meta) {
       if (!kinds.has(m) || !meta[m].v) continue;

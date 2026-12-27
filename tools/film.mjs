@@ -4,6 +4,7 @@
 //   { name, at: [x, z, yaw], n, every, from, cam: [turn from behind him, distance, height, look height], size: [w, h], cols, setup, each }
 // from: steps of 1/60 s before the first picture; every: steps between pictures; n: pictures. setup() and each(i, I) run in the page: i counts steps
 // and I is what the player's hands are doing, to be written to. follow() says what the camera follows (the hero, unless it returns another body).
+// game: the game's own camera instead, as it would stand in play. Lock on in setup (G.lockOn(foe)), as a player does.
 // studio: a level grey room, plain lamps, and a floor ruled every half metre, where a foot that slides or a blade in a body has nowhere to hide. Judge
 // movement there, and the look without it. alone: the hero is left out of the picture
 import fs from 'node:fs';
@@ -149,7 +150,7 @@ try {
           if (!c0 || !s.fixed) c0 = b.pos.slice();
           const t = [c0[0], c0[1] + look, c0[2]],
             e = [c0[0] - Math.sin(y) * d, c0[1] + up, c0[2] - Math.cos(y) * d];
-          R.setCamera(e, t, [0, 1, 0], s.fov || 0.72, w / h);
+          if (!s.game) R.setCamera(e, t, [0, 1, 0], s.fov || 0.72, w / h);
           R.dof = [d, d, 0, 1];
           R.fresh = 1;
           const was = [R.exp, R.fogD];

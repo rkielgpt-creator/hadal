@@ -40,6 +40,18 @@ What comes of it when it bursts:
 
 `node tools/dry.mjs tests/wares.js --seed 112` throws every kind of thing at somebody, and checks what it does to them. A new kind needs a room in its `ROOMS` list too.
 
+## Thrown at him
+
+Foes do it too ([FOES.md](FOES.md)). `src/game/hurled.js` is his side of it. He has about a third of a second for each of his answers. The numbers are in `HURLED`:
+
+- **A light strike**, the anchor or the whirling chain breaks it in the air before him, and what is in it does not reach him.
+- **A heavy strike** sends it back whole, to whoever threw it.
+- **The raised lantern** bursts it a metre and a half away. If there is oil in it, the oil burns in the air and on the ground between them.
+- **The anchor, pressed again and held**, catches it, and from then on it is his to throw.
+- **A roll** goes under it.
+
+Otherwise it bursts on him: 5 to 16 life, and what is heavy makes him stagger. What was in it stays on him, with the same three files as on a foe. Oil waits for a flame, his own lantern if he raises it, and burns for two to four seconds. Crabs and eels pinch. Water puts out his burning anchor. A roll takes off half of the oil and the fire and all that has claws. None of that takes the last of his life, only the blow does.
+
 ## A new kind
 
 1. Cut the finished prop into parts. `Cleaver` in `tools/baker/cleave.mjs` parts a mesh along torn faces, so its pieces look like the whole one until the first blow. `Wreck` in `models/_crack.mjs` gives each part a bone and finds out which of them touch.
@@ -51,7 +63,7 @@ for (const p of C.pieces()) W.part({ kind: 'candle', mat: 'wax', hold: 0.5 }, M 
 ```
 
 2. Name it in `breaks_kinds.js` with `Break.add`. The top of `breaks.js` explains every word. `caps` are what a blade can meet, `solid` is where the room keeps people out because of it, and `holds` says what comes out.
-3. If no room has the prop yet, `beside` sets it down next to one that is there. Never change a room's `build` for it: that reshapes saved worlds.
+3. If no room has the prop yet, `beside` sets it down next to one that is there. `about` sets a few more down in every room of a region where one fights, so that there is something to throw. Both go by the room's own seed, so they stand where they stood when he comes back. Never change a room's `build` for it: that reshapes saved worlds.
 4. Add a room that shows it to `ROOMS` in `tests/breaks.js`. The test fails without one. It strikes the new kind, waits until everything lies still, and checks that it comes back after a rest.
 5. If it does something a player can use, give it `tells`, a line for the handbook.
 

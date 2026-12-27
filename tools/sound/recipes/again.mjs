@@ -228,7 +228,6 @@ export default {
     breakCandle: { n: 2, from: 2, lufs: -22, make: say(0.1, i => lay([knock('flesh', [0.8, 0.6][i], 0.0012), 0.8], [rattle('wood', 0.32, [7, 12][i], 0.3, 0.6, fade(), 0.0009), 0.4, 0.03], [nz(0.2, dec(0.12, 0.01), k([820, 1000][i]), 1), 0.25], [tick([900, 1300][i], 0.03), 0.3])) },
 
     // ───── water and what drips
-    drip: { n: 5, from: 5, lufs: -30, make: say(0.1, () => lay([nz(0.04, dec(0.02, 0.0006), k(rr(1200, 2500)), 1.5), 0.7], [drip(rr(540, 1120), rr(0.022, 0.04), rr(0.2, 0.5)), 0.8, 0.004])) },
     dripWet: {
       n: 4,
       from: 5,
@@ -253,8 +252,6 @@ export default {
     },
 
     // ───── floors that had four takes where the others have ten
-    stepBone: { n: 5, from: 5, lufs: -27, make: say(0.1, i => lay(...boot(88, 0.6), [knock('bone', rr(1.3, 1.8), 0.0007), 0.8], [rattle('bone', rr(0.11, 0.18), [5, 9, 6, 11, 4][i], 0.5, 1.1, fade()), 0.34, 0.006], [knock('hollow', rr(0.6, 0.85), 0.001), 0.3], ...(i === 2 ? [[tick(2300, 0.012), 0.3, 0.05]] : []))) },
-    stepMetal: { n: 5, from: 5, lufs: -26, make: say(0.1, i => lay(...boot(96, 0.6), [clang([138, 163, 148, 172, 155][i], 26, rr(0.4, 0.62), 0.0011, 1500), 0.8], [knock('iron', rr(1.4, 1.9), 0.0007), 0.28], ...(i % 2 ? [[strain(0.2, 1, 80, 130), 0.07, 0.05]] : [[rattle('iron', 0.16, 3, 0.3, 0.6, fade()), 0.1, 0.03]]))) },
     stepReef: { n: 5, from: 5, lufs: -27, make: say(0.1, i => lay(...boot(90, 0.8), [rattle('shell', rr(0.12, 0.2), [22, 36, 28, 18, 40][i], 0.5, 1.4, fade(1.3), 0.0003), 0.55], [rattle('stone', 0.1, [6, 10, 8, 12, 5][i], 0.3, 0.8, fade()), 0.4], ...(i === 3 ? [[knock('shell', 1.5, 0.0002), 0.4, 0.04]] : []))) },
     stepSlag: { n: 5, from: 5, lufs: -27, make: say(0.1, i => lay(...boot(100), [rattle('slag', rr(0.1, 0.17), [12, 20, 15, 22, 10][i], 0.4, 1.1, fade(1.2)), 0.55], [knock('stone', rr(1, 1.4), 0.0004), 0.5], [rattle('glass', 0.16, [3, 7, 5, 4, 8][i], 0.7, 1.2, mid()), 0.1, 0.02])) },
 

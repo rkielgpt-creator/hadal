@@ -49,7 +49,7 @@ const Plates = {
       P = UI.Bk.plates || (UI.Bk.plates = {});
     for (const f of G.foes) {
       const id = f.kindName;
-      if (!id || P[id] || f.dead || f.dormant || f.gone || /sleep|emerge|idle/.test(f.state || '')) continue;
+      if (!id || P[id] || f.dead || f.dormant || f.gone || /sleep|emerge|idle|down|turn|rise/.test(f.state || '')) continue;
       const d = dist2(f.pos, p.pos);
       if (d > (f.tall ? 16 : 9) || d < 2) continue;
       if ((f._pl = (f._pl || 0) + 0.4) < 0.9) continue; // let it stand up first
@@ -62,7 +62,7 @@ const Plates = {
   view(f) {
     const k = f.tall === undefined ? (f.r > 0.8 ? 0.4 : 0) : f.tall,
       c = f.core(),
-      h = lerp(0.95, 2.9, k),
+      h = max(lerp(0.95, 2.9, k), c[1] - f.pos[1] - 0.3), // what hangs in the air is looked for higher up
       a = f.yaw + 0.42,
       D = lerp(3.2, 9.4, k);
     return { pos: [c[0] + sin(a) * D, max(World.height(c[0], c[2]), 0) + h * 0.86, c[2] + cos(a) * D], look: [c[0], f.pos[1] + h, c[2]], fov: 0.66 };

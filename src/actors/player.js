@@ -944,6 +944,7 @@ class Player {
       H = c.heavy ? BREAK.heavy : BREAK.blade;
     if (this.lastB) Snd.passes(c, wi, this.ct - c.win[wi][0], vdist(b, lb));
     Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06 + (this.aimB ? this.aimB.under : 0), { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
+    if (Flail.list.length) Hurled.met(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, c.heavy ? 'back' : 'cut', 0.45);
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);
@@ -1003,6 +1004,12 @@ class Player {
       Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12) });
     }
   }
+  // is his lantern up, and in time, for what comes from there?
+  raised(from) {
+    const c = this.clip,
+      t = this.ct;
+    return this.state === 'flare' && t >= c.parry[0] && t <= c.parry[1] + this.mods.parry && abs(wrapA(yawOf(this.pos, from) - this.yaw)) < 1.6;
+  }
   // h: {dmg, kind:'light'|'heavy'|'slam', foe, parry, from, unblock}
   takeHit(h) {
     if (this.dead || G.cut) return 'none';
@@ -1019,14 +1026,7 @@ class Player {
       }
       return 'dodge';
     }
-    if (
-      this.state === 'flare' &&
-      h.parry &&
-      h.foe &&
-      t >= c.parry[0] &&
-      t <= c.parry[1] + M.parry &&
-      abs(wrapA(yawOf(this.pos, h.foe.pos) - this.yaw)) < 1.6
-    ) {
+    if (h.parry && h.foe && this.raised(h.foe.pos)) {
       this.parry(h.foe);
       return 'parry';
     }

@@ -173,6 +173,9 @@ FX.from = from;
 // ── a wake begins at the blade, lets go of it when it no longer cuts, and is gone in time
 {
   const T = G.player.trail;
+  // (nobody is to strike him meanwhile)
+  G.clearFoes();
+  for (let i = 0; i < 90 && G.player.state !== 'move'; i++) step(1);
   T.s.length = 0;
   G.player.press('atk');
   let gap = 9,

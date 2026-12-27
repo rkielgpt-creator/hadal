@@ -573,6 +573,10 @@ class Skel {
   attach(i, p) {
     return vadd(this.P[i], qrotTo(SL_T, this.R[i], vsubTo(SL_T, p, this.b[i])));
   }
+  // the same into o, a list of the caller's own
+  attachTo(o, i, p) {
+    return vaddTo(o, this.P[i], qrotTo(SL_T, this.R[i], vsubTo(SL_T, p, this.b[i])));
+  }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
   }
