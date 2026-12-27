@@ -692,6 +692,20 @@ Object.assign(R, {
   },
   // ───── drawing: everything visible is gathered by program first, so that changing programs (dear) happens a handful of times a picture
   _groups: new Map(['', 'r'].flatMap(pre => GROUND_LISTS[pre].map((l, i) => [pre + GROUND_ORDER[i], l]))), // the lists by the name of their program
+  // Where the statics of a list stand, in one row, eight numbers each: middle, radius, radius at rest and how far it swings (as in vis_), how far off it is
+  // still drawn. They lie all over the heap otherwise, and fetching them took longer than the sums. of: whose numbers they are. S may gain and
+  // lose statics at any time; the numbers of one that is in it stay as they were when it was put up
+  spots: new WeakMap(),
+  spot(at, i, s) {
+    if (at.F.length < i * 8 + 8) {
+      const F = new Float64Array(i * 16 + 64);
+      F.set(at.F);
+      at.F = F;
+    }
+    at.of[i] = s;
+    at.F.set([s.c[0], s.c[1], s.c[2], s.rad, s.drift ? s.restRadius : s.rad, s.drift || 0, s.far || 1e9, 0], i * 8);
+    return at.F;
+  },
   // what of these statics is in sight goes into the lists. np: how many numbers PLANES holds
   gather(L, S, b, np, refl) {
     const E = this.cam.pos,
@@ -700,26 +714,32 @@ Object.assign(R, {
       ey = E[1],
       ez = E[2],
       sway = abs(this.sway[1]);
+    let row = this.spots.get(S);
+    if (!row) this.spots.set(S, (row = { F: new Float64Array(S.length * 8), of: [] }));
+    const of = row.of;
+    let F = row.F;
+    if (of.length > S.length) of.length = S.length;
     for (let i = 0; i < S.length; i++) {
-      const s = S[i],
-        kind = s.kind,
-        c = s.c,
-        m = s.mesh;
-      if (refl && (kind === 'terr' || s.noRefl)) continue;
+      const s = S[i];
       let d = 0;
-      if (c) {
-        const x = c[0],
-          y = c[1],
-          z = c[2],
-          rad = s.rad,
-          r = s.drift ? s.restRadius + s.drift * sway : rad; // as in vis_
+      if (of[i] === s || s.c) {
+        if (of[i] !== s) F = this.spot(row, i, s);
+        const o = i * 8,
+          x = F[o],
+          y = F[o + 1],
+          z = F[o + 2],
+          rad = F[o + 3],
+          r = F[o + 4] + F[o + 5] * sway;
         let k = 0;
         while (k < np && !(PLANES[k] * x + PLANES[k + 1] * y + PLANES[k + 2] * z + PLANES[k + 3] < -r)) k += 4;
         if (k < np) continue;
         d = max(0, hypot(x - ex, y - ey, z - ez) - rad);
-        if (d > (s.far || 1e9)) continue;
+        if (d > F[o + 6]) continue;
         if (b && !b.out && b.r - (hypot(x - b.x, z - b.z) - rad) < -9) continue; // still wholly silt
       }
+      const kind = s.kind,
+        m = s.mesh;
+      if (refl && (kind === 'terr' || s.noRefl)) continue;
       s.d = d;
       s.b = b;
       if (m._at !== at) {
