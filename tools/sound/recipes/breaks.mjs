@@ -1,6 +1,6 @@
 // What stands about and can be broken (src/game/breaks.js): each thing as it gives way, its pieces as they land, and what was alive in it.
 import * as D from '../dsp.mjs';
-const { make, mix, add, gain, noise, bp, lp, burst, thump, strike, modes, ring, tap, litter, bubbles, splash, fire, slip, line, bend, near, sat, wander } = D;
+const { make, mix, add, gain, noise, bp, hp, lp, whoosh, burst, thump, strike, modes, ring, tap, litter, bubbles, splash, fire, slip, line, bend, near, sat, wander } = D;
 
 // one small hard thing let fall: it strikes, and strikes again, each time sooner and softer, and never twice on the same side
 const drop = (sec, r, hit, o = {}) => {
@@ -43,6 +43,17 @@ export default {
     crabNip: { n: 5, lufs: -21, make: r => mix(0.24, ...[0, r.in(0.05, 0.09)].map((t, i) => [mix(0.16, [strike('shell', r.in(1500, 2300), r, { sec: 0.12, ring: 0.5, ms: 0.18 }), 0, 1], [strike('wood', r.in(700, 980), r, { sec: 0.1, ring: 0.4, ms: 0.25 }), 0, 0.8], [burst(0.05, r, 3600, 0.7, 0.012, 0.0002), 0, 0.8]), t, i ? 0.55 : 1]), [burst(0.09, r, bend([0, 1200], [0.05, 500]), 0.9, 0.035, 0.001), 0.006, 0.7]) },
     // many small teeth, and it worries at it
     eelBite: { n: 5, lufs: -20, make: r => mix(0.4, [burst(0.1, r, bend([0, 2100 * r.wob(0.2)], [0.05, 640]), 0.8, 0.035, 0.0006), 0, 1.4], [thump(0.14, 270 * r.wob(0.1), 130, 0.06), 0, 1], [split(0.2, r, { f: 2300, from: 520, to: 140, len: 0.13 }), 0.01, 0.6], [burst(0.09, r, bend([0, 1300], [0.05, 460]), 0.9, 0.04, 0.001), r.in(0.09, 0.14), 0.9], [bubbles(0.34, r, { n: 7, f: [600, 2400], from: 0.02, to: 0.28 }), 0, 0.4]) },
+    // ───── what stands about, thrown at him (src/foes/hurl.js, src/game/hurled.js)
+    // heavy, and off the place where it has stood for years: it grates on the stone, sticks once more, and is up
+    heave: { n: 3, lufs: -19, make: r => { const T = r.in(0.25, 0.33); return near(mix(0.75, [bp(slip(0.6, r, { rate: bend([0, 80], [T * 0.6, 210], [T, 70]), amp: line([0, 0.25], [T * 0.6, 1], [T, 0.3]), to: T, loose: 0.7, soft: 9 }), 820 * r.wob(0.1), 0.8), 0, 6], [gain(bp(noise(0.6, r), 2100 * r.wob(0.15), 0.7), line([0, 0], [T * 0.55, 1], [T * 0.75, 0.35], [T, 0.8], [T + 0.03, 0])), 0, 1.3], [thump(0.35, 180, 78, 0.18), T, 0.95], [burst(0.12, r, 520, 0.8, 0.07, 0.002), T, 0.8], [whoosh(0.4, r, { at: 0.4, f: [130, 420], q: 0.8, sharp: 1.6, low: 1, edge: 0.15 }), T - 0.02, 0.6]), r, 0.2); } },
+    // and away with it: the whole of a body goes into that, and the air gives way to something as large as a man's chest
+    heaveLoose: { n: 3, lufs: -15, make: r => sat(mix(0.8, [whoosh(0.66, r, { at: 0.36, f: [140, r.in(860, 1080)], q: 0.75, sharp: 1.7, low: 1.2, edge: 0.34 }), 0, 1.4], [thump(0.4, 118, 56, 0.24, 0.05), 0.13, 1], [bp(slip(0.3, r, { rate: bend([0, 60], [0.2, 130]), to: 0.2, loose: 0.8, amp: 0.8 }), 640, 0.8), 0.02, 0.35]), 1.3) },
+    // it comes: the air beats on it as it turns over and over, and blows across its mouth. Loudest at the end, when it is here
+    tumbles: { n: 4, lufs: -16, make: r => { const n = 0.72, w = r.in(5.2, 7), f = r.in(126, 176), up = line([0, 0], [0.08, 0.16], [0.36, 0.45], [0.58, 1], [0.7, 0]), beat = k => t => up(t) * (0.3 + 0.7 * Math.abs(Math.sin(Math.PI * w * t + k)) ** 1.6); return mix(n, [gain(bp(noise(n, r), t => 240 + 900 * (t / n) ** 1.6, 0.75), beat(0)), 0, 1.5], [gain(hp(lp(noise(n, r, 'brown'), 320), 85), beat(0.3)), 0, 1.5], [gain(bp(noise(n, r), t => f * (1 + 0.16 * t), 26), beat(0.9)), 0, 3.4], [gain(bp(noise(n, r), t => f * 2.02 * (1 + 0.16 * t), 22), beat(0.9)), 0, 2.4]); } },
+    // a sole against the belly of it, with all his weight behind
+    bootWare: { n: 4, lufs: -13, make: r => sat(mix(0.62, [thump(0.45, r.in(165, 190), 60, 0.24), 0, 2], [burst(0.16, r, bend([0, 1250 * r.wob(0.15)], [0.07, 340]), 0.8, 0.08, 0.0006), 0, 1.7], [strike('wood', r.in(140, 185), r, { sec: 0.35, ring: 0.8, ms: 1.8, rough: 0.5 }), 0, 0.9], [burst(0.05, r, 2900, 0.8, 0.016, 0.0003), 0, 0.6], [gain(bp(noise(0.3, r), 1700, 0.7), line([0, 0], [0.03, 1], [0.16, 0])), 0.02, 0.35], [whoosh(0.5, r, { at: 0.3, f: [130, 560], q: 0.8, sharp: 1.6, low: 1.2, edge: 0.2 }), 0.05, 0.7]), 1.4) },
+    // his heavy blade meets it in the air, and it does not break: iron, a full belly that booms once, and it is on its way back
+    batted: { n: 3, lufs: -11, make: r => sat(near(mix(1.2, [strike('beam', r.in(196, 236), r, { sec: 0.9, ring: 0.42, ms: 0.5 }), 0, 1.1], [strike('pot', r.in(112, 138), r, { sec: 0.8, ring: 2.4, ms: 1.3, tilt: 0.95 }), 0, 1.7], [thump(0.4, 190, 66, 0.26), 0, 1.9], [burst(0.09, r, bend([0, 3200], [0.05, 1100]), 0.8, 0.045, 0.0004), 0, 1.3], [whoosh(0.7, r, { at: 0.24, f: [150, 1250], q: 0.75, sharp: 1.7, low: 1.1, edge: 0.35 }), 0.05, 1]), r, 0.28, 1.2), 1.5) },
   },
   amb_shoal: {
     breakBones: { n: 3, lufs: -15, make: r => sat(mix(1.05, [strike('wood', r.in(420, 640), r, { sec: 0.3, ring: 0.9, ms: 0.3 }), 0, 1.2], [thump(0.3, 240, 120, 0.12), 0, 1.1], [litter(1, r, { kind: 'wood', f: [560, 1900], n: 26, to: 0.9, each: 0.1, ring: 0.6, bounce: 0.6 }), 0, 0.7], [litter(0.4, r, { kind: 'shell', f: [900, 3600], n: 12, to: 0.16 }), 0.004, 0.5]), 1.3) },

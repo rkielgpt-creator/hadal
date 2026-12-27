@@ -10,7 +10,7 @@
 // A scene is G.cine = { t: 0, d: seconds, out: how long it eases back, f(t, cine) → { p, l, f, dof, dd, pk }, end() {}, skip() {} }:
 // p eye, l looked at, f field of view (times pk on an upright phone), dof blur, dd its distance. skip() makes good whatever the scene was still to do.
 const VIEW = {
-  // walk, fight: how far off the eye stands, by himself and in a duel. most: no farther than this. he: how far from the middle he stands, walking and fighting,
+  // walk, fight: how far off the eye stands, by himself and in a duel. most: no farther than this, and a metre more for a keeper. he: how far from the middle he stands, walking and fighting,
   // as a share of half the width. up: how high the eye stands in a duel. low, top: he and his foe belong between these heights of the picture (−1 … 1), the
   // second ones when a great foe's bar is on the screen. turn: as far round him as it goes. tilt: how much lower it looks when he watches nobody, and with that bar
   desk: { walk: 3.8, fight: 3.4, most: 7.6, he: [0.13, 0.19], up: 0.12, low: [-0.9, -0.74], top: [0.76, 0.76], turn: 0.62, tilt: [0, 0.05] },
@@ -332,7 +332,7 @@ Object.assign(G, {
     if (lk) {
       const y = yawOf(p.pos, lk.pos),
         d = dist2(p.pos, lk.pos),
-        tall = lk.tall || 0, // 0 about our size … 1 a keeper five metres high
+        tall = lk.tall || 0, // 0 about our size … 1 a keeper five metres high, and more for one who hangs from the roof
         away = smooth(2.4, 6, d), // a duel is seen from close by and low. Whoever has several to watch, or one far off, needs to see the ground between them
         up = (V.up + 0.07 * away) * (1 - 0.6 * tall) + min(n * 0.055, 0.15);
       // quick to follow it up, slow to come down again: what bobs shall not rock the picture
@@ -340,10 +340,11 @@ Object.assign(G, {
       c.crown = c.crown === null ? crown : damp(c.crown, crown, crown > c.crown ? 6 : 0.6, raw);
       dist += 0.4 * away;
       // as far back as both of them need
-      for (let k = 0; k < 4 && dist < V.most; k++) {
+      const most = V.most + tall;
+      for (let k = 0; k < 4 && dist < most; k++) {
         const [lo, hi] = this.span(V, tv, dist, up, p.pos[1] + 1.5, c.crown, d);
         if (lo - hi < 0.002) break;
-        dist = min(V.most, dist * (1 + (lo - hi) * 1.3));
+        dist = min(most, dist * (1 + (lo - hi) * 1.3));
       }
       this.sides(raw, V, y, d, dist, up, tx, near);
       c.round = damp(c.round, c.hand * (this.past(V, d, dist * cos(up), tx, lk) + c.wide), 1.7, raw);

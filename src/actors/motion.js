@@ -498,7 +498,7 @@ class HeroMotion {
       rate = lerp(0.21, 0.29, F) + 0.62 * e + 0.12 * this.hurt;
     this.bph = (this.bph + rate * dt) % 1;
     const u = this.bph;
-    if (this.eff > 0.5 && u < this.bpl && this.onBreath) this.onBreath(this.eff);
+    if (u < this.bpl && this.onBreath) this.onBreath(this.eff, this.hurt);
     this.bpl = u;
     const b = (u < 0.42 ? smooth(0, 0.42, u) : 1 - smooth(0.42, 0.97, u)) * 2 - 1,
       a = 0.6 + 1.5 * e + 0.5 * this.hurt;

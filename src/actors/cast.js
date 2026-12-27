@@ -94,10 +94,13 @@ class Cast {
       for (const f of G.foes) if (!f.dead && !f.dormant && !f.gone) see(f.pos, { f }, 0.6);
       for (const h of Hooks.list) see(h.p, { h }, h.hot ? 1.9 : 0.9); // whoever stands under it now will not stand there for long
     }
+    // he has been thrown at: that comes before whoever threw it
+    const air = Hurled.coming(p);
+    if (air) best = { air, f: air.by };
     // he looks at one foe, and leans toward something else
-    if (best && best.f && I.mag > 0.6 && abs(wrapA(yawOf(p.pos, best.f.pos) - I.yaw)) > 0.6)
+    else if (best && best.f && I.mag > 0.6 && abs(wrapA(yawOf(p.pos, best.f.pos) - I.yaw)) > 0.6)
       for (const h of Hooks.list) if (abs(wrapA(yawOf(p.pos, h.p) - I.yaw)) < 0.25 && dist2(h.p, p.pos) < this.reach) best = { h };
-    if (takes) best = this.takes(I, best, lk, y0);
+    if (takes && !air) best = this.takes(I, best, lk, y0);
     // nobody, and nothing it could bite: something that breaks
     if (!best)
       for (const t of Break.list) {
@@ -127,6 +130,7 @@ class Cast {
   goal() {
     const w = this.want;
     if (!w) return null;
+    if (w.air && !w.air.f.gone && !w.air.done && w.air.by !== this.p) return Hurled.ahead(w.air, this.o || this.p.chest, 25);
     if (w.f) return w.f.dead || w.f.gone ? null : w.f.core();
     return w.h.p;
   }
@@ -268,6 +272,7 @@ class Cast {
       M = p.mods,
       along = vnorm(vsub(b1, b0));
     Break.sweep(a0, b0, a1, b1, 0.12, { by: p, hard: BREAK.ring[0] * M.dmg, wide: BREAK.ring[1], d: along });
+    if (Flail.list.length) Hurled.met(p.rig.swordP, b0, p.rig.swordP, b1, 'cut', 0.32); // nor does a jar get through the chain
     for (const f of G.foes) {
       if (f.dead || f.dormant || f.gone || this.struck.has(f)) continue;
       const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
@@ -291,8 +296,10 @@ class Cast {
   }
   release(hand) {
     const p = this.p,
-      g = this.goal(),
+      air = Hurled.coming(p),
       from = vadd(hand, [0, 0.12, 0]);
+    if (air) this.want = { air, f: air.by };
+    const g = this.goal();
     let d = dirY(p.yaw);
     if (g) {
       const w = vnorm(vsub(g, from));
@@ -336,6 +343,10 @@ class Cast {
       b0 = vmad(o0, d0, 1.35),
       a1 = vmad(this.o, this.d, 0.5),
       b1 = vmad(this.o, this.d, 1.35);
+    // a jar that is on its way to him: held again, the anchor bites it out of the air, and otherwise it goes through it
+    const bites = this.again && p.st > 0,
+      air = Flail.list.length ? Hurled.met(a0, b0, a1, b1, bites ? 'bite' : 'cut', 0.36) : null;
+    if (air && bites) return this.biteWare(air);
     let hit = null;
     for (const f of G.foes) {
       if (f.dead || f.dormant || f.gone) continue;
@@ -471,7 +482,8 @@ class Cast {
     this.d = vnorm(vlerp(this.d, w, 0.25));
     this.q = qmul(qlookZ(this.d, [0, 1, 0]), qaxis(0, 0, 1, this.roll || 0));
   }
-  bitten() {
+  bitten(dt) {
+    if (this.f && this.f.ware && this.f.drift) this.f.gives(dt);
     this.hang();
     if (this.f && (this.f.dead || this.f.gone)) {
       this.free();
@@ -669,6 +681,7 @@ class Cast {
         this.spin *= 0.6; // it costs the swing something to go through a body
         return !f.gone;
       });
+    if (Flail.list.length) Hurled.met(hand, this.la, hand, at, 'cut', 0.34); // nothing gets through that
     this.la = at;
     p.trail.add(vmad(at, out, 0.05), vmad(at, out, 0.8), 0.35);
     if (random() < dt * 22 * FX.q && World.height(x, z) < -0.01) FX.splashOrDust([x, 0, z], 0.22);

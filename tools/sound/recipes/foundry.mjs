@@ -97,8 +97,6 @@ export default {
     // her hand in her own fire
     tamsinCry: { n: 1, lufs: -8, make: r => sat(mix(1.9, [says(1.5, r, { f0: bend([0, 210], [0.13, 402], [0.5, 372], [0.95, 415], [1.4, 196]), form: t => vow('er', 'ah', Math.min(1, t * 5)), env: line([0, 0], [0.04, 0.9], [0.5, 1], [1.05, 0.9], [1.42, 0]), growl: 0.61, wild: 0.72, breath: 0.4, brass: 0.9, vib: 0.012, vibRate: 7 }), 0, 1], [says(1.5, r, { f0: bend([0, 158], [0.13, 268], [0.95, 280], [1.4, 130]), form: VOW.er, env: line([0, 0], [0.1, 0.8], [1.05, 0.7], [1.42, 0]), growl: 0.64, wild: 0.76, breath: 0.2 }), 0, 0.55], [roar(1.8, r, line([0, 1], [0.1, 0.8], [1.1, 1], [1.75, 0]), { rate: 18 }), 0, 0.7], [thump(0.8, 130, 40, 0.5), 0, 1.6]), 1.6) },
     // ───── what she does it with
-    // the tongue of a bell, swung by the ring it hung from: it is hollow round the edges and it moans
-    tamsinSwing: { n: 5, lufs: -15, make: r => mix(0.8, [whoosh(0.74, r, { at: r.in(0.46, 0.54), f: [150, r.in(820, 1080)], q: 0.75, sharp: 1.9, low: 0.9, sing: r.in(300, 380), edge: 0.42 }), 0, 1], [links(0.5, r, { from: 0.04, to: 0.4, gap: 0.12 }), 0, 0.12]) },
     // white, now
     tamsinFireSwing: { n: 4, lufs: -13, make: r => { const s = 0.72, v = t => Math.pow(Math.max(0, Math.sin((Math.PI * Math.min(t, s)) / s)), 1.7); return mix(0.95, [whoosh(s, r, { at: 0.5, f: [170, r.in(950, 1250)], q: 0.75, sharp: 1.8, low: 0.8, sing: r.in(330, 420), edge: 0.5 }), 0, 0.9], [roar(0.9, r, t => v(t) + 0.3 * Math.max(0, 1 - Math.abs(t - 0.6) / 0.3), { f: 860, rate: 26 }), 0, 0.95], [hiss(0.9, r, t => 0.6 * v(t * 0.85)), 0, 0.8]); } },
     // three tons of it come to rest on the floor
@@ -162,7 +160,6 @@ export default {
     castingAtk: { n: 5, lufs: -15, make: r => { const a = r.in(118, 160); return chokes(0.62, r, { f0: bend([0, a * 0.8], [0.08, a * 1.4], [0.45, a * 0.75]), form: t => vow('er', r.of(['ah', 'oh']), Math.min(1, t * 7)), env: line([0, 0], [0.02, 1], [0.2, 0.8], [r.in(0.36, 0.5), 0]), wet: 0.55 }); } },
     castingWind: { n: 4, lufs: -15, make: r => { const a = r.in(84, 104), s = r.in(0.8, 1); return chokes(s + 0.1, r, { f0: bend([0, a], [s * 0.8, a * 1.9], [s, a * 1.6]), form: t => vow('mm', 'er', Math.min(1, t / s)), env: line([0, 0], [s * 0.75, 1], [s, 0]), wet: 0.65, gurgle: 1 }); } },
     castingHurt: { n: 5, lufs: -16, make: r => { const a = r.in(126, 176); return mix(0.8, [chokes(0.5, r, { f0: bend([0, a * 1.3], [0.3, a * 0.7]), form: t => vow('ah', 'oo', Math.min(1, t * 4)), env: line([0, 0], [0.012, 1], [r.in(0.2, 0.36), 0]) }), 0, 1], [bronze(r, r.in(380, 470), 0.75, 0.1), 0, 0.4]); } },
-    castingSwing: { n: 4, lufs: -18, make: r => mix(0.55, [whoosh(0.5, r, { at: 0.5, f: [210, r.in(1000, 1300)], q: 0.8, sharp: 2, low: 0.5, edge: 0.4 }), 0, 1], [roar(0.5, r, t => Math.max(0, Math.sin((Math.PI * t) / 0.5)) ** 2, { f: 700, rate: 28 }), 0, 0.4], [bits(0.5, r, 'plate', [900, 2600], 5, 0.4, { each: 0.1 }), 0.05, 0.12]) },
     // he does not know what he is for
     castingIdle: { n: 5, lufs: -23, make: r => { const a = r.in(92, 124), s = r.in(1.3, 2.1); return chokes(s + 0.2, r, { f0: bend([0, a], [s * 0.3, a * r.in(1.1, 1.35)], [s, a * 0.8]), form: t => vow(r.of(['mm', 'oo']), 'oh', 0.5 - 0.5 * Math.cos((6.283 * t) / s)), env: line([0, 0], [s * 0.3, 1], [s * 0.7, 0.7], [s, 0]), wet: 0.5, gurgle: 0.5, breath: 0.2 }); } },
     // he goes on his hands

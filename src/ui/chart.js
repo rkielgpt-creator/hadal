@@ -1334,7 +1334,7 @@ Object.assign(UI, {
     const V = e.querySelector('canvas'),
       g = V.getContext('2d', { alpha: false });
     e.querySelector('.back').addEventListener('click', () => {
-      this.tick();
+      this.tick('back');
       shut();
     });
     const list = e.querySelector('.places');

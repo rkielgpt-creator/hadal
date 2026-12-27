@@ -2,7 +2,8 @@
 // laid: a hawser for its spine, hoops for ribs, a strand wherever a dog has a muscle. At the shoulders, where the pull comes, it has kept its blocks, and at the hips
 // the deadeyes. Its waist is nothing but spine and two slack lines, and the day shows through. In the cage of the ribs hangs a net float with a light left in it.
 import { TAU, V, ball, bar, clamp, curve, frame, hash, lerp, limb, noise, ring, rope, smooth } from '../../sdf.mjs';
-import { LAY, laid } from '../_parts.mjs';
+import { LAY } from '../_parts.mjs';
+import { mixIn, ropework } from '../_rope.mjs';
 import { brass, glass, hemp, iron, kelp, over, painted, steel, tar, wood } from '../../matter.mjs';
 export { LAY, V, TAU, clamp, curve, frame, hash, lerp, noise, smooth, hemp, iron, kelp, over, painted, wood, brass, glass, tar };
 const { abs, floor, max, min, sin, cos, sqrt } = Math;
@@ -27,10 +28,6 @@ for (let i = 0; i < 10; i++) B.push([0.012, 0.735 - 0.12 * i, 0.458, i ? B.lengt
 export const bones = B, at = b => B[b].slice(0, 3);
 
 // ───── what it is made of
-const mixIn = (t, c, k, rough) => {
-  for (let i = 0; i < 3; i++) t.c[i] = lerp(t.c[i], c[i], k);
-  if (rough !== undefined) t.rough = lerp(t.rough, rough, k);
-};
 // years at the quayside: bleached on top, tarred and wet beneath, and green where it stands in the water
 export const aged = (t, x, y, z) => {
   const p = t.p, n = noise(p[0] * 8, p[1] * 8, p[2] * 8, 3), m = noise(p[0] * 34, p[1] * 34, p[2] * 34, 4), up = t.n[1];
@@ -38,29 +35,7 @@ export const aged = (t, x, y, z) => {
   mixIn(t, [0.13, 0.1, 0.07], 0.5 * smooth(0.1, 0.9, -up + 0.4 * n) * smooth(0.95, 0.5, p[1]), 0.5);
   mixIn(t, [0.115, 0.135, 0.07], 0.72 * smooth(0.34, 0.03, p[1] + 0.1 * n + 0.03 * m), 0.4);
 };
-// one yarn in every strand is dyed, so that nobody could steal the rope and say it was his: a rogue's yarn. Whose it was can still be read from it
-const rogue = (r, strands, turn, k0) => (t, x, y, z, own) => {
-  const q = own(), f = (q[0] / TAU) * strands + (k0 * q[1] * strands) / turn, i = ((floor(f) % strands) + strands) % strands, s = f - floor(f) - 0.5, w = smooth(0.13, 0.05, abs(s - 0.1 + 0.05 * sin(q[1] * 60)));
-  if (i === 0 && w > 0) mixIn(t, [0.5, 0.085, 0.05], w * (0.6 + 0.3 * noise(x * 30, y * 30, z * 30, 9)));
-};
-export const HEMP = (r, o = {}) => {
-  const strands = o.strands || 3, turn = o.lay || r * 7, p = hemp({ r, strands, lay: turn, fray: 0.5, tar: 0.1, salt: 0.25, wet: 0.2, c: [0.55, 0.455, 0.315], ...o }), dye = o.dye === false ? null : rogue(r, strands, turn, o.left ? -1 : 1);
-  return over(p, { look(t, x, y, z, own) { if (dye) dye(t, x, y, z, own); aged(t, x, y, z); } });
-};
-// the yarns of one strand of a bigger rope run against its lay
-export const STRAND = (r, o = {}) => HEMP(r, { strands: 7, lay: r * 8, left: true, dye: false, ...o });
-export const TARRED = (r, o = {}) => HEMP(r, { tar: 0.9, c: [0.27, 0.2, 0.13], salt: 0.35, dye: false, ...o });
-// served with tarred cord, turn against turn, as is done wherever a rope would chafe
-export const SERVED = (pitch = 0.0062, o = {}) => ({
-  c: [0.1, 0.082, 0.066], rough: 0.5, lay: LAY.rope, scl: 15.9, soft: 0,
-  fine: (x, y, z, own) => { const [a, l] = own(), f = l / pitch + a / TAU, s = f - floor(f) - 0.5; return pitch * 0.3 * sqrt(max(0, 1 - 3.6 * s * s)) + 0.0004 * sin(a * 24 + l * 900); },
-  look(t, x, y, z, own) {
-    const [a, l] = own(), f = l / pitch + a / TAU, s = f - floor(f) - 0.5, h = sqrt(max(0, 1 - 3.6 * s * s)), n = noise(x * 26, y * 26, z * 26, 12), m = noise(x * 90, y * 90, z * 90, 13), worn = smooth(0.15, 0.6, n + 0.4 * m) * h;
-    for (let i = 0; i < 3; i++) t.c[i] = lerp([0.11, 0.09, 0.075][i] * lerp(0.35, 1.25, h), [0.36, 0.3, 0.22][i], worn * 0.55);
-    t.rough = lerp(0.42, 0.75, worn);
-    aged(t, x, y, z);
-  }, ...o,
-});
+export const { HEMP, STRAND, TARRED, SERVED, line, hawser, fan, lash } = ropework(aged);
 // what is packed inside: old rope picked apart and driven in with tar
 export const OAKUM = {
   c: [0.085, 0.065, 0.048], rough: 0.75, lay: LAY.rope, scl: 13, soft: 0,
@@ -76,18 +51,4 @@ export const IRON = iron({ rust: 0.6, wear: 0.5, pits: 0.6, seed: 23 }), HOOKS =
 export const BLOCK = (seed, axis = 'y') => painted(wood({ kind: 'drift', wear: 0.7, worm: 0.25, checks: 0.8, green: 0.3, grime: 0.7, axis, seed }), { c: [0.2, 0.27, 0.29], under: [0.36, 0.11, 0.07], gone: 0.72, cracks: 0.7, grime: 0.6, seed: seed + 3 });
 export const TARDIP = tar({ dust: 0.15, seed: 21 });
 
-// ───── how it is laid
-export const line = (pts, r, bone, o = {}) => rope(pts, r, { paint: HEMP(typeof r === 'number' ? r : max(...r), o.paint), k: 0.0025, bone, ...o, ...(o.paint ? { paint: HEMP(typeof r === 'number' ? r : max(...r), o.paint) } : {}) });
-export const hawser = (pts, r, bone, o = {}) => laid(pts, r, { paint: STRAND((typeof r === 'number' ? r : max(...r)) * 0.56, o.paint), k: 0.0025, bone, turns: o.turns, n: o.n });
-// n strands from the line A to the line B, side by side, standing `rise` out along `out` on the way: a muscle. thin: how much of its thickness each keeps at its ends
-export function fan(A, B_, n, r, { out = [0, 0, 0], rise = 0, mid, bone, seed = 1, thin = 0.72, k = 0.003, paint } = {}) {
-  const L = [];
-  for (let i = 0; i < n; i++) {
-    const u = n > 1 ? i / (n - 1) : 0.5, a = V.lerp(A[0], A[1], u), b = V.lerp(B_[0], B_[1], u), w = hash(i, seed, 1, 5), m = mid ? V.lerp(mid[0], mid[1], u) : V.lerp(a, b, 0.5), q = r * (0.88 + 0.26 * w), up = rise * (0.8 + 0.4 * hash(i, seed, 2, 5));
-    L.push(rope([a, V.mad(V.lerp(a, m, 0.55), out, up * 0.75), V.mad(m, out, up), V.mad(V.lerp(m, b, 0.45), out, up * 0.75), b], [q * thin, q * 0.95, q, q * 0.95, q * thin], { paint: HEMP(q, { seed: 5 + i + seed * 7, tar: 0.05 + 0.5 * (hash(i, seed, 3, 5) > 0.75), ...paint }), k, bone, n: 14 }));
-  }
-  return L;
-}
-// a lashing: turns of cord round a limb from a to b. rx, rz: the limb's own half-widths there
-export const lash = (a, b, prof, bone, o = {}) => limb(a, b, prof, { paint: SERVED(o.pitch), k: 0.0015, bone, side: o.side });
 export { ball, bar, limb, ring, rope };

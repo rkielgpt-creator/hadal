@@ -24,7 +24,7 @@ for (const f of G.foes) f.dormant = true;
 // Nothing can be heard in what the listener plays, so every take is said to be loudest after two fifths of it, or a fifth of a second
 const peak = b => min(0.2, b.duration * 0.4),
   CRIES = /(Atk|Heavy)$/,
-  SWISH = /[Ss]wing|Whip$|Bite$/;
+  SWISH = /[Ss]wing|Whip$|Bite$|Sway$|Whirl$/;
 Snd.topOf = s => peak(s.b);
 const loudest = r => r.t + (peak(r.src.buffer) - r.off) / r.rate,
   since = n => E.log.slice(n).filter(r => !r.layer && r.name);
@@ -34,7 +34,8 @@ const lets = async (n, w) => {
   const seen = new Map();
   await E.go(1, () => {
     alive();
-    for (const r of since(n)) if (w(r) && !seen.has(r) && E.t >= loudest(r)) seen.set(r, r.end <= E.t ? 99 : r.lv - max(...Object.values(E.level(r.src))));
+    for (const r of since(n))
+      if (w(r) && !seen.has(r) && E.t >= loudest(r)) seen.set(r, r.end <= E.t ? 99 : r.lv - max(...Object.values(E.level(r.src))));
   });
   return seen;
 };
@@ -77,7 +78,13 @@ const does = async (f, name, o, until) => {
 
 // ───── every creature, every move that is a blow
 report.blows = {};
-for (const [id, part] of [...Object.keys(Bestiary.defs).filter(id => id !== 'sisters').map(id => [id]), ['sisters', 'treble'], ['sisters', 'bass']]) {
+for (const [id, part] of [
+  ...Object.keys(Bestiary.defs)
+    .filter(id => id !== 'sisters')
+    .map(id => [id]),
+  ['sisters', 'treble'],
+  ['sisters', 'bass'],
+]) {
   if (/abbess|hermit|ebb|tamsin/.test(id)) continue; // keepers: below, and tests/hermit.js, tests/ebb.js, tests/tamsin.js
   const f = await comes(id, part);
   let n = 0,
@@ -189,6 +196,8 @@ G.shake = function (k) {
 const falls = async (id, snd) => {
   const f = id === 'ebb' ? await G.spawnFoe(id, { x: p.pos[0] + 2, z: p.pos[2] + 7, yaw: PI, guest: true, trait: false, seed: 5 }) : await comes(id);
   await E.go(1, alive);
+  // a Mourner that has just tripped over its own crutches has to get up first
+  if (id === 'mourner') await E.go(9, () => (alive(), !f.up));
   const n = E.log.length;
   felt.length = 0;
   if (id === 'ebb') f.die();
@@ -251,15 +260,24 @@ for (const [id, begin, secs] of [
     alive();
     p.inv = 9;
     const c = f.clip;
-    if (id === 'ebb') f.state === 'recover' && was === 'wind' && blows.push({ t: E.t, to: 0, what: f.move });
-    else if (f.state === 'attack' && c.hit && f.ct >= c.hit[0] && !f.ev.seen) (f.ev.seen = 1), blows.push({ t: E.t, to: c.hit[1] - c.hit[0], what: f.name_, word: c.voice });
+    // his hands land, or all of him goes by, or his weight goes round
+    if (id === 'ebb')
+      was === 'wind' && (f.state === 'recover' || f.state === 'strike') && blows.push({ t: E.t, to: f.state === 'strike' ? f.dur : 0, what: f.move });
+    else if (f.state === 'attack' && c.hit && f.ct >= c.hit[0] && !f.ev.seen)
+      ((f.ev.seen = 1), blows.push({ t: E.t, to: c.hit[1] - c.hit[0], what: f.name_, word: c.voice }));
     was = f.state;
   });
   const L = since(n);
   check(blows.length > 4, id + ' hardly struck at all');
   for (const b of blows.slice(0, -1)) {
-    check(L.some(r => SWISH.test(r.name) && loudest(r) > b.t - 0.12 && loudest(r) < b.t + b.to + 0.1), `${id} ${b.what}: nothing is heard coming`);
-    check(!b.word || L.some(r => r.name === 'abbessAtk' && abs(loudest(r) - b.t + 0.05) < 0.1), `${id} ${b.what}: her word does not come with the blow`);
+    check(
+      L.some(r => SWISH.test(r.name) && loudest(r) > b.t - 0.12 && loudest(r) < b.t + b.to + 0.1),
+      `${id} ${b.what}: nothing is heard coming`,
+    );
+    check(
+      !b.word || L.some(r => r.name === 'abbessAtk' && abs(loudest(r) - b.t + 0.05) < 0.1),
+      `${id} ${b.what}: her word does not come with the blow`,
+    );
   }
   report.keepers[id] = blows.length;
   G.clearFoes();

@@ -174,7 +174,7 @@ Object.assign(UI, {
       if (Input.dev !== 'touch') S.main.querySelector('.at').focus({ preventScroll: true });
     });
     go.addEventListener('click', () => {
-      if (!Growth.raise(at)) return this.tick(1);
+      if (!Growth.raise(at)) return this.tick('no');
       Snd.play('raise', { v: 0.9 });
       Input.buzz(20);
       // the hero has it at once
@@ -334,8 +334,10 @@ Object.assign(UI, {
         const b = e.target.closest('button');
         if (!b) return;
         const id = b.dataset.buy || b.dataset.sell,
-          s = Sinkers.defs[id];
-        this.tick();
+          s = Sinkers.defs[id],
+          far = !b.dataset.sell && Growth.nacre < B.sink.find(q => q[0] === id)[1];
+        this.tick(far ? 'no' : '');
+        if (far) return this.again(b, 'no');
         if (b.dataset.sell)
           return this.sure('Sell this sinker?', `${esc(s.name)}, for 60 nacre.`, 'Sell it', 'Keep it', () => {
             Growth.own = Growth.own.filter(q => q !== id);
@@ -346,7 +348,6 @@ Object.assign(UI, {
             draw();
           });
         const c = B.sink.find(q => q[0] === id)[1];
-        if (Growth.nacre < c) return this.again(b, 'no');
         this.sure(s.name, `${esc(s.rule)}<br>${c} nacre.`, 'Buy it', 'Leave it', () => {
           Growth.nacre -= c;
           Growth.give(id);

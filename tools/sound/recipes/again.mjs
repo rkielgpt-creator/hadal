@@ -12,6 +12,11 @@ const say = (near, f, low, place) => (r, i) => {
 
 // a voice shut in iron
 const helm = (d, f0, f1, vow, rough, effort = 0.7, breath = 0.25) => peq(lpf(varispeed(sing(held(69 + 12 * log2(f0 / 440), 0.01, d, 0.9), { type: 3, vib: 0, effort, breath, vow, soft: 0.1, tune: 0.15 }, 0.12, null, k(rough)), sweep(1, f1 / f0, d)), 1700), 520, 1.6, 7),
+  // breath: d seconds of it, drawn (how large, how bright, when, how loud) or blown out (how loud, when, how large)
+  drawn = (d, size, top, at = 0, g = 0.5) => [lpf(inhale(d, 1, size), top), g, at],
+  blown = (d, g, at, size = 0) => [peq(lpf(exhale(d, 1, size || rr(0.74, 0.84)), 1900), rr(470, 570), 2, 6), g, at],
+  // and it trembles, so many times a second
+  wavers = (x, n) => { const o = rn(); return x.map((v, j) => v * (0.12 + 0.88 * sin(6.283 * (o + (n * j) / K.SR + 0.12 * sin((j / K.SR) * 17))) ** 2)); },
   // a boot soled with lead
   boot = (low, g = 1) => [
     [thump(low * rr(0.92, 1.08), 0.075, 0.3), 0.75 * g],
@@ -67,18 +72,118 @@ export default {
         return lay([helm(d, f0, f1, vow, rough, 0.75), 0.9, i % 2 ? 0.03 : 0], [exhale(rr(0.16, 0.28), 1, 0.8), rr(0.18, 0.34), d * 0.4], [links(0.12, 4, fade(), 0.3, 0.6), 0.05]);
       }),
     },
+    // His breath, one take for every breath he draws (src/audio/breath.js). in: seconds, how it is drawn; out: through a visor, which rings a little at 500 Hz
+    // while he can still go on
     breathTired: {
-      n: 4,
-      from: 4,
+      n: 8,
+      anew: true,
       lufs: -27,
-      make: say(0.1, i => {
-        // in through the nose, out through the visor; the third catches, the fourth is two short ones
-        const din = [0.36, 0.5, 0.3, 0.24][i],
-          a = lpf(inhale(din, 1, [0.9, 0.8, 0.95, 0.9][i]), [2500, 2000, 2600, 2400][i]),
-          out = (d, g, at) => [peq(lpf(exhale(d, 1, rr(0.74, 0.84)), 1900), rr(470, 570), 2, 6), g, at];
-        if (i === 3) return lay([a, 0.5], out(0.3, 0.8, din), [lpf(inhale(0.22, 1, 0.92), 2300), 0.4, din + 0.3], out(0.42, 0.9, din * 2 + 0.3));
-        return lay([a, 0.5], out([0.6, 0.48, 0.55][i], 0.9, din + 0.02), [helm([0.34, 0.26, 0.2][i], [98, 108, 114][i], [84, 86, 96][i], ['u', 'o', 'uo'][i], 0.5, 0.3, 0.6), [0.14, 0.2, 0.24][i], din + [0.08, 0.05, 0.02][i]]);
-      }),
+      make: say(0.1, i => lay(...[
+        // in through the nose, out through the visor, with something of a voice in it
+        () => [drawn(0.4, 0.9, 2400), blown(0.6, 0.9, 0.42), [helm(0.34, 98, 84, 'u', 0.5, 0.3, 0.6), 0.14, 0.5]],
+        // slowly, by the mouth
+        () => [drawn(0.56, 0.8, 1800), blown(0.72, 0.8, 0.6, 0.72)],
+        // it catches on the way in
+        () => [drawn(0.2, 0.95, 2700), drawn(0.26, 0.85, 2200, 0.24), blown(0.5, 0.95, 0.52), [tick(rr(900, 1300), 0.02), 0.12, 0.205]],
+        // two short ones for a long one
+        () => [drawn(0.24, 0.9, 2400), blown(0.3, 0.8, 0.24), drawn(0.22, 0.92, 2300, 0.54, 0.4), blown(0.42, 0.9, 0.78)],
+        // held for a moment, and let go through the lips
+        () => [drawn(0.36, 0.85, 2100), [nz(0.62, hump(0.12, 0.6, 1.2), sweep(1900, 900, 0.5), 1.1), 0.7, 0.56], [helm(0.2, 112, 92, 'o', 0.4, 0.3, 0.7), 0.1, 0.56]],
+        // it shakes on the way out
+        () => [drawn(0.38, 0.9, 2300), [wavers(blown(0.7, 1, 0)[0], 11), 0.95, 0.4]],
+        // he swallows in between
+        () => [drawn(0.34, 0.9, 2500), [drip(rr(300, 380), 0.03, 0.6), 0.16, 0.4], [tick(rr(1400, 1900), 0.012), 0.14, 0.42], blown(0.5, 0.85, 0.5)],
+        // out between the teeth
+        () => [drawn(0.32, 1, 2700), [nz(0.56, hump(0.16, 0.54, 1.4), sweep(4600, 3000, 0.5), 1.3), 0.4, 0.34], blown(0.5, 0.5, 0.34)],
+      ][i]())),
+    },
+    // when he has nothing left to give: the mouth is open, and every breath runs into the next
+    breathHard: {
+      n: 7,
+      lufs: -25,
+      make: say(0.1, i => lay(...[
+        () => [drawn(0.27, 0.95, 3000, 0, 0.6), blown(0.36, 1, 0.27, 0.82), [helm(0.2, 128, 100, 'a', 0.55, 0.45, 0.7), 0.24, 0.28]],
+        () => [drawn(0.3, 1.04, 3300, 0, 0.6), blown(0.3, 1, 0.3, 0.9), [strain(0.2, 0.7, 90, 150), 0.08, 0.06]],
+        // out first: he had been holding it
+        () => [blown(0.26, 1, 0, 0.88), [helm(0.13, 150, 118, 'e', 0.5, 0.6, 0.5), 0.24, 0], drawn(0.34, 0.95, 2900, 0.27, 0.65), blown(0.36, 0.8, 0.62)],
+        // twice as fast
+        () => [drawn(0.17, 1, 3100, 0, 0.55), blown(0.2, 0.95, 0.17, 0.88), drawn(0.17, 1.02, 3000, 0.38, 0.55), blown(0.24, 0.95, 0.55, 0.84)],
+        // it whistles somewhere deep down
+        () => [drawn(0.36, 0.9, 2600, 0, 0.6), [nz(0.34, hump(0.6, 0.33, 1.6), sweep(760, 1080, 0.3), 26), 0.2, 0.01], blown(0.4, 1, 0.37, 0.8)],
+        // and there is half a groan in it
+        () => [drawn(0.26, 0.95, 2800, 0, 0.6), [helm(0.34, 118, 88, 'oa', 0.7, 0.5, 0.45), 0.4, 0.28], blown(0.36, 0.7, 0.28)],
+        // the armour comes down with it
+        () => [drawn(0.3, 0.92, 2700, 0, 0.55), blown(0.42, 1, 0.31, 0.76), [links(0.16, 5, fade(), 0.3, 0.6), 0.06, 0.34], [knock('hollow', 1.1, 0.0016), 0.09, 0.36]],
+      ][i]())),
+    },
+    // when it hurts to breathe: he stops half way, and starts again
+    breathPain: {
+      n: 6,
+      lufs: -26,
+      make: say(0.1, i => lay(...[
+        // through the teeth, and no further
+        () => [[nz(0.3, hump(0.55, 0.28, 1.2), sweep(3000, 4300, 0.28), 1.5), 0.45, 0], [tick(rr(700, 900), 0.02), 0.2, 0.3], blown(0.44, 0.8, 0.44), [helm(0.32, 122, 92, 'u', 0.65, 0.4, 0.5), 0.34, 0.44]],
+        // it shakes both ways
+        () => [[wavers(lpf(inhale(0.5, 1, 0.95), 2600), 13), 0.7, 0], [wavers(blown(0.6, 1, 0)[0], 9), 0.9, 0.54]],
+        // there is something wet in it
+        () => [drawn(0.38, 0.85, 2000), [bubbles(0.36, 9, 160, 520, mid()), 0.1, 0.04], blown(0.55, 0.9, 0.42, 0.7), [bubbles(0.4, 11, 140, 460, fade()), 0.1, 0.46]],
+        // a cough that he does not let out
+        () => [drawn(0.22, 1, 2700), [helm(0.09, 132, 96, 'a', 0.9, 0.9, 0.5), 0.42, 0.28], [helm(0.11, 118, 84, 'o', 0.9, 0.8, 0.6), 0.34, 0.45], [links(0.1, 4, fade(), 0.3, 0.6), 0.05, 0.3], blown(0.36, 0.6, 0.62)],
+        // hardly any, three times
+        () => [drawn(0.15, 1.05, 2900, 0, 0.42), blown(0.16, 0.6, 0.16, 0.9), drawn(0.15, 1.05, 2900, 0.33, 0.42), blown(0.17, 0.6, 0.5, 0.9), drawn(0.18, 1, 2700, 0.7, 0.5), blown(0.34, 0.8, 0.9, 0.8)],
+        // and once it is only a voice
+        () => [drawn(0.32, 0.9, 2300), [helm(0.52, 108, 80, 'uo', 0.6, 0.35, 0.55), 0.55, 0.36], blown(0.5, 0.45, 0.36)],
+      ][i]())),
+    },
+    // it is over, for now
+    breathEase: {
+      n: 4,
+      lufs: -26,
+      make: say(0.15, i => lay(...[
+        () => [drawn(0.8, 0.8, 1900), blown(1.3, 1, 0.92, 0.68), [strain(0.5, 0.8, 70, 110), 0.07, 0.5]],
+        // with a voice in it that he did not mean to use
+        () => [drawn(0.62, 0.85, 2100), blown(1.1, 0.8, 0.74, 0.72), [helm(0.7, 112, 78, 'oa', 0.35, 0.25, 0.7), 0.24, 0.76]],
+        // he shakes out his shoulders
+        () => [drawn(0.7, 0.8, 1900), [rattle('iron', 0.36, 8, 0.4, 1, fade(0.8), 0.0007), 0.09, 0.78], [cloth(0.4, hump(0.3, 0.38), 0.3), 0.12, 0.74], blown(1, 0.95, 0.86, 0.7)],
+        // and swallows
+        () => [drawn(0.56, 0.85, 2200), blown(0.7, 0.9, 0.62, 0.76), [drip(rr(280, 350), 0.035, 0.6), 0.14, 1.36], [tick(rr(1300, 1700), 0.012), 0.12, 1.385]],
+      ][i]())),
+    },
+    // he had drowned, and wakes beside his beacon: the first breath of a man who comes up from below (src/game/senses.js, before the lantern takes)
+    breathBack: {
+      n: 5,
+      lufs: -22,
+      make: say(0.2, i => lay(...[
+        // all of it at once, and only then does he breathe out
+        () => [drawn(0.62, 1.06, 3600, 0, 0.8), [helm(0.3, 210, 262, 'e', 0.75, 0.5, 0.75), 0.16, 0.06], blown(0.7, 0.9, 0.78, 0.8), [helm(0.24, 118, 92, 'oa', 0.6, 0.4, 0.6), 0.2, 0.8]],
+        // water first
+        () => [[helm(0.1, 140, 100, 'a', 0.9, 0.9, 0.5), 0.6, 0], [bubbles(0.3, 14, 190, 700, fade()), 0.3, 0.02], [helm(0.13, 126, 88, 'o', 0.95, 0.9, 0.5), 0.55, 0.2], [squelch(0.2, 420), 0.14, 0.22], drawn(0.44, 1.04, 3400, 0.42, 0.8), blown(0.6, 0.9, 0.9, 0.8)],
+        // it catches twice before it will go in
+        () => [drawn(0.12, 1.1, 3500, 0, 0.6), [tick(1100, 0.02), 0.2, 0.12], drawn(0.14, 1.06, 3300, 0.2, 0.65), [tick(960, 0.02), 0.18, 0.34], drawn(0.42, 0.98, 3000, 0.42, 0.8), [wavers(blown(0.8, 1, 0)[0], 10), 0.9, 0.9]],
+        // he sits up with it, and everything he wears comes along
+        () => [drawn(0.5, 1, 3200, 0, 0.75), [rattle('iron', 0.4, 12, 0.4, 1.1, fade(0.8), 0.0007), 0.14, 0.1], [cloth(0.5, hump(0.2, 0.48), 0.3), 0.2, 0.06], [links(0.3, 9, fade(), 0.3, 0.6), 0.1, 0.24], blown(0.5, 1, 0.56, 0.78), drawn(0.3, 0.9, 2600, 1.02, 0.5), blown(0.5, 0.7, 1.3, 0.76)],
+        // a cry that was still in him from before
+        () => [[helm(0.36, 196, 120, 'ao', 0.8, 0.7, 0.6), 0.5, 0], blown(0.3, 0.8, 0.04, 0.84), drawn(0.4, 1.02, 3100, 0.44, 0.7), blown(0.26, 0.9, 0.84, 0.86), drawn(0.26, 0.96, 2800, 1.12, 0.5), blown(0.5, 0.8, 1.38, 0.78)],
+      ][i]())),
+    },
+    // the game is held, and he holds his breath with it (UI.pause); and lets it go
+    breathHeld: {
+      n: 3,
+      lufs: -30,
+      make: say(0.1, i => lay(...[
+        () => [drawn(0.42, 0.86, 2300), [tick(620, 0.02), 0.24, 0.42], [tone(0.7, dec(0.5, 0.03), sweep(84, 58, 0.6), 0.2), 0.34, 0.4]],
+        () => [drawn(0.16, 0.95, 2700, 0, 0.42), drawn(0.26, 0.85, 2200, 0.17), [thump(96, 0.2, 0.3), 0.4, 0.42], [cloth(0.16, hump(0.4, 0.16), 0.3), 0.1, 0.4]],
+        () => [drawn(0.34, 0.8, 2000), [drip(rr(290, 350), 0.035, 0.6), 0.14, 0.38], [tone(0.6, dec(0.44, 0.03), sweep(74, 52, 0.5), 0.2), 0.36, 0.36]],
+      ][i]())),
+    },
+    breathFree: {
+      n: 3,
+      lufs: -30,
+      make: say(0.1, i => lay(...[
+        () => [blown(0.6, 1, 0, 0.8), [bubbles(0.5, 14, 260, 900, fade()), 0.16, 0.02]],
+        () => [[tick(760, 0.016), 0.2, 0], blown(0.42, 1, 0.01, 0.86), drawn(0.3, 0.85, 2200, 0.5, 0.35)],
+        () => [[nz(0.4, hump(0.12, 0.4, 1.4), sweep(2100, 900, 0.36), 1.1), 0.7, 0], [bubbles(0.7, 20, 220, 1200, fade()), 0.24, 0.03], [links(0.12, 4, fade(), 0.3, 0.6), 0.05, 0.1]],
+      ][i]())),
     },
     death: {
       n: 1,
@@ -185,7 +290,19 @@ export default {
         'hall',
       ),
     },
-    snuff: { n: 3, from: 2, lufs: -28, make: say(0.1, i => lay([nz(0.5, t => ss(0, 0.02, t) * exp(-t * [7, 11, 9][i]), sweep([2100, 2800, 2500][i], [420, 600, 500][i], 0.3), 1), 0.7], [tick([1050, 1400, 1200][i], 0.04), 0.4], [nz(0.8, hump([0.3, 0.15, 0.25][i], 0.8, 1.5), k([3400, 4200, 3800][i]), 2), 0.12, 0.1], ...(i > 1 ? [[grains(0.5, 6, 2400, 5600, 3, fade(), 0.001, 0.004), 0.25, 0.08]] : []))) },
+    // a flame put out: with a wet finger and thumb, with one breath, or with a cap on a stick
+    snuff: {
+      n: 4,
+      from: 2,
+      lufs: -28,
+      make: say(0.1, i => lay(...[
+        () => [[tick(1400, 0.03), 0.5], [grains(0.34, 60, 2400, 7200, 2.4, fade(1.4), 0.002, 0.007), 0.6, 0.004], [nz(0.5, t => exp(-t * 11), sweep(3800, 1800, 0.3), 1), 0.3, 0.004]],
+        () => [[nz(0.42, hump(0.34, 0.4, 1.3), sweep(700, 1500, 0.3), 0.9), 0.7], [nz(0.5, t => ss(0, 0.02, t) * exp(-t * 9), sweep(2400, 460, 0.3), 1), 0.5, 0.26], [tick(980, 0.03), 0.2, 0.27]],
+        () => [[knock('iron', 0.35, 0.0012), 0.4], [nz(0.7, t => ss(0, 0.01, t) * exp(-t * 6), sweep(1500, 280, 0.5), 0.8, 'lp'), 0.7, 0.01], [glass(1240, 0.5, 0.001), 0.1, 0.002]],
+        // it does not want to
+        () => [[nz(0.3, t => ss(0, 0.02, t) * exp(-t * 14), sweep(2100, 520, 0.2), 1), 0.5], [nz(0.24, hump(0.5, 0.23), k(620), 1.2), 0.3, 0.24], [nz(0.6, t => ss(0, 0.02, t) * exp(-t * 7), sweep(2900, 400, 0.4), 1), 0.7, 0.42], [grains(0.4, 7, 2400, 5600, 3, fade(), 0.001, 0.004), 0.3, 0.44]],
+      ][i]())),
+    },
 
     // ───── the line, and what is tied to it
     lineTug: {
@@ -228,15 +345,6 @@ export default {
     breakCandle: { n: 2, from: 2, lufs: -22, make: say(0.1, i => lay([knock('flesh', [0.8, 0.6][i], 0.0012), 0.8], [rattle('wood', 0.32, [7, 12][i], 0.3, 0.6, fade(), 0.0009), 0.4, 0.03], [nz(0.2, dec(0.12, 0.01), k([820, 1000][i]), 1), 0.25], [tick([900, 1300][i], 0.03), 0.3])) },
 
     // ───── water and what drips
-    dripWet: {
-      n: 4,
-      from: 5,
-      lufs: -30,
-      make: say(0.1, () => {
-        const f = lr(520, 1400);
-        return lay([tick(rr(2600, 3400), 0.008), 0.2], [drip(f, rr(0.045, 0.065), rr(0.9, 1.3)), 1, 0.012], [drip(f * rr(1.4, 1.8), 0.03, 0.8), 0.3, rr(0.05, 0.08)]);
-      }),
-    },
     spatter: {
       n: 4,
       from: 4,
@@ -272,8 +380,6 @@ export default {
     },
     nacre: { n: 3, from: 4, lufs: -27, make: say(0.2, i => lay(...Array.from({ length: 7 }, (_, j) => [glass(m2f([86, 88, 93, 95, 98, 100, 105][(j * [2, 5, 4][i] + i) % 7]), rr(0.3, 0.8), 0.0005), rr(0.2, 0.6), j * [0.052, 0.038, 0.045][i] + rr(0, 0.03)]), [nz(0.4, hump(0.4, 0.4), sweep(2500, 5200, 0.4), 1), 0.1])) },
     lock: { n: 3, from: 2, lufs: -28, make: say(0.1, i => lay([knock('brass', [0.74, 0.88, 0.8][i], 0.0003), 0.4], [tick([3200, 2700, 3000][i], 0.01), 0.5], [knock('brass', [0.6, 0.7, 0.62][i], 0.0003), 0.5, [0.052, 0.068, 0.06][i]])) },
-    deny: { n: 2, from: 2, lufs: -27, make: say(0.1, i => lay([knock('hollow', [1.2, 1][i], 0.002), 0.8], [knock('hollow', [1.35, 1.15][i], 0.002), 0.7, [0.11, 0.09][i]])) },
-    ui: { n: 3, from: 4, lufs: -29, make: say(0.1, i => lay([knock('wood', [0.62, 0.78, 0.7][i], 0.0009), 0.7], [glass(m2f(74) * K.cents(rr(-9, 9)), 0.22), 0.18], [thump(rr(138, 162), 0.04), 0.3])) },
     page: {
       n: 3,
       from: 3,

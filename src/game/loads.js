@@ -476,7 +476,7 @@ Object.assign(Load, {
     if (g < -0.35) return false;
     for (let i = 0; i < 8; i++) if (abs(World.height(x + sin(i * 0.785) * (r + 0.3), z + cos(i * 0.785) * (r + 0.3)) - g) > 0.3) return false;
     const near = (p, m) => p && hypot(p[0] - x, p[p.length - 1] - z) < m;
-    for (const s of L.r.solids) if (hypot(s[0] - x, s[1] - z) < s[2] + r + 0.35) return false;
+    for (const s of L.r.solids) if (!s.late && hypot(s[0] - x, s[1] - z) < s[2] + r + 0.35) return false; // (late: set down when this was hanging already)
     if (G.beacons.some(b => near(b.p, 5)) || G.curtains.some(c => near(c.p, 3.5)) || n.doors.some(o => hypot(o.x - x, o.z - z) < 4.6)) return false;
     if (n.items.some(q => near(q.p, 2.2)) || n.signs.some(q => near(q.p, 2.2)) || n.npcs.some(q => near(q.p, 3.5)) || n.triggers.some(q => near(q.p, 1.5))) return false;
     // the box each thing overhead fills, turned as it is: does the line or what hangs on it go through one?

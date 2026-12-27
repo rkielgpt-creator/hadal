@@ -360,7 +360,7 @@ function* meshSteps(buf, m) {
     undelta16(src, o, n, uv, 0, 2, 1);
     undelta16(src, o + 2 * n, n, uv, 1, 2, 1);
   }
-  return { ab, ix, ix2, st, big, n, k, k2, k3, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut, uv, far: m.far };
+  return { ab, ix, ix2, st, big, n, k, k2, k3, lo: m.lo, ext: m.ext, hi: m.hi, sk: m.sk, cut, uv, far: m.far, sec: m.sec };
 }
 function decodeMesh(buf, m) {
   const g = meshSteps(buf, m);
@@ -461,7 +461,7 @@ class Mesh {
       if (d.far || b[1] > a[1] * 0.95) this.e2 = b[0];
       if (!d.k3 && !d.far && (b[1] < a[1] * 0.92 || (a[2] > 1e-3 && b[2] < a[2] * 0.8))) this.lacks = 1;
     }
-    Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
+    Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, sec: d.sec, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
     this.live = new Set(); // instance lists made from this mesh
     this._no = ++Mesh.made;
@@ -578,6 +578,13 @@ class Mesh {
     Mesh.calls++;
     if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, k, this.itype, at, n);
     else gl.drawElements(gl.TRIANGLES, k, this.itype, at);
+  }
+  // only the triangles from a up to b, of all of it or of the coarse level
+  part(a, b, lod) {
+    gl.bindVertexArray(lod ? this.vao2 : this.vao);
+    Mesh.tris += b - a;
+    Mesh.calls++;
+    gl.drawElements(gl.TRIANGLES, (b - a) * 3, this.itype, a * 3 * (this.itype === gl.UNSIGNED_INT ? 4 : 2));
   }
 }
 Mesh.tris = 0;

@@ -19,6 +19,8 @@
 //     beside         { prop, luck, r, mid: [x, z], s: [from, to], turns } it is no prop of the room, but has been set down before so many (luck) of those of
 //                    this name. r: how wide it is round its middle, mid. s: how large. turns: how far to one side of the prop's face, tried in that order.
 //                    Its solids are its own then: [x, z, of, r]
+//     about          { where, n: [from, to], in: [from, to], r, mid, s } so many stand about in every room of that region where one fights, those that are
+//                    there anyhow included. in: how far out, 1 is the edge of the room. They need solids of their own as well
 const BREAK = {
   see: 40, // metres. What lies farther off waits
   near: 32, // within that the parts of a thing are kept ready
@@ -353,7 +355,11 @@ Object.assign(Break, {
   place(n, out) {
     const L = this.land(n),
       by = this.by || (this.by = new Map(Object.values(this.defs).map(d => [d.whole, d])));
-    if (!L.set) for (const d of by.values()) if (d.beside) this.set(n, L, d);
+    if (!L.set)
+      for (const d of by.values()) {
+        if (d.beside) this.set(n, L, d);
+        if (d.about && d.about.where === World.region && n.kind === 'fight') this.strew(n, L, d);
+      }
     L.set = true;
     for (const s of L.statics) {
       const d = by.get(s.name),
@@ -381,10 +387,8 @@ Object.assign(Break, {
   // { beside }: some are no props of the room, but have been set down before one by whoever was here last. From then on they are props like the others, and
   // go when its ground goes
   set(n, L, d) {
-    const mesh = Assets.all[d.whole],
-      o = d.beside,
-      tile = R.tiles.get(L.key);
-    if (!mesh || !mesh.instanced) return;
+    const o = d.beside;
+    if (!this.bring(d)) return;
     const at = L.statics.filter(s => s.name === o.prop && Batches.lists.get(s.vao)).flatMap(s => Array.from({ length: s.n }, (_, i) => Array.from(Batches.lists.get(s.vao).source.subarray(i * 16, i * 16 + 12))));
     for (const m of at) {
       const [x0, y0, z0] = [m[3], m[7], m[11]],
@@ -399,33 +403,78 @@ Object.assign(Break, {
           z = z0 + cos(way) * far,
           y = this.space(n, L, x, z, o.r * s, m);
         if (y === null || abs(y - y0) > 0.8) continue;
-        // the middle of it goes there, turned as it comes
-        const v = way + 2.4 * (luck(3) - 0.5),
-          c = cos(v) * s,
-          e = sin(v) * s,
-          I = mesh.instanced(Float32Array.of(c, 0, e, x - c * o.mid[0] - e * o.mid[1], 0, s, 0, y - 0.015, -e, 0, c, z + e * o.mid[0] - c * o.mid[1], 1, luck(4), 0, 0)),
-          q = Batches.lists.get(I.vao).source;
-        const prop = { name: d.whole, kind: 'inst', mesh, vao: I.vao, vao2: I.vao2, free: I.free, n: 1, c: [x, y + mesh.hi[1] * 0.5 * s, z], rad: (vdist(mesh.lo, mesh.hi) / 2) * s, lod: 11, far: 48, shadow: true, em: 1.2 },
-          walls = d.solid.map(([a, b, , r]) => Object.assign([q[0] * a + q[2] * b + q[3], q[8] * a + q[10] * b + q[11], r * s], { top: y + mesh.hi[1] * s }));
-        L.statics.push(prop);
-        Undergrowth.clear(x, z, o.r * s + 0.4); // whoever brings them keeps the place clear
-        L.r.solids = L.r.solids.concat(walls);
-        World.solidsAt = null;
-        if (tile) {
-          const { done } = tile;
-          tile.done = () => {
-            if (done) done();
-            I.free();
-          };
-        } else if (L.out)
-          L.out.push(() => {
-            listDrop(L.statics, prop);
-            if (World.baked) World.baked = World.baked.filter(o => !walls.includes(o));
-            I.free();
-          });
+        this.bring(d, L, o, [x, y, z], way + 2.4 * (luck(3) - 0.5), s, luck(4));
         break;
       }
     }
+  },
+  // { about }: and some stand about where one fights, against what stands there already or by themselves, and can be thrown
+  strew(n, L, d) {
+    const o = d.about,
+      luck = k => gmix(Break.seed(n), gname(d.id) + k) / 4294967296,
+      all = [];
+    if (!this.bring(d)) return;
+    const far = [0, 0, 0, 1e6, 0, 0, 0, 0, 0, 0, 0, 1e6]; // it is there for no prop
+    // so many there are already
+    let left = round(lerp(o.n[0], o.n[1], luck(0)));
+    for (const s of L.statics) {
+      const I = s.name === d.whole && Batches.lists.get(s.vao);
+      if (I) for (let i = 0; i < I.n; i++) if (hypot(I.source[i * 16 + 3] - n.x, I.source[i * 16 + 11] - n.z) < n.r * 0.7) left--;
+    }
+    // round, solid things on level ground, not too near the edge
+    const by = L.r.solids.filter(q => q[2] > 0.2 && q[2] < 1.4 && hypot(q[0] - n.x, q[1] - n.z) < n.r * o.in[1]);
+    for (let k = 1; k < 40 && left > 0; k++) {
+      const s = lerp(o.s[0], o.s[1], luck(k * 7)),
+        w = by.length && luck(k * 7 + 1) < 0.6 ? by[floor(luck(k * 7 + 2) * by.length)] : null,
+        a = luck(k * 7 + 3) * TAU,
+        e = w ? w[2] + o.r * s + 0.05 : n.r * lerp(o.in[0], o.in[1], sqrt(luck(k * 7 + 4))),
+        x = (w ? w[0] : n.x) + sin(a) * e,
+        z = (w ? w[1] : n.z) + cos(a) * e,
+        y = this.space(n, L, x, z, o.r * s, far);
+      if (y === null || hypot(x - n.x, z - n.z) < n.r * o.in[0] * 0.7 || all.some(q => hypot(q[0] - x, q[2] - z) < 3.5)) continue;
+      if (Load.list.some(q => hypot(q.home[0] - x, q.home[1] - z) < q.d.r + o.r + 0.5)) continue; // not under what hangs there
+      // and one can get at it from most sides
+      let shut = 0;
+      for (let i = 0; i < 12; i++) {
+        const u = x + sin(i * 0.5236) * (o.r * s + 0.55),
+          v = z + cos(i * 0.5236) * (o.r * s + 0.55);
+        if (World.walk(u, v) > -0.2 || L.r.solids.some(q => hypot(q[0] - u, q[1] - v) < q[2] + 0.42)) shut++;
+      }
+      if (shut > 5) continue;
+      all.push([x, y, z]);
+      this.bring(d, L, o, [x, y, z], luck(k * 7 + 5) * TAU, s, luck(k * 7 + 6));
+      left--;
+    }
+  },
+  // one more of a kind, with the middle of it at p, turned to v and s times as large. Without L: is it here at all?
+  bring(d, L, o, p, v, s, hue) {
+    const mesh = Assets.all[d.whole];
+    if (!mesh || !mesh.instanced || !L) return !!(mesh && mesh.instanced);
+    const [x, y, z] = p,
+      tile = R.tiles.get(L.key),
+      c = cos(v) * s,
+      e = sin(v) * s,
+      I = mesh.instanced(Float32Array.of(c, 0, e, x - c * o.mid[0] - e * o.mid[1], 0, s, 0, y - 0.015, -e, 0, c, z + e * o.mid[0] - c * o.mid[1], 1, hue, 0, 0)),
+      q = Batches.lists.get(I.vao).source,
+      prop = { name: d.whole, kind: 'inst', mesh, vao: I.vao, vao2: I.vao2, free: I.free, n: 1, c: [x, y + mesh.hi[1] * 0.5 * s, z], rad: (vdist(mesh.lo, mesh.hi) / 2) * s, lod: 11, far: 48, shadow: true, em: 1.2 },
+      walls = d.solid.map(([a, b, , r]) => Object.assign([q[0] * a + q[2] * b + q[3], q[8] * a + q[10] * b + q[11], r * s], { late: true, top: y + mesh.hi[1] * s }));
+    L.statics.push(prop);
+    Undergrowth.clear(x, z, o.r * s + 0.4); // whoever brings them keeps the place clear
+    L.r.solids = L.r.solids.concat(walls);
+    World.solidsAt = null;
+    if (tile) {
+      const { done } = tile;
+      tile.done = () => {
+        if (done) done();
+        I.free();
+      };
+    } else if (L.out)
+      L.out.push(() => {
+        listDrop(L.statics, prop);
+        if (World.baked) World.baked = World.baked.filter(o => !walls.includes(o));
+        I.free();
+      });
+    return true;
   },
   // room for something r wide at x, z: dry, level, and nobody's place. m: the prop it is for, which may be as near as it likes → how high the ground is, or null
   space(n, L, x, z, r, m) {
