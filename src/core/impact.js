@@ -6,6 +6,7 @@
 // Impact.hold(s): the breath before a great blow. Everything goes quiet for s seconds, or until the next land().
 const Impact = {
   gusts: [], // rings of pushed air: {x, z, r, k, sp, end}
+  waves: [], // rings of light running out over the floor: {i, n, t, s, w}
   rain: [], // things coming loose overhead: {p, t, r, n}
   hold(s, k = 0.06) {
     if (Snd.hush) Snd.hush(k, s);
@@ -29,8 +30,10 @@ const Impact = {
       this.chips(q, r, s);
     }
     if (m >= 2.5) {
-      FX.ring(p[0], p[2], o.ring || 0.45 + 0.3 * s);
-      FX.flash([p[0], y + 0.4 * s, p[2]], 1.1 * s, vmul(o.c || [0.5, 0.75, 0.75], 0.5), 0.2 + 0.04 * s, 0);
+      const w = o.ring || 0.45 + 0.3 * s,
+        i = FX.ring(p[0], p[2], w);
+      this.waves.push({ i, n: FX.lent[i >> 2], t: 0, s, w });
+      FX.flash([p[0], y + 0.4 * s, p[2]], 1.1 * s, vmul(o.c || vmul(R.ringC || [0.25, 0.95, 1], 0.75), 0.5), 0.2 + 0.04 * s, 0);
       if (!o.still) this.gust(p, s);
     }
     if (m >= 6) {
@@ -134,6 +137,13 @@ const Impact = {
       if (was < d && g.r >= d) this.blown = { t: 0, k: (g.k * 46) / (1 + d * 0.16), x: dx / d, z: dz / d };
     }
     this.gusts = this.gusts.filter(g => g.r < g.end + 34);
+    this.waves = this.waves.filter(w => {
+      if (FX.lent[w.i >> 2] !== w.n) return false; // somebody else has it now
+      const u = (w.t += dt) / (0.5 + 0.12 * w.s);
+      R.rings[w.i + 2] = 0.1 + 2.1 * w.s * (1 - pow(max(0, 1 - u), 2.2));
+      R.rings[w.i + 3] = w.w * pow(max(0, 1 - u), 1.4);
+      return u < 1;
+    });
     const b = this.blown;
     if (b && pl) {
       b.t += dt;

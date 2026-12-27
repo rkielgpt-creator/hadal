@@ -260,8 +260,10 @@ class Creature extends Foe {
   }
   // a ring that runs out over ground and water from p. o: {speed 6, max 5 metres, dmg, kind, w how strong it looks}. Roll through it
   shock(p, o = {}) {
+    const i = FX.ring(p[0], p[2], o.w || 1.2);
     (this.shocks = this.shocks || []).push({
-      i: FX.ring(p[0], p[2], o.w || 1.2),
+      i,
+      n: FX.lent[i >> 2],
       r: 0.3,
       x: p[0],
       z: p[2],
@@ -274,14 +276,16 @@ class Creature extends Foe {
       p = G.player;
     for (const w of this.shocks) {
       w.r += w.o.speed * dt;
-      A[w.i + 2] = w.r;
-      A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
+      if (FX.lent[w.i >> 2] === w.n) {
+        A[w.i + 2] = w.r;
+        A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
+      }
       if (!w.hit && w.o.dmg && abs(hypot(p.pos[0] - w.x, p.pos[2] - w.z) - w.r) < 0.38 && w.r < w.o.max * 0.92) {
         const r = p.takeHit({ dmg: w.o.dmg, kind: w.o.kind, foe: this, parry: false, from: [w.x, 0, w.z] });
         if (r === 'hit' || r === 'dodge') w.hit = true;
       }
     }
-    this.shocks = this.shocks.filter(w => w.r < w.o.max || (A[w.i + 3] = 0));
+    this.shocks = this.shocks.filter(w => w.r < w.o.max);
   }
   ready(w = 9) {
     // back on guard

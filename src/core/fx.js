@@ -132,9 +132,10 @@ const MAXP = 1500,
       };
       for (const o of this.list) {
         const u = 1 - o.l / o.t0,
-          s = lerp(o.s, o.s1 === undefined ? o.s : o.s1, o.t === 5 ? 1 : u),
+          fire = o.t === 9, // it opens fast and goes out by tearing, not by fading
+          s = lerp(o.s, o.s1 === undefined ? o.s : o.s1, o.t === 5 ? 1 : fire ? u * (2 - u) : u),
           fi = o.fi ? min(1, u / o.fi) : 1,
-          f = fi * (o.t === 5 ? pow(1 - u, 1.4) : o.hold ? min(1, (1 - u) * 4) : 1 - u * u);
+          f = fi * (o.t === 5 ? pow(1 - u, 1.4) : fire ? 1 : o.hold ? min(1, (1 - u) * 4) : 1 - u * u);
         // written straight into the buffer: a call with fourteen numbers puts each of them on the heap first, for every particle in every frame
         if (n >= MAXP) continue;
         const k = n++ * 16,
@@ -155,7 +156,7 @@ const MAXP = 1500,
         B[k + 11] = o.st || 0;
         B[k + 12] = o.t || 0;
         B[k + 13] = o.r;
-        B[k + 14] = o.t === 5 ? u : 1;
+        B[k + 14] = o.t === 5 || fire ? u : 1;
         B[k + 15] = o.sd;
       }
       // standing flames near the camera, each with its own soft halo
@@ -250,6 +251,11 @@ const MAXP = 1500,
       }
       this.add({ p, t: 6, s: 0.42, s1: 0.1, c: vmul(c, 0.9), l: 0.13 });
     },
+    // A lick of fire: white where it is thick, red where it tears, gone when it has cooled. It hides what is behind it, so many of them do not add up to
+    // white. c: how bright each colour is, [1, 1, 1] is a wood fire. o: anything a particle can have
+    lick(p, v, s = 0.4, l = 0.5, o = {}) {
+      return this.add({ p, v, t: 9, a: 0.82, s: s * 0.22, s1: s, c: [1, 1, 1], l, d: 1.7, g: 1.8, w: rnd(-2.4, 2.4), ...o });
+    },
     // creatures bleed luminous brine that falls a moment, then remembers which way is down
     ichor(p, dir, n = 22, c = [0.1, 0.85, 0.8]) {
       n = (n * this.q) | 0;
@@ -282,7 +288,7 @@ const MAXP = 1500,
         });
       this.add({ p, t: 0, s: 0.5, s1: 0.15, c: vmul(c, 1.3), l: 0.16 });
     },
-    dust(p, n = 8, r = 0.5, c = [0.06, 0.085, 0.082]) {
+    dust(p, n = 8, r = 0.5, c = R.dust || LOOK.dust) {
       n = max(2, (n * this.q) | 0);
       for (let i = 0; i < n; i++) {
         const a = rnd(TAU);
@@ -385,11 +391,13 @@ const MAXP = 1500,
       };
       this.surf.push(s);
     },
+    lent: [0, 0, 0, 0], // how often each ring has been given out
     ring(x, z, w = 1) {
-      // travelling shock ring on ground and water; returns handle
+      // travelling shock ring on ground and water; returns handle. Whoever asked for it makes it grow and lets it fade (Impact.land does it for its own)
       const a = R.rings;
       let k = 0;
       for (let i = 0; i < 4; i++) if (a[i * 4 + 3] < a[k * 4 + 3]) k = i;
+      this.lent[k]++;
       a[k * 4] = x;
       a[k * 4 + 1] = z;
       a[k * 4 + 2] = 0.1;

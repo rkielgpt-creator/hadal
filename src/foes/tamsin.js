@@ -27,7 +27,7 @@ class Tamsin extends Beast {
       r: 0.62,
       ripR: 2.1,
       heft: 1,
-      tall: 0.42,
+      tall: 0.24,
       coup: { by: 'ripo', far: 1.5, near: 0.5, eye: 4.2 },
       stagger: 3.9,
       noticeT: 3.3,
@@ -57,7 +57,7 @@ class Tamsin extends Beast {
       },
       feet: { homes: [[0.25, 0.06], [-0.25, -0.06]], phase: [0, 0.5], stride: s => 1.0 + 0.42 * s, duty: [0.66, 0.48], lift: [0.09, 0.17], reach: 0.27, twist: 0.5, quick: 0.36, max: 1.05, toe: 0.2, span: 0.62, run: [2.4, 4.2] },
     });
-    const rim = 0.1;
+    const rim = 0.34;
     this.act.rim = rim;
     this.ham = { mesh: assets.tamHammer, m: m4(), em: 0, rim };
     this.lad = { mesh: assets.tamLadle, m: m4(), em: 1, rim };
@@ -345,7 +345,8 @@ class Tamsin extends Beast {
     const f = this['on_' + m.name];
     if (f) f.call(this, dt, m, P);
     if (this.clip !== m || this.state !== 'attack') return;
-    if (m.slam && m.name !== 'stamp' && m.name !== 'leap') this.at(m.slam, 'slam', () => this.strike(m));
+    // it lands when it lands
+    if (m.slam && this.ct > m.hit[0][0] && this.ball[1] - World.height(this.ball[0], this.ball[2]) < 0.3) this.at(0, 'slam', () => this.strike(m));
     if (m.fire) this.sear(dt, m);
   }
   // the hammer has met the floor
@@ -628,21 +629,23 @@ class Tamsin extends Beast {
     });
     this.flame(a, this.maw(-0.08), smooth(0.92, 1.05, t) * (1 - smooth(1.6, 1.85, t)), dt, 1);
   }
-  // fire, by the yard
+  // fire, by the yard, out of a and along d. k: how much, w: how wide it opens
   flame(a, d, k, dt, w = 1) {
     if (k < 0.02) return;
-    const n = 7 * k * FX.q;
-    for (let i = 0; i < n; i++) {
-      const v = rnd(6, 9.5),
-        s = rnd(0.7, 1.3);
-      FX.add({
-        p: vadd(vmad(a, d, rnd(0, 0.2)), [rnd(-0.1, 0.1), rnd(-0.1, 0.1), rnd(-0.1, 0.1)]), v: vadd(vmul(d, v), [rnd(-1, 1) * w, rnd(-0.5, 1.1) * w, rnd(-1, 1) * w]), t: 1, a: 0, s: 0.12, s1: 0.75 * s, c: [2.0 * k, 0.52 * k, 0.07 * k], l: rnd(0.26, 0.5), d: 1.7, g: 1.6, w: rnd(-3, 3),
-      });
+    const jet = dt * 60 * FX.q * k,
+      some = n => (n | 0) + (random() < n % 1 ? 1 : 0);
+    for (let i = some(2.6 * jet); i > 0; i--) {
+      const v = rnd(5.5, 10.5) * (0.7 + 0.3 * k),
+        s = rnd(0.55, 1.1) * (0.55 + 0.45 * k);
+      FX.lick(vadd(vmad(a, d, rnd(-0.05, 0.2)), [rnd(-0.09, 0.09), rnd(-0.09, 0.09), rnd(-0.09, 0.09)]), vadd(vmul(d, v), [rnd(-1.1, 1.1) * w, rnd(-0.6, 1.2) * w, rnd(-1.1, 1.1) * w]), s, rnd(0.34, 0.62), { d: 1.5, st: 0.055 });
     }
-    if (random() < dt * 40) FX.add({ p: vmad(a, d, rnd(1.4, 2.8)), v: vadd(vmul(d, 1.6), [0, rnd(0.6, 1.4), 0]), t: 1, s: 0.3, s1: rnd(0.8, 1.3), c: [0.03, 0.022, 0.018], a: 0.35, l: rnd(0.7, 1.2), d: 1.4, fi: 0.3 });
-    FX.embers(vmad(a, d, rnd(0.4, 2.4)), 2, 2);
-    FX.glows.push({ p: vmad(a, d, 0.15), s: 0.9 * k, c: [2.2 * k, 0.7 * k, 0.12 * k] }, { p: vmad(a, d, 1.3), s: 1.5 * k, c: [0.9 * k, 0.25 * k, 0.03 * k] });
-    G.light(vmad(a, d, 1.2), [5 * k, 1.6 * k, 0.32 * k], 9, 0.08);
+    // the tongue in the middle of it is clear and nearly white, and the end of it is smoke
+    for (let i = some(0.9 * jet); i > 0; i--) FX.lick(a, vmul(d, rnd(9, 12)), rnd(0.2, 0.32), rnd(0.12, 0.2), { c: [1.5, 1.7, 2.2], d: 0.5, g: 0, st: 0.12 });
+    for (let i = some(0.5 * jet); i > 0; i--) FX.add({ p: vmad(a, d, rnd(1.6, 3)), v: vadd(vmul(d, rnd(1.2, 2.6)), [rnd(-0.4, 0.4), rnd(0.7, 1.7), rnd(-0.4, 0.4)]), t: 1, s: 0.3, s1: rnd(0.9, 1.6), c: [0.028, 0.02, 0.016], a: 0.5, l: rnd(0.8, 1.5), d: 1.3, fi: 0.35, w: rnd(-1, 1) });
+    for (let i = some(0.7 * jet); i > 0; i--) FX.add({ p: a, v: vadd(vmul(d, rnd(5, 13)), [rnd(-1.6, 1.6), rnd(-0.6, 2.4), rnd(-1.6, 1.6)]), t: 2, s: rnd(0.006, 0.014), c: [3, 1.4, 0.4], l: rnd(0.4, 1), g: -5, d: 1.3, st: 0.35, fl: World.height(a[0], a[2]) + 0.02 });
+    if (random() < 0.5 * jet) FX.embers(vmad(a, d, rnd(0.4, 2.8)), 1, 2);
+    FX.glows.push({ p: vmad(a, d, 0.1), s: 0.55 * k, c: [1.5 * k, 0.55 * k, 0.12 * k] }, { p: vmad(a, d, 1.6), s: 2.1 * k, c: [0.34 * k, 0.09 * k, 0.012 * k] });
+    G.light(vmad(a, d, 1.4), [(5 + rnd(-0.8, 0.8)) * k, 1.6 * k, 0.32 * k], 9, 0.08);
   }
   clang(open) {
     const a = this.hearth;
@@ -1091,8 +1094,13 @@ class Tamsin extends Beast {
         return qrot(cq, [sin(e) * sd, -0.3, -cos(e)]);
       },
       dir = (el, az) => way([cos(el) * sin(az), sin(el), cos(el) * cos(az)]);
+    // a hammer lies on the floor, it does not go through it
     const GR = hand('R'),
-      dR = dir(p('ham'), p('ham', 1) + ax),
+      az = p('ham', 1) + ax,
+      lies = q => World.height(GR[0] + q[0] * TAM_BALL, GR[2] + q[2] * TAM_BALL) + 0.17 - GR[1],
+      dR0 = dir(p('ham'), az),
+      low = lies(dR0),
+      dR = dR0[1] * TAM_BALL < low ? dir(Math.asin(clamp(low / TAM_BALL, -1, 1)), az) : dR0,
       two = clamp(p('two')),
       GL0 = hand('L'),
       GL = two > 0.002 ? vlerp(GL0, vmad(GR, dR, -0.31), two) : GL0;
@@ -1111,6 +1119,7 @@ class Tamsin extends Beast {
     this.hamD = qrot(hq, [0, 0, 1]);
     this.ball = vmad(hp, this.hamD, TAM_BALL);
     // the left: on the ladle, on the shaft below the other hand, or by itself
+    if (this.held) GL0[1] = max(GL0[1], World.height(GL0[0], GL0[2]) + 0.22 + TAM_BOWL * sin(p('lad')) * (1 - two));
     const lq = qmul(qy, qmul(qaxis(0, 1, 0, p('lad', 1) + ax), qmul(qaxis(1, 0, 0, p('lad')), qaxis(0, 0, 1, p('lad', 2)))));
     let dL = qrot(lq, [0, 0, 1]);
     if (two > 0.002) dL = vnorm(vlerp(dL, this.hamD, two));
@@ -1249,6 +1258,10 @@ class Tamsin extends Beast {
     }
   }
   lights(L) {
+    // what falls through the hole in the roof where the bell hangs. Without it she is a black shape with a fire in it
+    const q = G.player ? yawOf(this.pos, G.player.pos) : this.yaw,
+      up = 3.5 + this.fly;
+    L.push({ p: vadd(this.pos, [sin(q + 0.55) * 1.9, up, cos(q + 0.55) * 1.9]), c: [8.4, 6.9, 5.4], r: 6, v: 0 });
     const k = max(0, this.lit) * (0.6 + 0.6 * clamp(this.p('door')));
     if (k > 0.05) L.push({ p: this.sk.attach(TB.drum, [0, 1.7, 0.75]), c: [2.2 * k, 0.7 * k, 0.15 * k], r: 4.5 + 2 * clamp(this.p('door')), v: 0.5 });
     if (this.white > 0.1 && L.length < 8) L.push({ p: vadd(this.ball, [0, 0.1, 0]), c: [2.4 * this.white, 0.75 * this.white, 0.15 * this.white], r: 5, v: 0.5 });

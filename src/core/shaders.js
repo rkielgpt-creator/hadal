@@ -380,7 +380,7 @@ ${GORE.g}
  col+=fzr*amb*alb*2.2*ao;
  if(coat>0.)col+=coat*textureLod(uEnv,reflect(-V,Nc),1.2).rgb*(.12+.88*vis)*(.04+.96*fsch(vec3(0.),nvc).r)*aoS;
  if(thr>0.)col+=thr*alb*textureLod(uEnv,normalize(-V+N*.25),3.).rgb*(.2+.8*vis)*.9;
- // coloured emissive (alb carries colour), character rim and hit flash
+ // coloured emissive (alb carries colour), character rim (the colour of the bright water of the place) and hit flash
  if(vF.w==2.){ // cooled crust: heat shows only down in the cracks, and breathes
   #ifdef REFL
   float hot=em*.25;
@@ -394,9 +394,9 @@ ${GORE.g}
  // two lights that follow the camera round behind the subject, where the bright water is: they draw the outline of whatever is alive
  {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*(.30+.70*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
   col+=uRimC[i]*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
-  col+=uFx.z*iv3*mix(vec3(.25,.75,.8),alb,.2)*(.3+.7*vis)*ao*.6;}
+  col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
  #else
- col+=uFx.z*iv3*mix(vec3(.25,.75,.8),alb,.2)*(.3+.7*vis)*ao;
+ col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
  #endif
  col=mix(col,uFlash.rgb,uFlash.a*(.25+.75*iv*sqrt(iv)));
  #endif
@@ -493,6 +493,8 @@ void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_Fra
  else if(ty==5.){float q=r-life;a=(exp(-q*q*260.)+.35*exp(-abs(q)*9.)*step(q,0.))*step(r,1.);}
  else if(ty==6.){float an=atan(vQ.y,vQ.x);float ray=.5+.5*cos(an*6.+sd*20.)*.6+.4*cos(an*11.+sd*9.);a=pow(max(1.-r,0.),2.6)*(.5+1.6*ray*ray);}
  else if(ty==7.){float n=texture(uCau,vQ*.22+sd*5.).b;a=smoothstep(.85,.55,r+(.5-n)*.95);}
+ else if(ty==9.){vec2 u=vQ*.21+vec2(sd*7.3,sd*3.1);float n=texture(uCau,u+vec2(.031,-.047)*uT).b*.6+texture(uCau,u*2.9-vec2(.06,.021)*uT).a*.4;float h=(1.-r*r)*1.2+(n-.5)*2.3-life*1.3;a=smoothstep(0.,.3,h);
+  c=mix(mix(vec3(.30,.022,.002),vec3(1.35,.27,.022),smoothstep(.04,.5,h)),vec3(2.7,1.25,.30),smoothstep(.45,1.15,h))*vC.rgb;}
  else{float e=smoothstep(1.,.86,r)*smoothstep(.55,.95,r);a=e*.8+.9*smoothstep(.22,.05,length(vQ-vec2(-.38,.42)));}
  float dist=length(vW-uEye);float fg=exp(-pow(dist*uFogD*.45,1.2));a*=soft*smoothstep(.15,.7,dist);o=vec4(c*a*fg*(al>0.?al:1.),al*a*fg);}`;
 // what floats in the air (src/core/air.js): places worked out here from nothing but a number, wrapped round the camera

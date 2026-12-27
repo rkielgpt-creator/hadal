@@ -62,8 +62,8 @@ function furnish(o) {
       fsTri();
     };
   } else if (!o.dim && !o.play)
-    // a photographer's light from beside the camera
-    lamps(({ p, yaw, d }, L) => [{ p: [p[0] + sin(yaw + 0.8) * d * 0.9, p[1] + d * 0.5, p[2] + cos(yaw + 0.8) * d * 0.9], c: vmul([2.4, 2.2, 2], d * d * 0.7), r: d * 4, v: 1 }, ...L]);
+    // a photographer's light from beside the camera. It lights the subject and not the haze between (v: 0)
+    lamps(({ p, yaw, d }, L) => [{ p: [p[0] + sin(yaw + 0.8) * d * 0.9, p[1] + d * 0.5, p[2] + cos(yaw + 0.8) * d * 0.9], c: vmul([2.4, 2.2, 2], d * d * 0.7), r: d * 4, v: 0 }, ...L]);
   window.step = (n = 1) => {
     for (let i = 0; i < n; i++) G.update(1 / 60);
   };
