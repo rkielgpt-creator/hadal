@@ -567,17 +567,21 @@ class HeroBody {
       h = g.lampP,
       low = 0.09 * k * this.low, // crouching, he has it farther round
       arm = vlerp(P[8], h, 0.45),
+      point = vmad(P[8], vnorm(vsub(P[8], vlerp(P[7], P[9], 0.5))), 0.18),
       n = this.cape.nx,
       thread = (row, across) => row * n + round(across * (n - 1));
     return {
       k: 0.8 * k,
-      free: k > 0.1 ? n >> 1 : 0,
+      free: k > 0.1 ? round(n * 0.6) : 0,
       at: [
         [thread(5, 0), way(h, -0.05 - low, 0.05, 0.08 + low)],
         [thread(6, 0), way(h, -0.05 - low, -0.03, 0.12 + low)],
         [thread(5, 0.09), way(h, 0.05, 0.06, 0.07 + low)],
         [thread(5, 0.27), way(arm, 0.1, 0.05, 0.02)],
         [thread(4, 0.36), way(P[8], 0.125, 0.06, -0.05)],
+        // and it goes behind the point of his elbow
+        [thread(4, 0.47), vadd(point, [0, 0.05, 0]), 0.9],
+        [thread(5, 0.52), vadd(point, [0, -0.05, 0]), 0.9],
         // crouching, he has drawn it down in front of the glass as well
         [thread(8, 0), way(h, -0.02, -0.2, 0.2), this.low * 0.5],
         [thread(8, 0.18), way(h, 0.12, -0.2, 0.16), this.low * 0.4],

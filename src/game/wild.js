@@ -228,7 +228,7 @@ const Wild = {
       ground = (x, z) => max(0, World.height(x, z));
     if (this.still > WILD.still && d < 9 && World.walk(c[0], c[2]) < -0.6) {
       // round him, each at its own place, and none where he hides it from whoever looks on, or it him
-      const eye = yawOf(c, G.cam.pos),
+      const eye = yawOf(c, R.cam.pos),
         off = wrapA(yawOf(c, j.p) + (j.seed > 0.5 ? 0.45 : -0.45) - eye),
         a = eye + clamp(abs(off), 0.8, PI - 0.55) * (off < 0 ? -1 : 1);
       const r = WILD.round + 0.7 * ((j.seed * 7) % 1) + (j.ripe ? -0.3 : 0.25),
