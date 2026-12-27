@@ -72,7 +72,7 @@ Traits.add('barnacled', {
   text: 'Its crust turns most of a blow. Heavy strikes crack it.',
   c: [0.75, 0.85, 0.7],
   start(f) {
-    f.crust = 55;
+    f.crust = 75;
   },
   hurt(f, d, poise, h) {
     if (f.crust <= 0) return d;

@@ -356,7 +356,7 @@ Object.assign(UI, {
           ['heavy', 'Charge a heavy strike', P('RT'), 'Right click'],
           ['roll', 'Roll to dodge', P('B'), K('roll')],
           ['flare', 'Raise the lantern just before impact', P('LB'), K('flare')],
-          ['cast', 'Cast the anchor', P('LT'), K('cast')],
+          ['cast', 'Cast the anchor. Hold to whirl it first', P('LT'), K('cast')],
           ['heal', 'Drink light to heal', P('X'), K('heal')],
           ['lock', 'Lock on to a foe', 'R3', K('lock')],
         ].map(([i, t, p, k]) => [i, t, d === 'pad' ? p : d === 'key' ? k : '']),

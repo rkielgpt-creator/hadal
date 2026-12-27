@@ -1,4 +1,6 @@
 // ───────────────────────── the cast: Fluke thrown on its chain, and what comes of it ─────────────────────────
+// Tap, and it flies. Keep the button down and it goes round overhead instead, wider and through everyone near, until it is let go: then it
+// flies harder for every turn it made. Each turn after the first takes breath. Walls draw it in, and iron stops it. (RING, in clips.js, has its numbers.)
 // Things in the world the anchor can bite. kind 'pull' brings something down or over; 'go' takes the hero to it (to: where he lands).
 // Hooks.add({p:[x,y,z], r:.6, kind:'pull', on(player){…}}) gives back the hook with remove(). once: true removes it after one use.
 const Hooks = {
@@ -51,6 +53,8 @@ class Cast {
     this.t = 0;
     this.f = this.h = null;
     this.a0 = null;
+    this.turns = 0;
+    this.held = I.castHeld;
     Snd.play('castWhirl', { p: p.pos });
     Growth.fire('cast');
   }
@@ -92,7 +96,8 @@ class Cast {
       b = p.body,
       hand = p.rig.swordP;
     this.t += dt;
-    if (this.phase === 'wind') this.wind(dt, hand);
+    if (this.phase === 'wind') this.wind(dt, hand, I);
+    else if (this.phase === 'ring') this.ring(dt, hand, I);
     else if (this.phase === 'fly') this.fly(dt, hand);
     else if (this.phase === 'bite') this.bitten(dt);
     else if (this.phase === 'come') this.come(dt);
@@ -108,7 +113,7 @@ class Cast {
     }
   }
   // once round the head on a short length of chain, and away
-  wind(dt, hand) {
+  wind(dt, hand, I) {
     const p = this.p,
       c = p.clip,
       t = p.ct;
@@ -117,6 +122,7 @@ class Cast {
       return;
     }
     p.yaw = dampA(p.yaw, p.aimYaw, 13, dt);
+    this.held = this.held && I.castHeld; // one press, never let go
     if (t < c.whirl[0]) return;
     if (!this.whirl) {
       this.whirl = 1;
@@ -135,7 +141,106 @@ class Cast {
     this.o = vmad(hand, d, 0.35 + out);
     this.d = d;
     this.q = qlookZ(d, [0, 1, 0]);
-    if (t >= c.throw) this.release(hand);
+    if (t < c.throw) return;
+    if (this.held && p.st > 0) this.open(hand);
+    else this.release(hand);
+  }
+  // ───── round and round
+  open(hand) {
+    const p = this.p;
+    this.phase = 'ring';
+    this.t = 0;
+    this.whirl = 0;
+    this.ang = 0; // how far round since it was in front of him
+    this.len = 1.2;
+    this.struck = new Set();
+    this.la = this.lb = null;
+    this.wave = 0.2;
+    p.start('castS', 14);
+    p.last = null;
+    p.wary = 4;
+  }
+  ring(dt, hand, I) {
+    const p = this.p;
+    if (p.state !== 'castS') return this.drop();
+    this.held = this.held && I.castHeld;
+    p.stT = max(p.stT, 0.3); // no breath comes back while it turns
+    const was = this.ang;
+    this.ang += (dt / RING.turn) * TAU;
+    p.yaw = p.moveYaw = dampA(p.yaw, p.aimYaw, 9, dt);
+    const past = floor(this.ang / TAU) > floor(was / TAU);
+    if (past) {
+      // it comes past the front: let go, or once more
+      this.turns++;
+      this.struck.clear();
+      this.choose(I);
+      if (!this.held || this.turns >= RING.max + p.mods.turns || p.st <= RING.stam * p.mods.stam * 0.5) {
+        p.start('castF', 24);
+        return this.release(hand);
+      }
+      p.st = max(-18, p.st - RING.stam * p.mods.stam);
+      Snd.play('castWhirl', { p: p.pos, r: 1 + 0.09 * this.turns });
+    }
+    const a = p.yaw - this.ang,
+      flat = [sin(a), 0, cos(a)],
+      reach = RING.out * lerp(1, p.mods.cast, 0.5);
+    this.len = damp(this.len, reach, 7, dt);
+    // out along the chain and a little down, so that the head goes round at the height of a chest
+    const at = l => {
+      const y = max(p.pos[1] + 1.12, World.height(p.pos[0] + flat[0] * (l + 1.2), p.pos[2] + flat[2] * (l + 1.2)) + 0.45),
+        d = vnorm([flat[0], (y - hand[1]) / (l + 1.1), flat[2]]);
+      return [vmad(hand, d, l), d];
+    };
+    let [o, d] = at(this.len);
+    for (let k = 0; k < 5; k++) {
+      const tip = vmad(o, d, 1.3),
+        [cx, cz] = World.collide(tip[0], tip[2], 0.05, -1e4, 1e4);
+      if (hypot(cx - tip[0], cz - tip[2]) < 0.05) break;
+      if (k === 0 && !this.scrape) {
+        this.scrape = 0.16;
+        FX.sparks(tip, 8, vmul(flat, -1), [3.2, 1.7, 0.6], 4);
+        Snd.play('castMiss', { p: tip, v: 0.4 });
+      }
+      this.len = max(0.1, this.len * 0.72);
+      [o, d] = at(this.len);
+    }
+    this.scrape = max(0, (this.scrape || 0) - dt);
+    this.o = o;
+    this.d = d;
+    this.q = qlookZ(d, [0, 1, 0]);
+    const A = vmad(o, d, 0.1),
+      B = vmad(o, d, 1.35);
+    p.trail.add(vmad(o, d, 0.85), B, 0.55);
+    if (random() < dt * 14 * FX.q && World.height(B[0], B[2]) < -0.01) FX.splashOrDust([B[0], 0, B[2]], 0.18);
+    if (this.la) this.reap(this.la, this.lb, A, B, flat);
+    this.la = A;
+    this.lb = B;
+  }
+  // everyone it passes through, once a turn
+  reap(a0, b0, a1, b1, flat) {
+    const p = this.p,
+      M = p.mods,
+      along = vnorm(vsub(b1, b0));
+    for (const f of G.foes) {
+      if (f.dead || f.dormant || f.gone || this.struck.has(f)) continue;
+      const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
+      if (!h) continue;
+      this.struck.add(f);
+      const k = M.dmg * p.row * p.low * (p.heat > 0 ? 1.25 : 1),
+        dmg = RING.dmg * k,
+        res = f.hurt(dmg * (1.6 - 0.6 * G.easy), RING.poise * M.poise, { p: h.p, dir: vnorm(vadd(flat, [0, 0.12, 0])), swing: along, part: h.part, by: p, move: 'castS' });
+      Answer.struck(p, dmg, res);
+      Bus.emit('hit', { foe: f, dmg, heavy: false, part: h.part, p: h.p, move: 'castS' });
+      Growth.fire('hit', { foe: f, dmg, heavy: false });
+      G.hitstop(0.035);
+      G.shake(0.16);
+      Input.buzz(20);
+      if (res === 'metal') {
+        FX.sparks(h.p, 24, vmul(along, -1), [3.2, 1.8, 0.8], 7);
+        this.miss(h.p, false);
+        return;
+      }
+    }
   }
   release(hand) {
     const p = this.p,
@@ -147,6 +252,10 @@ class Cast {
       if (abs(wrapA(atan2(w[0], w[2]) - p.yaw)) < 0.7) d = w;
     } else d = vnorm([d[0], -0.02 - clamp(G.cam.pitch - 0.12, -0.4, 0.4) * 0.5, d[2]]);
     this.whirl = 0;
+    if (!this.turns && !G.did.whirl && (G.did.casts = (G.did.casts | 0) + 1) === 3) {
+      G.did.whirl = 1;
+      if (Opt.get('hints')) UI.note({ title: 'Round and round', text: 'Hold the cast instead of tapping it. The anchor whirls about you, then flies harder.', secs: 7 });
+    }
     this.phase = 'fly';
     this.t = 0;
     this.run = 0;
@@ -223,7 +332,8 @@ class Cast {
     const p = this.p,
       M = p.mods,
       say = f.onHook ? f.onHook({ by: p, p: h.p, dir: this.d, part: h.part }) : null;
-    const res = f.hurt(9 * M.dmg * p.row * p.low, 24 * M.poise, {
+    const force = 1 + RING.force * this.turns;
+    const res = f.hurt(9 * M.dmg * p.row * p.low * force, 24 * M.poise * force, {
       p: h.p,
       dir: this.d,
       swing: this.d,

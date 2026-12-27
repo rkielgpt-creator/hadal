@@ -37,6 +37,8 @@ const P_KNEEL = mkPose({
   le: [0],
 });
 const HC = {};
+// the anchor whirled overhead (cast.js): seconds to a turn, turns, metres of chain, what each turn does and takes, and what it adds to the throw
+const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, force: 0.22 };
 // one key pose to a line: laid out by hand so that a move can be read from top to bottom
 // prettier-ignore
 {
@@ -621,6 +623,33 @@ const HC = {};
       [0.78, { rh: [-0.08, 0.06, 0.6], sw: [0, 2], ch: [15, 22, -1], hipR: [11, 20, 0], hip: [0.01, -0.17, 0.14], hd: [-8, -14, 0], lh: [0.42, -0.08, -0.02] }],
     ],
     { whirl: [0.1, 0.41], throw: 0.41, root: [[0, 0], [0.26, -0.03], [0.44, 0.42], [0.56, 0.46]], stam: 18, lag: 0.6, stay: 1 },
+  );
+  // kept going round overhead: one turn to a loop, in step with RING.turn. He leans away from the weight wherever it is
+  const ring = { lf: [0.2, 0, 0.17], lfR: [14, 0], rf: [-0.2, 0, -0.13], rfR: [-34, 0], x1: [0], sw: [0, 0] },
+    ahead = { ...ring, rh: [-0.1, 0.42, 0.34], ch: [-7, 8, 0], hipR: [-3, 4, 0], hip: [0, -0.17, -0.05], hd: [-2, -8, 0], lh: [0.36, -0.1, 0.22], la: [15, 0] };
+  K(
+    'castS',
+    RING.turn,
+    [
+      [0, ahead],
+      [RING.turn * 0.25, { rh: [-0.3, 0.44, 0.1], ch: [2, -14, 9], hipR: [2, -8, 4], hip: [0.06, -0.18, 0], hd: [-6, 14, -6], lh: [0.42, -0.04, 0.16] }],
+      [RING.turn * 0.5, { rh: [-0.12, 0.47, -0.08], ch: [12, -10, 0], hipR: [7, -6, 0], hip: [0, -0.2, 0.06], hd: [-14, 10, 0], lh: [0.36, 0, 0.3] }],
+      [RING.turn * 0.75, { rh: [0.1, 0.44, 0.12], ch: [2, 16, -9], hipR: [2, 9, -4], hip: [-0.06, -0.18, 0], hd: [-6, -16, 6], lh: [0.34, -0.12, 0.3] }],
+      [RING.turn, ahead],
+    ],
+    { loop: true, lag: 0, stay: 1 },
+  );
+  // and let go out of it
+  K(
+    'castF',
+    0.42,
+    [
+      [0, { ...ahead, rh: [-0.14, 0.3, 0.5] }],
+      [0.05, { rh: [-0.1, 0.18, 0.6], sw: [0, 6], ch: [16, 22, -2], hipR: [12, 20, -1], hip: [0.02, -0.18, 0.16], hd: [-8, -14, 0], rf: [-0.14, 0, 0.36], rfR: [-6, 0], lf: [0.16, 0, -0.22], lfR: [18, 26], lh: [0.46, -0.06, -0.14] }],
+      [0.18, { rh: [-0.06, 0.08, 0.64], sw: [0, 2], ch: [19, 30, -2], hipR: [12, 25, -1], hip: [0.02, -0.2, 0.18], hd: [-9, -20, 0], lh: [0.46, -0.1, -0.2] }],
+      [0.42, { rh: [-0.08, 0.06, 0.6], sw: [0, 2], ch: [15, 22, -1], hipR: [11, 20, 0], hip: [0.01, -0.17, 0.14], hd: [-8, -14, 0], lh: [0.42, -0.08, -0.02] }],
+    ],
+    { root: [[0, 0], [0.08, 0.3], [0.2, 0.36]], lag: 0.5, stay: 1 },
   );
   const out = { rh: [-0.06, 0.05, 0.62], sw: [0, 2], ch: [15, 22, -1], hipR: [11, 20, 0], hip: [0.01, -0.17, 0.14], hd: [-8, -14, 0], lh: [0.4, -0.06, 0.04], lf: [0.16, 0, -0.26], lfR: [22, 26], rf: [-0.14, 0, 0.34], rfR: [-6, 0], x1: [0] };
   HC.castT = new Clip('castT', 1, P_READY, [[0, out], [0.5, { ...out, rh: [-0.055, 0.045, 0.63] }], [1, out]], { loop: true, lag: 0, stay: 1 });
