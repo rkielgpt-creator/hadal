@@ -580,7 +580,8 @@ class Walker extends Creature {
       }
     if (F.touch > 4 && !this.landed0) {
       this.landed0 = 1;
-      Snd.play('fall', { p: this.pos, v: 0.7, r: rnd(0.9, 1.1) });
+      const own = this.kindName + 'Fall'; // or it falls as he does, in lead and leather
+      Snd.play(Snd.has(own) ? own : 'fall', { p: this.pos, v: 0.7, r: rnd(0.9, 1.1) });
       FX.splashOrDust(F.pt(3), 0.8);
     }
     F.wear();

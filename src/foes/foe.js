@@ -76,6 +76,7 @@ class Foe {
     this.pos[1] = damp(this.pos[1], World.height(x, z), 10, dt);
   }
   set(s, d = 0) {
+    if (s !== this.state) Snd.broke(this.pos); // whatever it was about to do, it does not do now, and that is not heard either
     this.state = s;
     this.st = 0;
     this.dur = d;

@@ -411,6 +411,7 @@ Load.add('stone', {
   },
   SLOW: 2.2, // metres a second, each second
   FAR: 6,
+  ROLL: 2.32, // seconds: the sound of it is that of one that rolls as far as it may. A shorter way is the end of a long one
   hang: L => (L.yaw1 = undefined),
   land(L) {
     L.yaw1 = L.yaw;
@@ -433,7 +434,7 @@ Load.add('stone', {
     L.mark = 0;
     L.n.flags[L.key] = [x + L.way[0] * D, z + L.way[2] * D, L.yaw, atan2(L.way[0], L.way[2])];
     if (!L.roll) this.stop(L);
-    else Snd.play('stoneRoll', { p: L.o, v: 0.55 + 0.45 * (D / this.FAR), keep: true });
+    else Snd.play('stoneRoll', { p: L.o, on: L, from: max(0, this.ROLL - L.roll / this.SLOW), keep: true });
   },
   after(L, dt) {
     if (L.phase === 'rest') return;
