@@ -1979,6 +1979,7 @@ const Wounds = {
   },
   drop(f) {
     if (!f.hides) return;
+    Tissue.clear(f);
     for (const h of f.hides) {
       h.free();
       const i = this.hides.indexOf(h);
@@ -2413,6 +2414,7 @@ const Wounds = {
   },
   // close and dry everything by k
   mend(f, k = 1) {
+    if (k >= 1) Tissue.clear(f);
     for (const h of f.hides || []) h.mend(k);
   },
 };
@@ -3121,6 +3123,7 @@ const Gore = {
     Spill.init();
     Stains.init();
     Debris.init();
+    Tissue.init();
     const l = typeof Save !== 'undefined' && Save.note && Save.note('gore');
     if (l) Wounds.level = l;
     WallMarks.init();
@@ -3223,6 +3226,7 @@ const Gore = {
     Spill.step(dt);
     Stains.step(dt);
     Debris.step(dt);
+    Tissue.step(dt);
     BloodWater.step(dt);
     Fire.step(dt);
     LensDrops.step(dt);
@@ -3256,6 +3260,7 @@ const Gore = {
   // small solid things, drawn with the scene
   solid(VP, eye) {
     Debris.draw(VP, eye);
+    Tissue.draw(VP, eye);
   },
   // the ground shaders ask for the marks on it
   ground(p) {
