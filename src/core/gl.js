@@ -217,6 +217,17 @@ class Target {
     if (o.color !== false) {
       this.c = texture({ w, h, ...(o.color || HDR()), filter: o.filter, wrap: o.wrap });
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.c.t, 0);
+      if (o.also) {
+        // a second picture, written in the same pass. A driver that cannot mix the two formats gets the first one twice
+        this.all = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
+        gl.drawBuffers(this.all);
+        for (const ifmt of [o.also, (o.color || HDR()).ifmt]) {
+          this.e && this.e.free();
+          this.e = texture({ w, h, ifmt });
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.e.t, 0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break;
+        }
+      }
     } else {
       gl.drawBuffers([gl.NONE]);
       gl.readBuffer(gl.NONE);
@@ -239,11 +250,12 @@ class Target {
   bind(fresh) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f);
     gl.viewport(0, 0, this.w, this.h);
-    if (fresh && this.c) gl.invalidateFramebuffer(gl.FRAMEBUFFER, (Target.CA = Target.CA || [gl.COLOR_ATTACHMENT0]));
+    if (fresh && this.c) gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.all || (Target.CA = Target.CA || [gl.COLOR_ATTACHMENT0]));
     return this;
   } // fresh: tile GPUs need not load the old picture
   free() {
     this.c && this.c.free();
+    this.e && this.e.free();
     this.d && this.d.free();
     this.r && gl.deleteRenderbuffer(this.r);
     gl.deleteFramebuffer(this.f);
