@@ -643,7 +643,8 @@ class Wreck {
           sx = (this.floor(x + e, z) - this.floor(x - e, z)) / (2 * e),
           sz = (this.floor(x, z + e) - this.floor(x, z - e)) / (2 * e),
           s = hypot(sx, sz),
-          side = g - y > WRECK.edge && s > 0.8 && (s > 2.5 || g > World.height(x, z) + 0.03); // against the side of something, not on top of it. A bank is no side
+          G0 = World.height(x, z),
+          side = g - y > WRECK.edge && y > G0 && s > 0.8 && (s > 2.5 || g > G0 + 0.03); // against the side of something, not on top of it. A bank is no side, and what is in the ground goes up
         let nx = side ? -sx : clamp(-sx, -1, 1),
           ny = side ? 0 : 1,
           nz = side ? -sz : clamp(-sz, -1, 1);
