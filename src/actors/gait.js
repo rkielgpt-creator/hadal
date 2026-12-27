@@ -3,7 +3,7 @@
 // shuffles one foot at a time back under the hips; an authored move says where the feet should be and they get there by stepping.
 // A planted foot passes under the hips over speed × (time it is down). Keep that within what a nearly straight leg can span, about 0.45 m either
 // side, or the hips have to sink to reach it and he runs in a crouch (tests/gait.js measures this)
-const heroStride = s => (s < 1.9 ? lerp(0.92, 1.52, smooth(0.3, 1.9, s)) : lerp(1.52, 3.3, smooth(1.9, 6.2, s)));
+const heroStride = s => (s < 1.9 ? lerp(0.92, 1.62, smooth(0.3, 1.9, s)) : lerp(1.62, 3.3, smooth(1.9, 6.2, s)));
 const HFOOTW = 0.022; // how high a sole must be authored before it counts as lifted
 class Steps {
   constructor() {
@@ -375,7 +375,7 @@ function strideBody(out, ph, s, dx, dz, leg, o) {
     ch = G.ch.o,
     hd = G.hd.o;
   out[hp] += (s1 * lerp(0.034, 0.018, run) + limp * 0.03 * (0.5 + 0.5 * s1)) * W;
-  out[hp + 1] += (lerp(-0.024, -0.05, run) + 0.012 * dash + bob * lerp(0.018, 0.043, run) * hv - limp * 0.045 * max(0, -s1)) * W;
+  out[hp + 1] += (lerp(-0.012, -0.05, run) + 0.012 * dash + bob * lerp(0.016, 0.043, run) * hv - limp * 0.045 * max(0, -s1)) * W;
   out[hp + 2] += (run * 0.03 + 0.012 * cos(t2) * (1 - run)) * W;
   const lean = (lerp(0.045, 0.17, run) + 0.1 * dash) * max(dz, -0.4),
     side = lerp(0.035, 0.09, run) * dx;
