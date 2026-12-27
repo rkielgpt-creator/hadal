@@ -109,7 +109,7 @@ for (const part of ['tenor', 'treble', 'bass'])
       const b = mid(),
         e = (1 - exp(-F.drag * T)) / F.drag,
         off = hypot(b[0] - a[0] - u[0] * e, b[2] - a[2] - u[2] * e);
-      if (off > 1.6) bad.push(`${part}: ${off.toFixed(1)} m beside its path after a second in the air`);
+      if (off > 0.2) bad.push(`${part}: ${off.toFixed(1)} m beside its path after a second in the air`);
       F.on = false;
       F.p.set(p0);
       F.v.set(v0);

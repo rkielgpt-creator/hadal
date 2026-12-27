@@ -253,7 +253,7 @@ class Thing {
     this.due = null;
     this.gone = this.cold = false;
     this.done.clear();
-    Batches.hide(this.stat, this.i, true);
+    Batches.hide(this.stat, this.i, false);
     R.shadowsChanged(0.05);
     for (const s of this.solids) this.stand(s, true);
     this.bare();

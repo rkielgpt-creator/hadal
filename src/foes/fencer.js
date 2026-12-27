@@ -1028,13 +1028,17 @@ class Fencer extends Walker {
     if (this.state !== 'attack' || !m || !m.pass) return;
     const p = G.player,
       w = this.want;
-    if (this.ct < this.release) w.yaw += this.pass * atan2(0.74, max(1, dist2(this.pos, p.pos)));
-    else if (this.ct < m.hit[0][1]) {
-      // the body goes by; the point does not
-      const A = this.aim;
-      A.yaw = damp(A.yaw, clamp(wrapA(yawOf(this.pos, p.pos) - this.yaw), -1, 1), 9, dt);
-    }
-    else if (this.ct > 1.02) {
+    if (this.ct < this.release) {
+      w.yaw += this.pass * atan2(0.74, max(1, dist2(this.pos, p.pos)));
+      this.mark = null;
+    } else if (this.ct < m.hit[0][1]) {
+      // the body goes by; the point does not. It goes where you stood when he let go, whichever side he passes, and hardly follows you from there
+      const A = this.aim,
+        g = this.rig,
+        q = (this.mark = this.mark || p.pos.slice());
+      for (const i of [0, 2]) q[i] = damp(q[i], p.pos[i], 3, dt);
+      A.yaw = clamp(A.yaw + wrapA(yawOf(g.swordP, q) - atan2(g.swordD[0], g.swordD[2])) * (1 - exp(-16 * dt)), -1.1, 1.1);
+    } else if (this.ct > 1.02) {
       w.yaw = yawOf(this.pos, p.pos);
       w.turn = 1.7;
     }

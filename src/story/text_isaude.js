@@ -73,6 +73,31 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 6 }, [
   { id: 'isa.teach.nacre2', on: 'teach:nacre', seq: 2, pri: 3, text: 'Hang on to it. You can spend it at any beacon to make yourself stronger.', how: 'practical' },
 ]);
 
+// ── the finer points: once each, the first time one comes up (Story.FIRSTS). The notice on the screen says how it is done. She says what it is, or
+// what it is good for, and she cannot see it. In a fight they come after everything else there is to say
+Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
+  { id: 'isa.trick.rally', on: 'first:rally', text: 'Hit back as soon as you’re hurt, Kit. [0.3] You win back some of the life you’ve just lost.', how: 'quick, pleased' },
+  { id: 'isa.trick.slip', on: 'first:slip', text: 'Roll at the very last moment, and the sea slows down for you. [0.3] That’s the time to strike.', how: 'quick, a little breathless' },
+  { id: 'isa.trick.whirl', on: 'first:whirl', text: 'Try swinging the anchor round you before you throw it. [0.3] That’s for when they’re on every side.', how: 'practical' },
+  { id: 'isa.trick.swing', on: 'first:swing', text: 'Next time you’ve got one on the chain, don’t let go. [0.3] Swing it round, and throw it at its friends.', how: 'dry, enjoying it' },
+  { id: 'isa.trick.dare', on: 'first:dare', text: 'A violet lamp means a dare. [0.4] Divers light them for a bet. You can always walk past, Kit.', how: 'offhand, watching what you will do' },
+  { id: 'isa.trick.load', on: 'first:load', text: 'There’s something heavy hanging up there. [0.3] Cast your anchor at it, and it’ll drop on them. Mind you’re not underneath.', how: 'low, quick' },
+  { id: 'isa.trick.bell', on: 'first:bell', text: 'You’ve shut it in the bell! [0.3] Go on, Kit. Hit the bell!', how: 'delighted' },
+  { id: 'isa.trick.marked', on: 'first:marked', text: 'Is there a coloured light over that one’s head? [0.4] Then it won’t fight like the rest. Your book says what each colour means.', how: 'quick, a warning' },
+  { id: 'isa.trick.restless', on: 'first:restless', pri: 5, text: 'Something’s got up, in a room you’ve already walked through. [0.4] It’s a strong one. Look at your chart, Kit.', how: 'listening, uneasy' },
+  { id: 'isa.trick.toll', on: 'first:toll', text: 'You’re ringing that bell on purpose? [0.4] They’ll come at you in waves. Stop while you’re ahead, Kit.', how: 'surprised, then practical' },
+  { id: 'isa.trick.ownlight', on: 'first:ownlight', pri: 5, text: 'That was your own light. [0.5] You left it there when I lost you.', how: 'low, plain' },
+  { id: 'isa.trick.sinker', on: 'first:sinker', pri: 4, text: 'That’s a sinker. [0.4] Tie it to your rope when you next rest, and see what it changes.', how: 'practical' },
+  {
+    id: 'isa.trick.fish',
+    on: 'first:fish',
+    needs: '!cut heard:isa.begin.5',
+    pri: 2,
+    text: 'Something just brushed past the rope. [0.5] Fish, swimming about in the air! Keep still, Kit, and they’ll come to your light.',
+    how: 'startled, then charmed',
+  },
+]);
+
 // ── low on breath
 Story.add({ who: 'isaude', radio: 1, on: 'low', needs: '!cut', pri: 7 }, [
   { id: 'isa.low.1', text: 'Kit, you’re bleeding. Fall back!', how: 'dry, to hide it' },
@@ -110,6 +135,7 @@ Story.add({ who: 'isaude', radio: 1, on: 'won', needs: '!cut', pri: 4 }, [
 // ── put back at the lamp
 Story.add({ who: 'isaude', radio: 1, on: 'again', needs: '!cut', pri: 6 }, [
   { id: 'isa.again.1', text: 'There you are, Kit. I lost you for a minute.', how: 'lightly, and it costs her' },
+  { id: 'isa.again.light', needs: '!cut left', once: 1, first: 1, text: 'There you are, Kit. [0.5] You left a light behind, where you fell. Go back for it.', how: 'lightly, and it costs her' },
   { id: 'isa.again.2', text: 'We’ll say that one didn’t count.', how: 'kind, brisk' },
   { id: 'isa.again.3', text: 'Come on, Kit… [0.7] There. I’ve got you again.', how: 'searching for you, then finding you' },
   { id: 'isa.again.4', needs: '!cut same', text: 'That’s the same spot twice, Kit. Shall we try something different?', how: 'dry' },
@@ -139,9 +165,9 @@ Story.add({ who: 'isaude', radio: 1, on: 'again', needs: '!cut', pri: 6 }, [
   },
 ]);
 
-// ── two pulls on the line: talk to me. Standing still, or a long quiet
+// ── two pulls on the line: talk to me (pull). Without them she talks when you stand still, or after a long quiet, and must not mention any (tug)
 Story.add({ who: 'isaude', radio: 1, on: 'tug', needs: '!cut', pri: 2 }, [
-  { id: 'isa.tug.1', once: 1, first: 1, text: 'Two pulls on the rope. That means you want to talk. [0.4] Good. I’ve got all day, Kit.', how: 'pleased' },
+  { id: 'isa.tug.1', on: 'pull', once: 1, text: 'Two pulls on the rope. That means you want to talk. [0.4] Good. I’ve got all day, Kit.', how: 'pleased' },
   { id: 'isa.tug.2', text: 'It’s raining up here. I can hear it on the winch-house roof.', how: 'content' },
   { id: 'isa.tug.3', on: 'rest', first: 1, text: 'You rest. I’ll put the kettle on.', how: 'comfortable' },
   {
@@ -187,6 +213,13 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', needs: '!cut', pri: 2 }, [
   { id: 'isa.tug.18', text: 'My mother used to say, “Never hold the rope for someone you’d miss.”', how: 'plain. She is not asking for anything' },
   { id: 'isa.tug.19', text: 'Your coat’s rattling about down there. [0.5] Anyone would think it was empty.', how: 'teasing' },
   { id: 'isa.tug.20', text: 'I can feel every step you take through this rope. [0.5] Funny. I can’t feel you breathe.', how: 'content, then puzzled' },
+]);
+// a pull when she has told all her news
+Story.add({ who: 'isaude', radio: 1, on: 'pull:again', needs: '!cut', pri: 4, rest: 60 }, [
+  { id: 'isa.pull.1', text: 'I felt that. I’m still here, Kit.', how: 'warm, at once' },
+  { id: 'isa.pull.2', text: 'That’s all my news, I’m afraid. [0.4] Go on. I’m listening.', how: 'rueful, then kind' },
+  { id: 'isa.pull.3', text: 'Yes, Kit? [0.5] No? Well, it’s nice to be asked.', how: 'bright, waiting, then amused' },
+  { id: 'isa.pull.4', text: 'Two pulls. That still means you’re all right. [0.3] Good.', how: 'relieved, hiding it' },
 ]);
 
 // ── the hum. Always the same tune, always broken off at the same note (Toll has the tune)

@@ -234,10 +234,88 @@ function anBalls(ix, k, dom, P, nb, L, H) {
     }
   }
 }
-function anNear(P, dom, n, x, y, z, bone) {
+// A box round every CUT of a bone's triangles, in the order they are asked in: a whole run that lies clear of an edge is passed over at once.
+// at[b] is the bone's first box; six numbers each, the least and the most of every vertex in the run.
+const CUT = 32;
+function anRuns(ix, tb, to, nb, P, at) {
+  for (let b = 0; b < nb; b++) at[b + 1] = at[b] + Math.ceil((to[b + 1] - to[b]) / CUT);
+  const B = new Float32Array(at[nb] * 6);
+  for (let b = 0; b < nb; b++)
+    for (let j = to[b], o = at[b] * 6; j < to[b + 1]; j += CUT, o += 6) {
+      B[o] = B[o + 1] = B[o + 2] = Infinity;
+      B[o + 3] = B[o + 4] = B[o + 5] = -Infinity;
+      for (let e = Math.min(to[b + 1], j + CUT), i = j; i < e; i++)
+        for (let c = 0; c < 3; c++) {
+          const v = ix[tb[i] + c] * 3;
+          for (let a = 0; a < 3; a++) {
+            const x = P[v + a];
+            if (x < B[o + a]) B[o + a] = x;
+            if (x > B[o + 3 + a]) B[o + 3 + a] = x;
+          }
+        }
+    }
+  return B;
+}
+// And a box round every 64 vertices as they come in the mesh, where neighbours mostly lie together: whatever is done to the skin within a reach
+// of a point passes over the 64 at once if their box is further off than that. anBoxD is never more than the distance of any vertex in it,
+// worked out the same way, so nothing that would have been touched is left out.
+function anBoxes(P, n) {
+  const B = new Float32Array(Math.ceil(n / 64) * 6);
+  for (let i = 0, o = 0; i < n; i += 64, o += 6)
+    for (let a = 0; a < 3; a++) {
+      let lo = Infinity,
+        hi = -Infinity;
+      for (let e = Math.min(n, i + 64) * 3, p = i * 3 + a; p < e; p += 3) {
+        if (P[p] < lo) lo = P[p];
+        if (P[p] > hi) hi = P[p];
+      }
+      B[o + a] = lo;
+      B[o + 3 + a] = hi;
+    }
+  return B;
+}
+// And for a part that comes off (BodyParts.off, Carve.split): which bones move each 64 of the vertices, 256 bits a block, and which blocks each
+// 64 of the triangles reach, first and last. A limb is then looked for only where it can lie, not through the whole body.
+function anBlockBones(u8, n, st) {
+  const B = new Uint32Array(Math.ceil(n / 64) * 8);
+  for (let i = 0, o = 20; i < n; i++, o += st)
+    for (let k = 0; k < 4; k++)
+      if (u8[o + 4 + k]) {
+        const b = u8[o + k];
+        B[(i >> 6) * 8 + (b >> 5)] |= 1 << (b & 31);
+      }
+  return B;
+}
+function anTriBlocks(ix, k) {
+  const T = new Uint32Array(Math.ceil(k / 192) * 2);
+  for (let t = 0, r = 0; t < k; t += 192, r += 2) {
+    let lo = 0xffffffff,
+      hi = 0;
+    for (let e = Math.min(k, t + 192), i = t; i < e; i++) {
+      const v = ix[i];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    T[r] = lo >> 6;
+    T[r + 1] = hi >> 6;
+  }
+  return T;
+}
+function anBoxD(B, o, x, y, z) {
+  const dx = x < B[o] ? B[o] - x : x > B[o + 3] ? x - B[o + 3] : 0,
+    dy = y < B[o + 1] ? B[o + 1] - y : y > B[o + 4] ? y - B[o + 4] : 0,
+    dz = z < B[o + 2] ? B[o + 2] - z : z > B[o + 5] ? z - B[o + 5] : 0;
+  return dx * dx + dy * dy + dz * dz;
+}
+function anNear(P, dom, n, x, y, z, bone, BX) {
   let b = 0,
     bd = 1e9;
   for (let i = 0, p = 0; i < n; i++, p += 3) {
+    if (BX && !(i & 63) && anBoxD(BX, (i >> 6) * 6, x, y, z) >= bd) {
+      i += 63;
+      p += 189;
+      continue;
+    }
     if (bone >= 0 && dom[i] !== bone) continue;
     const dx = P[p] - x,
       dy = P[p + 1] - y,
@@ -295,6 +373,8 @@ class Anatomy {
       n = (this.n = d.n);
     this.d = d;
     this.u8 = new Uint8Array(d.ab);
+    CarveMesh.w16(this.u8); // its two other faces now, not at the first cut: what is done to it later meets the same thing every time
+    CarveMesh.w32(this.u8);
     this.pos = new Float32Array(n * 3);
     this.nrm = new Int8Array(n * 3);
     this.dom = new Uint8Array(n);
@@ -306,6 +386,7 @@ class Anatomy {
       st = d.st,
       nt = (d.k / 3) | 0;
     anPositions(new Uint16Array(d.ab), n, st >> 1, d.lo, d.ext / 65535, this.pos);
+    this.box = anBoxes(this.pos, n);
     yield;
     anNormals(new Int16Array(d.ab), n, st >> 1, this.nrm);
     yield;
@@ -326,10 +407,57 @@ class Anatomy {
       for (let c = 0; c < 3; c++) this.ball[b * 4 + c] = (L[o + c] + H[o + c]) / 2;
       this.ball[b * 4 + 3] = hypot(H[o] - L[o], H[o + 1] - L[o + 1], H[o + 2] - L[o + 2]) / 2 + 0.01;
     }
+    this.runAt = new Uint32Array(nb + 1);
+    this.runs = anRuns(d.ix, this.tb, this.to, nb, this.pos, this.runAt);
+    this.vb = anBlockBones(this.u8, n, st);
+    this.tr = anTriBlocks(d.ix, d.k);
+    this.tr2 = d.k2 ? anTriBlocks(d.ix2, d.k2) : null;
+    this.none = new Uint8Array(n); // nothing of it is gone: what a whole body shows the edge (Wounds.probe), so that one with a part off is nothing new
+    yield;
+    this.rehearse();
     yield;
     this.islands();
     yield;
     if (n < 60000) this.web();
+  }
+  // An edge is passed through every bone's share once, here, while nothing is happening: the sums in cutTriangles then have met a triangle from
+  // the front, from behind and not at all before the first blow does. A script engine works out slowly whatever it meets for the first time,
+  // and that was the first blow of every fight. Nothing is kept of it: every probe sets gHu… anew.
+  rehearse() {
+    const L = gEdgeL,
+      a = this.ball;
+    for (let b = 0; b < this.nb; b++) {
+      if (this.to[b + 1] === this.to[b]) continue;
+      const g = b * 4,
+        r = a[g + 3];
+      for (let way = 0; way < 3; way++) {
+        const K = way ? 6 : 1,
+          dx = way === 1 ? 0.2 : 1,
+          dy = way === 1 ? 1 : 0.3,
+          dz = way === 2 ? 1 : 0.1,
+          l = Math.sqrt(dx * dx + dy * dy + dz * dz),
+          // the edge lies along d and goes sideways along m, which is square to it
+          mx = dy,
+          my = -dx,
+          ml = Math.sqrt(mx * mx + my * my),
+          nx = (-dz * dx) / l / ml,
+          ny = (-dz * dy) / l / ml,
+          nz = (dx * dx + dy * dy) / l / ml;
+        for (let k = 0; k < K; k++) {
+          const o = k * 6,
+            u = ((k + 0.5) / K - 0.5) * r * 0.6;
+          L[o] = a[g] - (dx / l) * r * 1.5 + (mx / ml) * u;
+          L[o + 1] = a[g + 1] - (dy / l) * r * 1.5 + (my / ml) * u;
+          L[o + 2] = a[g + 2] - (dz / l) * r * 1.5;
+          L[o + 3] = a[g] + (dx / l) * r * 1.5 + (mx / ml) * u;
+          L[o + 4] = a[g + 1] + (dy / l) * r * 1.5 + (my / ml) * u;
+          L[o + 5] = a[g + 2] + (dz / l) * r * 1.5;
+          gHu[k] = 2;
+          gHo[k] = -1;
+        }
+        cutTriangles(this.pos, this.d.ix, this.tb, this.to[b], this.to[b + 1], L, K, nx, ny, nz, nx * L[3] + ny * L[4] + nz * L[5], 0.004, b, this.none, this.runs, this.runAt[b] * 6);
+      }
+    }
   }
   islands() {
     if (!this.isl) {
@@ -376,6 +504,7 @@ class Anatomy {
     if (mesh.anat || !mesh.cpu) return true;
     if (typeof Work === 'undefined' || !Work.add) return !!Anatomy.of(mesh);
     if (!mesh.anatJob) {
+      if (!Anatomy.cut) Anatomy.cut = Work.add(Carve.rehearse()); // once: see there
       const a = new Anatomy(mesh);
       mesh.anatJob = Work.add(a.steps()).then(() => (mesh.anat = mesh.anat || a));
     }
@@ -438,8 +567,17 @@ function edgeNear(S, K, x, y, z, r) {
 }
 // Which way each moment's edge runs is the same for every triangle, so it is worked out once; and a triangle whose box lies clear of the box
 // around the whole sweep (by more than any rounding could matter: 2 mm) cannot be met at any moment, and is not asked forty times.
-const gEd = new Float64Array(SWEEP * 3);
-function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip) {
+// Nor is a run of triangles (RB from ro on, see anRuns) whose box lies all on one side of the plane, or clear of the sweep's box: every one in it
+// would be turned away by the same two questions. And of the moments, a run is asked only those whose edge passes through its box (gKs), the box
+// made larger by more than the sum below can be wrong by. The answer is the same to the bit: a moment is left out only if no triangle in the run
+// could have said yes to it. How much larger: where the sum says the edge meets a triangle, it is out by rounding in four products of three
+// lengths each (edge of the triangle h, way of the edge m, and from the hilt to the box g), divided by a determinant of 1e-13 at the least; that is
+// under 170 · 2⁻⁵² · h² · m · g / 1e-13 metres along any axis, and twice 256 is taken.
+const gEd = new Float64Array(SWEEP * 3),
+  gEi = new Float64Array(SWEEP * 4),
+  gKs = new Uint8Array(SWEEP),
+  CUT_PAD = (512 * Number.EPSILON) / 1e-13;
+function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip, RB, ro) {
   let lx = Infinity,
     ly = Infinity,
     lz = Infinity,
@@ -452,6 +590,11 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
     gEd[e] = L[o + 3] - L[o];
     gEd[e + 1] = L[o + 4] - L[o + 1];
     gEd[e + 2] = L[o + 5] - L[o + 2];
+    gEi[k * 4] = 1 / gEd[e];
+    gEi[k * 4 + 1] = 1 / gEd[e + 1];
+    gEi[k * 4 + 2] = 1 / gEd[e + 2];
+    gEi[k * 4 + 3] = Math.max(Math.abs(gEd[e]), Math.abs(gEd[e + 1]), Math.abs(gEd[e + 2]));
+    gKs[k] = k;
     for (let c = o; c < o + 6; c += 3) {
       const x = L[c],
         y = L[c + 1],
@@ -470,7 +613,61 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
   hx += 0.002;
   hy += 0.002;
   hz += 0.002;
+  const cx = nx < 0 ? 3 : 0,
+    cy = ny < 0 ? 4 : 1,
+    cz = nz < 0 ? 5 : 2;
+  let nk = K;
   for (let j = from; j < to; j++) {
+    if (RB && (j - from) % CUT === 0) {
+      const q = ro + ((j - from) / CUT) * 6,
+        ax = RB[q],
+        ay = RB[q + 1],
+        az = RB[q + 2],
+        bx = RB[q + 3],
+        by = RB[q + 4],
+        bz = RB[q + 5];
+      nk = 0;
+      if (
+        !(
+          nx * RB[q + cx] + ny * RB[q + cy] + nz * RB[q + cz] - nd > mar ||
+          nx * RB[q + 3 - cx] + ny * RB[q + 5 - cy] + nz * RB[q + 7 - cz] - nd < -mar ||
+          bx < lx ||
+          ax > hx ||
+          by < ly ||
+          ay > hy ||
+          bz < lz ||
+          az > hz
+        )
+      ) {
+        const h = Math.max(bx - ax, by - ay, bz - az);
+        for (let k = 0; k < K; k++) {
+          const e = k * 6,
+            i = k * 4,
+            x0 = ax - L[e],
+            x1 = bx - L[e],
+            y0 = ay - L[e + 1],
+            y1 = by - L[e + 1],
+            z0 = az - L[e + 2],
+            z1 = bz - L[e + 2],
+            g = Math.max(Math.abs(x0), Math.abs(x1), Math.abs(y0), Math.abs(y1), Math.abs(z0), Math.abs(z1)),
+            pad = CUT_PAD * h * h * gEi[i + 3] * g + 1e-10 * (1 + g + gEi[i + 3]),
+            // where along the edge it goes into the box and out of it again, axis by axis. An edge that lies along an axis has no end there
+            // (0 · ∞ is no number, and says no to nothing)
+            tx0 = (x0 - pad) * gEi[i],
+            tx1 = (x1 + pad) * gEi[i],
+            ty0 = (y0 - pad) * gEi[i + 1],
+            ty1 = (y1 + pad) * gEi[i + 1],
+            tz0 = (z0 - pad) * gEi[i + 2],
+            tz1 = (z1 + pad) * gEi[i + 2];
+          if (Math.max(0, Math.min(tx0, tx1), Math.min(ty0, ty1), Math.min(tz0, tz1)) > Math.min(1, Math.max(tx0, tx1), Math.max(ty0, ty1), Math.max(tz0, tz1))) continue;
+          gKs[nk++] = k;
+        }
+      }
+      if (!nk) {
+        j += CUT - 1;
+        continue;
+      }
+    }
     const t = tb[j],
       i0 = ix[t] * 3,
       i1 = ix[t + 1] * 3,
@@ -504,8 +701,9 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
       bx = x2 - x0,
       by = y2 - y0,
       bz = z2 - z0;
-    for (let k = 0; k < K; k++) {
-      const o = k * 6,
+    for (let s = 0; s < nk; s++) {
+      const k = gKs[s],
+        o = k * 6,
         e = k * 3,
         ox = L[o] - x0,
         oy = L[o + 1] - y0,
@@ -698,7 +896,7 @@ class Hide {
   }
   // the vertex nearest a bind-space point, of one bone if it is given
   near(p, bone) {
-    return anNear(this.an.pos, this.an.dom, this.an.n, p[0], p[1], p[2], bone === undefined ? -1 : bone);
+    return anNear(this.an.pos, this.an.dom, this.an.n, p[0], p[1], p[2], bone === undefined ? -1 : bone, this.an.box);
   }
   mend(k) {
     if (!this.on) return;
@@ -889,7 +1087,7 @@ function push8(A, i, d) {
 // W_: c, t, n of the wound, then L W D bend lip dent dr R
 const gPW = new Float64Array(20),
   gPR = [0, 0];
-function pressSkin(P, N, n, A, W_, isl, thick) {
+function pressSkin(P, N, n, A, W_, isl, thick, BX) {
   const cx = W_[0],
     cy = W_[1],
     cz = W_[2],
@@ -914,6 +1112,11 @@ function pressSkin(P, N, n, A, W_, isl, thick) {
   let lo = 1e9,
     hi = -1;
   for (let i = 0, p = 0; i < n; i++, p += 3) {
+    if (BX && !(i & 63) && anBoxD(BX, (i >> 6) * 6, cx, cy, cz) > R2) {
+      i += 63;
+      p += 189;
+      continue;
+    }
     const dx = P[p] - cx,
       dy = P[p + 1] - cy,
       dz = P[p + 2] - cz;
@@ -958,7 +1161,7 @@ function pressWound(h, w) {
   gPW[14] = dent;
   gPW[15] = dr;
   gPW[16] = max(w.L * 1.35, w.W * 3 + 0.02, dent > 0 ? dr * 1.5 : 0);
-  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, gPW, h.an.isl, h.an.thick);
+  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, gPW, h.an.isl, h.an.thick, h.an.box);
   if (gPR[1] >= gPR[0]) h.touched(gPR[0], gPR[1] + 1);
 }
 function scorchSkin(h, bone, c, r, k) {
@@ -967,6 +1170,11 @@ function scorchSkin(h, bone, c, r, k) {
   let lo = 1e9,
     hi = -1;
   for (let i = 0, p = 0; i < n; i++, p += 3) {
+    if (!(i & 63) && Math.sqrt(anBoxD(h.an.box, (i >> 6) * 6, c[0], c[1], c[2])) / r > 1) {
+      i += 63;
+      p += 189;
+      continue;
+    }
     if (dom[i] !== bone) continue;
     const dx = P[p] - c[0],
       dy = P[p + 1] - c[1],
@@ -990,6 +1198,11 @@ function paintSkin(h, c, r, ch, k, nx = 0, ny = 0, nz = 0) {
   let lo = 1e9,
     hi = -1;
   for (let i = 0, p = 0; i < n; i++, p += 3) {
+    if (!(i & 63) && anBoxD(h.an.box, (i >> 6) * 6, c[0], c[1], c[2]) > r2) {
+      i += 63;
+      p += 189;
+      continue;
+    }
     const dx = P[p] - c[0],
       dy = P[p + 1] - c[1],
       dz = P[p + 2] - c[2],
@@ -1019,6 +1232,11 @@ function paintWound(h, w) {
   let lo = 1e9,
     hi = -1;
   for (let i = 0, p = 0; i < n; i++, p += 3) {
+    if (!(i & 63) && anBoxD(h.an.box, (i >> 6) * 6, c[0], c[1], c[2]) > R2) {
+      i += 63;
+      p += 189;
+      continue;
+    }
     const dx = P[p] - c[0],
       dy = P[p + 1] - c[1],
       dz = P[p + 2] - c[2];
@@ -1446,7 +1664,7 @@ const Runs = {
     // all of it dries
     this.t += dt;
     if (this.t > 1) {
-      for (const h of Wounds.hides) if (h.on && h.foe && h.foe.kindName !== 'hero') if (washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0)) h.touched(0, h.an.n);
+      for (const h of Wounds.hides) if (h.on && h.foe && h.foe.kindName !== 'hero') washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0, h);
       this.t = 0;
     }
   },
@@ -1704,7 +1922,7 @@ const Wounds = {
         ny = n[1] / sc,
         nz = n[2] / sc,
         nd = nx * gEdgeL[3] + ny * gEdgeL[4] + nz * gEdgeL[5];
-      cutTriangles(an.pos, an.d.ix, an.tb, an.to[b], an.to[b + 1], gEdgeL, K, nx, ny, nz, nd, (mar * 2) / sc, b, h.gone);
+      cutTriangles(an.pos, an.d.ix, an.tb, an.to[b], an.to[b + 1], gEdgeL, K, nx, ny, nz, nd, (mar * 2) / sc, b, h.gone || an.none, an.runs, an.runAt[b] * 6);
     }
     let c = 0;
     for (let k = 0; k < K; k++) if (gHu[k] <= 1) c++;
@@ -2141,6 +2359,7 @@ const BodyParts = {
       sd = random();
     let c = at.c,
       nn = null,
+      nr,
       j = at.bone;
     if (q.bone !== undefined) {
       const B = this.bones(f, h);
@@ -2158,13 +2377,17 @@ const BodyParts = {
       if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
       const set = new Uint8Array(an.nb);
       for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
-      limbSide(P, an.u8, an.d.st, n, set, c, nn, sd * 50, side);
+      // only the stretches of the skin that these bones move at all: everything else stays
+      const rg = this.rg && this.rg.length >= an.vb.length / 4 + 2 ? this.rg : (this.rg = new Uint32Array(an.vb.length / 4 + 2));
+      nr = limbRuns(an.vb, set, n, rg);
+      side.fill(-1, 0, n);
+      for (let r = 0; r < nr; r += 2) limbSide(P, an.u8, an.d.st, rg[r + 1], set, c, nn, sd * 50, side, rg[r]);
     } else {
       const id = this.shell(h, q),
         I = an.islands();
       for (let i = 0; i < n; i++) side[i] = I[i] === id ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, bone: j, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life });
+    const r = this.part(f, h, side, { c, n: nn, bone: j, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life, nr });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
@@ -2205,7 +2428,14 @@ const BodyParts = {
       loc = (this.loc = this.loc || new Uint8Array(256)),
       map = [];
     seen.fill(0);
-    const cnt = goneBones(an.u8, side, an.n, seen);
+    // hit: which 64s of the vertices have any that goes, so that only the triangles that reach those are asked (Carve.split)
+    const nq = (an.n + 63) >> 6,
+      hit = this.hit && this.hit.length > nq ? this.hit : (this.hit = new Uint32Array(nq + 1));
+    hit.fill(0, 0, nq + 1);
+    let cnt = 0;
+    if (o.nr === undefined) cnt = goneBones(an.u8, side, an.n, seen, hit);
+    else for (let r = 0; r < o.nr; r += 2) cnt += goneBones(an.u8, side, this.rg[r + 1], seen, hit, this.rg[r]);
+    goneSums(hit, nq);
     if (cnt < 20 || cnt > CARVE_MAX - 2000) return null;
     if (o.bone !== undefined) seen[o.bone] = 1;
     for (let b = 0; b < an.nb; b++)
@@ -2221,6 +2451,7 @@ const BodyParts = {
       B = Carve.split(h, side, {
         ...o,
         inside,
+        hit,
         pbone: o.bone,
         takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
       });
@@ -2435,8 +2666,7 @@ const GoreHero = {
     // it dries, and water takes it off
     const g = World.height(p.pos[0], p.pos[2]),
       deep = clamp(-g * 3, 0, 1) + (p.state === 'roll' && g < 0 ? 1 : 0),
-      full = washSkin(x.dm, x.an.pos, x.an.n, 255 * t * (0.02 + 0.5 * deep), deep > 0 ? 0.35 + deep : -1, 255 * t * 0.4 * deep);
-    x.touched(0, x.an.n);
+      full = washSkin(x.dm, x.an.pos, x.an.n, 255 * t * (0.02 + 0.5 * deep), deep > 0 ? 0.35 + deep : -1, 255 * t * 0.4 * deep, x);
     if (!full && !x.n) x.on = false;
   },
   // a boot comes down: it takes up what it treads in and leaves it again, fainter each step
@@ -2462,8 +2692,12 @@ const GoreHero = {
   },
 };
 // fresh fluid turns to stain; below the water line both go. Says whether anything is left
-function washSkin(A, P, n, dry, line, wash) {
-  let any = 0;
+// Only from the first to the last vertex whose bytes did change goes to the card: a stain that has dried stays as it is for minutes, and so
+// little is taken off in one go that most bytes round to what they were.
+function washSkin(A, P, n, dry, line, wash, hide) {
+  let any = 0,
+    lo = n,
+    hi = -1;
   for (let i = 0, o = 4, p = 1; i < n; i++, o += 8, p += 3) {
     const f = A[o],
       s = A[o + 1];
@@ -2477,8 +2711,13 @@ function washSkin(A, P, n, dry, line, wash) {
       t = s + d * 0.55 - w;
     A[o] = g > 0 ? g : 0;
     A[o + 1] = t > 255 ? 255 : t > 0 ? t : 0;
+    if (A[o] !== f || A[o + 1] !== s) {
+      if (i < lo) lo = i;
+      hi = i;
+    }
     any = 1;
   }
+  if (hi >= lo) hide.touched(lo, hi + 1);
   return any;
 }
 // ───── the blade: wet as far up as it went in. It flings what is on it, drips, and dries
@@ -2557,9 +2796,8 @@ class Coat {
     this.t = (this.t || 0) + dt;
     if (this.t > 0.3) {
       const wet = tip[1] < 0.05 && World.height(tip[0], tip[2]) < 0,
-        left = washSkin(this.dm, this.pos, this.n_, 255 * this.t * 0.05, wet ? 99 : -99, 255 * this.t * 1.5);
+        left = washSkin(this.dm, this.pos, this.n_, 255 * this.t * 0.05, wet ? 99 : -99, 255 * this.t * 1.5, this);
       this.t = 0;
-      this.touched(0, this.n_);
       if (!left) {
         this.on = false;
         this.k = 0;
@@ -2674,14 +2912,19 @@ const PieceHide = {
     return this.def.blood;
   },
 };
-function goneBones(u8, side, n, seen) {
+function goneBones(u8, side, n, seen, hit, from = 0) {
   let c = 0;
-  for (let i = 0, s = 20; i < n; i++, s += 28)
+  for (let i = from, s = 20 + from * 28; i < n; i++, s += 28)
     if (side[i] > 0) {
       c++;
+      hit[(i >> 6) + 1] = 1;
       for (let k = 0; k < 4; k++) if (u8[s + 4 + k]) seen[u8[s + k]] = 1;
     }
   return c;
+}
+// from here on hit[b] is how many 64s with something that goes come before the b-th
+function goneSums(hit, nq) {
+  for (let b = 0; b < nq; b++) hit[b + 1] += hit[b];
 }
 function posedPoints(b, u16, n, lo, e, B, row, W, X) {
   // every third vertex, in the world
@@ -2731,8 +2974,41 @@ function farthest(W, m, X, dx, dy, dz) {
 // how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays
 const ragged = (x, y, z, sd) =>
   Math.sin(x * 61 + sd) * Math.sin(y * 57 + sd * 1.7) * Math.sin(z * 63 - sd) * 0.007 + Math.sin(x * 173 - sd) * Math.sin(y * 151 + z * 167) * 0.003;
-function limbSide(P, u8, st, n, set, c, nn, sd, out) {
-  for (let i = 0, p = 0, o = 20; i < n; i++, p += 3, o += st) {
+// the stretches of vertices [from, to) that any of these bones moves, by the 64 (V: Anatomy.vb). Returns how many numbers it wrote
+function limbRuns(V, set, n, rg) {
+  let a = 0,
+    b = 0,
+    c = 0,
+    d = 0,
+    e = 0,
+    f = 0,
+    g = 0,
+    h = 0,
+    m = 0;
+  for (let k = 0; k < set.length && k < 256; k++)
+    if (set[k]) {
+      const q = 1 << (k & 31);
+      if (k < 32) a |= q;
+      else if (k < 64) b |= q;
+      else if (k < 96) c |= q;
+      else if (k < 128) d |= q;
+      else if (k < 160) e |= q;
+      else if (k < 192) f |= q;
+      else if (k < 224) g |= q;
+      else h |= q;
+    }
+  for (let i = 0, o = 0; i < n; i += 64, o += 8) {
+    if (!((V[o] & a) | (V[o + 1] & b) | (V[o + 2] & c) | (V[o + 3] & d) | (V[o + 4] & e) | (V[o + 5] & f) | (V[o + 6] & g) | (V[o + 7] & h))) continue;
+    if (m && rg[m - 1] === i) rg[m - 1] = Math.min(n, i + 64);
+    else {
+      rg[m++] = i;
+      rg[m++] = Math.min(n, i + 64);
+    }
+  }
+  return m;
+}
+function limbSide(P, u8, st, n, set, c, nn, sd, out, from = 0) {
+  for (let i = from, p = from * 3, o = 20 + from * st; i < n; i++, p += 3, o += st) {
     const w = (set[u8[o]] ? u8[o + 4] : 0) + (set[u8[o + 1]] ? u8[o + 5] : 0) + (set[u8[o + 2]] ? u8[o + 6] : 0) + (set[u8[o + 3]] ? u8[o + 7] : 0);
     if (w < 127) {
       out[i] = -1;

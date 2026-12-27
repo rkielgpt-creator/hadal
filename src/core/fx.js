@@ -286,7 +286,7 @@ const MAXP = 1500,
     },
     // c: left out, it is what lies on the floor of this region
     dust(p, n = 8, r = 0.5, c) {
-      if (!c) c = vmul(R.silt, 0.228 / (R.silt[0] + R.silt[1] + R.silt[2]));
+      if (!c) c = vmul(R.silt, 0.228 / (R.silt[0] + R.silt[1] + R.silt[2] + 1e-6));
       n = max(2, (n * this.q) | 0);
       for (let i = 0; i < n; i++) {
         const a = rnd(TAU);

@@ -492,13 +492,13 @@ Story.add({ who: '', on: 'read', where: 'any', kind: 'thing' }, [
   { id: 'any.knot', title: 'A loose knot', text: 'One tug would undo it. The rope has worn smooth around it.' },
 ]);
 
-// ── heard through a wall, a floor, a leaf. Shown small, no name. Echo may whisper them
+// ── heard through a wall, a floor, a leaf, from people he never meets. Echo may whisper them
 Story.add({ who: 'voices', on: 'overheard', pri: 1, how: 'through a wall, going away, not meant for you' }, [
   { id: 'over.parish.1', where: 'parish', text: 'Don’t say “drowned”. We say “late”.' },
   { id: 'over.parish.2', where: 'parish', text: 'Leave his supper on the table. He’ll be home.' },
   { id: 'over.parish.3', where: 'parish', text: 'That’s just the rope knocking, love.' },
   { id: 'over.parish.4', where: 'parish', text: 'If the net starts pulling, sit on it.' },
-  { id: 'over.parish.5', where: 'parish', text: 'Which window? The lit one.' },
+  { id: 'over.parish.5', where: 'parish', text: 'Which house is ours? The one with the lamp lit.' },
   { id: 'over.kelp.1', where: 'kelp', text: 'Up a bit, love. You’re doing beautifully.' },
   { id: 'over.kelp.2', where: 'kelp', text: 'Don’t wave. They’ll think you’re coming too.' },
   { id: 'over.kelp.3', where: 'kelp', text: 'Grandad’s past the first leaves already.' },
@@ -513,7 +513,7 @@ Story.add({ who: 'voices', on: 'overheard', pri: 1, how: 'through a wall, going 
   { id: 'over.ossuary.4', where: 'ossuary', text: 'Her heart’s louder on this side.' },
   { id: 'over.unsounded.1', where: 'unsounded', text: 'Mind the third step.' },
   { id: 'over.unsounded.2', where: 'unsounded', text: 'Whose foot is that? We say “late”.' },
-  { id: 'over.unsounded.3', where: 'unsounded', text: 'Leave his supper on the table. Which table? The lit one.' },
+  { id: 'over.unsounded.3', where: 'unsounded', text: 'Leave his supper on the table. Which table? The one with the lamp lit.' },
 ]);
 
 // The working shore. Each mark belongs to the tool or room it describes.
