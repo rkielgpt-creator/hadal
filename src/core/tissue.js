@@ -4,10 +4,11 @@
 // and what comes out of a belly. Blow.close() calls Tissue.wound(w, blow); everything is grown from the wound's own seed, so the same wound always
 // grows the same things, and it is tied to the skin through the bones that carry the skin there, so it rides the body however it moves.
 // The script moves only a few knots of each piece. The pieces themselves are fine nets of vertices written once, when they are made, and laid smoothly
-// through the knots by the vertex shader (tissue_glsl.js); they are drawn with the body's own lighting.
+// through the knots by the vertex shader (tissue_glsl.js); they are drawn with the body's own lighting. What grows, and when, is tissue_grow.js.
 const TIS_BIN = 20;
 const TIS_GRID = 11, // the skin round a wound is kept as heights on a grid this many wide
-  TIS_LIFT = 0.0022, // what stands clear of the skin is drawn this much nearer than it is, so what lies on the skin never fights with it
+  TIS_MU = 16, // and closer over its mouth: at so many places along it, so many across from lip to lip
+  TIS_MV = 9,
   TIS_VW = 16; // words a vertex. In bytes: 0 the place on its piece ×4 floats, 16 facing ×4 bytes, 20 texture place ×2 floats, 28 colour + rough, 32 ao metal glow sss,
 // 36 coat fuzz through layer, 40 how it is laid out, what it is, and its row in the picture of knots (two bytes), 44 its place for the fragment shader ×4 floats,
 // 60 its place in the picture painted on the body ×2 shorts
@@ -21,6 +22,9 @@ const tisRand = s => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 };
+// drops that fall and lumps that roll while the game goes on have dice of their own
+const tisDie = tisRand(0.37),
+  tisAny = (a, b) => a + tisDie() * (b - a);
 // ───── what a surface is made of, as the bytes the shader wants. c is the colour as light sees it; the buffer keeps its root, as every mesh does
 const tisByte = x => (x <= 0 ? 0 : x >= 1 ? 255 : (x * 255 + 0.5) | 0);
 function tisPaint(c, o = {}) {
@@ -70,6 +74,7 @@ class TisShape {
     this.lp = new Float32Array(nv * 3);
     this.ln = new Float32Array(nv * 3);
     this.ck = new Uint8Array(nv); // is its layer a net
+    this.vt = new Float32Array(nv * 4); // for the fragment shader: across and along it in metres, which face (1 outside, -1 raw), how far from its broken edge
     this.cap = nv;
     this.icap = ni;
     this.nv = this.ni = 0;
@@ -77,8 +82,8 @@ class TisShape {
   clear() {
     this.nv = this.ni = 0;
   }
-  // a vertex at x y z, at texture place u,v (metres), painted with P, k times as bright
-  put(x, y, z, u, v, P, k = 1) {
+  // a vertex at x y z, at texture place u,v (metres), painted with P, k times as bright; a b sd e: vt
+  put(x, y, z, u, v, P, k = 1, a = u, b = v, sd = 1, e = 1) {
     if (this.nv >= this.cap) return this.cap - 1;
     const i = this.nv++,
       o = i * 20,
@@ -99,10 +104,34 @@ class TisShape {
     B[o + 18] = P.thr;
     B[o + 19] = P.layer;
     this.ck[i] = P.cut || 0;
+    this.vt[i * 4] = a;
+    this.vt[i * 4 + 1] = b;
+    this.vt[i * 4 + 2] = sd;
+    this.vt[i * 4 + 3] = e;
     this.lp[i * 3] = x;
     this.lp[i * 3 + 1] = y;
     this.lp[i * 3 + 2] = z;
     return i;
+  }
+  // what vertex v was painted with, as TisBuf.put wants it
+  paint(v) {
+    const T = TisShape.tp,
+      B = this.tb,
+      q = v * 20;
+    T.r = B[q + 8];
+    T.g = B[q + 9];
+    T.b = B[q + 10];
+    T.rough = B[q + 11];
+    T.ao = B[q + 12];
+    T.metal = B[q + 13];
+    T.em = B[q + 14];
+    T.sss = B[q + 15];
+    T.coat = B[q + 16];
+    T.fuzz = B[q + 17];
+    T.thr = B[q + 18];
+    T.layer = B[q + 19];
+    T.cut = this.ck[v];
+    return T;
   }
   tri(a, b, c) {
     if (this.ni > this.icap - 3) return;
@@ -150,6 +179,7 @@ class TisShape {
     }
   }
 }
+TisShape.tp = { s: 1 };
 // ───── the skin near a wound, in the pose the body was modelled in: its triangles, and where a line dropped on to it lands
 const TisSkin = {
   tri: new Uint32Array(40000),
@@ -431,8 +461,9 @@ class TisTies {
     this.d = new Float32Array(n); // how far under the skin the tie itself lies
     this.x = new Float32Array(n * 3); // where it is now
   }
-  // tie k to the place TisSkin.cast found, d under the skin, drawn in by g (a vector) while the wound is shut
-  set(k, an, d = 0, gx = 0, gy = 0, gz = 0) {
+  // tie k to the place TisSkin.cast found, d under the skin, drawn in by g (a vector) while the wound is shut. nn: which way is out, for what is tied deep
+  // in the hole: that goes straight down into the wound, and not down from the skin at its lip, which on a thin limb already faces another way
+  set(k, an, d = 0, gx = 0, gy = 0, gz = 0, nn = null) {
     const H = TisSkin.hit,
       ix = an.d.ix,
       u8 = an.u8,
@@ -443,7 +474,7 @@ class TisTies {
       const a = ix[H.t + c],
         o = a * st + 20;
       this.b[k * 3 + c] = H.p[c];
-      this.n[k * 3 + c] = H.n[c];
+      this.n[k * 3 + c] = nn ? nn[c] : H.n[c];
       this.v[k * 3 + c] = a;
       this.f[k * 3 + c] = f[c];
       let sum = 0;
@@ -526,7 +557,11 @@ class TisTies {
 }
 // ───── one wound's place on its body: the frame it rides in, the shape of its rim, the skin round it
 class TisSite {
-  constructor() {
+  constructor(row) {
+    this.row = row; // its three rows in the picture of knots: the frame it rides in, its lips, its floor
+    this.lips = new Float32Array(128);
+    this.lg = -1; // how far the lips were apart when they were last measured
+    this.fat = []; // the thick strands that came out of it
     this.A = new TisTies(1);
     this.M = new Float32Array(12);
     this.c = [0, 0, 0];
@@ -541,6 +576,14 @@ class TisSite {
     this.hs = new Float32Array(TIS_GRID * TIS_GRID); // the same with what the blow has since pressed in or raised
     this.gv = new Int32Array(TIS_GRID * TIS_GRID * 3); // the three vertices under each place of the grid, and how much of each
     this.gf = new Float32Array(TIS_GRID * TIS_GRID * 3);
+    this.mg = new Float32Array(TIS_MU * TIS_MV); // the same over the mouth itself
+    this.ms = new Float32Array(TIS_MU * TIS_MV);
+    this.mx = new Float32Array(TIS_MU * TIS_MV); // and how far the skin there has slid to the side by it, for on a round limb it is raised aslant
+    this.mv = new Int32Array(TIS_MU * TIS_MV * 3);
+    this.mf = new Float32Array(TIS_MU * TIS_MV * 3);
+    this.mh = new Float32Array(TIS_MU * TIS_MV * 3);
+    this.ma = new Float32Array(TIS_MU * 2); // where the lips are, with the wound fully open
+    this.rq = [0, 0];
     this.xc = new Float32Array(9); // the middle line of the cut and half its width, at nine places along it
     this.hw = new Float32Array(9);
     this.fd = new Float32Array(9); // how deep the floor lies, and how far to the side
@@ -555,7 +598,10 @@ class TisSite {
     this.on = true;
     this.w = w;
     this.h = h;
+    this.lg = -1;
     this.seed = w.seed;
+    this.fat.length = 0;
+    this.guts = false;
     this.L = w.L;
     this.W = w.W;
     this.D = w.D;
@@ -568,6 +614,7 @@ class TisSite {
     this.n = 0;
     this.shut = 1;
     this.gone = 0;
+    this.mark();
     const R_ = (this.R = max(w.L, w.W) + 0.05);
     TisSkin.gather(h, w.c, w.nn, R_ * 1.45);
     TisSkin.bin(w.c, this.s, this.t, R_ * 1.45);
@@ -645,6 +692,25 @@ class TisSite {
           this.hg[j * G + i] = b - 10; // marked, so that the next does not take it for skin
         }
     for (let i = 0; i < G * G; i++) if (this.hg[i] < -8) this.hg[i] += 10;
+    for (let k = 0, o = 0; k < TIS_MU; k++) {
+      const u = (k / (TIS_MU - 1)) * 2 - 1,
+        e0 = (this.ma[k * 2] = this.edge(u, -1)),
+        e1 = (this.ma[k * 2 + 1] = this.edge(u, 1));
+      for (let i = 0; i < TIS_MV; i++, o += 3) {
+        const x = lerp(e0, e1, i / (TIS_MV - 1)),
+          ok = this.drop(x, u * this.L, this.h0),
+          H = TisSkin.hit;
+        this.mg[k * TIS_MV + i] = ok ? H.h : this.skin(x, u * this.L);
+        for (let q = 0; q < 3; q++) {
+          const v = ok ? h.an.d.ix[H.t + q] : -1,
+            f = (q === 0 ? 1 - H.u - H.v : q === 1 ? H.u : H.v) / 127,
+            m = h.an.nrm;
+          this.mv[o + q] = v;
+          this.mf[o + q] = ok ? f * (m[v * 3] * this.nn[0] + m[v * 3 + 1] * this.nn[1] + m[v * 3 + 2] * this.nn[2]) : 0;
+          this.mh[o + q] = ok ? f * (m[v * 3] * this.s[0] + m[v * 3 + 1] * this.s[1] + m[v * 3 + 2] * this.s[2]) : 0;
+        }
+      }
+    }
     this.dent();
     // the rough bodies of the bones near by (Mesh.balls), for what hangs further than the skin we have measured
     const Bl = h.mesh.balls || [],
@@ -661,11 +727,32 @@ class TisSite {
   }
   // the blow dents the skin and raises its lips (the wound shader moves the vertices): the heights follow
   dent() {
-    const S = this.h.ds,
-      V = this.gv,
-      F = this.gf,
-      n = TIS_GRID * TIS_GRID;
-    for (let i = 0, o = 0; i < n; i++, o += 3) this.hs[i] = this.hg[i] + (S && V[o] >= 0 ? ((S[V[o] * 8] * F[o] + S[V[o + 1] * 8] * F[o + 1] + S[V[o + 2] * 8] * F[o + 2]) / 127) * 0.16 : 0);
+    this.bent(this.hs, this.hg, this.gv, this.gf);
+    this.bent(this.ms, this.mg, this.mv, this.mf);
+    this.bent(this.mx, null, this.mv, this.mh);
+  }
+  bent(to, from, V, F) {
+    const S = this.h.ds;
+    for (let i = 0, o = 0; i < to.length; i++, o += 3) to[i] = (from ? from[i] : 0) + (S && V[o] >= 0 ? ((S[V[o] * 8] * F[o] + S[V[o + 1] * 8] * F[o + 1] + S[V[o + 2] * 8] * F[o + 2]) / 127) * 0.16 : 0);
+  }
+  // the skin at u along the mouth, x across, from lip to lip, more closely than skin() knows it: how high it stands over the wound's plane, and how far to the
+  // side it has slid (rq)
+  rim(u, x) {
+    const a = clamp(u * 0.5 + 0.5, 0, 1) * (TIS_MU - 1),
+      i = min(TIS_MU - 2, a | 0),
+      f = a - i,
+      E = this.ma,
+      e0 = lerp(E[i * 2], E[i * 2 + 2], f),
+      e1 = lerp(E[i * 2 + 1], E[i * 2 + 3], f),
+      b = clamp((x - e0) / max(1e-4, e1 - e0), 0, 1) * (TIS_MV - 1),
+      j = min(TIS_MV - 2, b | 0),
+      g = b - j,
+      o = i * TIS_MV + j,
+      p = o + TIS_MV,
+      H = this.ms,
+      X = this.mx;
+    this.rq[1] = lerp(lerp(X[o], X[o + 1], g), lerp(X[p], X[p + 1], g), f);
+    return (this.rq[0] = lerp(lerp(H[o], H[o + 1], g), lerp(H[p], H[p + 1], g), f));
   }
   // the middle of the cut and half its width, u from -1 to 1 along it
   mid(u) {
@@ -688,6 +775,39 @@ class TisSite {
       i = k | 0;
     return lerp(this.fx[i], this.fx[i + 1], k - i);
   }
+  // where the open lip of side sd runs at u: how far across from the wound's middle
+  edge(u, sd) {
+    const w = this.w;
+    return w.half ? w.line(u) + sd * w.half(u, sd, 1) : this.mid(u) + sd * this.half(u);
+  }
+  // the place TisSkin.hit has found, once the blow has pressed the skin in and raised the lips. That happens only as the wound opens (pressWound in wounds.js),
+  // a breath after things have begun to grow here, so what it has not done yet is asked of the same bump
+  raised(out = [0, 0, 0]) {
+    const w = this.w,
+      an = this.h.an,
+      S = this.h.ds,
+      H = TisSkin.hit,
+      m = MATTER[w.matter],
+      { c, s, t } = this;
+    vcopy(out, H.p);
+    for (let q = 0; q < 3; q++) {
+      const a = an.d.ix[H.t + q],
+        f = q === 0 ? 1 - H.u - H.v : q === 1 ? H.u : H.v,
+        dx = an.pos[a * 3] - c[0],
+        dy = an.pos[a * 3 + 1] - c[1],
+        dz = an.pos[a * 3 + 2] - c[2];
+      let o = S ? S[a * 8] / 793.75 : 0;
+      if (!w.set_ && w.half && m) {
+        const x0 = dx * s[0] + dy * s[1] + dz * s[2],
+          y = dx * t[0] + dy * t[1] + dz * t[2],
+          u = y / w.L,
+          x = x0 - w.line(u);
+        o += bumpAt(x, x0, y, w.L, max(0.002, w.half(u, x < 0 ? -1 : 1, 1)), w.depth(u), w.W, (m.lip || 0) * (m.metal ? 0.6 : 1.1), w.dent || 0, w.dentR || 0.08);
+      }
+      for (let k = 0; k < 3; k++) out[k] += (an.nrm[a * 3 + k] * o * f) / 127;
+    }
+    return out;
+  }
   // the skin under the place x across and y along the wound. Leaves it in TisSkin.hit
   drop(x, y, at = 0, tol = 0.025 + 0.9 * hypot(x, y)) {
     const c = this.c,
@@ -695,20 +815,32 @@ class TisSite {
       t = this.t;
     return TisSkin.cast(c[0] + s[0] * x + t[0] * y, c[1] + s[1] * x + t[1] * y, c[2] + s[2] * x + t[2] * y, this.nn, at, tol);
   }
-  // how high the skin stands there over the wound's plane, from the grid
+  // how burnt the wound is, how hot still, and how dry (WOUND: char, heat, dry), in one whole number: each piece carries it on top of its seed (tisPre)
+  mark() {
+    const w = this.w,
+      hem = this.matter === 'hem' ? 1 : 0; // an apron with molten metal behind it: its torn edge smoulders for as long as it hangs there
+    this.tag = round(clamp(w.char || 0, hem * 0.55, 1) * 15) + 16 * round(clamp(w.heat || 0, hem * 0.35, 1) * 15) + 256 * round(clamp(w.dry || 0, 0, 1) * 7);
+  }
+  // how high the skin stands there over the wound's plane, from the grid; gx gy: how steeply it rises there, to the side and along
   skin(x, y) {
     const G = TIS_GRID,
       R_ = this.R,
       fx = ((x + R_) / (2 * R_)) * (G - 1),
       fy = ((y + R_) / (2 * R_)) * (G - 1);
+    this.gx = this.gy = 0;
     if (fx < 0 || fy < 0 || fx > G - 1 || fy > G - 1) return -1;
     const i = min(G - 2, fx | 0),
       j = min(G - 2, fy | 0),
       a = fx - i,
       b = fy - j,
       H = this.hs,
-      o = j * G + i;
-    return lerp(lerp(H[o], H[o + 1], a), lerp(H[o + G], H[o + G + 1], a), b);
+      o = j * G + i,
+      k = (G - 1) / (2 * R_),
+      p = lerp(H[o], H[o + 1], a),
+      q = lerp(H[o + G], H[o + G + 1], a);
+    this.gx = lerp(H[o + 1] - H[o], H[o + G + 1] - H[o + G], b) * k;
+    this.gy = (q - p) * k;
+    return lerp(p, q, b);
   }
   // where it is now
   pose() {
@@ -754,34 +886,85 @@ class TisSite {
     out[2] = M[8] * p[0] + M[9] * p[1] + M[10] * p[2] + M[11];
     return out;
   }
-  // a point under the skin is only seen through the mouth of the wound, which is a picture on the skin and has no depth of its own. How far it must
-  // be drawn towards the eye to stand before that picture: nothing if the line from it to the eye comes out through skin that is whole
-  pull(x, y, z) {
-    const X = this.X,
-      N = this.N,
+  // where the two lips are now, at sixteen places along the wound: how far to the side of its middle and how high over its plane the one, then the other;
+  // and the floor under them: how far to the side, how high, and how the walls run down to it (WOUND_KIND)
+  mouth() {
+    const w = this.w,
+      c = this.c,
+      s = this.s,
+      nn = this.nn,
+      K = this.lips,
+      o = TisSite.o;
+    this.lg = w.gape;
+    for (let k = 0; k < 16; k++) {
+      const u = (k / 15) * 2 - 1;
+      let a = 0,
+        b = 0;
+      if (w.edge) {
+        w.edge(u, -1, o);
+        a = (o[0] - c[0]) * s[0] + (o[1] - c[1]) * s[1] + (o[2] - c[2]) * s[2];
+        w.edge(u, 1, o);
+        b = (o[0] - c[0]) * s[0] + (o[1] - c[1]) * s[1] + (o[2] - c[2]) * s[2];
+      } else {
+        const m = this.mid(u),
+          h = this.half(u) * (1 - this.shut);
+        a = m - h;
+        b = m + h;
+      }
+      if (a > b) [a, b] = [b, a];
+      const ha = this.rim(u, a),
+        xa = this.rq[1],
+        hb = this.rim(u, b),
+        xb = this.rq[1];
+      K[k * 4] = min(a + xa, (a + b) / 2);
+      K[k * 4 + 1] = ha;
+      K[k * 4 + 2] = max(b + xb, (a + b) / 2);
+      K[k * 4 + 3] = hb;
+      K[64 + k * 4] = this.floorX(u);
+      K[65 + k * 4] = -this.deep(u);
+      K[66 + k * 4] = (WOUND_KIND[this.kind] || WOUND_KIND.cut).wall;
+      // how far the skin that carries the picture of the hole stands out between the lips, on a round limb, a quarter of the way across, half and three
+      // quarters: what lies in the hole is drawn in front of that. Three small numbers in one, each in quarters of a millimetre
+      let bu = 0;
+      for (let j = 2; j >= 0; j--) {
+        let m = 0;
+        for (let i = j * 2 + 1; i < j * 2 + 4; i++) m = max(m, this.rim(u, lerp(a, b, i / 8)) - lerp(ha, hb, i / 8));
+        bu = bu * 128 + min(127, Math.ceil(m * 4000));
+      }
+      K[67 + k * 4] = bu;
+    }
+    // and how steeply the skin falls away outside them, halfway along
+    const m = this.mid(0),
+      h = this.half(0),
+      e = 0.03;
+    this.fl = clamp((this.skin(m - h - e, 0) - this.skin(m - h, 0)) / e, -3, 3);
+    this.fr = clamp((this.skin(m + h + e, 0) - this.skin(m + h, 0)) / e, -3, 3);
+  }
+  // its frame and its lips, for the shader: what lies down in the hole is only to be seen through its mouth
+  out(C) {
+    if (this.fresh > 0 || abs(this.w.gape - this.lg) > 0.002) this.mouth();
+    const o = this.row * TIS_CW * 4,
+      X = this.X,
       S = this.S,
       T = this.T,
-      E = Tissue.eye,
-      dx = x - X[0],
-      dy = y - X[1],
-      dz = z - X[2],
-      px = dx * S[0] + dy * S[1] + dz * S[2],
-      py = dx * T[0] + dy * T[1] + dz * T[2],
-      ph = dx * N[0] + dy * N[1] + dz * N[2],
-      hs = this.skin(px, py);
-    if (ph >= hs - 0.0004) return TIS_LIFT;
-    const ex = E[0] - x,
-      ey = E[1] - y,
-      ez = E[2] - z,
-      el = 1 / (Math.sqrt(ex * ex + ey * ey + ez * ez) || 1),
-      en = (ex * N[0] + ey * N[1] + ez * N[2]) * el;
-    if (en < 0.05) return 0;
-    const tt = (hs - ph) / en,
-      qx = px + (ex * S[0] + ey * S[1] + ez * S[2]) * el * tt,
-      qy = py + (ex * T[0] + ey * T[1] + ez * T[2]) * el * tt,
-      u = qy / this.L;
-    if (u < -1 || u > 1 || abs(qx - this.mid(u)) > this.half(u) * (1 - this.shut) + 0.0015) return 0;
-    return tt + TIS_LIFT;
+      N = this.N;
+    for (let c = 0; c < 3; c++) {
+      C[o + c] = X[c];
+      C[o + 4 + c] = S[c];
+      C[o + 8 + c] = T[c];
+      C[o + 12 + c] = N[c];
+    }
+    C[o + 3] = this.L;
+    C[o + 7] = this.fl;
+    C[o + 11] = this.fr;
+    C[o + 15] = 0.03;
+    C.set(this.lips, o + TIS_CW * 4);
+  }
+  // is the body at its vertex v of the stuff that was cut? Skin and bare flesh pass for the same
+  fleshy(v) {
+    const m = this.h.matterAt(v),
+      M = this.matter;
+    return m === M || ((m === 'skin' || m === 'flesh') && (M === 'skin' || M === 'flesh'));
   }
   // what the body's own surface is painted with at x across, y along
   paintAt(x, y) {
@@ -806,14 +989,28 @@ class TisSite {
       if (hole) {
         // over the mouth of the wound it may go down as far as the floor
         const u = y / this.L,
-          e = (x - this.mid(u)) / max(1e-4, this.half(u) * (1 - this.shut));
-        if (u > -1 && u < 1 && e > -1 && e < 1) hs -= this.deep(u) * (1 - e * e) * 0.9 + m;
+          hw = max(1e-4, this.half(u) * (1 - this.shut)),
+          e = (x - this.mid(u)) / hw;
+        if (u > -1 && u < 1 && e > -1 && e < 1) {
+          const d = this.deep(u) * 0.9,
+            b = hole === 2 ? m * 0.4 : m,
+            c = (1 - abs(e)) * 3; // by and by from the lip in: at a step there a knot would be thrown to and fro for ever
+          hs -= d * (1 - e * e) + b * min(1, c);
+          this.gx += (d * 2 * e + (c < 1 ? b * 3 * sign(e) : 0)) / hw;
+        }
       }
       if (hh < hs && hh > hs - 0.09) {
-        const e = hs - hh;
-        P[o] += N[0] * e;
-        P[o + 1] += N[1] * e;
-        P[o + 2] += N[2] * e;
+        // out by the shortest way, square to the skin: pushed straight up where it falls away steeply, a knot would be drawn back in by its neighbours and
+        // pushed out again for ever
+        const gx = clamp(this.gx, -2.5, 2.5),
+          gy = clamp(this.gy, -2.5, 2.5),
+          e = hs - hh,
+          k = e / (1 + gx * gx + gy * gy),
+          a = -gx * k,
+          b = -gy * k;
+        P[o] += N[0] * k + S[0] * a + T[0] * b;
+        P[o + 1] += N[1] * k + S[1] * a + T[1] * b;
+        P[o + 2] += N[2] * k + S[2] * a + T[2] * b;
         moved = e;
       }
       return moved;
@@ -846,6 +1043,7 @@ class TisSite {
     return moved;
   }
 }
+TisSite.o = [0, 0, 0];
 // ───── the buffers. A piece's vertices are written once, when it is made, into room of its own; where the piece is now goes each frame into the picture of
 // knots (ctl), a few numbers a piece
 const TisBuf = {
@@ -955,13 +1153,15 @@ class TisSheet {
     this.jv = [0, 0, 0];
     this.on = false;
     this.kind = 0;
+    this.ps = 0; // when it is drawn: 0 with the body, 1 after it, fading into the walls it grows from, 2 last, seen through (Tissue.index)
     this.v0 = this.vn = this.ni = 0;
   }
   // o: nu nv knots (two rows of nv are the held ones), hx hy: the lip in the wound's plane, dx dy: which way the sheet lay from there, len: how far,
   // skew, shut: how far the lip is drawn in while the wound is shut, back: how far behind the lip it is rooted, th0 th1: how thick at lip and edge,
-  // open: how far it stands off at the lip, curl: at each row after, k0 k1: how stiff, is: what the fragment shader takes it for (1 hide, 3 rag, 0 plain),
+  // open: how far it stands off at the lip, curl: at each row after, k0 k1: how stiff, is: what the fragment shader takes it for (1 hide, 3 cloth, 0 plain),
   // top(i, j): paint of the outside or null for the body's own, under(f): of the raw side (hide takes the body's inside), wet: [paint, amount],
-  // sub: how finely it is divided, rag ragS: how ragged its edge and its sides, fringe: metres of tags past the edge, grav damp drag kick pop soft
+  // sub: how finely it is divided, rag ragS: how ragged its edge and its sides, or bite(g): how much of its length is missing at g across, body(g): how thick it is there, dep: how deep
+  // under the skin each knot of its root lies, folds: how much wider it is than its root, so that it must fall in folds, fold fw: and how deep and how close together those are drawn (radians a knot), hole: it grows from inside the wound, p1 p2: numbers for the shader, grav damp drag kick pop soft
   make(site, o, rnd) {
     const nu = (this.nu = o.nu),
       nv = (this.nv = o.nv),
@@ -986,14 +1186,22 @@ class TisSheet {
     this.grav = o.grav === undefined ? 1 : o.grav;
     this.damp = o.damp === undefined ? 2.2 : o.damp;
     this.drag = o.drag === undefined ? 0.55 : o.drag;
+    this.go = 1;
+    this.idle = 0;
     this.soft = o.soft || 0;
     this.jig = 0;
     this.seed = rnd();
-    this.p1 = this.p2 = 0;
+    this.p1 = o.p1 || 0;
+    this.p2 = o.p2 || 0;
+    this.fo = o.fold || 0;
+    this.fw = o.fw || 0;
+    this.hole = !!o.hole;
+    this.ps = this.hole ? 1 : 0;
     // where each knot lay while it was still skin, and what the skin was there
     let lh = site.h0,
       axis = 0,
-      nref = nn;
+      nref = nn,
+      kin = site.fleshy(site.A.v[0]) ? site.A.v[0] : -1;
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const n = j * nu + i,
@@ -1006,16 +1214,18 @@ class TisSheet {
         if (j < 2) {
           if (!hit) return false;
           const g = o.shut ? o.shut[i] : 0;
-          A.set(n, an, o.th0 * 0.5 * hk(i / (nu - 1)) + 0.0003, (s[0] * o.dx[i] + t[0] * o.dy[i]) * g, (s[1] * o.dx[i] + t[1] * o.dy[i]) * g, (s[2] * o.dx[i] + t[2] * o.dy[i]) * g);
+          A.set(n, an, o.dep ? o.dep[i] : o.th0 * 0.5 * hk(i / (nu - 1)) + 0.0003, (s[0] * o.dx[i] + t[0] * o.dy[i]) * g, (s[1] * o.dx[i] + t[1] * o.dy[i]) * g, (s[2] * o.dx[i] + t[2] * o.dy[i]) * g, o.dep ? nn : null);
         }
         if (hit) lh = H.h;
         for (let c = 0; c < 3; c++) RB[n * 3 + c] = hit ? H.p[c] : site.c[c] + s[c] * x + t[c] * y + nn[c] * lh;
-        this.th[n] = lerp(o.th0, o.th1, Math.pow(f, 0.7)) * hk(i / (nu - 1));
+        this.th[n] = lerp(o.th0, o.th1, Math.pow(f, 0.7)) * (o.body || hk)(i / (nu - 1));
         // the outside: the body's own paint there, or what the caller says
         let T = o.top ? o.top(i, j) : null;
         const k = n * 16;
         if (!T) {
-          T = TisSkin.paint(hit ? H.near : site.A.v[0], tp);
+          // what hangs is all of one stuff: where a buckle or a lamp sat on the hide, it wears what the hide beside it wears
+          const v = hit && site.fleshy(H.near) ? (kin = H.near) : kin < 0 && hit ? H.near : kin < 0 ? site.A.v[0] : kin;
+          T = TisSkin.paint(v, tp);
           if (hit) TisSkin.pic(S.pc);
           if (j === 1 && i === nu >> 1) {
             axis = T.ax;
@@ -1050,11 +1260,11 @@ class TisSheet {
       for (let i = 0; i < nu; i++) {
         const n = j * nu + i,
           f = j < 2 ? 0 : (j - 1) / (nv - 2);
-        this.lu[n] = i < nu - 1 ? D(n, n + 1) : 0;
+        this.lu[n] = i < nu - 1 ? D(n, n + 1) * (o.folds ? lerp(1, o.folds, min(1, f * 1.6)) : 1) : 0;
         this.lv[n] = j ? max(0.0015, D(n, n - nu)) : 0;
         this.la[n] = i < nu - 1 && j < nv - 1 ? D(n, n + nu + 1) : 0;
         this.lb[n] = i < nu - 1 && j < nv - 1 ? D(n + 1, n + nu) : 0;
-        this.te[n] = j > 1 ? this.te[n - nu] + this.lv[n] * 1.04 : 0;
+        this.te[n] = j > 1 ? this.te[n - nu] + this.lv[n] * 1.12 : 0;
         const a = j === 2 ? o.open * (o.openAt ? o.openAt(i / (nu - 1)) : 1) : j > 2 ? o.curl * (0.6 + 0.8 * rnd()) : 0;
         this.ca[n] = Math.cos(a);
         this.sa[n] = Math.sin(a);
@@ -1117,16 +1327,14 @@ class TisSheet {
     for (let a = 0; a < nU; a++) {
       const g = UL[a] * 4.999,
         k = g | 0;
-      RG[a] = rag * (0.55 * lerp(co[k], co[k + 1], g - k) + 0.45 * rnd()) * (rnd() < 0.1 ? 2 : 1);
+      RG[a] = o.bite ? o.bite(UL[a]) : rag * (0.55 * lerp(co[k], co[k + 1], g - k) + 0.45 * rnd()) * (rnd() < 0.1 ? 2 : 1);
     }
     for (let c = 0; c < nV; c++) {
       RG[32 + c] = VL[c] <= 0 ? 0 : ragS * rnd() * min(1, VL[c] * 4);
       RG[64 + c] = VL[c] <= 0 ? 0 : ragS * rnd() * min(1, VL[c] * 4);
     }
     const NT = nU * nV,
-      fr = o.fringe || 0,
-      ring = fr ? nU + 2 * (nV - 4) : 0,
-      vn = NT * 2 + ring * 2,
+      vn = NT * 2,
       B = TisBuf,
       v0 = B.take(vn, Tissue.all);
     if (v0 < 0 || vn > TIS_SV) return false;
@@ -1205,9 +1413,10 @@ class TisSheet {
           TisSkin.uv(bp, nref, axis, uv);
         }
         // the outside, wetter towards its torn edge
+        // (e, on this side: how far from the edge of the skin; under 0, on the cut face, how deep under the skin)
         const vt = v0 + c * nU + a,
           T = wet ? tisWetP(tp, wet[0], wet[1] * smooth(0.25, 1, max(f, 1 - min(Aa, 1 - Aa) * 4.4))) : tp;
-        B.put(vt, u, v, z, 0, ou * nl, ov * nl, nl, T, 1, uv[0], uv[1], am, bm, 1, e, Q[14], Q[15]);
+        B.put(vt, u, v, z, 0, ou * nl, ov * nl, nl, T, 1, uv[0], uv[1], am, bm, 1, B.kd !== 1 ? e : x < 0.99 ? z - h : max(1e-5, e - r), Q[14], Q[15]);
         // the raw side: hide shows the body's inside there (the shader paints it, and wants the skin's colour for the pale edge); cloth its own back
         const U_ = Un ? (typeof Un === 'function' ? Un(f, g) : Un) : tp;
         if (!Un) {
@@ -1249,45 +1458,6 @@ class TisSheet {
           }
         }
       }
-    // tags of membrane past the edge, all the way round but for the root: a fine strip the fragment shader cuts into shreds. Seen from both sides
-    if (fr) {
-      const F = B.f,
-        fb = v0 + NT * 2,
-        mu = min(0.3, (fr / wid0) * (nu - 1)),
-        mv = min(0.3, (fr / max(0.004, len0)) * (nv - 2));
-      let k = 0;
-      const tag = (a, c, su, sv) => {
-        const src = (v0 + NT + c * nU + a) * TIS_VW,
-          u = F[src],
-          v = F[src + 1],
-          am = F[src + 11],
-          bm = F[src + 12];
-        tp.layer = o.inLayer || tp.layer;
-        tp.s = o.inS || tp.s;
-        tp.cut = 0;
-        B.put(fb + k * 2, u, v, 0, 0, 0, 0, 1, tp, 1, am + 0.37, bm, am, bm, 0, 0, 0, 0);
-        B.put(fb + k * 2 + 1, u + su * mu, v + sv * mv, 0, 0, 0, 0, 1, tp, 1, am + 0.37 + su * fr, bm + sv * fr, am + su * fr, bm + sv * fr, 0, -fr, 0, 0);
-        if (k) {
-          const p = fb + k * 2 - 2;
-          I[ni++] = p;
-          I[ni++] = p + 1;
-          I[ni++] = p + 3;
-          I[ni++] = p;
-          I[ni++] = p + 3;
-          I[ni++] = p + 2;
-          I[ni++] = p;
-          I[ni++] = p + 3;
-          I[ni++] = p + 1;
-          I[ni++] = p;
-          I[ni++] = p + 2;
-          I[ni++] = p + 3;
-        }
-        k++;
-      };
-      for (let c = 3; c < nV - 1; c++) tag(0, c, -1, 0);
-      for (let a = 0; a < nU; a++) tag(a, nV - 1, a === 0 ? -1 : a === nU - 1 ? 1 : 0, 1);
-      for (let c = nV - 2; c >= 3; c--) tag(nU - 1, c, 1, 0);
-    }
     this.ni = ni;
     B.send(v0, vn);
     // it starts where it lay, a hair off the skin, and is flung the way the edge went
@@ -1306,7 +1476,7 @@ class TisSheet {
       for (let c = 0; c < 3; c++) {
         P[n * 3 + c] = j > 1 ? w[c] + site.N[c] * (0.001 + 0.004 * f) : A.x[n * 3 + c];
         this.q[n * 3 + c] = P[n * 3 + c];
-        this.v[n * 3 + c] = kv[c] * f * (0.6 + 0.8 * rnd()) + site.N[c] * (o.pop || 0) * f;
+        this.v[n * 3 + c] = kv[c] * f * (0.6 + 0.8 * rnd()) + site.N[c] * ((o.pop || 0) * f + (o.folds && j > 1 ? ((n % nu) & 1 ? 0.5 : -0.5) : 0));
       }
     }
     this.on = true;
@@ -1321,7 +1491,6 @@ class TisSheet {
       P = this.p,
       X = this.ax,
       N = nu * this.nv,
-      dr = ride ? 1 : this.drag,
       n2 = nu * 2;
     if (k === 0) {
       for (let i = 0; i < n2; i++) {
@@ -1333,6 +1502,8 @@ class TisSheet {
         jy = A.x[nu * 3 + 1] - X[nu * 3 + 1],
         jz = A.x[nu * 3 + 2] - X[nu * 3 + 2],
         j2 = jx * jx + jy * jy + jz * jz;
+      this.go = ride ? 1 : tisGo(this.drag, j2, 0.02);
+      this.idle = j2 > 6e-6 ? 0 : this.idle + 1;
       if (j2 > 0.09) {
         for (let n = 0; n < N; n++) {
           P[n * 3] += jx;
@@ -1351,7 +1522,8 @@ class TisSheet {
         J[2] = jz;
       }
     }
-    const f = 1 / (n - k);
+    const f = 1 / (n - k),
+      dr = this.go;
     for (let i = 0; i < n2; i++) {
       const o = i * 3,
         dx = (A.x[o] - X[o]) * f,
@@ -1377,7 +1549,7 @@ class TisSheet {
       C = tisTouch.fill(0),
       N = nu * nv,
       g = 9.8 * this.grav * h,
-      dm = Math.exp(-this.damp * h),
+      dm = Math.exp(-(this.damp + tisCalm(this.idle)) * h),
       n2 = nu * 2;
     for (let o = n2 * 3; o < N * 3; o += 3) {
       Q[o] = P[o];
@@ -1421,9 +1593,22 @@ class TisSheet {
           sn = this.sa[n] * l,
           lv = this.by[n],
           lx = this.bx[n] * l * asg;
-        P[o] += (P[a] + (dx * c + (ay * dz - az * dy) * sn) * lv + ax * lx - P[o]) * ks;
-        P[o + 1] += (P[a + 1] + (dy * c + (az * dx - ax * dz) * sn) * lv + ay * lx - P[o + 1]) * ks;
-        P[o + 2] += (P[a + 2] + (dz * c + (ax * dy - ay * dx) * sn) * lv + az * lx - P[o + 2]) * ks;
+        // what bends a knot out bends the two before it back, as it must, or the sheet would swim: the held ones do not give
+        const ex = P[a] + (dx * c + (ay * dz - az * dy) * sn) * lv + ax * lx - P[o],
+          ey = P[a + 1] + (dy * c + (az * dx - ax * dz) * sn) * lv + ay * lx - P[o + 1],
+          ez = P[a + 2] + (dz * c + (ax * dy - ay * dx) * sn) * lv + az * lx - P[o + 2],
+          wo = n < n2 + nu ? ks : n < n2 + 2 * nu ? ks / 5 : ks / 6,
+          wa = n < n2 + nu ? 0 : wo * 2,
+          wb = n < n2 + 2 * nu ? 0 : wo;
+        P[o] += ex * wo;
+        P[o + 1] += ey * wo;
+        P[o + 2] += ez * wo;
+        P[a] -= ex * wa;
+        P[a + 1] -= ey * wa;
+        P[a + 2] -= ez * wa;
+        P[b] += ex * wb;
+        P[b + 1] += ey * wb;
+        P[b + 2] += ez * wb;
       }
       // nothing stretches
       for (let j = 2; j < nv; j++)
@@ -1439,23 +1624,15 @@ class TisSheet {
             }
           }
         }
-      for (let n = n2; n < N; n++) if (s.keep(P, n * 3, this.th[n] * 0.5 + 0.0008) > 0) C[n] = 1;
+      // nor is any of it farther from its root than it can be; and what the body under it says comes last, or the two would quarrel for ever
+      for (let n = n2; n < N; n++) {
+        tisTaut(P, n * 3, (nu + (n % nu)) * 3, this.te[n]);
+        if (s.keep(P, n * 3, this.th[n] * 0.5 + 0.0008, this.hole) > 0) C[n] = 1;
+      }
     }
     const ih = 1 / h;
     for (let n = n2; n < N; n++) {
-      const o = n * 3,
-        a = (nu + (n % nu)) * 3,
-        dx = P[o] - P[a],
-        dy = P[o + 1] - P[a + 1],
-        dz = P[o + 2] - P[a + 2],
-        d = Math.sqrt(dx * dx + dy * dy + dz * dz),
-        te = this.te[n];
-      if (d > te) {
-        const e = te / d;
-        P[o] = P[a] + dx * e;
-        P[o + 1] = P[a + 1] + dy * e;
-        P[o + 2] = P[a + 2] + dz * e;
-      }
+      const o = n * 3;
       // what lies against the body does not bounce off it: wet things cling
       const k = C[n] ? 0.2 * ih : ih;
       V[o] = clamp((P[o] - Q[o]) * k, -7, 7);
@@ -1472,17 +1649,25 @@ class TisSheet {
         C[o] = P[n];
         C[o + 1] = P[n + 1];
         C[o + 2] = P[n + 2];
-        C[o + 3] = j < 2 ? 0 : TIS_LIFT;
+        C[o + 3] = j < 2 ? 0 : 1;
       }
+    this.head(C, this.hole ? this.site.row : -1);
+  }
+  // what the shader must know of the whole piece. st: the wound it lies down in (TisSite.row), or -1
+  head(C, st) {
     const o = (this.row * TIS_CW + 8) * 4;
-    C[o] = nu;
-    C[o + 1] = nv;
+    C[o] = this.nu;
+    C[o + 1] = this.nv;
     C[o + 2] = this.fade;
     C[o + 3] = this.sg;
-    C[o + 4] = this.seed;
+    C[o + 4] = this.seed + this.site.tag;
     C[o + 5] = this.p1;
     C[o + 6] = this.p2;
     C[o + 7] = this.jig;
+    C[o + 8] = st;
+    C[o + 9] = 1;
+    C[o + 10] = this.fo;
+    C[o + 11] = this.fw;
   }
 }
 TisSheet.rb = new Float32Array(TIS_SN * 3); // where the knots lay in the modelling pose, what each is painted with, and the lines of the fine net: all of it only while one is made
@@ -1511,12 +1696,296 @@ function tisLink(P, a, b, l, wa, k) {
   P[b + 1] -= dy * eb;
   P[b + 2] -= dz * eb;
 }
+// how much of the way a hanging thing goes at once with the skin that holds it: dr of it, but in one frame no more than l is left behind, or a limb that is
+// flung would draw it out into a thread. d2: the square of how far the skin went
+const tisGo = (dr, d2, l) => (d2 > 1e-8 ? max(dr, 1 - l / Math.sqrt(d2)) : dr);
+// when the skin that holds it has hardly moved for a second (n frames), what hangs has done its swinging: it is let settle, and no shine on it trembles
+const tisCalm = n => (n > 45 ? 18 * smooth(45, 120, n) : 0);
+// knot a comes no farther than l from b, which does not give
+function tisTaut(P, a, b, l) {
+  const dx = P[a] - P[b],
+    dy = P[a + 1] - P[b + 1],
+    dz = P[a + 2] - P[b + 2],
+    d2 = dx * dx + dy * dy + dz * dz;
+  if (d2 <= l * l) return;
+  const e = l / Math.sqrt(d2);
+  P[a] = P[b] + dx * e;
+  P[a + 1] = P[b + 1] + dy * e;
+  P[a + 2] = P[b + 2] + dz * e;
+}
+// ───── a film: the thin wet sheet that binds hide to meat, still holding to both sides of the wound. As they part it is drawn out, and goes: first in
+// slits, then in strings, and then most of those let go. Its knots lie in rows from the one side to the other, the first and the last held fast
+class TisFilm extends TisSheet {
+  constructor(row) {
+    super(row);
+    this.kind = 3;
+    this.ps = 2;
+  }
+  // o: u0 u1: from where to where along the wound (-1 to 1), dep: how far down it holds (a share of the depth there), slack: how much longer than the way
+  // across, waist: how much narrower half way, tear: how far it gives way in the end (0 whole … 1 gone), in: seconds for that, thick: how much it hides
+  make(site, o, rnd) {
+    const nu = (this.nu = o.nu || 7),
+      nv = (this.nv = o.nv || 6),
+      N = nu * nv,
+      an = site.h.an,
+      s = site.s,
+      A = this.A,
+      P = this.p,
+      X = [0, 0, 0],
+      wob = [rnd() * TAU, rnd() * TAU];
+    this.site = site;
+    this.age = 0;
+    this.fade = 1;
+    this.flesh = true;
+    this.jig = 0;
+    this.soft = 0;
+    this.sg = 1;
+    this.seed = rnd();
+    this.tear = o.tear;
+    this.in = o.in || 0.4;
+    this.p1 = 0;
+    this.p2 = o.thick || 1;
+    this.fo = this.fw = 0;
+    this.grav = 0.7;
+    // where it holds: on either wall, at its own depth, a little unevenly
+    for (let e = 0; e < 2; e++)
+      for (let i = 0; i < nu; i++) {
+        const u = lerp(o.u0, o.u1, i / (nu - 1)),
+          sd = e ? 1 : -1,
+          dep = o.dep * (1 + 0.35 * sin(i * 1.3 + wob[e])),
+          hw = site.half(u) * (1 - 0.8 * dep) + 0.0006,
+          x = lerp(site.mid(u), site.floorX(u), dep) + sd * hw,
+          d = site.deep(u) * dep;
+        if (!site.drop(x, u * site.L, site.h0)) return false;
+        A.set(e * nu + i, an, d, -s[0] * sd * hw, -s[1] * sd * hw, -s[2] * sd * hw, site.nn);
+        A.press(e * nu + i, site.h);
+        A.at(e * nu + i, site.h, 0);
+      }
+    // how it would lie, spread out: that is how long its threads are. Between its two ends it is narrower
+    const at = (i, j, out) => {
+        const f = j / (nv - 1),
+          w = sin(PI * f) * o.waist,
+          g = i / (nu - 1),
+          k = clamp((g + (0.5 - g) * w) * (nu - 1), 0, nu - 1.001),
+          a = k | 0,
+          t = k - a;
+        for (let c = 0; c < 3; c++) out[c] = lerp(lerp(A.x[a * 3 + c], A.x[a * 3 + 3 + c], t), lerp(A.x[(nu + a) * 3 + c], A.x[(nu + a) * 3 + 3 + c], t), f);
+        return out;
+      },
+      Y = [0, 0, 0],
+      D = (i, j, i1, j1) => vlen(vsub(at(i, j, X), at(i1, j1, Y)));
+    let wid = 0,
+      len = 0;
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const n = j * nu + i;
+        this.lu[n] = i < nu - 1 ? D(i, j, i + 1, j) * 1.02 : 0;
+        this.lv[n] = j ? max(0.0004, D(i, j, i, j - 1) * o.slack) : 0;
+        if (j === 0) wid += this.lu[n];
+        if (i === nu >> 1) len += this.lv[n];
+        this.th[n] = 0;
+      }
+    this.of = null;
+    if (!this.net(o.sub || 2, 2, wid, len)) return false;
+    // it starts folded up between the lips
+    site.pose();
+    for (let i = 0; i < nu * 2; i++) {
+      A.at(i, site.h, site.shut);
+      for (let c = 0; c < 3; c++) this.ax[i * 3 + c] = A.x[i * 3 + c];
+    }
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        at(i, j, X);
+        const n = (j * nu + i) * 3,
+          f = sin((PI * j) / (nv - 1));
+        for (let c = 0; c < 3; c++) {
+          P[n + c] = X[c] - site.N[c] * 0.004 * f;
+          this.v[n + c] = 0;
+        }
+      }
+    this.on = true;
+    return true;
+  }
+  // its vertices: a plain net seen from both sides, sub to each piece between two knots, wid across and len along, of kind kd
+  net(sub, kd, wid, len) {
+    const cu = (this.nu - 1) * sub,
+      cv = (this.nv - 1) * sub,
+      nU = cu + 1,
+      NT = nU * (cv + 1),
+      vn = NT * 2,
+      B = TisBuf,
+      v0 = B.take(vn, Tissue.all),
+      I = this.ix,
+      Pt = TisFilm.pt || (TisFilm.pt = tisPaint([0.3, 0.05, 0.04], { rough: 0.2, coat: 1 }));
+    if (v0 < 0) return false;
+    this.v0 = v0;
+    this.vn = vn;
+    B.md = 0;
+    B.kd = kd;
+    B.row = this.row;
+    let ni = 0;
+    for (let c = 0; c <= cv; c++)
+      for (let a = 0; a < nU; a++) {
+        const v = v0 + c * nU + a,
+          g = a / cu,
+          f = c / cv,
+          am = g * wid,
+          bm = f * len,
+          e = min(g, 1 - g) * wid,
+          b = (kd === 6 ? f : min(f, 1 - f)) * len; // from the end it holds by
+        B.put(v, a / sub, c / sub, 0, 0, 0, 0, 1, Pt, 1, am, bm, am, b, 2, e, 0, 0);
+        B.put(v + NT, a / sub, c / sub, 0, 0, 0, 0, -1, Pt, 1, am, bm, am, b, 2, e, 0, 0);
+        if (a && c) {
+          const p = v - nU - 1,
+            q = v - nU,
+            w = v - 1;
+          for (const [x, y, z] of [[p, q, v], [p, v, w]]) {
+            I[ni++] = x;
+            I[ni++] = y;
+            I[ni++] = z;
+            I[ni++] = x + NT;
+            I[ni++] = z + NT;
+            I[ni++] = y + NT;
+          }
+        }
+      }
+    this.ni = ni;
+    B.send(v0, vn);
+    return true;
+  }
+  // or the thin fat skin a loop of gut hangs by: it fills the loop from the one leg to the other, and lies wherever they lie (lay, from TisChain.out)
+  web(site, gut, rnd) {
+    this.nu = 5;
+    this.nv = 6;
+    this.site = site;
+    this.age = this.jig = this.soft = this.p1 = this.fo = this.fw = 0;
+    this.fade = this.sg = this.p2 = 1;
+    this.flesh = true;
+    this.seed = rnd();
+    if (!this.net(R.q > 1 ? 3 : 2, 6, gut.r[0] * 3.2, gut.len * 0.46)) return false;
+    this.of = gut;
+    gut.web = this;
+    this.on = true;
+    return true;
+  }
+  lay(C) {
+    const { p: P, nu, nv, of: G } = this,
+      K = G.p,
+      N = this.site.N,
+      T = this.site.T;
+    for (let j = 0; j < nv; j++) {
+      const f = j / (nv - 1),
+        s = 0.3 + f * (G.n * 0.5 - 1.15),
+        a = s | 0,
+        t = s - a,
+        b = G.n - 1 - a,
+        ph = j * 1.7 + this.seed * 9;
+      for (let i = 0; i < nu; i++) {
+        const g = i / (nu - 1),
+          n = (j * nu + i) * 3,
+          w = g * (1 - g) * 0.02 * sin(ph + i * 0.9) * (1 - f), // never quite flat
+          z = g * (1 - g) * 0.012 * cos(ph * 1.3 - i);
+        for (let c = 0; c < 3; c++) P[n + c] = lerp(lerp(K[a * 3 + c], K[a * 3 + 3 + c], t), lerp(K[b * 3 + c], K[b * 3 - 3 + c], t), g) + N[c] * w + T[c] * z;
+      }
+    }
+    this.fade = G.fade;
+    this.put(C);
+  }
+  pin(k, n, ride) {
+    if (this.of) return;
+    const A = this.A,
+      s = this.site,
+      nu = this.nu,
+      P = this.p,
+      X = this.ax,
+      L = (this.nv - 1) * nu;
+    if (k === 0) {
+      for (let i = 0; i < nu * 2; i++) {
+        if (s.fresh > 0) A.press(i, s.h);
+        A.at(i, s.h, s.shut);
+      }
+      const jx = A.x[0] - X[0],
+        jy = A.x[1] - X[1],
+        jz = A.x[2] - X[2];
+      this.go = tisGo(0.9, jx * jx + jy * jy + jz * jz, 0.006);
+      if (ride || jx * jx + jy * jy + jz * jz > 0.09) {
+        for (let q = nu * 3; q < L * 3; q += 3) {
+          P[q] += jx;
+          P[q + 1] += jy;
+          P[q + 2] += jz;
+        }
+        this.v.fill(0);
+        for (let i = 0; i < nu * 6; i++) X[i] = A.x[i];
+      }
+    }
+    const f = 1 / (n - k);
+    for (let i = 0; i < nu * 2; i++) {
+      const o = i * 3,
+        q = (i < nu ? i : L + i - nu) * 3,
+        far = i < nu ? 0 : 1;
+      for (let c = 0; c < 3; c++) {
+        const d = (A.x[o + c] - X[o + c]) * f;
+        X[o + c] += d;
+        P[q + c] = X[o + c];
+        // the rest goes with whichever side is nearer
+        for (let j = 1; j < this.nv - 1; j++) {
+          const w = far ? j / (this.nv - 1) : 1 - j / (this.nv - 1);
+          P[(j * nu + (i % nu)) * 3 + c] += d * w * this.go;
+        }
+      }
+    }
+  }
+  step(h, it) {
+    if (this.of) return false;
+    const { p: P, q: Q, v: V, nu, nv } = this,
+      a = nu * 3,
+      z = (nv - 1) * nu * 3,
+      g = 9.8 * this.grav * h,
+      dm = Math.exp(-9 * h);
+    for (let o = a; o < z; o += 3) {
+      Q[o] = P[o];
+      Q[o + 1] = P[o + 1];
+      Q[o + 2] = P[o + 2];
+      P[o] += V[o] * dm * h;
+      P[o + 1] += (V[o + 1] * dm - g) * h;
+      P[o + 2] += V[o + 2] * dm * h;
+    }
+    for (let k = 0; k < it; k++)
+      for (let j = 1; j < nv; j++)
+        for (let i = 0; i < nu; i++) {
+          const n = j * nu + i,
+            o = n * 3;
+          tisLink(P, o, o - a, this.lv[n], j === nv - 1 ? 0 : j === 1 ? 1 : 0.5, 0.9);
+          if (i < nu - 1 && j < nv - 1) tisLink(P, o, o + 3, this.lu[n], 0.5, 0.5);
+        }
+    const ih = 1 / h;
+    for (let o = a; o < z; o++) V[o] = clamp((P[o] - Q[o]) * ih, -4, 4);
+    // it gives way as it is drawn out
+    const e = min(1, this.age / this.in);
+    this.p1 = this.tear * e * (2 - e);
+    return false;
+  }
+  out(C) {
+    if (!this.of) this.put(C);
+  }
+  put(C) {
+    const { p: P, nu, nv } = this;
+    for (let j = 0; j < nv; j++)
+      for (let i = 0, o = (this.row + j) * TIS_CW * 4, n = j * nu * 3; i < nu; i++, o += 4, n += 3) {
+        C[o] = P[n];
+        C[o + 1] = P[n + 1];
+        C[o + 2] = P[n + 2];
+        C[o + 3] = 1;
+      }
+    this.head(C, this.site.row);
+  }
+}
 // ───── a strand tied at one end or both: a thread, a yarn, a string of flesh across a gape, a fibre of muscle, a loop of gut. A line of knots, and round it
 // a smooth skin of rings the shader stands on the curve through them
 const TIS_CN = 14,
-  TIS_CK = 8,
-  TIS_CV = 420, // the most vertices a strand has, and the most corners of triangles
-  TIS_CI = 2200;
+  TIS_CK = 12,
+  TIS_CV = 620, // the most vertices a strand has, and the most corners of triangles
+  TIS_CI = 3400;
 class TisChain {
   constructor(row) {
     const N = TIS_CN;
@@ -1528,6 +1997,7 @@ class TisChain {
     this.l = new Float32Array(N); // how long each piece is, slack
     this.ro = new Float32Array(N * 3); // where each knot would stand if it were stiff, from its tie, in the wound's frame
     this.kr = new Float32Array(N); // and how stiff it is there
+    this.lie = new Float32Array(N); // how surely a loop of gut lies on something there
     this.A = new TisTies(2);
     this.ax = new Float32Array(6);
     this.ix = new Uint16Array(TIS_CI);
@@ -1538,8 +2008,10 @@ class TisChain {
   // o: n knots, K sides, a: [x, y, depth, shut] of the first tie in the wound's plane, b: the same for the other end or null, len: slack length (else what it
   // spans now), r(f): radius along it, paint(f), st: how hard it resists being drawn out (1 not at all), brk: parts when drawn out by this much, weak: where,
   // rest(k) → [x, y, h] where knot k stands from the first tie and stiff(f): how firmly, grav, damp, drag, hole: may lie inside the wound, flesh,
-  // is: what the fragment shader takes it for (2 wet string, 4 fibres, 5 molten, 6 gut, 7 roe, 0 plain), p1 p2: numbers for it, sub: rings to a piece,
-  // cool: seconds a molten thread takes to go dark
+  // is: what the fragment shader takes it for (2 wet string, 4 muscle, 5 molten, 6 gut, 8 vessel or sinew, 10 yarn, 0 plain), p1 p2: numbers for it,
+  // sub: rings to a piece, cool: seconds a molten thread takes to go dark, wide(f): how much wider than thick it is there (0 round … 1 four times),
+  // tube: it is hollow, and its free end open, lump: how uneven its end is, feed: seconds it takes to be drawn out to its length, push: rest and stiff only
+  // hold while it is drawn out, and then it falls as it likes, apart: it lies over itself and over others like it, beat: a heart drives it
   make(site, o, rnd) {
     const n = (this.n = o.n),
       K = (this.K = min(TIS_CK, o.K || 4)),
@@ -1554,11 +2026,14 @@ class TisChain {
     this.grav = o.grav === undefined ? 1 : o.grav;
     this.damp = o.damp === undefined ? 2.5 : o.damp;
     this.drag = o.drag === undefined ? 0.5 : o.drag;
+    this.go = 1;
+    this.idle = 0;
     this.st = o.st === undefined ? 1 : o.st;
     this.brk = o.brk || 0;
     this.weak = o.weak === undefined ? (n / 2) | 0 : o.weak;
     this.cut = -1;
     this.hole = !!o.hole;
+    this.ps = this.hole ? (o.is === 2 ? 2 : 1) : 0;
     this.two = !!o.b;
     this.thin = o.thin || 0;
     this.tip = o.tip === undefined ? 0.25 : o.tip;
@@ -1567,12 +2042,20 @@ class TisChain {
     this.p2 = o.p2 || 0;
     this.cool = o.cool || 0;
     this.life = o.life || 0;
+    this.feed = o.feed || 0;
+    this.beat = o.beat ? 1 : 0;
+    this.pu = 0;
+    this.push = !!o.push;
+    this.apart = !!o.apart;
+    this.gut = o.is === 6;
+    this.web = null;
+    this.lie.fill(0);
     const tie = (k, q) => {
       if (!site.drop(q[0], q[1], site.h0)) return false;
       const g = q[3] || 0,
         m = site.mid(q[1] / site.L),
         d = q[0] > m ? -1 : 1; // drawn in towards the middle line while the wound is shut
-      A.set(k, an, q[2] || 0, s[0] * d * g, s[1] * d * g, s[2] * d * g);
+      A.set(k, an, q[2] || 0, s[0] * d * g, s[1] * d * g, s[2] * d * g, q[2] > 0.004 ? site.nn : null);
       A.press(k, site.h);
       A.at(k, site.h, site.shut);
       return true;
@@ -1585,7 +2068,8 @@ class TisChain {
       const f = k / (n - 1),
         q = o.rest ? o.rest(k, f) : null;
       for (let c = 0; c < 3; c++) {
-        this.ro[k * 3 + c] = q ? q[c] : 0;
+        // what is tied at both ends and stiff stands straight across: when it parts, each half still stands out from its own wall
+        this.ro[k * 3 + c] = q ? q[c] : o.b && o.stiff ? (c < 2 ? o.b[c] - o.a[c] : (o.a[2] || 0) - (o.b[2] || 0)) * f : 0;
         P[k * 3 + c] = (o.b ? lerp(A.x[c], A.x[3 + c], f) : A.x[c]) + (q ? site.S[c] * q[0] + site.T[c] * q[1] + site.N[c] * q[2] : o.b ? 0 : -site.N[c] * 0.001 * k);
         this.q[k * 3 + c] = P[k * 3 + c];
         this.v[k * 3 + c] = o.kick ? o.kick[c] * f * (0.5 + rnd()) : 0;
@@ -1595,36 +2079,53 @@ class TisChain {
       if (k) span += hypot(P[k * 3] - P[k * 3 - 3], P[k * 3 + 1] - P[k * 3 - 2], P[k * 3 + 2] - P[k * 3 - 1]);
     }
     const len = o.len || span;
-    for (let k = 0; k < n - 1; k++) this.l[k] = max(0.0008, len / (n - 1)) * (o.seg ? o.seg(k) : 1);
-    // its skin: rings of K round it, `sub` to each piece, and each end closed with a rounded cap. What it is made of does not change
+    this.len = 0;
+    for (let k = 0; k < n - 1; k++) this.len += this.l[k] = max(0.0008, len / (n - 1)) * (o.seg ? o.seg(k) : 1);
+    // its skin: rings of K round it, `sub` to each piece, and each end closed with a rounded cap, or left open where it is a tube. What it is made of
+    // does not change
     const sub = o.sub || (K > 5 ? 3 : 2),
       nr = (n - 1) * sub + 1,
       K1 = K + 1,
-      vn = (nr + 4) * K1,
+      caps = K > 5 ? 3 : 2,
+      vn = (nr + caps + (o.tube ? 6 : caps)) * K1,
       B = TisBuf,
       v0 = B.take(vn, Tissue.all),
       I = this.ix,
-      wrap = o.wrap || 1,
-      seg = max(0.0008, len / (n - 1));
+      seg = max(0.0008, len / (n - 1)),
+      rm = o.r(0.5, (n / 2) | 0),
+      out = [],
+      jut = [];
     if (v0 < 0 || vn > TIS_CV) return false;
     this.v0 = v0;
     this.vn = vn;
     B.md = 1;
     B.kd = o.is || 0;
     B.row = this.row;
+    // never quite round, and its end never quite even
+    const oa = rnd() * TAU,
+      ok = o.oval === undefined ? 0.08 : o.oval;
+    for (let j = 0; j <= K; j++) {
+      out.push(j === K ? out[0] : 1 + ok * cos(2 * (j / K) * TAU + oa) + (rnd() - 0.5) * ok);
+      jut.push(j === K ? jut[0] : 1 + (o.lump || 0) * (rnd() * 2 - 1));
+    }
     let ni = 0,
       ring = 0;
-    const put = (sp, sc, axl, nr_, na_) => {
+    const lay = (sp, sc, axl, nr_, na_, sd = 1) => {
       const f = sp / (n - 1),
         k = min(n - 1, round(sp)),
         k0 = min(n - 2, sp | 0),
         r0 = lerp(this.r[k0], this.r[k0 + 1], sp - k0),
         Pt = o.paint(f, k),
-        sd = 0.9 + 0.2 * rnd(),
-        at = sp * seg,
-        e = this.two ? 1 : (n - 1 - sp) * seg,
+        br = 0.92 + 0.16 * rnd(),
+        at = sp * seg + axl * r0,
+        e = this.two && B.kd !== 2 ? 1 : (n - 1 - sp) * seg - (axl > 0 ? 0 : axl * r0),
+        wd = o.wide ? clamp(o.wide(f), 0, 1) : 0,
         b = v0 + ring * K1;
-      for (let j = 0; j < K1; j++) B.put(b + j, sp, (j / K) * TAU, sc, axl, nr_, na_, 0, Pt, sd, (j / K) * max(r0 * TAU, 0.004) * wrap, at, (j / K) * r0 * TAU, at, 1, e, 0, 0);
+      // the seam runs along its underside; round a gut the way is told from the side that is opposite to it
+      for (let j = 0; j < K1; j++) {
+        const a = (j / K - (B.kd === 6 ? 0.5 : 0)) * rm * TAU;
+        B.put(b + j, sp, (j / K) * TAU + PI, sc * out[j], axl > 0 ? axl * jut[j] : axl, nr_, na_, wd, Pt, br, a, at, a, at, sd, e, 0, 0);
+      }
       if (ring)
         for (let j = 0; j < K; j++) {
           const a = b - K1 + j;
@@ -1637,13 +2138,36 @@ class TisChain {
         }
       ring++;
     };
-    put(0, 0.02, -1, 0, -1);
-    put(0, 0.72, -0.7, 0.72, -0.7);
-    for (let k = 0; k < nr; k++) put(k / sub, 1, 0, 1, 0);
-    put(n - 1, 0.72, 0.7, 0.72, 0.7);
-    put(n - 1, 0.02, 1, 0, 1);
+    if (caps > 2) {
+      lay(0, 0.02, -1, 0, -1);
+      lay(0, 0.55, -0.83, 0.55, -0.83);
+      lay(0, 0.88, -0.48, 0.88, -0.48);
+    } else {
+      lay(0, 0.02, -1, 0, -1);
+      lay(0, 0.72, -0.7, 0.72, -0.7);
+    }
+    const z = n - 1;
+    for (let k = 0; k < nr - (o.tube ? 1 : 0); k++) lay(k / sub, 1, 0, 1, 0);
+    if (o.tube) {
+      // the wall turns in over its broken edge, and runs back down inside
+      lay(z, 1.02, 0, 0.9, 0.4);
+      lay(z, 0.94, 0.16, 0.3, 0.95);
+      lay(z, 0.76, 0.17, -0.3, 0.95);
+      lay(z, 0.66, 0.02, -0.95, 0.3, -1);
+      lay(z - 0.3, 0.62, 0, -1, 0, -1);
+      lay(z - 0.8, 0.5, 0, -1, 0, -1);
+      lay(z - 0.95, 0.02, 0, 0, 1, -1);
+    } else if (caps > 2) {
+      lay(z, 0.88, 0.48, 0.88, 0.48);
+      lay(z, 0.55, 0.83, 0.55, 0.83);
+      lay(z, 0.02, 1, 0, 1);
+    } else {
+      lay(z, 0.72, 0.7, 0.72, 0.7);
+      lay(z, 0.02, 1, 0, 1);
+    }
     this.ni = ni;
     B.send(v0, vn);
+    if (this.apart) site.fat.push(this);
     this.on = true;
     return true;
   }
@@ -1661,6 +2185,8 @@ class TisChain {
       const jx = A.x[0] - X[0],
         jy = A.x[1] - X[1],
         jz = A.x[2] - X[2];
+      this.go = ride ? 1 : tisGo(this.drag, jx * jx + jy * jy + jz * jz, this.two ? 0.005 : 0.012);
+      this.idle = jx * jx + jy * jy + jz * jz > 6e-6 ? 0 : this.idle + 1;
       if (jx * jx + jy * jy + jz * jz > 0.09) {
         for (let i = 0; i < m; i++) {
           P[i * 3] += jx;
@@ -1672,7 +2198,7 @@ class TisChain {
       }
     }
     const f = 1 / (n - k),
-      dr = ride ? 1 : this.drag,
+      dr = this.go,
       dx = (A.x[0] - X[0]) * f,
       dy = (A.x[1] - X[1]) * f,
       dz = (A.x[2] - X[2]) * f;
@@ -1705,7 +2231,7 @@ class TisChain {
     const { p: P, q: Q, v: V, n, site: s, l: L } = this,
       C = tisTouch.fill(0),
       g = 9.8 * this.grav * h,
-      dm = Math.exp(-this.damp * h),
+      dm = Math.exp(-(this.damp + tisCalm(this.idle)) * h),
       S = s.S,
       T = s.T,
       Nn = s.N,
@@ -1724,9 +2250,12 @@ class TisChain {
     }
     let len = 0,
       slack = 0;
+    // it is drawn out of the wound by what parts the wound, not there all at once
+    const fd = this.feed && this.age < this.feed ? 0.18 + 0.82 * smooth(0, this.feed, this.age) : 1,
+      hold = this.push ? max(0, 1 - this.age / (this.feed * 1.35)) : 1;
     for (let k = 0; k < it; k++) {
       for (let i = 1; i < last; i++) {
-        const kr = this.kr[i];
+        const kr = this.kr[i] * hold;
         if (kr <= 0) continue;
         // what is stiff stands the way it was made, however the body turns
         const o = i * 3,
@@ -1735,19 +2264,29 @@ class TisChain {
           x = R0[o] - R0[a],
           y = R0[o + 1] - R0[a + 1],
           z = R0[o + 2] - R0[a + 2];
-        P[o] += (P[a] + S[0] * x + T[0] * y + Nn[0] * z - P[o]) * kr;
-        P[o + 1] += (P[a + 1] + S[1] * x + T[1] * y + Nn[1] * z - P[o + 1]) * kr;
-        P[o + 2] += (P[a + 2] + S[2] * x + T[2] * y + Nn[2] * z - P[o + 2]) * kr;
+        P[o] += (P[a] + (S[0] * x + T[0] * y + Nn[0] * z) * fd - P[o]) * kr;
+        P[o + 1] += (P[a + 1] + (S[1] * x + T[1] * y + Nn[1] * z) * fd - P[o + 1]) * kr;
+        P[o + 2] += (P[a + 2] + (S[2] * x + T[2] * y + Nn[2] * z) * fd - P[o + 2]) * kr;
       }
       for (let i = 0; i < n - 1; i++) {
         if (i === this.cut) continue;
         const o = i * 3,
           a = i === 0 ? 0 : i === n - 2 && this.two ? 1 : 0.5,
           st = this.cut >= 0 ? 1 : i === this.weak ? this.st * 0.45 : this.st;
-        tisLink(P, o, o + 3, L[i], a, st);
+        tisLink(P, o, o + 3, L[i] * fd, a, st);
       }
+      if (this.apart) tisApart(this, last);
       for (let i = 1; i < last; i++) if (s.keep(P, i * 3, this.r[i] + 0.0006, this.hole) > 0) C[i] = 1;
+      if (this.gut) tisOver(this, C);
     }
+    if (this.gut) for (let i = 1; i < last; i++) this.lie[i] += (C[i] - this.lie[i]) * 0.12;
+    // a limb that is flung leaves the free end behind, and those few turns do not reach it: what is still too long is taken up from the tie outward, for
+    // flesh gives a little and no more
+    const whole = this.two && this.cut < 0,
+      far = whole ? n >> 1 : this.two ? this.cut : n - 1,
+      give = whole ? max(1.1, (hypot(P[n * 3 - 3] - P[0], P[n * 3 - 2] - P[1], P[n * 3 - 1] - P[2]) / this.len) * 1.15) : 1.1;
+    for (let i = 1; i <= far; i++) tisTaut(P, i * 3, i * 3 - 3, L[i - 1] * fd * give);
+    if (this.two) for (let i = n - 2; i > far; i--) tisTaut(P, i * 3, i * 3 + 3, L[i] * fd * give);
     const ih = 1 / h;
     for (let i = 1; i < last; i++) {
       const o = i * 3,
@@ -1809,6 +2348,29 @@ class TisChain {
       rx /= rl;
       ry /= rl;
       rz /= rl;
+      let pk = 1;
+      if (this.gut) {
+        // a gut is turned so that the side it hangs by looks into its loop: the vessels come round it from there
+        const q1 = max(0, min(k, n - 1 - k) - 1) * 3,
+          q2 = (n - 1) * 3 - q1,
+          mx = (P[q1] + P[q2]) / 2 - P[q],
+          my = (P[q1 + 1] + P[q2 + 1]) / 2 - P[q + 1],
+          mz = (P[q1 + 2] + P[q2 + 2]) / 2 - P[q + 2],
+          e = mx * tx + my * ty + mz * tz,
+          ux = mx - tx * e,
+          uy = my - ty * e,
+          uz = mz - tz * e,
+          ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1,
+          m = smooth(0.25, 0.8, ul / Rr[k]) / ul;
+        rx = rx * (1 - m * ul) - ux * m;
+        ry = ry * (1 - m * ul) - uy * m;
+        rz = rz * (1 - m * ul) - uz * m;
+        rl = 1 / (Math.sqrt(rx * rx + ry * ry + rz * rz) || 1);
+        rx *= rl;
+        ry *= rl;
+        rz *= rl;
+        pk = tisNear(this, k, tx, ty, tz, rx, ry, rz);
+      }
       // drawn out it thins; a free end tapers
       const la = k > 0 && k - 1 !== this.cut ? hypot(P[q] - P[q - 3], P[q + 1] - P[q - 2], P[q + 2] - P[q - 1]) / L[k - 1] : 0,
         lb = k < n - 1 && k !== this.cut ? hypot(P[q + 3] - P[q], P[q + 4] - P[q + 1], P[q + 5] - P[q + 2]) / L[k] : 0,
@@ -1822,37 +2384,134 @@ class TisChain {
       C[o] = x;
       C[o + 1] = y;
       C[o + 2] = z;
-      C[o + 3] = (Rr[k] / Math.sqrt(max(0.4, str))) * end;
+      C[o + 3] = (Rr[k] / Math.sqrt(max(0.4, str))) * end * (1 + 0.28 * this.pu * (k / n));
       C[b] = rx;
       C[b + 1] = ry;
       C[b + 2] = rz;
-      C[b + 3] = deep ? s.pull(x, y, z) : TIS_LIFT;
+      C[b + 3] = pk;
     }
     const o = o0 + 14 * 4;
     C[o] = n;
     C[o + 1] = this.cut;
     C[o + 2] = this.thin;
     C[o + 3] = this.fade;
-    C[o + 4] = this.seed;
+    C[o + 4] = this.seed + s.tag;
     C[o + 5] = this.cool ? max(0, 1 - this.age / this.cool) : this.p1;
     C[o + 6] = this.p2;
-    C[o + 7] = 0;
+    C[o + 7] = this.hole ? s.row : -1;
+    if (this.web && this.web.on && this.web.of === this) this.web.lay(C);
   }
 }
-// ───── things that do not bend: a splinter, a shard, a petal of torn plate, a curl of wax, the broken end of a bone. Carried whole by the skin they stand in
+// a gut is kept off the body where its curve really runs, for that cuts the corners its knots make: over the edge of a lip it would sink into it
+function tisOver(a, C) {
+  const P = a.p,
+    M = tisOver.m,
+    n = a.n;
+  for (let i = 1; i < n - 1; i++)
+    for (let h = 0; h < (i < n - 2 ? 2 : 1); h++) {
+      const o = i * 3;
+      for (let c = 0; c < 3; c++) M[c] = h ? (P[o - 3 + c] + 23 * (P[o + c] + P[o + 3 + c]) + P[o + 6 + c]) / 48 : (P[o - 3 + c] + 4 * P[o + c] + P[o + 3 + c]) / 6;
+      const x = M[0],
+        y = M[1],
+        z = M[2];
+      if (a.site.keep(M, 0, a.r[i] + 0.0006, i < 2 || i > n - 4 ? 1 : 2) <= 0) continue;
+      for (let j = 0; j <= h; j++) {
+        P[o + j * 3] += M[0] - x;
+        P[o + j * 3 + 1] += M[1] - y;
+        P[o + j * 3 + 2] += M[2] - z;
+      }
+      C[i] = 1;
+    }
+}
+tisOver.m = [0, 0, 0];
+// which side of knot k of a gut is pressed against another loop, or lies on the skin, and how closely: no light gets in there. Told in the plane across it (T
+// the way it runs, r the side it is turned by), two numbers in one, as the shader unpacks them
+function tisNear(a, k, tx, ty, tz, rx, ry, rz) {
+  const P = a.p,
+    N = a.site.N,
+    o = k * 3,
+    l = a.lie[k] * 0.75;
+  let x = -N[0] * l,
+    y = -N[1] * l,
+    z = -N[2] * l;
+  for (const b of a.site.fat) {
+    if (!b.gut) continue;
+    for (let j = 0; j < b.n; j++) {
+      if (b === a && j > k - 3 && j < k + 3) continue;
+      const q = j * 3,
+        dx = b.p[q] - P[o],
+        dy = b.p[q + 1] - P[o + 1],
+        dz = b.p[q + 2] - P[o + 2],
+        d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1,
+        w = 1 - (d / (a.r[k] + b.r[j]) - 0.95) / 0.75;
+      if (w <= 0) continue;
+      const e = (min(1, w) * min(1, w) * 0.8) / d;
+      x += dx * e;
+      y += dy * e;
+      z += dz * e;
+    }
+  }
+  const f = x * rx + y * ry + z * rz,
+    g = x * (ty * rz - tz * ry) + y * (tz * rx - tx * rz) + z * (tx * ry - ty * rx),
+    m = 1 / max(1, Math.sqrt(f * f + g * g));
+  return Math.round((f * m + 1) * 127.5) + 256 * Math.round((g * m + 1) * 127.5);
+}
+// a thick strand does not lie inside itself, nor in another that came out of the same wound
+function tisApart(a, last) {
+  const P = a.p,
+    L = a.l;
+  // nor does it kink: every second knot keeps its distance
+  for (let i = 0; i < a.n - 2; i++) {
+    const o = i * 3,
+      l = (L[i] + L[i + 1]) * (a.age < a.feed ? 0.18 + 0.82 * smooth(0, a.feed, a.age) : 1) * 0.86,
+      d = hypot(P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]);
+    if (d < l) tisLink(P, o, o + 6, l, i === 0 ? 0 : i === a.n - 3 ? 1 : 0.5, 0.6);
+  }
+  for (let i = 1; i < last; i++) {
+    const o = i * 3;
+    for (const b of a.site.fat) {
+      const Q = b.p,
+        j1 = b === a ? i - 3 : b.n;
+      for (let j = b === a ? 0 : 1; j < j1; j++) {
+        const q = j * 3,
+          dx = P[o] - Q[q],
+          dy = P[o + 1] - Q[q + 1],
+          dz = P[o + 2] - Q[q + 2],
+          rr = (a.r[i] + b.r[j]) * 0.98,
+          d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= rr * rr || d2 < 1e-10) continue;
+        const d = Math.sqrt(d2),
+          e = ((rr - d) / d) * 0.45;
+        P[o] += dx * e;
+        P[o + 1] += dy * e;
+        P[o + 2] += dz * e;
+        if (j) {
+          Q[q] -= dx * e;
+          Q[q + 1] -= dy * e;
+          Q[q + 2] -= dz * e;
+        }
+      }
+    }
+  }
+}
+// ───── things that keep their shape: a splinter, a flake of shell, a lip of torn plate, the broken end of a bone; and what is soft but heavy, as a lobe of
+// liver, which only leans and quivers. Carried whole by the skin they stand in
 class TisBit {
   constructor(row) {
     this.row = row;
     this.A = new TisTies(1);
     this.M = new Float32Array(12);
-    this.ix = new Uint16Array(TIS_BI);
-    this.lo = [0, 0, 0]; // its lowest and its highest place, from its tie: how far each is drawn towards the eye is worked out there, and the rest lies between
-    this.hi = [0, 0, 0];
+    this.ix = new Uint16Array(1200); // more if it needs more
+    this.of = [0, 0, 0]; // how far what is soft leans now, how fast it moves, and where its tie was
+    this.ov = [0, 0, 0];
+    this.ox = [0, 0, 0];
     this.on = false;
     this.kind = 2;
     this.v0 = this.vn = this.ni = 0;
   }
-  // build(sh) lays it out about the tie at x, y of the wound's plane: x across the wound, y along it, z out of the skin. o: is, p1, p2, hole, flesh
+  // build(sh) lays it out about the tie at x, y of the wound's plane: x across the wound, y along it, z out of the skin. o: is, p1, p2, hole, flesh,
+  // grow: seconds in which it comes to its size, rise: metres it comes up out of the wound in that time, soft: how far it sags and sways, in metres,
+  // cool: seconds in which something molten goes dark (p1 sinks)
   make(site, x, y, shut, build, o = {}) {
     if (!site.drop(x, y, site.h0)) return false;
     const A = this.A,
@@ -1861,17 +2520,28 @@ class TisBit {
       d = x > site.mid(y / site.L) ? -1 : 1;
     A.set(0, site.h.an, 0, s[0] * d * shut, s[1] * d * shut, s[2] * d * shut);
     sh.clear();
-    build(sh);
-    sh.normals();
     const n = [A.n[0], A.n[1], A.n[2]],
       e1 = vnorm(vmad(s, n, -vdot(s, n))),
       e2 = vcross(e1, n),
-      P = sh.lp,
+      t0 = site.raised();
+    // for what follows the skin: where that lies at another place of the wound's plane, how it faces there, in the piece's own frame, and how high it is over
+    // that plane; h: how high the skin was found next to it, for on a body of many plates and folds there may be more than one skin under a place
+    sh.h = TisSkin.hit.h;
+    sh.at = (x, y, h, tol) => {
+      if (!site.drop(x, y, h, tol)) return null;
+      const m = TisSkin.hit.n,
+        p = vsub(site.raised(), t0);
+      return [vdot(p, e1), vdot(p, e2), vdot(p, n), vdot(m, e1), vdot(m, e2), vdot(m, n), TisSkin.hit.h];
+    };
+    build(sh);
+    if (!o.normals) sh.normals();
+    const P = sh.lp,
       N = sh.ln,
+      W = sh.vt,
       B = TisBuf,
       vn = sh.nv,
       v0 = B.take(vn, Tissue.all);
-    if (v0 < 0 || sh.ni > TIS_BI) return false;
+    if (v0 < 0 || !vn || sh.ni > TIS_BI) return false;
     let z0 = 1e9,
       z1 = -1e9;
     for (let i = 0; i < vn * 3; i += 3) {
@@ -1883,44 +2553,39 @@ class TisBit {
     B.md = 2;
     B.kd = o.is || 0;
     B.row = this.row;
-    const T = TisBit.tp,
-      tb = sh.tb;
     for (let v = 0, i = 0; v < vn; v++, i += 3) {
       const a = P[i],
         b = P[i + 1],
         c = P[i + 2],
-        q = v * 20;
-      T.r = tb[q + 8];
-      T.g = tb[q + 9];
-      T.b = tb[q + 10];
-      T.rough = tb[q + 11];
-      T.ao = tb[q + 12];
-      T.metal = tb[q + 13];
-      T.em = tb[q + 14];
-      T.sss = tb[q + 15];
-      T.coat = tb[q + 16];
-      T.fuzz = tb[q + 17];
-      T.thr = tb[q + 18];
-      T.layer = tb[q + 19];
-      T.cut = sh.ck[v];
+        q = v * 4;
       B.put(v0 + v, e1[0] * a + e2[0] * b + n[0] * c, e1[1] * a + e2[1] * b + n[1] * c, e1[2] * a + e2[2] * b + n[2] * c, (c - z0) / max(1e-5, z1 - z0),
-        e1[0] * N[i] + e2[0] * N[i + 1] + n[0] * N[i + 2], e1[1] * N[i] + e2[1] * N[i + 1] + n[1] * N[i + 2], e1[2] * N[i] + e2[2] * N[i + 1] + n[2] * N[i + 2], T, 1, sh.tf[v * 5], sh.tf[v * 5 + 1], a, c, 1, 1, 0, 0);
+        e1[0] * N[i] + e2[0] * N[i + 1] + n[0] * N[i + 2], e1[1] * N[i] + e2[1] * N[i + 1] + n[1] * N[i + 2], e1[2] * N[i] + e2[2] * N[i + 1] + n[2] * N[i + 2], sh.paint(v), 1, sh.tf[v * 5], sh.tf[v * 5 + 1], W[q], W[q + 1], W[q + 2], W[q + 3], 0, 0);
     }
-    for (let i = 0; i < sh.ni; i++) this.ix[i] = sh.ix[i] + v0;
+    if (sh.ni > this.ix.length) this.ix = new Uint16Array(sh.ni);
+    // the wound's frame is a left-handed one: what goes round one way in it goes round the other way in the world
+    for (let i = 0; i < sh.ni; i += 3) {
+      this.ix[i] = sh.ix[i] + v0;
+      this.ix[i + 1] = sh.ix[i + 2] + v0;
+      this.ix[i + 2] = sh.ix[i + 1] + v0;
+    }
     this.ni = sh.ni;
-    for (let k = 0; k < 3; k++) {
-      this.lo[k] = n[k] * z0;
-      this.hi[k] = n[k] * z1;
-    }
     B.send(v0, vn);
     this.site = site;
     this.fade = 1;
     this.age = 0;
-    this.seed = 0;
+    this.seed = o.seed === undefined ? (v0 % 97) / 97 : o.seed;
     this.p1 = o.p1 || 0;
     this.p2 = o.p2 || 0;
     this.flesh = !!o.flesh;
     this.hole = !!o.hole;
+    this.ps = this.hole ? 1 : 0;
+    this.grow = o.grow === undefined ? 0.14 : o.grow;
+    this.rise = o.rise || 0;
+    this.soft = o.soft || 0;
+    this.cool = o.cool || 0;
+    this.of.fill(0);
+    this.ov.fill(0);
+    this.ox[0] = 1e9;
     this.on = true;
     return true;
   }
@@ -1928,14 +2593,32 @@ class TisBit {
   step() {
     return false;
   }
+  // what is soft hangs a little way down from where it would stand, lags behind when the body starts and swings on when it stops
+  sway(dt) {
+    const X = this.A.x,
+      O = this.of,
+      V = this.ov,
+      Q = this.ox,
+      far = Q[0] > 1e8 || (X[0] - Q[0]) * (X[0] - Q[0]) + (X[1] - Q[1]) * (X[1] - Q[1]) + (X[2] - Q[2]) * (X[2] - Q[2]) > 0.09,
+      m = this.soft * 1.6;
+    for (let c = 0; c < 3; c++) {
+      if (!far) O[c] -= (X[c] - Q[c]) * 0.35;
+      Q[c] = X[c];
+      if (far || dt < 0.002) continue;
+      const h = min(dt, 0.03);
+      V[c] += ((c === 1 ? -this.soft : 0) - O[c]) * 240 * h;
+      V[c] *= Math.exp(-7 * h);
+      O[c] = clamp(O[c] + V[c] * h, -m, m);
+    }
+  }
   // it stands where its tie stands, and is turned as the skin there is turned
   out(C) {
     const A = this.A,
       s = this.site,
       M = this.M,
       o = this.row * TIS_CW * 4,
-      lo = this.lo,
-      hi = this.hi;
+      g = this.grow > 0 && this.age < this.grow ? smooth(0, 1, this.age / this.grow) : 1,
+      dn = this.rise * (1 - g);
     if (s.fresh > 0) A.press(0, s.h);
     A.mat(0, s.h, M);
     A.at(0, s.h, s.shut);
@@ -1943,143 +2626,28 @@ class TisBit {
       C[o + r * 4] = M[r * 4];
       C[o + r * 4 + 1] = M[r * 4 + 1];
       C[o + r * 4 + 2] = M[r * 4 + 2];
-      C[o + r * 4 + 3] = A.x[r];
+      C[o + r * 4 + 3] = A.x[r] - s.N[r] * dn;
+      C[o + 20 + r] = this.of[r];
     }
-    C[o + 12] = this.fade;
-    if (this.hole) {
-      const x = A.x[0],
-        y = A.x[1],
-        z = A.x[2];
-      C[o + 13] = s.pull(x + M[0] * lo[0] + M[1] * lo[1] + M[2] * lo[2], y + M[4] * lo[0] + M[5] * lo[1] + M[6] * lo[2], z + M[8] * lo[0] + M[9] * lo[1] + M[10] * lo[2]);
-      C[o + 14] = s.pull(x + M[0] * hi[0] + M[1] * hi[1] + M[2] * hi[2], y + M[4] * hi[0] + M[5] * hi[1] + M[6] * hi[2], z + M[8] * hi[0] + M[9] * hi[1] + M[10] * hi[2]);
-    } else C[o + 13] = C[o + 14] = TIS_LIFT;
-    C[o + 15] = 0;
-    C[o + 16] = this.seed;
-    C[o + 17] = this.p1;
+    C[o + 12] = this.fade * (0.3 + 0.7 * g);
+    C[o + 13] = this.hole ? s.row : -1;
+    C[o + 14] = C[o + 15] = 0;
+    C[o + 16] = this.seed + s.tag;
+    C[o + 17] = this.cool ? this.p1 * max(0.1, 1 - this.age / this.cool) : this.p1;
     C[o + 18] = this.p2;
-    C[o + 19] = 0;
+    C[o + 19] = C[o + 23] = 0;
   }
 }
-const TIS_BV = 256, // the most vertices something stiff has, and the most corners of triangles
-  TIS_BI = 1200;
+const TIS_BV = 2600, // the most vertices something stiff has, and the most corners of triangles
+  TIS_BI = 15000;
 TisBit.sh = new TisShape(TIS_BV, TIS_BI);
-TisBit.tp = { s: 1 };
-function tisSpike(sh, o, rnd) {
-  const K = o.K || 3,
-    Rn = o.rings || 3,
-    d = vnorm(o.dir),
-    e1 = vnorm(vcross(d, abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])),
-    e2 = vcross(d, e1),
-    a0 = rnd() * TAU,
-    cr = [],
-    bend = o.bend || [0, 0, 0],
-    fl = o.flat || 1;
-  for (let j = 0; j < K; j++) cr.push([a0 + ((j + (rnd() - 0.5) * 0.5) / K) * TAU, 0.7 + 0.6 * rnd()]);
-  for (let j = 0; j < K; j++)
-    for (let i = 0; i < Rn; i++) {
-      const f = i / (Rn - 1),
-        r = lerp(o.r0, o.r1 || 0.0003, pow(f, o.tp || 1)),
-        P = o.paint(f, j),
-        sd = 0.8 + 0.4 * rnd();
-      let b = 0;
-      for (const C of [cr[j], cr[(j + 1) % K]]) {
-        const cx = cos(C[0]) * r * C[1],
-          sy = sin(C[0]) * r * C[1] * fl,
-          g = o.len * f;
-        b = sh.put(o.base[0] + d[0] * g + bend[0] * f * f + e1[0] * cx + e2[0] * sy, o.base[1] + d[1] * g + bend[1] * f * f + e1[1] * cx + e2[1] * sy, o.base[2] + d[2] * g + bend[2] * f * f + e1[2] * cx + e2[2] * sy, j * 0.013 + (C === cr[j] ? 0 : r * 1.5), g, P, sd);
-      }
-      if (i) sh.quad(b - 3, b - 2, b, b - 1);
-    }
-}
-// a flat broken piece standing at a slant: o: org, a, b (the two ways it lies), ra, rb, th, n corners, top, under, rim paints
-function tisPlate(sh, o, rnd) {
-  const n = o.n || 6,
-    a = vnorm(o.a),
-    c = vnorm(vcross(a, o.b)),
-    b = vcross(c, a),
-    pts = [],
-    h = o.th * 0.5,
-    at = (p, s) => [o.org[0] + a[0] * p[0] + b[0] * p[1] + c[0] * s, o.org[1] + a[1] * p[0] + b[1] * p[1] + c[1] * s, o.org[2] + a[2] * p[0] + b[2] * p[1] + c[2] * s];
-  for (let j = 0; j < n; j++) {
-    const g = ((j + (rnd() - 0.5) * 0.7) / n) * TAU,
-      k = 0.55 + 0.7 * rnd();
-    pts.push([cos(g) * o.ra * k, sin(g) * o.rb * k]);
-  }
-  for (const s of [1, -1]) {
-    const P = s > 0 ? o.top : o.under,
-      q = at([0, 0], h * s * 1.3),
-      c0 = sh.put(q[0], q[1], q[2], 0, 0, P, 1);
-    for (let j = 0; j < n; j++) {
-      const q = at(pts[j], h * s);
-      sh.put(q[0], q[1], q[2], pts[j][0], pts[j][1], P, 0.85 + 0.3 * rnd());
-    }
-    for (let j = 0; j < n; j++) s > 0 ? sh.tri(c0, c0 + 1 + j, c0 + 1 + ((j + 1) % n)) : sh.tri(c0, c0 + 1 + ((j + 1) % n), c0 + 1 + j);
-  }
-  for (let j = 0; j < n; j++) {
-    const p = pts[j],
-      q = pts[(j + 1) % n],
-      v = sh.nv,
-      sd = 0.75 + 0.5 * rnd(),
-      w = [at(p, h), at(p, -h), at(q, -h), at(q, h)];
-    for (let k = 0; k < 4; k++) sh.put(w[k][0], w[k][1], w[k][2], j * 0.02 + (k > 1 ? 0.01 : 0), k === 1 || k === 2 ? o.th : 0, o.rim, sd);
-    sh.quad(v, v + 1, v + 2, v + 3);
-  }
-}
-// a strip that curls: a petal of plate bent out, a shaving of wax, a slab of wood lifted off the grain. o: org, dir (the way it grows at the root),
-// up (which way its outer face looks there), len, w0, w1, th, curl (how far it has rolled by its end), rings, top, under, rim, jag
-function tisRibbon(sh, o, rnd) {
-  const Rn = o.rings || 6,
-    dir = vnorm(o.dir),
-    up = vnorm(vmad(o.up, dir, -vdot(o.up, dir))),
-    side = vcross(up, dir),
-    c = o.org.slice(),
-    seg = o.len / (Rn - 1),
-    h = o.th * 0.5,
-    v0 = sh.nv;
-  let lean = 0;
-  for (let i = 0; i < Rn; i++) {
-    const f = i / (Rn - 1),
-      g = o.curl * f * (o.ease ? f : 1),
-      cg = cos(g),
-      sg = sin(g),
-      nr = [up[0] * cg - dir[0] * sg, up[1] * cg - dir[1] * sg, up[2] * cg - dir[2] * sg],
-      w = lerp(o.w0, o.w1, pow(f, o.tp || 1)) * (i && i < Rn - 1 ? 1 + (o.jag || 0) * (rnd() - 0.5) : 1) * 0.5;
-    if (i) {
-      const gm = o.curl * (f - 0.5 / (Rn - 1)) * (o.ease ? f : 1);
-      for (let k = 0; k < 3; k++) c[k] += (dir[k] * cos(gm) + up[k] * sin(gm)) * seg;
-      lean += (o.skew || 0) * seg * (rnd() - 0.3);
-    }
-    const T = o.top(f),
-      Un = o.under(f),
-      E = o.rim(f),
-      sd = 0.85 + 0.3 * rnd();
-    // top left and right, under left and right, then the two edges with corners of their own
-    for (let k = 0; k < 8; k++) {
-      const s = k === 0 || k === 2 || k === 4 || k === 5 ? -1 : 1,
-        t = k < 2 || k === 4 || k === 6 ? 1 : -1;
-      sh.put(c[0] + side[0] * (w * s + lean) + nr[0] * h * t, c[1] + side[1] * (w * s + lean) + nr[1] * h * t, c[2] + side[2] * (w * s + lean) + nr[2] * h * t, w * s + (k > 3 ? 0.3 : 0), f * o.len, k < 2 ? T : k < 4 ? Un : E, sd);
-    }
-    if (i) {
-      const b = v0 + i * 8,
-        a = b - 8;
-      sh.quad(a, b, b + 1, a + 1);
-      sh.quad(a + 2, a + 3, b + 3, b + 2);
-      sh.quad(a + 4, a + 5, b + 5, b + 4);
-      sh.quad(a + 6, b + 6, b + 7, a + 7);
-    }
-  }
-  // the end is closed
-  const e = v0 + (Rn - 1) * 8;
-  sh.quad(e + 4, e + 5, e + 7, e + 6);
-}
 // ───── a lump knocked clean out: skin on one face, a rind of fat, torn flesh behind. It flies, lands, and lies there
-// ───── a lump knocked clean out: skin on one face, a rind of fat, torn flesh behind. It flies, lands, and lies there
-const TIS_LS = 10,
-  TIS_LR = 6;
+const TIS_LS = 22,
+  TIS_LR = 9;
 class TisChunk {
   constructor(row) {
     this.row = row;
-    this.ix = new Uint16Array(TIS_LS * TIS_LR * 6);
+    this.ix = new Uint16Array(TIS_LS * TIS_LR * 6 + 60);
     this.x = [0, 0, 0];
     this.v = [0, 0, 0];
     this.w = [0, 0, 0];
@@ -2088,69 +2656,64 @@ class TisChunk {
     this.on = false;
     this.v0 = this.vn = this.ni = 0;
   }
-  // o: a, b, c half sizes (c through the skin), skin, fat, flesh paints, blood, v
+  // o: a, b, c half sizes (c through the skin), skin: its paint, blood, u: what is inside it, as Tissue.inside has it for the shader, v
   make(site, o, rnd) {
     const sh = TisBit.sh,
-      S = TIS_LS,
+      S = R.q > 1 ? TIS_LS : R.q ? 16 : 12,
       Rn = TIS_LR,
-      out = [];
+      // hide draws itself together as soon as nothing holds it: the piece is bent, up at two sides and down at the others
+      c1 = 0.35 + 0.4 * rnd(),
+      c2 = 0.15 + 0.35 * rnd(),
+      w = [0, 0, 0, 0, 0, 0].map(() => rnd() * TAU),
+      // its outline wanders, and so does its underside
+      rim = a => 1 + 0.2 * sin(a + w[0]) + 0.15 * sin(2 * a + w[1]) + 0.12 * sin(3 * a + w[2]) + 0.05 * sin(5 * a + w[5]),
+      low = a => 1 + 0.28 * sin(a + w[3]) + 0.2 * sin(2 * a + w[4]),
+      // ring by ring from the middle of its skin over the edge to the middle of its raw side: how far out, how high, and how far from the edge of the skin
+      Z = [[0.45, 0.34, 1], [0.82, 0.27, 1], [1, 0.12, 1], [1, 0.12, 0], [1.04, -0.04, -0.16], [1.04, -0.04, 0.1], [0.97, -0.38, 0.5], [0.6, -0.84, 1.1], [0.02, -1, 1.6]];
     sh.clear();
-    for (let j = 0; j < S; j++) out.push(0.7 + 0.55 * rnd());
-    const top = sh.put(0, 0, o.c * 0.42, 0, 0, o.skin, 1);
-    for (let i = 1; i <= Rn; i++) {
-      const g = (i / (Rn + 1)) * PI,
-        z = cos(g),
-        rr = sin(g),
-        P = i === 1 ? o.skin : i === 2 ? o.fat : i === 3 ? tisMix(o.fat, o.flesh, 0.6) : o.flesh;
-      for (let j = 0; j < S; j++) {
-        const a = ((j + (i > 2 ? (rnd() - 0.5) * 0.5 : 0)) / S) * TAU,
-          k = out[j] * (i > 2 ? 0.75 + 0.5 * rnd() : i === 2 ? 1.04 : 1),
-          x = cos(a) * rr * k * o.a,
-          y = sin(a) * rr * k * o.b;
-        sh.put(x, y, (z > 0 ? z * 0.5 : z * (0.7 + 0.6 * rnd())) * o.c, x, y, P, i > 1 ? 0.75 + 0.5 * rnd() : 1);
+    const top = sh.put(0, 0, o.c * 0.36, 0, 0, o.skin, 1, 0, 0, 1, o.a);
+    for (let i = 0; i < Rn; i++)
+      for (let j = 0; j <= S; j++) {
+        const a = (j / S) * TAU,
+          k = rim(a) * Z[i][0],
+          x = cos(a) * k * o.a,
+          y = sin(a) * k * o.b,
+          z = o.c * (Z[i][1] * (i > 5 ? low(a) : 1) + c1 * pow(x / o.a, 2) - c2 * pow(y / o.b, 2)),
+          w = Z[i][2];
+        sh.put(x, y, z, x, y, o.skin, 1, x + z * 0.7, y + z * 0.7, i > 4 ? -1 : 1, i < 3 ? (1 - Z[i][0]) * o.a + 1e-4 : w * o.c - (i < 5 ? 1e-4 : 0));
       }
-    }
-    const bot = sh.put((rnd() - 0.5) * o.a * 0.5, (rnd() - 0.5) * o.b * 0.5, -o.c * (0.8 + 0.4 * rnd()), 0.1, 0.1, o.flesh, 0.8);
-    for (let j = 0; j < S; j++) {
-      const k = (j + 1) % S;
-      sh.tri(top, 1 + j, 1 + k);
-      for (let i = 0; i < Rn - 1; i++) sh.quad(1 + i * S + j, 1 + (i + 1) * S + j, 1 + (i + 1) * S + k, 1 + i * S + k);
-      sh.tri(bot, 1 + (Rn - 1) * S + k, 1 + (Rn - 1) * S + j);
+    for (let j = 0; j < S; j++) sh.tri(top, 1 + j, 2 + j);
+    for (let i = 0; i < Rn - 1; i++) {
+      if (i === 2 || i === 4) continue; // the edge of the skin, and that of the cut face, are there twice, once for either side of it
+      const b = 1 + i * (S + 1);
+      for (let j = 0; j < S; j++) sh.quad(b + j, b + S + 1 + j, b + S + 2 + j, b + 1 + j);
     }
     sh.normals();
+    // where the ring closes, and where skin and raw side meet, they are one surface
+    const P = sh.lp,
+      N = sh.ln,
+      one = (a, b) => {
+        const v = vnorm([N[a * 3] + N[b * 3], N[a * 3 + 1] + N[b * 3 + 1], N[a * 3 + 2] + N[b * 3 + 2]]);
+        for (let c = 0; c < 3; c++) N[a * 3 + c] = N[b * 3 + c] = v[c];
+      };
+    for (let i = 0; i < Rn; i++) one(1 + i * (S + 1), 1 + i * (S + 1) + S);
+    for (const i of [2, 4]) for (let j = 0; j <= S; j++) one(1 + i * (S + 1) + j, 1 + (i + 1) * (S + 1) + j);
     const B = TisBuf,
       vn = sh.nv,
       v0 = B.take(vn, Tissue.all),
-      T = TisBit.tp,
-      tb = sh.tb,
-      P = sh.lp,
-      N = sh.ln;
+      W = sh.vt;
     if (v0 < 0) return false;
     this.v0 = v0;
     this.vn = vn;
     B.md = 2;
-    B.kd = 0;
+    B.kd = 1;
     B.row = this.row;
-    for (let v = 0, i = 0; v < vn; v++, i += 3) {
-      const q = v * 20;
-      T.r = tb[q + 8];
-      T.g = tb[q + 9];
-      T.b = tb[q + 10];
-      T.rough = tb[q + 11];
-      T.ao = tb[q + 12];
-      T.metal = tb[q + 13];
-      T.em = tb[q + 14];
-      T.sss = tb[q + 15];
-      T.coat = tb[q + 16];
-      T.fuzz = tb[q + 17];
-      T.thr = tb[q + 18];
-      T.layer = tb[q + 19];
-      T.cut = 0;
-      B.put(v0 + v, P[i], P[i + 1], P[i + 2], 0, N[i], N[i + 1], N[i + 2], T, 1, sh.tf[v * 5], sh.tf[v * 5 + 1], P[i], P[i + 1], 1, 1, 0, 0);
-    }
+    for (let v = 0, i = 0; v < vn; v++, i += 3) B.put(v0 + v, P[i], P[i + 1], P[i + 2], 0, N[i], N[i + 1], N[i + 2], sh.paint(v), 1, sh.tf[v * 5], sh.tf[v * 5 + 1], W[v * 4], W[v * 4 + 1], W[v * 4 + 2], W[v * 4 + 3], 0, 0);
     for (let i = 0; i < sh.ni; i++) this.ix[i] = sh.ix[i] + v0;
     this.ni = sh.ni;
     B.send(v0, vn);
+    this.u = o.u;
+    this.seed = rnd();
     this.pts.set([o.a, 0, 0, -o.a, 0, 0, 0, o.b, 0, 0, -o.b, 0, 0, 0, o.c * 0.5, 0, 0, -o.c]);
     this.r = max(o.a, o.b);
     vcopy(this.x, vmad(site.X, site.N, 0.02 + o.c));
@@ -2194,9 +2757,9 @@ class TisChunk {
     // it sheds as it goes
     this.dt -= dt;
     if (this.wet > 0 && this.dt <= 0 && !this.rest) {
-      this.dt = 0.05 + 0.08 * random();
+      this.dt = 0.05 + 0.08 * tisDie();
       this.wet -= 0.07;
-      Spill.bead(this.bid, this.x[0], this.x[1], this.x[2], this.v[0] * 0.5 + rnd(-0.3, 0.3), this.v[1] * 0.5, this.v[2] * 0.5 + rnd(-0.3, 0.3), rnd(0.004, 0.009), 1.6, 0);
+      Spill.bead(this.bid, this.x[0], this.x[1], this.x[2], this.v[0] * 0.5 + tisAny(-0.3, 0.3), this.v[1] * 0.5, this.v[2] * 0.5 + tisAny(-0.3, 0.3), tisAny(0.004, 0.009), 1.6, 0);
     }
   }
   sub(h) {
@@ -2253,8 +2816,8 @@ class TisChunk {
       if (vn < -1 && this.t - (this.kt || -1) > 0.12) {
         this.kt = this.t;
         const kk = min(1, -vn * 0.2);
-        Snd.play('thudFlesh', { p: [x, g, z], v: 0.12 + 0.25 * kk, r: 1.7 + 0.3 * random() });
-        if (this.wet > 0 && g >= 0) Stains.add(x, z, rnd(0.6, 1.1) * this.r * (0.8 + kk), { blood: this.blood, dir: atan2(v[2], v[0]), long: 1.4, tail: 0.6 });
+        Snd.play('thudFlesh', { p: [x, g, z], v: 0.12 + 0.25 * kk, r: 1.7 + 0.3 * tisDie() });
+        if (this.wet > 0 && g >= 0) Stains.add(x, z, tisAny(0.6, 1.1) * this.r * (0.8 + kk), { blood: this.blood, dir: atan2(v[2], v[0]), long: 1.4, tail: 0.6 });
       }
       const ut = [u[0], 0, u[2]],
         ul = hypot(ut[0], ut[2]),
@@ -2265,9 +2828,9 @@ class TisChunk {
         v[c] += J[c];
         w[c] += T[c] * ii;
       }
-      if (ul > 0.6 && this.wet > 0 && g >= 0 && random() < 0.2) {
+      if (ul > 0.6 && this.wet > 0 && g >= 0 && tisDie() < 0.2) {
         this.wet -= 0.05;
-        Stains.add(x, z, rnd(0.02, 0.04), { kind: 'drag', blood: this.blood, dir: atan2(v[2], v[0]), long: 1.8, k: 0.6 });
+        Stains.add(x, z, tisAny(0.02, 0.04), { kind: 'drag', blood: this.blood, dir: atan2(v[2], v[0]), long: 1.8, k: 0.6 });
       }
     }
     const wl = vlen(w);
@@ -2304,8 +2867,10 @@ class TisChunk {
     C[o + 10] = 1 - 2 * (x * x + y * y);
     C[o + 11] = X[2];
     C[o + 12] = this.fade;
-    C[o + 13] = C[o + 14] = C[o + 15] = 0;
-    C[o + 16] = C[o + 17] = C[o + 18] = C[o + 19] = 0;
+    C[o + 13] = -1;
+    C[o + 14] = C[o + 15] = 0;
+    C[o + 16] = this.seed;
+    C.fill(0, o + 17, o + 24);
   }
 }
 const vnorm4 = q => {
@@ -2316,7 +2881,8 @@ const vnorm4 = q => {
 const Tissue = {
   eye: [0, 0, 0],
   px: 0.0012,
-  rare: 1, // how often the rare things happen (the test rigs turn it up)
+  rare: 1, // how often the rare things happen, and what comes out of a belly then (gut roe liver lung, or null: as it falls out). For the test rigs
+  what: null,
   ready: false,
   live: 0,
   dirty: true, // the list of triangles must be made again: something was made or has gone
@@ -2326,15 +2892,16 @@ const Tissue = {
   all: [],
   Z: [0, 0, 0, 0],
   W1: [1, 1, 1],
-  I0: new Float32Array(16),
   init() {
     const q = R.q,
       B = TisBuf,
-      ns = [5, 9, 13][q],
-      nc = [12, 26, 40][q],
+      nw = [10, 16, 24][q],
+      ns = [5, 10, 16][q],
+      nf = [1, 4, 7][q],
+      nc = [14, 30, 46][q],
       nb = [10, 20, 32][q],
       nk = [3, 6, 9][q];
-    B.init([9000, 22000, 40000][q], [42000, 100000, 180000][q], ns * TIS_SR + nc * 2 + nb + nk);
+    B.init([10000, 24000, 44000][q], [44000, 110000, 200000][q], nw * 3 + (ns + nf) * TIS_SR + nc * 2 + nb + nk);
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     this.vb = gl.createBuffer();
@@ -2360,10 +2927,12 @@ const Tissue = {
     gl.bindVertexArray(null);
     this.tex = texture({ w: TIS_CW, h: B.rows, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     R.P.tissue = new Program('tissue', VS_TISSUE, FS_TISSUE, (R.Q.hq ? 'HQ=1 ' : '') + (R.Q.wet ? 'WETREF=' + R.Q.wet + ' GLOW=1 ' : '') + (R.Q.balls ? 'BALLS=' + R.Q.balls + ' ' : '') + 'SKIN=1 CUT=1');
-    this.sites = Array.from({ length: [10, 16, 24][q] }, () => new TisSite());
+    this.pic = TisPic.paint();
+    this.sites = Array.from({ length: nw }, (_, i) => new TisSite(i * 3));
     this.items = [];
-    let row = 0;
+    let row = nw * 3;
     for (let i = 0; i < ns; i++, row += TIS_SR) this.items.push(new TisSheet(row));
+    for (let i = 0; i < nf; i++, row += TIS_SR) this.items.push(new TisFilm(row));
     for (let i = 0; i < nc; i++, row += 2) this.items.push(new TisChain(row));
     for (let i = 0; i < nb; i++, row++) this.items.push(new TisBit(row));
     this.chunks = [];
@@ -2407,11 +2976,20 @@ const Tissue = {
   // a new wound must find things to grow: the oldest growths give theirs up, at the moment of the blow when nobody is looking at them
   room() {
     for (let t = 0; t < 6; t++) {
-      const free = [0, 0, 0];
+      const free = [0, 0, 0, 0];
       for (const x of this.items) if (!x.on) free[x.kind]++;
-      if (free[0] >= 2 && free[1] >= (R.q ? 6 : 4) && free[2] >= (R.q ? 5 : 3) && this.sites.some(s => !s.on)) return;
-      let old = null;
-      for (const s of this.sites) if (s.on && (!old || s.born < old.born)) old = s;
+      if (free[0] >= 2 && free[1] >= (R.q ? 8 : 5) && free[2] >= (R.q ? 5 : 3) && free[3] >= (R.q ? 1 : 0) && this.sites.some(s => !s.on)) return;
+      // the oldest goes, but one nobody is looking at before one in view
+      let old = null,
+        b = 0;
+      const E = this.eye,
+        C = R.cam && R.cam.fwd;
+      for (const s of this.sites) {
+        if (!s.on) continue;
+        const d = [s.X[0] - E[0], s.X[1] - E[1], s.X[2] - E[2]],
+          k = s.born - (vdot(d, d) > 100 || (C && vdot(d, C) < 0) ? 1e6 : 0);
+        if (!old || k < b) ((old = s), (b = k));
+      }
       if (!old) return;
       for (const x of this.items) if (x.on && x.site === old) x.on = false;
       old.on = false;
@@ -2432,7 +3010,7 @@ const Tissue = {
     this.dirty = true;
     return x;
   },
-  // what body h is made of inside and what runs in it, as the tables have it, and as the four colours the shader paints raw edges with
+  // what body h is made of inside and what runs in it, as the tables have it, and as the five colours the shader paints raw edges with
   inside(h) {
     const b = h.spill || (h.def && h.def.blood);
     if (h.tisIn && h.tisIn.b === b) return h.tisIn;
@@ -2444,412 +3022,13 @@ const Tissue = {
       bc = bl.c2 ? tisMix3(bl.col, bl.c2, 0.5) : bl.col,
       ft = I.fat[3] === undefined ? INSIDE[is].fat[3] : I.fat[3],
       soft = clamp(ft / 0.012, 0.3, 1.5) * (I.sss > 0.3 ? 1 : 0.3), // how soft and how nearly clear its fat is
-      u = new Float32Array([I.fat[0], I.fat[1], I.fat[2], clamp(ft * 0.12, 0.0006, 0.006), I.flesh[0], I.flesh[1], I.flesh[2], clamp(I.sss - 0.3, 0, 0.7) * min(1, soft), bc[0], bc[1], bc[2], bl.glow || 0, I.deep[0], I.deep[1], I.deep[2], 0.0012]);
-    return (h.tisIn = { b, is, I, bl, bc, ft, soft, u });
-  },
-  // a hinge along one lip, from u0 to u1 of the wound's length. The sheet lay towards the middle of the wound from there. drag: how far its free edge
-  // was carried along the cut, the way the blade went
-  lip(site, o, u0, u1, side, lenAt, drag = 0) {
-    const nu = o.nu;
-    o.hx = [];
-    o.hy = [];
-    o.dx = [];
-    o.dy = [];
-    o.len = [];
-    o.shut = [];
-    o.skew = [];
-    for (let i = 0; i < nu; i++) {
-      const g = i / (nu - 1),
-        u = lerp(u0, u1, g),
-        hw = site.half(u);
-      o.skew.push(side * ((g - 0.5) * (u1 - u0) * site.L * (o.taper === undefined ? 0.55 : o.taper) - drag)); // narrower at its free edge than at its root
-      o.hx.push(site.mid(u) + side * (hw + 0.0004));
-      o.hy.push(u * site.L);
-      o.dx.push(-side);
-      o.dy.push(0);
-      o.len.push(max(0.003, lenAt(g, hw)));
-      o.shut.push(hw);
-    }
-    return o;
-  },
-  // ── what grows out of wound w. Little, and each thing because of how the blow fell: how long and how deep it cut, which way it slanted and travelled,
-  // how hard it was, what kind of blow, and what it met
-  grow(w, pw, blow) {
-    const lvl = Wounds.level;
-    if (lvl === 'none') return;
-    w.tis = w.seed;
-    w.tisL = w.L;
-    for (const s of this.sites) if (s.on && s.w === w && !s.gone) s.gone = 1; // torn wider: what grew before goes, and it grows again
-    this.room();
-    const site = this.sites.find(s => !s.on);
-    if (!site || !site.open(w)) return;
-    site.n = 0;
-    site.born = ++this.clock;
-    const rnd = tisRand(w.seed),
-      h = w.h,
-      In = this.inside(h),
-      I = In.I,
-      inn = In.is,
-      bl = In.bl,
-      m = site.matter,
-      M = MATTER[m],
-      q = R.q,
-      full = lvl === 'full',
-      wetIn = inn === 'meat' || inn === 'drowned' || inn === 'blubber' || inn === 'jelly' || inn === 'light' || inn === 'mantle' || inn === 'marrow',
-      fleshy = (m === 'skin' || m === 'flesh') && wetIn,
-      L = site.L,
-      W = site.W,
-      D = site.D,
-      kind = w.kind,
-      long = 2 * L,
-      sz = clamp(max(L, W) / 0.05, 0.35, 1.25), // small wounds grow small things
-      heavy = pw >= 1.5,
-      lean = w.lean || 0,
-      burnt = clamp(max(w.char || 0, (w.heat || 0) * 0.6), 0, 1),
-      glow = inn === 'jelly' || inn === 'light' ? 0.3 : 0,
-      io = { rough: I.rough, sss: I.sss, coat: I.coat, tex: I.tex, s: I.s, em: glow },
-      fat = tisPaint(I.fat, { ...io, rough: min(1, I.rough + 0.12), coat: I.coat * 0.7 }),
-      flesh = tisPaint(I.flesh, io),
-      wet = tisPaint(In.bc, { rough: 0.1, coat: 1 }),
-      fresh = tisPaint(vmul(M.c, 1.15), { rough: min(1, M.rough + 0.1), metal: M.metal || 0, tex: M.tex, s: M.s }),
-      inLayer = max(0, LAYERS.indexOf(I.tex)),
-      rr = (a, b) => a + (b - a) * rnd(),
-      pick = () => (rnd() < 0.5 ? -1 : 1),
-      sheet = o => this.add(site, 0, x => x.make(site, o, rnd)),
-      chain = o => this.add(site, 1, x => x.make(site, o, rnd)),
-      bit = (x, y, shut, o, build) => this.add(site, 2, b => b.make(site, x, y, shut, build, o)),
-      // a place on a lip: [x, y, half width there]
-      onLip = (side, u = rr(-0.85, 0.85), k = 1) => [site.mid(u) + side * site.half(u) * k, u * L, site.half(u)],
-      // which end of the wound is the lower one, as the body stands now: what hangs, hangs from there
-      low = site.T[1] > 0 ? -1 : 1,
-      // how far the free edge of what the blade lifted was carried along with it
-      drag = kind === 'cut' || kind === 'tear' ? clamp(0.012 * pw, 0, 0.03) : 0;
-    // wounds that lie on one another: what the first grew stands in the way of the rest, and a place hacked again and again is pulp, not a row of flaps
-    let crowd = 0;
-    for (const o of this.sites) if (o.on && o !== site && o.h === h && !o.gone && hypot(o.c[0] - site.c[0], o.c[1] - site.c[1], o.c[2] - site.c[2]) < (o.L + L) * 0.8) crowd++;
-    // ── hide that hangs. A nick grows nothing, or at most one soft lip; a cut lifts one flap, on the side the blade went in under; only a long gash or
-    // a heavy blow lifts a second; a blow that burst the skin folds two or three petals of it outward
-    if (fleshy && full && crowd < 2) {
-      const th0 = clamp(In.ft * 0.5 + 0.006, 0.006, 0.014) * (1 - 0.3 * burnt),
-        soft = In.soft,
-        kf = lerp(0.42, 0.2, min(1, soft / 1.5)) * (1 + burnt),
-        base = { th0, th1: th0 * 0.42, is: 1, flesh: true, inLayer, inS: I.s, top: null, soft, fringe: q ? 0.003 : 0, coarse: !q, grav: 1, damp: lerp(2.6, 1.7, min(1, soft)), k0: kf, k1: kf * 0.8 },
-        nuB = q > 1 ? 7 : q ? 6 : 4,
-        nvB = q ? 6 : 5,
-        // a tongue of hide rooted on the lip about uc: as wide as wd metres at its root, len long
-        hide = (uc, wd, side, len, o) => {
-          const us = min(wd / (2 * L), 0.92 - abs(uc));
-          return sheet(this.lip(site, { ...base, ...o }, uc - us, uc + us, side, g => len * (0.4 + 0.6 * pow(sin(PI * g), 0.5)) * rr(0.82, 1.1), drag * rr(0.5, 1.2)));
-        };
-      if (kind === 'crush') {
-        if (max(L, W) > 0.016) {
-          const n = (q ? 2 : 1) + (heavy && q > 1 ? 1 : 0) + (rnd() < 0.35 && q ? 1 : 0),
-            a0 = rnd() * TAU;
-          for (let p = 0; p < n; p++) {
-            const nu = q ? 5 : 4,
-              o = { ...base, nu, nv: 5, sub: q > 1 ? 3 : 2, hx: [], hy: [], dx: [], dy: [], len: [], skew: [], open: rr(1.5, 2.4), curl: rr(0.3, 0.8), pop: 1.5, rag: 0.3 },
-              aw = (TAU / max(3, n)) * rr(0.42, 0.7);
-            for (let i = 0; i < nu; i++) {
-              const g = i / (nu - 1),
-                a = a0 + ((p + rr(-0.15, 0.15)) / n) * TAU + (g - 0.5) * aw,
-                cx = sin(a) * W * 0.96,
-                cy = cos(a) * L * 0.96,
-                l = hypot(cx, cy) || 1;
-              o.hx.push(cx);
-              o.hy.push(cy);
-              o.dx.push(-cx / l);
-              o.dy.push(-cy / l);
-              o.len.push(max(0.008, min(l * 0.75, 0.04) * (0.5 + 0.5 * (1 - abs(g * 2 - 1))) * rr(0.75, 1.05)));
-              o.skew.push(-(g - 0.5) * aw * l * 0.75);
-            }
-            sheet(o);
-          }
-        }
-      } else if (long < 0.035 || kind === 'stab') {
-        // a nick, or the mouth of a thrust: one small soft lip, and that not always
-        if (D > 0.006 && rnd() < (heavy ? 0.6 : 0.3)) hide(rr(-0.2, 0.2), long * rr(0.45, 0.7), abs(lean) > 0.1 ? sign(lean) : pick(), clamp(W * 0.8 + 0.004, 0.005, 0.011), { nu: 4, nv: 5, sub: 2, open: rr(1.1, 1.9), curl: rr(0.2, 0.5), rag: 0.12, fringe: 0, th0: th0 * 0.7, th1: th0 * 0.4, k0: 0.6, k1: 0.5 });
-      } else {
-        const side = abs(lean) > 0.1 ? sign(lean) : pick(),
-          under = abs(lean) > 0.25, // the blade went in under this lip: what it lifted is folded right back
-          len = clamp(W * 0.5 + abs(lean) * D * 0.5 + 0.012, 0.014, 0.045) * rr(0.85, 1.15) * (heavy ? 1.25 : 1) * (kind === 'tear' ? 1.25 : 1),
-          uc = rr(-0.35, 0.35);
-        if (crowd ? under && rnd() < 0.5 : under || heavy || rnd() < 0.55)
-          hide(uc, len * rr(1.4, 2.6), side, len, { nu: nuB, nv: nvB, sub: q > 1 ? 3 : 2, open: under ? rr(1.4, 2.2) : rr(0.9, 1.7), curl: rr(0.45, 0.85) * (1 + burnt), pop: 1, rag: kind === 'tear' ? 0.34 : 0.2 });
-        if (long > 0.09 && q && !crowd && (heavy || rnd() < 0.5)) {
-          const l2 = len * rr(0.45, 0.7);
-          hide(clamp(uc + pick() * rr(0.4, 0.6), -0.75, 0.75), l2 * rr(1.2, 2.2), rnd() < 0.6 ? -side : side, l2, { nu: 5, nv: 5, sub: 2, open: rr(0.9, 2.1), curl: rr(0.4, 0.9), pop: 0.6, th0: th0 * 0.8, th1: th0 * 0.35 });
-        }
-      }
-    } else if (m === 'cloth' || m === 'leather' || m === 'silt') {
-      const stiff = m === 'leather',
-        n = stiff ? 1 : long < 0.035 ? (rnd() < 0.5 ? 1 : 0) : min(q ? 3 : 2, 1 + round(L * 14 * rr(0.6, 1.2))),
-        inner = stiff ? tisPaint(vmul(M.c, 1.5), { rough: 0.95, tex: 'LEATHER', s: 6 }) : null;
-      for (let i = 0; i < n; i++) {
-        const uc = n > 1 ? lerp(-0.6, 0.6, i / (n - 1)) + rr(-0.15, 0.15) : rr(-0.4, 0.4),
-          us = clamp((stiff ? rr(0.02, 0.04) : rr(0.012, 0.03)) / L, 0.08, 0.5),
-          len = stiff ? rr(0.02, 0.045) : rr(0.03, 0.09) * (kind === 'stab' ? 0.5 : 1) * sz,
-          bp = inner || site.paintAt(...onLip(pick(), uc)),
-          o = {
-            nu: stiff ? 4 : q ? 5 : 4,
-            nv: q ? 6 : 5,
-            sub: 2,
-            coarse: !q,
-            is: stiff ? 0 : 3,
-            th0: stiff ? 0.004 : 0.0018,
-            th1: stiff ? 0.003 : 0.0012,
-            open: stiff ? rr(0.7, 1.5) : rr(0.5, 2.2),
-            curl: stiff ? rr(0.05, 0.25) : rr(-0.2, 0.3),
-            k0: stiff ? 0.8 : 0.25,
-            k1: stiff ? 0.6 : 0.03,
-            under: bp,
-            top: null,
-            damp: stiff ? 3 : 3.5,
-            pop: 0.8,
-            rag: stiff ? 0.15 : 0.3,
-            taper: stiff ? 0.55 : 0.2,
-          };
-        sheet(this.lip(site, o, uc - us, uc + us, pick(), g => len * rr(0.7, 1.1), drag));
-      }
-    }
-    // ── threads, yarns, strands of rope that have come unlaid
-    if (m === 'cloth' || m === 'rope' || m === 'silt') {
-      const rope = m === 'rope',
-        n = long < 0.03 ? (rope ? 2 : 1) : min(rope ? 7 : 4, round((2 + L * (rope ? 30 : 20)) * (q ? 1 : 0.6)));
-      for (let i = 0; i < n; i++) {
-        const side = pick(),
-          p = onLip(side, undefined, 0.95),
-          bp = site.paintAt(p[0], p[1]),
-          tip = rope ? tisMix(bp, fresh, 0.5) : bp,
-          len = rope ? rr(0.03, 0.08) : rr(0.02, 0.07),
-          r0 = rope ? rr(0.0022, 0.004) : 0.0006,
-          tw = rr(-9, 9),
-          ph = rnd() * TAU,
-          ox = side * rr(0.2, 0.9),
-          oy = rr(-0.5, 0.5);
-        chain({
-          n: rope ? 7 : 6,
-          K: rope ? (q ? 5 : 4) : 3,
-          sub: 2,
-          is: rope ? 4 : 0,
-          a: [p[0], p[1], 0.001, p[2] * 0.95],
-          len,
-          r: f => r0 * (rope ? 1 - 0.8 * f : 1),
-          paint: f => (f > 0.6 ? tip : bp),
-          thin: rope ? 0.4 : 0.7,
-          tip: rope ? 0.3 : 1,
-          grav: rope ? 0.5 : 0.5,
-          damp: rope ? 3 : 5,
-          // it springs out of the lay it was twisted in, still curled
-          rest: (k, f) => [(ox * f + sin(f * tw + ph) * 0.18 * f) * len, (oy * f + cos(f * tw + ph) * 0.18 * f) * len, f * len * 0.75],
-          stiff: f => (rope ? 0.35 * (1 - f) + 0.06 : 0.1 * (1 - f)),
-          wrap: 3,
-        });
-      }
-    }
-    // ── what is hard breaks, and the pieces stand in the wound
-    if (m === 'wood') {
-      const n = long < 0.03 ? 1 : min(q ? 4 : 2, 1 + round(L * 16 * rr(0.6, 1.2))),
-        pale = tisPaint(vmul(INSIDE.wood.fat, 1.5), { rough: 0.8, tex: 'WOOD', s: 3 });
-      for (let i = 0; i < n; i++) {
-        const side = pick(),
-          p = onLip(side, undefined, rr(0.75, 1.15)),
-          bp = site.paintAt(p[0], p[1]),
-          along = pick(),
-          len = rr(0.03, 0.08) * (kind === 'crush' ? 0.8 : 1) * sz;
-        // splinters run with the grain: along the cut, lifting
-        bit(p[0], p[1], p[2], {}, sh =>
-          tisSpike(sh, { base: [0, 0, -0.003], dir: [side * rr(0, 0.5), along * rr(0.5, 1), rr(0.25, 0.9)], len, r0: rr(0.0028, 0.006) * sqrt(sz), K: 3, rings: 4, flat: rr(0.4, 0.8), tp: 0.8, bend: [0, 0, len * rr(0, 0.3)], paint: (f, j) => (j === 0 ? bp : pale) }, rnd),
-        );
-      }
-    } else if (m === 'wax' || m === 'tar') {
-      const n = long < 0.03 ? (rnd() < 0.5 ? 1 : 0) : min(2, 1 + round(L * 8)),
-        wx = tisPaint(m === 'wax' ? vmul(M.c, 1.1) : M.c, { rough: M.rough, sss: m === 'wax' ? 1 : 0, coat: 0.5, tex: M.tex, s: M.s });
-      for (let i = 0; i < n; i++) {
-        const side = pick(),
-          p = onLip(side, undefined, 1),
-          bp = site.paintAt(p[0], p[1]);
-        bit(p[0], p[1], p[2], {}, sh =>
-          tisRibbon(sh, { org: [0, 0, 0], dir: [side * 0.5, rr(-0.4, 0.4), 0.8], up: [side, 0, 0], len: rr(0.025, 0.055) * sz, w0: rr(0.008, 0.016) * sz, w1: rr(0.003, 0.007) * sz, th: 0.0016, curl: rr(3.5, 8), rings: 9, top: () => bp, under: () => wx, rim: () => wx, skew: 0.5 }, rnd),
-        );
-      }
-    } else if (M.metal) {
-      const n = long < 0.03 ? (heavy ? 1 : 0) : min(q ? 3 : 2, 1 + round(L * 9 * rr(0.5, 1.2))),
-        inner = tisPaint(vmul(M.c, 0.45), { rough: 0.45, metal: 1, tex: M.tex, s: M.s }),
-        edge = tisPaint(vmul(M.c, 1.5), { rough: 0.12, metal: 1, tex: M.tex, s: M.s });
-      for (let i = 0; i < n; i++) {
-        const side = pick(),
-          p = onLip(side, kind === 'crush' ? undefined : rr(-0.7, 0.7), 1),
-          bp = site.paintAt(p[0], p[1]),
-          w0 = rr(0.012, 0.028) * sz;
-        bit(p[0], p[1], p[2], {}, sh =>
-          tisRibbon(sh, { org: [0, 0, -0.001], dir: [side * rr(-0.1, 0.5), rr(-0.3, 0.3), 1], up: [side, 0, 0.2], len: rr(0.014, 0.038) * sz, w0, w1: w0 * rr(0.1, 0.35), th: rr(0.0016, 0.0026), curl: rr(0.5, 1.7), rings: 5, tp: 1.3, jag: 0.3, top: () => bp, under: () => inner, rim: () => edge, skew: 0.4 }, rnd),
-        );
-      }
-    } else if (M.hard && m !== 'wood') {
-      const glass = m === 'glass',
-        n = long < 0.03 ? (rnd() < 0.5 ? 1 : 0) : min(q ? 4 : 2, 1 + round(L * 14 * rr(0.6, 1.2))),
-        gl_ = tisPaint(M.c, { rough: 0.05, coat: 1, thr: 0.5, tex: M.tex, s: M.s });
-      for (let i = 0; i < n; i++) {
-        const side = pick(),
-          inside = i > 1 && rnd() < 0.5,
-          p = onLip(side, undefined, inside ? rr(0.2, 0.7) : rr(0.85, 1.1)),
-          bp = site.paintAt(p[0], p[1]),
-          tilt = rr(0.3, 1.25);
-        bit(p[0], p[1], inside ? 0 : p[2], { hole: inside }, sh =>
-          glass
-            ? tisSpike(sh, { base: [0, 0, -0.003], dir: [side * cos(tilt), rr(-0.6, 0.6), sin(tilt)], len: rr(0.015, 0.05) * sz, r0: rr(0.004, 0.009) * sz, K: 3, rings: 3, flat: 0.22, paint: () => gl_ }, rnd)
-            : tisPlate(sh, { org: [0, 0, inside ? -min(D * 0.5, 0.012) : 0.002], a: [side * cos(tilt), rr(-0.5, 0.5), sin(tilt)], b: [rr(-0.3, 0.3), 1, 0], ra: rr(0.007, 0.02) * sz, rb: rr(0.005, 0.014) * sz, th: clamp(M.T * 0.3, 0.0022, 0.006), n: 5 + ((rnd() * 2) | 0), top: bp, under: fresh, rim: fresh }, rnd),
-        );
-      }
-    }
-    // ── the wet inside: a string or two of it still spans the gape where the gape is narrow, and in a deep gash a few bundles of muscle still hold
-    if (full && wetIn && D > 0.008 && long >= 0.03 && crowd < 2) {
-      if (kind !== 'stab' && W > 0.007) {
-        const n = min(q ? 3 : 1, round((0.6 + L * 14) * rr(0.6, 1.3)));
-        for (let i = 0; i < n; i++) {
-          // only where the gape is narrow enough for a string of flesh to have held: towards its ends, if it is wide
-          let u = rr(-0.8, 0.8);
-          for (let t = 0; t < 4 && site.half(u) > 0.028; t++) u = sign(u || 1) * lerp(abs(u), 1, 0.45);
-          if (site.half(u) > 0.034) continue;
-          // it holds between the walls, some way down: the gape is narrower there
-          const thick = D > 0.025 && i === 0, // the first in a deep gash is a bundle of muscle, not a string
-            dd = site.deep(u) * (thick ? rr(0.3, 0.5) : rr(0.12, 0.35)),
-            hw = site.half(u) * (1 - (0.7 * dd) / max(0.004, site.deep(u))),
-            mx = lerp(site.mid(u), site.floorX(u), (0.7 * dd) / max(0.004, site.deep(u))),
-            nk = q ? 8 : 6,
-            r0 = thick ? rr(0.002, 0.0034) : rr(0.0007, 0.0013),
-            P = thick ? tisMix(flesh, wet, 0.25) : tisMix(tisMix(flesh, fat, 0.5 * rnd()), wet, 0.3),
-            parts = !thick && rnd() < 0.5,
-            ph = rnd() * 9;
-          chain({
-            n: nk,
-            K: thick ? (q ? 6 : 4) : q ? 4 : 3,
-            sub: 2,
-            is: thick ? 4 : 2,
-            p2: 1,
-            a: [mx - hw, u * L, dd, site.half(u)],
-            b: [mx + hw, u * L + rr(-0.012, 0.012), dd, site.half(u)],
-            len: 2 * hw * (parts ? rr(0.5, 0.8) : rr(1.04, 1.2)),
-            // thick where it joins the walls, drawn thin between, and never quite even
-            r: f => r0 * (thick ? 0.55 + 1.3 * pow(abs(f * 2 - 1), 2) : 0.5 + 2.6 * pow(abs(f * 2 - 1), 2.5)) * (1 + 0.25 * sin(f * 17 + ph)),
-            paint: () => P,
-            brk: parts ? rr(1.05, 1.5) : 0,
-            weak: 2 + ((rnd() * (nk - 4)) | 0),
-            grav: 0.8,
-            damp: 8,
-            drag: 0.85,
-            hole: true,
-            flesh: true,
-            thin: thick ? 0 : 0.5,
-            wrap: 2,
-          });
-        }
-      }
-      // a bone that was reached hard is broken, and an end of it stands out
-      if (heavy && w.bones && w.bones.length && D > 0.04 && I.bone && rnd() < 0.4) {
-        const bone = tisPaint(vmul(I.bone, 0.8), { rough: 0.6, tex: 'MARROW', s: 2 }),
-          red = tisMix(bone, flesh, 0.7),
-          u = rr(-0.3, 0.3),
-          len = D * 0.6 + rr(0.005, 0.015);
-        bit(site.mid(u) + rr(-0.3, 0.3) * site.half(u), u * L, 0, { hole: true, flesh: true }, sh =>
-          tisSpike(sh, { base: [0, 0, -D * 0.6], dir: [rr(-0.4, 0.4), rr(-0.5, 0.5), 1], len, r0: rr(0.006, 0.01), r1: 0.003, K: 5, rings: 4, flat: rr(0.7, 1), tp: 2.2, paint: (f, j) => (f < 0.3 ? red : bone) }, rnd),
-        );
-      }
-    }
-    // ── what is molten inside runs out in a thread that sags, crusts over from its skin and its end, and is gone in a breath or two
-    if ((inn === 'slag' || bl.hot) && long >= 0.03 && D > 0.006) {
-      const n = 1 + (heavy && q ? 1 : 0),
-        hotP = tisPaint([1, 0.4, 0.08], { rough: 0.4, em: 1, tex: 'SLAG', s: 3 });
-      for (let i = 0; i < n; i++) {
-        const u = low * rr(0.35, 0.85),
-          len = rr(0.05, 0.12) * (i ? 0.6 : 1),
-          r0 = rr(0.0016, 0.0026);
-        chain({
-          n: 9,
-          K: q ? 6 : 4,
-          sub: 2,
-          is: 5,
-          a: [site.mid(u), u * L, 0.002, 0],
-          len,
-          r: f => r0 * (1 - 0.7 * f + (f > 0.8 ? 2.2 * (f - 0.8) : 0)),
-          paint: () => hotP,
-          tip: 1,
-          grav: 1,
-          damp: 6,
-          drag: 0.8,
-          st: 0.6,
-          thin: 0.5,
-          cool: rr(1.1, 1.7),
-          life: rr(1.5, 2.2),
-          rest: (k, f) => [0, 0, f * 0.004],
-        });
-      }
-    }
-    // ── a heavy blow knocks pieces clean out
-    if (full && fleshy && heavy && kind !== 'stab' && long >= 0.04) {
-      const n = q ? 1 + (kind === 'crush' && rnd() < 0.6) : 1,
-        sk = site.paintAt(0, 0),
-        P = G.player && G.player.pos,
-        away = P ? vnorm([site.X[0] - P[0], 0, site.X[2] - P[2]]) : [0, 0, 0];
-      for (let i = 0; i < n; i++) {
-        const c = this.chunks.find(c => !c.on);
-        if (!c) break;
-        const a = clamp(W * rr(0.7, 1.5), 0.012, 0.04) * (i ? 0.7 : 1),
-          sd = rr(-2.2, 2.2),
-          v = [site.N[0] * rr(1, 2.4) + site.T[0] * sd + away[0] * rr(0, 1.2), rr(1.6, 3.4) + site.N[1], site.N[2] * rr(1, 2.4) + site.T[2] * sd + away[2] * rr(0, 1.2)];
-        c.make(site, { a, b: a * rr(1.1, 1.9), c: a * rr(0.4, 0.75), skin: sk, fat, flesh, blood: bl, v }, rnd);
-      }
-    }
-    // ── and from a belly laid open something may come out and hang. Rare
-    if (heavy && kind !== 'stab' && D >= 0.045 && L >= 0.06 && this.trunk(w) && rnd() < 0.3 * this.rare && q) {
-      const loop = (o, len, r, P, two) =>
-        chain({
-          n: TIS_CN,
-          K: TIS_CK,
-          sub: q > 1 ? 3 : 2,
-          a: [site.mid(-0.2), -0.2 * L, D * 0.6, 0],
-          b: two ? [site.mid(0.3), 0.3 * L, D * 0.6, 0] : null,
-          len,
-          r,
-          paint: P,
-          rest: (k, f) => [sin(f * 9) * 0.012, cos(f * 7) * 0.012 * (two ? 0 : 1), (two ? sin(f * PI) : f) * 0.05 - D * 0.3],
-          grav: 1,
-          damp: 2.2,
-          drag: 0.7,
-          hole: true,
-          tip: 0.7,
-          wrap: 1,
-          ...o,
-        });
-      if (wetIn && full) {
-        const gut = tisPaint(tisMix3(tisMix3(I.fat, I.flesh, 0.62), In.bc, 0.15), { rough: 0.16, coat: 1, sss: 0.9, tex: I.tex, s: I.s, em: glow }),
-          ph = rnd() * 9;
-        if (I.roe && rnd() < 0.5) {
-          // a string of roe sacs
-          const egg = tisPaint(I.eggs, { rough: 0.12, coat: 1, sss: 1, tex: 'MEMBRANE', s: 5, em: I.eggGlow || 0 });
-          loop({ flesh: true, is: 7, p2: 0.0035 }, rr(0.16, 0.26), (f, k) => (k & 1 ? rr(0.011, 0.017) : 0.004) * (1 - 0.3 * f), (f, k) => egg, false);
-        } else {
-          // a loop of gut, and sometimes a second, shorter
-          loop({ flesh: true, is: 6 }, rr(0.2, 0.34), f => 0.0105 * (1 + 0.2 * sin(f * 19 + ph)), () => gut, true);
-          if (rnd() < 0.5) loop({ flesh: true, is: 6, a: [site.mid(0.1), 0.1 * L, D * 0.6, 0], b: [site.mid(-0.35), -0.35 * L, D * 0.6, 0] }, rr(0.12, 0.2), f => 0.0095 * (1 + 0.2 * sin(f * 23 + ph)), () => gut, true);
-        }
-        if (h.spill) Spill.burst(site.X.slice(), site.N.slice(), { blood: h.spill, amount: 0.6, speed: 1.2, wide: 0.6 });
-      } else if (inn === 'hollow' || inn === 'rope') {
-        if (m === 'rope' || m === 'cloth') {
-          // what it was stuffed with
-          const wool = tisPaint([0.36, 0.31, 0.23], { rough: 1, fuzz: 2, tex: 'WOOL', s: 6 }),
-            bp = site.paintAt(0, 0);
-          for (let i = 0; i < 2; i++) loop({ n: 7, grav: 0.6, damp: 4, a: [site.mid(rr(-0.4, 0.4)), rr(-0.4, 0.4) * L, D * 0.4, 0] }, rr(0.05, 0.1), (f, k) => rr(0.012, 0.02) * (1 - 0.4 * f), () => wool, false);
-          loop({ K: 5 }, rr(0.16, 0.28), () => 0.006, () => bp, false);
-        } else {
-          // something that had made its home in the dark of the suit
-          const eel = tisPaint([0.02, 0.028, 0.03], { rough: 0.1, coat: 1, tex: 'SLIME', s: 5 });
-          loop({}, rr(0.2, 0.3), f => 0.011 * (1 - 0.75 * f * f) * (f < 0.1 ? 0.6 + 4 * f : 1), () => eel, false);
-          Spill.burst(site.X.slice(), site.N.slice(), { blood: 'water', amount: 0.8, speed: 1.2, wide: 0.5 });
-        }
-      }
-    }
-    if (!site.n) site.on = false;
+      dim = I.look === 1 ? 0.74 : 1, // what has lain drowned is darker and bluer in the meat than what still lives
+      F = tisRed(I.flesh, I.look, 0).map((c, i) => c * (i > 1 ? lerp(1, dim, 0.5) : dim)),
+      E = tisRed(I.deep, I.look, 0.25),
+      O = I.organ || vmul(I.flesh, 0.6),
+      // fat: its colour, and how much of it there is; flesh, and how far light goes into it; blood; the depth, and how wide the pale edge of a cut hide is; organs
+      u = new Float32Array([I.fat[0], I.fat[1], I.fat[2], clamp(ft / 0.01, 0, 2.5), F[0], F[1], F[2], clamp(I.sss - 0.3, 0, 0.7) * min(1, soft), bc[0], bc[1], bc[2], bl.glow || 0, E[0], E[1], E[2], 0.0012, O[0], O[1], O[2], 0]);
+    return (h.tisIn = { b, is, I, bl, bc, ft, soft, u, F });
   },
   // is the wound in the trunk? By the bones under it if the body has them, else by where it is in the body
   trunk(w) {
@@ -2876,6 +3055,7 @@ const Tissue = {
         continue;
       }
       if (!s.gone && (!s.w.on || s.w.seed !== s.seed)) s.gone = 1;
+      if (!s.gone) s.mark();
       s.pose();
       // too far off to be seen swinging: it only rides along
       const E = this.eye;
@@ -2905,7 +3085,11 @@ const Tissue = {
       }
       live++;
       x.age += dt;
-      if (x.kind === 2) continue;
+      if (x.kind === 2) {
+        if (x.soft && !s.far) x.sway(dt);
+        continue;
+      }
+      if (x.beat) this.throb(x);
       if (x.jig) x.jig *= jd;
       if (!n || s.far) x.pin(0, 1, true);
       else
@@ -2915,7 +3099,7 @@ const Tissue = {
             // a strand parts: a drop or two is flung from it
             const c = x.cut * 3,
               id = Spill.id(s.h.spill);
-            for (let j = 0; j < 2; j++) Spill.bead(id, x.p[c], x.p[c + 1], x.p[c + 2], s.N[0] * 0.5 + rnd(-0.5, 0.5), 0.6 + random(), s.N[2] * 0.5 + rnd(-0.5, 0.5), rnd(0.003, 0.006), 1.2, 0);
+            for (let j = 0; j < 2; j++) Spill.bead(id, x.p[c], x.p[c + 1], x.p[c + 2], s.N[0] * 0.5 + tisAny(-0.5, 0.5), 0.6 + tisDie(), s.N[2] * 0.5 + tisAny(-0.5, 0.5), tisAny(0.003, 0.006), 1.2, 0);
           }
         }
     }
@@ -2926,8 +3110,21 @@ const Tissue = {
       }
     this.live = live;
   },
+  // a cut artery swells with each beat for as long as it pours (Spill.pours)
+  throb(x) {
+    const w = x.site.w;
+    x.pu = 0;
+    for (const q of Spill.pours)
+      if (q.w === w && q.pulse && q.t < q.time) {
+        const f = q.ph - Math.floor(q.ph);
+        x.pu = (f < 0.12 ? f / 0.12 : Math.exp((0.12 - f) * 4.2)) * (1 - q.t / q.time);
+        return;
+      }
+  },
   // the list of triangles, made again when something was made or has gone: one run for each body, so each can be drawn as its body is (fading with it,
-  // flashing with it), then the lumps that fly and those that lie
+  // flashing with it), then the lumps that fly and those that lie; then what grows out of the walls of a wound and fades into them; and last, over all of
+  // it, strings and films, which are seen through. Five words a run: whose it is (for a lump: does it lie), where it starts, how long, the body (for a
+  // lump: what is inside it), and which of the three it is
   index() {
     const B = TisBuf,
       G_ = this.groups,
@@ -2935,27 +3132,36 @@ const Tissue = {
       cap = X.length;
     let ni = 0;
     G_.length = 0;
-    for (const s of this.sites) s.drawn = false;
-    for (const s of this.sites) {
-      if (!s.on || s.drawn) continue;
-      const h = s.h,
-        i0 = ni;
-      for (const t of this.sites) if (t.on && t.h === h) t.drawn = true;
+    const run = (h, k) => {
+      const i0 = ni;
       for (const x of this.items)
-        if (x.on && x.site.h === h && ni + x.ni <= cap) {
+        if (x.on && x.site.h === h && x.ps === k && ni + x.ni <= cap) {
           const I = x.ix;
           for (let i = 0, e = x.ni; i < e; i++) X[ni++] = I[i];
         }
-      if (ni > i0) G_.push(h.act, i0, ni - i0, h);
-    }
-    for (let k = 0; k < 2; k++) {
-      const i0 = ni;
-      for (const c of this.chunks)
-        if (c.on && c.still === !!k && ni + c.ni <= cap) {
-          const I = c.ix;
-          for (let i = 0, e = c.ni; i < e; i++) X[ni++] = I[i];
-        }
-      if (ni > i0) G_.push(k, i0, ni - i0, null);
+      if (ni > i0) G_.push(h.act, i0, ni - i0, h, k);
+    };
+    for (let k = 0; k < 3; k++) {
+      for (const s of this.sites) s.drawn = false;
+      for (const s of this.sites) {
+        if (!s.on || s.drawn) continue;
+        for (const t of this.sites) if (t.on && t.h === s.h) t.drawn = true;
+        run(s.h, k);
+      }
+      if (k) continue;
+      for (const c of this.chunks) c.drawn = !c.on;
+      for (const c of this.chunks) {
+        if (c.drawn) continue;
+        const i0 = ni;
+        for (const d of this.chunks)
+          if (!d.drawn && d.still === c.still && d.u === c.u && ni + d.ni <= cap) {
+            const I = d.ix;
+            for (let i = 0, e = d.ni; i < e; i++) X[ni++] = I[i];
+            d.drawn = true;
+          }
+        c.drawn = true;
+        if (ni > i0) G_.push(c.still ? 1 : 0, i0, ni - i0, c.u, 0);
+      }
     }
     gl.bindVertexArray(this.vao);
     if (ni) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, X, 0, ni);
@@ -2972,10 +3178,15 @@ const Tissue = {
     this.px = 1.2 / (R.main.h || 720);
     // where every piece is now: its few knots, into the picture the vertex shader reads
     let top = 0;
+    for (const s of this.sites)
+      if (s.on) {
+        s.out(C);
+        top = max(top, s.row + 3);
+      }
     for (const x of this.all)
       if (x.on) {
         x.out(C);
-        const e = x.row + (x.kind === 0 ? x.nv : x.kind === 1 ? 2 : 1);
+        const e = x.row + (x.nv || (x.kind === 1 ? 2 : 1));
         if (e > top) top = e;
       }
     if (this.dirty) this.index();
@@ -2989,15 +3200,17 @@ const Tissue = {
     p.set('uVP', VP);
     R.lit(p, eye);
     if (p.u.uFront) R.frontUniform(p);
-    p.set('uMT', LAYER_T).set('uFrm', 0).set('uTis', this.tex).set('uPx', this.px);
+    p.set('uMT', LAYER_T).set('uFrm', 0).set('uTis', this.tex).set('uTP', this.pic).set('uPx', this.px);
     Gore.ground(p);
     if (p.u.uRimD) p.set('uRimD', R.rimD).set('uRimC', R.rimC);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
-    for (let i = 0; i < G_.length; i += 4) {
+    let film = 0;
+    for (let i = 0; i < G_.length; i += 5) {
       const a = G_[i],
+        lump = a === 0 || a === 1,
         h = G_[i + 3];
-      if (!h) p.set('uOwn', a).set('uFx', 1, 1, 0.05, 0).set('uFlash', Z).set('uDis', Z).set('uTint', this.W1).set('uEmC', this.W1).set('uTI', this.I0);
+      if (lump) p.set('uOwn', a).set('uFx', 1, 1, 0.05, 0).set('uFlash', Z).set('uDis', Z).set('uTint', this.W1).set('uEmC', this.W1).set('uTI', h);
       else {
         if (a.hide) continue;
         p.set('uOwn', a._id || 0)
@@ -3008,14 +3221,35 @@ const Tissue = {
           .set('uEmC', a.emc || this.W1)
           .set('uTI', this.inside(h).u);
       }
+      if (G_[i + 4] !== film) {
+        // what is laid over: the shader has already taken its share of its own colour, and the picture's fourth number, whose pixel it is, stays that of
+        // what lies behind
+        film = G_[i + 4];
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+        gl.depthMask(film < 2);
+      }
+      p.set('uTW', 1, film, 0, 0);
       if (p.u.uPic) {
-        const pic = h && a.mesh && a.mesh.pic;
+        const pic = !lump && a.mesh && a.mesh.pic;
         pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPic', R.noPic).set('uPicOn', 0);
       }
       Mesh.tris += G_[i + 2] / 3;
       gl.drawElements(gl.TRIANGLES, G_[i + 2], gl.UNSIGNED_SHORT, G_[i + 1] * 2);
     }
+    if (film) {
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+    }
     gl.bindVertexArray(null);
   },
 };
 const tisMix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// flesh that never sees the sun is grey and violet by its table, but blood stands in it: as on the cut faces (section.js) it is drawn most of the way to red.
+// look: which inside it is (INSIDE), k: how much of its own colour it keeps besides
+const tisRed = (c, look, k) => {
+  if (look > 2) return [c[0], c[1], c[2]];
+  const l = c[0] * 0.25 + c[1] * 0.68 + c[2] * 0.07,
+    q = 1 - smooth(0.28, 0.5, l); // but flesh that is white, as a cuttlefish's is, stays white
+  return [lerp(c[0], max(c[0], l * 2), 0.6 * q), lerp(c[1], l * 0.36, 0.62 * (1 - k) * q), lerp(c[2], l * 0.34, 0.7 * (1 - k) * q)];
+};
