@@ -397,6 +397,7 @@ const TisSkin = {
   },
 };
 // ───── where things are tied on. Each tie is a point of the skin in the modelling pose, and is carried by the bones that carry the skin there
+const TIS_TB = 12;
 const tisTouch = new Uint8Array(64); // which knots met the body in this step
 const tisBl = { b: new Uint8Array(12), w: new Float32Array(12) };
 class TisTies {
@@ -406,9 +407,10 @@ class TisTies {
     this.g = new Float32Array(n * 3); // how far it is drawn in while the lips are still closed
     this.v = new Uint32Array(n * 3); // the triangle it lies in, and where in it
     this.f = new Float32Array(n * 3);
-    this.i = new Uint8Array(n * 4); // the bones, and how much each
-    this.w = new Float32Array(n * 4);
-    this.p = new Float32Array(n); // how far the skin has been pressed in or raised there since
+    this.c = new Float32Array(n * 9); // the triangle's corners
+    this.i = new Uint8Array(n * TIS_TB); // the bones of each corner, and how much each: the tie goes exactly where the skin under it goes
+    this.w = new Float32Array(n * TIS_TB);
+    this.p = new Float32Array(n * 9); // how far, and which way, each corner has been pressed in or raised since
     this.d = new Float32Array(n); // how far under the skin the tie itself lies
     this.x = new Float32Array(n * 3); // where it is now
   }
@@ -418,95 +420,89 @@ class TisTies {
       ix = an.d.ix,
       u8 = an.u8,
       st = an.d.st,
-      B = tisBl.b,
-      W = tisBl.w,
+      P = an.pos,
       f = [1 - H.u - H.v, H.u, H.v];
-    let m = 0;
     for (let c = 0; c < 3; c++) {
+      const a = ix[H.t + c],
+        o = a * st + 20;
       this.b[k * 3 + c] = H.p[c];
       this.n[k * 3 + c] = H.n[c];
-      this.v[k * 3 + c] = ix[H.t + c];
+      this.v[k * 3 + c] = a;
       this.f[k * 3 + c] = f[c];
-      const o = ix[H.t + c] * st + 20;
+      let sum = 0;
+      for (let q = 0; q < 4; q++) sum += u8[o + 4 + q];
       for (let q = 0; q < 4; q++) {
-        const w = (u8[o + 4 + q] / 255) * f[c];
-        if (w <= 0) continue;
-        let j = 0;
-        while (j < m && B[j] !== u8[o + q]) j++;
-        if (j === m) {
-          B[m] = u8[o + q];
-          W[m++] = 0;
-        }
-        W[j] += w;
+        this.i[k * TIS_TB + c * 4 + q] = u8[o + q];
+        this.w[k * TIS_TB + c * 4 + q] = (u8[o + 4 + q] / (sum || 1)) * f[c];
       }
+      for (let q = 0; q < 3; q++) this.c[k * 9 + c * 3 + q] = P[a * 3 + q];
     }
-    // the four that matter most
-    let sum = 0;
-    for (let q = 0; q < 4; q++) {
-      let b = -1;
-      for (let j = 0; j < m; j++) if (W[j] > 0 && (b < 0 || W[j] > W[b])) b = j;
-      if (b < 0) {
-        this.i[k * 4 + q] = 0;
-        this.w[k * 4 + q] = 0;
-        continue;
-      }
-      this.i[k * 4 + q] = B[b];
-      this.w[k * 4 + q] = W[b];
-      sum += W[b];
-      W[b] = 0;
-    }
-    for (let q = 0; q < 4; q++) this.w[k * 4 + q] /= sum || 1;
     this.g[k * 3] = gx;
     this.g[k * 3 + 1] = gy;
     this.g[k * 3 + 2] = gz;
     this.d[k] = d;
-    this.p[k] = 0;
+    this.p.fill(0, k * 9, k * 9 + 9);
   }
-  // the wound shader moves the skin along its normal (hollows, lips). a_wd.x is that push in sixteenths of a metre
+  // the wound shader moves each vertex along its normal (hollows, lips). a_wd.x is that push in sixteenths of a metre
   press(k, h) {
     const S = h.ds,
+      N = h.an.nrm,
       v = this.v,
-      f = this.f,
-      o = k * 3;
-    this.p[k] = S ? ((S[v[o] * 8] * f[o] + S[v[o + 1] * 8] * f[o + 1] + S[v[o + 2] * 8] * f[o + 2]) / 127) * 0.16 : 0;
+      p = this.p;
+    if (!S) return;
+    for (let c = 0; c < 3; c++) {
+      const a = v[k * 3 + c],
+        e = (S[a * 8] * 0.16) / 16129,
+        o = k * 9 + c * 3;
+      p[o] = N[a * 3] * e;
+      p[o + 1] = N[a * 3 + 1] * e;
+      p[o + 2] = N[a * 3 + 2] * e;
+    }
   }
-  // where tie k is now, with the wound `shut` (1 closed … 0 open)
+  // where tie k is now, with the wound `shut` (1 closed … 0 open): each corner goes as the shader sends it, and the tie lies between them as it did
   at(k, h, shut) {
     const o = k * 3,
-      b = this.b,
       n = this.n,
       g = this.g,
-      e = this.p[k] - this.d[k],
-      x = b[o] + n[o] * e + g[o] * shut,
-      y = b[o + 1] + n[o + 1] * e + g[o + 1] * shut,
-      z = b[o + 2] + n[o + 2] * e + g[o + 2] * shut,
+      e = -this.d[k],
+      ox = n[o] * e + g[o] * shut,
+      oy = n[o + 1] * e + g[o + 1] * shut,
+      oz = n[o + 2] * e + g[o + 2] * shut,
       B = R.bones,
       r = h.act.row * MAXB,
+      C = this.c,
+      p = this.p,
       X = this.x;
     let px = 0,
       py = 0,
       pz = 0;
-    for (let q = 0; q < 4; q++) {
-      const w = this.w[k * 4 + q];
-      if (w <= 0) break;
-      const m = (r + this.i[k * 4 + q]) * 12;
-      px += w * (B[m] * x + B[m + 1] * y + B[m + 2] * z + B[m + 3]);
-      py += w * (B[m + 4] * x + B[m + 5] * y + B[m + 6] * z + B[m + 7]);
-      pz += w * (B[m + 8] * x + B[m + 9] * y + B[m + 10] * z + B[m + 11]);
+    for (let c = 0; c < 3; c++) {
+      const a = k * 9 + c * 3,
+        x = C[a] + p[a] + ox,
+        y = C[a + 1] + p[a + 1] + oy,
+        z = C[a + 2] + p[a + 2] + oz;
+      for (let q = 0; q < 4; q++) {
+        const w = this.w[k * TIS_TB + c * 4 + q];
+        if (w <= 0) continue;
+        const m = (r + this.i[k * TIS_TB + c * 4 + q]) * 12;
+        px += w * (B[m] * x + B[m + 1] * y + B[m + 2] * z + B[m + 3]);
+        py += w * (B[m + 4] * x + B[m + 5] * y + B[m + 6] * z + B[m + 7]);
+        pz += w * (B[m + 8] * x + B[m + 9] * y + B[m + 10] * z + B[m + 11]);
+      }
     }
     X[o] = px;
     X[o + 1] = py;
     X[o + 2] = pz;
   }
-  // the whole of how tie k is carried: three rows of four, as a bone is
+  // how tie k is turned and carried, near enough: three rows of four, as a bone is
   mat(k, h, M) {
     const B = R.bones,
       r = h.act.row * MAXB;
     M.fill(0);
-    for (let q = 0; q < 4; q++) {
-      const w = this.w[k * 4 + q];
-      if (w <= 0) break;
-      const m = (r + this.i[k * 4 + q]) * 12;
+    for (let q = 0; q < TIS_TB; q++) {
+      const w = this.w[k * TIS_TB + q];
+      if (w <= 0) continue;
+      const m = (r + this.i[k * TIS_TB + q]) * 12;
       for (let c = 0; c < 12; c++) M[c] += w * B[m + c];
     }
   }
@@ -709,11 +705,12 @@ class TisSite {
       N = this.N,
       S = this.S,
       X = this.X;
+    A.at(0, h, 0);
     for (let r = 0; r < 3; r++) {
       const o = r * 4;
-      X[r] = M[o] * c[0] + M[o + 1] * c[1] + M[o + 2] * c[2] + M[o + 3];
       T[r] = M[o] * this.t[0] + M[o + 1] * this.t[1] + M[o + 2] * this.t[2];
       N[r] = M[o] * this.nn[0] + M[o + 1] * this.nn[1] + M[o + 2] * this.nn[2];
+      X[r] = A.x[r] - N[r] * this.h0; // the middle of the wound lies h0 under the skin its tie is on
     }
     let l = 1 / (Math.hypot(N[0], N[1], N[2]) || 1);
     N[0] *= l;
@@ -1722,21 +1719,22 @@ class TisBit {
       fd = this.fade;
     if (s.fresh > 0) A.press(0, s.h);
     A.mat(0, s.h, M);
-    const e = A.p[0],
-      ox = A.n[0] * e + A.g[0] * s.shut,
-      oy = A.n[1] * e + A.g[1] * s.shut,
-      oz = A.n[2] * e + A.g[2] * s.shut,
-      bx = A.b[0],
+    A.at(0, s.h, s.shut);
+    // it stands where its tie stands, and is turned as the skin there is turned
+    const bx = A.b[0],
       by = A.b[1],
       bz = A.b[2],
+      ax = A.x[0],
+      ay = A.x[1],
+      az = A.x[2],
       k = 1 / (Math.sqrt(M[0] * M[0] + M[4] * M[4] + M[8] * M[8]) || 1);
     for (let v = 0, o = b * 10, i = 0; v < sh.nv; v++, o += 10, i += 3) {
-      const x = bx + (P[i] - bx) * fd + ox,
-        y = by + (P[i + 1] - by) * fd + oy,
-        z = bz + (P[i + 2] - bz) * fd + oz,
-        wx = M[0] * x + M[1] * y + M[2] * z + M[3],
-        wy = M[4] * x + M[5] * y + M[6] * z + M[7],
-        wz = M[8] * x + M[9] * y + M[10] * z + M[11],
+      const x = (P[i] - bx) * fd,
+        y = (P[i + 1] - by) * fd,
+        z = (P[i + 2] - bz) * fd,
+        wx = ax + M[0] * x + M[1] * y + M[2] * z,
+        wy = ay + M[4] * x + M[5] * y + M[6] * z,
+        wz = az + M[8] * x + M[9] * y + M[10] * z,
         nx = (M[0] * N[i] + M[1] * N[i + 1] + M[2] * N[i + 2]) * k,
         ny = (M[4] * N[i] + M[5] * N[i + 1] + M[6] * N[i + 2]) * k,
         nz = (M[8] * N[i] + M[9] * N[i + 1] + M[10] * N[i + 2]) * k;
