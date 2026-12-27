@@ -291,6 +291,7 @@ class Twolight extends Chorister {
     this.speed = { ...this.speed, walk: this.speed.walk * 1.2, run: this.speed.run * 1.18, side: this.speed.side * 1.15 };
     if (this.dead || this.state === 'spit') return;
     this.set('notice', 1.6);
+    Snd.play('sisterAlone', { p: this.pos, r: this.note });
     this.play(this.moves.notice, 8);
     this.mind.cool = 0.4;
     this.open = 0;
@@ -326,7 +327,8 @@ class Twolight extends Chorister {
     if (this.watch > SIS_PASS && !this.ringing) {
       this.ringing = true;
       FX.embers(this.hand(), 14, 1.35);
-      Snd.play('choirWind', { p: this.pos, r: this.note * 1.2 });
+      Snd.play('choirWind', { p: this.pos, r: this.note * 1.2, v: 0.7 });
+      Snd.play('lampAlong', { p: vlerp(this.pos, other.pos, 0.5) });
     }
     if (this.watch <= SIS_PASS) this.ringing = false;
     const u = smooth(SIS_PASS, SIS_PASS + 1.1, this.watch);
@@ -339,7 +341,11 @@ class Twolight extends Chorister {
   drawLine(dt, L, other) {
     const t0 = L.haul,
       t = (L.haul += dt);
-    if (t0 === 0) Snd.play('choirDrone', { p: vlerp(this.pos, other.pos, 0.5), r: 0.75, v: 0.9 });
+    if (t0 === 0) {
+      const p = vlerp(this.pos, other.pos, 0.5);
+      Snd.play('choirDrone', { p, r: 0.75, v: 0.7 });
+      Snd.play('lineTaut', { p });
+    }
     if (t < SIS_HAUL) {
       if (random() < dt * 40 * FX.q) {
         const p = pick(L.pts);
@@ -348,7 +354,7 @@ class Twolight extends Chorister {
     } else if (t0 < SIS_HAUL) {
       const n = LINE - 1;
       for (let i = 2; i < n; i += 3) FX.splash([L.pts[i][0], 0, L.pts[i][2]], 0.8, 7);
-      Snd.play('slam', { p: vlerp(this.pos, other.pos, 0.5), r: 1.6, v: 0.8 });
+      Snd.play('lineCrack', { p: vlerp(this.pos, other.pos, 0.5) });
       Snd.play('bell', { p: L.pts[n >> 1], r: 0.8, v: 0.6 });
       G.shake(0.3);
       L.cut = false;

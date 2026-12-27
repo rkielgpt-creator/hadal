@@ -41,6 +41,7 @@ class SaintEbb extends Foe {
   begin() {
     if (this.state !== 'sleep') return;
     this.set('walk', 2.1);
+    this.say('ebbWake');
     G.bossBegin(this);
     Bus.emit('ebb', { foe: this, at: 'down' });
     UI.note({ title: 'Break the chains', text: 'Cast your anchor at Saint Ebb.', secs: 6,
@@ -61,7 +62,8 @@ class SaintEbb extends Foe {
       this.cuts++;
       this.cool = 1;
       FX.embers(p, 28, 2.3);
-      Snd.play('bell', { p, r: 1.7 });
+      Snd.play('bell', { p, r: 1.7, v: 0.6 });
+      Snd.play(this.cuts === this.lines.length ? 'ebbChainEnd' : 'ebbChainCut', { p });
       Bus.emit('ebb', { foe: this, at: 'cut' });
       this.parried();
     }
@@ -82,6 +84,7 @@ class SaintEbb extends Foe {
     this.open = 2.6;
     this.stance = 0;
     this.set('stun', this.open);
+    this.say('ebbStagger');
     G.stanceBroken(this);
   }
   hurt(d, poise, h) {
@@ -95,6 +98,10 @@ class SaintEbb extends Foe {
     FX.ichor(h.p, h.dir, 16, this.blood);
     if (!this.hp) this.die();
     else if (!this.open && this.stance >= this.stanceMax) this.parried();
+    else if (G.time > (this.ouch || 0)) {
+      this.ouch = G.time + rnd(0.5, 1.1); // it does not cry out at every blow
+      this.say('ebbHurt');
+    }
     return 'flesh';
   }
   onRiposte() {
@@ -102,6 +109,7 @@ class SaintEbb extends Foe {
     this.open = 0;
   }
   onStab() {
+    this.say('ebbHurt');
     FX.embers(this.core(), 30, 2.5);
   }
   onBurn(p, d) {
@@ -111,6 +119,7 @@ class SaintEbb extends Foe {
   die() {
     this.dead = true;
     this.set('die');
+    Snd.play('ebbDie', { p: this.core(), keep: true });
     this.cuts = 3;
     this.open = 0;
     if (this.shocks) for (const w of this.shocks) w.o.dmg = 0;
@@ -128,6 +137,9 @@ class SaintEbb extends Foe {
     Story.bark('ebb', this.move, { foe: this });
     FX.column(this.mark, 0.23, 8, [0.68, 0.3, 0.08], this.dur);
     Snd.play('bell', { p: this.mark, r: wave ? 0.65 : 1.3, v: 0.55 });
+    this.say(wave ? 'ebbHeave' : 'ebbReach');
+    if (!this.phase2) Snd.play('ebbTaut', { p: this.rig.P[3], v: 0.8 });
+    this.swung = false;
   }
   strike() {
     const p = this.mark, drop = this.move === 'drop', both = this.move === 'both';
@@ -135,7 +147,9 @@ class SaintEbb extends Foe {
     G.shake(drop ? 0.5 : 0.3);
     FX.splash(p, 0.8, 28);
     FX.column(p, this.radius * 0.6, 4, [0.4, 0.65, 0.68], 0.44);
-    Snd.play('bell', { p, r: 0.65 });
+    Snd.play('bell', { p, r: 0.65, v: 0.7 });
+    Snd.play('ebbSlam', { p, v: drop ? 1.2 : 1 });
+    if (both || drop) Snd.play('waterCrown', { p });
     // The double blessing leaves a safe eye. The falling body does not.
     if (both || drop) {
       Creature.prototype.shock.call(this, p, { max: 16, speed: drop ? 8 : 6, dmg: 18 });
@@ -158,6 +172,8 @@ class SaintEbb extends Foe {
         this.cuts = 3;
         this.phase2 = true;
         this.set('walk', 1.9);
+        Snd.play('ebbTear', { p: this.core() });
+        this.say('ebbNotice');
         G.bossPhase(this);
         Bus.emit('ebb', { foe: this, at: 'wakes' });
       }
@@ -175,6 +191,7 @@ class SaintEbb extends Foe {
         if (this.st >= this.dur) this.strike();
       } else if (this.state !== 'sleep' && this.st >= this.dur) this.set('walk', this.phase2 ? 0.52 : 0.8);
     }
+    if (!this.dead) this.sounds(dt);
     this.pose(dt);
   }
   // Only the long axis of a chain grows as it pays out. The upper ends stay
@@ -184,6 +201,33 @@ class SaintEbb extends Foe {
     a.m = m4trs(from, q);
     const stretch = vlen(d) / abs(length);
     for (let i = 4; i < 7; i++) a.m[i] *= stretch;
+  }
+  // its own voice, out of the mask
+  say(n, o) {
+    Snd.play(n, { p: this.rig.P[5], ...o });
+  }
+  // what tons of it make in passing: feet, a hem dragged through water, chain, old timber, the crown of candles
+  sounds(dt) {
+    const going = this.state === 'walk' && this.dist() > 2,
+      foot = floor(this.walk / PI + 0.5);
+    if (foot !== this.foot) {
+      if (going && this.foot !== undefined) {
+        Snd.play('ebbStep', { p: this.pos, v: this.phase2 ? 1 : 0.85 });
+        if (foot % 2) Snd.play('ebbDrag', { p: this.pos, v: 0.7 });
+      }
+      this.foot = foot;
+    }
+    if (this.state === 'wind' && !this.swung && this.st > this.dur - 0.4) {
+      this.swung = true;
+      Snd.play('ebbSwing', { p: this.rig.P[this.move === 'left' ? 9 : 13] });
+    }
+    if ((this.quiet = (this.quiet === undefined ? 2 : this.quiet) - dt) > 0) return;
+    const asleep = this.state === 'sleep';
+    this.quiet = asleep ? rnd(3, 6.5) : rnd(1.6, 3.6);
+    const l = ['ebbCreak', 'ebbCandle'];
+    if (this.cuts < 3) l.push('ebbChain');
+    if (!asleep && this.state === 'walk') l.push('ebbIdle', 'ebbIdle');
+    this.say(pick(l), { v: asleep ? 0.5 : 0.8 });
   }
   pose(dt) {
     const rig = this.rig, t = G.time, b = this.body, to = b.t, st = this.st, move = this.move,
@@ -248,6 +292,7 @@ class SaintEbb extends Foe {
         const f = vadd(P, [s * n * 1.4, 0, c * n * 1.4]);
         f[1] = World.height(f[0], f[2]);
         FX.splash(f, 0.5 + n * 0.3, 14 + n * 10);
+        Snd.play(n > 1 ? 'ebbFall' : 'ebbSlam', { p: f, keep: true });
         G.shake(0.14 + n * 0.14);
         b.kick(EBB.head, n * 3);
         b.kick(EBB.boat, n * 0.9);

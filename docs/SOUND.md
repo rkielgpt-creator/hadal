@@ -14,6 +14,10 @@ For more, call `Snd.voice(this, 'idle')`, or `'step'`, `'swing'`, `'wind'`, `'at
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
 
+**One creature among many that share a voice:** give it a `story` name. The pack `foe_` with that name is loaded with it, as `foe_sisters` is for Vael and Vesper.
+
+**A death worth hearing:** `src/foes/passing.js` plays each keeper's, next to what is seen. Pass `keep: true` so that a crowded moment cannot cut it short.
+
 **A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
 
 **Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
