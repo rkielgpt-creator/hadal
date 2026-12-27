@@ -46,4 +46,6 @@ Add it to `PLANTS`: colours at the root, in the middle and at the tip, how much 
 
 `shy` closes it before whoever comes near, `wakes` keeps back a part of its glow until then, and a `push` below nothing makes it reach for him.
 
+`Undergrowth.clear(x, z, r)` leaves nothing standing within `r` metres, for what is set down after its room was made. With a fourth number it burns away in so many seconds. `Scald` does that wherever oil, coals or metal lie on the ground.
+
 `node tools/dry.mjs tests/undergrowth.js --seed 112` checks where it grows and what it costs.
