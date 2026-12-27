@@ -199,6 +199,10 @@ const PLACES = {
       { n: 'shoalSlap', every: [14, 40], d: [10, 20], y: 20 },
       { n: 'shoalPass', every: [60, 160], d: [16, 22], y: 24 },
       { n: 'leviathan', every: [50, 130], d: [22, 34], y: 22, v: 0.8, r: [0.7, 1.15] },
+      { n: 'seaBubbles', every: [9, 28], d: [5, 14], y: 0.5, r: [0.8, 1.2] },
+      { n: 'seaClicks', every: [12, 34], d: [5, 13], y: 0.6, r: [0.85, 1.15] },
+      { n: 'seaGust', every: [16, 48], d: [8, 18], y: 5, r: [0.8, 1.2] },
+      { n: 'seaStones', every: [24, 70], d: [8, 18], y: 1, r: [0.8, 1.2] },
     ],
   },
   parish: {
@@ -216,6 +220,8 @@ const PLACES = {
       { n: 'parishBell', every: [60, 160], d: [26, 40], y: 12 },
       { n: 'parishDoor', every: [80, 200], d: [12, 22], y: 1 },
       { n: 'parishPart', every: [240, 600], d: [26, 44], y: 14 },
+      { n: 'seaBubbles', every: [16, 46], d: [5, 14], y: 0.5, r: [0.7, 1] },
+      { n: 'seaDeep', every: [60, 170], d: [26, 42], y: 20, r: [0.85, 1.1] },
       { n: 'parishKettle', every: [160, 420], d: [16, 26], y: 18 },
       { n: 'parishCandle', every: [40, 110], d: [4, 9], y: 2 },
       { n: 'parishWing', every: [60, 160], d: [6, 14], y: 5 },
@@ -233,6 +239,11 @@ const PLACES = {
       { n: 'kelpClick', every: [12, 36], d: [6, 16], y: 10 },
       { n: 'kelpSigh', every: [26, 80], d: [5, 9], y: 2 },
       { n: 'kelpLamp', every: [70, 180], d: [26, 40], y: 7 },
+      { n: 'kelpWhisper', every: [22, 64], d: [4, 9], y: 1.7, r: [0.85, 1.15] },
+      { n: 'kelpBladder', every: [10, 30], d: [5, 14], y: 5, r: [0.7, 1.3] },
+      { n: 'seaBubbles', every: [12, 36], d: [4, 12], y: 0.5, r: [0.85, 1.25] },
+      { n: 'seaGust', every: [14, 40], d: [8, 18], y: 8, r: [0.8, 1.15] },
+      { n: 'seaDeep', every: [80, 200], d: [26, 42], y: 20, r: [0.8, 1.05] },
       { n: 'kelpSnap', every: [140, 320], d: [24, 40], y: 12, v: 0.5 },
     ],
   },
@@ -282,11 +293,12 @@ const PLACES = {
 const ALIAS = {
   breakStool: 'breakCrate',
   choirAtk: 'choristerAtk',
+  choirHurt: 'choristerHurt',
+  choirWind: 'choristerWind',
   choirCry: 'choristerNotice',
   choirDie: 'choristerDie',
 
   kelpAmb: 'kelp_amb',
-  lineTug: 'lineTug',
 };
 // ground names from other seats, and the footfall each one gets
 const TREAD = {
@@ -298,6 +310,8 @@ const TREAD = {
   wood: 'Wood',
   plank: 'Wood',
   hull: 'Wood',
+  rope: 'Rope',
+  weed: 'Rope',
   moss: 'Moss',
   leaf: 'Moss',
   kelp: 'Moss',
@@ -313,3 +327,14 @@ const TREAD = {
   wet: 'Wet',
   water: 'Wet',
 };
+// rooms with a floor of their own. A new room can say so itself instead: Rooms.add(id, { mat: 'wood', … })
+const FLOOR_OF = id =>
+  /^(parish\.(nave|aisle|rose|gate|lair|square)|shoal\.(nave|terraces|belvedere|shrine|colonnade|arcade|stair|vigil|choir|past)|kelp\.(stones|heldstone|kiln))$/.test(id)
+    ? 'stone'
+    : /^(parish\.(supper|customs|lodge|loose|chandler|refuge|slip|oars|keelyard)|shoal\.(hull|wreck)|kelp\.(plank|boats|window))$/.test(id)
+      ? 'wood'
+      : /\.(ropewalk|nets|rackyard)$/.test(id)
+        ? 'rope'
+        : null;
+// long and rare: decoded the first time they are wanted
+const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong']);

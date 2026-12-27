@@ -49,4 +49,16 @@ for path, (length, digest, _) in json.loads(listing)['files'].items():
 put(build / 'icon180.png', (root / 'icons/icon180.png').read_bytes())
 # models that are written as code (docs/BAKER.md)
 subprocess.run(['node', str(root / 'tools/baker/bake.mjs')], check=True)
+# sounds that are written as code (docs/SOUND.md): they join the ones recovered above
+sound = root / 'assets/sound'
+new = json.loads((sound / 'index.json').read_bytes())
+index = json.loads((build / 'snd/ship/index.json').read_bytes())
+for pack in list(index['packs']):
+    if pack.startswith('more_') and pack not in new['packs']:
+        del index['packs'][pack]
+for kind in ('packs', 'cells'):
+    index[kind].update(new[kind])
+    for piece in new[kind].values():
+        (build / 'snd/ship' / piece['f']).write_bytes((sound / piece['f']).read_bytes())
+(build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
 print('Assets ready for', v['version'], v['hash'])

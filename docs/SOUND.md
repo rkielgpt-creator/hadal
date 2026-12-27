@@ -1,0 +1,40 @@
+# Sounds
+
+Hadal's sounds are computed, never recorded. The program that made those up to 0.7 is not in this repository, only its results. New sounds are written as recipes in `tools/sound/recipes/` and baked into `assets/sound/`, which is checked in. `python3 tools/prepare.py` lays them over the sounds recovered from the release.
+
+## Giving a new thing a sound
+
+**A creature** built on `Creature`, `Walker` or `Beast` already makes noise. Without a `voice()` of its own it looks for sounds called after its kind: `eelNotice`, `eelAtk`, `eelHeavy`, `eelWind`, `eelHurt`, `eelStagger`, `eelDie`. Until those exist it borrows a voice that suits its `mass`. Set `throat` on the creature to choose whose. These complete voices belong to creatures not yet in the game and are free to borrow:
+
+`deacon` (a priest full of worms), `ebb` (vast, chained), `fencer` (quick, thin, ink), `flenser` (big, hooks and knives), `gleaner` (picks and mends), `hound`, `penitent` (rolls and prays, shell), `unlit` (barely there), `widow` (lures and bites).
+
+For more, call `Snd.voice(this, 'idle')`, or `'step'`, `'swing'`, `'wind'`, `'attack'`, `'heavy'`, `'hurt'`, `'open'`, `'die'`. Any other word is used as it is: `Snd.voice(this, 'Bite')` plays `widowBite`.
+
+**Anything else:** `Snd.play('name', { p: [x, y, z], v: 0.8, r: 1.1 })`. `v` is level, `r` is pitch, `reach` is how far it carries in metres. Leave `p` out for menus. A name with numbered takes (`hitFlesh1`, `hitFlesh2` …) is asked for without the number.
+
+**Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
+
+**A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
+
+**Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
+
+A name that does not exist is silent for the player and a warning in the console of `dev.html`.
+
+## Making a new sound
+
+Add a recipe under the pack it belongs to: `core` is always loaded, `moments` too, `foe_NAME` comes with the creature, `amb_REGION` with the place.
+
+```js
+eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1], [burst(0.1, r, 3000, 0.7, 0.04), 0, 0.8]) },
+```
+
+`n` is the number of takes, `from` the first number if older takes exist, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats.
+
+```sh
+node tools/sound/bake.mjs eelBite     # to build/listen/*.wav, to hear it
+node tools/sound/bake.mjs             # all of them, into assets/sound (needs ffmpeg)
+python3 tools/prepare.py
+node tests/sounds.mjs                 # nothing the game asks for is missing
+```
+
+When two branches both add sounds, merge the recipes, then bake again rather than merging `assets/sound`.
