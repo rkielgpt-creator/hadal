@@ -25,7 +25,7 @@ for (const name of ['swing', 'swingBig']) check(Snd.vary[name].filter(n => !Snd.
 // heard again and again: all of its takes in turn, each at once
 let late = 0,
   n = 0;
-for (const name of ['hitFlesh', 'stepWood', 'cutFlesh', 'drink']) {
+for (const name of ['hitFlesh', 'stepWood', 'cutFlesh', 'parry']) {
   const all = Snd.vary[name].filter(n => !Snd.skips(n));
   for (let r = 0; r < 3; r++) {
     const had = new Set();
