@@ -1464,12 +1464,18 @@ class Tamsin extends Beast {
     this.melt.hide = !this.held || this.full < 0.02;
     this.lad.em = this.held ? 0.35 + 0.65 * this.full : 0.2;
     this.melt.em = (0.92 + 0.08 * sin(t * 7)) * life;
-    this.ham.em = 11 * this.white * this.white * beat * (0.2 + 0.8 * life);
+    this.ham.em = 11 * this.white * this.white * beat * (this.dead ? 1 - 0.98 * smooth(1.5, 11, this.deadT) : 1);
     this.glove.em = (0.9 + 0.12 * sin(t * 9) + 0.5 * this.gust) * life;
     if (this.dead) {
-      // bronze, by the time it is over
-      const k = smooth(2, 7, this.deadT);
+      // bronze, by the time it is over. Less than no light in it turns black what is painted as fire
+      const k = smooth(2, 7, this.deadT),
+        out = smooth(4, 9, this.deadT);
       this.act.tint = [lerp(1, 0.62, k), lerp(1, 0.55, k), lerp(1, 0.48, k)];
+      this.act.em = lerp(this.act.em, -1.5, out);
+      // so does what she was holding, and what is left in the furnace sets across the mouth of it
+      this.glove.tint = this.melt.tint = [lerp(1, 0.06, out), lerp(1, 0.13, out), lerp(1, 0.5, out)];
+      this.melt.hide = this.deadT < 0.9;
+      this.melt.m = m4trs(this.sk.attach(TB.drum, [0, 1.72, 0.33]), qmul(this.sk.R[TB.drum], qaxis(1, 0, 0, -PI / 2)), 0.36);
     }
     if (life > 0.05) {
       if (this.white > 0.3) FX.glows.push({ p: this.ball, s: 0.75, c: [0.8 * this.white * life, 0.24 * this.white * life, 0.04 * this.white * life] });
