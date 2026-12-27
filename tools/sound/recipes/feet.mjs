@@ -3,7 +3,7 @@
 // lying firm, turned on the spot. A ground, or a creature's foot, says how each part of that sounds; WAYS puts them together. The first contact is always at the
 // very start, where the game sees the foot touch. Takes 1 to 4 of wet ground, moss, slag and reef are older, 5 to 9 of the last two are in again.mjs.
 import * as D from '../dsp.mjs';
-const { make, add, gain, noise, bp, burst, thump, strike, modes, ring, litter, bubble, bubbles, slip, line, bend, wander, blend } = D;
+const { make, add, gain, noise, bp, lp, burst, thump, strike, modes, ring, litter, bubble, bubbles, slip, line, bend, wander, blend } = D;
 
 const { abs, exp, min } = Math,
   // so many of one thing after another, each `gap` later than the last, closer and softer: what tips, rolls or skips away
@@ -63,6 +63,15 @@ const WAYS = [
   ],
   shift = (G, s = 0.36) => (r, i) => blend(s, ...SHIFTS[i % SHIFTS.length](r, G)),
   // the same with the ways in another order, for feet that begin with less: a creature with three new takes should not get the three plainest
+  // And so that nobody hears it, with the lantern covered: there is no blow in it. The edge of the sole is put down, and the rest of it is rolled over whatever lies there
+  ease = x => gain(lp(x, 950), t => min(1, t / 0.022)),
+  CREEPS = [
+    (r, G) => [[ease(G.hit(r)), 0.02, -5], [G.turn(r, 0.26), 0.03, 0]], // the outer edge, and then all of it
+    (r, G) => [[G.drag(r, 0.08), 0, -6], [ease(G.hit(r)), 0.1, -4], [G.turn(r, 0.16), 0.14, -1]], // it feels for a place first
+    (r, G) => [[G.turn(r, 0.12), 0, -4], [ease(G.hit(r)), 0.13, -5], [G.rest(r), 0.2, -4]], // toe, then heel, and something settles
+    (r, G) => [[ease(G.hit(r)), 0, -4], [G.turn(r, 0.15), 0.02, -2], [G.loose(r), 0.21, -11]], // and all the same something gives way under it
+  ],
+  creep = (G, s = 0.46) => (r, i) => blend(s, ...CREEPS[i % CREEPS.length](r, G)),
   other = (G, s, ...ways) => (r, i) => blend(s, ...WAYS[ways[i % ways.length]](r, G));
 
 const GROUND = {
@@ -252,6 +261,7 @@ export default {
     stepReef: { n: 5, from: 10, lufs: -27, make: (r, i) => foot(GROUND.Reef)(r, i + 1) },
     // on the spot: he turns, closes his feet, finds a better place for one (Player.step, when it comes down with next to nothing on it)
     ...Object.fromEntries(Object.keys(GROUND).map(g => ['scuff' + g, { n: 4, lufs: -27, make: shift(GROUND[g]) }])),
+    ...Object.fromEntries(Object.keys(GROUND).map(g => ['creep' + g, { n: 4, lufs: -28, make: creep(GROUND[g]) }])),
   },
   foe_hound: { houndStep: { n: 5, from: 5, lufs: -31, make: other(FEET.Hound, 0.28, 3, 4, 0, 5, 2) } },
   foe_hollow: { hollowStep: { n: 4, from: 7, lufs: -22, make: other(FEET.Hollow, 0.5, 4, 3, 5, 0) } },

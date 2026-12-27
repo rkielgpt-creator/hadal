@@ -509,6 +509,7 @@ const Snd = {
     return r;
   },
   // level, side and dullness of something at a place in the world
+  ears: 1,
   hear(p, o) {
     const dx = p[0] - this.pos[0],
       dy = (p[1] || 0) - this.pos[1],
@@ -517,7 +518,7 @@ const Snd = {
       far = Math.max(0, Math.hypot(dx, dy, dz) - 3),
       a = Math.atan2(dx, dz) - this.yaw,
       near = Math.min(1, flat / 5),
-      R = o.reach || 11,
+      R = (o.reach || 11) * this.ears, // further in the dark, when he listens (suspects.js)
       out = Math.max(0, Math.min(1, (far / R - 3.2) / 2.3)); // from three times as far it sinks into silence, or a quiet place would be full of steps a street away
     o.far = far;
     o.g = (1 / (1 + Math.pow(far / R, 1.5))) * (1 - out) * (1 - out);
@@ -543,7 +544,7 @@ const Snd = {
     if (o.p && typeof G !== 'undefined' && G.mode === 'away') return null;
     if (name === 'kindle' && o.v === 0.5) return this.play_('rest', { p: o.p });
     if (name === 'step' || name === 'stepWet') {
-      if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet', soft: o.soft });
+      if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet', soft: o.soft, creep: o.creep });
     }
     const n = o.take || (o.top !== undefined && CRY.test(name) ? this.fits(name, this.real(o.top), o.r) : this.pick(name)),
       s = this.buf[n];
@@ -1072,9 +1073,9 @@ const Snd = {
       grown = !o.mat && this.through(p, v, r),
       under = p && !o.wet && !o.mat && !(this.lean && grown) && this.natural(p) && this.crunch(p, v, r);
     // his own feet carry everything that hangs from him
-    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && (under || grown))) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)) * (o.soft ? 0.6 : 1), layer: true });
-    // soft: a foot that is only moved, with no weight on it
-    return this.play((o.soft ? 'scuff' : 'step') + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
+    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && (under || grown))) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)) * (o.soft || o.creep ? 0.6 : 1), layer: true });
+    // soft: a foot that is only moved, with no weight on it. creep: one that is put down so that nobody hears it
+    return this.play((o.soft ? 'scuff' : o.creep ? 'creep' : 'step') + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
       p,
       v,
       r: (o.r || 0.94 + Math.random() * 0.12) * r,
@@ -1746,7 +1747,7 @@ const Snd = {
     // far things, seldom, and never over a fight
     if (this.evs && this.hot < 0.4 && !this.paused)
       for (const q of this.evs) {
-        if ((q.t -= dt) > 0) continue;
+        if ((q.t -= dt * this.ears) > 0) continue;
         q.t = q.e.every[0] + Math.random() * (q.e.every[1] - q.e.every[0]);
         this.afar(q.e);
       }
@@ -1770,8 +1771,9 @@ const Snd = {
     this.brushed(dt);
     this.meadows(dt);
     this.wears(dt);
+    this.suspects(dt);
     this.rising();
-    this.stirring(dt);
+    this.stirring(dt * this.ears);
     this.lampRuns();
     this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
