@@ -376,7 +376,7 @@ const chainKeys = K => t => {
       dmg: 12,
       trail: false,
       parry: false,
-      swing: 'swingFist',
+      swing: 'sistersBootSwing',
       uses: 'legR',
       hold: 0.2,
       use: { near: 0, far: 1.25, arc: 0.6, w: 1.2, cost: 10, cool: 3, tags: ['punish', 'answer', 'escape'] },
@@ -416,7 +416,7 @@ const chainKeys = K => t => {
       kind: 'heavy',
       parry: false,
       trail: false,
-      swing: 'swingFist',
+      swing: 'sistersBootSwing',
       uses: 'legR',
       hold: 0.25,
       lag: 0.5,
@@ -467,10 +467,10 @@ const chainKeys = K => t => {
       [1.85, all],
     ],
     {
-      spin: [[0.46, 0], [0.57, 50], [0.82, 300], [0.98, 360]],
+      spin: [[0.45, 0], [1.0, 360]],
       root: [[0, 0], [0.46, -0.05], [0.96, 0.6]],
       reach: 1.6,
-      hit: [[0.53, 0.94]],
+      hit: [[0.53, 0.99]],
       dmg: 17,
       track: 0.6,
       hold: 0.3,
@@ -641,14 +641,14 @@ const chainKeys = K => t => {
       [3.3, all],
     ],
     {
-      spin: [[0.68, 0], [0.92, 90], [1.94, 660], [2.14, 720]],
+      spin: [[0.66, 0], [2.18, 720]],
       root: [[0, 0], [0.68, -0.1], [1.0, 0.1], [2.1, 1.7]],
       reach: 1.4,
       least: 0,
-      hit: [[0.94, 1.44], [1.48, 2.06]],
+      hit: [[0.8, 1.0], [1.36, 1.62], [2.04, 2.22]], // each time it comes by in front
       peak: 0.67,
       release: 0.74,
-      dmg: [22, 22],
+      dmg: [15, 18, 20],
       kind: 'heavy',
       armour: true,
       track: 0.5,
@@ -695,38 +695,43 @@ const chainKeys = K => t => {
       use: { near: 2.3, far: 5.4, arc: 0.45, w: 1.25, cost: 30, cool: 8, tags: ['chase', 'opener', 'punish'] },
     },
   );
-  // she turns her back on it, puts her shoulder into the chain and runs, and where she stops the iron does not
+  // back past her knee and down it goes. She turns from it, puts her shoulder into the chain and runs, and where she stops the iron does not
   K(
     'drag',
-    3.0,
+    3.55,
     [
       [0, all],
-      [0.4, { rh: [-0.4, -0.34, -0.36], sw: [-176, -24], ch: [32, -26, 6], hipR: [16, -18, 0], hip: [0, -0.24, 0], hd: [-38, 34, 0], lh: [0.42, 0.02, 0.42], lf: [0.18, 0, 0.26], rf: [-0.2, 0, -0.28], rfR: [-20, 26] }],
-      [0.62, { rh: [-0.38, -0.3, -0.42], ch: [38, -28, 6], hip: [0, -0.28, 0.06], hd: [-44, 36, 0], rfR: [-20, 40] }],
-      [0.8, { rf: [-0.18, 0.14, 0.2], rfR: [-6, 0], lf: [0.18, 0, -0.1], lfR: [10, 30], ch: [38, -20, 6], hip: [0, -0.26, 0.12], hipR: [20, -10, 0] }],
-      [0.96, { rf: [-0.18, 0, 0.36], lf: [0.18, 0.1, -0.24], lfR: [10, 50] }],
-      [1.12, { lf: [0.18, 0.14, 0.2], lfR: [6, 0], rf: [-0.18, 0, -0.12], rfR: [-10, 34], ch: [38, -30, 6] }],
-      [1.28, { lf: [0.18, 0, 0.36], rf: [-0.18, 0.12, -0.2], rfR: [-10, 40] }],
-      [1.42, { rf: [-0.2, 0, 0.1], lf: [0.2, 0, 0.44], lfR: [4, -6], rfR: [-26, 20], hip: [0, -0.26, 0], hipR: [8, -24, 0], ch: [22, -42, 6], hd: [-26, 50, 0], rh: [-0.46, -0.42, -0.24], sw: [-172, -30], lh: [0.4, 0.1, 0.5] }],
-      [1.6, { rh: [-0.16, -0.2, 0.6], sw: [-180, 178], ch: [2, 4, -2], hipR: [2, 4, 0], hip: [0, -0.1, 0.12], hd: [-6, 6, 0], lh: [0.6, -0.04, -0.1], rf: [-0.2, 0, -0.02], rfR: [-30, 24] }],
-      [1.74, { rh: [-0.06, 0.4, 0.44], sw: [-180, 104], ch: [-20, 16, -8], hipR: [-6, 10, 0], hip: [0, 0, 0.04], hd: [12, -8, 0], lfR: [4, 20] }],
-      [1.98, { rh: [-0.12, 0.44, 0.26], sw: [-178, 92], ch: [-16, 6, 0], hip: [0, -0.04, -0.04] }],
-      [2.3, { rh: [-0.46, -0.1, 0.24], sw: [-184, 150], ch: [10, -16, 8], hip: [0.02, -0.16, -0.02], hipR: [4, -12, 0], hd: [-14, 24, -4], lh: [0.5, 0, 0.26] }],
-      [3.0, { ...all, sw: [-194, 210] }],
+      [0.2, { rh: [-0.52, -0.38, 0.24], sw: [-24, -36], ch: [10, 0, 5], hipR: [6, -4, 0], hip: [0.02, -0.12, 0.02], hd: [-14, 10, -4], lh: [0.46, 0.04, 0.3] }],
+      [0.5, { rh: [-0.48, -0.36, -0.36], sw: [-168, -30], ch: [20, -42, 8], hipR: [10, -28, 0], hip: [0.02, -0.2, -0.05], hd: [-22, 40, 0], lh: [0.36, 0.04, 0.48], lf: [0.18, 0, 0.24], rf: [-0.2, 0, -0.26], rfR: [-26, 14] }],
+      [0.74, { rh: [-0.4, -0.3, -0.42], sw: [-176, -24], ch: [38, -28, 6], hipR: [16, -18, 0], hip: [0, -0.28, 0.06], hd: [-44, 36, 0], rfR: [-20, 40], lh: [0.42, 0, 0.42] }],
+      [0.9, { rf: [-0.18, 0.14, 0.18], rfR: [-6, 0], lf: [0.18, 0, -0.1], lfR: [10, 30], ch: [39, -20, 6], hip: [0, -0.26, 0.12], hipR: [20, -10, 0] }],
+      [1.05, { rf: [-0.18, 0, 0.36], lf: [0.18, 0.08, -0.26], lfR: [10, 50] }],
+      [1.19, { lf: [0.18, 0.14, 0.18], lfR: [6, 0], rf: [-0.18, 0, -0.1], rfR: [-10, 30], ch: [40, -30, 7], hipR: [20, -20, 0], hip: [0, -0.24, 0.12] }],
+      [1.34, { lf: [0.18, 0, 0.36], rf: [-0.18, 0.08, -0.26], rfR: [-10, 50], hip: [0, -0.27, 0.12] }],
+      [1.48, { rf: [-0.18, 0.14, 0.18], rfR: [-6, 0], lf: [0.18, 0, -0.1], lfR: [10, 30], ch: [40, -20, 6], hipR: [20, -10, 0], hip: [0, -0.24, 0.12] }],
+      [1.62, { rf: [-0.18, 0, 0.36], lf: [0.18, 0.08, -0.26], lfR: [10, 50], hip: [0, -0.27, 0.12], rh: [-0.42, -0.3, -0.42], sw: [-176, -24] }],
+      [1.76, { lf: [0.18, 0.12, 0.2], lfR: [6, 0], rf: [-0.18, 0, -0.1], rfR: [-10, 34], ch: [36, -34, 6] }],
+      [1.9, { rf: [-0.2, 0, -0.06], lf: [0.2, 0, 0.44], lfR: [4, -6], rfR: [-26, 20], hip: [0, -0.26, 0], hipR: [8, -24, 0], ch: [22, -42, 6], hd: [-26, 50, 0], rh: [-0.46, -0.42, -0.24], sw: [-172, -30], lh: [0.4, 0.1, 0.5] }],
+      [2.08, { rh: [-0.16, -0.2, 0.6], sw: [-180, 178], ch: [2, 4, -2], hipR: [2, 4, 0], hip: [0, -0.1, 0.12], hd: [-6, 6, 0], lh: [0.6, -0.04, -0.1], rf: [-0.2, 0, -0.06], rfR: [-30, 24] }],
+      [2.22, { rh: [-0.06, 0.4, 0.44], sw: [-180, 104], ch: [-20, 16, -8], hipR: [-6, 10, 0], hip: [0, 0, 0.04], hd: [12, -8, 0], lfR: [4, 20] }],
+      [2.46, { rh: [-0.12, 0.44, 0.26], sw: [-178, 92], ch: [-16, 6, 0], hip: [0, -0.04, -0.04] }],
+      [2.8, { rh: [-0.46, -0.1, 0.24], sw: [-184, 150], ch: [10, -16, 8], hip: [0.02, -0.16, -0.02], hipR: [4, -12, 0], hd: [-14, 24, -4], lh: [0.5, 0, 0.26] }],
+      [3.55, { ...all, sw: [-194, 210] }],
     ],
     {
-      root: [[0, 0], [0.5, 0.05], [0.66, 0.15], [1.42, 3.1], [1.62, 3.5]],
+      root: [[0, 0], [0.6, 0], [0.8, 0.12], [1.86, 3.1], [2.1, 3.5]],
       reach: 1.55,
       least: 0.25,
       most: 1.3,
-      hit: [[1.5, 1.74]],
-      peak: 0.6,
-      release: 1.3,
+      hit: [[1.98, 2.22]],
+      peak: 0.72,
+      release: 1.78,
       dmg: 26,
       kind: 'heavy',
       armour: true,
       track: 0.8,
-      chain: chainKeys([[0, 0.17, 0], [0.4, 0.75, 0], [1.4, 0.8, 0], [1.46, 0.75, 0.35], [1.6, 0.7, 0.92], [1.78, 0.6, 0.85], [1.96, 0.5, 0.3], [2.3, 0.4, 0], [2.9, 0.17, 0]]),
+      lay: [0.2, 0.54, -0.55, -0.95],
+      chain: chainKeys([[0, 0.17, 0], [0.2, 0.25, 0.3], [0.4, 0.6, 0.8], [0.51, 0.74, 0.8], [0.53, 0.76, 0], [0.7, 0.8, 0], [1.86, 0.8, 0], [1.94, 0.75, 0.35], [2.08, 0.7, 0.92], [2.26, 0.6, 0.85], [2.44, 0.5, 0.3], [2.78, 0.4, 0], [3.4, 0.17, 0]]),
       use: { near: 2.4, far: 6.0, arc: 0.45, w: 0.95, cost: 28, cool: 9, tags: ['chase'] },
     },
   );
@@ -753,7 +758,7 @@ const chainKeys = K => t => {
       dmg: 14,
       trail: false,
       parry: false,
-      swing: 'swingFist',
+      swing: 'sistersBootSwing',
       uses: 'armL',
       hold: 0.25,
       use: { near: 0, far: 1.5, arc: 0.7, w: 1.1, cost: 12, cool: 4, tags: ['punish', 'answer'] },
@@ -841,11 +846,21 @@ for (const v in SIS_MOVES) {
       kind: 'heavy',
       parry: false,
       trail: false,
-      swing: false,
       uses: 'armL',
       track: 0.5,
       hold: 0.3,
       use: { near: 0, far: 3.6, arc: 3.2, w: 1.5, cost: 34, cool: 9, tags: ['opener', 'answer', 'chase'], score: m => (m.f.alone ? 1.7 : 0) },
     },
   );
+}
+
+// ───── what a blow sounds like on its way, and what he is struck with (`met`, src/audio/strikes.js). Where nothing is said: the iron through the air, and iron
+{
+  const say = (part, names, o) => names.forEach(n => Object.assign(SIS_MOVES[part][n], o));
+  say('treble', ['jab', 'again', 'pike'], { swing: 'sistersThrustSwing' });
+  say('treble', ['hook', 'snuff', 'reap', 'mow', 'wheel'], { swing: 'sistersPoleSwing' });
+  say('treble', ['kick', 'vault'], { met: 'metFist' });
+  say('bass', ['sweep', 'sweepBack', 'toll', 'whirl', 'cast', 'drag', 'thump'], { met: 'sistersMet' });
+  say('bass', ['barge'], { met: 'metFist' });
+  for (const part of ['treble', 'bass']) say(part, ['swing'], { swing: 'sistersLampSwing' });
 }

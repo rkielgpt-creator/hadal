@@ -20,6 +20,7 @@ class ClockWeight {
     this.d = [0, -1, 0];
     this.speed = 0;
     this.low = false; // on the ground
+    this.press = 0; // 1: it is dragged, and all of its hundredweight keeps it down
     this.pts = [];
     this.t = 0;
   }
@@ -58,7 +59,7 @@ class ClockWeight {
           for (let c = 0; c < 3; c++) {
             const v = (p[c] - q[c]) * keep;
             q[c] = p[c];
-            p[c] += v - (c === 1 ? 12.5 * m * h * h : 0);
+            p[c] += v - (c === 1 ? (12.5 + 34 * this.press) * m * h * h : 0);
           }
         if (hold > 0.001) {
           const to = aim || vmad(e, dir, out + L);

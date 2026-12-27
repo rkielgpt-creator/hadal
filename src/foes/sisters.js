@@ -176,7 +176,7 @@ class Twolight extends Walker {
     this.vael = part === 'treble';
     this.edge = K.edge;
     this.story = 'sisters';
-    this.throat = 'chorister'; // what neither of them has a sound of her own for
+    this.throat = K.name.toLowerCase(); // a voice each: tools/sound/recipes/lights.mjs
     this.name = K.name;
     this.note = K.note;
     this.stanceMax = K.stance;
@@ -190,6 +190,7 @@ class Twolight extends Walker {
     this.snuffed = 0;
     this.armK = 0;
     this.arm = [0.4, 0, 0.3];
+    this.turns = null;
     this.propK = 0;
     this.slide = 0; // how far the pole has run through her hand: forward, or back when she holds it nearer the hook
     const g = this.rig,
@@ -282,21 +283,12 @@ class Twolight extends Walker {
     if (W && u >= 1) return W.a ? vlerp(W.a, W.b, u - 1) : this.pos.slice();
     return this.held(u);
   }
+  // the breath first, and the cry when the blow comes out of it (blows)
   voice(what, m) {
-    const who = this.vael ? 'vael' : 'vesper',
-      say = n => Snd.play(Snd.has(who + n) ? who + n : 'chorister' + n, { p: this.pos, r: (Snd.has(who + n) ? 1 : this.note) * rnd(0.95, 1.05) });
-    if (what === 'attack') {
-      const heavy = m.kind === 'heavy' || m.kind === 'slam';
-      if (heavy) say('Wind');
-      this.cry = m.edge === false ? null : m.hit[0][0] - 0.12;
-      this.cryAs = heavy ? 'Heavy' : 'Atk';
-    } else if (what === 'hurt') {
-      if (random() < 0.7) say('Hurt');
-    } else if (what === 'notice') say('Notice');
-    else if (what === 'open') say('Stagger');
-    else if (what === 'stab') say('Hurt');
-    else if (what === 'die') say('Die');
-    else say(what);
+    if (what !== 'attack') return what === 'hurt' && random() > 0.7 ? null : Snd.voice(this, what);
+    const heavy = /heavy|slam/.test(m.kind || '');
+    if (heavy) Snd.voice(this, 'wind');
+    this.cry = m.edge === false ? null : [m.hit[0][0] - 0.12, heavy ? 'heavy' : 'attack'];
   }
   takeLamp() {
     this.watch = 0;
@@ -592,10 +584,14 @@ class Twolight extends Walker {
       // and it is dark
       this.snuffed = SIS_OUT;
       const p = G.player.body.flame;
-      Snd.play('snuff', { p });
+      Snd.play('sistersSnuffer', { p });
+      Snd.play('snuff', { p, v: 0.7 });
       FX.dust(p, 9, 0.5, [0.05, 0.05, 0.055]);
       UI.note({ title: 'Your lamp is out', text: 'Strike a flare to light it again.', secs: 5, valid: () => this.snuffed > 0 && !G.player.dead });
-    } else if (m.name === 'hook') this.tow = { t: 0, dur: 0.3, to: 0.95 };
+    } else if (m.name === 'hook') {
+      this.tow = { t: 0, dur: 0.3, to: 0.95 };
+      Snd.play('sistersHook', { p: G.player.pos });
+    }
     else if (m.name === 'kick') this.tow = { t: 0, dur: 0.3, to: 2.4 };
     else if (m.name === 'barge') this.tow = { t: 0, dur: 0.25, to: 1.9 };
   }
@@ -643,7 +639,7 @@ class Twolight extends Walker {
       y('ch', 1, 0.1 * u * k);
       y('hd', 1, -0.2 * u * k);
       const side = u > 0.98 ? 1 : u < -0.98 ? -1 : 0;
-      if (k > 0.6 && side && side !== this.felt && this.state === 'fight') Snd.play('lampTap', { p: this.along(this.blade[1]), v: 0.35, r: rnd(0.6, 0.75) });
+      if (k > 0.6 && side && side !== this.felt && this.state === 'fight') Snd.play('sistersTap', { p: this.along(this.blade[1]) });
       if (side) this.felt = side;
       this.tapping = k;
     } else {
@@ -741,10 +737,9 @@ class Twolight extends Walker {
   blows(m) {
     const W = this.load,
       t = this.ct;
-    if (this.cry !== null && t > this.cry) {
+    if (this.cry && t > this.cry[0]) {
+      Snd.voice(this, this.cry[1]);
       this.cry = null;
-      const who = (this.vael ? 'vael' : 'vesper') + this.cryAs;
-      Snd.play(Snd.has(who) ? who : 'chorister' + (this.cryAs === 'Heavy' ? 'Heavy' : 'Atk'), { p: this.pos, r: Snd.has(who) ? rnd(0.95, 1.05) : this.note * rnd(0.93, 1.08) });
     }
     if (m.slam)
       this.at(m.slam, 'slam', () => {
@@ -753,19 +748,31 @@ class Twolight extends Walker {
           q = [p[0], max(y, 0) + 0.02, p[2]],
           big = m.ring ? (m.ring.max > 4 ? 1.3 : 0.9) : 0.6;
         FX.splashOrDust(q, big);
-        Snd.play('slam', { p: q, v: big > 1 ? 1 : 0.7, r: W ? 0.9 : 1.35 });
-        if (W) Snd.play('thudIron', { p: q, v: 0.9, r: big > 1 ? 0.72 : 0.9 });
+        Snd.play(!W ? 'sistersPlant' : big > 1 ? 'sistersToll' : 'sistersThud', { p: q });
         G.shake(big > 1 ? 0.5 : 0.25);
         if (m.ring) this.shock(q, m.ring);
       });
     if (m.name === 'cast') {
       this.at(1.36, 'taut', () => {
-        Snd.play('strikeChain', { p: W.b, v: 0.9 });
+        Snd.play('sistersTaut', { p: W.b });
         FX.splashOrDust([W.b[0], max(World.height(W.b[0], W.b[2]), 0) + 0.02, W.b[2]], 0.5);
       });
-      if (t > 1.06 && t < 1.34) Snd.run(W, 'chainRun', this.held(SWUNG.eye), 1, 1.15);
-      else if (t > 1.76 && t < 2.6) Snd.run(W, 'chainRun', this.held(SWUNG.eye), 0.7, 0.8);
     }
+    if (m.round) {
+      // each time it goes by in front. The air is torn for a while before it comes, so the sound begins on the far side of her
+      const n = t > m.round[0] && t < m.round[1] ? floor((this.orbit + 3) / TAU) : null;
+      if (n !== null && n !== this.turns) Snd.play('sistersRoundSwing', { p: W.b, r: 1 + 0.08 * n });
+      this.turns = n;
+    }
+    if (m.lay)
+      this.at(m.lay[1] - 0.005, 'lay', () => {
+        W.a0 = W.a.slice(); // it does not bounce
+        W.b0 = W.b.slice();
+        Snd.play('sistersThud', { p: W.b, v: 0.6 });
+        FX.splashOrDust([W.b[0], max(World.height(W.b[0], W.b[2]), 0) + 0.02, W.b[2]], 0.35);
+      });
+    if (m.planted) this.at(m.planted[0] + 0.04, 'plant', () => Snd.play('sistersPlant', { p: this.along(this.blade[1]) }));
+    if (m.name === 'pike') this.at(0.77, 'runs', () => Snd.play('sistersRun', { p: this.held(0) }));
   }
   look() {
     const o = this.sister();
@@ -827,6 +834,16 @@ class Twolight extends Walker {
         u = smooth(0.4, 3.6, out);
       return [e[0] + sin(y) * r, lerp(e[1], this.pos[1] + 0.62, u), e[2] + cos(y) * r];
     }
+    const L = m.lay;
+    if (L && t > L[0] && t < L[1]) {
+      // back past her knee, low, and down on the ground behind her
+      const u = (t - L[0]) / (L[1] - L[0]),
+        x = this.pos[0] + c * L[2] + s * L[3],
+        z = this.pos[2] - s * L[2] + c * L[3],
+        k = smooth(0, 0.85, u),
+        h = this.load.b;
+      return [lerp(h[0], x, k), max(World.height(x, z) + SWUNG.r, lerp(h[1], World.height(x, z) + SWUNG.r + 0.24 * sin(PI * u), k)), lerp(h[2], z, k)];
+    }
     const O = m.round,
       r = out + SWUNG.long;
     if (O && t > O[0] && t < O[1]) {
@@ -866,11 +883,12 @@ class Twolight extends Walker {
       hits = this.state === 'attack' && m && m.hit;
     this.eyeW = this.held(SWUNG.eye);
     const [out, lead] = m && m.chain && !this.dead ? m.chain(this.ct) : [damp(W.out, this.dead ? 0.6 : lerp(0.42, SWUNG.rest, max(this.sight * this.mood, 0)), 4, dt), 0];
+    W.press = hits && m.lay && this.ct > m.lay[1] - 0.1 && this.ct < m.hit[0][0] - 0.1 ? 1 : 0;
     W.step(this, dt, this.eyeW, qrot(g.R[13], [0, 0, 1]), lead, out, hits ? this.leads(m, out) : null);
     W.draw(g);
     // iron over stone
     if (W.low && W.speed > 0.35 && dt > 0) {
-      Snd.run(this, 'scrape', W.b, min(1, 0.15 + W.speed * 0.12), 0.7 + min(0.5, W.speed * 0.05));
+      Snd.run(this, 'sistersDrag', W.b, min(1.1, 0.2 + W.speed * 0.16), 0.75 + min(0.5, W.speed * 0.06));
       if (random() < dt * W.speed * 9 * FX.q) FX.splashOrDust([W.b[0], max(World.height(W.b[0], W.b[2]), 0) + 0.02, W.b[2]], 0.14 + 0.04 * W.speed);
       if (W.speed > 2.5 && World.height(W.b[0], W.b[2]) > -0.02 && random() < dt * 30 * FX.q) FX.sparks(vmad(W.b, [0, -1, 0], 0.08), 2, [0, 1, 0], [3, 1.6, 0.5], 2);
     }
@@ -883,6 +901,14 @@ class Twolight extends Walker {
     this.fast += clamp(rate * 4.8, -26, 26) * dt;
     this.faster += clamp(rate * 18, -38, 38) * dt;
     this.spun += (3 + 40 * this.whirl) * busy * dt;
+    // and all of it can be heard: the chain over the barrel, a tooth at a time, the clock that nobody has ever stopped, and the governor when it flies
+    if (busy && dt > 0) {
+      const p = g.P[61],
+        fast = abs(W.run);
+      if (fast > 0.7) Snd.run(W, 'sistersRatchet', p, clamp(fast / 5, 0.2, 1), clamp(0.6 + fast * 0.13, 0.6, 1.8));
+      if (this.whirl > 0.3) Snd.run(W.links, 'sistersGovernor', p, clamp(this.whirl * 1.1, 0.2, 1), 0.55 + 0.75 * this.whirl);
+      Snd.run(W.act, 'sistersClock', p, 1, loose ? 2.2 : 1 + 0.5 * wind);
+    }
     const put = (i, par, q) => {
       g.P[i] = g.attach(par, b[i]);
       g.R[i] = qmul(g.R[par], q);
