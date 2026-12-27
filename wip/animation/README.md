@@ -1,5 +1,7 @@
 # Unfinished animation work, saved 27 December 2026
 
+Paused on 27 December, 23:42 UTC: Ryan wants the week's last tokens spent on the wounds. Nothing here goes on until they say so. First thing then: take in main, finish point 1 of the Hermit below and merge it.
+
 This folder is only on the branch `claude/project-thread-gtnrs5`. Take it out before anything here goes into main.
 
 The weight of the hero's anchor between blows, which was here first, is finished and in main (#114).
@@ -8,7 +10,11 @@ The weight of the hero's anchor between blows, which was here first, is finished
 
 He is the only keeper whose moves have not been done anew. Every bone, its order and its rest place must stay (0 root, 1 bell, 2 to 19 six arms of three bones, 20 to 27 the tongue).
 
-1. In his leap the elbows go through the bell. The arms should trail below the rim and fan out before he lands.
+1. His arms went through the wall of the bell in nearly every frame, up to a metre above the rim. **Done on this branch, not yet in main.** `crook()` turns the elbow down and back until the arm comes out under the rim (`HER_RIM`). In the leap the arms trail stretched below him, are flung wide and come up before he lands.
+   - Measured with `hbell.js`: in the leap and after landing no frame is more than 12 cm above the rim (the sculpture itself is at 9 cm when he rests). While he hunts it is still up to 23 cm in about a third of the frames, less in the other states.
+   - Filmed in the studio, leap and walk: good. Not filmed: waking, flail, sweep, open, dying, and nothing yet with the game's own camera.
+   - Passed, joined with main up to #115: hermit, wounds, limbs, coup, timing, effects, stance, toll, holds, restless, GEN, ANI.
+   - Before it can be merged: the rest of the tests (`all.sh`), `MODE=hermit tests/balance.js`, a picture of before and after.
 2. He should walk on six hands: groups of three, the body carried over the hands that are down, a hand that is down stays where it is.
 3. The tongue should crack like a whip: a wave that runs out along it, the tip last and fastest.
 4. New moves for his arms: slapping the ground with one hand after another towards the hero, tolling his own bell (a ring of sound), catching the hero under the bell, going sideways, hiding under the bell when he is struck often until the anchor rings it open.
@@ -21,3 +27,5 @@ The Mourner can fall over by itself near the slope in the Kelp (seed 41, during 
 ## tools
 
 What this work was looked at with: `heft.sh OUT MODE=halt|set|turn|up|down|fstop|fgo|blow|heavy` films one change of carrying (uses `heft.mjs`, which it expects in `/tmp/film`), `jerk.js` and `shoulder.js` measure speeds with `tools/dry.mjs`, `tree.sh` makes a tree with older versions of single files to film old against new, `sweep.sh` runs a test with many seeds, `some.sh` and `all.sh` run tests four at a time.
+
+For the Hermit: `hbell.js` (with `tools/dry.mjs`, seed 112) measures how high above the rim his arms cut the bell in every state. `herm.sh OUT S=slam|hunt|flail|sweep|open FROM= N= EVERY= COLS= W= HT= D= HC= L= Z= [R=older tree]` films him alone in the studio, it expects `herm.mjs` in `/tmp/film`.
