@@ -154,6 +154,7 @@ const Section = {
     }
     yield;
     this.link(S);
+    this.ease(S);
     yield;
     const own = this.chain(S, 0),
       soft = this.chain(S, 1),
@@ -289,6 +290,63 @@ const Section = {
       for (let u = j; u >= 0 && seen[u] === 1; u = nx[u]) {
         seen[u] = 2;
         cls[u] = c;
+      }
+    }
+  },
+  // The skin is made of flat triangles, and a plane through them leaves a zigzag. A blade does not: the edge is drawn towards an even line, on both sides alike
+  ease(S) {
+    const { X, m, cls, nx, pv, A, B, E, U, V, n } = S,
+      seen = new Uint8Array(m),
+      big = clamp(S.tear ? 0.004 : 0.011, 0, 1);
+    for (let i = 0; i < m; i++) {
+      if (cls[i] || seen[i]) continue;
+      let j = i;
+      while (pv[j] >= 0 && pv[j] !== i) j = pv[j];
+      const s = [];
+      for (let t = j; t >= 0 && !seen[t]; t = nx[t]) {
+        seen[t] = 1;
+        s.push(t);
+      }
+      const k = s.length,
+        ring = nx[s[k - 1]] === s[0];
+      if (k < 5) continue;
+      // the corners: where each edge begins, and of an open strand its end
+      const c = ring ? k : k + 1,
+        P = new Float64Array(c * 3),
+        Q = new Float64Array(c * 3),
+        O = new Float64Array(c * 3);
+      for (let q = 0; q < c; q++) for (let e = 0; e < 3; e++) P[q * 3 + e] = O[q * 3 + e] = q < k ? X[s[q] * 8 + e] : X[s[k - 1] * 8 + 3 + e];
+      for (let pass = 0; pass < 5; pass++) {
+        for (let q = 0; q < c; q++) {
+          const a = ((ring ? q + c - 1 : max(0, q - 1)) % c) * 3,
+            b = ((ring ? q + 1 : min(c - 1, q + 1)) % c) * 3,
+            o = q * 3,
+            // the nearer neighbour counts for more, so that where the edges are short little moves
+            la = hypot(P[o] - P[a], P[o + 1] - P[a + 1]) + 1e-5,
+            lb = hypot(P[o] - P[b], P[o + 1] - P[b + 1]) + 1e-5,
+            w = la / (la + lb),
+            f = !ring && (q === 0 || q === c - 1) ? 0 : pass & 1 ? -0.34 : 0.62; // (out again a little each time, or a round limb would shrink)
+          for (let e = 0; e < 3; e++) Q[o + e] = P[o + e] + (P[a + e] + (P[b + e] - P[a + e]) * w - P[o + e]) * f;
+        }
+        P.set(Q);
+      }
+      for (let q = 0; q < c; q++) {
+        const o = q * 3,
+          d = [P[o] - O[o], P[o + 1] - O[o + 1], P[o + 2] - O[o + 2]],
+          l = hypot(d[0], d[1], d[2]),
+          f = l > big ? big / l : 1;
+        for (let e = 0; e < 3; e++) d[e] *= f;
+        const mv = (t, e) => {
+          for (let u = 0; u < 3; u++) X[t * 8 + e * 3 + u] += d[u];
+          for (const [M, v] of [
+            [A, E.v[t * 5 + 1 + e]],
+            [B, E.v[t * 5 + 3 + e]],
+          ])
+            for (let u = 0; u < 3; u++) M.u16[v * 14 + u] = clamp(M.u16[v * 14 + u] + (U[u] * d[0] + V[u] * d[1] + n[u] * d[2]) * M.k, 0, 65535);
+        };
+        if (q < k) mv(s[q], 0);
+        if (ring) mv(s[(q + k - 1) % k], 1);
+        else if (q) mv(s[q - 1], 1);
       }
     }
   },
@@ -1166,7 +1224,7 @@ const Section = {
     const meat = v => {
       if (S.look > 2) return v;
       const l = v[0] * 0.25 + v[1] * 0.68 + v[2] * 0.07;
-      return [lerp(v[0], l * 2.1, 0.5), lerp(v[1], l * 0.46, 0.5), lerp(v[2], l * 0.42, 0.62)];
+      return [lerp(v[0], l * 2.0, 0.6), lerp(v[1], l * 0.36, 0.62), lerp(v[2], l * 0.34, 0.7)];
     };
     const J = S.bundles.length && !S.fleshy ? INSIDE.rope : I; // (a wall of rope is of rope, whatever it holds)
     e3(0, 4, J.fat, I.fibre || 0);
@@ -1517,11 +1575,12 @@ const Section = {
           const v0 = E.v[a * 5 + at + e],
             p0 = this.spot(S, a, e),
             O = vadd(vmul(U, X[a * 8 + 6]), vmul(V, X[a * 8 + 7])),
-            w = Math.sin(along * 47) * 0.35 + Math.sin(along * 131 + 2) * 0.25,
+            w = Math.sin(along * 47) * 0.45 + Math.sin(along * 131 + 2) * 0.35,
+            long = len * (0.72 + 0.28 * Math.sin(along * 71 + l.x * 90) + 0.2 * Math.sin(along * 193)),
             q = [];
           for (let r = 0; r < 3; r++) {
             const t = r / 2,
-              g = vadd(vadd(vmul(n, sg * len * t), vmul(O, len * t * (w * t - (r ? 0.12 : 0)))), vmul(dn, len * 0.35 * t * t)),
+              g = vadd(vadd(vmul(n, sg * long * t), vmul(O, long * t * (w * t - (r ? 0.12 : 0)))), vmul(dn, long * 0.55 * t * t)),
               v = M.twin(v0, vadd(p0, g), vnorm(vadd(O, vmul(n, sg * 0.15))));
             this.mark(M, v, (along % 4) / 4, t, 2, lk / 16);
             q.push(v);

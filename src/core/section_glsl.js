@@ -276,19 +276,20 @@ GORE.f += `
     alb*=mix(1.,clamp(1.+1.7*f,.2,2.4),A.a);m+=vec2(-dr.y,dr.x)*(f1.y+f2.y)*.8*A.a;ao*=mix(1.,.72+.28*sat01(.5+f),A.a);}
    if(uSw.z>0.){ // it burns
     float h=A.a*uSw.z*(.85+.3*g.b);wEm+=ghot(h*1.12)+vec3(.55,.05,.004)*h*h;alb*=1.-.5*h;sss=0.;wCoat=.1;}
-   else{float k=ct>.5?sat01(A.a+(wet-1.)*.75)*(1.-.25*old):0.,th=smoothstep(.42,.80,k),fi=smoothstep(.0,.42,k);vec3 b=gblood(P*1.7,pf),bt=b/max(max(b.r,max(b.g,b.b)),1e-4);float op=gt(int(uGC.w),5).y;
+   else{float k=ct>.5?sat01(A.a+(wet-1.)*.75)*(1.-.25*old):0.,th=smoothstep(.42,.80,k),fi=smoothstep(.0,.42,k);vec3 b=gblood(P*1.7,pf),bt=b/max(max(b.r,max(b.g,b.b)),1e-4);float op=mix(gt(int(uGC.w),5).y,1.,.55);
     // thin, it only colours what is under it; where it stands it is itself, dark and level, with a darker line where it ends
     alb*=mix(vec3(1.),mix(vec3(1.),bt,.62)*.80,fi*op);vec3 bs=b*mix(1.6,.62,smoothstep(.60,1.,k))*(1.-.45*old);alb=mix(alb,bs,th*op*.93);alb*=1.-.35*op*exp(-pow((k-.45)/.05,2.));
     rough=mix(rough,mix(.09,.45,old),th);wCoat=mix(mix(ct,max(ct,.85),fi),1.,th)*(1.-.75*old);wEm+=b*uGB.w*th*.8;sss=mix(sss,.35,th);m=mix(m,ms,th*.85);}
    Nf=normalize(T1*m.x+T2*m.y+nf*sqrt(max(1.-dot(m,m),.04)));
    // the wet over it is smoother than what it covers: its shine runs in broad soft lights
    Ng=normalize(vR*(T1*ms.x+T2*ms.y+nf*sqrt(max(1.-dot(ms,ms),.04))));wCn=.15;}
-  else if(sk==2){ // threads: each its own length, thinner to the end, bent its own way and leaning with those next to it, so that they cross
-   int lk=int(vSc.w*16.+.5);float s=vSc.x*4.,v=vSc.y,dn=lk==3?380.:lk==2?300.:900.,x=s*dn+(textureLod(uCau,vec2(s*7.3,v*.13),1.).b-.5)*.011*dn*v,b=1.,q=0.,ns=0.,vl=0.;
-   for(int i=-2;i<=2;i++){float id=floor(x)+float(i);vec2 h=vec2(gh(vec2(id,3.7)),gh(vec2(id,5.3)));float hc=gh(vec2(floor(id*.19),9.1)),ln=lk==2?.25+.3*hc:(.16+.66*h.x*h.x)*(.3+1.*hc);if(v>ln)continue;
-    float u=v/ln,o=x-id-.5-((h.y-.5)*2.8*v*v+(hc-.5)*2.4*v+.35*sin(v*9.+h.x*40.)*u),w=max(lk==3?.36*(1.-.3*u*u)*(.5+.9*h.y):.56*(1.-.62*u)*(.7+.6*h.y),min(pf*dn*.4,.6)),e=abs(o)/w;if(e<b){b=e;q=h.x;ns=o/w;vl=v;}}
+  else if(sk==2){ // threads: each its own length, thinner to the end, bent its own way; they lean together in tufts, and cross
+   int lk=int(vSc.w*16.+.5);float s=vSc.x*4.,v=vSc.y,dn=lk==3?430.:lk==2?300.:900.,vv=v*(.35+.65*v),b=1.,q=0.,ns=0.,vl=0.;
+   float x=s*dn+(textureLod(uCau,vec2(s*5.1,.31),2.).b-.5)*(lk==3?.050:.026)*dn*vv+(textureLod(uCau,vec2(s*23.,v*.21),1.).a-.5)*.012*dn*vv;
+   for(int i=-2;i<=2;i++){float id=floor(x)+float(i);vec2 h=vec2(gh(vec2(id,3.7)),gh(vec2(id,5.3)));float hc=gh(vec2(floor(id*.19),9.1)),ln=lk==2?.25+.3*hc:(.12+.70*h.x*h.x)*(.3+1.*hc);if(v>ln)continue;
+    float u=v/ln,o=x-id-.5-((h.y-.5)*3.*v*(.3+.7*v)+(hc-.5)*1.4*v+.42*sin(v*(7.+9.*h.y)+h.x*40.)*u),w=max((lk==3?.27*(1.-.45*u*u)*(.45+1.1*h.y*h.y):.50*(1.-.62*u)*(.6+.7*h.y)),min(pf*dn*.4,.6)),e=abs(o)/w;if(e<b){b=e;q=h.x;ns=o/w;vl=v;}}
    if(b>=1.)discard;
-   alb=own*mix(.7,1.5,q);if(lk==3)alb=mix(alb,vec3(.40,.31,.20)*(.5+.8*q),.45);alb*=(.55+.5*smoothstep(0.,.3,v))*(1.-.35*b*b);rough=.95;sss=.1;vec3 sd=normalize(cross(vec3(.13,1.,.31),nf)+1e-5);Nf=normalize(nf+sd*ns*1.1);ao=.7+.3*v;}
+   alb=own*mix(.6,1.35,q);if(lk==3)alb=mix(alb,vec3(.34,.27,.18)*(.4+.9*q),.5);alb*=(.45+.6*smoothstep(0.,.35,v))*(1.-.4*b*b);rough=.95;sss=.1;vec3 sd=normalize(cross(vec3(.13,1.,.31),nf)+1e-5);Nf=normalize(nf+sd*ns*1.1);ao=.65+.35*v;}
   else if(sk==3){ // the lip of the skin: its own colour outside, a thin pale line where it was cut, sore below, and the fat under it. Blood lies on most of it
    float q=vSc.w,s=vSc.x*2.;vec2 P=vec2(s,q*.004);vec4 g=gdt(${GORE_L('SKIN')},P*1.3,40.,pf);vec2 z=gn(vec2(s*4.,q*.05+3.),pf*4.),z2=gn(vec2(s*17.,q*.12+7.),pf*17.);float e0=.16+.10*z.y+.08*z2.x,e1=e0+.38+.45*z.x+.22*z2.y;
    vec3 hd=mix(vec3(.78,.67,.55),min(own*1.6,vec3(.9)),.35)*(.72+.34*g.b)*(1.+.5*z.y),sr=mix(gt(int(uGC.w),1).rgb*1.3,vec3(.34,.10,.085),.55)*(.65+.5*g.b);

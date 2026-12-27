@@ -2847,12 +2847,12 @@ const BodyParts = {
       pour = (P, follow, q) => Spill.pour(P, { blood: s, ...q, follow });
     // the blow itself: gouts from all over the face, not a fountain out of its middle
     const G_ = S && S.bundles.length ? S.bundles : [{ x: S ? S.mx : 0, y: S ? S.my : 0 }],
-      m = o.whole ? 6 : R_ > 0.045 ? 3 : 2;
+      m = o.whole ? 9 : R_ > 0.045 ? 4 : 3;
     for (let i = 0; i < m; i++) {
       const g = G_[floor(random() * G_.length)],
         q = h.toWorld(b, spot(g.x, g.y)),
         w = o.v || [0, 0, 0];
-      Spill.burst(q, vnorm([d[0] * 0.6 + w[0] * 0.09 + rnd(-0.4, 0.4), d[1] * 0.5 + w[1] * 0.06 + rnd(0.1, 0.6), d[2] * 0.6 + w[2] * 0.09 + rnd(-0.4, 0.4)]), { blood: s, amount: (o.whole ? 0.5 : 0.42) * rnd(0.7, 1.05), speed: rnd(1.4, 3.2), wide: 0.55 });
+      Spill.burst(q, vnorm([d[0] * 0.6 + w[0] * 0.09 + rnd(-0.4, 0.4), d[1] * 0.5 + w[1] * 0.06 + rnd(0.1, 0.6), d[2] * 0.6 + w[2] * 0.09 + rnd(-0.4, 0.4)]), { blood: s, amount: min((o.whole ? 0.5 : 0.42) * rnd(0.6, 1.05), 0.44 / (Spill.q || 1)), speed: rnd(1.4, 3.2), wide: 0.55 }); // (more of it at once would be thrown as one sheet)
     }
     const from = () => {
         const g = G_[floor(random() * G_.length)];
