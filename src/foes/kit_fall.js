@@ -80,7 +80,8 @@ const vtri = (x, y) => {
 };
 class Fall {
   // rig: a Humanoid, or a Skel. o: bones to give weight (default all, or a person's joints), r {bone: radius}, fold how far neighbours may close (.5),
-  // ends [{b: bone, p: [rest point], r, firm: 1}] tips with no bone of their own: a crown, claws, a blade. sticks [[a, b, least, most], …] in rest lengths
+  // ends [{b: bone, p: [rest point], r, firm: 1, at}] tips with no bone of their own: a crown, claws, a blade; at() says where it is if it does not ride on
+  // that bone. sticks [[a, b, least, most], …] in rest lengths
   constructor(rig, o = {}) {
     this.rig = rig;
     this.man = !!rig.arms;
@@ -235,7 +236,8 @@ class Fall {
       k = dt > 1e-4 ? 1 / dt : 0,
       e = 1 - exp(-22 * dt);
     for (let i = 0; i < n; i++) {
-      const a = i < ids.length ? rig.P[ids[i]] : rig.attach(this.ends[i - ids.length].b, this.ends[i - ids.length].p),
+      const E = i < ids.length ? null : this.ends[i - ids.length],
+        a = !E ? rig.P[ids[i]] : E.at ? E.at() : rig.attach(E.b, E.p),
         o = i * 3;
       for (let c = 0; c < 3; c++) {
         const s = clamp((a[c] - p[o + c]) * k, -9, 9);

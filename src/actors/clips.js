@@ -420,9 +420,9 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
     [
       [0, { hip: [0, -0.13, 0.05], ch: [16, 0, 0], body: [5], cy: [0.05], air: [0], rh: [-0.38, -0.34, 0.14], sw: [-86, -6], lh: [0.3, -0.22, 0.3], lf: [0.12, 0, 0.2], rf: [-0.12, 0, -0.22], hd: [12, 0, 0], hipR: [10, 0, 0] }],
       [0.1, { hip: [0, -0.26, 0.12], ch: [44, 6, -6], body: [50], cy: [0.38], air: [0.6], rh: [-0.4, -0.34, 0.2], sw: [-98, 0], lh: [0.24, -0.36, 0.36], lf: [0.12, 0.46, 0.02], rf: [-0.12, 0.5, -0.1], hd: [36, 0, 0], hipR: [20, 0, -6] }],
-      [0.25, { hip: [0, -0.02, 0], ch: [60, 8, -10], body: [178], cy: [0.6], air: [1], lf: [0.12, 0.58, 0.3], rf: [-0.12, 0.52, 0.22], hd: [42, 0, 0], hipR: [24, 0, -8], lh: [0.2, -0.42, 0.32], rh: [-0.4, -0.3, 0.16] }],
+      [0.25, { hip: [0, -0.02, 0], ch: [60, 8, -10], body: [178], cy: [0.6], air: [1], lf: [0.12, 0.58, 0.3], rf: [-0.12, 0.52, 0.22], hd: [42, 0, 0], hipR: [24, 0, -8], lh: [0.2, -0.42, 0.32], rh: [-0.32, -0.24, 0.22] }],
       [0.4, { hip: [0, -0.02, 0], ch: [54, 4, -4], body: [306], cy: [0.55], air: [1], lf: [0.12, 0.42, 0.38], rf: [-0.12, 0.44, 0.14], hd: [32, 0, 0], hipR: [18, 0, -4] }],
-      [0.52, { hip: [0, -0.28, 0.02], ch: [30, -8, 0], body: [360], cy: [0.08], air: [0.12], lf: [0.14, 0.01, 0.32], rf: [-0.14, 0.02, -0.18], rfR: [-24, 40], hd: [0, 6, 0], hipR: [15, -8, 0], rh: [-0.44, -0.34, 0.06], sw: [-84, -12], lh: [0.34, -0.24, 0.32] }],
+      [0.52, { hip: [0, -0.28, 0.02], ch: [30, -8, 0], body: [360], cy: [0.08], air: [0.12], lf: [0.14, 0.01, 0.32], rf: [-0.14, 0.02, -0.18], rfR: [-24, 40], hd: [0, 6, 0], hipR: [15, -8, 0], rh: [-0.36, -0.28, 0.12], sw: [-84, -12], lh: [0.34, -0.24, 0.32] }],
       [0.575, { hip: [0, -0.2, 0.05], ch: [23, -8, 0], air: [0], cy: [0.03], lf: [0.14, 0, 0.3], rf: [-0.15, 0, -0.19] }],
       [0.74, { hip: [0, -0.14, 0], ch: [11, -8, 0], body: [360], cy: [0], air: [0], lf: [0.14, 0, 0.23], rf: [-0.16, 0, -0.19], hd: [-2, 18, 0], hipR: [7, -16, 0], rh: [-0.36, -0.37, 0.14], sw: [-24, -26], lh: G0.lh }],
     ],
@@ -1077,8 +1077,11 @@ const RING = { turn: 0.54, max: 3, out: 1.75, dmg: 13, poise: 24, stam: 13, forc
     const r = HC.roll, m = (HC.rollL = Object.assign(Object.create(Clip.prototype), r)), g = GROUPS;
     const flip = [g.ch.o + 1, g.ch.o + 2, g.hipR.o + 1, g.hipR.o + 2];
     m.name = 'rollL';
+    // and the anchor drawn in a little, or its wrist breaks: that shoulder is now the one that stays behind
+    const near = { [g.rh.o]: 0.1, [g.rh.o + 1]: -0.03, [g.rh.o + 2]: 0.06, [g.sw.o]: -0.17, [g.sw.o + 1]: 0.1 };
     // only while he is over: he goes in and comes out on the same guard
-    m.tr = r.tr.map(t => (flip.includes(t.c) ? { ...t, Y: t.Y.map((y, i) => (t.T[i] > 0.05 && t.T[i] < 0.5 ? -y : y)), M: t.M.map(() => 0) } : t));
+    const over = (t, f) => t.Y.map((y, i) => (t.T[i] > 0.05 && t.T[i] < 0.5 ? f(y) : y));
+    m.tr = r.tr.map(t => (flip.includes(t.c) ? { ...t, Y: over(t, y => -y), M: t.M.map(() => 0) } : near[t.c] ? { ...t, Y: over(t, y => y + near[t.c]) } : t));
   }
   for (const n in HC) {
     const c = HC[n];

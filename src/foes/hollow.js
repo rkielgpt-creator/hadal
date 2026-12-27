@@ -4,6 +4,7 @@
 //
 // helm prow bell hood neck · hull whole bare · pads reef lead · over kelp net · arm fluke stub maul pike · cape a name in CAPES
 // skill: how readily each answer comes to him. moves: what he knows, and how much he likes it (0: only ever follows another blow)
+const UPRIGHT = vnorm([-0.3, 0.95, 0]);
 const HOL_BASE = {
   hp: 300,
   guard: 112,
@@ -415,6 +416,9 @@ class Hollow extends Walker {
       gripR: [-0.632 * s, 0.995 * s, 0.03 * s],
       gripL: [0.632 * s, 0.995 * s, 0.03 * s],
       held: true,
+      left: K.left,
+      loose: true,
+      bulk: { size: s, trunk: 0.2, thigh: 0.14, head: K.helm === 'neck' ? 0.1 : 0.15 },
       speed: K.speed,
       blade: K.blade.map(v => v * s),
       gait: { stride: 1, sway: 0.25, ...(K.gait || {}) },
@@ -447,13 +451,13 @@ class Hollow extends Walker {
           }
         }
     }
+    if (K.pads === 'lead') this.rig.shoulder = [-0.25, 1.74, 0]; // over the lead
+    Object.assign(this.rig, { maul: { long: 1.03 * s, butt: 0.45 * s, wide: 0.22 * s }, pike: { butt: 0.72 * s } }[K.arm]);
     this.dress(assets, row);
     this.lit = 0; // light he has taken, 1 .. 0
     this.glowK = 0;
     this.swallow = K.swallow ? 1 : 0;
     this.both = two ? 1 : 0;
-    this.round = null; // how far round the left hand turns to take hold
-    this.edge = [0, 1, 0];
     this.bladeQ = Q();
     if (K.sits) this.clip = HOL_ACTS.kneel || null;
   }
@@ -511,6 +515,7 @@ class Hollow extends Walker {
     this.sword = { mesh: A['hol_' + K.arm], m: m4(), em: 0, ds: 0.6, rim: 0.2 };
     this.acts.push(this.sword);
     this.lamp = K.lamp ? { mesh: A.hol_lamp, m: m4(), em: 0, rim: 0.12 } : null;
+    this.hang = new Pendant(0.29 * s, 0.17 * s, 0.075 * s);
     if (this.lamp) this.acts.push(this.lamp);
     this.chain = new HollowChain(A, row);
     if (this.chain.act.mesh) this.acts.push(this.chain.act);
@@ -595,16 +600,16 @@ class Hollow extends Walker {
   }
   // ───── the hand that holds the anchor
   hilt() {
-    return this.K.left ? this.rig.lampP : this.rig.swordP;
+    return this.rig.swordP;
   }
   point() {
-    return (this.K.left ? this.rig.lampD : this.rig.swordD) || dirY(this.yaw);
+    return this.rig.swordD || dirY(this.yaw);
   }
   along(u) {
     return vmad(this.hilt(), this.point(), u);
   }
   lampHand() {
-    return this.K.left ? this.rig.swordP : this.rig.lampP;
+    return this.rig.lampP;
   }
   weapon(m, i) {
     const k = this.k,
@@ -1176,23 +1181,20 @@ class Hollow extends Walker {
       one =
         (m && (m.one || m.lamp || m.mouth || m.body || m.win || m.sip || m.taps || m.tugs)) || (!this.roused && this.two) || this.state === 'open',
       want = one ? 0 : sat(P[G_.x1.o]);
+    const g = this.rig,
+      t = this.ct,
+      q = m && m.prop;
     this.both = damp(this.both, want, 15, dt);
-    if (this.both > 0.01) {
-      // the left hand closes on the grip
-      const y = P[G_.sw.o],
-        p = P[G_.sw.o + 1],
-        d = [sin(y) * cos(p), sin(p), cos(y) * cos(p)],
-        k = this.both;
-      for (let i = 0; i < 3; i++) P[G_.lh.o + i] = lerp(P[G_.lh.o + i], P[G_.rh.o + i] + d[i] * K.grip2, k);
-      // round by the way it began, even when the other way becomes the shorter: a change of mind half-way there would snap the wrist over
-      const w = wrapA(y - P[G_.la.o]);
-      this.round = this.round === null ? w : this.round + wrapA(w - this.round);
-      if (abs(this.round) > 5) this.round = w;
-      P[G_.la.o] += this.round * k;
-      P[G_.la.o + 1] = lerp(P[G_.la.o + 1], p, k);
-    } else this.round = null;
-    if (this.dead && this.K.arm === 'pike') P[G_.sw.o + 1] = lerp(P[G_.sw.o + 1], 1.5, smooth(0.7, 1.5, this.deadT)); // a pole is stood on its foot
-    if (this.dead && this.K.arm === 'stub') P[G_.rh.o + 1] -= 0.5 * smooth(0.7, 1.5, this.deadT);
+    g.two = this.both < 0.01 ? 0 : this.both; // the left hand closes on the grip
+    // leaning on it: as high as it is long. A pole is stood on its foot
+    g.prop = q ? smooth(q[0], q[1], t) * (1 - smooth(q[2], q[3], t)) : 0;
+    if (g.prop && K.arm === 'pike') P[G_.sw.o + 1] = lerp(P[G_.sw.o + 1], 1.5, g.prop);
+    g.bob = q && m.bob ? this.whirl(m.bob, t) : 0;
+    g.dig = m && m.slam ? 0.16 : m && m.hit ? 0.05 : 0.015;
+    // on his shoulder it lies across the lead, its arms upright, or one of them is in his neck; and his hands move together under it
+    g.flat = !m && K.stance === 'carry' && P[G_.sw.o + 1] > 0.3 ? UPRIGHT : null;
+    g.grip2 = lerp(K.grip2, -0.19, g.onSh) * this.k;
+    g.breath = this.life * this.sway.b * (0.4 + 0.6 * this.sway.deep);
     if (K.left) this.mirror(P);
   }
   whirl(L, t) {
@@ -1332,49 +1334,21 @@ class Hollow extends Walker {
       return;
     }
     if (!this.chain.act.hide) this.chain.hide();
-    if (!this.K.left) this.sword.m = m4trs(g.swordP, g.swordQ, this.k);
-    else {
-      const dir = this.point(),
-        v = vsub(dir, this.pd || dir);
-      this.pd = dir;
-      let e = vsub(v, vmul(dir, vdot(v, dir))),
-        e0 = this.edge;
-      const sp = vlen(e) / max(dt, 1e-3);
-      let u = abs(dir[1]) > 0.9 ? qrot(qaxis(0, 1, 0, g.yaw), [1, 0, 0]) : [0, 1, 0];
-      if (sp > 0.4) u = vnorm(e);
-      if (vdot(u, e0) < 0) u = vmul(u, -1);
-      e0 = vlerp(e0, u, 1 - exp(-(sp > 0.4 ? min(sp * 3, 30) : 2.5) * dt));
-      this.edge = vnorm(vsub(e0, vmul(dir, vdot(e0, dir))));
-      this.sword.m = m4trs(this.hilt(), qlookZ(dir, this.edge), this.k);
-    }
+    this.sword.m = m4trs(g.swordP, g.swordQ, this.k);
   }
   swingLamp(dt, gy) {
     const g = this.rig,
       s = this.k,
-      L = 0.25 * s,
+      c = this.clip,
       hand = this.lampHand(),
+      // one who needs both hands for his weapon hangs it on his belt, far enough back to be out of the way of his knee
       hip = this.two ? sat(this.both * 1.6) : 0,
-      h = hip > 0 ? vlerp(hand, g.attach(1, vmul([this.K.left ? -0.19 : 0.19, 1.05, 0.12], s)), hip) : hand;
+      h = hip > 0 ? vlerp(hand, g.attach(1, vmul([this.K.left ? -0.22 : 0.22, 1.05, -0.09], s)), hip) : hand;
     if (this.heap && !this.lampDown) this.lampDown = [h[0], h[1], h[2]];
     if (this.lampDown) return;
-    if (!this.tip || vdist(this.tip, h) > 1) {
-      this.tip = [h[0], h[1] - L, h[2]];
-      this.tipO = this.tip.slice();
-    }
-    const N = 2,
-      dd = min(dt, 0.04) / N,
-      swung = this.clip && this.clip.lamp && this.state === 'attack';
-    for (let i = 0; i < N; i++) {
-      const v = vmul(vsub(this.tip, this.tipO), exp(-(swung ? 0.6 : 2.2) * dd));
-      this.tipO = this.tip;
-      this.tip = vadd(this.tip, v);
-      this.tip[1] -= 9.8 * dd * dd;
-      this.tip = vmad(h, vnorm(vsub(this.tip, h)), L);
-      if (this.tip[1] < gy + 0.07) this.tip[1] = gy + 0.07;
-    }
-    const dn = vnorm(vsub(h, this.tip));
-    this.lamp.m = m4trs(h, qmul(qfromTo([0, 1, 0], dn), qaxis(0, 1, 0, g.yaw + 0.4)), s);
-    this.flame = vmad(h, dn, -0.178 * s);
+    const d = this.hang.step(h, dt, gy + 0.04, g.bulk, this.state === 'attack' && c && c.lamp ? 1 : 0);
+    this.lamp.m = m4trs(h, qmul(qfromTo([0, 1, 0], vmul(d, -1)), qaxis(0, 1, 0, g.yaw + 0.4)), s);
+    this.flame = vmad(h, d, 0.178 * s);
   }
   look() {
     if (this.dead) return null;
