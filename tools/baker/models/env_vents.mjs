@@ -110,17 +110,7 @@ add('ven_scale', 0.03, 2600, 580, [
 ]);
 add('ven_hook', 0.028, 1000, 260, [chain(0, 0.75, 4.4, 0, 1.2), ball([0, 0.66, 0], [0.1, 0.13, 0.07], { k: 0.03, paint: FE }), rope([[0, 0.6, 0], [0.02, 0.42, 0], [0.2, 0.22, 0], [0.04, 0.02, 0], [-0.17, 0.12, 0], [-0.19, 0.24, 0]], [0.05, 0.07, 0.075, 0.07, 0.04, 0.015], { k: 0.03, paint: EDGE })]);
 add('ven_plate', 0.022, 420, 130, [box([0, 0, 0], [0.74, 0.03, 0.5], 0.012, { paint: { ...FE, amp: 0.008, bump: (x, y, z) => 0.007 * smooth(0.55, 0.9, abs(sin(x * 21 + z * 21))) * smooth(-0.2, 0.2, sin(x * 21 - z * 21)) } }), [[-0.66, -0.42], [0.66, -0.42], [-0.66, 0.42], [0.66, 0.42]].map(([x, z]) => ball([x, 0.03, z], [0.035, 0.016, 0.035], { paint: EDGE }))], { ao: 0.12 });
-{
-  // a long way off: the great furnace, its stacks, and one bell as large as a church
-  const dim = c => ({ c, rough: 0.9, lay: STONE, scl: 0.5 }), D = dim([0.12, 0.1, 0.11]);
-  add('ven_far', 0.35, 2600, 0, [
-    [[-13, 17, 1.7], [-8, 25, 2.1], [6, 21, 1.8], [12, 29, 2.3], [17, 15, 1.5]].map(([x, y, r]) => [limb([x, -1, -2], [x * 1.03, y, -2], [[0, r * 1.5], [0.3, r], [1, r * 0.7]], { k: 0.8, paint: D }), ball([x * 1.03, y + r * 0.5, -2], r * 0.62, { paint: { ...EMBER, glow: 0.9 } })]),
-    box([-1, 4, 0], [16, 5, 5], 0.6, { k: 1, paint: D }), box([-1, 9.6, 0], [9, 2, 4], 0.5, { k: 0.8, paint: D }),
-    [-11, -7, -3, 1, 5, 9].map((x, i) => box([x, 3.4 + (i % 2) * 0.8, 5], [1, 1.9, 0.5], 0.2, { paint: { ...EMBER, glow: 0.75 } })),
-    beam([-6.5, 12, 0], [-1, 22, 0], 0.5, 0.5, D), beam([8, 12, 0], [2, 22, 0], 0.5, 0.5, D), beam([-3.5, 21.6, 0], [4.5, 21.6, 0], 0.6, 0.6, D), bell(3.1, 5.4, { at: [0.5, 14, 0], tongue: false, paint: { ...BELL, glow: 0.05 } }),
-  ], { ao: 3 });
-}
-// how far off each of them takes its far version, as its kit in src/regions/vents.js has it. What stands on the horizon (ven_far) has none
+// how far off each of them takes its far version, as its kit in src/regions/vents.js has it
 const lod = {
   ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_table: 12, ven_lamp: 13, ven_hook: 13, ven_brokenbell: 13,
   ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_bell: 18,

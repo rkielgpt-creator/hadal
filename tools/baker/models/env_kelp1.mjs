@@ -16,5 +16,5 @@ export default () =>
     20: 'kel_stand kel_gate kel_coracles kel_fist',
     22: 'kel_trunk',
     30: 'kel_spire kel_hollow',
-    40: 'kel_canopy kel_ropewalk kel_tower kel_twolight',
+    40: 'kel_canopy kel_ropewalk kel_tower',
   }, { kel_lamp: { far: 600 }, kel_rounds: { mid: 0 } });
