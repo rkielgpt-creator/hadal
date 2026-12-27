@@ -35,7 +35,7 @@ const spillOf = b => {
 const SPILL_LOOK = {
   brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.12, live: 0.28, web: 0.85, f0: 0.05, far: { near: [0.225, 0.0062, 0.0036], ab: [230, 2100, 2500], milk: 1000, dark: 1.3 } },
   blood: { near: [0.225, 0.0062, 0.0036], ab: [230, 2100, 2500], milk: 1250, dark: 1.4, neu: 0.7, froth: 0.03, live: 0.3, web: 0.85 },
-  water: { near: [0.5, 0.66, 0.64], ab: [26, 9, 9], milk: 26, froth: 0.62, live: 0.25, web: 0.75, f0: 0.1, neu: 0.2 },
+  water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 70, froth: 0.95, live: 0.27, web: 0.75, f0: 0.1, neu: 0.35 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.62, web: 1.1, f0: 0.055, pull: 1 },
   oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.36, web: 1.1, f0: 0.05, neu: 0.85 },
   wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 700, froth: 0, live: 0.36, web: 1.1, wet: 0.22, neu: 0.8 },
@@ -1036,7 +1036,7 @@ const HAZES = 64;
 const HAZE_LOOK = {
   brine: { c: [0.13, 0.045, 0.042], d: 2, drag: 5, rise: -0.5, edge: 0.7 },
   blood: { c: [0.13, 0.0065, 0.0042], d: 3, drag: 5, rise: -0.7, edge: 0.7 },
-  water: { c: [0.2, 0.25, 0.25], d: 2.4, drag: 4.5, rise: -1, edge: 0.7 },
+  water: { c: [0.15, 0.19, 0.19], d: 1.7, drag: 4.5, rise: -1, edge: 0.9 },
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
   wax: { c: [0.36, 0.28, 0.18], d: 1.8, drag: 5, rise: -0.6, edge: 0.7 },
@@ -1535,8 +1535,14 @@ const Spill = {
         last = k_;
       }
     }
-    // and drops of every size: the small ones leave fastest, and the air stops them first
-    const n = round((J ? 20 : 18) * am);
+    this.spray(p, dir, k, round((J ? 20 : 18) * am), sp, w);
+    if (s.roe && random() < am) this.eggs(k, p, dir, sp, 1 + round(rnd(0, 3 * am)));
+    if (s.dust || s.cloud || s.is === 'light') this.puff(p, dir, s, am);
+  },
+  // drops of every size: the small ones leave fastest, and the air stops them first
+  spray(p, dir, k, n, sp, w) {
+    const s = this.kinds[k],
+      th = s.thick || 1;
     for (let i = 0; i < n; i++) {
       const r = dropSize(th),
         fine = r < 0.0015,
@@ -1554,8 +1560,6 @@ const Spill = {
         (fine ? 1 : 0) | (s.lift !== undefined && (s.all || fine) ? 2 : 0),
       );
     }
-    if (s.roe && random() < am) this.eggs(k, p, dir, sp, 1 + round(rnd(0, 3 * am)));
-    if (s.dust || s.cloud || s.is === 'light') this.puff(p, dir, s, am);
   },
   eggs(k, p, dir, sp, n) {
     for (let i = 0; i < n; i++) this.bead(k, p[0], p[1], p[2], dir[0] * sp * rnd(0.3, 0.9) + rnd(-0.8, 0.8), dir[1] * sp * 0.5 + rnd(0.4, 1.8), dir[2] * sp * rnd(0.3, 0.9) + rnd(-0.8, 0.8), rnd(0.0055, 0.0082), rnd(4, 7), 4);
@@ -1595,7 +1599,7 @@ const Spill = {
     if (Wounds.level !== 'full') return;
     const s = spillOf(blood);
     if (!s.hold || s.dust) return;
-    this.mist(p, d, s, k);
+    this.mist(p, d, s, k, true);
     if (G.time - (this.castT || -9) < 0.12 || (R.q === 0 && k < 1.2)) return; // the edge itself has thrown one
     this.crown(p, d, this.id(blood), k, (2.1 + 1.3 * k) * rnd(0.85, 1.15), 0.012);
   },
@@ -1623,9 +1627,13 @@ const Spill = {
     f.live = false;
     return f;
   },
-  // the finest of it hangs for a moment as a haze
-  mist(p, d, s, k = 1) {
+  // the finest of it hangs for a moment as a haze. fine: nothing but that; else clear water, which a haze alone hardly shows, comes with a splash of drops
+  mist(p, d, s, k = 1, fine = false) {
     if (Wounds.level === 'none') return;
+    if (!fine && s.op < 0.3 && s.hold && !s.dust) {
+      if (Wounds.level === 'full' && R.q) this.crown(p, d, this.id(s), 0.55 + 0.3 * k, 2.4 + 0.9 * k, 0.012);
+      this.spray(p, d, this.id(s), round((Wounds.level === 'less' ? 6 : 18) * this.q * (0.6 + 0.4 * k)), 2.4 + 1.2 * k, 0.5);
+    }
     const n = R.q === 0 ? 1 : k > 1.1 ? 4 : 3,
       q = this.id(s),
       o = FILM_D;
@@ -2022,7 +2030,7 @@ const Spill = {
       s = this.kinds[k],
       bend = R.q === 0 ? 1 : R.q === 1 ? 2 : 3,
       sh = clamp((this.dt || 0.016) * 0.5, 0, 0.0085), // how long the shutter stands open
-      fr = L.k2[0] * 0.22;
+      fr = L.k2[0] * 0.45;
     let m = 0;
     for (let i = 0; i < this.n; i++) {
       if (B.t[i] <= 0 || B.a[i] < 0 || B.k[i] !== k || !!(B.f[i] & 4) !== roe) continue;
