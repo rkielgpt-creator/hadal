@@ -58,7 +58,7 @@
     name: 'The Long Kelp',
     sub: 'A graveyard that grows up to the sea',
     order: 2,
-    packs: ['env_kelp', 'env_kelp2'],
+    packs: ['env_kelp1', 'env_kelp2'],
     chain: ['kelp.lead', [2, 3], 'kelp.hand', [2, 3], 'kelp.wayup', [2, 3], 'kelp.twolight'],
     rooms: { fight: 4, quiet: 2.2, vista: 1, treasure: 1 },
     foes: { chorister: 3, hollow: 3, hound: 3, fencer: 1.2, mourner: 0.8, sisters: 0 },

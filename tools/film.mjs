@@ -75,17 +75,19 @@ try {
         room = new Program(
           'room',
           VS_SKY,
-          `in vec3 vD;out vec4 o;uniform vec3 uEye;uniform float uY;uniform sampler2DShadow uShD;uniform mat4 uMD;
+          `in vec3 vD;out vec4 o;uniform vec3 uEye;uniform float uY;uniform sampler2DShadow uShD;uniform mat4 uMD,uVP;
           void main(){vec3 d=normalize(vD),c=vec3(.13,.135,.14)*(1.-.45*abs(d.y));
             float t=d.y<-.001?(uY-uEye.y)/d.y:1e3;vec3 p=uEye+d*min(t,1e3);vec2 q=p.xz*2.,g=abs(fract(q-.5)-.5)/(fwidth(q)+1e-4);
-            if(d.y<-.001){vec3 s=(uMD*vec4(p,1.)).xyz*.5+.5;c=mix(c,vec3(.23,.235,.24)*mix(.42,1.,texture(uShD,vec3(s.xy,s.z-.0015)))+.05*(1.-min(min(g.x,g.y),1.)),exp(-t*.05));}
+            gl_FragDepth=1.;
+            if(d.y<-.001){vec4 z=uVP*vec4(p,1.);gl_FragDepth=clamp(z.z/z.w*.5+.5,0.,1.);
+              vec3 s=(uMD*vec4(p,1.)).xyz*.5+.5;c=mix(c,vec3(.23,.235,.24)*mix(.42,1.,texture(uShD,vec3(s.xy,s.z-.0015)))+.05*(1.-min(min(g.x,g.y),1.)),exp(-t*.05));}
             o=vec4(c,1.);}`,
         );
       World.height = () => Y;
       World.collide = (x, z) => [x, z];
       R.drawGround = () => {};
       R.sky = (I, eye) => {
-        room.use().set('uIVP', I).set('uEye', eye).set('uY', Y).set('uShD', R.shD.d).set('uMD', R.MD);
+        room.use().set('uIVP', I).set('uVP', m4inv(I)).set('uEye', eye).set('uY', Y).set('uShD', R.shD.d).set('uMD', R.MD);
         fsTri();
       };
       // the light from over the camera's left shoulder, a soft lamp low on the right, a cold one behind
