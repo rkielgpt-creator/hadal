@@ -441,6 +441,7 @@ const R = {
       // The shadow and reflected eye use independent planes.
       const owner = main ? (a.still ? 1 : this.follow(a)) : 0;
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
+      if (pre === 'r' && !Mirror.body(a)) continue; // its mirrored self falls where the picture reads nothing
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
         cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
         p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
@@ -485,6 +486,40 @@ const R = {
     }
     if (pre === 'd') return;
     this.drawGround(pre, pl, use, eye);
+  },
+  // the picture itself: what stands, the sky, and the water over them. What it reads of the mirror has been drawn by now (Mirror)
+  drawMain(J, c) {
+    const P = this.P;
+    this.main.bind(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    // a small picture that will be shown large asks its textures for the detail of the large one
+    if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
+    this.tally('main', () => this.drawScene('', J.VP, c.pos));
+    this.mip = this.mip0;
+    gl.disable(gl.CULL_FACE);
+    this.sky(J.I, c.pos);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const w = P.water.use();
+    this.lit(w, c.pos);
+    w.set('uVP', J.VP)
+      .set('uRect', this.water)
+      .set('uRef', this.refl.c)
+      .set('uHgt', this.hgt)
+      .set('uHR', this.hr)
+      .set('uHgt2', this.hgt2 || this.hgt)
+      .set('uHR2', this.hr2 || this.hr)
+      .set('uHgtK', this.hgtK || 0)
+      .set('uRip', this.ripA.c)
+      .set('uRR', this.rr)
+      .set('uRes', this.main.w, this.main.h)
+      .set('uRefOn', 1)
+      .set('uRain', this.rain);
+    this.frontUniform(w);
+    Gore.water(w);
+    gl.bindVertexArray(this.emptyVao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
   },
   ripples(cx, cz) {
     const N = this.Q.rip,
@@ -582,36 +617,7 @@ const R = {
     const J = this.shake(c);
     this.rims(c);
     this.mvN = 0;
-    this.main.bind(1);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    // a small picture that will be shown large asks its textures for the detail of the large one
-    if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
-    this.tally('main', () => this.drawScene('', J.VP, c.pos));
-    this.mip = this.mip0;
-    gl.disable(gl.CULL_FACE);
-    this.sky(J.I, c.pos);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const w = P.water.use();
-    this.lit(w, c.pos);
-    w.set('uVP', J.VP)
-      .set('uRect', this.water)
-      .set('uRef', this.refl.c)
-      .set('uHgt', this.hgt)
-      .set('uHR', this.hr)
-      .set('uHgt2', this.hgt2 || this.hgt)
-      .set('uHR2', this.hr2 || this.hr)
-      .set('uHgtK', this.hgtK || 0)
-      .set('uRip', this.ripA.c)
-      .set('uRR', this.rr)
-      .set('uRes', this.main.w, this.main.h)
-      .set('uRefOn', 1)
-      .set('uRain', this.rain);
-    this.frontUniform(w);
-    Gore.water(w);
-    gl.bindVertexArray(this.emptyVao);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.disable(gl.BLEND);
+    this.drawMain(J, c);
     // 4 contact shade, then volumetric light
     gl.disable(gl.DEPTH_TEST);
     this.drawContact(J);

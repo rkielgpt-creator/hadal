@@ -110,8 +110,52 @@ try {
       };
       const scene=R.drawScene, draw=Batches.draw, visible=PoseBounds.visible,
         follow=R.follow, resolve=R.addUp;
+      // The mirror leaves out what it takes for unread (Mirror): texels outside its box, bodies and clusters whose mirrored
+      // selves fall where no water and no wet ground looks. Comparing the mirror with itself cannot show a mistake there, so
+      // each time a mirror is planned the whole of it is drawn as well, with nothing left out and unbatched, by the same eye at
+      // the same moment, into a target of its own; and the finished picture (what stands, the sky, the water) is drawn a second
+      // time reading that one. 'mirror' is the difference between the two pictures, held to the same limits as the others.
+      let whole=null, quiet=false;
+      const plan=Mirror.plan, mainPass=R.drawMain;
+      Mirror.plan=function(VP,spare){
+        const some=plan.call(this,VP,spare), on=this.on, planes=this.planes.splice(0), e=R.cam.pos, eye=[e[0],-e[1],e[2]];
+        if (!whole || whole.w!==R.refl.w || whole.h!==R.refl.h) {
+          whole && whole.free();
+          whole=new Target(R.refl.w,R.refl.h,{depth:'rb'});
+        }
+        this.on=false;
+        Batches.draw=unbatched; PoseBounds.visible=()=>true;
+        try {
+          whole.bind(1);
+          gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+          gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+          gl.frontFace(gl.CW);
+          scene.call(R,'r',VP,eye,0);
+          gl.frontFace(gl.CCW);
+          gl.disable(gl.CULL_FACE);
+          R.sky(m4inv(VP),eye);
+        } finally {
+          Batches.draw=draw;PoseBounds.visible=visible;
+          this.on=on;this.planes.push(...planes);
+        }
+        return some;
+      };
+      R.drawMain=function(J,c){
+        mainPass.call(this,J,c);
+        const culled=read(this.main), keep=this.refl;
+        this.refl=whole; quiet=true;
+        Batches.draw=unbatched; PoseBounds.visible=()=>true; this.follow=a=>a._id||0;
+        try {
+          gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+          mainPass.call(this,J,c);
+          compare('mirror',culled,read(this.main));
+        } finally {
+          this.refl=keep; quiet=false;
+          Batches.draw=draw;PoseBounds.visible=visible;this.follow=follow;
+        }
+      };
       R.drawScene=function(pre,...args){
-        if (pre==='d') return scene.call(this,pre,...args);
+        if (pre==='d' || quiet) return scene.call(this,pre,...args);
         const target=pre==='r'?this.refl:this.main;
         gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         scene.call(this,pre,...args);
@@ -188,16 +232,19 @@ try {
         const n=a.length*.75;
         diff={peak,mae:sum/n,rms:Math.sqrt(sq/n),above:above/n};
       }
-      return {url, stats:{...stats}, cost:R.cost, tri:Math.round(Mesh.tris), error, diff, checks};
+      return {url, stats:{...stats}, cost:R.cost, tri:Math.round(Mesh.tris), error, diff, checks,
+        mirror:{any:Mirror.any, cells:Mirror.good.reduce((a,b)=>a+b,0), box:Mirror.box.join(' ')}};
     },img);
     const {url,...report}=result;
     console.log(name,JSON.stringify(report));
     assert.equal(result.error,0);
     assert(result.tri>500);
     if (process.env.VERIFY) {
-      const {main,reflection,taa}=report.checks;
+      const {main,reflection,taa,mirror}=report.checks;
       assert.equal(taa.changed,0,'history and display differ at '+name);
-      for (const pass of [main,reflection]) {
+      // no mirror is drawn for a picture that reads none of it; the picture is still held against the whole mirror
+      assert(reflection || !report.mirror.any,'mirror not drawn at '+name);
+      for (const pass of reflection?[main,reflection,mirror]:[main,mirror]) {
         assert.equal(pass.owner,0,'coverage changed at '+name);
         // Permit small shading differences near triangle edges. Fragment
         // derivatives can differ when primitives move between draw calls.

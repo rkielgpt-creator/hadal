@@ -331,4 +331,35 @@ const Mirror = {
       k = W + 1;
     return S[d * k + b] - S[c * k + b] - S[d * k + a] + S[c * k + a] > 0;
   },
+  // a body: by its posed box, or by its mesh's box where it stands. One that has neither is drawn
+  body(a) {
+    if (!this.on || a.copies) return true;
+    const b = a.skin ? PoseBounds.box(a) : null;
+    if (b) return this.sees(b[0], b[1], b[2], b[3], b[4], b[5]);
+    const m = a.m,
+      lo = a.mesh.lo,
+      hi = a.mesh.hi;
+    if (a.skin || !m || !lo || !hi) return true;
+    const x = (lo[0] + hi[0]) / 2,
+      y = (lo[1] + hi[1]) / 2,
+      z = (lo[2] + hi[2]) / 2,
+      i = (hi[0] - lo[0]) / 2,
+      j = (hi[1] - lo[1]) / 2,
+      k = (hi[2] - lo[2]) / 2,
+      cx = m[0] * x + m[4] * y + m[8] * z + m[12],
+      cy = m[1] * x + m[5] * y + m[9] * z + m[13],
+      cz = m[2] * x + m[6] * y + m[10] * z + m[14],
+      ex = abs(m[0]) * i + abs(m[4]) * j + abs(m[8]) * k,
+      ey = abs(m[1]) * i + abs(m[5]) * j + abs(m[9]) * k,
+      ez = abs(m[2]) * i + abs(m[6]) * j + abs(m[10]) * k;
+    if (!(ex + ey + ez < 1e6)) return true;
+    return this.sees(cx - ex, cy - ey, cz - ez, cx + ex, cy + ey, cz + ez);
+  },
+  // a cluster of the ground's props, by the ball that R.vis_ goes by. sway: how far the current has leant what sways
+  cluster(s, sway) {
+    if (!this.on || !s.c) return true;
+    const c = s.c,
+      r = s.drift ? s.restRadius + s.drift * abs(sway) : s.rad;
+    return this.sees(c[0] - r, c[1] - r, c[2] - r, c[0] + r, c[1] + r, c[2] + r);
+  },
 };

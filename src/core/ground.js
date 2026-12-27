@@ -638,7 +638,7 @@ Object.assign(R, {
     for (const l of G.values()) l.length = 0;
     const put = (s, b) => {
       if (refl && (s.kind === 'terr' || s.noRefl)) return;
-      if (!this.vis_(pl, s)) return;
+      if (!this.vis_(pl, s) || (refl && !Mirror.cluster(s, this.sway[1]))) return;
       let d = 0;
       if (s.c) {
         d = max(0, hypot(s.c[0] - E[0], s.c[1] - E[1], s.c[2] - E[2]) - s.rad);
