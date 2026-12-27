@@ -53,8 +53,8 @@ const Flail = {
       f.landed0 = 1;
     } else if (f.onSling) f.onSling({ p, v, out, held: true });
   },
-  // let it go at v. to: whom it is meant for
-  loose(f, v, by, to) {
+  // let it go at v. to: whom it is meant for. o.leans: how fast it turns after him, radians a second · o.done: it only falls
+  loose(f, v, by, to, o) {
     const F = f.fall;
     f.braced = G.time + FLAIL.brace;
     if (F && F.on) {
@@ -62,7 +62,7 @@ const Flail = {
       F.hurl(v);
       f.landed0 = 0;
     }
-    this.list.push({ f, v: v.slice(), t: 0, at: f.core(), hit: new Set([f]), saw: new Set(), by, to });
+    this.list.push({ f, v: v.slice(), t: 0, at: f.core(), hit: new Set([f, by]), saw: new Set(), by, to, leans: 3.2, ...o });
   },
   // the velocity that takes it from a to b, going over the ground at `sp`. The sea slows a body that has nothing to hold on to
   aim(f, a, b, sp) {
@@ -75,10 +75,11 @@ const Flail = {
       up = k ? (b[1] - a[1] + (9.8 * T) / k) / e - 9.8 / k : (b[1] - a[1]) / T + 4.9 * T;
     return [(dx / d) * sp, clamp(up, -5, 5.5), (dz / d) * sp];
   },
-  k: by => by.mods.dmg * by.row * by.low * (by.heat > 0 ? 1.25 : 1),
+  k: by => (by === G.player ? by.mods.dmg * by.row * by.low * (by.heat > 0 ? 1.25 : 1) : 1), // foes throw things too (src/foes/hurl.js)
   // the blow of one body on another
   strike(f, o, p, v, dmg, poise, move, by) {
     const k = this.k(by),
+      his = by === G.player,
       dir = vnorm([v[0], 0.12 * vlen(v), v[2]]);
     const warded = f.ware && o.wards && o.wards(dir);
     if (warded) {
@@ -92,14 +93,14 @@ const Flail = {
     this.striking = true;
     // thrown into somebody light, both go down. Anyone heavier only feels the weight of it, and a jar knocks nobody over
     const over = move === 'thrown' && !warded && o.fall && o.drop0 && (o.mass || 1) < 1.6 && (!f.ware || f.mass > 0.9),
-      res = o.hurt(dmg * k * (1.6 - 0.6 * G.easy), (over ? 0.35 : 1) * poise * by.mods.poise, { p, dir, swing: dir, part: 'body', by, move, heavy: true });
+      res = o.hurt(dmg * k * (1.6 - 0.6 * G.easy), (over ? 0.35 : 1) * poise * (his ? by.mods.poise : 1), { p, dir, swing: dir, part: 'body', by, move, heavy: true });
     if (over && res === 'flesh' && !o.dead && o.state !== 'open' && o.state !== 'down') o.fell({ p, dir, lift: 0.6 }, 2.4);
     if (f.ware) f.worn({ p, dir, on: o, thrown: move === 'thrown' });
     else if (!f.dead) f.hurt(FLAIL.self * k, 0, { p: vlerp(f.core(), p, 0.5), dir: vmul(dir, -1), swing: vmul(dir, -1), by, move });
     this.striking = false;
-    Answer.struck(by, dmg * k, res);
-    Bus.emit('hit', { foe: o, dmg: dmg * k, heavy: true, part: 'body', p, move });
-    Growth.fire('hit', { foe: o, dmg: dmg * k, heavy: true });
+    if (his) Answer.struck(by, dmg * k, res);
+    Bus.emit('hit', { foe: o, dmg: dmg * k, heavy: true, part: 'body', p, move, by });
+    if (his) Growth.fire('hit', { foe: o, dmg: dmg * k, heavy: true });
     Snd.play('fall', { p, v: 0.8, r: rnd(0.95, 1.15) });
     G.hitstop(0.06);
     G.shake(0.3);
@@ -247,16 +248,18 @@ const Flail = {
     if (to && sp > 5 && !q.done) {
       const e = wrapA(yawOf(c, to) - atan2(flat[0], flat[2]));
       if (abs(e) < 0.7 && dist2(c, to) > 0.7) {
-        const a = clamp(e, -3.2 * dt, 3.2 * dt),
+        const a = clamp(e, -q.leans * dt, q.leans * dt),
           s = sin(a),
           k = cos(a);
         turn(q.v[0] * k + q.v[2] * s, q.v[1], q.v[2] * k - q.v[0] * s);
       }
     }
-    if (f.ware && sp > 5 && !q.done) this.seen(q, c, flat, sp);
+    if (f.ware && sp > 5 && !q.done && q.by === G.player) this.seen(q, c, flat, sp);
+    // a foe has thrown it at him, and he is there, or has an answer to it (src/game/hurled.js)
+    if (q.by !== G.player && sp > 3.5 && !q.done && Hurled.meets(q, c, flat)) return true;
     // something solid
     const tip = vmad(c, flat, 0.2),
-      n = sp > 4 && !q.done ? this.solid(tip[0], c[1], tip[2], f.ware ? f.r : 0.22, f.T) : null;
+      n = sp > 4 && !q.done ? this.solid(tip[0], c[1], tip[2], f.ware ? f.r * (q.by === G.player ? 1 : 0.7) : 0.22, f.T) : null;
     if (n && vdot(n, flat) < -0.35) {
       this.dash(f, c, n, sp, q.by);
       turn(n[0] * 1.5, 0.7, n[2] * 1.5);
@@ -274,7 +277,7 @@ const Flail = {
     const g = World.height(c[0], c[2]);
     if (!rag) {
       q.at = c;
-      if (c[1] > g + 0.42 && q.t < 1.6) {
+      if ((c[1] > g + 0.42 || (q.v[1] > 0 && q.t < 0.35)) && q.t < 1.6) { // or it has only just been kicked off the ground
         f.onSling({ p: c, v: q.v, out: vmul(flat, -1), held: false });
         return false;
       }

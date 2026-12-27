@@ -125,6 +125,16 @@ const Handbook = Registry('handbook page');
       ],
       needs: () => !!G.did.hurled || G.did.smashed > 2,
     },
+    thrown: {
+      name: 'When foes throw things',
+      text: [
+        'Some foes pick up jars and baskets and throw them at you. Others go round behind a jar and kick it at you. If you strike a foe while it’s holding something over its head, the thing breaks on the foe instead.',
+        'When something is flying at you, roll out of its way, or press {atk} to strike it out of the air. You can also press {flare} just before it reaches you, and the light of your lantern breaks it. While you’re swinging the anchor round your head, nothing can get past it.',
+        'A heavy strike does more: it sends the thing back at whoever threw it.',
+        'You can even catch it. Throw your anchor at it with {cast}, then press {cast} again and hold it. Now you’re the one who’s swinging it.',
+      ],
+      needs: () => !!G.did.hurledAt,
+    },
     fire: {
       name: 'Oil, fire and water',
       text: [
@@ -159,6 +169,15 @@ const Handbook = Registry('handbook page');
         'You start with three drinks. The small flames under your bars show how many you have left. When you rest at a beacon, you get them all back.',
         'When a foe hurts you, part of the life you’ve lost stays pale on the bar for a moment. Strike back before it fades, and you win that part back. If you drink instead, it’s gone.',
       ],
+    },
+    covered: {
+      name: 'Oil and crabs on you',
+      text: [
+        'If a jar of lamp oil breaks on you, the oil stays on you for a while, and any fire sets it alight. That includes your own lantern, so don’t raise it, and stay away from flames.',
+        'Roll twice, and the oil is gone. If you’re already burning, a roll puts out about half of the fire. The sea puts it out at once, and washes the oil off as well.',
+        'Crabs and eels that fall on you hold on and bite. One roll shakes them all off.',
+      ],
+      needs: () => !!G.did.oiledHim || !!G.did.bitten,
     },
     drown: {
       name: 'Drowning',
