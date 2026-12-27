@@ -4,6 +4,7 @@
 // and what comes out of a belly. Blow.close() calls Tissue.wound(w, blow); everything is grown from the wound's own seed, so the same wound always
 // grows the same things, and it is tied to the skin through the bones that carry the skin there, so it rides the body however it moves.
 // One buffer of vertices in the world, refilled each frame, drawn with the body's own lighting (the main fragment shader behind a small vertex shader).
+const TIS_BIN = 20;
 const TIS_STRIDE = 40, // bytes a vertex: place and how far it is drawn towards the eye, normal, texture place, colour + rough, ao metal glow sss, coat fuzz through layer
   TIS_VERTS = 20000,
   TIS_IDX = 90000,
@@ -150,7 +151,13 @@ class TisShape {
 }
 // ───── the skin near a wound, in the pose the body was modelled in: its triangles, and where a line dropped on to it lands
 const TisSkin = {
-  tri: new Uint32Array(8000),
+  tri: new Uint32Array(40000),
+  cs: new Uint32Array(TIS_BIN * TIS_BIN + 1), // the same triangles sorted into squares of the wound's plane, so that a line dropped on it need only look in one
+  ci: new Uint32Array(60000),
+  br: 1,
+  bc: [0, 0, 0],
+  bs: [0, 0, 0],
+  bt: [0, 0, 0],
   n: 0,
   h: null,
   isl: -1,
@@ -199,14 +206,74 @@ const TisSkin = {
     this.h = h;
     this.isl = an.isl ? an.isl[h.near(c)] : -1;
   },
+  // sort what was gathered into squares of the plane through c that s and t span, out to r each way
+  bin(c, s, t, r) {
+    const P = this.h.an.pos,
+      ix = this.h.an.d.ix,
+      T = this.tri,
+      n = this.n,
+      G = TIS_BIN,
+      cs = this.cs,
+      k = G / (2 * r),
+      lo = [0, 0],
+      hi = [0, 0];
+    vcopy(this.bc, c);
+    vcopy(this.bs, s);
+    vcopy(this.bt, t);
+    this.br = r;
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) {
+        // counts become starts
+        let a = 0;
+        for (let i = 0; i <= G * G; i++) {
+          const q = cs[i];
+          cs[i] = a;
+          a += q;
+        }
+        if (a > this.ci.length) this.ci = new Uint32Array(a * 2);
+      } else cs.fill(0);
+      for (let j = 0; j < n; j++) {
+        lo[0] = lo[1] = 1e9;
+        hi[0] = hi[1] = -1e9;
+        for (let q = 0; q < 3; q++) {
+          const a = ix[T[j] + q] * 3,
+            x = P[a] - c[0],
+            y = P[a + 1] - c[1],
+            z = P[a + 2] - c[2],
+            u = (x * s[0] + y * s[1] + z * s[2] + r) * k,
+            v = (x * t[0] + y * t[1] + z * t[2] + r) * k;
+          if (u < lo[0]) lo[0] = u;
+          if (u > hi[0]) hi[0] = u;
+          if (v < lo[1]) lo[1] = v;
+          if (v > hi[1]) hi[1] = v;
+        }
+        const x0 = max(0, lo[0] | 0),
+          x1 = min(G - 1, hi[0] | 0),
+          y0 = max(0, lo[1] | 0),
+          y1 = min(G - 1, hi[1] | 0);
+        if (hi[0] < 0 || hi[1] < 0) continue;
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) pass ? (this.ci[cs[y * G + x]++] = T[j]) : cs[y * G + x]++;
+      }
+    }
+    // filling moved every start on to the next square's: move them back
+    for (let i = G * G; i > 0; i--) cs[i] = cs[i - 1];
+    cs[0] = 0;
+  },
   // drop a line on to the skin at o, against the wound's normal. Of the places it meets the one nearest the height `at` is the skin we mean; a strap
   // or a sleeve that passes over it is another island, and counts as further
-  cast(ox, oy, oz, nn, at = 0) {
+  cast(ox, oy, oz, nn, at = 0, tol = 1e9) {
     const an = this.h.an,
       P = an.pos,
       ix = an.d.ix,
-      T = this.tri,
       H = this.hit,
+      G = TIS_BIN,
+      gk = G / (2 * this.br),
+      cx = ox - this.bc[0],
+      cy = oy - this.bc[1],
+      cz = oz - this.bc[2],
+      gx = ((cx * this.bs[0] + cy * this.bs[1] + cz * this.bs[2] + this.br) * gk) | 0,
+      gy = ((cx * this.bt[0] + cy * this.bt[1] + cz * this.bt[2] + this.br) * gk) | 0,
+      T = this.ci,
       up = 0.12,
       x0 = ox + nn[0] * up,
       y0 = oy + nn[1] * up,
@@ -216,7 +283,8 @@ const TisSkin = {
       dz = -nn[2];
     let best = 1e9;
     H.ok = false;
-    for (let j = 0; j < this.n; j++) {
+    if (gx < 0 || gy < 0 || gx >= G || gy >= G) return false;
+    for (let j = this.cs[gy * G + gx], je = this.cs[gy * G + gx + 1]; j < je; j++) {
       const t = T[j],
         a = ix[t] * 3,
         b = ix[t + 1] * 3,
@@ -244,8 +312,9 @@ const TisSkin = {
         v = (dx * qx + dy * qy + dz * qz) * id;
       if (v < -0.001 || u + v > 1.002) continue;
       const w = (bx * qx + by * qy + bz * qz) * id,
-        h = up - w,
-        s = abs(h - at) + (an.isl && an.isl[ix[t]] !== this.isl ? 0.012 : 0);
+        h = up - w;
+      if (abs(h - at) > tol) continue; // some other part of the body that passes over or under: not the skin we mean
+      const s = abs(h - at) + (an.isl && an.isl[ix[t]] !== this.isl ? 0.012 : 0);
       if (s < best) {
         best = s;
         H.ok = true;
@@ -328,6 +397,7 @@ const TisSkin = {
   },
 };
 // ───── where things are tied on. Each tie is a point of the skin in the modelling pose, and is carried by the bones that carry the skin there
+const tisTouch = new Uint8Array(64); // which knots met the body in this step
 const tisBl = { b: new Uint8Array(12), w: new Float32Array(12) };
 class TisTies {
   constructor(n) {
@@ -455,6 +525,9 @@ class TisSite {
     this.S = [0, 0, 0];
     this.N = [0, 0, 0];
     this.hg = new Float32Array(TIS_GRID * TIS_GRID);
+    this.hs = new Float32Array(TIS_GRID * TIS_GRID); // the same with what the blow has since pressed in or raised
+    this.gv = new Int32Array(TIS_GRID * TIS_GRID * 3); // the three vertices under each place of the grid, and how much of each
+    this.gf = new Float32Array(TIS_GRID * TIS_GRID * 3);
     this.xc = new Float32Array(9); // the middle line of the cut and half its width, at nine places along it
     this.hw = new Float32Array(9);
     this.fd = new Float32Array(9); // how deep the floor lies, and how far to the side
@@ -484,6 +557,7 @@ class TisSite {
     this.gone = 0;
     const R_ = (this.R = max(w.L, w.W) + 0.05);
     TisSkin.gather(h, w.c, w.nn, R_ * 1.45);
+    TisSkin.bin(w.c, this.s, this.t, R_ * 1.45);
     // the bones that carry the middle of it
     if (!TisSkin.cast(w.c[0], w.c[1], w.c[2], w.nn)) {
       this.on = false;
@@ -531,7 +605,14 @@ class TisSite {
       for (let i = 0; i < G; i++) {
         const x = -R_ + i * e,
           y = -R_ + j * e;
-        this.hg[j * G + i] = this.drop(x, y) ? TisSkin.hit.h : -9;
+        const ok = this.drop(x, y, this.h0),
+          H = TisSkin.hit,
+          o = (j * G + i) * 3;
+        this.hg[j * G + i] = ok ? H.h : -9;
+        for (let q = 0; q < 3; q++) {
+          this.gv[o + q] = ok ? h.an.d.ix[H.t + q] : -1;
+          this.gf[o + q] = q === 0 ? 1 - H.u - H.v : q === 1 ? H.u : H.v;
+        }
       }
     // heights that were not found take their neighbours', so the edge of a limb does not become a cliff that throws things about
     for (let j = 0; j < G; j++)
@@ -551,6 +632,7 @@ class TisSite {
           this.hg[j * G + i] = b - 10; // marked, so that the next does not take it for skin
         }
     for (let i = 0; i < G * G; i++) if (this.hg[i] < -8) this.hg[i] += 10;
+    this.dent();
     // the rough bodies of the bones near by (Mesh.balls), for what hangs further than the skin we have measured
     const Bl = h.mesh.balls || [],
       near = [];
@@ -563,6 +645,14 @@ class TisSite {
     for (let i = 0; i < this.nb; i++) this.balls[i] = near[i][1];
     this.pose();
     return true;
+  }
+  // the blow dents the skin and raises its lips (the wound shader moves the vertices): the heights follow
+  dent() {
+    const S = this.h.ds,
+      V = this.gv,
+      F = this.gf,
+      n = TIS_GRID * TIS_GRID;
+    for (let i = 0, o = 0; i < n; i++, o += 3) this.hs[i] = this.hg[i] + (S && V[o] >= 0 ? ((S[V[o] * 8] * F[o] + S[V[o + 1] * 8] * F[o + 1] + S[V[o + 2] * 8] * F[o + 2]) / 127) * 0.16 : 0);
   }
   // the middle of the cut and half its width, u from -1 to 1 along it
   mid(u) {
@@ -586,11 +676,11 @@ class TisSite {
     return lerp(this.fx[i], this.fx[i + 1], k - i);
   }
   // the skin under the place x across and y along the wound. Leaves it in TisSkin.hit
-  drop(x, y, at = 0) {
+  drop(x, y, at = 0, tol = 0.025 + 0.9 * hypot(x, y)) {
     const c = this.c,
       s = this.s,
       t = this.t;
-    return TisSkin.cast(c[0] + s[0] * x + t[0] * y, c[1] + s[1] * x + t[1] * y, c[2] + s[2] * x + t[2] * y, this.nn, at);
+    return TisSkin.cast(c[0] + s[0] * x + t[0] * y, c[1] + s[1] * x + t[1] * y, c[2] + s[2] * x + t[2] * y, this.nn, at, tol);
   }
   // how high the skin stands there over the wound's plane, from the grid
   skin(x, y) {
@@ -603,7 +693,7 @@ class TisSite {
       j = min(G - 2, fy | 0),
       a = fx - i,
       b = fy - j,
-      H = this.hg,
+      H = this.hs,
       o = j * G + i;
     return lerp(lerp(H[o], H[o + 1], a), lerp(H[o + G], H[o + G + 1], a), b);
   }
@@ -840,7 +930,7 @@ class TisSheet {
           sk = o.skew ? o.skew[i] * f : 0,
           x = o.hx[i] + o.dx[i] * d - o.dy[i] * sk,
           y = o.hy[i] + o.dy[i] * d + o.dx[i] * sk,
-          hit = site.drop(x, y, j ? TisSheet.lh : site.h0),
+          hit = site.drop(x, y, j ? TisSheet.lh : site.h0, j ? 0.015 : undefined),
           H = TisSkin.hit;
         if (hit) TisSheet.lh = H.h;
         for (let c = 0; c < 3; c++) RB[n * 3 + c] = hit ? H.p[c] : site.c[c] + s[c] * x + t[c] * y + nn[c] * (TisSheet.lh || 0);
@@ -1017,6 +1107,7 @@ class TisSheet {
   }
   step(h, it) {
     const { p: P, q: Q, v: V, nu, nv, site: s } = this,
+      C = tisTouch.fill(0),
       N = nu * nv,
       g = 9.8 * this.grav * h,
       dm = Math.exp(-this.damp * h),
@@ -1076,7 +1167,7 @@ class TisSheet {
             }
           }
         }
-      for (let n = nu; n < N; n++) s.keep(P, n * 3, this.th[n] * 0.5 + 0.0008);
+      for (let n = nu; n < N; n++) if (s.keep(P, n * 3, this.th[n] * 0.5 + 0.0008) > 0) C[n] = 1;
     }
     const ih = 1 / h;
     for (let n = nu; n < N; n++) {
@@ -1093,9 +1184,11 @@ class TisSheet {
         P[o + 1] = P[a + 1] + dy * e;
         P[o + 2] = P[a + 2] + dz * e;
       }
-      V[o] = clamp((P[o] - Q[o]) * ih, -7, 7);
-      V[o + 1] = clamp((P[o + 1] - Q[o + 1]) * ih, -7, 7);
-      V[o + 2] = clamp((P[o + 2] - Q[o + 2]) * ih, -7, 7);
+      // what lies against the body does not bounce off it: wet things cling
+      const k = C[n] ? 0.2 * ih : ih;
+      V[o] = clamp((P[o] - Q[o]) * k, -7, 7);
+      V[o + 1] = clamp((P[o + 1] - Q[o + 1]) * k, -7, 7);
+      V[o + 2] = clamp((P[o + 2] - Q[o + 2]) * k, -7, 7);
     }
   }
   fill() {
@@ -1388,6 +1481,7 @@ class TisChain {
   }
   step(h, it) {
     const { p: P, q: Q, v: V, n, site: s, l: L } = this,
+      C = tisTouch.fill(0),
       g = 9.8 * this.grav * h,
       dm = Math.exp(-this.damp * h),
       S = s.S,
@@ -1430,14 +1524,15 @@ class TisChain {
           st = this.cut >= 0 ? 1 : i === this.weak ? this.st * 0.45 : this.st;
         tisLink(P, o, o + 3, L[i], a, st);
       }
-      if (!this.nohit) for (let i = 1; i < last; i++) s.keep(P, i * 3, this.r[i] + 0.0006, this.hole);
+      for (let i = 1; i < last; i++) if (s.keep(P, i * 3, this.r[i] + 0.0006, this.hole) > 0) C[i] = 1;
     }
     const ih = 1 / h;
     for (let i = 1; i < last; i++) {
-      const o = i * 3;
-      V[o] = clamp((P[o] - Q[o]) * ih, -7, 7);
-      V[o + 1] = clamp((P[o + 1] - Q[o + 1]) * ih, -7, 7);
-      V[o + 2] = clamp((P[o + 2] - Q[o + 2]) * ih, -7, 7);
+      const o = i * 3,
+        k = C[i] ? 0.2 * ih : ih;
+      V[o] = clamp((P[o] - Q[o]) * k, -7, 7);
+      V[o + 1] = clamp((P[o + 1] - Q[o + 1]) * k, -7, 7);
+      V[o + 2] = clamp((P[o + 2] - Q[o + 2]) * k, -7, 7);
     }
     // drawn out too far, it parts at its weakest place and both ends spring back
     if (this.brk && this.cut < 0) {
@@ -2048,9 +2143,23 @@ const Tissue = {
     for (const x of this.items) if (!x.on && x.kind === kind) return x;
     return null;
   },
+  // a new wound must find things to grow: the oldest growths give theirs up, at the moment of the blow when nobody is looking at them
+  room() {
+    for (let t = 0; t < 6; t++) {
+      const free = [0, 0, 0];
+      for (const x of this.items) if (!x.on) free[x.kind]++;
+      if (free[0] >= 3 && free[1] >= 10 && free[2] >= 6 && this.sites.some(s => !s.on)) return;
+      let old = null;
+      for (const s of this.sites) if (s.on && (!old || s.born < old.born)) old = s;
+      if (!old) return;
+      for (const x of this.items) if (x.on && x.site === old) x.on = false;
+      old.on = false;
+    }
+  },
+  clock: 0,
   // Blow.close() tells us of each wound a blow leaves
   wound(w, blow) {
-    if (!this.ready || !w || !w.on || !w.h) return;
+    if (!this.ready || !w || !w.on || !w.h || !w.h.an || !w.h.act) return;
     this.grow(w, (blow && blow.o && blow.o.power) || 1, blow);
   },
   add(site, kind, f) {
@@ -2090,9 +2199,11 @@ const Tissue = {
     w.tis = w.seed;
     w.tisL = w.L;
     for (const s of this.sites) if (s.on && s.w === w && !s.gone) s.gone = 1; // torn wider: what grew before goes, and it grows again
+    this.room();
     const site = this.sites.find(s => !s.on);
     if (!site || !site.open(w)) return;
     site.n = 0;
+    site.born = ++this.clock;
     const rnd = tisRand(w.seed),
       h = w.h,
       def = h.def || {},
@@ -2314,7 +2425,8 @@ const Tissue = {
             brk: parts ? rr(1.05, 1.5) : 0,
             weak: 2 + ((rnd() * (nk - 4)) | 0),
             grav: 0.6,
-            damp: 5,
+            damp: 8,
+            drag: 0.85,
             hole: true,
             flesh: true,
             thin: 0.5,
@@ -2398,13 +2510,17 @@ const Tissue = {
           ...o,
         });
       if (wetIn && full) {
-        const gut = tisPaint(tisMix3(I.fat, I.flesh, 0.4), { rough: 0.14, coat: 1, sss: 0.9, tex: I.tex, s: I.s, em: glow }),
+        const gut = tisPaint(tisMix3(tisMix3(I.fat, I.flesh, 0.62), bl.col, 0.15), { rough: 0.16, coat: 1, sss: 0.9, tex: I.tex, s: I.s, em: glow }),
           ph = rnd() * 9;
         if (I.roe && rnd() < 0.5) {
           // a string of roe sacs
           const egg = tisPaint(I.eggs, { rough: 0.12, coat: 1, sss: 1, tex: 'MEMBRANE', s: 5, em: I.eggGlow || 0 });
           loop({ flesh: true }, rr(0.16, 0.26), (f, k) => (k & 1 ? rr(0.011, 0.017) : 0.004) * (1 - 0.3 * f), (f, k) => (k & 1 ? egg : gut), false);
-        } else loop({ flesh: true }, rr(0.24, 0.4), f => 0.0115 * (1 + 0.22 * sin(f * 19 + ph)), () => gut, rnd() < 0.6);
+        } else {
+          // a loop of gut, and sometimes a second, shorter
+          loop({ flesh: true }, rr(0.2, 0.34), f => 0.0105 * (1 + 0.2 * sin(f * 19 + ph)), () => gut, true);
+          if (rnd() < 0.5) loop({ flesh: true, a: [site.mid(0.1), 0.1 * L, D * 0.6, 0], b: [site.mid(-0.35), -0.35 * L, D * 0.6, 0] }, rr(0.12, 0.2), f => 0.0095 * (1 + 0.2 * sin(f * 23 + ph)), () => gut, true);
+        }
         if (h.spill) Spill.burst(site.X.slice(), site.N.slice(), { blood: h.spill, amount: 0.6, speed: 1.2, wide: 0.6 });
       } else if (inn === 'hollow' || inn === 'rope') {
         if (m === 'rope' || m === 'cloth') {
@@ -2436,7 +2552,7 @@ const Tissue = {
     // wounds nobody told us of: opened by a blunt thing, a fall, or torn wider since
     if (Wounds.level !== 'none')
       for (const h of Wounds.hides) {
-        if (h.line < 0 || !h.w) continue;
+        if (h.line < 0 || !h.w || !h.an) continue;
         for (const w of h.w) if (w.on && !w.live && (w.tis !== w.seed || w.tisL !== w.L) && w.kind) this.grow(w, w.kind === 'crush' ? 1.6 : 1.2, null);
       }
     let live = 0;
@@ -2448,6 +2564,7 @@ const Tissue = {
       }
       if (!s.gone && (!s.w.on || s.w.seed !== s.seed)) s.gone = 1;
       s.pose();
+      if (s.fresh > 0) s.dent();
       s.fresh -= dt;
     }
     const n = dt < 0.002 ? 0 : clamp(round(dt * 120), 1, R.q ? 3 : 2),
