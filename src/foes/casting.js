@@ -350,6 +350,15 @@ class Casting extends Beast {
     FX.embers(p, 16, 1.6, [2.2, 0.7, 0.14]);
     Snd.play('sizzle', { p, v: 0.7 * this.heat, r: 1.15 });
   }
+  // water takes all the heat out of him at once, and he stops as he is
+  onSoak(what, k) {
+    if (what !== 'water' || k < 0.35 || this.cold || this.dead || !(this.heat > 0) || this.state === 'emerge') return;
+    const p = this.core();
+    for (let i = 0; i < 12 * FX.q; i++) Soak.steam(vadd(p, [fxr(-0.2, 0.2), fxr(-0.5, 0.5), fxr(-0.2, 0.2)]), fxr(0.7, 1.3));
+    Snd.play('sizzle', { p, v: 1, r: 0.8 });
+    this.heat = 0;
+    Bus.emit('quenched', { foe: this });
+  }
   hurt(d, poise, h) {
     if (this.cold) {
       if (!this.dead) this.die(h);

@@ -3,6 +3,7 @@
 // The floor has been growing over them ever since. Under the crust there is a person, and in the person there is a fire that has not finished.
 //   crust   its back turns nearly every blow, and its front a good part of one. Curled up it is all back
 //   roll    it comes at you as a ball. It cannot stop where it likes: a wall cracks it open
+//   water   puts the fire out for a while. Its crust splits, and then it turns no blade: src/game/soak.js brings it, or a ball that rolls into the sea
 //   pray    after a roll it kneels, and the fire shows through its ribs. Strike then. A prayer that is let finish closes the crust again, and the heat of it goes out in a ring
 const PEN = new Dials({
   hip: 3, // where the pelvis is against standing straight: left, up, forward
@@ -112,7 +113,7 @@ const PEN_MOVES = {};
     [1.8, { hip: [0, -0.14, 0.02], back: [48, 0, 0], neck: 20, head: [-2, 0, 0], jaw: 14, L: [0.2, 0.9, 0.24], R: [-0.24, 0.86, 0.22] }],
     [2.3, all],
   ], { feet: 1, root: [[0, 0], [0.8, -0.1], [0.98, 0.15]], reach: 2.1, hit: [[0.98, 1.56]], dmg: 18, kind: 'heavy', parry: false, swing: false, track: 1, peak: 0.8, release: 0.95, trail: false,
-    use: { near: 0.7, far: 2.5, arc: 0.45, w: 0.8, cost: 20, cool: 10, tags: ['patient', 'chase', 'answer'] } });
+    use: { near: 0.7, far: 2.5, arc: 0.45, w: 0.8, cost: 20, cool: 10, tags: ['patient', 'chase', 'answer'], when: m => !(m.f.wetted > 0) } });
   // down on itself, and then it is a stone that somebody has let go of
   K('roll', 2.2, [
     [0, all],
@@ -165,6 +166,7 @@ const SPEW_V = 6.4, // how fast it is sick
 
 const PEN_TUCK = { ankle: [0.1, 0.77, 0.14], knee: [0.12, 0.35, 1], toe: 0 }; // where its heels go in the ball, and which way its knees
 
+const PEN_WET = 11; // seconds that water keeps its fire down
 class Penitent extends Beast {
   constructor(assets, row, o) {
     super(assets, row, {
@@ -204,6 +206,8 @@ class Penitent extends Beast {
     this.speedB = 0; // and how fast it is going
     this.hold = 0;
     this.heart = 0.3;
+    this.wetted = 0; // seconds until the fire has come through the crust again
+    this.choked = 0; // and how far out it is, for the eye
     this.mutter = rnd(1, 4);
     this.chain = new Tail(this.sk, 17, [-0.145, 0.13, -0.06], 25, 4, 0.3, { r: 0.016, grav: -10, drag: 2.2, stir: 0, round: true, dir: vnorm([0, -0.38, -0.925]), bind: vnorm([0, -0.38, -0.925]) });
     this.stand();
@@ -287,12 +291,38 @@ class Penitent extends Beast {
       this.stuck = 0;
     }
   }
+  // ───── water. What was red goes black and splits, and whatever it was about to do with its fire comes to nothing
+  onSoak(what, k) {
+    if (what === 'water' && k >= 0.35) this.quench();
+  }
+  quench() {
+    if (this.dead || this.dormant || this.state === 'spit') return;
+    const again = this.wetted > 0,
+      p = this.core();
+    this.wetted = PEN_WET;
+    for (let i = 0; i < (again ? 4 : 16) * FX.q; i++) Soak.steam(vadd(p, [fxr(-0.35, 0.35), fxr(-0.35, 0.4), fxr(-0.35, 0.35)]), fxr(0.8, 1.5));
+    Snd.play('sizzle', { p, v: 1, r: 0.7 });
+    if (again) return;
+    Snd.play('crustCrack', { p });
+    Debris.throwChips(p, [0, 1, 0], 'slag', 14);
+    this.gust = 0;
+    if (this.state === 'attack' && /^(roll|pray|spew)$/.test(this.move)) this.breakOpen(3);
+    Bus.emit('quenched', { foe: this });
+  }
+  rekindle() {
+    this.wetted = 0;
+    this.gust = 0.9;
+    const p = this.core();
+    Snd.play('oilCatch', { p, v: 0.7, r: 0.7 });
+    FX.embers(p, 20, 1.6);
+  }
   // ───── the crust
   hurt(d, poise, h) {
     if (this.dormant || this.dead || this.state === 'spit') return super.hurt(d, poise, h);
     const from = abs(wrapA(atan2(-h.dir[0], -h.dir[2]) - this.yaw)), // 0 struck from the front
       ball = this.ball && this.p('curl') > 0.6,
       back = from > 1.75;
+    const whole = poise;
     let k = 1,
       turned = false;
     if (ball) {
@@ -305,7 +335,18 @@ class Penitent extends Beast {
       poise *= 0.6;
       turned = true;
     } else k = 0.72;
+    const split = this.wetted > 0;
+    if (split) {
+      k = max(k, back ? 1 : 1.2);
+      poise = whole * 1.3;
+      turned = false;
+    }
     const r = super.hurt(d * k, poise, h);
+    if (split) {
+      Debris.throwChips(h.p, vmul(h.dir, -0.7), 'slag', h.heavy ? 11 : 6);
+      Snd.play('crackSlag', { p: h.p, v: h.heavy ? 1 : 0.7 });
+      return r;
+    }
     if (turned && !this.dead) {
       // it rings, and a piece of it comes away
       FX.sparks(h.p, h.heavy ? 30 : 18, vmul(h.dir, -1), [3.2, 1.5, 0.45], 6);
@@ -373,6 +414,7 @@ class Penitent extends Beast {
     // it grinds
     Snd.run(this, 'penitentRoll', this.pos, 0.35 + v * 0.1, 0.72 + v * 0.045);
     const q = [this.pos[0] - s * 0.1, y + 0.03, this.pos[2] - c * 0.1];
+    if (y < -0.1) return this.quench(); // it has rolled into the sea
     if (y < -0.02) {
       if (random() < dt * 14) FX.splash([q[0], 0, q[2]], 0.5, 6);
     } else if (random() < dt * 34 * FX.q) FX.sparks(q, 3, [-s, 0.6, -c], [3, 1.3, 0.35], 4);
@@ -415,6 +457,7 @@ class Penitent extends Beast {
   }
   amen() {
     this.blessed = true;
+    if (this.wetted > 0) return this.rekindle(); // all that its prayer brings it now is the fire
     const p = this.core();
     this.hp = min(this.maxHp, this.hp + this.maxHp * 0.16);
     this.ghost = max(this.ghost, this.hp);
@@ -682,8 +725,14 @@ class Penitent extends Beast {
     const m = this.clip,
       hot = this.state === 'attack' && m && m.dmg && this.ct < m.hit[0][0] ? smooth(0.1, 0.9, this.ct / this.peak) : 0;
     this.gust = damp(this.gust || 0, 0, 3.5, dt);
-    this.heart = damp(this.heart, clamp(this.p('fire'), 0, 1.6), 9, dt);
-    const life = this.dead ? 1 - smooth(1.3, 3.0, this.deadT) : 1,
+    if (this.wetted > 0 && !this.dead) {
+      this.wetted -= dt;
+      if (fx01() < dt * 6 * FX.q) Soak.steam(this.sk.attach(3, [fxr(-0.2, 0.2), fxr(1, 1.4), fxr(-0.2, 0.1)]), 0.55);
+      if (!(this.wetted > 0)) this.rekindle();
+    }
+    this.choked = damp(this.choked, this.wetted > 0 ? 1 : 0, this.wetted > 0 ? 9 : 1.6, dt);
+    this.heart = damp(this.heart, clamp(this.p('fire'), 0, 1.6) * (1 - this.choked), 9, dt);
+    const life = (this.dead ? 1 - smooth(1.3, 3.0, this.deadT) : 1) * (1 - 0.94 * this.choked),
       beat = 0.86 + 0.14 * sin(G.time * (3 + 4 * this.sway.deep) + this.seed);
     this.lit = (0.75 + 1.9 * this.heart + 0.9 * hot + 1.6 * this.gust) * beat * life;
     this.act.em = this.lit + this.burnV * 20;

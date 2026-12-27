@@ -1,6 +1,7 @@
 // node tools/dry.mjs tests/penitent.js --seed 112
 // The rules of the Slag Penitent: its back turns a blade and its breast does not once it kneels; a wall cracks the ball open; a prayer let finish
-// closes it up and sends out a ring that can be rolled through; one that is broken does nothing. And molten ground burns only while it is bright.
+// closes it up and sends out a ring that can be rolled through; one that is broken does nothing. Water puts its fire out: then no part of it turns a blade, it has
+// nothing to spit, and its prayer only lights it again. It takes all the heat out of a half-made man. And molten ground burns only while it is bright.
 const check = (ok, words) => {
   if (!ok) throw new Error(words);
 };
@@ -110,4 +111,52 @@ step(60);
 check(!hits.length && !Scald.at(0, 0), 'a skin should have formed on it');
 World.height = () => -1;
 check(!Scald.pour(0, 0, 0.6), 'water should put it out');
-return { penitent: 'ok', front, back, ball, breast };
+World.height = () => 0;
+
+// water
+const wet = () => Soak.water(f, 0.6, f.core());
+set(3);
+check(f.moves.spew.use.when(f.mind), 'it has fire to spit');
+wet();
+check(f.wetted > 0 && !f.moves.spew.use.when(f.mind), 'water should leave it nothing to spit');
+const [wf, e] = blow(true),
+  [wb, g] = blow(false);
+check(wf > 11 && wb > 9 && e !== 'metal' && g !== 'metal', `wet, it should turn nothing: ${wf} ${e}, ${wb} ${g}`);
+step(120);
+check(f.act.em < 0.4, 'its fire still shows: ' + f.act.em.toFixed(2));
+f.hp = f.maxHp * 0.5;
+hits = [];
+p.reset([0, 0, 0], 0);
+go('pray');
+until(() => f.state !== 'attack');
+check(!(f.wetted > 0) && f.hp < f.maxHp * 0.51 && !hits.length, 'wet, its prayer should only light it again: ' + [f.wetted, f.hp / f.maxHp, hits.length]);
+step(60);
+check(f.act.em > 0.5, 'its fire did not come back: ' + f.act.em.toFixed(2));
+check(blow(false)[0] < 4, 'and its back should turn a blade again');
+// by itself it is dry after a while
+set(9);
+wet();
+step(660 + 30);
+check(!(f.wetted > 0), 'it never dries');
+// the ball is no ball any more, thrown at or rolled into the sea
+for (const sea of [false, true]) {
+  set(6);
+  if (sea) World.height = (x, z) => (z < 3 ? -0.3 : 0);
+  go('roll');
+  until(() => f.speedB > 5);
+  if (!sea) wet();
+  until(() => f.state === 'open', 200);
+  check(f.wetted > 0 && f.speedB === 0 && !hits.length, 'water should stop the ball');
+  World.height = () => 0;
+  step(260);
+}
+// a half-made man sets where he is
+const man = await G.spawnFoe('casting', { x: 3, z: 6, yaw: PI, seed: 5 });
+for (let i = 0; i < 600 && man.state === 'emerge'; i++) step(1);
+check(!man.cold && man.heat > 0.3, 'he is cold already: ' + man.heat);
+Soak.water(man, 0.6, man.core());
+step(10);
+check(man.cold && man.state === 'cold', 'water should set him: ' + man.state + ' ' + man.heat);
+man.hurt(1, 1, { p: man.core(), dir: [0, 0, 1] });
+check(man.dead, 'and one blow should be the end of him');
+return { penitent: 'ok', front, back, ball, breast, wet: [wf, wb] };
