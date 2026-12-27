@@ -582,11 +582,18 @@ const Stains = {
     if (R.tiles) for (const t of R.tiles.values()) for (const s of t.statics) put(s);
     gl.disable(gl.DEPTH_TEST);
   },
-  // the pools that run, run on
-  flow(dt) {
-    for (const q of this.slots) {
+  // the pools that run, run on: two of them as fast as they can, any others by turns
+  flow(step) {
+    let busy = 0;
+    this.tick = (this.tick || 0) + 1;
+    for (let j = 0; j < this.slots.length; j++) {
+      const q = this.slots[j];
       if (!q.p || q.awake <= 0) continue;
-      const n = this.pn;
+      q.dt = min(0.2, (q.dt || 0) + step);
+      if (++busy > 2 && !q.fresh && (this.tick + j) % 3) continue;
+      const n = this.pn,
+        dt = q.dt;
+      q.dt = 0;
       if (q.fresh) {
         q.fresh = false;
         this.floor(q);
@@ -1357,6 +1364,7 @@ const Spill = {
     P.film = new Program('film', VS_FILM, FS_FILM);
     P.fluid = new Program('fluid', FSV, FS_FLUID);
     Haze.init();
+    BloodWater.init();
   },
   rule(i, k) {
     this.G[i] = k.g;
@@ -2278,6 +2286,7 @@ const Spill = {
     const l = hypot(c.fwd[0], c.fwd[2]) || 1;
     this.ahead[0] = c.fwd[0] / l;
     this.ahead[1] = c.fwd[2] / l;
+    BloodWater.draw(c);
     if (!this.n && !this.sheets.length) return this.hang(c);
     const B = Beads,
       S = this.seen,
@@ -2325,31 +2334,179 @@ const ROE_LOOK = {
   k3: new Float32Array([1, 0, 0, 0]),
   share: 0,
 };
-// ───── blood in the water: a few soft clouds that spread, thin and drift, laid just under the surface
+// ───── in the water it unrolls like smoke. Each plume is only remembered as it was born: a round, lumpy cloud. The water itself is a slow field of eddies, and every point of the
+// picture is followed back through them to where it was when the plume was born, so the lumps are drawn out into veils and threads that get ever finer, and nothing blurs
+const PLUMES = 16;
+// how each lies in water. k: how much it colours, life: seconds until it is gone, film: it stays on top, with an edge; glow; thread: only the threads in it show
+const PLUME_LOOK = {
+  blood: { k: 1.15, life: 18 },
+  brine: { k: 0.6, life: 12, thread: 1 },
+  tar: { k: 1.7, life: 45, film: 1 },
+  oil: { k: 0.8, life: 34, film: 0.8 },
+  wax: { k: 1.5, life: 30, film: 1 },
+  silt: { k: 0.75, life: 12 },
+  dust: { k: 0.45, life: 8 },
+  light: { k: 0.5, life: 9, glow: 1 },
+  ink: { k: 3.4, life: 26 },
+  slag: { k: 0.7, life: 8 },
+};
+const VS_DYE = `uniform mat4 uVP;uniform vec4 uBx;out vec3 vP;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);vP=vec3(mix(uBx.x,uBx.z,q.x),0.,mix(uBx.y,uBx.w,q.y));gl_Position=uVP*vec4(vP,1.);}`;
+const FS_DYE =
+  GLSL_COMMON +
+  GLSL_SEA +
+  GLSL_LIGHT +
+  `in vec3 vP;out vec4 o;uniform sampler2D uZ;uniform sampler2D uFl;uniform sampler2D uRip;uniform vec4 uRR;uniform vec2 uRes;uniform vec2 uNF;uniform vec3 uFw;uniform vec4 uBa[${PLUMES}];uniform vec4 uBb[${PLUMES}];uniform vec4 uBd[${PLUMES}];uniform int uBM;uniform vec2 uSt;
+// uBa: where, how wide at birth, how much. uBb: its colour, how old. uBd: seed, film, glow, how far off it can be by now. The youngest first. uSt: now, seconds to a step
+float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
+vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),.65);}
+vec2 fl(vec2 p,float t){return (texture(uFl,p*.41+vec2(.013,-.009)*t).rg-.5)*.27+(texture(uFl,p*.97+vec2(-.021,.017)*t).ba-.5)*.17+vec2(.008,.005);}
+void main(){vec2 p=vP.xz;float near=-1.;for(int i=0;i<uBM;i++){vec2 d=p-uBa[i].xy;near=max(near,uBd[i].w*uBd[i].w-dot(d,d));}if(near<=0.)discard; // nowhere near any of it
+ vec3 V=uEye-vP;float dist=length(V);V/=dist;vec2 sc=gl_FragCoord.xy/uRes;if(lz(texture(uZ,sc).r)<dot(vP-uEye,uFw)-.05)discard;
+ vec2 n=(texture(uCau,p*.085+vec2(.013,.009)*uT).ba-.5)*.075+(texture(uCau,p.yx*.21-vec2(.017,.021)*uT).ab-.5)*.055,ru=(p-uRR.xy)/uRR.z+.5;if(all(greaterThan(ru,vec2(.01)))&&all(lessThan(ru,vec2(.99)))){float e=1./float(textureSize(uRip,0).x);n+=vec2(texture(uRip,ru+vec2(e,0.)).r-texture(uRip,ru-vec2(e,0.)).r,texture(uRip,ru+vec2(0.,e)).r-texture(uRip,ru-vec2(0.,e)).r)*1.5;}
+ vec3 N=normalize(vec3(-n.x,1.,-n.y));float nv=clamp(dot(N,V),.001,1.),F=.022+.978*pow(1.-nv,5.);
+ vec2 q=p+n*.30;float t=0.,D=0.,G=0.,top=0.;vec3 C=vec3(0.);
+ for(int i=0;i<uBM;i++){float a=uBb[i].w;for(int s=0;s<14;s++){float h1=min(uSt.y,a-t);if(h1<.002)break;vec2 k=fl(q,uSt.x-t);q-=fl(q-k*h1*.5,uSt.x-t-h1*.5)*h1;t+=h1;}
+  // how far the eddies have drawn it out here: what they have pulled finer than the water can keep apart has run together again
+  float R0=uBa[i].z,R=R0*(1.+1.4*(1.-exp(-a*1.9)))+.030*sqrt(a),pull=max(length(dFdx(q))/max(length(dFdx(p)),1e-5),length(dFdy(q))/max(length(dFdy(p)),1e-5));vec2 e=q-uBa[i].xy;float l=dot(e,e)/(R*R);if(l>1.6)continue;
+  // it came down as a ring that rolls inside out: what is near the middle goes round more
+  float sd=uBd[i].x,w=(sd-.5)*5.*(1.-exp(-a*.9))*exp(-l*2.2),cw=cos(w),sw=sin(w);e=vec2(e.x*cw-e.y*sw,e.x*sw+e.y*cw);vec2 g=e*(R0/R);
+  float k1=1./(1.+pow(pull*.19,2.)),k2=1./(1.+pow(pull*.36,2.)),m=.5+(texture(uCau,g*1.1+sd*7.).b-.5)*k1*1.1+(texture(uCau,g*2.6-sd*3.).a-.5)*k2*.55;l+=(m-.5)*1.7;
+  float d=smoothstep(1.25,.0,l)*(.05+1.4*smoothstep(.33,.74,m))*uBa[i].w*pow(R0/R,1.35);d=mix(d,smoothstep(.16,.24,d)*(.5+.8*d),uBd[i].y);
+  C=(C*D+uBb[i].rgb*d)/max(D+d,1e-4);top=max(top,uBd[i].y*step(.01,d));D+=d;G+=uBd[i].z*d;}
+ if(D<.004)discard;
+ // a little of it is a red veil, much of it is dark
+ float al=1.-exp(-D*1.35);vec3 c=C*mix(.92,.14,1.-exp(-D*.9));vec2 gr=vec2(dFdx(D),dFdy(D));float vis=visAt(vP+vec3(0.,.4,0.));
+ vec3 E=nt(uAmbU)*.75*vis+nt(uLC*cookieSoft(vP))*vis*.22+.006;for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2<r*r){float wn=1.-pow(d2/(r*r),2.);E+=nt(uPC[i].rgb)*wn*wn/(d2+.2)*.25*max(l.y/sqrt(d2),0.);}}
+ c=c*E*(1.+.22*clamp(gr.y*5.,-1.,1.))+C*G/max(D,.05)*al*1.6;float cl=al*(1.-F*(1.-.5*top)),fg=exp(-pow(dist*uFogD*.45,1.2));
+ c+=top*textureLod(uEnv,reflect(-V,N),1.5).rgb*F*.7;o=vec4(c*cl*fg,cl*fg);}`;
 const BloodWater = {
-  c: [], // {x, z, r, k, t, s}
+  c: [], // what the water's own shader would draw of it: nothing any more
+  p: Array.from({ length: PLUMES }, () => ({ on: false, x: 0, z: 0, r: 0, m: 0, to: 0, t: 0, s: null, L: null, sd: 0, col: [0, 0, 0] })),
+  by: [], // those there are, the youngest first
+  a: new Float32Array(PLUMES * 4),
+  b: new Float32Array(PLUMES * 4),
+  d: new Float32Array(PLUMES * 4),
+  init() {
+    // two fields of eddies, one slow and wide, one small, each the curl of a sum of waves: so they only stir, and never gather it or drive it apart
+    const N = 128,
+      D = new Uint8Array(N * N * 4),
+      V = new Float32Array(N * N * 4),
+      sum = [0, 0];
+    let seed = 7;
+    const rn = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let f = 0; f < 2; f++)
+      for (let w = 0; w < 14; w++) {
+        const an = rn() * TAU,
+          m = f ? 2.6 + 3 * rn() : 1 + 1.9 * rn(),
+          kx = Math.round(cos(an) * m),
+          ky = Math.round(sin(an) * m),
+          l = hypot(kx, ky);
+        if (!l) continue;
+        const A = Math.pow(l, f ? -0.6 : -1.1),
+          ph = rn() * TAU;
+        for (let y = 0; y < N; y++)
+          for (let x = 0; x < N; x++) {
+            const s = A * cos(((kx * x + ky * y) / N) * TAU + ph),
+              o = (y * N + x) * 4 + f * 2;
+            V[o] += (s * ky) / l;
+            V[o + 1] -= (s * kx) / l;
+          }
+      }
+    for (let i = 0; i < V.length; i++) sum[(i >> 1) & 1] += V[i] * V[i];
+    for (let i = 0; i < V.length; i++) D[i] = clamp(127.5 + (V[i] / Math.sqrt(sum[(i >> 1) & 1] / (N * N * 2))) * 40, 0, 255);
+    this.eddies = texture({ w: N, h: N, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: D, wrap: gl.REPEAT });
+    R.P.dye = new Program('dye', VS_DYE, FS_DYE);
+    this.max = [7, 11, PLUMES][R.q];
+    this.wipe();
+  },
+  // something has fallen in here
   cloud(x, z, r, s) {
-    if (s.dust || s.is === 'water') return;
-    for (const q of this.c)
-      if (hypot(q.x - x, q.z - z) < q.r * 0.8 + 0.05 && q.s === s) {
-        q.k = min(1, q.k + r * 0.9);
-        q.r = min(1.1, q.r + r * 0.12);
-        q.x = lerp(q.x, x, 0.08);
-        q.z = lerp(q.z, z, 0.08);
-        q.t = min(q.t, 3);
+    const L = PLUME_LOOK[s.is];
+    if (!L || Wounds.level === 'none') return;
+    let q = null;
+    for (const p of this.by)
+      if (p.s === s && p.t < 1.1 && hypot(p.x - x, p.z - z) < p.r * 1.3 + 0.05) {
+        p.to = min(2.4, p.to + r * 3.2);
+        p.grow = min(0.3, p.grow + r * 0.22);
         return;
       }
-    if (this.c.length > 13) this.c.shift();
-    this.c.push({ x, z, r: 0.07 + r, k: min(1, 0.25 + r * 3), t: 0, s, sd: random() });
+    if (this.by.length < this.max) for (const p of this.p) if (!p.on) q = q || p;
+    if (!q) {
+      // the one that shows least makes room
+      for (const p of this.by) if (!q || p.m * (1 - p.t / p.L.life) < q.m * (1 - q.t / q.L.life)) q = p;
+      this.by.splice(this.by.indexOf(q), 1);
+    }
+    const c2 = s.c2 || s.col,
+      look = spillLook(s);
+    q.on = true;
+    q.x = x;
+    q.z = z;
+    q.r = q.grow = clamp(0.045 + r * 0.8, 0.05, 0.3);
+    q.m = 0;
+    q.to = min(1.7, 0.45 + r * 5);
+    q.t = 0;
+    q.s = s;
+    q.L = L;
+    q.sd = random();
+    for (let c = 0; c < 3; c++) q.col[c] = L.thread ? c2[c] * 1.5 : L.film ? s.col[c] * 1.3 : s.dust ? s.col[c] : look.near[c];
+    this.by.unshift(q);
   },
   step(dt) {
-    for (let i = this.c.length - 1; i >= 0; i--) {
-      const q = this.c[i];
+    if (!this.by.length) return;
+    if (Wounds.level === 'none') return this.wipe();
+    for (let i = this.by.length - 1; i >= 0; i--) {
+      const q = this.by[i];
       q.t += dt;
-      q.r += dt * 0.055 * (1 + 2 * exp(-q.t));
-      q.k -= dt * (0.018 + 0.03 * smooth(4, 14, q.t));
-      if (q.k <= 0) this.c.splice(i, 1);
+      q.m = lerp(q.m, q.to, min(1, dt * 7));
+      q.r = lerp(q.r, q.grow, min(1, dt * 4));
+      if (q.t > q.L.life) {
+        q.on = false;
+        this.by.splice(i, 1);
+      }
     }
+  },
+  // laid over the finished picture where the water can be seen
+  draw(c) {
+    const n = this.by.length;
+    if (!n || !R.P.dye) return;
+    let x0 = 1e9,
+      z0 = 1e9,
+      x1 = -1e9,
+      z1 = -1e9;
+    for (let i = 0; i < n; i++) {
+      const q = this.by[i],
+        o = i * 4,
+        far = q.r * 3.4 + 0.12 * sqrt(q.t) + 0.10 * min(q.t, 9) + 0.05,
+        end = smooth(1, 0.45, q.t / q.L.life) * (q.L.film ? 1 : exp(-q.t / (q.L.life * 0.75)));
+      this.a[o] = q.x;
+      this.a[o + 1] = q.z;
+      this.a[o + 2] = q.r;
+      this.a[o + 3] = q.m * q.L.k * end * 1.9;
+      this.b.set(q.col, o);
+      this.b[o + 3] = q.t;
+      this.d[o] = q.sd;
+      this.d[o + 1] = q.L.film || 0;
+      this.d[o + 2] = q.L.glow || 0;
+      this.d[o + 3] = far;
+      x0 = min(x0, q.x - far);
+      z0 = min(z0, q.z - far);
+      x1 = max(x1, q.x + far);
+      z1 = max(z1, q.z + far);
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    const p = R.P.dye.use();
+    R.lit(p, c.pos);
+    p.set('uVP', c.VP).set('uBx', x0, z0, x1, z1).set('uZ', R.main.d).set('uFl', this.eddies).set('uRip', R.ripA.c).set('uRR', R.rr).set('uRes', R.comp.w, R.comp.h).set('uNF', c.near, c.far).set('uFw', c.fwd);
+    p.set('uBa', this.a).set('uBb', this.b).set('uBd', this.d).set('uBM', n).set('uSt', G.time, [2.2, 1.6, 1.25][R.q]);
+    gl.bindVertexArray(R.emptyVao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  },
+  wipe() {
+    for (const q of this.p) q.on = false;
+    this.by.length = 0;
   },
 };
 // ───── marks on upright things: drops that struck and run down, fine spray, grooves cut by the blade. Laid over the finished picture by its depth, so any wall will do. The light
