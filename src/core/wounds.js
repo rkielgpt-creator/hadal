@@ -1664,7 +1664,7 @@ const Runs = {
     // all of it dries
     this.t += dt;
     if (this.t > 1) {
-      for (const h of Wounds.hides) if (h.on && h.foe && h.foe.kindName !== 'hero') if (washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0)) h.touched(0, h.an.n);
+      for (const h of Wounds.hides) if (h.on && h.foe && h.foe.kindName !== 'hero') washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0, h);
       this.t = 0;
     }
   },
@@ -2666,8 +2666,7 @@ const GoreHero = {
     // it dries, and water takes it off
     const g = World.height(p.pos[0], p.pos[2]),
       deep = clamp(-g * 3, 0, 1) + (p.state === 'roll' && g < 0 ? 1 : 0),
-      full = washSkin(x.dm, x.an.pos, x.an.n, 255 * t * (0.02 + 0.5 * deep), deep > 0 ? 0.35 + deep : -1, 255 * t * 0.4 * deep);
-    x.touched(0, x.an.n);
+      full = washSkin(x.dm, x.an.pos, x.an.n, 255 * t * (0.02 + 0.5 * deep), deep > 0 ? 0.35 + deep : -1, 255 * t * 0.4 * deep, x);
     if (!full && !x.n) x.on = false;
   },
   // a boot comes down: it takes up what it treads in and leaves it again, fainter each step
@@ -2693,8 +2692,12 @@ const GoreHero = {
   },
 };
 // fresh fluid turns to stain; below the water line both go. Says whether anything is left
-function washSkin(A, P, n, dry, line, wash) {
-  let any = 0;
+// Only from the first to the last vertex whose bytes did change goes to the card: a stain that has dried stays as it is for minutes, and so
+// little is taken off in one go that most bytes round to what they were.
+function washSkin(A, P, n, dry, line, wash, hide) {
+  let any = 0,
+    lo = n,
+    hi = -1;
   for (let i = 0, o = 4, p = 1; i < n; i++, o += 8, p += 3) {
     const f = A[o],
       s = A[o + 1];
@@ -2708,8 +2711,13 @@ function washSkin(A, P, n, dry, line, wash) {
       t = s + d * 0.55 - w;
     A[o] = g > 0 ? g : 0;
     A[o + 1] = t > 255 ? 255 : t > 0 ? t : 0;
+    if (A[o] !== f || A[o + 1] !== s) {
+      if (i < lo) lo = i;
+      hi = i;
+    }
     any = 1;
   }
+  if (hi >= lo) hide.touched(lo, hi + 1);
   return any;
 }
 // ───── the blade: wet as far up as it went in. It flings what is on it, drips, and dries
@@ -2788,9 +2796,8 @@ class Coat {
     this.t = (this.t || 0) + dt;
     if (this.t > 0.3) {
       const wet = tip[1] < 0.05 && World.height(tip[0], tip[2]) < 0,
-        left = washSkin(this.dm, this.pos, this.n_, 255 * this.t * 0.05, wet ? 99 : -99, 255 * this.t * 1.5);
+        left = washSkin(this.dm, this.pos, this.n_, 255 * this.t * 0.05, wet ? 99 : -99, 255 * this.t * 1.5, this);
       this.t = 0;
-      this.touched(0, this.n_);
       if (!left) {
         this.on = false;
         this.k = 0;
