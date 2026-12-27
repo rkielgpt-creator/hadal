@@ -97,7 +97,7 @@ for (const part of (ENV.PART || 'go,blows,falls').split(',')) {
       d = f.act.mesh.data,
       by = new Uint8Array(d.ab);
     check(n > 3000, `only ${n} vertices of her gown ride on her arms`);
-    // no pearl hangs between her breast and a hand (tools/mend.py)
+    // no pearl hangs between her breast and a hand
     let torn = 0;
     for (let i = 0; i < d.n; i++) {
       const o = i * d.st + 20,
