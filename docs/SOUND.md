@@ -20,6 +20,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **Something that goes on:** `const h = Snd.at('coldFlame', p, { reach: 4 })`, then `h.move(p)`, `h.vol(v)`, `h.rate(r)`, `h.stop()`. In a room's `build(c)`, use `c.sound('wind', x, y, z)`.
 
+**Something that lasts as long as somebody does it**, a chain running out, an anchor dragged over stone: `Snd.run(this, 'chainRun', p, v, r)` in every frame in which it happens. `v` and `r` may follow the speed. When nobody says so any more it stops, whatever has become of him. Such a sound is a loop, and a loop is never given to `Snd.play`: it would go on for a while after its cause and then break off. `tests/sounds.mjs` looks for that.
+
 **A long one that has to be on time:** `Snd.warm('chainPour')` a second before it is wanted. Long sounds that belong to a place stay packed until they are first asked for, and unpacking one takes a moment.
 
 **One throat each:** give a creature's sounds its own `pos` as `p`, not a copy. Then a long one goes where it goes, a new cry ends the last one, and when it dies nothing is left but its `Die`. What counts as a cry is `CRY` in `score.js`.
@@ -73,7 +75,9 @@ Add a recipe under the pack it belongs to: `core` is always loaded, `moments` to
 eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1], [burst(0.1, r, 3000, 0.7, 0.04), 0, 0.8]) },
 ```
 
-`n` is the number of takes, `from` the first number if older takes exist, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats. For somebody who has vocal cords use `cords(seconds, r, { f0, env, form, size, sharp, growl, wild, breath, vib })`: beats of the cords through a mouth, where `growl` makes every other beat late and weak and `sharp` how hard they close. Give `f0` and `form` as curves, because a voice that stands still is a horn. `foundry.mjs` has a woman's and that of somebody made of dough.
+`n` is the number of takes, `from` the first number if older takes exist, `anew: true` if they replace the older ones, `lufs` how loud it is beside the others (a footstep is −27, a blow −12, a parry −8), and `loop` the seconds after which it closes on itself. A loop has one take: of several, `Snd.at` would play one now and then. A phone leaves out every third take that is laid over an older pack (`3`, `6`, `9` in `more_core` and `more_foe_…`), so what matters most belongs in the others. `r` is random but the same every time. The building blocks are in `tools/sound/dsp.mjs`: struck bodies, water, air, friction, fire and throats. For somebody who has vocal cords use `cords(seconds, r, { f0, env, form, size, sharp, growl, wild, breath, vib })`: beats of the cords through a mouth, where `growl` makes every other beat late and weak and `sharp` how hard they close. Give `f0` and `form` as curves, because a voice that stands still is a horn. `foundry.mjs` has a woman's and that of somebody made of dough.
+
+**More of an old sound.** Those from before these tools (the first creatures, his armour and breath, the lantern) were made by another kit, and what is made with `dsp.mjs` does not sound like their kin. `tools/sound/kit.mjs` is that kit in JavaScript, function by function and checked against it. `recipes/voices.mjs` gives ten creatures more to say with it, and `recipes/again.mjs` the hero and small things. The throat of each creature is a short function at the top of `voices.mjs`. For another cry change its length, its vowels, how it bends and how it is strained; one that differs in pitch alone is heard as the same take again.
 
 ```sh
 node tools/sound/bake.mjs eelBite     # to build/listen/*.wav, to hear it
