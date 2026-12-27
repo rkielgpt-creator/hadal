@@ -1670,6 +1670,37 @@ class Humanoid {
       tz = 2 * (x * v1 - y * v0);
     return [P[0] + (v0 + w * tx + y * tz - z * ty), P[1] + (v1 + w * ty + z * tx - x * tz), P[2] + (v2 + w * tz + x * ty - y * tx)];
   }
+  // the same into o, a list the caller has for nothing else (it may be p, never this.P[i]): for a place that is read at once, or that is the caller's alone
+  attachTo(o, i, p) {
+    // asked for every hanging bone, pin and collider of every figure in every frame: one list (the answer) instead of four, the same sums
+    const b = this.bind[i],
+      S = this.S,
+      P = this.P[i],
+      q = this.R[i],
+      x = q[0],
+      y = q[1],
+      z = q[2],
+      w = q[3];
+    let v0 = p[0] - b[0],
+      v1 = p[1] - b[1],
+      v2 = p[2] - b[2];
+    if (S) {
+      const o = i * 6,
+        s0 = S[o] * v0 + S[o + 1] * v1 + S[o + 2] * v2,
+        s1 = S[o + 1] * v0 + S[o + 3] * v1 + S[o + 4] * v2,
+        s2 = S[o + 2] * v0 + S[o + 4] * v1 + S[o + 5] * v2;
+      v0 = s0;
+      v1 = s1;
+      v2 = s2;
+    }
+    const tx = 2 * (y * v2 - z * v1),
+      ty = 2 * (z * v0 - x * v2),
+      tz = 2 * (x * v1 - y * v0);
+    o[0] = P[0] + (v0 + w * tx + y * tz - z * ty);
+    o[1] = P[1] + (v1 + w * ty + z * tx - x * tz);
+    o[2] = P[2] + (v2 + w * tz + x * ty - y * tx);
+    return o;
+  }
   // where a point of the model on bone i is in this figure's own rest pose
   rest(i, p) {
     return this.S ? vadd(this.b[i], symTo(this.S, i, vsub(p, this.bind[i]))) : p.slice();

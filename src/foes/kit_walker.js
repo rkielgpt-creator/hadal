@@ -833,10 +833,12 @@ class Walker extends Creature {
   }
   // bones past the first twenty-two ride on their parents unless `extras` moves them
   rest22(P, dt) {
-    const g = this.rig;
+    // (each of these bones has a list of its own here, written anew in every frame instead of made anew: whoever keeps such a place takes a copy)
+    const g = this.rig,
+      own = this.own22 || (this.own22 = []);
     for (let i = 22; i < g.n; i++) {
       const p = g.b[i][3];
-      g.P[i] = g.attach(p, g.bind[i]);
+      g.P[i] = g.attachTo(own[i] || (own[i] = [0, 0, 0]), p, g.bind[i]);
       g.R[i] = g.R[p];
     }
     if (this.extras) this.extras(P, dt); // cloth, tails, jaws

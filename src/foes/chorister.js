@@ -915,7 +915,7 @@ class DrownedCloth {
       P = g.P;
     for (let i = 0; i < n; i++) {
       const s = st[i],
-        r = g.attach(s.from, g.bind[s.first]),
+        r = g.attachTo(CH_Z0, s.from, g.bind[s.first]),
         o = i * m * 3;
       if (this.fresh || abs(r[0] - p[o]) + abs(r[2] - p[o + 2]) > 2.5) {
         for (let k = 0; k < m; k++) {
@@ -1374,6 +1374,7 @@ class Chorister extends Walker {
     } else this.singing = damp(this.singing, 0, 3, dt);
   }
   // ───── bones past the first twenty-two: the hands over its mouth, the bellows, the left hand's grip, the cloth
+  // (rest22 has just given each of these bones a list of its own: their places are written into those)
   extras(P, dt) {
     const g = this.rig,
       b = g.bind,
@@ -1389,17 +1390,17 @@ class Chorister extends Walker {
         u = max(0, o),
         a = 22 + i * 2,
         q1 = qmul(q5, qmulTo(CH_Q, qaxisTo(CH_Q, 0, 0, 1, s * (1.5 - k) * 0.3 * u), qaxisTo(CH_Q2, 0, 1, 0, s * (1.25 * u + 0.25 * min(0, o)))));
-      g.P[a] = g.attach(5, b[a]);
+      g.attachTo(g.P[a], 5, b[a]);
       g.R[a] = q1;
-      g.P[a + 1] = g.attach(a, b[a + 1]);
+      g.attachTo(g.P[a + 1], a, b[a + 1]);
       g.R[a + 1] = qmul(q1, qaxisTo(CH_Q, 0, 1, 0, s * (0.75 * u - 0.12 * (1 - u) * this.sway.b)));
     }
     F.step(dt);
-    g.P[38] = g.attach(3, b[38]);
+    g.attachTo(g.P[38], 3, b[38]);
     g.R[38] = g.R[3];
     const c = clamp(P[G_.x2.o], -0.8, 1.3) + 0.08 * this.sway.n(50, 0.7),
       A = this.curlAx;
-    g.P[59] = g.attach(9, b[59]);
+    g.attachTo(g.P[59], 9, b[59]);
     g.R[59] = qmul(g.R[9], qaxisTo(CH_Q, A[0], A[1], A[2], c * 0.75));
     this.cloth.step(dt, G.time, g.ground(this.pos[0], this.pos[2]), this.dead ? 0.6 : 1);
   }
