@@ -39,6 +39,8 @@ A small fault in one of the models from before can be put right without making i
 
 Things that break rather than bend, such as stone, ice and planks, want `crisp: { deg: 32, flat: 0.65 }` in `make`. A vertex on a sharp edge then gets one normal for each side. `models/_rock.mjs` has living rock to build from: `crag` makes a stone with beds, joints and broken faces, and `weather` colours it.
 
+Things somebody built, such as iron plate, cut stone and boards, are laid face by face instead: a field of distances rounds off every edge finer than its step. `models/_laid.mjs` has the pieces (`plated`, `block`, `stone`, `drawn`, `turned`, `hoop`, `lump`, `rivets`, and `net` for anything else), and `models/_growth.mjs` has stalks and leaves in the same way. Each piece brings its own versions for a middle distance and for far off, so `far.mjs` has nothing left to do. When a model moves to another file, take it out of the old one and bake both, or the old one may still be shown.
+
 A creature reads its pack through `packs: ['foe_name']` in its `Bestiary.add`, which is also what puts the pack into a release.
 
 Phones draw every triangle several times a frame, for the picture, the shadow and the reflection. The shadow and reflection use the distant version (`tris2`). It must keep at least 95% of the surface: the eye is only ever shown a creature's distant version when it does. Scenery that is seen large at a middle distance, such as rocks, statues and trunks, wants a third version between the two (`tris3`, or `idx3` for a mesh you lay by hand). A prop goes over to it at `MIDDLE` times the `lod` distance of its kit entry and to the distant one at `lod`, both multiplied by its own size (`src/core/batches.js`).
