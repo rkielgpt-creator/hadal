@@ -4,6 +4,10 @@
 // The cost of a frame's script, without a browser: the real game under tools/dry.mjs (WebGL and the page are stand-ins), in heavy but possible scenes.
 // For each scene, after a warm-up:
 //   update   median and mean milliseconds per G.update over --steps frames, the best of --runs (measured here; a phone is several times slower)
+//   worst    the longest single frame (blow + update + draw), and the longest that had a blow in it: the middle one of --runs, since one
+//            collection at the wrong moment makes any single run's worst a matter of luck
+//   blow     what one wounding blow costs by itself (the edge swept through the body, the wound opened, what flies off): mean and longest
+//   up B     bytes sent to the graphics card per frame for damage: skin rows, the wound table, stains on the ground
 //   draw     the same for R.render with a stand-in graphics card: only what the script itself does to submit a frame
 //   alloc    bytes of garbage made per frame (update and draw together), from V8's used heap between frames; frames in which a collection ran are left out
 //   gc       collections during the timed frames, as V8 reports them (scavenges + full)
@@ -57,6 +61,19 @@ if (!window.BENCH_UP) {
   Opt.v.shake = 0;
   // the lantern stirs with a spoken line, by the wall clock: here it keeps still
   Voice.loud = () => 0;
+  // and he listens while one is spoken, by the wall clock too: here a line lasts as long in frames as it does in seconds
+  const say = Voice.say;
+  Voice.say = function (id, o) { const d = say.call(this, id, o); if (this.now) this.now.g = G.time; return d; };
+  Voice.left = function () { const n = this.now; return n && !n.off ? max(0, n.dur - (G.time - n.g)) : 0; };
+  // what goes to the card for damage, by who sends it
+  const sent = (window.BENCH_SENT = { skin: 0, table: 0, stain: 0, who: '' });
+  const by = (o, k, who) => { const f = o[k]; o[k] = function () { const w = sent.who; sent.who = who; try { return f.apply(this, arguments); } finally { sent.who = w; } }; };
+  by(Hide.prototype, 'flush', 'skin'); Coat.prototype.flush = Hide.prototype.flush;
+  by(GoreTable, 'upload', 'table');
+  by(Stains, 'flush', 'stain'); by(Stains, 'chill', 'stain');
+  const sub = gl.bufferSubData, tex = gl.texSubImage2D;
+  gl.bufferSubData = function (t, at, d, from, len) { if (sent.who) sent[sent.who] += len === undefined ? d.byteLength : len * d.BYTES_PER_ELEMENT; return sub.apply(this, arguments); };
+  gl.texSubImage2D = function (t, l, x, y, w, h, f, ty) { if (sent.who) sent[sent.who] += w * h * (f === gl.RGBA ? 4 : f === gl.RG ? 2 : 1) * (ty === gl.FLOAT ? 4 : ty === gl.HALF_FLOAT ? 2 : 1); return tex.apply(this, arguments); };
   await settle();
   random.seed(112);
   UI.start(true, 0, 112);
@@ -103,9 +120,11 @@ const swing = (f, h, side, heavy) => {
   f.hurt(1, 1, { p: vadd(f.core(), [0, h, -0.2]), dir: [0, 0, 1], swing: vnorm(d), by: p, heavy });
 };
 random.seed(a.seed);
-let n = 0;
+let n = 0, hit = -1;
+const blows = [];
 const frame = async () => {
   n++;
+  hit = -1;
   await settle();
   if (S.walk) { I.mag = 1; I.yaw = yaw + 0.6 * sin(n * 0.01); I.run = n % 400 > 200; }
   else {
@@ -113,7 +132,7 @@ const frame = async () => {
     if (n % 45 === 0) p.press(n % 180 === 0 ? 'heavy' : 'atk');
     if (n % 210 === 100) p.press('roll');
     const live = fs.filter(f => !f.dead && !f.gone);
-    if (n % 50 === 25 && live.length) { const f = live[(n / 50 | 0) % live.length], k = n / 50 | 0; swing(f, [0.2, 0, -0.2, 0.35][k & 3], k & 1 ? 1 : -1, !(k % 3)); }
+    if (n % 50 === 25 && live.length) { const f = live[(n / 50 | 0) % live.length], k = n / 50 | 0, t = performance.now(); swing(f, [0.2, 0, -0.2, 0.35][k & 3], k & 1 ? 1 : -1, !(k % 3)); hit = performance.now() - t; }
     if (n % 240 === 120 && live.length) Wounds.burn(live[(n / 240 | 0) % live.length], live[0].core(), 0.6, 1);
     // one falls a third of the way in, for what a death throws about
     if (n === 200 && live.length > 2) { const f = live[live.length - 1]; f.hp = 1; f.hurt(50, 1, { p: f.core(), dir: [0, 0, 1], by: p, heavy: true }); }
@@ -121,13 +140,14 @@ const frame = async () => {
 };
 for (let i = 0; i < 240; i++) { await frame(); G.update(1 / 60); view(); }
 const mid = l => l.slice().sort((x, y) => x - y)[l.length >> 1], mean = l => l.reduce((x, y) => x + y, 0) / l.length;
-const up = [], dr = [], gcs = [];
+const up = [], dr = [], gcs = [], wf = [], wh = [], bm = [], bx = [];
 await a.prof(1);
 for (let r = 0; r < a.runs; r++) {
   const u = new Float64Array(a.steps), d = new Float64Array(a.steps);
   a.gc();
   await wait(5);
   const g0 = a.gcs();
+  let w = 0, wb = 0, b = 0, bn = 0, bw = 0;
   for (let i = 0; i < a.steps; i++) {
     await frame();
     const t0 = performance.now();
@@ -135,7 +155,11 @@ for (let r = 0; r < a.runs; r++) {
     const t1 = performance.now();
     view();
     u[i] = t1 - t0; d[i] = performance.now() - t1;
+    const all = u[i] + d[i] + max(0, hit);
+    if (all > w) w = all;
+    if (hit >= 0) { b += hit; bn++; if (hit > bw) bw = hit; if (all > wb) wb = all; }
   }
+  wf.push(w); wh.push(wb); bm.push(bn ? b / bn : 0); bx.push(bw);
   await wait(5);
   gcs.push(a.gcs() - g0);
   up.push([mid(u), mean(u)]); dr.push([mid(d), mean(d)]);
@@ -148,6 +172,8 @@ const look = u => { for (let i = 0; i < u.length; i++) pic = Math.imul(pic ^ u[i
 R.bones32 = new Uint32Array(R.bones.buffer, R.bones.byteOffset, R.bones.length);
 a.gc();
 let bytes = 0, clean = 0, h0 = a.heap();
+const sent = window.BENCH_SENT;
+sent.skin = sent.table = sent.stain = 0;
 for (let i = 0; i < a.steps; i++) {
   await frame(); G.update(1 / 60); view();
   const h = a.heap();
@@ -156,6 +182,7 @@ for (let i = 0; i < a.steps; i++) {
   for (const c of R.cloths) look(c.vd32 || (c.vd32 = new Uint32Array(c.vd.buffer)));
   h0 = a.heap();
 }
+const sentNow = [sent.skin / a.steps, sent.table / a.steps, sent.stain / a.steps].map(round);
 if (await a.heapProf(1)) {
   for (let i = 0; i < a.steps; i++) { await frame(); G.update(1 / 60); view(); }
   await a.heapProf(0);
@@ -163,7 +190,7 @@ if (await a.heapProf(1)) {
 let sum = p.pos[0] * 3 + p.pos[2] * 7 + p.st;
 for (const f of fs) sum += f.gone ? 1 : f.pos[0] * 3 + f.pos[2] * 7 + f.hp * 0.01;
 const best = l => [min(...l.map(x => x[0])), min(...l.map(x => x[1]))];
-return { foes: G.foes.length, rnd: Math.random(), pic: (pic >>> 0).toString(16), update: best(up), draw: best(dr), alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), err: App.err || '' };
+return { foes: G.foes.length, rnd: Math.random(), pic: (pic >>> 0).toString(16), update: best(up), draw: best(dr), worst: [mid(wf), mid(wh)], blow: [mid(bm), mid(bx)], sent: sentNow, alloc: clean ? bytes / clean : -1, gc: mid(gcs), sum: +sum.toFixed(4), err: App.err || '' };
 `;
 
 export default async ({ js }) => {
@@ -197,12 +224,12 @@ export default async ({ js }) => {
   };
   const names = A.filter(a => !/^--/.test(a) && SCENES[a]), out = {};
   const f1 = v => v.toFixed(3).padStart(8), row = (...c) => console.log(c.join(' '));
-  row('scene'.padEnd(15), 'foes', ' upd med', 'upd mean', 'draw med', 'draw mean', 'alloc B/frame', '  gc', '  sum, dice, bones+cloth');
+  row('scene'.padEnd(15), 'foes', ' upd med', 'upd mean', 'draw med', 'draw mean', '   worst', 'worst hit', 'blow mean', 'blow max', 'alloc B/frame', '  gc', ' up B/frame skin table stain', '  sum, dice, bones+cloth');
   for (const name of names.length ? names : Object.keys(SCENES)) {
     const r = await js(BODY, { scene: SCENES[name], seed: 7 + Object.keys(SCENES).indexOf(name), steps: STEPS, runs: RUNS, heap, gc: globalThis.gc, gcs: () => gcs, prof, heapProf });
     r.alloc = Math.max(0, Math.round(r.alloc - own));
     out[name] = r;
-    row(name.padEnd(15), String(r.foes).padStart(4), f1(r.update[0]), f1(r.update[1]), f1(r.draw[0]), f1(r.draw[1]), String(r.alloc).padStart(13), String(r.gc).padStart(4), ' ', r.sum, r.rnd.toFixed(6), r.pic, r.err);
+    row(name.padEnd(15), String(r.foes).padStart(4), f1(r.update[0]), f1(r.update[1]), f1(r.draw[0]), f1(r.draw[1]), f1(r.worst[0]), f1(r.worst[1]) + ' ', f1(r.blow[0]) + ' ', f1(r.blow[1]), String(r.alloc).padStart(13), String(r.gc).padStart(4), ' ', r.sent.map(x => String(x).padStart(8)).join(''), ' ', r.sum, r.rnd.toFixed(6), r.pic, r.err);
   }
   ob.disconnect();
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 1));
