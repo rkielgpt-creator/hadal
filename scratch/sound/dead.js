@@ -1,0 +1,43 @@
+await boot();
+Work.ms = 100;
+UI.start(true, 0, 112);
+step(510);
+G.pause = async () => {};
+Opt.v.hints = 0;
+const p = G.player;
+Input.read = () => ({ mag: 0, yaw: 0, run: false, heavyHeld: false, cx: 0, cy: 0, cxr: 0 });
+Input.take = () => [];
+await G.travel('kelp', { land: true, seed: 112 });
+await App.follow;
+const E = await ear({ lean: false });
+await E.go(1);
+G.clearFoes();
+const come = G.spawnFoe.bind(G);
+G.spawnFoe = () => ({ then() {} });
+World.height = () => 0;
+World.collide = (x, z) => [x, z];
+p.reset([0, 0, 0], 0);
+for (const id of (ENV.WHO ? ENV.WHO.split(',') : Object.keys(Bestiary.defs))) {
+  const r = await come(id, { x: 1.8, z: 2.2, yaw: PI, guest: true, trait: false, seed: 4, ...(id === 'sisters' ? { part: 'bass' } : {}) }), f = r.core ? r : r.foe;
+  f.dormant = false;
+  p.reset([0, 0, 0], 0);
+  await E.go(1, () => ((p.hp = p.maxHp), (p.inv = 9)));
+  if (f.rouse) f.rouse(true);
+  if (id === 'abbess') f.intro();
+  if (id === 'ebb') f.begin();
+  await E.go(4, () => ((p.hp = p.maxHp), (p.inv = 9)));
+  f.hp = 0;
+  f.die({ p: f.core(), n: [0, 0, 1], dir: [0, 0, 1], v: [0, 0, 1], dmg: 9 });
+  const l = [];
+  let gone = null, i = 0;
+  await E.go(20, () => {
+    p.hp = p.maxHp; p.inv = 9;
+    const q = E.now().find(q => /^wear/.test(q.rec.n) && q.rec.n !== 'wearHero');
+    const s = Math.floor(i++ / 60);
+    l[s] = Math.max(l[s] === undefined ? -99 : l[s], q ? q.lv : -99);
+    if (gone === null && !G.foes.includes(f)) gone = s;
+  });
+  console.log(id.padEnd(10), f.state, 'gone', gone, l.map(v => v.toFixed(0)).join(' '));
+  G.clearFoes();
+  await E.go(0.5);
+}

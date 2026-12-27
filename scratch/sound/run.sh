@@ -1,0 +1,3 @@
+# name scene secs env…
+n=$1; s=$2; d=$3; shift 3
+env "$@" timeout 400 node /tmp/w/rec3.mjs /home/user/hadal /tmp/w/rec/$s.js /tmp/w/tour/$n $d > /tmp/w/tour/$n.log 2>&1; echo "$n $? $(tail -1 /tmp/w/tour/$n.log | cut -c1-200)"
