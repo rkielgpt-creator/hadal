@@ -85,10 +85,10 @@ const VS_UNDER =
   GLSL_LIGHT +
   `
 in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d; // where | turn, size, which bundle, rank | hue, a number of its own, shade of the ground, front | slope x z
-uniform mat4 uVP;uniform sampler2D uUg;uniform vec4 uUk[64];uniform int uAt;uniform vec4 uGr[4];uniform vec4 uGq[4];uniform vec4 uMv[12];uniform int uMvn;uniform vec4 uGu[4];uniform vec4 uThin;uniform vec3 uBnC;uniform vec4 uRing[4];uniform float uPx;
-out vec3 vL;out vec3 vP;out vec3 vN;out vec4 vU;flat out vec4 vF;flat out vec3 vB;
+uniform mat4 uVP;uniform sampler2D uUg;uniform vec4 uUk[64];uniform int uAt;uniform vec4 uGr[4];uniform vec4 uGq[4];uniform vec4 uMv[12];uniform int uMvn;uniform vec4 uGu[4];uniform vec4 uThin;uniform vec3 uBnC;uniform vec4 uRing[4];uniform float uPx;uniform float uTick;
+out vec3 vL;out vec3 vP;out vec3 vN;out vec4 vU;flat out vec4 vF;flat out vec4 vB;
 void main(){
- gl_Position=vec4(0.,0.,2.,1.);vL=vP=vN=vB=vec3(0.);vU=vF=vec4(0.);
+ gl_Position=vec4(0.,0.,2.,1.);vL=vP=vN=vec3(0.);vU=vF=vB=vec4(0.);
  vec2 w=i_a.xz;float dist=distance(i_a.xyz,uEye);
  // the farther off, the fewer: those of low rank shrink away first
  float keep=clamp((uThin.z*1.1*pow(clamp((uThin.y-dist)/(uThin.y-uThin.x),0.,1.),1.4)-i_b.w)*9.,0.,1.);if(keep<=0.)return;
@@ -147,23 +147,28 @@ void main(){
  // light of its own. Some of it wakes when something passes
  float br=mix(1.,.45+.75*(.5-.5*cos(uT*.8976-dot(w,uCur.xy)*.05)),k3.w);col+=k3.rgb*(E.z*br*(1.-min(k7.x,1.)+k7.x*by*(1.+.6*sin(uT*5.+t*6.-sd*20.)))*clamp(open,0.,1.));
  if(gold>0.)col+=uBnC*(gold*(.05+1.5*t*t)*D.z*exp(-max(x,0.)*2.8));
- vL=col;vP=P;vN=N;vB=X;vU=vec4(D.x,t,min(max(Lc.r,max(Lc.g,Lc.b)),12.)*ao*gloss,ao*gloss);vF=vec4(k6.x,k6.y,k6.z,max(rough*rough,.03));gl_Position=uVP*vec4(P,1.);}`;
+ float from=i_d.z*127.;from+=from<-.5?256.:0.;from=from>.5?min(mod(uTick-from+255.,255.)/15.,1.):1.;
+ vL=col;vP=P;vN=N;vB=vec4(X,i_d.w>0.?-from:from);vU=vec4(D.x,t,min(max(Lc.r,max(Lc.g,Lc.b)),12.)*ao*gloss,ao*gloss);vF=vec4(k6.x,k6.y,k6.z,max(rough*rough,.03));gl_Position=uVP*vec4(P,1.);}`;
 
 const FS_UNDER =
   `
 #define PI 3.14159265
-uniform vec3 uEye;uniform vec3 uL;uniform vec3 uLC;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;
-in vec3 vL;in vec3 vP;in vec3 vN;in vec4 vU;flat in vec4 vF;flat in vec3 vB;out vec4 o;
-void main(){float u=vU.x,t=vU.y,e=abs(u),m=1.,bow=vF.z;int k=int(vF.x+.5);
+uniform vec3 uEye;uniform vec3 uL;uniform vec3 uLC;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uTick;
+in vec3 vL;in vec3 vP;in vec3 vN;in vec4 vU;flat in vec4 vF;flat in vec4 vB;out vec4 o;
+void main(){
+ // one level comes through the other as grain
+ if(vB.w<1.){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+uTick*5.588,vec2(.06711056,.00583715))));if(vB.w<0.?n<-vB.w:n>=vB.w)discard;}
+ float u=vU.x,t=vU.y,e=abs(u),m=1.,bow=vF.z;int k=int(vF.x+.5);
  if(e>2.){u=e=bow=0.;}
  else if(k==0){float w=fwidth(u);m=mix(.80,1.16,e)*(1.-.34*smoothstep(.16+w,.04,e));} // a leaf with a rib down the middle
- else if(k==1){ // a feather: barbs on both sides of a quill. Too far off to be told apart they close
-  float q=t*vF.y-e*1.1,w=fwidth(q),f=abs(fract(q)-.5)*2.,far=smoothstep(.35,.9,w);if(e>.13&&f>mix(.86-.50*e,.80,far)+.2*far)discard;m=mix(mix(.74,1.22,smoothstep(.9,.1,f)),.92,far)*(1.-.25*smoothstep(.14,.05,e));}
+ else if(k==1){ // a feather: barbs on both sides of a quill. Too fine to be told apart they join two by two, down to three or four of them
+  float q=t*vF.y-e*1.1,w=max(fwidth(q),1e-4),l=min(max(log2(w*2.6),0.),log2(vF.y*.28)),a=floor(l),s=exp2(-a),f=abs(fract(q*s)-.5)*2.,far=smoothstep(.5,1.1,w*s*.5);f=mix(f,abs(fract(q*s*.5)-.5)*2.,l-a);
+  if(e>.13&&f>.86-.50*e+.5*far)discard;m=mix(mix(.74,1.22,smoothstep(.9,.1,f)),.92,far)*(1.-.25*smoothstep(.14,.05,e));}
  else if(k==2){float q=t*vF.y,w=fwidth(q);m=mix(1.,.72+.5*smoothstep(.25,.75,abs(fract(q)-.5)*2.),1.-smoothstep(.3,.8,w));} // rings of growth
  else if(k==3){float w=fwidth(u);m=mix(.75,1.15,t)*(1.+.9*smoothstep(.86-w,1.,e));} // a crystal: light runs along its edges
  else if(k==4){vec2 q=vec2(u*vF.y*2.,t*vF.y+.5*floor(u*vF.y*2.)),w=fwidth(q),c=floor(q),h=fract(sin(vec2(dot(c,vec2(12.99,78.23)),dot(c,vec2(39.35,11.14))))*43758.55);float d=length((fract(q)-.5-(h-.5)*.5)*vec2(1.,.8));m=mix(1.,.80+.6*(.4+.8*h.x)*smoothstep(.42,.08,d),1.-smoothstep(.3,.8,max(w.x,w.y)));} // small polyps all over
  else if(k==5){float q=u*vF.y,w=fwidth(q);m=mix(1.,.62+.62*smoothstep(.15,.8,abs(fract(q)-.5)*2.),1.-smoothstep(.3,.9,w));} // ribs from the hinge to the rim
- vec3 V=normalize(uEye-vP),n0=normalize(vN),c=u*bow*vB+cross(n0,vB)*(.10*sin(t*23.+u*2.));vec3 N=normalize(n0*sqrt(max(1.-dot(c,c),.05))+c);if(dot(N,V)<0.)N=-N;float a2=vF.w*vF.w;vec3 col=vL*m;
+ vec3 V=normalize(uEye-vP),n0=normalize(vN),c=u*bow*vB.xyz+cross(n0,vB.xyz)*(.10*sin(t*23.+u*2.));vec3 N=normalize(n0*sqrt(max(1.-dot(c,c),.05))+c);if(dot(N,V)<0.)N=-N;float a2=vF.w*vF.w;vec3 col=vL*m;
  // a wet edge catches the sea light and the lantern
  {vec3 H=normalize(uL+V);float nh=max(dot(N,H),0.),d=(nh*a2-nh)*nh+1.;col+=normalize(uLC)*(vU.z*max(dot(N,uL),0.)*.045*min(a2/(PI*d*d+1e-6),5.));}
  if(uPN>0){vec3 l=uPL[0].xyz-vP;float d2=dot(l,l),r=uPL[0].w;if(d2<r*r){l/=sqrt(d2);vec3 H=normalize(l+V);float nh=max(dot(N,H),0.),d=(nh*a2-nh)*nh+1.,wn=1.-(d2/(r*r))*(d2/(r*r));col+=uPC[0].rgb*(wn*wn/(d2+.09)*vU.w*max(dot(N,l),0.)*.045*min(a2/(PI*d*d+1e-6),5.));}}
@@ -178,6 +183,9 @@ const Undergrowth = {
   thin: 1, // the share of them that this level can carry from here, and the share there is just now: it follows without haste
   want: 1,
   fresh: true,
+  clock: 0,
+  again: Infinity, // when to look again, though nothing moved
+  view: { site: [], d: new Float32Array(3000), cell: new Uint16Array(3000), share: new Float32Array(3000), next: new Int16Array(3000), head: new Int16Array(40) },
   reach: [[3.8, 14], [5.6, 23], [11, 32]], // to here finely, and to here at all, by quality
   much: [0.5, 0.8, 1],
   most: [16e3, 40e3, 110e3], // triangles
@@ -190,6 +198,7 @@ const Undergrowth = {
   },
   leave() {
     this.sites.clear();
+    this.view.site.length = 0;
     if (this.tex) this.tex.free();
     this.tex = this.id = null;
     this.list = [];
@@ -244,13 +253,13 @@ const Undergrowth = {
       return { eb, k: ix.length };
     };
     this.cap = [1200, 3600, 8000][R.q || 0];
-    this.B = new Uint8Array(this.cap * UG.bytes);
+    this.W = new Uint32Array((this.cap * UG.bytes) / 4);
     // three in turn, so that none is written while the card still reads it
     const lv = [mk(UG.fine), mk(UG.coarse)];
     this.ring = [0, 1, 2].map(() => {
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, this.B.byteLength, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.W.byteLength, gl.DYNAMIC_DRAW);
       return {
         buf,
         lv: lv.map(m => {
@@ -272,7 +281,10 @@ const Undergrowth = {
   add(key, s, tile) {
     this.sites.delete(key);
     if (!s || !s.n) return;
-    const site = { n: s.n, bytes: new Uint8Array(s.data), cells: s.cells, slot: 0, front: null, tile, wait: !!(tile && tile.b) };
+    const m = s.cells.length / 5,
+      site = { n: s.n, bytes: new Uint8Array(s.data), words: new Uint32Array(s.data), cells: s.cells, slot: 0, front: null, tile, wait: !!(tile && tile.b) };
+    site.lod = new Uint8Array(m); // drawn finely, coarsely or not at all, by cell, and since when
+    site.when = new Float32Array(m).fill(-9);
     this.sites.set(key, site);
     if (site.wait) this.follow(site);
     this.dirty = true;
@@ -347,6 +359,7 @@ const Undergrowth = {
   },
   // the fronts run on after their tile has set, until the last of its plants stands
   step(dt) {
+    this.clock += dt;
     for (const s of this.sites.values()) {
       const b = s.tile && s.tile.b;
       if (s.wait && !b) {
@@ -401,62 +414,94 @@ const Undergrowth = {
     }
     this.nmv = n;
   },
-  // ───── what the lens can see, copied cell by cell: the fine ones first, the coarse behind them
+  // ───── what the lens can see, copied cell by cell: the fine ones first, the coarse behind them, each lot from near to far.
+  // Where a cell goes from one to the other both are drawn for a quarter of a second, one coming through the other
   fill() {
     const c = R.cam,
       E = c.pos,
-      at = this.at || (this.at = [1e9, 0, 0, 0, 0, 0]),
-      [near, end] = this.reach[R.q || 0];
-    if (!this.dirty && hypot(E[0] - at[0], E[1] - at[1], E[2] - at[2]) < 0.4 && c.fwd[0] * at[3] + c.fwd[1] * at[4] + c.fwd[2] * at[5] > 0.9994) return;
+      q = R.q || 0,
+      [near, end] = this.reach[q],
+      now = this.clock,
+      at = this.at || (this.at = new Float32Array([1e9, 0, 0, 0, 0, 0])),
+      V = this.view;
+    if (!this.dirty && now < this.again && hypot(E[0] - at[0], E[1] - at[1], E[2] - at[2]) < 0.4 && c.fwd[0] * at[3] + c.fwd[1] * at[4] + c.fwd[2] * at[5] > 0.9994) return;
     this.dirty = false;
-    at.splice(0, 6, ...E, ...c.fwd);
-    const pl = R.frustum(c.VP),
-      B = this.B,
-      seen = (this.seen = this.seen || []);
-    seen.length = 0;
+    this.again = Infinity;
+    at.set(E);
+    at.set(c.fwd, 3);
+    V.head.fill(-1);
+    const pl = R.frustum(c.VP);
+    let m = 0;
     for (const s of this.sites.values()) {
       if (s.wait) continue;
       const C = s.cells;
-      for (let i = 0; i < C.length; i += 5) {
+      for (let i = 0, o = 0; i < C.length; i += 5, o++) {
         const d = hypot(C[i] - E[0], C[i + 1] - E[1], C[i + 2] - E[2]),
           r = 2.2 + 0.03 * d;
-        if (d - 1.4 > end) continue;
-        let out = false;
+        let out = d - 1.4 > end || m === V.d.length;
         for (let k = 0; k < pl.length && !out; k++) out = pl[k][0] * C[i] + pl[k][1] * C[i + 1] + pl[k][2] * C[i + 2] + pl[k][3] < -r;
-        if (!out) seen.push([d, s, C[i + 3], C[i + 4]]);
+        if (out) {
+          s.lod[o] = 0;
+          continue;
+        }
+        const was = s.lod[o],
+          l = d < near + (was === 1 ? 0.4 : 0) ? 1 : 2;
+        if (was && was !== l) s.when[o] = now;
+        s.lod[o] = l;
+        V.site[m] = s;
+        V.d[m] = d;
+        V.cell[m] = o;
+        V.share[m] = this.much[q] * 1.1 * pow(clamp((end - max(0, d - 1.4)) / (end - near), 0, 1), 1.4);
+        const b = min(V.head.length - 1, floor(d));
+        V.next[m] = V.head[b];
+        V.head[b] = m++;
       }
     }
-    seen.sort((a, b) => a[0] - b[0]);
-    let n = 0,
-      i = 0;
-    const all = this.much[R.q || 0],
-      many = (q, much) => Math.ceil(q[3] * min(1, much * 1.1 * pow(clamp((end - max(0, q[0] - 1.4)) / (end - near), 0, 1), 1.4))),
-      copy = q => {
-        const k = min(many(q, all * this.thin), this.cap - n);
-        if (k <= 0) return;
-        B.set(q[1].bytes.subarray(q[2] * UG.bytes, (q[2] + k) * UG.bytes), n * UG.bytes);
-        n += k;
-      };
     // so much of it that it keeps to its triangles
-    const most = this.most[R.q || 0];
     this.want = 1;
     for (let k = 0; k < 4; k++) {
       let t = 0;
-      for (const q of seen) t += many(q, all * this.want) * (q[0] < near ? 96 : 24);
-      if (t <= most) break;
-      this.want *= max(0.4, (most / t) * 0.98);
+      for (let i = 0; i < m; i++) {
+        const s = V.site[i],
+          o = V.cell[i];
+        t += Math.ceil(s.cells[o * 5 + 4] * min(1, V.share[i] * this.want)) * (s.lod[o] === 1 ? 96 : 24);
+      }
+      if (t <= this.most[q]) break;
+      this.want *= max(0.4, (this.most[q] / t) * 0.98);
     }
     if (this.fresh) this.thin = this.want;
     this.fresh = false;
-    for (; i < seen.length && seen[i][0] < near; i++) copy(seen[i]);
-    this.near = n;
-    for (; i < seen.length; i++) copy(seen[i]);
-    this.far = n - this.near;
+    const W = this.W,
+      Z = UG.bytes / 4;
+    let n = 0;
+    const lot = level => {
+      const from = n;
+      for (let b = 0; b < V.head.length; b++)
+        for (let i = V.head[b]; i >= 0; i = V.next[i]) {
+          const s = V.site[i],
+            o = V.cell[i],
+            turning = now - s.when[o] < 0.25,
+            here = s.lod[o] === level;
+          if (!here && !turning) continue;
+          const k = min(Math.ceil(s.cells[o * 5 + 4] * min(1, V.share[i] * this.thin)), this.cap - n),
+            // when it began, in sixtieths, and whether it is the one that goes
+            sign = turning ? ((this.tick(s.when[o]) << 16) | (here ? 0 : 1 << 24)) >>> 0 : 0;
+          if (turning) this.again = min(this.again, s.when[o] + 0.25);
+          if (k <= 0) continue;
+          for (let a = s.cells[o * 5 + 3] * Z, e = a + k * Z, w = n * Z; a < e; a++) W[w++] = s.words[a];
+          if (sign) for (let a = n * Z + Z - 1, e = a + k * Z; a < e; a += Z) W[a] |= sign;
+          n += k;
+        }
+      return n - from;
+    };
+    this.near = lot(1);
+    this.far = lot(2);
     if (!n || !this.ring) return;
     this.turn = (this.turn + 1) % 3;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ring[this.turn].buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * UG.bytes);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, W, 0, n * Z);
   },
+  tick: t => (floor(t * 60) % 255) + 1,
   run(m, buf, from, n) {
     if (!n) return;
     gl.bindVertexArray(m.v);
@@ -502,7 +547,8 @@ const Undergrowth = {
       .set('uGu', Gu)
       .set('uThin', near, end, this.much[R.q || 0] * this.thin, 0)
       .set('uPx', 2 / (R.cam.P[5] * R.main.h))
-      .set('uBnC', R.bornC);
+      .set('uBnC', R.bornC)
+      .set('uTick', this.tick(this.clock));
     gl.disable(gl.CULL_FACE);
     const g = this.ring[this.turn];
     p.set('uAt', 0).set('uMvn', this.nmv || 0);
