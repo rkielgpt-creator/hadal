@@ -184,7 +184,8 @@ const THEME = {
 };
 // three ways to end, the end of the prologue, and what plays over the names if you made the last thing real: the beginning, again
 const ENDINGS = { light: 'end_light', dark: 'end_dark', go: 'end_go', shoal: 'shoal_end', again: 'shoal_title' };
-// air: what most of the place is like (HALLS); events: things that happen far off, seldom, `every` so many seconds, `d` metres away
+// air: what most of the place is like (HALLS); events: things that happen far off, seldom, `every` so many seconds, `d` metres away and `y` above
+// his feet. Some go by at `go` metres a second, nearest to him halfway; some are answered from the other side, `back` seconds later
 const PLACES = {
   shoal: {
     air: 'open',
@@ -202,6 +203,9 @@ const PLACES = {
       { n: 'seaClicks', every: [12, 34], d: [5, 13], y: 0.6, r: [0.85, 1.15] },
       { n: 'seaGust', every: [16, 48], d: [8, 18], y: 5, r: [0.8, 1.2] },
       { n: 'seaStones', every: [24, 70], d: [8, 18], y: 1, r: [0.8, 1.2] },
+      { n: 'shoalHull', every: [70, 190], d: [3, 12], y: 15, go: 3.4, reach: 13 },
+      { n: 'shoalHerd', every: [80, 210], d: [2, 9], y: 11, go: 4.6, reach: 11 },
+      { n: 'shoalCurtain', every: [45, 130], d: [4, 10], y: 1, go: 3.4, reach: 8 },
     ],
   },
   parish: {
@@ -224,6 +228,9 @@ const PLACES = {
       { n: 'parishCandle', every: [40, 110], d: [4, 9], y: 2 },
       { n: 'parishWing', every: [60, 160], d: [6, 14], y: 5 },
       { n: 'whistle', every: [300, 800], d: [24, 40], y: 22 },
+      { n: 'parishLitany', every: [180, 460], d: [14, 22], y: 1, go: 1.7, reach: 16 },
+      { n: 'parishShutter', every: [50, 140], d: [9, 19], y: 5 },
+      { n: 'parishCart', every: [130, 340], d: [9, 17], y: 1, go: 2.4, reach: 13 },
     ],
   },
   kelp: {
@@ -243,6 +250,10 @@ const PLACES = {
       { n: 'seaDeep', every: [80, 200], d: [26, 42], y: 20, r: [0.8, 1.05] },
       { n: 'kelpSnap', every: [140, 320], d: [24, 40], y: 12, v: 0.5 },
       { n: 'kelpStone', every: [180, 420], d: [28, 44], y: 0, v: 0.5 },
+      { n: 'kelpRun', every: [45, 140], d: [6, 12], y: 1, go: 6.5, reach: 10 },
+      { n: 'kelpDrop', every: [40, 120], d: [7, 18], y: 1 },
+      { n: 'kelpPair', every: [50, 140], d: [15, 28], y: 9, back: [2.4, 5], r: [0.94, 1.06] },
+      { n: 'kelpWave', every: [55, 150], d: [2, 8], y: 7, go: 5, reach: 13 },
     ],
   },
   vents: {
@@ -257,6 +268,9 @@ const PLACES = {
       { n: 'ventsSlag', every: [8, 26], d: [5, 12], y: 0 },
       { n: 'ventsFall', every: [60, 170], d: [18, 34], y: 3 },
       { n: 'ventsChain', every: [30, 90], d: [10, 24], y: 6 },
+      { n: 'ventsCart', every: [70, 200], d: [8, 17], y: 4, go: 3.2, reach: 13 },
+      { n: 'ventsTremor', every: [110, 280], d: [2, 8], y: 0 },
+      { n: 'ventsGreat', every: [90, 250], d: [24, 40], y: 2 },
     ],
   },
   ossuary: {
@@ -352,6 +366,37 @@ const AIR_OF = {
     ledge: 'northface ledge gantries tip',
   },
 };
+// Small things that happen in such air, somewhere in the room he is in: [sound, seconds between, at least and at most, how high, and more]. go: it moves
+// along the floor, metres a second; shy: it keeps still while he runs, and makes off if he comes running (src/audio/wild.js)
+const HAPPENS = {
+  open: [['nearSail', [24, 80], 4]],
+  beds: [['nearClaws', [20, 66], 0.1, { r: 0.82, go: 1.6, shy: true }]],
+  ledge: [['nearScree', [14, 46], -1]],
+  hull: [['nearPlank', [13, 44], 4], ['nearBilge', [12, 40], 0]],
+  cabin: [['nearPlank', [16, 52], 3], ['nearClaws', [22, 70], 0.1, { go: 2.2, shy: true }]],
+  cloister: [['nearGutter', [16, 54], 3.5], ['nearScree', [40, 120], 2, { r: 1.15 }]],
+  chapel: [['nearPew', [16, 52], 0.6], ['nearPipe', [30, 96], 4]],
+  nave: [['nearPew', [14, 48], 0.6], ['nearPipe', [26, 84], 7]],
+  well: [['nearPlumb', [14, 46], 0]],
+  ribs: [['nearRib', [18, 60], 5]],
+  rig: [['nearSail', [16, 52], 5], ['nearGutter', [30, 90], 4]],
+  quay: [['nearBilge', [13, 42], -0.5], ['nearGutter', [26, 80], 2]],
+  clock: [['nearGutter', [22, 70], 5], ['nearPlank', [20, 64], 5, { r: 0.85 }]],
+  weed: [['nearLeaf', [7, 26], 2.5]],
+  forest: [['nearLeaf', [12, 42], 4]],
+  loft: [['nearPlank', [16, 52], 3.5], ['nearSail', [24, 76], 4], ['nearClaws', [30, 90], 0.1, { go: 2.2, shy: true }]],
+  den: [['nearPlank', [12, 40], 3, { r: 0.86 }], ['nearClaws', [18, 56], 0.1, { go: 2.4, shy: true }]],
+  bloom: [['nearGlow', [9, 30], 1], ['nearLeaf', [20, 60], 3]],
+  pool: [['nearRise', [10, 34], 0], ['nearBilge', [30, 90], 0]],
+  cairn: [['nearSettle', [12, 40], 1], ['nearScree', [30, 90], 1]],
+  foundry: [['nearTick', [14, 46], 2]],
+  kiln: [['nearTick', [12, 38], 1.5], ['nearSoot', [24, 76], 4]],
+  smoke: [['nearSoot', [12, 40], 6], ['nearTick', [26, 80], 2]],
+  bells: [['nearBell', [13, 42], 4], ['nearTick', [30, 96], 2]],
+};
+// those of them that have a note, and how far from E it is moved to be in the key of the place
+const KEYED = /^near(Pipe|Bell)$/,
+  KEY = { shoal: 0.8909, kelp: 0.8909 };
 // The hand-made shore has no rooms, only a road going north: [up to here, the air]…
 const SHORE = {
   air: [[46, 'open'], [73, 'cloister'], [999, 'ribs']],
@@ -427,10 +472,13 @@ const FLOOR_OF = id =>
         : null;
 // how far a sound carries, in metres to half its strength (11 if it is not named here). First come, first served
 const CARRY = [
-  // a saint walking
-  [/^ebb(Step|Drag)$/, 15],
+  // a saint walking, and a foundress
+  [/^(ebb(Step|Drag)|tamsinStep)$/, 15],
+  // her room is thirty metres across, and everybody in it is meant to hear
+  [/^tamsin(Bell|Falls|Set|Roar|Gush|Hammer|Haul)$|^casting(Burst|Shatter)$/, 20],
+  [/^(tamsin(Jingle|Tick)|casting(Bit|Clod|Hand))$/, 6],
   // what a foot, a hand or a drop does
-  [/^(step|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel)$/, 4.5],
+  [/^(step|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel)$/, 4.5],
   // what a body does as it moves
   [/^(lay|swing|plop|gush|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|rip|tear|cut|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$/, 7],
   // cries, and what is let go of for good
@@ -446,6 +494,6 @@ const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Curl|Howl|Pull|Row|Cry|Swipe|Slam|
 // what falls in showers, and how many of it a second are heard
 const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
-const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
+const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
-const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'drown', 'death']);
+const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'drown', 'death', 'tamsinSet']);

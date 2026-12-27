@@ -33,7 +33,7 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
 #endif`,
   f: `
 #ifdef WND
- vec3 wEm=vec3(0.);float wCoat=-1.;float wfp=max(length(dFdx(vWb.xyz)),length(dFdy(vWb.xyz)));
+ vec3 wEm=vec3(0.),wPx=dFdx(vWb.xyz),wPy=dFdy(vWb.xyz);float wCoat=-1.,wLay=0.,wfp=max(length(wPx),length(wPy));
  if(vWm!=0u||dot(vWp,vec4(1.))>.004){
   vec3 Vb=normalize(V*vR),nb=n0,Nb=normalize(N*vR);vec2 pu=w.x>.5?vWb.zy:w.y>.5?vWb.xz:vWb.xy;vec2 pn=gn(pu*3.1,wfp*3.1);
   // what was done long ago, and what has run over the skin
@@ -44,9 +44,10 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
   vec3 rc=alb*vec3(.5,.42,.45);
   if(ruk>0.){int ri=int(uGC.w);vec4 a0=gt(ri,0),a1=gt(ri,1),a2=gt(ri,2);float z=smoothstep(.55,1.25,ru);rc=mix(a0.rgb,mix(a1.rgb,a2.rgb,smoothstep(.45,1.,z)),smoothstep(.0,.35,z))*(.55+.6*dt.b)*.6;alb=mix(alb,rc,ruk);rough=mix(rough,.34,ruk);metal*=1.-ruk;ao*=mix(1.,.72,ruk);
    Nb=normalize(Nb+ruk*vec3(pn.x,pn.y,-pn.x)*.55);}
-  if(dr>0.)alb=mix(alb,gblood(pu,wfp)*.42+vec3(.003),dr*.8);rough=mix(rough,.55,dr*.7);
+  float hotk=uGB.w>1.?gt(int(uGC.w),9).z:0.;
+  if(dr>0.&&hotk==0.){alb=mix(alb,gblood(pu,wfp)*.42+vec3(.003),dr*.8);rough=mix(rough,.55,dr*.7);}
   // the wounds themselves: find the one this ray goes deepest into, and gather lips, bruises and runs from all of them
-  float bt=0.,lip=0.,br=0.,run=0.,edg=0.,crk=0.;int bi=-1;vec4 hp=vec4(0.);vec3 ln=vec3(0.);vec3 lipc=vec3(0.);uint m=vWm;
+  float bt=0.,lip=0.,br=0.,run=0.,rT=0.,edg=0.,crk=0.;int bi=-1;vec4 hp=vec4(0.);vec3 ln=vec3(0.);vec3 lipc=vec3(0.);uint m=vWm;
   for(int i=0;i<16;i++){if(m==0u)break;bool on=(m&1u)==1u;m>>=1u;if(!on)continue;int k=i*8;
    vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),g=gt(uGR,k+5),f=gt(uGR,k+6);
    vec3 q=vWb.xyz-c.xyz,s=cross(n.xyz,t.xyz);float L=t.w,W=max(n.w,wfp*2.6*step(.004,n.w)),D=d.x,y=dot(q,t.xyz),x=dot(q,s),h=min(dot(q,n.xyz)+vWb.w,0.);
@@ -62,11 +63,11 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
     float ck=smoothstep(.0012+wfp*.8,.0,fw-.0016*smoothstep(l,.0,rd))*smoothstep(l,l*.8,rd);float ring=smoothstep(.0011+wfp*.8,.0,abs(rd-l*(.45+.12*gh(vec2(j,3.))))-.0005)*step(.45,gh(vec2(j,7.)));crk=max(crk,max(ck,ring*step(rd,l))*step(C,0.));}
    // what runs out goes downhill: streaks that start all along the cut and give out at different lengths
    if(g.w>.004){vec3 lt=normalize(cross(g.xyz,n.xyz)+1e-5);float a=dot(q,g.xyz),bq=dot(q,lt),tl=dot(t.xyz,lt),tg=dot(t.xyz,g.xyz);float ys=clamp(bq/(abs(tl)<.15?(tl<0.?-.15:.15):tl),-L*.92,L*.92),da=a-ys*tg,ov=abs(bq-ys*tl);
-    float mw=(textureLod(uCau,vec2(da*2.3+e.z*5.,e.z*9.+floor(bq*30.)*.13),2.).b-.5)*.022*smoothstep(0.,.08,da);float cx=(bq+mw)*21.+e.z*31.;float id=floor(cx),hh=gh(vec2(id,e.z*7.)),h2=gh(vec2(id+.5,e.z*3.));float len=g.w*(.22+.78*hh*hh);
-    float cw=.24+.30*h2;float bead=smoothstep(len,len*.75,da)*(1.+.5*smoothstep(len*.7,len*.97,da));float st=smoothstep(cw*bead+.10,cw*bead-.06,abs(fract(cx)-.5))*step(da,len)*step(-W*1.2,da)*smoothstep(.022,.004,ov)*step(.12,hh);
-    float dn_=dot(go,g.xyz),ds=de*(1.6-1.15*dn_)*(1.-.35*dot(go,t.xyz)),mr=.010+.42*W;float sm=smoothstep(.40,.50,exp(-ds/mr)*(.35+.6*f.y)+z.y*.55+z.x*.35-.02);
+    float mw=(textureLod(uCau,vec2(da*2.3+e.z*5.,e.z*9.+floor(bq*30.)*.13),2.).b-.5)*.022*smoothstep(0.,.08,da);float cx=(bq+mw)*(hotk>0.?38.:21.)+e.z*31.;float id=floor(cx),hh=gh(vec2(id,e.z*7.)),h2=gh(vec2(id+.5,e.z*3.));float len=g.w*(.22+.78*hh*hh);
+    float cw=.24+.30*h2;float bead=smoothstep(len,len*.75,da)*(1.+.5*smoothstep(len*.7,len*.97,da));float st=smoothstep(cw*bead+.10,cw*bead-.06,abs(fract(cx)-.5))*step(da,len)*step(0.,da)*smoothstep(.022,.004,ov)*step(.12,hh);
+    float dn_=dot(go,g.xyz),ds=de*(1.6-1.15*dn_)*(1.-.35*dot(go,t.xyz)),mr=.010+.42*W;float sm=smoothstep(.40,.50,exp(-ds/mr)*(.35+.6*f.y)+(hotk>0.?pn.x*.5+pn.y*.2:z.y*.55+z.x*.35)-.02);
     vec2 sq=vec2(y,x0)*42.+e.z*19.,si=floor(sq);float sh=gh(si);float sp=smoothstep(.34*sh,.34*sh-.10,length(fract(sq)-.5-vec2(gh(si+3.)-.5,sh-.5)*.4))*step(gh(si+7.),exp(-ds/(mr*3.2))*.75*f.y);
-    run=max(run,max(st,max(sm,sp)*step(.05,f.y))*smoothstep(-D*2.5,-D*.6,h));}
+    float rv=max(st,max(sm,sp)*step(.05,f.y))*smoothstep(-D*2.5,-D*.6,h);if(rv>run){run=rv;rT=1.-f.z;}}
   }
   alb*=mix(vec3(1.),uGC.rgb,sat01(br));
   if(crk>0.){alb*=1.-.85*crk;ao*=1.-.6*crk;rough=mix(rough,.8,crk);}
@@ -75,7 +76,10 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
   Nb=normalize(Nb+ln*(1.-.5*wetk));
   if(edg>0.){alb=mix(alb,lipc,edg*.6);rough=mix(rough,.35,edg);}
   // wet: levels the small relief under it and takes a hard little light
-  if(wetk>0.){vec2 op=gt(int(uGC.w),5).yz;float th=mix(op.x*.7,op.x,sat01(wetk*.6+vWp.x*.6-pn.x*.8));vec3 tint=mix(vec3(1.),uGB.rgb/max(max(uGB.r,uGB.g),max(uGB.b,1e-4)),.8)*.62;
+  // what is molten lies on the skin as metal does: bright where it has just come out, then a skin forms on it in islands, and then it is what it will be (its second colour)
+  if(hotk>0.){float lay=max(wetk,dr);if(lay>0.){vec3 c2=gt(int(uGC.w),7).rgb;float mt=smoothstep(.1,.3,c2.r),hn=pn.x*.9+pn.y*.7,T=max(fl*smoothstep(.1,.9,vWp.x),run*rT)*(1.+.5*hn),bare=smoothstep(.42,.75,T*.9+hn*.8),q=T*lay*mix(smoothstep(.62,.16,dt.b)*.4+smoothstep(.10,.0,abs(hn))*.6,1.,bare);
+   wLay=lay;alb=mix(alb,c2*(1.+mt)*(.85+hn),lay);metal=mix(metal,mt,lay);rough=mix(rough,mix(.85,.34+.5*pn.y,mt),lay);Nb=normalize(mix(Nb,nb+vec3(pn.x,pn.y,pn.x)*.4,lay*.92));wEm+=vec3(1.5,.10,.008)*q+vec3(2.,.6,.065)*q*q*q;wCoat=lay*.2;}}
+  else if(wetk>0.){vec2 op=gt(int(uGC.w),5).yz;float th=mix(op.x*.7,op.x,sat01(wetk*.6+vWp.x*.6-pn.x*.8));vec3 tint=mix(vec3(1.),uGB.rgb/max(max(uGB.r,uGB.g),max(uGB.b,1e-4)),.8)*.62;
    vec3 bl=gblood(pu+pn*.02,wfp);float rd_=sat01((bl.r-bl.b)*9.);th=mix(th,max(th,.88),rd_);alb=mix(alb,mix(alb*tint,bl*(.7+.6*dt.b),th),wetk);rough=mix(rough,op.y,wetk);metal*=1.-wetk*th;Nb=normalize(mix(Nb,nb+vec3(pn.x,pn.y,pn.x)*.12,wetk*.6));wCoat=wetk;wEm+=bl*wetk*(uGB.w*th*(1.-rd_)+.22*rd_);}
   if(bi>=0){ // down inside
    int k=bi*8;vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),f=gt(uGR,k+6);n.w=max(n.w,wfp*2.6*step(.004,n.w));vec3 s=cross(n.xyz,t.xyz);int ro=int(e.x),ri=int(e.y);
@@ -107,6 +111,8 @@ float geat(){float k=0.;for(int i=0;i<uGN;i++){vec4 c=texelFetch(uGT,ivec2(i*8,u
   }
   N=normalize(vR*Nb);
  }
+ // it has thickness: the edge of it is round
+ {float lx=dFdx(wLay),ly=dFdy(wLay);if(wLay>0.){vec3 r1=cross(wPy,n0),r2=cross(n0,wPx);float dt_=dot(wPx,r1);N=normalize(N-vR*(sign(dt_)*(lx*r1+ly*r2)*.0045/max(abs(dt_),1e-9)));}}
 #endif`,
   // after the shader has decided how glossy its own skin is; then with the glowing things
   fc: `

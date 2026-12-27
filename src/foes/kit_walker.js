@@ -449,7 +449,12 @@ class Walker extends Creature {
         this.mind.cool = min(this.mind.cool, 0.5);
         this.ready(9);
       }
-    } else super.other(dt, S);
+    } else if (S === 'spit' && this.st > this.pulled && !this.diePend) this.outlive();
+    else super.other(dt, S);
+  }
+  // the blade held it up. When that is gone it goes down, and then it gets up
+  outlive() {
+    if (!this.fell({ dir: dirY(yawOf(G.player.pos, this.pos)), p: this.core(), heavy: true }, 0.4)) super.outlive();
   }
   // it has lost a leg, or has no more strength to stand: it comes on over the ground
   creep(P, dt) {
