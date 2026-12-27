@@ -119,8 +119,8 @@ const Snd = {
     this.ui = g(1, this.gFx);
     // the place: everything sends a little of itself here, as loud as its own group is set. It answers from behind the same wall as the rest
     this.lpW = low(this.pre);
-    this.wetK = g(1, this.lpW);
-    this.wetOut = g(0, this.wetK);
+    this.wetWay = g(1, this.lpW);
+    this.wetK = g(1, this.wetWay);
     this.hall = g(1);
     this.send = g(1, this.hall);
     this.sendMus = g(1, this.hall);
@@ -475,15 +475,17 @@ const Snd = {
       this.past.push({ t: t + 2.5 + Math.random() * 5, name, p: o.p, v: v * 0.5, r: (o.r || 1) * (0.55 + Math.random() * 0.3) });
     return src;
   },
-  // for as long as it takes to hear what is coming, the music is held back where it would cover it. Its drums and its air stay as they are
+  // For as long as it takes to hear what is coming, the music is held back where it would cover it, and the echo of the last blow. The drums of
+  // the music and its air stay as they are
   way(s) {
-    const t = this.now(),
-      g = this.mid.gain;
+    const t = this.now();
     if (t + s < this.wayT) return;
     this.wayT = t + s;
-    g.cancelScheduledValues(t);
-    g.setTargetAtTime(-8, t, 0.035);
-    g.setTargetAtTime(0, t + s, 0.25);
+    for (const [g, low, high] of [[this.mid.gain, -8, 0], [this.wetWay.gain, 0.5, 1]]) {
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(low, t, 0.035);
+      g.setTargetAtTime(high, t + s, 0.25);
+    }
   },
   // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
   lay(L, o, v) {
@@ -611,7 +613,7 @@ const Snd = {
       g = c.createGain(),
       pan = c.createStereoPanner ? c.createStereoPanner() : null,
       // on a phone what goes on and on stays out of the echo, which can then rest: it is the most costly thing here
-      w = this.lean ? null : c.createGain();
+      w = this.lean || o.air ? null : c.createGain();
     src.buffer = s.b;
     src.loop = true;
     // a going-on sound runs a little past its own beginning, so it can close on itself anywhere
@@ -634,7 +636,7 @@ const Snd = {
       e.connect(w);
       w.connect(this.send);
     }
-    src.start(0, s.off + 0.2 + Math.random() * 0.5);
+    src.start(0, src.loopStart + Math.random() * meta[7]); // two of a kind are never in step
     const me = this,
       dials = { g, f, pan },
       is = { g: 0, cut: 1, pan: 9 },
@@ -645,6 +647,7 @@ const Snd = {
       };
     set(0.15);
     const h = {
+      name,
       move(q) {
         if (q) p = q;
         set(0.08);
@@ -768,10 +771,9 @@ const Snd = {
     this.spotT = 0.4;
     const at = q => Math.hypot(q.p[0] - this.pos[0], q.p[2] - this.pos[2]);
     for (const q of this.spots) q.d = at(q);
-    const near = this.spots
-      .filter(q => q.d < (q.o.far || 30))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 7);
+    const all = this.spots.filter(q => q.d < (q.o.far || 30)).sort((a, b) => a.d - b.d),
+      // the air of two rooms, or on a phone of one, and the closest things
+      near = [...all.filter(q => q.o.air).slice(0, this.lean ? 1 : 4), ...all.filter(q => !q.o.air).slice(0, 7)];
     for (const q of this.spots) {
       if (near.includes(q)) {
         if (!q.h || q.h.dead) q.h = this.at(q.name, q.p, { ...q.o, amb: true });
@@ -1001,7 +1003,8 @@ const Snd = {
   // let go of long sounds and pieces nobody will want soon
   tidy() {
     const t = this.now();
-    for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30) delete this.buf[n];
+    const going = new Set([...this.held].map(h => (h.in || h).name));
+    for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30 && !going.has(n)) delete this.buf[n];
     if (this.lean) for (const p in this.packs) if (/^(more_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^more_/, '')] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
@@ -1057,10 +1060,10 @@ const Snd = {
     }
     for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
-    this.echo(P);
+    this.echo(this.airOf(typeof World === 'undefined' ? null : World.node, this.pos));
     if (this.bedOn) this.bedOn.stop(2);
     this.bedOn = null;
-    if (P.bed) this.bedOn = this.loop(P.bed, this.amb, 1, 3);
+    if (P.bed) this.bedOn = this.loop(P.bed, this.amb, this.sea, 3);
     this.evs = (P.events || []).map(e => ({ e, t: e.every[0] * Math.random() + 3 }));
     if (this.coda && this.track !== 'end') this.coda.stop(1.5);
     if (this.track === 'explore' || this.track === 'title') {
@@ -1073,54 +1076,130 @@ const Snd = {
   kind(f) {
     return f.kindName || (f.row && f.row.id) || f.id || '';
   },
-  async echo(P) {
-    const c = this.ctx,
-      o = await this.cell(P.echo),
-      old = this.conv;
-    if (this.place && PLACES[this.place] && PLACES[this.place].echo !== P.echo) return;
-    if (!o) return;
-    // the response must start at once and match the clock of the device
-    const i0 = Math.floor(o.off * o.b.sampleRate),
-      all = o.b.length - i0,
-      n = this.lean ? Math.min(all, Math.round(1.2 * o.b.sampleRate)) : all,
-      b = c.createBuffer(o.b.numberOfChannels, n, o.b.sampleRate);
-    for (let k = 0; k < b.numberOfChannels; k++) b.copyToChannel(o.b.getChannelData(k).subarray(i0, i0 + n), k);
-    // a phone hears the first 1.2 s of the place, let down gently: half the work, and what is missing lies under everything else
-    const loud = n < all ? this.shorten(b, o.b, i0) : 1;
-    const v = c.createConvolver(),
-      g = c.createGain();
-    v.buffer = b;
-    this.hall.connect(v);
-    v.connect(g);
-    g.connect(this.wetOut);
-    g.gain.value = 0;
-    g.gain.setTargetAtTime(loud, c.currentTime, 0.6);
-    this.wetOut.gain.setTargetAtTime(P.wet === undefined ? 0.3 : P.wet, c.currentTime, 0.5);
-    this.conv = { v, g };
-    delete this.cells[P.echo];
-    if (old) {
-      old.g.gain.setTargetAtTime(0, c.currentTime, 0.5);
-      this.after(4, () => {
-        this.hall.disconnect(old.v);
-        old.g.disconnect();
-      });
-    }
+  // ───── the air of a room: how it answers, and what hangs in it
+  // what a room says of itself (air) comes before the list (AIR_OF)
+  airIn(tpl) {
+    const T = typeof Rooms !== 'undefined' && Rooms.defs && Rooms.defs[tpl],
+      [place, room] = (tpl || '').split('.'),
+      l = AIR_OF[place];
+    return (T && T.air) || (l && Object.keys(l).find(k => l[k].split(' ').includes(room))) || null;
   },
-  // lets the end of a cut response down to nothing, and says how much louder it has to be: browsers level a response by its average, which is higher without the tail
-  shorten(b, all, i0) {
-    let was = 0,
-      is = 0;
-    const n = b.length,
-      m = all.length - i0,
-      k0 = Math.floor(n * 0.6);
-    for (let c = 0; c < b.numberOfChannels; c++) {
-      const x = all.getChannelData(c),
-        y = b.getChannelData(c);
-      for (let i = i0; i < all.length; i++) was += x[i] * x[i];
-      for (let i = k0; i < n; i++) y[i] *= Math.cos(((i - k0) / (n - k0)) * 1.5708);
-      for (let i = 0; i < n; i++) is += y[i] * y[i];
+  // of a piece of ground, or of a point on it: the way to a room is part of it, but not of its air
+  airOf(n, p) {
+    const id = (typeof World !== 'undefined' && World.region) || this.place;
+    let k = null;
+    if (n && n.kind === 'base') k = SHORE.air.find(q => p[2] < q[0])[1];
+    else if (n) k = this.airIn(p && n.way && !(Math.hypot(p[0] - n.x, p[2] - n.z) < n.r + 1.5) ? n.way.tpl : n.tpl);
+    return k || (PLACES[id] || PLACES.shoal).air;
+  },
+  // the loop that hangs in such air, if this place has one
+  hangs(kind) {
+    const id = (typeof World !== 'undefined' && World.region) || this.place,
+      n = kind && id + 'Air' + ((HALLS[kind] || [])[3] || kind[0].toUpperCase() + kind.slice(1));
+    return n && this.has(n) ? n : null;
+  },
+  // Two of it in a room, left and right of the middle and a little out of step, so that it is all round him and turns as he turns. A phone has
+  // one, and so has a way that is like no other
+  hang(n) {
+    const l = [],
+      put = (kind, x, z, R, sides) => {
+        const name = this.hangs(kind);
+        if (name)
+          for (const k of sides)
+            l.push(
+              this.spot(name, [x + Math.cos(n.yaw || 0) * k * R * 0.55, World.height(x, z) + 2.5, z - Math.sin(n.yaw || 0) * k * R * 0.55], {
+                air: true,
+                reach: Math.max(6, R * 0.75),
+                far: R + 16,
+                r: 1 + k * 0.045,
+              }),
+            );
+      };
+    if (n.r) put(this.airOf(n), n.x, n.z, n.r, this.lean ? [0] : [-1, 1]);
+    if (n.way && n.way.tpl) {
+      const w = Realm.line(n);
+      put(this.airIn(n.way.tpl), ...w[w.length >> 1], 7, [0]);
     }
-    return was > 0 ? Math.sqrt(is / n / (was / m)) : 1;
+    return l;
+  },
+  // the hand-made shore
+  coast() {
+    const n = typeof World !== 'undefined' && World.nodes && World.nodes[0],
+      here = this.place === 'shoal' && !!n && n.kind === 'base';
+    if (here === !!this.coastOn) return;
+    if (this.coastOn) for (const q of this.coastOn) q.remove();
+    this.coastOn = here && SHORE.sounds.map(([name, p, a, b]) => this.spot(name, p, a ? { every: [a, b], reach: 7, far: 34 } : { air: true, reach: 7, far: 24, r: 0.96 + Math.random() * 0.08 }));
+  },
+  // a new room answers once he is well inside it. One step over the sill and back changes nothing
+  breathe(dt) {
+    if ((this.airT = (this.airT || 0) - dt) > 0) return;
+    this.airT = 0.3;
+    const k = this.airOf(typeof World === 'undefined' ? null : World.node, this.pos);
+    if (k !== this.air && k === this.airNext) this.echo(k);
+    this.airNext = k;
+  },
+  async echo(kind) {
+    const [name, db, sea] = HALLS[kind] || HALLS.open;
+    this.air = kind;
+    // walls keep out what goes on outside: the bed of the place, and what happens far off
+    this.sea = sea;
+    if (this.bedOn) this.bedOn.vol(this.bedOn.full * sea, 0.5);
+    const h = await this.answer(name);
+    if (!h || this.air !== kind) return;
+    const t = this.now(),
+      old = this.conv;
+    if (h !== old) {
+      this.hall.connect(h.v);
+      this.conv = h;
+      if (old) {
+        old.g.gain.setTargetAtTime(0, t, 0.35);
+        old.till = t + 2.5;
+        this.after(2.5, () => old !== this.conv && this.now() > old.till - 0.1 && this.hall.disconnect(old.v));
+      }
+    }
+    h.g.gain.setTargetAtTime(h.loud * Math.pow(10, db / 20), t, 0.35);
+  },
+  // the last few answers are kept at hand, for he goes back and forth
+  sea: 1,
+  answers: {}, // { v, g, loud: what makes it as strong as what goes in, used }
+  async answer(name) {
+    const all = this.answers,
+      o = all[name] || (await this.cell(name)),
+      h = all[name] || (o && (all[name] = this.answering(o)));
+    delete this.cells[name];
+    if (!h) return null;
+    h.used = this.now();
+    for (const n of Object.keys(all).sort((a, b) => all[b].used - all[a].used).slice(3))
+      if (all[n] !== this.conv && !(all[n].till > this.now())) {
+        all[n].g.disconnect();
+        delete all[n];
+      }
+    return h;
+  },
+  answering(o) {
+    const c = this.ctx,
+      v = c.createConvolver(),
+      g = c.createGain(),
+      sr = o.b.sampleRate,
+      i0 = Math.floor(o.off * sr), // it must start at once
+      all = o.b.length - i0,
+      // a phone hears the first 1.2 s of the place, let down gently: half the work, and what is missing lies under everything else
+      n = this.lean ? Math.min(all, Math.round(1.2 * sr)) : all,
+      b = c.createBuffer(o.b.numberOfChannels, n, sr);
+    let e = 0;
+    for (let k = 0; k < b.numberOfChannels; k++) {
+      const x = o.b.getChannelData(k).subarray(i0),
+        y = x.slice(0, n);
+      for (let i = 0; i < x.length; i++) e += x[i] * x[i];
+      if (n < all) for (let i = Math.floor(n * 0.6); i < n; i++) y[i] *= Math.cos(((i / n - 0.6) / 0.4) * 1.5708);
+      b.copyToChannel(y, k);
+    }
+    v.normalize = false;
+    v.buffer = b;
+    v.connect(g);
+    g.connect(this.wetK);
+    g.gain.value = 0;
+    return { v, g, loud: e > 0 ? 1 / Math.sqrt(e / b.numberOfChannels) : 1, used: 0 };
   },
   // a seamless bed: each turn starts under the ringing end of the last
   loop(n, to, v = 1, fade = 2) {
@@ -1365,7 +1444,7 @@ const Snd = {
         q.t = e.every[0] + Math.random() * (e.every[1] - e.every[0]);
         this.play(e.n, {
           p: [this.pos[0] + Math.sin(a) * d, e.y === undefined ? 2 : e.y, this.pos[2] + Math.cos(a) * d],
-          v: e.v === undefined ? 1 : e.v,
+          v: (e.v === undefined ? 1 : e.v) * this.sea,
           r: e.r ? e.r[0] + Math.random() * (e.r[1] - e.r[0]) : undefined,
           reach: e.reach || 30,
           wet: e.wet || 1.4,
@@ -1387,6 +1466,7 @@ const Snd = {
       this.follow();
       this.heldT = 0;
     }
+    this.breathe(dt);
     this.around(dt);
     this.brushed(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
@@ -1740,7 +1820,10 @@ class Fight {
 if (typeof Bus !== 'undefined') {
   const on = (e, f) => Bus.on(e, d => f(d || {})),
     at = n => (n && n.x !== undefined ? [n.x, 1, n.z] : undefined);
-  on('region', e => Snd.region(e.id));
+  on('region', e => {
+    Snd.region(e.id);
+    Snd.coast();
+  });
   on('boss', e => Snd.boss(e.id || Snd.kind(e.foe || {}), e.phase));
   on('hit', () => (Snd.stir = Math.min(0.3, (Snd.stir || 0) + 0.05)));
   on('hurt', () => (Snd.stir = Math.min(0.35, (Snd.stir || 0) + 0.12)));
@@ -1748,7 +1831,7 @@ if (typeof Bus !== 'undefined') {
   // sounds that rooms put in a place; the three ways out of the Shoal among them
   on('ground', ({ node: n }) => {
     if (!n || !n.sounds) return;
-    n.told = n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }));
+    n.told = [...Snd.hang(n), ...n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }))];
     // and the things that stand there (src/gen/heard.js)
     if (!n.heard) return;
     for (const q of n.heard.sounds) n.told.push(Snd.spot(q.name, q.p, { reach: 7, far: 24, every: q.every, r: 0.94 + Math.random() * 0.12 }));

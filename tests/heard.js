@@ -1,6 +1,6 @@
 // node tools/dry.mjs tests/heard.js --seed 112
 // What stands in a room can be heard: every room of the places with things of their own gets its sounds, on the thing that makes them,
-// they are let go of with the room, and leaves sound when he walks through them.
+// they are let go of with the room, and leaves sound when he walks through them. Every room has an air of its own kind, and so has the road to it.
 const check = (ok, label) => {
   if (!ok) throw new Error(label + ' in ' + G.region);
 };
@@ -32,7 +32,10 @@ Snd.ix = null; // only the names are wanted
 const report = {},
   absent = [],
   heard = new Set();
+for (const p in AIR_OF)
+  for (const k in AIR_OF[p]) for (const room of AIR_OF[p][k].split(' ')) if (!Rooms.defs[p + '.' + room]) throw new Error(`AIR_OF.${p}.${k} names ${room}, and there is no such room`);
 for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
+  const airs = {};
   const rooms = Object.values(Rooms.defs).filter(d => d.region === region && d.kind !== 'way').map(d => d.id);
   const mute = [];
   for (const room of rooms) {
@@ -43,6 +46,13 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     }
     check(n.heard && n.told, 'nothing is known of ' + room);
     for (const q of [...(n.sounds || []), ...n.heard.sounds, ...n.heard.brush]) check(Snd.has(q.name), `${room} asks for ${q.name}, which nobody made`);
+    const kind = Snd.airOf(n),
+      loop = Snd.hangs(kind),
+      hung = Snd.spots.filter(q => q.o.air && q.name === loop && hypot(q.p[0] - n.x, q.p[2] - n.z) < n.r);
+    check(HALLS[kind], `the air of ${room} is ${kind}`);
+    check(!loop || hung.length === 2, `${loop} hangs ${hung.length} times in ${room}`);
+    check(Snd.airOf(n, [n.x, n.y, n.z]) === kind, 'he stands in ' + room + ' and it has another air');
+    (airs[kind] = airs[kind] || []).push(room.split('.')[1]);
     const l = n.heard.sounds;
     check(l.length <= 4 && new Set(l.map(q => q.name)).size === l.length, 'too much to hear at ' + room);
     for (const q of [...l, ...n.heard.brush]) {
@@ -54,6 +64,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     report[room] = l.map(q => q.name).join(' ');
   }
   report['no voice in ' + region] = mute.join(' ') || 'none';
+  report['air of ' + region] = Object.entries(airs).map(([k, l]) => k + ': ' + l.join(' ')).join(', ');
 }
 for (const h of Object.values(HEARD)) if (!heard.has(h[0])) report.never = (report.never || '') + ' ' + h[0];
 // through a curtain and out again: once each time
