@@ -107,9 +107,8 @@ G.player.reset([1.1, 0, 14.5], 0.1);
 step(240);
 const sides = {};
 let fish = 0;
-for (let i = 0; i < 40 || (i < 400 && !(sides[8] || sides[16])); i++) {
-  // a shoal overhead takes the whole map for as long as it is there
-  step(i < 40 ? 3 : 9);
+for (let i = 0; i < 40; i++) {
+  step(3);
   R.render(G.player.pos);
   const side = 32 / S.page[2];
   check(R.shD === R.shDs[side] && R.shD.w === (R.shDs[32].w * side) / 32, 'the map and its page disagree');
@@ -123,6 +122,16 @@ for (let i = 0; i < 40 || (i < 400 && !(sides[8] || sides[16])); i++) {
         fish++;
       }
 }
-check(sides[8] || sides[16], 'the map was never cut down');
+// a shoal overhead spreads its shadows over the whole map for as long as it stays, which can be minutes. Without it the map is cut down
+const living = R.living;
+R.living = [];
+let cut = 0;
+for (let i = 0; i < 40; i++) {
+  step(3);
+  R.render(G.player.pos);
+  cut += S.page[2] > 1;
+}
+R.living = living;
+check(cut > 20, 'the map was hardly ever cut down: ' + cut);
 check(fish > 100, 'no fish threw a shadow');
-return { tested, fish, sides };
+return { tested, fish, sides, cut };
