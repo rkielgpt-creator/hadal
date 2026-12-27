@@ -146,7 +146,7 @@ void main(){float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz
  float b=min(ff,min(fe,fr));m=min(m,b);if(m<-.03)discard;
  float f=clamp(EDGE+m*9.,0.,1.3)*soft;
  // thick in streaks the way it was drawn out, thin between them; what drew back from a hole lies round it as a rim
- float st=texture(uCau,vec2(vA.x*3.1+sd,vA.y*.55+sd*3.)).b*.6+texture(uCau,vec2(vA.x*8.3-sd,vA.y*1.6)).a*.4,bl=textureLod(uCell,q*1.7+.2,2.).w,th=.22+3.2*pow(clamp(st*1.05+bl*.75-.55,0.,1.),2.);
+ float st=texture(uCau,vec2(vA.x*3.1+sd,vA.y*.55+sd*3.)).b*.6+texture(uCau,vec2(vA.x*8.3-sd,vA.y*1.6)).a*.4,bl=textureLod(uCell,q*1.7+.2,2.).w,th=.10+3.1*pow(clamp(st*1.05+bl*.75-.55,0.,1.),2.);
  float fw=1./uWeb.x,torn=smoothstep(.10,.45,op),rim=exp(-m*m*110.)*(.35+.65*torn)+.9*exp(-ff*ff*30.)*(.5+vF);vec3 V=normalize(uEye-vW),n=normalize(vN);if(dot(n,V)<0.)n=-n;
  float r=vH*th/max(dot(n,V),.3)+rim*uWeb.w*min(fw*.060,.0040)*(1.-.4*op)*(.6+.9*bl);
  vec2 w=(texture(uCau,vA.xy*vec2(3.7,1.7)+sd).ba-.5)*.9+(texture(uCau,vA.xy*vec2(9.1,4.3)-sd).ba-.5)*.7;
@@ -2388,7 +2388,7 @@ const Spill = {
         D[o + 1] = X[i + 1];
         D[o + 2] = X[i + 2];
         // what was thrown stays the same, so it thins as it is stretched
-        D[o + 3] = clamp((dl * w * 1.1e-5 * th * (0.7 + 0.3 * f.pw)) / A, 0.00003 * th, 0.0014 * th);
+        D[o + 3] = clamp((dl * w * 0.9e-5 * th * (0.7 + 0.3 * f.pw)) / A, 0.00003 * th, 0.0011 * th);
         D[o + 4] = f.l[j];
         D[o + 5] = u * f.reach;
         D[o + 6] = min(1, (f.t[j] / f.life) * (0.72 + 0.5 * u));

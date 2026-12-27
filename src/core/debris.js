@@ -15,10 +15,10 @@ vec3 form(vec3 d){
  if(i_e.y<2.5){vec2 q=normalize(d.xy+vec2(1e-4));float r=1.25;for(int i=0;i<5;i++){float f=float(i),a=(f+h1(f+7.)*1.15)*1.2566,c=dot(q,vec2(cos(a),sin(a))),b=dot(q,vec2(-sin(a),cos(a)));if(c>.05)r=min(r,(.36+.68*h1(f+9.))/c*(1.+.15*sin(b*(3.+5.*h1(f+13.))+h1(f+17.)*6.3)));}
   float m=length(d.xy),an=atan(q.y,q.x);r*=1.+.05*sin(an*7.+h1(22.)*6.3)+.05*sin(an*11.+h1(23.)*6.3);vec2 xy=q*r*min(1.,m*1.35);xy.x*=1.12-.75*h1(24.)*smoothstep(-.9,.9,xy.y);xy.y+=xy.x*(h1(25.)-.5)*.9;
   float th=(.10+.90*smoothstep(-1.,.9,dot(xy,vec2(cos(h1(20.)*6.3),sin(h1(20.)*6.3)))))*(m<.74?1.:max(.0,(1.-m)/.26*.85+.15));return vec3(xy,sign(d.z)*th+dot(xy,xy)*(h1(21.)-.3)*1.8);}
- float r=1.+.26*sin(dot(d,hd(1.))*3.3+h1(5.)*6.)+.17*sin(dot(d,hd(2.))*5.7+h1(6.)*6.)+.08*sin(dot(d,hd(3.))*10.+h1(7.)*6.);vec3 p=d*r;float t=.36+.12*sin(p.x*3.+h1(8.)*6.)+.09*sin(p.z*4.+h1(9.)*6.),u=clamp(.5+.5*(t-p.y)/.42,0.,1.);p.y=mix(t,p.y,u)-.42*u*(1.-u);return p;}
+ float r=1.+.28*sin(dot(d,hd(1.))*3.3+h1(5.)*6.)+.20*sin(dot(d,hd(2.))*5.7+h1(6.)*6.)+.12*sin(dot(d,hd(3.))*11.+h1(7.)*6.);vec3 p=d*r;float tp=smoothstep(-.4,1.1,p.x)*(.35+.6*h1(12.));p.yz*=1.-tp;p.x*=1.+tp*.9*h1(13.);p.z+=(p.x*p.x-.4)*(h1(14.)-.5)*1.3;float t=.36+.12*sin(p.x*3.+h1(8.)*6.)+.09*sin(p.z*4.+h1(9.)*6.),u=clamp(.5+.5*(t-p.y)/.42,0.,1.);p.y=mix(t,p.y,u)-.42*u*(1.-u);return p;}
 void main(){vec3 d=normalize(k_p),p=form(d),a=normalize(cross(d,abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(d,a);vec3 n=cross(form(normalize(d+a*.1))-form(normalize(d-a*.1)),form(normalize(d+b*.1))-form(normalize(d-b*.1)));if(dot(n,d)<0.)n=-n;
  vec4 q=vec4(p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=n/(s*s)*R;vL=p*s;
- vO=i_e.y>2.5?smoothstep(.12,.26,p.y)*smoothstep(.2,.6,d.y):i_e.y>1.5?step(0.,d.z)*step(length(d.xy),.80):i_e.y>.5?step(.86,h1(11.))*step(0.,d.x):step(.5,dot(d,hd(0.)));vC=i_d;vE=i_e;vF=i_f;gl_Position=uVP*vec4(vP,1.);}`;
+ vO=i_e.y>2.5?smoothstep(.12,.26,p.y)*smoothstep(.2,.6,d.y):i_e.y>1.5?smoothstep(-.25,.15,d.z):i_e.y>.5?step(.86,h1(11.))*step(0.,d.x):step(.5,dot(d,hd(0.)));vC=i_d;vE=i_e;vF=i_f;gl_Position=uVP*vec4(vP,1.);}`;
 const FS_CHIP =
   GLSL_COMMON +
   GLSL_SEA +
@@ -60,10 +60,10 @@ const Chip = {
 const BONE_WET = { out: [0.2, 0.022, 0.016] }; // bone comes out of a body with blood on one side
 const CHIP_SHAPE = {
   // half sizes in metres: least, most; then its form and, if nobody says what it is made of, its stuff
-  splinter: [0.0022, 0.0062, 0.010, 0.052, 0.0016, 0.0036, 1, 'wood'],
-  flake: [0.004, 0.014, 0.004, 0.014, 0.0008, 0.002, 2, 'shell'],
-  shard: [0.004, 0.018, 0.006, 0.027, 0.0012, 0.0038, 2, 'shell'],
-  stone: [0.006, 0.022, 0.006, 0.018, 0.005, 0.016, 0, 'stone'],
+  splinter: [0.0018, 0.005, 0.009, 0.036, 0.0014, 0.003, 1, 'wood'],
+  flake: [0.003, 0.0105, 0.003, 0.0105, 0.0007, 0.0017, 2, 'shell'],
+  shard: [0.003, 0.0115, 0.0045, 0.0175, 0.001, 0.003, 2, 'shell'],
+  stone: [0.0045, 0.0165, 0.0045, 0.0135, 0.004, 0.012, 0, 'stone'],
   gob: [0.007, 0.018, 0.004, 0.0105, 0.006, 0.015, 3, 'flesh'],
 };
 function chipMove(C, n, dt) {
@@ -201,7 +201,7 @@ const Debris = {
       const s = rnd(1, 3.4),
         v = [dir[0] * s + rnd(-1.3, 1.3), dir[1] * s + rnd(0.2, 2.2), dir[2] * s + rnd(-1.3, 1.3)];
       if (from) for (let k = 0; k < 3; k++) v[k] += from[k] * rnd(0.05, 0.25);
-      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, 0.6 + 1.25 * pow(random(), 1.8), 12, matter, matter === 'bone' && random() < 0.55 ? BONE_WET : null);
+      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, 0.6 + 1.1 * pow(random(), 2.4), 12, matter, matter === 'bone' && random() < 0.55 ? BONE_WET : null);
     }
   },
   // Soft lumps out of a body: few, no two of a size. h: the hide they come from; at: a function that gives the next place; r: how large the cut was
@@ -209,16 +209,17 @@ const Debris = {
     if (!this.ready || Wounds.level !== 'full') return;
     const I = { ...(INSIDE[h.def.inside.is || h.def.inside] || INSIDE.meat), ...(h.def.inside.is ? h.def.inside : 0) },
       blood = spillOf(h.def.blood),
-      k0 = clamp(r / 0.05, 0.6, 2.1);
+      k0 = clamp(r / 0.05, 0.6, 1.5);
     for (let i = 0; i < n; i++) {
       const s = rnd(0.7, 2.6),
         v = [dir[0] * s + rnd(-0.9, 0.9), dir[1] * s + rnd(0.3, 1.9), dir[2] * s + rnd(-0.9, 0.9)],
         fat = random() < 0.16,
         l = I.flesh[0] * 0.25 + I.flesh[1] * 0.68 + I.flesh[2] * 0.07;
       if (from) for (let c = 0; c < 3; c++) v[c] += from[c] * rnd(0.04, 0.18);
-      const red = I.look > 2 ? I.flesh.slice(0, 3) : [lerp(I.flesh[0], l * 2.1, 0.5), lerp(I.flesh[1], l * 0.46, 0.5), lerp(I.flesh[2], l * 0.42, 0.6)],
-        c = fat ? vlerp(vmul(I.fat, 0.85), red, 0.3) : red;
-      this.chip('gob', at(), v, c, 0, 0.3, k0 * lerp(0.55, 1.35, pow(random(), 1.5)), 11, 'flesh', { out: random() < 0.6 ? MATTER.skin.c : c, blood });
+      // soaked in its own blood: dark, and red even where the flesh is grey
+      const red = I.look > 2 ? I.flesh.slice(0, 3) : [lerp(I.flesh[0], l * 2.1, 0.6) * 0.62, lerp(I.flesh[1], l * 0.3, 0.8) * 0.62, lerp(I.flesh[2], l * 0.26, 0.85) * 0.62],
+        c = fat ? vlerp(vmul(I.fat, 0.6), red, 0.45) : red;
+      this.chip('gob', at(), v, c, 0, 0.3, k0 * lerp(0.45, 1.15, pow(random(), 1.8)), 11, 'flesh', { out: random() < 0.35 ? vmul(MATTER.skin.c, 0.7) : c, blood });
     }
   },
   step(dt) {
