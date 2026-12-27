@@ -23,6 +23,7 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/navigation.js --seed 112` and repeat with 99. Use the same command with `seeds.js`, `ferry.js`, `logbook.js`, `streaming.js`, `crossings.js`, `journey_shoal.js`, `journey.js` and `render.js` in the tests directory. These tests use the actual game scripts and a simulated display. The journey tests skip long walks and script finishing blows. The crossing test checks movement-sized paths through the streamed collision field.
 - Run `node tools/dry.mjs tests/answer.js --seed 112` to check last-instant rolls, life won back by striking and the light left after drowning.
 - Run `node tools/dry.mjs tests/toll.js --seed 112` to ring the bell in all three regions, choose gifts, stop, walk away and drown.
+- Run `node tests/sounds.mjs` after changing anything that makes a noise. It fails if a script asks for a sound that does not exist. See [Sounds](SOUND.md).
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.
 
 ## Checking mobile graphics

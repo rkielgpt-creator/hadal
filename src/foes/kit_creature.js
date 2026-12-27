@@ -75,7 +75,10 @@ class Creature extends Foe {
     }
     w.turn = 0.35;
   }
-  voice(what) {} // 'notice' 'attack' 'hurt' 'open' 'die' 'stab': make the noise
+  // 'notice' 'attack' 'hurt' 'open' 'die' 'stab': make the noise. Sounds named after the creature are found by themselves (docs/SOUND.md)
+  voice(what, m) {
+    Snd.voice(this, what === 'attack' && m && (m.heavy || /heavy|slam/.test(m.kind || '')) ? 'heavy' : what);
+  }
   // ───── moves
   // begin a move by name. o.wind, o.hold, o.rec override the timing the mind would choose
   perform(name, o) {

@@ -1,14 +1,19 @@
 // ───────────────────────── sound: places, creatures, blows, speech, and music that follows the fight ─────────────────────────
 // Files live in one folder: index.json, packs of short sounds (NAME.bin) and long pieces (NAME.mp3), all baked by baker/audio_*.cpp.
-// A sound that is missing is silent. Nothing in here may ever stop the game.
+// Newer sounds are made by tools/sound (docs/SOUND.md); a pack called more_NAME always comes and goes with NAME.
+// A sound that is missing is silent, and the console of the development page says so. Nothing in here may ever stop the game.
 const Snd = {
   muted: false,
   ix: null,
   buf: {},
   packs: {},
   last: {},
-  turn: {},
-  live: 0,
+  lastAt: {}, // where that was, and how loud
+  turn: {}, // a shuffled hand of each sound's takes: none comes twice until all have been
+  missed: new Set(),
+  folded: {}, // name → what decodes it, for sounds hardly ever heard
+  live: new Set(), // what is sounding: { lv, src, g }
+  lean: false, // a phone or tablet: fewer at once, thinner layers
   pos: [0, 0, 0],
   yaw: 0,
   track: null,
@@ -37,7 +42,7 @@ const Snd = {
     hermitDie: [0.4, 2.5],
     leviathan: [0.6, 4],
   },
-  UI: { ui: 1, deny: 1, lock: 1, hover: 1 },
+  UI: { ui: 1, deny: 1, lock: 1, hover: 1, page: 1 },
 
   // ───── starting up
   init(o) {
@@ -57,6 +62,7 @@ const Snd = {
       }
     } else this.offline = true;
     this.ctx = c;
+    this.lean = matchMedia('(pointer: coarse)').matches;
     try {
       this.muted = localStorage.getItem('hadal.mute') === '1';
       Object.assign(this.vols, JSON.parse(localStorage.getItem('hadal.vol') || '{}'));
@@ -117,7 +123,7 @@ const Snd = {
     for (const e of ['pointerup', 'touchend', 'keydown', 'mousedown']) addEventListener(e, wake, { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => {
       try {
-        document.hidden ? c.suspend() : this.un && c.resume();
+        document.hidden ? c.suspend() : this.un && !this.muted && c.resume();
       } catch (e) {}
     });
     // the game may stop drawing for a moment, the music may not
@@ -147,15 +153,14 @@ const Snd = {
     } catch (e) {
       return;
     }
-    // where each sound is, and how many variations a name has
+    // where each sound is, and the takes a name has: name1, name2… and the bare name, if that exists beside them
     this.where = {};
     this.vary = {};
-    for (const p in this.ix.packs)
-      for (const n in this.ix.packs[p].at) {
-        this.where[n] = p;
-        const m = /^(.*\D)(\d+)$/.exec(n);
-        if (m) this.vary[m[1]] = Math.max(this.vary[m[1]] || 0, +m[2]);
-      }
+    for (const p in this.ix.packs) for (const n in this.ix.packs[p].at) this.where[n] = p;
+    for (const n in this.where) {
+      const m = /^(.*\D)\d+$/.exec(n);
+      if (m) (this.vary[m[1]] = this.vary[m[1]] || (this.where[m[1]] ? [m[1]] : [])).push(n);
+    }
     await this.need('core');
     this.need('moments').then(() => this.need('rare'));
     this.region(this.place || (typeof World !== 'undefined' && World.region) || 'shoal', true);
@@ -196,13 +201,26 @@ const Snd = {
     const k = this.ix && this.ix.packs[p];
     if (!k) return Promise.resolve();
     if (this.packs[p]) return this.packs[p];
+    const first = this.fetch(p),
+      more = 'more_' + p;
+    if (this.ix.packs[more]) first.then(() => this.packs[p] === first && this.need(more));
+    return first;
+  },
+  fetch(p) {
+    const k = this.ix.packs[p];
     return (this.packs[p] = this.bytes(k.f)
       .then(u =>
         Promise.all(
           Object.keys(k.at).map(async n => {
             const a = k.at[n],
-              b = await this.decode(u.subarray(a[0], a[0] + a[1]), a[5] || 0);
-            if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100) };
+              open = async () => {
+                const b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
+                if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100) };
+              };
+            // a phone keeps two of every three new takes, and what is hardly ever heard stays folded until it is asked for
+            if (this.lean && p === 'more_core' && /[369]$/.test(n)) return;
+            if (SELDOM.has(n)) this.folded[n] = open;
+            else await open();
           }),
         ),
       )
@@ -211,9 +229,10 @@ const Snd = {
       }));
   },
   free(p) {
-    if (!this.packs[p] || p === 'core' || p === 'moments' || p === 'rare') return;
+    if (!this.packs[p] || /^(more_)?(core|moments|rare)$/.test(p)) return;
     delete this.packs[p];
-    for (const n in this.ix.packs[p].at) delete this.buf[n];
+    this.free('more_' + p);
+    for (const n in this.ix.packs[p].at) delete this.buf[n], delete this.folded[n];
   },
   unlock() {
     const c = this.ctx;
@@ -229,7 +248,7 @@ const Snd = {
       s.connect(c.destination);
       s.start(0);
     }
-    if (c.state !== 'running' && !document.hidden) {
+    if (c.state !== 'running' && !document.hidden && !this.muted) {
       const p = c.resume();
       if (p && p.catch) p.catch(() => {});
     }
@@ -266,12 +285,27 @@ const Snd = {
 
   // ───── one sound
   pick(name) {
-    const n = this.vary && this.vary[name];
-    if (!n) return name;
-    let k = 1 + ((Math.random() * n) | 0);
-    if (k === this.turn[name]) k = (k % n) + 1;
-    this.turn[name] = k;
-    return name + k;
+    const all = this.vary && this.vary[name];
+    if (!all) return name;
+    for (let k = 0; k < 2; k++) {
+      const hand = this.turn[name] || (this.turn[name] = []),
+        i = hand.findIndex(n => this.buf[n]);
+      if (i >= 0) return (this.turn[name].was = hand.splice(i, 1)[0]);
+      // deal again; the one just heard goes to the bottom
+      const was = hand.was;
+      this.turn[name] = all.map(n => [n === was ? 2 : Math.random(), n]).sort((x, y) => x[0] - y[0]).map(q => q[1]);
+      this.turn[name].was = was;
+    }
+    return all[0];
+  },
+  has(name) {
+    name = ALIAS[name] || name;
+    return !!this.where && !!(this.where[name] || this.vary[name]);
+  },
+  lost(name) {
+    if (!window.DEV || this.missed.has(name)) return;
+    this.missed.add(name);
+    console.warn('[sound] nothing called ' + name);
   },
   // level, side and dullness of something at a place in the world
   hear(p, o) {
@@ -308,20 +342,31 @@ const Snd = {
     const n = this.pick(name),
       s = this.buf[n];
     if (!s) {
-      const w = this.where[n];
-      if (w) this.need(w);
+      const w = this.where[n],
+        f = this.folded[n];
+      if (f) {
+        delete this.folded[n];
+        f().then(() => this.now() - t < 0.4 && this.play(name, { ...o, again: true }));
+      } else if (!w) this.lost(name);
+      // on its way: better a moment late than not at all, but only a moment
+      else if (!o.again) this.need(w).then(() => this.now() - t < 0.18 && this.play(name, { ...o, raw: true, again: true }));
       return null;
     }
-    if (t - (this.last[name] || -1) < 0.035) return null;
     const h = o.p ? this.hear(o.p, { reach: o.reach }) : { g: 1, pan: o.pan || 0, far: 0, cut: 20000 };
     const v = (o.v === undefined ? 1 : o.v) * h.g,
       lv = s.lufs + 20 * Math.log10(Math.max(v, 1e-4));
-    // what would be buried under a louder moment is left out
+    const ui = !!this.UI[name],
+      was = this.lastAt[name];
+    // the same thing twice in one instant is one sound, unless it happens somewhere else or is plainly louder
+    if (t - (this.last[name] === undefined ? -1 : this.last[name]) < 0.035 && (!was || lv < was.lv + 3) && (!o.p || !was.p || Math.hypot(o.p[0] - was.p[0], o.p[2] - was.p[2]) < 2)) return null;
+    // what would be buried under a louder moment is left out. Buttons always answer
     this.top = Math.max(-60, (this.top === undefined ? -60 : this.top) - (t - (this.topT || 0)) * 30);
     this.topT = t;
-    if (lv < -58 || (lv < this.top - 26 && !o.keep) || (this.live > 28 && lv < -24) || this.live > 44) return null;
-    this.top = Math.max(this.top, lv);
+    if (lv < -58 || (!ui && !o.keep && lv < this.top - (o.layer ? 34 : 26))) return null;
+    if (!ui && !this.room(lv, o.keep)) return null;
+    if (!o.layer) this.top = Math.max(this.top, lv);
     this.last[name] = t;
+    this.lastAt[name] = { lv, p: o.p && [o.p[0], 0, o.p[2]] };
     const src = c.createBufferSource(),
       g = c.createGain();
     src.buffer = s.b;
@@ -356,28 +401,74 @@ const Snd = {
       e.connect(w);
       w.connect(this.send);
     }
-    this.live++;
+    const me = { lv, src, g, keep: o.keep };
+    this.live.add(me);
     src.onended = () => {
-      this.live--;
+      this.live.delete(me);
       e.disconnect();
       if (w) w.disconnect();
     };
     src.start(o.at || 0, s.off);
     const D = this.DUCK[name];
     if (D && v > 0.3) this.duck(D[0], D[1]);
-    if (this.late && !o.late && !o.amb && !this.UI[name] && Math.random() < 0.5)
+    if (!o.layer && !ui && LAID[name] && h.g > 0.25) this.lay(LAID[name], o, v / h.g);
+    if (this.late && !o.late && !o.layer && !o.amb && !ui && Math.random() < 0.5)
       this.past.push({ t: t + 2.5 + Math.random() * 5, name, p: o.p, v: v * 0.5, r: (o.r || 1) * (0.55 + Math.random() * 0.3) });
     return src;
+  },
+  // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
+  lay(L, o, v) {
+    for (const [n, k, chance, late] of L) {
+      if (Math.random() > (this.lean ? chance * 0.7 : chance)) continue;
+      this.play_(n, { p: o.p, v: v * k * (0.7 + Math.random() * 0.6), r: 0.9 + Math.random() * 0.22, layer: true, at: this.now() + (late || 0) * (0.7 + Math.random() * 0.6) });
+    }
+  },
+  // is there a place for one more? If not, the faintest gives way, unless this would be fainter still
+  room(lv, keep) {
+    if (this.live.size < (this.lean ? 26 : 44)) return true;
+    let low = null;
+    for (const q of this.live) if (!q.keep && !q.gone && (!low || q.lv < low.lv)) low = q;
+    if (!low || (!keep && low.lv >= lv)) return false;
+    low.gone = true;
+    this.live.delete(low);
+    const t = this.now();
+    low.g.gain.setTargetAtTime(0, t, 0.012);
+    try {
+      low.src.stop(t + 0.08);
+    } catch (e) {}
+    return true;
+  },
+  // what a creature says: 'notice' 'attack' 'hurt' 'open' 'die' 'stab' 'step' 'idle'. Its own sounds are called KINDAtk, KINDHurt…
+  // One without any borrows a voice: f.throat names whose, or else its weight decides (docs/SOUND.md)
+  SAYS: { notice: ['Notice'], attack: ['Atk'], heavy: ['Heavy', 'Wind', 'Atk'], hurt: ['Hurt'], open: ['Stagger', 'Hurt'], stab: ['Hurt'], die: ['Die'], step: ['Step'], idle: ['Idle'], swing: ['Swing'], wind: ['Wind'] },
+  lent(f) {
+    const m = f.mass || 1;
+    return f.throat || (m > 5 ? 'ebb' : m > 2.4 ? 'penitent' : m > 1.4 ? 'flenser' : m > 0.8 ? 'gleaner' : 'hound');
+  },
+  voice(f, what, o = {}) {
+    if (!this.on()) return null;
+    const own = this.kind(f),
+      lent = this.lent(f);
+    for (const id of [own, lent])
+      for (const w of this.SAYS[what] || [what])
+        if (this.has(id + w)) {
+          // a lent voice is pitched by the seed of the one who borrows it, so that a pack of them are not one
+          const r = id === own ? 1 : 0.88 + 0.24 * ((((f.seed || 0) * 7.31) % 1) + 1) % 1;
+          return this.play(id + w, { p: f.pos, ...o, r: (o.r || 0.95 + Math.random() * 0.1) * r });
+        }
+    return null;
   },
   // a sound that goes on in one place
   at(name, p, o = {}) {
     const none = { move() {}, vol() {}, rate() {}, stop() {}, dead: true };
     if (!this.on()) return none;
     name = ALIAS[name] || name;
+    o = { ...o };
     if (this.vary[name]) return this.nowAndThen(name, p, o);
     const s = this.buf[name];
     if (!s) {
-      if (this.where[name]) this.need(this.where[name]);
+      if (this.where[name]) return this.coming(name, p, o);
+      this.lost(name);
       return none;
     }
     const meta = this.ix.packs[this.where[name]].at[name];
@@ -448,6 +539,36 @@ const Snd = {
     this.held.add(h);
     return h;
   },
+  // one that is still on its way: it can be moved and stopped like any other, and begins when it arrives
+  coming(name, p, o) {
+    const me = this,
+      h = {
+        move(q, dt) {
+          if (q) p = q;
+          if (h.in) h.in.move(q, dt);
+        },
+        vol(v) {
+          o.v = v;
+          if (h.in) h.in.vol(v);
+        },
+        rate(r) {
+          o.r = r;
+          if (h.in) h.in.rate(r);
+        },
+        stop(k) {
+          h.dead = true;
+          me.held.delete(h);
+          if (h.in) h.in.stop(k);
+        },
+      };
+    this.held.add(h);
+    this.need(this.where[name]).then(() => {
+      if (h.dead) return;
+      if (me.buf[name]) h.in = me.at(name, p, o);
+      else h.stop();
+    });
+    return h;
+  },
   // something in one place that is only heard from time to time: a groan, a bell, somebody tying knots
   nowAndThen(name, p, o) {
     const me = this,
@@ -507,15 +628,28 @@ const Snd = {
   held: new Set(),
   // footfalls: what the ground is made of decides
   step(p, o = {}) {
-    let m = o.mat;
-    if (!m && typeof World !== 'undefined' && World.surface) m = World.surface(p ? p[0] : 0, p ? p[2] : 0);
-    if (o.wet) m = 'wet';
+    const m = o.wet ? 'wet' : o.mat || this.floor(p),
+      q = typeof G !== 'undefined' && G.player && G.player.pos;
+    // his own feet carry everything that hangs from him
+    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
     return this.play('step' + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
       p,
       v: (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1),
       r: (o.r || 0.94 + Math.random() * 0.12) * (o.heavy ? 0.82 : 1),
       raw: true,
     });
+  },
+  // what the ground is made of at a point: what its room says (mat), what the land there is, or what the region is known for
+  floor(p) {
+    const own = (PLACES[this.place] || {}).mat;
+    if (!p || typeof World === 'undefined') return own;
+    if (World.surface) return World.surface(p[0], p[2]) || own;
+    const n = World.at && World.nodes ? World.at(p[0], p[2]) : null;
+    if (!n || n.kind === 'base') return own;
+    const T = typeof Rooms !== 'undefined' && Rooms.defs && Rooms.defs[n.tpl],
+      D = typeof Regions !== 'undefined' && Regions.defs[this.place],
+      land = D && D.terrain && D.terrain.mat;
+    return (T && T.mat) || FLOOR_OF(n.tpl || '') || (land === undefined ? 'sand' : TREAD[land] ? land : own);
   },
   // speech. placed: recorded where it belongs already, only panned. radio: up a wet rope and through a brass tube.
   // Otherwise it stands in the place and fills it
@@ -579,10 +713,13 @@ const Snd = {
       wet.disconnect();
     };
     s.start(0);
-    this.duck(o.radio ? 0.5 : 0.4, b.duration, 0.12, true);
+    const own = this.duck(o.radio ? 0.5 : 0.4, b.duration, 0.12, true);
     return {
       dur: b.duration,
-      stop() {
+      stop: () => {
+        // cut short: the world comes back now, not when the line would have ended
+        own.end = 0;
+        this.level();
         g.gain.setTargetAtTime(0, c.currentTime, 0.04);
         try {
           s.stop(c.currentTime + 0.3);
@@ -592,38 +729,45 @@ const Snd = {
   },
 
   // ───── the mix
-  duckT: 0,
-  duckK: 1,
+  // Everything that pushes the groups down is written here and worked out together in level(), so that one can end without undoing another
+  ducks: [], // { k: music and ambience to, end, talk: speech also softens the blows }
+  still: null, // the quiet before a great blow: { k, end }
+  dim: 1, // the lamp being put out takes all sound with it
   duck(k, s, a = 0.03, talk = false) {
-    const t = this.now();
-    if (this.duckT > t && k > this.duckK) return;
-    this.duckK = k;
-    this.duckT = t + s;
-    for (const [n, q, own] of [
-      [this.mus, k, 1],
-      [this.amb, 0.4 + 0.6 * k, 1.3],
-    ].concat(talk ? [[this.sfx, 0.72, 0.84]] : [])) {
-      n.gain.cancelScheduledValues(t);
-      n.gain.setTargetAtTime(q * own, t, a);
-      n.gain.setTargetAtTime(own, t + s, 0.45);
-    }
+    const d = { k, end: this.now() + s, talk };
+    this.ducks.push(d);
+    this.level(a);
+    return d;
   },
-  // the quiet before a great blow: all that is sounding sinks to k for s seconds; hush(1, 0) lets it back at once
+  // all that is sounding sinks to k for s seconds; hush(1, 0) lets it back at once
   hush(k, s) {
     if (!this.on()) return;
-    const t = this.now(),
-      up = k >= 1;
-    for (const [n, own] of [
-      [this.sfx, 0.84],
-      [this.mus, 1],
-      [this.amb, 1.3],
-    ]) {
-      n.gain.cancelScheduledValues(t);
-      n.gain.setTargetAtTime(up ? own : k * own, t, up ? 0.012 : 0.09);
-      if (!up) n.gain.setTargetAtTime(own, t + s, 0.2);
-    }
-    this.duckT = 0;
+    const was = this.still;
+    this.still = k >= 1 ? null : { k, end: this.now() + s };
+    if (this.still) this.level(0.09);
+    else if (was) this.level(undefined, 0.012);
   },
+  level(down = 0.03, up = 0.4) {
+    const t = this.now();
+    this.ducks = this.ducks.filter(d => d.end > t);
+    if (this.still && this.still.end <= t) this.still = null;
+    const k = this.ducks.reduce((a, d) => Math.min(a, d.k), 1),
+      talk = this.ducks.some(d => d.talk),
+      q = this.still ? this.still.k : 1;
+    for (const [n, to] of [
+      ['mus', k * q * this.dim],
+      ['amb', 1.3 * (0.4 + 0.6 * k) * q * this.dim],
+      ['sfx', this.paused ? 0 : 0.84 * (talk ? 0.8 : 1) * q],
+    ]) {
+      const was = this.set[n];
+      if (was === to) continue;
+      this.set[n] = to;
+      const g = this[n].gain;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(to, t, was === undefined || to < was ? down : up);
+    }
+  },
+  set: {},
   vol(k, v) {
     if (k && v === undefined) return this.vols[k];
     if (k) {
@@ -646,14 +790,18 @@ const Snd = {
     try {
       localStorage.setItem('hadal.mute', v ? '1' : '0');
     } catch (e) {}
-    if (this.ctx) this.out.gain.setTargetAtTime(v ? 0 : 1, this.now(), 0.04);
+    if (!this.ctx) return;
+    this.out.gain.setTargetAtTime(v ? 0 : 1, this.now(), 0.04);
+    if (this.offline) return;
+    // with the sound off nothing needs to be mixed: the clock stops too, and the battery is spared
+    if (v) setTimeout(() => this.muted && this.ctx.suspend().catch(() => {}), 250);
+    else this.unlock();
   },
   pause(v) {
     if (!this.ctx) return;
     this.paused = v;
     this.shade();
-    this.sfx.gain.cancelScheduledValues(0);
-    this.sfx.gain.setTargetAtTime(v ? 0 : 0.84, this.now(), 0.08);
+    this.level(0.08, 0.08);
   },
   // paused, dying or badly hurt: the world goes behind a wall of water
   shade() {
@@ -736,7 +884,7 @@ const Snd = {
     ]);
     if (rg) for (const f in rg.foes || {}) want.add('foe_' + f);
     if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f));
-    for (const p in this.packs) if (!want.has(p)) this.free(p);
+    for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(P);
     if (this.bedOn) this.bedOn.stop(2);
@@ -801,12 +949,20 @@ const Snd = {
           if (!o) me.cell(n);
           if (!o || !o.b || h.over) return true;
           if (!h.next) h.next = t + 0.05 + o.m.pre;
-          while (h.next < t + 0.6 + o.m.pre) {
+          while (h.next < t + 1.6 + o.m.pre) {
             const s = c.createBufferSource(),
               from = h.next - o.m.pre,
               late = Math.max(0, t + 0.02 - from);
             s.buffer = o.b;
-            s.connect(g);
+            if (late > 0.03) {
+              // the game held its breath too long: come in softly, not with a click
+              const f = c.createGain();
+              f.gain.setValueAtTime(0, from + late);
+              f.gain.linearRampToValueAtTime(1, from + late + 0.25);
+              f.connect(g);
+              s.connect(f);
+              s.onended = () => f.disconnect();
+            } else s.connect(g);
             if (late < o.m.len) {
               s.start(from + late, o.off + late);
               h.src = s;
@@ -983,6 +1139,7 @@ const Snd = {
   clock() {
     if (!this.on()) return;
     const t = this.now();
+    this.level();
     for (let i = this.todo.length - 1; i >= 0; i--) if (this.todo[i].t <= t) this.todo.splice(i, 1)[0].f();
     for (let i = this.bands.length - 1; i >= 0; i--) {
       let ok = false;
@@ -1033,7 +1190,11 @@ const Snd = {
     }
     if ((this.lookT = (this.lookT || 0) - dt) < 0 && typeof G !== 'undefined' && G.foes) {
       this.lookT = 1.5;
-      for (const f of G.foes) if (!f.dead) this.need('foe_' + this.kind(f));
+      for (const f of G.foes) {
+        if (f.dead) continue;
+        this.need('foe_' + this.kind(f));
+        if (f.throat || !this.has(this.kind(f) + 'Notice')) this.need('foe_' + this.lent(f));
+      }
     }
     this.small(dt);
   },
@@ -1218,7 +1379,7 @@ class Fight {
       this.first = !!d.in;
     }
     // the next cell
-    while (this.nextCell < t + 0.5) {
+    while (this.nextCell < t + 1.4) {
       const n = this.first ? d.in : d.cells[this.i % d.cells.length],
         m = this.put(n, this.nextCell, this.gb) || s.ix.cells[n];
       if (!m) break;
@@ -1241,7 +1402,7 @@ class Fight {
     }
     // drums: a bar at a time, chosen by how bad it is
     const L = this.per * d.bar * (d.span || 1);
-    while (d.beats && this.nextBar < t + 0.28) {
+    while (d.beats && this.nextBar < t + 0.4) {
       if (!this.drumsFrom || this.nextBar >= this.drumsFrom - 0.01) {
         const lv = this.keeper ? this.bar % d.beats.length : s.hot > 0.78 ? 2 : s.hot > 0.55 ? 1 : 0,
           pat = d.fill && this.bar % 8 === 7 ? d.fill : d.beats[Math.min(d.beats.length - 1, lv)],
@@ -1375,14 +1536,8 @@ if (typeof Bus !== 'undefined') {
   // putting the lamp out: everything goes with it
   on('snuffing', e => {
     if (!Snd.on()) return;
-    const t = Snd.now();
-    for (const [n, own] of [
-      [Snd.mus, 1],
-      [Snd.amb, 1.3],
-    ]) {
-      n.gain.cancelScheduledValues(t);
-      n.gain.setTargetAtTime(own * (1 - e.k), t, 0.05);
-    }
+    Snd.dim = 1 - e.k;
+    Snd.level(0.05, 0.05);
   });
   on('snuff', () => {
     if (!Snd.on()) return;
@@ -1394,14 +1549,8 @@ if (typeof Bus !== 'undefined') {
   on('cue', ({ id, scene }) => {
     if (!Snd.on()) return;
     const back = () => {
-        const t = Snd.now();
-        for (const [n, own] of [
-          [Snd.mus, 1],
-          [Snd.amb, 1.3],
-        ]) {
-          n.gain.cancelScheduledValues(t);
-          n.gain.setTargetAtTime(own, t, 0.6);
-        }
+        Snd.dim = 1;
+        Snd.level(0.6, 0.6);
       },
       DO = {
         choose: () => Snd.music('silence'),
@@ -1434,6 +1583,7 @@ if (typeof Bus !== 'undefined') {
       if (Snd.shore) Snd.shore.stop(1.5);
       Snd.shore = null;
       Snd.dark = false;
+      Snd.dim = 1;
     });
 }
 if (typeof Save !== 'undefined' && Save.part)

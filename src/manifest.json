@@ -134,6 +134,7 @@
   "ui/wick",
   "ui/words",
   "audio/audio",
+  "audio/layers",
   "audio/score",
   "audio/voice",
   "sys/update",
