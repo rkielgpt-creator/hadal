@@ -20,10 +20,10 @@ float web(vec2 s){float a=texture(uCau,s*.050+vec2(.010,.006)*uT).r,b=texture(uC
 // a roof of leaves lets the light through in holes, and the holes wander
 float roof(vec2 s){float n=texture(uCau,s*.021+uCur.xy*.03*sin(uT*.31)).b*.6+texture(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47)).a*.4;return mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w);}
 float cookie(vec3 p){vec2 s=seaP(p);float big=texture(uCau,s*.0075+vec2(.0021,-.0013)*uT).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.30+3.4*web(s))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
-// the same light for a shader that asks only where the sun reaches. It brings s=seaP(p) and the slopes of s, taken where every pixel passes, so the mip is the one texture() would choose
-float cookieG(vec2 s,vec2 x,vec2 y){float big=textureGrad(uCau,s*.0075+vec2(.0021,-.0013)*uT,x*.0075,y*.0075).g;
- if(uCur.w>0.){float n=textureGrad(uCau,s*.021+uCur.xy*.03*sin(uT*.31),x*.021,y*.021).b*.6+textureGrad(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47),x.yx*.053,y.yx*.053).a*.4;big=(big+.17)*mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w)-.17;}
- float a=textureGrad(uCau,s*.050+vec2(.010,.006)*uT,x*.050,y*.050).r,b=textureGrad(uCau,s.yx*.067-vec2(.008,.011)*uT,x.yx*.067,y.yx*.067).r;
+// the same light for a shader that asks only where the sun reaches. It brings s=seaP(p) and l, the mip that texture() would choose for s itself (log2 of the steeper slope of s in texels), found where every pixel passes. Each tap is s scaled, so its mip is l plus the log2 of its scale
+float cookieL(vec2 s,float l){float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,l-7.0589).g;
+ if(uCur.w>0.){float n=textureLod(uCau,s*.021+uCur.xy*.03*sin(uT*.31),l-5.5735).b*.6+textureLod(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47),l-4.2379).a*.4;big=(big+.17)*mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w)-.17;}
+ float a=textureLod(uCau,s*.050+vec2(.010,.006)*uT,l-4.3219).r,b=textureLod(uCau,s.yx*.067-vec2(.008,.011)*uT,l-3.8997).r;
  return (.30+3.4*min(a,b))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
 float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b*3.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
 vec3 fogCol(vec3 d){float g=max(dot(d,uL),0.),g2=g*g,g8=g2*g2;g8*=g8;return mix(uFogA,uFogB,clamp(g2*g*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*(g8*g8*g8)*.035;}
@@ -322,8 +322,8 @@ ${GORE.g}
  float sh=1.;float ck=.8;
  #else
  // in full shade the sea light adds nothing, whatever the surface: leave out its caustics and all its terms. Leaves that let light through still ask
- vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);
- float sh=(nl>-wrap)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):0.;float ck=0.;if(sh>0.||thr>0.)ck=cookieG(cs,csx,csy);
+ vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);float cl=.5*log2(max(dot(csx,csx),dot(csy,csy)))+log2(float(textureSize(uCau,0).x));
+ float sh=(nl>-wrap)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):0.;float ck=0.;if(sh>0.||thr>0.)ck=cookieL(cs,cl);
  #endif
  if(sh>0.){vec3 Lc=uLC*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
   col+=Lc*(df*dif*(.32*3.1416/PI)+max(nl,0.)*dggx(nh,a)*vsm(nv,max(nl,0.),a)*fsch(f0,vh)*.9);
