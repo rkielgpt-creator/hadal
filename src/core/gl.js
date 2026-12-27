@@ -18,14 +18,16 @@ function initGL(canvas) {
   gl.getExtension('OES_texture_float_linear');
   caps.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   caps.par = gl.getExtension('KHR_parallel_shader_compile');
+  caps.dbi = gl.getExtension('OES_draw_buffers_indexed'); // a write mask for one colour output alone (R.addUp)
+  if (caps.dbi && !caps.dbi.colorMaskiOES) caps.dbi = null;
   caps.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   return true;
 }
 // programs compile in parallel; status is only checked on first use
 const GLSL_HEAD =
   '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler2DShadow;precision highp sampler3D;precision highp samplerCube;\n' +
-  // smoothstep with reversed edges is undefined in the spec, so use our own everywhere
-  'float smst(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}vec2 smst(vec2 a,vec2 b,vec2 x){vec2 t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}\n#define smoothstep smst\n';
+  // smoothstep with reversed edges is undefined in the spec, so use our own everywhere. Nearly every call has fixed edges: written as a product, 1/(b-a) is worked out when the shader is built and no pixel divides
+  'float smst(float a,float b,float x){float t=clamp((x-a)*(1./(b-a)),0.,1.);return t*t*(3.-2.*t);}vec2 smst(vec2 a,vec2 b,vec2 x){vec2 t=clamp((x-a)*(1./(b-a)),0.,1.);return t*t*(3.-2.*t);}\n#define smoothstep smst\n';
 class Program {
   constructor(name, vs, fs, defs = '') {
     this.name = name;
@@ -73,7 +75,11 @@ class Program {
       const a = gl.getActiveUniform(this.p, i),
         k = a.name.replace('[0]', ''),
         l = gl.getUniformLocation(this.p, a.name);
-      this.u[k] = { l, t: a.type, n: a.size };
+      // Every field set() will ever write is here from the start, so that all uniforms of all programs have one shape, and `kind` says which
+      // call uploads it without asking the context for its constants at every set.
+      const t = a.type,
+        kind = t === gl.FLOAT ? 1 : t === gl.FLOAT_VEC2 ? 2 : t === gl.FLOAT_VEC3 ? 3 : t === gl.FLOAT_VEC4 ? 4 : t === gl.FLOAT_MAT4 ? 5 : t === gl.INT || t === gl.BOOL ? 6 : 0;
+      this.u[k] = { l, t, n: a.size, kind, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null };
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
         const slot = Program.fixed[k] ?? unit++;
         gl.uniform1i(l, slot);
@@ -121,24 +127,23 @@ class Program {
       u.vec = true;
       u.count = -1;
     }
-    switch (u.t) {
-      case gl.FLOAT:
+    switch (u.kind) {
+      case 1:
         v.length !== undefined ? gl.uniform1fv(u.l, v) : gl.uniform1f(u.l, v);
         break;
-      case gl.FLOAT_VEC2:
+      case 2:
         y !== undefined ? gl.uniform2f(u.l, v, y) : gl.uniform2fv(u.l, v);
         break;
-      case gl.FLOAT_VEC3:
+      case 3:
         y !== undefined ? gl.uniform3f(u.l, v, y, z) : gl.uniform3fv(u.l, v);
         break;
-      case gl.FLOAT_VEC4:
+      case 4:
         y !== undefined ? gl.uniform4f(u.l, v, y, z, w) : gl.uniform4fv(u.l, v);
         break;
-      case gl.FLOAT_MAT4:
+      case 5:
         gl.uniformMatrix4fv(u.l, false, v);
         break;
-      case gl.INT:
-      case gl.BOOL:
+      case 6:
         gl.uniform1i(u.l, v);
         break;
     }
@@ -397,12 +402,50 @@ function ballBounds(n, st, h, u16, u8, lo, hi, num) {
     }
   }
 }
+// one level of detail of a mesh measured in its own metres: [how long an edge of its triangles is on average, how much surface it has]
+function meshSize(d, ix, k) {
+  if (!ix || !k || !d.ab) return [0, 0];
+  const u = new Uint16Array(d.ab, 0, (d.n * d.st) >> 1),
+    h = d.st >> 1,
+    q = d.ext / 65535;
+  let sum = 0,
+    area = 0;
+  for (let i = 0; i + 2 < k; i += 3) {
+    const a = ix[i] * h,
+      b = ix[i + 1] * h,
+      c = ix[i + 2] * h,
+      x = u[b] - u[a],
+      y = u[b + 1] - u[a + 1],
+      z = u[b + 2] - u[a + 2],
+      X = u[c] - u[a],
+      Y = u[c + 1] - u[a + 1],
+      Z = u[c + 2] - u[a + 2];
+    const e = X - x,
+      f = Y - y,
+      g = Z - z,
+      r = y * Z - z * Y,
+      s = z * X - x * Z,
+      t = x * Y - y * X;
+    sum += sqrt(x * x + y * y + z * z) + sqrt(X * X + Y * Y + Z * Z) + sqrt(e * e + f * f + g * g);
+    area += sqrt(r * r + s * s + t * t);
+  }
+  return [(sum / k) * q, area * 0.5 * q * q];
+}
 class Mesh {
   constructor(d) {
     this.balls = d.sk ? boneBalls(d) : null;
+    // A body may show its coarse level to the eye itself only where that level is the same body with fewer triangles: some were made
+    // for shadows and mirrors alone and leave whole pieces out. e2: how long its edges are, 0 where it will not do (R.coarse)
+    this.e2 = 0;
+    if (d.k2) {
+      const a = meshSize(d, d.ix, d.k),
+        b = meshSize(d, d.ix2, d.k2);
+      if (b[1] > a[1] * 0.95) this.e2 = b[0];
+    }
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
     this.live = new Set(); // instance lists made from this mesh
+    this._no = ++Mesh.made;
     if (d.sk) this.cpu = d; // blows are worked out against the real triangles (core/wounds.js)
     this.pic = null; // the picture of its surface, set by Assets once that has arrived
     this.vb = gl.createBuffer();
@@ -515,3 +558,4 @@ class Mesh {
 }
 Mesh.tris = 0;
 Mesh.calls = 0;
+Mesh.made = 0;

@@ -73,6 +73,7 @@ class HeroCloth extends Cloth {
       this.wa[i] = (c[3] * wi) / (wi + wj);
       this.wb[i] = (c[3] * wj) / (wi + wj);
     });
+    clothOrder(this);
     this.F = o.back ? new Float32Array(ny * 14) : null;
   }
   step(dt, t, ground) {

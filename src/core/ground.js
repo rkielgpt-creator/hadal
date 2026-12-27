@@ -36,6 +36,7 @@ function packGlow(F, B, n) {
     B[i * 4 + 2] = min(255, sqrt(F[i * 3 + 2] * 0.25) * 255);
   }
 }
+const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._no || 0);
 const GROUND_ORDER = ['plain', 'plainC', 'inst', 'instC', 'sway', 'swayC', 'terr', 'terrC'],
   O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
 Object.assign(R, {
@@ -605,11 +606,13 @@ Object.assign(R, {
     if (this.glowT) p.set('uGlow', this.glowT).set('uGLo', this.glowLo).set('uGSz', [this.GW, this.GH, this.GW]);
   },
   // ───── drawing: everything visible is gathered by program first, so that changing programs (dear) happens a handful of times a picture
-  drawGround(pre, pl, use) {
+  drawGround(pre, pl, use, eye) {
     const G = (this._groups = this._groups || new Map()),
       E = this.cam.pos,
       refl = pre === 'r',
-      lk = this.lodK || 1;
+      lk = this.lodK || 1,
+      px = this.cam.P[5] * (refl ? this.refl.h : this.main.h) * 0.5, // pixels to the metre, a metre away
+      at = (this._at = (this._at || 0) + 1);
     for (const l of G.values()) l.length = 0;
     const put = (s, b) => {
       if (refl && (s.kind === 'terr' || s.noRefl)) return;
@@ -622,6 +625,11 @@ Object.assign(R, {
       }
       s.d = d;
       s.b = b;
+      const m = s.mesh;
+      if (m._at !== at) {
+        m._at = at;
+        m._d = d;
+      } else if (d < m._d) m._d = d;
       const cut = !refl && (b || s.mesh.cut || s.fringe),
         n = pre + s.kind + (cut ? 'C' : '');
       let l = G.get(n);
@@ -637,6 +645,9 @@ Object.assign(R, {
       if (!l || !l.length) continue;
       const p = use(this.P[pre + O[i]]);
       if (p.u.uOwn) p.set('uOwn', 1);
+      // The kind that comes nearest goes first, so that what it hides is never shaded: phones do not sort that out by themselves.
+      // Within a kind the order stays, which keeps neighbours together for Batches.
+      l.sort(NEAREST);
       let lm = null,
         le = -1,
         lb = null,
@@ -651,9 +662,8 @@ Object.assign(R, {
         if (s.b !== lb) this.born(p, (lb = s.b));
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
         if (s.two) gl.disable(gl.CULL_FACE);
-        const lod = s.vao2 && (refl || s.d > (s.lod || 24) * lk) ? 1 : 0;
-        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lod, lk);
-        else s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
+        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px);
+        else Batches.whole(s, refl, lk);
         if (s.two) gl.enable(gl.CULL_FACE);
       }
     }
