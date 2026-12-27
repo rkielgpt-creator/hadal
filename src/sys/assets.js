@@ -27,7 +27,7 @@ const Assets = {
     return k.p;
   },
   *unfold(k) {
-    let { meta, bin } = yield* Files.pack(k.name);
+    let { meta, bin, pics } = yield* Files.pack(k.name);
     // on this machine a pack may be in the middle of being baked: wait for the whole of it
     for (let i = 0; Files.dev && i < 5 && Object.values(meta).some(m => m && m.len && m.off + m.len > bin.length); i++) {
       yield Files.wait(2);
@@ -42,7 +42,7 @@ const Assets = {
         if (k.off) return;
         v = new Mesh(d);
       } else if (m && m.jpg) {
-        v = yield* Picture.unpack(bin, m);
+        v = yield* Picture.unpack(pics[n] ? yield pics[n] : bin, m);
         if (k.off) return v && v.free();
       }
       if (n in this.all) console.warn(`"${n}" is in two packs; the one from ${k.name} wins`);

@@ -189,7 +189,7 @@ const App = {
     Input.init(cv);
     // the files travel while the picture is being made ready
     const first = [...this.KEEP, ...Regions.get(G.START).packs],
-      keys = first.map(Files.key),
+      keys = first.flatMap(n => Files.parts(n)),
       quick = Work.ms;
     let made = 0,
       top = 0,

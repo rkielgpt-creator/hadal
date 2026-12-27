@@ -31,11 +31,36 @@ def put(path, data):
 published = {}
 
 
+# A pack as it was published: (table of contents, bytes), with its pictures back among its bytes. Up to 0.7 it was a text, <pack>.json, with the bytes
+# as base64 in it; since then <pack>.bin is a line of text and the bytes themselves, and each picture a file of its own (tools/build.py)
+def unpack(name, packed):
+    data = packed[name]
+    if name.endswith('.json'):
+        pack = json.loads(data)
+        raw = base64.b64decode(''.join(pack['z']), validate=True)
+    else:
+        head, _, raw = data.partition(b'\n')
+        pack = json.loads(head)
+    if 'size' in pack:
+        raw = zlib.decompress(raw, -15)
+        if len(raw) != pack['size']:
+            raise ValueError('Bad pack size ' + name)
+    for k, m in pack['meta'].items():
+        picture = packed.get(f'{Path(name).stem}.{k}.bin')
+        if picture:
+            m['jpg'] = [[len(raw) + o, n] for o, n in m['jpg']]
+            raw += picture
+    return pack['meta'], raw
+
+
 # A model written as code takes the place of a published one with the same name: the old one leaves its pack. Its bytes turn to zeros, which pack
 # down to nothing, and everything after them stays where it was
 def give_way():
-    made = {n for f in (root / 'tools/baker/models').glob('[!_]*.mjs') for n in json.loads((build / (f.stem + '.json')).read_bytes())}
+    models = {f.stem for f in (root / 'tools/baker/models').glob('[!_]*.mjs')}
+    made = {n for f in models for n in json.loads((build / (f + '.json')).read_bytes())}
     for name, (meta, raw) in published.items():
+        if name in models:
+            continue  # it is the new one already
         old, bin = build / (name + '.json'), build / (name + '.bin')
         if any(meta.get(k) != v for k, v in json.loads(old.read_bytes()).items()):
             print('Kept local', old.relative_to(root))
@@ -50,6 +75,7 @@ def give_way():
             print(name, 'gives way:', ' '.join(sorted(set(meta) - set(keep))) or 'nothing')
 
 
+packed = {}
 for path, (length, digest, _) in json.loads(listing)['files'].items():
     if not re.fullmatch(r'(data|audio|voice)/[A-Za-z0-9_.-]+', path):
         continue
@@ -58,19 +84,17 @@ for path, (length, digest, _) in json.loads(listing)['files'].items():
     if len(data) != length or sha256(data).hexdigest() != digest:
         raise ValueError('Damaged asset ' + path)
     if kind == 'data':
-        pack = json.loads(data)
-        raw = base64.b64decode(''.join(pack['z']), validate=True)
-        if 'size' in pack:
-            raw = zlib.decompress(raw, -15)
-            if len(raw) != pack['size']:
-                raise ValueError('Bad pack size ' + name)
-        stem = Path(name).stem
-        published[stem] = pack['meta'], raw
-        if not (build / name).exists() or not (build / (stem + '.bin')).exists():
-            put(build / name, json.dumps(pack['meta'], separators=(',', ':')).encode())
-            put(build / (stem + '.bin'), raw)
+        packed[name] = data
     else:
         put(build / ('snd' if kind == 'audio' else 'voice') / 'ship' / name, data)
+for name in packed:
+    stem = Path(name).stem
+    if '.' in stem:
+        continue  # a picture: it comes with its pack
+    meta, raw = published[stem] = unpack(name, packed)
+    if not (build / (stem + '.json')).exists() or not (build / (stem + '.bin')).exists():
+        put(build / (stem + '.json'), json.dumps(meta, separators=(',', ':')).encode())
+        put(build / (stem + '.bin'), raw)
 put(build / 'icon180.png', (root / 'icons/icon180.png').read_bytes())
 # models that are written as code (docs/BAKER.md)
 subprocess.run(['node', str(root / 'tools/baker/bake.mjs')], check=True)

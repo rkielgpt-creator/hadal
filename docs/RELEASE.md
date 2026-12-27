@@ -97,6 +97,8 @@ cp -R icons/. site/icons/
 python3 platform/game.py site
 ```
 
+A pack travels as `data/<pack>.bin`: one line of text with its table of contents, then its bytes, deflated. A picture of a surface is a file of its own beside it, `data/<pack>.<picture>.bin`. Up to 0.7 a pack was a text, `data/<pack>.json`, with the bytes as base64 in it. `tools/prepare.py` reads both, and so must anything else that opens an older release. Only the one-file edition still writes everything as base64, because a page can hold nothing else.
+
 Serve `site/` on localhost to test the packaged web game and the plain standalone `site/Hadal.html`. Use an isolated staging directory. The packager keeps the latest three numbered releases there.
 
 Run `node tests/update_layout.mjs dist site/version.json` with Playwright and Chromium installed. Set `CHROME` to select a browser executable or `BROWSER=webkit` to use Playwright WebKit. The test taps the visible controls on shipped and current dialogs, including small screens and enlarged text. Run `node tools/tests/update.mjs` for the full download and restart tests.
