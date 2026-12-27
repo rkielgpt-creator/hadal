@@ -149,7 +149,7 @@ const Handbook = Registry('handbook page');
       name: 'Locking on',
       text: () => [
         'Press {lock} to keep looking at one foe. Look quickly to one side to change to the next one. Press it again to stop.',
-        ...(Input.touch ? ['On a touch screen, this happens by itself when a fight starts. You can turn that off in Settings, under Controls.'] : []),
+        ...(Input.touch ? ['On a touch screen, this happens by itself when a fight starts. If you’re looking at a foe farther off and another one comes right up to you, you turn to the one beside you. You can turn all of this off in Settings, under Controls.'] : []),
       ],
     },
     keeper: {

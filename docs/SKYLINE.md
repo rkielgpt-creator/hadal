@@ -53,3 +53,4 @@ What works:
 - An outline does it. Whatever is not seen against the water is not seen. A figure needs its arm held out, a wreck its masts, a skeleton to lie at an angle.
 - Two metres is one step of the depth buffer out there. What lies on something else needs three metres of air, or it will show in stripes. Of two things at the same step the nearer one wins, because the triangles are kept in that order.
 - A few lights in the right place tell more than many. They must be large: a window of one metre is a single pixel on a phone.
+- What stands there is heard from there, too. Whoever moves a bell or a ship moves its number in `PLACES.events` (`src/audio/score.js`), and a new landmark wants a sound of its own (docs/SOUND.md).
