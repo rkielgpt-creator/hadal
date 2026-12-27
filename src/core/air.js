@@ -85,6 +85,19 @@ Object.assign(R, {
         .set('uC2', c[1]);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, max(1, round(a.n * min(k, 2) * q)));
     }
+    this.drawEmbers(com);
+  },
+  // what flies off the seam of gold while new ground sets
+  drawEmbers(com) {
+    const F = this.front;
+    if (!F || !F.fan || !(this.frontK > 0.01) || F.r > 70) return;
+    const p = com(this.P.ember);
+    this.frontUniform(p);
+    p.set('uFan', F.fan[0], F.fan[1], F.speed, F.band * 0.9)
+      .set('uPx', this.cam.P[5] * this.comp.h * 0.5)
+      .set('uHgt', this.hgt2 || this.hgt)
+      .set('uHR', this.hgt2 ? this.hr2 : this.hr);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, [300, 1100, 3000][this.q]);
   },
 });
 Object.assign(R, JSON.parse(JSON.stringify(LOOK)), { L: vnorm(LOOK.L) });
