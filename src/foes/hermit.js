@@ -47,14 +47,22 @@ class Hermit extends Foe {
         from: null,
         to: null,
         yaw: 0,
+        // where the hand is held off its footing: forward, up, to the side
+        paw: [0, 0, 0],
       });
     }
+    this.fore = [0, 1, 2, 3, 4, 5].sort((a, b) => cos(this.legs[b].a) - cos(this.legs[a].a)).slice(0, 2);
     this.tong = new Strand(8, 1.96, { r: 0.13 });
     this.h = 0;
     this.tilt = [0, 0];
     this.hs = { x: 0, v: 0 };
     this.tx = { x: 0, v: 0 };
     this.tz = { x: 0, v: 0 };
+    this.ty = { x: 0, v: 0 };
+    this.sag = [0, 0];
+    this.spread = 1;
+    this.mood = null;
+    this.moodT = 2;
     this.dormant = false;
     // it can be killed before it has attacked, and dying reads the beats already played
     this.ev = {};
@@ -97,8 +105,20 @@ class Hermit extends Foe {
     this.hp -= d;
     this.stance += poise * (bell ? 0.7 : 1);
     this.toll(bell ? 1 : 0.35, h.heavy ? 0.8 : 1);
-    this.tx.v += h.dir[2] * (h.heavy ? 1.4 : 0.7);
-    this.tz.v -= h.dir[0] * (h.heavy ? 1.4 : 0.7);
+    // the bell rocks away from the blow, whichever way it is facing, and the hand nearest it is snatched up
+    const c = cos(this.yaw),
+      s = sin(this.yaw),
+      hz = h.dir[2] * c + h.dir[0] * s,
+      hx = h.dir[0] * c - h.dir[2] * s,
+      hard = h.heavy ? 1.4 : 0.7;
+    this.tx.v += hz * hard * 1.6;
+    this.tz.v -= hx * hard * 1.6;
+    this.ty.v += rnd(-1, 1) * hard;
+    if (!bell) {
+      let l = this.legs[0];
+      for (const q of this.legs) if (sin(q.a) * hx + cos(q.a) * hz < sin(l.a) * hx + cos(l.a) * hz) l = q;
+      l.sting = 1;
+    }
     if (bell) {
       FX.sparks(h.p, h.heavy ? 34 : 20, vmul(h.dir, -1), [3.2, 2.0, 0.8], 7);
       Snd.play('bell', { p: this.pos, v: h.heavy ? 1 : 0.75, r: rnd(0.96, 1.04) });
@@ -192,7 +212,9 @@ class Hermit extends Foe {
       tip = null,
       k = 7,
       slack = false,
-      gripW = 1;
+      twist = 0,
+      spread = 1,
+      paw = null; // (hand, 1 for its left or -1 for its right, along its length, fore) => [forward, up, out]
     const fw = dirY(this.yaw),
       rt = [fw[2], 0, -fw[0]],
       at = (f, y, r = 0) => [this.pos[0] + fw[0] * f + rt[0] * r, this.pos[1] + y, this.pos[2] + fw[2] * f + rt[2] * r];
@@ -202,6 +224,7 @@ class Hermit extends Foe {
     if (S === 'sleep') {
       hT = -0.96 + 0.035 * sin(t * 1.1);
       curl = 1;
+      spread = 0.8;
       if ((this.say = (this.say === undefined ? 1 : this.say) - dt) < 0) {
         // something breathes in there
         this.say = rnd(4.5, 7.5);
@@ -213,7 +236,14 @@ class Hermit extends Foe {
     } else if (S === 'wake') {
       hT = T < 0.5 ? -0.9 : lerp(-0.9, 0.12, smooth(0.5, 1.7, T));
       curl = 1 - smooth(0.8, 1.8, T);
-      rol = sin(T * 9) * 0.06 * (1 - smooth(0.4, 1.8, T));
+      // it shakes the silt off, feels for the floor one hand after another, and stands
+      rol = sin(T * 9) * 0.1 * (1 - smooth(0.4, 1.8, T));
+      twist = sin(T * 7) * 0.22 * (1 - smooth(0.5, 1.9, T));
+      pit = -0.2 * smooth(1.1, 1.6, T) * (1 - smooth(1.7, 2.2, T));
+      paw = n => {
+        const u = sat((T - 0.25 - ((n * 5) % 6) * 0.17) / 0.42);
+        return [0, 0.75 * sin(PI * u), 0.35 * sin(PI * u)];
+      };
       if (T > this.dur) this.set('hunt');
     } else if (S === 'hunt') {
       this.face(2.2, dt);
@@ -235,6 +265,45 @@ class Hermit extends Foe {
         mx = mz = 0;
       }
       tip = at(1.6 + sin(t * 1.3) * 0.3, 0.9 + 0.3 * sin(t * 2.1), 0.7 * sin(t * 0.9));
+      hT += 0.05 * sin(t * 2.3);
+      // between blows it does one small thing at a time
+      if (!this.mood && (this.moodT -= dt) < 0) this.mood = { k: floor(rnd(5)), t: 0, d: rnd(1.3, 1.9), s: random() < 0.5 ? 1 : -1 };
+      if (this.mood) {
+        const m = this.mood;
+        m.t += dt;
+        const u = m.t / m.d,
+          e = smooth(0, 0.22, u) * (1 - smooth(0.74, 1, u));
+        if (m.k === 0) {
+          // drums its fingers
+          paw = (n, sd, al, fore) => (fore && sd === m.s ? [0.12 * e, e * (0.16 + 0.3 * abs(sin(m.t * 7.5))), 0] : null);
+          pit = 0.06 * e;
+        } else if (m.k === 1) {
+          // cocks the bell to listen, and the tongue holds quite still
+          rol = 0.27 * e * m.s;
+          twist = 0.3 * e * m.s;
+          tip = vlerp(tip, at(1.75, 0.75, 0.3 * m.s), e);
+        } else if (m.k === 2) {
+          // tastes the water overhead
+          pit = -0.2 * e;
+          tip = vlerp(tip, at(1.3, 2.5 + 0.12 * sin(m.t * 17), 0.35 * sin(m.t * 5)), e);
+          k = 10;
+        } else if (m.k === 3) {
+          // smells along the ground for him
+          pit = 0.2 * e;
+          hT -= 0.2 * e;
+          tip = vlerp(tip, at(2.0, 0.16, 1.1 * sin(m.t * 4.2) * m.s), e);
+          k = 11;
+        } else {
+          // a shudder goes through it and the bell hums
+          twist = 0.13 * e * sin(m.t * 26);
+          hT += 0.1 * e;
+          this.toll(0.5 * e);
+        }
+        if (u >= 1) {
+          this.mood = null;
+          this.moodT = rnd(1.2, 3.2);
+        }
+      }
       if (this.cool <= 0 && !p.dead && !G.cut) {
         const r = random(),
           an = abs(this.ang());
@@ -255,19 +324,26 @@ class Hermit extends Foe {
       const u = c - base;
       if (u < -0.14) {
         tip = at(-0.3, 3.5, 0.5 * sin(c * 3));
-        pit = -0.16 * smooth(0, 0.5, c);
-        hT = 0.22;
+        // everything goes back with it: the bell rears, and both fore hands leave the ground
+        const e = smooth(-0.62, -0.3, u);
+        pit = -0.16 * smooth(0, 0.5, c) - 0.24 * e;
+        hT = 0.22 + 0.1 * e;
+        paw = (n, sd, al, fore) => (fore ? [0.1 * e, 1.05 * e, 0.3 * e] : null);
         k = 10;
         this.face(u < -0.3 ? 3.4 : 1, dt);
       } else if (u < 0.1) {
         tip = at(3.35, u < 0 ? lerp(3.4, 0.25, smooth(-0.14, 0.0, u)) : 0.16, 0);
-        pit = 0.2;
-        hT = -0.05;
+        pit = 0.44;
+        hT = -0.24;
+        paw = (n, sd, al, fore) => (fore ? [0.35, 0, 0.1] : null);
         k = 34;
         this.trailOn = 1;
       } else {
         tip = at(3.0, 0.14, 0.1 * sin(c * 14));
-        pit = 0.13;
+        const e = 1 - smooth(0.2, 0.75, u);
+        pit = 0.13 + 0.2 * e;
+        hT = -0.18 * e;
+        paw = (n, sd, al, fore) => (fore ? [0.35 * e, 0, 0.1 * e] : null);
         k = 12;
       }
       hitT.forEach((h, i) => {
@@ -295,15 +371,21 @@ class Hermit extends Foe {
         s = this.side;
       if (u < 0) {
         tip = at(0.5, 0.9, 2.3 * s);
-        rol = -0.1 * s;
+        // wound up like a spring, low on the side it will strike from
+        const e = smooth(-0.78, -0.25, u);
+        rol = -0.1 * s - 0.12 * s * e;
+        twist = 0.62 * s * e;
         this.face(2.6, dt);
         k = 9;
-        hT = -0.08;
+        hT = -0.08 - 0.14 * e;
+        paw = (n, sd, al, fore) => (fore && sd === s ? [-0.25 * e, 0.5 * e, 0.15 * e] : null);
       } else if (u < 0.3) {
         const a = lerp(1.5, -1.6, smooth(0, 0.3, u)) * s;
         tip = at(cos(a) * 2.9, 0.62, sin(a) * 2.9);
         k = 32;
-        rol = 0.1 * s;
+        rol = 0.2 * s;
+        twist = lerp(0.62, -0.75, smooth(0, 0.24, u)) * s;
+        paw = (n, sd, al, fore) => (fore && sd === -s ? [0.1, 0.35, 0.35] : null);
         this.trailOn = 1;
         this.lash(22, 'light', true);
         if (!this.ev.s) {
@@ -312,7 +394,11 @@ class Hermit extends Foe {
           Snd.play('hermitAtk', { p: this.pos, v: 0.9, r: 1.08 });
         }
       } else {
+        // it swings past, and has to catch itself
+        const e = 1 - smooth(0.4, 0.95, u);
         tip = at(1.0, 0.7, -2.0 * s);
+        twist = -0.55 * s * e;
+        rol = 0.16 * s * e;
         k = 6;
       }
       if (T > w + 0.95) this.done(rnd(0.5, 1.0));
@@ -322,9 +408,14 @@ class Hermit extends Foe {
         air = 0.62;
       curl = smooth(0, 0.5, T);
       if (T < w) {
-        hT = -0.62 * smooth(0, 0.7, T);
+        hT = -0.7 * smooth(0, 0.7, T);
         this.face(3, dt);
-        rol = sin(T * 30) * 0.015;
+        // hands drawn in under it, straining harder the longer it waits
+        const e = smooth(0.25, w, T);
+        spread = lerp(1, 0.66, smooth(0, 0.35, T));
+        rol = sin(T * 34) * 0.045 * e;
+        twist = sin(T * 41) * 0.05 * e;
+        pit = 0.14 * smooth(0, 0.6, T);
         if (!this.ev.a) {
           this.ev.a = 1;
           Snd.play('hermitWind', { p: this.pos });
@@ -350,6 +441,8 @@ class Hermit extends Foe {
         this.pos[0] = lerp(this.j0[0], this.j1[0], u);
         this.pos[2] = lerp(this.j0[2], this.j1[2], u);
         hT = u > 0.6 ? -0.9 : 0.1;
+        pit = lerp(-0.42, 0.34, smooth(0.15, 0.6, u)) * (1 - smooth(0.72, 0.95, u));
+        this.fall = smooth(0.35, 0.8, u);
         slack = true;
       } else {
         if (!this.ev.l) {
@@ -359,6 +452,9 @@ class Hermit extends Foe {
           this.hs.x = -0.98;
           this.hs.v = 0;
           const q = this.pos;
+          // it rocks on its rim
+          this.tx.v += rnd(1.2, 2);
+          this.tz.v += rnd(1.4, 2.4) * (random() < 0.5 ? 1 : -1);
           Snd.play('bellSlam', { p: q, v: 1.2 });
           Snd.play('landBig', { p: q, v: 0.8 });
           Impact.gust(q, 1.6);
@@ -375,13 +471,28 @@ class Hermit extends Foe {
           this.ringHit = 0;
         }
         hT = T < w + air + 1.25 ? -0.96 : lerp(-0.96, 0, smooth(w + air + 1.25, w + air + 1.8, T));
+        // spent: the hands lie flung out, then pat about for a hold and heave
+        const v = T - w - air,
+          e = smooth(0.55, 0.8, v) * (1 - smooth(1.2, 1.35, v));
+        spread = lerp(1.18, 1, smooth(0.7, 1.3, v));
+        paw = n => [0, 0.3 * e * max(0, sin(v * 13 + n * 2.4)), 0];
+        twist = 0.1 * e * sin(v * 8);
+        pit = -0.16 * smooth(1.25, 1.5, v) * (1 - smooth(1.6, 1.8, v));
         if (T > w + air + 1.8) this.done(rnd(0.7, 1.2));
       }
     } else if (S === 'swat') {
       this.done(0.4);
     } else if (S === 'open') {
-      hT = -0.42;
-      pit = 0.46;
+      // stunned: it reels about on its hands, tries to get up, and cannot
+      const e = 1 - smooth(this.dur - 0.7, this.dur, T),
+        w = (T * 0.62) % 1,
+        up = smooth(0.35, 0.6, w) * (1 - smooth(0.62, 0.74, w)) * e;
+      hT = -0.42 + 0.17 * up;
+      pit = 0.46 - 0.1 * up + 0.05 * sin(T * 2.6);
+      rol = 0.15 * sin(T * 1.9) * e;
+      twist = 0.16 * sin(T * 1.45 + 1) * e;
+      spread = 1.1;
+      paw = (n, sd, al, fore) => (fore ? [0.12 * e, e * 0.34 * max(0, sin(T * 3.9 + (sd > 0 ? 0 : 2.4))), 0.1 * e] : null);
       tip = at(2.3 + 0.08 * sin(t * 5), 0.2, 0.25 * sin(t * 1.7));
       k = 5;
       if (T > this.dur) {
@@ -389,8 +500,11 @@ class Hermit extends Foe {
         this.cool = 0.8;
       }
     } else if (S === 'spit') {
+      const e = smooth(0.2, 0.4, T) * (1 - smooth(1.0, 1.3, T));
       hT = -0.4;
-      pit = 0.42 + sin(T * 40) * 0.02 * (T > 0.3 && T < 1.1 ? 1 : 0);
+      pit = 0.42 + sin(T * 40) * 0.05 * e;
+      twist = sin(T * 33) * 0.07 * e;
+      paw = (n, sd, al, fore) => (fore ? [-0.1 * e, e * (0.45 + 0.15 * sin(T * 21 + n)), 0.3 * e] : null);
       tip = at(2.35, 0.34, 0);
       k = 8;
       if (T > this.dur) {
@@ -400,17 +514,32 @@ class Hermit extends Foe {
     } else if (S === 'die') {
       this.deadT += dt;
       const u = this.deadT;
-      hT = lerp(0, -1.0, smooth(0.3, 1.3, u));
-      pit = 0.55 * smooth(0.2, 1.4, u);
-      rol = 0.5 * smooth(0.3, 1.5, u);
+      // it staggers, its hands go from under it, and the bell comes down on its rim, teeters, and rolls over on its side
+      const side = this.ev.side || (this.ev.side = random() < 0.5 ? 1 : -1),
+        over = smooth(1.15, 1.75, u);
+      hT = u < 0.45 ? 0.12 * sin(PI * sat(u / 0.45)) : lerp(-0.98, -0.24, over);
+      pit = -0.2 * sin(PI * sat(u / 0.55)) + 0.22 * smooth(0.5, 0.95, u) * (1 - over);
+      rol = side * (-0.22 * smooth(0.6, 1.0, u) * (1 - smooth(1.0, 1.2, u)) + 1.68 * over + 0.1 * sin(5 * max(0, u - 1.75)) * exp(-2.2 * max(0, u - 1.75)));
+      twist = 0.3 * side * smooth(1.2, 2.4, u);
       slack = u > 0.5;
-      tip = at(1.9, 0.12, 0.5);
+      this.fall = 0;
+      // and what is left of it draws up, as spiders do
+      this.shut = smooth(1.7, 2.7, u);
+      tip = at(1.7, 0.12, -0.6 * side);
       k = 3;
-      if (u > 1.2 && !this.ev.f) {
+      if (u > 0.8 && !this.ev.f) {
         this.ev.f = 1;
-        Impact.land(this.pos, 5, { r: 1.3, snd: 'bellSlam', c: [0.5, 0.42, 0.25] });
+        Impact.land(this.pos, 4, { r: 1.2, snd: 'bellSlam', c: [0.5, 0.42, 0.25] });
+        this.toll(1.4);
       }
-      this.disv = smooth(1.9, 4.6, u);
+      if (u > 1.7 && !this.ev.o) {
+        this.ev.o = 1;
+        const q = at(0, 0, -1.1 * side);
+        Impact.land(q, 5, { r: 1.3, snd: 'bellSlam', c: [0.5, 0.42, 0.25] });
+        Snd.play('bell', { p: q, r: 0.6, v: 0.9 });
+        G.shake(0.3);
+      }
+      this.disv = smooth(2.5, 4.8, u);
       if (this.disv > 0 && this.disv < 0.97 && random() < dt * 80) FX.dissolve([this.pos[0], this.pos[1] + 1, this.pos[2]], 1.2, 3);
       if (u > 5) this.gone = true;
     }
@@ -430,7 +559,7 @@ class Hermit extends Foe {
       }
       if (this.ringR >= 13) A[i + 3] = 0;
     }
-    this.solve(dt, hT, pit, rol, curl, tip, k, slack);
+    this.solve(dt, hT, pit, rol, curl, tip, k, slack, twist, spread, paw);
     this.act.flash = this.flashV();
     this.act.dis = this.disv > 0 ? [this.disv, 1.3, 0, 0] : null;
     this.burnV = damp(this.burnV || 0, 0, 2, dt);
@@ -472,7 +601,12 @@ class Hermit extends Foe {
     Snd.play('hermitCry', { p: this.pos, r: 1.2 });
     this.toll(1);
   }
-  solve(dt, hT, pit, rol, curl, tip, k, slack) {
+  solve(dt, hT, pit, rol, curl, tip, k, slack, twist, spread, paw) {
+    // it leans on the hands that are down, and droops toward the ones that are not
+    pit += this.sag[0];
+    rol += this.sag[1];
+    this.sag[0] = this.sag[1] = 0;
+    this.spread = damp(this.spread, spread, 9, dt);
     if (this.maimed) {
       hT -= 0.09 * this.maimed;
       this.legs.forEach((l, n) => {
@@ -485,12 +619,13 @@ class Hermit extends Foe {
     this.h = max(this.hs.x, -1.02);
     spring(this.tx, pit, 9, 0.45, dt);
     spring(this.tz, rol, 9, 0.45, dt);
+    spring(this.ty, twist, 11, 0.5, dt);
     const tk = (this.tollK || 0) * 0.02,
       wob = [sin(G.time * 31) * tk, cos(G.time * 27) * tk];
     const base = [this.pos[0], this.pos[1] + this.h + this.jump, this.pos[2]],
       qy = qaxis(0, 1, 0, this.yaw),
       qb = qmul(
-        qy,
+        qaxis(0, 1, 0, this.yaw + this.ty.x),
         qmul(qaxis(1, 0, 0, this.tx.x + wob[0] + sin(G.time * 1.1) * 0.02), qaxis(0, 0, 1, this.tz.x + wob[1] + cos(G.time * 0.9) * 0.02)),
       );
     const P = this.P,
@@ -507,7 +642,7 @@ class Hermit extends Foe {
     for (const l of this.legs) if (l.t < 1) stepping++;
     this.legs.forEach((l, n) => {
       const a = l.a + this.yaw,
-        R0 = 1.98 + 0.1 * (n & 1),
+        R0 = (1.98 + 0.1 * (n & 1)) * this.spread,
         rest = [this.pos[0] + sin(a) * R0 + this.v[0] * 0.28, 0, this.pos[2] + cos(a) * R0 + this.v[1] * 0.28];
       if (!l.f) {
         l.f = rest.slice();
@@ -515,8 +650,16 @@ class Hermit extends Foe {
         l.yaw = this.yaw;
       }
       if (slack || this.jump > 0.1) {
-        const q = [this.pos[0] + sin(a) * 1.35, this.pos[1] + this.jump * 0.8, this.pos[2] + cos(a) * 1.35];
-        l.f = this.dead ? vlerp(l.f, [rest[0], World.height(rest[0], rest[2]), rest[2]], 1 - exp(-3 * dt)) : vlerp(l.f, q, 1 - exp(-9 * dt));
+        // going up the hands trail below it; coming down they are flung out and up
+        const f = this.fall || 0,
+          o = lerp(1.05, 1.95, f),
+          q = [this.pos[0] + sin(a) * o, this.pos[1] + max(0, this.jump * lerp(0.62, 1, f) + lerp(-0.1, 0.7, f)), this.pos[2] + cos(a) * o];
+        if (this.dead) {
+          const c = lerp(1.12, 0.62, this.shut || 0),
+            x = this.pos[0] + sin(a) * R0 * c,
+            z = this.pos[2] + cos(a) * R0 * c;
+          l.f = vlerp(l.f, [x, World.height(x, z) + 0.12 * (this.shut || 0), z], 1 - exp(-(3 + (n % 3)) * dt));
+        } else l.f = vlerp(l.f, q, 1 - exp(-9 * dt));
         l.t = 1;
         l.air = 1;
       } else {
@@ -542,6 +685,9 @@ class Hermit extends Foe {
             s = u * u * (3 - 2 * u);
           l.f = vlerp(l.from, l.to, s);
           l.f[1] += sin(PI * u) * 0.46;
+          this.sag[0] += cos(l.a) * 0.06 * sin(PI * u);
+          this.sag[1] -= sin(l.a) * 0.06 * sin(PI * u);
+          if (u >= 1) this.hs.v -= 0.22;
           l.yaw = lerp(l.y0 === undefined ? this.yaw : l.y0, l.y0 === undefined ? this.yaw : l.y0 + wrapA(this.yaw - l.y0), s);
           if (l.t >= 1 && this.state !== 'sleep') {
             const w = World.height(l.f[0], l.f[2]) < -0.01;
@@ -554,6 +700,16 @@ class Hermit extends Foe {
         up = vnorm(vadd(vmul([sin(a), 0, cos(a)], 0.75), [0, 1, 0])),
         hw = [sin(a) * -0.06, l.wy, cos(a) * -0.06],
         W = vadd(l.f, hw);
+      const sd = sin(l.a) > 0 ? 1 : -1,
+        g = (!this.dead && !slack && paw && paw(n, sd, cos(l.a), this.fore.includes(n))) || null;
+      l.sting = max(0, (l.sting || 0) - dt * 2.6);
+      const st = l.sting && !this.dead ? sin(PI * l.sting) : 0;
+      for (let i = 0; i < 3; i++) l.paw[i] = damp(l.paw[i], g ? g[i] : 0, 13, dt);
+      const up1 = l.paw[1] + st * 0.5,
+        out = l.paw[2] - st * 0.25;
+      W[0] += sin(this.yaw) * l.paw[0] + sin(a) * out;
+      W[1] += up1;
+      W[2] += cos(this.yaw) * l.paw[0] + cos(a) * out;
       if (this.lost['arm' + n] && !this.dead) {
         const q = G.time * 4.3 + n * 2.1;
         W[0] = lerp(W[0], sW[0] + sin(a) * 0.9, 0.7) + sin(q) * 0.1;
@@ -567,7 +723,9 @@ class Hermit extends Foe {
         ? qmul(qaxis(0, 1, 0, hy), qaxis(cos(l.a), 0, -sin(l.a), 0.5))
         : l.t < 1
           ? qmul(qaxis(0, 1, 0, hy), qaxis(cos(l.a), 0, -sin(l.a), sin(PI * l.t) * 0.55))
-          : qaxis(0, 1, 0, hy);
+          : up1 > 0.02
+            ? qmul(qaxis(0, 1, 0, hy), qaxis(cos(l.a), 0, -sin(l.a), min(1, up1 * 1.1)))
+            : qaxis(0, 1, 0, hy);
     });
     // tongue: pulled along an arc to its aim point
     const root = bw([0, 1.18, 0.16]),

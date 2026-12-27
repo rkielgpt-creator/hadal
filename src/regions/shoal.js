@@ -3,7 +3,7 @@ Regions.add('shoal', {
   name: 'The Hanging Sea',
   sub: 'Shoal of the First Fathom',
   order: 0,
-  packs: ['env'],
+  packs: ['env', 'env_shoal2'],
   ground: 'env', // a finished level in this pack, instead of generated ground
   box: [
     [-26, -2, -14],
