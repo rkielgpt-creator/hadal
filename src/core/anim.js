@@ -729,6 +729,26 @@ function clothSolve(p, a, b, l, w, u, m) {
     p[j + 2] = jz - dz * fj;
   }
 }
+// Threads that share no point do not care which of them is pulled first, so the list may be dealt out in rounds: a thread waits only for the
+// earlier threads at its own two points. The numbers come out the same to the last bit, and a processor can then work on several threads at
+// once instead of waiting for each one's square root before it may start the next.
+function clothOrder(c) {
+  const { a, b, l, wa, wb } = c,
+    m = a.length,
+    round = new Int32Array(m),
+    last = new Map();
+  for (let i = 0; i < m; i++) {
+    const r = max(last.get(a[i]) || 0, last.get(b[i]) || 0) + 1;
+    round[i] = r;
+    last.set(a[i], r);
+    last.set(b[i], r);
+  }
+  const to = Array.from(round, (_, i) => i).sort((x, y) => round[x] - round[y] || x - y);
+  for (const k of ['a', 'b', 'l', 'wa', 'wb']) {
+    const from = c[k].slice();
+    for (let i = 0; i < m; i++) c[k][i] = from[to[i]];
+  }
+}
 function clothPush(p, q, n0, n, C, nc) {
   // keep the cloth outside the body's capsules
   for (let c = 0; c < nc; c++) {
@@ -869,6 +889,7 @@ class Cloth {
         this.wb[i] = (c[3] * wj) / (wi + wj);
       });
       this.C = null;
+      clothOrder(this);
       this.cb = new Float32Array(8 * 24);
     }
     this.reset();
