@@ -328,9 +328,12 @@ class Player {
       side = abs(wrapA(yawOf(f.pos, this.pos) - f.yaw)),
       big = f.heft !== undefined ? f.heft > 0 : f.r > 0.6,
       n = big && HC.ripoB ? 'ripoB' : side > 1.05 && HC.ripoS ? 'ripoS' : 'ripo',
-      c = HC[n];
+      // never the same finish twice running
+      by = this.lastRipo && this.lastRipo[n] === n ? { ripo: 'ripoK', ripoS: 'ripoT', ripoB: 'ripoC' }[n] : n,
+      c = HC[by];
+    (this.lastRipo = this.lastRipo || {})[n] = by;
     this.yaw = y;
-    this.start(n, 18);
+    this.start(n, 18, by);
     this.last = null;
     this.rf = f;
     const d = f.ripR * (c.near || 1);

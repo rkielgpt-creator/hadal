@@ -17,6 +17,10 @@ const p = G.player,
 for (const k of ['hitL', 'hitR', 'hitG']) same('hit', k, 'plays by other rules');
 same('stagger', 'staggerT', 'plays by other rules');
 same('roll', 'rollL', 'plays by other rules');
+for (const [a, b] of [['ripo', 'ripoK'], ['ripoS', 'ripoT'], ['ripoB', 'ripoC']]) {
+  same(a, b, 'plays by other rules');
+  for (const k of ['stab', 'burn', 'rip', 'dmg', 'chain', 'hit', 'near']) need(JSON.stringify(HC[a][k]) === JSON.stringify(HC[b][k]), `${b} finishes by other rules: ${k}`);
+}
 const struck = (rel, kind) => {
   p.reset([1.1, 0, 14.5], 0.1);
   p.hp = 100;
@@ -64,5 +68,16 @@ for (let i = 0; i < 480; i++) {
   was = n;
 }
 need(times === 1, 'cleared the blade ' + times + ' times');
+G.clearFoes();
+const e = await G.spawnFoe('hollow', { x: 1.1, z: 16.5, yaw: 3.2 }),
+  ends = [];
+for (let i = 0; i < 4; i++) {
+  e.yaw = yawOf(e.pos, p.pos);
+  e.hp = e.maxHp;
+  p.riposte(e);
+  ends.push(now());
+  p.stop();
+}
+need(ends[0] !== ends[1] && ends[1] !== ends[2] && ends[0] === ends[2] && ends.length === 4, 'the same finish twice running: ' + ends);
 if (App.err) throw Error(App.err);
 return 'hero moves ok';
