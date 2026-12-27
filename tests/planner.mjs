@@ -15,8 +15,10 @@ assert.equal(JSON.parse(index.match(/id="hadal-version">([^<]+)/)[1]).version, '
 const files = [...index.matchAll(/<script defer src="js\/(.*?)\.js"/g)].map(m => m[1])
   .filter(s => /^(core\/(math|registry)|gen\/|regions\/|rooms\/)/.test(s) && s !== 'gen/host');
 const code = files.map(s => read('js/' + s + '.js')).join('\n');
-const old = vm.runInThisContext('(function(self,window){' + code + '\nreturn Realm;})', { filename: 'published-0.4.js' })({}, {});
-const { Realm, Chance, gmix } = load();
+const { Realm: old, Rooms: then } = vm.runInThisContext('(function(self,window){' + code + '\nreturn {Realm,Rooms};})', { filename: 'published-0.4.js' })({}, {});
+const { Realm, Rooms, Chance, gmix } = load();
+// The planner is compared, not what it plans with: rooms and ways added since 0.4 sit this one out
+for (const id in Rooms.defs) if (!then.defs[id]) delete Rooms.defs[id];
 const maps = [];
 for (let i = 0; i < +N; i++) for (const id of ['shoal', 'parish', 'kelp']) for (const order of ['forward', 'side', 'random']) {
   maps.push({ id, seed: [0, 0xffffffff, 168, 186, 303, 416][i] ?? gmix(i, 87), order });

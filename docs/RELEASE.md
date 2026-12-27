@@ -14,7 +14,7 @@ Open [the development game](http://127.0.0.1:8000/dev.html). After adding script
 
 The route planner stores its seed, mandatory stops, actual choices and unfinished previews. Each room and road rebuilds from its recorded geometry and independent streams of random numbers. The approach to an unopened fork is already solid. A road can only enter the part of an older room left free for it. The chart uses those records even after the renderer unloads distant terrain.
 
-- Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the six new rooms. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
+- Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the rooms added since. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
 - Run `node tests/planner.mjs 100 3` to compare decisions, restored forks and collision tests with 0.4. Use `node tests/terrain_parity.mjs` to compare terrain buffers on the same saved rooms. Use `node tests/waymarks.mjs` to measure the extra scenery and check that it leaves gameplay intact.
 - Run `node tests/atlas.mjs 150 --compare` to trace return routes in complete charts and compare the distance fields and each contour point with 0.4. Use `node tools/dry.mjs tests/course.js --seed 112` to check locked gates, holes, chart controls and save restoration.
 - Run `node tests/routes.mjs 1000` for three exploration orders in each region. Run `node tests/seams.mjs` to check road ownership.
