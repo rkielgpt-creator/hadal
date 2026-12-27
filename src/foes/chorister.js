@@ -945,6 +945,7 @@ class DrownedCloth {
     cap(2, 15, 16, 0.085);
     cap(3, 19, 20, 0.085);
     cap(4, 1, 2, 0.13);
+    if (this.chest) cap(5, 2, 4, this.chest); // hair lies on the shoulders and back
     // the current that moves it, a little different for each strip
     const W = this.W,
       wx = drift(t * 0.31 + 3) * 1.7 * calm,
@@ -960,7 +961,7 @@ class DrownedCloth {
       for (let k = 0; k < N; k++) {
         drownedMove(p, q, n, m, h, exp(-3.4 * h), -3.4, W);
         drownedHold(p, this.l, n, m);
-        drownedPush(p, n, m, C, 5);
+        drownedPush(p, n, m, C, this.chest ? 6 : 5);
         drownedHold(p, this.l, n, m);
       }
     const fl = floor + 0.02;
@@ -1280,8 +1281,8 @@ class Chorister extends Walker {
           const p = this.rig.attach(5, [0, 1.9, 0.2]),
             big = this.voicePart === 'bass';
           Snd.play('choirWail', { p: this.pos, r: this.note });
-          FX.dome(p, big ? 4 : 3, [0.5, 1.7, 1.6], 0.5);
-          FX.flash(p, 1.6, [0.7, 1.9, 1.8], 0.3);
+          FX.dome(p, big ? 4 : 3, this.cryC || [0.5, 1.7, 1.6], 0.5);
+          FX.flash(p, 1.6, this.cryC || [0.7, 1.9, 1.8], 0.3);
           this.shock(this.pos, { speed: 9, max: big ? 4.2 : 3.2, dmg: m.dmg, kind: big ? 'heavy' : 'light', w: 1.1 });
           G.shake(0.25);
         });
