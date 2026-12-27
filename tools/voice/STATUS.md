@@ -5,7 +5,7 @@ Paused by Ryan’s decision, not finished. Everything is saved on the branch `cl
 **Works**
 
 - `tools/voice` records Isaude’s lines in her old voice, the one Ryan prefers. It was measured against the first fifteen recordings: same sound, pitch, pace and rope.
-- All 503 of her lines are recorded, in `assets/voice` (13 MB). A speech recogniser that has never seen the script wrote down 450 of them without a mistake. The rest differ in a word or two. Of those, the first 26 were looked at one by one: nearly all are spellings of the same sound (“weight” and “wait”) or names. “Clerk” and “Saint Ebb” were easy to mishear, and those five lines have been done again.
+- All 503 of her lines are recorded, in `assets/voice` (13 MB). A speech recogniser that has never seen the script wrote down 455 of them without a mistake. In 44 it heard one or two words differently, in 4 lines three or four (isa.two.5, isa.trick.sinker, isa.see.penitent, isa.n.lower: look at these first). The first 26 of these were looked at one by one, the others not yet: nearly all are spellings of the same sound (“weight” and “wait”) or names. “Clerk” and “Saint Ebb” were easy to mishear, and those five lines have been done again.
 - The melody of the first 130 lines was checked: statements come down at the end, yes-or-no questions go up.
 - The game plays a recording only while the script still says the same words (`src/audio/voice.js`), and `tools/prepare.py` packs them by place.
 - The opening was heard in the running game with an earlier set of recordings: every word arrives over the sea and the music.
