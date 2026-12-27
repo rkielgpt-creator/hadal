@@ -4,7 +4,7 @@
   "core": ["math", "registry", "gl", "textures", "gore_glsl", "shaders", "render", "fx", "impact", "anim"],
   "world": ["world"],
   "actors": ["clips", "rig", "gait", "motion", "cape", "heroart", "herobody", "growth", "cast", "player"],
-  "foes": ["foe", "kit_body", "kit_fall", "kit_mind", "kit_creature", "kit_walker", "kit_beast"],
+  "foes": ["foe", "kit_body", "kit_fall", "kit_mind", "kit_creature", "kit_walker", "kit_beast", "kit_paws"],
   "game": ["game"],
   "ui": ["letters", "input", "ui"]
  },
