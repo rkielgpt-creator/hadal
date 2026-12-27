@@ -346,6 +346,7 @@ else {
   if (+(env.KEEP || 0)) {
     a = await send('/take', j);
     if (!a) {
+      fs.rmSync(door, { force: true }); // one that died without closing leaves its door standing
       spawn(process.execPath, [self, '--serve'], { detached: true, stdio: 'ignore' }).unref();
       for (let i = 0; i < 100 && !fs.existsSync(door); i++) await new Promise(r => setTimeout(r, 100));
       a = await send('/take', j);
