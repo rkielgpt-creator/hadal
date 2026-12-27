@@ -293,12 +293,12 @@ const TAM_MOVES = {};
     [0, al2],
     [0.26, { hip: [0.06, -0.12, -0.04], hipR: [6, 18, 0], back: [12, 30, 4], head: [-14, -36, 0], two: 0, L: [1.0, 2.2, -0.12], elL: 40, wL: [20, 0, 20], fist: 0.25, R: [-0.82, 1.7, 0.28], ham: [40, -120, 0], elR: 44, puff: 0.8 }],
     [0.4, { hip: [0.08, -0.13, -0.06], hipR: [6, 24, 0], back: [12, 38, 5], head: [-14, -46, 0], jaw: 10, two: 0, L: [1.0, 2.3, -0.24], elL: 34, wL: [28, 0, 26], fist: 0.15, R: [-0.84, 1.7, 0.26], ham: [38, -124, 0], elR: 42, puff: 1.2 }],
-    [0.5, { hip: [0, -0.14, 0.08], hipR: [9, 0, 0], back: [16, 4, 0], head: [-16, -6, 0], jaw: 26, two: 0, L: [0.66, 1.9, 0.86], elL: 66, wL: [-20, 0, -10], fist: 0.3, lf: [0.29, 0, 0.5] }],
-    [0.58, { hip: [-0.04, -0.14, 0.1], hipR: [9, -14, 0], back: [16, -18, -3], head: [-15, 16, 0], two: 0, L: [0.12, 1.7, 0.86], elL: 78, wL: [-30, 0, -30], fist: 0.45 }],
-    [0.7, { hip: [-0.06, -0.13, 0.08], hipR: [8, -24, 0], back: [15, -32, -4], head: [-14, 34, 0], jaw: 6, two: 0, L: [-0.26, 1.6, 0.62], elL: 84, wL: [-20, 0, -30], fist: 0.5 }],
+    [0.5, { hip: [0, -0.14, 0.08], hipR: [9, 0, 0], back: [16, 4, 0], head: [-16, -6, 0], jaw: 26, two: 0, L: [0.68, 1.96, 1.0], elL: 66, wL: [-20, 0, -10], fist: 0.25, lf: [0.29, 0, 0.5] }],
+    [0.58, { hip: [-0.04, -0.14, 0.1], hipR: [9, -14, 0], back: [16, -18, -3], head: [-15, 16, 0], two: 0, L: [0.14, 1.72, 1.08], elL: 78, wL: [-30, 0, -30], fist: 0.4 }],
+    [0.7, { hip: [-0.06, -0.13, 0.08], hipR: [8, -24, 0], back: [15, -32, -4], head: [-14, 34, 0], jaw: 6, two: 0, L: [-0.3, 1.6, 0.74], elL: 84, wL: [-20, 0, -30], fist: 0.5 }],
     [1.35, al2],
   ], { root: [[0, 0], [0.38, -0.05], [0.56, 0.75]], reach: 1.3, stop: 0.6, hit: [[0.51, 0.69]], dmg: 18, kind: 'light', uses: 'armL', peak: 0.38, release: 0.45, hand: 1,
-    use: { near: 0, far: 1.5, arc: 1.3, w: 1.1, cost: 10, cool: 3, tags: ['answer', 'punish'], when: two }, next: { first: 0.6, third: 0.7, stamp: 0.5 }, link: 0.76 });
+    use: { near: 0, far: 1.9, arc: 1.3, w: 1.1, cost: 10, cool: 3, tags: ['answer', 'punish'], when: two }, next: { first: 0.6, third: 0.7, stamp: 0.5 }, link: 0.76 });
   // five fingers of it
   K2('fling', 1.8, [
     [0, al2],
@@ -308,7 +308,7 @@ const TAM_MOVES = {};
     [0.78, { hip: [-0.04, -0.15, 0.1], hipR: [11, -14, 0], back: [22, -16, -3], head: [-18, 16, 0], two: 0, L: [0.3, 1.86, 0.94], elL: 80, wL: [-50, 0, 0], fist: 0, puff: -1 }],
     [1.05, { hip: [-0.04, -0.14, 0.08], hipR: [10, -16, 0], back: [20, -18, -3], jaw: 6, two: 0, L: [0.2, 1.66, 0.8], elL: 76, wL: [-40, 0, 0], fist: 0.3 }],
     [1.8, al2],
-  ], { feet: 1, hit: [[0.66, 0.67]], edge: false, dmg: 0, parry: false, swing: false, uses: 'armL', peak: 0.52, release: 0.62, track: 1.5, trail: false,
+  ], { feet: 1, hit: [[0.72, 0.73]], edge: false, dmg: 0, parry: false, swing: false, uses: 'armL', peak: 0.52, release: 0.64, track: 1.5, trail: false,
     use: { near: 2.6, far: 12, arc: 0.8, w: 1, cost: 10, cool: 5, tags: ['chase', 'opener'], when: two } });
   // it was going to come out sooner or later
   K2('stream', 4.7, [

@@ -44,5 +44,9 @@ export default () => {
     const a = 6.28 * hash(i, 1, 3), n = [sin(a), cos(a), 0], z = Z + 0.3 * (hash(i, 2, 3) - 0.35), r = z > Z + 0.17 ? 0.066 : Math.sqrt(max(0, 1 - ((z - Z) / 0.205) ** 2)) * RB;
     L.push(cut(box(V.add(V.mul(n, r + 0.0045), [0, 0, z]), [0.03, 0.0075, 0.0055], 0.001, { to: n, side: V.norm([cos(a), -sin(a), 2 * hash(i, 4, 3) - 1]), paint: { ...BRASS, c: [0.62, 0.42, 0.18] } }), { k: 0.003 }));
   }
-  return make(new Group(L, { k: 0.003 }), { h: 0.0052, tris: 3600, tris2: 420, name: 'tamsin, clapper', edge: 0.16, hue: 0.1, ao: 0.25 });
+  // where it glows when it has been in the fire: white at the ball, and less and less towards the hand
+  return make(new Group(L, { k: 0.003 }), { h: 0.0052, tris: 3600, tris2: 420, name: 'tamsin, clapper', edge: 0.16, hue: 0.1, ao: 0.25, touch: v => {
+    const [x, y, z] = v.p;
+    v.glow = smooth(0.42, 1.24, z) ** 1.7 * (0.86 + 0.14 * noise(x * 16, y * 16, z * 16, 21));
+  } });
 };

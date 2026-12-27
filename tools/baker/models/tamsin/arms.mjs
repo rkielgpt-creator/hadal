@@ -136,7 +136,7 @@ export default () => {
   const ax = V.norm(V.sub(flip(W), flip(E)));
   for (const i of [0, 1, 2]) R.push(ring(RF(0.8 + 0.042 * i, 0, 0), 0.06 - 0.002 * i, 0.0145, { to: V.norm(V.add(ax, [0.04 * (i - 1), 0.05 * (i % 2), 0.08 * (1 - i)])), paint: HIDE, bone: J.twiR, k: 0.005 }));
   R.push(box(RF(0.845, 1.6, 0.069), [0.022, 0.024, 0.007], 0.004, { to: ax, side: T, paint: IRON, bone: J.twiR, k: 0.002 }));
-  const A = make(new Group(left, { k: 0.02 }), { h: 0.0052, tris: 3000, tris2: 330, name: 'tamsin, left arm', edge: 0.032, hue: 0, ao: 0.3 }), G = make(new Group(glove(), { k: 0.004 }), { h: 0.0046, tris: 4300, tris2: 420, name: 'tamsin, gauntlet', edge: 0.034, hue: 0, ao: 0.25 });
-  const B = make(new Group(R, { k: 0.02 }), { h: 0.0046, tris: 6400, tris2: 650, name: 'tamsin, right arm', edge: 0.032, hue: 0, ao: 0.3 });
+  const A = make(new Group(left, { k: 0.02 }), { h: 0.0052, tris: 3000, tris2: 330, name: 'tamsin, left arm', edge: 0.032, hue: 0, ao: 0.3 }), G = make(new Group(glove(), { k: 0.004 }), { h: 0.0046, tris: 3600, tris2: 420, name: 'tamsin, gauntlet', edge: 0.034, hue: 0, ao: 0.25 });
+  const B = make(new Group(R, { k: 0.02 }), { h: 0.0046, tris: 5400, tris2: 650, name: 'tamsin, right arm', edge: 0.032, hue: 0, ao: 0.3 });
   return join(A, G, B);
 };

@@ -57,9 +57,10 @@ class Tamsin extends Beast {
       },
       feet: { homes: [[0.25, 0.06], [-0.25, -0.06]], phase: [0, 0.5], stride: s => 1.0 + 0.42 * s, duty: [0.66, 0.48], lift: [0.09, 0.17], reach: 0.27, twist: 0.5, quick: 0.36, max: 1.05, toe: 0.2, span: 0.62, run: [2.4, 4.2] },
     });
+    this.stance = 0; // `stance` above is the pose she stands in, and Foe takes it for how much of her balance is gone
     const rim = 0.34;
     this.act.rim = rim;
-    this.ham = { mesh: assets.tamHammer, m: m4(), em: 0, rim };
+    this.ham = { mesh: assets.tamHammer, m: m4(), em: 0, emc: [1.9, 0.8, 0.28], rim };
     this.lad = { mesh: assets.tamLadle, m: m4(), em: 1, rim };
     this.melt = { mesh: assets.tamMelt, m: m4(), em: 1, rim: 0, noShadow: true };
     this.glove = { mesh: assets.tamGlove, skin: 1, row, em: 1, rim, hide: true };
@@ -372,6 +373,11 @@ class Tamsin extends Beast {
           v = rnd(2.6, 4.2);
         this.throw_([g[0], g[1] + 0.12, g[2]], [sin(a) * v, rnd(2.6, 4.4), cos(a) * v], 0.045, 0);
       }
+      for (let i = 0; i < 16 * FX.q; i++) {
+        const a = rnd(TAU),
+          v = rnd(1.4, 4.2) * big;
+        FX.lick([g[0] + sin(a) * 0.2, g[1] + 0.1, g[2] + cos(a) * 0.2], [sin(a) * v, rnd(0.6, 2.6), cos(a) * v], rnd(0.4, 0.8) * big, rnd(0.28, 0.6), { d: 3.4, st: 0.05 });
+      }
       G.light([g[0], g[1] + 0.8, g[2]], [4.5, 1.4, 0.3], 9, 0.5);
     }
     if (m.crack) this.fissure(g);
@@ -388,8 +394,9 @@ class Tamsin extends Beast {
       n = min(6, 1 + ((vdist(l, b) / 0.16) | 0));
     for (let i = 0; i < n; i++) {
       const p = vlerp(l, b, (i + random()) / n);
-      FX.add({ p: vadd(p, [rnd(-0.1, 0.1), rnd(-0.1, 0.1), rnd(-0.1, 0.1)]), v: [rnd(-0.3, 0.3), rnd(0, 0.8), rnd(-0.3, 0.3)], t: 1, a: 0, s: rnd(0.1, 0.18), s1: rnd(0.3, 0.55), c: [1.9, 0.5, 0.08], l: rnd(0.16, 0.34), d: 3, w: rnd(-2, 2) });
+      FX.lick(vadd(p, [rnd(-0.08, 0.08), rnd(-0.08, 0.08), rnd(-0.08, 0.08)]), vadd(vmul(vsub(b, l), rnd(6, 16)), [rnd(-0.3, 0.3), rnd(0.1, 0.9), rnd(-0.3, 0.3)]), rnd(0.26, 0.5), rnd(0.2, 0.42), { d: 4, g: 2.6, st: 0.05 });
     }
+    if (random() < dt * 26 * FX.q) FX.add({ p: l, v: [rnd(-0.3, 0.3), rnd(0.4, 1.2), rnd(-0.3, 0.3)], t: 1, s: 0.2, s1: rnd(0.5, 0.9), c: [0.052, 0.026, 0.014], a: 0.4, l: rnd(0.6, 1.1), d: 1.5, fi: 0.4 });
     if (random() < dt * 60) Spill.burst(b, vnorm(vsub(b, l)), { blood: 'slag', amount: 0.3, speed: 2.4, wide: 0.8 });
     this.seared = b.slice();
     this.spun += hypot(b[0] - l[0], b[2] - l[2]);
@@ -438,6 +445,15 @@ class Tamsin extends Beast {
       q = Watch.at(0.12) || {};
     return [p[0] + clamp(q.vx || 0, -4, 4) * t, p[1], p[2] + clamp(q.vz || 0, -4, 4) * t];
   }
+  // the ground lets go of what is under it
+  gout(p, s = 1) {
+    const n = 9 * FX.q;
+    for (let i = 0; i < n; i++) {
+      const u = random();
+      FX.lick(vadd(p, [rnd(-0.14, 0.14), rnd(0, 0.1), rnd(-0.14, 0.14)]), [rnd(-0.6, 0.6), rnd(1.6, 6.2) * s, rnd(-0.6, 0.6)], (0.85 - 0.4 * u) * s, rnd(0.3, 0.62), { d: 2.6, g: 1.2, st: 0.09 });
+    }
+    for (let i = 0; i < 3 * FX.q; i++) FX.add({ p: vadd(p, [rnd(-0.2, 0.2), rnd(0.6, 1.8) * s, rnd(-0.2, 0.2)]), v: [rnd(-0.4, 0.4), rnd(0.8, 2), rnd(-0.4, 0.4)], t: 1, s: 0.3, s1: rnd(0.8, 1.5), c: [0.052, 0.026, 0.014], a: 0.5, l: rnd(0.9, 1.7), d: 1.2, fi: 0.4, w: rnd(-1, 1) });
+  }
   // the floor opens towards him, a step at a time
   fissure(g) {
     const a = this.yaw + clamp(wrapA(yawOf(this.pos, G.player.pos) - this.yaw), -0.5, 0.5),
@@ -452,7 +468,7 @@ class Tamsin extends Beast {
       if (hypot(p[0] - this.mid[0], p[2] - this.mid[2]) > 14.5) break;
       this.soon(0.05 + 0.075 * i, () => {
         const s = 0.8 + 0.4 * random();
-        FX.column(p, 0.34 * s, 2.0 * s, [2.4, 0.6, 0.08], 0.42);
+        this.gout(p, s);
         Spill.burst(vadd(p, [0, 0.1, 0]), vnorm(vadd([0, 1, 0], vmul(d, 0.25))), { blood: 'slag', amount: 1.5, speed: 5.2, wide: 0.3 });
         FX.sparks(vadd(p, [0, 0.1, 0]), 10, [0, 1, 0], [3.2, 1.2, 0.3], 7);
         Debris.throwChips(p, [0, 1.3, 0], 'stone', 5);
@@ -496,7 +512,7 @@ class Tamsin extends Beast {
     this.at(2.12, 'heave', () => {
       this.gust = 1.2;
       const p = this.sk.attach(TB.chest, [0.3, 3.13, -0.33]);
-      for (let i = 0; i < 14; i++) FX.add({ p, v: [rnd(-0.5, 0.5), rnd(1.4, 3), rnd(-0.5, 0.5)], t: 1, s: 0.1, s1: rnd(0.5, 0.9), c: [0.03, 0.024, 0.022], a: 0.5, l: rnd(1, 1.9), d: 1.1, fi: 0.1 });
+      for (let i = 0; i < 14; i++) FX.add({ p, v: [rnd(-0.5, 0.5), rnd(1.4, 3), rnd(-0.5, 0.5)], t: 1, s: 0.1, s1: rnd(0.5, 0.9), c: [0.05, 0.028, 0.018], a: 0.5, l: rnd(1, 1.9), d: 1.1, fi: 0.1 });
       FX.embers(p, 16, 2);
     });
   }
@@ -558,7 +574,7 @@ class Tamsin extends Beast {
     });
   }
   on_fling() {
-    this.at(0.66, 'throw', () => {
+    this.at(0.72, 'throw', () => {
       const a = this.lp,
         y = yawOf(a, this.ahead(0.35)),
         d = clamp(dist2(a, G.player.pos), 2.4, 11),
@@ -581,7 +597,11 @@ class Tamsin extends Beast {
     if (this.ct < 0.44 || this.ct > 0.74) return;
     const p = this.lp;
     if (Wounds.level !== 'none') this.gush[0] = Spill.rope(this.gush[0] === undefined ? -1 : this.gush[0], Spill.id('slag'), p, [rnd(-0.5, 0.5), rnd(-0.2, 0.6), rnd(-0.5, 0.5)], 0.022, 1.2);
-    for (let i = 0; i < 2; i++) FX.add({ p: vadd(p, [rnd(-0.1, 0.1), rnd(-0.1, 0.1), rnd(-0.1, 0.1)]), v: [0, rnd(0.2, 0.9), 0], t: 1, a: 0, s: 0.12, s1: rnd(0.3, 0.5), c: [1.9, 0.5, 0.08], l: rnd(0.15, 0.3), d: 3 });
+    this.at(0.44, 'reach', () => (this.pawed = null));
+    const was = this.pawed || p,
+      run = vsub(p, was);
+    this.pawed = p.slice();
+    for (let i = 0; i < 2; i++) FX.lick(vadd(vlerp(was, p, random()), [rnd(-0.07, 0.07), rnd(-0.07, 0.07), rnd(-0.07, 0.07)]), vadd(vmul(run, rnd(6, 16)), [0, rnd(0.2, 0.9), 0]), rnd(0.18, 0.34), rnd(0.16, 0.3), { d: 4, g: 2.4, st: 0.06 });
     this.at(0.6, 'drop', () => Scald.pour(p[0], p[2], 0.34, { foe: this, dmg: 6, time: 2.4 }));
   }
   on_toll(dt) {
@@ -602,7 +622,7 @@ class Tamsin extends Beast {
           FX.flash([c[0], c[1] + L.lip + 0.4, c[2]], 2.6, [0.6, 0.42, 0.24], 0.3, 5);
           for (let j = 0; j < 20 * FX.q; j++) {
             const a = rnd(TAU);
-            FX.add({ p: [c[0] + sin(a) * PEAL.rim, c[1] + L.lip, c[2] + cos(a) * PEAL.rim], v: [rnd(-0.2, 0.2), rnd(-1.6, -0.3), rnd(-0.2, 0.2)], t: 1, s: 0.06, s1: rnd(0.2, 0.5), c: [0.08, 0.06, 0.05], a: 0.4, l: rnd(0.8, 1.6), d: 1 });
+            FX.add({ p: [c[0] + sin(a) * PEAL.rim, c[1] + L.lip, c[2] + cos(a) * PEAL.rim], v: [rnd(-0.2, 0.2), rnd(-1.6, -0.3), rnd(-0.2, 0.2)], t: 1, s: 0.06, s1: rnd(0.2, 0.5), c: [0.15, 0.085, 0.05], a: 0.4, l: rnd(0.8, 1.6), d: 1 });
           }
         });
     });
@@ -641,7 +661,7 @@ class Tamsin extends Beast {
     }
     // the tongue in the middle of it is clear and nearly white, and the end of it is smoke
     for (let i = some(0.9 * jet); i > 0; i--) FX.lick(a, vmul(d, rnd(9, 12)), rnd(0.2, 0.32), rnd(0.12, 0.2), { c: [1.5, 1.7, 2.2], d: 0.5, g: 0, st: 0.12 });
-    for (let i = some(0.5 * jet); i > 0; i--) FX.add({ p: vmad(a, d, rnd(1.6, 3)), v: vadd(vmul(d, rnd(1.2, 2.6)), [rnd(-0.4, 0.4), rnd(0.7, 1.7), rnd(-0.4, 0.4)]), t: 1, s: 0.3, s1: rnd(0.9, 1.6), c: [0.028, 0.02, 0.016], a: 0.5, l: rnd(0.8, 1.5), d: 1.3, fi: 0.35, w: rnd(-1, 1) });
+    for (let i = some(0.5 * jet); i > 0; i--) FX.add({ p: vmad(a, d, rnd(1.6, 3)), v: vadd(vmul(d, rnd(1.2, 2.6)), [rnd(-0.4, 0.4), rnd(0.7, 1.7), rnd(-0.4, 0.4)]), t: 1, s: 0.3, s1: rnd(0.9, 1.6), c: [0.052, 0.026, 0.014], a: 0.5, l: rnd(0.8, 1.5), d: 1.3, fi: 0.35, w: rnd(-1, 1) });
     for (let i = some(0.7 * jet); i > 0; i--) FX.add({ p: a, v: vadd(vmul(d, rnd(5, 13)), [rnd(-1.6, 1.6), rnd(-0.6, 2.4), rnd(-1.6, 1.6)]), t: 2, s: rnd(0.006, 0.014), c: [3, 1.4, 0.4], l: rnd(0.4, 1), g: -5, d: 1.3, st: 0.35, fl: World.height(a[0], a[2]) + 0.02 });
     if (random() < 0.5 * jet) FX.embers(vmad(a, d, rnd(0.4, 2.8)), 1, 2);
     FX.glows.push({ p: vmad(a, d, 0.1), s: 0.55 * k, c: [1.5 * k, 0.55 * k, 0.12 * k] }, { p: vmad(a, d, 1.6), s: 2.1 * k, c: [0.34 * k, 0.09 * k, 0.012 * k] });
@@ -729,7 +749,7 @@ class Tamsin extends Beast {
       if (random() < dt * 30 * FX.q) {
         const a = rnd(TAU),
           r = rnd(0.4, 2.5);
-        FX.add({ p: [L.at[0] + sin(a) * r, L.at[1] + L.lip, L.at[2] + cos(a) * r], v: [0, rnd(-1, -0.2), 0], t: 1, s: 0.05, s1: rnd(0.2, 0.4), c: [0.09, 0.07, 0.055], a: 0.4, l: rnd(0.8, 1.5), d: 0.6, g: -2 });
+        FX.add({ p: [L.at[0] + sin(a) * r, L.at[1] + L.lip, L.at[2] + cos(a) * r], v: [0, rnd(-1, -0.2), 0], t: 1, s: 0.05, s1: rnd(0.2, 0.4), c: [0.17, 0.095, 0.056], a: 0.4, l: rnd(0.8, 1.5), d: 0.6, g: -2 });
       }
       return;
     }
@@ -792,7 +812,7 @@ class Tamsin extends Beast {
     for (let i = 0; i < 30 * FX.q; i++) {
       const a = rnd(TAU),
         v = rnd(2, 5);
-      FX.add({ p: [c[0] + sin(a) * 2.5, c[1] + 0.1, c[2] + cos(a) * 2.5], v: [sin(a) * v, rnd(0.2, 1.6), cos(a) * v], t: 1, s: rnd(0.2, 0.4), s1: rnd(0.8, 1.7), c: [0.075, 0.058, 0.046], a: 0.5, l: rnd(0.9, 1.8), d: 1.9, fi: 0.05 });
+      FX.add({ p: [c[0] + sin(a) * 2.5, c[1] + 0.1, c[2] + cos(a) * 2.5], v: [sin(a) * v, rnd(0.2, 1.6), cos(a) * v], t: 1, s: rnd(0.2, 0.4), s1: rnd(0.8, 1.7), c: [0.15, 0.08, 0.046], a: 0.5, l: rnd(0.9, 1.8), d: 1.9, fi: 0.05 });
     }
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU;
@@ -845,7 +865,7 @@ class Tamsin extends Beast {
     if (t > 2.92 && t < 3.8) {
       this.gust = max(this.gust, 1.6);
       if (random() < dt * 24) Spill.burst(a, this.maw(0.2), { blood: 'slag', amount: 0.7, speed: 3, wide: 0.8 });
-      if (random() < dt * 50 * FX.q) FX.add({ p: vadd(a, [rnd(-0.2, 0.2), rnd(-0.1, 0.2), rnd(-0.2, 0.2)]), v: vadd(vmul(this.maw(), 0.7), [0, rnd(0.8, 2), 0]), t: 1, a: 0, s: 0.14, s1: rnd(0.4, 0.8), c: [2, 0.5, 0.08], l: rnd(0.3, 0.6), d: 1.5, w: rnd(-2, 2) });
+      if (random() < dt * 50 * FX.q) FX.lick(vadd(a, [rnd(-0.16, 0.16), rnd(-0.1, 0.16), rnd(-0.16, 0.16)]), vadd(vmul(this.maw(), rnd(0.6, 2)), [0, rnd(0.8, 2.2), 0]), rnd(0.35, 0.75), rnd(0.3, 0.6));
     }
     this.at(3.72, 'hand', () => {
       this.phase = 2;
@@ -948,7 +968,7 @@ class Tamsin extends Beast {
     const p = this.sk.attach(TB.chest, [0.303, 3.14, -0.336]),
       k = this.dead ? max(0, 1 - this.deadT / 6) : 1;
     if (random() < dt * (5 + 14 * max(0, this.heart)) * k * FX.q)
-      FX.add({ p, v: [rnd(-0.1, 0.1), rnd(0.5, 1.1), rnd(-0.1, 0.1)], t: 1, s: 0.05, s1: rnd(0.35, 0.7), c: [0.022, 0.019, 0.018], a: 0.42, l: rnd(1.4, 2.6), d: 0.5, fi: 0.15, w: rnd(-0.6, 0.6) });
+      FX.add({ p, v: [rnd(-0.1, 0.1), rnd(0.5, 1.1), rnd(-0.1, 0.1)], t: 1, s: 0.05, s1: rnd(0.35, 0.7), c: [0.036, 0.022, 0.016], a: 0.42, l: rnd(1.4, 2.6), d: 0.5, fi: 0.15, w: rnd(-0.6, 0.6) });
     if (random() < dt * 6 * max(0, this.heart - 0.4) * k * FX.q) FX.embers(p, 1, 0.8);
   }
   step(i, f, k) {
@@ -1240,7 +1260,7 @@ class Tamsin extends Beast {
     this.melt.hide = !this.held || this.full < 0.02;
     this.lad.em = this.held ? 0.35 + 0.65 * this.full : 0.2;
     this.melt.em = (0.92 + 0.08 * sin(t * 7)) * life;
-    this.ham.em = this.white * beat * (0.35 + 0.65 * life);
+    this.ham.em = 11 * this.white * this.white * beat * (0.2 + 0.8 * life);
     this.glove.em = (0.9 + 0.12 * sin(t * 9) + 0.5 * this.gust) * life;
     if (this.dead) {
       // bronze, by the time it is over
@@ -1251,10 +1271,13 @@ class Tamsin extends Beast {
       if (this.white > 0.3) FX.glows.push({ p: this.ball, s: 0.75, c: [0.8 * this.white * life, 0.24 * this.white * life, 0.04 * this.white * life] });
       if (!this.glove.hide) {
         FX.glows.push({ p: this.lp, s: 0.5, c: [0.6 * life, 0.18 * life, 0.03 * life] });
+        if (random() < dt * 24 * life * FX.q) FX.lick(vadd(this.lp, [rnd(-0.08, 0.08), rnd(-0.06, 0.08), rnd(-0.08, 0.08)]), vadd(vmul(this.pace || [0, 0, 0], 0.2), [0, rnd(0.3, 0.9), 0]), rnd(0.13, 0.26), rnd(0.2, 0.4), { g: 2.6 });
         if (random() < dt * 5 * life) Spill.bead(Spill.id('slag'), this.lp[0], this.lp[1] - 0.12, this.lp[2], 0, 0, 0, rnd(0.008, 0.016), 2, 0);
       }
       const d = clamp(this.p('door'));
       if (d > 0.2) FX.glows.push({ p: this.hearth, s: 0.8, c: [0.7 * d * life, 0.22 * d * life, 0.04 * d * life] });
+      // and it looks out as soon as anybody opens the door
+      if (d > 0.3 && random() < dt * 22 * d * life * FX.q) FX.lick(vadd(this.hearth, [rnd(-0.1, 0.1), rnd(-0.06, 0.12), rnd(-0.1, 0.1)]), vadd(vmul(this.maw(), rnd(0.1, 0.9)), [0, rnd(0.5, 1.5), 0]), rnd(0.22, 0.46), rnd(0.26, 0.5), { g: 2.4 });
     }
   }
   lights(L) {

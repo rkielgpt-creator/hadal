@@ -79,7 +79,7 @@ function apron() {
   }, { paint: APRON, k: 0.004, bone: J.apr0 }));
   const P = (a, y, o) => [sin(a) * (pk(a, y) + o), y, cos(a) * (pk(a, y) + o) - 0.02];
   L.push(box(P(0.27, 1.23, -0.001), [0.013, 0.075, 0.004], 0.002, { side: [cos(0.27), 0, -sin(0.27)], paint: BRASS, k: 0.001, bone: J.apr0 }), bar(P(0.41, 1.17, 0), P(0.43, 1.285, 0.002), 0.0075, 0.007, { paint: { c: [0.3, 0.05, 0.035], rough: 0.5, lay: LAY.wax, scl: 9 }, k: 0.001, bone: J.apr0 }));
-  return make(new Group(L, { k: 0.003 }), { h: 0.0052, tris: 5200, tris2: 420, name: 'tamsin, apron', edge: 0.05, hue: 0, ao: 0.35 });
+  return make(new Group(L, { k: 0.003 }), { h: 0.0052, tris: 4200, tris2: 420, name: 'tamsin, apron', edge: 0.05, hue: 0, ao: 0.35 });
 }
 // ───── the belt, and what hangs from it
 function belt() {
@@ -103,7 +103,7 @@ function belt() {
     L.push(rope([[0.398, 1.345, 0.06], V.lerp([0.4, 1.34, 0.06], top, 0.5), top], 0.0068, { n: 6, paint: HIDE, k: 0.002, bone: J.bells }));
     L.push(lathe(V.add(top, [0, -r * 2, 0]), [[r * 0.12, r * 1.94], [r * 0.52, r * 1.8], [r * 0.6, r * 1.2], [r * 0.74, r * 0.55], [r * 1.02, r * 0.06]], r * 0.1, { paint: mix(BRASS, { c: [[0.46, 0.29, 0.1], [0.4, 0.22, 0.08], [0.5, 0.36, 0.16]][i] }), k: 0.002, bone: J.bells }), ring(V.add(top, [0, -r * 1.55, 0]), r * 0.62, r * 0.07, { paint: BRASS, k: 0.001, bone: J.bells }), bar(V.add(top, [0, -r * 0.5, 0]), V.add(top, [0.003, -r * 2.05, 0]), 0.004, r * 0.19, { paint: IRON, k: 0.001, bone: J.bells }));
   });
-  return make(new Group(L, { k: 0.003 }), { h: 0.005, tris: 4300, tris2: 420, name: 'tamsin, belt', edge: 0.09, hue: 0.1, ao: 0.35 });
+  return make(new Group(L, { k: 0.003 }), { h: 0.005, tris: 3000, tris2: 420, name: 'tamsin, belt', edge: 0.09, hue: 0.1, ao: 0.35 });
 }
 // ───── the skirt: navy once
 const NAVY = clothOf([0.135, 0.12, 0.125], { lay: LAY.wool, burn: (x, y, z) => smooth(0.33, 0.5, fbm(x * 8, y * 8, z * 8, 3, 91)) * 0.75 });
@@ -125,6 +125,6 @@ const skirt = () => {
 };
 export const fine = p => (p[1] < 0.5 ? 0.9 : 1);
 export default () => {
-  const l = new Group(leg(), { k: 0.004 }), o = { h: 0.0058, tris: 4300, tris2: 480, edge: 0.05, hue: 0, ao: 0.35 };
+  const l = new Group(leg(), { k: 0.004 }), o = { h: 0.0058, tris: 3000, tris2: 480, edge: 0.05, hue: 0, ao: 0.35 };
   return join(make(l, { ...o, name: 'tamsin, left leg' }), make(mirror(l, toR), { ...o, name: 'tamsin, right leg' }), apron(), belt(), skirt());
 };

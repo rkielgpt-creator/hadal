@@ -82,5 +82,5 @@ export default () => {
   for (const s of [-1, 1]) L.push(bar([0.222, 1.72 + s * 0.085 - 0.03, dz - 0.012], [0.222, 1.72 + s * 0.085 + 0.03, dz - 0.012], 0.0145, 0.0145, { paint: DARK, bone: D, k: 0.002 }), box([0.24, 1.72 + s * 0.085, dz - 0.035], [0.02, 0.022, 0.03], 0.004, { paint: DARK, bone: D, k: 0.002 }));
   L.push(box([-0.236, 1.72, dz - 0.02], [0.013, 0.026, 0.035], 0.004, { paint: DARK, bone: D, k: 0.002 }));
   L.push(gate);
-  return make(new Group(L, { k: 0.003 }), { h: 0.0058, tris: 9500, tris2: 900, name: 'tamsin, belly', edge: 0.06, hue: 0.4, ao: 0.4 });
+  return make(new Group(L, { k: 0.003 }), { h: 0.0058, tris: 8000, tris2: 900, name: 'tamsin, belly', edge: 0.06, hue: 0.4, ao: 0.4 });
 };

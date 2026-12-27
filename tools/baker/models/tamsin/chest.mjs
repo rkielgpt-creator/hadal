@@ -130,5 +130,5 @@ export default () => {
     const S0 = [s * 0.47, 2.35, -0.06], E = [s * 0.8, 1.86, -0.115], P = t => V.lerp(S0, E, t), a = s > 0 ? J.armL : J.armR;
     L.push(cut(bar(P(0.71), P(0.95), 0.17, 0.17, { paint: LINEN, bone: a })), cut(drum(P(0.62), 0.2, 0.123, 0.004, { to: V.sub(E, S0), paint: LINEN, bone: a }), { k: 0.006 }), cut(drum(P(0.5), 0.112, 0.085, 0.004, { to: V.sub(E, S0), paint: mix(LINEN, { c: [0.06, 0.05, 0.04] }), bone: a }), { k: 0.006 }));
   }
-  return make(new Group(L, { k: 0.003 }), { h: 0.0058, tris: 12500, tris2: 1300, name: 'tamsin, chest', edge: 0.036, hue: 0.2, ao: 0.4 });
+  return make(new Group(L, { k: 0.003 }), { h: 0.0058, tris: 11000, tris2: 1300, name: 'tamsin, chest', edge: 0.036, hue: 0.2, ao: 0.4 });
 };
