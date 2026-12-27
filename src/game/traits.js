@@ -144,7 +144,7 @@ Traits.add('lampdrunk', {
         const p = G.player;
         if (dist2(p.pos, at) < r + p.r && abs(p.pos[1] - at[1]) < 2) p.takeHit({ dmg: 20, kind: 'heavy', foe: null, parry: false, from: at });
       };
-    FX.ring(at[0], at[2], 0.8);
+    FX.wave(at[0], at[2], 0.8, r, (1.85 * r) / fuse, 0.3); // it gets there as the burst does
     Snd.play('lampFuse', { p: at });
     burn();
   },

@@ -611,8 +611,8 @@ class Player {
       const d = dist2(h.p, this.pos);
       if (d > 15) continue;
       const near = d < this.cast.reach && abs(wrapA(yawOf(this.pos, h.p) - G.cam.yaw)) < 0.62 ? 1 : 0.35,
-        k = near * smooth(15, 10, d) * (0.55 + 0.45 * pow(0.5 + 0.5 * sin(this.t * 2.6 + h.p[0]), 3));
-      FX.glows.push({ p: h.p, s: 0.07 + 0.05 * near, c: [2.2 * k, 1.25 * k, 0.45 * k] }, { p: h.p, s: 0.34, c: [0.3 * k, 0.17 * k, 0.06 * k], t: 6, r: this.t * 0.5 });
+        k = near * smooth(15, 10, d) * (h.hot ? 1.5 + 0.7 * sin(this.t * 11) : 0.55 + 0.45 * pow(0.5 + 0.5 * sin(this.t * 2.6 + h.p[0]), 3));
+      FX.glows.push({ p: h.p, s: (0.07 + 0.05 * near) * (h.hot ? 1.4 : 1), c: [2.2 * k, 1.25 * k, 0.45 * k] }, { p: h.p, s: 0.34, c: [0.3 * k, 0.17 * k, 0.06 * k], t: 6, r: this.t * 0.5 });
     }
   }
   // kneels to rest, and gets up again
@@ -941,7 +941,8 @@ class Player {
           this.low *
           M.dmg *
           (c.heavy ? M.heavy : M.light) *
-          (c.run ? M.run : 1),
+          (c.run ? M.run : 1) *
+          (this.state === 'castR' ? M.haul : 1), // torn out of one he has hauled in
         w = c.win[wi],
         dir = vnorm(vadd(dirY(yawOf(this.pos, f.pos)), [0, 0.15, 0])),
         sw = vsub(b, lb),

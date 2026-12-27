@@ -19,7 +19,7 @@ const MODS = {
   lamp: 1, // reach and strength of the lantern
   flare: 1, // reach of the flare
   cast: 1, // reach of the thrown anchor
-  haul: 1, // what a haul does to them
+  haul: 1, // what it does to them to have the anchor torn out again, and how hard they fly off the chain
   nacre: 1, // what foes leave
   fall: 1, // gravity on him
   slip: 1, // a counter struck out of a last-instant roll

@@ -10,6 +10,7 @@ const MAXP = 1500,
     surf: [],
     flames: [],
     smoke: [], // mouths of chimneys: { p, s: how wide }
+    waves: [], // rings that run out by themselves: { i, x, z, w, r, end, v }
     q: 1,
     init() {
       this.buf = new Float32Array(MAXP * 16);
@@ -105,6 +106,7 @@ const MAXP = 1500,
       }
       if (spent) this.surf = this.surf.filter(s => s.keep || s.t < s.life);
       for (const t of this.trails) t.step(dt);
+      if (this.waves.length) this.runOut(dt);
       Impact.step(dt);
     },
     draw(c) {
@@ -242,13 +244,13 @@ const MAXP = 1500,
       }
     },
     // ── recipes ──
-    sparks(p, n = 14, dir = [0, 1, 0], c = [3.2, 1.7, 0.6], sp = 6) {
+    sparks(p, n = 14, dir = [0, 1, 0], c = [3.2, 1.7, 0.6], sp = 6, star = 0.42) {
       n = (n * this.q) | 0;
       for (let i = 0; i < n; i++) {
         const v = vadd(vmul(dir, rnd(0.3, 1) * sp * 0.6), [rnd(-1, 1) * sp * 0.5, rnd(-0.2, 1) * sp * 0.5, rnd(-1, 1) * sp * 0.5]);
         this.add({ p, v, t: 2, s: rnd(0.008, 0.018), c, l: rnd(0.18, 0.55), g: -9, d: 1.6, st: 0.9, fl: 0.02 });
       }
-      this.add({ p, t: 6, s: 0.42, s1: 0.1, c: vmul(c, 0.9), l: 0.13 });
+      this.add({ p, t: 6, s: star, s1: star * 0.24, c: vmul(c, 0.9), l: 0.13 });
     },
     // creatures bleed luminous brine that falls a moment, then remembers which way is down
     ichor(p, dir, n = 22, c = [0.1, 0.85, 0.8]) {
@@ -282,7 +284,9 @@ const MAXP = 1500,
         });
       this.add({ p, t: 0, s: 0.5, s1: 0.15, c: vmul(c, 1.3), l: 0.16 });
     },
-    dust(p, n = 8, r = 0.5, c = [0.06, 0.085, 0.082]) {
+    // c: left out, it is what lies on the floor of this region
+    dust(p, n = 8, r = 0.5, c) {
+      if (!c) c = vmul(R.silt, 0.228 / (R.silt[0] + R.silt[1] + R.silt[2]));
       n = max(2, (n * this.q) | 0);
       for (let i = 0; i < n; i++) {
         const a = rnd(TAU);
@@ -385,8 +389,9 @@ const MAXP = 1500,
       };
       this.surf.push(s);
     },
+    // A shock ring on ground and water. It stands still at its beginning until whoever holds the handle moves it (R.rings: x, z, radius, strength): for the
+    // ones that hurt, which go at a pace of their own. All others: wave()
     ring(x, z, w = 1) {
-      // travelling shock ring on ground and water; returns handle
       const a = R.rings;
       let k = 0;
       for (let i = 0; i < 4; i++) if (a[i * 4 + 3] < a[k * 4 + 3]) k = i;
@@ -395,6 +400,22 @@ const MAXP = 1500,
       a[k * 4 + 2] = 0.1;
       a[k * 4 + 3] = w;
       return k * 4;
+    },
+    // the same, left to itself: out to `end` metres, slower and fainter as it goes (fade 0: as strong at the end as at the start). It takes 1.85 end / v seconds
+    wave(x, z, w = 1, end = 5, v = 11, fade = 1.5) {
+      const i = this.ring(x, z, w);
+      this.waves.push({ i, x: R.rings[i], z: R.rings[i + 1], w, r: 0.1, end, v, fade });
+    },
+    runOut(dt) {
+      const a = R.rings;
+      this.waves = this.waves.filter(q => {
+        if (a[q.i] !== q.x || a[q.i + 1] !== q.z) return false; // another has begun in its place
+        q.r += q.v * (1 - (0.75 * q.r) / q.end) * dt;
+        const u = q.r / q.end;
+        a[q.i + 2] = q.r;
+        a[q.i + 3] = u < 1 ? q.w * (1 - u) ** q.fade : 0;
+        return u < 1;
+      });
     },
   };
 class Trail {

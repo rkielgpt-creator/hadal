@@ -43,6 +43,15 @@ The anchor hauls a creature with `heft` 0 in to him, and hauls him to one with `
 
 A light one can also be swung round and thrown (`src/actors/flail.js`). A `Walker` needs nothing for that, because its `fall` carries the weight. A `Beast` needs `onSling(o)`: put its chest at `o.p`, let the rest trail away from the hand along `o.out`, and expect `null` when it is down. `hound.js` shows how. `flail: false` keeps a creature on its feet. `node tools/dry.mjs tests/flail.js --seed 112` swings every light creature.
 
+## When something comes down on it
+
+Over some rooms hangs something heavy that the hero can bring down (`src/game/loads.js`). A creature needs nothing for it: small ones are flattened (`src/foes/pressed.js`), big ones thrown aside and left open. Two things it can be asked to do, by anybody:
+
+- `f.gape(p, seconds)`: it stops where it is and looks up at `p`. A `Beast` that has a head should turn it to `this.up`, as `hound.js` does.
+- `f.within = dt => true`: it is inside something. It neither thinks, moves nor is seen until `f.within` is `null` again.
+
+`REGION=kelp node tools/dry.mjs tests/loads.js --seed 112` drops one region's load on it and on others.
+
 ## How he finishes it
 
 When a creature stands open the hero ends it with one great blow, and it is what people remember of the fight. He bends his hips and back and moves his hands until the blade goes through `vital()` (its `core()`, unless it says otherwise), so it always meets. What suits its body is yours to say, with `coup`:
@@ -55,7 +64,7 @@ When a creature stands open the hero ends it with one great blow, and it is what
 
 ## Molten ground
 
-`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is.
+`Scald.pour(x, z, r, { dmg, foe, time })` spills slag that glows, burns whoever stands in it while it is bright, crusts over and goes out; water puts it out. Blood of the kind `slag` leaves glowing stains by itself. `Scald.at(x, z)` says how hot a place is. With `all: true` it burns foes as well as him, wherever it came from; without it, only those who lie in it. Whoever has slag for blood does not feel it.
 
 ## Putting it into the world
 

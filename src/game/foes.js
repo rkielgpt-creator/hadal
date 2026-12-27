@@ -131,10 +131,12 @@ Object.assign(G, {
         gone++;
         continue;
       }
+      if (f.within && f.within(dt)) continue; // shut away somewhere: it is still among the living, but not here
       f.far = !f.keeper && !f.dormant && dist2(f.pos, p.pos) > (f.spot && f.spot.o.far ? f.spot.o.far : FAR);
       if (f.far) continue;
       try {
         f.update(dt);
+        if (f.flat) Pressed.lay(f, dt);
       } catch (e) {
         // one broken creature must not end the descent
         console.error(`[${f.spot ? f.spot.id : f.name}] left the stage:`, e.stack || e);
