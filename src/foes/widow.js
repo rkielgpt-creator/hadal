@@ -22,6 +22,7 @@ const WID = new Dials({
   head: [3, 'deg'], // the same
   rod: [2, 'deg'], // the bracket: + forward and down, and how far it curls the same way
   rodY: [1, 'deg'], // round to her left
+  cast: 1, // how far the lamp flies out in line with it, instead of hanging
   L: 3, // where the wrists of her hands go, in body space, and how much: 0 and they are what she walks on
   R: 3,
   kL: 1,
@@ -30,7 +31,7 @@ const WID = new Dials({
   gR: 1,
   wL: [2, 'deg'], // bent at the wrist, + towards the palm, and the palm turned up
   wR: [2, 'deg'],
-  el: 1, // her elbows: 0 out and up, as she walks on them, 1 hanging as a woman's do
+  el: 1, // her elbows: 0 out and up, as she walks on them, 1 hanging as a woman's do, 2 folded behind her under the veil, where nobody can see how long her arms are
   lap: 1, // both of them folded in her lap, or
   cup: 1, // round the lamp, or
   grab: 1, // on the bracket behind her head, or
@@ -44,12 +45,12 @@ const WID = new Dials({
   loin: [2, 'deg'], // his back: + up off the floor, + round to her left
 });
 const WID_ALL = {
-    y: 0.02, z: 0, pitch: 2, roll: 0, turn: 0, up: -2, low: -3, lick: [0, 0], swell: 0, waist: [9, 0, 0], head: [8, 0, 0], rod: [0, 0], rodY: 0,
+    y: 0.02, z: 0, pitch: 2, roll: 0, turn: 0, up: -2, low: -3, lick: [0, 0], swell: 0, waist: [9, 0, 0], head: [8, 0, 0], rod: [0, 0], rodY: 0, cast: 0,
     L: [0.6, 0.35, 0.6], R: [-0.6, 0.35, 0.6], kL: 0, kR: 0, gL: 0, gR: 0, wL: [0, 0], wR: [0, 0], el: 0, lap: 0, cup: 0, grab: 0, take: 0,
     hL: [0.6, 0.35, -0.8], hR: [-0.6, 0.35, -0.8], khL: 0, khR: 0, ghL: 0, ghR: 0, loin: [0, 0],
   },
   // on her knees, with her hands in her lap
-  WID_REST = { ...WID_ALL, y: -0.27, pitch: 0, up: -8, low: -8, waist: [7, 0, 0], head: [15, 0, 0], rod: [5, 3], kL: 1, kR: 1, el: 1, lap: 1 };
+  WID_REST = { ...WID_ALL, y: -0.27, pitch: 0, up: -8, low: -8, waist: [7, 0, 0], head: [15, 0, 0], rod: [5, 3], kL: 1, kR: 1, el: 2, lap: 1 };
 const WID_ON = WID.pose(WID_ALL),
   WID_EASE = WID.pose(WID_REST);
 const WID_OUT = 3.6; // seconds that water keeps her lamp out
@@ -78,7 +79,7 @@ class Widow extends Beast {
       ease: WID_EASE,
       moves: WID_MOVES,
       loose: {
-        y: [15, 0.55], z: [20, 0.7], pitch: [16, 0.55], roll: [14, 0.6], turn: [18, 0.6], up: [30, 0.5], low: [28, 0.45], lick: [14, 0.35], swell: [11, 0.35], waist: [17, 0.5], head: [15, 0.45], rod: [18, 0.36], rodY: [18, 0.4],
+        y: [15, 0.55], z: [20, 0.7], pitch: [16, 0.55], roll: [14, 0.6], turn: [18, 0.6], up: [30, 0.5], low: [28, 0.45], lick: [14, 0.35], swell: [11, 0.35], waist: [17, 0.5], head: [15, 0.45], rod: [18, 0.36], rodY: [18, 0.4], cast: [30, 1],
         L: [26, 0.65], R: [26, 0.65], kL: [30, 1], kR: [30, 1], gL: [26, 0.8], gR: [26, 0.8], wL: [22, 0.55], wR: [22, 0.55], el: [16, 0.8], lap: [24, 1], cup: [24, 1], grab: [28, 1], take: [22, 1],
         hL: [26, 0.65], hR: [26, 0.65], khL: [30, 1], khR: [30, 1], ghL: [26, 0.8], ghR: [26, 0.8], loin: [16, 0.5],
       },
@@ -657,7 +658,7 @@ class Widow extends Beast {
     K.bend(B.rod + 3, r1 * 0.35, ry * 0.1);
     K.fk(1, B.lamp);
     K.fk(B.edge, B.edge + 8);
-    this.lamp.step(dt, this.yaw + ry * 0.7);
+    this.lamp.step(dt, this.yaw + ry * 0.7, clamp(p('cast')));
     // him. His back heaves as he takes her weight
     K.bend(B.his, p('loin') * 0.5 + 0.06 * go * sin(ph * 2 + 1.8) - pitch * 0.2, p('loin', 1) * 0.5 + 0.12 * go * sin(ph + 0.8));
     K.bend(B.hips, -p('loin') * 0.55 - 0.05 * go * sin(ph * 2 + 1), -0.12 * go * sin(ph));
@@ -676,7 +677,7 @@ class Widow extends Beast {
       cup = clamp(p('cup')),
       grab = clamp(p('grab')),
       take = clamp(p('take')),
-      el = clamp(p('el')),
+      el = clamp(p('el'), 0, 2),
       most = max(lap, cup, grab, take);
     O.yaw = this.yaw;
     O.t = G.time;
@@ -691,7 +692,7 @@ class Widow extends Beast {
       O.grip = p(w);
       O.flex = his ? 0 : p('w' + q);
       O.twist = his ? 0 : p('w' + q, 1);
-      O.elbow = his ? 0 : -1.25 * el;
+      O.elbow = his ? 0 : el;
       if (O.k > 0.003) {
         let x = p(q),
           y = p(q, 1),
@@ -719,7 +720,7 @@ class Widow extends Beast {
           }
           if (grab > 0.003) {
             W = vlerp(W, K.attach(WDB.rod + 1, [sd * 0.03, 1.86 + 0.09 * sd, -0.2]), grab);
-            O.elbow = lerp(O.elbow, 0.5, grab);
+            O.elbow = lerp(O.elbow, -0.4, grab);
           }
           if (take > 0.003) {
             const g = G.player,

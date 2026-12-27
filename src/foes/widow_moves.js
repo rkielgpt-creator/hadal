@@ -14,8 +14,8 @@ const WID_MOVES = {};
   // Somebody has come. She lifts her face, and the lamp goes out to look at his. For a moment she thinks that it is him
   K('notice', 2.7, [
     [0, { ...WID_REST }],
-    [0.4, { y: -0.23, ...shut, lap: 1, waist: [-2, 0, 0], head: [-10, 0, 0], rod: [-4, -4], swell: 0 }],
-    [0.95, { y: -0.17, ...shut, lap: 0, waist: [10, 0, 0], head: [-6, 0, 8], rod: [13, 10], ...both(0.2, 0.96, 0.62, 0.1), R: [-0.12, 0.88, 0.2] }],
+    [0.4, { y: -0.23, ...shut, lap: 1, el: 2, waist: [-2, 0, 0], head: [-10, 0, 0], rod: [-4, -4], swell: 0 }],
+    [0.95, { y: -0.17, ...shut, lap: 0, waist: [10, 0, 0], head: [-6, 0, 8], rod: [13, 10], ...both(0.2, 0.96, 0.62, 0.1), R: [-0.12, 0.88, 0.2], el: 1.2 }],
     [1.35, { y: -0.15, pitch: 1, ...shut, waist: [14, -4, 2], head: [-8, 0, 13], rod: [16, 12], L: [0.12, 1.24, 1.06], R: [-0.08, 0.92, 0.12], gL: -0.15, wL: [-14, 20], swell: 0 }],
     [1.62, { y: -0.15, ...shut, waist: [13, -3, 2], head: [-6, 0, 15], rod: [16, 12], L: [0.12, 1.25, 1.09], gL: -0.1, wL: [-16, 20] }],
     // and it is not
@@ -121,27 +121,28 @@ const WID_MOVES = {};
   // she lays hold of the bracket behind her head with both hands, and casts, as he taught her to
   K('flail', 2.0, [
     [0, all],
-    [0.3, { y: -0.03, pitch: -3, waist: [-8, 0, 0], head: [6, 0, 0], rod: [-14, -10], grab: 0.6, kL: 1, kR: 1, gL: 0.6, gR: 0.6, L: [0.5, 1.6, 0.3], R: [-0.5, 1.6, 0.3], loin: [8, 0] }],
-    [0.62, { y: 0.03, z: -0.12, pitch: -13, waist: [-27, 0, 0], head: [10, 0, 0], rod: [-42, -32], grab: 1, gL: 1, gR: 1, up: 8, low: 4, loin: [14, 0] }],
-    [0.79, { y: 0.05, z: -0.16, pitch: -15, waist: [-31, 0, 0], head: [12, 0, 0], rod: [-48, -36], grab: 1, up: 10, low: 6 }],
-    [0.91, { y: 0, z: 0.06, pitch: 1, waist: [2, 0, 0], head: [4, 0, 0], rod: [12, -26], grab: 1, up: 0, low: 0, loin: [0, 0] }],
-    [1.0, { y: -0.1, z: 0.16, pitch: 9, waist: [24, 0, 0], head: [-6, 0, 0], rod: [38, 14], grab: 1, ...shut, loin: [-6, 0] }],
-    [1.12, { y: -0.12, z: 0.16, pitch: 10, waist: [27, 0, 0], head: [-10, 0, 0], rod: [41, 18], grab: 1 }],
-    [1.42, { y: -0.11, z: 0.12, pitch: 9, waist: [24, 0, 0], head: [-6, 0, 0], rod: [36, 14], grab: 0.9, gL: 0.8, gR: 0.8 }],
-    [1.68, { y: -0.07, pitch: 5, waist: [12, 0, 0], head: [2, 0, 0], rod: [14, 4], grab: 0, L: [0.5, 0.9, 0.7], R: [-0.5, 0.9, 0.7], kL: 1, kR: 1, gL: 0, gR: 0 }],
+    [0.3, { y: -0.03, pitch: -3, waist: [-8, 0, 0], head: [6, 0, 0], rod: [-14, -10], grab: 0.6, kL: 1, kR: 1, gL: 0.6, gR: 0.6, L: [0.5, 1.6, 0.3], R: [-0.5, 1.6, 0.3], loin: [8, 0], cast: 0 }],
+    [0.62, { y: 0.03, z: -0.12, pitch: -13, waist: [-27, 0, 0], head: [10, 0, 0], rod: [-42, -32], grab: 1, gL: 1, gR: 1, up: 8, low: 4, loin: [14, 0], cast: 0.3 }],
+    [0.79, { y: 0.05, z: -0.16, pitch: -15, waist: [-31, 0, 0], head: [12, 0, 0], rod: [-48, -36], grab: 1, up: 10, low: 6, cast: 0.6 }],
+    // the foot of it comes first, and bends it back. Then the end goes over
+    [0.89, { y: 0, z: 0.06, pitch: 1, waist: [6, 0, 0], head: [4, 0, 0], rod: [34, -96], grab: 1, up: 0, low: 0, loin: [0, 0], cast: 1 }],
+    [0.98, { y: -0.1, z: 0.16, pitch: 9, waist: [29, 0, 0], head: [-8, 0, 0], rod: [79, -86], grab: 1, ...shut, loin: [-6, 0], cast: 1 }],
+    [1.1, { y: -0.12, z: 0.16, pitch: 10, waist: [32, 0, 0], head: [-12, 0, 0], rod: [70, -72], grab: 1, cast: 0.7 }],
+    [1.42, { y: -0.11, z: 0.12, pitch: 9, waist: [26, 0, 0], head: [-8, 0, 0], rod: [60, -56], grab: 0.9, gL: 0.8, gR: 0.8, cast: 0.1 }],
+    [1.68, { y: -0.07, pitch: 5, waist: [12, 0, 0], head: [2, 0, 0], rod: [14, 4], grab: 0, L: [0.5, 0.9, 0.7], R: [-0.5, 0.9, 0.7], kL: 1, kR: 1, gL: 0, gR: 0, cast: 0 }],
     [2.0, all],
   ], { root: [[0, 0], [0.76, -0.12], [1.0, 1.05]], reach: 1.75, hit: [[0.89, 1.04]], dmg: 21, slam: 1.0, peak: 0.79,
     use: { near: 1, far: 3.2, arc: 0.5, w: 1, cost: 20, cool: 5, tags: ['opener', 'chase', 'punish'] }, next: { rush: 0.3 }, link: 1.5 });
   // round in one great swing, from her shoulder, and the light goes over every wall there is
   K('sweep', 1.85, [
     [0, all],
-    [0.34, { y: -0.05, turn: 12, roll: -4, waist: [4, 22, 0], head: [2, 4, 0], rod: [8, 4], rodY: 40, L: [0.86, 0.6, 0.1], kL: 0.8, gL: -0.2 }],
-    [0.64, { y: -0.07, turn: 20, roll: -7, waist: [8, 44, -6], head: [6, 10, 0], rod: [30, 10], rodY: 66, L: [0.95, 0.55, -0.2], kL: 1 }],
-    [0.7, { y: -0.07, turn: 21, waist: [9, 46, -7], head: [6, 11, 0], rod: [33, 11], rodY: 69 }],
-    [0.84, { y: -0.1, turn: 0, roll: 0, waist: [16, 2, 0], head: [10, 0, 0], rod: [46, 14], rodY: 4, L: [0.8, 0.5, 0.5], kL: 0.6 }],
-    [0.96, { y: -0.08, turn: -20, roll: 6, waist: [12, -42, 6], head: [8, -14, 0], rod: [40, 12], rodY: -64, kL: 0, R: [-0.9, 0.55, 0.0], kR: 0.7, gR: -0.2 }],
-    [1.12, { turn: -23, roll: 7, waist: [8, -48, 6], head: [6, -16, 0], rod: [28, 8], rodY: -72, R: [-0.95, 0.55, -0.2], kR: 0.8 }],
-    [1.4, { y: -0.05, turn: -12, roll: 3, waist: [6, -24, 0], head: [6, -8, 0], rod: [12, 4], rodY: -34, kR: 0 }],
+    [0.34, { y: -0.05, turn: 12, roll: -4, waist: [4, 22, 0], head: [2, 4, 0], rod: [20, -10], rodY: 40, L: [0.86, 0.6, 0.1], kL: 0.8, gL: -0.2, cast: 0.1 }],
+    [0.64, { y: -0.07, turn: 20, roll: -7, waist: [8, 44, -6], head: [6, 10, 0], rod: [54, -54], rodY: 68, L: [0.95, 0.55, -0.2], kL: 1, cast: 0.5 }],
+    [0.7, { y: -0.07, turn: 21, waist: [9, 46, -7], head: [6, 11, 0], rod: [58, -60], rodY: 71, cast: 0.7 }],
+    [0.82, { y: -0.1, turn: 2, roll: 0, waist: [18, 6, 0], head: [10, 0, 0], rod: [88, -98], rodY: 8, L: [0.8, 0.5, 0.5], kL: 0.6, cast: 1 }],
+    [0.93, { y: -0.08, turn: -20, roll: 6, waist: [15, -42, 6], head: [8, -14, 0], rod: [84, -92], rodY: -64, kL: 0, R: [-0.9, 0.55, 0.0], kR: 0.7, gR: -0.2, cast: 1 }],
+    [1.1, { turn: -23, roll: 7, waist: [9, -48, 6], head: [6, -16, 0], rod: [54, -52], rodY: -72, R: [-0.95, 0.55, -0.2], kR: 0.8, cast: 0.7 }],
+    [1.4, { y: -0.05, turn: -12, roll: 3, waist: [6, -24, 0], head: [6, -8, 0], rod: [16, 0], rodY: -34, kR: 0, cast: 0 }],
     [1.85, all],
   ], { root: [[0, 0], [0.92, 0.35]], reach: 1.8, hit: [[0.74, 0.96]], dmg: 16, peak: 0.69,
     use: { near: 0.4, far: 2.9, arc: 1.3, w: 0.8, cost: 16, cool: 5, tags: ['answer', 'group'] }, next: { rakeR: 0.4 }, link: 1.3 });

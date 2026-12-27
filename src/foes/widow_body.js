@@ -39,7 +39,7 @@ class WidowHands {
       };
     });
   }
-  // hand i. f: where it stands (Feet). o: { k how far it is doing something else, at where, flex, twist, grip, yaw of the body, t }
+  // hand i. f: where it stands (Feet). o: { k how far it is doing something else, at where, flex, twist, grip, elbow, yaw of the body, t }
   place(i, dt, f, o) {
     const K = this.sk,
       h = this.L[i],
@@ -56,8 +56,12 @@ class WidowHands {
     K.fk(b, b + 1);
     const s = sin(o.yaw),
       c = cos(o.yaw),
-      p = h.pole;
-    vcopy(h.at, K.limb(b, b + 1, b + 2, W, [c * p[0] + s * p[2], p[1] + (o.elbow || 0), c * p[2] - s * p[0]]));
+      e = o.elbow || 0,
+      back = clamp(e - 1),
+      x = lerp(h.pole[0], h.s * 0.55, back),
+      y = lerp(h.pole[1] - 1.25 * min(e, 1), 0.1, back),
+      z = lerp(h.pole[2], -1, back);
+    vcopy(h.at, K.limb(b, b + 1, b + 2, W, [c * x + s * z, y, c * z - s * x]));
     const free = smooth(0, 0.65, k);
     K.R[b + 2] = free
       ? qslerp(tip, qmul(K.R[b + 1], qmul(qaxis(h.fore[0], h.fore[1], h.fore[2], (o.twist || 0) * h.s), qaxis(h.hinge[0], h.hinge[1], h.hinge[2], h.bent + (o.flex || 0)))), free)
@@ -96,9 +100,11 @@ class WidowLamp {
     this.a = 0; // which way round it has turned on its chain
     this.w = 0;
   }
-  step(dt, yaw) {
+  // cast: 1 when it is thrown, and flies out in line with the end of its bracket
+  step(dt, yaw, cast = 0) {
     const K = this.sk,
       at = K.attach(WDB.lamp - 1, K.b[WDB.lamp]),
+      to = cast > 0.01 && vnorm(vsub(at, K.P[WDB.lamp - 1])),
       p = this.p,
       v = this.v;
     if (this.fresh || vdist(p, at) > 2.5) {
@@ -113,9 +119,10 @@ class WidowLamp {
     if (h > 1e-5)
       for (let n = 0; n < N; n++) {
         const o = p.slice(),
-          air = exp(-1.5 * h);
+          air = exp(-5 * h);
         for (let i = 0; i < 3; i++) p[i] += v[i] * air * h;
-        p[1] -= 15 * h * h;
+        p[1] -= 34 * h * h;
+        if (to) for (let i = 0, e = 1 - exp(-45 * cast * h); i < 3; i++) p[i] += (at[i] + to[i] * WID_DROP - p[i]) * e;
         const d = vsub(p, at),
           l = vlen(d) || 1;
         for (let i = 0; i < 3; i++) p[i] = at[i] + (d[i] * WID_DROP) / l;
