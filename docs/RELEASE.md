@@ -33,6 +33,7 @@ Build `dist` before testing. Use the same settings, viewport, seed and steps for
 - Run `node tools/dry.mjs tests/gait.js --seed 112` to measure how the hero carries himself at each speed, and `node tools/dry.mjs tests/hero_moves.js --seed 112` for which flinch, roll or idle he is given. `tests/walkers.js` does the same for foes on two legs, and fails if their hips sink. To judge a move by eye, `node tools/film.mjs shots.js` films it in the real game as a contact sheet. The top of the script describes a shot.
 - Run `node tests/animation.mjs 420 4` to alternate the old and new rigs and compare bone palettes and cloth vertices. With Playwright installed, set `CHROME` to a Chromium executable for a second pass in the browser.
 - Run `node tests/simulation.mjs 9` for paired camera, collision, weapon and streaming checks on the same layouts. The final number sets the number of timing pairs.
+- Run `node tools/dry.mjs tests/pacing.js --seed 112` for frame pacing at 60 to 240 Hz, the frame rate setting, the states that draw little or nothing (pause, hidden page, a screen over the title) and the detail controller against a simulated graphics card that warms up.
 - Run `node tools/dry.mjs tests/pose_bounds.js --seed 112` and `node tools/dry.mjs tests/picture.js --seed 112` to exercise conservative bounds, buffer reuse and cleanup, the saved preset and the frame meter.
 - Run `node tests/shader_parity.mjs` for float comparisons of the lighting, shadow, bloom and history shaders in Chromium WebGL 2. Set `CHROME` as above.
 
