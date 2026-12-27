@@ -44,6 +44,8 @@ class Wreck {
     this.kg = new Float32Array(n);
     this.lot = new Int16Array(n).fill(-1); // the body it belongs to, -1 while it stands, -2 while it is inside
     this.turned = {}; // of what turns on another part: by how much, and what that comes to with all it hangs on
+    this.cut = {}; // of a part that has broken once more: how much of it is left, as a 3 × 3 in the frame it was modelled in (slim)
+    this.big = {}; // of a part that is larger than it was made: how many times (grow)
     this.foot = []; // where each part meets the ground it was put on
     this.worn = {}; // what has been done to a piece that stands by itself
     for (let i = 0; i < n; i++) {
@@ -348,16 +350,8 @@ class Wreck {
     }
     for (let c = 0; c < 3; c++) X[c] /= m;
     for (const i of L) {
-      const C = this.corners(i).map(p => vsub(p, X)),
-        k = (0.8 * this.kg[i]) / C.length;
-      for (const [x, y, z] of C) {
-        I[0] += k * (y * y + z * z);
-        I[1] -= k * x * y;
-        I[2] -= k * x * z;
-        I[3] += k * (x * x + z * z);
-        I[4] -= k * y * z;
-        I[5] += k * (x * x + y * y);
-      }
+      const C = this.corners(i).map(p => vsub(p, X));
+      Wreck.heft(I, C, this.kg[i]);
       P.push(...C);
     }
     if (P.length > 14) P = Wreck.hull(P);
@@ -430,6 +424,35 @@ class Wreck {
     vcopy(l.x, x);
     l.q = q;
     this.awake = true;
+    for (const a of l.at) this.carry(l, a);
+  }
+  // A body of a single part breaks once more, and only so much of it is left along u and along v (the ways it is long and wide, in its own frame): a sliver
+  slim(l, u, v, ku, kv) {
+    const [{ i, q }] = l.at,
+      a = qrot(qconj(q), u),
+      b = qrot(qconj(q), v);
+    this.cut[i] = [0, 1, 2].flatMap(j => [0, 1, 2].map(k => (j === k ? 1 : 0) + (ku - 1) * a[j] * a[k] + (kv - 1) * b[j] * b[k]));
+    l.P = l.P.map(p => vmad(vmad(p, u, (ku - 1) * vdot(p, u)), v, (kv - 1) * vdot(p, v)));
+    l.r = Math.max(...l.P.map(vlen));
+    l.m *= ku * kv;
+    l.im = 1 / l.m;
+    const I = [0, 0, 0, 0, 0, 0];
+    Wreck.heft(I, l.P, l.m);
+    for (const k of [0, 3, 5]) I[k] += l.m * 0.0004 + 1e-5;
+    l.I = Wreck.inv(I);
+    this.pose(i);
+  }
+  // a body becomes g times as large round its middle
+  grow(l, g) {
+    for (const a of l.at) {
+      a.d = vmul(a.d, g);
+      this.big[a.i] = (this.big[a.i] || 1) * g;
+    }
+    l.P = l.P.map(p => vmul(p, g));
+    l.r *= g;
+    l.m *= g * g * g;
+    l.im = 1 / l.m;
+    l.I = l.I.map(k => k / g ** 5);
     for (const a of l.at) this.carry(l, a);
   }
   // a body that is held is struck at p: some of it comes off, and the most of it stays where it is held. → that
@@ -757,15 +780,17 @@ class Wreck {
       q = this.Q(i),
       F = this.turned[i],
       [x, y, z, w] = F ? qmul(q, F.q) : q,
-      s = this.lot[i] === -2 ? 0 : this.s,
+      s = this.lot[i] === -2 ? 0 : this.s * (this.big[i] || 1),
       c = this.is.c[i],
       X = F ? vadd(this.X(i), qrot(q, vmul(F.t, s))) : this.X(i),
-      m = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
+      m = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+      S = this.cut[i];
     for (let k = 0; k < 3; k++) {
-      const e = o + k * 4,
-        a = m[k * 3] * s,
+      const e = o + k * 4;
+      let a = m[k * 3] * s,
         b = m[k * 3 + 1] * s,
         d = m[k * 3 + 2] * s;
+      if (S) [a, b, d] = [a * S[0] + b * S[3] + d * S[6], a * S[1] + b * S[4] + d * S[7], a * S[2] + b * S[5] + d * S[8]];
       B[e] = a;
       B[e + 1] = b;
       B[e + 2] = d;
@@ -892,6 +917,18 @@ class Wreck {
       Y = [m[1] / s, m[5] / s, m[9] / s],
       Z = [m[2] / s, m[6] / s, m[10] / s];
     return qnorm(qbasis(X, Y, Z));
+  }
+  // how hard it is to turn: kg at the corners C, a little less than if it were all out there, added to I as [xx, xy, xz, yy, yz, zz]
+  static heft(I, C, kg) {
+    const k = (0.8 * kg) / C.length;
+    for (const [x, y, z] of C) {
+      I[0] += k * (y * y + z * z);
+      I[1] -= k * x * y;
+      I[2] -= k * x * z;
+      I[3] += k * (x * x + z * z);
+      I[4] -= k * y * z;
+      I[5] += k * (x * x + y * y);
+    }
   }
   // a symmetric 3 × 3 as [xx, xy, xz, yy, yz, zz], turned inside out
   static inv([a, b, c, d, e, f]) {

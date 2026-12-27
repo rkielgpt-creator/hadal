@@ -160,6 +160,7 @@ const Alive = {
     T.wreck.act.loose = true;
     for (let i = L.length - 1; i >= 0; i--) {
       const a = L[i];
+      if (a.on) continue; // it has hold of somebody (cling.js)
       if ((a.t -= dt) <= 0 || !a.l.parts.length) L.splice(i, 1);
       else ALIVE[a.kind](T, a, dt);
     }
@@ -303,7 +304,7 @@ Break.add('creels', {
   crack: 'breakCreel',
   haul: { 0: { m: 0.6 }, 1: { m: 0.6 }, 2: { m: 0.6 }, 3: { m: 0.6 } },
   holds(T, h) {
-    if (T.luck(h.of) < 0.6) Alive.add(T, 'crab', Inside.free(T, h, 'crab'), 14);
+    if (h.ware || T.luck(h.of) < 0.6) Alive.add(T, 'crab', Inside.free(T, h, 'crab'), 14);
     if (T.luck(9 + h.of) < 0.05) Inside.nacre(T, h, 6);
   },
 });
@@ -355,7 +356,7 @@ Break.add('creel', {
   holds(T, h) {
     if (h.of) return;
     Inside.gush(T, h, 'water', 0.5, { amount: 1.2 });
-    if (T.luck(1) < 0.75) Alive.add(T, 'eel', Inside.free(T, h, 'eel').slice(0, 9), 15);
+    if (h.ware || T.luck(1) < 0.75) Alive.add(T, 'eel', Inside.free(T, h, 'eel').slice(0, 9), 15);
     if (T.luck(2) < 0.08) Inside.nacre(T, h, 8);
   },
 });

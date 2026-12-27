@@ -479,8 +479,9 @@ for (const ev of ['region', 'title'])
     Soak.piece(h, pc);
     return pc;
   };
+  const { beside } = Creature.prototype;
   Creature.prototype.beside = function (dt) {
-    return Soak.frantic(this, dt);
+    return Soak.frantic(this, dt) || beside.call(this, dt);
   };
   const { step } = FX;
   FX.step = function (dt) {

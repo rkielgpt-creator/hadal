@@ -4,7 +4,8 @@
 //   Stuck.into(f, w, lots, { p, d, n })     of these bodies of the wreck w, as many as n that are of the right size go into f round p, along d
 const STUCK = {
   most: 14, // at once, in all bodies
-  size: [0.05, 0.34, 0.13], // half the length of what can stick in somebody, metres: from, to, and half as wide as it may be
+  size: [0.05, 0.5, 0.24], // half the length of what can stick in somebody, metres: from, to, and half as wide as it may be
+  sliver: [0.13, 0.24, 0.03, 0.06], // and what is left of it once it has: half as long, from and to, and half as wide
   heavy: 9, // kilograms
   time: [9, 22], // seconds that it holds
   wide: 0.3, // metres round p
@@ -14,47 +15,70 @@ const Stuck = {
   into(f, w, lots, { p, d, n }) {
     const H = f.hides;
     if (!H || !H.length || f.gone || Wounds.level === 'none') return 0;
-    // the slender ones first, and those that were near: they went in with the rest of it behind them
-    const cost = ({ l, g }) => vdist(l.x, p) + 4 * g.w + 3 * abs(g.h - 0.17),
+    // Only what the most of it is made of: neither the bung of a jar nor the hoop of a cask. The slender ones first, and those that were near: they went in
+    // with the rest of it behind them
+    const kg = {};
+    for (const l of lots) kg[l.mat] = (kg[l.mat] || 0) + l.m;
+    const main = Object.keys(kg).reduce((a, b) => (kg[b] > kg[a] ? b : a), lots.length ? lots[0].mat : ''),
+      cost = ({ l, g }) => vdist(l.x, p) + 4 * g.w + 3 * abs(g.h - 0.17),
       L = lots
-      .filter(l => l.parts.length === 1 && l.m < STUCK.heavy && !l.held)
-      .map(l => ({ l, g: this.grain(l) }))
-      .filter(({ g }) => g.h > STUCK.size[0] && g.h < STUCK.size[1] && g.w < STUCK.size[2])
-      .sort((a, b) => cost(a) - cost(b))
-      .slice(0, n);
+        .filter(l => l.parts.length === 1 && l.m < STUCK.heavy && !l.held && l.mat === main)
+        .map(l => ({ l, g: this.grain(l) }))
+        .filter(({ g }) => g.h > STUCK.size[0] && g.h < STUCK.size[1] && g.w < STUCK.size[2])
+        .sort((a, b) => cost(a) - cost(b))
+        .slice(0, n);
     let k = 0;
     for (const { l, g } of L) {
+      const at = this.place(f, H, p);
+      if (!at) break;
       while (this.list.length >= STUCK.most) this.out(0);
-      if (this.stick(f, H, w, l, g, vadd(p, [fxr(-1, 1) * STUCK.wide, fxr(-1, 1) * STUCK.wide * 1.2, fxr(-1, 1) * STUCK.wide]), d)) k++;
+      this.stick(f, w, l, g, at, d);
+      k++;
     }
+    if (k) Snd.play('shardIn', { p, v: 0.6 + 0.12 * k });
     return k;
   },
-  stick(f, H, w, l, g, at, d) {
-    // which skin is it that is nearest, and where on it
-    let best = null;
-    H.forEach((h, mesh) => {
-      const s = Soak.where(h, at);
-      if (!best || s.d < best.s.d) best = { h, s, mesh };
-    });
-    const { h, s, mesh } = best,
-      A = h.an,
-      i = h.near(s.c, s.b),
-      b = A.dom[i],
+  // some place on a skin round p that is soft enough: clay does not go into iron, stone or bone. any: whatever it is
+  // → { h: the skin, mesh, i: its vertex there, b: the bone that has it }
+  place(f, H, p, any) {
+    for (let n = 0; n < 7; n++) {
+      const r = STUCK.wide * (1 + 0.25 * n),
+        at = vadd(p, [fxr(-r, r), fxr(-r, r) * 1.2, fxr(-r, r)]);
+      let best = null;
+      H.forEach((h, mesh) => {
+        const s = Soak.where(h, at);
+        if (!best || s.d < best.s.d) best = { h, s, mesh };
+      });
+      const { h, s, mesh } = best,
+        i = h.near(s.c, s.b),
+        A = h.an,
+        b = A.dom[i];
+      if ((any || !(MATTER[h.matterAt(i)].hard > 0.4)) && vdist(h.toWorld(b, [A.pos[i * 3], A.pos[i * 3 + 1], A.pos[i * 3 + 2]]), f.core()) < 2.5) return { h, mesh, i, b };
+    }
+    return null;
+  },
+  stick(f, w, l, g, { h, mesh, i, b }, d) {
+    const A = h.an,
       c = [A.pos[i * 3], A.pos[i * 3 + 1], A.pos[i * 3 + 2]],
       nb = vnorm([A.nrm[i * 3], A.nrm[i * 3 + 1], A.nrm[i * 3 + 2]]);
-    if (vdist(h.toWorld(b, c), f.core()) > 2.5) return false;
     // it stands out of the skin there, leaning back the way it came
     const nw = vnorm(h.turnWorld(b, nb)),
       out = vnorm(vadd(vadd(nw, vmul(d, -0.55)), [fxr(-0.35, 0.35), fxr(-0.35, 0.35), fxr(-0.35, 0.35)])),
       u = vdot(g.u, out) < 0 ? vmul(g.u, -1) : g.u,
       q = qnorm(qmul(qaxis(out[0], out[1], out[2], fxr(0, TAU)), qmul(qfromTo(qrot(l.q, u), out), l.q))),
-      turn = this.turn(h, b);
+      turn = this.turn(h, b),
+      [h0, h1, w0, w1] = STUCK.sliver,
+      ku = min(1, fxr(h0, h1) / g.h),
+      kv = min(1, fxr(w0, w1) / g.w);
+    // what goes in is a sliver of it. The rest has broken off as it went
+    w.slim(l, g.u, g.v, ku, kv);
+    g.h *= ku;
+    g.w *= kv;
     l.held = true;
     l.v = [0, 0, 0];
     l.w = [0, 0, 0];
-    this.list.push({ f, w, l, h, b, c, q: qmul(qconj(turn), q), u, up: g.h * fxr(-0.1, 0.4), t: fxr(...STUCK.time) });
-    Wounds.open(f, b, c, { mesh, kind: 'stab', size: clamp(g.w * 9, 0.35, 1.1), dir: qrot(q, g.v) });
-    return true;
+    this.list.push({ f, w, l, h, b, c, q: qmul(qconj(turn), q), u, up: g.h * fxr(0.1, 0.55), t: fxr(...STUCK.time) });
+    Wounds.open(f, b, c, { mesh, kind: 'stab', size: clamp(g.w * 13, 0.4, 0.9), dir: qrot(q, g.v) });
   },
   // which way a body of the wreck is longest (u) and next to that (v), in its own frame, and half of how long and wide it is
   grain(l) {
