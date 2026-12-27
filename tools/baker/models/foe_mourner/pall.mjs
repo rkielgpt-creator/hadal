@@ -98,7 +98,7 @@ const nap = (t, k) => {
   t.c = V.lerp(t.c, [0.37, 0.37, 0.34], 0.4 * smooth(0.5, 0.95, k.n[1] + 0.35 * a));
   if (k.hem < 0.003) t.c = V.lerp(t.c, [0.42, 0.39, 0.36], 0.6);
 };
-const dress = { c: VELVET, rough: 0.97, lay: 25, scl: 8, thick: 0.0044, lining: { c: [0.13, 0.112, 0.11], rough: 0.62, lay: 5 }, hem: 0, stitch: false, wear: 0.12, damp: 0.2, slub: 0, dirt: false, salt: false, fray: false };
+const dress = { c: VELVET, rough: 0.97, lay: 25, scl: 8, thick: 0.0044, lining: { c: [0.105, 0.085, 0.085], rough: 0.86, lay: 5, sky: 0.32 }, hem: 0, stitch: false, wear: 0.12, damp: 0.2, slub: 0, dirt: false, salt: false, fray: false };
 
 // ───── the fringe: threads twisted in pairs, of unlike length, stuck together here and there, eaten away in places
 function fringe(g, q, edge, bones) {

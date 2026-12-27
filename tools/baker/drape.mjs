@@ -36,7 +36,7 @@
 // THE MESH: garment.mesh({ … })
 //   tris 3000 front, back and rim together (1,500 to 5,000) · tris2 for the distance · edge longest side · thick metres
 //   c, rough, lay, scl, soft   its colour as seen on screen, and the detail layer
-//   lining   { c, rough, lay } the inside · hem metres turned over (.017, 0 for none) · stitch { c } or false
+//   lining   { c, rough, lay, sky } the inside (sky: how much of the open sky it takes when it swings up, 0..1; dark cloth looks like tin with 1) · hem metres turned over (.017, 0 for none) · stitch { c } or false
 //   wear, damp 0..1: how pale its ridges are rubbed, how dark and wet its valleys lie · slub 0..2: uneven threads
 //   dirt     { c, top: metres it climbs, amount } or false · salt { c, at: [heights above the foot], amount } or false
 //   art      layers sewn or woven on: band({ at, wide, motif, c, metal, ground }), stripes({ list, every }), embroider({ at: [s, t], size, shape, c, metal, on: [pieces] }),
@@ -1398,7 +1398,7 @@ class Garment {
       m.par.set([v.u, v.v, v.q * 4 + side], i * 3);
       K.inside = side === 1 || side === 3;
       this.know(v.q, v.u, v.v, K);
-      m.mat.set([clamp(K.sky * 1.15), 0, 0, stuff.soft || 0], i * 4);
+      m.mat.set([clamp(K.sky * 1.15) * (K.inside && o.lining && o.lining.sky !== undefined ? o.lining.sky : 1), 0, 0, stuff.soft || 0], i * 4);
       t.metal = 0;
       look(t, v.q, v.u, v.v, side, p, n, 0.006 * G.size);
       if (v.c) {

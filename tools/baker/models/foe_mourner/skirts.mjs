@@ -60,7 +60,7 @@ export const settle = () => hang({
 });
 const bones = strands(SKIRTS, { root: 1, hold: 0.09 });
 export const dressed = g => g.mesh({
-  tris: 2520, tris2: 482, edge: 0.17, c: BLACK, rough: 0.95, lay: 5, scl: 13, thick: 0.0062, lining: { c: WINE, rough: 0.62, lay: 5 }, hem: 0.017, wear: 0.15, damp: 0.25, slub: 0.5, dirt: { c: [0.15, 0.15, 0.1], top: 0.36, amount: 0.45 }, salt: false, stitch: { c: [0.3, 0.27, 0.23] }, fray: { every: 0.085, long: 0.05, wide: 0.0026, c: [0.125, 0.12, 0.12] }, bones,
+  tris: 2520, tris2: 482, edge: 0.17, c: BLACK, rough: 0.95, lay: 5, scl: 13, thick: 0.0062, lining: { c: WINE, rough: 0.62, lay: 5, sky: 0.5 }, hem: 0.017, wear: 0.15, damp: 0.25, slub: 0.5, dirt: { c: [0.15, 0.15, 0.1], top: 0.36, amount: 0.45 }, salt: false, stitch: { c: [0.3, 0.27, 0.23] }, fray: { every: 0.085, long: 0.05, wide: 0.0026, c: [0.125, 0.12, 0.12] }, bones,
   art: [(k, px) => (k.inside ? null : { h: 0.0016 * noise(k.s * 26, k.t * 9, 3, 84) + 0.0011 * noise(k.s * 60, k.t * 34, 4, 85) })],
   look(t, k) {
     const y = k.p[1], low = smooth(2.12, 1.72, y + 0.07 * noise(k.p[0] * 7, 1, k.p[2] * 7, 5));

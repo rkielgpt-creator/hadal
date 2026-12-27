@@ -100,15 +100,14 @@ export function shoulder(P, SK) {
 }
 // any weights I like: for every vertex the bones and their shares
 export const weigh = (m, f) => { for (let i = 0; i < m.lay.length; i++) { const L = f([m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], i).filter(q => q[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), s = L.reduce((a, q) => a + q[1], 0); for (let c = 0; c < 4; c++) { m.bi[i * 4 + c] = L[c] ? L[c][0] : 0; m.bw[i * 4 + c] = L[c] ? L[c][1] / s : 0; } } return m; };
-// How much of a place belongs to an arm: none inside the shoulder, all of it past the armpit. The lips go with the tongue that fills them (22). All the rest must go
-// where the bell goes and yet count as flesh when it is struck: the game takes whatever hangs mostly on bone 1 for bronze. Bone 20 will not do alone, for when he falls
-// the bell rolls over and 20 stays upright, 97 degrees out of it. So the bell's share is written down in two or three equal parts, each a little lighter than 20's.
+// How much of a place belongs to an arm: none inside the shoulder, all of it past the armpit. The lips go with the tongue that fills them (22). All the rest hangs on 20,
+// which goes where the bell goes and yet is flesh when it is struck: the game takes whatever hangs mostly on 1 for bronze.
 export const pull = p => {
-  let arm = null, near = 0, off = 9;
+  let arm = null, off = 9;
   for (const A of ARMS) {
     const s = along(A, ...p), d = V.len(V.sub(p, V.mad(A.S, A.up, s))), u = smooth(0.1, 0.27, s), w = smooth(-0.05, 0.25, s) * smooth(lerp(0.2, 0.135, u), lerp(0.09, 0.105, u), d);
     if (w > 0.004 && (!arm || w > arm[1])) arm = [A.upper, w];
-    near = max(near, smooth(-0.18, -0.07, s) * smooth(0.33, 0.21, d)); if (s > 0) off = min(off, d);
+    if (s > 0) off = min(off, d);
   }
   const m = V.len(V.sub(p, MOUTH.c)), r = hypot(p[0], p[2]);
   // skin that has grown over the lip sits on the bronze itself
@@ -116,8 +115,7 @@ export const pull = p => {
   if (arm) { arm[1] *= 1 - on; if (arm[1] < 0.004) arm = null; }
   let k = (1 - on) * 0.96 * smooth(0.4, 0.16, m) * max(0, 1 - 5 * (arm ? arm[1] : 0)); if (k < 0.004) k = 0;
   const L = []; if (arm) L.push(arm); if (k) L.push([22, k]); if (L.length > 1) L.sort((a, b) => b[1] - a[1]).length = 1;
-  const rest = 1 - L.reduce((a, q) => a + q[1], 0), keep = lerp(0.262, 0.346, max(near, smooth(0.52, 0.4, m))) * (1 - on), n = 3 - L.length;
-  L.push([20, rest * keep]); for (let i = 0; i < n; i++) L.push([1, (rest * (1 - keep)) / n]);
+  L.push([20, 1 - L.reduce((a, q) => a + q[1], 0)]);
   return L;
 };
 
@@ -176,5 +174,5 @@ export default () => {
   // cords of the neck, stretched from the corners of the mouth back into the folds
   for (const s of [-1, 1]) G.push(rope([lipAt(s * 1.95, -0.02, 1.16), [s * 0.23, 1.02, 0.62], [s * 0.26, 0.995, 0.5]], [0.013, 0.017, 0.02], { n: 8, ...FOLD, k: 0.02 }), rope([lipAt(s * 2.55, -0.015, 1.2), [s * 0.1, 0.99, 0.6], [s * 0.1, 0.985, 0.47]], [0.01, 0.013, 0.014], { n: 8, ...FOLD, k: 0.018 }));
   const body = new Group(G, { k: 0.02 });
-  return weigh(make(body, { name: 'trunk', h: 0.0082, tris: 6700, tris2: 1200, edge: 0.09, hue: 0, ao: 0.32, reach: 0.014, log: true }), pull);
+  return weigh(make(body, { name: 'trunk', h: 0.0082, tris: 8300, tris2: 1300, edge: 0.08, hue: 0, ao: 0.32, reach: 0.014, log: true }), pull);
 };

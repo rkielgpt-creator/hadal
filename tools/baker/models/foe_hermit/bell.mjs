@@ -99,7 +99,7 @@ export default () => {
     // a hollow over every arm: sixty years of leaning on the same place
     ...ARMS.map(A => { const d = V.sub(A.E, A.S), p = q => V.add(V.mad(A.S, d, q), [0, -0.07, 0]); return cut(bar(p(0.28), p(0.75), 0.101, 0.101, { k: 0.02 })); }),
   ], { k: 0.0015 });
-  const house = make(metal, { name: 'bell', h: 0.0085, tris: 6650, tris2: 1250, hue: 0, reach: 0.02, ao: 0.35, log: true });
+  const house = make(metal, { name: 'bell', h: 0.0085, tris: 5300, tris2: 1150, hue: 0, reach: 0.02, ao: 0.35, log: true });
 
   // ── his mending: staples of flat iron with their ends turned in, lead run round them
   const IR = IRON(61, { rust: 0.85, wear: 0.5 }), LD = over(lead({ bloom: 0.7, dents: 0.9, seed: 62, c: [0.36, 0.375, 0.38] }), {}), mend = [];

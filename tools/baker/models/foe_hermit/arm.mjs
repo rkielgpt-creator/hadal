@@ -99,10 +99,10 @@ export function flesh(P, SK, o = {}) {
   F.push(ball(V.mad(E, Po, -0.085), [0.021, 0.105, 0.075], { F: [T, V.norm(V.sub(Zu, Zf)), Po], paint: SK, bone: [[bu, 0], [bf, 1]], k: 0.03 }), bar(u(0.8, 0.002, 0.05), fp(0.1, 0.004, 0.05), 0.012, 0.01, { ...pf, bone: [[bu, 0.2], [bf, 0.8]], k: 0.014 }));
   // the bellies all sit high; from halfway down there is only cord
   F.push(ball(fp(0.185, -0.03, 0.04), [0.039, 0.29, 0.046], { F: FF, ...pf, k: 0.028 }), ball(fp(0.17, 0.018, 0.05), [0.027, 0.25, 0.036], { F: FF, ...pf, k: 0.026 }), ball(fp(0.2, -0.057, 0.004), [0.026, 0.27, 0.035], { F: FF, ...pf, k: 0.026 }));
-  F.push(ball(fp(0.175, 0.056, -0.02), [0.028, 0.26, 0.035], { to: V.sub(fp(0.6, 0.035, -0.02), fp(0, 0.055, -0.014)), side: T, ...pf, k: 0.026 }), ball(fp(0.2, 0.021, -0.05), [0.026, 0.27, 0.03], { to: V.sub(fp(0.6, -0.008, -0.032), fp(0, 0.04, -0.046)), side: T, ...pf, k: 0.024 }), ball(fp(0.17, -0.02, -0.05), [0.02, 0.2, 0.026], { F: FF, ...pf, k: 0.024 }));
+  F.push(ball(fp(0.175, 0.056, -0.02), [0.028, 0.26, 0.035], { to: V.sub(fp(0.6, 0.035, -0.02), fp(0, 0.055, -0.014)), side: T, ...pf, k: 0.026 }), ball(fp(0.22, 0.018, -0.057), [0.032, 0.3, 0.037], { to: V.sub(fp(0.6, -0.008, -0.034), fp(0, 0.036, -0.05)), side: T, ...pf, k: 0.024 }), ball(fp(0.2, -0.012, -0.058), [0.027, 0.25, 0.034], { F: FF, ...pf, k: 0.024 }));
   F.push(rope([u(0.79, 0.046, 0.012), V.add(V.mad(E, T, 0.07), V.mul(Zf, 0.02)), fp(0.15, 0.065, 0.022), fp(0.4, 0.044, 0.014), fp(0.7, 0.031, 0.01), fp(0.95, 0.043, 0.006)], [0.012, 0.026, 0.032, 0.016, 0.008, 0.007], { n: 16, ...pf, bone: [[bu, 0], [bu, 0.14], [bf, 0.3], [bf, 1]], k: 0.026 }));
   // the hollows between the bones, before and behind
-  F.push(cut(rope([fp(0.4, 0.004, -0.056), fp(0.66, 0.002, -0.046), fp(0.92, 0.004, -0.048)], [0.003, 0.0125, 0.012], { n: 8 }), { k: 0.024 }), cut(rope([fp(0.44, 0.004, 0.056), fp(0.7, 0.002, 0.046), fp(0.92, 0.002, 0.049)], [0.003, 0.0115, 0.01], { n: 8 }), { k: 0.024 }));
+  F.push(cut(rope([fp(0.52, 0.004, -0.058), fp(0.72, 0.002, -0.049), fp(0.92, 0.004, -0.049)], [0.003, 0.0105, 0.011], { n: 8 }), { k: 0.024 }), cut(rope([fp(0.44, 0.004, 0.056), fp(0.7, 0.002, 0.046), fp(0.92, 0.002, 0.049)], [0.003, 0.0115, 0.01], { n: 8 }), { k: 0.024 }));
   // the edge of the ulna, from the elbow to the knob at the wrist, and the end of the radius
   F.push(rope([fp(0.0, -0.004, -0.058), fp(0.17, -0.034, -0.052), fp(0.5, -0.036, -0.022), fp(0.78, -0.028, -0.018), fp(0.96, -0.042, -0.02)], [0.026, 0.0135, 0.0125, 0.012, 0.0145], { n: 16, ...pf, k: 0.011 }), rope([fp(0.38, 0.034, -0.012), fp(0.74, 0.029, -0.006), fp(0.985, 0.045, 0)], [0.007, 0.0125, 0.019], { n: 8, ...pf, k: 0.012 }));
   F.push(ball(fp(0.972, -0.047, -0.026), [0.029, 0.032, 0.029], { F: FF, ...pf, k: 0.006 }), ball(fp(0.985, 0.05, 0.002), [0.026, 0.034, 0.029], { F: FF, ...pf, k: 0.007 }));
@@ -112,8 +112,8 @@ export function flesh(P, SK, o = {}) {
   for (const [x, z] of [[0.013, -0.029], [-0.015, -0.031]]) F.push(rope([fp(0.62, x, -0.022), fp(0.82, x, z), fp(1.02, x, z - 0.006)], [0.003, 0.006, 0.0055], { n: 6, ...pf, k: 0.006 }));
   // the elbow: the hook of the ulna on the end of the humerus, with nothing over it but callus
   const Q = [T, V.norm(V.cross(Po, T)), Po];
-  U.push(ball(V.mad(E, Po, 0.004), [0.07, 0.054, 0.05], { F: Q, ...pu, k: 0.022 }));
-  F.push(ball(V.mad(E, Po, 0.043), [0.037, 0.042, 0.042], { F: Q, ...pf, k: 0.02 }), ball(V.mad(V.mad(E, Po, 0.03), Yf, 0.055), [0.03, 0.06, 0.042], { F: [T, Yf, Zf], ...pf, k: 0.013 }), ball(V.mad(V.mad(E, Po, 0.03), Yu, -0.07), [0.026, 0.055, 0.03], { F: FU, ...pu, k: 0.014 }));
+  U.push(ball(V.mad(E, Po, 0.0), [0.062, 0.052, 0.048], { F: Q, ...pu, k: 0.026 }));
+  F.push(ball(V.mad(E, Po, 0.05), [0.031, 0.038, 0.042], { F: Q, ...pf, k: 0.024 }), ball(V.mad(V.mad(E, Po, 0.03), Yf, 0.055), [0.03, 0.06, 0.042], { F: [T, Yf, Zf], ...pf, k: 0.013 }), ball(V.mad(V.mad(E, Po, 0.03), Yu, -0.07), [0.026, 0.055, 0.03], { F: FU, ...pu, k: 0.014 }));
   const gu = new Group(U, { k: 0.02 }), gf = new Group(F, { k: 0.016 }), both = new Group([gu, gf]), v = [];
   // veins lie on all that, as thick as a finger is on the long way down
   const lay = (pts, out, r, b, n = 14) => v.push(rope(pts.map(p => V.mad(land(both, p, out(p), 0.16), out(p), -r * 0.28)), r, { n, paint: { ...SK, look(t, x, y, z, own) { SK.look(t, x, y, z, own); mixc(t, [0.31, 0.36, 0.43], 0.42); } }, bone: b, k: 0.006 }));
@@ -167,8 +167,8 @@ export const round = (P, x, y, z) => { const q = [x - P.E[0], y - P.E[1], z - P.
 export function part(k, o = {}) {
   const P = places(k), SK = hide(P, o), H = standing(P, SK, o), extra = o.shapes ? o.shapes(P, SK, H) : [];
   const g = new Group([...flesh(P, SK, o), ...H.shapes, ...extra, only(field([...V.lerp(P.S, P.E, 0.8), 3], (x, y, z) => GROOVE - 0.002 - along(P, x, y, z), {}))], { k: 0.014 });
-  const m = make(g, { name: 'arm ' + k, h: 0.0052, tris: o.tris || 2250, tris2: 440, edge: 0.08, hue: 16, ao: 0.3, melt: 0.045, reach: 0.009, log: true });
-  coarse(m, 0.033, 350, { sticks: true });
+  const m = make(g, { name: 'arm ' + k, h: 0.0052, tris: o.tris || 2950, tris2: 460, edge: 0.056, hue: 6, ao: 0.3, melt: 0.045, reach: 0.009, log: true });
+  coarse(m, 0.033, 370, { sticks: true });
   const n = forge(new Group(H.claws, { k: 0.0008 }), { name: 'nails', h: 0.0021, tris: 130, tris2: 40, reach: 0.004, shade: g });
   coarse(n, 0.02, 40);
   return join(m, n, ...(o.with ? o.with(P, SK, H, g) : []));

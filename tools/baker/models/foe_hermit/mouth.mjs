@@ -35,7 +35,7 @@ export default () => {
       const m = V.add(V.lerp(a, b, 0.5), V.mul(d, 0.045)); C.push(rope([V.mad(a, d, -0.014), V.mad(a, d, 0.006), V.add(m, [Math.sign(x) * 0.01, 0, 0.0]), V.mad(b, d, 0.006), V.mad(b, d, -0.014)], 0.0046, { n: 14, ...S }), ball(V.mad(b, d, 0.01), [0.0085, 0.007, 0.0085], S));
     } else { thread(a, [0, 0.25, 0], 0.045 + 0.05 * (h(1) + 0.5), h(2) * 0.02); if (i % 3) thread(b, [0, -0.1, 0], 0.055 + 0.085 * (h(3) + 0.5), h(4) * 0.03); }
   }
-  const cords = coarse(forge(new Group(C, { k: 0.002 }), { name: 'stitches', h: 0.0034, tris: 880, tris2: 210, reach: 0.005 }), 0.02, 210, { sticks: true });
+  const cords = coarse(forge(new Group(C, { k: 0.002 }), { name: 'stitches', h: 0.0034, tris: 660, tris2: 200, reach: 0.005 }), 0.02, 210, { sticks: true });
   const B = m => weigh(m, p => pull(p).filter(q => q[0] === 1 || q[0] > 19));
   return join(B(teeth), B(cords));
 };
