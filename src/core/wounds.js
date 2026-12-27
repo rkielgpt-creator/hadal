@@ -1,8 +1,7 @@
 // ───────────────────────── wounds: where the blade truly met the body, and what it did there ─────────────────────────
 // Creatures say what they are made of with Wounds.body(id, {...}); everything else follows from the blow. See docs/WOUNDS.md
 // Bind space is the pose a body was modelled in. A wound is kept there, so it rides the skin however the body moves.
-const GORE_LINES = 64, // lines of the table that belong to bodies and pieces; under them the materials
-  GORE_H = 128,
+const GORE_H = 128,
   WOUND_MAX = 16,
   GORE_W = WOUND_MAX * WOUND_T; // WOUND_T: texels of a line that one wound takes (gore_glsl.js)
 // ───── what things are made of. c: colour of a fresh cut face, T: how thick it is before the inside shows (m), rag: how torn the rim, lip: how far it
@@ -66,7 +65,7 @@ const GoreTable = {
   d: new Float32Array(GORE_W * GORE_H * 4),
   lo: 0,
   hi: GORE_H, // lines changed since the last upload
-  next: GORE_LINES,
+  next: GORE_LINES + 1,
   used: new Uint8Array(GORE_LINES),
   rows: {},
   tex: null,
@@ -153,6 +152,11 @@ const GoreTable = {
     return this.tex;
   },
 };
+// the line under the bodies says what each detail layer is made of, so that blood and fire know what they lie on where no wound is: its look, alive or not, metal or not
+LAYERS.forEach((l, i) => {
+  const m = MATTER[LAYER_IS[l] || 'skin'];
+  GoreTable.put(GORE_LINES, i, m.look, m.live || 0, m.metal || 0, 0);
+});
 // ───────────────────────── anatomy: what the processor needs to know about a skinned mesh, worked out once ─────────────────────────
 function anPositions(u16, n, h, lo, k, out) {
   for (let i = 0, o = 0, p = 0; i < n; i++, o += h, p += 3) {
@@ -872,33 +876,37 @@ class Wound {
       t = this.t,
       q = this.nn,
       s = this.side(),
-      best = new Float32Array(S).fill(1e9),
-      R2 = (this.L * 1.2 + 0.03) ** 2;
+      R2 = (this.L * 1.2 + 0.03) ** 2,
+      near = [];
     this.up.fill(0);
+    // the skin near the wound that faces the way it does
     for (let i = 0, p = 0; i < n; i++, p += 3) {
       const dx = P[p] - c[0],
         dy = P[p + 1] - c[1],
         dz = P[p + 2] - c[2];
       if (dx * dx + dy * dy + dz * dz > R2 || N[p] * q[0] + N[p + 1] * q[1] + N[p + 2] * q[2] < 30) continue;
-      const y = dx * t[0] + dy * t[1] + dz * t[2],
-        k = round(((y / this.L) * 0.5 + 0.5) * (S - 1));
-      if (k < 0 || k >= S) continue;
-      const x = dx * s[0] + dy * s[1] + dz * s[2] - this.off[k],
-        d = x * x + (y - ((2 * k) / (S - 1) - 1) * this.L) ** 2;
-      if (d < best[k]) {
-        best[k] = d;
-        this.up[k] = dx * q[0] + dy * q[1] + dz * q[2];
-      }
+      near.push(dx * s[0] + dy * s[1] + dz * s[2], dx * t[0] + dy * t[1] + dz * t[2], dx * q[0] + dy * q[1] + dz * q[2]);
     }
-    // a place with no skin near it takes after its neighbours
-    for (let k = 0; k < S; k++)
-      if (best[k] > 1e8) {
-        let a = k,
-          b = k;
-        while (a > 0 && best[a] > 1e8) a--;
-        while (b < S - 1 && best[b] > 1e8) b++;
-        this.up[k] = best[a] > 1e8 ? (best[b] > 1e8 ? 0 : this.up[b]) : best[b] > 1e8 ? this.up[a] : lerp(this.up[a], this.up[b], (k - a) / (b - a || 1));
+    // from the middle outwards, so that each place follows on from the one before it: cloth that hangs over the skin, or the far side of a limb, is not the skin
+    for (let j = 0; j < S; j++) {
+      const k = j & 1 ? (S >> 1) + (j >> 1) : (S >> 1) - 1 - (j >> 1),
+        from = k < S >> 1 ? k + 1 : k - 1,
+        z0 = j < 2 ? 0 : this.up[from],
+        y0 = ((2 * k) / (S - 1) - 1) * this.L;
+      let best = 1e9,
+        z = z0;
+      for (let i = 0; i < near.length; i += 3) {
+        const x = near[i] - this.off[k],
+          y = near[i + 1] - y0,
+          h = near[i + 2] - z0,
+          d = x * x + y * y + h * h * 1.5;
+        if (d < best) {
+          best = d;
+          z = near[i + 2];
+        }
       }
+      this.up[k] = z;
+    }
   }
   // the blow is over: what did the edge meet under the skin? Bone in its way stops it, or is cut if it came hard enough. Sets bones, bite, grain, hole,
   // plate and reach, and makes the wound no deeper than it could be
