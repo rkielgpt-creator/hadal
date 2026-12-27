@@ -193,14 +193,14 @@ class Peal {
   pull() {
     return vnorm(vsub(this.pts[1], this.pts[0]));
   }
-  // it is struck, or brought up short: k 1 a full toll
-  toll(k = 1, dir = rnd(TAU)) {
+  // it is struck, or brought up short: k 1 a full toll. mute: whoever did it makes the sound of it
+  toll(k = 1, dir = rnd(TAU), mute) {
     this.shiver = min(1.4, this.shiver + 0.8 * k);
     this.sw.kick(0, sin(dir) * 0.1 * k);
     this.sw.kick(1, cos(dir) * 0.1 * k);
     this.sw.kick(2, sin(dir) * 1.05 * k);
     this.sw.kick(3, cos(dir) * 1.05 * k);
-    Snd.play('tamsinBell', { p: [this.at[0], this.at[1] + this.lip + 1.4, this.at[2]], v: min(1.2, 0.35 + 0.75 * k), r: rnd(0.985, 1.015) });
+    if (!mute) Snd.play('tamsinBell', { p: [this.at[0], this.at[1] + this.lip + 1.4, this.at[2]], v: min(1.2, 0.1 + 1.02 * k), r: rnd(0.985, 1.015) });
   }
   // how far a place is inside the bell's wall: more than 0 is under it
   under(p) {

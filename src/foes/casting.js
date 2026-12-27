@@ -244,6 +244,7 @@ class Casting extends Beast {
   born() {
     this.wake();
     this.mind.cool = 0.4;
+    this.voice('emerge');
   }
   get metal() {
     return 'bell';

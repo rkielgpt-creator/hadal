@@ -52,7 +52,7 @@ const TAM_MOVES = {};
   const all = TAM_ALL,
     al2 = TAM_ALL2,
     K = (n, d, keys, o) => (TAM_MOVES[n] = TAM.clip(n, d, TAM_ON, keys, o)),
-    K2 = (n, d, keys, o) => (TAM_MOVES[n] = TAM.clip(n, d, TAM_ON2, keys, o)),
+    K2 = (n, d, keys, o) => (TAM_MOVES[n] = TAM.clip(n, d, TAM_ON2, keys, o.fire ? { swing: 'tamsinFireSwing', ...o } : o)),
     one = m => m.f.phase === 1,
     two = m => m.f.phase === 2;
   // ───── nobody has come. A little of it into the mould, a tap to settle it
@@ -376,7 +376,7 @@ if (typeof Wounds !== 'undefined') {
   Wounds.body('tamsin', {
     blood: 'bell',
     // what moves under it is drawn like wire, and it has never cooled
-    inside: { is: 'meat', fat: [0.55, 0.2, 0.05, 0.006], flesh: [0.2, 0.03, 0.014], deep: [0.3, 0.05, 0.015, 0.03], glow: [1.5, 0.3, 0.03], bone: [0.8, 0.46, 0.17, 0.056], fibre: 1, rough: 0.3, sss: 0.2, coat: 0.6, n: 1.6 },
+    inside: { is: 'slag', tex: 'FLESH', s: 8, rings: 'ringBronze', fat: [0.55, 0.2, 0.05, 0.006], flesh: [0.2, 0.03, 0.014], deep: [0.3, 0.05, 0.015, 0.03], glow: [1.5, 0.3, 0.03], bone: [0.8, 0.46, 0.17, 0.056], fibre: 1, rough: 0.3, sss: 0.2, coat: 0.6, n: 1.6 },
     bruise: [0.5, 0.42, 0.38],
     where: { bone: Object.fromEntries(Object.keys(TB).filter(k => /^(apr|ski)/.test(k)).map(k => [TB[k], 'hem'])), layer: { SKIN: 'bellskin' } },
     tough: 1.05,

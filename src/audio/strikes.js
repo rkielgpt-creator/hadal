@@ -91,13 +91,14 @@ Object.assign(Snd, {
     const D = w.D,
       run = w.L * 2,
       d = Wounds.facts(f),
-      bone = (typeof d.inside === 'string' ? INSIDE[d.inside] : d.inside.bone ? d.inside : INSIDE[d.inside.is] || {}).bone;
+      bone = (typeof d.inside === 'string' ? INSIDE[d.inside] : d.inside.bone ? d.inside : INSIDE[d.inside.is] || {}).bone,
+      rings = d.inside.rings; // what its bones sound like, if they are not bones
     if (soft && !again) {
       if (run > 0.2) this.play('tearLong', { p, v: less * clamp(0.3 + run * 1.1, 0.4, 0.95), r: clamp(1.35 - run * 0.9, 0.78, 1.2) * wob(), layer: true });
       if (D > 0.036 || f.dead) this.play('cutDeep', { p, v: less * clamp(0.3 + D * 9, 0.4, 0.9), r: s.low * wob(), layer: true });
     }
     // it reached the bone, or went through it
-    if (bone && bone[3] && D > bone[3] * 0.72 && !again) this.play(D > bone[3] || f.dead ? 'boneSnap' : 'boneNick', { p, v: 0.45 + 0.3 * s.k, r: s.low * wob(), layer: true });
+    if (bone && bone[3] && D > bone[3] * 0.72 && !again) this.play(rings || (D > bone[3] || f.dead ? 'boneSnap' : 'boneNick'), { p, v: 0.45 + 0.3 * s.k, r: s.low * wob(), layer: true });
     if (inside) this.play('out' + this.cap(inside), { p, v: less * clamp(0.3 + D * 11 + 0.25 * s.hurt, 0.3, 1) * (again ? 0.4 : 1), r: s.low * clamp(1.22 - D * 6, 0.85, 1.2) * wob(), at: t + 0.03 + random() * 0.05, layer: true });
     this.falls(p, d.blood, less * clamp(0.35 + D * 12 + 0.3 * s.hurt, 0.35, 1.1) * (again ? 0.5 : 1));
   },
