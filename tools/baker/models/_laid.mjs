@@ -8,7 +8,7 @@ const STONE = 0, IRON = 3, SOOT = 24;
 export const FE = [0.2, 0.19, 0.2], OX = [0.4, 0.17, 0.07], DEEP = [0.23, 0.09, 0.05], BLACK = [0.045, 0.043, 0.047], FIRE = [1, 0.34, 0.055];
 export const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 export const round = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
-const none = new Uint32Array(0);
+const none = new Uint32Array(0), all = (n, k) => Array.from({ length: k + 1 }, (_, i) => Math.round((i * n) / k));
 // what stands in for something only from far off
 export const faraway = m => Object.assign(m, { idx2: m.idx, idx: none, idx3: none });
 // what is too small to be seen from there
@@ -29,7 +29,7 @@ export const one = (...L) => {
 
 // a net of faces. at(p, q): [place, which way it faces], look(p, q): its paint. far, mid: which columns and rows are left at a distance, [[…], […]], or null for nothing at all
 export function net(P, Q, at, look, far = null, mid = far) {
-  const n = (P + 1) * (Q + 1), m = { pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), col: new Float32Array(n * 4), mat: new Float32Array(n * 4), lay: new Uint8Array(n), scl: new Float32Array(n) }, all = k => Array.from({ length: k + 1 }, (_, i) => i);
+  const n = (P + 1) * (Q + 1), m = { pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), col: new Float32Array(n * 4), mat: new Float32Array(n * 4), lay: new Uint8Array(n), scl: new Float32Array(n) }, every = k => all(k, k);
   for (let q = 0, i = 0; q <= Q; q++)
     for (let p = 0; p <= P; p++, i++) {
       const [x, N] = at(p, q), l = look(p, q, x);
@@ -40,9 +40,17 @@ export function net(P, Q, at, look, far = null, mid = far) {
       m.lay[i] = l.lay || 0;
       m.scl[i] = l.scl || 4;
     }
-  m.idx = some(P, all(P), all(Q));
+  m.idx = some(P, every(P), every(Q));
   m.idx2 = far ? some(P, far[0], far[1]) : none;
   m.idx3 = mid ? some(P, mid[0], mid[1]) : none;
+  // the side its normals are on is its outside, whichever way round it was laid
+  const X = (i, k) => m.pos[m.idx[i] * 3 + k], U = (i, k) => m.nrm[m.idx[i] * 3 + k];
+  let sum = 0;
+  for (let t = 0; t < m.idx.length; t += 3) {
+    const a = [0, 1, 2].map(k => X(t + 1, k) - X(t, k)), b = [0, 1, 2].map(k => X(t + 2, k) - X(t, k));
+    sum += V.dot(V.cross(a, b), [0, 1, 2].map(k => U(t, k) + U(t + 1, k) + U(t + 2, k)));
+  }
+  if (sum < 0) for (const L of [m.idx, m.idx2, m.idx3]) for (let t = 0; t < L.length; t += 3) [L[t + 1], L[t + 2]] = [L[t + 2], L[t + 1]];
   return m;
 }
 // loose triangles over places that all have a normal of their own. inside: a point they all turn their backs on, or else their normals say which way they face.
@@ -110,15 +118,16 @@ export function block(c, h, look, { F = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], bev =
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) if (![x, y, z].some((S, a) => gone(a, S))) tris.push([0, 1, 2].map(a => id[[a, [x, y, z]]]));
   return faces(pts, tris, look, c, big);
 }
-// a broken lump with eight flat faces. r: about how large
+// a broken lump: a box with its corners pulled about and its six faces flat. r: about half as large as it is
 export function lump(p, r, s, look) {
-  const C = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]].map((d, i) => V.mad(V.mad(p, d, r * lerp(0.55, 1.25, hash(s, i, 21)) * (d[1] ? 0.75 : 1)), [hash(s, i, 22) - 0.5, hash(s, i, 23) - 0.5, hash(s, i, 24) - 0.5], r * 0.7)), pts = [], tris = [];
-  for (const x of [0, 3]) for (const y of [1, 4]) for (const z of [2, 5]) {
-    const f = [C[x], C[y], C[z]], N = V.cross(V.sub(f[1], f[0]), V.sub(f[2], f[0])), k = V.dot(N, V.sub(f[0], p)) < 0 ? -1 : 1, o = pts.length;
-    for (const q of f) pts.push([q, V.mul(N, k), o / 3]);
-    tris.push([o, o + 1, o + 2]);
-  }
-  return faces(pts, tris, look, p);
+  const q = [0, 1, 2].map(i => hash(s, i, 25) * TAU), X = V.norm([cos(q[0]), 0.6 * sin(q[1]), sin(q[0])]), Y = V.norm(V.cross(X, [sin(q[2]), 0.3, cos(q[2])])), Z = V.cross(X, Y), h = [1.1, 0.62 + 0.3 * hash(s, 4, 25), 0.7 + 0.4 * hash(s, 5, 25)], pts = [], tris = [];
+  const C = Array.from({ length: 8 }, (_, i) => [X, Y, Z].reduce((a, e, k) => V.mad(a, e, r * ((i >> k) & 1 ? 1 : -1) * h[k] * lerp(0.45, 1.1, hash(s, i, 27 + k))), p));
+  [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]].forEach((f, i) => {
+    const N = V.cross(V.sub(C[f[2]], C[f[0]]), V.sub(C[f[3]], C[f[1]])), m = f.reduce((a, j) => V.mad(a, C[j], 0.25), [0, 0, 0]), k = V.dot(N, V.sub(m, p)) < 0 ? -1 : 1, o = pts.length;
+    for (const j of f) pts.push([C[j], V.mul(N, k), i]);
+    tris.push([o, o + 1, o + 2], [o, o + 2, o + 3]);
+  });
+  return faces(pts, tris, look);
 }
 // a flat piece cut to an outline (convex, [x, y]…), t thick. to(x, y, z): where that is in the world
 export function sawn(line, t, to, look) {
@@ -141,7 +150,58 @@ export function rod(a, b, r, look, sides = 4) {
   return net(sides, 1, (p, q) => {
     const f = (-p / sides) * TAU, N = V.add(V.mul(X, cos(f)), V.mul(Y, sin(f)));
     return [V.mad(q ? b : a, N, r), N];
-  }, (p, q, x) => look(x, q));
+  }, (p, q, x) => look(x, null, q));
+}
+
+// a square timber or bar from a to b, w and d half its two sides. side: which way w goes
+export const timber = (a, b, w, d, look, { side = [1, 0, 0], bev = 0.014, ...o } = {}) => {
+  const Y = V.norm(V.sub(b, a)), Z = V.norm(V.cross(side, Y)), X = V.cross(Y, Z);
+  return block(V.lerp(a, b, 0.5), [w, V.len(V.sub(b, a)) / 2, d], look, { F: [X, Y, Z], bev, ...o });
+};
+// a bar drawn from a to b through a die: line is its section, [x, y]… the way the clock does not go, x lies along side. n: into how many lengths its colour is cut, swell(v): how wide
+// it is there, [x, y]. caps: its ends are shut, for a section that is convex
+export function drawn(line, a, b, look, { side = [1, 0, 0], n = 3, swell = null, caps = false } = {}) {
+  const Y = V.norm(V.sub(b, a)), Z = V.norm(V.cross(side, Y)), X = V.cross(Y, Z), K = line.length, pts = [], tris = [], put = (i, v) => { const [x, y] = line[i % K], [p, q] = swell ? swell(v) : [1, 1]; return V.mad(V.mad(V.lerp(a, b, v), X, x * p), Z, y * q); };
+  const at = (rows, only) => {
+    for (let i = 0; i < K; i++) {
+      const [p, q] = [line[i], line[(i + 1) % K]], N = V.add(V.mul(X, q[1] - p[1]), V.mul(Z, p[0] - q[0])), o = pts.length;
+      if (!only) for (let j = 0; j <= n; j++) pts.push([put(i, j / n), N, j / n], [put(i + 1, j / n), N, j / n]);
+      for (let j = 0; j + 1 < rows.length; j++) { const u = (only ? i * (n + 1) * 2 : o) + rows[j] * 2, w = (only ? i * (n + 1) * 2 : o) + rows[j + 1] * 2; tris.push([u, u + 1, w + 1], [u, w + 1, w]); }
+    }
+  };
+  at(all(n, n));
+  if (caps) for (const [v, k] of [[0, -1], [1, 1]]) { const o = pts.length; for (let i = 0; i < K; i++) pts.push([put(i, v), V.mul(Y, k), v]); for (let i = 1; i < K - 1; i++) tris.push([o, o + i, o + i + 1]); }
+  const m = faces(pts, tris, look), full = m.idx;
+  tris.length = 0;
+  at([0, n], true);
+  const low = faces(pts, tris, look).idx;
+  return Object.assign(m, { idx: full, idx2: low, idx3: low });
+}
+export const SQUARE = (w, d) => [[-w, -d], [w, -d], [w, d], [-w, d]], ANGLE = (w, t) => [[-w, -w], [w, -w], [w, -w + t], [-w + t, -w + t], [-w + t, w], [-w, w]], BEAM = (w, h, t) => [[-w, -h], [w, -h], [w, t - h], [t * 0.7, t - h], [t * 0.7, h - t], [w, h - t], [w, h], [-w, h], [-w, h - t], [-t * 0.7, h - t], [-t * 0.7, t - h], [-w, t - h]];
+// bronze, green where the wet runs down it
+export const bronze = ([x, y, z], f = 1) => {
+  const v = smooth(0, 0.42, fbm(x * 1.6 * f, y * 0.6 * f, z * 1.6 * f, 3, 41)), k = 0.9 + 0.25 * noise(x * 5 * f, y * 1.2 * f, z * 5 * f, 2);
+  return { c: [0.52 * k * (1 - v * 0.55), 0.35 * k * (1 + v * 0.18), 0.16 * k * (1 + v * 1.05)], rough: 0.38, metal: 0.92, lay: 4, scl: 2.4 };
+};
+// which way a layer's grain runs (see lay in ../pack.mjs)
+export const along = d => (abs(d[0]) > max(abs(d[1]), abs(d[2])) ? 64 : abs(d[2]) > abs(d[1]) ? 128 : 0);
+// wood sawn along dir. s: which piece
+export const wood = (s, dir = [0, 1, 0], { c = [0.27, 0.18, 0.12], ao = 1 } = {}) => (x, N) => {
+  const u = V.dot(x, dir), [a, b, e] = V.mad(x, dir, -0.9 * u), n = noise(a * 8, b * 8, e * 8, s) + 0.5 * noise(a * 19, b * 19, e * 19, s + 1), end = N && N.length ? smooth(0.6, 0.95, abs(V.dot(V.norm(N), dir))) : 0;
+  return { c: c.map(v => v * (0.78 + 0.5 * n + 0.25 * (hash(s, 7, 3) - 0.5)) * (1 - 0.35 * end)), rough: 0.78, ao, lay: 10 + along(dir), scl: 2.2 };
+};
+// a chain from a to b: links as long as s, every other one turned. Far off it is a bar
+export function chain(a, b, look, s = 0.17) {
+  const d = V.sub(b, a), len = V.len(d), Y = V.mul(d, 1 / len), X0 = V.norm(V.cross(Y, abs(Y[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0])), Z0 = V.cross(X0, Y), n = max(1, Math.round(len / (s * 0.72))), step = len / n, L = [];
+  for (let i = 0; i < n; i++) {
+    const c = V.mad(a, Y, (i + 0.5) * step), X = i & 1 ? X0 : Z0, Z = V.cross(X, Y), R = s * 0.26, h = s * 0.5 - R, r = s * 0.075;
+    const at = f => [cos(f) * R, sin(f) * R + (sin(f) > 0 ? h : -h)], q8 = [0.0001, 0.8, 1.57, 2.34, 3.1415, 3.94, 4.71, 5.48, TAU + 0.0001];
+    const link = net(8, 3, (p, q) => { const f = q8[p], [x, y] = at(f), g = (q / 3) * TAU, o = V.add(V.mul(X, cos(f)), V.mul(Y, sin(f))), N = V.add(V.mul(o, cos(g)), V.mul(Z, -sin(g))); return [V.mad(V.mad(V.mad(c, X, x), Y, y), N, r), N]; }, (p, q, x) => ({ ...look(x), ao: 0.85 }), null, [[0, 2, 4, 6, 8], [0, 1, 2, 3]]);
+    L.push(link);
+  }
+  const bar = rod(a, b, s * 0.13, x => ({ ...look(x), ao: 0.8 }), 4);
+  L.push(Object.assign(bar, { idx2: bar.idx, idx3: none, idx: none }));
+  return L;
 }
 
 // iron that has stood in the wet. s: which piece, d: how far below a lap it is (rust runs down from every one), soot: 0..1
@@ -166,7 +226,6 @@ export function rivets(L, look) {
 }
 
 // ───── round things
-const all = (n, k) => Array.from({ length: k + 1 }, (_, i) => Math.round((i * n) / k));
 // turned on a wheel, or laid in rings. line: [how high, how wide] from its foot over its rim and back in, P: how many sides, off(a, y): what it is out of round. far, mid: which rings are left at a distance
 export function turned(line, P, look, { off = () => 0, far = null, mid = far } = {}) {
   const Q = line.length - 1, slope = i => { const a = line[max(0, i - 1)], b = line[min(Q, i + 1)]; return [b[0] - a[0], a[1] - b[1]]; };

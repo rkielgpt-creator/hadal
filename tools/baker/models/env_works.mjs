@@ -5,7 +5,7 @@ import { join, make, sheet } from '../mesh.mjs';
 import { distant } from '../far.mjs';
 import { far, stalk } from './_growth.mjs';
 import { chips } from './_rock.mjs';
-import { FE, FIRE, OX, block, clasp, grain, hoop, iron, lump, mix, nearby, net, one, plated, rivets, rod, round, sawn, stave, stone, turned } from './_laid.mjs';
+import { FE, FIRE, OX, block, clasp, grain, hoop, iron, lump, mix, nearby, net, one, plated, rivets, rod, round, sawn, stave, stone, turned, wood } from './_laid.mjs';
 const { sin, cos, abs, max, min, exp, asin, sqrt, PI } = Math;
 const STONE = 0, IRON = 3, LEATHER = 6, WOOD = 10, ROPE = 14, SLAG = 23, SOOT = 24, PLASTER = 34;
 // clinker raked out of a grate, some of it still alight
@@ -16,7 +16,7 @@ const ASH = (s, warm = 1) => {
 // a heap of it: n lumps round c, W and D how far it reaches, hot how much of it still burns
 const heap = (c, W, D, n, s, hot, size = 0.085) => Array.from({ length: n }, (_, i) => {
   const a = i * 2.39996 + s, q = sqrt((i + 0.4) / n), k = size * lerp(1.25, 0.5, q) * lerp(0.8, 1.25, hash(i, 1, s)), p = [c[0] + sin(a) * q * W, c[1] + k * 0.45 + (1 - q) * size * 1.3, c[2] + cos(a) * q * D], h = clamp(hot * smooth(1 - hot, 1.15 - 0.4 * hot, hash(i, 2, s)) * lerp(1, 0.6, q));
-  return (i * 3 > n ? nearby : m => m)(lump(p, k, i * 7 + s, (x, N, f) => { const g = hash(i, f, s); return { c: mix(mix([0.06, 0.055, 0.065], [0.2, 0.15, 0.13], g * g), mix([0.8, 0.1, 0.02], [1, 0.45, 0.1], h), clamp(h * 1.4) * (0.6 + 0.4 * g)), rough: 0.35 + 0.4 * g, glow: h * (0.55 + 0.45 * g), ao: clamp(0.6 + (x[1] - p[1]) / k * 0.6, 0.35), lay: STONE, scl: 3 }; }));
+  return (i * 3 > n ? nearby : m => m)(lump(p, k, i * 7 + s, (x, N, f) => { const g = hash(i, f, s); return { c: mix(mix([0.06, 0.055, 0.065], [0.2, 0.15, 0.13], g * g), mix([0.8, 0.1, 0.02], [1, 0.45, 0.1], h), clamp(h * 1.2) * (0.25 + 0.35 * g)), rough: 0.35 + 0.4 * g, glow: h * (0.7 + 0.3 * g), ao: clamp(0.6 + (x[1] - p[1]) / k * 0.6, 0.35), lay: SLAG, scl: 0.6 / k }; }));
 });
 const say = (name, m) => (console.log(`  ${name}: ${m.idx.length / 3} → ${m.idx3.length / 3} → ${m.idx2.length / 3} triangles, ${m.lay.length} vertices`), m);
 
@@ -166,7 +166,7 @@ export const M = {};
     L.push(net(col, 3, (p, q) => { const s = (p / col) * ALONG, [r, z] = deep[q], [n, , o] = way(s); return [[n[0] * r, q === 3 ? SILL - 0.04 : s < 0.001 || s > ALONG - 0.001 ? SILL - 0.04 : o[1] + n[1] * r, z], [-n[0], -n[1], q * 0.6]]; }, (p, q, x) => glowing(lerp(0.22 + 0.06 * q, 1, smooth(1.8, 0.7, x[1]) * [0.5, 0.75, 0.95, 1][q]), 0.95), [[0, 3, 6, 9, 12], [0, 2, 3]], [[0, 2, 4, 6, 8, 10, 12], [0, 2, 3]]));
     // its sill, worn hollow, and the bars of the grate
     L.push(block([0.02, 0.36, 1.66], [0.82, 0.1, 0.27], (x, n) => ({ c: grain(x, 240, 0.35, n[1] > 0.5 ? 0.2 : 0), rough: 0.86, lay: STONE, scl: 2.6 }), { knocked: 0.05, bare: ['-y', '-z'], s: 5, bev: 0.05 }));
-    for (let i = 0; i < 6; i++) { const x = -0.4 + i * 0.16; L.push(nearby(rod([x, 0.47, 1.62], [x * 0.96, 0.72 + 0.03 * hash(i, 3), 1.42], 0.022, (x, q) => ({ c: q ? [0.42, 0.075, 0.02] : [0.13, 0.05, 0.035], rough: 0.8, metal: 0.2, glow: q ? 0.3 : 0.03, lay: IRON, scl: 4 }), 4))); }
+    for (let i = 0; i < 6; i++) { const x = -0.4 + i * 0.16; L.push(nearby(rod([x, 0.47, 1.62], [x * 0.96, 0.72 + 0.03 * hash(i, 3), 1.42], 0.022, (x, N, q) => ({ c: q ? [0.42, 0.075, 0.02] : [0.13, 0.05, 0.035], rough: 0.8, metal: 0.2, glow: q ? 0.3 : 0.03, lay: IRON, scl: 4 }), 4))); }
     L.push(rod([-0.5, 0.52, 1.58], [0.5, 0.52, 1.58], 0.026, () => ({ c: [0.13, 0.05, 0.035], rough: 0.8, metal: 0.3, glow: 0.03, lay: IRON, scl: 4 })));
 
     // one leaf of its door still hangs, folded back against the porch; of the other there are the pins
@@ -226,8 +226,8 @@ export const M = {};
     {
       const long = 0.86, O = [-1.56, 0.6, -0.2], pear = [[0, 0.07], [0.16, 0.12], [0.36, 0.33], [0.56, 0.41], [0.76, 0.38], [long, 0.24]], line = [...pear, ...pear.slice().reverse().map(([d, w]) => [d, -w])];
       const board = tilt => (d, w, z) => [O[0] - d * cos(tilt) + z * sin(tilt), O[1] + d * sin(tilt) + z * cos(tilt), O[2] + w], low = board(-0.13), high = board(0.42);
-      const wood = s => (x, n, t) => ({ c: [0.27, 0.18, 0.12].map(v => v * (0.75 + 0.5 * noise(x[0] * 1.2, s, x[2] * 9, s))), rough: 0.75, ao: t ? 1 : 0.8, lay: WOOD, scl: 2.4 });
-      L.push(sawn(line, 0.05, low, wood(3)), sawn(line, 0.05, high, wood(5)));
+      const X1 = [1, 0, 0], UP = [0, 1, 0];
+      L.push(sawn(line, 0.05, low, wood(3, X1)), sawn(line, 0.05, high, wood(5, X1)));
       // leather in five folds, drawn in where it is tied
       const n = line.length, edge = (i, v) => { const [d, w] = line[i % n], tuck = 0.86, p = low(d * tuck + 0.06, w * tuck, 0.02), q = high(d * tuck + 0.06, w * tuck, -0.02); return V.lerp(p, q, v); }, mid = [O[0] - long * 0.5, 0, O[2]], F = 5;
       for (let k = 0; k < F * 2; k++) {
@@ -240,9 +240,9 @@ export const M = {};
       // a stone to bring it down, and the handle to lift it by
       const w = high(0.58, 0, 0.12), X = V.sub(high(1, 0, 0), high(0, 0, 0)), Y = V.sub(high(0, 0, 1), high(0, 0, 0));
       L.push(block(w, [0.15, 0.09, 0.17], (x, n) => ({ c: grain(x, 260, 0.1, n[1] > 0.5 ? 0.35 : 0), rough: 0.86, lay: STONE, scl: 2.6 }), { F: [X, Y, V.cross(X, Y)], knocked: 0.12, bare: ['-y'], s: 3 }));
-      L.push(rod(high(long - 0.06, 0, 0.02), high(long + 0.16, 0, 0.02), 0.022, wood(7)));
-      for (const z of [-0.24, 0.24]) L.push(block([-2.02, 0.26, O[2] + z], [0.035, 0.24, 0.035], wood(9), { bev: 0.01, bare: ['-y', '+y'] }), block([-2.32, 0.24, O[2] + z], [0.035, 0.22, 0.035], wood(10), { bev: 0.01, bare: ['-y', '+y'] }));
-      L.push(block([-2.17, 0.1, O[2]], [0.04, 0.035, 0.27], wood(11), { bev: 0.01 }));
+      L.push(rod(high(long - 0.06, 0, 0.02), high(long + 0.16, 0, 0.02), 0.022, wood(7, X1)));
+      for (const z of [-0.24, 0.24]) L.push(block([-2.02, 0.26, O[2] + z], [0.035, 0.24, 0.035], wood(9, UP), { bev: 0.01, bare: ['-y', '+y'] }), block([-2.32, 0.24, O[2] + z], [0.035, 0.22, 0.035], wood(10, UP), { bev: 0.01, bare: ['-y', '+y'] }));
+      L.push(block([-2.17, 0.1, O[2]], [0.04, 0.035, 0.27], wood(11, [0, 0, 1]), { bev: 0.01 }));
     }
 
     // a rake and a poker, left leaning on the porch
@@ -276,7 +276,6 @@ export const M = {};
     return { c: mix(mix(c, [0.06, 0.052, 0.05], soot * 0.85).map(v => v * k), [1, 0.36, 0.06], h * 0.6), rough: 0.92, glow: h, ao: smooth(-0.3, 0.35, y), lay: PLASTER, scl: 1.05 };
   };
   const fe = (s, k = 0) => x => iron(x, { s, soot: k, dry: 0.02 });
-  const wood = s => (x, n, t) => ({ c: [0.27, 0.18, 0.12].map(v => v * (0.75 + 0.5 * noise(x[0] * 9, s, x[2] * 1.2, s))), rough: 0.78, ao: 0.85, lay: WOOD, scl: 2.2 });
 
   M.ven_mould = () => {
     const L = [], nail = [], P = 28;
@@ -311,10 +310,10 @@ export const M = {};
       L.push(nearby(sawn([[-0.075, -0.06], [0.075, -0.06], [0.052, -0.02], [0.044, 0.04], [0.022, 0.07], [-0.022, 0.07], [-0.044, 0.04], [-0.052, -0.02]], 0.03, to, clay(1.2))), nearby(block(to(0, -0.078, 0.004), [0.014, 0.014, 0.012], clay(1.2), { F: [T, U, O], bev: 0.005 })));
     }
     // it stands on planks, and the planks on two beams
-    for (let i = 0; i < 5; i++) { const x = -1.02 + i * 0.51, z = 0.05 * (hash(i, 3, 7) - 0.5); L.push(block([x, 0.055, z], [0.238, 0.05, 1.25 - 0.06 * hash(i, 5, 7)], wood(83 + i), { bev: 0.014, knocked: 0.03, bare: ['-y'], s: i + 3 })); }
-    for (const z of [-0.8, 0.8]) L.push(block([0, -0.05, z], [1.28, 0.06, 0.09], x => ({ ...wood(91)([x[2], 0, x[0]]), ao: 0.6 }), { bev: 0.014, bare: ['-y'] }));
+    for (let i = 0; i < 5; i++) { const x = -1.02 + i * 0.51, z = 0.05 * (hash(i, 3, 7) - 0.5); L.push(block([x, 0.055, z], [0.238, 0.05, 1.25 - 0.06 * hash(i, 5, 7)], wood(83 + i, [0, 0, 1], { ao: 0.85 }), { bev: 0.014, knocked: 0.03, bare: ['-y'], s: i + 3 })); }
+    for (const z of [-0.8, 0.8]) L.push(block([0, -0.05, z], [1.28, 0.06, 0.09], wood(91, [1, 0, 0], { ao: 0.6 }), { bev: 0.014, bare: ['-y'] }));
     // and is wedged there
-    for (let i = 0; i < 5; i++) { const a = 0.75 + (i * TAU) / 5, X = N(a), Z = [cos(a), 0, -sin(a)]; L.push(nearby(block(V.add(V.mul(X, 1.17), [0, 0.135, 0]), [0.1, 0.032, 0.055], wood(95), { F: [V.norm([X[0], -0.35, X[2]]), V.norm([X[0] * 0.35, 1, X[2] * 0.35]), Z], bev: 0.008, bare: ['-y'] }))); }
+    for (let i = 0; i < 5; i++) { const a = 0.75 + (i * TAU) / 5, X = N(a), Z = [cos(a), 0, -sin(a)]; L.push(nearby(block(V.add(V.mul(X, 1.17), [0, 0.135, 0]), [0.1, 0.032, 0.055], wood(95, X, { ao: 0.85 }), { F: [V.norm([X[0], -0.35, X[2]]), V.norm([X[0] * 0.35, 1, X[2] * 0.35]), Z], bev: 0.008, bare: ['-y'] }))); }
     return say('ven_mould', one(L));
   };
 }
