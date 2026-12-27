@@ -1383,8 +1383,8 @@ class Chorister extends Walker {
     super.step(i, f, k);
     if (i === 0) Snd.play('patten', { p: f.p, v: 0.35 * k, r: rnd(0.9, 1.1) }); // the wooden sole
   }
-  wake() {
-    super.wake();
+  wake(sure) {
+    super.wake(sure);
     const p = this.pos;
     Snd.play('emerge', { p });
     FX.splash([p[0], 0, p[2]], 1.4, 40);

@@ -84,6 +84,7 @@ for (const part of ['tenor', 'treble', 'bass'])
       worst = 0;
     const N = 8;
     for (let k = 0; k < N; k++) {
+      Math.random.seed(100 + k); // eight falls, and the same eight whatever else in the game draws lots
       G.clearFoes();
       G.player.reset([0, 0, 0], 0);
       const f = await G.spawnFoe('chorister', { x: 0, z: 4, yaw: k * 0.8, part, seed: k + 1, guest: true, trait: false }),

@@ -38,6 +38,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **One creature among many that share a voice:** give it a `story` name. The pack `foe_` with that name is loaded with it, as `foe_sisters` is for Vael and Vesper.
 
+**What a body wears** is heard as it moves (`src/audio/wear.js`). Everybody near has one loop, `wearHero`, `wearHollow`, `wearHound`…, in the pack of the creature (`recipes/wear.mjs`), and it is open only as far as the limbs gain or lose speed: a turn, a stumble, an arm drawn back, getting up. Nobody has to ask for it, so a new move is never silent. It says what the body is dressed in, not how hard a blow is: keep it even, full of small things, with nothing in it that could be recognised. A new creature called `eel` needs `wearEel` and a line in `WEAR`: how much speed its limbs gain or lose when it moves as hard as it can (a man 3, a keeper up to 9). Until then it wears what the one wears whose voice it borrows. A phone hears him and the nearest of them, a computer four. The dead are left alone once they lie still. `tests/wear.js`.
+
 **His breath** follows the one that is drawn. `HeroMotion` calls `Snd.breath` at the beginning of every breath he takes, with how spent and how hurt he is, and `src/audio/breath.js` decides whether it is heard. He has one throat: what he does with it otherwise (`MOUTH` there: a shout, a drink) cuts the breath short. When he means to strike, roll or throw and has no strength left for it, he is heard to fail (`strain`, `Player.falters`), at most once a second. `tests/breath.js`.
 
 **What he answers.** He does not speak, so an answer in a conversation is something he does, and the words on its button say what: `ANSWERS` in `src/audio/people.js` goes from the words to the sound ("Knock" knocks, "Ring twice for no" rings twice). An answer that fits none of them only ticks. So if a new answer is a gesture, or the words of an old one change, look there; `tests/people.js` presses every button of every conversation and prints what is heard. Somebody who works while he talks has a sound `NAMEDoes` with many takes, as `wickDoes` has: now and then one of them is heard as he begins a line. What can be read is touched first and sounds like what it is written on (`READS`, by the kind that is given to `UI.read`).
@@ -94,6 +96,8 @@ What it plays is empty, so the listener takes a swish to be loudest after a thir
 `tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, what was cut off lies still, and one room answers at a time. Run it after touching the engine, a creature's `voice()`, or how things fall.
 
 `tests/wild.js` uses it too: what goes by crosses over, nothing small stirs in a fight, every kind of air has something that happens in it, and the ground and the fish sound as they are drawn.
+
+`tests/wear.js` uses it: every creature is heard as it moves, by what it wears, loudest when it moves most, and never once it is dead and still.
 
 `tests/horizon.js` uses it: what stands on the horizon is heard from its side, whichever way he looks, the landmark is plainer at the end of the road than at its beginning, and the lamp goes from one side to the other.
 

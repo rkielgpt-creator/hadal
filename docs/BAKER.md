@@ -36,8 +36,6 @@ KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
 
 Leave out `bone` for scenery. Mesh and value names must be unique across the whole game, with one exception: a sculpture may take the name of a model from before this tool. It then stands in its place everywhere, because `python3 tools/prepare.py` takes the old one out of its pack. Bake it into the box the old one had (`fit` in `models/_rock.mjs`). Rooms, paths and collisions were measured from that box.
 
-A small fault in one of the models from before can be put right without making it anew: `tools/mend.py` changes which bones a vertex hangs from while the pack is unpacked.
-
 Things that break rather than bend, such as stone, ice and planks, want `crisp: { deg: 32, flat: 0.65 }` in `make`. A vertex on a sharp edge then gets one normal for each side. `models/_rock.mjs` has living rock to build from: `crag` makes a stone with beds, joints and broken faces, and `weather` colours it.
 
 Things somebody built, such as iron plate, cut stone and boards, are laid face by face instead: a field of distances rounds off every edge finer than its step. `models/_laid.mjs` has the pieces (`plated`, `block`, `stone`, `drawn`, `turned`, `hoop`, `lump`, `rivets`, and `net` for anything else), and `models/_growth.mjs` has stalks and leaves in the same way. Each piece brings its own versions for a middle distance and for far off, so `far.mjs` has nothing left to do. When a model moves to another file, take it out of the old one and bake both, or the old one may still be shown.

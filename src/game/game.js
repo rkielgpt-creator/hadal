@@ -167,6 +167,8 @@ const G = {
     this.player.onKindle = () => this.kindle(this.kb);
     R.transp = [
       c => FX.draw(c),
+      c => Medusa.draw(c),
+      c => Stir.draw(c),
       c => {
         // what creatures draw for themselves, blended over the finished picture: veils, light, water
         const com = p => {
@@ -229,7 +231,7 @@ const G = {
     if (this.cut || this.mode !== 'play') {
       I.mag = 0;
       I.run = false;
-      I.heavyHeld = I.atkHeld = I.castHeld = false;
+      I.heavyHeld = I.atkHeld = I.castHeld = I.flareHeld = false;
       if (this.auto) {
         I.mag = this.auto.m;
         I.yaw = this.auto.y;
@@ -255,7 +257,8 @@ const G = {
       }
     }
     if (Input.auto && !p.lock && this.combat && !this.cut && !p.dead) {
-      const f = this.foes.find(f => this.awake(f) && f.state !== 'emerge' && dist2(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
+      // (in the dark he keeps his eyes to himself, until one knows of him)
+      const f = this.foes.find(f => this.awake(f) && (f.roused || !Dark.on) && f.state !== 'emerge' && dist2(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
       if (f && !this.noAuto) this.lockOn(f);
     }
     // somebody is upon him, and he is looking at one far off whom he did not choose

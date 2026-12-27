@@ -314,6 +314,8 @@ class HeroBody {
     this.fresh = 1;
     this.hang = new Pendant(0.26, 0.13, 0.085);
     this.lampOn = 1;
+    this.cover = 0; // how far the cape is drawn over it
+    this.low = 0; // how far he crouches under it
     this.flick = 1;
     this.t = 0;
     this.swordFree = null; // {p, q, k}: the anchor is somewhere else. k under 1 brings it back to the hand
@@ -399,7 +401,7 @@ class HeroBody {
           u = x / 0.225;
         return g.attach(3, [0.03 - x, 1.485 - 0.035 * u * u, -0.152 + 0.075 * u * u - max(z, -0.01)]); // sewn down where a fold would go into his back
       },
-      colliders: col,
+      colliders: () => (this.cover > 0.02 ? col().concat(this.covered()) : col()),
       back: F => {
         // The chest origin and axes are common to every row of the cape.
         // (all of it in the scratch lists before the class: fourteen rows a frame, and nothing of it is kept but the numbers in F)
@@ -537,7 +539,54 @@ class HeroBody {
       for (const c of this.cloths) c.reset();
       if (this.chain) this.chain.p = null;
     }
+    this.cape.grips = this.cover > 0.02 ? this.drawn() : null;
     for (const c of this.cloths) c.step(dt, t, gy);
+  }
+  // The cape drawn over the lantern (cover, 0 to 1): his left fist has its edge and holds it out before the light, and it hangs over his arm and the glass.
+  // What it must go round besides his body:
+  covered() {
+    const g = this.rig,
+      P = g.P,
+      f = this.flame,
+      tip = vmad(P[8], vnorm(vsub(P[8], vlerp(P[7], P[9], 0.5))), 0.05); // the plate on his elbow stands out behind it
+    return [
+      [tip, vlerp(tip, P[8], 0.6), 0.125 * this.cover],
+      [P[8], P[9], 0.07],
+      [g.lampP, vadd(f, [0, -0.06, 0]), 0.085 * this.cover],
+    ];
+  }
+  // and which threads the fist has
+  drawn() {
+    const g = this.rig,
+      P = g.P,
+      y = g.yaw,
+      k = smooth(0, 1, this.cover),
+      // it goes round outside of the arm on its way there
+      out = 0.3 * sin(PI * k),
+      way = (h, l, u, f) => [h[0] + cos(y) * (l + out) + sin(y) * f, h[1] + u, h[2] - sin(y) * (l + out) + cos(y) * f],
+      h = g.lampP,
+      low = 0.09 * k * this.low, // crouching, he has it farther round
+      arm = vlerp(P[8], h, 0.45),
+      point = vmad(P[8], vnorm(vsub(P[8], vlerp(P[7], P[9], 0.5))), 0.18),
+      n = this.cape.nx,
+      thread = (row, across) => row * n + round(across * (n - 1));
+    return {
+      k: 0.8 * k,
+      free: k > 0.1 ? round(n * 0.6) : 0,
+      at: [
+        [thread(5, 0), way(h, -0.05 - low, 0.05, 0.08 + low)],
+        [thread(6, 0), way(h, -0.05 - low, -0.03, 0.12 + low)],
+        [thread(5, 0.09), way(h, 0.05, 0.06, 0.07 + low)],
+        [thread(5, 0.27), way(arm, 0.1, 0.05, 0.02)],
+        [thread(4, 0.36), way(P[8], 0.125, 0.06, -0.05)],
+        // and it goes behind the point of his elbow
+        [thread(4, 0.47), vadd(point, [0, 0.05, 0]), 0.9],
+        [thread(5, 0.52), vadd(point, [0, -0.05, 0]), 0.9],
+        // crouching, he has drawn it down in front of the glass as well
+        [thread(8, 0), way(h, -0.02, -0.2, 0.2), this.low * 0.5],
+        [thread(8, 0.18), way(h, 0.12, -0.2, 0.16), this.low * 0.4],
+      ],
+    };
   }
   holdSword(dt) {
     const g = this.rig,
