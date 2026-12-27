@@ -481,25 +481,27 @@ const CARRY = [
   [/^(hound|chorister|fencer)Fall$|^(penitentKnees|gleanerSlip|houndBite)$/, 8],
   // what a foot, a hand or a drop does, and the leaves it goes through
   [/^(thru|tread|shy|wake)[A-Z]/, 4.5],
-  [/^(step|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel)$/, 4.5],
+  [/^(step|under|patten|layGear|drip|drops|spatter|clothSnap|armor|breath|page|clatter|whiff|lampLife)|(Step|Tap|Mend|Lantern|Candle|Kneel|Sniff)$/, 4.5],
   // what a body does as it moves
-  [/^(lay|swing|plop|gush|gust|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|clink|rip|tear|cut|slapFish|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$/, 7],
+  [/^(lay|swing|plop|gush|gust|rope|haul|skid|roll|tie|untie|out[A-Z]|thud|clink|rip|tear|cut|slapFish|handSlap)|(Swing|Creak|Drag|Stilt|Whet|Tend|Sleep|Hush|Shut|Open|Lead|Latch|Row|Spill)$|^hound(Line|Seat|Snap|Drop|Shake|Coil|Land)$/, 7],
   // cries, and what is let go of for good
   [/(Cry|Call|Wail|Howl|Notice|Die|Scream|Sing|Alone|Last|Burst)$|^(pop|column|erupt|wave|burn)$/, 15],
   // bells, falling masses, the sea itself
-  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould)$/, 20],
+  [/^(bell|slam|landHuge|landBig|keelBreak|waterWall|waterCrown|abbessNova|leviathan|floorCrack|lineCrack|drown)|(Slam|Fall|Nova|Break|Breaks)$|^((anchor|stone|ladle)Land|bornBell|crackedBell|breakMould|strikeBronze)$/, 20],
 ];
 // what comes out of a throat, of which each creature has one, and what is left to say when it is dead
 const CRY = /(Idle|Notice|Atk|Hurt|Cry|Call|Wail|Howl|Die|Stagger|Wind|Heavy|Drone|Hum|Last|Scream|Sing|Pray|Moan|Wake|Lure|Alone|Hush)$|^(choirCut|gurgle)$/,
   LAST = /(Die|Last|Alone)$/;
 // what says that a blow is coming, from the breath before it to the weapon in the air. The music makes room for it (Snd.way)
-const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave)$|^(swing|swingBig|scrape|penitentRoll|ebb(Hoist|Sway|Twist|Whirl))$/;
+const WARN = /(Atk|Wind|Heavy|Swing|Bite|Lure|Hem|Curl|Howl|Pull|Row|Cry|Swipe|Slam|Heave|Whirl|Lash)$|^(swing|swingBig|scrape|penitentRoll|ebb(Hoist|Sway|Twist))$/;
 // what falls in showers, and how many of it a second are heard
 const SPARSE = { drip: 3, dripWet: 3, spatter: 5 };
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
-const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
+const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents|near|fishRound|ebbChains|ebbBoat|sets)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
 const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'rest2', 'drown', 'death', 'death2', 'tamsinSet']);
+// …and on a phone what one region or another is made of (SOLID in strikes.js)
+const ASIDE = /^(strike(?!Stone|Wood)|scrape(?!Stone|Silt)|land(Slag|Iron|Reef|Moss))[A-Z]?/;
 // A phone's own speaker plays next to nothing below 400 Hz. These live down there: how strong the overtones are that a phone gives them (Snd.overtones).
 // `node tools/sound/small.mjs` says what is lost without, and how much would bring it back
 const SMALL = {};

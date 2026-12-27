@@ -71,6 +71,23 @@ const HEARD = {
   ven_smoker: ['ventsChimney', 3, 0, 0],
   ven_smokerb: ['ventsChimney', 2, 0, 0],
 };
+// What things are made of, by the names of their meshes and in the words of MATTER (src/core/wounds.js). What is not here is stone. A blade that meets one of
+// them rings on it (src/core/clash.js), and it sounds like it. tests/matter.js holds this against the skins of the meshes themselves
+const MADE = {};
+for (const [is, names] of Object.entries({
+  wood: `ship par_litter par_deck par_cask par_lamp par_pew par_oar par_chart par_pegs par_table par_ogives par_ribs par_garland par_house par_shrine par_stern par_bow
+    par_mast par_arch par_cradle par_belfry par_vault par_aloft par_spire par_cathedral par_rudder par_organ par_votive par_candles
+    kel_creel kel_lamp kel_coracle kel_tally kel_withy kel_tower kel_rack ven_table`,
+  leather: `kelp kel_stand kel_standb kel_rootwall kel_trunk kel_trunkb kel_ladder kel_curtain kel_spire kel_canopy kel_bull kel_bullb kel_palm kel_fern kel_gate kel_line
+    kel_mat kel_litter kel_turf kel_shroud kel_sling kel_stump kel_log kel_fist kel_hollow kel_bloom kel_urchins anemone sho_jelly lod_root`, // stems, leaves and what is as tough
+  bone: 'bones ribA ribB ribC vertebra skull kel_rounds',
+  shell: 'fan branch tubes sho_shell sho_table par_font kel_crust kel_sponge',
+  iron: `anchor link ven_stack ven_gate ven_lamp ven_ladle ven_anvil ven_tub ven_scale ven_crane ven_hook ven_plate lod_anchor lod_ladle lod_chain lod_links lod_tail lod_heap`,
+  bronze: 'sho_orrery sho_bell ven_bell ven_bells ven_brokenbell lod_bell',
+  slag: 'ven_slag ven_slagwall ven_clinker ven_runnel lod_melt',
+  rope: 'par_creels par_tether par_net par_washing kel_coracles kel_trestle kel_washing kel_loom kel_nest kel_ropewalk lod_rope',
+}))
+  for (const n of names.split(/\s+/)) MADE[n] = is;
 // what sounds when somebody goes through it: [sound, how near]
 const BRUSHED = {
   kel_curtain: ['kelpPart', 1.7],
@@ -80,6 +97,23 @@ const BRUSHED = {
   kel_bullb: ['kelpFruit', 0.9],
   par_net: ['parishNets', 1.6],
 };
+// What is heard to set when the light first gets to a room (src/audio/rising.js): the greatest things that stand there, as [x, y, z, how high, how great,
+// what it is made of]. Of a hundred alike only a few are named
+function setting(puts, G) {
+  const seen = new Map();
+  return puts
+    .filter(p => !p.air && !/^(spire|path|grow)$/.test(p.role) && p.k.h * p.s > 0.7)
+    .map(p => [p, Math.sqrt(p.k.h * Math.max(p.k.w, p.k.d)) * p.s])
+    .sort((a, b) => b[1] - a[1] || a[0].wx - b[0].wx || a[0].wz - b[0].wz)
+    .map(([p, g]) => {
+      const n = seen.get(p.m) || 0;
+      seen.set(p.m, n + 1);
+      return [p, g, g * Math.pow(0.8, n)];
+    })
+    .sort((a, b) => b[2] - a[2])
+    .slice(0, 18)
+    .map(([p, g]) => [G(p.wx), G(p.gy), G(p.wz), G(p.k.h * p.s), G(g), MADE[p.m] || 'stone']);
+}
 // At most four voices to a room, each from one of the things that make it. What the room was given by hand comes before what grew there, and what
 // there is least of before what there is most of: that is what the room is about. `said` are sounds the room asked for itself
 function overheard(puts, G, said = []) {
@@ -105,5 +139,5 @@ function overheard(puts, G, said = []) {
         h = HEARD[p.m];
       return { name, p: [G(p.wx), G(p.gy + h[1] * p.s), G(p.wz)], every: own ? [h[2], h[3]] : [h[2] * 1.7, h[3] * 1.7] };
     });
-  return { sounds, brush };
+  return { sounds, brush, sets: setting(puts, G) };
 }

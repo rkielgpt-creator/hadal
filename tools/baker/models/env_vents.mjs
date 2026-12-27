@@ -34,28 +34,6 @@ export const CLAY = { c: [0.5, 0.36, 0.26], rough: 0.93, lay: PLASTER, scl: 2, a
 export const PLANK = { c: [0.25, 0.17, 0.12], rough: 0.8, lay: WOOD, scl: 2.4, tone: grey(17) };
 const SOOTY = { c: [0.07, 0.065, 0.07], rough: 0.95, lay: SOOT, scl: 2 };
 const HEMP = { c: [0.4, 0.32, 0.22], rough: 0.9, lay: ROPE, scl: 5 };
-const TUBE = { c: [0.72, 0.67, 0.55], rough: 0.7, soft: 0.25, lay: PLASTER, scl: 4, tone: (x, y, z) => 0.75 + 0.3 * smooth(0, 0.8, y) + 0.12 * sin(y * 38) };
-const PLUME = { c: [0.56, 0.05, 0.07], rough: 0.5, soft: 0.6, glow: 0, lay: MEMBRANE, scl: 5 };
-const glowing = (base, f) => ({ ...base, glow: f });
-
-// heat that shows through the skin of a chimney, in seams that run upward
-const seams = (s, lo, hi) => (x, y, z) => {
-  const [a, b] = cells(x * 1.25, y * 0.5, z * 1.25, s);
-  return 0.85 * smooth(0.15, 0.02, b - a) * smooth(lo, lo + 0.6, y) * smooth(hi, hi - 1.6, y) * smooth(-0.15, 0.3, noise(x * 0.8, y * 0.45, z * 0.8, s + 5));
-};
-const hot = (s, lo, hi, m = ORE) => {
-  const g = seams(s, lo, hi), tone = m.tone;
-  return { ...m, glow: g, tone: (x, y, z) => { const k = clamp(g(x, y, z) * 1.2) ** 1.5, t = tone ? tone(x, y, z) : 1, q = typeof t === 'number' ? [t, t, t] : t; return [lerp(q[0], 5, k), lerp(q[1], 2.1, k), lerp(q[2], 0.45, k)]; } };
-};
-// a flue from a to b with an open, burning mouth
-function flue(a, b, r0, r1, m, o = {}) {
-  const u = V.norm(V.sub(b, a)), t = V.mad(b, u, r1 * 2.2);
-  return [
-    limb(a, b, [[0, r0], [0.25, r0 * 0.78], [0.55, lerp(r0, r1, 0.62)], [0.8, r1 * 0.94], [1, r1 * 1.12]], { k: 0.22, paint: m, ...o }),
-    cut(limb(V.mad(b, u, -r1 * 1.7), t, [[0, r1 * 0.35], [0.45, r1 * 0.7], [1, r1 * 1.05]], { k: 0.05, paint: { ...EMBER, tone: (x, y, z) => 0.75 + 0.35 * noise(x * 6, y * 6, z * 6, 3) } })),
-  ];
-}
-const foot = (R, h, m, s = 1) => Array.from({ length: 5 }, (_, i) => { const a = i * 1.257 + s, r = R * (0.72 + 0.3 * noise(i * 3.3, s, 1)); return ball([sin(a) * r, h * 0.12, cos(a) * r], [R * 0.52, h * (0.8 + 0.4 * noise(i, s * 2, 7)), R * 0.46], { k: 0.3, paint: m, side: [cos(a), 0, -sin(a)] }); });
 
 // a bell, mouth down, its lip at y 0
 export function bell(R, H, o = {}) {
@@ -86,57 +64,7 @@ export const crust = v => {
 export const M = {};
 const add = (name, h, tris, tris2, list, o = {}) => (M[name] = () => make(new Group(list), { name, h, tris, tris2, ao: 0.7, touch: crust, ...o }));
 
-// ───── what the ground made
-{
-  const m = hot(11, 0.4, 7.4);
-  add('ven_smoker', 0.075, 6200, 1300, [
-    foot(1.35, 1.15, m, 0.4),
-    flue([0, 0, 0], [0.35, 8.4, -0.2], 1.25, 0.42, m),
-    flue([0.6, 0.9, 0.2], [1.7, 5.1, 0.7], 0.6, 0.27, m),
-    flue([-0.55, 1, 0.1], [-1.35, 6.3, 0.35], 0.62, 0.3, m),
-    flue([-0.1, 1.6, -0.4], [-0.35, 4.3, -1.3], 0.5, 0.24, m),
-    [[0.35, 2.9, 0.6, 0.95], [-0.2, 4.5, 0.15, 0.85], [0.3, 6.1, 0, 0.72]].map(([x, y, z, r]) => ball([x, y, z], [r, 0.15, r * 0.9], { k: 0.14, paint: ORE })),
-  ]);
-  const n = hot(23, 0.2, 4.6);
-  add('ven_smokerb', 0.06, 4200, 900, [
-    foot(1, 0.8, n, 2),
-    flue([-0.3, 0, 0], [-0.75, 5.2, 0.2], 0.72, 0.26, n),
-    flue([0.4, 0, 0.1], [0.8, 3.7, -0.15], 0.62, 0.24, n),
-    flue([0.1, 0.3, 0.5], [0.3, 2.3, 1], 0.42, 0.18, n),
-    ball([-0.45, 2.7, 0.1], [0.62, 0.11, 0.55], { k: 0.12, paint: ORE }),
-  ]);
-  const p = hot(37, 0.05, 1.7);
-  add('ven_crag', 0.04, 1800, 440, [
-    foot(0.6, 0.42, p, 5),
-    [[-0.4, 1.7, 0.1, 0.13], [0.05, 1.25, -0.25, 0.11], [0.4, 0.95, 0.15, 0.1], [0, 0.75, 0.45, 0.09]].map(([x, y, z, r]) => flue([x * 0.6, 0, z * 0.6], [x, y, z], r * 2, r, p, { k: 0.1 })),
-  ]);
-}
-{
-  // slag tipped hot over the edge, one pour over another
-  const lap = Array.from({ length: 13 }, (_, i) => { const x = -2.25 + (i % 7) * 0.74 + (i > 6 ? 0.36 : 0), hi = i > 6; return ball([x, hi ? 1.35 : 0.5, hi ? -0.3 : 0.12 + 0.18 * sin(i * 2.4)], [0.55, hi ? 1.05 + 0.35 * sin(i * 1.9) : 0.85, hi ? 0.65 : 0.8], { k: 0.09, paint: CLINKER }); });
-  const crack = { ...CLINKER, glow: (x, y, z) => { const [a, b] = cells(x * 1.5, y * 1.1, z * 1.5, 61); return 0.75 * smooth(0.09, 0.015, b - a) * smooth(1.5, 0.3, y); }, tone: (x, y, z) => { const [a, b] = cells(x * 1.5, y * 1.1, z * 1.5, 61), k = smooth(0.09, 0.015, b - a) * smooth(1.5, 0.3, y); return [1 + 6 * k, 1 + 2 * k, 1]; } };
-  add('ven_slagwall', 0.06, 3600, 800, [box([0, 0.7, -0.35], [2.5, 1, 0.5], 0.2, { paint: crack }), lap.map(s => Object.assign(s, { paint: crack }))]);
-  add('ven_slag', 0.045, 1700, 420, [ball([0, 0.2, 0], [1.05, 0.75, 0.85], { paint: crack }), ball([0.5, 0.35, 0.35], [0.6, 0.62, 0.5], { k: 0.07, paint: crack }), ball([-0.55, 0.15, 0.4], [0.55, 0.45, 0.5], { k: 0.07, paint: crack }), ball([0.1, 0.75, -0.2], [0.5, 0.42, 0.45], { k: 0.07, paint: crack })]);
-}
-{
-  // tube worms: the only thing here that has come to live
-  const L = [];
-  for (let i = 0; i < 13; i++) {
-    const a = i * 2.4, r = 0.09 * Math.sqrt(i) * 1.25, h = 0.55 + 0.75 * abs(noise(i * 1.7, 4, 2)) + (i < 4 ? 0.3 : 0), b = [sin(a) * r * 1.9, h, cos(a) * r * 1.9];
-    L.push(rope([[sin(a) * r, -0.05, cos(a) * r], [sin(a) * r * 1.2 + 0.05 * sin(i * 3), h * 0.5, cos(a) * r * 1.2], b], [0.04, 0.034, 0.045], { n: 4, k: 0.012, paint: TUBE }));
-    L.push(limb(V.mad(b, [0, 1, 0], -0.01), V.add(b, [0.07 * sin(a), 0.24, 0.07 * cos(a)]), [[0, 0.028], [0.35, 0.05], [0.7, 0.07], [1, 0.03]], { k: 0.01, paint: { ...PLUME, amp: 0.03, bump: (x, y, z) => 0.026 * sin(Math.atan2(x - b[0], z - b[2]) * 6 + y * 14) * smooth(b[1] + 0.02, b[1] + 0.16, y) } }));
-  }
-  add('ven_worms', 0.018, 2100, 480, L, { ao: 0.3 });
-}
-// ───── what the bellfounders built
-add('ven_stack', 0.06, 3000, 640, [
-  drum([0, 0.5, 0], 1.05, 0.5, 0.05, { paint: BRICK }),
-  lathe([0, 0, 0], [[0.86, 0.9], [0.72, 4.5], [0.6, 9.4], [0.74, 10], [0.62, 10.15]], 0.09, { paint: { ...FE, tone: (x, y, z) => { const s = smooth(6, 10, y), q = FE.tone(x, y, z); return q.map(v => v * (1 - 0.6 * s)); } } }),
-  [1.6, 3.4, 5.2, 7, 8.8].map(y => [ring([0, y, 0], 0.9 - y * 0.03, 0.055, { paint: FE }), rivets(12, 0.95 - y * 0.03, y, 0.035)]),
-  drum([0, 9.7, 0], 0.55, 0.08, 0.02, { paint: EMBER }),
-  beam([0.9, 0, 0.55], [0.55, 9, 0.35], 0.025, 0.025), beam([0.6, 0, 0.95], [0.32, 9, 0.6], 0.025, 0.025),
-  Array.from({ length: 17 }, (_, i) => { const t = i / 17; return bar([0.89 - 0.35 * t, 0.5 * i + 0.3, 0.55 - 0.2 * t], [0.6 - 0.28 * t, 0.5 * i + 0.3, 0.95 - 0.35 * t], 0.022, 0.022, { paint: FE }); }),
-]);
+// ───── what the bellfounders built (what the ground made is in env_smokers.mjs, what they threw away and their stacks are in env_slag.mjs)
 {
   const mouth = [0, 0.95, 1.5];
   add('ven_furnace', 0.05, 6000, 1300, [
@@ -254,8 +182,8 @@ add('ven_clinker', 0.02, 420, 130, Array.from({ length: 9 }, (_, i) => { const a
 }
 // how far off each of them takes its far version, as its kit in src/regions/vents.js has it. What stands on the horizon (ven_far) has none
 const lod = {
-  ven_clinker: 8, ven_worms: 9, ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_crag: 12, ven_table: 12, ven_slag: 13, ven_lamp: 13, ven_hook: 13, ven_mould: 13, ven_brokenbell: 13, ven_tub: 13, ven_runnel: 13,
-  ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_slagwall: 16, ven_smokerb: 17, ven_gate: 18, ven_bell: 18, ven_crane: 18, ven_smoker: 20, ven_furnace: 20, ven_stack: 22,
+  ven_clinker: 8, ven_plate: 9, ven_crucibles: 11, ven_anvil: 11, ven_table: 12, ven_lamp: 13, ven_hook: 13, ven_mould: 13, ven_brokenbell: 13, ven_tub: 13, ven_runnel: 13,
+  ven_bells: 14, ven_ladle: 14, ven_scale: 14, ven_gate: 18, ven_bell: 18, ven_crane: 18, ven_furnace: 20,
 };
 export default () => {
   const want = (process.env.ONLY || '').split(',').filter(Boolean), out = {};

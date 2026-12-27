@@ -360,7 +360,7 @@ const Snd = {
             };
             // a phone keeps two of every three new takes, and what is hardly ever heard stays folded until it is asked for
             if (this.lean && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
-            if (SELDOM.has(n) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
+            if (SELDOM.has(n) || (this.lean && ASIDE.test(n)) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
             else await open();
           }),
         ),
@@ -658,9 +658,10 @@ const Snd = {
     }
     if (sung) this.cease(sung, 0.03, Math.max(t, at));
     this.live.add(me);
-    if (cry) this.throats.set(by, me);
+    if (cry) this.throats.set(by, me), (me.sung = at > t ? sung : null), (me.begins = at);
     src.onended = () => {
       this.live.delete(me);
+      me.sung = null;
       e.disconnect();
       if (w) w.disconnect();
     };
@@ -692,8 +693,8 @@ const Snd = {
   // thin sounds laid over a great one, a few of them each time, so that no two blows are quite alike
   // begins: in so many seconds the sound that they lie over does, or would have so many ago
   lay(L, o, v, begins = 0) {
-    for (const [n, k, chance, late] of L) {
-      if (Math.random() > (this.lean ? chance * 0.7 : chance)) continue;
+    for (const [n, k, chance, late, hard] of L) {
+      if (Math.random() > (this.lean ? chance * 0.7 : chance) || (hard && !this.hardAt(o.p))) continue;
       this.play_(n, { p: o.p, v: v * k * (0.7 + Math.random() * 0.6), r: 0.9 + Math.random() * 0.22, layer: true, at: this.now() + Math.max(0, begins + (late || 0) * (0.7 + Math.random() * 0.6)) });
     }
   },
@@ -729,11 +730,14 @@ const Snd = {
   // lets go of something that is sounding, softly, at t
   cease(q, k = 0.012, t = this.now()) {
     if (!this.live.delete(q)) return;
-    q.g.gain.cancelScheduledValues(t);
-    q.g.gain.setTargetAtTime(0, t, k);
-    try {
-      q.src.stop(t + k * 7);
-    } catch (e) {}
+    // a cry that has not begun yet leaves the one that it was to end still sounding (sung): that one goes too
+    for (; q; q = q.begins > t ? q.sung : null) {
+      q.g.gain.cancelScheduledValues(t);
+      q.g.gain.setTargetAtTime(0, t, k);
+      try {
+        q.src.stop(t + k * 7);
+      } catch (e) {}
+    }
   },
   // everything that has a place is let go of, because he is no longer there. What was meant for him alone goes on
   leave(k = 0.25) {
@@ -1759,6 +1763,7 @@ const Snd = {
     this.around(dt);
     this.brushed(dt);
     this.meadows(dt);
+    this.rising();
     this.stirring(dt);
     this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
@@ -2120,9 +2125,9 @@ if (typeof Bus !== 'undefined') {
   on('boss', e => Snd.boss(e.id || Snd.kind(e.foe || {}), e.phase));
   on('hit', () => (Snd.stir = Math.min(0.3, (Snd.stir || 0) + 0.05)));
   on('hurt', () => (Snd.stir = Math.min(0.35, (Snd.stir || 0) + 0.12)));
-  on('lit', e => Snd.play(e.node && /vista|lair|refuge/.test(e.node.kind || '') ? 'becomeBig' : 'become', { p: at(e.node), reach: 20 }));
   // sounds that rooms put in a place; the three ways out of the Shoal among them
   on('ground', ({ node: n }) => {
+    if (n) Snd.rises(n);
     if (!n || !n.sounds) return;
     n.told = [...Snd.hang(n), ...n.sounds.map(q => Snd.spot(q.name, q.p, { reach: /^gate_/.test(q.name) ? 9 : 8, far: 34 }))];
     // and the things that stand there (src/gen/heard.js)

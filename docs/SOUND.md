@@ -16,11 +16,13 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **A blow that never comes** is not heard either. As soon as a foe's `state` changes, or it thinks better of a feint, everything of its that was still to be at its loudest stops. So nothing that must go on, such as a falling body, may be played with `top` at the creature's own `pos`: give it a copy of the place.
 
-**Cries hold only what comes out of a throat.** What strikes the ground is played when it strikes the ground. A clip says so: `lands: [[0.5, 1, 'eelFall', 0.8]]` is seconds into the clip, weight (`Impact.land`), a sound of its own and how loud that is. A walker that is thrown down, cut down or knocked over lands by itself and plays `eelFall` if there is one.
+**Cries hold only what comes out of a throat.** What strikes the ground is played when it strikes the ground. A clip says so: `lands: [[0.5, 1, 'eelFall', 0.8]]` is seconds into the clip, weight (`Impact.land`), a sound of its own and how loud that is. A walker that is thrown down, cut down or knocked over lands by itself and plays `eelFall` if there is one. What is neither a fall, a swing nor a cry is a cue: `cues: [{ at: 0.44, snd: 'houndSnap', v: 0.7 }]` in the clip plays it when the clip gets there.
 
 **A blow** needs nothing. `src/audio/strikes.js` reads the wound and builds the sound from it: the surface that was struck (`MATTER`), what is inside (`INSIDE`), how squarely, how hard and how far along the blade, then how long and deep the cut was, whether it reached bone, and what runs out and lands on the floor. So say what a creature is made of with `Wounds.body` (docs/WOUNDS.md) and do not play `hitFlesh` yourself. A new surface gets a line in `MET`, a new fluid one in `FALLS`, a new inside a pack `in_NAME` with `inName` and `outName`, and `ARMED` says what a creature hits the hero with.
 
 **A thing that stands in rooms:** give its mesh a line in `src/gen/heard.js` and every room that has one can be heard: `HEARD` for what it does by itself, `BRUSHED` for what sounds when he walks through it. A room has at most four such voices, first those of things placed by hand. `node tools/dry.mjs tests/heard.js --seed 112` lists them and names the rooms that have none.
+
+**What a thing is made of:** a blade, a flung anchor and a falling body sound like what they hit. `MADE` in `src/gen/heard.js` lists the meshes that are not stone, by matter: wood, iron, bronze, leather (the stems of the forest), bone, shell, slag, rope. `SOLID` in `src/audio/strikes.js` gives every matter three sounds: struck, scraped, and what it adds when something comes down on it. So a new mesh that stands in the way and is not stone needs its name in `MADE`: `node tools/dry.mjs tests/matter.js --seed 112` holds that list against the skins of the meshes and says which are wrong. In your own code, `Snd.stands(p)` says what stands at a point, `Clash.under(x, z, World.height(x, z))` what the floor is, and `Snd.strikes`, `scrapes` and `touches` play it.
 
 **Anything else:** `Snd.play('name', { p: [x, y, z], v: 0.8, r: 1.1 })`. `v` is level, `r` is pitch, `reach` is how far it carries: the metres to half its strength. Leave `reach` out and the kind of sound decides (`CARRY` in `src/audio/score.js`): 4.5 for a step, 15 for a cry, 20 for a bell. At five times that it is silence. Leave `p` out for menus. A name with numbered takes (`hitFlesh1`, `hitFlesh2` …) is asked for without the number.
 
@@ -38,7 +40,7 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **A death worth hearing:** `src/foes/passing.js` plays each keeper's, next to what is seen. Pass `keep: true` so that a crowded moment cannot cut it short.
 
-**A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`.
+**A floor:** `Rooms.add(id, { mat: 'wood', … })`. The names are in `TREAD` in `src/audio/score.js`. It decides how steps sound, and what a weapon's tip and a heavy fall find there (`FLOOR_IS` in `strikes.js`): only a hard floor gives sparks, rubble and cracks.
 
 **The air of a room:** `Rooms.add(id, { air: 'cabin', … })`, or a word in the list `AIR_OF` in `score.js`. It decides three things, which `HALLS` there spells out for each kind of air: how the room answers a blow or a step, how much of the sea outside is let in, and what hangs in it, a quiet loop that is heard left and right of him. A room that says nothing is like most of its place (`air` in `PLACES`). The road to a room is not in it: a way may have an air of its own, or it has that of the place. The hand-made shore has no rooms, so its airs and sounds are laid along it by hand in `SHORE`.
 
@@ -50,13 +52,15 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **What grows on the ground** (docs/UNDERGROWTH.md) is heard by the names of its kinds. A kind called `reeds` may have up to four sounds, kept in the pack of its region: `thruReeds` when a leg or a falling body goes through it, `treadReeds` when a foot comes down in the midst of it, `shyReeds` when it closes before him, `wakeReeds` when it lights up. The region has two more: `REGIONGrows` for new ground on which everything comes up, and the loop `REGIONMeadow` for where it stands thick. Only what is drawn is heard, so a phone, which draws less, hears less. All of this is in `src/audio/meadow.js`, the sounds in `recipes/growth.mjs`; `tests/meadow.js` walks through every kind.
 
+**New ground is heard as it sets** (docs/REVEAL.md, `src/audio/rising.js`). Nothing is played when a room is added; everything follows the ring of light, frame by frame, so it is heard when it is seen. The ring itself is `REGIONRing`. The greatest things in the room gather themselves out of the grains and close with `setsStone`, `setsWood` and so on, one for each matter of `MADE`, and the greatest of all also with `become` (`becomeBig` for a vista, a refuge or a lair). As the gold runs over them they give notes, `REGIONNote` at different speeds: always out of the same pentatonic scale, the greatest thing lowest, the last one resting on the ground note, so where things stand gives every room its own short tune. `wickCatch` is a flame that the light has reached, `groundBack` ground that is only fetched again. A phone hears fewer of each, and over a fight there is only the ring. A new region needs a `Ring` of about five seconds and a `Note` in its pack, the note written on the ground note of its music. `tests/rising.js` holds every sound against the ring.
+
 **Fish** need nothing (docs/FISH.md): a school near him flutters and goes round him when it circles his lamp, slaps when it bolts, and what has `wings` is heard once for every beat that is drawn. The size of the kind decides the pitch. All of this is in `src/audio/wild.js`.
 
 **A warning:** a creature's sound whose name says that a blow is coming (`WARN` in `score.js`: `Atk`, `Wind`, `Heavy`, `Swing`, `Bite` …) comes a little to the front when it is near, and the middle of the music and the echo of the last blow step back for as long as it lasts. Give a new attack a sound with such a name, or add its name there, or it will be buried in a fight.
 
 **Weight:** `src/audio/layers.js` lists thin sounds laid over the great ones, a different few each time. Add a line there to make a new blow wetter, harder or heavier.
 
-**Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). Never fold a sound that warns of a blow.
+**Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). On a phone the strikes and scrapes that only one region or another needs are folded too (`ASIDE`). Never fold a sound that warns of a blow.
 
 **What a phone's own speaker plays:** next to nothing below 400 Hz, so a slam made of lows is no louder there than a footstep. A name in `SMALL` (`score.js`) gets overtones of its lows when a phone unfolds it, once, and is one sound as before. `node tools/sound/small.mjs` lists what loses more than 9 dB on such a speaker and how strong the overtones should be; `node tools/sound/small.mjs eelSlam` says it of one. Look there after making anything deep. Music is not helped that way: give every piece a voice between 300 and 2000 Hz.
 
@@ -97,7 +101,7 @@ eelBite: { n: 3, lufs: -13, make: r => mix(0.5, [thump(0.3, 180, 80, 0.12), 0, 1
 
 ```sh
 node tools/sound/bake.mjs eelBite     # to build/listen/*.wav, to hear it
-node tools/sound/bake.mjs             # all of them, into assets/sound (needs ffmpeg)
+node tools/sound/bake.mjs             # all of them, into assets/sound (needs ffmpeg). Only what has changed is made anew
 python3 tools/prepare.py
 node tests/sounds.mjs                 # nothing the game asks for is missing
 ```

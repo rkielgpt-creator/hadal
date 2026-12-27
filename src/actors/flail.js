@@ -129,6 +129,7 @@ const Flail = {
     FX.splashOrDust([p[0], World.height(p[0], p[2]), p[2]], 0.8);
     Impact.chips(vmad(p, into, 0.35), 0.3, 1.6);
     Snd.play('fall', { p, v: 1.1, r: rnd(0.8, 0.9) });
+    Snd.strikes(Snd.stands(p, 1.2), { p, v: 0.55, r: rnd(0.76, 0.86), layer: true });
     G.hitstop(0.07);
     G.shake(0.4);
     Input.buzz(45);

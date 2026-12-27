@@ -12,8 +12,9 @@ export default async function ({js}) {
     return (() => {
       const trace = [], event = name => (...args) => trace.push([name,...args]);
       const FX = {sparks:event('sparks'), dust:event('dust'), add:event('add'), flames:[]},
-        Snd = {play:event('sound')}, G = {shake:event('shake')}, Input = {},
-        WallMarks = {groove:event('groove')}, Spill = {burst:event('burst')},
+        // what stands there now sounds like what it is made of, and shows it where it is cut
+        sound = event('sound'), Snd = {play:sound, strikes:(m,o) => sound(m === 'wood' ? 'strikeWood' : 'strikeStone',o)},
+        G = {shake:event('shake')}, Input = {}, WallMarks = {groove:(p,n,a,l) => trace.push(['groove',p,n,a,l])}, Spill = {burst:event('burst')},
         Debris = {throwChips:event('chips'), pieces:[], things:[]};
       const rng = new Chance(8510), rnd = (a,b) => a + rng.rnd()*(b-a);
       const solids = Array.from({length:600}, () => [rnd(-44,44),rnd(-44,44),rnd(.05,2),rnd(.2,3)]);
@@ -47,7 +48,8 @@ export default async function ({js}) {
     Chorister.prototype.extras = function (...args) {
       const {P,R,n} = this.rig;
       if (n !== 60) throw Error('unexpected choir layout');
-      for (let i=22;i<n;i++) P[i] = R[i] = undefined;
+      // Each of these bones has a list of its own for its place, which is written into. Its turn is still its parent's at this point.
+      for (let i=22;i<n;i++) { P[i].fill(NaN); R[i] = [NaN,NaN,NaN,NaN]; }
       original.apply(this,args);
       for (let i=22;i<n;i++) {
         if (!P[i]?.every(Number.isFinite) || !R[i]?.every(Number.isFinite))
