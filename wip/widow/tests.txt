@@ -1,0 +1,79 @@
+node tools/dry.mjs tests/answer.js --seed 112
+node tools/dry.mjs tests/balance.js --seed 112
+node tools/dry.mjs tests/carry.js --seed 112
+node tools/dry.mjs tests/cast.js --seed 112
+node tools/dry.mjs tests/clearance.js --seed 112
+node tools/dry.mjs tests/coup.js --seed 112
+node tools/dry.mjs tests/course.js --seed 112
+node tools/dry.mjs tests/crossings.js --seed 112
+node tools/dry.mjs tests/dares.js --seed 112
+node tools/dry.mjs tests/dialogue.js --seed 112
+node tools/dry.mjs tests/ebb.js --seed 112
+node tools/dry.mjs tests/fencer.js --seed 112
+node tools/dry.mjs tests/ferry.js --seed 112
+node tools/dry.mjs tests/fish.js --seed 112
+node tools/dry.mjs tests/flail.js --seed 112
+node tools/dry.mjs tests/footwork.js --seed 112
+node tools/dry.mjs tests/foundry.js --seed 112
+node tools/dry.mjs tests/gait.js --seed 112
+node tools/dry.mjs tests/hands.js --seed 112
+node tools/dry.mjs tests/heard.js --seed 112
+node tools/dry.mjs tests/hermit.js --seed 112
+node tools/dry.mjs tests/hero_moves.js --seed 112
+node tools/dry.mjs tests/holds.js --seed 112
+node tools/dry.mjs tests/journey.js --seed 112
+node tools/dry.mjs tests/journey_shoal.js --seed 112
+node tools/dry.mjs tests/limbs.js --seed 112
+node tools/dry.mjs tests/loads.js --seed 112
+node tools/dry.mjs tests/logbook.js --seed 112
+node tools/dry.mjs tests/moments.js --seed 112
+node tools/dry.mjs tests/navigation.js --seed 112
+node tools/dry.mjs tests/pacing.js --seed 112
+node tools/dry.mjs tests/passing.js --seed 112
+node tools/dry.mjs tests/penitent.js --seed 112
+node tools/dry.mjs tests/picture.js --seed 112
+node tools/dry.mjs tests/pose_bounds.js --seed 112
+node tools/dry.mjs tests/render.js --seed 112
+node tools/dry.mjs tests/restless.js --seed 112
+node tools/dry.mjs tests/seeds.js --seed 112
+node tools/dry.mjs tests/silence.js --seed 112
+node tools/dry.mjs tests/sisters.js --seed 112
+node tools/dry.mjs tests/stance.js --seed 112
+node tools/dry.mjs tests/streaming.js --seed 112
+node tools/dry.mjs tests/tamsin.js --seed 112
+node tools/dry.mjs tests/toll.js --seed 112
+node tools/dry.mjs tests/traits.js --seed 112
+node tools/dry.mjs tests/walkers.js --seed 112
+node tools/dry.mjs tests/whirl.js --seed 112
+node tools/dry.mjs tests/words.js --seed 112
+node tools/dry.mjs tests/wounds.js --seed 112
+node tests/seaways.mjs 24
+node tests/planner.mjs 20 1
+node tests/sounds.mjs
+node tests/shader_parity.mjs
+node tests/terrain_parity.mjs
+node tests/save_migration.mjs
+node tests/simulation.mjs
+node tests/routes.mjs
+node tests/waymarks.mjs
+node tools/tests/gen_rules.mjs vents 100 5
+node tools/tests/gen_worker.mjs 1
+node tools/tests/gen_names.mjs
+node tools/dry.mjs tests/contacts.mjs --seed 112
+node tests/cuts.mjs
+node tools/dry.mjs tests/hide.js --seed 112
+node tools/dry.mjs tests/severs.mjs --seed 112
+node tools/dry.mjs tests/shadow_grid.js --seed 112
+node tools/dry.mjs tests/breaks.js --seed 112
+node tools/dry.mjs tests/effects.js --seed 112
+node tools/dry.mjs tests/meadow.js --seed 112
+node tools/dry.mjs tests/mourner.js --seed 112
+node tools/dry.mjs tests/undergrowth.js --seed 112
+node tools/dry.mjs tests/wild.js --seed 112
+node tools/dry.mjs tests/wrung.js --seed 112
+node tools/dry.mjs tests/abbess.js --seed 112
+node tools/dry.mjs tests/away.js --seed 112
+node tools/dry.mjs tests/hound.js --seed 112
+node tools/dry.mjs tests/timing.js --seed 112
+node tools/dry.mjs tests/wares.js --seed 112
+node tools/dry.mjs tests/matter.js --seed 112
