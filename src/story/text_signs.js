@@ -546,4 +546,40 @@ Story.add({ who: '', on: 'read', fixed: 1 }, [
     id: 'kelp.salt', where: 'kelp', kind: 'slate', title: 'A salt raker’s tally',
     text: 'Four salt pans. Three sacks filled.\nIn the last pan the salt set in the shape of a shirt. I’ve hung it up to see whose it is.',
   },
+  {
+    id: 'shoal.shell', where: 'shoal', kind: 'stone', title: 'Scratched inside the lip',
+    text: 'TO LET\nRoomy. Quiet neighbours. The last tenant left by the front and took the front with them.',
+  },
+  {
+    id: 'shoal.orrery', where: 'shoal', kind: 'brass', title: 'A plate on the model',
+    text: 'The outer ring is the surface. We have had to move it up eleven times.\nThere’s no more thread on the screw.',
+  },
+  {
+    id: 'shoal.bell', where: 'shoal', kind: 'brass', title: 'Stamped on the bell',
+    text: 'ONE PULL: MORE AIR.\nTWO PULLS: BRING ME UP.\nSomeone has scratched a third line. Three pulls: don’t.',
+  },
+  {
+    id: 'parish.organ', where: 'parish', kind: 'paper', title: 'The organist’s note',
+    text: 'The low pipes are full of water and won’t speak. I play them anyway, so the choir knows where to breathe.',
+  },
+  {
+    id: 'parish.yard', where: 'parish', kind: 'stone', title: 'The captain’s stone',
+    text: 'He wouldn’t leave her, so we carved her small enough to go in with him.',
+  },
+  {
+    id: 'parish.font', where: 'parish', kind: 'stone', title: 'Round the rim of the font',
+    text: 'SAY THE NAME ONCE, CLEARLY.\nIf the water says it back, choose another.',
+  },
+  {
+    id: 'kelp.bloom', where: 'kelp', kind: 'tag', title: 'A gardener’s label',
+    text: 'Feed: one lamp a week, lit.\nDon’t let it see you carry the lamp away again.',
+  },
+  {
+    id: 'kelp.loom', where: 'kelp', kind: 'tag', title: 'Pinned to the cloth',
+    text: 'Every house we’ve hung is on here. I’ve left the thread loose at the bottom for whoever comes next.',
+  },
+  {
+    id: 'kelp.upstairs', where: 'kelp', kind: 'slate', title: 'Hung on a ladder rope',
+    text: 'We can hear you’re not a neighbour. Neighbours whistle.',
+  },
 ]);

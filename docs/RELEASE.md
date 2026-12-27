@@ -14,7 +14,7 @@ Open [the development game](http://127.0.0.1:8000/dev.html). After adding script
 
 The route planner stores its seed, mandatory stops, actual choices and unfinished previews. Each room and road rebuilds from its recorded geometry and independent streams of random numbers. The approach to an unopened fork is already solid. A road can only enter the part of an older room left free for it. The chart uses those records even after the renderer unloads distant terrain.
 
-- Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the six new rooms. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
+- Run `node tests/seaways.mjs 40` to replay pending choices from 0.3 and check the rooms added since. Use `node tests/seaways.mjs --compare` to compare routes against the published generator.
 - Run `node tests/planner.mjs 100 3` to compare decisions, restored forks and collision tests with 0.4. Use `node tests/terrain_parity.mjs` to compare terrain buffers on the same saved rooms. Use `node tests/waymarks.mjs` to measure the extra scenery and check that it leaves gameplay intact.
 - Run `node tests/atlas.mjs 150 --compare` to trace return routes in complete charts and compare the distance fields and each contour point with 0.4. Use `node tools/dry.mjs tests/course.js --seed 112` to check locked gates, holes, chart controls and save restoration.
 - Run `node tests/routes.mjs 1000` for three exploration orders in each region. Run `node tests/seams.mjs` to check road ownership.
@@ -27,7 +27,9 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/traits.js --seed 112` to check every trait on every ordinary creature.
 - Run `node tools/dry.mjs tests/sisters.js --seed 112` to play Vael and Vesper through the passing lamp, the hauled line, a flare and the last one alone.
 - Run `node tools/dry.mjs tests/whirl.js --seed 112` to whirl the anchor, and `node tools/dry.mjs tests/dares.js --seed 112` to win and lose every dare.
-- To compare how hard two sets of rules are, run `MODE=opening SKILL=0.35 node tools/dry.mjs tests/balance.js --seed 1`. `MODE` can also be `hermit`, `ondrel`, `pair`, `trio`, `traits` or `toll`. A scripted player fights; its numbers only mean something beside each other.
+- Run `node tools/dry.mjs tests/restless.js --seed 112` after changing keepers, the chart or how rooms load. It lays nine restless foes to rest in three regions.
+- Run `node tools/dry.mjs tests/limbs.js --seed 112` after changing a creature, its `parts` or how things are severed. Everything a creature says it can lose must come off.
+- To compare how hard two sets of rules are, run `MODE=opening SKILL=0.35 node tools/dry.mjs tests/balance.js --seed 1`. `MODE` can also be `hermit`, `ondrel`, `pair`, `trio`, `traits`, `restless`, `rooms` or `toll`. A scripted player fights; its numbers only mean something beside each other.
 - Run `node tools/dry.mjs tests/cast.js --seed 112` after changing a creature. It plays every move of every ordinary creature and checks that each can hit somebody, that no joint flies off, and that it can be broken, hooked, killed and cleared away.
 - Run `node tools/dry.mjs tests/holds.js --seed 112` after changing the Lantern Widow or the Haul Hound. It checks that whatever takes hold of the hero lets go again.
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.

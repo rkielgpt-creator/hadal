@@ -93,6 +93,10 @@ Hold the cast instead of tapping it. The anchor goes round you up to three times
 
 Some rooms where foes wait have a violet lamp by the way in. It dares you to win the fight under a condition: take no blow, beat a clock, strike only with heavy blows and others. Light it to accept. Winning pays nacre, and the third and eighth dares give a sinker. Failing costs nothing, and after a rest you can try again.
 
+## The restless
+
+Once a region's keeper has fallen, rest at a beacon there and somebody comes back up in a quiet room you have already crossed. The chart shows which. Each has a name, a trait and far more life than its kind, and leaves a purse. Lay one to rest and the next can rise after another rest, a little stronger. The second and the sixth leave a sinker.
+
 ## Marked foes
 
 Beyond the first shore, some foes carry a coloured light over the head. Each colour is a trait with its own answer.
