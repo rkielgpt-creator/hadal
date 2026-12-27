@@ -304,7 +304,6 @@ class Penitent extends Beast {
     const r = super.hurt(d * k, poise, h);
     if (turned && !this.dead) {
       // it rings, and a piece of it comes away
-      Snd.play('crustHit', { p: h.p, v: 0.9, r: rnd(0.8, 1) });
       FX.sparks(h.p, h.heavy ? 30 : 18, vmul(h.dir, -1), [3.2, 1.5, 0.45], 6);
       Debris.throwChips(h.p, vmul(h.dir, -0.7), 'slag', h.heavy ? 7 : 4);
       return r === 'flesh' ? 'metal' : r;
