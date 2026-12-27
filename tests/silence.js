@@ -102,6 +102,28 @@ for (const id of Object.keys(Bestiary.defs)) {
   while (Debris.pieces.length) Debris.pieces.shift().free();
 }
 
+// ───── the music gives way to what is about to strike him, near him, and for a moment only
+{
+  const f = await G.spawnFoe('hound', { x: p.pos[0] + 2, z: p.pos[2] + 2, yaw: PI, guest: true, trait: false, seed: 5 }),
+    mid = () => Snd.mid.gain.value;
+  f.update = () => {}; // it says only what it is told to
+  await E.go(3);
+  check(mid() > -0.5, 'the music gives way to nothing');
+  Snd.play('houndAtk', { p: f.pos });
+  await E.go(0.15);
+  check(mid() < -5, 'the music covers a hound about to bite');
+  await E.go(2.5);
+  check(mid() > -0.5, 'the music does not come back');
+  G.put({ p: [p.pos[0] + 22, p.pos[1], p.pos[2]], yaw: 0 });
+  Snd.pos = [f.pos[0] + 22, f.pos[1], f.pos[2]];
+  Snd.play('houndAtk', { p: f.pos });
+  await E.go(0.15);
+  check(mid() > -0.5, 'the music gives way to a hound across the bay');
+  G.put({ p: [f.pos[0] - 2, p.pos[1], f.pos[2] - 2], yaw: 0 });
+  G.removeFoe(f.spot);
+  await E.go(1);
+}
+
 // ───── the drums hold still when they are turned down, and end with the fight
 Snd.music('explore');
 Snd.vol('music', 0);
