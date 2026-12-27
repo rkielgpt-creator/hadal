@@ -38,6 +38,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **Memory:** a decoded second is far larger than its file. Long sounds of places and of rare moments stay folded until they are first wanted and are let go of after half a minute (`LONG` and `SELDOM` in `src/audio/score.js`), so the first one comes a moment late. A phone also opens a creature's packs only when it is within 55 m, and frees them a minute after it was last near (`attend`). Never fold a sound that warns of a blow.
 
+**What it costs a phone:** the echo most of all, then every filter, and a filter or a side (panner) that is being turned far more than one that stands still. So a phone mixes 32,000 times a second (in Chromium), works the echo out for one ear and spreads it over both, and gives none to what is fainter than −40 or goes on and on. When you add to `src/audio/audio.js`: a filter for a whole group stands beside its way until it is wanted (`aside`, `pass`), and one that follows something gets `Snd.coarse(filter, side)`.
+
 A name that does not exist is silent for the player and a warning in the console of `dev.html`.
 
 ## Listening without ears
