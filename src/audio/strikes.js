@@ -22,7 +22,7 @@ const OVER = { hollow: 'leather', wood: 'wood', rope: 'rope', wax: 'wax', marrow
 const FALLS = { brine: 'dropsBlood', blood: 'dropsBlood', ink: 'dropsBlood', water: 'dropsWater', tar: 'dropsThick', oil: 'dropsThick', wax: 'dropsThick', silt: 'dropsSand', dust: 'dropsSand', slag: 'dropsSlag', bell: 'dropsSlag', light: 'dropsGlass' };
 // what the hero is struck with
 const ARMED = {
-  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', casting: 'metFist', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metClaw', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist',
+  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', casting: 'metFist', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metIron', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist',
 }; // prettier-ignore
 
 Object.assign(Snd, {
@@ -120,6 +120,6 @@ Object.assign(Snd, {
 if (typeof Bus !== 'undefined')
   Bus.on('hurt', e => {
     const f = e && e.by,
-      n = f && ARMED[Snd.kind(f)];
+      n = f && ((f.clip && f.clip.met) || ARMED[Snd.kind(f)]); // a move that strikes with something else says so
     if (n && G.player) Snd.play(n, { p: G.player.pos, v: clamp(0.45 + (e.dmg || 10) / 60, 0.5, 1), r: pow(clamp(f.mass || 1, 0.5, 10), -0.06) * (0.94 + random() * 0.12), layer: true });
   });

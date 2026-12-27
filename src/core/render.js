@@ -86,6 +86,7 @@ const R = {
     P.dcloth = new Program('dcloth', VS_CLOTH, FS_DEPTH, 'DEPTH=1');
     P.spr = new Program('sprites', VS_SPR, FS_SPR);
     P.amb = new Program('ambient', VS_AMB, FS_SPR);
+    P.fleck = new Program('flecks', VS_FLECK, FS_FLECK);
     P.trail = new Program('trail', VS_TRAIL, FS_TRAIL);
     P.fxm = new Program('fxm', VS_FXM, FS_FXM);
     P.veil = new Program(

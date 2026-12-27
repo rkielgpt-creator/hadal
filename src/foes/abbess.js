@@ -399,7 +399,7 @@ class Abbess extends Foe {
     this.spikes = [];
     this.pearls = [];
     this.cols = [];
-    this.trail = new Trail({ ed: 0.962, life: 0.26, c: [0.7, 1.4, 1.6], c2: [0.1, 0.28, 0.5] });
+    this.trail = new Trail({ life: 0.26, c: [0.7, 1.4, 1.6], c2: [0.1, 0.28, 0.5] });
     this.ctrail = new Trail({ life: 0.22, c: [0.7, 1.2, 1.5], c2: [0.1, 0.2, 0.45] });
     FX.trails.push(this.trail, this.ctrail);
     this.dormant = true;
