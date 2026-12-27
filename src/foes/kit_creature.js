@@ -441,7 +441,7 @@ class Creature extends Foe {
     if (G.token === this) G.token = null;
     Snd.play('stance', { p: this.pos });
     this.voice('open');
-    FX.flash(this.core(), 1.5, [0.6, 1.5, 1.4], 0.3);
+    FX.stagger(this.core());
     G.stanceBroken(this);
   }
   parried() {

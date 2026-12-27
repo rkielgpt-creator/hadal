@@ -23,6 +23,7 @@ class Player {
     this.mo.onBreath = e => Snd.play('breathTired', { p: this.rig.P[5], v: 0.12 + 0.5 * (e - 0.5), r: rnd(0.94, 1.06) });
     this.r = 0.36;
     this.trail = new Trail({ life: 0.2, c: [0.75, 1.35, 1.4], c2: [0.06, 0.3, 0.36] });
+    this.wake = null; // how strongly the blade leaves one in this frame
     FX.trails.push(this.trail);
     this.cast = new Cast(this);
     this.row = 1;
@@ -607,6 +608,9 @@ class Player {
     this.body.wear(Growth.worn);
     if (this.body.end) this.body.end.hide = !(typeof Story !== 'undefined' && Story.flag && Story.flag('cut'));
     mo.frame(m, dt);
+    // not before the body has moved, or the wake is always a frame behind the blade
+    if (this.wake !== null) this.trail.add(this.body.blade(0.25), this.body.blade(1.3), this.wake);
+    this.wake = null;
     this.shine(dt);
     if (Hooks.list.length && FX.glows) this.glints();
   }
@@ -818,7 +822,7 @@ class Player {
         if (t >= W[i][0] - 0.05 && t <= W[i][1] + 0.05) glow = max(glow, 0.02 + 0.98 * smooth(W[i][0] - 0.05, W[i][0] + 0.035, t));
         if (t >= W[i][0] && t <= W[i][1]) cut = i;
       }
-      this.trail.add(this.body.blade(0.25), this.body.blade(1.3), c.dull ? 0 : glow);
+      this.wake = c.dull ? 0 : glow;
       if (cut >= 0) {
         if (cut !== this.wi) {
           this.wi = cut;
@@ -826,7 +830,7 @@ class Player {
         }
         this.strike(c, cut);
       } else this.lastA = null;
-    } else this.trail.add(this.body.blade(0.25), this.body.blade(1.3), 0);
+    } else this.wake = 0;
     if (c.slam)
       this.once('slam', c.slam, () => {
         const full = this.charge > 0.5;
@@ -1102,10 +1106,9 @@ class Player {
     this.inv = 0.7;
     this.heat = 8;
     const p = vlerp(this.body.flame, f.core(), 0.25);
-    FX.flash(p, 3.4, [3.4, 1.9, 0.8], 0.5);
-    FX.flash(p, 2.2, [2.4, 2.2, 2.0], 0.22, 0);
     FX.dome(p, 4.5, [2.2, 1.1, 0.4], 0.6);
-    FX.sparks(p, 40, vmul(dirY(this.yaw), 0.6), [3.6, 2, 0.8], 10);
+    FX.flash(p, 2.6, [3.6, 2, 0.8], 0.45);
+    FX.sparks(p, 48, vmul(dirY(this.yaw), 0.6), [3.6, 2, 0.8], 10, 0.8);
     FX.embers(p, 40, 4.5);
     this.flareK = 9;
     this.mo.shove(-3.5, 1.5);

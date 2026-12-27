@@ -880,7 +880,7 @@ class Fencer extends Walker {
       blade: [0.12, 1.04],
       gait: { stride: 0.72, lift: 0.7, width: 0.055, toe: 0.05, lurch: 0, sway: 0.2 },
       life: 0.75,
-      trail: { life: 0.15, c: [1.5, 1.4, 1.25], c2: [0.4, 0.3, 0.32], ed: 0.8 },
+      trail: { life: 0.15, c: [1.5, 1.4, 1.25], c2: [0.4, 0.3, 0.32] },
       fall: { ends: [{ b: 13, p: [-0.723, 1.01, 1.06], r: 0.02, firm: 1 }] },
       noticeT: 1.95,
       ...o,
