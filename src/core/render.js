@@ -107,7 +107,8 @@ const R = {
     P.vblur = new Program('vblur', FSV, FS_VBLUR);
     P.down = new Program('down', FSV, FS_DOWN);
     P.up = new Program('up', FSV, FS_UP);
-    P.post = new Program('post', FSV, FS_POST);
+    P.grade = new Program('grade', FSV, FS_GRADE);
+    P.fxaa = new Program('fxaa', FSV, FS_FXAA);
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
     // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
@@ -197,8 +198,7 @@ const R = {
     // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
     this.comp = new Target(W, H);
     this.lit_ = this.up ? new Target(w, h) : this.comp;
-    // the graded picture, only where grade and FXAA are two passes (R.two)
-    this.ldr = this.two ? new Target(W, H, { color: { ifmt: gl.RGBA8 } }) : null;
+    this.ldr = new Target(W, H, { color: { ifmt: gl.RGBA8 } });
     this.hisA = this.hisB = null;
     this.hisOk = 0;
     if (this.Q.taa) {
@@ -678,19 +678,9 @@ const R = {
       fsTri();
     }
     gl.disable(gl.BLEND);
-    // 7 grade, antialias and sharpen, present: one pass, straight to the canvas. R.two: the two passes this was, with the graded picture
-    // stored between them (tools/sharp.mjs holds the one against the other, and takes its reference from there)
-    const two = this.two,
-      sh = this.noSharp ? -1 : this.hisA && !this.noTaa ? 0.24 : 0.14;
-    if (two) {
-      P.grade = P.grade || new Program('grade', FSV, FS_GRADE);
-      P.fxaa = P.fxaa || new Program('fxaa', FSV, FS_FXAA);
-      this.ldr.bind(1);
-    } else {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    }
-    const g = two ? P.grade.use() : P.post.use().set('uSh', sh);
+    // 7 grade, antialias, present
+    this.ldr.bind(1);
+    const g = P.grade.use();
     g.set('uC', color)
       .set('uB', this.chain[1].c)
       .set('uB2', this.chain[0].c)
@@ -706,12 +696,10 @@ const R = {
       .set('uRad', this.rad);
     g.set('uBK', 0.035).set('uHeat', this.heat).set('uCau', TEX.cau).set('uCon', this.con).set('uTs', this.tintS).set('uTh', this.tintH);
     fsTri();
-    if (two) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-      P.fxaa.use().set('uC', this.ldr.c).set('uSh', sh);
-      fsTri();
-    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    P.fxaa.use().set('uC', this.ldr.c).set('uSh', this.hisA && !this.noTaa ? 0.24 : 0.14);
+    fsTri();
   },
   // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other
   rims(c) {
