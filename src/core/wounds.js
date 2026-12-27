@@ -2471,7 +2471,7 @@ const BodyParts = {
     const kin = this.kin(B, j, an.nb);
     for (let k = 0; k < times && h.line >= 0; k++) {
       Carve.limb(h, set, c, ax, ax, k * 9, side);
-      Carve.tidy(h, side);
+      Carve.tidy(h, side, c, ax);
       yield;
       yield* Carve.steps(h, side, { c, n: ax, bone: j, inside, matter: 'skin', seed: 0.13 + 0.29 * k, id: q.id, kin, v: [1, 0, 0], with: late }, true);
       yield;
@@ -2550,7 +2550,8 @@ const BodyParts = {
       j = at.bone,
       sb,
       other,
-      kin;
+      kin,
+      mid;
     if (q.bone !== undefined) {
       const B = this.bones(f, h);
       if (!B.length) return null;
@@ -2571,7 +2572,7 @@ const BodyParts = {
         for (let i = 0, k = 0; i < n; i++)
           if (set[an.dom[i]] && ++k) for (let e = 0; e < 3; e++) m[e] += (P[i * 3 + e] - m[e]) / k;
         ax = vnorm(vsub(m, B[B[j][3]]));
-        c = vmad(J, ax, -l * rnd(0.16, 0.32));
+        c = vmad(J, ax, this.neck(h, J, ax, -l * rnd(0.16, 0.32)));
         sb = B[j][3];
       } else {
         const s = q.dry ? 0 : vdot(vsub(c, J), ax);
@@ -2585,18 +2586,34 @@ const BodyParts = {
         const girth = Carve.limb(h, set, c, nn, ax, sd * 50, side);
         other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth);
         kin = this.kin(B, j, an.nb);
+        mid = vmad(J, ax, vdot(vsub(c, J), ax));
       }
     } else {
       const ids = q.at && this.shell(h, q),
         I = an.islands();
       for (let i = 0; i < n; i++) side[i] = !ids || ids.includes(I[i]) ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, bone: j, sbone: sb, other, kin, matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
+    const r = this.part(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
     Bus.emit('sever', { foe: f, part: q, p: r.x.slice() });
     return r;
+  },
+  // A neck may end inside its collar, and a cut below its end would open nothing but clothes: how far from J, along ax, the blade has to go to find it
+  neck(h, J, ax, s) {
+    const an = h.an,
+      P = an.pos,
+      own = Section.own(h);
+    let lo = 1;
+    for (let i = 0, p = 0; i < an.n; i++, p += 3) {
+      const x = P[p] - J[0],
+        y = P[p + 1] - J[1],
+        z = P[p + 2] - J[2],
+        d = x * ax[0] + y * ax[1] + z * ax[2];
+      if (d < lo && d > s - 0.05 && x * x + y * y + z * z - d * d < 0.02 && own[Section.matter(h, i)]) lo = d;
+    }
+    return lo > s - 0.015 && lo < 0.02 ? min(lo + 0.035, 0) : s;
   },
   // cut the whole body through along a plane in the world: what does not hold the hips falls away
   cleave(f, h, p, nrm, o = {}) {
@@ -2651,7 +2668,7 @@ const BodyParts = {
     };
   },
   part(f, h, side, o) {
-    if (o.n) Carve.tidy(h, side);
+    if (o.n) Carve.tidy(h, side, o.mid, o.n);
     const an = h.an,
       seen = (this.seen = this.seen || new Uint8Array(256)),
       loc = (this.loc = this.loc || new Uint8Array(256)),
@@ -2667,7 +2684,7 @@ const BodyParts = {
         if (x === h || !x.act || x.act.row !== h.act.row || !x.an) continue;
         const s = new Float32Array(x.an.n);
         o.other(x, s);
-        if (o.n) Carve.tidy(x, s);
+        if (o.n) Carve.tidy(x, s, o.mid, o.n);
         const k = goneBones(x.an.u8, s, x.an.n, seen);
         if (k && k < CARVE_MAX - 2000) gear.push({ x, s });
       }

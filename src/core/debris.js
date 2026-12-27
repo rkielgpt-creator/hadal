@@ -771,9 +771,9 @@ class BodyPiece {
   stay(f) {
     const F = this.fl,
       l = hypot(F[f], F[f + 1]);
-    if (l <= 1) return;
-    F[f] /= l;
-    F[f + 1] /= l;
+    if (l <= 1.25) return;
+    F[f] *= 1.25 / l;
+    F[f + 1] *= 1.25 / l;
     F[f + 2] *= 0.5;
     F[f + 3] *= 0.5;
   }
@@ -953,7 +953,7 @@ class BodyPiece {
       const jx = x - (T[u] * J[o] + T[u + 1] * J[o + 1] + T[u + 2] * J[o + 2] + T[u + 3]),
         jz = z - (T[u + 8] * J[o] + T[u + 9] * J[o + 1] + T[u + 10] * J[o + 2] + T[u + 11]),
         k = 1 / ((J[o + 12] * J[o + 12] + 0.0009) * J[o + 13] + 0.00002),
-        full = hypot(F[j * 4], F[j * 4 + 1]) > 0.97;
+        full = hypot(F[j * 4], F[j * 4 + 1]) > 1.22;
       for (let e = 0; e < 2; e++) {
         const a = o + 3 + e * 3,
           l = (T[u + 8] * J[a] + T[u + 9] * J[a + 1] + T[u + 10] * J[a + 2]) * jx - (T[u] * J[a] + T[u + 1] * J[a + 1] + T[u + 2] * J[a + 2]) * jz,

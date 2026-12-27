@@ -17,6 +17,7 @@ const SEC_OWN = {
   hollow: { skin: 1, flesh: 1, rope: 1 },
   rope: { rope: 1, skin: 1, flesh: 1 },
 };
+const SEC_FLESH = { skin: 1, flesh: 1, tar: 1, wax: 1 };
 const SEC_FRAY = { cloth: 1, leather: 2, rope: 3 }; // what ends in threads when it is parted, and how the shader draws them
 const Section = {
   none: null, // what is bound when nothing is cut
@@ -80,14 +81,16 @@ const Section = {
     if (w && w.layer && w.layer[l]) return w.layer[l];
     return LAYER_IS[l] || 'skin';
   },
+  own(h) {
+    return SEC_OWN[typeof h.def.inside === 'string' ? h.def.inside : (h.def.inside || {}).is] || SEC_FLESH;
+  },
   // Which skins of a body are mere sheets: rags of hide, veils, nets. A body has thick skins, one of it all or one to a limb; what hangs on them is thin
   rags(h) {
     const an = h.an;
     if (an.rag) return an.rag;
     const I = an.islands(),
       N = an.ni + 1,
-      is = typeof h.def.inside === 'string' ? h.def.inside : (h.def.inside || {}).is,
-      own = SEC_OWN[is] || { skin: 1, flesh: 1, tar: 1, wax: 1 },
+      own = this.own(h),
       c = new Uint32Array(N),
       o = new Uint32Array(N),
       f = new Uint32Array(N),
@@ -240,7 +243,7 @@ const Section = {
       at = new Map(),
       Q = 3000,
       key = (x, y) => x * 262147 + y;
-    let own = SEC_OWN[o.inside.is] || { skin: 1, flesh: 1, tar: 1, wax: 1 },
+    let own = SEC_OWN[o.inside.is] || SEC_FLESH,
       some = false;
     const len = {};
     S.isl = new Int32Array(m);

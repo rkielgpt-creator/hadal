@@ -575,7 +575,7 @@ const Carve = {
     return R2;
   },
   // Scraps of a skin that hold on to their own side by nothing but what went to the other belong to that other; or bits of net and rag would hang in the air
-  tidy(h, side) {
+  tidy(h, side, mid, nn) {
     const an = h.an,
       n = an.n,
       I = an.islands(),
@@ -615,15 +615,28 @@ const Carve = {
         return q;
       };
     if (!small.length) return;
-    for (const q of L) q.by = new Set();
+    for (const q of L) (q.by = new Set()), (q.x = q.y = q.z = q.e = 0);
     for (let v = 0; v < n; v++) {
       if (C[v] < 0) continue;
       const q = L[C[v]];
-      for (let j = an.wo[v]; j < an.wo[v + 1]; j++) if (C[an.wl[j]] !== C[v]) q.by.add(L[C[an.wl[j]]]);
+      let edge = false;
+      for (let j = an.wo[v]; j < an.wo[v + 1]; j++) if (C[an.wl[j]] !== C[v]) (edge = true), q.by.add(L[C[an.wl[j]]]);
+      if (!edge || !mid) continue;
+      // which way its rim lies from the middle of the limb
+      let x = an.pos[v * 3] - mid[0],
+        y = an.pos[v * 3 + 1] - mid[1],
+        z = an.pos[v * 3 + 2] - mid[2];
+      const d = x * nn[0] + y * nn[1] + z * nn[2],
+        l = hypot((x -= nn[0] * d), (y -= nn[1] * d), (z -= nn[2] * d)) + 1e-6;
+      q.x += x / l;
+      q.y += y / l;
+      q.z += z / l;
+      q.e++;
     }
     for (const w of small) {
       const q = root(w);
       if (!few(q)) continue; // it has grown together with something since
+      if (w.e > 5 && hypot(w.x, w.y, w.z) < w.e * 0.4) continue; // its rim goes all round the middle: that is no scrap but the limb, cut near its end
       const by = new Set([...q.by].map(root).filter(r => r !== q && r.s !== q.s));
       if (!by.size) continue;
       // it goes over, and is one with all it lies against
