@@ -1,14 +1,14 @@
 // The hands it speaks with. White cotton gloves, wet through, a size too long in the finger: seams along the fingers, three points sewn on the back, a hem rolled at the wrist,
 // brown at the ends where they have touched the lamp, green in the palm where the pole goes; the left ring finger has worn through, and there is a grey finger-end in it.
 // Above them the weepers, broad linen cuffs worn by those who are paid to cry.
-import { Group, PI, TAU, V, ball, bar, clamp, cut, drum, fbm, hash, lathe, lerp, mirror, noise, only, ring, rope, smooth } from './_s.mjs';
+import { Group, V, ball, bar, clamp, cut, fbm, lathe, lerp, mirror, noise, ring, smooth } from './_s.mjs';
 import { join, make } from '../../mesh.mjs';
 import { hand } from '../../anatomy.mjs';
 import { linen, over, silver, stitches } from '../../matter.mjs';
 import { ELB, RIG, RIGHT, WRI, hard } from './frame.mjs';
-const { min, max, abs, sin, cos, hypot, floor, sqrt, atan2 } = Math;
+const { min, abs, sin, cos } = Math;
 
-const R = RIG.L, D = V.norm(R.d), N = V.norm(R.n), X = V.norm(R.l), W0 = V.mad(R.w, D, -0.012), SIZE = 0.235;
+const R = RIG.L, D = V.norm(R.d), N = V.norm(R.n), X = V.norm(R.l), W0 = V.mad(R.w, D, -0.012), SIZE = 0.235, LONG = [1.32, 1.3, 1.28, 1.26], CURL = [0.075, 0.085, 0.095, 0.11], SIDE = Math.sign(V.dot(X, V.cross(V.mul(N, -1), D)));
 const into = (x, y, z) => { const q = [x - R.w[0], y - R.w[1], z - R.w[2]]; return [V.dot(q, X), V.dot(q, D), V.dot(q, N)]; }; // across, along the hand, out of its back
 // each finger has a seam down both its sides and stands a little empty beyond the finger in it
 const COTTON = (seed, tips, bare) => { const back = bare ? N : [-N[0], N[1], N[2]]; return {
@@ -44,7 +44,7 @@ const COTTON = (seed, tips, bare) => { const back = bare ? N : [-N[0], N[1], N[2
   },
 }; };
 export function glove(right = false, pose = {}) {
-  const o = { wrist: W0, to: V.add(W0, D), palm: V.mul(N, -1), side: 1, size: SIZE, long: [1.38, 1.36, 1.34, 1.32], pose: 'loose', curl: [0.075, 0.085, 0.095, 0.11], nails: false, bones: { hand: 9, thumb: [9, 18, 18], fingers: [[14, 15, 15], [16, 17, 17], [16, 17, 17], [16, 17, 17]] }, gaunt: 0, swollen: 0.12, seed: right ? 8 : 5, spread: 0.42, ...pose };
+  const o = { wrist: W0, to: V.add(W0, D), palm: V.mul(N, -1), side: 1, size: SIZE, long: LONG, pose: 'loose', curl: CURL, nails: false, bones: { hand: 9, thumb: [9, 18, 18], fingers: [[14, 15, 15], [16, 17, 17], [16, 17, 17], [16, 17, 17]] }, gaunt: 0, swollen: 0.12, seed: right ? 8 : 5, spread: 0.42, ...pose };
   const tips = hand({ ...o }).tips, P = COTTON(right ? 60 : 50, tips, right ? null : tips[2]), H = hand({ ...o, skin: { ...P, is: { veins: 0, wrinkles: 0.8, pruned: 0, red: 0 } } });
   // cotton stands off at the ends of the fingers, and lies in a ring where they bend
   const S = [H];
@@ -73,9 +73,37 @@ function cuff(right) {
   S.push(bar(at(SLIT - 0.17, -0.092, 0.053), at(SLIT + 0.17, -0.092, 0.053), 0.0017, 0.0017, hard(silver({ tarnish: 0.7, seed: 67 }), 8, 0.0006)));
   return new Group(S, { k: 0.001 });
 }
+// ───── The game bends a finger stiffly about lines that run through the middle of the hand, so a hand laid out flat has its fingers go through a pole and not round it. This hand is
+// therefore made as one that has held a pole for thirty years: bent back a little from the wrist, its knuckles high, the fingers coming down from them, thinner towards their ends.
+// (Every point is only pushed out of the back of the hand, along it, or towards the middle of its own finger: so there is a way back, which the painter needs.)
+// a shaft never lies quite across it: as he holds the crutch it runs some twenty degrees aslant, further from the wrist under the little finger, which has the longest way round
+const slant = (a, right) => (right ? 1 : 0.6) * clamp(0.34 * (a + 0.0114), -0.003, 0.0165) + (right ? 0 : 0.0025 * smooth(-0.01, -0.036, a));
+// and the little finger of an empty glove is as long as its neighbour: it too has to come round
+const REACH = 0.0165, reach = (a, l) => REACH * smooth(0.018, 0.034, a) * smooth(0.04, 0.1, l);
+const out = (a, l, right) => 0.0165 * smooth(-0.005, 0.1, l) * (1 - 0.62 * smooth(0.155, 0.225, l)) * (1 - 0.85 * smooth(0.04, 0.062, -a) * smooth(0.122, 0.1, l)) + slant(a, right) * smooth(0.05, 0.112, l) * (1 - 0.5 * smooth(0.155, 0.225, l));
+const ways = right => hand({ wrist: W0, to: V.add(W0, D), palm: V.mul(N, -1), side: 1, size: SIZE, long: LONG, pose: 'loose', curl: CURL, seed: right ? 8 : 5, spread: 0.42 }).tips.map((p, i) => { const e = into(...p), x = lerp(0.152, -0.158, i / 3), dx = x - 0.045; return [x * SIZE * SIDE, (0.535 - 2.6 * dx * dx) * SIZE - 0.012, e[0], e[1]]; });
+// where two fingers part the mesher leaves gaps of a few millimetres: each is closed with a small fan
+const closed = idx => {
+  const E = new Map(), I = Array.from(idx);
+  for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k], b = I[i + ((k + 1) % 3)], back = b + ' ' + a, w = a + ' ' + b; if (E.has(back)) E.delete(back); else E.set(w, [a, b]); }
+  const next = new Map(); for (const [a, b] of E.values()) next.set(b, [...(next.get(b) || []), a]);
+  for (const s of next.keys()) for (let go = next.get(s).pop(); go !== undefined; go = next.get(s).pop()) { const L = [s]; while (go !== undefined && go !== s && L.length < 40) { L.push(go); go = (next.get(go) || []).pop(); } if (go === s) for (let i = 1; i < L.length - 1; i++) I.push(L[0], L[i], L[i + 1]); }
+  return idx.constructor.from(I);
+};
+function held(m, right) {
+  const axis = ways(right), slim = l => 1 - 0.2 * smooth(0.13, 0.25, l), mid = (a, l) => { let b = 0, d = 9; for (const [a0, l0, a1, l1] of axis) { const c = a0 + ((a1 - a0) * (l - l0)) / (l1 - l0), e = abs(a - c); if (e < d) d = e, b = c; } return b; };
+  const to = ([a, l, h]) => { if (l > 0.128) { const c = mid(a, l); a = c + (a - c) * slim(l); } l += reach(a, l); return [a, l, h + out(a, l, right)]; }, from = ([a, l, h]) => { h -= out(a, l, right); if (a > 0.018) { const L = l; for (let i = 0; i < 14; i++) l = L - reach(a, l); } if (l > 0.128) { const c = mid(a, l); a = c + (a - c) / slim(l); } return [a, l, h]; };
+  const f = right ? p => [-p[0], p[1], p[2]] : p => p, IN = p => into(...f(p)), OUT = ([a, l, h]) => f(V.add(R.w, V.add(V.mul(X, a), V.add(V.mul(D, l), V.mul(N, h))))), F = p => OUT(to(IN(p))), G = p => OUT(from(IN(p)));
+  // a normal goes with the slope of the way back
+  const lean = (H, p, n) => V.norm([0, 1, 2].map(i => { const a = p.slice(), b = p.slice(); a[i] += 4e-4; b[i] -= 4e-4; return V.dot(V.sub(H(a), H(b)), n); }));
+  const o = { ...m, pos: m.pos.slice(), nrm: m.nrm.slice(), idx: closed(m.idx), idx2: closed(m.idx2) };
+  for (let i = 0; i < o.pos.length; i += 3) { const p = [m.pos[i], m.pos[i + 1], m.pos[i + 2]], q = F(p), n = lean(G, q, [m.nrm[i], m.nrm[i + 1], m.nrm[i + 2]]); for (let k = 0; k < 3; k++) { o.pos[i + k] = q[k]; o.nrm[i + k] = n[k]; } }
+  o.ats = (m.ats || []).map(at => (p, n, t, px, v, k, mesh) => { const q = G(p); at(q, lean(F, q, n), t, px, v, k, mesh); t.n = lean(G, p, t.n); t.p = p; });
+  return o;
+}
 export const fine = 1.5;
 export const pieces = pose => {
-  const L = make(glove(false, pose), { h: 0.0027, tris: 1130, tris2: 152, hue: 0, melt: 0.012, name: 'left glove' }), G = make(mirror(glove(true, pose), RIGHT), { h: 0.0027, tris: 1130, tris2: 152, hue: 0, melt: 0.012, name: 'right glove' });
-  return [L, G, make(cuff(false), { h: 0.0025, tris: 310, tris2: 48, hue: 0, name: 'cuff' }), make(mirror(cuff(true), RIGHT), { h: 0.0025, tris: 310, tris2: 48, hue: 0, name: 'cuff' })];
+  const L = held(make(glove(false, pose), { h: 0.0027, tris: 1090, tris2: 138, hue: 0, melt: 0.012, name: 'left glove' }), false), G = held(make(mirror(glove(true, pose), RIGHT), { h: 0.0027, tris: 1090, tris2: 138, hue: 0, melt: 0.012, name: 'right glove' }), true);
+  return [L, G, make(cuff(false), { h: 0.0025, tris: 290, tris2: 44, hue: 0, name: 'cuff' }), make(mirror(cuff(true), RIGHT), { h: 0.0025, tris: 290, tris2: 44, hue: 0, name: 'cuff' })];
 };
 export default () => join(...pieces());

@@ -2,7 +2,7 @@
 // parish's two red bands, a copper tip gone green. Each has been broken at y 1.2 and fished with two battens and cord. That is where they will break again: raw pale wood, long
 // splinters, the whipping half undone. The upper half goes with the leg (bone 25), the lower with the blade (26); both ends are closed, for both are seen when it snaps.
 // Also what holds him up there: the peg on its iron strap, and three lashings that bite into the calf.
-import { Group, PI, TAU, V, ball, bar, box, clamp, cut, drum, fbm, field, hash, lerp, limb, mirror, noise, rope, ridge, smooth, tint } from './_s.mjs';
+import { Group, PI, TAU, V, ball, box, clamp, cut, drum, fbm, field, hash, lerp, limb, noise, rope, ridge, smooth, tint } from './_s.mjs';
 import { join, make } from '../../mesh.mjs';
 import { coarse } from '../../strips.mjs';
 import { copper, hemp, iron, leather, over, rivets, stain, stitches, wood } from '../../matter.mjs';
@@ -74,7 +74,7 @@ export function oar(right) {
   // barnacles stand where the paint has gone
   const SHELL = { c: [0.7, 0.68, 0.61], rough: 0.85, lay: 21, scl: 9, look(t) { t.c = V.mul(t.c, 0.75 + 0.4 * noise(t.p[0] * 120, t.p[1] * 120, t.p[2] * 120, 4) - 0.3 * clamp(-t.edge)); } };
   for (let i = 0; i < 11; i++) { const h = k => hash(i, k, right + 7, 33), y = 0.13 + 0.4 * h(1) ** 1.5, u = (h(2) - 0.5) * 1.7, s = i % 3 ? 1 : -1, x = X + u * wide(y) * 0.95, z = bow(y) + s * lerp(0.0062, 0.0125, 1 - abs(u) * 0.95), r = 0.007 + 0.007 * h(3), n = V.norm([u * 0.3, 0.1, s]); low.push(limb([x, y, z - s * 0.003], V.mad([x, y, z - s * 0.003], n, r * 0.9), [[0, r], [0.6, r * 0.72], [1, r * 0.45]], H(26, SHELL)), cut(ball(V.mad([x, y, z], n, r * 1.05), r * 0.42, { k: 0.0006, bone: 26, paint: { c: [0.12, 0.1, 0.09], rough: 0.9, lay: 21, scl: 9 } }))); }
-  return [make(new Group(top, { k: 0.0006 }), { h: 0.0042, tris: 340, tris2: 72, hue: 0, melt: 0, name: 'oar above' }), make(new Group(low, { k: 0.0006 }), { h: 0.0042, tris: 490, tris2: 106, hue: 0, melt: 0, name: 'oar below' })];
+  return [make(new Group(top, { k: 0.0006 }), { h: 0.0042, tris: 260, tris2: 80, hue: 0, melt: 0, name: 'oar above' }), make(new Group(low, { k: 0.0006 }), { h: 0.0042, tris: 380, tris2: 102, hue: 0, melt: 0, name: 'oar below' })];
 }
 
 // ───── battens, whipping, peg and lashings
@@ -102,14 +102,14 @@ function fished(right) {
   const e = [X + 0.03, 1.316, 0.052];
   top.push(rope([e, V.add(e, [0.024, -0.024, 0.012]), V.add(e, [0.034, -0.085, 0.004]), V.add(e, [0.02, -0.15, 0.0]), V.add(e, [0.028, -0.215, 0.006])], t => (t > 0.97 ? 0.0056 : 0.0076), { n: 12, ...H(25, STRAW(47 + right)) }));
   low.push(bandage([X, 1.066, 0], 0.06, oval(0.0375, 0.0505), 4, 0.017, 0.0078, H(26, STRAW(51 + right))));
-  return [coarse(make(new Group(top, { k: 0.0008 }), { h: 0.0038, tris: 280, tris2: 160, hue: 0, melt: 0, name: 'fish' }), 0.034, 76, { sticks: true }), make(new Group(low, { k: 0.0008 }), { h: 0.0038, tris: 80, tris2: 26, hue: 0, melt: 0, name: 'whipping' })];
+  return [coarse(make(new Group(top, { k: 0.0008 }), { h: 0.0038, tris: 170, tris2: 84, hue: 0, melt: 0, name: 'fish' }), 0.034, 76, { sticks: true }), make(new Group(low, { k: 0.0008 }), { h: 0.0038, tris: 60, tris2: 26, hue: 0, melt: 0, name: 'whipping' })];
 }
 function peg(right) {
   const STEP = wood({ kind: 'oak', worm: 0.3, checks: 0.7, wear: 0.9, axis: 'z', c: [0.33, 0.25, 0.17], seed: 53 + right }), I = iron({ rust: 0.7, wear: 0.5, pits: 0.6, seed: 54 + right }), H = (paint, k = 0.0008) => ({ paint, bone: 25, k, stiff: true }), S = [];
   S.push(box([0.133, PEG - 0.021, 0.036], [0.073, 0.0195, 0.112], 0.005, { ...H(STEP), bump: (x, y, z) => -0.004 * smooth(0.1, 0.6, noise(x * 14, y * 40, z * 14, 6)) - 0.004 * smooth(0.05, 0.0, abs(x - 0.113)) * smooth(PEG - 0.01, PEG, y), amp: 0.008 }));
   for (const y of [1.832, 1.672]) S.push(drum([X, y, 0], 0.0462, 0.0175, 0.002, H(I)), ball([X, y, 0.0475], 0.0085, H(I)), ball([X, y, -0.0475], 0.0085, H(I)));
   S.push(rope([[X - 0.036, 1.665, 0.012], [0.135, 1.72, 0.05], [0.09, 1.812, 0.088]], [0.0095, 0.0085, 0.0095], { ...H(I), n: 6 }), rope([[X - 0.036, 1.665, -0.012], [0.135, 1.72, -0.025], [0.09, 1.812, -0.042]], [0.0095, 0.0085, 0.0095], { ...H(I), n: 6 }));
-  return make(new Group(S, { k: 0.0008 }), { h: 0.0042, tris: 180, tris2: 44, hue: 0, melt: 0, name: 'peg' });
+  return make(new Group(S, { k: 0.0008 }), { h: 0.0042, tris: 130, tris2: 38, hue: 0, melt: 0, name: 'peg' });
 }
 // round leg and oar together: how far outside the two circles and the straight cloth between them
 const pair = (ax, az, r1, r2) => { const L = hypot(X - ax, az), u = [(X - ax) / L, -az / L], k = (r1 - r2) / L, a = sqrt(1 - k * k); return (x, z) => { const px = x - ax, pz = z - az, along = px * u[0] + pz * u[1], off = abs(px * u[1] - pz * u[0]), q = -k * off + a * along; return q < 0 ? hypot(off, along) - r1 : q > a * L ? hypot(off, along - L) - r2 : off * a + along * k - r1; }; };
@@ -122,7 +122,7 @@ function lashings(right) {
     S.push(bandage([0.16, y0, -0.01], 0.085, pair(0.1125, y0 > 2.3 ? -0.012 : -0.03, [0.0385, 0.0475, 0.0465][b], 0.0405), turns, 0.0168, r, hard(TARRED(56 + seed), 25), across));
     S.push(rope([[0.17, y0 - 0.02, 0.046], [0.182, y0 - 0.055, 0.058], [0.176, y0 - 0.1 - 0.03 * hash(b, right, 1, 2), 0.052]], [0.008, 0.0075, 0.005], { n: 6, ...hard(TARRED(63 + seed), 25) }));
   });
-  return coarse(make(new Group(S, { k: 0.0008 }), { h: 0.004, tris: 310, tris2: 110, hue: 0, melt: 0, name: 'lashings' }), 0.034, 72, { sticks: true });
+  return coarse(make(new Group(S, { k: 0.0008 }), { h: 0.004, tris: 210, tris2: 76, hue: 0, melt: 0, name: 'lashings' }), 0.034, 72, { sticks: true });
 }
 function weed(right) {
   const L = [];

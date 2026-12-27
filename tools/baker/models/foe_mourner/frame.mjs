@@ -30,7 +30,7 @@ export const arms = (less = 0, end = 1, o = {}) => [1, -1].flatMap(s => {
 });
 
 // ───── cloth
-export const BLACK = [0.186, 0.183, 0.196], SHINE = [0.385, 0.35, 0.31], MOULD = [0.2, 0.235, 0.135], SALT = [0.66, 0.65, 0.59], PLUM = [0.17, 0.085, 0.11];
+export const BLACK = [0.177, 0.174, 0.186], RUBBED = [0.36, 0.335, 0.3], MOULD = [0.2, 0.235, 0.135], SALT = [0.6, 0.59, 0.54], WINE = [0.25, 0.062, 0.058];
 // four times the sea has stood on it: a pale line each, sharp above, fading downward, broken where a fold kept dry
 export const TIDES = [1.79, 1.925, 2.115, 2.42];
 export function tide(t, p, amount = 0.75, lines = TIDES) {
@@ -38,40 +38,58 @@ export function tide(t, p, amount = 0.75, lines = TIDES) {
   let w = 0;
   for (const h of lines) {
     const d = p[1] - h - wob, bed = smooth(0.003, -0.001, d) * smooth(-0.06, -0.001, d) ** 2.6, crust = smooth(0.0035, 0.0005, abs(d + 0.0022));
-    if (bed > 0 || crust > 0) w = max(w, (bed * 0.62 + crust * 0.75) * clamp(0.6 + 0.85 * noise(p[0] * 9, h * 9, p[2] * 9, 73)) * (0.78 + 0.45 * noise(p[0] * 110, p[1] * 110, p[2] * 110, 74)));
+    if (bed > 0 || crust > 0) w = max(w, (bed * 0.5 + crust * 0.62) * clamp(0.25 + 1.5 * noise(p[0] * 9, h * 9, p[2] * 9, 73)) * (0.78 + 0.45 * noise(p[0] * 110, p[1] * 110, p[2] * 110, 74)));
   }
   w = clamp(w * amount);
   t.c = V.lerp(t.c, SALT, w);
-  t.rough = lerp(t.rough, 0.96, w);
+  t.rough = lerp(t.rough, 0.97, w);
   return w;
 }
-// heavy black wool, thirty years wet. shiny: 0..1 how much this place has been leaned on. k as drape.mjs gives it to look(t, k)
-export function weathered(t, k, shiny = 0, soaked = 0) {
-  const [x, y, z] = k.p, a = fbm(x * 6, y * 4, z * 6, 3, 61), b = noise(x * 27, y * 19, z * 27, 62), g = noise(x * 260, y * 260, z * 260, 63), up = clamp(t.form), down = clamp(-t.form);
-  // light nap where it is dry, a brown bloom where the dye has gone
-  t.c = V.lerp(t.c, [0.235, 0.222, 0.21], clamp(0.16 + 0.75 * a + 0.2 * b) * 0.5 * (1 - soaked));
-  t.c = V.mul(t.c, 1 + 0.1 * g + 0.1 * b);
-  const s = clamp(shiny * (0.75 + 0.4 * a + 0.3 * b) + 0.7 * smooth(0.2, 0.8, up + 0.25 * a));
-  t.c = V.lerp(t.c, SHINE, s * 0.75);
-  t.rough = lerp(t.rough, 0.42, s * 0.8);
-  // edges have gone first
-  const e = min(k.hem, k.torn), w = smooth(0.011, 0.001, e + 0.004 * b);
-  t.c = V.lerp(t.c, [0.46, 0.42, 0.36], w * 0.72);
+// Heavy black wool, thirty years wet. It has no gloss at all: what is light on it is worn grey, and what is wet is only darker, but for the few places where water stands in it.
+// rubbed: 0..1 how much this place has been leaned on. k as drape.mjs gives it to look(t, k); soaked 0..1
+export function weathered(t, k, rubbed = 0, soaked = 0) {
+  const [x, y, z] = k.p, a = fbm(x * 6, y * 4, z * 6, 3, 61), b = noise(x * 27, y * 19, z * 27, 62), g = noise(x * 260, y * 260, z * 260, 63), h = noise(x * 95, y * 70, z * 95, 64);
+  // light nap where it is dry, a brown bloom where the dye has gone; fluff and felted places
+  t.c = V.lerp(t.c, [0.285, 0.267, 0.251], clamp(0.16 + 0.95 * a + 0.25 * b) * 0.7 * (1 - 0.8 * soaked));
+  // where little of the sky comes in it has never dried
+  t.c = V.mul(t.c, lerp(0.62, 1.1, smooth(0.2, 0.8, k.sky)));
+  t.c = V.mul(t.c, 1 + 0.12 * g + 0.1 * b + 0.07 * h);
+  t.c = V.lerp(t.c, RUBBED, clamp(rubbed * (0.55 + 0.6 * a + 0.4 * b + 0.2 * h)) * 0.6);
+  t.rough = 0.95 - 0.06 * clamp(b + 0.4) - 0.1 * clamp(rubbed);
+  // edges have gone first: to the grey of the thread
+  const e = min(k.hem, k.torn), w = smooth(0.013, 0.001, e + 0.005 * b);
+  t.c = V.lerp(t.c, [0.47, 0.44, 0.385], w * 0.7);
   // mould in the seams
-  const m = smooth(0.016, 0.002, k.seam - 0.006 * a) * smooth(-0.25, 0.35, a + 0.5 * b) + 0.55 * smooth(0.35, 0.8, down + 0.45 * a) * smooth(0.1, 0.5, b);
+  const m = smooth(0.016, 0.002, k.seam - 0.006 * a) * smooth(-0.25, 0.35, a + 0.5 * b);
   t.c = V.lerp(t.c, MOULD, clamp(m) * 0.6);
   if (soaked > 0) {
-    t.c = V.mul(t.c, 1 - 0.36 * soaked);
-    t.rough = lerp(t.rough, 0.4, soaked * 0.75);
+    // it stands in the lowest hand's breadth and in patches above
+    const s = clamp(soaked * (1.1 + 1.3 * b + 1.1 * a));
+    t.c = V.mul(t.c, 1 - 0.42 * s);
+    t.rough = lerp(t.rough, 0.6, s ** 3 * 0.8);
   }
 }
-
-// what a crease does to colour: its crest is rubbed, its furrow is dark and wet. f: metres, as crests() gives them
-export function creased(t, f) {
-  const up = smooth(0.003, 0.014, f), low = smooth(-0.0006, -0.0055, f);
-  t.c = V.lerp(t.c, SHINE, up * 0.42);
-  t.c = V.mul(t.c, 1 - 0.5 * low);
-  t.rough = clamp(t.rough - 0.18 * up - 0.12 * low, 0.3, 1);
+// Folds of heavy cloth. A fold is not a roll: it is a ridge, almost a crease, with two slack planes that fall away from it, steeper on the side where its weight hangs. It begins
+// hard where the cloth is held and dies out where nothing pulls. Where two meet, the higher one wins and leaves a line. list: [x0, y0, x1, y1, width, height, bow], y downward
+export const folds = (list, wide = 1, high = 1, soft = 0.2) => (x, y) => {
+  const X = x + 0.006 * noise(x * 17, y * 17, 1, 81), Y = y + 0.006 * noise(x * 17, y * 17, 5, 82);
+  let a = 0, b = 0;
+  for (const [x0, y0, x1, y1, w0, A0, bow = 0] of list) {
+    const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey, l = Math.sqrt(l2), k = ((X - x0) * ex + (Y - y0) * ey) / l2, q = clamp(k), n = ((X - x0) * -ey + (Y - y0) * ex) / l - bow * 4 * q * (1 - q), over = max(0, k - 1, -k) * l;
+    const low = ex >= 0 ? n > 0 : n < 0, w = w0 * wide * (0.75 + 0.6 * q) * (low ? 0.62 : 1.25), d = hypot(n, over * 1.2) / w;
+    if (d > 4) continue;
+    const z = Math.sqrt(d * d + soft * soft) - soft, h = A0 * high * smooth(-0.04, 0.1, k) * (1 - 0.88 * smooth(0.35, 1.02, k)) * Math.exp(-1.55 * z) * smooth(4, 2.6, d);
+    if (h > a) { b = a; a = h; } else if (h > b) b = h;
+  }
+  // the two highest, joined over a few millimetres
+  const s = 0.0012;
+  return a - b < s && b > 0 ? a + ((s - a + b) ** 2) / (4 * s) : a;
+};
+// what folds do to colour: h(x, y) is their height in metres. Their edge is rubbed to the grey of the thread, and the angle under it never dries
+export function creased(t, h, x, y, rub = 0.42, dark = 0.55, e = 0.011) {
+  const m = (h(x + e, y) + h(x - e, y) + h(x, y + e) + h(x, y - e)) / 4 - h(x, y);
+  t.c = V.lerp(t.c, RUBBED, rub * smooth(0.0008, 0.0048, -m));
+  t.c = V.mul(t.c, 1 - dark * smooth(0.0003, 0.0036, m));
 }
 // where on a settled garment the point over (x, y) lies: for buttons, lapels, plates. side: +1 the front of it, -1 the back
 export function lying(g, piece, side = 1, n = 88) {
@@ -86,6 +104,16 @@ export function lying(g, piece, side = 1, n = 88) {
     return { p: V.mad([x, y, z / s], m, out), n: m };
   };
 }
+// ───── letters, as a scribe of the parish wrote them: strokes of a broad pen held aslant, so that every line is thick or thin by the way it runs. x across 0 to .7, y down 0 to 1
+const PEN = { A: [0.08, 1, 0.36, 0, 0.36, 0, 0.66, 1, 0.2, 0.64, 0.56, 0.6], B: [0.12, 0, 0.12, 1, 0.12, 0.02, 0.56, 0.22, 0.56, 0.22, 0.14, 0.48, 0.14, 0.48, 0.64, 0.72, 0.64, 0.72, 0.12, 0.98], C: [0.62, 0.16, 0.34, 0.02, 0.34, 0.02, 0.08, 0.46, 0.08, 0.46, 0.3, 0.98, 0.3, 0.98, 0.64, 0.84], E: [0.14, 0.02, 0.14, 0.98, 0.14, 0.04, 0.62, 0.08, 0.14, 0.5, 0.5, 0.46, 0.14, 0.97, 0.64, 0.92], H: [0.1, 0, 0.1, 1, 0.12, 0.5, 0.58, 0.36, 0.58, 0.36, 0.6, 1], I: [0.34, 0, 0.34, 1, 0.2, 0.03, 0.5, 0, 0.18, 1, 0.5, 0.97], M: [0.06, 1, 0.12, 0, 0.12, 0, 0.36, 0.7, 0.36, 0.7, 0.62, 0, 0.62, 0, 0.68, 1], N: [0.1, 1, 0.1, 0, 0.1, 0, 0.6, 1, 0.6, 1, 0.6, 0], R: [0.12, 0, 0.12, 1, 0.12, 0.02, 0.6, 0.24, 0.6, 0.24, 0.14, 0.52, 0.3, 0.52, 0.68, 1], S: [0.6, 0.1, 0.3, 0.02, 0.3, 0.02, 0.12, 0.28, 0.12, 0.28, 0.6, 0.68, 0.6, 0.68, 0.36, 0.98, 0.36, 0.98, 0.08, 0.88], T: [0.02, 0.06, 0.7, 0.02, 0.36, 0.04, 0.36, 1], W: [0, 0, 0.17, 1, 0.17, 1, 0.35, 0.3, 0.35, 0.3, 0.52, 1, 0.52, 1, 0.7, 0], '+': [0.35, 0.22, 0.35, 0.86, 0.1, 0.48, 0.6, 0.48], 1: [0.36, 0, 0.36, 1, 0.16, 0.22, 0.36, 0.02], 3: [0.1, 0.08, 0.56, 0.02, 0.56, 0.02, 0.3, 0.42, 0.3, 0.42, 0.62, 0.7, 0.62, 0.7, 0.1, 0.98], 7: [0.06, 0.05, 0.66, 0.02, 0.66, 0.02, 0.26, 1], 8: [0.36, 0, 0.6, 0.26, 0.6, 0.26, 0.1, 0.72, 0.1, 0.72, 0.36, 1, 0.36, 1, 0.64, 0.74, 0.64, 0.74, 0.12, 0.26, 0.12, 0.26, 0.36, 0] };
+// how far (metres) a point is inside a line of writing that begins at 0, 0 and stands `tall` high; below 0 outside. pen: its width in parts of the height
+export const written = (text, x, y, tall, pen = 0.15, space = 0.92) => {
+  const X = x / tall, Y = y / tall, i = Math.floor(X / space), q = PEN[text[i]], nx = 0.72 * pen, ny = -0.69 * pen;
+  if (!q || Y < -0.2 || Y > 1.2) return -1;
+  let d = -1;
+  for (let k = 0; k < q.length; k += 4) { const px = X - i * space - q[k], py = Y - q[k + 1], sx = q[k + 2] - q[k], sy = q[k + 3] - q[k + 1], D = sx * ny - sy * nx, l = hypot(sx, sy), a = (px * ny - py * nx) / D, b = (sx * py - sy * px) / D; d = max(d, min((0.5 - abs(b)) * abs(D) / l, min(a, 1 - a) * abs(D) / pen + 0.012)); }
+  return d * tall;
+};
 export const group = (L, k = 0.0008) => new Group(L, { k });
 export { TAU };
 // strips(), but what keeps only some lines of its grid for the distance keeps them on both faces: a ribbon has a back as well
@@ -102,27 +130,14 @@ export function sheets(list, o) {
   return m;
 }
 
-// Cloth that has hung lies smoother than cloth that has been worn. What thirty years of the same arms have pressed into it is laid by hand: each crease a crest from [s, t] to
-// [s, t] in metres on the flat piece, so wide, so high, with a furrow on its lower side; f(piece, s, t, p, u, v) adds to it. The settled points move, and the garment is told anew
-export const crests = (list, wide = 1, high = 1) => (s, t) => {
-  const S = s + 0.007 * noise(s * 19, t * 19, 1, 81), T = t + 0.007 * noise(s * 19, t * 19, 5, 82);
-  let up = 0, low = 0;
-  for (const [s0, t0, s1, t1, w0, A0] of list) {
-    const w = w0 * wide, A = A0 * high;
-    const ex = s1 - s0, ey = t1 - t0, l2 = ex * ex + ey * ey, k = clamp(((S - s0) * ex + (T - t0) * ey) / l2), x = S - s0 - ex * k, y = T - t0 - ey * k, d = hypot(x, y), side = y * abs(ex) - x * ey * Math.sign(ex || 1) > 0 ? 1 : -1;
-    if (d > w * 2.6) continue;
-    const e = A * (0.22 + 0.78 * Math.sin(Math.PI * clamp(0.05 + k * 0.92)) ** 0.75), z = (d / w) * (side > 0 ? 1.25 : 0.85);
-    up = max(up, e * Math.exp(-z * z * 1.9)) + 0.2 * min(up, e * Math.exp(-z * z * 1.9));
-    if (side > 0) low = max(low, 0.5 * e * Math.exp(-((z - 1.55) ** 2) * 2.6));
-  }
-  return up - low;
-};
-export function worn(g, f) {
+// What a needle and thirty years of the same arms have made of settled cloth is laid by hand: f(piece, s, t, p, n, u, v) says where each of its points goes, and the garment is told anew
+export function moved(g, f) {
   const { C } = g, P = new Float64Array(C.n * 3);
   for (let i = 0; i < C.n; i++) {
-    const q = C.gridOf[i], G = C.grids[q], u = C.gi[i] / G.I, v = C.gj[i] / G.J, a = g.at(q, u, v), [s, t] = G.p.flat(u, v), h = f(G.p.name, s, t, a.p, u, v);
-    for (let c = 0; c < 3; c++) P[i * 3 + c] = C.X[i * 3 + c] + a.n[c] * h;
+    const q = C.gridOf[i], G = C.grids[q], u = C.gi[i] / G.I, v = C.gj[i] / G.J, a = g.at(q, u, v), [s, t] = G.p.flat(u, v);
+    P.set(f(G.p.name, s, t, [C.X[i * 3], C.X[i * 3 + 1], C.X[i * 3 + 2]], a.n, u, v), i * 3);
   }
   C.X.set(P);
   return new g.constructor(g.o, g.G, C, g.stuff, g.body);
 }
+export const worn = (g, f) => moved(g, (q, s, t, p, n, u, v) => V.mad(p, n, f(q, s, t, p, u, v)));

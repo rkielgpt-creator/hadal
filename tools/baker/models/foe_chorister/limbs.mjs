@@ -4,8 +4,7 @@ import { Group, V, ball, bar, box, clamp, fbm, lerp, limb, noise, rope, smooth }
 import { make, join } from '../../mesh.mjs';
 import { hand, planted } from '../../anatomy.mjs';
 import { bandage, barnacle, wood, rime } from '../../matter.mjs';
-import { B, P, BUILD, NAIL, ROPE } from './frame.mjs';
-import { EL, WR, ANK } from './body.mjs';
+import { B, P, BUILD, NAIL, ROPE, EL, WR, ANK } from './frame.mjs';
 const { abs, max, min, sin, cos, PI } = Math;
 
 const WRAP = seed => rime(bandage({ r: 0.03, width: 0.03, seep: 0.25, dirt: 0.6, c: [0.62, 0.59, 0.49], blood: [0.2, 0.16, 0.1], seed }), { line: [1.2, 1.31], crust: 0.5, band: 0.012, amount: 0.7, seed });
@@ -14,7 +13,7 @@ function linen(i) {
   // turn over turn: each lies on the one before, so the arm is stepped like a shell
   const prof = [], n = 9;
   for (let j = 0; j < n; j++) {
-    const t0 = j / n, t1 = (j + 0.93) / n, r = t => lerp(0.035, 0.0255, smooth(0.15, 1, t)) * (1 + 0.04 * noise(j * 2.7, i * 3.1, 1, 6));
+    const t0 = j / n, t1 = (j + 0.93) / n, r = t => lerp(0.0365, 0.0315, smooth(0.15, 1, t)) * (1 + 0.04 * noise(j * 2.7, i * 3.1, 1, 6));
     prof.push([t0, r(t0) + 0.0034, r(t0) + 0.0044], [t1, r(t1) + 0.0004, r(t1) + 0.0012]);
   }
   const list = [limb(a, b, prof, { paint: W, bone, k: 0.002 })];
@@ -31,20 +30,22 @@ export default () => {
   // the left hand
   const to = V.add(WR[0], V.mul(V.norm(V.sub(P(59), WR[0])), 0.2)), palm = V.norm([-0.5, -0.1, 0.85]);
   const H = hand({ wrist: WR[0], to, palm, size: 0.235, bones: { hand: 9, fingers: 59 }, pose: 'loose', long: [1.25, 1.3, 1.28, 1.2], side: 1, spread: 1.1, ...BUILD(31), nails: false });
-  out.push(make(new Group([H, ...H.tips.map((t, i) => claw(V.mad(t, palm, -0.002), V.norm(V.sub(t, P(59))), palm, 0.03 + 0.008 * noise(i * 2.3, 1, 2, 5), 59, i === 2))]), { h: 0.004, tris: 1150, tris2: 240, hue: 0, name: 'the left hand' }));
+  out.push(make(new Group([H, ...H.tips.map((t, i) => claw(V.mad(t, palm, -0.002), V.norm(V.sub(t, P(59))), palm, 0.03 + 0.008 * noise(i * 2.3, 1, 2, 5), 59, i === 2))]), { h: 0.004, tris: 780, tris2: 180, hue: 0, name: 'the left hand' }));
   // hands for feet
   for (const s of [1, -1]) {
     const i = s > 0 ? 0 : 1, A = ANK[i], S = BUILD(33 + i), F = hand({ ...planted(A, [s * 0.1, 0, 1], 0.27), bones: { hand: 16 + i * 4, fingers: 17 + i * 4 }, side: s, long: 1.08, spread: 1.35, ...S, nails: false }), list = [
       F,
       // broken nails, worn on the stone
       ...F.tips.map((t, j) => claw([t[0], t[1] + 0.004, t[2]], V.norm([t[0] - A[0], -0.02, t[2] - A[2]]), [0, -1, 0], 0.016 + 0.006 * noise(j * 3.1, i * 2, 2, 5), 17 + i * 4, (j + i) % 2 === 0)),
-      // the heel of a foot, and the cord of the calf running into it
-      ball([A[0], 0.05, A[2] - 0.045], [0.03, 0.045, 0.042], { paint: S.skin, bone: 16 + i * 4, k: 0.02 }),
-      limb([A[0], 0.3, A[2] + 0.005], [A[0], 0.07, A[2] - 0.01], [[0, 0.024, 0.027], [1, 0.024, 0.03]], { paint: S.skin, bone: [[15 + i * 4, 0], [15 + i * 4, 0.55], [16 + i * 4, 1]], k: 0.012 }),
+      // the heel of a foot, narrow and flat below; the tendon of the calf running down into the back of it; the two knobs of the ankle
+      limb([A[0], 0.19, A[2] + 0.008], [A[0], 0.075, A[2] - 0.002], [[0, 0.013, 0.015], [0.4, 0.021, 0.025], [1, 0.023, 0.032]], { paint: S.skin, bone: [[15 + i * 4, 0], [15 + i * 4, 0.5], [16 + i * 4, 1]], k: 0.014 }),
+      ball([A[0], 0.031, A[2] - 0.03], [0.0225, 0.0275, 0.036], { paint: S.skin, bone: 16 + i * 4, k: 0.022 }),
+      rope([[A[0], 0.31, A[2] + 0.012], [A[0], 0.2, A[2] - 0.016], [A[0], 0.11, A[2] - 0.041], [A[0], 0.045, A[2] - 0.055]], [0.009, 0.0105, 0.0095, 0.013], { n: 10, paint: S.skin, bone: [[15 + i * 4, 0], [15 + i * 4, 0.6], [16 + i * 4, 1]], k: 0.013 }),
+      ball([A[0] + 0.0245, 0.122, A[2] + 0.004], [0.0105, 0.0155, 0.0135], { paint: S.skin, bone: 16 + i * 4, k: 0.009 }), ball([A[0] - 0.0245, 0.128, A[2] + 0.008], [0.0105, 0.0155, 0.0135], { paint: S.skin, bone: 16 + i * 4, k: 0.009 }),
     ];
-    out.push(make(new Group(list), { h: 0.0042, tris: 1000, tris2: 220, hue: 0, name: 'a foot' }));
+    out.push(make(new Group(list), { h: 0.0042, tris: 700, tris2: 160, hue: 0, name: 'a foot' }));
   }
-  out.push(make(new Group([linen(0), linen(1)]), { h: 0.004, tris: 380, tris2: 90, hue: 0, name: 'the linen' }));
+  out.push(make(new Group([linen(0), linen(1)]), { h: 0.004, tris: 260, tris2: 70, hue: 0, name: 'the linen' }));
   // the kneeling board, and the cord that ties the left foot to it
   const A = ANK[0], OAK = wood({ kind: 'oak', worm: 0.6, checks: 0.6, green: 0.4, axis: 'x', seed: 5 });
   const board = [
@@ -56,7 +57,7 @@ export default () => {
     const n = V.norm([nx, ny, nz]), r = 0.0085 + 0.004 * noise(i * 3.3, 1, 2, 3), p = [x, y, z];
     board.push(bar(V.mad(p, n, -0.006), V.mad(p, n, r * 0.95), r * 1.2, r * 0.5, { paint: barnacle({ seed: i, size: r }), bone, k: 0.002 }));
   });
-  out.push(make(new Group(board), { h: 0.0035, tris: 520, tris2: 140, hue: 0, name: 'the board' }));
+  out.push(make(new Group(board), { h: 0.0035, tris: 340, tris2: 110, hue: 0, name: 'the board' }));
   return out;
 };
 export const bones = B;

@@ -11,5 +11,5 @@ export default () => {
   const build = { gaunt: 0.75, old: 0.4, seed: 5 };
   const T = torso({ pelvis: [0, 2.955, -0.004], waist: [0, 3.08, -0.004], chest: [0, 3.31, -0.006], neck: [0, 3.585, -0.012], shoulders: [[0.158, 3.505, -0.012], [-0.158, 3.505, -0.012]], hips: [[0.07, 2.93, 0], [-0.07, 2.93, 0]], bones: { pelvis: 1, waist: 2, chest: 3, clavicles: [6, 10] }, ...build, skin: SHIRT });
   const A = s => arm({ shoulder: s > 0 ? SHD : flip(SHD), elbow: s > 0 ? ELB : flip(ELB), wrist: V.mad(s > 0 ? WRI : flip(WRI), s > 0 ? RIG.L.d : RIG.R.d, 0.004), side: s, thick: 0.74, palm: V.mul((s > 0 ? RIG.L : RIG.R).n, -1), bones: s > 0 ? { trunk: 3, clavicle: 6, upper: 7, fore: 8, hand: 9 } : { trunk: 3, clavicle: 10, upper: 11, fore: 12, hand: 13 }, ...build, skin: GREY });
-  return join(make(new Group([T], { k: 0.02 }), { h: 0.0075, tris: 410, tris2: 80, edge: 0.1, hue: 0, name: 'trunk' }), ...[1, -1].map(s => make(new Group([A(s)], { k: 0.012 }), { h: 0.0055, tris: 180, tris2: 40, edge: 0.13, hue: 0, name: 'arm' })));
+  return join(make(new Group([T], { k: 0.02 }), { h: 0.0075, tris: 520, tris2: 56, edge: 0.064, hue: 0, name: 'trunk' }), ...[1, -1].map(s => make(new Group([A(s)], { k: 0.012 }), { h: 0.0055, tris: 240, tris2: 38, edge: 0.078, hue: 0, name: 'arm' })));
 };

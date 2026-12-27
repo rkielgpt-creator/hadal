@@ -1,21 +1,32 @@
 // Black breeches, buckled at the knee; stockings that were white once, darned by somebody with other wool, a ladder in the right one; and a dead man's best shoes, high in the tongue,
 // silver in the buckle, red in the heel. The shoes are the one clean thing in the deep: he has kept them dry all these years.
-import { Group, PI, TAU, V, ball, bar, box, clamp, cut, drum, fbm, field, hash, lerp, limb, mirror, noise, rope, smooth } from './_s.mjs';
+import { Group, V, ball, bar, box, clamp, cut, drum, fbm, field, hash, lerp, limb, mirror, noise, rope, smooth } from './_s.mjs';
 import { join, make } from '../../mesh.mjs';
 import { over, silver, stitches, wool } from '../../matter.mjs';
-import { BLACK, RIGHT, SHINE, crests, hard } from './frame.mjs';
+import { RIGHT, RUBBED, creased, folds, hard } from './frame.mjs';
 const { min, max, abs, sin, cos, hypot, floor, sqrt, atan2 } = Math;
 
 // ───── breeches
 const HIP = [0.092, 2.95, -0.002], KNEE = [0.1095, 2.386, -0.004], about = y => { const t = (HIP[1] - y) / (HIP[1] - KNEE[1]); return [lerp(HIP[0], KNEE[0], t), lerp(HIP[2], KNEE[2], t)]; };
-// folds over the thigh: [metres round from the front (+ outward), height, …]
-const CLOTH = crests([[0.07, 2.88, -0.05, 2.8, 0.017, 0.009], [0.1, 2.8, -0.04, 2.73, 0.017, 0.008], [-0.1, 2.86, -0.02, 2.7, 0.016, 0.008], [0.11, 2.62, -0.02, 2.55, 0.015, 0.008], [-0.1, 2.6, 0.03, 2.52, 0.015, 0.009], [0.09, 2.52, -0.06, 2.475, 0.014, 0.0095], [-0.1, 2.49, 0.02, 2.44, 0.013, 0.0095], [0.1, 2.45, -0.02, 2.432, 0.012, 0.0085], [0.17, 2.7, 0.08, 2.5, 0.016, 0.008], [-0.17, 2.75, -0.1, 2.55, 0.016, 0.008]]);
-const ruck = (x, y, z) => { const [cx, cz] = about(y), a = atan2(x - cx, z - cz); return CLOTH(a * 0.062, y) * smooth(2.4, 2.44, y) + 0.0016 * noise(x * 26, y * 20, z * 26, 4); };
-const BREECHES = s => over({ ...wool({ c: [0.19, 0.185, 0.193], worn: 0.6, dirt: 0.35, salt: 0.25, seed: 21 + s }), lay: 5, scl: 13 }, { bump: ruck, amp: 0.012, look(t, x, y, z) { const f = ruck(x, y, z); t.c = V.lerp(t.c, SHINE, 0.45 * smooth(0.003, 0.009, f) + 0.35 * smooth(2.5, 2.43, y) * smooth(0.02, 0.05, z)); t.c = V.mul(t.c, 1 - 0.45 * smooth(0, -0.003, f)); } });
+// How the cloth of them hangs: [metres round from the front (+ outward), metres below the hip, …]. Long drags from the fork to the outside of the knee; a bag that has slid down over the
+// band and lies on it; and from the band upward the gathers into which it is sewn
+const HANG = folds([[-0.1, 0.05, 0.07, 0.2, 0.027, 0.0165, 0.012], [-0.105, 0.09, 0.05, 0.31, 0.027, 0.0175, 0.012], [-0.11, 0.15, 0.0, 0.42, 0.027, 0.016, 0.01], [0.11, 0.06, 0.075, 0.36, 0.03, 0.0135], [0.16, 0.1, 0.13, 0.4, 0.027, 0.0135], [-0.14, 0.08, -0.17, 0.34, 0.027, 0.015], [0.19, 0.2, 0.17, 0.46, 0.024, 0.0125],
+  [-0.09, 0.485, 0.09, 0.462, 0.023, 0.017, -0.014], [0.11, 0.44, -0.03, 0.408, 0.022, 0.0135, 0.008], [0.12, 0.5, 0.2, 0.47, 0.02, 0.0145], [-0.1, 0.44, -0.18, 0.485, 0.02, 0.0145],
+  ...Array.from({ length: 13 }, (_, i) => { const x = -0.18 + i * 0.03 + 0.012 * (hash(i, 1, 4, 4) - 0.5); return [x, 0.536, x + 0.02 * (hash(i, 2, 4, 4) - 0.5), 0.5 - 0.03 * hash(i, 3, 4, 4), 0.0095, 0.008]; })], 1, 1, 0.18);
+const ruck = (x, y, z) => { const [cx, cz] = about(y), a = atan2(x - cx, z - cz); return HANG(a * 0.0625, 2.95 - y) * smooth(2.402, 2.412, y) + 0.0016 * noise(x * 26, y * 20, z * 26, 4); };
+const BREECHES = s => over({ ...wool({ c: [0.158, 0.153, 0.16], worn: 0.5, dirt: 0.4, salt: 0.15, seed: 21 + s }), lay: 5, scl: 13 }, { bump: ruck, amp: 0.019, look(t, x, y, z) {
+  const [cx, cz] = about(y), n = fbm(x * 9, y * 7, z * 9, 3, 23), g = noise(x * 240, y * 240, z * 240, 24);
+  // brown over the knees and the seat, where he has knelt; wet and nearly black low down
+  t.c = V.lerp(t.c, RUBBED, 0.5 * smooth(2.55, 2.47, y) * smooth(0.0, 0.05, z) * clamp(0.6 + n));
+  t.c = V.lerp(t.c, [0.23, 0.215, 0.2], 0.5 * clamp(0.15 + n));
+  t.c = V.mul(t.c, (1 + 0.1 * g) * lerp(0.55, 1.05, smooth(0.15, 0.7, t.ao === undefined ? 1 : t.ao)));
+  creased(t, HANG, atan2(x - cx, z - cz) * 0.0625, 2.95 - y);
+  t.rough = 0.94 - 0.05 * clamp(n + 0.2);
+} });
 const SILVER = silver({ tarnish: 0.2, wear: 1, seed: 25 });
 function breeches(s) {
   const P = BREECHES(s), B = [[1, -0.12], [24, 0.14], [24, 0.8], [25, 1.05]], S = [], b0 = [KNEE[0], 2.404, KNEE[2]];
-  S.push(limb(HIP, KNEE, [[0, 0.036, 0.054], [0.14, 0.046, 0.059], [0.32, 0.06, 0.066], [0.7, 0.058, 0.06], [0.93, 0.0555, 0.0565], [1, 0.047, 0.048]], { paint: P, bone: B, k: 0.02 }));
+  S.push(limb(HIP, KNEE, [[0, 0.038, 0.056], [0.14, 0.049, 0.062], [0.32, 0.0605, 0.0665], [0.6, 0.0605, 0.063], [0.8, 0.062, 0.066], [0.89, 0.0625, 0.0675], [0.945, 0.058, 0.0615], [0.972, 0.049, 0.05], [1, 0.045, 0.046]], { paint: P, bone: B, k: 0.02 }));
   // the band, and its buckle on the outside
   S.push(drum(b0, 0.0535, 0.0165, 0.004, { to: [0.02, 1, 0], paint: stitches({ ...P, bump: null }, { on: { round: 0.0535 }, rows: [-0.0115, 0.0115], every: 0.007, thread: [0.32, 0.29, 0.25] }), bone: [[25, 0], [25, 1]], k: 0.003 }));
   const F = [[0, 0, -1], [0, 1, 0], [1, 0, 0]], c = [b0[0] + 0.0555, 2.404, 0.012];
@@ -46,7 +57,7 @@ const stocking = right => {
   const P = KNIT(right), B = [[25, 0], [25, 1]];
   return [
     limb([0.1125, 1.925, -0.028], [0.111, 2.13, -0.036], [[0, 0.0285, 0.034], [0.18, 0.027, 0.031], [0.6, 0.034, 0.037], [1, 0.0425, 0.044]], { paint: P, bone: B, k: 0.02 }),
-    limb([0.111, 2.1, -0.036], [0.1095, 2.41, -0.004], [[0, 0.041, 0.043], [0.4, 0.0475, 0.049], [0.8, 0.0425, 0.0435], [1, 0.043, 0.043]], { paint: P, bone: [[25, 0], [25, 0.8], [24, 1.3]], k: 0.03 }),
+    limb([0.111, 2.1, -0.036], [0.1095, 2.41, -0.004], [[0, 0.041, 0.043], [0.4, 0.0475, 0.049], [0.8, 0.0425, 0.0435], [1, 0.036, 0.036]], { paint: P, bone: [[25, 0], [25, 0.8], [24, 1.3]], k: 0.03 }),
     // the calf and the shin under it
     ball([0.114, 2.235, -0.05], [0.035, 0.085, 0.035], { paint: P, bone: 25, k: 0.03 }), bar([0.108, 2.36, 0.03], [0.111, 1.97, -0.003], 0.012, 0.01, { paint: P, bone: 25, k: 0.025 }),
     ball([0.085, 1.962, -0.02], 0.0135, { paint: P, bone: 25, k: 0.014 }), ball([0.139, 1.957, -0.028], 0.0135, { paint: P, bone: 25, k: 0.014 }),
@@ -88,9 +99,9 @@ export default () => {
   const flesh = mirrored => [1, -1].map(s => limb([s * 0.088, 2.93, -0.002], [s * 0.1095, 2.43, -0.004], [[0, 0.03], [0.3, 0.048], [0.5, 0.05], [1, 0.04]], { paint: { c: [0.42, 0.42, 0.42], rough: 0.4, soft: 0.5, lay: 7, scl: 12 }, bone: s > 0 ? [[1, -0.1], [24, 0.14], [24, 0.82], [25, 1.05]] : [[1, -0.1], [27, 0.14], [27, 0.82], [28, 1.05]] }));
   const two = f => [new Group(f(0), { k: 0.004 }), mirror(new Group(f(1), { k: 0.004 }), RIGHT)];
   return join(
-    make(new Group([...seat, ...two(breeches)], { k: 0.03 }), { h: 0.0048, tris: 940, tris2: 176, edge: 0.07, hue: 0, name: 'breeches' }),
+    make(new Group([...seat, ...two(breeches)], { k: 0.03 }), { h: 0.0046, tris: 1040, tris2: 190, edge: 0.062, hue: 0, name: 'breeches' }),
     ...two(stocking).map(g => make(g, { h: 0.0042, tris: 250, tris2: 50, edge: 0.08, hue: 0, name: 'stocking' })),
-    ...two(shoe).map(g => make(g, { h: 0.0028, tris: 420, tris2: 80, hue: 0, melt: 0, name: 'shoe' })),
-    ...flesh().map(l => make(new Group([l]), { h: 0.009, tris: 50, tris2: 20, edge: 0.16, hue: 0, name: 'thigh' })),
+    ...two(shoe).map(g => make(g, { h: 0.0028, tris: 330, tris2: 88, hue: 0, melt: 0, name: 'shoe' })),
+    ...flesh().map(l => make(new Group([l]), { h: 0.009, tris: 200, tris2: 34, edge: 0.062, hue: 0, name: 'thigh' })),
   );
 };

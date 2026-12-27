@@ -6,7 +6,7 @@ import { parts } from '../parts.mjs';
 export default async () => ({
   ...rest('foe_chorister', ['choir', 'choirTenor', 'choirTreble', 'choirBass']),
   ...(await parts(import.meta.url, {
-    choir: ['./foe_chorister/body.mjs', './foe_chorister/face.mjs', './foe_chorister/chest.mjs', './foe_chorister/limbs.mjs', './foe_chorister/cloth.mjs', './foe_chorister/veil.mjs'],
+    choir: ['./foe_chorister/head.mjs', './foe_chorister/face.mjs', './foe_chorister/body.mjs', './foe_chorister/veil.mjs', './foe_chorister/chest.mjs', './foe_chorister/limbs.mjs', './foe_chorister/cloth.mjs'],
     choirTenor: ['./foe_chorister/tenor.mjs'],
     choirTreble: ['./foe_chorister/treble.mjs'],
     choirBass: ['./foe_chorister/bass.mjs'],
