@@ -26,7 +26,7 @@ const Impact = {
     if (wet) this.crown(q, r, s, o.c);
     else {
       FX.dust([p[0], y, p[2]], 6 + 9 * s, 0.75 * s);
-      this.chips(q, r, s);
+      this.chips(q, r, s); // splinters with a body of their own: Debris.grit, put here by wounds.js
     }
     if (m >= 2.5) {
       FX.wave(p[0], p[2], o.ring || 0.27 + 0.18 * s, 2.4 + 1.6 * s); // fainter than those that hurt
@@ -57,19 +57,6 @@ const Impact = {
     if (s > 1.2) FX.crown(p, r * 0.5, 0.8 * s, 0.5 + 0.2 * s); // and what closes in again behind it goes up higher
     FX.drops(p, r * 1.2, 18 * s, 0.75 + 0.45 * s);
     FX.column(p, r * 1.1, 2.1 * s, [col[0] * 0.55 + 0.05, col[1] * 0.55 + 0.05, col[2] * 0.55 + 0.05], 0.3 + 0.12 * s);
-  },
-  // grit and splinters of what it came down on
-  chips(p, r, s) {
-    const n = round(16 * s * FX.q);
-    for (let i = 0; i < n; i++) {
-      const a = fxr(0, TAU),
-        k = fx01(),
-        v = fxr(0.5, 2.3) * s,
-        vy = fxr(1.1, 3.6) * sqrt(s) * (1.2 - 0.5 * k),
-        g = fxr(0.6, 1.25),
-        life = fxr(0.7, 1.5);
-      FX.put(16, p[0] + sin(a) * r * 0.7, p[1] + 0.03, p[2] + cos(a) * r * 0.7, sin(a) * v, vy, cos(a) * v, life, (0.005 + 0.022 * k * k * k) * sqrt(s), 0.004, -11, 0.4, 0.05 * g, 0.062 * g, 0.058 * g, 1, FX.lands(p[1] + 0.03, vy, -11, 0.4, life, p[1] + 0.01), 0, fxr(0, TAU), 0, 0, 2);
-    }
   },
   gust(p, s) {
     this.gusts.push({ x: p[0], z: p[2], r: 0.2, k: min(1, 0.4 * s), sp: 13, end: 7 * s });
