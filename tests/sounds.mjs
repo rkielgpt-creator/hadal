@@ -50,11 +50,11 @@ for (const m of Object.values(T.TREAD)) ask('step' + m, 'TREAD');
 want.delete('step'); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
 // the music of the places that can be visited
-for (const p of ['shoal', 'parish', 'kelp']) {
+for (const p of ['shoal', 'parish', 'kelp', 'vents']) {
   const s = T.SCORE[p];
   for (const n of [s.bed, s.lean, ...s.says, ...s.fight.cells, ...s.fight.high]) if (!ix.cells[n]) bad.push('no music called ' + n);
 }
-for (const f of T.KEEPERS.sisters.form) for (const n of f.cells) if (!ix.cells[n]) bad.push('no music called ' + n);
+for (const k of ['sisters', 'tamsin']) for (const f of T.KEEPERS[k].form) for (const n of f.cells) if (!ix.cells[n]) bad.push('no music called ' + n);
 console.log(files + ' sounds in the index, ' + want.size + ' names asked for');
 if (bad.length) {
   console.log(bad.join('\n'));

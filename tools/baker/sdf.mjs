@@ -307,6 +307,34 @@ export function mirror(s, bones = {}) {
 }
 export { flipV };
 
+// a shape or a group picked up and set down: its own origin goes to c, its axes to F (see frame). bones: { from: to }, or one bone for all of it
+export function put(s, c, F = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], bones) {
+  if (Array.isArray(s)) return s.flat(9).filter(Boolean).map(q => put(q, c, F, bones));
+  const [X, Y, Z] = F, e = Object.create(s), into = f => (x, y, z) => {
+    const a = x - c[0], b = y - c[1], d = z - c[2];
+    return f(a * X[0] + b * X[1] + d * X[2], a * Y[0] + b * Y[1] + d * Y[2], a * Z[0] + b * Z[1] + d * Z[2]);
+  }, wrap = q => {
+    const t = Object.create(e);
+    t.at = into((x, y, z) => q.at(x, y, z));
+    return t;
+  };
+  e.at = into((x, y, z) => s.at(x, y, z));
+  e.along = into((x, y, z) => s.along(x, y, z));
+  if (s.bump) e.bump = into(s.bump);
+  if (s.paint && s.paint.tone) e.paint = { ...s.paint, tone: into(s.paint.tone) };
+  const m = s.around;
+  e.around = [0, 1, 2].map(i => c[i] + m[0] * X[i] + m[1] * Y[i] + m[2] * Z[i]).concat(m[3]);
+  e.prune = (x, y, z, R, slack) => {
+    const q = into((a, b, d) => s.prune(a, b, d, R, slack))(x, y, z);
+    return q === s ? e : wrap(q);
+  };
+  if (bones !== undefined && s.bone !== undefined) {
+    const turn = b => (typeof bones === 'number' ? bones : b in bones ? bones[b] : b);
+    e.bone = Array.isArray(s.bone) && typeof bones !== 'number' ? s.bone.map(([b, t]) => [turn(b), t]) : typeof bones === 'number' ? bones : turn(s.bone);
+  }
+  return e;
+}
+
 // ───── shapes joined, in order
 export class Group {
   constructor(list, o = {}) {
