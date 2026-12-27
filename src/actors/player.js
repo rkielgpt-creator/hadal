@@ -82,7 +82,7 @@ class Player {
     this.mo.reset();
     this.cast.drop();
     this.held = null;
-    this.body.tip = null;
+    this.body.hang.d = null;
     this.body.fresh = 1;
     this.body.swordFree = null;
     if (st !== 'move') this.start(st);
