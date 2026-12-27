@@ -511,6 +511,7 @@ Object.assign(Break, {
       return;
     }
     const q = Stains.pool(x, z, r, blood, 2.6);
+    if (blood === 'water') Scald.douse(x, z, r);
     if (!SPILLS[blood].burns) return;
     this.oil.push({ x, z, r, t: 0, q });
     if (G.did.oil || G.mode !== 'play') return;
@@ -526,7 +527,7 @@ Object.assign(Break, {
     o.t = 0;
     if (o.q && !o.q.lit && Wounds.level !== 'none') Fire.pool(o.q);
     else if (!o.q || !o.q.lit) FX.embers([o.x, World.height(o.x, o.z) + 0.1, o.z], 30, 2, [2, 0.7, 0.15]);
-    Scald.list.push({ x: o.x, z: o.z, r: o.r, t: 0, time: BREAK.burns, spread: 0.6, dmg: BREAK.fire, foe: null, all: true });
+    Scald.list.push({ x: o.x, z: o.z, r: o.r, t: 0, time: BREAK.burns, spread: 0.6, dmg: BREAK.fire, foe: null, all: true, oil: true });
     G.after(0.35, () => this.kindle([o.x, World.height(o.x, o.z), o.z], o.r)); // and from one to the next
   },
   burn(dt) {

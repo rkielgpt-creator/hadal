@@ -21,6 +21,21 @@ const Scald = {
     this.list.push(s);
     return s;
   },
+  // water runs over it: it is black before one has seen it happen
+  douse(x, z, r) {
+    let n = 0;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const s = this.list[i];
+      if (s.oil || hypot(s.x - x, s.z - z) > r + s.r * 0.6) continue;
+      const g = World.height(s.x, s.z);
+      for (let j = 0; j < 7 * FX.q; j++) Soak.steam([s.x + fxr(-s.r, s.r), g + 0.05, s.z + fxr(-s.r, s.r)], fxr(0.7, 1.2));
+      Snd.play('sizzle', { p: [s.x, g, s.z], v: 0.9 });
+      this.list.splice(i, 1);
+      n++;
+    }
+    Stains.quench(x, z, r * 1.25);
+    return n;
+  },
   // is this place too hot to stand on?
   at(x, z, room = 0) {
     for (const s of this.list) if (s.t > 0.1 && hypot(x - s.x, z - s.z) < s.r * 0.86 * (1 - exp((-3.2 * s.t) / s.spread)) + room) return s;

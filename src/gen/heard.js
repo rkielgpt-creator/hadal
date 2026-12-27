@@ -77,7 +77,7 @@ const MADE = {};
 for (const [is, names] of Object.entries({
   wood: `ship par_litter par_deck par_cask par_lamp par_pew par_oar par_chart par_pegs par_table par_ogives par_ribs par_garland par_house par_shrine par_stern par_bow
     par_mast par_arch par_cradle par_belfry par_vault par_aloft par_spire par_cathedral par_rudder par_organ par_votive par_candles
-    kel_creel kel_lamp kel_coracle kel_tally kel_withy kel_tower kel_rack ven_table`,
+    kel_creel kel_lamp kel_coracle kel_tally kel_withy kel_tower kel_rack ven_table ven_quench`,
   leather: `kelp kel_stand kel_standb kel_rootwall kel_trunk kel_trunkb kel_ladder kel_curtain kel_spire kel_canopy kel_bull kel_bullb kel_palm kel_fern kel_gate kel_line
     kel_mat kel_litter kel_turf kel_shroud kel_sling kel_stump kel_log kel_fist kel_hollow kel_bloom kel_urchins anemone sho_jelly lod_root`, // stems, leaves and what is as tough
   bone: 'bones ribA ribB ribC vertebra skull kel_rounds',

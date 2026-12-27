@@ -12,6 +12,12 @@ const Inside = {
       go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]);
     Break.pour(at[0], at[2], r, blood);
     G.after(0.25, () => Break.pour(at[0] + go[0] * r * 0.95, at[2] + go[2] * r * 0.95, r * 0.75, blood));
+    if (blood === 'water' && !h.ware) this.flood(at, go, r); // what is thrown sees to that itself (soak.js)
+  },
+  // it runs the way it was struck, and whoever stands there is wet to the skin
+  flood(at, go, r) {
+    const c = vmad(at, go, r * 0.75);
+    for (const f of [...G.foes, Hurled.him()]) if (Soak.can(f) && hypot(f.pos[0] - c[0], f.pos[2] - c[2]) < r + 0.45 + f.r * 0.5) Soak.water(f, 0.7, vadd(f.core(), [0, -0.25, 0]));
   },
   // whatever of this kind was in there with it is let go
   free(T, h, kind) {
@@ -434,6 +440,27 @@ Break.add('crucibles', {
     Scald.pour(at[0], at[2], 0.62, { all: true, dmg: 8, time: 5, spread: 0.7 });
     G.after(0.22, () => Scald.pour(at[0] + go[0] * 0.75, at[2] + go[2] * 0.75, 0.7, { all: true, dmg: 8, time: 4.6, spread: 0.9 }));
     Break.kindle(at, 0.9);
+  },
+});
+// The smiths cool their work in it. It holds as much of the sea as two men can carry, and that is too much for anybody who burns inside
+Break.add('quench', {
+  whole: 'ven_quench',
+  called: 'tub',
+  tells: 'In the Foundry, the wooden tubs are full of water. If you break one beside a Slag Penitent, the water puts out the fire inside it. Then your blade cuts through its crust until the fire comes back.',
+  parts: 'x_quench',
+  pack: 'brk_vents',
+  caps: [[[0, 0.1, 0], [0, 0.42, 0], 0.38, 0]],
+  solid: [[0, 0, 0, 0.39]],
+  about: { where: 'vents', n: [1, 2], in: [0.25, 0.72], r: 0.42, mid: [0, 0], s: [0.95, 1.12] },
+  matter: 'wood',
+  sound: 'breakCrate',
+  crack: 'strikeWood',
+  haul: { 0: { m: 1.2, tough: 2, drips: 'water', soaks: 'water' } },
+  holds(T, h) {
+    T.wreck.is.kind.forEach((k, i) => k === 'water' && T.wreck.shed(i));
+    Inside.gush(T, h, 'water', 1.15, { amount: 3, speed: 2.8 });
+    Snd.play('waterCrown', { p: h.p, v: 0.7, r: rnd(0.95, 1.05) });
+    if (T.luck() < 0.1) Inside.nacre(T, h, 8);
   },
 });
 // Clay round a bell that was cast an hour ago. It stands there red when the clay is off. Struck, it rings like the great ones, but it is not cold yet: the

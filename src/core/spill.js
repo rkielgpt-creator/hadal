@@ -86,10 +86,12 @@ void main(){vec2 p=vQ*1.5;p.x*=vD.z;float s=vB.y*61.,k=vB.x,a=0.,hh=0.;vec2 n=nz
  a*=vC.w;if(a<.004)discard;vec3 col=vC.rgb;float br=smoothstep(-.1,.35,n.y+m.y);if(k<1.5)col*=1.-.4*br;
  o=vec4(col*a,a);w=vec4(vB.w*a,(.5+.5*hh)*a,vD.x*a,a);}`;
 // what lies there hot goes cold: a little is taken from the heat of every mark at once
-const FS_COOL = `out vec4 o;uniform float uK;void main(){o=vec4(0.,0.,uK,0.);}`;
+// uAt: or all of it, where water has run out: the place in the window and how wide, in pixels, and how wide that is
+const FS_COOL = `out vec4 o;uniform float uK;uniform vec4 uAt;void main(){float k=uK;if(uAt.z>0.){vec2 d=abs(gl_FragCoord.xy-uAt.xy);d=min(d,uAt.w-d);k*=1.-smoothstep(.75,1.,length(d)/uAt.z);}o=vec4(0.,0.,k,0.);}`;
 const Stains = {
   on: false,
   heat: 0, // seconds until the last of them is cold
+  wash: [], // where water has run over them
   cool: 0,
   N: 1024,
   c: [0, 0],
@@ -214,12 +216,29 @@ const Stains = {
     if (d[i + 12]) this.b[o + 12] = max(0, d[i + 12] - (G.time - d[i + 13]) / SPILLS.slag.dry);
   },
   chill(dt) {
-    if (this.heat <= 0) return;
+    if (this.heat <= 0) return void (this.wash.length = 0);
     this.heat -= dt;
     this.cool += dt;
+    const S = STAIN_M,
+      px = this.N / S,
+      w = this.wash.pop();
+    if (w) this.take(1, [(((w[0] % S) + S) % S) * px, (((w[1] % S) + S) % S) * px, w[2] * px, this.N]);
     const k = ((this.cool / SPILLS.slag.dry) * 255) | 0; // the picture holds 255 steps
     if (k < 3) return;
     this.cool -= (k / 255) * SPILLS.slag.dry;
+    this.take(k / 255, [0, 0, 0, 0]);
+  },
+  // water runs out over x, z: what was hot there is cold
+  quench(x, z, r) {
+    if (!this.on || this.heat <= 0) return;
+    this.wash.push([x, z, r]);
+    for (let j = 0; j < this.n; j++) {
+      const i = ((this.at - 1 - j + this.max) % this.max) * 16;
+      if (this.d[i + 12] && hypot(this.d[i] - x, this.d[i + 1] - z) < r) this.d[i + 12] = 0;
+    }
+    for (const p of this.pools) if (spillOf(p.blood).hot && hypot(p.x - x, p.z - z) < r) p.t = p.time + 99;
+  },
+  take(k, at) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fw);
     gl.viewport(0, 0, this.N, this.N);
     gl.disable(gl.DEPTH_TEST);
@@ -228,7 +247,7 @@ const Stains = {
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
     gl.colorMask(false, false, true, false);
-    R.P.cool.use().set('uK', k / 255);
+    R.P.cool.use().set('uK', k).set('uAt', ...at);
     fsTri();
     gl.colorMask(true, true, true, true);
     gl.blendEquation(gl.FUNC_ADD);
