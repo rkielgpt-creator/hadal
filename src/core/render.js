@@ -45,7 +45,7 @@ const R = {
   mip0: [0, 0],
   mipK: 1,
   UP: [2.3, 0.8, 0.5, -0.5],
-  UQ: [0, 0, 2, 0], // how much more than the pixels around it the history may keep: [of their spread, flat, gone at 1/z pixels of movement]
+  UQ: [0, 0, 2, 0.8], // how much more than the pixels around it the history may keep: [of their spread, flat, gone at 1/z pixels of movement]; w: how much of its past a body keeps
   water: [-60, -30, 60, 150],
   init(q) {
     this.q = q;
