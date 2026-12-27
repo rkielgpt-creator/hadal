@@ -341,4 +341,4 @@ const FLOOR_OF = id =>
 // Decoded when they are first wanted, to spare memory: these if they last longer than a breath, with everything that belongs to a place…
 const LONG = /^(sea|leviathan|become|travel|felled|drown|wickLit|lampHang|dare|parish|kelp|shoal|vents)|(Idle|Die|Notice|Call|Hum|Last|Cry|ChainEnd|Tear|Wake)\d*$/;
 // …and these however long they are
-const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong']);
+const SELDOM = new Set(['cutline', 'siltHiss', 'wickCough1', 'wickCough2', 'whaleHeart', 'lineLoose', 'whistleWrong', 'waterWall', 'part', 'part2', 'part3', 'raise', 'dareTake', 'dareWon', 'rest', 'drown', 'death']);

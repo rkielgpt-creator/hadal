@@ -876,6 +876,7 @@ const Snd = {
   tidy() {
     const t = this.now();
     for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30) delete this.buf[n];
+    if (this.lean) for (const p in this.packs) if (/^(foe|in)_/.test(p) && !(t - this.asked[p] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
     for (const n in this.cells) if (!keep.has(n) && this.cells[n].b) delete this.cells[n];
@@ -921,11 +922,13 @@ const Snd = {
       ...(P.packs || []),
       'kit_' + ((SCORE[id] && SCORE[id].fight && SCORE[id].fight.kit) || ''),
     ]);
-    if (rg) for (const f in rg.foes || {}) want.add('foe_' + f);
-    if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f)).add('foe_' + f.story);
-    // most of what walks here is drowned, or empty
-    want.add('in_drowned').add('in_hollow');
-    if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('in_' + this.inner(f));
+    if (this.lean) this.lookT = 0; // a phone opens what a creature needs when it comes near (attend)
+    else {
+      if (rg) for (const f in rg.foes || {}) want.add('foe_' + f);
+      if (typeof G !== 'undefined' && G.foes) for (const f of G.foes) want.add('foe_' + this.kind(f)).add('foe_' + f.story).add('in_' + this.inner(f));
+      // most of what walks here is drowned, or empty
+      want.add('in_drowned').add('in_hollow');
+    }
     for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(P);
@@ -1239,17 +1242,21 @@ const Snd = {
     }
     if ((this.lookT = (this.lookT || 0) - dt) < 0 && typeof G !== 'undefined' && G.foes) {
       this.lookT = 1.5;
-      for (const f of G.foes) {
-        if (f.dead) continue;
-        this.need('foe_' + this.kind(f));
-        if (f.story) this.need('foe_' + f.story); // what is said of one alone, where many share a voice
-        if (f.throat || !this.has(this.kind(f) + 'Hurt')) this.need('foe_' + this.lent(f));
-        const i = this.inner(f);
-        if (i) this.need('in_' + i); // what it is full of
-      }
+      for (const f of G.foes) if (!f.dead) this.attend(f);
     }
     this.small(dt);
   },
+  // the packs a creature needs. A phone has them only while it is near: a keeper's alone can be nine megabytes
+  attend(f) {
+    if (this.lean && f.pos && Math.hypot(f.pos[0] - this.pos[0], f.pos[2] - this.pos[2]) > 55) return;
+    const l = ['foe_' + this.kind(f)],
+      i = this.inner(f);
+    if (f.story) l.push('foe_' + f.story); // what is said of one alone, where many share a voice
+    if (f.throat || !this.has(this.kind(f) + 'Hurt')) l.push('foe_' + this.lent(f));
+    if (i) l.push('in_' + i); // what it is full of
+    for (const p of l) (this.asked[p] = this.now()), this.need(p);
+  },
+  asked: {},
   // the lantern's small life, a kindled beacon's hum, your own heart
   small(dt) {
     if (typeof G === 'undefined' || !G.player || !G.player.pos) return;
