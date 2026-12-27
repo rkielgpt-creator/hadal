@@ -26,6 +26,7 @@ class Creature extends Foe {
     this.gaze = 0;
     this.clip = null; // the move being played, and where in it we are
     this.ct = 0;
+    this.ev = {}; // what has already happened in it (at)
     this.warp = { wind: 1, hold: 0, rec: 1, held: 0 };
     this.aim = { yaw: 0, up: 0, gap: 0, k: 0, reach: 1 };
     this.vary = new Float32Array(8);
