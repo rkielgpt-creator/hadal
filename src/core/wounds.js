@@ -2578,7 +2578,8 @@ const Fire = {
   step(dt) {
     for (let i = this.l.length - 1; i >= 0; i--) {
       const a = this.l[i];
-      a.t += dt;
+      const act = a.f && (a.f.act || (a.f.acts && a.f.acts[0]));
+      a.t += act && act.dis && act.dis[0] > 0.45 && a.t > 0 ? dt * 8 : dt; // nothing left under it to burn
       const u = a.t / a.life;
       if (u >= 1 || (a.w && (!a.w.on || a.w.h.line < 0))) {
         const k = FX.flames.indexOf(a.q);
@@ -2832,6 +2833,7 @@ const Gore = {
       }
     }
     Wounds.update(dt);
+    Passing.step(dt);
     Spill.step(dt);
     Stains.step(dt);
     Debris.step(dt);
