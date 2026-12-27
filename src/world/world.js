@@ -26,6 +26,7 @@ const World = {
   },
   leave() {
     if (this.shrink) this.shrink();
+    Undergrowth.leave();
     for (const s of this.statics) if (s.free) s.free();
     this.statics = R.statics = [];
     this.solids = [];
@@ -43,14 +44,14 @@ const World = {
     gravel: [7, 34],
     bones: [9, 45],
     candles: [10, 60],
-    rock0: [16],
-    rock1: [18],
-    rock2: [16],
-    fan: [11, 60],
-    branch: [11, 55],
-    tubes: [11, 55],
-    anemone: [10, 55],
-    kelp: [11, 85],
+    rock0: [20],
+    rock1: [20],
+    rock2: [20],
+    fan: [14, 60],
+    branch: [13, 55],
+    tubes: [14, 55],
+    anemone: [15, 55],
+    kelp: [15, 85],
     link: [14],
     spire: [52],
     ship: [24],

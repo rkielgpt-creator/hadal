@@ -56,6 +56,12 @@
       coat: { m: 'cinder', s: 0.7, much: 0.58, drift: 1, hues: [['#0e0d10', 0.42], ['#3d2620', 0.75], ['#857a74', 0.88], ['#cfa02c', 0.75]] },
       tint: { floor: ['#1c1b20', '#544847'], wet: '#0d0c0e', rock: ['#1c191d', '#51403a'], growth: '#6b4a1a' },
     },
+    undergrowth: [
+      { kind: 'filaments', n: 9, patch: [0.19, -0.1, 0.35], zone: [0.4, 1, 0.8], foot: 0.8, s: [1, 2], low: 0.65 },
+      { kind: 'tubeworms', n: 5, patch: [0.31, 0.24, 0.52], zone: [0.25, 1, 1], foot: 1.2, s: [0.7, 2.3], low: 0.6, keep: 1.5 },
+      { kind: 'sulphur', n: 3, patch: [0.42, 0.12, 0.45], zone: [0.5, 1, 1], foot: 1.6, s: [0.8, 2], low: 0.8, keep: 1.6 },
+      { kind: 'embers', n: 2.8, patch: [0.3, 0.04, 0.42], zone: [0.5, 1, 1], foot: 0.9, s: [1, 1.8], low: 0.8, keep: 2.5 },
+    ],
     kit,
     far: { m: 'ven_far', s: 1.7, y: -2 },
     look: {
