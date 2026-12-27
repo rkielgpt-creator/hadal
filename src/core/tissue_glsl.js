@@ -150,16 +150,16 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   // the cut face, and underneath: under a thin pale edge of hide (e under 0: how deep under the skin) soft lobes of fat, crowded towards the edge and strewn
   // further in, half drowned in blood; and then a wet red sheet drawn out in fibres
   tp(0.,vT.xy*T*3.3+sh,gx*T*3.3,gy*T*3.3,1.);vec2 fd=tDn.xy;float w1=uTI[3].w*(.55+.8*n1),f1=sd>0.?smoothstep(w1*.75,w1*1.1,-e):1.,in_=max(e,0.)/(.0035+.0075*min(fk,1.2));
-  float n0=textureLod(uCau,vec2(a+b*.7,b)*7.+sh,1.).b,th=(sd>0.?.10:mix(.24,1.16,smoothstep(.0,.8,in_+(n1-.5)*.7)))-.26*(fk-.75)+.35*smoothstep(.30,.0,fk)+(sd>0.?.35:.55)*smoothstep(.52,.36,n0),ft=smoothstep(th-.08,th+.15,tA.r+.70*(tA.g-.62))*f1*(1.-.85*jl);
+  float n0=textureLod(uCau,vec2(a+b*.7,b)*7.+sh,1.).b,th=(sd>0.?.10:mix(.24,1.16,smoothstep(.0,.8,in_+(n1-.5)*.7)))-.26*(fk-.75)+.35*smoothstep(.30,.0,fk)+(sd>0.?.35:.55)*smoothstep(.52,.36,n0)-(sd>0.?0.:.80*smoothstep(.50,.66,textureLod(uCau,vec2(a+b*.3,b)*3.7+sh.yx,1.).b)*smoothstep(.2,.7,fk)*smoothstep(.004,.016,b)),ft=smoothstep(th-.08,th+.15,tA.r+.70*(tA.g-.62))*f1*(1.-.85*jl);
   // the raw sheet: long strings drawn out from the hinge, and in places the net of thin pale skin that held it to the meat still clings to it
   vec2 qf=vec2(1.7,.6)*T,qw=vec2(1.,.55)*T*.85;float fi=textureGrad(uTP,vec3(vT.xy*qf+sh.yx,0.),gx*qf,gy*qf).b;vec4 wa=textureGrad(uTP,vec3(vT.xy*qw+sh,4.),gx*qw,gy*qw),wb=textureGrad(uTP,vec3(vT.xy*qw+sh,5.),gx*qw,gy*qw);
-  vec3 m=mix(dp,fl*.82,sat1(.36+1.1*(n1-.5)+.7*(fi-.5)))*(.60+.42*fi);float fs=smoothstep(.22,.80,wa.r)*smoothstep(.40,.60,n0*.7+n2*.3);m=mix(m,mix(fl*1.35,vec3(.56,.31,.27),.5)*(.55+.55*wa.r),fs*.55);m=mix(m,dp*.7,tB.a*.4);
+  vec3 m=mix(dp,fl*.82,sat1(.36+1.1*(n1-.5)+.7*(fi-.5)))*(.60+.42*fi);float fs=smoothstep(.22,.80,wa.r)*smoothstep(.40,.60,n0*.7+n2*.3);m=mix(m,mix(fl*1.35,vec3(.56,.31,.27),.5)*(.55+.55*wa.r),fs*.55);m=mix(m,dp*.55,tB.a*.7);
   vec3 fc=fa*mix(vec3(.46,.17,.11),vec3(.72,.53,.41),smoothstep(.20,.85,tA.g))*(.54+.32*tA.g);fc=mix(fc,fc*vec3(.80,.36,.28),smoothstep(.38,.68,n1*.6+tA.a*.4)*.9);
   float cl=smoothstep(.15,.45,gel);m=mix(m,mix(dp,fl,.55+.25*fi)*.8,cl*.75);fc=mix(fc,mix(fa,fl,.4)*(.5+.3*tA.g),cl*.7);c=mix(m,fc,ft);r=mix(.22,.19,ft);tDn=vec3(mix(fd*.20+(wb.xy-.5)*1.5,fd*.60,ft),0.);
   // more blood the nearer its hinge and in its hollows; it dries from the thin places in
-  float bk=sat1(.44+1.1*(tA.a-.5)+.22*smoothstep(.02,.0,b)-.26*ft*smoothstep(.3,.8,tA.g)+.55*(wet-.85)+.25*(n1-.5));bleed(c,r,bk*f1*(1.-.7*cl),bl);
+  float bk=sat1(.44+1.1*(tA.a-.5)+.22*smoothstep(.02,.0,b)-.26*ft*smoothstep(.3,.8,tA.g)+.55*(wet-.85)+.25*(n1-.5)+.30*(n0-.5));bleed(c,r,bk*f1*(1.-.6*cl),bl);
   vec3 sk=vC.rgb*vC.rgb,pale=mix(vec3(.66,.47,.40),min(sk*1.2,vec3(.7)),.30)*(.72+.35*n2);c=mix(mix(pale,pale*vec3(.62,.20,.16),smoothstep(.35,.75,n1)*.75),c,f1);r=mix(.34,r,f1);
-  c=pow(c,vec3(1.+.4*(1.-ai)));float wh=mix(mix(.74,.60,ft*f1),.20,jl);if(jl>0.){vec3 V=normalize(uEye-vP);float ed=pow(1.-abs(dot(normalize(vR[2]),V)),2.);c=mix(c,mix(fl*.8,fa*1.1,sat1(.25+.5*fi+.6*fs+.5*ed)),jl*.85);}
+  c=pow(c,vec3(1.+.4*(1.-ai)))*(1.-.22*cl*(1.-jl));float wh=mix(mix(.74,.60,ft*f1)-.20*cl,.20,jl);if(jl>0.){vec3 V=normalize(uEye-vP);float ed=pow(1.-abs(dot(normalize(vR[2]),V)),2.);c=mix(c,mix(fl*.8,fa*1.1,sat1(.25+.5*fi+.6*fs+.5*ed)),jl*.85);}
   raw(c,r,mix(.35,1.,f1),mix(.55,.5,f1),wh);tLC=tnt(lc,wh);tF.z=max(gel*.4*smoothstep(.006,0.,abs(e)),jl*.8);tK.r=mix(1.,.55+.45*tA.g,ft)*ai;tK.z=jl*(.10+.30*fi*fs+.45*smoothstep(.009,0.,abs(e)));return;}
  if(kd==2){ // ── a wet string, or (sd 2) a film: what holds hide to meat, drawn out thin until it goes in slits
   bool fm=sd>1.5;tp(2.,(fm?vT.xy*T*1.45:vec2(a*T*1.2,b*T*.8))+sh,gx*T*1.45,gy*T*1.45,fm?.8:.5);

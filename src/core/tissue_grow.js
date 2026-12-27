@@ -537,15 +537,23 @@ Object.assign(Tissue, {
       nuB = q ? 7 : 5,
       nvB = q ? 6 : 5,
       // a tongue of hide rooted on the lip about uc: as wide as wd metres at its root, len long. lop: how far its tip lies to one side
-      hide = (uc, wd, side, len, o, lop = 0) => {
-        const us = min(wd / (2 * L), 0.93 - abs(uc)),
-          p1 = rnd() * TAU,
+      hide = (u0, wd, side, len, o, lop = 0) => {
+        const p1 = rnd() * TAU,
           p2 = rnd() * TAU,
           a = 0.62 * (1 + lop),
           b = 0.62 * (1 - lop),
-          top = pow(a / (a + b), a) * pow(b / (a + b), b);
-        g.laps.push([side, uc, us]);
-        return g.sheet(this.lip(site, { ...base, ...o }, uc - us, uc + us, side, x => (len * (0.12 + 0.88 * pow(0.05 + 0.9 * x, a) * pow(0.95 - 0.9 * x, b)) * (1 + 0.1 * sin(x * 5 + p1) + 0.05 * sin(x * 11 + p2))) / top, g.kind === 'cut' || g.kind === 'tear' ? clamp(0.012 * g.pw, 0, 0.03) * rr(-0.3, 1.2) : 0));
+          top = pow(a / (a + b), a) * pow(b / (a + b), b),
+          drag = g.kind === 'cut' || g.kind === 'tear' ? clamp(0.012 * g.pw, 0, 0.03) * rr(-0.3, 1.2) : 0;
+        // where the skin ends under it (the blade ran out over a rim) it cannot hang: then a little further along
+        for (let t = 0; t < 3; t++) {
+          const uc = t ? (t < 2 ? -0.55 : 0.3) * (abs(u0) < 0.2 ? sign(u0 || 1) * 0.6 : u0) : u0,
+            us = min(wd / (2 * L), 0.93 - abs(uc)),
+            x = g.sheet(this.lip(site, { ...base, ...o }, uc - us, uc + us, side, x => (len * (0.12 + 0.88 * pow(0.05 + 0.9 * x, a) * pow(0.95 - 0.9 * x, b)) * (1 + 0.1 * sin(x * 5 + p1) + 0.05 * sin(x * 11 + p2))) / top, drag));
+          if (x) {
+            g.laps.push([side, uc, us]);
+            return x;
+          }
+        }
       };
     if (kind === 'crush') {
       if (max(L, W) < 0.016) return;
@@ -579,7 +587,8 @@ Object.assign(Tissue, {
     }
     const under = abs(lean) > 0.25, // the blade went in under one lip: it is undercut, and hangs further
       side = steep > 0.3 ? dn : abs(lean) > 0.1 ? sign(lean) : pick(),
-      len = clamp(W * 0.7 + 0.012 + (under && sign(lean) === side ? abs(lean) * D * 0.4 : 0), 0.015, 0.05) * rr(0.9, 1.2) * (heavy ? 1.2 : 1) * (kind === 'tear' ? 1.2 : 1),
+      // a heavy blow on a big body skins a hand's breadth of it, or nobody would see from across the room that anything hangs there
+      len = clamp(W * (heavy ? 1.5 : 0.85) + 0.012 + (under && sign(lean) === side ? abs(lean) * D * 0.4 : 0), 0.015, heavy ? 0.085 : 0.065) * rr(0.9, 1.2) * (kind === 'tear' ? 1.2 : 1),
       uc = rr(-0.4, 0.4),
       shape = rnd();
     if (crowd ? rnd() < 0.4 : under || heavy || long > 0.13 || rnd() < 0.7) {
