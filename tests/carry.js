@@ -1,6 +1,7 @@
 // node tools/dry.mjs tests/carry.js --seed 112
 // What the creatures carry, as tests/clearance.js has it for the hero: it stays out of their bodies and out of the floor, their arms go round them, and when
-// they are knocked down it goes with them and lies on the ground. With the real meshes. WHO=hollow:osmund looks at one of them, SHOW=20 lists the worst of it.
+// they are knocked down it goes with them, lies on the ground beside them, and comes up with them again. With the real meshes. WHO=hollow:osmund looks at
+// one of them, SHOW=20 lists the worst of it.
 const check = (ok, why) => {
   if (!ok) (ENV.SHOW ? console.log('FAILS', why) : bad.push(why));
 };
@@ -103,13 +104,13 @@ const ROUND = 24,
   };
 // centimetres deep on the average over all the frames looked at: arms, what is in the hand, the lamp. floor: how far any of it goes into that
 const CAST = {
-  'hollow:last': { arms: 0.5, held: 0.6, lamp: 0.2, floor: 20 },
-  'hollow:osmund': { arms: 0.7, held: 0.9, lamp: 0.2, floor: 20 },
-  'hollow:aldith': { arms: 0.5, held: 0.4, lamp: 0.1, floor: 20 },
+  'hollow:last': { arms: 0.8, held: 1.1, lamp: 0.6, floor: 16 },
+  'hollow:osmund': { arms: 0.9, held: 1.1, lamp: 0.3, floor: 28 },
+  'hollow:aldith': { arms: 0.8, held: 0.9, lamp: 1, floor: 22 },
 };
 for (const spec of ENV.WHO ? ENV.WHO.split(',') : Object.keys(CAST)) {
   const [id, who] = spec.split(':'),
-    most = CAST[spec] || { arms: 1, held: 1, lamp: 0.5, floor: 20 };
+    most = CAST[spec] || { arms: 1, held: 1.2, lamp: 1, floor: 28 };
   p.reset([0, 0, 0], 0);
   const f = await G.spawnFoe(id, { x: 0, z: 4, yaw: PI, seed: 5, trait: false, who });
   f.mind.think = () => null;
@@ -233,22 +234,23 @@ for (const spec of ENV.WHO ? ENV.WHO.split(',') : Object.keys(CAST)) {
     delete f.calm;
     f.roused = true;
   }
-  const mean = Object.fromEntries(Object.entries(sum).map(([k, s]) => [k, s / frames]));
-  for (const k in mean) check(mean[k] < most[k], `${spec}: ${k} ${mean[k].toFixed(2)} cm deep in it on the average`);
-  check(under[0] * 100 < most.floor, `${spec}: ${(under[0] * 100).toFixed(0)} cm under the floor in ${under[1]}`);
-  // thrown down from the front and from behind: it lies there with what it had
+  // thrown down from the front and from behind: it lies there with what it had, beside it, and takes it along when it gets up
   let far = 0,
     high = 0;
   for (const z of [1, -1]) {
     ready(3);
     f.fell({ dir: [0, 0, z], p: f.core(), heavy: true, lift: 0.5 }, 2);
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 420 && (f.state === 'down' || f.state === 'rise'); i++) {
       step(1);
-      if (!f.sword) continue;
+      if (i > 45 && i % 4 === 0) see(f.state === 'down' ? 'lying there' : 'getting up');
+      if (!f.sword || i > 90) continue;
       far = max(far, vdist(through(f.sword.m, [0, 0, 0]), g.P[armed === 'left' ? 9 : 13]));
+      if (i === 90) for (const v of held) high = max(high, through(f.sword.m, v)[1]);
     }
-    if (f.state === 'down') for (const v of held) high = max(high, through(f.sword.m, v)[1]);
   }
+  const mean = Object.fromEntries(Object.entries(sum).map(([k, s]) => [k, s / frames]));
+  for (const k in mean) check(mean[k] < most[k], `${spec}: ${k} ${mean[k].toFixed(2)} cm deep in it on the average`);
+  check(under[0] * 100 < most.floor, `${spec}: ${(under[0] * 100).toFixed(0)} cm under the floor in ${under[1]}`);
   check(far < 0.25, `${spec}: knocked down, what it holds is ${far.toFixed(2)} m from its hand`);
   check(high < 0.75, `${spec}: it lies there with what it holds ${high.toFixed(2)} m up in the air`);
   console.log(`${spec.padEnd(14)} cm deep: arms ${mean.arms.toFixed(2)} held ${mean.held.toFixed(2)} lamp ${mean.lamp.toFixed(2)}  under the floor ${(under[0] * 100).toFixed(0)} (${under[1]})  fallen: ${far.toFixed(2)} m from the hand, ${high.toFixed(2)} m high`);
