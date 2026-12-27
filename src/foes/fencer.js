@@ -585,6 +585,7 @@ class FencerMantle {
         drownedPush(p, n, m, C, 5);
         this.over(5, sy, cy);
         this.over(6, sy, cy);
+        this.over(0, sy, cy);
         drownedHold(p, l, n, m);
       }
     for (let i = 0; i < N; i++) if (i % m && p[i * 3 + 1] < floor + 0.03) p[i * 3 + 1] = floor + 0.03;
@@ -623,8 +624,8 @@ class FencerMantle {
       }
     }
   }
-  // the left arm is under it whatever happens: the cloth goes to the outside of the arm, even if it had got behind it. Asked at the joints and half-way
-  // between them, or an elbow comes through where two strands are far apart
+  // the left arm and the left thigh are under it whatever happens: the cloth goes to the outside of them, even if it had got behind. Asked at the joints
+  // and half-way between them, or an elbow or a knee comes through where two strands are far apart
   over(c, sy, cy) {
     const { p, C, n, m, out } = this,
       e = c * 8,
@@ -693,7 +694,6 @@ class FencerMantle {
   }
 }
 
-// ───── the arms round his mouth: a moustache (50 left, 53 right) and a pointed beard (56 left, 59 right), three joints each, always a little late
 // ───── the light in his bands is a skin over his skin, one mesh for every fifth band. A cut in him goes through it, what is cut off him takes its light along,
 // and far off it is as coarse as he is. The renderer asks it as it would ask a Hide (core/wounds.js)
 class FencerLight {
@@ -754,6 +754,7 @@ class FencerLight {
     this.vao = this.ib = this.of = null;
   }
 }
+// ───── the arms round his mouth: a moustache (50 left, 53 right) and a pointed beard (56 left, 59 right), three joints each, always a little late
 class FencerWhiskers {
   constructor(rig) {
     this.g = rig;

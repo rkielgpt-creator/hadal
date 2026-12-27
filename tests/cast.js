@@ -13,7 +13,7 @@ World.height = () => 0;
 World.collide = (x, z) => [x, z];
 const p = G.player,
   out = {},
-  used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0);
+  used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0) - PieceBones.rows.length; // the rows that loose pieces share are kept for the next one
 // the Stilt Mourner chooses a side for these when it begins them, so nobody is under them here
 const ASIDE = ['mourner.wash', 'mourner.tread', 'mourner.treadR'];
 let hits = [];
