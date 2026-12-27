@@ -38,12 +38,13 @@ const LAYERS = [
   'MEMBRANE',
   'PLASTER',
   'SCALE',
+  'LIME',
 ];
 // how strongly each layer dents the surface, and which keep their height unmixed because the shader cuts or lights by it
 const LAYER_N = [3.2, 2.2, 2.6, 2.6, 2.0, 2.4, 2.4, 2.4, 2.4, 3.2, 2.8, 1.2, 3.4, 2.2, 2.6, 2.4].concat([
-  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0,
+  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6,
 ]);
-const LAYER_RAW = { 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
+const LAYER_RAW = { 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
 // what the surface does with light beyond the usual: [coat (a clear wet skin over it), fuzz (velvet, wool, moss), through (light passes from behind), kind: 1 cut-out net, 2 glowing cracks, 3 mother of pearl]
 const LAYER_K = new Float32Array(48 * 4);
 // the colour that gathers in the depths of each layer (multiplies the paint there): blood in marrow, red clay under gold leaf
@@ -95,6 +96,7 @@ for (const [i, ...k] of [
   [33, 0.72, 0.16, 0.2],
   [34, 0.6, 0.55, 0.48],
   [35, 0.6, 0.65, 0.8],
+  [36, 0.66, 0.66, 0.56],
 ])
   LAYER_T.set(k, i * 3);
 const HARD = [0, 1, 2, 3, 4, 9, 10]; // painted by the first program
@@ -247,8 +249,13 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
   vec2 q=u+vec2(fb(u,3,3,4),fb(u,3,3,8))*.12;float a=abs(fb(q,3,4,1)),b=abs(fb(q,8,3,5)),c=abs(fb(q,19,2,9));float v1=smoothstep(.055,.0,a),v2=smoothstep(.05,.0,b)*.6,v3=smoothstep(.05,.0,c)*.3;h=.36+max(v1,max(v2,v3))*.42+fb(u,6,4,2)*.42;r=.40+fb(u,10,3,3)*.45;k=.60+fb(u,5,4,7)*.30-max(v1,max(v2,v3*1.4))*.36;}
  else if(uL==34){ // limewash and salt: skin of plaster, blistered and fallen in places
   float n=fb(u,5,5,1);vec3 v=vor(u*7.+fb(u,7,3,3)*1.3,7,4,1.);float cr=smoothstep(.05,.0,v.y-v.x)*step(.45,v.z);float fall=smoothstep(.10,.16,n+.35*fb(u,19,3,5));h=.66-fall*.26-cr*.30*(1.-fall)+fb(u,30,4,2)*(.12+.30*fall)+n*.14;r=.62+fall*.12+fb(u,14,3,6)*.25;k=mix(.56+n*.2,.16+fb(u,40,2,8)*.2,max(fall,cr*.8));}
- else { // plates of scale, fish and dragon both: bevelled, keeled, chipped
+ else if(uL==35){ // plates of scale, fish and dragon both: bevelled, keeled, chipped
   vec2 q=u*vec2(10.,14.);for(int k=0;k<3;k++){float row=floor(q.y)+1.-float(k);float of=mod(row,2.)*.5;float c=floor(q.x-of)+of+.5;vec2 e=vec2(q.x-c,(q.y-row)*.66);float l=max(length(e),(abs(e.x)+max(-e.y,0.))*.86);if(l<.58){float d=l/.58;float id=h2(ivec2(int(c*2.)%20,int(row)%14),4096,3).x;h=.24+.44*smoothstep(1.,.72,d)+.12*smoothstep(.16,.0,abs(e.x))*(1.-d)+(e.y)*.34+(id-.5)*.10+fb(u,24,4,2)*.18;r=.40+.24*d+(id-.5)*.22+fb(u,20,3,4)*.3;break;}}}
+ else { // limestone that a chisel left smooth: sugar grain, pits where the sea found it soft, thin skins fallen away, a crack or two, runnels down the grain
+  float n=fb(u,4,4,1),soft=smoothstep(.02,.24,fb(u,4,4,11)),g=fb(u,60,3,7),run=fb2(u+vec2(fb(u,5,2,12)*.07,0.),ivec2(22,3),3,9);vec2 q=u+vec2(fb(u,5,3,3),fb(u,5,3,4))*.09,t=vec2(fb(u,48,2,6),fb(u,48,2,8));
+  vec4 a=vod(u*15.+t*.10,15,5,1.),b=vod(u*34.+t*.14,34,8,1.);float pit=max(smoothstep(.40,.06,a.z)*step(.74,a.w)*soft,smoothstep(.44,.10,b.z)*step(.60,b.w)*(.12+.88*soft)*.62);
+  float f=fb(u,5,5,21)+t.x*.05,fall=smoothstep(.115,.135,f),lip=smoothstep(.085,.12,f)*(1.-fall);vec2 v=vob(q*3.+t*.035,3,2);float cr=smoothstep(.013,.0,v.x)*step(.66,v.y)*smoothstep(.0,.16,fb(u,3,3,31));
+  h=.60+n*.10+run*.10+g*(.09+.16*fall)-fall*.13+lip*.03-pit*.30-cr*.30;r=.50+n*.24+g*.22+fall*.12+pit*.14;k=.55+n*.16+run*.14+g*.10-fall*.07-pit*.26-cr*.40;}
  o=vec4(clamp(h,0.,1.),clamp(r,0.,1.),clamp(k,0.,1.),1.);}`;
 const FS_DETAIL_N = `in vec2 uv;out vec4 o;uniform sampler2D uH;uniform float uS;uniform float uRaw;void main(){vec2 e=1./vec2(textureSize(uH,0));
  #define T(x,y) texture(uH,uv+vec2(x,y)*e).r
