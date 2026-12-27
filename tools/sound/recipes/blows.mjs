@@ -23,21 +23,6 @@ const iron = (s, r, f, t, ms = 0.5) => ring(tap(s, ms, r, 0.35), modes('beam', f
 export default {
   core: {
     // ───── air
-    swing: { n: 5, from: 5, lufs: -20, make: r => whoosh(0.42, r, { at: r.in(0.36, 0.48), f: [260, r.in(1000, 1500)], q: 1.2, sharp: 2.4, sing: r.in(560, 820), low: 0.3 }) },
-    swingBig: {
-      n: 4,
-      from: 3,
-      lufs: -15,
-      make: r => {
-        const d = whoosh(0.72, r, { at: r.in(0.44, 0.52), f: [110, r.in(560, 760)], q: 0.9, sharp: 2.2, sing: r.in(300, 420), low: 0.9, edge: 0.5 });
-        // the chain follows the anchor round
-        for (let i = 0; i < 7; i++) add(d, strike('beam', r.log(1500, 3600), r, { sec: 0.16, ring: 0.06, ms: 0.3 }), r.in(0.2, 0.5), r.in(0.02, 0.07));
-        return d;
-      },
-    },
-    // short and high, long and low, and one that is only the tip
-    whiff: { n: 4, from: 3, lufs: -25, make: (r, i) => { const [s, at, a, b, sharp, edge] = [[0.24, 0.36, 700, 2700, 2.4, 0.9], [0.42, 0.55, 320, 1250, 1.6, 0.3], [0.3, 0.45, 520, 1800, 2, 0.6], [0.2, 0.6, 1100, 3900, 3.2, 1.1]][i]; return whoosh(s, r, { at, f: [a, b * r.wob(0.08)], q: 0.9, sharp, edge, low: i === 1 ? 0.7 : 0 }); } },
-    clothSnap: { n: 3, from: 4, lufs: -26, make: r => mix(0.34, [whoosh(0.3, r, { at: 0.3, f: [300, 1500], q: 0.7, sharp: 1.6 })], [burst(0.12, r, r.in(1200, 2000), 0.8, 0.05, 0.002), r.in(0.07, 0.1), 0.9], [burst(0.1, r, 2600, 0.8, 0.03, 0.001), r.in(0.13, 0.18), 0.5]) },
     // shoulder, back, hip, foot; plates and leather between them. Fast and low, or heavily and with everything he carries
     roll: {
       n: 4,
@@ -120,16 +105,25 @@ export default {
     },
     hitShell: { n: 3, from: 4, lufs: -14, make: r => sat(mix(0.36, [strike('shell', r.in(420, 640), r, { sec: 0.36, ring: 1.6, ms: 0.5 }), 0, 1], [thump(0.25, 260, 135, 0.1), 0, 1.4], [crunch(0.3, r, 'shell', [1100, 4200], 10, 0.09), 0.006, 0.5]), 1.5) },
     hitBone: { n: 3, from: 4, lufs: -13, make: r => sat(mix(0.32, [strike('wood', r.in(520, 760), r, { sec: 0.3, ring: 0.8, ms: 0.45 }), 0, 1], [thump(0.2, 260, 130, 0.09), 0, 1.4], [crunch(0.25, r, 'shell', [900, 3000], 7, 0.07), 0.004, 0.45]), 1.5) },
-    hitWood: { n: 3, from: 4, lufs: -13, make: r => sat(mix(0.4, [strike('wood', r.in(150, 250), r, { sec: 0.4, ring: 1.5, ms: 1 }), 0, 1.2], [thump(0.25, 190, 95, 0.12), 0, 1.1], [litter(0.35, r, { kind: 'wood', f: [900, 3200], n: 8, to: 0.12 }), 0.005, 0.4]), 1.4) },
-    // a coat lying close, one that hangs in folds, and one that is stretched
-    hitCloth: { n: 5, from: 4, lufs: -16, make: (r, i) => {
-      const k = [0, 1, 2, 1, 2][i],
-        d = blend(0.4, [thump(0.25, [200, 172, 236][k] * r.wob(0.06), [104, 88, 128][k], [0.1, 0.13, 0.075][k]), 0, 0], [burst(0.3, r, [560, 400, 980][k] * r.wob(0.12), [0.6, 0.5, 1.1][k], [0.1, 0.14, 0.05][k], 0.002), 0, [1, 2, -2][k]], [burst(0.2, r, [2400, 1700, 3400][k], 0.6, [0.07, 0.1, 0.03][k], [0.006, 0.012, 0.0006][k]), 0.004, -7]);
-      // the folds fall shut one after the other; what was stretched flaps
-      if (k === 1) for (const t of [0.045, 0.085, 0.15]) add(d, burst(0.12, r, r.log(700, 1700), 0.8, 0.06, 0.005), t * r.wob(0.2), 0.45 * D.top(d));
-      if (k === 2) for (const t of [0.07, 0.12, 0.165]) add(d, burst(0.06, r, r.log(1300, 2600), 0.9, 0.022, 0.002), t * r.wob(0.12), 0.4 * D.top(d));
-      return d;
-    } },
+    hitWood: {
+      n: 5,
+      from: 4,
+      lufs: -13,
+      make: (r, i) => {
+        const wood = (f, o = {}) => strike('wood', f * r.wob(0.08), r, { sec: 0.4, ring: 1.5, ms: 1, ...o });
+        return sat(D.norm(blend(0.44, ...[
+          () => [[wood(200), 0, 0], [thump(0.25, 190, 95, 0.12), 0, -2], [litter(0.35, r, { kind: 'wood', f: [900, 3200], n: 8, to: 0.12 }), 0.005, -9]],
+          // a board with a hollow behind it
+          () => [[wood(128, { ring: 2.6, ms: 1.6 }), 0, 0], [wood(410, { ring: 0.8, ms: 0.5 }), 0, -6], [thump(0.3, 150, 72, 0.16), 0, -3]],
+          // green, or sodden: it swallows
+          () => [[thump(0.3, 172, 84, 0.13), 0, 0], [wood(165, { ring: 0.7, ms: 2.4 }), 0, -1], [burst(0.14, r, 760, 0.6, 0.05, 0.002), 0, -5]],
+          // on the end grain
+          () => [[wood(370, { ring: 0.8, ms: 0.4 }), 0, 0], [burst(0.05, r, 3600, 0.7, 0.016, 0.0002), 0, -4], [thump(0.2, 230, 122, 0.08), 0, -1]],
+          // it cracks further than it was struck
+          () => [[wood(225, { ring: 1.1 }), 0, 0], [thump(0.25, 185, 90, 0.11), 0, -2], [bp(slip(0.3, r, { rate: bend([0, 90], [0.2, 420]), from: 0.05, to: 0.25, loose: 0.5 }), 1500, 0.8), 0, -5], [wood(520, { ring: 0.6, ms: 0.4 }), 0.21, -6]],
+        ][i]()), 0.9), 1.4);
+      },
+    },
     crackShell: { n: 3, from: 4, lufs: -14, make: r => mix(0.5, [strike('shell', r.in(560, 900), r, { sec: 0.3, ms: 0.25 }), 0, 1], [crunch(0.45, r, 'shell', [900, 5200], 26, 0.28), 0.008, 0.8], [thump(0.2, 300, 150, 0.08), 0, 0.7], [burst(0.06, r, 4800, 0.7, 0.03, 0.0002), 0, 0.9]) },
     crackBone: { n: 3, from: 4, lufs: -14, make: r => mix(0.36, [strike('wood', r.in(700, 1100), r, { sec: 0.3, ms: 0.2, ring: 0.5 }), 0, 1.2], [crunch(0.3, r, 'shell', [700, 2600], 12, 0.1), 0.012, 0.8], [thump(0.2, 270, 140, 0.09), 0, 1.3], [burst(0.04, r, 3600, 0.7, 0.018, 0.0002), 0, 1.1]) },
     gashWood: { n: 2, from: 4, lufs: -14, make: r => mix(0.46, [thump(0.3, 200, 100, 0.12), 0, 1.1], [strike('wood', r.in(210, 320), r, { sec: 0.4, ring: 1.1, ms: 0.6 }), 0, 1], [bp(slip(0.3, r, { rate: bend([0, 500], [0.12, 90]), to: 0.13, loose: 0.6 }), 1700, 0.7), 0.004, 1], [litter(0.42, r, { kind: 'wood', f: [800, 3600], n: 14, to: 0.26 }), 0.02, 0.45]) },
@@ -171,7 +165,24 @@ export default {
       make: r => sat(near(mix(1.7, [thump(1, 150, 52, 0.7, 0.06), 0, 1.8], [strike('bell', r.in(140, 165), r, { sec: 1.7, ring: 0.3, ms: 1.2 }), 0, 0.5], [crunch(0.6, r, 'shell', [380, 2100], 20, 0.24), 0, 0.7], [whoosh(0.8, r, { at: 0.12, f: [140, 900], q: 0.6, sharp: 1.3 }), 0.02, 0.9]), r, 0.2), 1.6),
     },
     burn: { n: 1, from: 2, lufs: -8, make: r => sat(mix(2.5, [thump(1.4, 95, 34, 1, 0.07), 0, 1.8], [gain(fire(2.5, r, { f: 900, snap: 46 }), line([0, 0], [0.03, 1], [0.5, 0.7], [2.45, 0])), 0, 2.4], [whoosh(1, r, { at: 0.1, f: [160, 1500], q: 0.5, sharp: 1.2 }), 0, 1.4], [gain(bp(noise(2.5, r), 5200, 0.5), t => Math.exp(-t * 3.2)), 0.04, 0.18]), 1.5) },
-    flare: { n: 2, from: 2, lufs: -13, make: r => sat(mix(0.95, [thump(0.5, 190, 70, 0.34), 0, 2.2], [whoosh(0.8, r, { at: 0.14, f: [180, 1300], q: 0.6, sharp: 1.3, edge: 0.3 }), 0, 0.8], [gain(fire(0.9, r, { f: 1100, snap: 40 }), t => Math.exp(-t * 5)), 0, 1.4], [strike('glass', r.in(1500, 1900), r, { sec: 0.9, ring: 0.6 }), 0.01, 0.07]), 1.3) },
+    flare: {
+      n: 4,
+      from: 2,
+      lufs: -13,
+      make: (r, i) => {
+        const flame = (f, k, snap = 40) => gain(fire(0.9, r, { f, snap }), t => Math.exp(-t * k)),
+          hum = (f, g) => strike('glass', f * r.wob(0.05), r, { sec: 0.9, ring: g });
+        return sat(D.norm(blend(0.95, ...[
+          () => [[thump(0.5, 190, 70, 0.34), 0, 0], [whoosh(0.8, r, { at: 0.14, f: [180, 1300], q: 0.6, sharp: 1.3, edge: 0.3 }), 0, -4], [flame(1100, 5), 0, -2], [hum(1700, 0.6), 0.01, -17]],
+          // the spark first
+          () => [[burst(0.06, r, 5200, 0.7, 0.02, 0.0002), 0, -4], [flame(1500, 6.5, 70), 0.03, 0], [thump(0.45, 220, 84, 0.24), 0.035, 0], [hum(2100, 0.4), 0.02, -13]],
+          // it draws breath, and is there
+          () => [[gain(bp(noise(0.12, r), bend([0, 700], [0.1, 2600]), 0.9), line([0, 0], [0.09, 1], [0.12, 0])), 0, -7], [thump(0.7, 150, 48, 0.44, 0.05), 0.085, 0], [flame(800, 3.6, 24), 0.085, 0]],
+          // the whole lantern rings with it
+          () => [[hum(880, 1.1), 0, -5], [hum(1320, 0.8), 0.004, -9], [thump(0.5, 175, 66, 0.3), 0, 0], [whoosh(0.7, r, { at: 0.2, f: [240, 1900], q: 0.6, sharp: 1.4, edge: 0.4 }), 0, -3], [flame(1000, 7), 0, -4]],
+        ][i]()), 0.9), 1.3);
+      },
+    },
     castBite: { n: 2, from: 2, lufs: -12, make: r => sat(mix(0.7, [flesh(r, 1), 0, 0.7], [iron(0.7, r, r.in(290, 360), 0.2, 0.3), 0, 0.6], [litter(0.6, r, { kind: 'beam', f: [1200, 3400], n: 9, from: 0.03, to: 0.34, each: 0.2, ring: 0.1 }), 0, 0.22]), 1.4) },
     castMiss: { n: 2, from: 2, lufs: -16, make: r => mix(0.95, [iron(0.9, r, r.in(260, 330), 0.35, 0.3), 0, 0.9], [strike('stone', 420, r, { sec: 0.2 }), 0, 0.7], [iron(0.5, r, 310, 0.2, 0.3), r.in(0.13, 0.18), 0.35], [litter(0.9, r, { kind: 'beam', f: [1100, 3200], n: 16, from: 0.05, to: 0.7, each: 0.2, ring: 0.1 }), 0, 0.3]) },
     hurt: { n: 2, from: 4, lufs: -12, make: r => sat(mix(0.75, [flesh(r, 1.1), 0, 0.9], [ring(tap(0.7, 0.6, r, 0.4), modes('plate', r.in(300, 460), r, { ring: 0.45, tilt: 0.5 })), 0, 0.5], [litter(0.7, r, { kind: 'plate', f: [900, 2600], n: 8, from: 0.04, to: 0.4, each: 0.2, ring: 0.3 }), 0, 0.12]), 1.5) },
@@ -200,7 +211,8 @@ export default {
         if (i === 1) return add(one(0.6, 128, 48, 0.16), one(0.5, 104, 35, 0.34), 0.082, 1);
         if (i === 2) return add(one(0.9, 96, 33, 0.3), gain(lp(noise(0.9, r, 'brown'), 95), line([0, 0], [0.05, 1], [0.3, 0.5], [0.88, 0])), 0, 1.7);
         if (i === 3) return gain(thump(0.7, 58, 44, 0.8, 0.2), line([0, 0], [0.075, 1], [0.2, 0.7], [0.66, 0]));
-        return gain(thump(0.75, 118, 46, 0.6, 0.05), t => 0.55 + 0.45 * Math.cos(6.283 * 13 * t));
+        // it swells, and is gone
+        return gain(thump(0.6, 84, 52, 1.6, 0.09), line([0, 0.25], [0.12, 1], [0.17, 0.32], [0.55, 0]));
       },
     },
     // the very front of a hard blow: one tick, two, a spray of them, a crack like a whip's, a splinter that flies
@@ -213,6 +225,8 @@ export default {
         if (i === 1) add(d, one(5600, 0.03), 0.013, 0.8);
         if (i === 2) for (let j = 0; j < 9; j++) add(d, burst(0.02, r, r.log(3600, 9000), 1.4, r.in(0.004, 0.011), 0.0003), 0.004 + 0.075 * r() ** 1.4, r.in(0.3, 0.9));
         if (i === 3) return gain(bp(noise(0.12, r), bend([0, 9500], [0.03, 4200], [0.1, 2200]), 0.8), t => Math.min(1, t / 0.0004) * Math.exp(-t * 48));
+        // twice, and lower the first time
+        if (i === 4) return add(burst(0.12, r, 2600, 0.7, 0.014, 0.0003), burst(0.09, r, 7900, 0.7, 0.018, 0.0003), 0.027, 0.9);
         if (i === 5) add(d, gain(bp(noise(0.12, r), bend([0, 3200], [0.1, 6800]), 9), t => Math.min(1, t / 0.004) * Math.exp(-t * 34)), 0.004, 3.4);
         return d;
       },

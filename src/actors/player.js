@@ -20,7 +20,7 @@ class Player {
     this.body.groundAt = (x, z) => World.height(x, z);
     this.mo = new HeroMotion(this.body);
     this.mo.steps.on = (k, v) => this.step(k, v);
-    this.mo.onBreath = e => Snd.play('breathTired', { p: this.rig.P[5], v: 0.12 + 0.5 * (e - 0.5), r: rnd(0.94, 1.06) });
+    this.mo.onBreath = (e, hurt) => Snd.breath(this.rig.P[5], e, hurt, e > 0.5 ? rnd(0.94, 1.06) : 1);
     this.r = 0.36;
     this.trail = new Trail({ life: 0.2, c: [0.75, 1.35, 1.4], c2: [0.06, 0.3, 0.36] });
     this.wake = null; // how strongly the blade leaves one in this frame
@@ -56,6 +56,7 @@ class Player {
     this.buf = null;
     this.lock = null;
     this.dead = false;
+    this.mired = null; // { by, k }: something round his legs. He walks at 1 - k of his pace and cannot run. Whoever put it there takes it off again
     this.inv = 0;
     this.heat = 0;
     this.charge = 0;
@@ -428,7 +429,7 @@ class Player {
       weak = 1 - 0.2 * smooth(0.32, 0.16, hp) * (1 - smooth(4, 5, this.sp));
     let want = 0,
       face = this.yaw;
-    const sprint = free && I.run && I.mag > 0.5 && this.st > 0;
+    const sprint = free && I.run && I.mag > 0.5 && this.st > 0 && !this.mired;
     this.dash = sprint;
     if ((free || slow) && I.mag > 0.12) {
       want = slow
@@ -441,7 +442,7 @@ class Player {
               ? lerp(1.15, 1.85, (I.mag - 0.12) / 0.43)
               : lerp(3.7, 4.4, smooth(0.55, 0.92, I.mag));
       if (Dark.on && !sprint) want = min(want, DARK.creep);
-      want *= weak * this.mods.speed;
+      want *= weak * this.mods.speed * (this.mired ? 1 - this.mired.k : 1);
       this.dir = I.yaw;
     }
     if (sprint) {
@@ -1000,15 +1001,16 @@ class Player {
   step(f, k = 0.5) {
     const F = this.mo.steps.f[f],
       p = [F.x, F.gy, F.z],
-      v = clamp(0.2 + k * 0.42, 0.2, 0.62) * (Dark.on && this.sp < 3 ? 0.45 : 1);
+      v = clamp(0.2 + k * 0.42, 0.2, 0.62) * (Dark.on && this.sp < 3 ? 0.45 : 1),
+      soft = k < 0.36; // not a step: he only finds a better place for it
     Stir.mark(F.x, F.z, 0.24, 0.55 + 0.6 * k, { kind: 'sole', yaw: F.yaw, life: 4.5 });
     Stir.water([F.x, F.gy + 0.05, F.z], [0, 0.25, 0], 0.16, 0.3 + 0.5 * k, { out: 0.5 });
     if (F.gy < -0.01) {
       FX.splash([p[0], 0, p[2]], 0.16 + k * 0.2, 2 + ((k * 6) | 0));
-      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12) });
+      Snd.play('stepWet', { p, v, r: rnd(0.9, 1.12), soft });
     } else {
       if (k > 0.8) FX.dust(p, 2, 0.22);
-      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12) });
+      Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12), soft });
     }
   }
   // is his lantern up, and in time, for what comes from there?

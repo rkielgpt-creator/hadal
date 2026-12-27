@@ -166,9 +166,15 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.ut = undefined;
     this.labels();
   },
-  // ───── one small sound for every choice; k = 1 for merely passing over one
-  tick(k) {
-    Snd.play('ui', { v: k ? 0.18 : 0.5 });
+  // ───── the small sounds of choosing (tools/sound/recipes/menus.mjs). what: nothing for a choice, 1 for merely passing over one, or one of TICKS.
+  // at: how far along a slider stands, 0..1
+  TICKS: { 1: ['hover', 0.5], back: ['uiBack', 0.5], on: ['uiOn', 0.5], off: ['uiOff', 0.5], notch: ['uiNotch', 0.5], open: ['uiOpen', 0.45], shut: ['uiShut', 0.4], fold: ['fold', 0.5], no: ['deny', 0.6], held: ['breathHeld', 0.6], free: ['breathFree', 0.6] },
+  tick(what, at) {
+    const [n, v] = this.TICKS[what] || ['ui', 0.5],
+      t = performance.now();
+    if (at !== undefined && t - this.notched < 55) return; // a slider that is thrown across does not rattle
+    if (at !== undefined) this.notched = t;
+    Snd.play(n, { v, r: at === undefined ? undefined : 0.84 + 0.4 * at });
   },
   key(c) {
     if (Layer.top || G.mode === 'title') return Layer.key(c);

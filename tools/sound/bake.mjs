@@ -225,7 +225,7 @@ if (!isMainThread) {
       b.push(data);
       // offset, bytes, gain, loudness, samples at 44100, rate to keep it at, rate of the file, seconds of the loop
       p.at[s.id] = [at, data.length, m.vol, s.q.lufs, m.n, m.rate, m.sr, s.q.loop || 0];
-      // these stand in for the old takes of that name, which tools/prepare.py then leaves out
+      // these stand in for the takes 0.7 had of that name, which tools/prepare.py then leaves out
       if (s.q.anew && !s.i) (p.anew = p.anew || []).push(s.name);
     }
     for (const p in bin) fs.writeFileSync(path.join(OUT, packs[p].f), Buffer.concat(bin[p]));

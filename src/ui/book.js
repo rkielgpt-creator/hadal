@@ -278,7 +278,7 @@ Object.assign(UI, {
       else if (b.classList.contains('prev')) turn(at - 1, -1);
       else if (b.classList.contains('nxt')) turn(at + 1, 1);
       else if (b.classList.contains('back')) {
-        this.tick();
+        this.tick('back');
         shut();
       }
     });

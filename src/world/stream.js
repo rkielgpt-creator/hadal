@@ -535,6 +535,7 @@ Object.assign(World, {
       Bus.emit('room', { node: best, from: old });
       this.hook(best, 'onEnter');
     }
+    this.arrive(p);
     this.choose(p);
     for (const n of this.wanted(p, this.near.load, true)) this.build(n.id);
     for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop) this.unbuild(id);

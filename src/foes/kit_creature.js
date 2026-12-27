@@ -267,6 +267,7 @@ class Creature extends Foe {
         o = this.la[k] || w,
         h = G.sweep(o[0], o[1], w[0], w[1], p.caps(), w[2]);
       if (h) this.touch(m, i);
+      if (!this.la) return; // it has him, and has gone on to what it does with him
     }
     if (this.la) L.forEach((w, k) => (this.la[k] = [w[0].slice(), w[1].slice()])); // a parry ends the blow inside touch()
   }

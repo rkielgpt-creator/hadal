@@ -5,7 +5,7 @@ A creature is three things: a sculpture (`tools/baker/models/foe_NAME.mjs`, see 
 | Body | Copy | Kit |
 | --- | --- | --- |
 | Four legs, quick, hunts in a pack | `hound.js` | `Beast` |
-| Many legs, no face | `gleaner.js` | `Beast` |
+| Something that hangs together rather than stands: ropes, a net, what swings in it | `gleaner.js` | `Beast` |
 | Arms, a mouth, something on a rod, cloth | `widow.js` | `Beast` |
 | A person's hands with something long to hold, falls and gets up | `mourner.js` | `Beast` |
 | A person with a weapon | `sisters.js`, `hollow.js` | `Walker` |
@@ -101,6 +101,24 @@ Saint Ebb has two bodies on one skeleton, and `f.now` is the one that has him. `
 A `Strand` (`core/anim.js`) is a row of joints that keep their distance. Give it a direction for its root and it stands off like a hair, give it none and it hangs. `target` and `k` are where its muscles want each joint and how hard, and `k` may be a list with one number for each. A `Tail` takes `target` and `pull` for the same: the hound's loose line stands out while it whirls. That is how the arms under Ondrel's gown walk (`abbess_body.js`): an arm that stands keeps its last joints where they are, 60 against 6 at the shoulder, and the rest of it follows her. `Gown` there chooses which arm steps next and holds the shapes they take (`rest`, `trail`, `spread`, …), `Orison` moves a second pair of hands by where their fingertips are, and `Rosary` hangs beads between them.
 
 Bones that only follow others can be laid on a strand too: set `rig.P[i]` and `rig.R[i]` after `rig.solve`. `SHOW=20 node tools/dry.mjs tests/abbess.js --seed 112` measures all of her.
+
+## What has no joints
+
+A net, a rope, a bundle: nothing in them turns about anything, so there is nothing to pose. `gleaner_body.js` works out where such a thing goes from a handful of places that are given, and weight does the rest. Its dials say where the crown is and what its two front bunches of hands do. Then, in this order:
+
+1. The crown, less what the ropes cannot reach (`sink`). A rope that stands is only so long, so with its hands far apart it is the crown that comes down.
+2. The bundle, a pendulum driven by how the crown speeds up and stops. Nobody keyed how it swings.
+3. Each rope: two halves of fixed length, as for a leg, with a spring on every point between (`pullTo`), so that a quick arm bows. What stands keeps its hands where they are, and a free end goes first and drags the rest after it.
+4. The sheets of net between two ropes: halfway between them, deeper in the water the closer they come together.
+5. Whatever is tied on: a `Tail` with `rest: true` hangs from its root the way each of its links was sculpted, and `round: true` turns it no more than it must be.
+
+`knock(p, dir, k)` gives all of it a push where it was struck. Dead, the same points go on as `Strand`s and nothing holds them up. `tests/gleaner.js` checks that no rope is ever longer than it is and that no hand slides.
+
+A net that is thrown is a mesh of its own (`gleaner_net.js`): points with ties that only ever pull, laid over `G.player.caps()` and the floor. In the air it follows a path, so that it is open when it reaches him.
+
+**Holding the hero.** `G.player.hold({ at, yaw, dur, need, onFree })` lifts him: `at()` is where his chest is, `need` how many presses set him free. `G.player.mired = { by: this, k: 0.66 }` puts something round his legs: he goes that much slower and cannot run. Take it off again yourself, when he rolls, when it has lasted long enough, and in `reset` and `dispose`. Go from the blow that caught him to what comes of it with `this.perform(…)` in `onLanded`.
+
+A field of your class must not have a name that `Creature` or `Beast` already uses. `gone`, for one, means that it has left the room.
 
 ## The facts of a move
 
