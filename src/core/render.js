@@ -109,6 +109,7 @@ const R = {
     P.up = new Program('up', FSV, FS_UP);
     P.grade = new Program('grade', FSV, FS_GRADE);
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
+    if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
     // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
@@ -681,7 +682,8 @@ const R = {
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.cw, this.ch);
-    P.fxaa.use().set('uC', this.ldr.c).set('uSh', this.hisA && !this.noTaa ? 0.24 : 0.14);
+    if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
+    else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();
   },
   // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other
