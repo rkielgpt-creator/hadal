@@ -3,7 +3,8 @@
 import { Group, ball, limb, ring } from '../../sdf.mjs';
 import { join, make } from '../../mesh.mjs';
 import { robe, skirt } from '../../drape.mjs';
-import { ARM, CHALK, CHEST, HIPS, LAY, NECK, SKIN, V, WAIST, clamp, drowned, hangs, lerp, noise, skirtChains, smooth, wool } from './_rig.mjs';
+import { ARM, CHALK, CHEST, HIPS, LAY, NECK, SKIN, V, WAIST, clamp, drowned, hangs, lerp, noise, skirts, smooth, wool } from './_rig.mjs';
+import { WORKS } from './vesper_chains.mjs';
 const { abs, max, min, sin, cos, sqrt, hypot, floor, PI } = Math, TAU = PI * 2;
 
 const SHIFT = drowned(wool({ c: [0.4, 0.37, 0.3], worn: 0.6, dirt: 0.6, seed: 4 })), A = { shoulder: [0.19, 1.6, -0.02], elbow: [0.42, 1.36, -0.03], wrist: [0.645, 1.1, 0.01] };
@@ -111,6 +112,6 @@ export default () => {
   cuffs.push(...collar());
   return join(
     make(new Group([...arms(true), ...cuffs], { k: 0.01 }), { h: 0.0046, tris: 2500, tris2: 420, name: 'vesper, arms and collar', edge: 0.034, hue: 0 }), make(body, { h: 0.01, tris: 760, tris2: 220, name: 'vesper, under the jersey', edge: 0.12, hue: 0 }),
-    j.mesh({ tris: 4400, tris2: 760, edge: 0.095, bones: hangs(j, skirtChains, { belt: 1.04, over: 0.12 }), ...WOOLLEN, hem: 0, stitch: false, slub: 0, wear: 0.35, damp: 0.5, dirt: { c: [0.05, 0.055, 0.035], top: 0.2, amount: 0.4 }, salt: false, art: [relief], fray: false, lining: { c: [0.05, 0.07, 0.11], rough: 0.95, lay: LAY.wool } }),
+    j.mesh({ tris: 4400, tris2: 760, edge: 0.095, bones: hangs(j, skirts(WORKS.length), { belt: 1.04, over: 0.12 }), ...WOOLLEN, hem: 0, stitch: false, slub: 0, wear: 0.35, damp: 0.5, dirt: { c: [0.05, 0.055, 0.035], top: 0.2, amount: 0.4 }, salt: false, art: [relief], fray: false, lining: { c: [0.05, 0.07, 0.11], rough: 0.95, lay: LAY.wool } }),
   );
 };

@@ -7,7 +7,10 @@ import { rig } from './sisters/_rig.mjs';
 import * as vael from './sisters/vael_chains.mjs';
 import * as vesper from './sisters/vesper_chains.mjs';
 import { chain } from './sisters/weight.mjs';
-const { sin, cos } = Math, of = (who, ...L) => L.map(p => `./sisters/${who}_${p}.mjs`);
+const { sin, cos } = Math;
+// names written out in full, for that is how the baker knows whose sources they are
+const VAEL = ['./sisters/vael_body.mjs', './sisters/vael_cape.mjs', './sisters/vael_head.mjs', './sisters/vael_gallery.mjs', './sisters/vael_hair.mjs', './sisters/vael_legs.mjs', './sisters/vael_kit.mjs', './sisters/vael_hands.mjs'];
+const VESPER = ['./sisters/vesper_body.mjs', './sisters/vesper_skirt.mjs', './sisters/vesper_head.mjs', './sisters/vesper_kerchief.mjs', './sisters/vesper_clock.mjs', './sisters/vesper_kit.mjs', './sisters/vesper_hands.mjs', './sisters/vesper_legs.mjs'];
 
 // the line it travels on: 24 joints along z, one to a bone
 function line() {
@@ -31,7 +34,7 @@ function line() {
 }
 
 export default async () => ({
-  ...(await parts(import.meta.url, { sisVael: of('vael', 'body', 'cape', 'head', 'gallery', 'hair', 'legs', 'kit', 'hands'), sisLamp: './sisters/lamp.mjs' }, { name: 'sisMap', size: 2048 })),
-  ...(await parts(import.meta.url, { sisVesper: of('vesper', 'body', 'skirt', 'head', 'kerchief', 'clock', 'kit', 'hands', 'legs'), sisWeight: './sisters/weight.mjs' }, { name: 'sisMap2', size: 2048 })),
+  ...(await parts(import.meta.url, { sisVael: VAEL, sisLamp: './sisters/lamp.mjs' }, { name: 'sisMap', size: 2048 })),
+  ...(await parts(import.meta.url, { sisVesper: VESPER, sisWeight: './sisters/weight.mjs' }, { name: 'sisMap2', size: 2048 })),
   sisVaelRig: rig(vael.HAIR, vael.BEHIND), sisVesperRig: rig(vesper.HAIR, vesper.BEHIND, vesper.WORKS, 1), sisLine: line(), sisChain: chain(),
 });

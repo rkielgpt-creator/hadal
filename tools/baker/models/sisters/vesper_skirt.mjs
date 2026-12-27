@@ -1,8 +1,9 @@
 // Her skirt, which is more patch than skirt, and the apron: cut out of the canvas mark of her own tower when the tower went. Red lead, point up, a white bar.
 // In line with her sister's cape it is the one mark there was to steer by
 import { join } from '../../mesh.mjs';
-import { CHALK, LAY, LEAD, clamp, hangs, hash, lerp, noise, skirtChains, smooth } from './_rig.mjs';
+import { CHALK, LAY, LEAD, clamp, hangs, hash, lerp, noise, skirts, smooth } from './_rig.mjs';
 import { dressed } from './vesper_body.mjs';
+import { WORKS } from './vesper_chains.mjs';
 const { abs, max, min, sin, cos, hypot } = Math;
 
 // ───── patches: whatever wool came to hand. [across, down, half its width, half its height, askew, colour, stripes]
@@ -56,11 +57,11 @@ export default () => {
   const { sk, apron: a, j } = dressed();
   return join(
     sk.mesh({
-      tris: 3300, tris2: 640, edge: 0.11, under: [a, j], bones: hangs(sk, skirtChains, { belt: 1.12, over: 0.12 }), c: [0.205, 0.125, 0.082], rough: 0.97, lay: LAY.cloth, scl: 9, slub: 1.6, hem: 0.024, stitch: { c: [0.4, 0.34, 0.25] }, wear: 0.55, damp: 0.35, dirt: { c: [0.05, 0.052, 0.03], top: 0.3, amount: 0.85 }, salt: { c: CHALK, at: [0.2, 0.31], amount: 0.6 }, art: [plaid, tucks, sewn], fray: { every: 0.05, long: 0.05 },
+      tris: 3300, tris2: 640, edge: 0.11, under: [a, j], bones: hangs(sk, skirts(WORKS.length), { belt: 1.12, over: 0.12 }), c: [0.205, 0.125, 0.082], rough: 0.97, lay: LAY.cloth, scl: 9, slub: 1.6, hem: 0.024, stitch: { c: [0.4, 0.34, 0.25] }, wear: 0.55, damp: 0.35, dirt: { c: [0.05, 0.052, 0.03], top: 0.3, amount: 0.85 }, salt: { c: CHALK, at: [0.2, 0.31], amount: 0.6 }, art: [plaid, tucks, sewn], fray: { every: 0.05, long: 0.05 },
       lining: { c: [0.07, 0.055, 0.045], rough: 0.95 },
     }),
     a.mesh({
-      tris: 1400, tris2: 340, edge: 0.11, under: [j], bones: hangs(a, skirtChains, { belt: 1.12, over: 0.1 }), c: [0.46, 0.41, 0.31], rough: 0.88, lay: LAY.cloth, scl: 9, hem: 0.02, stitch: { c: [0.3, 0.24, 0.16] }, wear: 0.7, damp: 0.75, dirt: { c: [0.09, 0.085, 0.05], top: 0.34, amount: 0.8 }, salt: { c: CHALK, at: [0.12], amount: 0.5 }, art: [mark, canvas], fray: { every: 0.05, long: 0.05 },
+      tris: 1400, tris2: 340, edge: 0.11, under: [j], bones: hangs(a, skirts(WORKS.length), { belt: 1.12, over: 0.1 }), c: [0.46, 0.41, 0.31], rough: 0.88, lay: LAY.cloth, scl: 9, hem: 0.02, stitch: { c: [0.3, 0.24, 0.16] }, wear: 0.7, damp: 0.75, dirt: { c: [0.09, 0.085, 0.05], top: 0.34, amount: 0.8 }, salt: { c: CHALK, at: [0.12], amount: 0.5 }, art: [mark, canvas], fray: { every: 0.05, long: 0.05 },
       lining: { c: [0.3, 0.27, 0.2], rough: 0.95 },
     }),
   );

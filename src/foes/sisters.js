@@ -207,17 +207,29 @@ class Twolight extends Walker {
     }
     this.cog = this.fast = this.faster = this.spun = 0; // how far the great wheel has turned, the ones it drives, and the governor
     this.whirl = 0; // how fast that is, 0..1
-    // loose things: the coat or the skirt, whatever hangs behind it, and four locks of hair
-    const out = k => {
-      const a = b[39 + k * 4];
-      return vnorm([a[0], 0, a[2]]);
-    };
-    this.cloth = new DrownedCloth(g, [
-      ...[0, 1, 2, 3].map(k => ({ from: 1, first: 39 + k * 4, out: out(k) })),
-      { from: b[55][3], first: 55, out: [0, 0, -1] },
-      ...[0, 1, 2, 3].map(k => ({ from: b[22 + k * 4][3], first: 22 + k * 4, out: vnorm([b[24 + k * 4][0], 0, b[24 + k * 4][2]]) })),
-    ]);
-    this.cloth.chest = 0.15;
+    // loose things: the coat or the skirt in eight strips, whatever hangs behind it, and four locks of hair (hers: a plait, a lock, her keys and a pot)
+    const own = 61 + (this.vael ? 0 : 6),
+      strips = [39, own, own + 8, 47, 51, own + 12, own + 4, 43],
+      B = K.body.bulk,
+      legs = [[14, 15, B.thigh + 0.045], [18, 19, B.thigh + 0.045], [15, 16, B.shin + 0.035], [19, 20, B.shin + 0.035]],
+      trunk = [[1, 2, B.trunk * 0.8], [2, 3, B.trunk * 0.95], [3, 4, B.trunk * 0.72]];
+    this.cloth = new Hangings(
+      g,
+      this.vael
+        ? [
+            // oilskin, heavy and stiff. It is open in front, and slit behind for the ladder: there it slides off a knee instead of lying over it
+            { from: 1, chains: strips, ties: [[0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [6, 7]], g: 8, air: 2.8, hold: [18, 9, 5], flap: 3, rise: -0.1, limbs: legs, over: [false, true, true, true, true, true, true, false] },
+            { chains: [55], out: [[0, 0, -1]], tilt: 0.6, g: 8, air: 3, hold: [16, 8, 5], flap: 2, rise: -0.1, limbs: trunk, over: true },
+            { chains: [22, 26, 30, 34], tilt: 0.5, g: 7, air: 3.6, hold: [9, 4, 2], flap: 5, rise: 0.05, limbs: trunk, over: true },
+          ]
+        : [
+            // wool that has never been dry
+            { from: 1, chains: strips, ties: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0]], g: 9, air: 2.8, hold: [14, 6, 3], flap: 3, rise: 0, limbs: legs, over: true },
+            { chains: [55], out: [[0, 0, -1]], g: 7, air: 3, hold: [6, 3, 2], flap: 6, rise: 0.1, limbs: legs, over: true },
+            { chains: [22, 26], tilt: 0.6, g: 7, air: 3.6, hold: [9, 4, 2], flap: 4, rise: 0.05, limbs: trunk, over: true },
+            { chains: [30, 34], tilt: 0.3, g: 10, air: 1.4, hold: [5, 5, 5], rise: 0, limbs: legs, over: true },
+          ],
+    );
   }
   stand() {
     super.stand();
@@ -763,7 +775,9 @@ class Twolight extends Walker {
     this.jaw = damp(this.jaw || 0, cry, 14, dt);
     g.P[60] = g.attach(5, b[60]);
     g.R[60] = qmul(g.R[5], qaxis(1, 0, 0, this.jaw * 0.4));
-    this.cloth.step(dt, G.time, g.ground(this.pos[0], this.pos[2]), this.dead ? 0.6 : 1);
+    const down = this.dead || this.fall.on || abs(P[GROUPS.body.o]) > 0.9 ? 1 : 0;
+    this.limp = damp(this.limp || 0, down, down ? 9 : 5, dt);
+    this.cloth.step(dt, G.time, { floor: g.ground(this.pos[0], this.pos[2]), loose: this.limp });
     if (this.load) this.clockwork(dt);
   }
   // where a move wants the foot of the weight to be at this moment. null: along the handle

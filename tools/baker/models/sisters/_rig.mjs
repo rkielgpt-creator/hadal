@@ -17,20 +17,23 @@ export const HIPS = 1, WAIST = 2, CHEST = 3, NECK = 4, HEAD = 5, JAW = 60, FINGE
 export const ARM = s => (s > 0 ? { cla: 6, up: 7, fore: 8, hand: 9 } : { cla: 10, up: 11, fore: 12, hand: 13 }), LEG = s => (s > 0 ? { thigh: 14, shin: 15, foot: 16, toe: 17 } : { thigh: 18, shin: 19, foot: 20, toe: 21 });
 // the places of a limb's joints
 export const at = b => BODY[b].slice(0, 3);
-// 22-37 four locks of hair, each [from what bone, four points] · 38 the chest · 39-54 four strips of the skirts · 55-58 what hangs behind · 59 the fingers of the left hand · 60 the jaw · 61… hers alone
-export const SKIRTS = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => [0, 1, 2, 3].map(i => [x * (0.1 + 0.022 * i), 1.075 - 0.24 * i, z * (0.09 + 0.026 * i)]));
+// 22-37 four locks of hair, each [from what bone, four points] · 38 the chest · 39-54 four strips of the skirts · 55-58 what hangs behind · 59 the fingers of the left hand · 60 the jaw · 61… hers alone,
+// and after those the other four strips. The strips stand round the hips at eighths of a turn: degrees from the middle of the front, her left first
+const ROUND = [22.5, -22.5, 157.5, -157.5, 67.5, -67.5, 112.5, -112.5].map(a => (a * Math.PI) / 180);
+export const SKIRTS = ROUND.map(a => [0, 1, 2, 3].map(i => [Math.sin(a) * (0.163 + 0.036 * i), 1.075 - 0.24 * i, Math.cos(a) * (0.13 + 0.039 * i)]));
 export function rig(hair, behind, more = [], root = CHEST) {
   const B = BODY.map(b => b.slice()), chain = (from, P) => P.forEach((p, i) => B.push([...p, i ? B.length - 1 : from]));
   hair.forEach(([from, P]) => chain(from, P));
   B.push([0, 1.445, -0.022, 3]);
-  SKIRTS.forEach(P => chain(1, P));
+  SKIRTS.slice(0, 4).forEach(P => chain(1, P));
   chain(root, behind);
   B.push([0.71, 1.02, 0.02, 9], [0, 1.915, 0.02, 5]);
   more.forEach(b => B.push(b));
+  SKIRTS.slice(4).forEach(P => chain(1, P));
   return B;
 }
-// for strands() of drape.mjs: chains from the top down
-export const skirtChains = SKIRTS.map((P, k) => P.map((p, i) => [39 + k * 4 + i, p])), behindChain = P => [P.map((p, i) => [55 + i, p])];
+// for strands() of drape.mjs: chains from the top down. own: how many bones are hers alone
+export const skirts = (own = 0) => SKIRTS.map((P, k) => P.map((p, i) => [(k < 4 ? 39 + k * 4 : 61 + own + (k - 4) * 4) + i, p])), behindChain = P => [P.map((p, i) => [55 + i, p])];
 
 // ───── how long the sea has had them: weed and dark water climb from the hem, salt stands where it dried
 export const drowned = (p, o = {}) => wet(rime(p, { line: o.line || 0.86, crust: 0.25, band: 0.03, amount: 0.5 }), { below: o.below || 0.42, up: 0.35 });
@@ -66,16 +69,18 @@ export const PAPER = { c: [0.66, 0.6, 0.46], rough: 0.85, lay: LAY.cloth, scl: 1
 } };
 export { clamp, fbm, hash, lerp, noise, smooth };
 
-// ───── cloth: above the belt it goes with the body, below it with the four strips that swing
-export const hangs = (g, chains, { belt = 1.1, over = 0.1, root = HIPS, only, behind } = {}) => {
-  const pull = g.pulls(0.07), low = strands(chains, { root });
+// ───── cloth: above the belt it goes with the body, below it with the strips that swing. open(p, u, v, piece): how far the cloth is slit there, 0..1, and more
+// than 0 on her left of the slit, less on her right
+export const hangs = (g, chains, { belt = 1.1, over = 0.1, root = HIPS, only, behind, open } = {}) => {
+  const pull = g.pulls(0.07), low = strands(chains, { root }), half = open && [1, -1].map(s => strands(chains.filter(c => c[0][1][0] * s > 0), { root }));
   return (p, u, v, piece, q) => {
     if (only ? !only(piece) : piece.startsWith('sleeve')) return pull(p, u, v, piece, q);
     const k = smooth(belt, belt - over, p[1]) * (behind ? smooth(0.02, -0.12, p[2]) * smooth(0.27, 0.17, abs(p[0])) : 1);
     if (k <= 0) return pull(p, u, v, piece, q);
-    const W = new Map(), add = (L, s) => L.forEach(([b, w]) => W.set(b, (W.get(b) || 0) + w * s));
-    if (k < 1) add(pull(p, u, v, piece, q), 1 - k);
-    add(low(p), k);
+    const W = new Map(), add = (L, s) => s > 0 && L.forEach(([b, w]) => W.set(b, (W.get(b) || 0) + w * s)), o = half ? open(p, u, v, piece) : 0;
+    add(pull(p, u, v, piece, q), 1 - k);
+    add(low(p), k * (1 - abs(o)));
+    if (o) add(half[o > 0 ? 0 : 1](p), k * abs(o));
     return [...W].sort((a, b) => b[1] - a[1]);
   };
 };
