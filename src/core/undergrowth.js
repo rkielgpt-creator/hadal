@@ -562,7 +562,9 @@ const Undergrowth = {
   R.init = function (q) {
     this.P.under = new Program('under', VS_UNDER, FS_UNDER, q ? 'GLOW=1' : '');
     init.call(this, q);
-    this.living.push((pre, VP, eye) => Undergrowth.draw(pre, VP, eye));
+    const f = (pre, VP, eye) => Undergrowth.draw(pre, VP, eye);
+    f.cast = () => {}; // it throws no shadow of its own
+    this.living.push(f);
   };
 }
 Bus.on('frame', t => Undergrowth.step(t.dt));

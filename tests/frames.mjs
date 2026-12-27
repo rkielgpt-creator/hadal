@@ -68,8 +68,19 @@ try {
     if (!settings) Opt.v.q=tier;
     // The shake phase uses wall time. Keep the camera identical between runs.
     Opt.v.shake=0;
-    const unbatched=(list,i,planes,mirror,lk)=>{
-      Batches.whole(list[i],mirror,lk);return i;
+    // Every prop by itself and none left out, each in the level of detail that its own distance and size ask for.
+    const unbatched=(list,i,planes,mirror,lk,E)=>{
+      const s=list[i], I=Batches.lists.get(s.vao), m=s.mesh;
+      if (!I || I.n!==s.n) { Batches.whole(s,mirror,lk);return i; }
+      const lone=I.lone=I.lone||[0,1,2].map(l=>Batches.port(I,'lone'+l,l));
+      for (let k=0;k<I.n;k++) if (!I.hidden?.[k]) {
+        const b=I.boxes, away=[0,1,2].map(a=>Math.max(0,Math.abs(b[k*6+a]-E[a])-b[k*6+3+a])),
+          d=Math.hypot(...away)/I.size[k], from=(s.lod||24)*lk, l=!m.k2?0:mirror||(m.lacks?s.d:d)>from?1:m.k3 && !m.lacks && d>from*Batches.MIDDLE?2:0;
+        gl.bindBuffer(gl.ARRAY_BUFFER,lone[l].buf);
+        gl.bufferData(gl.ARRAY_BUFFER,I.source,gl.DYNAMIC_DRAW,k*16,16);
+        m.draw(lone[l].vao,1,l);
+      }
+      return i;
     };
     if (control) {
       // Keep the same pose and shaders, submit every instance and use the

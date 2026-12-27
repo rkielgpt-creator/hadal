@@ -365,7 +365,7 @@ function open(near, p, n, far) {
 function crisp(m, near, h, { deg = 34, flat = 0.6 } = {}) {
   const sharp = Math.cos((deg * Math.PI) / 180), from = [], nrm = [], n0 = m.lay.length, twins = Array.from({ length: n0 }, () => []);
   const at = v => [m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]];
-  for (const key of ['idx', 'idx2']) {
+  for (const key of ['idx', 'idx2', 'idx3']) {
     const ix = m[key];
     if (!ix) continue;
     const T = ix.length / 3, F = [], C = [], round = Array.from({ length: n0 }, () => []);
@@ -423,7 +423,7 @@ function crisp(m, near, h, { deg = 34, flat = 0.6 } = {}) {
   return m;
 }
 
-// o: h size of the finest detail (metres), tris, tris2 (default a quarter), ao how far shade reaches, melt how far bones pull (metres, 0.05),
+// o: h size of the finest detail (metres), tris, tris2 (far away; default a quarter), tris3 (between the two, for what is seen large at a middle distance; none unless asked for), ao how far shade reaches, melt how far bones pull (metres, 0.05),
 //    crisp { deg, flat } for things that break rather than bend: stone, ice, glass, planks
 //    touch(v) a last word on each vertex: v = { p, n, c, rough, metal, glow, soft, ao, edge (+ on ridges, - in creases), who } to change in place
 //    shade more shapes, that are not part of it but keep the sky off it: a cloak over a back, an arm beside a chest
@@ -540,8 +540,9 @@ export function make(g, o = {}) {
     });
   }
   if (o.tris2 !== 0) m.idx2 = thin(m.pos, idx, o.tris2 || floor(idx.length / 12), { stay: true }).idx;
+  if (o.tris3) m.idx3 = thin(m.pos, idx, o.tris3, { stay: true }).idx;
   if (o.crisp) crisp(m, near, h, o.crisp);
-  if (o.log !== false) console.log(`  ${o.name || 'mesh'}: ${raw.idx.length / 3} → ${idx.length / 3} → ${m.idx2 ? m.idx2.length / 3 : 0} triangles, ${m.lay.length} vertices, ${((t1 - t0) / 1000).toFixed(1)} + ${((t2 - t1) / 1000).toFixed(1)} + ${((Date.now() - t2) / 1000).toFixed(1)} s`);
+  if (o.log !== false) console.log(`  ${o.name || 'mesh'}: ${raw.idx.length / 3} → ${idx.length / 3} → ${m.idx3 ? m.idx3.length / 3 + ' → ' : ''}${m.idx2 ? m.idx2.length / 3 : 0} triangles, ${m.lay.length} vertices, ${((t1 - t0) / 1000).toFixed(1)} + ${((t2 - t1) / 1000).toFixed(1)} + ${((Date.now() - t2) / 1000).toFixed(1)} s`);
   m.ats = [asker(g, h, o)];
   return m;
 }
@@ -708,7 +709,7 @@ export function join(...L) {
     }
     out[k] = a;
   }
-  for (const k of ['idx', 'idx2']) {
+  for (const k of L.some(m => m.idx3) ? ['idx', 'idx2', 'idx3'] : ['idx', 'idx2']) {
     const a = [];
     let o = 0;
     for (const m of L) {
