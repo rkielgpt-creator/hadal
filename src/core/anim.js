@@ -2144,6 +2144,7 @@ class Cloth {
   }
 }
 // ───────────────────────── strands: chains for tentacles, straps, trailing flesh ─────────────────────────
+const SF_E = [0, 0, 0], SF_Z = [0, 0, 0], SF_FW = [0, 0, 1]; // what a strand's frames are worked out in (never kept), and the way forward (only read)
 class Strand {
   constructor(n, len, o = {}) {
     this.n = n;
@@ -2191,7 +2192,7 @@ class Strand {
       }
       vcopy(p[0], root);
       if (n > 1) {
-        const g = vmad(root, dir, l);
+        const g = vmadTo(SF_E, root, dir, l);
         p[1] = vlerp(p[1], g, 0.5);
       }
       for (let it = 0; it < 3; it++)
@@ -2226,14 +2227,14 @@ class Strand {
     }
   }
   // bone frames along the chain: local +Y runs along the strand (bind pose: straight up from bind root)
+  // (the turn handed to cb is its own to keep; the rest is worked out in SF_E and SF_Z, before the class)
   frames(hint, cb) {
     const { n, p } = this;
     let z = hint;
     for (let i = 0; i < n; i++) {
-      const d = i + 1 < n ? vsub(p[i + 1], p[i]) : vsub(p[i], p[i - 1]),
-        e = i > 0 && i + 1 < n ? vsub(p[i + 1], p[i - 1]) : d,
-        qn = qlookY(vnorm(e), z);
-      z = qrot(qn, [0, 0, 1]);
+      const e = i + 1 < n ? vsubTo(SF_E, p[i + 1], p[i > 0 ? i - 1 : i]) : vsubTo(SF_E, p[i], p[i - 1]),
+        qn = qlookY(vnormTo(e, e), z);
+      z = qrotTo(SF_Z, qn, SF_FW);
       cb(i, qn, p[i]);
     }
   }
