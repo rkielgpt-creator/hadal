@@ -21,6 +21,7 @@ const LOOK = {
   wet: 0.8,
   heat: 0, // shimmer in the distance, 0 to 1
   silt: [0.085, 0.092, 0.086],
+  dust: [0, 0, 0], // what feet and falling things raise. Black: it is the silt of the place, a little lighter
   bornC: [1, 0.425, 0.1], // the seam that runs over new ground, and the colder sparks that wait in the silt ahead of it
   bornD: [0.1, 0.42, 0.46],
   sway: [0.9, 1], // the current: heading in radians, strength

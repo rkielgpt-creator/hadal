@@ -39,6 +39,12 @@ const Snd = {
     abbessNova: [0.5, 0.9],
     abbessScream: [0.25, 2.4],
     abbessDie: [0.3, 6],
+    tamsinFalls: [0.3, 1.5],
+    tamsinRoar: [0.6, 0.8],
+    tamsinGush: [0.6, 1.8],
+    tamsinCry: [0.4, 1.7],
+    tamsinDie: [0.35, 5],
+    tamsinSet: [0.3, 5],
     hermitDie: [0.4, 2.5],
     leviathan: [0.6, 4],
   },
@@ -413,9 +419,16 @@ const Snd = {
       }
       return null;
     }
+    // what goes by is nearest halfway: it starts that much further back
+    if (o.go) {
+      const k = s.b.duration / 2;
+      o.p = [o.p[0] - o.go[0] * k, o.p[1], o.p[2] - o.go[1] * k];
+    }
     const reach = o.reach || this.carry(name),
       h = o.p ? this.hear(o.p, { reach }) : { g: 1, pan: o.pan || 0, far: 0, cut: 20000 };
     if (o.tone) h.cut = Math.min(h.cut, o.tone);
+    // rolling, falling and the like stir up what lies on the ground
+    if (this.STIRS[name] && o.p && !o.layer && h.far < 12) this.stirred(name, o.p, (o.v === undefined ? 1 : o.v) * 0.9);
     const ui = !!this.UI[name],
       was = this.lastAt[name],
       cries = CRY.test(name) && !o.late && !o.layer,
@@ -451,8 +464,8 @@ const Snd = {
       wob = o.r === undefined && !o.flat && !this.UI[name] ? 0.97 + Math.random() * 0.06 : 1;
     src.playbackRate.value = (o.r || 1) * slow * wob;
     g.gain.value = v * s.vol;
-    // what lasts goes where its maker goes, and turns as he turns (follow)
-    const long = !!o.p && s.b.duration > 0.55,
+    // what lasts goes where its maker goes, and turns as he turns (follow), unless it is told to stay (fix)
+    const long = !!o.p && s.b.duration > 0.55 && !o.fix,
       me = { lv, src, g, keep: o.keep, name, last, ui };
     let e = src;
     if (h.cut < 13000 || long) {
@@ -473,7 +486,7 @@ const Snd = {
     }
     if (o.p) me.p = long && by ? by.pos : long && o.p === this.his() ? o.p : [o.p[0], o.p[1] || 0, o.p[2]];
     if (long) {
-      Object.assign(me, { long, reach, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
+      Object.assign(me, { long, reach, go: o.go, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
       this.coarse(me.f, me.pan);
     }
     const to = this.UI[name] ? this.ui : o.amb ? this.amb : this.sfx;
@@ -570,12 +583,16 @@ const Snd = {
     for (const q of [...this.live]) if (q.p && !q.ui) this.cease(q, k);
     this.past = [];
   },
-  // what lasts longer than a blow is moved along: with the one who makes it, and with his own head
-  follow() {
+  // what lasts longer than a blow is moved along: with the one who makes it, on its own way (go, metres a second), and with his own head
+  follow(dt = 0) {
     const t = this.now(),
       h = {};
     for (const q of this.live) {
       if (!q.long) continue;
+      if (q.go) {
+        q.p[0] += q.go[0] * dt;
+        q.p[2] += q.go[1] * dt;
+      }
       h.reach = q.reach;
       this.hear(q.p, h);
       this.steer(q, q.is, h.g, h.g * q.amp, Math.min(h.cut, q.tone), h.pan, t, 0.06);
@@ -624,7 +641,8 @@ const Snd = {
   // a creature's weapon goes through the air: its own, or that of the one whose voice it borrows, or any
   swung(f, m) {
     const plain = !m.swing || m.swing === 'swing',
-      n = plain && [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)),
+      // one that a move names, and that is its owner's own, is taken as it is
+      n = plain ? [this.kind(f), f.story, f.throat].map(k => k + 'Swing').find(q => this.has(q)) : m.swing.startsWith(this.kind(f)) && m.swing,
       heavy = m.heavy || /heavy|slam/.test(m.kind || '');
     if (n) this.play(n, { p: f.pos, r: (heavy ? 0.86 : 0.97) * (0.94 + Math.random() * 0.12), v: heavy ? 1.05 : 0.9 });
     else this.play(m.swing || 'swing', { p: f.pos, r: 0.78 + Math.random() * 0.12, v: 0.8 });
@@ -787,6 +805,8 @@ const Snd = {
     const was = this.brushAt || p,
       v = Math.hypot(p[0] - was[0], p[2] - was[2]);
     this.brushAt = [p[0], p[1], p[2]];
+    this.gait = v < 2 ? v * 10 : 0; // how fast he goes, and where to
+    if (v > 0.05) this.heading = Math.atan2(p[0] - was[0], p[2] - was[2]);
     for (const l of this.brush.values())
       for (const q of l) {
         const near = Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) < q.r && Math.abs(q.p[1] - p[1]) < 2.5;
@@ -828,8 +848,9 @@ const Snd = {
   step(p, o = {}) {
     const m = o.wet ? 'wet' : o.mat || this.floor(p),
       q = typeof G !== 'undefined' && G.player && G.player.pos;
-    // his own feet carry everything that hangs from him
-    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
+    const under = p && !o.wet && !o.mat && this.natural(p) && this.crunch(p, (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1), o.heavy ? 0.82 : 1);
+    // his own feet carry everything that hangs from him. On a phone what crunches under them drowns it out
+    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && under)) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)), layer: true });
     return this.play('step' + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
       p,
       v: (o.v === undefined ? 1 : o.v) * (o.heavy ? 1.6 : 1),
@@ -1196,6 +1217,7 @@ const Snd = {
   async echo(kind) {
     const [name, db, sea] = HALLS[kind] || HALLS.open;
     this.air = kind;
+    this.room_(kind);
     // walls keep out what goes on outside: the bed of the place, and what happens far off
     this.sea = sea;
     if (this.bedOn) this.bedOn.vol(this.bedOn.full * sea, 0.5);
@@ -1500,19 +1522,8 @@ const Snd = {
     if (this.evs && this.hot < 0.4 && !this.paused)
       for (const q of this.evs) {
         if ((q.t -= dt) > 0) continue;
-        const e = q.e,
-          a = Math.random() * 6.28,
-          d = e.d[0] + Math.random() * (e.d[1] - e.d[0]);
-        q.t = e.every[0] + Math.random() * (e.every[1] - e.every[0]);
-        this.play(e.n, {
-          p: [this.pos[0] + Math.sin(a) * d, e.y === undefined ? 2 : e.y, this.pos[2] + Math.cos(a) * d],
-          v: (e.v === undefined ? 1 : e.v) * this.sea,
-          r: e.r ? e.r[0] + Math.random() * (e.r[1] - e.r[0]) : undefined,
-          reach: e.reach || 30,
-          wet: e.wet || 1.4,
-          amb: true,
-          keep: true,
-        });
+        q.t = q.e.every[0] + Math.random() * (q.e.every[1] - q.e.every[0]);
+        this.afar(q.e);
       }
     // at the bottom, what you did comes back to you
     if (this.late)
@@ -1525,12 +1536,14 @@ const Snd = {
     // fifteen times a second is enough for the ear
     if ((this.heldT = (this.heldT || 0) + dt) > 0.066) {
       for (const h of this.held) h.move(null, this.heldT);
-      this.follow();
+      this.follow(this.heldT);
       this.heldT = 0;
     }
     this.breathe(dt);
     this.around(dt);
     this.brushed(dt);
+    this.stirring(dt);
+    this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
       this.tidyT = 20;
       this.tidy();
@@ -1561,6 +1574,7 @@ const Snd = {
     const l = ['foe_' + this.kind(f)],
       i = this.inner(f);
     if (f.story) l.push('foe_' + f.story); // what is said of one alone, where many share a voice
+    for (const k of f.brings || []) l.push('foe_' + k); // who may come out of it, or at its call
     if (f.throat || !this.has(this.kind(f) + 'Hurt')) l.push('foe_' + this.lent(f));
     if (i) l.push('in_' + i); // what it is full of
     return l;
