@@ -13,7 +13,7 @@ const SPILLS = {
   water: { is: 'water', col: [0.02, 0.04, 0.04], glow: 0, op: 0.16, run: 1.4, g: 9.8, lift: 0.7, hold: 0.09, spread: 1.7, dry: 15 },
   tar: { is: 'tar', col: [0.006, 0.005, 0.004], c2: [0.03, 0.017, 0.008, 0.6], glow: 0, op: 1, run: 0.55, g: 9.8, hold: 0.7, spread: 0.6, dry: 500, thick: 1.5 },
   oil: { is: 'oil', col: [0.2, 0.115, 0.02], c2: [0.32, 0.2, 0.04, 0.5], glow: 0, op: 0.55, run: 1.1, g: 9.4, hold: 0.22, spread: 1.8, dry: 90, burns: 1, sheen: 1 },
-  wax: { is: 'wax', col: [0.62, 0.46, 0.25], glow: 0, op: 1, rough: 0.35, run: 0.5, g: 9.8, hold: 0.3, spread: 0.5, dry: 2, thick: 1.2 },
+  wax: { is: 'wax', col: [0.64, 0.53, 0.38], glow: 0, op: 1, rough: 0.35, run: 0.5, g: 9.8, hold: 0.3, spread: 0.5, dry: 2, thick: 1.2 },
   silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1, thick: 0.6 },
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
   ink: { is: 'ink', col: [0.004, 0.004, 0.009], c2: [0.025, 0.012, 0.045, 0.7], glow: 0, op: 1, run: 0.8, g: 3.5, lift: 0.12, all: 1, hold: 0.5, spread: 1.3, dry: 60, cloud: 1 },
@@ -40,7 +40,7 @@ const SPILL_LOOK = {
   water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.7, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
   oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.22, web: 1.1, f0: 0.05, neu: 0.85, go: 0.85 },
-  wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
+  wax: { near: [0.8, 0.68, 0.5], ab: [60, 110, 220], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
   silt: { near: [0.3, 0.28, 0.22], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
   light: { near: [0.12, 0.72, 0.95], ab: [40, 12, 10], milk: 90, froth: 0, live: 0.27, web: 1, neu: 0, go: 0.6 },
   ink: { near: [0.017, 0.011, 0.03], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.32, web: 1.1, f0: 0.05, go: 0.5 },
@@ -54,6 +54,7 @@ const SPILL_LIES = {
   brine: { col: [0.05, 0.0125, 0.0105], c2: [0.135, 0.0058, 0.0045, 1] },
   oil: { col: [0.105, 0.05, 0.006], c2: [0.2, 0.11, 0.014, 0.5] },
   light: { col: [0.1, 0.5, 0.62], c2: [0.72, 0.95, 0.95, 0.7] },
+  wax: { col: [0.64, 0.56, 0.44] }, // tallow, and pale even in this light, where yellow goes green
 };
 const lies = s => (SPILL_LIES[s.is] && s.col === SPILLS[s.is].col ? SPILL_LIES[s.is] : s);
 // a substance some creature has bent (hero's light is amber, not blue) keeps the look of its kind, in its own colour
@@ -257,9 +258,9 @@ void main(){vec2 p=vQ;float s=vB.y*61.,k=vB.x,lo=vD.z,tl=vD.w,cv=0.,t=0.,hh=0.,s
  if(wet){float a=sqrt(clamp(t*vD.x/${STAIN_T}.,0.,1.));if(a<.004)discard;float g=nz(p*vec2(.21/lo,.33)+s*.7).x+m.y*.5;col=two(col,vE,g,a*a*${STAIN_T}.);cv=min(1.,cv+.02);o=vec4(col*a,a);w=vec4(vB.w,vD.y,.62+.38*vC.w,1.)*cv;}
  else{t*=vC.w;if(k>3.5&&k<4.5)t=cv*vC.w;if(t<.004)discard;o=vec4(col*t,t);w=vec4(vB.w,0.,.5+.49*hh,1.)*t;}}`;
 // how it looks where it lies. c: its colour, T: how thick (mm), b: how wet still, om: how solid it looks, set: one for wax and slag, which do not dry but set, n: a noise. A thin skin
-// is bright and lets the stone through, a deep place is nearly black (what is red goes dark the soonest, and starts brighter, since little of the light down here is red). It dries from its edges in: first the shine goes, then the red. g: its shine, and how much of it is still wet
+// is bright and lets the stone through, a deep place is nearly black (what is red goes dark the soonest, and starts brighter, since little of the light down here is red; wax is as pale as ever). It dries from its edges in: first the shine goes, then the red. g: its shine, and how much of it is still wet
 const GLSL_LAID = `
-vec4 laid(vec3 c,float T,float b,float om,float set,float n,out vec2 g){float rd=smoothstep(0.,.08,c.r-c.g*2.-c.b),full=1.-exp(-T*mix(1.15,1.9,rd)),left=smoothstep(0.,.16,b-.60*(1.-full)-.04+n*.16);vec3 wet=c*mix(mix(1.22,1.75,rd),mix(.36,.45,rd),full),dry=(c*vec3(.46,.80,.95)+vec3(.0045,.0026,.0018))*mix(1.,.55,full);
+vec4 laid(vec3 c,float T,float b,float om,float set,float n,out vec2 g){float rd=smoothstep(0.,.08,c.r-c.g*2.-c.b),full=1.-exp(-T*mix(1.15,1.9,rd)),left=smoothstep(0.,.16,b-.60*(1.-full)-.04+n*.16);vec3 wet=c*mix(mix(1.22,1.75,rd),mix(mix(.36,.95,set),.45,rd),full),dry=(c*vec3(.46,.80,.95)+vec3(.0045,.0026,.0018))*mix(1.,.55,full);
  g=vec2(mix(.07+.32*set,1.,smoothstep(0.,.8,left)),left);return vec4(mix(mix(dry,c*mix(1.,.7,full),set),wet,left),om*(1.-exp(-T*mix(5.2,12.,rd)))*mix(mix(smoothstep(.15,.8,om)*.92,1.,set),1.,left));}`;
 // what the ground shader is given: how it looks as it lies there now
 const FS_LAID = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 q;uniform sampler2D uA;uniform sampler2D uW;uniform sampler2D uCau;uniform float uN;
@@ -1210,7 +1211,7 @@ const HAZE_LOOK = {
   water: { c: [0.12, 0.155, 0.155], d: 2.2, drag: 4.5, rise: -0.6, edge: -0.6 },
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
-  wax: { c: [0.36, 0.28, 0.18], d: 1.8, drag: 5, rise: -0.6, edge: 0.7 },
+  wax: { c: [0.27, 0.245, 0.2], d: 1.3, drag: 5, rise: -0.6, edge: 0.7 },
   silt: { c: [0.15, 0.14, 0.11], d: 6, drag: 3, rise: -0.06, edge: 0.7 },
   light: { c: [0.05, 0.3, 0.42], d: 1.6, drag: 2.2, rise: 0.35, edge: 0.9, glow: 0.42 },
   ink: { c: [0.024, 0.023, 0.032], d: 46, drag: 2.6, rise: 0.05, edge: 0.4 },
@@ -2598,7 +2599,7 @@ const PLUME_LOOK = {
   brine: { k: 0.6, life: 12, thread: 1 },
   tar: { k: 1.7, life: 45, film: 1 },
   oil: { k: 0.8, life: 34, film: 0.8 },
-  wax: { k: 1.5, life: 30, film: 1 },
+  wax: { k: 1.5, life: 30, film: 1, glow: -1 }, // glow below nought: pale however much of it there is
   silt: { k: 0.75, life: 12 },
   dust: { k: 0.45, life: 8 },
   light: { k: 0.5, life: 9, glow: 1 },
@@ -2620,7 +2621,7 @@ void main(){vec2 p=vP.xz;float near=-1.;for(int i=0;i<uBM;i++){vec2 d=p-uBa[i].x
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec2 sc=gl_FragCoord.xy/uRes;if(lz(texture(uZ,sc).r)<dot(vP-uEye,uFw)-.05)discard;
  vec2 n=(texture(uCau,p*.085+vec2(.013,.009)*uT).ba-.5)*.075+(texture(uCau,p.yx*.21-vec2(.017,.021)*uT).ab-.5)*.055,ru=(p-uRR.xy)/uRR.z+.5;if(all(greaterThan(ru,vec2(.01)))&&all(lessThan(ru,vec2(.99)))){float e=1./float(textureSize(uRip,0).x);n+=vec2(texture(uRip,ru+vec2(e,0.)).r-texture(uRip,ru-vec2(e,0.)).r,texture(uRip,ru+vec2(0.,e)).r-texture(uRip,ru-vec2(0.,e)).r)*1.5;}
  vec3 N=normalize(vec3(-n.x,1.,-n.y));float nv=clamp(dot(N,V),.001,1.),F=.022+.978*pow(1.-nv,5.);
- vec2 q=p+n*.30;float t=0.,D=0.,G=0.,top=0.;vec3 C=vec3(0.);
+ vec2 q=p+n*.30;float t=0.,D=0.,G=0.,top=0.,pale=0.;vec3 C=vec3(0.);
  for(int i=0;i<uBM;i++){float a=uBb[i].w;for(int s=0;s<14;s++){float h1=min(uSt.y,a-t);if(h1<.002)break;vec2 k=fl(q,uSt.x-t);q-=fl(q-k*h1*.5,uSt.x-t-h1*.5)*h1;t+=h1;}
   // how far the eddies have drawn it out here: what they have pulled finer than the water can keep apart has run together again
   float R0=uBa[i].z,R=R0*(1.+1.4*(1.-exp(-a*1.9)))+.030*sqrt(a),pull=max(length(dFdx(q))/max(length(dFdx(p)),1e-5),length(dFdy(q))/max(length(dFdy(p)),1e-5));vec2 e=q-uBa[i].xy;float l=dot(e,e)/(R*R);if(l>1.6)continue;
@@ -2628,10 +2629,10 @@ void main(){vec2 p=vP.xz;float near=-1.;for(int i=0;i<uBM;i++){vec2 d=p-uBa[i].x
   float sd=uBd[i].x,w=(sd-.5)*5.*(1.-exp(-a*.9))*exp(-l*2.2),cw=cos(w),sw=sin(w);e=vec2(e.x*cw-e.y*sw,e.x*sw+e.y*cw);vec2 g=e*(R0/R);
   float k1=1./(1.+pow(pull*.19,2.)),k2=1./(1.+pow(pull*.36,2.)),m=.5+(texture(uCau,g*1.1+sd*7.).b-.5)*k1*1.1+(texture(uCau,g*2.6-sd*3.).a-.5)*k2*.55;l+=(m-.5)*1.7;
   float d=smoothstep(1.25,.0,l)*(.05+1.4*smoothstep(.33,.74,m))*uBa[i].w*pow(R0/R,1.35);d=mix(d,smoothstep(.16,.24,d)*(.5+.8*d),uBd[i].y);
-  C=(C*D+uBb[i].rgb*d)/max(D+d,1e-4);top=max(top,uBd[i].y*step(.01,d));D+=d;G+=uBd[i].z*d;}
+  C=(C*D+uBb[i].rgb*d)/max(D+d,1e-4);top=max(top,uBd[i].y*step(.01,d));D+=d;G+=max(uBd[i].z,0.)*d;pale=max(pale,-uBd[i].z*step(.01,d));}
  if(D<.004)discard;
  // a little of it is a red veil, much of it is dark
- float al=1.-exp(-D*1.35);vec3 c=C*mix(.92,.14,1.-exp(-D*.9));vec2 gr=vec2(dFdx(D),dFdy(D));float vis=visAt(vP+vec3(0.,.4,0.));
+ float al=1.-exp(-D*1.35);vec3 c=C*mix(.92,mix(.14,.95,pale),1.-exp(-D*.9));vec2 gr=vec2(dFdx(D),dFdy(D));float vis=visAt(vP+vec3(0.,.4,0.));
  vec3 E=nt(uAmbU)*.75*vis+nt(uLC*cookieSoft(vP))*vis*.22+.006;for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2<r*r){float wn=1.-pow(d2/(r*r),2.);E+=nt(uPC[i].rgb)*wn*wn/(d2+.2)*.25*max(l.y/sqrt(d2),0.);}}
  c=c*E*(1.+.22*clamp(gr.y*5.,-1.,1.))+C*G/max(D,.05)*al*1.6;float cl=al*(1.-F*(1.-.5*top)),fg=exp(-pow(dist*uFogD*.45,1.2));
  c+=top*textureLod(uEnv,reflect(-V,N),1.5).rgb*F*.7;o=vec4(c*cl*fg,cl*fg);}`;
@@ -2704,7 +2705,7 @@ const BloodWater = {
     q.s = s;
     q.L = L;
     q.sd = random();
-    for (let c = 0; c < 3; c++) q.col[c] = L.thread ? c2[c] * 1.5 : L.film ? s.col[c] * 1.3 : s.dust ? s.col[c] : look.near[c];
+    for (let c = 0; c < 3; c++) q.col[c] = L.thread ? c2[c] * 1.5 : L.glow < 0 ? lies(s).col[c] : L.film ? s.col[c] * 1.3 : s.dust ? s.col[c] : look.near[c];
     this.by.unshift(q);
   },
   step(dt) {
@@ -2786,11 +2787,11 @@ ${GLSL_LAID}
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),.7);}
 void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)discard;vec4 w4=uIVP*vec4(vec3(sc,z)*2.-1.,1.);vec3 P=w4.xyz/w4.w,d=P-vA.xyz,N=vec3(vB.x,0.,vB.y),T=vec3(vB.y,0.,-vB.x),X=dFdx(P),Y=dFdy(P),V=uEye-P;float dn=dot(d,N),dist=length(V);V/=dist;
  vec3 Ng=normalize(cross(X,Y));if(dot(Ng,V)<0.)Ng=-Ng;float in_=max(-dn,0.),age=uW.x-vE.x-in_*vG.z;vec3 fl=normalize(N-T*vG.x-vec3(0.,vG.y,0.));float to=smoothstep(.12,.45,dot(Ng,fl))*smoothstep(-.55,-.46,dn);if(dn>.17||age<0.||to<.01)discard;
- float r=vA.w,s=vB.z*61.,px=dist*uW.y/max(.3,dot(Ng,V)),sf=clamp(px/r*1.2,.03,.9),t=0.,cv=0.,fg=exp(-pow(dist*uFogD*.45,1.2));vec2 p=vec2(dot(d,T),d.y)-vG.xy*in_;
+ float r=vA.w,s=vB.z*61.,px=dist*uW.y/max(.3,dot(Ng,V)),sf=clamp(px/r*1.2,.03,.9),t=0.,cv=0.,cl=1.-smoothstep(.46,.58,vC.w),fg=exp(-pow(dist*uFogD*.45,1.2));vec2 p=vec2(dot(d,T),d.y)-vG.xy*in_;
  if(vB.w>.5&&vB.w<1.5){ // a cut in the stone: dark at the bottom, a fresh pale lip where it chipped
   float ca=cos(vD.x),sa=sin(vD.x);vec2 q=vec2((p.x*ca+p.y*sa)/(r*vD.y),(p.y*ca-p.x*sa)/r);float n=nz(q*vec2(.7,.2)+vB.z).y,wd=(.10+.10*n)*(1.-q.x*q.x),e=q.y+n*.12,a=smoothstep(wd+sf*.4,wd*.4,abs(e))*step(abs(q.x),1.),ch=smoothstep(wd*2.1+sf*.3,wd,abs(e+n*.2))*step(abs(q.x),.9)*step(.05,n);if(a+ch<.01)discard;
   vec3 un=textureLod(uSc,sc,0.).rgb;o=vec4(un*(1.+1.6*ch)*max(a*.72,ch*.5)*fg*(1.-a*.85),max(a*.72,ch*.5)*fg);return;}
- if(vB.w<.5){float ca=cos(vD.x),sa=sin(vD.x);vec2 g=drop(vec2(p.x*ca+p.y*sa,p.y*ca-p.x*sa)/r,s,vD.y,vD.z,sf,sf<.4);cv=g.x;t=g.y*vD.w*(1.+step(.004,vE.z)*.55*clamp(-p.y/r,-.7,1.1));
+ if(vB.w<.5){float ca=cos(vD.x),sa=sin(vD.x);vec2 g=drop(vec2(p.x*ca+p.y*sa,p.y*ca-p.x*sa)/r,s,vD.y,vD.z,max(sf,.33*cl),sf<.4);cv=g.x;t=g.y*vD.w*(1.+step(.004,vE.z)*.55*clamp(-p.y/r,-.7,1.1));
   // what is too much to hold goes down the wall: a few runs, each from its own place and as far as there is liquid for it. Behind it lies a thin track with a rim on either side,
   // before it goes a round drop, which gets smaller the longer the track
   if(vE.z>.004&&p.y<r*.6)for(int i=0;i<5;i++){float fi=float(i),a=h(s+fi*3.7+2.),b=h(s+fi*5.1+7.),y=.25*r-p.y,L=vE.z*(i==0?1.:.12+.75*b*b)+.25*r;if(y<0.||y>L+.03)continue;
@@ -2803,14 +2804,17 @@ void main(){vec2 sc=gl_FragCoord.xy/uRes;float z=texture(uZ,sc).r;if(z>=.99999)d
  // its own shoulders, out of how thick it lies here and beside here
  vec3 r1=cross(Y,Ng),r2=cross(Ng,X);float H=min(t,2.2)*.0019,D=dot(X,r1);vec3 G=(dFdx(H)*r1+dFdy(H)*r2)*sign(D),n=normalize(abs(D)*Ng-G*step(length(X)+length(Y),px*9.));
  if(cv<.01||t<.006)discard;
- float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));if(vG.w>.5){float f=smoothstep(.03,.2,t)*exp(-t*1.2);c=mix(c,c*.6+(.5+.5*cos(6.2832*(t*2.6+nz(p*2.3).x*2.2)+vec3(0.,2.1,4.2)))*vec3(.16,.14,.17),f*.6);}vec4 la=laid(c,t,b,vC.w,set,no,g);la.rgb*=mix(vec3(1.),vec3(.66,.5,.5),smoothstep(0.,.08,c.r-c.g*2.-c.b));float al=la.a*min(1.,cv*1.2)*to;
+ float set=vF.w<0.?1.:0.,no=texture(uCau,p*2.7+vB.z).a-.5,b=clamp(1.-age*vE.y*mix(1.5,.18,1.-exp(-t*.9)),0.,1.),sh=abs(vF.w);vec2 g;vec3 c=mix(vC.rgb,vF.rgb,sh*smoothstep(-.02-.3*sh,.1,nz(p*3.1+vB.z*3.).x+no*.4));if(vG.w>.5){float f=smoothstep(.03,.2,t)*exp(-t*1.2);c=mix(c,c*.6+(.5+.5*cos(6.2832*(t*2.6+nz(p*2.3).x*2.2)+vec3(0.,2.1,4.2)))*vec3(.16,.14,.17),f*.6);}vec4 la=laid(c,t,b,vC.w,set,no,g);la.rgb*=mix(vec3(1.),vec3(.52,.36,.36)*mix(1.12,.72,smoothstep(.25,1.1,t)),smoothstep(0.,.08,c.r-c.g*2.-c.b));float al=la.a*min(1.,cv*1.2)*to;
  vec2 e=vec2(5.)/uRes;vec3 un=(textureLod(uSc,sc,0.).rgb*2.+textureLod(uSc,sc+e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc+e*vec2(-.4,1.),0.).rgb+textureLod(uSc,sc-e*vec2(1.,.4),0.).rgb+textureLod(uSc,sc-e*vec2(-.4,1.),0.).rgb)/6.;
- float vis=visAt(P+Ng*.2),nv=clamp(dot(n,V),.05,1.),al2=mix(.30,.010,g.x);vec3 L0=nt(uLC*cookieSoft(P)*vis),col=la.rgb*min(nt(un)*7.5+nt(mix(uAmbD,uAmbU,n.y*.5+.5))*.12*(.3+.7*vis),vec3(3.));{float nl=max(dot(n,uL),0.);vec3 h2=normalize(uL+V);col+=L0*nl*min(dggx(max(dot(n,h2),0.),al2)*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
- for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),Rr=uPL[i].w;if(d2>Rr*Rr)continue;l/=sqrt(d2);float wn=1.-pow(d2/(Rr*Rr),2.),nl=max(dot(n,l),0.);vec3 h2=normalize(l+V);col+=nt(uPC[i].rgb)*wn*wn/(d2+.09)*nl*min(dggx(max(dot(n,h2),0.),max(al2,.03))*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
- {vec3 rf=reflect(-V,n);col+=(nt(textureLod(uEnv,rf,1.+al2*8.).rgb)*(.3+.7*vis)*1.6+nt(un)*1.2)*(.045+.955*pow(1.-nv,5.))*g.x;}
+ float vis=visAt(P+Ng*.2),nv=clamp(dot(n,V),.05,1.),al2=mix(.30,.010,g.x);vec3 L0=nt(uLC*cookieSoft(P)*vis),sp=vec3(0.),col=la.rgb*min(nt(un)*7.5+nt(mix(uAmbD,uAmbU,n.y*.5+.5))*.12*(.3+.7*vis),vec3(3.));{float nl=max(dot(n,uL),0.);vec3 h2=normalize(uL+V);sp+=L0*nl*min(dggx(max(dot(n,h2),0.),al2)*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
+ // what is clear has no colour to show (cl): it soaks into the stone, which makes it half as bright however thin it lies, soft at its edge, and fades as one when it dries. A drop of it
+ // gathers the light at its lower edge
+ float on=min(1.,cv*1.2)*to,dr=smoothstep(0.,.6,b);if(cl>0.){al=mix(al,.56*smoothstep(0.,.10,t)*on*dr,cl);col=mix(col,un*2.6*smoothstep(.10,.6,t)*clamp((Ng.y-n.y)*1.7,0.,1.),cl);}
+ for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),Rr=uPL[i].w;if(d2>Rr*Rr)continue;l/=sqrt(d2);float wn=1.-pow(d2/(Rr*Rr),2.),nl=max(dot(n,l),0.);vec3 h2=normalize(l+V);sp+=nt(uPC[i].rgb)*wn*wn/(d2+.09)*nl*min(dggx(max(dot(n,h2),0.),max(al2,.03))*vsm(nv,nl,al2),14.)*fsch(vec3(.04),max(dot(V,h2),0.))*g.x;}
+ {vec3 rf=reflect(-V,n);sp+=(nt(textureLod(uEnv,rf,1.+al2*8.).rgb)*(.3+.7*vis)*1.6+nt(un)*1.2)*(.045+.955*pow(1.-nv,5.))*g.x;}
  if(vE.w>.0){float k=vE.w*exp(-age*.55)*smoothstep(.02,.6,t);col+=vec3(1.,.05+.4*k*k,.12*k*k*k)*(.12*k+3.*k*k*k);}
  else if(vE.w<0.){float k=-vE.w*exp(-age*vE.y*1.6);col+=mix(vC.rgb,vF.rgb,.35*smoothstep(.4,1.6,t))*k*(.10+.42*smoothstep(.05,1.3,t));al*=1.+.3*k;}
- o=vec4(col*al*fg,al*fg);}`;
+ o=vec4((col*al+sp*mix(al,on*dr,cl))*fg,al*fg);}`;
 const WallMarks = {
   n: 0,
   at: 0,
