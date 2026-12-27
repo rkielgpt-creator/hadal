@@ -1786,7 +1786,7 @@ export function robe(o) {
 }
 
 // how far it is from p along d to the first thing met, body or cloth (metres, 9 if nothing)
-function meets(body, over, p, d, skip) {
+export function meets(body, over, p, d, skip) {
   let best = 9;
   if (body) for (let t = 0, k = 0; t < 6 && k < 200; k++) {
     const q = body.d(p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t);
