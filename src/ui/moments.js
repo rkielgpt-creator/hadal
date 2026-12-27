@@ -128,14 +128,13 @@ Object.assign(UI, {
     ['Ledger', 'kept your place'],
     ['Slipway', 'got it out of the yard'],
   ],
-  // what a licence asks to be said (docs/VOICE.md)
-  THANKS: ['Isaude speaks with the LJSpeech VITS voice by Tomoki Hayashi, used under CC BY 4.0 and changed for this game.'],
+  THANKS: [],
   credits() {
     if (this.rolling) return this.rolling;
     return (this.rolling = new Promise(done => {
       const e = document.createElement('div');
       e.className = 'credits';
-      e.innerHTML = `<div class="roll">${MARK()}<p class="tag">The sea did not drain. It rose.</p>${this.CREW.map(([n, w]) => `<section><h3>${LET(n)}</h3><p>${esc(w)}</p></section>`).join('')}<section class="hands"><p>Every model, sound, note of music and letter was made for this, by hand, out of nothing. Only her voice was borrowed.</p></section>${this.THANKS.map(t => `<section><p>${esc(t)}</p></section>`).join('')}<section class="last"><p>One pull, more line.<br>Two pulls, talk to me.<br>Three pulls, haul away.</p></section></div><button class="alt off">Go up</button>`;
+      e.innerHTML = `<div class="roll">${MARK()}<p class="tag">The sea did not drain. It rose.</p>${this.CREW.map(([n, w]) => `<section><h3>${LET(n)}</h3><p>${esc(w)}</p></section>`).join('')}<section class="hands"><p>Every model, sound, note of music and letter was made for this, by hand, out of nothing.</p></section>${this.THANKS.map(t => `<section><p>${esc(t)}</p></section>`).join('')}<section class="last"><p>One pull, more line.<br>Two pulls, talk to me.<br>Three pulls, haul away.</p></section></div><button class="alt off">Go up</button>`;
       const roll = e.firstChild,
         b = e.lastChild;
       let y = 0,

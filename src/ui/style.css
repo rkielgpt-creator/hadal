@@ -323,7 +323,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 /* ── settings, odds and ends ── */
 .index{display:none}.wide:not(.low) .index{display:flex;margin-top:2.4rem}.wide:not(.low) .index button{font-size:1.15rem}
 .trial{position:relative;min-height:5rem;padding:.6rem 0;text-align:center;margin:.4rem 0;display:grid;place-items:center;background:linear-gradient(120deg,#37565a,#16292d 40%,#5a3a1c 80%,#9a7746);overflow:hidden}.trial .sub{position:static;transform:none;max-width:96%;width:auto}
-.past summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;font-size:1.06rem;color:var(--bone)}.past summary::before{content:"";width:9px;height:9px;margin-right:.8rem;border-radius:50%;background:var(--pearl)}.past h4{font-weight:400;color:var(--light);margin:.6rem 0 .3rem}.past .memo{overflow:visible}.owed{font-size:.95rem;line-height:1.35;color:var(--dim);margin-top:.7rem;text-wrap:pretty}
+.past summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;font-size:1.06rem;color:var(--bone)}.past summary::before{content:"";width:9px;height:9px;margin-right:.8rem;border-radius:50%;background:var(--pearl)}.past h4{font-weight:400;color:var(--light);margin:.6rem 0 .3rem}.past .memo{overflow:visible}
 .fin .main{display:none}.scr.fin{align-content:center;justify-items:center;text-align:center;grid-template:auto auto/minmax(0,34rem);justify-content:center;gap:1.6rem}.scr.fin>*{grid-area:auto}.scr.fin>header{align-items:center;gap:1rem}.scr.fin>footer{border-top:0;flex-direction:column-reverse;align-items:center;gap:.4rem}.fin .let{justify-content:center}
 
 /* ── something written down ── */

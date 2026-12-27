@@ -131,9 +131,9 @@ Rest at a beacon beyond the first shore and choose **Ring the bell**. Foes come 
 
 A phone or computer from the last six years or so and a current browser: Safari 16.4 or later, Chrome, Edge or Firefox.
 
-Every model, sound, note of music and letter was made for this game. Only Isaude's voice was borrowed: she speaks with [the LJSpeech VITS voice](https://doi.org/10.5281/zenodo.5443814) by Tomoki Hayashi, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game sends nothing about you anywhere: [privacy](https://rkielgpt-creator.github.io/hadal/privacy.html).
+Every model, sound, note of music and letter was made for this game. It sends nothing about you anywhere: [privacy](https://rkielgpt-creator.github.io/hadal/privacy.html).
 
 
 ## Development
 
-See [The story in plain facts](docs/story/STORY.md), [Writing and testing dialogue](docs/story/RUNTIME.md), [How the voices are made](docs/VOICE.md), [Building and publishing](docs/RELEASE.md) and [Hadal on iPhone](platform/README.md).
+See [The story in plain facts](docs/story/STORY.md), [Writing and testing dialogue](docs/story/RUNTIME.md), [Building and publishing](docs/RELEASE.md) and [Hadal on iPhone](platform/README.md).
