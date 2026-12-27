@@ -1537,7 +1537,7 @@ const Wounds = {
     const def = this.facts(f),
       l = [];
     for (const a of f.acts || [f.act])
-      if (a && a.skin && a.mesh && a.mesh.cpu && !a.copies) {
+      if (a && a.skin && a.mesh && a.mesh.cpu && !a.copies && !a.numb) {
         const h = new Hide(f, a, def);
         if (h.line < 0) continue;
         h.prepare();
@@ -1782,7 +1782,7 @@ const Wounds = {
     for (const h of this.hides) {
       if (!h.on) continue;
       if (h.jolt) h.jolt.t += dt;
-      if (h.ember) h.ember = max(0, h.ember - dt * (h.ember > 0.5 ? 0.45 : 0.12));
+      if (h.ember > 0) h.ember = max(0, h.ember - dt * (h.ember > 0.5 ? 0.45 : 0.12)); // under 0 it is its owner's: how far the fire in it has gone out
       for (let i = 0; i < h.n; i++) if (h.w[i].on) h.w[i].step(dt);
     }
     Runs.step(dt);
@@ -2873,7 +2873,7 @@ const Gore = {
       if (!f.watched) Wounds.watch(f);
       if (!f.hides && !f.gone && (f.act || f.acts) && G.player && dist2(f.pos, G.player.pos) < 34) {
         let ok = true;
-        for (const a of f.acts || [f.act]) if (a && a.skin && a.mesh && !a.copies && !Anatomy.soon(a.mesh)) ok = false;
+        for (const a of f.acts || [f.act]) if (a && a.skin && a.mesh && !a.copies && !a.numb && !Anatomy.soon(a.mesh)) ok = false;
         if (ok) {
           Wounds.ready(f);
           break; // one a frame

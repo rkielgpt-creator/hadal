@@ -215,7 +215,7 @@ class Casting extends Beast {
       flinch: 12,
       r: 0.4,
       ripR: 1.3,
-      coup: { by: 'ripoD', far: 0.95 },
+      coup: { by: 'ripoD', far: 1.05 },
       stagger: 2.4,
       speed: { walk: 0.8, run: 1.2, side: 0.5, back: 0.4, accel: 3.4, turn: 2.0 },
       mind: { near: 0.7, ring: 1.4, leash: 99, eyes: { range: 30, wide: 3.2 }, temper: { bold: 1, patient: 0, cunning: 0, fear: 0, tempo: 1 } },
@@ -232,7 +232,8 @@ class Casting extends Beast {
     this.act.rim = 0.2;
     this.heat = 1;
     this.last = CST_LIFE * rnd(0.92, 1.12);
-    this.wreck = { mesh: assets.castingBits, skin: 1, row, em: 0, rim: 0.2, hide: true };
+    this.wreck = { mesh: assets.castingBits, skin: 1, row, em: 0, rim: 0.2, hide: true, numb: 1 };
+    if (typeof Wounds !== 'undefined') this.wounds = { ...Wounds.defs.casting, where: { at: () => (this.heat > 0.42 ? 'dough' : 'bronze') } };
     this.rig17 = assets.castingBitsRig;
     this.acts = [this.act, this.wreck];
     this.lies = 7;
@@ -283,7 +284,7 @@ class Casting extends Beast {
   step(i, f, k) {
     const h = this.heat;
     Snd.play('castingHand', { p: f.p, v: 0.35 + 0.3 * k, r: (i ? 0.92 : 1.05) * (1.15 - 0.2 * h) });
-    if (h > 0.3) Stains.pool(f.p[0] + sin(f.yaw) * 0.07, f.p[2] + cos(f.yaw) * 0.07, 0.07 + 0.035 * h, 'slag', 0.35);
+    if (h > 0.3) Stains.pool(f.p[0] + sin(f.yaw) * 0.07, f.p[2] + cos(f.yaw) * 0.07, 0.07 + 0.035 * h, 'bell', 0.35);
     if (h > 0.2) FX.embers(vadd(f.p, [0, 0.04, 0]), 2 + ((4 * h) | 0), 0.8);
   }
   calm(dt) {
@@ -333,7 +334,7 @@ class Casting extends Beast {
         Impact.land(g, big ? 1.7 : 1, { snd: big ? 'castingFall' : 'thudIron' });
         FX.sparks(vadd(g, [0, 0.06, 0]), big ? 26 : 12, [0, 1, 0], [3, 1.3, 0.35], big ? 5 : 3.6);
         if (this.heat > 0.3)
-          for (let i = 0; i < (big ? 4 : 2); i++) Spill.burst(vadd(g, [rnd(-0.2, 0.2), 0.08, rnd(-0.2, 0.2)]), vnorm([rnd(-1, 1), 0.9, rnd(-1, 1)]), { blood: 'slag', amount: 0.5 * this.heat, speed: big ? 3 : 2.2, wide: 0.6 });
+          for (let i = 0; i < (big ? 4 : 2); i++) Spill.burst(vadd(g, [rnd(-0.2, 0.2), 0.08, rnd(-0.2, 0.2)]), vnorm([rnd(-1, 1), 0.9, rnd(-1, 1)]), { blood: 'bell', amount: 0.5 * this.heat, speed: big ? 3 : 2.2, wide: 0.6 });
         if (big && this.heat > 0.35) Scald.pour(g[0], g[2], 0.34, { foe: this, dmg: 5, time: 1.8 });
         if (!big && !this.hitOn.p && this.blast(g, 0.42, { dmg: 9, kind: 'light' }) === 'hit') this.hitOn.p = 1;
       });
@@ -354,7 +355,7 @@ class Casting extends Beast {
       k = this.heat;
     if (!h.p) return r;
     // it opens like dough while he is hot, and what is in him runs. Later on it rings
-    if (k > 0.45) Spill.burst(h.p, vnorm(vadd(vmul(h.dir, -0.6), [0, 0.7, 0])), { blood: 'slag', amount: (h.heavy ? 1.1 : 0.6) * k, speed: 3, wide: 0.6 });
+    if (k > 0.45) Spill.burst(h.p, vnorm(vadd(vmul(h.dir, -0.6), [0, 0.7, 0])), { blood: 'bell', amount: (h.heavy ? 1.1 : 0.6) * k, speed: 3, wide: 0.6 });
     FX.sparks(h.p, (h.heavy ? 22 : 12) * (1.3 - 0.6 * k), vmul(h.dir, -1), [3.2, 1.6, 0.5], 5);
     if (k < 0.4) Debris.throwChips(h.p, vmul(h.dir, -0.6), 'bronze', h.heavy ? 6 : 3);
     this.heat = max(0.02, this.heat - 0.02); // every one lets some of it out
@@ -439,7 +440,7 @@ class Casting extends Beast {
     this.rubble = new Rubble(this.row, this.bits, (b, at, hard) => {
       if (b.rang < 2 || random() < 0.4) Snd.play('castingBit', { p: at, v: min(1, hard * 0.16) * (0.5 + b.m), r: clamp(1.5 - b.m * 0.7, 0.75, 1.5) });
       FX.sparks(at, 4, [0, 1, 0], [3, 1.5, 0.45], 2.6);
-      if (this.heat > 0.3) Stains.pool(at[0], at[2], 0.06, 'slag', 0.3);
+      if (this.heat > 0.3) Stains.pool(at[0], at[2], 0.06, 'bell', 0.3);
     });
     this.rubble.step(0);
     // the sound of it is a bell that has been dropped
@@ -448,7 +449,7 @@ class Casting extends Beast {
     FX.sparks(p, 30, vmul(d, 0.6), [3.2, 1.8, 0.6], 6);
     for (let i = 0; i < 4; i++) Debris.throwChips(pick(this.bits).p, vadd(vmul(d, 0.5), [0, 0.5, 0]), 'bronze', 5);
     if (hot > 0.15) {
-      for (let i = 0; i < 5; i++) Spill.burst(this.bits[4 + i].p, vnorm([rnd(-1, 1), 0.7, rnd(-1, 1)]), { blood: 'slag', amount: 0.9 * hot, speed: 3.4, wide: 0.7 });
+      for (let i = 0; i < 5; i++) Spill.burst(this.bits[4 + i].p, vnorm([rnd(-1, 1), 0.7, rnd(-1, 1)]), { blood: 'bell', amount: 0.9 * hot, speed: 3.4, wide: 0.7 });
       FX.embers(p, 30 * hot, 2.2);
       Scald.pour(this.pos[0], this.pos[2], 0.42 * hot, { foe: null, dmg: 5, time: 2 });
       G.light(p, [4 * hot, 1.3 * hot, 0.25 * hot], 7, 0.4);
@@ -618,6 +619,7 @@ class Casting extends Beast {
       a.flash = this.act.flash;
       a.dis = this.act.dis;
     }
+    for (const w of this.hides || []) if (!(w.ember > 0)) w.ember = -0.96 * smooth(0.65, 0, h);
     if (this.bits) return;
     const q = this.core();
     if (h > 0.1) FX.glows.push({ p: q, s: 0.55, c: [0.34 * h, 0.1 * h, 0.018 * h] });
@@ -656,7 +658,7 @@ class Mould {
     this.node = node;
     this.row = R.takeRow();
     this.rig = assets.mouldShards;
-    const act = mesh => ({ mesh, skin: 1, row: max(0, this.row), em: 0, emc: [1.9, 0.7, 0.2], rim: 0.24, hide: this.row < 0 });
+    const act = mesh => ({ mesh, skin: 1, row: max(0, this.row), em: 0, emc: [1.9, 0.7, 0.2], rim: 0.24, hide: this.row < 0, numb: 1 });
     this.act = act(assets.tamMould);
     this.bits = act(assets.tamShards);
     this.acts = [this.act, this.bits];
@@ -724,7 +726,7 @@ class Mould {
     this.jolt = h.big ? 1 : 0.6;
     this.jd = d;
     if (this.fill > 0.3) {
-      Spill.burst(p, vnorm(vadd(vmul(d, -0.8), [0, 0.4, 0])), { blood: 'slag', amount: h.big ? 1.6 : 0.9, speed: 3, wide: 0.7 });
+      Spill.burst(p, vnorm(vadd(vmul(d, -0.8), [0, 0.4, 0])), { blood: 'bell', amount: h.big ? 1.6 : 0.9, speed: 3, wide: 0.7 });
       FX.embers(p, 14, 1.8);
     }
     if (this.hp <= 0) this.crush(d, p, 1.2);
@@ -890,20 +892,23 @@ class Mould {
     if (full) {
       // he was still in it
       Scald.pour(this.p[0], this.p[2], 0.9, { foe: null, dmg: 7, time: 3.4 });
-      for (let i = 0; i < 7; i++) Spill.burst(vadd(c, [rnd(-0.2, 0.2), rnd(-0.5, 0.4), rnd(-0.2, 0.2)]), vnorm([rnd(-1, 1) + dir[0], 0.7, rnd(-1, 1) + dir[2]]), { blood: 'slag', amount: 1.5, speed: 3.6, wide: 0.6 });
+      for (let i = 0; i < 7; i++) Spill.burst(vadd(c, [rnd(-0.2, 0.2), rnd(-0.5, 0.4), rnd(-0.2, 0.2)]), vnorm([rnd(-1, 1) + dir[0], 0.7, rnd(-1, 1) + dir[2]]), { blood: 'bell', amount: 1.5, speed: 3.6, wide: 0.6 });
       G.light(c, [5, 1.6, 0.3], 8, 0.5);
     }
   }
 }
 
-if (typeof Wounds !== 'undefined')
+if (typeof Wounds !== 'undefined') {
+  // metal that has not made up its mind. An edge goes in deep and pulls it up in ridges on both sides
+  MATTER.dough = { c: [0.95, 0.34, 0.055], T: 0.008, rag: 0.24, lip: 0.017, rough: 0.35, n: 0.9, tex: 'SLAG', s: 4, soft: 1.45, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
   Wounds.body('casting', {
-    blood: 'slag',
+    blood: 'bell',
     // no skin on him to speak of: the same stuff all the way in, and brighter
-    inside: { is: 'slag', fat: [0.12, 0.05, 0.02, 0.004], flesh: [0.5, 0.12, 0.025], deep: [0.7, 0.2, 0.035, 0.02], glow: [2.0, 0.5, 0.06], fibre: 0.4, rough: 0.4, sss: 0.05, coat: 0.2, n: 1.2 },
-    tough: 1.1,
+    inside: { is: 'slag', fat: [0.4, 0.13, 0.03, 0.006], flesh: [0.75, 0.22, 0.035], deep: [0.95, 0.38, 0.06, 0.016], glow: [2.6, 0.85, 0.12], fibre: 0.55, rough: 0.35, sss: 0.05, coat: 0.3, n: 1.1 },
+    tough: 1.15,
     cleave: false,
   });
+}
 Bestiary.add('casting', {
   name: 'Misrun',
   cls: Casting,

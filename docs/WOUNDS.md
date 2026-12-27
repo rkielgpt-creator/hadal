@@ -19,7 +19,9 @@ Wounds.body('gleaner', {
 
 - **Surfaces** (`MATTER`): skin flesh cloth leather rope wood wax tar shell bone stone glass iron bronze slag silt.
 - **Insides** (`INSIDE`): meat drowned blubber jelly hollow wood rope wax marrow stone slag silt light. `fibre` is how stringy it is, `bone: [r, g, b, depth]` shows bone at the bottom of a cut deeper than `depth` metres.
-- **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag dust.
+- **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag bell dust. `slag` cools black, `bell` (bell metal) cools to bronze.
+- An act with `numb: 1` is never cut: things a creature owns that are not its body.
+- A creature may carry facts of its own in `this.wounds`, when they change from one moment to the next (`casting.js`: `where.at` says dough while he is hot and bronze when he is not).
 
 ## What happens by itself
 
