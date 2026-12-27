@@ -94,7 +94,7 @@ try {
           l = side(-0.75, 0.8, 1);
         Object.assign(R, { L: vnorm(vsub(l, at)), LC: [3.6, 3.5, 3.4], fogA: [0.1, 0.105, 0.11], fogB: [0.1, 0.105, 0.11], fogD: 0.0006 });
         Object.assign(R, { ambU: [0.3, 0.31, 0.33], ambD: [0.13, 0.12, 0.11], god: 0, exp: 1, sat: 1, con: 0.3, tintS: [0, 0, 0], tintH: [0, 0, 0] });
-        Object.assign(R, { rimK: 0.35, wet: 0.25, heat: 0, rain: 0, hurt: 0, silt: [0, 0, 0, 0] });
+        Object.assign(R, { rimK: 0.35, wet: 0.25, heat: 0, rain: 0, hurt: 0, silt: [0.076, 0.078, 0.08] });
         R.lights = [
           { p: side(1.1, 0.1, d * 1.2), c: vmul([1, 0.93, 0.85], d * d * 0.5), r: d * 5, v: 0 },
           { p: side(2.6, 0.5, d * 1.1), c: vmul([0.8, 1, 1.2], d * d * 0.9), r: d * 5, v: 0 },

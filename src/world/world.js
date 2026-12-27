@@ -179,7 +179,7 @@ const World = {
         });
       }
     }
-    statics.push({ name: 'terrain', kind: 'terr', mesh: this.meshes.terrain, m: m4() });
+    statics.push({ name: 'terrain', kind: 'terr', mesh: this.meshes.terrain, m: m4(), coat: (Regions.defs[this.region]?.terrain || {}).coat });
     for (const s of statics) if (s.kind === 'sway') Batches.enclose(s);
     this.statics = statics;
     // nearest first helps early depth rejection

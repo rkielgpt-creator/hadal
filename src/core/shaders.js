@@ -214,7 +214,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -281,10 +281,20 @@ void main(){
   float fp=max(length(bx),length(by))*float(textureSize(uDet,0).x);if(dt.b<mix(.20,.62*ign(gl_FragCoord.xy)+.02,smoothstep(1.2,5.,fp)))discard;}
  #endif
  #ifdef TERRAIN
+ float bare=0.,lain=0.;
  // the rock shows where its hollows are deeper than the ground's. No hollow is deeper than 1: where even that would not bring it out, do not ask for it
- if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);}metal=0.;
+ if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
  #endif
  vec3 n1=normalize(nm+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
+ #ifdef TERRAIN
+ // What lies about on the ground, in drifts that gather in hollows and at the foot of things. Every piece has a rank: a thin scatter shows the first
+ // of them whole and leaves out the rest, down to the shade they throw. Far off, where pieces are smaller than pixels, they count by their number
+ if(uCoat.z>0.){vec4 nz=texture(uCau,vP.xz*.045+.31);float cov=min(uCoat.z+((nz.b-.5)*1.5+(nz.a-.5)*.7)*uCoat.w+(1.-vK.r)*.45,1.)*(1.-bare)*smoothstep(.55,.85,n0.y);
+  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=textureGrad(uDet,vec3(g,uCoat.x),gx,gy);
+   float t=1.-.82*cov,la=length(gx),lb=length(gy),far=smoothstep(1.2,6.,max(min(la,lb),max(la,lb)*.35)*float(textureSize(uDet,0).x));lain=mix(clamp((c.b-t)/.035+.5,0.,1.),cov*.85,far);
+   float under=clamp((c.b*5.26-t)/(1.05-t),0.,1.)*step(c.b,.2)*(1.-far);float h=clamp(c.a,0.,1.)*3.;vec4 hue=h<1.?mix(uHues[0],uHues[1],h):h<2.?mix(uHues[1],uHues[2],h-1.):mix(uHues[2],uHues[3],h-2.);
+   alb=mix(alb*(1.-.55*under),mix(hue.rgb*mix(.5,1.2,smoothstep(.25,.85,c.b)),alb,.15),lain);rough=mix(rough,hue.a,lain);ao=mix(ao*(1.-.35*under),vK.r,lain);N=normalize(vR*normalize(nm+mix(dn*ds,vec3(c.x*2.-1.,0.,c.y*2.-1.),lain)));}}
+ #endif
  #endif
  if(!gl_FrontFacing)N=-N;
  vec3 Ng=normalize(vR*n0);
@@ -329,6 +339,9 @@ ${GORE.g}
  vec3 col=vec3(0);
  // clear wet skin over the surface: levels the small relief, adds its own tight highlight
  float coat=vF.x,fuzz=vF.y,thr=vF.z;${GORE.fc}
+ #ifdef TERRAIN
+ fuzz*=1.-lain;thr*=1.-lain;
+ #endif
  #ifdef REFL
  vec3 Nc=N;float ac=.05;
  #else

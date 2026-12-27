@@ -39,6 +39,7 @@ Object.assign(Regions.defs.shoal, {
     bank: { w: [3.2, 6], drop: 0.55 },
     wall: { h: [5, 11], steep: 0.9, rough: 0.7 },
     open: 0.45,
+    coat: { m: 'shingle', s: 0.7, much: 0.4, drift: 1, hues: [['#1f252b', 0.5], ['#49514e', 0.6], ['#a3967c', 0.62], ['#cf7f63', 0.5]] },
   },
   kit: [
     { m: 'rock1', role: ['wall', 'bank'], s: [1.5, 2.5], sink: [0.15, 0.4], lean: 10, yaw: 'any', weight: 2, solid: [[0, 0, 0.8]], lod: 18 },

@@ -416,6 +416,7 @@ class Hollow extends Walker {
       gripR: [-0.632 * s, 0.995 * s, 0.03 * s],
       gripL: [0.632 * s, 0.995 * s, 0.03 * s],
       held: true,
+      getUp: { low: 6, free: { x1: [0] } },
       left: K.left,
       loose: true,
       bulk: { size: s, trunk: 0.2, thigh: 0.14, head: K.helm === 'neck' ? 0.1 : 0.15 },
@@ -452,7 +453,15 @@ class Hollow extends Walker {
         }
     }
     if (K.pads === 'lead') this.rig.shoulder = [-0.25, 1.74, 0]; // over the lead
-    Object.assign(this.rig, { maul: { long: 1.03 * s, butt: 0.45 * s, wide: 0.22 * s }, pike: { butt: 0.72 * s } }[K.arm]);
+    Object.assign(
+      this.rig,
+      {
+        maul: { long: 1.03 * s, butt: 0.45 * s, wide: 0.22 * s, guard: [0.88 * s, 0.29 * s, 0.07 * s] },
+        pike: { butt: 0.72 * s, guard: [1.45 * s, 0.12 * s] },
+        fluke: { guard: [0.32 * s, 0.2 * s] },
+        stub: { guard: [0.2 * s, 0.19 * s] },
+      }[K.arm],
+    );
     this.dress(assets, row);
     this.lit = 0; // light he has taken, 1 .. 0
     this.glowK = 0;
