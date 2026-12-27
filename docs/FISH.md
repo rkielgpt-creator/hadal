@@ -19,6 +19,8 @@ fish: [{ kind: 'candle', n: 96, schools: 4, cruise: 0.55, ring: [1.2, 2.3], lure
 
 To make them bolt from something new, call `Fish.scare([x, y, z], metres, how much)`.
 
+They can be heard: a school close by flutters, bolts with a slap of tails, and a ray is heard once for every beat of its wings. `src/audio/wild.js` reads all of it from the swarms, and a new kind gets its pitch from its size.
+
 ## A new kind
 
 Add it to `FISHES`. For an ordinary fish give `top`, `low` and `wide`, its outline above, below and across at so much of its length, then `fins`, `tail` and the colours; `glow`, `lit`, `womb`, `lamps`, `gems` and `bars` are for what shines or is painted on it. With `wings: true` it is a ray: `front`, `rear` and `thick` along a wing, and `tail` for the whip. Each kind has a fine body for near by and a coarse one for the rest.

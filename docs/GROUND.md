@@ -16,6 +16,8 @@ coat: {
 },
 ```
 
+It is heard as well: a step on `litter` plays `underLitter` wherever some of it lies, so a new coat needs a sound of that name (docs/SOUND.md). If the noise by which it is spread changes in the shader, change `Snd.lies` in `src/audio/wild.js` with it.
+
 It gathers in hollows and at the foot of whatever stands there, because the mesh is darker in those places, and it stays off slopes and rock.
 
 ## How a coat is painted
