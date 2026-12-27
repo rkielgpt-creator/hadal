@@ -1,38 +1,46 @@
 // ───────────────────────── the Shoal of the First Fathom ─────────────────────────
 
-// ── Isaude, walking you through it. z = metres along the pilgrim road
+// ── Isaude, walking you through it. z = metres along the pilgrim road. She cannot see any of it: she hears it through the rope, or knows it of old.
+// Whatever she names here is named so that you would know it from the words alone
 Story.add({ who: 'isaude', radio: 1, on: 'walk', where: 'shoal', once: 1, pri: 5 }, [
-  { id: 'isa.shoal.saints', z: 20.5, text: 'See the saints with the lamps? [0.4] They were only meant to hold them a minute.', how: 'dry, sorry for them' },
-  { id: 'isa.shoal.sing', z: 6.5, pri: 6, text: 'Listen, Kit. [0.6] That’s a lullaby.', how: 'hushed, almost pleased' },
-  { id: 'isa.shoal.parts', on: 'shoal:two', pri: 6, text: 'More singers. Keep them in front of you.', how: 'low, quick' },
-  { id: 'isa.shoal.bell', z: 43, needs: '!fell.hermit', text: 'Hear that bell ahead? [0.4] Something’s living in it.', how: 'as if reading a house number' },
-  { id: 'isa.shoal.gate', z: 68, needs: '!fell.abbess', text: 'A wall of water. Can you get through?', how: 'wondering, then wry' },
+  { id: 'isa.shoal.saints', z: 20.5, text: 'See the stone saints? [0.4] Somebody asked them to hold a lamp for a minute, and never came back.', how: 'dry, sorry for them' },
+  {
+    id: 'isa.shoal.sing',
+    z: 6.5,
+    pri: 6,
+    now: 1,
+    text: 'Hear the singing? That’s a Chorister, lulling the drowned to sleep. It won’t want your lamp near them.',
+    how: 'hushed, a warning',
+  },
+  { id: 'isa.shoal.parts', on: 'shoal:two', pri: 6, text: 'More Choristers! Back up, and keep them all in front of you.', how: 'quick' },
+  { id: 'isa.shoal.bell', z: 43, needs: '!fell.hermit', text: 'Hear that bell? It’s fallen across the road, and something’s living in it, like a crab in a shell.', how: 'listening, uneasy' },
+  { id: 'isa.shoal.gate', z: 68, needs: '!fell.abbess', text: 'That wall of water is Ondrel’s front door. Walk up to it and it’ll part for you.', how: 'matter of fact' },
 ]);
 Story.add({ who: 'isaude', radio: 1, where: 'shoal', once: 1, pri: 8 }, [
-  { id: 'isa.shoal.lev', on: 'leviathan', text: 'Kit, something just swam over you. [0.6] How big was it?', how: 'a little afraid of the answer' },
-  { id: 'isa.shoal.stopped', on: 'kill:chorister', text: 'That poor singer. Who was the lullaby for?', how: 'relief, then a cold small thought' },
+  { id: 'isa.shoal.lev', on: 'leviathan', text: 'Kit! [0.4] Something enormous just swam over you. I felt it through the rope.', how: 'breath caught' },
+  { id: 'isa.shoal.stopped', on: 'kill:chorister', pri: 5, text: 'The singing’s stopped. [0.5] Let’s hope whoever it was for stays asleep.', how: 'relief, then a cold small thought' },
   {
     id: 'isa.hermit.start',
     on: 'boss:hermit:start',
-    text: 'Mind the claws under that bell!',
-    how: 'sharp warning',
+    text: 'It jumps, Kit! Roll clear as the bell comes down, then hit it before it gets up.',
+    how: 'sharp, quick',
   },
-  { id: 'isa.hermit.end', on: 'boss:hermit:end', seq: 1, wait: 2, text: 'I can hear you breathing again.', how: 'gentle' },
-  { id: 'isa.hermit.after', on: 'boss:hermit:end', seq: 2, text: 'Did you feel the sea drop when the bell went quiet?', how: 'uneasy' },
+  { id: 'isa.hermit.end', on: 'boss:hermit:end', seq: 1, wait: 2, text: 'You did it! [0.4] Sit down a minute. My heart’s going like a hammer.', how: 'gentle, out of breath herself' },
+  { id: 'isa.hermit.after', on: 'boss:hermit:end', seq: 2, text: 'Did you feel that? The sea’s dropped a little. [0.5] I think that bell was holding it up.', how: 'uneasy' },
   {
     id: 'isa.ondrel.before',
     on: 'boss:abbess:before',
-    text: 'Ondrel keeps this house. She was kind to me once. [0.6] When was that?',
+    text: 'This is Ondrel’s house. She nurses the drowned to sleep. [0.6] She was kind to me once. I can’t think when.',
     how: 'warm, then puzzled',
   },
   {
     id: 'isa.ondrel.start',
     on: 'boss:abbess:start',
-    text: 'She’s going for your lantern, Kit!',
-    how: 'urgent, working it out',
+    text: 'It’s your lantern she’s after. Don’t let her put it out!',
+    how: 'urgent',
   },
-  { id: 'isa.ondrel.phase', on: 'boss:abbess:phase', text: 'Kit, she’s frightened of you.', how: 'low' },
-  { id: 'isa.ondrel.end', on: 'boss:abbess:end', wait: 9, text: 'I heard her, Kit. [0.6] Whose faces did she see?', how: 'loyal, then unsettled' },
+  { id: 'isa.ondrel.phase', on: 'boss:abbess:phase', text: 'She’s opened her eyes. [0.4] Kit, she’s frightened of you.', how: 'low' },
+  { id: 'isa.ondrel.end', on: 'boss:abbess:end', wait: 9, text: 'All those drowned people, and she sat up with every one. [0.6] Go quietly past them, Kit.', how: 'loyal, sorry' },
 ]);
 
 // ── Ondrel, the Hadal Abbess. A night nurse the size of a chapel. She never raises her voice
@@ -50,7 +58,7 @@ Story.add({ who: 'ondrel', where: 'shoal', pri: 9 }, [
   { id: 'ond.again.4', on: 'boss:abbess:again', text: 'Come back to bed. I’ll sit with you.', how: 'kind, tired' },
   { id: 'ond.fight.1', on: 'boss:abbess:talk', text: 'Hush.', how: 'soft, very large' },
   { id: 'ond.fight.2', on: 'boss:abbess:talk', text: 'The dark can’t hurt you.', how: 'explaining it to you, gently' },
-  { id: 'ond.fight.3', on: 'boss:abbess:talk', text: 'I count them every night. I know these beds by heart.', how: 'proud of it' },
+  { id: 'ond.fight.3', on: 'boss:abbess:talk', text: 'I count my sleepers every night. Your light is waking them.', how: 'patient, wounded' },
   { id: 'ond.fight.4', on: 'boss:abbess:talk', text: 'Shut your eyes, dear. I’ll shut mine.', how: 'coaxing', needs: '!phase2' },
   { id: 'ond.phase', on: 'boss:abbess:phase', wait: 2.2, text: 'Very well. [0.7] I’ll open my eyes.', how: 'a tremor on the last word' },
   { id: 'ond.kill.1', on: 'boss:abbess:kill', text: 'There. [0.4] Rest now.', how: 'tucking you in' },
@@ -81,7 +89,7 @@ Story.add({ who: '', on: 'read', where: 'shoal' }, [
     id: 'shoal.rule',
     kind: 'stone',
     fixed: 1,
-    title: 'Cut into the foot of the beacon',
+    title: 'Rope signals, cut into the foot of the beacon',
     text: 'ONE PULL, GIVE ME LINE.\nTWO, TALK TO ME.\nTHREE, HAUL ME UP.\nNO PULL, CUT THE LINE.',
   },
   {
@@ -89,10 +97,10 @@ Story.add({ who: '', on: 'read', where: 'shoal' }, [
     kind: 'thing',
     fixed: 1,
     title: 'Notches, round the other side',
-    text: 'Fourteen neat notches in the stone.\nSomeone knelt to cut a fifteenth. The knife slipped twice.',
+    text: 'Fourteen neat notches, one for each diver who went down.\nBelow them somebody has cut a fifteenth. The knife slipped twice.',
     then: {
       needs: 'collar',
-      text: 'Fourteen neat notches.\nYou kneel. Your hand falls exactly on the fifteenth.',
+      text: 'Fourteen neat notches, one for each diver who went down.\nYou kneel by the fifteenth. Your hand falls exactly on the cut.',
     },
   },
   { id: 'shoal.tibb', kind: 'stone', title: 'On the plinth of a lamp saint', text: 'SAINT TIBB\nAsked to wait here.' },
@@ -109,13 +117,13 @@ Story.add({ who: '', on: 'read', where: 'shoal' }, [
     id: 'shoal.veils',
     kind: 'paper',
     title: 'Laundry of the House, pinned to a rib',
-    text: 'Veils, 40.\nVeils, torn, 6.\nVeils, torn from underneath, 2.',
+    text: 'Veils, 40.\nVeils, torn, 6.\nVeils, torn from the inside, 2.',
   },
   {
     id: 'shoal.row3',
     kind: 'paper',
     title: 'A sister’s note, folded into a veil',
-    text: 'The sleeper at the end of row three has been growing a face since Thursday.\nTry a lower key tonight.',
+    text: 'The sleeper at the end of row three has been growing a face since Thursday.\nSing a lower note tonight.',
   },
   {
     id: 'shoal.lamps',

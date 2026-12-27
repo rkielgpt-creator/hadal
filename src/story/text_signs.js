@@ -5,7 +5,7 @@
 // ── the stair
 Story.add({ who: '', on: 'read', where: 'stair' }, [
   { id: 'stair.wear', kind: 'thing', title: 'A worn step', text: 'Thousands of boots have worn a hollow in the stone. Every scuff leads down.' },
-  { id: 'stair.three', kind: 'stone', title: 'The old signpost', text: 'Three hands point down three roads.\nCHOIR. BREATH. HAMMER.\nSomeone chiselled off a fourth.' },
+  { id: 'stair.three', kind: 'stone', title: 'The old signpost', text: 'Three stone hands point down three roads.\nPARISH. KELP. FOUNDRY.\nThere was a fourth. Someone has chiselled it off.' },
   { id: 'stair.bottom', kind: 'chalk', title: 'Two hands in chalk', text: '“This way to the bottom.”\n“You said that at the last stair.”' },
   {
     id: 'stair.psalm',
@@ -556,7 +556,7 @@ Story.add({ who: '', on: 'read', fixed: 1 }, [
   },
   {
     id: 'shoal.bell', where: 'shoal', kind: 'brass', title: 'Stamped on the bell',
-    text: 'ONE PULL: MORE AIR.\nTWO PULLS: BRING ME UP.\nSomeone has scratched a third line. Three pulls: don’t.',
+    text: 'ONE PULL, MORE LINE.\nTWO, TALK TO ME.\nTHREE, HAUL ME UP.\nThere was a line about four pulls. Someone has filed it flat.',
   },
   {
     id: 'parish.organ', where: 'parish', kind: 'paper', title: 'The organist’s note',

@@ -4,7 +4,7 @@
 Story.add({ who: 'wick' }, [
   // the first time, wherever it is
   { id: 'wick.a1', text: 'Come closer. [0.5] Mind the inkwell. It’s the only one I’ve got.', how: 'the cough first. Then dry, exact, not unfriendly' },
-  { id: 'wick.a2', text: 'I’m Wick. You’ll be the Fathomer. May I feel your sleeve?', how: 'a clerk asking for papers' },
+  { id: 'wick.a2', text: 'I’m Wick. You’ll be one of the divers. May I feel your sleeve?', how: 'a clerk asking for papers' },
   {
     id: 'wick.a3',
     text: 'Someone’s taken this coat in at the shoulder. [1.2] Sit down, won’t you?',
@@ -16,11 +16,11 @@ Story.add({ who: 'wick' }, [
     how: 'explaining a filing system',
   },
   { id: 'wick.a5', text: 'I’m blind, so I can’t be tempted to improve on what you saw.', how: 'dry' },
-  { id: 'wick.a6', text: 'Knock once for yes, twice for no. When I offer words, knock for the one you like.', how: 'practical, kind' },
+  { id: 'wick.a6', text: 'You don’t say much, do you? Knock once for yes, twice for no. When I offer you words, knock at the right one.', how: 'practical, kind' },
   // the errand
-  { id: 'wick.e1', text: 'Three pages washed out of my log. One to the Shoal, one to the Parish, one to the Kelp.', how: 'offhand' },
-  { id: 'wick.e2', needs: 'page.held<3', text: 'Look for a blue flame off the main road. My handwriting’s small and square.', how: 'matter of fact, precise' },
-  { id: 'wick.e3', text: 'Bring them to any of my tables. Nacre for the first two, brass dividers for the third.', how: 'a clerk stating his terms' },
+  { id: 'wick.e1', text: 'Three pages of my log were washed away. One’s on the Shoal, one’s in the Parish, one’s in the Kelp.', how: 'offhand' },
+  { id: 'wick.e2', needs: 'page.held<3', text: 'Each one lies by a small blue flame, off the main road. My handwriting’s small and square.', how: 'matter of fact, precise' },
+  { id: 'wick.e3', text: 'Bring them to me at any of my tables. I’ll pay nacre for the first two, and give you my brass dividers for the third.', how: 'a clerk stating his terms' },
   // saying it back, every time
   { id: 'wick.z1', text: 'I’ve added the new roads. One knock to say I’ve got them right?', how: 'a familiar ritual' },
   { id: 'wick.z2', text: 'There. In ink.', how: 'pen down' },
@@ -28,9 +28,9 @@ Story.add({ who: 'wick' }, [
   { id: 'wick.z4', text: 'Mind where you tread. The ink’s still wet.', how: 'dry' },
   // the second refuge
   { id: 'wick.b1', text: 'I’ve moved the ink. You can sit down safely this time.', how: 'modest pride' },
-  { id: 'wick.b2', text: 'I know that clink. You’ve been collecting sounding weights.', how: 'approving' },
-  { id: 'wick.b3', text: 'I do like hearing a pair of boots coming back up for once.', how: 'genuine relief' },
-  { id: 'wick.b4', text: 'The woman on your line. Does she sound well?', how: 'too casual' },
+  { id: 'wick.b2', text: 'I know that clink. You’ve found one of the sounding weights.', how: 'approving' },
+  { id: 'wick.b3', text: 'I do like hearing a pair of boots come back for once.', how: 'genuine relief' },
+  { id: 'wick.b4', text: 'The woman on your rope. Does she sound well?', how: 'too casual' },
   { id: 'wick.b5', text: 'Good. She always needed somebody to fuss over.', how: 'fond before he can stop it' },
   { id: 'wick.b6', text: 'No? [0.6] It’s a long way for a voice to carry.', how: 'careful' },
   { id: 'wick.b7', text: 'One more thing. Does she ever hum?', how: 'not looking up' },
@@ -40,7 +40,7 @@ Story.add({ who: 'wick' }, [
   { id: 'wick.c1', text: 'Both weights! I heard you coming a mile off.', how: 'dry' },
   {
     id: 'wick.c2',
-    text: 'With those two weights you can ring for home at the right arch on the Sounding Stair.',
+    text: 'Take them to the Sounding Stair, and ring the bell in the right-hand arch. It’ll take you home.',
     how: 'careful, in no hurry to say goodbye',
   },
   { id: 'wick.c3', text: 'No hurry, though. [0.8] I’d be glad of the company.', how: 'squaring his papers' },
@@ -49,7 +49,7 @@ Story.add({ who: 'wick' }, [
   { id: 'wick.h2', text: 'The chart’s just where you left it. So am I.', how: 'about the chart, one hand flat on it' },
   { id: 'wick.h3', text: 'Sit down. I’ve had my pen ready for hours.', how: 'he has been waiting' },
   // things you can do at his table
-  { id: 'wick.t.chart1', text: 'See the marks on the chart? You can set a course for any one of them.', how: 'dry, admiring' },
+  { id: 'wick.t.chart1', text: 'Feel those marks on the chart? Choose one, and your needle will point the way to it.', how: 'dry, admiring' },
   { id: 'wick.t.chart2', text: 'I left one patch blank on purpose. Don’t ask where. I’d have to mark it.', how: 'guarding something' },
   {
     id: 'wick.t.chart3',
@@ -58,16 +58,16 @@ Story.add({ who: 'wick' }, [
   },
   {
     id: 'wick.t.wick1',
-    text: 'That’s how I got my name. It grew my second winter here. I’ve never lit it.',
+    text: 'This wick grew out of my head, my second winter down here. That’s how I got the name. I’ve never lit it.',
     how: 'answering the usual question',
   },
   { id: 'wick.t.wick2', text: 'Always the wick! Nobody ever asks about my eyes.', how: 'aggrieved' },
-  { id: 'wick.t.line1', text: 'Two pulls. “Talk to me.” [0.7] Go on, I’ll give you a little quiet.', how: 'very still' },
+  { id: 'wick.t.line1', text: 'Two pulls. That means “Talk to me.” [0.7] Go on. I’ll keep quiet while she answers.', how: 'very still' },
   { id: 'wick.t.line2', text: 'You still ask her to talk to you. [0.8] Good. So would I.', how: 'quiet' },
   { id: 'wick.t.floor1', text: 'How far to the bottom? There’s a column for that in my ledger. Still blank.', how: 'dry' },
   {
     id: 'wick.t.floor2',
-    text: 'They all said you’d feel the bottom before you saw it. [0.8] On the way down, mind.',
+    text: 'Every diver told me you feel the bottom before you see it. [0.8] That was on the way down, mind.',
     how: 'dry, then not',
   },
   { id: 'wick.t.eyes', text: 'I could see once. Then I gave it up. Like sugar.', how: 'as if it were nothing' },

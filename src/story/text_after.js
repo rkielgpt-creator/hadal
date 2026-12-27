@@ -97,7 +97,7 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', needs: 'cut', pri: 2 }, [
   {
     id: 'isa.x.tug.18',
     once: 1,
-    text: 'Nine hundred miles from here, I’ve just felt your first step.',
+    text: 'Nine hundred miles away, a part of me has only just felt your first step.',
     how: 'pleased. She has no idea how that sounds',
   },
   {

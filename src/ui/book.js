@@ -158,7 +158,7 @@ const Plates = {
 Object.assign(UI, {
   SECTIONS: [
     ['people', 'People', 'talk', 'Wick keeps a page for each person you meet.'],
-    ['keepers', 'Keepers', 'bell', 'Defeat a keeper to read Wick’s account of them.'],
+    ['keepers', 'Keepers', 'bell', 'Face a keeper, and Wick notes what he knows of how they fight. Defeat them, and he tells you who they were.'],
     ['creatures', 'Creatures', 'lock', 'Wick adds a sketch or a note when you encounter a creature.'],
     ['places', 'Places', 'chart', 'Each new region gets a page of its own.'],
     ['last', 'Last pages', 'last', 'Fourteen went before you. Each fallen Hollow leaves a page from a sounding book.'],
