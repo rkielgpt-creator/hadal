@@ -210,7 +210,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -243,7 +243,7 @@ void clothPaint(inout vec3 alb,inout float rough,inout float metal,inout float e
  float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao=mix(.55,1.,smoothstep(0.,.35,u.y));}
 #endif
 // dx, dy: the slopes of p, taken by the caller where every pixel passes
-vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);
+vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);dx+=dx*uMip.y;dy+=dy*uMip.y;
  if(w.x>.04){vec4 a=textureGrad(uDet,vec3(p.zy,l),dx.zy,dy.zy);vec2 t=a.xy*2.-1.;dn+=vec3(0.,t.y,t.x)*w.x;r+=a*w.x;}
  if(w.y>.04){vec4 a=textureGrad(uDet,vec3(p.xz,l),dx.xz,dy.xz);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
  if(w.z>.04){vec4 a=textureGrad(uDet,vec3(p.xy,l),dx.xy,dy.xy);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
@@ -255,7 +255,7 @@ void main(){
  vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
  #ifdef PIC
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
- if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.)),b=texture(uPic,vec3(vPc,1.));nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
+ if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
  #endif
  #ifdef ART
  // a cloth that brings its own picture: art = colour and coverage, art2 = rough, metal, glow, height
@@ -649,6 +649,36 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,u
  vec3 y=a_(h),a=max(lo,m1-sd*mix(1.15,.85,body)),b=min(hi,m1+sd*mix(1.15,.85,body)),cc=(a+b)*.5,e=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/e);float mx=max(r.x,max(r.y,r.z));if(mx>1.)y=cc+d/mx;
  float mv=length((v-uv)*n),k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,.80,body);o=vec4(b_(mix(m,y,k)),1.);if(!(o.r>=0.))o=vec4(c.rgb,1.);}
 // Preserve identical history while the transparent pass edits only the display.
+void main(){resolveHistory();history=o;}`;
+// ─── the same, into a larger picture than the one that was drawn (R.up). Every pixel of the large one takes what the small one
+// has near it, the nearer the more, and keeps the weight of all it has gathered in the history's alpha: a pixel that lost its past
+// starts from the smooth small picture and is sharp again within a few frames. The shake has more places to stand (R.shake), and the
+// history is read where the pixel itself was, not where the shaken sample was
+const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;
+vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
+vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
+void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize(uH,0)),ph=1./nh,rr=nh*px;
+ // the sample nearest this pixel, and how far off it stands, in pixels of the large picture
+ vec2 sp=(uv+uJit)*n,ce=floor(sp)+.5,d0=ce-sp,su=ce*px,e=d0*rr;vec4 c=texture(uC,su);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a,w=exp(-uUp.x*dot(e,e)),ws=w;vec3 cur=m*w;
+ #ifdef HQ
+ const int K=8;vec2 D[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),vec2(1,1),vec2(-1,1),vec2(1,-1),vec2(-1,-1));
+ #else
+ const int K=4;vec2 D[4]=vec2[4](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1));
+ #endif
+ float z=texture(uZ,su).r;vec2 zo=vec2(0.);
+ for(int i=0;i<K;i++){vec4 t=texture(uC,su+D[i]*px);vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;if(i<4){float q=texture(uZ,su+D[i]*px).r;if(q<z){z=q;zo=D[i]*px;la=t.a;}}}
+ float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));cur/=ws;
+ vec3 soft=texture(uC,uv+uJit).rgb;
+ int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(soft,0.);return;}
+ vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
+ if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(soft,0.);return;}
+ vec3 h;float W;
+ {vec2 p=v*nh-.5,f=fract(p);p=floor(p)+.5;vec2 g=1.-f,w0=uUp.w*f*g*g,w3=uUp.w*f*f*g,w1=1.+f*f*((uUp.w+2.)*f-uUp.w-3.),w2=1.-w0-w1-w3,w=w1+w2,t1=(p+w2/w)*ph,t0=(p-1.)*ph,t3=(p+2.)*ph;vec4 mid=texture(uH,t1);W=mid.a;
+  vec4 a=vec4(texture(uH,vec2(t1.x,t0.y)).rgb,1.)*w.x*w0.y+vec4(texture(uH,vec2(t0.x,t1.y)).rgb,1.)*w0.x*w.y+vec4(mid.rgb,1.)*w.x*w.y+vec4(texture(uH,vec2(t3.x,t1.y)).rgb,1.)*w3.x*w.y+vec4(texture(uH,vec2(t1.x,t3.y)).rgb,1.)*w.x*w3.y;h=max(a.rgb/a.a,0.);}
+ vec3 y=a_(h),a=max(lo,m1-sd*mix(1.15,.85,body)),b=min(hi,m1+sd*mix(1.15,.85,body)),cc=(a+b)*.5,ex=max((b-a)*.5,1e-4),d=y-cc,r=abs(d/ex);float mx=max(r.x,max(r.y,r.z));if(mx>1.){y=cc+d/mx;W/=mx;}
+ float mv=length((v-uv)*nh),k=uK*mix(1.,.86,clamp(mv*.12,0.,1.))*mix(1.,.80,body);W=min(W,uUp.y*k/(1.-k));
+ cur=mix(a_(soft),cur,clamp(W*uUp.z,0.,1.));
+ o=vec4(b_(mix(y,cur,ws/(W+ws))),W+ws);if(!(o.r>=0.))o=vec4(soft,0.);}
 void main(){resolveHistory();history=o;}`;
 // ─── bloom
 const FS_DOWN = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform float uFirst;vec3 s(vec2 p){return min(texture(uC,p).rgb,vec3(40.));}

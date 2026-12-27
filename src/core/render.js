@@ -40,6 +40,11 @@ const R = {
   t: 0,
   frame: 0,
   scaleMul: 1,
+  outMul: 0, // the shown picture's pixels, as scaleMul is the drawn one's; 0: the same
+  mip: [0, 0],
+  mip0: [0, 0],
+  mipK: 1,
+  UP: [2.3, 0.8, 0.5, -0.5],
   water: [-60, -30, 60, 150],
   init(q) {
     this.q = q;
@@ -96,6 +101,7 @@ const R = {
     P.occ = new Program('contact', VS_OCC, FS_OCC);
     P.comp = new Program('comp', FSV, FS_COMP);
     if (this.Q.taa) P.taa = new Program('taa', FSV, FS_TAA, this.Q.hq ? 'HQ=1' : '');
+    if (this.Q.taa && caps.half) P.tsr = new Program('tsr', FSV, FS_TSR, this.Q.hq ? 'HQ=1' : '');
     P.vblur = new Program('vblur', FSV, FS_VBLUR);
     P.down = new Program('down', FSV, FS_DOWN);
     P.up = new Program('up', FSV, FS_UP);
@@ -148,20 +154,28 @@ const R = {
     const s = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
       w = max(64, round(cw * s)),
       h = max(64, round(ch * s));
-    if (this.main && this.main.w === w && this.main.h === h && this.cw === cw && this.ch === ch) return;
+    // the picture that is shown may be larger than the one that is drawn: W,H is the shown one, gathered from several drawn ones (FS_TSR)
+    const S = this.P.tsr ? min(1, sqrt((this.Q.px * max(this.outMul || 0, this.scaleMul)) / (cw * ch))) : s,
+      W = max(w, round(cw * S)),
+      H = max(h, round(ch * S));
+    if (this.main && this.main.w === w && this.main.h === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch) return;
     this.cw = cw;
     this.ch = ch;
     this._rf = 0;
+    this.up = W > w || H > h ? (W * H) / (w * h) : 0;
     for (const k of ['main', 'comp', 'ldr', 'vol', 'vol2', 'refl', 'occ', 'hisA', 'hisB']) this[k] && this[k].free();
+    this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
     this.main = new Target(w, h, { depth: 'tex' });
-    this.comp = new Target(w, h);
-    this.ldr = new Target(w, h, { color: { ifmt: gl.RGBA8 } });
+    // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
+    this.comp = new Target(W, H);
+    this.lit_ = this.up ? new Target(w, h) : this.comp;
+    this.ldr = new Target(W, H, { color: { ifmt: gl.RGBA8 } });
     this.hisA = this.hisB = null;
     this.hisOk = 0;
     if (this.Q.taa) {
-      this.hisA = new Target(w, h);
-      this.hisB = new Target(w, h);
+      this.hisA = new Target(W, H);
+      this.hisB = new Target(W, H);
       this.dual = this.resolveTargets();
     }
     this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
@@ -169,8 +183,8 @@ const R = {
     this.vol2 = new Target(w / this.Q.vd, h / this.Q.vd);
     this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
     this.chain = [];
-    let a = w,
-      b = h;
+    let a = W,
+      b = H;
     for (let i = 0; i < 6; i++) {
       a = max(2, a >> 1);
       b = max(2, b >> 1);
@@ -186,7 +200,7 @@ const R = {
     this.onlyColor = [gl.COLOR_ATTACHMENT0];
     for (const t of [this.hisA, this.hisB]) {
       t.bind();
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.main.c.t, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (this.up ? this.comp : this.main).c.t, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t.c.t, 0);
       gl.drawBuffers(both);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
@@ -286,6 +300,7 @@ const R = {
       .set('uFrm', this.frm || 0)
       .set('uRef', this.refl.c)
       .set('uRes', this.main.w, this.main.h)
+      .set('uMip', this.mip[0], this.mip[1])
       .set('uDet', TEX.det)
       .set('uBall', this.ballA)
       .set('uBn', this.ballN)
@@ -539,7 +554,10 @@ const R = {
     this.mvN = 0;
     this.main.bind(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
+    // a small picture that will be shown large asks its textures for the detail of the large one
+    if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
     this.tally('main', () => this.drawScene('', J.VP, c.pos));
+    this.mip = this.mip0;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
     gl.enable(gl.BLEND);
@@ -581,7 +599,7 @@ const R = {
     this.vol2.bind(1);
     P.vblur.use().set('uV', this.vol.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
     fsTri();
-    this.comp.bind(1);
+    this.lit_.bind(1);
     P.comp.use().set('uC', this.main.c).set('uO', this.occ.c).set('uV', this.vol2.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
     fsTri();
     const color = this.addUp(c, J);
@@ -658,7 +676,8 @@ const R = {
       J.x = J.y = 0;
       return J;
     }
-    const i = (this.frame % 8) + 1,
+    // the larger the shown picture beside the drawn one, the more places the shake needs to fill it
+    const i = (this.frame % (this.up ? min(32, round(8 * this.up)) : 8)) + 1,
       ha = (n, b) => {
         let f = 1,
           r = 0;
@@ -718,16 +737,15 @@ const R = {
     return id;
   },
   addUp(c, J) {
-    if (!this.hisA || this.noTaa) return this.comp.c;
+    if (!this.hisA || this.noTaa) return this.up ? this.enlarge() : this.comp.c;
     const cut = !this._pVP || vdist(this._pE, c.pos) > 2.5 || vdot(this._pF, c.fwd) < 0.6; // a cut in the film: start afresh
     this.hisB.bind(!this.dual);
     if (this.dual) {
       gl.drawBuffers(this.both);
       gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.both);
     }
-    this.P.taa
-      .use()
-      .set('uC', this.comp.c)
+    (this.up ? this.P.tsr.use().set('uUp', this.UP) : this.P.taa.use())
+      .set('uC', this.lit_.c)
       .set('uH', this.hisA.c)
       .set('uZ', this.main.d)
       .set('uRe', m4mul(this._pVP || c.VP, J.I))
@@ -753,7 +771,15 @@ const R = {
     this._pVP = c.VP;
     this._pE = c.pos.slice();
     this._pF = c.fwd.slice();
-    return this.dual ? this.main.c : this.comp.c;
+    return this.dual && !this.up ? this.main.c : this.comp.c;
+  },
+  // no history to gather from (R.noTaa): the drawn picture is only stretched
+  enlarge() {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.lit_.f);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.comp.f);
+    gl.blitFramebuffer(0, 0, this.lit_.w, this.lit_.h, 0, 0, this.comp.w, this.comp.h, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    this.comp.bind();
+    return this.comp.c;
   },
   sky(I, eye) {
     const p = this.P.sky.use();
