@@ -3,7 +3,7 @@
 // parts into drops as a real one does. Beads that reach the ground become a stain there. All of it lives in fixed arrays; nothing is made in a fight.
 // what runs out of things. col, c2: its colour and the threads in it; glow; op: how solid it looks (brine only tints what is under it); run: how readily
 // it runs down skin; g: weight; lift: small drops turn and rise after this long; hold: how far a thread stretches before it parts (m);
-// spread: how wide it lies; dry: seconds until a stain is only a stain
+// spread: how wide it lies; dry: seconds until a stain is only a stain, and if it is hot, until it is cold
 const SPILLS = {
   brine: { is: 'brine', col: [0.018, 0.058, 0.054], c2: [0.125, 0.0058, 0.005, 1], glow: 0.25, op: 0.45, run: 1, g: 9.5, lift: 0.5, hold: 0.16, spread: 1.2, dry: 40, roe: 0.3 },
   blood: { is: 'blood', col: [0.11, 0.0045, 0.0035], c2: [0.03, 0.0012, 0.001, 0.5], glow: 0, op: 0.94, run: 1, g: 9.8, hold: 0.18, spread: 1, dry: 60 },
@@ -14,7 +14,7 @@ const SPILLS = {
   silt: { is: 'silt', col: [0.2, 0.19, 0.15], glow: 0, op: 1, rough: 0.95, run: 0.7, g: 8.5, hold: 0, spread: 0.9, dry: 0, dust: 1 },
   light: { is: 'light', col: [0.12, 0.42, 0.5], c2: [0.7, 0.9, 0.9, 0.7], glow: 3.2, op: 0.6, run: 0.5, g: 4, lift: 0.22, all: 1, hold: 0.3, spread: 1, dry: 12 },
   ink: { is: 'ink', col: [0.004, 0.004, 0.009], c2: [0.025, 0.012, 0.045, 0.7], glow: 0, op: 1, run: 0.8, g: 3.5, lift: 0.12, all: 1, hold: 0.5, spread: 1.3, dry: 60, cloud: 1 },
-  slag: { is: 'slag', col: [1.0, 0.3, 0.05], c2: [0.05, 0.02, 0.015, 0.8], glow: 3, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 5, hot: 1, thick: 1.2 },
+  slag: { is: 'slag', col: [1.0, 0.13, 0.012], c2: [0.05, 0.02, 0.015, 0.8], glow: 1.8, op: 1, rough: 0.5, run: 0.7, g: 9.8, hold: 0.25, spread: 0.6, dry: 7, hot: 1, thick: 1.2 },
   dust: { is: 'dust', col: [0.42, 0.38, 0.31], glow: 0, op: 1, rough: 1, run: 0, g: 6, hold: 0, spread: 0.7, dry: 0, dust: 1 },
 };
 const SPILL_ID = Object.keys(SPILLS);
@@ -58,6 +58,8 @@ void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r)
  float glo=1.-rgh;float sp=pow(max(dot(N,H),0.),mix(12.,160.,glo));vec3 spec=L0*sp*1.6*glo;
  for(int i=0;i<uPN&&i<4;i++){vec3 l=uPL[i].xyz-vW;float d2=dot(l,l),R_=uPL[i].w;if(d2>R_*R_)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(R_*R_),2.),0.,1.);vec3 lc=uPC[i].rgb*wn*wn/(d2+.09);col+=c*lc*(max(dot(N,l),0.)*.34+.12*pow(max(dot(-V,l),0.),3.)*(1.-op*.6));spec+=lc*pow(max(dot(N,normalize(l+V)),0.),mix(10.,140.,glo))*.9*glo;}
  float F=.03+.97*pow(1.-nv,5.);spec+=textureLod(uEnv,reflect(-V,N),1.5).rgb*F*(.2+.8*sh)*glo;col+=c*vC.w*(1.+n);
+  // molten: gold where it is thick, sullen red at the edges, with a skin of clinker forming on it as it goes
+ if(vC.w>1.5&&vC.r>vC.b*4.){float T=vD.x<-1.5?clamp(.28+up*.8,0.,1.)*(1.-.62*vD.w):.36+.64*up,cr=texture(uCau,vec2(vQ.x*3.1+vD.y*11.,vQ.y*2.3-vD.y*5.)).a+n*.5;T*=1.-.72*smoothstep(.5,.62,cr);col=(mix(vec3(.2,.007,.0006),vec3(1.5,.23,.012),T*T)+vec3(1.4,.7,.12)*pow(T,8.))*vC.r*vC.w*.6+c*.1;spec*=.35;}
  float a=mix(op,1.,F*.7*glo)*vG.w*soft;float dist=length(vW-uEye);float fg=exp(-pow(dist*uFogD*.45,1.2));a*=smoothstep(.12,.5,dist);o=vec4((col*mix(op,1.,.25)*vG.w*soft+spec*vG.w*soft)*fg,a*fg);}`;
 // ───── the ground remembers. One window of ground follows the hero; a mark is a small picture stamped into it. x,z wrap, so nothing is ever copied
 const STAIN_M = 24; // metres across
@@ -81,8 +83,12 @@ void main(){vec2 p=vQ*1.5;p.x*=vD.z;float s=vB.y*61.,k=vB.x,a=0.,hh=0.;vec2 n=nz
  else {float x=p.x/vD.z;float wd=.55+.25*m.x;a=smoothstep(wd,wd-.25,abs(p.y+n.x*.35))*smoothstep(1.4,1.0,abs(x))*smoothstep(-.18,.12,nz(vec2(p.y*.9+s,p.x*.05)).x+.08);hh=a*.1;} // something dragged
  a*=vC.w;if(a<.004)discard;vec3 col=vC.rgb;float br=smoothstep(-.1,.35,n.y+m.y);if(k<1.5)col*=1.-.4*br;
  o=vec4(col*a,a);w=vec4(vB.w*a,(.5+.5*hh)*a,vD.x*a,a);}`;
+// what lies there hot goes cold: a little is taken from the heat of every mark at once
+const FS_COOL = `out vec4 o;uniform float uK;void main(){o=vec4(0.,0.,uK,0.);}`;
 const Stains = {
   on: false,
+  heat: 0, // seconds until the last of them is cold
+  cool: 0,
   N: 1024,
   c: [0, 0],
   max: 480,
@@ -101,8 +107,11 @@ const Stains = {
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     gl.viewport(0, 0, N, N);
     this.clear(0, 0, N, N);
+    this.fw = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fw);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.wet.t, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // each mark: x z radius angle | kind seed growth gloss | r g b strength | - - long tail
+    // each mark: x z radius angle | kind seed growth gloss | r g b strength | heat, when it fell, long, tail
     this.d = new Float32Array(this.max * 16);
     this.e = new Float32Array(256 * 16); // small drops: stamped once and not remembered, or they would crowd out everything else
     this.en = 0;
@@ -150,7 +159,8 @@ const Stains = {
       this.new_ = min(this.new_ + 1, this.max);
     }
     const c2 = s && s.c2,
-      m = c2 ? (kind === 1 && s.op < 0.6 ? 0.6 : 0.35) + 0.5 * random() * min(1, c2[3] === undefined ? 1 : c2[3]) : 0;
+      hot = s && s.hot,
+      m = hot ? 0.97 + 0.03 * random() : c2 ? (kind === 1 && s.op < 0.6 ? 0.6 : 0.35) + 0.5 * random() * min(1, c2[3] === undefined ? 1 : c2[3]) : 0;
     d[i] = x;
     d[i + 1] = z;
     d[i + 2] = r;
@@ -162,7 +172,9 @@ const Stains = {
     const lit = kind === 1 && s && s.op < 0.6 && !s.burns ? 1.6 : 1; // a thin pool still has to be seen on black stone
     for (let k = 0; k < 3; k++) d[i + 8 + k] = Math.sqrt(sat(lit * (c2 ? lerp(c[k], c2[k], m) : c[k])));
     d[i + 11] = o.k === undefined ? (s ? 0.35 + 0.65 * s.op : 1) : o.k;
-    d[i + 12] = s ? s.glow : 0;
+    d[i + 12] = hot && kindWet(o.kind) ? (kind === 1 ? 1 : min(0.95, 0.5 + r * 7)) : 0;
+    d[i + 13] = G.time;
+    if (d[i + 12]) this.heat = max(this.heat, SPILLS.slag.dry * d[i + 12] + 0.5);
     d[i + 14] = o.long || 1;
     d[i + 15] = o.tail === undefined ? (kind === 2 ? 11 : 0) : o.tail;
     return small ? undefined : i;
@@ -197,6 +209,29 @@ const Stains = {
     for (let k = 0; k < 16; k++) this.b[o + k] = d[i + k];
     this.b[o] = x0;
     this.b[o + 1] = z0;
+    if (d[i + 12]) this.b[o + 12] = max(0, d[i + 12] - (G.time - d[i + 13]) / SPILLS.slag.dry);
+  },
+  chill(dt) {
+    if (this.heat <= 0) return;
+    this.heat -= dt;
+    this.cool += dt;
+    const k = ((this.cool / SPILLS.slag.dry) * 255) | 0; // the picture holds 255 steps
+    if (k < 3) return;
+    this.cool -= (k / 255) * SPILLS.slag.dry;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fw);
+    gl.viewport(0, 0, this.N, this.N);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+    gl.colorMask(false, false, true, false);
+    R.P.cool.use().set('uK', k / 255);
+    fsTri();
+    gl.colorMask(true, true, true, true);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },
   draw(n) {
     if (!n) return;
@@ -245,10 +280,23 @@ const Stains = {
         p.last = i;
       }
     }
+    // the two nearest that are still hot light what is round them
+    if (this.heat > 0) {
+      let n = 0;
+      for (let j = this.pools.length - 1; j >= 0 && n < 2; j--) {
+        const p = this.pools[j],
+          s = spillOf(p.blood),
+          k = s.hot ? sat(1.15 - (p.t = p.t > p.time ? p.t + dt : p.t) / (p.time + s.dry * 0.8)) : 0;
+        if (k < 0.05 || p.r < 0.15) continue;
+        n++;
+        G.light([p.x, World.height(p.x, p.z) + 0.3, p.z], [2.2 * k * k, 0.6 * k * k, 0.1 * k * k], 2.4 + p.r * 2, 0.06);
+      }
+    }
   },
   // before the picture is drawn
   flush(cx, cz) {
     if (!this.on) return;
+    this.chill(G.dt);
     const S = STAIN_M,
       N = this.N,
       px = S / N,
@@ -324,6 +372,7 @@ const Stains = {
   wipe() {
     this.n = this.at = this.new_ = this.en = 0;
     this.pools.length = 0;
+    this.heat = this.cool = 0;
     this.c[0] = 1e6;
   },
 };

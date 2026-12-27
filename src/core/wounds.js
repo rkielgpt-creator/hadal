@@ -2728,6 +2728,7 @@ const Gore = {
   programs(P) {
     P.bead = new Program('bead', VS_BEAD, FS_BEAD);
     P.stamp = new Program('stamp', VS_STAMP, FS_STAMP);
+    P.cool = new Program('cool', FSV, FS_COOL);
     P.chip = new Program('chip', VS_CHIP, FS_CHIP, R.Q.hq ? 'HQ=1' : '');
     P.wall = new Program('wall', VS_WALL, FS_WALL);
     P.lens = new Program('lens', VS_LENS, FS_LENS);

@@ -127,9 +127,9 @@ const PEN_MOVES = {};
     [0, { ...PEN_BALL, ...{ hipR: [0, 0, 0] } }],
     [0.16, { ...PEN_BALL, curl: 0.9 }],
     [0.55, { ...PEN_KNEEL, back: [30, 0, 0], neck: 6, head: [0, 0, 0], jaw: 10, L: [0.44, 1.0, 0.2], R: [-0.46, 0.98, 0.18], elL: 60, elR: 60, curl: 0, flare: 26, fire: 0.7 }],
-    [0.95, { ...PEN_KNEEL, back: [-6, 0, 0], neck: -14, head: [-26, 0, 0], jaw: 8, L: [0.05, 1.2, 0.3], R: [-0.055, 1.2, 0.28], elL: 84, elR: 84, pray: 1, curl: 0, flare: 10, fire: 1 }],
-    [2.2, { ...PEN_KNEEL, back: [2, 0, 3], neck: -8, head: [-18, 0, -4], L: [0.05, 1.17, 0.3], R: [-0.055, 1.17, 0.28], elL: 84, elR: 84, pray: 1, fire: 1 }],
-    [3.1, { ...PEN_KNEEL, back: [-10, 0, -2], neck: -16, head: [-34, 0, 3], jaw: 14, L: [0.05, 1.26, 0.3], R: [-0.055, 1.26, 0.28], elL: 86, elR: 86, pray: 1, fire: 1, flare: 16 }],
+    [0.95, { ...PEN_KNEEL, back: [-6, 0, 0], neck: -14, head: [-26, 0, 0], jaw: 8, L: [0.115, 1.2, 0.3], R: [-0.01, 1.19, 0.29], elL: 84, elR: 84, pray: 1, curl: 0, flare: 10, fire: 1 }],
+    [2.2, { ...PEN_KNEEL, back: [2, 0, 3], neck: -8, head: [-18, 0, -4], L: [0.115, 1.17, 0.3], R: [-0.01, 1.16, 0.29], elL: 84, elR: 84, pray: 1, fire: 1 }],
+    [3.1, { ...PEN_KNEEL, back: [-10, 0, -2], neck: -16, head: [-34, 0, 3], jaw: 14, L: [0.115, 1.26, 0.3], R: [-0.01, 1.25, 0.29], elL: 86, elR: 86, pray: 1, fire: 1, flare: 16 }],
     [3.34, { ...PEN_KNEEL, back: [-22, 0, 0], neck: -20, head: [-30, 0, 0], jaw: 34, L: [0.62, 1.3, 0.06], R: [-0.64, 1.3, 0.04], elL: 90, elR: 90, pray: 0, fire: 1.3, flare: 38 }], // amen
     [3.7, { ...PEN_KNEEL, hip: [0, -0.36, 0], back: [30, 0, 0], neck: 8, head: [-20, 0, 0], jaw: 6, L: [0.4, 0.96, 0.14], R: [-0.42, 0.9, 0.12], fire: 0, flare: 0 }],
     [4.5, all],
@@ -154,9 +154,9 @@ const PEN_MOVES = {};
     [0, all],
     [0.22, { hip: [0, -0.1, -0.1], back: [-18, 8, 4], neck: -10, head: [-24, 0, 10], jaw: 40, L: [0.6, 1.2, 0.0], R: [-0.6, 1.16, -0.04], elL: 90, elR: 90, flare: 40, fire: 1.4, curl: 0 }],
     [0.8, { ...PEN_KNEEL, back: [22, 0, 0], neck: 10, head: [8, 0, 0], jaw: 16, L: [0.34, 0.9, 0.24], R: [-0.36, 0.86, 0.22], elL: 60, elR: 60, flare: 14, fire: 1.1, curl: 0 }],
-    [1.6, { ...PEN_KNEEL, back: [4, 0, 0], neck: -4, head: [-16, 0, 0], jaw: 6, L: [0.05, 1.18, 0.29], R: [-0.055, 1.18, 0.27], elL: 84, elR: 84, pray: 1, flare: 4, fire: 0.8, curl: 0 }],
-    [2.5, { ...PEN_KNEEL, hip: [0, -0.45, -0.05], back: [28, 0, 0], neck: 18, head: [16, 0, 0], jaw: 0, L: [0.05, 1.2, 0.26], R: [-0.055, 1.2, 0.24], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0.3, curl: 0 }],
-    [3.6, { ...PEN_KNEEL, hip: [0, -0.46, -0.05], back: [30, 0, 0], neck: 20, head: [18, 0, 0], jaw: 0, L: [0.05, 1.2, 0.26], R: [-0.055, 1.2, 0.24], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0, curl: 0 }],
+    [1.6, { ...PEN_KNEEL, back: [4, 0, 0], neck: -4, head: [-16, 0, 0], jaw: 6, L: [0.115, 1.18, 0.29], R: [-0.01, 1.17, 0.28], elL: 84, elR: 84, pray: 1, flare: 4, fire: 0.8, curl: 0 }],
+    [2.5, { ...PEN_KNEEL, hip: [0, -0.45, -0.05], back: [28, 0, 0], neck: 18, head: [16, 0, 0], jaw: 0, L: [0.115, 1.2, 0.27], R: [-0.01, 1.19, 0.26], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0.3, curl: 0 }],
+    [3.6, { ...PEN_KNEEL, hip: [0, -0.46, -0.05], back: [30, 0, 0], neck: 20, head: [18, 0, 0], jaw: 0, L: [0.115, 1.2, 0.27], R: [-0.01, 1.19, 0.26], elL: 80, elR: 80, pray: 1, flare: 0, fire: 0, curl: 0 }],
   ], { feet: 1, dead: true });
 }
 const SPEW_V = 6.4, // how fast it is sick
@@ -374,6 +374,11 @@ class Penitent extends Beast {
       if (random() < dt * 14) FX.splash([q[0], 0, q[2]], 0.5, 6);
     } else if (random() < dt * 34 * FX.q) FX.sparks(q, 3, [-s, 0.6, -c], [3, 1.3, 0.35], 4);
     if (random() < dt * 12) FX.dust(q, 2, 0.5, [0.06, 0.05, 0.045]);
+    this.track = (this.track || 0) - v * dt;
+    if (this.track < 0) {
+      this.track = 0.42;
+      if (y > -0.02) Stains.add(this.pos[0], this.pos[2], rnd(0.2, 0.28), { kind: 'scorch', col: [0.012, 0.009, 0.008], k: 0.55 });
+    }
     this.rumble = (this.rumble || 0) - dt * v;
     if (this.rumble < 0) {
       this.rumble = 2.6;
@@ -412,10 +417,15 @@ class Penitent extends Beast {
     this.stance = 0;
     Wounds.mend(this, 0.35);
     this.shock([this.pos[0], 0, this.pos[2]], { speed: 5.6, max: 4.6, dmg: 14, kind: 'heavy', w: 1.3 });
-    FX.dome(p, 1.6, [2.4, 0.8, 0.2], 0.4);
-    FX.embers(p, 46, 2.6);
-    FX.dust(this.pos, 8, 1, [0.07, 0.055, 0.05]);
-    G.light(p, [4, 1.5, 0.4], 9, 0.5);
+    FX.flash(p, 1.5, [2.2, 0.6, 0.1], 0.28);
+    FX.embers(p, 40, 2.6, [2.2, 0.6, 0.12]);
+    for (let i = 0; i < 26 * FX.q; i++) {
+      // the ash on the floor stands up and leaves
+      const a = rnd(TAU),
+        v = rnd(2.2, 4.4);
+      FX.add({ p: [this.pos[0] + sin(a) * 0.4, this.pos[1] + 0.05, this.pos[2] + cos(a) * 0.4], v: [sin(a) * v, rnd(0.1, 0.9), cos(a) * v], t: 1, s: rnd(0.08, 0.16), s1: rnd(0.4, 0.8), c: [0.075, 0.05, 0.04], a: 0.42, l: rnd(0.6, 1.1), d: 2.4, fi: 0.05 });
+    }
+    G.light(p, [4, 1.2, 0.25], 9, 0.5);
     G.shake(0.22);
     Snd.play('penitentPray', { p: this.pos, r: 0.8 });
     this.gust = 1.4;
@@ -483,7 +493,7 @@ class Penitent extends Beast {
     this.at(1.3, 'fall', () => {
       const n = min(1.9, max(0.8, dist2(this.pos, G.player.pos) - 0.1)),
         q = vmad([a[0], this.pos[1], a[2]], vnorm([d[0], 0, d[2]]), n);
-      if (World.height(q[0], q[2]) > -0.02) Stains.pool(q[0], q[2], 0.5, 'slag', 1.1);
+      Scald.pour(q[0], q[2], 0.5, { foe: this, dmg: 7 });
       FX.dust(q, 3, 0.5, [0.05, 0.045, 0.04]);
     });
   }
@@ -692,7 +702,7 @@ if (typeof Wounds !== 'undefined')
   Wounds.body('penitent', {
     blood: 'slag',
     // a skin of clinker, meat that has been cooked, and under that it is still burning
-    inside: { is: 'meat', fat: [0.2, 0.1, 0.055, 0.007], flesh: [0.22, 0.03, 0.014], deep: [0.34, 0.06, 0.012, 0.032], glow: [1.5, 0.34, 0.04], fibre: 1, rough: 0.42, sss: 0.2, coat: 0.3, n: 1.7 },
+    inside: { is: 'slag', fat: [0.042, 0.026, 0.019, 0.007], flesh: [0.2, 0.022, 0.01], deep: [0.34, 0.045, 0.008, 0.024], glow: [1.15, 0.12, 0.008], fibre: 0.9, rough: 0.45, sss: 0.15, coat: 0.25, n: 1.8 },
     tough: 1.25,
     parts: [
       { id: 'armL', bone: 8, hp: 46 },
@@ -706,7 +716,7 @@ Bestiary.add('penitent', {
   cls: Penitent,
   packs: ['foe_penitent'],
   cost: 3,
-  regions: { vents: 3 },
+  regions: { vents: 2.4 },
   tags: ['common', 'large'],
   nacre: 58,
 });
