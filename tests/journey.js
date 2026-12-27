@@ -93,7 +93,7 @@ for (let i = 0; i < 3; i++) {
   saint.onHook();
   step(75);
 }
-step(130);
+for (let i = 0; i < 900 && !(saint.phase2 && saint.state === 'walk'); i++) step(1); // hauled up, torn loose, and on his own feet
 check(saint.phase2 && saint.lines.every(a => a.hide), 'cut three chains');
 check(saint.acts.every(a => a.mesh && (a.skin || (a.m && a.m.every(Number.isFinite)))), 'invalid chain pose');
 kill(saint);

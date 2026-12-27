@@ -16,7 +16,8 @@ const p = G.player,
 let done = 0,
   worst = 0,
   slow = 0;
-for (const id of (ENV.WHO || Bestiary.ids().join()).split(',')) {
+// Saint Ebb has a body for each half of the fight
+for (const [id, half] of (ENV.WHO || Bestiary.ids().join()).split(',').flatMap(id => (id === 'ebb' ? [[id, 1], [id, 2]] : [[id, 1]]))) {
   for (const side of [0, 1.7, PI])
     for (const again of [0, 1]) {
       G.clearFoes();
@@ -30,6 +31,10 @@ for (const id of (ENV.WHO || Bestiary.ids().join()).split(',')) {
       if (f.rouse) f.rouse(true);
       if (f.mind) f.mind.think = () => null;
       step(20);
+      if (half > 1) {
+        f.hoist();
+        for (let i = 0; i < 900 && f.state !== 'walk'; i++) step(1);
+      }
       if (f.breakOpen) f.breakOpen(9);
       else {
         f.open = 9;
@@ -40,7 +45,7 @@ for (const id of (ENV.WHO || Bestiary.ids().join()).split(',')) {
       p.reset([f.pos[0], 0, f.pos[2] - max(1.3, f.r + 0.9)], 0);
       p.st = 100;
       p.lastRipo = again ? { ...first } : {};
-      const who = `${id} ${side ? (side > 2 ? 'from behind' : 'from its side') : 'from in front'}`;
+      const who = `${id}${half > 1 ? ' on his feet' : ''} ${side ? (side > 2 ? 'from behind' : 'from its side') : 'from in front'}`;
       p.press('atk');
       for (let i = 0; i < 40 && !(p.clip && p.clip.ripo); i++) step(1);
       const c = p.clip;
