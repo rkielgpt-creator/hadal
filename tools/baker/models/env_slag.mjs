@@ -1,9 +1,8 @@
-// What the Foundry throws away, and what it breathes through. A pot of slag sets from the outside in and is tipped before its heart is hard: it lies there in the shape of the pot, with the
+// What the Foundry throws away. A pot of slag sets from the outside in and is tipped before its heart is hard: it lies there in the shape of the pot, with the
 // rings of every pour in its sides, and where one has burst its inside still glows. What was thin ran out over the edge and wrinkled into ropes.
 import { Group, V, TAU, ball, cells, clamp, cut, fbm, field, hash, lerp, noise, smooth } from '../sdf.mjs';
-import { join, make, sheet } from '../mesh.mjs';
+import { join, make } from '../mesh.mjs';
 import { distant } from '../far.mjs';
-import { far, stalk, steps } from './_growth.mjs';
 import { chips, fit } from './_rock.mjs';
 const { sin, cos, abs, max, min, atan2, hypot, sqrt, floor, exp } = Math;
 const STONE = 0, SLAG = 23;
@@ -166,145 +165,6 @@ M.ven_slagwall = () => {
   ]), { name: 'ven_slagwall', h: 0.045, tris: 6600, tris2: 1100, ao: 0.6, touch: settle(5) });
   return join(body, Array.from({ length: 15 }, (_, i) => { const x = -2.6 + (i / 14) * 5.2 + 0.3 * (hash(i, 1, 5) - 0.5), k = 0.07 + 0.1 * hash(i, 3, 5); return splinter([x, 0.02 + k * 0.2, 0.92 - 0.3 * smooth(1.6, 2.6, abs(x)) + 0.14 * hash(i, 2, 5)], k, i * 17 + 101); }));
 };
-
-// ───── a stack: seven courses of iron plate, every other one inside its neighbours, riveted round and up. The fire shows between the lowest of them
-{
-  const IRON = 3, SOOT = 24, FE = [0.2, 0.19, 0.2], OX = [0.4, 0.17, 0.07], DEEP = [0.23, 0.09, 0.05], BLACK = [0.045, 0.043, 0.047], SIDES = 24;
-  const Y = [0.78, 2.12, 3.44, 4.74, 6.02, 7.28, 8.52, 9.62], wide = y => lerp(0.85, 0.6, clamp((y - 0.78) / 8.84) ** 0.9);
-  // it has begun to lean, and somebody has driven something into it
-  const lean = y => [0.13 * (y / 10) ** 2 + 0.02 * sin(y * 0.9), -0.07 * (y / 10) ** 1.5];
-  const dent = (a, y) => -0.07 * exp(-((((a - 2.1 + 9.42) % TAU) - 3.14) ** 2 / 0.16 + (y - 5.3) ** 2 / 0.35)) + 0.022 * noise(sin(a) * 1.7, y * 0.9, cos(a) * 1.7, 5);
-  const on = (a, y, out = 0) => {
-    const [x, z] = lean(y), R = wide(y) + dent(a, y) + out;
-    return [x + sin(a) * R, y, z + cos(a) * R];
-  };
-  // rust runs down from every lap; soot thickens toward the top. d: how far below the lap above
-  const paint = (a, y, d, s) => {
-    const S = sin(a), C = cos(a), run = noise(S * 5.5, y * 0.35, C * 5.5, s) + 0.5 * noise(S * 12, y * 0.6, C * 12, s + 1), old = fbm(S * 1.8, y * 0.8, C * 1.8, 3, s + 3), k = 0.86 + 0.3 * noise(S * 3, y * 2.4, C * 3, s + 5);
-    const ox = clamp(1.1 * smooth(-0.02, 0.4, old) + 0.9 * exp(-d / 0.6) * smooth(0.0, 0.32, run)), soot = smooth(6.2, 9.6, y + 0.8 * run);
-    const c = mix(mix(FE, mix(DEEP, OX, smooth(-0.2, 0.35, run + old)), ox), BLACK, soot * 0.88).map(v => v * k);
-    return { c, rough: lerp(lerp(0.5, 0.82, ox), 0.95, soot), metal: 0.8 * (1 - ox * 0.8) * (1 - soot * 0.8), lay: soot > 0.7 ? SOOT : IRON, scl: 2.4 };
-  };
-  const heads = L => {
-    const pos = [], nrm = [], col = [], mat = [], idx = [];
-    L.forEach(([a, y, out, r = 0.042], i) => {
-      const o = i * 5, p = on(a, y, out), N = [sin(a), 0, cos(a)], X = [cos(a), 0, -sin(a)], q = paint(a, y, 0.3, 11);
-      for (let j = 0; j < 4; j++) {
-        const f = (j + 0.5) * (TAU / 4), u = V.add(V.mul(X, cos(f)), [0, sin(f), 0]);
-        pos.push(...V.mad(V.mad(p, u, r), N, -0.004));
-        nrm.push(...V.norm(V.mad(N, u, 1.4)));
-        idx.push(o + j, o + ((j + 1) % 4), o + 4);
-      }
-      pos.push(...V.mad(p, N, r * 0.75));
-      nrm.push(...N);
-      for (let j = 0; j < 5; j++) {
-        col.push(...q.c.map(v => v * (j < 4 ? 0.75 : 1.7)), 0.45);
-        mat.push(j < 4 ? 0.6 : 1, q.metal, 0, 0);
-      }
-    });
-    const n = L.length * 5, none = new Uint32Array(0);
-    return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), col: Float32Array.from(col), mat: Float32Array.from(mat), lay: new Uint8Array(n).fill(IRON), scl: new Float32Array(n).fill(3), idx: Uint32Array.from(idx), idx2: none, idx3: none };
-  };
-  const round = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
-  // a turned part: rows of [r beyond the stack's own, y, look]
-  const turned = (rows, keep, keep3, look) => far(sheet(SIDES, rows.length - 1, (u, v) => {
-    const x = clamp(v) * (rows.length - 1), i = min(rows.length - 2, floor(x)), f = x - i, a = u * TAU, o = lerp(rows[i][0], rows[i + 1][0], f), y = lerp(rows[i][1], rows[i + 1][1], f);
-    return on(a, y, o);
-  }, (u, v) => look(u * TAU, rows[Math.round(v * (rows.length - 1))], Math.round(v * (rows.length - 1)))), SIDES, steps(SIDES, 8), keep, steps(SIDES, 12), keep3);
-
-  M.ven_stack = () => {
-    const L = [], nail = [], n = Y.length - 1;
-    for (let k = 0; k < n; k++) {
-      const y0 = Y[k] - 0.05, y1 = Y[k + 1] + 0.05, out = k & 1 ? 0 : 0.045, ph = k * 1.9 + 0.4, nv = 5;
-      L.push(far(sheet(SIDES, nv, (u, v) => on(u * TAU, lerp(y0, y1, v), out), (u, v) => {
-        const y = lerp(y0, y1, v), q = paint(u * TAU, y, y1 - y, k * 7);
-        return { ...q, ao: k & 1 ? 0.45 + 0.55 * smooth(0, 0.18, min(v, 1 - v)) : 1 };
-      }), SIDES, steps(SIDES, 8), [0, nv], steps(SIDES, 12), [0, 2, nv]));
-      // the edges of the outer courses. Low down, light comes out from under them
-      if (!(k & 1)) for (const [y, turn] of [[y0, 1], [y1, 0]]) {
-        L.push(far(sheet(SIDES, 1, (u, v) => on(u * TAU, y, turn ? out * v - 0.002 : out * (1 - v) - 0.002), (u, v) => {
-          const h = turn && y < 4 ? smooth(4.2, 0.8, y) * smooth(-0.1, 0.25, noise(sin(u * TAU) * 2, y, cos(u * TAU) * 2, 17)) : 0;
-          return { c: mix(FE, [1, 0.3, 0.05], h), rough: 0.6, metal: 0.4 * (1 - h), glow: 0.9 * h, ao: 0.7, lay: IRON, scl: 2 };
-        }), SIDES, [0], [0], [0], [0]));
-        nail.push(...round(18, a => [a + k * 0.1, y + (turn ? 0.05 : -0.05), out]));
-      }
-      // the seam up its side: a strap with a row of rivets on either hand
-      const strap = sheet(3, 3, (u, v) => on(ph + [-0.115, -0.1, 0.1, 0.115][Math.round(u * 3)] / wide(Y[k]) + (u * 3 - Math.round(u * 3)) * 0.05, lerp(y0 + 0.1, y1 - 0.1, v), out + (abs(u - 0.5) > 0.4 ? 0 : 0.03)), (u, v) => ({ ...paint(ph, lerp(y0, y1, v), (1 - v) * 1.3, k * 7 + 3), ao: abs(u - 0.5) > 0.4 ? 0.5 : 1 }));
-      L.push(far(strap, 3, [0, 1, 2, 3], [0], [0, 1, 2, 3], [0, 3]));
-      for (let i = 0; i < 7; i++) for (const q of [-0.065, 0.065]) nail.push([ph + q / wide(Y[k]), lerp(y0 + 0.16, y1 - 0.16, i / 6), out + 0.029, 0.03]);
-    }
-    // patches, where it burnt through
-    [[0.9, 3.0, 0.34, 0.3], [4.3, 1.5, 0.3, 0.36], [2.6, 6.7, 0.26, 0.3], [5.4, 5.2, 0.32, 0.26]].forEach(([a, y, w, h], i) => {
-      const R = wide(y), out = 0.045, tilt = 0.12 * (hash(i, 5) - 0.5);
-      L.push(far(sheet(4, 3, (u, v) => {
-        const U = [-1.04, -1, 0, 1, 1.04][Math.round(u * 4)] + (u * 4 - Math.round(u * 4)) * 0.1, W = [-1, -0.95, 0.95, 1][Math.round(v * 3)] + (v * 3 - Math.round(v * 3)) * 0.1, rim = abs(U) > 1.02 || abs(W) > 0.98;
-        return on(a + ((U * w) / 2 + tilt * W * h) / R, y + (W * h) / 2, rim ? 0.0 : out);
-      }, (u, v) => ({ ...paint(a + u * 0.4, y + v * 0.3, 0.2 + v * 0.3, 40 + i * 3), ao: u < 0.1 || u > 0.9 || v < 0.1 || v > 0.9 ? 0.5 : 1 })), 4, [0], [0], [0, 2, 4], [0, 1, 2, 3]));
-      for (const [U, W] of [[-0.8, -0.78], [0, -0.78], [0.8, -0.78], [-0.8, 0.78], [0, 0.78], [0.8, 0.78]]) nail.push([a + ((U * w) / 2) / R, y + (W * h) / 2, out, 0.034]);
-    });
-    // the band the stays were made fast to, and the crown
-    const metal = (dark, bright = 1) => (a, [o, y]) => { const q = paint(a, y, 0.25, 61); return { ...q, c: q.c.map(v => v * bright), ao: dark ? dark(o, y) : 1 }; };
-    L.push(turned([[0.02, 7.7], [0.065, 7.72], [0.07, 7.84], [0.02, 7.86]], [0, 1, 2, 3], [0, 1, 2, 3], metal(null, 1.15)));
-    nail.push(...round(12, a => [a + 0.13, 7.78, 0.068, 0.045]));
-    L.push(turned([[0.02, 9.5], [0.05, 9.56], [0.05, 9.68], [0.1, 9.76], [0.215, 10.02], [0.24, 10.08], [0.24, 10.2], [0.2, 10.24], [0.02, 10.22], [-0.03, 9.9], [-0.05, 9.0]], [0, 4, 6, 7, 8, 10], [0, 2, 3, 5, 6, 7, 8, 10], (a, [o, y], i) => {
-      const q = paint(a, y, 0.25, 63), deep = i > 7 ? smooth(10.25, 9.0, y) : 0;
-      return { ...q, c: mix(q.c, [0.9, 0.2, 0.03], deep), metal: i > 7 ? 0 : q.metal, glow: 0.75 * deep, ao: i === 3 ? 0.55 : i > 7 ? 0.5 : 1, lay: SOOT, scl: 2 };
-    }));
-    L.push(...round(12, (a, i) => far(sheet(3, 2, (u, v) => {
-      const U = [-1, -1, 1, 1][Math.round(u * 3)] * 0.035 + (u * 3 - Math.round(u * 3)) * 0.02, side = u < 0.17 || u > 0.83 ? 0 : 1, y = lerp(9.7, 10.04, v), o = lerp(0.06, 0.2, smooth(0, 1, v));
-      return on(a + 0.13 + U / 0.65, y, o + side * 0.05);
-    }, (u, v) => ({ ...paint(a, 9.8, 0.2, 65 + i), ao: 0.6 + 0.4 * v })), 3, [0], [0], [0, 1, 2, 3], [0, 2])));
-    L.push(far(sheet(SIDES, 1, (u, v) => on(u * TAU, 9.0, -0.05 - 0.56 * v), () => ({ c: [1, 0.27, 0.04], rough: 0.9, glow: 0.85, ao: 1, lay: SOOT, scl: 2 })), SIDES, steps(SIDES, 8), [0, 1], steps(SIDES, 12), [0, 1]));
-    // rungs, two of them gone, one hanging
-    const A = 0.62, foot = (s, y) => { const p = on(A + s * 0.17 / wide(y), y, 0.12); return p; }, wire = { rough: 0.55, metal: 0.6, lay: IRON, scl: 4 };
-    for (const s of [-1, 1]) L.push(stalk(v => foot(s, lerp(0.7, 9.7, v)), () => 0.02, 8, (u, v) => ({ ...wire, ...paint(A, lerp(0.7, 9.7, v), 0.2, 71) })));
-    for (let i = 0; i < 20; i++) {
-      const y = 1.0 + i * 0.44;
-      if (i === 6 || i === 13) continue;
-      const a = foot(-1, y), b = foot(1, i === 14 ? y - 0.26 : y);
-      L.push(far(sheet(3, 1, (u, v) => { const f = -u * TAU, p = V.lerp(a, b, v); return [p[0] + 0.014 * cos(f) * sin(A), p[1] + 0.014 * sin(f), p[2] + 0.014 * cos(f) * cos(A)]; }, () => ({ ...paint(A, y, 0.3, 73), ao: 0.9 })), 3, [0], [0], [0, 1, 2, 3], [0, 1]));
-    }
-    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const y = 1.4 + i * 2, a = foot(s, y), b = on(A + s * 0.17 / wide(y), y, 0); L.push(far(sheet(3, 1, (u, v) => { const f = -u * TAU, p = V.lerp(b, a, v); return [p[0] + 0.012 * cos(f) * cos(A), p[1] + 0.012 * sin(f), p[2] - 0.012 * cos(f) * sin(A)]; }, () => ({ ...paint(A, y, 0.3, 74), ao: 0.7 })), 3, [0], [0], [0], [0])); }
-    // two of its stays: one still holds, one has parted and hangs
-    const rope = (at, r, m) => stalk(at, () => r, m, () => ({ c: [0.17, 0.12, 0.1], rough: 0.75, metal: 0.4, ao: 1, lay: 14, scl: 7 }));
-    { const a = on(3.7, 7.78, 0.07); L.push(rope(v => V.add(V.lerp(a, [-0.72, 0, -0.74], v), [0, -0.1 * sin(v * 3.14), 0]), 0.018, 4)); }
-    { const a = on(5.6, 7.78, 0.07); L.push(rope(v => { const y = 7.78 - 4.6 * v, p = on(5.6 + 0.22 * sin(v * 4), y, 0.05 + 0.1 * v * (1 - v) * 4 * (0.4 + 0.6 * v)); return v < 0.02 ? a : p; }, 0.018, 9)); }
-    L.push(heads(nail));
-    // what it stands on: two rounds of cut stone, black with a hundred years of ash, and the door they feed it through
-    const block = (a0, a1, y0, y1, R, i) => {
-      const k = 0.75 + 0.5 * hash(i, 1, 31), warm = hash(i, 2, 31), o = 0.03 * (hash(i, 3, 31) - 0.5), chip = hash(i, 4, 31) > 0.6 ? 0.07 : 0.025;
-      return far(sheet(4, 5, (u, v) => {
-        const p = Math.round(u * 4), q = Math.round(v * 5), g = 0.014 / R, A = [a0 + g, a0 + g + 0.035, (a0 + a1) / 2, a1 - g - 0.035, a1 - g][p] + (u * 4 - p) * 0.1, H = [y0, y0 + 0.03, y0 + 0.05, y1 - 0.04, y1 - 0.008, y1][q] + (v * 5 - q) * (q === 5 ? 0.001 : 0.04), side = p === 0 || p === 4 ? 0.04 : 0, r = R + o - side - [0.03, 0, 0, 0, 0.03 + (p === 3 ? chip : 0), 0.3][q] - (v * 5 - q) * (q > 3 ? 0.1 : 0) + 0.012 * noise(A * 9, H * 9, 3, i);
-        return [sin(A) * r, H, cos(A) * r];
-      }, (u, v) => {
-        const y = lerp(y0, y1, v), a = lerp(a0, a1, u), n = fbm(sin(a) * 3, y * 3, cos(a) * 3, 3, 33), ash = smooth(-0.15, 0.35, n);
-        return { c: mix(mix([0.3, 0.245, 0.2], [0.34, 0.2, 0.15], warm), [0.1, 0.092, 0.095], 0.75 * ash).map(c => c * k), rough: 0.86, ao: (u < 0.1 || u > 0.9 || v < 0.1 ? 0.55 : 1) * lerp(0.6, 1, smooth(-0.05, 0.3, y)), lay: STONE, scl: 2.6 };
-      }), 4, [0, 4], [0, 4, 5], [0, 2, 4], [0, 1, 4, 5]);
-    };
-    const gap = 0.3;
-    for (const [y0, y1, R, n, s] of [[-0.2, 0.33, 1.04, 9, 0], [0.33, 0.8, 0.95, 8, 40]]) {
-      let a = gap;
-      const w = (TAU - gap * 2) / n;
-      for (let i = 0; i < n; i++) {
-        const e = i === n - 1 ? TAU - gap : gap + (i + 1) * w + 0.12 * (hash(i, s, 35) - 0.5);
-        L.push(block(a, e, y0, y1, R, s + i));
-        a = e;
-      }
-    }
-    // the arch over it, the coals, and three bars
-    const arch = v => { const t = v * 2.7 - 0.85, x = t < 0 ? -0.27 : t > 1 ? 0.27 : -0.27 * cos(t * 3.1416), y = t < 0 ? 0.4 + t * 0.62 : t > 1 ? 0.4 - (t - 1) * 0.62 : 0.4 + 0.27 * sin(t * 3.1416); return [x, y, 0.985 - (y > 0.36 ? 0.03 : 0)]; };
-    const cast = q => ({ c: mix(FE, OX, q).map(v => v * 0.8), rough: 0.6, metal: 0.6, lay: IRON, scl: 3 });
-    L.push(stalk(arch, () => 0.05, 12, (u, v) => ({ ...cast(0.3 + 0.4 * noise(v * 9, 3, 1)), ao: 0.9 })));
-    L.push(far(sheet(6, 5, (u, v) => { const x = (u - 0.5) * 0.62, y = -0.12 + 0.86 * v; return [x, y, 0.86 - 0.32 * v * v - 0.02 * noise(x * 9, y * 9, 7)]; }, (u, v) => { const h = smooth(0.75, 0.1, v + 0.35 * noise(u * 5, v * 5, 37)); return { c: mix([0.06, 0.035, 0.03], [1, 0.42, 0.09], h), rough: 0.85, glow: 0.95 * h, lay: SLAG, scl: 4.5, ao: 1 }; }), 6, [0, 3, 6], [0, 2, 5], [0, 2, 4, 6], [0, 2, 5]));
-    for (const x of [-0.13, 0, 0.13]) L.push(far(sheet(3, 1, (u, v) => { const f = -u * TAU; return [x + 0.018 * cos(f), lerp(-0.1, 0.64, v), 0.96 + 0.018 * sin(f) - 0.02 * v]; }, () => cast(0.5)), 3, [0], [0], [0, 1, 2, 3], [0, 1]));
-    // the wall that shows between its stones
-    L.push(far(sheet(16, 1, (u, v) => { const a = gap * 0.8 + u * (TAU - gap * 1.6); return [sin(a) * 0.89, lerp(-0.2, 0.79, v), cos(a) * 0.89]; }, () => ({ c: [0.06, 0.055, 0.055], rough: 0.95, ao: 0.4, lay: STONE, scl: 3 })), 16, [0, 8, 16], [0, 1], [0, 4, 8, 12, 16], [0, 1]));
-    const base = make(new Group([ball([0.02, -0.06, 1.0], [0.4, 0.13, 0.2], { paint: { ...skin(15, 1, 4), scl: 2.4 } }), ball([-0.28, -0.05, 1.02], [0.2, 0.1, 0.16], { k: 0.05, paint: { ...skin(17, 1, 4), scl: 2.4 } })]), { name: 'ven_stack, ash', h: 0.025, tris: 160, tris2: 40, tris3: 80, ao: 0.2 });
-    const m = join(base, L);
-    console.log(`  ven_stack: ${m.idx.length / 3} → ${m.idx3.length / 3} → ${m.idx2.length / 3} triangles, ${m.lay.length} vertices`);
-    return m;
-  };
-}
 
 const lod = { ven_slag: 13, ven_slagwall: 16 };
 export default () => {
