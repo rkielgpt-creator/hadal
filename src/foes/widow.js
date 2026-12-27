@@ -53,6 +53,7 @@ const WID_ALL = {
   WID_REST = { ...WID_ALL, y: -0.27, pitch: 0, up: -8, low: -8, waist: [7, 0, 0], head: [15, 0, 0], rod: [5, 3], kL: 1, kR: 1, el: 2, lap: 1 };
 const WID_ON = WID.pose(WID_ALL),
   WID_EASE = WID.pose(WID_REST);
+const WID_BELLY = [[0, 0.285, 0.12], [0, 0.31, 0.3], [0.27, 0.335, 0.1], [-0.27, 0.335, 0.1], [0, 0.44, 0.49]]; // the underside of her lap, as modelled, and its chin
 const WID_OUT = 3.6; // seconds that water keeps her lamp out
 
 class Widow extends Beast {
@@ -572,7 +573,7 @@ class Widow extends Beast {
       hand = (b, tip, r) => [vlerp(P[b + 1], P[b + 2], 0.55), K.attach(b + 2, tip), r];
     if (m.name === 'bite') return [K.attach(WDB.body, [0, 0.62, 0.0]), K.attach(WDB.up, [0, 0.64, 0.5]), 0.33];
     if (m.name === 'gulp') return [K.attach(WDB.body, [0, 0.62, 0.0]), K.attach(WDB.up, [0, 0.62, 0.56]), 0.3];
-    if (m.name === 'rush') return [K.attach(WDB.low, [0.3, 0.46, 0.34]), K.attach(WDB.low, [-0.3, 0.46, 0.34]), 0.3];
+    if (m.name === 'rush') return [K.attach(WDB.low, [0.24, 0.74, 0.34]), K.attach(WDB.low, [-0.24, 0.74, 0.34]), 0.34]; // between her jaws, and not where the lower one is: that is at his ankles
     if (m.name === 'rake') return hand(WDB.armL, [0.64, 0.0, 0.76], 0.13);
     if (m.name === 'rakeR') return hand(WDB.armR, [-0.64, 0.0, 0.76], 0.13);
     if (m.name === 'cuffL') return hand(WDB.hisL, [0.68, 0.0, -1.03], 0.15);
@@ -659,6 +660,12 @@ class Widow extends Beast {
     K.bend(B.rod + 2, r0 * 0.2 + r1 * 0.35 - Ln[1] * 0.2, ry * 0.15);
     K.bend(B.rod + 3, r1 * 0.35, ry * 0.1);
     K.fk(1, B.lamp);
+    // what she sits on comes down on the stones, and not through them
+    const deep = this.belly();
+    if (deep > 0) {
+      K.T[B.body][1] += deep;
+      K.fk(1, B.lamp);
+    }
     K.fk(B.edge, B.edge + 8);
     this.lamp.step(dt, this.yaw + ry * 0.7, clamp(p('cast')));
     // him. His back heaves as he takes her weight
@@ -669,6 +676,15 @@ class Widow extends Beast {
     this.grips(P, dt, p, F, s, c);
     const y = World.height(this.pos[0], this.pos[2]);
     this.cloth.step(dt, G.time, y + 0.02, this.dead ? smooth(2.4, 4, this.deadT) * 0.7 : 0);
+  }
+  // how far the underside of her lap would be under the floor
+  belly() {
+    let deep = 0;
+    for (const p of WID_BELLY) {
+      const q = this.sk.attach(WDB.low, p);
+      deep = max(deep, World.height(q[0], q[2]) + 0.015 - q[1]);
+    }
+    return min(deep, 0.5);
   }
   // where the four hands are
   grips(P, dt, p, F, s, c) {
