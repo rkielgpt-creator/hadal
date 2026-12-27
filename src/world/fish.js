@@ -714,11 +714,17 @@ class Swarm {
         if (deep > -l && deep < end && abs(side) < deep * wide + (l + 0.3) * slant) {
           const d = sqrt(x * x + y * y + z * z);
           // never a wall across the lens, and out of the dark as they came into it
-          this.put(d < fine ? a++ : --b, i, s * l * clamp((d / max(0.6, l) - 0.5) * 1.6, 0, 1) * min(1, (end - deep) * 0.25));
+          // (its size is written here and not handed to put: a number given to a function that is not taken in goes on the heap first, for every fish)
+          const to = d < fine ? a++ : --b;
+          this.put(to, i);
+          B[to * 16 + 3] = s * l * clamp((d / max(0.6, l) - 0.5) * 1.6, 0, 1) * min(1, (end - deep) * 0.25);
         }
         const u = this.p[j] - H[0],
           v = this.p[j + 2] - H[2];
-        if (u * u + v * v < 150) this.put(e++, i, s * l);
+        if (u * u + v * v < 150) {
+          this.put(e, i);
+          B[e++ * 16 + 3] = s * l;
+        }
       }
     }
     // close the gap between the near and the far
@@ -730,14 +736,13 @@ class Swarm {
     if (this.nSeen) gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, this.nSeen * 16);
     if (this.nShade) gl.bufferSubData(gl.ARRAY_BUFFER, this.n * 64, B, this.n * 16, this.nShade * 16);
   }
-  put(to, i, size) {
+  put(to, i) {
     const B = this.B,
       o = to * 16,
       j = i * 3;
     B[o] = this.p[j];
     B[o + 1] = this.p[j + 1];
     B[o + 2] = this.p[j + 2];
-    B[o + 3] = size;
     B[o + 4] = this.f[j];
     B[o + 5] = this.f[j + 1];
     B[o + 6] = this.f[j + 2];
