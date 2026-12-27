@@ -35,8 +35,8 @@ const spillOf = b => {
 // kind; dark: how much darker it is in a thick drop than lying on something; live: seconds a film of it lasts; go: how fast it is thrown, beside blood; web: how wide the holes in it are; pull: it draws out into strings instead; f0: how it mirrors; neu: how much of the light on it
 // is taken as white
 const SPILL_LOOK = {
-  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.16, web: 0.85, f0: 0.05, far: { near: [0.132, 0.004, 0.0026], ab: [260, 2300, 2700], milk: 1000, dark: 1.1 } },
-  blood: { near: [0.128, 0.0038, 0.0024], ab: [260, 2300, 2700], milk: 1250, dark: 1.15, neu: 0.7, froth: 0.03, live: 0.17, web: 0.85 },
+  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.16, web: 0.85, f0: 0.05, far: { near: [0.108, 0.0031, 0.0021], ab: [260, 2300, 2700], milk: 1000, dark: 0.95 } },
+  blood: { near: [0.112, 0.0032, 0.0021], ab: [260, 2300, 2700], milk: 1250, dark: 1.02, neu: 0.7, froth: 0.03, live: 0.17, web: 0.85 },
   water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.7, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
   oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.22, web: 1.1, f0: 0.05, neu: 0.85, go: 0.85 },
@@ -134,16 +134,18 @@ void main(){vW=f_a.xyz;vF=f_d.w;vA=f_b;vB=vec4(f_d.xyz,f_c.w);vN=f_c.xyz;vH=f_a.
 const FS_FILM =
   GLSL_POOL +
   `in vec3 vW;in vec4 vA;in vec4 vB;in vec3 vN;in float vZ;in float vH;in float vF;uniform sampler2D uCell;uniform sampler2D uCau;uniform vec3 uR;uniform vec3 uU;uniform vec4 uWeb;uniform float uPull; // cells to a metre, share of the second colour, froth, thick
+// the lesser of the two, without a corner where they meet: its own skin pulls a torn edge round
+float sm(float a,float b){float h=max(.18-abs(a-b),0.)/.18;return min(a,b)-h*h*.045;}
 void main(){float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz-vZ)*40.+.6,0.,1.);if(soft<=0.)discard;float sd=vB.w,op=vA.z;
  vec2 q=vA.xy*vec2(1.+uPull*.5,1.-uPull*.78)*uWeb.x*.125+vec2(sd*7.3,sd*3.1);vec4 c=texture(uCell,q),c2=texture(uCell,q.yx*2.3+vec2(.31,sd));vec2 dx=dFdx(q),dy=dFdy(q);float px=max(length(dx),length(dy))*8.; // a pixel, in cells
  // a round hole opens in the middle of each cell, in its own time, until the holes meet: a net is left. Its threads part where they are thinnest, and what is
  // left at the corners is drops. Small holes come first where it is thin
  float at=.04+.44*c.z,wl=max(.085+uPull*.05,px*.8)*(1.-smoothstep(.56+uPull*.2,.80+uPull*.2,op)),m=max(c.y/.6-1.02*smoothstep(at,at+.42,op),wl-c.x)+.10*(1.-step(at,op));
- float a2=.10+.60*c2.z;m=min(m,(c2.y/.6-.62*smoothstep(a2,a2+.34,op)+.08*(1.-step(a2,op)))*.43);
+ float a2=.10+.60*c2.z;m=sm(m,(c2.y/.6-.62*smoothstep(a2,a2+.34,op)+.08*(1.-step(a2,op)))*.43);
  // it runs out in fingers at the front, is ragged at its ends, and tears off at the root
  vec2 g=vec2(vA.x*uWeb.x*.125,sd*5.7);float all=vB.x+vB.y+.001,n0=textureLod(uCell,g*1.6,2.).w,n2=textureLod(uCell,g*.9+vec2(.3,vA.y*1.2),2.).w,ff=(vB.x-all*(.02+.52*pow(1.-vF,1.4)+(n0-.5)*.22))*uWeb.x;
  float fe=(vA.w-.05*n2)*uWeb.x,fr=(vB.y-op*all*(.12+.75*max(n0-.35,0.)))*uWeb.x;
- float b=min(ff,min(fe,fr));m=min(m,b);if(m<-.03)discard;
+ m=sm(m,sm(ff,min(fe,fr)))-.5*smoothstep(.72,1.,op);if(m<-.03)discard; // and the last scraps of it draw in and are gone
  float f=clamp(EDGE+m*9.,0.,1.3)*soft;
  // thick in streaks the way it was drawn out, thin between them; what drew back from a hole lies round it as a rim
  float st=texture(uCau,vec2(vA.x*3.1+sd,vA.y*.55+sd*3.)).b*.6+texture(uCau,vec2(vA.x*8.3-sd,vA.y*1.6)).a*.4,bl=textureLod(uCell,q*1.7+.2,2.).w,th=.10+3.1*pow(clamp(st*1.05+bl*.75-.55,0.,1.),2.);
@@ -152,7 +154,7 @@ void main(){float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz
  vec2 w=(texture(uCau,vA.xy*vec2(3.7,1.7)+sd).ba-.5)*.9+(texture(uCau,vA.xy*vec2(9.1,4.3)-sd).ba-.5)*.7;
  // the second colour lies in it in streaks, drawn out the way it flew
  float mx=smoothstep(.62-.34*uWeb.y,.70-.22*uWeb.y,st)*step(.001,uWeb.y);
- vec2 nb=vec2(dot(n,uR),dot(n,uU))+w*.55;float fr2=uWeb.z*(.25+.75*rim)*(.6+.4*torn);
+ vec2 nb=vec2(dot(n,uR),dot(n,uU))+w*.55;float fr2=uWeb.z*(.04+.13*th+.75*rim*(1.-.75*smoothstep(.5,.85,op)))*(.6+.4*torn);
  put(f,r,vZ,vB.z,mx,fr2,nb);}`;
 // the liquid lit, once for every point of the picture
 const FS_FLUID =
@@ -2327,7 +2329,8 @@ const Spill = {
         x3 = e >= 0 && B.t[e] > 0 ? e : j,
         d = hypot(B.x[i] - B.x[j], B.y[i] - B.y[j], B.z[i] - B.z[j]),
         ag = a / threadLasts(this.A[k], sd, B.r[i]),
-        st = roe ? 0.92 : min(0.92, max((1.05 * d) / (s.hold + 0.03), 0.95 * ag * ag)),
+        // drawn out it grows thin, for there is only so much in it. What runs out of a wound is fed from behind and stays full
+        st = roe ? 0.92 : min(0.92, max((1.05 * d) / (s.hold + 0.03), 0.95 * ag * ag, f & 72 ? 0 : 1 - sqrt(min(1, (2.4 * r) / max(d, 1e-4))))),
         r1 = B.r[j];
       let q = o;
       D[o] = B.x[i];
