@@ -56,6 +56,7 @@ const Life = {
     n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
     Logbook.place(n);
     Ferry.place(n, out);
+    Dare.place(n, out);
     n.signs.forEach((q, i) => {
       const text = q.text === 'parish.pegs' ? 'Examine the low peg' : q.text === 'parish.whistle' ? 'Read the tag' : 'Read';
       const o = G.offer({ p: q.p, r: 1.9, text, run: () => Bus.emit('read', { text: q.text, node: n, i, p: q.p }) });

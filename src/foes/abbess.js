@@ -499,10 +499,23 @@ class Abbess extends Foe {
       this.ow = G.time + rnd(0.9, 2);
       Snd.play('abbessHurt', { p: this.pos, v: h.heavy ? 1 : 0.8 });
     }
-    this.rk = { x: this.rk ? this.rk.x : 0, v: h.heavy ? 5 : 2.4 };
+    this.jar(h, h.heavy ? 1.8 : 1);
     if (this.check()) return 'flesh';
     if (this.stance >= this.stanceMax && this.open <= 0 && this.state !== 'spit') this.breakOpen();
     return 'flesh';
+  }
+  // She is tall and moored only at the foot, so a blow bends her away from it: over the side it was struck on, round with the swing, and back
+  jar(h, f) {
+    const s = sin(this.yaw),
+      c = cos(this.yaw),
+      on = h.dir[0] * s + h.dir[2] * c,
+      over = h.dir[0] * c - h.dir[2] * s,
+      arm = c * (h.p[0] - this.pos[0]) - s * (h.p[2] - this.pos[2]),
+      b = this.bent || (this.bent = [0, 1, 2, 3].map(() => ({ x: 0, v: 0 })));
+    b[0].v += on * 4.2 * f;
+    b[1].v -= over * 4.2 * f;
+    b[2].v += (over * 1.6 - clamp(arm, -0.8, 0.8) * on * 3) * f;
+    b[3].v -= 1.7 * f;
   }
   check() {
     if (!this.phase2 && this.hp <= this.maxHp * 0.5) {
@@ -909,12 +922,45 @@ class Abbess extends Foe {
       P[GROUPS.ch.o] -= this.rk.x;
       P[GROUPS.hd.o] -= this.rk.x * 0.7;
     }
-    this.blend.apply(P, dt);
-    const g = this.rig;
     let dip = 0;
+    if (this.bent) {
+      const [n, l, w, d] = this.bent,
+        q = GROUPS;
+      spring(n, 0, 10.5, 0.36, dt);
+      spring(l, 0, 9.5, 0.34, dt);
+      spring(w, 0, 11, 0.4, dt);
+      spring(d, 0, 9, 0.5, dt);
+      for (const v of this.bent) v.x = clamp(v.x, -0.5, 0.5);
+      // the waist goes first, the head is left behind, and the free arm is thrown out for balance
+      P[q.hipR.o] += n.x * 0.35;
+      P[q.hipR.o + 2] += l.x * 0.4;
+      P[q.ch.o] += n.x;
+      P[q.ch.o + 1] += w.x;
+      P[q.ch.o + 2] += l.x;
+      P[q.hd.o] -= n.x * 0.9 + n.v * 0.03;
+      P[q.hd.o + 1] -= w.x * 0.6;
+      P[q.hd.o + 2] -= l.x * 0.5 + l.v * 0.03;
+      P[q.lh.o] += abs(n.x) * 0.5;
+      P[q.lh.o + 1] += abs(n.x) * 0.7 + abs(l.x) * 0.4;
+      dip += d.x * 0.6;
+    }
+    if (!clip) {
+      // she swims the way the bells do: a slow gathering, a push, and a long glide on it
+      const u = (t * 0.42) % 1,
+        push = u < 0.3 ? smooth(0, 0.3, u) : 1 - smooth(0.3, 1, u);
+      dip += (push - 0.45) * 0.16;
+      P[GROUPS.ch.o] += (0.5 - push) * 0.07;
+      P[GROUPS.hd.o] -= (0.5 - push) * 0.06;
+      P[GROUPS.lh.o + 1] += (push - 0.5) * 0.12;
+      P[GROUPS.lh.o] += (0.5 - push) * 0.08;
+    }
+    this.blend.apply(P, dt);
+    this.lift = damp(this.lift || 0, dip, 14, dt);
+    dip = this.lift;
+    const g = this.rig;
     if (this.dip) {
       spring(this.dip, 0, 8.5, 0.42, dt);
-      dip = max(-0.95, this.dip.x);
+      dip += max(-0.95, this.dip.x);
       if (abs(this.dip.x) + abs(this.dip.v) < 0.004) this.dip = null;
     }
     g.pos = [this.pos[0], this.y + dip, this.pos[2]];

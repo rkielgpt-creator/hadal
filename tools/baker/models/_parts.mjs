@@ -1,5 +1,5 @@
 // Pieces that more than one sculpture uses: materials, fists, boots, barnacles, hanging cloth
-import { V, TAU, ball, bar, box, clamp, cut, drum, fbm, hash, lathe, lerp, limb, noise, ring, rope, smooth } from '../sdf.mjs';
+import { V, TAU, ball, bar, box, clamp, curve, cut, drum, fbm, frame, hash, lathe, lerp, limb, noise, ramp, ring, rope, smooth } from '../sdf.mjs';
 import { sheet } from '../mesh.mjs';
 const { sin, cos, abs, max, min, atan2, hypot, floor } = Math;
 
@@ -32,6 +32,22 @@ export function fist(s, g, wrist, o) {
   out.push(rope([V.add(wrist, [0, 0, 0.026]), V.add(V.mad(g, n, -R * 0.4), [0, 0, 0.055]), V.add(V.mad(g, n, -R * 1.15), [0, 0, 0.047]), V.add(V.mad(V.mad(g, n, -R * 1.2), d, 0.02), [0, 0, 0.03])], [r * 1.25, r * 1.2, r, r * 0.8], { k: 0.012, paint, bone }));
   return out;
 }
+
+// three strands laid round each other from a to b by way of pts: r is the thickness of the whole line
+export function laid(pts, r, o = {}) {
+  const P = curve(pts, 40), len = P.slice(1).reduce((s, p, i) => s + V.len(V.sub(p, P[i])), 0), rad = ramp(r), turns = o.turns || len / (rad(0.5) * 9), n = o.n || max(10, Math.round(turns * 5));
+  return [0, 1, 2].map(k => {
+    const L = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, f = u * 40, j = min(39, floor(f)), p = V.lerp(P[j], P[j + 1], f - j), F = frame(V.sub(P[j + 1], P[j]), [0.3, 0.2, 1]), a = u * turns * TAU + (k * TAU) / 3, q = rad(u) * 0.52;
+      L.push(V.add(p, V.add(V.mul(F[0], cos(a) * q), V.mul(F[2], sin(a) * q))));
+    }
+    return rope(L, t => rad(t) * 0.56, { n, k: o.k || 0.004, paint: o.paint || M.rope, bone: o.bone, bump: o.bump, amp: o.amp });
+  });
+}
+// a lump of a knot
+export const knot = (c, r, o = {}) =>
+  [[1, 0.25, 0.1], [0.75, 0.6, 0.5], [0.1, 1, 0.3], [-0.5, 0.55, 0.8], [0.4, -0.2, 1]].slice(0, (o.n || 3) + 2).map((d, i) => ring(V.add(c, [0, (i % 3 - 1) * r * 0.22, 0]), r * (0.66 + 0.08 * (i % 2)), r * 0.25, { to: V.norm(d), k: 0.003, paint: o.paint || M.rope, bone: o.bone }));
 
 // a heavy boot. Ankle a, toe t, sole on the ground
 export function boot(a, t, o) {
@@ -86,4 +102,4 @@ export function hung(o) {
     return { ...look(u, v, s, a), bones: [...W].sort((p, q) => q[1] - p[1]) };
   }, two);
 }
-export { V, TAU, ball, bar, box, clamp, cut, drum, fbm, hash, lathe, lerp, limb, noise, ring, rope, smooth };
+export { V, TAU, ball, bar, box, clamp, curve, cut, drum, fbm, frame, hash, lathe, lerp, limb, noise, ramp, ring, rope, smooth };

@@ -73,7 +73,7 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 | Drop the anchor, hold to charge | anchor | right click | RT |
 | Roll | roll | Space | B |
 | Raise the lantern | lantern | F | LB |
-| Cast the anchor on its chain | hook | C | LT |
+| Cast the anchor on its chain, hold to whirl it first | hook | C | LT |
 | Drink light | flame | R | X |
 | Watch one foe | eye | Tab | right stick click |
 
@@ -84,6 +84,14 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 **Slack water.** Start a roll at the last instant and time slows. Your next blow is a counter that hits harder.
 
 **Your own light.** Where you drown, a light stays behind. Walk through it for one more drink and a burning anchor.
+
+## Round on the chain
+
+Hold the cast instead of tapping it. The anchor goes round you up to three times, striking everyone near on each turn, then flies harder for every turn it made. Each turn after the first takes stamina. Walls draw it in, armour stops it, and a blow ends it. You can roll out of it.
+
+## Dares
+
+Some rooms where foes wait have a violet lamp by the way in. It dares you to win the fight under a condition: take no blow, beat a clock, strike only with heavy blows and others. Light it to accept. Winning pays nacre, and the third and eighth dares give a sinker. Failing costs nothing, and after a rest you can try again.
 
 ## Marked foes
 

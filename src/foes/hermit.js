@@ -56,6 +56,8 @@ class Hermit extends Foe {
     this.tx = { x: 0, v: 0 };
     this.tz = { x: 0, v: 0 };
     this.dormant = false;
+    // it can be killed before it has attacked, and dying reads the beats already played
+    this.ev = {};
     this.set('sleep');
     this.ghost = this.hp;
     this.jump = 0;
