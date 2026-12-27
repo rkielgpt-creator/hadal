@@ -12,6 +12,13 @@ function bundle(dir) {
   return vm.runInNewContext(source+'\n;({GLSL_HEAD,FSV,GLSL_COMMON,GLSL_SEA,GLSL_LIGHT,FS_DOWN,FS_UP,FS_MAIN,FS_WATER,FS_VOL,FS_TAA})');
 }
 const old = bundle('v/9e6aa27d13/js'), current = bundle('src');
+// The lace at the water's edge was redrawn on purpose after 0.6: a flat pool no longer froths all over.
+// The shipped water is given the new lines, so that everything else in it is still held to the old picture.
+{
+  const slope = / *vec4 px=.*?;float climb=.*?;(?=if\(dep)/, lace = / \/\/ foam:[^]*?(?=c\+=foam)/, now = current.FS_WATER;
+  for (const re of [slope, lace]) assert(re.test(now), 'the water has lost its shore');
+  old.FS_WATER = old.FS_WATER.replace(/(?=if\(dep)/, () => now.match(slope)[0]).replace(lace, () => now.match(lace)[0]);
+}
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'],

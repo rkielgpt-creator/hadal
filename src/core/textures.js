@@ -71,7 +71,16 @@ for (const [i, ...k] of [
 ])
   LAYER_K.set(k, i * 4);
 for (const [i, ...k] of [
+  [0, 0.7, 0.78, 0.62],
+  [1, 0.8, 0.78, 0.72],
+  [2, 0.74, 0.56, 0.38],
+  [3, 1, 0.56, 0.34],
+  [4, 0.42, 0.84, 0.7],
+  [6, 0.62, 0.46, 0.36],
+  [9, 0.74, 0.6, 0.74],
   [10, 0.86, 0.72, 0.6],
+  [13, 0.72, 0.92, 0.5],
+  [14, 0.72, 0.6, 0.44],
   [17, 0.95, 0.62, 0.36],
   [18, 1, 0.8, 0.55],
   [20, 0.55, 0.16, 0.09],
@@ -88,6 +97,7 @@ for (const [i, ...k] of [
   [35, 0.6, 0.65, 0.8],
 ])
   LAYER_T.set(k, i * 3);
+const HARD = [0, 1, 2, 3, 4, 9, 10]; // painted by the first program
 const GLSL_TILE = `
 uint hu(uvec2 v){v=v*1664525u+1013904223u;v.x+=v.y*1664525u;v.y+=v.x*1664525u;v^=v>>16u;v.x+=v.y*1664525u;v.y+=v.x*1664525u;v^=v>>16u;return v.x^v.y*31u;}
 vec2 h2(ivec2 p,int per,int s){ivec2 q=ivec2((p.x%per+per)%per,(p.y%per+per)%per);uint h=hu(uvec2(q.x+s*131,q.y+s*57));return vec2(float(h&0xffffu),float(h>>16u))/65535.;}
@@ -99,37 +109,93 @@ float fb2(vec2 u,ivec2 per,int o,int s){float a=.5,r=0.;for(int i=0;i<o;i++){vec
  #define HH(q) (h2(ivec2((q.x%per.x+per.x)%per.x,(q.y%per.y+per.y)%per.y),4096,s+i).x*2.-1.)
  r+=a*mix(mix(HH((c)),HH((c+ivec2(1,0))),w.x),mix(HH((c+ivec2(0,1))),HH((c+ivec2(1,1))),w.x),w.y);per*=2;a*=.5;}return r;}
 vec3 vor(vec2 p,int per,int s,float j){ivec2 i=ivec2(floor(p));vec2 f=fract(p);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 h=h2(i+ivec2(x,y),per,s);vec2 r=vec2(x,y)+.5+(h-.5)*j-f;float d=length(r);if(d<a){b=a;a=d;id=h.x;}else if(d<b)b=d;}return vec3(a,b,id);}
-float scr(vec2 u,int s,float ang,float w){vec2 q=vec2(u.x*3.+u.y*ang,u.y*24.);float n=fb2(vec2(u.x+u.y*ang*0.+vn(u*3.,3,s)*.02,u.y),ivec2(4,96),2,s);return smoothstep(.32,.5,n);}`;
+// nearest cell with the vector to it: xy offset, z distance, w id
+vec4 vod(vec2 p,int per,int s,float j){ivec2 i=ivec2(floor(p));vec2 f=fract(p);vec4 b=vec4(0.,0.,9.,0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 h=h2(i+ivec2(x,y),per,s);vec2 r=vec2(x,y)+.5+(h-.5)*j-f;float d=length(r);if(d<b.z)b=vec4(-r,d,h.x);}return b;}
+float line(float x,float w){return smoothstep(w,0.,abs(x));}
+// planes that do not quite meet: stone where it broke, hide where it creased
+float faces(vec2 p,int per,int s){vec4 v=vod(p,per,s,1.);return dot(v.xy,h2(ivec2(int(v.w*4095.),s),4096,s+2)-.5);}
+// scratches every way, each one deepest in the middle
+float scratch(vec2 u,int n,int s,float w){vec2 p=u*float(n);ivec2 i=ivec2(floor(p));vec2 f=fract(p);float m=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 h=h2(i+ivec2(x,y),n,s),g=h2(i+ivec2(x,y),n,s+1);float a=g.x*PI,l=.20+.75*g.y;vec2 d=vec2(cos(a),sin(a)),r=f-vec2(x,y)-h;float t=clamp(dot(r,d),-l,l);m=max(m,smoothstep(w,0.,length(r-d*t))*(1.-abs(t)/l)*(.35+.65*fract(g.y*7.)));}return m;}
+// long cracks down the grain: n columns, each with one that opens and closes again
+float checks(vec2 u,int n,float bend,int s,float some,float w){float x=u.x*float(n)+fb(u,2,3,s)*bend+fb2(u,ivec2(2,18),2,s+1)*.07;vec2 e=h2(ivec2(int(floor(x)),0),n,s+2);float t=fract(u.y+e.x*5.3)/(.25+.65*e.y);float o=t<1.?sin(t*PI):0.;return step(some,fract(e.x*13.7))*smoothstep(w*o+.0005,0.,abs(fract(x)-.5))*step(.02,o);}`;
+// Stone, sand, bone, metal, coral and wood. Each is painted from what happened to it, so nothing repeats evenly.
 const FS_DETAIL_H =
   GLSL_TILE +
   `
 in vec2 uv;out vec4 o;uniform int uL;
-void main(){vec2 u=uv;float h=.5,r=.5;
- if(uL==0){vec3 v=vor(u*5.+fb(u,4,3,3)*.8,5,1,1.);float cr=smoothstep(.0,.09,v.y-v.x);float n=fb(u,6,6,2);vec3 p=vor(u*28.,28,9,1.);h=.55+n*.75-(1.-cr)*.35-smoothstep(.35,.1,p.x)*.16*step(.45,p.z);r=.5+n*.4;}
- else if(uL==1){float w=fb(u,3,3,4);float a=sin((u.y*9.+w*1.1+sin(u.x*TAU)*.18)*TAU);h=.5+.30*(1.-abs(a))*(.7+.6*fb(u,5,2,8))+fb(u,48,3,5)*.22+fb(u,7,3,6)*.25;r=.55+fb(u,24,3,6)*.5;}
- else if(uL==2){float n=fb2(u,ivec2(6,72),4,3);vec3 p=vor(u*vec2(20.,20.),20,5,1.);h=.5+n*.42+fb(u,5,4,1)*.35-smoothstep(.28,.05,p.x)*.4*step(.55,p.z);r=.5+n*.4;}
- else if(uL==3){vec3 v=vor(u*9.,9,2,1.);float d=smoothstep(.0,.75,v.x);vec3 p=vor(u*46.,46,3,1.);float pit=smoothstep(.34,.08,p.x)*step(.62,p.z);float s=scr(u,4,0.,1.)*.5+scr(u.yx,7,0.,1.)*.4;h=.5+d*.22+fb(u,20,4,5)*.30-pit*.36-s*.20;r=.45+fb(u,9,4,8)*.8+pit*.35-s*.25;}
- else if(uL==4){vec3 p=vor(u*38.,38,3,1.);float pit=smoothstep(.30,.06,p.x)*step(.72,p.z);float s=scr(u,14,0.,1.)*.5+scr(u.yx,17,0.,1.)*.35;h=.5+fb(u,7,5,5)*.35-pit*.4-s*.16;r=.45+fb(u,8,4,3)*.9+pit*.4;}
- else if(uL==5){vec2 q=u*44.+vec2(fb(u,8,2,1),fb(u,8,2,2))*.5;ivec2 c=ivec2(floor(q));vec2 f=fract(q)-.5;bool ov=((c.x+c.y)&1)==0;float a=ov?abs(f.x):abs(f.y),b=ov?abs(f.y):abs(f.x);float th=sqrt(max(0.,1.-a*a*3.6))*(1.-b*b*1.5);float sl=h2(ov?ivec2(c.x,0):ivec2(0,c.y),44,3).x;h=.18+th*.5*(.75+.5*sl)+fb(u,6,4,9)*.4;r=.6+fb(u,30,2,4)*.4;}
- else if(uL==6){vec3 v=vor(u*24.+fb(u,12,2,7)*1.2,24,1,1.);h=.45+smoothstep(.0,.35,v.y-v.x)*.38+fb(u,5,4,3)*.55+fb(u,60,2,2)*.12;r=.45+fb(u,9,3,2)*.6;}
- else if(uL==7){vec3 v=vor(u*30.+fb(u,10,3,7)*2.2,30,1,1.);float vn1=abs(fb(u,4,4,8));float vein=smoothstep(.045,.0,vn1);h=.42+smoothstep(.0,.3,v.y-v.x)*.22+fb(u,8,4,3)*.45+vein*.26;r=.42+fb(u,14,3,2)*.6;}
- else if(uL==8){vec3 v=vor(u*13.+fb(u,6,2,2),13,1,1.);float b=1.-smoothstep(.05,.5,v.x);h=.35+b*b*.38*step(.25,v.z)+fb2(u,ivec2(26,5),4,3)*.32+fb(u,40,2,3)*.12;r=.35+fb(u,10,3,4)*.6;}
- else if(uL==9){vec3 v=vor(u*15.+fb(u,8,2,2)*.7,15,1,1.);vec3 w=vor(u*34.,34,6,1.);h=.2+smoothstep(.0,.45,v.y-v.x)*.4+smoothstep(.05,.4,w.x)*.24+fb(u,9,4,4)*.4;r=.6+fb(u,20,2,3)*.5;}
- else if(uL==10){float n=fb2(u,ivec2(64,3),4,3);float g=sin((u.x*14.+fb2(u,ivec2(5,2),3,6)*2.4)*TAU);float cr=smoothstep(.42,.6,fb2(u,ivec2(36,2),3,11));h=.5+n*.45+g*.10-cr*.5;r=.6+n*.4;}
- else if(uL==11){float w=fb(u,3,4,1);float g=sin((u.y*16.+w*3.2)*TAU);h=.5+g*.10+fb(u,10,4,3)*.18;vec3 v=vor(u*9.+w,9,1,1.);h-=smoothstep(.05,.0,v.y-v.x)*.30*step(.6,v.z);r=.4+fb(u,8,3,4)*.5;}
- else if(uL==12){vec2 q=u*vec2(20.,24.);h=0.;for(int k=0;k<4;k++){vec2 off=vec2(k&1,k>>1)*vec2(.5,.5);vec2 g=q+off;vec2 c=floor(g);vec2 f=fract(g)-.5;f.x*=1.;float e=abs(length(f*vec2(1.,1.12))-.40);float ring=sqrt(max(0.,1.-pow(e/.125,2.)));float tilt=((k==0||k==3)?f.y:-f.y)*.5+.5;h=max(h,ring*(.45+.5*tilt));}h=h*.9+fb(u,8,3,2)*.12;r=.45+fb(u,12,3,5)*.6;}
- else if(uL==13){float n=fb2(u,ivec2(30,4),4,3);vec3 v=vor(u*vec2(11.,11.),11,3,1.);h=.42+n*.40+smoothstep(.35,.05,v.x)*.30*step(.6,v.z)+fb(u,6,3,2)*.3;r=.38+fb(u,9,4,2)*.7;}
- else if(uL==14){float a=(u.x+u.y)*18.;float s=abs(sin(a*PI));float n=fb2(vec2(fract(u.x-u.y),fract(u.x+u.y)),ivec2(90,6),3,2);h=.2+s*.45+n*.35;r=.7;}
- else {float n=fb2(u+vec2(0.,fb(u,3,2,2)*.12),ivec2(38,3),4,3);float f2=abs(fb(u,5,4,6));h=.42+n*.42+smoothstep(.12,.0,f2)*.28+fb(u,9,3,8)*.25;r=.35+fb(u,12,3,3)*.6;}
+void main(){vec2 u=uv;float h=.5,r=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
+ if(uL==0){ // stone: broken faces, a few cracks that open and die out, pits gathered where it is soft
+  float n=fb(u,5,6,2),soft=smoothstep(-.04,.26,fb(u,5,3,41));vec2 q=u+vec2(fb(u,26,2,5),fb(u,26,2,6))*.016;
+  float fc=faces(u*4.+w*.6,4,1)*.34+faces(u*10.+w*1.2,10,5)*.25+faces(u*23.+w*2.,23,8)*.13;
+  vec3 v=vor(u*3.+w*.8+vec2(fb(u,19,3,6),fb(u,19,3,7))*.075,3,1,1.),v2=vor(u*8.+w*1.3+vec2(fb(u,37,2,8),fb(u,37,2,9))*.11,8,4,1.);
+  float open=smoothstep(-.10,.22,fb(u,3,3,21)),cr=smoothstep(.008+.050*open,.0,v.y-v.x)*smoothstep(.02,.25,open),hair=smoothstep(.05,.0,v2.y-v2.x)*smoothstep(.0,.16,fb(u,4,3,31));
+  vec3 a=vor(q*19.,19,9,1.),b=vor(q*43.,43,12,1.);float pit=max(smoothstep(.46,.12,a.x)*step(.62,a.z)*soft,smoothstep(.42,.10,b.x)*step(.5,b.z)*(.25+.75*soft)*.62);
+  h=.58+fc+n*.52-cr*.46-hair*.20-pit*.24+fb(u,64,3,7)*.13;r=.52+n*.38+pit*.20+cr*.2+soft*.06;}
+ else if(uL==1){ // sand: ripples that fork and close, steep on the lee side, grit caught in the troughs
+  vec2 p=u*6.;ivec2 c=ivec2(floor(p));vec2 f=fract(p),z=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)for(int k=0;k<3;k++){vec2 a=h2(c+ivec2(x,y),6,5+k*7),b=h2(c+ivec2(x,y),6,6+k*7),d=f-vec2(x,y)-a;float g=(b.x-.5)*.8;float t=TAU*(1.5*dot(d,vec2(sin(g),cos(g)))+9.*(float(c.y+y)+a.y)/6.+(b.y-.5)*1.05);float e=max(1.-dot(d,d),0.);z+=e*e*vec2(cos(t),sin(t));}
+  float t=atan(z.y,z.x)/TAU+.5+fb(u,9,3,8)*.10,s=fract(t),am=.45+.55*smoothstep(.1,1.1,length(z));float rp=smoothstep(.0,.74,s)*smoothstep(1.,.80,s);
+  vec4 g1=vod(u*41.,41,3,1.),g2=vod(u*17.,17,9,1.);float gr=smoothstep(.34,.10,g1.z)*step(.91,g1.w)*(1.-rp*.6),sh=smoothstep(.20,.05,g2.z)*step(.93,g2.w);
+  h=.40+rp*.33*am+fb(u,3,4,2)*.22+fb(u,64,3,5)*.22+gr*.14+sh*.26;r=.58+fb(u,24,3,6)*.45-sh*.2;}
+ else if(uL==2){ // bone: fine lines down its length, small holes where vessels went in, sponge where the shell has worn through
+  float n=fb2(u,ivec2(44,3),4,3),n2=fb2(u,ivec2(120,8),2,7);vec2 q=u*vec2(24.,24.);vec4 p=vod(vec2(q.x+w.x*.6,q.y),24,5,1.);vec2 e=p.xy*vec2(1.5,.62);float hole=smoothstep(.30,.10,length(e))*step(.80,p.w);
+  float worn=smoothstep(.14,.27,fb(u,4,4,22));vec3 c=vor(u*31.+w,31,6,1.);float sp=smoothstep(.0,.30,c.y-c.x);float ck=checks(u,7,.9,11,.35,.07);
+  h=.60+n*.17+n2*.09+fb(u,4,4,1)*.34-hole*.36-ck*.42-worn*(.12+sp*.26)+fb(u,60,2,4)*.06;r=.44+n*.30+worn*.24+ck*.2+hole*.2;}
+ else if(uL==3){ // iron: hammered once, then scale and rust in leaves, deepest where they have fallen off
+  vec3 v=vor(u*6.+w*.6,6,2,1.);float d=smoothstep(.0,.8,v.x),b=fb(u,6,5,12)+.30*fb(u,22,3,9),l1=smoothstep(.015,.045,b),l2=smoothstep(.17,.20,b),bl=max(l1*.55,l2);vec4 p=vod(u*33.+w*2.,33,3,1.),p2=vod(u*71.,71,6,1.);
+  float pit=max(smoothstep(.42,.12,p.z)*step(.66,p.w)*(.3+.7*l1),smoothstep(.44,.10,p2.z)*step(.6,p2.w)*.45*(.4+.6*l1)),s=scratch(u,6,24,.018)*(1.-l1*.8);
+  h=.50+d*.16+bl*.17+fb(u,20,4,5)*(.12+.30*l1)-pit*.34-s*.16-smoothstep(.03,.0,abs(b-.03))*.05;r=.38+l1*.24+l2*.10+fb(u,9,4,8)*.6+pit*.25-s*.1;}
+ else if(uL==4){ // brass: cast smooth, handled bright, eaten in patches
+  float b=fb(u,5,5,12)+.22*fb(u,24,3,9),e=smoothstep(.10,.20,b);vec4 p=vod(u*47.,47,3,1.),k=vod(u*5.+w,5,8,1.);float pit=smoothstep(.40,.10,p.z)*step(.55,p.w)*e+smoothstep(.36,.08,p.z)*step(.93,p.w)*.6,s=scratch(u,5,14,.012)+.6*scratch(u,11,17,.020);
+  h=.55+fb(u,5,4,5)*.24+smoothstep(.0,.7,k.z)*.08-pit*.34-e*(.05+fb(u,50,2,4)*.25)-s*.12;r=.36+e*.34+fb(u,8,4,3)*.55+pit*.2+s*.08;}
+ else if(uL==9){ // reef: cups of stone, each with its star of blades, small ones budding between them
+  h=.16+fb(u,18,4,4)*.34;r=.72;for(int j=0;j<2;j++){int n=j==0?9:22;vec4 v=vod(u*float(n)+w*(j==0?.8:1.6),n,3+j*5,.86);float s=(j==0?.50:.46)*(.78+.34*v.w),d=v.z/s;if(j==1&&v.w<.35)continue;if(d<1.){float an=atan(v.y,v.x),sp=.5+.5*cos(an*(j==0?14.:9.)+v.w*9.),rim=exp(-pow((d-.66)/.17,2.)),cup=smoothstep(.60,.08,d);
+   float z=smoothstep(1.,.70,d)*.42+rim*(.26+.12*sp)-cup*(.40-.16*sp)+smoothstep(.16,.04,d)*.20;z*=j==0?1.:.62;if(.22+z>h){h=.20+z*.86+fb(u,40,2,6)*.10;r=.60+.16*sp-.1*cup;}}}}
+ else { // wood: rings bent round its knots, soft years worn deeper than hard ones, splits, and the odd shipworm
+  vec4 k=vod(u*3.,3,7,.7);float has=step(.55,k.w);vec2 e=k.xy*vec2(1.,.40);float d=length(e)/.15;float x=u.x*9.+fb2(u,ivec2(3,2),3,6)*1.5+has*k.x/(abs(k.x)+.04)*exp(-k.x*k.x*14.-k.y*k.y*8.)*.85;float core=has*smoothstep(1.12,.90,d);
+  float t=fract(x),t2=fract(d*2.2+fb(u,9,2,3)*.6),ring=mix(smoothstep(.0,.78,t)*smoothstep(1.,.90,t),smoothstep(.0,.78,t2)*smoothstep(1.,.86,t2),core);float n=fb2(u,ivec2(70,3),3,3),n2=fb2(u,ivec2(150,9),2,8);float ck=checks(u,6,1.1,11,.30,.055)+core*smoothstep(.10,.0,abs(k.x+k.y*.2)/max(d,.3))*.7;
+  vec4 wo=vod(u*19.,19,31,1.);float worm=smoothstep(.22,.13,wo.z)*step(.955,wo.w);h=.50+(ring-.5)*.20+n*.26+n2*.15+fb(u,4,3,2)*.14-min(ck,1.)*.44-worm*.5+core*.05;r=.60+n*.30-ring*.08+ck*.12;}
+ o=vec4(clamp(h,0.,1.),clamp(r,0.,1.),0.,1.);}`;
+// cloth, hide, weed and flesh: a program of its own, so that neither takes long to compile
+const FS_DETAIL_H1 =
+  GLSL_TILE +
+  `
+in vec2 uv;out vec4 o;uniform int uL;
+void main(){vec2 u=uv;float h=.5,r=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
+ if(uL==5){ // cloth: hand-spun, so some threads are fat, some thin, and some have worn through
+  vec2 q=u*44.+vec2(fb(u,8,2,1),fb(u,8,2,2))*.6;ivec2 c=ivec2(floor(q));vec2 f=fract(q)-.5;bool ov=((c.x+c.y)&1)==0;float a=ov?abs(f.x):abs(f.y),b=ov?abs(f.y):abs(f.x);vec2 sl=h2(ov?ivec2(c.x,0):ivec2(0,c.y),44,3);float slub=sl.x+.6*fb2(ov?u:u.yx,ivec2(44,7),2,7);
+  float wd=3.9-1.5*slub,th=sqrt(max(0.,1.-a*a*wd))*(1.-b*b*1.5),worn=smoothstep(.16,.34,fb(u,5,4,12)),tw=sin(((ov?f.y+f.x*1.6:f.x+f.y*1.6))*TAU*1.5);
+  h=.16+th*(.40+.16*slub)*(1.-worn*.45)+tw*.045*th+fb(u,5,4,9)*.34+fb(u,90,2,5)*.10*worn;r=.62+fb(u,30,2,4)*.4+worn*.1;}
+ else if(uL==6){ // leather: grain that is fine on the flat and coarse in the folds, creased where it bends
+  float fo=smoothstep(.0,.30,fb(u,4,3,17));vec2 p=vec2(fb(u,9,2,7),fb(u,9,2,8));vec3 a=vor(u*23.+p*1.1,23,1,1.),b=vor(u*49.+p*1.4,49,4,1.);float g=mix(smoothstep(.0,.42,b.y-b.x)*.20,smoothstep(.0,.40,a.y-a.x)*.22+smoothstep(.0,.4,b.y-b.x)*.10,fo);
+  float cr=0.,am=1.;vec2 q=u+w*.05;for(int k=0;k<2;k++){float z=abs(fb(q,k==0?3:7,3,31+k*5));cr=max(cr,smoothstep(.030,.0,z)*am);am*=.6;}vec3 po=vor(u*60.,60,9,1.);h=.48+g+fb(u,4,4,3)*.40-cr*.26-smoothstep(.24,.06,po.x)*step(.7,po.z)*.12-scratch(u,5,23,.014)*.12;r=.46+fb(u,8,3,2)*.6+cr*.15-g*.2;}
+ else if(uL==7){ // skin: a net of fine lines crossing two ways, pores, older folds and the veins under it
+  vec2 q=u+w*.035;float a=1.-abs(fb2(vec2(q.x+q.y,q.x-q.y),ivec2(20,20),2,3))*3.4,b=1.-abs(fb2(vec2(q.x-q.y,q.x+q.y),ivec2(26,26),2,9))*3.4;float net=max(max(a,b),0.);vec3 v=vor(u*38.+w*2.5,38,1,1.);float cell=smoothstep(.0,.34,v.y-v.x);
+  vec4 p=vod(u*27.+w*1.6,27,6,1.);float pore=smoothstep(.20,.05,p.z)*step(.45,p.w),fold=smoothstep(.040,.0,abs(fb(q,3,4,8))),vein=smoothstep(.060,.0,abs(fb(q,4,3,28)))*smoothstep(-.1,.2,fb(u,3,2,33));
+  h=.50+cell*.10+fb(u,7,4,3)*.36-net*.05-pore*.24-fold*.20+vein*.20;r=.44+fb(u,12,3,2)*.55-cell*.05+pore*.1+fold*.12;}
+ else if(uL==8){ // slime: it slid, gathered in beads and set with bubbles in it
+  float x=fb2(u+vec2(w.x*.10,0.),ivec2(13,3),4,3);float run=1.-abs(x)*2.4;run=max(run,0.);vec4 a=vod(u*7.+w*1.5,7,2,1.),b=vod(u*19.+w*2.,19,5,1.);float ba=sqrt(max(0.,1.-pow(a.z/.46,2.)))*step(.45,a.w),bb=sqrt(max(0.,1.-pow(b.z/.40,2.)))*step(.62,b.w);
+  h=.34+run*run*.28+max(ba*.34,bb*.18)+fb(u,5,4,4)*.34;r=.30+fb(u,9,3,4)*.55+run*.08-ba*.08;}
+ else if(uL==11){ // mother of pearl: the terraces it grew by, close together and far apart, and here and there a chip
+  float g=u.y*7.+fb(u,3,4,1)*2.6+fb(u,11,3,5)*.22,t=fract(g),st=smoothstep(.0,.9,t)*smoothstep(1.,.93,t),f=.5+.5*sin(g*TAU*4.+fb(u,9,2,7)*3.);float ch=smoothstep(.27,.31,fb(u,6,4,22));vec4 b=vod(u*9.+w,9,8,1.);float bl=smoothstep(.34,.0,b.z)*step(.86,b.w);
+  h=.52+st*.13+f*.030+fb(u,6,4,3)*.22-ch*.26+bl*.20;r=.36+fb(u,8,3,4)*.42+ch*.42;}
+ else if(uL==12){ // mail
+  vec2 q=u*vec2(20.,24.);h=0.;float id=0.;for(int k=0;k<4;k++){vec2 off=vec2(k&1,k>>1)*vec2(.5,.5);vec2 g=q+off;vec2 c=floor(g);vec2 f=fract(g)-.5;float e=abs(length(f*vec2(1.,1.12))-.40);float ring=sqrt(max(0.,1.-pow(e/.125,2.)));float tilt=((k==0||k==3)?f.y:-f.y)*.5+.5;float rv=smoothstep(.10,.04,length(f-vec2(.39,.0)));float z=ring*(.45+.5*tilt)+rv*.14;if(z>h){h=z;id=h2(ivec2(int(c.x)%20,int(c.y)%24),4096,k+3).x;}}
+  float ru=smoothstep(.05,.22,fb(u,6,4,2));h=h*.9+fb(u,8,3,2)*.12+fb(u,60,2,5)*.16*ru;r=.38+(id-.5)*.20+fb(u,12,3,5)*.45+ru*.25;}
+ else if(uL==13){ // kelp: wrinkled down the blade, blistered between the wrinkles, laced over in places by sea mat
+  float n=fb2(u+vec2(w.x*.05,0.),ivec2(15,2),4,3),n2=fb2(u,ivec2(52,5),3,8),b=smoothstep(.10,.42,fb(u,8,3,2)+.12*n),m=smoothstep(.17,.23,fb(u,4,4,15));vec3 c=vor(u*50.,50,6,.8);float e=smoothstep(.30,.08,c.y-c.x);float mid=1.-abs(n)*4.;
+  h=.44+n*.38+n2*.15+b*.24+max(mid,0.)*.05+m*(.05+e*.16);r=.32+n*.30+fb(u,9,4,2)*.40+m*.34;}
+ else if(uL==14){ // rope: three strands laid one way, their yarns twisted the other, and hair standing off it
+  float a=(u.x+u.y)*5.+fb(u,6,2,3)*.16,s=fract(a)-.5,st=sqrt(max(0.,1.-s*s*4.));float y=(u.x*3.-u.y)*TAU*6.+s*4.;float yn=.5+.5*sin(y);float hair=scratch(u,13,4,.045);h=.06+st*.68*(.86+.14*yn)+fb(u,40,3,5)*.22+hair*.12-(1.-smoothstep(.0,.35,st))*.06;r=.72+fb(u,20,2,4)*.3;}
+ else { // flesh: bundles of fibre, the pale sheath between them, fat and torn ends
+  vec2 q=u+vec2(fb(u,3,3,2)*.10,fb(u,4,2,9)*.04);float x=q.x*7.+fb2(q,ivec2(3,2),2,5)*.9;float c=floor(x),f=fract(x)-.5,z=sqrt(max(0.,1.-f*f*3.4));float n=fb2(q,ivec2(56,3),3,3),n2=fb2(q,ivec2(110,7),2,6),s1=smoothstep(.07,.0,.5-abs(f)),nk=smoothstep(.16,.30,fb(u,6,4,18));
+  vec4 g=vod(u*17.+w*2.,17,8,1.);float fat=smoothstep(.55,.20,g.z)*nk;float fs=smoothstep(.040,.0,abs(fb(u+w*.05,4,4,6)));h=.28+z*.30+n*.30+n2*.12-s1*.08+fat*.26+fs*.10+fb(u,8,3,8)*.24;r=.30+fb(u,12,3,3)*.55+fat*.10+n*.15;}
  o=vec4(clamp(h,0.,1.),clamp(r,0.,1.),0.,1.);}`;
 // the second set, painted by a program of its own so neither takes long to compile
 const FS_DETAIL_H2 =
   GLSL_TILE +
   `
 in vec2 uv;out vec4 o;uniform int uL;
-// nearest cell with the vector to it: xy offset, z distance, w id
-vec4 vod(vec2 p,int per,int s,float j){ivec2 i=ivec2(floor(p));vec2 f=fract(p);vec4 b=vec4(0.,0.,9.,0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 h=h2(i+ivec2(x,y),per,s);vec2 r=vec2(x,y)+.5+(h-.5)*j-f;float d=length(r);if(d<b.z)b=vec4(-r,d,h.x);}return b;}
-float line(float x,float w){return smoothstep(w,0.,abs(x));}
+float scr(vec2 u,int s,float ang,float w){vec2 q=vec2(u.x*3.+u.y*ang,u.y*24.);float n=fb2(vec2(u.x+u.y*ang*0.+vn(u*3.,3,s)*.02,u.y),ivec2(4,96),2,s);return smoothstep(.32,.5,n);}
 void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
  if(uL==16){ // old bottle glass: sweep of the blower's pipe, seeds of trapped air
   float w=fb(u,3,3,1);vec3 v=vor(u*vec2(19.,19.),19,3,1.),v2=vor(u*vec2(43.,43.),43,8,1.);float a=smoothstep(.24,.06,v.x)*step(.80,v.z)+.6*smoothstep(.24,.05,v2.x)*step(.84,v2.z);
@@ -196,6 +262,7 @@ const TEX = {};
 function texturePrograms(P) {
   const DEF = '#define PI 3.14159265\n#define TAU 6.2831853\n';
   P.detH = new Program('detailH', FSV, DEF + FS_DETAIL_H);
+  P.detH1 = new Program('detailH1', FSV, DEF + FS_DETAIL_H1);
   P.detH2 = new Program('detailH2', FSV, DEF + FS_DETAIL_H2);
   P.detN = new Program('detailN', FSV, FS_DETAIL_N);
   P.detM = new Program('detailM', FSV, FS_DETAIL_M);
@@ -211,7 +278,7 @@ function makeTextures(size, P) {
   gl.disable(gl.BLEND);
   for (let i = 0; i < n; i++) {
     tmp.bind();
-    (i < 16 ? P.detH : P.detH2).use().set('uL', i);
+    (i > 15 ? P.detH2 : HARD.includes(i) ? P.detH : P.detH1).use().set('uL', i);
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, 0, i);
