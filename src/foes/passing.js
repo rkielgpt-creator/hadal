@@ -240,6 +240,23 @@ const Passing = {
       );
       return burnt ? 1 : 0;
     },
+    // his colours have run (fencer.js sees to that). What is left is the ink, and the chalk he was built on
+    fencer(f, t, dt) {
+      const full = Wounds.level !== 'none',
+        big = f.end === 'hewn';
+      if (full && f.end === 'burnt') {
+        this.burnt(f, t);
+        return 1;
+      }
+      this.at(f, big ? 0.05 : f.colours + 2.1, 'ink', () => {
+        f.drain(big ? 1 : 0.55);
+        if (!full) return;
+        const s = Wounds.facts(f).blood;
+        Spill.burst(this.place(f), big ? f.deathBy.dir : [0, 0.5, 0], { blood: s, amount: big ? 1.3 : 0.6, speed: big ? 3.2 : 1.6, wide: 0.8 });
+        if (big) Debris.throwChips(this.place(f), f.deathBy.dir, 'shell', 6);
+      });
+      if (full) this.at(f, big ? 1.3 : f.colours + 2.9, 'pool', () => Stains.pool(f.core()[0], f.core()[2], big ? 1.1 : 0.8, Wounds.facts(f).blood, 3));
+    },
   },
   middle: f => (f.sk ? f.sk.P[2].slice() : f.core()),
   // t seconds dead, s what runs in it (SPILLS), big: it was hewn
