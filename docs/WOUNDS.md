@@ -35,7 +35,29 @@ A part is what goes when enough blows have landed on it (`hp`), or, with `only: 
 
 Nothing has to be said about it. `Section` lays the edges of the cut end to end and sorts them: the body itself, cloth and rope that hang over it, hard things it wears. The body gets a face with its bones where `Skeleton` has them, muscles in bundles, vessels, and in a trunk ribs, spine and organs, all placed by the seed of the cut. What it shows is chosen by `inside`; the colours are those of `INSIDE`. Cloth and rope end in threads. Hard things end in a clean new surface. The picture of a face is painted once and shared by both sides. If the creature's `Skeleton` is wrong, the bones in its cuts are wrong too.
 
+| Inside | The face |
+| --- | --- |
+| meat, drowned, blubber | Skin, fat, sheaths, muscle in bundles, vessels, bone with marrow. Drowned flesh is paler and holds roe |
+| mantle | A thick pale wall in rings round a cavity |
+| jelly, light | Clear, with what it holds glowing through |
+| hollow, rope | The thickness of the wall and the dark within. Rope is laid strands of broken fibre |
+| wood | Rings and rays, broken across the grain into splinters |
+| wax, silt | A blunt break with the marks of the blade; crumbs |
+| stone | Planes, with chips out of the edge |
+| marrow | A hard rim round a sponge |
+| slag | A dark crust, cracks, and melt in the middle that lights what is near it and cools |
+
+- **Bones** are drawn in flesh only. A body of wood or slag shows them if its inside says so: `{ is: 'slag', bone: [r, g, b, depth] }`.
+- **Which skin is the limb.** Rags of hide, nets, veils and cloaks are told from the limb they hang over by how thin they are, so the face keeps to the limb. A hand is thin too, but small and closed. Give cloth a layer that is cloth or rope (`LAYER_IS`, or `where` on the body) and there is no doubt.
+- **A head** comes off through its neck, wherever on it the blow fell. If the neck ends inside a collar the cut goes to where the neck still is, so bake necks a little way into the collar and into the head.
+- **Cut or torn.** An edge leaves a nearly flat face with the ripple of the blade. What bites, slams or crushes tears: shredded meat, a ragged skin, and a bone that broke aslant with a long splinter. `Wounds.sever(foe, id, { tear: 1 })` says so (0 to 1).
+- **Blood comes over it.** A face is bare in the first moment. Then the vessels fill it from the lowest place up, it runs over the lower lip, and the arteries pump for a few seconds.
+
 A body with a painted surface (`PIC` in `shaders.js`) keeps it on its pieces and round its stumps. New faces are kept free of it by attribute 13.
+
+### How a piece falls
+
+A piece keeps the bones that lay in it and falls as one weighed body with limp joints (`BodyPiece` in `debris.js`). Its weight is where its bulk is, all its points feel for the ground, and its joints give where they touch, so an arm folds under and a hand opens. Nets, rags and cloaks weigh nothing and carry nothing. It wipes the floor where it slides, soaks it where it lies with its open end, and after 24 seconds, or `life` seconds if the part says so, it goes. A `dry` part is stiff.
 
 ## What happens by itself
 
