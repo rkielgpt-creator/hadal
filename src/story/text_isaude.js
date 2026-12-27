@@ -219,12 +219,14 @@ Story.add({ who: 'isaude', radio: 1, on: 'pull', once: 1, needs: '!cut', pri: 2 
 ]);
 
 // What she tells you when it is quiet, one subject at a time. A subject with something new in it goes in front. After those, first who and where
-// she is, then what happened to the sea, why there are divers, and what became of them. back = what she says when she has been interrupted and
-// goes on later. A subject without one is short enough to begin again
+// she is, then what happened to the sea, why there are divers, and what became of them. back: 2 = what she says when she was interrupted before the
+// second line and goes on with it later. It has to lead into that line for somebody who has forgotten the one before. A subject without it is begun again
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut rang', pri: 2, talk: 'rang' }, [
   { id: 'isa.talk.rang.1', text: 'I keep thinking about those two pulls. I’ve tried to bring you up, Kit, but the winch won’t turn. Somebody’s holding your rope.', how: 'low. She has been trying for a long time' },
   { id: 'isa.talk.rang.2', text: 'There’s a rule. If anything else gets hold of a diver’s rope, I have to cut it. [0.6] I’m not going to, Kit. I’m not letting go of you.', how: 'she has had the knife in her hand, and put it down' },
   { id: 'isa.talk.rang.3', text: 'And two pulls means “talk to me”. [0.5] So whoever it is, they don’t want to hurt you. They want to talk.', how: 'working it out, and half believing it' },
+  { id: 'isa.talk.rang.b2', back: 2, text: 'About your rope, Kit. Somebody else has got hold of it, and they won’t let go.', how: 'low, picking it up again' },
+  { id: 'isa.talk.rang.b3', back: 3, text: 'I can’t stop thinking about whoever’s holding your rope. They pulled on it twice.', how: 'low, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut !rang weights>1', pri: 2, talk: 'both' }, [
   { id: 'isa.talk.both.1', text: 'You’ve got both weights now. All you have to do is go back to the big bell and ring it.', how: 'she can hardly sit still' },
@@ -237,6 +239,7 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut weights=1'
     text: 'I thought I’d make soup, because you like soup. [0.6] You do like soup, don’t you? I ought to know that.',
     how: 'certain, then not certain at all',
   },
+  { id: 'isa.talk.supper.b2', back: 2, text: 'Now, about your supper. I hadn’t finished planning it.', how: 'happy, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut fell.hermit', pri: 2, talk: 'bells' }, [
   { id: 'isa.talk.bells.1', text: 'I’ve been thinking about the hermit’s bell. When it stopped ringing, the sea came down a little. I felt it.', how: 'working it out' },
@@ -245,16 +248,19 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut fell.hermi
     text: 'There are bells like that all over the sea floor. A woman called Tamsin makes them. [0.4] I think they’re what’s holding the sea up.',
     how: 'uneasy',
   },
+  { id: 'isa.talk.bells.b2', back: 2, text: 'I was telling you about the hermit’s bell, and how the sea came down when it stopped.', how: 'picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut fell.abbess heard:isa.talk.house.3', pri: 2, talk: 'ondrel' }, [
   { id: 'isa.talk.ondrel.1', text: 'I keep thinking about Ondrel. I was very frightened once, and she sat with me and sang, three nights in a row.', how: 'warm. It is a good memory' },
   { id: 'isa.talk.ondrel.2', text: 'But I’ve never been down there, Kit. I’ve always been up here. [0.6] So how can I remember it?', how: 'puzzled, then uneasy' },
+  { id: 'isa.talk.ondrel.b2', back: 2, text: 'I’m still thinking about Ondrel, and the nights when she sat with me and sang.', how: 'warm, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'house' }, [
   { id: 'isa.talk.house.1', text: 'It’s very quiet down there. I’ll talk to you for a bit, if you don’t mind. It makes me feel less far away.', how: 'comfortable' },
   { id: 'isa.talk.house.2', text: 'I’m in the winch-house, up on the cliff. It’s one small room, with a stove, a chair and a window.', how: 'looking round it, content' },
   { id: 'isa.talk.house.3', text: 'The winch takes up most of it. There are a hundred fathoms of rope on the drum, and you’re on the other end.', how: 'proud of it' },
-  { id: 'isa.talk.house.back', back: 1, text: 'Where was I? [0.4] I was telling you about the winch-house.', how: 'picking it up again' },
+  { id: 'isa.talk.house.b2', back: 2, text: 'I said I’d talk to you for a bit. I’ll tell you what it’s like up here.', how: 'comfortable' },
+  { id: 'isa.talk.house.b3', back: 3, text: 'Where was I? [0.4] Oh, yes. I was telling you about the winch-house.', how: 'picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'night' }, [
   { id: 'isa.talk.night.1', text: 'Do you remember the night the sea went up? I was sitting right here. It was nearly midnight.', how: 'beginning a story' },
@@ -268,7 +274,8 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, 
     text: 'The whole sea had gone up into the sky, fish and all. That was nineteen years ago, and nobody knows why it happened.',
     how: 'she has never got used to it',
   },
-  { id: 'isa.talk.night.back', back: 1, text: 'Where was I? [0.4] Oh, yes. The night the sea went up.', how: 'picking it up again' },
+  { id: 'isa.talk.night.b2', back: 2, text: 'I was going to tell you about the night the sea went up. I was sitting right here, and it was nearly midnight.', how: 'beginning a story again' },
+  { id: 'isa.talk.night.b3', back: 3, text: 'I didn’t finish my story. I’d just looked out of the window, and the harbour was dry.', how: 'picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'job' }, [
   { id: 'isa.talk.job.1', text: 'A lot of people were out in their boats that night, and they never came home. Their families asked us to look for them.', how: 'quiet' },
@@ -277,27 +284,31 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, 
     text: 'That’s why we send divers down. You walk along the sea floor and search, and I hold your rope, so that you don’t get lost as well.',
     how: 'this is what she is for',
   },
-  { id: 'isa.talk.job.back', back: 1, text: 'Where was I? [0.4] I was telling you why we send divers down.', how: 'picking it up again' },
+  { id: 'isa.talk.job.b2', back: 2, text: 'I told you about the people who never came home that night. Their families asked us to look for them.', how: 'quiet, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut !leads', pri: 2, talk: 'light' }, [
   { id: 'isa.talk.light.1', text: 'You feel very light on the rope, Kit. You used to weigh a lot more than this.', how: 'thoughtful' },
   { id: 'isa.talk.light.2', text: 'I think your coat’s heavier than you are! [0.4] You’re going to have a proper meal when you get home.', how: 'scolding, to cover the worry' },
+  { id: 'isa.talk.light.b2', back: 2, text: 'I still can’t get over how light you feel on this rope.', how: 'thoughtful, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'divers' }, [
   { id: 'isa.talk.divers.1', text: 'I’ve had fourteen divers on this rope over the years. You were the first, Kit.', how: 'plain' },
   { id: 'isa.talk.divers.2', text: 'All the others stopped answering me, sooner or later. I never found out what happened to them.', how: 'it has never stopped troubling her' },
   { id: 'isa.talk.divers.3', text: 'I thought it had happened to you as well. Then I felt you move, and I was so happy that I cried.', how: 'she had not meant to tell you that' },
-  { id: 'isa.talk.divers.back', back: 1, text: 'Where was I? [0.4] I was telling you about my other divers.', how: 'picking it up again' },
+  { id: 'isa.talk.divers.b2', back: 2, text: 'Where did I get to? [0.4] My divers, that’s it. There have been fourteen, and you were the first.', how: 'picking it up again' },
+  { id: 'isa.talk.divers.b3', back: 3, text: 'I was telling you how my other divers stopped answering me, one after another.', how: 'quiet, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'clerk' }, [
   { id: 'isa.talk.clerk.1', text: 'There are three of us up here. There’s me, there’s Ambrose, who’s our clerk, and there’s the cat.', how: 'fond' },
   { id: 'isa.talk.clerk.2', text: 'Ambrose writes everything down. He hardly ever speaks, but he’s got a cough, so I always know he’s there.', how: 'confiding' },
   { id: 'isa.talk.clerk.3', text: 'The cat’s called Kettle, because he hisses. We’ve got a real kettle too, so it does get confusing.', how: 'amused' },
-  { id: 'isa.talk.clerk.back', back: 1, text: 'Where was I? [0.4] I was telling you who else is up here.', how: 'picking it up again' },
+  { id: 'isa.talk.clerk.b2', back: 2, text: 'I’d started telling you who else is up here. There’s the cat, and there’s Ambrose, our clerk.', how: 'fond, picking it up again' },
+  { id: 'isa.talk.clerk.b3', back: 3, text: 'I’ve told you about Ambrose, but I haven’t told you about the cat yet.', how: 'amused already' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'breath' }, [
   { id: 'isa.talk.breath.1', text: 'I can feel every step you take through this rope. I know when you’re running, and I know when you stop.', how: 'proud of it' },
   { id: 'isa.talk.breath.2', text: 'But I can’t feel you breathing, and I always used to. [0.5] I suppose it’s because you’re so far down.', how: 'puzzled, then satisfied with that' },
+  { id: 'isa.talk.breath.b2', back: 2, text: 'I meant what I said, Kit. I can feel every step you take through this rope.', how: 'picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut !rang', pri: 2, talk: 'knife' }, [
   { id: 'isa.talk.knife.1', text: 'There’s a knife hanging next to the winch. People think it’s for the bread, but it’s for the rope.', how: 'light, then not' },
@@ -307,23 +318,28 @@ Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut !rang', pr
     how: 'plain. She learned it by heart',
   },
   { id: 'isa.talk.knife.3', text: 'I’ve never had to do it, Kit. I don’t think I could.', how: 'meaning it' },
-  { id: 'isa.talk.knife.back', back: 1, text: 'Where was I? [0.4] I was telling you about the knife.', how: 'picking it up again' },
+  { id: 'isa.talk.knife.b2', back: 2, text: 'I was telling you about the knife next to the winch. It’s there for the rope.', how: 'plain, picking it up again' },
+  { id: 'isa.talk.knife.b3', back: 3, text: 'I hope I didn’t frighten you with all that about cutting the rope.', how: 'gentle' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'mother' }, [
   { id: 'isa.talk.mother.1', text: 'My mother worked this winch before me. She told me never to hold the rope for somebody I’d miss.', how: 'remembering' },
   { id: 'isa.talk.mother.2', text: 'I didn’t listen to her. So here I am, worrying about you all day long.', how: 'wry, fond' },
+  { id: 'isa.talk.mother.b2', back: 2, text: 'My mother told me never to hold the rope for somebody I’d miss. I think about that a lot.', how: 'remembering, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'chair' }, [
   { id: 'isa.talk.chair.1', text: 'I’ve been sitting in this chair ever since you woke up. My back ought to be killing me by now.', how: 'comfortable' },
   { id: 'isa.talk.chair.2', text: 'It doesn’t hurt at all. [0.6] When did I last stand up? I honestly can’t remember.', how: 'as if it had just occurred to her' },
+  { id: 'isa.talk.chair.b2', back: 2, text: 'I’m still in this chair, Kit, and I’m still waiting for my back to hurt.', how: 'comfortable, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut', pri: 2, talk: 'whistle' }, [
   { id: 'isa.talk.whistle.1', text: 'You used to whistle while you worked. I could hear it all the way up here.', how: 'fond' },
   { id: 'isa.talk.whistle.2', text: 'You haven’t whistled once today. [0.5] It’s as if you’ve forgotten how.', how: 'fond, then losing hold of it' },
+  { id: 'isa.talk.whistle.b2', back: 2, text: 'I was thinking about how you used to whistle while you worked.', how: 'fond, picking it up again' },
 ]);
 Story.add({ who: 'isaude', radio: 1, on: 'tug', once: 1, needs: '!cut heard:isa.talk.clerk.3', pri: 2, talk: 'cat' }, [
   { id: 'isa.talk.cat.1', text: 'I’ve just realised that I don’t know when I last fed the cat.', how: 'guilty' },
   { id: 'isa.talk.cat.2', text: 'I can’t remember ever feeding him. [0.6] But he must be eating something, or I’d never hear the end of it.', how: 'troubled, then she talks herself out of it' },
+  { id: 'isa.talk.cat.b2', back: 2, text: 'I’m still trying to work out when I last fed the cat.', how: 'guilty, picking it up again' },
 ]);
 // and when she has told you all of that, small things
 Story.add({ who: 'isaude', radio: 1, on: 'tug', needs: '!cut', pri: 2 }, [

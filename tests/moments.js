@@ -67,7 +67,7 @@ for (const l of Story.M.begin) Story.H[l.id] = 1; // the opening has a test of i
   hush();
   Story.moment('tug');
   listen(40);
-  check(said.join(' ') === 'isa.talk.house.back isa.talk.house.3', 'She did not go on where she was: ' + said);
+  check(said.join(' ') === 'isa.talk.house.b3 isa.talk.house.3', 'She did not go on where she was: ' + said);
   hush();
   Story.moment('tug');
   listen(40, () => heard('isa.talk.night.1'));
@@ -77,14 +77,22 @@ for (const l of Story.M.begin) Story.H[l.id] = 1; // the opening has a test of i
   hush();
   Story.moment('tug');
   listen(60);
-  check(said.join(' ') === 'isa.talk.night.back isa.talk.night.2 isa.talk.night.3', 'She did not go back to the night: ' + said);
+  check(said.join(' ') === 'isa.talk.night.b2 isa.talk.night.2 isa.talk.night.3', 'She did not go back to the night: ' + said);
   // a subject with nothing to pick it up again by is begun again
-  for (const l of Story.M.tug) if (l.talk !== 'mother') Story.H[l.id] = 1;
-  Story.H['isa.talk.mother.1'] = 1;
+  Story.set('lead.parish', 1);
+  Story.set('lead.kelp', 1);
+  for (const l of Story.M.tug) if (l.talk !== 'both') Story.H[l.id] = 1;
+  Story.H['isa.talk.both.1'] = 1;
   hush();
   Story.moment('tug');
   listen(40);
-  check(said.join(' ') === 'isa.talk.mother.1 isa.talk.mother.2', 'She took up a story in the middle: ' + said);
+  check(said.join(' ') === 'isa.talk.both.1 isa.talk.both.2', 'She took up a story in the middle: ' + said);
+  for (const k of ['lead.parish', 'lead.kelp']) delete Story.F[k];
+  // every place where a story can be broken off has words of its own to come back with
+  for (const talk of new Set(Story.M.tug.map(l => l.talk).filter(t => t && t !== 'both'))) {
+    const n = Story.M.tug.filter(l => l.talk === talk && !l.back).length, back = Story.M.tug.filter(l => l.talk === talk && l.back).map(l => l.back).sort();
+    check(back.join() === [...Array(n - 1).keys()].map(i => i + 2).join(), `The story “${talk}” has ${n} lines, and ways back into ${back.join(' and ') || 'none of them'}`);
+  }
 
   // what is new comes first
   for (const l of Story.M.tug) delete Story.H[l.id];

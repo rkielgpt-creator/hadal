@@ -31,7 +31,7 @@ Keep a combat instruction short enough to act on while moving. Leave history for
 
 ## Tell a story in more than one line
 
-What Isaude tells you to pass the time comes a subject at a time. Give the lines of one subject the same `talk`, on the moment `tug`. They are said together, in the order written, and the subjects follow one another in the order of the file: put one with something new in it in front, with `needs` for what has to have happened. She stops for a fight, and for anything that matters more. Later she goes on with the line she had got to, behind the subject’s line marked `back: 1` (“Where was I? I was telling you about the winch-house.”). A subject without such a line is short, and she begins it again.
+What Isaude tells you to pass the time comes a subject at a time. Give the lines of one subject the same `talk`, on the moment `tug`. They are said together, in the order written, and the subjects follow one another in the order of the file: put one with something new in it in front, with `needs` for what has to have happened. She stops for a fight, and for anything that matters more. Later she goes on with the line she had got to. The line marked `back: 3` is said before the third one then, and tells somebody who has forgotten the second what she was talking about (“I didn’t finish my story. I’d just looked out of the window, and the harbour was dry.”). Write one for every line of a story but the first. Where there is none, she begins the story again.
 
 A scene in which a line has to be over before something else happens asks `Story.takes(id)` for the seconds and `Story.play(id)` to say it. `G.ringHome` in `src/game/journey.js` is one.
 

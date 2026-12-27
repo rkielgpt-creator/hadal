@@ -12,7 +12,7 @@ const BigBell = {
     out.push(() => this.at === b && (this.at = null));
   },
   ring() {
-    if (this.at) this.at.v = 1.5;
+    if (this.at) this.at.v = 1.15;
   },
   tick(dt) {
     const b = this.at;

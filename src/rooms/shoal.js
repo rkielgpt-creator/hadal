@@ -198,7 +198,7 @@ const Shoal = {
       },
     };
     G.after(0.3, () => UI.say('One night, the sea rose into the sky and stayed there.', 2.9));
-    G.after(3.4, () => UI.say('The sea floor has been dry ever since.', 2.4));
+    G.after(3.4, () => UI.say('The sea floor has been dry ever since.', 2.1));
     // Let the title settle before the first voice on the line.
     G.after(5.6, () => {
       const r = Regions.get('shoal');

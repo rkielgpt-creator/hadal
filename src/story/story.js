@@ -102,8 +102,8 @@ const Story = {
     return c.find(l => (w -= l.weight || 1) < 0) || c[c.length - 1];
   },
   // What she tells you about the world comes a subject at a time: lines with the same talk: are said together, in the order written, and the subjects
-  // in the order of the file. If something cuts one short, she goes on with it later, behind its line marked back: 1 (“Where was I?”). A subject that
-  // has no such line is short, and she begins it again
+  // in the order of the file. If something cuts one short, she goes on with it later. The line marked back: 3 comes before the third line then, and says
+  // what she was talking about. Where nothing leads back in, she begins the subject again
   subject(moment, o) {
     const M = this.M[moment] || [];
     for (const talk of new Set(M.map(l => l.talk).filter(Boolean))) {
@@ -111,7 +111,7 @@ const Story = {
         left = all.filter(l => !this.H[l.id]);
       if (!left.length || !this.fits(left[0], o)) continue;
       if (left.length === all.length) return all;
-      const back = M.find(l => l.talk === talk && l.back);
+      const back = M.find(l => l.talk === talk && l.back === all.indexOf(left[0]) + 1);
       if (back) return [back, ...left];
       for (const l of all) {
         delete this.H[l.id];

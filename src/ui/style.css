@@ -239,6 +239,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .note b:last-child{grid-row:1/3}
 /* the tiny lamp that says it is written down */
 #kept{position:absolute;right:calc(var(--ir) + 22px);bottom:max(14px,var(--ib));font-size:.95rem;font-style:italic;color:#c8d2cc;text-shadow:0 1px 6px #000;transition:opacity .7s;display:flex;gap:.45rem;align-items:center}#kept::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--pearl);box-shadow:0 0 12px #f3ad58}.touch #kept{right:calc(var(--ir) + 60px);bottom:auto;top:max(26px,calc(var(--it) + 18px))}
+.cine:not(.touch) #kept{right:auto;left:calc(var(--il) + 22px)}
 .touch #kept.saved{font-size:0}.low.touch #kept{right:calc(var(--ir) + 26px);top:calc(var(--it) + 62px)}
 .low.touch #kept:not(.saved){font-size:14px;background:#020a0df2;padding:.35em}
 #hint,#use{position:absolute;left:var(--edge);right:var(--edge);bottom:var(--deck);margin:auto;width:fit-content;max-width:calc(100% - 2*var(--edge));min-height:44px;display:flex;align-items:center;justify-content:center;gap:.6em;padding:.3em .85em;color:var(--pale);background:#041013df;font-size:clamp(14px,1rem,22px);line-height:1.23;text-align:center;text-wrap:balance}
