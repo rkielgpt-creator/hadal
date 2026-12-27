@@ -40,12 +40,18 @@ const LAYERS = [
   'SCALE',
   'LIME',
   'STEEL',
+  'LITTER',
+  'SHINGLE',
+  'WRACK',
+  'CINDER',
 ];
 // how strongly each layer dents the surface, and which keep their height unmixed because the shader cuts or lights by it
 const LAYER_N = [3.2, 2.2, 2.6, 2.6, 2.0, 2.4, 2.4, 2.4, 2.4, 3.2, 2.8, 1.2, 3.4, 2.2, 2.6, 2.4].concat([
-  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2,
+  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 3.6, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6,
 ]);
-const LAYER_RAW = { 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
+const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
+// From here on a layer is not a surface but what lies about on one: b is the rank of each piece in the heap and a is its colour (FS_DETAIL_H3).
+const COATS = 38;
 // what the surface does with light beyond the usual: [coat (a clear wet skin over it), fuzz (velvet, wool, moss), through (light passes from behind), kind: 1 cut-out net, 2 glowing cracks, 3 mother of pearl]
 const LAYER_K = new Float32Array(48 * 4);
 // the colour that gathers in the depths of each layer (multiplies the paint there): blood in marrow, red clay under gold leaf
@@ -130,7 +136,7 @@ const FS_DETAIL_H =
   GLSL_TILE +
   `
 in vec2 uv;out vec4 o;uniform int uL;
-void main(){vec2 u=uv;float h=.5,r=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
+void main(){vec2 u=uv;float h=.5,r=.5,k=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
  if(uL==0){ // stone: it broke along flat faces, scaled off in thin flakes, and opened along a few straight cracks
   float n=fb(u,5,4,2),soft=smoothstep(-.02,.26,fb(u,5,3,41)),lone=smoothstep(-.02,.24,fb(u,3,3,21));vec2 q=u+w*.10,tooth=vec2(fb(u,44,2,6),fb(u,44,2,7));
   float bk=smoothstep(-.16,.14,fb(u,4,3,61)),fc=faces(q*3.,3,1)*.30+faces(q*7.+tooth*.10,7,4)*.40*(.35+.65*bk)+faces(q*16.+tooth*.16,16,8)*.26*bk+faces(q*37.+tooth*.2,37,18)*.10*bk;
@@ -140,9 +146,9 @@ void main(){vec2 u=uv;float h=.5,r=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
   h=.52+fc+n*.18+flake*.10-cr*.40-hair*.24-pit*.22+grit*(.13-.06*bk);r=.58+n*.24+grit*.30-flake*.07+pit*.16+cr*.2+soft*.05;}
  else if(uL==1){ // sand: ripples that fork and close, steep on the lee side, grit caught in the troughs
   vec2 p=u*6.;ivec2 c=ivec2(floor(p));vec2 f=fract(p),z=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)for(int k=0;k<3;k++){vec2 a=h2(c+ivec2(x,y),6,5+k*7),b=h2(c+ivec2(x,y),6,6+k*7),d=f-vec2(x,y)-a;float g=(b.x-.5)*.8;float t=TAU*(1.5*dot(d,vec2(sin(g),cos(g)))+9.*(float(c.y+y)+a.y)/6.+(b.y-.5)*1.05);float e=max(1.-dot(d,d),0.);z+=e*e*vec2(cos(t),sin(t));}
-  float t=atan(z.y,z.x)/TAU+.5+fb(u,9,3,8)*.10,s=fract(t),am=.45+.55*smoothstep(.1,1.1,length(z));float rp=smoothstep(.0,.74,s)*smoothstep(1.,.80,s);
-  vec4 g1=vod(u*41.,41,3,1.),g2=vod(u*17.,17,9,1.);float gr=smoothstep(.34,.10,g1.z)*step(.91,g1.w)*(1.-rp*.6),sh=smoothstep(.20,.05,g2.z)*step(.93,g2.w);
-  h=.40+rp*.33*am+fb(u,3,4,2)*.22+fb(u,64,3,5)*.22+gr*.14+sh*.26;r=.58+fb(u,24,3,6)*.45-sh*.2;}
+  float t=atan(z.y,z.x)/TAU+.5+fb(u,9,3,8)*.10,s=fract(t),am=.45+.55*smoothstep(.1,1.1,length(z)),rp=smoothstep(.0,.76,s)*smoothstep(1.,.83,s),lee=smoothstep(.83,.93,s)*smoothstep(1.,.95,s);
+  vec4 g1=vod(u*43.,43,3,1.),g2=vod(u*17.,17,9,1.),g3=vod(u*97.,97,6,1.);float low=1.-rp*.75,gr=smoothstep(.36,.10,g1.z)*step(.86,g1.w)*low,gs=smoothstep(.42,.10,g3.z)*step(.62,g3.w)*(.35+.65*low),sh=smoothstep(.20,.05,g2.z)*step(.94,g2.w),n=fb(u,3,4,2),fine=fb(u,120,2,5);
+  h=.36+rp*.30*am+n*.20+fine*.20+gr*.16+gs*.09+sh*.24;r=.60+fb(u,24,3,6)*.40-sh*.2+fine*.12;k=.50+(rp*.24-.09-lee*.15)*am+n*.16+fine*.44+gr*(fract(g1.w*37.)-.45)*.75+gs*(fract(g3.w*53.)-.5)*.42+sh*.35;}
  else if(uL==2){ // bone: fine lines down its length, small holes where vessels went in, sponge where the shell has worn through
   float n=fb2(u,ivec2(44,3),4,3),n2=fb2(u,ivec2(120,8),2,7);vec2 q=u*vec2(24.,24.);vec4 p=vod(vec2(q.x+w.x*.6,q.y),24,5,1.);vec2 e=p.xy*vec2(1.5,.62);float hole=smoothstep(.30,.10,length(e))*step(.80,p.w);
   float worn=smoothstep(.14,.27,fb(u,4,4,22));vec3 c=vor(u*31.+w,31,6,1.);float sp=smoothstep(.0,.30,c.y-c.x);float ck=checks(u,7,.9,11,.35,.07);
@@ -161,7 +167,7 @@ void main(){vec2 u=uv;float h=.5,r=.5;vec2 w=vec2(fb(u,4,4,3),fb(u,4,4,13));
   vec4 k=vod(u*3.,3,7,.7);float has=step(.55,k.w);vec2 e=k.xy*vec2(1.,.40);float d=length(e)/.15;float x=u.x*9.+fb2(u,ivec2(3,2),3,6)*1.5+has*k.x/(abs(k.x)+.04)*exp(-k.x*k.x*14.-k.y*k.y*8.)*.85;float core=has*smoothstep(1.12,.90,d);
   float t=fract(x),t2=fract(d*2.2+fb(u,9,2,3)*.6),ring=mix(smoothstep(.0,.78,t)*smoothstep(1.,.90,t),smoothstep(.0,.78,t2)*smoothstep(1.,.86,t2),core);float n=fb2(u,ivec2(70,3),3,3),n2=fb2(u,ivec2(150,9),2,8);float ck=checks(u,6,1.1,11,.30,.055)+core*smoothstep(.10,.0,abs(k.x+k.y*.2)/max(d,.3))*.7;
   vec4 wo=vod(u*19.,19,31,1.);float worm=smoothstep(.22,.13,wo.z)*step(.955,wo.w);h=.50+(ring-.5)*.20+n*.26+n2*.15+fb(u,4,3,2)*.14-min(ck,1.)*.44-worm*.5+core*.05;r=.60+n*.30-ring*.08+ck*.12;}
- o=vec4(clamp(h,0.,1.),clamp(r,0.,1.),0.,1.);}`;
+ o=vec4(clamp(h,0.,1.),clamp(r,0.,1.),clamp(k,0.,1.),1.);}`;
 // cloth, hide, weed and flesh: a program of its own, so that neither takes long to compile
 const FS_DETAIL_H1 =
   GLSL_TILE +
@@ -239,8 +245,10 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
   h=.58+g*.016+n*.14+fb(u,5,4,1)*.20-cr*.55;r=.42+n*.25+cr*.4+fb(u,9,3,5)*.3;}
  else if(uL==28){ // marrow: honeycomb of bone, rooms behind rooms
   vec2 q=u*9.+vec2(fb(u,5,3,1),fb(u,5,3,2))*1.2;vec3 v=vor(q,9,3,.85),v2=vor(q*2.+7.,18,7,.9),v3=vor(q*4.,36,9,.9);float e=v.y-v.x,e2=v2.y-v2.x,e3=v3.y-v3.x;float w1=smoothstep(.34,.10,e),w2=smoothstep(.24,.05,e2),w3=smoothstep(.22,.04,e3);h=max(w1*(.86+.10*fb(u,20,2,4)),max(w2*.55,w3*.28))+.02;r=.56+.2*w1+fb(u,24,3,3)*.3;}
- else if(uL==29){ // moss: cushions of small stars
-  vec3 v=vor(u*8.+fb(u,6,3,2)*.8,8,3,1.);vec4 s=vod(u*46.,46,5,1.);float an=atan(s.y,s.x);float st=smoothstep(.75,.0,s.z)*(.65+.35*cos(an*6.+s.w*TAU));vec4 t=vod(u*81.+.5,81,8,1.);h=.14+.40*(1.-smoothstep(.0,.72,v.x))+st*.34+.16*smoothstep(.6,.0,t.z)+fb(u,9,3,6)*.30;r=.66+.2*st;k=clamp(.10+.55*(1.-smoothstep(.0,.78,v.x))+.30*st+fb(u,7,3,9)*.35,0.,1.);}
+ else if(uL==29){ // moss: cushions, and all over them small leaves that lean out from the middle, three deep
+  vec4 c=vod(u*6.+vec2(fb(u,6,3,2),fb(u,6,3,12))*.8,6,3,1.);float cu=1.-smoothstep(.0,.80,c.z),n=fb(u,9,3,6),top=0.;h=.10+.36*cu+n*.20;k=.07+.16*cu;r=.70;
+  for(int j=0;j<3;j++){int N=38+j*17;vec2 p=u*float(N);ivec2 i=ivec2(floor(p));vec2 f=fract(p);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 a=h2(i+ivec2(x,y),N,21+j*3),b=h2(i+ivec2(x,y),N,22+j*3),d=f-vec2(x,y)-a;float lev=.12+fract(a.x*7.3+b.y*3.1)*.88;if(lev<top)continue;
+   float g=atan(c.y,c.x)+(b.x-.5)*2.6-PI*.5,l=.62+.36*b.y;d=vec2(d.x*cos(g)+d.y*sin(g),d.y*cos(g)-d.x*sin(g))/l;d.x+=(b.x-.5)*.5*d.y*d.y;float w=.20*pow(max(1.-d.y*d.y,0.),.8),q=abs(d.x)/max(w,1e-3);if(q<1.&&abs(d.y)<1.){top=lev;float tip=d.y*.5+.5;h=.12+.34*cu+n*.18+lev*(.16+.16*tip)+.10*(1.-q*q);k=clamp(.08+.20*cu+lev*(.12+.46*tip)*(1.-.35*q)+n*.24,0.,1.);r=.62+.12*q-.10*tip;}}}}
  else if(uL==30){ // leaves lapped like shingles, each with a rib and side veins
   vec2 q=u*vec2(8.,12.);h=.08;r=.5;for(int k=0;k<4;k++){float row=floor(q.y)+1.-float(k);float of=mod(row,2.)*.5;float c=floor(q.x-of)+of+.5;vec2 e=h2(ivec2(int(c*2.),int(row)),4096,7);if(int(c*2.)<=1||int(c*2.)>=16)e=vec2(.5);vec2 p=vec2(q.x-c,q.y-row+.5+.2*e.y);float a=(e.x-.5)*.7;p=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));float y=clamp(p.y/2.1+.02,0.,1.);float w=.60*pow(y,.55)*pow(1.-y,.42)*1.75;float d=abs(p.x)/max(w,.001);if(d<1.&&p.y>0.){float rib=smoothstep(.10,.0,d);float sv=.5+.5*cos((p.y*7.5-abs(p.x)*6.)*TAU*.5);h=.34+.30*(1.-d*d)*(.7+.3*y)+rib*.14-.10*pow(sv,6.)+(.24-.07*float(k))+fb(u,16,3,4)*.16;r=.44+.16*sv+(e.x-.5)*.2;break;}}}
  else if(uL==31){ // oilskin: canvas proofed until it creases instead of folding
@@ -263,12 +271,88 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
   float lay=ST(1.,0.,3,128,3)*.55+ST(4.,1.,1,31,5)*.45+ST(4.,-1.,1,29,7)*.40+ST(3.,-2.,1,26,9)*.22,hair=max(scratch(u,9,14,.016),max(scratch(u,13,17,.020)*.7,scratch(u,21,24,.030)*.45));vec4 a=vod(u*31.,31,5,1.),b=vod(u*53.,53,8,1.);
   float pin=max(smoothstep(.15,.05,a.z)*step(.984,a.w),smoothstep(.20,.07,b.z)*step(.988,b.w)*.7),hand=fb(u,3,3,31);h=.60+lay*.13-hair*.15-pin*.36;r=.40+lay*.10+hair*.12+pin*.25+hand*.16;k=.57+lay*.05-hair*.07-pin*.28;}
  o=vec4(clamp(h,0.,1.),clamp(r,0.,1.),clamp(k,0.,1.),1.);}`;
+// the third set is laid over the ground (LITTER, SHINGLE, WRACK, CINDER)
+const FS_DETAIL_H3 =
+  GLSL_TILE +
+  `
+in vec2 uv;out vec4 o;uniform int uL;
+// What lies about on the ground, every piece whole and in its own place. k: its rank in the heap, so that a thin scatter shows the topmost pieces
+// alone and a drift shows them all (under .2 there is only the shade they throw between them). r: which of the region's four colours it has.
+vec4 T; // relief, colour, rank, shade
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+bool over(float k){return k>T.z;}
+void shade(float d,float w,float k){if(k>T.w)T.w=max(T.w,k*smoothstep(w,0.,d));}
+// one leaf: d from its middle in half-lengths, y along it
+void leaf(vec2 d,vec2 b,vec2 e,float k,float fat,float torn){
+ float bend=(b.y-.5)*.9;d.x+=bend*d.y*d.y-bend*.25;float y=d.y;if(abs(y)>1.25)return;float w=(fat+fat*.7*e.y)*pow(max(1.-y*y,0.),.72)*(1.-.32*y);w*=1.+.09*sin(y*11.+e.x*40.)+.05*sin(y*23.+e.y*30.);
+ float s=d.x>0.?1.:-1.,q=abs(d.x)/max(w,1e-3);float bite=torn*smoothstep(.55,1.,sin(y*7.+e.x*50.+s*2.))*smoothstep(.3,1.,abs(y+.2));shade(max(abs(d.x)-w,abs(y)-1.),.16,k);
+ if(q>1.-bite*.6||abs(y)>=1.)return;if(!over(k))return;
+ float rib=smoothstep(.09,.0,q),v=.5+.5*cos((y*9.-q*3.2)*TAU),up=(b.x-.5)*s*q;
+ T.x=.30+k*.30+.20*(1.-q*q)*(1.-.5*y*y)+up*.34+rib*.10-.05*pow(v,5.)*(1.-q)+.10*abs(y)*step(.5,e.x);
+ T.y=clamp(.12+.80*pow(e.y,1.25)+.10*rib-.05*pow(v,4.)-.26*smoothstep(.35,1.05,abs(y)+q*.35)*step(.3,e.x)+fb(uv,21,2,4)*.26,0.,1.);T.z=k;}
+// a stick, a straw, a bone: from its middle, half-length l and width w
+void rod(vec2 d,float l,float w,float k,float hue,float knots){d.x+=.06*l*sin(d.y/l*3.+k*40.);float e=length(vec2(d.x,max(abs(d.y)-l,0.)));float ww=w*(1.+knots*.5*smoothstep(.75,1.,cos(d.y/l*11.+k*60.)));shade(e-ww,w*4.,k);if(e<ww&&over(k)){float z=sqrt(1.-e*e/(ww*ww));T=vec4(.34+k*.30+z*.26,clamp(hue+.10*sin(d.x/w*2.6+k*9.)+fb(uv,60,2,3)*.14,0.,1.),k,T.w);}}
+// a stone the sea has rolled
+void pebble(vec2 d,vec2 e,float R,float k,float hue){d=rot(e.x*TAU)*d;d.y*=1.+.7*e.y;float a=atan(d.y,d.x),r=R*(1.+.09*sin(a*2.+e.y*20.)+.05*sin(a*5.+e.x*31.)),q=length(d)/r;shade(q*r-r,R*.75,k);
+ if(q<1.&&over(k)){float z=pow(max(1.-q*q,0.),.42),vein=smoothstep(.10,.03,abs(d.x/R+.3*sin(d.y/R*2.+e.x*9.)+.3-.6*e.y))*step(.72,fract(e.x*7.7));T=vec4(.26+k*.24+z*.44+fb(uv,70,2,9)*.05,clamp(hue+vein*.34+fb(uv,34,3,6)*.16,0.,1.),k,T.w);}}
+// a fan shell, hinge at the bottom; cut: how much of it has broken away
+void fan(vec2 d,vec2 e,float R,float k,float hue,float cut){d=rot(e.x*TAU)*d;d.y+=R*.52;float r=length(d),a=atan(d.x,d.y),A=1.02,n=11.+floor(e.y*5.);float rib=.5+.5*cos(a*n*2.),rr=R*(1.+.030*rib-.10*a*a),q=r/rr;
+ float ear=max(abs(d.x)-R*.34,abs(d.y-R*.05)-R*.07);bool in_=q<1.&&abs(a)<A;float lost=d.x*sin(e.y*9.)+(d.y-R*.6)*cos(e.y*9.)+R*.05*sin(atan(d.y,d.x)*13.)-R*(1.-1.7*cut);shade(max(r-rr,(abs(a)-A)*r),R*.5,k*step(lost,0.));
+ if(lost>0.||!over(k))return;
+ if(in_){float dome=pow(max(1.-pow(q,3.),0.),.5)*pow(max(1.-pow(a/A,4.),0.),.4),ring=.5+.5*cos(q*q*34.+e.x*9.);T=vec4(.34+k*.22+dome*.26+rib*.14*smoothstep(.12,.4,q)*dome+.02*ring,clamp(hue+.24*smoothstep(.2,1.,fract(q*2.6+e.y))*smoothstep(.2,.9,q)-.12*(1.-rib)+.05*ring,0.,1.),k,T.w);}
+ else if(ear<0.)T=vec4(.40+k*.22-ear*2.,hue,k,T.w);}
+// a whelk, its mouth to one side
+void whelk(vec2 d,vec2 e,float R,float k,float hue){d=rot(e.x*TAU)*d;float y=d.y/R,t=clamp((y+.75)/1.75,0.,1.),wh=fract(pow(t,1.35)*5.2+d.x/R*.42),w=R*.46*pow(max(1.-t,0.),.8)*smoothstep(-.02,.16,t)*(.88+.16*sin(wh*PI)),q=abs(d.x)/max(w,1e-4);shade(max(abs(d.x)-w,abs(d.y)-R),R*.4,k);
+ if(q<1.&&y>-.75&&y<1.&&over(k)){float z=sqrt(1.-q*q),st=smoothstep(.0,.14,wh)*smoothstep(1.,.90,wh),mouth=smoothstep(.34,.16,length((d/R-vec2(.12,-.36))*vec2(1.5,.82)));T=vec4(.32+k*.22+z*.40*(.72+.28*st)-mouth*.26,clamp(hue-.22*(1.-st)+.16*sin(wh*9.+y*3.)*st-mouth*.1+fb(uv,40,2,7)*.12,0.,1.),k,T.w);}}
+// a sea biscuit with its flower
+void biscuit(vec2 d,vec2 e,float R,float k,float hue){d=rot(e.x*TAU)*d;float r=length(d)/R,a=atan(d.y,d.x),p=cos(a*5.);shade(length(d)-R,R*.4,k);if(r<1.&&over(k)){float pet=smoothstep(.10,.0,abs(r-.46*(.35+.65*sqrt(max(p,0.))))/max(r,.2))*step(.0,p);T=vec4(.34+k*.22+.22*sqrt(max(1.-r*r*r*r,0.))+.08*(1.-r)-pet*.12-.1*smoothstep(.06,.0,r),clamp(hue-pet*.30+fb(uv,30,3,8)*.12,0.,1.),k,T.w);}}
+// a mussel, one half of it: blue outside, pearl where it lies open. Pointed at the hinge, broad at the lip
+void mussel(vec2 d,vec2 e,float R,float k,float open){d=rot(e.x*TAU)*d;float y=d.y/R;if(abs(y)>1.4)return;float t=clamp(y*.5+.5,0.,1.),w=R*.62*pow(t,.62)*pow(max(1.-t*t*t,0.),.5),x=d.x+R*.16*(1.-t)*(1.-t)-R*.05,q=abs(x)/max(w,1e-4);shade(max(abs(x)-w,abs(d.y)-R),R*.4,k);
+ if(q<1.&&abs(y)<1.&&over(k)){float z=pow(max(1.-q*q*q,0.),.5)*smoothstep(0.,.5,t)*(1.-.45*t*t),g=fb(vec2(length(vec2(x*.8,d.y+R))/R,e.x),7,3,8);T=vec4(open>.5?.54+k*.2-z*.22+smoothstep(.82,1.,q)*.10:.34+k*.22+z*.34+g*.05,clamp(open>.5?.60+.16*z*(1.-t):.02+.10*z+.22*max(g,0.)+.30*smoothstep(.22,.0,t),0.,1.),k,T.w);}}
+// a piece of crockery: straight breaks, a painted line under the glaze
+void sherd(vec2 d,vec2 e,float R,float k,float hue){d=rot(e.x*TAU)*d;float q=-9.;for(int i=0;i<5;i++){float a=(float(i)+.8*fract(e.y*float(i*7+3)))*TAU/5.;q=max(q,dot(d,vec2(cos(a),sin(a)))-R*(.52+.42*fract(e.x*float(i*5+11))));}shade(q,R*.5,k);
+ if(q<0.&&over(k)){float ln=smoothstep(.10,.05,abs(length(d-vec2(R*1.6,R*.7))/R-1.7))+smoothstep(.05,.02,abs(length(d-vec2(R*1.6,R*.7))/R-1.42));T=vec4(.36+k*.22+.10*smoothstep(0.,-R*.10,q)+.10*d.x/R,mix(hue,.02,min(ln,1.)*.85),k,T.w);}}
+// a lump the furnace threw out: angular, full of holes
+void clinker(vec2 d,vec2 e,float R,float k,float hue,float flat_){d=rot(e.x*TAU)*d;float q=-9.,f=0.;for(int i=0;i<7;i++){float a=(float(i)+.7*fract(e.y*float(i*7+3)))*TAU/7.,s=dot(d,vec2(cos(a),sin(a)))-R*(.58+.36*fract(e.x*float(i*5+11)));if(s>q){q=s;f=fract(e.y*float(i*3+5));}}
+ vec4 v=vod(uv*61.,61,9,1.),v2=vod(uv*33.,33,4,1.);q+=fb(uv,44,2,7)*R*.20;shade(q,R*.6,k);if(q<0.&&over(k)){float t=clamp(-q/R*1.5,0.,1.),hole=max(smoothstep(.36,.16,v.z)*step(.45,v.w),smoothstep(.34,.14,v2.z)*step(.55,v2.w)*step(.02,R))*(1.-flat_);T=vec4(.28+k*.24+mix(.36*pow(t,.6)+f*.10*t,.12*smoothstep(0.,.2,t),flat_)-hole*.20+fb(uv,40,3,3)*.12,clamp(hue-hole*.26+f*.08+fb(uv,26,3,5)*.24,0.,1.),k,T.w);}}
+#define NEAR(n,S) vec2 p=u*float(n);ivec2 i=ivec2(floor(p));vec2 f=fract(p);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 c=i+ivec2(x,y);vec2 a=h2(c,n,S),b=h2(c,n,S+1),e=h2(c,n,S+2),d=(f-vec2(x,y)-a);float z=fract(a.x*17.31+b.y*7.73+e.x*3.1);
+void main(){vec2 u=uv;float g=fb(u,64,3,5),m=fb(u,9,4,3);T=vec4(.10+m*.22+g*.14,clamp(.10+m*.5+g*.25,0.,1.),0.,0.);
+ if(uL==38){ // under a forest of weed: leaves gone to every colour, the stalks they hung on, bladders
+  {NEAR(41,71)if(z>.45){float r=.22+.2*b.x;shade(length(d)-r,.3,.24);if(length(d)<r&&over(.22+.05*z))T=vec4(.30+.2*b.y,clamp(.05+.7*e.y*e.y,0.,1.),.22+.05*z,T.w);}}}
+  {NEAR(19,41)leaf(rot(b.x*TAU)*d/(.52+.40*e.x),b,e,.28+.30*z,.24,1.);}}
+  {NEAR(11,31)leaf(rot(b.x*TAU)*d/(.56+.40*e.x),b,e,.36+.38*z,.20,.7);}}
+  {NEAR(7,21)leaf(rot(b.x*TAU)*d/(.60+.38*e.x),b,e,.46+.50*z,.15,.5);}}
+  {NEAR(6,51)if(z>.35)rod(rot(b.x*TAU)*d,.35+.55*e.x,.022+.018*e.y,.40+.52*z,.14+.24*b.y,1.);}}
+  {NEAR(9,61)if(z>.72)pebble(d,e,.10+.07*b.x,.86+.10*b.y,.80);}}}
+ else if(uL==39){ // where the tide sorts: shingle, and the houses of those who died in it
+  {NEAR(57,11)pebble(d,e,.26+.18*b.x,.21+.14*z,.10+.62*b.y*b.y);}}
+  {NEAR(31,21)if(z>.12)pebble(d,e,.27+.20*b.x,.24+.34*z,.08+.62*b.y*b.y);}}
+  {NEAR(17,31)if(z>.25)pebble(d,e,.28+.20*b.x,.30+.42*z,.06+.58*b.y*b.y);}}
+  {NEAR(9,41)if(z>.45)pebble(d,e,.28+.18*b.x,.40+.40*z,.04+.50*b.y);}}
+  {NEAR(13,51)if(z>.60)fan(d,e,.20+.20*b.x,.52+.32*b.y,.70,step(.45,fract(z*13.))*.62);}}
+  {NEAR(8,61)if(z>.40){float s=fract(z*7.7),k=.66+.30*b.y;if(s<.42)fan(d,e,.26+.16*b.x,k,.66+.18*fract(z*31.),step(.7,fract(z*19.))*.5);else if(s<.70)whelk(d,e,.24+.18*b.x,k,.62+.16*fract(z*31.));else if(s<.84)biscuit(d,e,.17+.10*b.x,k,.66);else rod(rot(b.x*TAU)*d,.10+.22*e.x,.020,k,.92,0.);}}}}
+ else if(uL==40){ // the mud of a drowned town keeps its kitchens and its boats
+  {NEAR(53,11)if(z>.25)pebble(d,e,.24+.18*b.x,.21+.12*z,.12+.45*b.y*b.y);}}
+  {NEAR(23,21)if(z>.35)pebble(d,e,.24+.20*b.x,.24+.30*z,.10+.40*b.y*b.y);}}
+  {NEAR(13,31)if(z>.25)rod(rot(b.x*TAU)*d,.30+.50*e.x,.020+.030*e.y*e.y,.30+.36*z,.28+.42*b.y,.4);}}
+  {NEAR(8,41)if(z>.30)rod(rot(b.x*TAU)*d,.40+.50*e.x,.022+.040*e.y,.36+.44*z,.24+.36*b.y,1.);}}
+  {NEAR(11,51)if(z>.46)mussel(d,e,.24+.16*b.x,.42+.50*b.y,step(.74,fract(z*9.)));}}
+  {NEAR(9,61)if(z>.72)sherd(d,e,.17+.14*b.x,.58+.38*b.y,.64+.10*e.y);}}
+  {NEAR(6,71)if(z>.955){vec2 q=rot(b.x*TAU)*d;float L=.42+.22*e.x,k=.80+.16*b.y;rod(q,L,.018,k,.72,0.);float t=q.y/L,s=abs(q.x),ribs=abs(fract(t*7.+s*3.)-.5)/7.*L;if(t>-.62&&t<.80&&s<.20*(1.-abs(t+.1))&&ribs<.012&&over(k-.02))T=vec4(.52+k*.1,.70,k-.02,T.w);if(length((q-vec2(0.,-L*.86))*vec2(1.25,.9))<.085&&over(k))T=vec4(.60+k*.1-smoothstep(.035,.015,length(q-vec2(.022,-L*.88)))*.3,.72,k,T.w);}}}}
+ else { // what a foundry lets fall: clinker, scale, beads of metal, and the yellow that the water leaves on them
+  {NEAR(61,11)clinker(d,e,.30+.18*b.x,.21+.14*z,.06+.40*b.y*b.y,0.);}}
+  {NEAR(33,21)if(z>.20)clinker(d,e,.32+.20*b.x,.24+.30*z,.06+.44*b.y*b.y,step(.7,b.x));}}
+  {NEAR(18,31)if(z>.35)clinker(d,e,.32+.20*b.x,.32+.40*z,.04+.44*b.y*b.y,step(.6,b.x));}}
+  {NEAR(10,41)if(z>.52)clinker(d,e,.32+.20*b.x,.44+.46*z,.06+.36*b.y,step(.75,b.x));}}
+  {NEAR(27,51)if(z>.70)pebble(d,e,.13+.10*b.x,.50+.40*b.y,.30);}}
+  float s=fb(u,5,4,12)+.4*fb(u,23,3,8),y=smoothstep(.13,.24,s);T.y=mix(T.y,.94+.1*g,y*(.35+.65*smoothstep(.45,.7,T.x)));T.x+=y*g*.16;}
+ float k=T.z>0.?T.z:.19*clamp(T.w,0.,1.);o=vec4(clamp(T.x,0.,1.),clamp(T.y,0.,1.),clamp(k,0.,1.),1.);}`;
 const FS_DETAIL_N = `in vec2 uv;out vec4 o;uniform sampler2D uH;uniform float uS;uniform float uRaw;void main(){vec2 e=1./vec2(textureSize(uH,0));
  #define T(x,y) texture(uH,uv+vec2(x,y)*e).r
  float dx=(T(1,0)-T(-1,0))*2.+(T(1,1)-T(-1,1))+(T(1,-1)-T(-1,-1)),dy=(T(0,1)-T(0,-1))*2.+(T(1,1)-T(1,-1))+(T(-1,1)-T(-1,-1));vec2 n=-vec2(dx,dy)*uS;n/=sqrt(1.+dot(n,n));vec3 h=texture(uH,uv).rgb;
  float bl=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;bl+=texture(uH,uv+vec2(cos(a),sin(a))*(7./512.)).r;}float cv=clamp(.5+(h.r-bl/8.)*1.6,0.,1.);o=vec4(n*.5+.5,uRaw>1.5?h.b:mix(h.r,cv,.6*(1.-uRaw)),h.g);}`;
 // each smaller copy remembers how rough the relief was that it can no longer show, as gloss: far wet stone glows evenly instead of glittering
-const FS_DETAIL_M = `out vec4 o;uniform sampler2DArray uD;uniform int uLay;uniform int uLv;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*2;vec4 s=vec4(0.);float v=0.;for(int i=0;i<4;i++){vec4 t=texelFetch(uD,ivec3(p+ivec2(i&1,i>>1),uLay),uLv);vec2 n=t.xy*2.-1.;s+=t;v+=dot(n,n);}s*=.25;vec2 m=s.xy*2.-1.;v=max(v*.25-dot(m,m),0.);s.a=min(s.a+min(v*3.2,.30),1.);o=s;}`;
+const FS_DETAIL_M = `out vec4 o;uniform sampler2DArray uD;uniform int uLay;uniform int uLv;uniform float uGl;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*2;vec4 s=vec4(0.);float v=0.;for(int i=0;i<4;i++){vec4 t=texelFetch(uD,ivec3(p+ivec2(i&1,i>>1),uLay),uLv);vec2 n=t.xy*2.-1.;s+=t;v+=dot(n,n);}s*=.25;vec2 m=s.xy*2.-1.;v=max(v*.25-dot(m,m),0.);s.a=min(s.a+min(v*3.2,.30)*uGl,1.);o=s;}`;
 // Light through a rippled sea. A sheet of rays goes down, each is turned aside by the slope of the water it meets, and it is bright where many land
 // together. The ripples are whole waves across the tile, so the picture joins up with itself. It is two texels larger all round: rays that land across
 // the border are folded back in by FS_CAUSTIC.
@@ -291,6 +375,7 @@ function texturePrograms(P) {
   P.detH = new Program('detailH', FSV, DEF + FS_DETAIL_H);
   P.detH1 = new Program('detailH1', FSV, DEF + FS_DETAIL_H1);
   P.detH2 = new Program('detailH2', FSV, DEF + FS_DETAIL_H2);
+  P.detH3 = new Program('detailH3', FSV, DEF + FS_DETAIL_H3);
   P.detN = new Program('detailN', FSV, FS_DETAIL_N);
   P.detM = new Program('detailM', FSV, FS_DETAIL_M);
   P.rays = new Program('rays', DEF + VS_RAYS, FS_RAYS);
@@ -306,7 +391,7 @@ function makeTextures(size, P) {
   gl.disable(gl.BLEND);
   for (let i = 0; i < n; i++) {
     tmp.bind();
-    (i > 15 ? P.detH2 : HARD.includes(i) ? P.detH : P.detH1).use().set('uL', i);
+    (i >= COATS ? P.detH3 : i > 15 ? P.detH2 : HARD.includes(i) ? P.detH : P.detH1).use().set('uL', i);
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, 0, i);
@@ -331,7 +416,7 @@ function makeTextures(size, P) {
     for (let i = 0; i < n; i++) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, l, i);
-      P.detM.set('uLay', i);
+      P.detM.set('uLay', i).set('uGl', i < COATS ? 1 : 0);
       fsTri();
     }
   }

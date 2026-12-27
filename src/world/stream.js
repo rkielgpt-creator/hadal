@@ -282,7 +282,7 @@ Object.assign(World, {
       const mesh = new Mesh(r.terr),
         c = [(mesh.lo[0] + mesh.hi[0]) / 2, (mesh.lo[1] + mesh.hi[1]) / 2, (mesh.lo[2] + mesh.hi[2]) / 2];
       const T = this.realm.def.terrain || {};
-      statics.push({ name: 'ground', kind: 'terr', mesh, vao: null, m: m4(), c, rad: vdist(mesh.lo, mesh.hi) / 2, rock: T.rock || 'stone', em: 1 });
+      statics.push({ name: 'ground', kind: 'terr', mesh, vao: null, m: m4(), c, rad: vdist(mesh.lo, mesh.hi) / 2, rock: T.rock || 'stone', coat: T.coat, em: 1 });
       bufs.push(mesh);
       yield;
     }

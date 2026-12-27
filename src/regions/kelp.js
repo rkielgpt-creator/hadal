@@ -74,6 +74,7 @@
       mat: 29, // moss, by number until terrain.js knows the newer layers by name
       matScale: 0.8,
       rock: 'stone',
+      coat: { m: 'litter', s: 0.62, much: 0.46, drift: 1, hues: [['#17110f', 0.9], ['#40261a', 0.78], ['#6b5a22', 0.66], ['#b9822c', 0.55]] },
       tint: { floor: ['#23241a', '#575433'], wet: '#14130f', rock: ['#28243a', '#57506a'], growth: '#3a4419' },
     },
     kit,

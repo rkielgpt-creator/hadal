@@ -661,6 +661,7 @@ Object.assign(R, {
         if (em !== le) p.set('uFx', (le = em), 1, 0, 0);
         if (s.b !== lb) this.born(p, (lb = s.b));
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
+        if (p.u.uCoat) this.coat(p, s.coat);
         if (s.two) gl.disable(gl.CULL_FACE);
         if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px);
         else Batches.whole(s, refl, lk);
@@ -671,6 +672,12 @@ Object.assign(R, {
       this.drawGrains(G, use);
       this.drawSilt(use);
     }
+  },
+  // what lies about on this ground: {m: layer, s: tiles to the metre, much: how much there is (0..1), drift: how unevenly, hues: four of [colour, roughness]}
+  coat(p, c) {
+    if (!c) return p.set('uCoat', 0, 0, 0, 0);
+    if (!c.set) c.set = { l: max(0, LAYERS.indexOf(c.m.toUpperCase())), hues: Float32Array.from(c.hues.flatMap(h => [...hexRGB(h[0]), h[1]])) };
+    p.set('uCoat', c.set.l, c.s, c.much, c.drift).set('uHues', c.set.hues);
   },
   born(p, b) {
     const k = b && b.out ? 1 - b.k : 0;
