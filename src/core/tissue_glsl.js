@@ -23,9 +23,11 @@ float tisWall(int st,vec3 P){vec4 X=tq(0,st);vec3 d=P-X.xyz,p=vec3(dot(d,tq(1,st
  float q=min(dp/D,1.);return min((k.z-k.x)*.5*(1.-pow(q,b.z))-abs(p.x-mix((k.x+k.z)*.5,b.x,q)),D-dp);}
 // P lies in wound st, and light or a look leaves it along e. x: how far on it comes out through the skin (0: P stands outside already, -1: it never does),
 // y: how far within the mouth that is (under 0: through whole skin), z: how deep P lies, w: how open the hole is there, 0 to 1
+// (tisU: how far under the skin beside the mouth a thing must seem to lie to be hidden by it. The skin's fall is only guessed there)
+float tisU=.0025;
 vec4 tisOut(int st,vec3 P,vec3 e){vec4 X=tq(0,st),S=tq(1,st),T=tq(2,st),N=tq(3,st);vec3 d=P-X.xyz,p=vec3(dot(d,S.xyz),dot(d,T.xyz),dot(d,N.xyz)),r=vec3(dot(e,S.xyz),dot(e,T.xyz),dot(e,N.xyz));vec2 o=vec2(S.w,T.w);
  vec4 k=tisLips(st,p.y/X.w);float dp=tisSkin(k,p.x,o)-p.z,hw=max((k.z-k.x)*.5,.0015),op=hw/sqrt(hw*hw+dp*dp*1.5);
- if(dp<(p.x<k.x||p.x>k.z?.0025:.0003)||p.x<k.x-N.w||p.x>k.z+N.w||abs(p.y)>X.w+N.w)return vec4(0.,1.,min(dp,0.),1.);
+ if(dp<(p.x<k.x||p.x>k.z?tisU:.0003)||p.x<k.x-N.w||p.x>k.z+N.w||abs(p.y)>X.w+N.w)return vec4(0.,1.,min(dp,0.),1.);
  if(r.z<.05)return vec4(-1.,-1.,dp,op);float t=dp/r.z;vec3 q=p;
  for(int i=0;i<3;i++){q=p+r*t;k=tisLips(st,q.y/X.w);t=max((tisSkin(k,q.x,o)-p.z)/r.z,0.);}
  return vec4(max(t,1e-5),min(min(q.x-k.x,k.z-q.x),(X.w-abs(q.y))),dp,op);}
@@ -37,6 +39,9 @@ const VS_TISSUE =
 vec3 tisB3(float v){return vec3(mod(v,128.),mod(floor(v/128.),128.),floor(v/16384.))*.00025;}
 float tisBulge(int st,vec3 P,vec3 e,float t){vec4 X=tq(0,st);vec3 d=P+e*t-X.xyz;float f=clamp(dot(d,tq(2,st).xyz)/X.w*.5+.5,0.,1.)*15.;int i=int(min(f,14.));f-=float(i);vec4 k=mix(tq(i,st+1),tq(i+1,st+1),f);
  vec3 m=mix(tisB3(tq(i,st+2).w),tisB3(tq(i+1,st+2).w),f);float x=clamp((dot(d,tq(1,st).xyz)-k.x)/max(k.z-k.x,1e-4),0.,1.)*4.;return mix(mix(m.x,m.y,clamp(x-1.,0.,1.)),m.z,clamp(x-2.,0.,1.))/max(dot(e,tq(3,st).xyz),.3);}
+// what has just come up between the lips may still lie under the skin that bulges there: how far on along e it is out of it
+float tisOver(int st,vec3 P,vec3 e){vec4 X=tq(0,st),N=tq(3,st);vec3 d=P-X.xyz;float u=dot(d,tq(2,st).xyz)/X.w;if(abs(u)>1.)return 0.;vec4 k=tisLips(st,u);float x=(dot(d,tq(1,st).xyz)-k.x)/max(k.z-k.x,1e-4),g=max(dot(e,N.xyz),.3);
+ return x<0.||x>1.?0.:max(tisBulge(st,P,e,0.)*min(1.,min(x,1.-x)*4.)-(dot(d,N.xyz)-mix(k.y,k.w,x))/g,0.);}
 layout(location=0) in vec4 t_p;layout(location=1) in vec4 t_n;layout(location=2) in vec2 t_u;layout(location=3) in vec4 t_c;layout(location=4) in vec4 t_m;layout(location=5) in vec4 t_s;layout(location=6) in vec4 t_k;layout(location=7) in vec4 t_x;layout(location=8) in vec2 t_q;
 uniform mat4 uVP;uniform vec3 uMT[48];uniform float uPx;
 out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;out mat3 vR;out vec4 vT;flat out vec4 vTk;flat out int vSt;out vec2 vPc;
@@ -45,7 +50,7 @@ out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;fla
 void tw(float t,int i,int lo,int hi,out vec4 w,out vec4 d,out ivec4 k){float s=1.-t,t2=t*t,t3=t2*t;w=vec4(s*s*s,3.*t3-6.*t2+4.,-3.*t3+3.*t2+3.*t+1.,t3)/6.;d=vec4(-s*s,3.*t2-4.*t,-3.*t2+2.*t+1.,t2)*.5;k=ivec4(i-1,i,i+1,i+2);
  if(k.x<lo){w.y+=2.*w.x;w.z-=w.x;w.x=0.;d.y+=2.*d.x;d.z-=d.x;d.x=0.;k.x=lo;}
  if(k.w>hi){w.z+=2.*w.w;w.y-=w.w;w.w=0.;d.z+=2.*d.w;d.y-=d.w;d.w=0.;k.w=hi;}}
-void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);vec3 P,n,ta,tb;vec4 q2;float lift=${TIS_LIFT};vSt=-1;
+void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);bool gu=md==1&&int(t_k.y+.5)==6;vec3 P,n,ta,tb;vec4 q2;vec2 gz=vec2(0.);float lift=${TIS_LIFT};vSt=-1;
  if(md==0){
   // a sheet: t_p is the place in its net of knots (across, from the root out), then how far off the middle of its thickness
   vec4 q=tq(8,row),q3=tq(10,row);q2=tq(9,row);vSt=int(q3.x);int nu=int(q.x+.5),nv=int(q.y+.5);float u=t_p.x,v=t_p.y*q.z;
@@ -66,14 +71,17 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);vec3 P,n,ta,tb;vec
   vec4 q=tq(14,row);q2=tq(15,row);vSt=int(q2.w);int lo=0,hi=int(q.x+.5)-1;float s=t_p.x,cut=q.y,dc=9.;
   // where it has parted each half ends at the break, in a point
   if(cut>=0.){if(s<cut+.5){hi=int(cut+.5);s=min(s,cut);dc=cut-s;}else{lo=int(cut+.5)+1;s=max(s,cut+1.);dc=s-cut-1.;}}
-  vec4 C=vec4(0.),D=vec4(0.),F=vec4(0.);
-  if(hi>lo){int i=int(clamp(floor(s),float(lo),float(hi-1)));vec4 w,d;ivec4 k;tw(s-float(i),i,lo,hi,w,d,k);
-   for(int a=0;a<4;a++){vec4 K=tq(k[a],row);C+=w[a]*K;D+=d[a]*K;F+=w[a]*tq(k[a],row+1);}}
+  vec4 C=vec4(0.),D=vec4(0.),F=vec4(0.),E=vec4(0.);vec2 oc=vec2(0.);
+  if(hi>lo){int i=int(clamp(floor(s),float(lo),float(hi-1)));vec4 w,d;ivec4 k;float t=s-float(i);tw(t,i,lo,hi,w,d,k);vec4 dd=i>lo&&i<hi-1?vec4(1.-t,3.*t-2.,1.-3.*t,t):vec4(0.);
+   for(int a=0;a<4;a++){vec4 K=tq(k[a],row),G=tq(k[a],row+1);if(gu){oc+=w[a]*(vec2(mod(G.w,256.),floor(G.w/256.))/127.5-1.);G.w=1.;}C+=w[a]*K;D+=d[a]*K;E+=dd[a]*K;F+=w[a]*G;}}
   else{C=tq(lo,row);D=vec4(0.,-1.,0.,0.);F=tq(lo,row+1);}
   float dl=length(D.xyz);vec3 T=dl>1e-9?D.xyz/dl:vec3(0.,-1.,0.),f=F.xyz-T*dot(F.xyz,T);float fl=length(f);f=fl>1e-5?f/fl:normalize(cross(T,vec3(.31,.2,.93)));vec3 b=cross(T,f);
   // far off a thread is drawn as wide as it must be to be seen at all (q.z). t_n.z: how much wider than thick it is there, as a string is where it spreads into what it hangs on
   float r=max(C.w,distance(uEye,C.xyz)*uPx*q.z)*max(F.w,.02),rr=r*t_p.z*q.w*mix(.1,1.,smoothstep(0.,1.3,dc)),wd=1.+3.*max(t_n.z,0.),ca=cos(t_p.y),sa=sin(t_p.y);
-  vec3 rad=f*ca+b*sa*wd,rn=normalize(f*ca*wd+b*sa);P=C.xyz+rad*rr+T*(t_p.w*r*q.w);n=normalize(rn*t_n.x+T*t_n.y+vec3(0.,1e-6,0.));ta=cross(T,rn);tb=T;
+  vec3 rad=f*ca+b*sa*wd,rn=normalize(f*ca*wd+b*sa);
+  // a gut: how sharply it bends towards this side of it (its wall is folded together there), and how much light gets in between it and what it lies against
+  if(gu)gz=vec2(clamp(dot(rn,E.xyz-T*dot(E.xyz,T))/max(dl*dl,1e-8)*r*1.3,-1.,1.),1.-.80*pow(clamp(dot(vec2(ca,sa),oc),0.,1.),1.5));
+  P=C.xyz+rad*rr+T*(t_p.w*r*q.w);n=normalize(rn*t_n.x+T*t_n.y+vec3(0.,1e-6,0.));ta=cross(T,rn);tb=T;
  }else{
   // something that keeps its shape: t_p is the place in its own frame, t_n the facing there; the picture holds the frame as three rows of four. What is
   // heavy and soft (a lobe of an organ) leans the way the fifth number says, the more the further it stands out
@@ -82,10 +90,12 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);vec3 P,n,ta,tb;vec
  }
  ta-=n*dot(ta,n);float tl=length(ta);ta=tl>1e-4?ta/tl:normalize(cross(abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.),n));vec3 bb=cross(n,ta);tb=dot(bb,tb)<0.?-bb:bb;
  vR=mat3(ta,tb,n);vN=vec3(0.,0.,1.);vP=P;vB=vec3(t_u,0.);float la=floor(t_s.w*255.+.5);vL=vec3(la,1.,0.);vF=vec4(t_s.x,t_s.y*3.,t_s.z,floor(t_n.w*127.+.5));vG=uMT[int(la)];vC=t_c;vK=t_m;
- vT=t_x;vTk=vec4(t_k.y,q2.xyz);vPc=t_q;
- vec3 e=uEye-P;float el=max(length(e),.02);
+ vT=t_x;if(gu)vT.zw=gz;vTk=vec4(t_k.y,q2.xyz);vPc=t_q;
+ vec3 e=uEye-P;float el=max(length(e),.02);if(t_k.y==6.)tisU=.025;
  // in a wound: up to where the line to the eye leaves it, and there the deeper things still lie behind the higher ones
- if(vSt>=0){vec4 o=tisOut(vSt,P,e/el);if(o.x>0.)lift=o.x+tisBulge(vSt,P,e/el,o.x)+${TIS_LIFT}*(1.-.8*clamp(o.z/.08,0.,1.))+.0015*smoothstep(0.,.008,o.z);else if(o.x<0.)lift=0.;}
+ if(vSt>=0){vec4 o=tisOut(vSt,P,e/el);if(o.x>0.)lift=o.x+tisBulge(vSt,P,e/el,o.x)+${TIS_LIFT}*(1.-.8*clamp(o.z/.08,0.,1.))+.0015*smoothstep(0.,.008,o.z);else if(o.x<0.)lift=0.;else lift+=tisOver(vSt,P,e/el);}
+ // a gut is thick, and its rings lie wide apart: between two of them the ridge of a lip would show through it. The skin between the legs of its loop stays behind them
+ if(t_k.y==6.)lift+=md==0?.0044:.006;
  gl_Position=uVP*vec4(P+e*(lift/max(el,.3)),1.);}`;
 // ───── the lines let into the body's fragment shader. vT is the place on the piece: across and along it in metres, which face (1 outside, -1 raw), and how
 // far from its torn edge. vTk says what kind of thing it is and carries three numbers of its own. uTI is what the body is made of inside
@@ -108,7 +118,7 @@ void bleed(inout vec3 c,inout float r,float k,vec3 bl){float th=smoothstep(.45,.
 // what a hot or a burning edge has done to it: brown and shrunk first, a black crust from its torn border inwards, and while it is hot, embers in the crust.
 // Metal does not burn, it only glows where it was cut
 void tisBurn(int kd){if(tCh+tHt<.03||kd==5||kd==15)return;
- float e=max(vT.w,0.),n=textureLod(uCau,vT.xy*27.+tSd*7.,.5).b,f=textureLod(uCau,vT.xy*83.+tSd*3.,.5).a;vec3 c=tC.rgb*tC.rgb;bool me=kd==13;float m=me?0.:smoothstep(.0,.30,tCh*1.05-.80*smoothstep(0.,.018,e)-(n-.5)*.9);
+ float e=kd==6?.02:max(vT.w,0.),n=textureLod(uCau,vT.xy*27.+tSd*7.,.5).b,f=textureLod(uCau,vT.xy*83.+tSd*3.,.5).a;vec3 c=tC.rgb*tC.rgb;bool me=kd==13;float m=me?0.:smoothstep(.0,.30,tCh*1.05-.80*smoothstep(0.,.018,e)-(n-.5)*.9);
  c=mix(c,c*vec3(.58,.40,.32),me?0.:tCh*.85);c=mix(c,vec3(.017,.013,.011)*(.5+1.1*f),m);tC.a=mix(tC.a,.62+.3*f,max(m,me?0.:tCh*.4));tF.x*=1.-.9*m;tK.w*=1.-.8*m;tEv*=1.-.7*m;tDn+=vec3((n-.5)*2.,(f-.5)*2.,0.)*m*.5;
  float g=tHt*(me?smoothstep(.012,.0,e+(n-.5)*.005)*.9:max(smoothstep(.006,.0,e+(n-.4)*.012),smoothstep(.055,.0,abs(n-.52))*m*.8));if(g>.004){c=mix(c,mix(vec3(.75,.030,.006),vec3(1.,.27,.045),smoothstep(.1,.8,tHt)),sat1(g*1.6));tK.z=max(tK.z,g*(me?.25+1.1*tHt:.5+3.2*tHt));}
  tC.rgb=sqrt(c);}
@@ -117,12 +127,14 @@ vec3 abN(vec2 gx,vec2 gy,vec3 q){vec3 n=normalize(vR[2]),px=dFdx(vP),py=dFdy(vP)
 // slow clouds, for where the thin skin over a skein of roe is whole
 float n0r(float a,float b,float z){return textureLod(uCau,vec2(a+b*.4,b)*9.+vec2(z*7.31,z*3.17),1.).b;}
 void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(floor(tg/16.),16.)/15.;tDy=floor(tg/256.)/7.;tC=vC;tK=vK;tF=vF;tN=vec3(0.,0.,1.);tDn=vec3(0.);tFx=uFx;tLC=uLC;tAU=uAmbU;tAD=uAmbD;tO=1.;tRaw=tNt=0.;tEv=tRt=1.;float wl=1.;
- vec2 gx=dFdx(vT.xy),gy=dFdy(vT.xy),qx=dFdx(vPc),qy=dFdy(vPc);int kd=int(vTk.x+.5);float ai=1.;
+ vec2 gx=dFdx(vT.xy),gy=dFdy(vT.xy),qx=dFdx(vPc),qy=dFdy(vPc);int kd=int(vTk.x+.5);float ai=1.;if(kd==6)tisU=.025;
  if(vSt>=0){vec4 o=tisOut(vSt,vP,normalize(uEye-vP));
   // it darkens by and by as it goes down between the lips
-  if(o.x!=0.){if(o.y<0.)discard;float dn=smoothstep(0.,.014,o.z);ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=mix(1.,l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y)),dn);
-   // and where it grows out of the wall it sinks into the wall: no edge is seen there (strings and films hold on to the wall and thin out on it, see below). What has pushed its way out of the belly presses the walls apart
-   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+tSd*9.).b-.5)*.004);tRt=kd==2?1.:smoothstep(-.001,gu?.012:kd==4?.006:.005,wl);if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
+  if(o.x!=0.){if(o.y<(kd==6?-.010*smoothstep(.014,.004,o.z)-step(o.z,.004)*9.:0.))discard; // (a gut that lies over a lip presses it down)
+   float dn=smoothstep(0.,.014,o.z);ai=mix(.20,1.,o.w);vec4 l=tisOut(vSt,vP,uL);tLC*=mix(1.,l.x==0.?1.:l.x<0.?.05:mix(.05,1.,smoothstep(-.003,.005,l.y)),dn);
+   // and where it grows out of the wall it sinks into the wall: no edge is seen there (strings and films hold on to the wall and thin out on it, see below). What has pushed its way out of the belly presses the walls apart,
+   // and a gut goes into them only where it is rooted, where it comes up out of the dark
+   bool gu=kd==6||kd==7||kd==9;wl=tisWall(vSt,vP)+(gu?.013:(texture(uCau,vT.xy*23.+tSd*9.).b-.5)*.004);if(kd==6){float rt=vT.z>1.5?vT.y:min(vT.y,vTk.w-vT.y);wl+=.07*smoothstep(.012,.040,rt);ai*=mix(1.,mix(.28,1.,smoothstep(.006,.050,rt)),dn);}tRt=kd==2?1.:smoothstep(-.001,gu?.012:kd==4?.006:.005,wl);if(tRt<.03)discard;ai*=mix(1.,mix(.35,1.,smoothstep(-.001,gu?.016:.008,wl)),dn);}}
  tEv=mix(.05,.38,ai*ai);
  if(kd==0)return;
  const float T=${(1 / TIS_TILE).toFixed(3)};float a=vT.x,b=vT.y,sd=vT.z,e=vT.w,z=tSd;vec2 sh=vec2(z*7.31,z*3.17);vec3 lc=tLC;
@@ -165,12 +177,26 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
  if(kd==5){ // ── molten stuff: a bright core, and a crust that closes over it from outside and from its end as it cools (p1: 1 fresh … 0 cold)
   float h=vTk.z,cr=smoothstep(h*1.25-.2,h*1.25+.1,n1*.6+n2*.25+.35*smoothstep(.02,0.,e));vec3 hot=mix(vec3(1.,.16,.02),vec3(1.,.62,.2),h*h);
   tC=vec4(sqrt(mix(hot,vec3(.035,.03,.028),cr)),mix(.3,.85,cr));tK=vec4(1.,0.,(1.-cr)*(.6+9.*h*h),0.);tF=vec4(0.);tRaw=1.;return;}
- if(kd==6){ // ── gut: smooth, tight and wet, a net of vessels round it, and a little fat along the side it hung by
-  tp(3.,vec2(a,b)*T+sh,gx*T,gy*T,1.);vec3 g=c*mix(vec3(.62,.50,.54),vec3(1.10,1.02,.98),tA.b)*(.80+.30*tA.g);float vs=max(tA.r,tB.a*.6);g=mix(g,mix(vec3(.20,.010,.012),vec3(.075,.02,.042),smoothstep(.4,.7,tA.b)),vs*.80);
-  float mz=smoothstep(.010,.003,abs(fract(a*T*.5)-.5)/T*2.-.001+.004*(tA.a-.5));g=mix(g,fa*(.42+.3*n2),mz*.55*smoothstep(.25,.6,tA.a+.2));c=g;r=.17;
-  // blood has run over it: a thin red film nearly everywhere, and here and there a dark run of it
-  float fm=smoothstep(.25,.75,n1*.7+tA.b*.3);c*=mix(vec3(1.),vec3(.86,.30,.26),.30+.45*fm);bleed(c,r,smoothstep(.62,.78,n1*.8+n2*.2)*.85,bl);
-  c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.45,.68);tLC=tnt(lc,.68);tK.r=ai;tEv*=1.2;return;}
+ if(kd==6&&sd>1.5){ // ── the skin a gut hangs by: thin and clear, vessels that fan out through it to the gut, and soft fat along them and where it meets the gut
+  // the vessels rise side by side from where it is rooted and lean over to the one leg and the other
+  tp(0.,vT.xy*T*2.1+sh,gx*T*2.1,gy*T*2.1,1.);float px=max(length(gx),length(gy)),s=(a+(n1-.5)*.006+sign(a)*b*.22)/.0072,id=floor(s),f=fract(s)-.5,h=fract(sin(id*12.99+z*31.)*43758.5),pw=px/.0072,vs=smoothstep(.10+.08*h+pw,.05,abs(f-(h-.5)*.5-.22*sin(b*90.+id*2.)))*min(1.,.5/pw);
+  float ft=smoothstep(.40,.62,tA.r*.50+.20*vs+.36*n1+.30*smoothstep(.008,.0,e)+.12*(fk-.6)-.04);
+  vec3 fc=fa*vec3(.92,.70,.52)*(.14+.70*tA.g*tA.g);fc=mix(fc,fc*vec3(.80,.34,.26),smoothstep(.40,.70,n2*.5+tA.a*.5)*.7);c=mix(mix(fl*1.1,vec3(.40,.17,.15),.6)*(.55+.55*n1),fc,ft);c=mix(c,vec3(.125,.008,.012),vs*.75*(1.-.5*ft));
+  tO=mix(.86,1.,max(ft,vs*.8))*smoothstep(-.001,.008,b+.004*(n1-.5));r=mix(.15,.20,ft);tDn=mix(vec3((n1-.5)*.5,(n2-.5)*.4,0.),tDn*1.3,ft);
+  bleed(c,r,smoothstep(.50,.80,n1*.8+n2*.2+.25*(1.-ai))*.8,bl);c*=tO;raw(c,r,1.,.5,.66);tLC=tnt(lc,.66);tK.r=ai*(.55+.45*mix(1.,tA.g,ft));tEv*=.9;return;}
+ if(kd==6){ // ── gut (sd: how sharply it is bent together on this side, e: how open to the light, p1: its thickness, p2: its length; a is told from the side away from what it hangs by)
+  float ra=max(vTk.z,.004),th=abs(a)/(ra*PI),sg=a<0.?.5:0.,fo=max(sd,0.),px=max(length(gx),length(gy));tp(3.,vec2(a,b)*T+sh,gx*T,gy*T,1.1);
+  // pale and tight here, swollen with dark blood there, and in it the finest net of vessels
+  float cg=smoothstep(.36,.68,textureLod(uCau,vec2(b*3.3+z*3.,a*1.7+z),2.).b*.75+.25*tA.b);vec3 g=mix(c*vec3(1.22,1.42,1.50),c*vec3(.60,.34,.56),cg)*(.84+.26*tA.g);g=mix(g,vec3(.12,.010,.016),tB.a*.40*(1.-smoothstep(.0008,.002,px)));
+  // the greater ones come round it from the side it hangs by, a pair for every finger's breadth, thinner as they go, and divide
+  vec4 wb=textureGrad(uCau,vec2(a*8.+sg,b*4.)+sh,vec2(gx.x*8.,gx.y*4.),vec2(gy.x*8.,gy.y*4.));float s=b/.0125+(wb.b-.5)*1.7+(wb.a-.5)*.25+sg*.9,id=floor(s),f=fract(s)-.5;vec2 h=fract(sin(vec2(id*12.99+sg*7.+z*31.,id*78.23+z*17.+sg*3.))*43758.5);
+  float t0=.25+.45*h.y,dv=max(t0-th,0.),dd=abs(abs(f-(h.x-.5)*.45)-dv*.5),wd=(dv>0.?.030:.040)*(.35+.80*th),pw=px/.0125,ve=smoothstep(wd+pw,wd*.4,dd)*smoothstep(-.02,.22,th-.30*h.x)*min(1.,wd*2.2/pw+.2);
+  g=mix(g,mix(vec3(.21,.012,.013),vec3(.070,.012,.032),step(.55,h.x)),ve*.82);float ft=smoothstep(.86,1.02,th+.30*(tA.a-.5)+.10*(n1-.5));g=mix(g,fa*vec3(.95,.76,.60)*(.36+.36*n2),ft*.8);c=g;r=.18;
+  // its wall lies in soft folds across it, deep ones where it is bent together
+  float ff=b/.0062+(n1-.5)*1.8+(wb.a-.5)*.8,am=.10+.90*smoothstep(.10,.65,fo),cs=cos(ff*TAU);tDn.y+=sin(ff*TAU)*am*.42;c*=1.-.40*am*smoothstep(.2,-1.,cs);
+  // blood has run over it: a thin red film nearly everywhere, and dark where it stands between the loops
+  float fm=smoothstep(.25,.75,n1*.7+tA.b*.3);c*=mix(vec3(1.),vec3(.88,.40,.34),.22+.50*fm);bleed(c,r,smoothstep(.56,.86,n1*.75+n2*.2+.36*(1.-e)*(1.-e)+.12*(1.-ai)+.12*ft)*.90,bl);
+  c=pow(c,vec3(1.+.45*(1.-ai)));raw(c,r,1.,.45,.68);tLC=tnt(lc,.68)*mix(.30,1.,e);tK.r=ai*e;tEv*=1.2*mix(.25,1.,e);return;}
  if(kd==7){ // ── roe: clear beads with a drop of oil and a dark germ in each. sd: which bead this is, or 0 for the heap, where they are painted as a bed of balls, p2 their size
   vec3 V=normalize(uEye-vP),m=normalize(vR[2]),co=c;vec2 h=fract(vec2(sd*7.31,sd*3.77));float gap=0.,far=0.,mb=0.;
   if(sd<.5){float s=1.72*vTk.w;vec2 p=vec2(a,b*1.1547)/s,g=floor(p);float hi=-1.;vec3 q=vec3(0.,0.,1.);far=max(smoothstep(.22,.60,max(length(gx),length(gy))/s),smoothstep(.10,-.12,e));

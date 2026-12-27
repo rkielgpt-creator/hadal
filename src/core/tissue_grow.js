@@ -495,6 +495,8 @@ Object.assign(Tissue, {
       heavy: pw >= 1.5,
       pw,
       lean: w.lean || 0,
+      belly: null, // from where to where along the wound something has pushed out of it: nothing else stands across the hole there
+      clear: (u, by = 0.05) => !g.belly || u < g.belly[0] - by || u > g.belly[1] + by,
       laps: [], // where hide hangs over a lip: which lip, about where along the wound, how far to either side
       burnt: clamp(max(w.char || 0, (w.heat || 0) * 0.6), 0, 1),
       glow: inn === 'jelly' || inn === 'light' ? 0.3 : 0,
@@ -509,6 +511,7 @@ Object.assign(Tissue, {
       sheet: o => this.add(site, 0, x => x.make(site, o, rnd)),
       film: o => this.add(site, 3, x => x.make(site, o, rnd)),
       chain: o => this.add(site, 1, x => x.make(site, o, rnd)),
+      web: gut => gut && this.add(site, 3, x => x.web(site, gut, rnd)),
       bit: (x, y, shut, o, build) => this.add(site, 2, b => b.make(site, x, y, shut, build, o)),
       // half the width of the hole at u of its length, dep of its depth down
       gap: (u, dep) => site.half(u) * (1 - pow(dep, (WOUND_KIND[kind] || WOUND_KIND.cut).wall)),
@@ -516,8 +519,8 @@ Object.assign(Tissue, {
       onLip: (side, u = rr(-0.85, 0.85), k = 1) => [site.mid(u) + side * site.half(u) * k, u * L, site.half(u)],
     }; // prettier-ignore
     if (g.fleshy && g.full && crowd < 2) this.growHide(g);
-    if (g.full && wetIn && D > 0.008 && g.long >= 0.03 && crowd < 2) this.growFlesh(g);
     if (g.full && wetIn && crowd < 2) this.growGuts(g);
+    if (g.full && wetIn && D > 0.008 && g.long >= 0.03 && crowd < 2) this.growFlesh(g);
     this.growDry(g);
     this.growHot(g);
     this.growOut(g);
@@ -606,7 +609,7 @@ Object.assign(Tissue, {
       for (let i = 0; i < max(1, nf); i++) {
         const e = ends[i],
           u = e * rr(0.42, 0.62);
-        if (i < nf) g.film({ u0: u - rr(0.12, 0.18), u1: u + rr(0.12, 0.18), dep: rr(0.07, 0.2), slack: rr(0.86, 1.02), waist: rr(0.3, 0.55), tear: rr(0.38, 0.72), in: rr(0.35, 0.6), thick: rr(1, 1.4), nu: 7, nv: 6, sub: q > 1 ? 3 : 2 });
+        if (i < nf && g.clear(u, 0.16)) g.film({ u0: u - rr(0.12, 0.18), u1: u + rr(0.12, 0.18), dep: rr(0.07, 0.2), slack: rr(0.86, 1.02), waist: rr(0.3, 0.55), tear: rr(0.38, 0.72), in: rr(0.35, 0.6), thick: rr(1, 1.4), nu: 7, nv: 6, sub: q > 1 ? 3 : 2 });
         // and beside it a few strings, one of which parts
         const n = q ? (i ? 2 : 3) : 2;
         for (let k = 0; k < n; k++) {
@@ -619,7 +622,7 @@ Object.assign(Tissue, {
             ph = rnd() * 9,
             nk = q ? 9 : 7,
             wa = rr(1.2, 2.4);
-          if (site.half(v) > 0.036 || hw < 0.003) continue;
+          if (site.half(v) > 0.036 || hw < 0.003 || !g.clear(v)) continue;
           g.chain({
             n: nk, K: q ? 5 : 4, sub: 2, is: 2,
             a: [mx - hw - 0.003, v * L, site.deep(v) * dep, site.half(v)],
@@ -667,7 +670,7 @@ Object.assign(Tissue, {
             slack = parts ? rr(0.8, 1) : rr(0.98, 1.05),
             ph = rnd() * 9,
             nk = q ? 12 : 9;
-          if (hw < 0.006) continue;
+          if (hw < 0.006 || !g.clear(v)) continue;
           g.chain({
             ...base, damp: 5, n: nk, K: q > 1 ? 9 : q ? 7 : 5, sub: 2, p1: 0.004,
             a: [mx - hw - 0.011, v * L, site.deep(v) * dep, site.half(v)],
@@ -680,6 +683,7 @@ Object.assign(Tissue, {
         }
         return;
       }
+      if (g.belly) return;
       const nb = 2 + ((rnd() * 2) | 0),
         wd = clamp(nb * 0.0095 * k, 0.014, 0.045),
         us = min(wd / (2 * L), 0.4),
@@ -736,6 +740,7 @@ Object.assign(Tissue, {
       down = site.deep(u) * dep,
       root = (u, deep) => [lerp(site.mid(u), site.floorX(u), dep) + side * (g.gap(u, dep) + deep), u * L, site.deep(u) * dep, site.half(u)],
       base = { sub: 2, is: 8, paint: () => P, hole: true, flesh: true, feed: 0.25 };
+    if (!g.clear(u)) return;
     if (!cord) {
       const r = 0.003 * k * rr(0.85, 1.2),
         len = down + r * rr(1.5, 3.2),
@@ -778,14 +783,14 @@ Object.assign(Tissue, {
       const gut = tisPaint(tisMix3(inn === 'drowned' ? [0.3, 0.16, 0.165] : [0.37, 0.15, 0.125], I.flesh, 0.15), { ...soft, rough: 0.16, sss: 0.5, em: g.glow }),
         r = clamp(hw * 0.52, 0.0075, 0.0125),
         loop = (u0, u1, len, r) => {
-          const dep = 0.55,
+          const dep = 1.12, // out of the floor of the hole, where it is dark
             ph = rnd() * 9,
             x0 = lerp(site.mid(u0), site.floorX(u0), dep),
             x1 = lerp(site.mid(u1), site.floorX(u1), dep),
             d = site.deep(uc) * dep,
             far = max(0.02, (len - 2 * d) * 0.5);
           return g.chain({
-            n: TIS_CN, K: q > 1 ? 12 : q ? 9 : 7, sub: q > 1 ? 3 : 2, is: 6, oval: 0.04,
+            n: TIS_CN, K: q > 1 ? 12 : q ? 9 : 7, sub: q > 1 ? 3 : 2, is: 6, p1: r, p2: len, oval: 0.04,
             a: [x0, u0 * L, d, 0], b: [x1, u1 * L, d, 0], len,
             // it is tied off here and there, never quite even
             r: f => r * (1 + 0.1 * sin(f * 15 + ph) + 0.06 * sin(f * 37 + ph * 2)) * (1 - 0.16 * exp(-pow((f - 0.36 - 0.03 * ph) * 26, 2))),
@@ -799,7 +804,9 @@ Object.assign(Tissue, {
           }); // prettier-ignore
         },
         gap = (r * 1.35) / L;
-      loop(uc - gap, uc + gap, rr(0.17, 0.27) * clamp(L / 0.1, 0.7, 1.1), r);
+      g.belly = [uc - gap - (r * 1.4) / L, uc + (q && L > 0.075 ? 2.6 : 1) * gap + (r * 1.4) / L];
+      const one = loop(uc - gap, uc + gap, rr(0.17, 0.27) * clamp(L / 0.1, 0.7, 1.1), r);
+      if (q) g.web(one);
       if (q && L > 0.075) loop(uc + gap * rr(1.8, 2.6), uc + gap * rr(-0.6, 0.2), rr(0.1, 0.16) * clamp(L / 0.1, 0.7, 1.1), r * 0.94);
     } else if (what === 'roe') {
       // a skein of it, heavy and close packed in its thin skin, slumps out over the lower lip. Its beads are painted on a soft lobe, hundreds of them; real
@@ -811,6 +818,7 @@ Object.assign(Tissue, {
         up = a * rr(0.75, 0.95),
         soft = { a, b, up, down: D * 0.5, over: rr(1.06, 1.16), sag: dn * a * rr(0.5, 0.8) * (0.35 + 0.65 * g.steep), notch: rr(0.05, 0.22), P: egg, round: true, na: q > 1 ? 30 : q ? 22 : 16, nr: q > 1 ? 20 : q ? 14 : 10 },
         x0 = dn * hw * 0.12;
+      g.belly = [uc - b / L, uc + b / L];
       g.bit(site.mid(uc) + x0, uc * L, 0, { is: 7, hole: true, flesh: true, normals: true, p2: r0, rise: min(D * 0.7, 0.03), grow: rr(0.55, 0.8), soft: 0.0035 }, sh => {
         tisLobe(sh, soft, rnd);
         const at = [],
@@ -840,6 +848,7 @@ Object.assign(Tissue, {
         a = hw * rr(0.68, 0.78),
         b = min(L * rr(0.3, 0.4), a * rr(1.7, 2.3)),
         up = a * rr(0.95, 1.2);
+      g.belly = [uc - b / L, uc + b / L];
       if (!lung) {
         // the thick tongue of a liver slides out over the lower lip and lies there, heavy and slippery, its edge round, with a cleft or two in it
         const k = clamp(W / 0.024, 0.7, 1.35),

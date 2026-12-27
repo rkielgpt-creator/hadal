@@ -986,7 +986,7 @@ class TisSite {
           e = (x - this.mid(u)) / hw;
         if (u > -1 && u < 1 && e > -1 && e < 1) {
           const d = this.deep(u) * 0.9;
-          hs -= d * (1 - e * e) + m;
+          hs -= d * (1 - e * e) + (hole === 2 ? m * 0.4 : m);
           this.gx += (d * 2 * e) / hw;
         }
       }
@@ -1766,50 +1766,8 @@ class TisFilm extends TisSheet {
         if (i === nu >> 1) len += this.lv[n];
         this.th[n] = 0;
       }
-    const sub = o.sub || 2,
-      cu = (nu - 1) * sub,
-      cv = (nv - 1) * sub,
-      nU = cu + 1,
-      NT = nU * (cv + 1),
-      vn = NT * 2,
-      B = TisBuf,
-      v0 = B.take(vn, Tissue.all),
-      I = this.ix,
-      Pt = TisFilm.pt || (TisFilm.pt = tisPaint([0.3, 0.05, 0.04], { rough: 0.2, coat: 1 }));
-    if (v0 < 0) return false;
-    this.v0 = v0;
-    this.vn = vn;
-    B.md = 0;
-    B.kd = 2;
-    B.row = this.row;
-    let ni = 0;
-    for (let c = 0; c <= cv; c++)
-      for (let a = 0; a < nU; a++) {
-        const v = v0 + c * nU + a,
-          g = a / cu,
-          f = c / cv,
-          am = g * wid,
-          bm = f * len,
-          e = min(g, 1 - g) * wid,
-          b = min(f, 1 - f) * len;
-        B.put(v, a / sub, c / sub, 0, 0, 0, 0, 1, Pt, 1, am, bm, am, b, 2, e, 0, 0);
-        B.put(v + NT, a / sub, c / sub, 0, 0, 0, 0, -1, Pt, 1, am, bm, am, b, 2, e, 0, 0);
-        if (a && c) {
-          const p = v - nU - 1,
-            q = v - nU,
-            w = v - 1;
-          for (const [x, y, z] of [[p, q, v], [p, v, w]]) {
-            I[ni++] = x;
-            I[ni++] = y;
-            I[ni++] = z;
-            I[ni++] = x + NT;
-            I[ni++] = z + NT;
-            I[ni++] = y + NT;
-          }
-        }
-      }
-    this.ni = ni;
-    B.send(v0, vn);
+    this.of = null;
+    if (!this.net(o.sub || 2, 2, wid, len)) return false;
     // it starts folded up between the lips
     site.pose();
     for (let i = 0; i < nu * 2; i++) {
@@ -1829,7 +1787,93 @@ class TisFilm extends TisSheet {
     this.on = true;
     return true;
   }
+  // its vertices: a plain net seen from both sides, sub to each piece between two knots, wid across and len along, of kind kd
+  net(sub, kd, wid, len) {
+    const cu = (this.nu - 1) * sub,
+      cv = (this.nv - 1) * sub,
+      nU = cu + 1,
+      NT = nU * (cv + 1),
+      vn = NT * 2,
+      B = TisBuf,
+      v0 = B.take(vn, Tissue.all),
+      I = this.ix,
+      Pt = TisFilm.pt || (TisFilm.pt = tisPaint([0.3, 0.05, 0.04], { rough: 0.2, coat: 1 }));
+    if (v0 < 0) return false;
+    this.v0 = v0;
+    this.vn = vn;
+    B.md = 0;
+    B.kd = kd;
+    B.row = this.row;
+    let ni = 0;
+    for (let c = 0; c <= cv; c++)
+      for (let a = 0; a < nU; a++) {
+        const v = v0 + c * nU + a,
+          g = a / cu,
+          f = c / cv,
+          am = g * wid,
+          bm = f * len,
+          e = min(g, 1 - g) * wid,
+          b = (kd === 6 ? f : min(f, 1 - f)) * len; // from the end it holds by
+        B.put(v, a / sub, c / sub, 0, 0, 0, 0, 1, Pt, 1, am, bm, am, b, 2, e, 0, 0);
+        B.put(v + NT, a / sub, c / sub, 0, 0, 0, 0, -1, Pt, 1, am, bm, am, b, 2, e, 0, 0);
+        if (a && c) {
+          const p = v - nU - 1,
+            q = v - nU,
+            w = v - 1;
+          for (const [x, y, z] of [[p, q, v], [p, v, w]]) {
+            I[ni++] = x;
+            I[ni++] = y;
+            I[ni++] = z;
+            I[ni++] = x + NT;
+            I[ni++] = z + NT;
+            I[ni++] = y + NT;
+          }
+        }
+      }
+    this.ni = ni;
+    B.send(v0, vn);
+    return true;
+  }
+  // or the thin fat skin a loop of gut hangs by: it fills the loop from the one leg to the other, and lies wherever they lie (lay, from TisChain.out)
+  web(site, gut, rnd) {
+    this.nu = 5;
+    this.nv = 6;
+    this.site = site;
+    this.age = this.jig = this.soft = this.p1 = this.fo = this.fw = 0;
+    this.fade = this.sg = this.p2 = 1;
+    this.flesh = true;
+    this.seed = rnd();
+    if (!this.net(R.q > 1 ? 3 : 2, 6, gut.r[0] * 3.2, gut.len * 0.46)) return false;
+    this.of = gut;
+    gut.web = this;
+    this.on = true;
+    return true;
+  }
+  lay(C) {
+    const { p: P, nu, nv, of: G } = this,
+      K = G.p,
+      N = this.site.N,
+      T = this.site.T;
+    for (let j = 0; j < nv; j++) {
+      const f = j / (nv - 1),
+        s = 0.3 + f * (G.n * 0.5 - 1.15),
+        a = s | 0,
+        t = s - a,
+        b = G.n - 1 - a,
+        ph = j * 1.7 + this.seed * 9;
+      for (let i = 0; i < nu; i++) {
+        const g = i / (nu - 1),
+          n = (j * nu + i) * 3,
+          w = g * (1 - g) * 0.02 * sin(ph + i * 0.9) * (1 - f), // never quite flat
+          z = g * (1 - g) * 0.012 * cos(ph * 1.3 - i);
+        for (let c = 0; c < 3; c++) P[n + c] = lerp(lerp(K[a * 3 + c], K[a * 3 + 3 + c], t), lerp(K[b * 3 + c], K[b * 3 - 3 + c], t), g) + N[c] * w + T[c] * z;
+      }
+    }
+    this.fade = G.fade;
+    this.put(C);
+  }
   pin(k, n, ride) {
+    if (this.of) return;
     const A = this.A,
       s = this.site,
       nu = this.nu,
@@ -1873,6 +1917,7 @@ class TisFilm extends TisSheet {
     }
   }
   step(h, it) {
+    if (this.of) return false;
     const { p: P, q: Q, v: V, nu, nv } = this,
       a = nu * 3,
       z = (nv - 1) * nu * 3,
@@ -1902,6 +1947,9 @@ class TisFilm extends TisSheet {
     return false;
   }
   out(C) {
+    if (!this.of) this.put(C);
+  }
+  put(C) {
     const { p: P, nu, nv } = this;
     for (let j = 0; j < nv; j++)
       for (let i = 0, o = (this.row + j) * TIS_CW * 4, n = j * nu * 3; i < nu; i++, o += 4, n += 3) {
@@ -1930,6 +1978,7 @@ class TisChain {
     this.l = new Float32Array(N); // how long each piece is, slack
     this.ro = new Float32Array(N * 3); // where each knot would stand if it were stiff, from its tie, in the wound's frame
     this.kr = new Float32Array(N); // and how stiff it is there
+    this.lie = new Float32Array(N); // how surely a loop of gut lies on something there
     this.A = new TisTies(2);
     this.ax = new Float32Array(6);
     this.ix = new Uint16Array(TIS_CI);
@@ -1978,6 +2027,9 @@ class TisChain {
     this.pu = 0;
     this.push = !!o.push;
     this.apart = !!o.apart;
+    this.gut = o.is === 6;
+    this.web = null;
+    this.lie.fill(0);
     const tie = (k, q) => {
       if (!site.drop(q[0], q[1], site.h0)) return false;
       const g = q[3] || 0,
@@ -2049,8 +2101,11 @@ class TisChain {
         e = this.two && B.kd !== 2 ? 1 : (n - 1 - sp) * seg - (axl > 0 ? 0 : axl * r0),
         wd = o.wide ? clamp(o.wide(f), 0, 1) : 0,
         b = v0 + ring * K1;
-      // the seam runs along its underside
-      for (let j = 0; j < K1; j++) B.put(b + j, sp, (j / K) * TAU + PI, sc * out[j], axl > 0 ? axl * jut[j] : axl, nr_, na_, wd, Pt, br, (j / K) * rm * TAU, at, (j / K) * rm * TAU, at, sd, e, 0, 0);
+      // the seam runs along its underside; round a gut the way is told from the side that is opposite to it
+      for (let j = 0; j < K1; j++) {
+        const a = (j / K - (B.kd === 6 ? 0.5 : 0)) * rm * TAU;
+        B.put(b + j, sp, (j / K) * TAU + PI, sc * out[j], axl > 0 ? axl * jut[j] : axl, nr_, na_, wd, Pt, br, a, at, a, at, sd, e, 0, 0);
+      }
       if (ring)
         for (let j = 0; j < K; j++) {
           const a = b - K1 + j;
@@ -2201,7 +2256,9 @@ class TisChain {
       }
       if (this.apart) tisApart(this, last);
       for (let i = 1; i < last; i++) if (s.keep(P, i * 3, this.r[i] + 0.0006, this.hole) > 0) C[i] = 1;
+      if (this.gut) tisOver(this, C);
     }
+    if (this.gut) for (let i = 1; i < last; i++) this.lie[i] += (C[i] - this.lie[i]) * 0.12;
     // a limb that is flung leaves the free end behind, and those few turns do not reach it: what is still too long is taken up from the tie outward, for
     // flesh gives a little and no more
     const whole = this.two && this.cut < 0,
@@ -2270,6 +2327,29 @@ class TisChain {
       rx /= rl;
       ry /= rl;
       rz /= rl;
+      let pk = 1;
+      if (this.gut) {
+        // a gut is turned so that the side it hangs by looks into its loop: the vessels come round it from there
+        const q1 = max(0, min(k, n - 1 - k) - 1) * 3,
+          q2 = (n - 1) * 3 - q1,
+          mx = (P[q1] + P[q2]) / 2 - P[q],
+          my = (P[q1 + 1] + P[q2 + 1]) / 2 - P[q + 1],
+          mz = (P[q1 + 2] + P[q2 + 2]) / 2 - P[q + 2],
+          e = mx * tx + my * ty + mz * tz,
+          ux = mx - tx * e,
+          uy = my - ty * e,
+          uz = mz - tz * e,
+          ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1,
+          m = smooth(0.25, 0.8, ul / Rr[k]) / ul;
+        rx = rx * (1 - m * ul) - ux * m;
+        ry = ry * (1 - m * ul) - uy * m;
+        rz = rz * (1 - m * ul) - uz * m;
+        rl = 1 / (Math.sqrt(rx * rx + ry * ry + rz * rz) || 1);
+        rx *= rl;
+        ry *= rl;
+        rz *= rl;
+        pk = tisNear(this, k, tx, ty, tz, rx, ry, rz);
+      }
       // drawn out it thins; a free end tapers
       const la = k > 0 && k - 1 !== this.cut ? hypot(P[q] - P[q - 3], P[q + 1] - P[q - 2], P[q + 2] - P[q - 1]) / L[k - 1] : 0,
         lb = k < n - 1 && k !== this.cut ? hypot(P[q + 3] - P[q], P[q + 4] - P[q + 1], P[q + 5] - P[q + 2]) / L[k] : 0,
@@ -2287,7 +2367,7 @@ class TisChain {
       C[b] = rx;
       C[b + 1] = ry;
       C[b + 2] = rz;
-      C[b + 3] = 1;
+      C[b + 3] = pk;
     }
     const o = o0 + 14 * 4;
     C[o] = n;
@@ -2298,7 +2378,62 @@ class TisChain {
     C[o + 5] = this.cool ? max(0, 1 - this.age / this.cool) : this.p1;
     C[o + 6] = this.p2;
     C[o + 7] = this.hole ? s.row : -1;
+    if (this.web && this.web.on && this.web.of === this) this.web.lay(C);
   }
+}
+// a gut is kept off the body where its curve really runs, for that cuts the corners its knots make: over the edge of a lip it would sink into it
+function tisOver(a, C) {
+  const P = a.p,
+    M = tisOver.m,
+    n = a.n;
+  for (let i = 1; i < n - 1; i++)
+    for (let h = 0; h < (i < n - 2 ? 2 : 1); h++) {
+      const o = i * 3;
+      for (let c = 0; c < 3; c++) M[c] = h ? (P[o - 3 + c] + 23 * (P[o + c] + P[o + 3 + c]) + P[o + 6 + c]) / 48 : (P[o - 3 + c] + 4 * P[o + c] + P[o + 3 + c]) / 6;
+      const x = M[0],
+        y = M[1],
+        z = M[2];
+      if (a.site.keep(M, 0, a.r[i] + 0.0006, i < 2 || i > n - 4 ? 1 : 2) <= 0) continue;
+      for (let j = 0; j <= h; j++) {
+        P[o + j * 3] += M[0] - x;
+        P[o + j * 3 + 1] += M[1] - y;
+        P[o + j * 3 + 2] += M[2] - z;
+      }
+      C[i] = 1;
+    }
+}
+tisOver.m = [0, 0, 0];
+// which side of knot k of a gut is pressed against another loop, or lies on the skin, and how closely: no light gets in there. Told in the plane across it (T
+// the way it runs, r the side it is turned by), two numbers in one, as the shader unpacks them
+function tisNear(a, k, tx, ty, tz, rx, ry, rz) {
+  const P = a.p,
+    N = a.site.N,
+    o = k * 3,
+    l = a.lie[k] * 0.75;
+  let x = -N[0] * l,
+    y = -N[1] * l,
+    z = -N[2] * l;
+  for (const b of a.site.fat) {
+    if (!b.gut) continue;
+    for (let j = 0; j < b.n; j++) {
+      if (b === a && j > k - 3 && j < k + 3) continue;
+      const q = j * 3,
+        dx = b.p[q] - P[o],
+        dy = b.p[q + 1] - P[o + 1],
+        dz = b.p[q + 2] - P[o + 2],
+        d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1,
+        w = 1 - (d / (a.r[k] + b.r[j]) - 0.95) / 0.75;
+      if (w <= 0) continue;
+      const e = (min(1, w) * min(1, w) * 0.8) / d;
+      x += dx * e;
+      y += dy * e;
+      z += dz * e;
+    }
+  }
+  const f = x * rx + y * ry + z * rz,
+    g = x * (ty * rz - tz * ry) + y * (tz * rx - tx * rz) + z * (tx * ry - ty * rx),
+    m = 1 / max(1, Math.sqrt(f * f + g * g));
+  return Math.round((f * m + 1) * 127.5) + 256 * Math.round((g * m + 1) * 127.5);
 }
 // a thick strand does not lie inside itself, nor in another that came out of the same wound
 function tisApart(a, last) {
