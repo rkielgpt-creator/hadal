@@ -29,8 +29,12 @@ const Section = {
     this.data = new Float32Array(SEC_W * SEC_H * 4);
     this.tab = texture({ w: SEC_W, h: SEC_H, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.fbo = gl.createFramebuffer();
-    this.side = [192, 288, 448][R.q]; // of a picture, in pixels
-    this.tmp = [0, 1].map(() => texture({ w: this.side, h: this.side, ifmt: gl.RGBA8, filter: gl.NEAREST }));
+    this.sides = [
+      [192, 256],
+      [288, 416],
+      [448, 640],
+    ][R.q]; // of the picture of a limb and of a trunk, in pixels
+    this.tmp = [0, 1].map(() => texture({ w: this.sides[1], h: this.sides[1], ifmt: gl.RGBA8, filter: gl.NEAREST }));
     this.spare = [];
   },
   // ───── the edges, as Carve finds them. a, b, c: the triangle; e, f: the ends of the new edge in what stays, g, k: the same two in what goes
@@ -667,7 +671,10 @@ const Section = {
       if (this.din(S, x, y) < -max(0.012, lerp(q.ra, q.rb, t) * 1.6) || (q.spine && spine)) continue; // it goes through something else
       const ax = vnorm(vsub(b, a)),
         e = { x, y, r: lerp(q.ra, q.rb, t), ax: ax[2] < 0 ? vmul(ax, -1) : ax, k: q.spine ? 3 : q.rib ? 2 : abs(q.ra / q.rb - 1) > 0.2 && (q.ra > q.rb ? t < 0.6 : t > 0.4) ? 1 : 0, sd: r() };
-      if (e.ax[2] < 0.35) e.ax = vnorm([e.ax[0], e.ax[1], 0.45]); // one that lies along the cut would show its whole length
+      // one that lies along the cut would show its whole length
+      const flat = hypot(e.ax[0], e.ax[1]),
+        up = e.k === 3 ? 0.92 : e.k === 2 ? 0.66 : 0.5;
+      if (e.ax[2] < up) e.ax = vnorm([e.ax[0], e.ax[1], (flat * up) / Math.sqrt(1 - up * up)]);
       if (q.spine) spine = e;
       if (q.rib) ribs++;
       bones.push(e);
@@ -1049,6 +1056,7 @@ const Section = {
       { I, F, A, E, h, o } = S,
       fl = h.def.blood || {},
       hs = S.hs,
+      side = this.sides[S.trunk ? 1 : 0],
       vel = o.v ? h.turnBind(o.bone || 0, o.v) : [S.rnd(-1, 1), S.rnd(-1, 1), S.rnd(-1, 1)];
     let tx = vdot(vel, S.U),
       ty = vdot(vel, S.V);
@@ -1059,10 +1067,16 @@ const Section = {
     put(0, 0, hs, (o.seed || 0) % 1, S.tear, S.look);
     put(0, 1, S.ne, S.bones.length, S.bundles.length, S.vessels.length);
     put(0, 2, S.organs.length, S.T, S.fat, S.wall);
-    put(0, 3, S.gv[0], S.gv[1], S.R, (2 * hs) / this.side);
+    put(0, 3, S.gv[0], S.gv[1], S.R, (2 * hs) / side);
+    // what is drowned is livid, yet meat must be known for meat: some of the way to red, as bright as it was
+    const meat = v => {
+      if (S.look > 2) return v;
+      const l = v[0] * 0.25 + v[1] * 0.68 + v[2] * 0.07;
+      return [lerp(v[0], l * 2.1, 0.5), lerp(v[1], l * 0.46, 0.5), lerp(v[2], l * 0.42, 0.62)];
+    };
     e3(0, 4, I.fat, I.fibre || 0);
-    e3(0, 5, I.flesh, I.sss);
-    e3(0, 6, I.deep, 0);
+    e3(0, 5, meat(I.flesh), I.sss);
+    e3(0, 6, meat(I.deep), 0);
     e3(0, 7, I.bone || [0.7, 0.62, 0.48], 0);
     e3(0, 8, I.organ || I.deep, I.roe || 0);
     e3(0, 9, I.glow || [0, 0, 0], 0);
@@ -1093,7 +1107,8 @@ const Section = {
       put(6, i * 2, b.x - X, b.y - Y, b.a, b.b);
       put(6, i * 2 + 1, b.turn, b.ty, b.tint, b.sd);
     });
-    const map = (S.map = this.spare.pop() || { t: texture({ w: this.side, h: this.side, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, mips: true, aniso: 4 }), no: ++this.made });
+    const old = this.spare.findIndex(q => q.side === side),
+      map = (S.map = old >= 0 ? this.spare.splice(old, 1)[0] : { t: texture({ w: side, h: side, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, mips: true, aniso: 4 }), side, no: ++this.made });
     map.refs = 0;
     map.born = G.time;
     map.hot = fl.hot ? 1 : 0;
@@ -1112,12 +1127,12 @@ const Section = {
     gl.framebufferTexture2D(FB, C0, T2, this.tmp[0].t, 0);
     gl.framebufferTexture2D(FB, C1, T2, this.tmp[1].t, 0);
     gl.drawBuffers([C0, C1]);
-    gl.viewport(0, 0, this.side, this.side);
+    gl.viewport(0, 0, side, side);
     R.P.section.use().set('uSD', this.tab);
     fsTri();
     gl.framebufferTextureLayer(FB, C0, map.t.t, 0, 0);
     gl.framebufferTextureLayer(FB, C1, map.t.t, 0, 1);
-    R.P.section2.use().set('uSD', this.tab).set('uA', this.tmp[0]).set('uH', this.tmp[1]).set('uN', this.side);
+    R.P.section2.use().set('uSD', this.tab).set('uA', this.tmp[0]).set('uH', this.tmp[1]).set('uN', side);
     fsTri();
     gl.framebufferTextureLayer(FB, C0, null, 0, 0);
     gl.framebufferTextureLayer(FB, C1, null, 0, 0);
@@ -1214,7 +1229,7 @@ const Section = {
         if (sg > 0) sw ? (M.tri(a, b, f), M.tri(b, e, f)) : (M.tri(a, b, e), M.tri(a, e, f));
         else sw ? (M.tri(a, f, b), M.tri(b, f, e)) : (M.tri(a, e, b), M.tri(a, f, e));
       }
-    for (const b of S.bones) if (b.r > 0.0028 && !b.own) this.stub(S, M, sg, b, b0);
+    for (const b of S.bones) if (b.r > 0.0028 && !b.own && b.k !== 3) this.stub(S, M, sg, b, b0); // (a vertebra lies level with what is round it)
   },
   mark(M, v, x, y, k, w) {
     const o = v * 4,
@@ -1257,7 +1272,7 @@ const Section = {
       long = 1 / max(0.35, b.ax[2]),
       k = this.din(S, b.x, b.y),
       z0 = this.high(S, b.x, b.y, sg),
-      out = clamp(r * (0.14 + 0.4 * b.sd) + S.R * 0.02, 0.001, 0.009) * (1 + S.tear * 1.6),
+      out = clamp(r * (0.14 + 0.4 * b.sd) + S.R * 0.02, 0.001, b.k === 2 ? 0.0045 : 0.009) * (1 + S.tear * 1.6),
       jag = S.tear * r * 1.1,
       hs2 = 2 * S.hs,
       I = S.I,
