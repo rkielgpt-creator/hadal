@@ -440,11 +440,7 @@ Object.assign(Load, {
         o.s = hypot(S[k], S[k + 4], S[k + 8]);
         o.high = S[k + 7] - World.height(q.p[0], q.p[2]);
         o.yaw = atan2(S[k + 2], S[k + 10]);
-        S.fill(0, k, k + 12);
-        I.boxes.fill(0, i * 6, i * 6 + 6);
-        gl.bindBuffer(gl.ARRAY_BUFFER, I.buf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, k * 4, S, k, 12);
-        for (const c of [I.view, I.mirror, I.light]) if (c) c.count = -1; // what was drawn last is out of date
+        Batches.hide(s, i);
       }
     }
     return o;

@@ -30,6 +30,11 @@ const Scald = {
     this.wait -= dt;
     if (!this.list.length) return;
     for (let i = this.list.length - 1; i >= 0; i--) if ((this.list[i].t += dt) > this.list[i].time) this.list.splice(i, 1);
+    // what grows there burns away
+    for (const s of this.list) if (!s.seared && s.t > 0.1) {
+      s.seared = true;
+      Undergrowth.clear(s.x, s.z, s.r, 2.4);
+    }
     this.foes();
     const p = G.player;
     if (!p || p.dead || this.wait > 0 || p.pos[1] > World.height(p.pos[0], p.pos[2]) + 0.25) return;

@@ -504,7 +504,7 @@ Object.assign(World, {
     const posts = [], near = s => abs(s[0] - cx) <= 64 + s[2] && abs(s[1] - cz) <= 64 + s[2];
     for (const L of this.live.values()) for (const s of L.r.posts) if (near(s)) posts.push(s);
     if (this.baseNode && this.h && this.baked)
-      for (const s of this.baked) if (near(s)) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
+      for (const s of this.baked) if (near(s) && !s.thing) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
     const task = this.airBusy = Gen.air(cx, cz, this.depth, posts, now ? 0 : 1, current);
     try {
       const v = await task;

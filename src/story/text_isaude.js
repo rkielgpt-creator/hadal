@@ -112,6 +112,13 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 5.5 }, [
   },
   { id: 'isa.trick.load', on: 'first:load', text: 'I can hear something heavy creaking over your head. Throw your anchor at it, and it’ll fall on them. Don’t stand under it!', how: 'low, quick' },
   { id: 'isa.trick.bell', on: 'first:bell', text: 'You’ve trapped it inside the bell! Hit the bell, Kit. It’ll feel every blow.', how: 'delighted' },
+  {
+    id: 'isa.trick.oil',
+    on: 'first:oil',
+    text: 'That sounded like lamp oil running out. Raise your lantern beside it, and it’ll burn whoever’s standing in it. Keep your own feet out!',
+    how: 'quick, then dry',
+  },
+  { id: 'isa.trick.mould', on: 'first:mould', text: 'You’ve knocked the clay off a new bell! Strike it when they’re close to you, Kit. The sound will push them all back.', how: 'listening, then keen' },
   { id: 'isa.trick.marked', on: 'first:marked', text: 'Is there a coloured light over that one’s head? Then it won’t fight like the rest. Your book says what each colour means.', how: 'quick, a warning' },
   {
     id: 'isa.trick.restless',

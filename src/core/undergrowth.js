@@ -190,6 +190,7 @@ const Undergrowth = {
   much: [0.5, 0.8, 1],
   most: [16e3, 40e3, 110e3], // triangles
   trail: new Float32Array(6 * 4),
+  going: [], // those that burn
   enter(id) {
     if (id === this.id) return;
     this.leave();
@@ -198,7 +199,7 @@ const Undergrowth = {
   },
   leave() {
     this.sites.clear();
-    this.view.site.length = 0;
+    this.going.length = this.view.site.length = 0;
     if (this.tex) this.tex.free();
     this.tex = this.id = null;
     this.list = [];
@@ -282,7 +283,7 @@ const Undergrowth = {
     this.sites.delete(key);
     if (!s || !s.n) return;
     const m = s.cells.length / 5,
-      site = { n: s.n, bytes: new Uint8Array(s.data), words: new Uint32Array(s.data), cells: s.cells, slot: 0, front: null, tile, wait: !!(tile && tile.b) };
+      site = { n: s.n, bytes: new Uint8Array(s.data), words: new Uint32Array(s.data), at: new Float32Array(s.data), cells: s.cells, slot: 0, front: null, tile, wait: !!(tile && tile.b) };
     site.lod = new Uint8Array(m); // drawn finely, coarsely or not at all, by cell, and since when
     site.when = new Float32Array(m).fill(-9);
     this.sites.set(key, site);
@@ -355,6 +356,36 @@ const Undergrowth = {
       g = yield* undergrow(L, this.list, flat, round.concat((W.baked || []).map(s => [s[0], s[1], s[2] * 0.96])));
     if (run === W.run) this.add('home', g, null);
   },
+  // Nothing grows within r of x, z any more, until this ground is made again: something has been set down there, or it burns. Then it goes within so
+  // many seconds from the middle outwards, browned and shrivelled
+  clear(x, z, r, secs = 0) {
+    for (const s of this.sites.values())
+      for (let i = 0, C = s.cells; i < C.length; i += 5) {
+        if (abs(C[i] - x) > r + GROW_CELL / 2 || abs(C[i + 2] - z) > r + GROW_CELL / 2) continue;
+        for (let k = C[i + 3], e = k + C[i + 4]; k < e; k++) {
+          const o = k * UG.bytes,
+            d = hypot(s.at[o / 4] - x, s.at[o / 4 + 2] - z);
+          if (d > r || !s.bytes[o + 13]) continue;
+          if (secs) this.going.push({ b: s.bytes, o, size: s.bytes[o + 13], shade: s.bytes[o + 18], t: (-0.4 * secs * d) / r, secs: secs * (0.45 + (0.15 * (k % 8)) / 8) });
+          else s.bytes[o + 13] = 0;
+          this.dirty = true;
+        }
+      }
+  },
+  shrivel(dt) {
+    if ((this.wilt = (this.wilt || 0) + dt) < 0.05) return;
+    for (let i = this.going.length - 1; i >= 0; i--) {
+      const g = this.going[i],
+        u = sat((g.t += this.wilt) / g.secs);
+      if (u <= 0) continue;
+      g.b[g.o + 13] = min(g.b[g.o + 13], round(g.size * (1 - u * u)));
+      g.b[g.o + 16] = max(g.b[g.o + 16], round(255 * min(1, u * 4)));
+      g.b[g.o + 18] = round(g.shade * (1 - min(1, u * 2.5)));
+      if (u === 1) this.going.splice(i, 1);
+    }
+    this.wilt = 0;
+    this.dirty = true;
+  },
   drop(key) {
     if (this.sites.delete(key)) this.dirty = true;
   },
@@ -384,6 +415,7 @@ const Undergrowth = {
       this.dirty = true;
     }
     this.tread(dt);
+    if (this.going.length) this.shrivel(dt);
   },
   // who walks through it. What he has trodden down stands up again in a second or two
   tread(dt) {

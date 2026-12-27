@@ -27,6 +27,7 @@ KEEP=1 STUDIO=1 node tools/stage.mjs /tmp/sheet.jpg --file my_sculpture.mjs
 - `drape.mjs` cuts, sews and hangs cloth: robes, skirts, capes, stoles, sleeves, veils and rope belts, as closed meshes with bones.
 - `armour.mjs` bends plates round a limb and adds straps, buckles and hinges. Its `forge` is a `make` that leaves out what nobody can see.
 - `strips.mjs` makes many thin things as one mesh: kelp, feathers, straps, fringes.
+- `cleave.mjs` cuts a finished mesh into closed pieces along torn faces, and `models/_crack.mjs` makes them the parts of a thing that breaks. See [Things that break](BREAKS.md).
 - `old.mjs` lends pieces of the first creatures and the first scenery. The tool that made those is lost, but their meshes are kept in `tools/baker/old/`.
 - `far.mjs` makes the versions of scenery that are seen from a distance.
 - `check.mjs` measures a baked pack against what a body must have, below: `node tools/baker/check.mjs foe_gleaner`. It marks what wants another look with a `!`.
