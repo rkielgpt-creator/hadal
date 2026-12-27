@@ -450,14 +450,16 @@ const R = {
       }
       return p;
     };
-    // actors first (front to back-ish), then world
+    // which way each body has moved, before anything is drawn: the cape belongs to the first of them. A body keeps its slot in the history even if it
+    // is then found outside the view. The shadow and the reflected eye use independent planes
+    if (main) for (const a of this.actors) if (!a.hide) a._own = a.still ? 1 : a.loose ? 0 : this.follow(a);
+    // the cape first: it hangs between the eye and the body it hides. It has holes, and a phone that has gathered hidden things must shade them all when such a thing comes
+    this.drawCloths(pre, use, Z);
+    // then actors (front to back-ish), then world
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
     for (const a of this.actors) {
       if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
-      // Keep the original history slot even if this draw is rejected.
-      // The shadow and reflected eye use independent planes.
-      const owner = main ? (a.still ? 1 : a.loose ? 0 : this.follow(a)) : 0;
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
         cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
@@ -467,7 +469,7 @@ const R = {
       if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', a.off || 0);
       else p.set('uM', a.m);
       this.mesh(p, a.mesh);
-      if (main) p.set('uOwn', owner);
+      if (main) p.set('uOwn', a._own);
       if (pre !== 'd')
         p.set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
           .set('uFlash', a.flash || Z)
@@ -489,11 +491,16 @@ const R = {
     last = null;
     if (main) Gore.solid(VP, eye);
     for (const f of this.living) f(pre, VP, eye); // what brings its own program (world/fish.js)
+    if (pre === 'd') return gl.disable(gl.CULL_FACE);
+    this.drawGround(pre, pl, use, eye);
+  },
+  drawCloths(pre, use, Z) {
+    const main = pre === '', a = this.actors[0];
     gl.disable(gl.CULL_FACE);
     for (const c of this.cloths) {
       if (c.hide) continue;
-      const p = use(P[pre + 'cloth' + (c.art && pre !== 'd' ? 'A' : '')]);
-      p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && this.actors[0] ? this.actors[0]._id || 0 : 0).set('uFrm', 0);
+      const p = use(this.P[pre + 'cloth' + (c.art && pre !== 'd' ? 'A' : '')]);
+      p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && a ? a._id || 0 : 0).set('uFrm', 0);
       if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
       if (pre !== 'd')
         p.set('uFx', 1, 1, 0.05, 0)
@@ -501,8 +508,6 @@ const R = {
           .set('uFlash', c.flash || Z);
       c.draw();
     }
-    if (pre === 'd') return;
-    this.drawGround(pre, pl, use, eye);
   },
   ripples(cx, cz) {
     const N = this.Q.rip,
