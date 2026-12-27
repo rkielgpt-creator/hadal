@@ -199,6 +199,7 @@ class Penitent extends Beast {
     this.act.rim = 0.12;
     const w = 0.9 + 0.22 * abs(n1(this.seed + 2));
     this.act.tint = [w * (1 + 0.05 * n1(this.seed + 5)), w, w * (1 + 0.05 * n1(this.seed + 6))];
+    this.dry = this.act.tint;
     this.lies = 3.1; // the fire has to go out first
     this.way = n1(this.seed + 9) > 0 ? 1 : -1; // which way round it was told to walk
     this.lap = 0;
@@ -732,10 +733,11 @@ class Penitent extends Beast {
     }
     this.choked = damp(this.choked, this.wetted > 0 ? 1 : 0, this.wetted > 0 ? 9 : 1.6, dt);
     this.heart = damp(this.heart, clamp(this.p('fire'), 0, 1.6) * (1 - this.choked), 9, dt);
-    const life = (this.dead ? 1 - smooth(1.3, 3.0, this.deadT) : 1) * (1 - 0.94 * this.choked),
+    const life = (this.dead ? 1 - smooth(1.3, 3.0, this.deadT) : 1) * (1 - 0.97 * this.choked),
       beat = 0.86 + 0.14 * sin(G.time * (3 + 4 * this.sway.deep) + this.seed);
     this.lit = (0.75 + 1.9 * this.heart + 0.9 * hot + 1.6 * this.gust) * beat * life;
     this.act.em = this.lit + this.burnV * 20;
+    this.act.tint = this.choked > 0.01 ? [this.dry[0] * (1 - 0.8 * this.choked), this.dry[1] * (1 - 0.66 * this.choked), this.dry[2] * (1 - 0.6 * this.choked)] : this.dry; // and what is red in its paint is gone with it
     if (!(this.open > 0)) this.act.emc = [1, 1, 1];
     const k = this.heart * life * (1 - clamp(this.p('curl'))) + this.gust * 0.5 * life;
     if (k > 0.15) FX.glows.push({ p: this.sk.attach(3, [0, 1.21, 0.14]), s: 0.34 + 0.22 * k, c: [0.85 * k, 0.27 * k, 0.05 * k] });
