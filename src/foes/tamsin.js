@@ -461,16 +461,24 @@ class Tamsin extends Beast {
     super.breakOpen(t);
   }
   // a breath before a heavy one, and the rest of it as she lets go
-  voice(what, m) {
-    const heavy = what === 'attack' && m && (m.heavy || /heavy|slam/.test(m.kind || ''));
-    if (heavy) Snd.voice(this, 'wind');
-    else super.voice(what, m);
+  voice(what, m, o) {
+    if (what === 'attack') {
+      o = { r: this.phase === 2 ? 0.97 : 1.02, ...o };
+      if (m.swing === false) {
+        // she shouts after what she stamps on or throws. While the iron runs, it is the iron that is heard
+        const left = this.until(m.hit[0][0]),
+          after = m.slam || m.name === 'lob' || m.name === 'fling';
+        if (!after || left > 0.6) Snd.voice(this, 'wind');
+        if (!after) return;
+        o.top = max(0, left - 0.05);
+      }
+    }
+    super.voice(what, m, o);
   }
   // ───── what her moves do
   over(P, dt) {
     const m = this.clip;
     if (!m) return;
-    if (this.state === 'attack' && m.swing !== false && /heavy|slam/.test(m.kind)) this.at(max(0, this.release - 0.03), 'effort', () => Snd.voice(this, 'heavy', { r: this.phase === 2 ? 0.97 : 1.02 }));
     const f = this['on_' + m.name];
     if (f) f.call(this, dt, m, P);
     if (this.clip !== m || this.state !== 'attack') return;
@@ -1031,7 +1039,7 @@ class Tamsin extends Beast {
       this.held = false;
       const d = qrot(qaxis(0, 1, 0, this.yaw), [0.75, 0, 0.66]);
       this.toss = { p: this.lp.slice(), q: this.ladQ.slice(), v: [d[0] * 5.6, 3.4, d[2] * 5.6], w: qrot(this.ladQ, [2.2, 6.4, 1.5]), on: 0 };
-      Snd.play('swingBig', { p: this.lp });
+      Snd.play('swingBig', { p: this.lp, top: 0.1 });
     });
     this.at(2.3, 'open', () => this.clang(true));
     this.at(2.92, 'in', () => {
@@ -1111,7 +1119,7 @@ class Tamsin extends Beast {
       for (const f of this.men) if (!f.dead && !f.gone && !f.cold) f.last = rnd(1.4, 3);
     });
     this.at(1.85, 'down', () => {
-      Impact.land(this.pos, 3, { snd: 'thudStone' });
+      Impact.land(this.pos, 3, { snd: 'tamsinKnees' });
       this.peal.toll(0.7);
     });
     this.at(4.4, 'last', () => this.peal.toll(0.5));

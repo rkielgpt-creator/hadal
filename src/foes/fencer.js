@@ -431,6 +431,8 @@ const P_FEN = mkPose(FEN_GUARD),
       dmg: 11,
       hue: 'rose',
       feeler: true,
+      swing: 'fencerWhip',
+      fast: 0,
       trail: false,
       uses: 'armL',
       hold: 0.4,
@@ -878,7 +880,7 @@ class Fencer extends Walker {
       blade: [0.12, 1.04],
       gait: { stride: 0.72, lift: 0.7, width: 0.055, toe: 0.05, lurch: 0, sway: 0.2 },
       life: 0.75,
-      trail: { life: 0.15, c: [1.5, 1.4, 1.25], c2: [0.4, 0.3, 0.32], ed: 0.8 },
+      trail: { life: 0.15, c: [1.5, 1.4, 1.25], c2: [0.4, 0.3, 0.32] },
       fall: { ends: [{ b: 13, p: [-0.723, 1.01, 1.06], r: 0.02, firm: 1 }] },
       noticeT: 1.95,
       ...o,
@@ -1060,7 +1062,7 @@ class Fencer extends Walker {
     if (S === 'notice' && m) {
       this.show(3.5);
       this.at(0.3, 'run', () => this.run('blue', 1.6));
-      this.at(1.02, 'swish', () => Snd.play('fencerSwing', { p: this.pos, r: 0.85, v: 0.6 }));
+      this.at(0.88, 'swish', () => Snd.play('fencerSwing', { p: this.pos, r: 0.85, v: 0.6, top: 0.2 })); // the salute
       this.at(1.2, 'dim', () => (this.wave.to = 0));
       this.at(1.49, 'stamp', () => this.stamp(0.7));
     }
@@ -1087,7 +1089,6 @@ class Fencer extends Walker {
         this.at(0.85, 'rose', () => this.run('rose', 1.8));
         this.at(1.5, 'dim', () => (this.wave.to = 0));
       }
-      if (m.feeler) this.at(0.6, 'whip', () => Snd.play('fencerSwing', { p: this.pos, r: 0.62, v: 1.1 }));
     }
     if (this.unveiled) this.bare = damp(this.bare, 1, 4, dt);
     // clips that say nothing about the left arm leave it where he keeps it now
@@ -1302,7 +1303,7 @@ class Fencer extends Walker {
   }
   dying(dt) {
     super.dying(dt);
-    if (this.how === 'kneel' && !this.fall.on) this.at(2.05, 'swish', () => Snd.play('fencerSwing', { p: this.pos, r: 0.75, v: 0.5 }));
+    if (this.how === 'kneel' && !this.fall.on) this.at(1.88, 'swish', () => Snd.play('fencerSwing', { p: this.pos, r: 0.75, v: 0.5, top: 0.22 }));
   }
   weapon(m) {
     if (m.feeler) return this.fp ? [this.rig.P[9], this.fp[4], 0.15] : null;

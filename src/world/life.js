@@ -57,6 +57,7 @@ const Life = {
     Logbook.place(n);
     Ferry.place(n, out);
     Load.place(n, out);
+    Break.place(n, out);
     Dare.place(n, out);
     n.signs.forEach((q, i) => {
       const text = q.text === 'parish.pegs' ? 'Examine the low peg' : q.text === 'parish.whistle' ? 'Read the tag' : 'Read';

@@ -44,7 +44,7 @@ class SaintEbb extends Foe {
     this.say('ebbWake');
     G.bossBegin(this);
     Bus.emit('ebb', { foe: this, at: 'down' });
-    UI.note({ title: 'Break his chains', text: 'Cast your anchor at Saint Ebb. Each cast breaks a chain and leaves him open for a moment.', secs: 6,
+    UI.note({ title: 'Break his chains', text: 'Throw your anchor at Saint Ebb. Each throw breaks a chain, and for a moment he can’t defend himself.', secs: 6,
       valid: () => G.bossF === this && !this.phase2 && !this.dead && !G.player.dead });
   }
   onHook() {
@@ -63,7 +63,8 @@ class SaintEbb extends Foe {
       this.cool = 1;
       FX.embers(p, 28, 2.3);
       Snd.play('bell', { p, r: 1.7, v: 0.6 });
-      Snd.play(this.cuts === this.lines.length ? 'ebbChainEnd' : 'ebbChainCut', { p });
+      Snd.play('ebbChainCut', { p });
+      if (this.cuts === this.lines.length) Snd.play('ebbChainEnd', { p }); // the last runs all the way down
       Bus.emit('ebb', { foe: this, at: 'cut' });
       this.parried();
     }
@@ -170,13 +171,21 @@ class SaintEbb extends Foe {
     } else if (!G.player.dead && !G.cut) {
       if (this.state === 'sleep' && this.dist() < 12.5) this.begin();
       if (!this.phase2 && (this.cuts === 3 || this.hp <= this.maxHp / 2) && this.state === 'walk') {
-        this.cuts = 3;
         this.phase2 = true;
         this.set('walk', 1.9);
+        this.tear = 1.12; // that long the wood gives before it breaks
         Snd.play('ebbTear', { p: this.core() });
         this.say('ebbNotice');
         G.bossPhase(this);
         Bus.emit('ebb', { foe: this, at: 'wakes' });
+      }
+      if (this.tear > 0 && (this.tear -= dt) <= 0) {
+        // with a crack he is free of whatever still held him
+        this.cuts = 3;
+        this.body.kick(EBB.chest, 5);
+        this.body.kick(EBB.head, -8);
+        FX.embers(this.core(), 40, 2.6);
+        G.shake(0.6);
       }
       if (this.state === 'walk') {
         this.face(4, dt);
@@ -203,6 +212,11 @@ class SaintEbb extends Foe {
     const stretch = vlen(d) / abs(length);
     for (let i = 4; i < 7; i++) a.m[i] *= stretch;
   }
+  // where his knees come down (1), and at the end his face (2)
+  front(k) {
+    const x = this.pos[0] + sin(this.yaw) * k * 1.4, z = this.pos[2] + cos(this.yaw) * k * 1.4;
+    return [x, World.height(x, z), z];
+  }
   // its own voice, out of the mask
   say(n, o) {
     Snd.play(n, { p: this.rig.P[5], ...o });
@@ -218,9 +232,18 @@ class SaintEbb extends Foe {
       }
       this.foot = foot;
     }
-    if (this.state === 'wind' && !this.swung && this.st > this.dur - 0.4) {
+    // brought to his knees: not yet the end of him, but the floor feels it
+    if (this.state !== 'stun') this.knelt = false;
+    else if (!this.knelt && this.st > 0.34) {
+      this.knelt = true;
+      const p = this.front(1);
+      FX.splash(p, 0.7, 18);
+      G.shake(0.12);
+      Snd.play('ebbSlam', { p, v: 0.6, r: 1.12 });
+    }
+    if (this.state === 'wind' && !this.swung && this.st > this.dur - 0.6) {
       this.swung = true;
-      Snd.play('ebbSwing', { p: this.rig.P[this.move === 'left' ? 9 : 13] });
+      Snd.play('ebbSwing', { p: this.rig.P[this.move === 'left' ? 9 : 13], top: this.dur - 0.06 - this.st, of: this.pos }); // loudest just before it lands
     }
     if ((this.quiet = (this.quiet === undefined ? 2 : this.quiet) - dt) > 0) return;
     const asleep = this.state === 'sleep';
@@ -285,15 +308,18 @@ class SaintEbb extends Foe {
     if (dt > 0) b.step(dt);
     else b.still();
     const x = b.x, sink = knee * 1.62 + dip - heave * 0.07;
-    // Landing on its knees, and later on its face, is felt through the floor.
+    // Landing on its knees, and later on its face, is felt through the floor. The second is heard coming.
     if (this.dead && dt > 0) {
       const n = over >= 1 ? 2 : kneeD > 0.9 ? 1 : 0;
+      if (over > 0 && !this.falls) {
+        this.falls = 1;
+        Snd.play('ebbFall', { p: this.front(2), keep: true, top: 2.4 - st });
+      }
       if (n > (this.thuds || 0)) {
         this.thuds = n;
-        const f = vadd(P, [s * n * 1.4, 0, c * n * 1.4]);
-        f[1] = World.height(f[0], f[2]);
+        const f = this.front(n);
         FX.splash(f, 0.5 + n * 0.3, 14 + n * 10);
-        Snd.play(n > 1 ? 'ebbFall' : 'ebbSlam', { p: f, keep: true });
+        if (n < 2) Snd.play('ebbSlam', { p: f, keep: true });
         G.shake(0.14 + n * 0.14);
         b.kick(EBB.head, n * 3);
         b.kick(EBB.boat, n * 0.9);

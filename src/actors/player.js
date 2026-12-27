@@ -23,6 +23,7 @@ class Player {
     this.mo.onBreath = e => Snd.play('breathTired', { p: this.rig.P[5], v: 0.12 + 0.5 * (e - 0.5), r: rnd(0.94, 1.06) });
     this.r = 0.36;
     this.trail = new Trail({ life: 0.2, c: [0.75, 1.35, 1.4], c2: [0.06, 0.3, 0.36] });
+    this.wake = null; // how strongly the blade leaves one in this frame
     FX.trails.push(this.trail);
     this.cast = new Cast(this);
     this.row = 1;
@@ -102,6 +103,8 @@ class Player {
   // as: another clip that plays the same move. Rules go by the name of the move, the body by the clip
   start(name, w = 16, as = name) {
     if (!HC[name]) return null;
+    // a blow that was broken off before it came
+    if (this.clip && this.clip.win && this.ct < this.clip.win[this.clip.win.length - 1][0]) Snd.broke(this.pos);
     const c = (this.clip = HC[as] || HC[name]);
     this.state = name;
     this.ct = 0;
@@ -273,12 +276,13 @@ class Player {
     this.comboT = 0;
     if (c.hold) this.charge = 0;
     // reach: stretch or shorten the step so that the blow lands where it should
-    const f = this.aimF;
+    const f = this.aimF || this.aimB;
     if (f && c.root && c.hit) {
       const w = c.win[0],
         run = c.rootAt((w[0] + w[1]) * 0.5),
-        gap = dist2(this.pos, f.pos) - f.r - (c.reach || 0.9);
-      if (run > 0.15) this.warp = clamp(gap / run, 0.12, c.stretch || 1.65);
+        low = this.aimB && c.heavy ? min(1, this.aimB.low) : 0, // to bring the blade down on what lies before his feet he steps back
+        gap = dist2(this.pos, f.pos) - f.r - (c.reach || 0.9) - 0.45 * low;
+      if (run > 0.15) this.warp = clamp(gap / run, 0.12 - 0.8 * low, c.stretch || 1.65);
     }
   }
   openFoe() {
@@ -319,7 +323,8 @@ class Player {
       }
     }
     this.aimF = best;
-    this.aimYaw = best ? this.lead(best) : y;
+    this.aimB = best ? null : Break.before(this, y, reach); // nobody is there: something that breaks, if it stands before him
+    this.aimYaw = best ? this.lead(best) : this.aimB ? yawOf(this.pos, this.aimB.pos) : y;
   }
   lead(f) {
     const v = f.v || [0, 0];
@@ -590,6 +595,7 @@ class Player {
     m.key = this.state + this.key;
     m.upper = c && c.walk ? smooth(0, 0.22, this.ct) * smooth(0, 0.3, c.dur - this.ct) : 0;
     m.into = c && c.ripo ? this.into(c) : null;
+    m.stoop = c && c.hit && this.aimB && this.aimB.low ? (c.heavy ? 0.35 : 1) * this.aimB.low * smooth(0.02, c.win[0][0] - 0.04, this.ct) * (1 - smooth(c.win[0][1] + 0.04, c.win[0][1] + 0.3, this.ct)) : 0;
     m.busy = !!(G.cut || this.cast.on);
     m.hear = typeof Voice !== 'undefined' && Voice.left ? Voice.left() > 0.4 : false;
     m.above = !!G.lev;
@@ -602,6 +608,9 @@ class Player {
     this.body.wear(Growth.worn);
     if (this.body.end) this.body.end.hide = !(typeof Story !== 'undefined' && Story.flag && Story.flag('cut'));
     mo.frame(m, dt);
+    // not before the body has moved, or the wake is always a frame behind the blade
+    if (this.wake !== null) this.trail.add(this.body.blade(0.25), this.body.blade(1.3), this.wake);
+    this.wake = null;
     this.shine(dt);
     if (Hooks.list.length && FX.glows) this.glints();
   }
@@ -767,9 +776,9 @@ class Player {
         d = 0;
       }
     } else if (d > 0 && c.hit) {
-      const f = this.aimF && !this.aimF.dead ? this.aimF : null;
+      const f = this.aimF ? (this.aimF.dead ? null : this.aimF) : this.aimB;
       if (t < c.win[c.win.length - 1][1]) d *= this.warp;
-      if (f) {
+      if (f && d > 0) {
         const gap = dist2(this.pos, f.pos) - f.r - this.r,
           w = c.near || 0.3;
         if (gap < w + 0.45) d *= sat((gap - w) / 0.45);
@@ -788,11 +797,18 @@ class Player {
   events(c, st, t, dt) {
     for (const [at, f] of c.ev || []) this.once('e' + at, at, () => f(this, c));
     if (this.clip !== c) return;
+    // it is loudest when the blade is fastest, so it sets out before that
     if (c.whoosh !== undefined)
       []
         .concat(c.whoosh)
         .forEach((w, i) =>
-          this.once('w' + i, w, () => Snd.play(c.heavy ? 'swingBig' : 'swing', { p: this.pos, r: rnd(0.92, 1.08) * (c.pitch || 1) })),
+          this.once('w' + i, max(w - 0.2, c.hold ? c.hold + 1e-3 : 0), () =>
+            Snd.play(c.heavy ? 'swingBig' : 'swing', {
+              p: this.pos,
+              r: rnd(0.92, 1.08) * (c.pitch || 1),
+              top: (c.win && c.win[i] ? c.win[i][0] + Snd.passing(c, i) : w + 0.06) - this.ct,
+            }),
+          ),
         );
     // blade
     if (c.hit) {
@@ -806,7 +822,7 @@ class Player {
         if (t >= W[i][0] - 0.05 && t <= W[i][1] + 0.05) glow = max(glow, 0.02 + 0.98 * smooth(W[i][0] - 0.05, W[i][0] + 0.035, t));
         if (t >= W[i][0] && t <= W[i][1]) cut = i;
       }
-      this.trail.add(this.body.blade(0.25), this.body.blade(1.3), c.dull ? 0 : glow);
+      this.wake = c.dull ? 0 : glow;
       if (cut >= 0) {
         if (cut !== this.wi) {
           this.wi = cut;
@@ -814,7 +830,7 @@ class Player {
         }
         this.strike(c, cut);
       } else this.lastA = null;
-    } else this.trail.add(this.body.blade(0.25), this.body.blade(1.3), 0);
+    } else this.wake = 0;
     if (c.slam)
       this.once('slam', c.slam, () => {
         const full = this.charge > 0.5;
@@ -923,7 +939,10 @@ class Player {
       a = c.body ? vadd(vmad(this.pos, fwd, c.body[0]), [0, c.body[2], 0]) : this.body.blade(c.from === undefined ? 0.12 : c.from),
       b = c.body ? vadd(vmad(this.pos, fwd, c.body[1]), [0, c.body[2], 0]) : this.body.blade(1.32),
       la = this.lastA || a,
-      lb = this.lastB || b;
+      lb = this.lastB || b,
+      H = c.heavy ? BREAK.heavy : BREAK.blade;
+    if (this.lastB) Snd.passes(c, wi, this.ct - c.win[wi][0], vdist(b, lb));
+    Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06 + (this.aimB ? this.aimB.under : 0), { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
     for (const f of G.foes) {
       if (f.dead || f.dormant || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);
@@ -1087,10 +1106,9 @@ class Player {
     this.inv = 0.7;
     this.heat = 8;
     const p = vlerp(this.body.flame, f.core(), 0.25);
-    FX.flash(p, 3.4, [3.4, 1.9, 0.8], 0.5);
-    FX.flash(p, 2.2, [2.4, 2.2, 2.0], 0.22, 0);
     FX.dome(p, 4.5, [2.2, 1.1, 0.4], 0.6);
-    FX.sparks(p, 40, vmul(dirY(this.yaw), 0.6), [3.6, 2, 0.8], 10);
+    FX.flash(p, 2.6, [3.6, 2, 0.8], 0.45);
+    FX.sparks(p, 48, vmul(dirY(this.yaw), 0.6), [3.6, 2, 0.8], 10, 0.8);
     FX.embers(p, 40, 4.5);
     this.flareK = 9;
     this.mo.shove(-3.5, 1.5);

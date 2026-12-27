@@ -89,7 +89,7 @@ const G = {
           const score = d - cap[2] + (cap[3] === 'bell' ? 0.6 : 0);
           if (!best || score < best.s) {
             const w = min(1, cap[2] / max(d, 1e-3));
-            best = { s: score, p: [x + vx * w, y + vy * w, z + vz * w], part: cap[3] };
+            best = { s: score, p: [x + vx * w, y + vy * w, z + vz * w], part: cap[3], cap };
           }
         }
       }
@@ -97,6 +97,7 @@ const G = {
     return best;
   },
   areaHit(p, r, dmg, poise, set) {
+    Break.area(p, r * 0.8, { by: this.player, hard: BREAK.heavy[0], wide: BREAK.heavy[1] });
     for (const f of this.foes)
       if (!f.dead && !f.dormant && !set.has(f) && dist2(f.pos, p) < r + f.r) {
         set.add(f);
@@ -198,6 +199,7 @@ const G = {
     const dt = raw * k;
     this.time += dt;
     this.dt = dt;
+    this.raw = raw;
     R.t = this.time;
     FX.glows = [];
     if (this.later.length) {

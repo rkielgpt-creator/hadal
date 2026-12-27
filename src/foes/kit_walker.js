@@ -580,7 +580,8 @@ class Walker extends Creature {
       }
     if (F.touch > 4 && !this.landed0) {
       this.landed0 = 1;
-      Snd.play('fall', { p: this.pos, v: 0.7, r: rnd(0.9, 1.1) });
+      const own = this.kindName + 'Fall'; // or it falls as he does, in lead and leather
+      Snd.play(Snd.has(own) ? own : 'fall', { p: this.pos, v: 0.7, r: rnd(0.9, 1.1) });
       FX.splashOrDust(F.pt(3), 0.8);
     }
     F.wear();
@@ -974,7 +975,7 @@ class Walker extends Creature {
       const rv = m && m.root && S === 'attack' ? ((m.rootAt(this.ct + 0.02) - m.rootAt(this.ct)) / 0.02) * this.aim.reach : 0;
       st.drag = hauled ? 1 : 0;
       st.update(dt, this.pos, this.yaw, rv ? s * rv : vx, rv ? c * rv : vz, this.w, g.ground, want);
-      if (gt.toe) for (const f of st.f) f.pit = max(f.pit, gt.toe);
+      if (gt.toe) for (const f of st.f) if (f.up < 0.12) f.pit = max(f.pit, gt.toe); // on its toes, but for a foot that is on its way somewhere else
       g.ext = st.f;
       // its weight is over the feet that carry it, unless a move has it elsewhere
       this.bear = damp(this.bear, m ? 0 : 1, 9, dt);

@@ -60,7 +60,7 @@ for (const id of ['shoal', 'parish', 'kelp', 'vents']) {
   const b = stand();
   check(Toll.can(b), 'cannot ring here');
   UI.beacon(b);
-  const ring = [...Layer.top.el.querySelectorAll('.hang button')].find(q => q.textContent.includes('Ring the bell'));
+  const ring = [...Layer.top.el.querySelectorAll('.hang button')].find(q => q.textContent.includes('Ring the beacon’s bell'));
   check(ring, 'no bell in the menu');
   ring.click();
   check(Toll.on && !Layer.top && !G.cut, 'did not begin');

@@ -103,7 +103,7 @@ Object.assign(Dare, {
       FX.embers(G.player.chest, 34, 2.6, this.C);
       FX.dome(G.player.chest, 3, vmul(this.C, 0.3), 0.7);
       const gift = this.GIFTS[this.won];
-      if (!gift || !Growth.give(gift)) UI.note({ title: 'Dare won', text: `You earn ${d.pay} nacre.`, secs: 5 });
+      if (!gift || !Growth.give(gift)) UI.note({ title: 'Dare won', text: `You win ${d.pay} nacre.`, secs: 5 });
       Save.soon('dare');
     } else if (how === 'lost') {
       Snd.play('dareLost');
@@ -128,7 +128,7 @@ Object.assign(Dare, {
       e.show(!!(d && d.n === e.n) || this.open(e.n));
       if (near < 7 && !G.did.dares && !G.cut && this.calm(e.n) && this.open(e.n)) {
         G.did.dares = 1;
-        if (Opt.get('hints')) UI.note({ title: 'A violet lamp', text: 'It holds a dare. Light it, win this fight on its terms, and earn nacre. Failing costs nothing.', secs: 7 });
+        if (Opt.get('hints')) UI.note({ title: 'A violet lamp', text: 'This lamp is a dare. Light it, and win this fight by its rule, and you earn nacre. If you fail, you lose nothing.', secs: 7 });
       }
     }
     if (!d || p.dead || G.cut) return;
@@ -180,7 +180,7 @@ Dare.add('dry', {
 });
 Dare.add('turned', {
   name: 'Turn two blows',
-  text: () => 'Parry twice, or dodge at the last instant, before the last foe here falls.',
+  text: () => 'Parry, or roll at the last instant, twice before the last foe here falls.',
   short: 'You did not turn two blows in time.',
   pay: 1.3,
   start(d) {
@@ -195,7 +195,7 @@ Dare.add('turned', {
 });
 Dare.add('chain', {
   name: 'One on the chain',
-  text: () => 'Kill at least one foe here with the anchor, or a foe swung on its chain.',
+  text: () => 'Kill at least one foe here with the thrown anchor, or with a foe swung on its chain.',
   short: 'Nobody fell to the chain.',
   pay: 1.1,
   start: d => (d.show = '0 of 1'),
@@ -224,7 +224,7 @@ Dare.add('above', {
 });
 Dare.add('heavy', {
   name: 'Heavy hands',
-  text: () => 'Strike only with heavy blows. The cast and the shove are allowed.',
+  text: () => 'Use only heavy strikes. You may still throw the anchor, and shove with the lantern.',
   pay: 1.2,
   hit(d, e) {
     if (!e.heavy && !/^cast|^SH$|^swung$|^thrown$/.test(e.move)) d.fail('That was a light blow.');

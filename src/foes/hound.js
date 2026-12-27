@@ -48,7 +48,7 @@ const HND_MOVES = {};
     [0.45, { z: 0.17, neck: [32, 0], jaw: 0 }],
     [0.6, { z: 0.08, neck: [26, 8], head: [-22, 0, 14], jaw: 2 }],
     [0.95, all],
-  ], { root: [[0, 0], [0.32, -0.12], [0.44, 0.75], [0.6, 0.6]], reach: 0.75, hit: [[0.37, 0.47]], dmg: 9, hold: 0.25,
+  ], { root: [[0, 0], [0.32, -0.12], [0.44, 0.75], [0.6, 0.6]], swing: 'houndBite', fast: 0.08, reach: 0.75, hit: [[0.37, 0.47]], dmg: 9, hold: 0.25,
     use: { near: 0, far: 1.5, arc: 0.6, w: 1.1, cost: 12, cool: 2, tags: ['punish', 'answer'] }, next: { back: 0.9, snap2: 0.8 }, link: 0.6 });
   K('snap2', 0.8, [
     [0, all],
@@ -56,7 +56,7 @@ const HND_MOVES = {};
     [0.27, { z: 0.15, side: 10, neck: [26, 12], head: [-28, 0, 10], jaw: 50 }],
     [0.32, { z: 0.16, neck: [28, 14], jaw: 0 }],
     [0.8, all],
-  ], { root: [[0, 0], [0.18, -0.05], [0.32, 0.7], [0.5, 0.65]], reach: 0.75, hit: [[0.24, 0.35]], dmg: 9, next: { back: 1 }, link: 0.46 });
+  ], { root: [[0, 0], [0.18, -0.05], [0.32, 0.7], [0.5, 0.65]], swing: 'houndBite', fast: 0.08, reach: 0.75, hit: [[0.24, 0.35]], dmg: 9, next: { back: 1 }, link: 0.46 });
   // from a long way off, at the throat
   K('leap', 1.5, [
     [0, all],
@@ -77,7 +77,7 @@ const HND_MOVES = {};
     [0.52, { y: -0.2, z: 0.12, pitch: 12, arch: -16, neck: [44, 0], head: [-36, 0, 30], jaw: 54 }],
     [0.6, { z: 0.16, neck: [46, 0], head: [-34, 0, 34], jaw: 6 }],
     [1.25, all],
-  ], { root: [[0, 0], [0.4, -0.15], [0.6, 1.9], [0.75, 2.0]], reach: 0.6, least: 0.3, most: 1.4, stop: 0.05, hit: [[0.48, 0.66]], dmg: 6, parry: true,
+  ], { root: [[0, 0], [0.4, -0.15], [0.6, 1.9], [0.75, 2.0]], swing: 'houndBite', fast: 0.12, reach: 0.6, least: 0.3, most: 1.4, stop: 0.05, hit: [[0.48, 0.66]], dmg: 6, parry: true,
     use: { near: 0.4, far: 2.9, arc: 0.5, w: 1, cost: 20, cool: 8, tags: ['answer', 'patient', 'group'] }, link: 1 });
   K('pull', 1.7, [
     [0, { y: -0.2, z: 0.1, pitch: 12, neck: [44, 0], head: [-34, 0, 26], jaw: 6, ears: 70 }],
@@ -113,7 +113,7 @@ const HND_MOVES = {};
     [0.42, { y: -0.4, pitch: 8, arch: 12, side: -8, neck: [38, 14], head: [-6, 0, 20], jaw: 16, ears: 60, tail: [-50, 0], roll: 14 }],
     [2.4, { y: -0.4, pitch: 6, arch: 12, side: -8, neck: [40, 8], head: [-4, 0, 14], jaw: 20, ears: 50, tail: [-46, 0], roll: 12 }],
     [3, all],
-  ]);
+  ], { lands: [[0.42, 0.3, 'houndFall', 0.6]] });
   K('spit', 1.6, [
     [0, { y: -0.36, pitch: 6, neck: [30, 0], jaw: 20 }],
     [0.28, { y: -0.18, pitch: -30, arch: 24, neck: [-40, 0], head: [-20, 0, 10], jaw: 56, ears: 80, fore: [0.24, 0.1], kF: 1 }],
@@ -128,7 +128,7 @@ const HND_MOVES = {};
     [0.92, { y: -0.52, pitch: 0, roll: 86, arch: 10, side: -8, neck: [12, 0], head: [6, 0, 0], jaw: 8, kF: 1, kH: 1, fore: [0.12, 0.12], hind: [0.12, 0.1], tail: [-30, 0], ears: 10 }],
     [1.6, { y: -0.52, roll: 87, arch: 24, neck: [26, 0], head: [14, 0, 0], jaw: 4, kF: 1, kH: 1, fore: [0.22, 0.02], hind: [0.22, 0.12], tail: [-20, 30] }],
     [2.4, { y: -0.52, roll: 87, arch: 26, neck: [28, 0], head: [16, 0, 0], jaw: 0, kF: 1, kH: 1, fore: [0.23, 0], hind: [0.23, 0.12], tail: [-20, 30] }],
-  ], { dead: true });
+  ], { dead: true, lands: [[0.9, 0.5, 'houndFall']] });
 }
 const HND_HOMES = [[0.12, 0.27], [-0.12, 0.27], [0.125, -0.4], [-0.125, -0.4]];
 const HND_PLANS = {
@@ -210,11 +210,12 @@ class Hound extends Beast {
     const P = this.sk.P;
     return [[P[1], P[3], 0.19, 'body'], [P[4], this.sk.attach(5, [0, 0.93, 0.74]), 0.13, 'head']];
   }
-  voice(what, m) {
-    const at = { p: this.pos, r: (1.06 - 0.5 * (this.size - 1)) * rnd(0.95, 1.05) };
-    if (what === 'attack') {
-      if (m.name === 'leap') Snd.play('houndWind', at);
-      else if (m.name === 'howl') Snd.play('houndHowl', at);
+  voice(what, m, o) {
+    const at = { p: this.pos, r: (1.06 - 0.5 * (this.size - 1)) * rnd(0.95, 1.05), ...o };
+    if (what === 'wind') Snd.play('houndWind', at);
+    else if (what === 'attack') {
+      if (m.name === 'leap') return; // that is one great bark (swing)
+      if (m.name === 'howl') Snd.play('houndHowl', at);
       else if (m.name === 'pull') Snd.play('houndPull', at);
       else if (m.name !== 'back') Snd.play('houndAtk', at);
     } else if (what === 'notice') Snd.play('houndNotice', at);

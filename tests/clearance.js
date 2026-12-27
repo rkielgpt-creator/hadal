@@ -11,6 +11,7 @@ keep();
 await boot();
 UI.start(true, 0, 112);
 step(525);
+while (!Assets.want(['brk_shoal'])) await new Promise(r => setTimeout(r, 5)); // the jars he runs through come apart only when their parts are there
 G.pause = async () => {};
 const p = G.player,
   home = [1.1, 0, 14.5],

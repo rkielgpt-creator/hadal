@@ -34,11 +34,82 @@ for (const l of Story.M.begin) Story.H[l.id] = 1; // the opening has a test of i
     listen(20);
   }
   check(said.length > 5 && !heard('isa.tug.1'), 'She answered a pull that nobody made');
+  // everything she has to tell is told a subject at a time, whole, and in the order it is written
   hush();
+  Story.H = {};
+  for (const l of Story.M.begin) Story.H[l.id] = 1;
+  const tale = Story.M.tug.filter(l => l.talk && !l.back && Story.test(l.needs));
   Bus.emit('tug');
-  listen(8);
-  check(heard('isa.tug.1'), 'She did not answer the first pull');
-  // she has told all her news by now, and answers all the same
+  listen(40);
+  check(said[0] === 'isa.tug.1', 'She did not answer the first pull: ' + said);
+  for (let i = 0; i < 40 && Story.subject('tug', {}); i++) {
+    Story.moment('tug');
+    listen(60);
+  }
+  const news = said.filter(id => /^isa\.talk\./.test(id));
+  check(news.length >= tale.length && new Set(news).size === news.length, 'She told something twice: ' + news);
+  for (const l of tale) {
+    const mine = tale.filter(q => q.talk === l.talk).map(q => q.id).join(' ');
+    check(news.join(' ').includes(mine), 'She did not tell in one piece: ' + mine);
+  }
+  check(news.indexOf('isa.talk.house.1') < news.indexOf('isa.talk.night.1') && news.indexOf('isa.talk.night.1') < news.indexOf('isa.talk.job.1'), 'Out of order: ' + news);
+  check(!news.some(id => /\.(rang|both|supper|bells|ondrel)\./.test(id)), 'She spoke of what has not happened: ' + news);
+
+  // she is interrupted: by a fight, or by something that matters more. She goes on where she was, and says what it was about
+  for (const l of Story.M.tug) delete Story.H[l.id];
+  hush();
+  Story.moment('tug');
+  listen(40, () => heard('isa.talk.house.2'));
+  G.combat = 1;
+  listen(20);
+  check(said.join(' ') === 'isa.talk.house.1 isa.talk.house.2', 'She went on talking in a fight: ' + said);
+  G.combat = 0;
+  hush();
+  Story.moment('tug');
+  listen(40);
+  check(said.join(' ') === 'isa.talk.house.b3 isa.talk.house.3', 'She did not go on where she was: ' + said);
+  hush();
+  Story.moment('tug');
+  listen(40, () => heard('isa.talk.night.1'));
+  Story.moment('teach:heal', { ttl: 30 });
+  listen(12, () => heard('isa.teach.heal'));
+  check(heard('isa.teach.heal') && !heard('isa.talk.night.2'), 'A lesson had to wait for a story: ' + said);
+  hush();
+  Story.moment('tug');
+  listen(60);
+  check(said.join(' ') === 'isa.talk.night.b2 isa.talk.night.2 isa.talk.night.3', 'She did not go back to the night: ' + said);
+  // a subject with nothing to pick it up again by is begun again
+  Story.set('lead.parish', 1);
+  Story.set('lead.kelp', 1);
+  for (const l of Story.M.tug) if (l.talk !== 'both') Story.H[l.id] = 1;
+  Story.H['isa.talk.both.1'] = 1;
+  hush();
+  Story.moment('tug');
+  listen(40);
+  check(said.join(' ') === 'isa.talk.both.1 isa.talk.both.2', 'She took up a story in the middle: ' + said);
+  for (const k of ['lead.parish', 'lead.kelp']) delete Story.F[k];
+  // every place where a story can be broken off has words of its own to come back with
+  for (const talk of new Set(Story.M.tug.map(l => l.talk).filter(t => t && t !== 'both'))) {
+    const n = Story.M.tug.filter(l => l.talk === talk && !l.back).length, back = Story.M.tug.filter(l => l.talk === talk && l.back).map(l => l.back).sort();
+    check(back.join() === [...Array(n - 1).keys()].map(i => i + 2).join(), `The story “${talk}” has ${n} lines, and ways back into ${back.join(' and ') || 'none of them'}`);
+  }
+
+  // what is new comes first
+  for (const l of Story.M.tug) delete Story.H[l.id];
+  const F = { ...Story.F }, first = (flags, id) => {
+    Object.assign(Story.F, F, { 'fell.hermit': 0, 'lead.parish': 0, 'lead.kelp': 0, 'lead.vents': 0, rang: 0 }, flags);
+    const l = Story.subject('tug', {});
+    check(l && l[0].id === id, 'What came first was ' + (l && l[0].id) + ', not ' + id);
+  };
+  first({ 'fell.hermit': 1 }, 'isa.talk.bells.1');
+  first({ 'lead.kelp': 1 }, 'isa.talk.supper.1');
+  first({ 'lead.vents': 1 }, 'isa.talk.house.1'); // the bell has no use for the third weight
+  first({ 'lead.kelp': 1, 'lead.parish': 1 }, 'isa.talk.both.1');
+  first({ 'lead.kelp': 1, 'lead.parish': 1, rang: 1 }, 'isa.talk.rang.1');
+  Story.F = F;
+  // she has told all her news now, and answers all the same
+  for (const l of Story.M.tug) if (l.talk) Story.H[l.id] = 1;
+  Story.H['isa.tug.1'] = 1;
   const told = [];
   for (let i = 0; i < 6; i++) {
     listen(15);
@@ -131,6 +202,16 @@ for (const l of Story.M.begin) Story.H[l.id] = 1; // the opening has a test of i
   Answer.fallen = null;
 }
 
+// ── the hero asks her to talk when she is silent, and not across what she is saying
+{
+  hush();
+  check(Story.wouldAsk(), 'He never asks');
+  delete Story.H['isa.teach.heal'];
+  Story.moment('teach:heal');
+  listen(5, () => said.length);
+  check(!Story.wouldAsk(), 'He asks her to talk while she is talking');
+}
+
 // ── who is behind the last door is said in the room before it, whole, and not once the keeper has fallen
 await G.followCurrent();
 await App.follow;
@@ -181,6 +262,24 @@ for (const [region, id] of [['parish', 'isa.ebb.before'], ['kelp', 'isa.sis.befo
   Story.entered(room);
   listen(30);
   check(!heard(id), id + ' is said of somebody who has fallen');
+}
+
+// ── what a room is can be told after the fight in it. A warning about that fight can't
+{
+  G.region = 'parish';
+  const r = World.realm, room = (tpl, after) => {
+    for (const l of Story.M['room:' + tpl]) delete Story.H[l.id];
+    hush();
+    G.combat = 1;
+    Story.entered({ kind: 'fight', tpl, id: 900 + tpl.length, r: 9, slot: -1 });
+    listen(30);
+    check(!said.length, 'She told ' + said + ' across a fight');
+    G.combat = 0;
+    listen(20);
+    check(heard(Story.M['room:' + tpl][0].id) === after, after ? 'Nobody said what this place is: ' + tpl : 'A warning came after the fight: ' + said);
+  };
+  room('parish.square', true);
+  room('parish.slip', false);
 }
 
 // ── Saint Ebb calls out which hand is coming while the chains move them. Once he moves by himself he says what he wants, and never that he could not help it

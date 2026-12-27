@@ -893,10 +893,12 @@ class Hollow extends Walker {
     this.dropAnchor();
     super.onRiposte(p);
   }
-  voice(what, m) {
-    const p = { p: this.pos, r: (1.06 - (this.k - 1) * 2.2) * rnd(0.96, 1.04) };
-    if (what === 'attack') {
-      if (m && m.heavy) Snd.play('hollowWind', p);
+  voice(what, m, o) {
+    const p = { p: this.pos, r: (1.06 - (this.k - 1) * 2.2) * rnd(0.96, 1.04), ...o };
+    if (what === 'wind') Snd.play('hollowWind', p);
+    else if (what === 'attack') {
+      if (m.swing === false) p.top = max(0, this.until(m.hit[0][0]) - 0.05); // no blade in it that would be told by itself
+      if (Creature.heavy(m)) Snd.play('hollowHeavy', { ...p, v: 0.85 });
       else if (random() < 0.6) Snd.play('hollowAtk', { ...p, v: 0.7 });
     } else {
       const s = { notice: 'hollowNotice', hurt: 'hollowHurt', open: 'hollowStagger', stab: 'hollowHurt', die: 'hollowDie' }[what];
