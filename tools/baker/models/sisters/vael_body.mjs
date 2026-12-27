@@ -2,6 +2,7 @@
 import { Group, ball, limb } from '../../sdf.mjs';
 import { join, make } from '../../mesh.mjs';
 import { robe } from '../../drape.mjs';
+import { WORKS } from './vael_chains.mjs';
 import { ARM, CHALK, CHEST, HIPS, OIL, TRUNK, WAIST, hangs, skirts, smooth, clamp, lerp, noise, wool, drowned, SKIN } from './_rig.mjs';
 const { abs, max, min, sin } = Math;
 
@@ -53,7 +54,7 @@ export default () => {
   return join(
     make(b, { h: 0.006, tris: 1500, tris2: 360, name: 'vael, under the coat', edge: 0.06, hue: 0 }),
     g.mesh({
-      tris: 5200, tris2: 900, edge: 0.09, bones: hangs(g, skirts(), { open: ([, y], u, v, piece) => (piece === 'front' ? smooth(1.1, 0.98, y) * (u > 0.5 ? 1 : -1) : piece === 'back' ? smooth(0.97, 0.85, y) * (u > 0.49 ? 1 : -1) : 0) }), ...OILCLOTH, hem: 0.022, stitch: { c: [0.55, 0.44, 0.26] }, wear: 0.75, damp: 0.7, dirt: { c: [0.05, 0.062, 0.03], top: 0.42, amount: 0.85 }, salt: { c: CHALK, at: [0.36, 0.5], amount: 0.55 }, art: [flap], fray: false,
+      tris: 5200, tris2: 900, edge: 0.09, bones: hangs(g, skirts(WORKS.length), { open: ([, y], u, v, piece) => (piece === 'front' ? smooth(1.1, 0.98, y) * (u > 0.5 ? 1 : -1) : piece === 'back' ? smooth(0.97, 0.85, y) * (u > 0.49 ? 1 : -1) : 0) }), ...OILCLOTH, hem: 0.022, stitch: { c: [0.55, 0.44, 0.26] }, wear: 0.75, damp: 0.7, dirt: { c: [0.05, 0.062, 0.03], top: 0.42, amount: 0.85 }, salt: { c: CHALK, at: [0.36, 0.5], amount: 0.55 }, art: [flap], fray: false,
       lining: { c: [0.1, 0.1, 0.105], rough: 0.95, lay: 5 },
     }),
   );

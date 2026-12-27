@@ -105,6 +105,7 @@ const SIS = {
     blade: [0.25, 1.42],
     edge: 0.085,
     lens: [1, 0.72, 0.3],
+    shine: 0.9,
     hair: 1.3,
     note: 1.45,
     body: {
@@ -127,7 +128,8 @@ const SIS = {
     stance: 225,
     blade: [1, 2], // from the ring of the weight to its foot, wherever that is (along)
     edge: 0.17,
-    lens: [0.45, 0.72, 1.25],
+    lens: [0.42, 0.7, 1.25],
+    shine: 0.55, // blue burns out sooner than amber
     hair: 0.9,
     note: 0.72,
     body: {
@@ -189,6 +191,7 @@ class Twolight extends Walker {
     this.armK = 0;
     this.arm = [0.4, 0, 0.3];
     this.propK = 0;
+    this.slide = 0; // how far the pole has run through her hand: forward, or back when she holds it nearer the hook
     const g = this.rig,
       b = g.bind;
     // the hand that is not a weapon closes and opens
@@ -208,7 +211,7 @@ class Twolight extends Walker {
     this.cog = this.fast = this.faster = this.spun = 0; // how far the great wheel has turned, the ones it drives, and the governor
     this.whirl = 0; // how fast that is, 0..1
     // loose things: the coat or the skirt in eight strips, whatever hangs behind it, and four locks of hair (hers: a plait, a lock, her keys and a pot)
-    const own = 61 + (this.vael ? 0 : 6),
+    const own = 61 + (this.vael ? 1 : 6),
       strips = [39, own, own + 8, 47, 51, own + 12, own + 4, 43],
       B = K.body.bulk,
       legs = [[14, 15, B.thigh + 0.045], [18, 19, B.thigh + 0.045], [15, 16, B.shin + 0.035], [19, 20, B.shin + 0.035]],
@@ -277,7 +280,7 @@ class Twolight extends Walker {
   along(u) {
     const W = this.load;
     if (W && u >= 1) return W.a ? vlerp(W.a, W.b, u - 1) : this.pos.slice();
-    return this.rig.attach(13, [-SIS_GRIP[0], SIS_GRIP[1], SIS_GRIP[2] + u]);
+    return this.held(u);
   }
   voice(what, m) {
     const who = this.vael ? 'vael' : 'vesper',
@@ -665,6 +668,10 @@ class Twolight extends Walker {
     if (hits) this.blows(m);
     // the pole on the ground: she leans on it, feels with it, goes over it
     if (this.vael) {
+      const F = m && m.feed;
+      this.slide = damp(this.slide, F ? F(this.ct)[0] : m || this.dead ? 0 : 0.36 * (this.mood - 1), hits ? 45 : m ? 14 : 7, dt);
+      this.rig.long = this.blade[1] + this.slide;
+      this.rig.butt = 0.74 - this.slide;
       const W = m && m.planted,
         on = W ? this.ct > W[0] && this.ct < W[1] : m ? m.name === 'open' || m.name === 'kneel' : !this.roused || (this.tapping || 0) > 0.5;
       this.propK = damp(this.propK, on ? 1 : 0, on ? (W ? 30 : 12) : 16, dt);
@@ -710,6 +717,21 @@ class Twolight extends Walker {
       t = [0.44 - 0.1 * up, 0.02 + 0.03 * sin(this.sway.t * 1.3) + 0.56 * up, 0.34 - 0.06 * up];
       k = free ? 0.9 : 0;
       if (free) P[g.hd.o] -= 0.12 * up;
+    }
+    if (hits && m.round) {
+      // the hand stirs, and the iron goes round after it. The rest of her leans the other way
+      const a = this.orbit + 0.8,
+        n = smooth(m.round[0], m.round[0] + 0.25, this.ct) * (1 - smooth(m.round[1], m.round[1] + 0.1, this.ct)),
+        x = sin(a) * n,
+        z = cos(a) * n;
+      P[g.rh.o] += 0.07 * x;
+      P[g.rh.o + 2] += 0.07 * z;
+      P[g.sw.o] -= 0.6 * x;
+      P[g.sw.o + 1] += 0.2 * z;
+      P[g.ch.o] -= 0.06 * z;
+      P[g.ch.o + 2] += 0.06 * x;
+      P[g.hip.o] -= 0.025 * x;
+      P[g.hip.o + 2] -= 0.025 * z;
     }
     this.armK = damp(this.armK, k, 9, dt);
     if (t) this.arm = vdampTo(this.arm, t, 16, dt);
@@ -779,6 +801,10 @@ class Twolight extends Walker {
     this.slack = damp(this.slack || 0, down, down ? 9 : 5, dt);
     this.cloth.step(dt, G.time, { floor: g.ground(this.pos[0], this.pos[2]), loose: this.slack });
     if (this.load) this.clockwork(dt);
+    else {
+      g.P[61] = this.held(0);
+      g.R[61] = g.R[13];
+    }
   }
   // where a move wants the foot of the weight to be at this moment. null: along the handle
   leads(m, out) {
@@ -801,15 +827,35 @@ class Twolight extends Walker {
         u = smooth(0.4, 3.6, out);
       return [e[0] + sin(y) * r, lerp(e[1], this.pos[1] + 0.62, u), e[2] + cos(y) * r];
     }
+    const O = m.round,
+      r = out + SWUNG.long;
+    if (O && t > O[0] && t < O[1]) {
+      // round over her head, and it is behind her at the moment when it has to come down
+      const a = this.yaw + this.orbit,
+        k = smooth(O[0], O[0] + 0.24, t),
+        h = this.held(SWUNG.eye + r);
+      return vlerp(h, [e[0] + sin(a) * r * 0.97, e[1] - 0.22 * r, e[2] + cos(a) * r * 0.97], k);
+    }
     const A = m.to;
     if (A && t > A[0] && t < A[1]) {
       // down on one spot in front of her
       const d = A[2],
         x = this.pos[0] + s * d,
-        z = this.pos[2] + c * d;
-      return [x, World.height(x, z) + SWUNG.r, z];
+        z = this.pos[2] + c * d,
+        spot = [x, World.height(x, z) + SWUNG.r, z];
+      if (!O) return spot;
+      // over the top, slowly at first
+      const u = min(1, pow((t - A[0]) / (m.slam - A[0]), 1.5)),
+        q = lerp(PI + 0.22, -0.45, u);
+      return vlerp([e[0] + s * cos(q) * r, e[1] + sin(q) * r, e[2] + c * cos(q) * r], spot, smooth(0.62, 1, u));
     }
     return null;
+  }
+  // which way from her the weight is while it goes round over her head, in her own frame. It is counted back from the top of the wind-up, however long she draws that out
+  get orbit() {
+    const W = this.warp,
+      T = min(2.2, max(0, this.peak - this.ct) * W.wind + max(0, W.hold - W.held));
+    return PI - (12.5 * T - 2 * T * T);
   }
   // the weight first, then every wheel that hangs on it. Each turns its neighbour the other way, as many times faster as it has more teeth
   clockwork(dt) {
@@ -851,22 +897,22 @@ class Twolight extends Walker {
   }
   // u metres along the handle, or the pole, itself
   held(u) {
-    return this.rig.attach(13, [-SIS_GRIP[0], SIS_GRIP[1], SIS_GRIP[2] + u]);
+    return this.rig.attach(13, [-SIS_GRIP[0], SIS_GRIP[1], SIS_GRIP[2] + u + this.slide]);
   }
   glow(dt) {
     const m = this.clip,
       hot = this.state === 'attack' && m && (m.kind === 'heavy' || m.kind === 'slam') && this.ct < m.hit[0][0] ? smooth(0.2, 0.9, this.ct / this.peak) : 0,
       dead = this.dead ? 1 - smooth(0.4, 2.2, this.deadT) : 1,
       c = this.K.lens,
-      e = (0.05 + 5 * this.sight + hot * 5 * (0.3 + this.sight)) * dead;
+      e = (0.05 + this.K.shine * (5 * this.sight + hot * 5 * (0.3 + this.sight))) * dead;
     this.act.em = e + this.burnV * 20;
     this.act.emc = this.open > 0 ? [2, 1.1, 0.5] : vlerp([1, 1, 1], [2.4, 0.9, 0.5], hot);
     if (this.dormant || e < 0.2) return;
     // the beam: a lens throws what the lamp gives it
     const p = this.eye(),
       d = qrot(this.rig.R[5], [0, 0.05, 1]),
-      k = this.sight * dead;
-    FX.glows.push({ p, s: 0.3 + 0.12 * hot, c: vmul(c, 1.3 * k) });
+      k = this.sight * dead * this.K.shine;
+    FX.glows.push({ p, s: 0.24 + 0.12 * hot, c: vmul(c, 1.2 * k) });
     for (let i = 1; i < 7; i++) FX.glows.push({ p: vmad(p, d, i * 0.1 + i * i * 0.022), s: 0.12 + i * 0.05, c: vmul(c, (0.26 * k * (1 + hot)) / (1 + i * 0.6)) });
   }
   lights(L) {

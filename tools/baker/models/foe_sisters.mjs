@@ -36,5 +36,5 @@ function line() {
 export default async () => ({
   ...(await parts(import.meta.url, { sisVael: VAEL, sisLamp: './sisters/lamp.mjs' }, { name: 'sisMap', size: 2048 })),
   ...(await parts(import.meta.url, { sisVesper: VESPER, sisWeight: './sisters/weight.mjs' }, { name: 'sisMap2', size: 2048 })),
-  sisVaelRig: rig(vael.HAIR, vael.BEHIND), sisVesperRig: rig(vesper.HAIR, vesper.BEHIND, vesper.WORKS, 1), sisLine: line(), sisChain: chain(),
+  sisVaelRig: rig(vael.HAIR, vael.BEHIND, vael.WORKS), sisVesperRig: rig(vesper.HAIR, vesper.BEHIND, vesper.WORKS, 1), sisLine: line(), sisChain: chain(),
 });

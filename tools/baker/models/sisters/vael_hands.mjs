@@ -3,6 +3,7 @@ import { Group, TAU, ball, bar, box, cut, drum, field, lathe, limb, ring, rope }
 import { join, make } from '../../mesh.mjs';
 import { ARM, BRASS, HEMP, IRON, NAIL, RIM, RUST, SKIN, STEEL, V, clamp, growth, hash, lerp, noise, over, smooth, wood } from './_rig.mjs';
 import { GRIP, grasp } from './_grasp.mjs';
+import { POLE } from './vael_chains.mjs';
 const { sin, cos, abs, max, min, atan2, hypot, PI } = Math;
 
 const RAW = (x, y, z) => smooth(0.05, 0.0, hypot(abs(x) - 0.728, y - 1.012) - 0.018) * 0.8;
@@ -22,7 +23,7 @@ const ASH = over(wood({ kind: 'drift', axis: 'z', worm: 0.35, checks: 0.5, wear:
   },
 });
 function pole() {
-  const P = { bone: ARM(-1).hand, stiff: true }, G = [
+  const P = { bone: POLE, stiff: true }, G = [
     limb(at(-0.66), at(1.1), [[0, 0.0165, 0.0165], [0.4, R, R], [1, 0.0128, 0.0128]], { ...P, side: [1, 0, 0], paint: ASH, k: 0.002, bump: (x, y, z) => 0.0011 * noise(x * 50, y * 50, z * 8), amp: 0.002 }),
     // brass where it was mended
     ...[-0.645, -0.2, 0.62, 1.075].map((d, i) => lathe(at(d), [[0.0185, -0.024 - 0.01 * (i === 3)], [0.0195, -0.02], [0.018, 0], [0.0195, 0.02], [0.0185, 0.024 + 0.012 * (i === 3)]], 0.0022, { ...P, to: [0, 0, 1], paint: i & 1 ? RIM : BRASS, k: 0.002 })),
