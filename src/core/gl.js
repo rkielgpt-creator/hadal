@@ -18,6 +18,7 @@ function initGL(canvas) {
   gl.getExtension('OES_texture_float_linear');
   caps.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   caps.par = gl.getExtension('KHR_parallel_shader_compile');
+  caps.dbi = gl.getExtension('OES_draw_buffers_indexed'); // a write mask for one colour output alone (R.addUp)
   caps.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   return true;
 }

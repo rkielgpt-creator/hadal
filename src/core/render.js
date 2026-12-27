@@ -561,6 +561,7 @@ const R = {
     const color = this.addUp(c, J);
     // 5 transparent layers: sprites, trails, veils
     for (const f of this.transp) f(c);
+    if (this.masked) caps.dbi.colorMaskiOES(1, true, true, true, true), (this.masked = 0);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -712,7 +713,11 @@ const R = {
     fsTri();
     this.hisOk = 1;
     [this.hisA, this.hisB] = [this.hisB, this.hisA];
-    if (this.dual) gl.drawBuffers(this.onlyColor);
+    // The transparent layers go on the display alone. Switching the history output off with drawBuffers
+    // ends the pass: a tile GPU then stores the whole picture and loads it again. Masking that one
+    // output keeps the layers in the pass the resolve began (render() takes the mask off after them).
+    if (this.dual && caps.dbi) caps.dbi.colorMaskiOES(1, false, false, false, false), (this.masked = 1);
+    else if (this.dual) gl.drawBuffers(this.onlyColor);
     else {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.hisA.f);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.comp.f);
