@@ -83,7 +83,7 @@ const Handbook = Registry('handbook page');
       name: 'Covering the lantern',
       text: [
         'Hold {flare} down, and you pull your cape over your lantern. Press it again to uncover it. The lantern also comes out when you strike, when you drink, and when a blow hits you.',
-        'With your lantern covered, foes see you much later. Walk slowly, because they still hear you if you run. An eye opens over a foe that’s beginning to notice you, and it turns red when the foe has seen you.',
+        'With your lantern covered, foes see you much later. Foes that lie hidden and wait for you come out later too, and then they have to look for you. Walk slowly, because they still hear you if you run. An eye opens over a foe that’s beginning to notice you. Stand still, and it’s much harder for the foe to see you, so the eye closes again. If the eye turns red, the foe has seen you.',
         'If you strike a foe before it has noticed you, it staggers at once, and you can finish it with one more strike. The biggest foes don’t stagger from that, but it takes away most of their balance.',
         'You can also slip away from a fight. Cover your lantern, get away from the foe, and then stand still or walk slowly. After a moment, it loses you. It searches the place where it last saw you, and then it gives up. Keepers never lose you.',
         'If you press {flare} in the dark while a foe is looking at you from close by, the sudden light blinds it for a moment. And if something breaks, every foe that hears it goes to look. You can use that to lead them away.',

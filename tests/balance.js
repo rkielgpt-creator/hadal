@@ -1,6 +1,7 @@
 // MODE=opening|traits|toll SKILL=0.35 RUNS=10 WHERE=kelp node tools/dry.mjs tests/balance.js --seed 1
 // A scripted player fights with late, imperfect hands, to compare one set of rules with another on the same script. Not a judge of fun, and its
-// numbers are only worth something beside each other. SKILL: how many blows it sees coming. PLAIN=1 turns off winning back and slack water.
+// numbers are only worth something beside each other. SKILL: how many blows it sees coming. (Until PR 107 it saw none at all, whatever SKILL said: compare numbers
+// from before with SKILL=0.) PLAIN=1 turns off winning back and slack water.
 // MODE=hermit|ondrel: the bigger fights of the first shore. Their tells are not read from their moves: SKILL is the share of blows rolled through.
 // MODE=duel WHO=penitent,hound*3: one creature after another (or three hounds at once) by itself on open ground, which of its moves landed, and how
 // often it was knocked open. chorister:bass and hollow:rafe name one of a kind, sisters:treble+sisters:bass is two at once.
@@ -8,18 +9,20 @@
 // MODE=rooms: the fights of a region as they stand (WHERE), one life each. Every dare is taken by a player who does nothing special to win it.
 // WHIRL=1 whirls the anchor whenever two are near, WHIRL=2 whenever anyone is; the pair and trio modes are fights against two and three singers.
 // FLAIL=1 swings and throws a light foe when there is another to throw it at, FLAIL=2 whenever it can.
+// SNEAK=1 covers the lantern as long as nobody knows of him, and goes round behind the nearest of them for the first strike. For MODE=rooms.
 await boot();
 Work.ms = 100;
-const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), HEAVY = +(ENV.HEAVY || 0.2), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), FLING = +(ENV.FLAIL || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
+const MODE = ENV.MODE || 'opening', SKILL = +(ENV.SKILL || 0.5), HEAVY = +(ENV.HEAVY || 0.2), RUNS = +(ENV.RUNS || 10), WHIRL = +(ENV.WHIRL || 0), FLING = +(ENV.FLAIL || 0), SNEAK = +(ENV.SNEAK || 0), BOSS = MODE === 'hermit' || MODE === 'ondrel';
 if (ENV.PLAIN) Answer.EDGE = -9, Answer.SHARE = 0;
 UI.start(true, 0, 112);
 step(510);
 G.pause = async () => {};
 Opt.v.hints = 0;
-const p = G.player, seen = { whirls: 0, swung: 0, thrown: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0, opened: 0 };
+const p = G.player, seen = { whirls: 0, swung: 0, thrown: 0, slips: 0, back: 0, hits: 0, taken: 0, rolls: 0, opened: 0, crept: 0, ambush: 0 };
 G.onDeath = () => {}; // each run is over when he falls
 Bus.on('hit', e => (e.move === 'castS' && seen.whirls++, e.move === 'swung' && seen.swung++, e.move === 'thrown' && seen.thrown++));
 Bus.on('slip', () => seen.slips++);
+Bus.on('ambush', () => seen.ambush++);
 {
   const f = G.stanceBroken;
   G.stanceBroken = (...a) => (seen.opened++, f.apply(G, a));
@@ -59,17 +62,39 @@ const way = to => {
       }
   return a;
 };
+// Nobody knows of him yet: in the dark, round behind the nearest of them, wide enough that it does not see him, and strike
+const sneak = () => {
+  const L = G.foes.filter(f => f.mind && !f.dead && !f.gone && !f.dormant && !f.keeper && dist2(f.pos, p.pos) < 26);
+  if (!L.length || L.some(f => f.roused && dist2(f.pos, p.pos) < 14)) return (sneak.t = 0), false;
+  // and he has only so much patience
+  if ((sneak.t = (sneak.t || 0) + 1 / 30) > 30) return false;
+  const I = bot.I;
+  // an eye opens: he stands still until it closes
+  const most = max(...L.map(f => f.mind.alert));
+  if (Dark.on && most > (sneak.waits ? 0.06 : 0.16) && p.state === 'move' && (sneak.waits = (sneak.waits || 0) + 1 / 30) < 5) return (I.mag = 0), true;
+  if (most < 0.06) sneak.waits = 0;
+  const f = L.sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos))[0], d = dist2(f.pos, p.pos) - f.r;
+  if (!Dark.on && d < 15 && p.state === 'move') Dark.cover(p);
+  const a = wrapA(yawOf(f.pos, p.pos) - f.yaw), ahead = (f._ahead = abs(a) < (f._ahead === false ? 1.2 : 2.3));
+  if (d < 1.6 && !ahead && p.state === 'move') return (I.mag = 0), (I.yaw = yawOf(p.pos, f.pos)), p.press('atk'), seen.crept++, true;
+  // where he goes next: along a circle round it, or straight for its back
+  const b = f.yaw + a + (ahead ? (a > 0 ? 0.7 : -0.7) : 0), r = ahead ? max(5.5, min(d, 8)) : 0;
+  I.yaw = way([f.pos[0] + sin(b) * r, 0, f.pos[2] + cos(b) * r]);
+  I.mag = 1;
+  return true;
+};
 // one decision a frame. goal: where to walk when nobody is up
 const think = goal => {
   const I = bot.I;
   I.run = false;
   I.heavyHeld = false;
+  if (SNEAK && !p.dead && sneak()) return;
   if (p.held) return void (random() < 0.2 && p.press('roll')); // and whoever is held struggles
   const L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && dist2(f.pos, p.pos) < (BOSS ? 40 : 14)).sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos)), f = L[0];
   for (const o of L) {
     // sees a blow coming, or does not, and is early or late
     // (a keeper that is not a Walker has a 'wind' as long as its blow takes to land)
-    const at = o.state === 'wind' ? o.st : o.ct, hit = o.state === 'wind' ? o.dur : o.state === 'attack' && o.clip && o.clip.hit && o.clip.hit[0];
+    const at = o.state === 'wind' ? o.st : o.ct, hit = o.state === 'wind' ? o.dur : o.state === 'attack' && o.clip && o.clip.hit && (o.clip.hit.find(h => h[0] > o.ct) || [0])[0];
     if (!hit) {
       o._sees = null;
       continue;
@@ -136,7 +161,7 @@ if (BOSS) {
     return take.call(this, h);
   };
 }
-const out = { MODE, SKILL, rules: ENV.PLAIN ? 'plain' : 'new', WHIRL, FLAIL: FLING };
+const out = { MODE, SKILL, rules: ENV.PLAIN ? 'plain' : 'new', WHIRL, FLAIL: FLING, SNEAK };
 const tally = n => Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +(v / n).toFixed(1)]));
 if (BOSS) {
   let won = 0, secs = 0, left = 0;
@@ -261,6 +286,7 @@ if (BOSS) {
           Dare.end('gone');
         }
         if (typeof off === 'function') off();
+        if (SNEAK) out.crept = tally(1);
         out.rooms[n.tpl + '.' + n.id] = `${Object.entries(who).map(([k, v]) => v + ' ' + k).join(', ')}: won ${won}/${RUNS}, stuck ${stuck}, ${round(secs / RUNS)}s, taken ${round((seen.taken - was) / RUNS)}${t ? `, ${t.id} ${dared}/${RUNS}` : ''}`;
       }
     }

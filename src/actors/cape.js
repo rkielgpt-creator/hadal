@@ -78,13 +78,13 @@ class HeroCloth extends Cloth {
     clothOrder(this);
     this.F = o.back ? new Float32Array(ny * 14) : null;
   }
-  // threads that a hand has hold of. g: { k: how firmly, 0 to 1, free, at: [[thread, [x, y, z]], …] }
+  // threads that a hand has hold of. g: { k: how firmly, 0 to 1, free, at: [[thread, [x, y, z], and this one more or less firmly, 1 if left out], …] }
   pull(g) {
     const { p, q } = this;
-    for (const [i, a] of g.at) {
+    for (const [i, a, firm = 1] of g.at) {
       const o = i * 3;
       for (let j = 0; j < 3; j++) {
-        const d = (a[j] - p[o + j]) * g.k;
+        const d = (a[j] - p[o + j]) * g.k * firm;
         p[o + j] += d;
         q[o + j] += d; // it goes along with the hand and is not flung by it
       }

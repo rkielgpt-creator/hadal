@@ -19,7 +19,9 @@ const DARK = {
   creep: 2.5, // metres a second. Those steps are hardly heard
   soft: 0.09, // how loud they are, where a walk is 0.35 and a run 1
   sight: 0.48, // of its sight a creature has left for one who carries no light. eyes: { dark } in its mind says otherwise
+  still: 0.5, // of that sight again, when he stands still under his cape
   touch: 1.05, // metres, from behind
+  wakes: [0.36, 2.4], // of the distance from which one that lies in wait comes out at him, and the least of it, metres
   near: 3.4, // metres: in a fight none loses him who is as near as that
   lose: 1.7, // seconds out of its sight before it has lost him
   look: [7, 11], // seconds it looks for him
@@ -34,6 +36,7 @@ const Dark = {
   by: 0, // light that falls on him from elsewhere
   from: -9, // when he last struck out of the dark
   since: 0, // seconds it has been covered
+  still: 0, // how far he has become one of the heaps on the ground: it takes him half a second without a step
   held: false, // the button has been held since it was pressed
   bright: 0, // it is being raised out of the dark
   seen: new WeakMap(), // where each body was when it last stirred the water
@@ -161,6 +164,7 @@ const Dark = {
     this.by = damp(this.by, k, 6, dt);
     const s = p.state,
       quick = s === 'move' ? smooth(2.8, 5.2, p.sp) * 0.75 : s === 'roll' || s === 'back' ? 0.6 : p.clip && p.clip.atk ? 1 : 0;
+    this.still = this.on && s === 'move' && p.sp < 0.4 ? min(1, this.still + dt / 0.6) : 0;
     this.vis = this.k < 0.02 ? 1 : sat(max(1 - this.k, smooth(0.14, 0.6, this.by), quick, p.flareK));
   },
   // ───── what they make of it (called by their minds)
@@ -169,11 +173,13 @@ const Dark = {
     if (G.time - this.from < DARK.blow) return 0; // it is too quick for them
     const e = m.o.eyes,
       v = this.vis,
-      far = e.range * lerp(e.dark || DARK.sight, 1, v),
+      far = e.range * lerp((e.dark || DARK.sight) * lerp(1, DARK.still, this.still), 1, v),
       soft = this.on && act === 'walk' && G.player.sp < DARK.creep + 0.4,
       loud = act === 'run' || act === 'roll' || act === 'swing' ? 1 : soft ? DARK.soft : act === 'walk' ? 0.35 : 0.02;
     return front * sat(1.15 - d / far) * lerp(2.2, 1.5, v) + loud * sat(1 - d / (e.range * 0.62)) * 1.1 + (d < lerp(DARK.touch, 1.8, max(v, front)) ? 2.5 : 0);
   },
+  // so near must he come before one that lies in wait notices him
+  wakes: d => lerp(max(DARK.wakes[1], d * DARK.wakes[0]), d, Dark.vis),
   // in a fight: has it lost him?
   lost(m, dt) {
     const f = m.f;
@@ -249,11 +255,15 @@ const Dark = {
   noise(p, r = 11) {
     for (const f of G.foes) {
       if (!f.mind || f.roused || f.dead || f.dormant || f.gone || !/^(calm|wary)$/.test(f.state) || dist2(f.pos, p) > r) continue;
-      f.mind.hunt = { p: p.slice(), t: rnd(5, 8) + dist2(f.pos, p) / max(0.6, f.speed.walk), look: 0 };
-      f.mind.at = p.slice();
-      f.mind.alert = max(f.mind.alert, 0.34);
+      this.seek(f, p);
       if (f.state === 'calm') f.set('wary');
     }
+  },
+  // it goes there to look, as soon as it is `wary`
+  seek(f, p) {
+    f.mind.hunt = { p: p.slice(), t: rnd(5, 8) + dist2(f.pos, p) / max(0.6, f.speed.walk), look: 0 };
+    f.mind.at = p.slice();
+    f.mind.alert = max(f.mind.alert, 0.34);
   },
   // a blow lands on one that did not know of him. Did it come out of the dark?
   unseen: () => G.time - Dark.from < DARK.blow + 0.25,

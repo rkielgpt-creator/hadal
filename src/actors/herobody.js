@@ -315,6 +315,7 @@ class HeroBody {
     this.hang = new Pendant(0.26, 0.13, 0.085);
     this.lampOn = 1;
     this.cover = 0; // how far the cape is drawn over it
+    this.low = 0; // how far he crouches under it
     this.flick = 1;
     this.t = 0;
     this.swordFree = null; // {p, q, k}: the anchor is somewhere else. k under 1 brings it back to the hand
@@ -557,16 +558,20 @@ class HeroBody {
       out = 0.3 * sin(PI * k),
       way = (h, l, u, f) => [h[0] + cos(y) * (l + out) + sin(y) * f, h[1] + u, h[2] - sin(y) * (l + out) + cos(y) * f],
       h = g.lampP,
+      low = 0.09 * k * this.low, // crouching, he has it farther round
       arm = vlerp(P[8], h, 0.45);
     return {
       k: 0.8 * k,
       free: k > 0.1 ? 6 : 0,
       at: [
-        [5 * 12, way(h, -0.05, 0.05, 0.08)],
-        [6 * 12, way(h, -0.05, -0.03, 0.12)],
-        [5 * 12 + 1, way(h, 0.05, 0.06, 0.07)],
+        [5 * 12, way(h, -0.05 - low, 0.05, 0.08 + low)],
+        [6 * 12, way(h, -0.05 - low, -0.03, 0.12 + low)],
+        [5 * 12 + 1, way(h, 0.05, 0.06, 0.07 + low)],
         [5 * 12 + 3, way(arm, 0.1, 0.05, 0.02)],
         [4 * 12 + 4, way(P[8], 0.125, 0.06, -0.05)],
+        // crouching, he has drawn it down in front of the glass as well
+        [8 * 12, way(h, -0.02, -0.2, 0.2), this.low * 0.5],
+        [8 * 12 + 2, way(h, 0.12, -0.2, 0.16), this.low * 0.4],
       ],
     };
   }

@@ -137,6 +137,21 @@ const HST = {}; // stance poses, one per way of being, for standing (i), walking
     rfR: [-24, 0],
     le: [26],
   });
+  // not a step: down behind the cloth, one more heap on the ground
+  P('dark_h', guard, {
+    hip: [0.02, -0.36, -0.05],
+    hipR: [20, -14, 0],
+    ch: [30, -10, 4],
+    hd: [-28, 22, 0],
+    rh: [-0.33, -0.3, 0.1],
+    sw: [-158, -14],
+    lh: [0.38, -0.24, 0.2],
+    la: [-24, -10],
+    lf: [0.17, 0, 0.25],
+    rf: [-0.16, 0, -0.17],
+    rfR: [-36, 0],
+    le: [4],
+  });
   P('dark_w', guard, {
     hip: [0.01, -0.135, 0],
     hipR: [10, -8, 0],
@@ -246,6 +261,8 @@ class HeroMotion {
     this.hurt = 0;
     this.spent = 0;
     this.dash = 0;
+    this.dark = 0; // the lantern under his cape
+    this.low = 0; // and he crouches
     this.leg = 0;
     this.bph = 0;
     this.eff = 0;
@@ -415,7 +432,7 @@ class HeroMotion {
     this.hurt = damp(this.hurt, m.hurt || 0, 2.5, dt);
     this.spent = damp(this.spent, m.spent || 0, m.spent ? 5 : 1.6, dt);
     this.dash = damp(this.dash, m.dash ? 1 : 0, 6, dt);
-    this.dark = damp(this.dark || 0, m.dark || 0, m.dark ? 9 : 13, dt);
+    this.dark = damp(this.dark, m.dark || 0, m.dark ? 9 : 13, dt);
     const F = smooth(0, 1, this.fight),
       D = this.dark > 0.004 ? smooth(0, 1, this.dark) : 0,
       U = smooth(0, 1, this.hurt) * (1 - 0.75 * this.dash),
@@ -445,7 +462,8 @@ class HeroMotion {
     heroMix(A, HST.calm_i, HST.guard_i, F);
     if (U > 0) heroMix(A, A, HST.hurt_i, U);
     if (E > 0) heroMix(A, A, HST.spent_i, E * 0.9);
-    if (D > 0) heroMix(A, A, HST.dark_i, D);
+    this.low = damp(this.low, m.low || 0, m.low ? 3.4 : 8, dt);
+    if (D > 0) heroMix(A, A, this.low > 0.004 ? heroMix(C, HST.dark_i, HST.dark_h, smooth(0, 1, this.low)) : HST.dark_i, D);
     if (walk > 0) {
       heroMix(C, HST.calm_w, HST.guard_w, F);
       if (U > 0) heroMix(C, C, HST.hurt_w, U);

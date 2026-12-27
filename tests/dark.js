@@ -185,6 +185,23 @@ const at = p.pos.slice();
     check(!behind, `${id} hears him creep up behind it at ${behind.toFixed(1)}`);
     seen[id] = [lit, dark, run].map(v => +v.toFixed(1));
   }
+  // right before it, and he does not move: it cannot tell him from the ground. A step, and it can
+  fresh();
+  const f = await spawn('chorister', at[0], at[2], 0),
+    { sense } = f.mind;
+  still(f);
+  f.mind.sense = () => 0;
+  put(at[0], at[2] + 4.2, PI);
+  cover();
+  f.mind.sense = sense;
+  step(300);
+  check(!f.roused && f.mind.alert < 0.1, 'he stands still, and it sees him all the same: ' + f.mind.alert.toFixed(2));
+  Object.assign(I, { mag: 1, yaw: PI / 2 });
+  step(20);
+  I.yaw = -PI / 2;
+  step(20);
+  I.mag = 0;
+  check(f.mind.alert > 0.32, 'he walks up and down before its eyes, and it does not see him: ' + f.mind.alert.toFixed(2));
   // somebody else's lamp shows him as well
   let lamp = null;
   const under = await near('chorister', 0, 'dark', (f, y) => (lamp = G.addLamp({ p: [f.pos[0] + sin(y) * 5, f.pos[1] + 2, f.pos[2] + cos(y) * 5], c: [4, 3, 2], r: 9 })));
@@ -230,6 +247,41 @@ const at = p.pos.slice();
   p.press('atk');
   step(40);
   check(!told.ambush.length, 'he surprises one that is looking at him');
+}
+
+// ───── one that lies in wait
+{
+  const out_ = async (dark, run) => {
+    fresh();
+    put(at[0], at[2] - 9.5, 0);
+    let f = null;
+    G.spawnFoe('chorister', { x: at[0], z: at[2], yaw: PI, seed: 5, trait: false, guest: true, sleep: true, trig: 8 }).then(q => (f = q));
+    for (let i = 0; i < 3000 && !f; i++) {
+      G.serve && G.serve();
+      await new Promise(r => setTimeout(r, 4));
+    }
+    check(f.dormant, 'it does not lie in wait');
+    if (dark) cover();
+    Object.assign(I, { mag: dark ? 1 : 0.54, yaw: 0, run });
+    for (let i = 0; i < 700 && f.dormant; i++) {
+      I.yaw = yawOf(p.pos, f.pos);
+      step(1);
+    }
+    check(!f.dormant, `it does not come out at all, with him ${dist2(f.pos, p.pos).toFixed(1)} metres off`);
+    Object.assign(I, { mag: 0, run: false });
+    return [f, dist2(f.pos, p.pos)];
+  };
+  const [a, lit] = await out_(false),
+    [b, dark] = await out_(true),
+    unsure = !b.roused && !!b.mind.hunt;
+  check(lit > 7.5 && a.roused, 'by lantern light it comes out at ' + lit.toFixed(1));
+  check(dark < 3.2 && dark > 2.2, 'in the dark it comes out at ' + dark.toFixed(1));
+  check(unsure, 'it comes out of hiding, and knows at once where he is');
+  for (let i = 0; i < 400 && b.state === 'emerge'; i++) step(1);
+  check(/wary|notice|fight/.test(b.state), 'and then it does not look for him: ' + b.state);
+  const [c, ran] = await out_(true, true);
+  check(ran > 5 && c.roused, 'he runs, and it comes out at ' + ran.toFixed(1));
+  out.wait = [lit, dark, ran].map(v => +v.toFixed(1));
 }
 
 // ───── slipping away

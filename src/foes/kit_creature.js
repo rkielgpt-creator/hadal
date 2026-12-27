@@ -331,7 +331,7 @@ class Creature extends Foe {
     this.clip = null;
     this.struck = true;
     if (G.token === this) G.token = null;
-    this.set(this.roused ? 'fight' : 'calm');
+    this.set(this.roused ? 'fight' : this.mind.hunt ? 'wary' : 'calm');
     if (this.blend) this.blend.switch(w);
   }
   // ───── being hurt
@@ -538,16 +538,17 @@ class Creature extends Foe {
       Troupe.cry(this);
     }
   }
-  wake() {
-    // out of hiding (creatures that lie in wait play `emerge`)
+  // Out of hiding (creatures that lie in wait play `emerge`). sure: it knows who is there. In the dark it only knows that somebody is, and comes out to look
+  wake(sure = Dark.vis > 0.4 || Dark.known(G.player)) {
     this.dormant = false;
-    this.roused = true;
-    this.mind.alert = 1;
+    this.roused = sure;
+    this.mind.alert = sure ? 1 : 0.4;
+    if (!sure) Dark.seek(this, G.player.pos);
     this.set('emerge');
     this.stand();
     if (this.moves.emerge) this.play(this.moves.emerge, 30);
     if (this.blend) this.blend.fresh = true;
-    Troupe.cry(this);
+    if (sure) Troupe.cry(this);
   }
   // something overhead: it stops where it is, and looks up at p for t seconds. One that is busy does not hear it
   gape(p, t) {
@@ -559,7 +560,7 @@ class Creature extends Foe {
   // ───── each frame
   update(dt) {
     if (this.dormant) {
-      if (dist2(this.pos, G.player.pos) < (this.trig || 7.5) && !G.cut && !G.player.dead) this.wake();
+      if (dist2(this.pos, G.player.pos) < Dark.wakes(this.trig || 7.5) && !G.cut && !G.player.dead) this.wake();
       this.act.hide = this.dormant;
       if (this.dormant) return;
     }

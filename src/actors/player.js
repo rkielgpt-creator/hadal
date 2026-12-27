@@ -601,7 +601,9 @@ class Player {
     m.stoop = c && c.hit && this.aimB && this.aimB.low ? (c.heavy ? 0.35 : 1) * this.aimB.low * smooth(0.02, c.win[0][0] - 0.04, this.ct) * (1 - smooth(c.win[0][1] + 0.04, c.win[0][1] + 0.3, this.ct)) : 0;
     m.busy = !!(G.cut || this.cast.on || Dark.on);
     m.dark = Dark.on && !(c && !c.walk) ? 1 : 0;
+    m.low = m.dark && Dark.still >= 1 ? 1 : 0;
     this.body.cover = damp(this.body.cover, Dark.on && !this.catching ? 1 : 0, Dark.on && !this.catching ? 8 : 16, dt);
+    this.body.low = this.mo.low;
     m.hear = typeof Voice !== 'undefined' && Voice.left ? Voice.left() > 0.4 : false;
     m.above = !!G.lev;
     m.look = c && !c.walk ? (c.eyes ? this.look : null) : this.look;
