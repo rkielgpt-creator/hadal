@@ -249,6 +249,7 @@ function* buildNode(realm, id) {
       for (const b of p.block) {
         const s = [cm(b[0]), cm(b[1]), cm(b[2])];
         if (MADE[p.m]) s.push(99, MADE[p.m]); // higher than any blade reaches, and what it rings on. The rest is stone
+        s.top = cm(p.gy + p.k.h * p.s); // how high it really is: the eye passes over it (G.room)
         solids.push(s);
         if (p.k.h * p.s > 1.4) posts.push([cm(b[0]), cm(b[1]), cm(b[2]), cm(p.gy + p.k.h * p.s * 0.92)]);
       }

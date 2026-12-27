@@ -38,11 +38,11 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **One creature among many that share a voice:** give it a `story` name. The pack `foe_` with that name is loaded with it, as `foe_sisters` is for Vael and Vesper.
 
-**His breath** follows the one that is drawn. `HeroMotion` calls `Snd.breath` at the beginning of every breath he takes, with how spent and how hurt he is, and `src/audio/breath.js` decides whether it is heard. He has one throat: what he does with it otherwise (`MOUTH` there: a shout, a drink) cuts the breath short. `tests/breath.js`.
+**His breath** follows the one that is drawn. `HeroMotion` calls `Snd.breath` at the beginning of every breath he takes, with how spent and how hurt he is, and `src/audio/breath.js` decides whether it is heard. He has one throat: what he does with it otherwise (`MOUTH` there: a shout, a drink) cuts the breath short. When he means to strike, roll or throw and has no strength left for it, he is heard to fail (`strain`, `Player.falters`), at most once a second. `tests/breath.js`.
 
 **What he answers.** He does not speak, so an answer in a conversation is something he does, and the words on its button say what: `ANSWERS` in `src/audio/people.js` goes from the words to the sound ("Knock" knocks, "Ring twice for no" rings twice). An answer that fits none of them only ticks. So if a new answer is a gesture, or the words of an old one change, look there; `tests/people.js` presses every button of every conversation and prints what is heard. Somebody who works while he talks has a sound `NAMEDoes` with many takes, as `wickDoes` has: now and then one of them is heard as he begins a line. What can be read is touched first and sounds like what it is written on (`READS`, by the kind that is given to `UI.read`).
 
-**Menus** make their small sounds through `UI.tick(what)`: nothing for choosing, `1` for merely passing over something, and `back`, `on`, `off`, `open`, `shut`, `fold`, `no`, `held`, `free`. A slider says `UI.tick('notch', x)` with x from 0 to 1, and its notch rises with it. A new screen in `Layer` gets most of them by itself. The sounds are in `recipes/menus.mjs`.
+**Menus** make their small sounds through `UI.tick(what)`: nothing for choosing, `1` for merely passing over something, and `back`, `on`, `off`, `open`, `shut`, `fold`, `no`, `held`, `free`. Two come by themselves while he plays: `note` when a notice comes up (`UI.note`) and `saved` with the word that says so. A slider says `UI.tick('notch', x)` with x from 0 to 1, and its notch rises with it. A new screen in `Layer` gets most of them by itself. The sounds are in `recipes/menus.mjs`.
 
 **A death worth hearing:** `src/foes/passing.js` plays each keeper's, next to what is seen. Pass `keep: true` so that a crowded moment cannot cut it short.
 
@@ -53,6 +53,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 **What happens in a room:** besides its loop a kind of air has small things of its own, now and then and never twice in the same place: a plank overhead, claws, a pipe that speaks by itself. `HAPPENS` in `score.js` lists them for each kind of air, with the seconds between, the height, and whether they move (`go`) or are startled by somebody who runs (`shy`). They keep still during a fight and for some seconds after it.
 
 **What happens far off:** a line in the `events` of the place (`PLACES` in `score.js`): the sound, how seldom, how far away and how high above his feet. With `go: 3` it passes him at three metres a second, nearest halfway, so it crosses from one ear to the other; write such a sound so that it swells and sinks a little by itself. With `back: [2, 5]` another take of it answers from the other side after so many seconds. Behind walls it is fainter and duller.
+
+**What stands on the horizon** (docs/SKYLINE.md) is heard from where it stands, so the road can be followed by ear (`src/audio/horizon.js`). Its line in `events` has `at` instead of a distance: so many degrees to the right of the landmark, the same number as in `tools/baker/models/sky_*.mjs`, or several to choose from. `end: true` is for the landmark itself: it is louder the further along his road he is, and silent before the real one. `first: 10` lets it speak ten seconds after he has come. With `round: [56, 84, …]` one after another is heard, on five notes that belong together: these are the bells that hold up the sea. The lamp of the two lights sings on its line whenever it crosses and nobody fights, about every fourth time. Recipes: `tools/sound/recipes/horizon.mjs`, where `vast` puts a sound a mile away. A place whose road leads somewhere should have a sound with `first` and `end`. If something is moved in a sky, its number here moves with it; `tests/horizon.js` looks after the bells.
 
 **What lies on the ground:** a region's `coat` (docs/GROUND.md) crunches under a step, a roll and a fall wherever it is seen to lie: `Snd.lies` works out the same noise that the shader paints by. A new coat called `gravel` needs a sound called `underGravel` in the pack of its region.
 
@@ -92,6 +94,8 @@ What it plays is empty, so the listener takes a swish to be loudest after a thir
 `tests/silence.js` uses it: nothing sounds on for the dead, no drum is struck for nobody, what was cut off lies still, and one room answers at a time. Run it after touching the engine, a creature's `voice()`, or how things fall.
 
 `tests/wild.js` uses it too: what goes by crosses over, nothing small stirs in a fight, every kind of air has something that happens in it, and the ground and the fish sound as they are drawn.
+
+`tests/horizon.js` uses it: what stands on the horizon is heard from its side, whichever way he looks, the landmark is plainer at the end of the road than at its beginning, and the lamp goes from one side to the other.
 
 ## Making a new sound
 

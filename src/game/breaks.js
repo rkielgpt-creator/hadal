@@ -457,7 +457,7 @@ Object.assign(Break, {
       I = mesh.instanced(Float32Array.of(c, 0, e, x - c * o.mid[0] - e * o.mid[1], 0, s, 0, y - 0.015, -e, 0, c, z + e * o.mid[0] - c * o.mid[1], 1, hue, 0, 0)),
       q = Batches.lists.get(I.vao).source,
       prop = { name: d.whole, kind: 'inst', mesh, vao: I.vao, vao2: I.vao2, free: I.free, n: 1, c: [x, y + mesh.hi[1] * 0.5 * s, z], rad: (vdist(mesh.lo, mesh.hi) / 2) * s, lod: 11, far: 48, shadow: true, em: 1.2 },
-      walls = d.solid.map(([a, b, , r]) => Object.assign([q[0] * a + q[2] * b + q[3], q[8] * a + q[10] * b + q[11], r * s], { late: true }));
+      walls = d.solid.map(([a, b, , r]) => Object.assign([q[0] * a + q[2] * b + q[3], q[8] * a + q[10] * b + q[11], r * s], { late: true, top: y + mesh.hi[1] * s }));
     L.statics.push(prop);
     Undergrowth.clear(x, z, o.r * s + 0.4); // whoever brings them keeps the place clear
     L.r.solids = L.r.solids.concat(walls);

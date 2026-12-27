@@ -3,7 +3,7 @@
 // `breathHard` when he could not lift the anchor again; `breathPain` when there is little life left in him, rested or not. And when it is over, the one long
 // breath that lets go of it all (`breathEase`). He has one throat: a shout or a blow cuts his breath short, and for a moment after it there is none. The dead
 // do not breathe; the first one after that is `breathBack` (src/game/senses.js).
-const MOUTH = new Set(['effort', 'hurt', 'hurtBig', 'drink', 'death']);
+const MOUTH = new Set(['effort', 'strain', 'hurt', 'hurtBig', 'drink', 'death']);
 
 Object.assign(Snd, {
   wind: { top: 0, n: 0, src: null }, // the hardest of his last breaths · how many since that were not heard · the one that is
@@ -26,7 +26,7 @@ Object.assign(Snd, {
       v = 0.8;
       q.top = 0;
     }
-    if (n) q.src = this.play(n, { p, v, r });
+    if (n) this.play(n, { p, v, r, breath: true });
   },
   // he shouts, or is hit, or drinks
   gasps() {
