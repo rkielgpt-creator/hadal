@@ -262,7 +262,7 @@ const Snd = {
               if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100), used: this.now(), from: p.replace(/^more_/, '') };
             };
             // a phone keeps two of every three new takes, and what is hardly ever heard stays folded until it is asked for
-            if (this.lean && p === 'more_core' && /[369]$/.test(n)) return;
+            if (this.lean && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
             if (SELDOM.has(n) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
             else await open();
           }),
@@ -703,7 +703,7 @@ const Snd = {
           v = h.g * (o.v === undefined ? 1 : o.v);
         me.steer(dials, is, v, v * s.vol, h.cut, h.pan, c.currentTime, tc);
       };
-    set(0.15);
+    set(o.quick || 0.15);
     const h = {
       name,
       move(q) {
@@ -734,6 +734,31 @@ const Snd = {
     };
     this.held.add(h);
     return h;
+  },
+  // What sounds for as long as something does it: a chain that runs out, an anchor dragged over stone. Whoever does it says so every frame. When nobody
+  // says so any more it is over, whatever has become of him
+  runs: new Map(),
+  run(who, name, p, v = 1, r = 1) {
+    if (!this.on() || this.muted) return;
+    let q = this.runs.get(who);
+    if (q && q.name !== name) q.h.stop(0.03), (q = null);
+    if (!q) {
+      const at = [p[0], p[1], p[2]];
+      this.runs.set(who, (q = { name, at, v, r, warns: who !== G.player && WARN.test(name), h: this.at(name, at, { v, r, reach: this.carry(name), quick: 0.025 }) }));
+    }
+    // the music makes room for what comes at him for as long as it does (play_)
+    if (q.warns && !(this.wayT > this.now() + 0.15) && Math.hypot(p[0] - this.pos[0], p[2] - this.pos[2]) < 8) this.way(0.5);
+    q.t = 0.12; // longer than the game holds its breath over a blow
+    [q.at[0], q.at[1], q.at[2]] = p;
+    if (Math.abs(v - q.v) > 0.06 * q.v) q.h.vol((q.v = v));
+    if (Math.abs(r - q.r) > 0.03 * q.r) q.h.rate((q.r = r));
+  },
+  ran(dt) {
+    for (const [who, q] of this.runs)
+      if ((q.t -= dt) < 0) {
+        q.h.stop(0.04);
+        this.runs.delete(who);
+      }
   },
   // one that is still on its way: it can be moved and stopped like any other, and begins when it arrives
   coming(name, p, o) {
@@ -1020,6 +1045,7 @@ const Snd = {
   pause(v) {
     if (!this.ctx) return;
     this.paused = v;
+    this.ran(1); // nobody drags anything now
     this.shade();
     this.level(0.08, 0.08);
   },
@@ -1539,6 +1565,7 @@ const Snd = {
       this.follow(this.heldT);
       this.heldT = 0;
     }
+    this.ran(dt);
     this.breathe(dt);
     this.around(dt);
     this.brushed(dt);
