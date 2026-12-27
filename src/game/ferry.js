@@ -1,7 +1,7 @@
-// Corrow lowers his line at the three landings. His basket is a conversation,
+// Corrow lowers his line at the landings. His basket is a conversation,
 // like Wick's table. Three beads of amber show where the line comes down.
 const Ferry = {
-  landings: { 'shoal.past': [3.4, -1.5], 'parish.gate': [3.2, -5.6], 'kelp.lead': [3.6, 0.6] },
+  landings: { 'shoal.past': [3.4, -1.5], 'parish.gate': [3.2, -5.6], 'kelp.lead': [3.6, 0.6], 'vents.gate': [2.6, -4.6] },
   quiet() {
     return Story.F['corrow.at'] === G.region && !Story.F['corrow.after'];
   },

@@ -553,7 +553,7 @@ Rooms.add('shoal.stair', {
   outline: 'round',
   level: [0.5, 0.5],
   dress: { hang: 0, wall: 0.8, path: true },
-  // where the sounders let the line go: three doors round a well, and which one you go through is up to you
+  // where the sounders let the line go: four doors round a well, and which one you go through is up to you. The fourth is warm to the touch
   build(c) {
     const f = c.in.yaw + PI;
     c.focus(0, 0);
@@ -561,7 +561,7 @@ Rooms.add('shoal.stair', {
     c.flood(0.5, 3.1, 1.6);
     c.place('anchor', 0, 0, { s: 1.5, lean: 0.1, sink: 0.3, solid: [[0, 0, 1.2]] });
     c.strand('link', [0.1, 6.8, 0.4], [0, 43, 1.5], { s: 1.6, sag: 0.0 });
-    ['parish', 'kelp', 'home'].forEach((to, i) => {
+    ['parish', 'kelp', 'home', 'vents'].forEach((to, i) => {
       const a = f + (i - 1) * 0.98,
         x = sin(a) * c.r * 0.9,
         z = cos(a) * c.r * 0.9;
@@ -583,6 +583,11 @@ Rooms.add('shoal.stair', {
       // Stand a few paces inside each arch. Crossing is always deliberate.
       c.trigger(x * 0.77, z * 0.77, 4, 'to_' + to);
       c.sound('gate_' + to, x, 2, z);
+      // the works show through the fourth arch
+      if (to === 'vents') {
+        c.light([x * 1.08, 1.5, z * 1.08], [2.6, 0.72, 0.14], 8);
+        for (const s of [-1, 1]) c.flame(x + cos(a) * s * 2.5, 0.12, z - sin(a) * s * 2.5, 0.12);
+      }
     });
     c.paveRing(0, 0, 5.4, 8.6);
     c.beacon(sin(c.in.yaw + 0.45) * c.r * 0.62, cos(c.in.yaw + 0.45) * c.r * 0.62);

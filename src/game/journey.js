@@ -99,13 +99,18 @@ Bus.on('kindle', ({ beacon }) => {
 });
 Bus.on('room', ({ node: n }) => {
   if (n.tpl !== 'shoal.stair') return;
-  let text = 'Left leads to the Parish. Straight ahead lies the Long Kelp. Find a weight in each.';
+  let text = 'Left leads to the Parish. Straight ahead lies the Long Kelp. Find a weight in each. The warm arch on the far right goes deeper.';
   if (G.bothWeights()) text = 'Bring both weights to the right arch and ring for home.';
   else if (G.did.parish) text = 'One more weight. Follow the middle arch into the Long Kelp.';
   else if (G.did.kelp) text = 'One more weight. Follow the left arch into the Parish.';
   UI.note({ title: 'The Sounding Stair', text, secs: 9, valid: () => World.node === n });
 });
-// Two keepers carry the sounding weights. The last blow marks the floor as
+// Whoever stands in for a keeper still on the way falls like the keeper would.
+Bus.on('kill', ({ foe }) => {
+  const s = foe.spot;
+  if (s && s.o.keeper && s.o.stand === s.id) Bus.emit('boss', { foe, phase: 'end' });
+});
+// The keepers carry the sounding weights. The last blow marks the floor as
 // well as the save, so rebuilding the room restores its open passage.
 Bus.on('boss', ({ foe, phase }) => {
   if (phase !== 'end' || !foe.spot || !foe.spot.o.keeper) return;
@@ -115,7 +120,7 @@ Bus.on('boss', ({ foe, phase }) => {
   G.did[G.region] = 1;
   Bus.emit('pickup', { item: 'lead.' + G.region, node: n });
   G.after(1.5, () => {
-    UI.victory(G.region === 'parish' ? 'The chains are still' : 'One lamp for two');
+    UI.victory({ parish: 'The chains are still', vents: 'Let the bell finish' }[G.region] || 'One lamp for two');
     Snd.music('explore');
   });
   const region = G.region;
