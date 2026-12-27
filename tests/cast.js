@@ -14,8 +14,8 @@ World.collide = (x, z) => [x, z];
 const p = G.player,
   out = {},
   used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0) - PieceBones.rows.length - WreckBones.rows.length; // the rows that loose pieces and broken things share are kept for the next one
-// the Stilt Mourner chooses a side for these when it begins them, so nobody is under them here
-const ASIDE = ['mourner.wash', 'mourner.tread', 'mourner.treadR'];
+// the Stilt Mourner chooses a side for these when it begins them, so nobody is under them here. The Widow's husband cuffs whoever is behind her (tests/widow.js)
+const ASIDE = ['mourner.wash', 'mourner.tread', 'mourner.treadR', 'widow.cuffL', 'widow.cuffR'];
 let hits = [];
 p.takeHit = o => (hits.push(o), 'hit');
 for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includes('keeper') && k !== 'hermit')) {

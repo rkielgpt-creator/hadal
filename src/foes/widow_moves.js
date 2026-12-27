@@ -56,8 +56,8 @@ const WID_MOVES = {};
     [1.54, { y: -0.06, z: 0.16, pitch: 9, up: -9, low: -8, lick: [0, 0], waist: [14, 0, 0], head: [16, 0, 0], rod: [10, 8], ...both(0.36, 0.86, 0.9, 0.4), el: 0.5, swell: 0.5 }],
     [1.78, { y: -0.08, z: 0.1, pitch: 6, up: -4, low: -6, waist: [9, 0, 0], head: [10, 0, 0], kL: 0, kR: 0, swell: 0.2 }],
     [2.35, all],
-  ], { root: [[0, 0], [1.4, 0], [1.54, 0.55], [1.7, 0.6]], reach: 0.95, stop: 0.2, hit: [[1.45, 1.57]], dmg: 7, parry: false, peak: 1.18, release: 1.36, hold: 0.25, swing: 'widowShut', fast: 0.06,
-    use: { near: 0.6, far: 3.2, arc: 0.5, w: 0.9, cost: 24, cool: 13, tags: ['patient', 'punish', 'opener'], when: m => !G.player.held }, link: 2.0 });
+  ], { root: [[0, 0], [1.4, 0], [1.54, 0.8], [1.7, 0.85]], reach: 0.95, stop: 0.2, hit: [[1.45, 1.57]], dmg: 7, parry: false, peak: 1.18, release: 1.36, hold: 0.25, swing: 'widowShut', fast: 0.06,
+    use: { near: 0.4, far: 2.8, arc: 0.5, w: 0.9, cost: 24, cool: 13, tags: ['patient', 'punish', 'opener'], when: m => !G.player.held }, link: 2.0 });
   // He is in it to the hips. She takes his helm in both hands and has the lamp come close. Then she knows
   K('keep', 3.1, [
     [0, { y: 0.02, z: 0.04, up: 34, low: 6, waist: [-6, 0, 0], head: [0, 0, 0], rod: [-6, 0], ...both(0.5, 1.5, 0.7, -0.3), el: 0.8, swell: 0.5 }],
