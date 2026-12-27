@@ -529,6 +529,8 @@ void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_Fra
  else if(ty==7.){float n=texture(uCau,vQ*.22+sd*5.).b;a=smoothstep(.85,.55,r+(.5-n)*.95);}
  else if(ty==9.){vec2 u=vQ*.21+vec2(sd*7.3,sd*3.1);float n=texture(uCau,u+vec2(.031,-.047)*uT).b*.6+texture(uCau,u*2.9-vec2(.06,.021)*uT).a*.4;float h=(1.-r*r)*1.2+(n-.5)*2.3-life*1.3;a=smoothstep(0.,.3,h);
   c=mix(mix(vec3(.30,.022,.002),vec3(1.35,.27,.022),smoothstep(.04,.5,h)),vec3(2.7,1.25,.30),smoothstep(.45,1.15,h))*vC.rgb;}
+ else if(ty==10.){float y=vQ.y*.5+.5,x=vQ.x+(texture(uCau,vec2(sd*5.1,y*.10-uT*.23+sd)).b-.5)*1.3*y;float n=texture(uCau,vec2(x*.26+sd*7.3,y*.12+sd*3.1-uT*.40)).b*.6+texture(uCau,vec2(x*.75+sd*2.9,y*.30-uT*.85)).a*.44;
+  float k=(1.-pow(abs(x)/(mix(.95,.25,y)*smoothstep(-.10,.34,y)+.05),2.))*.62+(n-.55)*2.9*(.30+y)-y*.55-life*life*1.35+.20;k=clamp(k*smoothstep(0.,.2,y)*smoothstep(1.,.8,y),0.,1.25);a=smoothstep(0.,.42,k);c=vec3(2.7*k,.26*k+1.35*k*k*sqrt(k),.02*k+.45*k*k*k*k*k)*vC.rgb;}
  else{float e=smoothstep(1.,.86,r)*smoothstep(.55,.95,r);a=e*.8+.9*smoothstep(.22,.05,length(vQ-vec2(-.38,.42)));}
  float dist=length(vW-uEye);float fg=exp(-pow(dist*uFogD*.45,1.2));a*=soft*smoothstep(.15,.7,dist);o=vec4(c*a*fg*(al>0.?al:1.),al*a*fg);}`;
 // what floats in the air (src/core/air.js): places worked out here from nothing but a number, wrapped round the camera

@@ -134,7 +134,7 @@ const MAXP = 1500,
       };
       for (const o of this.list) {
         const u = 1 - o.l / o.t0,
-          fire = o.t === 9, // it opens fast and goes out by tearing, not by fading
+          fire = o.t >= 9, // it opens fast and goes out by tearing, not by fading
           s = lerp(o.s, o.s1 === undefined ? o.s : o.s1, o.t === 5 ? 1 : fire ? u * (2 - u) : u),
           fi = o.fi ? min(1, u / o.fi) : 1,
           f = fi * (o.t === 5 ? pow(1 - u, 1.4) : fire ? 1 : o.hold ? min(1, (1 - u) * 4) : 1 - u * u);
@@ -143,7 +143,7 @@ const MAXP = 1500,
         const k = n++ * 16,
           p = o.p,
           c = o.c,
-          v = o.v;
+          v = o.ax || o.v;
         B[k] = p[0];
         B[k + 1] = p[1];
         B[k + 2] = p[2];
@@ -257,6 +257,11 @@ const MAXP = 1500,
     // white. c: how bright each colour is, [1, 1, 1] is a wood fire. o: anything a particle can have
     lick(p, v, s = 0.4, l = 0.5, o = {}) {
       return this.add({ p, v, t: 9, a: 0.82, s: s * 0.22, s1: s, c: [1, 1, 1], l, d: 1.7, g: 1.8, w: rnd(-2.4, 2.4), ...o });
+    },
+    // A tongue of fire that stands on something and tears off. p: its foot, ax: which way it points and how far it reaches (metres), s: half as wide as this
+    tongue(p, v, ax, s, l = 0.5, o = {}) {
+      const h = vlen(ax);
+      return this.add({ p: vmad(p, ax, 0.42), v, t: 10, a: 0.86, s: s * 0.7, s1: s, c: [1, 1, 1], l, d: 0, g: 0.9, r: 0, ax: vmul(ax, 1 / (h || 1)), st: max(0, h / (2 * s) - 1), ...o });
     },
     // creatures bleed luminous brine that falls a moment, then remembers which way is down
     ichor(p, dir, n = 22, c = [0.1, 0.85, 0.8]) {

@@ -733,11 +733,36 @@ class Walker extends Creature {
     P[G.lh.o + 1] += (0.2 + 0.1 * v[5] - under[0]) * k;
     P[G.lh.o + 2] -= (0.1 + dz * 0.12) * k;
   }
+  // on fire: the arms beat at it and at the air, the body twists away from it, and the head is thrown about
+  ablaze(P, k) {
+    const G = GROUPS,
+      t = this.sway.t + (this.seed || 0) * 7,
+      w = (f, a) => sin(t * f + a);
+    for (const [h, s, a] of [
+      ['rh', -1, 0],
+      ['lh', 1, 2.1],
+    ]) {
+      const o = G[h].o,
+        up = w(9.3 + 1.1 * s, a) + 0.5 * w(5.1, a * 2);
+      P[o] = lerp(P[o], s * (0.27 + 0.2 * w(7.9, a + 1)), k);
+      P[o + 1] = lerp(P[o + 1], 0.2 + 0.24 * up, k);
+      P[o + 2] = lerp(P[o + 2], 0.27 + 0.17 * w(8.7, a + 2.4), k);
+    }
+    P[G.sw.o] += 0.6 * w(6.1, 1) * k;
+    P[G.sw.o + 1] = lerp(P[G.sw.o + 1], 0.7 + 0.5 * w(7.3, 0.4), k);
+    P[G.ch.o] += (0.1 + 0.24 * w(5.7, 0.8)) * k;
+    P[G.ch.o + 1] += 0.42 * w(7.1, 0) * k;
+    P[G.ch.o + 2] += 0.22 * w(4.7, 1.9) * k;
+    P[G.hd.o] += (-0.3 + 0.32 * w(6.7, 2.2)) * k;
+    P[G.hd.o + 1] += 0.5 * w(5.9, 0.3) * k;
+    P[G.hd.o + 2] += 0.28 * w(8.1, 1.2) * k;
+    P[G.hip.o + 1] -= (0.04 + 0.03 * w(9.1, 0)) * k;
+  }
   // where it is looking, or null
   look() {
     const S = this.state,
       p = G.player;
-    if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down') return null;
+    if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down' || this.wild > 0.3) return null;
     if (this.up) return this.up;
     if (this.roused) return [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
     if (S === 'wary' && this.mind.at) return [this.mind.at[0], this.mind.at[1] + 1.4, this.mind.at[2]];
@@ -909,6 +934,9 @@ class Walker extends Creature {
       }
     }
     if (S === 'hit' && this.hitAt) this.recoil(P);
+    this.panic = max(0, (this.panic || 0) - dt);
+    this.wild = damp(this.wild || 0, this.panic > 0 && S === 'fight' && !m ? 1 : 0, 9, dt);
+    if (this.wild > 0.02) this.ablaze(P, this.wild);
     if (this.over) this.over(P, dt); // last word on the pose for the creature itself
     this.blend.apply(P, dt);
     // follow-through

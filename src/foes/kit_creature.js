@@ -522,7 +522,7 @@ class Creature extends Foe {
       c = this.clip;
     if (c) this.clock(dt);
     if (S === 'attack') this.attack(dt);
-    else if (S === 'fight') this.fight(dt);
+    else if (S === 'fight') this.beside(dt) || this.fight(dt);
     else if (S === 'calm') {
       this.calm(dt);
       const a = this.mind.sense(dt);
@@ -552,6 +552,10 @@ class Creature extends Foe {
     this.pose(dt);
     if (this.shocks && this.shocks.length) this.ripple(dt);
     this.finish(dt);
+  }
+  // something worse than the hero has hold of it, and it thinks of nothing else: it burns (src/game/soak.js)
+  beside(dt) {
+    return false;
   }
   fight(dt) {
     if (G.player.dead) {

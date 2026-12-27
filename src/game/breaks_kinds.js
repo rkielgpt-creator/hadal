@@ -8,7 +8,7 @@ const Inside = {
     const d = vnorm([h.d[0], max(0.25, h.d[1] + 0.3), h.d[2]]),
       g = [h.p[0], World.height(h.p[0], h.p[2]), h.p[2]];
     Spill.burst([h.p[0], max(h.p[1], g[1] + 0.2), h.p[2]], d, { blood, amount: o.amount || 2.2, speed: o.speed || 3.4, wide: 0.75 });
-    const at = T.foot(h.of),
+    const at = h.at || T.foot(h.of),
       go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]);
     Break.pour(at[0], at[2], r, blood);
     G.after(0.25, () => Break.pour(at[0] + go[0] * r * 0.95, at[2] + go[2] * r * 0.95, r * 0.75, blood));
@@ -17,7 +17,7 @@ const Inside = {
   free(T, h, kind) {
     const { is } = T.wreck,
       L = is.kind.map((k, i) => (k === kind && is.of[i] === h.of ? i : -1)).filter(i => i >= 0),
-      p = [h.p[0], max(h.p[1], T.p[1] + 0.25), h.p[2]];
+      p = [h.p[0], max(h.p[1], (h.at || T.p)[1] + 0.25), h.p[2]];
     return T.wreck.out(L, p, vadd(vmul(h.d, 1.6), [0, 0.8, 0]));
   },
   nacre(T, h, n) {
@@ -223,6 +223,7 @@ Break.add('jars', {
   frail: true,
   sound: 'breakJug',
   crack: 'thudClay',
+  haul: { 0: { m: 0.75, drips: 'oil', soaks: 'oil', shards: 5, fine: true }, 1: { m: 0.6, drips: 'oil', soaks: 'oil', shards: 4, fine: true }, 2: { m: 0.5, drips: 'oil', soaks: 'oil', shards: 3, fine: true } },
   holds(T, h) {
     if (h.of === 2) T.wreck.is.kind.forEach((k, i) => k === 'oil' && T.wreck.shed(i));
     Inside.gush(T, h, 'oil', [0.8, 0.62, 0.45][h.of], { amount: [2.4, 1.7, 1.1][h.of] });
@@ -277,6 +278,7 @@ Break.add('cask', {
   matter: 'wood',
   sound: 'breakCrate',
   crack: 'strikeWood',
+  haul: { 0: { m: 1.25, tough: 2, soaks: 'oil' }, 1: { m: 1.15, tough: 2, drips: 'water', soaks: 'water' } },
   holds(T, h) {
     if (!h.of) Inside.gush(T, h, 'oil', 0.95);
     else {
@@ -299,6 +301,7 @@ Break.add('creels', {
   frail: true,
   sound: 'breakCreel',
   crack: 'breakCreel',
+  haul: { 0: { m: 0.6 }, 1: { m: 0.6 }, 2: { m: 0.6 }, 3: { m: 0.6 } },
   holds(T, h) {
     if (T.luck(h.of) < 0.6) Alive.add(T, 'crab', Inside.free(T, h, 'crab'), 14);
     if (T.luck(9 + h.of) < 0.05) Inside.nacre(T, h, 6);
@@ -313,6 +316,7 @@ Break.add('pew', {
   matter: 'wood',
   sound: 'breakPew',
   crack: 'strikeWood',
+  haul: { 0: { m: 1.9, tough: 4 } },
 });
 // A boat full of burning candles. They go out as they fall, unless what they fall into burns
 Break.add('candles', {
@@ -347,6 +351,7 @@ Break.add('creel', {
   frail: true,
   sound: 'breakCreel',
   crack: 'breakCreel',
+  haul: { 0: { m: 0.7, drips: 'water', soaks: 'water' } },
   holds(T, h) {
     if (h.of) return;
     Inside.gush(T, h, 'water', 0.5, { amount: 1.2 });
@@ -366,6 +371,7 @@ Break.add('coracle', {
   wide: 1.35,
   sound: 'breakHide',
   crack: 'strikeWood',
+  haul: { 0: { m: 1.1, tough: 3 } },
   holds(T, h) {
     Alive.add(T, 'crab', Inside.free(T, { ...h, p: vlerp(h.p, T.mid, 0.6) }, 'crab').filter((_, i) => T.luck(i) < 0.7), 15);
   },
@@ -387,10 +393,11 @@ Break.add('crucibles', {
   sound: 'breakCrucible',
   crack: 'strikeStone',
   spills: 0.2,
+  haul: { 0: { m: 0.9, shards: 4, fine: true }, 1: { m: 1, drips: 'slag', embers: true, soaks: 'melt', shards: 2, fine: true }, 2: { m: 0.8, shards: 3, fine: true }, 3: { m: 0.8, shards: 3, fine: true } },
   holds(T, h) {
     if (h.of !== 1) return void (T.luck(h.of) < 0.07 && Inside.nacre(T, h, 10));
     const { is } = T.wreck,
-      at = T.foot(1),
+      at = h.at || T.foot(1),
       go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]);
     is.kind.forEach((k, i) => k === 'melt' && T.wreck.shed(i));
     Spill.burst([h.p[0], max(h.p[1], at[1] + 0.25), h.p[2]], vnorm([go[0], 0.45, go[2]]), { blood: 'slag', amount: 2.4, speed: 2.8, wide: 0.6 });
@@ -472,16 +479,18 @@ Break.add('lamp', {
   sound: 'breakLamp',
   crack: 'hitMetal',
   spills: 0.12,
+  haul: { 0: { m: 0.95, embers: true, soaks: 'coals', loose: 'coal' } },
   cools: 11,
   glows: [[1.7, 0.5, 0.09], 3.4],
   holds(T, h) {
     const go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]),
-      x = T.p[0] + go[0] * 0.7,
-      z = T.p[2] + go[2] * 0.7;
+      at = h.at || T.p,
+      x = at[0] + go[0] * (h.at ? 0.25 : 0.7),
+      z = at[2] + go[2] * (h.at ? 0.25 : 0.7);
     T.lit = [x, World.height(x, z) + 0.35, z];
-    FX.embers([T.p[0], T.p[1] + 1.35 * T.s, T.p[2]], 46, 2.8, [2.6, 0.95, 0.2]);
+    FX.embers(h.at ? h.p : [T.p[0], T.p[1] + 1.35 * T.s, T.p[2]], 46, 2.8, [2.6, 0.95, 0.2]);
     // for as long as they are bright they burn whoever walks in them
-    G.after(0.35, () => {
+    G.after(h.at ? 0.1 : 0.35, () => {
       if (World.height(x, z) < -0.05) return void Snd.play('sizzle', { p: [x, 0, z], v: 1 });
       Scald.list.push({ x, z, r: 0.8, t: 0.3, time: 5, spread: 0.3, dmg: 5, foe: null, all: true });
       Break.kindle([x, World.height(x, z), z], 0.9);

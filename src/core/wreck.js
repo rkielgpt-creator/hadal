@@ -195,7 +195,8 @@ class Wreck {
     if (!this.bones) return 0;
     if (!this.heap) this.dig();
     const was = this.lots.length,
-      at = this.B.map(b => (b.h > 0 && this.lot[b.a] > -2 ? (this.lot[b.a] < 0 ? b.p : this.whereabouts(b)) : null));
+      held = i => this.lot[i] >= 0 && this.lots[this.lot[i]].held,
+      at = this.B.map(b => (b.h > 0 && this.lot[b.a] > -2 && !held(b.a) ? (this.lot[b.a] < 0 ? b.p : this.whereabouts(b)) : null));
     if (!fall) {
       if (this.lot[struck] !== -1) struck = this.nearest(p, of);
       // where it falls there may be nothing left: then on the nearest that still holds
@@ -302,7 +303,7 @@ class Wreck {
     }
     for (const l of split) l.parts = []; // it lives on in its pieces
     // what lies near by is shaken
-    if (!by.fall) for (const l of this.lots) if (l.parts.length && l.t > 0.3 && vdist(l.x, by.p) < by.wide * 0.7 + l.r * 0.6) this.kick(l, vmul(by.d, 1.7 * by.hard), by.p);
+    if (!by.fall) for (const l of this.lots) if (l.parts.length && !l.held && l.t > 0.3 && vdist(l.x, by.p) < by.wide * 0.7 + l.r * 0.6) this.kick(l, vmul(by.d, 1.7 * by.hard), by.p);
   }
   // a piece or two left standing by themselves have nothing more to be parted from: they are knocked over, the heavy ones after a few blows
   topples(L, { struck, hard }) {
@@ -402,6 +403,91 @@ class Wreck {
     for (let c = 0; c < 3; c++) l.w[c] = clamp(l.w[c] + clamp(turn[c], -9, 9) + rnd(-1.8, 1.8) * s, -14, 14);
     return l;
   }
+  // ───── one of its things is taken off its place whole, and goes where it is put until it is let go. What leaned on it falls. → its body, or null
+  lift(of) {
+    if (!this.bones) return null;
+    const seen = new Uint8Array(this.n),
+      kg = L => L.reduce((m, i) => m + this.kg[i], 0);
+    let all = 0,
+      best = null;
+    for (let i = 0; i < this.n; i++) {
+      if (this.is.of[i] !== of || this.lot[i] !== -1) continue;
+      all += this.kg[i];
+      if (seen[i]) continue;
+      const L = this.group(i, seen).filter(j => this.is.of[j] === of);
+      if (!best || kg(L) > kg(best)) best = L;
+    }
+    if (!best || kg(best) < all * 0.6) return null; // there is too little left of it that hangs together
+    const own = new Set(best);
+    for (const b of this.B) if (own.has(b.a) !== own.has(b.b)) b.h = 0;
+    const l = this.loosen(best, null, null);
+    l.held = true;
+    this.part({ p: l.x, d: [0, 1, 0], hard: 0.5, wide: 1, struck: -1, fall: true });
+    return l;
+  }
+  // a body that is held is here now, turned like this
+  put(l, x, q) {
+    vcopy(l.x, x);
+    l.q = q;
+    this.awake = true;
+    for (const a of l.at) this.carry(l, a);
+  }
+  // a body that is held is struck at p: some of it comes off, and the most of it stays where it is held. → that
+  crack(l, p, d, hard, wide) {
+    const n = this.lots.length;
+    l.held = false;
+    this.blow(p, d, hard, wide, true, this.is.of[l.parts[0]]);
+    if (l.parts.length) {
+      l.held = true;
+      return l;
+    }
+    const best = this.lots.slice(n).reduce((a, b) => (b.m > a.m ? b : a));
+    best.held = true;
+    return best;
+  }
+  // it is let go, at v and w, and bursts at p: to splinters where it was struck, and into a few large pieces beyond that, which the ground breaks further.
+  // d: the way they fly, out: how fast, fine: how far from p it is splinters (of its size), loose: parts of that kind go singly wherever they were.
+  // → the bodies it has become
+  burst(l, { p, d, v, w, out = 1, fine = 0.55, loose }) {
+    const n = this.lots.length,
+      L = l.parts.slice(),
+      near = l.r * fine * rnd(0.85, 1.15),
+      seeds = Array.from({ length: clamp(round(L.length / 6), 3, 7) }, () => this.X(pick(L))),
+      of = {};
+    for (const i of L) {
+      const x = this.X(i);
+      if (vdist(x, p) < near || (loose && this.is.kind[i] === loose)) {
+        of[i] = -1 - i; // by itself
+        continue;
+      }
+      let s = 1e9;
+      seeds.forEach((q, k) => {
+        const e = vdist(x, q);
+        if (e < s) {
+          s = e;
+          of[i] = k;
+        }
+      });
+    }
+    for (const b of this.B) if (of[b.a] !== undefined && b.h < WRECK.firm) b.h = of[b.a] === of[b.b] ? b.h * rnd(0.4, 1) : 0;
+    l.held = false;
+    l.t = 0.4;
+    l.v = v.slice();
+    l.w = w.slice();
+    this.moved = true;
+    this.part({ p, d, hard: 1, wide: 0.6, struck: -1, fall: true });
+    const all = (l.parts.length ? [l] : []).concat(this.lots.slice(n));
+    // away from where it was struck, the small ones farthest
+    for (const o of all) {
+      const to = vsub(o.x, p),
+        k = out * clamp(1.6 / sqrt(0.3 + o.m), 0.25, 1.9) * rnd(0.5, 1.4),
+        u = vnorm([to[0] + rnd(-0.06, 0.06), to[1] + 0.05, to[2] + rnd(-0.06, 0.06)]);
+      o.v = [o.v[0] + u[0] * k + d[0] * k * 0.5, o.v[1] + abs(u[1]) * k * 0.8 + rnd(0.2, 0.9) * k, o.v[2] + u[2] * k + d[2] * k * 0.5];
+      for (let c = 0; c < 3; c++) o.w[c] = clamp(o.w[c] + rnd(-7, 7) * k, -14, 14);
+      o.t = o.rest = o.still = 0;
+    }
+    return all;
+  }
   // what the test names (part → true) lets go of everything, and falls outward from p
   shatter(test, p, hard = 1) {
     for (const b of this.B) if (b.h < WRECK.firm && (test(b.a) || test(b.b))) b.h = 0;
@@ -454,6 +540,7 @@ class Wreck {
       const l = this.lots[k];
       if (!l.parts.length || l.rest > 0.3) continue;
       up = true;
+      if (l.held) continue; // it goes where it is put
       l.t += dt;
       this.hard = null;
       for (let i = 0; i < n; i++) this.move(l, h);
@@ -752,7 +839,7 @@ class Wreck {
   swat(a, b, v) {
     let n = 0;
     for (const l of this.lots) {
-      if (!l.parts.length || l.t < 0.35 || this.t - (l.hit || -9) < 0.4) continue;
+      if (!l.parts.length || l.held || l.t < 0.35 || this.t - (l.hit || -9) < 0.4) continue;
       const u = sat(vdot(vsub(l.x, a), vsub(b, a)) / (vdot(vsub(b, a), vsub(b, a)) || 1)),
         p = vlerp(a, b, u);
       if (vdist(p, l.x) > 0.1 + min(0.3, l.r) * 0.6) continue;

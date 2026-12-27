@@ -2,6 +2,7 @@
 // Tap, and it flies. Keep the button down and it goes round overhead instead, wider and through everyone near, until it is let go: then it
 // flies harder for every turn it made. Each turn after the first takes breath. Walls draw it in, and iron stops it. (RING, in clips.js, has its numbers.)
 // Hold it again while a light foe is being hauled in, and he swings the foe instead. (flail.js)
+// Hold it again while it is still flying, and it does not break the jar it comes to: he swings that. (wares.js)
 // Things in the world the anchor can bite. kind 'pull' brings something down or over; 'go' takes the hero to it (to: where he lands).
 // Hooks.add({p:[x,y,z], r:.6, kind:'pull', on(player){…}}) gives back the hook with remove(). once: true removes it after one use.
 // bit() is told when the anchor is in it, before it gives; p may be moved from then on. high: it is overhead, and is reached over low things. hot: now!
@@ -66,8 +67,9 @@ class Cast {
     Snd.play('castWhirl', { p: p.pos });
     Growth.fire('cast');
   }
-  // the lock, or whatever lies nearest the line he is looking along: near things and centred things first
-  choose(I) {
+  // the lock, or whatever lies nearest the line he is looking along: near things and centred things first.
+  // takes: he wants something on the chain, and a jar is as good as a foe
+  choose(I, takes) {
     const p = this.p,
       lk = p.lock && !p.lock.dead ? p.lock : null,
       y0 = I.mag > 0.25 ? I.yaw : abs(wrapA(G.cam.yaw - p.yaw)) < 1.9 ? G.cam.yaw : p.yaw;
@@ -94,6 +96,7 @@ class Cast {
     // he looks at one foe, and leans toward something else
     if (best && best.f && I.mag > 0.6 && abs(wrapA(yawOf(p.pos, best.f.pos) - I.yaw)) > 0.6)
       for (const h of Hooks.list) if (abs(wrapA(yawOf(p.pos, h.p) - I.yaw)) < 0.25 && dist2(h.p, p.pos) < this.reach) best = { h };
+    if (takes) best = this.takes(I, best, lk, y0);
     // nobody, and nothing it could bite: something that breaks
     if (!best)
       for (const t of Break.list) {
@@ -104,6 +107,21 @@ class Cast {
     this.y0 = y0;
     p.aimF = best && best.f ? best.f : null;
     p.aimYaw = best ? yawOf(p.pos, best.f ? best.f.pos : best.h.p) : y0;
+  }
+  // the jar or the basket he may have meant instead: where his stick points, or as near the middle of what he sees as the foe there
+  takes(I, best, lk, y0) {
+    const p = this.p,
+      leans = I.mag > 0.5 && (!lk || abs(wrapA(yawOf(p.pos, lk.pos) - I.yaw)) > 0.4);
+    if (lk && !leans && best) return best;
+    let s = !leans && best && best.f ? abs(wrapA(yawOf(p.pos, best.f.pos) - y0)) + dist2(best.f.pos, p.pos) * 0.04 + (Flail.can(best.f) ? 0 : 0.3) : 9;
+    for (const w of Wares.near(p.pos, this.reach)) {
+      const a = abs(wrapA(yawOf(p.pos, w.p) - (leans ? I.yaw : y0))),
+        q = a + dist2(w.p, p.pos) * 0.04;
+      if (a > WARE.sees || q > s) continue;
+      s = q;
+      best = { h: { p: w.p } };
+    }
+    return best;
   }
   goal() {
     const w = this.want;
@@ -167,8 +185,9 @@ class Cast {
     this.d = d;
     this.q = qlookZ(d, [0, 1, 0]);
     if (t < c.throw) return;
-    if (this.held && p.st > 0) this.open(hand);
-    else this.release(hand);
+    if (this.held && p.st > 0) return this.open(hand);
+    if (I.castHeld && !this.held) this.choose(I, true); // let go, and pressed again
+    this.release(hand);
   }
   // ───── round and round
   open(hand) {
@@ -333,15 +352,16 @@ class Cast {
         return;
       }
     }
+    // held again, it bites what it would have broken
+    const ware = this.again && p.st > 0 && Wares.at(a0, b0, a1, b1, this.d, p);
+    if (ware) return this.biteWare(ware);
     // what breaks lets it through, unless there is too much of it
     const blow = { by: p, hard: BREAK.cast[0], wide: BREAK.cast[1], d: this.d },
       held = Break.sweep(a0, b0, a1, b1, 0.12, blow).some(t => !t.d.light && t.solids.some(s => s.on)),
       tip = b1,
       fl = World.height(tip[0], tip[2]),
-      up = this.want && this.want.h && this.want.h.high && tip[1] > fl + 1.2,
-      [cx, cz] = World.collide(tip[0], tip[2], 0.08, -1e4, 1e4),
-      // on its way to something overhead it passes over what is lower than it flies
-      wall = up ? World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08) : hypot(cx - tip[0], cz - tip[2]) > 0.06;
+      // the edge of the path is nothing that would stop it, and neither is what is lower than it flies
+      wall = World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08);
     if (wall && !held) Break.against(tip, blow);
     if (tip[1] < fl + 0.02 || wall || held || this.run > this.reach) this.miss(tip, wall || held || tip[1] < fl + 0.02);
   }
@@ -399,6 +419,24 @@ class Cast {
     this.wave = 0.2;
     p.start('castH', 16);
   }
+  // a jar, a cask, a basket: it comes as a light foe comes
+  biteWare(w) {
+    const p = this.p,
+      at = w.bite();
+    this.f = w;
+    this.t = 0;
+    this.d = vnorm(vsub(at, vmad(this.o, this.d, -0.4)));
+    this.mode = 'come';
+    this.phase = 'bite';
+    this.wave = 0.2;
+    p.start('castH', 16);
+    Snd.play('castBite', { p: at });
+    Snd.play(w.T.d.crack || 'strikeWood', { p: at, v: 0.6, r: rnd(1, 1.12) });
+    FX.dust(at, 4, 0.35, w.T.d.chips && vmul(w.T.d.chips, 0.6));
+    G.hitstop(0.03);
+    G.shake(0.16);
+    Input.buzz(25);
+  }
   biteHook(h) {
     const p = this.p;
     this.h = h;
@@ -417,7 +455,8 @@ class Cast {
   hang() {
     // the anchor stays where it bit
     const f = this.f;
-    if (this.off && (f || this.h)) this.o = vadd(f ? f.core() : this.h.p, this.off);
+    if (f && f.ware) this.o = vmad(f.bite(), this.d, -WARE.deep);
+    else if (this.off && (f || this.h)) this.o = vadd(f ? f.core() : this.h.p, this.off);
     const hand = this.p.rig.swordP,
       w = vnorm(vsub(vmad(this.o, this.d, 1), hand));
     this.d = vnorm(vlerp(this.d, w, 0.25));
@@ -433,7 +472,7 @@ class Cast {
     const p = this.p;
     this.t = 0;
     Snd.play('haul', { p: p.pos });
-    Growth.fire('hauled', { foe: this.f });
+    if (!this.f || !this.f.ware) Growth.fire('hauled', { foe: this.f });
     if (this.mode === 'pull') {
       this.phase = 'strain';
       return;
@@ -475,7 +514,7 @@ class Cast {
       e = u * u * (2.2 - 1.2 * u),
       x = lerp(this.a[0], this.b[0], e),
       z = lerp(this.a[2], this.b[2], e),
-      [cx, cz] = World.collide(x, z, f.r, f.zMin || -1e4, f.zMax || 1e4);
+      [cx, cz] = f.ware ? [x, z] : World.collide(x, z, f.r, f.zMin || -1e4, f.zMax || 1e4); // nothing nudges a jar aside: it breaks
     if (f.dead || f.gone) {
       this.free();
       return;
@@ -510,7 +549,7 @@ class Cast {
     if (!(dt > 0) || d < 1e-3) return false;
     for (let s = min(d, 0.25); ; s = min(d, s + 0.25)) {
       const at = [lerp(a[0], x, s / d), f.core()[1], lerp(a[2], z, s / d)],
-        n = Flail.solid(at[0], 1e9, at[2], f.r * 0.7);
+        n = Flail.solid(at[0], f.ware ? at[1] : 1e9, at[2], f.r * 0.7, f.T);
       if (n && vdot(n, way) < -0.66) {
         this.free();
         Flail.dash(f, at, n, max(6, d / dt), this.p);
@@ -524,7 +563,9 @@ class Cast {
     const p = this.p,
       f = this.f;
     // something on the way has held it back, and the anchor comes alone
-    if (dist2(f.core(), p.pos) > f.r + p.r + 1.6) return this.free();
+    if (f.gone || dist2(f.core(), p.pos) > f.r + p.r + 1.6) return this.free();
+    // a jar is thrown in any case: let go already, it goes half round him and away
+    if (f.ware) return p.st > 0 ? this.sling() : this.free();
     if (this.again && p.st > 0 && Flail.can(f)) return this.sling();
     if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
       UI.note({ title: 'Swing a foe', text: 'While the chain is dragging a light foe to you, hold the button for the anchor again. You swing the foe round you. Let go to throw it.', secs: 7 });
@@ -543,7 +584,7 @@ class Cast {
     this.spin = 3.5;
     this.len = max(0.7, dist2(p.pos, f.pos));
     this.high = f.core()[1] - p.pos[1];
-    this.grip = clamp(-vdot(this.off, this.d), 0.5, 1.15);
+    this.grip = f.ware ? f.grip : clamp(-vdot(this.off, this.d), 0.5, 1.15);
     this.struck = new Set();
     this.la = f.core();
     this.let = false;
@@ -582,7 +623,7 @@ class Cast {
     const da = this.spin * dt;
     this.ang -= da;
     this.came += da;
-    this.len = damp(this.len, FLAIL.out * lerp(1, p.mods.cast, 0.5), 5, dt);
+    this.len = damp(this.len, (f.out || FLAIL.out) * lerp(1, p.mods.cast, 0.5), 5, dt);
     this.high = damp(this.high, FLAIL.high, 6, dt);
     p.yaw = p.moveYaw = wrapA(this.ang);
     const a = this.ang,
@@ -593,7 +634,7 @@ class Cast {
       sp = this.spin * this.len,
       rise = World.height(x, z) - p.pos[1],
       at = [x, max(p.pos[1] + this.high, World.height(x, z) + (rise < 0.9 ? 0.6 : 0)), z],
-      n = Flail.solid(x, at[1], z, 0.26);
+      n = Flail.solid(x, at[1], z, f.ware ? f.r * 0.9 : 0.26, f.T);
     if (n) {
       // something is in the way of it that does not give
       Flail.dash(f, at, n, sp, p);
@@ -617,6 +658,7 @@ class Cast {
       Flail.sweep(f, this.la, at, out, this.struck, 0.3, (o, h) => {
         Flail.strike(f, o, h.p, vmul(side, sp), FLAIL.dmg * (0.8 + 0.2 * M), FLAIL.poise * (0.75 + 0.25 * M), 'swung', p);
         this.spin *= 0.6; // it costs the swing something to go through a body
+        return !f.gone;
       });
     this.la = at;
     p.trail.add(vmad(at, out, 0.05), vmad(at, out, 0.8), 0.35);
@@ -667,7 +709,8 @@ class Cast {
     this.f = null;
     this.watch(f);
     Flail.loose(f, Flail.aim(f, at, goal, v), p, to);
-    G.did.flung = (G.did.flung | 0) + 1;
+    const did = f.ware ? 'hurled' : 'flung';
+    G.did[did] = (G.did[did] | 0) + 1;
     this.d = vnorm([sin(way), 0.05, cos(way)]);
     this.phase = 'back';
     this.t = 0;
@@ -746,11 +789,20 @@ class Cast {
   }
   free() {
     if (this.f && this.f.fall) this.f.fall.pin = null;
+    if (this.f && this.f.ware) this.letGo(this.f);
     this.phase = 'back';
     this.t = 0;
     this.hold = 0.04;
     this.from = this.o.slice();
     if (this.p.state !== 'landH') this.p.start('castB', 14);
+  }
+  // a jar that comes off the chain on its way goes on as it went, and falls
+  letGo(f) {
+    this.f = null;
+    if (f.gone) return;
+    const l = vlen(f.go);
+    Flail.take(f);
+    Flail.loose(f, vadd(vmul(f.go, l > 7 ? 7 / l : 1), [0, 0.6, 0]), this.p);
   }
   back(dt, hand) {
     if (this.t < this.hold) {
@@ -787,6 +839,7 @@ class Cast {
     const b = this.p.body,
       f = this.f;
     if (f && f.fall && this.phase !== 'swing') f.fall.pin = null;
+    if (f && f.ware && this.phase !== 'swing') this.letGo(f);
     // struck, or rolled away, with someone still on the chain: it goes where it was going
     if (this.phase === 'swing' && f && !f.gone) {
       this.watch(f);
