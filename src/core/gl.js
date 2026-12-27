@@ -78,7 +78,7 @@ class Program {
       // Every field set() will ever write is here from the start, so that all uniforms of all programs have one shape, and `kind` says which
       // call uploads it without asking the context for its constants at every set.
       const t = a.type,
-        kind = t === gl.FLOAT ? 1 : t === gl.FLOAT_VEC2 ? 2 : t === gl.FLOAT_VEC3 ? 3 : t === gl.FLOAT_VEC4 ? 4 : t === gl.FLOAT_MAT4 ? 5 : t === gl.INT || t === gl.BOOL ? 6 : 0;
+        kind = t === gl.FLOAT ? 1 : t === gl.FLOAT_VEC2 ? 2 : t === gl.FLOAT_VEC3 ? 3 : t === gl.FLOAT_VEC4 ? 4 : t === gl.FLOAT_MAT4 ? 5 : t === gl.INT || t === gl.BOOL ? 6 : t === gl.UNSIGNED_INT_VEC4 ? 7 : 0;
       this.u[k] = { l, t, n: a.size, kind, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null };
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
         const slot = Program.fixed[k] ?? unit++;
@@ -145,6 +145,9 @@ class Program {
         break;
       case 6:
         gl.uniform1i(u.l, v);
+        break;
+      case 7:
+        gl.uniform4uiv(u.l, v);
         break;
     }
     return this;
