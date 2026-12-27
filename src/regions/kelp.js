@@ -56,7 +56,7 @@
   ];
   Regions.add('kelp', {
     name: 'The Long Kelp',
-    sub: 'The last rope to the sea',
+    sub: 'A graveyard that grows up to the sea',
     order: 2,
     packs: ['env_kelp1', 'env_kelp2'],
     chain: ['kelp.lead', [2, 3], 'kelp.hand', [2, 3], 'kelp.wayup', [2, 3], 'kelp.twolight'],

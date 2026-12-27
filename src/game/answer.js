@@ -26,7 +26,7 @@ const Answer = {
     FX.flash(c, 0.9, [0.3, 0.7, 0.8], 0.22, 0);
     Snd.play('charged', { p: p.pos, v: 0.5, r: 1.35 });
     Input.buzz(25);
-    this.tell('slip', 'Last-instant roll', 'Roll just as a blow lands and time slows. Strike then, and you hit harder.');
+    this.tell('slip', 'You rolled at the last moment', 'Roll just as a blow lands, and time slows down. Strike then, and you hit harder.');
     Growth.fire('slip', { foe: h && h.foe });
     Bus.emit('slip', { foe: h && h.foe });
     return true;
@@ -53,7 +53,7 @@ const Answer = {
     p.hp += n;
     this.wait = max(this.wait, 0.9);
     FX.embers(p.chest, 5, 1.2);
-    this.tell('rally', 'Win life back', 'The pale part of your life bar is yours if you strike back before it fades.');
+    this.tell('rally', 'You won some life back', 'Strike back before the pale part of your life bar fades, and you get that part back.');
     return n;
   },
   // the pale part of the gauge never falls below what is owed. Called once a frame, before the gauge is drawn
@@ -101,7 +101,7 @@ const Answer = {
     FX.dome(q, 3, [1.6, 0.8, 0.25], 0.6);
     FX.embers(q, 30, 2.4);
     Snd.play('flareUp', { p: q, v: 0.8, r: 0.9 });
-    UI.note({ title: 'Your own light', text: 'You left it where you drowned. It gives one more drink, and your anchor burns for a while.', secs: 4.5 });
+    UI.note({ title: 'Your own light', text: 'You left it here when you drowned. It gives you one more drink, and it sets your anchor on fire for a while.', secs: 4.5 });
     Bus.emit('ownlight', {});
     Save.soon('ownlight');
   },

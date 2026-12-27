@@ -539,9 +539,9 @@ const Update = (() => {
     const name = `Hadal ${U.next.version}.html`,
       c = Layer.card({
         cls: 'newer',
-        title: 'The new page is here',
-        say: 'This page cannot replace itself, so the new one is a file.',
-        body: '<p class="small">Your descents are already inside it. Open that one from now on.</p>',
+        title: 'The new version is ready',
+        say: 'This copy of the game is one file, and it can’t replace itself. Save the new file, and open that one from now on.',
+        body: '<p class="small">Your descents are already inside it.</p>',
         acts: [
           { t: 'Save the file', main: 1, stay: 1, f: () => hand(name).then(kept) },
           { t: 'Not now', f: later },
@@ -553,8 +553,8 @@ const Update = (() => {
         later();
         if (how === 'stopped') return c.close();
         c.turn({
-          title: 'Yours now',
-          say: `It is called “${name}”.`,
+          title: 'The new version is saved',
+          say: `The file is called “${name}”.`,
           body: `<p class="small">Look for it ${how === 'shared' ? 'where you put it' : 'in your downloads'} and open that one from now on. Your descents are inside it.</p>`,
           acts: [{ t: 'Good', main: 1 }],
         });
@@ -582,7 +582,7 @@ const Update = (() => {
               cls: 'newer',
               title: 'Back on ' + me.version,
               say: 'The last update did not start on this device, so the version before it is back.',
-              body: '<p class="small">Everything you have lit is kept.</p>',
+              body: '<p class="small">Your descents are safe.</p>',
               acts: [{ t: 'All right', main: 1, f: () => remember('mourned', s.bad) }],
               back: null,
             }),
