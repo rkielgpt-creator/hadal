@@ -9,21 +9,31 @@ import { spawnSync } from 'node:child_process';
 import { Worker, isMainThread, parentPort, threadId, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import * as D from './dsp.mjs';
+import { piece, beats } from './music.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   ROOT = path.resolve(HERE, '../..'),
   OUT = path.join(ROOT, 'assets/sound');
 
+// packs that 0.7 did not have at all; the others are laid beside the old one of the same name
+const OWN = /^(forks|kit_reed|kit_forge)$/;
 async function recipes() {
   const all = [];
   for (const f of fs.readdirSync(path.join(HERE, 'recipes')).sort()) {
     if (!f.endsWith('.mjs')) continue;
-    const packs = (await import('./recipes/' + f)).default;
+    const m = await import('./recipes/' + f),
+      packs = m.default;
+    for (const id in m.cells || {}) {
+      const q = m.cells[id];
+      for (const p of q.parts)
+        if (Math.abs(beats(p.notes) - q.beats) > 1e-6) throw Error(`${id}: the ${p.on} plays ${beats(p.notes)} beats of ${q.beats}`);
+      all.push({ cell: true, id, q });
+    }
     for (const pack in packs)
       for (const name in packs[pack]) {
         const q = packs[pack][name],
           from = q.from || 1;
-        for (let i = 0; i < (q.n || 1); i++) all.push({ pack: pack === 'forks' ? pack : 'more_' + pack, name, id: q.n ? name + (from + i) : name, q, i });
+        for (let i = 0; i < (q.n || 1); i++) all.push({ pack: OWN.test(pack) ? pack : 'more_' + pack, name, id: q.n ? name + (from + i) : name, q, i });
       }
   }
   const seen = new Set();
@@ -33,23 +43,36 @@ async function recipes() {
   }
   return all;
 }
-const wav = x => {
-  const b = Buffer.alloc(44 + x.length * 2);
+const wav = (...ch) => {
+  const n = ch[0].length,
+    c = ch.length,
+    b = Buffer.alloc(44 + n * 2 * c);
   b.write('RIFF', 0);
-  b.writeUInt32LE(36 + x.length * 2, 4);
+  b.writeUInt32LE(36 + n * 2 * c, 4);
   b.write('WAVEfmt ', 8);
   b.writeUInt32LE(16, 16);
   b.writeUInt16LE(1, 20);
-  b.writeUInt16LE(1, 22);
+  b.writeUInt16LE(c, 22);
   b.writeUInt32LE(D.SR, 24);
-  b.writeUInt32LE(D.SR * 2, 28);
-  b.writeUInt16LE(2, 32);
+  b.writeUInt32LE(D.SR * 2 * c, 28);
+  b.writeUInt16LE(2 * c, 32);
   b.writeUInt16LE(16, 34);
   b.write('data', 36);
-  b.writeUInt32LE(x.length * 2, 40);
-  for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))), 44 + i * 2);
+  b.writeUInt32LE(n * 2 * c, 40);
+  for (let i = 0; i < n; i++) for (let k = 0; k < c; k++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(ch[k][i] * 32767))), 44 + (i * c + k) * 2);
   return b;
 };
+function compose({ id, q }) {
+  const { x, len } = piece(id, q),
+    m = 0.89 / Math.max(...x.map(D.top));
+  for (const c of x) {
+    D.gain(c, m);
+    for (const v of c) if (!Number.isFinite(v)) throw Error(id + ' is not a number');
+  }
+  // music is judged over three seconds, not by its loudest stroke, and by what both ears get: folded to one channel, wide parts cancel
+  const loud = 10 * Math.log10(x.reduce((a, c) => a + Math.pow(10, D.loudness(c, 3) / 10), 0));
+  return { x, len, vol: +Math.pow(10, (q.lufs - loud) / 20).toFixed(4) };
+}
 function render({ id, q, i }) {
   let x = D.hp(q.make(D.rng(id), i), 24);
   if (q.loop) {
@@ -77,9 +100,9 @@ const rate = x => {
   return e(10500) < all ? 24000 : e(14500) < all * 4 ? 32000 : 44100;
 };
 // to a file, because the header that tells players where the sound truly begins is written last
-const mp3 = x => {
+const mp3 = (...x) => {
   const f = path.join(os.tmpdir(), `hadal-${process.pid}-${threadId}.mp3`),
-    r = spawnSync('ffmpeg', ['-v', 'error', '-i', '-', '-c:a', 'libmp3lame', '-q:a', '4', '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-y', f], { input: wav(x), maxBuffer: 1 << 28 });
+    r = spawnSync('ffmpeg', ['-v', 'error', '-i', '-', ...(x.length > 1 ? ['-ar', '32000'] : []), '-c:a', 'libmp3lame', '-q:a', x.length > 1 ? '5' : '4', '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-y', f], { input: wav(...x), maxBuffer: 1 << 28 });
   if (r.status) throw Error('ffmpeg: ' + r.stderr);
   const b = fs.readFileSync(f);
   fs.unlinkSync(f);
@@ -89,8 +112,12 @@ const mp3 = x => {
 if (!isMainThread) {
   const all = await recipes();
   parentPort.on('message', k => {
-    const s = all[k],
-      { x, vol } = render(s),
+    const s = all[k];
+    if (s.cell) {
+      const { x, vol, len } = compose(s);
+      return parentPort.postMessage({ k, vol, len, n: x[0].length, data: workerData.listen ? wav(...x) : mp3(...x) });
+    }
+    const { x, vol } = render(s),
       data = workerData.listen ? wav(x) : mp3(x);
     parentPort.postMessage({ k, vol, n: x.length, rate: rate(x), data });
   });
@@ -123,11 +150,17 @@ if (!isMainThread) {
   } else {
     fs.mkdirSync(OUT, { recursive: true });
     const packs = {},
-      bin = {};
+      bin = {},
+      cells = {};
     for (const k of jobs) {
       const s = all[k],
-        m = done[k],
-        p = (packs[s.pack] = packs[s.pack] || { f: s.pack + '.bin', at: {} }),
+        m = done[k];
+      if (s.cell) {
+        fs.writeFileSync(path.join(OUT, s.id + '.mp3'), m.data);
+        cells[s.id] = { f: s.id + '.mp3', n: m.n, sr: 32000, vol: m.vol, len: +m.len.toFixed(6), pre: 0.14, bpm: s.q.bpm, beats: s.q.beats, rate: 24000 };
+        continue;
+      }
+      const p = (packs[s.pack] = packs[s.pack] || { f: s.pack + '.bin', at: {} }),
         b = (bin[s.pack] = bin[s.pack] || []),
         at = b.reduce((a, c) => a + c.length, 0),
         data = Buffer.from(m.data);
@@ -136,9 +169,8 @@ if (!isMainThread) {
       p.at[s.id] = [at, data.length, m.vol, s.q.lufs, m.n, m.rate, D.SR, s.q.loop || 0];
     }
     for (const p in bin) fs.writeFileSync(path.join(OUT, packs[p].f), Buffer.concat(bin[p]));
-    const f = path.join(OUT, 'index.json'),
-      old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {};
-    fs.writeFileSync(f, JSON.stringify({ packs, cells: old.cells || {} }));
+    const f = path.join(OUT, 'index.json');
+    fs.writeFileSync(f, JSON.stringify({ packs, cells }));
     console.log(jobs.length + ' sounds', Object.keys(bin).map(p => p + ' ' + Math.round(Buffer.concat(bin[p]).length / 1024) + ' KB').join(', '));
   }
 }
