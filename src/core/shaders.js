@@ -20,6 +20,11 @@ float web(vec2 s){float a=texture(uCau,s*.050+vec2(.010,.006)*uT).r,b=texture(uC
 // a roof of leaves lets the light through in holes, and the holes wander
 float roof(vec2 s){float n=texture(uCau,s*.021+uCur.xy*.03*sin(uT*.31)).b*.6+texture(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47)).a*.4;return mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w);}
 float cookie(vec3 p){vec2 s=seaP(p);float big=texture(uCau,s*.0075+vec2(.0021,-.0013)*uT).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.30+3.4*web(s))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
+// the same light for a shader that asks only where the sun reaches. It brings s=seaP(p) and the slopes of s, taken where every pixel passes, so the mip is the one texture() would choose
+float cookieG(vec2 s,vec2 x,vec2 y){float big=textureGrad(uCau,s*.0075+vec2(.0021,-.0013)*uT,x*.0075,y*.0075).g;
+ if(uCur.w>0.){float n=textureGrad(uCau,s*.021+uCur.xy*.03*sin(uT*.31),x*.021,y*.021).b*.6+textureGrad(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47),x.yx*.053,y.yx*.053).a*.4;big=(big+.17)*mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w)-.17;}
+ float a=textureGrad(uCau,s*.050+vec2(.010,.006)*uT,x*.050,y*.050).r,b=textureGrad(uCau,s.yx*.067-vec2(.008,.011)*uT,x.yx*.067,y.yx*.067).r;
+ return (.30+3.4*min(a,b))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
 float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b*3.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
 vec3 fogCol(vec3 d){float g=max(dot(d,uL),0.);return mix(uFogA,uFogB,clamp(pow(g,3.)*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*pow(g,24.)*.035;}
 // underside of the hanging sea
@@ -312,13 +317,15 @@ ${GORE.g}
  #ifdef REFL
  float sh=1.;float ck=.8;
  #else
- float sh=(nl>-wrap)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):0.;float ck=cookie(vP);
+ // in full shade the sea light adds nothing, whatever the surface: leave out its caustics and all its terms. Leaves that let light through still ask
+ vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);
+ float sh=(nl>-wrap)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):0.;float ck=0.;if(sh>0.||thr>0.)ck=cookieG(cs,csx,csy);
  #endif
- vec3 Lc=uLC*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
- col+=Lc*(df*dif/PI*3.1416*.32+max(nl,0.)*dggx(nh,a)*vsm(nv,max(nl,0.),a)*fsch(f0,vh)*.9);
- col+=Lc*sss*alb*pow(clamp(dot(V,-normalize(uL+N*.35)),0.,1.),3.)*.5;
- if(coat>0.){vec3 hc=H;float n1c=max(dot(Nc,uL),0.);col+=Lc*coat*n1c*dggx(clamp(dot(Nc,hc),0.,1.),ac)*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}
- col+=Lc*alb*fzr*(.25+.75*max(nl,0.))*.55;
+ if(sh>0.){vec3 Lc=uLC*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
+  col+=Lc*(df*dif/PI*3.1416*.32+max(nl,0.)*dggx(nh,a)*vsm(nv,max(nl,0.),a)*fsch(f0,vh)*.9);
+  col+=Lc*sss*alb*pow(clamp(dot(V,-normalize(uL+N*.35)),0.,1.),3.)*.5;
+  if(coat>0.){float n1c=max(dot(Nc,uL),0.);col+=Lc*coat*n1c*dggx(clamp(dot(Nc,H),0.,1.),ac)*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}
+  col+=Lc*alb*fzr*(.25+.75*max(nl,0.))*.55;}
  #ifndef REFL
  if(thr>0.){float sb=shadowAt(vP+uL*.30,Ng,1.,gl_FragCoord.xy);float bk=max(-nl,0.);col+=uLC*ck*sb*alb*thr*(.42*bk+1.5*pow(clamp(dot(-V,uL),0.,1.),10.)*bk+.10);}
  #endif
