@@ -85,6 +85,10 @@ Scroll a long page or swipe through a list of answers. With keys or a controller
 
 **Your own light.** Where you drown, a light stays behind. Walk through it for one more drink and a burning anchor.
 
+## Ring the bell
+
+Rest at a beacon beyond the first shore and choose **Ring the bell**. The drowned come up in waves for as long as you can stand. After each wave, take one of three gifts or stop with the nacre you have earned. Drown and it is lost. Walk away and you keep it. The beacon remembers your deepest toll, and the fifth leaves something behind.
+
 ## What it needs
 
 A phone or computer from the last six years or so and a current browser: Safari 16.4 or later, Chrome, Edge or Firefox.

@@ -113,6 +113,7 @@
   "game/logbook",
   "game/offers",
   "game/senses",
+  "game/toll",
   "game/travel",
   "ui/letters",
   "ui/input",

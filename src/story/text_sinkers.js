@@ -149,6 +149,19 @@ if (typeof Sinkers !== 'undefined') {
       },
     },
   });
+  add('clapper', {
+    name: 'Cold Clapper',
+    text: 'The bell rang five times. This is what was doing the ringing.',
+    rule: 'Killing a foe sets your anchor burning for 5 seconds.',
+    where: 'none',
+    found: 1,
+    bound: 1,
+    on: {
+      kill(d, p) {
+        p.heat = max(p.heat, 5);
+      },
+    },
+  });
   add('ticket', {
     name: 'Ticket, Child, One Way',
     text: 'Corrow never clipped her ticket.',

@@ -17,7 +17,7 @@ Object.assign(G, {
     let best = null,
       text = null,
       bs = 1e9;
-    if (!this.cut && !p.dead && p.state === 'move' && !this.combat)
+    if (!this.cut && !p.dead && p.state === 'move' && !this.combat && !Toll.on)
       for (const o of this.offers) {
         const d = dist2(o.p, p.pos);
         if (o.near ? !o.near(p) : d > o.r || abs((o.p[1] || 0) - p.pos[1]) > 2.6) continue;

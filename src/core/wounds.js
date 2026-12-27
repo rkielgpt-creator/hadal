@@ -1600,7 +1600,11 @@ const Wounds = {
       const i = this.hides.indexOf(h);
       if (i >= 0) this.hides.splice(i, 1);
     }
-    for (const b of this.blows) if (b.on && b.foe === f) b.end();
+    for (const b of this.blows)
+      if (b.on && b.foe === f) {
+        b.w = b.sever = null; // the hide is gone: nothing is left to open or to come off
+        b.end();
+      }
     f.hides = null;
   },
   // sweep an edge from (a0,b0) to (a1,b1) through one body. Leaves what it met in gHu…; returns how many of the K moments touched

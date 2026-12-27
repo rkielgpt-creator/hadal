@@ -105,8 +105,8 @@ Object.assign(G, {
       yaw = at.yaw || 0;
     p.reset(at.p || [at.x, 0, at.z], yaw);
     if (this.script.placed) this.script.placed(at);
-    if (at.hp) p.hp = p.ghost = at.hp;
-    if (at.flask !== undefined) p.flask = at.flask;
+    if (at.hp) p.hp = p.ghost = min(at.hp, p.maxHp);
+    if (at.flask !== undefined) p.flask = min(at.flask, p.maxFlask);
     this.fresh = true;
     this.cam.yaw = at.cam === undefined ? yaw : at.cam;
     this.cam.pitch = 0.12;
