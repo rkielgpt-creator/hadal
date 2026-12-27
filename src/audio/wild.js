@@ -65,7 +65,14 @@ Object.assign(Snd, {
     thudIron: [[0, 0.8]],
   },
   stirred(name, p, v) {
-    if (this.natural(p)) for (const [t, k] of this.STIRS[name]) t ? this.after(t, () => this.crunch(p, v * k, 0.86)) : this.crunch(p, v * k, 0.86);
+    const lies = this.natural(p);
+    this.STIRS[name].forEach(([t, k], i) => {
+      const f = () => {
+        if (lies) this.crunch(p, v * k, 0.86);
+        if (!(this.lean && i & 1)) this.through(p, v * k, 0.84, 0.8);
+      };
+      t ? this.after(t, f) : f();
+    });
   },
   // is it ground, and not planks, ropes or water? Terraces and steps are made of ground too
   natural(p) {
