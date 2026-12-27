@@ -94,7 +94,7 @@ Object.assign(UI, {
       foot: `<span class="nc mine">${Growth.nacre}</span>`,
       build: m => {
         const list = [
-          b.id === 'shoal.first' && ['Skip ahead', 'To the road past Ondrel’s house', () => {
+          b.id === 'shoal.first' && ['Skip ahead', 'Past Ondrel’s house', () => {
             up();
             G.followCurrent();
           }],
@@ -106,7 +106,8 @@ Object.assign(UI, {
             Toll.start(b);
           }],
           ['The chart', '', () => this.chart()],
-          ['Wick’s lost pages', Logbook.count() + ' of 3 brought back to him', () => this.wickLog()],
+          // nobody has heard of Wick before they have met him, or found something of his
+          (Story.F['wick.met'] || Story.held().length || Logbook.count()) && ['Wick’s lost pages', Logbook.count() + ' of 3 given back', () => this.wickLog()],
           this.book && ['The book', 'How to play, and more', () => this.book()],
         ].filter(Boolean);
         m.innerHTML = `<nav class="hang">${list.map(([t, s]) => `<button><span>${t}</span>${s ? `<small>${s}</small>` : ''}</button>`).join('')}</nav>`;

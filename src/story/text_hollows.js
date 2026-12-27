@@ -1,4 +1,4 @@
-// ───────────────────────── the fourteen: names, and the last page of each sounding book ─────────────────────────
+// ───────────────────────── the fourteen: names, and the last page of each notebook ─────────────────────────
 // Keys are the Hollow seat's. n = the order they should be met in (innocent first). at: 'bight' is only ever there, 'late' only after the cut.
 // Each page says who they were and what they were good at, and then the moment when they noticed that there was nobody left inside the coat
 const HOLLOW_BOOK = {
@@ -66,14 +66,14 @@ const HOLLOW_BOOK = {
   last: {
     n: 12,
     at: 'late',
-    name: 'Name unpicked',
+    name: 'No name in the collar',
     last: 'Fifty-nine fathoms. The voice on my rope has stopped answering me. I can hear her further along the road, being kind to somebody else.\nI don’t know what I did wrong. I’d like to ask her.',
   },
   rafe: {
     n: 13,
     at: 'late',
     name: 'Rafe Ellery',
-    last: 'A hundred fathoms. She said that there was no more rope. I told her that it was all right, and I untied myself.\nI’ve walked a long way since then, and there’s still plenty of room to go on. I wish I’d left her the lamp.',
+    last: 'A hundred fathoms. She said that there was no more rope. I told her that it was all right, and I untied myself.\nI’ve walked a long way since then, and there’s still plenty of room to go on. I wish I’d left her my lantern.',
   },
 };
 

@@ -52,7 +52,7 @@ UI.wickLog = function () {
     };
   this.screen({
     title: "Wick's lost pages",
-    say: count === 3 ? 'You’ve given Wick all three pages, and he has sewn them back into the book.' : 'You’ve given back ' + count + ' of 3. There’s one in the Shoal, one in the Parish and one in the Kelp.',
+    say: count === 3 ? 'You’ve given Wick all three pages, and he has sewn them back into the book.' : (count ? 'You’ve given back ' + count + ' of 3.' : 'You haven’t given him any of them yet.') + ' There’s one in the Shoal, one in the Parish and one in the Kelp.',
     build: m => {
       const s = Sinkers.defs.dividers;
       m.innerHTML = '<div class="lights">' + Logbook.leaves.map(leaf =>

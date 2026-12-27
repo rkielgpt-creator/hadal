@@ -279,22 +279,22 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 9 }, [
 ]);
 
 // pages: kind 'page', in the clerk’s small square hand
-Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house log', fixed: 1 }, [
+Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house diary', fixed: 1 }, [
   {
     id: 'page.parish',
-    title: 'Winch-house log, the cat',
+    title: 'Winch-house diary, about the cat',
     where: 'parish',
     text: 'Light wind. Kit went down at nine and came back at four. All well.\nIsaude has tied a teaspoon to the rope, to mark fifty fathoms. That makes five markers.\nSomebody has been sick in the candle wax. Isaude says that it wasn’t Kettle. There were only three of us in the room, and one of us was the cat.',
   },
   {
     id: 'page.kelp',
-    title: 'Winch-house log, the tune',
+    title: 'Winch-house diary, about the rope',
     where: 'kelp',
     text: 'Strong wind. Kit went down at eight. When the wind is strong, the rope hums. It’s always the same tune, and it has a very pretty ending.\nIsaude has asked me to write down that it’s the rope that hums, and not her.\nI never said that it was her.',
   },
   {
     id: 'page.vents',
-    title: 'Winch-house log, the rule',
+    title: 'Winch-house diary, about the rule',
     where: 'shoal',
     text: 'I weighed Kit in his coat. 228 pounds. The coat weighs 72 pounds by itself.\nThe rule says that if the weight on the rope is not the diver’s weight, something else has got hold of it, and Isaude has to cut it. Nobody is to blame her for that.\nKit asked who made that rule. “Somebody who never had to do it,” said Isaude.',
   },
@@ -331,7 +331,7 @@ Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house log', fixed: 
         { t: 'The chart', say: ['wick.f.chart'], set: { 'wick.lit': 'chart' }, cue: 'wickLit', go: 'gate2' },
         { t: 'The sea', say: ['wick.f.sea'], set: { 'wick.lit': 'sea' }, cue: 'wickLit', go: 'gate2' },
         { t: 'Let him look at you', say: [{ pick: ['wick.f.you', 'wick.f.you2'] }], set: { 'wick.lit': 'you' }, cue: 'wickLit', go: 'gate2' },
-        { t: 'Keep the lamp down', say: ['wick.f.no'], go: 'nameOnce' },
+        { t: 'Keep your lantern down', say: ['wick.f.no'], go: 'nameOnce' },
       ],
     },
     { id: 'gate2', say: ['wick.f4'], go: 'nameOnce' },
@@ -422,7 +422,7 @@ Story.add({ who: '', on: 'read', kind: 'page', title: 'Winch-house log', fixed: 
     {
       id: 'hub',
       ask: [
-        { t: 'Hold up your lamp', needs: 'region:unsounded wick.best !wick.lit', go: 'gate1' },
+        { t: 'Hold up your lantern', needs: 'region:unsounded wick.best !wick.lit', go: 'gate1' },
         {
           t: () => 'Give him the ' + Logbook.leaves.find(l => l.key === Story.held()[0]).short + ' page',
           needs: 'page.held',

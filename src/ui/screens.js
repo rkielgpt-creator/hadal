@@ -20,7 +20,7 @@ Object.assign(UI, {
   },
   // ───────────────────────── title ─────────────────────────
   titleHtml: () =>
-    `<div id="title" class="lay off">${MARK()}<p class="tag">The sea did not drain. It rose.</p><div class="menu"><button class="go" id="go" data-first></button><p class="on" id="on"></p><div class="three">${[
+    `<div id="title" class="lay off">${MARK()}<p class="tag">One night, the sea rose into the sky.</p><div class="menu"><button class="go" id="go" data-first></button><p class="on" id="on"></p><div class="three">${[
       ['fresh', 'begin', 'New descent'],
       ['lines', 'kept', 'Descents'],
       ['sets', 'gear', 'Settings'],
