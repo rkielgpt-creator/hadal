@@ -115,8 +115,6 @@ M.sky_parish = () => {
   for (const [a, D] of [[232, 160], [238, 171], [246, 163], [252, 178]]) { R.at(a, D, -2); for (const x of [-7, 0, 7]) R.pole([x, 0, 0], [x + 0.3, 11, 0], 0.32, 0.26, wood(x + 9)); R.pole([-8.5, 10.6, 0], [8.5, 11.2, 0], 0.28, 0.28, wood(3)); R.net(6, 3, (p, q) => { const x = (p / 6) * 14 - 7; return [[x, 10.7 - q * (1.9 + 0.5 * sin(p * 2.1)), 0.2 * sin(p + q)], [0, 0.2, -1]]; }, (p, n) => ({ c: [0.2, 0.2, 0.17], sway: 0.02 * (11 - p[1]) })); }
   // the frames of the sea's bells, one behind another
   for (const [a, D, s] of [[-32, 212, 1], [97, 232, 2], [203, 168, 3], [262, 214, 4], [292, 186, 5]]) { R.at(a, D, 0); seabell(R, [0.2, 0.19, 0.17], BRONZE, { s, bell: 1 + 0.15 * (s % 3) }); }
-  const m = R.mesh();
-  console.log(`  sky_parish: ${m.idx.length / 3} triangles, ${m.lay.length} vertices`);
-  return m;
+  return R.pack('sky_parish');
 };
 export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, f()]));

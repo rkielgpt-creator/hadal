@@ -11,7 +11,7 @@ function kiln(R, a, D, y, h, s) {
   R.at(a, D, y);
   const w = h * 0.42;
   stack(R, [[0, w], [h * 0.16, w * 0.97], [h * 0.34, w * 0.8], [h * 0.52, w * 0.52], [h * 0.66, w * 0.34], [h * 0.97, w * 0.27], [h, w * 0.33]], BRICK, { s, sides: 12, glow: 0.8 });
-  for (const v of [0.17, 0.35]) R.turned([[0, 0.01], [0.01, 0.35], [0.7, 0.35], [0.71, 0.01]].map(([u, r]) => [h * v + u, w * lerp(0.98, 0.8, (v - 0.17) / 0.18) + r]), 12, iron(s));
+  for (const v of [0.17, 0.35]) R.turned([[-0.4, 0.3], [0.5, 0.3]].map(([u, r]) => [h * v + u, w * lerp(0.98, 0.8, (v - 0.17) / 0.18) + r]), 12, iron(s));
   const z = -w * 0.99;
   R.board([[-w * 0.36, 0], [w * 0.36, 0], [w * 0.36, h * 0.15], [w * 0.2, h * 0.23], [-w * 0.2, h * 0.23], [-w * 0.36, h * 0.15]], iron(s + 2), { z: z - 0.5, d: 1.4 });
   R.pane(0, 0, w * 0.5, h * 0.19, FIRE, { z: z - 0.6, glow: 1, code: 0.05 + 0.02 * (s % 5), tip: 0.45 });
@@ -24,7 +24,7 @@ function chimney(R, a, D, h, s, { smoke = true, y = -2 } = {}) {
   R.at(a, D, y);
   const w = 1.5 + h * 0.028;
   stack(R, [[0, w * 1.5], [h * 0.07, w * 1.45], [h * 0.09, w * 1.12], [h * 0.5, w * 0.94], [h * 0.93, w * 0.8], [h * 0.94, w * 1.02], [h, w * 1.06]], hash(s, 1, 9) < 0.5 ? BRICK : IRON, { s, sides: 9, glow: 0.45 });
-  for (let i = 1; i < 6; i++) R.turned([[0, 0.02], [0, 0.22], [0.5, 0.22], [0.5, 0.02]].map(([u, r]) => [h * i * 0.155 + u, w * lerp(1.1, 0.82, i / 6) + r]), 9, iron(s + i));
+  for (let i = 1; i < 6; i++) R.turned([[-0.4, 0.22], [0.4, 0.22]].map(([u, r]) => [h * i * 0.155 + u, w * lerp(1.1, 0.82, i / 6) + r]), 9, iron(s + i));
   for (const q of [-1, 1]) R.rope([q * w * 0.8, h * 0.72, 0], [q * h * 0.32, 0, 0], 0.12, iron(3));
   if (smoke) plume(R, [0, h - 1, 0], w * 0.95, w * 4.6, SMOKE, { h: 30, drift: 20, s, fire: 0.7 });
 }
@@ -91,7 +91,7 @@ M.sky_vents = () => {
   crane(R, 8.8, 160, 22, -11, 5);
   crane(R, 35.5, 182, 25, 15, 8);
   // the smokers on the ridge: they burn at their heads, and down their cracks
-  const smoker = (a, D, h, s, y = 0) => { R.at(a, D, y - 3); const hot = (v, k) => { const g = clamp(smooth(0.82, 1, v) * 0.9 + (hash(k, s, 21) > 0.84 ? 0.55 * smooth(0.95, 0.2, v) : 0)); return { glow: g, code: 0.02 + 0.03 * (s % 6), ...(g > 0.02 ? { c: mix(SLAG, FIRE, g) } : {}) }; }; crag(R, h, h * 0.3, SLAG, { s, top: 0.3, rows: 8, sides: 7, rough: 0.34, look: hot }); if (hash(s, 5, 3) < 0.75) crag(R, h * 0.6, h * 0.2, SLAG, { s: s + 40, top: 0.35, rows: 5, sides: 6, x: h * 0.17 * (s % 2 ? 1 : -1), look: hot }); if (hash(s, 7, 3) < 0.6) plume(R, [0, h - 4, 0], h * 0.05, h * 0.26, SMOKE, { h: 34, drift: 16, s, fire: 1 }); };
+  const smoker = (a, D, h, s, y = 0) => { R.at(a, D, y - 3); const hot = (v, k) => { const g = clamp(smooth(0.82, 1, v) * 0.9 + (hash(k, s, 21) > 0.84 ? 0.55 * smooth(0.95, 0.2, v) : 0)); return { glow: g, code: 0.02 + 0.03 * (s % 6), ...(g > 0.02 ? { c: mix(SLAG, FIRE, g) } : {}) }; }; crag(R, h, h * 0.3, SLAG, { s, top: 0.3, rows: 6, sides: 7, ledges: 4, rough: 0.34, look: hot }); if (hash(s, 5, 3) < 0.75) crag(R, h * 0.6, h * 0.2, SLAG, { s: s + 40, top: 0.35, rows: 4, sides: 5, x: h * 0.17 * (s % 2 ? 1 : -1), look: hot }); if (hash(s, 7, 3) < 0.6) plume(R, [0, h - 4, 0], h * 0.05, h * 0.26, SMOKE, { h: 34, drift: 16, s, fire: 1 }); };
   i = 0;
   for (let a = 46; a < 322; a += 7.5) { i++; const k = hash(i, 1, 13); if (k < 0.18) continue; smoker(a + 5 * hash(i, 2, 13), 172 + 46 * hash(i, 3, 13), lerp(14, 36, hash(i, 4, 13) ** 1.6), i, 2); }
   // a mountain of slag that is still being poured, with the metal running down it
@@ -106,8 +106,6 @@ M.sky_vents = () => {
   for (let k = 0; k < 14; k++) { const a = 196 + k * 3.9, D = 158, w = (3.9 / 360) * TAU * D; R.at(a, D, -3); for (const s of [-1, 1]) R.pole([s * 1.9, 0, 0], [s * 0.7, 14, 0], 0.34, 0.28, iron(k)); R.pole([-1.5, 5, 0], [1.1, 10, 0], 0.18, 0.18, iron(k + 2)); if (k < 13) { R.pole([0, 14.2, 0], [w, 14.2, 0], 0.4, 0.4, iron(k + 3), 4); R.rope([0, 13.6, 0], [w, 13.6, 0], 0.16, iron(4), -1.5, 4); } if ([5, 6, 7].includes(k)) { R.board([[-2, 15], [2, 15], [2.7, 17.4], [-2.7, 17.4]], iron(k + 6), { z: -1.4, d: 2.6 }); if (k === 7) R.pane(3.2, 15.6, 0.8, 1, HOT, { glow: 1, code: 0.05 }); else R.board([[-2.2, 17.4], [2.2, 17.4], [0.4, 18.8]], () => ({ c: FIRE, glow: 0.7, code: 0.08 }), { z: -1 }); } }
   // the bells that are done
   for (const [a, D, s] of [[52, 226, 1], [84, 186, 2], [168, 206, 3], [258, 196, 4], [286, 222, 5], [330, 206, 6]]) { R.at(a, D, 0); seabell(R, [0.19, 0.17, 0.17], BRONZE, { s, bell: 1.1 }); }
-  const m = R.mesh();
-  console.log(`  sky_vents: ${m.idx.length / 3} triangles, ${m.lay.length} vertices`);
-  return m;
+  return R.pack('sky_vents');
 };
 export default () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, f()]));

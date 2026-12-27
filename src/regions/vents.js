@@ -65,7 +65,6 @@
       { kind: 'embers', n: 2.8, patch: [0.3, 0.04, 0.42], zone: [0.5, 1, 1], foot: 0.9, s: [1, 1.8], low: 0.8, keep: 2.5 },
     ],
     kit,
-    far: { m: 'ven_far', s: 1.7, y: -2 },
     look: {
       L: [0.42, 0.72, -0.35],
       LC: [2.2, 2.6, 3.2], // cold light from above, which gives the black rock its shape

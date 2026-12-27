@@ -58,7 +58,8 @@
     name: 'The Long Kelp',
     sub: 'A graveyard that grows up to the sea',
     order: 2,
-    packs: ['env_kelp1', 'env_kelp2'],
+    packs: ['env_kelp1', 'env_kelp2', 'sky_kelp'],
+    skyline: { m: 'sky_kelp', haze: [0.1, 0.0024, 0.3, 0.12], lamp: [[30.6, 32.7, 128.4], [-34.4, 27.7, 137.8], 5.4], dark: () => !!G.did.kelp }, // the sisters' lamp goes to and fro on its line, until they rest
     chain: ['kelp.lead', [2, 3], 'kelp.hand', [2, 3], 'kelp.wayup', [2, 3], 'kelp.twolight'],
     rooms: { fight: 4, quiet: 2.2, vista: 1, treasure: 1 },
     foes: { chorister: 3, hollow: 3, hound: 3, fencer: 1.2, mourner: 0.8, sisters: 0 },
@@ -85,7 +86,6 @@
       { kind: 'cups', n: 3.4, patch: [0.6, 0.1, 0.45], zone: [0.6, 1, 0.8], foot: 1.6, s: [0.9, 1.7], low: 0.9, keep: 1.5 },
     ],
     kit,
-    far: { m: 'kel_twolight', s: 1.6, y: -1 },
     look: {
       L: [0.22, 0.8, 0.56],
       LC: [5.2, 4.9, 2.8],

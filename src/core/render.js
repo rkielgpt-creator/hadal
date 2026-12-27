@@ -584,7 +584,7 @@ const R = {
       gl.frontFace(gl.CW);
       this.tally('refl', () => {
         this.drawScene('r', VP2, eR, 0.0);
-        Skyline.draw(VP2, eR);
+        Skyline.draw(VP2, eR, true);
       });
       gl.frontFace(gl.CCW);
       gl.disable(gl.CULL_FACE);
@@ -660,6 +660,7 @@ const R = {
       .set('uZ', this.main.d)
       .set('uNF', c.near, c.far)
       .set('uTan', tx, ty)
+      .set('uVeil', Skyline.veil)
       .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
     const color = this.addUp(c, J);
