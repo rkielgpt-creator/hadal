@@ -544,12 +544,142 @@ class Skel {
     vcopy(this.P[c], W);
     return this.P[c];
   }
+  // an elbow or knee b that has come down below height y: the limb is turned about the line from a to c, as little as it takes, until it is clear.
+  // Returns which way it points then, or nothing if it was clear
+  raise(a, b, c, y) {
+    const P = this.P,
+      S = P[a],
+      E = P[b];
+    if (E[1] >= y) return null;
+    const n = vnorm(vsub(P[c], S)),
+      e = vsub(E, S),
+      C = vmad(S, n, vdot(e, n)),
+      x = vsub(E, C),
+      z = vcross(n, x),
+      up = hypot(x[1], z[1]);
+    if (up < 1e-3) return null;
+    const top = atan2(z[1], x[1]),
+      wide = acos(clamp((y - C[1]) / up, -1, 1)),
+      t = abs(top) <= wide ? 0 : top - sign(top) * wide;
+    if (!t) return null;
+    const pole = vmad(vmul(x, cos(t)), z, sin(t));
+    this.limb(a, b, c, P[c].slice(), pole);
+    return pole;
+  }
   // world position of a point given where it was in the rest pose, riding on bone i
   attach(i, p) {
     return vadd(this.P[i], qrot(this.R[i], vsub(p, this.b[i])));
   }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
+  }
+}
+
+// ───────── two arms on a body that is no Humanoid. They find their elbows, turn their wrists and go round things as the hero's do (see reachGrip in core/anim.js)
+class Arms {
+  // sk: a Skel whose first bones come in a person's order: 1 hips, 3 chest, 6 7 8 9 the left collarbone, arm, forearm and hand, 10 11 12 13 the right ones
+  // grips: for the left hand and the right, as modelled: the middle of the fist, and which way a shaft in it runs, out past the thumb
+  // room: how near the spine an elbow likes to be
+  constructor(sk, grips, room) {
+    const b = sk.b;
+    this.sk = sk;
+    this.P = sk.P;
+    this.R = sk.R;
+    this.yaw = 0; // which way the body faces: keep it up to date
+    this.len = { ua: vdist(b[7], b[8]), fa: vdist(b[8], b[9]) };
+    this.room = room;
+    this.bulk = new Bulk(); // what they go round: fill it before they reach
+    this.pit = new Bulk();
+    this.floor = -Infinity; // and what they stay above
+    this.arms = grips.map(([g, z], i) => {
+      const u = i ? 11 : 7,
+        a = vnorm(vsub(b[u + 1], b[u])),
+        f = vnorm(vsub(b[u + 2], b[u + 1])),
+        n = vnorm(vcross(a, f)),
+        nf = across(n, f),
+        arm = { a, b: f, qa: qconj(qbasis(a, n, vcross(a, n))), qb: qconj(qbasis(f, nf, vcross(f, nf))) };
+      bindGrip(arm, b[u + 2], g, z);
+      arm.far = this.len.ua + this.len.fa + arm.palm;
+      return arm;
+    });
+  }
+  // the fist of arm i (0 left, 1 right) to G. dir: the way a shaft in it runs; hold: 1 closed round one, 0 loose, and then it turns toward dir as far as a
+  // forearm turns; pole: where the pose has the elbow. Returns where the middle of the fist got to
+  reach(i, G, dir, pole, dt, hold = 1) {
+    const { sk, P, R } = this,
+      cl = i ? 10 : 6,
+      ua = cl + 1,
+      arm = this.arms[i],
+      S0 = sk.attach(3, sk.b[ua]),
+      far = vdist(G, S0);
+    if (far > arm.far) G = vlerp(S0, G, arm.far / far);
+    if (G[1] < this.floor + 0.085) G = [G[0], this.floor + 0.085, G[2]]; // the knuckles of a fist
+    // the shoulder rises and rolls toward where the hand goes
+    const aim = vnorm(vsub(G, S0));
+    P[cl] = sk.attach(3, sk.b[cl]);
+    R[cl] = qmul(qslerp(Q(), qfromTo(qrot(R[3], arm.a), aim), 0.22 + 0.16 * sat(aim[1] * 1.4)), R[3]);
+    const got = reachGrip(this, i, G, sk.attach(cl, sk.b[ua]), dir, pole, dt, hold, dir);
+    this.clear(i);
+    return got;
+  }
+  // half of what the hand turns is the forearm's: put back after a limb has been bent anew
+  share(i) {
+    const { b, was } = this.arms[i],
+      R = this.R,
+      fa = i ? 12 : 8;
+    R[fa] = qmul(R[fa], qaxis(b[0], b[1], b[2], was.share));
+  }
+  // its elbow off the floor
+  clear(i) {
+    const u = i ? 11 : 7;
+    if (this.sk.raise(u, u + 1, u + 2, this.floor + 0.045)) this.share(i);
+  }
+  // and then the open hand turned to q, as far as a wrist bends (most, radians). at: the arm follows until point p of the hand, as modelled, is there, or k of the way.
+  // way: from its wrist to the pads of its fingers, as modelled: they go round whatever is in the way, r clear of it. k and r shrink as it closes on something it holds
+  lay(i, q, { most = 0.9, at, p, k = 1, way, r = 0 } = {}) {
+    const { sk, P, R, yaw } = this,
+      u = i ? 11 : 7,
+      fa = u + 1,
+      h = u + 2,
+      S = P[u],
+      own = R[h],
+      W0 = P[h],
+      arm = this.arms[i],
+      pole = vsub(P[fa], vlerp(S, W0, 0.5)),
+      f0 = vnorm(vsub(W0, P[fa])),
+      side = i ? -1 : 1,
+      fw = rotY([0.6 * side, -0.1, 0.8], yaw), // the way out for a hand that finds itself in the middle of something
+      pit = this.pit;
+    pit.clear();
+    pit.put(S, S, this.len.ua * 0.62); // it does not go through its own shoulder either
+    let f = null,
+      hand = own;
+    const low = this.floor + 0.02 + r * 0.5;
+    for (let n = 0; ; n++) {
+      // from where the forearm has it
+      const from = f ? qmul(qfromTo(f0, f), own) : own,
+        a = 2 * acos(min(1, abs(from[0] * q[0] + from[1] * q[1] + from[2] * q[2] + from[3] * q[3])));
+      hand = a > most ? qslerp(from, q, most / a) : q;
+      if (n === 2 || (!at && !way)) break;
+      let W = at ? pit.off(vlerp(W0, vsub(at, qrot(hand, vsub(p, sk.b[h]))), k), 0, fw, 0.05) : W0;
+      if (way) {
+        const w = qrot(hand, way);
+        for (const e of [1, 0.5, 0]) {
+          const v = vmad(W, w, e),
+            c = this.bulk.off(v, r, fw);
+          if (c !== v) W = vadd(W, vsub(c, v));
+          if (c[1] < low) W = [W[0], W[1] + low - c[1], W[2]];
+        }
+      }
+      if (W === W0) break;
+      W = sk.limb(u, fa, h, W, pole);
+      f = vnorm(vsub(W, P[fa]));
+    }
+    if (f) {
+      this.share(i);
+      this.clear(i);
+    }
+    R[h] = hand;
   }
 }
 
