@@ -34,7 +34,7 @@ const Wild = {
       at = this.dark(n, f);
     if (!at) return;
     const L = World.live.get(n.id).r.solids,
-      band = { n, set: [], list: [], out: false },
+      band = { n, set: [], list: [], out: false, fled: -9 },
       grown = many ? 2 : 1,
       young = many ? 7 : WILD.few[0] + floor(f(90) * (WILD.few[1] - WILD.few[0] + 1));
     for (let i = 0; i < grown + young; i++) {
@@ -209,7 +209,9 @@ const Wild = {
       q = [j.p[0] + sin(a) * 3, j.p[1] + 1.3, j.p[2] + cos(a) * 3];
     j.to = q;
     j.v = vadd(j.v, [sin(a) * 1.5, 0.9, cos(a) * 1.5]);
-    if (told) return;
+    // the first of them raises the alarm for all
+    if (told || G.time - j.band.fled < 2) return;
+    j.band.fled = G.time;
     Snd.play('jellyFright', { p: j.p, r: 1.2 - 0.9 * j.r });
     if (from === G.player.pos) Answer.tell('wildFright', 'You’ve frightened the jellyfish', 'They flash when you run or strike near them, and foes come to look. Wait in the dark, and they come back.');
     Bus.emit('fright', { p: j.p.slice(), j });

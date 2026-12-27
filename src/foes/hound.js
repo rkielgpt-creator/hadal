@@ -58,7 +58,7 @@ class Hound extends Beast {
       stagger: 2.6,
       noticeT: 0.95,
       speed: { walk: 1.6, run: 5.6, side: 3.2, back: 2.3, accel: 15, turn: 7.5 },
-      mind: { near: 0.9, ring: 3.2, eyes: { range: 14, wide: 1.9, dark: 0.8 }, react: 0.22, temper: { bold: 0.62, patient: 0.3, cunning: 0.5, fear: 0.45, tempo: 1.08 }, plans: HND_PLANS },
+      mind: { near: 0.9, ring: 3.2, eyes: { range: 14, wide: 1.9, dark: 0.6 }, react: 0.22, temper: { bold: 0.62, patient: 0.3, cunning: 0.5, fear: 0.45, tempo: 1.08 }, plans: HND_PLANS },
       maxRun: 2,
       ...o,
       mesh: 'hound',
