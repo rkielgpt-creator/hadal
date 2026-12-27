@@ -340,6 +340,8 @@ class Walker extends Creature {
       stride: s => strideLen(s, this.gait),
       lift: [0.075 * this.gait.lift, 0.2 * this.gait.lift],
       toe: 0.12,
+      stagger: 0.1,
+      span: (this.rig.len.th + this.rig.len.sh) * 0.5,
       onStep: (i, f, k) => this.step(i, f, k),
       ...(o.steps || {}),
     });

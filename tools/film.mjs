@@ -115,7 +115,7 @@ try {
           R.dof = [d, d, 0, 1];
           R.fresh = 1;
           const was = [R.exp, R.fogD];
-          if (s.light !== false) (R.exp *= 1.7), (R.fogD *= 0.3); // the sea is dark: enough light to judge a pose by
+          if (s.light !== false) (R.exp *= 1.7 * (s.lamp || 1)), (R.fogD *= 0.3); // the sea is dark: enough light to judge a pose by
           for (let j = 0; j < 2; j++) R.render(b.pos);
           [R.exp, R.fogD] = was;
           cx.drawImage(App.cv, (k % cols) * w, Math.floor(k / cols) * h);
