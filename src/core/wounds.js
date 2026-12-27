@@ -436,7 +436,40 @@ function edgeNear(S, K, x, y, z, r) {
   }
   return false;
 }
+// Which way each moment's edge runs is the same for every triangle, so it is worked out once; and a triangle whose box lies clear of the box
+// around the whole sweep (by more than any rounding could matter: 2 mm) cannot be met at any moment, and is not asked forty times.
+const gEd = new Float64Array(SWEEP * 3);
 function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip) {
+  let lx = Infinity,
+    ly = Infinity,
+    lz = Infinity,
+    hx = -Infinity,
+    hy = -Infinity,
+    hz = -Infinity;
+  for (let k = 0; k < K; k++) {
+    const o = k * 6,
+      e = k * 3;
+    gEd[e] = L[o + 3] - L[o];
+    gEd[e + 1] = L[o + 4] - L[o + 1];
+    gEd[e + 2] = L[o + 5] - L[o + 2];
+    for (let c = o; c < o + 6; c += 3) {
+      const x = L[c],
+        y = L[c + 1],
+        z = L[c + 2];
+      if (x < lx) lx = x;
+      if (x > hx) hx = x;
+      if (y < ly) ly = y;
+      if (y > hy) hy = y;
+      if (z < lz) lz = z;
+      if (z > hz) hz = z;
+    }
+  }
+  lx -= 0.002;
+  ly -= 0.002;
+  lz -= 0.002;
+  hx += 0.002;
+  hy += 0.002;
+  hz += 0.002;
   for (let j = from; j < to; j++) {
     const t = tb[j],
       i0 = ix[t] * 3,
@@ -456,6 +489,15 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
       d2 = nx * x2 + ny * y2 + nz * z2 - nd;
     if ((d0 > mar && d1 > mar && d2 > mar) || (d0 < -mar && d1 < -mar && d2 < -mar)) continue;
     if (skip && skip[ix[t]]) continue;
+    if (
+      (x0 < lx && x1 < lx && x2 < lx) ||
+      (x0 > hx && x1 > hx && x2 > hx) ||
+      (y0 < ly && y1 < ly && y2 < ly) ||
+      (y0 > hy && y1 > hy && y2 > hy) ||
+      (z0 < lz && z1 < lz && z2 < lz) ||
+      (z0 > hz && z1 > hz && z2 > hz)
+    )
+      continue;
     const ax = x1 - x0,
       ay = y1 - y0,
       az = z1 - z0,
@@ -464,12 +506,13 @@ function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip
       bz = z2 - z0;
     for (let k = 0; k < K; k++) {
       const o = k * 6,
+        e = k * 3,
         ox = L[o] - x0,
         oy = L[o + 1] - y0,
         oz = L[o + 2] - z0,
-        dx = L[o + 3] - L[o],
-        dy = L[o + 4] - L[o + 1],
-        dz = L[o + 5] - L[o + 2],
+        dx = gEd[e],
+        dy = gEd[e + 1],
+        dz = gEd[e + 2],
         px = dy * bz - dz * by,
         py = dz * bx - dx * bz,
         pz = dx * by - dy * bx,

@@ -14,6 +14,7 @@ const Opt = {
     text: 1,
     q: 'auto',
     rate: 0,
+    fps: 60, // pictures a second: 60, 30 (cooler), or 0 for as many as the screen shows
     bright: 1,
     shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1,
     flash: 1,
@@ -41,6 +42,7 @@ const Opt = {
     this.v = { ...this.def };
     for (const k in this.def) if (kept[k] !== undefined && typeof kept[k] === typeof this.def[k]) this.v[k] = kept[k];
     this.v.q = [0, 1, 2].includes(kept.q) ? kept.q : 'auto';
+    if (![0, 30, 60].includes(this.v.fps)) this.v.fps = 60;
     // the very first release kept only one thing: whether the sound was off
     if (kept.mute === undefined)
       try {
@@ -82,6 +84,7 @@ const Opt = {
       App.setPx(v === 'auto' ? App.auto0 : v);
     },
     rate: v => App.showRate(!!v),
+    fps: v => App.setRate(v),
     bright: v => (R.exp0 = v),
     shake: v => (G.calm = v),
     wounds: v => typeof Wounds !== 'undefined' && Wounds.setLevel && Wounds.setLevel(['none', 'less', 'full'][v]),

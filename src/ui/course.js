@@ -7,9 +7,10 @@ Object.assign(UI, {
       if (!e.hidden) e.hidden = true;
       return;
     }
-    e.hidden = false;
-    const a = wrapA(G.cam.yaw - yawOf(G.player.pos, [tip.x, 0, tip.z]));
-    e.firstElementChild.style.transform = 'rotate(' + a.toFixed(3) + 'rad)';
+    if (e.hidden) e.hidden = false;
+    // the page is only told when the needle has really turned
+    const a = wrapA(G.cam.yaw - yawOf(G.player.pos, [tip.x, 0, tip.z])), turn = 'rotate(' + a.toFixed(3) + 'rad)';
+    if (e._turn !== turn) e.firstElementChild.style.transform = e._turn = turn;
     if (tip !== e._tip) {
       e._tip = tip;
       e.lastElementChild.textContent = tip.m + ' m';
