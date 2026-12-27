@@ -78,6 +78,10 @@ const Files = {
   },
   LOST: 'Part of the game did not arrive. Check the connection and try again.',
   LOCAL: 'This page needs its other files beside it on the web. Open the single file called Hadal.html instead.',
+  // only so that the browser has the files of a pack at hand: nothing is kept here
+  async ahead(name) {
+    for (const u of this.parts(name)) if (!this.dev && !this.inside(u)) await fetch(u).then(r => r.arrayBuffer()).catch(() => {});
+  },
   // plain bytes, such as a piece of music: Files.bytes('audio/amb.mp3')
   async bytes(u, most) {
     const own = this.inside(u);
