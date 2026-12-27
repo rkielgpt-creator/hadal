@@ -26,21 +26,43 @@ class CarveMesh {
     this.mem = m;
     this.ni = 0;
     this.n = 0;
+    this.nm = 0;
     this.lo = lo;
     this.k = 65535 / ext;
+    this.tex = null; // where the body's painted picture lies on it (attribute 12), if it has one
+    this.ds = null; // what has been done to the body: 8 bytes a vertex, as Hide keeps them
+    this.parts = []; // runs of triangles that show the face of a cut, each with its picture (section.js)
+    this.ends = false; // it has lips, threads or faces on it: attribute 13 says where
   }
   static make() {
     const b = new Uint8Array(CARVE_MAX * 28);
-    return { b, u16: new Uint16Array(b.buffer), i16: new Int16Array(b.buffer), u32: new Uint32Array(b.buffer), ix: new Uint32Array(CARVE_MAX * 6), from: new Int32Array(CARVE_MAX) };
+    return {
+      b,
+      u16: new Uint16Array(b.buffer),
+      i16: new Int16Array(b.buffer),
+      u32: new Uint32Array(b.buffer),
+      ix: new Uint32Array(CARVE_MAX * 6),
+      from: new Int32Array(CARVE_MAX), // the vertex of the body it is a copy of; -1: new; -2 and less: it lies between two, see `mi`
+      sc: new Uint16Array(CARVE_MAX * 4), // attribute 13: which part of a cut it is
+      uv: new Int16Array(CARVE_MAX * 2),
+      mi: new Int32Array(CARVE_MAX), // pairs of old vertices
+      mt: new Float32Array(CARVE_MAX >> 1),
+    };
   }
   copy(src, i) {
     if (this.n >= CARVE_MAX) return 0;
     const S = CarveMesh.w32(src),
-      a = this.n * 7,
+      n = this.n,
+      a = n * 7,
       s = i * 7,
       U = this.u32;
     for (let c = 0; c < 7; c++) U[a + c] = S[s + c];
-    this.from[this.n] = -1;
+    this.from[n] = -1;
+    this.sc[n * 4 + 2] = 0;
+    if (this.tex) {
+      this.uv[n * 2] = this.tex[i * 2];
+      this.uv[n * 2 + 1] = this.tex[i * 2 + 1];
+    }
     return this.n++;
   }
   // a new vertex on the edge between two old ones
@@ -50,14 +72,117 @@ class CarveMesh {
       a = v * 14,
       S = CarveMesh.w16(src),
       p = i * 14,
-      q = j * 14;
+      q = j * 14,
+      T = this.tex;
     for (let c = 0; c < 3; c++) this.u16[a + c] = S[p + c] + (S[q + c] - S[p + c]) * t;
     for (let c = 12; c < 20; c++) this.b[v * 28 + c] = src[i * 28 + c] + (src[j * 28 + c] - src[i * 28 + c]) * t;
+    if (T) for (let c = 0; c < 2; c++) this.uv[v * 2 + c] = T[i * 2 + c] + (T[j * 2 + c] - T[i * 2 + c]) * t;
+    if (this.nm < this.mt.length) {
+      const m = this.nm++;
+      this.from[v] = -2 - m;
+      this.mi[m * 2] = i;
+      this.mi[m * 2 + 1] = j;
+      this.mt[m] = t;
+    }
     return v;
+  }
+  // another vertex with the looks and the bones of v, somewhere else and facing elsewhere. It is where it is: what was pushed in or out is reckoned in
+  twin(v, p, nr) {
+    if (this.n >= CARVE_MAX) return 0;
+    const n = this.n++,
+      U = this.u32;
+    for (let c = 0; c < 7; c++) U[n * 7 + c] = U[v * 7 + c];
+    this.from[n] = -1;
+    this.sc[n * 4 + 2] = 0;
+    this.uv[n * 2] = this.uv[v * 2];
+    this.uv[n * 2 + 1] = this.uv[v * 2 + 1];
+    for (let c = 0; c < 3; c++) this.u16[n * 14 + c] = clamp((p[c] - this.lo[c]) * this.k, 0, 65535);
+    this.turn(n, nr[0], nr[1], nr[2]);
+    return n;
+  }
+  turn(v, x, y, z) {
+    const s = abs(x) + abs(y) + abs(z) || 1;
+    x /= s;
+    y /= s;
+    if (z < 0) {
+      const X = (1 - abs(y)) * (x < 0 ? -1 : 1);
+      y = (1 - abs(x)) * (y < 0 ? -1 : 1);
+      x = X;
+    }
+    this.i16[v * 14 + 4] = x * 32767;
+    this.i16[v * 14 + 5] = y * 32767;
+  }
+  tint(v, col, layer, scale, rough, metal) {
+    const B = this.b,
+      b = v * 28;
+    B[b + 6] = clamp(round(scale * 16), 1, 255);
+    B[b + 7] = (B[b + 7] & 192) | layer;
+    for (let c = 0; c < 3; c++) B[b + 12 + c] = 255 * Math.sqrt(sat(col[c]));
+    B[b + 15] = 255 * sat(rough);
+    B[b + 17] = 255 * sat(metal);
+    B[b + 18] = 0;
+  }
+  // where a vertex is once blows have pushed the skin in or out: into O at o
+  where(v, O, o) {
+    const e = 1 / this.k,
+      a = v * 14,
+      f = this.from[v],
+      D = this.ds;
+    let w = 0;
+    if (D && f !== -1) {
+      if (f >= 0) w = D[f * 8];
+      else {
+        const m = -2 - f,
+          i = D[this.mi[m * 2] * 8];
+        w = i + (D[this.mi[m * 2 + 1] * 8] - i) * this.mt[m];
+      }
+      w *= 0.16 / 127;
+    }
+    let x = 0,
+      y = 0,
+      z = 0;
+    if (w) {
+      x = this.i16[a + 4] / 32767;
+      y = this.i16[a + 5] / 32767;
+      z = 1 - abs(x) - abs(y);
+      const t = max(-z, 0);
+      x += x >= 0 ? -t : t;
+      y += y >= 0 ? -t : t;
+      const l = w / Math.sqrt(x * x + y * y + z * z);
+      x *= l;
+      y *= l;
+      z *= l;
+    }
+    O[o] = this.lo[0] + this.u16[a] * e + x;
+    O[o + 1] = this.lo[1] + this.u16[a + 1] * e + y;
+    O[o + 2] = this.lo[2] + this.u16[a + 2] * e + z;
+  }
+  // what had been done to the body lies on what was cut from it. wet: fresh blood along the cut. The new faces have none of it: theirs is painted on them
+  damage(out, wet) {
+    const D = this.ds,
+      U = out,
+      S = new Int8Array(out.buffer, out.byteOffset);
+    for (let v = 0, d = 0; v < this.n; v++, d += 8) {
+      const f = this.from[v];
+      if (f === -1 || !D) {
+        for (let k = 0; k < 8; k++) U[d + k] = 0;
+      } else if (f >= 0) for (let k = 0; k < 8; k++) S[d + k] = D[f * 8 + k];
+      else {
+        const m = -2 - f,
+          i = this.mi[m * 2] * 8,
+          j = this.mi[m * 2 + 1] * 8,
+          t = this.mt[m];
+        for (let k = 0; k < 4; k++) S[d + k] = D[i + k] + (D[j + k] - D[i + k]) * t;
+        for (let k = 4; k < 8; k++) U[d + k] = (D[i + k] & 255) + ((D[j + k] & 255) - (D[i + k] & 255)) * t;
+        U[d + 4] = max(U[d + 4], wet);
+      }
+    }
   }
   put(p, n, col, rough, ao, metal, em, sss, layer, scale, bone) {
     if (this.n >= CARVE_MAX) return 0;
     this.from[this.n] = -1;
+    this.sc[this.n * 4 + 2] = 0;
+    this.uv[this.n * 2] = this.uv[this.n * 2 + 1] = 0;
     const v = this.n++,
       a = v * 14,
       b = v * 28,
@@ -144,6 +269,24 @@ class CarveMesh {
       gl.vertexAttribPointer(10, 4, gl.BYTE, true, 8, 0);
       gl.vertexAttribPointer(11, 4, gl.UNSIGNED_BYTE, true, 8, 4);
     }
+    const parts = this.parts,
+      more = [];
+    if (this.tex) {
+      const b = gl.createBuffer();
+      more.push(b);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, this.uv.subarray(0, this.n * 2), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(12);
+      gl.vertexAttribPointer(12, 2, gl.SHORT, true, 4, 0);
+    }
+    if (parts.length || this.ends) {
+      const b = gl.createBuffer();
+      more.push(b);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, this.sc.subarray(0, this.n * 4), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(13);
+      gl.vertexAttribPointer(13, 4, gl.UNSIGNED_SHORT, true, 8, 0);
+    }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? this.ix.subarray(0, this.ni) : new Uint16Array(this.ix.subarray(0, this.ni)), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
@@ -155,14 +298,45 @@ class CarveMesh {
       ext,
       sk: 1,
       itype: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+      parts,
+      more: [], // other meshes that move with it (a weapon in the hand that was cut off)
       draw() {
+        this.own();
+        const M = this.more,
+          p = Program.cur;
+        if (!M.length || !p || !p.u || !p.u.uLo) return;
+        for (const m of M) {
+          p.set('uLo', m.lo).set('uExt', m.ext);
+          if (p.u.uPicOn) m.pic ? p.set('uPic', m.pic).set('uPicOn', 1) : p.set('uPicOn', 0);
+          m.own();
+        }
+      },
+      own() {
         gl.bindVertexArray(vao);
         Mesh.tris += this.k / 3;
-        gl.drawElements(gl.TRIANGLES, this.k, this.itype, 0);
+        const P = this.parts,
+          p = Program.cur;
+        // a face shows its own picture; one picture, or a pass that has no use for any, is one call
+        if (P.length < 2 || !p || !p.u || !p.u.uSec) {
+          Section.wear(P.length ? P[0].map : null);
+          gl.drawElements(gl.TRIANGLES, this.k, this.itype, 0);
+          return;
+        }
+        let at = 0;
+        const size = big ? 4 : 2;
+        for (let i = 0; i < P.length; i++) {
+          const to = i === P.length - 1 ? this.k : P[i].to;
+          Section.wear(P[i].map);
+          if (to > at) gl.drawElements(gl.TRIANGLES, to - at, this.itype, at * size);
+          at = to;
+        }
       },
       free() {
         gl.deleteVertexArray(vao);
-        for (const b of [vb, ib, db]) if (b) gl.deleteBuffer(b);
+        for (const b of [vb, ib, db, ...more]) if (b) gl.deleteBuffer(b);
+        for (const q of parts) Section.drop(q.map);
+        for (const m of this.more) m.free();
+        this.parts = this.more = [];
       },
     };
     return m;
@@ -232,57 +406,262 @@ function carveKeep(ix, k, gone, o) {
   return m;
 }
 const Carve = {
-  // o: {c, n: the cut in bind space (n towards the piece), inside, matter, seed, bone: whose bone the body's face hangs on, pbone: the piece's}
-  // Returns {piece: CarveMesh, segs}. Changes the hide: its triangles, its stump.
+  // o: {c, n: the cut in bind space (n towards the piece), inside, matter, seed, bone: whose bone the piece's face hangs on, sbone: the stump's, if another}
+  // Returns the piece, a CarveMesh. Changes the hide: its triangles, its stump.
   split(h, side, o) {
+    this.turn++; // (a rehearsal under way sees by this that its papers have been taken, and stops)
+    const g = this.steps(h, side, o);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value;
+    }
+  },
+  turn: 0,
+  // The same in steps. dry: only to have done it; the hide is left as it is, and nothing comes of it
+  *steps(h, side, o, dry = false) {
     const an = h.an,
       d = an.d,
       src = an.u8,
       n = d.n,
-      gone = h.gone || (h.gone = new Uint8Array(n)),
+      gone = h.gone || (dry ? new Uint8Array(n) : (h.gone = new Uint8Array(n))),
       A = new CarveMesh(d.lo, d.ext), // what stays by the cut
       B = new CarveMesh(d.lo, d.ext), // what goes
-      loops = new Map(),
       ix = d.ix,
-      isl = o.n ? an.islands() : null,
+      cut = o.n ? Section.open() : null,
       M = this.room(n, d.k);
+    A.tex = B.tex = d.uv || null;
+    A.ds = B.ds = h.ds || null;
     M.to.fill(-1, 0, n);
     carveSort(ix, d.k, side, gone, M.P, M.C, M.N);
     B.n = carveCopy(ix, M.P, M.N[0], M.to, CarveMesh.w32(src), B.u32, B.ix, B.from, CARVE_MAX);
     B.ni = M.N[0] * 3;
-    for (let i = 0; i < M.N[1]; i++) this.cross(ix, M.C[i], src, side, A, B, M.to, isl, loops);
+    B.sc.fill(0, 0, B.n * 4);
+    if (d.uv)
+      for (let v = 0; v < B.n; v++) {
+        B.uv[v * 2] = d.uv[B.from[v] * 2];
+        B.uv[v * 2 + 1] = d.uv[B.from[v] * 2 + 1];
+      }
+    for (let i = 0; i < M.N[1]; i++) this.cross(ix, M.C[i], src, side, A, B, M.to, cut);
+    if (dry) {
+      const turn = this.turn,
+        g = Section.close(cut, h, A, B, o);
+      while (this.turn === turn && !g.next().done) yield;
+      if (this.turn === turn) yield o.with && o.with(B);
+      if (this.turn === turn) {
+        // what follows on it: the damage it carries, its buffers, what is left of the body
+        const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
+        B.damage(dm, 60);
+        yield;
+        B.mesh(d.ext, dm).free();
+        B.parts = [];
+        if (this.turn === turn) yield carveKeep(ix, d.k, gone, new ix.constructor(d.k));
+      }
+      for (const M of [A, B]) {
+        for (const q of M.parts) Section.drop(q.map);
+        M.done();
+      }
+      return null;
+    }
     for (let v = 0; v < n; v++) if (side[v] > 0) gone[v] = 1;
     // stumps left by earlier cuts go with it if they hang on what went
     for (let i = (h.extra || []).length - 1; i >= 0; i--) {
       const x = h.extra[i];
       if (o.takes && o.takes(x)) {
-        const at = B.n;
-        for (let v = 0; v < x.n; v++) B.copy(x.src, v);
-        for (let q = 0; q < x.ix.length; q += 3) B.tri(x.ix[q] + at, x.ix[q + 1] + at, x.ix[q + 2] + at);
+        const at = B.n,
+          i0 = B.ni,
+          room = min(x.n, CARVE_MAX - at);
+        for (let v = 0; v < room; v++) {
+          B.copy(x.src, v);
+          for (let k = 0; k < 4; k++) B.sc[(at + v) * 4 + k] = x.sc[v * 4 + k];
+          for (let k = 0; k < 2; k++) B.uv[(at + v) * 2 + k] = x.uv[v * 2 + k];
+        }
+        if (room === x.n) for (let q = 0; q < x.ix.length; q += 3) B.tri(x.ix[q] + at, x.ix[q + 1] + at, x.ix[q + 2] + at);
+        for (const q of x.mesh.parts) B.parts.push({ from: i0 + q.from, to: i0 + q.to, map: Section.hold(q.map) });
         x.mesh.free();
         h.extra.splice(i, 1);
       }
     }
-    if (o.n)
-      for (const pts of loops.values()) {
-        this.face(A, pts, o.c, o.n, o.bone, o, 1);
-        this.face(B, pts, o.c, vmul(o.n, -1), o.pbone, o, -1);
-      }
+    if (cut) {
+      const g = Section.close(cut, h, A, B, o);
+      for (let r; !(r = g.next()).done || ((o.plan = r.value), false); );
+    }
     this.trim(h, d, gone);
     if (A.ni) {
-      const m = A.mesh(d.ext, null);
-      (h.extra = h.extra || []).push({ mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), ix: A.ix.slice(0, A.ni), bone: o.bone, c: o.c, wet: 1 });
+      const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
+      A.damage(dm, 0);
+      const m = A.mesh(d.ext, dm);
+      (h.extra = h.extra || []).push({ mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, wet: 1 });
     }
     A.done();
     return B;
   },
+  // how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays (below 0). set: the bones that go, c, nn: the plane, ax: the way
+  // the limb runs. Near a joint skin hangs on both bones, and going by that alone the cut would wander off along the border between them. So what lies beyond
+  // the plane and hangs together with the limb goes too, as far out as the limb is thick
+  // Returns how thick it took the limb to be, squared; r2: go by that, and do not look. tear: how torn it is, 0 to 1
+  limb(h, set, c, nn, ax, sd, out, r2 = 0, tear = 0) {
+    const an = h.an,
+      n = an.n,
+      P = an.pos,
+      u8 = an.u8,
+      Q = this.room(n, an.d.k).Q,
+      H = new Uint16Array(64), // how thick the limb is where it is cut
+      isl = an.islands(),
+      rag = Section.rags(h),
+      rg = 0.6 + 1.9 * tear; // how far the edge strays
+    let cnt = 0;
+    for (let i = 0, p = 0, o = 20; i < n; i++, p += 3, o += 28) {
+      const w = (set[u8[o]] ? u8[o + 4] : 0) + (set[u8[o + 1]] ? u8[o + 5] : 0) + (set[u8[o + 2]] ? u8[o + 6] : 0) + (set[u8[o + 3]] ? u8[o + 7] : 0),
+        x = P[p] - c[0],
+        y = P[p + 1] - c[1],
+        z = P[p + 2] - c[2],
+        d = x * nn[0] + y * nn[1] + z * nn[2];
+      if (w < 127) {
+        out[i] = d > 0.0005 ? -2 : -1; // -2: it may still go
+        continue;
+      }
+      // the edge is not ruled with a ruler
+      out[i] = d > 0.06 || d < -0.06 ? d : d + ragged(P[p], P[p + 1], P[p + 2], sd) * rg;
+      if (d < 0.02 && d > -0.02) {
+        const a = x * ax[0] + y * ax[1] + z * ax[2],
+          r = Math.sqrt(max(0, x * x + y * y + z * z - a * a));
+        H[min(63, (r * 200) | 0)]++;
+        cnt++;
+      }
+    }
+    let share = 0.8;
+    if (cnt < 24 && !r2) {
+      // cut below its joint (a head is cut at the neck): nothing there is wholly its own yet, so go by all there is, and leave the shoulders out of it
+      share = 0.4;
+      H.fill(0);
+      cnt = 0;
+      for (let i = 0, p = 0; i < n; i++, p += 3) {
+        const x = P[p] - c[0],
+          y = P[p + 1] - c[1],
+          z = P[p + 2] - c[2],
+          d = x * nn[0] + y * nn[1] + z * nn[2];
+        if (d > 0.02 || d < -0.02) continue;
+        const a = x * ax[0] + y * ax[1] + z * ax[2],
+          r = Math.sqrt(max(0, x * x + y * y + z * z - a * a));
+        if (r > 0.315) continue;
+        H[(r * 200) | 0]++;
+        cnt++;
+      }
+    }
+    let R2 = r2;
+    if (an.wo && (r2 || cnt > 5)) {
+      let k = 0,
+        g = 0;
+      for (; g < 63 && k < cnt * share; g++) k += H[g];
+      R2 = r2 || ((g / 200) * 1.45 + 0.01) ** 2;
+      let a = 0,
+        b = 0;
+      const look = v => {
+        for (let j = an.wo[v]; j < an.wo[v + 1]; j++) {
+          const u = an.wl[j];
+          if (out[u] !== -2 || rag[isl[u]]) continue; // (what only hangs over the limb stays with what it hangs from)
+          const x = P[u * 3] - c[0],
+            y = P[u * 3 + 1] - c[1],
+            z = P[u * 3 + 2] - c[2],
+            t = x * ax[0] + y * ax[1] + z * ax[2];
+          if (x * x + y * y + z * z - t * t > R2 || t > 0.3) continue;
+          const d = x * nn[0] + y * nn[1] + z * nn[2];
+          out[u] = d > 0.06 ? d : max(0.0004, d + ragged(P[u * 3], P[u * 3 + 1], P[u * 3 + 2], sd) * rg);
+          Q[b++] = u;
+        }
+      };
+      for (let v = 0; v < n; v++) if (out[v] > 0) look(v);
+      while (a < b) look(Q[a++]);
+    }
+    return R2;
+  },
+  // Scraps of a skin that hold on to their own side by nothing but what went to the other belong to that other; or bits of net and rag would hang in the air
+  tidy(h, side, mid, nn) {
+    const an = h.an,
+      n = an.n,
+      I = an.islands(),
+      N = an.ni + 1,
+      { wo, wl } = an;
+    if (!wo) return;
+    const { to: C, Q } = this.room(n, an.d.k),
+      up = new Uint32Array(N),
+      dn = new Uint32Array(N),
+      L = [],
+      rim = []; // the points along the cut
+    for (let v = 0; v < n; v++) side[v] > 0 ? up[I[v]]++ : dn[I[v]]++;
+    C.fill(-1, 0, n);
+    // the pieces every skin that was cut has fallen into, how big each is, and which lie against each other
+    const big = new Uint32Array(N * 2);
+    for (let v = 0; v < n; v++) {
+      const i = I[v];
+      if (C[v] >= 0 || !up[i] || !dn[i]) continue;
+      const id = L.length,
+        s = side[v] > 0;
+      let a = 0,
+        b = 1;
+      C[(Q[0] = v)] = id;
+      while (a < b) {
+        const x = Q[a++];
+        let e = false;
+        for (let j = wo[x], k = wo[x + 1]; j < k; j++) {
+          const u = wl[j];
+          if (side[u] > 0 !== s) e = true;
+          else if (C[u] < 0) C[(Q[b++] = u)] = id;
+        }
+        if (e) rim.push(x);
+      }
+      L.push({ id, s, n: b, i, v, by: null, to: null, x: 0, y: 0, z: 0, e: 0 });
+      const o = i * 2 + (s ? 1 : 0);
+      if (b > big[o]) big[o] = b;
+    }
+    const few = q => q.n < max(14, min(140, big[q.i * 2 + (q.s ? 1 : 0)] * 0.3)),
+      small = L.filter(few).sort((a, b) => a.n - b.n),
+      root = q => {
+        while (q.to) q = q.to;
+        return q;
+      };
+    if (!small.length) return;
+    for (const q of L) q.by = new Set();
+    for (const v of rim) {
+      const q = L[C[v]];
+      for (let j = wo[v]; j < wo[v + 1]; j++) if (C[wl[j]] !== C[v]) q.by.add(L[C[wl[j]]]);
+      if (!mid) continue;
+      // which way it lies from the middle of the limb
+      let x = an.pos[v * 3] - mid[0],
+        y = an.pos[v * 3 + 1] - mid[1],
+        z = an.pos[v * 3 + 2] - mid[2];
+      const d = x * nn[0] + y * nn[1] + z * nn[2],
+        l = hypot((x -= nn[0] * d), (y -= nn[1] * d), (z -= nn[2] * d)) + 1e-6;
+      q.x += x / l;
+      q.y += y / l;
+      q.z += z / l;
+      q.e++;
+    }
+    const was = L.map(q => q.s);
+    for (const w of small) {
+      const q = root(w);
+      if (!few(q)) continue; // it has grown together with something since
+      if (w.e > 5 && hypot(w.x, w.y, w.z) < w.e * 0.4) continue; // its rim goes all round the middle: that is no scrap but the limb, cut near its end
+      const by = new Set([...q.by].map(root).filter(r => r !== q && r.s !== q.s));
+      if (!by.size) continue;
+      // it goes over, and is one with all it lies against
+      q.s = !q.s;
+      for (const r of by) {
+        r.to = q;
+        q.n += r.n;
+        for (const x of r.by) q.by.add(x);
+      }
+    }
+    const over = L.map((q, i) => root(q).s !== was[i]);
+    if (over.includes(true)) for (let v = 0; v < n; v++) if (C[v] >= 0 && over[C[v]]) side[v] = side[v] > 0 ? -max(side[v], 0.001) : max(0.001, -side[v]);
+  },
   room(n, k) {
     let m = this.mem;
-    if (!m || m.to.length < n || m.P.length < k / 3) m = this.mem = { to: new Int32Array(max(n, 40000)), P: new Uint32Array(max(k / 3, 60000)), C: new Uint32Array(max(k / 3, 60000)), N: new Uint32Array(2) };
+    if (!m || m.to.length < n || m.P.length < k / 3) m = this.mem = { to: new Int32Array(max(n, 40000)), Q: new Uint32Array(max(n, 40000)), P: new Uint32Array(max(k / 3, 60000)), C: new Uint32Array(max(k / 3, 60000)), N: new Uint32Array(2) };
     return m;
   },
   // a triangle across the cut: both sides get their share of it, and the cut its edge
-  cross(ix, t, src, side, A, B, to, isl, loops) {
+  cross(ix, t, src, side, A, B, to, cut) {
     let a = ix[t],
       b = ix[t + 1],
       c = ix[t + 2];
@@ -309,27 +688,29 @@ const Carve = {
         }
         return to[i];
       };
-    let e, f;
+    const keep = i => {
+        const q = A.copy(src, i);
+        A.from[q] = i;
+        return q;
+      },
+      e = A.mid(src, a, b, u),
+      f = A.mid(src, a, c, v),
+      g = B.mid(src, a, b, u),
+      k = B.mid(src, a, c, v);
     if (m === 1) {
-      B.tri(put(a), B.mid(src, a, b, u), B.mid(src, a, c, v));
-      e = A.mid(src, a, b, u);
-      f = A.mid(src, a, c, v);
-      const p = A.copy(src, b);
-      A.tri(e, p, A.copy(src, c));
-      A.tri(e, p + 1, f);
+      B.tri(put(a), g, k);
+      const p = keep(b),
+        q = keep(c);
+      A.tri(e, p, q);
+      A.tri(e, q, f);
     } else {
-      const p = A.copy(src, a);
-      e = A.mid(src, a, b, u);
-      f = A.mid(src, a, c, v);
-      A.tri(p, e, f);
-      const g = B.mid(src, a, b, u),
-        k = B.mid(src, a, c, v),
-        q = put(b),
+      A.tri(keep(a), e, f);
+      const q = put(b),
         r = put(c);
       B.tri(g, q, r);
       B.tri(g, r, k);
     }
-    this.seg(loops, isl ? isl[a] : 0, A, e, f);
+    if (cut) Section.add(cut, src, a, b, c, A, e, f, g, k);
   },
   seg(loops, id, A, e, f) {
     let l = loops.get(id);

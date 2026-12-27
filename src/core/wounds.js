@@ -2419,6 +2419,7 @@ const BodyParts = {
     // which of its parts is this? the smallest that contains the place
     const L = h.def.parts;
     if (!L) return null;
+    this.ahead(f, h, L);
     const B = this.bones(f, h);
     let best = null,
       bd = -1;
@@ -2432,13 +2433,102 @@ const BodyParts = {
           bd = d;
           best = q;
         }
-      } else if (q.at && h.an.islands()[h.an.d.ix[tri]] === this.shell(h, q)) return q;
+      } else if (q.at ? this.shell(h, q).includes(h.an.islands()[h.an.d.ix[tri]]) : q.dry) return q; // (a dry part with neither bone nor place is its whole mesh)
     }
     return best;
   },
+  // The first limb to come off would cost ten times what later ones do: none of this has run for minutes, and the bones of this kind of body have not been
+  // laid yet. So with the first blow on a body that has something to lose, one cut is rehearsed on it, unseen, in small pieces between the frames
+  ahead(f, h, L) {
+    const K = this.known || (this.known = new WeakMap()),
+      t = K.get(h.an);
+    if (Wounds.level !== 'full' || typeof Work === 'undefined' || !Work.add || (t !== undefined && G.time - this.warm < 100 && G.time >= this.warm)) return;
+    K.set(h.an, 1);
+    this.warm = G.time;
+    const q = L.find(q => q.bone !== undefined && !q.dry && !(f.lost && f.lost[q.id]));
+    if (q) Work.add(this.rehearse(f, h, q, t === undefined ? 3 : 2)).catch(() => 0); // (it is only a rehearsal)
+  },
+  *rehearse(f, h, q, times) {
+    const an = h.an,
+      n = an.n,
+      P = an.pos,
+      B = this.bones(f, h),
+      j = q.bone;
+    if (!B.length || !B[j]) return;
+    an.islands();
+    yield;
+    Skeleton.of(h);
+    yield;
+    for (const x of f.hides)
+      if (x.an) {
+        Section.hangs(x, h);
+        yield;
+      }
+    const ax = this.axis(h, B, j),
+      c = vmad([B[j][0], B[j][1], B[j][2]], ax, this.reach(h, j, B, ax) * 0.4),
+      set = new Uint8Array(an.nb),
+      side = new Float32Array(n),
+      inside = typeof h.def.inside === 'string' ? { is: h.def.inside } : h.def.inside,
+      late = B => {
+        if (h.line >= 0) new Cloud().add(B, an.d.ext / 65535, h.act.row * MAXB * 12, new Uint8Array(256), this.limp(B, h, h), 700).done();
+      };
+    for (let b = 0; b < an.nb; b++) set[b] = this.under(B, j, b) ? 1 : 0;
+    const kin = this.kin(B, j, an.nb);
+    for (let k = 0; k < times && h.line >= 0; k++) {
+      Carve.limb(h, set, c, ax, ax, k * 9, side);
+      Carve.tidy(h, side, c, ax);
+      yield;
+      yield* Carve.steps(h, side, { c, n: ax, bone: j, inside, matter: 'skin', seed: 0.13 + 0.29 * k, id: q.id, kin, v: [1, 0, 0], with: late }, true);
+      yield;
+      if (!k || !h.def.cleave) continue;
+      // and once or twice through the trunk
+      const b = B[1] ? 1 : 0,
+        o = an.ball,
+        t = [o[b * 4], o[b * 4 + 1] + o[b * 4 + 3] * 0.4, o[b * 4 + 2]];
+      for (let i = 0; i < n; i++) side[i] = P[i * 3 + 1] - t[1] + (P[i * 3] - t[0]) * 0.2;
+      yield* Carve.steps(h, side, { c: t, n: vnorm([0.2, 1, 0]), bone: b, inside, matter: 'skin', seed: 0.41 * k, id: 'half', whole: 1, v: [1, 0, 0], with: late }, true);
+      yield;
+    }
+  },
+  // the skins a part told by its place is made of: `at` is one point on it, or a list of them
   shell(h, q) {
-    if (q.isl === undefined) q.isl = h.an.islands()[h.near(q.at)];
+    if (q.isl === undefined) q.isl = (Array.isArray(q.at[0]) ? q.at : [q.at]).map(p => h.an.islands()[h.near(p)]);
     return q.isl;
+  },
+  // Worn things go whole: every skin of a mesh that rides on these bones for the greater part of it. How many of its vertices that is
+  worn(h, set, side) {
+    const an = h.an,
+      I = an.islands(),
+      all = new Map();
+    for (let i = 0; i < an.n; i++) {
+      const q = all.get(I[i]) || all.set(I[i], [0, 0]).get(I[i]);
+      q[0]++;
+      if (set[an.dom[i]]) q[1]++;
+    }
+    let n = 0;
+    for (let i = 0; i < an.n; i++) {
+      const q = all.get(I[i]);
+      side[i] = q[1] > q[0] * 0.6 ? (n++, 1) : -1;
+    }
+    return n;
+  },
+  // what most of what is taken is made of
+  stuff(h, side) {
+    const n = {};
+    let b = 'skin';
+    for (let i = 0; i < h.an.n; i += 3) {
+      if (side[i] <= 0) continue;
+      const m = h.matterAt(i);
+      n[m] = (n[m] || 0) + 1;
+      if (n[m] > (n[b] || 0)) b = m;
+    }
+    return b;
+  },
+  // the bones a limb hangs together with: those beyond the cut one, and those it hangs from
+  kin(B, j, nb) {
+    const K = new Uint8Array(256);
+    for (let b = 0; b < nb; b++) K[b] = this.under(B, j, b) || this.under(B, b, j) ? 1 : 0;
+    return K;
   },
   axis(h, B, j) {
     // which way a limb goes: towards the next joint, or towards the middle of its flesh
@@ -2454,7 +2544,7 @@ const BodyParts = {
   },
   // take a part off. at: {c, n: place and plane of the cut in bind space, bone, matter, v: how fast the edge was going, h}
   off(f, h, q, at) {
-    if (Wounds.level !== 'full') return null;
+    if (Wounds.level !== 'full' && !q.dry) return null; // (a hat may fall off whatever the player wants to see)
     const an = h.an,
       n = an.n,
       P = an.pos,
@@ -2462,35 +2552,78 @@ const BodyParts = {
       sd = random();
     let c = at.c,
       nn = null,
-      j = at.bone;
+      j = at.bone,
+      sb,
+      other,
+      kin,
+      mid;
     if (q.bone !== undefined) {
       const B = this.bones(f, h);
       if (!B.length) return null;
-      if (!this.under(B, q.bone, j)) j = q.bone;
-      const ax = this.axis(h, B, j),
-        J = [B[j][0], B[j][1], B[j][2]],
-        rc = this.reach(h, j, B, ax);
-      // through the place that was struck, but not so near the joint that it would open the body
-      const s = vdot(vsub(c, J), ax);
-      c = vmad(c, ax, clamp(s, rc * 0.14 + 0.012, rc * 0.92) - s);
-      nn = at.n;
-      if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
-      const k = vdot(nn, ax);
-      if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
+      if (q.dry || !this.under(B, q.bone, j)) j = q.bone;
+      let ax = this.axis(h, B, j);
+      const J = [B[j][0], B[j][1], B[j][2]],
+        rc = this.reach(h, j, B, ax),
+        up = q.id === 'head' && B[B[j][3]] ? vsub(J, B[B[j][3]]) : null, // the neck, from below
+        l = up ? vlen(up) : 0;
       const set = new Uint8Array(an.nb);
       for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
-      limbSide(P, an.u8, an.d.st, n, set, c, nn, sd * 50, side);
+      // Something worn is not cut: it comes away as it was put on. Only if it is one skin with what wears it does the blade have to part them
+      const whole = q.dry && this.worn(h, set, side) >= 20;
+      // through the place that was struck, but not so near the joint that it would open the body. A head comes off at the neck, wherever on it the blow fell
+      if (whole) c = J;
+      else if (l > 0.02) {
+        const m = [0, 0, 0]; // the middle of the head: that way the neck runs
+        for (let i = 0, k = 0; i < n; i++)
+          if (set[an.dom[i]] && ++k) for (let e = 0; e < 3; e++) m[e] += (P[i * 3 + e] - m[e]) / k;
+        ax = vnorm(vsub(m, B[B[j][3]]));
+        c = vmad(J, ax, this.neck(h, J, ax, -l * rnd(0.16, 0.32)));
+        sb = B[j][3];
+      } else {
+        const s = q.dry ? 0 : vdot(vsub(c, J), ax);
+        c = vmad(q.dry ? J : c, ax, clamp(s, rc * 0.14 + 0.012, rc * 0.92) - s);
+      }
+      if (!whole) {
+        nn = at.n;
+        if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
+        const k = vdot(nn, ax);
+        if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
+        const rip = this.torn(at.h),
+          girth = Carve.limb(h, set, c, nn, ax, sd * 50, side, 0, rip);
+        other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth, rip);
+        kin = this.kin(B, j, an.nb);
+        mid = vmad(J, ax, vdot(vsub(c, J), ax));
+      }
     } else {
-      const id = this.shell(h, q),
+      const ids = q.at && this.shell(h, q),
         I = an.islands();
-      for (let i = 0; i < n; i++) side[i] = I[i] === id ? 1 : -1;
+      for (let i = 0; i < n; i++) side[i] = !ids || ids.includes(I[i]) ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, bone: j, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life });
+    const r = this.part(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, tear: this.torn(at.h), matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
     Bus.emit('sever', { foe: f, part: q, p: r.x.slice() });
     return r;
+  },
+  // how torn it is and not cut, 0 to 1, by what took it off
+  torn(h) {
+    return !h ? 0 : h.tear !== undefined ? +h.tear : { tear: 1, crush: 0.8, slam: 0.8, bite: 0.7 }[h.kind] || 0;
+  },
+  // A neck may end inside its collar, and a cut below its end would open nothing but clothes: how far from J, along ax, the blade has to go to find it
+  neck(h, J, ax, s) {
+    const an = h.an,
+      P = an.pos,
+      own = Section.own(h);
+    let lo = 1;
+    for (let i = 0, p = 0; i < an.n; i++, p += 3) {
+      const x = P[p] - J[0],
+        y = P[p + 1] - J[1],
+        z = P[p + 2] - J[2],
+        d = x * ax[0] + y * ax[1] + z * ax[2];
+      if (d < lo && d > s - 0.05 && x * x + y * y + z * z - d * d < 0.02 && own[Section.matter(h, i)]) lo = d;
+    }
+    return lo > s - 0.015 && lo < 0.02 ? min(lo + 0.035, 0) : s;
   },
   // cut the whole body through along a plane in the world: what does not hold the hips falls away
   cleave(f, h, p, nrm, o = {}) {
@@ -2518,9 +2651,34 @@ const BodyParts = {
     const Q = R.bones,
       a = h.at(b),
       q = vsub(p, [Q[a + 3], Q[a + 7], Q[a + 11]]);
-    return this.part(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
+    const other = (x, s) => planeSide(x.an.pos, x.an.dom, x.an.n, R.bones, x.act.row * MAXB * 12, p, N, rule, s);
+    return this.part(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, other, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
+  },
+  // how it leaves. A limb is carried on by the edge and swings about its cut end; the upper half of a body slides down the slope of the cut, and topples
+  launch(h, o, r) {
+    const v = o.v || [0, 0, 0],
+      out = o.n ? h.turnWorld(o.bone, o.n) : [0, 0.5, 0],
+      small = clamp(0.32 / r, 0.4, 1.6);
+    if (o.whole) {
+      let s = [out[0] * out[1], out[1] * out[1] - 1, out[2] * out[1]]; // down along the cut
+      const l = vlen(s);
+      s = l > 0.12 ? vmul(s, 1 / l) : vnorm([v[0], 0, v[2] + 1e-4]);
+      const k = 0.7 + 0.5 * l,
+        t = rnd(1, 1.7);
+      return {
+        v: [s[0] * k + v[0] * 0.09 + out[0] * 0.25, s[1] * k * 0.5 + 0.35 + out[1] * 0.2, s[2] * k + v[2] * 0.09 + out[2] * 0.25],
+        w: [s[2] * t + rnd(-0.3, 0.3), rnd(-0.6, 0.6), -s[0] * t + rnd(-0.3, 0.3)],
+      };
+    }
+    const a = vnorm([out[2] + v[2] * 0.12 + rnd(-0.2, 0.2), rnd(-0.35, 0.35), -out[0] - v[0] * 0.12 + rnd(-0.2, 0.2)]),
+      t = rnd(2.4, 6) * small * (random() < 0.75 ? 1 : -1);
+    return {
+      v: [v[0] * 0.2 * small + out[0] * 0.9 + rnd(-0.35, 0.35), v[1] * 0.16 * small + out[1] * 0.6 + rnd(0.7, 1.7) * min(1.2, small), v[2] * 0.2 * small + out[2] * 0.9 + rnd(-0.35, 0.35)],
+      w: vadd(vmul(a, t), [rnd(-1, 1), rnd(-1.5, 1.5), rnd(-1, 1)]),
+    };
   },
   part(f, h, side, o) {
+    if (o.n) Carve.tidy(h, side, o.mid, o.n);
     const an = h.an,
       seen = (this.seen = this.seen || new Uint8Array(256)),
       loc = (this.loc = this.loc || new Uint8Array(256)),
@@ -2529,38 +2687,56 @@ const BodyParts = {
     const cnt = goneBones(an.u8, side, an.n, seen);
     if (cnt < 20 || cnt > CARVE_MAX - 2000) return null;
     if (o.bone !== undefined) seen[o.bone] = 1;
-    for (let b = 0; b < an.nb; b++)
+    // what the creature carries or wears as a mesh of its own (a weapon grown into the arm, a crown, a net) goes with the part that bore it
+    const gear = [];
+    if (o.other)
+      for (const x of f.hides || []) {
+        if (x === h || !x.act || x.act.row !== h.act.row || !x.an) continue;
+        const s = new Float32Array(x.an.n);
+        o.other(x, s);
+        if (o.n) Carve.tidy(x, s, o.mid, o.n);
+        const k = goneBones(x.an.u8, s, x.an.n, seen);
+        if (k && k < CARVE_MAX - 2000) gear.push({ x, s });
+      }
+    for (let b = 0; b < MAXB; b++)
       if (seen[b]) {
         loc[b] = map.length;
         map.push(b);
       }
+    // skin along the cut may hang on a bone that stays: it goes with the one that was cut
+    for (let b = 0; b < 256; b++) if (!seen[b]) loc[b] = o.bone === undefined ? 0 : loc[o.bone];
     while (Debris.pieces.length >= Debris.maxPieces) Debris.pieces.shift().free();
     const slot = PieceBones.take(map.length);
     if (!slot) return null;
     const inside = typeof h.def.inside === 'string' ? { is: h.def.inside } : h.def.inside,
       B0 = this.bones(f, h),
-      B = Carve.split(h, side, {
+      row = h.act.row * MAXB * 12,
+      how = {
         ...o,
         inside,
-        pbone: o.bone,
         takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
-      });
-    // its middle and its corners as it is posed now, then its bones by their new numbers and its own copy of the damage that was on it
-    const X = [0, 0, 0],
-      W = (this.W = this.W || new Float32Array((CARVE_MAX / 3 + 2) * 3)),
-      m = posedPoints(B.b, B.u16, B.n, an.d.lo, an.d.ext / 65535, R.bones, h.act.row * MAXB * 12, W, X),
-      dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
-    pieceSkin(B.b, B.from, B.n, loc, slot.from, h.dm, dm, o.n ? 60 : 0);
-    const pts = [];
-    let r = 0;
-    for (const d of PIECE_CORNERS) {
-      const i = farthest(W, m, X, d[0], d[1], d[2]) * 3;
-      pts.push(W[i] - X[0], W[i + 1] - X[1], W[i + 2] - X[2]);
-      r += (pts[pts.length - 3] * d[0] + pts[pts.length - 2] * d[1] + pts[pts.length - 1] * d[2]) / PIECE_CORNERS.length;
+      },
+      // its shape as it is posed now, for the fall; then its bones by their new numbers, and its own copy of the damage that was on it
+      heft = new Cloud(),
+      dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8)),
+      made = (g, s, q) => {
+        const B = Carve.split(g, s, q);
+        heft.add(B, g.an.d.ext / 65535, row, loc, o.dry ? null : this.limp(B, g, h), g === h ? 700 : 200);
+        B.damage(dm, o.n && !o.dry && g === h ? 60 : 0);
+        for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
+        const M = B.mesh(g.an.d.ext, dm);
+        M.pic = B.tex ? g.mesh.pic : null; // its painted surface stays on it
+        B.done();
+        return M;
+      },
+      mesh = made(h, side, how),
+      plan = how.plan;
+    for (const g of gear) {
+      mesh.more.push(made(g.x, g.s, { ...how, plan: null, takes: null, gear: 1 }));
+      g.x.on = true;
     }
-    r = max(0.03, r);
-    const mesh = B.mesh(an.d.ext, dm);
-    B.done();
+    const body = heft.done(),
+      r = (body.r = max(0.03, body.r));
     // the wounds that were on it go with it
     const line = GoreTable.take(),
       hide = Object.create(PieceHide);
@@ -2579,77 +2755,180 @@ const BodyParts = {
       T.touch(line);
     }
     h.on = true;
-    const a = h.act,
-      v = o.v || [0, 0, 0],
-      out = o.n ? h.turnWorld(o.bone, o.n) : [0, 0.5, 0],
-      small = clamp(0.32 / r, 0.4, 1.6);
+    const a = h.act;
     const pc = new BodyPiece({
       mesh,
       hide,
       bones: slot,
       map,
-      tree: B0.length ? B0 : null,
+      tree: B0.length && !o.dry ? B0 : null, // (no joint of a helmet goes limp)
       src: a.row,
-      x: X,
-      pts,
-      r,
-      v: [v[0] * 0.2 * small + out[0] * 1.1 + rnd(-0.4, 0.4), v[1] * 0.16 * small + out[1] * 0.8 + rnd(0.9, 2) * min(1.2, small), v[2] * 0.2 * small + out[2] * 1.1 + rnd(-0.4, 0.4)],
-      w: [rnd(-5, 5) * small, rnd(-5, 5) * small, rnd(-5, 5) * small],
+      ...body,
+      ...this.launch(h, o, r),
       matter: o.matter,
       sound: { iron: 'thudIron', bronze: 'thudIron', wood: 'thudWood', shell: 'thudShell', bone: 'thudShell', stone: 'thudStone', glass: 'thudShell' }[o.matter] || 'thudFlesh',
       blood: h.def.blood,
-      wetT: o.n ? 0.5 : 0,
+      wetT: 0, // how much it has left to lose: `bleed` says
       life: o.life,
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1 },
     });
     Debris.pieces.push(pc);
-    if (o.n) this.bleed(f, h, o, pc);
+    if (o.dry) this.shed(pc);
+    else if (o.n) this.bleed(f, h, o, pc, plan);
     return pc;
   },
-  bleed(f, h, o, pc) {
-    const s = h.def.blood,
-      c = o.c.slice(),
-      n = o.n.slice(),
+  // which vertices of a piece only hang on it: rags, nets, the threads of a torn hem
+  limp(B, g, h) {
+    const I = g.an.islands(),
+      rag = Section.hangs(g, h),
+      S = this.soft || (this.soft = new Uint8Array(CARVE_MAX));
+    let k = 0,
+      m = 0;
+    for (let v = 0; v < B.n; v++) {
+      const f = B.from[v],
+        i = f >= 0 ? f : f < -1 ? B.mi[(-2 - f) * 2] : -1;
+      S[v] = i < 0 ? (B.sc[v * 4 + 2] === 8192 ? 1 : 0) : rag[I[i]];
+      if (i >= 0) m++, (k += S[v]);
+    }
+    return k > m * 0.8 ? null : S; // (if it is nothing else, then it is that which falls)
+  },
+  // something worn has been knocked off: the sound of its stuff, and a few chips of it if it is brittle
+  shed(pc) {
+    const p = pc.x.slice(),
+      m = MATTER[pc.matter] || MATTER.cloth;
+    Snd.play(pc.sound, { p, v: 0.5, r: clamp(1.7 - pc.r * 1.4, 0.9, 1.6) });
+    if (m.hard > 0.5) Debris.throwChips(p, vnorm(pc.v), pc.matter, 3, null, pc.v);
+    else FX.dust(p, 3, 0.2);
+  },
+  // It runs down the skin too, from every place of the rim that has skin below it. It finds its own way (Runs)
+  runs(h, S, s, k) {
+    const an = h.an,
+      g = h.gone,
+      L = [];
+    if (!an.wo || an.n > 60000) return;
+    for (let e = 0; e < S.ne; e++) {
+      const a = S.E.v[S.src[e] * 5];
+      let v = g[a] ? -1 : a;
+      for (let j = an.wo[a]; v < 0 && j < an.wo[a + 1]; j++) if (!g[an.wl[j]]) v = an.wl[j];
+      if (v < 0 || L.includes(v)) continue;
+      const w = runDown(h, v);
+      if (w >= 0 && !g[w]) L.push(v);
+    }
+    for (let i = 0; i < k && L.length; i++) {
+      const v = L.splice(floor(random() * L.length), 1)[0];
+      if (Runs.l.length > 39) Runs.l.shift();
+      Runs.l.push({ h, v, a: rnd(0.75, 1), go: rnd(-3, 0.5), sp: rnd(9, 26) * s.run, left: rnd(14, 46) * s.run, wide: rnd(0.35, 1), s });
+    }
+  },
+  // What runs out, by what it is and by where the cut found it. A heart drives it out of the arteries in leaps, more weakly each time; water that was all the
+  // body had in it falls out at once; metal creeps over the lowest place of the rim; dust pours. In the end all of it only drips from that lowest place
+  bleed(f, h, o, pc, plan) {
+    const s = spillOf(h.def.blood),
       b = o.bone,
-      p = h.toWorld(b, c),
+      sb = o.sbone === undefined ? b : o.sbone,
+      n = o.n.slice(),
+      S = plan,
+      big = clamp(pc.r * 4, 0.5, 2.2),
+      n1_ = vmul(n, -1),
+      stump = h.extra && h.extra[h.extra.length - 1],
+      // a place in the face, in the pose the body was made in
+      spot = S ? (x, y) => [0, 1, 2].map(i => S.c[i] + S.U[i] * x + S.V[i] * y + S.n[i] * S.zm) : () => o.c.slice(),
+      mid = S ? spot(S.mx, S.my) : o.c.slice(),
+      R_ = S ? S.R : clamp(pc.r * 0.3, 0.02, 0.1),
+      p = h.toWorld(b, mid),
       d = h.turnWorld(b, n),
-      big = clamp(pc.r * 4, 0.5, 2.2);
+      down = h.turnBind(sb, [0, -1, 0]);
     Snd.play(o.whole ? 'cleave' : 'sever', { p, v: 0.7 + 0.2 * big, r: 1.2 - 0.12 * big });
-    Spill.burst(p, vnorm([d[0] + 0.1, d[1] + 0.5, d[2]]), { blood: s, amount: 1.3 * big, speed: 3.4, wide: 0.6 });
-    Spill.pour(p, {
-      blood: s,
-      rate: 1.5 * big,
-      time: 2.6,
-      speed: 2.2,
-      pulse: 1,
-      follow: (q, e) => {
-        if (h.line < 0 || f.gone) return false;
-        h.toWorld(b, c, q);
-        h.turnWorld(b, n, e);
-        e[1] += 0.2;
+    // the lowest places of the rim, on what stands and on what falls
+    const low = (q, k) => {
+      const L = [];
+      if (S)
+        for (let e = 0; e < S.ne; e++) {
+          const x = S.F[e * 8],
+            y = S.F[e * 8 + 1];
+          L.push([x * vdot(S.U, q) + y * vdot(S.V, q), x, y]);
+        }
+      if (!L.length) return [mid];
+      L.sort((i, j) => j[0] - i[0]);
+      const out = [L[0]];
+      for (const e of L) if (out.length < k && L[0][0] - e[0] < R_ * 0.8 && out.every(z => hypot(z[1] - e[1], z[2] - e[2]) > R_ * 0.45)) out.push(e);
+      return out.map(e => spot(e[1], e[2]));
+    };
+    const heart = (s.is === 'blood' || s.is === 'brine' || s.is === 'ink' || s.is === 'light') && S && S.fleshy,
+      here = P => (q, e) => {
+        if (h.line < 0 || f.gone || (stump && !h.extra.includes(stump))) return false;
+        h.toWorld(sb, P, q);
+        h.turnWorld(sb, n, e);
+        e[1] += 0.12;
       },
+      k = pc.map.indexOf(b),
+      there = (P, long) => (q, e) => {
+        pc.carry(k, P, q);
+        if (e) pc.carry(k, n1_, e, 0);
+        return pc.t < long && pc.mesh !== null;
+      },
+      pour = (P, follow, q) => Spill.pour(P, { blood: s, ...q, follow });
+    // the blow itself: gouts from all over the face, not a fountain out of its middle
+    const G_ = S && S.bundles.length ? S.bundles : [{ x: S ? S.mx : 0, y: S ? S.my : 0 }],
+      m = o.whole ? 9 : R_ > 0.045 ? 4 : 3;
+    for (let i = 0; i < m; i++) {
+      const g = G_[floor(random() * G_.length)],
+        q = h.toWorld(b, spot(g.x, g.y)),
+        w = o.v || [0, 0, 0];
+      Spill.burst(q, vnorm([d[0] * 0.6 + w[0] * 0.09 + rnd(-0.4, 0.4), d[1] * 0.5 + w[1] * 0.06 + rnd(0.1, 0.6), d[2] * 0.6 + w[2] * 0.09 + rnd(-0.4, 0.4)]), { blood: s, amount: min((o.whole ? 0.5 : 0.42) * rnd(0.6, 1.05), 0.44 / (Spill.q || 1)), speed: rnd(1.4, 3.2), wide: 0.55 }); // (more of it at once would be thrown as one sheet)
+    }
+    const from = () => {
+        const g = G_[floor(random() * G_.length)];
+        return h.toWorld(b, spot(g.x, g.y));
+      },
+      stuff = S && { wood: 'wood', stone: 'stone', slag: 'slag', wax: 'wax', marrow: 'bone', silt: null }[S.o.inside.is];
+    if (S && S.fleshy && S.look !== 10) Debris.gobs(h, from, d, o.whole ? 7 : R_ > 0.045 ? 3 : 2, R_, o.v);
+    if (stuff) for (let i = 0; i < 3; i++) Debris.throwChips(from(), d, stuff, o.whole ? 4 : 2, null, o.v);
+    if (!s.run) {
+      Spill.burst(p, d, { blood: s, amount: 1, speed: 1.2, wide: 0.8 });
+      return;
+    }
+    const V = heart ? S.vessels.filter(v => v.ty === 0).sort((i, j) => j.r - i.r) : [],
+      life = f.dead || o.whole ? 0.42 : 1;
+    V.slice(0, o.whole ? 1 : 2).forEach((v, i) => {
+      const P = spot(v.x, v.y);
+      pour(P, here(P), { rate: (1.1 + 260 * v.r) * (i ? 0.6 : 1), time: (3.6 + 2.6 * v.sd) * life * (i ? 0.7 : 1), speed: (1.5 + 330 * min(v.r, 0.004)) * (0.6 + 0.4 * life), pulse: 1 });
+      if (!i) pour(P, there(P, 1.6), { rate: 0.9 + 120 * v.r, time: 1.3, speed: 0.7 });
     });
-    const k = pc.map.indexOf(b);
-    if (k >= 0) {
-      const at = out => {
-        const o2 = (pc.bones.row * MAXB + pc.bones.from + k) * 12,
-          B = R.bones;
-        for (let i = 0; i < 3; i++) out[i] = B[o2 + i * 4] * c[0] + B[o2 + i * 4 + 1] * c[1] + B[o2 + i * 4 + 2] * c[2] + B[o2 + i * 4 + 3];
-        return pc.t < 3;
-      };
-      Spill.pour(p, { blood: s, rate: 0.8 * big, time: 1.4, speed: 0.6, follow: q => at(q) });
-      for (let i = 0; i < 3; i++) {
-        const u = vmad(c, vcross(n, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]), pc.r * 0.25);
+    const A = low(down, s.hot ? 3 : s.is === 'water' ? 3 : 2),
+      B = low(h.turnBind(b, [0, -1, 0]), 2);
+    if (S && S.look === 4) {
+      // there was nothing in it but this
+      A.forEach((P, i) => {
+        const q = pour(P, here(P), { rate: (2.1 - 0.5 * i) * big, time: rnd(0.7, 1.5), speed: rnd(0.7, 1.3) });
+        if (q) q.gush = 1;
+      });
+    } else if (s.hot) A.forEach((P, i) => pour(P, here(P), { rate: rnd(0.7, 1.3), time: rnd(2.4, 5) * (i ? 0.7 : 1), speed: rnd(0.08, 0.2) }));
+    else if (A[1]) {
+      const q = pour(A[1], here(A[1]), { rate: 1.1 * big, time: 0.9, speed: 0.5 });
+      if (q) q.gush = 1;
+    }
+    pour(A[0], here(A[0]), { rate: (s.is === 'water' ? 0.35 : 0.55) * s.run, time: s.hot ? 3 : rnd(6, 9), speed: 0.1 });
+    pour(B[0], there(B[0], 3), { rate: 0.7 * s.run, time: 2.4, speed: 0.25 });
+    // the last threads between the two, from meat to meat
+    if (k >= 0 && !s.dust)
+      for (let i = 0; i < (o.whole ? 4 : 3); i++) {
+        const g = G_[floor(random() * G_.length)],
+          u = spot(g.x, g.y),
+          a = there(u, 3);
         Spill.tie(
-          out => h.line >= 0 && !f.gone && h.toWorld(b, u, out),
-          out => at(out),
+          out => h.line >= 0 && !f.gone && h.toWorld(sb, u, out),
+          out => (a(out), out),
           s,
-          rnd(0.003, 0.006) * (s.thick || 1),
+          rnd(0.0025, 0.0055) * (s.thick || 1),
           0.75,
         );
       }
-    }
-  },
+    if (S && s.run > 0.5 && !s.hot && !s.dust) this.runs(h, S, s, o.whole ? 10 : 5);
+    // the piece knows where it is open: it smears the floor with that end, and there its pool spreads
+    pc.open = { k, p: mid, r: R_, out: n1_ };
+    pc.wetT = s.dust ? 0 : clamp(R_ * 9, 0.3, 1.4) * (s.run < 0.8 ? 0.6 : 1);
+  }
 };
 // ───── the hero is armour with nobody in it. Blows groove and dent it; blood lands on it; water and rest put it right
 const GORE_HERO = Wounds.body('hero', {
@@ -2969,18 +3248,9 @@ const Fire = {
     }
   },
 };
-const PIECE_CORNERS = [
-    [1, 0, 0],
-    [-1, 0, 0],
-    [0, 1, 0],
-    [0, -1, 0],
-    [0, 0, 1],
-    [0, 0, -1],
-    [0.58, 0.58, 0.58],
-    [-0.58, 0.58, -0.58],
-    [0.58, -0.58, -0.58],
-    [-0.58, -0.58, 0.58],
-  ];
+// all round, one every 45 degrees or closer
+const PIECE_CORNERS = [];
+for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) PIECE_CORNERS.push(vnorm([x, y, z]));
 const PieceHide = {
   bind: Hide.prototype.bind,
   flush() {},

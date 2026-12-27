@@ -1,18 +1,44 @@
 // ───────────────────────── what comes off, and where it goes: pieces of bodies, chips, splinters; things that break; heavy landings ─────────────────────────
 const CHIPS = 160;
+// One ball of a hundred and sixty corners becomes every bit that flies: i_e.y says which form it takes, i_e.x is its own number, so no two are alike.
+// 0 broken along planes (stone, slag), 1 a splinter, 2 a thin plate with a broken rim (shell, bone, glass, metal), 3 a soft lump with a side of skin.
+// i_d colour inside, roughness with metal and rest; i_e number, form, look and detail layer, heat; i_f colour of its old outer side, how wet it is
 const VS_CHIP =
   GLSL_COMMON +
-  `layout(location=0) in vec3 k_p;layout(location=1) in vec3 k_n;layout(location=6) in vec4 i_a;layout(location=7) in vec4 i_b;layout(location=8) in vec4 i_c;layout(location=9) in vec4 i_d;uniform mat4 uVP;out vec3 vP;flat out vec3 vN;flat out vec4 vC;out vec3 vL;
-void main(){vec4 q=vec4(k_p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=normalize(k_n/(s*s)*R);vC=i_d;vL=k_p;gl_Position=uVP*vec4(vP,1.);}`;
+  `layout(location=0) in vec3 k_p;layout(location=6) in vec4 i_a;layout(location=7) in vec4 i_b;layout(location=8) in vec4 i_c;layout(location=9) in vec4 i_d;layout(location=10) in vec4 i_e;layout(location=11) in vec4 i_f;uniform mat4 uVP;out vec3 vP;out vec3 vN;out vec3 vL;out float vO;flat out vec4 vC;flat out vec4 vE;flat out vec4 vF;
+float h1(float n){return fract(sin(n*127.1+i_e.x*311.7)*43758.5453);}
+vec3 hd(float n){return normalize(vec3(h1(n),h1(n+.31),h1(n+.73))*2.-1.+.001);}
+vec3 form(vec3 d){
+ if(i_e.y<.5){float r=1.25;for(int i=0;i<9;i++){float f=float(i),c=dot(d,hd(f));if(c>.05)r=min(r,(.50+.42*h1(f+.5))/c);}return d*r;}
+ if(i_e.y<1.5){float an=atan(d.z,d.x),y=d.y*(.72+.28*sin(an*3.+h1(1.)*6.3)),w=min(1.,(1.-abs(d.y))*5.)*(1.-.62*pow(abs(d.y),1.2+h1(2.)*2.))*(.8+.2*sin(d.y*11.+an*2.+h1(3.)*6.3));vec2 q=normalize(d.xz+vec2(1e-4))*w;q.x+=(y*y-.3)*(h1(4.)-.5)*3.;return vec3(q.x,y,q.y);}
+ if(i_e.y<2.5){vec2 q=normalize(d.xy+vec2(1e-4));float r=1.15;for(int i=0;i<6;i++){float f=float(i),a=(f+h1(f+7.)*.9)*1.0472;float c=dot(q,vec2(cos(a),sin(a)));if(c>.05)r=min(r,(.45+.55*h1(f+9.))/c);}float m=length(d.xy);vec2 xy=q*r*min(1.,m*1.35);float th=(.45+.55*smoothstep(-1.,1.,dot(xy,vec2(cos(h1(20.)*6.3),sin(h1(20.)*6.3)))))*(m<.74?1.:max(.0,(1.-m)/.26*.8+.2));return vec3(xy,sign(d.z)*th+dot(xy,xy)*(h1(21.)-.3)*1.6);}
+ float r=1.+.26*sin(dot(d,hd(1.))*3.3+h1(5.)*6.)+.17*sin(dot(d,hd(2.))*5.7+h1(6.)*6.)+.08*sin(dot(d,hd(3.))*10.+h1(7.)*6.);vec3 p=d*r;float t=.36+.12*sin(p.x*3.+h1(8.)*6.)+.09*sin(p.z*4.+h1(9.)*6.),u=clamp(.5+.5*(t-p.y)/.42,0.,1.);p.y=mix(t,p.y,u)-.42*u*(1.-u);return p;}
+void main(){vec3 d=normalize(k_p),p=form(d),a=normalize(cross(d,abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(d,a);vec3 n=cross(form(normalize(d+a*.1))-form(normalize(d-a*.1)),form(normalize(d+b*.1))-form(normalize(d-b*.1)));if(dot(n,d)<0.)n=-n;
+ vec4 q=vec4(p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=n/(s*s)*R;vL=p*s;
+ vO=i_e.y>2.5?smoothstep(.12,.26,p.y)*smoothstep(.2,.6,d.y):i_e.y>1.5?step(0.,d.z)*step(length(d.xy),.80):i_e.y>.5?step(.86,h1(11.))*step(0.,d.x):step(.5,dot(d,hd(0.)));vC=i_d;vE=i_e;vF=i_f;gl_Position=uVP*vec4(vP,1.);}`;
 const FS_CHIP =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `in vec3 vP;flat in vec3 vN;flat in vec4 vC;in vec3 vL;out vec4 o;uniform float uWet;
-void main(){vec3 V=normalize(uEye-vP),N=normalize(vN);if(!gl_FrontFacing)N=-N;float fl=floor(vC.a),me=mod(fl,4.)*.5,ro=fract(vC.a);float n=texture(uCau,vL.xy*.7+vL.z*.31).b;vec3 alb=vC.rgb*(.6+.8*n);ro=clamp(ro*(1.-.35*uWet),.08,1.);float a=max(ro*ro,.02);vec3 f0=mix(vec3(.04),alb,me),df=alb*(1.-me);float nv=clamp(dot(N,V),.03,1.),nl=max(dot(N,uL),0.);
- float sh=nl>0.?shadowAt(vP,N,nl,gl_FragCoord.xy):0.;vec3 Lc=uLC*cookie(vP)*sh,H=normalize(uL+V);vec3 col=Lc*(df*nl*.32+nl*dggx(max(dot(N,H),0.),a)*vsm(nv,nl,a)*fsch(f0,max(dot(V,H),0.))*.9);
+  `in vec3 vP;in vec3 vN;in vec3 vL;in float vO;flat in vec4 vC;flat in vec4 vE;flat in vec4 vF;out vec4 o;uniform float uWet;uniform sampler2DArray uDet;
+float sat1(float x){return clamp(x,0.,1.);}
+void main(){vec3 V=normalize(uEye-vP),G=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(G,V)<0.)G=-G;bool cr=vE.y<.5||vE.y>1.5&&vE.y<2.5;vec3 N=cr?G:normalize(vN);if(dot(N,G)<0.)N=-N;float fl=floor(vC.a),me=mod(fl,4.)*.5,ro=fract(vC.a),lk=floor(vE.z/64.),ly=vE.z-lk*64.,wet=vF.a;
+ // its own grain, from the picture of its stuff, laid on whichever side of it faces us
+ vec3 A=abs(normalize(cross(dFdx(vL),dFdy(vL))+1e-9));vec2 P=A.x>A.y&&A.x>A.z?vL.zy:A.y>A.z?vL.xz:vL.xy;P+=vE.x;float fp=max(length(dFdx(vL)),length(dFdy(vL))),sc=lk==4.?26.:lk==0.?30.:20.;vec4 g=textureLod(uDet,vec3(P*sc,ly),log2(max(fp*sc*float(textureSize(uDet,0).x),.001)));float n=texture(uCau,vL.xy*7.+vL.z*5.+vE.x).b,n2=texture(uCau,vL.zy*23.+vL.x*9.+vE.x*3.).a;
+ vec3 T=normalize(cross(N,vec3(.13,.31,.94))),B=cross(N,T);N=normalize(N+(T*(g.x-.5)+B*(g.y-.5))*(lk==10.||me>.4?.25:.9));
+ float O=smoothstep(.35,.65,vO+(n-.5)*.5);vec3 alb=mix(vC.rgb*(.5+.95*g.b),vF.rgb*(.55+.8*g.b),O),em=vec3(0.);ro=clamp(ro+(g.a-.5)*.3,.05,1.);
+ if(lk==4.){float s=texture(uCau,vec2(vL.x*40.+vL.z*31.,vL.y*1.7)+vE.x).b;alb*=.45+1.1*s;ro=.8;} // split along the grain
+ else if(lk==0.){float n3=texture(uCau,vL.xz*61.+vL.y*37.+vE.x).b,f=smoothstep(.56,.70,n+.35*(n3-.5));alb*=mix(.62,.30,smoothstep(.40,.62,n2+.4*(n3-.5))*(1.-O*.6));alb=mix(alb,vec3(.58,.40,.27)*(.6+.5*g.b),f*(1.-O)*.6);
+  // skin is pale and pored, sore round its edge, and blood has run over some of it
+  float e=1.-abs(vO*2.-1.);alb=mix(alb,vC.rgb*.30,sat1(e*1.2+smoothstep(.5,.64,n3+.3*(n2-.5))*.8)*O*.85);ro=mix(.36,.12,wet*(1.-.6*O));N=normalize(N+(T*(n3-.5)+B*(n2-.5))*.5);}
+ else if(lk==12.){float c=smoothstep(.10,.0,abs(n-.5+.4*(n2-.5)))+.25,h=vE.w*c*(1.-O*.7);em=vec3(3.4,1.5*h,.42*h*h)*h*h;alb*=1.-.6*h;}
+ ro=clamp(ro*(1.-.35*uWet),.05,1.);float a=max(ro*ro,.02);vec3 f0=mix(vec3(.04),alb,me),df=alb*(1.-me);float nv=clamp(dot(N,V),.03,1.),nl=max(dot(N,uL),0.),vis=visAt(vP);
+ float sh=nl>0.?shadowAt(vP,G,max(dot(G,uL),0.),gl_FragCoord.xy):0.;vec3 Lc=uLC*cookie(vP)*sh,H=normalize(uL+V);vec3 col=Lc*(df*nl*.32+nl*dggx(max(dot(N,H),0.),a)*vsm(nv,nl,a)*fsch(f0,max(dot(V,H),0.))*.9);
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);float n2=max(dot(N,l),0.);vec3 h=normalize(l+V);col+=uPC[i].rgb*wn*wn/(d2+.09)*(df*n2*.32+n2*dggx(max(dot(N,h),0.),max(a,.03))*vsm(nv,n2,a)*fsch(f0,max(dot(V,h),0.)));}
- float vis=visAt(vP);col+=df*mix(uAmbD,uAmbU,N.y*.5+.5)*(.18+.82*vis);col+=textureLod(uEnv,reflect(-V,N),ro*5.).rgb*(.12+.88*vis)*mix(vec3(.04),alb,me)*.9;o=vec4(min(col,vec3(60.)),step(3.5,fl));}`;
+ vec3 am=mix(uAmbD,uAmbU,N.y*.5+.5);col+=df*am*(.18+.82*vis);if(lk==0.){float w=dot(am,vec3(.3,.5,.2));col+=df*max(vec3(w*1.18,w,w*.92)-am,-am*.9)*.6*(.18+.82*vis);} // red needs some white light to live
+ vec3 en=textureLod(uEnv,reflect(-V,N),ro*5.).rgb*(.12+.88*vis);col+=en*mix(vec3(.04+.5*wet*pow(1.-nv,4.)),alb,me)*.9;
+ if(lk==10.)col=col*.6+textureLod(uEnv,refract(-V,N,.7),1.).rgb*(vC.rgb*.8+.15)*(.2+.8*vis);
+ o=vec4(min(col+em,vec3(60.)),step(3.5,fl));}`;
 const Chip = {
   t: new Float32Array(CHIPS), // life left
   p: new Float32Array(CHIPS * 3),
@@ -22,13 +48,18 @@ const Chip = {
   s: new Float32Array(CHIPS * 3),
   c: new Float32Array(CHIPS * 4),
   f: new Uint8Array(CHIPS), // 1 at rest, 2 in water
+  e: new Float32Array(CHIPS * 4), // its number, its form, look and layer of its stuff, whether it was hot
+  o: new Float32Array(CHIPS * 4), // the colour of its old outer side, and how wet it is
+  a: new Float32Array(CHIPS), // for how long it has been out
+  b: new Array(CHIPS).fill(null), // what it leaves where it lands
 };
 const CHIP_SHAPE = {
-  // half sizes in metres: least, most
-  splinter: [0.002, 0.0045, 0.02, 0.075, 0.0018, 0.004],
-  flake: [0.005, 0.016, 0.004, 0.014, 0.0012, 0.003],
-  shard: [0.006, 0.02, 0.008, 0.026, 0.002, 0.006],
-  stone: [0.006, 0.022, 0.006, 0.018, 0.005, 0.016],
+  // half sizes in metres: least, most; then its form and, if nobody says what it is made of, its stuff
+  splinter: [0.0018, 0.0042, 0.02, 0.075, 0.0016, 0.0036, 1, 'wood'],
+  flake: [0.005, 0.016, 0.004, 0.014, 0.0009, 0.0022, 2, 'shell'],
+  shard: [0.006, 0.02, 0.008, 0.026, 0.0016, 0.0044, 2, 'shell'],
+  stone: [0.006, 0.022, 0.006, 0.018, 0.005, 0.016, 0, 'stone'],
+  gob: [0.007, 0.018, 0.004, 0.0105, 0.006, 0.015, 3, 'flesh'],
 };
 function chipMove(C, n, dt) {
   const { t, p, v, q, w, f } = C;
@@ -71,9 +102,9 @@ const Debris = {
   maxPieces: 10,
   things: [], // breakable things standing about
   init() {
-    // one irregular stone, squashed and stretched into every chip there is
+    Section.init();
+    // one ball: the shader makes of it every chip there is
     const P = [],
-      N = [],
       ph = (1 + Math.sqrt(5)) / 2,
       V0 = [
         [-1, ph, 0],
@@ -88,57 +119,67 @@ const Debris = {
         [ph, 0, 1],
         [-ph, 0, -1],
         [-ph, 0, 1],
-      ].map((a, i) => vmul(vnorm(a), [1, 0.72, 0.95, 0.8, 1.05, 0.7, 0.92, 1, 0.75, 1, 0.86, 1][i])),
+      ].map(a => vnorm(a)),
       F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
-    for (let i = 0; i < 60; i += 3) {
-      const a = V0[F[i]],
-        b = V0[F[i + 1]],
-        c = V0[F[i + 2]],
-        n = vnorm(vcross(vsub(b, a), vsub(c, a)));
-      for (const v of [a, b, c]) {
-        P.push(...v);
-        N.push(...n);
-      }
-    }
+    const split = (a, b, c, k) => {
+      if (!k) return void P.push(...a, ...b, ...c);
+      const d = vnorm(vadd(a, b)),
+        e = vnorm(vadd(b, c)),
+        f = vnorm(vadd(c, a));
+      split(a, d, f, k - 1);
+      split(d, b, e, k - 1);
+      split(f, e, c, k - 1);
+      split(d, e, f, k - 1);
+    };
+    for (let i = 0; i < 60; i += 3) split(V0[F[i]], V0[F[i + 1]], V0[F[i + 2]], R.q > 1 ? 2 : 1);
+    this.nv = P.length / 3;
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
-    for (const [l, A] of [
-      [0, P],
-      [1, N],
-    ]) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(A), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0);
-    }
-    this.buf = new Float32Array(CHIPS * 16);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    this.buf = new Float32Array(CHIPS * 24);
     this.vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferData(gl.ARRAY_BUFFER, this.buf.byteLength, gl.DYNAMIC_DRAW);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       gl.enableVertexAttribArray(6 + i);
-      gl.vertexAttribPointer(6 + i, 4, gl.FLOAT, false, 64, i * 16);
+      gl.vertexAttribPointer(6 + i, 4, gl.FLOAT, false, 96, i * 16);
       gl.vertexAttribDivisor(6 + i, 1);
     }
     gl.bindVertexArray(null);
     this.ready = true;
   },
-  chip(shape, p, v, col, metal, rough, k = 1, life = 7) {
+  // matter: the name of its stuff. o: { out: colour of its old side, blood: what it leaves where it lands, wet }
+  chip(shape, p, v, col, metal, rough, k = 1, life = 7, matter, o) {
     const C = Chip,
       i = this.next,
       S = CHIP_SHAPE[shape] || CHIP_SHAPE.shard,
+      m = MATTER[matter || (metal ? 'iron' : S[7])] || MATTER.stone,
+      out = (o && o.out) || col,
+      old = o && o.out ? 1 : 0.62, // its old side is weathered
       a = i * 3,
       b = i * 4;
     this.next = (i + 1) % this.cap;
     C.t[i] = life * rnd(0.7, 1.2);
+    const li = rnd(0.78, 1.18);
     for (let c = 0; c < 3; c++) {
       C.p[a + c] = p[c];
       C.v[a + c] = v[c];
       C.w[a + c] = rnd(-16, 16);
       C.s[a + c] = lerp(S[c * 2], S[c * 2 + 1], pow(random(), 1.6)) * k;
-      C.c[b + c] = col[c] * rnd(0.75, 1.2);
+      C.c[b + c] = col[c] * li * rnd(0.95, 1.05);
     }
     C.c[b + 3] = (metal ? 2 : 0) + clamp(rough, 0.05, 0.95);
+    C.e[b] = random() * 9;
+    C.e[b + 1] = S[6];
+    C.e[b + 2] = (shape === 'gob' ? 0 : m.look) * 64 + max(0, LAYERS.indexOf(m.tex));
+    C.e[b + 3] = m.look === 12 ? 1 : 0;
+    for (let c = 0; c < 3; c++) C.o[b + c] = out[c] * old * li;
+    C.o[b + 3] = o && o.blood ? 1 : 0;
+    C.a[i] = 0;
+    C.b[i] = (o && o.blood) || null;
     const q = qnorm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
     for (let c = 0; c < 4; c++) C.q[b + c] = q[c];
     C.f[i] = 0;
@@ -154,7 +195,24 @@ const Debris = {
       const s = rnd(1, 3.4),
         v = [dir[0] * s + rnd(-1.3, 1.3), dir[1] * s + rnd(0.2, 2.2), dir[2] * s + rnd(-1.3, 1.3)];
       if (from) for (let k = 0; k < 3; k++) v[k] += from[k] * rnd(0.05, 0.25);
-      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, rnd(0.75, 1.9));
+      this.chip(m.chips || 'shard', p, v, c, m.metal, m.rough, rnd(0.75, 1.9), 7, matter);
+    }
+  },
+  // Soft lumps out of a body: few, no two of a size. h: the hide they come from; at: a function that gives the next place; r: how large the cut was
+  gobs(h, at, dir, n, r, from) {
+    if (!this.ready || Wounds.level !== 'full') return;
+    const I = { ...(INSIDE[h.def.inside.is || h.def.inside] || INSIDE.meat), ...(h.def.inside.is ? h.def.inside : 0) },
+      blood = spillOf(h.def.blood),
+      k0 = clamp(r / 0.05, 0.6, 2.1);
+    for (let i = 0; i < n; i++) {
+      const s = rnd(0.7, 2.6),
+        v = [dir[0] * s + rnd(-0.9, 0.9), dir[1] * s + rnd(0.3, 1.9), dir[2] * s + rnd(-0.9, 0.9)],
+        fat = random() < 0.16,
+        l = I.flesh[0] * 0.25 + I.flesh[1] * 0.68 + I.flesh[2] * 0.07;
+      if (from) for (let c = 0; c < 3; c++) v[c] += from[c] * rnd(0.04, 0.18);
+      const red = I.look > 2 ? I.flesh.slice(0, 3) : [lerp(I.flesh[0], l * 2.1, 0.5), lerp(I.flesh[1], l * 0.46, 0.5), lerp(I.flesh[2], l * 0.42, 0.6)],
+        c = fat ? vlerp(vmul(I.fat, 0.85), red, 0.3) : red;
+      this.chip('gob', at(), v, c, 0, 0.3, k0 * lerp(0.55, 1.35, pow(random(), 1.5)), 11, 'flesh', { out: random() < 0.6 ? MATTER.skin.c : c, blood });
     }
   },
   step(dt) {
@@ -162,7 +220,9 @@ const Debris = {
     const C = Chip;
     chipMove(C, CHIPS, dt);
     for (let i = 0; i < CHIPS; i++) {
-      if (C.t[i] <= 0 || C.f[i] & 1) continue;
+      if (C.t[i] <= 0) continue;
+      C.a[i] += dt;
+      if (C.f[i] & 1) continue;
       const a = i * 3,
         y = C.p[a + 1];
       if (y > 1.2) continue;
@@ -171,18 +231,26 @@ const Debris = {
         C.f[i] |= 2;
         R.splash(C.p[a], C.p[a + 2], 0.07, -0.03);
       }
-      const r = min(C.s[a], C.s[a + 1], C.s[a + 2]);
+      const r = min(C.s[a], C.s[a + 1], C.s[a + 2]),
+        soft = C.b[i];
       if (y < g + r) {
-        C.p[a + 1] = g + r;
+        C.p[a + 1] = g + r * (soft ? 0.7 : 0.9);
         const vy = C.v[a + 1];
-        if (vy < -0.7 && !(C.f[i] & 2)) {
-          C.v[a + 1] = -vy * 0.38;
-          C.v[a] *= 0.66;
-          C.v[a + 2] *= 0.66;
+        if (soft && !(C.f[i] & 6)) {
+          // it lands with a slap, and lies in what ran out of it
+          C.f[i] |= 4;
+          const l = hypot(C.v[a], C.v[a + 2]);
+          Stains.add(C.p[a], C.p[a + 2], max(C.s[a], C.s[a + 2]) * rnd(1.5, 2.4), { blood: soft, dir: atan2(C.v[a + 2], C.v[a]), long: 1 + min(0.9, l * 0.35), tail: 0.4 });
+        }
+        if (vy < (soft ? -2.4 : -0.7) && !(C.f[i] & 2)) {
+          C.v[a + 1] = -vy * (soft ? 0.16 : 0.38);
+          C.v[a] *= soft ? 0.45 : 0.66;
+          C.v[a + 2] *= soft ? 0.45 : 0.66;
           for (let c = 0; c < 3; c++) C.w[a + c] = C.w[a + c] * 0.5 + rnd(-4, 4);
         } else {
           C.f[i] |= 1;
           C.v[a] = C.v[a + 1] = C.v[a + 2] = 0;
+          this.lie(i);
         }
       }
     }
@@ -191,6 +259,28 @@ const Debris = {
         this.pieces[i].free();
         this.pieces.splice(i, 1);
       }
+  },
+  // nothing comes to rest on its edge: turn it so that its thinnest way is up
+  lie(i) {
+    const C = Chip,
+      a = i * 3,
+      b = i * 4,
+      s = [C.s[a], C.s[a + 1], C.s[a + 2]],
+      k = s[0] < s[1] ? (s[0] < s[2] ? 0 : 2) : s[1] < s[2] ? 1 : 2,
+      q = [C.q[b], C.q[b + 1], C.q[b + 2], C.q[b + 3]],
+      e = [0, 0, 0];
+    e[k] = 1;
+    const u = qrot(q, e),
+      up = C.b[i] && k === 1 ? 1 : u[1] < 0 ? -1 : 1, // (what has skin shows it)
+      d = u[1] * up,
+      // the shortest turn from u to the vertical, then the turn it had
+      t = qnorm([-u[2] * up, 0, u[0] * up, 1 + d + 1e-4]);
+    const [x, y, z, w] = t,
+      [X, Y, Z, W] = q;
+    C.q[b] = w * X + x * W + y * Z - z * Y;
+    C.q[b + 1] = w * Y - x * Z + y * W + z * X;
+    C.q[b + 2] = w * Z + x * Y - y * X + z * W;
+    C.q[b + 3] = w * W - x * X - y * Y - z * Z;
   },
   // chips are solid: drawn with the scene, before the water and the mist
   draw(VP, eye) {
@@ -202,7 +292,7 @@ const Debris = {
       if (C.t[i] <= 0) continue;
       const a = i * 3,
         b = i * 4,
-        o = n++ * 16,
+        o = n++ * 24,
         k = min(1, C.t[i] * 1.5),
         x = C.q[b],
         y = C.q[b + 1],
@@ -225,16 +315,22 @@ const Debris = {
       B[o + 11] = C.p[a + 2];
       for (let c = 0; c < 4; c++) B[o + 12 + c] = C.c[b + c];
       if (C.f[i] & 1) B[o + 15] += 4; // lying still: its pixels may be kept from one picture to the next
+      for (let c = 0; c < 4; c++) {
+        B[o + 16 + c] = C.e[b + c];
+        B[o + 20 + c] = C.o[b + c];
+      }
+      B[o + 19] *= Math.exp(-C.a[i] * 0.55);
+      B[o + 23] *= Math.exp(-C.a[i] * 0.05);
     }
     if (!n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 16);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, n * 24);
     const p = R.P.chip.use();
     R.lit(p, eye);
     p.set('uVP', VP);
     gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(this.vao);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 60, n);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, this.nv, n);
   },
   // something heavy has come down. m: 1 the hero, 4 the Hermit, 10 Ondrel. Sound, wind, shake and light are Impact's; the marks it leaves are ours
   land(p, m = 1, o = {}) {
@@ -262,7 +358,7 @@ const Debris = {
         d = rnd(0.5, 1.5) * r,
         x = p[0] + sin(a) * d,
         z = p[2] + cos(a) * d;
-      this.chip('stone', [x, max(World.height(x, z), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER.stone.c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5);
+      this.chip('stone', [x, max(World.height(x, z), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER.stone.c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5, 'stone');
     }
   },
   // a sheet of water thrown up in a ring, breaking into drops
@@ -320,8 +416,183 @@ const PieceBones = {
     if (b) this.used[b.line].fill(0, b.from, b.from + b.n);
   },
 };
+const SMEAR = [0, 0, 0];
+// How a thing is told for its fall: its middle, how its weight is spread, and a cloud of points over its outside. It is weighed by its skin, so that the fine mesh of a
+// fresh face weighs no more than a plain one. What only hangs on it (rags, nets, threads) weighs nothing, and holds nothing up
+class Cloud {
+  constructor() {
+    this.A = 0;
+    this.m = new Float64Array(9); // area times place, and times the products of its coordinates (xx yy zz xy xz yz)
+    this.p = [];
+    this.b = [];
+  }
+  // one mesh of it as it is posed now. M: a CarveMesh; row: where its bones begin in R.bones; loc: their numbers in the piece; soft: 1 for a vertex that only hangs
+  add(M, e, row, loc, soft, n) {
+    const W = Cloud.W || (Cloud.W = new Float32Array(CARVE_MAX * 3)),
+      s = Cloud.s,
+      T = Cloud.T;
+    cloudPose(M.b, M.u16, M.n, M.lo, e, R.bones, row, W);
+    cloudWeigh(W, M.ix, M.ni, Math.ceil(M.ni / 12000) * 3, soft, s);
+    if (!(s[0] > 1e-6)) return soft ? this.add(M, e, row, loc, null, n) : this;
+    const A = s[0],
+      x = s[1] / A,
+      y = s[2] / A,
+      z = s[3] / A,
+      k = A * 0.002,
+      // The points are thinned to one in each cell of a grid: the one that lies farthest out, as this body is shaped
+      Q = inv3(s[4] / A - x * x + k, s[5] / A - y * y + k, s[6] / A - z * z + k, s[7] / A - x * y, s[8] / A - x * z, s[9] / A - y * z),
+      c = cloudThin(W, M.n, soft, x, y, z, Math.sqrt(A / n), Q, T);
+    this.A += A;
+    for (let i = 0; i < 9; i++) this.m[i] += s[i + 1];
+    for (let i = 0; i < c; i++) {
+      const v = T.o[i];
+      this.p.push(W[v * 3], W[v * 3 + 1], W[v * 3 + 2]);
+      this.b.push(loc[M.b[v * 28 + 20]]);
+    }
+    return this;
+  }
+  // what a BodyPiece asks for
+  done() {
+    const m = this.m,
+      A = this.A || 1,
+      x = [m[0] / A, m[1] / A, m[2] / A],
+      p = new Float32Array(this.p);
+    let r = 0;
+    for (let i = 0; i < p.length; i++) p[i] -= x[i % 3];
+    for (const d of PIECE_CORNERS) {
+      let e = 0;
+      for (let i = 0; i < p.length; i += 3) e = max(e, p[i] * d[0] + p[i + 1] * d[1] + p[i + 2] * d[2]);
+      r += e / PIECE_CORNERS.length;
+    }
+    return { x, r, cloud: { p, b: new Uint8Array(this.b) }, C: [m[3] / A - x[0] * x[0], m[4] / A - x[1] * x[1], m[5] / A - x[2] * x[2], m[6] / A - x[0] * x[1], m[7] / A - x[0] * x[2], m[8] / A - x[1] * x[2]] };
+  }
+}
+Cloud.s = new Float64Array(10);
+Cloud.T = { k: new Int32Array(8192), v: new Int32Array(8192), d: new Float32Array(8192), o: new Int32Array(8192), u: new Int32Array(8192) };
+function cloudPose(b, u16, n, lo, e, B, row, W) {
+  const l0 = lo[0],
+    l1 = lo[1],
+    l2 = lo[2];
+  for (let v = 0, u = 0, a = 0, k = 20; v < n; v++, u += 14, a += 3, k += 28) {
+    const o = row + b[k] * 12,
+      x = l0 + u16[u] * e,
+      y = l1 + u16[u + 1] * e,
+      z = l2 + u16[u + 2] * e;
+    W[a] = B[o] * x + B[o + 1] * y + B[o + 2] * z + B[o + 3];
+    W[a + 1] = B[o + 4] * x + B[o + 5] * y + B[o + 6] * z + B[o + 7];
+    W[a + 2] = B[o + 8] * x + B[o + 9] * y + B[o + 10] * z + B[o + 11];
+  }
+}
+function cloudWeigh(W, ix, ni, st, soft, S) {
+  let A = 0,
+    X = 0,
+    Y = 0,
+    Z = 0,
+    xx = 0,
+    yy = 0,
+    zz = 0,
+    xy = 0,
+    xz = 0,
+    yz = 0;
+  for (let t = 0; t + 2 < ni; t += st) {
+    const i = ix[t];
+    if (soft && soft[i]) continue;
+    const a = i * 3,
+      b = ix[t + 1] * 3,
+      c = ix[t + 2] * 3,
+      ux = W[b] - W[a],
+      uy = W[b + 1] - W[a + 1],
+      uz = W[b + 2] - W[a + 2],
+      vx = W[c] - W[a],
+      vy = W[c + 1] - W[a + 1],
+      vz = W[c + 2] - W[a + 2],
+      p = uy * vz - uz * vy,
+      q = uz * vx - ux * vz,
+      r = ux * vy - uy * vx,
+      w = Math.sqrt(p * p + q * q + r * r),
+      x = (W[a] + W[b] + W[c]) / 3,
+      y = (W[a + 1] + W[b + 1] + W[c + 1]) / 3,
+      z = (W[a + 2] + W[b + 2] + W[c + 2]) / 3;
+    A += w;
+    X += w * x;
+    Y += w * y;
+    Z += w * z;
+    xx += w * x * x;
+    yy += w * y * y;
+    zz += w * z * z;
+    xy += w * x * y;
+    xz += w * x * z;
+    yz += w * y * z;
+  }
+  const L = [A, X, Y, Z, xx, yy, zz, xy, xz, yz],
+    k = st / 6; // half of each product, and it stands for all those that were passed over
+  for (let i = 0; i < 10; i++) S[i] = L[i] * k;
+}
+function cloudThin(W, n, soft, X, Y, Z, s, Q, T) {
+  const { k: K, v: V, d: D, o: O, u: U } = T,
+    c = 1 / s,
+    [a, b, d, e, f, g] = Q;
+  let m = 0;
+  for (let v = 0, i = 0; v < n && m < 4000; v++, i += 3) {
+    if (soft && soft[v]) continue;
+    const x = W[i] - X,
+      y = W[i + 1] - Y,
+      z = W[i + 2] - Z,
+      p = (Math.floor(x * c) + 512) & 1023,
+      q = (Math.floor(y * c) + 512) & 1023,
+      r = (Math.floor(z * c) + 512) & 1023,
+      key = 1 + (p | (q << 10) | (r << 20)),
+      w = a * x * x + b * y * y + d * z * z + 2 * (e * x * y + f * x * z + g * y * z);
+    let h = (Math.imul(p, 73856093) ^ Math.imul(q, 19349663) ^ Math.imul(r, 83492791)) & 8191;
+    while (K[h] && K[h] !== key) h = (h + 1) & 8191;
+    if (!K[h]) {
+      K[h] = key;
+      V[h] = v;
+      D[h] = w;
+      U[m++] = h;
+    } else if (w > D[h]) {
+      D[h] = w;
+      V[h] = v;
+    }
+  }
+  for (let i = 0; i < m; i++) {
+    O[i] = V[U[i]];
+    K[U[i]] = 0;
+  }
+  return m;
+}
+// of all points, carried by T, the lowest over a floor that slopes by gx and gz, one in each quarter: how high, and which
+function cloudLow(p, b, T, gx, gz, L) {
+  L[0] = L[1] = L[2] = L[3] = 1e9;
+  L[4] = L[5] = L[6] = L[7] = -1;
+  for (let i = 0, a = 0, n = b.length; i < n; i++, a += 3) {
+    const o = b[i] * 12,
+      x = p[a],
+      y = p[a + 1],
+      z = p[a + 2],
+      X = T[o] * x + T[o + 1] * y + T[o + 2] * z + T[o + 3],
+      Z = T[o + 8] * x + T[o + 9] * y + T[o + 10] * z + T[o + 11],
+      d = T[o + 4] * x + T[o + 5] * y + T[o + 6] * z + T[o + 7] - gx * X - gz * Z,
+      k = (X > 0 ? 1 : 0) + (Z > 0 ? 2 : 0);
+    if (d < L[k]) {
+      L[k] = d;
+      L[k + 4] = i;
+    }
+  }
+}
+const CLOUD_L = new Float64Array(8),
+  LEVERS = 8;
+// a matrix that is the same across its diagonal (xx yy zz xy xz yz), the other way round
+function inv3(a, b, c, d, e, f) {
+  const p = b * c - f * f,
+    q = e * f - d * c,
+    s = d * f - b * e,
+    t = 1 / (a * p + d * q + e * s);
+  return [p * t, (a * c - e * e) * t, (a * b - d * d) * t, q * t, s * t, (d * e - a * f) * t];
+}
 class BodyPiece {
-  // o: {mesh, hide, bones: slot in PieceBones, map: bone numbers of the body in order, src: line of R.bones they came from, act, matter, blood, v, w}
+  // o: {mesh, hide, bones: slot in PieceBones, map: bone numbers of the body in order, src: line of R.bones they came from, act, matter, blood, v, w, and what a Cloud has
+  // to say of its shape (x, r, cloud, C), or else x, r and a few corners: pts}
   constructor(o) {
     Object.assign(this, o);
     this.t = 0;
@@ -329,7 +600,11 @@ class BodyPiece {
     this.rest = 0;
     this.sunk = false;
     const n = this.map.length;
+    if (!this.cloud) this.cloud = { p: new Float32Array(this.pts), b: new Uint8Array(this.pts.length / 3) };
+    this.big = 0;
+    for (let i = 0, p = this.cloud.p; i < p.length; i += 3) this.big = max(this.big, hypot(p[i], p[i + 1], p[i + 2]));
     this.M = new Float32Array(n * 12); // each bone, relative to the middle of the piece, as it was when it parted
+    this.heft();
     const c = this.x;
     for (let i = 0; i < n; i++) {
       const s = (this.src * MAXB + this.map[i]) * 12;
@@ -338,68 +613,198 @@ class BodyPiece {
       this.M[i * 12 + 7] -= c[1];
       this.M[i * 12 + 11] -= c[2];
     }
-    // the joints in it go limp: each bends about its own axis, dragged by the tumbling, and comes to rest a little curled
-    this.fl = new Float32Array(n * 2);
+    this.fl = new Float32Array(n * 4);
     this.up = new Int16Array(n).fill(-1);
-    this.jx = new Float32Array(n * 6);
+    this.jx = new Float32Array(n * 14);
     this.E = new Float32Array(n * 12);
-    const B = this.tree;
-    if (B)
-      for (let i = 0; i < n; i++) {
-        const b = B[this.map[i]];
-        if (!b) continue;
-        for (let k = b[3], g = 0; k >= 0 && g < 9; k = B[k] ? B[k][3] : -1, g++) {
-          const q = this.map.indexOf(k);
-          if (q >= 0) {
-            this.up[i] = q;
-            break;
-          }
-        }
-        const u = this.up[i];
-        if (u < 0) continue;
-        const m = u * 12,
-          M = this.M,
-          o = i * 6;
-        for (let k = 0; k < 3; k++) this.jx[o + k] = M[m + k * 4] * b[0] + M[m + k * 4 + 1] * b[1] + M[m + k * 4 + 2] * b[2] + M[m + k * 4 + 3];
-        const p = B[this.map[u]],
-          d = vnorm([M[m] * (b[0] - p[0]) + M[m + 1] * (b[1] - p[1]) + M[m + 2] * (b[2] - p[2]), M[m + 4] * (b[0] - p[0]) + M[m + 5] * (b[1] - p[1]) + M[m + 6] * (b[2] - p[2]), M[m + 8] * (b[0] - p[0]) + M[m + 9] * (b[1] - p[1]) + M[m + 10] * (b[2] - p[2])]),
-          a = vnorm(vcross(d, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]));
-        for (let k = 0; k < 3; k++) this.jx[o + 3 + k] = a[k];
-      }
+    this.T = new Float32Array(n * 12); // what carries each bone now, as `feel` last saw it
+    this.hit = new Int16Array(12).fill(-1);
+    this.at = new Float32Array(48);
+    this.na = 0;
+    this.joints();
+    this.bend();
     this.pose();
   }
-  // let the joints follow the spin of the whole
+  // The joints in it are limp: each turns about two axes that lie across what hangs on it, held a little by what is left of its sinews
+  joints() {
+    const B = this.tree;
+    if (!B) return;
+    const n = this.map.length,
+      { p, b } = this.cloud,
+      J = this.jx,
+      w = new Float32Array(n * 4); // the weight that hangs on each, and where
+    for (let i = 0; i < n; i++) {
+      const c = B[this.map[i]];
+      if (!c) continue;
+      for (let k = c[3], g = 0; k >= 0 && g < 9; k = B[k] ? B[k][3] : -1, g++) {
+        const q = this.map.indexOf(k);
+        if (q >= 0) {
+          if (q < i) this.up[i] = q;
+          break;
+        }
+      }
+    }
+    for (let i = 0; i < b.length; i++)
+      for (let k = b[i], g = 0; k >= 0 && g < 40; k = this.up[k], g++) {
+        w[k * 4] += p[i * 3];
+        w[k * 4 + 1] += p[i * 3 + 1];
+        w[k * 4 + 2] += p[i * 3 + 2];
+        w[k * 4 + 3]++;
+      }
+    for (let i = 0; i < n; i++) {
+      const u = this.up[i],
+        m = w[i * 4 + 3],
+        o = i * 14;
+      J[o + 13] = m / b.length;
+      if (u < 0) continue;
+      const c = B[this.map[i]],
+        q = u * 12,
+        M = this.M;
+      for (let k = 0; k < 3; k++) J[o + k] = M[q + k * 4] * c[0] + M[q + k * 4 + 1] * c[1] + M[q + k * 4 + 2] * c[2] + M[q + k * 4 + 3];
+      if (!m) continue;
+      const d = [w[i * 4] / m - J[o], w[i * 4 + 1] / m - J[o + 1], w[i * 4 + 2] / m - J[o + 2]],
+        l = vlen(d);
+      if (l < 0.004) continue;
+      const a = vnorm(vcross(d, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)])),
+        e = vnorm(vcross(d, a));
+      for (let k = 0; k < 3; k++) {
+        J[o + 3 + k] = a[k];
+        J[o + 6 + k] = e[k];
+        J[o + 9 + k] = d[k];
+      }
+      J[o + 12] = l;
+    }
+  }
+  // How it resists being turned: what is long spins easily about its length and hardly end over end. Kept the other way round (iI), as that is all that is asked for
+  heft() {
+    const P = this.pts,
+      C = this.C,
+      r2 = this.r * this.r;
+    let A;
+    if (C) A = [(C[1] + C[2]) * 0.8 + 0.02 * r2, (C[0] + C[2]) * 0.8 + 0.02 * r2, (C[0] + C[1]) * 0.8 + 0.02 * r2, -0.8 * C[3], -0.8 * C[4], -0.8 * C[5]];
+    else {
+      // from where its corners lie
+      A = [0, 0, 0, 0, 0, 0];
+      for (let i = 0; i < P.length; i += 3) {
+        const x = P[i],
+          y = P[i + 1],
+          z = P[i + 2];
+        A[0] += y * y + z * z;
+        A[1] += x * x + z * z;
+        A[2] += x * x + y * y;
+        A[3] -= x * y;
+        A[4] -= x * z;
+        A[5] -= y * z;
+      }
+      for (let k = 0; k < 6; k++) A[k] = ((A[k] * 3) / P.length) * 0.42 + (k < 3 ? 0.07 * r2 : 0);
+    }
+    const I = inv3(...A);
+    this.iI = [I[0], I[3], I[4], I[1], I[5], I[2]];
+  }
+  // the turn that a push T gives it as it lies now
+  spin(T) {
+    const q = this.q,
+      I = this.iI,
+      [x, y, z] = qrot([-q[0], -q[1], -q[2], q[3]], T);
+    return qrot(q, [I[0] * x + I[1] * y + I[2] * z, I[1] * x + I[3] * y + I[4] * z, I[2] * x + I[4] * y + I[5] * z]);
+  }
+  // where a place told in the pose the body was made in is now, on bone k of the piece. t = 0: a direction
+  carry(k, p, out, t = 1) {
+    const o = (this.bones.row * MAXB + this.bones.from + max(0, k)) * 12,
+      B = R.bones;
+    for (let i = 0; i < 3; i++) out[i] = B[o + i * 4] * p[0] + B[o + i * 4 + 1] * p[1] + B[o + i * 4 + 2] * p[2] + B[o + i * 4 + 3] * t;
+    return out;
+  }
+  // The joints follow the fall of the whole. What hangs on them feels nothing while it falls, its own weight once the piece lies, and a jolt when it strikes
   limp(dt) {
     const n = this.map.length,
       F = this.fl,
+      J = this.jx,
+      T = this.T,
+      v = this.v,
+      l = this.v0 || (this.v0 = v.slice()),
+      w = this.w,
+      still = this.rest > 0,
+      // on the ground they soon stop swinging
+      lies = (this.down = clamp((this.down || 0) + (this.on_ ? dt * 2 : -dt), 0, 1)),
       // some things close once more after they have fallen
       last = this.wetT > 0 ? Math.exp(-Math.pow((this.t - 1.7) / 0.35, 2)) * 0.5 + Math.exp(-Math.pow((this.t - 3.1) / 0.25, 2)) * 0.25 : 0;
+    let fx = (l[0] - v[0]) / dt,
+      fy = still ? -9.8 : -9.8 + (l[1] - v[1]) / dt,
+      fz = (l[2] - v[2]) / dt;
+    const k = min(1, 90 / (hypot(fx, fy, fz) + 1e-6));
+    fx *= k;
+    fy *= k;
+    fz *= k;
+    vcopy(l, v);
     for (let i = 0; i < n; i++) {
-      if (this.up[i] < 0) continue;
-      const o = i * 6,
-        J = this.jx,
-        a = J[o + 3] * this.w[0] + J[o + 4] * this.w[1] + J[o + 5] * this.w[2],
-        to = 0.22 + 0.2 * Math.sin(i * 2.4) + last;
-      F[i * 2 + 1] += (-(F[i * 2] - to) * 60 - 7 * F[i * 2 + 1] - a * 9) * dt;
-      F[i * 2] = clamp(F[i * 2] + F[i * 2 + 1] * dt, -0.9, 1.1);
+      const o = i * 14,
+        R2 = J[o + 12] * J[o + 12] + 0.0036;
+      if (this.up[i] < 0 || !J[o + 12]) continue;
+      const u = this.up[i] * 12,
+        t = i * 12,
+        x = J[o + 9],
+        y = J[o + 10],
+        z = J[o + 11],
+        rx = T[t] * x + T[t + 1] * y + T[t + 2] * z,
+        ry = T[t + 4] * x + T[t + 5] * y + T[t + 6] * z,
+        rz = T[t + 8] * x + T[t + 9] * y + T[t + 10] * z,
+        mx = ry * fz - rz * fy,
+        my = rz * fx - rx * fz,
+        mz = rx * fy - ry * fx,
+        K = 14 + 3 / Math.sqrt(R2),
+        c = Math.sqrt(K) * (1.4 + 3 * lies),
+        f = i * 4;
+      for (let e = 0; e < 2; e++) {
+        const a = o + 3 + e * 3,
+          ax = T[u] * J[a] + T[u + 1] * J[a + 1] + T[u + 2] * J[a + 2],
+          ay = T[u + 4] * J[a] + T[u + 5] * J[a + 1] + T[u + 6] * J[a + 2],
+          az = T[u + 8] * J[a] + T[u + 9] * J[a + 1] + T[u + 10] * J[a + 2],
+          to = e ? 0.12 * Math.sin(i * 3.7) : 0.16 + 0.14 * Math.sin(i * 2.4) + last;
+        F[f + 2 + e] += ((0.7 * (ax * mx + ay * my + az * mz)) / R2 - (F[f + e] - to) * K - c * F[f + 2 + e] - (ax * w[0] + ay * w[1] + az * w[2]) * 5) * dt;
+        F[f + e] += F[f + 2 + e] * dt;
+      }
+      this.stay(f);
     }
+  }
+  // no joint turns farther than a joint does
+  stay(f) {
+    const F = this.fl,
+      l = hypot(F[f], F[f + 1]);
+    if (l <= 1.25) return;
+    F[f] *= 1.25 / l;
+    F[f + 1] *= 1.25 / l;
+    F[f + 2] *= 0.5;
+    F[f + 3] *= 0.5;
   }
   bend() {
     // each bone's own extra turn, on top of what carries it
     const n = this.map.length,
       E = this.E,
-      J = this.jx;
+      J = this.jx,
+      F = this.fl;
     for (let i = 0; i < n; i++) {
       const e = i * 12,
-        u = this.up[i] < 0 || this.up[i] >= i ? -1 : this.up[i] * 12,
-        t = u < 0 ? 0 : this.fl[i * 2],
-        o = i * 6,
+        u = this.up[i] < 0 ? -1 : this.up[i] * 12,
+        p = F[i * 4],
+        r = F[i * 4 + 1],
+        t = u < 0 ? 0 : Math.sqrt(p * p + r * r);
+      if (u < 0) {
+        E.fill(0, e, e + 12);
+        E[e] = E[e + 5] = E[e + 10] = 1;
+        continue;
+      }
+      if (t < 1e-5) {
+        for (let k = 0; k < 12; k++) E[e + k] = E[u + k];
+        continue;
+      }
+      const o = i * 14,
         s = Math.sin(t),
         c = Math.cos(t),
         k = 1 - c,
-        x = J[o + 3],
-        y = J[o + 4],
-        z = J[o + 5],
+        x = (J[o + 3] * p + J[o + 6] * r) / t,
+        y = (J[o + 4] * p + J[o + 7] * r) / t,
+        z = (J[o + 5] * p + J[o + 8] * r) / t,
         px = J[o],
         py = J[o + 1],
         pz = J[o + 2],
@@ -415,11 +820,6 @@ class BodyPiece {
         tx = px - (a0 * px + a1 * py + a2 * pz),
         ty = py - (b0 * px + b1 * py + b2 * pz),
         tz = pz - (c0 * px + c1 * py + c2 * pz);
-      if (u < 0) {
-        E.fill(0, e, e + 12);
-        E[e] = E[e + 5] = E[e + 10] = 1;
-        continue;
-      }
       for (let r = 0; r < 3; r++) {
         const p0 = E[u + r * 4],
           p1 = E[u + r * 4 + 1],
@@ -431,7 +831,8 @@ class BodyPiece {
       }
     }
   }
-  pose() {
+  // each bone as it is carried now (T), relative to the middle of the piece
+  turned() {
     const q = this.q,
       x = q[0],
       y = q[1],
@@ -446,28 +847,123 @@ class BodyPiece {
       g = 2 * (x * z - w * y),
       h = 2 * (y * z + w * x),
       i = 1 - 2 * (x * x + y * y),
-      B = R.bones,
+      E = this.E,
+      T = this.T,
+      n = this.map.length * 12;
+    if (!this.tree) {
+      for (let m = 0; m < n; m += 12) {
+        T[m] = a;
+        T[m + 1] = b;
+        T[m + 2] = c;
+        T[m + 4] = d;
+        T[m + 5] = e;
+        T[m + 6] = f;
+        T[m + 8] = g;
+        T[m + 9] = h;
+        T[m + 10] = i;
+        T[m + 3] = T[m + 7] = T[m + 11] = 0;
+      }
+      return T;
+    }
+    for (let m = 0; m < n; m += 12)
+      for (let k = 0; k < 4; k++) {
+        const p = E[m + k],
+          r = E[m + 4 + k],
+          s = E[m + 8 + k];
+        T[m + k] = a * p + b * r + c * s;
+        T[m + 4 + k] = d * p + e * r + f * s;
+        T[m + 8 + k] = g * p + h * r + i * s;
+      }
+    return T;
+  }
+  pose() {
+    const B = R.bones,
       X = this.x,
       M = this.M,
-      E = this.E;
-    this.bend();
-    for (let j = 0; j < this.map.length; j++) {
+      T = this.turned(),
+      n = this.map.length;
+    for (let j = 0; j < n; j++) {
       const o = (this.bones.row * MAXB + this.bones.from + j) * 12,
         m = j * 12;
       for (let k = 0; k < 4; k++) {
-        const t = k === 3 ? 1 : 0,
-          p0 = M[m + k],
-          r0 = M[m + 4 + k],
-          s0 = M[m + 8 + k],
-          p = E[m] * p0 + E[m + 1] * r0 + E[m + 2] * s0 + E[m + 3] * t,
-          r = E[m + 4] * p0 + E[m + 5] * r0 + E[m + 6] * s0 + E[m + 7] * t,
-          s = E[m + 8] * p0 + E[m + 9] * r0 + E[m + 10] * s0 + E[m + 11] * t;
-        B[o + k] = a * p + b * r + c * s + t * X[0];
-        B[o + 4 + k] = d * p + e * r + f * s + t * X[1];
-        B[o + 8 + k] = g * p + h * r + i * s + t * X[2];
+        const p = M[m + k],
+          r = M[m + 4 + k],
+          s = M[m + 8 + k];
+        for (let e = 0; e < 12; e += 4) B[o + e + k] = T[m + e] * p + T[m + e + 1] * r + T[m + e + 2] * s + (k === 3 ? T[m + e + 3] + X[e >> 2] : 0);
       }
     }
-    R.rowNew[this.bones.row] = max(R.rowNew[this.bones.row], this.bones.from + this.map.length);
+    R.rowNew[this.bones.row] = max(R.rowNew[this.bones.row], this.bones.from + n);
+  }
+  // What it touches the ground with. Once a frame all its points are asked, and in each quarter of it the one that lies deepest is taken, with those that were it lately:
+  // with a few corners chosen beforehand a limb lay a hand's breadth in the floor
+  feel() {
+    const X = this.x,
+      g = World.height(X[0], X[2]);
+    this.na = 0;
+    if (X[1] - g > this.big * 1.15 + 0.06) return;
+    const T = this.turned(),
+      { p, b } = this.cloud,
+      H = this.hit,
+      e = clamp(this.r * 0.7, 0.1, 0.5),
+      L = CLOUD_L;
+    cloudLow(p, b, T, (World.height(X[0] + e, X[2]) - World.height(X[0] - e, X[2])) / (2 * e), (World.height(X[0], X[2] + e) - World.height(X[0], X[2] - e)) / (2 * e), L);
+    for (let k = 0; k < 4; k++) {
+      const i = L[k + 4];
+      if (i < 0 || i === H[k]) continue;
+      if (H[4 + k] !== i) H[8 + k] = H[4 + k];
+      H[4 + k] = H[k];
+      H[k] = i;
+    }
+    const E = this.E,
+      A = this.at;
+    for (let k = 0; k < 12; k++) {
+      const i = H[k];
+      if (i < 0 || H.indexOf(i) < k) continue;
+      const x = p[i * 3],
+        y = p[i * 3 + 1],
+        z = p[i * 3 + 2],
+        o = b[i] * 12,
+        a = this.na * 4;
+      if (this.tree) {
+        A[a] = E[o] * x + E[o + 1] * y + E[o + 2] * z + E[o + 3];
+        A[a + 1] = E[o + 4] * x + E[o + 5] * y + E[o + 6] * z + E[o + 7];
+        A[a + 2] = E[o + 8] * x + E[o + 9] * y + E[o + 10] * z + E[o + 11];
+        this.lever(this.na, b[i], T[o] * x + T[o + 1] * y + T[o + 2] * z + T[o + 3], T[o + 8] * x + T[o + 9] * y + T[o + 10] * z + T[o + 11]);
+      } else {
+        A[a] = x;
+        A[a + 1] = y;
+        A[a + 2] = z;
+      }
+      this.na++;
+    }
+  }
+  // Contact i lies on bone j, at x, z from the middle. How much it rises with each turn of the joints between it and the body, and how lightly each of them turns:
+  // what lies on a finger bends the finger, and does not stand on it
+  lever(i, j, x, z) {
+    const J = this.jx,
+      T = this.T,
+      F = this.fl,
+      L = this.lv || (this.lv = new Float32Array(12 * LEVERS * 3)),
+      o0 = i * LEVERS * 3;
+    let n = 0;
+    for (let g = 0; j >= 0 && this.up[j] >= 0 && n < LEVERS && g < 9; j = this.up[j], g++) {
+      const o = j * 14,
+        u = this.up[j] * 12;
+      if (!J[o + 12]) continue;
+      const jx = x - (T[u] * J[o] + T[u + 1] * J[o + 1] + T[u + 2] * J[o + 2] + T[u + 3]),
+        jz = z - (T[u + 8] * J[o] + T[u + 9] * J[o + 1] + T[u + 10] * J[o + 2] + T[u + 11]),
+        k = 1 / ((J[o + 12] * J[o + 12] + 0.0009) * J[o + 13] + 0.00002),
+        full = hypot(F[j * 4], F[j * 4 + 1]) > 1.22;
+      for (let e = 0; e < 2; e++) {
+        const a = o + 3 + e * 3,
+          l = (T[u + 8] * J[a] + T[u + 9] * J[a + 1] + T[u + 10] * J[a + 2]) * jx - (T[u] * J[a] + T[u + 1] * J[a + 1] + T[u + 2] * J[a + 2]) * jz,
+          q = o0 + n++ * 3;
+        L[q] = j * 4 + e;
+        L[q + 1] = l;
+        L[q + 2] = full && l * F[j * 4 + e] > 0 ? 0 : k;
+      }
+    }
+    for (; n < LEVERS; n++) L[o0 + n * 3 + 1] = L[o0 + n * 3 + 2] = 0;
   }
   step(dt) {
     this.t += dt;
@@ -490,26 +986,43 @@ class BodyPiece {
       this.w[2] += rnd(-2, 2) * k;
       this.rest = this.still_ = 0;
     }
-    if (this.rest > 0.4) {
-      if (this.tree && this.t < 4) {
-        this.limp(dt);
-        this.pose();
-      }
-      return true;
-    }
-    if (this.tree) this.limp(min(dt, 0.033));
+    if (this.rest > 0.4 && !(this.tree && this.t < 4)) return true;
     const N = 2,
       h = min(dt, 0.033) / N;
+    if (this.tree) {
+      this.limp(h * N);
+      this.bend();
+    }
+    this.feel();
     for (let s = 0; s < N; s++) this.sub(h);
     this.pose();
+    this.smear();
     return true;
+  }
+  // the open end wipes the floor as it goes: a broken streak, wide where it presses, thinner the less is left in it
+  smear() {
+    const o = this.open;
+    if (!o || this.wetT <= 0 || this.sunk || !this.on_) return;
+    const p = this.carry(o.k, o.p, SMEAR),
+      g = World.height(p[0], p[2]),
+      l = this.sm || (this.sm = [p[0], p[2], 0]),
+      dx = p[0] - l[0],
+      dz = p[2] - l[1],
+      d = hypot(dx, dz),
+      up = p[1] - g - o.r * 0.9;
+    if (d < 0.035 + o.r * 0.25) return;
+    l[0] = p[0];
+    l[1] = p[2];
+    if (up > 0.05 || g < -0.004 || d > 0.5) return;
+    const k = clamp(this.wetT * 1.2, 0.15, 1) * (1 - 0.6 * sat(up / 0.05));
+    this.wetT -= 0.02 + d * 0.1;
+    Stains.add(p[0] - dx * 0.5, p[2] - dz * 0.5, o.r * rnd(0.55, 0.85), { kind: 'drag', blood: this.blood, dir: atan2(dz, dx), long: clamp(d / o.r, 1.2, 2.6), k: 0.75 * k });
   }
   sub(h) {
     const X = this.x,
       v = this.v,
       w = this.w,
-      P = this.pts,
-      r = [0, 0, 0],
+      A = this.at,
       wet0 = X[1] < 0.02 && World.height(X[0], X[2]) < 0;
     v[1] -= 9.8 * h;
     if (wet0) {
@@ -541,12 +1054,12 @@ class BodyPiece {
     q[3] -= a * (w[0] * qx + w[1] * qy + w[2] * qz);
     const l = 1 / hypot(q[0], q[1], q[2], q[3]);
     for (let c = 0; c < 4; c++) q[c] *= l;
-    // each of its corners against the ground
+    // each place it touches with against the ground
     let on = 0;
-    const im = 1,
-      ii = 1 / (0.32 * this.r * this.r);
-    for (let i = 0; i < P.length; i += 3) {
-      const p = qrot(q, [P[i], P[i + 1], P[i + 2]]),
+    const F = this.fl,
+      L = this.tree ? this.lv : null;
+    for (let i = 0; i < this.na; i++) {
+      const p = qrot(q, [A[i * 4], A[i * 4 + 1], A[i * 4 + 2]]),
         x = X[0] + p[0],
         y = X[1] + p[1],
         z = X[2] + p[2],
@@ -558,29 +1071,42 @@ class BodyPiece {
         nl = 1 / hypot(nx, 1, nz);
       const n = [nx * nl, nl, nz * nl],
         u = vadd(v, vcross(w, p)),
-        vn = vdot(u, n);
+        vn = vdot(u, n),
+        l0 = i * LEVERS * 3;
       on++;
-      if (g - y > 0.006) X[1] += (g - y - 0.006) * 0.35; // lifted right out, it would fall again, and rattle where it lies for as long as it is there
-      if (vn > 0) continue;
+      // how lightly the joints give way here, and how fast they bring it down
+      let ease = 0,
+        by = 0;
+      if (L)
+        for (let c = l0; c < l0 + LEVERS * 3; c += 3)
+          if (L[c + 2]) {
+            ease += L[c + 1] * L[c + 1] * L[c + 2];
+            by += L[c + 1] * F[L[c] + 2];
+          }
+      if (g - y > 0.004) {
+        // lifted right out, it would fall again, and rattle where it lies for as long as it is there
+        const d = ((g - y - 0.004) * 0.35) / (1 + ease);
+        X[1] += d;
+        if (ease) for (let c = l0; c < l0 + LEVERS * 3; c += 3) if (L[c + 2]) F[L[c]] += clamp(L[c + 1] * L[c + 2] * d, -0.06, 0.06);
+      }
+      if (vn + by > 0) continue;
       const rn = vcross(p, n),
-        k = 1 / (im + ii * vdot(rn, rn)),
-        j = -(1 + (vn < -1.2 ? (this.matter === 'flesh' ? 0.12 : 0.32) : 0)) * vn * k;
+        k = 1 / (1 + ease + vdot(rn, this.spin(rn))),
+        j = -(1 + (vn < -1.2 ? (this.matter === 'flesh' ? 0.12 : 0.32) : 0)) * (vn + by) * k;
+      if (ease) for (let c = l0; c < l0 + LEVERS * 3; c += 3) if (L[c + 2]) F[L[c] + 2] += L[c + 1] * L[c + 2] * j;
       if (vn < -1.1) this.knock(-vn, [x, g, z]);
       const ut = vmad(u, n, -vn),
         ul = vlen(ut),
         rt = vcross(p, vmul(ut, 1 / max(ul, 1e-4))),
-        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (im + ii * vdot(rt, rt))) / ul : 0;
+        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (1 + vdot(rt, this.spin(rt)))) / ul : 0;
       const J = [n[0] * j - ut[0] * f, n[1] * j - ut[1] * f, n[2] * j - ut[2] * f];
-      for (let c = 0; c < 3; c++) v[c] += J[c] * im;
-      const T = vcross(p, J);
-      for (let c = 0; c < 3; c++) w[c] += T[c] * ii;
+      for (let c = 0; c < 3; c++) v[c] += J[c];
+      const T = this.spin(vcross(p, J));
+      for (let c = 0; c < 3; c++) w[c] += T[c];
       const wl = vlen(w);
       if (wl > 16) for (let c = 0; c < 3; c++) w[c] *= 16 / wl;
-      if (ul > 0.5 && this.wetT > 0 && random() < 0.25) {
-        this.wetT -= 0.02;
-        Stains.add(x, z, rnd(0.04, 0.09), { kind: 'drag', blood: this.blood, dir: atan2(v[2], v[0]), long: 1.8, k: 0.6 });
-      }
     }
+    this.on_ = on;
     for (const s of World.solids) {
       const dx = X[0] - s[0],
         dz = X[2] - s[1],
@@ -600,7 +1126,7 @@ class BodyPiece {
       }
     }
     if (on) {
-      const e = exp(-(2.2 + 2 * on) * h);
+      const e = exp(-(2.2 + 2 * min(on, 5)) * h);
       for (let c = 0; c < 3; c++) w[c] *= e;
       v[0] *= exp(-1.2 * h);
       v[2] *= exp(-1.2 * h);
@@ -618,7 +1144,12 @@ class BodyPiece {
       this.rest = this.still_ > 0.35 ? this.rest + h : 0;
       if (this.rest > 0.3 && !this.lain) {
         this.lain = true;
-        if (this.wetT > 0 && !this.sunk) Stains.pool(X[0], X[2], clamp(this.r * 0.9, 0.08, 0.4), this.blood, 6);
+        const o = this.open;
+        if (o && this.wetT > 0 && !this.sunk) {
+          // what is still in it runs out where it is open
+          const p = this.carry(o.k, vmad(o.p, o.out, o.r * 0.5), [0, 0, 0]);
+          Stains.pool(p[0], p[2], clamp(o.r * 1.9 * (0.5 + 0.5 * min(1, this.wetT)), 0.05, 0.5), this.blood, 9);
+        }
       }
     } else this.rest = 0;
   }
