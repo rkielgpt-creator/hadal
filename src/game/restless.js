@@ -58,7 +58,7 @@ const Restless = {
       rank: this.laid,
     };
     const q = this.now[r];
-    UI.note({ title: `${RESTLESS[q.name]} will not lie still`, text: `Seen in ${this.room(q)}. Your chart shows where.`, secs: 7, valid: () => this.now[r] === q && G.region === r });
+    UI.note({ title: `${RESTLESS[q.name]} has risen`, text: `Far stronger than its kind. It waits in ${this.room(q).replace(/^The /, 'the ')}, marked on your chart.`, secs: 7, valid: () => this.now[r] === q && G.region === r });
     return true;
   },
   // the one in this region, if it belongs to this sea and not to another of the same name
@@ -134,7 +134,7 @@ const Restless = {
     FX.embers(f.core(), 40, 2.6, this.C);
     Snd.play('bell', { p: f.pos, v: 0.7, r: 1.25 });
     const g = this.GIFTS[this.laid];
-    if (!g || !Growth.give(g)) UI.note({ title: `${f.name} lies still`, text: 'Somebody else may not. Rest, and look at the chart.', secs: 6 });
+    if (!g || !Growth.give(g)) UI.note({ title: `${f.name} is at rest`, text: 'Another may rise when you next rest at a beacon. Your chart will show where.', secs: 6 });
     Save.soon('restless');
   },
 };

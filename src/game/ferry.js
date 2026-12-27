@@ -39,7 +39,7 @@ Bus.on('wasread', ({ id }) => {
 });
 Bus.on('talk', ({ who, id }) => {
   if (who !== 'corrow' || id !== 'close') return;
-  if (Ferry.quiet()) UI.note({ icon: 'ear', title: 'The basket is empty', text: 'Ring his bell at a landing in another region.', secs: 8 });
+  if (Ferry.quiet()) UI.note({ icon: 'ear', title: 'Corrow moves on', text: 'You can ring his bell again at a landing in another region.', secs: 8 });
   else if (!Story.F.tinwhistle && !Story.F['corrow.told'])
-    UI.note({ icon: 'ear', title: 'Corrow’s whistle', text: 'Look among the pegs in the House of Knots, in the Drowned Parish.', secs: 8 });
+    UI.note({ icon: 'ear', title: 'Find the tin whistle', text: 'Look among the pegs in the House of Knots, in the Drowned Parish.', secs: 8 });
 });

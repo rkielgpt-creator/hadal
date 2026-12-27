@@ -38,6 +38,8 @@ A creature that overrides `hurt()` needs no extra call. Set `h.by`, `h.p`, `h.di
 
 An ordinary creature needs nothing extra: `src/foes/passing.js` goes by what is inside it and by what killed it. Burnt by the lantern, it glows, turns to coal and leaves as embers and ash. A heavy blow lets everything in it out at once. Anything else runs out slowly. `Passing.stuff` has an entry for each kind of inside (roe and last breath from the drowned, water from the hollow, splinters from wood), and flesh is the default. Call `Passing.motes` instead of `FX.dissolve` for what rises off a body as it goes. Set `this.lies` to the seconds it lies there first.
 
+Killed by something that comes down on it, a body stays pressed: `Pressed.under(f, lid)` while it is on its way (`lid(x, z)`: how high its underside is there), `Pressed.flat(f, x, z, r)` when it has met the ground, and `Pressed.burst(f, x, z, r)` for what is driven out all round.
+
 ## How a boss ends
 
 `src/foes/passing.js` adds what each boss is made of to the way it dies: Ondrel's light gets out through her cracks, the Hermit's bell splits, Ebb burns from inside, and the sisters' lamp breaks and its oil burns. To give a new one its own, add a function under its story's name to `Passing.of`, and a `tone` for the edge of its body as it goes (0 water, 1 embers, 2 pale gold). `this.at(f, seconds, key, go)` runs a beat once. The fall itself stays in the creature's own file. `tests/passing.js` kills each of them.

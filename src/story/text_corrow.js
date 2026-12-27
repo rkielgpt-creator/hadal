@@ -10,10 +10,10 @@ Story.add({ who: 'corrow' }, [
   },
   {
     id: 'cor.a2',
-    text: 'Corrow, ferryman. Used to take people across. These days I run a basket up and down.',
+    text: 'Corrow, ferryman. I used to take people across. Now the sea’s up here, I let down a basket and trade.',
     how: 'delighted with the custom',
   },
-  { id: 'cor.a3', text: 'Buy a sinker with nacre, or send one up and I’ll pay you for it.', how: 'patter' },
+  { id: 'cor.a3', text: 'I sell sinkers. Lucky weights! Tie one to your rope and you’ll feel the difference. I take nacre, and I buy them too.', how: 'patter' },
   { id: 'cor.a4', text: 'Just don’t tell me what you see down there. I make a point of never looking down.', how: 'patter, too quick' },
   {
     id: 'cor.a5',
@@ -46,13 +46,13 @@ Story.add({ who: 'corrow' }, [
   { id: 'cor.b3', text: 'Had a lady ask how deep it was once. “Madam,” I said, “I only do across.”', how: 'an old favourite' },
   {
     id: 'cor.b4',
-    text: 'My last crossing, I had ten full fares and one half. [0.7] Eleven people. I counted.',
+    text: 'My last crossing, the night the sea rose, I had ten full fares and one half. [0.7] Eleven people. I counted.',
     how: 'arithmetic he has done too many times',
   },
   // the third
   {
     id: 'cor.c1',
-    text: 'Eleven on my last ferry. I counted every one of them aboard.',
+    text: 'Eleven people, that last night. I counted every one of them aboard. [0.8] I never counted them off.',
     how: 'the gap is the night it happened',
   },
   {
@@ -119,7 +119,7 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
     id: 'isa.cor.3',
     on: 'talked:corrow',
     needs: 'tinwhistle !corrow.told',
-    text: 'I can feel the whistle knocking against your coat. [0.5] You kept it.',
+    text: 'I can feel that tin whistle knocking against your coat. [0.5] You never gave it to him.',
     how: 'not a reproach',
   },
 ]);

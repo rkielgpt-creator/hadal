@@ -692,6 +692,7 @@ class Walker extends Creature {
     const S = this.state,
       p = G.player;
     if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down') return null;
+    if (this.up) return this.up;
     if (this.roused) return [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
     if (S === 'wary' && this.mind.at) return [this.mind.at[0], this.mind.at[1] + 1.4, this.mind.at[2]];
     // alone: the eyes go somewhere, stay, and go somewhere else

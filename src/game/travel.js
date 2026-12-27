@@ -143,7 +143,7 @@ Object.assign(G, {
       return true;
     } catch (e) {
       console.error('[beacon]', e);
-      App.note('The light is out of reach for now.');
+      App.note('That beacon can’t be reached just now.');
       return false;
     } finally {
       this.mode = 'play';

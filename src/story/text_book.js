@@ -1,6 +1,7 @@
 // ───────────────────────── the book: Wick’s notes ─────────────────────────
 // Small square writing. Each entry is a list of paragraphs; one with needs shows only when they hold. <ondrel> is the word you gave her.
-// know = the flag that puts it in the book (Story.book() hands the screens whatever you have earned)
+// know = the flag that puts it in the book (Story.book() hands the screens whatever you have earned). Any one of a|b will do.
+// Everything here has to be true of the creature as it fights: a player who is stuck reads this to find out what to do
 const WICK_BOOK = {
   people: [
     {
@@ -8,7 +9,7 @@ const WICK_BOOK = {
       name: 'The Fathomer',
       know: 'wick.met',
       text: [
-        ['Knocks firmly. Does not speak. The coat has been taken in at the shoulder.'],
+        ['Fathomers are what we called our divers. This one knocks firmly and does not speak. The coat has been taken in at the shoulder.'],
         ['I stitched that coat for someone else. It has never fitted anyone so well.', 'collar'],
       ],
     },
@@ -72,10 +73,15 @@ const WICK_BOOK = {
     {
       id: 'hermit',
       name: 'The Tolling Hermit',
-      know: 'fell.hermit',
+      know: 'tries.hermit|fell.hermit',
       text: [
         [
+          'He lives in the fallen bell on the pilgrim road. He gathers himself before he jumps. Roll clear as the bell lands, then strike while he is winded. Raise your lantern to turn his swings aside.',
+          '!fell.hermit',
+        ],
+        [
           'He took a vow of silence and moved into one of Tamsin’s bells. I am still trying to make sense of that. The sea hangs a foot lower where the bell stood.',
+          'fell.hermit',
         ],
         ['You chose <hermit>.', 'word.hermit'],
       ],
@@ -83,10 +89,15 @@ const WICK_BOOK = {
     {
       id: 'ondrel',
       name: 'Ondrel, the Hadal Abbess',
-      know: 'fell.abbess',
+      know: 'tries.abbess|fell.abbess',
       text: [
         [
+          'She nurses the drowned to sleep and wants your lamp put out. Do not stand still. What reaches up through her floor comes up where you were a moment ago. Her staff can be turned aside with the lantern.',
+          '!fell.abbess',
+        ],
+        [
           'For thirty years she kept watch over the sleepers. She put out every lamp along the pilgrim road by hand. You know how many there were. You lit them again.',
+          'fell.abbess',
         ],
         ['You chose <ondrel>.', 'word.ondrel'],
       ],
@@ -94,10 +105,15 @@ const WICK_BOOK = {
     {
       id: 'ebb',
       name: 'Saint Ebb, the Hauled',
-      know: 'fell.ebb',
+      know: 'tries.ebb|fell.ebb',
       text: [
         [
+          'Chains hold him up and move his hands. Cast the anchor at him three times to break them. A ring on the floor shows where a hand will land. When he raises both, stand close to him.',
+          '!fell.ebb',
+        ],
+        [
           'When they lowered the first saint into the deep, only his line came back. They carved a second saint from old keels and sent him down each year to search. His chain was a hand too short.',
+          'fell.ebb',
         ],
         ['You chose <ebb>.', 'word.ebb'],
       ],
@@ -105,10 +121,15 @@ const WICK_BOOK = {
     {
       id: 'sisters',
       name: 'Vael and Vesper',
-      know: 'fell.sisters',
+      know: 'tries.sisters|fell.sisters',
       text: [
         [
+          'Only the sister with the lamp can be badly hurt. Roll when the lamp flies across, then go to the other. A flare that catches them both stops them both. They have not seen each other in years.',
+          '!fell.sisters',
+        ],
+        [
           'Two lights in line can guide a boat home. The Parish could afford one. All night, every night, the sisters passed a single lamp back and forth on a rope. From the water you saw two.',
+          'fell.sisters',
         ],
         ['You chose <sisters>.', 'word.sisters'],
       ],
@@ -144,6 +165,9 @@ const WICK_BOOK = {
         [
           'Ondrel’s novices took turns to breathe so the sleepers would never hear a break in their lullaby. You still hear it on the road, sung much too fast.',
         ],
+        [
+          'From the divers: the hook sticks in the ground when it misses. The needle stabs three times, then rests. The great shell is slow, and shakes the floor. When one draws breath to scream, raise your lantern.',
+        ],
       ],
     },
     {
@@ -153,6 +177,9 @@ const WICK_BOOK = {
       text: [
         [
           'Every household in the Parish knotted a fathom of this net. When the sea rose, everyone clung to it. No one ever let go. The net thinks you are drowning.',
+        ],
+        [
+          'From the divers: when it lets go of the ground, get out from under it. Strike the bundle in the middle, or cut the ropes it stands on. Left alone, it knots itself whole again.',
         ],
       ],
     },
@@ -164,13 +191,19 @@ const WICK_BOOK = {
         [
           'The bearers took their dead out to the tide on stilts made of oars. They were paid in shoes and liked to keep them dry. This one still carries a little tide in a jar, and someone asleep in it.',
         ],
+        [
+          'From the divers: cast your anchor at its legs and it will come down to your height. When it sweeps, the safe place is close in, under its coat. Do not stay there long.',
+        ],
       ],
     },
     {
       id: 'hollow',
       name: 'Hollow Fathomer',
       know: 'seen.hollow',
-      text: [['An empty coat, a cold lamp and a few old habits. I sewed their names into their collars. Look for the last page of a sounding book where each of them fell.']],
+      text: [
+        ['An empty coat, a cold lamp and a few old habits. I sewed their names into their collars. Look for the last page of a sounding book where each of them fell.'],
+        ['They fight as you do, and tire as you do. Each of them has one habit. Learn it.'],
+      ],
     },
     {
       id: 'widow',
@@ -180,6 +213,9 @@ const WICK_BOOK = {
         [
           'She keeps her lamp trimmed for the man she lost. It has brought a great many strangers to her door. Each time, for a moment, she thinks it is him.',
         ],
+        [
+          'From the divers: her lamp drags in whoever is facing it. Turn your back, or roll. When it goes out, she is on her way round behind you. She always lights it again before she strikes.',
+        ],
       ],
     },
     {
@@ -188,7 +224,10 @@ const WICK_BOOK = {
       know: 'seen.hound',
       text: [
         [
-          'These ropes once held boats at their moorings. Every time they pulled tight, someone told them how good they were. No one ever taught them to let go. Mind your cape.',
+          'These ropes once held boats at their moorings. Every time they pulled tight, someone told them how good they were. No one ever taught them to let go.',
+        ],
+        [
+          'From the divers: they run round to the side you are not watching. When one turns to face you, it is about to bite. If it takes hold, roll or strike it.',
         ],
       ],
     },
@@ -200,6 +239,9 @@ const WICK_BOOK = {
         [
           'Captain Sepp never lost a duel. His opponents could never see him. He must have felt that was unsporting, because now he gives a flash of colour before he strikes.',
         ],
+        [
+          'From the divers: gold light means a thrust. Red means a lunge from further off than you would think. Blue means he is waiting for you to swing first, and only a heavy strike gets through. If he hides in his own ink, a flare burns it away.',
+        ],
       ],
     },
     {
@@ -209,6 +251,9 @@ const WICK_BOOK = {
       text: [
         [
           'They brought their guilty consciences to the Foundry and asked if that would do for payment. It did. They were told to keep walking in circles until they felt better.',
+        ],
+        [
+          'From the divers: no blade opens the shell. Stand in front of a wall when it rolls, and step aside. The wall will crack it. When it kneels to pray, strike the fire in its chest before it finishes.',
         ],
       ],
     },
@@ -248,7 +293,7 @@ const WICK_BOOK = {
       know: 'been.shoal',
       text: [
         [
-          'Pilgrims carried lamps along this road to guide the lost home. One stopped to tie a boot and asked a saint to hold a lamp. The saint is still holding it.',
+          'Pilgrims carried lamps along this road to guide the lost home. One of them stopped to tie a boot, and asked a stone saint to hold the lamp. The saint is still holding it.',
         ],
       ],
     },
@@ -304,10 +349,10 @@ Story.book = function () {
     const word = this.word(k);
     return word ? `“${word}”` : 'to leave this line blank';
   });
-  const out = {};
+  const out = { craft: Handbook.pages() };
   for (const part in WICK_BOOK)
     out[part] = WICK_BOOK[part]
-      .filter(e => this.flag(e.know))
+      .filter(e => e.know.split('|').some(k => this.flag(k)))
       .map(e => ({
         id: e.id,
         name: e.name,

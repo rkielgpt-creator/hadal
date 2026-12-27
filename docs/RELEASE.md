@@ -28,6 +28,7 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/sisters.js --seed 112` to play Vael and Vesper through the passing lamp, the hauled line, a flare and the last one alone.
 - Run `node tools/dry.mjs tests/whirl.js --seed 112` to whirl the anchor, and `node tools/dry.mjs tests/dares.js --seed 112` to win and lose every dare.
 - Run `node tools/dry.mjs tests/flail.js --seed 112` after changing the chain, a light creature or how bodies fall. It swings and throws every light creature of three regions, onto others, into walls and past the edge. `ONLY=kelp` runs one region.
+- Run `node tools/dry.mjs tests/loads.js --seed 112` after changing what hangs overhead (`src/game/loads.js`), a creature's size or how rooms are laid out. It brings down one of each kind, on small foes, big ones and the hero. `REGION=vents` runs one region.
 - Run `node tools/dry.mjs tests/restless.js --seed 112` after changing keepers, the chart or how rooms load. It lays nine restless foes to rest in three regions.
 - Run `node tools/dry.mjs tests/limbs.js --seed 112` after changing a creature, its `parts` or how things are severed. Everything a creature says it can lose must come off.
 - To compare how hard two sets of rules are, run `MODE=opening SKILL=0.35 node tools/dry.mjs tests/balance.js --seed 1`. `MODE` can also be `hermit`, `ondrel`, `pair`, `trio`, `traits`, `restless`, `rooms` or `toll`. A scripted player fights; its numbers only mean something beside each other.

@@ -263,7 +263,7 @@ class Creature extends Foe {
     const i = FX.ring(p[0], p[2], o.w || 1.2);
     (this.shocks = this.shocks || []).push({
       i,
-      n: FX.lent[i >> 2],
+      at: [R.rings[i], R.rings[i + 1]],
       r: 0.3,
       x: p[0],
       z: p[2],
@@ -276,7 +276,8 @@ class Creature extends Foe {
       p = G.player;
     for (const w of this.shocks) {
       w.r += w.o.speed * dt;
-      if (FX.lent[w.i >> 2] === w.n) {
+      if (A[w.i] === w.at[0] && A[w.i + 1] === w.at[1]) {
+        // still its own ring: there are only four
         A[w.i + 2] = w.r;
         A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
       }
@@ -478,6 +479,13 @@ class Creature extends Foe {
     if (this.blend) this.blend.fresh = true;
     Troupe.cry(this);
   }
+  // something overhead: it stops where it is, and looks up at p for t seconds. One that is busy does not hear it
+  gape(p, t) {
+    if (this.dormant || this.dead || !/^(calm|wary|notice|fight)$/.test(this.state)) return;
+    this.up = p;
+    this.upT = G.time + t;
+    this.mind.cool = max(this.mind.cool, t);
+  }
   // ───── each frame
   update(dt) {
     if (this.dormant) {
@@ -521,6 +529,8 @@ class Creature extends Foe {
       if (S !== 'hauled') w.turn = 0;
       this.other(dt, S);
     }
+    if (this.up && G.time > this.upT) this.up = null;
+    if (this.up) w.x = w.z = w.turn = 0;
     this.travel(dt);
     this.pose(dt);
     if (this.shocks && this.shocks.length) this.ripple(dt);
@@ -616,7 +626,7 @@ class Creature extends Foe {
       this.yaw += (z - (this.spinL || 0)) * D2R;
       this.spinL = z;
     }
-    if (m && m.root && this.state !== 'spit') {
+    if (m && m.root && this.state !== 'spit' && !(this.up && this.state === 'notice')) {
       const z = m.rootAt(this.ct);
       let d = z - this.rootL;
       this.rootL = z;

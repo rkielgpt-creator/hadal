@@ -13,7 +13,7 @@ World.height = () => 0;
 World.collide = (x, z) => [x, z];
 const p = G.player,
   out = {},
-  used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0);
+  used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0) - PieceBones.rows.length; // the rows that loose pieces share are kept for the next one
 // the Stilt Mourner chooses a side for these when it begins them, so nobody is under them here
 const ASIDE = ['mourner.wash', 'mourner.tread', 'mourner.treadR'];
 let hits = [];
@@ -53,7 +53,12 @@ for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includ
       tick(20);
       hits = [];
       f.feint = false;
-      f.perform(k, { sure: true, hold: 0, wind: 1, rec: 1 });
+      // a blow that can come from either hand may turn into its twin: it is asked again until it is this one
+      for (let n = 0; n < 20; n++) {
+        f.ready();
+        f.perform(k, { sure: true, hold: 0, wind: 1, rec: 1 });
+        if (f.move === k) break;
+      }
       f.feint = false;
       for (let i = 0; i < 420 && f.state === 'attack' && f.move === k; i++) tick(1);
       if (hits.length || (m.edge === false && !m.dmg) || !m.dmg) {

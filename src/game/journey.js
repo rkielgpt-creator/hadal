@@ -6,13 +6,14 @@ Object.assign(G, {
     const base = World.nodes[0], door = base.doors[0];
     const landing = World.nodes[door.to] || World.realm.decide(base, door, 0, World.hurt());
     if (!landing || landing.tpl !== 'shoal.past') {
-      App.note('The current is still. Try again at the first light.');
+      App.note('The current is not running just now. Rest here and try again.');
       return false;
     }
     const ok = await this.travel(this.START, { node: landing.id, land: true, quiet: true });
     if (ok) {
       UI.place('Beyond the Jaw', 'The pilgrim road');
-      this.after(3.7, () => UI.note({ title: 'Follow the lamps to the Stair', text: 'To return, rest at a beacon and choose Another light.', secs: 7,
+      Story.brief(3.2);
+      this.after(3.7, () => UI.note({ title: 'Follow the lamps to the Sounding Stair', text: 'Two warm lamps mark the road on. To go back to the first shore, rest at a beacon and choose Travel.', secs: 9,
         valid: () => G.region === G.START && Shoal.beyond && !Story.F['been.stair'] }));
     }
     return ok;
@@ -35,9 +36,9 @@ Object.assign(G, {
     const text = () => {
       if (this.moving) return null;
       if (to === 'stair') return n.flags.fallen && this.stairLight() ? 'Return to the Sounding Stair' : null;
-      if (to === 'home') return this.bothWeights() ? 'Ring the bell for home' : 'Return to the first fathom';
+      if (to === 'home') return this.bothWeights() ? 'Ring the bell for home' : 'Go back to the first shore';
       const r = Regions.defs[to];
-      return r && (this.did[to] ? 'Revisit ' : 'Cross to ') + r.name;
+      return r && (this.did[to] ? 'Go back to ' : 'Cross to ') + r.name.replace(/^The /, 'the ');
     };
     const run = () => {
       if (!text()) return;
@@ -85,7 +86,7 @@ Object.assign(G, {
         const k = smooth(0, 6.5, t);
         return { p: [p[0] - sin(a - 0.6 * k) * (4 + 6 * k), p[1] + 2 + k * 9, p[2] - cos(a - 0.6 * k) * (4 + 6 * k)], l: vadd(p, [0, 1.4, 0]), f: 0.87 };
       },
-      beats: [[0.6, () => UI.say('You tug the line twice.', 2.5)], [3.4, () => UI.say('Two gentle tugs come back.', 2.6)]],
+      beats: [[0.6, () => UI.say('You pull the rope twice.', 2.5)], [3.4, () => UI.say('Two gentle pulls come back.', 2.6)]],
       skip: () => {},
       end: () => this.finish(),
     });
@@ -94,15 +95,15 @@ Object.assign(G, {
 
 Bus.on('kindle', ({ beacon }) => {
   if (beacon.id === 'shoal.first' && !G.slain.ondrel)
-    UI.note({ title: 'Your first beacon', text: 'Walk on to learn combat, or rest here and choose Follow the current to explore.', secs: 8,
+    UI.note({ title: 'Your first beacon', text: 'Walk on to learn how to fight. Or rest here and choose Follow the current, to skip ahead.', secs: 8,
       valid: () => !Shoal.beyond && G.player.pos[2] < 14 });
 });
 Bus.on('room', ({ node: n }) => {
   if (n.tpl !== 'shoal.stair') return;
-  let text = 'Left leads to the Parish. Straight ahead lies the Long Kelp. Find a weight in each. The warm arch on the far right goes deeper.';
-  if (G.bothWeights()) text = 'Bring both weights to the right arch and ring for home.';
-  else if (G.did.parish) text = 'One more weight. Follow the middle arch into the Long Kelp.';
-  else if (G.did.kelp) text = 'One more weight. Follow the left arch into the Parish.';
+  let text = 'The bell for home needs two weights. One is in the Drowned Parish, through the left arch. The other is in the Long Kelp, straight ahead.';
+  if (G.bothWeights()) text = 'You have both weights. Ring the bell in the right-hand arch to go home.';
+  else if (G.did.parish) text = 'One weight to go. It is in the Long Kelp, straight ahead.';
+  else if (G.did.kelp) text = 'One weight to go. It is in the Drowned Parish, through the left arch.';
   UI.note({ title: 'The Sounding Stair', text, secs: 9, valid: () => World.node === n });
 });
 // Whoever stands in for a keeper still on the way falls like the keeper would.
@@ -120,10 +121,10 @@ Bus.on('boss', ({ foe, phase }) => {
   G.did[G.region] = 1;
   Bus.emit('pickup', { item: 'lead.' + G.region, node: n });
   G.after(1.5, () => {
-    UI.victory({ parish: 'The chains are still', vents: 'Let the bell finish' }[G.region] || 'One lamp for two');
+    UI.victory({ parish: 'The saint is free', vents: 'The Foundry falls quiet' }[G.region] || 'The sisters are at rest');
     Snd.music('explore');
   });
   const region = G.region;
-  G.after(6.5, () => UI.note({ title: 'The way home', text: 'Use the new light across the water to return to the Stair.', secs: 9,
+  G.after(6.5, () => UI.note({ title: 'The way back', text: 'A light has come up across the water. It takes you back to the Sounding Stair.', secs: 9,
     valid: () => G.region === region && !G.player.dead }));
 }, -1);

@@ -4,9 +4,28 @@
 //   Voice.parts(id)         [{text, at, dur}, …], one for each side of a [pause]: show each when it is said, or the screen spoils the joke
 //   Voice.loud()            0..1, how loud whoever is speaking is at this moment: for a mask, a lamp, a throat
 //   Voice.left()            seconds until the voice is finished, 0 when nobody is speaking.   Voice.hush(s) fades it out
+//   Voice.WORDS             what the recordings say. One is played only while the script says the same, so rewriting a line silences its old
+//                           voice, and the subtitle stands alone. Whoever records it again puts the new words here
 // Recordings are made by baker/voice/record.sh, which writes build/voice/ship: index.json and one .bin of small mp3s for each pack.
 // They come already placed (down the rope, across a drowned nave), so Snd only pans, ducks and sets the level. docs/VOICE.md has the rest.
 const Voice = {
+  WORDS: {
+    'isa.begin.1': 'There you are. [0.5] I’ve got your weight.',
+    'isa.begin.2': 'Up you get, Kit. One fathom. You could stand up in it.',
+    'isa.begin.3': 'You’re light today. [0.4] Did you eat?',
+    'isa.teach.sea': 'That’s the sea, over your head. It’s not safe, but it’s high.',
+    'isa.teach.lamp': 'There’s a lamp gone out by you. Light it, would you. I like to know where you’ve been.',
+    'isa.teach.atk': 'Three blows, then breathe. Everyone who tried for four is still down there.',
+    'isa.teach.roll': 'When it swings, be somewhere else. Go under the arm, not away from it.',
+    'isa.teach.heavy': 'If it won’t be told, drop the anchor on it.',
+    'isa.teach.flare': 'Lift the lamp as the blow comes. Not before. As. They can’t bear to be looked at.',
+    'isa.teach.ripo': 'It’s open. Go in.',
+    'isa.teach.heal': 'You’re leaking. Drink some of the light. Small sips, it’s alive.',
+    'isa.teach.lock': 'Keep your eye on the one. The rest will introduce themselves.',
+    'isa.teach.cast': 'Throw the anchor. If it bites, haul. If it’s bigger than you, it’ll haul you.',
+    'isa.teach.nacre': 'That’s nacre. It’s what a thing puts round a hurt it can’t get out.',
+    'isa.stair.signals': 'You know the signals. One pull, more line. Two, talk to me. Three, haul away. [0.9] None, I cut.',
+  },
   ix: null, // { packs: { shoal: { size } }, lines: { id: [pack, at, bytes, ms, [start, end, start, end…] in ms, loudness] } }
   packs: {}, // name → { state: 'loading' | 'ready' | 'lost', p, bin }
   buf: new Map(), // the last few lines decoded
@@ -46,6 +65,7 @@ const Voice = {
           // The original Shoal recording now plays at the Sounding Stair.
           const lines = index.lines;
           if (lines['isa.shoal.signals']) lines['isa.stair.signals'] ||= lines['isa.shoal.signals'];
+          for (const id in this.WORDS) if (this.text(id) !== this.WORDS[id]) delete lines[id];
           return (this.ix = index);
         })
         .catch(() => null));

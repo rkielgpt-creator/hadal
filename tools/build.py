@@ -31,7 +31,7 @@ for j in ORDER:
     open(f'{D}/js/{j}.js','w').write(s)
 shutil.copy(f'{R}/src/ui/style.css',f'{D}/css/game.css')
 ui=open(f'{R}/src/ui/ui.js').read();m=ui[ui.index('const MARK'):ui.index('\n})();',ui.index('const MARK'))+6];mark=subprocess.run(['node','-e',m+'\nconsole.log(MARK())'],capture_output=True,text=True,check=True).stdout.strip()
-desc="Hadal is a short playable action game demo in the soulslike genre. A knight with an anchor for a sword fights eldritch sea creatures beneath an ocean that hangs overhead like a ceiling. A tutorial teaches striking, rolling, lantern parries and lock-on, then come a bell-wearing hermit crab and a two-phase boss, the Hadal Abbess. It is real-time 3D in deep teal and lantern gold, and plays with keyboard and mouse, a gamepad or twin on-screen joysticks."
+desc="Hadal is a short playable action game demo in the soulslike genre. A diver with an anchor for a sword fights eldritch sea creatures beneath an ocean that hangs overhead like a ceiling. A tutorial teaches striking, rolling, lantern parries and lock-on, then come a bell-wearing hermit crab and a two-phase boss, the Hadal Abbess. It is real-time 3D in deep teal and lantern gold, and plays with keyboard and mouse, a gamepad or twin on-screen joysticks."
 assert len(desc)<600,len(desc)
 peek=open(f'{R}/src/ui/peek.html').read().strip() # shown when scripts are blocked (previews in mail, chat, Drive)
 html=f'''<!DOCTYPE html>
