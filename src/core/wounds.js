@@ -1287,6 +1287,7 @@ class Blow {
         w.on = false;
         w.write();
         if (f.onLose) f.onLose({ id: 'half' }, q.h);
+        Bus.emit('halve', { foe: f });
         return;
       }
     }

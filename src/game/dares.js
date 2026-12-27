@@ -194,13 +194,13 @@ Dare.add('turned', {
 });
 Dare.add('chain', {
   name: 'One on the chain',
-  text: () => 'Kill at least one foe here with the anchor cast, whirled or hauled.',
+  text: () => 'Kill at least one foe here with the anchor, or a foe swung on its chain.',
   short: 'None fell to the chain.',
   pay: 1.1,
   start: d => (d.show = '0 of 1'),
   kill(d) {
     const p = G.player;
-    if (!p.cast.on && p.state !== 'castR') return;
+    if (!p.cast.on && p.state !== 'castR' && !Flail.striking) return;
     d.did = true;
     d.show = 'done';
   },
@@ -211,7 +211,7 @@ Dare.add('heavy', {
   text: () => 'Strike only with heavy blows. The cast and the shove are allowed.',
   pay: 1.2,
   hit(d, e) {
-    if (!e.heavy && !/^cast|^SH$/.test(e.move)) d.fail('That was a light blow.');
+    if (!e.heavy && !/^cast|^SH$|^swung$|^thrown$/.test(e.move)) d.fail('That was a light blow.');
   },
 });
 Dare.add('together', {
