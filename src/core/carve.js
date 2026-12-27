@@ -350,6 +350,7 @@ const Carve = {
         this.face(A, pts, o.c, o.n, o.bone, o, 1);
         this.face(B, pts, o.c, vmul(o.n, -1), o.pbone, o, -1);
       }
+    if (o.dry) return A.done(), B; // a rehearsal: nothing of it is shown
     this.trim(h, d, gone);
     if (A.ni) {
       const m = A.mesh(d.ext, null);
@@ -357,6 +358,73 @@ const Carve = {
     }
     A.done();
     return B;
+  },
+  // A made-up limb is cut through a few times while nothing is happening, in each of the ways a body can be made inside. A script engine works
+  // out slowly what it meets for the first time, and all of this met its first limb in the middle of a fight; it also leaves the memory for the
+  // two halves ready. Nothing is drawn, nothing is kept, no dice are thrown. Work runs it once, a little at a time (Anatomy.soon).
+  *rehearse() {
+    const RINGS = 40,
+      M = 24,
+      n = RINGS * M,
+      k = (RINGS - 1) * M * 6,
+      ab = new ArrayBuffer(n * 28),
+      b = new Uint8Array(ab),
+      u16 = new Uint16Array(ab),
+      ix = new Uint16Array(k);
+    for (let r = 0, v = 0; r < RINGS; r++)
+      for (let i = 0; i < M; i++, v++) {
+        const a = (i / M) * TAU,
+          up = sat((r - RINGS / 2 + 3) / 6);
+        u16[v * 14] = 32768 + cos(a) * 3000;
+        u16[v * 14 + 1] = 2000 + r * 1500;
+        u16[v * 14 + 2] = 32768 + sin(a) * 3000;
+        b[v * 28 + 6] = 16;
+        for (let c = 12; c < 20; c++) b[v * 28 + c] = 128;
+        b[v * 28 + 21] = 1;
+        b[v * 28 + 24] = 255 - round(up * 255);
+        b[v * 28 + 25] = round(up * 255);
+      }
+    for (let r = 0, t = 0; r < RINGS - 1; r++)
+      for (let i = 0; i < M; i++) {
+        const p = r * M + i,
+          q = r * M + ((i + 1) % M);
+        ix[t++] = p;
+        ix[t++] = q;
+        ix[t++] = q + M;
+        ix[t++] = p;
+        ix[t++] = q + M;
+        ix[t++] = p + M;
+      }
+    const an = new Anatomy({ cpu: { ab, ix, ix2: null, st: 28, big: false, n, k, k2: 0, lo: [-0.5, 0, -0.5], ext: 1, sk: 1 } });
+    for (const _ of an.steps()) yield;
+    const side = new Float32Array(n),
+      set = new Uint8Array(an.nb),
+      seen = new Uint8Array(256),
+      loc = new Uint8Array(256),
+      rg = new Uint32Array(an.vb.length / 4 + 2),
+      hit = new Uint32Array(((n + 63) >> 6) + 1),
+      W = new Float32Array((n / 3 + 2) * 3),
+      dm = new Uint8Array(n * 8 * 2);
+    set[1] = 1;
+    for (let i = 0; i < 36; i++) {
+      const c = [0.01 * sin(i), 0.4 + 0.01 * (i % 7), 0],
+        nn = vnorm([0.1 * cos(i * 1.7), 1, 0.1 * sin(i * 2.3)]),
+        nr = limbRuns(an.vb, set, n, rg);
+      side.fill(-1, 0, n);
+      for (let r = 0; r < nr; r += 2) limbSide(an.pos, an.u8, 28, rg[r + 1], set, c, nn, i, side, rg[r]);
+      hit.fill(0);
+      seen.fill(0);
+      for (let r = 0; r < nr; r += 2) goneBones(an.u8, side, rg[r + 1], seen, hit, rg[r]);
+      goneSums(hit, (n + 63) >> 6);
+      const o = { c, n: nn, bone: 1, matter: 'skin', seed: (i * 0.137) % 1, v: [0, 0, 0], id: 'armL', life: undefined, nr },
+        B = this.split({ an, gone: null, was: null, extra: null }, side, { ...o, inside: { is: ['meat', 'hollow', 'wood'][i % 3] }, hit, pbone: o.bone, takes: null, dry: 1 }),
+        X = [0, 0, 0],
+        m = posedPoints(B.b, B.u16, B.n, an.d.lo, an.d.ext / 65535, R.bones, 0, W, X);
+      pieceSkin(B.b, B.from, B.n, loc, 0, dm, dm, 60);
+      for (const d of PIECE_CORNERS) farthest(W, m, X, d[0], d[1], d[2]);
+      B.done();
+      if (i & 1) yield;
+    }
   },
   room(n, k) {
     let m = this.mem;

@@ -373,6 +373,8 @@ class Anatomy {
       n = (this.n = d.n);
     this.d = d;
     this.u8 = new Uint8Array(d.ab);
+    CarveMesh.w16(this.u8); // its two other faces now, not at the first cut: what is done to it later meets the same thing every time
+    CarveMesh.w32(this.u8);
     this.pos = new Float32Array(n * 3);
     this.nrm = new Int8Array(n * 3);
     this.dom = new Uint8Array(n);
@@ -502,6 +504,7 @@ class Anatomy {
     if (mesh.anat || !mesh.cpu) return true;
     if (typeof Work === 'undefined' || !Work.add) return !!Anatomy.of(mesh);
     if (!mesh.anatJob) {
+      if (!Anatomy.cut) Anatomy.cut = Work.add(Carve.rehearse()); // once: see there
       const a = new Anatomy(mesh);
       mesh.anatJob = Work.add(a.steps()).then(() => (mesh.anat = mesh.anat || a));
     }
