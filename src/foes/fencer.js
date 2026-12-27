@@ -4,7 +4,7 @@
 //   the bands      light runs up him, from the hem to the point of the sword, before every blow that is meant: gold for a thrust, red for a lunge,
 //                  blue while he waits for you to strike first. A feint carries no light. He is a gentleman, even to people he intends to kill
 //   the mantle     seven strands of cloth that is alive (FencerMantle)
-//   the left hand  stays behind his back until he has lost half his blood. It is not a hand
+//   the left hand  stays behind his back until he has lost half his blood, or his sword arm. It is not a hand
 //   ink            when he is pressed. The flare burns it away
 
 // ───── how he stands
