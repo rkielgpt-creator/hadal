@@ -420,8 +420,14 @@ function meshSize(d, ix, k) {
       X = u[c] - u[a],
       Y = u[c + 1] - u[a + 1],
       Z = u[c + 2] - u[a + 2];
-    sum += hypot(x, y, z) + hypot(X, Y, Z) + hypot(X - x, Y - y, Z - z);
-    area += hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X);
+    const e = X - x,
+      f = Y - y,
+      g = Z - z,
+      r = y * Z - z * Y,
+      s = z * X - x * Z,
+      t = x * Y - y * X;
+    sum += sqrt(x * x + y * y + z * z) + sqrt(X * X + Y * Y + Z * Z) + sqrt(e * e + f * f + g * g);
+    area += sqrt(r * r + s * s + t * t);
   }
   return [(sum / k) * q, area * 0.5 * q * q];
 }
