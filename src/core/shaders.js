@@ -525,7 +525,7 @@ vec3 n=normalize(c_n),t=normalize(c_t-n*dot(c_t,n));vP=c_p;vR=mat3(t,cross(n,t),
 gl_Position=uVP*vec4(c_p,1.);}`;
 // ─── sprites: every particle, flame and glow in one instanced draw, premultiplied
 const VS_SPR = `layout(location=0) in vec4 s_p;layout(location=1) in vec4 s_c;layout(location=2) in vec4 s_v;layout(location=3) in vec4 s_k;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;out vec2 vQ;out vec4 vC;flat out vec4 vK;out vec3 vW;
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q;vC=s_c;vK=s_k;vec3 r=uR,u=uU;float sx=s_p.w,sy=s_p.w;if(s_v.w>0.){vec3 f=normalize(uEye-s_p.xyz);vec3 d=s_v.xyz;float L=length(d);d/=max(L,1e-4);u=normalize(d-f*dot(d,f)+1e-5);r=cross(u,f);sy*=1.+s_v.w*L;if(s_k.x==2.){float m=length(uEye-s_p.xyz)*.00075,w=max(sx,m);vC.rgb*=sx/w;sx=w;}}else{float a=s_k.y;r=uR*cos(a)+uU*sin(a);u=uU*cos(a)-uR*sin(a);}if(s_k.x==4.){u=vec3(0,1,0);r=normalize(cross(u,uEye-s_p.xyz));sy*=1.9;}
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q;vC=s_c;vK=s_k;vec3 r=uR,u=uU;float sx=s_p.w,sy=s_p.w;if(s_v.w>0.){vec3 f=normalize(uEye-s_p.xyz);vec3 d=s_v.xyz;float L=length(d);d/=max(L,1e-4);u=normalize(d-f*dot(d,f)+1e-5);r=cross(u,f);sy*=1.+s_v.w*L;if(s_k.x==2.||s_k.x==0.){float m=length(uEye-s_p.xyz)*.00075*(s_k.x==0.?1.6:1.),w=max(sx,m);vC.rgb*=sx/w;sx=w;}}else{float a=s_k.y;r=uR*cos(a)+uU*sin(a);u=uU*cos(a)-uR*sin(a);}if(s_k.x==4.){u=vec3(0,1,0);r=normalize(cross(u,uEye-s_p.xyz));sy*=1.9;}
  if(s_k.x==5.){r=vec3(1,0,0);u=vec3(0,0,1);}
  vW=s_p.xyz+r*q.x*sx+u*q.y*sy;gl_Position=uVP*vec4(vW,1.);}`;
 const FS_SPR =
@@ -539,7 +539,7 @@ void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_Fra
  else if(ty==4.){vec2 q=vQ;q.y=q.y*.5+.5;float t=uT*2.6+sd*31.;float w=(texture(uCau,vec2(q.x*.10+sd,q.y*.18-t*.12)).b-.5)*q.y*1.5+sin(t*3.1+q.y*5.)*.06*q.y;q.x+=w;float wd=.40*pow(max(1.-q.y,0.),.62)*smoothstep(-.02,.20,q.y)+.02;float d=abs(q.x)/wd;a=smoothstep(1.,.15,d)*smoothstep(1.,.82,q.y);float core=smoothstep(.75,.0,d)*smoothstep(.75,.12,q.y);c=mix(c,vec3(1.)*dot(c,vec3(.45)),core*.75)*(1.+core*2.2);}
  else if(ty==5.){float q=r-life;a=(exp(-q*q*260.)+.35*exp(-abs(q)*9.)*step(q,0.))*step(r,1.);}
  else if(ty==6.){float an=atan(vQ.y,vQ.x)*.477465,n=texture(uCau,vec2(an+sd*7.,sd*3.1)).a*.6+texture(uCau,vec2(an*2.+sd*3.,sd*5.7)).b*.4;a=pow(max(1.-r,0.),2.)*(.30*exp(-r*6.)+.55*smoothstep(.52,.80,n)*exp(-r*(5.+6.*fract(sd*9.+floor(an*7.)*.37))));}
- else if(ty==10.){float y=vQ.y,w=.02+.07*life,d=abs(vQ.x-sin(y*2.1+sd*40.+uT*1.7)*.36-sin(y*4.9+sd*91.-uT*1.1)*.17*(1.+y)),px=fwidth(vQ.x)*1.2;a=smoothstep(w+px,w*.6,d)*min(1.,w*2./px)*smoothstep(1.,.8,abs(y));c*=.75+.5*step(0.,sin(y*31.+sd*50.));}
+ else if(ty==10.){float y=vQ.y*.5+.5,px=fwidth(vQ.x)*1.1,w=.012+.075*life,q=sd*40.;for(int i=0;i<3;i++){float f=float(i)-1.,x=(sin(y*2.4+q+f*.5)-sin(q+f*.5))*.30+f*(.10+.42*fract(q*3.7))*y*y+sin(y*7.+q*2.+uT*1.3+f*2.)*.035*y,wd=w*(1.-.75*y)*(i==1?1.:.7),e=.72+.28*fract(q*5.3+f*.37);a=max(a,smoothstep(wd+px,wd*.5,abs(vQ.x-x))*min(1.,wd*2.2/px)*smoothstep(e,e-.12,y));}a*=smoothstep(.0,.03,y);c*=.8+.4*step(0.,sin(y*46.+q));}
  else if(ty==7.){float n=texture(uCau,vQ*.22+sd*5.).b;a=smoothstep(.85,.55,r+(.5-n)*.95);}
  else if(ty==9.){vec2 u=vQ*.21+vec2(sd*7.3,sd*3.1);float n=texture(uCau,u+vec2(.031,-.047)*uT).b*.6+texture(uCau,u*2.9-vec2(.06,.021)*uT).a*.4;float h=(1.-r*r)*1.2+(n-.5)*2.3-life*1.3;a=smoothstep(0.,.3,h);
   c=mix(mix(vec3(.30,.022,.002),vec3(1.35,.27,.022),smoothstep(.04,.5,h)),vec3(2.7,1.25,.30),smoothstep(.45,1.15,h))*vC.rgb;}

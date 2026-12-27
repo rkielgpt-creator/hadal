@@ -355,20 +355,27 @@ const MAXP = 1500,
       }
       this.add({ p: [p[0], 0.03, p[2]], t: 5, s: r * 1.9, c: [0.16, 0.34, 0.35], l: 0.7 });
     },
+    // glowing grains, most of them very small and a few not, that go out through red. A soft ball of light is what a lamp looks like, not an ember
     embers(p, n = 10, sp = 1, c = [2.6, 1.1, 0.3]) {
       n = (n * this.q) | 0;
-      for (let i = 0; i < n; i++)
+      const cool = c[0] > c[1] && c[1] > c[2] ? 1 : 0;
+      for (let i = 0; i < n; i++) {
+        const s = 0.0045 + 0.0095 * random() ** 3,
+          h = rnd(1.4, 3);
         this.add({
           p: [p[0] + rnd(-0.1, 0.1), p[1] + rnd(-0.1, 0.1), p[2] + rnd(-0.1, 0.1)],
           v: [rnd(-1, 1) * sp, rnd(0.1, 1.4) * sp, rnd(-1, 1) * sp],
           t: 0,
-          s: rnd(0.01, 0.03),
-          c,
+          st: 0.3,
+          s,
+          c: [c[0] * h, c[1] * h, c[2] * h],
+          cool,
           l: rnd(0.5, 1.6),
           g: 0.7,
           d: 1.8,
           sw: 3,
         });
+      }
     },
     dissolve(p, r = 0.5, n = 6) {
       n = max(1, (n * this.q) | 0);

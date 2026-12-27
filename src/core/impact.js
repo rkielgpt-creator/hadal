@@ -154,9 +154,9 @@ const Impact = {
     skin: {},
     flesh: {},
     tar: {},
-    cloth: { thread: [8, 0.9, 0.02, 0.15], dust: [2, 0.12], c: [0.36, 0.33, 0.28] },
-    leather: { thread: [2, 0.2, 0.011, 0.5], dust: [1, 0], c: [0.3, 0.2, 0.13] },
-    rope: { thread: [9, 1.1, 0.032, 0.9], dust: [2, 0.12], c: [0.46, 0.37, 0.25] },
+    cloth: { thread: [9, 0.9, 0.026, 0.1], dust: [1, 0.04], c: [0.46, 0.43, 0.37] },
+    leather: { thread: [2, 0.2, 0.011, 0.5], dust: [0, 0], c: [0.3, 0.2, 0.13] },
+    rope: { thread: [9, 1, 0.034, 0.6], dust: [2, 0.12], c: [0.46, 0.37, 0.25] },
     wood: { thread: [4, 0.4, 0.017, 0.5], dust: [2, 0.14], grit: [5, 0.4], c: [0.5, 0.36, 0.21] },
     wax: { grit: [7, 0.6], c: [0.8, 0.66, 0.44] },
     shell: { dust: [2, 0.12], grit: [9, 0.8], hard: 1, c: [0.76, 0.72, 0.65] },
@@ -200,7 +200,7 @@ const Impact = {
       go = k => [v[0] * k + n[0] * 0.9 + rnd(-0.7, 0.7), v[1] * k + n[1] * 0.9 + rnd(-0.4, 0.9), v[2] * k + n[2] * 0.9 + rnd(-0.7, 0.7)];
     if (A.thread)
       for (let i = many(A.thread); i > 0; i--)
-        FX.add({ p, v: go(rnd(0.05, 0.42)), t: 10, s: A.thread[2] * (0.5 + 1.1 * random() ** 2), th: A.thread[3] * rnd(0.5, 1.2), c: vmul(c, lum * rnd(0.5, 1.15)), a: 0.95, l: rnd(1.2, 2.8), g: -0.55, d: 3, sw: 1.5, w: rnd(-2.2, 2.2), hold: 1 });
+        FX.add({ p, v: go(rnd(0.05, 0.42)), t: 10, s: A.thread[2] * (0.5 + 1.1 * random() ** 2), th: A.thread[3] * rnd(0.5, 1.2), c: vmul(c, lum * rnd(0.6, 1.5)), a: 0.95, l: rnd(1.2, 2.8), g: -0.55, d: 3, sw: 1.5, w: rnd(-2.2, 2.2), hold: 1 });
     if (A.grit)
       for (let i = many(A.grit); i > 0; i--)
         FX.add({ p, v: go(rnd(0.08, 0.5)), t: 7, s: rnd(0.0022, 0.0058), c: vmul(c, lum * rnd(0.6, 1.2)), a: 1, l: rnd(0.5, 1.3), g: -7, d: 1.6, st: 0.12, fl: max(0, World.height(p[0], p[2])) + 0.004, hold: 1 });

@@ -37,7 +37,7 @@ const spillOf = b => {
 const SPILL_LOOK = {
   brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.16, web: 0.85, f0: 0.05, far: { near: [0.17, 0.005, 0.0032], ab: [230, 2100, 2500], milk: 1000, dark: 1.3 } },
   blood: { near: [0.165, 0.0048, 0.003], ab: [230, 2100, 2500], milk: 1250, dark: 1.4, neu: 0.7, froth: 0.03, live: 0.17, web: 0.85 },
-  water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 70, froth: 0.95, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
+  water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.95, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
   oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.22, web: 1.1, f0: 0.05, neu: 0.85, go: 0.85 },
   wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
@@ -1956,9 +1956,10 @@ const Spill = {
       A = a([0, 0, 0]),
       B = b([0, 0, 0]);
     if (!s.hold || vdist(A, B) > reach * 0.7) return;
+    r *= s.hold > 0.4 ? 0.8 : s.hold > 0.25 ? 0.6 : 0.42; // only what is thick hangs in cords: blood and water in strings
     for (let j = 0; j < M; j++) {
       const u = j / (M - 1),
-        q = this.bead(k, lerp(A[0], B[0], u), lerp(A[1], B[1], u), lerp(A[2], B[2], u), 0, 0, 0, r * (j === 0 || j === M - 1 ? 2.2 : 1), 3, 8);
+        q = this.bead(k, lerp(A[0], B[0], u), lerp(A[1], B[1], u), lerp(A[2], B[2], u), 0, 0, 0, r, 3, 8);
       if (q < 0) {
         for (const x of i) Beads.t[x] = 0;
         return;
@@ -2131,7 +2132,10 @@ const Spill = {
           k = sp * rnd(0.95, 1.05) * (0.45 + 0.55 * u) * (1 + 0.3 * n1(w * 1.9)); // it comes in surges, and wavers: no hose
         for (let c = 0; c < 3; c++) v[c] = q.d[c] * k + q.go[c] * 0.8 + 0.09 * k * sin(w * (1 + c * 0.37)) + 0.11 * k * n1(w * 1.7 + c * 31) + 0.025 * sin(w * 2.7 + c * 2);
         for (let c = 0; c < 3; c++) FILM_D[c] = lerp(q.was[c], q.p[c], q.lanes > 1 ? 1 : e) + v[c] * dt * (1 - e);
-        if (q.t >= q.late[q.turn]) q.last[q.turn] = this.rope(q.last[q.turn], q.k, FILM_D, v, r0 * sqrt(u) * rnd(0.7, 1.3) * (1 + 0.3 * sin(w * 2.3)), 2.6);
+        if (q.t >= q.late[q.turn]) {
+          const b = (q.last[q.turn] = this.rope(q.last[q.turn], q.k, FILM_D, v, r0 * sqrt(u) * rnd(0.7, 1.3) * (1 + 0.3 * sin(w * 2.3)), 2.6));
+          if (b >= 0) Beads.f[b] = 64; // it swells once it is out: where it wells up slowly the drops would lie in a heap else, as one ball
+        }
         if (q.pulse && P > 0.3 && random() < 0.45) {
           // it hisses round the edges
           const j = 0.17 * k,
@@ -2194,7 +2198,7 @@ const Spill = {
         B.x[i] = lerp(x, A[0], u);
         B.y[i] = lerp(y, A[1], u) - s * sag * (1 - len / q.reach);
         B.z[i] = lerp(z, A[2], u);
-        B.r[i] = q.r * (m === 0 || m === M - 1 ? 2 : 1) * (1.15 - 0.95 * (len / q.reach)) * (1 + 0.6 * sin(u * 19 + q.k + j * 5) * (len / q.reach));
+        B.r[i] = q.r * (0.6 + 0.75 * abs(2 * u - 1) ** 3) * (1.15 - 0.95 * (len / q.reach)) * (1 + 0.6 * sin(u * 19 + q.k + j * 5) * (len / q.reach));
         B.t[i] = 3;
         B.a[i] = 0;
       }
@@ -2266,11 +2270,12 @@ const Spill = {
         j = B.l[i],
         a = B.a[i],
         sd = B.s[i],
-        r = B.r[i] * min(1, B.t[i] * (B.f[i] & 6 ? 1.2 : 6)) * (B.f[i] & 16 ? min(1, 0.3 + a * 12) : 1);
+        f = B.f[i],
+        r = B.r[i] * min(1, B.t[i] * (f & 6 ? 1.2 : 6)) * (f & 64 ? min(1, 0.36 + a * 5) : f & 16 ? min(1, 0.3 + a * 12) : 1);
       this.sees(B.x[i], B.y[i], B.z[i], 0.05 + r * 5);
       D[o + 8] = roe ? 0 : L.share;
       D[o + 14] = D[o + 15] = sd;
-      D[o + 9] = fr;
+      D[o + 9] = f & 72 ? fr * 0.12 : fr * exp(-a * 5); // it is white where it was torn, and clears; what runs out of a wound was never white
       D[o + 10] = roe ? 0.02 + 0.96 * sd : s.hot ? exp(-a * (0.35 + 0.0045 / r)) : 0; // of an egg it says where its dark speck lies
       D[o + 12] = sd;
       D[o + 13] = 0;
