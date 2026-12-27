@@ -245,6 +245,9 @@ class Casting extends Beast {
     this.wake();
     this.mind.cool = 0.4;
   }
+  get metal() {
+    return 'bell';
+  }
   core() {
     return this.sk.attach(3, [0, 0.5, 0]);
   }
@@ -451,7 +454,7 @@ class Casting extends Beast {
     if (hot > 0.15) {
       for (let i = 0; i < 5; i++) Spill.burst(this.bits[4 + i].p, vnorm([rnd(-1, 1), 0.7, rnd(-1, 1)]), { blood: 'bell', amount: 0.9 * hot, speed: 3.4, wide: 0.7 });
       FX.embers(p, 30 * hot, 2.2);
-      Scald.pour(this.pos[0], this.pos[2], 0.42 * hot, { foe: null, dmg: 5, time: 2 });
+      Scald.pour(this.pos[0], this.pos[2], 0.42 * hot, { metal: 'bell', dmg: 5, time: 2 });
       G.light(p, [4 * hot, 1.3 * hot, 0.25 * hot], 7, 0.4);
     }
     FX.dust(p, 8, 0.9);
@@ -891,7 +894,7 @@ class Mould {
     if (this.heat > 0.3) FX.embers(c, 24 * this.heat, 2.2);
     if (full) {
       // he was still in it
-      Scald.pour(this.p[0], this.p[2], 0.9, { foe: null, dmg: 7, time: 3.4 });
+      Scald.pour(this.p[0], this.p[2], 0.9, { metal: 'bell', dmg: 7, time: 3.4 });
       for (let i = 0; i < 7; i++) Spill.burst(vadd(c, [rnd(-0.2, 0.2), rnd(-0.5, 0.4), rnd(-0.2, 0.2)]), vnorm([rnd(-1, 1) + dir[0], 0.7, rnd(-1, 1) + dir[2]]), { blood: 'bell', amount: 1.5, speed: 3.6, wide: 0.6 });
       G.light(c, [5, 1.6, 0.3], 8, 0.5);
     }
@@ -900,12 +903,12 @@ class Mould {
 
 if (typeof Wounds !== 'undefined') {
   // metal that has not made up its mind. An edge goes in deep and pulls it up in ridges on both sides
-  MATTER.dough = { c: [0.95, 0.34, 0.055], T: 0.008, rag: 0.24, lip: 0.017, rough: 0.35, n: 0.9, tex: 'SLAG', s: 4, soft: 1.45, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
+  MATTER.dough = { c: [0.95, 0.34, 0.055], T: 0.006, rag: 0.14, lip: 0.007, rough: 0.35, n: 0.9, tex: 'SLAG', s: 4, soft: 1, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
   Wounds.body('casting', {
     blood: 'bell',
     // no skin on him to speak of: the same stuff all the way in, and brighter
-    inside: { is: 'slag', fat: [0.4, 0.13, 0.03, 0.006], flesh: [0.75, 0.22, 0.035], deep: [0.95, 0.38, 0.06, 0.016], glow: [2.6, 0.85, 0.12], fibre: 0.55, rough: 0.35, sss: 0.05, coat: 0.3, n: 1.1 },
-    tough: 1.15,
+    inside: { is: 'slag', fat: [0.2, 0.05, 0.015, 0.006], flesh: [0.3, 0.06, 0.015], deep: [0.6, 0.16, 0.03, 0.02], glow: [2.2, 0.6, 0.07], fibre: 0.55, rough: 0.35, sss: 0.05, coat: 0.3, n: 1.1 },
+    tough: 0.6,
     cleave: false,
   });
 }

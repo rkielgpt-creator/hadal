@@ -145,6 +145,9 @@ class Tamsin extends Beast {
     this.later.push({ t, f });
   }
   // ───── where things are
+  get metal() {
+    return 'bell'; // what she leaves on the floor
+  }
   core() {
     return this.sk.attach(TB.chest, [0, 2.2, 0]);
   }
@@ -386,7 +389,7 @@ class Tamsin extends Beast {
     if (this.phase === 1) d = min(d, max(0, this.hp - this.maxHp * 0.36) / (this.open > 0 ? 1.4 : 1));
     const r = super.hurt(d, poise, h);
     if (at === 'fire') {
-      Spill.burst(h.p, vnorm(vadd(vmul(h.dir, -0.8), [0, 0.6, 0])), { blood: 'slag', amount: h.heavy ? 1.8 : 1.1, speed: 3.8, wide: 0.6 });
+      Spill.burst(h.p, vnorm(vadd(vmul(h.dir, -0.8), [0, 0.6, 0])), { blood: 'bell', amount: h.heavy ? 1.8 : 1.1, speed: 3.8, wide: 0.6 });
       FX.embers(h.p, h.heavy ? 26 : 14, 1.9);
       this.gust = 1.2;
     } else if (at === 'iron') {
@@ -420,7 +423,7 @@ class Tamsin extends Beast {
       this.full = 0;
       this.hp = max(this.phase === 1 ? this.maxHp * 0.36 : 1, this.hp - this.maxHp * 0.035);
       const p = this.sk.attach(TB.chest, [0.3, 1.9, 0.3]);
-      for (let i = 0; i < 5; i++) Spill.burst(vadd(p, [rnd(-0.3, 0.3), rnd(-0.5, 0.4), rnd(-0.3, 0.3)]), vnorm([rnd(-1, 1), 0.6, rnd(-1, 1)]), { blood: 'slag', amount: 1.2, speed: 2.8, wide: 0.7 });
+      for (let i = 0; i < 5; i++) Spill.burst(vadd(p, [rnd(-0.3, 0.3), rnd(-0.5, 0.4), rnd(-0.3, 0.3)]), vnorm([rnd(-1, 1), 0.6, rnd(-1, 1)]), { blood: 'bell', amount: 1.2, speed: 2.8, wide: 0.7 });
       FX.embers(p, 40, 2.4);
       this.scorch = 1;
       Scald.pour(this.pos[0] + sin(this.yaw) * 0.7, this.pos[2] + cos(this.yaw) * 0.7, 0.8, { foe: this, dmg: 6 });
@@ -487,7 +490,7 @@ class Tamsin extends Beast {
       FX.lick(vadd(p, [rnd(-0.08, 0.08), rnd(-0.08, 0.08), rnd(-0.08, 0.08)]), vadd(vmul(vsub(b, l), rnd(6, 16)), [rnd(-0.3, 0.3), rnd(0.1, 0.9), rnd(-0.3, 0.3)]), rnd(0.26, 0.5), rnd(0.2, 0.42), { d: 4, g: 2.6, st: 0.05 });
     }
     if (random() < dt * 26 * FX.q) FX.add({ p: l, v: [rnd(-0.3, 0.3), rnd(0.4, 1.2), rnd(-0.3, 0.3)], t: 1, s: 0.2, s1: rnd(0.5, 0.9), c: [0.052, 0.026, 0.014], a: 0.4, l: rnd(0.6, 1.1), d: 1.5, fi: 0.4 });
-    if (random() < dt * 60) Spill.burst(b, vnorm(vsub(b, l)), { blood: 'slag', amount: 0.3, speed: 2.4, wide: 0.8 });
+    if (random() < dt * 60) Spill.burst(b, vnorm(vsub(b, l)), { blood: 'bell', amount: 0.3, speed: 2.4, wide: 0.8 });
     this.seared = b.slice();
     this.spun += hypot(b[0] - l[0], b[2] - l[2]);
     const y = World.height(b[0], b[2]);
@@ -501,7 +504,7 @@ class Tamsin extends Beast {
     this.blobs.push({ p: p.slice(), v: v.slice(), r, dmg, last: -1, t: 0 });
   }
   flying(dt) {
-    const id = Spill.id('slag');
+    const id = Spill.id('bell');
     for (let i = this.blobs.length - 1; i >= 0; i--) {
       const b = this.blobs[i];
       b.t += dt;
@@ -515,7 +518,7 @@ class Tamsin extends Beast {
       if (b.p[1] < y + 0.06 || b.t > 4) {
         this.blobs.splice(i, 1);
         const g = [b.p[0], y, b.p[2]];
-        Spill.burst(vadd(g, [0, 0.08, 0]), [0, 1, 0], { blood: 'slag', amount: 0.5 + b.r * 8, speed: 2.6, wide: 0.9 });
+        Spill.burst(vadd(g, [0, 0.08, 0]), [0, 1, 0], { blood: 'bell', amount: 0.5 + b.r * 8, speed: 2.6, wide: 0.9 });
         if (b.dmg) {
           Scald.pour(g[0], g[2], 0.24 + b.r * 4.2, { foe: this, dmg: 7 });
           this.blast(g, 0.3 + b.r * 4, { dmg: b.dmg, kind: 'light' });
@@ -559,7 +562,7 @@ class Tamsin extends Beast {
       this.soon(0.05 + 0.075 * i, () => {
         const s = 0.8 + 0.4 * random();
         this.gout(p, s);
-        Spill.burst(vadd(p, [0, 0.1, 0]), vnorm(vadd([0, 1, 0], vmul(d, 0.25))), { blood: 'slag', amount: 1.5, speed: 5.2, wide: 0.3 });
+        Spill.burst(vadd(p, [0, 0.1, 0]), vnorm(vadd([0, 1, 0], vmul(d, 0.25))), { blood: 'bell', amount: 1.5, speed: 5.2, wide: 0.3 });
         FX.sparks(vadd(p, [0, 0.1, 0]), 10, [0, 1, 0], [3.2, 1.2, 0.3], 7);
         Debris.throwChips(p, [0, 1.3, 0], 'stone', 5);
         Scald.pour(p[0], p[2], 0.42 * s, { foe: this, dmg: 8, time: 3.4 });
@@ -620,7 +623,7 @@ class Tamsin extends Beast {
   // a thin run of it off the lip, straight down. cup: where it goes in, if it goes into anything
   dribble(dt, k = 1, cup) {
     const a = this.lip(),
-      id = Spill.id('slag');
+      id = Spill.id('bell');
     if (Wounds.level !== 'none')
       for (let i = 0; i < 2; i++) this.gush[i] = Spill.rope(this.gush[i] === undefined ? -1 : this.gush[i], id, [a[0] + rnd(-0.008, 0.008), a[1], a[2] + rnd(-0.008, 0.008)], [rnd(-0.04, 0.04), -0.8, rnd(-0.04, 0.04)], (i ? 0.012 : 0.024) * k, 1.2);
     const g = cup || [a[0], World.height(a[0], a[2]), a[2]];
@@ -632,13 +635,13 @@ class Tamsin extends Beast {
       G.light(vadd(cup, [0, 0.2, 0]), [3 * k, k, 0.2 * k], 6, 0.08);
       if (random() < dt * 30 * FX.q) FX.lick(vadd(cup, [rnd(-0.07, 0.07), 0, rnd(-0.07, 0.07)]), [rnd(-0.2, 0.2), rnd(0.6, 1.7), rnd(-0.2, 0.2)], rnd(0.16, 0.34) * (0.6 + 0.5 * k), rnd(0.2, 0.42));
       if (random() < dt * 9) FX.embers(cup, 2, 1.4);
-      if (random() < dt * 7 * k) Spill.burst(cup, vnorm([rnd(-1, 1), 1.4, rnd(-1, 1)]), { blood: 'slag', amount: 0.35, speed: 2, wide: 0.5 });
+      if (random() < dt * 7 * k) Spill.burst(cup, vnorm([rnd(-1, 1), 1.4, rnd(-1, 1)]), { blood: 'bell', amount: 0.35, speed: 2, wide: 0.5 });
       return g;
     }
     this.drip = (this.drip || 0) - dt;
     if (this.drip < 0) {
       this.drip = 0.4;
-      Stains.pool(g[0], g[2], 0.2 + 0.2 * k, 'slag', 1.4);
+      Stains.pool(g[0], g[2], 0.2 + 0.2 * k, 'bell', 1.4);
     }
     return g;
   }
@@ -674,13 +677,13 @@ class Tamsin extends Beast {
       this.poured = 0;
     });
     this.full = max(this.spent, this.full - dt * 0.9);
-    const id = Spill.id('slag');
+    const id = Spill.id('bell');
     if (Wounds.level !== 'none') {
       for (let i = 0; i < 5; i++) {
         const v = rnd(2.4, 3.6);
         this.gush[i] = Spill.rope(this.gush[i] === undefined ? -1 : this.gush[i], id, vadd(a, [rnd(-0.07, 0.07), rnd(-0.02, 0.02), rnd(-0.07, 0.07)]), vadd(vmul(d, v), [rnd(-0.3, 0.3), rnd(-0.2, 0.5), rnd(-0.3, 0.3)]), i ? rnd(0.014, 0.024) : 0.04, 1.4);
       }
-      if (random() < dt * 30) Spill.sheet(a, vnorm(vadd(d, [0, 0.1, 0])), 'slag', 0.9);
+      if (random() < dt * 30) Spill.sheet(a, vnorm(vadd(d, [0, 0.1, 0])), 'bell', 0.9);
     }
     FX.glows.push({ p: vmad(a, d, 0.3), s: 0.5, c: [1.1, 0.35, 0.06] });
     G.light(vmad(a, d, 0.8), [3, 1, 0.2], 6, 0.08);
@@ -730,7 +733,7 @@ class Tamsin extends Beast {
   on_claw(dt) {
     if (this.ct < 0.44 || this.ct > 0.74) return;
     const p = this.lp;
-    if (Wounds.level !== 'none') this.gush[0] = Spill.rope(this.gush[0] === undefined ? -1 : this.gush[0], Spill.id('slag'), p, [rnd(-0.5, 0.5), rnd(-0.2, 0.6), rnd(-0.5, 0.5)], 0.022, 1.2);
+    if (Wounds.level !== 'none') this.gush[0] = Spill.rope(this.gush[0] === undefined ? -1 : this.gush[0], Spill.id('bell'), p, [rnd(-0.5, 0.5), rnd(-0.2, 0.6), rnd(-0.5, 0.5)], 0.022, 1.2);
     this.at(0.44, 'reach', () => (this.pawed = null));
     const was = this.pawed || p,
       run = vsub(p, was);
@@ -828,14 +831,14 @@ class Tamsin extends Beast {
     const d = this.maw(),
       h = vnorm([d[0], 0, d[2]]),
       v = 9.2 * (0.55 + 0.45 * k),
-      id = Spill.id('slag');
+      id = Spill.id('bell');
     if (Wounds.level !== 'none') {
       for (let i = 0; i < 7; i++) {
         const w = i ? 0.5 : 0.1,
           s = v * (i ? rnd(0.82, 1.04) : 1);
         this.gush[i] = Spill.rope(this.gush[i] === undefined ? -1 : this.gush[i], id, vadd(a, [rnd(-0.06, 0.06), rnd(-0.06, 0.06), rnd(-0.06, 0.06)]), [h[0] * s + rnd(-w, w), 0.6 + rnd(-w, w), h[2] * s + rnd(-w, w)], (i ? rnd(0.014, 0.03) : 0.06) * (0.4 + 0.6 * k), 1.5);
       }
-      if (random() < dt * 34) Spill.sheet(a, vnorm(vadd(h, [rnd(-0.1, 0.1), rnd(0, 0.14), rnd(-0.1, 0.1)])), 'slag', 1.1);
+      if (random() < dt * 34) Spill.sheet(a, vnorm(vadd(h, [rnd(-0.1, 0.1), rnd(0, 0.14), rnd(-0.1, 0.1)])), 'bell', 1.1);
     }
     this.flame(a, vnorm(vadd(h, [0, 0.05, 0])), 0.4 * k, dt, 0.6);
     // it falls as it goes, and the front of it takes a moment to get there
@@ -852,7 +855,7 @@ class Tamsin extends Beast {
       this.poured = 0.1;
       const g = at(T);
       Scald.pour(g[0] + rnd(-0.2, 0.2), g[2] + rnd(-0.2, 0.2), rnd(0.4, 0.62), { foe: this, dmg: 8, time: 3.2 });
-      Spill.burst([g[0], y + 0.1, g[2]], vnorm(vadd(vmul(h, 0.7), [0, 1, 0])), { blood: 'slag', amount: 0.8, speed: 3.4, wide: 0.6 });
+      Spill.burst([g[0], y + 0.1, g[2]], vnorm(vadd(vmul(h, 0.7), [0, 1, 0])), { blood: 'bell', amount: 0.8, speed: 3.4, wide: 0.6 });
     }
   }
   on_fill(dt) {
@@ -982,7 +985,7 @@ class Tamsin extends Beast {
     this.at(1.0, 'drop', () => {
       this.full = 0;
       const q = this.lip();
-      Spill.bead(Spill.id('slag'), q[0], q[1], q[2], 0, 0, 0, 0.022, 3, 0);
+      Spill.bead(Spill.id('bell'), q[0], q[1], q[2], 0, 0, 0, 0.022, 3, 0);
     });
     this.at(1.08, 'word', () => G.bossPhase(this));
     this.at(1.57, 'toss', () => {
@@ -997,12 +1000,12 @@ class Tamsin extends Beast {
       this.voice('open');
       this.gust = 3;
       G.shake(0.4);
-      Spill.burst(a, this.maw(0.3), { blood: 'slag', amount: 2.4, speed: 4.6, wide: 0.7 });
+      Spill.burst(a, this.maw(0.3), { blood: 'bell', amount: 2.4, speed: 4.6, wide: 0.7 });
       this.shock([this.pos[0], 0, this.pos[2]], { speed: 6, max: 5, dmg: 12, kind: 'heavy', w: 1.4 });
     });
     if (t > 2.92 && t < 3.8) {
       this.gust = max(this.gust, 1.6);
-      if (random() < dt * 24) Spill.burst(a, this.maw(0.2), { blood: 'slag', amount: 0.7, speed: 3, wide: 0.8 });
+      if (random() < dt * 24) Spill.burst(a, this.maw(0.2), { blood: 'bell', amount: 0.7, speed: 3, wide: 0.8 });
       if (random() < dt * 50 * FX.q) FX.lick(vadd(a, [rnd(-0.16, 0.16), rnd(-0.1, 0.16), rnd(-0.16, 0.16)]), vadd(vmul(this.maw(), rnd(0.6, 2)), [0, rnd(0.8, 2.2), 0]), rnd(0.35, 0.75), rnd(0.3, 0.6));
     }
     this.at(3.72, 'hand', () => {
@@ -1011,7 +1014,7 @@ class Tamsin extends Beast {
       this.glove.hide = false;
       this.bleedMetal(0);
       const q = this.lp;
-      Spill.burst(q, [0, 1, 0], { blood: 'slag', amount: 2.6, speed: 4.2, wide: 0.9 });
+      Spill.burst(q, [0, 1, 0], { blood: 'bell', amount: 2.6, speed: 4.2, wide: 0.9 });
       FX.flash(q, 1.6, [2.6, 0.8, 0.14], 0.3);
       FX.embers(q, 50, 2.8);
       G.light(q, [6, 2, 0.4], 12, 0.7);
@@ -1411,7 +1414,7 @@ class Tamsin extends Beast {
       if (!this.glove.hide) {
         FX.glows.push({ p: this.lp, s: 0.5, c: [0.6 * life, 0.18 * life, 0.03 * life] });
         if (random() < dt * 24 * life * FX.q) FX.lick(vadd(this.lp, [rnd(-0.08, 0.08), rnd(-0.06, 0.08), rnd(-0.08, 0.08)]), vadd(vmul(this.pace || [0, 0, 0], 0.2), [0, rnd(0.3, 0.9), 0]), rnd(0.13, 0.26), rnd(0.2, 0.4), { g: 2.6 });
-        if (random() < dt * 5 * life) Spill.bead(Spill.id('slag'), this.lp[0], this.lp[1] - 0.12, this.lp[2], 0, 0, 0, rnd(0.008, 0.016), 2, 0);
+        if (random() < dt * 5 * life) Spill.bead(Spill.id('bell'), this.lp[0], this.lp[1] - 0.12, this.lp[2], 0, 0, 0, rnd(0.008, 0.016), 2, 0);
       }
       const d = clamp(this.p('door'));
       if (d > 0.2) FX.glows.push({ p: this.hearth, s: 0.8, c: [0.7 * d * life, 0.22 * d * life, 0.04 * d * life] });

@@ -12,15 +12,17 @@ const MET = {
   stone: ['hitStone', 'crackStone', 0.9],
   slag: ['hitStone', 'crackSlag', 1],
   bronze: ['hitMetal', 'ringBronze', 1],
+  bellskin: ['hitFlesh', 'ringBronze', 0.6],
+  dough: ['hitFlesh', 'cutTar', 1],
   rope: ['hitCloth', 'cutRope', 1],
 };
 // what a body most likely wears over what it holds, if the edge has not said
 const OVER = { hollow: 'leather', wood: 'wood', rope: 'rope', wax: 'wax', marrow: 'bone', stone: 'stone', slag: 'slag', silt: 'silt', light: 'glass' };
 // what runs out of it, as it is heard on the floor
-const FALLS = { brine: 'dropsBlood', blood: 'dropsBlood', ink: 'dropsBlood', water: 'dropsWater', tar: 'dropsThick', oil: 'dropsThick', wax: 'dropsThick', silt: 'dropsSand', dust: 'dropsSand', slag: 'dropsSlag', light: 'dropsGlass' };
+const FALLS = { brine: 'dropsBlood', blood: 'dropsBlood', ink: 'dropsBlood', water: 'dropsWater', tar: 'dropsThick', oil: 'dropsThick', wax: 'dropsThick', silt: 'dropsSand', dust: 'dropsSand', slag: 'dropsSlag', bell: 'dropsSlag', light: 'dropsGlass' };
 // what the hero is struck with
 const ARMED = {
-  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metClaw', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist',
+  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', casting: 'metFist', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metClaw', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist',
 }; // prettier-ignore
 
 Object.assign(Snd, {

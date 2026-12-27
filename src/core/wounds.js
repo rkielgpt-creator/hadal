@@ -123,6 +123,7 @@ const GoreTable = {
       this.put(r, 6, e[0], e[1], e[2], o.eggGlow || 0);
       const c = sp.c2 || [0, 0, 0, 0];
       this.put(r, 7, c[0], c[1], c[2], c[3] === undefined ? 1 : c[3]);
+      this.put(r, 9, 0, sp.dry === undefined ? 40 : sp.dry, sp.hot || 0, sp.dust || 0);
     });
   },
   upload() {
@@ -672,29 +673,19 @@ class Hide {
     out[2] = B[o + 2] * x + B[o + 6] * y + B[o + 10] * z;
     return out;
   }
-  // what the surface is made of at a triangle
-  matter(t, bone, p) {
+  // what the surface is made of at a vertex. The creature has the first word: by the place, then the bone, then the layer
+  matterAt(v, bone = this.an.dom[v], p = this.an.pos.subarray(v * 3, v * 3 + 3)) {
     const w = this.def.where,
-      i = this.an.d.ix[t],
-      l = LAYERS[this.an.u8[i * this.an.d.st + 7] & 63];
-    if (w) {
-      if (w.at) {
-        const m = w.at(p);
-        if (m) return m;
-      }
-      if (w.bone && w.bone[bone]) return w.bone[bone];
-      if (w.layer && w.layer[l]) return w.layer[l];
-    }
-    return LAYER_IS[l] || 'skin';
+      l = LAYERS[this.an.u8[v * this.an.d.st + 7] & 63];
+    return (w && ((w.at && w.at(p)) || (w.bone && w.bone[bone]) || (w.layer && w.layer[l]))) || LAYER_IS[l] || 'skin';
+  }
+  matter(t, bone, p) {
+    return this.matterAt(this.an.d.ix[t], bone, p);
   }
   // where a vertex is now
   posed(v) {
     const P = this.an.pos;
     return this.toWorld(this.an.dom[v], [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
-  }
-  matterAt(v) {
-    const l = LAYERS[this.an.u8[v * this.an.d.st + 7] & 63];
-    return LAYER_IS[l] || 'skin';
   }
   // the vertex nearest a bind-space point, of one bone if it is given
   near(p, bone) {
@@ -828,9 +819,10 @@ class Wound {
       if (this.age < 2.5) this.fall(1 - exp(-3 * dt));
       ch = true;
     }
-    if (this.age > 6 && this.dry < 1) {
-      this.dry = min(1, this.dry + dt / 40);
-      this.wet = max(0.12, this.wet - dt / 50);
+    const hot = this.h.def.blood.hot ? this.h.def.blood.dry : 0; // what is molten does not dry, it goes cold, and a good deal sooner
+    if (this.age > (hot ? 0.6 : 6) && this.dry < 1) {
+      this.dry = min(1, this.dry + dt / (hot || 40));
+      if (!hot) this.wet = max(0.12, this.wet - dt / 50);
       ch = true;
     }
     if (this.drip && this.wet > 0.15 && (this.drip -= dt) <= 0) {
@@ -1282,7 +1274,7 @@ class Blow {
       w.bend = clamp(syy > 1e-12 ? sxy / syy : 0, -0.35 / w.L, 0.35 / w.L);
       // skin gapes when it is cut across the limb, and lies nearly closed when cut along it
       const along = abs(vdot(t, this.grain()));
-      w.W = clamp((0.009 + 0.4 * w.D) * lerp(1.25, 0.75, along * along) * (M.metal ? 0.5 : 1), 0.004, 0.042);
+      w.W = clamp((0.009 + 0.4 * w.D) * lerp(1.25, 0.75, along * along) * (M.wide || (M.metal ? 0.5 : 1)), 0.004, 0.042);
     }
     w.write();
   }
@@ -1399,7 +1391,6 @@ class Blow {
 // pass, and drop off where the body ends ─────────────────────────
 const Runs = {
   l: [],
-  t: 0,
   from(w, s) {
     if (Wounds.level === 'none' || !s.run || w.h.an.n > 60000) return;
     const an = w.h.an,
@@ -1408,7 +1399,7 @@ const Runs = {
     // a sheet of it under the cut first
     const g = w.g,
       c = vmad(w.c, g, 0.03 + w.W);
-    paintSkin(w.h, c, 0.05 + w.L * 0.45, 0, 0.95 * min(1, 0.4 + w.D * 14), w.nn[0], w.nn[1], w.nn[2]);
+    paintSkin(w.h, c, s.hot ? 0.02 + w.L * 0.2 : 0.05 + w.L * 0.45, 0, 0.95 * min(1, 0.4 + w.D * 14), w.nn[0], w.nn[1], w.nn[2]);
     for (let i = 0; i < n; i++) {
       if (this.l.length > 39) this.l.shift();
       const e = vmad(vmad(w.c, w.t, w.L * rnd(-0.85, 0.85)), g, w.W * 0.8);
@@ -1443,11 +1434,14 @@ const Runs = {
       }
       if (end) this.l.splice(i, 1);
     }
-    // all of it dries
-    this.t += dt;
-    if (this.t > 1) {
-      for (const h of Wounds.hides) if (h.on && h.foe && h.foe.kindName !== 'hero') if (washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0)) h.touched(0, h.an.n);
-      this.t = 0;
+    // all of it dries. What is molten goes cold instead, and in seconds
+    for (const h of Wounds.hides) {
+      if (!h.on || !h.foe || h.foe.kindName === 'hero') continue;
+      const s = h.def.blood;
+      h.dryT = (h.dryT || 0) + dt;
+      if (h.dryT < (s.hot ? 0.2 : 1)) continue;
+      if (washSkin(h.dm, h.an.pos, h.an.n, 255 * h.dryT * (s.hot ? 0.9 / s.dry : 0.012), -99, 0)) h.touched(0, h.an.n);
+      h.dryT = 0;
     }
   },
 };

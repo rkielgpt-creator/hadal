@@ -366,3 +366,20 @@ const TAM_MOVES = {};
     [8, { hip: [0, -0.64, 0], hipR: [8, -4, 0], back: [15, -6, 0], neck: 10, head: [6, 4, 3], jaw: 1, lids: 0.75, two: 0, L: [0.4, 1.95, 0.88], fist: 0.2, wL: [-46, 0, 0], R: [-0.94, 1.42, 0.24], ham: [-39, -40, 0], elR: 28, elL: 40, puff: -0.4, heat: -0.9, door: 0.95, lf: [0.27, 0, 0.36], lfR: [8, 0], rf: [-0.26, 0, -0.5], rfR: [-6, 74] }],
   ], { feet: 1, dead: true });
 }
+
+// ───────────────────────── what she is made of ─────────────────────────
+if (typeof Wounds !== 'undefined') {
+  // she has stood by the fire until she took its colour. An edge leaves the skin bright, and turns it up in a burr on both sides
+  MATTER.bellskin = { c: [0.92, 0.5, 0.19], T: 0.007, rag: 0.12, lip: 0.013, metal: 0.85, wide: 1, rough: 0.24, n: 0.7, tex: 'BRASS', s: 8, soft: 1.05, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
+  // an apron and four widths of skirt. Nothing lies right behind them: a slit in one is dark
+  MATTER.hem = { c: [0.012, 0.009, 0.008], T: 0.5, rag: 0.8, lip: 0.007, rough: 0.95, n: 1.2, tex: 'WOOL', s: 6, soft: 1, sound: 'cutCloth', old: 'hitCloth' };
+  Wounds.body('tamsin', {
+    blood: 'bell',
+    // what moves under it is drawn like wire, and it has never cooled
+    inside: { is: 'meat', fat: [0.55, 0.2, 0.05, 0.006], flesh: [0.2, 0.03, 0.014], deep: [0.3, 0.05, 0.015, 0.03], glow: [1.5, 0.3, 0.03], bone: [0.8, 0.46, 0.17, 0.056], fibre: 1, rough: 0.3, sss: 0.2, coat: 0.6, n: 1.6 },
+    bruise: [0.5, 0.42, 0.38],
+    where: { bone: Object.fromEntries(Object.keys(TB).filter(k => /^(apr|ski)/.test(k)).map(k => [TB[k], 'hem'])), layer: { SKIN: 'bellskin' } },
+    tough: 1.05,
+    cleave: false,
+  });
+}
