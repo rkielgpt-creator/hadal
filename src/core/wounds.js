@@ -2459,6 +2459,11 @@ const BodyParts = {
     yield;
     Skeleton.of(h);
     yield;
+    for (const x of f.hides)
+      if (x.an) {
+        Section.hangs(x, h);
+        yield;
+      }
     const ax = this.axis(h, B, j),
       c = vmad([B[j][0], B[j][1], B[j][2]], ax, this.reach(h, j, B, ax) * 0.4),
       set = new Uint8Array(an.nb),

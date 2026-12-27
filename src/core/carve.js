@@ -580,14 +580,16 @@ const Carve = {
     const an = h.an,
       n = an.n,
       I = an.islands(),
-      N = an.ni + 1;
-    if (!an.wo) return;
+      N = an.ni + 1,
+      { wo, wl } = an;
+    if (!wo) return;
     const { to: C, Q } = this.room(n, an.d.k),
       up = new Uint32Array(N),
       dn = new Uint32Array(N),
-      L = [];
+      L = [],
+      rim = []; // the points along the cut
     for (let v = 0; v < n; v++) side[v] > 0 ? up[I[v]]++ : dn[I[v]]++;
-    for (let v = 0; v < n; v++) C[v] = -1;
+    C.fill(-1, 0, n);
     // the pieces every skin that was cut has fallen into, how big each is, and which lie against each other
     const big = new Uint32Array(N * 2);
     for (let v = 0; v < n; v++) {
@@ -600,12 +602,15 @@ const Carve = {
       C[(Q[0] = v)] = id;
       while (a < b) {
         const x = Q[a++];
-        for (let j = an.wo[x]; j < an.wo[x + 1]; j++) {
-          const u = an.wl[j];
-          if (C[u] < 0 && side[u] > 0 === s) C[(Q[b++] = u)] = id;
+        let e = false;
+        for (let j = wo[x], k = wo[x + 1]; j < k; j++) {
+          const u = wl[j];
+          if (side[u] > 0 !== s) e = true;
+          else if (C[u] < 0) C[(Q[b++] = u)] = id;
         }
+        if (e) rim.push(x);
       }
-      L.push({ id, s, n: b, i, v, by: null, to: null });
+      L.push({ id, s, n: b, i, v, by: null, to: null, x: 0, y: 0, z: 0, e: 0 });
       const o = i * 2 + (s ? 1 : 0);
       if (b > big[o]) big[o] = b;
     }
@@ -616,14 +621,12 @@ const Carve = {
         return q;
       };
     if (!small.length) return;
-    for (const q of L) (q.by = new Set()), (q.x = q.y = q.z = q.e = 0);
-    for (let v = 0; v < n; v++) {
-      if (C[v] < 0) continue;
+    for (const q of L) q.by = new Set();
+    for (const v of rim) {
       const q = L[C[v]];
-      let edge = false;
-      for (let j = an.wo[v]; j < an.wo[v + 1]; j++) if (C[an.wl[j]] !== C[v]) (edge = true), q.by.add(L[C[an.wl[j]]]);
-      if (!edge || !mid) continue;
-      // which way its rim lies from the middle of the limb
+      for (let j = wo[v]; j < wo[v + 1]; j++) if (C[wl[j]] !== C[v]) q.by.add(L[C[wl[j]]]);
+      if (!mid) continue;
+      // which way it lies from the middle of the limb
       let x = an.pos[v * 3] - mid[0],
         y = an.pos[v * 3 + 1] - mid[1],
         z = an.pos[v * 3 + 2] - mid[2];
@@ -634,6 +637,7 @@ const Carve = {
       q.z += z / l;
       q.e++;
     }
+    const was = L.map(q => q.s);
     for (const w of small) {
       const q = root(w);
       if (!few(q)) continue; // it has grown together with something since
@@ -648,7 +652,8 @@ const Carve = {
         for (const x of r.by) q.by.add(x);
       }
     }
-    for (let v = 0; v < n; v++) if (C[v] >= 0 && side[v] > 0 !== root(L[C[v]]).s) side[v] = side[v] > 0 ? -max(side[v], 0.001) : max(0.001, -side[v]);
+    const over = L.map((q, i) => root(q).s !== was[i]);
+    if (over.includes(true)) for (let v = 0; v < n; v++) if (C[v] >= 0 && over[C[v]]) side[v] = side[v] > 0 ? -max(side[v], 0.001) : max(0.001, -side[v]);
   },
   room(n, k) {
     let m = this.mem;
