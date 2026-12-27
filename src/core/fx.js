@@ -313,7 +313,16 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
             .set('uS', s.k, s.r0 || 0, s.r1 || 0, s.h || 0)
             .set('uCol', s.c)
             .set('uA', a);
+          // the far side of a crown first, then the near one, through which it is seen
+          if (s.k >= 4) {
+            R.lit(p, c.pos);
+            gl.enable(gl.CULL_FACE);
+            gl.cullFace(gl.FRONT);
+            gl.drawElements(gl.TRIANGLES, this.gn, gl.UNSIGNED_SHORT, 0);
+            gl.cullFace(gl.BACK);
+          }
           gl.drawElements(gl.TRIANGLES, this.gn, gl.UNSIGNED_SHORT, 0);
+          gl.disable(gl.CULL_FACE);
         }
       }
       R.drawAir(com, this.q > 1 ? 1 : 0.5);
@@ -411,8 +420,8 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
     },
     // a sheet of water thrown up in a ring r wide and h high
     crown(p, r, h, life = 0.5) {
-      // what stands behind the point in k is how many times its pattern goes round
-      const s = { k: 4 + min(7, round(1.6 + r * 2.6)) / 16, m: m4trs([p[0], 0, p[2]], qaxis(0, 1, 0, fxr(0, TAU))), r0: r, r1: r, h: 0.01, c: vmad(R.ambU, R.LC, 0.05), t: 0, life };
+      // what stands behind the point in k is how many fingers it has
+      const s = { k: 4 + clamp(round(5 + r * 11), 7, 26) / 32, m: m4trs([p[0], 0, p[2]], qaxis(0, 1, 0, fxr(0, TAU))), r0: r, r1: r, h: 0.01, c: vmad(R.ambU, R.LC, 0.05), t: 0, life };
       s.fade = u => {
         s.h = h * 4 * u * (1.06 - u); // up, and back down
         s.r0 = r * (0.7 + 0.5 * u);

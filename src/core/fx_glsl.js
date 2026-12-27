@@ -119,21 +119,41 @@ void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r)
  vec3 c=mix(uCol2,uCol,front)*body*(.10+.62*threads*(.5+.5*front))+uCol*(edge+glint*.4);float soft=clamp((sz-z)*8.,0.,1.),fg=exp(-pow(length(vW-uEye)*uFogD*.45,1.2));c*=soft*fg;
  if(uBend>0.){float q=soft*smoothstep(0.,.16,body)*.96,far=.052/(z*uPx);vec2 d=(way*(front*1.5+(n-.5)*1.6)+vec2(-way.y,way.x)*k*3.)*body*far;o=vec4(c+behind(d)*q,q);}else o=vec4(c,body*.05);}`;
 // ─── effect surfaces: curtain, column, beam, crown. A unit grid bent by parameters
-const VS_FXM = GLSL_COMMON + `layout(location=0) in vec2 g;uniform mat4 uVP;uniform mat4 uM;uniform vec4 uS;uniform float uA;out vec2 vU;out vec3 vW;out vec3 vN;void main(){vec3 p,n;if(uS.x<.5){p=vec3((g.x-.5)*uS.y,g.y*uS.w,0.);float a=(g.x-.5)*uS.y;p.z+=sin(g.y*3.+uT*1.3+a)*.05;n=vec3(0,0,1);}
+const VS_FXM = GLSL_COMMON + `layout(location=0) in vec2 g;uniform mat4 uVP;uniform mat4 uM;uniform vec4 uS;uniform float uA;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;out vec2 vU;out vec3 vW;out vec3 vN;flat out float vSd;out vec3 vT;out vec3 vLd;out vec3 vLc;void main(){vec3 p,n;vSd=0.;vT=vLd=vLc=vec3(0.);if(uS.x<.5){p=vec3((g.x-.5)*uS.y,g.y*uS.w,0.);float a=(g.x-.5)*uS.y;p.z+=sin(g.y*3.+uT*1.3+a)*.05;n=vec3(0,0,1);}
  else if(uS.x<2.5){float a=g.x*6.2831853,r=mix(uS.y,uS.z,g.y);p=vec3(sin(a)*r,g.y*uS.w,cos(a)*r);n=vec3(sin(a),0.,cos(a));}
- // water thrown up in a ring: it leans out, and its rim goes up in fingers
- else{float a=g.x*6.2831853,f=textureLod(uCau,vec2(g.x+uM[3].x,uM[3].z*.37),1.).b*.55+textureLod(uCau,vec2(g.x*2.+uM[3].z,.41),1.).b*.45,y=g.y*(.45+1.1*smoothstep(.30,.72,f)),r=mix(uS.y,uS.z,y*y*.55+.2*y);p=vec3(sin(a)*r,y*uS.w,cos(a)*r);n=normalize(vec3(sin(a),-.8*(uS.z-uS.y)/max(uS.w,.05),cos(a)));}
- vU=g;vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;gl_Position=uVP*w;}`;
+ // water thrown up in a ring. It leans out, more on one side than on another. The fingers it goes up in are cut out of it below
+ else{float a=g.x*6.2831853,sd=fract(uM[3].x*.713+uM[3].z*.397),l=textureLod(uCau,vec2(g.x+sd,sd*3.7),3.5).b,m=textureLod(uCau,vec2(g.x+sd*5.,sd*7.1),3.5).a,y=g.y*(.66+.68*l),r=mix(uS.y,uS.z,y*sqrt(y)*.7+.3*y)*(1.+.5*(m-.5)*g.y);
+  p=vec3(sin(a)*r,y*uS.w,cos(a)*r);n=normalize(vec3(sin(a),-.8*(uS.z-uS.y)/max(uS.w,.05),cos(a)));vT=mat3(uM)*vec3(cos(a),0.,-sin(a));vSd=sd;}
+ vU=g;vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;
+ if(uS.x>2.5)for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vW;float d2=dot(l,l),R=uPL[i].w;if(d2>R*R)continue;float b=1.-d2*d2/(R*R*R*R);vec3 x=uPC[i].rgb*b*b*.17/(d2+.25);vLc+=x;vLd+=l*inversesqrt(d2)*dot(x,vec3(.3,.5,.2));}
+ gl_Position=uVP*w;}`;
 const FS_FXM =
   GLSL_FX +
-  `in vec2 vU;in vec3 vW;in vec3 vN;out vec4 o;uniform vec3 uCol;uniform vec4 uS;uniform float uA;
+  `in vec2 vU;in vec3 vW;in vec3 vN;flat in float vSd;in vec3 vT;in vec3 vLd;in vec3 vLc;out vec4 o;uniform vec3 uCol;uniform vec4 uS;uniform float uA;uniform vec3 uR;uniform vec3 uU;
+// two shapes flow together over a width of k. x how far to the edge, yz which way that is
+vec3 meet(vec3 a,vec3 b,float k){float h=clamp(.5+.5*(b.x-a.x)/k,0.,1.);vec3 r=mix(b,a,h);r.x-=k*h*(1.-h);return r;}
+vec3 closer(vec3 a,vec3 b){return a.x<b.x?a:b;}
 void main(){float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);if(sz<z)discard;float soft=clamp((sz-z)*2.5,0.,1.);vec3 V=normalize(uEye-vW);float fr=1.-abs(dot(normalize(vN),V));float a=0.;vec3 c=uCol;
  if(uS.x<.5){vec2 u=vec2(vU.x*uS.y*.22,vU.y*uS.w*.07);float n1=texture(uCau,vec2(u.x*1.6,u.y-uT*.16)).b,n2=texture(uCau,vec2(u.x*3.7+.3,u.y*2.-uT*.30)).a,s=texture(uCau,vec2(u.x*5.5,u.y*.5-uT*.22)).r;float edge=smoothstep(0.,.08,vU.x)*smoothstep(1.,.92,vU.x);float big=texture(uCau,vec2(u.x*.55+.2,u.y*.35-uT*.07)).b,sheet=smoothstep(.34,.80,n1*.55+big*.55),thr=smoothstep(.55,.92,n2*.6+s*.5),near=smoothstep(2.,9.,length(vW-uEye));a=(.13+.55*sheet+mix(.16,.75,near)*thr+.35*pow(big,3.))*edge*smoothstep(1.,.55,vU.y)*(1.+2.2*exp(-vU.y*9.))*mix(.72,1.,near);c=mix(uCol,vec3(.75,1.,1.),thr*.55);}
  else if(uS.x<1.5){vec2 u=vec2(vU.x*2.,vU.y*.6);float n=texture(uCau,vec2(u.x,u.y+uT*.9)).b,n2=texture(uCau,vec2(u.x*2.,u.y*1.6+uT*1.5)).a;float n3=texture(uCau,vec2(vU.x*5.,vU.y*.35+uT*.55)).b;float ed=1.-smoothstep(.25,.95,fr);float core=pow(max(1.-fr,0.),3.);a=(core*(.16+.5*smoothstep(.42,.8,n3))+smoothstep(.50,.92,n*.62+n2*.55)*ed*.55)*smoothstep(.62,.06,vU.y+(n2-.5)*.22)*(1.+2.2*exp(-vU.y*26.));c=mix(uCol,vec3(dot(uCol,vec3(.5))),core*smoothstep(.55,.85,n3)*.6);}
  else if(uS.x<2.5){a=pow(1.-vU.y,1.6)*pow(max(1.-fr,0.),1.5)*(.65+.5*texture(uCau,vec2(vU.y*1.4-uT*.05,vU.x*2.)).b);}
- else{ // the sheet of a crown. It tears from the top as it spends itself (uA runs from 1 to 0), and light gathers along whatever edge is left
-  float t=floor((uS.x-4.)*16.+.5);vec2 p=vec2(vU.x*t,vU.y*t*.11*min(uS.w/uS.y,1.6)+uA*.35);vec4 n=texture(uCau,p),m=texture(uCau,p+vec2(.010,.016));float f=n.b*.62+n.a*.38,h=f+.70*uA-vU.y*.66-.30,al=smoothstep(0.,.045,h),rim=al*smoothstep(.15,.0,h)*smoothstep(.08,.4,vU.y);
-  vec2 d=vec2(m.b-n.b,m.a-n.a)+.6*(m.ab-n.ab);float slope=dot(d,vec2(.6,.8)),lit=.3+.7*fr*fr;c=uCol*(.16*lit+.95*rim+(.5*smoothstep(.05,.16,slope)+.22*smoothstep(.62,.80,n.a))*lit*smoothstep(.05,.45,vU.y));
-  a=al*smoothstep(0.,.3,uA)*smoothstep(0.,.10,vU.y)*clamp((sz-z)*9.,0.,1.)*exp(-pow(length(vW-uEye)*uFogD*.5,1.2));float far=1./(z*uPx);
-  if(uBend>0.)o=vec4((c+behind(d*far*.42)*.9)*a,a);else o=vec4(c,.2)*a;return;}
+ else{ // The sheet of a crown. D.x is how far it is to the edge of the water (less than nought inside, measured in widths of a finger), D.yz the way there. The rim
+  // draws together into fingers with a bead at the tip, the beads come off, holes open where it is stretched thin, and the round edge of all that bends the light
+  float N=floor((uS.x-4.)*32.+.5),age=1.-uA,v=vU.y,asp=uS.w*N/(TAU*uS.z),K=max(2.,floor(N*.36+.5)),px=z*uPx*N/(TAU*uS.z)/max(1.-fr,.25);
+  vec2 p=vec2(vU.x*K+vSd*5.,v*asp*K/N-age*.10+vSd*9.);vec4 n=texture(uCau,p);const vec2 w2=vec2(.62,.38);float f=dot(n.ba,w2);
+  vec2 G=(vec2(dot(texture(uCau,p+vec2(.006,0.)).ba,w2),dot(texture(uCau,p+vec2(0.,.006)).ba,w2))-f)*(K/N/.006);
+  float x=vU.x*N+(n.a-.5)*1.1*v,e=.46+.34*(texture(uCau,vec2(vU.x+vSd,vSd*2.3)).b-.5);vec3 D=vec3(9.,0.,0.);
+  for(int i=-1;i<2;i++){float q=floor(x)+float(i),id=mod(q,N);vec4 h=textureLod(uCau,vec2(id*.1373+vSd,id*.0791+vSd*3.),0.);h=fract(h*7.31+id*.6180);
+   float tip=e+(1.-e)*(.12+.80*h.z*h.z)*smoothstep(-.1,.55,age),cx=x-q-.5-(h.x-.5)*.7-(h.y-.5)*.9*(v-e),up=(v-tip)*asp,w=mix(.27,.075,smoothstep(e-.15,tip,v));
+   vec2 a1=vec2(cx,max(up,0.)),a2=vec2(cx,up),a3=vec2(cx+.1*(h.y-.5),up-(.16+.9*max(age-.25,0.)*(.5+h.y))*(.6+.8*h.x)*asp*.5);
+   float l1=length(a1)+1e-4,l2=length(a2)+1e-4,l3=length(a3)+1e-4;
+   D=closer(D,closer(vec3(l1-w,a1/l1),closer(vec3(l2-.10-.06*h.x,a2/l2),vec3(l3-(.05+.06*h.y)*smoothstep(.12,.4,age),a3/l3))));}
+  D=meet(D,vec3((v-e)*asp,0.,1.),.34);D=-meet(-D,vec3((f-mix(.16,.60,age)-.24*(v-.35))*2.6,G*2.6),.12);
+  float aa=clamp(px,.012,.5),al=smoothstep(aa,-aa,D.x);if(al<=0.)discard;
+  float k=smoothstep(-.20,.02,D.x),foam=smoothstep(.34,.0,v+(f-.5)*.5)*(.45+.55*smoothstep(.35,.7,n.r)),dull=clamp(px*5.,0.,1.);vec2 g=D.yz/max(length(D.yz),.3)*k*1.5+G*.22;
+  vec3 up=cross(normalize(vN),vT),t=vT*g.x+up*g.y,W=normalize(normalize(vN)*(dot(vN,V)<0.?-1.:1.)*(1.05-.75*k)+t);float F=.03+.97*pow(1.-max(dot(W,V),0.),4.);
+  vec3 lamp=normalize(vLd+1e-4),E=mix(uFogA*.6,uCol*1.5,smoothstep(-.4,.9,reflect(-V,W).y));
+  c=E*F+uLC*pow(max(dot(W,normalize(V+uL)),0.),mix(70.,16.,dull))*mix(.55,.16,dull)+vLc*(pow(max(dot(W,normalize(V+lamp)),0.),mix(46.,14.,dull))*mix(5.,1.6,dull)+.10*k)+(uCol*.55+vLc*.5)*foam*foam*.8+uCol*.05*(1.+2.*fr*fr);
+  a=al*smoothstep(0.,.22,uA)*smoothstep(0.,.06,v)*clamp((sz-z)*9.,0.,1.)*exp(-pow(length(vW-uEye)*uFogD*.5,1.2));
+  if(uBend>0.){a*=mix(.60,1.,max(k,foam));o=vec4((c+behind(-vec2(dot(t,uR),dot(t,uU))*.058/(z*uPx))*(1.-.75*foam*foam)*.97)*a,a);}else o=vec4(c,.25+.4*foam)*a;return;}
  float dist=length(vW-uEye);float fg=exp(-pow(dist*uFogD*.5,1.2));o=vec4(c*a*uA*soft*fg,a*uA*soft*(uS.x<1.5?.28:0.)*fg);}`;

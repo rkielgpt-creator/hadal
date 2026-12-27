@@ -46,10 +46,12 @@ Measured on the cloud machine's software card at 844 × 390 on Balanced, beside 
 | | Before | Now |
 | --- | ---: | ---: |
 | Script time a frame, a burst every 12 frames | 0.25 to 0.36 ms | 0.10 to 0.16 ms |
-| Drawing a finishing blow, 2, 8 and 18 frames in | 6, 11, 16 ms | 10, 13, 14 ms |
-| Drawing silt | 4, 5, 8 ms | 3, 4, 5 ms |
-| Drawing sparks | 2.4 ms | 2.5 ms |
-| Drawing it all at once | 8, 14 to 17, 23 ms | 11, 16, 20 ms |
+| Drawing sparks, 2, 8 and 18 frames in | 2, 2, 2 ms | 3, 2, 2 ms |
+| Drawing silt | 4, 6, 8 ms | 3, 3, 4 ms |
+| Drawing a splash | 3, 3, 3 ms | 4, 5, 7 ms |
+| Drawing a guard that breaks | 3, 3, 3 ms | 5, 6, 7 ms |
+| Drawing a finishing blow | 6, 11, 16 ms | 10, 13, 13 ms |
+| Drawing something heavy that falls into water | 10, 18, 23 ms | 6, 19, 29 ms |
 | A whole frame, for comparison | 780 ms | 780 ms |
 
 What looks through itself (drops, shocks, wakes, crowns) needs the picture before anything was laid over it. The history buffer has it, so nothing is copied: `FX.scene()` picks it, and has to be told if the order in which `R` draws its passes ever changes. On the lightest quality there is none, and they are drawn as light alone.
