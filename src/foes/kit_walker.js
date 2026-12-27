@@ -974,7 +974,7 @@ class Walker extends Creature {
       const rv = m && m.root && S === 'attack' ? ((m.rootAt(this.ct + 0.02) - m.rootAt(this.ct)) / 0.02) * this.aim.reach : 0;
       st.drag = hauled ? 1 : 0;
       st.update(dt, this.pos, this.yaw, rv ? s * rv : vx, rv ? c * rv : vz, this.w, g.ground, want);
-      if (gt.toe) for (const f of st.f) f.pit = max(f.pit, gt.toe);
+      if (gt.toe) for (const f of st.f) if (f.up < 0.12) f.pit = max(f.pit, gt.toe); // on its toes, but for a foot that is on its way somewhere else
       g.ext = st.f;
       // its weight is over the feet that carry it, unless a move has it elsewhere
       this.bear = damp(this.bear, m ? 0 : 1, 9, dt);
