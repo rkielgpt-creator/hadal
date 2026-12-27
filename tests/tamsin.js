@@ -158,7 +158,26 @@ const under = d => {
 check(under(0).includes(46), 'the bell should have come down on him');
 check(!under(7).includes(46), 'the bell reached seven metres');
 
-// it is not over until she has reached into herself
+// what she is known for is seen, even by somebody who never leaves her side
+f.hp = f.maxHp * 0.7;
+f.mind.used = {};
+f.mind.think = () => null;
+set(0, 6, 1.9);
+f.mind.cool = 0;
+until(() => f.move === 'leap' && f.state === 'attack', 'the bell to be seen at all', 300);
+until(() => f.state !== 'attack', 'her to land');
+
+// it is not over until she has reached into herself, whatever he puts through her
+f.hp = f.maxHp * 0.6;
+f.held = true;
+f.full = 0;
+set(0, 6, 3);
+f.breakOpen(3.9);
+f.onRiposte({ pos: p.pos, clip: { rip: 1.12 } });
+step(50);
+f.onBurn(p, 5000);
+until(() => f.state !== 'spit', 'the blade to come out');
+check(!f.dead && f.hp > f.maxHp * 0.3 && !(f.open > 0) && f.phase === 1, `she should have outlived it: ${f.hp}, open ${f.open}`);
 f.hp = f.maxHp;
 set(0, 6, 3);
 for (let i = 0; i < 30; i++) f.hurt(200, 0, { p: f.headP(), dir: [0, 0, 1], heavy: true });

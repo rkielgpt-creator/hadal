@@ -449,7 +449,6 @@ class Casting extends Beast {
     this.rubble.step(0);
     // the sound of it is a bell that has been dropped
     Snd.play(hot > 0.4 ? 'castingBurst' : 'castingShatter', { p });
-    if (hot <= 0.4) Snd.play('bellCrack', { p, v: 0.7, r: 1.5 });
     FX.sparks(p, 30, vmul(d, 0.6), [3.2, 1.8, 0.6], 6);
     for (let i = 0; i < 4; i++) Debris.throwChips(pick(this.bits).p, vadd(vmul(d, 0.5), [0, 0.5, 0]), 'bronze', 5);
     if (hot > 0.15) {
