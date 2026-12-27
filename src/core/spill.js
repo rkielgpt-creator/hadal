@@ -32,20 +32,20 @@ const spillOf = b => {
 };
 // how each looks with light in it. near: as a film a millimetre thin; ab: how fast red, green and blue are lost on the way through it (per metre); milk: how
 // soon it hides what is behind it (per metre); froth: how white it goes where it is torn; far: the same for the threads in it (c2) where they are of another
-// kind; dark: how much darker it is in a thick drop than lying on something; live: seconds a film of it lasts; web: how wide the holes in it are; pull: it draws out into strings instead; f0: how it mirrors; neu: how much of the light on it
+// kind; dark: how much darker it is in a thick drop than lying on something; live: seconds a film of it lasts; go: how fast it is thrown, beside blood; web: how wide the holes in it are; pull: it draws out into strings instead; f0: how it mirrors; neu: how much of the light on it
 // is taken as white
 const SPILL_LOOK = {
-  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.12, live: 0.28, web: 0.85, f0: 0.05, far: { near: [0.225, 0.0062, 0.0036], ab: [230, 2100, 2500], milk: 1000, dark: 1.3 } },
-  blood: { near: [0.225, 0.0062, 0.0036], ab: [230, 2100, 2500], milk: 1250, dark: 1.4, neu: 0.7, froth: 0.03, live: 0.3, web: 0.85 },
-  water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 70, froth: 0.95, live: 0.27, web: 0.75, f0: 0.1, neu: 0.35 },
-  tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.62, web: 1.1, f0: 0.055, pull: 1 },
-  oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.36, web: 1.1, f0: 0.05, neu: 0.85 },
-  wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 700, froth: 0, live: 0.36, web: 1.1, wet: 0.22, neu: 0.8 },
+  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.12, live: 0.16, web: 0.85, f0: 0.05, far: { near: [0.17, 0.005, 0.0032], ab: [230, 2100, 2500], milk: 1000, dark: 1.3 } },
+  blood: { near: [0.165, 0.0048, 0.003], ab: [230, 2100, 2500], milk: 1250, dark: 1.4, neu: 0.7, froth: 0.03, live: 0.17, web: 0.85 },
+  water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 70, froth: 0.95, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
+  tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
+  oil: { near: [0.7, 0.32, 0.03], ab: [18, 160, 1500], milk: 95, froth: 0.05, live: 0.22, web: 1.1, f0: 0.05, neu: 0.85, go: 0.85 },
+  wax: { near: [0.8, 0.62, 0.38], ab: [60, 130, 330], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
   silt: { near: [0.3, 0.28, 0.22], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
-  light: { near: [0.12, 0.72, 0.95], ab: [40, 12, 10], milk: 90, froth: 0, live: 0.42, web: 1, neu: 0 },
-  ink: { near: [0.017, 0.011, 0.03], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.45, web: 1.1, f0: 0.05 },
-  slag: { near: [1, 0.13, 0.012], ab: [300, 900, 2000], milk: 3000, froth: 0, live: 0.34, web: 1, f0: 0.08 },
-  bell: { near: [1, 0.2, 0.02], ab: [250, 800, 1900], milk: 3000, froth: 0, live: 0.36, web: 1, f0: 0.2 },
+  light: { near: [0.12, 0.72, 0.95], ab: [40, 12, 10], milk: 90, froth: 0, live: 0.27, web: 1, neu: 0, go: 0.6 },
+  ink: { near: [0.017, 0.011, 0.03], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.32, web: 1.1, f0: 0.05, go: 0.5 },
+  slag: { near: [1, 0.13, 0.012], ab: [300, 900, 2000], milk: 3000, froth: 0, live: 0.21, web: 1, f0: 0.08, go: 0.6 },
+  bell: { near: [1, 0.2, 0.02], ab: [250, 800, 1900], milk: 3000, froth: 0, live: 0.21, web: 1, f0: 0.2, go: 0.65 },
   dust: { near: [0.42, 0.38, 0.31], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
 };
 // a substance some creature has bent (hero's light is amber, not blue) keeps the look of its kind, in its own colour
@@ -69,6 +69,7 @@ function spillLook(s) {
     live: L.live,
     web: L.web,
     pull: L.pull || 0,
+    go: L.go || 1,
     share: s.c2 ? (c2[3] === undefined ? 1 : c2[3]) : 0,
   });
 }
@@ -117,7 +118,7 @@ void main(){vec2 p=uv*8.+(vec2(vn(uv*7.,7.),vn(uv*7.+3.5,7.))-.5)*.55+(vec2(vn(u
  for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=vec2(i,j);vec3 h=h3(ip+g);if(h.z<.22)continue;vec2 r=g+h.xy-fp;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;id=fract(h.z*7.31);}}
  float d1=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j);vec3 h=h3(ip+g);if(h.z<.22)continue;vec2 r=g+h.xy-fp;if(dot(mr-r,mr-r)<1e-5)continue;d1=min(d1,dot(.5*(mr+r),normalize(r-mr)));}
  o=vec4(d1,sqrt(md)*.6,id,vn(uv*8.,8.)*.55+vn(uv*17.,17.)*.3+vn(uv*37.,37.)*.15);}`;
-const FILM_CELL = 0.07; // metres from one hole to the next
+const FILM_CELL = 0.046; // metres from one hole to the next
 // a film: a net of points thrown by the edge, each row at its own moment (Spill.cast)
 const VS_FILM = `layout(location=0) in vec4 f_a;layout(location=1) in vec4 f_b;layout(location=2) in vec4 f_c;layout(location=3) in vec4 f_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uFw;out vec3 vW;out vec4 vA;out vec4 vB;out vec3 vN;out float vZ;out float vH;out float vF;
 // a: place, half thickness. b: along the stroke and out from the wound (metres), how far it has opened, how far in from its ends (metres). c: normal, seed. d: metres from its front, from its root, heat, finger
@@ -176,9 +177,11 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=pt(q);if(a.x<.02)discard;vec4 
  vec3 c=mix(deep,near,exp(-T*950.));float w=clamp(fro,0.,1.);c=mix(c,vec3(.72,.80,.78),w*.8);op=mix(op,1.,w*.75);
  // light on it, light through it
  float sh=visAt(P+V*.05);vec3 L0=nt(uLC*cookieSoft(P)*sh),am=nt(mix(uAmbD,uAmbU,N.y*.5+.5))*(.55+.45*sh)+nt(textureLod(uEnv,N,5.).rgb)*.7;float nl=dot(N,uL),wr=clamp((nl+.55)/1.55,0.,1.);
- float thin=exp(-T*260.);vec3 E=L0*(wr*wr*.46+.10*thin)+am*.95+vec3(.20,.18,.17)*(.35+.65*nv)*uK2.w*(1.-thin*.6),thr=L0*(.10+.55*pow(clamp(dot(D,uL)*.5+.5,0.,1.),4.))+am*.35;
+ float thin=exp(-T*260.);float hi=N.y*.5+.5;vec3 E=L0*(wr*wr*.46+.10*thin)+am*(.45+.6*hi)+vec3(.095,.083,.078)*(.25+1.15*hi*hi)*uK2.w*(1.-thin*.5),thr=L0*(.10+.55*pow(clamp(dot(D,uL)*.5+.5,0.,1.),4.))+am*.35;
  float al2=max(uK.z*uK.z,.012);{vec3 nx=dFdx(N),ny=dFdy(N);al2=sqrt(min(al2*al2+min(.5*(dot(nx,nx)+dot(ny,ny)),.10),1.));}
  vec3 sp=vec3(0.);{vec3 H=normalize(uL+V);float nl0=max(nl,0.);sp+=L0*nl0*min(dggx(max(dot(N,H),0.),al2)*vsm(nv,nl0,al2),18.)*fsch(vec3(uK2.z),max(dot(V,H),0.));}
+ // the surface of the sea overhead is one wide bright light: whatever is wet shows it in a line along its upper side
+ {float t=max(reflect(D,N).y,0.);t*=t;sp+=(nt(uAmbU)*1.15+L0*.2)*(t*t*t*(.04+.5*pow(1.-nv,3.))+.35*pow(t,14.))*smoothstep(.6,2.5,rb/px);}
  for(int i=0;i<uPN&&i<4;i++){vec3 lv=uPL[i].xyz-P;float d2=dot(lv,lv),Rr=uPL[i].w;if(d2>Rr*Rr)continue;lv/=sqrt(d2);float wn=clamp(1.-pow(d2/(Rr*Rr),2.),0.,1.);vec3 lc=nt(uPC[i].rgb)*wn*wn/(d2+.09);float n2=dot(N,lv),w2=clamp((n2+.55)/1.55,0.,1.);E+=lc*w2*w2*.34;thr+=lc*pow(clamp(dot(D,lv)*.5+.5,0.,1.),3.)*.5;
   vec3 h2=normalize(lv+V);n2=max(n2,0.);sp+=lc*n2*min(dggx(max(dot(N,h2),0.),max(al2,.03))*vsm(nv,n2,al2),14.)*fsch(vec3(uK2.z),max(dot(V,h2),0.));}
  for(int i=0;i<2;i++){vec3 lv=uRimD[i],h2=normalize(lv+V);float n2=max(dot(N,lv),0.);sp+=uRimC[i]*n2*(.3+.7*sh)*min(dggx(max(dot(N,h2),0.),max(al2,.06))*vsm(nv,n2,al2),6.)*fsch(vec3(uK2.z),max(dot(V,h2),0.))*.7;thr+=nt(uRimC[i])*pow(clamp(dot(D,lv),0.,1.),2.)*.16*(.3+.7*sh);}
@@ -899,7 +902,8 @@ function beadMove(B, n, dt, G, D, LI, H, A) {
     let g = -G[q];
     if (f[i] & 2 && a[i] > LI[q]) g = G[q] * 0.42;
     // the air stops the finest of it almost at once, and hardly touches a heavy drop
-    const dr = Math.exp(-(D[q] * Math.min(6, 0.0032 / r[i]) + (f[i] & 2 ? 1.6 : 0)) * dt);
+    const w = 0.0024 / r[i],
+      dr = Math.exp(-(D[q] * Math.min(11, w * Math.sqrt(w) * 1.6) + (f[i] & 2 ? 1.6 : 0)) * dt);
     vx[i] *= dr;
     vy[i] = vy[i] * dr + g * dt;
     vz[i] *= dr;
@@ -939,7 +943,7 @@ function beadMove(B, n, dt, G, D, LI, H, A) {
   return c;
 }
 // how large the drops are when liquid goes to pieces: a great many small ones, a few large (its logarithm is spread like any chance thing)
-const dropSize = (k = 1) => clamp(0.0033 * exp((random() + random() + random() - 1.5) * 1.6) * k, 0.0009, 0.0145 * max(1, k));
+const dropSize = (k = 1) => clamp(0.0017 * exp((random() + random() + random() - 1.5) * 1.9) * k, 0.0006, 0.0085 * max(1, k));
 // ───────────────────────── a film of it, thrown off an edge ─────────────────────────
 // A net of points. Each row left the edge at its own moment and place, and flies on by itself: the root hangs back, the front runs ahead, all of it falls.
 const FILMS = 10,
@@ -975,23 +979,26 @@ class Film {
     this.b = rnd(0.6, 1.4);
     this.c = rnd(0.7, 1.3);
     this.w1 = rnd(12, 19); // fingers to a metre, twice over
-    this.reach = 0.4; // how far it will have opened by the time it breaks
-    this.life = spillLook(s).live * rnd(0.85, 1.15) * (0.85 + 0.15 * pw);
+    this.spike = 0;
+    const L = spillLook(s);
+    this.go = L.go;
+    this.life = L.live * rnd(0.85, 1.15) * (0.85 + 0.15 * pw);
+    this.reach = 0.4 * clamp((L.go * L.live) / 0.17, 0.55, 1.4); // how far it will have opened by the time it breaks
     return this;
   }
   finger(l) {
     return smooth(-0.15, 0.75, n1(l * this.w1 + this.sd * 91));
   }
-  // how fast it leaves at u (0 the root, 1 the front), l metres along the stroke. A little goes with the blade, the most of it out and to the side the lip
+  // how fast it leaves at u (0 the root, 1 the front), l metres along the stroke. Most of it goes the way of the blade, the rest of it out and to the side the lip
   // turns it, faster in the fingers; and no part of it goes quite the way its neighbour does, so it billows
   leave(o, u, l, v, n, g) {
-    const k = 0.6 + 0.4 * this.pw,
+    const k = (0.6 + 0.4 * this.pw) * this.go,
       q = this.sd * 53,
       e = (0.2 + 0.9 * u) * k,
-      w = 1 + u * u * (g * 1.05 - 0.38),
-      a = (0.1 + 0.27 * u * this.a) * k,
-      b = (0.3 + 1.35 * u * this.b * w) * k,
-      c = (0.25 + 3.3 * pow(u, 1.2) * this.c * w) * k,
+      w = 1 + u * u * (this.spike ? g * 1.9 - 0.75 : g * 1.05 - 0.38),
+      a = (0.17 + 0.56 * u * this.a) * k,
+      b = (0.3 + 1.05 * u * this.b * w) * k,
+      c = (0.2 + 2.3 * pow(u, 1.2) * this.c * w) * k,
       x = e * (n1(l * 11 + u * 2.7 + q) + 0.6 * n1(l * 7 - u * 4.9 + q * 1.7)),
       y = e * (n1(l * 9 - u * 3.1 + q * 2.3) + 0.5 * n1(l * 17 + u * 5.3 + q * 3.1)),
       z = e * (n1(l * 8 + u * 3.9 + q * 4.1) + 0.6 * n1(l * 13 - u * 4.3 + q * 0.7));
@@ -1077,8 +1084,8 @@ class Film {
 const HAZES = 64;
 // c: colour of it with light on it; d: how thick (per metre); drag; rise (m/s²); edge: how soft it ends
 const HAZE_LOOK = {
-  brine: { c: [0.13, 0.045, 0.042], d: 2, drag: 5, rise: -0.5, edge: 0.7 },
-  blood: { c: [0.13, 0.0065, 0.0042], d: 3, drag: 5, rise: -0.7, edge: 0.7 },
+  brine: { c: [0.05, 0.012, 0.011], d: 4, drag: 5, rise: -0.35, edge: 0.5 },
+  blood: { c: [0.042, 0.0026, 0.002], d: 6, drag: 5, rise: -0.4, edge: 0.5 },
   water: { c: [0.15, 0.19, 0.19], d: 1.7, drag: 4.5, rise: -1, edge: 0.9 },
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
@@ -1479,7 +1486,11 @@ const Spill = {
     let f = prev >= 0 ? this.films[prev] : null;
     if (f && (!f.on || !f.live || f.k !== k || f.n >= FILM_R)) f = null;
     if (!f) {
-      if (!full || !s.hold || s.dust) return this.flying(null, k, p, v, back, pw, less ? 0.2 : 0.6);
+      if (!full || !s.hold || s.dust) {
+        // dry stuff: grains, and a little cloud of it at every other step
+        if (s.dust && random() < 0.4 * this.q) Haze.add(k, p, v[0] * 0.2 + back[0] * 0.5 + rnd(-0.5, 0.5), v[1] * 0.2 + rnd(-0.2, 0.7), v[2] * 0.2 + back[2] * 0.5 + rnd(-0.5, 0.5), 0.03, rnd(0.12, 0.26), rnd(0.8, 1.8), rnd(0.8, 1.6), 0.5);
+        return this.flying(null, k, p, v, back, pw, less ? 0.2 : 0.6);
+      }
       const up = pl[1] < -0.15 || (abs(pl[1]) <= 0.15 && random() < 0.5) ? -1 : 1;
       f = this.film().start(k, s, pw, random());
       for (let c = 0; c < 3; c++) f.s[c] = pl[c] * up;
@@ -1490,8 +1501,8 @@ const Spill = {
       // the first bite: a small crown at the very place, so there is something to see while the hit holds time still
       const q = FILM_D,
         h = hypot(v[0], v[1], v[2]) || 1;
-      for (let c = 0; c < 3; c++) q[c] = back[c] * 0.9 + (v[c] / h) * 0.55 + f.s[c] * 0.35;
-      this.crown(p, vnorm(q), k, 0.62 * pw, 2.6 * (0.6 + 0.4 * pw), 0.03);
+      for (let c = 0; c < 3; c++) q[c] = (v[c] / h) * 1.05 + back[c] * 0.5 + n[c] * 0.35 + f.s[c] * 0.25;
+      this.crown(p, vnorm(q), k, 0.62 * pw, 3.1 * (0.6 + 0.4 * pw), 0.022);
       for (let c = 0; c < 3; c++) q[c] = 0;
       this.flying(null, k, p, v, back, pw, 1.2);
     }
@@ -1510,7 +1521,7 @@ const Spill = {
   flying(f, k, p, v, n, pw, am) {
     const s = this.kinds[k],
       B = Beads,
-      m = round(rnd(3, 8) * this.q * am * (0.6 + 0.4 * pw)),
+      m = round(rnd(5, 13) * this.q * am * (0.6 + 0.4 * pw)),
       w = FILM_V,
       th = s.thick || 1;
     f = f || this.loose || (this.loose = new Film(-1).start(k, s, 1, 0.5));
@@ -1519,11 +1530,11 @@ const Spill = {
     for (let i = 0; i < m; i++) {
       const u = 0.18 + 1.04 * pow(random(), 0.7),
         r = dropSize(th),
-        fine = r < 0.0017,
+        fine = r < 0.0014,
         l_ = l + rnd(-0.02, 0.02);
       f.leave(w, u, l_, v, n, f.finger(l_));
-      const j = 0.14 * hypot(w[0], w[1], w[2]);
-      const b = this.bead(k, p[0] + w[0] * 0.012, p[1] + w[1] * 0.012, p[2] + w[2] * 0.012, w[0] + rnd(-j, j), w[1] + rnd(-j, j), w[2] + rnd(-j, j), r, rnd(1.3, 2.6), (fine ? 1 : 0) | (s.lift !== undefined && (s.all || fine) ? 2 : 0));
+      const j = (fine ? 0.24 : 0.13) * hypot(w[0], w[1], w[2]);
+      const b = this.bead(k, p[0] + w[0] * 0.012, p[1] + w[1] * 0.012, p[2] + w[2] * 0.012, w[0] + rnd(-j, j), w[1] + rnd(-j, j), w[2] + rnd(-j, j), r, fine ? rnd(0.5, 1.1) : rnd(1.3, 2.6), (fine ? 1 : 0) | (s.lift !== undefined && (s.all || fine) ? 2 : 0));
       if (b < 0) return f.i;
       if (u < 0.95 && f !== this.loose) {
         B.a[b] = -f.life * rnd(0.25, 0.75) * (1.25 - 0.5 * u);
@@ -1531,12 +1542,12 @@ const Spill = {
       }
     }
     // a finger runs out into a thread, and the thread into drops
-    if (s.hold && f !== this.loose && R.q && f.g[f.n - 1] > 0.75 && random() < 0.55) {
-      const c = 3 + ((random() * 3) | 0),
-        r = rnd(0.0026, 0.005) * th;
+    if (s.hold && f !== this.loose && R.q && f.g[f.n - 1] > 0.5 && random() < 0.6) {
+      const c = 4 + ((random() * 4) | 0),
+        r = rnd(0.0014, 0.0034) * th;
       let last = -1;
       for (let i = 0; i < c; i++) {
-        f.leave(w, 0.84 + (0.3 * i) / (c - 1), l, v, n, 1);
+        f.leave(w, 0.7 + (0.5 * i) / (c - 1), l, v, n, 1);
         const b = this.bead(k, p[0] + w[0] * 0.012, p[1] + w[1] * 0.012, p[2] + w[2] * 0.012, w[0], w[1], w[2], r * (i === c - 1 ? 1.5 : rnd(0.6, 1)), rnd(1.4, 2.4));
         if (b < 0) break;
         if (last >= 0) {
@@ -1660,8 +1671,11 @@ const Spill = {
       wd = rnd(1, 1.5);
     for (let c = 0; c < 3; c++) {
       f.s[c] = b[c];
-      f.w[c] = 0;
+      f.w[c] = d[c] * v * 0.7;
     }
+    f.w1 *= 1.7; // more and longer fingers than a film has that is drawn out by an edge
+    f.spike = 1;
+    f.life *= 0.8;
     for (let j = 0; j < m; j++) {
       const u = ((j / (m - 1)) * 2 - 1) * wd;
       for (let c = 0; c < 3; c++) {
@@ -1687,10 +1701,10 @@ const Spill = {
     for (let i = 0; i < n; i++) {
       // drawn out the way it was thrown, the first of it furthest
       const u = (i + random()) / n,
-        a = (1.4 + 2.8 * u) * (0.6 + 0.4 * k),
-        e = 0.16 * a;
+        a = (1.2 + 3.2 * u) * (0.6 + 0.4 * k),
+        e = 0.22 * a;
       for (let c = 0; c < 3; c++) o[c] = p[c] + d[c] * (0.03 + 0.05 * u);
-      Haze.add(q, o, d[0] * a + rnd(-e, e), d[1] * a + rnd(-e, e), d[2] * a + rnd(-e, e), 0.06, rnd(0.26, 0.46) * (0.7 + 0.3 * k), rnd(0.4, 0.9), rnd(0.6, 1.2), 0.8);
+      Haze.add(q, o, d[0] * a + rnd(-e, e), d[1] * a + rnd(-e, e), d[2] * a + rnd(-e, e), 0.03, rnd(0.12, 0.26) * (0.7 + 0.3 * k), rnd(0.6, 1.4), rnd(0.6, 1.3), 0.88);
     }
   },
   stepSheets(dt) {
@@ -2128,7 +2142,7 @@ const Spill = {
         D[o + 4] = B.x[i] - B.vx[i] * q * 0.65;
         D[o + 5] = B.y[i] - B.vy[i] * q * 0.65;
         D[o + 6] = B.z[i] - B.vz[i] * q * 0.65;
-        D[o + 7] = h * lerp(1, 0.45 + 0.4 * ((sd * 3.3) % 1), min(1, l / (3 * r)));
+        D[o + 7] = h * lerp(1, 0.16 + 0.5 * ((sd * 3.3) % 1), min(1, l / (3 * r)));
         D[o + 11] = l > 0.3 * r ? -1 : 0;
         D[o + 13] = l > 3 * r ? 0.16 : 0;
         continue;
@@ -2206,7 +2220,7 @@ const Spill = {
         D[o + 1] = X[i + 1];
         D[o + 2] = X[i + 2];
         // what was thrown stays the same, so it thins as it is stretched
-        D[o + 3] = clamp((dl * w * 2.6e-5 * th * (0.7 + 0.3 * f.pw)) / A, 0.00005 * th, 0.0018 * th);
+        D[o + 3] = clamp((dl * w * 1.1e-5 * th * (0.7 + 0.3 * f.pw)) / A, 0.00003 * th, 0.0014 * th);
         D[o + 4] = f.l[j];
         D[o + 5] = u * f.reach;
         D[o + 6] = min(1, (f.t[j] / f.life) * (0.72 + 0.5 * u));
