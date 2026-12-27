@@ -184,7 +184,7 @@ const App = {
     // A later resolution change alone cannot add a missing shader.
     this.auto0 = window.FORCE_Q !== undefined ? FORCE_Q : this.detect();
     this.qmode = Opt.get('q');
-    this.q = this.qmode === 'auto' ? this.auto0 : this.qmode;
+    R.q = this.q = this.qmode === 'auto' ? this.auto0 : this.qmode; // what is fetched from here on goes by it
     UI.build();
     Input.init(cv);
     // the files travel while the picture is being made ready

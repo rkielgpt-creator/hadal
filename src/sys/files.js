@@ -60,7 +60,7 @@ const Files = {
     }
   },
   // a download that keeps trying, then says so in plain words
-  async fetch(url, u, read = x => x) {
+  async fetch(url, u, read = x => x, most = 5) {
     for (let k = 0; ; k++)
       try {
         const v = read(await this.once(url, u));
@@ -69,7 +69,7 @@ const Files = {
       } catch (e) {
         this.got[u] = 0;
         if (this.dev && e.status === 404) throw Object.assign(new Error(url + ' has not been made yet'), { missing: true });
-        if (k >= 4) {
+        if (k >= most - 1) {
           console.warn(url + ': ' + (e.message || e));
           throw Object.assign(new Error(location.protocol === 'file:' ? this.LOCAL : this.LOST), { lost: u });
         }
@@ -79,33 +79,49 @@ const Files = {
   LOST: 'Part of the game did not arrive. Check the connection and try again.',
   LOCAL: 'This page needs its other files beside it on the web. Open the single file called Hadal.html instead.',
   // plain bytes, such as a piece of music: Files.bytes('audio/amb.mp3')
-  async bytes(u) {
+  async bytes(u, most) {
     const own = this.inside(u);
     if (own) return Work.add(unb64(own.textContent.trim().split('\n')), 0);
-    return this.fetch(this.dev ? u.replace(/^audio\//, 'build/snd/') : u, u);
+    return this.fetch(this.dev ? u.replace(/^audio\//, 'build/snd/') : u, u, undefined, most);
   },
   // A pack is a table of contents and one run of bytes: { meta, bin }. Each picture of a surface travels as a file of its own beside it, which is on
-  // its way from here on: { pics: name → its bytes to come }. On this machine they lie among the pack's own bytes
+  // its way from here on: { pics: name → a promise of [the name it was found under, its bytes] }. On this machine they lie among the pack's own bytes
   *pack(name) {
     if (this.dev) {
       const u = 'build/' + name,
         at = this.key(name),
-        [meta, bin] = yield Promise.all([this.fetch(u + '.json', at, b => JSON.parse(new TextDecoder().decode(b))), this.fetch(u + '.bin', at)]);
-      return { meta, bin, pics: {} };
+        [meta, bin] = yield Promise.all([this.fetch(u + '.json', at, b => JSON.parse(new TextDecoder().decode(b))), this.fetch(u + '.bin', at)]),
+        pics = {};
+      for (const n in meta) if (meta[n] && meta[n].jpg && !n.endsWith('.half')) pics[n] = Promise.resolve([this.both(n).find(x => meta[x]), bin]);
+      return { meta, bin, pics };
     }
-    const pics = {};
-    for (const n of this.pics(name)) (pics[n] = this.bytes(this.key(name + '.' + n))).catch(() => {}); // whoever waits for it hears of it
+    const pics = {},
+      file = (n, most) => this.bytes(this.key(name + '.' + n), most).then(b => [n, b]);
+    for (const [n, [x, y]] of Object.entries(this.pics(name))) {
+      // three tries for the one that is wanted, if there is another: a phone set to Rich far from any connection shows what it has
+      pics[n] = y ? file(x, 3).catch(() => file(y)) : file(x);
+      pics[n].catch(() => {}); // whoever waits for it hears of it
+    }
     return { ...(yield* unpack(yield this.bytes(this.key(name)))), pics };
   },
   key: name => 'data/' + name.replace(/\//g, '_') + '.bin',
-  // the pictures that belong to a pack
+  // A picture is painted twice (tools/baker/jpeg.mjs): whole for the rich level, and as "<name>.half" for the others, who show no more of it. The one
+  // for this level comes first; the other can stand in for it
+  both: n => (R.q > 1 ? [n, n + '.half'] : [n + '.half', n]),
+  // the pictures that travel beside a pack: name → those of the two that are here
   pics(name) {
-    const at = this.key(name).slice(0, -3);
-    return Object.keys(SIZES).filter(u => u.startsWith(at) && u !== at + 'bin').map(u => u.slice(at.length, -4));
+    const at = this.key(name).slice(0, -3),
+      out = {};
+    for (const u in SIZES)
+      if (u.startsWith(at) && u !== at + 'bin') {
+        const n = u.slice(at.length, -4).replace(/\.half$/, '');
+        out[n] = this.both(n).filter(x => this.has(at + x + '.bin'));
+      }
+    return out;
   },
-  // every file that comes with a pack
+  // every file that this level fetches for a pack
   parts(name) {
-    return [this.key(name), ...this.pics(name).map(n => this.key(name + '.' + n))];
+    return [this.key(name), ...Object.values(this.pics(name)).map(([x]) => this.key(name + '.' + x))];
   },
 };
 // ───────── from text back to bytes, a little at a time

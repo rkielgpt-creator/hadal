@@ -43,12 +43,12 @@ class Picture {
     this.target = t.target;
     this.free = t.free;
   }
-  // m: { size, jpg: [[offset, length], …] } as the pack has it. Runs among the other heavy work (sys/work.js)
-  static *unpack(bin, m) {
+  // m: { size, jpg: [[offset, length], …] } as the pack has it. size: of the texture. Painted for the rich level, half as wide everywhere else: a quarter of
+  // the memory, and on a phone's screen nobody sees the difference. Runs among the other heavy work (sys/work.js)
+  static *unpack(bin, m, size) {
     if (typeof createImageBitmap !== 'function') return null; // no pictures here (tools/dry.mjs)
     const L = yield Promise.all(m.jpg.map(([o, n]) => Picture.image(new Blob([bin.subarray(o, o + n)], { type: 'image/jpeg' }))));
-    // painted for the rich level, half as wide everywhere else: a quarter of the memory, and on a phone's screen nobody sees the difference
-    return new Picture(L, R.q > 1 ? m.size : m.size >> 1);
+    return new Picture(L, size);
   }
   static image(blob) {
     // numbers, not a photograph: nobody may correct its colours

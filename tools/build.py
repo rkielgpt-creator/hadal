@@ -71,10 +71,13 @@ rd=lambda p:open(f'{D}/{p}').read()
 code=''.join(rd(f'js/{j}.js') for j in ORDER);assert '</script' not in code.lower() and '<!--' not in code,'script text would end early'
 one=html.replace('<link rel="stylesheet" href="css/game.css">','<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="apple-mobile-web-app-title" content="Hadal">\n'+(f'<link rel="apple-touch-icon" href="data:image/png;base64,{base64.b64encode(open(R+"/icons/icon180.png","rb").read()).decode()}">\n' if os.path.exists(R+'/icons/icon180.png') else '')+'<style>\n'+rd('css/game.css')+'</style>')
 one=re.sub(r'<meta name="claude:search"[^>]*>\n','',one).replace('<div id="peek">','<div id="peek" class="file">')
-text=lambda d,f:'\n'.join(lines(open(f'{D}/{d}/{f}','rb').read()))
-data=''.join(f'<script type="text/plain" id="file:{d}/{f}">{text(d,f)}</script>\n' for d in CARRY for f in sorted(os.listdir(f'{D}/{d}')))
+text=lambda u:'\n'.join(lines(open(f'{D}/{u}','rb').read()))
+# it carries only the whole pictures, which every level can do with
+keep={u:n for u,n in size.items() if not u.endswith('.half.bin')}
+data=''.join(f'<script type="text/plain" id="file:{u}">{text(u)}</script>\n' for u in keep)
 k=one.index('<script defer src="js/core/math.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
 one=one[:k]+data+''.join(f'<script data-js="js/{j}.js">\n{rd(f"js/{j}.js")}</script>\n' for j in ORDER)+one[e:]
+one=one.replace('const SIZES = '+json.dumps(size)+';','const SIZES = '+json.dumps(keep)+';',1);assert '.half.bin"' not in one
 assert 'src="' not in one.split('<script type="text/plain"')[0] and 'href="css' not in one
 open(f'{S}/Hadal.html','w').write(one);print('one file %.2f MB'%(os.path.getsize(f'{S}/Hadal.html')/1e6))
 tot=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(D) for f in fs)
