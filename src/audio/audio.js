@@ -1193,7 +1193,7 @@ const Snd = {
       for (const f of G.foes) {
         if (f.dead) continue;
         this.need('foe_' + this.kind(f));
-        if (f.throat || !this.has(this.kind(f) + 'Notice')) this.need('foe_' + this.lent(f));
+        if (f.throat || !this.has(this.kind(f) + 'Hurt')) this.need('foe_' + this.lent(f));
       }
     }
     this.small(dt);
