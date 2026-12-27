@@ -358,5 +358,14 @@ const Dark = {
 };
 Bus.on('frame', e => Dark.frame(e.dt, e.raw));
 // what he has thrown bursts, and what hung overhead comes down: that is heard
-Bus.on('burst', e => Dark.noise(e.p));
+Bus.on('burst', e => {
+  Dark.noise(e.p);
+  Stir.burst(e.p, 0.5, 0.8);
+});
+// so is what he breaks where it stands. What one of them knocks over, the others know the sound of
+Bus.on('broken', e => {
+  const p = e.p || e.thing.p;
+  if (!e.by || !e.by.mind) Dark.noise(p, 9);
+  Stir.burst(p, 0.4, 0.6);
+});
 Bus.on('load', e => e.phase === 'land' && Dark.noise(e.load.p || G.player.pos, 16));

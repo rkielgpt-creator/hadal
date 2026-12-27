@@ -327,6 +327,16 @@ const at = p.pos.slice();
     least = min(least, dist2(f.pos, q));
   }
   check(least < 1.6, 'nobody goes to see what the noise was: ' + least.toFixed(1));
+  // something of theirs that he breaks where it stands is heard as well, and what one of them breaks is not
+  for (const by of [p, f]) {
+    fresh();
+    const h = await spawn('chorister', at[0], at[2], 0);
+    still(h);
+    put(at[0], at[2] - 9, 0);
+    cover();
+    Bus.emit('broken', { thing: { p: q }, id: 'jar', p: q, by });
+    check((h.state === 'wary') === (by === p), `what ${by === p ? 'he' : 'a foe'} breaks: it is ${h.state}`);
+  }
   fresh();
   const g = await spawn('chorister', at[0], at[2], 0);
   still(g);
@@ -350,6 +360,11 @@ const at = p.pos.slice();
   cover();
   step(60);
   check(Stir.head[0] > 8 && Stir.head[1] > 4, 'he runs in the dark and leaves no light behind: ' + Stir.head);
+  Object.assign(I, { mag: 0, run: false });
+  step(90);
+  const n = Stir.head.slice();
+  Impact.land(vadd(p.pos, [2, 0, 2]), 3);
+  check(Stir.head[0] >= n[0] + 3 && Stir.head[1] > n[1], 'something heavy lands in the dark, and the water shows nothing');
   Object.assign(I, { mag: 0, run: false });
 }
 

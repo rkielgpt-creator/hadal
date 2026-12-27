@@ -28,6 +28,7 @@ const Impact = {
       FX.dust([p[0], y, p[2]], 6 + 9 * s, 0.75 * s);
       this.chips(q, r, s); // splinters with a body of their own: Debris.grit, put here by wounds.js
     }
+    Stir.burst(q, 0.35 + 0.4 * s, min(1.5, 0.5 * s)); // in the dark the water lights up where it was struck
     if (m >= 2.5) {
       FX.wave(p[0], p[2], o.ring || 0.27 + 0.18 * s, 2.4 + 1.6 * s); // fainter than those that hurt
       FX.dome([p[0], y + 0.3 * s, p[2]], 1.7 * s, vmul(o.c || R.ringC || LOOK.ringC, 0.2), 0.3 + 0.08 * s);
