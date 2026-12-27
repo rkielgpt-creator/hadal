@@ -29,6 +29,12 @@ const old = bundle('v/9e6aa27d13/js'), current = bundle('src');
     for (const k in old) old[k] = old[k].replace(re, () => now.match(re)[0]);
   }
 }
+// The faint light round the edge of whatever is alive was the same blue in every place. It is the colour of the bright water there now.
+{
+  const edge = /mix\(vec3\(\.25,\.75,\.8\),alb,\.2\)/g, now = current.FS_MAIN.match(/iv3\*(mix\(uFogB.*?,alb,\.2\))/);
+  assert(now && edge.test(old.FS_MAIN), 'the edge of things has moved');
+  old.FS_MAIN = old.FS_MAIN.replace(edge, () => now[1]);
+}
 // The march through the water changed too: it follows the farthest corner of each small pixel, takes its clouds by mip, counts what is left
 // behind the last step, thins the shafts right before the eye, and leaves the clear water overhead to FS_COMP. The glow round the lamps, and
 // the shade that each step stands in, are held to the old picture.

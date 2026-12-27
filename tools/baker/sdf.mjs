@@ -320,6 +320,8 @@ const used = (s, o) => {
 };
 // takes away instead of adding; its paint colours the wound
 export const cut = (s, o = {}) => used(s, { ...o, op: 'cut' });
+// a shape, or every one in a group, with other paint, other bones: recast(man, { paint: CLAY, bone: 3 })
+export const recast = (s, o) => (s instanceof Group ? new Group(s.list.map(q => recast(q, o)), { k: s.k, mk: s.mk, op: s.op }) : used(s, o));
 // keeps only what lies inside it
 export const only = (s, o = {}) => used(s, { ...o, op: 'only' });
 

@@ -1,7 +1,8 @@
 // ───────────────────────── ground that burns ─────────────────────────
-// Molten metal on the floor. Scald.pour(x, z, radius, { dmg, foe, time, spread, all }): it spreads for a moment and stays bright for a few seconds, and burns
+// Molten metal on the floor. Scald.pour(x, z, radius, { dmg, foe, time, spread, all, metal }): it spreads for a moment and stays bright for a few seconds, and burns
 // the hero if he stands in it. Once a skin has formed on it (it goes red, then dark) it can be walked on. How it looks is Stains' business (src/core/spill.js)
-// Foes know where they have put theirs, and burn only when they are thrown down into it. `all`: nobody put it there on purpose, and it burns whoever comes
+// Foes know where they have put theirs, and burn only when they are thrown down into it. `all`: nobody put it there on purpose, and it burns whoever comes.
+// metal: what it is (SPILLS), 'slag' if neither the pour nor its foe says
 const Scald = {
   list: [],
   wait: 0,
@@ -13,7 +14,7 @@ const Scald = {
       Snd.play('sizzle', { p: [x, 0, z], v: 1 });
       return null;
     }
-    Stains.pool(x, z, r, 'slag', o.spread || 1);
+    Stains.pool(x, z, r, o.metal || (o.foe && o.foe.metal) || 'slag', o.spread || 1);
     Snd.play('sizzle', { p: [x, 0, z], v: 0.55, r: rnd(0.8, 0.95) });
     if (this.list.length > 23) this.list.shift();
     const s = { x, z, r, t: 0, time: o.time || 3, spread: o.spread || 1, dmg: o.dmg || 7, foe: o.foe || null, all: !!o.all };
@@ -57,7 +58,7 @@ const Scald = {
       // it chars from the ground up, for as long as it is in it
       Wounds.burn(f, at, lies ? 0.75 : 0.4, 0.85);
       FX.embers(at, 12, 1.5, [2, 0.55, 0.1]);
-      for (let i = 0; i < 2; i++) FX.add({ p: at, v: [rnd(-0.2, 0.2), rnd(0.6, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.12, s1: rnd(0.4, 0.8), c: [0.05, 0.045, 0.045], a: 0.4, l: rnd(0.9, 1.6), d: 1.1 });
+      for (let i = 0; i < 2; i++) FX.add({ p: at, v: [rnd(-0.2, 0.2), rnd(0.6, 1.2), rnd(-0.2, 0.2)], t: 1, s: 0.12, s1: rnd(0.4, 0.8), c: R.dust[0] > 0 ? vmul(R.dust, 0.6) : [0.05, 0.045, 0.045], a: 0.4, l: rnd(0.9, 1.6), d: 1.1 });
       Snd.play('sizzle', { p: at, v: 0.75, r: rnd(0.8, 0.95) });
     }
   },
