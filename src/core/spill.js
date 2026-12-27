@@ -2700,9 +2700,20 @@ const WallMarks = {
     this.s.fill(null);
   },
 };
-// ───── a little of it reaches the eye. Few, small, soon gone
-const VS_LENS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;uniform float uAsp;out vec2 vQ;flat out vec4 vA;flat out vec4 vB;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q;vA=a;vB=b;gl_Position=vec4(a.xy+q*a.z*vec2(1./uAsp,1.)*vec2(1.,1.25),0.,1.);}`;
-const FS_LENS = `in vec2 vQ;flat in vec4 vA;flat in vec4 vB;out vec4 o;uniform sampler2D uCau;uniform samplerCube uEnv;uniform vec3 uR;uniform vec3 uU;uniform vec3 uF;void main(){vec2 n=texture(uCau,vQ*.11+vA.w).ba-.5;float l=length(vQ*vec2(1.,vQ.y>0.?1.25:.85)+n*.35);if(l>.92)discard;float e=l/.92;vec2 g=vQ/.92;float z=sqrt(max(0.,1.-e*e));vec3 N=normalize(uR*g.x+uU*g.y-uF*z);vec3 r=refract(uF,N,.75);vec3 c=textureLod(uEnv,r,1.5).rgb*(.25+.75*z)*mix(vec3(1.),vB.rgb*3.,.7)+vB.rgb*.25;c+=vec3(.5,.6,.6)*smoothstep(.20,.05,length(g-vec2(-.35,.42)));float a=smoothstep(1.,.80,e)*vB.a;o=vec4(c*a*.55,a*(.35+.45*e*e*e));}`;
+// ───── a little of it reaches the eye, but only when something is struck hard right before it. Two or three small drops, too close to be sharp, that bend the picture behind them,
+// slide a little and are gone
+const VS_LENS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;uniform float uAsp;out vec2 vQ;out vec2 vS;flat out vec4 vA;flat out vec4 vB;
+// a: where, how large, seed. b: how it tints what is behind it, how much of it there is. The seed's whole part: how far it has slid, in tenths of its radius
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float s=floor(a.w)*.1;vQ=q*2.3;if(q.y>0.)vQ.y+=s;vA=vec4(a.xyz,fract(a.w));vB=vec4(b.rgb,b.w);vec2 p=a.xy+vQ*a.z*vec2(1./uAsp,1.);vS=vec2(s,p.y);gl_Position=vec4(p,0.,1.);}`;
+const FS_LENS = `in vec2 vQ;in vec2 vS;flat in vec4 vA;flat in vec4 vB;out vec4 o;uniform sampler2D uCau;uniform sampler2D uSc;uniform vec2 uRes;
+void main(){float s=vA.w*43.;vec2 n=texture(uCau,vQ*.06+vA.w*7.).ba-.5,p=vQ+n*1.1,o1=normalize(vA.xy),o2=vec2(-o1.y,o1.x),r=vec2(dot(p,o1),dot(p,o2));
+ // it came flying outwards from the middle: so it is drawn out that way, and so lie the few small ones beside it
+ float d=.74-length(r*vec2(r.x>0.?.62:.95,1.12+.25*r.x));for(int i=0;i<4;i++){float a=s*(1.+float(i)*1.7),b=(fract(a*2.7)-.5)*1.5;vec2 c=(o1*cos(b)+o2*sin(b))*(1.25+.75*fract(a*1.7));d=max(d,.05+.13*pow(fract(a*3.1),2.)-length(vQ-c));}
+ float up=clamp(p.y/max(vS.x,.01),0.,1.),w=(.34-.22*up+n.x*.2)*step(0.,p.y)-abs(p.x);d=max(d,w*.75*(1.-up*up)); // where it slid it left a film
+ float f=smoothstep(0.,.34,d);vec2 g=vec2(dFdx(d),dFdy(d));g/=max(length(g),1e-4);float e=1.-smoothstep(.02,.62,d);vec2 u=gl_FragCoord.xy/uRes;
+ vec2 b=u+(g*e*2.2-vQ*.5)*vA.z*vec2(uRes.y/uRes.x,1.)*.5;vec3 c=vec3(0.);for(int i=0;i<4;i++){float a=float(i)*1.571+.7;c+=textureLod(uSc,clamp(b+vec2(cos(a),sin(a))*5./uRes,.002,.998),0.).rgb;}
+ c*=.25;c=min(c,vec3(3.));float l=dot(c,vec3(.3,.5,.2));c=mix(c,vec3(l),.45)*vB.rgb*mix(1.,.35,e)+vB.rgb*.012+vec3(.75,.85,.85)*l*smoothstep(.50,.0,length(vQ-vec2(-.22,.26)))*.5;
+ float al=f*vB.w;if(al<.004)discard;o=vec4(c*al,al);}`;
 const LensDrops = {
   d: [],
   b: new Float32Array(8 * 8),
@@ -2719,17 +2730,22 @@ const LensDrops = {
     }
     gl.bindVertexArray(null);
   },
-  // a splash at p, thrown along d: does any of it come this way?
+  // a splash at p, thrown along d, k: how hard it was. Does any of it come this way?
   splash(p, d, s, k) {
     const c = R.cam;
-    if (!c || !c.pos || Wounds.level !== 'full' || G.calm < 1 || s.dust) return;
+    if (!c || !c.pos || Wounds.level !== 'full' || G.calm < 1 || s.dust || k < 1.5) return;
     const e = vsub(c.pos, p),
-      l = vlen(e);
-    if (l > 5 || vdot(vnorm(e), d) < 0.25) return;
-    const n = min(3, round(k * 2 * random() * (1 - l / 6)));
-    for (let i = 0; i < n && this.d.length < 7; i++) {
-      const a = rnd(TAU);
-      this.d.push({ x: cos(a) * rnd(0.45, 0.92), y: sin(a) * rnd(0.4, 0.9), r: rnd(0.012, 0.034), s: random(), t: 0, l: rnd(1.6, 3.2), c: s.c2 && random() < 0.7 ? s.c2 : s.col, v: 0 });
+      l = vlen(e),
+      near = 1 - l / 4.6; // the eye mostly stands further back than this
+    if (near <= 0 || vdot(vnorm(e), d) < 0.1 || vdot(e, c.fwd) > 0) return;
+    const n = min(4, floor(k * 2.4 * near + random() * 1.4)),
+      N = spillLook(s).near,
+      top = max(N[0], N[1], N[2], 0.02);
+    for (let i = 0; i < n && this.d.length < 6; i++) {
+      // never over the middle, where the fight is
+      const a = rnd(TAU),
+        r = rnd(0.62, 0.98);
+      this.d.push({ x: cos(a) * r, y: sin(a) * r, r: rnd(0.2, 0.5) * rnd(0.2, 0.5) * (0.6 + 0.4 * near), s: random() * 0.998, t: 0, l: rnd(1.3, 2.4), c: [0, 1, 2].map(j => 0.82 * Math.pow(N[j] / top, 0.55) * min(1, 0.45 + top * 2)), v: 0, go: 0 });
     }
   },
   step(dt) {
@@ -2737,24 +2753,33 @@ const LensDrops = {
       const q = this.d[i];
       q.t += dt;
       // sticks, lets go, sticks
-      q.v = damp(q.v, sin(q.t * 3 + q.s * 20) > 0.3 ? 0.09 * (q.r / 0.03) : 0, 5, dt);
+      q.v = damp(q.v, q.t > 0.25 && sin(q.t * 3 + q.s * 20) > 0.1 ? 0.10 * (q.r / 0.05) : 0, 5, dt);
       q.y -= q.v * dt;
+      q.go += (q.v * dt) / q.r;
       if (q.t > q.l) this.d.splice(i, 1);
     }
   },
   draw(c) {
-    const n = this.d.length;
+    const n = min(8, this.d.length);
     if (!n) return;
-    this.d.forEach((q, i) => this.b.set([q.x, q.y, q.r, q.s, q.c[0], q.c[1], q.c[2], min(1, q.t * 12) * min(1, (q.l - q.t) * 1.4)], i * 8));
+    for (let i = 0; i < n; i++) {
+      const q = this.d[i],
+        o = i * 8;
+      this.b[o] = q.x;
+      this.b[o + 1] = q.y;
+      this.b[o + 2] = q.r;
+      this.b[o + 3] = floor(min(q.go, 6) * 10) + q.s;
+      this.b.set(q.c, o + 4);
+      this.b[o + 7] = 0.86 * min(1, q.t * 14) * smooth(1, 0.35, q.t / q.l);
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.b);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    R.P.lens.use().set('uAsp', R.comp.w / R.comp.h).set('uCau', TEX.cau).set('uEnv', R.env).set('uR', c.right).set('uU', c.up).set('uF', c.fwd);
+    R.P.lens.use().set('uAsp', R.comp.w / R.comp.h).set('uCau', TEX.cau).set('uSc', Spill.behind()).set('uRes', R.comp.w, R.comp.h);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   },
 };
-
