@@ -2,7 +2,7 @@
 const GLSL_COMMON = Shared.glsl + `
 #define PI 3.14159265
 #define TAU 6.2831853
-#define SEA 44.
+#define SEA uSeaY
 uniform sampler2D uCau; // the rest is in the shared block. uCur is the current: heading x z, strength, leaves overhead
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}

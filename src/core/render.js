@@ -68,6 +68,7 @@ const R = {
   rad: [0.5, 0.5, 0],
   god: 1,
   skyK: 1,
+  seaY: 44, // how high the sea hangs (G.tide, game/light.js)
   rings: new Float32Array(16),
   lights: [],
   statics: [],
@@ -379,6 +380,7 @@ const R = {
       .put('uFogB', this.fogB)
       .put('uLow', this.low)
       .put('uFogD', this.fogD)
+      .put('uSeaY', this.seaY)
       .put('uLev', this.lev)
       .put('uLev2', this.lev2);
     S.data[S.at.uCur] = sin(this.sway[0]);

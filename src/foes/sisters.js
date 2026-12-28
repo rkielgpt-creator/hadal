@@ -503,6 +503,18 @@ class Twolight extends Walker {
     const living = both.filter(f => !f.dead),
       holder = living.find(f => f.lit) || living[0],
       other = living.find(f => f !== holder);
+    if (L.stage) {
+      // the scene of their end (story/scene_ends.js): it stands on the floor between them, and lights them both
+      const q = L.stage, e = q.ends || [both[0], both[0]];
+      L.lit = q.lit;
+      L.taut = L.heat = 0;
+      L.sag = 0.9;
+      L.hang(q.p, dt, [0, -1, 0]);
+      L.draw(e[0].hand(), q.ends ? e[1].hand() : q.p, dt);
+      if (L.lit > 0.02) FX.glows.push({ p: L.flame(), c: [2.6 * L.lit, 1.65 * L.lit, 0.6 * L.lit], s: 0.5 });
+      L.act.em = 1.7 * L.lit * (1 + 0.08 * drift(G.time * 9));
+      return;
+    }
     const pull = L.haul >= 0 && other ? 1 : 0;
     L.heat = damp(L.heat, pull && L.haul < SIS_HAUL + 0.25 ? smooth(0, SIS_HAUL, L.haul) : 0, 9, dt);
     L.taut = damp(L.taut, pull && L.haul > SIS_HAUL - 0.03 && L.haul < SIS_HAUL + 0.5 ? 1 : 0, pull ? 40 : 5, dt);

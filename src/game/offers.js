@@ -18,6 +18,7 @@ Object.assign(G, {
     return o;
   },
   stepOffers() {
+    if (Scenes.asks) return void ((this.useO = Scenes.asks), UI.use((this.useA = Scenes.asks.text)));
     const p = this.player;
     let best = null,
       text = null,
@@ -50,6 +51,7 @@ Object.assign(G, {
   use() {
     const o = this.useO;
     if (!o || !this.useA) return;
+    if (o === Scenes.asks) return o.run();
     if (this.player.state !== 'move') return void (this.wish = { o, t: this.time });
     if (!Snd.answers(this.useA)) Snd.play('ui', { v: 0.5 });
     if (o.p && o.face !== false && dist2(o.p, this.player.pos) > 0.3) this.player.turnTowards(yawOf(this.player.pos, o.p), 0.5);

@@ -202,6 +202,7 @@ const Passing = {
         if (t < 1.5 && random() < dt * 30 * FX.q) FX.embers(f.core(), 2, 1.1, [0.6, 1.0, 1.5]);
         return;
       }
+      if (f.pair && f.pair.stage) return; // it has been put down between them (story/scene_ends.js)
       this.at(f, 0.5, 'break', () => {
         const L = f.pair;
         if (L && L.p) {
