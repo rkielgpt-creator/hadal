@@ -202,16 +202,17 @@ Object.assign(World, {
       const u = DX8[i] * (i & 1 ? 0.7071 : 1), v = DZ8[i] * (i & 1 ? 0.7071 : 1), h = this.land(x + u * Q, z + v * Q) - y;
       let up = h > lim;
       if (!up && !(on && h < -lim && this.height(x + u * Q, z + v * Q, y) - y < -lim)) continue;
-      // how far away it begins
+      // how far away it begins: the land that rises, or the end of what he stands on
+      const floor_ = d => (up ? this.land(x + u * d, z + v * d) : this.height(x + u * d, z + v * d, y));
       let a = 0, b = Q;
       for (let k = 0; k < 5; k++) {
-        const q = (a + b) / 2, e = this.land(x + u * q, z + v * q) - y;
+        const q = (a + b) / 2, e = floor_(q) - y;
         if (up ? e > 0.12 + 0.87 * q : e < -0.12 - 0.87 * q) b = q;
         else a = q;
       }
       // back to where it begins, or, where it curves up from the level, only to where it becomes too steep: any more and he would be put back too far, go in
       // again, and tremble
-      const g = max(1, abs(h + y - this.land(x + u * (Q - 0.08), z + v * (Q - 0.08))) / 0.08), k = min((up ? rr : m) - a, (abs(h) - lim) / g + 0.002);
+      const g = max(1, abs(h + y - floor_(Q - 0.08)) / 0.08), k = min((up ? rr : m) - a, (abs(h) - lim) / g + 0.002);
       if (k <= 0) continue;
       if (!up) this.brim = [u, v];
       sx -= u * k;
