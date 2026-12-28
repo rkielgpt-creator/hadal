@@ -3,8 +3,10 @@
 // seconds (tests/kit/hands.js), then time stands still and the picture is added up from --n shaken ones, three times: as it was, as it was once more, and changed.
 //   --with   files with script, one change after the other, each on top of the last: worked out in the page (await allowed); what one hands back, if it is a function, takes
 //            the change back again after the picture
+//   --shaders  instead of --with: another version of src/core/shaders.js, whose programs take the place of ours (git show main:src/core/shaders.js > /tmp/old.js)
 //   says     how far the changed picture lies from the first one, and beside it how far the second does that has not been changed at all (that much is only the shaking):
 //            the mean over all pixels, the 99th of a hundred, and the worst 16 by 16 pixels, in steps of 255; and how long a software card takes for a picture before and after
+//   --turn   the eye swings so many degrees from picture to picture, always to the same end, so that what is carried over from the last ones is put to the test as well
 //   --out    a picture for each place: before, after and eight times the difference, at the screen's own size; --crop: only so much of the middle of each
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -13,8 +15,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'))), seed = +opt('seed', 112), tier = +opt('tier', 1), n = +opt('n', 24), crop = +opt('crop', 1), out = opt('out', '');
+const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'))), seed = +opt('seed', 112), tier = +opt('tier', 1), n = +opt('n', 24), crop = +opt('crop', 1), out = opt('out', ''), turn = +opt('turn', 0), other = opt('shaders', '');
 const change = opt('with', '').split(',').filter(Boolean).map(f => [path.basename(f), fs.readFileSync(f, 'utf8')]), places = A.length ? A : ['shoal:6', 'kelp:12', 'parish:8', 'vents:10'];
+if (other) change.push(['other shaders', `const theirs = ${JSON.stringify(fs.readFileSync(other, 'utf8'))}, names = [...theirs.matchAll(/^const ((?:FS|VS)_\\w+) =/gm)].map(m => m[1]), old = new Function(theirs + '\\n;return {' + names.join() + '}')(), ours = (0, eval)('({' + names.filter(n => { try { (0, eval)(n); return true; } catch (e) { return false; } }).join() + '})'), was = [], like = s => { for (const n in ours) if (ours[n] === s) return old[n]; return s; };
+for (const [k, p] of Object.entries(R.P)) { if (!p.made) continue; const [v, f, d] = p.made, v2 = like(v), f2 = like(f); if (v2 === v && f2 === f) continue; was.push([k, p]); R.P[k] = new Program(p.name, v2, f2, d); }
+for (const [k] of was) R.P[k].check();
+return () => { for (const [k, p] of was) R.P[k] = p, (Program.by[p.name] = p); Program.cur = null; };`]);
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
 const server = http.createServer((q, r) => {
   const f = path.resolve(base, '.' + decodeURIComponent(new URL(q.url, 'http://x').pathname));
@@ -29,6 +35,7 @@ const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasT
 page.on('pageerror', e => (bad++, console.error('page error:', (e.stack || e.message).slice(0, 500))));
 page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text()) && (bad++, console.error(m.text().slice(0, 1200))));
 await page.addInitScript(() => {
+  window.TWINS = 1;
   const mm = window.matchMedia;
   window.matchMedia = q => (/pointer: *coarse/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm.call(window, q));
   let s = 351;
@@ -54,7 +61,7 @@ await page.evaluate(async o => {
 const shots = [];
 for (const p of places) {
   const [region, secs = 6] = p.split(':');
-  const r = await page.evaluate(async ({ region, secs, seed, n, change, crop, want }) => {
+  const r = await page.evaluate(async ({ region, secs, seed, n, change, crop, want, turn }) => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), settle = async () => { while (Work.q.length || Work.waiting || World.jobs.size) await wait(4); };
     gl.enable(gl.RASTERIZER_DISCARD); // nobody looks yet
     if (region === 'shoal' && G.region === 'shoal') G.kindle(G.beacons.find(b => b.id === 'shoal.first')), await G.followCurrent();
@@ -73,10 +80,13 @@ for (const p of places) {
     App.frame(0);
     const one = new Uint8Array(4), done = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); };
     const c2 = document.createElement('canvas'), W = (c2.width = Math.round(852 * 1.5)), H = (c2.height = Math.round(393 * 1.5)), g = c2.getContext('2d', { willReadFrequently: true });
+    const cam = R.cam, eye = cam.pos.slice(), dir = cam.fwd.slice(), fov = cam.fov, wide = cam.P[5] / cam.P[0];
+    const face = k => { if (!turn) return; const a = (k * turn * PI) / 180; R.setCamera(eye, [eye[0] + dir[0] * cos(a) + dir[2] * sin(a), eye[1] + dir[1], eye[2] + dir[2] * cos(a) - dir[0] * sin(a)], [0, 1, 0], fov, wide); };
     // the picture as it stands after so many: read at one and a half pixels to a point, which is finer than what is drawn
     const take = () => {
       const T = [];
-      for (let i = 0; i < n; i++) { const t = performance.now(); R.render(G.player.pos); done(); T.push(performance.now() - t); }
+      for (let i = 0; i < n; i++) { face(n - i); const t = performance.now(); R.render(G.player.pos); done(); T.push(performance.now() - t); }
+      face(0);
       R.render(G.player.pos);
       g.drawImage(App.cv, 0, 0, W, H);
       T.sort((a, b) => a - b);
@@ -105,7 +115,7 @@ for (const p of places) {
       png = all.toDataURL('image/png');
     }
     return { still: [...apart(a.d, still.d), still.ms], ms: a.ms, says, png, foes: G.foes.filter(f => !f.far && !f.dead).length, at: G.player.pos.map(v => +v.toFixed(1)).join(' '), err: App.err || gl.getError() || 0 };
-  }, { region, secs: +secs, seed, n, change, crop, want: !!out });
+  }, { region, secs: +secs, seed, n, change, crop, want: !!out, turn });
   const f = v => v.map((x, i) => x.toFixed(i ? 0 : 2)).join(' / ');
   console.log(`${p} (at ${r.at}, ${r.foes} foes): the same again ${f(r.still.slice(0, 3))}, ${r.ms.toFixed(0)} ms a picture` + (r.err ? ' ERROR ' + r.err : ''));
   for (const [name, a, b, c, ms] of r.says) console.log(`   ${name.padEnd(22)} apart ${f([a, b, c])}, ${ms.toFixed(0)} ms (${((ms / ((r.ms + r.still[3]) / 2) - 1) * 100).toFixed(0)}%)`);

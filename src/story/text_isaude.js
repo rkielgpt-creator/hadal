@@ -698,6 +698,12 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 7 }, [
     text: 'Oh, look at them. Those are the candles we used to put out for the dead. [0.6] They’re all one thing now, Kit. There’s a blue one in the middle. Go for that.',
     how: 'softly, and then to the point',
   },
+  {
+    id: 'isa.see.topman',
+    on: 'see:topman',
+    text: 'That’s not a sail. [0.4] Kit, there’s somebody in it! When you hear him whistle, get out from under him.',
+    how: 'puzzled, then quick',
+  },
   { id: 'isa.see.mourner', on: 'see:mourner', text: 'That’s a Mourner. It’s up on stilts, out of reach. Throw your anchor at its legs, and you’ll bring it down.', how: 'quick' },
   { id: 'isa.see.widow', on: 'see:widow', text: 'That’s a Lantern Widow. Her lamp drags in anybody who faces it, so turn your back on it!', how: 'sharp whisper' },
   { id: 'isa.see.hound', on: 'see:hound', text: 'I can hear Haul Hounds. They’re dogs made of old rope. If one bites you and won’t let go, roll to shake it off.', how: 'low, quick' },

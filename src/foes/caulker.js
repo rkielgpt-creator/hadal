@@ -792,7 +792,7 @@ class Caulker extends Beast {
     K.bend(5, p('head'), 0, p('head', 1) * 0.65);
     K.bend(6, 0, 0, -p('jaw'));
     K.fk(1, 7);
-    const up = qrot(K.R[1], [0, 0, 1]), legs = clamp(p('legs')), G4 = this.grip.f;
+    const up = qrot(K.R[1], [0, 0, 1]), legs = sat(p('legs')), G4 = this.grip.f;
     if (low) this.grip.update(dt, this.pos, this.yaw, this.v[0], this.v[1], this.w, () => this.ceil - 0.02, null);
     for (const [s, b, k, u, g] of [[1, 7, 'L', 'uL', 1], [-1, 11, 'R', 'uR', 0]]) {
       K.fk(b, b + 1);
@@ -804,7 +804,7 @@ class Caulker extends Beast {
         W[1] += h;
       }
       if (low) {
-        const f = G4[g], t = clamp(p(u, 2)), hold = [f.p[0], this.ceil - 0.02 - f.up, f.p[2]];
+        const f = G4[g], t = sat(p(u, 2)), hold = [f.p[0], this.ceil - 0.02 - f.up, f.p[2]];
         W = p('L', 1) < 1.9 && k === 'L' ? W : hold;
         if (t > 0.01) {
           const q = this.reachUp(k === 'R'), e = k === 'R' ? 0.42 : 0.1;
@@ -812,7 +812,7 @@ class Caulker extends Beast {
         }
       } else if (abs(lay) < 0.6 && !p('sink')) W[1] = max(W[1], World.height(W[0], W[2], this.pos[1]) + 0.12);
       K.limb(b, b + 1, b + 2, W, pole);
-      const t = low ? clamp(p(u, 2)) : 0, wr = low ? null : [p('w' + k), p('w' + k, 1)];
+      const t = low ? sat(p(u, 2)) : 0, wr = low ? null : [p('w' + k), p('w' + k, 1)];
       if (t > 0.3) {
         // the hand stands up out of the floor, and whatever it is made of with it
         const d = vnorm(vsub(K.b[b + 3], K.b[b + 2])), a = this.reachUp(k === 'R')[3], n = [cos(a), 0, -sin(a)], v = (this.p(u, 1) - (this.uWas || 0)) / max(dt, 1e-3),

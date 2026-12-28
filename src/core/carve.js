@@ -352,9 +352,15 @@ class CarveMesh {
       },
       own() {
         gl.bindVertexArray(vao);
-        Mesh.tris += this.k / 3;
         const P = this.parts,
           p = Program.cur;
+        // a shadow does without the faces of the cuts (they come after the skin, which is drawn from both sides)
+        if (P.length && P[0].from > 0 && p && p.name[0] === 'd') {
+          Mesh.tris += P[0].from / 3;
+          gl.drawElements(gl.TRIANGLES, P[0].from, this.itype, 0);
+          return;
+        }
+        Mesh.tris += this.k / 3;
         // a face shows its own picture; one picture, or a pass that has no use for any, is one call
         if (P.length < 2 || !p || !p.u || !p.u.uSec) {
           Section.wear(P.length ? P[0].map : null);

@@ -898,9 +898,10 @@ class Hide {
   }
   // what stands open on it (wounds_gash.js) and what is left where something came off, each a small mesh of its own
   open_() {
+    let wet; // (these two hold for every draw until somebody sets them again)
     for (const x of this.extra) {
-      gl.vertexAttrib4f(10, 0, 0, 0, 0);
-      gl.vertexAttrib4f(11, 0.24 * x.wet, 0.12 * x.wet, 0, 0);
+      if (wet === undefined) gl.vertexAttrib4f(10, 0, 0, 0, 0);
+      if (wet !== x.wet) (wet = x.wet), gl.vertexAttrib4f(11, 0.24 * wet, 0.12 * wet, 0, 0);
       x.mesh.draw();
     }
   }

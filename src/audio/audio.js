@@ -2,6 +2,18 @@
 // Files live in one folder: index.json, packs of short sounds (NAME.bin) and long pieces (NAME.mp3), all baked by baker/audio_*.cpp.
 // Newer sounds are made by tools/sound (docs/SOUND.md); a pack called more_NAME always comes and goes with NAME.
 // A sound that is missing is silent, and the console of the development page says so. Nothing in here may ever stop the game.
+// for Snd.answering, over the samples from i to e
+const addUp = (a, b, i, e) => {
+    for (; i < e; i++) a[i] += b[i];
+  },
+  energy = (x, i, e) => {
+    let s = 0;
+    for (; i < e; i++) s += x[i] * x[i];
+    return s;
+  },
+  letDown = (x, i, n) => {
+    for (const from = i / n, w = 1.5708 / (1 - from); i < n; i++) x[i] *= Math.cos((i / n - from) * w);
+  };
 const Snd = {
   muted: false,
   ix: null,
@@ -1569,19 +1581,19 @@ const Snd = {
       ears.push(o.b.getChannelData(k).slice(i0));
       yield;
     }
+    // (a loop inside a generator is a slow one: what goes over every sample is a plain function that is given a stretch at a time)
+    const part = 12000;
     if (this.lean) {
-      for (const x of ears.splice(1)) {
-        for (let i = 0; i < all; i++) ears[0][i] += x[i];
-        yield;
-      }
+      for (const x of ears.splice(1)) for (let i = 0; i < all; i += part) yield addUp(ears[0], x, i, Math.min(all, i + part));
       v.channelCount = 1;
       v.channelCountMode = 'explicit';
     }
     const b = c.createBuffer(ears.length, n, sr);
     let e = 0;
     for (const [k, x] of ears.entries()) {
-      for (let i = 0; i < all; i++) e += x[i] * x[i];
-      if (n < all) for (let i = Math.floor(n * 0.6); i < n; i++) x[i] *= Math.cos(((i / n - 0.6) / 0.4) * 1.5708);
+      for (let i = 0; i < all; i += part) e += yield energy(x, i, Math.min(all, i + part));
+      if (n < all) letDown(x, Math.floor(n * 0.6), n);
+      yield;
       b.copyToChannel(x.subarray(0, n), k);
       yield;
     }

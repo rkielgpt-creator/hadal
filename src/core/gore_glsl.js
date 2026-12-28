@@ -119,7 +119,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
 #endif`,
   f: `
 #ifdef WND
- vec3 wEm=vec3(0.),wSh=vec3(1.),wPx=dFdx(vWb.xyz),wPy=dFdy(vWb.xyz);float wCoat=-1.,wCn=0.,wLay=0.,wfp=max(length(wPx),length(wPy));
+ vec3 wEm=vec3(0.),wSh=vec3(1.),wPx=dFdx(vWb.xyz),wPy=dFdy(vWb.xyz);float wCoat=-1.,wCn=0.,wLay=0.,wfp=max(length(wPx),length(wPy)),wFar=smoothstep(.0010,.0050,wfp),wRaw=0.; // wFar: how far off it is, 0 from close by, 1 where a point of the picture covers half a centimetre of it. wRaw: how raw and wet it is
  if(vWm!=0u||dot(vWp,vec4(1.))>.004){
   vec3 Vb=normalize(V*vR),nb=n0,Nb=normalize(N*vR),nO=normalize(vWn);vec2 pu=w.x>.5?vWb.zy:w.y>.5?vWb.xz:vWb.xy;vec2 pn=gn(pu*3.1,wfp*3.1);int ri=int(uGC.w);
   // i9: how the inside is built. mk: what this very place is made of (the look of its matter, alive or not, metal or not)
@@ -182,7 +182,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
    alb=mix(alb,alb*mix(vec3(1.),uGB.rgb/max(max(uGB.r,uGB.g),max(uGB.b,1e-4)),.85)*.72,film);
    alb=mix(alb,mix(bl*mix(1.9,1.05,smoothstep(.45,1.,th)),bl*.5+vec3(.012,.004,.003)*rd_,dk)*(.85+.3*dt.b*(1.-th)),body);alb*=1.-.4*op.x*exp(-pow((th-.27)/.07,2.))*(.2+.8*dk);
    // wet, it levels the small relief under it and takes a hard little light; a trickle is round across
-   rough=mix(rough,mix(op.y,.66,dk),wv);metal*=1.-body;Nb=normalize(mix(Nb,nb+vec3(pn.x,pn.y,pn.x)*.1,smoothstep(.3,.8,th)*wn*.8)+fN*wn);wCoat=wv*(1.-.85*dk);wEm+=bl*body*wn*uGB.w;wW=.72*rd_*max(body,film*.6);}
+   rough=mix(rough,mix(op.y,.66,dk),wv);metal*=1.-body;Nb=normalize(mix(Nb,nb+vec3(pn.x,pn.y,pn.x)*.1,smoothstep(.3,.8,th)*wn*.8)+fN*wn*(1.-wFar));wCoat=wv*(1.-.85*dk);wEm+=bl*body*wn*uGB.w;wW=.72*rd_*max(body,film*.6);}
   // fire: each stuff burns its own way. bn: how badly here
   float bn=vWp.w>.02?sat01(vWp.w*1.5+pn.x*.7+pn.y*.4-.1):0.;
   if(bn>0.){
@@ -288,6 +288,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
    Nb=normalize(mix(Nb,Nw,in_));
   }
   N=normalize(vR*Nb);
+  wRaw=max(wCn,max(wCoat,0.));
  }
  // it has thickness: the edge of it is round
  {float lx=dFdx(wLay),ly=dFdy(wLay);if(wLay>0.){vec3 r1=cross(wPy,n0),r2=cross(n0,wPx);float dt_=dot(wPx,r1);N=normalize(N-vR*(sign(dt_)*(lx*r1+ly*r2)*.0045/max(abs(dt_),1e-9)));}}
@@ -295,7 +296,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
   // after the shader has decided how glossy its own skin is; then with the glowing things
   fc: `
 #ifdef WND
- if(wCoat>=0.){coat=mix(coat*.4,1.,wCoat);fuzz*=1.-wCoat;}
+ if(wCoat>=0.){coat=mix(coat*.4,1.-.35*wFar,wCoat);fuzz*=1.-wCoat;}
 #endif`,
   fe: `
 #ifdef WND
