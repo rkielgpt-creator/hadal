@@ -317,7 +317,7 @@ Object.assign(R, {
     const i = floor(((p[0] - o.lo[0]) / o.size[0]) * o.w), j = floor(((p[1] - o.lo[1]) / o.size[1]) * o.h), k = floor(((p[2] - o.lo[2]) / o.size[2]) * o.d);
     return i < 0 || k < 0 || i >= o.w || k >= o.d ? 1 : o.data[i + o.w * (clamp(j, 0, o.h - 1) + o.h * k)] / 255;
   },
-  // Eyes get used to the dark: under roofs and between high walls the picture opens by up to a half, and closes again in the open. Looked for where he stands and along the way he looks
+  // Eyes get used to the dark: under roofs and between high walls the picture opens by up to a third, and closes again in the open. Looked for where he stands and along the way he looks
   adapt(focus, dt) {
     const f = this.cam.fwd, q = this._ea || (this._ea = [0, 0, 0]), n = [0, 2, 5, 9, 14];
     let s = 0;
@@ -327,7 +327,7 @@ Object.assign(R, {
       q[2] = focus[2] + f[2] * n[i];
       s += this.skyAt(q) * (i ? 0.15 : 0.4);
     }
-    const to = 1 + 0.55 * (1 - smooth(0.18, 0.62, s));
+    const to = 1 + 0.35 * (1 - smooth(0.15, 0.55, s));
     this.eyes = dt > 0 ? damp(this.eyes, to, to > this.eyes ? 1.3 : 2.6, dt) : to;
   },
   setSky(o) {
