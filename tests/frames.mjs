@@ -234,6 +234,18 @@ try {
   await frame('fight');
   await page.evaluate(()=>stepFrame(1));
   await frame('duel');
+  // The transparent layers are drawn with every second output masked (R.addUp), and what spills is gathered in a picture with two of them
+  const spilt=await page.evaluate(()=>{
+    Spill.burst(vadd(G.player.pos,[0,1.6,1]),[0,1,0],{blood:'blood',amount:3,speed:3}); stepFrame(3);
+    R.render(G.focus || G.player.pos);
+    const T=Spill.pool, a=new Float32Array(T.w*T.h*4);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.f);
+    const filled=[0,1].map(i=>{gl.readBuffer(gl.COLOR_ATTACHMENT0+i);gl.readPixels(0,0,T.w,T.h,gl.RGBA,gl.FLOAT,a);return a.filter(Boolean).length;});
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    return {filled, masks:!!caps.dbi, dual:!!R.dual, error:gl.getError()};
+  });
+  console.log('spill',JSON.stringify(spilt));
+  assert(spilt.filled[0]>0 && spilt.filled[1]>0 && !spilt.error,'what spills lacks one of its two outputs');
   if (!process.env.SHORT) {
     for(const id of ['parish','kelp']){
       await page.evaluate(async id=>{if(!await G.travel(id,{seed:351,quiet:true})) throw Error('travel');await App.follow;resetSeed();stepFrame(12);},id);

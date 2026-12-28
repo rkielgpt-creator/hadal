@@ -2490,6 +2490,8 @@ const Spill = {
       P = R.P,
       tan = Math.tan(c.fov / 2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.f);
+    // while the transparent layers are drawn no second output is written, whatever is drawn into (R.addUp). The liquid needs both
+    if (R.masked) caps.dbi.colorMaskiOES(1, true, true, true, true);
     gl.viewport(0, 0, w, h);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(x0, y0, x1 - x0, y1 - y0);
@@ -2529,6 +2531,7 @@ const Spill = {
     }
     // lit, over the finished picture
     if (!caps.half) gl.blendEquation(gl.FUNC_ADD);
+    if (R.masked) caps.dbi.colorMaskiOES(1, false, false, false, false);
     const taa = R.hisA && !R.noTaa;
     gl.bindFramebuffer(gl.FRAMEBUFFER, taa && R.dual ? R.hisA.f : R.comp.f);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
