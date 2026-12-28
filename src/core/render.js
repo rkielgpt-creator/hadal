@@ -546,6 +546,7 @@ const R = {
     // actors first (front to back-ish), then world
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
+    let two = false;
     for (const a of this.actors) {
       if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
       // Keep the original history slot even if this draw is rejected.
@@ -571,15 +572,15 @@ const R = {
       if (G_ && main && lo) lo = this.q < 2 && a._d > (G_.k ? 15 : 9) ? 1 : 0; // a wound close by needs every corner it has moved; who has lost something has only a far version besides
       const pic = !lo && a.mesh.pic;
       if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
-      if (a.two) gl.disable(gl.CULL_FACE);
+      if (!!a.two !== two) ((two = !two), two ? gl.disable(gl.CULL_FACE) : gl.enable(gl.CULL_FACE)); // (a call only where it changes)
       if (a.copies)
         for (let i = 0; i < a.copies; i++) {
           p.set('uOff', i * a.stride);
           M.draw(null, undefined, lo);
         }
       else M.draw(null, undefined, lo);
-      if (a.two) gl.enable(gl.CULL_FACE);
     }
+    if (two) gl.enable(gl.CULL_FACE);
     last = null;
     if (main) Gore.solid(VP, eye);
     for (const f of this.living) f(pre, VP, eye); // what brings its own program (world/fish.js)

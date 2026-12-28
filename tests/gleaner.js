@@ -255,6 +255,8 @@ for (const how of ['wait', 'press', 'blow', 'die']) {
 p.hp = p.maxHp;
 until(() => !G.foes.includes(f), 'the end of it', 900);
 step(5);
+// (the pieces that came off it lie about for a while yet, and share a row)
+until(() => !Debris.pieces.length, 'the end of what came off it', 60 * 90);
 check(R.rowsFree() === free + 1, `gone, it leaves ${R.rowsFree()} rows free, and not ${free + 1}`);
 
 // ───── it lets go of the ground. Whoever stays gets all of it, whoever goes gets nothing

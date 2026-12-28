@@ -564,7 +564,7 @@ const Carve = {
           for (let k = 0; k < 2; k++) B.uv[(at + v) * 2 + k] = x.uv[v * 2 + k];
         }
         if (room === x.n) for (let q = 0; q < x.ix.length; q += 3) B.tri(x.ix[q] + at, x.ix[q + 1] + at, x.ix[q + 2] + at);
-        for (const q of x.mesh.parts) B.parts.push({ from: i0 + q.from, to: i0 + q.to, map: Section.hold(q.map) });
+        for (const q of x.parts || x.mesh.parts) B.parts.push({ from: i0 + q.from, to: i0 + q.to, map: Section.hold(q.map) });
         old.push(x);
       }
     }
@@ -583,10 +583,13 @@ const Carve = {
     }
     A.done();
     B.fit = () => {
+      let open_ = false;
       for (const x of old) {
-        x.mesh.free();
+        if (x.mesh) x.mesh.free();
+        else open_ = true;
         h.extra.splice(h.extra.indexOf(x), 1);
       }
+      if (open_) Gash.pack(h);
       this.trim(h, d, gone);
       if (stump) (h.extra = h.extra || []).push(stump);
     };

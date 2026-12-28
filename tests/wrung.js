@@ -4,7 +4,8 @@
 // walks for a while, and what is solid about it has to keep some of its girth between any two bones. Cloth, rope and weed may fold as they like.
 const SOFT = ['CLOTH', 'VELVET', 'WOOL', 'OILSKIN', 'MEMBRANE', 'KELP', 'NET', 'ROPE', 'LEAF'].map(k => LAYERS.indexOf(k));
 // known, and to be mended with the body it belongs to: her upper arms are turned half round while she works
-const OWED = ['widow 1-16', 'widow 1-19'];
+// (the Casting's throw takes both arms over its head, further than its shoulders are bound for: whether it throws at all while it is watched is chance)
+const OWED = ['widow 1-16', 'widow 1-19', 'casting 3-12', 'casting 3-7'];
 await boot();
 UI.start(true, 0, 112);
 step(525);

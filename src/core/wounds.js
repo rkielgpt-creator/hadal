@@ -898,11 +898,15 @@ class Hide {
   }
   // what stands open on it (wounds_gash.js) and what is left where something came off, each a small mesh of its own
   open_() {
-    for (const x of this.extra) {
-      gl.vertexAttrib4f(10, 0, 0, 0, 0);
-      gl.vertexAttrib4f(11, 0.24 * x.wet, 0.12 * x.wet, 0, 0);
-      x.mesh.draw();
-    }
+    let wet = -1;
+    const as = w => {
+      if (w === wet) return;
+      if (wet < 0) gl.vertexAttrib4f(10, 0, 0, 0, 0);
+      gl.vertexAttrib4f(11, 0.24 * w, 0.12 * w, 0, 0);
+      wet = w;
+    };
+    for (const x of this.extra) if (!x.gash) (as(x.wet), x.mesh.draw());
+    if (this.pack) (as(0), this.pack.draw());
   }
   free() {
     GoreTable.free(this.line);
@@ -911,7 +915,9 @@ class Hide {
     if (!this.dm) return;
     for (const v of [this.vao, this.vao2, this.cut, this.cut2]) if (v) gl.deleteVertexArray(v);
     for (const b of [this.vb, this.cutB, this.cutB2]) if (b) gl.deleteBuffer(b);
-    for (const x of this.extra || []) x.mesh.free();
+    for (const x of this.extra || []) if (x.mesh) x.mesh.free();
+    if (this.pack) this.pack.free();
+    this.pack = null;
     this.dm = null;
   }
   get spill() {
@@ -3222,7 +3228,7 @@ const BodyParts = {
       blood: h.def.blood,
       wetT: 0, // how much it has left to lose: `bleed` says
       life: o.life,
-      act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1 },
+      act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1, noRefl: r < 0.15, noShadow: r < (R.q < 2 ? 0.17 : 0.05) }, // (nobody misses the shadow or the mirror picture of a scrap)
     });
     Debris.pieces.push(pc);
     if (o.hang && plan) this.hangs(pc, h, o, plan);
