@@ -2,12 +2,12 @@
 // The land of whole countries, form by form: that the main road is walked without a fall, that whatever one can drop into can be left again, that floors
 // keep their distance, that the same record gives the same country, and how different two countries are. build: of so many seeds every place is also built.
 import assert from 'node:assert/strict';
-import { load, sizes } from '../tools/genload.mjs';
+import { load, sizes, envField } from '../tools/genload.mjs';
 const [N = 20, from = 1, regions = 'shoal,parish,kelp,vents', build = 2] = process.argv.slice(2), G = load(',Country,Lay,Forms,Survey,polyD');
 G.setSizes(sizes());
 const { Country, Survey, Rooms, Lay, buildNode, runAll, polyD } = G, plain = v => JSON.parse(JSON.stringify(v));
 const out = {}, bad = [];
-const whole = (id, s) => { const M = new Country(id, s); for (const c of M.lay.cells) if (!c.deep) M.light(c.n); return M; };
+const field = envField(), whole = (id, s) => { const M = new Country(id, s); if (M.def.base) M.baseField = field; for (const c of M.lay.cells) if (!c.deep) M.light(c.n); return M; };
 for (const id of regions.split(',')) {
   const r = (out[id] = { countries: 0, forms: 0, places: 0, cut: 0, traps: 0, brave: 0, steep: 0, low: 0, near: 0, over: 0, land: 0, span: 0, kinds: {}, rooms: 0, spots: 0, repeats: 0, ways: 0, alike: 0, ms: 0, built: 0, things: 0, tris: 0, warn: {} });
   const seen = [];
@@ -54,7 +54,7 @@ for (const id of regions.split(',')) {
     for (let i = -20; i <= 20; i++) for (let j = -4; j <= 36; j++) { const x = c0.x + i * 12, z = c0.z + j * 12; let c = null, d = 1e18; for (const q of M.lay.cells) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) (d = e), (c = q); } f.set(i + ':' + j, c.deep ? -9 : M.terra.patch(x - 1, z - 1, x + 1, z + 1, M.form(c.n)).land(x, z)); }
     for (const g of seen.slice(-3)) { let same = 0, n = 0; for (const [k, v] of f) { const w = g.get(k); if (v < -1 && w < -1) continue; n++; if (Math.abs(v - w) < 1.5) same++; } r.alike += same / n / Math.min(3, seen.length); }
     seen.push(f);
-    if (s < +from + +build) for (const n of M.nodes) {
+    if (s < +from + +build) for (const n of M.nodes) if (n.kind !== 'base') {
       const a = runAll(buildNode(M, n.id));
       r.built++;
       r.things += a.count;

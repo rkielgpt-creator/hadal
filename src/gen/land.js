@@ -309,8 +309,8 @@ class Patch {
     if (m >= 1) return this.T.made(x, z);
     let h = this.lie(x, z, d - 15);
     if (d < 8) {
-      // deep water round it on either hand of the one road that leads out
-      const o = b.doors[0], t = (x - o.ex) * o.ux + (z - o.ez) * o.uz, off = t < -2 ? 99 : abs((x - o.ex) * o.uz - (z - o.ez) * o.ux);
+      // deep water round it on either hand of the one road that leads out, which begins a few steps within the edge
+      const o = b.doors[0], t = (x - o.ex) * o.ux + (z - o.ez) * o.uz, off = t < -6 ? 99 : abs((x - o.ex) * o.uz - (z - o.ez) * o.ux);
       h = lerp(h, min(h, DEEP2), smooth(4.8, 7, off) * (1 - smooth(4, 8, d)));
     }
     return m > 0 ? lerp(h, this.T.made(x, z), m) : h;
