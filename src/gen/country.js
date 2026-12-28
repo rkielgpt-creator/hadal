@@ -22,6 +22,8 @@ class Country {
     if (b) {
       const o = Realm.prototype.door({ ...b.door });
       this.lay.start = { x: o.ex - o.ux * 2, z: o.ez - o.uz * 2, y: o.y, yaw: o.yaw, w: o.w };
+      // ground made by hand comes before the first form. It is a node like any other, but nothing of it is ever built or changed
+      Realm.prototype.add.call(this, { tpl: '', kind: 'base', seed: 1, x: b.x, z: b.z, yaw: 0, r: b.r, y: 0, slot: -1, from: -1, fd: 0, way: null, hull: b.hull, far: [], doors: [Realm.prototype.door({ ...b.door, main: true })] });
     }
     this.terra = new Terra(this.lay, this);
     if (saved && saved.forms) this.adopt(saved);
@@ -48,7 +50,7 @@ class Country {
     const count = this.forms.length, R0 = new Chance(gmix(gmix(this.salt, 4100 + c), count)), no = {}; // no: how often a kind of form would not go here
     let F = null;
     for (let i = 0; i < 24 && !F; i++) {
-      const k = o.kind || this.kind(c, R0, no), rec = { c, k, s: R0.int(1, 2e9), v: Form.LAID };
+      const k = o.kind || (c === 0 && i > 15 ? 'landing' : this.kind(c, R0, no)), rec = { c, k, s: R0.int(1, 2e9), v: Form.LAID };
       this.hurt = hurt;
       try {
         F = new Form(this, rec, true);
@@ -92,11 +94,11 @@ class Country {
       P = this.lay.ties.filter(t => t.pass && (t.a === c || t.b === c)), ys = P.map(t => t.y),
       q = { y: cell.y, lo: min(...ys), hi: max(...ys), ports: P.length, road: cell.road, mains: cell.slots ? cell.slots[1] : 0, last: cell.road >= 0 && cell.slots[0] + cell.slots[1] === this.slots.length },
       beside = new Set(this.lay.ties.filter(t => t.a === c || t.b === c).map(t => this.at_[t.a === c ? t.b : t.a]).filter(f => f).map(f => f.rec.k)),
-      n = this.forms.map(f => f.rec.k), lately = this.lately || [];
+      n = this.forms.map(f => f.rec.k), lately = this.lately || [], likes = (cell.clime && typeof Climes !== 'undefined' && Climes.of(cell.clime) || {}).forms || {};
     return R0.weigh(Object.keys(Forms.defs), k => {
       const d = Forms.defs[k], w = T[k] === undefined ? (d.region && d.region !== this.id ? 0 : d.weight === undefined ? 1 : d.weight) : T[k], fit = d.fits ? d.fits(q) : 1;
       if (q.last !== !!d.last || (c === 0) !== !!d.first) return 0;
-      return w * max(fit, no[k] === undefined && Object.keys(no).length > 2 ? 0.1 : 0) * (beside.has(k) ? 0.02 : 1) / (1 + 4 * (no[k] || 0)) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
+      return w * (likes[k] === undefined ? 1 : likes[k]) * max(fit, no[k] === undefined && Object.keys(no).length > 2 ? 0.1 : 0) * (beside.has(k) ? 0.02 : 1) / (1 + 4 * (no[k] || 0)) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
     });
   }
   // its places become nodes
@@ -108,6 +110,9 @@ class Country {
     if (!F.shared) this.share(F);
     F.places.forEach(p => this.node(F, p));
     this.horizon(F);
+    // the road out of the ground made by hand
+    const base = this.nodes[0], gate = base.kind === 'base' && F.ports.find(p => !p.tie), way = gate && gate.doors[0], next = way && (way.a === gate ? way.b : way.a);
+    if (next && next.id !== undefined) (base.doors[0].to = next.id), (this.nodes[next.id].from = 0);
     // roads between places know both their ends, and roads over borders whoever is there already
     for (const p of F.ports) {
       const G = p.to >= 0 && this.at_[p.to], q = G && G.ports.find(q => q.tie === p.tie), t = this.lay.ties.indexOf(p.tie);
@@ -212,7 +217,8 @@ class Country {
   door(p, l, yaw, e) {
     const o = Realm.prototype.door({ yaw, x: p.x + sin(yaw) * p.r, z: p.z + cos(yaw) * p.r, w: l.w, y: p.y, len: 5 });
     o.to = e.id === undefined ? -1 : e.id;
-    if (e.port) o.tie = this.lay.ties.indexOf(e.tie);
+    if (e.port && e.tie) o.tie = this.lay.ties.indexOf(e.tie);
+    else if (e.port) o.to = 0; // back to the ground made by hand
     return o;
   }
 
@@ -339,6 +345,6 @@ class Country {
     return { ...L, start: undefined, cells: L.cells.map(c => ({ ...c, poly: undefined })) };
   }
   static unpack(L) {
-    return L;
+    return { ...L }; // what was kept stays as it was kept
   }
 }

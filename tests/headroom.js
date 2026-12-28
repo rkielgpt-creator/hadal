@@ -3,7 +3,7 @@
 // mended. (Two stairs of a broken viaduct once ran through each other, and nobody could go on.)
 await boot(); Work.ms = 100; UI.start(true, 0, 112); step(500); await World.regrowing;
 const seeds = +(ENV.SEEDS || 8), out = {}, bad = [];
-for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
+for (const id of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
   const n = (out[id] = { pieces: 0, had: 0, cuts: {} });
   for (let s = 0; s < seeds; s++) {
     World.leave(); World.region = id; delete World.realms[id];

@@ -43,7 +43,9 @@ Object.assign(G, {
       App.note('The current is not running just now. Rest here and try again.');
       return false;
     }
-    const ok = await this.travel(this.START, { node: landing.id, land: true, quiet: true });
+    // out in the open he comes to himself beside the lamp, between the saints, with all of it before him
+    const o = landing.doors.find(o => o.main) || landing.doors[0], at = World.realm.v === 2 && o ? { p: [landing.x - o.ux * 4, landing.y, landing.z - o.uz * 4], yaw: o.yaw } : undefined;
+    const ok = await this.travel(this.START, { node: landing.id, land: true, quiet: true, at });
     if (ok) {
       UI.place('Beyond the Jaw', 'The pilgrim road');
       Story.brief(3.2);

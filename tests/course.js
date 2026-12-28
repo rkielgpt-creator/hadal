@@ -1,6 +1,7 @@
 // node tools/dry.mjs tests/course.js --seed 112
 globalThis.Path2D ||= class { moveTo(){} lineTo(){} closePath(){} bezierCurveTo(){} rect(){} };
 const check = (ok, message) => { if (!ok) throw Error(message); };
+Regions.defs.shoal.land = false; // the old string of rooms with its forks, as in a descent begun before there was open country
 await boot();
 Work.ms = 100;
 UI.start(true, 0, 314159);

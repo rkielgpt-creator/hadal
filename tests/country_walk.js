@@ -177,7 +177,7 @@ const between = (V, S, gate, goal, name) => {
   }
   console.log('shut', name, 'from', p.map(v => v.toFixed(1)).join(), 'to', q.map(v => v.toFixed(1)).join(), 'squares there', B.length, 'height(push)', line.join(' '), 'in', World.at(q[0], q[1])?.tpl);
 };
-for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
+for (const id of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
   const r = (out[id] = { walks: 0, metres: 0, held: 0, slips: 0, late: 0, shut: [], lost: [], fell: [] });
   for (let s = first; s < first + seeds; s++) {
     World.leave();
@@ -206,10 +206,10 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
         const [x, z] = V.spot(n);
         if (World.sq.has(sqKey(floor(x / 16), floor(z / 16)))) V.y[n] = World.land(x, z);
       }
-      // what hangs sags and bends
+      // what hangs sags and bends, and here and there the rock of its bank stands a hand higher than the first planks: then that carries him
       for (let n = V.N; n < V.y.length; n++) {
         const [x, z, y] = V.spot(n), h = World.height(x, z, y + 0.8);
-        if (abs(h - y) > 0.05) V.y[n] = h > y - 2.4 && h > World.land(x, z) + 0.015 ? h : NaN;
+        if (abs(h - y) > 0.05) V.y[n] = abs(h - y) < 0.45 || (h > y - 2.4 && h > World.land(x, z) + 0.015) ? h : NaN;
       }
       V.P = { land: (x, z) => World.land(x, z) };
       V.G = null;

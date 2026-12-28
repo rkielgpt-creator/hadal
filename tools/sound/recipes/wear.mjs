@@ -134,6 +134,14 @@ export default {
       [rubs(r, 1900, 9), -6],
     ], x => hp(x, 200, 0.6)),
   },
+  // some hundreds of feet of wax, and what stands on them
+  foe_vigil: {
+    wearVigil: worn(r => [
+      [clinks(r, 46, 'shell', [1500, 4200], 0.1, 0.5), 0],
+      [clinks(r, 14, 'glass', [1900, 3400], 0.06, 0.7), -11],
+      [rubs(r, 3300, 14), -6],
+    ], x => hp(x, 500, 0.6)),
+  },
   foe_penitent: {
     wearPenitent: worn(r => [
       [clinks(r, 26, 'stone', [420, 1700], 1.4, 0.6), 0],

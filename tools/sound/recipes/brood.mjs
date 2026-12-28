@@ -83,8 +83,40 @@ const buoyman = {
   buoymanRush: { lufs: -18, loop: 1.4, make: say(0, () => again(1.4, 1.4, d => lay([nz(d, k(0.8), t => 620 + 120 * Math.sin(t * 13.5), 0.7), 1], [cloth(d, t => 0.6 + 0.4 * Math.sin(t * 22.4), 0.6), 0.7]))) },
   buoymanWhirrs: { lufs: -20, loop: 1.2, make: say(0, () => again(1.2, 1.2, d => nz(d, t => 0.3 + 0.7 * Math.abs(Math.sin(t * 36.65)), k(880), 1.1))) },
 };
+// ───── the Vigil. A great many very small flames, and between them something like the breath of everybody who ever stood at a window
+const { sing, score } = K,
+  hush = (d, m, vow, o) => throats({ type: 1, d, m, vow, breath: 0.92, eff: 0.16, size: 1, vib: 0.03, ...o }, [0, 3, 7, 12, -5], 0.7, 0.12),
+  flutter = (d, n, a = 1) => some(n, k(1), t => [nz(rr(0.03, 0.11), hump(0.3, 0.09), k(rr(240, 900)), 0.8), rr(0.2, 1) * a, t * d]).reduce((o, [x, g, at]) => addb(o, x, g, at), new Float32Array(0)),
+  shells = (d, n, dens) => lay([rattle('shell', d, n, 0.35, 0.9, dens, 0.0004), 1], [rattle('bone', d, Math.ceil(n / 3), 0.25, 0.5, dens, 0.0005), 0.5]);
+const vigil = {
+  vigilNotice: { n: 2, lufs: -16, make: say(0.35, i => lay([hush(1.5, [62, 60][i], 'ah', { loud: swell(0.5, 1.5, 0.4), bend: pts([0, -3], [1, 0], [1.5, 1]) }), 1], [flutter(1.5, 60), 0.6], [shells(1.2, 40, rise(0.7)), 0.5], [glass(1174, 1.4, 0.004), 0.1, 0.5])) },
+  vigilWake: { n: 2, lufs: -16, make: say(0.3, i => lay([nz(0.9, hump(0.7, 0.9, 1.4), sweep(300, 1500, 0.9), 0.8), 0.7], [flutter(1, 50), 0.7], [hush(0.9, [57, 62][i], 'ua', { loud: swell(0.4, 0.9, 0.4) }), 0.6, 0.1], [grains(0.9, 40, 1500, 6000, 3, rise()), 0.3])) },
+  vigilSnuff: { n: 5, lufs: -20, make: say(0.12, i => lay([nz([0.28, 0.2, 0.34, 0.24, 0.3][i], hump(0.12, 0.3, 0.9), sweep([2400, 3000, 1900, 2600, 2200][i], 500, 0.3), 0.7), 1], [flutter(0.25, 9), 0.8], [exhale(0.3, 1, 1.4), 0.25])) },
+  vigilCatch: { n: 4, lufs: -27, make: say(0.12, i => lay([nz(0.13, hump(0.25, 0.13), sweep(500, [1500, 1900, 1300, 1700][i], 0.13), 0.9), 1], [flutter(0.2, 4), 0.7])) },
+  vigilJar: { n: 3, lufs: -13, make: say(0.16, i => lay([glass([1396, 1568, 1318][i], 1.1, 0.0004), 0.8], [knock('glass', 1.1, 0.0004), 1], [hush(0.4, [69, 72, 67][i], 'a', { loud: swell(0.02, 0.4, 0.6), eff: 0.5, bend: fall(0.4, 3, -4) }), 0.5])) },
+  vigilCrest: { n: 3, lufs: -16, make: say(0.14, i => lay([nz(0.7, hump(0.72, 0.7, 1.3), sweep(240, [1500, 1900, 1200][i], 0.7), 0.7), 1], [shells(0.6, 34, rise(0.8)), 0.6], [flutter(0.6, 30), 0.6])) },
+  vigilRush: { n: 3, lufs: -17, make: say(0.12, i => lay([shells([0.6, 0.5, 0.7][i], 70, k(1)), 1], [nz(0.6, hump(0.5, 0.6), k([900, 1200, 760][i]), 0.7), 0.7], [flutter(0.6, 40), 0.6])) },
+  vigilCrash: { n: 3, lufs: -12, make: say(0.16, i => lay([shells(0.7, 90, fade(2)), 1], [thump([88, 78, 96][i], 0.24, 0.9), 0.9], [nz(0.5, dec(0.34, 0.004), sweep(2600, 400, 0.5), 0.6), 0.8], [K.bubbles(0.6, 20, 200, 700, fade()), 0.35, 0.05])) },
+  vigilSpit: { n: 3, lufs: -17, make: say(0.12, i => lay([nz(0.22, hump(0.2, 0.22), sweep(700, 2400, 0.22), 0.9), 1], [flutter(0.3, 14), 0.8], [shells(0.25, 8, fade()), 0.5], [exhale(0.25, 1, 1.5), 0.3])) },
+  vigilDrip: { n: 5, lufs: -22, make: say(0.1, i => lay([K.drip([420, 520, 360, 470, 600][i], 0.05, 0.3), 1], [knock('flesh', 0.45, 0.002), 0.7], [nz(0.18, dec(0.12, 0.004), k(4200), 0.8), 0.25])) },
+  vigilHush: { n: 2, lufs: -16, make: say(0.35, i => lay([hush(2, [57, 60][i], 'sha', { loud: swell(0.3, 2, 0.5) }), 1], [flutter(2, 60), 0.5], [nz(1.8, hump(0.2, 1.8, 0.8), k(3600), 0.6), 0.2])) },
+  vigilWind: { n: 3, lufs: -21, make: say(0.2, i => lay([hush([0.6, 0.7, 0.5][i], [57, 55, 60][i], 'ua', { loud: swell(0.35, 0.6, 0.3), bend: pts([0, -4], [0.6, 1]) }), 0.9], [shells(0.55, 22, rise(1)), 0.8])) },
+  vigilAtk: { n: 4, lufs: -17, make: say(0.2, i => { const d = [0.5, 0.42, 0.6, 0.46][i]; return lay([hush(d, [64, 67, 62, 65][i], ['a', 'ea', 'oa', 'ae'][i], { loud: swell(0.05, d, 0.5), eff: 0.45, bend: arc(2, 3, 4, d) }), 1], [flutter(d, 22), 0.6]); }) },
+  vigilHeavy: { n: 3, lufs: -15, make: say(0.25, i => { const d = [0.8, 0.95, 0.7][i]; return lay([hush(d, [57, 55, 60][i], ['oa', 'uao', 'ao'][i], { loud: swell(0.1, d, 0.5), eff: 0.5, bend: arc(4, 3, 5, d) }), 1], [nz(d, hump(0.4, d), sweep(500, 1600, d), 0.7), 0.5], [flutter(d, 40), 0.6]); }) },
+  vigilHurt: { n: 4, lufs: -15, make: say(0.2, i => { const d = [0.45, 0.35, 0.55, 0.4][i]; return lay([hush(d, [69, 72, 67, 70][i], ['a', 'i', 'ea', 'e'][i], { loud: swell(0.015, d, 0.6), eff: 0.5, bend: fall(d, 4, -6) }), 1], [shells(d, 26, fade()), 0.6], [flutter(d, 24), 0.8]); }) },
+  vigilStagger: { n: 2, lufs: -14, make: say(0.3, i => { const d = [1.3, 1.1][i]; return lay([hush(d, [67, 70][i], ['aou', 'eau'][i], { loud: swell(0.03, d, 0.8), eff: 0.45, bend: fall(d, 3, -9) }), 1], [shells(1.1, 80, fade(1.4)), 0.8], [nz(0.9, dec(0.7, 0.01), sweep(2400, 300, 0.9), 0.7), 0.6]); }) },
+  // they go out, one behind another, from the middle
+  vigilDie: { n: 1, lufs: -15, make: say(0.35, () => lay([hush(2.6, 62, 'ao', { loud: swell(0.2, 2.6, 0.8), bend: fall(2.6, 0, -5) }), 0.9], ...Array.from({ length: 22 }, (_, j) => [nz(0.2, hump(0.12, 0.2), sweep(rr(1700, 3000), 500, 0.2), 0.7), 0.6 * (1 - j / 30), 0.2 + 0.085 * j + rr(0.04)]))) },
+  // and the last. Somebody hums it, who has hummed it before
+  vigilLast: { n: 1, lufs: -19, make: say(0.4, () => lay([sing(score('p a4/.75=mu f4/.75=mu d4/2=mu', 60, 0.1), { type: 1, breath: 0.7, effort: 0.1, vib: 0.05, glide: 0.2 }), 1], [nz(0.4, hump(0.1, 0.4), sweep(1500, 260, 0.4), 0.8), 0.35, 3.1], [glass(1174, 1.6, 0.006), 0.05, 3.1])) },
+  vigilIdle: { n: 3, lufs: -31, make: say(0.3, i => lay([shells(1.2, [16, 24, 12][i], k(1)), 1], [flutter(1.2, 10), 0.6])) },
+  vigilWary: { n: 2, lufs: -22, make: say(0.3, i => lay([shells(0.4, 20, fade()), 0.7], [hush(0.7, [62, 64][i], 'u', { loud: swell(0.2, 0.7, 0.3), bend: pts([0, 0], [0.7, 4]) }), 0.8, 0.4])) },
+  vigilSeek: { n: 3, lufs: -24, make: say(0.25, i => lay([shells(0.3, 14, fade()), 0.9], [shells(0.25, 12, fade()), 0.7, [0.6, 0.75, 0.5][i]], [hush(0.35, [62, 64, 60][i], 'u', { loud: swell(0.1, 0.35, 0.4) }), 0.6, [1.1, 1.2, 0.95][i]])) },
+  vigilQuit: { n: 2, lufs: -23, make: say(0.3, i => lay([hush(1, [60, 57][i], 'u', { loud: swell(0.2, 1, 0.7), bend: fall(1, 0, -5) }), 0.8], [flutter(0.9, 22), 0.6], [shells(0.8, 18, fade(0.8)), 0.4, 0.4])) },
+  vigilSong: { lufs: -26, loop: 6, make: say(0, () => lay([throats({ type: 1, d: 6.8, m: 62, vow: 'u', breath: 0.85, eff: 0.1, vib: 0.03, loud: t => 0.7 + 0.3 * Math.sin((t / 6) * 6.2832) }, [0, 7], 0.6, 0), 0.6], [throats({ type: 1, d: 6.8, m: 65, vow: 'u', breath: 0.9, eff: 0.08, vib: 0.03, loud: t => 0.6 + 0.4 * Math.sin((t / 6) * 6.2832 + 2) }, [0, 5], 0.6, 0), 0.4], [flutter(6.8, 260), 0.8], [nz(6.8, t => 0.5 + 0.2 * Math.sin(t * 9.42), k(420), 0.6), 0.3])) },
+};
 function hump2(u) {
   return 0.2 + 0.8 * Math.sin(Math.min(1, u * 1.2) * Math.PI);
 }
 
-export default { foe_caulker: caulker, foe_buoyman: buoyman };
+export default { foe_caulker: caulker, foe_buoyman: buoyman, foe_vigil: vigil };
