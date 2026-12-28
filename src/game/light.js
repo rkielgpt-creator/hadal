@@ -26,7 +26,7 @@ Object.assign(G, {
     own.c[0] = 3.0 * fl * k * 0.82;
     own.c[1] = 1.42 * fl * k * 0.82;
     own.c[2] = 0.48 * fl * k * 0.82;
-    own.r = 8.5 + (p.flareK || 0) * 1.2;
+    own.r = 11 + (p.flareK || 0) * 1.2;
     L.push(own);
     FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5 + sent * 1.2), c: vmul([0.62, 0.28, 0.08], fl) });
     const eye = b.rig.attach(5, [0, 1.75, 0.16]);
@@ -76,6 +76,27 @@ Object.assign(G, {
         L.push(l);
       }
     R.lights = L.slice(0, 8);
+    this.halos();
+  },
+  // The water behind whoever is alive is lit a little, so that he and they stand out from what is behind them, in every light. Nobody who lies in wait is given away
+  halos() {
+    const H = R.halo, p = this.player, dark = 1 - 0.75 * Dark.k, l = 0.3 * R.fogB[0] + 0.6 * R.fogB[1] + 0.1 * R.fogB[2] + 0.25 * R.low[1], k = (0.03 + 0.09 * l) / max(l, 0.02);
+    let n = 0;
+    const put = (q, v) => {
+      if (v < 0.03 || n > 6) return;
+      H[n * 4] = q[0];
+      H[n * 4 + 1] = q[1];
+      H[n * 4 + 2] = q[2];
+      H[n++ * 4 + 3] = v;
+    };
+    for (let i = 0; i < 3; i++) R.haloC[i] = (R.fogB[i] + R.low[i] * 0.25) * k * dark;
+    put([p.pos[0], p.pos[1] + 1.1, p.pos[2]], p.dead ? 0 : 0.6);
+    for (const f of this.foes) {
+      if (f.dead || f.dormant || f.gone || f.far || f.hidden) continue;
+      const d = dist2(f.pos, p.pos);
+      if (d < 28) put(f.core ? f.core() : [f.pos[0], f.pos[1] + 1.1, f.pos[2]], smooth(28, 20, d) * (1 - sat(f.disv || 0)));
+    }
+    R.haloN = n;
   },
   // the region's look, or the room's where it differs, then what the script makes of it at this moment. The renderer walks there
   atmos(dt) {

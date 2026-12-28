@@ -103,6 +103,7 @@ const World = {
       R.vis = texture({ w: d[0], h: d[1], d: d[2], target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: v });
       R.vLo = d.slice(3, 6);
       R.vSz = d.slice(6, 9);
+      R.skyBox = { data: v, w: d[0], h: d[1], d: d[2], lo: R.vLo, size: R.vSz };
     }
     {
       const [o, n] = j.height,

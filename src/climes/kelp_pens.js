@@ -42,7 +42,7 @@
       floor: { amp: 0.2, freq: 0.07, wet: 0.24 },
       mat: 'sand', matScale: 0.5, rock: 'slime',
       coat: { m: 'litter', s: 0.7, much: 0.3, drift: 1, hues: [['#17121f', 0.85], ['#453a56', 0.7], ['#8b7f96', 0.6], ['#d8d6d2', 0.5]] },
-      tint: { floor: ['#252033', '#6d6479'], wet: '#110e1a', rock: ['#1f1b2c', '#665d78'], growth: '#352a48' },
+      tint: { floor: ['#332c46', '#7e748c'], wet: '#1a1628', rock: ['#332c48', '#7f7494'], growth: '#352a48' },
     },
     undergrowth: [
       { kind: 'quill', n: 5.5, patch: [0.11, -0.12, 0.34], zone: [0.7, 1, 1], foot: 0.5, y: [0.02, 30], s: [1, 2.1], low: 0.75, keep: 2 },
@@ -61,6 +61,7 @@
       high: 0.5,
       ambU: [0.13, 0.13, 0.25],
       ambD: [0.11, 0.05, 0.12],
+      ambS: [0.095, 0.058, 0.165],
       ringC: [0.55, 0.75, 1],
       exp: 1.06,
       sat: 1.06,

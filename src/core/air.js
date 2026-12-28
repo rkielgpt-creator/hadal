@@ -11,6 +11,7 @@ const LOOK = {
   mist: [0.42, 1.7, 0.42, 0], // how the fog lies: everywhere, extra on the ground, how fast that thins upward; and how high the eye stands over the country, 0 to 1 (G.lofty): then it is dark to look down
   ambU: [0.115, 0.27, 0.285], // light from above and from below in the shade
   ambD: [0.03, 0.052, 0.05],
+  ambS: [0.05, 0.07, 0.11], // the colour of the shade itself, where walls keep the light of the sea out: nothing one can walk on is ever black
   ringC: [0.25, 0.95, 1],
   exp: 1,
   sat: 1.06,
