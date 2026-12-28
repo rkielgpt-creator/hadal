@@ -1,0 +1,288 @@
+'use strict';
+// ───────────────────────── maths ─────────────────────────
+const PI = Math.PI,
+  TAU = PI * 2,
+  { sin, cos, abs, sqrt, min, max, floor, exp, pow, atan2, acos, hypot, random, sign, round } = Math;
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
+  sat = x => (x < 0 ? 0 : x > 1 ? 1 : x),
+  lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => {
+  const t = sat((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const damp = (a, b, k, dt) => b + (a - b) * exp(-k * dt); // frame-rate independent approach
+const wrapA = a => {
+  a = (a + PI) % TAU;
+  return (a < 0 ? a + TAU : a) - PI;
+};
+const dampA = (a, b, k, dt) => a + wrapA(b - a) * (1 - exp(-k * dt));
+const turnTo = (a, b, m) => a + clamp(wrapA(b - a), -m, m);
+const rnd = (a = 1, b) => (b === undefined ? random() * a : a + random() * (b - a));
+const pick = a => a[(random() * a.length) | 0];
+const V = (x = 0, y = 0, z = 0) => [x, y, z];
+const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const vmul = (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  vmad = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  vlen = a => sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vnorm = a => {
+  const l = vlen(a);
+  return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 1, 0];
+};
+const vlerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const vdist = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+  dist2 = (a, b) => hypot(a[0] - b[0], a[2] - b[2]);
+const vcopy = (o, a) => {
+  o[0] = a[0];
+  o[1] = a[1];
+  o[2] = a[2];
+  return o;
+};
+const yawOf = (a, b) => atan2(b[0] - a[0], b[2] - a[2]);
+const dirY = y => [sin(y), 0, cos(y)];
+const rotY = (v, y) => {
+  const s = sin(y),
+    c = cos(y);
+  return [c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]];
+};
+// quaternions [x,y,z,w]
+const Q = () => [0, 0, 0, 1];
+const qaxis = (x, y, z, a) => {
+  const s = sin(a / 2);
+  return [x * s, y * s, z * s, cos(a / 2)];
+};
+const qmul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+const qconj = q => [-q[0], -q[1], -q[2], q[3]];
+const qrot = (q, v) => {
+  const x = q[0],
+    y = q[1],
+    z = q[2],
+    w = q[3],
+    tx = 2 * (y * v[2] - z * v[1]),
+    ty = 2 * (z * v[0] - x * v[2]),
+    tz = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
+};
+const qnorm = q => {
+  const l = hypot(q[0], q[1], q[2], q[3]) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+};
+const qslerp = (a, b, t) => {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3],
+    s = 1;
+  if (d < 0) {
+    d = -d;
+    s = -1;
+  }
+  let u, v;
+  if (d > 0.9995) {
+    u = 1 - t;
+    v = t * s;
+  } else {
+    const o = acos(d),
+      so = sin(o);
+    u = sin((1 - t) * o) / so;
+    v = (s * sin(t * o)) / so;
+  }
+  return qnorm([a[0] * u + b[0] * v, a[1] * u + b[1] * v, a[2] * u + b[2] * v, a[3] * u + b[3] * v]);
+};
+const qeuler = (p, y, r) => qmul(qmul(qaxis(0, 1, 0, y), qaxis(1, 0, 0, p)), qaxis(0, 0, 1, r)); // yaw * pitch * roll
+const qfromTo = (a, b) => {
+  const d = vdot(a, b);
+  if (d < -0.99999) {
+    let x = vcross([1, 0, 0], a);
+    if (vlen(x) < 1e-3) x = vcross([0, 1, 0], a);
+    x = vnorm(x);
+    return [x[0], x[1], x[2], 0];
+  }
+  const c = vcross(a, b);
+  return qnorm([c[0], c[1], c[2], 1 + d]);
+};
+const qbasis = (x, y, z) => {
+  const t = x[0] + y[1] + z[2];
+  let s;
+  if (t > 0) {
+    s = sqrt(t + 1) * 2;
+    return [(y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4];
+  }
+  if (x[0] > y[1] && x[0] > z[2]) {
+    s = sqrt(1 + x[0] - y[1] - z[2]) * 2;
+    return [s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s];
+  }
+  if (y[1] > z[2]) {
+    s = sqrt(1 + y[1] - x[0] - z[2]) * 2;
+    return [(y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s];
+  }
+  s = sqrt(1 + z[2] - x[0] - y[1]) * 2;
+  return [(z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s];
+};
+// orientation taking +Y to `y` with local +Z as close as possible to `z`
+const qlookY = (y, z) => {
+  const yy = vnorm(y);
+  let x = vcross(yy, z);
+  if (vlen(x) < 1e-4) x = vcross(yy, [1, 0, 0]);
+  x = vnorm(x);
+  return qbasis(x, yy, vcross(x, yy));
+};
+// orientation taking +Z to `z` with local +Y as close as possible to `y`
+const qlookZ = (z, y) => {
+  const zz = vnorm(z);
+  let x = vcross(y, zz);
+  if (vlen(x) < 1e-4) x = vcross([1, 0, 0], zz);
+  x = vnorm(x);
+  return qbasis(x, vcross(zz, x), zz);
+};
+// column-major 4x4
+const m4 = () => {
+  const m = new Float32Array(16);
+  m[0] = m[5] = m[10] = m[15] = 1;
+  return m;
+};
+const m4mul = (a, b, o = new Float32Array(16)) => {
+  for (let c = 0; c < 4; c++) {
+    const x = b[c * 4],
+      y = b[c * 4 + 1],
+      z = b[c * 4 + 2],
+      w = b[c * 4 + 3];
+    for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * x + a[4 + r] * y + a[8 + r] * z + a[12 + r] * w;
+  }
+  return o;
+};
+const m4persp = (fy, as, n, f) => {
+  const t = 1 / Math.tan(fy / 2),
+    m = new Float32Array(16);
+  m[0] = t / as;
+  m[5] = t;
+  m[10] = (f + n) / (n - f);
+  m[11] = -1;
+  m[14] = (2 * f * n) / (n - f);
+  return m;
+};
+const m4ortho = (l, r, b, t, n, f) => {
+  const m = m4();
+  m[0] = 2 / (r - l);
+  m[5] = 2 / (t - b);
+  m[10] = -2 / (f - n);
+  m[12] = -(r + l) / (r - l);
+  m[13] = -(t + b) / (t - b);
+  m[14] = -(f + n) / (f - n);
+  return m;
+};
+const m4look = (e, c, u) => {
+  const z = vnorm(vsub(e, c)),
+    x = vnorm(vcross(u, z)),
+    y = vcross(z, x),
+    m = m4();
+  m[0] = x[0];
+  m[4] = x[1];
+  m[8] = x[2];
+  m[1] = y[0];
+  m[5] = y[1];
+  m[9] = y[2];
+  m[2] = z[0];
+  m[6] = z[1];
+  m[10] = z[2];
+  m[12] = -vdot(x, e);
+  m[13] = -vdot(y, e);
+  m[14] = -vdot(z, e);
+  return m;
+};
+const m4trs = (p, q, s = 1) => {
+  const [x, y, z, w] = q,
+    m = new Float32Array(16);
+  m[0] = (1 - 2 * (y * y + z * z)) * s;
+  m[1] = 2 * (x * y + w * z) * s;
+  m[2] = 2 * (x * z - w * y) * s;
+  m[4] = 2 * (x * y - w * z) * s;
+  m[5] = (1 - 2 * (x * x + z * z)) * s;
+  m[6] = 2 * (y * z + w * x) * s;
+  m[8] = 2 * (x * z + w * y) * s;
+  m[9] = 2 * (y * z - w * x) * s;
+  m[10] = (1 - 2 * (x * x + y * y)) * s;
+  m[12] = p[0];
+  m[13] = p[1];
+  m[14] = p[2];
+  m[15] = 1;
+  return m;
+};
+const m4inv = m => {
+  const a = m,
+    o = new Float32Array(16),
+    b00 = a[0] * a[5] - a[1] * a[4],
+    b01 = a[0] * a[6] - a[2] * a[4],
+    b02 = a[0] * a[7] - a[3] * a[4],
+    b03 = a[1] * a[6] - a[2] * a[5],
+    b04 = a[1] * a[7] - a[3] * a[5],
+    b05 = a[2] * a[7] - a[3] * a[6],
+    b06 = a[8] * a[13] - a[9] * a[12],
+    b07 = a[8] * a[14] - a[10] * a[12],
+    b08 = a[8] * a[15] - a[11] * a[12],
+    b09 = a[9] * a[14] - a[10] * a[13],
+    b10 = a[9] * a[15] - a[11] * a[13],
+    b11 = a[10] * a[15] - a[11] * a[14];
+  let d = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  d = 1 / d;
+  o[0] = (a[5] * b11 - a[6] * b10 + a[7] * b09) * d;
+  o[1] = (a[2] * b10 - a[1] * b11 - a[3] * b09) * d;
+  o[2] = (a[13] * b05 - a[14] * b04 + a[15] * b03) * d;
+  o[3] = (a[10] * b04 - a[9] * b05 - a[11] * b03) * d;
+  o[4] = (a[6] * b08 - a[4] * b11 - a[7] * b07) * d;
+  o[5] = (a[0] * b11 - a[2] * b08 + a[3] * b07) * d;
+  o[6] = (a[14] * b02 - a[12] * b05 - a[15] * b01) * d;
+  o[7] = (a[8] * b05 - a[10] * b02 + a[11] * b01) * d;
+  o[8] = (a[4] * b10 - a[5] * b08 + a[7] * b06) * d;
+  o[9] = (a[1] * b08 - a[0] * b10 - a[3] * b06) * d;
+  o[10] = (a[12] * b04 - a[13] * b02 + a[15] * b00) * d;
+  o[11] = (a[9] * b02 - a[8] * b04 - a[11] * b00) * d;
+  o[12] = (a[5] * b07 - a[4] * b09 - a[6] * b06) * d;
+  o[13] = (a[0] * b09 - a[1] * b07 + a[2] * b06) * d;
+  o[14] = (a[13] * b01 - a[12] * b03 - a[14] * b00) * d;
+  o[15] = (a[8] * b03 - a[9] * b01 + a[10] * b00) * d;
+  return o;
+};
+const m4pt = (m, p) => {
+  const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+  return [
+    (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w,
+    (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w,
+    (m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]) / w,
+    w,
+  ];
+};
+// Nearby cloth points interpolate the same integer noise samples over
+// and over. Preserve the signed keys and double precision values. Only
+// slot zero could otherwise match its empty key on the first lookup.
+const noiseKeys = new Int32Array(256), noiseValues = new Float64Array(256);
+noiseKeys[0] = -1;
+function noiseSample(n) {
+  const i = n & 255;
+  if (noiseKeys[i] === n) return noiseValues[i];
+  noiseKeys[i] = n;
+  n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+  n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
+  return (noiseValues[i] = ((n ^ (n >>> 15)) >>> 0) / 2147483648 - 1);
+}
+// Smooth 1D noise for shake, sway and flicker
+const n1 = x => {
+  const i = floor(x),
+    f = x - i,
+    u = f * f * (3 - 2 * f);
+  return lerp(noiseSample(i | 0), noiseSample((i + 1) | 0), u);
+};
+// critically damped spring on a scalar {x,v}
+const spring = (s, target, w, z, dt) => {
+  const n = max(1, Math.ceil(dt / 0.008)),
+    h = dt / n;
+  for (let i = 0; i < n; i++) {
+    s.v += (-(s.x - target) * w * w - 2 * z * w * s.v) * h;
+    s.x += s.v * h;
+  }
+  return s.x;
+};

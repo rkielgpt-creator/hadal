@@ -1,0 +1,429 @@
+// ───────────────────────── effects: particles, trails, flames, ambient drift, effect surfaces ─────────────────────────
+const MAXP = 1500,
+  FX = {
+    n: 0,
+    list: [],
+    trails: [],
+    surf: [],
+    flames: [],
+    q: 1,
+    init() {
+      this.buf = new Float32Array(MAXP * 16);
+      this.vb = gl.createBuffer();
+      this.vao = gl.createVertexArray();
+      gl.bindVertexArray(this.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+      gl.bufferData(gl.ARRAY_BUFFER, this.buf.byteLength, gl.DYNAMIC_DRAW);
+      for (let i = 0; i < 4; i++) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
+        gl.vertexAttribDivisor(i, 1);
+      }
+      this.tb = new Float32Array(200 * 2 * 6);
+      this.tvb = gl.createBuffer();
+      this.tvao = gl.createVertexArray();
+      gl.bindVertexArray(this.tvao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.tvb);
+      gl.bufferData(gl.ARRAY_BUFFER, this.tb.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+      const N = 40,
+        M = 20,
+        g = [],
+        ix = [];
+      for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) g.push(i / N, j / M);
+      for (let j = 0; j < M; j++)
+        for (let i = 0; i < N; i++) {
+          const a = j * (N + 1) + i;
+          ix.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1);
+        }
+      this.gvao = gl.createVertexArray();
+      gl.bindVertexArray(this.gvao);
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+      const e = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+      this.gn = ix.length;
+      gl.bindVertexArray(null);
+    },
+    // o: {p,v,t(ype),s(ize),s1(end size),c[r,g,b],a(lpha 0=additive),l(ife),g(ravity),d(rag),st(retch),r(ot),w(spin),up(delay before gravity flips),fl(oor)}
+    add(o) {
+      if (this.list.length > MAXP - 260) return;
+      o.t0 = o.l;
+      o.sd = random();
+      o.r = o.r === undefined ? rnd(TAU) : o.r;
+      o.p = o.p.slice();
+      o.v = o.v ? o.v.slice() : [0, 0, 0];
+      this.list.push(o);
+      return o;
+    },
+    step(dt) {
+      const L = this.list;
+      let k = 0;
+      for (let i = 0; i < L.length; i++) {
+        const o = L[i];
+        o.l -= dt;
+        if (o.l <= 0) continue;
+        const age = o.t0 - o.l;
+        let g = o.g || 0;
+        if (o.up !== undefined && age > o.up) g = -g * 0.55;
+        const dr = o.d ? exp(-o.d * dt) : 1;
+        o.v[0] *= dr;
+        o.v[1] = o.v[1] * dr + g * dt;
+        o.v[2] *= dr;
+        if (o.sw) {
+          o.v[0] += sin(age * 5 + o.sd * 40) * o.sw * dt;
+          o.v[2] += cos(age * 4.3 + o.sd * 70) * o.sw * dt;
+        }
+        o.p[0] += o.v[0] * dt;
+        o.p[1] += o.v[1] * dt;
+        o.p[2] += o.v[2] * dt;
+        if (o.fl !== undefined && o.p[1] < o.fl && o.v[1] < 0) {
+          o.p[1] = o.fl;
+          o.v[1] *= -0.35;
+          o.v[0] *= 0.6;
+          o.v[2] *= 0.6;
+        }
+        if (o.w) o.r += o.w * dt;
+        L[k++] = o;
+      }
+      L.length = k;
+      for (const s of this.surf) s.t += dt;
+      this.surf = this.surf.filter(s => s.keep || s.t < s.life);
+      for (const t of this.trails) t.step(dt);
+    },
+    draw(c) {
+      const B = this.buf;
+      let n = 0;
+      const push = (p, s, r, g, b, a, vx, vy, vz, st, ty, ro, life, sd) => {
+        if (n >= MAXP) return;
+        const o = n++ * 16;
+        B[o] = p[0];
+        B[o + 1] = p[1];
+        B[o + 2] = p[2];
+        B[o + 3] = s;
+        B[o + 4] = r;
+        B[o + 5] = g;
+        B[o + 6] = b;
+        B[o + 7] = a;
+        B[o + 8] = vx;
+        B[o + 9] = vy;
+        B[o + 10] = vz;
+        B[o + 11] = st;
+        B[o + 12] = ty;
+        B[o + 13] = ro;
+        B[o + 14] = life;
+        B[o + 15] = sd;
+      };
+      for (const o of this.list) {
+        const u = 1 - o.l / o.t0,
+          s = lerp(o.s, o.s1 === undefined ? o.s : o.s1, o.t === 5 ? 1 : u),
+          fi = o.fi ? min(1, u / o.fi) : 1,
+          f = fi * (o.t === 5 ? pow(1 - u, 1.4) : o.hold ? min(1, (1 - u) * 4) : 1 - u * u);
+        push(o.p, s, o.c[0] * f, o.c[1] * f, o.c[2] * f, (o.a || 0) * f, o.v[0], o.v[1], o.v[2], o.st || 0, o.t || 0, o.r, o.t === 5 ? u : 1, o.sd);
+      }
+      // standing flames near the camera, each with its own soft halo
+      const E = c.pos,
+        F = c.fwd;
+      for (const f of this.flames) {
+        const dx = f.p[0] - E[0],
+          dy = f.p[1] - E[1],
+          dz = f.p[2] - E[2],
+          d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > 2600 || dx * F[0] + dy * F[1] + dz * F[2] < -1) continue;
+        const sd = f.sd === undefined ? (f.sd = random()) : f.sd,
+          on = f.on === undefined ? 1 : f.on;
+        if (on <= 0.01) continue;
+        const k = on * (1 + 0.12 * n1(R.t * 9 + sd * 50)),
+          col = f.col || (f.cold ? [0.2, 0.95, 1.05] : [1.5, 0.62, 0.16]);
+        push([f.p[0], f.p[1] + f.s * 0.95, f.p[2]], f.s * k, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 0, 0, 0, 0, 0, 4, 0, 1, sd);
+        const h = f.bowl ? 5.5 : 7;
+        push([f.p[0], f.p[1] + f.s * 0.6, f.p[2]], f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd);
+      }
+      for (const g of this.glows || []) push(g.p, g.s, g.c[0], g.c[1], g.c[2], 0, 0, 0, 0, 0, g.t || 0, g.r || 0, 1, 0.5);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      const P = R.P,
+        com = p => {
+          p.use();
+          R.common(p, c.pos);
+          return p.set('uVP', c.VP).set('uZ', R.main.d).set('uNF', c.near, c.far).set('uRes', R.comp.w, R.comp.h).set('uR', c.right).set('uU', c.up);
+        };
+      if (this.surf.length) {
+        const p = com(P.fxm);
+        gl.bindVertexArray(this.gvao);
+        for (const s of this.surf) {
+          const a = s.keep ? (s.a === undefined ? 1 : s.a) : s.fade ? s.fade(s.t / s.life) : 1 - s.t / s.life;
+          if (a <= 0.003) continue;
+          p.set('uM', s.m)
+            .set('uS', s.k, s.r0 || 0, s.r1 || 0, s.h || 0)
+            .set('uCol', s.c)
+            .set('uA', a);
+          gl.drawElements(gl.TRIANGLES, this.gn, gl.UNSIGNED_SHORT, 0);
+        }
+      }
+      {
+        const p = com(P.amb);
+        gl.bindVertexArray(R.emptyVao);
+        p.set('uKind', 0);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.q > 1 ? 420 : 220);
+        p.set('uKind', 1);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.q > 1 ? 360 : 180);
+      }
+      for (const t of this.trails) t.draw(com);
+      if (n) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, B.subarray(0, n * 16));
+        com(P.spr);
+        gl.bindVertexArray(this.vao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      }
+    },
+    // ── recipes ──
+    sparks(p, n = 14, dir = [0, 1, 0], c = [3.2, 1.7, 0.6], sp = 6) {
+      n = (n * this.q) | 0;
+      for (let i = 0; i < n; i++) {
+        const v = vadd(vmul(dir, rnd(0.3, 1) * sp * 0.6), [rnd(-1, 1) * sp * 0.5, rnd(-0.2, 1) * sp * 0.5, rnd(-1, 1) * sp * 0.5]);
+        this.add({ p, v, t: 2, s: rnd(0.008, 0.018), c, l: rnd(0.18, 0.55), g: -9, d: 1.6, st: 0.9, fl: 0.02 });
+      }
+      this.add({ p, t: 6, s: 0.42, s1: 0.1, c: vmul(c, 0.9), l: 0.13 });
+    },
+    // creatures bleed luminous brine that falls a moment, then remembers which way is down
+    ichor(p, dir, n = 22, c = [0.1, 0.85, 0.8]) {
+      n = (n * this.q) | 0;
+      for (let i = 0; i < n; i++) {
+        const v = vadd(vmul(dir, rnd(1, 5)), [rnd(-1.6, 1.6), rnd(-0.4, 2.6), rnd(-1.6, 1.6)]);
+        this.add({
+          p,
+          v,
+          t: i % 3 ? 2 : 3,
+          s: rnd(0.01, 0.028),
+          c: vmul(c, rnd(0.6, 1.6)),
+          l: rnd(0.7, 1.9),
+          g: -9,
+          d: 1.7,
+          up: rnd(0.22, 0.5),
+          st: 0.35,
+        });
+      }
+      for (let i = 0; i < 5; i++)
+        this.add({
+          p,
+          v: vadd(vmul(dir, rnd(0.6, 2)), [rnd(-0.5, 0.5), rnd(0, 0.8), rnd(-0.5, 0.5)]),
+          t: 7,
+          s: rnd(0.06, 0.16),
+          s1: rnd(0.25, 0.42),
+          c: [0.004, 0.016, 0.018],
+          a: 0.8,
+          l: rnd(0.35, 0.7),
+          d: 3,
+        });
+      this.add({ p, t: 0, s: 0.5, s1: 0.15, c: vmul(c, 1.3), l: 0.16 });
+    },
+    dust(p, n = 8, r = 0.5, c = [0.06, 0.085, 0.082]) {
+      n = max(2, (n * this.q) | 0);
+      for (let i = 0; i < n; i++) {
+        const a = rnd(TAU);
+        this.add({
+          p: [p[0] + sin(a) * r * 0.4, p[1] + 0.05, p[2] + cos(a) * r * 0.4],
+          v: [sin(a) * rnd(0.4, 1.8) * r, rnd(0.2, 0.8), cos(a) * rnd(0.4, 1.8) * r],
+          t: 1,
+          s: rnd(0.18, 0.4) * (r + 0.3),
+          s1: rnd(0.7, 1.3) * (r + 0.3),
+          c,
+          a: 0.42,
+          l: rnd(0.5, 1.1),
+          d: 2.6,
+          w: rnd(-0.6, 0.6),
+        });
+      }
+    },
+    splash(p, r = 0.5, n = 12) {
+      R.splash(p[0], p[2], r, -0.1 * min(1.4, r * 1.6));
+      n = (n * this.q) | 0;
+      for (let i = 0; i < n; i++) {
+        const a = rnd(TAU),
+          s = rnd(0.4, 1.5) * (0.6 + r);
+        this.add({
+          p: [p[0] + sin(a) * r * 0.5, 0.02, p[2] + cos(a) * r * 0.5],
+          v: [sin(a) * s * 0.8, rnd(1.2, 3.4) * (0.5 + r * 0.7), cos(a) * s * 0.8],
+          t: i % 2 ? 3 : 2,
+          s: rnd(0.01, 0.024) * (1 + r * 0.4),
+          c: [0.32, 0.62, 0.64],
+          a: 0,
+          l: rnd(0.4, 0.95),
+          g: -9,
+          d: 0.8,
+          up: rnd(0.35, 0.7),
+          st: 0.22,
+        });
+      }
+      this.add({ p: [p[0], 0.03, p[2]], t: 5, s: r * 1.9, c: [0.16, 0.34, 0.35], l: 0.7 });
+    },
+    embers(p, n = 10, sp = 1, c = [2.6, 1.1, 0.3]) {
+      n = (n * this.q) | 0;
+      for (let i = 0; i < n; i++)
+        this.add({
+          p: [p[0] + rnd(-0.1, 0.1), p[1] + rnd(-0.1, 0.1), p[2] + rnd(-0.1, 0.1)],
+          v: [rnd(-1, 1) * sp, rnd(0.1, 1.4) * sp, rnd(-1, 1) * sp],
+          t: 0,
+          s: rnd(0.01, 0.03),
+          c,
+          l: rnd(0.5, 1.6),
+          g: 0.7,
+          d: 1.8,
+          sw: 3,
+        });
+    },
+    dissolve(p, r = 0.5, n = 6) {
+      n = max(1, (n * this.q) | 0);
+      for (let i = 0; i < n; i++)
+        this.add({
+          p: [p[0] + rnd(-r, r), p[1] + rnd(-r, r), p[2] + rnd(-r, r)],
+          v: [rnd(-0.3, 0.3), rnd(0.3, 1.2), rnd(-0.3, 0.3)],
+          t: i % 3 ? 3 : 8,
+          s: rnd(0.01, 0.04),
+          c: [0.2, 0.75, 0.78],
+          l: rnd(0.9, 2.2),
+          g: 1.9,
+          d: 0.5,
+          sw: 1.4,
+          st: 0.12,
+        });
+    },
+    flash(p, s, c, l = 0.2, t = 6) {
+      this.add({ p, t, s, s1: s * 0.5, c, l });
+    },
+    column(p, r, h, c, life = 0.8) {
+      this.surf.push({
+        k: 1,
+        m: m4trs([p[0], 0, p[2]], Q()),
+        r0: r,
+        r1: r * 1.25,
+        h,
+        c,
+        t: 0,
+        life,
+        fade: u => smooth(0, 0.12, u) * pow(1 - u, 0.8) * 1.2,
+      });
+    },
+    dome(p, r, c, life = 0.35) {
+      const s = {
+        k: 3,
+        m: m4trs(p, Q()),
+        r0: 1,
+        h: 0,
+        c,
+        t: 0,
+        life,
+        fade: u => {
+          s.m = m4trs(p, Q(), r * (1 - pow(1 - u, 3)) + 0.05);
+          return pow(1 - u, 1.6);
+        },
+      };
+      this.surf.push(s);
+    },
+    ring(x, z, w = 1) {
+      // travelling shock ring on ground and water; returns handle
+      const a = R.rings;
+      let k = 0;
+      for (let i = 0; i < 4; i++) if (a[i * 4 + 3] < a[k * 4 + 3]) k = i;
+      a[k * 4] = x;
+      a[k * 4 + 1] = z;
+      a[k * 4 + 2] = 0.1;
+      a[k * 4 + 3] = w;
+      return k * 4;
+    },
+  };
+class Trail {
+  // ribbon swept by a blade; sampled finely so arcs stay round
+  constructor(o = {}) {
+    this.s = [];
+    this.o = o;
+    this.on = 0;
+    this.life = o.life || 0.2;
+    this.c = o.c || [0.55, 1.15, 1.25];
+    this.c2 = o.c2 || [0.08, 0.35, 0.42];
+    this.sd = random();
+  }
+  add(a, b, on) {
+    this.now = on;
+    if (on) this.s.push({ a: a.slice(), b: b.slice(), t: 0, k: on });
+    else if (this.s.length && !this.s[this.s.length - 1].end) this.s[this.s.length - 1].end = 1;
+  }
+  step(dt) {
+    for (const q of this.s) q.t += dt;
+    while (this.s.length && this.s[0].t > this.life) this.s.shift();
+  }
+  draw(com) {
+    const S = this.s,
+      n = S.length;
+    if (n < 2) return;
+    const B = FX.tb;
+    let m = 0;
+    const cr = (a, b, c, d, t) => {
+      const r = [0, 0, 0];
+      for (let i = 0; i < 3; i++)
+        r[i] =
+          0.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t * t * t);
+      return r;
+    };
+    const run = (i0, i1) => {
+      let v = 0;
+      const sub = 5;
+      for (let i = i0; i < i1; i++)
+        for (let k = 0; k < sub + (i === i1 - 1 ? 1 : 0); k++) {
+          const t = k / sub,
+            g = j => S[clamp(j, i0, i1)],
+            a = cr(g(i - 1).a, g(i).a, g(i + 1).a, g(i + 2).a, t),
+            b = cr(g(i - 1).b, g(i).b, g(i + 1).b, g(i + 2).b, t),
+            age = 1 - (1 - lerp(g(i).t, g(i + 1).t, t) / this.life) * lerp(g(i).k, g(i + 1).k, t);
+          if (m >= 198) return v;
+          const o = m * 12;
+          B[o] = a[0];
+          B[o + 1] = a[1];
+          B[o + 2] = a[2];
+          B[o + 3] = this.sd;
+          B[o + 4] = age;
+          B[o + 5] = 0;
+          B[o + 6] = b[0];
+          B[o + 7] = b[1];
+          B[o + 8] = b[2];
+          B[o + 9] = this.sd;
+          B[o + 10] = age;
+          B[o + 11] = 1;
+          m++;
+          v++;
+        }
+      return v;
+    };
+    const segs = [];
+    let st = 0;
+    for (let i = 0; i < n; i++)
+      if (S[i].end || i === n - 1) {
+        if (i > st) {
+          const o = m;
+          const c = run(st, i);
+          segs.push([o * 2, c * 2]);
+        }
+        st = i + 1;
+      }
+    if (!m) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, FX.tvb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B.subarray(0, m * 12));
+    const p = com(R.P.trail);
+    p.set('uCol', this.c)
+      .set('uCol2', this.c2)
+      .set('uEd', this.o.ed || 0.9);
+    gl.bindVertexArray(FX.tvao);
+    for (const [o, c] of segs) gl.drawArrays(gl.TRIANGLE_STRIP, o, c);
+  }
+}

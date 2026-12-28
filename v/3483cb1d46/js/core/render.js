@@ -1,0 +1,806 @@
+// ───────────────────────── renderer ─────────────────────────
+// px: pixels of the picture, shS/shR: size of the sea-shadow map and half the width it covers in metres, sh: the moving things' map
+const QUALITY = [
+  { name: 'low', px: 0.42e6, sh: 1024, shS: 1024, shR: 30, vd: 5, steps: 9, rs: 0.34, hq: false, det: 256, rip: 128, balls: 0, taa: 0 },
+  { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.42, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88 },
+  { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
+];
+const MAXB = 200,
+  MAXROW = 28;
+const R = {
+  P: {},
+  L: vnorm([0.3, 0.8, 0.52]),
+  LC: [1.9, 3.5, 3.6],
+  fogA: [0.0032, 0.012, 0.0165],
+  fogB: [0.03, 0.108, 0.122],
+  fogD: 0.0195,
+  ambU: [0.115, 0.27, 0.285],
+  ambD: [0.03, 0.052, 0.05],
+  lev: [0, 0, 0, 0],
+  lev2: [0, 0, 0, 0],
+  exp: 1.0,
+  sat: 1.06,
+  dof: [5, 3, 0, 1],
+  fade: [0, 0, 0, 0],
+  hurt: 0,
+  ab: 0.01,
+  rad: [0.5, 0.5, 0],
+  god: 1,
+  skyK: 1,
+  rings: new Float32Array(16),
+  lights: [],
+  statics: [],
+  actors: [],
+  cloths: [],
+  transp: [],
+  bones: new Float32Array(MAXB * 3 * 4 * MAXROW),
+  rowUsed: new Uint8Array(MAXROW).fill(1, 0, 1), // row 0 is always the hero's
+  rowNew: new Uint16Array(MAXROW), // end of the dirty bone prefix in each row
+  drops: [],
+  t: 0,
+  frame: 0,
+  scaleMul: 1,
+  water: [-60, -30, 60, 150],
+  init(q) {
+    this.q = q;
+    this.Q = { ...QUALITY[q] };
+    const hq = (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
+    const P = this.P;
+    texturePrograms(P);
+    // programs with a C can throw pixels away (nets, dissolving bodies, ground that is becoming). The plain ones cannot, which lets phones skip everything hidden behind something else
+    P.skin = new Program('skin', VS_MAIN, FS_MAIN, hq + 'SKIN=1');
+    P.skinC = new Program('skinC', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1');
+    P.skinW = new Program('skinW', VS_MAIN, FS_MAIN, hq + 'SKIN=1 CUT=1 WND=1'); // a body with wounds on it (core/wounds.js)
+    Gore.programs(P);
+    P.inst = new Program('inst', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1');
+    P.instC = new Program('instC', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1 CUT=1 BORN=1');
+    P.sway = new Program('sway', VS_MAIN, FS_MAIN, hq + 'INST=1 SWAY=1');
+    P.swayC = new Program('swayC', VS_MAIN, FS_MAIN, hq + 'INST=1 SWAY=1 CUT=1 BORN=1');
+    P.plain = new Program('plain', VS_MAIN, FS_MAIN, hq + 'PLAIN=1');
+    P.plainC = new Program('plainC', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 CUT=1 BORN=1');
+    P.terr = new Program('terrain', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1');
+    P.terrC = new Program('terrainC', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1 CUT=1 BORN=1');
+    P.grI = new Program('grainI', VS_GRAIN, FS_GRAIN, 'INST=1');
+    P.grP = new Program('grainP', VS_GRAIN, FS_GRAIN, 'PLAIN=1');
+    P.silt = new Program('silt', VS_SILT, FS_GRAIN);
+    P.grT = new Program('grainT', VS_GRAIN, FS_GRAIN, 'TERRAIN=1');
+    P.cloth = new Program('cloth', VS_CLOTH, FS_MAIN, hq + 'CLOTH=1 CUT=1');
+    P.clothA = new Program('clothA', VS_CLOTH, FS_MAIN, hq + 'CLOTH=1 CUT=1 ART=1');
+    P.rclothA = new Program('rclothA', VS_CLOTH, FS_MAIN, 'REFL=1 CLOTH=1 ART=1');
+    P.rskin = new Program('rskin', VS_MAIN, FS_MAIN, 'REFL=1 SKIN=1');
+    P.rinst = new Program('rinst', VS_MAIN, FS_MAIN, 'REFL=1 INST=1');
+    P.rsway = new Program('rsway', VS_MAIN, FS_MAIN, 'REFL=1 INST=1 SWAY=1');
+    P.rplain = new Program('rplain', VS_MAIN, FS_MAIN, 'REFL=1 PLAIN=1');
+    P.rcloth = new Program('rcloth', VS_CLOTH, FS_MAIN, 'REFL=1 CLOTH=1');
+    P.dskin = new Program('dskin', VS_MAIN, FS_DEPTH, 'DEPTH=1 SKIN=1');
+    P.dinst = new Program('dinst', VS_MAIN, FS_DEPTH, 'DEPTH=1 INST=1');
+    P.dsway = new Program('dsway', VS_MAIN, FS_DEPTH, 'DEPTH=1 INST=1 SWAY=1');
+    P.dplain = new Program('dplain', VS_MAIN, FS_DEPTH, 'DEPTH=1 PLAIN=1');
+    P.dcloth = new Program('dcloth', VS_CLOTH, FS_DEPTH, 'DEPTH=1');
+    P.spr = new Program('sprites', VS_SPR, FS_SPR);
+    P.amb = new Program('ambient', VS_AMB, FS_SPR);
+    P.trail = new Program('trail', VS_TRAIL, FS_TRAIL);
+    P.fxm = new Program('fxm', VS_FXM, FS_FXM);
+    P.veil = new Program(
+      'veil',
+      VS_CLOTH.replace('out vec2 vU;', 'out vec2 vU;out vec3 vNw;').replace('vN=vec3(0,0,1);', 'vN=n;'),
+      FS_VEIL,
+      'VEIL=1',
+    );
+    P.sky = new Program('sky', VS_SKY, FS_SKY);
+    P.env = new Program('env', FSV, FS_ENV);
+    P.water = new Program('water', VS_WATER, FS_WATER, hq + 'WATER=1');
+    P.rip = new Program('ripple', FSV, FS_RIPPLE);
+    P.vol = new Program('vol', FSV, FS_VOL, 'STEPS=' + this.Q.steps + (this.Q.hq ? ' GLOW=1' : ''));
+    if (this.Q.hq) P.ao = new Program('ao', FSV, FS_AO);
+    P.occ = new Program('contact', VS_OCC, FS_OCC);
+    P.comp = new Program('comp', FSV, FS_COMP);
+    if (this.Q.taa) P.taa = new Program('taa', FSV, FS_TAA, this.Q.hq ? 'HQ=1' : '');
+    P.vblur = new Program('vblur', FSV, FS_VBLUR);
+    P.down = new Program('down', FSV, FS_DOWN);
+    P.up = new Program('up', FSV, FS_UP);
+    P.grade = new Program('grade', FSV, FS_GRADE);
+    P.fxaa = new Program('fxaa', FSV, FS_FXAA);
+    this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
+    this.initSea();
+    this.shD = new Target(this.Q.sh, this.Q.sh, { color: false, depth: 'shadow' });
+    this.vis = texture({ w: 1, h: 1, d: 1, target: gl.TEXTURE_3D, ifmt: gl.R8, fmt: gl.RED, type: gl.UNSIGNED_BYTE, data: new Uint8Array([255]) });
+    this.vLo = [-50, 0, -50];
+    this.vSz = [100, 40, 100];
+    this.hgt = texture({ w: 1, h: 1, ifmt: gl.R16F, fmt: gl.RED, type: gl.FLOAT, data: new Float32Array([-0.1]) });
+    this.hr = [-50, -50, 100, 100];
+    const f = { ifmt: caps.half ? gl.RGBA16F : gl.RGBA8 };
+    this.ripA = new Target(this.Q.rip, this.Q.rip, { color: f });
+    this.ripB = new Target(this.Q.rip, this.Q.rip, { color: f });
+    for (const t of [this.ripA, this.ripB]) {
+      t.bind();
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    this.rr = [0, 0, 26, 0];
+    this.emptyVao = gl.createVertexArray();
+    const c = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, c);
+    gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 7, caps.half ? gl.RGBA16F : gl.RGBA8, 64, 64);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    this.env = { t: c, target: gl.TEXTURE_CUBE_MAP };
+    this.grey = texture({ w: 1, h: 1, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array([225, 0, 0, 128]) });
+    this.black = texture({ w: 1, h: 1, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array([0, 0, 0, 255]) });
+  },
+  // paint the textures the first time anything is drawn: by then every program has had time to compile
+  warm() {
+    if (!TEX.det) makeTextures(this.Q.det, this.P);
+  },
+  allPrograms() {
+    return Object.values(this.P);
+  },
+  resize(cw, ch) {
+    // cw,ch: canvas backing size
+    const s = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
+      w = max(64, round(cw * s)),
+      h = max(64, round(ch * s));
+    if (this.main && this.main.w === w && this.main.h === h && this.cw === cw && this.ch === ch) return;
+    this.cw = cw;
+    this.ch = ch;
+    this._rf = 0;
+    for (const k of ['main', 'comp', 'ldr', 'vol', 'vol2', 'refl', 'occ', 'hisA', 'hisB']) this[k] && this[k].free();
+    (this.chain || []).forEach(t => t.free());
+    this.main = new Target(w, h, { depth: 'tex' });
+    this.comp = new Target(w, h);
+    this.ldr = new Target(w, h, { color: { ifmt: gl.RGBA8 } });
+    this.hisA = this.hisB = null;
+    this.hisOk = 0;
+    if (this.Q.taa) {
+      this.hisA = new Target(w, h);
+      this.hisB = new Target(w, h);
+      this.dual = this.resolveTargets();
+    }
+    this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
+    this.vol = new Target(w / this.Q.vd, h / this.Q.vd);
+    this.vol2 = new Target(w / this.Q.vd, h / this.Q.vd);
+    this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
+    this.chain = [];
+    let a = w,
+      b = h;
+    for (let i = 0; i < 6; i++) {
+      a = max(2, a >> 1);
+      b = max(2, b >> 1);
+      this.chain.push(new Target(a, b));
+    }
+  },
+  // Once the composite has consumed main.c, the original scene colour is
+  // dead. Write the resolved image there AND into the next history in one
+  // pass. Then mask off history before adding the transparent effects.
+  // The scene depth texture stays on the original FBO for sampling.
+  resolveTargets() {
+    const both = this.both = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
+    this.onlyColor = [gl.COLOR_ATTACHMENT0];
+    for (const t of [this.hisA, this.hisB]) {
+      t.bind();
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.main.c.t, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t.c.t, 0);
+      gl.drawBuffers(both);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        // Keep the single-output path available for limited drivers.
+        for (const target of [this.hisA, this.hisB]) {
+          target.bind();
+          gl.drawBuffers(this.onlyColor);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.c.t, 0);
+        }
+        return false;
+      }
+    }
+    return true;
+  },
+  setCamera(pos, look, up, fov, aspect) {
+    const c = (this.cam = this.cam || {});
+    c.pos = pos;
+    c.look = look;
+    c.fov = fov;
+    c.near = 0.12;
+    c.far = 260;
+    c.P = m4persp(fov, aspect, c.near, c.far);
+    c.V = m4look(pos, look, up);
+    c.VP = m4mul(c.P, c.V);
+    c.I = m4inv(c.VP);
+    c.fwd = vnorm(vsub(look, pos));
+    c.right = vnorm(vcross(c.fwd, up));
+    c.up = vcross(c.right, c.fwd);
+    return c;
+  },
+  updateEnv() {
+    this.warm();
+    const F = [
+      [0, 0, -1, 0, -1, 0, 1, 0, 0],
+      [0, 0, 1, 0, -1, 0, -1, 0, 0],
+      [1, 0, 0, 0, 0, 1, 0, 1, 0],
+      [1, 0, 0, 0, 0, -1, 0, -1, 0],
+      [1, 0, 0, 0, -1, 0, 0, 0, 1],
+      [-1, 0, 0, 0, -1, 0, 0, 0, -1],
+    ];
+    const f = (this.envF = this.envF || gl.createFramebuffer());
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    const p = this.P.env.use();
+    this.common(p, [0, 1.5, 0]);
+    const l = p.u.uF.l;
+    for (let i = 0; i < 6; i++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, this.env.t, 0);
+      gl.viewport(0, 0, 64, 64);
+      gl.uniformMatrix3fv(l, false, F[i]);
+      fsTri();
+    }
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env.t);
+    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+  },
+  common(p, eye) {
+    p.set('uEye', eye)
+      .set('uT', this.t)
+      .set('uL', this.L)
+      .set('uLC', this.LC)
+      .set('uFogA', this.fogA)
+      .set('uFogB', this.fogB)
+      .set('uFogD', this.fogD)
+      .set('uCau', TEX.cau)
+      .set('uLev', this.lev)
+      .set('uLev2', this.lev2)
+      .set('uCur', sin(this.sway[0]), cos(this.sway[0]), this.sway[1], this.canopy);
+  },
+  lit(p, eye) {
+    this.common(p, eye);
+    const n = min(8, this.lights.length),
+      a = (this._pl = this._pl || new Float32Array(32)),
+      b = (this._pc = this._pc || new Float32Array(32));
+    for (let i = 0; i < n; i++) {
+      const l = this.lights[i];
+      a[i * 4] = l.p[0];
+      a[i * 4 + 1] = l.p[1];
+      a[i * 4 + 2] = l.p[2];
+      a[i * 4 + 3] = l.r;
+      b[i * 4] = l.c[0];
+      b[i * 4 + 1] = l.c[1];
+      b[i * 4 + 2] = l.c[2];
+      b[i * 4 + 3] = l.v === undefined ? 1 : l.v;
+    }
+    p.set('uPL', a)
+      .set('uPC', b)
+      .set('uPN', n)
+      .set('uEnv', this.env)
+      .set('uAmbU', this.ambU)
+      .set('uAmbD', this.ambD)
+      .set('uShD', this.shD.d)
+      .set('uMD', this.MD)
+      .set('uShT', 1 / this.Q.shS, 1 / this.Q.sh)
+      .set('uFrm', this.frm || 0)
+      .set('uRef', this.refl.c)
+      .set('uRes', this.main.w, this.main.h)
+      .set('uDet', TEX.det)
+      .set('uBall', this.ballA)
+      .set('uBn', this.ballN)
+      .set('uRing', this.rings)
+      .set('uRgC', this.ringC || [0.25, 0.95, 1])
+      .set('uWet', this.wet);
+    this.seaUniforms(p);
+  },
+  lightMatrix(lo, hi, res, snap) {
+    // ortho fit of a world box along the sea light
+    const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
+      v = m4look(vmad(c, this.L, 100), c, [0, 1, 0]);
+    let a = [1e9, 1e9, 1e9],
+      b = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < 8; i++) {
+      const p = m4pt(v, [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]);
+      for (let k = 0; k < 3; k++) {
+        a[k] = min(a[k], p[k]);
+        b[k] = max(b[k], p[k]);
+      }
+    }
+    return m4mul(m4ortho(a[0], b[0], a[1], b[1], -b[2] - 60, -a[2] + 5), v);
+  },
+  followMatrix(c, r, res) {
+    const v = m4look(this.L, [0, 0, 0], [0, 1, 0]),
+      p = m4pt(v, c),
+      s = (2 * r) / res;
+    const x = floor(p[0] / s) * s,
+      y = floor(p[1] / s) * s;
+    return m4mul(m4ortho(x - r, x + r, y - r, y + r, -p[2] - 40, -p[2] + 40), v);
+  },
+  mesh(p, m) {
+    p.set('uLo', m.lo).set('uExt', m.ext);
+  },
+  frustum(vp) {
+    const m = vp,
+      pl = [];
+    for (const [i, s] of [
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [2, 1],
+    ]) {
+      const a = m[3] + s * m[i],
+        b = m[7] + s * m[4 + i],
+        c = m[11] + s * m[8 + i],
+        d = m[15] + s * m[12 + i],
+        l = hypot(a, b, c);
+      pl.push([a / l, b / l, c / l, d / l]);
+    }
+    return pl;
+  },
+  vis_(pl, s) {
+    if (!s.c) return true;
+    const radius = s.drift ? s.restRadius + s.drift * abs(this.sway[1]) : s.rad;
+    for (const p of pl) if (p[0] * s.c[0] + p[1] * s.c[1] + p[2] * s.c[2] + p[3] < -radius) return false;
+    return true;
+  },
+  // what each pass of the last picture cost: [triangles, draw calls]
+  cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
+  tally(k, f) {
+    const t = Mesh.tris,
+      c = Mesh.calls;
+    f();
+    this.cost[k][0] = round(Mesh.tris - t);
+    this.cost[k][1] = Mesh.calls - c;
+  },
+  drawScene(pre, VP, eye, clip) {
+    // pre: '' main, 'r' reflection, 'd' depth
+    const pl = this.frustum(VP),
+      P = this.P,
+      Z = [0, 0, 0, 0];
+    // Only the part above the waterline survives the reflection shader.
+    if (pre === 'r') pl.push([0, 1, 0, -clip]);
+    let last = null;
+    const main = pre === '';
+    const use = p => {
+      p.use();
+      if (last !== p) {
+        last = p;
+        p.set('uVP', VP);
+        if (pre !== 'd') {
+          this.lit(p, eye);
+          if (p.u.uBorn) p.set('uBorn', Z).set('uBorn2', Z).set('uSilt', this.silt);
+          if (!p.materials) {
+            p.set('uMK', LAYER_K).set('uMT', LAYER_T);
+            p.materials = true;
+          }
+          Gore.ground(p);
+          if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
+          if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
+          p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
+          if (pre === 'r') p.set('uClipY', clip);
+        } else p.set('uT', this.t);
+      }
+      return p;
+    };
+    // actors first (front to back-ish), then world
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    for (const a of this.actors) {
+      if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
+      // Keep the original history slot even if this draw is rejected.
+      // The shadow and reflected eye use independent planes.
+      const owner = main ? (a.still ? 1 : this.follow(a)) : 0;
+      if (a.skin && !PoseBounds.visible(a, pl)) continue;
+      const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
+        cut = !main ? '' : G_ ? 'W' : a.mesh.cut || (a.dis && a.dis[0] > 0) ? 'C' : '',
+        p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
+        M = G_ || a.mesh;
+      if (G_ && main) G_.bind(p);
+      if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', 0);
+      else p.set('uM', a.m);
+      this.mesh(p, a.mesh);
+      if (main) p.set('uOwn', owner);
+      if (pre !== 'd')
+        p.set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
+          .set('uFlash', a.flash || Z)
+          .set('uDis', a.dis || Z)
+          .set('uTint', a.tint || [1, 1, 1])
+          .set('uEmC', a.emc || [1, 1, 1]);
+      const lo = !main || (a.copies && this.lodK < 0.5) ? 1 : 0;
+      if (a.two) gl.disable(gl.CULL_FACE);
+      if (a.copies)
+        for (let i = 0; i < a.copies; i++) {
+          p.set('uOff', i * a.stride);
+          M.draw(null, undefined, lo);
+        }
+      else M.draw(null, undefined, lo);
+      if (a.two) gl.enable(gl.CULL_FACE);
+    }
+    last = null;
+    if (main) Gore.solid(VP, eye);
+    gl.disable(gl.CULL_FACE);
+    for (const c of this.cloths) {
+      if (c.hide) continue;
+      const p = use(P[pre + 'cloth' + (c.art && pre !== 'd' ? 'A' : '')]);
+      p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && this.actors[0] ? this.actors[0]._id || 0 : 0).set('uFrm', 0);
+      if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
+      if (pre !== 'd')
+        p.set('uFx', 1, 1, 0.05, 0)
+          .set('uDis', c.dis || Z)
+          .set('uFlash', c.flash || Z);
+      c.draw();
+    }
+    if (pre === 'd') return;
+    this.drawGround(pre, pl, use);
+  },
+  ripples(cx, cz) {
+    const N = this.Q.rip,
+      S = this.rr[2],
+      px = S / N,
+      nx = round(cx / px) * px,
+      nz = round(cz / px) * px,
+      ox = (nx - this.rr[0]) / S,
+      oz = (nz - this.rr[1]) / S;
+    this.rr[0] = nx;
+    this.rr[1] = nz;
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    for (let k = 0; k < 2; k++) {
+      const d = (this._rd = this._rd || new Float32Array(32));
+      let n = 0;
+      if (k === 0)
+        for (const q of this.drops.splice(0, 8)) {
+          d[n * 4] = (q[0] - nx) / S + 0.5;
+          d[n * 4 + 1] = (q[1] - nz) / S + 0.5;
+          d[n * 4 + 2] = q[2] / S;
+          d[n * 4 + 3] = q[3];
+          n++;
+        }
+      this.ripB.bind(1);
+      this.P.rip
+        .use()
+        .set('uS', this.ripA.c)
+        .set('uOff', k ? 0 : ox, k ? 0 : oz)
+        .set('uD', d)
+        .set('uN', n)
+        .set('uE', 1 / N);
+      fsTri();
+      [this.ripA, this.ripB] = [this.ripB, this.ripA];
+    }
+  },
+  splash(x, z, r = 0.3, h = 0.1) {
+    if (this.drops.length < 40) this.drops.push([x, z, r, h]);
+  },
+  render(focus) {
+    const c = this.cam,
+      P = this.P;
+    this.frame++;
+    this.breath = 0.5 - 0.5 * cos(this.t * 0.8976); // seven seconds; the kelp's glow keeps this time
+    gl.disable(gl.BLEND);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST);
+    this.uploadBones();
+    this.tally('sea', () => this.stepGround(focus));
+    this.bodies(focus);
+    this.stepGlow(focus);
+    // 1 dynamic shadows
+    this.MD = this.followMatrix(focus, this.shR || 11, this.Q.sh);
+    this.shD.bind();
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.2, 2);
+    this.tally('shadow', () => this.drawScene('d', this.MD, c.pos));
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    // 2 water ripples and planar reflection
+    this.ripples(focus[0], focus[2]);
+    gl.enable(gl.DEPTH_TEST);
+    const S = m4();
+    S[5] = -1;
+    const eR = [c.pos[0], -c.pos[1], c.pos[2]],
+      V2 = m4mul(c.V, S),
+      VP2 = m4mul(c.P, V2);
+    if (!this.half || this.frame % 2 || !this._rf) {
+      this._rf = 1;
+      this.refl.bind(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.frontFace(gl.CW);
+      this.tally('refl', () => this.drawScene('r', VP2, eR, 0.0));
+      gl.frontFace(gl.CCW);
+      gl.disable(gl.CULL_FACE);
+      this.sky(m4inv(VP2), eR);
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, (this._da = this._da || [gl.DEPTH_ATTACHMENT]));
+    }
+    // 3 main pass, moved by a fraction of a pixel when pictures are being added up
+    const J = this.shake(c);
+    this.rims(c);
+    this.mvN = 0;
+    this.main.bind(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    this.tally('main', () => this.drawScene('', J.VP, c.pos));
+    gl.disable(gl.CULL_FACE);
+    this.sky(J.I, c.pos);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const w = P.water.use();
+    this.lit(w, c.pos);
+    w.set('uVP', J.VP)
+      .set('uRect', this.water)
+      .set('uRef', this.refl.c)
+      .set('uHgt', this.hgt)
+      .set('uHR', this.hr)
+      .set('uHgt2', this.hgt2 || this.hgt)
+      .set('uHR2', this.hr2 || this.hr)
+      .set('uHgtK', this.hgtK || 0)
+      .set('uRip', this.ripA.c)
+      .set('uRR', this.rr)
+      .set('uRes', this.main.w, this.main.h)
+      .set('uRefOn', 1)
+      .set('uRain', this.rain);
+    Gore.water(w);
+    gl.bindVertexArray(this.emptyVao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
+    // 4 contact shade, then volumetric light
+    gl.disable(gl.DEPTH_TEST);
+    this.drawContact(J);
+    this.vol.bind(1);
+    const v = P.vol.use();
+    this.lit(v, c.pos);
+    v.set('uZ', this.main.d)
+      .set('uIVP', J.I)
+      .set('uJ', (this.frame % 8) / 8)
+      .set('uGod', this.god)
+      .set('uMist', this.mist)
+      .set('uShaft', this.shaft);
+    this.siltUniforms(v);
+    fsTri();
+    this.vol2.bind(1);
+    P.vblur.use().set('uV', this.vol.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
+    fsTri();
+    this.comp.bind(1);
+    P.comp.use().set('uC', this.main.c).set('uO', this.occ.c).set('uV', this.vol2.c).set('uZ', this.main.d).set('uNF', c.near, c.far);
+    fsTri();
+    const color = this.addUp(c, J);
+    // 5 transparent layers: sprites, trails, veils
+    for (const f of this.transp) f(c);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    // 6 bloom
+    let src = color;
+    this.chain.forEach((t, i) => {
+      t.bind(1);
+      P.down
+        .use()
+        .set('uC', src)
+        .set('uFirst', i ? 0 : 1);
+      fsTri();
+      src = t.c;
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const K = [0, 0.75, 0.85, 0.95, 1, 1.1];
+    for (let i = 5; i > 0; i--) {
+      this.chain[i - 1].bind();
+      P.up.use().set('uC', this.chain[i].c).set('uK', K[i]);
+      fsTri();
+    }
+    gl.disable(gl.BLEND);
+    // 7 grade, antialias, present
+    this.ldr.bind(1);
+    const g = P.grade.use();
+    g.set('uC', color)
+      .set('uB', this.chain[1].c)
+      .set('uB2', this.chain[0].c)
+      .set('uZ', this.main.d)
+      .set('uNF', c.near, c.far)
+      .set('uExp', this.exp)
+      .set('uDof', this.dof)
+      .set('uSat', this.sat)
+      .set('uFade', this.fade)
+      .set('uHurt', this.hurt)
+      .set('uT', this.t)
+      .set('uAb', this.ab)
+      .set('uRad', this.rad);
+    g.set('uBK', 0.035).set('uHeat', this.heat).set('uCau', TEX.cau).set('uCon', this.con).set('uTs', this.tintS).set('uTh', this.tintH);
+    fsTri();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.cw, this.ch);
+    P.fxaa.use().set('uC', this.ldr.c).set('uSh', this.hisA && !this.noTaa ? 0.24 : 0.14);
+    fsTri();
+  },
+  // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other
+  rims(c) {
+    const D = (this.rimD = this.rimD || new Float32Array(6)),
+      C = (this.rimC = this.rimC || new Float32Array(6)),
+      s = vdot(this.L, c.right) >= 0 ? 1 : -1;
+    this.rimS = damp(this.rimS === undefined ? s : this.rimS, s, 2, 1 / 60);
+    const a = vnorm(vadd(vadd(vmul(c.fwd, 0.62), vmul(c.right, 0.85 * this.rimS)), [0, 0.55, 0])),
+      b = vnorm(vadd(vadd(vmul(c.fwd, 0.75), vmul(c.right, -0.95 * this.rimS)), [0, 0.12, 0]));
+    D.set(a);
+    D.set(b, 3);
+    for (let i = 0; i < 3; i++) {
+      C[i] = (this.LC[i] * 0.8 + this.fogB[i] * 11) * this.rimK;
+      C[3 + i] = (this.fogB[i] * 6 + this.LC[i] * 0.08) * this.rimK;
+    }
+  },
+  shake(c) {
+    const J = (this._J = this._J || { VP: null, I: null, x: 0, y: 0 });
+    this.frm = 0;
+    if (!this.hisA || this.noTaa) {
+      J.VP = c.VP;
+      J.I = c.I;
+      J.x = J.y = 0;
+      return J;
+    }
+    const i = (this.frame % 8) + 1,
+      ha = (n, b) => {
+        let f = 1,
+          r = 0;
+        for (; n > 0; n = floor(n / b)) r += (f /= b) * (n % b);
+        return r;
+      };
+    J.x = (ha(i, 2) - 0.5) / this.main.w;
+    J.y = (ha(i, 3) - 0.5) / this.main.h;
+    const P = c.P.slice();
+    P[8] -= 2 * J.x;
+    P[9] -= 2 * J.y;
+    J.VP = m4mul(P, c.V);
+    J.I = m4inv(J.VP);
+    this.frm = (this.frame % 8) * 0.618;
+    return J;
+  },
+  // how a body moved since the last picture, as a matrix from here to there, so that its pixels can be found again. Returns the number its pixels carry
+  mvA: new Float32Array(16 * 12),
+  mvN: 0,
+  follow(a) {
+    if (!this.hisA || this.noTaa) return 0;
+    const M = (this._fm = this._fm || new Float32Array(12)),
+      B = this.bones;
+    if (a.skin) for (let i = 0, r = (a.row * MAXB + (a.b0 || 0)) * 12; i < 12; i++) M[i] = B[r + i];
+    else for (let i = 0; i < 12; i++) M[i] = a.m[(i % 4) * 4 + ((i / 4) | 0)];
+    const L = a._pm || (a._pm = new Float32Array(13));
+    let id = 0;
+    if (L[12] === this.frame - 1 && this.mvN < 12 && hypot(M[3] - L[3], M[7] - L[7], M[11] - L[11]) < 0.8) {
+      // before * inverse(now)
+      const [a0, a1, a2, , b0, b1, b2, , c0, c1, c2] = M,
+        A = b1 * c2 - b2 * c1,
+        E = b2 * c0 - b0 * c2,
+        F = b0 * c1 - b1 * c0,
+        d = a0 * A + a1 * E + a2 * F;
+      if (abs(d) > 1e-6) {
+        const k = 1 / d,
+          I = [A * k, (a2 * c1 - a1 * c2) * k, (a1 * b2 - a2 * b1) * k, E * k, (a0 * c2 - a2 * c0) * k, (a2 * b0 - a0 * b2) * k, F * k, (a1 * c0 - a0 * c1) * k, (a0 * b1 - a1 * b0) * k],
+          o = this.mvN++ * 16,
+          m = this.mvA;
+        for (let r = 0; r < 3; r++) {
+          let t = L[r * 4 + 3];
+          for (let q = 0; q < 3; q++) {
+            const v = L[r * 4] * I[q] + L[r * 4 + 1] * I[3 + q] + L[r * 4 + 2] * I[6 + q];
+            m[o + q * 4 + r] = v;
+            t -= v * M[q * 4 + 3];
+          }
+          m[o + 12 + r] = t;
+          m[o + r * 4 + 3] = 0;
+        }
+        m[o + 15] = 1;
+        id = this.mvN / 32;
+      }
+    }
+    L.set(M);
+    L[12] = this.frame;
+    a._id = id;
+    return id;
+  },
+  addUp(c, J) {
+    if (!this.hisA || this.noTaa) return this.comp.c;
+    const cut = !this._pVP || vdist(this._pE, c.pos) > 2.5 || vdot(this._pF, c.fwd) < 0.6; // a cut in the film: start afresh
+    this.hisB.bind(!this.dual);
+    if (this.dual) {
+      gl.drawBuffers(this.both);
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.both);
+    }
+    this.P.taa
+      .use()
+      .set('uC', this.comp.c)
+      .set('uH', this.hisA.c)
+      .set('uZ', this.main.d)
+      .set('uRe', m4mul(this._pVP || c.VP, J.I))
+      .set('uIVP', J.I)
+      .set('uPVP', this._pVP || c.VP)
+      .set('uMv', this.mvA)
+      .set('uJit', J.x, J.y)
+      .set('uK', this.hisOk && !cut ? this.Q.taa : 0);
+    fsTri();
+    this.hisOk = 1;
+    [this.hisA, this.hisB] = [this.hisB, this.hisA];
+    if (this.dual) gl.drawBuffers(this.onlyColor);
+    else {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.hisA.f);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.comp.f);
+      gl.blitFramebuffer(0, 0, this.comp.w, this.comp.h, 0, 0, this.comp.w, this.comp.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.comp.f);
+    }
+    this._pVP = c.VP;
+    this._pE = c.pos.slice();
+    this._pF = c.fwd.slice();
+    return this.dual ? this.main.c : this.comp.c;
+  },
+  sky(I, eye) {
+    const p = this.P.sky.use();
+    this.common(p, eye);
+    p.set('uIVP', I).set('uK', this.skyK);
+    fsTri();
+  },
+  // ───── bone rows: every skinned creature owns one line of the bone texture, MAXB bones long. Take it when it is made, free it when it is gone
+  takeRow() {
+    for (let r = 1; r < MAXROW; r++)
+      if (!this.rowUsed[r]) {
+        this.rowUsed[r] = 1;
+        this.rowNew[r] = MAXB;
+        this.bones.fill(0, r * MAXB * 12, (r + 1) * MAXB * 12); // so nothing of the last owner shows before the first pose
+        return r;
+      }
+    console.warn('no bone row left');
+    return -1;
+  },
+  freeRow(r) {
+    if (r > 0) this.rowUsed[r] = 0;
+  },
+  rowsFree() {
+    let n = 0;
+    for (let r = 1; r < MAXROW; r++) if (!this.rowUsed[r]) n++;
+    return n;
+  },
+  uploadBones() {
+    // Skip unused tails of short rigs. Coalesce adjacent rows with a
+    // similar width. UNPACK_ROW_LENGTH keeps the original CPU stride.
+    const D = this.rowNew;
+    let active = false, strided = false;
+    for (let a = 0; a < MAXROW;) {
+      if (!D[a]) { a++; continue; }
+      if (!active) {
+        gl.activeTexture(gl.TEXTURE15);
+        gl.bindTexture(gl.TEXTURE_2D, this.boneTex.t);
+        active = true;
+      }
+      let width = D[a], b = a + 1;
+      while (b < MAXROW && D[b] && (D[b] <= MAXB / 2) === (width <= MAXB / 2)) width = max(width, D[b++]);
+      if (!strided && b > a + 1 && width < MAXB) {
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, MAXB * 3);
+        strided = true;
+      }
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, width * 3, b - a, gl.RGBA, gl.FLOAT, this.bones, a * MAXB * 12);
+      D.fill(0, a, b);
+      a = b;
+    }
+    if (strided) gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+  },
+  setBone(row, i, q, p, b) {
+    // rotation q about bind point b, moved to p
+    if (this.rowNew[row] <= i) this.rowNew[row] = i + 1;
+    const o = (row * MAXB + i) * 12,
+      B = this.bones,
+      x = q[0],
+      y = q[1],
+      z = q[2],
+      w = q[3],
+      m0 = 1 - 2 * (y * y + z * z),
+      m1 = 2 * (x * y - w * z),
+      m2 = 2 * (x * z + w * y),
+      m3 = 2 * (x * y + w * z),
+      m4_ = 1 - 2 * (x * x + z * z),
+      m5 = 2 * (y * z - w * x),
+      m6 = 2 * (x * z - w * y),
+      m7 = 2 * (y * z + w * x),
+      m8 = 1 - 2 * (x * x + y * y);
+    B[o] = m0;
+    B[o + 1] = m1;
+    B[o + 2] = m2;
+    B[o + 3] = p[0] - (m0 * b[0] + m1 * b[1] + m2 * b[2]);
+    B[o + 4] = m3;
+    B[o + 5] = m4_;
+    B[o + 6] = m5;
+    B[o + 7] = p[1] - (m3 * b[0] + m4_ * b[1] + m5 * b[2]);
+    B[o + 8] = m6;
+    B[o + 9] = m7;
+    B[o + 10] = m8;
+    B[o + 11] = p[2] - (m6 * b[0] + m7 * b[1] + m8 * b[2]);
+  },
+};

@@ -263,7 +263,7 @@ const Governor = {
     if (s.skip < w.skip && work * 1000 > P * 0.75) return 1e9; // script would not be done in time
     // By the card's own word there is room: at once, nearly. It has slowed itself down to the work it has, so when it says no that is not certain either, and it is tried after a while
     const sure = card && (card * this.cost(s)) / this.cost(w) < P * 0.8;
-    return max(this.warm, sure ? 4 : 8) * 2 ** this.fails;
+    return max(this.warm, sure ? 4 : 8 * 2 ** this.fails); // (what failed before was tried without knowing)
   },
   up() {
     const skip = this.now.skip;
