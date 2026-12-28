@@ -323,7 +323,7 @@ uniform int uCut;
 #define PART(n) true
 #endif
 #ifdef BORN
-in float vQ;uniform vec4 uBorn;uniform vec4 uBorn2;uniform vec3 uSilt;
+in float vQ;uniform vec4 uBorn;uniform vec4 uBorn2;uniform vec2 uBorn3;uniform vec3 uSilt;
 // the chart draws itself on new ground: a line for every depth, a heavier one for every fifth
 float isoline(float v,float px){float w=fwidth(v)*px;return (1.-smoothstep(w*.4,w,abs(fract(v+.5)-.5)))*smoothstep(.45,.12,w);}
 #endif
@@ -425,23 +425,24 @@ void main(){
  #ifdef BORN
  // it condenses out of the haze along veins, the veins close to a figure of sand, and a seam of the lantern's gold runs over that and leaves the real thing behind
  vec3 gold=vec3(0.);
- if(vQ<2.1){vec3 b3=vB*(1./max(vL.y,.4)),an=abs(n0);int ax=an.x>an.y&&an.x>an.z?0:an.y>an.z?1:2;vec2 bu=ax==0?b3.zy:ax==1?b3.xz:b3.xy;
+ if(vQ<2.1){vec3 lan=(vP-uPL[0].xyz)*uBorn3.y;float seen=uBorn3.x*exp(-dot(lan,lan)); // the drawing is brightest where the lantern falls
+  vec3 b3=vB*(1./max(vL.y,.4)),an=abs(n0);int ax=an.x>an.y&&an.x>an.z?0:an.y>an.z?1:2;vec2 bu=ax==0?b3.zy:ax==1?b3.xz:b3.xy;
   if(vQ<1.7){float v1=abs(texture(uCau,bu*.33+.17).b*2.-1.),v2=abs(texture(uCau,bu.yx*.87).a*2.-1.);
    // every picture has other pixels of it, and the pictures are added up
    float big=texture(uCau,bu*.21+.4).b,e=vQ*1.5-.06-(min(v1*1.5+v2*.55,1.)*.70+fract(ign(gl_FragCoord.xy)+uFrm)*.32);if(e<0.)discard;
-   float q=vQ+(big-.5)*.55+(v1-.25)*.10,w=max(.013,fwidth(vQ)*1.3),seam=exp(-(q-.90)*(q-.90)/(w*w)),raw=1.-smoothstep(.875,.92,q);
+   float q=vQ+(big-.5)*.55+(v1-.25)*.10,w=max(.013,fwidth(vQ)*1.3)*mix(2.4,1.,uBorn3.x),seam=exp(-(q-.90)*(q-.90)/(w*w)),raw=1.-smoothstep(.875,.92,q);
    vec4 sa=texture(uDet,vec3(bu*.8,1.));vec2 st=(sa.xy*2.-1.)*1.3;vec3 ns=normalize(n0+(ax==0?vec3(0.,st.y,st.x):ax==1?vec3(st.x,0.,st.y):vec3(st,0.)));
    alb=mix(alb,uSilt*(.55+.9*sa.b)*(1.15-.5*v2),raw);rough=mix(rough,.95,raw);metal*=1.-raw;em*=1.-raw;sss*=1.-raw;N=normalize(mix(N,vR*ns,raw));
-   float warm=exp(-abs(q-.90)*(q>.90?9.:16.));gold=uBnC*(8.*seam*(.30+1.2*v2)+uBnC*.05+.24*warm+.30*exp(-e*7.)*raw)*uBorn2.y;}
-  if(uBorn2.y>0.&&uBorn.w>0.&&uBorn2.x>1.){float q0=(uBorn.z-distance(vP.xz,uBorn.xy)-max(vP.y,0.)*.35)/uBorn.w,ink=smoothstep(.85,1.05,vQ)*smoothstep(1.95,1.15,q0);
-   if(ink>.003){
+   float warm=exp(-abs(q-.90)*(q>.90?9.:16.));gold=uBnC*(8.*seam*seen*(.30+1.2*v2)+(uBnC*.05+.24*warm)*mix(.5,1.,seen)+.30*exp(-e*7.)*raw)*uBorn2.y;}
+  if(uBorn2.y>0.&&uBorn.w>0.&&uBorn2.x>1.){float q0=(uBorn.z-distance(vP.xz,uBorn.xy)-max(vP.y,0.)*.35)/uBorn.w,ink=smoothstep(.85,1.05,vQ)*smoothstep(mix(1.45,1.95,uBorn3.x),mix(.95,1.15,uBorn3.x),q0);
+   if(ink*seen>.003){float soft=mix(3.2,1.,uBorn3.x);
    // on what stands there the gold stays in a few long veins, and cools. Too thin for a pixel, they are fainter for it
-   float n1=texture(uCau,bu*.105+.63).b*2.-1.,w1=max(fwidth(n1)*.8,.012),l=exp(-n1*n1/(w1*w1))*min(1.,.045/w1);
+   float n1=texture(uCau,bu*.105+.63).b*2.-1.,w1=max(fwidth(n1)*.8,.012)*soft,l=exp(-n1*n1/(w1*w1))*min(1.,.045/w1);
    #ifdef TERRAIN
    // level ground is drawn like a chart for a moment, with a line for every depth
-   l=mix(l,isoline(vP.y*12.5,1.)*.25+isoline(vP.y*2.5,1.4)*.8,smoothstep(.72,.90,Ng.y));
+   l=mix(l,isoline(vP.y*12.5,soft)*.25+isoline(vP.y*2.5,1.4*soft)*.8,smoothstep(.72,.90,Ng.y));
    #endif
-   float hot=exp(-abs(q0-1.05)*6.);gold+=uBnC*mix(uBnC*1.2,vec3(1.),hot)*(l*(.6+2.6*hot))*ink*ink;}}}
+   float hot=exp(-abs(q0-1.05)*6.);gold+=uBnC*mix(uBnC*1.2,vec3(1.),hot)*(l*(.6+mix(1.,2.6,uBorn3.x)*hot))*ink*ink*seen/soft;}}}
  #endif
  // dissolve: matter turns to rising water
  #ifdef CUT

@@ -282,12 +282,30 @@ const held = App.frame;
   for (let i = 0; i < 90; i++) { const a = Governor.begin(); if (a) Governor.end(a); }
   check(Governor.x === null, 'believed a clock that says more than there was');
   gl.getQueryParameter = gq; gl.getParameter = gp;
-  const fs = gl.fenceSync, gs = gl.getSyncParameter, sig = gl.SIGNALED, t0 = now;
-  gl.fenceSync = () => ({}); gl.SIGNALED = 7; gl.getSyncParameter = () => (now += 3, now > t0 + 14 ? 7 : 0);
-  Governor.cards.length = 0; Governor.out = 0;
-  Governor.end(1);
-  for (let i = 0; i < 60 && !Governor.cards.length; i++) await new Promise(r => setTimeout(r, 5));
-  check(Governor.cards.length && Governor.cards[0][1] >= 12 && Governor.cards[0][1] < 20, 'fence not read: ' + JSON.stringify(Governor.cards));
+  // A fence is asked a few times in a turn and never more, however far behind the card is: every question holds up the game
+  const fs = gl.fenceSync, gs = gl.getSyncParameter, sig = gl.SIGNALED, st = setTimeout;
+  let doneAt = 0, questions = 0, timers = [];
+  gl.fenceSync = () => ({}); gl.SIGNALED = 7; gl.getSyncParameter = () => (questions++, now >= doneAt ? 7 : 0);
+  setTimeout = (f, ms) => (timers.push([now + ms, f]), timers.sort((a, b) => a[0] - b[0]), 0);
+  for (const [takes, slow] of [[5, 0], [11, 0], [16, 1], [40, 1], [400, 1]]) {
+    Governor.cards.length = 0; Governor.sync = null; Governor.k = 0; Governor.x = null; Governor.wait = 1e9; questions = 0; timers.length = 0;
+    let asked = 0, pictures = 0;
+    for (let i = 0; i < 300; i++) {
+      Governor.late = Governor.tight = slow;
+      const to = now + 1000 / 60;
+      const a = Governor.begin();
+      pictures++;
+      now += 4; // script
+      if (a) asked++, (doneAt = now + takes), Governor.end(a);
+      while (timers.length && timers[0][0] <= to) { const [t, f] = timers.shift(); now = Math.max(now, t); f(); }
+      now = to;
+    }
+    check(asked >= 5 && questions <= asked * (3 + takes / 16), `a card that takes ${takes} ms was asked ${questions} times about ${asked} pictures of ${pictures}`);
+    check(questions < (takes > 150 ? 230 : 110), `five seconds with ${questions} questions`);
+    const c = Governor.card();
+    check(takes > 150 ? c >= 150 : c >= takes - 0.01 && c < takes + 13, `a card that takes ${takes} ms seems to take ${c}`);
+  }
+  setTimeout = st; Governor.wait = 0; Governor.late = Governor.tight = 0; Governor.sync = null; Governor.cards.length = 0;
   gl.fenceSync = fs; gl.getSyncParameter = gs; gl.SIGNALED = sig;
 }
 // ── what he can read out to us

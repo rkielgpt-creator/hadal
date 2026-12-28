@@ -19,12 +19,12 @@ vec2 candle(vec2 q,float sd){float y=q.y*.5+.5,t=uT*1.7+sd*31.;q.x+=((texture(uC
 // ─── what stands: flames, glows, the smoke of chimneys. Written anew for every picture. Also the air's own drift (VS_AMB in shaders.js)
 const VS_SPR = `layout(location=0) in vec4 s_p;layout(location=1) in vec4 s_c;layout(location=2) in vec4 s_v;layout(location=3) in vec4 s_k;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;out vec2 vQ;out vec4 vC;flat out vec4 vK;out vec3 vW;
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q;vC=s_c;vK=s_k;vec3 r=uR,u=uU;float sx=s_p.w,sy=s_p.w;if(s_v.w>0.){vec3 f=normalize(uEye-s_p.xyz);vec3 d=s_v.xyz;float L=length(d);d/=max(L,1e-4);u=normalize(d-f*dot(d,f)+1e-5);r=cross(u,f);sy*=1.+s_v.w*L;}else{float a=s_k.y;r=uR*cos(a)+uU*sin(a);u=uU*cos(a)-uR*sin(a);}if(s_k.x==4.){u=vec3(0,1,0);r=normalize(cross(u,uEye-s_p.xyz));sy*=1.9;}
- if(s_k.x==5.){r=vec3(1,0,0);u=vec3(0,0,1);}
+ if(s_k.x==5.||s_k.x==10.){r=vec3(1,0,0);u=vec3(0,0,1);}
  vW=s_p.xyz+r*q.x*sx+u*q.y*sy;gl_Position=uVP*vec4(vW,1.);}`;
 const FS_SPR =
   GLSL_FX +
   `in vec2 vQ;in vec4 vC;flat in vec4 vK;in vec3 vW;out vec4 o;
-void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz-z)*(ty==2.||ty==3.?12.:3.),0.,1.);if(soft<=0.)discard;float a=0.;vec3 c=vC.rgb;float al=vC.a;
+void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_FragCoord.z),sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz-z)*(ty==2.||ty==3.||ty==11.?12.:ty==10.?7.:3.),0.,1.);if(soft<=0.)discard;float a=0.;vec3 c=vC.rgb;float al=vC.a;
  if(ty==0.){a=pow(max(1.-r,0.),2.2);}
  else if(ty==1.){vec2 u=vQ*.28+vec2(sd*7.3,sd*3.1);float n=texture(uCau,u+uT*.012).b*.6+texture(uCau,u*2.3-uT*.02).a*.4;a=smoothstep(1.,.15,r+(.5-n)*.9)*n*1.3;}
  else if(ty==2.){a=pow(max(1.-abs(vQ.x),0.),3.)*pow(max(1.-abs(vQ.y),0.),1.2)*2.;}
@@ -33,6 +33,10 @@ void main(){float ty=vK.x,sd=vK.w,life=vK.z;float r=length(vQ);float z=lz(gl_Fra
  else if(ty==5.){float q=r-life;a=(exp(-q*q*260.)+.35*exp(-abs(q)*9.)*step(q,0.))*step(r,1.);}
  else if(ty==6.){a=glare(vQ,sd,uT*.6)*1.15;}
  else if(ty==7.){float n=texture(uCau,vQ*.22+sd*5.).b;a=smoothstep(.85,.55,r+(.5-n)*.95);}
+ // what lies on the ground (src/game/finds.js): a reed of gold that stands over gear, the colours of mother of pearl lying on the ground, a glint
+ else if(ty==9.){float y=vQ.y*.5+.5,t=uT*1.3+sd*17.,w=(texture(uCau,vec2(sd*5.+vQ.x*.05,y*.35-t*.16)).b-.5)*1.4*y,x=abs(vQ.x+w)/(.14+.66*pow(1.-y,1.3)*smoothstep(0.,.06,y));a=exp(-x*x*2.2)*smoothstep(0.,.04,y)*pow(1.-y,.6)*(.6+.7*texture(uCau,vec2(vQ.x*.2+sd,y*.8-t*.42)).a);c=mix(c,vec3(dot(c,vec3(.5))),exp(-x*x*9.)*.5*(1.-y));}
+ else if(ty==10.){float n=texture(uCau,vQ*.16+sd*3.+uT*.008).b,m=texture(uCau,vQ*.34-uT*.014+sd).a,e=smoothstep(1.,.05,r);vec3 h=.55+.45*cos(TAU*(n*1.6+r*.7+uT*.05+vec3(0.,.33,.67)));a=e*e*(.16+1.5*smoothstep(.42,.75,n*.6+m*.5));c*=mix(vec3(1.),h*1.7,.6);}
+ else if(ty==11.){vec2 q=abs(vQ);a=exp(-dot(q,q)*26.)*1.6+.7*(exp(-q.x*34.)*pow(max(1.-q.y,0.),3.)+exp(-q.y*34.)*pow(max(1.-q.x,0.),3.));}
  else{float e=smoothstep(1.,.86,r)*smoothstep(.55,.95,r);a=e*.8+.9*smoothstep(.22,.05,length(vQ-vec2(-.38,.42)));}
  float dist=length(vW-uEye);float fg=exp(-pow(dist*uFogD*.45,1.2));a*=soft*smoothstep(.15,.7,dist);o=vec4(c*a*fg*(al>0.?al:1.),al*a*fg);}`;
 // ─── what flies. One fleck is six vectors, written once when it is born (FX.put in fx.js, which also says what each number means). From its age alone this works

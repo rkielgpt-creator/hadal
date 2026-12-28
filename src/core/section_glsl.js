@@ -318,8 +318,8 @@ GORE.f += `
     alb=mix(i0.rgb,mix(i1.rgb,i2.rgb,smoothstep(.4,1.,q)),smoothstep(i0.w*.6,i0.w*1.3+.004,d))*(.5+e.b)*(1.-Wa.w*.6*(1.-f));rough=clamp(Wb.x+(e.a-.5)*.3,.05,1.);wCoat=Wb.y;sss=Wb.z;Nf=normalize(nf+vec3(e.x-.5,e.y-.5,.5-e.x)*Wb.w*.6+vec3(f1.x,f1.y,-f1.x)*Wa.w*.7);}
    // light goes down a hole only so far
    ao*=mix(1.,.34,q);wSh*=mix(1.,.55,q*q);
-   if(i3.r+i3.b>.001&&uSw.z<=0.)wEm+=i3.rgb*q*q*(.35+.9*g.b)*(1.-.6*old)*(.12+2.6*smoothstep(-.16,.24,z.x+(q-.6)*.25));
-   if(ow.w>0.){float bt=max(.1,1.+ov.x*2.*(textureLod(uCau,vec2(uT*ov.y,float(uGR)*.37),0.).b-.5));wEm+=ow.rgb*bt*(lk==4.?.9:.42)*smoothstep(.35,1.,q+.3*z.x)*(.3+.7*g.b)*(1.-.6*old);}
+   if(i3.r+i3.b>.001&&uSw.z<=0.)wEm+=i3.rgb*(1.-.6*old)*mix(q*q*(.35+.9*g.b)*(.12+2.6*smoothstep(-.16,.24,z.x+(q-.6)*.25)),.45,wFar);
+   if(ow.w>0.){float bt=max(.1,1.+ov.x*2.*(textureLod(uCau,vec2(uT*ov.y,float(uGR)*.37),0.).b-.5));wEm+=ow.rgb*bt*(lk==4.?.9:.42)*mix(smoothstep(.35,1.,q+.3*z.x)*(.3+.7*g.b),.34,wFar)*(1.-.6*old);}
    if(uSw.z>0.){float h=uSw.z*sat01(.2+q)*(.35+.9*smoothstep(.14,.0,abs(z2.x+.3*z.y)));alb=mix(vec3(.05,.04,.034)*(.5+g.b),vec3(.02,.012,.01),q);wEm+=ghot(h*1.1)+vec3(.5,.05,.004)*h*h;sss=0.;rough=.8;wCoat=0.;}}
   else{ // the raw end of a small bit of the body: too small for a picture of its own. w: 0 at its rim, more towards its middle
    float q=vSc.w,lk=gt(int(uGC.w),9).x;vec3 an_=abs(Nf);vec2 P=an_.x>an_.y&&an_.x>an_.z?X.zy:an_.y>an_.z?X.xz:X.xy;vec4 fa=gt(int(uGC.w),0),fl=gt(int(uGC.w),1),dp=gt(int(uGC.w),2),g=gdt(${GORE_L('FLESH')},P,24.,pf);vec2 z=gn(P*5.,pf*5.),z2=gn(P*19.,pf*19.);
@@ -328,12 +328,19 @@ GORE.f += `
    if(lk==4.){alb*=.25+.75*smoothstep(.12,.0,q);}
    if(uSw.z>0.){float h=uSw.z*sat01(.25+q*.9+z.y)*(.35+.9*smoothstep(.14,.0,abs(z2.x+.3*z.y)));alb=mix(vec3(.05,.04,.034)*(.5+g.b),vec3(.02,.012,.01),q);wEm+=ghot(h*1.1)+vec3(.5,.05,.004)*h*h;sss=0.;rough=.8;}
    else if(wetst){vec3 b=gblood(P*1.7,pf);alb*=mix(vec3(1.),b/max(b.r,1e-3),.55*smoothstep(.1,.5,k)*op);alb=mix(alb,b*1.3,smoothstep(.45,.75,k)*op*.9);rough=mix(rough,.1,k);wCoat=.5+.5*k;wCn=.3;}}
+  // What is finer than a point of the picture is not drawn there but meant, as with a broad brush: from afar the lip is one dark line, the wall one even tone, and the relief is gone.
+  // Drawn as it is, each point would show another bit of it in every picture, and all of it would twinkle (tests/flicker.mjs, grain)
+  if(wFar>0.&&uSw.z<=0.){
+   if(sk==3){alb=mix(alb,uGB.rgb*.3+own*.22,.94*wFar);wCoat*=1.-.85*wFar;rough=mix(rough,.6,wFar);sss*=1.-wFar;}
+   else if(sk==7){vec3 me=mix(gt(int(uGC.w),0).rgb,gt(int(uGC.w),1).rgb,.6);alb=mix(alb,me*.75,.9*wFar);wCoat*=1.-.85*wFar;ao=mix(ao,.7,.8*wFar);wSh=mix(wSh,vec3(.8),.8*wFar);}
+   else if(sk==1)wCoat*=1.-.6*wFar;
+   Nf=normalize(mix(Nf,nf,.85*wFar));}
   N=normalize(vR*Nf);
   // From where the player stands a cut is a few pixels in a dark room. So what is newly laid open gives a little light back by itself, more of it the further off one is, and less
   // as it dries; from near by it is only lit
-  if(sk!=2&&uSw.z<=0.){float far=smoothstep(1.4,4.2,dist);wEm+=alb*(1.-metal)*mix(.05,.34,far)*(1.-.45*old);
+  if(sk!=2&&uSw.z<=0.){float far=smoothstep(1.4,4.2,dist);wEm+=alb*(1.-metal)*mix(.05,.34,far)*(1.-.45*old)*(sk==3?1.-wFar:1.);
    // and whoever has a light of his own in him (INSIDE.own) shows it there
-   if(sk==1||sk==3){vec4 ow=gt(int(uGC.w),11),ov=gt(int(uGC.w),12);if(ow.w>0.)wEm+=alb*ow.rgb*(sk==1?mix(.5,1.5,far):.4)*max(.1,1.+ov.x*2.*(textureLod(uCau,vec2(uT*ov.y,float(uGR)*.37),0.).b-.5))*(1.-.6*old);}}
+   if(sk==1||sk==3){vec4 ow=gt(int(uGC.w),11),ov=gt(int(uGC.w),12);if(ow.w>0.)wEm+=alb*ow.rgb*(sk==1?mix(.5,1.5,far):.4-.4*wFar)*max(.1,1.+ov.x*2.*(textureLod(uCau,vec2(uT*ov.y,float(uGR)*.37),0.).b-.5))*(1.-.6*old);}}
   // the light that is taken as white
   if(uSw.w>0.){vec3 df=alb*(1.-metal)*uSw.w,am=mix(uAmbD,uAmbU,N.y*.5+.5);float vs=visAt(vP+Ng*.25),nl=dot(N,uL),lw=dot(uLC,vec3(.333));wEm+=df*(max(scW(am),-am*.9)*(.18+.82*vs)*ao);
    if(nl>-.2){float s0=shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy);if(s0>0.)wEm+=df*max(scW(uLC),-uLC*.9)*s0*cookie(vP)*sat01(nl*.8+.2)*.32;}}
