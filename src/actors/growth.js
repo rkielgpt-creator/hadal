@@ -169,8 +169,8 @@ const Growth = {
       const f = d && d.foe;
       if (!f || f.paid) return;
       f.paid = 1;
-      const b = Bestiary.defs[f.kindName];
-      this.earn(f.nacre !== undefined ? f.nacre : b && b.nacre !== undefined ? b.nacre : 25);
+      const b = Bestiary.defs[f.kindName], n = this.earn(f.nacre !== undefined ? f.nacre : b && b.nacre !== undefined ? b.nacre : 25);
+      if (n) Finds.pearls(f.core ? f.core() : f.pos, n, 0.35);
       this.fire('kill', d);
     });
     Bus.on('rest', () => {
