@@ -297,10 +297,11 @@ in vec2 vU;uniform vec4 uCl;
 #ifdef ART
 uniform sampler2D uArt;uniform sampler2D uArt2;
 #endif
-#ifdef SKIN
 uniform float uNear; // whoever is at him just now stands out a little: more of the edge light, and of the lantern (act.near)
+#ifdef SKIN
+#define AT_HIM(k) (1.+k*uNear)
 #else
-#define uNear 0.
+#define AT_HIM(k) 1.
 #endif
 uniform sampler2DArray uDet;uniform float uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash[2];uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform vec4 uWay[2];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
@@ -505,7 +506,7 @@ ${GORE.g}
  if(thr>0.){float sb=shadowAt(vP+uL*.30,Ng,1.,gl_FragCoord.xy);float bk=max(-nl,0.);float t=clamp(dot(-V,uL),0.,1.),t2=t*t,t4=t2*t2;col+=uLC*ck*sb*alb*thr*(.42*bk+1.5*(t4*t4*t2)*bk+.10);}
  #endif
  // local lights
- if(PART(8))for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w,ne=i==0?1.+.5*uNear:1.;r*=ne;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=ne/(d2+.09);float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);at*=wn*wn;
+ if(PART(8))for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w,ne=i==0?AT_HIM(.5):1.;r*=ne;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=ne/(d2+.09);float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);at*=wn*wn;
    #ifdef WND
    at*=i==0?wSh.y:wSh.z;
    #endif
@@ -551,9 +552,9 @@ ${GORE.g}
  #ifndef REFL
  #if defined(SKIN)||defined(CLOTH)
  // two lights that follow the camera round behind the subject, where the bright water is: they draw the outline of whatever is alive
- {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*(1.+.6*uNear)*(.30+.70*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
+ {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*AT_HIM(.6)*(.30+.70*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
   col+=LT(uRimC[i])*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
-  col+=uFx.z*(1.+.6*uNear)*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
+  col+=uFx.z*AT_HIM(.6)*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
  #else
  if(uFx.z>0.)col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
  #endif

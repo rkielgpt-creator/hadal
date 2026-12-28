@@ -333,11 +333,13 @@ async function BUDGET(o) {
       const names = new Map(Object.entries(Assets.all).map(([k, v]) => [v, k]));
       let pass = '', T = Mesh.tris, by = 0;
       W.triangles = {};
+      W['triangles in the shadows'] = {};
+      const own = (n, id) => pass === 'main' ? blame('triangles', n, id) : pass === 'shadow' && blame('triangles in the shadows', n, id);
       // whatever draws without a Mesh counts its own (undergrowth, fish, skin with wounds in it): those go by the line that says so
-      Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass === 'main' && !by) blame('triangles', v - T, line()); T = v; } });
+      Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass && !by) own(v - T, line()); T = v; } });
       R.tally = function (k, f) { const was = pass; pass = k; rt.call(this, k, f); pass = was; };
-      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; if (pass === 'main') blame('triangles', T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
-      M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; if (pass === 'main') blame('triangles', T - t, 'ground, in squares'); };
+      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
+      M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; own(T - t, 'ground, in squares'); };
     }
     for (let i = 0; i < Math.min(N, 300); i++) {
       hands();
