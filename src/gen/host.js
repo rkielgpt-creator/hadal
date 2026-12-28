@@ -1,7 +1,7 @@
 // ───────────────────────── where the generator runs: in a worker when it can, otherwise in slices on the main thread ─────────────────────────
 // The worker is made from the page's own scripts (fetched, or read out of the page in the one-file edition), folded into one piece,
 // because that works from a folder, from the web, offline, and where evaluating text is forbidden. Same code, same ground, either way.
-const GEN_FILES = /(^|\/)(core\/(math|registry)|gen\/(?!host)[\w-]+|regions\/[\w-]+|rooms\/[\w-]+)(\.js)?($|\?)/;
+const GEN_FILES = /(^|\/)(core\/(math|registry)|gen\/(?!host)[\w-]+|regions\/[\w-]+|rooms\/[\w-]+|climes\/[\w-]+)(\.js)?($|\?)/;
 const Gen = {
   w: null,
   up: null, // promise of a worker that answers, or of null

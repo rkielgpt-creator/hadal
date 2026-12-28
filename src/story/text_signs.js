@@ -647,3 +647,15 @@ Story.add({ who: '', on: 'read', fixed: 1 }, [
     text: 'PLEASE WHISTLE BEFORE YOU COME UP.\nOur neighbours always whistle. If you don’t, we’ll know that you aren’t one.',
   },
 ]);
+
+// ── at the foot of the great sights, which are seen from two hundred metres (src/climes)
+Story.add({ who: '', on: 'read', fixed: true }, [
+  { id: 'kelp.pens.sight', where: 'kelp', kind: 'tag', title: 'Tied to the foot of the great quill', text: 'It’s been dipped.\nWe’re all waiting for the first word. Please don’t stand where the page might be.' },
+  { id: 'kelp.glass.sight', where: 'kelp', kind: 'slate', title: 'Hung on the great glass', text: 'She holds one note, and all the others tune themselves to her.\nIf she ever stops, don’t be the next one to make a sound.' },
+  { id: 'parish.chalk.sight', where: 'parish', kind: 'chalk', title: 'Chalk beside the great door', text: 'We knocked for nine years.\nThen something knocked back, from this side.' },
+  { id: 'parish.wrecks.sight', where: 'parish', kind: 'brass', title: 'A ship’s plate', text: 'SHE WENT DOWN LIKE ALL THE OTHERS.\nIn the morning she was standing like this. We think that she’s changed her mind.' },
+  { id: 'vents.quarry.sight', where: 'vents', kind: 'brass', title: 'A plate under the great bell', text: 'WE DID NOT CAST THIS ONE.\nIt was here when we came, and it was still warm.' },
+  { id: 'vents.tar.sight', where: 'vents', kind: 'post', title: 'Nailed to the leg of the tower', text: 'DO NOT PUT IT OUT.\nUnderneath, much older, “We did, once. Everything came to see why.”' },
+  { id: 'shoal.pans.sight', where: 'shoal', kind: 'slate', title: 'The salt foreman’s slate', text: 'It was pouring before the pans were dug. We only take what falls off.\nLast winter it was three steps further from the village.' },
+  { id: 'shoal.coral.sight', where: 'shoal', kind: 'stone', title: 'Cut into the trunk of the great table', text: 'WE LAID ELEVEN HUNDRED PLACES IN ITS SHADE.\nWhen we came back with the chairs, every one of them was taken.' },
+]);

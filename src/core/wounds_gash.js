@@ -239,11 +239,10 @@ const Gash = {
       A.done();
       return null;
     }
-    A.parts.push({ from: 0, to: A.ni, map: this.map(h) });
-    const m = A.mesh(d.ext, null),
-      x = { mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: w.bone, c: c.slice(), wet: 0, gash: w };
+    const x = { parts: [{ from: 0, to: A.ni, map: this.map(h) }], n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: w.bone, c: c.slice(), wet: 0, gash: w };
     A.done();
     (h.extra = h.extra || []).push(x);
+    this.pack(h);
     w.gash = x;
     h.open = (h.open || 0) | (1 << w.i);
     w.write();
@@ -257,6 +256,31 @@ const Gash = {
     const i = (h.extra || []).indexOf(x);
     if (i < 0) return;
     h.extra.splice(i, 1);
-    x.mesh.free();
+    this.pack(h);
+  },
+  // All that stand open on one body are one mesh, and one call of the card
+  pack(h) {
+    const L = (h.extra || []).filter(x => x.gash),
+      d = h.an.d;
+    if (h.pack) h.pack.free();
+    h.pack = null;
+    if (!L.length || h.line < 0) return;
+    const A = new CarveMesh(d.lo, d.ext);
+    A.tex = d.uv || null;
+    A.ends = true;
+    for (const x of L) {
+      const v = A.n,
+        i0 = A.ni;
+      if (v + x.n > CARVE_MAX) break;
+      A.b.set(x.src, v * 28);
+      A.sc.set(x.sc, v * 4);
+      A.uv.set(x.uv, v * 2);
+      for (let i = 0; i < x.ix.length; i++) A.ix[i0 + i] = x.ix[i] + v;
+      A.n += x.n;
+      A.ni += x.ix.length;
+    }
+    A.parts.push({ from: 0, to: A.ni, map: L[L.length - 1].parts[0].map });
+    h.pack = A.mesh(d.ext, null);
+    A.done();
   },
 };

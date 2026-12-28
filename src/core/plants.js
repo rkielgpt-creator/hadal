@@ -652,4 +652,105 @@ const PLANTS = {
       }
     },
   },
+  // ─── the climes (docs/CLIMES.md)
+  // small sea pens: feathers that stand in the ground, dark until somebody goes by
+  quill: {
+    colour: ['#1d1230', '#4c4270', '#93a9c4'],
+    thin: 0.95,
+    rough: 0.36,
+    gloss: 0.7,
+    soft: 0.3,
+    paint: 1,
+    lines: 17,
+    glow: [0.3, 0.95, 1.25],
+    breath: 0.6,
+    wakes: 0.82,
+    sway: 0.95,
+    push: 0.8,
+    sprout: { len: 0.05, curl: 1.4, late: 0.9, order: 0.5, time: 1.2 },
+    make(b, c) {
+      const n = b.S / 2;
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + c.rnd(-0.4, 0.4), r = i ? c.rnd(0.05, 0.13) : 0, tall = i ? c.rnd(0.24, 0.44) : c.rnd(0.46, 0.6), spin = c.rnd(-0.5, 0.5),
+          o = { p: [sin(a) * r, 0, cos(a) * r], a, len: tall, lean: c.rnd(0.02, 0.2), bend: c.rnd(0.25, 0.75), order: i / n, paint: t => 0.1 + 0.9 * t, shade: t => 0.3 + 0.7 * t, flex: 1, glow: t => smooth(0.2, 0.85, t) };
+        // two halves that stand a little towards each other
+        for (const q of [-1, 1]) b.ribbon({ ...o, w: t => (b.fine ? 0.045 : 0.056) * tall * 2 * (t < 0.2 ? 0.1 : pow(sin(PI * min(1, (t - 0.16) / 0.86)), 0.6)), twist: () => spin + q * 0.42 });
+      }
+    },
+  },
+  // needles of glass that stand up like frost, and catch whatever light there is
+  spicules: {
+    colour: ['#4b5a5c', '#a4b8b6', '#f2fffb'],
+    thin: 0.9,
+    rough: 0.12,
+    gloss: 2.4,
+    soft: 0.25,
+    round: 0.5,
+    glow: [0.35, 0.6, 0.58],
+    breath: 0.5,
+    wakes: 0.8,
+    sway: 0.08,
+    push: 0.5,
+    sprout: { len: 0.02, late: 1.1, order: 0.8, narrow: 0.4, time: 0.5 },
+    make(b, c) {
+      for (let i = 0; i < b.S; i++) {
+        const a = i * 2.4 + c.rnd(-0.3, 0.3), r = 0.06 * sqrt(i / b.S);
+        b.ribbon({ p: [sin(a) * r, 0, cos(a) * r], a, len: c.rnd(0.14, 0.42) * (1 - 0.4 * (i / b.S)), lean: 0.06 + (i / b.S) * c.rnd(0.35, 0.8), bend: c.rnd(-0.1, 0.12), w: t => (b.fine ? 0.0042 : 0.0072) * (1 - 0.9 * t), order: i / b.S, paint: t => t, shade: t => 0.35 + 0.65 * t, flex: 0.3, glow: t => t * t });
+      }
+    },
+  },
+  // goblets no longer than a finger, with a drop of light at the bottom
+  glasscup: {
+    colour: ['#567074', '#9fc0be', '#eafffb'],
+    thin: 1,
+    rough: 0.14,
+    gloss: 1.8,
+    soft: 0.2,
+    glow: [0.45, 0.95, 0.9],
+    breath: 0.7,
+    wakes: 0.6,
+    sway: 0.05,
+    push: 0.2,
+    sprout: { len: 0.1, late: 0.9, order: 0.7, narrow: 0.2, time: 0.8 },
+    make(b, c) {
+      const n = b.S / 3;
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4, r = i ? c.rnd(0.05, 0.09) : 0, k = (i ? c.rnd(0.026, 0.04) : 0.05) * (b.fine ? 1 : 1.1);
+        b.turned({ p: [sin(a) * r, -0.005, cos(a) * r], a, len: (i ? c.rnd(0.07, 0.14) : c.rnd(0.14, 0.2)), lean: i ? c.rnd(0.1, 0.45) : 0.05, r: t => k * (0.25 + 0.2 * t + 0.7 * t * t * t), in: false, order: i / n, paint: t => t, shade: t => 0.35 + 0.65 * t, flex: 0.1, glow: t => (1 - t) * (1 - t) }, 3);
+      }
+    },
+  },
+  // cushions with a round head on every stalk, as on any cliff
+  thrift: {
+    colour: ['#39451f', '#6f7c3a', '#d88fa0'],
+    thin: 0.7,
+    rough: 0.7,
+    soft: 0.35,
+    paint: 4,
+    lines: 5,
+    round: 0.8,
+    sway: 0.8,
+    push: 0.9,
+    sprout: { len: 0.05, late: 0.9, order: 0.6, narrow: 0.4, time: 0.9 },
+    make(b, c) {
+      const heads = b.fine ? 4 : 2;
+      for (let i = 0; i < heads; i++) {
+        const a = i * 2.4 + c.rnd(-0.4, 0.4), r = c.rnd(0.02, 0.07), o = { p: [sin(a) * r, 0, cos(a) * r], a, len: c.rnd(0.13, 0.25), lean: c.rnd(0.05, 0.4), bend: c.rnd(-0.2, 0.3), order: i / heads };
+        const k = c.rnd(0.024, 0.034) * (b.fine ? 1 : 1.15);
+        // stalk and head in one: thin until near the top, then a ball
+        b.turned({ ...o, t: u => [0, 0.72, 0.84, 0.95, 1][b.fine ? round(u * 4) : [0, 2, 4][round(u * 2)]], r: t => (t < 0.74 ? 0.0035 : k * sqrt(max(0, 1 - ((t - 0.86) / 0.145) ** 2))), paint: t => (t < 0.76 ? 0.3 * t : 1), shade: t => (t < 0.76 ? 0.4 + 0.4 * t : 0.7 + 0.3 * t), flex: 0.9 }, 2);
+      }
+      while (b.at < b.S) { const a = b.at * 2.4, l = c.rnd(0.05, 0.1); b.ribbon({ p: [sin(a) * 0.03, 0, cos(a) * 0.03], a, len: l, lean: c.rnd(0.4, 0.9), bend: 0.5, w: t => 0.005 * (1 - 0.7 * t), order: 0.2, paint: t => 0.4 * t, plain: true }); }
+    },
+  },
 };
+// the same grass under another light
+PLANTS.veilgrass = { ...PLANTS.eelgrass, colour: ['#120d20', '#3a3258', '#8f88ac'], sway: 1.4 };
+PLANTS.turf = { ...PLANTS.eelgrass, colour: ['#232a12', '#5d6b2c', '#a9ad62'], sway: 0.8 };
+PLANTS.malachite = { ...PLANTS.sulphur, colour: ['#0d2c26', '#2f8a72', '#9fe0c4'], glow: [0.05, 0.22, 0.17] };
+PLANTS.brassgrass = { ...PLANTS.eelgrass, colour: ['#2a2412', '#8a7434', '#e0c478'], thin: 0.6, sway: 0.7 };
+PLANTS.saltrose = { ...PLANTS.sulphur, colour: ['#9fb0ba', '#e8e4e0', '#fff4ee'], glow: [0.06, 0.05, 0.05], gloss: 2 };
+PLANTS.glasswort = { ...PLANTS.fingers, colour: ['#4a1f24', '#a85050', '#e6a08e'] };
+PLANTS.deadgrass = { ...PLANTS.eelgrass, colour: ['#0d0b08', '#4a4022', '#a3924a'], thin: 0.5, sway: 0.9 };
+PLANTS.rosefan = { ...PLANTS.seafan, colour: ['#5a2a30', '#b0565f', '#f0b49c'] };
+PLANTS.bonegrass = { ...PLANTS.eelgrass, colour: ['#3c4a40', '#8d9a7c', '#e6dcc0'], sway: 1.1 };

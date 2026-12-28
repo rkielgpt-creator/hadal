@@ -6,7 +6,7 @@ export function sizes() {
 }
 // a fresh copy of the whole generator in its own world; returns the globals asked for
 export function load(extra = '') {
-  execFileSync('python3', [HOME + '/tools/manifest.py']); const all = JSON.parse(fs.readFileSync(HOME + '/src/manifest.json', 'utf8')).scripts.filter(s => /^(core\/(math|registry)|gen\/|regions\/|rooms\/)/.test(s) && s !== 'gen/host');
+  execFileSync('python3', [HOME + '/tools/manifest.py']); const all = JSON.parse(fs.readFileSync(HOME + '/src/manifest.json', 'utf8')).scripts.filter(s => /^(core\/(math|registry)|gen\/|regions\/|rooms\/|climes\/)/.test(s) && s !== 'gen/host');
   const src = all.map(s => fs.readFileSync(`${HOME}/src/${s}.js`, 'utf8') + `\n//# end ${s}\n`).join('\n');
   // inside a function rather than a separate context, where every use of Math would be slow
   return vm.runInThisContext('(function(self,window){' + src + `\n;return {Realm,Chance,Regions,Rooms,Bestiary,Items,hullD,lockAt,gmix,gname,Site,Land,Lattice,KIT,buildNode,runAll,sitesFor,contour,smooth,LOCK,SOFT,CELL,skyVolume,setSizes(z){MESH_BOX=z;KIT.cache={};}${extra}};})`, { filename: 'generator.js' })({}, {});

@@ -1409,7 +1409,8 @@ const Section = {
     if (!p || !p.u || !p.u.uSec) return;
     if (!m) return void p.set('uSec', this.none || R.noPic).set('uSw', 0, 0, 0, 0);
     const t = G.time - m.born;
-    p.set('uSec', m.t || this.none || R.noPic).set('uSw', 0.25 + 0.8 * smooth(-0.3, 2.6, t), smooth(14, 80, t), m.hot * (0.42 + 0.58 * Math.exp(-max(0, t) / 26)), m.neu);
+    if (m.t || !p.sec) p.set('uSec', (p.sec = m.t || this.none || R.noPic)); // (what has no picture never looks at one)
+    p.set('uSw', 0.25 + 0.8 * smooth(-0.3, 2.6, t), smooth(14, 80, t), m.hot * (0.42 + 0.58 * Math.exp(-max(0, t) / 26)), m.neu);
   },
   // ───── triangles
   // the colour, layer and so on of things that the wound shader works out for itself: what mirrors, shadows and plain programs see
