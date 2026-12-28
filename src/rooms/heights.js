@@ -48,7 +48,7 @@ Rooms.add('any.winding', {
   region: '*', kind: 'spot', name: '', r: [7.5, 14], weight: 1, foes: [1.4, 5], built: true,
   build(c) {
     const K = HIGH.craft(c), n = c.pick([2, 3, 3]), h = c.rnd(4.3, 5.2), S = HIGH.sides(c), a = S[0], R = c.rnd(3, 3.6), d = max(0, min(c.r - R - 2.4, 2.4)), [x, z] = HIGH.at(a, d), t = c.pick([-1, 1]) * c.rnd(1.7, 2.3),
-      T = { x, z, y: h * (n - 1), r: R * 0.94 }, l = min(c.r + 0.5, d + R + 6.2), [u, v] = HIGH.at(a + t, max(4.5, l - 2.4)), look = { x: u, z: v, y: T.y + c.rnd(-1.2, 1), r: 1.7 };
+      T = { x, z, y: h * (n - 1), r: R * 0.84 }, l = min(c.r + 0.5, d + R + 6.2), [u, v] = HIGH.at(a + t, max(4.5, l - 2.4)), look = { x: u, z: v, y: T.y + c.rnd(-1.2, 1), r: 1.7 };
     c.tower(x, z, R, 0, n, { ...K, h, open: Array.from({ length: n }, (_, i) => i), top: 0.7 });
     if (hypot(u - x, v - z) > R + look.r + 2.2) {
       c.slab(u, v, look.r, look.y, { ...K, rail: 0.8, yaw: a + t });
