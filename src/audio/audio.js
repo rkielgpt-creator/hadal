@@ -1430,7 +1430,7 @@ const Snd = {
     }
     l.sort((a, b) => b.old - a.old);
     for (const q of l) {
-      if (q.old <= 30 && (mb <= (this.lean ? 26 : 90) || q.old < 4)) break;
+      if (q.old <= 30 && (mb <= (this.lean ? 18 : 90) || q.old < 4)) break;
       delete this.buf[q.n];
       this.went[q.n] = t;
       mb -= q.mb;
