@@ -23,7 +23,7 @@ const OVER = { hollow: 'leather', wood: 'wood', rope: 'rope', wax: 'wax', marrow
 const FALLS = { brine: 'dropsBlood', blood: 'dropsBlood', ink: 'dropsBlood', water: 'dropsWater', tar: 'dropsThick', oil: 'dropsThick', wax: 'dropsThick', silt: 'dropsSand', dust: 'dropsSand', slag: 'dropsSlag', bell: 'dropsSlag', light: 'dropsGlass' };
 // what the hero is struck with
 const ARMED = {
-  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', casting: 'metFist', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metIron', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist',
+  hollow: 'metIron', fencer: 'metIron', flenser: 'metIron', deacon: 'metIron', tamsin: 'metIron', casting: 'metFist', mourner: 'metWood', gleaner: 'metWood', hound: 'metTeeth', widow: 'metClaw', chorister: 'metClaw', sisters: 'metIron', unlit: 'metClaw', abbess: 'metFist', hermit: 'metFist', ebb: 'metFist', penitent: 'metFist', caulker: 'metIron', buoyman: 'metIron', vigil: 'metFist',
 }; // prettier-ignore
 // What stands there, and what is underfoot. matter: [struck where it stands, an edge drawn through it, what it adds when something comes down on it]
 const SOLID = {

@@ -810,7 +810,7 @@ class Walker extends Creature {
     const S = this.state,
       p = G.player;
     if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down' || this.wild > 0.3) return null;
-    if (this.up) return this.up;
+    if (this.gapeAt) return this.gapeAt;
     if (this.roused) return [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
     if (this.prey) return G.headOf(this.prey);
     // (the eyes go there before the feet stop)
@@ -828,7 +828,7 @@ class Walker extends Creature {
   bearing(P) {
     const F = this.mien;
     if (!F || this.plain || F.hurt + F.rage + F.fear < 0.02) return;
-    const G = GROUPS, r = F.rage, f = F.fear, h = F.hurt * (1 - 0.7 * r) * (1 - 0.6 * f), sh = r * 0.014 * sin(this.sway.t * 43), free = this.freeHand !== false && !this.lost.armL,
+    const G = GROUPS, r = F.rage, f = F.fear, h = F.hurt * (1 - 0.7 * r) * (1 - 0.6 * f), sh = r * 0.014 * sin(this.sway.t * 43), free = this.freeHand !== false && !this.lost.armL && !(this.rig.two > 0.05),
       hand = (x, y, z, k) => {
         const o = G.lh.o;
         P[o] = lerp(P[o], x, k);

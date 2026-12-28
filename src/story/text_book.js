@@ -199,6 +199,45 @@ const WICK_BOOK = {
       ],
     },
     {
+      id: 'caulker',
+      name: 'Devil Caulker',
+      know: 'seen.caulker',
+      text: [
+        [
+          'The longest seam in a ship, down by the keel, is called the devil. Somebody has to lie underneath and stop it up with tar. He was lying there when the ship came down on him. He’s as flat as a plank now, and he still can’t bear a leak. To him, that’s what you are: water, coming in between the boards.',
+        ],
+        [
+          'How to fight him: when he’s under the floor, he’s blind. He follows your steps, and the light of your lantern through the cracks. Cover the lantern and stand still, and he’ll lose you. A heavy blow goes through the boards and hits him. Two or three will knock him loose, and then he falls as far as there is to fall.',
+        ],
+      ],
+    },
+    {
+      id: 'buoyman',
+      name: 'Cork Saviour',
+      know: 'seen.buoyman',
+      text: [
+        [
+          'When a ship was sinking, he used to fire a rope out to it with a little brass gun, and bring people home along the rope, one at a time. He wore a jacket made of cork, so that he would float. On the night the sea went up, he floated. He’s still tied to the ground by one rope, and he’s still trying to save people. He has just seen you.',
+        ],
+        [
+          'How to fight him: roll when the gun goes off. If the rope catches you, he’ll pull you over to him, and you’ll fall if you break free halfway. Cut the rope he’s tied to and he’ll shoot up into the air, then come down hard where you were standing. Every float you burst brings him lower. His boots are the only heavy thing about him, so think before you take them.',
+        ],
+      ],
+    },
+    {
+      id: 'vigil',
+      name: 'Vigil',
+      know: 'seen.vigil',
+      text: [
+        [
+          'One night a year, every family put a candle in a shell and set it on the water for somebody who hadn’t come home. Then they stayed and watched until the last one went out. When the sea went up, nobody was left to watch. The candles got tired of waiting. Now they go about together, looking for the people they were lit for.',
+        ],
+        [
+          'How to fight it: wide swings put out the most candles, and so does a jar of water, but the others will light them again. The one that matters is the blue one, in a glass jar. It’s always there, somewhere in the middle. When the rest draw back from it, strike.',
+        ],
+      ],
+    },
+    {
       id: 'mourner',
       name: 'Stilt Mourner',
       know: 'seen.mourner',

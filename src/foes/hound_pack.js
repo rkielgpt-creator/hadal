@@ -88,7 +88,7 @@
   // room over his head?
   P.sky = () => World.ceil(G.player.pos[0], G.player.pos[2], G.player.pos[1]) - G.player.pos[1] > 3.2;
   P.perform = function (name, o) {
-    this.hand = random() < 0.5 ? 1 : -1;
+    this.goesTo = random() < 0.5 ? 1 : -1;
     return perform.call(this, name, o);
   };
   P.weapon = function (m, i) {

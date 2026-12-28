@@ -300,7 +300,7 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
           }
         }
       }
-      for (const g of this.glows || []) push(g.p, g.s, g.c[0], g.c[1], g.c[2], 0, 0, 0, 0, 0, g.t || 0, g.r || 0, 1, 0.5);
+      for (const g of this.glows || []) push(g.p, g.s, g.c[0], g.c[1], g.c[2], 0, 0, 0, 0, 0, g.t || 0, g.r || 0, 1, g.sd === undefined ? 0.5 : g.sd); // sd: a number of its own for one that flickers (t: 4)
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.disable(gl.DEPTH_TEST);

@@ -5,7 +5,9 @@ Every blow is swept through the posed body. Where the edge truly met the skin a 
 | File in `src/core/` | What it does |
 | --- | --- |
 | `wounds.js` | Meets the edge with the body, keeps every wound (its line, depth, slant, how far it gapes), the tables of matters, insides and fluids |
-| `gore_glsl.js` | The wound in the skin, carved by the pixel shader: rim, fat, muscle, bone, blood that fills it and runs from it |
+| `gore_glsl.js` | The wound in the skin, carved by the pixel shader: rim, fat, muscle, bone, blood that fills it and runs from it. It shows for the first few pictures, on pieces, on the hero and far off |
+| `wounds_gash.js` | The same wound built as true geometry: lips, walls, bones across it. The skin between its lips is left out, so it notches the outline |
+| `wounds_hew.js` | What a blow takes out of a body that goes on living: a lens of it, limbs the edge crossed, a limb left hanging by a strip, and what it wears |
 | `skeleton.js` | The bones and ribs under the skin, worked out from the rig |
 | `tissue.js`, `tissue_grow.js`, `tissue_pic.js`, `tissue_glsl.js` | What stands out of a wound: flaps, strands, vessels, gut, torn cloth, yarns, splinters, torn plate |
 | `carve.js`, `section.js`, `section_glsl.js` | Limbs cut off, and the painted face of a cut |
@@ -24,12 +26,16 @@ Wounds.body('gleaner', {
   where: { layer: { SKIN: 'wood' }, bone: { 3: 'bronze' }, at: p => null }, // what the surface is, if its layers mislead
   parts: [{ id: 'armL', bone: 7, hp: 40 }, { id: 'head', bone: 4, only: 'dead' }, { id: 'hat', at: [0, 1.7, 0.1], hp: 15, dry: true }], // what can come off
   cleave: true,                        // a heavy killing blow may halve it
+  lining: [0.4, 0.42, 0.46],           // the other side of its cloth, seen on what hangs from a cut
+  grow: 'roe',                         // what comes out of this one and no other (growSign in tissue_grow.js)
+  hew: 1,                              // how readily pieces go out of its trunk, 0 not at all
 });
 ```
 
 - **Surfaces** (`MATTER`): skin flesh cloth leather rope wood wax tar shell bone stone glass iron bronze slag silt chalk. A creature may add its own in its file (`bellskin`, `hem` and `dough` in `tamsin_moves.js`): `T` thickness, `rag` how torn the edge, `lip` how high it stands up, `metal`, `wide` how far it gapes for its depth, `hot`, `sound`. `where` is asked first by place (`at`), then by bone, then by layer.
 - **Insides** (`INSIDE`): meat drowned blubber jelly hollow wood rope wax marrow stone slag silt light mantle. `fibre` is how stringy it is, `bone: [r, g, b, depth]` shows bone at the bottom of a cut deeper than `depth` metres. `rings: 'ringBronze'` is what it sounds like down there if those are not bones.
 - **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag bell dust. `slag` cools black, `bell` (bell metal) cools to bronze.
+- **A light of its own**: `own: [r, g, b, how strongly it comes through the skin]` and `beat: [how unsteady, how fast, how far it reaches in m]` in an inside. Every new face, wall and lip shows it. Use it for what the creature really has in it (roe, sea-light, a lantern), and faintly.
 - An act with `numb: 1` is never cut: things a creature owns that are not its body.
 - A creature may carry facts of its own in `this.wounds`, when they change from one moment to the next (`casting.js`: `where.at` says dough while he is hot and bronze when he is not).
 
@@ -45,6 +51,19 @@ A part is what goes when enough blows have landed on it (`hp`), or, with `only: 
 - `mesh: 1`: the number of the mesh the part belongs to, if not the first. With `dry` and neither `bone` nor `at`, all of that mesh.
 
 **`dry: true`** is for what is worn: hats, helmets, masks, crowns, shields. It comes off without blood, without flesh and without a fleshy face, whatever the player's setting for wounds, and it is stiff: no joint in it goes limp. With `bone`, every closed skin that rides on that bone for the greater part comes away as it was put on, so give a helmet a bone of its own, or tell it by `at`; otherwise the head goes with it. If it is one skin with what wears it, the edge parts them, and both sides get a plain end in their own colour, the thing itself dark within. What was under it must be there to be seen: the baker leaves out skin that lies hidden inside another part, so bake the wearer whole, or give the hat a mesh of its own. `sever` is told on the `Bus` and `f.lost[id]` is set as for any other part.
+
+**`near: 0.3`** beside `dry` (and `mesh`, if it is not the first): a blow whose edge passes that near to it shakes it, and when its `hp` is spent it falls, one to a blow. Give every creature a few: what flies off a head or a shoulder is seen from further away than any wound.
+
+### No blow leaves a body as it was
+
+A blow of the hero's edge does the first of these that it can, at the place and slant of the edge (`Wounds.begin`, `Blow.close`):
+
+1. The part it struck, and each limb whose bones its plane crosses near there (`BodyParts.across`), loses `hp`. How much a part holds is thrown anew for every body, from 28 to 66 hundredths of its `hp`. What has had enough comes off. After a light blow it may hang by a strip for a few seconds first.
+2. Something it wears falls (`Worn`).
+3. A piece goes out of it (`Hew`): always from a heavy blow, two times in three from a light one that took nothing else. Cloth and straps are cut right through, and what they covered is seen.
+4. What is left is a cut, built as geometry (`Gash`), with hide that hangs from it.
+
+A blow that counted though its edge touched nothing takes what lay nearest (`Wounds.graze`). So a creature must be able to go on with what it has left: `uses: 'armR'` on each move that needs a limb, and `onLose(part, h)` for the rest (`hound.js` limps, a Walker crawls).
 
 ### What is seen in a cut
 
@@ -106,6 +125,10 @@ Killed by something that comes down on it, a body stays pressed: `Pressed.under(
 ## Light
 
 Most light down here is blue-green, and in it red is black. So flesh, blood in the air, stains and wounds take part of every light as white: `GORE_WHITE` and `LT()` in `gore_glsl.js`, `wW` is how much. Anything new that is red needs the same, and any new light in `shaders.js` that falls on a body goes through `LT()`.
+
+## From where he stands
+
+He watches from four to six metres, on a screen as wide as a hand: ten centimetres are a millimetre there. So what is new gives a little of its light back by itself, more of it the further off one is (section_glsl.js, tissue_glsl.js), wounds gape a third wider than true on the phone levels, and what hangs from them is a few large things and none of the small ones (`big` and `fine` in tissue_grow.js). Judge a change from the game's own camera at phone size first, and only then from near.
 
 ## Looking at it
 

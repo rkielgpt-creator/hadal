@@ -4,12 +4,14 @@
 // Only the card's own time brings that about: by its own clock where the browser has one, and else by how long after the last call of a picture its last point is there.
 // What comes late because of script, or because something is loaded or swept up, changes no picture: that has to be mended where it is made.
 // What was given up comes back as soon as the card has had room for some seconds, one step after the other.
+const LEVEL = ['Low', 'Medium', 'High'];
 const Governor = {
   at: 0, // which of the steps holds
   now: { eco: 0, skip: 0, px: 1 },
   list: [{ eco: 0, skip: 0, px: 1 }],
   key: '',
-  strong: false, // the card draws the title in a fraction of the time it has
+  strong: false, // the card has shown that it draws the richest level in a fraction of the time it has
+  sure: false, // a device that is known to be strong enough for the middle level (App.detect)
   why: '', // why it last changed
   whyT: 0,
   clock: () => performance.now(),
@@ -24,7 +26,7 @@ const Governor = {
       L = [{ eco: 0, skip: 0, px: 1 }],
       turns = [],
       // a level that somebody chose is kept, and so is the one of a strong card: if that comes late, it is not for want of a card
-      small = !auto || (App.q > 1 && this.strong) ? [] : App.q ? (smooth ? [0.9, 0.82] : [0.82]) : [0.8, 0.62, 0.48, 0.37, 0.28];
+      small = !auto || (App.q > 1 && this.strong) ? [] : App.q ? (smooth ? [0.9, 0.82] : [0.82]) : [0.8, 0.62, 0.5];
     for (let k = 1; hz / (base + k) > least; k++) turns.push({ skip: k });
     const px = small.map(px => ({ px })),
       add = o => L.push({ ...L[L.length - 1], ...o });
@@ -122,13 +124,14 @@ const Governor = {
     this.n = this.sec = this.late = this.mine = 0;
     this.works.length = 0;
     if (t - this.failT > 18e4) this.fails = 0;
+    this.roomy(card, late, P);
     if (this.tight >= (trying && late > 0.25 ? 1 : 3)) return this.down(card ? `the card took ${round(card)} ms` : 'the card came late', trying);
     if (this.drag > 5) return this.slower(`script took ${round(work * 1000)} ms`);
     if (this.at && this.calm >= this.need(card, work)) this.up();
   },
   down(why, trying) {
     this.tight = 0;
-    if (this.at + 1 >= this.list.length) return;
+    if (this.at + 1 >= this.list.length) return void this.short();
     if (trying) (this.fails = min(3, this.fails + 1)), (this.failT = this.clock());
     // it was held for long and then no more: that is warmth, and does not pass in seconds
     this.warm = !trying && this.held > 40 ? 20 : 0;
@@ -168,40 +171,68 @@ const Governor = {
     this.set(0);
     this.why = '';
   },
-  // Behind the loading page the title is drawn some dozen times on end: ms a picture at full speed. A fight costs about a third more. Where that is far too much for
-  // 60 it does not begin with them; and where it is out of all proportion, the page begins again with a lesser level (App.detect) and remembers that for some days. A tablet
-  // whose card has several times the power that the level of phones asks for begins again with the rich one
+  // ───── is the level itself the right one? A slow title says nothing: shaders are still being finished behind it, and the card is asleep. Only play is asked, by the card's
+  // own time, and more than once. The answer counts from the next start on, holds for a few starts, and then it is asked again. (Where the level comes from: App.detect)
+  // Everything that can give way has given way, and the card has been too slow for seconds on end even so; it runs as fast as it can by then
+  ours: () => App.qmode === 'auto' && window.FORCE_Q === undefined && !Probe.on, // is the level left to us?
+  shorts: 0,
+  shortT: -1e9,
+  short() {
+    const t = this.clock(),
+      card = this.card();
+    if (!this.ours() || App.q !== 1 || this.sure || !card || this.held < 20 || t - this.shortT < 6e4) return;
+    this.shortT = t;
+    if (++this.shorts !== 3) return;
+    // for the next start alone; and if the one after that says the same, for two, for four, for eight
+    const n = min(4, (this.kept_.n || 0) + 1);
+    this.keep({ q: 0, n, left: 2 ** (n - 1), how: `in play the card took ${round(card)} ms` });
+  },
+  // On Low, and it could do twice the work: the next start begins with more. And a strong card shows itself in play as well
+  room: 0,
+  roomy(card, late, P) {
+    const free = card && !this.at && late < 0.05;
+    if (free && App.q > 1 && card < 9) this.strong = true;
+    if (!this.ours() || App.q) return;
+    this.room = free && card < P * 600 ? this.room + 1 : max(0, this.room - 2);
+    if (this.room === 60) this.keep({ q: 1, n: this.kept_.n, how: `on Low the card took ${round(card)} ms` });
+  },
+  // Behind the loading page the title is drawn some dozen times on end: ms a picture, at the least. A tablet whose card has several times the power that the level of phones
+  // asks for begins again with the rich one
   weigh(ms) {
-    const fight = ms * 1.33;
-    this.strong = fight < 10;
+    this.strong = ms * 1.33 < 10;
     this.key = '';
     this.refit();
-    if (App.qmode !== 'auto' || window.FORCE_Q !== undefined || Probe.on) return;
-    const kept = this.kept();
-    if (App.q && ms > 36) return this.other({ q: App.q - 1, less: 1 });
-    if (App.q === 1 && ms < 2.6 && min(Stage.w, Stage.h) >= 700 && !kept.less) return this.other({ q: 2 });
-    if (kept.less && ms < 6) this.other(null); // it was not the card then: the next start may try the better one
-    if (fight < 20) return;
-    let i = 0;
-    const fits = s => fight * (0.36 + 0.64 * s.px) < this.period(s) * 1000;
-    while (i + 1 < this.list.length && !fits(this.list[i]) && (!App.q || this.list[i + 1].px === 1)) i++;
-    if (i) this.set(i, `the card took ${round(ms)} ms for the title`);
+    if (!this.ours() || App.q !== 1 || this.kept_.n) return;
+    if (ms < 2.6 && min(Stage.w, Stage.h) >= 700 && this.keep({ q: 2, how: `the title took ${ms.toFixed(1)} ms` }) && !window.MANUAL) location.reload();
   },
-  // the page begins anew with another level, and the next ones do too
-  other(k) {
-    try {
-      if (!k) return localStorage.removeItem('hadal.tier');
-      const s = JSON.stringify({ ...k, t: Date.now() });
-      localStorage.setItem('hadal.tier', s);
-      if (localStorage.getItem('hadal.tier') === s && !window.MANUAL) location.reload(); // (what cannot be remembered would go on for ever)
-    } catch (e) {}
-  },
+  // what this version has found out about this device: { q: the level, how: by what, n: how often it was too slow for the middle one, left: starts for which that holds }
+  kept_: {},
+  next: null, // …and what of it counts from the next start on
+  version: () => (typeof Update !== 'undefined' && Update.version) || '',
   kept() {
+    let k = {};
     try {
-      const k = JSON.parse(localStorage.getItem('hadal.tier') || '{}');
-      return k.t > Date.now() - 6e8 && [0, 1, 2].includes(k.q) ? k : {};
+      localStorage.removeItem('hadal.tier'); // up to 0.10.2 a slow start was taken for a weak card
+      k = JSON.parse(localStorage.getItem('hadal.card') || '{}');
+      if (!(k.t > Date.now() - 6e8) || ![0, 1, 2].includes(k.q) || k.v !== this.version()) k = {};
+      else if (k.q === 0) {
+        if (k.left > 0) localStorage.setItem('hadal.card', JSON.stringify({ ...k, left: k.left - 1 }));
+        else k = { n: k.n }; // it is asked again
+      }
     } catch (e) {
-      return {};
+      k = {};
+    }
+    return (this.kept_ = k);
+  },
+  // true: it will be there (what cannot be remembered would go on for ever)
+  keep(k) {
+    this.next = k;
+    try {
+      const s = JSON.stringify({ ...k, t: Date.now(), v: this.version() });
+      localStorage.setItem('hadal.card', s);
+      return localStorage.getItem('hadal.card') === s;
+    } catch (e) {
+      return false;
     }
   },
   // ───── the card's own time: asked twice a second, and for every second picture while they come late. begin() before the first call of a picture, end() after its last
@@ -267,9 +298,10 @@ const Governor = {
       card = this.card() || this.last;
     return (
       `${fps} fps of ${round((App.hz || 60) / App.every)}\n` +
-      `${['Low', 'Medium', 'High'][App.q]}, ${s.px < 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
+      `${LEVEL[App.q]} (${App.qmode === 'auto' ? App.how : 'as you set it'}), ${s.px < 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
       `script ${work.toFixed(1)} ms, card ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
-      (this.why ? `\n${ago < 100 ? round(ago) + ' s' : round(ago / 60) + ' min'} ago: ${this.why}` : '')
+      (this.why ? `\n${ago < 100 ? round(ago) + ' s' : round(ago / 60) + ' min'} ago: ${this.why}` : '') +
+      (this.next && this.next.q !== App.q ? `\nfrom the next start on ${LEVEL[this.next.q]}: ${this.next.how}` : '')
     );
   },
 };
