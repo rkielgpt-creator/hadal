@@ -39,3 +39,7 @@ Only what is really in the way pays for it. `Batches.bars` asks of each prop in 
 `node tools/dry.mjs tests/camera.js --seed 112` plays fights in every region on all three screens and counts how often he is cut off, his foe is out of the picture or hidden behind his back, and how fast the eye moves. `LOOK=1` prints the numbers. The hand that plays them is `tests/kit/player.js`, and other tests can use it too.
 
 To see it, run `node tools/film.mjs` with `game: 1` in a shot.
+
+## Land
+
+Things open where they are in the eye's way, land does not. So the eye never enters it: `bank` says how far it may go along its line before the land stands higher than it can be lifted (`seat`), and that is a limit without exception; `unearth` has the last word after everything else that moves the eye. A corner of a cliff would make it jump, so what the land leaves free to either side counts as well, less and less with the angle: it has drawn in before the corner comes round. Close to him it looks at his chest (`onHim`), whatever pitch it had.

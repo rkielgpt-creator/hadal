@@ -6,8 +6,10 @@ Short lists, kept by whoever finds or mends something. How to find more: `tests/
 
 | What | Where | Whose |
 | --- | --- | --- |
-| The eye goes through props of a metre and more when he runs along them, and stands half a metre behind his head in corners. `G.room` leaves out whatever its starting point is already inside of | `src/game/camera.js` | Span |
-| The blow that takes a limb off, or opens a body for the first time, costs 12 to 25 ms of script in that one picture on a fast computer: cutting (`carve.js`), the end of the stump (`section.js`), the skin beside it (`BodyParts.part`) all in one go. `TIME=1 tests/roam.js` prints the longest pictures | `src/core/wounds.js` | Cool |
+| The eye still jumps a metre or two about once in twenty minutes of clumsy play: he falls past a ledge, or a thumb turns the view steeply up in a cleft | `bank`, `camera` in `src/game/camera.js` | whoever takes the camera |
+| It passes through props of a metre and more when he runs along them (`G.room` leaves out what its starting point is already inside of); they open, so it is seen as a flicker of leaves | `src/game/camera.js` | the same |
+| A foe on the far side of a rail or up a stair sometimes only paces to and fro. Those above him jump down now, those below do not know the way up | `src/foes/kit_mind.js` | open |
+| The last frames of a creature that dies in the middle of a leap: 0.35 to 0.45 m in one picture | `src/foes/kit_creature.js` | open |
 
 ## Left by other sessions
 
@@ -21,6 +23,26 @@ Taken in: the new forest of the Long Kelp with its bark, and the grain of ropes 
 | `53i74h` | Splinters and ink that read better from afar, clouds without shells | one commit, no note |
 | `tzrdku` | The Lantern Widow's second pass | in progress |
 | `we3ek0`, `tf9sbo` | Saint Ebb's new body, sounds of the anchor on his shoulder | begun |
+
+## Mended since 0.10.1
+
+- Two taps on Leave and a quick Continue took the ground away under the next descent.
+- Squeezed in close above him the eye looked past him. It looks at him.
+- On a ladder the view comes round behind him.
+
+## Mended in 0.10 and 0.10.1
+
+- The two stairs of a broken viaduct could run through each other, and nobody could go on. No way leads under a floor too low to pass, stairs are entered by their foot, and steps are cut wherever bare ground would only just be climbable.
+- After some minutes of open country there was no room for new creatures: places were empty, and their people came late. They are made when he comes near, and let go of far behind him.
+- Coming back from a high place to the Shoal the picture stood still.
+- The eye stood on top of a cliff from one picture to the next. It never enters land, and draws in before a corner comes round to it.
+- He and his foes trembled by up to 18 cm at the rim and the foot of cliffs and at the edge of decks.
+- The dead flew up a winding stair, fifteen metres in a quarter of a second, and a limp body in a gorge was thrown into the air.
+- A cleft nobody could climb out of lets him go after a few seconds.
+- A creature that broke something with its own blow, and was thrown out of it by that, vanished.
+- Foes on a ledge over him pace to and fro no longer: they jump down.
+- A ladder he has just let go of does not take hold of him again. Strolling creatures give up a place they cannot reach.
+- A new descent after a grown one began with more life than there is. A lesson nobody takes is not told for ever.
 
 ## Mended since 0.9.1
 

@@ -275,7 +275,7 @@ function texture(o) {
     gl.texParameteri(T, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
   }
   if (o.aniso && caps.aniso)
-    gl.texParameterf(T, caps.aniso.TEXTURE_MAX_ANISOTROPY_EXT, min(o.aniso, gl.getParameter(caps.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.texParameterf(T, caps.aniso.TEXTURE_MAX_ANISOTROPY_EXT, min(o.aniso, caps.anisoMost || (caps.anisoMost = gl.getParameter(caps.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))));
   if (o.mips && o.data) gl.generateMipmap(T);
   return {
     t,

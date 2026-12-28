@@ -435,6 +435,7 @@ class Skel {
     this.par = Int16Array.from(bones, b => (b.length > 3 ? b[3] : -1));
     this.P = bones.map(b => [b[0], b[1], b[2]]);
     this.R = bones.map(() => Q());
+    this.own = bones.map(() => Q()); // where the turns that are worked out here are written: R[i] is this list, or one that somebody else has put there
     this.L = bones.map(() => Q()); // rotation against the parent; identity is the rest pose
     this.T = bones.map(() => null); // extra shift in the parent's frame, or null
     this.off = bones.map((b, i) => (this.par[i] < 0 ? [b[0], b[1], b[2]] : vsub(b, bones[this.par[i]])));
@@ -471,13 +472,13 @@ class Skel {
       me[0] = pp[0] + x + q[3] * tx + q[1] * tz - q[2] * ty;
       me[1] = pp[1] + y + q[3] * ty + q[2] * tx - q[0] * tz;
       me[2] = pp[2] + z + q[3] * tz + q[0] * ty - q[1] * tx;
-      let r = qmul(q, L[i]);
+      let r = qmulTo(this.own[i], q, L[i]);
       if (this.jolts) {
         const k = i * 3,
           jx = jolt.x[k],
           jy = jolt.x[k + 1],
           jz = jolt.x[k + 2];
-        if (jx * jx + jy * jy + jz * jz > 1e-7) r = qmul(qnorm([jx * 0.5, jy * 0.5, jz * 0.5, 1]), r);
+        if (jx * jx + jy * jy + jz * jz > 1e-7) r = qmulTo(r, qnorm(qset(SL_Q, jx * 0.5, jy * 0.5, jz * 0.5, 1)), r);
       }
       R[i] = r;
     }
@@ -542,8 +543,8 @@ class Skel {
       b1 = vnormTo(SL_B1, vsubTo(SL_B1, W, E)),
       n = vnormTo(SL_N, vcrossTo(SL_N, p, a1)),
       nb = vnormTo(SL_NB, vsubTo(SL_NB, n, vmulTo(SL_NB, b1, vdot(n, b1))));
-    this.R[a] = qmul(qbasisTo(SL_Q, a1, n, vcrossTo(SL_T, a1, n)), g.qa);
-    this.R[b] = qmul(qbasisTo(SL_Q, b1, nb, vcrossTo(SL_T, b1, nb)), g.qb);
+    this.R[a] = qmulTo(this.own[a], qbasisTo(SL_Q, a1, n, vcrossTo(SL_T, a1, n)), g.qa);
+    this.R[b] = qmulTo(this.own[b], qbasisTo(SL_Q, b1, nb, vcrossTo(SL_T, b1, nb)), g.qb);
     vcopy(this.P[b], E);
     vcopy(this.P[c], W);
     return this.P[c];
@@ -555,11 +556,10 @@ class Skel {
       S = P[a],
       E = P[b];
     if (E[1] >= y) return null;
-    const n = vnorm(vsub(P[c], S)),
-      e = vsub(E, S),
-      C = vmad(S, n, vdot(e, n)),
-      x = vsub(E, C),
-      z = vcross(n, x),
+    const n = vnormTo(SL_DN, vsubTo(SL_DN, P[c], S)),
+      C = vmadTo(SL_E, S, n, vdot(vsubTo(SL_E, E, S), n)),
+      x = vsubTo(SL_P, E, C),
+      z = vcrossTo(SL_NB, n, x),
       up = hyp(x[1], z[1]);
     if (up < 1e-3) return null;
     const top = atan2(z[1], x[1]),
@@ -692,6 +692,11 @@ class Arms {
   }
 }
 
+const TL_R = [0, 0, 0],
+  TL_D = [0, 0, 0],
+  TL_E = [0, 0, 0],
+  TL_Q = [0, 0, 0, 1], // what a tail is worked out in: never kept
+  TL_OVER = [-1, 0, 0, 0];
 // ───────── loose things: ribbons, tails, straps, hair, chains. A strand hung from a bone, written straight into bones [first, first+n)
 class Tail {
   // rig: Humanoid or Skel. from: the bone it hangs from. at: its root in the rest pose. first, n: its own bones. len: its length
@@ -708,15 +713,16 @@ class Tail {
     this.o = { grav: -8, drag: 3, stir: 0.1, dir: [0, -1, 0], hint: [0, 0, -1], ...o };
     this.sd = random() * 50;
     this.up = vdot(this.o.bind || [0, -1, 0], [0, 1, 0]) < 0 ? 1 : 0; // most ribbons are modelled hanging down
+    this.R = Array.from({ length: n }, () => Q()); // the turn of each of its bones, written over in every frame
     this.way = o.rest ? Array.from({ length: n - 1 }, (_, k) => vnorm(vsub(rig.b[first + k + 1], rig.b[first + k]))) : null;
   }
   step(dt, t, ground, grav = this.o.grav) {
     const g = this.rig,
       o = this.o,
-      root = g.attach(this.from, this.at),
+      root = g.attachTo(TL_R, this.from, this.at),
       q = g.R[this.from],
       P = this.s.p;
-    this.s.step(dt, root, this.way ? null : vnorm(qrot(q, o.dir)), o.target, o.pull || 0, ground, grav, o.drag);
+    this.s.step(dt, root, this.way ? null : vnormTo(TL_D, qrotTo(TL_D, q, o.dir)), o.target, o.pull || 0, ground, grav, o.drag);
     if (o.stir)
       for (let k = 1; k < this.n; k++) {
         const a = t * 1.6 + this.sd + k * 0.7;
@@ -726,22 +732,22 @@ class Tail {
     if (o.round) {
       // a round line has no front: each joint turns only as far as it must from the one above, so it never wrings itself flat
       let r = q,
-        d = qrot(q, o.bind || [0, -1, 0]);
+        d = qrotTo(TL_D, q, o.bind || WDOWN);
       for (let k = 0; k < this.n; k++) {
         if (k < this.n - 1) {
-          const e = vnorm(vsub(P[k + 1], P[k]));
-          if (this.way) d = qrot(r, this.way[k]);
-          r = qmul(qfromTo(d, e), r);
-          d = e;
+          const e = vnormTo(TL_E, vsubTo(TL_E, P[k + 1], P[k]));
+          if (this.way) d = qrotTo(TL_D, r, this.way[k]);
+          r = qmulTo(this.R[k], qfromToTo(TL_Q, d, e), r);
+          d = vcopy(TL_D, e);
         }
         g.P[this.first + k] = P[k];
         g.R[this.first + k] = r;
       }
       return;
     }
-    this.s.frames(qrot(q, o.hint), (k, qn, p) => {
+    this.s.frames(qrotTo(TL_D, q, o.hint), (k, qn, p) => {
       g.P[this.first + k] = p;
-      g.R[this.first + k] = this.up ? qmul(qn, [-1, 0, 0, 0]) : qn;
+      g.R[this.first + k] = this.up ? qmulTo(this.R[k], qn, TL_OVER) : qset(this.R[k], qn[0], qn[1], qn[2], qn[3]);
     });
   }
 }

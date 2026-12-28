@@ -8,6 +8,10 @@ const QUALITY = [
 const MAXB = 200,
   MAXROW = 28,
   RING_HUE = [0.25, 0.95, 1];
+// what the passes only read, and the edges of what each of them sees, written over from picture to picture (R.drawScene). The mirror has one more: the water
+const NIL4 = [0, 0, 0, 0],
+  ONES = [1, 1, 1],
+  PLANES = { '': [], d: [], r: [0, 1, 2, 3, 4, 5].map(() => [0, 1, 0, 0]) };
 const R = {
   P: {},
   L: vnorm([0.3, 0.8, 0.52]),
@@ -420,22 +424,18 @@ const R = {
     const l = m.lo;
     p.set('uBox', l[0], l[1], l[2], m.ext);
   },
-  frustum(vp) {
-    const m = vp,
-      pl = [];
-    for (const [i, s] of [
-      [0, 1],
-      [0, -1],
-      [1, 1],
-      [1, -1],
-      [2, 1],
-    ]) {
-      const a = m[3] + s * m[i],
+  // pl: a list from an earlier call, to be written over
+  frustum(vp, pl = []) {
+    const m = vp;
+    for (let n = 0; n < 5; n++) {
+      const i = n >> 1,
+        s = n & 1 ? -1 : 1,
+        a = m[3] + s * m[i],
         b = m[7] + s * m[4 + i],
         c = m[11] + s * m[8 + i],
         d = m[15] + s * m[12 + i],
         l = hyp(a, b, c);
-      pl.push([a / l, b / l, c / l, d / l]);
+      qset(pl[n] || (pl[n] = [0, 0, 0, 0]), a / l, b / l, c / l, d / l);
     }
     return pl;
   },
@@ -516,11 +516,11 @@ const R = {
   way: new Float32Array(8),
   drawScene(pre, VP, eye, clip, seen = VP) {
     // pre: '' main, 'r' reflection, 'd' depth
-    const pl = this.frustum(seen),
+    const pl = this.frustum(seen, PLANES[pre]),
       P = this.P,
-      Z = [0, 0, 0, 0];
+      Z = NIL4;
     // Only the part above the waterline survives the reflection shader.
-    if (pre === 'r') pl.push([0, 1, 0, -clip]);
+    if (pre === 'r') pl[5][3] = -clip;
     let last = null;
     const main = pre === '';
     if (main) this.eyePl = pl;
@@ -565,8 +565,8 @@ const R = {
         p.set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
           .set('uFlash', a.flash || Z)
           .set('uDis', this.gone(a))
-          .set('uTint', a.tint || [1, 1, 1])
-          .set('uEmC', a.emc || [1, 1, 1]);
+          .set('uTint', a.tint || ONES)
+          .set('uEmC', a.emc || ONES);
       let lo = !main ? (pre === 'r' ? 4 : this.casts(a.mesh)) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : this.coarse(a, eye);
       if (G_ && main && lo) lo = this.q < 2 && a._d > (G_.k ? 15 : 9) ? 1 : 0; // a wound close by needs every corner it has moved; who has lost something has only a far version besides
       const pic = !lo && a.mesh.pic;

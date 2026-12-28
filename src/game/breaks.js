@@ -187,8 +187,10 @@ class Thing {
     // what is heard and thrown up
     const k = sat(0.35 + h.hard * 0.16) * (gave ? 1 : 0.7);
     Snd.play(gave && (now - was > 0.12 || was === 0) ? d.sound || 'breakCrate' : d.crack || 'strikeWood', { p: h.p, v: 0.55 + 0.5 * k, r: rnd(0.93, 1.07) / sqrt(this.s) });
-    Debris.throwChips(h.p, vnorm(vadd(vmul(h.d, 0.6), [0, 0.7, 0])), d.matter || 'wood', round(6 + 12 * k), d.chips, vmul(h.d, 4 + 3 * k));
-    FX.dust(h.p, 2 + round(5 * k), 0.25 + 0.3 * k, d.chips && vmul(d.chips, 0.6));
+    Soon.add(() => {
+      Debris.throwChips(h.p, vnorm(vadd(vmul(h.d, 0.6), [0, 0.7, 0])), d.matter || 'wood', round(6 + 12 * k), d.chips, vmul(h.d, 4 + 3 * k));
+      FX.dust(h.p, 2 + round(5 * k), 0.25 + 0.3 * k, d.chips && vmul(d.chips, 0.6));
+    });
     this.spill(h);
     this.settle();
     return gave || n > 0;

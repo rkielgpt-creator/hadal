@@ -7,7 +7,7 @@ const Stuff = (() => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   // tiling value noise, several octaves, as one Float32Array in 0…1
-  const noise = (w, h, cx, cy, oct, seed) => {
+  function* noise(w, h, cx, cy, oct, seed) {
     const out = new Float32Array(w * h);
     let amp = 0.5,
       sum = 0;
@@ -20,9 +20,16 @@ const Stuff = (() => {
       octave(out, g, gx, gy, w, h, amp);
       sum += amp;
       amp *= 0.5;
+      yield;
     }
     for (let i = 0; i < out.length; i++) out[i] /= sum;
     return out;
+  }
+  const whole = g => {
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value;
+    }
   };
   function octave(out, g, gx, gy, w, h, amp) {
     for (let y = 0; y < h; y++) {
@@ -48,13 +55,14 @@ const Stuff = (() => {
   const mix = (a, b, t) => a + (b - a) * t,
     hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
   // paints w × h from a function of the noises: f(i, x, y) => [r, g, b]
-  const paint = (w, h, f) => {
+  function* paint(w, h, f) {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     const g = c.getContext('2d'),
       d = g.createImageData(w, h);
-    for (let y = 0, i = 0; y < h; y++)
+    for (let y = 0, i = 0; y < h; y++) {
+      if (y % 32 === 31) yield;
       for (let x = 0; x < w; x++, i++) {
         const p = f(i, x, y);
         d.data[i * 4] = p[0];
@@ -62,19 +70,20 @@ const Stuff = (() => {
         d.data[i * 4 + 2] = p[2];
         d.data[i * 4 + 3] = p[3] === undefined ? 255 : p[3];
       }
+    }
     g.putImageData(d, 0, 0);
     return c;
-  };
+  }
   const N = 384,
     MAKE = {
-      paper() {
-        const big = noise(N, N, 190, 190, 4, 5),
-          fib = noise(N, N, 5, 46, 2, 9),
-          fin = noise(N, N, 3, 3, 1, 3),
+      *paper() {
+        const big = yield* noise(N, N, 190, 190, 4, 5),
+          fib = yield* noise(N, N, 5, 46, 2, 9),
+          fin = yield* noise(N, N, 3, 3, 1, 3),
           a = hex('#cdbd98'),
           b = hex('#e4d8bb'),
           s = hex('#a58a5c');
-        const c = paint(N, N, i => {
+        const c = yield* paint(N, N, i => {
           const t = big[i],
             v = (fib[i] - 0.5) * 15 + (fin[i] - 0.5) * 11,
             st = smooth(0.62, 0.86, 1 - t) * 0.42;
@@ -96,71 +105,87 @@ const Stuff = (() => {
         }
         return c;
       },
-      slate() {
-        const a = noise(N, N, 160, 40, 4, 21),
-          b = noise(N, N, 4, 3, 1, 8);
-        return paint(N, N, i => {
+      *slate() {
+        const a = yield* noise(N, N, 160, 40, 4, 21),
+          b = yield* noise(N, N, 4, 3, 1, 8);
+        return yield* paint(N, N, i => {
           const v = 30 + a[i] * 26 + (b[i] - 0.5) * 9 + (a[i] > 0.62 ? 5 : 0);
           return [v * 0.86, v * 1.0, v * 1.05];
         });
       },
-      stone() {
-        const a = noise(N, N, 120, 120, 5, 31),
-          b = noise(N, N, 4, 4, 1, 12),
-          c = noise(N, N, 60, 60, 3, 77);
-        return paint(N, N, i => {
+      *stone() {
+        const a = yield* noise(N, N, 120, 120, 5, 31),
+          b = yield* noise(N, N, 4, 4, 1, 12),
+          c = yield* noise(N, N, 60, 60, 3, 77);
+        return yield* paint(N, N, i => {
           const pit = b[i] > 0.86 ? -26 : 0,
             li = smooth(0.6, 0.78, c[i]) * 24,
             v = 122 + (a[i] - 0.5) * 82 + (b[i] - 0.5) * 22 + pit;
           return [v * 0.98 - li * 0.4, v + li * 0.2, v * 0.95 - li * 0.6];
         });
       },
-      wood() {
-        const a = noise(N, N, 26, 330, 4, 41),
-          b = noise(N, N, 3, 60, 2, 14),
-          c = noise(N, N, 150, 150, 2, 6);
-        return paint(N, N, i => {
+      *wood() {
+        const a = yield* noise(N, N, 26, 330, 4, 41),
+          b = yield* noise(N, N, 3, 60, 2, 14),
+          c = yield* noise(N, N, 150, 150, 2, 6);
+        return yield* paint(N, N, i => {
           const ring = 0.5 + 0.5 * sin(a[i] * 46),
             v = 0.66 + ring * 0.13 + (b[i] - 0.5) * 0.34 + (c[i] - 0.5) * 0.26;
           return [v * 172, v * 157, v * 132];
         });
       },
-      brass() {
-        const a = noise(N, N, 210, 4, 3, 51),
-          b = noise(N, N, 120, 120, 4, 17),
-          c = noise(N, N, 3, 3, 1, 2);
-        return paint(N, N, i => {
+      *brass() {
+        const a = yield* noise(N, N, 210, 4, 3, 51),
+          b = yield* noise(N, N, 120, 120, 4, 17),
+          c = yield* noise(N, N, 3, 3, 1, 2);
+        return yield* paint(N, N, i => {
           const v = 0.8 + (a[i] - 0.5) * 0.16 + (c[i] - 0.5) * 0.06,
             g = smooth(0.56, 0.78, b[i]);
           return [mix(v * 214, 74, g * 0.55), mix(v * 168, 108, g * 0.55), mix(v * 92, 88, g * 0.55)];
         });
       },
-      tag() {
-        const a = noise(N, N, 130, 130, 4, 61),
-          b = noise(N, N, 4, 30, 2, 19);
-        return paint(N, N, i => {
+      *tag() {
+        const a = yield* noise(N, N, 130, 130, 4, 61),
+          b = yield* noise(N, N, 4, 30, 2, 19);
+        return yield* paint(N, N, i => {
           const v = (a[i] - 0.5) * 34 + (b[i] - 0.5) * 16;
           return [196 + v, 166 + v, 116 + v];
         });
       },
-      tar() {
-        const a = noise(N, N, 26, 300, 4, 71),
-          b = noise(N, N, 90, 90, 4, 29);
-        return paint(N, N, i => {
+      *tar() {
+        const a = yield* noise(N, N, 26, 300, 4, 71),
+          b = yield* noise(N, N, 90, 90, 4, 29);
+        return yield* paint(N, N, i => {
           const v = 20 + a[i] * 22 + b[i] * 14;
           return [v * 1.02, v * 0.98, v * 0.92];
         });
       },
     },
     url = {},
-    can = {};
+    can = {},
+    says = (k, c) => url[k] || (url[k] = `url(${c.toDataURL('image/jpeg', 0.86)})`);
   return {
     rnd,
-    noise,
-    paint,
+    noise: (...a) => whole(noise(...a)),
     // the canvas itself, for drawing with
-    canvas: k => can[k] || (can[k] = MAKE[k]()),
+    canvas: k => can[k] || (can[k] = whole(MAKE[k]())),
     // the same as a CSS background
-    css: k => url[k] || (url[k] = `url(${Stuff.canvas(k).toDataURL(k === 'paper' || k === 'tag' ? 'image/jpeg' : 'image/jpeg', 0.86)})`),
+    css: k => url[k] || says(k, can[k] || whole(MAKE[k]())),
+    // all of them a little at a time in the first quiet minute, for a page that is picked up is read at once. No canvas is kept
+    *ready() {
+      for (const k in MAKE) {
+        if (url[k]) continue;
+        const c = can[k] || (yield* MAKE[k]());
+        yield;
+        if (url[k]) continue;
+        const b = yield new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86)),
+          u = b && URL.createObjectURL(b),
+          im = new Image();
+        // unfolded now, and not when it is held before him; and where a page may not show such a picture, it is made the other way when it is wanted
+        const good = u && (yield new Promise(ok => ((im.onload = () => ok(true)), (im.onerror = () => ok(false)), (im.src = u))));
+        if (good && !url[k]) url[k] = `url(${u})`;
+        yield;
+      }
+    },
   };
 })();

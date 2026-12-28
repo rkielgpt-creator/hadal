@@ -60,12 +60,11 @@ Object.assign(R, {
       if (typeof to === 'number') this[n] = typeof now === 'number' ? now + (to - now) * k : to;
       else if (!now || snap) this[n] = to.slice();
       else {
-        const o = to.slice();
-        for (let i = 0; i < o.length; i++) o[i] = now[i] + (to[i] - now[i]) * k;
-        this[n] = n === 'L' ? vnorm(o) : o;
+        for (let i = 0; i < to.length; i++) now[i] = now[i] + (to[i] - now[i]) * k;
+        if (n === 'L') vnormTo(now, now);
       }
     }
-    this.L = vnorm(this.L);
+    vnormTo(this.L, this.L);
     this.airC = look.airC || null;
   },
   drawAir(com, q) {

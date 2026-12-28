@@ -263,7 +263,8 @@ class Form {
     for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
     for (const l of roads) {
       yield;
-      this.trace(l, W);
+      yield* this.tracing(l, W);
+      yield;
       lay(l);
     }
     yield;
@@ -307,11 +308,17 @@ class Form {
   // a road finds its own way over the land, along the level where it can, and is cut or raised where it has to climb. Where it meets a road that is there
   // already it ends in it; what is left of it on the other side sets out from there
   trace(l, W) {
+    for (const _ of this.tracing(l, W));
+  }
+  // the same a little at a time
+  *tracing(l, W) {
     const A = this.end(l.a, l.ha, 1, l.mend), B = this.end(l.b, l.hb, -1, l.mend), T = l.main ? 0.4 : l.mend ? 0.72 : 0.5,
       f0 = l.a.port ? 3.6 : 2, f1 = l.b.port ? 3.6 : 2; // over a border it is level
     let best = null;
     for (const shy of [0, 1]) {
-      const P = this.course(l, W, A, B, T, shy), on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
+      const P = yield* this.course(l, W, A, B, T, shy);
+      yield;
+      const on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
       if (i < 0) parts.push(Form.profile(P, A[2], B[2], T, W, f0, f1));
       else {
         let j = P.length - 1;
@@ -324,6 +331,7 @@ class Form {
     }
     // no room for a ramp: up the face of the rock then, by stairs or a ladder
     if (best.m > (l.main ? 0.5 : 0.62)) {
+      yield;
       const S = this.scale(l, W, A, B);
       if (S) {
         l.parts = S.parts;
@@ -349,7 +357,7 @@ class Form {
     return false;
   }
   // the line of a road over the land. shy: it keeps off other roads
-  course(l, W, A, B, T, shy) {
+  *course(l, W, A, B, T, shy) {
     const far = hypot(A[0] - B[0], A[1] - B[1]), lead = l.mend ? 0.4 : clamp(far * 0.25, 1, 5), a = [A[0] + sin(l.ha) * lead, A[1] + cos(l.ha) * lead], b = [B[0] - sin(l.hb) * lead, B[1] - cos(l.hb) * lead],
       rise = abs(A[2] - B[2]), go = via => {
         const stops = [a, ...via, b];
@@ -378,6 +386,7 @@ class Form {
         const q = [mx + sin(h + t) * d, mz + cos(h + t) * d], c = W.toll(q, l, A[2], B[2]) + 3 * abs(abs(t) - 1.57);
         if (!best || c < best.c) best = { c, q };
       }
+      yield;
       const Q = go([best.q]);
       if (Q.len > P.len) P = Q;
     }
@@ -616,6 +625,7 @@ class Form {
   }
 }
 
+const ROUND_X = [1, -1, 0, 0, 1, 1, -1, -1], ROUND_Z = [0, 0, 1, -1, 1, -1, 1, -1];
 // ───── how roads find their way: over a coarse grid of the form's land, along the level if they can, round what lies in the way
 // Goes up whenever a plan (Forms) would set its places elsewhere than before. What differs asks for F.rev, so that every country already saved stays as it was. 1: 0.10
 Form.LAID = 2;
@@ -720,23 +730,24 @@ class Paths {
     return this.C[this.at(p)] < 8;
   }
   find(p, q, l, shy, climb) {
-    const { g, n, H, C, best, from, zone } = this, a = this.at(p), b = this.at(q), own = [l.a.n, l.b.n], bi = b % n, bj = (b - bi) / n, heap = [[0, a]],
-      N = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    const { g, n, H, C, best, from, zone } = this, a = this.at(p), b = this.at(q), own0 = l.a.n, own1 = l.b.n, bi = b % n, bj = (b - bi) / n;
+    this.held = 0;
+    this.hold(0, a);
     best.fill(1e9);
     best[a] = 0;
     from[a] = -1;
-    while (heap.length) {
-      const [f, o] = Paths.pop(heap), i = o % n, j = (o - i) / n, c = best[o];
+    while (this.held) {
+      const f = this.hk[0], o = this.take(), i = o % n, j = (o - i) / n, c = best[o];
       if (o === b) break;
       if (f > c + 0.55 * g * hypot(i - bi, j - bj) + 1e-3) continue;
-      for (const [u, v, d] of N) {
-        const x = i + u, z = j + v;
+      for (let e = 0; e < 8; e++) {
+        const x = i + ROUND_X[e], z = j + ROUND_Z[e], d = e < 4 ? 1 : 1.414;
         if (x < 0 || z < 0 || x >= n || z >= n) continue;
-        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] < 0 ? 1 : own.includes(zone[t]) ? 2.5 : l.mend ? 40 : 24) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
+        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] < 0 ? 1 : zone[t] === own0 || zone[t] === own1 ? 2.5 : l.mend ? 40 : 24) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
         if (k >= best[t]) continue;
         best[t] = k;
         from[t] = o;
-        Paths.push(heap, [k + 0.55 * g * hypot(x - bi, z - bj), t]);
+        this.hold(k + 0.55 * g * hypot(x - bi, z - bj), t);
       }
     }
     const out = [];
@@ -746,6 +757,43 @@ class Paths {
     out[0] = p.slice();
     out[out.length - 1] = q.slice();
     return out;
+  }
+  // the same heap as below, in two flat lists: hundreds of thousands go through it for one form
+  hold(k, o) {
+    if (!this.hk || this.held === this.hk.length) {
+      const K = this.hk, O = this.ho, m = K ? K.length * 2 : 1024;
+      this.hk = new Float64Array(m);
+      this.ho = new Int32Array(m);
+      if (K) this.hk.set(K), this.ho.set(O);
+    }
+    const K = this.hk, O = this.ho;
+    let i = this.held++;
+    while (i) {
+      const p = (i - 1) >> 1;
+      if (K[p] <= k) break;
+      K[i] = K[p];
+      O[i] = O[p];
+      i = p;
+    }
+    K[i] = k;
+    O[i] = o;
+  }
+  take() {
+    const K = this.hk, O = this.ho, top = O[0], n = --this.held, k = K[n], o = O[n];
+    if (!n) return top;
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= n) break;
+      if (c + 1 < n && K[c + 1] < K[c]) c++;
+      if (K[c] >= k) break;
+      K[i] = K[c];
+      O[i] = O[c];
+      i = c;
+    }
+    K[i] = k;
+    O[i] = o;
+    return top;
   }
   static push(h, v) {
     let i = h.length;

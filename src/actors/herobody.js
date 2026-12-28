@@ -20,6 +20,7 @@ const setBoneS = (row, i, q, p, sx, sy, sz) => {
   }
 };
 // a chain hung between two points: verlet beads, then links laid along them at a fixed pitch
+const HC_A = [0, 0, 0], HC_B = [0, 0, 0], HC_D = [0, 0, 0], HC_UP = [0, 0, 0], HC_AT = [0, 0, 0], HC_EVEN = [0, 0, 0, 1], HC_ODD = [0, 0, 0, 1]; // what the chain is worked out in
 class HeroChain {
   constructor(mesh, row) {
     this.act = mesh ? { mesh, skin: 1, row, em: 0.05, rim: 0.22, copies: 1, stride: CHAINN } : null;
@@ -48,8 +49,8 @@ class HeroChain {
       h = min(dt, 0.034) / N,
       dr = exp(-(o.drag || 1.8) * h);
     if (h <= 0) return;
-    const a0 = p[0].slice(),
-      b0 = p[n - 1].slice();
+    const a0 = vcopy(HC_A, p[0]),
+      b0 = vcopy(HC_B, p[n - 1]);
     for (let s = 0; s < N; s++) {
       for (let i = 1; i < n - 1; i++) {
         const x = p[i],
@@ -65,8 +66,8 @@ class HeroChain {
         x[2] += vz;
       }
       const f = (s + 1) / N;
-      p[0] = vlerp(a0, a, f);
-      p[n - 1] = vlerp(b0, b, f);
+      vlerpTo(p[0], a0, a, f);
+      vlerpTo(p[n - 1], b0, b, f);
       for (let it = 0; it < 6; it++) {
         for (let i = 0; i < n - 1; i++) {
           const x = p[i],
@@ -143,21 +144,21 @@ class HeroChain {
       pitch = total / max_;
       k = min(1.6, pitch / HLINK);
     }
-    const even = qaxis(0, 0, 1, 0.35 + spin),
-      odd = qaxis(0, 0, 1, PI / 2 + 0.35 + spin),
+    const even = qaxisTo(HC_EVEN, 0, 0, 1, 0.35 + spin),
+      odd = qaxisTo(HC_ODD, 0, 0, 1, PI / 2 + 0.35 + spin),
       width = k > 1 ? 1 + (k - 1) * 0.5 : 1;
     // a hundred links a frame: `up` and the link's place are two lists kept for the whole chain, the sums are as they were
-    const up = [0.3, 0.9, 0.2],
-      at = [0, 0, 0];
+    const up = vset(HC_UP, 0.3, 0.9, 0.2),
+      at = HC_AT;
     let m = 0,
       left = pitch * 0.5;
     for (const l of lines)
       for (let i = 0; i + 1 < l.length && m < max_; i++) {
         const A = l[i],
-          d = vsub(l[i + 1], A),
+          d = vsubTo(HC_D, l[i + 1], A),
           L = vlen(d);
         if (L < 1e-6) continue;
-        const t = vmul(d, 1 / L);
+        const t = vmulTo(HC_D, d, 1 / L);
         let s = left;
         while (s < L && m < max_) {
           const ut = up[0] * t[0] + up[1] * t[1] + up[2] * t[2],
@@ -190,6 +191,7 @@ class HeroChain {
   }
 }
 // the small living light. It pulses along like any jellyfish, quicker when he is hurt, and leans toward what it is afraid of
+const JELLY_R = [0, 0, 0];
 class Jelly {
   constructor(mesh, row) {
     this.act = mesh ? { mesh, skin: 1, row, em: 9, rim: 0, noShadow: 1 } : null;
@@ -242,7 +244,7 @@ class Jelly {
         az = cos(a),
         v1 = -(long ? 0.02 : 0.024);
       {
-        const r = qrot(Q0, [cos(a) * R0 * w, -0.004, sin(a) * R0 * w]);
+        const r = qrotTo(JELLY_R, Q0, vset(JELLY_R, cos(a) * R0 * w, -0.004, sin(a) * R0 * w));
         p[0] = c[0] + r[0];
         p[1] = c[1] + r[1];
         p[2] = c[2] + r[2];
@@ -290,7 +292,7 @@ class Jelly {
   }
 }
 const HB_O = [0, 1.485, -0.1], // read only
-  HB_Q = [0, 0, 0, 1], HB_HIPS = [0, 0, 0], HB_FY = [0, 0, 0], HB_UP = [0, 0, 0], HB_FWD = [0, 0, 0], HB_Y = [0, 0, 0], HB_Z = [0, 0, 0], HB_X = [0, 0, 0], HB_T = [0, 0, 0];
+  HB_OO = [0, 0, 0], HB_Q = [0, 0, 0, 1], HB_HIPS = [0, 0, 0], HB_FY = [0, 0, 0], HB_UP = [0, 0, 0], HB_FWD = [0, 0, 0], HB_Y = [0, 0, 0], HB_Z = [0, 0, 0], HB_X = [0, 0, 0], HB_T = [0, 0, 0];
 class HeroBody {
   constructor(assets, row, o = {}) {
     this.rig = new HeroRig(assets.heroBones, { ground: (x, z) => this.groundAt(x, z) });
@@ -325,43 +327,48 @@ class HeroBody {
     this.slow = [0, 0, 0];
   }
   buildCloth(g, o) {
-    const pinC = (n, w, y, z, bow, bone) => i => {
+    // (pins are written into the list that is handed in, o)
+    const pinC = (n, w, y, z, bow, bone) => (i, j, o) => {
       const u = (i / (n - 1)) * 2 - 1;
-      return g.attach(bone, [-u * w, y - 0.035 * u * u, z + bow * u * u]);
+      return g.attachTo(o, bone, vset(HB_T, -u * w, y - 0.035 * u * u, z + bow * u * u));
     };
-    const m = (b, p) => g.attach(b, p);
-    const col = () => {
-      const P = g.P;
-      return [
-        [m(3, [0, 1.4, 0.0]), m(2, [0, 1.16, 0.0]), 0.182],
-        [m(1, [0, 1.02, 0]), m(1, [0, 0.9, 0]), 0.205],
-        [P[14], P[15], 0.125],
-        [P[18], P[19], 0.125],
-        [P[15], P[16], 0.085],
-        [P[19], P[20], 0.085],
-        [P[7], P[8], 0.08],
-        [P[11], P[12], 0.08],
-        [m(3, [0.1, 1.47, -0.02]), m(3, [-0.1, 1.47, -0.02]), 0.13],
-        [m(1, [0.13, 1.0, -0.15]), m(1, [-0.17, 1.0, -0.15]), 0.13], // pouch and roll at the back of the belt
-      ];
-    };
-    const low = () => {
-      const P = g.P;
-      return [
-        [m(1, [0, 1.04, 0]), m(1, [0, 0.92, 0]), 0.212],
-        [P[14], P[15], 0.135],
-        [P[18], P[19], 0.135],
-        [P[15], P[16], 0.09],
-        [P[19], P[20], 0.09],
-      ];
-    };
+    const col = clothOn(g, [
+      [3, [0, 1.4, 0.0], 2, [0, 1.16, 0.0], 0.182],
+      [1, [0, 1.02, 0], 1, [0, 0.9, 0], 0.205],
+      [14, 15, 0.125],
+      [18, 19, 0.125],
+      [15, 16, 0.085],
+      [19, 20, 0.085],
+      [7, 8, 0.08],
+      [11, 12, 0.08],
+      [3, [0.1, 1.47, -0.02], 3, [-0.1, 1.47, -0.02], 0.13],
+      [1, [0.13, 1.0, -0.15], 1, [-0.17, 1.0, -0.15], 0.13], // pouch and roll at the back of the belt
+    ]);
+    const low = clothOn(g, [
+      [1, [0, 1.04, 0], 1, [0, 0.92, 0], 0.212],
+      [14, 15, 0.135],
+      [18, 19, 0.135],
+      [15, 16, 0.09],
+      [19, 20, 0.09],
+    ]);
     // the hem of the mail skirt goes with both thighs at once; the front tab lies on it
-    const hem = x => {
-        const p = [x, 0.735, sqrt(0.0625 - x * x) / 1.16 - 0.03],
+    const hem = (o, x) => {
+        const p = vset(HB_T, x, 0.735, sqrt(0.0625 - x * x) / 1.16 - 0.03),
           l = smooth(-0.07, 0.07, x) * 0.62;
-        return vadd(vadd(vmul(g.attach(1, p), 0.38), vmul(g.attach(14, p), l)), vmul(g.attach(18, p), 0.62 - l));
+        vmulTo(o, g.attachTo(o, 1, p), 0.38);
+        vaddTo(o, o, vmulTo(HB_X, g.attachTo(HB_X, 14, p), l));
+        return vaddTo(o, o, vmulTo(HB_X, g.attachTo(HB_X, 18, p), 0.62 - l));
       },
-      front = () => low().concat([-0.115, -0.045, 0.03, 0.105].map(x => [g.attach(1, [x, 0.96, 0.135]), hem(x), 0.062]));
+      tabs = [-0.115, -0.045, 0.03, 0.105].map(x => [[0, 0, 0], [0, 0, 0], 0.062, x]),
+      skirt = low().concat(tabs.map(t => t.slice(0, 3))),
+      front = () => {
+        low();
+        for (const [a, b, , x] of tabs) {
+          g.attachTo(a, 1, vset(HB_T, x, 0.96, 0.135));
+          hem(b, x);
+        }
+        return skirt;
+      };
     // the cape hangs from the left shoulder across to the right shoulder blade, so that the sword arm and the right leg are free of it.
     // It is cut longer on the left, and has been torn twice from the hem
     const NX = 16,
@@ -396,16 +403,17 @@ class HeroBody {
       h: 1.16,
       cut: (i, j) => hung[j][i],
       slits: SL,
-      pin: i => {
-        const [x, , z] = hung[0][i],
+      pin: (i, j, o) => {
+        const x = hung[0][i][0],
+          z = hung[0][i][2],
           u = x / 0.225;
-        return g.attach(3, [0.03 - x, 1.485 - 0.035 * u * u, -0.152 + 0.075 * u * u - max(z, -0.01)]); // sewn down where a fold would go into his back
+        return g.attachTo(o, 3, vset(HB_T, 0.03 - x, 1.485 - 0.035 * u * u, -0.152 + 0.075 * u * u - max(z, -0.01))); // sewn down where a fold would go into his back
       },
       colliders: () => (this.cover > 0.02 ? col().concat(this.covered()) : col()),
       back: F => {
         // The chest origin and axes are common to every row of the cape.
         // (all of it in the scratch lists before the class: fourteen rows a frame, and nothing of it is kept but the numbers in F)
-        const O = g.attach(3, HB_O), hips = HB_HIPS, fy = HB_FY,
+        const O = g.attachTo(HB_OO, 3, HB_O), hips = HB_HIPS, fy = HB_FY,
           up = qrotTo(HB_UP, g.R[3], V_UP), forward = qrotTo(HB_FWD, g.R[3], V_FWD);
         hips[0] = g.P[1][0]; hips[1] = O[1]; hips[2] = g.P[1][2];
         fy[0] = sin(g.yaw); fy[1] = 0; fy[2] = cos(g.yaw);
@@ -458,9 +466,9 @@ class HeroBody {
       w: 0.27,
       flare: 0.12,
       h: 0.62,
-      pin: i => {
+      pin: (i, j, o) => {
         const u = (i / 5) * 2 - 1;
-        return g.attach(1, [-u * 0.135, 1.03, -0.205 + 0.03 * u * u]);
+        return g.attachTo(o, 1, vset(HB_T, -u * 0.135, 1.03, -0.205 + 0.03 * u * u));
       },
       colliders: low,
       back: F => {

@@ -1090,8 +1090,9 @@ class Wound {
     this.rim[2] = 11 + 9 * ((s * 3.71) % 1);
     this.rim[3] = s * 91;
   }
+  // (a list of its own, written over: read it at once)
   side() {
-    return vcross(this.nn, this.t);
+    return vcrossTo(this.s_ || (this.s_ = [0, 0, 0]), this.nn, this.t);
   }
   weight() {
     // what is lost least when it goes: small, old
@@ -1947,7 +1948,8 @@ class Blow {
       Snd.parted({ hide: h, foe: f, o, pl }, w, through);
       if (o.onWound) o.onWound(w);
     };
-    if (!cleave) return rest();
+    // (a blow has enough to do in the moment it ends)
+    if (!cleave) return Soon.add(() => w.on && w.h === h && h.line >= 0 && rest());
     const q = cleave;
     w.tis = w.seed;
     w.tisL = w.L;
@@ -2796,6 +2798,13 @@ const BodyParts = {
     yield;
     Skeleton.of(h);
     yield;
+    // the tools themselves: some megabytes that have to be asked for once
+    Carve.room(n, an.d.k);
+    yield;
+    for (let i = CarveMesh.pool.length; i < 2; i++) {
+      CarveMesh.pool.push(CarveMesh.make());
+      yield;
+    }
     for (const x of f.hides)
       if (x.an) {
         Section.hangs(x, h);
@@ -2813,7 +2822,7 @@ const BodyParts = {
     const kin = this.kin(B, j, an.nb);
     for (let k = 0; k < times && h.line >= 0; k++) {
       while (Cuts.q.length) yield; // a real one is being made with the same tools
-      Carve.limb(h, set, c, ax, ax, k * 9, side);
+      yield* Carve.limbing(h, set, c, ax, ax, k * 9, side, 0, 0, () => Cuts.q.length > 0);
       yield;
       if (Cuts.q.length) continue;
       Carve.tidy(h, side, c, ax);
@@ -2941,7 +2950,7 @@ const BodyParts = {
         if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
         yield;
         const rip = this.torn(at.h),
-          girth = Carve.limb(h, set, c, nn, ax, sd * 50, side, 0, rip);
+          girth = yield* Carve.limbing(h, set, c, nn, ax, sd * 50, side, 0, rip);
         other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth, rip);
         kin = this.kin(B, j, an.nb);
         mid = vmad(J, ax, vdot(vsub(c, J), ax));
@@ -3083,29 +3092,38 @@ const BodyParts = {
       yield;
       cut.push([g.x, yield* Carve.steps(g.x, g.s, { ...how, plan: null, takes: null, hit: null, gear: 1 })]);
     }
-    yield;
-    // From here on in one go: what the body was goes, and the piece is there. Its shape as it is posed now, for the fall; then its bones by their new numbers, and
-    // its own copy of the damage that was on it
+    // Its shape as it is posed now, for the fall; then its bones by their new numbers, and its own copy of the damage that was on it. Nothing of this shows yet
     const row = h.act.row * MAXB * 12,
       heft = new Cloud(),
-      dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8)),
-      made = ([g, B]) => {
-        B.fit();
-        heft.add(B, g.an.d.ext / 65535, row, loc, o.dry ? null : this.limp(B, g, h), g === h ? 700 : 200);
-        B.damage(dm, o.n && !o.dry && g === h ? 60 : 0);
-        for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
-        const M = B.mesh(g.an.d.ext, dm);
-        M.pic = B.tex ? g.mesh.pic : null; // its painted surface stays on it
-        B.done();
-        return M;
-      },
-      mesh = made(cut[0]);
-    for (const g of cut.slice(1)) {
-      mesh.more.push(made(g));
-      g[0].on = true;
+      lead = row + map[0] * 12,
+      was = [R.bones[lead + 3], R.bones[lead + 7], R.bones[lead + 11]],
+      skins = [];
+    for (const [g, B] of cut) {
+      yield;
+      const soft = o.dry ? null : this.limp(B, g, h);
+      yield;
+      heft.add(B, g.an.d.ext / 65535, row, loc, soft, g === h ? 700 : 200);
+      yield;
+      const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
+      B.damage(dm, o.n && !o.dry && g === h ? 60 : 0);
+      for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
+      yield;
+      const M = B.mesh(g.an.d.ext, dm);
+      M.pic = B.tex ? g.mesh.pic : null; // its painted surface stays on it
+      B.done();
+      skins.push(M);
     }
+    yield;
+    // From here on in one go: what the body was goes, and the piece is there, as far on as it has moved in the meantime
+    for (const [g, B] of cut) {
+      B.fit();
+      g.on = true;
+    }
+    const mesh = skins[0];
+    mesh.more.push(...skins.slice(1));
     const body = heft.done(),
       r = (body.r = max(0.03, body.r));
+    for (let k = 0; k < 3; k++) body.x[k] += R.bones[lead + 3 + k * 4] - was[k];
     // the wounds that were on it go with it
     const line = GoreTable.take(),
       hide = Object.create(PieceHide);
@@ -3236,7 +3254,9 @@ const BodyParts = {
         if (e) pc.carry(k, n1_, e, 0);
         return pc.t < long && pc.mesh !== null;
       },
-      pour = (P, follow, q) => Spill.pour(P, { blood: s, ...q, follow });
+      pour = (P, follow, q) => Spill.pour(P, { blood: s, ...q, follow }),
+      // the rest of it a picture later, unless one of the two has gone
+      soon = go => Soon.add(() => h.line >= 0 && !f.gone && pc.mesh !== null && go());
     // the blow itself: gouts from all over the face, not a fountain out of its middle
     const G_ = S && S.bundles.length ? S.bundles : [{ x: S ? S.mx : 0, y: S ? S.my : 0 }],
       m = o.whole ? 9 : R_ > 0.045 ? 4 : 3;
@@ -3251,8 +3271,8 @@ const BodyParts = {
         return h.toWorld(b, spot(g.x, g.y));
       },
       stuff = S && { wood: 'wood', stone: 'stone', slag: 'slag', wax: 'wax', marrow: 'bone', silt: null }[S.o.inside.is];
-    if (S && S.fleshy && S.look !== 10) Debris.gobs(h, from, d, o.whole ? 7 : R_ > 0.045 ? 3 : 2, R_, o.v);
-    if (stuff) for (let i = 0; i < 3; i++) Debris.throwChips(from(), d, stuff, o.whole ? 4 : 2, null, o.v);
+    if (S && S.fleshy && S.look !== 10) soon(() => Debris.gobs(h, from, d, o.whole ? 7 : R_ > 0.045 ? 3 : 2, R_, o.v));
+    if (stuff) soon(() => [0, 1, 2].forEach(() => Debris.throwChips(from(), d, stuff, o.whole ? 4 : 2, null, o.v)));
     if (!s.run) {
       Spill.burst(p, d, { blood: s, amount: 1, speed: 1.2, wide: 0.8 });
       return;
@@ -3261,38 +3281,44 @@ const BodyParts = {
       life = f.dead || o.whole ? 0.42 : 1;
     V.slice(0, o.whole ? 1 : 2).forEach((v, i) => {
       const P = spot(v.x, v.y);
-      pour(P, here(P), { rate: (1.1 + 260 * v.r) * (i ? 0.6 : 1), time: (3.6 + 2.6 * v.sd) * life * (i ? 0.7 : 1), speed: (1.5 + 330 * min(v.r, 0.004)) * (0.6 + 0.4 * life), pulse: 1 });
-      if (!i) pour(P, there(P, 1.6), { rate: 0.9 + 120 * v.r, time: 1.3, speed: 0.7 });
+      soon(() => {
+        pour(P, here(P), { rate: (1.1 + 260 * v.r) * (i ? 0.6 : 1), time: (3.6 + 2.6 * v.sd) * life * (i ? 0.7 : 1), speed: (1.5 + 330 * min(v.r, 0.004)) * (0.6 + 0.4 * life), pulse: 1 });
+        if (!i) pour(P, there(P, 1.6), { rate: 0.9 + 120 * v.r, time: 1.3, speed: 0.7 });
+      });
     });
     const A = low(down, s.hot ? 3 : s.is === 'water' ? 3 : 2),
       B = low(h.turnBind(b, [0, -1, 0]), 2);
-    if (S && S.look === 4) {
-      // there was nothing in it but this
-      A.forEach((P, i) => {
-        const q = pour(P, here(P), { rate: (2.1 - 0.5 * i) * big, time: rnd(0.7, 1.5), speed: rnd(0.7, 1.3) });
+    soon(() => {
+      if (S && S.look === 4) {
+        // there was nothing in it but this
+        A.forEach((P, i) => {
+          const q = pour(P, here(P), { rate: (2.1 - 0.5 * i) * big, time: rnd(0.7, 1.5), speed: rnd(0.7, 1.3) });
+          if (q) q.gush = 1;
+        });
+      } else if (s.hot) A.forEach((P, i) => pour(P, here(P), { rate: rnd(0.7, 1.3), time: rnd(2.4, 5) * (i ? 0.7 : 1), speed: rnd(0.08, 0.2) }));
+      else if (A[1]) {
+        const q = pour(A[1], here(A[1]), { rate: 1.1 * big, time: 0.9, speed: 0.5 });
         if (q) q.gush = 1;
-      });
-    } else if (s.hot) A.forEach((P, i) => pour(P, here(P), { rate: rnd(0.7, 1.3), time: rnd(2.4, 5) * (i ? 0.7 : 1), speed: rnd(0.08, 0.2) }));
-    else if (A[1]) {
-      const q = pour(A[1], here(A[1]), { rate: 1.1 * big, time: 0.9, speed: 0.5 });
-      if (q) q.gush = 1;
-    }
-    pour(A[0], here(A[0]), { rate: (s.is === 'water' ? 0.35 : 0.55) * s.run, time: s.hot ? 3 : rnd(6, 9), speed: 0.1 });
-    pour(B[0], there(B[0], 3), { rate: 0.7 * s.run, time: 2.4, speed: 0.25 });
+      }
+      pour(A[0], here(A[0]), { rate: (s.is === 'water' ? 0.35 : 0.55) * s.run, time: s.hot ? 3 : rnd(6, 9), speed: 0.1 });
+      pour(B[0], there(B[0], 3), { rate: 0.7 * s.run, time: 2.4, speed: 0.25 });
+    });
     // the last threads between the two, from meat to meat
     if (k >= 0 && !s.dust)
-      for (let i = 0; i < (o.whole ? 4 : 3); i++) {
-        const g = G_[floor(random() * G_.length)],
-          u = spot(g.x, g.y),
-          a = there(u, 3);
-        Spill.tie(
-          out => h.line >= 0 && !f.gone && h.toWorld(sb, u, out),
-          out => (a(out), out),
-          s,
-          rnd(0.0025, 0.0055) * (s.thick || 1),
-          0.75,
-        );
-      }
+      soon(() => {
+        for (let i = 0; i < (o.whole ? 4 : 3); i++) {
+          const g = G_[floor(random() * G_.length)],
+            u = spot(g.x, g.y),
+            a = there(u, 3);
+          Spill.tie(
+            out => h.line >= 0 && !f.gone && h.toWorld(sb, u, out),
+            out => (a(out), out),
+            s,
+            rnd(0.0025, 0.0055) * (s.thick || 1),
+            0.75,
+          );
+        }
+      });
     if (S && s.run > 0.5 && !s.hot && !s.dust) this.runs(h, S, s, o.whole ? 10 : 5);
     // the piece knows where it is open: it smears the floor with that end, and there its pool spreads
     pc.open = { k, p: mid, r: R_, out: n1_ };

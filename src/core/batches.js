@@ -1,5 +1,7 @@
 // Reject individual props inside a visible cluster. Merge adjacent draws
 // in their original order. Shadows and grains keep the original buffers.
+// from how far on a cluster q leaves its first level. two: 0 there is no second, 1 the mirror takes that always, 2 it lacks something and all of the cluster takes it or none
+const coarseFrom = (two, q, lk, near2) => (two === 0 ? 1e9 : two === 1 ? -1 : two === 2 ? (q.d > (q.lod || 24) * lk ? -1 : 1e9) : min(near2, (q.lod || 24) * lk));
 const Batches = {
   lists: new WeakMap(),
   next: 1,
@@ -153,9 +155,9 @@ const Batches = {
       far5 = k5 ? min(this.reach(err[3], px, stray) * less, said * max(2.2, pow(err[3] / err[0], 0.75))) : 1e9,
       near2 = err && k2 ? this.reach(err[0], px, stray) * less : 1e9,
       near3 = err && err[1] ? this.reach(err[1], px, stray) * less : 1e9,
-      reach = q => (!k2 ? 1e9 : mirror ? -1 : lacks && !err ? (q.d > (q.lod || 24) * lk ? -1 : 1e9) : min(near2, (q.lod || 24) * lk));
+      two = !k2 ? 0 : mirror ? 1 : lacks && !err ? 2 : 3; // from where on the second level will do (coarseFrom)
     const land = !mirror && Ridge.on;
-    let all = 0, end = start, I = first, from = reach(s), n1 = 0, n2 = 0, n4 = 0, n5 = 0, job = null;
+    let all = 0, end = start, I = first, from = coarseFrom(two, s, lk, near2), n1 = 0, n2 = 0, n4 = 0, n5 = 0, job = null;
     for (;;) {
       const source = I.source, B = I.boxes, Z = I.size, L = I.level, H = I.off ? I.hidden : null;
       for (let i = 0; i < I.n; i++) {
@@ -197,7 +199,7 @@ const Batches = {
           all + t.n > this.ids.length) break;
       I = this.lists.get(t.vao);
       if (!I || I.n !== t.n) break;
-      from = reach(t);
+      from = coarseFrom(two, t, lk, near2);
       end++;
     }
     if (job) {
