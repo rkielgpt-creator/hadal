@@ -115,6 +115,19 @@ const Chase = {
       }
     return l;
   },
+  // the square before its foot (e: 0) or its head (1): the nearest that is level floor and not a tread any more
+  landing(w, e) {
+    const p = w.pts[e ? w.pts.length - 1 : 0], y = e ? w.y1 : w.y0;
+    let best = -1, d = 2;
+    for (let i = -2; i < 3; i++)
+      for (let j = -2; j < 3; j++) {
+        const x = floor(p[0]) + i, z = floor(p[2]) + j, far = hypot(x + 0.5 - p[0], z + 0.5 - p[2]);
+        if (far > d || hypot(x + 0.5 - w.x, z + 0.5 - w.z) < w.r + 0.05) continue;
+        const s = this.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4;
+        for (let l = 0; l < 4; l++) if (abs(s.h[o + l] - y) < 0.35) (d = far), (best = this.key(x, z, l));
+      }
+    return best;
+  },
   // the stair somebody at p is on, and how far up it: [stair, point], or null
   onWind(p, W) {
     for (const w of W) {
@@ -136,7 +149,7 @@ const Chase = {
     for (const [f, a] of this.asks) f.gone || f.dead || G.time - a[1] > 1.2 ? this.asks.delete(f) : need.add(a[0]);
     const W = this.winds(), links = new Map();
     for (const w of W) {
-      w.k = [this.node(w.pts[0]), this.node(w.pts[w.pts.length - 1])];
+      w.k = [this.landing(w, 0), this.landing(w, 1)];
       if (w.k[0] >= 0 && w.k[1] >= 0 && w.k[0] !== w.k[1]) for (const e of [0, 1]) links.set(w.k[e], (links.get(w.k[e]) || []).concat([[w.k[1 - e], w, e]]));
     }
     this.job = { W, links, to: new Map(K.map(k => [k, [k, 0, 0]])), Q: [K], c: 0, i: 0, at: p.slice(), need, end: this.FAR * 2 };

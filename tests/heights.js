@@ -38,7 +38,7 @@ const reach = from => {
     for (const T of Climbs.lifts)
       for (const [y, to] of [[T.y0, T.y1], [T.y1, T.y0]])
         if (near([T.x, T.z], y, T.w + 1.6)) for (let i = 0; i < 12; i++) add(at([T.x + sin(i * 0.5236) * (T.w + 0.9), to, T.z + cos(i * 0.5236) * (T.w + 0.9)]));
-    for (const w of Chase.winds()) for (const [e, f] of [[w.pts[0], w.pts[w.pts.length - 1]], [w.pts[w.pts.length - 1], w.pts[0]]]) if (near([e[0], e[2]], e[1])) add(at(f));
+    for (const w of Chase.winds()) for (const e of [0, 1]) if (k === Chase.landing(w, e)) add(Chase.landing(w, 1 - e));
     for (const s of World.live.get(World.nodes[1].id).r.decks.swings) for (const [e, f] of [[s.a, s.b], [s.b, s.a]]) if (near([e[0], e[2]], e[1], 1.8)) add(at(f));
   }
   return seen;
