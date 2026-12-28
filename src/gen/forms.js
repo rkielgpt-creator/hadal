@@ -13,7 +13,8 @@ const RIMS = { court: 6, open: 4, perch: 1.2 }; // level ground beyond the edge 
 const DOOR_GAP = 0.78; // ways out of one place lie at least so far apart (radians, at a radius of 12 m)
 
 class Form {
-  constructor(M, rec) {
+  // slow: whoever makes it runs route() himself, a little at a time
+  constructor(M, rec, slow) {
     const L = M.lay, c = L.cells[rec.c];
     Object.assign(this, { M, L, rec, def: Forms.get(rec.k), cell: rec.c, X: c.x, Z: c.z, y: c.y, S: L.S, R: new Chance(rec.s), road_: c.road, id: M.id });
     for (const k of ['ops', 'pads', 'places', 'links', 'decks', 'mends', 'warn']) this[k] = [];
@@ -37,7 +38,7 @@ class Form {
     this.fresh = !rec.p;
     this.def.plan(this);
     this.settle();
-    this.route();
+    if (!slow) for (const _ of this.route());
   }
   // ───── its own space and the world
   world(x, z) {
@@ -208,7 +209,7 @@ class Form {
     }
   }
   // ───── the ways: where each leaves its place, how it winds, how it climbs
-  route() {
+  *route() {
     const at = (e, q) => atan2(q[0] - e.x, q[1] - e.z),
       point = q => (Array.isArray(q) ? this.world(q[0], q[1]) : [q.x, q.z]);
     for (const l of this.links) {
@@ -249,7 +250,8 @@ class Form {
     }
     // land is shaped first, then ground is made level for the places, then the roads go through: small ones, larger ones, the main road
     this.ops = this.ops.concat(this.pads);
-    const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this));
+    const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this, true));
+    yield* W.fill();
     const base = this.ops, laid = [], lay = l => {
       laid.unshift(l); // the last word has whoever came first
       this.ways = laid.flatMap(m => this.pave(m));
@@ -257,7 +259,12 @@ class Form {
       W.renew();
     };
     for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
-    for (const l of roads) this.trace(l, W), lay(l);
+    for (const l of roads) {
+      yield;
+      this.trace(l, W);
+      lay(l);
+    }
+    yield;
     if (this.fresh && roads.some(l => l.main && l.slope > 0.62)) throw new Error('form: the main road is too steep');
     // a side road that would be a ladder is left out. Who has no other gets steps cut into the rock later (Form.mend)
     for (const l of roads.slice()) {
@@ -283,6 +290,7 @@ class Form {
     // where no room was left for somebody, nobody lives
     this.places.forEach((p, i) => p.lost && ((p.tpl = ''), (p.wild = true), (p.kind = ''), (p.r = 0), (p.rest = p.cost = undefined), this.fresh && (this.rec.p[i] = { ...this.rec.p[i], tpl: '', rest: undefined, cost: undefined })));
     if (this.fresh && this.links.some(l => l.main && l.slope > 0.62)) throw new Error('form: a way down of the main road is too steep');
+    yield;
     this.giants = this.tall(W);
     this.watch = this.watcher(W);
   }
@@ -580,10 +588,24 @@ class Form {
 
 // ───── how roads find their way: over a coarse grid of the form's land, along the level if they can, round what lies in the way
 class Paths {
-  constructor(F) {
+  constructor(F, slow) {
     const g = (this.g = 3), h = F.S * 0.62, n = (this.n = Math.ceil((2 * h) / g) + 1), x0 = (this.x0 = F.X - h), z0 = (this.z0 = F.Z - h), P = (this.P = F.M.terra.patch(x0, z0, x0 + 2 * h, z0 + 2 * h, F));
     const H = (this.H = new Float32Array(n * n)), C = (this.C = new Float32Array(n * n).fill(1)), cell = Lay.poly(F.L, F.L.cells[F.cell]);
-    for (let j = 0; j < n; j++)
+    this.F = F;
+    this.off = new Uint8Array(n * n);
+    this.laid = [];
+    this.best = new Float64Array(n * n); // no rounding: a cost that comes back a hair smaller than it went in would be taken for a better way
+    this.from = new Int32Array(n * n);
+    this.zone = new Int16Array(n * n).fill(-1);
+    for (const p of F.places) if (p.r) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));
+    this.cell = cell;
+    if (!slow) for (const _ of this.fill());
+  }
+  // the lie of the land, asked for once
+  *fill() {
+    const { g, n, x0, z0, P, H, C, cell } = this;
+    for (let j = 0; j < n; j++) {
+      if (j % 9 === 8) yield;
       for (let i = 0; i < n; i++) {
         const x = x0 + i * g, z = z0 + j * g, o = j * n + i;
         let rim = 1e9;
@@ -594,13 +616,7 @@ class Paths {
         H[o] = rim > -6 ? P.land(x, z) : DEEP2;
         C[o] = rim < 3 ? 9 : H[o] < -0.35 ? 7 : 1; // not along the border, and not through water if it can be helped
       }
-    this.F = F;
-    this.off = new Uint8Array(n * n);
-    this.laid = [];
-    this.best = new Float64Array(n * n); // no rounding: a cost that comes back a hair smaller than it went in would be taken for a better way
-    this.from = new Int32Array(n * n);
-    this.zone = new Int16Array(n * n).fill(-1);
-    for (const p of F.places) if (p.r) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));
+    }
     // the roads over the borders lie already
     for (const p of P.passes) this.tread({ parts: [p.pts], w: p.w });
   }

@@ -588,8 +588,14 @@ Object.assign(World, {
     if (this.realm.v === 2) {
       // open country: the next piece of it is decided when he comes within sight of its border
       // …and from a height he sees farther
-      const c = this.realm.dawn(p[0], p[2], 54 + 130 * this.aloft(p));
-      if (c >= 0) this.realm.light(c, this.hurt());
+      let c = this.realm.dawn(p[0], p[2], 22);
+      if (c >= 0) return void this.realm.light(c, this.hurt()); // there is no time left
+      if (this.planning) return;
+      c = this.realm.dawn(p[0], p[2], 54);
+      if (c < 0 && this.aloft(p) > 0) c = this.realm.dawn(p[0], p[2], 54 + 130 * this.aloft(p));
+      if (c < 0) return;
+      // a plan takes ten milliseconds and more: a little of it at a time, so that no picture has to wait
+      const mine = (this.planning = Work.add(this.realm.lighten(c, this.hurt()), 1).then(() => 0, e => console.warn('the country ahead: ' + ((e && e.message) || e))).then(() => this.planning === mine && (this.planning = null)));
       return;
     }
     let visible = false;
