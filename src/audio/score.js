@@ -530,8 +530,8 @@ const SMALL = {};
 for (const [k, names] of [
   [5, 'layLow whaleHeart kit_hull_d kit_veil_d kit_skin_d kit_hands_d'],
   [3.5, 'stoneStop ebbStep heart penitentRoll inBlubber landBig crack bellBreak ebbFall flenserDie ventsHum shoalDiver unsoundedFall parishKnock'],
-  [2.5, 'bellThump bellSlam tamsinSet meltPour flenserStep kit_veil_t kit_skin_t kit_reed_d fall thudFlesh shoalShip kelpHulls parishNext ebbKnees ebbStand ventsRam'],
-  [1.7, 'ebbSlam dentMetal crackStone landBody landLight mournerStilt kit_forge_d kit_hands_h kit_reed_t hermitIdle beaconHum shoalPass parishTimber parishShutter kelpNest gate_home gate_parish ebbWake ebbChains parishFleet ventsTip shoalSurf'],
+  [2.5, 'fallBreak plungeDeep bellThump bellSlam tamsinSet meltPour flenserStep kit_veil_t kit_skin_t kit_reed_d fall thudFlesh shoalShip kelpHulls parishNext ebbKnees ebbStand ventsRam'],
+  [1.7, 'timberFall liftStop ladderDown ebbSlam dentMetal crackStone landBody landLight mournerStilt kit_forge_d kit_hands_h kit_reed_t hermitIdle beaconHum shoalPass parishTimber parishShutter kelpNest gate_home gate_parish ebbWake ebbChains parishFleet ventsTip shoalSurf'],
   [1.2, 'hermitNotice hermitWake choirHum widowIdle widowLure flenserHurt thudWood penitentStep heelTap hurtBig hitWood landHeavy strikeWood mournerStep castingKnock columnWarn ventsBells nearBell nearPew ossuaryMoan shoalStair parishHymn kelpHorn'],
 ])
   for (const n of names.split(' ')) SMALL[n] = k;

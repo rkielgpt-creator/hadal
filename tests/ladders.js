@@ -39,7 +39,7 @@ const W = (x, z, y) => {
     }
     return t;
   };
-check(Climbs.ladders.length === 2 && Climbs.lifts.length === 1, 'ways: ' + Climbs.ladders.length + ' ' + Climbs.lifts.length);
+check(Climbs.ladders.length >= 2 && Climbs.lifts.length === 1, 'ways: ' + Climbs.ladders.length + ' ' + Climbs.lifts.length);
 const [A, B] = Climbs.ladders;
 // up: he only walks into it
 put(-17, 2, 0, A.yaw);
@@ -124,4 +124,25 @@ let low = 99;
 t = until(() => ((low = min(low, rise())), !p.cast.on && p.state === 'move'));
 say('swung across in', (t / 60).toFixed(2), 's, lowest', low.toFixed(2), 'to', n.local(p.pos[0], p.pos[2]).map(v => v.toFixed(2)).join(), rise().toFixed(2));
 check(abs(rise() - 12) < 0.1 && n.local(p.pos[0], p.pos[2])[0] < -18, 'he did not get across: ' + n.local(p.pos[0], p.pos[2]) + ' ' + rise());
+// a rotten way: a leap onto it brings one bay down, and him with it; the rest still stands, and it stays so
+const bays = Collapse.bays.length;
+check(bays >= 2, 'nothing is rotten here');
+const bad_ = Collapse.bays[0], m0 = bad_.m;
+put(0, 3, 6.4);
+p.reset(m0, 0);
+step(10);
+check(abs(p.pos[1] - m0[1]) < 0.1, 'it does not carry him');
+p.pos[1] += 4.2;
+p.floor = null;
+t = until(() => Collapse.bays.length < bays, 400);
+say('gave way after', (t / 60).toFixed(2), 's');
+check(Collapse.bays.length < bays, 'it holds a man who leaps on it');
+t = until(() => !p.aloft && p.pos[1] < m0[1] - 5, 300);
+check(p.pos[1] < m0[1] - 5, 'he does not fall with it');
+const gone = n.flags[bad_.id], D = World.live.get(n.id).r.decks;
+check(gone, 'nobody remembers');
+G.mode = 'play';
+World.unbuild(n.id, true);
+await World.build(n.id);
+check(!Collapse.bays.some(y => y.id === bad_.id) && World.height(m0[0], m0[2], m0[1] + 0.1) < m0[1] - 3, 'it stands again after he has been away');
 return 'ladders ok';

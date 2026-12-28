@@ -39,14 +39,18 @@ c.deck([[x, z, y, w], …], { kind, rail, thick, posts, name })   // a strip alo
 c.slab(x, z, r | [w, d], y, { kind, yaw, rail, hole })          // a landing, a storey, a roof
 c.stairs(a, b, w, o)   c.ladder(x, z, yaw, y0, y1, { up: false })   c.lift(x, z, y0, y1, o)
 c.swing(x, y, z, [x, z, y], [x, z, y])   // a ring over a gap: his anchor bites it, and he swings from one end to the other
-c.brink(…)   c.rail(…)   // open or close an edge of land or deck
+c.spiral(x, z, r, y0, y1, { from, to, turn })   // a winding stair round a post: stepped onto at the heading `from`, left at `to`
+c.wall([[x, z], …], y, h, { doors: [[along, half width]], windows, ruin })
+c.tower(x, z, r | [w, d], y0, storeys, { doors: [[storey, heading], …], open: [storeys without walls], ruin, stair: heading, top: rail })
+c.scaffold(x, z, w, d, y0, storeys, { yaw })   c.lantern(x, z, y, drop)
+c.deck(…, { frail: 0.5 })   // that share of its bays is rotten: a leap, a slam or something heavy brings them down, and they stay down
 ```
 
 As everywhere in the room API, `w`, `d` and `r` are half widths, `y` is metres above the room's own level, and a floor drawn on another may overlap it (rails open by themselves where ways meet, and where the land comes up to the edge). `rail`: `true`, `false`, `'left'`, `'right'` (seen along the line), or the share of it that still stands (0.6). `posts: false` leaves out the legs. `hole: [x, z, r | [w, d]]`, or a list of them, in room coordinates. A ladder finds the edge it leans on: give the place where one stands to climb it, and the way one looks (`yaw`, towards the wall). A lift goes when he stands on it and can be called from both ends; leave its shaft free. Things stand on a deck when they say so: `c.foe(id, x, z, { at: 6 })`, and `at` likewise in `item`, `place`, `sign`, `beacon`, `npc`, `trigger`, `hook`: the floor nearest below that height. Ways have `r.deck(line, o)` in the coordinates of the world.
 
 `buildNode(...).decks` holds the plates for tests: `floorsAt(built, x, z)` in `src/gen/works.js` lists every floor over a point, lowest first, with its underside. `World.jump('test.levels')` is a place to try all this in.
 
-`kind` is what it is made of: `plank`, `hull`, `stone`, `rope`, `root`, `iron`, `bone`. The builder (`src/gen/works.js`) makes the geometry from it: beams, posts down to the land, planks with gaps, rails, ropes that sag, all different every time, in the region's materials. No model files.
+`kind` is what it is made of: `plank`, `hull`, `stone`, `rope`, `root`, `iron`, `bone`. `works.js` lays the plates and decides where legs, rails and lengths go, `crafts.js` has one builder for each kind (`CRAFT.plank` …: `way`, `slab`, `rail`, `legs`, `wall`), `mason.js` writes the corners. They make the geometry from it: beams, posts down to the land, planks with gaps, rails, ropes that sag, all different every time, in the region's materials. No model files.
 
 ## Budgets
 

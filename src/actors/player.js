@@ -988,6 +988,9 @@ class Player {
     } else {
       if (k > 0.8) FX.dust(p, 2, 0.22);
       Snd.play('step', { p, v: v * 0.9, r: rnd(0.9, 1.12), soft, creep });
+      // old boards say so
+      const up = World.dk.size && random() < 0.07 && World.deck(p[0], p[2], F.gy + 0.2);
+      if (up && up.mat === 'wood') Snd.play('creakWood', { p, v: 0.12 + 0.3 * k, r: rnd(0.9, 1.25) });
     }
   }
   // is his lantern up, and in time, for what comes from there?
