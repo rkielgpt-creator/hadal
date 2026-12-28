@@ -135,6 +135,14 @@ export default {
     ], x => hp(x, 200, 0.6)),
   },
   // some hundreds of feet of wax, and what stands on them
+  foe_topman: {
+    wearTopman: worn(r => [
+      [flaps(r, 9, 620, 0.09), 0],
+      [rubs(r, 1100, 11), -2],
+      [creaks(r, 40, 150, 'beam', 380, { ring: 0.8, soft: 6 }), -8],
+      [clinks(r, 9, 'plate', [900, 2600], 0.12, 0.5), -9],
+    ]),
+  },
   foe_vigil: {
     wearVigil: worn(r => [
       [clinks(r, 46, 'shell', [1500, 4200], 0.1, 0.5), 0],

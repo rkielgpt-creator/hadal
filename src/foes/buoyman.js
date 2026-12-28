@@ -795,7 +795,7 @@ class Buoyman extends Beast {
     K.fk(7, 8);
     const belt = K.attach(1, [0, 1.12, 0.14]);
     let W = K.attach(3, [p('L'), p('L', 1), p('L', 2)]);
-    const kL = clamp(p('kL'));
+    const kL = sat(p('kL'));
     if (this.stake && kL < 0.99 && !this.dead) {
       const d = vnorm(vsub(this.stake, belt)), T = vadd(vmad(belt, d, 0.32), [0, 0.12, 0]);
       W = vlerp(vlerp(T, W, 0.15), W, kL);
@@ -804,7 +804,7 @@ class Buoyman extends Beast {
     K.R[9] = K.R[8];
     // right arm: where the gun looks
     K.fk(10, 11);
-    const aim = clamp(p('aim'));
+    const aim = sat(p('aim'));
     let V0 = K.attach(3, [p('R'), p('R', 1), p('R', 2)]), pole = qrot(K.R[3], [-0.7, -0.6, -0.4]);
     if (aim > 0.01 && !this.dead) {
       const Sh = K.P[10], e = this.state === 'attack' && this.clip.name === 'adrift' ? [G.player.pos[0], G.player.pos[1], G.player.pos[2]] : vadd(G.player.pos, [0, 1.1, 0]), d = vnorm(vsub(e, Sh)), s = sin(this.yaw), c = cos(this.yaw), E = vadd(Sh, vmul(vnorm([-c * 0.45 - s * 0.35, -0.8, s * 0.45 - c * 0.35]), vdist(K.b[10], K.b[11])));
