@@ -338,7 +338,9 @@ async function BUDGET(o) {
       let pass = '', T = Mesh.tris, by = 0;
       W.triangles = {};
       W['triangles in the shadows'] = {};
-      const own = (n, id) => pass === 'main' ? blame('triangles', n, id) : pass === 'shadow' && blame('triangles in the shadows', n, id);
+      W['triangles in the mirror'] = {};
+      W['how far the levels are drawn in (R.thrift; 100: not at all)'] = {};
+      const own = (n, id) => pass === 'main' ? blame('triangles', n, id) : pass === 'shadow' ? blame('triangles in the shadows', n, id) : pass === 'refl' && blame('triangles in the mirror', n, id);
       // whatever draws without a Mesh counts its own (undergrowth, fish, skin with wounds in it): those go by the line that says so
       Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass && !by) own(v - T, line()); T = v; } });
       R.tally = function (k, f) { const was = pass; pass = k; rt.call(this, k, f); pass = was; };
@@ -355,6 +357,7 @@ async function BUDGET(o) {
       this_ = {};
       add('main', R.cost.main[0]); add('mainD', R.cost.main[1]); add('refl', R.cost.refl[0]); add('reflD', R.cost.refl[1]); add('shadow', R.cost.shadow[0]);
       add('calls', calls); add('asks', asks); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
+      if (o.who) blame('how far the levels are drawn in (R.thrift; 100: not at all)', R.thrift * 100, 'on average');
       calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
