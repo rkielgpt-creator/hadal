@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.88, land: 0.66, fine: 1.15, half: 0.42, lean: 0.45, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk on what was built and on bare ground (less than the engine allows, for the ground is rougher than its plan), the same where squares are smaller, for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade, and how low a floor may hang over one's head
+const SV = { up: 0.88, land: 0.8, fine: 1.15, half: 0.47, lean: 0.52, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk on what was built and on bare ground (less than the engine allows, for the ground is rougher than its plan), the same where squares are smaller, for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade, and how low a floor may hang over one's head
 class Survey {
   // q: how far apart its squares lie. A metre will do for the worker; tests look twice as closely
   constructor(F, q = 1) {
@@ -329,6 +329,14 @@ Object.assign(Form.prototype, {
         // where steps would not hold, a plain ladder from the one to the other
         if (best && k >= 3) {
           const [p, q] = best.a[2] < best.b[2] ? [best.a, best.b] : [best.b, best.a], a = atan2(q[0] - p[0], q[1] - p[1]);
+          // but nobody sets a ladder against something no higher than himself: a few steps are laid there
+          if (q[2] - p[2] < 1.5) {
+            const l = hypot(q[0] - p[0], q[1] - p[1]), m = max(0.35, ((q[2] - p[2]) / 0.68 - l) * 0.6), s = sin(a), c = cos(a);
+            this.decks.push({ mid: p.slice(0, 2), o: { t: 'strip', p: [[cm(p[0] - s * m), cm(p[1] - c * m), cm(p[2] + 0.02), 0.95], [cm(q[0] + s * m * 0.6), cm(q[1] + c * m * 0.6), cm(q[2] + 0.02), 0.95]], kind: 'auto', steps: true, rail: false, posts: false } });
+            this.mended++;
+            placed = true;
+            continue;
+          }
           this.decks.push({ mid: p.slice(0, 2), foot: p, top: q, o: { t: 'ladder', x: cm(p[0] + sin(a) * 0.3), z: cm(p[1] + cos(a) * 0.3), yaw: mr(a), y0: cm(p[2]), y1: cm(q[2]), up: true } });
           this.mended++;
           placed = true;
