@@ -206,10 +206,10 @@ for (const id of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         const [x, z] = V.spot(n);
         if (World.sq.has(sqKey(floor(x / 16), floor(z / 16)))) V.y[n] = World.land(x, z);
       }
-      // what hangs sags and bends
+      // what hangs sags and bends, and here and there the rock of its bank stands a hand higher than the first planks: then that carries him
       for (let n = V.N; n < V.y.length; n++) {
         const [x, z, y] = V.spot(n), h = World.height(x, z, y + 0.8);
-        if (abs(h - y) > 0.05) V.y[n] = h > y - 2.4 && h > World.land(x, z) + 0.015 ? h : NaN;
+        if (abs(h - y) > 0.05) V.y[n] = abs(h - y) < 0.45 || (h > y - 2.4 && h > World.land(x, z) + 0.015) ? h : NaN;
       }
       V.P = { land: (x, z) => World.land(x, z) };
       V.G = null;
