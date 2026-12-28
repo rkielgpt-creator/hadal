@@ -1,5 +1,24 @@
 // ───────────────────────── the Tolling Hermit ─────────────────────────
 // ───────── the Tolling Hermit ─────────
+const HER_PIV = [0, 1, 0]; // what the bell turns about
+// the rim of the bell, as it was cast: how high, how wide. out: where an arm from s over e to w comes to be outside of it, how high that is
+const HER_RIM = {
+  y: 1.3,
+  r: 1.01,
+  out(s, e, w) {
+    for (const [a, b] of [[s, e], [e, w]]) {
+      if (hypot(b[0], b[2]) <= this.r) continue;
+      const x = b[0] - a[0],
+        z = b[2] - a[2],
+        A = x * x + z * z,
+        B = a[0] * x + a[2] * z,
+        C = a[0] * a[0] + a[2] * a[2] - this.r * this.r,
+        t = C >= 0 ? 0 : (-B + sqrt(max(0, B * B - A * C))) / max(A, 1e-6);
+      return max(a[1], a[1] + (b[1] - a[1]) * t);
+    }
+    return w[1];
+  },
+};
 class Hermit extends Foe {
   constructor(assets, row, o) {
     super({
@@ -613,6 +632,52 @@ class Hermit extends Foe {
     Snd.play('hermitCry', { p: this.pos, r: 1.2 });
     this.toll(1);
   }
+  // Its shoulders sit under the rim of the bell, so an arm has to come out beneath it, whether the bell stands high, lies on the ground or tips over. The
+  // elbow is carried high as long as that is so. When it is not, it is turned down and back until the arm is clear, and in the end lies flat on the floor.
+  // Where its elbow points, then: S, W shoulder and wrist, up where it would like to have it, base, qb the bell. All of it is worked out as the bell sees it
+  crook(l, S, W, up, base, qb, dt) {
+    const q = qconj(qb),
+      s = vadd(HER_PIV, qrot(q, vsub(vsub(S, base), HER_PIV))),
+      w = vadd(HER_PIV, qrot(q, vsub(vsub(W, base), HER_PIV))),
+      far = vdist(s, w),
+      len = clamp(far, abs(l.l1 - l.l2) + 0.02, l.l1 + l.l2 - 0.02),
+      d = vmul(vsub(w, s), 1 / max(far, 1e-4)),
+      a = (l.l1 * l.l1 - l.l2 * l.l2 + len * len) / (2 * len),
+      h = sqrt(max(0, l.l1 * l.l1 - a * a)),
+      u0 = qrot(q, up),
+      u = vnorm(vsub(u0, vmul(d, vdot(u0, d)))),
+      v = vmul(vcross(d, u), sin(l.a) > 0 ? -1 : 1),
+      c = vmad(s, d, a),
+      // how high above the rim an arm bent that way goes through the wall
+      cut = f => {
+        const e = vadd(c, vadd(vmul(u, cos(f) * h), vmul(v, sin(f) * h)));
+        return max(HER_RIM.out(s, e, w) - HER_RIM.y, 0);
+      };
+    // in the leap it hangs down before it has to, or the fall is over before it is there
+    const was = l.crook || 0;
+    let best = l.air && !this.dead ? (was < 0 ? -2.3 : 2.3) : 0;
+    if (cut(best) > 0.09) {
+      // either way round, as far as it has to; rather the way it bends already
+      const turn = way => {
+          let f = 0,
+            least = 9;
+          for (let i = 1; i <= 15; i++) {
+            const y = cut((way * i * PI) / 15);
+            if (y < least - 1e-3) {
+              least = y;
+              f = (way * i * PI) / 15;
+            }
+            if (y <= 0.09) break;
+          }
+          return [f, max(least - 0.09, 0) * 4 + 0.35 * abs(f) + abs(wrapA(f - was))];
+        },
+        x = turn(1),
+        y = turn(-1);
+      best = x[1] <= y[1] ? x[0] : y[0];
+    }
+    l.crook = l.crook === undefined ? best : dampA(l.crook, best, 18, dt);
+    return qrot(qb, vadd(vmul(u, cos(l.crook)), vmul(v, sin(l.crook))));
+  }
   solve(dt, hT, pit, rol, curl, tip, k, slack, twist, spread, paw) {
     // it leans on the hands that are down, and droops toward the ones that are not
     pit += this.sag[0];
@@ -662,16 +727,16 @@ class Hermit extends Foe {
         l.yaw = this.yaw;
       }
       if (slack || this.jump > 0.1) {
-        // going up the hands trail below it; coming down they are flung out and up
+        // going up the hands trail below it, close together; coming down they are flung wide first and then up under the rim, and the air holds them there
         const f = this.fall || 0,
-          o = lerp(1.05, 1.95, f),
-          q = [this.pos[0] + sin(a) * o, this.pos[1] + max(0, this.jump * lerp(0.62, 1, f) + lerp(-0.1, 0.7, f)), this.pos[2] + cos(a) * o];
+          o = lerp(0.8 + 0.14 * (n & 1), 2.35, smooth(0, 0.55, f)),
+          q = [this.pos[0] + sin(a) * o, max(this.pos[1] + 0.1, base[1] + lerp(-1.12 - 0.2 * (n & 1), 1.12, smooth(0.35, 1, f))), this.pos[2] + cos(a) * o];
         if (this.dead) {
           const c = lerp(1.12, 0.62, this.shut || 0),
             x = this.pos[0] + sin(a) * R0 * c,
             z = this.pos[2] + cos(a) * R0 * c;
           l.f = vlerp(l.f, [x, World.height(x, z) + 0.12 * (this.shut || 0), z], 1 - exp(-(3 + (n % 3)) * dt));
-        } else l.f = vlerp(l.f, q, 1 - exp(-9 * dt));
+        } else l.f = vlerp(l.f, q, 1 - exp(-15 * dt));
         l.t = 1;
         l.air = 1;
       } else {
@@ -728,7 +793,7 @@ class Hermit extends Foe {
         W[1] += 0.55 + 0.16 * sin(q * 1.7) + 0.1 * sin(q * 0.6);
         W[2] = lerp(W[2], sW[2] + cos(a) * 0.9, 0.7) + cos(q * 1.2) * 0.1;
       }
-      const w2 = Humanoid.prototype.ik.call(this, sW, W, l.l1, l.l2, up, l.rig, l.i, l.i + 1);
+      const w2 = Humanoid.prototype.ik.call(this, sW, W, l.l1, l.l2, this.crook(l, sW, W, up, base, qb, dt), l.rig, l.i, l.i + 1);
       P[l.i + 2] = w2;
       const hy = l.air || this.dead ? this.yaw : l.yaw;
       Rr[l.i + 2] = l.air

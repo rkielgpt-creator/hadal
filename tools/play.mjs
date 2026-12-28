@@ -36,7 +36,7 @@ try {
   }, seed);
   const shots = [], down = new Map(); let nid = 1;
   const touch = async type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, p]) => ({ x: p[0], y: p[1], id })) });
-  await page.exposeFunction('__snap', async (name, o = {}) => { shots.push([name, await page.screenshot({ type: 'jpeg', quality: 88, scale: single ? 'device' : 'css', ...(o.clip ? { clip: o.clip } : {}) })]); });
+  await page.exposeFunction('__snap', async (name, o = {}) => { shots.push([name, await page.screenshot({ timeout: 180000, type: 'jpeg', quality: 88, scale: single ? 'device' : 'css', ...(o.clip ? { clip: o.clip } : {}) })]); });
   await page.exposeFunction('__touch', async (what, id, x, y) => {
     if (what === 'down') { id = nid++; down.set(id, [x, y]); await touch('touchStart'); }
     else if (what === 'move') { down.set(id, [x, y]); await touch('touchMove'); }
