@@ -28,9 +28,13 @@ One law for everybody, hero, creature, crate and corpse.
 
 A roll pressed just before the ground takes a third of the harm away and keeps his speed. Water deeper than a metre halves it. Attack in the air is a plunge: it strikes with the height behind it, and landing on a body spares half of his own harm. Walking slowly he stops at a brink and looks down; running or rolling he goes over. Falling to his death leaves his nacre at the brink. Creatures obey the same law: they can be shoved, hauled, thrown and frightened over, some follow a player down by choice, and none walk off by accident.
 
+A foe of ordinary weight that has him in sight from a ledge 1.1 to 6.5 m above him takes his measure for a second or two and jumps after him (`comesDown`, `src/foes/kit_creature.js`). Limp bodies ask for the floor under each of their points (`FLOOR`, `src/foes/kit_walker.js`): never for one the point would first have to be lifted to.
+
+Whatever holds a body at a cliff must bring it back exactly to where the ground becomes too steep (`cliffs`, `src/world/levels.js`). Any more and it trembles; `tests/tremble.js` walks against rims and feet of cliffs. If he pushes for some seconds, gets nowhere and cannot get out (`src/actors/pit.js` tries it with his own feet), he finds himself where he last stood free.
+
 ## Ways up and down
 
-Ramps and stairs (up to 40°), ladders (climb, slide, kick down from above to open a shortcut), lifts on chains, hooks to swing or haul from (`c.hook`), broken masts and ribs as beams, and drops, which only go one way. The main road can always be walked without harm. Whatever can be dropped into has a way out.
+Ramps and stairs (up to 40°), ladders (climb, slide, kick down from above to open a shortcut), lifts on chains, hooks to swing or haul from (`c.hook`), broken masts and ribs as beams, and drops, which only go one way. The main road can always be walked without harm. Whatever can be dropped into has a way out. The survey sees to it (`src/gen/survey.js`): bare ground counts as walkable up to a slope of 0.66, a floor with less than 2.1 m of air over it not at all, and a stair is entered by its foot. Where that leaves no way, steps are cut.
 
 ## Saying it (room API)
 
