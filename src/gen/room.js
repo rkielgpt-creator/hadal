@@ -50,7 +50,7 @@ const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 
 // Creatures invented after people had saved worlds. They never touch the draws that lay out a room (see foes()): add every new ordinary creature here.
 const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1, penitent: 1, fencer: 1, caulker: 1, buoyman: 1 };
 // who can be met on a narrow floor high up, and how gladly
-const ALOFT = { chorister: 1.6, hollow: 1.2, fencer: 1, hound: 0.4, penitent: 0.5, caulker: 2.6, buoyman: 3 };
+const ALOFT = { chorister: 1.6, hollow: 1.2, fencer: 1, hound: 0.4, penitent: 0.5, caulker: 2.6, buoyman: 2.2 };
 class RoomCtx {
   constructor(realm, n) {
     this.realm = realm;
