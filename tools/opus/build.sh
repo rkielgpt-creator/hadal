@@ -12,6 +12,7 @@ emcc -O3 -flto -fno-math-errno -DNDEBUG -DOPUS_BUILD -DVAR_ARRAYS -DHAVE_LRINTF 
 node - "$T/opus.wasm" "$R/src/audio/opus_code.js" "$V" <<'J'
 const fs = require('fs'), [, , from, to, v] = process.argv, b = fs.readFileSync(from), m = new WebAssembly.Module(b);
 console.log(b.length + ' bytes; asks for ' + JSON.stringify(WebAssembly.Module.imports(m).map(i => i.module + '.' + i.name)) + '; has ' + WebAssembly.Module.exports(m).map(e => e.name).join(' '));
-fs.writeFileSync(to, `// ${v}, the decoder alone, as WebAssembly (tools/opus/build.sh). Copyright Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell,\n// Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon; BSD licence, its text is in docs/CREDITS.md\nconst OPUS_CODE = '${b.toString('base64')}';\n`);
+const law = fs.readFileSync('COPYING', 'utf8').replace(/\*\//g, '* /').replace(/[^\x00-\x7f]/g, '?').trim(); // it asks to go wherever the code goes
+fs.writeFileSync(to, `/*! ${v}, the decoder alone, as WebAssembly (tools/opus/build.sh).\n\n${law}\n*/\nconst OPUS_CODE = '${b.toString('base64')}';\n`);
 J
-cp COPYING "$R/build/opus_copying.txt" 2>/dev/null || true; ls -la "$R/src/audio/opus_code.js"
+ls -la "$R/src/audio/opus_code.js"
