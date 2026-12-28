@@ -158,7 +158,7 @@ const Flail = {
   // but: a thing that broke off there, and does not stand in its own way
   solid(x, y, z, r, but) {
     for (const s of World.blockers(x, z, r)) {
-      if (but && (s.thing === but || y > s[3])) continue;
+      if ((but && (s.thing === but || y > s[3])) || (s.lo !== undefined && y < 1e8 && (y > s.top || y < s.lo))) continue;
       const dx = x - s[0],
         dz = z - s[1],
         m = s[2] + r,
@@ -168,6 +168,11 @@ const Flail = {
     const [bx, bz] = G.bar(x, z, r),
       l = hypot(bx - x, bz - z);
     if (l > 0.02) return [(bx - x) / l, 0, (bz - z) / l];
+    // walls, and rails, which give way
+    if (World.dk.size) {
+      const w = World.wallAt(x, y > 1e8 ? World.ref + 0.5 : y, z, r);
+      if (w && (w.w.wall || !World.snap(w.w, w.n))) return [w.n[0], 0, w.n[1]];
+    }
     if (World.height(x, z) > y + 0.15) {
       const e = 0.2,
         gx = World.height(x + e, z) - World.height(x - e, z),
@@ -237,7 +242,10 @@ const Flail = {
       const u = F.drift();
       for (let i = 0; i < 3; i++) q.v[i] = u[i];
     } else q.v[1] -= 9.8 * dt;
-    const c = rag ? f.core() : vmad(q.at, q.v, dt),
+    const c = rag ? f.core() : vmad(q.at, q.v, dt);
+    World.ref = c[1] - 0.45; // the floors below it, not the one it was taken from
+    q.top = max(q.top === undefined ? c[1] : q.top, c[1]);
+    const
       sp = hypot(q.v[0], q.v[2]),
       flat = sp > 0.1 ? [q.v[0] / sp, 0, q.v[2] / sp] : [0, 0, 0],
       turn = (x, y, z) => {
@@ -274,11 +282,11 @@ const Flail = {
       });
     if (f.gone) return true; // a jar flies no farther
     // out over the shallows, but not out of the world
-    if (sp > 0.5 && World.walk(c[0], c[2]) > FLAIL.stray && World.walk(c[0] + flat[0] * 0.2, c[2] + flat[2] * 0.2) > World.walk(c[0], c[2])) turn(q.v[0] * 0.1, q.v[1], q.v[2] * 0.1);
+    if (sp > 0.5 && c[1] < 2.5 + World.height(c[0], c[2]) && World.walk(c[0], c[2]) > FLAIL.stray && World.walk(c[0] + flat[0] * 0.2, c[2] + flat[2] * 0.2) > World.walk(c[0], c[2])) turn(q.v[0] * 0.1, q.v[1], q.v[2] * 0.1);
     const g = World.height(c[0], c[2]);
     if (!rag) {
       q.at = c;
-      if ((c[1] > g + 0.42 || (q.v[1] > 0 && q.t < 0.35)) && q.t < 1.6) { // or it has only just been kicked off the ground
+      if ((c[1] > g + 0.42 || (q.v[1] > 0 && q.t < 0.35)) && q.t < (c[1] > g + 1.5 ? 5 : 1.6)) { // or it has only just been kicked off the ground
         f.onSling({ p: c, v: q.v, out: vmul(flat, -1), held: false });
         return false;
       }
@@ -293,12 +301,16 @@ const Flail = {
       this.land(f, c, g, q);
       return true;
     }
-    return q.t > 1.8;
+    return q.t > (c[1] > g + 1.5 ? 5 : 1.8);
   },
   land(f, c, g, q) {
     const hard = sat((hypot(q.v[0], q.v[2]) + abs(q.v[1]) - 2) / 8),
       at = [c[0], g, c[2]];
     f.landed0 = 1;
+    // from higher up than it was thrown: the fall does its own harm
+    const deep = (q.top || c[1]) - c[1];
+    f.fallTop = undefined;
+    if (deep > FALL.step && f.alights) f.alights(deep, { by: q.by });
     if (hard > 0.15 && !f.dead) this.own(f, FLAIL.fall * this.k(q.by) * hard, 0, { p: [c[0], max(g, c[1] - 0.25), c[2]], dir: [0, 1, 0], swing: [0, 1, 0], by: q.by, move: 'thrown' });
     if (g < -0.01) FX.splash([c[0], 0, c[2]], 0.7 + 0.8 * hard, 14 + round(18 * hard));
     else FX.splashOrDust(at, 0.7 + 0.5 * hard);

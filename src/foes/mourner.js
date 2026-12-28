@@ -1412,7 +1412,7 @@ class Mourner extends Beast {
     this.low = false; // never again
     this.broke = [false, false];
     this.oar = [70, 70]; // what each will take before the old break goes again
-    this.leg = new Stilts((x, z) => World.height(x, z), { onStep: (i, f, v) => this.stamp(i, f, v) });
+    this.leg = new Stilts((x, z) => World.sole(x, z), { onStep: (i, f, v) => this.stamp(i, f, v) });
     this.F = null; // the fall it is in the middle of
     this.falls = 0;
     this.lying = false;
@@ -2865,7 +2865,9 @@ class Mourner extends Beast {
     H.capsule(1, k.P[2], k.P[4], 0.175);
     H.step(dt, this.sway.t, k, gy);
     this.crape(dt);
-    for (const j of this.hide) k.P[j] = [this.pos[0], -60, this.pos[2]];
+    // the parts this one was made without are drawn into the seam they would hang from
+    k.without = this.hide;
+    for (const j of this.hide) k.P[j] = (j >= MB.TAIL && j < MB.WEEP ? k.P[MB.TAIL] : k.P[k.par[j] < 0 ? MB.PEL : k.par[j]]).slice();
     // pieces that are no longer part of it
     for (let i = 0; i < 3; i++) {
       const q = this.bits[i],

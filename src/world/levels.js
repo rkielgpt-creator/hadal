@@ -12,6 +12,8 @@ const steepest = q => max(0.5, 0.15 + 0.87 * q);
 let PH = 0; // the height of the plate found last
 
 Object.assign(World, {
+  brim: null, // the way that leads off, if a brink has just held somebody back (collide)
+  gentle: 0, // no push of a wall may move whoever is in the air by more than this in one step
   ref: 0, // the height of the feet of whoever is moving now; loops that move bodies set it first
   dk: new Map(), // squares with plates and walls in them
   plateAt(x, z, y) {
@@ -35,13 +37,20 @@ Object.assign(World, {
     const g = this.land(x, z);
     return this.dk.size && this.plateAt(x, z, y) && PH > g ? PH : g;
   },
+  // for something small that lies or falls at height y: it does not climb a step
+  rest(x, z, y) {
+    return this.height(x, z, y - 0.3);
+  },
   // the same for a foot: on stairs it stands on the treads
   tread(x, z, y = this.ref) {
-    const g = this.land(x, z), q = this.dk.size ? this.plateAt(x, z, y) : null;
-    if (!q || PH <= g) return g;
-    if (!q.n) return PH;
+    const h = this.height(x, z, y), q = this.dk.size ? this.plateAt(x, z, y) : null;
+    if (!q || !q.n || PH < h) return h;
     const u = ((PH - q.lo) / (q.hi - q.lo)) * q.n;
     return q.lo + ((q.hi - q.lo) * min(floor(u + 0.5) + 0.5, q.n)) / q.n;
+  },
+  // and for a leg, which does not reach down over an edge
+  sole(x, z, y = this.ref) {
+    return max(this.tread(x, z, y), y - 0.5);
   },
   // signed distance to the edge of the floor that somebody at y would stand on here, negative inside
   walk(x, z, y = this.ref) {
@@ -92,6 +101,7 @@ Object.assign(World, {
   // ───── what stops a body here: walls and rails, the sides of decks, land that rises like a wall, the shore, and brinks unless it may go over
   hold(x, z, r, y, over, H) {
     const c = this.dk.size ? this.dk.get(dkKey(x, z)) : null, x0 = x, z0 = z;
+    this.brim = null;
     {
       const f = this.height(x, z, y);
       if (f > y - LEDGE) y = f; // a body lags behind its floor on a slope
@@ -120,9 +130,9 @@ Object.assign(World, {
       const dx = x - w.x0 - bx * t, dz = z - w.z0 - bz * t,
         m = w.r + (w.wall ? r : min(r * 0.6, 0.4)), d = dx * dx + dz * dz;
       if (d < m * m && d > 1e-8) {
-        const l = sqrt(d);
-        x += (dx / l) * (m - l);
-        z += (dz / l) * (m - l);
+        const l = sqrt(d), k = min(m - l, this.gentle || 1) / l;
+        x += dx * k;
+        z += dz * k;
       }
     }
     const rr = min(r, 0.6);
@@ -141,7 +151,7 @@ Object.assign(World, {
         if (u > d) (d = u), (nx = g[1] / s), (nz = g[2] / s);
       } else if (g[0] <= y + STEP || g[0] - q.t >= y + H) continue;
       if (d < rr) {
-        const m = min(rr - d, 0.6);
+        const m = min(rr - d, this.gentle || 0.6);
         x += nx * m;
         z += nz * m;
       }
@@ -165,8 +175,9 @@ Object.assign(World, {
         if (up ? e > 0.12 + 0.87 * q : e < -0.12 - 0.87 * q) b = q;
         else a = q;
       }
-      const k = (up ? rr : m) - a;
+      const k = min((up ? rr : m) - a, this.gentle || 9);
       if (k <= 0) continue;
+      if (!up) this.brim = [u, v];
       x -= u * k;
       z -= v * k;
     }
@@ -188,6 +199,7 @@ Object.assign(World, {
         if (d <= 0) continue;
         const k = m - d + 0.3;
         if (this.height(x + e[j] * k, z + e[j + 1] * k, y) >= y - LEDGE) continue;
+        this.brim = [e[j], e[j + 1]];
         x -= e[j] * d;
         z -= e[j + 1] * d;
       }
@@ -210,15 +222,104 @@ Object.assign(World, {
       nx = a;
       nz = b;
     }
-    return nx || nz ? [x - nx * (best + m), z - nz * (best + m)] : [x, z];
+    if (!nx && !nz) return [x, z];
+    this.brim = [nx, nz];
+    return [x - nx * (best + m), z - nz * (best + m)];
+  },
+  // how far along the way from a to b the first floor, wall or rise of the land bars it, as a share of it; 1 if nothing does. rails: they count as well
+  // bare: ask nothing about the land
+  through(a, b, rails, bare) {
+    let t = 1;
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = hypot(dx, dz);
+    if (this.dk.size) {
+      const n = Math.ceil(l / 4), seen = (this._seen = this._seen || new Set());
+      seen.clear();
+      for (let i = 0; i <= n; i++) {
+        const k = n ? i / n : 0, c = this.dk.get(dkKey(a[0] + dx * k, a[2] + dz * k));
+        if (!c || seen.has(c)) continue;
+        seen.add(c);
+        for (const q of c.plates) {
+          const g = q.g, h0 = a[1] - g[0] - g[1] * a[0] - g[2] * a[2], s = dy - g[1] * dx - g[2] * dz; // height over its surface at the start, and what it gains
+          for (const o of [0, q.t]) {
+            if (h0 + o > 0 === h0 + o + s > 0 || abs(s) < 1e-6) continue;
+            const u = -(h0 + o) / s;
+            if (u >= 0 && u < t && dkIn(q.e, a[0] + dx * u, a[2] + dz * u)) t = u;
+          }
+        }
+        for (const w of c.walls) {
+          if (w.gone || (!w.wall && !rails)) continue;
+          const ex = w.x1 - w.x0, ez = w.z1 - w.z0, D = dx * ez - dz * ex;
+          if (abs(D) < 1e-6) continue;
+          const u = ((w.x0 - a[0]) * ez - (w.z0 - a[2]) * ex) / D, v = ((w.x0 - a[0]) * dz - (w.z0 - a[2]) * dx) / D;
+          if (u < 0 || u >= t || v < 0 || v > 1) continue;
+          const y = a[1] + dy * u, f = w.y0 + (w.y1 - w.y0) * v;
+          if (y > f && y < f + w.h) t = u;
+        }
+      }
+    }
+    if (this.realm && !bare)
+      for (let u = 0.7 / (l || 1), was = 0; u < t; u += 0.7 / l) {
+        const x = a[0] + dx * u, z = a[2] + dz * u;
+        if (this.land(x, z) > a[1] + dy * u + 0.05) {
+          t = was;
+          break;
+        }
+        was = u;
+      }
+    return t;
+  },
+  // do two bodies whose feet are at p and q belong to different floors, so that neither can reach the other?
+  apart(p, q) {
+    const dy = abs(p[1] - q[1]);
+    if (dy < 1.9) return false;
+    if (dy > 7) return true;
+    return this.through([p[0], p[1] + 1.1, p[2]], [q[0], q[1] + 1.1, q[2]]) < 1;
   },
 
+  // the wall or rail within r of a point, with the way out of its face
+  wallAt(x, y, z, r) {
+    const c = this.dk.get(dkKey(x, z));
+    if (!c) return null;
+    for (const w of c.walls) {
+      if (w.gone) continue;
+      const bx = w.x1 - w.x0, bz = w.z1 - w.z0, t = sat(((x - w.x0) * bx + (z - w.z0) * bz) / (bx * bx + bz * bz || 1)),
+        foot = w.y0 + (w.y1 - w.y0) * t, dx = x - w.x0 - bx * t, dz = z - w.z0 - bz * t, d = hypot(dx, dz);
+      if (y > foot - 0.05 && y < foot + w.h && d < w.r + r && d > 1e-6) return { w, n: [dx / d, dz / d], p: [x - dx, y, z - dz] };
+    }
+    return null;
+  },
+  // a rail gives way under something heavy that comes from the side n leads to. False if it holds
+  snap(w, n, by) {
+    if (w.gone || w.wall || w.firm) return false;
+    w.gone = true;
+    const p = [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2 + w.h * 0.6, (w.z0 + w.z1) / 2];
+    Bus.emit('rail', { w, p, n, by });
+    Snd.play('hitWood', { p, v: 0.9, r: rnd(0.85, 1.05) });
+    FX.dust(p, 6, 0.4);
+    this.part(w.d.all, w.part, false);
+    if (w.d.node) ((w.d.node.flags = w.d.node.flags || {})['w' + w.id] = 1);
+    Chase.forget();
+    return true;
+  },
+
+  // a piece of the mesh of a node's decks comes or goes
+  part(D, i, on) {
+    const p = D && D.parts[i], m = D && D.skin;
+    if (!p || !m || i === undefined || !p.off === !!on) return;
+    p.off = on ? 0 : 1;
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
+    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, p.r[0] * p.ix.BYTES_PER_ELEMENT, on ? p.ix : new p.ix.constructor(p.ix.length));
+    R.shadowsChanged(0.2);
+  },
   // ───── the decks of a node come and go with its ground
   raiseDecks(L) {
     const D = L.r.decks;
     if (!D) return;
-    for (const d of D.list) d.node = L.n;
+    for (const d of D.list) (d.node = L.n), (d.all = D);
     for (const q of D.plates) (q.d = D.list[q.k]), this.file(q, q.b, 'plates');
+    D.walls.forEach((w, i) => (w.id = i));
+    Climbs.put(L.n, D);
     for (const w of D.walls) (w.d = D.list[w.k]), this.file(w, [min(w.x0, w.x1), min(w.z0, w.z1), max(w.x0, w.x1), max(w.z0, w.z1)], 'walls');
   },
   file(q, b, list) {
@@ -245,10 +346,19 @@ Object.assign(World, {
   cutDecks(L) {
     const D = L.r.decks;
     if (!D) return;
+    Climbs.take(L.n, D);
     for (const q of D.plates) this.unfile(q, 'plates');
     for (const w of D.walls) this.unfile(w, 'walls');
   },
 });
+// what a fall of h metres costs, as a share of a full life; 1 and more is death (docs/LEVELS.md). One law for everybody
+const FALL = { step: 2, heavy: 4.5, death: 16 },
+  fallHarm = h => (h <= FALL.heavy ? 0 : h >= FALL.death ? 9 : pow((h - FALL.heavy) / (FALL.death - FALL.heavy), 1.25));
+// How far apart two bodies are for whoever judges it on the flat: a difference in height counts as well, and double where a floor lies between them
+const off3 = (a, b) => {
+  const d = dist2(a, b), dy = abs(a[1] - b[1]) - 1.9;
+  return dy <= 0 ? d : d + dy * (d < 30 && World.through([a[0], a[1] + 1.4, a[2]], [b[0], b[1] + 1.4, b[2]]) < 1 ? 2.4 : 0.7);
+};
 // inside all edges
 const dkIn = (e, x, z) => {
   for (let i = 0; i < e.length; i += 4) if (e[i] * x + e[i + 1] * z > e[i + 2] + 1e-6) return false;

@@ -112,7 +112,7 @@ class Beast extends Creature {
         this.yaw,
         ...this.pace(),
         this.w,
-        (x, z) => World.height(x, z),
+        (x, z) => World.sole(x, z),
         m ? this.footing(m) : null,
       );
     this.sk.settle(dt);

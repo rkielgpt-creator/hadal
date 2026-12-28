@@ -11,7 +11,7 @@ const Impact = {
     if (Snd.hush) Snd.hush(k, s);
   },
   land(p, m = 1, o = {}) {
-    const g = World.height(p[0], p[2]),
+    const g = World.height(p[0], p[2], p[1]),
       wet = g < -0.005,
       y = max(g, 0),
       s = pow(m, 0.42), // how big it looks

@@ -560,7 +560,7 @@ class Creature extends Foe {
   // ───── each frame
   update(dt) {
     if (this.dormant) {
-      if (dist2(this.pos, G.player.pos) < Dark.wakes(this.trig || 7.5) && !G.cut && !G.player.dead) this.wake();
+      if (off3(this.pos, G.player.pos) < Dark.wakes(this.trig || 7.5) && !G.cut && !G.player.dead) this.wake();
       this.act.hide = this.dormant;
       if (this.dormant) return;
     }
@@ -578,7 +578,8 @@ class Creature extends Foe {
     if (c && c.lands) this.lands(c);
     // and what else is heard of it on the way, whatever state it is in
     if (c && c.cues) for (const q of c.cues) this.at(q.at, 'cue' + q.snd + q.at, () => Snd.play(q.snd, { p: this.pos, v: q.v || 1, r: (q.r || 1) * rnd(0.95, 1.06) }));
-    if (S === 'attack') this.attack(dt);
+    if (this.airs && !this.dead) w.x = w.z = w.turn = 0; // on its way down
+    else if (S === 'attack') this.attack(dt);
     else if (S === 'fight') this.beside(dt) || this.fight(dt);
     else if (S === 'calm') {
       this.calm(dt);
@@ -627,6 +628,14 @@ class Creature extends Foe {
       this.want.x = this.want.z = 0;
       return;
     }
+    // he is on another floor, or there is a gulf between them
+    const way = Chase.lead(this, dt);
+    if (way && Chase.follow(this, way, dt)) {
+      if (this.mind.gone <= 5) return;
+      this.roused = false;
+      this.mind.reset();
+      return void this.set('calm');
+    }
     const n = this.mind.think(dt);
     if (n) this.perform(n);
     else if (this.mind.gone > 5) {
@@ -668,8 +677,48 @@ class Creature extends Foe {
     if (random() < dt * 70 && this.disv > 0.02 && this.disv < 0.95) Passing.motes(this, this.core(), 0.5, 2);
     if (this.deadT > T + 2.4) this.gone = true;
   }
+  // Where it wants to go lies behind something: it goes round that, by the side that is open, and stays with that side until the way is clear again.
+  // Looked at eight times a second, and only while it is on its way
+  around(dt) {
+    const w = this.want,
+      l = hypot(w.x, w.z);
+    if (l < 0.35 || this.astray || (!this.bent && this.stuck < 0.12)) return void (this.bent = 0); // what it can slide along does not hold it up
+    if ((this.feel = (this.feel || 0) - dt) <= 0) {
+      this.feel = 0.11 + random() * 0.04;
+      const a = atan2(w.x, w.z),
+        [px, , pz] = this.pos,
+        free = b => {
+          for (let d = 0.5; d < 1.2; d += 0.55) {
+            const x = px + sin(b) * d,
+              z = pz + cos(b) * d,
+              c = World.collide(x, z, this.r, this.zMin || -1e9, this.zMax || 1e9);
+            if (abs(c[0] - x) + abs(c[1] - z) > 0.14) return false;
+          }
+          return true;
+        };
+      let to = 0;
+      if (!free(a)) {
+        const s = this.bent ? sign(this.bent) : this.goes || (random() < 0.5 ? 1 : -1);
+        to = null;
+        for (const q of [s, -s]) for (let o = 0.45; o < 2.7 && to === null; o += 0.35) if (free(a + o * q)) to = o * q;
+        if (to) this.goes = sign(to);
+        this.shy = 5;
+      } else if (this.shy > 0 && this.bent) {
+        this.shy--; // it was behind a corner a moment ago
+        to = this.bent * 0.6;
+      }
+      this.bent = to || 0;
+    }
+    if (!this.bent) return;
+    const s = sin(this.bent),
+      c = cos(this.bent),
+      x = w.x;
+    w.x = x * c + w.z * s;
+    w.z = w.z * c - x * s;
+  }
   // the body follows the mind as fast as its weight allows
   travel(dt) {
+    if (!this.clip && !this.dead) this.around(dt);
     const w = this.want,
       v = this.v,
       sp = this.speed,
@@ -683,7 +732,7 @@ class Creature extends Foe {
       az = w.z - v[1],
       al = hypot(ax, az),
       lim = sp.accel * (w.x * v[0] + w.z * v[1] < 0 ? 1.5 : 1) * dt,
-      k = al > 1e-5 ? min(1, max(lim / al, 1 - exp(-3 * dt))) : 0,
+      k = al > 1e-5 && !this.airs ? min(1, max(lim / al, 1 - exp(-3 * dt))) : 0,
       dx = ax * k,
       dz = az * k;
     v[0] += dx;
@@ -724,9 +773,10 @@ class Creature extends Foe {
   go2(mx, mz, dt) {
     const x0 = this.pos[0],
       z0 = this.pos[2];
-    let [x, z] = this.astray ? Flail.home(this, x0 + mx, z0 + mz, this.r, dt) : World.collide(x0 + mx, z0 + mz, this.r, this.zMin || -99, this.zMax || 999);
+    let [x, z] = this.astray ? Flail.home(this, x0 + mx, z0 + mz, this.r, dt) : World.collide(x0 + mx, z0 + mz, this.r, this.zMin || -99, this.zMax || 999, this.pos[1], this.unmoored(), 1.7 + 1.6 * (this.tall || 0));
+    this.brim = World.brim;
     for (const f of G.foes)
-      if (f !== this && !f.dead && !f.dormant && !f.gone) {
+      if (f !== this && !f.dead && !f.dormant && !f.gone && abs(f.pos[1] - this.pos[1]) < 2.4) {
         const dx = x - f.pos[0],
           dz = z - f.pos[2],
           d = hypot(dx, dz),
@@ -742,7 +792,11 @@ class Creature extends Foe {
     this.stuck = wish > 0.4 * dt && got < wish * 0.35 ? this.stuck + dt : max(0, this.stuck - dt);
     this.pos[0] = x;
     this.pos[2] = z;
-    this.pos[1] = damp(this.pos[1], World.height(x, z), 10, dt);
+    if (!(this.fall && this.fall.on)) this.onFloor(x, z, dt);
+  }
+  // may it go over an edge now? Not of itself. A hard blow, a shoulder or the chain takes it over, and in the air there are no edges
+  unmoored() {
+    return !!this.airs || this.state === 'hauled' || this.state === 'slung' || hypot(this.push[0], this.push[1]) > 2.4;
   }
   // light and colour that every creature shares
   finish(dt) {

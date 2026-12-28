@@ -131,7 +131,7 @@ const Hurled = {
       FX.tongue(vmad(c, n, fxr(0.1, 0.45)), v, vmul(vnorm([v[0] * 0.25, 1, v[2] * 0.25]), h), h * fxr(0.26, 0.4), fxr(0.3, 0.75));
     }
     FX.embers(c, 30, 3, [2.6, 0.95, 0.22]);
-    const at = [c[0], World.height(c[0], c[2]), c[2]];
+    const at = [c[0], World.height(c[0], c[2], c[1]), c[2]];
     for (const t of [0.12, 0.42]) G.after(t, () => Break.kindle(at, 1.1));
   },
   // ───── something of his is in its way
@@ -213,7 +213,7 @@ const Hurled = {
     const s = f && f.soak;
     if (!s || !(dt > 0)) return;
     // the sea takes it off him
-    if (s.oil > 0 && World.height(p.pos[0], p.pos[2]) < -0.12 && p.pos[1] < 0.08) s.oil = max(0, s.oil - dt * 0.8);
+    if (s.oil > 0 && World.height(p.pos[0], p.pos[2], p.pos[1]) < -0.12 && p.pos[1] < 0.08) s.oil = max(0, s.oil - dt * 0.8);
   },
   // over the ground, and some of it stays there
   rolled(f, s) {
@@ -236,7 +236,7 @@ const Hurled = {
 // what he throws himself never touches him. What was thrown at him, and burst on him or at his feet, does
 Hurled.near = e => (e.ware.by && e.ware.by !== G.player && !e.ware.spent && !G.player.dead ? Hurled.him() : null);
 Bus.on('oiled', ({ foe }) => {
-  if (foe.hero) Answer.tell('oiledHim', 'You’re covered in oil', 'Don’t raise your lantern now, or the oil on you catches fire. Roll twice to get it off, or walk into the sea.');
+  if (foe.hero) Answer.tell('oiledHim', 'You’re covered in oil', 'Don’t raise your lantern now, or the oil on you catches fire. Roll twice to get it off, or walk into the sea.', { now: true, wait: 5 });
 });
 Bus.on('lifts', () => Answer.tell('lifted', 'It’s about to throw that', 'Strike the foe before it throws, and the thing breaks over its own head. If it’s already flying at you, roll, or strike it out of the air.'));
 Bus.on('kicks', () => Answer.tell('booted', 'It’s about to kick that at you', 'Roll, or strike the thing out of the air. A heavy strike sends it back.'));

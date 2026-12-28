@@ -290,6 +290,7 @@ const Story = {
   // calm: 1 marks a line you have to be able to listen to, however much it matters: who she is, what you are here for.
   // A fight makes it wait. It never costs you the line
   may(l, r) {
+    if ((l.calm || r.pri < 6) && UI.reading && UI.reading()) return false; // he is in the middle of reading something
     return this.time(r.pri, r.foe) && (!l.calm || (!G.cut && !G.bossF && this.peace(2.6)));
   },
   // she is about to say something that a notice on the screen should come after: first what it is for, then how it is done

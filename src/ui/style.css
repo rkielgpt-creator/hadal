@@ -95,7 +95,7 @@ kbd+kbd{margin-left:-.35rem}
 .scr>footer{display:flex;gap:.6rem;align-items:center;justify-content:space-between;padding:.7rem .2rem 0;border-top:1px solid #ddd6c424}
 .back{display:inline-flex;align-items:center;gap:.6rem;min-height:max(48px,3rem);padding:0 1rem 0 .4rem;font-size:1.18rem;color:var(--pale)}.back svg{width:1.5rem;height:1.5rem;color:var(--light)}
 /* wide: words and way out on the left, everything else on the right */
-.wide .scr{grid-template:"h m" 1fr "f m" auto/minmax(13rem,30%) 1fr;column-gap:2rem}
+.wide .scr{grid-template:"h m" 1fr "f m" auto/minmax(11rem,30%) minmax(0,1fr);column-gap:2rem}
 .wide .scr>header{grid-area:h;padding-top:.4rem}.wide .scr>footer{grid-area:f;border-top:0;flex-direction:column;align-items:flex-start;gap:0}.wide .scr>.main{grid-area:m;padding-right:1rem}
 .big .scr{padding-left:8vw;padding-right:7vw;padding-top:7vh;padding-bottom:6vh}
 @media (min-width:1500px){.scr .main{max-width:60rem}}
@@ -306,13 +306,13 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 
 /* ── before the first descent; what the hands do ── */
 .ask{margin-bottom:1.6rem}.ask h3,.set h3{font-size:1.3rem}.ask h3{font-weight:400;color:var(--pale);margin-bottom:.6rem}
-.pick.two{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.pick.two button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55rem;padding:.9rem .5rem .8rem;min-height:7.4rem;font-size:1.14rem;text-align:center}.pick.two svg.g{width:2.2rem;height:2.2rem;color:var(--light)}.pick.two small{font-size:.94rem}
+.pick.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.pick.two button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55rem;padding:.9rem .5rem .8rem;min-height:7.4rem;font-size:1.14rem;text-align:center}.pick.two svg.g{width:2.2rem;height:2.2rem;color:var(--light)}.pick.two small{font-size:.94rem}
 .hands{width:min(100%,8.6rem);fill:none;stroke:#ddd6c4;stroke-width:1.6;stroke-opacity:.8}.hands .f{fill:var(--light);stroke:none}.hands .g{stroke:var(--light);stroke-opacity:1}
 .moves{list-style:none;padding:0;display:grid;grid-template-columns:1fr;gap:0 2rem}.moves li{display:grid;grid-template-columns:auto 1fr;gap:0 .9rem;align-items:center;min-height:3.3rem;padding:.4rem 0;border-bottom:1px solid #ddd6c414}.moves .ico{grid-row:1/3}.moves b{font-weight:400;font-size:1.1rem;color:var(--pale);line-height:1.25;align-self:end}.moves li>span:last-child:not(.ico){font-size:1rem;color:var(--dim);align-self:start}.moves b:last-child{grid-row:1/3;align-self:center}
 .wide .moves{grid-template-columns:1fr 1fr}
 .meet .main{display:flex;flex-direction:column}.port .meet .main>:first-child{margin-top:auto}.port .meet .main>:last-child{margin-bottom:auto}.wide .meet .main{display:block}
 .port .meet footer .go{flex:1}
-.low.wide .pick.two button{flex-direction:row;justify-content:flex-start;gap:.8rem;min-height:4.2rem;padding:.5rem .9rem;text-align:left}.low.wide .hands{width:6.4rem;flex:none}.low.wide .pick.two svg.g{width:1.8rem;height:1.8rem}.low.wide .ask{margin-bottom:.9rem}.low.wide .ask h3{margin-bottom:.35rem;font-size:1.15rem}
+.low.wide .pick.two button{flex-direction:row;justify-content:flex-start;gap:.8rem;min-height:4.2rem;padding:.5rem .9rem;text-align:left}.low.wide .hands{width:5.4rem;flex:0 1 5.4rem;min-width:3.2rem}.low.wide .pick.two button>span{min-width:0}.low.wide .pick.two svg.g{width:1.8rem;height:1.8rem}.low.wide .ask{margin-bottom:.9rem}.low.wide .ask h3{margin-bottom:.35rem;font-size:1.15rem}
 /* ── held breath ── */
 .scr.held{background:linear-gradient(180deg,#02080ab8,#02080ad9);-webkit-backdrop-filter:blur(9px) saturate(.8);backdrop-filter:blur(9px) saturate(.8)}
 .held .main{display:flex;flex-direction:column}.port .held .main .hang{margin-top:auto}.held .hang>button{min-height:max(52px,3.3rem);font-size:1.5rem}
@@ -526,3 +526,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 #frame-rate{position:absolute;top:100%;left:0;font:600 12px/18px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#ebeadb;text-shadow:0 1px 3px #000;pointer-events:none}
 .set .relight{margin:.25rem 0 .8rem;color:var(--light);font-size:1rem}
 .set .relight button{margin:.5rem 0 0;display:block}
+
+/* the phone test (sys/probe.js) */
+#phone{z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:rgba(3,9,11,.93);color:var(--light);pointer-events:auto;text-align:center}
+#phone h2{margin:0;font-size:1.3rem}
+#phone p{margin:0}
+#phone small{color:var(--dim)}
+#phone textarea{flex:1 1 auto;min-height:60px;width:min(100%,60rem);background:#02070a;color:#b9cfcf;border:1px solid #24393d;border-radius:6px;padding:10px;font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;resize:none;user-select:text;-webkit-user-select:text}
+#phone button{font:inherit;color:inherit;background:none;border:1px solid #3d5a5e;border-radius:10px;padding:.6rem 1.4rem;pointer-events:auto}
+#phone .big{font-size:1.6rem;padding:1rem 4.2rem;background:#c79a4a;color:#0a0d0c;border:0;border-radius:14px}

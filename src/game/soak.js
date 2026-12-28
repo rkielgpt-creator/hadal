@@ -223,7 +223,7 @@ const Soak = {
       return;
     }
     const e = (s.hot = smooth(0, 0.35, s.age) * smooth(0, 1.3, s.fire) * left), // how high it burns
-      g = World.height(f.pos[0], f.pos[2]),
+      g = World.height(f.pos[0], f.pos[2], f.pos[1]),
       big = min(1.5, 0.55 + f.r);
     if (g < -0.16 && f.pos[1] < 0.1 && !f.dead) {
       FX.splash([f.pos[0], 0, f.pos[2]], 0.6 + 0.5 * f.r, 16);
@@ -328,8 +328,8 @@ const Soak = {
         for (let d = 0.8; d < d0; d += 0.8) {
           const x = f.pos[0] + sin(a) * d,
             z = f.pos[2] + cos(a) * d;
-          if (World.walk(x, z) > -0.1) break; // no farther that way
-          if (World.height(x, z) > -0.24) continue;
+          if (World.walk(x, z, f.pos[1]) > -0.1) break; // no farther that way
+          if (World.height(x, z, f.pos[1]) > -0.24) continue;
           d0 = d;
           s.sea = [x, 0, z];
         }
@@ -345,8 +345,8 @@ const Soak = {
       const a = was + rnd(-2.6, 2.6),
         x = f.pos[0] + sin(a) * 2.2,
         z = f.pos[2] + cos(a) * 2.2,
-        [cx, cz] = World.collide(x, z, f.r),
-        q = -3 * hypot(cx - x, cz - z) + rnd(1) - (World.walk(x, z) > -0.3 ? 2 : 0);
+        [cx, cz] = World.collide(x, z, f.r, undefined, undefined, f.pos[1]),
+        q = -3 * hypot(cx - x, cz - z) + rnd(1) - (World.walk(x, z, f.pos[1]) > -0.3 ? 2 : 0);
       if (q > b) {
         b = q;
         best = a;
@@ -407,7 +407,7 @@ const Soak = {
   pieces(dt) {
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const { pc, s } = this.bits[i];
-      s.fire = Debris.pieces.includes(pc) && World.height(pc.x[0], pc.x[2]) > -0.05 ? s.fire - dt : 0;
+      s.fire = Debris.pieces.includes(pc) && World.height(pc.x[0], pc.x[2], pc.x[1]) > -0.05 ? s.fire - dt : 0;
       s.hot = smooth(0, 0.9, s.fire);
       if (!(s.fire > 0)) {
         this.bits.splice(i, 1);

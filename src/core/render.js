@@ -51,7 +51,7 @@ const R = {
   init(q) {
     this.q = q;
     this.Q = { ...QUALITY[q] };
-    const hq = (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
+    const hq = (Probe.on ? 'PROBE=1 ' : '') + (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
     const P = this.P;
     texturePrograms(P);
     // programs with a C can throw pixels away (nets, dissolving bodies, ground that is becoming). The plain ones cannot, which lets phones skip everything hidden behind something else
@@ -910,6 +910,15 @@ const R = {
       a = b;
     }
     if (strided) gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+  },
+  // all that belongs to a bone drawn together into one point: how a part is left out of a body without tearing the skin it was joined to
+  pinchBone(row, i, p) {
+    if (this.rowNew[row] <= i) this.rowNew[row] = i + 1;
+    const o = (row * MAXB + i) * 12;
+    this.bones.fill(0, o, o + 12);
+    this.bones[o + 3] = p[0];
+    this.bones[o + 7] = p[1];
+    this.bones[o + 11] = p[2];
   },
   setBone(row, i, q, p, b) {
     // rotation q about bind point b, moved to p

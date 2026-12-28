@@ -1,0 +1,127 @@
+// node tools/dry.mjs tests/ladders.js --seed 112        SHOW=1 prints numbers
+// The ways between floors (src/world/climbs.js, src/actors/climb.js): up a ladder and down it, slid down, kicked down from above, struck on it; a lift; a ring over a gap.
+const check = (ok, what) => {
+    if (!ok) throw Error(what);
+  },
+  say = (...a) => ENV.SHOW && console.log(...a);
+await boot();
+Work.ms = 1000;
+window.NO_WORKER = 1;
+UI.start(true, 0, 112);
+await World.regrowing;
+step(30);
+await World.jump('test.levels', 5);
+step(5);
+G.clearFoes();
+const p = G.player, n = World.nodes[1], I = { mag: 0, yaw: 0, run: false, cx: 0, cy: 0, cxr: 0 };
+Input.read = () => ({ ...I });
+const W = (x, z, y) => {
+    const q = n.world(x, z);
+    q[1] = n.y + y;
+    return q;
+  },
+  put = (x, z, y, yaw = 0) => {
+    G.mode = 'play';
+    G.cut = false;
+    G.later.length = 0;
+    I.mag = 0;
+    I.run = false;
+    p.reset(W(x, z, y), yaw);
+    G.cam.yaw = yaw;
+    step(20);
+  },
+  rise = () => p.pos[1] - n.y,
+  until = (f, most = 900) => {
+    let t = 0;
+    while (!f() && t++ < most) {
+      step(1);
+      check(p.pos.every(Number.isFinite), 'he is nowhere');
+    }
+    return t;
+  };
+check(Climbs.ladders.length === 2 && Climbs.lifts.length === 1, 'ways: ' + Climbs.ladders.length + ' ' + Climbs.lifts.length);
+const [A, B] = Climbs.ladders;
+// up: he only walks into it
+put(-17, 2, 0, A.yaw);
+I.mag = 1;
+I.yaw = A.yaw;
+let t = until(() => p.climb, 60);
+check(p.climb, 'walking into a ladder does not take hold of it: ' + n.local(p.pos[0], p.pos[2]) + ' ' + p.wish);
+t = until(() => !p.climb);
+say('up in', (t / 60).toFixed(2), 's to', rise().toFixed(2), n.local(p.pos[0], p.pos[2]).map(v => v.toFixed(2)).join());
+check(abs(rise() - 6) < 0.1 && p.state === 'move', 'not up: ' + rise());
+// and over the edge down again
+I.yaw = A.yaw + PI;
+t = until(() => p.climb, 120);
+check(p.climb, 'he does not find it from above, ' + n.local(p.pos[0], p.pos[2]) + ' ' + p.aloft);
+t = until(() => !p.climb);
+say('down in', (t / 60).toFixed(2), 's to', rise().toFixed(2));
+check(rise() < 0.3 && !p.aloft && p.hp === p.maxHp, 'not down: ' + rise());
+// slid down
+put(-14.6, 2, 6, A.yaw + PI);
+I.mag = 1;
+I.yaw = A.yaw + PI;
+until(() => p.climb, 120);
+step(16);
+p.press('roll');
+t = until(() => !p.climb);
+say('slid in', (t / 60).toFixed(2));
+check(t < 75 && rise() < 0.3 && p.hp === p.maxHp, 'slide: ' + t);
+// a light blow costs a few rungs, a heavy one the ladder
+put(-17, 2, 0, A.yaw);
+I.mag = 1;
+I.yaw = A.yaw;
+until(() => rise() > 4.4);
+let y = rise();
+p.takeHit({ dmg: 5, kind: 'light', foe: null, from: [p.pos[0], p.pos[1] + 1, p.pos[2]] });
+step(12);
+check(p.climb && rise() < y - 0.5 && rise() > y - 2, 'a light blow: ' + y + ' ' + rise());
+until(() => rise() > 5);
+p.inv = 0;
+p.takeHit({ dmg: 5, kind: 'heavy', foe: null, from: [p.pos[0], p.pos[1] + 1, p.pos[2]] });
+check(!p.climb && p.aloft, 'a heavy one does not take him off');
+until(() => !p.aloft);
+check(rise() < 0.4, 'he did not come down');
+// one that lies folded at the top cannot be climbed until it has been kicked down
+check(!B.open, 'it is down already');
+put(13, -2, 0, B.yaw);
+I.mag = 1;
+I.yaw = B.yaw;
+step(60);
+check(!p.climb, 'he climbs a ladder that is not there');
+put(13, 0.1, 6, B.yaw + PI);
+step(2);
+check(G.useA === 'Kick the ladder down', 'no offer at the top: ' + G.useA);
+G.use();
+step(60);
+check(B.open && n.flags.l1, 'it is not down');
+put(13, -2, 0, B.yaw);
+I.mag = 1;
+I.yaw = B.yaw;
+until(() => p.climb, 60);
+check(p.climb, 'he does not climb the ladder he kicked down');
+until(() => !p.climb);
+check(abs(rise() - 6) < 0.1, 'not up the second: ' + rise());
+// the lift
+put(-10, 19.2, 0, 0);
+t = until(() => rise() > 11.9);
+say('lift up in', (t / 60).toFixed(2), 's');
+check(rise() > 11.9 && !p.aloft, 'the lift does not carry him: ' + rise());
+step(120);
+check(rise() > 11.9, 'it goes down again by itself');
+put(-10, 21.2, 0, 0);
+step(3);
+check(G.useA === 'Call the lift', 'it cannot be called: ' + G.useA);
+G.use();
+t = until(() => Climbs.lifts[0].at === 0);
+check(t < 800, 'it does not come');
+// the ring over the gap
+put(-11.6, 15.4, 12, yawOf(W(-11.6, 15.4, 12), W(-20, 15.4, 12)));
+p.press('cast');
+t = until(() => p.cast.flying, 120);
+check(p.cast.flying, 'his anchor does not take the ring');
+let low = 99;
+t = until(() => ((low = min(low, rise())), !p.cast.on && p.state === 'move'));
+say('swung across in', (t / 60).toFixed(2), 's, lowest', low.toFixed(2), 'to', n.local(p.pos[0], p.pos[2]).map(v => v.toFixed(2)).join(), rise().toFixed(2));
+check(abs(rise() - 12) < 0.1 && n.local(p.pos[0], p.pos[2])[0] < -18, 'he did not get across: ' + n.local(p.pos[0], p.pos[2]) + ' ' + rise());
+return 'ladders ok';

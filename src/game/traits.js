@@ -63,7 +63,7 @@ Object.assign(Traits, {
       if (t.frame) t.frame(f, dt);
       if (d < 10 && f.roused && !G.cut && !G.did['trait.' + t.id]) {
         G.did['trait.' + t.id] = 1;
-        if (Opt.get('hints')) UI.note({ title: t.name, text: t.text, secs: 6 });
+        if (Opt.get('hints')) UI.note({ title: t.name, text: t.text, secs: 6, wait: 40, again: () => (G.did['trait.' + t.id] = 0) });
       }
     }
   },

@@ -65,14 +65,15 @@ const Answer = {
     return p.hp + this.owed;
   },
   // said once in a descent, and not while a blow is falling
-  tell(k, title, text) {
+  tell(k, title, text, o) {
     if (G.did[k]) return;
     G.did[k] = 1;
-    if (Opt.get('hints')) UI.note({ title, text, secs: 6 });
+    if (Opt.get('hints')) UI.note({ title, text, secs: 6, wait: 25, again: () => (G.did[k] = 0), ...o });
   },
   // ───── the light left behind
   fell(p) {
-    this.fallen = { region: G.region, p: [cm(p.pos[0]), cm(max(0, World.height(p.pos[0], p.pos[2]))), cm(p.pos[2])] };
+    const q = p.lostAt || p.pos; // whoever fell to his death left it at the brink
+    this.fallen = { region: G.region, p: [cm(q[0]), cm(max(0, World.height(q[0], q[2], q[1]))), cm(q[2])] };
   },
   frame() {
     const p = G.player,

@@ -17,7 +17,10 @@ Object.assign(G, {
     let best = null,
       text = null,
       bs = 1e9;
-    if (!this.cut && !p.dead && p.state === 'move' && !Toll.on)
+    // A roll or a swing beside a beacon does not take the words away and put them back again. What is asked for in the middle of one is done after it (use)
+    const idle = p.state === 'move',
+      brief = !idle && !p.held && ((p.clip && p.clip.atk && !p.clip.ripo) || /^(roll|back|flare|hit|landH)$/.test(p.state));
+    if (!this.cut && !p.dead && (idle || brief) && !Toll.on)
       for (const o of this.offers) {
         if (this.combat && !(o.calm && o.calm())) continue; // calm(): may be taken with foes in sight
         const d = dist2(o.p, p.pos);
@@ -33,12 +36,18 @@ Object.assign(G, {
     this.useO = best;
     this.useA = text;
     UI.use(text);
+    const w = this.wish;
+    if (w && (idle || this.time - w.t > 1.2)) {
+      this.wish = null;
+      if (idle && w.o === best) this.use();
+    }
   },
   use() {
     const o = this.useO;
     if (!o || !this.useA) return;
+    if (this.player.state !== 'move') return void (this.wish = { o, t: this.time });
     if (!Snd.answers(this.useA)) Snd.play('ui', { v: 0.5 });
-    if (o.p && o.face !== false) this.player.yaw = yawOf(this.player.pos, o.p);
+    if (o.p && o.face !== false && dist2(o.p, this.player.pos) > 0.3) this.player.turnTowards(yawOf(this.player.pos, o.p), 0.5);
     o.run(o);
   },
   // ───── beacons. addBeacon({ id, p, yaw, name, node, s }) puts one anywhere. s: the piece of scenery that is its lamp, if the level has one;

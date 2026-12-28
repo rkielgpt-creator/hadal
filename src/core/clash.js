@@ -52,7 +52,7 @@ const Clash = {
       const x = lerp(b0[0], b1[0], k / K),
         y = lerp(b0[1], b1[1], k / K),
         z = lerp(b0[2], b1[2], k / K),
-        g = World.height(x, z);
+        g = World.height(x, z, y);
       if (g < 0 && y < 0.02 && this.n < 26) {
         // through the water: a sheet of it goes with the blade
         if (!this.n++) Snd.play('sliceWater', { p: [x, 0, z], v: big ? 1 : 0.7, r: rnd(0.92, 1.1) * (big ? 0.85 : 1) });
@@ -115,7 +115,7 @@ const Clash = {
       if (C > 0 && (u < 0 || u > 1)) continue;
       const w = C > 0 ? 0 : hypot(p.pos[0] - q[0], p.pos[2] - q[1]) || 1, // so close that the hilt is past its face: he struck it right in front of him
         at = C > 0 ? vlerp(a1, b1, u) : [q[0] + ((p.pos[0] - q[0]) / w) * q[2], lerp(a1[1], b1[1], 0.2), q[1] + ((p.pos[2] - q[1]) / w) * q[2]];
-      if (q[3] !== undefined && at[1] > q[3]) continue; // over the top of it
+      if ((q[3] !== undefined && at[1] > q[3]) || (q.lo !== undefined && (at[1] > q.top || at[1] < q.lo))) continue; // over the top of it
       const n = vnorm([at[0] - q[0], 0, at[2] - q[1]]),
         m = q[4] && MATTER[q[4]] ? q[4] : 'stone',
         M = MATTER[m],

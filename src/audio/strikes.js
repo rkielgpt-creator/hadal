@@ -155,7 +155,7 @@ Object.assign(Snd, {
       t = this.now();
     if (!n || t < (this.fallT || 0)) return;
     this.fallT = t + 0.16;
-    const g = World.height(p[0], p[2]),
+    const g = World.height(p[0], p[2], p[1]),
       floor = g === g ? g : p[1] - 1,
       h = max(0.05, p[1] - max(floor, 0)),
       up = 1.2 + random() * 1.2,

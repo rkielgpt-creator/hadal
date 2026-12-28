@@ -68,6 +68,7 @@ Object.assign(G, {
     }
     f.spot = s;
     f.def = d;
+    f.far = true; // until its first step (stepFoes) nobody can meet it: its limbs are not in the world yet, but at the middle of it
     f.row = row;
     f.name = f.name || d.name;
     f.keeper = !!(d.tags && d.tags.includes('keeper'));
@@ -160,6 +161,7 @@ Object.assign(G, {
     }
     if (gone) for (const f of this.foes.filter(f => f.gone)) this.clearFoe(f);
     for (const b of this.beacons) if (b.act && dist2(b.p, p.pos) < 60) act.push(b.act);
+    for (const a of Climbs.acts) act.push(a);
     R.actors = act;
     R.cloths = cloth;
   },

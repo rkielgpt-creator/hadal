@@ -92,7 +92,7 @@ class Thing {
   foot(of) {
     const c = this.caps.find(c => c[3] === of),
       p = vlerp(c[0], c[1], 0.5);
-    p[1] = World.height(p[0], p[2]);
+    p[1] = World.height(p[0], p[2], p[1]);
     return p;
   }
   to(p) {
@@ -369,9 +369,9 @@ Object.assign(Break, {
         const k = i * 16,
           S = I.source;
         if (!S[k] && !S[k + 2]) continue; // taken out already
-        if (S[k + 7] > World.height(S[k + 3], S[k + 11]) + 1.2) continue; // it hangs up there
+        if (S[k + 7] > World.height(S[k + 3], S[k + 11], S[k + 7]) + 1.2) continue; // it hangs up there
         const t = new Thing(n, d, s, i);
-        if (min(...t.caps.map(c => min(c[0][1], c[1][1]) - c[2])) > World.height(S[k + 3], S[k + 11]) + 0.4) {
+        if (min(...t.caps.map(c => min(c[0][1], c[1][1]) - c[2])) > World.height(S[k + 3], S[k + 11], S[k + 7]) + 0.4) {
           t.away(); // it stands on something
           continue;
         }
@@ -438,7 +438,7 @@ Object.assign(Break, {
       for (let i = 0; i < 12; i++) {
         const u = x + sin(i * 0.5236) * (o.r * s + 0.55),
           v = z + cos(i * 0.5236) * (o.r * s + 0.55);
-        if (World.walk(u, v) > -0.2 || L.r.solids.some(q => hypot(q[0] - u, q[1] - v) < q[2] + 0.42)) shut++;
+        if (World.shore(u, v) > -0.2 || L.r.solids.some(q => hypot(q[0] - u, q[1] - v) < q[2] + 0.42)) shut++;
       }
       if (shut > 5) continue;
       all.push([x, y, z]);
@@ -478,12 +478,12 @@ Object.assign(Break, {
   },
   // room for something r wide at x, z: dry, level, and nobody's place. m: the prop it is for, which may be as near as it likes → how high the ground is, or null
   space(n, L, x, z, r, m) {
-    if (World.walk(x, z) > -0.3) return null;
+    if (World.shore(x, z) > -0.3 || World.ceil(x, z, World.land(x, z)) < World.land(x, z) + 2.4) return null;
     let lo = 9,
       hi = -9;
     for (let i = 0; i < 9; i++) {
       const k = i ? r * 0.8 : 0,
-        y = World.height(x + sin(i * 0.785) * k, z + cos(i * 0.785) * k);
+        y = World.land(x + sin(i * 0.785) * k, z + cos(i * 0.785) * k);
       lo = min(lo, y);
       hi = max(hi, y);
     }
@@ -505,29 +505,30 @@ Object.assign(Break, {
     return lo;
   },
   // something runs out on the ground. Oil waits there for a flame
-  pour(x, z, r, blood) {
-    if (World.height(x, z) < -0.03) {
+  pour(x, z, r, blood, y0 = World.ref) {
+    const y = World.height(x, z, y0);
+    if (y < -0.03) {
       FX.splash([x, 0, z], r * 0.4, 8);
       return;
     }
-    const q = Stains.pool(x, z, r, blood, 2.6);
+    const q = Stains.pool(x, z, r, blood, 2.6, 0, y);
     if (!SPILLS[blood].burns) return;
-    this.oil.push({ x, z, r, t: 0, q });
+    this.oil.push({ x, y, z, r, t: 0, q });
     if (G.did.oil || G.mode !== 'play') return;
     G.did.oil = 1;
-    if (Opt.get('hints')) UI.note({ title: 'Lamp oil', text: 'Raise your lantern beside it, and it burns everybody who’s standing in it.', secs: 7, valid: () => this.oil.some(o => !o.lit) });
+    if (Opt.get('hints')) UI.note({ title: 'Lamp oil', text: 'Raise your lantern beside it, and it burns everybody who’s standing in it.', secs: 7, wait: 20, valid: () => this.oil.some(o => !o.lit), again: () => (G.did.oil = 0) });
   },
   // is there fire near one of these pools? Then it burns, and whoever stands in it burns too
   kindle(p, r) {
-    for (const o of this.oil) if (!o.lit && hypot(o.x - p[0], o.z - p[2]) < r + o.r * sat(o.t) && abs(p[1] - World.height(o.x, o.z)) < 1.6) this.light(o);
+    for (const o of this.oil) if (!o.lit && hypot(o.x - p[0], o.z - p[2]) < r + o.r * sat(o.t) && abs(p[1] - o.y) < 1.6) this.light(o);
   },
   light(o) {
     o.lit = G.time;
     o.t = 0;
     if (o.q && !o.q.lit && Wounds.level !== 'none') Fire.pool(o.q);
-    else if (!o.q || !o.q.lit) FX.embers([o.x, World.height(o.x, o.z) + 0.1, o.z], 30, 2, [2, 0.7, 0.15]);
-    Scald.list.push({ x: o.x, z: o.z, r: o.r, t: 0, time: BREAK.burns, spread: 0.6, dmg: BREAK.fire, foe: null, all: true });
-    G.after(0.35, () => this.kindle([o.x, World.height(o.x, o.z), o.z], o.r)); // and from one to the next
+    else if (!o.q || !o.q.lit) FX.embers([o.x, o.y + 0.1, o.z], 30, 2, [2, 0.7, 0.15]);
+    Scald.list.push({ x: o.x, y: o.y, z: o.z, r: o.r, t: 0, time: BREAK.burns, spread: 0.6, dmg: BREAK.fire, foe: null, all: true });
+    G.after(0.35, () => this.kindle([o.x, o.y, o.z], o.r)); // and from one to the next
   },
   burn(dt) {
     const O = this.oil;
@@ -535,7 +536,7 @@ Object.assign(Break, {
       const o = O[i];
       o.t += dt;
       if (o.t > (o.lit ? BREAK.burns : BREAK.dries)) O.splice(i, 1);
-      else if (!o.lit && o.t > 0.5 && (this.look = (this.look || 0) + 1) % 8 === 0) for (const f of FX.flames) if (!f.out && (f.on === undefined || f.on > 0.2) && f.p[1] < World.height(o.x, o.z) + 0.3 && hypot(f.p[0] - o.x, f.p[2] - o.z) < o.r * 0.9) {
+      else if (!o.lit && o.t > 0.5 && (this.look = (this.look || 0) + 1) % 8 === 0) for (const f of FX.flames) if (!f.out && (f.on === undefined || f.on > 0.2) && abs(f.p[1] - o.y) < 0.6 && hypot(f.p[0] - o.x, f.p[2] - o.z) < o.r * 0.9) {
         this.light(o);
         break;
       }
