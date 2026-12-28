@@ -709,7 +709,9 @@ class Abbess extends Foe {
     this.clipSet('die', 5);
     G.onKill(this);
   }
-  intro() {
+  // wait: for how long she hangs over the floor before she lets go
+  intro(wait = 0) {
+    this.wait = wait;
     this.dormant = false;
     this.set('intro');
     this.clipSet('descend', 40);
@@ -793,6 +795,10 @@ class Abbess extends Foe {
     this.burnV = damp(this.burnV || 0, 0, 2.4, dt);
     if (S === 'intro') {
       clip = this.clip;
+      if (this.wait > 0 && this.ct > 3.95) {
+        this.wait -= dt;
+        this.ct = 3.95;
+      }
       const u = this.ct,
         H = 4.2, // she hangs there, and lets go
         L = 4.9; // the ground
@@ -842,6 +848,7 @@ class Abbess extends Foe {
         mx *= 0.2;
         mz *= 0.2;
       }
+      if (G.cine && G.cut) mx = mz = 0; // she lets herself be looked at
       if (this.cool <= 0 && !p.dead && !G.cut && (abs(this.ang()) < 0.8 || this.hemmed(d))) this.think(d); // (abbess_rites.js)
       if (p.dead && !this.blessed && d < 9 && this.st > 0.8) {
         this.blessed = 1;
