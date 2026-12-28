@@ -331,7 +331,7 @@ class Form {
         l.slope = max(0, ...S.parts.map(p => p.slope));
         l.len = S.parts.reduce((s, p) => s + p.len, 0) + S.climbs.reduce((s, c) => s + c.len, 0);
         l.pts = S.pts;
-        for (const c of S.climbs) this.decks.push(c, ...(c.more ? [{ mid: c.mid, o: c.more }] : [])), W.guard(c);
+        for (const c of S.climbs) if (!this.decks.includes(c)) this.decks.push(c, ...(c.more ? [{ mid: c.mid, o: c.more }] : [])), W.guard(c);
         W.tread(l);
         return;
       }
@@ -426,6 +426,9 @@ class Form {
     let gx = W.land(mx + e, mz) - W.land(mx - e, mz), gz = W.land(mx, mz + e) - W.land(mx, mz - e);
     const g = hypot(gx, gz);
     if (g < 0.4) (gx = q[0] - p[0]), (gz = q[1] - p[1]);
+    // where something leads up already, close by, this road goes to it
+    const near = (e, r) => hypot(e[0] - r[0], e[1] - r[1]), up = this.decks.filter(d => d.foot && abs(d.foot[2] - y0) < 0.9 && abs(d.top[2] - y1) < 0.9 && near(d.top, q) < 8 && near(d.foot, p) < 8 + (d.o.steps ? d.len || 0 : 0)).sort((a, b) => near(a.top, q) - near(b.top, q))[0];
+    if (up) return up;
     const n = hypot(gx, gz) || 1, u = gx / n, v = gz / n, rise = y1 - y0, stairs = l.main || (!l.mend && rise < 7.5 && this.R.chance(0.7)), w = l.main ? 1.5 : 1.15, lax = l.mend ? 1.5 : 0.6;
     for (const t of l.mend ? [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 5, -5] : [0, 2.5, -2.5, 5, -5, 7.5, -7.5]) {
       // the edge, looked for along this line up the slope
@@ -490,7 +493,9 @@ class Form {
       }
       return out;
     }, P = L.flatMap(points);
-    return this.decks.some(({ o }) => o.t === 'strip' && points(o).some(q => P.some(p => abs(p[2] - q[2]) > 0.5 && abs(p[2] - q[2]) < 2.4 && hypot(p[0] - q[0], p[1] - q[1]) < p[3] * 0.9 + q[3])));
+    // two stairs may not run into each other at all; other floors may join at one height
+    const steps = L.some(o => o.steps);
+    return this.decks.some(({ o }) => o.t === 'strip' && points(o).some(q => P.some(p => (abs(p[2] - q[2]) > 0.5 || (steps && o.steps)) && abs(p[2] - q[2]) < 2.4 && hypot(p[0] - q[0], p[1] - q[1]) < p[3] * 0.9 + q[3])));
   }
   // how high a road lies along its line: as near to the lie of the land as one of this slope can be, midway between the highest and the lowest it could run
   static profile(P, y0, y1, T, W, f0 = 2, f1 = 2) {

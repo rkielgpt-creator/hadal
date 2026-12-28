@@ -137,6 +137,18 @@ class Survey {
         fall[n * 8 + k] = f > up || step ? max(f, 0.5) : 0;
       }
     }
+    if (g === 1) this.narrow();
+  }
+  // A steep bit that lets one through at a single square, and not at the next to either side, is luck: on the ground that is built from this plan it may be shut
+  narrow() {
+    const { y, w, N, to, fall } = this, out = [];
+    for (let e = 0; e < N * 8; e++) {
+      const q = to[e], n = e >> 3;
+      if (q < 0 || q >= N || fall[e] || y[q] - y[n] < 0.45) continue;
+      const l = DX8[e & 7] * w - DZ8[e & 7];
+      if (![l, -l].some(o => n + o >= 0 && n + o < N && to[e + o * 8] === q + o && !fall[e + o * 8])) out.push(e);
+    }
+    for (const e of out) to[e] = -1;
   }
   // Can one climb across this square of land? Whatever rises too steeply close by, to any side, pushes a body off (World.cliffs)
   climbs(n) {
