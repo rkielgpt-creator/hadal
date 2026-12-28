@@ -64,6 +64,12 @@ for (to of ENV.TO ? ENV.TO.split(',') : Outset.to()) {
   check(G.home === home && G.region === to && Growth.nacre === Outset.nacre && World.nodes[G.lit[home].node].tpl === name, 'came back elsewhere');
   await G.respawn(); await arrive(); check(G.home === home, 'woke elsewhere');
   if (to === 'shoal') { await G.restart(); step(5); await Save.forget(1); continue; }
+  if (to === 'kelp') {
+    // or by way of the first shore, and from there to the Stair he only knows of
+    check(await G.toBeacon('shoal.first'), 'the first shore is out of reach'); await arrive(); check(G.player.pos[2] < 5, 'not on the first shore');
+    check(await G.toBeacon('shoal.far'), 'the Stair is out of reach'); await arrive(); check(World.node.tpl === 'shoal.stair' && !G.lit['shoal.far'], 'not on the Stair');
+    await G.toBeacon(home); await arrive();
+  }
   // and it goes on from here: the keeper, the Stair, the other weight, the bell
   await visit((await lair())); check(who(), 'no keeper'); await keepers(); check(G.did[to] && World.node.flags.fallen, 'the keeper stands');
   check(G.stairLight(), 'no way back');
