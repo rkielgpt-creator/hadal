@@ -548,7 +548,7 @@ Object.assign(G, {
     climb = max(climb, 0.42 * c.eave, (0.98 - c.pitch) * c.fall);
     c.climb = damp(c.climb, climb, c.fall > 0.05 ? 9 : climb > c.climb ? 4 : 1.5, raw);
     // It draws in quickly and lets go slowly, both without a jolt. What still stands between the two meanwhile is open (R.way)
-    const most = this.bank(F, -dir[0], -dir[2], c.d, sp);
+    const most = this.bank(F, -dir[0], -dir[2], max(c.d, go), sp);
     c.d = spring(c.out, min(go, most), most < c.d - 0.02 ? 24 : go < c.d ? 14 : 3.4, 1, raw);
     let pos = vmad(F, dir, -c.d);
     this.seat(pos, raw);
