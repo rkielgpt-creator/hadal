@@ -52,6 +52,7 @@ const R = {
   ambU: [0.115, 0.27, 0.285],
   ambD: [0.03, 0.052, 0.05],
   ambS: [0.05, 0.07, 0.11],
+  seaK: 1,
   eyes: 1, // how far they have opened: whoever stands under a roof or deep between walls sees more in the dark (R.adapt)
   halo: new Float32Array(7 * 4), // light in the water behind the living: where, and how strong
   haloC: [0, 0, 0],
@@ -409,6 +410,7 @@ const R = {
       .put('uAmbU', this.ambU)
       .put('uAmbD', this.ambD)
       .put('uAmbS', this.ambS)
+      .put('uSeaK', this.seaK)
       .put('uMD', this.MD)
       .put('uPage', ShadowGrid.page)
       .put('uShT', 1 / this.Q.shS, 1 / this.Q.sh)
@@ -834,7 +836,8 @@ const R = {
     const shade = P.ao || this.touchN;
     if (shade) this.drawContact(J);
     this.vol.bind(1);
-    const v = P.vol.use();
+    const v = P.vol.use(), hz = this._hz || (this._hz = new Float32Array(12));
+    hz.set(this.haze);
     this.lit(v, c.pos);
     v.set('uZ', this.main.d)
       .set('uIVP', J.I)
@@ -845,7 +848,8 @@ const R = {
       .set('uNF', c.near, c.far)
       .set('uHalo', this.halo)
       .set('uHaloC', this.haloC)
-      .set('uHn', this.haloN);
+      .set('uHn', this.haloN)
+      .set('uHaze', hz);
     this.siltUniforms(v);
     fsTri();
     this.vol2.bind(1);
