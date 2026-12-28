@@ -810,7 +810,7 @@ class Walker extends Creature {
     const S = this.state,
       p = G.player;
     if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down' || this.wild > 0.3) return null;
-    if (this.up) return this.up;
+    if (this.gapeAt) return this.gapeAt;
     if (this.roused) return [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
     if (this.prey) return G.headOf(this.prey);
     // (the eyes go there before the feet stop)
