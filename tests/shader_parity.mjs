@@ -156,6 +156,12 @@ try {
       uPL:Array.from({length:8},(_,i)=>[rand()*15-7,(i%2?1:-1)*4,rand()*15-7,22]).flat(),
       uPC:Array.from({length:8},()=>[3,4,6,.7]).flat(),
     };
+    // The same balls as the game hands them over now (R.bodies): measured from the flame, with the square of the way and the two numbers that every pixel used to work out.
+    const balls={uBall:[],uBallR:[]};
+    for(let i=0;i<16;i++){
+      const [x,y,z,r]=values.uBall.slice(4*i), [X,Y,Z]=values.uPL, d=[x-X,y-Y,z-Z];
+      balls.uBall.push(...d,d[0]**2+d[1]**2+d[2]**2);balls.uBallR.push(r*.72-.02,r*.28+.04);
+    }
     function setup(S,name,defines,opts) {
       const prog=gl.createProgram(), head=S.GLSL_HEAD+defines;
       function shader(kind,code) {
@@ -174,7 +180,7 @@ try {
       gl.linkProgram(prog);
       if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
       gl.useProgram(prog);
-      const v={...values,...opts};
+      const v={...values,...(gl.getUniformLocation(prog,'uBallR[0]')?balls:{}),...opts};
       const units=new Map();
       for(let i=0;i<gl.getProgramParameter(prog,gl.ACTIVE_UNIFORMS);i++){
         const a=gl.getActiveUniform(prog,i), k=a.name.replace('[0]',''), loc=gl.getUniformLocation(prog,a.name);
