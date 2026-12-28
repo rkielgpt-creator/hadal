@@ -261,6 +261,7 @@ Object.assign(Story, {
   },
   holds: {},
   cue(name) {
+    Scenes.cue(name);
     const f = this.holds[name];
     delete this.holds[name];
     if (f) f();

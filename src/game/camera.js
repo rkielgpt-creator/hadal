@@ -274,13 +274,14 @@ Object.assign(G, {
     }
     // Scenery opens round him, and round the foe he watches if that one is not far off (R.way)
     const W = R.way,
-      open = this.mode === 'play' && !this.cine,
-      f = c.who && !c.who.gone ? c.who : null,
+      show = this.cine && this.cine.scene && this.cine.scene.last && this.cine.scene.last.c, // in a scene: round whatever it is about (core/scenes.js)
+      open = this.mode === 'play' && (!this.cine || show),
+      f = !show && c.who && !c.who.gone ? c.who : null,
       high = f ? max(1.2, (c.crown === null ? this.crownOf(f) : c.crown) - f.pos[1]) : 0;
     c.iris = open && f ? damp(c.iris, smooth(10, 7, dist2(f.pos, p.pos)), 5, raw) : 0;
-    W[0] = p.pos[0];
-    W[1] = p.pos[1] + 1.05;
-    W[2] = p.pos[2];
+    W[0] = show ? show[0] : p.pos[0];
+    W[1] = show ? show[1] : p.pos[1] + 1.05;
+    W[2] = show ? show[2] : p.pos[2];
     W[3] = open ? 1.1 : 0;
     // Bridges and towers open only while a post, a rail or a wall of theirs is in the way: drawn like that they are dearer
     if (World.dk.size) {
@@ -657,7 +658,7 @@ Object.assign(G, {
       q.t += raw;
       const s = q.f(q.t, q);
       const w = q.out ? 1 - smooth(q.d - q.out, q.d, q.t) : 1;
-      pos = vlerp(pos, s.p, w);
+      pos = q.about && w < 1 ? this.arc(pos, s.p, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]], q) : vlerp(pos, s.p, w);
       look = vlerp(look, s.l, w);
       fov = lerp(fov, (s.f || 0.7) * (port ? s.pk || 1.45 : 1), w);
       dof = (s.dof || 0) * w;

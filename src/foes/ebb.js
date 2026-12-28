@@ -731,6 +731,7 @@ class SaintEbb extends Foe {
     if (this.st >= this.dur) this.rest(0.9);
   }
   dying(dt) {
+    if (this.rests) return void (this.ct = this.st); // he lies on the bottom of the sea, and stays there (story/scene_ends.js)
     this.ct = this.low && this.st < 0.72 ? lerp(0.62, 0.72, this.st / 0.72) : this.st;
     const p = this.pos,
       s = sin(this.yaw),
@@ -964,14 +965,14 @@ class SaintEbb extends Foe {
     this.stub(dt, fl);
     this.weight(dt, fl);
     const falls = this.state === 'rise' && this.st < 1;
-    this.cloth.step(dt, t, { floor: fl, hold: falls ? 0.35 : 1, loose: this.dead ? smooth(1.6, 2.4, this.st) : 0 });
+    this.cloth.step(dt, t, { floor: fl, hold: falls ? 0.35 : 1, loose: this.rests ? 1 : this.dead ? smooth(1.6, 2.4, this.st) : 0 });
     K.upload(this.row);
     this.lead.draw();
     const F = this.flashV();
     for (const a of this.acts) {
       a.flash = F;
       if (!this.dead) continue;
-      const k = smooth(2.3, 5, this.st);
+      const k = this.whole ? 0 : smooth(2.3, 5, this.st);
       a.dis = [k, 1.3, 0, 0];
       if (k > 0.6) a.noShadow = true; // there is nothing left to throw it
     }
@@ -1018,6 +1019,7 @@ class SaintEbb extends Foe {
       free = this.skiff.t >= 0;
     this.haul.forEach((h, i) => {
       if (h.act.hide) return;
+      if (h.own) return void h.own(dt, h, fl);
       if (h.gone >= 0) {
         this.pour(h, dt);
         return;

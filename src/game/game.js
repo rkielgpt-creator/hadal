@@ -29,6 +29,10 @@ const G = {
   after(s, f) {
     this.later.push({ t: this.time + s, f });
   },
+  // the same as something to wait for, by the game's own clock (G.pause goes by the wall's)
+  wait(s) {
+    return new Promise(r => this.after(s, r));
+  },
   hitstop(s) {
     this.stop = max(this.stop, s);
   },
@@ -231,6 +235,7 @@ const G = {
   // what the player wants, and whom the hero faces
   steer(I, p) {
     if (this.cut || this.mode !== 'play') {
+      Scenes.hands(I);
       I.mag = 0;
       I.run = false;
       I.heavyHeld = I.atkHeld = I.castHeld = I.flareHeld = false;

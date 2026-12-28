@@ -50,6 +50,14 @@ const kill = f => {
   f.hurt(5000, 80, { heavy: 1, p: f.core(), dir: [0, 0, 1] });
   check(f.dead, 'keeper death');
 };
+// the scene of a keeper's end is skipped as soon as it can be (tests/scenes.js plays them)
+const over = async () => {
+  for (let i = 0; i < 3000 && Scenes.now; i++) {
+    step(1);
+    if (Scenes.now && Scenes.now.held) G.skipCine();
+  }
+  await wait(5);
+};
 const reload = async () => {
   const home = G.home, region = G.region;
   await Save.now('test');
@@ -97,6 +105,7 @@ for (let i = 0; i < 900 && !(saint.phase2 && saint.state === 'walk'); i++) step(
 check(saint.phase2 && saint.lines.every(a => a.hide), 'cut three chains');
 check(saint.acts.every(a => a.mesh && (a.skin || (a.m && a.m.every(Number.isFinite)))), 'invalid chain pose');
 kill(saint);
+await over();
 step(280);
 check(G.did.parish && !G.bossF && nave.flags.fallen, 'no first weight');
 await reload();
@@ -126,6 +135,7 @@ pair = G.foes.filter(f => f instanceof Twolight && !f.dead);
 check(pair.length === 2, 'quit and reload lost a sister');
 kill(pair[0]);
 kill(pair[1]);
+await over();
 step(280);
 check(G.bothWeights() && !G.bossF && World.node.flags.fallen, 'no second weight');
 await cross(World.node, 'stair');

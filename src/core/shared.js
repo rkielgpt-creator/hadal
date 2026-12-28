@@ -14,7 +14,7 @@ const Shared = {
     [['uAmbU', 3], ['uPN', 0]], // 0: a whole number, kept as a float
     [['uAmbD', 3], ['uBn', 0]],
     [['uVLo', 3], ['uNet', 1]], // uNet: how sharply the light of the sea is drawn on what it falls on
-    [['uVSz', 3]],
+    [['uVSz', 3], ['uSeaY', 1]], // uSeaY: how high the sea hangs
     [['uVLo2', 3]],
     [['uVSz2', 3]],
     [['uGLo', 3]],

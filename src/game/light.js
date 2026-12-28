@@ -1,4 +1,5 @@
 // ───────────────────────── lamps, air and great shadows ─────────────────────────
+const SINKS = 3.6; // metres for each bell that has stopped
 const WITCHLIGHT = [0.35, 1.5, 1.65]; // of a flame in a bowl that has no colour of its own
 Object.assign(G, {
   lamps: [], // steady lights a room puts down: { p, c, r, v }. addLamp hands back { remove() }
@@ -28,6 +29,7 @@ Object.assign(G, {
     own.c[2] = 0.48 * fl * k * 0.82;
     own.r = 8.5 + (p.flareK || 0) * 1.2;
     L.push(own);
+    Scenes.lights(L);
     FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5 + sent * 1.2), c: vmul([0.62, 0.28, 0.08], fl) });
     const eye = b.rig.attach(5, [0, 1.75, 0.16]);
     if (p.lampK > 0.1) FX.glows.push({ p: eye, s: 0.09, c: vmul([0.5, 0.22, 0.05], p.lampK) });
@@ -85,9 +87,11 @@ Object.assign(G, {
     for (const k in LOOK) l[k] = room[k] !== undefined ? room[k] : land[k];
     l.airC = room.airC || land.airC || null;
     if (this.script.mood) this.script.mood(l, dt);
+    Scenes.mood(l);
     Dark.air(l);
     this.lofty(l);
     R.setAir(l, dt, this.fresh, this.script.pace);
+    this.tide(dt);
     this.fresh = false;
     this.mirror();
     if (this.lev) {
@@ -126,6 +130,11 @@ Object.assign(G, {
     if (d < 0.06) return;
     this._air = [...R.LC, ...R.fogA, ...R.fogB, ...R.ambU];
     R.updateEnv();
+  },
+  // Every bell held up a piece of the sea. With each that has stopped it hangs lower, for the rest of the descent. While a scene shows it sinking, that scene says how fast
+  tide(dt) {
+    const to = 44 - SINKS * Story.flag('bells');
+    R.seaY = this.fresh || !(R.seaY > 0) ? to : damp(R.seaY, to, this.sinking || 0.35, dt);
   },
   // something vast swims over, its shadow crossing the ground
   leviathan(x, z, h, k = 1, s = 7, d = 22) {

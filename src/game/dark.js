@@ -136,7 +136,7 @@ const Dark = {
     const s = p.state,
       c = p.clip,
       blow = c && c.atk && !c.ripo && c.win && c.win.length ? c.win[0][0] : -1;
-    if (p.dead || p.held || G.cut || G.mode !== 'play') this.show(p);
+    if (p.dead || p.held || (G.cut && !Scenes.covers) || G.mode !== 'play') this.show(p);
     else if (p.hurtT > 0.4) this.show(p, 'hurt');
     else if (s === 'drink' || s === 'settle' || s === 'kneel' || (c && c.ripo)) this.show(p, 'light');
     else if (blow >= 0) {

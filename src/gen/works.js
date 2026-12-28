@@ -868,7 +868,7 @@ class Works {
     }
   }
   finish() {
-    if (!this.list.length && !this.ladders.length && !this.swings.length) return null;
+    if (!this.list.length && !this.ladders.length && !this.swings.length && !this.meshes.size) return null;
     const f = v => Math.round(v * 1000) / 1000;
     for (const q of this.plates) (q.e = q.e.map((v, i) => (i % 4 < 2 ? v : f(v)))), (q.lo = f(q.lo)), (q.hi = f(q.hi)), (q.b = q.b.map(f));
     const meshes = [...this.meshes.values()].map(M => M.done());

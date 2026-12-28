@@ -43,6 +43,7 @@ const Shoal = {
       face: false,
     });
     this.off = [Bus.on('kill', e => this.killed(e.foe)), Bus.on('boss', e => this.great(e))];
+    this.off.push(this.ward());
     this.bounds();
   },
   leave() {
@@ -143,10 +144,12 @@ const Shoal = {
   // ───── word of the fights
   killed(f) {
     if (f.spot === this.hermit) {
-      UI.banner('The bell is silent', 3.2);
-      Snd.music('explore');
-      Snd.play('felled', {});
       this.silent = true;
+      Scenes.ends(f).then(() => {
+        UI.banner('The bell is silent', 3.2);
+        Snd.music('explore');
+        Snd.play('felled', {});
+      });
     }
     if (f.spot === this.ondrel) this.ended(f);
   },
@@ -174,60 +177,12 @@ const Shoal = {
     };
     G.leviathan(48, 40, 0.25, 1.05, 5.5, 30);
   },
-  // the first descent begins: he rises
+  // the first descent begins: he rises (story/scene_turns.js)
   open() {
-    const p = G.player,
-      s0 = G.lastCam;
-    G.cut = true;
-    Snd.music('explore');
-    UI.bars(true);
-    G.cam.yaw = 0;
-    G.cam.pitch = 0.12;
-    G.cam.f = [0, 1.5, 0.9];
-    G.cine = {
-      t: 0,
-      d: 7.4,
-      out: 1.9,
-      f: t => {
-        const u = smooth(0, 3.0, t),
-          v = smooth(2.8, 7, t),
-          a = lerp(-2.6, -1.9, u) - v * 0.9;
-        const P1 = [sin(a) * lerp(2.3, 1.9, u), lerp(1.0, 1.25, u), 0.9 + cos(a) * -lerp(2.3, 1.9, u) * -1];
-        const q = p.rig.P[5];
-        const w = smooth(0, 1.2, t);
-        return {
-          p: vlerp(s0.pos, vlerp(P1, [-1.4, 2.0, -3.4], v), w),
-          l: vlerp(s0.look, vlerp([q[0], q[1] - 0.02, q[2]], [0, 2.4, 9], v), w),
-          f: lerp(0.62, 0.84, v),
-          dof: 1 - v,
-          dd: 2.1,
-        };
-      },
-      skip: Opt.get('risen')
-        ? () => {
-            G.later.length = 0;
-            if (p.state === 'kneel') p.start('rise', 10);
-          }
-        : null,
-      end: () => {
-        G.cut = false;
-        UI.bars(false);
-        UI.hud(true);
-        this.stage = 0;
-        Opt.set('risen', 1);
-      },
-    };
-    G.after(0.3, () => UI.say('One night, the sea rose into the sky and stayed there.', 2.9));
-    G.after(3.4, () => UI.say('The sea floor has been dry ever since.', 2.1));
-    // Let the title settle before the first voice on the line.
-    G.after(5.6, () => {
-      const r = Regions.get('shoal');
-      UI.place(r.name, r.sub);
+    Scenes.play('shoal.open').then(() => {
+      this.stage = 0;
+      Opt.set('risen', 1);
     });
-    G.after(3.3, () => {
-      p.start('rise', 8);
-    });
-    G.after(1.2, () => G.leviathan(40, 34, 0.1, 1.1, 8, 22));
   },
   // ───── through the gate of rising water
   pass() {
@@ -374,7 +329,6 @@ const Shoal = {
     UI.note({ title: 'Beyond the Jaw', text: 'The road goes on through the broken jawbone, on the far right of Ondrel’s house. Follow the lamps.', secs: 9 });
   },
   onward() {
-    G.cine = null;
     this.arena = false;
     this.bounds();
     G.frame(false);
@@ -383,45 +337,33 @@ const Shoal = {
     Snd.music('explore');
     Bus.emit('onward', { region: 'shoal' });
   },
+  // how she goes is told in story/scene_ends.js
   ended(b) {
-    const p = G.player;
-    G.cut = true;
-    p.inv = 99;
+    G.player.inv = 99;
     G.later.length = 0;
-    UI.bars(true);
     this.fight = false;
-    Snd.music('silence');
-    Snd.play('abbessDie', {});
     G.slowmo(0.25, 1.2);
-    if (p.state !== 'move') G.after(0.5, () => p.stop(6));
-    const y = yawOf(b.pos, p.pos),
-      s0 = G.lastCam;
-    G.after(3.0, () => {
-      Snd.play('ascend', {});
-      Snd.music('end');
-    });
-    G.after(6.6, () => {
+    Scenes.ends(b).then(() => {
+      if (G.region !== 'shoal') return;
       UI.victory('The Abbess sleeps');
       Snd.play('felled', { v: 1.2 });
+      this.goesOn ? this.onward() : G.finish();
     });
-    G.after(12.5, () => (this.goesOn ? this.onward() : G.finish()));
-    G.cine = {
-      t: 0,
-      d: 1e9,
-      f: t => {
-        const u = smooth(0, 1.6, t),
-          v = smooth(2.5, 9, t),
-          H = b.gone ? [b.pos[0], 9, b.pos[2]] : b.rig.P[5],
-          f = [sin(y + v * 0.8), 0, cos(y + v * 0.8)],
-          c = vadd(b.pos, vmul(f, lerp(4.6, 8.5, v)));
-        return {
-          p: vlerp(s0.pos, [c[0], lerp(2.4, 1.1, v), c[2]], u),
-          l: vlerp(s0.look, [H[0], min(H[1], 9) - 0.3 + v * 1.2, H[2]], u),
-          f: lerp(0.72, 0.9, v),
-          pk: 1.3,
-        };
-      },
-    };
+  },
+  // The drowned whom she nurses. They have been lying all round her hall from the beginning, in the shallow water and the dark, each with a sheet to the chin
+  ward() {
+    const L = [[], []];
+    for (const [r, step] of [[18.4, 1.32], [21.1, 1.7]])
+      for (let a = 0, i = 0; a < TAU; a += step / r, i++) {
+        const j = hash1(a * 31 + r), k = hash1(a * 17 + 3 * r), b = a + (j - 0.5) * 0.02, x = sin(b) * (r + 0.4 * k), z = 95 + cos(b) * (r + 0.4 * k), y = World.old.height.call(World, x, z);
+        // not before the two doors, not on a slope, and nobody lies in a rib
+        if (abs(wrapA(a - PI)) < 0.34 || abs(wrapA(a - 0.6)) < 0.3 || j < 0.12 || y > 0.4) continue;
+        const h = d => World.old.height.call(World, x + sin(b) * d, z + cos(b) * d);
+        if (abs(h(0.8) - h(-0.8)) > 0.22 || World.solids.some(q => hypot(q[0] - x, q[1] - z) < q[2] + 0.75)) continue;
+        L[k < 0.55 ? 0 : 1].push([x, max(y, -0.09) - 0.015, z, b + (k - 0.5) * 0.14, 0.92 + 0.14 * j]);
+      }
+    const off = ['A', 'B'].map((k, i) => Things.lay('sty_sleeper' + k, L[i], { lod: 5.5, far: 46 }));
+    return () => off.forEach(f => f());
   },
 };
 Regions.defs.shoal.script = Shoal;
