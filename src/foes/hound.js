@@ -580,6 +580,43 @@ class Hound extends Beast {
     this.w = 0;
     this.st = 0;
   }
+  // a leg short. It comes on all the same: slower, and with a lurch in it
+  onLose(part, h) {
+    const i = ['legFL', 'legFR', 'legBL', 'legBR'].indexOf(part.id);
+    if (i < 0 || this.dead) return;
+    this.lame = this.lame || [0, 0, 0, 0];
+    this.lame[i] = 1;
+    const n = this.lame[0] + this.lame[1] + this.lame[2] + this.lame[3],
+      k = n > 1 ? 0.55 : 0.72;
+    this.speed = { ...this.speed };
+    for (const v of ['walk', 'run', 'side', 'back', 'turn']) this.speed[v] *= k;
+    Snd.play('houndHurt', { p: this.pos, r: 1.25 });
+    if (h && h.dir) this.reel(h, 1.5);
+  }
+  // each time its weight should come on to the foot that is not there, that corner of it drops, and the others hurry to catch it
+  limps(dt, add) {
+    const L = this.lame,
+      f = this.steps.f,
+      go = smooth(0.2, 1.4, hyp(this.gv[0], this.gv[1])),
+      D = (this.dips = this.dips || [0, 0, 0, 0]);
+    let front = 0,
+      rear = 0,
+      roll = 0;
+    for (let i = 0; i < 4; i++) {
+      if (!L[i]) continue;
+      const k = (D[i] = damp(D[i], f[i].on ? 0.35 + 0.65 * go : 0.12, 13, dt)),
+        both = L[i ^ 1] ? 1.9 : 1;
+      if (i < 2) front -= 0.085 * k * both;
+      else rear -= 0.08 * k * both;
+      roll += (i & 1 ? 1 : -1) * 0.2 * k * (both > 1 ? 0 : 1);
+      // the stump goes through the motions
+      add(['lf', 'rf', 'lh', 'rh'][i], 1, 0.07 + 0.09 * (1 - k));
+    }
+    add('front', 0, front);
+    add('rear', 0, rear);
+    add('roll', 0, roll);
+    add('neck', 0, -0.9 * front);
+  }
   // which way it was knocked, or how it comes to die: on its feet, or off them
   die(h) {
     super.die(h);
@@ -623,6 +660,7 @@ class Hound extends Beast {
       set('tail', 0.5, 0.6 * s);
       return;
     }
+    if (this.lame && !this.dead) this.limps(dt, add);
     if (this.state === 'hit') {
       // thrown round the place it was struck
       const k = pow(sat(1 - this.ct / 0.46), 1.3) * smooth(0, 0.04, this.ct) * clamp(0.7 + 0.35 * (this.hitF || 1), 0.8, 1.7),
@@ -995,9 +1033,16 @@ class Hound extends Beast {
 if (typeof Wounds !== 'undefined')
   Wounds.body('hound', {
     blood: 'water',
-    inside: 'rope',
+    inside: { is: 'rope', fat: [0.72, 0.56, 0.32, 0.02], flesh: [0.6, 0.42, 0.2], own: [1.1, 0.6, 0.16, 0.5], beat: [0.5, 1.1, 0.014] },
     tough: 0.7,
-    parts: [{ id: 'head', bone: HND_B.neck, hp: 40, only: 'dead' }],
+    parts: [
+      { id: 'legFL', bone: 11, hp: 26 },
+      { id: 'legFR', bone: 16, hp: 26 },
+      { id: 'legBL', bone: 21, hp: 28 },
+      { id: 'legBR', bone: 25, hp: 28 },
+      { id: 'tail', bone: 36, hp: 14 },
+      { id: 'head', bone: HND_B.neck, hp: 40, only: 'dead' },
+    ],
     cleave: true,
   });
 Bestiary.add('hound', {

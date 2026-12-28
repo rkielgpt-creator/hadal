@@ -11,6 +11,8 @@ const SPILLS = {
   brine: { is: 'brine', col: [0.018, 0.058, 0.054], c2: [0.125, 0.0058, 0.005, 1], glow: 0.25, op: 0.45, run: 1, g: 9.5, lift: 0.5, hold: 0.16, spread: 1.2, dry: 40, roe: 0.3 },
   blood: { is: 'blood', col: [0.11, 0.0045, 0.0035], c2: [0.03, 0.0012, 0.001, 0.5], glow: 0, op: 0.94, run: 1, g: 9.8, hold: 0.18, spread: 1, dry: 60 },
   water: { is: 'water', col: [0.02, 0.04, 0.04], glow: 0, op: 0.16, run: 1.4, g: 9.8, lift: 0.7, hold: 0.09, spread: 1.7, dry: 15 },
+  // water that has stood in something for a hundred years, thick with small lives that light up when it is stirred
+  sea: { is: 'sea', col: [0.02, 0.17, 0.2], c2: [0.16, 0.6, 0.66, 0.3], glow: 0.12, op: 0.16, run: 0.6, g: 9.4, lift: 0.5, hold: 0.12, spread: 1.6, dry: 18 },
   tar: { is: 'tar', col: [0.006, 0.005, 0.004], c2: [0.03, 0.017, 0.008, 0.6], glow: 0, op: 1, run: 0.55, g: 9.8, hold: 0.7, spread: 0.6, dry: 500, thick: 1.5 },
   oil: { is: 'oil', col: [0.085, 0.04, 0.012], c2: [0.15, 0.075, 0.018, 0.5], glow: 0, op: 0.7, run: 1.1, g: 9.4, hold: 0.22, spread: 1.8, dry: 90, burns: 1, sheen: 1 },
   wax: { is: 'wax', col: [0.64, 0.53, 0.38], glow: 0, op: 1, rough: 0.35, run: 0.5, g: 9.8, hold: 0.3, spread: 0.5, dry: 2, thick: 1.2 },
@@ -38,6 +40,7 @@ const SPILL_LOOK = {
   brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.21, web: 0.85, f0: 0.05, far: { near: [0.108, 0.0031, 0.0021], ab: [260, 2300, 2700], milk: 1000, dark: 0.95 } },
   blood: { near: [0.112, 0.0032, 0.0021], ab: [260, 2300, 2700], milk: 1250, dark: 1.02, neu: 0.7, froth: 0.03, live: 0.22, web: 0.85 },
   water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.7, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
+  sea: { near: [0.2, 0.78, 0.86], ab: [34, 9, 8], milk: 60, froth: 0.35, live: 0.22, web: 0.8, f0: 0.08, neu: 0.2 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
   oil: { near: [0.46, 0.23, 0.032], ab: [30, 150, 900], milk: 42, froth: 0.03, live: 0.22, web: 1.1, f0: 0.06, neu: 0.7, go: 0.85 },
   wax: { near: [0.8, 0.68, 0.5], ab: [60, 110, 220], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
@@ -1171,6 +1174,8 @@ function beadMove(B, n, dt, G, D, LI, H, A) {
   return c;
 }
 // how large the drops are when liquid goes to pieces: a great many small ones, a few large (its logarithm is spread like any chance thing)
+// what runs and flies is the seasoning of the cut itself: plenty of it, but in threads and spray, and never as lumps
+const FINER = 0.62;
 const dropSize = (k = 1) => clamp(0.0017 * exp((random() + random() + random() - 1.5) * 1.9) * k, 0.0006, 0.0085 * max(1, k));
 // ───────────────────────── a film of it, thrown off an edge ─────────────────────────
 // A net of points. Each row left the edge at its own moment and place, and flies on by itself: the root hangs back, the front runs ahead, all of it falls.
@@ -1315,6 +1320,7 @@ const HAZE_LOOK = {
   brine: { c: [0.088, 0.0072, 0.0062], d: 13, drag: 5, rise: -0.3, edge: -0.34 }, // edge: how soft; below nought: it draws out into strings and veils, as blood does in water
   blood: { c: [0.088, 0.0044, 0.0034], d: 18, drag: 5, rise: -0.32, edge: -0.34 },
   water: { c: [0.12, 0.155, 0.155], d: 2.2, drag: 4.5, rise: -0.6, edge: -0.6 },
+  sea: { c: [0.05, 0.22, 0.27], d: 2, drag: 4, rise: -0.4, edge: -0.5, glow: 0.3 },
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
   wax: { c: [0.27, 0.245, 0.2], d: 1.3, drag: 5, rise: -0.6, edge: 0.7 },
@@ -1808,12 +1814,12 @@ const Spill = {
     // the first of it is a ragged crown of film, gone in a blink
     if (s.hold && !s.dust && am > 0.45 && R.q && Wounds.level === 'full') this.crown(p, dir, k, min(1.3, 0.5 + 0.35 * am), sp * rnd(0.8, 1), 0.01).life *= 0.7;
     // short thick gouts, no two alike, that pull themselves together into heavy drops
-    const J = s.hold ? max(1, round(am * rnd(1.4, 2.6))) : 0;
+    const J = s.hold ? max(1, round(am * rnd(1, 2))) : 0;
     for (let j = 0; j < J; j++) {
       const m = 2 + ((random() * 4) | 0),
         v = sp * rnd(0.45, 1.1),
         d = FILM_D,
-        r = (0.0042 + 0.0058 * pow(random(), 1.6)) * th;
+        r = (0.0042 + 0.0058 * pow(random(), 1.6)) * th * FINER;
       for (let c = 0; c < 3; c++) d[c] = (dir[c] + rnd(-w, w) * 0.9 + (c === 1 ? 0.12 : 0)) * v;
       let last = -1;
       for (let i = 0; i < m; i++) {
@@ -1888,7 +1894,7 @@ const Spill = {
   },
   puff(p, dir, s, am) {
     // things that hang in the air: ink, dust, light
-    const n = max(2, round((s.cloud ? 5 : 6) * am * [0.5, 0.75, 1][R.q])),
+    const n = max(1, round((s.cloud ? 2 : 6) * am * [0.5, 0.75, 1][R.q])),
       k = this.id(s),
       v = s.cloud ? 1.9 : s.dust ? 1.7 : 1;
     for (let i = 0; i < n; i++) {
@@ -1896,7 +1902,7 @@ const Spill = {
         a = v * (0.2 + 1.1 * u),
         e = 0.4 * a;
       // the fast ones are small and torn, the slow ones large
-      Haze.add(k, p, dir[0] * a + rnd(-e, e), dir[1] * a + rnd(-e * 0.4, e), dir[2] * a + rnd(-e, e), rnd(0.03, 0.06), rnd(0.8, 1.2) * (0.4 - 0.2 * u) * (0.7 + 0.3 * min(2, am)), rnd(0.8, 1.9) * (s.cloud ? 2 : 1), rnd(0.6, 1.2) * (s.dust ? 0.36 : 1), s.dust ? 0.5 + u : 0.2 + 0.5 * u);
+      Haze.add(k, p, dir[0] * a + rnd(-e, e), dir[1] * a + rnd(-e * 0.4, e), dir[2] * a + rnd(-e, e), rnd(0.03, 0.06), rnd(0.8, 1.2) * (0.4 - 0.2 * u) * (0.7 + 0.3 * min(2, am)) * (s.cloud ? 0.55 : 1), rnd(0.8, 1.9) * (s.cloud ? 1.1 : 1), rnd(0.6, 1.2) * (s.dust ? 0.36 : 1), s.dust ? 0.5 + u : 0.2 + 0.5 * u);
     }
   },
   // a film with no stroke behind it: thrown out of one place, like the crown round a stone dropped in water, but only on the side d points to. v: the way the blow went, if there
@@ -2261,7 +2267,7 @@ const Spill = {
       const n = floor(q.due),
         // what is driven out comes as a torn jet, no thicker than a finger, and not as a hose; what only wells up hangs together
         fast = smooth(0.7, 1.8, sp),
-        r0 = (0.0028 + 0.0034 * sqrt(P)) * min(1.25, sqrt(q.rate)) * th;
+        r0 = (0.0028 + 0.0034 * sqrt(P)) * min(1.25, sqrt(q.rate)) * th * (q.pulse || fast > 0.3 ? 0.42 : FINER);
       for (let i = 0; i < n; i++) {
         q.due -= 1;
         const e = (i + random()) / n,
@@ -2275,9 +2281,9 @@ const Spill = {
           const b = (q.last[q.turn] = this.rope(random() < (q.s.hot ? 0.55 : 0.2) * fast ? -1 : q.last[q.turn], q.k, FILM_D, v, r0 * sqrt(u) * lerp(rnd(0.7, 1.3), 0.4 + 1.25 * random() ** 2, fast) * (1 + 0.3 * sin(w * 2.3)), 2.6));
           if (b >= 0) Beads.f[b] = 64; // it swells once it is out: where it wells up slowly the drops would lie in a heap else, as one ball
         }
-        if ((q.pulse || (q.gush && fast)) && P > 0.3 && random() < 0.5) {
+        if ((q.pulse || (q.gush && fast)) && P > 0.2 && random() < 0.85) {
           // it hisses round the edges
-          const j = 0.17 * k,
+          const j = 0.24 * k,
             b = this.bead(q.k, q.p[0], q.p[1], q.p[2], v[0] * rnd(0.6, 1.1) + rnd(-j, j), v[1] * rnd(0.7, 1.15) + rnd(-j, j), v[2] * rnd(0.6, 1.1) + rnd(-j, j), dropSize(0.75 * th), rnd(0.8, 1.6), 0);
           if (b < 0) break;
         }
@@ -2798,6 +2804,7 @@ const PLUMES = 16;
 const PLUME_LOOK = {
   blood: { k: 1.15, life: 18 },
   brine: { k: 0.6, life: 12, thread: 1 },
+  sea: { k: 0.5, life: 12, glow: 1 },
   tar: { k: 1.7, life: 45, film: 1 },
   oil: { k: 0.8, life: 34, film: 0.6, glow: -0.5 }, // half of that: colours play on it
   wax: { k: 1.5, life: 30, film: 1, glow: -1 }, // glow below nought: it sets, and lies on the water in floes

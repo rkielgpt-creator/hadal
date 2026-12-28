@@ -392,6 +392,17 @@ Save.part('hollow', { save: () => Hollows.save(), load: o => Hollows.load(o), fr
 
 const HOL_REST = {}; // clips fitted to each way of standing, made once
 class Hollow extends Walker {
+  // without the arm that carries what he fights with, he has his mouth, his weight and his other hand
+  onLose(part, h) {
+    super.onLose(part, h);
+    if (part.id !== (this.K.left ? 'armL' : 'armR')) return;
+    const M = {};
+    for (const k in this.moves) {
+      const m = this.moves[k];
+      M[k] = m && m.hit && !/^(latch|lash|heave|haft)$/.test(k) ? Object.assign(Object.create(Object.getPrototypeOf(m)), m, { uses: part.id }) : m;
+    }
+    this.moves = M;
+  }
   constructor(assets, row, o) {
     const K = { ...HOL_BASE, ...Hollows.choose(o) },
       s = K.size,
@@ -1508,4 +1519,20 @@ Bestiary.add('hollow', {
   tags: ['elite', 'duel'],
   nacre: 180,
 });
-Wounds.body('hollow', { blood: { is: 'water', glow: 0.1 }, inside: 'hollow', tough: 0.8 });
+Wounds.body('hollow', { blood: { is: 'sea', col: [0.05, 0.12, 0.17], c2: [0.5, 0.75, 0.9, 0.3], glow: 0.15 }, inside: { is: 'hollow', own: [0.5, 0.9, 1.25, 0.7], beat: [0.75, 1.7, 0.018] },
+  tough: 0.8,
+  // there is no one in it: what comes off is suit, and he is every piece of it
+  parts: [
+    { id: 'armR', bone: 11, hp: 90 },
+    { id: 'armL', bone: 7, hp: 75 },
+    { id: 'legL', bone: 15, hp: 100 },
+    { id: 'legR', bone: 19, hp: 100 },
+    { id: 'head', bone: 4, only: 'dead' },
+    { id: 'visor', mesh: 2, at: [0, 1.69, 0.14], dry: true, near: 0.2, hp: 24 },
+    { id: 'plate', mesh: 4, at: [0, 1.3, 0.2], dry: true, near: 0.22, hp: 30 },
+    { id: 'padL', mesh: 4, at: [0.25, 1.48, -0.01], dry: true, near: 0.2, hp: 22 },
+    { id: 'padR', mesh: 4, at: [-0.25, 1.48, -0.01], dry: true, near: 0.2, hp: 22 },
+    { id: 'tasset', at: [0.18, 0.94, 0], dry: true, near: 0.24, hp: 26 },
+  ],
+  cleave: true,
+});

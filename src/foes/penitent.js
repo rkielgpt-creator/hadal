@@ -711,6 +711,8 @@ if (typeof Wounds !== 'undefined')
     parts: [
       { id: 'armL', bone: 8, hp: 46 },
       { id: 'armR', bone: 10, hp: 70 },
+      { id: 'legL', bone: 14, hp: 60, only: 'dead' },
+      { id: 'legR', bone: 17, hp: 60, only: 'dead' },
       { id: 'head', bone: 5, hp: 40, only: 'dead' },
     ],
     cleave: true,

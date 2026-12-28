@@ -302,6 +302,25 @@ GORE.f += `
   else if(sk==5){ // the side of a bone: a wet sheet still clings to its foot
    float t=vSc.w,l=vSc.x;vec4 g=gdt(${GORE_L('BONE')},vec2(l,t*.03)*4.,12.,pf);vec2 z=gn(vec2(l*22.,t*.6),pf*22.);alb=vC.rgb*vC.rgb*(.75+.4*g.b);float k=sat01(smoothstep(.75,.05,t+z.x*1.3)+z.y*.4-.1)*min(wet,1.);vec3 b=gblood(vec2(l,t*.05)*4.,pf);alb=mix(alb,alb*vec3(1.,.62,.52),.35);alb=mix(alb,b*.8,k*.8*gt(int(uGC.w),5).y);rough=mix(.35,.1,k);wCoat=.35+.6*k;sss=.45;Nf=normalize(nf+vec3(g.x-.5,g.y-.5,.5-g.x)*.5);ao=mix(.45,1.,smoothstep(0.,.45,t));
    if(uSw.z>0.){alb*=.18;wEm+=ghot(uSw.z*.7*smoothstep(.5,0.,t));}}
+  else if(sk==7){ // the wall of a cut that stands open: hide, fat, meat and the dark at the bottom, each as deep as it lies. x: along it (.25 m), y: how deep (.128 m), w: share of the depth
+   int ri=int(uGC.w);float d=vSc.y*.128,q=vSc.w,l=vSc.x*.25,lk=gt(ri,9).x;vec2 P=vec2(l,d);vec4 i0=gt(ri,0),i1=gt(ri,1),i2=gt(ri,2),i3=gt(ri,3),i4=gt(ri,4),i5=gt(ri,5),ow=gt(ri,11),ov=gt(ri,12);
+   vec4 g=gdt(${GORE_L('FLESH')},P,24.,pf);vec2 z=gn(P*6.+3.,pf*6.),z2=gn(vec2(l*9.,d*46.)+7.,pf*46.);float th=.0046+.0022*z.x,tf=th+i0.w*1.25+.0045+.004*z.y,dry=1.;
+   if(lk<3.||lk==8.||lk==13.){ // flesh
+    vec3 mt=i1.rgb,dp=i2.rgb;if(lk<3.){float m=dot(mt,vec3(.25,.68,.07));mt=mix(mt,vec3(m*2.1,m*.36,m*.34),.62);m=dot(dp,vec3(.25,.68,.07));dp=mix(dp,vec3(m*2.,m*.4,m*.4),.6);}
+    vec3 hd=mix(vec3(.86,.72,.60),min(own*1.5,vec3(.9)),.3)*(.78+.4*g.b),ft=i0.rgb*mix(vec3(.74,.46,.36),vec3(1.1,1.,.9),smoothstep(-.14,.12,z.x+z.y*.6))*(.82+.4*g.b);float st=smoothstep(-.16,.16,z2.x+.6*z2.y);
+    vec3 me=mt*(.55+1.05*st)*(.8+.45*g.b)+i0.rgb*.10*smoothstep(.12,.24,z2.y);alb=mix(hd,ft,smoothstep(th*.7,th*1.25,d));alb=mix(alb,me,smoothstep(tf*.86,tf*1.12,d));alb=mix(alb,dp*(.7+.6*g.b),smoothstep(.5,1.,q)*.75);
+    rough=.3;sss=.5;wCoat=.7;dry=0.;Nf=normalize(nf+vec3(g.x-.5,g.y-.5,.5-g.x)*.55+vec3(z2.x,z2.y,-z2.x)*.5);
+    vec3 b=gblood(P*2.,pf);float k=sat01(.18+z.x*1.5+z2.y*.6+.75*q-.45*old+(min(wet,1.)-1.)*.4)*i5.y;alb*=mix(vec3(1.),b/max(b.r,1e-3),.5*smoothstep(.1,.5,k));alb=mix(alb,b*1.25,smoothstep(.5,.85,k)*.88);rough=mix(rough,.09,smoothstep(.3,.8,k));}
+   else if(lk==4.){ // a hollow: how thick its wall is, and then nothing
+    float in_=smoothstep(.006,.012,d+.003*z.x);alb=mix(own*1.5*(.6+.6*g.b),vec3(.004),in_);rough=.85;sss=0.;wSh*=1.-.9*in_;ao*=1.-.9*in_;}
+   else{ // dry stuff, and what is clear: paler where it is new, in the lay of its kind
+    int si=lk==5.?4:lk==6.?3:lk==7.?5:lk==9.?9:lk==10.?12:lk==11.?13:5;vec4 Wa=WSA[si],Wb=WSB[si],e=gdt(i3.w,lk==5.||lk==6.?P.yx:P,i4.w,pf);vec2 f1=gn(vec2(l*(lk==6.?60.:9.),d*(lk==6.?6.:60.)),pf*60.);float f=smoothstep(-.18,.18,f1.x+.5*f1.y);
+    alb=mix(i0.rgb,mix(i1.rgb,i2.rgb,smoothstep(.4,1.,q)),smoothstep(i0.w*.6,i0.w*1.3+.004,d))*(.5+e.b)*(1.-Wa.w*.6*(1.-f));rough=clamp(Wb.x+(e.a-.5)*.3,.05,1.);wCoat=Wb.y;sss=Wb.z;Nf=normalize(nf+vec3(e.x-.5,e.y-.5,.5-e.x)*Wb.w*.6+vec3(f1.x,f1.y,-f1.x)*Wa.w*.7);}
+   // light goes down a hole only so far
+   ao*=mix(1.,.34,q);wSh*=mix(1.,.55,q*q);
+   if(i3.r+i3.b>.001&&uSw.z<=0.)wEm+=i3.rgb*q*q*(.35+.9*g.b)*(1.-.6*old)*(.12+2.6*smoothstep(-.16,.24,z.x+(q-.6)*.25));
+   if(ow.w>0.){float bt=max(.1,1.+ov.x*2.*(textureLod(uCau,vec2(uT*ov.y,float(uGR)*.37),0.).b-.5));wEm+=ow.rgb*bt*(lk==4.?.9:.42)*smoothstep(.35,1.,q+.3*z.x)*(.3+.7*g.b)*(1.-.6*old);}
+   if(uSw.z>0.){float h=uSw.z*sat01(.2+q)*(.35+.9*smoothstep(.14,.0,abs(z2.x+.3*z.y)));alb=mix(vec3(.05,.04,.034)*(.5+g.b),vec3(.02,.012,.01),q);wEm+=ghot(h*1.1)+vec3(.5,.05,.004)*h*h;sss=0.;rough=.8;wCoat=0.;}}
   else{ // the raw end of a small bit of the body: too small for a picture of its own. w: 0 at its rim, more towards its middle
    float q=vSc.w,lk=gt(int(uGC.w),9).x;vec3 an_=abs(Nf);vec2 P=an_.x>an_.y&&an_.x>an_.z?X.zy:an_.y>an_.z?X.xz:X.xy;vec4 fa=gt(int(uGC.w),0),fl=gt(int(uGC.w),1),dp=gt(int(uGC.w),2),g=gdt(${GORE_L('FLESH')},P,24.,pf);vec2 z=gn(P*5.,pf*5.),z2=gn(P*19.,pf*19.);
    float seam=smoothstep(.055,.0,abs(z.x+.35*z2.x)),k=sat01(.35+z.x*1.8+z2.y*1.1-.4*old)*min(wet,1.),op=gt(int(uGC.w),5).y;bool wetst=lk<3.||lk==8.||lk==13.||lk==10.;
@@ -310,6 +329,9 @@ GORE.f += `
    if(uSw.z>0.){float h=uSw.z*sat01(.25+q*.9+z.y)*(.35+.9*smoothstep(.14,.0,abs(z2.x+.3*z.y)));alb=mix(vec3(.05,.04,.034)*(.5+g.b),vec3(.02,.012,.01),q);wEm+=ghot(h*1.1)+vec3(.5,.05,.004)*h*h;sss=0.;rough=.8;}
    else if(wetst){vec3 b=gblood(P*1.7,pf);alb*=mix(vec3(1.),b/max(b.r,1e-3),.55*smoothstep(.1,.5,k)*op);alb=mix(alb,b*1.3,smoothstep(.45,.75,k)*op*.9);rough=mix(rough,.1,k);wCoat=.5+.5*k;wCn=.3;}}
   N=normalize(vR*Nf);
+  // From where the player stands a cut is a few pixels in a dark room. So what is newly laid open gives a little light back by itself, more of it the further off one is, and less
+  // as it dries; from near by it is only lit
+  if(sk!=2&&uSw.z<=0.)wEm+=alb*(1.-metal)*mix(.05,.34,smoothstep(1.4,4.2,dist))*(1.-.45*old);
   // the light that is taken as white
   if(uSw.w>0.){vec3 df=alb*(1.-metal)*uSw.w,am=mix(uAmbD,uAmbU,N.y*.5+.5);float vs=visAt(vP+Ng*.25),nl=dot(N,uL),lw=dot(uLC,vec3(.333));wEm+=df*(max(scW(am),-am*.9)*(.18+.82*vs)*ao);
    if(nl>-.2){float s0=shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy);if(s0>0.)wEm+=df*max(scW(uLC),-uLC*.9)*s0*cookie(vP)*sat01(nl*.8+.2)*.32;}}
