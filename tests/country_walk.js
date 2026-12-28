@@ -28,9 +28,9 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
         for (const part of l.parts || [l.pts]) for (const back of [false, true]) {
           if (part.length < 2) continue;
           const P = back ? part.slice().reverse() : part;
-          let [x, z, y] = P[0], lost = null;
+          let [x, z, y] = P[0], lost = null, goal = P[0];
           for (let i = 0; i < P.length && !lost; i++) {
-            const [tx, tz, ty] = P[i];
+            const [tx, tz, ty] = (goal = P[i]);
             for (const n of World.wanted([tx, 0, tz], 14)) if (!World.live.has(n.id)) await World.build(n.id, false);
             World.gather([tx, 0, tz]);
             // straight on; where something stands in the way, round it as anybody would, on the one side and then on the other
@@ -52,8 +52,8 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
           r.metres += l.len / (l.parts || [0]).length;
           if (lost && ENV.WHY) {
             // what holds him: the solids beside him, the edge, and the lie of the land ahead
-            const q = P.reduce((b, p) => (hypot(p[0] - x, p[1] - z) < hypot(b[0] - x, b[1] - z) ? p : b)), a = atan2(q[0] - x, q[1] - z), n = World.at(x, z);
-            console.log(lost, l.main ? 'MAIN' : l.mend ? 'mend' : 'side', F.rec.k, F.cell, 'in', n && n.tpl, 'at', x.toFixed(1), z.toFixed(1), y.toFixed(1), 'road', q.map(v => v.toFixed(1)).join(), 'edge', World.walk(x, z, y).toFixed(2), 'ahead', [1, 2, 3].map(k => World.height(x + sin(a) * k * 0.4, z + cos(a) * k * 0.4, y + 1).toFixed(1)).join('/'),
+            const q = goal, a = atan2(q[0] - x, q[1] - z), n = World.at(x, z);
+            console.log(lost, l.main ? 'MAIN' : l.mend ? 'mend' : 'side', F.rec.k, F.cell, 'in', n && n.tpl, 'at', x.toFixed(1), z.toFixed(1), y.toFixed(1), 'road', q.map(v => v.toFixed(1)).join(), 'edge', World.walk(x, z, y).toFixed(2), 'ahead', [-1, 1, 2, 3, 4].map(k => World.land(x + sin(a) * k * 0.4, z + cos(a) * k * 0.4).toFixed(1)).join('/'), 'beside', [-2, -1, 1, 2].map(k => World.land(x + cos(a) * k * 0.4, z - sin(a) * k * 0.4).toFixed(1)).join('/'),
               'by', [...World.blockers(x, z, 1.2)].map(b => (hypot(b[0] - x, b[1] - z) - b[2]).toFixed(2) + ':r' + b[2].toFixed(2) + ':top' + (+b[3]).toFixed(1)).slice(0, 4).join(' '));
           }
           if (lost) r[lost].push(`${1000 + s * 7}:${F.cell} ${F.rec.k} ${l.main ? 'MAIN ' : l.mend ? 'mend ' : ''}${l.kind} ${l.a.tpl || (l.a.port ? 'port' : '-')}>${l.b.tpl || (l.b.port ? 'port' : '-')}${back ? ' back' : ''} at ${x.toFixed(1)},${z.toFixed(1)},${y.toFixed(1)}`);

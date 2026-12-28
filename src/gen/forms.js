@@ -145,8 +145,9 @@ class Form {
     const l = [this.in, ...list, this.out].filter(p => p);
     for (let i = 1; i < l.length; i++) this.road(l[i - 1], l[i], { main: true, ...o, ...(o.each ? o.each(i, l[i - 1], l[i]) : null) });
   }
-  // every port that nobody has thought of joins whichever place costs least to reach, and near places find each other
-  knit(more = 1) {
+  // Every port that nobody has thought of joins whichever place costs least to reach, near places find each other, and nothing is left hanging by itself.
+  // tied: pairs that something else will join later on
+  knit(more = 1, tied = []) {
     const joined = (a, b) => this.links.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a)),
       cost = (a, b) => {
         const d = hypot(a.x - b.x, a.z - b.z) - (a.r || 0) - (b.r || 0), h = abs(a.y - b.y);
@@ -173,6 +174,22 @@ class Form {
       this.road(a, b);
       more--;
     }
+    // whatever hangs together, joined with the rest at the easiest place
+    const all = this.ports.concat(this.places), of = new Map(all.map((e, i) => [e, i])), up = all.map((_, i) => i), root = i => (up[i] === i ? i : (up[i] = root(up[i]))), join = (a, b) => of.has(a) && of.has(b) && (up[root(of.get(a))] = root(of.get(b)));
+    for (const l of this.links) join(l.a, l.b);
+    for (const [a, b] of tied) join(a, b);
+    for (let k = 0; k < 6; k++) {
+      let best = null;
+      for (const a of all) for (const b of all) {
+        if (of.get(a) >= of.get(b) || root(of.get(a)) === root(of.get(b)) || (a.port && b.port)) continue;
+        let c = cost(a, b) + ((a.doors.length > 2) + (b.doors.length > 2)) * 14 + ((a.shy ? 1 : 0) + (b.shy ? 1 : 0)) * 60;
+        if (c >= 1e3) c = c - 1e3 + 40 + 4 * abs(a.y - b.y);
+        if (!best || c < best.c) best = { c, a, b };
+      }
+      if (!best) break;
+      this.road(best.a, best.b, { w: 1.9 });
+      join(best.a, best.b);
+    }
   }
   // ───── who lives where: rooms for the places, chosen by the country, or as they were recorded
   settle() {
@@ -187,7 +204,7 @@ class Form {
     for (const p of P) {
       let rim = p.rim || RIMS[p.set] || 3;
       for (const q of P) if (abs(q.y - p.y) > 0.6) rim = clamp(hypot(q.x - p.x, q.z - p.z) - p.r - q.r - 0.8 - 0.25 * abs(q.y - p.y), min(0.4, rim), rim);
-      this.pads.push(new Level(new Round(p.x, p.z, p.r + rim, { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' || rim < 2 ? 1.5 : 2.2 }));
+      this.pads.push(new Level(new Round(p.x, p.z, p.r + rim, { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' || rim < 2 ? 1.5 : 2.2, core: rim }));
     }
   }
   // ───── the ways: where each leaves its place, how it winds, how it climbs
@@ -273,15 +290,16 @@ class Form {
   // a road finds its own way over the land, along the level where it can, and is cut or raised where it has to climb. Where it meets a road that is there
   // already it ends in it; what is left of it on the other side sets out from there
   trace(l, W) {
-    const A = this.end(l.a, l.ha, 1, l.mend), B = this.end(l.b, l.hb, -1, l.mend), T = l.main ? 0.4 : l.mend ? 0.72 : 0.5;
+    const A = this.end(l.a, l.ha, 1, l.mend), B = this.end(l.b, l.hb, -1, l.mend), T = l.main ? 0.4 : l.mend ? 0.72 : 0.5,
+      f0 = l.a.port ? 3.6 : 2, f1 = l.b.port ? 3.6 : 2; // over a border it is level
     let best = null;
     for (const shy of [0, 1]) {
       const P = this.course(l, W, A, B, T, shy), on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
-      if (i < 0) parts.push(Form.profile(P, A[2], B[2], T, W));
+      if (i < 0) parts.push(Form.profile(P, A[2], B[2], T, W, f0, f1));
       else {
         let j = P.length - 1;
         while (!(on[j] === on[j])) j--;
-        parts.push(Form.profile(P.slice(0, i + 1), A[2], on[i], T, W), Form.profile(P.slice(j), on[j], B[2], T, W));
+        parts.push(Form.profile(P.slice(0, i + 1), A[2], on[i], T, W, f0), Form.profile(P.slice(j), on[j], B[2], T, W, 2, f1));
       }
       const m = max(...parts.map(q => (!l.mend && Form.knot(q, l.w) ? max(1.1, q.slope) : q.slope)));
       if (!best || m < best.m - 0.03) best = { m, parts, len: P.len };
@@ -443,12 +461,12 @@ class Form {
     return null;
   }
   // how high a road lies along its line: as near to the lie of the land as one of this slope can be, midway between the highest and the lowest it could run
-  static profile(P, y0, y1, T, W) {
+  static profile(P, y0, y1, T, W, f0 = 2, f1 = 2) {
     const n = P.length, s = [0];
     for (let i = 1; i < n; i++) s.push(s[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-    const L = s[n - 1], flat = min(2, L * 0.12), m = max(T, (1.02 * abs(y1 - y0)) / max(0.5, L - 2 * flat)),
+    const L = s[n - 1], u0 = min(f0, L * 0.06 * f0), u1 = min(f1, L * 0.06 * f1), m = max(T, (1.02 * abs(y1 - y0)) / max(0.5, L - u0 - u1)),
       g = P.map((p, i) => {
-        const lo = max(0.12, y0 - m * max(0, s[i] - flat), y1 - m * max(0, L - flat - s[i])), hi = min(y0 + m * max(0, s[i] - flat), y1 + m * max(0, L - flat - s[i]));
+        const lo = max(0.12, y0 - m * max(0, s[i] - u0), y1 - m * max(0, L - u1 - s[i])), hi = min(y0 + m * max(0, s[i] - u0), y1 + m * max(0, L - u1 - s[i]));
         return clamp(W.land(p[0], p[1]), lo, max(lo, hi));
       }),
       out = P.map((p, i) => {

@@ -40,13 +40,15 @@ class Country {
     const R0 = new Chance(gmix(gmix(this.salt, 4100 + c), this.forms.length));
     this.hurt = hurt;
     let F = null;
-    for (let i = 0; i < 8 && !F; i++) {
-      const k = o.kind || this.kind(c, R0), rec = { c, k, s: R0.int(1, 2e9) };
+    const no = {}; // how often a kind of form would not go here
+    for (let i = 0; i < 24 && !F; i++) {
+      const k = o.kind || this.kind(c, R0, no), rec = { c, k, s: R0.int(1, 2e9) };
       try {
         F = new Form(this, rec);
       } catch (e) {
         if (!/^form: /.test(e.message)) throw e;
         F = null;
+        no[k] = (no[k] || 0) + 1;
       }
     }
     if (!F) throw new Error('nothing fits cell ' + c + ' of ' + this.id);
@@ -65,7 +67,7 @@ class Country {
     return best;
   }
   // which kind of form: what fits the height of the land and its roads, not what lies next door, and least of all what he has just seen
-  kind(c, R0) {
+  kind(c, R0, no = {}) {
     const cell = this.lay.cells[c], T = this.def.forms || {},
       P = this.lay.ties.filter(t => t.pass && (t.a === c || t.b === c)), ys = P.map(t => t.y),
       q = { y: cell.y, lo: min(...ys), hi: max(...ys), ports: P.length, road: cell.road, mains: cell.slots ? cell.slots[1] : 0, last: cell.road >= 0 && cell.slots[0] + cell.slots[1] === this.slots.length },
@@ -74,7 +76,7 @@ class Country {
     return R0.weigh(Object.keys(Forms.defs), k => {
       const d = Forms.defs[k], w = T[k] === undefined ? (d.region && d.region !== this.id ? 0 : d.weight === undefined ? 1 : d.weight) : T[k], fit = d.fits ? d.fits(q) : 1;
       if (q.last !== !!d.last || (c === 0) !== !!d.first) return 0;
-      return w * fit * (beside.has(k) ? 0.02 : 1) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
+      return w * max(fit, no[k] === undefined && Object.keys(no).length > 2 ? 0.1 : 0) * (beside.has(k) ? 0.02 : 1) / (1 + 4 * (no[k] || 0)) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
     });
   }
   // its places become nodes

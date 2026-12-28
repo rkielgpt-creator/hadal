@@ -9,6 +9,7 @@ class Survey {
     for (const p of poly) (x0 = min(x0, p[0])), (z0 = min(z0, p[1])), (x1 = max(x1, p[0])), (z1 = max(z1, p[1]));
     Object.assign(this, { F, poly, x0: Math.floor(x0) - B, z0: Math.floor(z0) - B });
     const w = (this.w = Math.ceil(x1) + B - this.x0 + 1), d = (this.d = Math.ceil(z1) + B - this.z0 + 1), N = (this.N = w * d), P = F.M.terra.patch(this.x0, this.z0, x1 + B, z1 + B, F);
+    this.P = P;
     // floors: the land first, one a square, then whatever lies above it
     const y = (this.y = []), next = (this.next = []), rim = (this.rim = new Uint8Array(N));
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {
@@ -85,7 +86,14 @@ class Survey {
           const q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
           if (q < 0) break;
           at = q;
-          if (s === 0 && y[q] >= h - up) break; // it walks
+          if (s === 0 && y[q] >= h - up) {
+            // half way there may be a step that a metre does not show
+            if (y[q] > h + 0.55 && n < N && q < N) {
+              const m = this.P.land(this.x0 + i + a / 2, this.z0 + j + b / 2), lim = 0.15 + 0.435 * (a && b ? 1.414 : 1);
+              if (m - h > lim || y[q] - m > lim) at = -1;
+            }
+            break;
+          }
           from = y[q];
           if (!(q < N && S[q] && from > SV.sunk)) break; // else it is still falling along a face
         }
@@ -199,8 +207,8 @@ Object.assign(Form.prototype, {
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
         if (n < 0 || !(e.port || e.main !== undefined || !J.any[n] || !J.home[n])) continue;
-        // from anywhere on the ground it stands on
-        const on = V.flood([n], 0), t = [];
+        // from anywhere one can walk there from; or, if it is the way back that is missing, from anywhere one can walk to
+        const on = V.flood([n], 0, !J.any[n] || !J.foot[n]), t = [];
         for (let i = 0; i < on.length; i++) if (on[i] && !(i < V.N && (V.S[i] || V.rim[i]))) t.push(i);
         bad.push([t.length ? t : [n], 1.7]);
       }
@@ -245,6 +253,7 @@ Object.assign(Form.prototype, {
         break;
       }
       const W = new Paths(this); // the land as it is by now
+      for (const l of this.links) if (l.parts && l.parts.length) W.tread(l);
       for (const l of cut) {
         const h = atan2(l.b[0] - l.a[0], l.b[1] - l.a[1]);
         Object.assign(l, { via: [], ha: h, hb: h, n: this.links.length });

@@ -217,11 +217,12 @@ class Patch {
     this.ties = T.ties.filter(t => hits([min(t.x1, t.x2) - 24, min(t.z1, t.z2) - 24, max(t.x1, t.x2) + 24, max(t.z1, t.z2) + 24], x0, z0, x1, z1));
     this.passes = T.passes.filter(p => hits(p.bb, x0, z0, x1, z1));
     this.ops = this.form ? form.ops.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
-    // steps that were cut afterwards (Form.mend), and the main road, which they must not spoil
+    this.again = this.form && this.passes.length ? (form.ways || []).filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
+    // steps that were cut afterwards (Form.mend), and the floors and roads they must not spoil
     // what the sea may not wash away: the ground of places, and roads
     this.firm = this.form ? form.pads.concat(form.ways || []).filter(o => hits(o.bb, x0 - 6, z0 - 6, x1 + 6, z1 + 6)) : [];
     this.late = this.form ? form.mends.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
-    this.main = this.late.length ? form.pads.concat(form.ways.filter(o => o.main)).filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
+    this.main = this.late.length ? form.pads.concat(form.ways.filter(o => !o.mend)).filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
   }
   // how high the country lies, without the small roughness underfoot
   land(x, z) {
@@ -315,14 +316,30 @@ class Patch {
       if (on) {
         for (const l of this.main) {
           const b = l.bb;
-          if (x > b[0] && z > b[1] && x < b[2] && z < b[3] && (!l.shape || l.shape.d(x, z) < -1.5)) g = l.at(g, x, z, x, z);
+          if (x > b[0] && z > b[1] && x < b[2] && z < b[3] && (!l.shape || l.shape.d(x, z) < -l.core)) g = l.at(g, x, z, x, z);
         }
         h = lerp(h, g, smooth(0.5, 3, inner));
       }
     }
+    let near = false;
     for (const p of this.passes) {
       const b = p.bb;
-      if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) h = p.at(p.saddle.at(h, x, z, u, v), x, z);
+      if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) (h = p.saddle.at(h, x, z, u, v)), (near = true);
+    }
+    if (near) {
+      // the saddle is level, but roads may climb out of it
+      if (this.again.length && c0 === this.cell && inner > 2) {
+        let g = h;
+        for (const l of this.again) {
+          const b = l.bb;
+          if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) g = l.at(g, x, z);
+        }
+        h = lerp(h, g, smooth(2, 5, inner));
+      }
+      for (const p of this.passes) {
+        const b = p.bb;
+        if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) h = p.at(h, x, z);
+      }
     }
     return h;
   }
