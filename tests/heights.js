@@ -18,16 +18,19 @@ const reach = from => {
   add(at(from));
   while (Q.length) {
     const k = Q.pop(), a = Chase.of(k), px = a.x + 0.5, pz = a.z + 0.5;
+    let sides = 0;
     for (let d = 0; d < 4; d++) {
       const x = a.x + (d === 0 ? 1 : d === 1 ? -1 : 0), z = a.z + (d === 2 ? 1 : d === 3 ? -1 : 0), s = Chase.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4;
       for (let m = 0; m < 4; m++) {
         const y = s.h[o + m], dy = y - a.y;
         if (y !== y) break;
         if (abs(dy) > 1.25 || (abs(dy) > 0.5 && !Chase.slopes(a, x, z, y))) continue;
+        sides |= 1 << d;
         if ((d === 0 && a.s.wall[a.o] & 1) || (d === 2 && a.s.wall[a.o] & 2) || (d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2)) continue;
         add(Chase.key(x, z, m));
       }
     }
+    for (let d = 0; d < 4; d++) add(Chase.corner(a, d, sides));
     const near = (q, y, r = 1.5) => abs(a.y - y) < 0.9 && hypot(px - q[0], pz - q[1]) < r;
     for (const L of Climbs.ladders) {
       const f = Climbs.line(L, L.y0, 0.5), s = sin(L.yaw), c = cos(L.yaw), h = [L.x + s * L.in, L.z + c * L.in];

@@ -190,6 +190,7 @@ const Chase = {
         J.to.set(e, [k, drop, c, w, up]);
         (J.Q[c] = J.Q[c] || []).push(e);
       };
+      let open = 0; // on which sides there is floor to walk on
       for (const [e, w, up] of J.links.get(k) || []) set(e, 0, J.c + 4 + round(w.pts.length * 1.2), w, up);
       for (let d = 0; d < 4; d++) {
         const x = a.x + (d === 0 ? 1 : d === 1 ? -1 : 0), z = a.z + (d === 2 ? 1 : d === 3 ? -1 : 0), s = this.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4,
@@ -201,6 +202,7 @@ const Chase = {
           const dy = y - a.y;
           let cost = 0, drop = 0;
           if (abs(dy) <= 1.25 && (abs(dy) <= 0.5 || this.slopes(a, x, z, y))) {
+            open |= 1 << d;
             if (W || (d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2)) continue;
             cost = 2;
           } else if (dy > 0 && dy <= this.LEAP) {
@@ -215,7 +217,25 @@ const Chase = {
           set(this.key(x, z, m), drop, J.c + cost);
         }
       }
+      for (let d = 0; d < 4; d++) {
+        const e = this.corner(a, d, open);
+        if (e >= 0) set(e, 0, J.c + 3);
+      }
     }
+  },
+  // A narrow floor that runs askew over the metre squares joins them only at their corners: across one, where neither side has any floor.
+  // d: which corner, open: the sides that have floor (bit 0 +x, 1 −x, 2 +z, 3 −z). The square there, or −1
+  corner(a, d, open) {
+    const i = d & 1, j = d >> 1;
+    if (open & (1 << i) || open & (4 << j)) return -1;
+    const x = a.x + (i ? -1 : 1), z = a.z + (j ? -1 : 1), s = this.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4;
+    for (let m = 0; m < 4; m++) {
+      const y = s.h[o + m];
+      if (y !== y) break;
+      if (abs(y - a.y) > 0.9 || !this.slopes(a, x, z, y)) continue;
+      return World.through([a.x + 0.5, a.y + 0.4, a.z + 0.5], [x + 0.5, y + 0.4, z + 0.5], true, true) >= 1 ? this.key(x, z, m) : -1;
+    }
+    return -1;
   },
   // a rail along the edge of a floor at height y, between the square a and the one at (x, z) it belongs to
   railed(a, x, z, y) {
