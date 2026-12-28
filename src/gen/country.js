@@ -92,6 +92,11 @@ class Country {
       if (!q) continue;
       const ends = e => e.doors.slice().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0)).map(l => (l.a === e ? l.b : l.a).id).filter(i => i !== undefined), A = ends(p), B = ends(q);
       for (const [from, to] of [[A, B], [B, A]]) for (const i of from) for (const d of this.nodes[i].doors) if (d.tie === t && to.length) d.to = to[0];
+      // whoever is reached over this border comes from the other side of it
+      for (const l of p.doors) {
+        const e = l.a === p ? l.b : l.a;
+        if (e.inn === l && B.length && this.nodes[e.id].from < 0) this.nodes[e.id].from = B[0];
+      }
     }
     return F;
   }

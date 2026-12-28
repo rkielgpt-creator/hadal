@@ -76,7 +76,17 @@ for (const region of ENV.ONLY ? [ENV.ONLY] : ['parish', 'kelp', 'vents']) {
   step(16);
   const spots = Toll.spots(G.beacons.find(b => b.on));
   // the most open of them: nothing solid within reach of a body on the chain, and level
-  home = spots.map(s => [s, World.solids.reduce((m, q) => min(m, hypot(q[0] - s[0], q[1] - s[2]) - q[2]), 9) - (World.height(s[0], s[2] + 4) > s[1] - 0.8 ? 0 : 4)]).sort((a, b) => b[1] - a[1])[0][0];
+  const free = s => {
+    let m = World.solids.reduce((m, q) => min(m, hypot(q[0] - s[0], q[1] - s[2]) - q[2]), 9), up = 0;
+    for (let i = 0; i < 8; i++) for (const d of [3, 6.5]) up = max(up, abs(World.land(s[0] + sin(i * 0.785) * d, s[2] + cos(i * 0.785) * d) - s[1]));
+    return m - 6 * max(0, up - 0.4);
+  };
+  // in open country any level ground round the light will do
+  if (World.realm.v === 2) for (let x = -30; x <= 30; x += 3) for (let z = -30; z <= 30; z += 3) {
+    const u = p.pos[0] + x, v = p.pos[2] + z, y = World.land(u, v);
+    if (World.shore(u, v) < -7 && y > 0) spots.push([u, y, v]);
+  }
+  home = spots.map(s => [s, free(s)]).sort((a, b) => b[1] - a[1])[0][0];
   const kinds = [];
   for (const id of Toll.who()) for (const part of id === 'chorister' ? ['tenor', 'treble', 'bass'] : [null]) kinds.push([id, part]);
   for (const [id, part] of kinds) {
@@ -215,7 +225,7 @@ Input.held.cast = 1;
 Flail.take(a);
 let e = null;
 for (let i = 0; i < 64 && !e; i++) for (let d = 1; d < 9 && !e; d += 0.25) if (World.walk(home[0] + sin(i / 10) * d, home[2] + cos(i / 10) * d) > 0 && !Flail.solid(home[0] + sin(i / 10) * d, home[1] + 1, home[2] + cos(i / 10) * d, 0.8)) e = [i / 10, d];
-if (e) {
+if (e && World.realm.v !== 2) { // in open country the edge is black water, and that keeps what it gets (docs/LEVELS.md)
   const q = [home[0] + sin(e[0]) * (e[1] - 1), 0, home[2] + cos(e[0]) * (e[1] - 1)];
   q[1] = World.height(q[0], q[2]) + 1;
   for (let i = 0; i < 20; i++) {

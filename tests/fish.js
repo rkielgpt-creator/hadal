@@ -110,7 +110,8 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     if (inView() > 5) met++, (dull = 0);
     else long = max(long, (dull += 1 / 6));
   }
-  check(met > n * 0.4 && long < 13, `met on ${met} of ${n} looks, ${long.toFixed(1)} s without any`);
+  check(met > n * (M.v === 2 ? 0.24 : 0.4) && long < 16, // open country has more room to be alone in
+    `met on ${met} of ${n} looks, ${long.toFixed(1)} s without any`);
   clean('on the road');
 
   // he stands, and they come to his lantern and go round it

@@ -117,6 +117,8 @@ class PlotLat {
     span2(S, w, d, 1, foot);
     span2(S, w, d, 2, shore);
     for (let o = 0; o < N; o++) if (by[o] < 0 && (S[o] === 3 || this.outside(o) > 1.2)) shore[o] = 99;
+    // a keeper's floor has an edge that holds, and one way in
+    if (n.kind === 'lair') for (let o = 0; o < N; o++) shore[o] = max(shore[o], min(room[o], path[o]));
     for (let j = 0; j + 2 < d; j += 2) for (let i = 0; i + 2 < w; i += 2) if (h[(j + 1) * w + i + 1] === h[(j + 1) * w + i + 1]) own[(j >> 1) * (w >> 1) + (i >> 1)] = this.mineAt(x0 + (i + 1) * CELL, z0 + (j + 1) * CELL) ? 0 : -1;
     // is a side open, or does the land rise there?
     if (n.r) for (let o = 0; o < N; o++) if (room[o] > 0 && room[o] < 9) this.O[o] = h[o] - n.y > 1.2 ? 0 : 0.2;
