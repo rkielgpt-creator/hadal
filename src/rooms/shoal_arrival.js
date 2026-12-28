@@ -21,7 +21,7 @@ Object.assign(Shoal, {
       for (const [x, k] of [[0, 1], [-0.35, 0.7], [0.4, 0.8]]) FX.crown([x, 0, z + 0.2 * k], 0.5 * k, 1.9 * k, 0.55);
       for (let i = 0; i < 40; i++) FX.add({ p: [rnd(-0.6, 0.6), rnd(0.2, 2.1), z], v: [rnd(-1.2, 1.2), rnd(-0.3, 1.8), rnd(0.8, 3.4)], t: 3, s: rnd(0.008, 0.024), c: [0.4, 0.8, 0.86], l: rnd(0.5, 1), g: 5, d: 0.8 });
       FX.splash([0, 0, z + 0.3], 0.7, 26);
-      Snd.play('splashBig', { p: p.pos, v: 0.6 });
+      Snd.play('waterCrown', { p: p.pos, v: 0.6, r: 1.25 });
     }
     const u = smooth(1.15, 3.2, t);
     return { p: [lerp(1.5, 1.9, u), lerp(0.5, 0.85, u), lerp(75.6, 78.2, u)], l: [lerp(-0.1, 0.1, u), lerp(1.25, 1.4, u), max(72.4, p.pos[2])], f: lerp(0.74, 0.66, u), dof: 0.4, dd: 3.6, pk: 1.3 };
@@ -67,7 +67,7 @@ Object.assign(Shoal, {
       FX.splash([p.pos[0], 0, p.pos[2] + 0.5], 1.1, 34);
       FX.crown([p.pos[0], 0, p.pos[2] + 0.35], 0.7, 1.5, 0.6);
       G.shake(0.9);
-      Snd.play('splashBig', { p: p.pos, v: 0.9 });
+      Snd.play('waterCrown', { p: p.pos, v: 1 });
     });
     // she cries out as she unfolds, and then she speaks, quite softly (the story does that, 8.4 s after he has come in), and that is when one learns her name
     at(A.strikes + 0.5, () => Snd.play('abbessCry', { v: 0.9 }));

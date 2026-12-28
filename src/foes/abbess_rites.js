@@ -113,7 +113,7 @@
       if (!held) return;
       f.has = true;
       f.attack('kiss', 9);
-      Snd.play('grab', { p: p.pos, v: 0.9 });
+      Snd.play('catch', { p: p.pos, v: 1, r: 0.7 });
     },
   });
   K('kiss', 4.6, [
