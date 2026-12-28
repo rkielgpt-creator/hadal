@@ -658,16 +658,23 @@ const R = {
   drawCloths(pre, use, Z) {
     const main = pre === '', a = this.actors[0];
     gl.disable(gl.CULL_FACE);
-    for (const c of this.cloths) {
-      if (c.hide) continue;
-      const p = use(this.P[c.art && pre !== 'd' ? PASS[pre].clothA : PASS[pre].cloth]);
-      p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && a ? a._id || 0 : 0).set('uFrm', 0);
-      if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
-      if (pre !== 'd')
-        p.set('uFx', 1, 1, 0.05, 0)
-          .set('uDis', this.gone(c))
-          .set('uFlash', c.flash || Z);
-      c.draw();
+    // those with the same picture one after the other: every change of it is four calls
+    const L = this.cloths, turn = (this.clothTurn = (this.clothTurn || 0) + 1);
+    for (let i = 0; i < L.length; i++) {
+      const { art, art2 } = L[i];
+      for (let j = i; j < L.length; j++) {
+        const c = L[j];
+        if (c.hide || c.turn === turn || (pre !== 'd' && (c.art !== art || c.art2 !== art2))) continue;
+        c.turn = turn;
+        const p = use(this.P[c.art && pre !== 'd' ? PASS[pre].clothA : PASS[pre].cloth]);
+        p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && a ? a._id || 0 : 0).set('uFrm', 0);
+        if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
+        if (pre !== 'd')
+          p.set('uFx', 1, 1, 0.05, 0)
+            .set('uDis', this.gone(c))
+            .set('uFlash', c.flash || Z);
+        c.draw();
+      }
     }
   },
   ripples(cx, cz) {
