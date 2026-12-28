@@ -24,13 +24,14 @@ Object.assign(RoomCtx.prototype, {
 
 // what each kind is made of, until its own builder says more: board, beam, rail
 const WORK_KIND = {
-  plank: { mat: 'Wood', t: 0.34 },
-  hull: { mat: 'Wood', t: 0.4 },
-  stone: { mat: 'Stone', t: 0.9 },
-  rope: { mat: 'Rope', t: 0.2 },
-  root: { mat: 'Wood', t: 0.5 },
-  iron: { mat: 'Metal', t: 0.22 },
-  bone: { mat: 'Bone', t: 0.45 },
+  // mat: what it is to a blow (MATTER), step: how it sounds underfoot (TREAD in audio/score.js)
+  plank: { mat: 'wood', step: 'wood', t: 0.34 },
+  hull: { mat: 'wood', step: 'wood', t: 0.4 },
+  stone: { mat: 'stone', step: 'stone', t: 0.9 },
+  rope: { mat: 'wood', step: 'wood', t: 0.2 },
+  root: { mat: 'wood', step: 'wood', t: 0.5 },
+  iron: { mat: 'iron', step: 'iron', t: 0.22 },
+  bone: { mat: 'bone', step: 'bone', t: 0.45 },
 };
 const WORK_COL = {
   wood: { l: 10, s: 0.9, r: 0.82, c: '#5d5140' },
@@ -189,7 +190,7 @@ class Works {
     // first everything that can be walked on, so that each knows what it meets
     for (const o of c.works) {
       const K = WORK_KIND[o.kind] || WORK_KIND.plank,
-        d = { id: this.list.length, kind: WORK_KIND[o.kind] ? o.kind : 'plank', name: o.name || '', mat: K.mat },
+        d = { id: this.list.length, kind: WORK_KIND[o.kind] ? o.kind : 'plank', name: o.name || '', mat: K.mat, step: K.step },
         J = { o, d, t: o.thick || K.t, own: [] };
       this.list.push(d);
       o.k = d.id;
@@ -391,7 +392,7 @@ class Works {
     this.M.paint(WORK_COL.dark, this.R.rnd(0.8, 1.1));
     this.M.beam([x, g - 0.4, z], [x, y, z], 0.11, 0.11);
     const s = [cm(x), cm(z), 0.16];
-    s.push(99, 'Wood');
+    s.push(99, 'wood');
     s.top = cm(y);
     s.lo = cm(g - 0.6);
     this.solids.push(s);

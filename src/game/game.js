@@ -99,7 +99,7 @@ const G = {
   areaHit(p, r, dmg, poise, set) {
     Break.area(p, r * 0.8, { by: this.player, hard: BREAK.heavy[0], wide: BREAK.heavy[1] });
     for (const f of this.foes)
-      if (!f.dead && !f.dormant && !set.has(f) && dist2(f.pos, p) < r + f.r) {
+      if (!f.dead && !f.dormant && !set.has(f) && dist2(f.pos, p) < r + f.r && abs(f.pos[1] - p[1]) < 2.4) {
         set.add(f);
         f.hurt(dmg, poise, { p: f.core(), dir: vnorm(vsub(f.pos, p)), heavy: true });
       }
@@ -134,7 +134,7 @@ const G = {
       bs = 1e9;
     for (const f of this.foes) {
       if (f.dead || f.dormant || f.still || f === (dir ? p.lock : null) || p.cast.swings(f)) continue;
-      const d = dist2(f.pos, p.pos);
+      const d = off3(f.pos, p.pos);
       if (d > 26) continue;
       const a = wrapA(yawOf(p.pos, f.pos) - c.yaw);
       if (dir && a * dir <= 0) continue;
@@ -250,7 +250,7 @@ const G = {
           if (a === 'flare') this.did.flare = 1;
         }
       }
-    this.combat = this.foes.some(f => this.awake(f) && dist2(f.pos, p.pos) < 13);
+    this.combat = this.foes.some(f => this.awake(f) && off3(f.pos, p.pos) < 13);
     if (p.lock && (p.lock.dead || dist2(p.lock.pos, p.pos) > 30)) {
       this.unlock();
       if (Input.auto && this.combat) {
@@ -260,12 +260,12 @@ const G = {
     }
     if (Input.auto && !p.lock && this.combat && !this.cut && !p.dead) {
       // (in the dark he keeps his eyes to himself, until one knows of him)
-      const f = this.foes.find(f => this.awake(f) && (f.roused || !Dark.on) && f.state !== 'emerge' && dist2(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
+      const f = this.foes.find(f => this.awake(f) && (f.roused || !Dark.on) && f.state !== 'emerge' && off3(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
       if (f && !this.noAuto) this.lockOn(f);
     }
     // somebody is upon him, and he is looking at one far off whom he did not choose
     const far = Input.auto && p.lock && p.lock !== this.bossF && !this.cut && !this.noAuto && (this._sw || 0) + 2.5 < this.time && dist2(p.lock.pos, p.pos) > 4,
-      by = far && this.foes.find(f => f !== p.lock && this.awake(f) && f.state !== 'emerge' && f.state !== 'calm' && !f.still && dist2(f.pos, p.pos) < 2.4 && !p.cast.swings(f));
+      by = far && this.foes.find(f => f !== p.lock && this.awake(f) && f.state !== 'emerge' && f.state !== 'calm' && !f.still && off3(f.pos, p.pos) < 2.4 && !p.cast.swings(f));
     this.jostle = by ? (this.jostle || 0) + this.raw : 0;
     if (this.jostle > 0.45) this.lockOn(by);
   },

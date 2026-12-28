@@ -1,0 +1,267 @@
+// ───────────────────────── the way to him, over stairs and ledges, for whoever hunts him through a place with several floors ─────────────────────────
+// A field of metre squares that runs outward from the hero over every floor it can walk on, in slices, and only while somebody asks. Each square knows the
+// next one on the way to him, and whether one has to jump down for it. On level ground without decks nobody ever asks, and nothing here runs.
+//   Chase.lead(f)      where creature f should go now: null (straight at him, as ever) or {x, z, y, drop, far, none}
+//   Chase.follow(f, w) steers it there. True when it is taken care of for this frame
+const Chase = {
+  FAR: 70, // metres of way that are looked at, at the most
+  asks: new Map(), // creature → [the square it stands on, when it asked]
+  LEAP: 7.5, // nobody jumps from higher
+  field: null, // {to: Map node → [next node, drop], at: where he stood, t}
+  job: null,
+  asked: -9,
+  floors: new Map(), // square of 8 m → its floors and what divides them
+  forget() {
+    this.floors.clear();
+    this.field = this.job = null;
+    this.asks.clear();
+  },
+  key: (i, j, l) => ((i + 8192) * 16384 + j + 8192) * 4 + l,
+  // the floors of one square of the world: h[cell × 4 + level], NaN where there is none. wall: bit 1 something stands towards +x, bit 2 towards +z
+  square(I, J) {
+    const k = (I + 4096) * 8192 + J + 4096;
+    let s = this.floors.get(k);
+    if (s) return s;
+    const h = new Float32Array(256).fill(NaN), wall = new Uint8Array(256), c = World.dk.get(k), P = c ? c.plates : [];
+    this.floors.set(k, (s = { h, wall }));
+    for (let a = 0; a < 8; a++)
+      for (let b = 0; b < 8; b++) {
+        const x = I * 8 + a + 0.5, z = J * 8 + b + 0.5, L = [];
+        const g = World.land(x, z);
+        if (World.shore(x, z) < -0.15) L.push([g, g]);
+        for (const q of P) {
+          if (x < q.b[0] || z < q.b[1] || x > q.b[2] || z > q.b[3] || !dkIn(q.e, x, z)) continue;
+          const y = q.g[0] + q.g[1] * x + q.g[2] * z;
+          if (y > g) L.push([y, y - q.t]);
+        }
+        L.sort((u, v) => u[0] - v[0]);
+        const S = World.blockers(x, z, 0.3);
+        let n = 0;
+        for (let i = 0; i < L.length && n < 4; i++) {
+          const y = L[i][0];
+          if (L.some(o => o[1] > y + 0.1 && o[1] < y + 1.6) || (i + 1 < L.length && L[i + 1][0] - y < 0.3)) continue; // no headroom, or two that are one
+          if (S.some(o => hypot(o[0] - x, o[1] - z) < o[2] + 0.12 && !(o.lo !== undefined && (y >= o.top - 0.1 || y + 1.6 <= o.lo)))) continue;
+          h[(a * 8 + b) * 4 + n++] = y;
+        }
+      }
+    if (c)
+      for (const w of c.walls)
+        if (!w.gone)
+          for (let a = max(0, floor(min(w.x0, w.x1) - I * 8 - 0.5)); a <= min(7, floor(max(w.x0, w.x1) - I * 8 + 0.5)); a++)
+            for (let b = max(0, floor(min(w.z0, w.z1) - J * 8 - 0.5)); b <= min(7, floor(max(w.z0, w.z1) - J * 8 + 0.5)); b++) {
+              const x = I * 8 + a + 0.5, z = J * 8 + b + 0.5;
+              for (const [bit, dx, dz] of [[1, 1, 0], [2, 0, 1]]) {
+                const t = this.cross(x, z, dx, dz, w);
+                if (t < 0) continue;
+                const foot = w.y0 + (w.y1 - w.y0) * t;
+                for (let l = 0; l < 4; l++) {
+                  const o = (a * 8 + b) * 4 + l;
+                  if (h[o] > foot - 0.8 && h[o] < foot + w.h) wall[o] |= bit;
+                }
+              }
+            }
+    return s;
+  },
+  // how far along wall w the step (dx, dz) from (x, z) meets it, −1 if it does not
+  cross(x, z, dx, dz, w) {
+    const ex = w.x1 - w.x0, ez = w.z1 - w.z0, D = dx * ez - dz * ex;
+    if (abs(D) < 1e-6) return -1;
+    const u = ((w.x0 - x) * ez - (w.z0 - z) * ex) / D, v = ((w.x0 - x) * dz - (w.z0 - z) * dx) / D;
+    return u >= 0 && u <= 1 && v >= -0.02 && v <= 1.02 ? clamp(v, 0, 1) : -1;
+  },
+  // the node nearest to somebody at p, or −1
+  node(p) {
+    let best = -1, bd = 1.6;
+    for (let r = 0; r < 2 && best < 0; r++)
+      for (let i = -r; i <= r; i++)
+        for (let j = -r; j <= r; j++) {
+          const x = floor(p[0]) + i, z = floor(p[2]) + j, s = this.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4;
+          for (let l = 0; l < 4; l++) {
+            const d = abs(s.h[o + l] - p[1]) + 0.2 * (abs(i) + abs(j));
+            if (d < bd) (bd = d), (best = this.key(x, z, l));
+          }
+        }
+    return best;
+  },
+  // what a node is: its square of the world, level and height
+  of(k) {
+    const l = k & 3, q = floor(k / 4), x = floor(q / 16384) - 8192, z = (q % 16384) - 8192, s = this.square(floor(x / 8), floor(z / 8));
+    return { x, z, l, s, o: ((x & 7) * 8 + (z & 7)) * 4 + l, y: s.h[((x & 7) * 8 + (z & 7)) * 4 + l] };
+  },
+  begin(p) {
+    const k = this.node(p);
+    if (k < 0) return;
+    // it need not look farther than those who ask
+    const need = new Set();
+    for (const [f, a] of this.asks) f.gone || f.dead || G.time - a[1] > 1.2 ? this.asks.delete(f) : need.add(a[0]);
+    this.job = { to: new Map([[k, [k, 0, 0]]]), Q: [[k]], c: 0, i: 0, at: p.slice(), need, end: this.FAR * 2 };
+  },
+  // looks at so many more squares. From each, back to those from which one could come here
+  work(n) {
+    const J = this.job;
+    while (n > 0) {
+      const l = J.Q[J.c];
+      if (!l || J.i >= l.length) {
+        J.Q[J.c] = null;
+        J.i = 0;
+        if (++J.c > J.end || J.c >= J.Q.length) {
+          this.field = { to: J.to, at: J.at, t: G.time };
+          this.job = null;
+          return;
+        }
+        continue;
+      }
+      const k = l[J.i++], me = J.to.get(k);
+      if (me[2] !== J.c) continue;
+      n--;
+      if (J.need.delete(k) && !J.need.size) J.end = min(J.end, J.c + 8);
+      const a = this.of(k);
+      for (let d = 0; d < 4; d++) {
+        const x = a.x + (d === 0 ? 1 : d === 1 ? -1 : 0), z = a.z + (d === 2 ? 1 : d === 3 ? -1 : 0), s = this.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4,
+          // rails belong to the square on the lower side
+          W = d === 0 ? a.s.wall[a.o] & 1 : d === 2 ? a.s.wall[a.o] & 2 : 0;
+        for (let m = 0; m < 4; m++) {
+          const y = s.h[o + m];
+          if (y !== y) break;
+          const dy = y - a.y;
+          let cost = 0, drop = 0;
+          if (abs(dy) <= 0.95) {
+            if (W || (d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2)) continue;
+            if (abs(dy) > 0.5) {
+              const e = World.height((a.x + x) / 2 + 0.5, (a.z + z) / 2 + 0.5, min(a.y, y) + 0.15);
+              if (abs(e - y) > 0.52 || abs(e - a.y) > 0.52) continue;
+            }
+            cost = 2;
+          } else if (dy > 0 && dy <= this.LEAP) {
+            // down from there, if nothing else lies on the way and no rail holds it
+            if ((d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2) || (d === 0 && this.railed(a, x, z, y)) || (d === 2 && this.railed(a, x, z, y))) continue;
+            let free = true;
+            for (let q = a.o - a.l; q < a.o - a.l + 4; q++) if (a.s.h[q] > a.y + 0.3 && a.s.h[q] < y + 1.7) free = false;
+            if (!free) continue;
+            drop = dy;
+            cost = 5 + round(dy + fallHarm(dy) * 50);
+          } else continue;
+          const e = this.key(x, z, m), c = J.c + cost, old = J.to.get(e);
+          if (old && old[2] <= c) continue;
+          J.to.set(e, [k, drop, c]);
+          (J.Q[c] = J.Q[c] || []).push(e);
+        }
+      }
+    }
+  },
+  // a rail along the edge of a floor at height y, between the square a and the one at (x, z) it belongs to
+  railed(a, x, z, y) {
+    const c = World.dk.get(dkKey(x + 0.5, z + 0.5));
+    if (c)
+      for (const w of c.walls) {
+        if (w.gone) continue;
+        const t = this.cross(a.x + 0.5, a.z + 0.5, x - a.x, z - a.z, w);
+        if (t < 0) continue;
+        const f = w.y0 + (w.y1 - w.y0) * t;
+        if (y > f - 0.8 && y < f + w.h) return true;
+      }
+    return false;
+  },
+  step() {
+    if (!this.job && G.time - this.asked > 0.8) return void (this.field && G.time - this.field.t > 6 && (this.field = null));
+    const p = G.player, F = this.field;
+    if (!this.job && !p.aloft && (!F || G.time - F.t > (dist2(F.at, p.pos) > 1.5 || abs(F.at[1] - p.pos[1]) > 1 ? 0.35 : 3))) this.begin(p.pos);
+    if (this.job) this.work(180);
+  },
+  // can f go to him as the crow flies: the same floor all the way, no gulf, no rail?
+  straight(a, b) {
+    const dx = b[0] - a[0], dz = b[2] - a[2], l = hypot(dx, dz), n = Math.ceil(l / 0.5);
+    let y = a[1];
+    for (let i = 1; i <= n; i++) {
+      const e = World.height(a[0] + (dx * i) / n, a[2] + (dz * i) / n, y);
+      if (abs(e - y) > 0.52) return false;
+      y = e;
+    }
+    if (abs(y - b[1]) > 0.7) return false;
+    return !World.dk.size || World.through([a[0], a[1] + 0.35, a[2]], [b[0], b[1] + 0.35, b[2]], true, true) >= 1;
+  },
+  lead(f, dt) {
+    const p = G.player.pos;
+    if (!World.dk.size && !World.uneven(f.pos[0], f.pos[2]) && !World.uneven(p[0], p[2])) return null;
+    const m = f.trail_ || (f.trail_ = { t: random() * 0.2, way: null, none: 0 });
+    if ((m.t -= dt) > 0) return m.way;
+    m.t = 0.16;
+    if (dist2(f.pos, p) > 34 || this.straight(f.pos, p)) return (m.way = null);
+    this.asked = G.time;
+    let k = this.node(f.pos);
+    this.asks.set(f, [k, G.time]);
+    const F = this.field;
+    if (!F) return m.way;
+    const e = F.to.get(k);
+    if (!e) {
+      m.none += 0.16;
+      return (m.way = m.none > 0.5 ? { none: true } : null);
+    }
+    m.none = 0;
+    // a few squares ahead, as far as it can go there in a line; a jump is made where it is
+    let q = null;
+    const far = e[2] / 2;
+    for (let i = 0; i < 4; i++) {
+      const [to, drop] = F.to.get(k), o = this.of(to), w = { x: o.x + 0.5, z: o.z + 0.5, y: o.y, drop, far };
+      if (to === k) break;
+      if (drop) {
+        if (!q) q = w;
+        break;
+      }
+      if (q && !this.straight(f.pos, [w.x, w.y, w.z])) break;
+      q = w;
+      k = to;
+    }
+    return (m.way = q);
+  },
+  follow(f, w, dt) {
+    const p = G.player.pos, W = f.want, d = f.mind;
+    if (w.none) {
+      // he is where it cannot go: it watches him, and in the end thinks better of it. Who can throw something does that
+      if (f.moves && Object.values(f.moves).some(m => m.use && m.use.far > 7) && World.through([f.pos[0], f.pos[1] + 1.4, f.pos[2]], [p[0], p[1] + 1.2, p[2]]) >= 1) return false;
+      W.yaw = yawOf(f.pos, p);
+      W.turn = 0.8;
+      const e = dist2(f.pos, p), to = e > 3.5 ? f.speed.walk : 0;
+      W.x = sin(W.yaw) * to;
+      W.z = cos(W.yaw) * to;
+      d.gone += dt;
+      return d.gone < 6.5;
+    }
+    let y = atan2(w.x - f.pos[0], w.z - f.pos[2]);
+    // caught on a corner, on the flank of a stair: round it, to one side and then to the other
+    const m = f.trail_;
+    if (m.round > 0) {
+      m.round -= dt;
+      y += 1.35 * m.side;
+      f.stuck = 0;
+    } else if (f.stuck > 0.2) {
+      m.side = -(m.side || (random() < 0.5 ? 1 : -1));
+      m.tries = G.time - (m.last || -9) < 2.5 ? (m.tries || 0) + 1 : 0;
+      m.last = G.time;
+      m.round = 0.35 + 0.25 * min(m.tries, 4);
+    }
+    const run = w.far > 5 ? f.speed.run : lerp(f.speed.walk, f.speed.run, 0.4);
+    d.gone = w.far > 52 ? d.gone + dt : 0;
+    W.yaw = y;
+    W.turn = 1;
+    const ahead = sat(1.2 - abs(wrapA(y - f.yaw)) * 0.7);
+    W.x = sin(y) * run * ahead;
+    W.z = cos(y) * run * ahead;
+    if (w.drop) {
+      // over the edge after him, if it has the stomach for it
+      const harm = fallHarm(w.drop) * 0.7;
+      if (harm > 0 && (harm > 0.45 || harm * f.maxHp > f.hp * 0.5 || (d.te && d.te.bold < 0.25 + harm))) return this.follow(f, { none: true }, dt);
+      if ((f.mass || 1) > 3.2 && w.drop > 3) return this.follow(f, { none: true }, dt);
+      if (hypot(w.x - f.pos[0], w.z - f.pos[2]) < 1.5 && abs(wrapA(y - f.yaw)) < 0.7) {
+        f.airs = { v: 2.4, top: f.pos[1], leap: true };
+        f.v[0] = sin(y) * 3.2;
+        f.v[1] = cos(y) * 3.2;
+        if (f.trail_) f.trail_.t = 0;
+      }
+    }
+    return true;
+  },
+};
+Bus.on('frame', () => Chase.step());
+Bus.on('ground', () => Chase.forget());
+Bus.on('unground', () => Chase.forget());

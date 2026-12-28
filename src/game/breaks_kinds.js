@@ -6,12 +6,12 @@ const Inside = {
   // so much of what was in it bursts out where it gave, and spreads on the ground
   gush(T, h, blood, r, o = {}) {
     const d = vnorm([h.d[0], max(0.25, h.d[1] + 0.3), h.d[2]]),
-      g = [h.p[0], World.height(h.p[0], h.p[2]), h.p[2]];
+      g = [h.p[0], World.height(h.p[0], h.p[2], h.p[1]), h.p[2]];
     Spill.burst([h.p[0], max(h.p[1], g[1] + 0.2), h.p[2]], d, { blood, amount: o.amount || 2.2, speed: o.speed || 3.4, wide: 0.75 });
     const at = h.at || T.foot(h.of),
       go = vnorm([h.d[0] + 1e-4, 0, h.d[2]]);
-    Break.pour(at[0], at[2], r, blood);
-    G.after(0.25, () => Break.pour(at[0] + go[0] * r * 0.95, at[2] + go[2] * r * 0.95, r * 0.75, blood));
+    Break.pour(at[0], at[2], r, blood, g[1]);
+    G.after(0.25, () => Break.pour(at[0] + go[0] * r * 0.95, at[2] + go[2] * r * 0.95, r * 0.75, blood, g[1]));
   },
   // whatever of this kind was in there with it is let go
   free(T, h, kind) {
@@ -517,13 +517,14 @@ Break.add('lamp', {
       at = h.at || T.p,
       x = at[0] + go[0] * (h.at ? 0.25 : 0.7),
       z = at[2] + go[2] * (h.at ? 0.25 : 0.7);
-    T.lit = [x, World.height(x, z) + 0.35, z];
+    const y = World.height(x, z, T.p[1] + 0.2);
+    T.lit = [x, y + 0.35, z];
     FX.embers(h.at ? h.p : [T.p[0], T.p[1] + 1.35 * T.s, T.p[2]], 46, 2.8, [2.6, 0.95, 0.2]);
     // for as long as they are bright they burn whoever walks in them
     G.after(h.at ? 0.1 : 0.35, () => {
-      if (World.height(x, z) < -0.05) return void Snd.play('sizzle', { p: [x, 0, z], v: 1 });
-      Scald.list.push({ x, z, r: 0.8, t: 0.3, time: 5, spread: 0.3, dmg: 5, foe: null, all: true });
-      Break.kindle([x, World.height(x, z), z], 0.9);
+      if (y < -0.05) return void Snd.play('sizzle', { p: [x, 0, z], v: 1 });
+      Scald.list.push({ x, y, z, r: 0.8, t: 0.3, time: 5, spread: 0.3, dmg: 5, foe: null, all: true });
+      Break.kindle([x, y, z], 0.9);
     });
   },
 });

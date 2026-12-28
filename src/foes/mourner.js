@@ -1412,7 +1412,7 @@ class Mourner extends Beast {
     this.low = false; // never again
     this.broke = [false, false];
     this.oar = [70, 70]; // what each will take before the old break goes again
-    this.leg = new Stilts((x, z) => World.height(x, z), { onStep: (i, f, v) => this.stamp(i, f, v) });
+    this.leg = new Stilts((x, z) => World.sole(x, z), { onStep: (i, f, v) => this.stamp(i, f, v) });
     this.F = null; // the fall it is in the middle of
     this.falls = 0;
     this.lying = false;

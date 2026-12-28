@@ -391,6 +391,7 @@ const Stains = {
       long = o.long || 1,
       wet = s && !s.dust && (kindWet(o.kind) || kind === 4 || kind > 6),
       e = r * 2.7 * long;
+    (this.hy = this.hy && this.hy.length === this.max ? this.hy : new Float32Array(this.max))[j] = o.y === undefined ? World.ref : o.y; // on which floor
     this.who[j] = s && kindWet(o.kind) ? s : null;
     this.tm[j] = G.time;
     this.old[j] = 0;
@@ -434,7 +435,7 @@ const Stains = {
     return null;
   },
   // a pool that spreads over some seconds
-  pool(x, z, r, blood, time = 4, litres = 0) {
+  pool(x, z, r, blood, time = 4, litres = 0, y = World.ref) {
     if (!this.on) return null;
     const s = spillOf(blood),
       V = litres || PI * r * r * 1.6;
@@ -448,7 +449,7 @@ const Stains = {
       return null;
     }
     for (const p of this.pools)
-      if (p.blood.is === s.is && p.t < p.time + 30 && hypot(p.x - x, p.z - z) < p.r * 0.8 + r * 0.3) {
+      if (p.blood.is === s.is && p.t < p.time + 30 && hypot(p.x - x, p.z - z) < p.r * 0.8 + r * 0.3 && abs(p.y - y) < 1.6) {
         // more runs into the one that is there
         p.from = p.out;
         p.V += V;
@@ -459,7 +460,7 @@ const Stains = {
         return p;
       }
     if (this.pools.length > 11) this.pools.shift();
-    const p = { x, z, r: 0.02, to: r, blood: s, t: 0, t0: 0, time, seed: random(), next: 0, V, out: 0, from: 0, born: G.time, slot: null };
+    const p = { x, z, y, r: 0.02, to: r, blood: s, t: 0, t0: 0, time, seed: random(), next: 0, V, out: 0, from: 0, born: G.time, slot: null };
     this.pools.push(p);
     this.wake(p);
     return p;
@@ -469,7 +470,7 @@ const Stains = {
     if (!this.slots.length || p.blood.hot) return;
     let q = p.slot && p.slot.p && p.slot.k === p.blood.is ? p.slot : null;
     // the same patch as a pool beside it, if it is the same stuff: then the two can meet
-    if (!q) for (const o of this.slots) if (o.p && o.k === p.blood.is && max(abs(o.x - p.x), abs(o.z - p.z)) < o.M * 0.5 - min(p.to, 0.5) * 0.9 && o.q < 4) q = o;
+    if (!q) for (const o of this.slots) if (o.p && o.k === p.blood.is && max(abs(o.x - p.x), abs(o.z - p.z)) < o.M * 0.5 - min(p.to, 0.5) * 0.9 && o.q < 4 && abs(o.y - p.y) < 1.2) q = o;
     if (!q) {
       for (const o of this.slots) if (!q || !o.p || (q.p && o.at < q.at)) q = o;
       if (q.p) this.leave(q);
@@ -478,7 +479,7 @@ const Stains = {
       q.M = clamp(2.7 * p.to + 0.7, 1.5, 3.6);
       q.x = p.x;
       q.z = p.z;
-      q.y = World.height(p.x, p.z);
+      q.y = World.height(p.x, p.z, p.y);
       q.fresh = true;
       q.q = 0;
       q.due.fill(0);
@@ -509,10 +510,10 @@ const Stains = {
     q.p = null;
   },
   // something has dripped here. Where it keeps dripping a pool comes of it. True: it fell into one
-  feed(x, z, ml, s) {
+  feed(x, z, ml, s, y = World.ref) {
     if (!s.hold || s.lift !== undefined || !this.on) return false;
     for (const p of this.pools)
-      if (p.blood.is === s.is && hypot(p.x - x, p.z - z) < p.r * 0.9) {
+      if (p.blood.is === s.is && hypot(p.x - x, p.z - z) < p.r * 0.9 && abs((p.y === undefined ? y : p.y) - y) < 1.6) {
         if (p.slot) {
           p.V += ml / 1000;
           p.slot.due[p.lane] += ml / 1000;
@@ -525,13 +526,13 @@ const Stains = {
       }
     let w = this.wells[0];
     for (const o of this.wells) {
-      if (o.s === s && G.time - o.t < 4 && hypot(o.x - x, o.z - z) < 0.16) {
+      if (o.s === s && G.time - o.t < 4 && hypot(o.x - x, o.z - z) < 0.16 && abs(o.y - y) < 1.6) {
         o.x += (x - o.x) * 0.1;
         o.z += (z - o.z) * 0.1;
         o.t = G.time;
         o.ml += ml;
         if (o.ml > 16) {
-          this.pool(o.x, o.z, 0.06, s, 0.7, o.ml / 1000);
+          this.pool(o.x, o.z, 0.06, s, 0.7, o.ml / 1000, o.y);
           o.ml = 0;
           o.t = -9;
         }
@@ -540,6 +541,7 @@ const Stains = {
       if (o.t < w.t) w = o;
     }
     w.x = x;
+    w.y = y;
     w.z = z;
     w.s = s;
     w.t = G.time;
@@ -575,6 +577,7 @@ const Stains = {
         x = d[i],
         z = d[i + 1];
       if (x + r < bx0 || x - r > bx1 || z + r < bz0 || z - r > bz1 || (!all && this.old[j])) continue;
+      if (World.dk.size && abs(World.height(x, z, this.lev) - World.height(x, z, this.hy[j])) > 0.6) continue; // it lies under this floor, or over it
       const u = ((x % S) + S) % S,
         v = ((z % S) + S) % S;
       for (let a = -1; a <= 1; a++)
@@ -625,7 +628,7 @@ const Stains = {
       n++;
       const c = b.hot ? POOL_HOT : b.col,
         e = k * k * (b.hot ? 1 : 1.3);
-      G.light([p.x, World.height(p.x, p.z) + 0.3, p.z], [c[0] * e, c[1] * e, c[2] * e], 2.4 + p.r * 2, 0.06);
+      G.light([p.x, World.height(p.x, p.z, p.y) + 0.3, p.z], [c[0] * e, c[1] * e, c[2] * e], 2.4 + p.r * 2, 0.06);
     }
   },
   // how the floor lies under a patch: the world seen from straight above
@@ -654,7 +657,7 @@ const Stains = {
       p.set('uVP', m).set('uT', 0);
       if (whole) p.set('uM', s.m || (R._id = R._id || m4()));
       R.mesh(p, s.mesh);
-      const far = s.vao2 && (q.skip || !/slab|step|stair|tile/.test(s.name || '')) ? 1 : 0; // a pool runs along the joints of the paving; of all else the coarse body will do
+      const far = s.vao2 && (q.skip || !/slab|step|stair|tile|works/.test(s.name || '')) ? 1 : 0; // a pool runs along the joints of the paving; of all else the coarse body will do
       s.mesh.draw(far ? s.vao2 : s.vao, s.n, far);
     };
     for (const s of R.statics) put(s);
@@ -795,16 +798,22 @@ const Stains = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },
   // before the picture is drawn
-  flush(cx, cz) {
+  flush(cx, cz, y = World.ref) {
     if (!this.on || !TEX.cau) return;
     Lying.look();
+    // one picture holds one floor: the hero's. When he has come to another the marks of that one are drawn
+    if (this.lev === undefined) this.lev = y;
+    let moved = false;
+    if (abs(y - this.lev) > 1.5 || (World.dk.size && !World.deck(cx, cz, y) !== !World.deck(cx, cz, this.lev))) {
+      if ((this.levT = (this.levT || 0) + G.dt) > 0.25) (moved = World.dk.size > 0), (this.lev = y), (this.levT = 0);
+    } else this.levT = 0;
     // most of what can be seen lies ahead of the hero
     const S = STAIN_M,
       N = this.N,
       e = Spill.ahead;
     cx += e[0] * 3.2;
     cz += e[1] * 3.2;
-    const far = abs(cx - this.c[0]) > S / 2 || abs(cz - this.c[1]) > S / 2,
+    const far = moved || abs(cx - this.c[0]) > S / 2 || abs(cz - this.c[1]) > S / 2,
       nx = far || abs(cx - this.c[0]) > 0.8 ? Math.round(cx) : this.c[0],
       nz = far || abs(cz - this.c[1]) > 0.8 ? Math.round(cz) : this.c[1],
       dt = clamp(G.time - (this.last || 0), 0, 0.1);
@@ -919,6 +928,7 @@ const Lying = {
   h: null, // how high it lies, row by row
   x: 1e6,
   z: 0,
+  y: 0, // and on which floor
   ask: null, // where somebody would like to know it
   wait: 0,
   when: -9,
@@ -938,13 +948,13 @@ const Lying = {
     R.P.lying = new Program('lying', FSV, `in vec2 uv;out vec4 o;uniform sampler2D uH;void main(){float d=texelFetch(uH,ivec2(gl_FragCoord.xy),0).r*255.;o=vec4(floor(d)/255.,fract(d),0.,1.);}`);
   },
   // something is about to fall here. The look itself waits three pictures: the one a blow lands in has enough to do, and nothing is down before the look comes back
-  near(x, z) {
-    if (max(abs(x - this.x), abs(z - this.z)) <= 1.8 && G.time - this.when <= 30) return;
+  near(x, z, y = World.ref) {
+    if (max(abs(x - this.x), abs(z - this.z)) <= 1.8 && G.time - this.when <= 30 && abs(y - this.y) < 2.5) return;
     if (!this.ask) this.wait = 3;
-    this.ask = [x, z];
+    this.ask = [x, z, y];
   },
-  at(x, z) {
-    const g = World.height(x, z),
+  at(x, z, y = World.ref) {
+    const g = World.height(x, z, y),
       N = this.N,
       i = floor(((x - this.x) / this.M + 0.5) * N),
       j = floor(((z - this.z) / this.M + 0.5) * N);
@@ -973,7 +983,8 @@ const Lying = {
     this.when = G.time;
     q.x = this.ask[0];
     q.z = this.ask[1];
-    q.y = World.height(q.x, q.z);
+    this.y = this.ask[2];
+    q.y = World.height(q.x, q.z, this.y);
     this.ask = null;
     this.late = 0;
     Stains.floor(q);
@@ -1602,13 +1613,13 @@ const Spill = {
   },
   // walls near a place where something is spilling
   walls(p) {
-    Lying.near(p[0], p[2]);
+    Lying.near(p[0], p[2], p[1]);
     if (this.wp && dist2(this.wp, p) < 1.5 && G.time - this.wt < 4) return;
     this.wp = p.slice();
     this.wt = G.time;
     const S = World.solids;
     this.solids.length = 0;
-    for (const s of S) if (hypot(s[0] - p[0], s[1] - p[2]) < s[2] + 3.5 && this.solids.length < 8) this.solids.push(s);
+    for (const s of S) if (hypot(s[0] - p[0], s[1] - p[2]) < s[2] + 3.5 && this.solids.length < 8 && !(s.lo !== undefined && (p[1] > s.top + 0.5 || p[1] < s.lo - 0.5))) this.solids.push(s);
   },
   film() {
     // one that is free, or the one that has least left to show
@@ -2026,7 +2037,9 @@ const Spill = {
     WallMarks.step(dt);
     if (!this.n) return;
     const c = beadMove(Beads, this.n, dt, this.G, this.D, this.LI, this.H, this.A);
+    const own = World.ref;
     for (let j = 0; j < c; j++) this.land(beadHit[j], dt);
+    World.ref = own;
     if (this.solids.length) this.sides();
     while (this.n > 0 && Beads.t[this.n - 1] <= 0) this.n--;
   },
@@ -2035,9 +2048,10 @@ const Spill = {
       x = B.x[i],
       z = B.z[i],
       egg = B.f[i] & 4,
-      g = egg ? Lying.at(x, z) : World.height(x, z),
+      g = egg ? Lying.at(x, z, B.y[i] - 0.3) : World.height(x, z, B.y[i] - 0.3),
       top = max(g, 0);
     if (B.y[i] > top + B.r[i] * (egg ? 0.8 : 0.5)) return;
+    World.ref = g; // what it leaves lies on this floor
     const s = this.kinds[B.k[i]],
       r = B.r[i],
       sp = hypot(B.vx[i], B.vz[i]),
@@ -2067,7 +2081,7 @@ const Spill = {
       }
     } else if (B.f[i] & 1 && r <= 0.0026) {
       // the finest leave no mark of their own, but here and there one stands for the shower it came in
-      if (R.q && !s.dust && G.time - (this.showT || 0) > 0.02 && random() < 0.4 && !Stains.feed(x, z, 0.02, s)) {
+      if (R.q && !s.dust && G.time - (this.showT || 0) > 0.02 && random() < 0.4 && !Stains.feed(x, z, 0.02, s, g)) {
         this.showT = G.time;
         const e = min(2.6, 1.15 + (0.8 * sp) / (abs(B.vy[i]) + 0.5));
         Stains.add(x, z, rnd(0.07, 0.19) * s.spread, { kind: 'spray', blood: s, dir: atan2(B.vz[i], B.vx[i]), long: e, tail: sat((e - 1.1) * 0.7), mm: 0.3, grow: rnd(0.35, 1) });
@@ -2076,7 +2090,7 @@ const Spill = {
       // how long the mark is tells how flat it came in, and its tail where it was going
       const e = min(4.2, 1 + (1.05 * sp) / (abs(B.vy[i]) + 0.35)),
         R1 = (r * (2.4 + 0.32 * min(v, 7)) * s.spread * 1.25) / Math.sqrt(0.6 + 0.4 * e),
-        in_ = Stains.feed(x, z, (B.f[i] & 64 ? 9.5e6 : 4.19e6) * r * r * r, s), // of a stream only a part is drawn
+        in_ = Stains.feed(x, z, (B.f[i] & 64 ? 9.5e6 : 4.19e6) * r * r * r, s, g), // of a stream only a part is drawn
         o = B.m[i];
       if (!in_ || r > 0.005) Stains.add(x, z, R1, { blood: s, dir: atan2(B.vz[i], B.vx[i]), long: e, tail: sat((e - 1.15) * 0.55), mm: clamp((2600 * r * r * r) / (R1 * R1 * e), 0.16, 1.5) });
       if (o >= 0 && B.s[o] === B.M[i] && !in_ && !s.dust) {
@@ -2988,11 +3002,11 @@ const WallMarks = {
         s = this.s[j];
       if (d[o + 7] > 0.5 || this.to[j] - d[o + 18] < 0.001) continue;
       const was = d[o + 18],
-        g = max(0, World.height(d[o] + d[o + 4] * 0.1, d[o + 2] + d[o + 5] * 0.1)),
+        g = max(0, World.height(d[o] + d[o + 4] * 0.1, d[o + 2] + d[o + 5] * 0.1, d[o + 1] - 0.3)),
         room = max(0, d[o + 1] - g),
         now = was + (this.to[j] - was) * (1 - exp(-dt * (s.thick > 1 ? 0.25 : 0.75)));
       d[o + 18] = min(now, room + 0.03);
-      if (now > room) Stains.feed(d[o] + d[o + 4] * 0.05, d[o + 2] + d[o + 5] * 0.05, (now - was) * 6, s), (this.to[j] -= (now - was) * 0.5);
+      if (now > room) Stains.feed(d[o] + d[o + 4] * 0.05, d[o + 2] + d[o + 5] * 0.05, (now - was) * 6, s, g), (this.to[j] -= (now - was) * 0.5);
       this.dirty = true;
     }
   },

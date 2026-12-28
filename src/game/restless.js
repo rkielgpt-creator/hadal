@@ -84,7 +84,7 @@ const Restless = {
     if (this.spot && (!L || this.spot.q !== q || !G.spots.includes(this.spot))) this.away();
     if (!L) return;
     if (!this.spot) {
-      const at = Life.clearSpot([L.n.x, World.height(L.n.x, L.n.z), L.n.z], L.r.solids, 1.1);
+      const at = Life.clearSpot([L.n.x, World.land(L.n.x, L.n.z), L.n.z], L.r.solids, 1.1);
       this.spot = G.spawnFoe(q.id, { x: at[0], z: at[2], yaw: atan2(L.n.way ? L.n.way.b[0] - at[0] : 0, L.n.way ? L.n.way.b[1] - at[2] : 1), seed: gmix(q.seed, 11 + q.rank), trait: q.trait, once: true });
       this.spot.q = q;
     }

@@ -349,7 +349,7 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
         star *= 0.35;
       }
       const N = max(1, round(n * 1.8 * this.q)),
-        g = World.height(p[0], p[2]),
+        g = World.height(p[0], p[2], p[1]),
         wet = g < -0.02;
       for (let i = 0; i < N; i++) {
         const k = fx01(),

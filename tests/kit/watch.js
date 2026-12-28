@@ -66,7 +66,7 @@
     const p = G.player, play = G.mode === 'play', free = play && !G.cut;
     if (!play) was.clear();
     if (play) {
-      body(p, 'hero', dt, p.state === 'fall' || p.state === 'PLa' || !!p.held || p.cast.flying || (p.clip && p.clip.ripo) || p.dead);
+      body(p, 'hero', dt, !!p.aloft || !!p.sunk || p.state === 'fall' || p.state === 'PLa' || !!p.held || p.cast.flying || (p.clip && p.clip.ripo) || p.dead);
       if (free && !REST.test(p.state) && !p.dead && lasts('hero', 'state ' + p.state, true, 9, dt)) say('a state that does not end', 'hero ' + p.state);
       for (const k of [...long.keys()]) if (k.startsWith('herostate ') && k !== 'herostate ' + p.state) long.delete(k);
       if (p.hp > p.maxHp + 0.01) say('too much life', 'hero', p.hp + '/' + p.maxHp);
@@ -75,7 +75,7 @@
     }
     for (const f of G.foes) {
       if (f.far || f.dormant || f.gone) { was.delete(f); continue; }
-      const id = name(f), air = !!(f.air || f.flying || f.slung || /slung|thrown|leap|jump|hang|hung|intro|emerge|fly|fall|climb|swing|hauled|spit/.test(f.state)) || !!(f.keeper && f.y > 0.3);
+      const id = name(f), air = !!(f.air || f.aloft || f.sunk || f.flying || f.slung || /slung|thrown|leap|jump|hang|hung|intro|emerge|fly|fall|climb|swing|hauled|spit/.test(f.state)) || !!(f.keeper && f.y > 0.3);
       body(f, id, dt, air);
       if (!f.dead && !REST.test(f.state) && lasts(id + (f.spot ? G.spots.indexOf(f.spot) : ''), 'state ' + f.state, true, 14, dt)) say('a state that does not end', id + ' ' + f.state);
       const wk = 'w' + (f.spot ? G.spots.indexOf(f.spot) : id);

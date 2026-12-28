@@ -17,7 +17,7 @@ class Player {
     Growth.link();
     this.body = new HeroBody(assets, 0);
     this.rig = this.body.rig;
-    this.body.groundAt = (x, z) => World.height(x, z);
+    this.body.groundAt = (x, z) => World.sole(x, z);
     this.mo = new HeroMotion(this.body);
     this.mo.steps.on = (k, v) => this.step(k, v);
     this.mo.heft.on = () => Snd.play('armor', { p: this.pos, v: 0.4, r: rnd(0.8, 0.92) }); // the anchor comes down on his shoulder
@@ -41,7 +41,14 @@ class Player {
     return 3 + Growth.m.flask;
   }
   reset(p, yaw, st = 'move') {
-    this.pos = [p[0], World.height(p[0], p[2]), p[2]];
+    this.pos = [p[0], World.height(p[0], p[2], Number.isFinite(p[1]) ? p[1] : 0), p[2]];
+    World.ref = this.pos[1];
+    this.aloft = false;
+    this.sunk = this.eave = this.was = null;
+    this.floor = this.pos[1];
+    this.safe = this.pos.slice();
+    this.lostAt = null;
+    this.goT = 0;
     this.yaw = yaw;
     this.yv = 0;
     this.v = [0, 0];
@@ -211,7 +218,7 @@ class Player {
   }
   crowd() {
     let n = 0;
-    for (const f of G.foes) if (!f.dead && !f.dormant && f.state !== 'sleep' && dist2(f.pos, this.pos) < 3.1 + f.r) n++;
+    for (const f of G.foes) if (!f.dead && !f.dormant && f.state !== 'sleep' && off3(f.pos, this.pos) < 3.1 + f.r) n++;
     return n;
   }
   tryBuffered(I) {
@@ -314,7 +321,7 @@ class Player {
       const still = f.coup && f.coup.still,
         at = still ? f.vital() : f.pos,
         d = dist2(at, this.pos);
-      if (d < (still ? f.coup.far + 1.9 : f.ripR + 0.95) && d < bd && abs(wrapA(yawOf(this.pos, at) - this.yaw)) < 1.7) {
+      if (abs(f.pos[1] - this.pos[1]) < 1.4 && d < (still ? f.coup.far + 1.9 : f.ripR + 0.95) && d < bd && abs(wrapA(yawOf(this.pos, at) - this.yaw)) < 1.7) {
         bd = d;
         best = f;
       }
@@ -331,7 +338,7 @@ class Player {
       let bs = 1e9;
       for (const f of G.foes) {
         if (f.dead || f.dormant) continue;
-        const d = dist2(f.pos, this.pos) - f.r;
+        const d = (this.aloft ? dist2(f.pos, this.pos) : off3(f.pos, this.pos)) - f.r;
         if (d > 4.6 + reach) continue;
         const a = abs(wrapA(yawOf(this.pos, f.pos) - (y === null ? this.yaw : y)));
         if (a > (y === null ? 1.25 : 1.0)) continue;
@@ -400,8 +407,6 @@ class Player {
   update(dt, I) {
     const M = this.mods;
     this.t = G.time;
-    this.x0 = this.pos[0]; // where he was a frame ago
-    this.z0 = this.pos[2];
     this.inv = max(0, this.inv - dt);
     this.stT -= dt;
     this.comboT -= dt;
@@ -477,6 +482,24 @@ class Player {
       want = 0;
     }
     if (free && this.want > 4.9 && want === 0 && s > 5) this.skid(s);
+    // an edge holds him: what is left of his way goes along it
+    const e = this.eave;
+    this.wish = want;
+    if (e && e.on > 0 && free && !sprint && !(this.goT > 0)) {
+      const o = tx * e.n[0] + tz * e.n[1];
+      if (o > 0) {
+        tx -= e.n[0] * o;
+        tz -= e.n[1] * o;
+        want = hypot(tx, tz);
+        k = max(k, 14);
+      }
+    }
+    if (this.aloft) {
+      const s = this.state === 'PLa' ? 1.2 : I.mag > 0.3 ? lerp(3.4, 5, sat((1 - this.mods.fall) * 2)) : 0;
+      k = s ? 1.1 + 4 * (1 - min(1, this.mods.fall)) : 0.25;
+      tx = sin(I.yaw) * s;
+      tz = cos(I.yaw) * s;
+    }
     this.v[0] = damp(this.v[0], tx, k, dt);
     this.v[1] = damp(this.v[1], tz, k, dt);
     this.want = want;
@@ -509,94 +532,6 @@ class Player {
     Snd.play('skid', { p: this.pos, v: 0.35 + s * 0.08 });
     if (g < -0.005) FX.splash([this.pos[0], 0, this.pos[2]], 0.5, 9);
     else FX.dust(vmad(this.pos, dirY(atan2(this.v[0], this.v[1])), 0.3), 7, 0.5);
-  }
-  // walls, other bodies, and the floor, which may not be there
-  settleGround(dt) {
-    const h0 = this.held;
-    if (h0) {
-      h0.t += dt;
-      h0.push = damp(h0.push, 0, 6, dt);
-      const a = h0.at(),
-        y = typeof h0.yaw === 'function' ? h0.yaw() : h0.yaw;
-      this.pos[0] = damp(this.pos[0], a[0], 24, dt);
-      this.pos[1] = damp(this.pos[1], a[1] - 1.3, 24, dt);
-      this.pos[2] = damp(this.pos[2], a[2], 24, dt);
-      if (y !== undefined) this.yaw = dampA(this.yaw, y, 14, dt);
-      this.v[0] = this.v[1] = 0;
-      if (h0.k >= h0.need) this.release(true);
-      else if (h0.t >= h0.dur) this.release(false);
-      return;
-    }
-    let [nx, nz] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, G.zMin, G.zMax);
-    const c = this.clip,
-      went = hypot(nx - this.x0, nz - this.z0);
-    if (!(c && c.ripo) && !this.cast.flying)
-      for (const f of G.foes)
-        if (!f.dead && !f.dormant && f.r) {
-          const dx = nx - f.pos[0],
-            dz = nz - f.pos[2],
-            d = hypot(dx, dz),
-            m = f.r + this.r;
-          if (d < m && d > 1e-4) {
-            // what he runs into stops him. What comes down on top of him shoves him aside, and does not put him somewhere else
-            const k = min(m - d, went + 5 * dt) / d;
-            nx += dx * k;
-            nz += dz * k;
-          }
-        }
-    this.pos[0] = nx;
-    this.pos[2] = nz;
-    // against a wall he does not go on running: his legs slow down to what he really gets on, and along it he keeps his pace
-    if (this.state === 'move' && dt > 1e-4) {
-      const rx = (nx - this.x0) / dt,
-        rz = (nz - this.z0) / dt,
-        v = this.v;
-      if (hypot(rx, rz) < hypot(v[0], v[1]) * 0.75) {
-        v[0] = damp(v[0], rx, 16, dt);
-        v[1] = damp(v[1], rz, 16, dt);
-      }
-    }
-    const g = World.height(nx, nz),
-      st = this.state,
-      air = st === 'fall' || st === 'PLa';
-    if (this.cast.flying) return;
-    if (air) {
-      this.fallV = max(-17, this.fallV - 15 * this.mods.fall * dt * (st === 'PLa' && this.ct > 0.12 ? 1.8 : 1));
-      this.pos[1] += this.fallV * dt;
-      if (this.pos[1] <= g) this.touchDown(g);
-    } else if (this.pos[1] - g > 0.46 && !this.dead && !(c && (c.ripo || c.root))) this.fallOff(0);
-    else this.pos[1] = damp(this.pos[1], g, this.pos[1] > g ? 13 : 17, dt);
-  }
-  fallOff(v) {
-    this.airY = this.pos[1];
-    this.fallV = v;
-    this.start('fall', 9);
-  }
-  touchDown(g) {
-    const h = max(0, this.airY - g),
-      hard = -this.fallV;
-    this.pos[1] = g;
-    this.fallV = 0;
-    const plunge = this.state === 'PLa';
-    if (plunge) {
-      const y = this.yaw;
-      this.start('PLb', 26);
-      this.moveYaw = y;
-      this.drop_ = h;
-      this.mo.drop(2.2);
-      this.slam(1 + clamp(h * 0.13, 0, 0.7), 34 + h * 11, 2.0 + this.mods.shock);
-      Impact.land(this.body.blade(1.2), clamp(1.6 + h * 0.35, 1.6, 4), { snd: 'plunge', still: h < 1.5 });
-      return;
-    }
-    if (hard > 5.5) Impact.land(this.pos, clamp(hard * 0.15, 0.7, 1.6), { snd: 'landHeavy' });
-    else {
-      FX.splashOrDust(this.pos, clamp(0.35 + hard * 0.06, 0.4, 1.2));
-      Snd.play('landLight', { p: this.pos });
-    }
-    this.mo.drop(clamp(hard * 0.33, 0.8, 3));
-    if (h > 7.5) this.hp = max(1, this.hp - (h - 7.5) * 9);
-    if (hard > 7.4 && HC.landH) this.start('landH', 22);
-    else this.stop(15);
   }
   // hand everything to the body
   present(dt, I) {
@@ -698,6 +633,12 @@ class Player {
     if (lk) {
       this.look = lk.lockP();
       this.lookF = null;
+      return;
+    }
+    if (this.eave && this.eave.k > 0.25) {
+      // down there
+      const e = this.eave;
+      this.look = [this.pos[0] + e.n[0] * 1.6, this.pos[1] - 1.2 - 1.6 * e.k, this.pos[2] + e.n[1] * 1.6];
       return;
     }
     if ((this.lookT -= dt) < 0) {
@@ -1051,13 +992,22 @@ class Player {
       t = this.ct;
     return this.state === 'flare' && t >= c.parry[0] && t <= c.parry[1] + this.mods.parry && abs(wrapA(yawOf(this.pos, from) - this.yaw)) < 1.6;
   }
+  // nothing strikes him through a floor, and a wave along the ground stays on the ground it runs over
+  clear(h) {
+    const f = h.foe, q = h.from, y = this.pos[1];
+    if (!f || !f.pos) return !!(q && q[1]) && abs(q[1] - y - 1) > 3.2;
+    if (abs(f.pos[1] - y) < 1.9) return false;
+    // something that has flown here
+    if (q && q !== f.pos && q[1] && abs(q[1] - y - 1) < 2.4) return false;
+    return !!f.reaches && !f.reaches(this.pos);
+  }
   // h: {dmg, kind:'light'|'heavy'|'slam', foe, parry, from, unblock}
   takeHit(h) {
     if (this.dead || G.cut) return 'none';
     const c = this.clip,
       t = this.ct,
       M = this.mods;
-    if (this.inv > 0) return 'none';
+    if (this.inv > 0 || this.clear(h)) return 'none';
     if (c && c.iframe && t >= c.iframe[0] && t <= c.iframe[1] + (this.state === 'roll' ? M.iframe : 0)) {
       if (!this.ev.dodged) {
         this.ev.dodged = 1;
@@ -1115,7 +1065,7 @@ class Player {
       G.onDeath();
       return 'hit';
     }
-    if (this.held) return 'hit';
+    if (this.held || this.aloft) return 'hit';
     // iron will: heavy blows, once begun, are not stopped by small ones
     const arm = c && c.atk && ((c.armour && t > c.armour[0] && t < c.armour[1]) || M.armour >= 1);
     if (small && (arm || M.armour >= 2)) return 'hit';

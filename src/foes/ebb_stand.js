@@ -74,7 +74,7 @@ class EbbStand {
       c = cos(yaw),
       s = sin(yaw);
     this.meld = { t: 0, T: 0.42, p: vsub(K.P[1], f.pos), R: K.R.slice(0, 52).map(q => q.slice()) };
-    F.place(f.pos, yaw, (x, z) => World.height(x, z));
+    F.place(f.pos, yaw, (x, z) => World.sole(x, z));
     F.f.forEach((p, i) => {
       const a = K.P[i ? 19 : 16],
         w = EBB_DEEDS.loose.eval(0, new Float32Array(EBB_FREE.n)),
@@ -138,7 +138,7 @@ class EbbStand {
         w[3] = H.d(q);
         w[4] = H.d(q, 1);
       }
-    F.update(dt, P, yaw, f.v[0], f.v[1], f.yawv, (x, z) => World.height(x, z), acts ? this.want : null);
+    F.update(dt, P, yaw, f.v[0], f.v[1], f.yawv, (x, z) => World.sole(x, z), acts ? this.want : null);
     const go = (this.go = damp(this.go, acts ? 0 : 1, 7, dt)),
       fz = i => s * (F.f[i].p[0] - P[0]) + c * (F.f[i].p[2] - P[2]),
       swing = clamp((fz(0) - fz(1)) / 3, -1, 1) * go, // which foot is out in front

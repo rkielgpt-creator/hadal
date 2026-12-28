@@ -131,7 +131,7 @@ const Hurled = {
       FX.tongue(vmad(c, n, fxr(0.1, 0.45)), v, vmul(vnorm([v[0] * 0.25, 1, v[2] * 0.25]), h), h * fxr(0.26, 0.4), fxr(0.3, 0.75));
     }
     FX.embers(c, 30, 3, [2.6, 0.95, 0.22]);
-    const at = [c[0], World.height(c[0], c[2]), c[2]];
+    const at = [c[0], World.height(c[0], c[2], c[1]), c[2]];
     for (const t of [0.12, 0.42]) G.after(t, () => Break.kindle(at, 1.1));
   },
   // ───── something of his is in its way
@@ -213,7 +213,7 @@ const Hurled = {
     const s = f && f.soak;
     if (!s || !(dt > 0)) return;
     // the sea takes it off him
-    if (s.oil > 0 && World.height(p.pos[0], p.pos[2]) < -0.12 && p.pos[1] < 0.08) s.oil = max(0, s.oil - dt * 0.8);
+    if (s.oil > 0 && World.height(p.pos[0], p.pos[2], p.pos[1]) < -0.12 && p.pos[1] < 0.08) s.oil = max(0, s.oil - dt * 0.8);
   },
   // over the ground, and some of it stays there
   rolled(f, s) {

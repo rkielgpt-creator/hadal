@@ -210,7 +210,7 @@ const Passing = {
         }
         const x = f.lampAt[0],
           z = f.lampAt[2],
-          p = [x, World.height(x, z) + 0.2, z];
+          p = [x, World.height(x, z, f.pos[1]) + 0.2, z];
         f.lampAt[1] = p[1];
         Debris.throwChips(p, [0, 0.9, 0], 'glass', 12);
         Snd.play('lampBreaks', { p, keep: true });
@@ -302,9 +302,9 @@ const Passing = {
       });
       this.at(f, 1.5, 'out', () => {
         const p = this.middle(f),
-          y = World.height(p[0], p[2]);
+          y = World.height(p[0], p[2], p[1]);
         FX.splash([p[0], y, p[2]], 0.5, 14);
-        Stains.pool(p[0], p[2], 0.8, s, 3);
+        Stains.pool(p[0], p[2], 0.8, s, 3, 0, y);
       });
     },
     wood(f, t, dt, s, big) {

@@ -471,8 +471,9 @@ Object.assign(Load, {
     return best;
   },
   free(n, L, x, z, r, high) {
-    if (World.walk(x, z) > -(r + 1.1)) return false;
-    const g = World.height(x, z);
+    const g = World.land(x, z);
+    // nothing hangs where there is a floor between it and the ground
+    if (World.shore(x, z) > -(r + 1.1) || (World.dk.size && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(q => World.ceil(x + q[0], z + q[1], g) < 1e6))) return false;
     if (g < -0.35) return false;
     for (let i = 0; i < 8; i++) if (abs(World.height(x + sin(i * 0.785) * (r + 0.3), z + cos(i * 0.785) * (r + 0.3)) - g) > 0.3) return false;
     const near = (p, m) => p && hypot(p[0] - x, p[p.length - 1] - z) < m;

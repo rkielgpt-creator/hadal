@@ -219,7 +219,7 @@ const Guide = {
     const visible = ([x, z]) => {
       const dx = x - p[0], dz = z - p[2], steps = Math.ceil(hypot(dx, dz) / 0.32);
       for (let i = 1; i <= steps; i++)
-        if (World.walk(p[0] + dx * i / steps, p[2] + dz * i / steps) > -0.21) return false;
+        if (World.walk(p[0] + dx * i / steps, p[2] + dz * i / steps, p[1]) > -0.21) return false;
       for (const s of World.solids)
         if (segD(s[0], s[1], p[0], p[2], x, z) < s[2] + 0.32) return false;
       return true;

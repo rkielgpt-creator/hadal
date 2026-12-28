@@ -77,8 +77,8 @@ class Cast {
     let best = null,
       bs = 1e9;
     const see = (at, o, bias) => {
-      const d = dist2(at, p.pos);
-      if (d > this.reach + 1 || d < 1.2) return;
+      const d = hypot(dist2(at, p.pos), max(0, abs(at[1] - p.pos[1]) - 3.2));
+      if (d > this.reach + 1 || d < 1.2 || (World.dk.size && World.through([p.pos[0], p.pos[1] + 1.4, p.pos[2]], [at[0], at[1] + (o.f ? 1.1 : 0), at[2]], false, true) < 0.97)) return;
       const a = abs(wrapA(yawOf(p.pos, at) - y0)),
         s = a * 7 + d * 0.3 - bias;
       if (a < 0.62 && s < bs) {
@@ -244,7 +244,7 @@ class Cast {
     let [o, d] = at(this.len);
     for (let k = 0; k < 5; k++) {
       const tip = vmad(o, d, 1.3),
-        [cx, cz] = World.collide(tip[0], tip[2], 0.05, -1e4, 1e4);
+        [cx, cz] = World.collide(tip[0], tip[2], 0.05, -1e4, 1e4, tip[1] - 0.35, true, 0.6);
       if (hypot(cx - tip[0], cz - tip[2]) < 0.05) break;
       if (k === 0 && !this.scrape) {
         this.scrape = 0.16;
@@ -372,9 +372,11 @@ class Cast {
       broke = Break.sweep(a0, b0, a1, b1, 0.12, blow),
       held = broke.some(t => !t.d.light && t.solids.some(s => s.on)),
       tip = b1,
-      fl = World.height(tip[0], tip[2]),
+      fl = World.height(tip[0], tip[2], tip[1] - 0.3),
+      // the side or the underside of a floor, or a wall, on the way
+      deck = World.dk.size > 0 && World.through(a0, b1, false, true) < 1,
       // the edge of the path is nothing that would stop it, and neither is what is lower than it flies
-      wall = World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08);
+      wall = deck || World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && !(s.lo !== undefined && (tip[1] > s.top || tip[1] < s.lo)) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08);
     if (wall && !held) Break.against(tip, blow);
     if (broke.length && !this.broke) {
       this.broke = true;
@@ -385,7 +387,7 @@ class Cast {
   miss(tip, struck) {
     const p = this.p;
     if (struck) {
-      const g = World.height(tip[0], tip[2]);
+      const g = World.height(tip[0], tip[2], tip[1]);
       if (g < -0.01 && tip[1] < 0.3) FX.splash([tip[0], 0, tip[2]], 0.7, 14);
       else FX.sparks(tip, 20, vmul(this.d, -1), [3.2, 1.7, 0.6], 6);
       G.shake(0.12);
@@ -535,7 +537,9 @@ class Cast {
       e = u * u * (2.2 - 1.2 * u),
       x = lerp(this.a[0], this.b[0], e),
       z = lerp(this.a[2], this.b[2], e),
-      [cx, cz] = f.ware ? [x, z] : World.collide(x, z, f.r, f.zMin || -1e4, f.zMax || 1e4); // nothing nudges a jar aside: it breaks
+      line = lerp(this.a[1], p.pos[1], e), // from another floor, or over a gulf, it hangs on the chain
+      [cx, cz] = f.ware ? [x, z] : World.collide(x, z, f.r, f.zMin || -1e4, f.zMax || 1e4, line, true), // nothing nudges a jar aside: it breaks
+      floor_ = max(World.height(cx, cz, line), line - 0.35);
     if (f.dead || f.gone) {
       this.free();
       return;
@@ -543,7 +547,7 @@ class Cast {
     if (this.snag(f, dt, this.drag ? lerp(this.drag[0], this.b[0], e) : x, this.drag ? lerp(this.drag[2], this.b[2], e) : z)) return;
     if (this.drag) {
       const at = this.drag;
-      Flail.hold(f, [lerp(at[0], this.b[0], e), max(lerp(at[1], World.height(cx, cz) + 0.55, u) + 0.2 * sin(PI * u), World.height(cx, cz) + 0.2), lerp(at[2], this.b[2], e)]);
+      Flail.hold(f, [lerp(at[0], this.b[0], e), max(lerp(at[1], floor_ + 0.55, u) + 0.2 * sin(PI * u), floor_ + 0.2), lerp(at[2], this.b[2], e)]);
       if (random() < dt * 40) FX.splashOrDust([f.pos[0], 0, f.pos[2]], 0.3);
       this.hang();
       p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
@@ -553,7 +557,8 @@ class Cast {
     const was = [f.pos[0], f.pos[2]];
     f.pos[0] = cx;
     f.pos[2] = cz;
-    f.pos[1] = World.height(cx, cz) + 0.16 * sin(PI * u);
+    f.pos[1] = floor_ + 0.16 * sin(PI * u);
+    f.airs = null;
     if (f.v) f.v[0] = f.v[1] = 0;
     if (f.onHaul)
       f.onHaul(dt, { dir: vnorm([p.pos[0] - cx, 0, p.pos[2] - cz]), speed: dt > 0 ? hypot(cx - was[0], cz - was[1]) / dt : 0, t: u, by: p });
@@ -727,7 +732,7 @@ class Cast {
       f = this.f,
       v = FLAIL.throw * clamp(sp / 17, 0.65, 1) * (1.12 - 0.12 * (f.mass || 1)) * sqrt(p.mods.haul),
       goal = to ? to.core() : [at[0] + sin(way) * 5.5, 0, at[2] + cos(way) * 5.5];
-    if (!to) goal[1] = World.height(goal[0], goal[2]) + 0.5;
+    if (!to) goal[1] = max(World.height(goal[0], goal[2]), p.pos[1] - 4) + 0.5;
     this.f = null;
     this.watch(f);
     Flail.loose(f, Flail.aim(f, at, goal, v), p, to);
@@ -764,7 +769,7 @@ class Cast {
     p.pos[0] = lerp(this.a[0], this.b[0], e);
     p.pos[2] = lerp(this.a[2], this.b[2], e);
     const g0 = this.a[1],
-      g1 = World.height(this.b[0], this.b[2]);
+      g1 = World.height(this.b[0], this.b[2], this.f ? this.f.pos[1] : this.h.to ? this.h.to[1] : this.h.p[1]);
     p.pos[1] = lerp(g0, g1, e) + this.arc * 4 * u * (1 - u);
     p.v[0] = p.v[1] = 0;
     this.hang();

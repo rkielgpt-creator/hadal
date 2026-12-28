@@ -37,7 +37,7 @@ class Wreck {
       s = (this.s = hypot(m[0], m[4], m[8]) || 1);
     Object.assign(this, { is, m, own: o.solid || (() => false), fling: o.fling || 1, t: 0, lots: [], awake: false, moved: false, heap: null, said: -9 });
     this.pos = [m[3], m[7], m[11]];
-    this.base = min(m[7], World.height(m[3], m[11])); // it may lie upside down
+    this.base = min(m[7], World.height(m[3], m[11], m[7])); // it may lie upside down
     this.q0 = Wreck.turn(m, s);
     this.x = new Float32Array(n * 3); // the middle of each part, in the world
     this.q = new Float32Array(n * 4); // and how it is turned
@@ -55,7 +55,7 @@ class Wreck {
       if (is.in[i]) this.lot[i] = -2;
     }
     let low = 9;
-    const L = Array.from({ length: n }, (_, i) => this.corners(i).map(p => [p[0], p[2], p[1] - World.height(p[0], p[2])]));
+    const L = Array.from({ length: n }, (_, i) => this.corners(i).map(p => [p[0], p[2], p[1] - World.height(p[0], p[2], m[7])]));
     for (const P of L) for (const p of P) low = min(low, p[2]);
     for (const P of L) this.foot.push(P.filter(p => p[2] < max(0, low) + 0.05));
     this.B = is.b.map(b => ({ a: b[0], b: b[1], h: b[2], h0: b[2], p: this.at(b[3], b[4], b[5]) })); // each where it was when it was whole
@@ -149,7 +149,7 @@ class Wreck {
   // the height of the ground there, for the first who asks
   soil(k) {
     const N = WRECK.N;
-    return (this.heap[k] = this.ground[k] = World.height(this.ox + ((k % N) + 0.5) * WRECK.cell, this.oz + (floor(k / N) + 0.5) * WRECK.cell));
+    return (this.heap[k] = this.ground[k] = World.height(this.ox + ((k % N) + 0.5) * WRECK.cell, this.oz + (floor(k / N) + 0.5) * WRECK.cell, this.base + 0.1));
   }
   pile(i) {
     const c = this.X(i),
@@ -574,6 +574,7 @@ class Wreck {
       up = true;
       if (l.held) continue; // it goes where it is put
       l.t += dt;
+      World.ref = this.low = l.x[1] - 0.2; // the floor under this piece
       this.hard = null;
       for (let i = 0; i < n; i++) this.move(l, h);
       for (const a of l.at) this.carry(l, a);
@@ -583,6 +584,7 @@ class Wreck {
         this.blow(b.p, [0, 1, 0], b.hard, 0.45, true);
       } else if (l.rest > 0.3) for (const i of l.parts) this.pile(i);
     }
+    if (G.player) World.ref = G.player.pos[1];
     this.awake = up;
     this.act.still = !up;
     this.act.loose = up; // its parts go many ways: no one movement is that of its pixels
