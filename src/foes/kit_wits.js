@@ -298,6 +298,127 @@ const Feud = {
     return true;
   },
 };
+// ───────── Lurk: something has made a noise over there, or he has got away in the dark. The cunning do not go and look. They go behind something near by,
+// make themselves small, and wait for whoever comes. Three metres off it creaks, so that whoever listens has his moment
+const Lurk = {
+  begins(f) {
+    const m = f.mind, h = m.hunt;
+    if (m.lurked || !h || !h.p || m.te.cunning < 0.5 || (f.mass || 1) > 1.7 || f.lurks === false) return false;
+    m.lurked = true; // it makes up its mind once
+    if (random() > 0.75 * m.te.cunning) return false;
+    const p = f.pos;
+    let best = null, bd = 6;
+    for (let i = 0; i < 14; i++) {
+      const a = i * 0.45 * (i % 2 ? 1 : -1) + yawOf(p, h.p) + 1.2, d = 1.5 + (i % 5) * 0.8, x = p[0] + sin(a) * d, z = p[2] + cos(a) * d, y = World.height(x, z, p[1]);
+      if (World.walk(x, z, p[1]) > -0.3 || abs(y - p[1]) > 0.5) continue;
+      const [u, v] = World.collide(x, z, f.r, -1e9, 1e9, p[1]);
+      if (hyp(u - x, v - z) > 0.05) continue;
+      // where nobody who comes from there can see it
+      if (World.through([h.p[0], h.p[1] + 1.4, h.p[2]], [x, y + 0.7, z]) >= 1) continue;
+      if (d < bd) (bd = d), (best = [x, y, z]);
+    }
+    if (!best) return false;
+    m.lurk = { p: best, from: h.p.slice(), t: rnd(9, 15), said: 0 };
+    m.hunt = null;
+    return true;
+  },
+  step(f, dt) {
+    const m = f.mind, l = m.lurk, w = f.want, p = G.player;
+    m.alert = clamp(m.alert, 0.15, 0.6); // it knows what it is waiting for, and does not start up at every step
+    const d = dist2(l.p, f.pos), e = dist2(p.pos, f.pos), there = d < 0.5 || l.there;
+    if (!there) {
+      const a = yawOf(f.pos, l.p), v = f.speed.walk * 0.9 * smooth(1.8, 0.4, abs(wrapA(a - f.yaw))) * min(1, d + 0.2);
+      w.yaw = a;
+      w.turn = 1;
+      w.x = sin(a) * v;
+      w.z = cos(a) * v;
+      if (f.stuck > 0.6) l.there = 1;
+    } else {
+      l.there = 1;
+      w.yaw = yawOf(f.pos, l.from);
+      w.turn = 0.6;
+    }
+    f.low_ = there ? 1 : 0; // Walkers and Beasts make themselves small (Creature.legs3)
+    if (there && !l.said && e < 4.6) (l.said = 1), Snd.play('creakWood', { p: f.pos, v: 0.35, r: 1.3 });
+    if ((there && e < 3 && !p.dead) || e < 1.4) {
+      m.lurk = null;
+      f.low_ = 0;
+      f.rouse(true);
+      m.cool = 0.12;
+      m.drive = 1.35;
+      Bus.emit('lurked', { foe: f });
+      return;
+    }
+    if ((l.t -= dt) > 0) return;
+    m.lurk = null;
+    f.low_ = 0;
+    m.alert = 0;
+  },
+};
+
+// ───────── Rounds: who lives in a place goes round in it. One leads, the others follow in file, and they may be of different kinds: a Mourner has always
+// walked in front of a choir. Points are taken only where one can go straight from the last of them
+const Rounds = {
+  list: [],
+  of: f => Rounds.list.find(r => r.who.includes(f)),
+  free: f => f.mind && !f.dead && !f.gone && !f.dormant && !f.far && !f.roused && f.state === 'calm' && !f.prey && !f.only,
+  // o: { far: metres, n: points, pace: metres a second, gap: metres from one to the next, end(r) }
+  start(who, o = {}) {
+    const f = who[0], way = [], far = o.far || 14;
+    let q = [f.home.x, World.height(f.home.x, f.home.z, f.home.y), f.home.z], a = random() * TAU;
+    if (!Chase.straight(f.pos, q) || who.some(o => this.of(o))) return null;
+    const s = random() < 0.5 ? 1 : -1;
+    for (let i = 0, tries = 0; i < (o.n || 6) && tries < 26; tries++) {
+      const d = rnd(3, 6.5), x = q[0] + sin(a) * d, z = q[2] + cos(a) * d, y = World.height(x, z, q[1]);
+      const ok = hyp(x - f.home.x, z - f.home.z) < far && World.walk(x, z, q[1]) < -0.7 && abs(y - q[1]) < 1.3 && Chase.straight(q, [x, y, z]);
+      const [u, v] = ok ? World.collide(x, z, 0.6, -1e9, 1e9, y) : [0, 0];
+      if (!ok || hyp(u - x, v - z) > 0.05) {
+        a += 1.1 * s;
+        continue;
+      }
+      way.push((q = [x, y, z]));
+      a += rnd(0.3, 1.1) * s;
+      i++;
+    }
+    if (way.length < 2) return null;
+    // and back the way they came
+    const r = { who, way: way.concat(way.slice(0, -1).reverse(), [[f.home.x, f.home.y, f.home.z]]), i: 0, t: 0, wait: 0, pace: o.pace || 0.8, gap: o.gap || 1.5, end: o.end };
+    this.list.push(r);
+    return r;
+  },
+  stop(r) {
+    this.list = this.list.filter(q => q !== r);
+    for (const f of r.who) if (this.free(f)) f.idleGo = [f.home.x, 0, f.home.z]; // and home, each of them
+    if (r.end) r.end(r);
+  },
+  // one of them, each frame it is calm. False when it is over
+  step(f, dt) {
+    const r = this.of(f);
+    if (!r) return false;
+    const w = f.want, n = r.who.indexOf(f);
+    if (!n) {
+      r.t += dt;
+      const q = r.way[r.i];
+      if (r.wait > 0) r.wait -= dt;
+      else if (dist2(q, f.pos) < 0.8 || f.stuck > 0.7) {
+        r.i++;
+        r.wait = random() < 0.35 ? rnd(1, 2.6) : 0;
+        f.stuck = 0;
+      }
+      r.who = r.who.filter((o, i) => !i || (this.free(o) && dist2(o.pos, f.pos) < 13));
+      if (r.i >= r.way.length || r.t > 200) return this.stop(r), false;
+    } else if (!this.free(r.who[0])) return this.stop(r), false;
+    const lead = n ? r.who[n - 1].pos : r.way[r.i], d = dist2(lead, f.pos), a = yawOf(f.pos, lead), turn = smooth(1.5, 0.4, abs(wrapA(a - f.yaw)));
+    const v = n ? clamp((d - r.gap - f.r) * 1.2, 0, max(r.pace * 1.6, f.speed.walk)) : r.wait > 0 ? 0 : r.pace;
+    w.yaw = r.wait > 0 && !n ? f.yaw + 0.5 * f.sway.n(9, 0.4) : a;
+    w.turn = 0.6;
+    w.x = sin(a) * v * turn;
+    w.z = cos(a) * v * turn;
+    return true;
+  },
+};
+Bus.on('frame', () => Rounds.list.length && (Rounds.list = Rounds.list.filter(r => Rounds.free(r.who[0]) || (r.end && r.end(r), false))));
+
 // ───────── two plans every mind has (kit_mind.js), for those who are made for them
 Object.assign(PLANS, {
   // It has had enough and runs: to a friend, if there is one within call, or to where it lives. There it gets its breath back, and its courage. Run into a
