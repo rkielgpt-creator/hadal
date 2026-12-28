@@ -842,7 +842,7 @@ class Abbess extends Foe {
         mx *= 0.2;
         mz *= 0.2;
       }
-      if (this.cool <= 0 && !p.dead && !G.cut && abs(this.ang()) < 0.8) this.think(d);
+      if (this.cool <= 0 && !p.dead && !G.cut && (abs(this.ang()) < 0.8 || this.hemmed(d))) this.think(d); // (abbess_rites.js)
       if (p.dead && !this.blessed && d < 9 && this.st > 0.8) {
         this.blessed = 1;
         this.set('bless');
@@ -904,6 +904,8 @@ class Abbess extends Foe {
         this.ev.go = 1;
         this.special(n);
       }
+      if (c.does) c.does(this, T, dt);
+      if (c.gown) mode = c.gown(T);
       if (n === 'plunge') {
         mode = T > 0.6 && T < 3.6 ? 'plunge' : 'rest';
         // her skirts go into the floor, one after another
@@ -1202,6 +1204,7 @@ class Abbess extends Foe {
     return vadd(g.swordP, qrot(g.swordQ, l || [0, 0, z]));
   }
   bite(c) {
+    if (c.bites) return c.bites(this, c);
     if (this.ev.hit) return;
     const p = G.player,
       a = c.claw ? this.rig.P[8] : this.staffAt(-0.3 - this.rig.slide),
