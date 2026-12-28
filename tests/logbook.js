@@ -72,14 +72,18 @@ const salvage = async () => {
     await visit(n);
     const mark = Logbook.mark(realm, n);
     check(mark?.kind === 'item', 'empty side chamber');
-    const offer = G.offers.find(o => o.p[0] === mark.x && o.p[2] === mark.z);
-    check(offer, 'no salvage offer');
-    checkSpot(offer.p);
-    const funds = Growth.nacre;
-    G.player.flask = G.player.maxFlask;
-    offer.run();
-    offer.run();
-    check(Growth.nacre === funds + 35 && !Logbook.mark(realm, n), 'double salvage');
+    const lies = Finds.all.find(o => o.p[0] === mark.x && o.p[2] === mark.z);
+    check(lies, 'nothing lies there');
+    checkSpot(lies.p);
+    const funds = Growth.nacre, P = G.player, jar = lies.id === 'flask';
+    G.combat = false;
+    G.put({ p: lies.p, yaw: site.yaw });
+    // a full flask leaves it where it is; else it comes to his hand by itself
+    P.flask = P.maxFlask;
+    if (jar) { step(60); check(Finds.all.includes(lies) && !n.flags.salvaged, 'taken without need'); P.flask = 1; }
+    step(60);
+    lies.take();
+    check(!Finds.all.includes(lies) && (jar ? P.flask === 2 : Growth.nacre === funds + 35) && !Logbook.mark(realm, n), 'double salvage');
     return n.id;
   }
 };

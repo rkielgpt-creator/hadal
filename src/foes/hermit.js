@@ -119,7 +119,7 @@ class Hermit extends Foe {
   hurt(d, poise, h) {
     this.hitT = 0.5;
     if (this.state === 'sleep') {
-      this.wake();
+      this.wake(true);
     }
     const bell = h.part === 'bell';
     if (bell) d *= 0.45;
@@ -197,7 +197,17 @@ class Hermit extends Foe {
       this.die();
     }
   }
-  wake() {
+  // struck: he has been hit before he moved
+  wake(struck) {
+    if (this.dead) return;
+    // a bell lies there. Then something under it moves a hand
+    const q = () => vmad([this.pos[0], this.pos[1] + 0.16, this.pos[2]], vnorm([G.player.pos[0] - this.pos[0], 0, G.player.pos[2] - this.pos[2]]), 1.02),
+      first = !struck && G.meet(this, {
+        omen: q, near: 1.5, omenS: 1.9, high: 2.9, riseS: 2.5, face: () => vadd(this.pos, [0, 1.35, 0]), faceR: 1.25, faceUp: -0.12, broad: 1.6, name: ['The Tolling Hermit', 'under the fallen bell'],
+        beats: [[0.35, () => (Snd.play('hermitIdle', { p: this.pos, v: 1.2 }), (this.hs.v += 0.9), FX.dust(q(), 6, 0.7))], [1.25, () => ((this.tx.v += 0.9), this.toll(0.7), FX.dust(q(), 10, 0.9))]],
+        stir: () => this.wake(true),
+      });
+    if (first) return;
     this.set('wake', 2.2);
     Snd.play('hermitWake', { p: this.pos });
     Snd.play('bell', { p: this.pos, r: 0.7, v: 1.1 });
@@ -284,7 +294,7 @@ class Hermit extends Foe {
         mx = -sin(a) * 1.0;
         mz = -cos(a) * 1.0;
       }
-      if (p.dead) {
+      if (p.dead || G.meeting) {
         mx = mz = 0;
       }
       tip = at(1.6 + sin(t * 1.3) * 0.3, 0.9 + 0.3 * sin(t * 2.1), 0.7 * sin(t * 0.9));

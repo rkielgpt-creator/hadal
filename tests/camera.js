@@ -7,6 +7,7 @@ const check = (ok, why) => {
 };
 window.STRICT = true;
 await boot();
+window.NOMEET = 1; // the first sight of a keeper has its own test (tests/meeting.js)
 Work.ms = 100;
 UI.start(true, 0, 112);
 step(510);

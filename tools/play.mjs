@@ -1,5 +1,5 @@
 // The real game on a phone-sized touch screen, played by a script, photographed as the player sees it: picture, HUD, words and buttons.
-//   node tools/play.mjs script.js [--size 393x852] [--safe 59,34,0] [--tier 1] [--px 260000] [--out shots/play] [--cols 4] [--each 220] [--seed 112] [--dpr 2] [--single]
+//   node tools/play.mjs script.js [--where parish] [--size 393x852] [--safe 59,34,0] [--tier 1] [--px 260000] [--out shots/play] [--cols 4] [--each 220] [--seed 112] [--dpr 2] [--single]
 // The script runs in the page after boot, with the game's own globals and these helpers:
 //   step(n)            n frames of the game, no picture        run(n, every)  n frames with a picture every so many, for what lives in the picture
 //   await snap('words')  a photograph of the page: they come together as one sheet (--out .jpg), or one by one with --single
@@ -15,7 +15,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; }, flag = k => { const i = A.indexOf('--' + k); return i >= 0 && !!A.splice(i, 1); };
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const [width, height] = opt('size', '393x852').split('x').map(Number), safe = opt('safe', width < height ? '59,34,0' : '0,21,59').split(',').map(Number);
-const tier = +opt('tier', 1), px = +opt('px', 260000), out = opt('out', 'shots/play'), cols = +opt('cols', width < height ? 4 : 2), each = +opt('each', width < height ? 220 : 440), seed = +opt('seed', 112), dpr = +opt('dpr', 2), single = flag('single');
+const where = opt('where', ''), tier = +opt('tier', 1), px = +opt('px', 260000), out = opt('out', 'shots/play'), cols = +opt('cols', width < height ? 4 : 2), each = +opt('each', width < height ? 220 : 440), seed = +opt('seed', 112), dpr = +opt('dpr', 2), single = flag('single');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   const file = path.resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
@@ -30,6 +30,7 @@ try {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: dpr }), cdp = await page.context().newCDPSession(page);
   page.on('pageerror', e => { failed = 1; console.log('page error:', (e.stack || e.message).slice(0, 600)); });
   page.on('console', m => { if (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) console.log('console:', m.text().slice(0, 500)); });
+  await page.addInitScript(w => (window.WHERE = w), where); // for the script: a region
   await page.addInitScript(s => {
     let seed = s;
     Math.random = () => { let x = (seed = (seed + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };

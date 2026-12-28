@@ -55,7 +55,7 @@ export function net(P, Q, at, look, far = null, mid = far) {
 }
 // loose triangles over places that all have a normal of their own. inside: a point they all turn their backs on, or else their normals say which way they face.
 // big: how many of them, from the first, are still there far off
-function faces(pts, tris, look, inside, big = tris.length) {
+export function faces(pts, tris, look, inside, big = tris.length) {
   const n = pts.length, m = { pos: Float32Array.from(pts.flatMap(p => p[0])), nrm: Float32Array.from(pts.flatMap(p => V.norm(p[1]))), col: new Float32Array(n * 4), mat: new Float32Array(n * 4), lay: new Uint8Array(n), scl: new Float32Array(n) };
   pts.forEach(([x, N, tag], i) => {
     const l = look(x, N, tag);

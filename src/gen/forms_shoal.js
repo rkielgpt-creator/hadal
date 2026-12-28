@@ -37,6 +37,7 @@ Forms.add('leviathan', {
     F.road(C, far, { w: 1.8, stairs: true });
     F.road(far, O, { w: 1.7 });
     F.road(C, tide, { w: 1.9 });
+    F.keep = [[...at(tb, 0), ...at(L, 0), 22], [x0, z0, ...at(tb, 0), 9]]; // the great view, and the road up to it
     F.knit(1);
     F.views = [{ at: at(tb - 6, 0), to: at(L, 0), half: 0.78, far: 88 }]; // what one sees on coming to oneself beside the lamp
     // her bones. Every rib is a quarter of a round 21 metres high: two and two they meet over the road
