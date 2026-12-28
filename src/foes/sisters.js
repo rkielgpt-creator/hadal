@@ -312,7 +312,7 @@ class Twolight extends Walker {
     G.bossBegin(o && !this.lit ? o : this);
     G.bossF.watch = max(G.bossF.passing ? 0 : -1.2, min(G.bossF.watch, SIS_PASS - 3));
     o?.rouse();
-    UI.note({ title: 'Strike the sister with the lamp', text: 'Roll out of the way when the lamp flies across.', secs: 7,
+    UI.note({ title: 'Strike the sister with the lamp', text: 'Roll out of the way when the lamp flies across.', secs: 7, now: true,
       valid: () => !this.dead && !this.gone && this.sister() && !G.player.dead });
   }
   // the lamp is about to leave her, or the line is being drawn: nobody starts anything
@@ -585,7 +585,7 @@ class Twolight extends Walker {
       Snd.play('sistersSnuffer', { p });
       Snd.play('snuff', { p, v: 0.7 });
       FX.dust(p, 9, 0.5, [0.05, 0.05, 0.055]);
-      UI.note({ title: 'Your lamp is out', text: 'Strike a flare to light it again.', secs: 5, valid: () => this.snuffed > 0 && !G.player.dead });
+      UI.note({ title: 'Your lamp is out', text: 'Strike a flare to light it again.', secs: 5, now: true, valid: () => this.snuffed > 0 && !G.player.dead });
     } else if (m.name === 'hook') {
       this.tow = { t: 0, dur: 0.3, to: 0.95 };
       Snd.play('sistersHook', { p: G.player.pos });

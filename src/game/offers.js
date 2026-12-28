@@ -38,7 +38,7 @@ Object.assign(G, {
     const o = this.useO;
     if (!o || !this.useA) return;
     if (!Snd.answers(this.useA)) Snd.play('ui', { v: 0.5 });
-    if (o.p && o.face !== false) this.player.yaw = yawOf(this.player.pos, o.p);
+    if (o.p && o.face !== false && dist2(o.p, this.player.pos) > 0.3) this.player.turnTowards(yawOf(this.player.pos, o.p), 0.5);
     o.run(o);
   },
   // ───── beacons. addBeacon({ id, p, yaw, name, node, s }) puts one anywhere. s: the piece of scenery that is its lamp, if the level has one;

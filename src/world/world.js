@@ -288,7 +288,9 @@ const World = {
           gx = this.walk(x + e, z) - this.walk(x - e, z),
           gz = this.walk(x, z + e) - this.walk(x, z - e),
           l = hypot(gx, gz) || 1,
-          m = min(d, 0.6); // never more than a step, whatever the ground says: a wrong answer must not fling anybody
+          // Where two pieces of ground meet, the distance to the edge may grow many times as fast as he walks: taken at its word it would throw him back
+          // and forth. Never more than a step in any case, whatever the ground says: a wrong answer must not fling anybody
+          m = min(d / max(1, l / (2 * e)), 0.6);
         x -= (gx / l) * m;
         z -= (gz / l) * m;
       } else break;

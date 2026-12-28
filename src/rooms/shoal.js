@@ -92,7 +92,9 @@ const Shoal = {
     // The road may turn back on itself. Only seal the mouth of the jaw,
     // never a whole latitude through the generated rooms.
     if (this.jaw) this.jaw.shut(this.beyond && !free);
-    G.zMin = free || this.beyond ? -1e9 : this.arena ? 77.5 : -4.5;
+    if (this.arena) this.sill = clamp(G.player.pos[2], this.sill || 72.5, 77.5);
+    else this.sill = 0;
+    G.zMin = free || this.beyond ? -1e9 : this.arena ? this.sill : -4.5;
   },
   tick(dt) {
     const p = G.player;

@@ -75,6 +75,7 @@ class Player {
     this.airY = 0;
     this.bite = 0;
     this.piv = 0;
+    this.turnT = 0;
     this.push = 0;
     this.want = 0;
     this.dir = yaw;
@@ -475,7 +476,13 @@ class Player {
     this.want = want;
     if (free || slow) {
       if (lk && !sprint) face = yawOf(this.pos, lk.pos);
-      else if (want > 0) face = this.dir;
+      else if (want > 0) {
+        face = this.dir;
+        if (free) this.turnT = 0; // he has thought better of it
+      } else if (free && this.turnT > 0) {
+        this.turnT -= dt;
+        face = this.turnY;
+      }
       const r = lk && !sprint ? 12 : lerp(10.5, 6.5, smooth(3, 6, s)) * (this.piv > 0 ? 1.7 : 1);
       this.turnTo(face, r, dt);
     }
@@ -485,6 +492,11 @@ class Player {
   turnTo(y, r, dt, cap = 17) {
     this.yv = damp(this.yv || 0, clamp(wrapA(y - this.yaw) * r, -cap, cap), 42, dt);
     this.yaw = wrapA(this.yaw + this.yv * dt);
+  }
+  // he turns to something, standing: s seconds at the most
+  turnTowards(y, s = 0.5) {
+    this.turnY = y;
+    this.turnT = s;
   }
   skid(s) {
     const g = World.height(this.pos[0], this.pos[2]);

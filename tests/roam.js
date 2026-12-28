@@ -1,0 +1,24 @@
+// MIN=20 REGION=kelp CLUMSY=0.5 SKILL=0.6 node tools/dry.mjs tests/roam.js --seed 7
+// Somebody plays for so many minutes on a phone-sized screen with real sticks and buttons (tests/kit/hands.js), and somebody else watches (tests/kit/watch.js).
+// REGION: where he starts (nothing: the opening as it is; shoal: beyond it). GOD=1: he is given his life back. It prints what cannot be, the most frequent first.
+const MIN = +(ENV.MIN || 10), SEED = +(ENV.WORLD || ENV.SEED || 112), size = (ENV.SIZE || '393x852').split('x').map(Number);
+[document.documentElement.cw, document.documentElement.ch] = size;
+await boot(); Work.ms = 100; Input.device('touch'); G.pause = async () => {};
+const W = eval(await (await fetch('tests/kit/watch.js')).text())({ skin: ENV.SKIN !== '0', trace: ENV.TRACE || '' });
+const H = eval(await (await fetch('tests/kit/hands.js')).text())({ skill: +(ENV.SKILL || 0.6), clumsy: +(ENV.CLUMSY || 0.4), seed: SEED, size });
+W.loud = 1; const log = [], told = new Set(); H.onStuck = (at, to) => W.say('gets stuck on a clear way', World.node?.tpl || G.region, 'at ' + at.map(v => v.toFixed(1)) + ' to ' + (to || []).map(v => (+v).toFixed(1)));
+UI.start(true, 0, SEED);
+if (ENV.REGION) { step(520); await App.follow; if (ENV.REGION === 'shoal') { G.kindle(G.beacons.find(b => b.id === 'shoal.first')); await G.followCurrent(); } else await G.travel(ENV.REGION, { land: true, seed: SEED }); await App.follow; }
+const rooms = new Set(), deaths = G.deaths; let quiet = 0;
+for (const e of ['kill', 'death', 'room', 'region', 'kindle', 'rest', 'hurt', 'boss', 'sever', 'riposte']) Bus.on(e, () => (H.did['* ' + e] = (H.did['* ' + e] || 0) + 1));
+Bus.on('room', e => e.node && rooms.add(G.region + ' ' + e.node.tpl)); const t0 = Date.now();
+// PROBE='196.9:js': what that says when the clock of the game gets there
+const [pt, ...pj] = (ENV.PROBE || '').split(':'); let probe = pj.length ? pj.join(':') : null;
+for (let i = 0; i < MIN * 3600; i++) {
+  if (probe && G.time >= +pt) { console.log('PROBE ' + JSON.stringify(eval(probe))); probe = null; }
+  H.frame(); if (ENV.GOD && G.player.hp < 40 && !G.player.dead) G.player.hp = G.player.maxHp;
+  if (!App.paused || Layer.top) step(1); if (App.paused && !Layer.top) App.paused = false;
+  if (i % 20 === 0) await wait(0); if (i % 600 === 0) { await App.follow; await Promise.all([...World.jobs.values()].map(j => j.catch(() => {}))); }
+  if (G.mode === 'title' || G.mode === 'end') { quiet++; if (quiet > 600) { quiet = 0; UI.start(true, 0, SEED + i); } }
+}
+return [`${MIN} min in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${rooms.size} kinds of room, ${G.deaths - deaths} deaths, ${H.stuck} times stuck, ${G.region}/${G.mode}`, JSON.stringify(H.did), 'sizes ' + JSON.stringify(W.grew.filter((_, i, a) => i === 0 || i === a.length - 1 || i === a.length >> 1)), W.report(+(ENV.MOST || 70))].join('\n');

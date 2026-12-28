@@ -69,7 +69,7 @@ const Dark = {
     p.stop(9);
     p.flareK = 0;
     Snd.play('cover', { p: p.pos });
-    Answer.tell('cover', 'Your lantern is covered', 'Foes see you much later now. Walk slowly, or they’ll hear you. Press the same button to uncover the lantern.');
+    Answer.tell('cover', 'Your lantern is covered', 'Foes see you much later now. Walk slowly, or they’ll hear you. Press the same button to uncover the lantern.', { now: true, wait: 5 });
     Bus.emit('dark', { on: true });
   },
   // how: 'strike', 'hurt' or whatever else brought it out

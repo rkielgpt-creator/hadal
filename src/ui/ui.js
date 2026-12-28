@@ -309,42 +309,74 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   // One message at a time. A notice waits for a free moment, then spends
   // its reading time only while visible. The same find refreshes one entry.
+  // In a fight nobody reads: a notice shows its title for a breath and the rest of it when things are calm. now: all of it at once, because
+  // the fight goes by it. wait: seconds of play it waits at the most. After that it is about something long past, and is dropped; again() then
+  // takes back that he has been told, so that he is told the next time.
   notices: [],
   clearWords() {
     this.sub(null);
     this.unhint();
     this.notices.length = 0;
     this.el.notes.innerHTML = '';
+    this.el.notes._q = null;
     this.placeTime = 0;
     for (const k of ['place', 'ban', 'name', 'big']) this.vis(k, 0);
   },
-  note({ icon = 'pearl', svg = '', title, text = '', secs = 4.5, valid }) {
+  note({ icon = 'pearl', svg = '', title, text = '', secs = 4.5, valid, now = false, wait = 45, again }) {
     const list = this.notices;
     const old = list.findIndex(q => q.title === title);
-    const q = { title, text, svg: svg || ico(icon), secs, valid };
+    const q = { title, text, svg: svg || ico(icon), secs, valid, wait, again, now: now || !text, brief: 2.2 };
     if (old >= 0) list[old] = q;
     else list.push(q);
     Story.firsts();
     this.showNote(0);
   },
+  // whatever has waited too long, or is no longer so, goes
+  sift(dt) {
+    const list = this.notices;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const q = list[i];
+      if (q.valid && !q.valid()) list.splice(i, 1);
+      else if (!q.full && (q.wait -= dt) <= 0) {
+        list.splice(i, 1);
+        if (q.again) q.again();
+      }
+    }
+    // nobody wants to stand and read four of them after a fight: the oldest that can be told again gives way
+    for (let i = 0; i < list.length && list.filter(q => !q.full).length > 2; i++)
+      if (!list[i].full && list[i].again) {
+        list.splice(i, 1)[0].again();
+        i--;
+      }
+  },
   showNote(dt) {
     const box = this.el.notes;
     const hidden = !!(this.S || (Opt.get('subs') && ((Story.run && !Story.run.told) || Story.soon())) || Layer.top || this.placeTime > 0 || G.cine || G.player?.dead);
-    if (box.hidden !== hidden) box.hidden = hidden;
+    if (G.mode === 'play' && !Layer.top) this.sift(dt);
+    const list = this.notices;
+    // the one on the screen has its time, then the next has its turn: in a fight those that cannot wait, and the bare titles of the others
+    let q = list[0];
+    if (G.combat && !hidden) {
+      q = list.find(q => q.now) || ((this.briefT = (this.briefT || 0) - dt) <= 0 && list.find(q => q.brief > 0)) || null;
+      if (q && !q.now && (q.brief -= dt) <= 0) (q = null), (this.briefT = 5); // and not one title after the other
+      else if (q && q.now && (q.secs -= dt) <= 0) list.splice(list.indexOf(q), 1), (q = null);
+    } else if (!hidden)
+      while (q && (q.secs -= dt) <= 0) {
+        list.shift();
+        q = list[0];
+        dt = 0;
+      }
+    const none = hidden || !q;
+    if (box.hidden !== none) box.hidden = none;
     if (hidden) return;
-    let q = this.notices[0];
-    while (q && ((q.valid && !q.valid()) || (q.secs -= dt) <= 0)) {
-      this.notices.shift();
-      q = this.notices[0];
-      dt = 0;
-    }
-    if (!q) box.innerHTML = '';
-    else if (!q.shown) {
-      q.shown = true;
-      this.tick('note');
-      box.innerHTML = '<div class="note">' + q.svg + '<b>' + esc(q.title) + '</b>' +
-        (q.text ? '<span>' + esc(q.text) + '</span>' : '') + '</div>';
-    }
+    const text = q && (q.now || !G.combat) ? q.text : '';
+    if (q && text === q.text) q.full = true;
+    if (box._q === q && box._t === text) return;
+    if (q && !q.shown) this.tick('note');
+    if (q) q.shown = true;
+    box._q = q;
+    box._t = text;
+    box.innerHTML = q ? '<div class="note">' + q.svg + '<b>' + esc(q.title) + '</b>' + (text ? '<span>' + esc(text) + '</span>' : '') + '</div>' : '';
   },
   // something picked up: relics speak for themselves, the rest is named here
   ITEM: {

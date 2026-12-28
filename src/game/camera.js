@@ -403,8 +403,13 @@ Object.assign(G, {
       c.spin = damp(c.spin, spin, 7, raw);
       c.yaw += c.spin * raw;
       if (c.recenter > 0 && p.state !== 'castO') {
-        c.recenter -= raw;
-        c.yaw = dampA(c.yaw, p.yaw, 12, raw);
+        // round behind him: it gathers way, comes to rest, and lets go as soon as the player looks about himself
+        const a = wrapA(p.yaw - c.yaw);
+        c.recenter = c.idle < 0.02 && abs(I.cx) > 0.004 ? 0 : c.recenter - raw;
+        c.sweep = damp(c.sweep || 0, clamp(a * 8, -7, 7), 13, raw);
+        c.yaw += c.sweep * raw;
+        if (abs(a) < 0.015) c.recenter = 0;
+        if (c.recenter <= 0) c.sweep = 0;
       }
     }
     if (p.sp > 5) fov += 0.06;

@@ -1,0 +1,90 @@
+10 min in 233 s, 16 kinds of room, 0 deaths, 0 times stuck, shoal/play
+{"* room":39,"lock":18,"cast":16,"heavy":104,"turn":9,"roll":48,"atk":330,"flare":67,"* riposte":16,"* kill":22,"* hurt":19,"heal":11,"* sever":5,"use Dare: one on the chain, for 90 nacre":1,"use Knock":1,"layer parley.in":20,"use Take it up":1,"blur":3,"pause":4,"layer scr.held":6,"use Choose a path":1,"layer veil.directions":1,"* boss":2,"* death":1,"layer veil.in":2,"* region":1,"use Light the beacon":1,"* kindle"
+sizes [{"spots":0,"offers":3,"later":0,"foes":0,"surf":2,"trails":1,"flames":45,"actors":7,"cloths":3,"live":1,"Shader":166,"Program":82,"Texture":61,"Framebuffer":40,"VertexArray":300,"Buffer":374,"Renderbuffer":1},{"spots":9,"offers":11,"later":0,"foes":7,"surf":5,"trails":6,"flames":511,"actors":33,"cloths":3,"live":5,"Shader":176,"Program":87,"Texture":71,"Framebuffer":41,"VertexArray":1228,"Buffer":894,"Renderbu
+  69x   230f  skin torn long | mourner mourner  57.41 m for 0.160, bones 10,56 calm  [parish parish.ropewalk#3 at 41.0,1.7,83.3 t69.2 ]
+   8x    50f  eye inside a thing | walk  r 1.1 top 3.2  [shoal at -0.5,0.3,5.0 t452.6 ]
+   5x     9f  skin torn long | ebb:part() {
+    for (let i = 0; i < 3; i++) if (this.haul[i].gone < 0) this.snap(i);
+    this.cuts = 3;
+    this.phase2 = true;
+    this.now = this.self;
+    this.self.begin(this.yaw);
+    this.skiff.t = 0;
+  } ebb_sleeve  0.35 m for 0.035, bones 7,104 recover/swing  [parish parish.lair#15 at 208.1,0.0,377.8 t354.7 ]
+   4x    35f  eye inside a thing | fight  r 0.95 top 3.5  [shoal at -1.8,0.2,42.6 t568.2 ]
+   4x     4f  skin torn long | gleaner dead gleaner  0.47 m for 0.069, bones 42,41 die/drum  [parish parish.aisle#1 at -0.8,0.5,57.4 t410.9 ]
+   4x  2445f  notices pile up | 5  A violet lamp, One on the chain, Pearl-bearing, Swing the anchor first, Riptide  [parish parish.square#6 at 104.7,0.8,136.4 t139.7 ]
+   4x    13f  skin torn long | mourner dead mourner  53.27 m for 0.146, bones 10,56 die/shoveoff  [parish parish.nave#11 at 147.9,0.5,303.1 t271.2 ]
+   3x     5f  skin torn long | gleaner gleaner  0.54 m for 0.105, bones 96,62 calm  [parish parish.aisle#1 at -3.2,-0.1,46.5 t398.2 ]
+   3x     3f  turns round in a frame | hero move  2.15 rad from move  [parish parish.refuge#4 at 42.2,0.8,133.9 t100.3 ]
+   3x     9f  the eye jumps | ripo finish  1.27 m  [parish parish.nave#11 at 146.3,0.5,302.1 t261.5 ]
+   3x     7f  the eye jumps | move  1.87 m  [parish parish.tideclock#9 at 125.9,0.2,270.6 t215.8 ]
+   3x    11f  the eye spins | move  32.8 rad/s  [parish parish.tideclock#9 at 125.9,0.2,270.6 t215.8 ]
+   2x     7f  the eye jumps | move finish  3.47 m  [shoal at -0.9,0.2,39.9 t567.3 ]
+   2x  1483f  notices pile up | 6  A violet lamp, One on the chain, Pearl-bearing, Swing the anchor first, Riptide, It’s about to throw that  [parish parish.square#6 at 106.3,0.8,138.0 t144.2 ]
+   2x    12f  jumps | chorister:treble attack/dart  0.72 m in a frame from attack/dart (it is at 0.8,0.2,42.8)  [shoal at -1.0,0.2,39.8 t566.2 ]
+   2x     2f  one sound piled up | snuff  4 and more in a frame  [parish parish.nets#13 at 178.4,0.2,343.7 t299.4 ]
+   2x     2f  one sound piled up | breakCandle  4 and more in a frame  [parish parish.nets#13 at 178.4,0.2,343.7 t299.4 ]
+   2x     2f  the lesson flickers | roll  6 in 3 s  [shoal at 1.9,0.2,18.4 t474.6 ]
+   1x     4f  the eye jumps | L1 finish  2.49 m  [parish parish.aisle#1 at -7.6,0.5,50.7 t37.0 ]
+   1x     1f  one sound piled up | strikeWood  4 and more in a frame  [parish parish.aisle#1 at 1.4,0.6,53.7 t54.4 ]
+   1x     1f  the hero is out of the picture | move  0.16,-2.37  [parish parish.organ#2 at 27.7,0.1,90.8 t86.1 ]
+   1x   288f  notices pile up | 7  A violet lamp, One on the chain, Pearl-bearing, Swing the anchor first, Riptide, It’s about to throw that, One more drink of light  [parish parish.square#6 at 104.6,0.8,142.4 t156.6 ]
+   1x     1f  turned away from him in a fight | chorister:tenor  1.84  [parish parish.loose#8 at 77.3,1.8,207.5 t182.1 ]
+   1x     3f  the eye jumps | roll finish  0.92 m  [parish parish.loose#8 at 78.0,1.8,207.5 t184.0 ]
+   1x     3f  sunk | chorister:treble attack/dart  -0.28 m (it is at 79.4,1.2,207.4)  [parish parish.loose#8 at 78.0,1.8,207.3 t184.0 ]
+   1x     6f  the eye jumps | ripoD finish  1.78 m  [parish parish.nets#13 at 176.0,0.3,343.2 t295.1 ]
+   1x     1f  turns round in a frame | hero kindle  2.59 rad from move  [shoal at 1.0,0.3,1.0 t445.3 ]
+   1x     1f  the prompt flickers | Light the beacon  6 in 2 s  [shoal at 1.0,0.3,1.0 t445.3 ]
+   1x     1f  the eye jumps | kindle  0.73 m  [shoal at 1.2,0.3,0.8 t447.6 ]
+   1x     1f  the eye spins | kindle  10.3 rad/s  [shoal at 1.2,0.3,0.8 t447.6 ]
+   1x     1f  turns round in a frame | hero kneel  1.40 rad from move  [shoal at -0.2,0.3,5.0 t452.6 ]
+   1x    30f  eye inside a thing | scene  r 1.1 top 3.2  [shoal at -0.2,0.3,5.0 t452.6 ]
+   1x     1f  the hero is out of the picture | rise  -0.19,-1.30  [shoal at 0.1,0.3,5.2 t453.6 ]
+   1x     1f  skin torn long | hermit hermit  0.38 m for 0.051, bones 17,20,22 sleep  [shoal at 1.2,0.0,17.3 t502.7 ]
+   1x   110f  jumps | chorister:tenor down  0.40 m in a frame from down (it is at 0.8,0.2,27.1)  [shoal at 0.2,0.2,29.4 t541.7 ]
+   1x    63f  off the ground there is | chorister:tenor down  1.28 m out (it is at -4.5,-0.2,30.9)  [shoal at -0.1,0.2,29.4 t544.0 ]
+   1x     1f  turns round in a frame | chorister:tenor rise  2.19 rad from down (it is at -3.0,0.1,31.1)  [shoal at -0.4,0.2,30.1 t545.1 ]
+TRACE
+jumps | chorister:tenor down  shoal at 0.2,0.2,29.4 t541.7 
+541.678 down 0.02 p -0.02,0.17,27.12 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.53 fall 1 astray hero 0.25,0.17,29.36
+541.695 down 0.02 p 0.37,0.16,27.07 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.92 fall 1 astray hero 0.25,0.17,29.36
+541.711 down 0.02 p 0.77,0.16,27.09 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -3.18 fall 1 astray hero 0.25,0.17,29.36
+541.728 down 0.02 p 1.16,0.17,27.20 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.77 fall 1 astray hero 0.25,0.17,29.36
+541.745 down 0.02 p 1.53,0.18,27.37 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.38 fall 1 astray hero 0.25,0.17,29.36
+541.761 down 0.02 p 1.85,0.17,27.61 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.02 fall 1 astray hero 0.25,0.17,29.36
+541.778 down 0.02 p 2.12,0.14,27.90 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.70 fall 1 astray hero 0.25,0.17,29.36
+541.795 down 0.02 p 2.34,0.09,28.23 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.43 fall 1 astray hero 0.25,0.17,29.36
+541.811 down 0.02 p 2.50,0.04,28.59 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.22 fall 1 astray hero 0.25,0.17,29.36
+541.828 down 0.02 p 2.59,-0.03,28.95 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.06 fall 1 astray hero 0.25,0.17,29.36
+541.845 down 0.02 p 2.63,-0.10,29.31 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.96 fall 1 astray hero 0.25,0.17,29.36
+541.861 down 0.02 p 2.61,-0.12,29.67 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.92 fall 1 astray hero 0.25,0.17,29.36
+541.878 down 0.02 p 2.54,-0.11,30.01 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.94 fall 1 astray hero 0.25,0.17,29.36
+541.895 down 0.02 p 2.42,-0.10,30.34 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.00 fall 1 astray hero 0.25,0.17,29.36
+541.911 down 0.02 p 2.25,-0.09,30.65 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.12 fall 1 astray hero 0.25,0.17,29.36
+541.928 down 0.02 p 2.03,-0.09,30.93 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.29 fall 1 astray hero 0.25,0.17,29.36
+541.945 down 0.02 p 1.77,-0.09,31.17 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.50 fall 1 astray hero 0.25,0.17,29.36
+541.961 down 0.02 p 1.48,-0.09,31.38 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.76 fall 1 astray hero 0.25,0.17,29.36
+541.978 down 0.02 p 1.16,-0.04,31.54 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.05 fall 1 astray hero 0.25,0.17,29.36
+541.995 down 0.02 p 0.82,0.01,31.65 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.37 fall 1 astray hero 0.25,0.17,29.36
+542.011 down 0.02 p 0.46,0.05,31.70 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.72 fall 1 astray hero 0.25,0.17,29.36
+542.028 down 0.02 p 0.10,0.06,31.71 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -3.09 fall 1 astray hero 0.25,0.17,29.36
+542.045 down 0.02 p -0.26,0.07,31.65 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -3.05 fall 1 astray hero 0.25,0.17,29.36
+542.061 down 0.02 p -0.60,0.09,31.54 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.69 fall 1 astray hero 0.25,0.17,29.36
+542.078 down 0.02 p -0.92,0.11,31.38 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.34 fall 1 astray hero 0.25,0.17,29.36
+542.095 down 0.02 p -1.21,0.13,31.18 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.02 fall 1 astray hero 0.25,0.17,29.36
+542.111 down 0.02 p -1.46,0.14,30.93 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.72 fall 1 astray hero 0.25,0.17,29.36
+542.128 down 0.02 p -1.68,0.16,30.65 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.45 fall 1 astray hero 0.25,0.17,29.36
+542.145 down 0.02 p -1.86,0.18,30.34 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.22 fall 1 astray hero 0.25,0.17,29.36
+542.161 down 0.02 p -2.00,0.19,30.00 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.02 fall 1 astray hero 0.25,0.17,29.36
+542.178 down 0.02 p -2.08,0.18,29.63 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.88 fall 1 astray hero 0.25,0.17,29.36
+542.195 down 0.02 p -2.11,0.17,29.26 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.79 fall 1 astray hero 0.25,0.17,29.36
+542.211 down 0.02 p -2.07,0.16,28.88 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.76 fall 1 astray hero 0.25,0.17,29.36
+542.228 down 0.02 p -1.97,0.16,28.50 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.80 fall 1 astray hero 0.25,0.17,29.36
+542.245 down 0.02 p -1.81,0.17,28.15 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -0.90 fall 1 astray hero 0.25,0.17,29.36
+542.261 down 0.02 p -1.60,0.17,27.83 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.07 fall 1 astray hero 0.25,0.17,29.36
+542.278 down 0.02 p -1.33,0.17,27.55 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.29 fall 1 astray hero 0.25,0.17,29.36
+542.295 down 0.02 p -1.01,0.16,27.32 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.57 fall 1 astray hero 0.25,0.17,29.36
+542.311 down 0.02 p -0.67,0.17,27.14 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -1.89 fall 1 astray hero 0.25,0.17,29.36
+542.328 down 0.02 p -0.30,0.17,27.02 yaw 1.44 v 0.00,0.00 push 0.00,0.00 walk -2.24 fall 1 astray hero 0.25,0.17,29.36
+exit 0

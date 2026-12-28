@@ -151,6 +151,7 @@ class SaintEbb extends Foe {
       title: 'Break his chains',
       text: 'Throw your anchor at Saint Ebb. Each throw breaks a chain, and for a moment he can’t defend himself.',
       secs: 6,
+      now: true,
       valid: () => G.bossF === this && !this.phase2 && !this.dead && !G.player.dead,
     });
   }

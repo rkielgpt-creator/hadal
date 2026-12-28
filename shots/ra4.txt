@@ -1,0 +1,73 @@
+15 min in 305 s, 11 kinds of room, 1 deaths, 0 times stuck, vents/play
+{"* room":58,"lock":26,"use Ring Corrow’s bell":1,"layer parley.in":53,"layer scr.by":7,"heavy":83,"turn":9,"roll":30,"cast":38,"* hurt":22,"atk":232,"flare":68,"heal":17,"* riposte":11,"* kill":22,"use Read":10,"layer veil.reading":10,"use Knock":1,"* sever":2,"use Choose a path":3,"layer veil.directions":3,"blur":4,"pause":3,"layer scr.held":8,"use Sit down with Wick":2,"use Take it up":1,"use Light the beacon":1,"
+sizes [{"spots":0,"offers":4,"later":0,"foes":0,"surf":2,"trails":1,"flames":8,"actors":7,"cloths":3,"live":1,"Shader":166,"Program":82,"Texture":61,"Framebuffer":40,"VertexArray":301,"Buffer":362,"Renderbuffer":1},{"spots":10,"offers":26,"later":0,"foes":0,"surf":4,"trails":1,"flames":48,"actors":7,"cloths":3,"live":8,"Shader":172,"Program":85,"Texture":71,"Framebuffer":40,"VertexArray":1150,"Buffer":857,"Renderbuff
+  14x   146f  eye inside a thing | walk  r 1.19 top 2.4  [vents vents.moulds#1 at -5.2,0.0,54.4 t64.6 ]
+   9x     9f  turns round in a frame | hero move  3.05 rad from move  [vents vents.canteen#6 at 4.1,1.0,135.0 t751.0 ]
+   9x    69f  the eye spins | move  33.1 rad/s  [vents vents.weighbridge#3 at 19.3,1.4,99.4 t469.6 ]
+   8x    47f  the eye jumps | move  2.27 m  [vents vents.weighbridge#3 at 7.3,1.3,85.8 t688.4 ]
+   8x    38f  jumps | chorister:treble attack/dart  0.72 m in a frame from attack/dart (it is at -21.0,2.4,168.9)  [vents vents.tip#7 at -17.6,1.1,167.7 t766.0 ]
+   4x    84f  eye inside a thing | fight  r 1.15 top 2.2  [vents vents.moulds#1 at 2.7,0.0,56.0 t527.3 ]
+   4x    12f  the eye jumps | move finish  3.59 m  [vents vents.chimneys#2 at 48.5,0.2,49.7 t337.3 ]
+   3x     3f  the hero is out of the picture | move  -0.58,-1.24  [vents vents.scrap#4 at -33.3,0.1,71.2 t102.2 ]
+   3x    29f  sunk | hero move  -0.45 m  [vents vents.tip#7 at -30.4,1.9,180.0 t190.3 ]
+   2x     5f  the eye jumps | ripo finish  1.38 m  [vents vents.scrap#4 at -49.7,0.0,79.4 t86.9 ]
+   2x     3f  turns round in a frame | chorister:treble rise  2.01 rad from down (it is at -20.6,1.1,169.9)  [vents vents.tip#7 at -18.6,1.0,171.1 t812.9 ]
+   2x    14f  jumps | chorister:tenor attack/lunge  0.54 m in a frame from attack/lunge (it is at -19.9,1.0,173.3)  [vents vents.tip#7 at -20.5,1.1,169.9 t815.4 ]
+   2x     2f  turns round in a frame | hollow rise  1.89 rad from down (it is at -12.6,0.1,56.5)  [vents vents.moulds#1 at -9.9,0.1,56.7 t545.0 ]
+   2x     2f  turns round in a frame | hero kneel  1.56 rad from move  [vents vents.canteen#6 at 6.9,1.0,131.7 t742.0 ]
+   1x     1f  skin torn long | chorister:treble dead choir  0.30 m for 0.042, bones 4,5 die  [vents vents.tip#7 at -27.0,2.7,170.5 t166.3 ]
+   1x     2f  sunk | hero L1  -0.26 m  [vents vents.tip#7 at -23.0,2.2,174.3 t250.0 ]
+   1x     1f  the eye jumps | castW finish  0.78 m  [vents vents.chimneys#2 at 45.5,0.2,52.5 t322.2 ]
+   1x     2f  the eye jumps | ripoS finish  3.41 m  [vents vents.chimneys#2 at 48.6,0.2,48.9 t335.8 ]
+   1x     1f  turns round in a frame | hero kindle  2.68 rad from move  [vents vents.canteen#6 at 10.4,1.0,132.4 t455.4 ]
+   1x     1f  the hero is out of the picture | castW  0.62,-3.47  [vents vents.weighbridge#3 at 20.8,1.4,104.5 t471.7 ]
+   1x     1f  skin torn long | chorister:treble dead choirTreble  0.29 m for 0.040, bones 5,4 die/claw  [vents vents.chimneys#2 at 45.5,0.2,48.2 t510.1 ]
+   1x     1f  the eye jumps | ripoB finish  1.44 m  [vents vents.moulds#1 at -7.6,0.1,56.6 t536.0 ]
+   1x     9f  eye inside a thing | scene  r 0.65 top 5.0  [vents vents.canteen#6 at 6.7,1.0,131.9 t743.1 ]
+   1x    21f  sunk | chorister:tenor fight  -0.29 m (it is at -22.7,1.8,173.1)  [vents vents.tip#7 at -17.6,1.1,166.3 t769.4 ]
+   1x     1f  the eye spins | rise  10.1 rad/s  [vents vents.canteen#6 at 10.0,1.0,133.1 t788.2 ]
+   1x   100f  jumps | chorister:treble down  0.42 m in a frame from down (it is at -13.1,1.0,169.6)  [vents vents.tip#7 at -14.3,1.0,171.6 t808.7 ]
+   1x     1f  the eye jumps | L1 finish  4.58 m  [vents vents.runners#9 at -117.0,0.9,172.7 t854.3 ]
+TRACE
+jumps | chorister:treble attack/dart  vents vents.chimneys#2 at 45.9,0.2,52.5 t322.9 
+322.896 attack/dart 0.72 p 47.48,0.16,47.90 yaw -0.33 v 0.00,0.00 push 0.00,0.00 walk -3.14 fall 0 hero 45.89,0.15,52.50
+322.913 attack/dart 0.74 p 47.39,0.16,47.88 yaw -0.33 v 0.00,0.00 push 0.00,0.00 walk -3.14 fall 0 hero 45.89,0.15,52.50
+322.929 attack/dart 0.75 p 47.21,0.16,47.85 yaw -0.33 v 0.00,0.00 push 0.00,0.00 walk -3.16 fall 0 hero 45.89,0.15,52.50
+322.946 attack/dart 0.77 p 46.90,0.17,47.87 yaw -0.33 v 0.00,0.00 push 0.00,0.00 walk -3.25 fall 0 hero 45.89,0.15,52.50
+322.963 attack/dart 0.79 p 46.56,0.17,47.97 yaw -0.33 v 0.00,0.00 push 0.00,0.00 walk -3.45 fall 0 hero 45.89,0.15,52.50
+322.979 attack/dart 0.80 p 46.34,0.17,48.09 yaw -0.33 v 0.00,0.00 push 0.00,0.00 walk -3.63 fall 0 hero 45.89,0.15,52.50
+322.996 attack/dart 0.82 p 46.31,0.17,48.11 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.66 fall 0 hero 45.89,0.15,52.50
+323.013 attack/dart 0.84 p 46.30,0.17,48.11 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.67 fall 0 hero 45.89,0.15,52.50
+323.029 attack/dart 0.85 p 46.30,0.17,48.11 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.67 fall 0 hero 45.89,0.15,52.50
+323.046 attack/dart 0.87 p 46.30,0.17,48.12 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.67 fall 0 hero 45.89,0.15,52.50
+323.063 attack/dart 0.89 p 46.29,0.17,48.12 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.68 fall 0 hero 45.89,0.15,52.50
+323.079 attack/dart 0.90 p 46.29,0.17,48.12 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.68 fall 0 hero 45.89,0.15,52.50
+323.096 attack/dart 0.92 p 46.28,0.17,48.13 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.69 fall 0 hero 45.89,0.15,52.50
+323.113 attack/dart 0.94 p 46.28,0.17,48.13 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.69 fall 0 hero 45.89,0.15,52.50
+323.129 attack/dart 0.95 p 46.27,0.17,48.13 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.70 fall 0 hero 45.89,0.15,52.50
+323.146 attack/dart 0.97 p 46.27,0.17,48.14 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.70 fall 0 hero 45.89,0.15,52.50
+323.163 attack/dart 0.99 p 46.26,0.17,48.14 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.71 fall 0 hero 45.89,0.15,52.50
+323.179 attack/dart 1.00 p 46.26,0.17,48.14 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.71 fall 0 hero 45.89,0.15,52.50
+323.196 attack/dart 1.02 p 46.26,0.17,48.14 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.71 fall 0 hero 45.89,0.15,52.50
+323.213 attack/dart 1.04 p 46.27,0.17,48.13 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.69 fall 0 hero 45.89,0.15,52.50
+323.229 attack/dart 1.05 p 46.28,0.17,48.10 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.66 fall 0 hero 45.89,0.15,52.50
+323.246 attack/dart 1.07 p 46.29,0.17,48.05 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.60 fall 0 hero 45.89,0.15,52.50
+323.263 attack/dart 1.09 p 46.32,0.17,47.98 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.52 fall 0 hero 45.89,0.15,52.50
+323.279 attack/dart 1.10 p 46.34,0.17,47.90 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.43 fall 0 hero 45.89,0.15,52.50
+323.296 attack/dart 1.12 p 46.37,0.18,47.81 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.33 fall 0 hero 45.89,0.15,52.50
+323.313 attack/dart 1.14 p 46.41,0.18,47.71 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.22 fall 0 hero 45.89,0.15,52.50
+323.329 attack/dart 1.15 p 46.44,0.18,47.61 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -3.10 fall 0 hero 45.89,0.15,52.51
+323.346 attack/dart 1.17 p 46.48,0.18,47.49 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.98 fall 0 hero 45.89,0.15,52.51
+323.363 attack/dart 1.19 p 46.52,0.18,47.38 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.85 fall 0 hero 45.90,0.15,52.52
+323.379 attack/dart 1.20 p 46.56,0.18,47.26 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.71 fall 0 hero 45.90,0.15,52.52
+323.396 attack/dart 1.22 p 46.60,0.18,47.14 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.58 fall 0 hero 45.91,0.15,52.53
+323.413 attack/dart 1.24 p 46.64,0.18,47.03 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.46 fall 0 hero 45.91,0.15,52.54
+323.429 attack/dart 1.25 p 46.67,0.18,46.91 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.33 fall 0 hero 45.91,0.15,52.54
+323.446 attack/dart 1.27 p 46.71,0.18,46.81 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.22 fall 0 hero 45.91,0.15,52.54
+323.447 attack/dart 1.27 p 46.71,0.18,46.80 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.22 fall 0 hero 45.91,0.15,52.54
+323.447 attack/dart 1.27 p 46.71,0.18,46.80 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.21 fall 0 hero 45.91,0.15,52.54
+323.448 attack/dart 1.27 p 46.71,0.18,46.80 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.21 fall 0 hero 45.91,0.15,52.54
+323.448 attack/dart 1.27 p 46.71,0.18,46.79 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.20 fall 0 hero 45.91,0.15,52.54
+323.449 attack/dart 1.27 p 46.71,0.18,46.79 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.20 fall 0 hero 45.91,0.15,52.54
+323.466 attack/dart 1.29 p 46.75,0.18,46.69 yaw -0.32 v 0.00,0.00 push 0.00,0.00 walk -2.10 fall 0 hero 45.91,0.15,52.54
+exit 0

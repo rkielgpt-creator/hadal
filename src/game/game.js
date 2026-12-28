@@ -156,7 +156,7 @@ const G = {
     const f = this.pickTarget();
     if (f) this.lockOn(f);
     else {
-      this.cam.recenter = 0.4;
+      this.cam.recenter = 0.9;
     }
   },
   // ───── set-up: once, with the hero's pack loaded

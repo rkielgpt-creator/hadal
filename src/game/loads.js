@@ -551,7 +551,7 @@ Object.assign(Load, {
       }
       if (L.phase === 'hang' && far < 9 && !G.did.loads && !G.cut && G.mode === 'play' && Opt.get('hints')) {
         G.did.loads = 1;
-        UI.note({ title: 'Something hangs overhead', text: 'Throw your anchor at it, and it comes down on whoever is underneath.', secs: 8, valid: () => G.did.loads === 1 });
+        UI.note({ title: 'Something hangs overhead', text: 'Throw your anchor at it, and it comes down on whoever is underneath.', secs: 8, wait: 20, valid: () => G.did.loads === 1, again: () => (G.did.loads = 0) });
       }
     }
   },

@@ -30,7 +30,7 @@ const Cling = {
     a.t = 60;
     l.held = true;
     this.list.push({ T, w, a, f, h, mesh, b, head, c: [A.pos[k], A.pos[k + 1], A.pos[k + 2]], n: vnorm([n[k], n[k + 1], n[k + 2]]), to: null, way: fxr(0, TAU), t: rnd(...CLING[a.kind].time), nip: rnd(0.15, 0.5), ph: fxr(0, TAU), off: qmul(qconj(l.q), w.Q(i)), snap: 0, wound: false });
-    if (f.hero && !G.did.bitten) Answer.tell('bitten', 'Something is biting you', 'Roll to shake it off.');
+    if (f.hero && !G.did.bitten) Answer.tell('bitten', 'Something is biting you', 'Roll to shake it off.', { now: true, wait: 4 });
     if (f.mind && !Soak.great(f)) f.bitten = min(CLING.fright[1], (f.bitten || 0) + CLING.fright[0]) * (f.heft ? 0.4 : 1);
     return true;
   },
