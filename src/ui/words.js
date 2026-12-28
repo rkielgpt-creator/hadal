@@ -21,7 +21,7 @@ Object.assign(UI, {
     const e = this.el.say;
     this.S = null;
     this.vis('say', 0);
-    if (!l || !l.text || !Opt.get('subs')) return;
+    if (!l || !l.text || !(Opt.get('subs') || l.force)) return;
     const [speaker, color] = this.WHO[l.who] || [l.who || '', ''];
     this.S = {
       line: l, name: l.name ?? speaker, t: 0, total: l.secs || l.dur || max(1.8, l.text.length / 14 + 0.6),

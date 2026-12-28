@@ -40,6 +40,7 @@ const who = () => G.bossF || G.foes.find(f => f.spot?.o.keeper && !f.dead);
 const keepers = async () => {
   if (G.bossF instanceof SaintEbb) { for (let i = 0; i < 3; i++) { G.bossF.onHook(); step(75); } for (let i = 0; i < 900 && !(G.bossF.phase2 && G.bossF.state === 'walk'); i++) step(1); }
   for (let i = 0, f; i < 40 && (f = who()); i++) { f.hurt(9999, 80, { heavy: 1, p: f.core(), dir: [0, 0, 1] }); G.player.hp = G.player.maxHp; step(90); }
+  for (let i = 0; i < 3000 && Scenes.now; i++) { step(1); if (Scenes.now && Scenes.now.held) G.skipCine(); } await wait(5); // how it ends: tests/scenes.js
   step(280);
 };
 await boot(); Work.ms = 100; G.pause = async () => {};

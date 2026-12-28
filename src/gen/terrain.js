@@ -245,7 +245,7 @@ function* terrainMesh(lat, ao, T) {
     ow = w >> 1;
   let cells = 0;
   for (let j = 0; j + 2 < d; j += 2) for (let i = 0; i + 2 < w; i += 2) {
-    const owner = lat.owner(i, j);
+    const owner = T.plain && D[(j + 1) * w + i + 1] > 3 ? -1 : lat.owner(i, j); // nobody sees where a plain ends
     own[(j >> 1) * ow + (i >> 1)] = owner;
     if (owner === k) cells++;
   }
@@ -253,7 +253,7 @@ function* terrainMesh(lat, ao, T) {
   // small squares where people walk and where the land bends sharply
   const fine = (i, j) => {
     const c = (j + 1) * w + i + 1;
-    if (D[c] < 5.5 && !lat.own) return true; // open land is only as fine as it is rough
+    if (D[c] < 5.5 && !lat.own && !T.plain) return true; // open land, or a plain (the Bight), is only as fine as it is rough
     const a = h[j * w + i],
       b = h[j * w + i + 2],
       e = h[(j + 2) * w + i],

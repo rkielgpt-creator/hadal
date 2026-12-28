@@ -761,7 +761,8 @@ class HeroMotion {
       shed = f && f.n === 'i_shed' && !m.foes;
     // face to face and nobody moving: something small, every few seconds
     const wait = m.fight && m.foes && !shed && s < 0.3 && !(m.want > 0.1) && !m.busy && this.fight > 0.9;
-    if (wait && (!f || f.guard)) {
+    if (f && f.set && (f.set = G.cut)) f.w = min(1, f.w + dt / 0.35); // a scene has asked for it
+    else if (wait && (!f || f.guard)) {
       this.idle += dt;
       if (!f && free && this.idle > (this.nextG || 2.5) && this.hurt < 0.3 && this.spent < 0.3) {
         const n = HWAITS.filter(x => !this.waits.includes(x)),
@@ -811,7 +812,7 @@ class HeroMotion {
   }
   startFidget(n, guard) {
     if (!HC[n]) return false;
-    this.fid = { c: HC[n], n, t: 0, w: 0, did: {}, guard };
+    this.fid = { c: HC[n], n, t: 0, w: 0, did: {}, guard, set: G.cut };
     if (guard) {
       this.waits = [n, ...this.waits].slice(0, 2);
       this.nextG = rnd(1.8, 4.5);
