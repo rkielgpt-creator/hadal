@@ -176,6 +176,7 @@ Object.assign(G, {
     if (c.weigh > 0) return;
     c.weigh = 0.14;
     const at = [p.pos[0], p.pos[1] + 1.5, p.pos[2]],
+      its = this.heartOf(c.who),
       cu = cos(up),
       zh = D * cu,
       was = c.hand,
@@ -196,8 +197,8 @@ Object.assign(G, {
       const hx = (at[0] - ex) * -fz + (at[2] - ez) * fx,
         hz = (at[0] - ex) * fx + (at[2] - ez) * fz;
       if (this.hidden(ex, at[1] + free * sin(up), ez, c.who)) cost += 1.2;
-      const tz = (c.who.pos[0] - ex) * fx + (c.who.pos[2] - ez) * fz,
-        apart = abs(((c.who.pos[0] - ex) * -fz + (c.who.pos[2] - ez) * fx) / max(tz, 0.3) - hx / max(hz, 0.3));
+      const tz = (its[0] - ex) * fx + (its[2] - ez) * fz,
+        apart = abs(((its[0] - ex) * -fz + (its[2] - ez) * fx) / max(tz, 0.3) - hx / max(hz, 0.3));
       cost += 0.8 * sat(1 - apart / (0.2 / max(hz, 0.3) + (0.5 * c.who.r) / max(tz, 0.3)));
       for (const f of near) {
         const ox = f.pos[0] - ex,
@@ -220,6 +221,14 @@ Object.assign(G, {
     c.wide = wide;
   },
   // how high f reaches as it stands: the top of what can be struck of it, looked up a few times a second
+  // where a creature is looked for: where it stands, or its heart, if that is somewhere else (a flood of candles has it anywhere in it)
+  heartOf(f) {
+    const q = f.core(), r = (f.r || 0.5) + 0.15, w = smooth(r, r + 0.6, hyp(q[0] - f.pos[0], q[2] - f.pos[2])), o = (this._heart = this._heart || [0, 0, 0]);
+    o[0] = lerp(f.pos[0], q[0], w);
+    o[1] = f.pos[1];
+    o[2] = lerp(f.pos[2], q[2], w);
+    return o;
+  },
   crownOf(f) {
     const c = this.cam;
     if (c.high && c.high.f === f && c.high.t > this.time) return c.high.y;
@@ -472,8 +481,9 @@ Object.assign(G, {
     let dist = (lk ? V.fight : V.walk) + min(n * 0.36, 1.1) + (swing ? (port ? 0.8 : 1.3) : 0),
       low = V.tilt[this.bossF ? 1 : 0] - 0.5 * c.climb;
     if (lk) {
-      const y = yawOf(p.pos, lk.pos),
-        d = dist2(p.pos, lk.pos),
+      const at = this.heartOf(lk),
+        y = yawOf(p.pos, at),
+        d = dist2(p.pos, at),
         tall = lk.tall || 0, // 0 about our size … 1 a keeper five metres high, and more for one who hangs from the roof
         away = smooth(2.4, 6, d), // a duel is seen from close by and low. Whoever has several to watch, or one far off, needs to see the ground between them
         up = (V.up + 0.07 * away) * (1 - 0.6 * tall) + min(n * 0.055, 0.15);
@@ -639,7 +649,7 @@ Object.assign(G, {
       // (or whoever lies at his feet, if that one is nearer)
       feet = max(Math.atan2(pos[1] - p.pos[1], flat), lk && dist2(lk.pos, p.pos) < 1.6 ? Math.atan2(pos[1] - lk.core()[1] + 0.12, max(0.35, dist2(pos, lk.core()))) : 0) - fov * 0.47 - up_ - c.tilt,
       over = up_ + c.tilt + fov * 0.5 * (lk ? V.top[0] : 0.5) - max(Math.atan2(p.pos[1] + 1.95 - pos[1], flat), lk ? Math.atan2(c.crown - pos[1], max(0.6, dist2(pos, lk.pos))) : -9);
-    c.keep = damp(c.keep || 0, p.sunk || c.fall > 0.3 ? 0 : clamp(max(deep, min(feet, over)), 0, 0.9), 12, raw);
+    c.keep = damp(c.keep || 0, p.sunk || c.fall > 0.3 ? 0 : clamp(max(lk ? min(deep, over + 0.15) : deep, min(feet, over)), 0, 0.9), 12, raw); // (whom he fights comes before his hips)
     if (c.keep < 1e-4) c.keep = 0;
     const lie = up_ + c.tilt + c.keep,
       cl = cos(lie);

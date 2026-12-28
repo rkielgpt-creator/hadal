@@ -93,9 +93,11 @@ class Program {
     ['a_pos', 'a_nrm', 'a_col', 'a_mat', 'a_bi', 'a_bw', 'i_a', 'i_b', 'i_c', 'i_d'].forEach((n, i) => gl.bindAttribLocation(this.p, i, n));
     gl.linkProgram(this.p);
     this.u = null;
+    this.fin = false;
   }
+  // Safari stands still for the answer until the card's own process has worked off all that was sent, so nobody asks again once it was yes
   done() {
-    return !caps.par || gl.getProgramParameter(this.p, caps.par.COMPLETION_STATUS_KHR);
+    return this.fin || (this.fin = !!this.u || !caps.par || !!gl.getProgramParameter(this.p, caps.par.COMPLETION_STATUS_KHR));
   }
   check() {
     if (this.u) return this;

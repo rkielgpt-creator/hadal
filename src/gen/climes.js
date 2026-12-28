@@ -200,3 +200,21 @@ class Dunes {
     return y > h ? h + (y - h) * k : h;
   }
 }
+
+// ───── ground that cooled in pillars: every six-sided cell of it is level, and as high as the land under its middle, by steps of `rise`. o: size (across a cell, metres), rise, jag: how much a cell
+// may differ from its neighbours, s: a seed of its own
+class Hexes {
+  constructor(shape, o = {}) {
+    Object.assign(this, { shape, size: 2.6, rise: 0.55, jag: 0.5, s: 0, fade: 5 }, o);
+    const b = shape.bb, r = this.fade;
+    this.bb = [b[0] - r, b[1] - r, b[2] + r, b[3] + r];
+  }
+  at(h, x, z) {
+    const d = this.shape.d(x, z);
+    if (d >= this.fade) return h;
+    // the cell a point lies in: the nearer of two shifted grids
+    const a = this.size, b = a * sqrt(3), x0 = Math.round(x / a) * a, z0 = Math.round(z / b) * b, x1 = (Math.floor(x / a) + 0.5) * a, z1 = (Math.floor(z / b) + 0.5) * b, one = (x - x0) ** 2 + (z - z0) ** 2 < (x - x1) ** 2 + (z - z1) ** 2, cx = one ? x0 : x1, cz = one ? z0 : z1,
+      big = gnoise(cx * 0.045 + this.s, cz * 0.045 - this.s) * 3.4 + gnoise(cx * 0.31 - this.s, cz * 0.31 + this.s) * this.jag * 2, y = Math.round((h + big * this.rise) / this.rise) * this.rise, k = d <= 0 ? 1 : 1 - smooth(0, this.fade, d);
+    return h + (y - h) * k;
+  }
+}

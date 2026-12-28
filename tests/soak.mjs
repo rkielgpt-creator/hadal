@@ -6,6 +6,8 @@
 //   --under 'hurt wounds,split carve'   for each of these functions, what it does with its time in the pictures in which it takes more than 3 ms
 //   --heap    afterwards a third of a minute more in which it is written down who makes the garbage: KB a picture by function, with those who called it (Chrome only)
 //   --arrays  counts the typed arrays that are made in play, which the garbage above does not know of, and names the lines that make most of them
+//   --work    a line for every ten seconds: script, what of it was work in small pieces (Work) and how much is still waiting, what was sent to the card, what lives; and at the
+//             end which jobs it was. --breath: every two minutes he reads something for five seconds (the queue runs empty)
 //   --webkit  in WebKit instead, the iPhone's own engine (far -t 25 ". tools/webkit.sh; node tests/soak.mjs kelp --webkit --prof"): its collector and its compilers. It does not say how
 //             much garbage there was; what no sample was taken in, the engine kept for itself (it collects, or puts new code in place)
 // Several regions run one after the other on one machine; better a machine for each: for r in shoal kelp parish vents; do far -t 12 "node tests/soak.mjs $r --prof" & done
@@ -15,7 +17,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.indexOf('--' + k), 1).length > 0, opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const wk = flag('webkit'), prof = flag('prof'), heap = flag('heap') && !wk, arrays = flag('arrays'), under = opt('under', '').split(',').filter(Boolean).map(x => [x, new RegExp('>' + x.replace(/ (\w+)$/, ' (\\S*/)?$1:'))]), report = flag('report'), mins = +opt('mins', 2.5), seed = +opt('seed', 112), tier = +opt('tier', 1), limit = +opt('limit', 8), top = +opt('top', 14), out = opt('json', ''), every = +opt('us', 250);
+const work = flag('work'), breath = flag('breath'), wk = flag('webkit'), prof = flag('prof'), heap = flag('heap') && !wk, arrays = flag('arrays'), under = opt('under', '').split(',').filter(Boolean).map(x => [x, new RegExp('>' + x.replace(/ (\w+)$/, ' (\\S*/)?$1:'))]), report = flag('report'), mins = +opt('mins', 2.5), seed = +opt('seed', 112), tier = +opt('tier', 1), limit = +opt('limit', 8), top = +opt('top', 14), out = opt('json', ''), every = +opt('us', 250);
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'))), want = A.length ? A : ['shoal', 'kelp', 'parish', 'vents'], PACE = 7.5;
 const { chromium, webkit } = createRequire(wk ? '/tmp/wk/x.js' : import.meta.url)('playwright');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
@@ -74,11 +76,36 @@ for (const region of want) {
   let calm = 0;
   const held = wk ? [holds()] : [];
   if (arrays) await page.evaluate(() => (SOAK_ARRAYS.on = 1));
+  if (work) {
+    await page.evaluate(() => {
+      const W = (window.SOAK_WORK = { by: {}, ms: 0, up: 0, ups: 0, buf: 0, tex: 0, vao: 0 }), { put, piece } = Work;
+      Work.put = function (j) {
+        j.lab ||= ((new Error().stack || '').split('\n').map(l => /(\w+)\.js[^\d]*:(\d+)/.exec(l) || /(\w+)\.js:(\d+)/.exec(l)).filter(m => m && !/^(work|soak)$/.test(m[1]))[0] || ['?', '?', 0]).slice(1, 3).join(':');
+        return put.call(this, j);
+      };
+      Work.piece = function () {
+        const j = this.q[0], t = performance.now(), r = piece.call(this), d = performance.now() - t;
+        if (j) { const b = (W.by[j.lab] ||= { n: 0, ms: 0, most: 0 }); b.n++; b.ms += d; b.most = Math.max(b.most, d); W.ms += d; }
+        return r;
+      };
+      const P = WebGL2RenderingContext.prototype, bytes = (k, f) => { const o = P[k]; gl[k] = function (...a) { W.up += f(a) || 0; W.ups++; return o.apply(this, a); }; };
+      bytes('bufferData', a => (typeof a[1] === 'number' ? 0 : a[4] ? a[4] * (a[1].BYTES_PER_ELEMENT || 1) : a[1] && a[1].byteLength));
+      bytes('bufferSubData', a => (a[4] ? a[4] * (a[2].BYTES_PER_ELEMENT || 1) : a[2] && a[2].byteLength));
+      for (const k of ['texImage2D', 'texSubImage2D', 'texSubImage3D', 'compressedTexSubImage3D', 'compressedTexSubImage2D']) bytes(k, a => { const d = a[a.length - 1]; return d && d.byteLength ? d.byteLength : 0; });
+      for (const [k, w] of [['Buffer', 'buf'], ['Texture', 'tex'], ['VertexArray', 'vao']]) for (const [q, d] of [['create', 1], ['delete', -1]]) { const o = P[q + k]; gl[q + k] = function (x) { W[w] += d; return o.call(this, x); }; }
+    });
+    console.log('  sec  half  95%  most | work ms a picture, waiting | sent KB a picture | + buffers textures arrays | nodes foes');
+  }
   for (let done = 0; done < mins * 3600; ) {
     if (prof) await begin();
     if (prof && wk) await page.evaluate(() => window.SOAK(40)); // (to be watched makes WebKit begin with its compiled code anew)
-    const n = Math.min(prof ? 900 : 3600, mins * 3600 - done), got = await page.evaluate(n => window.SOAK(n), n);
+    const n = Math.min(prof ? 900 : work ? 600 : 3600, mins * 3600 - done), got = await page.evaluate(n => window.SOAK(n), n);
     done += n;
+    if (work) {
+      const m = got.frames.map(q => q.spans.reduce((s, x) => s + x[1] - x[0], 0)).sort((a, b) => a - b), w = await page.evaluate(() => { const W = SOAK_WORK, r = { ...W, by: 0, q: Work.q.length, wait: Work.waiting, live: World.live.size, foes: G.foes.length }; W.ms = W.up = W.ups = 0; return r; });
+      console.log(`  ${String(done / 60).padStart(4)} ${m[m.length >> 1].toFixed(1).padStart(5)} ${m[Math.floor(m.length * 0.95)].toFixed(1).padStart(5)} ${m[m.length - 1].toFixed(0).padStart(4)}  | ${(w.ms / n).toFixed(2)} ms, ${w.q}+${w.wait} | ${(w.up / n / 1024).toFixed(1)} in ${(w.ups / n).toFixed(1)} | ${w.buf} ${w.tex} ${w.vao} | ${w.live} ${w.foes}`);
+      if (breath && done % 7200 === 0) console.log('  he reads for five seconds; still waiting after them: ' + (await page.evaluate(async () => { const e = performance.now() + 5000; while (performance.now() < e) await new Promise(r => setTimeout(r, 20)); SOAK_WORK.ms = 0; return Work.q.length + Work.waiting; })));
+    }
     if (wk) held.push(holds());
     const pace = got.pace, f = got.frames.map(q => ({ ms: (q.spans.reduce((s, x) => s + x[1] - x[0], 0) * PACE) / Math.max(PACE * 0.7, pace), raw: q.spans.reduce((s, x) => s + x[1] - x[0], 0), pace, ...q }));
     F.push(...f);
@@ -112,6 +139,7 @@ for (const region of want) {
       long.push({ ms: q.ms, raw: q.raw, n: done - n + i, say: q.say, way, self: [...m.self].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x, w]) => x.replace(/ \S*\/(\w+):(\d+)$/, ' $1:$2') + ' ' + w.toFixed(1)) });
     }
   }
+  if (work) console.log('  jobs, ms in all, pieces, longest: ' + (await page.evaluate(() => Object.entries(SOAK_WORK.by).sort((a, b) => b[1].ms - a[1].ms).slice(0, 14).map(([k, b]) => `${k} ${b.ms.toFixed(0)} ${b.n} ${b.most.toFixed(0)}`).join('; '))));
   const did = await page.evaluate(() => [JSON.stringify(window.SOAK_HANDS.did), App.err || '', G.region + '/' + G.mode]);
   const ms = F.map(q => q.ms).sort((a, b) => a - b), at = q => ms[Math.min(ms.length - 1, Math.floor(ms.length * q))], n = l => F.filter(q => q.ms > l).length, made = F.filter(q => q.made >= 0).map(q => q.made).sort((a, b) => a - b), paces = F.map(q => q.pace).sort((a, b) => a - b);
   console.log(`\n${region}: ${F.length} pictures, machine ${(paces[paces.length >> 1] / PACE).toFixed(2)}; script ms: half ${at(0.5).toFixed(1)}, 95% ${at(0.95).toFixed(1)}, 99% ${at(0.99).toFixed(1)}, 99.9% ${at(0.999).toFixed(1)}, worst ${at(1).toFixed(1)}; over ${limit}: ${n(limit)}, over 12: ${n(12)}, over 16: ${n(16)}, over 25: ${n(25)}; garbage KB a picture: half ${((made[made.length >> 1] || 0) / 1024).toFixed(0)}, mean ${(made.reduce((x, y) => x + y, 0) / (made.length || 1) / 1024).toFixed(0)}`);

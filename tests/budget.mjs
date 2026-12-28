@@ -308,7 +308,7 @@ async function BUDGET(o) {
         if (drawn && Program.flush) Program.flush();
         calls++;
         if (o.who) { const at = k + ' ' + line(); blame('calls', 1, at); this_[at] = (this_[at] || 0) + 1; }
-        if (/^(get(?!Extension)|is(?!Context)|check|clientWait|finish)/.test(k) || (k === 'readPixels' && !bound[gl.PIXEL_PACK_BUFFER])) { asks++; if (o.who) blame('asks', 1, k + ' ' + line()); }
+        if (/^(get(?!Extension)|is(?!Context)|check|clientWait|fenceSync|finish)/.test(k) || (k === 'readPixels' && !bound[gl.PIXEL_PACK_BUFFER])) { asks++; if (o.who) blame('asks', 1, k + ' ' + line()); }
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
         else if (drawn || k === 'blitFramebuffer') { if (open) open.drawn ||= Program.cur ? Program.cur.name + (o.who ? ' ' + line() : '') : k; if (drawn) return combo(k, a); }
         else if (k === 'clear' && open && !open.drawn) { if (a[0] & gl.DEPTH_BUFFER_BIT) open.loadD = 0; if (a[0] & gl.COLOR_BUFFER_BIT) open.loadC = 0; }

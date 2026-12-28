@@ -345,6 +345,13 @@ class Tamsin extends Beast {
   }
   rouse(sudden) {
     if (this.roused) return;
+    // she is at work, and only then looks up
+    const m = this.moulds[0],
+      first = !sudden && G.meet(this, {
+        omen: () => vadd(m ? m.p : this.pos, [0, 0.9, 0]), near: 2.1, omenS: 1.9, high: 3.6, riseS: 2.6, face: () => vadd(this.headP(), [0, -0.12, 0]), faceR: 0.95, faceUp: -0.1, name: ['Tamsin', 'the Bellfounder'],
+        stir: () => this.rouse(false),
+      });
+    if (first) return;
     super.rouse(sudden);
     G.bossBegin(this);
     // the one she was filling will have to do as it is

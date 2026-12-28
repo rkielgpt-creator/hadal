@@ -17,6 +17,8 @@
 
 A scene is `G.cine`. The head of the file says what it consists of.
 
+The first sight of a keeper is made of four pictures by `G.meet` (`src/game/meeting.js`), once in a descent. A new keeper says what is in them (`omen`, `high`, `face`, `name`) and calls it at the top of its own beginning; whoever is struck first begins at once. Ondrel has a scene of her own (`src/rooms/shoal_arrival.js`). Tests that stage a keeper by hand set `window.NOMEET`.
+
 ## What it needs to know
 
 - **A creature**: `caps()`. The top of the highest one is how far up the picture has to reach, with a margin of 8%. `r` is how wide it is, and `tall` lets the eye go farther back. A creature must not use the name `sheer`: that is how far it is seen through (`a.sheer` on each of its actors).

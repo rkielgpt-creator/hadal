@@ -1049,7 +1049,8 @@ const Lying = {
     const { q, N } = this;
     if (!q) return;
     if (this.sync) {
-      if (gl.clientWaitSync(this.sync, 0, 0) === gl.TIMEOUT_EXPIRED && ++this.late < 60) return;
+      // asked five pictures later and every fifth from then on: a question stands still until the card's process has worked off all that was sent before it
+      if (++this.late % 5 || (gl.clientWaitSync(this.sync, 0, 0) === gl.TIMEOUT_EXPIRED && this.late < 60)) return;
       gl.deleteSync(this.sync);
       this.sync = null;
       if (this.late >= 60) return;
