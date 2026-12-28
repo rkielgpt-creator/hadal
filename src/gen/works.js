@@ -86,6 +86,34 @@ Object.assign(RoomCtx.prototype, {
   },
 });
 
+// Plain pieces, for grammars that build for themselves: c.works.beam(…) and so on, all in the room's own coordinates, points as [x, y, z] with y above its level.
+// mat: a word of STUFF (wood worn dark stone pale iron rope green weed bone) or a material of your own, tint: how bright. o: options of Mason (jit, soft, taper, ao, up, no),
+// far: true if it is to be seen from afar as well, world: true if the points are in the coordinates of the world
+const RAW = {
+  // a timber or a stone from a to b, w and h half thick
+  beam(a, b, w, h, mat = 'wood', tint = 1, o = {}) {
+    return this.push({ t: 'raw', f: 'beam', P: [a, b], a: [w, h], mat, tint, o });
+  },
+  // a block round p with half sizes [across, up, along], turned by yaw
+  box(p, h, yaw = 0, mat = 'stone', tint = 1, o = {}) {
+    return this.push({ t: 'raw', f: 'box', P: [p], h, yaw, mat, tint, o });
+  },
+  // something round along points; r: one thickness or one for each point, n sides
+  tube(P, r, n = 6, mat = 'dark', tint = 1, o = {}) {
+    return this.push({ t: 'raw', f: 'tube', P, a: [r, n], mat, tint, o });
+  },
+  // a flat piece with corners [[x, z], …] whose top is at y, or slopes from y at its first corners to y2 at its last two (a roof), t thick. walk: one can stand on it
+  plate(pts, y, t = 0.2, mat = 'wood', tint = 1, o = {}) {
+    return this.push({ t: 'raw', f: 'plate', P: pts.map(p => [p[0], y, p[1]]), y, y2: o.y2, th: t, mat, tint, o });
+  },
+  // what cannot be walked through, without anything to see: from a to b ([x, z]), standing at y, h high, r half as thick
+  wall(a, b, y, h, r = 0.15, o = {}) {
+    return this.push({ t: 'raw', f: 'wall', P: [[a[0], y, a[1]], [b[0], y, b[1]]], h, r, o });
+  },
+  solid(x, z, r, lo, top, mat = 'wood') {
+    return this.push({ t: 'raw', f: 'solid', P: [[x, lo, z]], r, top, mat, o: {} });
+  },
+};
 // what each kind is made of, until its own builder says more: board, beam, rail
 const WORK_KIND = {
   // mat: what it is to a blow (MATTER), step: how it sounds underfoot (TREAD in audio/score.js)
@@ -129,6 +157,10 @@ class Works {
         this.way(o, y0);
         continue;
       }
+      if (o.t === 'raw') {
+        this.raw(o, y0);
+        continue;
+      }
       if (o.t === 'lantern') {
         const [x, z] = o.world ? [o.x, o.z] : [this.site.wx(o.x, o.z), this.site.wz(o.x, o.z)];
         (this.lit = this.lit || []).push([[x, (o.world ? 0 : y0) + o.y, z], o.drop]);
@@ -165,6 +197,46 @@ class Works {
     yield;
     for (const l of this.lifts) this.buildLift(l);
     for (const s of this.swings) this.buildSwing(s);
+  }
+  // ───── plain pieces somebody else has thought out (RAW)
+  raw(o, y0) {
+    const w = o.world || o.o.world, X = p => (w ? p : [this.site.wx(p[0], p[2]), y0 + p[1], this.site.wz(p[0], p[2])]), P = o.P.map(X), turn = w ? 0 : this.site.n.yaw, M = this.at(P[0][0], P[0][2]), T = this.T, m = typeof o.mat === 'string' ? T[o.mat] || T.wood : o.mat, dy = w ? 0 : y0,
+      deck = kind => {
+        const name = o.o.name || '';
+        let d = this.list.find(d => d.raw && d.kind === kind && d.name === name);
+        const K = WORK_KIND[kind];
+        if (!d) this.list.push((d = { id: this.list.length, kind, name, mat: K.mat, step: K.step, raw: 1 }));
+        return d;
+      }, kind = WORK_KIND[o.o.kind] ? o.o.kind : { stone: 'stone', pale: 'stone', iron: 'iron', bone: 'bone' }[o.mat] || 'plank';
+    if (o.f === 'wall') return void this.walls.push({ x0: cm(P[0][0]), z0: cm(P[0][2]), x1: cm(P[1][0]), z1: cm(P[1][2]), y0: cm(P[0][1]), y1: cm(P[1][1]), h: o.h, r: o.r, k: deck(kind).id, wall: 1, firm: 1 });
+    if (o.f === 'solid') return void this.solid(P[0][0], P[0][2], o.r, P[0][1], dy + o.top, o.mat);
+    const go = () => {
+      M.paint(m, o.tint, T.green, o.o.moss || 0);
+      if (o.f === 'beam') M.beam(P[0], P[1], ...o.a, o.o.up ? { ...o.o, up: [o.o.up[0] * cos(turn) + o.o.up[2] * sin(turn), o.o.up[1], o.o.up[2] * cos(turn) - o.o.up[0] * sin(turn)] } : o.o);
+      else if (o.f === 'tube') M.tube(P, ...o.a, o.o);
+      else if (o.f === 'box') {
+        const a = o.yaw + turn;
+        M.box(P[0], [cos(a), 0, -sin(a)], [sin(a), 0, cos(a)], [0, 1, 0], [o.h[0], o.h[2], o.h[1]], o.o);
+      }
+    };
+    if (o.f === 'plate') {
+      const pts = P.map(p => [p[0], p[2]]);
+      // a slope goes from the first edge to the one opposite
+      let g = [dy + o.y, 0, 0];
+      if (o.y2 !== undefined) {
+        const n = pts.length, a = v3.mix([...pts[0], 0], [...pts[1], 0], 0.5), b = v3.mix([...pts[n - 1], 0], [...pts[n - 2], 0], 0.5), dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, k = (o.y2 - o.y) / L;
+        g = [dy + o.y - k * (a[0] * dx + a[1] * dz), k * dx, k * dz];
+      }
+      const f = (x, z) => g[0] + g[1] * x + g[2] * z;
+      if (o.o.walk) this.plate({ t: o.th, d: deck(kind), own: [] }, pts, g);
+      if (o.o.seen === false) return;
+      const up = this.faceUp(pts), draw = () => (M.paint(m, o.tint, T.green, o.o.moss || 0), M.plate(up, f, o.th, o.o));
+      draw();
+      if (o.o.far) M.far(draw);
+      return;
+    }
+    go();
+    if (o.o.far) M.far(go);
   }
   // ───── ways up and down that are not floors
   way(o, y0) {
