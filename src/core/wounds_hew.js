@@ -57,8 +57,8 @@ const Hew = {
       d = thin ? clamp(th < 0.03 ? th + 0.012 : 0.05, 0.024, 0.06) : min(clamp(w.D * 1.25 + 0.012 * k, 0.026, 0.085), th * 0.5),
       // (a large body is made of large pieces of skin: the notch has to be larger than one of them)
       e = this.grain(h, w),
-      as = max(clamp((0.042 + 0.55 * w.D) * (0.8 + 0.25 * k), 0.034, 0.1), min(0.15, e * 1.2)),
-      at = max(clamp(w.L * 1.05 + 0.02, as * 1.15, 0.2), min(0.24, e * 1.7));
+      as = max(clamp((0.05 + 0.6 * w.D) * (0.8 + 0.28 * k), 0.04, 0.12), min(0.15, e * 1.2)),
+      at = max(clamp(w.L * 1.15 + 0.03, as * 1.15, 0.22), min(0.24, e * 1.7));
     if (d < 0.014) return null;
     return { c: c.slice(), n: n.slice(), s, t: t.slice(), az: 2 * d, z0: d, as: as / 0.866, at: at / 0.866, lean: clamp(w.lean || 0, -0.9, 0.9), d, sd: w.seed * 50, th, thin };
   },

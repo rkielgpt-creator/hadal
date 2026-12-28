@@ -1525,6 +1525,7 @@ if (typeof Wounds !== 'undefined')
     lining: [0.36, 0.2, 0.13],
     tough: 1,
     parts: [
+      { id: 'crown', mesh: 1, bone: 5, dry: true, near: 0.34, hp: 15 },
       { id: 'armR', bone: 11, hp: 46 },
       { id: 'armL', bone: 7, hp: 34 },
       { id: 'legL', bone: 15, hp: 40 },

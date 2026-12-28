@@ -331,7 +331,9 @@ GORE.f += `
   N=normalize(vR*Nf);
   // From where the player stands a cut is a few pixels in a dark room. So what is newly laid open gives a little light back by itself, more of it the further off one is, and less
   // as it dries; from near by it is only lit
-  if(sk!=2&&uSw.z<=0.)wEm+=alb*(1.-metal)*mix(.05,.34,smoothstep(1.4,4.2,dist))*(1.-.45*old);
+  if(sk!=2&&uSw.z<=0.){float far=smoothstep(1.4,4.2,dist);wEm+=alb*(1.-metal)*mix(.05,.34,far)*(1.-.45*old);
+   // and whoever has a light of his own in him (INSIDE.own) shows it there
+   if(sk==1||sk==3){vec4 ow=gt(int(uGC.w),11),ov=gt(int(uGC.w),12);if(ow.w>0.)wEm+=alb*ow.rgb*(sk==1?mix(.5,1.5,far):.4)*max(.1,1.+ov.x*2.*(textureLod(uCau,vec2(uT*ov.y,float(uGR)*.37),0.).b-.5))*(1.-.6*old);}}
   // the light that is taken as white
   if(uSw.w>0.){vec3 df=alb*(1.-metal)*uSw.w,am=mix(uAmbD,uAmbU,N.y*.5+.5);float vs=visAt(vP+Ng*.25),nl=dot(N,uL),lw=dot(uLC,vec3(.333));wEm+=df*(max(scW(am),-am*.9)*(.18+.82*vs)*ao);
    if(nl>-.2){float s0=shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy);if(s0>0.)wEm+=df*max(scW(uLC),-uLC*.9)*s0*cookie(vP)*sat01(nl*.8+.2)*.32;}}

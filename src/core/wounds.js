@@ -991,7 +991,10 @@ class Hide {
         w.br *= e;
         w.run = w.runTo = w.run * e;
         if (w.W < 0.002) w.on = false;
+        const g = w.gash;
+        if (g) Gash.drop(this, w);
         w.write();
+        if (g && this.foe) BodyParts.opens(this.foe, this, w); // smaller now, and built anew
       }
     if (k >= 1 && !this.k) {
       this.on = false;
