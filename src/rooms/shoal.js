@@ -192,11 +192,18 @@ const Shoal = {
           dd: 2.1,
         };
       },
+      skip: Opt.get('risen')
+        ? () => {
+            G.later.length = 0;
+            if (p.state === 'kneel') p.start('rise', 10);
+          }
+        : null,
       end: () => {
         G.cut = false;
         UI.bars(false);
         UI.hud(true);
         this.stage = 0;
+        Opt.set('risen', 1);
       },
     };
     G.after(0.3, () => UI.say('One night, the sea rose into the sky and stayed there.', 2.9));

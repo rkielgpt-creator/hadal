@@ -49,7 +49,7 @@
     if (b && !moved) {
       const d = hypot(p[0] - b.p[0], p[2] - b.p[2]), dy = abs(p[1] - b.p[1]), v = d / max(dt, 1e-4);
       if (dt > 1e-3) W.max[id + ' ' + o.state] = max(W.max[id + ' ' + o.state] || 0, round(v * 10) / 10);
-      if (d > (o.astray ? 1.2 : air ? 0.6 : o.state === 'attack' ? 0.8 : 0.34)) say('jumps', id + ' ' + st, d.toFixed(2) + ' m in a frame from ' + b.s, d);
+      if (d > (o.astray ? 1.2 : air ? 0.6 : o.state === 'attack' ? 0.8 : o === G.player && o.clip ? 0.5 : 0.34)) say('jumps', id + ' ' + st, d.toFixed(2) + ' m in a frame from ' + b.s, d);
       if (dy > 0.36 && !air) say('jumps up or down', id + ' ' + st, dy.toFixed(2) + ' m from ' + b.s, dy);
       const t = abs(wrapA(o.yaw - b.y)); if (t > 0.7 && !/^(rise|down)$/.test(o.state) && b.s !== 'down') say('turns round in a frame', id + ' ' + st, t.toFixed(2) + ' rad from ' + b.s, t);
     }
@@ -75,7 +75,7 @@
     }
     for (const f of G.foes) {
       if (f.far || f.dormant || f.gone) { was.delete(f); continue; }
-      const id = name(f), air = !!(f.air || f.aloft || f.sunk || f.flying || f.slung || /slung|thrown|leap|jump|hang|hung|intro|emerge|fly|fall|climb|swing|hauled|spit/.test(f.state)) || !!(f.keeper && f.y > 0.3);
+      const id = name(f), air = !!(f.air || f.airs || f.aloft || f.sunk || f.flying || f.slung || /slung|thrown|leap|jump|hang|hung|intro|emerge|fly|fall|climb|swing|hauled|spit/.test(f.state)) || !!(f.keeper && f.y > 0.3);
       body(f, id, dt, air);
       if (!f.dead && !REST.test(f.state) && lasts(id + (f.spot ? G.spots.indexOf(f.spot) : ''), 'state ' + f.state, true, 14, dt)) say('a state that does not end', id + ' ' + f.state);
       const wk = 'w' + (f.spot ? G.spots.indexOf(f.spot) : id);
@@ -95,8 +95,8 @@
       else {
         const g = World.height(e[0], e[2], e[1]); if (e[1] < g + 0.02) say('eye in the ground', G.cine ? 'scene' : p.state, (g - e[1]).toFixed(2) + ' m', g - e[1]);
         for (const s of World.blockers(e[0], e[2], 1)) if (hypot(e[0] - s[0], e[2] - s[1]) < s[2] * 0.85 && s.top !== undefined && e[1] < s.top && s[2] > 0.25) { say('eye inside a thing', G.cine ? 'scene' : p.lock ? 'fight' : 'walk', 'r ' + s[2] + ' top ' + s.top.toFixed(1), s[2]); break; }
-        const n2 = v => (+v).toFixed(2), rc = G.rc; (W.diary = W.diary || []).push(`${G.time.toFixed(3)} eye ${e.map(n2)} yaw ${n2(G.cam.yaw)} spin ${n2(G.cam.spin)} d ${n2(G.cam.d)} side ${n2(G.cam.side)} climb ${n2(G.cam.climb)} him ${p.pos.map(n2)} ${p.state}${rc ? ' rc ' + n2(rc.t) + ' D ' + n2(rc.D || 0) : ''}${G.cine ? ' cine' : ''}${p.lock ? ' lock ' + name(p.lock) : ''}`); if (W.keep > 0) { if (!--W.keep) (W.eyes = W.diary.slice()), (W.diary = []); } else if (W.diary.length > 14) W.diary.shift();
-        const old = W.n_eye || 0; W.n_eye = [...seen].reduce((a, [k, q]) => a + (/^the eye (jumps|spins)|^eye inside|^eye in the/.test(k) && (!trace || new RegExp(trace).test(k)) ? q.n : 0), 0); if (trace && W.n_eye > old && !(W.keep > 0) && !W.eyes) W.keep = 16;
+        const n2 = v => (+v).toFixed(2), rc = G.rc; (W.diary = W.diary || []).push(`${G.time.toFixed(3)} eye ${e.map(n2)} yaw ${n2(G.cam.yaw)} spin ${n2(G.cam.spin)} d ${n2(G.cam.d)} side ${n2(G.cam.side)} pitch ${n2(G.cam.pitch)} climb ${n2(G.cam.climb)} tilt ${n2(G.cam.tilt)} f ${G.cam.f.map(n2)} him ${p.pos.map(n2)} ${p.state}${rc ? ' rc ' + n2(rc.t) + ' D ' + n2(rc.D || 0) : ''}${G.cine ? ' cine' : ''}${p.lock ? ' lock ' + name(p.lock) : ''}`); if (W.keep > 0) { if (!--W.keep) (W.eyes = W.diary.slice()), (W.diary = []); } else if (W.diary.length > 34) W.diary.shift();
+        const old = W.n_eye || 0; W.n_eye = [...seen].reduce((a, [k, q]) => a + (/^the eye (jumps|spins)|^eye inside|^eye in the|^the hero is out/.test(k) && (!trace || new RegExp(trace).test(k)) ? q.n : 0), 0); if (trace && W.n_eye > old && !(W.keep > 0) && !W.eyes) W.keep = 16;
         if (W.eye && !moved && !G.cine && !W.cine) { const d = vdist(e, W.eye); if (d > 0.7) say('the eye jumps', p.state + (G.rc ? ' finish' : ''), d.toFixed(2) + ' m', d); const t = abs(wrapA(G.cam.yaw - W.yaw)) / max(G.raw, 1e-3); if (t > 9) say('the eye spins', p.state, t.toFixed(1) + ' rad/s', t); }
         W.eye = e.slice(); W.yaw = G.cam.yaw; W.cine = !!G.cine;
         if (free && !p.dead && !G.cine && !G.rc) { const v = m4pt(R.cam.VP, c), out = v[3] <= 0 || abs(v[0]) > 0.96 || abs(v[1]) > 0.96; if (lasts('hero', 'outside', out, 0.4, dt)) say('the hero is out of the picture', p.state, v.slice(0, 2).map(q => q.toFixed(2)) + ''); }

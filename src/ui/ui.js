@@ -263,11 +263,18 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.unhint();
     const e = this.el.big;
     e.className = 'dead off';
-    e.innerHTML = LET('You drowned') + (line ? `<p>${esc(line)}</p>` : '');
+    e.innerHTML = LET('You drowned') + (line ? `<p>${esc(line)}</p>` : '') + `<small>${Input.touch ? 'Tap to go on' : 'Press any button to go on'}</small>`;
+    e.onpointerdown = () => G.hurry();
     void e.offsetWidth;
     e.classList.remove('off');
-    setTimeout(() => this.vis('big', 0), 4300);
+    clearTimeout(this.gt);
+    this.gt = setTimeout(() => this.vis('big', 0), 4300);
     this.touchLive();
+  },
+  // he is back, or on his way
+  risen() {
+    clearTimeout(this.gt);
+    this.vis('big', 0);
   },
   victory(t) {
     const e = this.el.big;
@@ -312,7 +319,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   // its reading time only while visible. The same find refreshes one entry.
   // In a fight nobody reads: a notice shows its title for a breath and the rest of it when things are calm. now: all of it at once, because
   // the fight goes by it. wait: seconds of play it waits at the most. After that it is about something long past, and is dropped; again() then
-  // takes back that he has been told, so that he is told the next time.
+  // takes back that he has been told, so that he is told the next time. ahead: it comes before whatever she has to tell him in peace
   notices: [],
   clearWords() {
     this.sub(null);
@@ -323,10 +330,10 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.placeTime = 0;
     for (const k of ['place', 'ban', 'name', 'big']) this.vis(k, 0);
   },
-  note({ icon = 'pearl', svg = '', title, text = '', secs = 4.5, valid, now = false, wait = 45, again }) {
+  note({ icon = 'pearl', svg = '', title, text = '', secs = 4.5, valid, now = false, wait = 45, again, ahead = false }) {
     const list = this.notices;
     const old = list.findIndex(q => q.title === title);
-    const q = { title, text, svg: svg || ico(icon), secs, valid, wait, again, now: now || !text, brief: 2.2 };
+    const q = { title, text, svg: svg || ico(icon), secs, valid, wait, again, ahead, now: now || !text, brief: 2.2 };
     if (old >= 0) list[old] = q;
     else list.push(q);
     Story.firsts();
@@ -335,7 +342,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   // somebody is in the middle of a notice: what she has to say can wait until he has read it (Story.may)
   reading() {
     const q = this.notices[0];
-    return !!q && q.full && q.shown && !this.el.notes.hidden && this.el.notes._q === q;
+    return !!q && ((q.full && q.shown && !this.el.notes.hidden && this.el.notes._q === q) || (q.ahead && !q.full && !G.combat && (!q.valid || q.valid())));
   },
   // whatever has waited too long, or is no longer so, goes
   sift(dt) {

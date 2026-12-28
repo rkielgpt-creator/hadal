@@ -8,6 +8,19 @@ Short lists, kept by whoever finds or mends something. How to find more: `tests/
 | --- | --- | --- |
 | The eye goes through props of a metre and more when he runs along them, and stands half a metre behind his head in corners. `G.room` leaves out whatever its starting point is already inside of | `src/game/camera.js` | Span |
 
+## Left by other sessions
+
+Taken in: the new forest of the Long Kelp with its bark, and the grain of ropes and hoops that no longer scrambles (`3rd4xt`, first part); the Hermit's arms, which come out under the rim of his bell (`gtnrs5`, point 1). On branches `claude/project-thread-…`, still to take:
+
+| Branch | What it has | State by its own notes |
+| --- | --- | --- |
+| `imqiua` | Spilt oil that foes slip on, water that puts out the Slag Penitent, breakage that is heard in the dark | works, tests pass. The tub of water in the Foundry on top of it is unfinished |
+| `7792a0` | Round four of the engine: cheaper shading, props that go out by the nearest of them, one take of a sound kept open on a phone | paused, one test to look into. For Cool |
+| `yq3thc` | All 503 of Isaude's lines recorded anew | recorded, four lines to listen to first |
+| `53i74h` | Splinters and ink that read better from afar, clouds without shells | one commit, no note |
+| `tzrdku` | The Lantern Widow's second pass | in progress |
+| `we3ek0`, `tf9sbo` | Saint Ebb's new body, sounds of the anchor on his shoulder | begun |
+
 ## Mended in 0.9.1
 
 - Swinging the anchor at the first beacon struck the Hermit fifty metres away and began his fight. Nobody can be hit before he stands in the world.
@@ -21,4 +34,6 @@ Short lists, kept by whoever finds or mends something. How to find more: `tests/
 - Notices no longer queue up behind a fight. In a fight a title is all there is, the rest comes when it is calm, and what is out of date is told the next time it is true.
 - Isaude waits until a notice has been read, and no longer calls out two fathoms after four.
 - The prompt beside a beacon stays through a roll or a swing, and what is tapped then is done after it.
+- Foes walk round what stands between them and him, and he no longer runs on the spot against a wall.
+- A tap ends the wait after drowning. The opening can be skipped from the second descent on.
 - The second choice on the first screen ran off the side of a small phone held sideways.

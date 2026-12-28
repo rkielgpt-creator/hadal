@@ -217,15 +217,28 @@ Object.assign(G, {
     this.cut = false;
     Snd.music('hush');
     Bus.emit('death', { deaths: this.deaths });
-    this.after(1.7, () => {
+    const w = (this.wakes = { from: this.time + 2.3, go: false });
+    this.after(1.5, () => {
       UI.died();
       Snd.play('drown', {});
     });
-    this.after(5.4, () => UI.fade(1, 700));
-    this.after(6.3, () => this.respawn());
+    w.fade = () => UI.fade(1, 700);
+    w.back = () => (UI.risen(), this.respawn());
+    this.after(5.4, w.fade);
+    this.after(6.3, w.back);
+  },
+  // whoever has read it, or has read it before, need not wait: any tap or button takes him back
+  hurry() {
+    const w = this.wakes;
+    if (!w || w.go || !this.player.dead || this.mode !== 'play' || this.time < w.from) return;
+    w.go = true;
+    this.later = this.later.filter(l => l.f !== w.fade && l.f !== w.back);
+    UI.fade(1, 320);
+    this.after(0.36, w.back);
   },
   async respawn() {
     const h = this.lit[this.home];
+    this.wakes = null;
     this.later.length = 0;
     this.cine = this.rc = this.auto = null;
     if (this.bossF) this.bossDone(this.bossF);
