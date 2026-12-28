@@ -200,6 +200,12 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
     how: 'quiet',
   },
   {
+    id: 'isa.kill.caulker',
+    on: 'kill:caulker',
+    text: 'He only wanted to keep the water out. [0.5] There’s been none to keep out for a very long time, and nobody ever went down there to tell him.',
+    how: 'quiet',
+  },
+  {
     id: 'isa.kill.mourner',
     on: 'kill:mourner',
     text: 'Mourners carry the dead, and that one had somebody in his jar. [0.5] I hope they’ll be all right without him.',

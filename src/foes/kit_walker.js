@@ -828,7 +828,7 @@ class Walker extends Creature {
   bearing(P) {
     const F = this.mien;
     if (!F || this.plain || F.hurt + F.rage + F.fear < 0.02) return;
-    const G = GROUPS, r = F.rage, f = F.fear, h = F.hurt * (1 - 0.7 * r) * (1 - 0.6 * f), sh = r * 0.014 * sin(this.sway.t * 43), free = this.freeHand !== false && !this.lost.armL,
+    const G = GROUPS, r = F.rage, f = F.fear, h = F.hurt * (1 - 0.7 * r) * (1 - 0.6 * f), sh = r * 0.014 * sin(this.sway.t * 43), free = this.freeHand !== false && !this.lost.armL && !(this.rig.two > 0.05),
       hand = (x, y, z, k) => {
         const o = G.lh.o;
         P[o] = lerp(P[o], x, k);
