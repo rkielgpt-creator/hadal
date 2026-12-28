@@ -44,6 +44,7 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tests/lost.mjs` with `CHROME` set after changing how the game starts or saves. The graphics card is taken away in the middle of a descent, and he has to come back to where he was.
 - To compare how hard two sets of rules are, run `MODE=opening SKILL=0.35 node tools/dry.mjs tests/balance.js --seed 1`. `MODE` can also be `hermit`, `ondrel`, `duel`, `pair`, `trio`, `traits`, `restless`, `rooms` or `toll`. A scripted player fights; its numbers only mean something beside each other.
 - Run `node tools/dry.mjs tests/cast.js --seed 112` after changing a creature. It plays every move of every ordinary creature and checks that each can hit somebody, that no joint flies off, and that it can be broken, hooked, killed and cleared away.
+- Run `node tools/dry.mjs tests/wits.js --seed 112` after changing what a mind goes by (`src/foes/kit_wits.js`, `kit_mind.js`): habits, brinks and ledges, two who strike together, quarrels, flight, ambush, rounds.
 - Run `node tools/dry.mjs tests/holds.js --seed 112` after changing the Lantern Widow or the Haul Hound. It checks that whatever takes hold of the hero lets go again.
 - Run `node tools/tests/save_unit.mjs`, `node tools/tests/update_unit.mjs` and `python3 platform/tests/xcode.py`. See [iPhone builds and device testing](../platform/README.md) for the browser tests and signing steps.
 

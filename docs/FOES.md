@@ -134,7 +134,33 @@ A field of your class must not have a name that `Creature` or `Beast` already us
 
 `lands: [[t, weight, 'eelFall', level], …]` is when its body meets the floor. `cues: [{ at: 0.43, snd: 'eelSnap', v: 0.7, r: 1 }, …]` is whatever else is heard on the way: teeth, a chain, paws. Both work in every clip, those for falling and dying too.
 
-`use: { near, far, arc, w, cost, cool, tags, when, score }` tells the mind when. Tags: `opener`, `punish`, `answer`, `chase`, `escape`, `patient`, `group`, `behind`, `finish`.
+`use: { near, far, arc, w, cost, cool, tags, when, score }` tells the mind when. Tags: `opener`, `punish`, `answer`, `chase`, `escape`, `patient`, `group`, `behind`, `finish`. And from its wits (below): `left` and `right` (it goes over to that hand of its own), `catch` (for somebody who rolls), `stop` (for somebody who strings blows together), `deny` (for somebody who drinks), `edge` (near a brink), `quake` (on rotten boards), `only` (never chosen unless `score` says so), `follows` (only out of another move).
+
+More of what a move may be: `side: [[t, metres], …]` goes over to its left while it strikes, and `wide: metres` aims past him; on a one-sided move the kit mirrors both with `this.goesTo`. `over: true` throws him over a brink that nothing guards: a deadly one makes him totter first, so that he has a chance. `pact: seconds` is an opening for somebody else, `pactOnly` a move that waits for one. `holds: true` keeps a grip that an earlier move took.
+
+`this.grips({ at, yaw, dur, need, onFree })` in `onLanded` takes hold of him, `this.holding` says whether it still has him, `this.shaken(k)` is what happens to it when he fights his way out. Play the move that holds him with `perform(name, { sure: true, wind: 1, hold: 0, rec: 1 })`, hurt him with `parry: false`, and let go of him yourself at the end. `Gobs.throw` (`kit_gobs.js`) throws anything that flies in an arc, shines and bursts.
+
+## Its wits
+
+`kit_wits.js` is what a mind goes by besides the moment. All of it can be seen from where it stands: nobody here knows which button was pressed.
+
+| | |
+| --- | --- |
+| `Habits` | what he does again and again: the side he rolls to, how far off he drinks, how many blows he strings together. Half forgotten within a minute and a half |
+| `Shown` | what a kind has shown him lately. It would rather show him something else now |
+| `Place` | a brink behind him that nothing guards, a rotten bay under him, a ledge over him to drop from, the way up to it |
+| `Pact` | two who strike together: one holds him or drives him, and the other uses it |
+| `FEUDS` | kinds that cannot bear each other, as long as he is not there to hate. A row is `[kind, kind, how soon]` |
+| `Lurk`, `Rounds` | the cunning lie in wait behind something; those with nothing to do go their rounds, in file, with a leader |
+| `Picks` | the same for the great ones, who have no `Mind`: a table of `{ near, far, arc, w, cool, from, on }`, and `Picks.of(this, TABLE, distance, angle)` |
+
+`flee` and `perch` are plans like the others: somebody whose friends are dead runs to the next ones and brings them, and whoever can climb goes up to have him below. A creature comes down off a ledge by itself (`leapsDown`), with whatever of its moves `alights`.
+
+`this.mien` is how it feels, `{ hurt, rage, fear }`, 0 to 1 each. A `Walker` shows it in its whole bearing (`bearing`). A `Beast` can ask for it in `shape`. `freeHand = false` if its left hand has something in it that must not be moved.
+
+What each of them has learnt is in a file of its own next to it: `chorister_moves.js`, `hound_pack.js`, `hollow_tricks.js`, `widow_ways.js`, `penitent_works.js`, `gleaner_ways.js`, `mourner_rites.js`, `fencer_school.js`, `hermit_ways.js`, `abbess_rites.js`, `ebb_ways.js`, `sisters_yoke.js`, `tamsin_palm.js`. The first lines of each say what the moves are and how one gets out of them.
+
+`node tools/dry.mjs tests/wits.js --seed 112` tries all of this.
 
 ## What makes one good
 

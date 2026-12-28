@@ -812,6 +812,7 @@ class Caulker extends Beast {
         }
       } else if (abs(lay) < 0.6 && !p('sink')) W[1] = max(W[1], World.height(W[0], W[2], this.pos[1]) + 0.12);
       K.limb(b, b + 1, b + 2, W, pole);
+      K.unwring(3, b, b + 1);
       const t = low ? sat(p(u, 2)) : 0, wr = low ? null : [p('w' + k), p('w' + k, 1)];
       if (t > 0.3) {
         // the hand stands up out of the floor, and whatever it is made of with it
