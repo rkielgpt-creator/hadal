@@ -138,9 +138,7 @@ const Stir = {
     const some = [this.alive(0), this.alive(1)];
     if (!some[0] && !some[1]) return;
     const P = R.P;
-    if (!P.stir) {
-      P.stir = new Program('stir', VS_STIR, FS_EMBER);
-      P.stirred = new Program('stirred', VS_STIRRED, FS_STIRRED);
+    if (!this.tex) {
       this.tex = texture({ w: 3, h: STIR.rows + STIR.marks, ifmt: gl.RGBA32F, filter: gl.NEAREST });
       this.dirty = [0, STIR.rows + STIR.marks - 1];
     }
@@ -185,3 +183,13 @@ const Stir = {
     }
   },
 };
+// built at the start with all others, or the warm-up behind the title passes them by (core/warm.js)
+{
+  const init = R.init;
+  R.init = function (q) {
+    init.call(this, q);
+    Stir.tex = null;
+    this.P.stir = new Program('stir', VS_STIR, FS_EMBER);
+    this.P.stirred = new Program('stirred', VS_STIRRED, FS_STIRRED);
+  };
+}
