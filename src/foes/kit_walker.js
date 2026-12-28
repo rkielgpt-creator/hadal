@@ -313,7 +313,9 @@ function walkerClips(base, has = {}, { low = -26, free = {} } = {}) {
   };
 }
 
-const FLOOR = (x, z) => World.height(x, z);
+// The floor under one point of a limp body: what lies under that point, and no more than half a metre over its hips (World.ref is a little below them). It must
+// never be anything the point would first have to be lifted to: on a winding stair the next tread is always just above, and the dead flew up the whole of it
+const FLOOR = (x, z, y) => World.height(x, z, min(y - 0.38, World.ref + 0.35));
 class Walker extends Creature {
   // o, besides what Creature takes: mesh, bones (names in the pack), stance (pose on guard), ease (pose at rest), moves (Clips),
   // gait {stride, lift, width, toe, lurch}, gripR, gripL, held (its weapon is not part of its hand), life (how much it breathes and shifts, 1),
@@ -557,7 +559,7 @@ class Walker extends Creature {
     F.on = false;
     this.pos[0] = a[0];
     this.pos[2] = a[2];
-    this.pos[1] = World.height(a[0], a[2]);
+    this.pos[1] = World.height(a[0], a[2], a[1] - 0.4);
     this.yaw = atan2(b[0] - a[0], b[2] - a[2]) + (up ? PI : 0);
     this.w = 0;
     this.blend.fresh = true;
@@ -593,7 +595,7 @@ class Walker extends Creature {
     if (this.armed) g.keep(vnorm(vsub(F.tip(1), F.pt(g.main ? 13 : 9))), dt, true);
     this.pos[0] = F.p[k];
     this.pos[2] = F.p[k + 2];
-    const fl = World.height(this.pos[0], this.pos[2]), hip = F.p[k + 1];
+    const hip = F.p[k + 1], fl = World.height(this.pos[0], this.pos[2], hip - 0.5);
     this.pos[1] = max(fl, hip - 0.95);
     this.fallTop = max(this.fallTop === undefined ? hip : this.fallTop, hip);
     if (hip < -0.3 && World.gulf(this.pos[0], this.pos[2])) this.sinks();

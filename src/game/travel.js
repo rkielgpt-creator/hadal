@@ -104,6 +104,7 @@ Object.assign(G, {
     const p = this.player,
       yaw = at.yaw || 0;
     p.reset(at.p || [at.x, 0, at.z], yaw);
+    this.rc = null; // no finishing view goes along
     if (this.script.placed) this.script.placed(at);
     if (at.hp) p.hp = p.ghost = min(at.hp, p.maxHp);
     if (at.flask !== undefined) p.flask = min(at.flask, p.maxFlask);
