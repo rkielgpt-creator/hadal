@@ -257,7 +257,7 @@ function* buildNode(realm, id) {
   for (const p of puts) {
     p.gy = foot(p);
     // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
-    const key = p.m + (p.role === 'spire' ? '~' : '');
+    const key = p.m + (p.role === 'spire' ? '~' : p.role === 'giant' ? '^' : '');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(p);
     if (p.block)

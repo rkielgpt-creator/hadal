@@ -105,6 +105,7 @@ class Wilds extends Dresser {
       const q = this.put(p.k, x, z, p.yaw + n.yaw, { ...p, air: p.air || (p.y > 3 && p.air !== false), src: p });
       q.keep = !p.group;
     }
+    this.giants();
     this.sights();
     yield;
     lat.use('room');
@@ -147,23 +148,23 @@ class Wilds extends Dresser {
   }
   // ───── roads: laid with stones where many went, and lit where the main road runs
   roads() {
-    const { lat, site, much } = this, lamp = this.entries('lamp');
+    const { lat, site, much } = this, lamp = this.c.kitted.role.lamp || [];
     lat.use('foot');
     for (const l of site.trails) {
       const R0 = new Chance(gmix(l.seed, this.n.id));
       this.course(l.pts, l.w - 0.2, R0, l.main ? 0.2 : 0.66);
       if (!lamp.length || !much.lamps) continue;
-      const step = much.lamps * (l.main ? 1 : 2.6);
-      for (let k = 0, t = 4 + (l.seed % 500) / 100; t < l.len - 3; k++) {
-        const q = new Chance(gmix(l.seed, 40 + k)), [x, z, , u] = lineAt(l.pts.map(p => [p[0], p[1], p[2], 0]), t).filter((v, i) => i !== 2), a = l.pts, side = q.chance(0.5) ? 1 : -1;
-        t += step * q.rnd(0.8, 1.25);
-        const dir = Wilds.along(a, x, z), e = q.pick(lamp), s = q.of(e.s), o = l.w + 0.3 + e.r * s, px = x + dir[1] * o * side, pz = z - dir[0] * o * side;
-        if (!lat.mine(px, pz) || !this.empty(px, pz, e.r * s, 0.3) || lat.dist(px, pz) > -0.3 || lat.at(px, pz) < -0.2 || lat.sample(lat.room, px, pz, 99) < 0.6) continue;
+      for (const { e, x, z, s, dir, side, out, q } of site.F.lampsOf(l)) {
+        if (!lat.mine(x, z) || !this.empty(x, z, e.r * s, 0.3) || lat.dist(x, z) > -0.3 || lat.at(x, z) < -0.2 || lat.sample(lat.room, x, z, 99) < 0.6) continue;
         const yaw = atan2(dir[0], dir[1]) - (side * PI) / 2;
-        if (e.falls && q.chance(e.falls)) this.put(e, px, pz, yaw, { s, lean: 1.42, y: 0.12, role: 'lamp', flames: false });
-        else super.stand(e, px, pz, yaw + q.rnd(-0.2, 0.2), q, { s, role: 'lamp' });
+        if (out) this.put(e, x, z, yaw, { s, lean: 1.42, y: 0.12, role: 'lamp', flames: false });
+        else super.stand(e, x, z, yaw + q.rnd(-0.2, 0.2), q, { s, role: 'lamp' });
       }
     }
+  }
+  // the giants of this piece of country that stand on this place's land
+  giants() {
+    for (const g of this.site.F.giants) if (this.lat.mine(g.x, g.z)) (this.put({ ...g.e, far: undefined }, g.x, g.z, g.yaw, { s: g.s, lean: g.lean, roll: g.roll, y: g.y, abs: true, role: 'giant', src: 'giant' }).keep = true);
   }
   static along(P, x, z) {
     let b = 1e9, d = [0, 1];

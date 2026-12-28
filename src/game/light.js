@@ -73,6 +73,7 @@ Object.assign(G, {
     l.airC = room.airC || base.airC || null;
     if (this.script.mood) this.script.mood(l, dt);
     Dark.air(l);
+    this.lofty(l);
     R.setAir(l, dt, this.fresh, this.script.pace);
     this.fresh = false;
     this.mirror();
@@ -88,6 +89,14 @@ Object.assign(G, {
       }
     }
     R.hurt = this.hurtK = damp(this.hurtK, this.player.hp < 25 && !this.player.dead ? 0.35 : 0, 3, dt);
+  },
+  // The water thins with height. Low ground is close and murky, and whoever climbs sees the country open: black shapes, lamps along the roads, the mist lying in the
+  // hollows below. look.high: what is left of the fog up there; Country only, where there is something to see
+  lofty(l) {
+    const high = !!World.realm && World.realm.v === 2, up = high ? World.aloft(this.player.pos) : 0, look = (Regions.defs[this.region] || {}).look || {};
+    this.up = up;
+    // the haze at the horizon stays as bright as it was: before it things far off are black
+    l.mist = [l.mist[0] * (high ? lerp(1.06, look.high || 0.42, up) : 1), l.mist[1] * (1 - 0.5 * up), l.mist[2], up];
   },
   // wet and polished things reflect the air around them; that small picture is made again once the air has changed enough
   mirror() {

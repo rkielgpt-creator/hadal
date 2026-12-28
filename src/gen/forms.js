@@ -283,6 +283,8 @@ class Form {
     // where no room was left for somebody, nobody lives
     this.places.forEach((p, i) => p.lost && ((p.tpl = ''), (p.wild = true), (p.kind = ''), (p.r = 0), (p.rest = p.cost = undefined), this.fresh && (this.rec.p[i] = { ...this.rec.p[i], tpl: '', rest: undefined, cost: undefined })));
     if (this.fresh && this.links.some(l => l.main && l.slope > 0.62)) throw new Error('form: a way down of the main road is too steep');
+    this.giants = this.tall(W);
+    this.watch = this.watcher(W);
   }
   // its stretches as something that shapes the land
   pave(l) {

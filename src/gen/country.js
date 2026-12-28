@@ -55,6 +55,15 @@ class Country {
     F.rec.n = NAMES.of(this.id, F.rec.k, R0, this.forms.map(f => f.rec.n || ''));
     return this.stand(F);
   }
+  // is this out in the black water, in a cell without land?
+  deep(x, z) {
+    let best = 1e18, d = false;
+    for (const c of this.lay.cells) {
+      const e = (c.x - x) ** 2 + (c.z - z) ** 2;
+      if (e < best) (best = e), (d = !!c.deep);
+    }
+    return d;
+  }
   // the next cell to decide for somebody who stands here, or -1
   dawn(x, z, sight = 54) {
     let best = -1, near = sight;
