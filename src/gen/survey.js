@@ -1,19 +1,20 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.88, land: 0.66, half: 0.42, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, air: 2.1 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 0.88, land: 0.8, fine: 1.15, half: 0.47, lean: 0.52, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk on what was built and on bare ground (less than the engine allows, for the ground is rougher than its plan), the same where squares are smaller, for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade, and how low a floor may hang over one's head
 class Survey {
-  constructor(F) {
+  // q: how far apart its squares lie. A metre will do for the worker; tests look twice as closely
+  constructor(F, q = 1) {
     const L = F.L, c = L.cells[F.cell], poly = Lay.poly(L, c), B = 5; // and a few steps into the neighbours' land
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const p of poly) (x0 = min(x0, p[0])), (z0 = min(z0, p[1])), (x1 = max(x1, p[0])), (z1 = max(z1, p[1]));
-    Object.assign(this, { F, poly, x0: Math.floor(x0) - B, z0: Math.floor(z0) - B });
-    const w = (this.w = Math.ceil(x1) + B - this.x0 + 1), d = (this.d = Math.ceil(z1) + B - this.z0 + 1), N = (this.N = w * d), P = F.M.terra.patch(this.x0, this.z0, x1 + B, z1 + B, F);
+    Object.assign(this, { F, q, poly, x0: Math.floor(x0) - B, z0: Math.floor(z0) - B });
+    const w = (this.w = Math.round((Math.ceil(x1) + B - this.x0) / q) + 1), d = (this.d = Math.round((Math.ceil(z1) + B - this.z0) / q) + 1), N = (this.N = w * d), P = F.M.terra.patch(this.x0, this.z0, x1 + B, z1 + B, F);
     this.P = P;
     // floors: the land first, one a square, then whatever lies above it
     const y = (this.y = []), next = (this.next = []), rim = (this.rim = new Uint8Array(N));
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {
-      const X = this.x0 + i, Z = this.z0 + j, e = polyD(poly, X, Z);
+      const X = this.x0 + i * q, Z = this.z0 + j * q, e = polyD(poly, X, Z);
       rim[j * w + i] = e > 0 ? 1 : 0;
       y.push(e > B ? NaN : P.land(X, Z));
       next.push(-1);
@@ -22,16 +23,17 @@ class Survey {
     this.runs = [];
     this.deckOf = [];
     for (const q of F.decks) this.lay(q.o);
+    this.heads();
     this.links();
     for (const q of F.decks) if (q.o.t === 'ladder' || q.o.t === 'lift') this.tie(q);
   }
   cell(x, z) {
-    const i = round(x - this.x0), j = round(z - this.z0);
+    const i = round((x - this.x0) / this.q), j = round((z - this.z0) / this.q);
     return i < 0 || j < 0 || i >= this.w || j >= this.d ? -1 : j * this.w + i;
   }
   // a floor over the squares it covers
   lay(o) {
-    const seen = new Set(), low = !!o.steps, me = (this.decks = (this.decks || 0) + 1);
+    const st = 0.45 * this.q, seen = new Set(), low = !!o.steps, me = (this.decks = (this.decks || 0) + 1);
     let dir = null; // which way it runs, if it is a way
     const put = (x, z, y) => {
       const c = this.cell(x, z);
@@ -45,18 +47,36 @@ class Survey {
       if (low) this.stair = (this.stair || new Set()).add(this.y.length);
       this.y.push(y);
     };
+    // what hangs on ropes sags as it does when it is built (Works.trace)
+    const sag = o.t !== 'strip' || o.steps ? 0 : o.sag === undefined ? (o.kind === 'rope' ? 0.055 : 0) : o.sag;
+    let L = 0, run = 0;
+    if (sag) for (let i = 1; i < o.p.length; i++) L += hypot(o.p[i][0] - o.p[i - 1][0], o.p[i][1] - o.p[i - 1][1]);
     if (o.t === 'strip')
       for (let i = 1; i < o.p.length; i++) {
         const a = o.p[i - 1], b = o.p[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l;
         dir = [u, v];
-        for (let s = 0; s <= l; s += 0.45) for (let t = -a[3]; t <= a[3]; t += 0.45) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l);
+        for (let s = 0; s <= l; s += st) for (let t = -a[3]; t <= a[3]; t += st) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l - (sag ? 4 * sag * (run + s) * (1 - (run + s) / L) : 0));
+        run += l;
       }
     else if (o.t === 'slab') {
       const w = o.r || hypot(o.w, o.d), co = cos(o.yaw || 0), si = sin(o.yaw || 0), H = o.hole ? (Array.isArray(o.hole[0]) ? o.hole : [o.hole]) : [];
-      for (let a = -w; a <= w; a += 0.45) for (let b = -w; b <= w; b += 0.45) {
+      for (let a = -w; a <= w; a += st) for (let b = -w; b <= w; b += st) {
         if (o.r ? hypot(a, b) > o.r : abs(a) > o.w || abs(b) > o.d) continue;
         const x = o.x + a * co + b * si, z = o.z - a * si + b * co;
         if (!H.some(h => (Array.isArray(h[2]) ? abs(x - h[0]) < h[2][0] && abs(z - h[1]) < h[2][1] : hypot(x - h[0], z - h[1]) < h[2]))) put(x, z, o.y);
+      }
+    }
+  }
+  // where a floor hangs too low over another, nobody can stand on the lower one
+  heads() {
+    for (let c = 0; c < this.N; c++) {
+      if (this.next[c] < 0) continue;
+      const l = [];
+      for (let n = c; n >= 0; n = this.next[n]) if (this.y[n] === this.y[n]) l.push(n);
+      l.sort((a, b) => this.y[a] - this.y[b]);
+      for (let i = 1; i < l.length; i++) {
+        const d = this.y[l[i]] - this.y[l[i - 1]];
+        if (d > 0.06 && d < SV.head) this.y[l[i - 1]] = NaN;
       }
     }
   }
@@ -65,7 +85,7 @@ class Survey {
   }
   spot(n) {
     const c = this.where(n), i = c % this.w;
-    return [this.x0 + i, this.z0 + (c - i) / this.w, this.y[n]];
+    return [this.x0 + i * this.q, this.z0 + ((c - i) / this.w) * this.q, this.y[n]];
   }
   // the highest floor of a square not above a height; -1 if none
   under(c, top) {
@@ -75,55 +95,80 @@ class Survey {
   }
   // moves out of every floor, eight ways: where to, and how far it falls (0: it walks)
   links() {
-    const { y, w, d, N } = this, M = y.length, to = (this.to = new Int32Array(M * 8).fill(-1)), fall = (this.fall = new Float32Array(M * 8)), S = (this.S = new Uint8Array(N));
+    const { y, w, d, N, q: g } = this, M = y.length, to = (this.to = new Int32Array(M * 8).fill(-1)), fall = (this.fall = new Float32Array(M * 8)), S = (this.S = new Uint8Array(N));
     for (let c = 0; c < N; c++) {
       const i = c % w, h = y[c];
-      S[c] = max(i ? h - y[c - 1] || 0 : 0, i < w - 1 ? h - y[c + 1] || 0 : 0, c >= w ? h - y[c - w] || 0 : 0, c + w < N ? h - y[c + w] || 0 : 0) > SV.steep ? 1 : 0;
+      S[c] = max(i ? h - y[c - 1] || 0 : 0, i < w - 1 ? h - y[c + 1] || 0 : 0, c >= w ? h - y[c - w] || 0 : 0, c + w < N ? h - y[c + w] || 0 : 0) > SV.steep * g ? 1 : 0;
     }
-    // Where another floor lies too close above one, nobody gets through: two stairs that cross are two dead ends
-    const low = (this.low = new Uint8Array(M));
-    if (M > N)
-      for (let c = 0; c < N; c++) {
-        if (this.next[c] < 0) continue;
-        for (let n = c; n >= 0; n = this.next[n]) for (let k = c; k >= 0; k = this.next[k]) if (y[k] > y[n] + 0.06 && y[k] < y[n] + SV.air) low[n] = 1;
-      }
     for (let n = 0; n < M; n++) {
       const c = this.where(n), i = c % w, j = (c - i) / w, h = y[n];
-      if (!(h > SV.sunk) || low[n]) continue;
+      if (!(h > SV.sunk)) continue;
       for (let k = 0; k < 8; k++) {
-        const a = DX8[k], b = DZ8[k], up = SV.up * (a && b ? 1.414 : 1);
-        let u = i, v = j, from = h, at = -1;
-        for (let s = 0; s < 7; s++) {
+        const a = DX8[k], b = DZ8[k], up = (g === 1 ? SV.up : SV.fine) * g * (a && b ? 1.414 : 1);
+        let u = i, v = j, from = h, at = -1, step = false;
+        for (let s = 0; s < 7 / g; s++) {
           u += a;
           v += b;
           if (u < 0 || v < 0 || u >= w || v >= d) break;
-          let q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
+          const q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
           if (q < 0) break;
-          if (!s && n < N && q < N && y[q] > h + SV.land * (a && b ? 1.414 : 1)) break; // bare ground is rougher than its plan
+          if (g === 1 && !s && n < N && q < N && y[q] > h + SV.land * (a && b ? 1.414 : 1)) break; // bare ground is rougher than its plan
           at = q;
           if (s === 0 && y[q] >= h - up) {
-            // half way there may be a step that a metre does not show
-            const run = y[q] > h + 0.5 && q >= N && (n < N || this.deckOf[q - N] !== this.deckOf[n - N]) ? this.runs[q - N] : null;
-            if (run && abs(a * run[0] + b * run[1]) < (a && b ? 1.06 : 0.75)) at = -1; // up on to a stair one comes by its foot. From the side its flank is in the way
-            else if (y[q] > h + 0.48 && n < N && q < N) {
-              const m = this.P.land(this.x0 + i + a / 2, this.z0 + j + b / 2), lim = SV.half * (a && b ? 1.35 : 1);
-              if (m - h > lim || y[q] - m > lim) at = -1;
+            // up on to a stair one comes by its foot. From the side its flank is in the way
+            const run = g === 1 && y[q] > h + 0.5 && q >= N && (n < N || this.deckOf[q - N] !== this.deckOf[n - N]) ? this.runs[q - N] : null;
+            if (run && abs(a * run[0] + b * run[1]) < (a && b ? 1.06 : 0.75)) at = -1;
+            // half way there may be a step that a metre does not show: up it one cannot go, and down it is a fall
+            else if (g === 1 && abs(y[q] - h) > 0.48 && n < N && q < N) {
+              const m = this.P.land(this.x0 + i + a / 2, this.z0 + j + b / 2), lim = SV.half * (a && b ? 1.35 : 1), r = max(abs(m - h), abs(y[q] - m));
+              if (r > lim || (y[q] > h && !(this.climbs(n) && this.climbs(q)))) {
+                if (y[q] > h) at = -1;
+                else step = true;
+              }
             }
             break;
           }
           from = y[q];
           if (!(q < N && S[q] && from > SV.sunk)) break; // else it is still falling along a face
         }
-        if (at < 0 || low[at]) continue;
+        if (at < 0) continue;
         const f = h - y[at];
         to[n * 8 + k] = at;
-        fall[n * 8 + k] = f > up ? f : 0;
+        fall[n * 8 + k] = f > up || step ? max(f, 0.5) : 0;
       }
     }
+    if (g === 1) this.narrow();
+  }
+  // A steep bit that lets one through at a single square, and not at the next to either side, is luck: on the ground that is built from this plan it may be shut
+  narrow() {
+    const { y, w, N, to, fall } = this, out = [];
+    for (let e = 0; e < N * 8; e++) {
+      const q = to[e], n = e >> 3;
+      if (q < 0 || q >= N || fall[e] || y[q] - y[n] < 0.45) continue;
+      const l = DX8[e & 7] * w - DZ8[e & 7];
+      if (![l, -l].some(o => n + o >= 0 && n + o < N && to[e + o * 8] === q + o && !fall[e + o * 8])) out.push(e);
+    }
+    for (const e of out) to[e] = -1;
+  }
+  // Can one climb across this square of land? Whatever rises too steeply close by, to any side, pushes a body off (World.cliffs)
+  climbs(n) {
+    const G = this.G || (this.G = new Int8Array(this.N));
+    if (!G[n]) {
+      const i = n % this.w, x = this.x0 + i * this.q, z = this.z0 + ((n - i) / this.w) * this.q, h = this.y[n], P = this.P, q = 0.46;
+      G[n] = hypot(max(P.land(x + q, z) - h, P.land(x - q, z) - h, 0), max(P.land(x, z + q) - h, P.land(x, z - q) - h, 0)) < SV.lean ? 1 : -1;
+    }
+    return G[n] > 0;
   }
   // a ladder joins its foot and its top
   tie(q) {
-    const a = this.near(...q.foot), b = this.near(...q.top);
+    // one stands a step before it, and gets off a step beyond its head; just there the wall may begin
+    const s = sin(q.o.yaw), c = cos(q.o.yaw), seek = (p, k) => {
+      for (const d of [0, 0.4, 0.8, 1.2]) {
+        const n = this.near(p[0] + s * d * k, p[1] + c * d * k, p[2]);
+        if (n >= 0 && abs(this.y[n] - p[2]) < 1.1) return n;
+      }
+      return this.near(...p);
+    }, a = seek(q.foot, -1), b = seek(q.top, 1);
     if (a < 0 || b < 0) return;
     for (const [n, m] of [[a, b], [b, a]]) (this.extra = this.extra || []).push([n, m]);
   }
@@ -143,8 +188,12 @@ class Survey {
     return n;
   }
   near(x, z, h) {
-    const c = this.cell(x, z);
-    return c < 0 ? -1 : this.under(c, h + 1.2);
+    const c = this.cell(x, z), n = c < 0 ? -1 : this.under(c, h + 1.2);
+    if (c < 0 || n >= 0) return n;
+    // under the first steps of a stair: whoever comes this way is on them
+    let b = -1;
+    for (let m = c; m >= 0; m = this.next[m]) if (this.y[m] > h && this.y[m] < h + 2.4 && (b < 0 || this.y[m] < this.y[b])) b = m;
+    return b;
   }
   // everything that can be got to from these floors by falls no deeper than most, or (back) everything they can be got to from
   flood(from, most, back) {
@@ -174,6 +223,26 @@ class Survey {
         }
     }
     return on;
+  }
+  // where everybody in a trap ends up at last: a way out from there is a way out for all of them
+  sink(t) {
+    const { y, to, fall } = this, T = new Set(t);
+    let from = t[0], R = t;
+    for (let i = 0; i < 6; i++) {
+      R = [from];
+      const on = new Set(R);
+      let low = from;
+      for (const n of R) for (let e = n * 8; e < n * 8 + 8; e++) {
+        const m = to[e];
+        if (m < 0 || on.has(m) || !T.has(m) || fall[e] > SV.safe) continue;
+        on.add(m);
+        R.push(m);
+        if (y[m] < y[low]) low = m;
+      }
+      if (low === from) break;
+      from = low;
+    }
+    return R;
   }
   // the whole of it: what cannot be reached on foot (cut: on the main road; lost: beside it), and what cannot be left (traps)
   judge() {
@@ -205,7 +274,7 @@ class Survey {
       if (!any[c] || S[c] || rim[c]) continue;
       out.land++;
       if (this.next[c] >= 0) out.over++;
-      for (const o of [6, -6, 6 * w, -6 * w]) if (c + o >= 0 && c + o < N && any[c + o] && abs(y[c + o] - y[c]) > 2.4) {
+      for (const o of [6, -6, 6 * w, -6 * w].map(v => v / this.q)) if (c + o >= 0 && c + o < N && any[c + o] && abs(y[c + o] - y[c]) > 2.4) {
         near++;
         break;
       }
@@ -215,15 +284,39 @@ class Survey {
   }
 }
 Object.assign(Form.prototype, {
+  // The ends of every floor reach on to ground that is as high as they are, over their whole width: at the round shoulder of a brink there would be a crack to
+  // stumble into. Where something else joins them, or where they come down on purpose, they stay as they are
+  seat() {
+    for (const { o } of this.decks) {
+      if (o.t !== 'strip' || o.p.length < 2) continue;
+      const n = o.p.length - 1;
+      for (const e of o.steps ? [o.p[n][2] > o.p[0][2] ? 1 : 0] : [0, 1]) {
+        const p = o.p, a = e ? p[p.length - 1] : p[0], b = e ? p[p.length - 2] : p[1], l = hypot(a[0] - b[0], a[1] - b[1]) || 1, u = (a[0] - b[0]) / l, v = (a[1] - b[1]) / l, w = a[3] - 0.2, P = this.M.terra.patch(a[0] - 7, a[1] - 7, a[0] + 7, a[1] + 7, this),
+          low = d => min(...[-w, 0, w].map(t => P.land(a[0] + u * d + v * t, a[1] + v * d - u * t))) - a[2];
+        if (low(0) > -0.12 || this.decks.some(q => q.o !== o && q.o.t === 'strip' && q.o.p.some(c => hypot(c[0] - a[0], c[1] - a[1]) < 2.6 && abs(c[2] - a[2]) < 0.6))) continue;
+        let d = 0.4;
+        while (d < 3.6 && low(d) < -0.12) d += 0.4;
+        if (d < 3.6 && low(d + 0.3) < 0.7) (e ? p.push([cm(a[0] + u * d), cm(a[1] + v * d), a[2], a[3]]) : p.unshift([cm(a[0] + u * d), cm(a[1] + v * d), a[2], a[3]]));
+      }
+    }
+  },
   // a way out of every trap, and a way to whatever cannot be reached: steps cut into the rock, as people would have cut them
   mend() {
     if (this.mended !== undefined) return;
     this.mended = 0;
-    for (let k = 0; k < 8; k++) {
-      const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
+    this.seat();
+    const F = this;
+    for (let k = 0; k < 13; k++) {
+      const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [V.sink(t), 1.25]);
+      let leap = 0;
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
-        if (n < 0 || !(e.port || e.main !== undefined || !J.any[n] || !J.home[n])) continue;
+        if (n < 0) continue;
+        // one small place in a form may ask for a brave leap down to it. Whatever else is there can be walked to
+        if (!e.port && e.main === undefined && J.home[n] && e.r < 7 && !leap && (J.bold = J.bold || V.flood([V.near(F.gate.x, F.gate.z, F.gate.y)], SV.brave))[n]) {
+          leap++;
+          continue;
+        }
         // from anywhere one can walk there from; or, if it is the way back that is missing, from anywhere one can walk to
         const on = V.flood([n], 0, !J.any[n] || !J.foot[n]), t = [];
         for (let i = 0; i < on.length; i++) if (on[i] && !(i < V.N && (V.S[i] || V.rim[i]))) t.push(i);
@@ -268,6 +361,14 @@ Object.assign(Form.prototype, {
         // where steps would not hold, a plain ladder from the one to the other
         if (best && k >= 3) {
           const [p, q] = best.a[2] < best.b[2] ? [best.a, best.b] : [best.b, best.a], a = atan2(q[0] - p[0], q[1] - p[1]);
+          // but nobody sets a ladder against something no higher than himself: a few steps are laid there
+          if (q[2] - p[2] < 1.5) {
+            const l = hypot(q[0] - p[0], q[1] - p[1]), m = max(0.35, ((q[2] - p[2]) / 0.68 - l) * 0.6), s = sin(a), c = cos(a);
+            this.decks.push({ mid: p.slice(0, 2), o: { t: 'strip', p: [[cm(p[0] - s * m), cm(p[1] - c * m), cm(p[2] + 0.02), 0.95], [cm(q[0] + s * m * 0.6), cm(q[1] + c * m * 0.6), cm(q[2] + 0.02), 0.95]], kind: 'auto', steps: true, rail: false, posts: false } });
+            this.mended++;
+            placed = true;
+            continue;
+          }
           this.decks.push({ mid: p.slice(0, 2), foot: p, top: q, o: { t: 'ladder', x: cm(p[0] + sin(a) * 0.3), z: cm(p[1] + cos(a) * 0.3), yaw: mr(a), y0: cm(p[2]), y1: cm(q[2]), up: true } });
           this.mended++;
           placed = true;
@@ -278,6 +379,7 @@ Object.assign(Form.prototype, {
         break;
       }
       const W = new Paths(this); // the land as it is by now
+      for (const d of this.decks) W.shade(d.o);
       for (const l of this.links) if (l.parts && l.parts.length) W.tread(l);
       for (const d of this.decks) if (d.foot) W.guard(d);
       for (const l of cut) {

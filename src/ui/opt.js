@@ -14,7 +14,8 @@ const Opt = {
     text: 1,
     q: 'auto',
     rate: 0,
-    fps: 1, // pictures a second: 1 for 60 where they can be held and an even 30 where not, 60, 30 (cooler), or 0 for as many as the screen shows
+    fps: 1, // pictures a second: 1 for 60 where they can be held and an even 40 or 30 where not, 60, 30 (cooler), or 0 for as many as the screen shows
+    hold: 0, // what comes first where the device cannot keep up: 0 the picture, 1 the smoothness (sys/governor.js)
     bright: 1,
     shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1,
     flash: 1,
@@ -45,6 +46,7 @@ const Opt = {
     for (const k in this.def) if (kept[k] !== undefined && typeof kept[k] === typeof this.def[k]) this.v[k] = kept[k];
     this.v.q = [0, 1, 2].includes(kept.q) ? kept.q : 'auto';
     if (![0, 1, 30, 60].includes(this.v.fps)) this.v.fps = 1;
+    if (this.v.hold !== 1) this.v.hold = 0;
     // the very first release kept only one thing: whether the sound was off
     if (kept.mute === undefined)
       try {
@@ -87,6 +89,7 @@ const Opt = {
     },
     rate: v => App.showRate(!!v),
     fps: v => App.setRate(v),
+    hold: () => Governor.again(),
     bright: v => (R.exp0 = v),
     shake: v => (G.calm = v),
     wounds: v => typeof Wounds !== 'undefined' && Wounds.setLevel && Wounds.setLevel(['none', 'less', 'full'][v]),
