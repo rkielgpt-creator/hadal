@@ -549,6 +549,7 @@ class HeroMotion {
         }
       } else {
         P.set(this.tmp);
+        if (m.tilt) P[g.body.o] += m.tilt; // a ladder that leans
         if (m.clip.atk && m.clip.win && m.clip.win.length) this.own(P, m);
         if (m.stoop > 0.01) this.stoop(P, m.stoop);
         if (m.into) this.drive(P, m);

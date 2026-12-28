@@ -170,9 +170,13 @@ Object.assign(G, {
   },
   begin() {
     if (this.mode !== 'title') return;
+    const p = this.player;
     UI.title(false);
     this.mode = 'play';
     this.t0 = this.time;
+    // he knelt down here before anybody knew whose descent this would be: he has the life and the flasks of a new one
+    p.hp = p.ghost = p.maxHp;
+    p.flask = p.maxFlask;
     Bus.emit('begin', { fresh: true });
     Bus.emit('region', { id: this.region });
     if (this.script.open) this.script.open();

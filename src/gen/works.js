@@ -191,7 +191,7 @@ class Works {
       else this.floor(J, ...W(o.x, o.z), h0 + o.y, (o.yaw || 0) + (o.world ? 0 : this.site.n.yaw));
       this.jobs = (this.jobs || []).concat(J);
     }
-    for (const l of this.ladders) this.lean(l);
+    for (const l of this.ladders.slice()) this.lean(l);
     yield;
     for (const J of this.jobs || []) {
       if (J.o.t === 'spiral') this.buildSpiral(J);
@@ -287,23 +287,64 @@ class Works {
   }
   // a ladder stands a hand's breadth before the edge it leads to, from the floor that is really there to the one above
   lean(l) {
-    const s = sin(l.yaw), c = cos(l.yaw), at = d => this.floorBelow(l.x + s * d, l.z + c * d, l.y1 + 0.2, -1e9);
-    let e = null;
-    for (let d = -0.6; d < 2.4 && e === null; d += 0.05) if (abs(at(d) - l.y1) < 0.6) e = d;
-    if (e === null && abs(this.land(l.x + s, l.z + c) - l.y1) < 1) for (let d = -0.6; d < 2.4 && e === null; d += 0.05) if (this.land(l.x + s * d, l.z + c * d) > l.y1 - 0.4) e = d;
-    if (e === null) return void this.site.c.warn.push('a ladder leads nowhere');
-    l.x += s * (e - 0.14);
-    l.z += c * (e - 0.14);
-    const top = this.floorBelow(l.x + s * 0.6, l.z + c * 0.6, l.y1 + 0.2, -1e9);
-    l.y1 = max(top, this.land(l.x + s * 0.6, l.z + c * 0.6));
-    l.y0 = this.floorBelow(l.x - s * 0.4, l.z - c * 0.4, l.y0 + 0.4, this.land(l.x - s * 0.4, l.z - c * 0.4));
+    const s = sin(l.yaw), c = cos(l.yaw), at = d => this.floorBelow(l.x + s * d, l.z + c * d, l.y1 + 0.2, -1e9), G = d => this.land(l.x + s * d, l.z + c * d);
+    let e = null, foot = 0, gap = 0;
+    l.run = 0; // how far its foot stands out from under its head
+    l.in = 0.55; // how far beyond its head one stands when one is up
+    for (let d = -0.6; d < 2.4 && e === null; d += 0.05) if (abs(at(d) - l.y1) < 0.6) e = d - 0.14;
+    if (e === null) {
+      // the face of a cliff is never quite upright: it leans against that, from the foot of the rise to where the land lies down again
+      for (let d = -2; d < 4.5 && e === null; d += 0.1) if (G(d) > l.y1 - 0.35 && G(d + 0.6) > l.y1 - 0.7) e = d;
+      if (e === null) return this.lose(l, 'a ladder leads nowhere');
+      foot = e;
+      for (let d = e; d > e - 4; d -= 0.1) {
+        if (G(d) < G(foot)) foot = d;
+        if (G(d) <= l.y0 + 0.35) break;
+      }
+      const lo = G(foot), hi = G(e + 0.5);
+      if (hi - lo < 1.2 || e - foot > 0.95 * (hi - lo)) return this.lose(l, 'a ladder where one can walk');
+      // clear of whatever bulges between
+      for (let d = foot; d <= e; d += 0.1) gap = max(gap, foot + (e - foot) * clamp((G(d) - lo) / (hi - lo), 0, 1) - d + 0.07);
+      gap = min(gap, 1.7);
+      l.run = e - foot;
+      l.in = 0.5 + gap;
+      e -= gap;
+    }
+    l.x += s * e;
+    l.z += c * e;
+    const top = [l.x + s * (l.in + 0.05), l.z + c * (l.in + 0.05)], low = [l.x - s * (l.run + 0.4), l.z - c * (l.run + 0.4)];
+    l.y1 = max(this.floorBelow(...top, l.y1 + 0.2, -1e9), this.land(...top));
+    l.y0 = this.floorBelow(...low, l.y0 + 0.4, this.land(...low));
+    if (l.y1 - l.y0 < 1.2) return this.lose(l, 'a ladder of a step');
+    // no floor may cut through the shaft he climbs in: where one does, that floor is a way up itself
+    for (let y = l.y0 + 0.6; y < l.y1 - 0.3; y += 0.25) {
+      const k = l.run * (1 - (y - l.y0) / (l.y1 - l.y0)) + 0.4, f = this.floorBelow(l.x - s * k, l.z - c * k, y - 0.55, -1e9);
+      if (f > y - 0.3 && f > l.y0 + 0.5) return this.lose(l, 'a ladder through a floor');
+    }
+    // nor one that is built with the next piece of the same country
+    const { realm, n } = this.site, form = realm.forms && realm.forms[n.form];
+    for (const { o } of (form && form.decks) || [])
+      if (o.t === 'strip')
+        for (let i = 1; i < o.p.length; i++) {
+          const a = o.p[i - 1], b = o.p[i], dx = b[0] - a[0], dz = b[1] - a[1], px = l.x - s * (l.run * 0.5 + 0.4), pz = l.z - c * (l.run * 0.5 + 0.4),
+            t = clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), y = a[2] + (b[2] - a[2]) * t;
+          if (hypot(a[0] + dx * t - px, a[1] + dz * t - pz) < (a[3] || 1) + 0.1 && y > l.y0 + 0.6 && y < l.y1 - 0.4) return this.lose(l, 'a ladder through a floor');
+        }
     this.heads.push([l.x + s * 0.2, l.z + c * 0.2, l.y1, 0.9]);
+  }
+  lose(l, why) {
+    this.ladders.splice(this.ladders.indexOf(l), 1);
+    this.site.c.warn.push(why);
   }
   // two stiles and rungs. The stiles go on above the floor it leads to, to hold on by
   buildLadder(l) {
     const M = this.at(l.x, l.z), R = this.R, T = this.T, iron = l.kind === 'iron', s = [cos(l.yaw), 0, -sin(l.yaw)], f = [sin(l.yaw), 0, cos(l.yaw)], o = [l.x, 0, l.z], log = !iron && R.chance(0.5),
+      side = (e, y, off = 0) => {
+        const k = off - l.run * (1 - (y - l.y0) / (l.y1 - l.y0));
+        return [o[0] + s[0] * e + f[0] * k, y, o[2] + s[2] * e + f[2] * k];
+      },
       bar = (y0, y1, off, shut) => {
-        const k0 = M.k, at = (e, y) => [o[0] + s[0] * e + f[0] * off, y, o[2] + s[2] * e + f[2] * off];
+        const k0 = M.k, at = (e, y) => side(e, y, off);
         for (const e of [-0.24, 0.24]) {
           M.paint(iron ? T.iron : T.dark, R.rnd(1, 1.3));
           if (log) M.tube([at(e, y0), at(e + R.rnd(-0.015, 0.015), (y0 + y1) / 2), at(e, y1)], [0.036, 0.034, 0.03], 5, { lump: 0.08 });
@@ -324,7 +365,7 @@ class Works {
     }
     M.far(() => {
       M.paint(T.dark, 1);
-      for (const e of [-0.24, 0.24]) M.beam([o[0] + s[0] * e, l.up ? l.y0 : l.y1 - 0.5, o[2] + s[2] * e], [o[0] + s[0] * e, l.y1 + 0.9, o[2] + s[2] * e], 0.04, 0.04, { no: 'e', soft: 0 });
+      for (const e of [-0.24, 0.24]) M.beam(side(e, l.up ? l.y0 : l.y1 - 0.5), side(e, l.y1 + 0.9), 0.04, 0.04, { no: 'e', soft: 0 });
     });
   }
   // the frame it runs in stands with the rest of the work. What moves is a mesh of its own, with its floor at height 0

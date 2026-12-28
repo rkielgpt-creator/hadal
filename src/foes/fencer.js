@@ -748,7 +748,16 @@ class FencerLight {
     const key = (u, i) => (u[i * 2] << 16) | (u[i * 2 + 1] & 65535),
       at = (h.mesh.at = h.mesh.at || new Map());
     if (!at.size) for (let i = 0, u = h.mesh.cpu.uv; i < h.mesh.n; i++) at.set(key(u, i), i);
-    return (m.under = Uint32Array.from({ length: m.n }, (_, i) => at.get(key(m.cpu.uv, i)) || 0));
+    // the light body of a phone (sys/thin.js) may have lost that very one: then the nearest in the picture
+    const u = h.mesh.cpu.uv, U = m.cpu.uv, near = i => {
+      let b = 0, best = 1e18;
+      for (let j = 0; j < h.mesh.n; j++) {
+        const x = u[j * 2] - U[i * 2], y = u[j * 2 + 1] - U[i * 2 + 1], d = x * x + y * y;
+        if (d < best) (best = d), (b = j);
+      }
+      return b;
+    };
+    return (m.under = Uint32Array.from({ length: m.n }, (_, i) => at.get(key(U, i)) ?? near(i)));
   }
   free() {
     if (this.vao) gl.deleteVertexArray(this.vao);
@@ -1014,7 +1023,7 @@ class Fencer extends Walker {
       // he goes by on the side where there is more room
       const a = yawOf(this.pos, G.player.pos),
         q = G.player.pos,
-        free = s => World.collide(q[0] + sin(a + s * 1.2) * 1.3, q[2] + cos(a + s * 1.2) * 1.3, this.r, -99, 999);
+        free = s => World.collide(q[0] + sin(a + s * 1.2) * 1.3, q[2] + cos(a + s * 1.2) * 1.3, this.r, -1e9, 1e9);
       const gap = s => {
         const [x, z] = free(s);
         return hypot(x - q[0] - sin(a + s * 1.2) * 1.3, z - q[2] - cos(a + s * 1.2) * 1.3);
@@ -1211,7 +1220,7 @@ class Fencer extends Walker {
     if (T.t > 0.34 || p.dead || p.state === 'roll' || this.state !== 'attack') return (this.tug = null);
     const a = yawOf(p.pos, this.pos),
       v = 5.4 * sin((T.t / 0.34) * PI) * sat((this.dist() - 0.9) * 1.4) * dt,
-      [x, z] = World.collide(p.pos[0] + sin(a) * v, p.pos[2] + cos(a) * v, p.r, -99, 999);
+      [x, z] = World.collide(p.pos[0] + sin(a) * v, p.pos[2] + cos(a) * v, p.r, -1e9, 1e9);
     p.pos[0] = x;
     p.pos[2] = z;
   }

@@ -41,7 +41,8 @@ const Life = {
       if (!Bestiary.defs[who]) return;
       const p = clear(q.p, q.o.keeper ? 1.2 : 0.65);
       avoid.push([p[0], p[2], 0.65]);
-      const s = G.spawnFoe(who, { ...q.o, x: p[0], y: p[1], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
+      const { at, ...o } = q.o || {}, // at: the floor it was put on, which is in p already
+        s = G.spawnFoe(who, { ...o, x: p[0], y: p[1], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!o.keeper });
       out.push(() => G.removeFoe(s));
     });
     for (const q of n.curtains) {

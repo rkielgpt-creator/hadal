@@ -1,10 +1,9 @@
 // ───────────────────────── shaders ─────────────────────────
-const GLSL_COMMON = `
+const GLSL_COMMON = Shared.glsl + `
 #define PI 3.14159265
 #define TAU 6.2831853
 #define SEA 44.
-uniform vec3 uEye;uniform float uT;uniform vec3 uL;uniform vec3 uLC;uniform vec3 uFogA;uniform vec3 uFogB;uniform vec4 uLow;uniform float uFogD;
-uniform sampler2D uCau;uniform vec4 uLev;uniform vec4 uLev2;uniform vec4 uCur; // the current: heading x z, strength, leaves overhead
+uniform sampler2D uCau; // the rest is in the shared block. uCur is the current: heading x z, strength, leaves overhead
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 // a shock running out over ground and water (r: where from, how far it has got, how strong): thin and bright at its front, and behind that the light it has gathered
@@ -61,7 +60,7 @@ vec3 veil(vec3 P,vec3 h,float u){vec2 q=P.xz*.075+P.y*.047;vec4 a=textureLod(uCa
 `;
 // the windows that travel with the player, each with the one it is fading into
 const GLSL_SEA = `
-uniform sampler2DShadow uShS;uniform sampler2DShadow uShS2;uniform mat4 uMS;uniform mat4 uMS2;uniform float uShK;uniform sampler3D uVis;uniform sampler3D uVis2;uniform vec3 uVLo;uniform vec3 uVSz;uniform vec3 uVLo2;uniform vec3 uVSz2;uniform float uVisK;
+uniform sampler2DShadow uShS;uniform sampler2DShadow uShS2;uniform sampler3D uVis;uniform sampler3D uVis2;
 bool inBox(vec3 s){return all(greaterThan(s.xy,vec2(.002)))&&all(lessThan(s,vec3(.998)));}
 float seaSh1(vec3 p,float b){vec3 s=(uMS*vec4(p,1.)).xyz*.5+.5;float a=inBox(s)?texture(uShS,vec3(s.xy,s.z-b)):1.;if(uShK>0.){s=(uMS2*vec4(p,1.)).xyz*.5+.5;a=mix(a,inBox(s)?texture(uShS2,vec3(s.xy,s.z-b)):1.,uShK);}return a;}
 float visAt(vec3 p){float a=texture(uVis,clamp((p-uVLo)/uVSz,.01,.99)).r;if(uVisK>0.)a=mix(a,texture(uVis2,clamp((p-uVLo2)/uVSz2,.01,.99)).r,uVisK);return a;}
@@ -83,14 +82,12 @@ const GLSL_LIGHT = `
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
 vec3 glowAt(vec3 p){vec3 u=(p-uGLo)/uGSz;if(any(lessThan(u,vec3(0.)))||any(greaterThan(u,vec3(1.))))return vec3(0.);vec3 g=texture(uGlow,u).rgb;return g*g*4.;}
 #endif
-uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform samplerCube uEnv;uniform vec3 uAmbU;uniform vec3 uAmbD;
-uniform sampler2DShadow uShD;uniform mat4 uMD;uniform vec2 uShT;uniform float uFrm;
+uniform samplerCube uEnv;uniform sampler2DShadow uShD;uniform float uFrm;
 float dggx(float nh,float a){float a2=a*a,d=(nh*a2-nh)*nh+1.;return a2/(PI*d*d+1e-7);}
 float vsm(float nv,float nl,float a){return .5/(nl*(nv*(1.-a)+a)+nv*(nl*(1.-a)+a)+1e-4);}
 vec3 fsch(vec3 f0,float u){float f=clamp(1.-u,0.,1.),f2=f*f;f*=f2*f2;return f+f0*(1.-f);}
 #ifdef BALLS
 // the lantern has no shadow map; the bodies near it are a few balls, and a ball between here and the flame is easy to see
-uniform vec4 uBall[BALLS];uniform int uBn;
 float ballSh(vec3 p,vec3 d,float T){float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];vec3 c=b.xyz-p;float t=dot(c,d);if(t<=.0||t>=T)continue;float w=.02+.16*t/max(T-t,.12);s=min(s,mix(.10,1.,smoothstep(b.w*.72-w,b.w+w,length(c-d*t))));}return s;}
 #endif
 float shadowDisk(sampler2DShadow tex,vec3 s,mat2 spin){
@@ -111,7 +108,6 @@ float shadowFade(sampler2DShadow tex,vec3 s,mat2 spin){
 // the moving things' map: uCast has a bit for each cell of 32 by 32 that anything is drawn into or beside (row y is word y); a point
 // in any other cell is lit, as the empty map would have answered. uPage: where the page that is kept begins, and how many times
 // it goes into the whole
-uniform highp uvec4 uCast[8];uniform vec3 uPage;
 float movingDisk(sampler2DShadow tex,vec3 s,mat2 spin){
  float r=0.;
  #ifdef HQ
@@ -147,7 +143,7 @@ in vec4 a_pos;in vec2 a_nrm;in vec4 a_col;in vec4 a_mat;
 in uvec4 a_bi;in vec4 a_bw;uniform sampler2D uBones;uniform int uRow;uniform int uOff;
 #endif
 #ifdef INST
-in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d;flat out vec4 vI;
+in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d;
 #else
 uniform mat4 uM;
 #endif
@@ -162,10 +158,21 @@ layout(location=14) in vec4 a_q; // the frame of a board in a mesh of many (gen/
 out float vQ;
 #endif
 #ifndef DEPTH
-out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;uniform vec4 uMK[48];uniform vec3 uMT[48];
+// What goes from here to the pixels is kept small: a phone writes it to memory for every vertex of the picture and reads it back for every tile. The material's numbers
+// are looked up by the pixel (SLIM in FS_MAIN), a turned thing sends four numbers for its turn instead of nine, and what stands still in the world none at all
+out vec3 vP;out vec3 vN;out vec4 vC;out vec4 vK;flat out float vLs;
+#ifndef TERRAIN
+out vec3 vB;
+#endif
 #ifdef INST
-flat out mat3 vR;
-#else
+flat out vec4 vQt;
+// a turn as a quaternion, from the largest of its four numbers, which is never near nought
+vec4 quat(mat3 m){float t=m[0][0]+m[1][1]+m[2][2];
+ if(t>0.){float s=sqrt(t+1.)*2.;return vec4(m[1][2]-m[2][1],m[2][0]-m[0][2],m[0][1]-m[1][0],.25*s*s)/s;}
+ if(m[0][0]>m[1][1]&&m[0][0]>m[2][2]){float s=sqrt(1.+m[0][0]-m[1][1]-m[2][2])*2.;return vec4(.25*s*s,m[0][1]+m[1][0],m[2][0]+m[0][2],m[1][2]-m[2][1])/s;}
+ if(m[1][1]>m[2][2]){float s=sqrt(1.+m[1][1]-m[0][0]-m[2][2])*2.;return vec4(m[0][1]+m[1][0],.25*s*s,m[1][2]+m[2][1],m[2][0]-m[0][2])/s;}
+ float s=sqrt(1.+m[2][2]-m[0][0]-m[1][1])*2.;return vec4(m[2][0]+m[0][2],m[1][2]+m[2][1],.25*s*s,m[0][1]-m[1][0])/s;}
+#elif defined(SKIN)
 out mat3 vR;
 #endif
 #endif
@@ -180,7 +187,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  #ifdef SWAY
  {float a=i_d.w*sin(uT*.23+i_d.y*TAU);mat2 t=mat2(cos(a),-sin(a),sin(a),cos(a));b.xz=t*b.xz;n.xz=t*n.xz;}
  #endif
- vec4 q=vec4(b,1.);p=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));R=transpose(mat3(i_a.xyz,i_b.xyz,i_c.xyz));float sc=length(R[0]);R/=sc;vI=i_d;
+ vec4 q=vec4(b,1.);p=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));R=transpose(mat3(i_a.xyz,i_b.xyz,i_c.xyz));float sc=length(R[0]);R/=sc;
  #ifndef DEPTH
  if(uFar>0.){vec3 g=vec3(i_a.w,i_b.w,i_c.w);p=g+(p-g)*smoothstep(uFar,uFar*.8,distance(g.xz,uEye.xz));} // small things shrink away before they are left out
  #endif
@@ -192,7 +199,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  p+=max(a_mat.w-.4,0.)*.11*uCur.z*vec3(sin(uT*1.9+dot(p,vec3(2.3,1.1,1.7))),.7*sin(uT*1.5+dot(p,vec3(1.3,2.1,-1.9))),cos(uT*1.7+dot(p,vec3(-1.7,.9,2.1)))); // leaves flutter
  #endif
 #else
- p=(uM*vec4(b,1.)).xyz;R=mat3(uM);R/=length(R[0]);
+ p=(uM*vec4(b,1.)).xyz;
  #if defined(PLAIN)&&!defined(DEPTH)
  if(a_q.w<.999){vec4 q=normalize(a_q);vec3 a=q.xyz*2.;mat3 Q=mat3(1.-a.y*q.y-a.z*q.z,a.x*q.y+a.z*q.w,a.x*q.z-a.y*q.w,a.x*q.y-a.z*q.w,1.-a.x*q.x-a.z*q.z,a.y*q.z+a.x*q.w,a.x*q.z+a.y*q.w,a.y*q.z-a.x*q.w,1.-a.x*q.x-a.y*q.y);b=b*Q;n=n*Q;R=R*Q;}
  #endif
@@ -212,12 +219,20 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  vPc=a_uv;
 #endif
 #ifndef DEPTH
- vP=p;vN=n;vR=R;vC=a_col;vK=a_mat;
+ vP=p;vN=n;vC=a_col;vK=a_mat;
+ #ifdef INST
+ vQt=quat(R);
+ #elif defined(SKIN)
+ vR=R;
+ #endif
  #ifdef SWAY
  if(a_mat.w>.6)vK.y=0.;
  vK.z*=mix(.5,1.25,.5-.5*cos(uT*.8976-dot(w0.xz,uCur.xy)*.05-p.y*.045)); // everything that glows on a stalk breathes together
  #endif
- float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;float ax=floor(la/64.);la-=ax*64.;vL=vec3(la,s,ax);vF=uMK[int(la)];vG=uMT[int(la)];vB=b*s;
+ vLs=a_pos.w;
+ #ifndef TERRAIN
+ float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;vB=b*s;
+ #endif
  #ifdef INST
  vB=vB*sc+i_d.yzx*3.;
  #endif
@@ -229,20 +244,48 @@ const FS_MAIN =
   GLSL_SEA +
   GLSL_LIGHT +
   `
-in vec3 vP;in vec3 vB;in vec3 vN;in vec4 vC;in vec4 vK;flat in vec3 vL;flat in vec4 vF;flat in vec3 vG;
 vec3 sw(vec3 v,float a){return a<.5?v:a<1.5?v.yxz:v.xzy;}
+#if !defined(TISSUE)&&(defined(SKIN)||defined(INST)||defined(PLAIN)||defined(TERRAIN)) // what lies in a wound has numbers of its own (core/tissue_glsl.js)
+#define SLIM
+#endif
+in vec3 vP;in vec3 vN;in vec4 vC;in vec4 vK;
+#ifdef SLIM
+// vL: layer, metres to a tile, which way it is laid. vF: coat, fuzz, light through it, kind. vG: colour of its hollows. vR: from the model's axes to the world's
+flat in float vLs;vec3 vL;vec4 vF;vec3 vG;layout(std140) uniform Layers{vec4 uMK[48];vec4 uMT[48];};
+#ifdef TERRAIN
+vec3 vB;
+#else
+in vec3 vB;
+#endif
+#ifdef SKIN
+in mat3 vR;
+#else
+mat3 vR;
+#endif
+#ifdef INST
+flat in vec4 vQt;
+#elif !defined(SKIN)
+uniform mat4 uM;
+#endif
+void slim(){float la=floor(vLs/256.),s=(vLs-la*256.)/16.,ax=floor(la/64.);la-=ax*64.;vL=vec3(la,s,ax);vF=uMK[int(la)];vG=uMT[int(la)].xyz;
+ #ifdef INST
+ vec4 q=vQt;vec3 a=q.xyz*2.,b=q.xyz*a,c=q.xxy*a.yzz,d=q.w*a;vR=mat3(1.-b.y-b.z,c.x+d.z,c.y-d.y,c.x-d.z,1.-b.x-b.z,c.z+d.x,c.y+d.y,c.z-d.x,1.-b.x-b.y);
+ #elif defined(TERRAIN)
+ vR=mat3(1.);vB=vP*s;
+ #elif defined(PLAIN)
+ vR=mat3(uM);vR/=length(vR[0]);
+ #endif
+}
+#else
+in vec3 vB;flat in vec3 vL;flat in vec4 vF;flat in vec3 vG;in mat3 vR;
+#endif
 #ifdef CLOTH
 in vec2 vU;uniform vec4 uCl;
 #endif
 #ifdef ART
 uniform sampler2D uArt;uniform sampler2D uArt2;
 #endif
-#ifdef INST
-flat in mat3 vR;flat in vec4 vI;
-#else
-in mat3 vR;
-#endif
-uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash[2];uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform vec4 uWay[2];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash[2];uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform vec4 uWay[2];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -287,10 +330,10 @@ vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=ve
  if(w.y>.04){vec4 a=textureGrad(uDet,vec3(p.xz,l),dx.xz,dy.xz);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
  if(w.z>.04){vec4 a=textureGrad(uDet,vec3(p.xy,l),dx.xy,dy.xy);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
 void main(){
- #ifdef REFL
- if(vP.y<uClipY)discard;
+  if(!PART(64)){o=vec4(.02,.05,.06,uOwn);return;}
+ #ifdef SLIM
+ slim();
  #endif
- if(!PART(64)){o=vec4(.02,.05,.06,uOwn);return;}
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 n0=normalize(vN);
  vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
  #ifdef PIC
@@ -456,7 +499,7 @@ ${GORE.g}
  vec3 R=reflect(-V,N);vec3 en=PART(16)?LT(textureLod(uEnv,R,rough*5.2).rgb)*(.12+.88*vis):vec3(.02);
  #if defined(WETREF)&&(defined(TERRAIN)||defined(RINGS))&&!defined(REFL)
  // wet ground near the water mirrors what stands on it, blurred and drawn out downward by how rough it is
- {float wr=clamp(wet*1.6,0.,1.)*smoothstep(1.0,.04,vP.y)*smoothstep(.55,.90,N.y)*smoothstep(.62,.16,rough);if(wr>.01){vec2 sc=gl_FragCoord.xy/uRes;vec3 rx=normalize(vec3(V.z,0.,-V.x));vec2 of=vec2(dot(N,rx)*.16,-abs(dot(N,vec3(V.x,0.,V.z)))*.10-vP.y*.06/max(dist*.25,.6));float j=ign(gl_FragCoord.xy)+uFrm;vec3 rr=vec3(0.);
+ {float wr=clamp(wet*1.6,0.,1.)*smoothstep(1.0,.04,vP.y)*smoothstep(.55,.90,N.y)*smoothstep(.62,.16,rough);if(wr>.01){vec4 rq=uRefM*vec4(vP,1.);vec2 sc=rq.xy/rq.w*.5+.5;vec3 rx=normalize(vec3(V.z,0.,-V.x));vec2 of=vec2(dot(N,rx)*.16,-abs(dot(N,vec3(V.x,0.,V.z)))*.10-vP.y*.06/max(dist*.25,.6));float j=ign(gl_FragCoord.xy)+uFrm;vec3 rr=vec3(0.);
   for(int i=0;i<WETREF;i++){float t=fract(j+float(i)*.618);rr+=min(texture(uRef,clamp(sc+of+vec2((fract(j*7.13+float(i)*.37)-.5)*.030,-t*.13)*rough,.002,.998)).rgb,vec3(6.));}en=mix(en,rr/float(WETREF),wr);}}
  #endif
  vec4 c0=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a4=min(c0.x*c0.x,exp2(-9.28*nv))*c0.x+c0.y;vec2 ab=vec2(-1.04,1.04)*a4+c0.zw;col+=en*(f0*ab.x+ab.y)*aoS;
@@ -667,7 +710,8 @@ void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)
  if(uRain>0.&&dist<13.){float k=uRain*smoothstep(13.,5.,dist);vec3 a=lift(p,2.1),b=lift(p.yx+3.7,3.3);n+=(a.xy+b.yx*.8)*.55*k;}
  float glow=0.;for(int i=0;i<4;i++){if(uRing[i].w<=0.)continue;vec2 dd=p-uRing[i].xy;float l=length(dd),q=l-uRing[i].z;float g=exp(-q*q*5.);n+=dd/max(l,.01)*q*g*1.6*uRing[i].w;glow+=shock(p,uRing[i]);}
  float fl=1./(1.+dist*.035);n*=fl;vec3 N=normalize(vec3(-n.x,1.,-n.y));float nv=clamp(dot(N,V),.001,1.),iv=1.-nv,iv2=iv*iv;float F=.022+.978*(iv2*iv2*iv);
- vec2 sc=gl_FragCoord.xy/uRes;vec3 rf=texture(uRef,vec2(sc.x,sc.y)+vec2(n.x,-abs(n.y))*vec2(.55,.8)).rgb;vec3 R=reflect(-V,N);if(uRefOn<.5)rf=textureLod(uEnv,vec3(R.x,abs(R.y),R.z),1.).rgb;
+ // where this place was on the picture when the mirror was drawn (R.mirror): that may have been the picture before
+ vec4 rq=uRefM*vec4(vP,1.);vec2 sc=rq.xy/rq.w*.5+.5;vec3 rf=texture(uRef,sc+vec2(n.x,-abs(n.y))*vec2(.55,.8)).rgb;vec3 R=reflect(-V,N);if(uRefOn<.5)rf=textureLod(uEnv,vec3(R.x,abs(R.y),R.z),1.).rgb;
  // as on the ground: no caustics where the water lies in full shade
  vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);float cl=.5*log2(max(dot(csx,csx),dot(csy,csy)))+log2(float(textureSize(uCau,0).x));
  float sh=shadowAt(vP,vec3(0,1,0),1.,gl_FragCoord.xy);float ck=0.;if(sh>0.)ck=cookieL(cs,cl);vec3 H=normalize(uL+V);float sp=dggx(clamp(dot(N,H),0.,1.),.035)*.25;vec3 sc3=uLC*sh*ck;
@@ -845,6 +889,12 @@ void main(){
  vec3 bot=texture(uC,vec2(lo.x,hi.y)).rgb*a.x+texture(uC,hi).rgb*b.x;
  o=vec4((top*a.y+bot*b.y)/16.*uK,1.);
 }`;
+// The same glow for a phone, in one step where those take eleven: the picture at a quarter of its size, its mips, and here five of them on one another, each through the
+// tent above. Half the time of the many small passes went into beginning and ending them
+const FS_GLOW = `in vec2 uv;out vec4 o;uniform sampler2D uC;
+vec3 t(int l){vec2 n=vec2(textureSize(uC,l)),p=uv*n-.5,f=fract(p),center=floor(p)+.5,a=3.-2.*f,b=1.+2.*f,lo=(center-(1.-f)/a)/n,hi=(center+1.+f/b)/n;float k=float(l);
+ return ((textureLod(uC,lo,k).rgb*a.x+textureLod(uC,vec2(hi.x,lo.y),k).rgb*b.x)*a.y+(textureLod(uC,vec2(lo.x,hi.y),k).rgb*a.x+textureLod(uC,hi,k).rgb*b.x)*b.y)/16.;}
+void main(){o=vec4(textureLod(uC,uv,0.).rgb+t(1)*.85+t(2)*.8075+t(3)*.8075+t(4)*.888,1.);}`;
 // ─── grade + tonemap, then FXAA + sharpen to screen
 const FS_GRADE = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uB;uniform sampler2D uB2;uniform sampler2D uZ;uniform vec2 uNF;uniform float uExp;uniform vec4 uDof;uniform float uSat;uniform vec4 uFade;uniform float uHurt;uniform float uT;uniform float uAb;uniform vec3 uRad;uniform float uBK;uniform float uHeat;uniform sampler2D uCau;uniform float uCon;uniform vec3 uTs;uniform vec3 uTh;
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
@@ -857,7 +907,13 @@ void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(
  vec2 c=uv-.5;float r2=dot(c,c);vec3 col=texture(uC,uv).rgb;if(uAb>0.){vec2 ab=c*r2*uAb;col.r=texture(uC,uv+ab).r;col.b=texture(uC,uv-ab).b;}
  if(uRad.z>0.){vec3 s=col;for(int i=1;i<6;i++)s+=texture(uC,uv+(uRad.xy-uv)*uRad.z*float(i)*.02).rgb;col=s/6.;}
  if(uDof.z>0.){float z=lz(texture(uZ,uv).r);float k=clamp((abs(z-uDof.x)-uDof.y)/max(uDof.y,.1)*.6,0.,1.)*uDof.z;vec3 b1=texture(uB,uv).rgb*.25;col=mix(col,b1,k);}
- vec3 bl=texture(uB2,uv).rgb;col=mix(col,bl*.21,uBK*2.2);col*=uExp;col=mix(col,col*vec3(1.25,.45,.42),uHurt*smoothstep(.05,.5,r2)*1.2);
+
+ #ifdef GLOWM
+ vec3 bl=textureLod(uB2,uv,0.).rgb+texture(uB,uv).rgb*.75;
+ #else
+ vec3 bl=texture(uB2,uv).rgb;
+ #endif
+ col=mix(col,bl*.21,uBK*2.2);col*=uExp;col=mix(col,col*vec3(1.25,.45,.42),uHurt*smoothstep(.05,.5,r2)*1.2);
  col*=1.-smoothstep(.12,.95,r2*1.6)*.62;col=tm(col);
  // split tone: cold ink in the shadows, bone in the lights
  float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,uSat);col+=uTs*(1.-l)*(1.-l)+uTh*l*l;col=mix(col,col*col*(3.-2.*col),uCon);

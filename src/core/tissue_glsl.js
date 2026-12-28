@@ -43,7 +43,7 @@ float tisBulge(int st,vec3 P,vec3 e,float t){vec4 X=tq(0,st);vec3 d=P+e*t-X.xyz;
 float tisOver(int st,vec3 P,vec3 e){vec4 X=tq(0,st),N=tq(3,st);vec3 d=P-X.xyz;float u=dot(d,tq(2,st).xyz)/X.w;if(abs(u)>1.)return 0.;vec4 k=tisLips(st,u);float x=(dot(d,tq(1,st).xyz)-k.x)/max(k.z-k.x,1e-4),g=max(dot(e,N.xyz),.3);
  return x<0.||x>1.?0.:max(tisBulge(st,P,e,0.)*min(1.,min(x,1.-x)*4.)-(dot(d,N.xyz)-mix(k.y,k.w,x))/g,0.);}
 layout(location=0) in vec4 t_p;layout(location=1) in vec4 t_n;layout(location=2) in vec2 t_u;layout(location=3) in vec4 t_c;layout(location=4) in vec4 t_m;layout(location=5) in vec4 t_s;layout(location=6) in vec4 t_k;layout(location=7) in vec4 t_x;layout(location=8) in vec2 t_q;
-uniform mat4 uVP;uniform vec3 uMT[48];uniform float uPx;
+uniform mat4 uVP;layout(std140) uniform Layers{vec4 uMK[48];vec4 uMT[48];};uniform float uPx;
 out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;out mat3 vR;out vec4 vT;flat out vec4 vTk;flat out int vSt;out vec2 vPc;
 // how much of each of the four knots round knot i a place t of the way to the next takes (w), and how fast that changes (d). Past the ends lo and hi
 // the knot that is not there is the last one mirrored in the one before, so the curve runs through its end knots and leaves them straight
@@ -89,7 +89,7 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);bool gu=md==1&&int
   vec4 l=vec4(t_p.xyz*q.x,1.);P=vec3(dot(A,l),dot(B,l),dot(C,l))+of.xyz*t_p.w*t_p.w;vec3 ln=t_n.xyz;n=normalize(vec3(dot(A.xyz,ln),dot(B.xyz,ln),dot(C.xyz,ln))+vec3(0.,1e-6,0.));ta=vec3(A.x,B.x,C.x);tb=vec3(A.z,B.z,C.z);
  }
  ta-=n*dot(ta,n);float tl=length(ta);ta=tl>1e-4?ta/tl:normalize(cross(abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.),n));vec3 bb=cross(n,ta);tb=dot(bb,tb)<0.?-bb:bb;
- vR=mat3(ta,tb,n);vN=vec3(0.,0.,1.);vP=P;vB=vec3(t_u,0.);float la=floor(t_s.w*255.+.5);vL=vec3(la,1.,0.);vF=vec4(t_s.x,t_s.y*3.,t_s.z,floor(t_n.w*127.+.5));vG=uMT[int(la)];vC=t_c;vK=t_m;
+ vR=mat3(ta,tb,n);vN=vec3(0.,0.,1.);vP=P;vB=vec3(t_u,0.);float la=floor(t_s.w*255.+.5);vL=vec3(la,1.,0.);vF=vec4(t_s.x,t_s.y*3.,t_s.z,floor(t_n.w*127.+.5));vG=uMT[int(la)].xyz;vC=t_c;vK=t_m;
  vT=t_x;if(gu)vT.zw=gz;vTk=vec4(t_k.y,q2.xyz);vPc=t_q;
  vec3 e=uEye-P;float el=max(length(e),.02);if(t_k.y==6.)tisU=.025;
  // in a wound: up to where the line to the eye leaves it, and there the deeper things still lie behind the higher ones
@@ -267,6 +267,9 @@ vec4 tisTri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){if(tRaw>.5){dn=tD
 #define vF tF
 #define vN tN
 #define uFx tFx
+#undef uLC
+#undef uAmbU
+#undef uAmbD
 #define uLC tLC
 #define uAmbU tAU
 #define uAmbD tAD

@@ -93,7 +93,8 @@ const Chase = {
     const p = G.player, L = p.climb && p.climb.L;
     if (!L) return [p.pos];
     const s = sin(L.yaw), c = cos(L.yaw);
-    return [[L.x - s * 0.7, L.y0, L.z - c * 0.7], [L.x + s * 0.9, L.y1, L.z + c * 0.9]];
+    const f = Climbs.line(L, L.y0, 0.7);
+    return [[f[0], L.y0, f[1]], [L.x + s * (L.in + 0.35), L.y1, L.z + c * (L.in + 0.35)]];
   },
   begin(p) {
     const K = this.spots().map(q => this.node(q)).filter(k => k >= 0);

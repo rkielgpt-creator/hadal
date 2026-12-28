@@ -36,10 +36,10 @@
     // he takes hold. top: he comes over the edge from above
     grab(L, top) {
       if (this.dead || this.climb || this.held || this.aloft) return;
-      const s = sin(L.yaw), c = cos(L.yaw);
       this.start('climb', 12);
       this.climb = { L, y: top ? L.y1 - 1.15 : max(L.y0 + 0.02, this.pos[1]), t: 0, s: 0, slide: false, from: this.pos.slice(), turn: this.yaw, d: 0, n: 0, end: 0 };
-      this.at_ = [L.x - s * OFF, L.z - c * OFF];
+      this.climb.tilt = Math.atan2(L.run, L.y1 - L.y0);
+      this.at_ = Climbs.line(L, this.climb.y, OFF);
       this.v[0] = this.v[1] = 0;
       this.eave = null;
       this.buf = null;
@@ -69,12 +69,19 @@
       if (b && b.a === 'roll') (k.slide = true), (this.buf = null);
       else if (b) this.buf = null;
       if (k.slide && up > 0.3) k.slide = false;
+      // near its foot he steps off to the side he is pushed to
+      k.aside = !k.end && k.y - L.y0 < 1.3 && abs(up) < 0.3 && abs(sin(I.yaw - L.yaw)) * I.mag > 0.6 ? (k.aside || 0) + dt : 0;
+      if (k.aside > 0.3) {
+        this.letGo();
+        return void ((this.v[0] = sin(I.yaw) * 1.6), (this.v[1] = cos(I.yaw) * 1.6));
+      }
       if (k.end) {
         // over the top
         k.end += dt;
         const u = smooth(0.05, 0.5, k.end), s = sin(L.yaw), c = cos(L.yaw);
-        this.pos[0] = lerp(this.at_[0], L.x + s * 0.55, u);
-        this.pos[2] = lerp(this.at_[1], L.z + c * 0.55, u);
+        this.pos[0] = lerp(this.at_[0], L.x + s * L.in, u);
+        this.pos[2] = lerp(this.at_[1], L.z + c * L.in, u);
+        k.tilt *= 1 - u;
         this.pos[1] = lerp(k.y, L.y1, smooth(0, 0.34, k.end));
         if (k.end > 0.56) {
           this.climb = null;
@@ -114,6 +121,7 @@
         return;
       }
       if (y > L.y1 - 1.05) k.y = L.y1 - 1.05;
+      this.at_ = Climbs.line(L, k.y, OFF);
       if (y <= L.y0 + 0.02 && k.vs < 0) {
         // down
         const hard = -k.vs;

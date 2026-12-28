@@ -316,6 +316,7 @@ Object.assign(R, {
     this.visK = 0;
   },
   setGround(o) {
+    this.ground = o; // R.low_ asks it whether there is water in sight
     if (this.hgt2) this.endGround();
     const now = !this.hgtSet || o.now, t = this.windowTexture(o, now ? this.hgt : this.spareHgt),
       r = [o.x0, o.z0, o.sx, o.sz];
@@ -419,15 +420,19 @@ Object.assign(R, {
     part.sort(CAST_ORDER);
     let lp = null,
       lm = null;
+    this.share(this.cam.pos, true);
     for (let i = 0; i < part.length; i++) {
       const s = part[i],
         whole = s.kind === 'terr' || s.kind === 'plain',
         p = whole ? this.P.dplain : this.P.dinst;
-      if (p !== lp) (lp = p).use().set('uVP', m.M).set('uT', 0);
+      if (p !== lp) (lp = p).use().set('uVP', m.M);
       if (whole) p.set('uM', s.m || (this._id = this._id || m4()));
       if (s.mesh !== lm) this.mesh(p, (lm = s.mesh));
       if (!whole && s.n) i = Batches.cast(part, i, l.planes, m.c, SEA_FINE, texel);
-      else s.mesh.draw(s.far_ ? s.vao2 : s.vao, s.n, s.far_);
+      else {
+        const l = s.far_ ? s.mesh.has(1) : 0;
+        s.mesh.draw(l ? s.vao2 : s.vao, s.n, l);
+      }
     }
     l.cursor = end;
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -614,30 +619,22 @@ Object.assign(R, {
     }
   },
   // every light uniform that the windows own
-  seaUniforms(p) {
-    const S = this.sea;
-    p.set('uShS', S.a.t.d)
-      .set('uMS', S.a.M)
-      .set('uShS2', S.b.t.d)
-      .set('uMS2', S.b.M)
-      .set('uShK', S.k)
-      .set('uVis', this.vis)
-      .set('uVLo', this.vLo)
-      .set('uVSz', this.vSz)
-      .set('uVis2', this.vis2 || this.vis)
-      .set('uVLo2', this.vis2 ? this.vLo2 : this.vLo)
-      .set('uVSz2', this.vis2 ? this.vSz2 : this.vSz)
-      .set('uVisK', this.visK || 0);
-    if (this.glowT) p.set('uGlow', this.glowT).set('uGLo', this.glowLo).set('uGSz', [this.GW, this.GH, this.GW]);
-  },
   // ───── drawing: everything visible is gathered by program first, so that changing programs (dear) happens a handful of times a picture
   drawGround(pre, pl, use, eye) {
     const G = (this._groups = this._groups || new Map()),
       E = this.cam.pos,
       refl = pre === 'r',
-      lk = this.lodK || 1,
+      lk = (this.lodK || 1) * this.thrift,
       px = this.cam.P[5] * (refl ? this.refl.h : this.main.h) * 0.5, // pixels to the metre, a metre away
       at = (this._at = (this._at || 0) + 1);
+    // while land is still gathering out of the silt, or going back to it, it hides nothing
+    let land = !refl && pre !== 'd';
+    if (land) {
+      for (const t of this.tiles.values()) if (t.b && (t.b.out || t.b.cap > 1)) land = false;
+      Ridge.on = false;
+      if (land && !this.hgtK) Ridge.look(E, this.cam.V, Skyline.wide() + 0.12, this.ground);
+      land = Ridge.on;
+    }
     for (const l of G.values()) l.length = 0;
     const put = (s, b) => {
       if (refl && (s.kind === 'terr' || s.noRefl)) return;
@@ -647,6 +644,7 @@ Object.assign(R, {
         d = max(0, hypot(s.c[0] - E[0], s.c[1] - E[1], s.c[2] - E[2]) - s.rad);
         if (d > (s.far || 1e9)) return;
         if (b && !b.out && b.r - (hypot(s.c[0] - b.x, s.c[2] - b.z) - s.rad) < -9) return; // still wholly silt
+        if (land && !b && Ridge.hides(s.c[0], s.c[1], s.c[2], s.rad, s.rad, s.rad)) return;
       }
       s.d = d;
       s.b = b;
@@ -692,6 +690,7 @@ Object.assign(R, {
         if (p.u.uCoat) this.coat(p, s.coat);
         if (s.two) gl.disable(gl.CULL_FACE);
         if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, near);
+        else if (s.mesh.patch && !refl) s.mesh.squares(pl, eye, s.b ? 1e9 : Batches.reach(PATCH.off[0], px, Batches.STRAY) * min(1, lk), s.b ? 1e9 : Batches.reach(PATCH.off[1], px, Batches.STRAY) * min(1, lk)); // ground that is still becoming moves with its vertices: the finest of it
         else Batches.whole(s, refl, lk);
         if (s.two) gl.enable(gl.CULL_FACE);
       }
@@ -734,11 +733,7 @@ Object.assign(R, {
       if (p !== last) {
         last = p;
         this.common(p, c.pos);
-        const n = this.lights.length ? 1 : 0;
         p.set('uVP', c.VP)
-          .set('uPL', this._pl)
-          .set('uPC', n ? this._pc : NO_LIGHT)
-          .set('uAmbU', this.ambU)
           .set('uSilt', this.silt)
           .set('uZ', this.main.d)
           .set('uNF', c.near, c.far)
