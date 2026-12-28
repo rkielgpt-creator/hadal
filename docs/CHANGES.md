@@ -1,5 +1,13 @@
 # Hadal
 
+## 0.10 (28 December 2026)
+
+- The Drowned Parish, the Long Kelp and the Foundry are open country now, and every new descent draws its own: gorges, hill towns, pits with galleries round their walls, long viaducts, terraces and wide free land, up to 25 metres high. Start a new descent to walk it. Descents you have begun keep the ground they know.
+- Bridges cross over streets, stairs wind up towers, and there are ladders to climb and kick down, lifts, and rings to swing from on your chain.
+- Mind the edge. One storey stings, two can cost most of your life, three will kill you. Roll as you land to save some of it, or strike as you fall. Foes can be knocked, thrown and hauled over too.
+- Places have names, and the chart shows them.
+- Lighter again on phones, above all in a fight, with fewer hitches the first time something appears.
+
 ## 0.9.2 (28 December 2026)
 
 - Runs much lighter on phones. A picture now takes about half as many steps and far fewer shapes to draw, and looks the same. Your phone should stay cooler and move more smoothly.

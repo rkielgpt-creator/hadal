@@ -19,6 +19,7 @@ const VIEW = {
 };
 // how it stands before anything has moved it
 const EYE = () => ({ yaw: 0, pitch: 0.12, tilt: 0, climb: 0, f: [0, 1.5, 0], dist: 3.8, d: 3.8, out: { x: 3.8, v: 0 }, side: 0.34, round: 0, hand: 1, wide: 0, spin: 0, rate: 0, was: undefined, lead: 0, over: 0, fov: 0.9, idle: 0, who: null, aim: null, to: null, crown: null, stay: 0, weigh: 0, kept: 9, thin: 1, iris: 0 });
+const EITHER = [-0.56, -0.36, -0.2, -0.09, 0.09, 0.2, 0.36, 0.56]; // where else it feels for land (G.camera)
 const SIDES = [0, -0.2, 0.24, 0.5]; // what else it tries, farther round him or less far (G.sides)
 Object.assign(G, {
   // How far from F, up to `far`, the eye may go before something solid comes between them. dx, dz: how far that takes it over the ground, for each metre;
@@ -88,10 +89,9 @@ Object.assign(G, {
     }
     return dd;
   },
-  // Where the ground stands so high above the line to it that the eye cannot be lifted over it (seat): before that it stops, and draws in faster than for
-  // things, which open where they are in the way (R.way). The ground does not, but is not seen from inside: a glimpse through it is better than a jump
+  // How far the eye may go before the land stands higher over its line than it can be lifted (seat). Things open where they are in its way (R.way), land does not
   bank(F, dx, dz, far, dy) {
-    const over = t => World.height(F[0] + dx * t, F[2] + dz * t, F[1] + dy * t + 0.9) > F[1] + dy * t + 0.9;
+    const over = t => World.land(F[0] + dx * t, F[2] + dz * t) > F[1] + dy * t + 0.17;
     for (let t = 0.8, free = 0.4; t < far + 0.4; t += 0.4) {
       let q = min(t, far);
       if (over(q)) {
@@ -100,7 +100,7 @@ Object.assign(G, {
           if (over(m)) q = m;
           else free = m;
         }
-        return max(0.4, free - 0.3);
+        return max(0.4, free - 0.12);
       }
       free = q;
     }
@@ -110,8 +110,7 @@ Object.assign(G, {
   seat(q, raw) {
     const c = this.cam,
       [x, y, z] = q,
-      g_ = max(World.height(x, z, y - 0.3), 0) + 0.28,
-      g = y + (g_ - y) * (g_ > y ? 1 - smooth(0.9, 1.9, g_ - y) : 1); // over a bank, not to the top of a cliff
+      g = max(World.height(x, z, y - 0.3), 0) + 0.28;
     let to = max(y, g);
     if (World.dk.size) {
       const u = World.ceil(x, z, y - 0.3) - 0.3;
@@ -119,7 +118,7 @@ Object.assign(G, {
     }
     c.seat = raw ? damp(c.seat || 0, to < g + 1e-3 && to > y ? to - y : clamp(to - y, -0.7, 0), 16, raw) : c.seat || 0;
     if (abs(c.seat) < 1e-4) c.seat = 0;
-    q[1] = max(raw ? y + c.seat : y, min(g, y + 0.45) - 0.14); // a little of it at once, the rest in time
+    q[1] = max(raw ? y + c.seat : y, g - 0.14);
   },
   // Whom the picture is about: the foe he watches. One that has just fallen keeps it for a moment, unless another is upon him
   subject(raw) {
@@ -305,6 +304,19 @@ Object.assign(G, {
       W[6] = f.pos[2];
     }
     W[7] = c.iris > 0.02 ? c.iris * clamp(max(0.6 + f.r, 0.4 * high), 1, 2.2) : 0;
+  },
+  // the last word: out of the land. A little is a lift, and from a cliff it goes back along the line to him
+  unearth(q, c) {
+    const deep = (x, y, z) => World.land(x, z) + 0.12 - y, d = deep(q[0], q[1], q[2]);
+    if (d <= 0) return;
+    if (d < 0.35) return void (q[1] += d);
+    let a = 0.1, b = 1;
+    for (let i = 0; i < 6; i++) {
+      const m = (a + b) / 2;
+      if (deep(lerp(c[0], q[0], m), lerp(c[1], q[1], m), lerp(c[2], q[2], m)) > 0) b = m;
+      else a = m;
+    }
+    for (let i = 0; i < 3; i++) q[i] = lerp(c[i], q[i], a);
   },
   // Part of the way from a to b, w = 0 … 1: round c, and not straight past him, which would bring the eye up to his face
   // keep: where it remembers from picture to picture which way round it is going. With the two right across from each other either way is as short, and an eye that
@@ -565,8 +577,20 @@ Object.assign(G, {
     climb = max(climb, 0.42 * c.eave, (0.98 - c.pitch) * c.fall);
     c.climb = damp(c.climb, climb, c.fall > 0.05 ? 9 : climb > c.climb ? 4 : 1.5, raw);
     // It draws in quickly and lets go slowly, both without a jolt. What still stands between the two meanwhile is open (R.way)
-    const most = this.bank(F, -dir[0], -dir[2], max(c.d, go), sp);
-    c.d = spring(c.out, min(go, most), most < c.d - 0.02 ? 24 : go < c.d ? 14 : 3.4, 1, raw);
+    // Land it may not enter even for a moment. What that leaves free to either side counts too, the less the farther it lies from where the eye is, so that
+    // it has drawn in before the corner of a cliff comes round to it, and need not jump
+    const reach = max(c.d, go), hard = this.bank(F, -dir[0], -dir[2], reach, sp);
+    let most = hard;
+    if (World.sq && World.sq.size)
+      for (const o of EITHER) {
+        const a = c.yaw + rate * 0.07 + o;
+        most = min(most, this.bank(F, -sin(a) * cp, -cos(a) * cp, reach, sp) + abs(o) * 4.2);
+      }
+    c.d = spring(c.out, min(go, most), most < c.d - 0.02 ? 20 : go < c.d ? 14 : 3.4, 1, raw);
+    if (c.d > hard) {
+      c.d = c.out.x = hard;
+      c.out.v = min(c.out.v, 0);
+    }
     let pos = vmad(F, dir, -c.d);
     this.seat(pos, raw);
     // and wherever it has ended up, it does not lose him out of the foot of the picture
@@ -638,6 +662,7 @@ Object.assign(G, {
       look = vadd(look, [n1(st * 25 + 70) * a * 1.6, n1(st * 22 + 31) * a * 1.6, 0]);
       up = vnorm([n1(st * 19 + 5) * 0.05 * tr, 1, 0]);
     }
+    if (!this.cine) this.unearth(pos, [p.pos[0], p.pos[1] + 1.4, p.pos[2]]);
     this.veils(pos, raw);
     R.setCamera(pos, look, up, fov - this.fovK, asp);
     R.dof = [dofd, dofd * 0.35, dof, 1];

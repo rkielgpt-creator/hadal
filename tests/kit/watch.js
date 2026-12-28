@@ -93,11 +93,11 @@
       const e = R.cam.pos, c = p.rig.P[3];
       if (!fin(e) || !fin(R.cam.VP)) say('not a number', 'eye');
       else {
-        const g = World.height(e[0], e[2], e[1] - 0.3); if (lasts('eye', 'ground', e[1] < g + 0.02, 0.2, dt)) say('eye in the ground', G.cine ? 'scene' : p.state, (g - e[1]).toFixed(2) + ' m', g - e[1]);
+        const g = World.height(e[0], e[2], e[1] - 0.45); if (e[1] < g + 0.02) say('eye in the ground', G.cine ? 'scene' : p.state, (g - e[1]).toFixed(2) + ' m', g - e[1]);
         for (const s of World.blockers(e[0], e[2], 1)) if (hypot(e[0] - s[0], e[2] - s[1]) < s[2] * 0.85 && s.top !== undefined && e[1] < s.top && !(s.lo > e[1]) && s[2] > 0.25) { say('eye inside a thing', G.cine ? 'scene' : p.lock ? 'fight' : 'walk', 'r ' + s[2] + ' top ' + s.top.toFixed(1), s[2]); break; }
         const n2 = v => (+v).toFixed(2), rc = G.rc; (W.diary = W.diary || []).push(`${G.time.toFixed(3)} eye ${e.map(n2)} yaw ${n2(G.cam.yaw)} spin ${n2(G.cam.spin)} d ${n2(G.cam.d)} side ${n2(G.cam.side)} pitch ${n2(G.cam.pitch)} climb ${n2(G.cam.climb)} tilt ${n2(G.cam.tilt)} f ${G.cam.f.map(n2)} him ${p.pos.map(n2)} ${p.state}${rc ? ' rc ' + n2(rc.t) + ' D ' + n2(rc.D || 0) : ''}${G.cine ? ' cine' : ''}${p.lock ? ' lock ' + name(p.lock) : ''}`); if (W.keep > 0) { if (!--W.keep) (W.eyes = W.diary.slice()), (W.diary = []); } else if (W.diary.length > 34) W.diary.shift();
         const old = W.n_eye || 0; W.n_eye = [...seen].reduce((a, [k, q]) => a + (/^the eye (jumps|spins)|^eye inside|^eye in the|^the hero is out/.test(k) && (!trace || new RegExp(trace).test(k)) ? q.n : 0), 0); if (trace && W.n_eye > old && !(W.keep > 0) && !W.eyes) W.keep = 16;
-        if (W.eye && !moved && !G.cine && !W.cine) { const d = vdist(e, W.eye); if (d > 0.7) say('the eye jumps', p.state + (G.rc ? ' finish' : ''), d.toFixed(2) + ' m', d); const t = abs(wrapA(G.cam.yaw - W.yaw)) / max(G.raw, 1e-3); if (t > 9) say('the eye spins', p.state, t.toFixed(1) + ' rad/s', t); }
+        if (W.eye && !moved && !G.cine && !W.cine) { const d = vdist(e, W.eye), B = (W.big = W.big || { n: 0, 0.3: 0, 0.45: 0, 0.6: 0 }); B.n++; for (const k of [0.3, 0.45, 0.6]) if (d > k) B[k]++; if (d > 0.7) say('the eye jumps', p.state + (G.rc ? ' finish' : ''), d.toFixed(2) + ' m', d); const t = abs(wrapA(G.cam.yaw - W.yaw)) / max(G.raw, 1e-3); if (t > 9) say('the eye spins', p.state, t.toFixed(1) + ' rad/s', t); }
         W.eye = e.slice(); W.yaw = G.cam.yaw; W.cine = !!G.cine;
         if (free && !p.dead && !G.cine && !G.rc) { const C = (W.close = W.close || { n: 0, 1: 0, 1.5: 0, 2: 0, room: {} }), q = vdist(e, c); C.n++; for (const k of [1, 1.5, 2]) if (q < k) C[k]++; if (q < 1.5) { const r = World.node?.tpl || G.region; C.room[r] = (C.room[r] || 0) + 1; } }
         if (free && !p.dead && !G.cine && !G.rc) { const v = m4pt(R.cam.VP, c), out = v[3] <= 0 || abs(v[0]) > 0.96 || abs(v[1]) > 0.96; if (lasts('hero', 'outside', out, 0.4, dt)) say('the hero is out of the picture', p.state, v.slice(0, 2).map(q => q.toFixed(2)) + ''); }
@@ -129,6 +129,6 @@
   W.report = (most = 60) => [...seen].sort((a, b) => b[1].spells - a[1].spells).slice(0, most).map(([k, e]) => `${String(e.spells).padStart(4)}x ${String(e.n).padStart(5)}f  ${k}  ${e.detail}  [${e.at}]`).join('\n');
   // how much of the time the eye stood nearer to him than so many metres, and where most of that was
   W.nearness = () => { const C = W.close || { n: 1, room: {} }; return [1, 1.5, 2].map(k => `under ${k} m ${((100 * (C[k] || 0)) / C.n).toFixed(1)}%`).join(', ') + ' (' + Object.entries(C.room).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => k + ' ' + (v / 60).toFixed(0) + ' s').join(', ') + ')'; };
-  const rep = W.report; W.report = n => 'the eye ' + W.nearness() + '\n' + rep(n) + (W.trail ? '\nTRACE\n' + W.trail.join('\n') : '') + (W.eyes ? '\nEYE\n' + W.eyes.join('\n') : '');
+  const quick = () => { const B = W.big || { n: 1 }; return `, moves over ${[0.3, 0.45, 0.6].map(k => k + ' m in a frame: ' + (1000 * (B[k] || 0) / B.n).toFixed(2)).join(', ')} of 1000`; }, rep = W.report; W.report = n => 'the eye ' + W.nearness() + quick() + '\n' + rep(n) + (W.trail ? '\nTRACE\n' + W.trail.join('\n') : '') + (W.eyes ? '\nEYE\n' + W.eyes.join('\n') : '');
   return W;
 })
