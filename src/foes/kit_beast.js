@@ -32,7 +32,7 @@ class Dials {
 // Beast: a Creature with a skeleton and dials of its own. You write shape(P, dt): turn the finished pose P into bones.
 class Beast extends Creature {
   // o, besides what Creature takes: mesh, bones, dials, stance (pose on guard), ease (at rest), feet (options for Feet, or none),
-  // loose {dial: [stiffness, damping]} for follow-through (default 26, .6), scale
+  // loose {dial: [stiffness, damping]} for follow-through (default 26, .6), turns [dial] whole turns of which do not count once a move is over, scale
   constructor(assets, row, o) {
     super(assets, row, o);
     this.D = o.dials;
@@ -43,7 +43,7 @@ class Beast extends Creature {
     this.weary = 0;
     this.P = new Float32Array(n);
     this.B = new Float32Array(n);
-    this.blend = new Blender(n, []);
+    this.blend = new Blender(n, (o.turns || []).map(k => this.D.G[k].o)); // turns: dials that may go round and round
     this.lag = new Springs(n, 26, 0.6);
     this.add = new Springs(n, 15, 0.4); // kick dials of your own in `shove`
     for (const k in o.loose || {}) {
@@ -101,6 +101,7 @@ class Beast extends Creature {
     if (this.over) this.over(P, dt);
     this.blend.apply(P, dt);
     this.lag.t.set(P);
+    for (const i of this.blend.turns) this.lag.x[i] -= TAU * Math.round((this.lag.x[i] - P[i]) / TAU);
     if (this.first) {
       this.first = false;
       this.lag.still();

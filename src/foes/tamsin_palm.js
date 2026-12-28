@@ -26,6 +26,9 @@
     [2.52, { hip: [-0.02, -0.18, 0.12], hipR: [8, -12, 0], back: [16, -16, -3], head: [-12, 14, 0], jaw: 20, ...HELD, L: [0.2, 1.76, 1.2], fist: 0, puff: -0.6, heat: 0.4, door: -0.02 }],
     [3.3, al2],
   ], { feet: 1, hit: [[3.2, 3.21]], edge: false, dmg: 0, parry: false, swing: false, holds: true, trail: false, hold: 0, track: 0, peak: 0.05, release: 0.1, armour: 1 });
+  // what of the rest is for somebody who rolls, who strings his blows together, who drinks (kit_wits.js)
+  for (const [t, L] of [['catch', ['back', 'low', 'low2', 'third', 'toll']], ['stop', ['stamp', 'claw', 'blast']], ['deny', ['lob', 'fling', 'stream', 'leap']]])
+    for (const k of L) if (TAM_MOVES[k] && TAM_MOVES[k].use) TAM_MOVES[k].use.tags.push(t);
   function two(m) {
     return m.f.phase === 2;
   }
