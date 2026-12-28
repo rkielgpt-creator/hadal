@@ -16,8 +16,8 @@ const fights = async region => {
   check(await G.travel(region, { land: true, seed: 112 }), 'travel');
   await App.follow;
   step(16);
-  if (World.realm.v === 2) for (const c of World.realm.lay.cells) c.deep || World.realm.light(c.n); // open country is decided piece by piece
-  for (let k = 0; k < 40; k++) {
+  if (World.realm.v === 2) World.realm.lay.cells.forEach((c, i) => c.deep || World.realm.light(i)); // open country: all of it
+  else for (let k = 0; k < 40; k++) {
     let more = false;
     for (const n of World.nodes.slice())
       if (n && n.doors) n.doors.forEach((d, i) => {

@@ -711,6 +711,7 @@ class Works {
     const s = [cm(x), cm(z), cm(r), 99, mat];
     s.top = cm(top);
     s.lo = cm(lo - 0.6);
+    s.post = 0.3; // what ends this little above somebody's feet carries the floor he is stepping on to, and is no wall
     this.solids.push(s);
   }
   // so many corners written since `from` belong to one part of the mesh, which can be taken out by itself
