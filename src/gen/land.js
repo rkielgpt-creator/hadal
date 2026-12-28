@@ -247,6 +247,12 @@ class Terra {
       return { t, water: t.kind === 'strait', x1: e.x - e.vx * m, z1: e.z - e.vz * m, x2: e.x + e.vx * m, z2: e.z + e.vz * m, w: t.kind === 'strait' ? q.rnd(5.5, 9.5) : q.rnd(1.6, 3), top: q.rnd(5, 9), s: q.rnd(200) };
     });
     this.passes = L.ties.filter(t => t.pass).map(t => this.pass(t));
+    const b = realm.nodes && realm.nodes[0];
+    this.base = b && b.kind === 'base' ? b : null; // ground made by hand, which stays as it is
+  }
+  // how high the ground made by hand is: from its own field, where there is one (the page and its worker have it, tests and plans make do with sea level)
+  made(x, z) {
+    return (this.site || (this.site = new BaseSite(this.realm, this.base))).base(x, z);
   }
   // the road over a border, known to both sides: a saddle at the height of the tie, and the trail across it
   pass(t) {
@@ -284,6 +290,8 @@ class Patch {
     if (form && this.cell < 0) this.form = null;
     this.ties = T.ties.filter(t => hits([min(t.x1, t.x2) - 24, min(t.z1, t.z2) - 24, max(t.x1, t.x2) + 24, max(t.z1, t.z2) + 24], x0, z0, x1, z1));
     this.passes = T.passes.filter(p => hits(p.bb, x0, z0, x1, z1));
+    const q = T.base && T.base.box;
+    this.base = q && hits([q[0] - 60, q[1] - 60, q[2] + 60, q[3] + 60], x0, z0, x1, z1) ? T.base : null;
     this.ops = this.form ? form.ops.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
     this.again = this.form && this.passes.length ? (form.ways || []).filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
     // steps that were cut afterwards (Form.mend), and the floors and roads they must not spoil
@@ -295,8 +303,14 @@ class Patch {
     this.late = this.form ? form.mends.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
     this.main = this.late.length ? form.pads.concat(form.ways.filter(o => !o.mend)).filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
   }
-  // how high the country lies, without the small roughness underfoot
+  // how high the country lies, without the small roughness underfoot. Ground made by hand lets go of it in a band round its edge
   land(x, z) {
+    const b = this.base, d = b ? hullD(b.hull, x, z) : 99, m = d < LOCK + SOFT ? lockAt(b, d, x, z) : 0;
+    if (m >= 1) return this.T.made(x, z);
+    const h = this.lie(x, z, d - 15);
+    return m > 0 ? lerp(h, this.T.made(x, z), m) : h;
+  }
+  lie(x, z, shore) {
     const { T, C, D, S2 } = this, o = T.o, N = C.length,
       wx = x + 10 * gnoise(x * 0.019 + o[0], z * 0.019 + o[1]) + 2.6 * gnoise(x * 0.061, z * 0.061 + o[2]),
       wz = z + 10 * gnoise(x * 0.019 + o[2], z * 0.019 + o[3]) + 2.6 * gnoise(x * 0.061 + o[3], z * 0.061);
@@ -371,6 +385,7 @@ class Patch {
       }
     }
     // the shore: cliffs where the land is high, with a lower ledge here and there, and beaches where it is low
+    if (this.base && shore < coast) coast = shore; // there is water round it
     if (coast < 40) {
       const w = 6 + 5 * gnoise(x * 0.03 + o[3], z * 0.03) + jig * 1.1, high = smooth(1.4, 3.6, h), run = lerp(9, 1.6, high);
       let e = coast - w;

@@ -90,10 +90,11 @@ const Lay = {
     for (const p of land) for (const q of this.near(...p)) if (!on.has(key(q))) deep.set(key(q), q);
     // where they lie: a grid pushed about, so that nothing about it can be seen from above
     const jit = S * 0.15, o = def.base ? def.base.door : { x: 0, z: 0 },
-      fore = def.base ? S * 0.66 : 0, cells = [];
+      fore = def.base ? S * 0.62 : 0, cells = [];
     const stand = (p, more) => {
       const r = new Chance(gmix(gmix(R0.s, p[0] + 77), p[1] + 7070)), first = !cells.length,
-        u = p[0] * S * 0.866 + (first ? 0 : r.rnd(-jit, jit)) + fore, v = (p[1] + (p[0] & 1) / 2) * S + (first ? 0 : r.rnd(-jit, jit));
+        u = p[0] * S * 0.866 + (first ? 0 : r.rnd(-jit, jit)) + fore - (def.base && more && more.deep && p[0] < 0 ? S * 0.5 : 0), // the water behind the first piece begins behind the way in
+        v = (p[1] + (p[0] & 1) / 2) * S + (first ? 0 : r.rnd(-jit, jit));
       cells.push({ n: cells.length, x: cm(o.x + sin(ax) * u + cos(ax) * v), z: cm(o.z + cos(ax) * u - sin(ax) * v), y: 0, road: -1, u: p[0], v: p[1] + (p[0] & 1) / 2, ...more });
     };
     path.forEach((p, i) => stand(p, { road: i }));
@@ -112,6 +113,7 @@ const Lay = {
       const t = c.road >= 0 ? c.road / (N - 1) : cells.filter(q => q.road >= 0).reduce((b, q) => (hypot(q.x - c.x, q.z - c.z) < hypot(b.x - c.x, b.z - c.z) ? q : b)).road / (N - 1);
       c.y = cm(clamp(Math.round(up(t, c.u - cu, c.v - cv, R0, c.k / (far || 1)) / 3) * 3, 0, 15));
       if (c.y < 1.5) c.y = cm(R0.rnd(0.35, 0.75));
+      if (def.base && c.n === 0) c.y = 12; // out of the first level one climbs to where all of it can be seen
       const fix = c.road >= 0 && slots.slice(c.slots[0], c.slots[0] + c.slots[1]).map(s => s && Rooms.defs[s]).find(d => d && d.level && d.level[1] < 2);
       if (fix && (fix.kind === 'gate' || fix.kind === 'lair')) c.y = cm(R0.of(fix.level) + (fix.kind === 'lair' ? 0 : 0.1));
       c.k = c.u = undefined;
@@ -119,7 +121,7 @@ const Lay = {
     }
     for (let k = 1; k < N; k++) if (abs(cells[k].y - cells[k - 1].y) > 12) cells[k].y = cm(cells[k - 1].y + 12 * sign(cells[k].y - cells[k - 1].y));
     for (const q of deep.values()) stand(q, { deep: 1, y: -7, u: undefined, v: undefined });
-    const L = { kind, gait, S: cm(S), cells, ties: [] };
+    const L = { kind, gait, S: cm(S), cells, ties: [], base: def.base ? 1 : undefined };
     this.fence(L, R0);
     return L;
   },
@@ -160,6 +162,7 @@ const Lay = {
     t.pass = [cm(e.x + e.vx * s), cm(e.z + e.vz * s), mr(atan2(b.x - a.x, b.z - a.z) + sk)];
     t.w = cm(R0.rnd(2.3, 3.6));
     t.far = cm(R0.rnd(16, 19)); // from the middle of the border to where the forms on both sides take the road over
+    if (L.base && a.road === 0 && b.road !== 1) return void (t.y = cm(min(0.6, b.y))); // beside the high road one goes on through the shallows
     t.y = cm(max(min(a.y, 0.6), a.y + dy * k + (dy || own(a) || own(b) || a.y < 2 ? 0 : R0.pick([-3, 0, 0, 3]))));
   },
   // the border of two cells: its middle, its direction and its length; null if they do not touch

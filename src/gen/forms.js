@@ -439,7 +439,7 @@ class Form {
     // where something leads up already, close by, this road goes to it
     const near = (e, r) => hypot(e[0] - r[0], e[1] - r[1]), up = this.decks.filter(d => d.foot && abs(d.foot[2] - y0) < 0.9 && abs(d.top[2] - y1) < 0.9 && near(d.top, q) < 8 && near(d.foot, p) < 8 + (d.o.steps ? d.len || 0 : 0)).sort((a, b) => near(a.top, q) - near(b.top, q))[0];
     if (up) return up;
-    const n = hypot(gx, gz) || 1, u = gx / n, v = gz / n, rise = y1 - y0, stairs = l.main || (!l.mend && rise < 7.5 && this.R.chance(0.7)), w = l.main ? 1.5 : 1.15, lax = l.mend ? 1.5 : 0.6;
+    const n = hypot(gx, gz) || 1, u = gx / n, v = gz / n, rise = y1 - y0, stairs = l.main || l.stairs || (!l.mend && rise < 7.5 && this.R.chance(0.7)), w = l.main ? 1.5 : 1.15, lax = l.mend ? 1.5 : 0.6;
     for (const t of l.mend ? [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 5, -5] : [0, 2.5, -2.5, 5, -5, 7.5, -7.5]) {
       // the edge, looked for along this line up the slope
       const at = s => [mx + v * t + u * s, mz - u * t + v * s];
