@@ -489,7 +489,7 @@ const R = {
     const goal = this.Q.tris,
       n = this.cost.main[0];
     if (!goal) return;
-    if (n > goal) this.thrift = max(0.5, this.thrift * max(0.93, 1 - 0.25 * (n / goal - 1)));
+    if (n > goal) this.thrift = max(n > goal * 1.35 ? 0.36 : min(0.5, this.thrift), this.thrift * max(0.93, 1 - 0.25 * (n / goal - 1))); // (the last third only for a thicket)
     else if (n < goal * 0.86 && this.thrift < 1) this.thrift = min(1, this.thrift * 1.004);
   },
   tally(k, f) {
@@ -854,6 +854,7 @@ const R = {
     fsTri();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clear(gl.COLOR_BUFFER_BIT); // so that a phone does not fetch the last picture first
     if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
     else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();

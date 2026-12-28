@@ -698,6 +698,7 @@ Object.assign(R, {
     const W = this.way, near = refl || !W[3] ? 0 : max(hyp(W[0] - E[0], W[1] - E[1], W[2] - E[2]), W[7] ? hyp(W[4] - E[0], W[5] - E[1], W[6] - E[2]) : 0);
     Batches.barred = 0;
     const O = GROUND_ORDER;
+    let two = false; // are both sides of what is drawn now shown?
     for (let i = 0; i < O.length; i++) {
       const l = G.get(pre + O[i]);
       if (!l || !l.length) continue;
@@ -720,13 +721,13 @@ Object.assign(R, {
         if (s.b !== lb) this.born(p, (lb = s.b));
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
         if (p.u.uCoat) this.coat(p, s.coat);
-        if (s.two) gl.disable(gl.CULL_FACE);
+        if (!s.two !== !two) (two = s.two) ? gl.disable(gl.CULL_FACE) : gl.enable(gl.CULL_FACE);
         if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, near);
         else if (s.mesh.patch && !refl) s.mesh.squares(pl, eye, s.b ? 1e9 : Batches.reach(PATCH.off[0], px, Batches.STRAY) * min(1, lk), s.b ? 1e9 : Batches.reach(PATCH.off[1], px, Batches.STRAY) * min(1, lk)); // ground that is still becoming moves with its vertices: the finest of it
         else Batches.whole(s, refl, lk);
-        if (s.two) gl.enable(gl.CULL_FACE);
       }
     }
+    if (two) gl.enable(gl.CULL_FACE);
     // what is in the eye's way, whole and close by, in the programs that can throw pixels away
     for (let i = 0; i < Batches.barred; i++) {
       const J = Batches.jobs[i], s = J.list[J.start], p = use(this.P[s.kind + 'C']);
