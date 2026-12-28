@@ -32,8 +32,17 @@ Object.assign(G, {
     listDrop(this.queue, s);
     if (s.ok) s.ok(null);
   },
+  // (in play one a picture: to stand somebody up is work)
   serve() {
-    if (this.queue.length && this.mode !== 'away') this.queue = this.queue.filter(s => !this.fill(s));
+    let one = false;
+    if (this.queue.length && this.mode !== 'away')
+      this.queue = this.queue.filter(s => {
+        if (one && this.mode === 'play' && !this.moving) return true;
+        const n = this.foes.length,
+          done = this.fill(s);
+        if (this.foes.length > n) one = true;
+        return !done;
+      });
   },
   // stands the creature up if all it needs is here; true when the spot needs no more waiting
   fill(s) {

@@ -486,17 +486,19 @@ function carveKept(ix, k, gone, o, was) {
 const Carve = {
   // o: {c, n: the cut in bind space (n towards the piece), inside, matter, seed, bone: whose bone the piece's face hangs on, sbone: the stump's, if another}
   // Returns the piece, a CarveMesh. Changes the hide: its triangles, its stump.
+  // All of it at once: tests and tools
   split(h, side, o) {
-    this.turn++; // (a rehearsal under way sees by this that its papers have been taken, and stops)
     const g = this.steps(h, side, o);
     for (;;) {
       const r = g.next();
-      if (r.done) return r.value;
+      if (r.done) return r.value.fit(), r.value;
     }
   },
+  // In steps: until B.fit() has been called the body stands there whole, and what it is given then has all been made ready.
+  // dry: only to have done it; the hide is left as it is, and nothing comes of it
   turn: 0,
-  // The same in steps. dry: only to have done it; the hide is left as it is, and nothing comes of it
   *steps(h, side, o, dry = false) {
+    if (!dry) this.turn++; // (a rehearsal under way sees by this that its papers have been taken, and stops)
     const an = h.an,
       d = an.d,
       src = an.u8,
@@ -515,6 +517,7 @@ const Carve = {
     const ns = carveRuns(an.tr, o.hit, d.k, was[0], M.S);
     if (an.tr2) carveRuns(an.tr2, o.hit, d.k2, was[1], M.S2);
     for (let r = 0; r < ns; r += 2) carveSort(ix, M.S[r + 1], side, gone, M.P, M.C, M.N, M.S[r]);
+    if (!dry) yield;
     B.n = carveCopy(ix, M.P, M.N[0], M.to, CarveMesh.w32(src), B.u32, B.ix, B.from, CARVE_MAX);
     B.ni = M.N[0] * 3;
     B.sc.fill(0, 0, B.n * 4);
@@ -523,6 +526,7 @@ const Carve = {
         B.uv[v * 2] = d.uv[B.from[v] * 2];
         B.uv[v * 2 + 1] = d.uv[B.from[v] * 2 + 1];
       }
+    if (!dry) yield;
     for (let i = 0; i < M.N[1]; i++) this.cross(ix, M.C[i], src, side, A, B, M.to, cut);
     if (dry) {
       const turn = this.turn,
@@ -544,8 +548,10 @@ const Carve = {
       }
       return null;
     }
+    yield;
     h.was = was;
     carveGone(side, gone, n, o.hit);
+    const old = [];
     // stumps left by earlier cuts go with it if they hang on what went
     for (let i = (h.extra || []).length - 1; i >= 0; i--) {
       const x = h.extra[i];
@@ -560,22 +566,31 @@ const Carve = {
         }
         if (room === x.n) for (let q = 0; q < x.ix.length; q += 3) B.tri(x.ix[q] + at, x.ix[q + 1] + at, x.ix[q + 2] + at);
         for (const q of x.mesh.parts) B.parts.push({ from: i0 + q.from, to: i0 + q.to, map: Section.hold(q.map) });
-        x.mesh.free();
-        h.extra.splice(i, 1);
+        old.push(x);
       }
     }
     if (cut) {
-      const g = Section.close(cut, h, A, B, o);
-      for (let r; !(r = g.next()).done || ((o.plan = r.value), false); );
+      yield;
+      o.plan = yield* Section.close(cut, h, A, B, o);
     }
-    this.trim(h, d, gone);
+    let stump = null;
     if (A.ni) {
+      yield;
       const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
       A.damage(dm, 0);
+      yield;
       const m = A.mesh(d.ext, dm);
-      (h.extra = h.extra || []).push({ mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, wet: 1 });
+      stump = { mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, wet: 1 };
     }
     A.done();
+    B.fit = () => {
+      for (const x of old) {
+        x.mesh.free();
+        h.extra.splice(h.extra.indexOf(x), 1);
+      }
+      this.trim(h, d, gone);
+      if (stump) (h.extra = h.extra || []).push(stump);
+    };
     return B;
   },
   // how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays (below 0). set: the bones that go, c, nn: the plane, ax: the way

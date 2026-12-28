@@ -1896,17 +1896,33 @@ class Blow {
     this.m = 0;
     if (!w) return;
     this.w = null;
+    const f = this.foe,
+      h = this.hide,
+      o = this.o;
     if (this.sever && (w.bone === this.sever.at || !this.sever.def.bone)) {
-      const q = this.sever;
-      this.sever = null;
-      if (BodyParts.off(this.foe, this.hide, q.def, { c: w.c.slice(), n: this.pl.slice(), bone: w.bone, matter: w.matter, v: this.o.v, h: q.h })) {
+      const q = this.sever,
+        n = this.pl.slice(),
+        cleave = this.cleave;
+      this.sever = this.cleave = null;
+      // It gapes, and what hung on it falls a few pictures later, for the cut is a piece of work (Cuts)
+      w.live = false;
+      w.gape = 0.35;
+      w.gv = 14;
+      w.tis = w.seed; // nothing grows out of a wound that will not be there
+      w.tisL = w.L;
+      return Cuts.add(f, q.def.id, BodyParts.offing(f, h, q.def, { c: w.c.slice(), n, bone: w.bone, matter: w.matter, v: o.v, h: q.h }), r => {
+        if (!r) return w.on && w.h === h && this.shut(w, f, h, o, n, cleave); // it held after all
         w.on = false;
         w.write();
-        return;
-      }
+      });
     }
+    const cleave = this.cleave;
+    this.cleave = null;
+    this.shut(w, f, h, o, this.pl, cleave);
+  }
+  // what a wound does once it is left to itself
+  shut(w, f, h, o, pl, cleave) {
     const M = MATTER[w.matter],
-      h = this.hide,
       s = h.spill;
     w.live = false;
     w.gape = 0.35;
@@ -1919,28 +1935,29 @@ class Blow {
       w.fall(1);
       w.runTo = clamp((0.05 + w.D * 6.5) * s.run * (0.65 + 0.7 * w.seed), 0, 0.6);
     }
-    if (this.cleave) {
-      const q = this.cleave,
-        f = this.foe;
-      this.cleave = null;
-      if (BodyParts.cleave(f, h, q.p, q.n, { bone: w.bone, matter: w.matter, v: this.o.v })) {
-        w.on = false;
-        w.write();
-        if (f.onLose) f.onLose({ id: 'half' }, q.h);
-        Bus.emit('halve', { foe: f });
-        return;
+    const rest = () => {
+      w.found(o.power || 1);
+      if (o.dent) {
+        w.dent = o.dent;
+        w.dentR = o.dentR;
       }
-    }
-    w.found(this.o.power || 1);
-    if (this.o.dent) {
-      w.dent = this.o.dent;
-      w.dentR = this.o.dentR;
-    }
-    w.write();
-    if (through) this.drain(w, s);
-    if (typeof Tissue !== 'undefined') Tissue.wound(w, this);
-    Snd.parted(this, w, through);
-    if (this.o.onWound) this.o.onWound(w);
+      w.write();
+      if (through) this.drain(w, s, o);
+      if (typeof Tissue !== 'undefined') Tissue.wound(w, { o });
+      Snd.parted({ hide: h, foe: f, o, pl }, w, through);
+      if (o.onWound) o.onWound(w);
+    };
+    if (!cleave) return rest();
+    const q = cleave;
+    w.tis = w.seed;
+    w.tisL = w.L;
+    Cuts.add(f, 'half', BodyParts.cleaving(f, h, q.p, q.n, { bone: w.bone, matter: w.matter, v: o.v }), r => {
+      if (!r) return w.on && w.h === h && rest();
+      w.on = false;
+      w.write();
+      if (f.onLose) f.onLose({ id: 'half' }, q.h);
+      Bus.emit('halve', { foe: f });
+    });
   }
   // threads between the blade and the wound it is making: they stretch as it goes on, and part
   threads() {
@@ -1967,9 +1984,9 @@ class Blow {
     }
   }
   // the edge has left: what it opened gives what it has, then it runs and drips
-  drain(w, s) {
+  drain(w, s, o) {
     if (Wounds.level === 'none' || !s.run || MATTER[w.matter].hard > 0.5) return;
-    if (!s.dust) Spill.bleed(w, s, this.o.power || 1);
+    if (!s.dust) Spill.bleed(w, s, o.power || 1);
     w.drip = 0.4;
     Runs.from(w, s);
   }
@@ -1979,6 +1996,51 @@ class Blow {
     this.hide = this.foe = this.o = null;
   }
 }
+// ───────────────────────── a cut takes as long as several pictures of play. So it is worked out over the next few: the blow has just stopped everything for that
+// long anyway, and nobody misses a limb that falls a twentieth of a second after the blade. One at a time, for they share their tools ─────────────────────────
+const Cuts = {
+  q: [], // { f, id, g: the steps of it, then: what is told the piece, or null, n: how many pictures it has been going on }
+  add(f, id, g, then) {
+    if (this.has(f, id)) return g.return();
+    this.q.push({ f, id, g, then, n: 0 });
+  },
+  has(f, id) {
+    return this.q.some(j => j.f === f && j.id === id);
+  },
+  // one step of the first; true when that was its last
+  piece() {
+    const j = this.q[0];
+    let r;
+    try {
+      r = j.g.next();
+    } catch (e) {
+      console.error('[cut]', e.stack || e);
+      r = { done: true, value: null };
+    }
+    if (!r.done) return false;
+    this.q.shift();
+    j.then(r.value || null);
+    return true;
+  },
+  step() {
+    const j = this.q[0];
+    if (!j) return;
+    j.n++;
+    while ((!this.piece() || this.q.length) && Purse.left() > (j.n > 6 || this.q.length > 1 ? -2 : 1));
+  },
+  // somebody needs the tools, or the body is about to go: all that is under way at once
+  finish() {
+    while (this.q.length) this.piece();
+  },
+  whole(make) {
+    this.finish();
+    const g = make();
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value;
+    }
+  },
+};
 // ───────────────────────── what runs down the skin: heads that find their own way downhill from vertex to vertex, whatever the pose, wet everything they
 // pass, and drop off where the body ends ─────────────────────────
 const Runs = {
@@ -2232,6 +2294,7 @@ const Wounds = {
   },
   drop(f) {
     if (!f.hides) return;
+    if (Cuts.q.some(j => j.f === f)) Cuts.finish();
     Tissue.clear(f);
     for (const h of f.hides) {
       h.free();
@@ -2451,7 +2514,7 @@ const Wounds = {
     const r = say();
     this.now = was;
     if (r === 'none') return r;
-    this.batter(f);
+    Soon.add(() => f.hides && this.batter(f));
     if (this.level === 'none') {
       Spill.none(h.p, h.dir || [0, 1, 0], { amount: 1 });
       return r;
@@ -2480,15 +2543,16 @@ const Wounds = {
           hard = M.hard || 0,
           gone = b.sever || b.cleave ? 1 : 0;
         E.on = { stop: 0.85 + 0.25 * hard + 0.6 * gone, shake: 1 + 0.35 * hard + 0.5 * gone, buzz: 14 + 22 * hard + (h.heavy ? 26 : 0) + 40 * gone };
-        LensDrops.splash(h.p, vnorm(vadd(h.n, [0, 0.3, 0])), best.def.blood, (h.heavy ? 1.6 : 0.7) + gone);
+        Soon.add(() => LensDrops.splash(h.p, vnorm(vadd(h.n, [0, 0.3, 0])), best.def.blood, (h.heavy ? 1.6 : 0.7) + gone));
       } else b.end();
     }
-    if (E && E.who === G.player && best.def.blood.run && !(MATTER[h.matter] && MATTER[h.matter].hard > 0.5)) {
-    }
     if (h.by === G.player && G.player && GoreHero.f && !(MATTER[h.matter] && MATTER[h.matter].hard > 0.5)) {
-      const s = best.def.blood;
-      if (GoreHero.coat && s.run) GoreHero.coat.dip(lerp(0.12, 1.32, clamp(gHu[0] <= 1 ? gHu[0] : 0.6, 0.1, 1)), s, h.heavy ? 1 : 0.7);
-      if (s.run && dist2(f.pos, G.player.pos) < 2.6) GoreHero.spatter(s, h.p, h.heavy ? 1.6 : 0.8);
+      const s = best.def.blood,
+        u = gHu[0] <= 1 ? gHu[0] : 0.6;
+      Soon.add(() => {
+        if (GoreHero.coat && s.run) GoreHero.coat.dip(lerp(0.12, 1.32, clamp(u, 0.1, 1)), s, h.heavy ? 1 : 0.7);
+        if (s.run && G.player && dist2(f.pos, G.player.pos) < 2.6) GoreHero.spatter(s, h.p, h.heavy ? 1.6 : 0.8);
+      });
     }
     this.jolt(best, h, e, f);
   },
@@ -2508,7 +2572,7 @@ const Wounds = {
       return;
     }
     const v = vnorm(h.v || h.swing || h.dir || [0, 0, 1]);
-    Spill.sheet(h.p, vnorm([v[0] * 0.8 + h.n[0], v[1] * 0.45 + h.n[1] + 0.3, v[2] * 0.8 + h.n[2]]), s, pw * (f.dead ? 1.5 : 1), v);
+    Soon.add(() => Spill.sheet(h.p, vnorm([v[0] * 0.8 + h.n[0], v[1] * 0.45 + h.n[1] + 0.3, v[2] * 0.8 + h.n[2]]), s, pw * (f.dead ? 1.5 : 1), v));
   },
   // the whole of it shows what it has been through: sores and stains that were not there at the start, thicker each time a third of its life is gone
   batter(f) {
@@ -2563,7 +2627,7 @@ const Wounds = {
   },
   // did that part of it have enough?
   enough(f, h, dmg, q, b) {
-    if (this.level !== 'full' || f.lost[q.id]) return;
+    if (this.level !== 'full' || f.lost[q.id] || Cuts.has(f, q.id)) return;
     if (!f.dead && (q.only === 'dead' || (q.needs === 'heavy' && !h.heavy))) return;
     const P = (f.partHp = f.partHp || {});
     if (P[q.id] === undefined) P[q.id] = q.hp || f.maxHp / 3;
@@ -2622,7 +2686,10 @@ const Wounds = {
       n = BodyParts.axis(h, B, j);
       c = vmad([B[j][0], B[j][1], B[j][2]], n, BodyParts.reach(h, j, B, n) * (o.where === undefined ? 0.35 : o.where));
     }
-    return BodyParts.off(f, h, q, { c, n, bone: j, matter: o.matter || 'skin', v: vmul(o.dir || [0, 0.3, 0], (o.force || 1) * 6), h: o });
+    const at = { c, n, bone: j, matter: o.matter || 'skin', v: vmul(o.dir || [0, 0.3, 0], (o.force || 1) * 6), h: o };
+    // o.soon: when its turn comes; whoever asks does not wait for the piece
+    if (o.soon) return Cuts.add(f, id, BodyParts.offing(f, h, q, at), () => 0), true;
+    return BodyParts.off(f, h, q, at);
   },
   // open a wound by hand at a bind-space point of a bone
   open(f, bone, p, o = {}) {
@@ -2745,12 +2812,16 @@ const BodyParts = {
     for (let b = 0; b < an.nb; b++) set[b] = this.under(B, j, b) ? 1 : 0;
     const kin = this.kin(B, j, an.nb);
     for (let k = 0; k < times && h.line >= 0; k++) {
+      while (Cuts.q.length) yield; // a real one is being made with the same tools
       Carve.limb(h, set, c, ax, ax, k * 9, side);
+      yield;
+      if (Cuts.q.length) continue;
       Carve.tidy(h, side, c, ax);
       yield;
+      if (Cuts.q.length) continue;
       yield* Carve.steps(h, side, { c, n: ax, bone: j, inside, matter: 'skin', seed: 0.13 + 0.29 * k, id: q.id, kin, v: [1, 0, 0], with: late }, true);
       yield;
-      if (!k || !h.def.cleave) continue;
+      if (!k || !h.def.cleave || Cuts.q.length) continue;
       // and once or twice through the trunk
       const b = B[1] ? 1 : 0,
         o = an.ball,
@@ -2813,7 +2884,17 @@ const BodyParts = {
     return max(0.03, abs(vdot([a[j * 4] - B[j][0], a[j * 4 + 1] - B[j][1], a[j * 4 + 2] - B[j][2]], n)) * 2);
   },
   // take a part off. at: {c, n: place and plane of the cut in bind space, bone, matter, v: how fast the edge was going, h}
+  // Each of the three comes in steps, for Cuts to spread over the next few pictures, and all at once for whoever has to have the piece in his hand
   off(f, h, q, at) {
+    return Cuts.whole(() => this.offing(f, h, q, at));
+  },
+  cleave(f, h, p, nrm, o) {
+    return Cuts.whole(() => this.cleaving(f, h, p, nrm, o));
+  },
+  part(f, h, side, o) {
+    return Cuts.whole(() => this.parting(f, h, side, o));
+  },
+  *offing(f, h, q, at) {
     if (Wounds.level !== 'full' && !q.dry) return null; // (a hat may fall off whatever the player wants to see)
     const an = h.an,
       n = an.n,
@@ -2858,6 +2939,7 @@ const BodyParts = {
         if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
         const k = vdot(nn, ax);
         if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
+        yield;
         const rip = this.torn(at.h),
           girth = Carve.limb(h, set, c, nn, ax, sd * 50, side, 0, rip);
         other = (x, s) => Carve.limb(x, set, c, nn, ax, sd * 50, s, girth, rip);
@@ -2869,7 +2951,8 @@ const BodyParts = {
         I = an.islands();
       for (let i = 0; i < n; i++) side[i] = !ids || ids.includes(I[i]) ? 1 : -1;
     }
-    const r = this.part(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, tear: this.torn(at.h), matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
+    yield;
+    const r = yield* this.parting(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, tear: this.torn(at.h), matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
@@ -2896,7 +2979,7 @@ const BodyParts = {
     return lo > s - 0.015 && lo < 0.02 ? min(lo + 0.035, 0) : s;
   },
   // cut the whole body through along a plane in the world: what does not hold the hips falls away
-  cleave(f, h, p, nrm, o = {}) {
+  *cleaving(f, h, p, nrm, o = {}) {
     if (Wounds.level !== 'full') return null;
     const an = h.an,
       n = an.n,
@@ -2922,7 +3005,8 @@ const BodyParts = {
       a = h.at(b),
       q = vsub(p, [Q[a + 3], Q[a + 7], Q[a + 11]]);
     const other = (x, s) => planeSide(x.an.pos, x.an.dom, x.an.n, R.bones, x.act.row * MAXB * 12, p, N, rule, s);
-    return this.part(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, other, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
+    yield;
+    return yield* this.parting(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, other, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
   },
   // how it leaves. A limb is carried on by the edge and swings about its cut end; the upper half of a body slides down the slope of the cut, and topples
   launch(h, o, r) {
@@ -2947,8 +3031,9 @@ const BodyParts = {
       w: vadd(vmul(a, t), [rnd(-1, 1), rnd(-1.5, 1.5), rnd(-1, 1)]),
     };
   },
-  part(f, h, side, o) {
+  *parting(f, h, side, o) {
     if (o.n) Carve.tidy(h, side, o.mid, o.n);
+    yield;
     const an = h.an,
       seen = (this.seen = this.seen || new Uint8Array(256)),
       loc = (this.loc = this.loc || new Uint8Array(256)),
@@ -2972,6 +3057,7 @@ const BodyParts = {
         if (o.n) Carve.tidy(x, s, o.mid, o.n);
         const k = goneBones(x.an.u8, s, x.an.n, seen);
         if (k && k < CARVE_MAX - 2000) gear.push({ x, s });
+        yield;
       }
     for (let b = 0; b < MAXB; b++)
       if (seen[b]) {
@@ -2985,18 +3071,26 @@ const BodyParts = {
     if (!slot) return null;
     const inside = typeof h.def.inside === 'string' ? { is: h.def.inside } : h.def.inside,
       B0 = this.bones(f, h),
-      row = h.act.row * MAXB * 12,
       how = {
         ...o,
         inside,
         hit,
         takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
       },
-      // its shape as it is posed now, for the fall; then its bones by their new numbers, and its own copy of the damage that was on it
+      cut = [[h, yield* Carve.steps(h, side, how)]],
+      plan = how.plan;
+    for (const g of gear) {
+      yield;
+      cut.push([g.x, yield* Carve.steps(g.x, g.s, { ...how, plan: null, takes: null, hit: null, gear: 1 })]);
+    }
+    yield;
+    // From here on in one go: what the body was goes, and the piece is there. Its shape as it is posed now, for the fall; then its bones by their new numbers, and
+    // its own copy of the damage that was on it
+    const row = h.act.row * MAXB * 12,
       heft = new Cloud(),
       dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8)),
-      made = (g, s, q) => {
-        const B = Carve.split(g, s, q);
+      made = ([g, B]) => {
+        B.fit();
         heft.add(B, g.an.d.ext / 65535, row, loc, o.dry ? null : this.limp(B, g, h), g === h ? 700 : 200);
         B.damage(dm, o.n && !o.dry && g === h ? 60 : 0);
         for (let v = 0, s = 20; v < B.n; v++, s += 28) for (let k = 0; k < 4; k++) B.b[s + k] = slot.from + loc[B.b[s + k]];
@@ -3005,11 +3099,10 @@ const BodyParts = {
         B.done();
         return M;
       },
-      mesh = made(h, side, how),
-      plan = how.plan;
-    for (const g of gear) {
-      mesh.more.push(made(g.x, g.s, { ...how, plan: null, takes: null, hit: null, gear: 1 }));
-      g.x.on = true;
+      mesh = made(cut[0]);
+    for (const g of cut.slice(1)) {
+      mesh.more.push(made(g));
+      g[0].on = true;
     }
     const body = heft.done(),
       r = (body.r = max(0.03, body.r));
@@ -3768,6 +3861,8 @@ const Gore = {
         }
       }
     }
+    Soon.step();
+    Cuts.step();
     Wounds.update(dt);
     Passing.step(dt);
     Spill.step(dt);
