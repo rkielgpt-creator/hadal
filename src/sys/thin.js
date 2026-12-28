@@ -50,6 +50,13 @@ const Thin = {
       if (last) last = small(last);
       d.ix2 = small(c);
     }
+    // The rich level keeps the coarse version that was baked, which may be shorter than one that was made from the light body, and strays by another measure
+    if (R.q > 1) d.err = [1e9, 1e9, t.e[2], t.e[3]];
+    if (far && d.k2 && far.length >= d.k2) {
+      far = last && last.length < d.k2 ? last : null;
+      last = null;
+      d.err = [d.err[0], d.err[1], t.e[3], 0];
+    }
     const more = [d.ix2, far, last].filter(Boolean);
     d.ix2 = more.length > 1 ? this.join(...more) : more[0] || null;
     d.k4 = far ? far.length : 0;

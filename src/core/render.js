@@ -460,7 +460,7 @@ const R = {
       s = max(hypot(M[0], M[1], M[2]), hypot(M[4], M[5], M[6]), hypot(M[8], M[9], M[10]));
       d = max(0, hypot(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
     }
-    if (m.err) {
+    if (m.err && this.q < 2) {
       // a version whose distance from the true body is known: a third of a pixel is what nobody sees even on whom he looks at all the time
       const t = ((max(d, 0.05) * 0.36) / (s * this.cam.P[5] * this.lodH * 0.5)) * min(1, ((this.lodK || 1) / 0.75) * this.thrift), was = a._lo;
       return (a._lo = m.k4 && m.err[2] * (was === 3 ? 0.9 : 1) < t ? 3 : m.err[0] * (was ? 0.9 : 1) < t ? 1 : 0);
