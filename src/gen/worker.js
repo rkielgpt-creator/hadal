@@ -33,6 +33,9 @@ function genServe(port) {
           if (g.p) move.push(g.p.buffer);
         }
         port.postMessage({ n: m.n, r }, move);
+      } else if (m.op === 'far') {
+        const r = runAll(farLand(realms.get(m.key), m.cell));
+        port.postMessage({ n: m.n, r }, [r.ab, r.ix.buffer, r.own.buffer]);
       } else if (m.op === 'air') {
         const r = runAll(skyVolume(m.cx, m.cz, m.top, m.posts));
         port.postMessage({ n: m.n, r }, [r.data.buffer]);

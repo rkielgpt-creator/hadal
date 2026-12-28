@@ -156,6 +156,7 @@ Object.assign(World, {
     if (this.realm) Gen.forget(this.realm);
     this.airRun = (this.airRun || 0) + 1;
     this.run = (this.run || 0) + 1;
+    this.clearHaze();
     this.sq.clear(); // none of the mixed squares will survive, so don't recompute them
     for (const release of this.uploads) release();
     for (const id of [...this.live.keys()]) this.unbuild(id, true);
@@ -550,6 +551,7 @@ Object.assign(World, {
     }
     this.arrive(p);
     this.choose(p);
+    this.haze(p);
     for (const n of this.wanted(p, this.near.load, true)) this.build(n.id);
     for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop) this.unbuild(id);
   },

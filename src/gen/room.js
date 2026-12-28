@@ -118,6 +118,21 @@ class RoomCtx {
     return e || (l.length ? this.R0.pick(l) : null);
   }
 
+  // how the land lies round a place in a country: the heading in which it falls away most and by how much, and the one in which it rises
+  lie() {
+    if (this.lay) return this.lay;
+    const n = this.node, M = this.realm, out = { low: PI / 2, drop: 0, high: -PI / 2, rise: 0 };
+    if (n.form !== undefined) {
+      const R = n.r + 6, P = M.terra.patch(n.x - R, n.z - R, n.x + R, n.z + R, M.forms[n.form]);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU, w = a + n.yaw, h = d => P.land(n.x + sin(w) * (n.r + d), n.z + cos(w) * (n.r + d)) - n.y, lo = min(h(2.5), h(5)), hi = max(h(2.5), h(5));
+        if (-lo > out.drop) (out.drop = -lo), (out.low = wrapA(a));
+        if (hi > out.rise) (out.rise = hi), (out.high = wrapA(a));
+      }
+    }
+    return (this.lay = out);
+  }
+
   // ───── ground
   disc(x, z, r) {
     this.shapes.push([0, x, z, r]);

@@ -157,6 +157,18 @@ const Gen = {
     delete r.puts;
     return r;
   },
+  // the bare shape of one cell of a country (farland.js)
+  async far(realm, cell, current) {
+    await this.start();
+    if (!current()) return;
+    if (this.w)
+      try {
+        return await this.send({ op: 'far', key: this.brief(realm), cell });
+      } catch (e) {
+        if (!current()) return;
+      }
+    return Work.add(this.whileCurrent(farLand(realm, cell), current), 1);
+  },
   async air(cx, cz, depth, posts, order, current) {
     await this.start();
     if (!current()) return;
