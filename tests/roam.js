@@ -18,7 +18,7 @@ const toll = () => { const b = G.beacons.find(b => b.on && b.node != null); if (
 const T = [], slow = []; let news = []; if (ENV.TIME) for (const e of ['kill', 'hit', 'sever', 'riposte', 'ground', 'lit', 'unground', 'room', 'hurt', 'break', 'kindle', 'teach', 'line', 'spill', 'load', 'region']) Bus.on(e, q => news.push(e + (q && q.node ? ' ' + (q.node.tpl || '') : q && q.foe ? ' ' + (q.foe.kindName || '') : '')));
 const timed = () => { news = []; const n0 = G.foes.length, t = performance.now(); step(1); const ms = performance.now() - t; T.push(ms); if (ms > 12 && typeof process !== 'undefined' && process.hrtime) (globalThis.WINDOWS = globalThis.WINDOWS || []).push([Number(process.hrtime.bigint() / 1000n) - ms * 1000, ms * 1000]); if (ms > 6) slow.push([ms, `${ms.toFixed(1)} ms  t${G.time.toFixed(1)} ${G.region} ${World.node?.tpl || ''} foes ${n0}->${G.foes.length} ${G.player.state} jobs ${World.jobs.size} ${[...new Set(news)].slice(0, 5).join(', ')}`]); };
 const rooms = new Set(), deaths = G.deaths; let quiet = 0, paused = 0, unkept = 0;
-for (const e of ['kill', 'death', 'room', 'region', 'kindle', 'rest', 'hurt', 'boss', 'sever', 'riposte']) Bus.on(e, () => (H.did['* ' + e] = (H.did['* ' + e] || 0) + 1));
+for (const e of ['freed', 'kill', 'death', 'room', 'region', 'kindle', 'rest', 'hurt', 'boss', 'sever', 'riposte']) Bus.on(e, () => (H.did['* ' + e] = (H.did['* ' + e] || 0) + 1));
 Bus.on('room', e => e.node && rooms.add(G.region + ' ' + e.node.tpl)); const t0 = Date.now();
 // PROBE='196.9:js': what that says when the clock of the game gets there
 const [pt, ...pj] = (ENV.PROBE || '').split(':'); let probe = pj.length ? pj.join(':') : null;
