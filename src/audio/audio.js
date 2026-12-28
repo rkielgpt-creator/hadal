@@ -507,7 +507,7 @@ const Snd = {
       let i = this.lean ? hand.findIndex(n => this.buf[n]) : -1;
       if (this.lean && i < 0) {
         // the next is not unfolded yet: any that lies open and was not heard this very moment comes before one that comes late
-        const n = all.find(n => this.buf[n] && this.now() - this.buf[n].used > 0.15);
+        const n = all.find(n => this.buf[n] && this.now() - this.buf[n].used > 0.06);
         if (n) return this.ahead(name), n;
       }
       if (i < 0) i = hand.findIndex(n => this.buf[n] || this.folded[n]);
