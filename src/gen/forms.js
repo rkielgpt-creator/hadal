@@ -454,17 +454,19 @@ class Form {
             for (let k = -w; k < r + w && ok; k += 0.8) for (const e of [0.2, o, o + w]) if (W.land(...on(e + 0.25, d * k)) > yt - 0.72 * max(0, k - w) - (k > r + w - 1.5 ? -0.25 : 0.35)) ok = false;
             for (const e of [o - 0.6, o + 0.6]) if (abs(W.land(...on(e, d * (r + w + 1.2))) - yh) > 0.5) ok = false;
             if (!ok) continue;
-            const f = on(o, d * (r + w + 0.6));
-            return {
+            const f = on(o, d * (r + w + 0.6)), c = {
               foot: [cm(f[0]), cm(f[1]), cm(yh)], top: head, len: r, mid: on(o, (d * r) / 2),
               o: { t: 'strip', p: [pt(on(o, -d * w), yt, w), pt(on(o, d * w), yt, w), pt(H, yh, w)], steps: true, rail: true, kind },
               more: { t: 'strip', p: [pt(on(-0.7, 0), yt, w), pt(on(o + w * 0.6, 0), yt, w)], rail: false, kind, posts: false },
             };
+            if (!this.low(c.o, c.more)) return c;
           }
           continue;
         }
         const foot = [cm(G[0] - u * 0.6), cm(G[1] - v * 0.6), cm(yg)];
-        return { foot, top: head, len: r, mid: [(G[0] + T[0]) / 2, (G[1] + T[1]) / 2], o: { t: 'strip', p: [[cm(G[0]), cm(G[1]), cm(yg + 0.02), w], [cm(at(top + 0.15)[0]), cm(at(top + 0.15)[1]), cm(yt + 0.02), w]], steps: true, rail: true, kind } };
+        const c = { foot, top: head, len: r, mid: [(G[0] + T[0]) / 2, (G[1] + T[1]) / 2], o: { t: 'strip', p: [[cm(G[0]), cm(G[1]), cm(yg + 0.02), w], [cm(at(top + 0.15)[0]), cm(at(top + 0.15)[1]), cm(yt + 0.02), w]], steps: true, rail: true, kind } };
+        if (this.low(c.o)) continue;
+        return c;
       }
       // a ladder: the foot of the wall, as near to the edge as there is level ground to stand on
       for (let s = top - 0.6; s > top - 3.8; s -= 0.25) {
@@ -475,6 +477,18 @@ class Form {
       }
     }
     return null;
+  }
+  // would these floors run so low over or under others that nobody can stand between them?
+  low(...L) {
+    const points = o => {
+      const out = [];
+      for (let i = 1; i < o.p.length; i++) {
+        const a = o.p[i - 1], b = o.p[i], n = max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 0.9));
+        for (let k = 0; k <= n; k++) out.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), lerp(a[2], b[2], k / n), a[3]]);
+      }
+      return out;
+    }, P = L.flatMap(points);
+    return this.decks.some(({ o }) => o.t === 'strip' && points(o).some(q => P.some(p => abs(p[2] - q[2]) > 0.5 && abs(p[2] - q[2]) < 2.4 && hypot(p[0] - q[0], p[1] - q[1]) < p[3] * 0.9 + q[3])));
   }
   // how high a road lies along its line: as near to the lie of the land as one of this slope can be, midway between the highest and the lowest it could run
   static profile(P, y0, y1, T, W, f0 = 2, f1 = 2) {
@@ -535,6 +549,7 @@ class Form {
     l.pts = [A, ...line.map(p => p.slice(0, 3)), B];
     this.decks.push({ mid: line[m >> 1].slice(0, 2), len: D, link: l, o: { t: 'strip', p: line, kind, rail: l.rail === undefined ? this.R.pick([true, true, 0.7]) : l.rail, posts: l.posts === undefined ? kind !== 'rope' : l.posts, name: l.name, frail: l.frail } });
     W.tread({ parts: l.parts, w: l.w });
+    W.shade(this.decks[this.decks.length - 1].o);
   }
   // a floor on its own legs, in the form's space and the world's heights: a landing, a platform round a trunk, a roof
   slab(x, z, r, y, o = {}) {
@@ -641,6 +656,17 @@ class Paths {
   // nobody lays a road over the foot of a ladder
   guard(c) {
     for (const p of [c.foot, c.top, c.mid]) if (p) this.each(p[0], p[1], 2.8, o => (this.C[o] = max(this.C[o], 14)));
+  }
+  // nor where a floor hangs so low over the land that he would knock his head
+  shade(o) {
+    if (o.t !== 'strip') return;
+    for (let i = 1; i < o.p.length; i++) {
+      const a = o.p[i - 1], b = o.p[i], n = max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+      for (let k = 0; k <= n; k++) {
+        const y = lerp(a[2], b[2], k / n);
+        this.each(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), a[3] + 1.6, c => y - this.H[c] > 0.7 && y - this.H[c] < 2.8 && (this.C[c] = max(this.C[c], 14)));
+      }
+    }
   }
   at(p) {
     return clamp(round((p[1] - this.z0) / this.g), 0, this.n - 1) * this.n + clamp(round((p[0] - this.x0) / this.g), 0, this.n - 1);

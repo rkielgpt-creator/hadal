@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.88, fine: 1.15, half: 0.51, lean: 0.6, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 0.88, fine: 1.15, half: 0.51, lean: 0.6, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
 class Survey {
   // q: how far apart its squares lie. A metre will do for the worker; tests look twice as closely
   constructor(F, q = 1) {
@@ -21,6 +21,7 @@ class Survey {
     }
     this.cellOf = [];
     for (const q of F.decks) this.lay(q.o);
+    this.heads();
     this.links();
     for (const q of F.decks) if (q.o.t === 'ladder' || q.o.t === 'lift') this.tie(q);
   }
@@ -40,10 +41,15 @@ class Survey {
       if (low) this.stair = (this.stair || new Set()).add(this.y.length);
       this.y.push(y);
     };
+    // what hangs on ropes sags as it does when it is built (Works.trace)
+    const sag = o.t !== 'strip' || o.steps ? 0 : o.sag === undefined ? (o.kind === 'rope' ? 0.055 : 0) : o.sag;
+    let L = 0, run = 0;
+    if (sag) for (let i = 1; i < o.p.length; i++) L += hypot(o.p[i][0] - o.p[i - 1][0], o.p[i][1] - o.p[i - 1][1]);
     if (o.t === 'strip')
       for (let i = 1; i < o.p.length; i++) {
         const a = o.p[i - 1], b = o.p[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l;
-        for (let s = 0; s <= l; s += st) for (let t = -a[3]; t <= a[3]; t += st) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l);
+        for (let s = 0; s <= l; s += st) for (let t = -a[3]; t <= a[3]; t += st) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l - (sag ? 4 * sag * (run + s) * (1 - (run + s) / L) : 0));
+        run += l;
       }
     else if (o.t === 'slab') {
       const w = o.r || hypot(o.w, o.d), co = cos(o.yaw || 0), si = sin(o.yaw || 0), H = o.hole ? (Array.isArray(o.hole[0]) ? o.hole : [o.hole]) : [];
@@ -51,6 +57,19 @@ class Survey {
         if (o.r ? hypot(a, b) > o.r : abs(a) > o.w || abs(b) > o.d) continue;
         const x = o.x + a * co + b * si, z = o.z - a * si + b * co;
         if (!H.some(h => (Array.isArray(h[2]) ? abs(x - h[0]) < h[2][0] && abs(z - h[1]) < h[2][1] : hypot(x - h[0], z - h[1]) < h[2]))) put(x, z, o.y);
+      }
+    }
+  }
+  // where a floor hangs too low over another, nobody can stand on the lower one
+  heads() {
+    for (let c = 0; c < this.N; c++) {
+      if (this.next[c] < 0) continue;
+      const l = [];
+      for (let n = c; n >= 0; n = this.next[n]) if (this.y[n] === this.y[n]) l.push(n);
+      l.sort((a, b) => this.y[a] - this.y[b]);
+      for (let i = 1; i < l.length; i++) {
+        const d = this.y[l[i]] - this.y[l[i - 1]];
+        if (d > 0.5 && d < SV.head) this.y[l[i - 1]] = NaN;
       }
     }
   }
@@ -139,8 +158,12 @@ class Survey {
     return n;
   }
   near(x, z, h) {
-    const c = this.cell(x, z);
-    return c < 0 ? -1 : this.under(c, h + 1.2);
+    const c = this.cell(x, z), n = c < 0 ? -1 : this.under(c, h + 1.2);
+    if (c < 0 || n >= 0) return n;
+    // under the first steps of a stair: whoever comes this way is on them
+    let b = -1;
+    for (let m = c; m >= 0; m = this.next[m]) if (this.y[m] > h && this.y[m] < h + 2.4 && (b < 0 || this.y[m] < this.y[b])) b = m;
+    return b;
   }
   // everything that can be got to from these floors by falls no deeper than most, or (back) everything they can be got to from
   flood(from, most, back) {
@@ -215,8 +238,9 @@ Object.assign(Form.prototype, {
   // stumble into. Where something else joins them, or where they come down on purpose, they stay as they are
   seat() {
     for (const { o } of this.decks) {
-      if (o.t !== 'strip' || o.steps || o.p.length < 2) continue;
-      for (const e of [0, 1]) {
+      if (o.t !== 'strip' || o.p.length < 2) continue;
+      const n = o.p.length - 1;
+      for (const e of o.steps ? [o.p[n][2] > o.p[0][2] ? 1 : 0] : [0, 1]) {
         const p = o.p, a = e ? p[p.length - 1] : p[0], b = e ? p[p.length - 2] : p[1], l = hypot(a[0] - b[0], a[1] - b[1]) || 1, u = (a[0] - b[0]) / l, v = (a[1] - b[1]) / l, w = a[3] - 0.2, P = this.M.terra.patch(a[0] - 7, a[1] - 7, a[0] + 7, a[1] + 7, this),
           low = d => min(...[-w, 0, w].map(t => P.land(a[0] + u * d + v * t, a[1] + v * d - u * t))) - a[2];
         if (low(0) > -0.12 || this.decks.some(q => q.o !== o && q.o.t === 'strip' && q.o.p.some(c => hypot(c[0] - a[0], c[1] - a[1]) < 2.6 && abs(c[2] - a[2]) < 0.6))) continue;
@@ -231,7 +255,7 @@ Object.assign(Form.prototype, {
     if (this.mended !== undefined) return;
     this.mended = 0;
     this.seat();
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 13; k++) {
       const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
@@ -290,6 +314,7 @@ Object.assign(Form.prototype, {
         break;
       }
       const W = new Paths(this); // the land as it is by now
+      for (const d of this.decks) W.shade(d.o);
       for (const l of this.links) if (l.parts && l.parts.length) W.tread(l);
       for (const d of this.decks) if (d.foot) W.guard(d);
       for (const l of cut) {

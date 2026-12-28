@@ -130,6 +130,23 @@ const between = (V, S, gate, goal, name) => {
     }
   }
   if (!best) return console.log('shut', name, 'nothing leads there: ' + B.length + ' of ' + Q.length);
+  if (ENV.WHY > 2) {
+    // the whole piece of country from above: # he gets there, + from there it would lead on, x no room; the highest floor counts
+    const on = new Set(Q);
+    for (let j = 0; j < V.d; j += 5) {
+      let t = '';
+      for (let i = 0; i < V.w; i += 3) {
+        let n = j * V.w + i, l = [];
+        if (V.rim[n]) t += ' ';
+        else {
+          for (; n >= 0; n = V.next[n]) l.push(n);
+          t += l.some(n => on.has(n) && to.cost[n] < 1e8) ? '8' : l.some(n => on.has(n)) ? '#' : l.some(n => to.cost[n] < 1e8) ? '+' : V.y[l[0]] < -0.5 ? '~' : S.shut[l[0]] === 1 ? 'x' : V.S[l[0]] ? '/' : '.';
+        }
+      }
+      console.log('shut|' + t.trimEnd());
+    }
+    console.log('shut places', V.F.places.map(p => [p.tpl, ((p.x - V.x0) / V.q / 3).toFixed(0), ((p.z - V.z0) / V.q / 5).toFixed(0), p.y.toFixed(1)].join(':')).join(' '), 'gate', ((V.spot(gate)[0] - V.x0) / V.q / 3).toFixed(0), ((V.spot(gate)[1] - V.z0) / V.q / 5).toFixed(0));
+  }
   const { p, q } = best, line = [];
   for (let k = 0; k <= 6; k++) {
     const x = lerp(p[0], q[0], k / 6), z = lerp(p[1], q[1], k / 6), y = World.height(x, z, lerp(p[2], q[2], k / 6) + 0.3);
