@@ -1,14 +1,26 @@
 {
  "name": "Hadal",
- "version": "0.10.3",
+ "version": "0.11",
  "date": "28 December 2026",
  "memo": [],
- "build": 15,
- "hash": "b5173bc71f",
+ "build": 16,
+ "hash": "3c7c2d9049",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.10.3",
+   "date": "28 December 2026",
+   "memo": [
+    "Mended: glowing things flickered wildly whenever a foe was wounded (on the Low picture level).",
+    "Mended: phones lost many of their sounds since the last update.",
+    "A new descent asks where you want to begin: from the first light, or straight into open country in the Drowned Parish, the Long Kelp or the Foundry, beside a lit beacon and with some strength already.",
+    "Look down when you cross a bridge. The Devil Caulker lives under the planks, flat as one of them, and reaches up.",
+    "The Choristers, the Hollows, the Lantern Widow and the Haul Hounds know many more moves. They work together, and they show when they are hurt, angry or afraid.",
+    "Foes find their way up and down cliffs to reach you."
+   ]
+  },
   {
    "version": "0.10.2",
    "date": "28 December 2026",
@@ -157,20 +169,26 @@
    ]
   }
  ],
- "size": 99360618,
- "wire": 95364532,
- "list": "01c82fbc24f296acd1a5ef9fb1901772264ba9384e7febdb97aee9d9528fcd05",
+ "size": 110441484,
+ "wire": 105965812,
+ "list": "06fe0eab3824967914a9343a5d6152b0693f9ab8b20b5eeee4ca1ee750e78011",
  "whole": [
-  162481356,
-  "0dcace6f5fc61d47ced05e9592d995d7e9fd9113dcabc914c1c185d3121a68c4",
-  115651409
+  180228908,
+  "4e510e9ab5e0935d31a6bf8718ed3e440f7587008a417058b6aedc03dde937a1",
+  128312594
  ],
  "details": [
-  "Mended: glowing things flickered wildly whenever a foe was wounded (on the Low picture level).",
-  "Mended: phones lost many of their sounds since the last update.",
-  "A new descent asks where you want to begin: from the first light, or straight into open country in the Drowned Parish, the Long Kelp or the Foundry, beside a lit beacon and with some strength already.",
-  "Look down when you cross a bridge. The Devil Caulker lives under the planks, flat as one of them, and reaches up.",
-  "The Choristers, the Hollows, the Lantern Widow and the Haul Hounds know many more moves. They work together, and they show when they are hurt, angry or afraid.",
-  "Foes find their way up and down cliffs to reach you."
+  "Mended: the game became choppy after a while and ran well again as soon as you read or picked up something. Two faults kept it slow after a few heavy seconds. It now gets out of that by itself.",
+  "When a phone needs relief, the picture becomes a little softer for a moment instead of dropping to half the pictures. You will hardly see it. Settings, Picture, Hold decides what comes first.",
+  "Still choppy? Pause, then tap \"Runs badly? Copy a report\" at the bottom, and paste it to us. Nothing is sent by itself.",
+  "Blades cut now. A blow opens the body it lands on: a real trough with lips, fat and meat, a piece hewn out, a hand that hangs by a strip, a limb that comes off where the edge went. Coats and robes open too.",
+  "Mended: wounded foes flickered until they died, and fencers flashed white with every hit.",
+  "What lies on the ground is easier to know from afar: every kind has its own light, shape and sound, and it comes to your hand.",
+  "The Shoal is open country as well. Beyond the first level the land begins at once, with a road through the ribs of a leviathan.",
+  "Ten new landscapes, a different handful in every descent, among them the Brine Mirrors, the Thousand Doors, the Tethered Orchard and the Black Dunes.",
+  "Travel by the chart: tap any beacon you have lit, and you stand beside it.",
+  "New to meet: the Cork Saviour, who hangs over gulfs and hauls people in; the Vigil, a flood of candles set out for the dead; the Shroud Topman, a dead sailor who wants to go up; and the Chapel of Ease, carried on the shoulders of twelve.",
+  "Ondrel arrives anew. The hall is silent when you step in. Look up.",
+  "Every creature knows four or more new moves, the great ones more, and they choose them by what you do. Foes have a life before they notice you: they patrol, keep watch and lie in wait."
  ]
 }

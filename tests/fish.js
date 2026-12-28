@@ -43,7 +43,7 @@ const look = () => {
     if (!Number.isFinite(x + y + z + s.v[i] + s.roll[i] + s.ph[i])) throw Error('a fish got lost in ' + G.region);
     if (y < World.height(x, z) + 0.08) bad.ground++;
     if (World.walk(x, z) > 1) bad.edge++;
-    for (const w of World.blockers(x, z, 1)) if (hypot(x - w[0], z - w[1]) < w[2] * 0.9 && !(w[3] > 1 && y > w[3])) bad.wall++;
+    for (const w of World.blockers(x, z, 1)) if (hypot(x - w[0], z - w[1]) < w[2] * 0.9 && !(w[3] > 1 && y > w[3]) && !(w.top !== undefined && (y > w.top || y < w.lo))) bad.wall++; // over it or under it is not in it
     const d = hypot(x - e[0], y - e[1], z - e[2]);
     if (d < (s.o.over ? 2 : 0.5)) bad.lens++;
   });

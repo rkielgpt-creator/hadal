@@ -6,7 +6,8 @@
 //   F.ports        the roads over the borders, {lx, lz, y, yaw into the form}; F.in and F.out are those of the main road; F.lo and F.hi the lowest and highest
 //   F.level(shape, y, {m, run})  F.op(…)                          land: raise (m 1), cut (m -1) or both; run 1.4 is a cliff, 8 a slope
 //   F.place(x, z, y, r, {main, want, set, spot})                  somewhere to be. r: the most room there is for it
-//   F.road(a, b, {main, via, w})  F.bridge  F.stair  F.ladder  F.lift   between places, ports and points [x, z, y]
+//                                                                 lift: 6 puts it on a floor of its own, so far above the land: y is the floor's height
+//   F.road(a, b, {main, via, w})  F.bridge  F.stair  F.ladder  F.lift   between places, ports and points [x, z, y]; to a floor of its own a gangway, a stair or a ladder
 //   F.deck(pts, o)  F.slab(x, z, r | [w, d], y, o)                floors above the land (docs/LEVELS.md)
 const Forms = Registry('form');
 const RIMS = { court: 6, open: 4, perch: 1.2 }; // level ground beyond the edge of a place, by its setting: closed in by houses, open, or on a height
@@ -92,7 +93,7 @@ class Form {
   }
   // ───── places
   place(x, z, y, r, o = {}) {
-    const [wx, wz] = this.world(x, z), p = { lx: x, lz: z, x: cm(wx), z: cm(wz), y: cm(max(0.12, y)), r, n: this.places.length, doors: [], set: 'open', ...o };
+    const [wx, wz] = this.world(x, z), p = { lx: x, lz: z, x: cm(wx), z: cm(wz), y: cm(max(0.12, y)), r, n: this.places.length, doors: [], set: 'open', ...o, small: !!o.spot }; // small: what the plan said; a place too small for a room becomes a spot later on
     if (o.main !== undefined) {
       p.fixed = this.mains[o.main];
       const d = p.fixed.def;
@@ -103,7 +104,7 @@ class Form {
     if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
     const tight = () => polyD(this.edge, p.x, p.z) > -max(p.r + 5.5, 14.5) || this.ports.some(q => hypot(q.x - p.x, q.z - p.z) < p.r + (p.spot ? 3 : 5)),
       // two places on different levels stand well apart
-      crush = q => (abs(q.y - p.y) < 0.6 ? 0 : p.r + q.r + 2.4 + 0.25 * abs(q.y - p.y) - hypot(q.x - p.x, q.z - p.z)),
+      crush = q => ((p.table || q.table) && abs(p.y - q.y) > 4.6 ? -1e9 : p.lift || q.lift ? p.r + q.r + 2.2 : abs(q.y - p.y) < 0.6 ? 0 : p.r + q.r + 2.4 + 0.25 * abs(q.y - p.y)) - hypot(q.x - p.x, q.z - p.z),
       go = (x, z) => {
         const [u, v] = this.world((p.lx = x), (p.lz = z));
         p.x = cm(u);
@@ -159,9 +160,147 @@ class Form {
     const l = [this.in, ...list, this.out].filter(p => p);
     for (let i = 1; i < l.length; i++) this.road(l[i - 1], l[i], { main: true, ...o, ...(o.each ? o.each(i, l[i - 1], l[i]) : null) });
   }
+  // Up to n floors of their own hung into a form that has its land already: out over a drop, over black water, beside a crest. Each is a gangway's length from
+  // somebody at about its height. keep: lines [x, z, x, z, half width] that shall stay free
+  lofts(n, keep = []) {
+    this.spread(keep);
+    const R = this.R, P = this.M.terra.patch(this.X - 62, this.Z - 62, this.X + 62, this.Z + 62, this), out = [], land = (x, z) => P.land(...this.world(x, z)), gap = (p, q) => hypot(p.lx - q.lx, p.lz - q.lz) - p.r - q.r,
+      lines = keep.concat(this.links.filter(l => l.kind === 'bridge').map(l => [l.a.lx, l.a.lz, l.b.lx, l.b.lz, l.w]));
+    for (let i = 0; i < n; i++) {
+      let best = null;
+      for (let k = 0; k < 70; k++) {
+        const q = R.pick(this.places);
+        if (!q || !q.r || q.shy && !q.lift) continue;
+        const r = R.rnd(4.9, 7.4), g = R.rnd(3.4, 11), a = R.rnd(TAU), d = q.r + g + r, me = { lx: q.lx + sin(a) * d, lz: q.lz + cos(a) * d, r }, y = cm(q.y + R.pick([0, 0, -1.4, 1.4, -2.8, 2.8, 4.2]));
+        if (abs(y - q.y) > 0.62 * g || y < 4.2 || hypot(me.lx, me.lz) > 47 - r * 0.4) continue;
+        if (this.places.some(p => p !== q && gap(p, me) < 2.6) || this.ports.some(p => hypot(p.lx - me.lx, p.lz - me.lz) < r + 8) || lines.some(l => segD(me.lx, me.lz, l[0], l[1], l[2], l[3]) < r + l[4] + 1.6)) continue;
+        let top = land(me.lx, me.lz);
+        for (let j = 0; j < 6 && top < y - 4.6; j++) top = max(top, land(me.lx + sin(j * 1.05) * (r + 0.6), me.lz + cos(j * 1.05) * (r + 0.6)));
+        if (top > y - 4.6) continue;
+        const v = min(12, y - top) + R.rnd(0, 5) + r * 0.4 + (q.lift ? 1.5 : 0);
+        if (!best || v > best.v) best = { v, me, y, q, top };
+      }
+      if (!best) break;
+      const { me, y, q, top } = best, e = ROUND[this.M.id], k = e && KIT.of(this.M.id).all[e[0]], trunk = k && me.r > 5.7 && top > 0.2 && y - top < 13 && R.chance(0.4), p = this.place(me.lx, me.lz, y, me.r, { lift: cm(y - top), set: 'perch', ...(trunk ? { trunk: k.r * e[1] + 0.4, trunk_: e[1], round: k } : {}) });
+      this.road(p, q, { w: R.rnd(1.1, 1.5) });
+      const b = this.places.filter(o => o !== p && o !== q && o.r && gap(o, p) < 12 && gap(o, p) > 2 && abs(o.y - y) < 0.6 * gap(o, p)).sort((u, w) => gap(u, p) - gap(w, p))[0];
+      if (b && R.chance(0.7)) this.road(p, b, { w: R.rnd(1, 1.4) });
+      out.push(p);
+    }
+    return out;
+  }
+  // once a form has set out its own places, the great tables come between them, as many as it has room for (tables: [from, to] in its definition). They come before
+  // the small floors and before anything is joined. F.keep: lines [x, z, x, z, half width] that stay free
+  spread(keep = []) {
+    if (this.rev < 3 || this.spread_) return;
+    this.spread_ = true;
+    this.mouths(keep.concat(this.keep || []));
+    const [a, b] = this.def.tables || [3, 5];
+    if (b) this.tables(this.R.int(a, b), keep.concat(this.keep || []));
+  }
+  // the ways into holds that lie in this piece of country (Lay.holds): on the ground, off the roads, with a cliff behind them where there is one
+  mouths(keep) {
+    (this.L.holds || []).forEach((h, k) => {
+      for (const back of [false, true]) if ((back ? h.b : h.c) === this.cell) this.mouth(k, back, keep);
+    });
+  }
+  mouth(k, back, keep) {
+    if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
+    const R = this.R, P = this.M.terra.patch(this.X - 66, this.Z - 66, this.X + 66, this.Z + 66, this), land = (x, z) => P.land(...this.world(x, z)), tried = [], o = { hold: k, ...(back ? { back: true } : {}), set: 'court' };
+    for (let i = 0; i < 160; i++) {
+      const r = 9 - (i > 60 ? 1 : 0) - (i > 110 ? 1.2 : 0), a = R.rnd(TAU), d = sqrt(R.next()) * 46, x = sin(a) * d, z = cos(a) * d, y = land(x, z);
+      if (y < 0.8 || y > 12.4 || polyD(this.edge, ...this.world(x, z)) > -max(r + 5.6, 14.6)) continue;
+      if (this.places.some(p => p.r && hypot(p.lx - x, p.lz - z) < p.r + r + 2.5 + 0.25 * abs(p.y - y)) || this.ports.some(p => hypot(p.lx - x, p.lz - z) < r + 9) || keep.some(l => segD(x, z, l[0], l[1], l[2], l[3]) < r + l[4])) continue;
+      let lo = y, hi = y, cliff = 0;
+      for (let j = 0; j < 8; j++) {
+        const s = sin(j * 0.785), c = cos(j * 0.785), h = land(x + s * r * 0.8, z + c * r * 0.8);
+        (lo = min(lo, h)), (hi = max(hi, h)), (cliff = max(cliff, land(x + s * (r + 5), z + c * (r + 5)) - y));
+      }
+      if (lo < 0.3 || hi - lo > 4) continue;
+      tried.push({ x, z, r, y: cm(max(0.9, (lo + hi) / 2)), v: min(6, cliff) * 0.7 - (hi - lo) + R.rnd(0, 3) });
+    }
+    tried.sort((a, b) => b.v - a.v);
+    for (const t of tried.slice(0, 12)) {
+      const p = this.place(t.x, t.z, t.y, t.r, { ...o });
+      if (!p.lost && p.r > t.r - 0.01 && hypot(p.lx - t.x, p.lz - t.z) < 0.05) return;
+      this.places.pop();
+    }
+    // no room for one of its own: it takes a place that is there, the largest that nothing depends on. Every hold has both its doors, whatever happens
+    const q = this.places.filter(p => p.r && !p.lift && !p.fixed && !p.lost && p.main === undefined && p.hold === undefined).sort((a, b) => (b.spot ? 0 : 20) + b.r - (a.spot ? 0 : 20) - a.r)[0];
+    if (q) Object.assign(q, o, { spot: undefined, want: undefined });
+    else this.place(0, 0, max(0.9, this.y), 6.5, o);
+  }
+  // Great tables of rock or coral (crafts_table.js): room to live on top, and a hollow with a roof for whoever is beneath. One stands beside something of about its
+  // height, or by itself over low ground with a stair up to it, and now and then one has grown out over the edge of another
+  tables(n, keep = []) {
+    if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
+    const R = this.R, P = this.M.terra.patch(this.X - 66, this.Z - 66, this.X + 66, this.Z + 66, this), out = [], land = (x, z) => P.land(...this.world(x, z)), gap = (p, q) => hypot(p.lx - q.lx, p.lz - q.lz) - p.r - q.r,
+      lines = keep.concat(this.links.filter(l => l.kind === 'bridge').map(l => [l.a.lx, l.a.lz, l.b.lx, l.b.lz, l.w]));
+    for (let i = 0; i < n; i++) {
+      const over = out.filter(q => !q.over && q.y < 13);
+      let best = null;
+      for (let k = 0; k < 120; k++) {
+        const up = over.length && k < 50 && i % 3 === 2, r = up ? R.rnd(6, 8.6) : R.rnd(8.6, 12.8), a = R.rnd(TAU);
+        let q = null, x, z, y;
+        if (up) {
+          q = R.pick(over);
+          const d = q.r * R.rnd(0.75, 1) + r * R.rnd(0.35, 0.8);
+          (x = q.lx + sin(a) * d), (z = q.lz + cos(a) * d), (y = cm(q.y + R.rnd(4.9, 5.6)));
+        } else if (k & 1) {
+          q = R.pick(this.places);
+          if (!q || !q.r || q.over || (q.shy && !q.lift)) continue;
+          const g = R.rnd(2.8, 8.5), d = q.r + g + r;
+          (x = q.lx + sin(a) * d), (z = q.lz + cos(a) * d), (y = cm(q.y + R.pick([0, 0, -1.2, 1.2, 2.4])));
+          if (abs(y - q.y) > 0.5 * g || y < 5.2) continue;
+        } else {
+          const d = sqrt(R.next()) * 44;
+          (x = sin(a) * d), (z = cos(a) * d), (y = cm(land(x, z) + R.rnd(5.6, 7.6)));
+        }
+        if (hypot(x, z) > 49 - r * 0.35 || y > 20 || polyD(this.edge, ...this.world(x, z)) > -max(r + 5.6, 14.6)) continue;
+        const me = { lx: x, lz: z, r };
+        // it may hang over somebody's small place, but over no room; and nothing hangs over a gate
+        if (this.places.some(p => p !== q && p.r && gap(p, me) < (p.table && abs(p.y - y) > 4.8 ? -0.7 * min(r, p.r) : p.spot && y - p.y > 5.2 ? -9 : p.lift ? 2.7 : 1.4)) || (up && this.places.some(p => p.r && !p.table && !p.spot && gap(p, me) < 1.4))) continue;
+        if (this.ports.some(p => hypot(p.lx - x, p.lz - z) < r + 8) || lines.some(l => segD(x, z, l[0], l[1], l[2], l[3]) < r + l[4] + 1.6)) continue;
+        // what lies under it: ground to walk on, low enough. A shoulder of rock may reach in a little way: it is hollowed out
+        let top = land(x, z), dry = top > 0.05 ? 1 : 0, high = top > y - 5 ? 9 : 0;
+        for (let j = 0; j < 14 && high < 4; j++) {
+          const e = j < 6 ? r * 0.55 : r + 0.6, b = j * (j < 6 ? 1.047 : 0.785), h = land(x + sin(b) * e, z + cos(b) * e);
+          dry += h > 0.05;
+          if (h > y - 5) high += h > y - 2.6 ? 4 : j < 6 ? 2 : 1;
+          else top = max(top, h);
+        }
+        if (high >= 4) continue;
+        const v = r * 0.9 + min(7, y - top) * 0.4 + dry * 0.35 + R.rnd(0, 4.5) + (up ? 4 : 0) - high;
+        if (!best || v > best.v) best = { v, x, z, y, r, q, up, top };
+      }
+      if (!best) continue;
+      const { x, z, y, r, q, up, top } = best, one = r < 10 || R.chance(0.45), t0 = R.rnd(TAU);
+      // its feet do not stand in the middle of a small place beneath it
+      if (this.places.some(o => o.small && !o.lift && hypot(o.lx - x, o.lz - z) < o.r * 0.7 + (one ? 2.4 : r * 0.56 + 1.6) && (one || hypot(o.lx - x, o.lz - z) > r * 0.56 - o.r * 0.7 - 1.6))) continue;
+      const
+        p = this.place(x, z, y, r, { lift: cm(y - top), set: 'perch', table: true, over: !!up });
+      // where it would have to give way to something it has no business to be
+      if (p.lost || p.r < r - 0.01 || hypot(p.lx - x, p.lz - z) > 0.05) {
+        this.places.pop();
+        continue;
+      }
+      p.legs = one ? [[p.x, p.z, cm(0.5 + r * 0.115)]] : [0, 1, 2].map(j => [cm(p.x + sin(t0 + j * 2.09) * r * 0.56), cm(p.z + cos(t0 + j * 2.09) * r * 0.56), cm(0.42 + r * 0.06)]);
+      out.push(p);
+      if (up) this.road(p, q, { w: 1.2, rung: true });
+      else {
+        if (q) this.road(p, q, { w: R.rnd(1.2, 1.7) });
+        // and down to the ground, or on to something else of its height
+        const l = this.places.filter(o => o !== p && o !== q && o.r && !o.over && !o.shy && gap(o, p) > 2 && gap(o, p) < 20 && (o.lift ? abs(o.y - y) < 0.5 * gap(o, p) : true)).sort((u, w) => gap(u, p) + (u.lift ? -3 : 0) - gap(w, p) - (w.lift ? -3 : 0));
+        if (l[0] && (!q || R.chance(0.65))) this.road(p, l[0], { w: R.rnd(1.2, 1.7) });
+        else if (!q) this.road(p, this.gate, { w: 1.4 });
+      }
+    }
+    return out;
+  }
   // Every port that nobody has thought of joins whichever place costs least to reach, near places find each other, and nothing is left hanging by itself.
   // tied: pairs that something else will join later on
   knit(more = 1, tied = []) {
+    this.spread();
     const joined = (a, b) => this.links.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a)),
       cost = (a, b) => {
         const d = hypot(a.x - b.x, a.z - b.z) - (a.r || 0) - (b.r || 0), h = abs(a.y - b.y);
@@ -211,13 +350,25 @@ class Form {
     P.forEach((p, i) => {
       if (old) Object.assign(p, this.M.recall(old[i], p));
       else this.M.fill(this, p);
-      p.r = min(p.r, p.R || p.r);
+      // a great table stays as large as it has grown; the room lies in the middle of it
+      if (p.table) p.room = min(p.r, p.R || p.r);
+      else p.r = min(p.r, p.R || p.r);
     });
-    if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.r, rest: p.rest, cost: p.cost, hurt: p.hurt }));
+    if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.table ? p.room : p.r, rest: p.rest, cost: p.cost, hurt: p.hurt }));
     // level ground under each of them, wider than it needs, for what stands round it
     for (const p of P) {
+      if (p.lift) {
+        // a place on a floor of its own: nothing of the land may stick out through it
+        this.pads.push(new Level(new Round(p.x, p.z, p.r + 2.4, { wob: 0.05, f: 0.12, s: p.n * 9 }), cm(p.y - (p.table ? 5 : 4.6)), { m: -1, run: 1.6, core: 0 }));
+        if (p.table) {
+          this.decks.push((p.floor = { mid: [p.x, p.z], own: p, o: { t: 'slab', x: p.x, z: p.z, y: p.y, r: cm(p.r + 0.7), kind: 'table', legs: p.legs, rail: 0, name: 'table' } }));
+          continue;
+        }
+        this.decks.push((p.floor = { mid: [p.x, p.z], own: p, o: { t: 'slab', x: p.x, z: p.z, y: p.y, r: cm(p.r + 0.7), kind: 'auto', rail: 0.72, yaw: this.yaw, name: 'floor', ...(p.trunk ? { hole: [p.x, p.z, p.trunk] } : {}) } }));
+        continue;
+      }
       let rim = p.rim || RIMS[p.set] || 3;
-      for (const q of P) if (abs(q.y - p.y) > 0.6) rim = clamp(hypot(q.x - p.x, q.z - p.z) - p.r - q.r - 0.8 - 0.25 * abs(q.y - p.y), min(0.4, rim), rim);
+      for (const q of P) if (abs(q.y - p.y) > 0.6 && !q.lift) rim = clamp(hypot(q.x - p.x, q.z - p.z) - p.r - q.r - 0.8 - 0.25 * abs(q.y - p.y), min(0.4, rim), rim);
       this.pads.push(new Level(new Round(p.x, p.z, p.r + rim, { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' || rim < 2 ? 1.5 : 2.2, core: rim }));
     }
   }
@@ -263,8 +414,9 @@ class Form {
     }
     // land is shaped first, then ground is made level for the places, then the roads go through: small ones, larger ones, the main road
     this.ops = this.ops.concat(this.pads);
-    const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this, true));
+    const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road' && !l.a.lift && !l.b.lift).sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this, true));
     yield* W.fill();
+    for (const l of this.links) if (l.a.lift || l.b.lift) l.kind = 'air';
     const base = this.ops, laid = [], lay = l => {
       laid.unshift(l); // the last word has whoever came first
       this.ways = laid.flatMap(m => this.pave(m));
@@ -272,6 +424,15 @@ class Form {
       W.renew();
     };
     for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
+    const air = this.links.filter(l => l.kind === 'air');
+    for (const l of air) {
+      const n = this.decks.length;
+      this.hang(l, W);
+      l.ok = this.decks.length > n || l.parts.length > 0;
+      lay(l);
+    }
+    this.strand(air);
+    this.lobes(W);
     for (const l of roads) {
       yield;
       yield* this.tracing(l, W);
@@ -297,9 +458,9 @@ class Form {
     this.ops = base.concat(this.ways);
     W.renew();
     if (this.def.after) this.def.after(this, W);
-    for (const p of this.places) if (p.r && !p.lost && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
-      if (!p.fixed) p.lost = true;
-      else if (this.fresh) throw new Error('form: a road runs over a place of the main road');
+    for (const p of this.places) if (p.r && !p.lost && !p.lift && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
+      if (!p.fixed && p.hold === undefined) p.lost = true;
+      else if (this.fresh) throw new Error('form: a road runs over a place that has to be there');
     }
     // where no room was left for somebody, nobody lives
     this.places.forEach((p, i) => p.lost && ((p.tpl = ''), (p.wild = true), (p.kind = ''), (p.r = 0), (p.rest = p.cost = undefined), this.fresh && (this.rec.p[i] = { ...this.rec.p[i], tpl: '', rest: undefined, cost: undefined })));
@@ -588,6 +749,143 @@ class Form {
     W.tread({ parts: l.parts, w: l.w });
     W.shade(this.decks[this.decks.length - 1].o);
   }
+  // a floor that no way has been found to, not even by way of others, is not there at all
+  strand(air) {
+    const on = new Set(this.places.filter(p => !p.lift).concat(this.ports));
+    for (let more = true; more; ) {
+      more = false;
+      for (const l of air) if (l.ok && on.has(l.a) !== on.has(l.b)) on.add(l.a).add(l.b), (more = true);
+    }
+    for (const p of this.places) {
+      if (!p.lift || on.has(p)) continue;
+      p.lost = true;
+      this.decks = this.decks.filter(d => d.own !== p && !(d.link && (d.link.a === p || d.link.b === p)));
+    }
+  }
+  // no table is a plain round: one or two smaller ones have grown together with it, a step lower, wherever nothing is in their way
+  lobes(W) {
+    for (const p of this.places.slice()) if (p.table && p.r && !p.lost && !p.over) {
+      const R = new Chance(gmix(this.rec.s, 660 + p.n)), n = R.int(1, 3);
+      for (let i = 0, k = 0; i < n && k < 26; k++) {
+        const r = R.rnd(3.4, 5.6), a = R.rnd(TAU), d = p.r + r * R.rnd(0.25, 0.5), x = cm(p.x + sin(a) * d), z = cm(p.z + cos(a) * d), y = cm(p.y - R.rnd(0.24, 0.34));
+        if (polyD(this.edge, x, z) > -r - 6 || this.ports.some(q => hypot(q.x - x, q.z - z) < r + 7) || (this.keep || []).some(l => segD(...this.local(x, z), l[0], l[1], l[2], l[3]) < r + l[4])) continue;
+        if (this.places.some(q => q !== p && q.r && abs(q.y - y) < (q.small ? 5 : 40) && hypot(q.x - x, q.z - z) < q.r + r + 1.6)) continue;
+        let high = false;
+        for (let j = 0; j < 7 && !high; j++) high = W.land(x + sin(j) * (j ? r : 0), z + cos(j) * (j ? r : 0)) > y - 4.4;
+        // nothing that leads up here, or passes, may end up under it
+        if (high || this.decks.some(({ own, foot, o }) => o !== p.floor.o && ((foot && hypot(foot[0] - x, foot[1] - z) < r + 2.4) || (o.t === 'strip' ? o.p.some((q, m) => m && segD(x, z, o.p[m - 1][0], o.p[m - 1][1], q[0], q[1]) < r + q[3] + 0.5) : o.t === 'ladder' ? hypot(o.x - x, o.z - z) < r + 1.6 : hypot(o.x - x, o.z - z) < (o.r || 2) + r + (o.kind === 'table' && o.lobe === p.n ? -0.5 : 1.2))))) continue;
+        this.decks.push({ mid: [x, z], own: p, o: { t: 'slab', x, z, y, r: cm(r), kind: 'table', legs: [], rail: 0, name: 'table', lobe: p.n } });
+        i++;
+      }
+    }
+  }
+  // To or from a floor that stands on legs. From floor to floor a gangway, with steps where it climbs; down to the ground a stair wherever there is room for one,
+  // straight out, along the edge or round it, and a ladder where there is none. What is left of the way over the ground is a road like any other
+  hang(l, W) {
+    const up = l.a.lift && (!l.b.lift || l.a.y >= l.b.y) ? l.a : l.b, lo = up === l.a ? l.b : l.a, h = up === l.a ? l.ha : wrapA(l.hb + PI), k = up === l.a ? wrapA(l.hb + PI) : l.ha;
+    l.parts = [];
+    l.climbs = [];
+    l.slope = 0;
+    const T = this.end(up, h, 1), w = min(l.w, 1.35);
+    if (!lo.lift && lo.r && abs(lo.y - up.y) < min(3, 0.4 * (hypot(lo.x - up.x, lo.z - up.z) - lo.r - up.r))) {
+      l.w = min(l.w, 1.5);
+      l.sag = hypot(lo.x - up.x, lo.z - up.z) > lo.r + up.r + 9 ? 0.03 : 0;
+      return void this.span(l, W);
+    }
+    if (l.rung && lo.lift) {
+      // up from the table beneath to the one that has grown out over its edge
+      const c = atan2(lo.x - up.x, lo.z - up.z);
+      for (const t of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
+        const a = c + t, x = up.x + sin(a) * (up.r + 1.95), z = up.z + cos(a) * (up.r + 1.95);
+        if (hypot(x - lo.x, z - lo.z) > lo.r - 0.9 || (lo.legs || []).some(g => hypot(g[0] - x, g[1] - z) < g[2] + 1.2)) continue;
+        this.rung([x, z], [-sin(a), -cos(a)], lo.y, up.y, l, up, true);
+        l.pts = [T, [x, z, lo.y]];
+        l.len = 2;
+        return void this.turnTo(l, up, a);
+      }
+      l.pts = [T, this.end(lo, k, 1)];
+      return;
+    }
+    if (lo.lift) {
+      const B = this.end(lo, k, 1), L = hypot(T[0] - B[0], T[1] - B[1]) || 1, s = abs(T[2] - B[2]) / L;
+      l.len = L;
+      l.pts = [T, B];
+      if (s < 0.8) return void this.gang(T, B, l, s);
+      // too near below: a ladder from floor to floor
+      const u = (B[0] - T[0]) / L, v = (B[1] - T[1]) / L;
+      this.rung([T[0] + u * 0.7, T[1] + v * 0.7], [-u, -v], B[2], T[2], l, undefined, true);
+      return;
+    }
+    // down to the ground
+    const E = this.end(lo, k, 1), y = T[2], free = pts => pts.every(q => {
+      if (!W.inside(q)) return false;
+      for (const o of [-1, 1]) if (W.land(q[0] + q[3] * o, q[1] + q[4] * o) > q[2] - (q[5] ? 0.35 : 2.4) && !q[5]) return false;
+      return !this.places.some(p => p.r && p !== up && p !== lo && hypot(p.x - q[0], p.z - q[1]) < p.r + 1.6 && abs(p.y - q[2]) < 4.4) && !this.decks.some(d => d.o.t === 'strip' && d.o.p.some((a, i) => i && segD(q[0], q[1], d.o.p[i - 1][0], d.o.p[i - 1][1], a[0], a[1]) < a[3] + (d.own === up ? w + 0.1 : 1.6) && abs(a[2] - q[2]) < 3.4)); // nor do two stairs of one table run through each other
+    });
+    let best = null;
+    for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) for (const turn of [0, 1, -1]) {
+      const a = h + t, ex = up.x + sin(a) * (up.r + 0.35), ez = up.z + cos(a) * (up.r + 0.35), b = turn ? a + (turn * PI) / 2 : a, u = sin(b), v = cos(b), off = turn ? [sin(a) * (w + 0.75), cos(a) * (w + 0.75)] : [0, 0], at = s => [ex + off[0] + u * s, ez + off[1] + v * s];
+      // where the stair meets the land
+      let run = 0;
+      for (let i = 0; i < 6; i++) run = clamp((y - W.land(...at(run))) / 0.72, 1.5, 18);
+      const F = at(run), yf = W.land(...F);
+      if (abs(y - run * 0.72 - yf) > 0.35 || yf < 0.05 || abs(W.land(...at(run + 1.6)) - yf) > 0.6) continue;
+      const pts = [];
+      for (let s = 0.8; s <= run + 1.2; s += 1.1) pts.push([...at(s), y - 0.72 * min(s, run), v * w, -u * w, s > run - 3.6]);
+      if (!free(pts)) continue;
+      const c = hypot(F[0] - E[0], F[1] - E[1]) + abs(t) * 2 + (turn ? 1.5 : 0) + run * 0.3;
+      if (!best || c < best.c) best = { c, F, yf, line: [...(turn ? [[ex - sin(a) * 0.6, ez - cos(a) * 0.6, y], [ex + off[0], ez + off[1], y]] : [[ex - sin(a) * 0.6, ez - cos(a) * 0.6, y], [ex, ez, y]]), [...F, yf]], turn, head: [u, v] };
+    }
+    if (best) {
+      const q = best.line.map(p => [cm(p[0]), cm(p[1]), cm(p[2] + 0.02), w]);
+      // round the corner first, if it leaves along the edge
+      if (best.turn) this.decks.push({ mid: q[0].slice(0, 2), own: up, o: { t: 'strip', p: [q[0], [cm(q[1][0] + best.head[0] * w), cm(q[1][1] + best.head[1] * w), q[1][2], w]], kind: 'auto', rail: false, posts: false } });
+      const top = best.turn ? [q[1][0] - best.head[0] * w, q[1][1] - best.head[1] * w, q[1][2], w] : q[0];
+      this.decks.push({ mid: best.F.slice(), len: 1, foot: [cm(best.F[0] + best.head[0] * 0.8), cm(best.F[1] + best.head[1] * 0.8), cm(best.yf)], top: [up.x, up.z, up.y], own: up, o: { t: 'strip', p: [top, q[1], q[2]], kind: 'auto', steps: true, rail: true } });
+      l.foot = [cm(best.F[0] + best.head[0] * 1.2), cm(best.F[1] + best.head[1] * 1.2), cm(best.yf)];
+      this.turnTo(l, up, atan2(best.line[1][0] - up.x, best.line[1][1] - up.z));
+    } else {
+      // a ladder up its side, where there is ground to stand on
+      for (const t of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, 3.1]) {
+        const a = h + t, x = up.x + sin(a) * (up.r + 1.25), z = up.z + cos(a) * (up.r + 1.25), g = W.land(x, z);
+        if (g < 0.05 || y - g < 2 || y - g > 15 || abs(W.land(x + sin(a), z + cos(a)) - g) > 0.6 || !W.inside([x, z])) continue;
+        this.rung([x, z], [-sin(a), -cos(a)], g, y, l, up);
+        l.foot = [cm(x + sin(a) * 0.8), cm(z + cos(a) * 0.8), cm(g)];
+        this.turnTo(l, up, a);
+        break;
+      }
+      if (!l.foot) return void (l.pts = [T, E]);
+    }
+    // the rest of the way
+    const r = { ...l, kind: 'road', a: l.foot, b: lo, via: [], mend: false, main: false, w: min(l.w, 1.8), parts: [] };
+    if (hypot(l.foot[0] - E[0], l.foot[1] - E[1]) > 1.5) {
+      r.ha = atan2(E[0] - l.foot[0], E[1] - l.foot[1]);
+      r.hb = lo.port ? wrapA(lo.yaw + PI) : lo.r ? wrapA(k + PI) : r.ha;
+      this.trace(r, W);
+      l.parts = r.slope < 0.75 ? r.parts : [];
+    }
+    l.pts = l.parts.length ? l.parts.flat() : [l.foot, E];
+    l.len = hypot(l.foot[0] - E[0], l.foot[1] - E[1]);
+  }
+  // where a way really leaves a place
+  turnTo(l, p, a) {
+    if (l.a === p) l.ha = wrapA(a);
+    else l.hb = wrapA(a + PI);
+  }
+  // a gangway between two floors
+  gang(T, B, l, s) {
+    const L = hypot(T[0] - B[0], T[1] - B[1]) || 1, u = (B[0] - T[0]) / L, v = (B[1] - T[1]) / L, m = max(1, Math.round(L / 3.4)), p = [], long = L > 9 && s < 0.3, sag = long ? 0.045 * L : 0, w = min(l.w, long ? 1.15 : 1.4);
+    for (let i = 0; i <= m; i++) {
+      const t = lerp(-0.45, L + 0.45, i / m), k = sat(t / L);
+      p.push([cm(T[0] + u * t), cm(T[1] + v * t), cm(lerp(T[2], B[2], k) - sag * 4 * k * (1 - k) + 0.02), w]);
+    }
+    this.decks.push({ mid: p[p.length >> 1].slice(0, 2), len: L, link: l, o: { t: 'strip', p, kind: long ? 'rope' : 'auto', steps: s > 0.34, rail: long ? 0.85 : s > 0.34 ? true : this.R.pick([true, 0.7, 0.45]), posts: false, frail: long && this.R.chance(0.22) ? 0.3 : undefined } });
+  }
+  // on: its foot stands on a floor, which whoever builds it may not know, as it belongs to another place
+  rung(p, d, y0, y1, l, own, on) {
+    this.decks.push({ mid: [cm(p[0]), cm(p[1])], own, foot: [cm(p[0]), cm(p[1]), cm(y0)], top: [cm(p[0] + d[0] * 1.9), cm(p[1] + d[1] * 1.9), cm(y1)], o: { t: 'ladder', ...(on ? { on: true } : {}), x: cm(p[0]), z: cm(p[1]), yaw: mr(atan2(d[0], d[1])), y0: cm(y0), y1: cm(y1), up: true } });
+    l.climbs.push(1);
+  }
   // a floor on its own legs, in the form's space and the world's heights: a landing, a platform round a trunk, a roof
   slab(x, z, r, y, o = {}) {
     const [wx, wz] = this.world(x, z), d = { mid: [wx, wz], o: { t: 'slab', x: cm(wx), z: cm(wz), y: cm(y), ...(Array.isArray(r) ? { w: r[0], d: r[1] } : { r }), kind: 'auto', rail: true, ...o, yaw: (o.yaw || 0) + this.yaw } };
@@ -611,7 +909,13 @@ class Form {
   }
   // the floors that are built with a place: those that stand on its land
   worksOf(p) {
-    return this.decks.filter(d => this.placeAt(...d.mid) === p).map(d => d.o);
+    return this.decks.filter(d => (d.own || this.placeAt(...d.mid)) === p).map(d => d.o);
+  }
+  // does it stand beneath a great table, and is too tall for that?
+  roofed(p) {
+    if (p.at !== undefined && p.at < 3 && !p.air) return false;
+    const h = p.k.h * p.s;
+    return h > 1.4 && this.decks.some(({ o }) => o.kind === 'table' && p.gy < o.y - 2 && p.gy + h > o.y - 1.5 && hypot(p.wx - o.x, p.wz - o.z) < o.r + min(1.5, (p.k.r || 0.5) * p.s * 0.7));
   }
   barred(p) {
     const lo = p.gy - 0.6, top = p.gy + p.k.h * p.s;
@@ -647,8 +951,8 @@ class Form {
 
 const ROUND_X = [1, -1, 0, 0, 1, 1, -1, -1], ROUND_Z = [0, 0, 1, -1, 1, -1, 1, -1];
 // ───── how roads find their way: over a coarse grid of the form's land, along the level if they can, round what lies in the way
-// Goes up whenever a plan (Forms) would set its places elsewhere than before. What differs asks for F.rev, so that every country already saved stays as it was. 1: 0.10
-Form.LAID = 2;
+// Goes up whenever a plan (Forms) would set its places elsewhere than before. What differs asks for F.rev, so that every country already saved stays as it was. 1: 0.10, 2: 0.10.1 and 0.10.2, 3: floors of their own (lofts)
+Form.LAID = 3;
 class Paths {
   constructor(F, slow) {
     const g = (this.g = 3), h = F.S * 0.62, n = (this.n = Math.ceil((2 * h) / g) + 1), x0 = (this.x0 = F.X - h), z0 = (this.z0 = F.Z - h), P = (this.P = F.M.terra.patch(x0, z0, x0 + 2 * h, z0 + 2 * h, F));
@@ -659,7 +963,8 @@ class Paths {
     this.best = new Float64Array(n * n); // no rounding: a cost that comes back a hair smaller than it went in would be taken for a better way
     this.from = new Int32Array(n * n);
     this.zone = new Int16Array(n * n).fill(-1);
-    for (const p of F.places) if (p.r) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));
+    for (const p of F.places) if (p.r && !p.lift) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));
+    for (const p of F.places) for (const l of p.legs || []) this.each(l[0], l[1], l[2] + 1.9, o => (this.C[o] = max(this.C[o], 30)));
     this.cell = cell;
     if (!slow) for (const _ of this.fill());
   }

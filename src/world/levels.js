@@ -12,6 +12,10 @@ const steepest = q => max(0.5, 0.06 + 1.38 * q);
 let PH = 0; // the height of the plate found last
 
 Object.assign(World, {
+  // the ground of a place at x, z: the land, or the great table or the boards that it lies on
+  floorOf(n, x, z) {
+    return n && n.lift ? this.height(x, z, n.y + 0.6) : this.land(x, z);
+  },
   brim: null, // the way that leads off, if a brink has just held somebody back (collide)
   gentle: 0, // no push of a wall may move whoever is in the air by more than this in one step
   ref: 0, // the height of the feet of whoever is moving now; loops that move bodies set it first

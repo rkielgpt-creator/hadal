@@ -530,6 +530,7 @@ const App = {
       Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
       Work.turn(this.t0);
       this.worked = (performance.now() - this.t0) / 1000;
+      if (asked) Governor.handed();
     } catch (e) {
       if (!this.err) {
         this.err = 1;

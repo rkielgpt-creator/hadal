@@ -414,6 +414,21 @@ const Governor = {
     this.sync = null;
     if (!document.hidden) this.heard(ms);
   },
+  // What no clock of ours sees: at the end of every picture Safari holds the page until the other process has written all of it down for the card. A message sent to ourselves just
+  // before comes in when that is over
+  over: 0,
+  handed() {
+    if (!window.MessageChannel) return;
+    if (!this.line) {
+      this.line = new MessageChannel();
+      this.line.port1.onmessage = () => {
+        const ms = this.clock() - this.overT;
+        if (ms < 200) this.over += (ms - this.over) * (this.over ? 0.3 : 1);
+      };
+    }
+    this.overT = this.clock();
+    this.line.port2.postMessage(0);
+  },
   heard(ms) {
     if (!(ms > 0.3 && ms < 200)) return;
     // a clock that says more than there was is not one
@@ -430,7 +445,7 @@ const Governor = {
     return (
       `${fps} fps of ${round((App.hz || 60) / App.every)}, screen ${round(App.hz || 60)}\n` +
       `${LEVEL[App.q]} (${App.qmode === 'auto' ? App.how : 'as you set it'}), ${s.px !== 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
-      `script ${work.toFixed(1)} ms, card ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
+      `script ${work.toFixed(1)} ms, ${this.over ? `handed over in ${this.over.toFixed(1)} ms, ` : ''}card ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
       (this.why ? `\n${ago < 100 ? round(ago) + ' s' : round(ago / 60) + ' min'} ago: ${this.why}` : '') +
       (this.next && this.next.q !== App.q ? `\nfrom the next start on ${LEVEL[this.next.q]}: ${this.next.how}` : '')
     );

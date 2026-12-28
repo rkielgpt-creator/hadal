@@ -264,6 +264,19 @@ const WICK_BOOK = {
       ],
     },
     {
+      id: 'wether',
+      name: 'Wether',
+      know: 'seen.wether',
+      text: [
+        [
+          'Every flock on the Down had a wether: an old ram who knew the way, with a bell round his neck, so that the others could follow him in bad weather. On the night of the great fog this one went over the edge, and four hundred of them followed the bell. He still knows the way. He looks where he puts his feet now.',
+        ],
+        [
+          'He means no harm. When he looks round at you, go after him, because he knows where things are that nobody has found. If you hit him by accident, stop, and he’ll forgive it. If you hit him again, his bell cracks and the fog comes down. The flock can’t see where it’s going, but it goes round anybody who stands still. So does he, if you stand there for long enough.',
+        ],
+      ],
+    },
+    {
       id: 'mourner',
       name: 'Stilt Mourner',
       know: 'seen.mourner',

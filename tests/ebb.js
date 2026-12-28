@@ -3,6 +3,7 @@
 // them and his death no joint is lost and nothing of him goes under the floor. Every blow is where its mark is when it lands. On his own feet he stands still
 // with the foot he stands on. The hero can be taken in his hand, gets out of it by struggling, and is put down when the time is up.
 await boot();
+window.NOMEET = 1; // the first sight of a keeper has its own test (tests/meeting.js)
 step(30);
 UI.start(true, 0, 112);
 step(525);

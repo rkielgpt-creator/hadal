@@ -57,9 +57,9 @@ class Picture {
   }
   // → a texture (gl.js), half a megabyte at a time
   static *lay(b, wrap) {
-    const { size, levels, layers = [0, 1] } = Picture.head(b),
+    const { size, levels, block = 4, layers = [0, 1] } = Picture.head(b),
       d = layers.length,
-      f = caps.astc.COMPRESSED_RGBA_ASTC_4x4_KHR,
+      f = caps.astc[`COMPRESSED_RGBA_ASTC_${block}x${block}_KHR`], // sixteen bytes for so many points by so many
       t = texture({ w: size, h: size, d, target: gl.TEXTURE_2D_ARRAY, ifmt: f, levels: levels.length, aniso: 4, wrap });
     let o = b.indexOf(10) + 1;
     for (const [l, n] of levels.entries()) {
