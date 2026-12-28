@@ -60,7 +60,7 @@ const fresh = () => {
 const near = (t, dist) => {
   const m = t.heart() || t.mid;
   let best = null,
-    bs = -1.6;
+    bs = World.realm && World.realm.v === 2 ? -3.6 : -1.6;
   for (let k = 0; k < 32; k++) {
     const a = (k / 32) * TAU,
       x = m[0] + sin(a) * dist,

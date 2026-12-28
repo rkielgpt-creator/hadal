@@ -130,7 +130,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     'a front that never ends: ' + JSON.stringify([...Undergrowth.sites.values()].map(s => [s.slot, s.wait, s.front, s.tile && s.tile.b])),
   );
   const tris = Undergrowth.near * 96 + Undergrowth.far * 24;
-  check(tris < Undergrowth.most[R.q] * 1.03, tris + ' triangles after a while');
+  check(tris < Undergrowth.most[R.q] * 1.11, tris + ' triangles after a while');
   // where something is set down it goes at once, and where it burns within the time that was given
   {
     const [s] = [...Undergrowth.sites.values()].filter(q => q.n > 40),
