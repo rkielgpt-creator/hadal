@@ -534,7 +534,7 @@ Object.assign(UI, {
         F.pick([
           'q',
           'Detail',
-          'Automatic changes the detail as you play, to keep the picture smooth. High keeps full lighting, shadows and reflections.',
+          'Automatic takes the level that suits this device, and keeps it. High has full lighting, shadows and reflections.',
           [
             ['auto', 'Automatic'],
             [0, 'Low'],
@@ -546,16 +546,25 @@ Object.assign(UI, {
         F.pick([
           'fps',
           'Frame rate',
-          'Automatic takes the smooth rate where this device can hold it, and an even cool one where not. Cool draws half as many pictures: the phone stays cooler and the battery lasts longer.',
+          'Automatic takes the smooth rate where this device can hold it, and an even, slower one where not. Cool draws half as many pictures: the phone stays cooler and the battery lasts longer.',
           [
-            [1, 'Automatic', App.want === 1 ? `now ${App.fps}` : ''],
+            [1, 'Automatic', App.want === 1 ? `now ${round((App.hz || 60) / App.every)}` : ''],
             [60, 'Smooth', String(App.hz ? round(App.hz / App.per(60)) : 60)],
             [30, 'Cool', String(App.hz ? round(App.hz / App.per(30)) : 30)],
             // only where the screen has more to give
             ...(App.per(60) > 1 || Opt.get('fps') === 0 ? [[0, 'Highest', App.per(60) > 1 ? String(round(App.hz)) : 'Every refresh']] : []),
           ],
         ]),
-        F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
+        F.pick([
+          'hold',
+          'Hold',
+          'What comes first if this device cannot keep up. Picture: it stays as sharp as it is, and fewer are shown, evenly. Smoothness: as many as before, and each a little softer.',
+          [
+            [0, 'Picture'],
+            [1, 'Smoothness'],
+          ],
+        ]),
+        F.lamp(['rate', 'Show frame rate', 'With it the level, how long script and graphics card take, and why it last changed.']),
         `<div class="row"><span>Test this phone<small>Under a minute. It ends with a text to copy and send.</small></span><button class="alt probe">Test</button></div>`,
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
         sl(['shake', 'Camera shake', '', 0, 1, 0.1]),

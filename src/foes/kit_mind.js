@@ -48,6 +48,7 @@ const Watch = {
     q.hp = p.hp / p.maxHp;
     q.weary = p.st < 22; // it is bent over and heaving: anyone can see it
     this.last = q;
+    Habits.tick(dt, act, this.was, q);
     const k = exp(-0.3 * dt);
     this.greed *= k;
     this.flares *= k;
@@ -94,6 +95,7 @@ const Troupe = {
     this.gap -= dt;
     this.next -= dt;
     this.all = G.foes.filter(f => f.mind && !f.dead && !f.dormant && !f.gone && f.roused);
+    Pact.step();
     if (this.next > 0) return;
     this.next = rnd(0.45, 0.8);
     const L = this.all,
@@ -115,11 +117,30 @@ const Troupe = {
     L.forEach((f, i) => {
       const m = f.mind,
         r = i < K ? 'press' : m.o.caller && i === L.length - 1 ? 'call' : m.breath < 35 || m.fright > 0.7 ? 'wait' : 'flank';
+      m.slot = null;
       if (r !== f.role) {
         f.role = r;
         if (!f.armful) m.pd = min(m.pd, 0.15); // think again soon
       }
     });
+    this.places(L);
+  },
+  // Round him, as far apart as they can: whoever presses stays before him, and the others go where he cannot watch them all. Each has its own bearing from
+  // him (`slot`), in the order in which they stand, so that nobody has to cross another's way. Where there is no floor at that place it waits behind the first
+  places(L) {
+    const p = G.player.pos, N = L.filter(f => f.role !== 'call' && f.dist() < 9 && abs(f.pos[1] - p[1]) < 1.6), n = N.length;
+    if (n < 2) return;
+    const a0 = yawOf(p, N[0].pos), S = N.slice(1).map(f => ({ f, e: wrapA(yawOf(p, f.pos) - a0) })).sort((a, b) => a.e - b.e),
+      lo = S.filter(q => q.e < 0).reverse(), hi = S.filter(q => q.e >= 0);
+    // as many on one side as on the other
+    while (lo.length > hi.length + 1) hi.push(lo.pop());
+    while (hi.length > lo.length + 1) lo.push(hi.pop());
+    const gap = min(2.2, 6.0 / n);
+    for (const [side, l] of [[-1, lo], [1, hi]])
+      l.forEach((q, i) => {
+        const m = q.f.mind, a = a0 + side * gap * (i + 1), r = m.ring() + q.f.r;
+        m.slot = !World.dk.size || abs(World.height(p[0] + sin(a) * r, p[2] + cos(a) * r, p[1]) - p[1]) < 0.9 ? wrapA(a) : null;
+      });
   },
   // may this one start a blow now?
   may(f) {
@@ -127,16 +148,21 @@ const Troupe = {
     let busy = 0;
     for (const o of this.all) if (o !== f && o.state === 'attack' && !o.struck) busy++;
     const K = this.all.length > 3 ? 2 : 1;
+    if (Pact.lets(f) && busy < 2) return true;
     if (busy >= K || this.gap > 0) return false;
     return f.role === 'press' || this.all.length < 2 || (f.mind.chance > 0.5 && f.dist() < 3);
   },
   began(f) {
     this.last = f;
     G.token = f;
+    if (!f.roused) return;
+    Pact.takes(f);
+    Pact.offer(f, f.clip);
   },
   // its last blow is over: the next may begin after a breath
   struck(f) {
     f.struck = true;
+    this.over = G.time;
     this.gap = max(this.gap, (this.all.length > 1 ? rnd(0.25, 0.7) : 0) / G.easy);
     if (G.token === f) G.token = null;
   },
@@ -153,10 +179,22 @@ const Troupe = {
       }
     return clamp(k, -1, 1);
   },
+  // one has stopped and looks at something: those near it look there too, one after another, and most of them forget it again
+  hint(f, r = 7.5) {
+    const at = f.mind.at;
+    if (!at) return;
+    for (const o of G.foes)
+      if (o !== f && o.mind && !o.dead && !o.roused && !o.dormant && o.state === 'calm' && dist2(o.pos, f.pos) < r)
+        G.after(0.25 + 0.1 * dist2(o.pos, f.pos) + rnd(0.5), () => {
+          if (o.dead || o.roused || o.state !== 'calm') return;
+          o.mind.alert = max(o.mind.alert, 0.24);
+          o.mind.at = o.mind.at || at.slice();
+        });
+  },
   // one has seen the player: those near it hear, one after another
   cry(f, r = 10) {
     for (const o of G.foes)
-      if (o !== f && o.mind && !o.dead && !o.roused && !o.dormant) {
+      if (o !== f && o.mind && !o.dead && !o.roused && !o.dormant && !o.keeper) {
         const d = dist2(o.pos, f.pos);
         if (d < r) o.mind.heard = { t: 0.25 + d * 0.09 + rnd(0.4), p: f.pos.slice() };
       }
@@ -181,18 +219,20 @@ const PLANS = {
     time: [0.8, 2.2],
     want: m => 0.45 + 0.35 * m.te.patient + (m.f.role === 'flank' ? 0.6 : 0) - sat((m.d - m.ring() - 1.5) / 3),
     start(m) {
-      const r = Troupe.room(m.f);
-      m.way = abs(r) > 0.15 ? sign(r) : random() < 0.65 ? m.way : -m.way;
+      const r = Troupe.room(m.f), e = m.off();
+      m.way = e ? -sign(e) : abs(r) > 0.15 ? sign(r) : random() < 0.65 ? m.way : -m.way;
     },
     go(m) {
-      const f = m.f;
-      m.step(clamp((m.d - m.ring()) * 1.1, -1, 1) * f.speed.back, m.way * f.speed.side * (0.75 + 0.25 * m.f.sway.n(4, 0.4)));
+      const f = m.f, e = m.off();
+      // on its way to its place it hurries. There it only shifts from foot to foot
+      if (e) m.way = -sign(e);
+      m.step(clamp((m.d - m.ring()) * 1.1, -1, 1) * f.speed.back, m.way * f.speed.side * (e === null ? 0.75 + 0.25 * f.sway.n(4, 0.4) : min(1.25, 0.12 + abs(e) * 1.5)));
     },
   },
   // stand and look. Menace, patience, or getting its breath back
   hold: {
     time: [0.5, 1.7],
-    want: m => 0.2 + 0.45 * m.te.patient + (m.f.role === 'wait' ? 0.6 : 0) + (m.breath < 30 ? 0.35 : 0) - (m.d < 1.2 ? 0.6 : 0),
+    want: m => 0.2 + 0.45 * m.te.patient - 0.5 * m.rage + (m.f.role === 'wait' ? 0.6 : 0) + (m.breath < 30 ? 0.35 : 0) - (m.d < 1.2 ? 0.6 : 0),
     go(m) {
       m.step(m.d < m.o.near * 0.7 ? -m.f.speed.back * 0.6 : 0, 0);
     },
@@ -258,6 +298,10 @@ class Mind {
     this.chance = 0; // how good a moment this is, as far as it can tell
     this.gone = 0;
     this.see = null;
+    this.rage = 0; // it has been hurt, or has lost somebody, and does not care any more what it costs
+    this.fled = 0; // how often it has run from him
+    this.since = 0; // when it began with him
+    this.slot = null; // its bearing round him, when there are several (Troupe.places)
     this.dim = 0; // seconds since it could last see him, in the dark (src/game/dark.js)
     this.hunt = null; // where it is looking for him, or for what it has heard
   }
@@ -290,6 +334,8 @@ class Mind {
     this.d = f.dist();
     this.a = f.ang();
     if (Dark.on && Dark.lost(this, dt)) return void Dark.lose(f);
+    if (!this.since || this.since > G.time) this.since = G.time;
+    this.rage = max(0, this.rage - 0.09 * dt);
     this.breath = min(100, this.breath + (13 + 5 * f.sway.deep) * dt);
     this.fright = max(0, this.fright - dt * (0.12 + 0.2 * this.te.bold));
     this.cool -= dt;
@@ -298,7 +344,7 @@ class Mind {
     this.gone = this.d > this.o.leash ? this.gone + dt : 0;
     // is this a good moment? Seen late, as anyone would
     const s = q.act;
-    this.chance = damp(this.chance, s === 'drink' || s === 'down' ? 1 : s === 'spent' ? 0.7 : s === 'hurt' ? 0.6 : q.weary ? 0.4 : 0, 9, dt);
+    this.chance = damp(this.chance, s === 'drink' || s === 'down' || p.held || G.time - (p.totters || -9) < 1.4 ? 1 : s === 'spent' ? 0.7 : s === 'hurt' ? 0.6 : q.weary ? 0.4 : 0, 9, dt);
     f.want.yaw = yawOf(f.pos, p.pos);
     f.want.turn = 1;
     // the blow it has in mind
@@ -314,13 +360,22 @@ class Mind {
     this.pt += dt;
     const P = this.plans[this.plan];
     if (!P || this.pt > this.pd || (P.until && P.until(this))) this.replan();
-    this.plans[this.plan].go(this, dt);
+    const Q = this.plans[this.plan];
+    Q.go(this, dt);
+    // whoever only waits edges round to its place meanwhile, whatever it is doing there
+    const e = f.role === 'press' || Q.still ? null : this.off();
+    if (e && abs(e) > 0.4 && hyp(f.want.x, f.want.z) < 0.45 * f.speed.side) {
+      const a = yawOf(f.pos, p.pos), v = -sign(e) * f.speed.side * min(0.85, abs(e) * 0.7);
+      f.want.x += cos(a) * v;
+      f.want.z -= sin(a) * v;
+    }
     return null;
   }
   replan() {
     let best = 'hold',
       b = -1e9;
-    const was = this.plan;
+    const was = this.plan, over = this.plans[was];
+    if (over && over.end && this.pt > 0) over.end(this);
     for (const k in this.plans) {
       const w = this.plans[k].want(this) + rnd(0.28) - (k === was ? 0.3 : 0);
       if (w > b) {
@@ -333,6 +388,14 @@ class Mind {
     this.pt = 0;
     this.pd = rnd(P.time[0], P.time[1]) / this.te.tempo;
     if (P.start) P.start(this);
+  }
+  // how far it is from its place round him, as an angle (null: it has none)
+  off() {
+    return this.slot === null || this.d > 9 ? null : wrapA(this.slot - yawOf(G.player.pos, this.f.pos)) || 1e-3;
+  }
+  // how much it has made of his habits by now: the cunning see them soon, the dull hardly ever
+  wit() {
+    return (0.2 + 0.95 * this.te.cunning) * sat((G.time - this.since) / 7);
   }
   // steer: metres a second toward the player, and round it (+ is the creature's left)
   step(fore, side) {
@@ -348,7 +411,7 @@ class Mind {
     }
   }
   ring() {
-    return this.o.ring * (0.85 + 0.35 * this.te.patient) + (this.f.role === 'flank' || this.f.role === 'wait' ? 0.8 : 0);
+    return this.o.ring * (0.85 + 0.35 * this.te.patient - 0.2 * this.rage) + (this.f.role === 'flank' || this.f.role === 'wait' ? 0.8 : 0);
   }
   ideal() {
     const n = this.next && this.f.moves[this.next];
@@ -366,7 +429,7 @@ class Mind {
       q = this.see || Watch.last,
       now = G.time;
     let sum = 0;
-    const L = [];
+    const L = [], H = Habits.side, wit = this.wit(), edge = Place.push(f);
     for (const k in f.moves) {
       const n = f.moves[k],
         u = n.use;
@@ -388,8 +451,18 @@ class Mind {
       if (is('group')) s *= Troupe.all.length > 1 ? 1.5 : 0.05;
       if (is('finish')) s *= q && q.hp < 0.35 ? 1.7 : 0.8;
       if (is('behind')) s *= abs(this.a) > 1.2 ? 3 : 0.05;
+      // what he does again and again (Habits), where he stands (Place), and what he has seen of them already (Shown)
+      if (is('left')) s *= max(0.35, 1 + 1.1 * H * wit);
+      if (is('right')) s *= max(0.35, 1 - 1.1 * H * wit);
+      if (is('catch')) s *= 0.75 + 1.5 * wit * sat(Habits.rolls / 3); // the second half of it waits for him where his roll ends
+      if (is('deny')) s *= (q && q.act === 'drink' ? 2.6 : 0.8) + wit * sat(Habits.sips) * sat(1.4 - abs(this.d + f.r - Habits.sipD) / 2);
+      if (is('stop')) s *= 0.7 + 1.3 * wit * sat((Habits.chain - 1.4) / 2) + 0.5 * wit * sat(Habits.quick / 2); // cuts short whoever strikes on and on
+      if (is('edge')) s *= 1 + 3 * edge;
+      if (is('quake')) s *= Place.frail() && f.mass > 1.2 ? 2.4 : 1;
+      if (is('follows')) s *= Pact.lets(f) || (Pact.on && Pact.on.by !== f) ? 4 : is('only') ? 0 : 0.9;
+      if (n.pact !== undefined) s *= Pact.with(f) && !Pact.on && now > Pact.rest ? 1.7 : n.pactOnly ? 0 : 0.8;
       if (u.score) s *= u.score(this);
-      s = max(0, s);
+      s = max(0, s) * Shown.fresh(f, k);
       s *= s; // mostly the best, sometimes the second best
       if (s > 0) L.push([k, s]);
       sum += s;
@@ -458,6 +531,7 @@ class Mind {
       h = this.used[name] || (this.used[name] = { t: 0, n: 0, good: 0, bad: 0 });
     h.t = G.time;
     h.n++;
+    if (this.f.roused) Shown.note(this.f, name);
     this.run = this.lastMove && this.linked ? this.run + 1 : 1;
     this.lastMove = name;
     this.breath = max(0, this.breath - ((n.use && n.use.cost) || 18));
@@ -468,7 +542,7 @@ class Mind {
     const T = this.te;
     this.linked = false;
     this.run = 0;
-    this.cool = (rnd(0.45, 1.5) * (1.45 - 0.7 * T.bold) * (this.f.slow || 1)) / (T.tempo * lerp(0.8, 1, G.easy));
+    this.cool = (rnd(0.45, 1.5) * (1.45 - 0.7 * T.bold) * (1 - 0.4 * this.rage) * (this.f.slow || 1)) / (T.tempo * lerp(0.8, 1, G.easy));
     this.pd = 0;
   }
   // things that happen to it
@@ -485,10 +559,12 @@ class Mind {
       this.fright = min(1, this.fright + 0.45 * this.te.fear + 0.1);
     } else if (what === 'hurt') {
       this.fright = min(1, this.fright + k * (0.35 + this.te.fear));
+      if (this.te.bold > this.te.fear + 0.1) this.rage = min(1, this.rage + k * 1.9 * this.te.bold);
       this.drive += k * (0.6 + this.te.bold);
       this.pd = min(this.pd, this.pt + 0.1);
     } else if (what === 'friend') {
       this.fright = min(1, this.fright + 0.5 * this.te.fear);
+      if (this.te.bold > this.te.fear) this.rage = min(1, this.rage + 0.7 * this.te.bold);
       this.drive += 0.3 * this.te.bold;
     }
   }

@@ -82,13 +82,17 @@ class Beast extends Creature {
   footing(m) {
     return null;
   }
+  // and in the air (a jump down, or the floor has gone): drawn up under it, every other one higher
+  tucked() {
+    return (this.tuck_ = this.steps.o.homes.map((h, i) => [h[0] * 0.8, 0.2 + 0.16 * (i % 2), h[1] * 0.75, 0, 0.5]));
+  }
   pose(dt) {
     this.dt = dt;
     const P = this.P,
       B = this.B,
       n = this.D.n,
       m = this.clip;
-    this.mood = damp(this.mood, this.roused && !this.dead ? 1 : 0, 3.2, dt);
+    this.mood = damp(this.mood, (this.roused || this.prey) && !this.dead ? 1 : 0, 3.2, dt);
     this.weary = damp(this.weary, max(sat(1 - this.mind.breath / 45) * 0.8, sat(0.4 - this.hp / this.maxHp) * 1.6), 1.2, dt);
     for (let i = 0; i < n; i++) B[i] = lerp(this.ease[i], this.guard[i], this.mood);
     if (this.standing) this.standing(B, dt);
@@ -113,7 +117,7 @@ class Beast extends Creature {
         ...this.pace(),
         this.w,
         (x, z) => World.sole(x, z),
-        m ? this.footing(m) : null,
+        this.airs ? this.tucked() : m ? this.footing(m) : null,
       );
     this.sk.settle(dt);
     this.shape(P, dt);

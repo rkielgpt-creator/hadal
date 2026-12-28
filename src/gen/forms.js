@@ -36,7 +36,9 @@ class Form {
     this.hi = max(...this.ports.map(p => p.y));
     this.mains = c.road >= 0 ? M.slots.slice(c.slots[0], c.slots[0] + c.slots[1]).map((tpl, i) => ({ tpl, slot: c.slots[0] + i, def: tpl && Rooms.defs[tpl] })) : [];
     this.fresh = !rec.p;
+    this.rev = rec.v || 1; // the rules it was laid out by: a country that somebody has begun keeps its own
     this.def.plan(this);
+    if (this.fresh && !this.places.length) throw new Error('form: nothing found room');
     this.settle();
     if (!slow) for (const _ of this.route());
   }
@@ -261,7 +263,8 @@ class Form {
     for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
     for (const l of roads) {
       yield;
-      this.trace(l, W);
+      yield* this.tracing(l, W);
+      yield;
       lay(l);
     }
     yield;
@@ -305,11 +308,17 @@ class Form {
   // a road finds its own way over the land, along the level where it can, and is cut or raised where it has to climb. Where it meets a road that is there
   // already it ends in it; what is left of it on the other side sets out from there
   trace(l, W) {
+    for (const _ of this.tracing(l, W));
+  }
+  // the same a little at a time
+  *tracing(l, W) {
     const A = this.end(l.a, l.ha, 1, l.mend), B = this.end(l.b, l.hb, -1, l.mend), T = l.main ? 0.4 : l.mend ? 0.72 : 0.5,
       f0 = l.a.port ? 3.6 : 2, f1 = l.b.port ? 3.6 : 2; // over a border it is level
     let best = null;
     for (const shy of [0, 1]) {
-      const P = this.course(l, W, A, B, T, shy), on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
+      const P = yield* this.course(l, W, A, B, T, shy);
+      yield;
+      const on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
       if (i < 0) parts.push(Form.profile(P, A[2], B[2], T, W, f0, f1));
       else {
         let j = P.length - 1;
@@ -322,6 +331,7 @@ class Form {
     }
     // no room for a ramp: up the face of the rock then, by stairs or a ladder
     if (best.m > (l.main ? 0.5 : 0.62)) {
+      yield;
       const S = this.scale(l, W, A, B);
       if (S) {
         l.parts = S.parts;
@@ -329,7 +339,7 @@ class Form {
         l.slope = max(0, ...S.parts.map(p => p.slope));
         l.len = S.parts.reduce((s, p) => s + p.len, 0) + S.climbs.reduce((s, c) => s + c.len, 0);
         l.pts = S.pts;
-        for (const c of S.climbs) this.decks.push(c, ...(c.more ? [{ mid: c.mid, o: c.more }] : [])), W.guard(c);
+        for (const c of S.climbs) if (!this.decks.includes(c)) this.decks.push(c, ...(c.more ? [{ mid: c.mid, o: c.more }] : [])), W.guard(c);
         W.tread(l);
         return;
       }
@@ -347,7 +357,7 @@ class Form {
     return false;
   }
   // the line of a road over the land. shy: it keeps off other roads
-  course(l, W, A, B, T, shy) {
+  *course(l, W, A, B, T, shy) {
     const far = hypot(A[0] - B[0], A[1] - B[1]), lead = l.mend ? 0.4 : clamp(far * 0.25, 1, 5), a = [A[0] + sin(l.ha) * lead, A[1] + cos(l.ha) * lead], b = [B[0] - sin(l.hb) * lead, B[1] - cos(l.hb) * lead],
       rise = abs(A[2] - B[2]), go = via => {
         const stops = [a, ...via, b];
@@ -376,6 +386,7 @@ class Form {
         const q = [mx + sin(h + t) * d, mz + cos(h + t) * d], c = W.toll(q, l, A[2], B[2]) + 3 * abs(abs(t) - 1.57);
         if (!best || c < best.c) best = { c, q };
       }
+      yield;
       const Q = go([best.q]);
       if (Q.len > P.len) P = Q;
     }
@@ -407,6 +418,7 @@ class Form {
       const rise = H[k] - H[i - 1];
       if (rise > (l.mend ? 0.8 : 1.2)) {
         const c = this.climb(l, W, P[i - 1], P[k], H[i - 1], H[k]);
+        if (c && c.foot[2] < from[2] - 1.5) (parts.length = climbs.length = pts.length = 0), (from = lo); // whatever was climbed before this was climbed for nothing
         if (!c || climbs.length > 2 || road(from, c.foot) === false) return null;
         climbs.push(c);
         pts.push(c.foot, c.top);
@@ -424,6 +436,9 @@ class Form {
     let gx = W.land(mx + e, mz) - W.land(mx - e, mz), gz = W.land(mx, mz + e) - W.land(mx, mz - e);
     const g = hypot(gx, gz);
     if (g < 0.4) (gx = q[0] - p[0]), (gz = q[1] - p[1]);
+    // where something leads up already, close by, this road goes to it
+    const near = (e, r) => hypot(e[0] - r[0], e[1] - r[1]), up = this.decks.filter(d => d.foot && abs(d.foot[2] - y0) < 0.9 && abs(d.top[2] - y1) < 0.9 && near(d.top, q) < 8 && near(d.foot, p) < 8 + (d.o.steps ? d.len || 0 : 0)).sort((a, b) => near(a.top, q) - near(b.top, q))[0];
+    if (up) return up;
     const n = hypot(gx, gz) || 1, u = gx / n, v = gz / n, rise = y1 - y0, stairs = l.main || (!l.mend && rise < 7.5 && this.R.chance(0.7)), w = l.main ? 1.5 : 1.15, lax = l.mend ? 1.5 : 0.6;
     for (const t of l.mend ? [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 5, -5] : [0, 2.5, -2.5, 5, -5, 7.5, -7.5]) {
       // the edge, looked for along this line up the slope
@@ -438,7 +453,7 @@ class Form {
       if (abs(W.land(...at(top + 1.6)) - yt) > lax || abs(yt - y1) > lax + 0.4) continue;
       if (stairs) {
         const run = (yt - y0) / 0.72, F = at(top - 0.1 - run), yf = W.land(...F), r = (yt - yf) / 0.72, G = at(top - 0.1 - r), yg = W.land(...G), kind = 'auto';
-        let free = yg >= 0 && !W.within(G, 3.5) && abs(yg - yf) <= 0.35 && W.inside(G) && r >= 1.2;
+        let free = yg >= 0 && !W.within(G, l.main ? 0.6 : 1.6) && abs(yg - yf) <= 0.35 && W.inside(G) && r >= 1.2;
         for (let k = 0.5; k < r && free; k += 0.7) for (const o of [-w - 0.3, 0, w + 0.3]) if (W.land(G[0] + u * k + v * o, G[1] + v * k - u * o) > yg + k * 0.72 + (k > r - 2.2 ? 3 : 0.3)) free = false;
         for (const o of [-1, 0, 1]) if (abs(W.land(G[0] - u * 1.2 + v * o, G[1] - v * 1.2 - u * o) - yg) > 0.5) free = false;
         const head = [cm(T[0]), cm(T[1]), cm(yt)], pt = (q, y, w) => [cm(q[0]), cm(q[1]), cm(y + 0.02), w];
@@ -449,22 +464,24 @@ class Form {
             let r = (yt - y0) / 0.72, H = on(o, d * (r + w)), yh = W.land(...H);
             r = (yt - yh) / 0.72;
             H = on(o, d * (r + w));
-            if (r < 1.5 || abs(W.land(...H) - yh) > 0.4 || yh < 0 || !W.inside(H) || W.within(on(o, (d * r) / 2), 3)) continue;
+            if (r < 1.5 || abs(W.land(...H) - yh) > 0.4 || yh < 0 || !W.inside(H) || W.within(on(o, (d * r) / 2), 1.6)) continue;
             let ok = true;
             for (let k = -w; k < r + w && ok; k += 0.8) for (const e of [0.2, o, o + w]) if (W.land(...on(e + 0.25, d * k)) > yt - 0.72 * max(0, k - w) - (k > r + w - 1.5 ? -0.25 : 0.35)) ok = false;
             for (const e of [o - 0.6, o + 0.6]) if (abs(W.land(...on(e, d * (r + w + 1.2))) - yh) > 0.5) ok = false;
             if (!ok) continue;
-            const f = on(o, d * (r + w + 0.6));
-            return {
+            const f = on(o, d * (r + w + 0.6)), c = {
               foot: [cm(f[0]), cm(f[1]), cm(yh)], top: head, len: r, mid: on(o, (d * r) / 2),
               o: { t: 'strip', p: [pt(on(o, -d * w), yt, w), pt(on(o, d * w), yt, w), pt(H, yh, w)], steps: true, rail: true, kind },
               more: { t: 'strip', p: [pt(on(-0.7, 0), yt, w), pt(on(o + w * 0.6, 0), yt, w)], rail: false, kind, posts: false },
             };
+            if (!this.low(c.o, c.more)) return c;
           }
           continue;
         }
         const foot = [cm(G[0] - u * 0.6), cm(G[1] - v * 0.6), cm(yg)];
-        return { foot, top: head, len: r, mid: [(G[0] + T[0]) / 2, (G[1] + T[1]) / 2], o: { t: 'strip', p: [[cm(G[0]), cm(G[1]), cm(yg + 0.02), w], [cm(at(top + 0.15)[0]), cm(at(top + 0.15)[1]), cm(yt + 0.02), w]], steps: true, rail: true, kind } };
+        const c = { foot, top: head, len: r, mid: [(G[0] + T[0]) / 2, (G[1] + T[1]) / 2], o: { t: 'strip', p: [[cm(G[0]), cm(G[1]), cm(yg + 0.02), w], [cm(at(top + 0.15)[0]), cm(at(top + 0.15)[1]), cm(yt + 0.02), w]], steps: true, rail: true, kind } };
+        if (this.low(c.o)) continue;
+        return c;
       }
       // a ladder: the foot of the wall, as near to the edge as there is level ground to stand on
       for (let s = top - 0.6; s > top - 3.8; s -= 0.25) {
@@ -475,6 +492,20 @@ class Form {
       }
     }
     return null;
+  }
+  // would these floors run so low over or under others that nobody can stand between them?
+  low(...L) {
+    const points = o => {
+      const out = [];
+      for (let i = 1; i < o.p.length; i++) {
+        const a = o.p[i - 1], b = o.p[i], n = max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 0.9));
+        for (let k = 0; k <= n; k++) out.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), lerp(a[2], b[2], k / n), a[3]]);
+      }
+      return out;
+    }, P = L.flatMap(points);
+    // two stairs may not run into each other at all; other floors may join at one height
+    const steps = L.some(o => o.steps);
+    return this.decks.some(({ o }) => o.t === 'strip' && points(o).some(q => P.some(p => (abs(p[2] - q[2]) > 0.5 || (steps && o.steps)) && abs(p[2] - q[2]) < 2.4 && hypot(p[0] - q[0], p[1] - q[1]) < p[3] * 0.9 + q[3])));
   }
   // how high a road lies along its line: as near to the lie of the land as one of this slope can be, midway between the highest and the lowest it could run
   static profile(P, y0, y1, T, W, f0 = 2, f1 = 2) {
@@ -535,6 +566,7 @@ class Form {
     l.pts = [A, ...line.map(p => p.slice(0, 3)), B];
     this.decks.push({ mid: line[m >> 1].slice(0, 2), len: D, link: l, o: { t: 'strip', p: line, kind, rail: l.rail === undefined ? this.R.pick([true, true, 0.7]) : l.rail, posts: l.posts === undefined ? kind !== 'rope' : l.posts, name: l.name, frail: l.frail } });
     W.tread({ parts: l.parts, w: l.w });
+    W.shade(this.decks[this.decks.length - 1].o);
   }
   // a floor on its own legs, in the form's space and the world's heights: a landing, a platform round a trunk, a roof
   slab(x, z, r, y, o = {}) {
@@ -561,6 +593,13 @@ class Form {
   worksOf(p) {
     return this.decks.filter(d => this.placeAt(...d.mid) === p).map(d => d.o);
   }
+  barred(p) {
+    const lo = p.gy - 0.6, top = p.gy + p.k.h * p.s;
+    return this.decks.some(d => {
+      const c = Clearance.of(d);
+      return c && p.block.some(b => c.bars(b[0], b[1], b[2], lo, top));
+    });
+  }
   placeAt(x, z) {
     let best = null, b = 1e18;
     for (const p of this.places) {
@@ -586,7 +625,10 @@ class Form {
   }
 }
 
+const ROUND_X = [1, -1, 0, 0, 1, 1, -1, -1], ROUND_Z = [0, 0, 1, -1, 1, -1, 1, -1];
 // ───── how roads find their way: over a coarse grid of the form's land, along the level if they can, round what lies in the way
+// Goes up whenever a plan (Forms) would set its places elsewhere than before. What differs asks for F.rev, so that every country already saved stays as it was. 1: 0.10
+Form.LAID = 2;
 class Paths {
   constructor(F, slow) {
     const g = (this.g = 3), h = F.S * 0.62, n = (this.n = Math.ceil((2 * h) / g) + 1), x0 = (this.x0 = F.X - h), z0 = (this.z0 = F.Z - h), P = (this.P = F.M.terra.patch(x0, z0, x0 + 2 * h, z0 + 2 * h, F));
@@ -642,6 +684,17 @@ class Paths {
   guard(c) {
     for (const p of [c.foot, c.top, c.mid]) if (p) this.each(p[0], p[1], 2.8, o => (this.C[o] = max(this.C[o], 14)));
   }
+  // nor where a floor hangs so low over the land that he would knock his head
+  shade(o) {
+    if (o.t !== 'strip') return;
+    for (let i = 1; i < o.p.length; i++) {
+      const a = o.p[i - 1], b = o.p[i], n = max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+      for (let k = 0; k <= n; k++) {
+        const y = lerp(a[2], b[2], k / n);
+        this.each(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), a[3] + 1.6, c => y - this.H[c] > 0.7 && y - this.H[c] < 2.8 && (this.C[c] = max(this.C[c], 14)));
+      }
+    }
+  }
   at(p) {
     return clamp(round((p[1] - this.z0) / this.g), 0, this.n - 1) * this.n + clamp(round((p[0] - this.x0) / this.g), 0, this.n - 1);
   }
@@ -677,23 +730,24 @@ class Paths {
     return this.C[this.at(p)] < 8;
   }
   find(p, q, l, shy, climb) {
-    const { g, n, H, C, best, from, zone } = this, a = this.at(p), b = this.at(q), own = [l.a.n, l.b.n], bi = b % n, bj = (b - bi) / n, heap = [[0, a]],
-      N = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    const { g, n, H, C, best, from, zone } = this, a = this.at(p), b = this.at(q), own0 = l.a.n, own1 = l.b.n, bi = b % n, bj = (b - bi) / n;
+    this.held = 0;
+    this.hold(0, a);
     best.fill(1e9);
     best[a] = 0;
     from[a] = -1;
-    while (heap.length) {
-      const [f, o] = Paths.pop(heap), i = o % n, j = (o - i) / n, c = best[o];
+    while (this.held) {
+      const f = this.hk[0], o = this.take(), i = o % n, j = (o - i) / n, c = best[o];
       if (o === b) break;
       if (f > c + 0.55 * g * hypot(i - bi, j - bj) + 1e-3) continue;
-      for (const [u, v, d] of N) {
-        const x = i + u, z = j + v;
+      for (let e = 0; e < 8; e++) {
+        const x = i + ROUND_X[e], z = j + ROUND_Z[e], d = e < 4 ? 1 : 1.414;
         if (x < 0 || z < 0 || x >= n || z >= n) continue;
-        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] < 0 ? 1 : own.includes(zone[t]) ? 2.5 : l.mend ? 40 : 24) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
+        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] < 0 ? 1 : zone[t] === own0 || zone[t] === own1 ? 2.5 : l.mend ? 40 : 24) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
         if (k >= best[t]) continue;
         best[t] = k;
         from[t] = o;
-        Paths.push(heap, [k + 0.55 * g * hypot(x - bi, z - bj), t]);
+        this.hold(k + 0.55 * g * hypot(x - bi, z - bj), t);
       }
     }
     const out = [];
@@ -703,6 +757,43 @@ class Paths {
     out[0] = p.slice();
     out[out.length - 1] = q.slice();
     return out;
+  }
+  // the same heap as below, in two flat lists: hundreds of thousands go through it for one form
+  hold(k, o) {
+    if (!this.hk || this.held === this.hk.length) {
+      const K = this.hk, O = this.ho, m = K ? K.length * 2 : 1024;
+      this.hk = new Float64Array(m);
+      this.ho = new Int32Array(m);
+      if (K) this.hk.set(K), this.ho.set(O);
+    }
+    const K = this.hk, O = this.ho;
+    let i = this.held++;
+    while (i) {
+      const p = (i - 1) >> 1;
+      if (K[p] <= k) break;
+      K[i] = K[p];
+      O[i] = O[p];
+      i = p;
+    }
+    K[i] = k;
+    O[i] = o;
+  }
+  take() {
+    const K = this.hk, O = this.ho, top = O[0], n = --this.held, k = K[n], o = O[n];
+    if (!n) return top;
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= n) break;
+      if (c + 1 < n && K[c + 1] < K[c]) c++;
+      if (K[c] >= k) break;
+      K[i] = K[c];
+      O[i] = O[c];
+      i = c;
+    }
+    K[i] = k;
+    O[i] = o;
+    return top;
   }
   static push(h, v) {
     let i = h.length;

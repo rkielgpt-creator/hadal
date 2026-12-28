@@ -47,8 +47,10 @@ class Foe {
   onHaul(dt, o) {}
   // shouldered by the hero. o: {dir, by}
   onShove(o) {}
+  // (its prey is the hero, or for a while some creature it cannot bear: Feud in kit_wits.js)
   dist() {
-    return off3(this.pos, G.player.pos) - this.r - G.player.r;
+    const p = this.prey || G.player;
+    return off3(this.pos, p.pos) - this.r - p.r;
   }
   // can its blows get to somebody at q: not through a floor, and not much higher than it is itself
   reaches(q) {
@@ -56,7 +58,7 @@ class Foe {
     return abs(dy) < 1.9 || (dy < 2.6 + 3.2 * (this.tall || 0) && dy > -2.8 && !World.apart(this.pos, q));
   }
   ang() {
-    return wrapA(yawOf(this.pos, G.player.pos) - this.yaw);
+    return wrapA(yawOf(this.pos, (this.prey || G.player).pos) - this.yaw);
   }
   face(k, dt) {
     this.yaw = dampA(this.yaw, yawOf(this.pos, G.player.pos), k, dt);

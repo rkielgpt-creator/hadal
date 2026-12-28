@@ -21,6 +21,9 @@ const HB = {
   N: 57,
 };
 // The mouth. open: 0 shut in the helm .. 1 as wide as it goes; reach: metres it is pushed out; gape: how the lips stand, a little different each
+const HM_D = [0, 0, 0],
+  HM_E = [0, 0, 0],
+  HM_Q = [0, 0, 0, 1]; // what the mouth is worked out in
 class HollowMaw {
   constructor(rig, o = {}) {
     this.g = rig;
@@ -34,6 +37,7 @@ class HollowMaw {
     this.sd = random() * 40;
     this.open = 0;
     this.reach = 0;
+    this.turn = Array.from({ length: 13 }, () => Q()); // how two doors, three stretches of neck and eight lips are turned: written over in every frame
     this.aim = null; // a point in the world the mouth would like to be at
     this.t = 0;
   }
@@ -74,29 +78,29 @@ class HollowMaw {
     for (let k = 0; k < 2; k++) {
       const i = HB.DOL + k;
       const h = o.hinge && !k ? o.hinge : null;
-      P[i] = g.attach(5, h || b[i]);
-      R_[i] = qmul(H, qaxis(0, 1, 0, (k ? -1 : 1) * max(-0.02, X[0] * (k ? 0.92 : 1.06))));
-      if (h) P[i] = vadd(P[i], qrot(R_[i], vsub(b[i], h)));
+      g.attachTo(P[i], 5, h || b[i]);
+      R_[i] = qmulTo(this.turn[i - HB.DOL], H, qaxisTo(HM_Q, 0, 1, 0, (k ? -1 : 1) * max(-0.02, X[0] * (k ? 0.92 : 1.06))));
+      if (h) vaddTo(P[i], P[i], qrotTo(HM_D, R_[i], vsubTo(HM_D, b[i], h)));
     }
     // the neck slides out of the helm and bends toward what it wants
-    const r0 = qmul(H, qeuler(X[3] * 0.35, X[2] * 0.35, 0)),
-      r1 = qmul(H, qeuler(X[3] * 0.7, X[2] * 0.7, 0)),
-      r2 = qmul(H, qeuler(X[3], X[2], 0.06 * sin(t * 1.3)));
-    if (!long) P[HB.MW0] = vadd(g.attach(5, b[HB.MW0]), qrot(H, [0, 0, X[1] * 0.25]));
+    const r0 = qmulTo(this.turn[2], H, qeulerTo(HM_Q, X[3] * 0.35, X[2] * 0.35, 0)),
+      r1 = qmulTo(this.turn[3], H, qeulerTo(HM_Q, X[3] * 0.7, X[2] * 0.7, 0)),
+      r2 = qmulTo(this.turn[4], H, qeulerTo(HM_Q, X[3], X[2], 0.06 * sin(t * 1.3)));
+    if (!long) vaddTo(P[HB.MW0], g.attachTo(P[HB.MW0], 5, b[HB.MW0]), qrotTo(HM_D, H, vset(HM_D, 0, 0, X[1] * 0.25)));
     R_[HB.MW0] = r0;
-    P[HB.MW1] = vadd(P[HB.MW0], qrot(r0, vadd(vsub(b[HB.MW1], b[HB.MW0]), [0, 0, X[1] * 0.35])));
+    vaddTo(P[HB.MW1], P[HB.MW0], qrotTo(HM_D, r0, vaddTo(HM_D, vsubTo(HM_D, b[HB.MW1], b[HB.MW0]), vset(HM_E, 0, 0, X[1] * 0.35))));
     R_[HB.MW1] = r1;
-    P[HB.MW2] = vadd(P[HB.MW1], qrot(r1, vadd(vsub(b[HB.MW2], b[HB.MW1]), [0, 0, X[1] * 0.4])));
+    vaddTo(P[HB.MW2], P[HB.MW1], qrotTo(HM_D, r1, vaddTo(HM_D, vsubTo(HM_D, b[HB.MW2], b[HB.MW1]), vset(HM_E, 0, 0, X[1] * 0.4))));
     R_[HB.MW2] = r2;
     const k = X[13];
     for (let i = 0; i < 8; i++) {
       const a = (i * TAU) / 8,
         j = HB.LIP + i,
-        d = vsub(b[j], b[HB.MW2]);
-      P[j] = vadd(P[HB.MW2], qrot(r2, vmul(d, k)));
-      R_[j] = qmul(r2, qaxis(-cos(a), sin(a), 0, -X[4 + i]));
+        d = vsubTo(HM_D, b[j], b[HB.MW2]);
+      vaddTo(P[j], P[HB.MW2], qrotTo(HM_D, r2, vmulTo(HM_D, d, k)));
+      R_[j] = qmulTo(this.turn[5 + i], r2, qaxisTo(HM_Q, -cos(a), sin(a), 0, -X[4 + i]));
     }
-    P[HB.TNG] = vadd(P[HB.MW2], qrot(r2, vadd(vmul(vsub(b[HB.TNG], b[HB.MW2]), k), [0, 0, X[12]])));
+    vaddTo(P[HB.TNG], P[HB.MW2], qrotTo(HM_D, r2, vaddTo(HM_D, vmulTo(HM_D, vsubTo(HM_D, b[HB.TNG], b[HB.MW2]), k), vset(HM_E, 0, 0, X[12]))));
     R_[HB.TNG] = r2;
     this.size = k;
   }
@@ -155,13 +159,16 @@ function setBoneK(row, i, q, p, b, k) {
   }
 }
 // a small thing on a short line: swings from bone `par` at the bind point `p`, length l. up: it floats
+const DG_R = [0, 0, 0],
+  DG_D = [0, 0, 0],
+  DG_Q = [0, 0, 0, 1];
 class Dangle {
   constructor(i, par, p, l, o = {}) {
     Object.assign(this, { i, par, p, l, k: 3, d: 1.8, m: 1, up: 0, t: null, o: null }, o);
   }
   step(g, p, k, dt) {
-    const A = g.attach(this.par, p),
-      rest = qrot(g.R[this.par], [0, this.up ? 1 : -1, 0]),
+    const A = g.attachTo(this.at || (this.at = [0, 0, 0]), this.par, p),
+      rest = qrotTo(DG_R, g.R[this.par], vset(DG_R, 0, this.up ? 1 : -1, 0)),
       L = this.l * k,
       N = 2,
       h = min(dt, 0.04) / N;
@@ -186,13 +193,13 @@ class Dangle {
         O[1] = y;
         O[2] = z;
         for (let c = 0; c < 3; c++) T[c] += (A[c] + rest[c] * L - T[c]) * kr;
-        let d = vnorm(vsub(T, A));
+        let d = vnormTo(DG_D, vsubTo(DG_D, T, A));
         const c = vdot(d, rest);
         if (c < cos(this.m)) d = vadd(vmul(rest, cos(this.m)), vmul(vnorm(vsub(d, vmul(rest, c))), sin(this.m)));
-        vcopy(T, vmad(A, d, L));
+        vmadTo(T, A, d, L);
       }
     }
-    g.R[this.i] = qmul(qfromTo(rest, vnorm(vsub(this.t, A))), g.R[this.par]);
+    g.R[this.i] = qmulTo(this.turn || (this.turn = Q()), qfromToTo(DG_Q, rest, vnormTo(DG_D, vsubTo(DG_D, this.t, A))), g.R[this.par]);
     g.P[this.i] = A;
   }
 }

@@ -1270,6 +1270,13 @@ function looseHang(X, at, n, L, wide) {
     X[a + 2] = X[b + 2] + dz * f;
   }
 }
+const MF_A = [0, 0, 0],
+  MF_B = [0, 0, 0],
+  MF_Q = [0, 0, 0, 1],
+  MF_Q2 = [0, 0, 0, 1], // Mourner.fill and fingers work in these
+  ML_W = [0, 0, 0],
+  ML_N = [0, 0, 0],
+  ML_Q = [0, 0, 0, 1]; // Loose.step works in these
 class Loose {
   // chains: [{ from: bone it hangs from, first, n, free: [first point, last], hold: how much it keeps its cut, grav, drag, wide: how far it may swing out }]
   constructor(bones, chains) {
@@ -1304,6 +1311,7 @@ class Loose {
           this.S[k] = (c.hold === undefined ? 0.1 : c.hold) * (1 - 0.75 * u);
         }
       }
+    this.Q = Array.from({ length: this.n }, () => [0, 0, 0, 1]); // which way each link has turned: its own list, written over
     this.fresh = true;
     this.sd = random() * 40;
   }
@@ -1328,7 +1336,7 @@ class Loose {
         o = b[c.from];
       for (let i = 0; i < c.n; i++) {
         const k = (c.at + i) * 3,
-          w = qrot(q, vsub(b[c.first + i], o));
+          w = qrotTo(ML_W, q, vsubTo(ML_W, b[c.first + i], o));
         T[k] = P[0] + w[0];
         T[k + 1] = P[1] + w[1];
         T[k + 2] = P[2] + w[2];
@@ -1367,9 +1375,9 @@ class Loose {
         const k = (c.at + i) * 3,
           j = c.first + i;
         if (i < c.n - 1) {
-          const rest = vnorm(qrot(R0, vsub(b[j + 1], b[j]))),
-            now = vnorm([X[k + 3] - X[k], X[k + 4] - X[k + 1], X[k + 5] - X[k + 2]]);
-          q = qmul(qfromTo(rest, now), R0);
+          const rest = vnormTo(ML_W, qrotTo(ML_W, R0, vsubTo(ML_W, b[j + 1], b[j]))),
+            now = vnormTo(ML_N, vset(ML_N, X[k + 3] - X[k], X[k + 4] - X[k + 1], X[k + 5] - X[k + 2]));
+          q = qmulTo(this.Q[c.at + i], qfromToTo(ML_Q, rest, now), R0);
         }
         const p = sk.P[j];
         p[0] = X[k];
@@ -3117,28 +3125,31 @@ class Mourner extends Beast {
   fill() {
     const k = this.sk,
       B = this.limbs.bulk,
-      jar = y => vadd(k.P[MB.JAR], qrot(k.R[MB.JAR], [0, y, 0]));
+      // (a line of the bulk is six numbers: `put` takes what it needs at once)
+      a = MF_A,
+      b = MF_B;
     B.clear();
-    B.put(k.attach(MB.PEL, [0, 2.94, 0]), k.attach(MB.CH, [0, 3.5, 0]), 0.135);
-    B.put(k.attach(MB.CH, [0, 3.5, 0]), k.P[MB.JAR], 0.11);
-    if (!this.spilt) B.put(jar(0.12), jar(0.36), JAR.R + 0.012);
-    for (const [th, x] of [
-      [MB.THL, 1],
-      [MB.THR, -1],
-    ]) {
-      const on = (a, y) => k.attach(th + 1, [x * a, y, 0]);
+    B.put(k.attachTo(a, MB.PEL, vset(a, 0, 2.94, 0)), k.attachTo(b, MB.CH, vset(b, 0, 3.5, 0)), 0.135);
+    B.put(b, k.P[MB.JAR], 0.11);
+    if (!this.spilt)
+      B.put(
+        vaddTo(a, k.P[MB.JAR], qrotTo(a, k.R[MB.JAR], vset(a, 0, 0.12, 0))),
+        vaddTo(b, k.P[MB.JAR], qrotTo(b, k.R[MB.JAR], vset(b, 0, 0.36, 0))),
+        JAR.R + 0.012,
+      );
+    for (let i = 0; i < 2; i++) {
+      const th = i ? MB.THR : MB.THL,
+        x = i ? -1 : 1;
       B.put(k.P[th], k.P[th + 1], 0.075);
-      B.put(on(0.15, 2.34), on(0.15, 1.86), 0.125);
-      B.put(on(0.205, 2.4), on(0.205, 2.8), 0.035);
+      B.put(k.attachTo(a, th + 1, vset(a, x * 0.15, 2.34, 0)), k.attachTo(b, th + 1, vset(b, x * 0.15, 1.86, 0)), 0.125);
+      B.put(k.attachTo(a, th + 1, vset(a, x * 0.205, 2.4, 0)), k.attachTo(b, th + 1, vset(b, x * 0.205, 2.8, 0)), 0.035);
     }
     // and its shoulders and upper arms, as they were a moment ago, for the crutch only: an arm cannot very well go round itself
-    for (const [u, x] of [
-      [MB.UAL, 0.1],
-      [MB.UAR, -0.1],
-    ]) {
-      const S = k.attach(MB.CH, k.b[u]);
-      B.put(k.attach(MB.CH, [x, 3.53, -0.01]), S, 0.085);
-      B.put(S, vmad(S, vsub(k.P[u + 1], k.P[u]), 0.8), 0.06);
+    for (let i = 0; i < 2; i++) {
+      const u = i ? MB.UAR : MB.UAL,
+        S = k.attachTo(a, MB.CH, k.b[u]);
+      B.put(k.attachTo(b, MB.CH, vset(b, i ? -0.1 : 0.1, 3.53, -0.01)), S, 0.085);
+      B.put(S, vmadTo(b, S, vsubTo(b, k.P[u + 1], k.P[u]), 0.8), 0.06);
     }
   }
   // curl a hand: a knuckles, b further joints, 0 straight 1 closed; f and g the same for the forefinger; t thumb
@@ -3150,16 +3161,16 @@ class Mourner extends Beast {
       o = i ? MB.IR1 : MB.IL1,
       l = this.hand[i].l,
       d = this.hand[i].d,
-      set = (j, par, qq) => {
-        k.P[j] = vadd(k.P[par], qrot(k.R[par], vsub(b[j], b[par])));
-        k.R[j] = qq;
+      set = (j, par, turn) => {
+        vaddTo(k.P[j], k.P[par], qrotTo(MF_A, k.R[par], vsubTo(MF_A, b[j], b[par])));
+        k.R[j] = qmulTo(k.own[j], q, turn);
       },
-      bend = v => qmul(q, qaxis(l[0], l[1], l[2], v));
+      bend = v => qaxisTo(MF_Q, l[0], l[1], l[2], v);
     set(o, h, bend(f * 1.45));
     set(o + 1, o, bend(f * 1.45 + g * 1.7));
     set(o + 2, h, bend(a * 1.45));
     set(o + 3, o + 2, bend(a * 1.45 + b2 * 1.7));
-    set(o + 4, h, qmul(q, qmul(qaxis(d[0], d[1], d[2], t * 0.9 * this.hand[i].side), qaxis(l[0], l[1], l[2], t * 0.5))));
+    set(o + 4, h, qmulTo(MF_Q, qaxisTo(MF_Q, d[0], d[1], d[2], t * 0.9 * this.hand[i].side), qaxisTo(MF_Q2, l[0], l[1], l[2], t * 0.5)));
   }
   arms(p, dt) {
     const k = this.sk,

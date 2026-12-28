@@ -6,7 +6,9 @@ const HER_RIM = {
   y: 1.3,
   r: 1.01,
   out(s, e, w) {
-    for (const [a, b] of [[s, e], [e, w]]) {
+    for (let k = 0; k < 2; k++) {
+      const a = k ? e : s,
+        b = k ? w : e;
       if (hyp(b[0], b[2]) <= this.r) continue;
       const x = b[0] - a[0],
         z = b[2] - a[2],
@@ -19,6 +21,7 @@ const HER_RIM = {
     return w[1];
   },
 };
+const HER_LIE = [-0.70710678, 0, 0, 0.70710678], HR6_REST = [0, 0, 0], HR6_Q = [0, 0, 0, 1], HR6_S = [0, 0, 0], HR6_W = [0, 0, 0], HR6_D = [0, 0, 0], HR6_U = [0, 0, 0], HR6_V = [0, 0, 0], HR6_C = [0, 0, 0], HR6_E = [0, 0, 0], HR6_UP = [0, 0, 0]; // Hermit.crook
 class Hermit extends Foe {
   constructor(assets, row, o) {
     super({
@@ -636,21 +639,25 @@ class Hermit extends Foe {
   // elbow is carried high as long as that is so. When it is not, it is turned down and back until the arm is clear, and in the end lies flat on the floor.
   // Where its elbow points, then: S, W shoulder and wrist, up where it would like to have it, base, qb the bell. All of it is worked out as the bell sees it
   crook(l, S, W, up, base, qb, dt) {
-    const q = qconj(qb),
-      s = vadd(HER_PIV, qrot(q, vsub(vsub(S, base), HER_PIV))),
-      w = vadd(HER_PIV, qrot(q, vsub(vsub(W, base), HER_PIV))),
+    // (asked for six arms in every frame, and `cut` up to thirty times for each: in lists of its own)
+    const q = qconjTo(HR6_Q, qb),
+      s = vaddTo(HR6_S, HER_PIV, qrotTo(HR6_S, q, vsubTo(HR6_S, vsubTo(HR6_S, S, base), HER_PIV))),
+      w = vaddTo(HR6_W, HER_PIV, qrotTo(HR6_W, q, vsubTo(HR6_W, vsubTo(HR6_W, W, base), HER_PIV))),
       far = vdist(s, w),
       len = clamp(far, abs(l.l1 - l.l2) + 0.02, l.l1 + l.l2 - 0.02),
-      d = vmul(vsub(w, s), 1 / max(far, 1e-4)),
+      d = vmulTo(HR6_D, vsubTo(HR6_D, w, s), 1 / max(far, 1e-4)),
       a = (l.l1 * l.l1 - l.l2 * l.l2 + len * len) / (2 * len),
       h = sqrt(max(0, l.l1 * l.l1 - a * a)),
-      u0 = qrot(q, up),
-      u = vnorm(vsub(u0, vmul(d, vdot(u0, d)))),
-      v = vmul(vcross(d, u), sin(l.a) > 0 ? -1 : 1),
-      c = vmad(s, d, a),
+      u0 = qrotTo(HR6_U, q, up),
+      u = vnormTo(HR6_U, vsubTo(HR6_U, u0, vmulTo(HR6_V, d, vdot(u0, d)))),
+      v = vmulTo(HR6_V, vcrossTo(HR6_V, d, u), sin(l.a) > 0 ? -1 : 1),
+      c = vmadTo(HR6_C, s, d, a),
       // how high above the rim an arm bent that way goes through the wall
       cut = f => {
-        const e = vadd(c, vadd(vmul(u, cos(f) * h), vmul(v, sin(f) * h)));
+        const e = HR6_E,
+          k = cos(f) * h,
+          m = sin(f) * h;
+        for (let i = 0; i < 3; i++) e[i] = c[i] + (u[i] * k + v[i] * m);
         return max(HER_RIM.out(s, e, w) - HER_RIM.y, 0);
       };
     // in the leap it hangs down before it has to, or the fall is over before it is there
@@ -676,7 +683,7 @@ class Hermit extends Foe {
       best = x[1] <= y[1] ? x[0] : y[0];
     }
     l.crook = l.crook === undefined ? best : dampA(l.crook, best, 18, dt);
-    return qrot(qb, vadd(vmul(u, cos(l.crook)), vmul(v, sin(l.crook))));
+    return qrotTo(HR6_E, qb, vaddTo(HR6_E, vmulTo(HR6_U, u, cos(l.crook)), vmulTo(HR6_V, v, sin(l.crook))));
   }
   solve(dt, hT, pit, rol, curl, tip, k, slack, twist, spread, paw) {
     // it leans on the hands that are down, and droops toward the ones that are not
@@ -708,8 +715,9 @@ class Hermit extends Foe {
     const P = this.P,
       Rr = this.R,
       B = this.b,
-      piv = [0, 1.0, 0],
-      bw = v => vadd(base, vadd(piv, qrot(qb, vsub(v, piv))));
+      // a point of the bell, as it was cast, where it is now: into o
+      bwTo = (o, v) => vaddTo(o, base, vaddTo(o, HER_PIV, qrotTo(o, qb, vsubTo(o, v, HER_PIV)))),
+      bw = v => bwTo([0, 0, 0], v);
     P[0] = this.pos.slice();
     Rr[0] = qy;
     P[1] = bw(B[1]);
@@ -717,10 +725,11 @@ class Hermit extends Foe {
     const spd = hyp(this.v[0], this.v[1]);
     let stepping = 0;
     for (const l of this.legs) if (l.t < 1) stepping++;
+    const M = this.mine || ownOf(this); // its bones are written in place
     this.legs.forEach((l, n) => {
       const a = l.a + this.yaw,
         R0 = (1.98 + 0.1 * (n & 1)) * this.spread,
-        rest = [this.pos[0] + sin(a) * R0 + this.v[0] * 0.28, 0, this.pos[2] + cos(a) * R0 + this.v[1] * 0.28];
+        rest = vset(HR6_REST, this.pos[0] + sin(a) * R0 + this.v[0] * 0.28, 0, this.pos[2] + cos(a) * R0 + this.v[1] * 0.28);
       if (!l.f) {
         l.f = rest.slice();
         l.f[1] = World.height(rest[0], rest[2]);
@@ -760,7 +769,7 @@ class Hermit extends Foe {
           l.t = min(1, l.t + dt / (spd > 2 ? 0.24 : 0.32));
           const u = l.t,
             s = u * u * (3 - 2 * u);
-          l.f = vlerp(l.from, l.to, s);
+          vlerpTo(l.f, l.from, l.to, s);
           l.f[1] += sin(PI * u) * 0.46;
           this.sag[0] += cos(l.a) * 0.06 * sin(PI * u);
           this.sag[1] -= sin(l.a) * 0.06 * sin(PI * u);
@@ -773,10 +782,9 @@ class Hermit extends Foe {
           }
         }
       }
-      const sW = bw(B[l.i]),
-        up = vnorm(vadd(vmul([sin(a), 0, cos(a)], 0.75), [0, 1, 0])),
-        hw = [sin(a) * -0.06, l.wy, cos(a) * -0.06],
-        W = vadd(l.f, hw);
+      const sW = bwTo(M.P[l.i], B[l.i]),
+        up = vnormTo(HR6_UP, vaddTo(HR6_UP, vmulTo(HR6_UP, vset(HR6_UP, sin(a), 0, cos(a)), 0.75), V_UP)),
+        W = vaddTo(M.P[l.i + 2], l.f, vset(HR6_E, sin(a) * -0.06, l.wy, cos(a) * -0.06));
       const sd = sin(l.a) > 0 ? 1 : -1,
         g = (!this.dead && !slack && paw && paw(n, sd, cos(l.a), this.fore.includes(n))) || null;
       l.sting = max(0, (l.sting || 0) - dt * 2.6);
@@ -796,15 +804,11 @@ class Hermit extends Foe {
       const w2 = Humanoid.prototype.ik.call(this, sW, W, l.l1, l.l2, this.crook(l, sW, W, up, base, qb, dt), l.rig, l.i, l.i + 1);
       P[l.i + 2] = w2;
       const hy = l.air || this.dead ? this.yaw : l.yaw;
-      Rr[l.i + 2] = l.air
-        ? qmul(qaxis(0, 1, 0, hy), qaxis(cos(l.a), 0, -sin(l.a), 0.5))
-        : l.t < 1
-          ? qmul(qaxis(0, 1, 0, hy), qaxis(cos(l.a), 0, -sin(l.a), sin(PI * l.t) * 0.55))
-          : up1 > 0.02
-            ? qmul(qaxis(0, 1, 0, hy), qaxis(cos(l.a), 0, -sin(l.a), min(1, up1 * 1.1)))
-            : qaxis(0, 1, 0, hy);
+      const nods = l.air ? 0.5 : l.t < 1 ? sin(PI * l.t) * 0.55 : up1 > 0.02 ? min(1, up1 * 1.1) : null,
+        flat = qaxisTo(M.R[l.i + 2], 0, 1, 0, hy);
+      Rr[l.i + 2] = nods === null ? flat : qmulTo(flat, flat, qaxisTo(HR6_Q, cos(l.a), 0, -sin(l.a), nods));
       // a wrist bends so far and no further. In the leap the arms fly up past their hands, and then those go with them
-      const wr = qmul(qconj(Rr[l.i + 1]), Rr[l.i + 2]),
+      const wr = qmulTo(HR6_Q, qconjTo(HR6_Q, Rr[l.i + 1]), Rr[l.i + 2]),
         bent = 2 * acos(min(1, abs(wr[3])));
       if (bent > 1.35) Rr[l.i + 2] = qslerp(Rr[l.i + 1], Rr[l.i + 2], 1.35 / bent);
     });
@@ -814,29 +818,29 @@ class Hermit extends Foe {
     let tg = null;
     if (curl > 0.5 || !tip) {
       const c = bw([0.3, 0.8, 0.55]);
-      tg = i => vlerp(root, vadd(c, [sin(i * 1.5) * 0.28, -0.05 * i * 0.3, cos(i * 1.5) * 0.28]), min(1, i / 2.5));
+      tg = i => vlerpTo(HR6_E, root, vaddTo(HR6_E, c, vset(HR6_E, sin(i * 1.5) * 0.28, -0.05 * i * 0.3, cos(i * 1.5) * 0.28)), min(1, i / 2.5));
     } else {
       const mid = vadd(vlerp(root, tip, 0.5), [0, tip[1] > 2 ? 0.9 : 0.28, 0]),
         L = vdist(root, tip);
       void L;
       tg = i => {
         const u = i / 7,
-          a = vlerp(root, mid, u),
-          b = vlerp(mid, tip, u);
-        return vlerp(a, b, u);
+          a = vlerpTo(HR6_S, root, mid, u),
+          b = vlerpTo(HR6_W, mid, tip, u);
+        return vlerpTo(HR6_E, a, b, u);
       };
     }
     this.tong.step(dt, root, dir, tg, k, this.pos[1], -3, 3);
     this.tong.frames([0, -1, 0], (i, q, p) => {
       P[20 + i] = p;
-      Rr[20 + i] = qmul(q, [-0.70710678, 0, 0, 0.70710678]);
+      Rr[20 + i] = qmulTo(M.R[20 + i], q, HER_LIE);
     });
     // all the flesh under the rim hangs on the first of them: it sits in the bell, and rolls over with the bell when he falls
     P[20] = bw(B[20]);
     Rr[20] = qb;
     for (let i = 0; i < this.n; i++) R.setBone(this.row, i, Rr[i], P[i], B[i]);
     for (const f of this.cf) {
-      f.p = bw(f.b);
+      f.p = bwTo(f.at || (f.at = [0, 0, 0]), f.b);
       f.on = this.dead ? 1 - smooth(0.5, 1.6, this.deadT) : this.state === 'sleep' ? 0.25 : 1;
     }
     this.trail.add(P[25], vadd(P[27], vmul(vsub(P[27], P[26]), 0.9)), this.trailOn ? 1 : 0);

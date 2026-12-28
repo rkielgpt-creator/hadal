@@ -28,6 +28,13 @@ const WreckBones = {
     return !!b;
   },
 };
+// what the parts are worked out in, and what has not been turned
+const WR_X = [0, 0, 0], WR_Y = [0, 0, 0], WR_J = [0, 0, 0], WR_Q = [0, 0, 0, 1], WR_R = [0, 0, 0, 1], WR_M = [0, 0, 0, 0, 0, 0], WR_9 = [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  WR_STILL = { q: [0, 0, 0, 1], o: [0, 0, 0] },
+  vset9 = (o, a, b, c, d, e, f, g, h, i) => {
+    o[0] = a; o[1] = b; o[2] = c; o[3] = d; o[4] = e; o[5] = f; o[6] = g; o[7] = h; o[8] = i;
+    return o;
+  };
 class Wreck {
   // mesh, is: from its pack. m: where it stands, a row-major 3 × 4. act: more for its actor. solid(s): is this one of the things in World.solids that are it? fling: how far
   // its pieces are thrown (1)
@@ -664,7 +671,7 @@ class Wreck {
           X[2] += nz * 0.008;
         } else if (g - y > 0.006) X[1] += min(0.03, (g - y - 0.006) * 0.3);
         if (vn > 0) continue;
-        if (!M) M = Wreck.spin(l.I, q);
+        if (!M) M = Wreck.spin(l.I, q, WR_M);
         const rx = py * nz - pz * ny,
           ry = pz * nx - px * nz,
           rz = px * ny - py * nx,
@@ -781,28 +788,39 @@ class Wreck {
   }
   // a part goes with its lot
   carry(l, a) {
-    this.x.set(vadd(l.x, qrot(l.q, a.d)), a.i * 3);
-    this.q.set(qmul(l.q, a.q), a.i * 4);
+    this.x.set(vaddTo(WR_X, l.x, qrotTo(WR_X, l.q, a.d)), a.i * 3);
+    this.q.set(qmulTo(WR_Q, l.q, a.q), a.i * 4);
     this.pose(a.i);
   }
   // the bone of a part: from where it was modelled to where it is
   pose(i) {
     const o = (this.bones.row * MAXB + this.bones.from + i) * 12,
       B = R.bones,
-      q = this.Q(i),
+      q = qset(WR_Q, this.q[i * 4], this.q[i * 4 + 1], this.q[i * 4 + 2], this.q[i * 4 + 3]),
       F = this.turned[i],
-      [x, y, z, w] = F ? qmul(q, F.q) : q,
+      r = F ? qmulTo(WR_R, q, F.q) : q,
+      x = r[0],
+      y = r[1],
+      z = r[2],
+      w = r[3],
       s = this.lot[i] === -2 ? 0 : this.s * (this.big[i] || 1),
       c = this.is.c[i],
-      X = F ? vadd(this.X(i), qrot(q, vmul(F.t, s))) : this.X(i),
-      m = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+      X = vset(WR_X, this.x[i * 3], this.x[i * 3 + 1], this.x[i * 3 + 2]),
+      m = vset9(WR_9, 1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)),
       S = this.cut[i];
+    if (F) vaddTo(X, X, qrotTo(WR_Y, q, vmulTo(WR_Y, F.t, s)));
     for (let k = 0; k < 3; k++) {
       const e = o + k * 4;
       let a = m[k * 3] * s,
         b = m[k * 3 + 1] * s,
         d = m[k * 3 + 2] * s;
-      if (S) [a, b, d] = [a * S[0] + b * S[3] + d * S[6], a * S[1] + b * S[4] + d * S[7], a * S[2] + b * S[5] + d * S[8]];
+      if (S) {
+        const a1 = a * S[0] + b * S[3] + d * S[6],
+          b1 = a * S[1] + b * S[4] + d * S[7];
+        d = a * S[2] + b * S[5] + d * S[8];
+        a = a1;
+        b = b1;
+      }
       B[e] = a;
       B[e + 1] = b;
       B[e + 2] = d;
@@ -814,14 +832,15 @@ class Wreck {
   bend(i, axis, a) {
     const J = this.is.j,
       T = this.turned;
-    (T[i] = T[i] || {}).a = qaxis(axis[0], axis[1], axis[2], a);
+    const own = T[i] || (T[i] = {});
+    own.a = qaxisTo(own.a || [0, 0, 0, 1], axis[0], axis[1], axis[2], a);
     for (let k = i; J[k] && (k === i || J[k][0] === k - 1); k++) {
-      const [on, ...j] = J[k],
-        up = T[on] || { q: [0, 0, 0, 1], o: [0, 0, 0] },
+      const j = vset(WR_J, J[k][1], J[k][2], J[k][3]),
+        up = T[J[k][0]] || WR_STILL,
         f = T[k] || (T[k] = {});
-      f.q = f.a ? qmul(up.q, f.a) : up.q;
-      f.o = vsub(vadd(up.o, qrot(up.q, j)), qrot(f.q, j)); // where the point the whole was modelled round goes to
-      f.t = vsub(f.o, this.is.c[k]);
+      f.q = f.a ? qmulTo(f.own || (f.own = [0, 0, 0, 1]), up.q, f.a) : up.q;
+      f.o = vsubTo(f.o || [0, 0, 0], vaddTo(WR_X, up.o, qrotTo(WR_X, up.q, j)), qrotTo(WR_Y, f.q, j)); // where the point the whole was modelled round goes to
+      f.t = vsubTo(f.t || [0, 0, 0], f.o, this.is.c[k]);
       this.pose(k);
     }
   }
@@ -951,12 +970,13 @@ class Wreck {
     return [A * k, B * k, C * k, (a * f - c * c) * k, (b * c - a * e) * k, (a * d - b * b) * k];
   }
   // and seen from outside when its owner is turned by q
-  static spin(I, q) {
-    const X = qrot(q, [1, 0, 0]),
-      Y = qrot(q, [0, 1, 0]),
-      Z = qrot(q, [0, 0, 1]),
-      f = (i, j) => X[i] * (I[0] * X[j] + I[1] * Y[j] + I[2] * Z[j]) + Y[i] * (I[1] * X[j] + I[3] * Y[j] + I[4] * Z[j]) + Z[i] * (I[2] * X[j] + I[4] * Y[j] + I[5] * Z[j]);
-    return [f(0, 0), f(0, 1), f(0, 2), f(1, 1), f(1, 2), f(2, 2)];
+  static spin(I, q, out = [0, 0, 0, 0, 0, 0]) {
+    const X = qrotTo(WR_X, q, vset(WR_X, 1, 0, 0)),
+      Y = qrotTo(WR_Y, q, vset(WR_Y, 0, 1, 0)),
+      Z = qrotTo(WR_J, q, vset(WR_J, 0, 0, 1));
+    let n = 0;
+    for (let i = 0; i < 3; i++) for (let j = i; j < 3; j++) out[n++] = X[i] * (I[0] * X[j] + I[1] * Y[j] + I[2] * Z[j]) + Y[i] * (I[1] * X[j] + I[3] * Y[j] + I[4] * Z[j]) + Z[i] * (I[2] * X[j] + I[4] * Y[j] + I[5] * Z[j]);
+    return out;
   }
   // those of many points that stick out farthest, fourteen ways
   static hull(P) {

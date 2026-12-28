@@ -550,7 +550,20 @@ class Hollow extends Walker {
     const g = this.rig,
       s = this.k,
       n = 13,
-      m = (b, p) => g.attach(b, vmul(p, s)),
+      at = [0, 0, 0],
+      tail = [0, 0, 0],
+      on = clothOn(g, [
+        [3, [0, 1.4 * s, 0.0], 2, [0, 1.16 * s, 0.0], 0.19 * s],
+        [1, [0, 1.02 * s, 0], 1, [0, 0.9 * s, 0], 0.21 * s],
+        [14, 15, 0.125 * s],
+        [18, 19, 0.125 * s],
+        [15, 16, 0.085 * s],
+        [19, 20, 0.085 * s],
+        [3, [0.1 * s, 1.47 * s, -0.02 * s], 3, [-0.1 * s, 1.47 * s, -0.02 * s], 0.13 * s],
+        // the line at his belt hangs under it: as thick here as half the way from one thread to the next, or it finds its way between two
+        [HB.LN + 1, HB.LN + 3, 0.06 * s],
+        [HB.LN + 3, HB.LN + 4, 0.06 * s],
+      ]),
       // wool falls in more folds than oilskin and sailcloth do, and no two of them wear theirs alike
       own = HOLLOWS.indexOf(this.K),
       hung = gathered({
@@ -569,25 +582,16 @@ class Hollow extends Walker {
         h: c.h * s,
         cut: (i, j) => vmul(hung[j][i], s),
         stiffY: 0.22,
-        pin: i => {
-          const [x, , z] = hung[0][i],
+        pin: (i, j, o) => {
+          const x = hung[0][i][0],
+            z = hung[0][i][2],
             u = x / 0.232;
-          return m(3, [-x, 1.485 - 0.035 * u * u, -0.16 + 0.08 * u * u - max(z, -0.01)]);
+          return g.attachTo(o, 3, vmulTo(at, vset(at, -x, 1.485 - 0.035 * u * u, -0.16 + 0.08 * u * u - max(z, -0.01)), s));
         },
         colliders: () => {
-          const P = g.P;
-          return [
-            [m(3, [0, 1.4, 0.0]), m(2, [0, 1.16, 0.0]), 0.19 * s],
-            [m(1, [0, 1.02, 0]), m(1, [0, 0.9, 0]), 0.21 * s],
-            [P[14], P[15], 0.125 * s],
-            [P[18], P[19], 0.125 * s],
-            [P[15], P[16], 0.085 * s],
-            [P[19], P[20], 0.085 * s],
-            [m(3, [0.1, 1.47, -0.02]), m(3, [-0.1, 1.47, -0.02]), 0.13 * s],
-            // the line at his belt hangs under it: as thick here as half the way from one thread to the next, or it finds its way between two
-            [P[HB.LN + 1], P[HB.LN + 3], 0.06 * s],
-            [P[HB.LN + 3], vlerp(P[HB.LN + 3], P[HB.LN + 4], 1.8), 0.06 * s],
-          ];
+          const l = on();
+          l[8][1] = vlerpTo(tail, g.P[HB.LN + 3], g.P[HB.LN + 4], 1.8);
+          return l;
         },
         layer: c.kind === 1 ? 31 : c.kind === 2 ? 5 : 25, // oilskin, canvas, wool
         cl: [1.4, 2.3, 0, 0],

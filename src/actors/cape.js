@@ -125,6 +125,25 @@ function clothHome(p, q, home, n0, n, at, s, c, k, nx, free) {
     q[o + 2] -= s * f;
   }
 }
+// What a cloth lies on, as a list of its own that is written over whenever it is asked for. L: [bone, a point of it as modelled, bone, point, how thick], or
+// [the joint where it begins, the joint where it ends, how thick]. It goes by their places in g.P of this very moment: read it at once
+const clothOn = (g, L) => {
+  const own = L.map(q => (q.length > 3 ? [[0, 0, 0], [0, 0, 0], q[4]] : [null, null, q[2]]));
+  return () => {
+    for (let i = 0; i < L.length; i++) {
+      const q = L[i],
+        o = own[i];
+      if (q.length > 3) {
+        g.attachTo(o[0], q[0], q[1]);
+        g.attachTo(o[1], q[2], q[3]);
+      } else {
+        o[0] = g.P[q[0]];
+        o[1] = g.P[q[1]];
+      }
+    }
+    return own;
+  };
+};
 const CLOTH_MID = [0, 0, 0];
 class HeroCloth extends Cloth {
   // on top of Cloth's fields: cut(i, j) → [x, y] in metres on the table, or [x, y, z] as it hangs (gathered); slits: [[column, from row], …];
@@ -212,7 +231,7 @@ class HeroCloth extends Cloth {
       h = min(dt, 0.033) / N;
     if (h <= 0) return;
     const pins = this.pins;
-    for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins[j * NX + i] = this.pin(i, j);
+    for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins[j * NX + i] = this.pin(i, j, pins[j * NX + i] || [0, 0, 0]);
     if (hyp(pins[0][0] - p[0], pins[0][1] - p[1], pins[0][2] - p[2]) > 1.6) {
       this.reset();
       return;

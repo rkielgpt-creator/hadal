@@ -70,7 +70,9 @@ class PlotLat {
             if (q < 3) {
               const f = n.y + site.roomF(lx, lz);
               bare = abs(f - n.y);
-              y = lerp(f, y, smooth(0.3, 3, q));
+              // where the land falls away close by, it stays a brink: a slope of floor spread over it would bury whatever leads up there
+              // and a road that leads down from it begins to go down where it was laid to
+              y = lerp(f, y, max(smooth(0.3, lerp(3, 0.9, smooth(0.8, 2.6, abs(f - y))), q), (1 - smooth(-0.3, 1.2, way)) * smooth(-0.1, 0.8, q)));
             }
           }
         }
@@ -99,7 +101,7 @@ class PlotLat {
       for (let i = 1; i + 1 < w; i++) {
         const o = j * w + i, a = abs(g[o + 1] - g[o - 1]), b = abs(g[o + w] - g[o - w]), s = max(a, b);
         if (!(s > 0.7) || g[o] < -1) continue;
-        h[o] += (gridge((x0 + i * CELL) * 0.45, (z0 + j * CELL) * 0.45, 2) - 0.42) * rough * smooth(0.7, 2, s) * 1.3;
+        h[o] += (gridge((x0 + i * CELL) * 0.45, (z0 + j * CELL) * 0.45, 2) - 0.42) * rough * smooth(0.95, 2.1, s) * 1.3;
       }
     yield;
     // what stops a foot: steep faces and deep water; and where the land ends altogether
