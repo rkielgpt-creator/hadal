@@ -46,3 +46,11 @@ c.brink(…)   c.rail(…)   // open or close an edge of land or deck
 ## Budgets
 
 For a phone, with everything of a place in sight: 150,000 triangles in the main pass and 120 draw calls, decks included. Decks of one node are at most a few draw calls. Far decks are simple boxes.
+
+## What the generator hands over (Tide to Span)
+
+- New regions are a `Country` (`src/gen/country.js`), old saves keep their `Realm`. Both have the same face: `nodes`, `doors`, `offer`, `decide`, `front`, `records`, `save`. `World` asks for either with `Realm.open(id, seed, saved)`. A node of a country is a *place* inside a great form and owns a cell of 30 to 50 m of continuous land; cells touch, without gaps.
+- The land has one height a point, from -2.3 to about +32 m: cliffs steeper than 63 degrees or slopes gentler than 35, nothing between. `grid.w` is the distance to the shore alone, negative on all land, cliffs included. `grid.k` is 1 on every square that has a step of more than 0.45 m between neighbouring samples; squares without it are plain ground.
+- Forms say their floors through the node's `RoomCtx` in room space, `y` above `c.level`. A piece may reach 40 m beyond the node's own cell, so its squares and its bounds for drawing come from the piece, not from the node's hull.
+- Houses, towers and ruins have a grammar of their own (`src/gen/houses.js`) on top of the builder's plain helpers. Wanted from `works.js`, as soon as they are stable: a box, beam, plank or stone block between two points into the node's one mesh (material, tint), and plate and wall records, as `c.works.beam(…)`, `c.works.plate(…)`, `c.works.wall(…)`.
+- Wanted: a ladder that starts drawn up and is kicked down from above (the shortcut everywhere), lifts for 6 to 18 m, a flag `fall` for bridges that give way.
