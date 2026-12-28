@@ -1,7 +1,7 @@
 // ───────────────────────── creatures on the stage: standing them up, keeping them going, taking them away ─────────────────────────
 // A *spot* is where a creature belongs: { id, o, foe, dead }. It outlives the creature, so after a death the director stands a new one there.
 const FAR = 46; // metres beyond which a creature neither moves nor is drawn (keepers always do)
-const COMES = 84, GOES = 112; // so near the inhabitants of a place are made, and so far away they are let go of again: open country has more of them than there are bone rows
+const COMES = 64, GOES = 84; // so near the inhabitants of a place are made, and so far away they are let go of again: open country has more of them than there are bone rows
 const listDrop = (l, x) => {
   const i = l.indexOf(x);
   if (i >= 0) l.splice(i, 1);
@@ -54,7 +54,7 @@ Object.assign(G, {
     if ((this.beat || 0) % 45 === 0)
       for (const f of this.foes.slice()) {
         const s = f.spot;
-        if (!s || f.keeper || f.dead || f.gone || f.roused || f === this.bossF || f === this.player.lock || f.hp < f.maxHp || min(this.off(s), this.off(s, f.pos)) < GOES) continue;
+        if (!s || f.keeper || f.dead || f.gone || f.roused || f === this.bossF || f === this.player.lock || f.hp < f.maxHp || min(this.off(s), this.off(s, f.pos)) < (R.rowsFree() < 5 ? FAR + 8 : GOES)) continue;
         this.clearFoe(f);
         this.queue.push(s);
       }
