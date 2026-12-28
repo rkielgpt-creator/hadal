@@ -3591,7 +3591,7 @@ Wounds.body('mourner', {
     { id: 'armL', bone: 8, hp: 90 },
     { id: 'armR', bone: 12, hp: 90 },
     // the tails of the pall
-    ...[32, 36, 40, 44, 48, 52, 57, 61, 65].map((bone, i) => ({ id: 'tail' + i, bone, hp: 22 })),
+    ...[32, 36, 40, 44, 48, 52, 57].map((bone, i) => ({ id: 'tail' + i, bone, hp: 22 })),
   ],
   tough: 0.8,
   where: { bone: { [MB.ROOT]: 'glass' } },

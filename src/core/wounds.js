@@ -1631,6 +1631,7 @@ class Blow {
     this.pa = this.pb = this.ax = null;
     this.owed = 0;
     this.sever = this.cleave = null;
+    this.took = 0; // it has taken something off the body
     this.foe = foe;
     this.hide = hide;
     this.o = o;
@@ -1937,16 +1938,13 @@ class Blow {
     }
     const cleave = this.cleave;
     this.cleave = null;
-    if (!cleave && Hew.wants(f, h, w, o.power || 1)) {
+    if (!cleave && Hew.wants(f, h, w, o.power || 1, this.took)) {
+      this.took = 1;
       // it is a cut like any other until the piece is out of it, and stays one if there was nothing to take
       const v = o.v,
         k = o.power || 1;
       this.shut(w, f, h, o, this.pl, null, true);
-      return Cuts.add(f, 'hew' + (f.hews = (f.hews || 0) + 1), BodyParts.hewing(f, h, w, k, v), r => {
-        if (!r) return w.on && w.h === h && (Tissue.wound(w, { o }), BodyParts.opens(f, h, w));
-        w.on = false;
-        w.write();
-      });
+      return BodyParts.takes(f, h, w, k, v, o);
     }
     this.shut(w, f, h, o, this.pl, cleave);
   }
@@ -2571,7 +2569,8 @@ const Wounds = {
       b.o.tell = { h, dmg };
       if (q && !q.dry) this.enough(f, h, dmg, q, b);
       if (E && !b.sever && !b.cleave) b.took = BodyParts.across(f, best, h, dmg, e, q);
-      Worn.struck(f, best, h, dmg, q);
+      if (b.sever || b.cleave) b.took = 1;
+      if (Worn.struck(f, best, h, dmg, q)) b.took = 1;
       if (f.dead && h.heavy && best.def.cleave && !b.sever) b.cleave = { h, p: h.p.slice(), n: this.plane.slice() };
       if (E) {
         const M = MATTER[h.matter] || MATTER.skin,
@@ -2696,7 +2695,7 @@ const Wounds = {
         }
     const w = this.pending;
     if (e && w) {
-      if (w.n++ > 12 || w.f.gone) this.pending = null;
+      if (w.n++ > 12 || w.f.gone) this.graze();
       else if (w.n > 1 || w.hold !== undefined)
         for (const x of w.f.hides || []) {
           const K = clamp(Math.ceil(vdist(e.b0, e.b1) / 0.03), 2, 24);
@@ -2709,8 +2708,34 @@ const Wounds = {
           for (const b of this.blows) b.new_ = false;
           break;
         }
-    } else if (w && !e) this.pending = null;
+    } else if (w && !e) this.graze();
     this.edge = null;
+  },
+  // It counted as a hit, and yet the edge went by without touching anything that is there: then it takes what lay nearest to it. No blow leaves a body as it was
+  graze() {
+    const w = this.pending,
+      f = w.f,
+      p = w.h.p;
+    this.pending = null;
+    if (!p || f.gone || !f.hides || this.level === 'none') return;
+    let at = null,
+      d = 0.45;
+    for (const x of f.hides)
+      for (let b = 0, a = x.an.ball; b < x.an.nb; b++) {
+        if (x.line < 0 || x.an.to[b + 1] === x.an.to[b]) continue;
+        const c = x.toWorld(b, [a[b * 4], a[b * 4 + 1], a[b * 4 + 2]], [0, 0, 0]),
+          l = vdist(c, p) - a[b * 4 + 3];
+        if (l < d) ((d = l), (at = { x, b }));
+      }
+    if (!at) return;
+    const { x, b } = at,
+      o = x.at(b),
+      B = R.bones,
+      q = x.turnBind(b, [p[0] - B[o + 3], p[1] - B[o + 7], p[2] - B[o + 11]], [0, 0, 0]),
+      u = this.open(f, b, q, { kind: 'cut', size: w.h.heavy ? 1.5 : 1.05, mesh: f.hides.indexOf(x), dir: w.h.swing || w.h.dir });
+    if (!u) return;
+    if (Hew.wants(f, x, u, w.h.heavy ? 1.6 : 1, 0)) BodyParts.takes(f, x, u, w.h.heavy ? 1.6 : 1, w.h.v || vmul(w.h.dir || [0, 0, 1], 5));
+    else BodyParts.opens(f, x, u);
   },
   sever(f, id, o = {}) {
     const H = this.ready(f),

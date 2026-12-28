@@ -1527,7 +1527,7 @@ Wounds.body('hollow', { blood: { is: 'sea', col: [0.05, 0.12, 0.17], c2: [0.5, 0
     { id: 'armL', bone: 7, hp: 75 },
     { id: 'legL', bone: 15, hp: 100 },
     { id: 'legR', bone: 19, hp: 100 },
-    { id: 'head', bone: 4, only: 'dead' },
+    { id: 'head', mesh: 1, bone: 5, only: 'dead' },
     { id: 'visor', mesh: 2, at: [0, 1.69, 0.14], dry: true, near: 0.2, hp: 24 },
     { id: 'plate', mesh: 4, at: [0, 1.3, 0.2], dry: true, near: 0.22, hp: 30 },
     { id: 'padL', mesh: 4, at: [0.25, 1.48, -0.01], dry: true, near: 0.2, hp: 22 },

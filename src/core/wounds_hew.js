@@ -6,15 +6,15 @@
 // Nothing about it is chosen: place, direction, length and depth are those of the wound the blade made (wounds.js), its ragged edge comes from its seed.
 const Hew = {
   most: 5, // pieces out of one body
-  // is this wound one that takes a piece with it? k: how hard the blow was
-  wants(f, h, w, k) {
+  // is this wound one that takes a piece with it? k: how hard the blow was, done: it has taken something off this body already
+  wants(f, h, w, k, done) {
     if (Wounds.level !== 'full' || f.gone || (f.hewn || 0) >= this.most || h.an.n > 60000 || w.kind === 'stab' || w.kind === 'crush' || w.kind === 'bite') return false;
     const M = MATTER[w.matter] || MATTER.skin,
       no = h.def.hew;
-    if (no === 0 || w.L < 0.045 || w.D < 0.016 || (M.metal && k < 1.5)) return false;
-    // a light blow opens it, a heavy one takes a piece; and what is hurt already gives sooner
+    if (no === 0 || w.L < 0.03 || w.D < 0.01 || (M.metal && k < 1.5)) return false;
+    // No blow shall leave the body as it was. A heavy one takes a piece, a light one mostly does, unless it has had a limb already; and what is hurt gives sooner
     const hurt = f.maxHp ? 1 - clamp(f.hp / f.maxHp, 0, 1) : 0;
-    return random() < (k >= 1.5 ? 0.95 : 0.34 + 0.45 * hurt) * (no === undefined ? 1 : no);
+    return random() < (done ? 0.2 + 0.3 * hurt : k >= 1.5 ? 1 : 0.62 + 0.38 * hurt) * (no === undefined ? 1 : no);
   },
   // how much body there is under a place: the nearest skin below it that faces the other way
   thick(h, c, n) {
@@ -30,18 +30,37 @@ const Hew = {
     }
     return th > 1 ? 0.2 : th;
   },
+  // how far apart the corners of the skin lie there
+  grain(h, w) {
+    const { pos: P, wo, wl } = h.an,
+      v = h.near(w.c, w.bone);
+    if (!wo || v < 0) return 0.02;
+    let s = 0,
+      n = 0;
+    for (let j = wo[v]; j < wo[v + 1]; j++) {
+      const u = wl[j],
+        d = hyp(P[u * 3] - P[v * 3], P[u * 3 + 1] - P[v * 3 + 1], P[u * 3 + 2] - P[v * 3 + 2]);
+      if (d > 1e-5) ((s += d), n++);
+    }
+    return n ? s / n : 0.02;
+  },
   // the lens: its middle and half axes in the wound's own directions, all in bind space
   lens(h, w, k) {
     const n = w.nn,
       s = w.side().slice(),
       t = w.t,
       c = w.c,
+      M = MATTER[w.matter] || MATTER.skin,
       th = this.thick(h, c, n),
-      d = min(clamp(w.D * 1.25 + 0.012 * k, 0.026, 0.085), th * 0.5),
-      as = clamp((0.042 + 0.55 * w.D) * (0.8 + 0.25 * k), 0.034, 0.1),
-      at = clamp(w.L * 1.05 + 0.02, as * 1.15, 0.2);
+      // cloth, and whatever is no thicker than a strap, is cut right through: a piece of it goes, and what it covered is seen
+      thin = M.look === 1 || th < 0.03,
+      d = thin ? clamp(th < 0.03 ? th + 0.012 : 0.05, 0.024, 0.06) : min(clamp(w.D * 1.25 + 0.012 * k, 0.026, 0.085), th * 0.5),
+      // (a large body is made of large pieces of skin: the notch has to be larger than one of them)
+      e = this.grain(h, w),
+      as = max(clamp((0.042 + 0.55 * w.D) * (0.8 + 0.25 * k), 0.034, 0.1), min(0.15, e * 1.2)),
+      at = max(clamp(w.L * 1.05 + 0.02, as * 1.15, 0.2), min(0.24, e * 1.7));
     if (d < 0.014) return null;
-    return { c: c.slice(), n: n.slice(), s, t: t.slice(), az: 2 * d, z0: d, as: as / 0.866, at: at / 0.866, lean: clamp(w.lean || 0, -0.9, 0.9), d, sd: w.seed * 50, th };
+    return { c: c.slice(), n: n.slice(), s, t: t.slice(), az: 2 * d, z0: d, as: as / 0.866, at: at / 0.866, lean: clamp(w.lean || 0, -0.9, 0.9), d, sd: w.seed * 50, th, thin };
   },
   // how far inside the lens a place lies, in metres or nearly
   in(E, x, y, z) {
@@ -71,6 +90,14 @@ Object.assign(BodyParts, {
   opens(f, h, w) {
     if (Gash.wants(h, w)) Cuts.add(f, 'gash' + (f.gashes = (f.gashes || 0) + 1), Gash.make(h, w), () => 0);
   },
+  // a piece goes with it, if there is one to take; else it stays the wound it is
+  takes(f, h, w, k, v, o = {}) {
+    Cuts.add(f, 'hew' + (f.hews = (f.hews || 0) + 1), this.hewing(f, h, w, k, v), r => {
+      if (!r) return w.on && w.h === h && (Tissue.wound(w, { o }), this.opens(f, h, w));
+      w.on = false;
+      w.write();
+    });
+  },
   // the piece itself, in steps (Cuts)
   *hewing(f, h, w, k, v) {
     const E = Hew.lens(h, w, k);
@@ -83,19 +110,27 @@ Object.assign(BodyParts, {
       // a limb that hangs down before the place is not hewn along with it
       other = (this.stay = this.stay || new Uint8Array(256)).fill(0);
     if (B.length) for (const q of h.def.parts || []) if (q.bone !== undefined && !this.under(B, q.bone, w.bone)) for (let b = 0; b < an.nb; b++) if (this.under(B, q.bone, b)) other[b] = 1;
+    let only = -1;
+    const woven = (MATTER[w.matter] || MATTER.skin).look === 1;
+    if (E.thin && !woven) only = an.islands()[h.near(w.c, w.bone)];
     const reach = max(E.as, E.at) * 1.05,
       set = (x, out) => {
         const p = x.an.pos,
-          dom = x.an.dom;
+          dom = x.an.dom,
+          I = only >= 0 ? x.an.islands() : null;
         for (let i = 0, j = 0; i < x.an.n; i++, j += 3) {
           const a = p[j] - E.c[0],
             b = p[j + 1] - E.c[1],
             c = p[j + 2] - E.c[2];
-          if (a > reach || a < -reach || b > reach || b < -reach || c > reach || c < -reach || other[dom[i]]) {
+          if (a > reach || a < -reach || b > reach || b < -reach || c > reach || c < -reach || other[dom[i]] || (I && (x !== h || I[i] !== only))) {
             out[i] = -1;
             continue;
           }
           const d = Hew.in(E, p[j], p[j + 1], p[j + 2]);
+          if (woven && d > -0.03 && (MATTER[x.matterAt(i)] || MATTER.skin).look !== 1) {
+            out[i] = -1; // the blade took the coat, and not what is in it
+            continue;
+          }
           out[i] = d > 0.03 || d < -0.03 ? d : d + ragged(p[j], p[j + 1], p[j + 2], E.sd) * 0.9;
         }
       };
@@ -221,7 +256,7 @@ const Worn = {
     return m;
   },
   struck(f, h, hit, dmg, q0) {
-    if (Wounds.level === 'none' || !hit.p) return;
+    if (Wounds.level === 'none' || !hit.p) return false;
     let q = q0 && q0.dry ? q0 : null,
       d = 1e9;
     if (!q)
@@ -237,12 +272,13 @@ const Worn = {
           l = vlen(e);
         if (off < x.near && l < x.near * 2.6 && l < d) ((d = l), (q = x));
       }
-    if (!q || (q.only === 'dead' && !f.dead)) return;
+    if (!q || (q.only === 'dead' && !f.dead)) return false;
     const P = (f.partHp = f.partHp || {});
     if (P[q.id] === undefined) P[q.id] = (q.hp === undefined ? 18 : q.hp) * rnd(0.5, 1.2);
-    if ((P[q.id] -= dmg * (hit.heavy ? 1.6 : 1)) > 0) return;
+    if ((P[q.id] -= dmg * (hit.heavy ? 1.6 : 1)) > 0) return false;
     const g = f.hides[q.mesh || 0],
       m = this.mid(g, q);
     Cuts.add(f, q.id, BodyParts.offing(f, g, q, { c: m.p.slice(), n: [0, 1, 0], bone: m.b, matter: 'iron', v: hit.v ? vmul(hit.v, 0.6) : [0, 1, 0], h: hit }), () => 0);
+    return true;
   },
 };
