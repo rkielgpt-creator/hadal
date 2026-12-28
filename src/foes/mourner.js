@@ -3434,7 +3434,7 @@ class Mourner extends Beast {
           : m.tend
             ? smooth(1.1, 1.9, t) * (1 - smooth(3.0, 3.7, t))
             : (m.snuff || m.plucks) && this.state === 'attack'
-              ? smooth(m.hit[0][0] - 0.2, m.hit[0][0] + 0.04, t) * (1 - smooth(m.hit[0][1] + 0.05, m.hit[0][1] + 0.35, t))
+              ? smooth(m.hit[0][0] - (m.plucks ? 0.34 : 0.2), m.hit[0][0] + 0.04, t) * (1 - smooth(m.hit[0][1] + 0.05, m.hit[0][1] + 0.35, t))
               : 0;
     if (pinch > 0.001) {
       const f = m.plucks ? G.player.rig.attach(3, [0, 1.5, -0.1]) : vadd(G.player.body.flame, [0, 0.03, 0]), // or a whole hand to the harness between your shoulders

@@ -12,11 +12,12 @@ const Governor = {
   key: '',
   strong: false, // the card has shown that it draws the richest level in a fraction of the time it has
   sure: false, // a device that is known to be strong enough for the middle level (App.detect)
+  more: 1, // so many times the points of its level a phone draws whose card has power to spare (weigh, roomy)
   why: '', // why it last changed
   whyT: 0,
   clock: () => performance.now(),
   // ───── the steps, from the whole picture down. eco: without what nobody sees (the mirror for every third picture, what is far a little coarser);
-  // skip: how many turns of the screen more are left out; px: of its points
+  // skip: how many turns of the screen more are left out; px: of the points of its level
   plan() {
     const hz = App.hz || 60,
       base = App.per(App.fps),
@@ -30,6 +31,12 @@ const Governor = {
     for (let k = 1; hz / (base + k) > least; k++) turns.push({ skip: k });
     const px = small.map(px => ({ px })),
       add = o => L.push({ ...L[L.length - 1], ...o });
+    // what is drawn beyond the level goes first: down to the level itself nothing looks worse than it was made to
+    if (auto && App.q === 1 && this.more > 1) {
+      L[0].px = this.more;
+      if (this.more > 1.3) add({ px: (1 + this.more) / 2 });
+      add({ px: 1 });
+    }
     if (small.length) add({ eco: 1 });
     for (const o of smooth ? [...px, ...turns] : [...turns, ...px]) add(o);
     return L;
@@ -132,6 +139,14 @@ const Governor = {
   down(why, trying) {
     this.tight = 0;
     if (this.at + 1 >= this.list.length) return void this.short();
+    // what is drawn beyond the level is given up for this session: a picture that grows and shrinks is worse than one that stays
+    if (this.now.px > 1) {
+      this.more = this.list[this.at + 1].px;
+      this.gone = true;
+      this.key = '';
+      this.refit();
+      return this.set(0, why);
+    }
     if (trying) (this.fails = min(3, this.fails + 1)), (this.failT = this.clock());
     // it was held for long and then no more: that is warmth, and does not pass in seconds
     this.warm = !trying && this.held > 40 ? 20 : 0;
@@ -187,21 +202,34 @@ const Governor = {
     const n = min(4, (this.kept_.n || 0) + 1);
     this.keep({ q: 0, n, left: 2 ** (n - 1), how: `in play the card took ${round(card)} ms` });
   },
-  // On Low, and it could do twice the work: the next start begins with more. And a strong card shows itself in play as well
+  // A strong card shows itself in play as well. On Low it could do twice the work: the next start begins with more. On Medium it has two thirds of its time to itself: more points
   room: 0,
+  gone: false, // more points were too many once
   roomy(card, late, P) {
     const free = card && !this.at && late < 0.05;
     if (free && App.q > 1 && card < 9) this.strong = true;
-    if (!this.ours() || App.q) return;
-    this.room = free && card < P * 600 ? this.room + 1 : max(0, this.room - 2);
+    if (!this.ours() || App.q > 1) return;
+    this.room = free && card < P * (App.q ? 380 : 600) ? this.room + 1 : max(0, this.room - 2);
+    if (App.q) {
+      if (this.room < 20 || this.more >= 1.6 || this.gone) return;
+      this.room = 0;
+      this.more = min(1.6, this.more + 0.3);
+      this.key = '';
+      this.refit();
+      return this.set(0, 'there is room for more');
+    }
     if (this.room === 60) this.keep({ q: 1, n: this.kept_.n, how: `on Low the card took ${round(card)} ms` });
   },
   // Behind the loading page the title is drawn some dozen times on end: ms a picture, at the least. A tablet whose card has several times the power that the level of phones
   // asks for begins again with the rich one
   weigh(ms) {
-    this.strong = ms * 1.33 < 10;
+    const fight = ms * 1.33;
+    this.strong = fight < 10;
+    // A phone whose card does all of it in half the time draws more points for that: as many as leave the card half of its time, for it has to stay cool as well
+    this.more = clamp(floor(((8 / fight - 0.36) / 0.64) * 10) / 10, 1, 1.6);
     this.key = '';
     this.refit();
+    if (App.q === 1 && this.more > 1) this.set(0);
     if (!this.ours() || App.q !== 1 || this.kept_.n) return;
     if (ms < 2.6 && min(Stage.w, Stage.h) >= 700 && this.keep({ q: 2, how: `the title took ${ms.toFixed(1)} ms` }) && !window.MANUAL) location.reload();
   },
@@ -298,7 +326,7 @@ const Governor = {
       card = this.card() || this.last;
     return (
       `${fps} fps of ${round((App.hz || 60) / App.every)}\n` +
-      `${LEVEL[App.q]} (${App.qmode === 'auto' ? App.how : 'as you set it'}), ${s.px < 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
+      `${LEVEL[App.q]} (${App.qmode === 'auto' ? App.how : 'as you set it'}), ${s.px !== 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
       `script ${work.toFixed(1)} ms, card ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
       (this.why ? `\n${ago < 100 ? round(ago) + ' s' : round(ago / 60) + ' min'} ago: ${this.why}` : '') +
       (this.next && this.next.q !== App.q ? `\nfrom the next start on ${LEVEL[this.next.q]}: ${this.next.how}` : '')

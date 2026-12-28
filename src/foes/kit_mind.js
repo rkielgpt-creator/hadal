@@ -264,13 +264,14 @@ class Mind {
   // o: temper {bold, patient, cunning, fear 0..1, tempo ~1}, near, ring distances, eyes {range, wide}, react seconds, plans, caller
   constructor(f, o = {}) {
     this.f = f;
-    this.o = { near: 1.4, ring: 2.8, eyes: { range: 13, wide: 1.35 }, react: 0.3, leash: 24, ...o };
+    this.o = { near: 1.4, ring: 2.8, eyes: { range: 13, wide: 1.35 }, react: 0.3, ...o };
     const s = f.seed || 0,
       r = k => n1(s * 3.7 + k * 19.1);
     // no two alike
     const T = (this.te = { bold: 0.5, patient: 0.5, cunning: 0.4, fear: 0.4, tempo: 1, ...(o.temper || {}) });
     ['bold', 'patient', 'cunning', 'fear'].forEach((k, i) => (T[k] = clamp(T[k] + r(i) * 0.22, 0.02, 1)));
     T.tempo *= 1 + r(5) * 0.09;
+    if (!this.o.leash) this.o.leash = 26 - 9 * T.patient; // the bold follow him a long way. The patient have a place, and let him go
     this.plans = { ...PLANS, ...(o.plans || {}) };
     this.reset();
   }
@@ -298,6 +299,9 @@ class Mind {
     this.chance = 0; // how good a moment this is, as far as it can tell
     this.gone = 0;
     this.see = null;
+    this.lurk = null; // it lies in wait (Lurk in kit_wits.js)
+    this.said = 0;
+    this.itch = 0;
     this.rage = 0; // it has been hurt, or has lost somebody, and does not care any more what it costs
     this.fled = 0; // how often it has run from him
     this.since = 0; // when it began with him
@@ -342,6 +346,7 @@ class Mind {
     this.drive = min(1.4, this.drive + dt * (0.1 + 0.32 * this.te.bold) * (0.6 + 0.4 * (this.breath / 100)));
     this.weave = f.sway.n(3, 0.55);
     this.gone = this.d > this.o.leash ? this.gone + dt : 0;
+    if (this.gone > 0) return this.stays(); // as far as this, and no farther. It stands, and sees him off
     // is this a good moment? Seen late, as anyone would
     const s = q.act;
     this.chance = damp(this.chance, s === 'drink' || s === 'down' || p.held || G.time - (p.totters || -9) < 1.4 ? 1 : s === 'spent' ? 0.7 : s === 'hurt' ? 0.6 : q.weary ? 0.4 : 0, 9, dt);
@@ -353,8 +358,15 @@ class Mind {
       this.next = this.choose();
       this.nt = 0;
     }
-    const n = this.next && f.moves[this.next],
-      ready = this.cool <= 0 || (this.chance > 0.55 && this.cool < 0.7);
+    let n = this.next && f.moves[this.next];
+    const ready = this.cool <= 0 || (this.chance > 0.55 && this.cool < 0.7);
+    // It has been ready for a while, and what it had in mind does not work from here: then something that does
+    this.itch = ready && n && !this.fits(n) && Troupe.may(f) ? (this.itch || 0) + dt : 0;
+    if (this.itch > 0.75 + 0.9 * this.te.patient) {
+      const k = this.choose(m => this.fits(m));
+      this.itch = 0;
+      if (k) (this.next = k), (this.nt = 0), (n = f.moves[k]);
+    }
     if (n && ready && this.breath > (n.use.cost || 18) * 0.6 && this.fits(n) && this.drive > 0.3 && Troupe.may(f)) return this.next;
     // meanwhile
     this.pt += dt;
@@ -388,6 +400,14 @@ class Mind {
     this.pt = 0;
     this.pd = rnd(P.time[0], P.time[1]) / this.te.tempo;
     if (P.start) P.start(this);
+  }
+  stays() {
+    const f = this.f;
+    f.want.x = f.want.z = 0;
+    f.want.yaw = yawOf(f.pos, G.player.pos);
+    f.want.turn = 0.8;
+    if (this.gone > 0.7 && !this.said) (this.said = 1), f.voice('notice');
+    return null;
   }
   // how far it is from its place round him, as an angle (null: it has none)
   off() {

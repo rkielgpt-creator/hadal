@@ -115,9 +115,11 @@ for (const region of want) {
   const did = await page.evaluate(() => [JSON.stringify(window.SOAK_HANDS.did), App.err || '', G.region + '/' + G.mode]);
   const ms = F.map(q => q.ms).sort((a, b) => a - b), at = q => ms[Math.min(ms.length - 1, Math.floor(ms.length * q))], n = l => F.filter(q => q.ms > l).length, made = F.filter(q => q.made >= 0).map(q => q.made).sort((a, b) => a - b), paces = F.map(q => q.pace).sort((a, b) => a - b);
   console.log(`\n${region}: ${F.length} pictures, machine ${(paces[paces.length >> 1] / PACE).toFixed(2)}; script ms: half ${at(0.5).toFixed(1)}, 95% ${at(0.95).toFixed(1)}, 99% ${at(0.99).toFixed(1)}, 99.9% ${at(0.999).toFixed(1)}, worst ${at(1).toFixed(1)}; over ${limit}: ${n(limit)}, over 12: ${n(12)}, over 16: ${n(16)}, over 25: ${n(25)}; garbage KB a picture: half ${((made[made.length >> 1] || 0) / 1024).toFixed(0)}, mean ${(made.reduce((x, y) => x + y, 0) / (made.length || 1) / 1024).toFixed(0)}`);
+  { const raw = F.map(q => q.raw).sort((a, b) => a - b); console.log(`  as this machine timed them: half ${raw[raw.length >> 1].toFixed(1)}, 99% ${raw[Math.floor(raw.length * 0.99)].toFixed(1)}; over ${limit}: ${raw.filter(x => x > limit).length}, over 16: ${raw.filter(x => x > 16).length}`); }
   console.log('  ' + did.join(' ').slice(0, 700));
   if (sweeps[region]) { const g = sweeps[region].sort((a, b) => b[0] - a[0]), full = g.filter(x => x[1] === 'full'); console.log(`  collected ${g.length} times, ${full.length} of them everything; half of them under ${g[g.length >> 1][0].toFixed(1)} ms, longest ${g.slice(0, 6).map(x => x[0].toFixed(1) + (x[1] === 'full' ? ' (all)' : '')).join(', ')} ms\n  at pictures ${g.slice().sort((a, b) => a[2] - b[2]).map(x => '#' + x[2] + (x[1] === 'full' ? ' all' : '')).join(', ').slice(0, 900)}`); }
   if (wk) console.log('  its process, MB as it went: ' + held.join(' '));
+  console.log('  sounds ' + (await page.evaluate(() => `asked for ${SOAK_SOUND.plays} times, unfolded ${SOAK_SOUND.n} (${SOAK_SOUND.mb.toFixed(0)} MB); lying open ${Object.keys(Snd.buf).length}`)));
   if (did[1]) bad++;
   if (arrays) { const a = await page.evaluate(() => [SOAK_ARRAYS.n, SOAK_ARRAYS.bytes, [...SOAK_ARRAYS.by].sort((x, y) => y[1][1] + y[1][0] * 100 - x[1][1] - x[1][0] * 100).slice(0, 45)]); console.log(`  typed arrays: ${(a[0] / F.length).toFixed(1)} and ${(a[1] / 1024 / F.length).toFixed(1)} KB a picture\n` + a[2].map(([k, [n, b]]) => `    ${(b / 1024 / F.length).toFixed(2)} KB, ${(n / F.length).toFixed(2)} of them  ${k}`).join('\n')); }
   if (n(limit)) bad++;
@@ -259,6 +261,7 @@ async function START(o) {
   if (o.region === 'shoal') { G.kindle(G.beacons.find(b => b.id === 'shoal.first')); await G.followCurrent(); } else if (!(await G.travel(o.region, { land: true, seed: o.seed }))) throw Error('no way to ' + o.region);
   await App.follow;
   Work.add(Stuff.ready(), 2); // (as at the title of the real game)
+  { const d = Snd.decode, by = (window.SOAK_SOUND = { n: 0, mb: 0, top: {} }), name = Snd.unfold; Snd.decode = function (...a) { return d.apply(this, a).then(b => { if (b) by.n++, (by.mb += (b.length * b.numberOfChannels * 4) / 1048576); return b; }); }; const play = Snd.play_; Snd.play_ = function (n, o) { by.plays = (by.plays || 0) + 1; return play.call(this, n, o); }; }
   await settle();
   const pace = () => { const t = performance.now(), F = new Float32Array(3000); let s = 0; for (let k = 0; k < 900; k++) for (let i = 0; i < 3000; i++) { F[i] = F[i] * 0.97 + Math.sqrt(i + k) * 0.1; s += F[i] > 5 ? 1 : 0.5; } return performance.now() - t + s * 1e-12; };
   for (let i = 0; i < 4; i++) pace();
