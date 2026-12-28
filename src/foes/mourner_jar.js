@@ -349,6 +349,14 @@ const Jars = {
   },
 };
 Jars.fn = c => Jars.draw(c);
+// built at the start with all others, or the warm-up behind the title passes them by and the first mourner stops the picture (core/warm.js)
+{
+  const init = R.init;
+  R.init = function (q) {
+    init.call(this, q);
+    Jars.tools();
+  };
+}
 
 // one jar: its water, its cracks, and how the sleeper is sleeping
 class Jar {

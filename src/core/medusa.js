@@ -120,7 +120,6 @@ const Medusa = {
     }
     if (!L.length) return;
     const P = R.P;
-    if (!P.medusa) P.medusa = new Program('medusa', VS_MEDUSA, FS_MEDUSA);
     if (!P.medusa.done()) return;
     L.sort((a, b) => b.z - a.z);
     const p = P.medusa.use(),
@@ -165,3 +164,11 @@ const Medusa = {
     gl.bindVertexArray(null);
   },
 };
+// built at the start with all others, or the warm-up behind the title passes it by (core/warm.js)
+{
+  const init = R.init;
+  R.init = function (q) {
+    init.call(this, q);
+    this.P.medusa = new Program('medusa', VS_MEDUSA, FS_MEDUSA);
+  };
+}
