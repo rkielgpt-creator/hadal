@@ -158,7 +158,11 @@ More of what a move may be: `side: [[t, metres], …]` goes over to its left whi
 
 `this.mien` is how it feels, `{ hurt, rage, fear }`, 0 to 1 each. A `Walker` shows it in its whole bearing (`bearing`). A `Beast` can ask for it in `shape`. `freeHand = false` if its left hand has something in it that must not be moved.
 
-What each of them has learnt is in a file of its own next to it: `chorister_moves.js`, `hound_pack.js`, `hollow_tricks.js`, `widow_ways.js`, `penitent_works.js`, `gleaner_ways.js`, `mourner_rites.js`, `fencer_school.js`, `hermit_ways.js`, `abbess_rites.js`, `ebb_ways.js`, `sisters_yoke.js`, `tamsin_palm.js`. The first lines of each say what the moves are and how one gets out of them.
+What each of them has learnt is in a file of its own next to it: `chorister_moves.js`, `hound_pack.js`, `hollow_tricks.js`, `widow_ways.js`, `penitent_works.js`, `gleaner_ways.js`, `mourner_rites.js`, `fencer_school.js`, `hermit_ways.js`, `abbess_rites.js`, `ebb_ways.js`, `sisters_yoke.js`, `tamsin_palm.js`, `casting_hands.js`. The first lines of each say what the moves are and how one gets out of them.
+
+A creature whose moves say nothing of all this can be given the words in `wits_of_all.js`.
+
+A dial that goes round and round (somebody rolls over on the floor) is named in `turns`, or he unrolls again when the move is over. A limb that is turned about its own length is shared out between shoulder and elbow with `K.unwring(chest, arm, forearm)` after `K.limb`, or the shoulder shrinks to a thread. Who makes his `r` small to pass over somebody keeps his `girth` for the walls.
 
 `node tools/dry.mjs tests/wits.js --seed 112` tries all of this.
 
