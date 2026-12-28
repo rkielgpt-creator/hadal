@@ -61,12 +61,14 @@ const Probe = {
     own('disable', c => (c === g.BLEND && (blend = 0), P.disable.call(g, c)));
     own('bindFramebuffer', (t, f) => ((fb = f), P.bindFramebuffer.call(g, t, f)));
     const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
+    this.flushed = Object.fromEntries(this.DRAWS.map(k => [k, g[k]])); // the draws as initGL has made them: they send the uniforms first
     [...this.DRAWS, ...(many ? ['many'] : [])].forEach(k =>
       own(k, (...a) => {
         const p = Program.cur,
           id = (p ? p.name : '?') + '|' + this.passOf(fb) + '|' + blend;
         const f0 = k === 'many' ? many : P[k],
           me = k === 'many' ? caps.multi : g;
+        Program.flush();
         if (seen.has(id)) return f0.apply(me, a);
         seen.add(id);
         g.getError();
@@ -83,7 +85,9 @@ const Probe = {
   DRAWS: ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced'],
   // from here on nothing stands between the game and the card
   unhook() {
-    for (const k of [...this.DRAWS, 'enable', 'disable', 'bindFramebuffer', 'many']) delete gl[k];
+    const flushed = this.flushed;
+    for (const k of ['enable', 'disable', 'bindFramebuffer', 'many']) delete gl[k];
+    for (const k of this.DRAWS) gl[k] = flushed[k];
     if (caps.multi) delete caps.multi.multiDrawElementsWEBGL;
   },
   // which pass draws into this framebuffer
@@ -121,6 +125,7 @@ const Probe = {
       names.push([k, was]);
       g[k] = (...a) => {
         if (k === 'bindFramebuffer' && a[0] !== g.READ_FRAMEBUFFER) (fb = a[1]), (late = false);
+        if (this.DRAWS.includes(k)) Program.flush(); // so that it is noted before the draw that it is for
         const kept = a.map(v => (ArrayBuffer.isView(v) || Array.isArray(v) ? v.slice() : v)),
           drawn = this.DRAWS.includes(k),
           prog = Program.cur ? Program.cur.name : '?';
@@ -130,7 +135,7 @@ const Probe = {
           late = true;
         }
         L.push({ k, f: d.value, a: kept, pass, drawn, prog, kind: drawn && pass === 'main' ? this.kind(prog) : '' });
-        return was ? was(...a) : d.value.apply(g, a);
+        return was && !drawn ? was(...a) : d.value.apply(g, a);
       };
     }
     // the two calls that belong to an extension and not to the context
@@ -501,8 +506,10 @@ const Probe = {
       q ^= q + Math.imul(q ^ (q >>> 7), q | 61);
       return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
     };
+    L.push(`the title at full speed ${App.ms ? App.ms.toFixed(1) : '?'} ms a picture: ${App.rate} a second at level ${App.lv}`);
     App.paused = true;
     App.qmode = App.q;
+    App.level(0);
     G.calm = 0;
     G.pause = () => this.rest(0);
     const go = async (id, name, foes, all) => {

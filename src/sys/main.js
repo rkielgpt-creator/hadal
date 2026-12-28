@@ -36,7 +36,7 @@ const App = {
     this.capped = 0;
     this.cap0 = undefined;
     this.rough = this.held = 0;
-    this.probe = this.fps === 30 && this.qmode === 'auto';
+    this.probe = this.want === 30 && this.qmode === 'auto';
     this.level(0);
     this.pace();
   },
@@ -265,6 +265,7 @@ const App = {
         this.prog(0.96 + 0.04 * (Warm.done.size / WARM_LIST.length), 'Lighting the lantern');
         await this.tick();
       }
+    if (!window.MANUAL) this.gauge();
     this.prog(1);
     await this.tick();
     Work.ms = quick;
@@ -309,7 +310,13 @@ const App = {
       this.ft.length = 0;
       this.rough = this.held = 0;
       this.wait = 2;
-      if (this.fps === 30 && this.qmode === 'auto' && !this.capped && !this.probe) {
+      // …and an even 30 that had to be is tried for 60 again, if the card seemed good for it at first
+      if (this.want === 1 && this.fps === 30 && (this.ms || 0) < 11 && (this.again_ = (this.again_ || 0) + 1) < 3) {
+        this.rate = 60;
+        this.setRate(1);
+      }
+      if (this.want === 1 && this.qmode === 'auto' && this.fps === 60 && this.lv > (this.lv0 || 0)) this.level(this.lv0 || 0);
+      if (this.want === 30 && this.qmode === 'auto' && !this.capped && !this.probe) {
         this.probe = true;
         this.pace();
       }
@@ -324,7 +331,8 @@ const App = {
   // ───── pacing: which of the screen's refreshes get a new picture
   // A screen that refreshes 120 times a second asks 120 times; the sea is drawn for every `every`-th of them, so that
   // the turns stay even (never two, one, two) and the rate never falls below the one chosen in Settings.
-  fps: 60, // Opt 'fps': 60, 30, or 0 for every refresh
+  want: 60, // Opt 'fps': 60, 30, 0 for every refresh, or 1: 60 if it can be held, else 30
+  fps: 60, // …and what that comes to
   hz: 0, // what the screen does, as measured
   ri: 0, // seconds from one refresh to the next
   every: 1,
@@ -366,10 +374,83 @@ const App = {
     this.goal = goal;
   },
   setRate(v) {
-    this.fps = v;
+    this.want = v;
+    this.fps = v === 1 ? this.rate : v;
     this.probe = v === 30 && this.qmode === 'auto' && !this.capped;
     this.good = 0;
     this.pace();
+  },
+  // ───── which rate this device can hold (setting 1). An even 30 is better than 45 that stumble, and a card that is half idle stays cool for an hour
+  rate: 60,
+  // Behind the loading page the title is drawn some dozen times on end and waited for: that is the card's true pace, which nothing tells later, when every picture
+  // waits for the screen. A fight costs about a third more than the title.
+  gauge() {
+    const one = new Uint8Array(4),
+      go = n => {
+        const t = performance.now();
+        for (let i = 0; i < n; i++) {
+          R.render(G.player.pos);
+          gl.flush();
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+        return (performance.now() - t) / n;
+      };
+    go(3); // it takes a moment to come up to speed
+    let ms = go(6);
+    if (ms < 25) ms = min(ms, go(10));
+    this.ms = ms;
+    if (this.qmode !== 'auto') return;
+    // what each level leaves of that: a good third of a picture does not depend on how many points it has
+    const at = l => ms * 1.33 * (0.36 + 0.64 * this.LV[l][0]);
+    let l = 0;
+    while (l < 2 && at(l) > 10) l++;
+    this.rate = at(l) > 11.5 ? 30 : 60;
+    if (this.rate === 30) {
+      l = 0;
+      while (l < 5 && at(l) > 21) l++;
+    }
+    this.lv0 = l;
+    if (this.want === 1) this.setRate(1);
+    if (l) this.level(l);
+  },
+  // 60 has turned out to be too much: an even 30, in a finer picture, and that is where it stays until other ground is reached
+  slow() {
+    this.rate = this.fps = 30;
+    this.probe = false;
+    this.fail.fill(0);
+    this.level(max(0, this.lv - 1));
+    this.pace();
+  },
+  // How long the card has with a picture, from its first call to its last point: asked for one picture in a hundred. While a phone grows warm this rises long before
+  // a picture comes late, and then a little less detail keeps it from ever coming to that
+  load: [],
+  ear: 0,
+  calm: 0, // good readings since the last change of level
+  listen() {
+    if (++this.ear % 100 || !gl.fenceSync || G.mode !== 'play') return;
+    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0),
+      t = this.t0;
+    if (!s) return;
+    gl.flush();
+    let n = 0;
+    const ask = () => {
+      if (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && ++n < 24 && !document.hidden) return void setTimeout(ask, 1);
+      gl.deleteSync(s);
+      if (n > 23) return;
+      this.load.push((performance.now() - t) / 1000);
+      if (this.load.length > 7) this.load.shift();
+    };
+    setTimeout(ask, 2);
+  },
+  idle() {
+    const l = this.load;
+    return l.length > 6 && max(...l) < max(this.every * this.ri, 1 / 60) * 0.5;
+  },
+  // is it nearly full? Only where it answers at all, and by the middle of the last few answers
+  full() {
+    const l = this.load;
+    return l.length > 4 && l.slice().sort((a, b) => a - b)[l.length >> 1] > max(this.every * this.ri, 1 / 60) * 0.86;
   },
   // A screen that hides the sea (settings, the descents, the last page) is all but black and blurs what is under it:
   // a dozen pictures a second are plenty there. Only where nothing is at stake; in play such screens hold the game anyway.
@@ -393,7 +474,7 @@ const App = {
     const raw = (t - this.last) / 1000,
       dt = min(0.1, raw),
       idle = !this.paused && this.veiled(min(0.1, (t - (this.seen || t)) / 1000)),
-      n = idle ? max(this.every, round((this.hz || 60) / 14)) : this.every;
+      n = idle ? max(this.every, round((this.hz || 60) / 14)) : G.mode === 'title' && this.want === 1 ? max(this.every, this.per(30)) : this.every; // the title is a still sea
     this.seen = t;
     // Half a beat of slack keeps the count right when the browser's clock wobbles. Cool with nothing to leave out means
     // the screen looked slow: if that was only the card being busy, holding to 30 by the clock shows the real beat again
@@ -443,6 +524,7 @@ const App = {
   frame(dt) {
     try {
       Mesh.tris = 0;
+      this.t0 = performance.now();
       G.update(dt);
       Snd.update(dt);
       if (G.mode === 'away') return; // between regions there is nothing whole to draw, and the screen is dark
@@ -450,6 +532,7 @@ const App = {
       R.render(G.focus || G.player.pos);
       if (Warm.left && Warm.left.length && !window.MANUAL) Warm.step(0);
       if (q) gl.endQuery(this.tx.TIME_ELAPSED_EXT);
+      this.listen();
     } catch (e) {
       if (!this.err) {
         this.err = 1;
@@ -544,12 +627,13 @@ const App = {
     R.lodK = LODK[this.q] * k;
     R.half = !!h || this.q === 0;
     this.resize(true);
-    this.ft.length = this.gt.length = 0;
-    this.rough = this.held = 0;
+    this.ft.length = this.gt.length = this.load.length = 0;
+    this.rough = this.held = this.calm = 0;
     this.wait = 0.5;
   },
   down(by) {
     this.good = 0;
+    if (this.want === 1 && this.fps === 60 && !this.capped && this.lv > 1) return this.slow();
     if (this.lv > 4) {
       // nothing left to give: 60 is out of reach, and Cool goes back to its own rate
       if (this.probe) {
@@ -561,9 +645,20 @@ const App = {
     this.fail[this.lv] += this.held > 90 ? 2 : 1;
     this.level(min(5, this.lv + by));
   },
+  // at an even 30 that was not asked for but found: less detail when even that comes late, never more
+  even(dt) {
+    this.ft.push(dt);
+    if (this.ft.length < 24) return;
+    const due = this.every * this.ri * 1.5 || 0.05,
+      late = this.ft.filter(x => x > due).length / this.ft.length;
+    this.ft.length = 0;
+    if (late < 0.13) return void (this.rough = max(0, this.rough - 0.25));
+    if (++this.rough > (late > 0.4 ? 0 : 2)) this.level(min(5, this.lv + 1));
+  },
   adapt(dt) {
     if (this.qmode !== 'auto') return;
     if ((this.wait = (this.wait || 0) - dt) > 0) return;
+    if (this.want === 1 && this.fps === 30 && !this.capped) return this.even(dt);
     this.ft.push(dt);
     if ((this.ft.length < 40 && dt < 0.05) || this.ft.length < 14) return;
     const n = this.ft.length,
@@ -589,7 +684,8 @@ const App = {
       return;
     }
     if (m < this.goal * 0.84) this.cap0 = undefined;
-    if (late > 0.2) {
+    if (late > 0.2 || (this.full() && this.lv < 2)) {
+      this.load.length = 0;
       this.good = 0;
       if (++this.rough > 2) this.down(1);
       return;
@@ -607,6 +703,8 @@ const App = {
       this.good = max(0, this.good - 2);
       return;
     }
+    // where the rate is ours to choose nothing swings: more detail only on the card's own word that it is half idle, or with new ground under him
+    if (this.want === 1 && (++this.calm < 60 || !this.idle())) return;
     if (++this.good > 9 << min(7, this.fail[this.lv - 1] || 0) && this.lv > 0) {
       this.good = 0;
       if (!this.room(m)) return;

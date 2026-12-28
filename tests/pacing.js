@@ -44,8 +44,10 @@ for (const f of [60, 30, 0]) {
   }
 }
 check(Save.note('opt').fps === 0, 'rate not kept');
-Opt.set('fps', 60);
+Opt.set('fps', 1);
 check(Save.note('opt').fps === undefined, 'default rate written');
+check(App.fps === 60, 'automatic does not begin at 60');
+Opt.set('fps', 60);
 // a gap is one capped step, not a leap
 fresh(); turn(60, 1); now += 3000; turn(60, 0.1);
 check(drawn[0][1] === 0.1, 'gap not capped ' + drawn[0][1]);
@@ -129,6 +131,24 @@ check(r.lv === 0 && abs(r.fps - 30) < 0.5 && r.n === 0, 'Cool on a strong card: 
 auto(60);
 r = changes(120, 120, l => 0.006);
 check(r.lv === 0 && abs(r.fps - 60) < 0.5 && r.n === 0, 'Smooth on a strong card: ' + JSON.stringify(r));
+// the rate is ours to choose (setting 1). A strong card stays at 60 and whole
+const own = () => { App.rate = 60; App.again_ = 0; auto(1); };
+own();
+r = changes(60, 120, l => 0.006);
+check(r.lv === 0 && abs(r.fps - 60) < 0.5 && r.n === 0, 'automatic on a strong card: ' + JSON.stringify(r));
+// one that cannot hold 60 at any fair size of picture goes to an even 30 once, and stays there
+own();
+r = changes(60, 600, l => 0.007 + 0.016 * px(l));
+check(abs(r.fps - 30) < 0.5 && r.lv <= 2 && r.n <= 4, 'automatic on a weak card: ' + JSON.stringify(r));
+check(r.n && turn(60, 60).hi < 34, 'uneven at 30');
+out.own = r;
+// a phone growing warm at 60: less detail, then 30, and no way back and forth
+own();
+const T1 = now / 1000;
+r = changes(60, 900, (l, t) => (0.004 + 0.0105 * px(l)) * (1 + 1.2 * min(1, (t - T1) / 600)));
+check(abs(r.fps - 30) < 0.5 && r.n <= 5, 'automatic while warm: ' + JSON.stringify(r));
+out.ownWarm = r;
+App.rate = 60;
 // low power mode: the screen itself turns 30 times a second, and that is not the card's fault
 auto(60); fresh();
 r = changes(30, 120, l => 0.006);
@@ -173,6 +193,6 @@ b.find(x => x.dataset.v === '30').click();
 check(Opt.get('fps') === 30 && App.fps === 30, 'tap did not set the rate');
 Opt.set('fps', 60);
 Save.note('opt', { fps: 45 }); Opt.init();
-check(Opt.get('fps') === 60, 'kept a rate that does not exist');
+check(Opt.get('fps') === 1, 'kept a rate that does not exist');
 App.frame = frame;
 return out;

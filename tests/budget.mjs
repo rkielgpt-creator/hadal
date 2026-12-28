@@ -218,6 +218,7 @@ async function BUDGET(o) {
       was[k] = Object.hasOwn(gl, k) ? gl[k] : null;
       const drawn = DRAWS.includes(k);
       gl[k] = function (...a) {
+        if (drawn && Program.flush) Program.flush();
         calls++;
         if (o.who) blame('calls', 1, k + ' ' + line());
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
