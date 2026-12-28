@@ -40,7 +40,7 @@ const Chase = {
         for (let i = 0; i < L.length && n < 4; i++) {
           const y = L[i][0];
           if (L.some(o => o[1] > y + 0.1 && o[1] < y + 1.6) || (i + 1 < L.length && L[i + 1][0] - y < 0.3)) continue; // no headroom, or two that are one
-          if (S.some(o => hypot(o[0] - x, o[1] - z) < o[2] + 0.12 && !(o.lo !== undefined && (y >= o.top - 0.1 || y + 1.6 <= o.lo)))) continue;
+          if (S.some(o => hypot(o[0] - x, o[1] - z) < o[2] + 0.12 && !(o.lo !== undefined && (y >= o.top - 0.35 || y + 1.6 <= o.lo)))) continue;
           h[(a * 8 + b) * 4 + n++] = y;
         }
       }
