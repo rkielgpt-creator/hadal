@@ -227,6 +227,7 @@ const App = {
     R.init(this.q);
     R.lodK = LODK[this.q];
     R.half = this.q === 0;
+    const mats = Materials.seek();
     FX.q = [0.6, 0.85, 1.2][this.q];
     FX.init();
     await this.tick();
@@ -256,6 +257,7 @@ const App = {
     await World.enter(G.START);
     G.init(Assets.all);
     G.setPieces();
+    await Promise.race([mats, Files.wait(2)]);
     await this.tick();
     this.prog(0.96);
     G.title();
@@ -279,7 +281,10 @@ const App = {
       G.update(1 / 60);
     }
     Bus.emit('boot');
-    if (!window.MANUAL) Work.add(Stuff.ready(), 2);
+    if (!window.MANUAL) {
+      Work.add(Stuff.ready(), 2);
+      this.follow.then(() => Work.add(Materials.later(), 2)).catch(() => 0);
+    }
     $('#load').classList.add('off');
     setTimeout(() => $('#load').remove(), 900);
     addEventListener('resize', () => this.fit());

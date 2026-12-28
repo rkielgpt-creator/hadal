@@ -6,7 +6,10 @@
 Takes the pictures out of build/<pack>.json + .bin, where the bakers have painted them (tools/baker/atlas.mjs), and writes assets/skins/<name>.bin for each that has
 changed since: one line of text, { size, block, of, levels }, and then its levels from the largest to the smallest, each with both layers (src/core/picture.js) one
 after the other. Half as wide as it was painted, for that is what every level but the rich one shows. `of` says which painting it was made from: tools/build.py sends
-none that was made from another, and the phone then shows the JPEGs, as every device does that knows no ASTC."""
+none that was made from another, and the phone then shows the JPEGs, as every device does that knows no ASTC.
+
+  … python3 tools/astc.py materials        the pictures of all materials, which the card paints itself at the start (src/core/textures.js): read back from it (tools/mats.mjs) and
+pressed in the same way into assets/skins/materials.bin. Of another textures.js than this one tools/build.py sends none, and the phone keeps what it has painted"""
 import hashlib, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -23,6 +26,9 @@ def print_of(raw, jpg):
 def main():
     import cv2
     import numpy as np
+
+    if sys.argv[1:] == ['materials']:
+        return materials(cv2, np)
 
     def down(a, w, h):
         return cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)
@@ -71,6 +77,30 @@ def main():
             head = json.dumps({'size': n, 'block': BLOCK, 'of': of, 'levels': [x[1] for x in levels]}, separators=(',', ':'))
             out.write_bytes(head.encode() + b'\n' + body)
             print(f'{name}: {n} wide, {len(body) / 1e6:.2f} MB')
+
+
+def materials(cv2, np):
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(os.cpu_count()) as hands:
+        subprocess.run(['node', str(ROOT / 'tools/mats.mjs'), tmp], check=True)
+        o = json.loads((Path(tmp) / 'names.json').read_bytes())
+        raw = [np.fromfile(f, np.uint8) for f in sorted(Path(tmp).glob('*.raw'))]
+
+        def press(l, i):
+            n, at = o['size'], 0
+            for _ in range(l):
+                at += n * n * 4
+                n = max(1, n >> 1)
+            f = f'{tmp}/{l}_{i}'
+            cv2.imwrite(f + '.png', raw[i][at : at + n * n * 4].reshape(n, n, 4)[..., [2, 1, 0, 3]])
+            subprocess.run(['astcenc', '-cl', f + '.png', f + '.astc', f'{BLOCK}x{BLOCK}', '-thorough', '-j', '1'], check=True, capture_output=True)
+            return Path(f + '.astc').read_bytes()[16:]
+
+        jobs = [[hands.submit(press, l, i) for i in range(len(raw))] for l in range(o['size'].bit_length())]
+        levels = [b''.join(j.result() for j in l) for l in jobs]
+    of = hashlib.sha1((ROOT / 'src/core/textures.js').read_bytes()).hexdigest()[:16]
+    head = json.dumps({'size': o['size'], 'block': BLOCK, 'of': of, 'layers': o['names'], 'levels': [len(l) for l in levels]}, separators=(',', ':'))
+    (SKINS / 'materials.bin').write_bytes(head.encode() + b'\n' + b''.join(levels))
+    print(f'materials: {len(raw)} layers, {sum(map(len, levels)) / 1e6:.2f} MB')
 
 
 if __name__ == '__main__':

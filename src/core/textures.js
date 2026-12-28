@@ -408,46 +408,51 @@ function texturePrograms(P) {
 function makeTextures(size, P) {
   const n = LAYERS.length,
     lv = floor(Math.log2(size)) + 1;
-  const arr = texture({ w: size, h: size, d: n, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, wrap: gl.REPEAT, levels: lv, aniso: 4 });
-  const tmp = new Target(size, size, { color: caps.half ? { ifmt: gl.RGBA16F } : { ifmt: gl.RGBA8 }, wrap: gl.REPEAT });
   const fb = gl.createFramebuffer();
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
-  for (let i = 0; i < n; i++) {
-    tmp.bind();
-    (isCoat(i) ? P.detH3 : i > 15 ? P.detH2 : HARD.includes(i) ? P.detH : P.detH1).use().set('uL', i);
-    fsTri();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, 0, i);
-    gl.viewport(0, 0, size, size);
-    P.detN
-      .use()
-      .set('uH', tmp.c)
-      .set('uRaw', LAYER_RAW[i] || 0)
-      .set('uS', (LAYER_N[i] * size) / 512);
-    fsTri();
-  }
-  gl.activeTexture(gl.TEXTURE15);
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, arr.t);
-  for (let l = 1; l < lv; l++) {
-    gl.activeTexture(gl.TEXTURE15);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, arr.t);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, l - 1); // read one size, write the next
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, l - 1);
-    const m = max(1, size >> l);
-    gl.viewport(0, 0, m, m);
-    P.detM.use().set('uD', arr).set('uLv', 0);
+  // as they come from a file, if it is here already; else painted now, layer by layer
+  let arr = Materials.now();
+  if (!arr) {
+    arr = texture({ w: size, h: size, d: n, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, wrap: gl.REPEAT, levels: lv, aniso: 4 });
+    const tmp = new Target(size, size, { color: caps.half ? { ifmt: gl.RGBA16F } : { ifmt: gl.RGBA8 }, wrap: gl.REPEAT });
     for (let i = 0; i < n; i++) {
+      tmp.bind();
+      (isCoat(i) ? P.detH3 : i > 15 ? P.detH2 : HARD.includes(i) ? P.detH : P.detH1).use().set('uL', i);
+      fsTri();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, l, i);
-      P.detM.set('uLay', i).set('uGl', isCoat(i) ? 0 : 1);
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, 0, i);
+      gl.viewport(0, 0, size, size);
+      P.detN
+        .use()
+        .set('uH', tmp.c)
+        .set('uRaw', LAYER_RAW[i] || 0)
+        .set('uS', (LAYER_N[i] * size) / 512);
       fsTri();
     }
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, arr.t);
+    for (let l = 1; l < lv; l++) {
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, arr.t);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, l - 1); // read one size, write the next
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, l - 1);
+      const m = max(1, size >> l);
+      gl.viewport(0, 0, m, m);
+      P.detM.use().set('uD', arr).set('uLv', 0);
+      for (let i = 0; i < n; i++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, arr.t, l, i);
+        P.detM.set('uLay', i).set('uGl', isCoat(i) ? 0 : 1);
+        fsTri();
+      }
+    }
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, arr.t);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, 0);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, lv - 1);
+    tmp.free();
   }
-  gl.activeTexture(gl.TEXTURE15);
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, arr.t);
-  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, 0);
-  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, lv - 1);
   const cs = 512,
     ca = texture({ w: cs, h: cs, ifmt: gl.RGBA8, wrap: gl.REPEAT, levels: 10 }),
     rays = new Target(cs + 4, cs + 4, { filter: gl.NEAREST }),
@@ -471,7 +476,6 @@ function makeTextures(size, P) {
   gl.bindTexture(gl.TEXTURE_2D, ca.t);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.deleteFramebuffer(fb);
-  tmp.free();
   TEX.det = arr;
   TEX.cau = ca; // caustic: r light as a square root, g soft cloud, b/a tiling noise
 }

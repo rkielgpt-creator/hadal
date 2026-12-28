@@ -48,29 +48,34 @@ class Picture {
   }
   // the same, pressed for the card (tools/astc.py): it goes up as it is, and stays a quarter as large. b: one line of text, then the levels, largest first
   static *pressed(b) {
-    const at = b.indexOf(10),
-      { size, levels } = JSON.parse(new TextDecoder().decode(b.subarray(0, at))),
+    const t = yield* Picture.lay(b);
+    return Object.assign(Object.create(Picture.prototype), { size: t.w, t: t.t, target: t.target, free: t.free });
+  }
+  // what that line says
+  static head(b) {
+    return JSON.parse(new TextDecoder().decode(b.subarray(0, b.indexOf(10))));
+  }
+  // → a texture (gl.js), half a megabyte at a time
+  static *lay(b, wrap) {
+    const { size, levels, layers = [0, 1] } = Picture.head(b),
+      d = layers.length,
       f = caps.astc.COMPRESSED_RGBA_ASTC_4x4_KHR,
-      t = texture({ w: size, h: size, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: f, levels: levels.length, aniso: 4 }),
-      p = Object.assign(Object.create(Picture.prototype), { size, t: t.t, target: t.target, free: t.free });
-    let o = at + 1;
+      t = texture({ w: size, h: size, d, target: gl.TEXTURE_2D_ARRAY, ifmt: f, levels: levels.length, aniso: 4, wrap });
+    let o = b.indexOf(10) + 1;
     for (const [l, n] of levels.entries()) {
-      const m = max(1, size >> l);
-      gl.activeTexture(gl.TEXTURE15);
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
-      // the largest a layer at a time
-      if (l) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, m, m, 2, f, b.subarray(o, o + n));
-      else
-        for (let k = 0; k < 2; k++) {
-          if (k) yield;
-          gl.activeTexture(gl.TEXTURE15);
-          gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
-          gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, m, m, 1, f, b.subarray(o + (k * n) / 2, o + ((k + 1) * n) / 2));
-        }
+      const m = max(1, size >> l),
+        one = n / d,
+        many = max(1, floor(1e6 / one)); // so many layers at once
+      for (let k = 0; k < d; k += many) {
+        const e = min(d, k + many);
+        gl.activeTexture(gl.TEXTURE15);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
+        gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, k, m, m, e - k, f, b.subarray(o + k * one, o + e * one));
+        if (n > 1e5) yield;
+      }
       o += n;
-      if (l < 2) yield;
     }
-    return p;
+    return t;
   }
   static load(i) {
     const s = texture({ w: i.width, h: i.height, ifmt: gl.RGBA8 });
@@ -86,3 +91,43 @@ class Picture {
     return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => createImageBitmap(blob));
   }
 }
+// ───── the materials: painted by the card itself at the start (textures.js), or pressed like the skins above (tools/astc.py materials), at a quarter of the memory and of what
+// has to be fetched for a pixel. Who has the file already, as every installed game and every second visit does, begins with it. On a first visit they are painted, so that
+// nobody waits for eight megabytes more, and are changed over when the first region stands
+const Materials = {
+  bytes: null,
+  done: false,
+  file: () => (Files.dev ? 'assets/skins/materials.bin' : 'data/materials.astc.bin'),
+  wanted: () => R.q === 1 && !!caps.astc && !window.NO_PRESSED && Files.has('data/materials.astc.bin') && askASTC(),
+  fits: b => (Picture.head(b).layers.join() === LAYERS.join() ? b : null),
+  async seek() {
+    if (!this.wanted()) return;
+    try {
+      const u = new URL(this.file(), document.baseURI).href,
+        r = Files.dev ? await fetch(u) : (window.caches && (await caches.match(u))) || (await fetch(u, { cache: 'only-if-cached', mode: 'same-origin' }));
+      if (r && r.ok && !TEX.det) this.bytes = this.fits(new Uint8Array(await r.arrayBuffer()));
+    } catch (e) {} // not here: then later
+  },
+  // behind the loading page, at once
+  now() {
+    const b = this.bytes;
+    if (!b) return null;
+    this.bytes = null;
+    this.done = true;
+    for (const g = Picture.lay(b, gl.REPEAT); ; ) {
+      const r = g.next();
+      if (r.done) return r.value;
+    }
+  },
+  // in play, piece by piece (sys/work.js)
+  *later() {
+    if (this.done || !this.wanted()) return;
+    const b = this.fits(yield Files.bytes(this.file()));
+    if (!b) return;
+    const t = yield* Picture.lay(b, gl.REPEAT),
+      was = TEX.det;
+    TEX.det = t;
+    this.done = true;
+    was.free();
+  },
+};
