@@ -409,6 +409,7 @@ class Form {
       const rise = H[k] - H[i - 1];
       if (rise > (l.mend ? 0.8 : 1.2)) {
         const c = this.climb(l, W, P[i - 1], P[k], H[i - 1], H[k]);
+        if (c && c.foot[2] < from[2] - 1.5) (parts.length = climbs.length = pts.length = 0), (from = lo); // whatever was climbed before this was climbed for nothing
         if (!c || climbs.length > 2 || road(from, c.foot) === false) return null;
         climbs.push(c);
         pts.push(c.foot, c.top);

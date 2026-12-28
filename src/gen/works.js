@@ -194,11 +194,13 @@ class Works {
     for (const l of this.ladders.slice()) this.lean(l);
     yield;
     for (const J of this.jobs || []) {
+      this.steep = !!J.o.steps;
       if (J.o.t === 'spiral') this.buildSpiral(J);
       else if (J.line) this.buildStrip(J);
       else this.buildFloor(J);
       yield;
     }
+    this.steep = false;
     for (const o of this.masonry || []) this.buildWall(o, y0);
     for (const [p, d] of this.lit || []) hungLamp(this, p, d);
     for (const l of this.ladders) this.buildLadder(l);
@@ -730,7 +732,7 @@ class Works {
     const s = [cm(x), cm(z), cm(r), 99, mat];
     s.top = cm(top);
     s.lo = cm(lo - 0.6);
-    s.post = 0.3; // what ends this little above somebody's feet carries the floor he is stepping on to, and is no wall
+    s.post = this.steep ? 0.75 : 0.3; // what ends this little above somebody's feet carries the floor he is stepping on to, and is no wall. On a stair he comes up to it from farther below
     this.solids.push(s);
   }
   // so many corners written since `from` belong to one part of the mesh, which can be taken out by itself
