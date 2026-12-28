@@ -173,8 +173,9 @@ class Creature extends Foe {
     w.x = w.z = 0;
     this.effort = 1;
     // aim: free to follow through the wind-up, less and less, then set
+    // (`wide`: it does not mean to go through him but past him, by so many metres)
     const d = dist2(this.pos, p.pos),
-      yaw = yawOf(this.pos, p.pos);
+      yaw = yawOf(this.pos, p.pos) + (m.wide ? atan2(m.wide * this.sideK, max(d, 0.8)) : 0);
     let track = 0;
     if (this.ct < this.release) track = (m.track === undefined ? 1.25 : m.track) * (1 - 0.72 * smooth(0.25 * this.release, this.release, this.ct));
     else
