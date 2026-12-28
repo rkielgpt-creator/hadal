@@ -638,7 +638,7 @@ class Vigil extends Creature {
         this.kx[i] *= e;
         this.kz[i] *= e;
       } else if (!(flown && flown.has(i)) && !(this.dead && this.deadT > 1.3 + own * 0.5)) {
-        const wall = this.gy[i] - py[i] > 0.4 ? 0.25 : 1, w = this.want1[i] || snap ? 1 : 0.7, e = 1 - exp(-(snap ? 16 : 4 + own * 5) * dt), st = min(d * e, cap * (0.7 + 0.5 * own) * wall * w * slow * dt);
+        const wall = this.gy[i] - py[i] > 0.4 ? 0.25 : 1, w = this.want1[i] || snap ? 1 : 0.7, e = 1 - exp(-(snap ? 16 : 4 + own * 5) * dt), st = max(min(d * e, cap * (0.7 + 0.5 * own) * wall * w * slow * dt), d - 3.6); // and none is ever left far behind
         if (d > 0.012) {
           px[i] += (dx / d) * st;
           pz[i] += (dz / d) * st;

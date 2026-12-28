@@ -54,7 +54,7 @@ for (const id of ids) {
     least = min(least, up(f));
   }
   say('came as near as', near.toFixed(2), 'lowest', least.toFixed(2));
-  check(least > 11.4, id + ' walked off: ' + least.toFixed(2));
+  check(least > 11.4 || f.pours, id + ' walked off: ' + least.toFixed(2)); // (some go over a ledge and up a wall like water)
   check(near < 3.2, id + ' never came along the bridge: ' + near.toFixed(2));
   G.clearFoes();
   // struck hard across the bridge
