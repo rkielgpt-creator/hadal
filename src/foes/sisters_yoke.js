@@ -39,6 +39,9 @@
       [2.06, { rh: [-0.42, 0, 0.58], lh: [0.44, 0, 0.58], ch: [20, 0, 0], hip: [0, -0.18, 0.12] }],
       [2.5, D],
     ], { hit: [[2.45, 2.46]], edge: false, dmg: 0, swing: false, holds: true, trail: false, parry: false, hold: 0, track: 0, peak: 0.05, release: 0.1, armour: true });
+  // what of the rest is for somebody who rolls, who strings his blows together, who drinks (kit_wits.js)
+  for (const [t, L] of [['catch', ['reap', 'mow', 'wheel', 'whirl']], ['stop', ['kick', 'barge', 'thump']], ['deny', ['hook', 'pike', 'cast', 'drag']]])
+    for (const k of L) for (const v in SIS_MOVES) if (SIS_MOVES[v][k] && SIS_MOVES[v][k].use) SIS_MOVES[v][k].use.tags.push(t);
   const P = Twolight.prototype, { weapon, onLanded, fight, update } = P;
   P.weapon = function (m, i) {
     if (!m.hug) return weapon.call(this, m, i);
