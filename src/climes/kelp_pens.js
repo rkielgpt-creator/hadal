@@ -5,6 +5,7 @@
     region: 'kelp',
     name: 'The Quill Meadows',
     packs: ['clm_pens'],
+    folk: { plank: 2.2, stone: 1.2, rope: 2.4, hull: 0.6, iron: 0.2 },
     fits: q => (q.hi - q.lo < 7 ? 1.4 : 0.7),
     forms: { open: 3.2, shelves: 1.3, bowl: 1.6, ridge: 1.1, stack: 0.7, gorge: 0.5, viaduct: 0.5, warren: 0.05, skerries: 0.6 },
     // long swells that all run one way, and a few high backs for the great ones to stand on
