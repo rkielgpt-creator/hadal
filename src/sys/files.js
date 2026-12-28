@@ -165,14 +165,16 @@ function* unpack(b) {
   const at = b.indexOf(10),
     { size, meta } = JSON.parse(new TextDecoder().decode(b.subarray(0, at))),
     z = b.subarray(at + 1);
-  if (!size) return { meta, bin: z };
+  return { meta, bin: size ? yield* inflate(z, size) : z };
+}
+function* inflate(z, size) {
   if (typeof DecompressionStream === 'function')
     try {
-      return { meta, bin: yield pour(z, size) };
+      return yield pour(z, size);
     } catch (e) {}
   const f = new Inflate(z, size);
   while (!f.run(32768)) yield;
-  return { meta, bin: f.out };
+  return f.out;
 }
 // by the browser itself, in small sips, each to its place
 async function pour(z, size) {
