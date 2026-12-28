@@ -104,6 +104,7 @@ Object.assign(G, {
     f.row = row;
     f.name = f.name || d.name;
     f.keeper = !!(d.tags && d.tags.includes('keeper'));
+    Clime.wears(f, s.o);
     Traits.give(f, s.o);
     s.foe = f;
     this.foes.push(f);

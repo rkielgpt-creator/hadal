@@ -46,3 +46,27 @@ Save.part('roaming', {
 Bus.on('frame', () => Roaming.tick());
 Bus.on('kill', e => e.foe && e.foe.kindName === 'wether' && (G.did.wether = 1));
 Bus.on('rest', () => (Roaming.away(), Roaming.turn++));
+// ───────────────────────── strangers: creatures of a landscape, and those who come by, that the region itself does not keep ready ─────────────────────────
+// Their packs are sent for when one of them is wanted (G.fill), and let go of once the last of them is far behind: what is left of the dead lies where they fell.
+const Strangers = {
+  FAR: 150,
+  EVERY: 4,
+  at: {}, // pack → where one of them was last
+  clock: 0,
+  tick(dt) {
+    if ((this.clock -= dt) > 0 || G.mode !== 'play' || !G.region) return;
+    this.clock = this.EVERY;
+    const own = new Set(App.need(G.region)), p = G.player.pos;
+    for (const s of G.spots) for (const n of (Bestiary.defs[s.id] || {}).packs || []) if (!own.has(n)) this.at[n] = s.foe ? s.foe.pos.slice() : s.o.x === undefined ? p.slice() : [s.o.x, 0, s.o.z];
+    for (const n in this.at) {
+      if (own.has(n) || !Assets.packs[n]) {
+        delete this.at[n];
+        continue;
+      }
+      if (dist2(this.at[n], p) < this.FAR || G.spots.some(s => ((Bestiary.defs[s.id] || {}).packs || []).includes(n))) continue;
+      delete this.at[n];
+      if (Assets.packs[n].state === 'ready') Assets.drop(n);
+    }
+  },
+};
+Bus.on('frame', f => Strangers.tick(f.dt));

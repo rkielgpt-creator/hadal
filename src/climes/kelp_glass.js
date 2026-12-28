@@ -6,6 +6,8 @@
     name: 'The Ringing Wood',
     packs: ['clm_glass'],
     folk: { plank: 1, stone: 2.4, rope: 1.6, hull: 0.4, iron: 0.5 },
+    foes: { fencer: 3, chorister: 3, hollow: 1.6, vigil: 0.7, mourner: 0.5, hound: 0, buoyman: 0.3, topman: 0.2 }, // nobody is as hard to see among glass, and nothing sings as well there
+    dust: [1.0, 1.14, 1.18],
     fits: q => (q.lo > 2 ? 1.4 : 0.8),
     forms: { open: 1.6, shelves: 1.8, bowl: 1.4, ridge: 1.4, stack: 1.3, gorge: 1.2, viaduct: 0.8, warren: 0.2, skerries: 0.4, sink: 1.2 },
     relief(F, R) {

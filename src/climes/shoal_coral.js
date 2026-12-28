@@ -6,6 +6,8 @@
     name: 'The Bone Terraces',
     packs: ['clm_coral'],
     folk: { plank: 0.8, stone: 2.6, rope: 1.4, hull: 0.8, iron: 0.1 },
+    foes: { chorister: 2.6, widow: 1.5, buoyman: 0.9, vigil: 0.5, topman: 0.3, hound: 0.3 }, // a lamp deep between the branches, as on any reef
+    dust: [1.14, 1.08, 1.0],
     fits: q => (q.hi > 3 ? 1.4 : 0.7),
     forms: { shelves: 3, stack: 2.2, bowl: 1.4, sink: 1.2, ridge: 1.2, gorge: 0.9, open: 0.6, viaduct: 0.5, skerries: 0.8, warren: 0.3 },
     relief(F, R) {

@@ -6,6 +6,8 @@
     name: 'The Breakers’ Strand',
     packs: ['clm_wrecks'],
     folk: { plank: 2, stone: 0.5, rope: 1.6, hull: 3, iron: 0.3 },
+    foes: { topman: 2.4, gleaner: 2.4, buoyman: 1.6, caulker: 1.3, hound: 1, chorister: 0.8, mourner: 0.3, widow: 0.5, vigil: 0 }, // who sailed them, who came to help, and who took them apart
+    dust: [0.95, 0.9, 0.86],
     fits: q => (q.lo < 4 ? 1.5 : 0.6),
     forms: { open: 2.6, shelves: 1.3, skerries: 1.8, ridge: 1.3, viaduct: 1, bowl: 1.2, gorge: 0.8, stack: 0.6, sink: 0.5, warren: 0.15 },
     relief(F, R) {

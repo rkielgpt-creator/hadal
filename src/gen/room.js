@@ -368,31 +368,35 @@ class RoomCtx {
     this.budget -= ENCOUNTER_COST[id] || 1;
   }
   foes(x = 0, z = 0, radius = this.r * 0.6) {
-    let table = this.def.foes || {};
     // on a high floor stands who can stand there
-    if (this.node.lift) table = Object.fromEntries(Object.keys(table).map(k => [k, table[k] * (ALOFT[k] || 0)]));
-    const ids = Object.keys(table).filter(k => table[k] > 0),
-      old = ids.filter(k => !NEWCOMERS[k]),
+    const high = t => (this.node.lift ? Object.fromEntries(Object.keys(t).map(k => [k, t[k] * (ALOFT[k] || 0)])) : t),
+      land = (Regions.defs[this.region] || {}).foes || {},
+      first = high(land),
+      table = high(this.def.foes || {}),
+      ids = Object.keys(table).filter(k => table[k] > 0),
+      old = Object.keys(first).filter(k => first[k] > 0 && !NEWCOMERS[k]),
       from = this.foes_.length,
       purse = this.budget,
-      spots = this.party(this.R0, table, old, x, z, radius);
-    if (old.length === ids.length) return;
-    // The first cast has laid out the room, as it always did. Who really stands there is drawn apart, so that a new creature never moves a wall in a saved world.
+      spots = this.party(this.R0, first, old, x, z, radius);
+    if (old.length === ids.length && !(Climes.of(this.clime) || {}).foes) return;
+    // The first cast has laid out the room, as it always did, and as if it lay in no landscape. Who really stands there is drawn apart, so that a new creature, or a
+    // landscape with folk of its own, never moves a wall in a saved world.
     const left = this.budget;
     this.foes_.length = from;
     this.budget = purse;
-    this.party(new Chance(gmix(this.node.seed, 57 + from)), table, ids, x, z, radius, spots);
+    // (one great one by himself is a better meeting than a pair of small ones, and no harder: in open country he may cost more than there is)
+    this.party(new Chance(gmix(this.node.seed, 57 + from)), table, ids, x, z, radius, spots, !this.wide || purse < 1.3 ? 0 : this.clime ? 1.4 : 0.8);
     this.budget = left;
   }
   // As many as the budget runs to, on the spots given and then on spots of its own
-  party(R, table, ids, x, z, radius, spots = []) {
+  party(R, table, ids, x, z, radius, spots = [], over = 0) {
     const foes = [];
     let left = this.budget,
       last = null;
     for (let i = 0; i < 6 && left > 0.4 && ids.length; i++) {
       const id = R.weigh(ids, k => {
         const c = ENCOUNTER_COST[k] || 1;
-        return c <= left + 0.5 ? table[k] * (k === last ? 0.75 : 1) : 0;
+        return c <= left + 0.5 + (i ? 0 : over) ? table[k] * (k === last ? (over ? 0.4 : 0.75) : i || !over ? 1 : 0.5 + 0.3 * c) : 0;
       });
       if (!id) break;
       last = id;

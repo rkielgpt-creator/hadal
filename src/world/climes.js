@@ -85,6 +85,15 @@ const Clime = {
     if (this.on()) for (const c of M.lay.cells) if (c.sight && !c.deep && !M.at_[c.n] && hypot(c.x - p[0], c.z - p[2]) < this.SIGHT) return c.n;
     return -1;
   },
+  // who may come, where he stands
+  table(region = G.region) {
+    return (region === G.region ? Climes.over(region, this.id) : Regions.defs[region] || {}).foes || {};
+  },
+  // whoever has lived there for long has its dust on him
+  wears(f, o) {
+    const n = World.realm && o.node !== undefined && World.realm.nodes[o.node], c = n && Climes.of(Climes.under(World.realm, n));
+    if (c && c.dust) for (const a of f.acts || [f.act]) if (a) a.tint = (a.tint || [1, 1, 1]).map((v, i) => v * c.dust[i]);
+  },
   // what the landscape is called that he stands in
   name() {
     const c = Climes.of(this.id);

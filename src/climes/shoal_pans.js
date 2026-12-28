@@ -6,6 +6,8 @@
     name: 'The Brine Mirrors',
     packs: ['clm_pans'],
     folk: { plank: 3, stone: 0.6, rope: 1, hull: 0.6, iron: 0.4 },
+    foes: { vigil: 2.6, gleaner: 1.5, chorister: 1.7, hound: 0.5, topman: 0 }, // candles, which the pans show twice; and those who rake up what is left
+    dust: [1.22, 1.2, 1.2],
     fits: q => (q.lo < 1.5 ? 2.4 : q.lo < 4 ? 0.8 : 0.25),
     forms: { open: 3, skerries: 1.4, bowl: 1.2, shelves: 0.9, ridge: 0.6, viaduct: 0.8, stack: 0.4, gorge: 0.3, sink: 0.4, warren: 0.1 },
     relief(F, R) {
