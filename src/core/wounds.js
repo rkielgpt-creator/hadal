@@ -212,12 +212,19 @@ function anJoin(ix, k, p) {
     if (c !== b) p[c] = b;
   }
 }
-function anIslands(ix, k, n, out) {
-  // which closed shell each vertex belongs to
+function anIslands(ix, k, n, out, ring) {
+  // which closed shell each vertex belongs to. Corners in one place hold together
   const p = new Uint32Array(n),
     id = new Int32Array(n).fill(-1);
   for (let i = 0; i < n; i++) p[i] = i;
   anJoin(ix, k, p);
+  if (ring)
+    for (let i = 0; i < n; i++) {
+      if (ring[i] === i) continue;
+      const a = anRoot(p, i),
+        b = anRoot(p, ring[i]);
+      if (a !== b) p[a] = b;
+    }
   let c = 0;
   for (let i = 0; i < n; i++) {
     const r = anRoot(p, i);
@@ -431,6 +438,8 @@ class Anatomy {
     yield;
     this.rehearse();
     yield;
+    this.twins();
+    yield;
     this.islands();
     yield;
     if (n < 60000) this.web();
@@ -477,10 +486,42 @@ class Anatomy {
   islands() {
     if (!this.isl) {
       this.isl = new Uint16Array(this.n);
-      this.ni = anIslands(this.d.ix, this.d.k, this.n, this.isl);
+      this.ni = anIslands(this.d.ix, this.d.k, this.n, this.isl, this.twins());
       this.thick = anThick(this.d.ix, this.d.k, this.pos, this.isl, this.ni);
     }
     return this.isl;
+  }
+  // A painted body is cut apart along the seams of its picture, and a body with sharp edges along those: there one corner is in the list twice, or more often.
+  // ring[i] is the next of those that lie in the same place as i, round and round. hard[i] is 1 where they do not face the same way: pushed along their
+  // normals they would part, and the world behind would shine through the crack, so such corners stay where they are (pressSkin)
+  twins() {
+    if (this.ring) return this.ring;
+    const { n, pos: P, nrm: N } = this,
+      m = (1 << Math.ceil(Math.log2(n * 2 + 2))) - 1,
+      T = new Int32Array(m + 1).fill(-1),
+      G = (this.ring = new Uint32Array(n)),
+      H = (this.hard = new Uint8Array(n));
+    let any = false;
+    for (let i = 0; i < n; i++) {
+      const p = i * 3;
+      let k = (Math.imul((P[p] * 65536) | 0, 0x9e3779b1) ^ Math.imul((P[p + 1] * 65536) | 0, 0x85ebca77) ^ Math.imul((P[p + 2] * 65536) | 0, 0xc2b2ae3d)) >>> 0;
+      G[i] = i;
+      for (k = (k ^ (k >>> 15)) & m; ; k = (k + 1) & m) {
+        const j = T[k];
+        if (j < 0) {
+          T[k] = i;
+          break;
+        }
+        const q = j * 3;
+        if (P[q] !== P[p] || P[q + 1] !== P[p + 1] || P[q + 2] !== P[p + 2]) continue;
+        G[i] = G[j];
+        G[j] = i;
+        if (N[q] * N[p] + N[q + 1] * N[p + 1] + N[q + 2] * N[p + 2] < 15700) H[i] = any = 1; // more than 13 degrees between them
+        break;
+      }
+    }
+    if (any) for (let i = 0; i < n; i++) if (H[i]) for (let t = G[i]; !H[t]; t = G[t]) H[t] = 1;
+    return G;
   }
   // neighbours of each vertex along the skin, for things that run down it
   web() {
@@ -504,6 +545,24 @@ class Anatomy {
       l[w[c]++] = a;
       l[w[c]++] = b;
     }
+    // what lies in the same place has the same neighbours, or blood would stop at every seam of the picture
+    const G = this.twins();
+    let more = 0;
+    for (let i = 0; i < n; i++) for (let t = G[i]; t !== i; t = G[t]) more += o[t + 1] - o[t] + 1;
+    if (!more) return;
+    const O = new Uint32Array(n + 1),
+      M = new l.constructor(l.length + more);
+    let e = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = o[i]; j < o[i + 1]; j++) M[e++] = l[j];
+      for (let t = G[i]; t !== i; t = G[t]) {
+        M[e++] = t;
+        for (let j = o[t]; j < o[t + 1]; j++) M[e++] = l[j];
+      }
+      O[i + 1] = e;
+    }
+    this.wo = O;
+    this.wl = M;
   }
   // now, whatever it costs
   static of(mesh) {
@@ -1381,7 +1440,7 @@ function push8(A, i, d) {
 }
 const gPR = [0, 0];
 // press one wound into the skin: lip, how high its lips stand; dent and dr, how deep and how wide the place is beaten in; R, how far from it to look
-function pressSkin(P, N, n, A, w, lip, dent, dr, R, isl, thick, BX) {
+function pressSkin(P, N, n, A, w, lip, dent, dr, R, isl, thick, BX, hard) {
   const cx = w.c[0],
     cy = w.c[1],
     cz = w.c[2],
@@ -1410,7 +1469,7 @@ function pressSkin(P, N, n, A, w, lip, dent, dr, R, isl, thick, BX) {
     const dx = P[p] - cx,
       dy = P[p + 1] - cy,
       dz = P[p + 2] - cz;
-    if (dx * dx + dy * dy + dz * dz > R2) continue;
+    if (dx * dx + dy * dy + dz * dz > R2 || (hard && hard[i])) continue;
     if (dx * nx + dy * ny + dz * nz < -D - 0.03 || N[p] * nx + N[p + 1] * ny + N[p + 2] * nz < 12) continue;
     const y = dx * tx + dy * ty + dz * tz,
       u = y / L,
@@ -1442,7 +1501,7 @@ function pressWound(h, w) {
   const m = MATTER[w.matter],
     dent = w.dent || 0,
     dr = w.dentR || 0.08;
-  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, w, (m.lip || 0) * (m.metal ? 0.6 : 1.1), dent, dr, max(w.L * 1.35, w.W * 3 + 0.02, dent > 0 ? dr * 1.5 : 0), h.an.isl, h.an.thick, h.an.box);
+  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, w, (m.lip || 0) * (m.metal ? 0.6 : 1.1), dent, dr, max(w.L * 1.35, w.W * 3 + 0.02, dent > 0 ? dr * 1.5 : 0), h.an.isl, h.an.thick, h.an.box, h.an.hard);
   if (gPR[1] >= gPR[0]) h.touched(gPR[0], gPR[1] + 1);
 }
 function scorchSkin(h, bone, c, r, k) {

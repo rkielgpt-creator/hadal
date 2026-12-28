@@ -1,6 +1,8 @@
 // node tools/dry.mjs tests/limbs.js --seed 112
 // Every part an ordinary creature says it can lose does come off, by asking and by real blows, and it goes on fighting without the moves that
 // needed it. A Beast (gleaner, widow, hound) keeps its skeleton elsewhere than a Walker: nothing could be cut from one until this was checked.
+// And the skins of a body are whole: a painted one has its corners twice along the seams of its picture, and those have to be taken for one, or a limb is
+// cut into strips and has no face.
 const check = (ok, why) => {
   if (!ok) throw Error((G.region || 'boot') + ': ' + why);
 };
@@ -14,6 +16,11 @@ const p = G.player,
   out = {};
 const up = async id => {
   const f = await G.spawnFoe(id, { x: p.pos[0] + 1.6, z: p.pos[2] + 1.6, yaw: PI, guest: true, trait: false, seed: 5, ...(id === 'chorister' ? { part: 'tenor' } : {}) });
+  for (const h of Wounds.ready(f)) {
+    const I = h.an.islands(),
+      G2 = h.an.twins();
+    for (let i = 0; i < h.an.n; i++) check(I[i] === I[G2[i]], `${id} is one skin at corner ${i}`);
+  }
   step(4);
   f.maxHp = f.hp = 1e5;
   return f;
