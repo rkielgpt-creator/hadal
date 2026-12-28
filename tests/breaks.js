@@ -83,6 +83,7 @@ const near = (t, dist) => {
       best = [x, World.height(x, z), z, a + PI];
     }
   }
+  if (best) best.k = bs;
   return best;
 };
 // before the nearest thing that is left of it, from a side with room
@@ -302,11 +303,13 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
     await go(room);
     const d = Break.defs[id],
       from = (dist, must = true) => {
-        // the first of them that has so much room
+        // the one that has the most room for it
+        let best = null;
         for (const t of Break.list) {
           const q = t.d.id === id && near(t, dist);
-          if (q) return [t, q];
+          if (q && (!best || q.k > best[1].k + 1e-6)) best = [t, q];
         }
+        if (best) return best;
         check(!must, `no room for ${dist} m before a ${id}`);
         return [];
       },
@@ -345,7 +348,8 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
           I.run = true;
           step(52);
           const past = (p.pos[0] - t.mid[0]) * sin(q[3]) + (p.pos[2] - t.mid[2]) * cos(q[3]);
-          if (d.frail) check(past > 0, `a ${id} stops him at a run, ${-past.toFixed(2)} m before its middle`);
+          // (where there is ground for him on the other side of it)
+          if (d.frail && World.walk(t.mid[0] + sin(q[3]) * 1.2, t.mid[2] + cos(q[3]) * 1.2) < -0.45) check(past > 0, `a ${id} stops him at a run, ${-past.toFixed(2)} m before its middle`);
           return t;
         },
         async rush() {

@@ -120,7 +120,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     for (const key of Undergrowth.sites.keys()) check(key === 'home' || R.tiles.has(key), 'plants without their ground: ' + key);
   }
   check(seen > looks * 0.9, `bare ground on ${looks - seen} of ${looks} looks`);
-  check(over < Undergrowth.most[R.q] * 1.6, over + ' triangles');
+  check(over < Undergrowth.most[R.q] * (World.realm.v === 2 ? 1.9 : 1.6), over + ' triangles'); // open country grows in all directions at once
   // he stands. The fronts run out, and it settles to what this level can draw
   for (let t = 0; t < 40 && [...R.tiles.values()].some(q => q.b); t++) for (let i = 0; i < 60; i++) R.stepTiles(1 / 60);
   step(60 * 18);

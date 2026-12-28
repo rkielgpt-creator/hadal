@@ -154,9 +154,9 @@ class Wilds extends Dresser {
       const R0 = new Chance(gmix(l.seed, this.n.id));
       this.course(l.pts, l.w - 0.2, R0, l.main ? 0.2 : 0.66);
       if (!lamp.length || !much.lamps) continue;
-      for (const { e, x, z, s, dir, side, out, q } of site.F.lampsOf(l)) {
+      for (const { e, x, z, s, dir, side, out, k } of site.F.lampsOf(l)) {
         if (!lat.mine(x, z) || !this.empty(x, z, e.r * s, 0.3) || lat.dist(x, z) > -0.3 || lat.at(x, z) < -0.2 || lat.sample(lat.room, x, z, 99) < 0.6) continue;
-        const yaw = atan2(dir[0], dir[1]) - (side * PI) / 2;
+        const yaw = atan2(dir[0], dir[1]) - (side * PI) / 2, q = new Chance(k);
         if (out) this.put(e, x, z, yaw, { s, lean: 1.42, y: 0.12, role: 'lamp', flames: false });
         else super.stand(e, x, z, yaw + q.rnd(-0.2, 0.2), q, { s, role: 'lamp' });
       }

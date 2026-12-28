@@ -57,7 +57,7 @@ Object.assign(Form.prototype, {
     }
     return l.length ? R0.pick(l) : null;
   },
-  // the lamps beside one of its roads (a Track), as they were meant: {e, x, z, y, s, dir, side, out: it has fallen over}
+  // the lamps beside one of its roads (a Track), as they were meant: {e, x, z, y, s, dir, side, out: it has fallen over, k: a seed of its own}
   lampsOf(l) {
     if (l.lamps) return l.lamps;
     const lamp = KIT.of(this.M.id).role.lamp || [], every = (this.M.def.wilds || {}).lamps === undefined ? 12 : this.M.def.wilds.lamps, out = (l.lamps = []);
@@ -73,7 +73,7 @@ Object.assign(Form.prototype, {
       }
       t += step * q.rnd(0.8, 1.25);
       const p = a[i - 1], b = a[i], s = hypot(b[0] - p[0], b[1] - p[1]) || 1, u = min(1, d / s), dir = [(b[0] - p[0]) / s, (b[1] - p[1]) / s], e = q.pick(lamp), S = q.of(e.s), o = l.w + 0.3 + e.r * S;
-      out.push({ e, x: lerp(p[0], b[0], u) + dir[1] * o * side, z: lerp(p[1], b[1], u) - dir[0] * o * side, y: lerp(p[2], b[2], u), s: S, dir, side, out: !!(e.falls && q.chance(e.falls)), main: !!l.main, q });
+      out.push({ e, x: lerp(p[0], b[0], u) + dir[1] * o * side, z: lerp(p[1], b[1], u) - dir[0] * o * side, y: lerp(p[2], b[2], u), s: S, dir, side, out: !!(e.falls && q.chance(e.falls)), main: !!l.main, k: gmix(l.seed, 900 + k) });
     }
     return out;
   },
