@@ -43,7 +43,7 @@
   // ───── a fight
   const about = (m, d) => m + d * sqrt(-2 * Math.log(1 - dice())) * cos(TAU * dice());
   const fight = () => {
-    const h = p(), L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && (f.roused === undefined || f.roused || dist2(f.pos, h.pos) < 9) && dist2(f.pos, h.pos) < (f.keeper ? 40 : 13)).sort((a, b) => dist2(a.pos, h.pos) - dist2(b.pos, h.pos)), f = L[0]; if (!f) return false;
+    const h = p(); if (h.climb) return false; const L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && (!H.road || f.keeper || abs(f.pos[1] - h.pos[1]) < 2.6) && (f.roused === undefined || f.roused || dist2(f.pos, h.pos) < 9) && dist2(f.pos, h.pos) < (f.keeper ? 40 : 13)).sort((a, b) => dist2(a.pos, h.pos) - dist2(b.pos, h.pos)), f = L[0]; if (!f) return false;
     for (const o of L) { const at = o.state === 'wind' ? o.st : o.ct, hit = o.state === 'wind' ? o.dur : o.state === 'attack' && o.clip && o.clip.hit && (o.clip.hit.find(q => q[0] > o.ct) || [0])[0]; if (!hit) { o._sees = null; continue; } if (o._sees !== o.move + o.clip) { o._sees = o.move + o.clip; o._lead = dice() < skill ? max(0.02, about(0.17, 0.08)) : -1; o._way = dice(); } if (o._lead > 0 && dist2(o.pos, h.pos) < (o.tall ? 7 : 4.2) && hit - at < o._lead && at < hit) { o._lead = -1; if (o._way < 0.25) press('flare'); else { walk(yawOf(h.pos, o.pos) + (dice() < 0.5 ? 1.4 : -1.4)); press('roll'); } return true; } }
     const d = dist2(f.pos, h.pos) - f.r;
     if (h.hp < h.maxHp * 0.4 && h.flask > 0 && (d > 2.6 || dice() < 0.01) && h.state === 'move') return walk(0, 0), press('heal'), true;
@@ -78,6 +78,7 @@
     if (H.dodge > H.t) return walk(H.dodgeA), gets();
     if (!H.calm && fight()) return void gets();
     if (G.useA && G.useA !== H.usedA && dice() < 0.03) { H.usedA = G.useA; H.usedT = H.t; note('use ' + G.useA); return G.use(); } if (H.usedA && H.t - H.usedT > 25) H.usedA = null;
+    if (H.road) { const w = H.road(h); if (w) { if (w.yaw !== undefined) walk(w.yaw, w.mag || 1); else { toward(w.to, 0.5); if (H.lost) walk(yawOf(h.pos, w.to), 1); } return gets(); } }
     if (!H.goal || H.t > H.goalT) { H.goal = wander(); H.goalT = H.t + 40; }
     if (H.goal && toward(H.goal, 1.2, 1)) H.goal = null; if (H.lost && H.t > H.goalT - 32) { H.goal = null; H.lost = 0; }
     gets();
