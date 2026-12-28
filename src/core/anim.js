@@ -943,6 +943,12 @@ const NOBULK = new Bulk();
 // ───── a weight that hangs from a fist by a wire
 // The wire drags in the grip, and the hand gives a little with every jerk. Without both, a lantern whose own swing takes about as long as one of his steps climbs
 // higher with each of them until it goes round over his hand
+const PD_V = [0, 0, 0],
+  PD_J = [0, 0, 0],
+  PD_D = [0, 0, 0],
+  PD_C = [0, 0, 0],
+  PD_N = [0, 0, 0],
+  V_FWD0 = [0, 0, 1]; // what it is worked out in, and straight ahead
 class Pendant {
   // len: from the fist to its foot; belly: where else it is as thick as there, and how thick that is
   constructor(len, belly, thick) {
@@ -975,8 +981,8 @@ class Pendant {
     if (T > 0) {
       const give = lerp(0.55, 0.9, free) / N,
         drag = exp(-lerp(3, 0.6, free) * s),
-        v = vmul(vsub(h, this.h), 1 / T),
-        j = vsub(v, this.v);
+        v = vmulTo(PD_V, vsubTo(PD_V, h, this.h), 1 / T),
+        j = vsubTo(PD_J, v, this.v);
       for (let i = 0; i < N; i++) {
         w[0] -= j[0] * give;
         w[1] -= j[1] * give + 9.8 * s;
@@ -985,28 +991,28 @@ class Pendant {
         const stop = d[1] > 0 && free < 1 ? drag * exp(-30 * d[1] * s) : drag,
           a = vdot(w, d);
         for (let k = 0; k < 3; k++) w[k] = (w[k] - d[k] * a) * stop;
-        d = vnorm(vmad(d, w, s / L));
-        for (const at of [this.belly, L]) {
-          const c = vmad(h, d, at),
-            o = bulk.off(c, this.thick, dirY(0));
+        d = vnormTo(PD_D, vmadTo(PD_D, d, w, s / L));
+        for (let e = 0; e < 2; e++) {
+          const c = vmadTo(PD_C, h, d, e ? L : this.belly),
+            o = bulk.off(c, this.thick, V_FWD0);
           if (o === c) continue;
-          const n = vnorm(vsub(o, c)),
+          const n = vnormTo(PD_N, vsubTo(PD_N, o, c)),
             into = vdot(w, n);
-          d = vnorm(vsub(o, h));
+          d = vnormTo(PD_D, vsubTo(PD_D, o, h));
           if (into < 0) for (let k = 0; k < 3; k++) w[k] -= n[k] * into * 1.2;
         }
         if (h[1] + d[1] * L < floor) {
           const y = clamp((floor - h[1]) / L, -1, 0.95),
             k = sqrt(1 - y * y) / (hyp(d[0], d[2]) || 1);
-          d = d[0] || d[2] ? [d[0] * k, y, d[2] * k] : [sqrt(1 - y * y), y, 0];
+          d = d[0] || d[2] ? vset(PD_D, d[0] * k, y, d[2] * k) : vset(PD_D, sqrt(1 - y * y), y, 0);
           if (w[1] < 0) w[1] = 0;
         }
       }
-      this.v = v;
+      vcopy(this.v, v);
     }
-    this.d = d;
-    this.h = h;
-    return d;
+    // (a copy of the fist's place: whoever holds it may write it in place)
+    this.h = [h[0], h[1], h[2]];
+    return (this.d = [d[0], d[1], d[2]]);
   }
 }
 // ───── an arm with something in its hand
