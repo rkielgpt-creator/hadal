@@ -91,10 +91,42 @@ const Chase = {
   // Where one gets at him from. On a ladder that is its foot, and its head
   spots() {
     const p = G.player, L = p.climb && p.climb.L;
-    if (!L) return [p.pos];
+    if (!L) {
+      const w = this.onWind(p.pos, this.winds());
+      return w ? [w[0].pts[0], w[0].pts[w[0].pts.length - 1]] : [p.pos];
+    }
     const s = sin(L.yaw), c = cos(L.yaw);
     const f = Climbs.line(L, L.y0, 0.7);
     return [[f[0], L.y0, f[1]], [L.x + s * (L.in + 0.35), L.y1, L.z + c * (L.in + 0.35)]];
+  },
+  // Winding stairs are too narrow for metre squares. Each is a way of its own, from the square before its foot to the one at its head
+  winds() {
+    const l = [];
+    for (const L of World.live.values())
+      for (const w of (L.r.decks && L.r.decks.winds) || []) {
+        if (!w.pts) {
+          // along the middle of the treads, a point every half metre or so
+          const m = max(4, Math.round((w.n * abs(w.da) * w.r * 0.62) / 0.55)), at = (a, d, y) => [w.x + sin(a) * d, y, w.z + cos(a) * d];
+          w.pts = Array.from({ length: m + 1 }, (_, i) => at(w.a + (w.da * w.n * i) / m, w.r * 0.62, lerp(w.y0, w.y1, i / m)));
+          w.pts.unshift(at(w.a, w.r + 0.55, w.y0));
+          w.pts.push(at(w.a + w.da * w.n, w.r + 0.55, w.y1));
+        }
+        l.push(w);
+      }
+    return l;
+  },
+  // the stair somebody at p is on, and how far up it: [stair, point], or null
+  onWind(p, W) {
+    for (const w of W) {
+      if (abs(p[0] - w.x) > w.r + 0.2 || abs(p[2] - w.z) > w.r + 0.2 || p[1] < w.y0 + 0.1 || p[1] > w.y1 - 0.1) continue;
+      let best = -1, d = 1.3;
+      w.pts.forEach((q, i) => {
+        const e = hypot(q[0] - p[0], (q[1] - p[1]) * 1.6, q[2] - p[2]);
+        if (e < d) (d = e), (best = i);
+      });
+      if (best >= 0) return [w, best];
+    }
+    return null;
   },
   begin(p) {
     const K = this.spots().map(q => this.node(q)).filter(k => k >= 0);
@@ -102,7 +134,12 @@ const Chase = {
     // it need not look farther than those who ask
     const need = new Set();
     for (const [f, a] of this.asks) f.gone || f.dead || G.time - a[1] > 1.2 ? this.asks.delete(f) : need.add(a[0]);
-    this.job = { to: new Map(K.map(k => [k, [k, 0, 0]])), Q: [K], c: 0, i: 0, at: p.slice(), need, end: this.FAR * 2 };
+    const W = this.winds(), links = new Map();
+    for (const w of W) {
+      w.k = [this.node(w.pts[0]), this.node(w.pts[w.pts.length - 1])];
+      if (w.k[0] >= 0 && w.k[1] >= 0 && w.k[0] !== w.k[1]) for (const e of [0, 1]) links.set(w.k[e], (links.get(w.k[e]) || []).concat([[w.k[1 - e], w, e]]));
+    }
+    this.job = { W, links, to: new Map(K.map(k => [k, [k, 0, 0]])), Q: [K], c: 0, i: 0, at: p.slice(), need, end: this.FAR * 2 };
   },
   // looks at so many more squares. From each, back to those from which one could come here
   work(n) {
@@ -113,7 +150,7 @@ const Chase = {
         J.Q[J.c] = null;
         J.i = 0;
         if (++J.c > J.end || J.c >= J.Q.length) {
-          this.field = { to: J.to, at: J.at, t: G.time };
+          this.field = { to: J.to, at: J.at, t: G.time, W: J.W };
           this.job = null;
           return;
         }
@@ -123,7 +160,13 @@ const Chase = {
       if (me[2] !== J.c) continue;
       n--;
       if (J.need.delete(k) && !J.need.size) J.end = min(J.end, J.c + 8);
-      const a = this.of(k);
+      const a = this.of(k), set = (e, drop, c, w, up) => {
+        const old = J.to.get(e);
+        if (old && old[2] <= c) return;
+        J.to.set(e, [k, drop, c, w, up]);
+        (J.Q[c] = J.Q[c] || []).push(e);
+      };
+      for (const [e, w, up] of J.links.get(k) || []) set(e, 0, J.c + 4 + round(w.pts.length * 1.2), w, up);
       for (let d = 0; d < 4; d++) {
         const x = a.x + (d === 0 ? 1 : d === 1 ? -1 : 0), z = a.z + (d === 2 ? 1 : d === 3 ? -1 : 0), s = this.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4,
           // rails belong to the square on the lower side
@@ -149,10 +192,7 @@ const Chase = {
             drop = dy;
             cost = 5 + round(dy + fallHarm(dy) * 50);
           } else continue;
-          const e = this.key(x, z, m), c = J.c + cost, old = J.to.get(e);
-          if (old && old[2] <= c) continue;
-          J.to.set(e, [k, drop, c]);
-          (J.Q[c] = J.Q[c] || []).push(e);
+          set(this.key(x, z, m), drop, J.c + cost);
         }
       }
     }
@@ -194,12 +234,25 @@ const Chase = {
     const m = f.trail_ || (f.trail_ = { t: random() * 0.2, way: null, none: 0 });
     if ((m.t -= dt) > 0) return m.way;
     m.t = 0.16;
-    if (dist2(f.pos, p) > 34 || this.spots().some(q => this.straight(f.pos, q))) return (m.way = null);
+    const F = this.field, W = F ? F.W : [], his = this.onWind(p, W);
+    if (dist2(f.pos, p) > 34 || (his ? abs(p[1] - f.pos[1]) < 0.7 && this.straight(f.pos, p) : this.spots().some(q => this.straight(f.pos, q)))) return (m.way = null);
     this.asked = G.time;
+    const on = this.onWind(f.pos, W);
+    if (on) {
+      // on a winding stair: up or down it, whichever end is nearer to him
+      const [w, i] = on, both = his && his[0] === w, c = both ? [i - his[1], his[1] - i] : w.k.map(k => (F.to.get(k) || [0, 0, 1e9])[2]), up = c[1] <= c[0] ? 1 : -1, q = w.pts[clamp(i + up * 2, 0, w.pts.length - 1)];
+      if (both && abs(i - his[1]) <= 2) return (m.way = null);
+      this.asks.set(f, [w.k ? w.k[up > 0 ? 1 : 0] : -1, G.time]);
+      return (m.way = min(...c) < 1e9 ? { x: q[0], y: q[1], z: q[2], drop: 0, far: 3, wind: true } : { none: true });
+    }
     let k = this.node(f.pos);
     this.asks.set(f, [k, G.time]);
-    const F = this.field;
     if (!F) return m.way;
+    if (his) {
+      // he is on such a stair, and it stands before one end of it
+      const l = his[0].pts, n = l.length - 1, e = vdist(f.pos, l[0]) < 1.5 ? 1 : vdist(f.pos, l[n]) < 1.5 ? n - 1 : 0;
+      if (e) return (m.way = f.r > 0.75 ? { none: true } : { x: l[e][0], y: l[e][1], z: l[e][2], drop: 0, far: 3, wind: true });
+    }
     const e = F.to.get(k);
     if (!e) {
       m.none += 0.16;
@@ -210,8 +263,14 @@ const Chase = {
     let q = null;
     const far = e[2] / 2;
     for (let i = 0; i < 4; i++) {
-      const [to, drop] = F.to.get(k), o = this.of(to), w = { x: o.x + 0.5, z: o.z + 0.5, y: o.y, drop, far };
+      const [to, drop, , stair, up] = F.to.get(k), o = this.of(to), w = { x: o.x + 0.5, z: o.z + 0.5, y: o.y, drop, far };
       if (to === k) break;
+      if (stair) {
+        // before the foot or the head of a winding stair: on to it, if it is not too broad for that
+        const l = stair.pts, e = up ? l[1] : l[l.length - 2];
+        if (!q) q = f.r > 0.75 ? { none: true } : { x: e[0], y: e[1], z: e[2], drop: 0, far, wind: true };
+        break;
+      }
       if (drop) {
         if (!q) q = w;
         break;
@@ -238,17 +297,18 @@ const Chase = {
     let y = atan2(w.x - f.pos[0], w.z - f.pos[2]);
     // caught on a corner, on the flank of a stair: round it, to one side and then to the other
     const m = f.trail_;
+    if (w.wind) m.round = 0;
     if (m.round > 0) {
       m.round -= dt;
       y += 1.35 * m.side;
       f.stuck = 0;
-    } else if (f.stuck > 0.2) {
+    } else if (f.stuck > 0.2 && !w.wind) {
       m.side = -(m.side || (random() < 0.5 ? 1 : -1));
       m.tries = G.time - (m.last || -9) < 2.5 ? (m.tries || 0) + 1 : 0;
       m.last = G.time;
       m.round = 0.35 + 0.25 * min(m.tries, 4);
     }
-    const run = w.far > 5 ? f.speed.run : lerp(f.speed.walk, f.speed.run, 0.4);
+    const run = w.wind ? min(f.speed.run, f.speed.walk * 1.25) : w.far > 5 ? f.speed.run : lerp(f.speed.walk, f.speed.run, 0.4);
     d.gone = w.far > 52 ? d.gone + dt : 0;
     W.yaw = y;
     W.turn = 1;
