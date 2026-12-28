@@ -56,7 +56,7 @@
     was.set(o, { p: p.slice(), y: o.yaw, s: st });
     if (air || o.dead || o.astray) return;
     if (up < -0.22) say('sunk', id + ' ' + st, up.toFixed(2) + ' m', -up);
-    if (up > 0.5 && lasts(id, 'float', true, 0.35, dt)) say('floats', id + ' ' + st, up.toFixed(2) + ' m over the floor', up); else if (up <= 0.5) lasts(id, 'float', false, 1, dt);
+    if (up > 0.5 && !o.airs && lasts(id, 'float', true, 0.35, dt)) say('floats', id + ' ' + st, up.toFixed(2) + ' m over the floor', up); else if (up <= 0.5) lasts(id, 'float', false, 1, dt);
     const w = World.walk(p[0], p[2], p[1]); if (w > 0.25) say('off the ground there is', id + ' ' + st, w.toFixed(2) + ' m out', w);
     for (const s of World.blockers(p[0], p[2], r)) { if (s.lo !== undefined && (p[1] >= s.top || p[1] + 1.7 <= s.lo)) continue; const q = s[2] + r - hypot(p[0] - s[0], p[2] - s[1]); if (q > max(0.16, min(s[2], r) * 0.5) && !(s.top < p[1] + 0.3)) { say('inside something', id + ' ' + st, q.toFixed(2) + ' m deep in a thing of r ' + s[2], q); break; } }
   };

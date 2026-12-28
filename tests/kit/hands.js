@@ -13,7 +13,7 @@
   const release = () => { H.pressed = H.pressed.filter(q => H.t < q.t || (Input.up(q.a), false)); };
   Object.assign(H, { walk, look, press });
   // ───── the way on foot: a grid of half a metre, only as far as it is asked
-  const open = (x, z, r = 0.44) => { if (World.walk(x, z) > -r * 0.55) return false; if (World.cliffs) { const [u, v] = World.cliffs(x, z, r, World.height(x, z), true); if (hypot(u - x, v - z) > 0.1) return false; } for (const q of World.blockers(x, z, 1)) if (hypot(q[0] - x, q[1] - z) < q[2] + r) return false; for (const b of G.beacons) if (dist2(b.p, [x, 0, z]) < 0.8 + r) return false; return !G.curtains.some(c => c.closed && segD(x, z, c.p[0] - cos(c.yaw) * c.w, c.p[2] + sin(c.yaw) * c.w, c.p[0] + cos(c.yaw) * c.w, c.p[2] - sin(c.yaw) * c.w) < r + 0.3); };
+  const open = (x, z, r = 0.44) => { if (World.walk(x, z) > -r * 0.55) return false; if (World.cliffs) { const [u, v] = World.collide(x, z, r, -1e9, 1e9, World.height(x, z), true, 1.75); if (hypot(u - x, v - z) > 0.12) return false; } for (const q of World.blockers(x, z, 1)) if (hypot(q[0] - x, q[1] - z) < q[2] + r) return false; for (const b of G.beacons) if (dist2(b.p, [x, 0, z]) < 0.8 + r) return false; return !G.curtains.some(c => c.closed && segD(x, z, c.p[0] - cos(c.yaw) * c.w, c.p[2] + sin(c.yaw) * c.w, c.p[0] + cos(c.yaw) * c.w, c.p[2] - sin(c.yaw) * c.w) < r + 0.3); };
   H.open = open;
   // no steeper than somebody can walk (steepest, src/world/levels.js)
   const steep = (x, z, u, v) => abs(World.height(x, z) - World.height(u, v)) > 0.12 + 0.8 * hypot(u - x, v - z);

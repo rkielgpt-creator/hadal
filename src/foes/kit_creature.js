@@ -683,7 +683,8 @@ class Creature extends Foe {
   around(dt) {
     const w = this.want,
       l = hyp(w.x, w.z);
-    if (l < 0.35 || this.astray || (!this.bent && this.stuck < 0.12)) return void (this.bent = 0); // what it can slide along does not hold it up
+    // what it can slide along does not hold it up, and whoever only strolls about looks for another place to go to
+    if (l < 0.35 || this.astray || this.state === 'calm' || (!this.bent && this.stuck < 0.12)) return void (this.bent = 0);
     if ((this.feel = (this.feel || 0) - dt) <= 0) {
       this.feel = 0.11 + random() * 0.04;
       const a = atan2(w.x, w.z),
