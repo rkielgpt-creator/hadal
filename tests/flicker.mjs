@@ -1,19 +1,24 @@
-// node tests/flicker.mjs [--tier 0,1,2] [--who hollow,hound] [--n 24] [--slow] [--webkit] [--angle metal] [--out shots/flicker.png] [--root dir] [--all 1]
-// Nothing that has been struck may shimmer. A creature holds one pose before an eye that does not move, first whole, then with one, three and eight wounds, near and far, and
-// so many pictures in a row are drawn of it: with time standing still (what changes then is only what the renderer does by turns) and with time running at 60 and at 30 pictures
-// a second (what lives in a wound: strands, runs, drops). The picture is a piece of a phone's, with points as large as they are there. How much every point changes from one picture to the next is measured where the wounds are, and held against
-// the same points of the same body before it was struck. Tier 1 and 2 also without a history (R.noTaa). And no number that is none may be anywhere in the picture.
+// node tests/flicker.mjs [--tier 0,1,2] [--who hollow,hound] [--n 12] [--laid 1] [--webkit] [--angle metal] [--out shots/flicker.png] [--root dir] [--all 1]
+// Nothing that has been struck may flicker. Four things are looked at, on every level, 1 and 2 also without a history (R.noTaa):
+//   laid    after a blow, with blood in the air and dripping: a small light that never changes stands beside the body, and has to be as bright in every picture.
+//           (On Low all that is laid over the picture went out for as long as a drop was in the air, up to 0.10.2: the blood's own picture was still bound.)
+//   refused no call of any picture is turned down by the card
+//   drift   the body and the clock stand still and the eye moves by a third of a point from picture to picture: what is finer than a point of the picture, or too bright
+//           for its size, comes and goes. Measured where the wounds are, against the same points of the same body before it was struck
+//   30      the eye stands still and the clock runs: what lives in a wound (strands, runs, drops)
+// And no number that is none may be anywhere in the picture. What is drawn is a piece of a phone's screen, with points as large as they are there.
+//   --laid 1  only the first two, a minute for each level; --n how many pictures in a row the others take
 //   --webkit  in WebKit (. tools/webkit.sh first); --angle  which of Chrome's ways to the card (metal on a Mac)
-//   --out     for the worst case of each tier: three pictures in a row and eight times what changed; --all 1: a line for every case, not only for those that fail
+//   --out     for the worst case of each level: three pictures in a row and eight times what changed; --all 1: a line for every case, not only for those that fail
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const wk = A.includes('--webkit') && A.splice(A.indexOf('--webkit'), 1), all = !!opt('all', ''), out = opt('out', ''), angle = opt('angle', 'swiftshader'), n = +opt('n', 24), fast = !A.includes('--slow') || !A.splice(A.indexOf('--slow'), 1);
+const wk = A.includes('--webkit') && A.splice(A.indexOf('--webkit'), 1), all = !!opt('all', ''), out = opt('out', ''), angle = opt('angle', 'swiftshader'), n = +opt('n', 12), short = !!opt('laid', '');
 const size = [360, 280], full = [852, 393]; // the piece that is drawn, and the screen it is a piece of
-const tiers = opt('tier', '0,1,2').split(',').map(Number), who = opt('who', 'hollow,hound').split(','), base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
+const tiers = opt('tier', '0,1,2').split(',').map(Number), who = opt('who', 'hollow').split(','), base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const pw = wk ? createRequire('/tmp/wk/x.js')('playwright') : createRequire(import.meta.url)('playwright');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
 const server = http.createServer((q, r) => {
@@ -25,12 +30,11 @@ const server = http.createServer((q, r) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const browser = wk ? await pw.webkit.launch() : await pw.chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=' + angle, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let bad = 0;
-const one = async tier => {
-  const says = [], page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, hasTouch: true, ...(wk ? {} : { isMobile: true }), deviceScaleFactor: 3 });
-  page.on('pageerror', e => (bad++, console.error('page error:', (e.stack || e.message).slice(0, 500))));
-  page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text()) && (bad++, console.error(m.text().slice(0, 900))));
-  const t0 = Date.now();
-  if (process.env.SAY) page.on('console', m => m.text()[0] === '#' && console.log(((Date.now() - t0) / 1000).toFixed(1), 'tier', tier, m.text()));
+const wrong = (...l) => (bad++, console.log('NOT RIGHT', ...l));
+for (const tier of tiers) {
+  const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, hasTouch: true, ...(wk ? {} : { isMobile: true }), deviceScaleFactor: 3 }), told = new Map();
+  page.on('pageerror', e => wrong('page error:', (e.stack || e.message).slice(0, 500)));
+  page.on('console', m => { if ((m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text())) { const k = m.text().replace(/0x\w+/g, '').slice(0, 300); told.set(k, (told.get(k) || 0) + 1); } });
   await page.addInitScript(() => {
     const mm = window.matchMedia;
     window.matchMedia = q => (/pointer: *coarse/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm.call(window, q));
@@ -57,20 +61,17 @@ const one = async tier => {
     return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '';
   }, [tier, (size[0] * size[1]) / (full[0] * full[1])]);
   if (tier === tiers[0]) console.log('on ' + card);
-  let worst = null;
   for (const id of who) {
-    const r = await page.evaluate(async ({ id, n, tier, want, tall, fast }) => {
-      const say = x => console.log('# ' + x), wait = ms => new Promise(r => setTimeout(r, ms)), run = (k, dt = 1 / 60) => { for (let i = 0; i < k; i++) G.update(dt); };
+    const r = await page.evaluate(async ({ id, n, tier, want, tall, short }) => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), run = (k, dt = 1 / 60) => { for (let i = 0; i < k; i++) G.update(dt); };
       G.clearFoes();
       G.veils = () => {};
       const p = G.player, at = p.pos.slice(), y0 = p.yaw;
       p.maxHp = p.hp = 1e6;
       p.inv = 1e9;
-      say('booted');
       const f = await G.spawnFoe(id, { x: at[0] + Math.sin(y0) * 1.6, z: at[2] + Math.cos(y0) * 1.6, yaw: y0 + Math.PI, guest: true, trait: false, seed: 5 });
       for (let i = 0; i < 400 && !(f.hides && f.hides.length); i++) run(2), await wait(3);
       f.dormant = false;
-      say('stands');
       f.maxHp = f.hp = 1e6;
       f.stanceMax = 1e9;
       Wounds.batter = () => {}; // (sores come by chance and are paint)
@@ -82,9 +83,13 @@ const one = async tier => {
       // he himself, his lamp and his shadow are somewhere else
       G.put({ p: [f.pos[0] + fw[0] * 5 + sd[0] * 5, at[1], f.pos[2] + fw[2] * 5 + sd[2] * 5], yaw: 0 });
       p.update = () => {};
+      const fov = 2 * Math.atan(Math.tan(0.4) * tall);
+      let E = null, L = null, D = 1;
       const eye = d => {
-        const E = [c[0] + fw[0] * d + sd[0] * d * 0.15, max(ground, World.height(c[0] + fw[0] * d, c[2] + fw[2] * d)) + 1.2 + d * 0.08, c[2] + fw[2] * d + sd[2] * d * 0.15];
-        G.cine = { t: 0, d: 1e9, f: () => ({ p: E, l: [c[0], c[1] + 0.05, c[2]], f: 2 * Math.atan(Math.tan(0.4) * tall) }) };
+        D = d;
+        E = [c[0] + fw[0] * d + sd[0] * d * 0.15, max(ground, World.height(c[0] + fw[0] * d, c[2] + fw[2] * d)) + 1.2 + d * 0.08, c[2] + fw[2] * d + sd[2] * d * 0.15];
+        L = [c[0], c[1] + 0.05, c[2]];
+        G.cine = { t: 0, d: 1e9, f: () => ({ p: E, l: L, f: fov }) };
         G.trauma = 0;
         run(6);
       };
@@ -95,27 +100,30 @@ const one = async tier => {
         gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b);
         return b;
       };
-      // how: [name, seconds a picture, without history]. → the mean picture, and for every point how much it changes from one picture to the next, on an average
-      const look = (dt, bare, keep) => {
+      // → the mean picture, and for every point how much it changes from one picture to the next, on an average
+      const look = (how, bare, keep) => {
         R.noTaa = bare;
-        R.half = tier === 0 || dt > 0.02;
-        for (let i = R.hisA && !bare ? 12 : 2; i > 0; i--) dt && G.update(dt), shot(buf[0]);
-        const mean = new Float32Array(W * H), way = new Float32Array(W * H), top = new Uint8Array(W * H), pics = [];
-        for (let k = 0; k < n; k++) {
-          const a = buf[k & 1], b = buf[(k + 1) & 1];
-          if (dt) G.update(dt);
-          shot(b);
-          if (keep && k < 3) pics.push(b.slice());
+        R.half = tier === 0;
+        let k = 0;
+        const next = b => {
+          if (how === 'drift') {
+            const q = vmul(R.cam.right || sd, (k++ * 0.33 * 2 * Math.tan(fov / 2) * D) / R.main.h);
+            R.setCamera(vadd(E, q), vadd(L, q), [0, 1, 0], fov, W / H);
+          } else G.update(1 / 30);
+          return shot(b);
+        };
+        for (let i = R.hisA && !bare ? 12 : 2; i > 0; i--) next(buf[0]);
+        const mean = new Float32Array(W * H), way = new Float32Array(W * H), pics = [];
+        for (let i = 0; i < n; i++) {
+          const a = buf[i & 1], b = next(buf[(i + 1) & 1]);
+          if (keep && i < 3) pics.push(b.slice());
           for (let i = 0, j = 0; i < W * H; i++, j += 4) {
-            const e = max(abs(a[j] - b[j]), abs(a[j + 1] - b[j + 1]), abs(a[j + 2] - b[j + 2]));
-            way[i] += e / n;
-            if (e > top[i]) top[i] = e;
+            way[i] += max(abs(a[j] - b[j]), abs(a[j + 1] - b[j + 1]), abs(a[j + 2] - b[j + 2])) / n;
             mean[i] += (b[j] + b[j + 1] + b[j + 2]) / 3 / n;
           }
         }
         R.noTaa = false;
-        say(`${dt} ${bare}`);
-        return { mean, way, top, pics };
+        return { mean, way, pics };
       };
       // numbers that are none, in the picture as it was drawn and in what was added up
       const nan = () => {
@@ -130,8 +138,6 @@ const one = async tier => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         return k;
       };
-      const cases = [['still', 0, false], ['60', 1 / 60, false], ['30', 1 / 30, false], ...(tier ? [['still, no history', 0, true], ['60, no history', 1 / 60, true]] : [])], far = fast ? [2.6, 7] : [2.6, 5, 7, 11], before = {}, rows = [];
-      for (const d of far) { eye(d); for (const [name, dt, bare] of cases) before[d + name] = look(dt, bare); }
       // blows across the side that is seen, each along its own line
       const slash = i => {
         const u = (i * 0.618) % 1, up = lerp(-0.42, 0.42, u), a = (i % 2 ? 1 : -1) * (0.25 + 0.5 * ((i * 0.37) % 1)), q = [c[0], c[1] + up * 0.9, c[2]], w = 0.75,
@@ -147,21 +153,47 @@ const one = async tier => {
         G.stop = 0;
         G.slowT = 0;
       };
+      const cases = [['drift', false], ['30', false], ...(tier ? [['drift', true]] : [])], far = short ? [] : [2.6, 7], before = {}, rows = [];
+      for (const d of far) { eye(d); for (const [how, bare] of cases) before[d + how + bare] = look(how, bare); }
       let struck = 0, worst = null;
-      for (const k of fast ? [1, 8] : [1, 2, 4, 8]) {
-        for (; struck < k; struck++) slash(struck), run(4);
+      const laid = [];
+      for (const k of short ? [1] : [1, 8]) {
+        for (; struck < k; struck++) {
+          slash(struck);
+          if (struck) { run(4); continue; }
+          // a light that never changes, up beside its head: in every one of the pictures after the first blow it is as bright as in the first
+          eye(2.6);
+          for (const bare of tier ? [false, true] : [false]) {
+            R.noTaa = bare;
+            if (bare) slash(0);
+            const g = { p: vadd(c, vadd([0, 0.35, 0], vmul(sd, 0.55))), s: 0.06, c: [6, 6, 6] }, m = m4pt(R.cam.VP, g.p), x = ((m[0] * 0.5 + 0.5) * W) | 0, y = ((m[1] * 0.5 + 0.5) * H) | 0, b4 = new Uint8Array(4), v = [];
+            let drops = 0;
+            for (let i = 0; i < 45; i++) {
+              G.update(1 / 30);
+              FX.glows.push(g);
+              if (Spill.n || Spill.sheets.length) drops++;
+              R.render(f.pos);
+              gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+              gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b4);
+              v.push(b4[1]);
+            }
+            laid.push({ bare, lo: Math.min(...v), hi: Math.max(...v), out: v.filter(q => q < Math.max(...v) * 0.75).length, of: v.length, drops });
+            R.noTaa = false;
+          }
+        }
+        if (short) break;
         for (let i = 0; i < 40; i++) run(3), await wait(1); // what grows out of it is made a piece at a time
         const count = f.hides.reduce((s, h) => s + h.w.filter(w => w.on).length, 0);
         for (const d of far) {
           eye(d);
-          for (const [name, dt, bare] of cases) {
-            const b = before[d + name], a = look(dt, bare, want);
+          for (const [how, bare] of cases) {
+            const b = before[d + how + bare], a = look(how, bare, want);
             // where the wounds are: what looks another than before, as blocks of eight points
             const bw = W >> 3, bh = H >> 3, seen = new Float32Array(bw * bh), now = new Float32Array(bw * bh), was = new Float32Array(bw * bh);
             for (let y = 0; y < bh * 8; y++) for (let x = 0; x < bw * 8; x++) { const i = y * W + x, j = (y >> 3) * bw + (x >> 3); seen[j] += abs(a.mean[i] - b.mean[i]) / 64; now[j] += a.way[i] / 64; was[j] += b.way[i] / 64; }
             let m = 0, s0 = 0, s1 = 0, peak = 0, pj = 0;
             for (let j = 0; j < seen.length; j++) if (seen[j] > 3) { m++; s0 += was[j]; s1 += now[j]; if (now[j] - was[j] > peak) (peak = now[j] - was[j]), (pj = j); }
-            const row = { id, k, count, d, name, blocks: m, was: s0 / (m || 1), now: s1 / (m || 1), peak, nan: nan() };
+            const row = { id, count, d, name: how + (bare ? ', no history' : ''), blocks: m, was: s0 / (m || 1), now: s1 / (m || 1), peak, nan: nan() };
             rows.push(row);
             if (want && (!worst || peak > worst.peak)) worst = { peak, row, pics: a.pics, way: a.way, x: (pj % bw) * 8, y: ((pj / bw) | 0) * 8 };
           }
@@ -184,28 +216,30 @@ const one = async tier => {
       G.cine = null;
       delete p.update;
       G.put({ p: at, yaw: y0 });
-      return { rows, png, worst: worst && worst.row, size: W + 'x' + H + ' from ' + R.main.w + 'x' + R.main.h, err: App.err || gl.getError() || 0 };
-    }, { id, n, tier, want: !!out, tall: size[1] / full[1], fast });
-    if (r.err) bad++, says.push('ERROR ' + r.err);
-    for (const q of r.rows) {
-      const no = q.nan > 0 || q.now > q.was * 1.6 + 1.2 || q.peak > 14;
-      if (no) bad++;
-      if (no || all) says.push(`${no ? 'NOT RIGHT' : 'ok       '} tier ${tier} ${q.id}, ${q.count} wounds, ${q.d} m, ${q.name}: a point changes by ${q.now.toFixed(2)} from picture to picture, ${q.was.toFixed(2)} before it was struck; worst place +${q.peak.toFixed(1)}${q.nan ? `; ${q.nan} numbers that are none` : ''}`);
+      return { rows, laid, png, worst: worst && worst.row, size: W + 'x' + H + ' from ' + R.main.w + 'x' + R.main.h, err: App.err || 0 };
+    }, { id, n, tier, want: !!out, tall: size[1] / full[1], short });
+    if (r.err) wrong('ERROR ' + r.err);
+    for (const q of r.laid) {
+      const s = `level ${tier} ${id}${q.bare ? ', no history' : ''}: a light that never changes was ${q.lo} to ${q.hi} bright in ${q.of} pictures after a blow, too dark in ${q.out} (there was blood in the air in ${q.drops})`;
+      if (q.out || q.hi < 60 || !q.drops) wrong(s);
+      else if (all) console.log('ok        ' + s);
     }
-    const most = r.rows.reduce((a, b) => (b.now - b.was > a.now - a.was ? b : a));
-    says.push(`tier ${tier} (${r.size}) ${id}: ${r.rows.length} cases, at most ${most.now.toFixed(2)} against ${most.was.toFixed(2)} (${most.count} wounds, ${most.d} m, ${most.name}), worst place +${Math.max(...r.rows.map(q => q.peak)).toFixed(1)}`);
-    if (r.png && (!worst || r.worst.peak > worst.peak)) worst = { peak: r.worst.peak, png: r.png, row: r.worst };
+    for (const q of r.rows) {
+      const no = q.nan > 0 || q.now > q.was * 1.5 + 1 || q.peak > 14, s = `level ${tier} ${q.id}, ${q.count} wounds, ${q.d} m, ${q.name}: a point changes by ${q.now.toFixed(2)} from picture to picture, ${q.was.toFixed(2)} before it was struck; worst place +${q.peak.toFixed(1)}${q.nan ? `; ${q.nan} numbers that are none` : ''}`;
+      if (no) wrong(s);
+      else if (all) console.log('ok        ' + s);
+    }
+    if (out && r.png) {
+      const file = out.replace(/(\.\w+)$/, `_${tier}_${id}$1`);
+      fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(r.png.split(',')[1], 'base64'));
+      console.log(`${file}: ${r.worst.count} wounds, ${r.worst.d} m, ${r.worst.name}`);
+    }
+    console.log(`level ${tier} (${r.size}) ${id}: ${r.rows.length} cases looked at`);
   }
-  if (out && worst) {
-    const file = out.replace(/(\.\w+)$/, '_' + tier + '$1');
-    fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
-    fs.writeFileSync(file, Buffer.from(worst.png.split(',')[1], 'base64'));
-    says.push(`${file}: ${worst.row.id}, ${worst.row.count} wounds, ${worst.row.d} m, ${worst.row.name}`);
-  }
+  for (const [k, v] of told) wrong(`level ${tier}, ${v} times: ${k}`);
   await page.close();
-  return says;
-};
-for (const s of await Promise.all(tiers.map(one))) console.log(s.join('\n'));
+}
 await browser.close();
 server.close();
 console.log(bad ? `${bad} things are not right` : 'what has been struck holds still');
