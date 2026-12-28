@@ -46,6 +46,7 @@ class Program {
   constructor(name, vs, fs, defs = '') {
     this.name = name;
     Program.by[name] = this;
+    if (window.TWINS) this.made = [vs, fs, defs]; // tools/twins.mjs draws the same with other shaders
     const d = defs
       ? defs
           .split(' ')

@@ -69,10 +69,15 @@ float visAt(vec3 p){float a=texture(uVis,clamp((p-uVLo)/uVSz,.01,.99)).r;if(uVis
 // dynamic array indexing and a trigonometric call for each shadow tap.
 // moving: the map of the moving things is kept as a page cut out of the whole (ShadowGrid). The tap is worked out where it always
 // was, then carried on to the page.
-function shadowTaps(n, spiral, moving) {
+// between: only those of them
+function shadowTaps(n, spiral, moving, between = [0, n]) {
   return Array.from({ length: n }, (_, i) => {
+    if (i < between[0] || i >= between[1]) return '';
     const a = Math.fround(i * Math.fround(spiral ? 2.39996 : 1.5708)), r = spiral ? Math.sqrt((i + 0.5) / n) : 1.5;
     const v = 'vec2(' + (r * Math.cos(a)).toFixed(10) + ',' + (r * Math.sin(a)).toFixed(10) + ')';
+    // four of them: two far out on either side of the middle, and two nearer to it across. If the first two agree the others would say the same, and are not asked
+    const four = i < 2 ? [0.9, 0] : [0, 0.52], q = i & 1 ? -1 : 1;
+    if (n === 4 && spiral) return 'r+=texture(tex,vec3(' + (moving ? '(s.xy+' : 's.xy+') + `vec2(${(four[0] * q).toFixed(2)},${(four[1] * q).toFixed(2)})` + (moving ? '*spin-uPage.xy)*uPage.z' : '*spin') + ',s.z));';
     return 'r+=texture(tex,vec3(' + (moving ? '(s.xy+' + v + '*spin-uPage.xy)*uPage.z' : 's.xy+' + v + '*spin') + ',s.z));';
   }).join('\n');
 }
@@ -99,7 +104,9 @@ float shadowDisk(sampler2DShadow tex,vec3 s,mat2 spin){
  ${shadowTaps(8,true)}
  return r*.125;
  #else
- ${shadowTaps(4,true)}
+ ${shadowTaps(4,true,false,[0,2])}
+ if(r<.004||r>1.996)return r*.5;
+ ${shadowTaps(4,true,false,[2,4])}
  return r*.25;
  #endif
 }
@@ -117,7 +124,9 @@ float movingDisk(sampler2DShadow tex,vec3 s,mat2 spin){
  ${shadowTaps(8,true,true)}
  return r*.125;
  #else
- ${shadowTaps(4,true,true)}
+ ${shadowTaps(4,true,true,[0,2])}
+ if(r<.004||r>1.996)return r*.5;
+ ${shadowTaps(4,true,true,[2,4])}
  return r*.25;
  #endif
 }
@@ -881,8 +890,10 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize
  #else
  const int K=4;vec2 D[4]=vec2[4](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1));
  #endif
- float z=texture(uZ,su).r;vec2 zo=vec2(0.);
- for(int i=0;i<K;i++){vec4 t=texture(uC,su+D[i]*px);vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;if(i<4){float q=texture(uZ,su+D[i]*px).r;if(q<z){z=q;zo=D[i]*px;la=t.a;}}}
+ float z=texture(uZ,su).r,al[4],ha=la;vec2 zo=vec2(0.);
+ for(int i=0;i<K;i++){vec4 t=texture(uC,su+D[i]*px);vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);ha=max(ha,t.a);if(i<4)al[i]=t.a;e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;}
+ // whose movement is it, at an edge? That of whatever is nearest. Where all of it is of one colour there is no edge that could be seen, and nobody asks how far away it lies
+ vec3 flat_=hi-lo;if(ha!=own||max(flat_.x,max(flat_.y,flat_.z))>.012)for(int i=0;i<4;i++){float q=texture(uZ,su+D[i]*px).r;if(q<z){z=q;zo=D[i]*px;la=al[i];}}
  float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));cur/=ws;
  int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(SOFT,0.);return;}
  vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;

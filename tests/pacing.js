@@ -113,10 +113,11 @@ const run = (hz, s, S, C, last = 5) => {
 const cost = (ms, s) => ms * (0.36 + 0.64 * s.px) * (s.eco ? 0.95 : 1);
 const auto = (hz, fps = 1, hold = 0) => {
   Opt.set('fps', fps); Opt.set('hold', hold); Opt.set('q', 'auto'); App.setPx(1); fresh(); main = free = now; tells = [];
-  Governor.strong = false; Governor.key = ''; Governor.fails = 0; Governor.failT = -1e9; Governor.triedT = -1e9; Governor.warm = 0;
+  Governor.strong = false; Governor.more = 1; Governor.key = ''; Governor.fails = 0; Governor.failT = -1e9; Governor.triedT = -1e9; Governor.warm = 0;
   turn(hz, 1); Governor.again(); turn(hz, 4);
 };
 const whole = (r, why) => check(r.least === 1 && r.at === 0 && r.n === 0, why + ': ' + JSON.stringify(r));
+const whole2 = (r, why) => check(r.at === 0 && r.n === 0 && r.px > 1, why + ': ' + JSON.stringify(r));
 const every = (k, a, b) => { let i = 0; return () => (++i % k === 0 ? b : a); };
 let r2;
 // script that stumbles: one picture in ten takes 30 ms, and twice a minute something takes half a second. The card has nothing to do with it
@@ -200,7 +201,14 @@ whole(run(120, 300, every(9, 4, 28), s => 15.5), 'Rich on a strong card');
 App.setPx(1);
 // what the title says about a card, before play begins
 auto(60); const q0 = window.FORCE_Q; window.FORCE_Q = undefined;
-for (const [ms, every_, px] of [[5, 1, 1], [13, 1, 1], [18, 2, 1], [30, 2, 1]]) { Governor.again(); Governor.weigh(ms); check(App.every === every_ && Governor.now.px === px, `${ms} ms for the title: ` + JSON.stringify([App.every, Governor.now])); }
+for (const [ms, every_, px] of [[5, 1, 1.3], [13, 1, 1], [18, 2, 1], [30, 2, 1]]) { Governor.again(); Governor.weigh(ms); check(App.every === every_ && Governor.now.px === px, `${ms} ms for the title: ` + JSON.stringify([App.every, Governor.now])); }
+// a phone with power to spare draws more points than its level asks for. If it is too much for it after all that goes first, and nothing else has to
+for (const [ms, more] of [[2.5, 1.6], [3.5, 1.6], [4.5, 1.5], [5.5, 1.1], [7, 1]]) { Governor.weigh(ms); check(abs(Governor.more - more) < 0.01 && Governor.now.px === more && Governor.at === 0, `${ms} ms for the title, more points: ` + Governor.more); }
+Governor.weigh(3); fresh(); turn(60, 4);
+whole2(run(60, 300, every(20, 3, 25), s => cost(7, s)), 'a strong phone did not keep what it can draw');
+r = out.more = run(60, 200, () => 4, s => cost(15.5, s), 10);
+check(r.least === 1 && r.px === 1 && r.every === 1 && r.fps > 58, 'more points than it can draw: ' + JSON.stringify(r));
+Governor.more = 1;
 window.FORCE_Q = q0; Governor.again();
 // ── the clocks themselves: a query is read back, nonsense is not believed, and a fence is asked until it answers
 const held = App.frame;
