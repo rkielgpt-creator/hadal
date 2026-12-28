@@ -343,9 +343,9 @@ class CarveMesh {
         this.own();
         const M = this.more,
           p = Program.cur;
-        if (!M.length || !p || !p.u || !p.u.uLo) return;
+        if (!M.length || !p || !p.u || !p.u.uBox) return;
         for (const m of M) {
-          p.set('uLo', m.lo).set('uExt', m.ext);
+          R.mesh(p, m);
           if (p.u.uPicOn) m.pic ? p.set('uPic', m.pic).set('uPicOn', 1) : p.set('uPicOn', 0);
           m.own();
         }

@@ -89,15 +89,12 @@ const Skyline = {
       lit = this.move(R.t),
       lod = coarse ? 1 : 0;
     R.common(p, eye);
+    R.mesh(p, m);
     p.set('uVP', VP)
-      .set('uLo', m.lo)
-      .set('uExt', m.ext)
       .set('uAt', eye[0] + (this.home[0] - eye[0]) * k, 0, eye[2] + (this.home[1] - eye[2]) * k, SKYLINE.deep)
       .set('uTurn', cos(this.yaw), sin(this.yaw), 1 / SKYLINE.wide, this.gone)
       .set('uFly', this.at)
       .set('uOn', this.on)
-      .set('uAmbU', R.ambU)
-      .set('uAmbD', R.ambD)
       .set('uHaze', this.haze)
       .set('uK', R.skyK);
     // the slices of it that are in view, and 9 degrees more, because a triangle belongs to the slice that its middle is in. What lies side by side goes in one draw; the last is the lamp

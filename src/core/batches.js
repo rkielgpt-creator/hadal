@@ -50,11 +50,11 @@ const Batches = {
   },
   free(I) {
     this.lists.delete(I.vao);
-    for (const p of [I.view, I.middle, I.coarse, I.mirror, I.light, I.light2, I.way]) if (p) {
+    for (const p of [I.view, I.middle, I.coarse, I.sketch, I.speck, I.mirror, I.mirror3, I.mirror4, I.light, I.light2, I.way]) if (p) {
       gl.deleteVertexArray(p.vao);
       gl.deleteBuffer(p.buf);
     }
-    I.source = I.boxes = I.size = I.level = I.hidden = I.view = I.middle = I.coarse = I.mirror = I.light = I.light2 = I.way = null;
+    I.source = I.boxes = I.size = I.level = I.hidden = I.view = I.middle = I.coarse = I.sketch = I.speck = I.mirror = I.mirror3 = I.mirror4 = I.light = I.light2 = I.way = null;
   },
   // Instance i of static s is hidden (on, the default) or shown again (on = false) in every view: the eye's, the mirror's and both
   // lights'. The lists leave it out, and where a cluster is still drawn whole (while its tile becomes, or with too many props for a
@@ -109,6 +109,8 @@ const Batches = {
   ids: new Float64Array(128),
   ids2: new Float64Array(128),
   ids3: new Float64Array(128),
+  ids4: new Float64Array(128),
+  ids5: new Float64Array(128),
   jobs: [], // what stands in the eye's way in this picture (R.way), mesh by mesh: { list, start, end, first, ids, count }, and how many of them there are
   barred: 0,
   found: new Float64Array(128),
@@ -116,8 +118,17 @@ const Batches = {
   data: new Float32Array(128 * 16),
   // s alone, whole, by the distance of its cluster: for what has no list here
   whole(s, mirror, lk) {
-    const lod = s.vao2 && (mirror || s.d > (s.lod || 24) * lk) ? 1 : 0;
+    const lod = s.vao2 ? s.mesh.has(mirror ? 4 : s.d > (s.lod || 24) * lk ? 1 : 0) : 0;
     s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
+  },
+  // How far a version may stray from the mesh, in pixels of the picture, before the next finer one takes its place: at that distance nobody can tell the two apart
+  STRAY: 0.62,
+  STRAY_MIRROR: 5,
+  // …and from how many metres on that is so for an error of e metres, px pixels to the metre at one metre. What the water between greys may stray farther
+  reach(e, px, stray) {
+    const E = (e * px) / stray,
+      f = R.fogD || 0.02;
+    return (sqrt(1 + 4 * f * E) - 1) / (2 * f);
   },
   // E: the eye of this pass, px: how many pixels a metre covers at one metre from it.
   // Neighbours of one mesh go out together, in one draw for each level of detail. A prop takes its level by its own distance, measured to the
@@ -132,9 +143,16 @@ const Batches = {
       return start;
     }
     const sway = s.kind === 'sway' ? abs(R.sway[1]) : 0, k2 = s.mesh.k2, far = s.far || 0,
-      ex = E[0], ey = E[1], ez = E[2], k3 = s.mesh.k3, half = k3 ? this.MIDDLE : 1, lacks = s.mesh.lacks, hold = this.HOLD,
-      reach = q => !k2 ? 1e9 : mirror ? -1 : !lacks ? (q.lod || 24) * lk : q.d > (q.lod || 24) * lk ? -1 : 1e9;
-    let all = 0, end = start, I = first, from = reach(s), n1 = 0, n2 = 0, job = null;
+      ex = E[0], ey = E[1], ez = E[2], k3 = s.mesh.k3, k4 = s.mesh.k4, k5 = s.mesh.k5, lacks = s.mesh.lacks, hold = this.HOLD, err = s.mesh.err,
+      // from which distance on each version will do, for one of the model's own size: by how far it strays, where that is known, and never later than its lod says
+      stray = mirror ? this.STRAY_MIRROR : this.STRAY, less = min(1, lk),
+      far4 = k4 ? this.reach(err[2], px, stray) * less : 1e9,
+      far5 = k5 ? this.reach(err[3], px, stray) * less : 1e9,
+      near2 = err && k2 ? this.reach(err[0], px, stray) * less : 1e9,
+      near3 = err && err[1] ? this.reach(err[1], px, stray) * less : 1e9,
+      reach = q => (!k2 ? 1e9 : mirror ? -1 : lacks && !err ? (q.d > (q.lod || 24) * lk ? -1 : 1e9) : min(near2, (q.lod || 24) * lk));
+    const land = !mirror && Ridge.on;
+    let all = 0, end = start, I = first, from = reach(s), n1 = 0, n2 = 0, n4 = 0, n5 = 0, job = null;
     for (;;) {
       const source = I.source, B = I.boxes, Z = I.size, L = I.level, H = I.off ? I.hidden : null;
       for (let i = 0; i < I.n; i++) {
@@ -143,11 +161,12 @@ const Batches = {
         // VS_MAIN adds the current, free ends and leaf flutter in world space.
         const pad = sway ? sway * (2.25 + 1.4 * abs(source[at + 14])) : 0;
         if (!this.visible(pl, B, k, pad)) continue;
+        if (land && Ridge.hides(B[k], B[k + 1], B[k + 2], B[k + 3] + pad, B[k + 4], B[k + 5] + pad)) continue;
         // uFar has shrunk it to a point by here
         if (far && hypot(source[at + 3] - ex, source[at + 11] - ez) >= far) continue;
         const d = hypot(max(0, abs(B[k] - ex) - B[k + 3]), max(0, abs(B[k + 1] - ey) - B[k + 4]), max(0, abs(B[k + 2] - ez) - B[k + 5]));
-        // less than two pixels across
-        if (hypot(B[k + 3], B[k + 4], B[k + 5]) * px < d) continue;
+        // less than two pixels across (in the mirror eight: there everything is stirred)
+        if (hypot(B[k + 3], B[k + 4], B[k + 5]) * px < (mirror ? d * 4 : d)) continue;
         if (d < near && (d < 1.3 || this.bars(B, k, ex, ey, ez))) {
           if (!job) {
             job = this.jobs[this.barred] || (this.jobs[this.barred] = { list: null, start: 0, end: 0, first: null, ids: new Float64Array(128), count: 0 });
@@ -157,13 +176,16 @@ const Batches = {
           job.ids[job.count++] = I.first + i;
           continue;
         }
-        let l = 1; // as in Mesh.draw: 0 fine, 1 coarse, 2 between them
+        let l = 1; // as in Mesh.draw: 0 fine, 1 coarse, 2 between them, 3 far, 4 farther
         if (!mirror) {
-          const own = from * Z[i], was = L[i];
-          L[i] = l = d > (was === 1 ? own * hold : own) ? 1 : d > (was ? own * half * hold : own * half) ? 2 : 0;
-        } else if (!k2) l = 0;
+          const z = Z[i], own = from * z, was = L[i], h = was ? hold : 1;
+          l = d > far5 * z * (was === 4 ? hold : 1) ? 4 : d > far4 * z * (was >= 3 ? hold : 1) ? 3 : d > own * (was === 1 || was >= 3 ? hold : 1) ? 1 : k3 && d > min(own * this.MIDDLE, near3 * z) * h ? 2 : 0;
+          L[i] = l;
+        } else l = k5 && d > far5 * Z[i] ? 4 : k4 && d > far4 * Z[i] ? 3 : k2 ? 1 : 0;
         if (l === 1) n1++;
-        else if (l) n2++;
+        else if (l === 2) n2++;
+        else if (l === 3) n4++;
+        else if (l) n5++;
         this.as[all] = l;
         this.found[all++] = I.first + i;
       }
@@ -182,8 +204,20 @@ const Batches = {
       job.first = first;
     }
     // the level in which those found coarse and those found between go out: a few small ones are not worth a draw of their own
-    let coarse = 1, middle = 2;
-    const n0 = all - n1 - n2, k = s.mesh.k;
+    let coarse = 1, middle = 2, sketch = 3;
+    const n0 = all - n1 - n2 - n4 - n5, k = s.mesh.k;
+    let speck = 4;
+    if (n5 && n4 && n5 * (k4 - k5) < this.CALL) {
+      speck = 3;
+      n4 += n5;
+    } else if (n5 && !n4 && n1 && n5 * (k2 - k5) < this.CALL) {
+      speck = 1;
+      n1 += n5;
+    }
+    if (n4 && n1 && n4 * (k2 - k4) < this.CALL) {
+      sketch = 1;
+      n1 += n4;
+    } else if (n4 && !n1 && !n2 && n0 && n4 * (k - k4) < this.CALL) sketch = 0;
     if (n1 && n2 && n1 * (k3 - k2) < this.CALL) {
       coarse = 2;
       n2 += n1;
@@ -193,10 +227,16 @@ const Batches = {
       if (coarse === 2) coarse = 0;
     }
     if (n1 && n0 && coarse === 1 && !(n2 && middle) && n1 * (k - k2) < this.CALL) coarse = 0;
-    let count = 0, count2 = 0, count3 = 0;
+    let count = 0, count2 = 0, count3 = 0, count4 = 0, count5 = 0;
     for (let i = 0; i < all; i++) {
-      const l = this.as[i] === 1 ? coarse : this.as[i] ? middle : 0;
-      if (l === 1) this.ids2[count2++] = this.found[i];
+      let l = this.as[i];
+      if (l === 4) l = speck;
+      if (l === 3) l = sketch;
+      if (l === 2) l = middle;
+      else if (l === 1) l = coarse;
+      if (l === 4) this.ids5[count5++] = this.found[i];
+      else if (l === 3) this.ids4[count4++] = this.found[i];
+      else if (l === 1) this.ids2[count2++] = this.found[i];
       else if (l) this.ids3[count3++] = this.found[i];
       else this.ids[count++] = this.found[i];
     }
@@ -204,6 +244,8 @@ const Batches = {
     if (count) this.send(list, start, end, first, 'view', this.ids, count, 0, one);
     if (count3) this.send(list, start, end, first, 'middle', this.ids3, count3, 2, one);
     if (count2) this.send(list, start, end, first, mirror ? 'mirror' : 'coarse', this.ids2, count2, 1, one);
+    if (count4) this.send(list, start, end, first, mirror ? 'mirror3' : 'sketch', this.ids4, count4, 3, one);
+    if (count5) this.send(list, start, end, first, mirror ? 'mirror4' : 'speck', this.ids5, count5, 4, one);
     return end;
   },
   // The sea's shadow map (R.castSome): the props of one mesh from list[start] on, whatever clusters they stand in, in two draws at most.
@@ -213,7 +255,8 @@ const Batches = {
   cast(list, start, pl, c, near, texel) {
     const s = list[start], first = this.lists.get(s.vao), k2 = s.mesh.k2;
     if (!first || first.n !== s.n || first.n > this.ids.length) {
-      s.mesh.draw(s.far_ ? s.vao2 : s.vao, s.n, s.far_);
+      const l = s.far_ ? s.mesh.has(1) : 0;
+      s.mesh.draw(l ? s.vao2 : s.vao, s.n, l);
       return start;
     }
     let count = 0, count2 = 0, end = start, I = first;

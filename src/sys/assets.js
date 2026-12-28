@@ -33,13 +33,15 @@ const Assets = {
       yield Files.wait(2);
       ({ meta, bin } = yield* Files.pack(k.name));
     }
+    const light = (meta['~thin'] || { of: {} }).of;
     for (const n in meta) {
       if (k.off) return;
-      if (n.endsWith('.half')) continue; // the picture before it, at half the size: Files.pack has chosen between them
+      if (n[0] === '~' || n.endsWith('.half')) continue; // the picture before it, at half the size: Files.pack has chosen between them
       const m = meta[n];
       let v = m;
       if (m && m.v && m.len) {
         const d = yield* meshSteps(bin, m);
+        if (light[n]) yield* Thin.fit(d, light[n], bin);
         if (k.off) return;
         v = new Mesh(d);
       } else if (m && m.jpg) {
