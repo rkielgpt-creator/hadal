@@ -79,9 +79,22 @@ World.chart = function (id = this.region) {
 // A country is drawn as land: its shore, its cliffs and heights, the roads and bridges, and what each piece of it is called.
 World.countryChart = function (realm, id) {
   const D = { name: realm.def.name, sub: realm.def.sub, region: id, bounds: [Infinity, Infinity, -Infinity, -Infinity], rooms: [], ways: [], open: [], marks: [], seals: [], titles: [], country: true },
-    box = D.bounds, stamp = [realm.seed];
+    box = D.bounds, stamp = [realm.seed], base = realm.nodes[0]?.kind === 'base' ? realm.nodes[0] : null;
+  if (base) {
+    // ground made by hand lies before it, as far as he has been, and the gate between the two
+    const S = Chart.shoal(), o = base.doors[0], next = realm.nodes[o.to], joined = next?.seen || next?.been, shut = this.shut(base);
+    S.bounds.forEach((v, i) => (box[i] = v));
+    Object.assign(D, { walk: S.walk, bakedBounds: S.bounds.slice(), rooms: S.rooms.map(r => ({ ...r, id: 'base.' + r.id })), marks: S.marks, open: S.open });
+    stamp.push(...S.bounds, joined ? 1 : 0);
+    if (shut) D.seals.push(o);
+    if (joined || (S.bounds[3] >= 108 && !shut)) {
+      D.ways.push({ line: [[o.x, o.z], [o.ex, o.ez]], w: o.w });
+      (box[2] = max(box[2], o.ex + o.w)), (box[3] = max(box[3], o.ez + o.w));
+      if (!joined) D.open.push({ x: o.ex, z: o.ez, yaw: o.yaw, room: 0, door: 0, side: false, fork: false });
+    }
+  }
   for (const n of realm.nodes) {
-    if (!n.seen && !n.been) continue;
+    if (n === base || (!n.seen && !n.been)) continue;
     stamp.push(n.id, n.been || 0);
     const poly = n.hull.poly, def = n.tpl && Rooms.defs[n.tpl], b = n.box, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
     (box[0] = min(box[0], b[0])), (box[1] = min(box[1], b[1])), (box[2] = max(box[2], b[2])), (box[3] = max(box[3], b[3]));
@@ -106,7 +119,7 @@ World.countryChart = function (realm, id) {
       });
     for (const m of [Logbook.mark(realm, n), Restless.mark(realm, n)]) if (m) D.marks.push({ ...m, room: n.id });
   }
-  const seen = (x, z) => realm.nodes.some(n => (n.seen || n.been) && x > n.box[0] && z > n.box[1] && x < n.box[2] && z < n.box[3] && polyD(n.hull.poly, x, z) < 1);
+  const seen = (x, z) => realm.nodes.some(n => n !== base && (n.seen || n.been) && x > n.box[0] && z > n.box[1] && x < n.box[2] && z < n.box[3] && polyD(n.hull.poly, x, z) < 1);
   for (const F of realm.forms) {
     const L = F.places.filter(p => realm.nodes[p.id] && (realm.nodes[p.id].seen || realm.nodes[p.id].been));
     if (!L.length) continue;

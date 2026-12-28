@@ -206,6 +206,18 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
     how: 'quiet',
   },
   {
+    id: 'isa.kill.buoyman',
+    on: 'kill:buoyman',
+    text: 'He brought forty-one people in on that rope. They’re all written on a board in the boathouse. [0.6] He never lost anyone he had hold of.',
+    how: 'quiet, proud of him',
+  },
+  {
+    id: 'isa.kill.vigil',
+    on: 'kill:vigil',
+    text: 'The blue one, in the jar. [0.8] That’s one of mine. I light one every time you go down. I always wondered where they went.',
+    how: 'very quiet',
+  },
+  {
     id: 'isa.kill.mourner',
     on: 'kill:mourner',
     text: 'Mourners carry the dead, and that one had somebody in his jar. [0.5] I hope they’ll be all right without him.',

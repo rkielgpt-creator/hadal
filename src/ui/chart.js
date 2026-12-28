@@ -388,6 +388,7 @@ const Chart = {
   heights({ g, D, X, Y, s, u, rnd, INK }) {
     g.fillStyle = INK;
     for (const r of D.rooms) {
+      if (!r.relief) continue;
       const E = r.relief(), q = 1.25;
       for (let z = r.cz - r.reach; z < r.cz + r.reach; z += q)
         for (let x = r.cx - r.reach; x < r.cx + r.reach; x += q) {

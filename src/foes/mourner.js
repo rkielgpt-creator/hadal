@@ -191,7 +191,7 @@ const kept = keys => {
         [1.35, 1.52],
         [2.2, 2.66],
       ],
-      dmg: [15, 15, 26],
+      dmg: [12, 12, 21],
       kind: ['light', 'light', 'heavy'],
       walk: [
         [0.1, 0.6, 1.3],
@@ -718,7 +718,7 @@ const P_LOW = MOURN.pose(MO_LOW);
         [1.38, 1.52, 3.4],
       ],
       lap: true, // the other hand stays with the jar
-      dmg: [12, 12, 20],
+      dmg: [10, 10, 17],
       kind: ['light', 'light', 'heavy'],
       hold: 0.2,
       track: 1.4,
@@ -3433,11 +3433,11 @@ class Mourner extends Beast {
           ? 0
           : m.tend
             ? smooth(1.1, 1.9, t) * (1 - smooth(3.0, 3.7, t))
-            : m.snuff && this.state === 'attack'
-              ? smooth(m.hit[0][0] - 0.2, m.hit[0][0] + 0.04, t) * (1 - smooth(m.hit[0][1] + 0.05, m.hit[0][1] + 0.35, t))
+            : (m.snuff || m.plucks) && this.state === 'attack'
+              ? smooth(m.hit[0][0] - (m.plucks ? 0.34 : 0.2), m.hit[0][0] + 0.04, t) * (1 - smooth(m.hit[0][1] + 0.05, m.hit[0][1] + 0.35, t))
               : 0;
     if (pinch > 0.001) {
-      const f = vadd(G.player.body.flame, [0, 0.03, 0]),
+      const f = m.plucks ? G.player.rig.attach(3, [0, 1.5, -0.1]) : vadd(G.player.body.flame, [0, 0.03, 0]), // or a whole hand to the harness between your shoulders
         d = vnorm(vadd(vsub(f, k.P[MB.UAL]), [0, -0.5, 0])),
         n0 = rot(0.55, 0.8, -0.2),
         n = vnorm(vsub(n0, vmul(d, vdot(n0, d)))),
@@ -3584,8 +3584,15 @@ Bestiary.add('mourner', {
   nacre: 90,
 });
 Wounds.body('mourner', {
-  blood: 'water',
-  inside: 'drowned',
+  blood: 'sea',
+  inside: { is: 'drowned', own: [0.1, 0.78, 0.9, 0.6], beat: [0.8, 0.5, 0.02] },
+  lining: [0.4, 0.42, 0.46],
+  parts: [
+    { id: 'armL', bone: 8, hp: 90 },
+    { id: 'armR', bone: 12, hp: 90 },
+    // the tails of the pall
+    ...[32, 36, 40, 44, 48, 52, 57].map((bone, i) => ({ id: 'tail' + i, bone, hp: 22 })),
+  ],
   tough: 0.8,
   where: { bone: { [MB.ROOT]: 'glass' } },
 });

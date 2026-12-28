@@ -120,7 +120,7 @@ class Creature extends Foe {
     this.clip = clip;
     this.ct = 0;
     this.rootL = this.spinL = this.sideL = 0;
-    this.sideK = this.hand || 1; // `hand` −1 plays the ground of a move that goes aside to the other side
+    this.sideK = this.goesTo || 1; // `goesTo` −1 plays the ground of a move that goes aside to the other side
     this.hitOn = {};
     this.ev = {};
     this.la = null;
@@ -586,7 +586,7 @@ class Creature extends Foe {
   // something overhead: it stops where it is, and looks up at p for t seconds. One that is busy does not hear it
   gape(p, t) {
     if (this.dormant || this.dead || !/^(calm|wary|notice|fight)$/.test(this.state)) return;
-    this.up = p;
+    this.gapeAt = p;
     this.upT = G.time + t;
     this.mind.cool = max(this.mind.cool, t);
   }
@@ -630,14 +630,15 @@ class Creature extends Foe {
       w.x = w.z = 0;
       w.turn = 0.45;
       const M = this.mind;
-      if (M.hunt) Dark.hunt(this, dt);
+      if (M.lurk || (M.hunt && Lurk.begins(this))) Lurk.step(this, dt);
+      else if (M.hunt) Dark.hunt(this, dt);
       else if (M.at && this.st > 0.35) {
         w.yaw = yawOf(this.pos, M.at);
         if (this.st > 1.6 + 1.6 * M.te.patient && M.alert > 0.2 && this.goesToSee !== false) Dark.seek(this, M.at);
       }
       const a = M.sense(dt);
       if (a >= 1) this.rouse();
-      else if (a < 0.08 && this.st > 1.5 && !M.hunt) this.set('calm');
+      else if (a < 0.08 && this.st > 1.5 && !M.hunt && !M.lurk) this.set('calm');
     } else if (S === 'notice') {
       w.x = w.z = 0;
       w.yaw = yawOf(this.pos, G.player.pos);
@@ -648,8 +649,8 @@ class Creature extends Foe {
       if (S !== 'hauled') w.turn = 0;
       this.other(dt, S);
     }
-    if (this.up && G.time > this.upT) this.up = null;
-    if (this.up) w.x = w.z = w.turn = 0;
+    if (this.gapeAt && G.time > this.upT) this.gapeAt = null;
+    if (this.gapeAt) w.x = w.z = w.turn = 0;
     this.travel(dt);
     this.legs3(dt);
     this.pose(dt);
@@ -799,7 +800,7 @@ class Creature extends Foe {
       this.yaw += (z - (this.spinL || 0)) * D2R;
       this.spinL = z;
     }
-    if (m && m.root && this.state !== 'spit' && !(this.up && this.state === 'notice')) {
+    if (m && m.root && this.state !== 'spit' && !(this.gapeAt && this.state === 'notice')) {
       const z = m.rootAt(this.ct);
       let d = z - this.rootL;
       this.rootL = z;
@@ -919,7 +920,7 @@ class Creature extends Foe {
   }
   // how far it is crouched to jump, in the air, and folded by the landing: three numbers from 0 to 1 for the body to use (Walker.leapt, Beast.pose)
   legs3(dt) {
-    this.coilK = damp(this.coilK || 0, this.crouch ? 1 : 0, this.crouch ? 7 : 16, dt);
+    this.coilK = damp(this.coilK || 0, this.crouch ? 1 : this.low_ && this.state === 'wary' ? 0.55 : 0, this.crouch ? 7 : 9, dt);
     this.flyK = damp(this.flyK || 0, this.airs ? 1 : 0, this.airs ? 11 : 20, dt);
     this.landK = (this.landK || 0) > 0.01 ? damp(this.landK, 0, 5.5, dt) : 0;
   }

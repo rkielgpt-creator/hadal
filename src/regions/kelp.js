@@ -63,7 +63,7 @@
     skyline: { m: 'sky_kelp', haze: [0.1, 0.0024, 0.3, 0.12], lamp: [[30.6, 32.7, 128.4], [-34.4, 27.7, 137.8], 5.4], dark: () => !!G.did.kelp }, // the sisters' lamp goes to and fro on its line, until they rest
     chain: ['kelp.lead', [2, 3], 'kelp.hand', [2, 3], 'kelp.wayup', [2, 3], 'kelp.twolight'],
     rooms: { fight: 4, quiet: 2.2, vista: 1, treasure: 1 },
-    foes: { chorister: 3, hollow: 3, hound: 3, fencer: 1.2, mourner: 0.8, sisters: 0 },
+    foes: { chorister: 3, hollow: 3, hound: 3, fencer: 1.2, mourner: 0.8, buoyman: 1.7, sisters: 0 },
     fork: 0.5,
     side: 0.6,
     way: { w: [1.9, 2.6], len: [16, 27], bend: 0.85, lamps: 12.5 },

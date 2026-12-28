@@ -32,6 +32,13 @@ for (const id of ids) {
   const a = W(3, 15.4, 12);
   let f = await G.spawnFoe(id, { x: a[0], y: a[1], z: a[2], yaw: yawOf(a, p.pos), seed: 5 });
   if (f.deck) check(abs(up(f) - 11.6) < 0.4, id + ' does not hang under the bridge: ' + up(f)), f.surface();
+  if (f.floats) { // it hangs over whatever there is, and no edge means anything to it
+    f.rouse(true);
+    for (let i = 0; i < 60 * 8; i++) (p.hp = p.maxHp), step(1);
+    check(up(f) > 9 && f.hp > 0, id + ' did not stay up: ' + up(f).toFixed(2));
+    G.clearFoes();
+    continue;
+  }
   check(f && abs(up(f) - 12) < 0.3, id + ' does not stand on the bridge: ' + (f && up(f)));
   f.rouse(true);
   // it comes for him along the bridge, and he only stands there
@@ -47,7 +54,7 @@ for (const id of ids) {
     least = min(least, up(f));
   }
   say('came as near as', near.toFixed(2), 'lowest', least.toFixed(2));
-  check(least > 11.4, id + ' walked off: ' + least.toFixed(2));
+  check(least > 11.4 || f.pours, id + ' walked off: ' + least.toFixed(2)); // (some go over a ledge and up a wall like water)
   check(near < 3.2, id + ' never came along the bridge: ' + near.toFixed(2));
   G.clearFoes();
   // struck hard across the bridge
@@ -71,7 +78,7 @@ for (const id of ids) {
   step(30);
   say('struck over:', went, 'after', (t / 60).toFixed(2), 's at', low(f).toFixed(2), 'left', (f.hp / full).toFixed(2), 'wanted', max(0, 1 - fallHarm(12)).toFixed(2), f.state, f.dead);
   check(went, id + ' cannot be struck over the edge');
-  if (went) check(low(f) < 2 && f.hp / full < 0.62, id + ' fell twelve metres and has ' + (f.hp / full).toFixed(2) + ' left, at ' + low(f).toFixed(2));
+  if (went && !f.pours) check(low(f) < 2 && f.hp / full < 0.62, id + ' fell twelve metres and has ' + (f.hp / full).toFixed(2) + ' left, at ' + low(f).toFixed(2));
   check([f.pos, f.core()].every(q => q.every(Number.isFinite)), id + ' came apart');
   // killed on the bridge it stays there, or goes over as a body
   G.clearFoes();

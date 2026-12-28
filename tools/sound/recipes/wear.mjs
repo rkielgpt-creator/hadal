@@ -124,6 +124,24 @@ export default {
       [wet(r, 10, [260, 700]), -9],
     ], x => peak(hp(x, 180, 0.6), 700, 0.8, 4)),
   },
+  // oilskin, cork on cork, a block, and glass that knocks on glass
+  foe_buoyman: {
+    wearBuoyman: worn(r => [
+      [flaps(r, 12, 1500, 0.03), 0],
+      [clinks(r, 13, 'wood', [420, 1100], 0.35, 1.4), -2],
+      [creaks(r, 20, 80, 'wood', 520), -4],
+      [clinks(r, 3, 'glass', [1500, 2900], 0.12, 0.8), -13],
+      [rubs(r, 1900, 9), -6],
+    ], x => hp(x, 200, 0.6)),
+  },
+  // some hundreds of feet of wax, and what stands on them
+  foe_vigil: {
+    wearVigil: worn(r => [
+      [clinks(r, 46, 'shell', [1500, 4200], 0.1, 0.5), 0],
+      [clinks(r, 14, 'glass', [1900, 3400], 0.06, 0.7), -11],
+      [rubs(r, 3300, 14), -6],
+    ], x => hp(x, 500, 0.6)),
+  },
   foe_penitent: {
     wearPenitent: worn(r => [
       [clinks(r, 26, 'stone', [420, 1700], 1.4, 0.6), 0],

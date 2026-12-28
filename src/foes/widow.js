@@ -466,11 +466,14 @@ const widowLamp = f => f.sk.attach(9, [0, 1.5, 1.14]);
 if (typeof Wounds !== 'undefined')
   Wounds.body('widow', {
     blood: 'brine',
-    inside: 'drowned',
+    inside: { is: 'drowned', own: [0.7, 0.3, 0.05, 0.4], beat: [0.4, 0.8, 0.02] },
     tough: 1,
     parts: [
       { id: 'armL', bone: 11, hp: 48 },
       { id: 'armR', bone: 14, hp: 48 },
+      { id: 'legL', bone: 17, hp: 60 },
+      { id: 'legR', bone: 20, hp: 60 },
+      { id: 'tail', bone: 23, hp: 30 },
     ],
     cleave: false,
   });

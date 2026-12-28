@@ -345,7 +345,7 @@ class Penitent extends Beast {
     this.ct = min(this.ct, 1.5); // it goes on for as long as it goes on
     this.rollT += dt;
     if (!this.ending) {
-      this.speedB = min(6.6, this.speedB + 9.5 * dt);
+      this.speedB = this.speedB > 6.6 ? damp(this.speedB, 6.4, 1.1, dt) : min(6.6, this.speedB + 9.5 * dt); // (struck by another it comes faster than it can by itself)
       if (abs(off) < 1.5 && !p.dead) this.yaw += clamp(off * 3, -0.95, 0.95) * dt;
       else this.past += dt;
       if (this.past > 0.28 || this.rollT > 2.1 || p.dead) {
@@ -711,6 +711,8 @@ if (typeof Wounds !== 'undefined')
     parts: [
       { id: 'armL', bone: 8, hp: 46 },
       { id: 'armR', bone: 10, hp: 70 },
+      { id: 'legL', bone: 14, hp: 60, only: 'dead' },
+      { id: 'legR', bone: 17, hp: 60, only: 'dead' },
       { id: 'head', bone: 5, hp: 40, only: 'dead' },
     ],
     cleave: true,

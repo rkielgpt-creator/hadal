@@ -50,7 +50,7 @@ const Work = {
         this.put(j);
       };
       r.value.then(back(false), back(true));
-    }
+    } else j.v = r.value; // what need not be waited for comes straight back, as it would from a promise
     return true;
   },
   run(ms) {

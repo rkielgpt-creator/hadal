@@ -4,23 +4,31 @@ Object.assign(World, {
   hazy: new Map(), // cell -> {r: what the worker made, sig: which of its places were left out, busy}
   HAZE: { near: 200, drop: 250 },
   *hazeMesh(H, sig) {
-    const { r } = H, ix = [], F = this.realm.form(r.cell);
+    const { r } = H, ix = [];
     for (let i = 0; i < r.own.length; i++) if (r.own[i] < 0 || !this.live.has(r.own[i])) for (let k = 0; k < 6; k++) ix.push(r.ix[i * 6 + k]);
     H.sig = sig;
-    const key = 'far' + r.cell, giants = F ? F.giants.filter(g => !this.live.has(F.placeAt(g.x, g.z).id)) : [];
-    if (!ix.length && !giants.length) return R.tiles.has(key) && R.cutTile(key);
+    const key = 'far' + r.cell;
+    if (!ix.length) return R.tiles.has(key) && R.cutTile(key);
     const run = this.run, statics = [], bufs = [], T = this.realm.def.terrain || {};
     if (ix.length) {
       const mesh = new Mesh({ ab: r.ab, ix: Uint16Array.from(ix), ix2: null, st: 20, big: false, n: r.n, k: ix.length, k2: 0, lo: r.lo, hi: r.hi, ext: r.ext, sk: 0 });
       bufs.push(mesh);
       statics.push({ name: 'ground', kind: 'terr', mesh, vao: null, m: m4(), c: vlerp(r.lo, r.hi, 0.5), rad: vdist(r.lo, r.hi) / 2, rock: T.rock || 'stone', coat: T.coat, em: 1, shadow: false, noRefl: true });
     }
-    this.stand(giants, F, statics, bufs);
     yield;
     if (run !== this.run) return bufs.forEach(b => b.free());
     R.addTile({ key, born: false, floor: false, done: () => bufs.forEach(b => b.free()), statics });
   },
-  // the giants of a piece of country that is not built: the same things on the same spots as gen/wilds.js will set down
+  // The giants of a piece of country are there from the moment that it is decided, and stay: they do not come and go with their land, and no light has to reach them
+  // first. What is solid about them comes with the land (gen/wilds.js)
+  towers(p) {
+    for (const F of this.realm.forms || []) if (F.giants && F.giants.length && !R.tiles.has('big' + F.cell) && hypot(F.X - p[0], F.Z - p[2]) < this.HAZE.near) this.tower(F);
+  },
+  tower(F) {
+    const key = 'big' + F.cell, statics = [], bufs = [];
+    this.stand(F.giants, F, statics, bufs);
+    if (statics.length) R.addTile({ key, born: false, floor: false, done: () => bufs.forEach(b => b.free()), statics });
+  },
   stand(giants, F, statics, bufs) {
     const by = new Map();
     for (const g of giants) by.set(g.e, (by.get(g.e) || []).concat(g));
@@ -43,7 +51,7 @@ Object.assign(World, {
       });
       const I = mesh.instanced(d);
       bufs.push(I);
-      statics.push({ name: e.m, kind: sway ? 'sway' : 'inst', mesh, vao: I.vao, vao2: I.vao2, n: I.n, c: vlerp(lo, hi, 0.5), rad: vdist(lo, hi) / 2 + (sway ? 1.5 : 0), lod: 10, two: sway || e.two ? true : undefined, shadow: false, noRefl: true, em: e.em === undefined ? 1.2 : e.em, role: 'giant' });
+      statics.push({ name: e.m, kind: sway ? 'sway' : 'inst', mesh, vao: I.vao, vao2: I.vao2, n: I.n, c: vlerp(lo, hi, 0.5), rad: vdist(lo, hi) / 2 + (sway ? 1.5 : 0), lod: e.lod || 16, two: sway || e.two ? true : undefined, shadow: true, noRefl: true, em: e.em === undefined ? 1.2 : e.em, role: 'giant' });
     }
   },
   // ───── lights on the way: every lamp of a road that is decided can be seen as a point of light, and every fire he has lit as a great one. People find their way by them
@@ -76,6 +84,7 @@ Object.assign(World, {
     const M = this.realm;
     if (!M || M.v !== 2 || this.settling) return;
     this.beat = (this.beat || 0) + 1;
+    this.towers(p);
     if (this.beat % 3 === 0 || !FX.lanterns) this.lanterns(p);
     for (const c of M.lay.cells) {
       if (c.deep) continue;
@@ -83,6 +92,7 @@ Object.assign(World, {
       let H = this.hazy.get(c.n);
       if (d > this.HAZE.drop) {
         if (H && !H.busy) this.hazy.delete(c.n), R.tiles.has('far' + c.n) && R.cutTile('far' + c.n);
+        if (R.tiles.has('big' + c.n)) R.cutTile('big' + c.n);
         continue;
       }
       if (d > this.HAZE.near || (H && H.busy)) continue;
@@ -106,6 +116,7 @@ Object.assign(World, {
   },
   clearHaze() {
     for (const c of this.hazy.keys()) if (R.tiles.has('far' + c)) R.cutTile('far' + c);
+    for (const k of [...R.tiles.keys()]) if (/^big\d/.test(k)) R.cutTile(k);
     this.hazy.clear();
     this.hazing = false;
     this.planning = null;

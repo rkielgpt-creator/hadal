@@ -10,7 +10,7 @@ step(525);
 await App.follow;
 G.pause = async () => {};
 check(!G.cut && Shoal.stage === 0 && Shoal.hermit.foe && Shoal.ondrel.foe, 'prologue not ready');
-check(World.shut(World.nodes[0]) && !World.nodes[1], 'jaw opened early');
+check(World.shut(World.nodes[0]) && (World.realm.v === 2 || !World.nodes[1]), 'jaw opened early');
 G.put({ p: [0, 0, 52], yaw: 0 });
 step(230);
 Shoal.hermit.foe.die();

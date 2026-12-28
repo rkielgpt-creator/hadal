@@ -183,6 +183,64 @@ for (const moves of [0, 1]) {
   World.collide = c0;
   World.gulf = g0;
 }
+// ───── what it has in mind does not work from there: after a while it does something that does
+{
+  lay(fx, fz);
+  const f = await foe('penitent', fx, fz + 2);
+  f.rouse(true);
+  step(30);
+  const m = f.mind, use = { cost: 1, w: 1, arc: 9 };
+  f.ready();
+  f.moves = { ...f.moves, far: { ...f.moves.palm, name: 'far', use: { ...use, near: 6, far: 9 } }, here: { ...f.moves.palm, name: 'here', use: { ...use, near: 0, far: 9 } } };
+  for (const k in f.moves) if (k !== 'far' && k !== 'here') f.moves[k] = { ...f.moves[k], use: undefined };
+  Object.setPrototypeOf(f.moves.here, Clip.prototype), Object.setPrototypeOf(f.moves.far, Clip.prototype);
+  m.next = 'far'; m.cool = 0; m.drive = 1; m.breath = 100; m.nt = -9;
+  f.speed = { ...f.speed, back: 0, run: 0, walk: 0, side: 0 };
+  let t = 0;
+  while (f.state !== 'attack' && t++ < 60 * 5) { whole(); m.cool = 0; m.nt = min(m.nt, 0); step(1); }
+  say('with the wrong thing in mind it waited', (t / 60).toFixed(1), 's');
+  check(t < 60 * 2.4, 'it waits for a blow that does not come: ' + (t / 60).toFixed(1) + ' s');
+}
+// ───── three of a choir and whoever walks in front of them go round in file, and come home
+{
+  lay(fx - 14, fz);
+  const L = [];
+  for (let k = 0; k < 3; k++) L.push(await foe('chorister', fx - 1 + k, fz + 1, 0, { seed: 5 + k }));
+  step(5);
+  for (const f of L) (f.mind.sense = () => 0), (f.mind.alert = 0);
+  let r = null;
+  for (let i = 0; i < 40 && !r; i++) r = Rounds.start(L.slice(), { far: 8, pace: 0.8, gap: 1.15 });
+  check(r, 'there is no way to go round this place');
+  let far = 0, t = 0;
+  while (r && Rounds.of(L[0]) && t++ < 60 * 190) { whole(); p.pos = W(fx - 14, fz); for (const f of L) f.mind.at = null, (f.mind.alert = 0); step(1); far = max(far, dist2(L[0].pos, [L[0].home.x, 0, L[0].home.z])); if (t > 600 && t < 900) for (const [i, f] of L.entries()) if (i) check(dist2(f.pos, L[i - 1].pos) < 5, 'the file comes apart: ' + dist2(f.pos, L[i - 1].pos).toFixed(1)); }
+  for (let i = 0; i < 60 * 40 && dist2(L[0].pos, [L[0].home.x, 0, L[0].home.z]) > 2.5; i++) { whole(); p.pos = W(fx - 14, fz); for (const f of L) (f.mind.at = null), (f.mind.alert = 0); step(1); }
+  say('they went', far.toFixed(1), 'm from home, and were', (t / 60).toFixed(0), 's on the way');
+  check(far > 2 && t < 60 * 190 && dist2(L[0].pos, [L[0].home.x, 0, L[0].home.z]) < 5, 'they did not come home');
+}
+// ───── the cunning do not go and look what made a noise. They wait behind something, and strike whoever comes by
+{
+  lay(fx - 16, fz);
+  const f = await foe('chorister', fx, fz, 0, { part: 'treble' });
+  step(5);
+  f.mind.te.cunning = 1;
+  f.mind.sense = () => (f.mind.alert = 0.4);
+  // a pillar beside it
+  const thr = World.through, at = W(fx, fz);
+  World.through = (a, b) => (hyp(b[0] - at[0], b[2] - at[2]) > 1.2 ? 0 : 1);
+  let ok = false;
+  for (let i = 0; i < 12 && !ok; i++) { f.mind.lurked = false; f.mind.hunt = { p: W(fx - 6, fz), t: 9, look: 0 }; ok = Lurk.begins(f); }
+  check(ok, 'it does not think of lying in wait');
+  f.set('wary');
+  for (let i = 0; i < 240; i++) (p.pos = W(fx - 16, fz)), step(1);
+  const there = f.mind.lurk && f.mind.lurk.there;
+  check(there && !f.roused, 'it does not stay hidden: ' + f.state);
+  p.pos = [f.pos[0] - 2.4, f.pos[1], f.pos[2]];
+  let t = 0;
+  while (f.state !== 'attack' && t++ < 180) whole(), step(1);
+  say('it struck', (t / 60).toFixed(2), 's after he came by');
+  check(f.roused && t < 120, 'he goes by and nothing happens: ' + f.state + ' ' + t);
+  World.through = thr;
+}
 // ───── by an unguarded edge a blow that throws takes him over it. If it is the end of him, only the second one does
 {
   lay(fx, fz);

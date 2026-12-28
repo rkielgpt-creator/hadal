@@ -50,7 +50,7 @@
     [0.86, { y: -0.05, pitch: 7, roll: 5, turn: -12, L: [0.1, 0.62, 1.5], kL: 1 }],
     [0.95, { turn: -22, L: [-0.42, 0.4, 1.25], kL: 1 }],
     [1.8, all],
-  ], { root: [[0, 0], [0.64, 0], [0.92, 1.7]], side: [[0, 0], [0.12, 0], [0.62, 2.1], [0.7, 2.15]], reach: 1.2, least: 0.2, most: 1.5, hit: [[0.79, 0.95]], dmg: 15, uses: 'armL', track: 3.4, peak: 0.72, release: 0.76, hold: 0.2,
+  ], { root: [[0, 0], [0.62, 0], [0.9, 2.0]], side: [[0, 0], [0.12, 0], [0.62, 2.1], [0.7, 2.15]], reach: 0.72, stop: 0.1, least: 0.2, most: 1.7, hit: [[0.79, 0.95]], dmg: 15, uses: 'armL', track: 3.4, peak: 0.72, release: 0.76, hold: 0.2,
     use: { near: 0.2, far: 3.6, arc: 0.9, w: 0.95, cost: 18, cool: 7, tags: ['answer', 'catch', 'stop'] }, next: { bite: 0.7, rakeR: 0.8 }, link: 1.1 });
   K('pounce', 2.3, [
     [0, all],
@@ -75,7 +75,7 @@
   };
   const perform = P.perform;
   P.perform = function (name, o) {
-    this.hand = name === 'scuttle' ? (abs(Habits.side) > 0.3 && random() < this.mind.wit() ? sign(Habits.side) : random() < 0.5 ? 1 : -1) * clamp((this.dist() + 0.9) / 3, 0.45, 1) : 1;
+    this.goesTo = name === 'scuttle' ? (abs(Habits.side) > 0.3 && random() < this.mind.wit() ? sign(Habits.side) : random() < 0.5 ? 1 : -1) * clamp((this.dist() + 0.9) / 3, 0.45, 1) : 1;
     return perform.call(this, name, o);
   };
   // aside, her feet go with her
