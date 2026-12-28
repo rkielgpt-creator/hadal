@@ -102,6 +102,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
         if (close) p.pos[0] = spot[0] + 0.9, p.pos[2] = spot[2];
         p.inv = 0;
         friend.pos[0] = spot[0] - 2, friend.pos[2] = spot[2];
+        if (friend.floats) friend.pos[1] = spot[1]; // over whose head it goes off is another matter
         step(1);
       }
       off();
