@@ -230,6 +230,12 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
     how: 'quiet',
   },
   {
+    id: 'isa.kill.wether',
+    on: 'kill:wether',
+    text: 'They used to say you could never be lost on the Down, as long as you could hear him. [1.2] It’s very quiet now, isn’t it?',
+    how: 'flat, listening to nothing',
+  },
+  {
     id: 'isa.kill.mourner',
     on: 'kill:mourner',
     text: 'Mourners carry the dead, and that one had somebody in his jar. [0.5] I hope they’ll be all right without him.',

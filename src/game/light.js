@@ -110,7 +110,9 @@ Object.assign(G, {
     const high = this.wide(), up = high ? World.aloft(this.player.pos) : 0, look = this.landAir || {};
     this.up = up;
     // the haze at the horizon stays as bright as it was: before it things far off are black
-    l.mist = [l.mist[0] * (high ? lerp(1.06, look.high || 0.42, up) : 1), l.mist[1] * (1 - 0.5 * up), l.mist[2], up];
+    // G.murk: something has called the fog (the Wether). It lifts by itself
+    const thick = 1 + (this.murk = max(0, (this.murk || 0) - this.raw * 0.5));
+    l.mist = [l.mist[0] * thick * (high ? lerp(1.06, look.high || 0.42, up) : 1), l.mist[1] * thick * (1 - 0.5 * up), l.mist[2], up];
   },
   // wet and polished things reflect the air around them; that small picture is made again once the air has changed enough
   mirror() {

@@ -34,6 +34,7 @@ for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includ
       }
     };
   tick(90);
+  if (f.wrong) f.wrong(), f.set('fight'), (f.clip = null), (f.fooled = 2), (f.forgives = () => {}); // (he stands still here, and it would let him be)
   f.rouse(true);
   f.mind.think = () => null;
   tick(60);
