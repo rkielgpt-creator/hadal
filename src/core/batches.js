@@ -264,13 +264,15 @@ const Batches = {
       s.mesh.draw(l ? s.vao2 : s.vao, s.n, l);
       return start;
     }
+    // a coarse version strays from the fine one, the more the larger it is: where that is more than the map's bias allows, the fine one would lie in its shadow
+    const err = s.mesh.err, true_ = err ? 0.05 / err[0] : 0;
     let count = 0, count2 = 0, end = start, I = first;
     for (;;) {
-      const B = I.boxes, H = I.off ? I.hidden : null;
+      const B = I.boxes, H = I.off ? I.hidden : null, Z = I.size;
       for (let i = 0; i < I.n; i++) {
         const k = 6 * i, r = hyp(B[k + 3], B[k + 4], B[k + 5]);
         if ((H && H[i]) || 2 * r < texel || !this.visible(pl, B, k, 0)) continue;
-        if (k2 && hyp(B[k] - c[0], B[k + 2] - c[2]) - r > near) this.ids2[count2++] = I.first + i;
+        if (k2 && (err ? Z[i] < true_ : r < 5) && hyp(B[k] - c[0], B[k + 2] - c[2]) - r > near) this.ids2[count2++] = I.first + i;
         else this.ids[count++] = I.first + i;
       }
       const t = list[end + 1];

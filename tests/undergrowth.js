@@ -22,8 +22,9 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   await App.follow;
   const M = World.realm,
     list = M.def.undergrowth,
+    all = Climes.grows(region), // the kinds of the region and of every landscape in it: the ground writes down a place in this list
     kinds = {};
-  check(list && list.length <= UG.kinds && list.every(o => PLANTS[o.kind]), 'a kind nobody knows, or too many');
+  check(list && list.length <= UG.kinds && all.every(k => PLANTS[k]) && all.length < 85, 'a kind nobody knows, or too many');
   for (let i = 0; i < 7 && M.front(); i++) M.decide(...M.front());
   let places = 0,
     metres = 0;
@@ -64,9 +65,9 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
           if (abs(dx * s[2] - dz * s[3]) < s[4] * 0.99 && abs(dx * s[3] + dz * s[2]) < s[5] * 0.99) bad = 'on the paving';
         }
         const k = floor(b[i * 24 + 14] / UG.forms);
-        if (k >= list.length || !b[i * 24 + 13]) bad = 'without a kind or a size';
+        if (k >= all.length || !b[i * 24 + 13]) bad = 'without a kind or a size';
         if (bad) throw Error(`${region}: ${where}a place ${bad}`);
-        kinds[list[k].kind] = (kinds[list[k].kind] || 0) + 1;
+        kinds[all[k]] = (kinds[all[k]] || 0) + 1;
       }
     }
     check(next === g.n, where + 'places left over');
@@ -74,9 +75,10 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     metres += (g.cells.length / 5) * 4;
     // again, and once more without: the room itself must not notice. Every third room will do
     if (n.id % 3 !== 1) continue;
-    M.def.undergrowth = null;
+    const plant = undergrow;
+    undergrow = function* () { return null; };
     const bare = runAll(buildNode(M, n.id));
-    M.def.undergrowth = list;
+    undergrow = plant;
     const again = runAll(buildNode(M, n.id));
     check(!bare.growth && same(again.growth.data, g.data), where + 'something else grew the second time');
     check(same(bare.terr.ab, r.terr.ab) && bare.inst.length === r.inst.length && bare.inst.every((e, i) => e.name === r.inst[i].name && same(e.data, r.inst[i].data)), where + 'the room itself changed');

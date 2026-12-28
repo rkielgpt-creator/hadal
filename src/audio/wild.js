@@ -44,8 +44,8 @@ Object.assign(Snd, {
   },
   // it gives way under a foot, or under all of him
   crunch(p, v, r = 1) {
-    const D = typeof Regions !== 'undefined' && Regions.defs[this.place],
-      c = p && D && D.terrain && D.terrain.coat,
+    const T = p && this.soil(p),
+      c = T && T.coat,
       name = c && 'under' + this.cap(c.m);
     if (!name || !this.has(name) || (this.lean && p !== this.his() && this.far2(p) > 36)) return;
     const k = this.lies(c, p[0], p[2]);
