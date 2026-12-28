@@ -50,6 +50,12 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
           }
           r.roads++;
           r.metres += l.len / (l.parts || [0]).length;
+          if (lost && ENV.WHY) {
+            // what holds him: the solids beside him, the edge, and the lie of the land ahead
+            const q = P.reduce((b, p) => (hypot(p[0] - x, p[1] - z) < hypot(b[0] - x, b[1] - z) ? p : b)), a = atan2(q[0] - x, q[1] - z), n = World.at(x, z);
+            console.log(lost, l.main ? 'MAIN' : l.mend ? 'mend' : 'side', F.rec.k, F.cell, 'in', n && n.tpl, 'at', x.toFixed(1), z.toFixed(1), y.toFixed(1), 'road', q.map(v => v.toFixed(1)).join(), 'edge', World.walk(x, z, y).toFixed(2), 'ahead', [1, 2, 3].map(k => World.height(x + sin(a) * k * 0.4, z + cos(a) * k * 0.4, y + 1).toFixed(1)).join('/'),
+              'by', [...World.blockers(x, z, 1.2)].map(b => (hypot(b[0] - x, b[1] - z) - b[2]).toFixed(2) + ':r' + b[2].toFixed(2) + ':top' + (+b[3]).toFixed(1)).slice(0, 4).join(' '));
+          }
           if (lost) r[lost].push(`${1000 + s * 7}:${F.cell} ${F.rec.k} ${l.main ? 'MAIN ' : l.mend ? 'mend ' : ''}${l.kind} ${l.a.tpl || (l.a.port ? 'port' : '-')}>${l.b.tpl || (l.b.port ? 'port' : '-')}${back ? ' back' : ''} at ${x.toFixed(1)},${z.toFixed(1)},${y.toFixed(1)}`);
         }
       }
