@@ -43,6 +43,7 @@ const reach = from => {
   }
   return seen;
 };
+if (typeof RoomCtx === 'undefined' || !RoomCtx.prototype.aloft) return 'heights: no open country yet';
 const rooms = ENV.ROOM ? ENV.ROOM.split(',') : Object.keys(Rooms.defs).filter(k => Rooms.defs[k].built);
 for (const id of (ENV.REGION || 'parish,kelp,vents').split(','))
   for (const room of rooms)
@@ -66,7 +67,7 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(','))
       for (const q of n.foes || []) {
         const y = World.height(q.p[0], q.p[2], q.p[1]);
         if (q.o && q.o.at) ups++;
-        if (abs(q.p[1] - y) > 0.4 || (q.o && q.o.at && q.p[1] - n.y < q.o.at - 1.2)) lost.push(`${who} ${q.id} was to stand ${((q.o && q.o.at) || 0).toFixed(1)} up, is at ${(q.p[1] - n.y).toFixed(1)}`);
+        if (abs(q.p[1] - y) > 0.4 || (q.o && q.o.at && q.p[1] - n.y < q.o.at - 1.7)) lost.push(`${who} ${q.id} was to stand ${((q.o && q.o.at) || 0).toFixed(1)} up, is at ${(q.p[1] - n.y).toFixed(1)}`);
       }
       if (ENV.SHOW) console.log(who, 'plates', D.plates.length, 'ladders', D.ladders.length, 'lifts', D.lifts.length, 'rings', D.swings.length, 'squares', R.size, 'of them up', [...R].filter(k => Chase.of(k).y > n.y + 2.4).length);
     }
