@@ -1,5 +1,12 @@
 # Hadal
 
+## 0.10.1 (28 December 2026)
+
+- The camera stays out of cliffs in the open country.
+- Foes on a ledge above you may jump down after you.
+- A limb that comes off no longer makes the picture hitch, and new ground joins in smaller steps.
+- Mended: a picture that stood still after coming back from a high place, bodies that flew up winding stairs, and holes in cliffs with no way out.
+
 ## 0.10 (28 December 2026)
 
 - The Drowned Parish, the Long Kelp and the Foundry are open country now, and every new descent draws its own: gorges, hill towns, pits with galleries round their walls, long viaducts, terraces and wide free land, up to 25 metres high. Start a new descent to walk it. Descents you have begun keep the ground they know.
