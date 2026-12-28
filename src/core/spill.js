@@ -35,8 +35,8 @@ const spillOf = b => {
 // kind; dark: how much darker it is in a thick drop than lying on something; live: seconds a film of it lasts; go: how fast it is thrown, beside blood; web: how wide the holes in it are; pull: it draws out into strings instead; f0: how it mirrors; neu: how much of the light on it
 // is taken as white
 const SPILL_LOOK = {
-  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.16, web: 0.85, f0: 0.05, far: { near: [0.108, 0.0031, 0.0021], ab: [260, 2300, 2700], milk: 1000, dark: 0.95 } },
-  blood: { near: [0.112, 0.0032, 0.0021], ab: [260, 2300, 2700], milk: 1250, dark: 1.02, neu: 0.7, froth: 0.03, live: 0.17, web: 0.85 },
+  brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.21, web: 0.85, f0: 0.05, far: { near: [0.108, 0.0031, 0.0021], ab: [260, 2300, 2700], milk: 1000, dark: 0.95 } },
+  blood: { near: [0.112, 0.0032, 0.0021], ab: [260, 2300, 2700], milk: 1250, dark: 1.02, neu: 0.7, froth: 0.03, live: 0.22, web: 0.85 },
   water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.7, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
   tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
   oil: { near: [0.46, 0.23, 0.032], ab: [30, 150, 900], milk: 42, froth: 0.03, live: 0.22, web: 1.1, f0: 0.06, neu: 0.7, go: 0.85 },
@@ -103,8 +103,9 @@ const VS_BEAD = `layout(location=0) in vec4 b_a;layout(location=1) in vec4 b_b;l
 out vec2 vQ;out float vZ;flat out vec4 vG;flat out vec4 vC;flat out vec4 vD;flat out vec4 vE;
 // a: one end and its radius, b: the other. c: second colour, froth, heat, how thin the neck between them is (below nought: one long drop). d: seed, lumps, and where
 // the thread of the second colour lies at either end: it winds through a stream without a break
-// far off a small drop is drawn as large as it must be to be seen, near by as fine as it is: from where the player looks, a true drop is less than a pixel. What is large needs no help
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.2,k=clamp(.44+el*.33,.5,2.5)*uBig;k=mix(k,min(k,1.),smoothstep(.0022,.0062,max(b_a.w,b_b.w))*.85);float t0=b_a.w*k,t1=b_b.w*k,r0=max(t0,mn),r1=max(t1,mn);float am=min(1.,max(t0,t1)/mn);
+// far off a small drop is drawn as large as it must be to be seen, near by as fine as it is: from where the player looks, a true drop is less than a pixel. What is large needs
+// less help, but some even there, or from afar they would all be of one size
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 m=(b_a.xyz+b_b.xyz)*.5,f=uEye-m;float el=length(f);f/=el;float mn=uPix*el*1.2,k=clamp(.44+el*.33,.5,2.5)*uBig;k=mix(k,min(k,1.),smoothstep(.0022,.0062,max(b_a.w,b_b.w))*mix(.85,.30,smoothstep(2.2,5.,el)));float t0=b_a.w*k,t1=b_b.w*k,r0=max(t0,mn),r1=max(t1,mn);float am=min(1.,max(t0,t1)/mn);
  vec3 u=b_a.xyz-b_b.xyz;u-=f*dot(u,f);float L=length(u);u=L>1e-5?u/L:uU;vec3 s=cross(u,f);float rm=max(r0,r1)*1.12;
  vQ=vec2(q.x*rm*1.36,q.y>0.?L+r0*1.36:-r1*1.36);vG=vec4(r0,r1,max(L,1e-5),max(am*am,.42)*smoothstep(.10,.30,el));vC=b_c;vE=vec4(b_d.zw,exp(-L*L/(2.4*r0*r0)),exp(-L*L/(2.4*r1*r1)));vD=vec4(b_d.xy,mn,el);vec3 p=b_b.xyz+s*vQ.x+u*vQ.y;vZ=dot(p-uEye,uFw);gl_Position=vG.w<.2?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);}`;
 const FS_BEAD =
@@ -187,7 +188,7 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=pt(q);if(a.x<.02)discard;vec4 
  // what is behind it, bent by it, and robbed of its green and blue on the way through
  vec2 off=-n.xy*min(T*1.25/px,38.);vec2 su=(gl_FragCoord.xy+off)/uRes;if(lz(texture(uZ,su).r)<z-.05)su=gl_FragCoord.xy/uRes;vec3 bg=textureLod(uSc,clamp(su,.002,.998),0.).rgb;vec3 tr=exp(-ab*T);float op=1.-exp(-milk*T);
  // what is hardly wider than a point of the picture shows its light sides and its dark ones all at once, and the light ones count for more: spray is a brighter red than a pool
- float few=1.-smoothstep(1.,3.6,rb/px);vec3 c=mix(deep,near,exp(-T*950.))*(1.+1.5*few+.5*smoothstep(1.2,4.5,dist));float w=clamp(fro,0.,1.);c=mix(c,vec3(.72,.80,.78),w*.8);op=mix(op,1.,w*.75);
+ float few=1.-smoothstep(1.,3.6,rb/px);vec3 c=mix(deep,near,exp(-T*950.))*(1.+1.05*few+.35*smoothstep(1.2,4.5,dist));float w=clamp(fro,0.,1.);c=mix(c,vec3(.72,.80,.78),w*.8);op=mix(op,1.,w*.75);
  // light on it, light through it
  float sh=visAt(P+V*.05);vec3 L0=nt(uLC*cookieSoft(P)*sh),am=nt(mix(uAmbD,uAmbU,N.y*.5+.5))*(.55+.45*sh)+nt(textureLod(uEnv,N,5.).rgb)*.7;float nl=dot(N,uL),wr=clamp((nl+.55)/1.55,0.,1.);
  float thin=exp(-T*260.);float hi=N.y*.5+.5;vec3 E=L0*(wr*wr*.46+.10*thin)+am*(.45+.6*hi)+vec3(.095,.083,.078)*(.25+1.15*hi*hi)*uK2.w*(1.-thin*.5),thr=L0*(.10+.55*pow(clamp(dot(D,uL)*.5+.5,0.,1.),4.))+am*.35;
@@ -1221,8 +1222,8 @@ class Film {
 const HAZES = 64;
 // c: colour of it with light on it; d: how thick (per metre); drag; rise (m/s²); edge: how soft it ends
 const HAZE_LOOK = {
-  brine: { c: [0.1, 0.0085, 0.0072], d: 13, drag: 5, rise: -0.3, edge: -0.34 }, // edge: how soft; below nought: it draws out into strings and veils, as blood does in water
-  blood: { c: [0.1, 0.0052, 0.004], d: 18, drag: 5, rise: -0.32, edge: -0.34 },
+  brine: { c: [0.088, 0.0072, 0.0062], d: 13, drag: 5, rise: -0.3, edge: -0.34 }, // edge: how soft; below nought: it draws out into strings and veils, as blood does in water
+  blood: { c: [0.088, 0.0044, 0.0034], d: 18, drag: 5, rise: -0.32, edge: -0.34 },
   water: { c: [0.12, 0.155, 0.155], d: 2.2, drag: 4.5, rise: -0.6, edge: -0.6 },
   tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
@@ -1234,28 +1235,28 @@ const HAZE_LOOK = {
   bell: { c: [0.09, 0.07, 0.05], d: 3, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.12 },
   dust: { c: [0.23, 0.21, 0.17], d: 6.5, drag: 3.2, rise: -0.05, edge: 0.5 },
 };
-const VS_HAZE = `layout(location=0) in vec4 h_a;layout(location=1) in vec4 h_b;layout(location=2) in vec4 h_c;layout(location=3) in vec4 h_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;out vec3 vW;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;flat out vec2 vFar;
+const VS_HAZE = `layout(location=0) in vec4 h_a;layout(location=1) in vec4 h_b;layout(location=2) in vec4 h_c;layout(location=3) in vec4 h_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;out vec3 vW;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;flat out vec3 vFar;
 // a: middle, radius. b: colour, thickness. c: seed, churn, how far eaten away, glow. d: which way it is drawn out, softness
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vA=h_a;vB=h_b;vC=h_c;vD=h_d;vec3 f=h_a.xyz-uEye;float d=length(f);
  // its strings, large ones and small ones, are blurred before they are thinner than a point of the picture: from afar they would be nothing but grain
- vFar=smoothstep(vec2(.022,.010),vec2(.060,.030),vec2(uLens.z*d/h_a.w));
+ {float t=uLens.z*d/h_a.w;vFar=vec3(smoothstep(.022,.060,t),smoothstep(.010,.030,t),smoothstep(.0045,.0125,t));}
  if(d<h_a.w*1.2){vW=uEye+uFw+uR*q.x*uLens.x+uU*q.y*uLens.y;gl_Position=vec4(q,0.,1.);return;} // the eye is inside it
  f/=d;vec3 r=normalize(cross(f,uU)),u=cross(r,f);vW=h_a.xyz+(r*q.x+u*q.y)*h_a.w*d/sqrt(d*d-h_a.w*h_a.w);gl_Position=uVP*vec4(vW,1.);}`;
 const FS_HAZE =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `in vec3 vW;flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;flat in vec2 vFar;out vec4 o;uniform sampler2D uZ;uniform sampler3D uNz;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uFw;uniform vec2 uHz; // how much of the light is taken as white, steps
+  `in vec3 vW;flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;flat in vec4 vD;flat in vec3 vFar;out vec4 o;uniform sampler2D uZ;uniform sampler3D uNz;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uFw;uniform vec2 uHz; // how much of the light is taken as white, steps
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),uHz.x);}
 // how much of it there is at u (the middle is 0, the edge 1 from it): round heads on round heads, as a cloud has, turned over slowly. Powder (softness .5) was never one ball: it is pulled out of shape and torn
 float den(vec3 u,bool fine){float e0=1.-dot(u,u);if(vD.w==.5)u+=(texture(uNz,u*.33+vC.x*5.3).gba-.5)*1.5;float l=dot(vD.xyz,vD.xyz);vec3 al=vD.xyz*(dot(u,vD.xyz)/max(l,1e-4)),v=u+(u-al)*1.4*l;float e=min(1.-dot(v,v),e0*2.2);if(e<=0.)return 0.;vec3 q=(u-al*.7*l)*(.34+.34*l)+vec3(vC.x*7.3,vC.x*3.1,vC.x*5.7);
  q+=(texture(uNz,q*.55+vec3(0.,-vC.y*.05,vC.y*.02)).gba-.5)*.42;
  if(vD.w<0.){vec3 g=texture(uNz,q*1.35+vec3(vC.y*.013)).gba-.5;float s=mix(max(1.-length(g.xy)*5.2,.62-abs(g.z)*4.2),.30+.5*(texture(uNz,q*.6).r-.4),vFar.x);if(fine){float s2=.40*(1.-length(texture(uNz,q*3.1+g*.5).yz-.5)*4.2);s=s*.72+mix(s2,.11,vFar.y);}return smoothstep(0.,-vD.w+.35*vFar.x,s*1.5+e*(.75-.35*vC.z)-1.02-vC.z*.18+.12*vFar.x);}
- float b=texture(uNz,q+vec3(0.,-vC.y*.03,0.)).r;if(fine){vec4 f=texture(uNz,q*2.9+vC.y*.03);b=b*.60+f.r*.28+texture(uNz,q*7.3+f.gba*.35).r*.14;}else b=b*.60+.21;
+ float b=texture(uNz,q+vec3(0.,-vC.y*.03,0.)).r;if(fine){vec4 f=texture(uNz,q*2.9+vC.y*.03);b=b*.60+mix(f.r,.5,vFar.y)*.28+mix(texture(uNz,q*7.3+f.gba*.35).r,.5,vFar.z)*.14;}else b=b*.60+.21;
  return smoothstep(0.,vD.w,e*(1.2-.5*vC.z)-(.47-b)*(vD.w==.5?3.6:2.3)-.46-vC.z*.5);}
 void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot(oc,oc)+vA.w*vA.w;bool in_=h>0.;h=sqrt(max(h,0.));float t0=max(-b-h,.10),t1=min(-b+h,lz(texture(uZ,gl_FragCoord.xy/uRes).r)/max(dot(D,uFw),.05));in_=in_&&t1>t0;
- float N=uHz.y,dt=(t1-t0)/N,t=t0+dt*(.125+dot(mod(floor(gl_FragCoord.xy),2.),vec2(.5,.25))),T=1.;vec3 S=vec3(0.),P=uEye+D*(t0+t1)*.5;
+ float N=uHz.y,dt=(t1-t0)/N,t=t0+dt*(.25+.5*mod(floor(gl_FragCoord.y),2.)),T=1.;vec3 S=vec3(0.),P=uEye+D*(t0+t1)*.5;
  float sh=visAt(P);vec3 L0=nt(uLC*cookieSoft(P)*sh)*(.16+.30*pow(clamp(dot(D,uL)*.5+.5,0.,1.),3.)),up=nt(uAmbU)*(.5+.5*sh),dn=nt(uAmbD)*(.5+.5*sh),pl=vec3(0.);
  for(int i=0;i<uPN&&i<4;i++){vec3 lv=uPL[i].xyz-P;float d2=dot(lv,lv),r=uPL[i].w;if(d2>r*r)continue;float w=clamp(1.-pow(d2/(r*r),2.),0.,1.);pl+=nt(uPC[i].rgb)*w*w/(d2+.25)*.22;}
  float k=vB.w*vA.w;
@@ -1264,7 +1265,8 @@ void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot
    float s=den(u+uL*.34,false),a=1.-exp(-d*vB.w*dt);vec3 l=L0*exp(-s*k*.55)*2.2+mix(dn,up,u.y*.5+.5)*(1.-.55*min(1.,s*k*.15))+pl*(1.-.4*min(1.,s*k*.1));
    S+=T*a*(vB.rgb*l+vB.rgb*vC.w*(.35+1.6*d*d));T*=1.-a;}t+=dt;}
 
- // the steps begin a quarter of a step apart in four points side by side, and the four are evened out here: as good as four times the steps, and no grain left
+ // in every other line of the picture the steps begin half a step further on, and two lines are evened out here: as good as twice the steps. Two beginnings among four points and
+ // no more, or it would not come out even: the machine only knows one difference across them and one down
  vec4 c=vec4(S,1.-T);vec2 w=(mod(floor(gl_FragCoord.xy),2.)*2.-1.)*.5;vec4 cx=dFdx(c),cy=dFdy(c);c=max(c-cx*w.x-cy*w.y,vec4(0.));float ds=length(P-uEye),fg=exp(-pow(ds*uFogD*.45,1.2));if(c.a<.003)discard;o=c*fg;}`;
 const Haze = {
   n: 0,
@@ -1850,7 +1852,7 @@ const Spill = {
       if (Wounds.level === 'full' && R.q) this.crown(p, d, this.id(s), 0.55 + 0.3 * k, 2.4 + 0.9 * k, 0.012);
       this.spray(p, d, this.id(s), round((Wounds.level === 'less' ? 6 : 18) * this.q * (0.6 + 0.4 * k)), 2.4 + 1.2 * k, 0.5);
     }
-    const n = R.q === 0 ? 1 : k > 1.1 ? 4 : 3,
+    const n = R.q === 0 ? 2 : k > 1.1 ? 6 : 4,
       q = this.id(s),
       o = FILM_D;
     for (let i = 0; i < n; i++) {
@@ -1859,7 +1861,7 @@ const Spill = {
         a = (1.2 + 3.2 * u) * (0.6 + 0.4 * k),
         e = 0.22 * a;
       for (let c = 0; c < 3; c++) o[c] = p[c] + d[c] * (0.03 + 0.05 * u);
-      Haze.add(q, o, d[0] * a + rnd(-e, e), d[1] * a + rnd(-e, e), d[2] * a + rnd(-e, e), 0.03, rnd(0.14, 0.3) * (0.7 + 0.3 * k), rnd(0.9, 2.2), rnd(0.6, 1.3), 0.88);
+      Haze.add(q, o, d[0] * a + rnd(-e, e), d[1] * a + rnd(-e, e), d[2] * a + rnd(-e, e), 0.035, rnd(0.15, 0.38) * (0.7 + 0.35 * k), rnd(0.5, 1.4), rnd(0.35, 0.9), 0.88);
     }
   },
   stepSheets(dt) {
