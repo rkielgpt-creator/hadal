@@ -43,6 +43,10 @@ Object.assign(Player.prototype, {
             nz += dz * k;
           }
         }
+    // nobody turns right about from one picture to the next: where two sides push him by turns, he comes to rest between them and does not tremble
+    const mx = nx - at[0], mz = nz - at[2], b4 = this.moved;
+    if (b4 && !this.aloft && mx * b4[0] + mz * b4[1] < 0) (nx = at[0] + mx * 0.4), (nz = at[2] + mz * 0.4);
+    this.moved = [nx - at[0], nz - at[2]];
     this.eaves(dt, nx, nz);
     this.pos[0] = nx;
     this.pos[2] = nz;

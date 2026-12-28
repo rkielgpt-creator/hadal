@@ -22,29 +22,36 @@ How it measures: it notes down every WebGL call that two pictures make, then pla
 
 ## What a picture costs
 
-Counted by `tests/budget.mjs` at an iPhone's size (852 by 393 points at three pixels each): drawn at 1068 by 493, added up to 1356 by 627. Ten seconds of running, then ten of fighting five creatures. Before: 0.9.1. Triangles are of all passes, bytes are what a tile renderer stores and loads for the targets of one picture.
+Counted by `tests/budget.mjs` at an iPhone's size (852 by 393 points at three pixels each): drawn at 1068 by 493, added up to 1356 by 627. Ten seconds of running, then ten of fighting five creatures. Triangles are of all passes, bytes are what a tile renderer stores and loads for the targets of one picture. None of this was measured on a phone.
+
+**What the work on 0.9.1 did.** Both columns are the old land, before open country, counted the same way. The place of a fight shifts a little from run to run: the Foundry's main view came to between 151,000 and 281,000 triangles, so read these as sizes and not as digits.
 
 | | Shoal | Kelp | Parish | Foundry |
 |---|---|---|---|---|
-| Walk, triangles (thousands) | 630 → 166 | 233 → 151 | 528 → 156 | 266 → 118 |
-| Walk, passes | 33 → 15 | 23 → 13 | 26 → 14 | 23 → 14 |
-| Walk, WebGL calls | 1337 → 620 | 924 → 600 | 1321 → 595 | 997 → 500 |
-| Walk, MB moved | 45 | 35 | 37 | 35 |
-| Fight, triangles (thousands) | 751 → 230 | 517 → 163 | 524 → 193 | 740 → 168 |
-| Fight, passes | 68 → 16 | 45 → 15 | 41 → 16 | 38 → 16 |
-| Fight, WebGL calls | 940 | 800 | 840 | 890 |
-| Fight, MB moved | 326 → 49 | 305 → 43 | 208 → 49 | 193 → 49 |
-| Script, walk (ms: median, 99 of 100) | 2.5, 12 | 2.3, 8 | 2.0, 8 | 2.1, 12 |
-| Script, fight | 3.9, 16 | 3.7, 10 | 3.6, 12 | 4.1, 13 |
-| KB of garbage a picture (Chrome), walk, fight | 660, 1100 | 590, 780 | 520, 920 | 380, 1030 |
+| Walk, triangles (thousands) | 630 → 166 | 233 → 146 | 528 → 213 | 266 → 121 |
+| Walk, passes | 33 → 15 | 23 → 14 | 26 → 14 | 23 → 14 |
+| Walk, WebGL calls | 1337 → 621 | 924 → 484 | 1321 → 657 | 997 → 484 |
+| Fight, triangles (thousands) | 751 → 224 | 517 → 361 | 524 → 160 | 740 → 182 |
+| Fight, passes | 68 → 16 | 45 → 16 | 41 → 16 | 38 → 16 |
+| Fight, MB moved | 326 → 53 | 305 → 53 | 208 → 52 | 193 → 53 |
 
-Script is timed on the remote machine, which is slower than a phone of the last few years, with everything around it that counts. Under JavaScriptCore alone, the phone's engine: 1.5 walking, 2.1 to 2.7 fighting, 99 of 100 under 7.5. New ground while running is part of the walk: it comes in slices, and no picture of it took 25 ms.
+**Now, in open country.** Another world, so nothing here can be held against the table above. From lowest to highest of five runs.
+
+| | Shoal | Kelp | Parish | Foundry |
+|---|---|---|---|---|
+| Walk, main view, triangles (thousands) | 133 to 151 | 133 | 139 | 103 to 107 |
+| Fight, main view | 165 to 188 | 119 to 146 | 121 to 159 | 129 to 153 |
+| Walk, longest picture of script (ms) | 17 to 37 | 10 to 27 | 10 to 30 | **33 to 62** |
+
+Script on the remote machine: median 2 to 5 ms walking, 3.6 to 7 fighting, 99 of 100 under 25. The machines differ by a factor of two, which is most of that spread.
+
+**Not reached.** The aim was 150,000 triangles in the main view: walks are at it, fights in the Shoal are a quarter over. The aim for script was 3 ms in the middle and 8 at worst in a fight: neither holds. New ground was to cost no picture more than 25 ms: it does in the Foundry, once in every run, where `World.choose` has the next piece of country decided all at once (`realm.light`, up to 24 tries in a row). The test does not catch that yet: it holds the 99th picture of a hundred, not the longest one.
 
 Where one picture of a fight in the Shoal goes:
 
 | Pass | Pixels (thousands) | MB moved | What it is |
 |---|---|---|---|
-| main view | 527 | 6.3 | 190,000 triangles in 70 draws; 10 to 17 texture reads on a wall, up to 26 on the ground |
+| main view | 527 | 6.3 | 190,000 triangles in 70 draws; 10 to 17 texture reads on a wall, up to 26 on the ground, counted in the source |
 | shade of moving things | up to 1049 | 2.1 | 24,000 triangles: on a phone the bodies made for far away throw it |
 | mirror, every second picture | 27 | 0.2 | 20,000 triangles in 20 draws |
 | contact shade | 131 | 0.1 | |
@@ -55,14 +62,14 @@ Where one picture of a fight in the Shoal goes:
 | colour | 850 | 3.4 | |
 | sharpening, onto the screen | 850 | 3.4 | |
 | liquid in the air | 200 | 3.2 | all kinds in one pass |
-| marks on the floor | 780 | 12 | a round of four pictures: run and stamp, dry, look, make small |
+| marks on the floor | 780 | 12 | a round of four pictures: run and stamp, dry, look, make small (the last, 1.4 MB, is worked out and not counted) |
 
 ### What keeps it so
 
-- `far -t 14 "python3 tools/manifest.py; node tests/budget.mjs"` fails when a mean or a worst picture goes over `tests/budget.json`. `--report` only prints, `--who` names the models, source lines and passes behind every number, `--spikes` takes the longest pictures of script apart. Raise a limit only with a reason, and write it here. After a change to programs, targets or vertex layouts run it once with `--warm`: what is not in `src/core/warm_list.js` is built in play, and that is stutter.
+- `far -t 14 "python3 tools/manifest.py; node tests/budget.mjs"` fails when a mean or a worst picture goes over `tests/budget.json`. `--report` only prints, `--who` names the models, source lines and passes behind every number, `--spikes` takes the longest pictures of script apart. The limits stand above what five runs in open country came to, by some 15 parts in a hundred, for two runs of the same land differ by nearly as much; the shadow of a fight, which differs more, is held halfway to what it was before the far bodies threw it. They hold what there is; they are not the aim. Raise one only with a reason, and write it here. After a change to programs, targets or vertex layouts run it once with `--warm`: what is not in `src/core/warm_list.js` is built in play, and that is stutter.
 - **Models.** Every model has versions for the distance (`tools/baker/thin.mjs`, kept in `assets/thin.*`); `tools/prepare.py` names those that have none. A version comes in where it strays less than two thirds of a pixel, or as far out as its `lod` says. The main view holds itself near 145,000 triangles by letting versions come in up to twice as early (`R.spare`); a thicket goes a little further.
 - **Ground** is drawn in squares of ten metres with three levels each (`src/gen/patches.js`), and what stands behind land is left out (`src/core/ridge.js`).
 - **Passes.** A phone's card loads and stores the whole of a target for each pass, however small the thing drawn. Draw everything for one target together, clear or invalidate before the first draw, and invalidate what nobody reads afterwards.
 - **Nothing that throws pixels away in the plain programs.** `discard` stops the card from skipping what is hidden. Whatever needs it (a tile that becomes, what stands in the eye's way, wounds) has a program of its own.
 - **Calls cross to another process.** Shared values live in one block (`src/core/shared.js`), small uniforms go out as one array per draw (`Program.flush`), layouts are made when they are first drawn with. A call that asks for an answer (`get…`, `readPixels` into memory) stands still until the card has caught up: none in a steady picture.
-- **Even pace.** With the frame rate on Automatic the game times itself behind the title and takes 60 only where that leaves room; otherwise an even 30 in a finer picture. It listens to how long the card needs (one picture in a hundred), so a phone that grows warm gets a little less detail before a picture comes late, and it does not go back up until there is new ground. The title runs at 30, menus at 14, a hidden page not at all.
+- **Even pace.** With the frame rate on Automatic the game times itself behind the title and takes 60 only where that leaves room; otherwise an even 30 in a finer picture. It listens to how long the card needs (one picture in a hundred), so a phone that grows warm gets a little less detail before a picture comes late. The rate does not go back up before new ground; detail does only after a long quiet stretch in which the card says it is half idle. The title runs at 30, menus at 14, a hidden page not at all.
