@@ -21,6 +21,9 @@ const setBoneS = (row, i, q, p, sx, sy, sz) => {
 };
 // a chain hung between two points: verlet beads, then links laid along them at a fixed pitch
 const HC_A = [0, 0, 0], HC_B = [0, 0, 0], HC_D = [0, 0, 0], HC_UP = [0, 0, 0], HC_AT = [0, 0, 0], HC_EVEN = [0, 0, 0, 1], HC_ODD = [0, 0, 0, 1]; // what the chain is worked out in
+// (swingLamp, hangChain)
+const HC_Y = [0, 1, 0], HC_QF = [0, 0, 0, 1], HC_QY = [0, 0, 0, 1], HC_RING = [0, 0, 0], HC_HIP = [-0.205, 1.03, -0.075], HC_WAIST = [0, 1.04, 0], HC_SEAT = [0, 0.92, 0],
+  HC_LEGS = [[null, null, 0.115], [null, null, 0.085], [[0, 0, 0], [0, 0, 0], 0.205]];
 class HeroChain {
   constructor(mesh, row) {
     this.act = mesh ? { mesh, skin: 1, row, em: 0.05, rim: 0.22, copies: 1, stride: CHAINN } : null;
@@ -618,17 +621,19 @@ class HeroBody {
   swingLamp(dt, t, gy) {
     const g = this.rig,
       h = g.lampP;
-    const dn = vmul(this.hang.step(h, dt, gy + 0.07, g.bulk), -1),
-      qf = qmul(qfromTo([0, 1, 0], dn), qaxis(0, 1, 0, g.yaw + 0.4));
-    this.lamp.m = m4trs(h, qf);
-    const o = {
-      fear: this.fear,
-      flare: this.lampOn > 1 ? this.lampOn - 1 : 0,
-      dead: this.lampOn < 0.4,
-      voice: typeof Voice !== 'undefined' && Voice.loud ? Voice.loud() : 0,
-      push: dt > 0 ? [0, 2].map(i => clamp((this.hang.v[i] + this.hang.w[i]) * 0.35, -1, 1)) : null,
-    };
-    const at = vmad(h, dn, -0.176);
+    const dn = vmulTo(HC_D, this.hang.step(h, dt, gy + 0.07, g.bulk), -1),
+      qf = qmulTo(HC_QF, qfromToTo(HC_QF, HC_Y, dn), qaxisTo(HC_QY, 0, 1, 0, g.yaw + 0.4)),
+      o = this.lampSays || (this.lampSays = { fear: 0, flare: 0, dead: false, voice: 0, push: null }),
+      push = this.lampPush || (this.lampPush = [0, 0]);
+    this.lamp.m = m4trsTo(this.lampM || (this.lampM = m4()), h, qf);
+    o.fear = this.fear;
+    o.flare = this.lampOn > 1 ? this.lampOn - 1 : 0;
+    o.dead = this.lampOn < 0.4;
+    o.voice = typeof Voice !== 'undefined' && Voice.loud ? Voice.loud() : 0;
+    push[0] = clamp((this.hang.v[0] + this.hang.w[0]) * 0.35, -1, 1);
+    push[1] = clamp((this.hang.v[2] + this.hang.w[2]) * 0.35, -1, 1);
+    o.push = dt > 0 ? push : null;
+    const at = vmadTo(HC_AT, h, dn, -0.176);
     this.jelly.step(qf, at, dt, t, o);
     this.flame = vadd(at, vmul(dn, this.jelly.y));
     const fl = this.jelly.glow * (1 + 0.05 * n1(t * 7.3));
@@ -646,12 +651,13 @@ class HeroBody {
     if (!c || !c.act) return;
     const g = this.rig,
       P = g.P,
-      ring = g.attach(1, [-0.205, 1.03, -0.075]),
-      legs = [
-        [P[18], P[19], 0.115],
-        [P[19], P[20], 0.085],
-        [g.attach(1, [0, 1.04, 0]), g.attach(1, [0, 0.92, 0]), 0.205],
-      ];
+      ring = g.attachTo(HC_RING, 1, HC_HIP),
+      legs = HC_LEGS;
+    legs[0][0] = P[18];
+    legs[0][1] = legs[1][0] = P[19];
+    legs[1][1] = P[20];
+    g.attachTo(legs[2][0], 1, HC_WAIST);
+    g.attachTo(legs[2][1], 1, HC_SEAT);
     if (this.line) {
       // paid out: hip to hand hangs, hand to anchor is what the cast says it is
       c.len = max(0.75, vdist(ring, g.swordP) * 1.12);

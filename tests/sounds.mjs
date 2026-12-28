@@ -92,7 +92,7 @@ for (const f of fs.readdirSync(path.join(root, 'src/regions'))) {
 // and so is the ground itself, when the light first gets to it (src/audio/rising.js): what closes, by its matter, and the ring and the note of a region
 for (const m in SOLID) {
   for (const n of SOLID[m]) if (n) ask(n, 'SOLID.' + m);
-  if (m !== 'silt') ask('sets' + (m === 'leather' ? 'Weed' : m[0].toUpperCase() + m.slice(1)), 'rising.js: ' + m);
+  if (m !== 'silt') ask('sets' + (m === 'leather' ? 'Weed' : m === 'glass' ? 'Shell' : m[0].toUpperCase() + m.slice(1)), 'rising.js: ' + m);
 }
 for (const id of ['shoal', 'parish', 'kelp', 'vents']) for (const n of ['Ring', 'Note']) if (!(kept.get(id + n) || new Set()).has(T.PLACES[id].pack)) bad.push(`new ground in ${id} has no ${id + n}`);
 for (const k of ['step', 'scuff', 'creep']) want.delete(k); // chosen by what the ground is

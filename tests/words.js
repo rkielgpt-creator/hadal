@@ -30,17 +30,20 @@ for (const id of Story.ids) plain(Story.L[id].text, id);
   const lines = async () => {
     Voice.opening = null;
     await Voice.open();
-    return Voice.ix.lines;
+    return Voice.ix && Voice.ix.lines;
   };
   const kept = await lines();
-  for (const id in Voice.WORDS) check(!!kept[id] === (Voice.text(id) === Voice.WORDS[id]), 'Voice and words disagree at ' + id);
+  if (!kept) console.log('no recordings here (build/voice), so they are not compared with the script');
+  else for (const id in Voice.WORDS) check(!!kept[id] === (Voice.text(id) === Voice.WORDS[id]), 'Voice and words disagree at ' + id);
   const id = 'isa.begin.1', l = Story.L[id], was = l.raw;
+  if (kept) {
   l.raw = Voice.WORDS[id];
   check((await lines())[id], 'A recording of these very words was thrown away');
   l.raw = 'Something else.';
   check(!(await lines())[id], 'A rewritten line kept its old voice');
   l.raw = was;
   await lines();
+  }
 }
 
 // ── the opening, for somebody who stands still: who, where, what for, which way

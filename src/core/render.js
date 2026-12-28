@@ -9,6 +9,14 @@ const MAXB = 200,
   MAXROW = 28,
   RING_HUE = [0.25, 0.95, 1];
 // what the passes only read, and the edges of what each of them sees, written over from picture to picture (R.drawScene). The mirror has one more: the water
+// every program's name in each pass (nothing is put together from letters while a picture is made)
+const PASS = {};
+for (const pre of ['', 'r', 'd']) {
+  PASS[pre] = {};
+  for (const k of ['skin', 'skinC', 'skinW', 'plain', 'plainC', 'plainW', 'cloth', 'clothA', 'inst', 'instC', 'instS', 'sway', 'swayC', 'terr', 'terrC', 'terrS']) PASS[pre][k] = pre + k;
+}
+const SKINS = { '': 'skin', C: 'skinC', W: 'skinW' },
+  PLAINS = { '': 'plain', C: 'plainC', W: 'plainW' };
 const NIL4 = [0, 0, 0, 0],
   ONES = [1, 1, 1],
   PLANES = { '': [], d: [], r: [0, 1, 2, 3, 4, 5].map(() => [0, 1, 0, 0]) };
@@ -526,7 +534,10 @@ const R = {
     // Only the part above the waterline survives the reflection shader.
     if (pre === 'r') pl[5][3] = -clip;
     let last = null;
-    const main = pre === '';
+    const main = pre === '',
+      name = PASS[pre],
+      skin = P[name.skin],
+      skinC = P[name.skinC];
     if (main) this.eyePl = pl;
     const use = p => {
       p.use();
@@ -538,11 +549,11 @@ const R = {
           if (p.u.uBorn) p.set('uBorn', Z).set('uBorn2', Z).set('uSilt', this.silt);
           if (p.u.uBnC) this.frontUniform(p); // not uFront: on Low the light of the front is left out, and with it that uniform
           Gore.ground(p);
-          if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
+          if (p === skin || p === skinC || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
           if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
           if (p.u.uWay) p.set('uWay', this.way);
-          p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
+          p.set('uOwn', p === skin || p === skinC ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
         } else this.share(eye);
       }
       return p;
@@ -561,7 +572,7 @@ const R = {
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
         cut = !main ? '' : G_ ? 'W' : a.mesh.cut || a.sheer > 0 || (a.dis && a.dis[0] > 0) ? 'C' : '',
-        p = use(P[pre + (a.skin ? 'skin' : 'plain') + cut]),
+        p = use(P[name[(a.skin ? SKINS : PLAINS)[cut]]]),
         M = G_ || a.mesh;
       if (G_ && main) G_.bind(p);
       if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', a.off || 0);
@@ -599,7 +610,7 @@ const R = {
     gl.disable(gl.CULL_FACE);
     for (const c of this.cloths) {
       if (c.hide) continue;
-      const p = use(this.P[pre + 'cloth' + (c.art && pre !== 'd' ? 'A' : '')]);
+      const p = use(this.P[c.art && pre !== 'd' ? PASS[pre].clothA : PASS[pre].cloth]);
       p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && a ? a._id || 0 : 0).set('uFrm', 0);
       if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
       if (pre !== 'd')
@@ -877,10 +888,17 @@ const R = {
       C = (this.rimC = this.rimC || new Float32Array(6)),
       s = vdot(this.L, c.right) >= 0 ? 1 : -1;
     this.rimS = damp(this.rimS === undefined ? s : this.rimS, s, 2, 1 / 60);
-    const a = vnorm(vadd(vadd(vmul(c.fwd, 0.62), vmul(c.right, 0.85 * this.rimS)), [0, 0.55, 0])),
-      b = vnorm(vadd(vadd(vmul(c.fwd, 0.75), vmul(c.right, -0.95 * this.rimS)), [0, 0.12, 0]));
-    D.set(a);
-    D.set(b, 3);
+    for (let k = 0; k < 2; k++) {
+      const f = k ? 0.75 : 0.62,
+        r = (k ? -0.95 : 0.85) * this.rimS,
+        x = c.fwd[0] * f + c.right[0] * r,
+        y = c.fwd[1] * f + c.right[1] * r + (k ? 0.12 : 0.55),
+        z = c.fwd[2] * f + c.right[2] * r,
+        l = sqrt(x * x + y * y + z * z) || 1;
+      D[k * 3] = x / l;
+      D[k * 3 + 1] = y / l;
+      D[k * 3 + 2] = z / l;
+    }
     for (let i = 0; i < 3; i++) {
       C[i] = (this.LC[i] * 0.8 + this.fogB[i] * 11) * this.rimK;
       C[3 + i] = (this.fogB[i] * 6 + this.LC[i] * 0.08) * this.rimK;

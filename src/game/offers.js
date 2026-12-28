@@ -1,4 +1,9 @@
 // ───────────────────────── what can be done here: beacons, doors, talk, things to pick up ─────────────────────────
+const BEAM_NEAR = [0.75, 0.38, 0.12],
+  BEAM_FAR = [0.22, 0.11, 0.035],
+  BEAM_P = [0, 0, 0],
+  BEAM_Q = [0, 0, 0, 1],
+  BEAM_T = qaxis(1, 0, 0, PI / 2 - 0.03);
 Object.assign(G, {
   offers: [],
   beacons: [],
@@ -91,17 +96,26 @@ Object.assign(G, {
       const em = b.k * 1.7 * (1 + 0.05 * n1(this.time * 6));
       if (b.s) b.s.em = em;
       if (b.act) b.act.em = em;
-      const a = this.time * 0.5 + b.p[2],
-        c = [b.p[0], b.p[1] + b.h, b.p[2]];
-      b.beam.forEach((s, i) => {
+      for (let i = 0; i < b.beam.length; i++) {
+        const s = b.beam[i];
         s.a = b.k * 0.2;
-        s.m = m4trs(c, qmul(qaxis(0, 1, 0, a + i * PI), qaxis(1, 0, 0, PI / 2 - 0.03)));
-      });
-      if (b.k > 0.02)
-        FX.glows.push(
-          { p: c, s: 1.5 * b.k, c: [0.75 * b.k, 0.38 * b.k, 0.12 * b.k] },
-          { p: c, s: 2.6 * b.k, c: [0.22 * b.k, 0.11 * b.k, 0.035 * b.k], t: 6, r: a },
-        );
+        if (b.k < 1e-3 && s.m) continue; // no light, no beam
+        BEAM_P[0] = b.p[0];
+        BEAM_P[1] = b.p[1] + b.h;
+        BEAM_P[2] = b.p[2];
+        s.m = m4trsTo(s.own_ || (s.own_ = m4()), BEAM_P, qmulTo(BEAM_Q, qaxisTo(BEAM_Q, 0, 1, 0, this.time * 0.5 + b.p[2] + i * PI), BEAM_T));
+      }
+      if (b.k > 0.02) {
+        // its glow, and the wide one that turns: two that are written over
+        const g = b.glow_ || (b.glow_ = [{ p: [0, 0, 0], s: 0, c: [0, 0, 0] }, { p: [0, 0, 0], s: 0, c: [0, 0, 0], t: 6, r: 0 }]);
+        for (let i = 0; i < 2; i++) {
+          vcopy(g[i].p, b.p)[1] += b.h;
+          g[i].s = (i ? 2.6 : 1.5) * b.k;
+          vmulTo(g[i].c, i ? BEAM_FAR : BEAM_NEAR, b.k);
+        }
+        g[1].r = this.time * 0.5 + b.p[2];
+        FX.glows.push(g[0], g[1]);
+      }
     }
   },
   // the hero's kindling move calls this as the light catches
