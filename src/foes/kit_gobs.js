@@ -53,7 +53,7 @@ const Gobs = {
   burst(b, off) {
     FX.flash(b.p, 0.5 + b.r * 2, vmul(b.c, 0.9 * b.k), 0.16);
     FX.ichor(b.p, off ? vnorm([-b.v[0], 2, -b.v[2]]) : [0, 1, 0], round(7 + b.r * 60), b.c);
-    Snd.play(b.snd || 'fleshWet', { p: b.p, v: 0.5, r: rnd(0.9, 1.2) });
+    Snd.play(b.snd || 'spatter', { p: b.p, v: 0.5, r: rnd(0.9, 1.2) });
     if (b.scald && !off) Scald.pour(b.p[0], b.p[2], b.scald[1], { dmg: b.dmg, foe: b.by, time: b.scald[0] });
   },
   clean() {

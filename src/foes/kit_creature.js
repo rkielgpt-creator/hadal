@@ -911,7 +911,7 @@ class Creature extends Foe {
   }
   // What it has been through shows in how it stands: { hurt, rage, fear }, each from 0 to 1 and slow to change. Walker.bearing uses them, and a Beast's `standing` may
   feels(dt) {
-    const F = this.felt || (this.felt = { hurt: 0, rage: 0, fear: 0 }), on = this.roused && !this.dead ? 1 : 0;
+    const F = this.mien || (this.mien = { hurt: 0, rage: 0, fear: 0 }), on = this.roused && !this.dead ? 1 : 0;
     F.hurt = damp(F.hurt, on * smooth(0.45, 0.2, this.hp / this.maxHp), 1.6, dt);
     F.rage = damp(F.rage, on * smooth(0.12, 0.8, this.mind.rage), 3, dt);
     F.fear = damp(F.fear, on * smooth(0.35, 0.95, this.mind.fright) * (1 - F.rage), 4, dt);

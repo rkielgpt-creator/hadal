@@ -826,7 +826,7 @@ class Walker extends Creature {
   // How it feels, in the way it stands. Hurt, it folds over its side and holds it; enraged, it comes forward over its toes, wide open, and shakes; afraid, it
   // shrinks away behind its hands. free: the left hand has nothing else to do
   bearing(P) {
-    const F = this.felt;
+    const F = this.mien;
     if (!F || this.plain || F.hurt + F.rage + F.fear < 0.02) return;
     const G = GROUPS, r = F.rage, f = F.fear, h = F.hurt * (1 - 0.7 * r) * (1 - 0.6 * f), sh = r * 0.014 * sin(this.sway.t * 43), free = this.freeHand !== false && !this.lost.armL,
       hand = (x, y, z, k) => {
@@ -992,7 +992,7 @@ class Walker extends Creature {
     } else if (this.crawling) this.creep(P, dt);
     else {
       locomotion(P, B, st.ph, lx, lz, gt);
-      const w = sat(sp), lurch = gt.lurch + (this.felt && !this.plain ? 0.16 * this.felt.hurt : 0);
+      const w = sat(sp), lurch = gt.lurch + (this.mien && !this.plain ? 0.16 * this.mien.hurt : 0);
       if (lurch) {
         // an uneven walk: one side works, the other is brought along
         const a = sin(st.ph * TAU + 0.6);
