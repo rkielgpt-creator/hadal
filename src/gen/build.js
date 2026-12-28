@@ -217,6 +217,18 @@ function* buildNode(realm, id) {
   }
   yield;
 
+  // the floors above the land come first: things can stand on them
+  let decks = null;
+  if (c.works.length) {
+    decks = new Works(site, lat);
+    yield* decks.run();
+  }
+  // the ground for something that asked for the floor `at` so far above the room's level, else the land
+  const floorAt = (x, z, at) => {
+    let g = lat.at(x, z);
+    if (g !== g) g = lat.land.at(x, z);
+    return at === undefined || !decks ? g : decks.floorBelow(x, z, n.y + at, g);
+  };
   // stand everything on the land
   const groups = new Map(),
     flames = [],
@@ -226,6 +238,7 @@ function* buildNode(realm, id) {
     posts = [], // tall things, for the sea light
     foot = p => {
       if (p.abs) return p.y;
+      if (p.at !== undefined && decks) return floorAt(p.wx, p.wz, p.at) + p.y - (p.sink || 0) * p.s;
       let g = lat.at(p.wx, p.wz);
       if (g !== g) g = lat.land.at(p.wx, p.wz);
       if (p.air) return n.y + p.y - (p.sink || 0) * p.s;
@@ -249,7 +262,8 @@ function* buildNode(realm, id) {
       for (const b of p.block) {
         const s = [cm(b[0]), cm(b[1]), cm(b[2])];
         if (MADE[p.m]) s.push(99, MADE[p.m]); // higher than any blade reaches, and what it rings on. The rest is stone
-        s.top = cm(p.gy + p.k.h * p.s); // how high it really is: the eye passes over it (G.room)
+        s.top = cm(p.gy + p.k.h * p.s); // how high it really is: the eye passes over it (G.room), and so does whoever stands on a floor above
+        s.lo = cm(p.gy - 0.6);
         solids.push(s);
         if (p.k.h * p.s > 1.4) posts.push([cm(b[0]), cm(b[1]), cm(b[2]), cm(p.gy + p.k.h * p.s * 0.92)]);
       }
@@ -326,14 +340,14 @@ function* buildNode(realm, id) {
 
   // what the room asked for, in world terms
   const W = (x, z) => [cm(site.wx(x, z)), cm(site.wz(x, z))],
-    G3 = (x, z, y = 0) => {
+    G3 = (x, z, y = 0, at) => {
       const [a, b] = W(x, z);
-      let g = lat.at(a, b);
+      let g = at === undefined || !decks ? lat.at(a, b) : floorAt(a, b, at);
       if (g !== g) g = n.y;
       return [a, cm(g + y), b];
     };
   for (const f of c.flames) {
-    const p = G3(f.x, f.z, f.y);
+    const p = G3(f.x, f.z, f.y, f.at);
     flames.push({ p, s: f.s, cold: f.cold, bowl: f.s > 0.15 ? 1 : 0 });
   }
   if (c.rest && !c.beacons.length && n.r) {
@@ -342,16 +356,16 @@ function* buildNode(realm, id) {
     c.beacons.push({ x: sin(a) * n.r * 0.6, z: cos(a) * n.r * 0.6, yaw: 0 });
   }
   out.node = {
-    foes: c.foes_.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw), o: f.o })),
-    items: c.items.map(f => ({ ...f, p: G3(f.x, f.z, f.y || 0) })),
-    signs: c.signs.map(f => ({ text: f.text, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
-    lights: c.lights.map(f => ({ p: G3(f.p[0], f.p[2], f.p[1]), c: f.c, r: f.r })),
+    foes: c.foes_.map(f => ({ id: f.id, p: G3(f.x, f.z, 0, f.o && f.o.at), yaw: mr(f.yaw + n.yaw), o: f.o })),
+    items: c.items.map(f => ({ ...f, p: G3(f.x, f.z, f.y || 0, f.at) })),
+    signs: c.signs.map(f => ({ text: f.text, p: G3(f.x, f.z, 0, f.at), yaw: mr(f.yaw + n.yaw) })),
+    lights: c.lights.map(f => ({ p: G3(f.p[0], f.p[2], f.p[1], f.at), c: f.c, r: f.r })),
     sounds: c.sounds.map(f => ({ name: f.name, p: G3(f.x, f.z, f.y) })),
     heard: overheard(puts, cm, c.sounds.map(f => f.name)),
-    triggers: c.triggers.map(f => ({ p: G3(f.x, f.z), r: f.r, fn: f.fn })),
-    beacons: c.beacons.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
-    npcs: c.npcs.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
-    hooks: c.hooks.map(f => ({ p: G3(f.x, f.z, f.y), r: f.r, kind: f.kind, on: f.on })),
+    triggers: c.triggers.map(f => ({ p: G3(f.x, f.z, 0, f.at), r: f.r, fn: f.fn })),
+    beacons: c.beacons.map(f => ({ p: G3(f.x, f.z, 0, f.at), yaw: mr(f.yaw + n.yaw) })),
+    npcs: c.npcs.map(f => ({ id: f.id, p: G3(f.x, f.z, 0, f.at), yaw: mr(f.yaw + n.yaw) })),
+    hooks: c.hooks.map(f => ({ p: G3(f.x, f.z, f.y, f.at), r: f.r, kind: f.kind, on: f.on })),
     curtains: c.curtains.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw), w: f.w, in: f.in })),
     focus: c.focused ? { p: G3(c.focused.x, c.focused.z), h: c.focused.h } : null,
   };
@@ -362,6 +376,10 @@ function* buildNode(realm, id) {
   out.flames = flames;
   if (smoke.length) out.smoke = smoke; // only where something burns, so that records of other places stay as they were
   if (steady.length) out.steady = steady;
+  if (decks) {
+    solids.push(...decks.solids);
+    out.decks = decks.finish();
+  }
   out.solids = solids;
   out.posts = posts;
   out.grids = walkGrids(lat);

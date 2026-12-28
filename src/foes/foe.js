@@ -31,8 +31,8 @@ class Foe {
     // 'ripoD' (down into something low), far: how far his feet are from vital() as the blade goes in, near: how near to it his fist may come,
     // still: it cannot be turned to face him, so he goes to where its heart is, eye: how far off it is watched from }
     this.lost = {}; // parts that have been cut from it, by id
-    this.pos = [o.x, World.height(o.x, o.z), o.z];
-    this.home = { x: o.x, z: o.z, yaw: this.yaw };
+    this.pos = [o.x, World.height(o.x, o.z, o.y === undefined ? World.land(o.x, o.z) : o.y), o.z];
+    this.home = { x: o.x, y: this.pos[1], z: o.z, yaw: this.yaw };
     this.v = [0, 0];
   }
   // where the finishing blow goes in

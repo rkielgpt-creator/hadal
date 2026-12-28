@@ -131,6 +131,7 @@ Object.assign(G, {
         gone++;
         continue;
       }
+      World.ref = f.pos[1];
       if (f.within && f.within(dt)) continue; // shut away somewhere: it is still among the living, but not here
       f.far = !f.keeper && !f.dormant && dist2(f.pos, p.pos) > (f.spot && f.spot.o.far ? f.spot.o.far : FAR);
       if (f.far) continue;

@@ -28,9 +28,9 @@ Object.assign(G, {
     }
   },
   // keeps a body of radius r out of beacons, and on its own side of whatever is closed; World.collide asks
-  bar(x, z, r) {
+  bar(x, z, r, y = World.ref) {
     for (const b of this.beacons) {
-      if (!b.act) continue; // a beacon that is part of a finished level is among that level's solids
+      if (!b.act || abs(b.p[1] - y) > 2.6) continue; // a beacon that is part of a finished level is among that level's solids
       const dx = x - b.p[0],
         dz = z - b.p[2],
         m = r + 1.1,
@@ -41,7 +41,7 @@ Object.assign(G, {
       }
     }
     for (const c of this.curtains) {
-      if (!c.closed) continue;
+      if (!c.closed || abs(c.p[1] - y) > 3) continue;
       const dx = x - c.p[0],
         dz = z - c.p[2],
         d = dx * c.nx + dz * c.nz;

@@ -27,6 +27,7 @@ function genServe(port) {
         const move = [r.terr.ab, r.terr.ix.buffer];
         if (r.growth) move.push(r.growth.data, r.growth.cells.buffer);
         for (const g of r.inst) move.push(g.data.buffer);
+        if (r.decks && r.decks.mesh) move.push(r.decks.mesh.ab, r.decks.mesh.ix.buffer);
         for (const g of r.grids) {
           move.push(g.h.buffer, g.w.buffer);
           if (g.p) move.push(g.p.buffer);

@@ -461,7 +461,7 @@ class Mesh {
       if (d.far || b[1] > a[1] * 0.95) this.e2 = b[0];
       if (!d.k3 && !d.far && (b[1] < a[1] * 0.92 || (a[2] > 1e-3 && b[2] < a[2] * 0.8))) this.lacks = 1;
     }
-    Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, sec: d.sec, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
+    Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, sec: d.sec, q: d.q, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
     this.live = new Set(); // instance lists made from this mesh
     this._no = ++Mesh.made;
@@ -502,6 +502,10 @@ class Mesh {
       gl.enableVertexAttribArray(5);
       gl.vertexAttribIPointer(4, 4, gl.UNSIGNED_BYTE, st, 20);
       gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, st, 24);
+    }
+    if (this.q) {
+      gl.enableVertexAttribArray(14);
+      gl.vertexAttribPointer(14, 4, gl.BYTE, true, st, 20);
     }
     if (this.ub) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.ub);
