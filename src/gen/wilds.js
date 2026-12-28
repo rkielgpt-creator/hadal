@@ -1,7 +1,8 @@
 // ───────────────────────── dressing open country: rooms keep their own things (dress.js); this is what belongs to roads, cliffs, brinks and wild ground ─────────────────────────
 // Everything is chosen by where it is, so a piece of land looks the same whoever built its neighbours. In clumps, never evenly: one large thing, some
 // that lean on it, small ones at its foot, and then nothing for a while.
-const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, court: 1, open: 0.35, bank: 0.5, grow: 0.6 },
+const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, court: 1, open: 0.35, bank: 0.5, grow: 0.6, most: 11 },
+  SPARED = new Set(['bank', 'wall', 'edge', 'shore', 'mid', 'grow', 'path', 'floor', 'landmark']),
   // in open country far more is in sight than in a lane. How far off each kind of thing is drawn, and up to where in full
   SIGHT = { path: [28, 5.5], floor: [24, 6], edge: [30, 6], bank: [48, 8], mid: [54, 9], shore: [36, 7], grow: [58, 9], way: [54, 9], lamp: [84, 9], over: [84, 10], wall: [105, 11], gate: [105, 13], landmark: [110, 14] };
 
@@ -14,6 +15,7 @@ class Wilds extends Dresser {
     this.how.bank *= this.n.set === 'perch' ? 0.2 : this.much.bank;
     this.how.grow *= this.much.grow;
     this.thin = new Map();
+    this.kit_ = new Map();
   }
   put(e, x, z, yaw, o = {}) {
     const s = e && SIGHT[o.role];
@@ -24,6 +26,37 @@ class Wilds extends Dresser {
       e = k;
     }
     return super.put(e, x, z, yaw, o);
+  }
+  // what is light to draw is taken more often than what is heavy
+  entries(role) {
+    let l = this.kit_.get(role);
+    if (!l) this.kit_.set(role, (l = super.entries(role).map(e => ({ ...e, weight: e.weight * clamp(650 / (Wilds.load(e.m) + 180), 0.4, 2) }))));
+    return l;
+  }
+  // triangles of the version that is seen from some way off
+  static load(m) {
+    const z = MESH_BOX[m];
+    return (z && (z.w || z.lod || z.tris)) || 500;
+  }
+  // No more than so many triangles to the square metre: a phone draws half a dozen of these places at once. What is heavy for its height goes first, never a
+  // lamp, nor what a room set down itself
+  spare() {
+    const most = this.much.most * abs(this.n.hull.poly.reduce((s, a, i, P) => s + a[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * a[1], 0)) * 0.5, l = [];
+    let sum = 0;
+    for (const p of this.puts) {
+      const w = Wilds.load(p.m);
+      sum += w;
+      if (SPARED.has(p.role) && !p.keep) l.push([(w / (0.6 + min(9, p.k.h * p.s) ** 1.3)) * (0.6 + (0.8 * (gmix(floor(p.wx * 50) >>> 0, floor(p.wz * 50) >>> 0) >>> 0)) / 4294967296), w, p]);
+    }
+    if (sum <= most) return;
+    l.sort((a, b) => b[0] - a[0]);
+    const out = new Set();
+    for (const [, w, p] of l) {
+      if (sum <= most) break;
+      sum -= w;
+      out.add(p);
+    }
+    this.puts = this.puts.filter(p => !out.has(p));
   }
   // is the ground level enough for something this wide?
   even(x, z, r, most = 0.5 + r * 0.3) {
@@ -93,6 +126,7 @@ class Wilds extends Dresser {
     yield;
     this.greens();
     this.above();
+    this.spare();
     for (const f of n.far || []) this.spire(f);
   }
   spire(f) {

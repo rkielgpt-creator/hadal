@@ -225,7 +225,7 @@ Object.assign(World, {
     const z = {};
     for (const n in Assets.all) {
       const m = Assets.all[n];
-      if (m && m.lo && m.hi) z[n] = { lo: m.lo, hi: m.hi };
+      if (m && m.lo && m.hi) z[n] = { lo: m.lo, hi: m.hi, w: round((m.k2 || m.k || 0) / 3) }; // w: triangles of its coarse version
     }
     MESH_BOX = z;
   },
