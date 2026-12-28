@@ -30,7 +30,7 @@ const Chase = {
         const g = World.land(x, z);
         if (World.shore(x, z) < -0.15) L.push([g, g]);
         for (const q of P) {
-          if (x < q.b[0] || z < q.b[1] || x > q.b[2] || z > q.b[3] || !dkIn(q.e, x, z)) continue;
+          if (q.d.wind || x < q.b[0] || z < q.b[1] || x > q.b[2] || z > q.b[3] || !dkIn(q.e, x, z)) continue;
           const y = q.g[0] + q.g[1] * x + q.g[2] * z;
           if (y > g) L.push([y, y - q.t]);
         }
