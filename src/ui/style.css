@@ -479,6 +479,11 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 
 /* Wick's chart and the brass needle */
 .charted .setcourse{position:absolute;left:50%;top:max(.65rem,var(--it));transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;max-width:84%;background:#052027ee;color:#ffdc98;box-shadow:0 2px 8px #08191d55;border:1px solid #c5a57999;min-height:44px;padding:.4rem .9rem;font-size:1.04rem}
+.charted .waters{position:absolute;left:0;right:0;top:0;display:flex;gap:.3rem;overflow-x:auto;scrollbar-width:none;padding:max(.45rem,var(--it)) max(.6rem,var(--ir)) .9rem max(.6rem,var(--il));background:linear-gradient(#04090bd9,#04090b00)}.waters::-webkit-scrollbar{display:none}
+.waters button{flex:none;min-height:44px;padding:.3rem .95rem;font:italic 1.04rem var(--serif);color:#d8d0b4;background:#0a1f25d9;border:1px solid #c5a57955;white-space:nowrap}.waters button:first-child{margin-left:auto}.waters button:last-child{margin-right:auto}
+.waters .at{color:#ffdc98;border-color:#e9a94c;background:#123038f0}
+.many .setcourse{top:calc(max(.45rem,var(--it)) + 44px + .7rem)}
+.charted .tell{position:absolute;left:50%;bottom:calc(5.4rem + var(--ib));transform:translateX(-50%);width:max-content;max-width:88%;padding:.4rem 1rem;background:#0a1f25d9;color:#f0e3c2;font:italic 1.02rem var(--serif);pointer-events:none;opacity:0;animation:told 7s 1.2s ease both}@keyframes told{12%,82%{opacity:1}100%{opacity:0}}
 .setcourse svg{flex:none;width:1.1rem;height:1.1rem;color:var(--pale)}
 .setcourse span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .charted .tools .sq{min-width:clamp(3.2rem,14vw,5.5rem);min-height:max(44px,3.3rem)}

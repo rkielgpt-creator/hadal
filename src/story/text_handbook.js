@@ -202,7 +202,7 @@ const Handbook = Registry('handbook page');
       text: [
         'A beacon is a big old lamp in an iron cage. Light every one you find. If you drown, you wake up at the last one.',
         'Resting at a beacon heals you, fills your lantern and saves the game. It also puts the ordinary foes back on their feet.',
-        'While you’re resting, you can spend nacre, tie sinkers to your rope, and travel to any other beacon that you’ve lit.',
+        'While you’re resting, you can spend nacre, tie sinkers to your rope, and travel to any other beacon that you’ve lit. From anywhere else, open the chart and choose a lit beacon there.',
       ],
     },
   });
