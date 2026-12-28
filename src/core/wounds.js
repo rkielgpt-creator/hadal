@@ -868,9 +868,8 @@ class Hide {
   }
   // the renderer calls these two
   bind(p) {
-    this.flush();
     const b = this.spill;
-    p.set('uGT', GoreTable.upload()).set('uGR', this.line).set('uGN', this.n);
+    p.set('uGT', GoreTable.tex || GoreTable.upload()).set('uGR', this.line).set('uGN', this.n);
     const j = this.jolt;
     if (j && j.t < 0.7) p.set('uGS', j.p[0], j.p[1], j.p[2], j.t).set('uGJ', j.d[0], j.d[1], j.d[2], j.k);
     else p.set('uGJ', 0, 0, 0, 0);
@@ -3922,6 +3921,13 @@ const Gore = {
     }
     p.set('uBN', C.length);
     if (C.length) p.set('uBC', a).set('uBK', b);
+  },
+  // What is new on the bodies goes to the card before the first pass of a picture begins (R.render). In the middle of one a phone's card has to break the pass off, or draws with what
+  // it had before
+  send(eye) {
+    GoreTable.upload();
+    for (const h of Wounds.hides) if (h.dm) h.flush();
+    Tissue.lay(eye);
   },
   // small solid things, drawn with the scene
   solid(VP, eye) {
