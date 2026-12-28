@@ -263,11 +263,18 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.unhint();
     const e = this.el.big;
     e.className = 'dead off';
-    e.innerHTML = LET('You drowned') + (line ? `<p>${esc(line)}</p>` : '');
+    e.innerHTML = LET('You drowned') + (line ? `<p>${esc(line)}</p>` : '') + `<small>${Input.touch ? 'Tap to go on' : 'Press any button to go on'}</small>`;
+    e.onpointerdown = () => G.hurry();
     void e.offsetWidth;
     e.classList.remove('off');
-    setTimeout(() => this.vis('big', 0), 4300);
+    clearTimeout(this.gt);
+    this.gt = setTimeout(() => this.vis('big', 0), 4300);
     this.touchLive();
+  },
+  // he is back, or on his way
+  risen() {
+    clearTimeout(this.gt);
+    this.vis('big', 0);
   },
   victory(t) {
     const e = this.el.big;

@@ -66,7 +66,7 @@
     H.t += 1 / 60; release();
     if (Layer.top) return layer();
     if (G.mode !== 'play' || G.cut) { walk(0, 0); if (G.cine && G.cine.skip && G.cine.t > 1 && dice() < 0.02) UI.skip(); return; }
-    const h = p(); if (h.dead) return walk(0, 0);
+    const h = p(); if (h.dead) return void (walk(0, 0), dice() < 0.01 && press('atk'));
     if (clumsy && dice() < clumsy / 60) { // something silly, about once a second at 1
       const q = dice(); if (q < 0.55) press(['atk', 'heavy', 'roll', 'flare', 'cast', 'heal', 'lock'][(dice() * 7) | 0], dice() < 0.3 ? 1.5 : 0.08);
       else if (q < 0.75) { H.dodge = H.t + 0.3 + dice() * 1.5; H.dodgeA = dice() * TAU; } else if (q < 0.88) { look(dice() * 2 - 1, dice() * 2 - 1); H.lookT = H.t + dice(); }

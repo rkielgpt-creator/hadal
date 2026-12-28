@@ -240,6 +240,10 @@ const G = {
       }
     } else
       for (const a of Input.take()) {
+        if (p.dead) {
+          this.hurry();
+          continue;
+        }
         if (a === 'lock') this.toggleLock();
         else if (a === 'use') this.use();
         else {
