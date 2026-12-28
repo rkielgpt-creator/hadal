@@ -233,7 +233,7 @@ const Snd = {
       return Opus.open(u8, hz)
         .then(ears => {
           const b = this.ctx.createBuffer(ears.length, ears[0].length, hz);
-          ears.forEach((x, i) => b.getChannelData(i).set(x));
+          ears.forEach((x, i) => b.copyToChannel(x, i)); // (getChannelData would count it all as the script's as well)
           return b;
         })
         .catch(e => (console.error('a sound that will not open: ' + e.message), null));

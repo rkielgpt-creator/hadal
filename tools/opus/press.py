@@ -15,6 +15,8 @@ SHIP, OUT = ROOT / 'build/snd/ship', ROOT / 'assets/opus'
 # thousands of bits a second for one ear: the first that fits a pack's name and what the take is
 LOT = [(r'amb_|in_', 'loop', 25), (r'amb_', '', 28), (r'moments|forks', '', 30), (r'', 'loop', 28), (r'', 'long', 32), (r'', '', 36)]
 
+MOST = 0.62
+
 
 def bits(pack, a):
     long = 'loop' if len(a) > 7 and a[7] else 'long' if a[4] > 2.5 * 44100 else ''
@@ -46,7 +48,9 @@ def main():
             if have - want > 0.018 * 48000:  # an MP3 without its true length begins with what the coder put before it (Snd.lead)
                 p = p[min(have - want, round(1105 * 48000 / coded)) * 4 * e :]
             p = p[: want * 4 * e].ljust(want * 4 * e, b'\0')
-            return subprocess.run([tool, str(e), str(round(b * (1.45 if e > 1 else 1))), str(top)], input=p, capture_output=True, check=True).stdout
+            # never more than MOST of what the MP3 took: where that one got along with little, there is little to say, and at that share Opus still says more of it
+            rate = max(min(b * (1.45 if e > 1 else 1), MOST * len(mp3) * 8 * 48000 / want), 11000 * (1.3 if e > 1 else 1))
+            return subprocess.run([tool, str(e), str(round(rate)), str(top)], input=p, capture_output=True, check=True).stdout
 
         def pack(name, q):
             raw = (SHIP / q['f']).read_bytes()
@@ -73,7 +77,7 @@ def main():
             if old and old.get('of') == of and (OUT / old['f']).exists():
                 return name, {**m, 'f': old['f'], 'of': of}, None
             hall = name.startswith('ir_')
-            t = lay(raw, m['n'], m['sr'], m['sr'], 40000 if hall else 33000, 16000)
+            t = lay(raw, m['n'], 44100, m['sr'], 40000 if hall else 33000, 16000) # (n counts at 44100, whatever its own rate is)
             return name, {**m, 'f': name + '.opus', 'of': of}, t
 
         jobs = [('packs', hands.submit(pack, n, q)) for n, q in index['packs'].items()] + [('cells', hands.submit(cell, n, m)) for n, m in index['cells'].items()]
