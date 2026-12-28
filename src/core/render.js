@@ -571,7 +571,8 @@ const R = {
           .set('uFlash', a.flash || Z)
           .set('uDis', this.gone(a))
           .set('uTint', a.tint || ONES)
-          .set('uEmC', a.emc || ONES);
+          .set('uEmC', a.emc || ONES)
+          .set('uNear', a.near || 0);
       let lo = !main ? (pre === 'r' ? 4 : this.casts(a.mesh)) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : this.coarse(a, eye);
       if (G_ && main && lo) lo = this.q < 2 && a._d > (G_.k ? 15 : 9) ? 1 : 0; // a wound close by needs every corner it has moved; who has lost something has only a far version besides
       const pic = !lo && a.mesh.pic;
