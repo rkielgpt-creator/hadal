@@ -122,6 +122,10 @@ class WayCtx extends Chance {
   place(m, x, z, opts = {}) {
     this.puts.push({ m, x, z, opts });
   }
+  // bridges and stairs of a way, in the coordinates of the world: points [x, z, y, w]
+  deck(line, o = {}) {
+    return this.site.c.deck(line, { ...o, world: true });
+  }
 }
 
 class Dresser {

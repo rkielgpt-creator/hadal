@@ -211,10 +211,12 @@ const G = {
     }
     const I = Input.read(raw, this.heading()),
       p = this.player;
+    World.ref = p.pos[1]; // which floor is meant by whoever does not say (world/levels.js)
     this.steer(I, p);
     p.update(dt, I);
     if (this.token && this.token.dead) this.token = null;
     this.stepFoes(dt);
+    World.ref = p.pos[1];
     p.body.finish();
     FX.step(dt);
     this.flow(dt, raw, I);

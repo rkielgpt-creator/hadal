@@ -16,8 +16,8 @@ Object.assign(World, {
   near: { load: 58, drop: 92 },
   nodes: [],
 
-  // ───── questions
-  height(x, z) {
+  // ───── questions about the land alone. levels.js puts the floors above it into the answers
+  land(x, z) {
     if (this.realm) {
       const tx = floor(x / 16),
         tz = floor(z / 16),
@@ -41,8 +41,8 @@ Object.assign(World, {
     }
     return this.h ? this.old.height.call(this, x, z) : SILT;
   },
-  // signed distance to the edge of the walkable ground, negative inside
-  walk(x, z) {
+  // signed distance to the edge of the walkable land, negative inside
+  shore(x, z) {
     let d = Infinity;
     if (this.realm && this.sq.size) {
       const tx = floor(x / 16),
@@ -288,6 +288,12 @@ Object.assign(World, {
       bufs.push(mesh);
       yield;
     }
+    if (r.decks && r.decks.mesh) {
+      const d = r.decks.mesh, mesh = new Mesh(d);
+      statics.push({ name: 'works', kind: 'plain', mesh, m: m4(), c: vlerp(d.lo, d.hi, 0.5), rad: vdist(d.lo, d.hi) / 2, shadow: true, em: 1 });
+      bufs.push(mesh);
+      yield;
+    }
     for (const g of r.inst) {
       if (run !== this.run) return;
       const mesh = Assets.all[g.name];
@@ -341,8 +347,9 @@ Object.assign(World, {
       if (this.uploads.has(release)) release();
     }
     // The GPU owns the mesh and instance buffers. Keep only gameplay data.
-    const { grids, solids, posts, flames, smoke, steady } = r;
-    const L = { n, r: { grids, solids, posts, flames, smoke, steady }, statics, key };
+    const { grids, solids, posts, flames, smoke, steady, decks } = r;
+    const L = { n, r: { grids, solids, posts, flames, smoke, steady, decks }, statics, key };
+    if (decks) decks.mesh = null;
     n.first = first;
     n.seen = 1;
     this.live.set(r.id, L);
@@ -376,6 +383,7 @@ Object.assign(World, {
       s.from.set(L.n.id, g);
       this.mix(s);
     }
+    this.raiseDecks(L);
     L.flames = L.r.flames;
     this.flames = this.flames.concat(L.flames);
     if (this.open) FX.flames = FX.flames.concat(L.flames); // before that the director hands them all over at once
@@ -388,6 +396,8 @@ Object.assign(World, {
   },
   // older pieces fixed their points first; younger ones only fill what was left
   mix(s) {
+    s.k = 0;
+    for (const g of s.from.values()) if (g.k) s.k = 1;
     if (s.from.size === 1) {
       // A lone owner needs no merged copy. Keep provisional cells separate
       // from its immutable source, so a later neighbour can claim them.
@@ -423,6 +433,7 @@ Object.assign(World, {
       if (s.from.size) this.mix(s);
       else this.sq.delete(k);
     }
+    this.cutDecks(L);
     const gone = new Set(L.flames);
     this.flames = this.flames.filter(f => !gone.has(f));
     FX.flames = FX.flames.filter(f => !gone.has(f));
