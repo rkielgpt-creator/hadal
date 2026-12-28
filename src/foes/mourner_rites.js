@@ -70,6 +70,14 @@
   MO_MOVES.timber.use.tags.push('quake');
 
   const P = Mourner.prototype, onLanded = P.onLanded, over = P.over, stamp = P.stamp, perform = P.perform;
+  // it walks in front of a choir, if there is one (Rounds)
+  const calm = P.calm;
+  P.calm = function (dt) {
+    if (!Rounds.of(this)) return calm.call(this, dt);
+    this.planted = false;
+    if (this.clip) (this.clip = null), this.blend.switch(5);
+    if (!Rounds.step(this, dt)) calm.call(this, dt);
+  };
   // who could come, if somebody knocked for them
   P.hears = function (r = 24) {
     return G.foes.filter(o => o !== this && o.mind && !o.dead && !o.roused && !o.dormant && !o.keeper && !o.gone && dist2(o.pos, this.pos) < r && abs(o.pos[1] - this.pos[1]) < 5);
