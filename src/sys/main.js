@@ -159,7 +159,12 @@ const App = {
       }
   },
   // The packs of a region and the floor under it. What the new one does not use goes first, so that a phone never holds both. Creatures follow in their own time
-  async ground(id, o = {}) {
+  // One after the other, whoever asks: the packs that the one needs are what the other lets go of
+  ground(id, o = {}) {
+    const go = () => this.lay(id, o);
+    return (this.laying = (this.laying || Promise.resolve()).then(go, go));
+  },
+  async lay(id, o) {
     const all = this.need(id),
       quick = Work.ms;
     World.leave();
