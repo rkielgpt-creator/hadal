@@ -122,6 +122,9 @@ Object.assign(World, {
       left -= hypot(x - u, z - v);
       if (abs(x - x1) + abs(z - z1) < 1e-4) break;
     }
+    // whatever has closed in on it, it is shown out and not flung out
+    const far = hypot(x - x0, z - z0), most = this.gentle || 0.4;
+    if (far > most) (x = x0 + ((x - x0) * most) / far), (z = z0 + ((z - z0) * most) / far);
     // between a steep bank and the water, the water has the last word
     if (x !== x0 || z !== z0) shore();
     return [x, z];
@@ -181,7 +184,7 @@ Object.assign(World, {
         }
       }
       if (d < rr) {
-        const m = min(rr - d, this.gentle || 0.6);
+        const m = min(rr - d, this.gentle || 0.6, g[0] + g[1] * x + g[2] * z - q.t > y + 0.8 ? 0.12 : 1);
         x += nx * m;
         z += nz * m;
       }
