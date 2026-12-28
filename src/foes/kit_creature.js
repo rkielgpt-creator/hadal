@@ -790,6 +790,9 @@ class Creature extends Foe {
         }
       }
     [x, z] = this.below(x, z, dt);
+    if (!this.airs && !this.astray && (x - x0) * this.mx_ + (z - z0) * this.mz_ < 0) (x = x0 + (x - x0) * 0.4), (z = z0 + (z - z0) * 0.4); // pushed to and fro it comes to rest
+    this.mx_ = x - x0;
+    this.mz_ = z - z0;
     const wish = hyp(mx, mz),
       got = hyp(x - x0, z - z0);
     this.stuck = wish > 0.4 * dt && got < wish * 0.35 ? this.stuck + dt : max(0, this.stuck - dt);

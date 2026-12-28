@@ -209,7 +209,9 @@ Object.assign(World, {
         if (up ? e > 0.12 + 0.87 * q : e < -0.12 - 0.87 * q) b = q;
         else a = q;
       }
-      const k = (up ? rr : m) - a;
+      // back to where it begins, or, where it curves up from the level, only to where it becomes too steep: any more and he would be put back too far, go in
+      // again, and tremble
+      const g = max(1, abs(h + y - this.land(x + u * (Q - 0.08), z + v * (Q - 0.08))) / 0.08), k = min((up ? rr : m) - a, (abs(h) - lim) / g + 0.002);
       if (k <= 0) continue;
       if (!up) this.brim = [u, v];
       sx -= u * k;
