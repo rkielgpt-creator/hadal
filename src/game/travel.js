@@ -281,7 +281,11 @@ Object.assign(G, {
     this.openStage(id);
     this.setPieces();
   },
-  async restart() {
+  // back to the title. Tapped twice, he leaves once
+  restart() {
+    return (this.leaving = this.leaving || this.toTitle().finally(() => (this.leaving = null)));
+  },
+  async toTitle() {
     UI.fade(1, 500);
     await this.pause(0.6);
     if (Save.live >= 0) await Save.leave('restart');
