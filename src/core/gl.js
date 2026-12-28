@@ -37,6 +37,7 @@ const GLSL_HEAD =
 class Program {
   constructor(name, vs, fs, defs = '') {
     this.name = name;
+    Program.by[name] = this;
     const d = defs
       ? defs
           .split(' ')
@@ -172,6 +173,7 @@ class Program {
     return this;
   }
 }
+Program.by = {}; // name → the program, whoever keeps it (core/warm.js)
 Program.cur = null;
 Program.bound = [];
 Program.fixed = Object.fromEntries(['uCau', 'uVis', 'uVis2', 'uShS', 'uShS2', 'uShD', 'uDet', 'uGlow',

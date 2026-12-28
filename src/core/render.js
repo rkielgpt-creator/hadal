@@ -624,7 +624,7 @@ const R = {
   mirror(c) {
     const every = this.Q.hq ? 1 : this.half ? 3 : 2, there = this.low_(c);
     this.shore = there;
-    if (this._rf && (!there || this.frame - this._rf < every)) return;
+    if (this._rf && (!there || this.frame - this._rf < every)) return void (this.cost.refl[0] = this.cost.refl[1] = 0);
     this._rf = this.frame;
     const S = m4();
     S[5] = -1;

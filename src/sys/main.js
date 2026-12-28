@@ -259,6 +259,12 @@ const App = {
     for (let i = 0; i < 48; i++) G.update(1 / 60);
     R.render(G.player.pos);
     gl.finish();
+    // every program once, behind this page: what is not done in three seconds goes on behind the title, one a picture (frame)
+    if (!window.MANUAL || window.WARM)
+      for (const t1 = performance.now(); Warm.step(20) && performance.now() - t1 < 3000; ) {
+        this.prog(0.96 + 0.04 * (Warm.done.size / WARM_LIST.length), 'Lighting the lantern');
+        await this.tick();
+      }
     this.prog(1);
     await this.tick();
     Work.ms = quick;
@@ -298,6 +304,7 @@ const App = {
     if (matchMedia('(pointer:coarse)').matches) Input.device('touch');
     // another place asks something else of the device: judge it afresh
     Bus.on('region', () => {
+      Warm.again();
       this.fail.fill(0);
       this.ft.length = 0;
       this.rough = this.held = 0;
@@ -441,6 +448,7 @@ const App = {
       if (G.mode === 'away') return; // between regions there is nothing whole to draw, and the screen is dark
       const q = this.lv && this.qmode === 'auto' && !(this.fn++ & 3) ? this.tic() : null;
       R.render(G.focus || G.player.pos);
+      if (Warm.left && Warm.left.length && !window.MANUAL) Warm.step(0);
       if (q) gl.endQuery(this.tx.TIME_ELAPSED_EXT);
     } catch (e) {
       if (!this.err) {

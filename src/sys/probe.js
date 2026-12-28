@@ -7,7 +7,9 @@ const Probe = {
   // the parts of the main shader that uCut leaves out (FS_MAIN, PART)
   PARTS: { shade: 1, caustic: 2, relief: 4, lamps: 8, fill: 16, flat: 64 },
   t: { page: performance.now() },
-  first: {}, // program → [milliseconds its first draws held everything up, how many ways it was drawn]
+  warmed: [0, 0], // milliseconds the same took behind the loading page (core/warm.js), and how many
+  first: {}, // program → [milliseconds its first draws held everything up, how many ways it was drawn], behind the loading page
+  later: {}, // …and once the title stood: that is stutter
   mem: { tex: 0, buf: 0, rb: 0 },
   size: new Map(),
   line: [],
@@ -58,26 +60,31 @@ const Probe = {
     own('enable', c => (c === g.BLEND && (blend = 1), P.enable.call(g, c)));
     own('disable', c => (c === g.BLEND && (blend = 0), P.disable.call(g, c)));
     own('bindFramebuffer', (t, f) => ((fb = f), P.bindFramebuffer.call(g, t, f)));
-    this.DRAWS.forEach(k =>
+    const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
+    [...this.DRAWS, ...(many ? ['many'] : [])].forEach(k =>
       own(k, (...a) => {
         const p = Program.cur,
           id = (p ? p.name : '?') + '|' + this.passOf(fb) + '|' + blend;
-        if (seen.has(id)) return P[k].apply(g, a);
+        const f0 = k === 'many' ? many : P[k],
+          me = k === 'many' ? caps.multi : g;
+        if (seen.has(id)) return f0.apply(me, a);
         seen.add(id);
         g.getError();
         const t = performance.now();
-        P[k].apply(g, a);
+        f0.apply(me, a);
         g.getError();
-        const f = (this.first[p ? p.name : '?'] ||= [0, 0]);
+        const f = Warm.busy ? this.warmed : ((this.t.title ? this.later : this.first)[p ? p.name : '?'] ||= [0, 0]);
         f[0] += performance.now() - t;
         f[1]++;
       }),
     );
+    if (many) caps.multi.multiDrawElementsWEBGL = g.many;
   },
   DRAWS: ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced'],
   // from here on nothing stands between the game and the card
   unhook() {
-    for (const k of [...this.DRAWS, 'enable', 'disable', 'bindFramebuffer']) delete gl[k];
+    for (const k of [...this.DRAWS, 'enable', 'disable', 'bindFramebuffer', 'many']) delete gl[k];
+    if (caps.multi) delete caps.multi.multiDrawElementsWEBGL;
   },
   // which pass draws into this framebuffer
   passOf(f) {
@@ -126,9 +133,18 @@ const Probe = {
         return was ? was(...a) : d.value.apply(g, a);
       };
     }
-    // the one call that belongs to an extension and not to the context
+    // the two calls that belong to an extension and not to the context
     const x = caps.dbi,
-      mask = x && x.colorMaskiOES;
+      mask = x && x.colorMaskiOES,
+      y = caps.multi,
+      many = y && y.multiDrawElementsWEBGL;
+    if (y)
+      y.multiDrawElementsWEBGL = (...a) => {
+        const pass = this.passOf(fb),
+          prog = Program.cur ? Program.cur.name : '?';
+        L.push({ k: 'multiDraw', f: { apply: (_, b) => many.apply(y, b) }, a: a.map(v => (ArrayBuffer.isView(v) ? v.slice() : v)), pass, drawn: true, prog, kind: pass === 'main' ? this.kind(prog) : '' });
+        return many.apply(y, a);
+      };
     if (x)
       x.colorMaskiOES = (...a) => {
         L.push({ k: 'colorMaski', f: { apply: (_, b) => mask.apply(x, b) }, a, pass: '', kind: '' });
@@ -139,6 +155,7 @@ const Probe = {
     } finally {
       for (const [k, was] of names) was ? (g[k] = was) : delete g[k];
       if (x) delete x.colorMaskiOES;
+      if (y) delete y.multiDrawElementsWEBGL;
     }
     return L;
   },
@@ -151,6 +168,11 @@ const Probe = {
       let a = blind && c.k === 'viewport' ? [0, 0, 1, 1] : c.a;
       if (bare && c.drawn) {
         a = a.slice();
+        if (c.k === 'multiDraw') {
+          a[1] = a[1].map(n => min(n, 3));
+          out.push([c.f, a]);
+          continue;
+        }
         const i = c.k.startsWith('drawArrays') ? 2 : 1;
         a[i] = min(a[i], 3);
         if (c.k.endsWith('Instanced')) a[a.length - 1] = 1;
@@ -250,6 +272,12 @@ const Probe = {
     this.hands(false);
     await this.stand(70);
     const draw = () => R.render(G.focus || G.player.pos);
+    if (this.tell) {
+      // a few blows with every first draw still under watch
+      for (let i = 0; i < 60; i++) G.update(1 / 60), draw();
+      this.tell();
+      this.tell = null;
+    }
     // as in play: one picture after another, each waited for
     let up = 0,
       dr = 0,
@@ -267,9 +295,12 @@ const Probe = {
       if (i % 8 === 7) await this.rest(0);
     }
     G.update(1 / 60);
-    const L = this.record(() => (draw(), G.update(1 / 60), draw())),
+    const cost = {},
+      count = () => {
+        for (const k in R.cost) for (let i = 0; i < 2; i++) (cost[k] ||= [0, 0])[i] += R.cost[k][i] / 2;
+      };
+    const L = this.record(() => (draw(), count(), G.update(1 / 60), draw(), count())),
       T = {},
-      cost = JSON.parse(JSON.stringify(R.cost)),
       base = [],
       f = v => (v < 10 ? v.toFixed(2) : v.toFixed(1)),
       every = this.list(L),
@@ -324,7 +355,7 @@ const Probe = {
       sum = k => Object.values(cost).reduce((s, v) => s + v[k], 0);
     this.line.push(
       '',
-      `${name.toUpperCase()}  ${R.main.w}x${R.main.h} shown ${R.comp.w}x${R.comp.h}, ${n} calls, ${sum(1)} draws, ${round(sum(0) / 1000)}k triangles (main ${round(cost.main[0] / 1000)}k, mirror ${round(cost.refl[0] / 1000)}k)`,
+      `${name.toUpperCase()}  ${R.main.w}x${R.main.h} shown ${R.comp.w}x${R.comp.h}, ${n} calls, ${round(sum(1))} draws, ${round(sum(0) / 1000)}k triangles (main ${round(cost.main[0] / 1000)}k, mirror ${round(cost.refl[0] / 1000)}k)`,
       `script ${f(up / N)} (worst ${peak[0].toFixed(0)}) + drawing ${f(dr / N)} (worst ${peak[1].toFixed(0)}), then waited ${f(wait / N)}`,
       `picture ${f(b)} (${f(base[0])} at first, ${f(base[base.length - 1])} at last), half the pixels ${f(half)}, no pixels ${f(T.shapes)}, calls only ${f(T.calls)}`,
       `without: ${minus(passes)}`,
@@ -455,9 +486,10 @@ const Probe = {
     );
     const F = Object.entries(this.first).sort((a, b) => b[1][0] - a[1][0]),
       ft = F.reduce((q, f) => q + f[1][0], 0);
-    this.unhook();
     L.push(`start: programs ${s('gl', 'made')} s, files and models by ${s('page', 'here')} s, the sea stood at ${s('page', 'title')} s`);
-    L.push(`first use of ${F.length} programs held it up ${ft.toFixed(0)} ms: ${F.slice(0, 7).map(([k, f]) => `${k} ${f[0].toFixed(0)}`).join(', ')}`);
+    L.push(`programs warmed: ${this.warmed[1]} in ${this.warmed[0].toFixed(0)} ms; first use of ${F.length} behind the loading page ${ft.toFixed(0)} ms: ${F.slice(0, 5).map(([k, f]) => `${k} ${f[0].toFixed(0)}`).join(', ')}`);
+    const at = L.length;
+    L.push('');
     // a descent of its own that is written nowhere
     await Save.ready;
     Save.cups = [];
@@ -492,6 +524,11 @@ const Probe = {
     await this.stand(525);
     await App.follow;
     await this.settle();
+    this.tell = () => {
+      const E = Object.entries(this.later).sort((a, b) => b[1][0] - a[1][0]);
+      this.unhook();
+      L[at] = `first use in play: ${E.length} programs, ${E.reduce((q, f) => q + f[1][0], 0).toFixed(0)} ms${E.length ? ': ' + E.slice(0, 8).map(([k, f]) => `${k} ${f[0].toFixed(0)}`).join(', ') : ''}`;
+    };
     await go('shoal', 'Shoal', [['chorister', -3, 3.5], ['chorister', 3, 3.5], ['hermit', -1.5, 5], ['mourner', 2, 5]], true);
     if (!this.short) {
       await go('kelp', 'Kelp', [['hollow', -2, 4], ['hollow', 2, 4], ['chorister', -4, 5]], false);
