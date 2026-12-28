@@ -1,14 +1,28 @@
 {
  "name": "Hadal",
- "version": "0.8",
+ "version": "0.9",
  "date": "27 December 2026",
  "memo": [],
- "build": 8,
- "hash": "4d982d2a02",
+ "build": 9,
+ "hash": "b76b91c08f",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.8",
+   "date": "27 December 2026",
+   "memo": [
+    "Every blow leaves its own wound, in flesh, shell, stone or wax, and blood runs, spreads and thins in the water. Limbs come off, and a staggered foe can be finished in new ways.",
+    "Isaude and most of the creatures have new bodies and new ways to move, strike, fall and die. Look for the Haul Hound, the Gleaner, the Mantle Fencer, the Lantern Widow and the Slag Penitent.",
+    "A new region burns beyond the Sounding Stair: the Foundry of Black Smokers, kept by Tamsin the bellfounder.",
+    "Fish, rays, undergrowth and far landmarks fill every region. Jars, casks and baskets break, and you can throw them on your chain. Some foes throw them at you.",
+    "Choose Ring the bell at a beacon beyond the Shoal to fight waves for gifts and nacre. Fight rooms offer dares.",
+    "The dialogue is written again to make sense the first time, with a handbook in the book you open at a beacon. Every weapon, step and conversation has sounds of its own, and nothing keeps sounding after a fight.",
+    "The camera frames every fight: you and your foe stay clear of your thumbs and the life bars, and scenery in the way opens.",
+    "The game does less work for each frame on a phone, and Balanced draws fewer pixels for nearly the same picture. This update is a large download, so use Wi-Fi."
+   ]
+  },
   {
    "version": "0.7",
    "date": "26 December 2026",
@@ -83,22 +97,19 @@
    ]
   }
  ],
- "size": 89600700,
- "wire": 86620510,
- "list": "570914620897d487adcd3efe1aabed827d3c7cc3cd8055a38e53d0bcaf55a62b",
+ "size": 94330934,
+ "wire": 90895613,
+ "list": "9f25a2c719c9bb2972872872466ea6e0f7264c44bb1afa31ae7d4314517336da",
  "whole": [
-  147594870,
-  "c6d46fe9535af283bcba9f72a5f656399186e533871f6372c2c89f52a4e8f021",
-  106082686
+  155245729,
+  "5610fc544a9c34aae9288de06c564904239c30091a4923385e1c65b333e91b4b",
+  111406018
  ],
  "details": [
-  "Every blow leaves its own wound, in flesh, shell, stone or wax, and blood runs, spreads and thins in the water. Limbs come off, and a staggered foe can be finished in new ways.",
-  "Isaude and most of the creatures have new bodies and new ways to move, strike, fall and die. Look for the Haul Hound, the Gleaner, the Mantle Fencer, the Lantern Widow and the Slag Penitent.",
-  "A new region burns beyond the Sounding Stair: the Foundry of Black Smokers, kept by Tamsin the bellfounder.",
-  "Fish, rays, undergrowth and far landmarks fill every region. Jars, casks and baskets break, and you can throw them on your chain. Some foes throw them at you.",
-  "Choose Ring the bell at a beacon beyond the Shoal to fight waves for gifts and nacre. Fight rooms offer dares.",
-  "The dialogue is written again to make sense the first time, with a handbook in the book you open at a beacon. Every weapon, step and conversation has sounds of its own, and nothing keeps sounding after a fight.",
-  "The camera frames every fight: you and your foe stay clear of your thumbs and the life bars, and scenery in the way opens.",
-  "The game does less work for each frame on a phone, and Balanced draws fewer pixels for nearly the same picture. This update is a large download, so use Wi-Fi."
+  "Every blow carves a wound into the body, as deep and as slanted as the blade that made it. Inside is what that creature is made of: fat, muscle and bone, or wood, rope, stone and slag.",
+  "Torn hide, cloth and plate hang from wounds and move with the body. Cut limbs show what was in them, and blood fills a wound, runs from it and lies where it fell.",
+  "Hold the flare button and he covers his lantern with his cape. In the dark you can creep up on foes, strike first and slip away. Some things come out only when the light goes.",
+  "Sister Ondrel has a new body. The anchor has weight when he shoulders, drags and swings it, and his cape hangs in folds.",
+  "Bodies can be heard as they move, by what they wear. With the lantern covered he listens harder."
  ]
 }
