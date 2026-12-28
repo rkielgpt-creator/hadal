@@ -374,7 +374,7 @@ class Caulker extends Beast {
     const from = (G.cam ? G.cam.yaw : p.yaw) + (random() < this.mind.te.cunning * 0.25 ? PI : 0);
     let best = null;
     for (let i = 0; i < 16; i++) {
-      const a = from + (i % 2 ? 1 : -1) * i * 0.2, r = near ? 1.2 + i * 0.4 : 1.8 + (i % 3) * 0.4, x = p.pos[0] + sin(a) * r, z = p.pos[2] + cos(a) * r, u = Beneath.at(x, z, this.ceil, this.deck);
+      const a = from + (i % 2 ? 1 : -1) * (0.16 + i * 0.18), r = near ? 1.2 + i * 0.4 : 1.8 + (i % 3) * 0.4, x = p.pos[0] + sin(a) * r, z = p.pos[2] + cos(a) * r, u = Beneath.at(x, z, this.ceil, this.deck);
       if (!u || World.walk(x, z, u.top) > -0.3) continue;
       const s = -i * 0.1 - hyp(x - this.pos[0], z - this.pos[2]) * 0.15;
       if (!best || s > best.s) best = { x, z, u, s };
