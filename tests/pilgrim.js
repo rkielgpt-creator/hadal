@@ -89,6 +89,7 @@ for (t = 0; t < MIN * 3600 && !(over && t > over); t++) {
   if (probe && t >= +pt * 60) { console.log('PROBE ' + JSON.stringify(eval(probe))); probe = null; }
   H.frame(); if (GOD && p.hp < 40 && !p.dead) (p.hp = p.maxHp), low++, (p.flask = p.maxFlask);
   if (!App.paused) step(1); else if (!Layer.top) { await wait(8); if (++paused > 320) (App.paused = false), (paused = 0); }
+  if (G.mode === 'title' && t % 120 === 0 && !Layer.top) { say('has left it, and takes it up again'); if (Save.resume(Save.best())) { await G.resume(); await App.follow; S = null; H.path = null; } }
   if (t % 20 === 0) await wait(0); if (t % 600 === 0) { await App.follow; await Promise.all([...World.jobs.values()].map(j => j.catch(() => {}))); }
   walked += min(1, hypot(p.pos[0] - was[0], p.pos[2] - was[2])); was = p.pos.slice();
   if (p.aloft) top = max(top === null ? -1e9 : top, p.pos[1]); else if (top !== null) { if (top - p.pos[1] > 3) say(`falls ${(top - p.pos[1]).toFixed(1)} m, life ${p.hp.toFixed(0)}`); top = null; }

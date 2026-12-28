@@ -19,6 +19,8 @@ class Survey {
       next.push(-1);
     }
     this.cellOf = [];
+    this.runs = [];
+    this.deckOf = [];
     for (const q of F.decks) this.lay(q.o);
     this.links();
     for (const q of F.decks) if (q.o.t === 'ladder' || q.o.t === 'lift') this.tie(q);
@@ -29,19 +31,24 @@ class Survey {
   }
   // a floor over the squares it covers
   lay(o) {
-    const seen = new Set(), low = !!o.steps, put = (x, z, y) => {
+    const seen = new Set(), low = !!o.steps, me = (this.decks = (this.decks || 0) + 1);
+    let dir = null; // which way it runs, if it is a way
+    const put = (x, z, y) => {
       const c = this.cell(x, z);
       if (c < 0 || seen.has(c)) return;
       seen.add(c);
       this.next.push(this.next[c]);
       this.next[c] = this.y.length;
       this.cellOf.push(c);
+      this.runs.push(dir);
+      this.deckOf.push(me);
       if (low) this.stair = (this.stair || new Set()).add(this.y.length);
       this.y.push(y);
     };
     if (o.t === 'strip')
       for (let i = 1; i < o.p.length; i++) {
         const a = o.p[i - 1], b = o.p[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l;
+        dir = [u, v];
         for (let s = 0; s <= l; s += 0.45) for (let t = -a[3]; t <= a[3]; t += 0.45) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l);
       }
     else if (o.t === 'slab') {
@@ -95,7 +102,9 @@ class Survey {
           at = q;
           if (s === 0 && y[q] >= h - up) {
             // half way there may be a step that a metre does not show
-            if (y[q] > h + 0.48 && n < N && q < N) {
+            const run = y[q] > h + 0.5 && q >= N && (n < N || this.deckOf[q - N] !== this.deckOf[n - N]) ? this.runs[q - N] : null;
+            if (run && abs(a * run[0] + b * run[1]) < (a && b ? 1.06 : 0.75)) at = -1; // up on to a stair one comes by its foot. From the side its flank is in the way
+            else if (y[q] > h + 0.48 && n < N && q < N) {
               const m = this.P.land(this.x0 + i + a / 2, this.z0 + j + b / 2), lim = SV.half * (a && b ? 1.35 : 1);
               if (m - h > lim || y[q] - m > lim) at = -1;
             }
