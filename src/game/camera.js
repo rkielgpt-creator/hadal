@@ -100,7 +100,7 @@ Object.assign(G, {
           if (over(m)) q = m;
           else free = m;
         }
-        return free;
+        return max(0.4, free - 0.3);
       }
       free = q;
     }
@@ -119,7 +119,7 @@ Object.assign(G, {
     }
     c.seat = raw ? damp(c.seat || 0, to < g + 1e-3 && to > y ? to - y : clamp(to - y, -0.7, 0), 16, raw) : c.seat || 0;
     if (abs(c.seat) < 1e-4) c.seat = 0;
-    q[1] = max(raw ? y + c.seat : y, g - 0.14);
+    q[1] = max(raw ? y + c.seat : y, min(g, y + 0.45) - 0.14); // a little of it at once, the rest in time
   },
   // Whom the picture is about: the foe he watches. One that has just fallen keeps it for a moment, unless another is upon him
   subject(raw) {
