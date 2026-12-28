@@ -86,7 +86,7 @@ class Picture {
     if (i.close) i.close();
     return s;
   }
-  // As they travel (tools/build.py) the blocks are taken apart into sixteen planes, the first byte of every block, then every second one and so on, and those are deflated:
+  // As they travel (tools/press.mjs) the blocks are taken apart into sixteen planes, the first byte of every block, then every second one and so on, and those are deflated:
   // seven bytes less in a hundred for nothing. z in the first line: how many there were
   static *loose(b) {
     const { z } = Picture.head(b);

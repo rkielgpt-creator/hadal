@@ -9,14 +9,10 @@ def lines(b,w=16384):s=base64.b64encode(b).decode();return [s[i:i+w] for i in ra
 # tools/prepare.py read them back
 # The same pictures as a phone's card holds them (tools/astc.py) go along as data/<pack>.<picture>.astc.bin, if they were made from the painting that travels here
 STALE=[]
-# their blocks taken apart into sixteen planes and deflated (Picture.loose)
-def planes(z):
-    at=z.index(b'\n');d=z[at+1:];assert len(d)%16==0;c=zlib.compressobj(9,zlib.DEFLATED,-15,9)
-    return json.dumps({**json.loads(z[:at]),'z':len(d)},separators=(',',':')).encode()+b'\n'+c.compress(b''.join(d[i::16] for i in range(16)))+c.flush()
 def pressed(name,k,b,jpg):
     if k.endswith('.half'):return
     f=f'{R}/assets/skins/{k}.bin';z=open(f,'rb').read() if os.path.exists(f) else b'{}\n'
-    if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(b''.join(b[o:o+l] for o,l in jpg)).hexdigest()[:16]:open(f'{D}/data/{name}.{k}.astc.bin','wb').write(planes(z))
+    if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(b''.join(b[o:o+l] for o,l in jpg)).hexdigest()[:16]:open(f'{D}/data/{name}.{k}.astc.bin','wb').write(z)
     else:STALE.append(k)
 def dump(name,meta,b):
     # the lighter versions ride at the end under their own entry (tools/prepare.py): off with them first, and back on wherever the rest now ends
@@ -44,10 +40,10 @@ PACKS=[n for n in want if os.path.exists(f'{R}/build/{n}.json') and os.path.exis
 if set(want)-set(PACKS):raise SystemExit('Missing assets. Prepare this checkout with python3 tools/prepare.py. ' + ', '.join(sorted(set(want)-set(PACKS))))
 key=lambda n:n.replace('/','_')
 for n in PACKS:dump(key(n),json.load(open(f'{R}/build/{n}.json')),open(f'{R}/build/{n}.bin','rb').read())
-subprocess.run(['node',R+'/tools/light.mjs',D+'/data'],check=True)
 f=f'{R}/assets/skins/materials.bin';z=open(f,'rb').read() if os.path.exists(f) else b'{}\n'
-if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(open(f'{R}/src/core/textures.js','rb').read()).hexdigest()[:16]:open(f'{D}/data/materials.astc.bin','wb').write(planes(z))
+if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(open(f'{R}/src/core/textures.js','rb').read()).hexdigest()[:16]:open(f'{D}/data/materials.astc.bin','wb').write(z)
 else:STALE.append('materials')
+subprocess.run(['node',R+'/tools/press.mjs',D+'/data'],check=True) # packs for phones, and all of them as tight as they go
 if STALE:print('No pressed skins (phones unfold the JPEGs):',' '.join(STALE),'- far -a "astcenc python3-opencv python3-numpy" -g assets/skins python3 tools/astc.py')
 # sounds and voices each bring a folder of their own: an index.json and the files it names
 for d,src in (('audio',R+'/build/snd/ship'),('voice',R+'/build/voice/ship')):

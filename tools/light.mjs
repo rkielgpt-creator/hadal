@@ -1,20 +1,13 @@
-// node tools/light.mjs dist/data     packs as phones get them: data/l-<pack>.bin beside every data/<pack>.bin with bodies that a phone draws in a lighter version
-// (src/sys/thin.js). A phone used to fetch the whole body, a third of whose triangles it keeps, and to throw the rest away after unfolding it. Here that is done beforehand:
-// the vertices the light body uses, in the order it names them, its own triangles, and the versions for farther off. What comes out of it is the same to the last bit
-// (tests/thin.mjs compares them). tools/build.py runs it; src/sys/files.js chooses, and a device set to Rich fetches the whole packs instead.
-import fs from 'node:fs';
-import path from 'node:path';
+// Packs as phones get them: data/l-<pack>.bin beside every data/<pack>.bin with bodies that a phone draws in a lighter version (src/sys/thin.js). A phone used to fetch the whole body, a third of whose triangles it keeps, and to throw the rest away after unfolding it. Here that is done beforehand:
+// the vertices the light body uses, in the order it names them, its own triangles, and the versions for farther off. And nothing in it is finer than a phone can show: places to
+// a quarter of a millimetre, directions to a third of a degree, colours to a 127th, places in a picture to an eighth of a point. The triangles are the same, one for one
+// (tests/thin.mjs compares them). tools/press.mjs writes them; src/sys/files.js chooses, and a device set to Rich fetches the whole packs instead.
 import zlib from 'node:zlib';
-import { pathToFileURL } from 'node:url';
 
 const un = z => (z & 1 ? -((z + 1) >> 1) : z >> 1), zig = d => (d < 0 ? -2 * d - 1 : 2 * d);
 export const open = b => {
   const at = b.indexOf(10), h = JSON.parse(b.subarray(0, at)), z = b.subarray(at + 1);
   return { meta: h.meta, bin: h.size ? zlib.inflateRawSync(z) : z };
-};
-const seal = (meta, bin) => {
-  const z = zlib.deflateRawSync(bin, { level: 9, memLevel: 9 }), small = z.length < bin.length * 0.97;
-  return Buffer.concat([Buffer.from(JSON.stringify({ ...(small ? { size: bin.length } : {}), meta }) + '\n'), small ? z : bin]);
 };
 // the streams of a mesh (meshSteps in src/core/gl.js) as plain numbers, and back
 function read16(b, o, n) {
@@ -59,6 +52,15 @@ function planes(k, z) {
 }
 const lay = l => { let p = 0; return planes(l.length, i => { const d = zig(l[i] - p); p = l[i]; return d; }); };
 
+// how coarse a stream of a mesh may be: its numbers on a grid of so many of their own steps, up to the most it can say; bytes in 128 shades, the first and the last as they were
+export const STEP = {
+  place: m => 2 ** Math.max(0, m.pb - Math.max(8, Math.ceil(Math.log2(m.ext * 4000)))),
+  way: m => 2 ** Math.max(0, m.nb - 9),
+  uv: () => 4,
+};
+const grid = (v, s, most) => (s > 1 ? v.map(x => Math.max(-most, Math.min(most, Math.round(x / s) * s))) : v),
+  shade = v => v.map(x => Math.round((Math.round((x * 127) / 255) * 255) / 127));
+
 export function light({ meta, bin }) {
   const T = (meta['~thin'] || { of: {} }).of;
   if (!Object.entries(T).some(([n, t]) => t.b && meta[n])) return null;
@@ -69,19 +71,26 @@ export function light({ meta, bin }) {
     const t = T[n];
     if (!m || !m.len) { out[n] = m; continue; }
     let b = bin.subarray(m.off, m.off + m.len), e = { ...m }, to = x => x;
-    if (t && t.b) {
-      const v = m.v, ix = list(bin, t.b), c = list(bin, t.c), map = new Int32Array(v).fill(-1), from = [], S = [];
+    const v = m.v, whole = !(t && t.b), S = [];
+    let from = null, ix, c, map, o = 0;
+    if (!whole) {
+      (ix = list(bin, t.b)), (c = list(bin, t.c)), (map = new Int32Array(v).fill(-1)), (from = []);
       for (const x of ix) if (map[x] < 0) (map[x] = from.length), from.push(x);
       to = x => { if (map[x] < 0) throw new Error(`${n}: a version for farther off uses a vertex that the light body does not have`); return map[x]; };
-      let o = 0;
-      const two = () => { const r = read16(b, o, v); o += 2 * v; S.push(write16(from.map(i => r[i]))); }, one = () => { const r = read8(b, o, v); o += v; S.push(write8(from.map(i => r[i]))); };
-      for (let i = 0; i < 3; i++) two(); // where it is
-      for (let i = 0; i < 2; i++) one(); // its layer and that one's scale
-      for (let i = 0; i < 2; i++) two(); // which way it looks
-      for (let i = 0; i < (m.sk ? 16 : 8); i++) one();
-      o += 3 * (m.i + (m.i2 || 0) + (m.i3 || 0));
-      const uv = S.length;
-      if (m.map) two(), two();
+    }
+    const some = r => (from ? from.map(i => r[i]) : r),
+      two = (s, most) => { S.push(write16(grid(some(read16(b, o, v)), s, most))); o += 2 * v; },
+      one = f => { const r = some(read8(b, o, v)); S.push(write8(f ? f(r) : r)); o += v; };
+    for (let i = 0; i < 3; i++) two(STEP.place(m), 2 ** m.pb - 1);
+    for (let i = 0; i < 2; i++) one(); // its layer and that one's scale
+    for (let i = 0; i < 2; i++) two(STEP.way(m), 2 ** (m.nb - 1) - 1);
+    for (let i = 0; i < (m.sk ? 16 : 8); i++) one(i < 8 && shade); // colour and stuff; bones and their weights stay as they are
+    const lists = 3 * (m.i + (m.i2 || 0) + (m.i3 || 0)), own = b.subarray(o, o + lists), uv = S.length;
+    o += lists;
+    if (m.map) two(STEP.uv(), 32767), two(STEP.uv(), 32767);
+    if (o !== m.len) throw new Error(`${n}: ${m.len - o} bytes that nobody knows`);
+    if (whole) b = Buffer.concat([...S.slice(0, uv), own, ...S.slice(uv)]);
+    else {
       let hw = 0;
       const tri = planes(ix.length, i => { const x = map[ix[i]], z = hw - x; if (!z) hw++; return z; });
       b = Buffer.concat([...S.slice(0, uv), tri, lay(c.map(to)), ...S.slice(uv)]);
@@ -101,18 +110,4 @@ export function light({ meta, bin }) {
   for (const t of Object.values(of)) for (const k of 'fg') if (t[k]) t[k][0] += at;
   out['~thin'] = { at, of };
   return { meta: out, bin: Buffer.concat([...parts, ...tail]) };
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const dir = path.resolve(process.argv[2]);
-  let was = 0, now = 0, k = 0;
-  for (const f of fs.readdirSync(dir)) {
-    if (!/^(?!l-)[^.]+\.bin$/.test(f)) continue;
-    const b = fs.readFileSync(path.join(dir, f)), l = light(open(b));
-    if (!l) continue;
-    const s = seal(l.meta, l.bin);
-    fs.writeFileSync(path.join(dir, 'l-' + f), s);
-    k++, (was += b.length), (now += s.length);
-  }
-  console.log(`${k} packs for phones: ${(was / 1e6).toFixed(1)} → ${(now / 1e6).toFixed(1)} MB`);
 }
