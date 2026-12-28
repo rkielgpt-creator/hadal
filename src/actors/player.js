@@ -45,7 +45,7 @@ class Player {
     World.ref = this.pos[1];
     this.aloft = false;
     this.climb = null;
-    this.sunk = this.eave = this.was = null;
+    this.sunk = this.eave = this.was = this.tee = null;
     this.floor = this.pos[1];
     this.safe = this.pos.slice();
     this.lostAt = null;
@@ -575,6 +575,7 @@ class Player {
     m.above = !!G.lev;
     m.look = c && !c.walk ? (c.eyes ? this.look : null) : this.look;
     m.lookW = lk ? 0.85 : 0.6;
+    m.teeter = this.tee;
     this.lampK = damp(this.lampK, this.dead ? 0 : Dark.on ? DARK.left : 1, this.dead ? 0.9 : 5, dt);
     this.body.lampOn = this.lampK * lerp(0.72, 1, smooth(0.05, 0.4, hp)) * this.mods.lamp + this.flareK;
     this.body.fear = this.dead ? 0 : max(smooth(0.5, 0.15, hp), this.hurtT > 0 ? 1 : 0, m.fight ? 0.35 : 0);

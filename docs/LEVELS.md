@@ -50,7 +50,7 @@ As everywhere in the room API, `w`, `d` and `r` are half widths, `y` is metres a
 
 `buildNode(...).decks` holds the plates for tests: `floorsAt(built, x, z)` in `src/gen/works.js` lists every floor over a point, lowest first, with its underside. `World.jump('test.levels')` is a place to try all this in.
 
-`kind` is what it is made of: `plank`, `hull`, `stone`, `rope`, `root`, `iron`, `bone`. `works.js` lays the plates and decides where legs, rails and lengths go, `crafts.js` has one builder for each kind (`CRAFT.plank` …: `way`, `slab`, `rail`, `legs`, `wall`), `mason.js` writes the corners. They make the geometry from it: beams, posts down to the land, planks with gaps, rails, ropes that sag, all different every time, in the region's materials. No model files.
+`kind` is what it is made of: `plank`, `hull`, `stone`, `rope`, `root`, `iron`, `bone`. With `'auto'` the builder chooses what the people of the region build with (`FOLK` in `works.js`): one craft for a neighbourhood, now and then another, ropes only where the way is long. `works.js` lays the plates and decides where legs, rails and lengths go, `crafts.js` has one builder for each kind (`CRAFT.plank` …: `way`, `slab`, `rail`, `legs`, `wall`), `mason.js` writes the corners. They make the geometry from it: beams, posts down to the land, planks with gaps, rails, ropes that sag, all different every time, in the region's materials. No model files.
 
 ## Budgets
 

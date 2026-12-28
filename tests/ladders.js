@@ -82,6 +82,38 @@ p.takeHit({ dmg: 5, kind: 'heavy', foe: null, from: [p.pos[0], p.pos[1] + 1, p.p
 check(!p.climb && p.aloft, 'a heavy one does not take him off');
 until(() => !p.aloft);
 check(rise() < 0.4, 'he did not come down');
+// with somebody at its foot: low down it gets him, further up it does not
+for (const id of ['hollow', 'fencer', 'hound']) {
+  put(-17, 2, 0, A.yaw);
+  const a = W(-18.6, 1, 0), f = await G.spawnFoe(id, { x: a[0], y: a[1], z: a[2], yaw: A.yaw, seed: 5 });
+  I.mag = 1;
+  I.yaw = A.yaw;
+  until(() => rise() > 0.9);
+  I.mag = 0;
+  if (f.rouse) f.rouse(true);
+  t = until(() => p.hp < p.maxHp || !p.climb, 1500);
+  say(id, 'gets him low down after', (t / 60).toFixed(1), 's, on it still:', !!p.climb);
+  check(p.hp < p.maxHp, id + ' does nothing about a man on a ladder in front of it');
+  until(() => !p.aloft && !p.held && p.state === 'move', 400);
+  put(-17, 2, 0, A.yaw);
+  p.inv = 1.2;
+  I.mag = 1;
+  until(() => rise() > 4.4, 300);
+  if (!p.climb) {
+    // it has him down again before he is up: that is its right
+    G.clearFoes();
+    continue;
+  }
+  I.mag = 0;
+  p.hp = p.maxHp;
+  step(150);
+  check(p.hp === p.maxHp && p.climb, id + ' strikes him ' + rise().toFixed(1) + ' m up');
+  check(abs(f.pos[1] - World.height(f.pos[0], f.pos[2], f.pos[1])) < 0.6, id + ' hangs in the air at ' + (f.pos[1] - n.y));
+  I.mag = 1;
+  until(() => !p.climb);
+  check(rise() > 5.8, 'not up with ' + id + ' behind him: ' + rise());
+  G.clearFoes();
+}
 // one that lies folded at the top cannot be climbed until it has been kicked down
 check(!B.open, 'it is down already');
 put(13, -2, 0, B.yaw);

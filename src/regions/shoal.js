@@ -1,5 +1,6 @@
 // ───────────────────────── the Shoal of the First Fathom: the prologue, built by hand in baker/env.cpp ─────────────────────────
 Regions.add('shoal', {
+  bridge: 'auto', // what bridges and floors are made of: the builder's choice (FOLK in works.js)
   name: 'The Hanging Sea',
   sub: 'Shoal of the First Fathom',
   order: 0,

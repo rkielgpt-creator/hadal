@@ -787,6 +787,7 @@ class Creature extends Foe {
           z += dz * k;
         }
       }
+    [x, z] = this.below(x, z, dt);
     const wish = hypot(mx, mz),
       got = hypot(x - x0, z - z0);
     this.stuck = wish > 0.4 * dt && got < wish * 0.35 ? this.stuck + dt : max(0, this.stuck - dt);

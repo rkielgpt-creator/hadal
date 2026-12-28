@@ -43,7 +43,7 @@ const hungLamp = (W, p, drop = 0.5) => {
   const l = max(...T.lamp);
   M.paint({ l: 16, s: 1, r: 0.3, c: '#ffffff', e: 0.75, rgb: T.lamp.map(v => v / l) });
   M.box(q, [1, 0, 0], [0, 1, 0], [0, 0, 1], [s * 0.72, 0.11, s * 0.72], { ao: [1, 1, 1], soft: 0.4 });
-  W.flames.push({ p: [cm(q[0]), cm(q[1]), cm(q[2])], s: 0.15, cold: T.lamp[2] > T.lamp[0] ? 1 : 0, col: T.lamp, still: 1 });
+  W.flames.push({ p: [cm(q[0]), cm(q[1]), cm(q[2])], s: 0.15, cold: T.lamp[2] > T.lamp[0] ? 1 : 0, col: T.lamp, still: 1, ...(drop > 0.9 && { light: 2.6 }) }); // one that hangs in a room has the room to light
 };
 // a rope that ends in the air
 const looseEnd = (M, a, dir, len, r = 0.014) => M.tube([a, v3.add(v3.add(a, dir, len * 0.12), [0, -len * 0.45, 0]), v3.add(v3.add(a, dir, len * 0.05), [0, -len, 0])], [r, r, r * 1.5], 4, { cap: true });

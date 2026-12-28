@@ -1,6 +1,7 @@
 // ───────────────────────── the Drowned Parish: every roof here is a boat that came home without someone ─────────────────────────
 // Pieces: baker/env_parish.cpp. What it all means: docs/regions/parish.md. Rooms: src/rooms/parish_*.js
 Regions.add('parish', {
+  bridge: 'auto', // what bridges and floors are made of: the builder's choice (FOLK in works.js)
   name: 'The Drowned Parish',
   sub: 'A village made of upturned boats',
   order: 1,

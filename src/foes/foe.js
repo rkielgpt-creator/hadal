@@ -77,9 +77,22 @@ class Foe {
           z += dz * k;
         }
       }
+    [x, z] = this.below(x, z, dt);
     this.pos[0] = x;
     this.pos[2] = z;
     this.onFloor(x, z, dt);
+  }
+  // who hangs on a ladder over it keeps his place at its foot, or it would run about right under him and never get to strike
+  below(x, z, dt) {
+    const p = G.player;
+    if (!p.climb || p.dead || abs(p.pos[1] - this.pos[1] - 1) > 1.8) return [x, z];
+    const dx = x - p.pos[0],
+      dz = z - p.pos[2],
+      d = hypot(dx, dz),
+      m = p.r + this.r;
+    if (d >= m || d < 1e-4) return [x, z];
+    const k = min(m - d, 5 * dt) / d;
+    return [x + dx * k, z + dz * k];
   }
   // ───── the floor under it, or the way down to it (docs/LEVELS.md). airs: { v: how fast it goes up, top: from how high it came, leap: it wanted to }
   onFloor(x, z, dt) {
