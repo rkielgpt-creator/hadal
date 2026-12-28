@@ -58,7 +58,7 @@
     if (up < -0.22) say('sunk', id + ' ' + st, up.toFixed(2) + ' m', -up);
     if (up > 0.5 && lasts(id, 'float', true, 0.35, dt)) say('floats', id + ' ' + st, up.toFixed(2) + ' m over the floor', up); else if (up <= 0.5) lasts(id, 'float', false, 1, dt);
     const w = World.walk(p[0], p[2], p[1]); if (w > 0.25) say('off the ground there is', id + ' ' + st, w.toFixed(2) + ' m out', w);
-    for (const s of World.blockers(p[0], p[2], r)) { const q = s[2] + r - hypot(p[0] - s[0], p[2] - s[1]); if (q > max(0.16, min(s[2], r) * 0.5) && !(s.top < p[1] + 0.3)) { say('inside something', id + ' ' + st, q.toFixed(2) + ' m deep in a thing of r ' + s[2], q); break; } }
+    for (const s of World.blockers(p[0], p[2], r)) { if (s.lo !== undefined && (p[1] >= s.top || p[1] + 1.7 <= s.lo)) continue; const q = s[2] + r - hypot(p[0] - s[0], p[2] - s[1]); if (q > max(0.16, min(s[2], r) * 0.5) && !(s.top < p[1] + 0.3)) { say('inside something', id + ' ' + st, q.toFixed(2) + ' m deep in a thing of r ' + s[2], q); break; } }
   };
   // ───── how long each state may last (seconds), where nothing else ends it
   const REST = /^(move|calm|fight|wary|idle|sleep|dormant|walk|hunt|kneel|wait|hang|hung|still|perch|stalk|guard)$/;
@@ -94,7 +94,7 @@
       if (!fin(e) || !fin(R.cam.VP)) say('not a number', 'eye');
       else {
         const g = World.height(e[0], e[2], e[1]); if (e[1] < g + 0.02) say('eye in the ground', G.cine ? 'scene' : p.state, (g - e[1]).toFixed(2) + ' m', g - e[1]);
-        for (const s of World.blockers(e[0], e[2], 1)) if (hypot(e[0] - s[0], e[2] - s[1]) < s[2] * 0.85 && s.top !== undefined && e[1] < s.top && s[2] > 0.25) { say('eye inside a thing', G.cine ? 'scene' : p.lock ? 'fight' : 'walk', 'r ' + s[2] + ' top ' + s.top.toFixed(1), s[2]); break; }
+        for (const s of World.blockers(e[0], e[2], 1)) if (hypot(e[0] - s[0], e[2] - s[1]) < s[2] * 0.85 && s.top !== undefined && e[1] < s.top && !(s.lo > e[1]) && s[2] > 0.25) { say('eye inside a thing', G.cine ? 'scene' : p.lock ? 'fight' : 'walk', 'r ' + s[2] + ' top ' + s.top.toFixed(1), s[2]); break; }
         const n2 = v => (+v).toFixed(2), rc = G.rc; (W.diary = W.diary || []).push(`${G.time.toFixed(3)} eye ${e.map(n2)} yaw ${n2(G.cam.yaw)} spin ${n2(G.cam.spin)} d ${n2(G.cam.d)} side ${n2(G.cam.side)} pitch ${n2(G.cam.pitch)} climb ${n2(G.cam.climb)} tilt ${n2(G.cam.tilt)} f ${G.cam.f.map(n2)} him ${p.pos.map(n2)} ${p.state}${rc ? ' rc ' + n2(rc.t) + ' D ' + n2(rc.D || 0) : ''}${G.cine ? ' cine' : ''}${p.lock ? ' lock ' + name(p.lock) : ''}`); if (W.keep > 0) { if (!--W.keep) (W.eyes = W.diary.slice()), (W.diary = []); } else if (W.diary.length > 34) W.diary.shift();
         const old = W.n_eye || 0; W.n_eye = [...seen].reduce((a, [k, q]) => a + (/^the eye (jumps|spins)|^eye inside|^eye in the|^the hero is out/.test(k) && (!trace || new RegExp(trace).test(k)) ? q.n : 0), 0); if (trace && W.n_eye > old && !(W.keep > 0) && !W.eyes) W.keep = 16;
         if (W.eye && !moved && !G.cine && !W.cine) { const d = vdist(e, W.eye); if (d > 0.7) say('the eye jumps', p.state + (G.rc ? ' finish' : ''), d.toFixed(2) + ' m', d); const t = abs(wrapA(G.cam.yaw - W.yaw)) / max(G.raw, 1e-3); if (t > 9) say('the eye spins', p.state, t.toFixed(1) + ' rad/s', t); }

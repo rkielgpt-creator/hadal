@@ -154,8 +154,11 @@ Object.assign(G, {
 
 Bus.on('kindle', ({ beacon }) => {
   if (beacon.id === 'shoal.first' && !G.slain.ondrel)
-    UI.note({ title: 'Your first beacon', text: 'Walk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.', secs: 8, ahead: true,
-      valid: () => !Shoal.beyond && G.player.pos[2] < 14 });
+    // the light has its moment first
+    G.after(2.7, () =>
+      UI.note({ title: 'Your first beacon', text: 'Walk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.', secs: 8, ahead: true,
+      valid: () => !Shoal.beyond && G.player.pos[2] < 14 }),
+    );
 });
 Bus.on('room', ({ node: n }) => {
   if (n.tpl !== 'shoal.stair') return;
