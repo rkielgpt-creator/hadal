@@ -13,7 +13,7 @@ step(500);
 const out = {}, seeds = +(ENV.SEEDS || 2), first = +(ENV.FIRST || 1);
 // the easiest way on foot from every floor to one of them: along the middle of level ground rather than under cliffs and beside brinks
 const field = (V, from) => {
-  const M = V.y.length, cost = new Float32Array(M).fill(1e9), next = new Int32Array(M).fill(-1), H = [], toll = new Float32Array(M);
+  const M = V.y.length, cost = new Float64Array(M).fill(1e9), next = new Int32Array(M).fill(-1), H = [], toll = new Float64Array(M); // doubles: a rounded cost can be undercut by itself, without end
   for (let n = 0; n < M; n++) {
     let k = 0;
     for (let e = n * 8; e < n * 8 + 8; e++) if (V.to[e] < 0 || V.fall[e]) k++;
