@@ -260,7 +260,7 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   float g=h*(sd<0.?ck*.7+.35*smoothstep(.55,.95,1.-tA.r):ck*.5);tC=vec4(sqrt(mix(c,vec3(1.,.30,.05),sat1(g))),.86);tK=vec4(ai,0.,sat1(g)*(.8+3.2*h),0.);tF=vec4(0.);tRaw=1.;return;}
 }
 // the layer of small relief that the body wears (tri) stays off what is raw: that has its own
-vec4 tisTri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){if(tRaw>.5){dn=tDn;return vec4(.5);}return tri(p,dx,dy,w,l,dn);}
+vec4 tisTri(vec3 p,vec3 w,float l,out vec3 dn){if(tRaw>.5){dn=tDn;return vec4(.5);}return tri(p,w,l,dn);}
 #define tri tisTri
 #define vC tC
 #define vK tK
