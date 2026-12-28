@@ -12,7 +12,7 @@
     if (size > e.worst) (e.worst = size), (e.detail = detail), (e.at = here());
   });
   // trace: a pattern. The first time something fits it, whoever it is about is followed for 40 frames and written down
-  const follow = o => { if (W.tr && W.tr.o === o && W.tr.n > 0) { W.tr.n--; const n = v => (+v).toFixed(2); (W.trail = W.trail || []).push(`${G.time.toFixed(3)} ${o.state}${o.move ? '/' + o.move : ''} ${n(o.st ?? o.ct)} p ${o.pos.map(n)} yaw ${n(o.yaw)} v ${(o.v || []).map(n)} push ${(o.push && o.push.map ? o.push : []).map(n)} walk ${n(World.walk(o.pos[0], o.pos[2], o.pos[1]))} fall ${o.fall && o.fall.on ? 1 : 0}${o.astray ? ' astray' : ''} hero ${G.player.pos.map(n)}`); } };
+  const follow = o => { if (W.tr && W.tr.o === o && W.tr.n > 0) { W.tr.n--; const n = v => (+v).toFixed(2); (W.trail = W.trail || []).push(`${G.time.toFixed(3)} ${o.state}${o.move ? '/' + o.move : ''} ${n(o.st ?? o.ct)} p ${o.pos.map(n)} yaw ${n(o.yaw)} v ${(o.v || []).map(n)} push ${(o.push && o.push.map ? o.push : []).map(n)} walk ${n(World.walk(o.pos[0], o.pos[2], o.pos[1]))} want ${o.want ? n(o.want.x) + ',' + n(o.want.z) : ''} stuck ${n(o.stuck || 0)} bent ${n(o.bent || 0)} line ${o.line || ''} goal ${(o.goal || []).map ? (o.goal || []).map(n) : ''} fall ${o.fall && o.fall.on ? 1 : 0}${o.astray ? ' astray' : ''} hero ${G.player.pos.map(n)}`); } };
   const mark = (o, text) => { if (trace && !W.tr && new RegExp(trace).test(text)) W.tr = { o, n: 40 }, (W.trail = [text + '  ' + here()]); };
   const name = f => (f.spot ? f.spot.id : f.kindName || f.name || '?') + (f.o_part || f.part ? ':' + (f.part || '') : '');
   const fin = v => (Array.isArray(v) || ArrayBuffer.isView(v) ? v.every(Number.isFinite) : Number.isFinite(v));
@@ -82,7 +82,7 @@
       for (const k of [...long.keys()]) if (k.startsWith(id + (f.spot ? G.spots.indexOf(f.spot) : '') + 'state ') && !k.endsWith('state ' + f.state)) long.delete(k);
       if (free && !f.dead && f.want && f.v) {
         // it wants to go and does not get on
-        const wants = hypot(f.want.x, f.want.z), goes = f._w0 ? dist2(f.pos, f._w0.p) : 9; if (!f._w0 || G.time - f._w0.t > 2.5) { if (f._w0 && f._w0.n > 0.85 * f._w0.k && goes < 0.25 && dist2(f.pos, p.pos) - f.r > 1.7) say('walks on the spot', id + ' ' + f.state, goes.toFixed(2) + ' m in 2.5 s, wanted ' + wants.toFixed(1), 1); f._w0 = { p: f.pos.slice(), t: G.time, n: 0, k: 0 }; } f._w0.k++; if (wants > 0.6) f._w0.n++;
+        const wants = hypot(f.want.x, f.want.z), goes = f._w0 ? dist2(f.pos, f._w0.p) : 9; if (!f._w0 || G.time - f._w0.t > 2.5) { if (f._w0 && f._w0.n > 0.85 * f._w0.k && goes < 0.25 && dist2(f.pos, p.pos) - f.r > 1.7) (mark(f, 'walks on the spot | ' + id), say)('walks on the spot', id + ' ' + f.state, goes.toFixed(2) + ' m in 2.5 s, wanted ' + wants.toFixed(1), 1); f._w0 = { p: f.pos.slice(), t: G.time, n: 0, k: 0 }; } f._w0.k++; if (wants > 0.6) f._w0.n++;
         // roused, near, and with its back to him
         if (f.roused && f.state === 'fight' && !p.dead && dist2(f.pos, p.pos) < 7 && abs(f.ang()) > 1.3) { if (lasts(wk, 'away', true, 2.2, dt)) say('turned away from him in a fight', id, f.ang().toFixed(2)); } else lasts(wk, 'away', false, 1, dt);
       }
