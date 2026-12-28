@@ -38,8 +38,8 @@ vec3 alb=mix(vC.rgb*(.5+.95*g.b),vF.rgb*(.55+.8*g.b),O),em=vec3(0.);ro=clamp(ro+
  else if(lk==12.){float c=smoothstep(.10,.0,abs(n-.5+.4*(n2-.5)))+.25,h=vE.w*c*(1.-O*.7);em=vec3(3.4,1.5*h,.42*h*h)*h*h;alb*=1.-.6*h;}
  ro=clamp(ro*(1.-.35*uWet),.05,1.);float a=max(ro*ro,.02);vec3 f0=mix(vec3(.04),alb,me),df=alb*(1.-me);float nv=clamp(dot(N,V),.03,1.),nl=max(dot(N,uL),0.),vis=visAt(vP);
  float sh=nl>0.?shadowAt(vP,G,max(dot(G,uL),0.),gl_FragCoord.xy):0.;vec3 Lc=uLC*cookie(vP)*sh,H=normalize(uL+V);vec3 col=Lc*(df*nl*.32+nl*dggx(max(dot(N,H),0.),a)*vsm(nv,nl,a)*fsch(f0,max(dot(V,H),0.))*.9);
- for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);float n2=max(dot(N,l),0.);vec3 h=normalize(l+V);col+=uPC[i].rgb*wn*wn/(d2+.09)*(df*n2*.32+n2*dggx(max(dot(N,h),0.),max(a,.03))*vsm(nv,n2,a)*fsch(f0,max(dot(V,h),0.)));}
- vec3 am=mix(uAmbD,uAmbU,N.y*.5+.5);col+=df*am*(.18+.82*vis);if(lk==0.){float w=dot(am,vec3(.3,.5,.2));col+=df*max(vec3(w*1.18,w,w*.92)-am,-am*.9)*.6*(.18+.82*vis);} // red needs some white light to live
+ for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);float n2=max(dot(N,l),0.);vec3 h=normalize(l+V);col+=uPC[i].rgb*wn*wn/(d2*.62+.36)*(df*n2*.32+n2*dggx(max(dot(N,h),0.),max(a,.03))*vsm(nv,n2,a)*fsch(f0,max(dot(V,h),0.)));}
+ vec3 am=allRound(uAmbU,uAmbD,N,vis);col+=df*am;if(lk==0.){float w=dot(am,vec3(.3,.5,.2));col+=df*max(vec3(w*1.18,w,w*.92)-am,-am*.9)*.6;} // red needs some white light to live
  vec3 en=textureLod(uEnv,reflect(-V,N),ro*5.).rgb*(.12+.88*vis);col+=en*mix(vec3(.04+.5*wet*pow(1.-nv,4.)),alb,me)*.9;
  if(lk==10.)col=col*.6+textureLod(uEnv,refract(-V,N,.7),1.).rgb*(vC.rgb*.8+.15)*(.2+.8*vis);
  o=vec4(min(col+em,vec3(60.)),step(3.5,fl));}`;

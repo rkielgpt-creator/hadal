@@ -50,7 +50,7 @@ class Exit {
 
 // The terrain worker deliberately has no creatures or renderer. Never consult the
 // live Bestiary while building a room. Even one extra random draw moves the walls.
-const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, penitent: 3, fencer: 3, hollow: 4, hermit: 4, caulker: 2, buoyman: 3, vigil: 3, topman: 4, chapel: 6 };
+const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, penitent: 3, fencer: 3, hollow: 4, hermit: 4, caulker: 2, buoyman: 3, vigil: 3, topman: 4, chapel: 6, wether: 4 };
 // Creatures invented after people had saved worlds. They never touch the draws that lay out a room (see foes()): add every new ordinary creature here.
 const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1, penitent: 1, fencer: 1, caulker: 1, buoyman: 1, vigil: 1, topman: 1, chapel: 1 };
 // who can be met on a narrow floor high up, and how gladly
@@ -368,8 +368,10 @@ class RoomCtx {
     this.budget -= ENCOUNTER_COST[id] || 1;
   }
   foes(x = 0, z = 0, radius = this.r * 0.6) {
-    const table = this.def.foes || {},
-      ids = Object.keys(table).filter(k => table[k] > 0),
+    let table = this.def.foes || {};
+    // on a high floor stands who can stand there
+    if (this.node.lift) table = Object.fromEntries(Object.keys(table).map(k => [k, table[k] * (ALOFT[k] || 0)]));
+    const ids = Object.keys(table).filter(k => table[k] > 0),
       old = ids.filter(k => !NEWCOMERS[k]),
       from = this.foes_.length,
       purse = this.budget,

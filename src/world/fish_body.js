@@ -392,9 +392,9 @@ void main(){vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 N=normalize(vN),T=n
  vec3 Lc=uLC*cookie(vP)*sh,H=normalize(uL+V);float nl=max(dot(N,uL),0.),ml=max(dot(M,uL),0.),bk2=max(-dot(N,uL),0.);
  vec3 col=Lc*(df*(nl+thin*bk2*.8)*.32+ml*dggx(max(dot(M,H),0.),a)*vsm(nv,ml,a)*fsch(f0,max(dot(V,H),0.))*.9);
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);float n2=max(dot(N,l),0.),m2=max(dot(M,l),0.);vec3 h=normalize(l+V);
-  col+=uPC[i].rgb*wn*wn/(d2+.09)*(df*(n2+thin*max(-dot(N,l),0.)*.8)*.32+m2*dggx(max(dot(M,h),0.),max(a,.03))*vsm(nv,m2,a)*fsch(f0,max(dot(V,h),0.)));}
+  col+=uPC[i].rgb*wn*wn/(d2*.62+.36)*(df*(n2+thin*max(-dot(N,l),0.)*.8)*.32+m2*dggx(max(dot(M,h),0.),max(a,.03))*vsm(nv,m2,a)*fsch(f0,max(dot(V,h),0.)));}
  col/=1.+.16*max(col.r,max(col.g,col.b)); // a glint is bright, but it does not swallow the fish
- col+=df*mix(uAmbD,uAmbU,N.y*.5+.5)*(.18+.82*vis);
+ col+=df*allRound(uAmbU,uAmbD,N,vis);
  vec3 R=reflect(-V,M);col+=textureLod(uEnv,R,ro*5.2).rgb*(.12+.88*vis)*(f0+(1.-f0)*.6*pow(1.-nv,5.)*(1.-ro));
  if(cl>0.)col+=cl*textureLod(uEnv,reflect(-V,N),1.2).rgb*(.12+.88*vis)*(.04+.96*pow(1.-max(dot(N,V),0.),5.));
  if(thin>0.)col=mix(col,textureLod(uEnv,-V,2.6).rgb*(.2+.8*vis),.42*thin); // what is behind it shows through

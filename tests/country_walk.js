@@ -199,7 +199,7 @@ for (const id of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
       }
       for (const q of near.values()) if (!World.live.has(q.id)) await World.build(q.id, false);
       World.solidsAt = null;
-      const V0 = new Survey(F), J0 = V0.judge(), asked = p => p.r && J0.foot[V0.near(p.x, p.z, p.y)]; // what the plan promises can be walked to
+      const V0 = new Survey(F), J0 = V0.judge(), asked = p => p.r && J0.foot[V0.of(p)]; // what the plan promises can be walked to
       // the survey knows the plan; what counts here is the ground that was really built, with whatever the rooms have made of it
       const V = new Survey(F, 0.5);
       for (let n = 0; n < V.N; n++) if (V.y[n] === V.y[n]) {
@@ -245,6 +245,7 @@ for (const id of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
       };
       const goals = F.places.filter(asked).map(p => [into(p), p.tpl + (p.main === undefined ? '' : ' MAIN')]);
       for (let i = 0; i < 10 && any.length; i++) goals.push([R0.pick(any), 'somewhere']);
+      if (ENV.WHY) console.log('at', id, 1000 + s * 7, 'cell', F.cell, F.rec.k); // where he is, should he stay there
       for (const [goal, name] of goals) for (const back of [false, true]) {
         if (goal < 0) {
           if (!back) r.shut.push(`${1000 + s * 7}:${F.cell} ${F.rec.k} ${name}`), ENV.WHY && between(V, S, gate, V.near(...(p => [p.x, p.z, p.y])(F.places.find(p => p.r && name.startsWith(p.tpl)))), name + ' in ' + F.rec.k + ' ' + F.cell);

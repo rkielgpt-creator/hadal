@@ -37,6 +37,7 @@ Forms.add('shelves', {
       const i = R.int(0, n - 1), s = mid(i) + R.rnd(-9, 9), t = R.rnd(-38, 38);
       F.level(F.blob(ux * s + uz * t, uz * s - ux * t, R.rnd(2.5, 6), { a: R.rnd(1, 1.7), yaw: R.rnd(TAU), wob: 0.25 }), L[i][0] + R.rnd(2.2, 5), { m: 1, run: 1.3 });
     }
+    if (F.rev > 2) F.lofts(R.int(0, 2));
     F.knit(2);
   },
 });
@@ -86,6 +87,7 @@ Forms.add('stack', {
       const a = a0 + turn * (1 + k * 2) + R.rnd(-0.4, 0.4);
       F.place(sin(a) * 41, cos(a) * 41, b, R.rnd(7, 9.5));
     }
+    if (F.rev > 2) F.lofts(R.int(1, 3));
     F.knit(1);
   },
 });
@@ -122,6 +124,7 @@ Forms.add('sink', {
       if (F.in) F.road(F.in, s0, { main: true });
       F.road(bottom, F.out, { main: true });
     } else F.through(main);
+    if (F.rev > 2) F.lofts(R.int(1, 3));
     F.knit(2);
   },
 });
@@ -148,6 +151,7 @@ Forms.add('open', {
       F.place(x, z, y + R.rnd(-0.4, 1.2), r);
       i++;
     }
+    if (F.rev > 2) F.lofts(R.int(0, 2));
     F.knit(3);
   },
 });

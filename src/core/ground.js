@@ -1,8 +1,10 @@
 // ───────────────────────── streamed ground: tiles that come and go, and the windows that travel with the player (sea shadow, sea light, water depth) ─────────────────────────
 // Everything here fades. A window that moves or a wall that arrives is blended in over a few frames, never swapped at a stroke.
 const BECOME = {
-  new: { speed: 8.5, band: 9, gold: 1 }, // first light: the full ceremony
-  back: { speed: 22, band: 12, gold: 0 }, // ground that was lit before and is only being fetched again
+  // lines: how bright the seam and the drawing on the ground are, how thin and how long they stay (1: a ceremony). reach: metres round the lantern within which they are seen, 0: everywhere.
+  // A tile may bring its own: R.addTile({ …, lines: 1, reach: 0 })
+  new: { speed: 8.5, band: 9, gold: 1, lines: 0.33, reach: 7 }, // first light
+  back: { speed: 22, band: 12, gold: 0, lines: 0, reach: 0 }, // ground that was lit before and is only being fetched again
 };
 // one flame into the box; and the box into bytes (square root, so faint light keeps its steps)
 function splatGlow(F, W, H, x, y, z, k, r, g, b) {
@@ -82,6 +84,8 @@ Object.assign(R, {
       this.becoming = true;
       t.b = { x: f[0], z: f[1], r: 0, end: far + b.band * (b.gold ? 2 : 1.6) + hi[1] * 0.35, age: 0, dir: 1, sd: random(), ...b };
       t.b.cap = t.hold === undefined ? 9 : t.hold;
+      if (t.lines !== undefined) t.b.lines = t.lines;
+      if (t.reach !== undefined) t.b.reach = t.reach;
       // which way it lies from there, and half the angle it takes up
       const dx = (lo[0] + hi[0]) / 2 - f[0], dz = (lo[2] + hi[2]) / 2 - f[1], wide = hyp(hi[0] - lo[0], hi[2] - lo[2]) / 2, way = hyp(dx, dz);
       t.b.fan = [atan2(dx, dz), way > wide ? Math.asin(wide / way) : PI * (1 - (0.5 * way) / wide)];
@@ -306,7 +310,28 @@ Object.assign(R, {
     t.d = d;
     return t;
   },
+  // how much of the sea overhead can be seen from here, 0 to 1, out of the box that the card has
+  skyAt(p) {
+    const o = this.skyBox;
+    if (!o) return 1;
+    const i = floor(((p[0] - o.lo[0]) / o.size[0]) * o.w), j = floor(((p[1] - o.lo[1]) / o.size[1]) * o.h), k = floor(((p[2] - o.lo[2]) / o.size[2]) * o.d);
+    return i < 0 || k < 0 || i >= o.w || k >= o.d ? 1 : o.data[i + o.w * (clamp(j, 0, o.h - 1) + o.h * k)] / 255;
+  },
+  // Eyes get used to the dark: under roofs and between high walls the picture opens by up to a half, and closes again in the open. Looked for where he stands and along the way he looks
+  adapt(focus, dt) {
+    const f = this.cam.fwd, q = this._ea || (this._ea = [0, 0, 0]), n = [0, 2, 5, 9, 14];
+    let s = 0;
+    for (let i = 0; i < 5; i++) {
+      q[0] = focus[0] + f[0] * n[i];
+      q[1] = focus[1] + 1.2;
+      q[2] = focus[2] + f[2] * n[i];
+      s += this.skyAt(q) * (i ? 0.15 : 0.4);
+    }
+    const to = 1 + 0.55 * (1 - smooth(0.18, 0.62, s));
+    this.eyes = dt > 0 ? damp(this.eyes, to, to > this.eyes ? 1.3 : 2.6, dt) : to;
+  },
   setSky(o) {
+    this.skyBox = o;
     if (this.vis2) this.endSky();
     const now = !this.skySet || o.now, t = this.windowTexture(o, now ? this.vis : this.spareVis);
     if (now) {
@@ -496,6 +521,7 @@ Object.assign(R, {
     if (this.vis2 && (this.visK += dt / 1.2) >= 1) this.endSky();
     if (this.hgt2 && (this.hgtK += dt / 1.2) >= 1) this.endGround();
     this.stepSea(focus, dt);
+    this.adapt(focus, dt);
   },
   // ───── the light of all small flames near the player, in one coarse box (one-metre cells). Cheap enough to make afresh whenever something changed
   GW: 48,
@@ -769,7 +795,7 @@ Object.assign(R, {
   },
   born(p, b) {
     const k = b && b.out ? 1 - b.k : 0;
-    if (b) p.set('uBorn', b.x, b.z, b.r, b.band).set('uBorn2', b.cap, b.gold, k, b.sd);
+    if (b) p.set('uBorn', b.x, b.z, b.r, b.band).set('uBorn2', b.cap, b.gold, k, b.sd).set('uBorn3', b.lines, b.reach ? 1 / b.reach : 0);
     else p.set('uBorn', 0, 0, 0, 0).set('uBorn2', 0, 0, 0, 0);
   },
   // Silt that is in the air: soft grains over the finished picture, before the sprites

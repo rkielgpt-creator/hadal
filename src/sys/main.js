@@ -339,13 +339,29 @@ const App = {
   rd: [],
   slack: 0,
   prev: 0,
-  // The screen's own beat: the shortest gaps seen lately, taken together. A card that falls behind makes gaps of two and
-  // three beats among them, and those must not pass for a slow screen: it is only believed to have become slower when all its gaps are alike for some time
+  // The screen's own beat: the shortest gaps seen lately, taken together. While pictures are drawn a turn comes only when the card lets it come: one that falls behind makes
+  // every gap two beats long, all of them alike, and for a while it passed for a screen of thirty turns. Then nothing was late any more, the phone slowed its card down until
+  // the work just filled the longer time, and it stayed at thirty until he opened a page. So a faster beat is believed at once, a slower one only of turns in which the card has
+  // nothing to do: behind a page that is open, or, where it is doubted in play, for the length of a blink in which nothing is drawn (hush).
+  undrawn: 0, // turns of the screen since the last picture
+  clean: [], // …and their gaps, once the card is through with it
+  hush: 0,
+  doubts: 0,
+  doubtT: -1e9,
   beat(t) {
     const d = (t - this.prev) / 1000,
-      a = this.rd;
+      a = this.rd,
+      c = this.clean;
     this.prev = t;
+    if (++this.undrawn < 4) c.length = 0;
     if (!(d > 0.0025 && d < 0.1)) return;
+    if (this.undrawn > 3) {
+      if (c.push(d) < 4) return;
+      const r = c.sort((x, y) => x - y)[1];
+      c.length = this.hush = this.slack = a.length = 0;
+      if (r < 0.036) this.believe(r);
+      return;
+    }
     a.push(d);
     if (a.length < 24) return;
     a.sort((x, y) => x - y);
@@ -357,13 +373,34 @@ const App = {
         k++;
       }
     r = k > 5 ? r / k : a[12];
-    const alike = a[21] < a[2] * 1.25;
+    const alike = a[21] < a[2] * 1.25,
+      first = !this.ri;
     a.length = 0;
-    if (r > 0.036) return void (this.slack = 0); // no screen turns fewer than thirty times a second: that is a card that holds every picture up, and must not pass for one that keeps up
-    if (this.ri && r > this.ri * 1.3 && !(alike && ++this.slack > 3)) return void (alike || (this.slack = 0));
+    if (first && r > 1 / 46) this.believe(1 / 60); // until it has been heard by itself
+    if (this.ri && r > this.ri * 1.3) {
+      if (first || (alike && ++this.slack > 3)) this.doubt(t);
+      else if (!alike) this.slack = 0;
+      return;
+    }
     this.slack = 0;
+    if (r < 0.036) this.believe(r);
+    // a screen that was slow a while ago (a phone saving its battery, or itself from heat) need not be so any more
+    if (this.hz < 46) this.doubt(t);
+  },
+  // is it the screen or the card? It is asked in a quiet moment, after half a minute again, and then ever less often
+  doubt(t) {
+    if (t - this.doubtT < min(24e4, 3e4 * 2 ** (this.doubts - 1)) || (G.combat && ++this.slack < 7)) return;
+    if (t - this.doubtT > 6e5) this.doubts = 0;
+    this.doubts++;
+    this.doubtT = t;
+    this.slack = 0;
+    this.hush = 9;
+  },
+  believe(r) {
+    const was = this.hz;
     this.ri = this.ri && abs(r - this.ri) < this.ri * 0.08 ? this.ri + (r - this.ri) * 0.3 : r;
     this.hz = 1 / this.ri;
+    if (was > 46 && this.hz < 46) Governor.slowed();
     this.pace();
   },
   // 60 asked of 120 is every second refresh, of 144 every second (72), of 90 every one: 60 does not go into 90 evenly, and 45 would be less than was asked
@@ -421,6 +458,12 @@ const App = {
       this.last = t;
       return;
     }
+    // for the length of a blink the sea stands still, so that the screen can be heard by itself (beat)
+    if (this.hush) {
+      this.hush--;
+      this.last = this.seen = t;
+      return void Work.turn();
+    }
     const raw = (t - this.last) / 1000,
       dt = min(0.1, raw),
       idle = !this.paused && this.veiled(min(0.1, (t - (this.seen || t)) / 1000)),
@@ -435,9 +478,10 @@ const App = {
       return;
     }
     const worked = this.worked;
+    this.undrawn = 0;
     this.frame(dt);
     if (this.meter) this.measure(raw, worked);
-    if (!idle) Governor.see(raw, worked);
+    if (!idle) Governor.see(raw, worked), Diary.see(raw, worked);
   },
   // Count frames actually submitted during play, including slow frames.
   // A menu or background gap must never be part of a fresh reading.
@@ -486,6 +530,7 @@ const App = {
       Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
       Work.turn(this.t0);
       this.worked = (performance.now() - this.t0) / 1000;
+      if (asked) Governor.handed();
     } catch (e) {
       if (!this.err) {
         this.err = 1;

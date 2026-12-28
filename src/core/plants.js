@@ -760,3 +760,7 @@ PLANTS.campion = { ...PLANTS.loosestrife, colour: ['#3a3a1e', '#a8707c', '#f7c9c
 PLANTS.windfall = { ...PLANTS.thrift, colour: ['#4a351c', '#b8641c', '#ffc25a'], glow: [1.05, 0.55, 0.16], breath: 0.4 };
 PLANTS.foamcup = { ...PLANTS.thrift, colour: ['#2c5a4c', '#8fcbb6', '#ffffff'], sway: 0.5, soft: 0.5 };
 PLANTS.jadegrass = { ...PLANTS.eelgrass, colour: ['#0c3029', '#2f7f69', '#b5ecd6'], sway: 1.2 };
+PLANTS.zeolite = { ...PLANTS.spicules, colour: ['#3a6a66', '#8fc9c0', '#f2fffc'], glow: [0.06, 0.2, 0.19] };
+PLANTS.inkgrass = { ...PLANTS.eelgrass, colour: ['#0b1216', '#24444a', '#6fb0ab'], sway: 1 };
+PLANTS.fenreed = { ...PLANTS.eelgrass, colour: ['#2f3a26', '#7f9268', '#dcd9a8'], sway: 1.3 };
+PLANTS.kingcup = { ...PLANTS.cups, colour: ['#3f4a22', '#c79a2c', '#ffe27a'] };

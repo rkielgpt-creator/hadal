@@ -170,6 +170,7 @@ for (const id of Object.keys(Bestiary.defs)) {
       if (f.clip === m) m.lands.forEach(([t], i) => when[i] === null && f.ct >= t && (when[i] = E.t));
     });
     m.lands.forEach(([t, , snd], i) => {
+      if (f.gone && when[i] === null) return; // it went over an edge, or into the deep
       const r = since(n).find(r => r.name === snd);
       check(when[i] !== null && r, `${id} comes down (${state}) and ${snd} is not heard`);
       check(abs(r.t - when[i]) < 0.05, `${id} comes down (${state}) ${(r.t - when[i]).toFixed(2)} s away from ${snd}`);

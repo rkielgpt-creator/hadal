@@ -87,6 +87,7 @@ const rowsAt = (a, o, q) => [
 
 // can a body get from the way in to every way out? returns the pieces in the way, smallest first removed
 function openWays(site, lat, puts) {
+  if (site.n.lift) return { gone: [], lost: 0 }; // nothing of it stands on the land
   const n = site.n,
     { w, d, D, x0, z0 } = lat,
     N = w * d,
@@ -276,7 +277,7 @@ function* buildNode(realm, id) {
   for (const p of puts) {
     p.gy = foot(p);
     // nothing stands in a stair, on a bridge, or where one gets on and off a ladder
-    if (open && p.block && p.role !== 'giant' && site.F.barred(p)) continue;
+    if (open && p.role !== 'giant' && ((p.block && site.F.barred(p)) || site.F.roofed(p))) continue;
     // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
     const key = p.m + (p.role === 'spire' ? '~' : p.role === 'giant' ? '^' : '');
     if (!groups.has(key)) groups.set(key, []);
@@ -356,7 +357,7 @@ function* buildNode(realm, id) {
   }
   yield;
   if (open) lat.use('foot');
-  const ao = shadeGround(lat, puts),
+  const ao = shadeGround(lat, n.lift ? puts.filter(p => p.at === undefined) : puts),
     terr = yield* terrainMesh(lat, ao, T);
   yield;
   if (open) lat.use('yard');
@@ -365,7 +366,18 @@ function* buildNode(realm, id) {
   const march = open && lat.march && !lat.march.same ? lat.march : null;
   if (march) grows = [...new Set(march.C.map(q => q.clime))].flatMap(k => (Climes.over(realm.id, k).undergrowth || []).map(o => ({ ...o, clime: k })));
   if (grows) {
-    const g = yield* undergrow({ march, all: Climes.grows(realm.id), tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, grows, ...growRoom(puts));
+    // on a great table it grows on top, not in the dark beneath
+    let U = { h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k };
+    if (n.table) {
+      const h = lat.h.slice(), D = lat.D.slice(), a = ao.slice(), on = new Uint8Array(h.length); // 1: on top, 2: at its edge, where nothing would find a hold
+      for (let j = 0, o = 0; j < lat.d; j++) for (let i = 0; i < lat.w; i++, o++) {
+        const d = hypot(lat.x0 + i * CELL - n.x, lat.z0 + j * CELL - n.z);
+        if (d < n.table + 0.2) (h[o] = n.y), (D[o] = d - n.table + 0.6), (a[o] = 1), (on[o] = 1);
+        if (abs(d - n.table - 0.2) < 0.76) on[o] = 2;
+      }
+      U = { h, D, ao: a, mine: o => on[o] === 1 || (!on[o] && lat.by[o] === lat.k) };
+    }
+    const g = yield* undergrow({ march, all: Climes.grows(realm.id), tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, ...U }, grows, ...growRoom(puts));
     if (g) out.growth = g;
   }
 
@@ -373,6 +385,7 @@ function* buildNode(realm, id) {
   const W = (x, z) => [cm(site.wx(x, z)), cm(site.wz(x, z))],
     G3 = (x, z, y = 0, at) => {
       const [a, b] = W(x, z);
+      if (at === undefined && n.lift && hypot(a - n.x, b - n.z) < n.r + 0.6) at = 0.6;
       let g = at === undefined || !decks ? lat.at(a, b) : floorAt(a, b, at);
       if (g !== g) g = n.y;
       return [a, cm(g + y), b];

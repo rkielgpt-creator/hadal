@@ -44,7 +44,7 @@
       floor: { amp: 0.18, freq: 0.09, wet: 0.4 },
       mat: 'sand', matScale: 0.55, rock: 'stone',
       coat: { m: 'shingle', s: 0.62, much: 0.72, drift: 0.8, hues: [['#1c2329', 0.35], ['#4e5251', 0.5], ['#7c4a34', 0.65], ['#b7ad98', 0.6]] },
-      tint: { floor: ['#2a2f33', '#777a77'], wet: '#13181c', rock: ['#23292e', '#5e666c'], growth: '#46503a' },
+      tint: { floor: ['#3b4147', '#8a8d8a'], wet: '#1c2329', rock: ['#363e45', '#78828a'], growth: '#46503a' },
     },
     undergrowth: [
       { kind: 'wrack', n: 5, patch: [0.17, -0.02, 0.4], zone: [0.4, 1, 1.2], foot: 1.2, y: [-0.1, 6], s: [0.8, 1.6], low: 0.6 },
@@ -63,6 +63,7 @@
       high: 0.5,
       ambU: [0.18, 0.22, 0.28],
       ambD: [0.11, 0.11, 0.115],
+      ambS: [0.085, 0.1, 0.145],
       ringC: [0.6, 0.85, 1],
       exp: 1.1,
       sat: 0.92,

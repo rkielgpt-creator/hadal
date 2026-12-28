@@ -435,7 +435,7 @@ Object.assign(UI, {
             'Save and leave',
           ],
         ].filter(Boolean);
-        m.innerHTML = `${this.carried()}<nav class="hang">${list.map(([t, , s]) => `<button><span>${t}</span></button>`).join('')}</nav><p class="since"></p>`;
+        m.innerHTML = `${this.carried()}<nav class="hang">${list.map(([t, , s]) => `<button><span>${t}</span></button>`).join('')}</nav><p class="since"></p><button class="ran">Runs badly? Copy a report</button>`;
         [...m.querySelectorAll('.hang button')].forEach((b, i) =>
           b.addEventListener('click', () => {
             this.tick();
@@ -449,6 +449,11 @@ Object.assign(UI, {
         if (c.deaths) bits.push(`drowned ${this.times(c.deaths)}`);
         const all = bits.join(', ').toLowerCase();
         m.querySelector('.since').textContent = all[0].toUpperCase() + all.slice(1) + '.';
+        const b = m.querySelector('.ran');
+        b.addEventListener('click', async () => {
+          this.tick();
+          b.textContent = (await Diary.copy()) ? 'Copied. Paste it into the chat.' : 'This browser did not let me copy.';
+        });
       },
     });
     const leave = async () => {
@@ -558,10 +563,11 @@ Object.assign(UI, {
         F.pick([
           'hold',
           'Hold',
-          'What comes first if this device cannot keep up. Picture: it stays as sharp as it is, and fewer are shown, evenly. Smoothness: as many as before, and each a little softer.',
+          'What comes first if this device cannot keep up. Both: hardly softer, and fewer a second only when that is not enough. Smoothness: as many as before, and each softer. Picture: as sharp as it is, and fewer a second, evenly.',
           [
-            [0, 'Picture'],
+            [0, 'Both'],
             [1, 'Smoothness'],
+            [2, 'Picture'],
           ],
         ]),
         F.lamp(['rate', 'Show frame rate', 'With it the level, how long script and graphics card take, and why it last changed.']),

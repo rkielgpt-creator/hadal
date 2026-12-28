@@ -3,6 +3,7 @@
 // Give names (or the start of names) to hear only those: they go to build/listen/ as .wav and nothing else is touched.
 // What was made before is kept in build/bake/ and used again, as long as neither its recipe file nor anything that file takes from here has changed.
 // --packs foe_eel,in_jelly   makes only what lies in these packs, anew, and leaves every other file in assets/sound as it is: for a new creature, on a machine that has nothing kept.
+// --loops   makes only what goes round and round, in every pack, and takes the rest of each pack as it lies.
 // Needs ffmpeg with libmp3lame. Then run python3 tools/prepare.py, which lays assets/sound/ over the sounds recovered from the release.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)),
   KEPT = path.join(ROOT, 'build/bake');
 
 // packs that 0.7 did not have at all; the others are laid beside the old one of the same name
-const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|foe_caulker|foe_buoyman|foe_vigil|foe_topman|foe_chapel|foe_wether|in_\w+)$/;
+const OWN = /^(forks|things|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|foe_caulker|foe_buoyman|foe_vigil|foe_topman|foe_chapel|foe_wether|in_\w+)$/;
 // the text of a file here and of all that it takes from the others
 const source = (f, seen = new Set()) => {
   if (seen.has(f)) return '';
@@ -148,13 +149,14 @@ if (!isMainThread) {
     const { x, vol } = render(s),
       keep = rate(x),
       far = /amb_/.test(s.pack) || s.q.far,
-      long = far && (s.q.loop || x.length > 1.2 * D.SR),
+      long = s.q.loop || (far && x.length > 1.2 * D.SR),
       sr = long ? keep : D.SR; // what lasts long: its file holds no more than will be kept of it
-    parentPort.postMessage({ k, vol, n: x.length, rate: keep, sr, data: workerData.listen ? wav(x) : mp3(!far ? '4' : s.q.loop ? '9' : long ? '7' : '6', sr, x) });
+    parentPort.postMessage({ k, vol, n: x.length, rate: keep, sr, data: workerData.listen ? wav(x) : mp3(!far ? (s.q.loop ? '7' : '4') : s.q.loop ? '9' : long ? '7' : '6', sr, x) });
   });
 } else {
   const all = await recipes(),
-    packs_ = process.argv[2] === '--packs' ? process.argv[3].split(',') : null,
+    lies = process.argv[2] === '--loops' ? JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')).packs : null,
+    packs_ = process.argv[2] === '--packs' ? process.argv[3].split(',') : lies ? Object.keys(lies).filter(p => { const l = all.filter(s => s.pack === p); return l.some(s => s.q.loop) && l.length === Object.keys(lies[p].at).length && l.every(s => lies[p].at[s.id]); }) : null,
     ask = packs_ ? [] : process.argv.slice(2),
     jobs = all.map((_, k) => k).filter(k => (packs_ ? packs_.includes(all[k].pack) : !ask.length || ask.some(a => all[k].id.startsWith(a)))),
     done = {},
@@ -162,6 +164,11 @@ if (!isMainThread) {
     kept = !ask.length && !packs_ && fs.existsSync(index) ? JSON.parse(fs.readFileSync(index, 'utf8')) : {},
     file = s => path.join(KEPT, s.id + '.mp3');
   if (!jobs.length) throw Error('No recipe has that name');
+  const file_ = {};
+  for (const k of lies ? jobs : []) {
+    const s = all[k], a = lies[s.pack].at[s.id];
+    if (!s.q.loop) done[k] = { k, vol: a[2], n: a[4], rate: a[5], sr: a[6], data: (file_[s.pack] = file_[s.pack] || fs.readFileSync(path.join(OUT, lies[s.pack].f))).subarray(a[0], a[0] + a[1]) };
+  }
   for (const k of jobs) {
     const s = all[k],
       m = kept[s.id];
