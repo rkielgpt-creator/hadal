@@ -685,7 +685,7 @@ Object.assign(R, {
         m._at = at;
         m._d = d;
       } else if (d < m._d) m._d = d;
-      const cut = !refl && (b || s.mesh.cut || s.fringe),
+      const cut = !refl && (b || s.mesh.cut || s.fringe || (this.openWorks && d < 4 && s.name === 'works')),
         n = pre + s.kind + (cut ? 'C' : '');
       let l = G.get(n);
       if (!l) G.set(n, (l = []));

@@ -63,6 +63,7 @@
       else this.stop(14);
     },
     climbing(dt) {
+      this.offAt = G.time;
       const k = this.climb, L = k.L, I = this.I || { mag: 0, yaw: 0 };
       k.t += dt;
       const e = smooth(0, 0.24, k.t), up = cos(I.yaw - L.yaw) * I.mag, b = this.buf;
@@ -154,7 +155,8 @@
     },
     // walking into a ladder takes hold of it
     reachFor(dt) {
-      if (this.state !== 'move' || this.climb || (this.lock && !this.lock.dead) || !Climbs.ladders.length || !(this.wish > 0.9)) return void (this.grip = 0);
+      // (not the one he has only just let go of: that takes a tap)
+      if (this.state !== 'move' || this.climb || (this.lock && !this.lock.dead) || !Climbs.ladders.length || !(this.wish > 0.9) || G.time - (this.offAt || -9) < 0.9) return void (this.grip = 0);
       const a = Climbs.near(this.pos, this.dir);
       this.grip = a ? (this.grip || 0) + dt : 0;
       if (a && this.grip > (a[1] ? 0.22 : 0.1)) this.grab(a[0], a[1]);
