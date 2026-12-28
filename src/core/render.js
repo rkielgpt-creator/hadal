@@ -468,11 +468,17 @@ const R = {
       d = max(0, hyp(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
     }
     if (m.err && this.q < 2) {
-      // a version whose distance from the true body is known: a third of a pixel is what nobody sees even on whom he looks at all the time
-      const t = ((max(d, 0.05) * 0.36) / (s * this.cam.P[5] * this.lodH * 0.5)) * min(1, ((this.lodK || 1) / 0.75) * this.thrift), was = a._lo;
+      // a version whose distance from the true body is known: a third of a pixel is what nobody sees even on whom he looks at all the time (two thirds when
+      // the picture has too much in it)
+      const t = (max(d, 0.05) * 0.36) / (s * this.cam.P[5] * this.lodH * 0.5 * clamp(((this.lodK || 1) / 0.75) * this.thrift, 0.5, 1)), was = a._lo;
+      a._d = d;
       return (a._lo = m.k4 && m.err[2] * (was === 3 ? 0.9 : 1) < t ? 3 : m.err[0] * (was ? 0.9 : 1) < t ? 1 : 0);
     }
     return (a._lo = m.e2 * s * this.cam.P[5] * this.lodH * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
+  },
+  // the version of a body that throws its shadow: on a phone the one for far away, unless a shadow would show it (a pace of the map is some two centimetres)
+  casts(m) {
+    return this.q < 2 && m.k4 && m.err && m.err[2] < max(0.025, m.err[0] * 1.7) ? 3 : 1;
   },
   // what each pass of the last picture cost: [triangles, draw calls]
   cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
@@ -562,8 +568,9 @@ const R = {
           .set('uDis', this.gone(a))
           .set('uTint', a.tint || [1, 1, 1])
           .set('uEmC', a.emc || [1, 1, 1]);
-      const lo = !main ? (pre === 'r' && !G_ ? 4 : 1) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : G_ ? 0 : this.coarse(a, eye),
-        pic = !lo && a.mesh.pic;
+      let lo = !main ? (pre === 'r' ? 4 : this.casts(a.mesh)) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : this.coarse(a, eye);
+      if (G_ && main && lo) lo = this.q < 2 && a._d > 9 ? 1 : 0; // a wound close by needs every corner it has moved
+      const pic = !lo && a.mesh.pic;
       if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
       if (a.two) gl.disable(gl.CULL_FACE);
       if (a.copies)

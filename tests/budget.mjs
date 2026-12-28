@@ -3,6 +3,7 @@
 // Fails when a limit below is broken (--report only prints). Nothing is rasterised: draws are counted and left out, so all of it takes a minute or two.
 //   main, mirror, shadow   triangles (thousands) and draws of the pass: the mean, and the most of any picture
 //   calls                  WebGL calls a picture. Each one crosses to another process on an iPhone
+//   asks                   those of them that wait for the card's answer: the script stands still until the other process has caught up. None in a steady picture
 //   up                     KB sent to the card a picture, and (touched) KB of the buffers those writes landed in, which Metal may copy whole
 //   moved                  MB a tile renderer stores and loads again for the targets of a picture (attachments not invalidated or cleared)
 //   dom                    changes to the page a picture (the meters, the words)
@@ -64,7 +65,7 @@ await browser.close();
 server.close();
 rows.sort((a, b) => scenes.indexOf(a.scene) - scenes.indexOf(b.scene));
 const f1 = v => (v < 10 ? v.toFixed(1) : v.toFixed(0)), two = (a, k = 1) => f1(a[0] / k) + '/' + f1(a[1] / k);
-const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draws', r => two(r.mainD)], ['mirror k', r => two(r.refl, 1000)], ['draws', r => two(r.reflD)], ['shadow k', r => two(r.shadow, 1000)], ['calls', r => two(r.calls)],
+const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draws', r => two(r.mainD)], ['mirror k', r => two(r.refl, 1000)], ['draws', r => two(r.reflD)], ['shadow k', r => two(r.shadow, 1000)], ['calls', r => two(r.calls)], ['asks', r => two(r.asks)],
   ['up KB', r => two(r.up, 1024)], ['touched', r => two(r.touched, 1024)], ['passes', r => two(r.passes)], ['moved MB', r => two(r.moved, 1e6)], ['dom', r => two(r.dom)], ['script ms', r => r.js.map(v => v.toFixed(1)).join('/')], ['upd+draw', r => r.parts.map(v => v.toFixed(1)).join('+')], ['made KB', r => (r.made < 0 ? '?' : f1(r.made / 1024))]];
 const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL.map((_, i) => Math.max(...T.map(r => r[i].length)));
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
@@ -150,7 +151,7 @@ async function BUDGET(o) {
   };
   await App.boot();
   // from here on nothing reaches the card: only what makes things or answers questions is real
-  const dumb = () => { for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && !/^(get|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) gl[k] = DRAWS.includes(k) ? (...a) => combo(k, a) : TRACK[k] || (() => {}); } };
+  const dumb = () => { for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && !/^(get(?!BufferSub)|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) gl[k] = DRAWS.includes(k) ? (...a) => combo(k, a) : TRACK[k] || (() => {}); } };
   dumb();
   App.qmode = o.tier;
   const step = n => { for (let i = 0; i < n; i++) G.update(1 / 60); }, view = () => R.render(G.focus || G.player.pos), rest = ms => new Promise(r => setTimeout(r, ms));
@@ -231,9 +232,9 @@ async function BUDGET(o) {
     row.parts = [at(up, 0.5), at(dr, 0.5)];
     row.made = performance.memory && clean ? made / clean : -1;
     // then with every call counted
-    let calls = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
+    let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
-    const W = { calls: {}, touched: {}, passes: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
+    const W = { calls: {}, asks: {}, touched: {}, passes: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
@@ -252,6 +253,7 @@ async function BUDGET(o) {
         if (drawn && Program.flush) Program.flush();
         calls++;
         if (o.who) blame('calls', 1, k + ' ' + line());
+        if (/^(get(?!Extension)|is(?!Context)|check|clientWait|finish)/.test(k) || (k === 'readPixels' && !bound[gl.PIXEL_PACK_BUFFER])) { asks++; if (o.who) blame('asks', 1, k + ' ' + line()); }
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
         else if (drawn || k === 'blitFramebuffer') { if (open) open.drawn ||= Program.cur ? Program.cur.name + (o.who ? ' ' + line() : '') : k; if (drawn) return combo(k, a); }
         else if (k === 'clear' && open && !open.drawn) { if (a[0] & gl.DEPTH_BUFFER_BIT) open.loadD = 0; if (a[0] & gl.COLOR_BUFFER_BIT) open.loadC = 0; }
@@ -276,8 +278,8 @@ async function BUDGET(o) {
       close();
       await rest(0);
       add('main', R.cost.main[0]); add('mainD', R.cost.main[1]); add('refl', R.cost.refl[0]); add('reflD', R.cost.refl[1]); add('shadow', R.cost.shadow[0]);
-      add('calls', calls); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
-      calls = sent = touched = passes = moved = dom = 0;
+      add('calls', calls); add('asks', asks); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
+      calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
     if (many) caps.multi.multiDrawElementsWEBGL = many;
