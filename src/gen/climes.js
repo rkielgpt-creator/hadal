@@ -175,3 +175,21 @@ class Heave {
     return this;
   }
 }
+// ───── land that only climes have (for relief: F.op(new Dunes(F.blob(…), y, 4, {…})))
+// long waves of sand with a sharp crest: a gentle back and a steep front, slopes that can still be walked. They only ever raise the ground
+class Dunes {
+  constructor(shape, y, amp, o = {}) {
+    Object.assign(this, { shape, y, amp, long: 27, yaw: 0, s: 0, fade: 9 }, o);
+    this.u = sin(this.yaw);
+    this.v = cos(this.yaw);
+    const b = shape.bb, r = this.fade;
+    this.bb = [b[0] - r, b[1] - r, b[2] + r, b[3] + r];
+  }
+  at(h, x, z) {
+    const d = this.shape.d(x, z);
+    if (d >= this.fade) return h;
+    const a = (x * this.u + z * this.v) / this.long + 0.75 * gnoise(x * 0.016 + this.s, z * 0.016 - this.s) + 0.12 * gnoise(x * 0.06, z * 0.06 + this.s), t = a - Math.floor(a),
+      p = t < 0.68 ? smooth(0, 1, t / 0.68) * 0.96 + 0.04 * (t / 0.68) : (1 - t) / 0.32, big = 0.55 + 0.75 * gnoise(x * 0.021 - this.s, z * 0.021 + 7), y = this.y + this.amp * max(0.12, big) * p, k = d <= 0 ? 1 : 1 - smooth(0, this.fade, d);
+    return y > h ? h + (y - h) * k : h;
+  }
+}

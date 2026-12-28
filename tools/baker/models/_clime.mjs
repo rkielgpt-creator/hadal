@@ -1,10 +1,10 @@
 // What the packs of the climes share (docs/CLIMES.md): feathers of the great sea pens, boulders of any stone, sheets of cloth on a line, lamps on poles.
 // Everything here takes a seed, so that a second one is another one.
 import { TAU, V, Group, ball, clamp, fbm, hash, lathe, lerp, noise, smooth } from '../sdf.mjs';
-import { join, make, sheet } from '../mesh.mjs';
+import { make, sheet } from '../mesh.mjs';
 import { distant } from '../far.mjs';
 import { crag, weather } from './_rock.mjs';
-import { block, turned } from './_laid.mjs';
+import { block, one as join, turned } from './_laid.mjs';
 export const { sin, cos, abs, max, min, pow, sqrt, floor, PI, atan2, exp } = Math;
 export const L_ = { STONE: 0, SAND: 1, BONE: 2, IRON: 3, BRASS: 4, CLOTH: 5, LEATHER: 6, SKIN: 7, SLIME: 8, REEF: 9, WOOD: 10, NACRE: 11, KELP: 13, ROPE: 14, FLESH: 15, GLASS: 16, FISHSKIN: 17, WAX: 18, TAR: 19, GILT: 20, BARNACLE: 21, NET: 22, SLAG: 23, SOOT: 24, IVORY: 27, MARROW: 28, MOSS: 29, LEAF: 30, OILSKIN: 31, SILVER: 32, MEMBRANE: 33, PLASTER: 34, SCALE: 35, LIME: 36, STEEL: 37, SINTER: 42, BARK: 43 };
 export const mixc = (a, b, t) => a.map((v, i) => lerp(v, b[i], clamp(t)));
