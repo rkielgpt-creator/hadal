@@ -14,7 +14,7 @@ Mesh.prototype.draw = function (vao, count, lod) {
 const view = () => {
   R.render(G.player.pos);
   check(R.cost.main[1] > 0 && R.cam.VP.every(Number.isFinite), 'empty scene or invalid camera');
-  check(R._groups.get('terr')?.length || R._groups.get('terrC')?.length, 'terrain missing from main pass');
+  check(['terr', 'terrS', 'terrC'].some(k => R._groups.get(k)?.length), 'terrain missing from main pass');
   for (const s of [...R.statics, ...Array.from(R.tiles.values()).flatMap(t => t.statics)]) {
     check(s.mesh?.k && s.mesh.vb && !s.mesh.vb.gone, 'unloaded mesh ' + s.name);
     if (s.c) check(s.c.every(Number.isFinite) && s.rad >= 0, 'invalid bounds ' + s.name);

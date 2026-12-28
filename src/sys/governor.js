@@ -10,11 +10,12 @@ const Governor = {
   list: [{ eco: 0, skip: 0, px: 1 }],
   key: '',
   strong: false, // the card draws the title in a fraction of the time it has
+  more: 1, // so many times the points of its level a phone draws whose card has power to spare (weigh)
   why: '', // why it last changed
   whyT: 0,
   clock: () => performance.now(),
   // ───── the steps, from the whole picture down. eco: without what nobody sees (the mirror for every third picture, what is far a little coarser);
-  // skip: how many turns of the screen more are left out; px: of its points
+  // skip: how many turns of the screen more are left out; px: of the points of its level
   plan() {
     const hz = App.hz || 60,
       base = App.per(App.fps),
@@ -28,6 +29,12 @@ const Governor = {
     for (let k = 1; hz / (base + k) > least; k++) turns.push({ skip: k });
     const px = small.map(px => ({ px })),
       add = o => L.push({ ...L[L.length - 1], ...o });
+    // what is drawn beyond the level goes first: down to the level itself nothing looks worse than it was made to
+    if (auto && this.more > 1) {
+      L[0].px = this.more;
+      if (this.more > 1.3) add({ px: (1 + this.more) / 2 });
+      add({ px: 1 });
+    }
     if (small.length) add({ eco: 1 });
     for (const o of smooth ? [...px, ...turns] : [...turns, ...px]) add(o);
     return L;
@@ -174,8 +181,12 @@ const Governor = {
   weigh(ms) {
     const fight = ms * 1.33;
     this.strong = fight < 10;
+    // A phone whose card does all of it in half the time draws more points for that: as many as leave the card half of its time, for it has to stay cool as well
+    const auto = App.qmode === 'auto' && App.q === 1;
+    this.more = auto ? clamp(floor(((8 / fight - 0.36) / 0.64) * 10) / 10, 1, 1.6) : 1;
     this.key = '';
     this.refit();
+    if (this.more > 1) this.set(0);
     if (App.qmode !== 'auto' || window.FORCE_Q !== undefined || Probe.on) return;
     const kept = this.kept();
     if (App.q && ms > 36) return this.other({ q: App.q - 1, less: 1 });
@@ -267,7 +278,7 @@ const Governor = {
       card = this.card() || this.last;
     return (
       `${fps} fps of ${round((App.hz || 60) / App.every)}\n` +
-      `${['Low', 'Medium', 'High'][App.q]}, ${s.px < 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
+      `${['Low', 'Medium', 'High'][App.q]}, ${s.px !== 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
       `script ${work.toFixed(1)} ms, card ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
       (this.why ? `\n${ago < 100 ? round(ago) + ' s' : round(ago / 60) + ' min'} ago: ${this.why}` : '')
     );
