@@ -2102,9 +2102,9 @@ const Spill = {
     B.t[i] = 0;
     B.l[i] = -1;
   },
-  // the picture as it was before any liquid, safe to read while more is laid over it
+  // the picture as it was before any liquid, safe to read while more is laid over it. Where the shown picture is larger than the drawn one it is the drawn one: the shown one is being written
   behind() {
-    return R.hisA && !R.noTaa ? (R.dual ? R.comp.c : R.hisA.c) : R.main.c;
+    return R.hisA && !R.noTaa ? (R.dual ? R.lit_.c : R.hisA.c) : R.up ? R.lit_.c : R.main.c;
   },
   // walls and pillars near by take it too. A solid is a circle on the ground, the stone somewhere within it: what comes in through the edge leaves its mark on whatever stone it will
   // meet on its way, and flies on until it is well inside, or past
