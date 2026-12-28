@@ -15,6 +15,9 @@ for (const f of fs.readdirSync(HOME + '/tests').filter(f => /^saves_.*\.json$/.t
     assert.deepEqual(M.nodes.filter(n => n.been).map(n => n.id), save.been.filter(b => b[1] > 1).map(b => b[0]), what + ': where he has been');
     assert.equal(JSON.stringify(M.save()), JSON.stringify(save), what + ': saved again it is another');
     G.runAll(G.buildNode(M, Math.min(9, M.nodes.length - 1)));
+    // whatever of it was still dark is laid out by the rules of today, and nothing that was there moves
+    for (const c of M.lay.cells) if (!c.deep) M.light(c.n);
+    places.forEach((p, i) => assert.deepEqual([M.nodes[i].tpl, Math.round(M.nodes[i].x * 10) / 10, Math.round(M.nodes[i].z * 10) / 10, M.nodes[i].y, M.nodes[i].kind], p, `${what}: place ${i} once all of it is lit`));
     n++;
   }
 console.log(n + ' old descents go on');

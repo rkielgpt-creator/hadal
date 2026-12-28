@@ -6,7 +6,8 @@
 //   F.ports        the roads over the borders, {lx, lz, y, yaw into the form}; F.in and F.out are those of the main road; F.lo and F.hi the lowest and highest
 //   F.level(shape, y, {m, run})  F.op(…)                          land: raise (m 1), cut (m -1) or both; run 1.4 is a cliff, 8 a slope
 //   F.place(x, z, y, r, {main, want, set, spot})                  somewhere to be. r: the most room there is for it
-//   F.road(a, b, {main, via, w})  F.bridge  F.stair  F.ladder  F.lift   between places, ports and points [x, z, y]
+//                                                                 lift: 6 puts it on a floor of its own, so far above the land: y is the floor's height
+//   F.road(a, b, {main, via, w})  F.bridge  F.stair  F.ladder  F.lift   between places, ports and points [x, z, y]; to a floor of its own a gangway, a stair or a ladder
 //   F.deck(pts, o)  F.slab(x, z, r | [w, d], y, o)                floors above the land (docs/LEVELS.md)
 const Forms = Registry('form');
 const RIMS = { court: 6, open: 4, perch: 1.2 }; // level ground beyond the edge of a place, by its setting: closed in by houses, open, or on a height
@@ -103,7 +104,7 @@ class Form {
     if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
     const tight = () => polyD(this.edge, p.x, p.z) > -max(p.r + 5.5, 14.5) || this.ports.some(q => hypot(q.x - p.x, q.z - p.z) < p.r + (p.spot ? 3 : 5)),
       // two places on different levels stand well apart
-      crush = q => (abs(q.y - p.y) < 0.6 ? 0 : p.r + q.r + 2.4 + 0.25 * abs(q.y - p.y) - hypot(q.x - p.x, q.z - p.z)),
+      crush = q => (p.lift || q.lift ? p.r + q.r + 2.2 : abs(q.y - p.y) < 0.6 ? 0 : p.r + q.r + 2.4 + 0.25 * abs(q.y - p.y)) - hypot(q.x - p.x, q.z - p.z),
       go = (x, z) => {
         const [u, v] = this.world((p.lx = x), (p.lz = z));
         p.x = cm(u);
@@ -158,6 +159,34 @@ class Form {
   through(list, o = {}) {
     const l = [this.in, ...list, this.out].filter(p => p);
     for (let i = 1; i < l.length; i++) this.road(l[i - 1], l[i], { main: true, ...o, ...(o.each ? o.each(i, l[i - 1], l[i]) : null) });
+  }
+  // Up to n floors of their own hung into a form that has its land already: out over a drop, over black water, beside a crest. Each is a gangway's length from
+  // somebody at about its height. keep: lines [x, z, x, z, half width] that shall stay free
+  lofts(n, keep = []) {
+    const R = this.R, P = this.M.terra.patch(this.X - 62, this.Z - 62, this.X + 62, this.Z + 62, this), out = [], land = (x, z) => P.land(...this.world(x, z)), gap = (p, q) => hypot(p.lx - q.lx, p.lz - q.lz) - p.r - q.r,
+      lines = keep.concat(this.links.filter(l => l.kind === 'bridge').map(l => [l.a.lx, l.a.lz, l.b.lx, l.b.lz, l.w]));
+    for (let i = 0; i < n; i++) {
+      let best = null;
+      for (let k = 0; k < 70; k++) {
+        const q = R.pick(this.places);
+        if (!q || !q.r || q.shy && !q.lift) continue;
+        const r = R.rnd(4.9, 7.4), g = R.rnd(3.4, 11), a = R.rnd(TAU), d = q.r + g + r, me = { lx: q.lx + sin(a) * d, lz: q.lz + cos(a) * d, r }, y = cm(q.y + R.pick([0, 0, -1.4, 1.4, -2.8, 2.8, 4.2]));
+        if (abs(y - q.y) > 0.62 * g || y < 4.2 || hypot(me.lx, me.lz) > 47 - r * 0.4) continue;
+        if (this.places.some(p => p !== q && gap(p, me) < 2.6) || this.ports.some(p => hypot(p.lx - me.lx, p.lz - me.lz) < r + 8) || lines.some(l => segD(me.lx, me.lz, l[0], l[1], l[2], l[3]) < r + l[4] + 1.6)) continue;
+        let top = land(me.lx, me.lz);
+        for (let j = 0; j < 6 && top < y - 4.6; j++) top = max(top, land(me.lx + sin(j * 1.05) * (r + 0.6), me.lz + cos(j * 1.05) * (r + 0.6)));
+        if (top > y - 4.6) continue;
+        const v = min(12, y - top) + R.rnd(0, 5) + r * 0.4 + (q.lift ? 1.5 : 0);
+        if (!best || v > best.v) best = { v, me, y, q, top };
+      }
+      if (!best) break;
+      const { me, y, q, top } = best, e = ROUND[this.M.id], k = e && KIT.of(this.M.id).all[e[0]], trunk = k && me.r > 5.7 && top > 0.2 && y - top < 13 && R.chance(0.4), p = this.place(me.lx, me.lz, y, me.r, { lift: cm(y - top), set: 'perch', ...(trunk ? { trunk: k.r * e[1] + 0.4, trunk_: e[1], round: k } : {}) });
+      this.road(p, q, { w: R.rnd(1.1, 1.5) });
+      const b = this.places.filter(o => o !== p && o !== q && o.r && gap(o, p) < 12 && gap(o, p) > 2 && abs(o.y - y) < 0.6 * gap(o, p)).sort((u, w) => gap(u, p) - gap(w, p))[0];
+      if (b && R.chance(0.7)) this.road(p, b, { w: R.rnd(1, 1.4) });
+      out.push(p);
+    }
+    return out;
   }
   // Every port that nobody has thought of joins whichever place costs least to reach, near places find each other, and nothing is left hanging by itself.
   // tied: pairs that something else will join later on
@@ -216,8 +245,14 @@ class Form {
     if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.r, rest: p.rest, cost: p.cost, hurt: p.hurt }));
     // level ground under each of them, wider than it needs, for what stands round it
     for (const p of P) {
+      if (p.lift) {
+        // a place on a floor of its own: nothing of the land may stick out through it
+        this.pads.push(new Level(new Round(p.x, p.z, p.r + 2.4, { wob: 0.05, f: 0.12, s: p.n * 9 }), cm(p.y - 4.6), { m: -1, run: 1.6, core: 0 }));
+        this.decks.push((p.floor = { mid: [p.x, p.z], own: p, o: { t: 'slab', x: p.x, z: p.z, y: p.y, r: cm(p.r + 0.7), kind: 'auto', rail: 0.72, yaw: this.yaw, name: 'floor', ...(p.trunk ? { hole: [p.x, p.z, p.trunk] } : {}) } }));
+        continue;
+      }
       let rim = p.rim || RIMS[p.set] || 3;
-      for (const q of P) if (abs(q.y - p.y) > 0.6) rim = clamp(hypot(q.x - p.x, q.z - p.z) - p.r - q.r - 0.8 - 0.25 * abs(q.y - p.y), min(0.4, rim), rim);
+      for (const q of P) if (abs(q.y - p.y) > 0.6 && !q.lift) rim = clamp(hypot(q.x - p.x, q.z - p.z) - p.r - q.r - 0.8 - 0.25 * abs(q.y - p.y), min(0.4, rim), rim);
       this.pads.push(new Level(new Round(p.x, p.z, p.r + rim, { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' || rim < 2 ? 1.5 : 2.2, core: rim }));
     }
   }
@@ -263,8 +298,9 @@ class Form {
     }
     // land is shaped first, then ground is made level for the places, then the roads go through: small ones, larger ones, the main road
     this.ops = this.ops.concat(this.pads);
-    const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this, true));
+    const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road' && !l.a.lift && !l.b.lift).sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this, true));
     yield* W.fill();
+    for (const l of this.links) if (l.a.lift || l.b.lift) l.kind = 'air';
     const base = this.ops, laid = [], lay = l => {
       laid.unshift(l); // the last word has whoever came first
       this.ways = laid.flatMap(m => this.pave(m));
@@ -272,6 +308,7 @@ class Form {
       W.renew();
     };
     for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
+    for (const l of this.links.filter(l => l.kind === 'air')) this.hang(l, W), lay(l);
     for (const l of roads) {
       yield;
       yield* this.tracing(l, W);
@@ -297,7 +334,7 @@ class Form {
     this.ops = base.concat(this.ways);
     W.renew();
     if (this.def.after) this.def.after(this, W);
-    for (const p of this.places) if (p.r && !p.lost && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
+    for (const p of this.places) if (p.r && !p.lost && !p.lift && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
       if (!p.fixed) p.lost = true;
       else if (this.fresh) throw new Error('form: a road runs over a place of the main road');
     }
@@ -588,6 +625,98 @@ class Form {
     W.tread({ parts: l.parts, w: l.w });
     W.shade(this.decks[this.decks.length - 1].o);
   }
+  // To or from a floor that stands on legs. From floor to floor a gangway, with steps where it climbs; down to the ground a stair wherever there is room for one,
+  // straight out, along the edge or round it, and a ladder where there is none. What is left of the way over the ground is a road like any other
+  hang(l, W) {
+    const up = l.a.lift && (!l.b.lift || l.a.y >= l.b.y) ? l.a : l.b, lo = up === l.a ? l.b : l.a, h = up === l.a ? l.ha : wrapA(l.hb + PI), k = up === l.a ? wrapA(l.hb + PI) : l.ha;
+    l.parts = [];
+    l.climbs = [];
+    l.slope = 0;
+    const T = this.end(up, h, 1), w = min(l.w, 1.35);
+    if (!lo.lift && lo.r && abs(lo.y - up.y) < min(3, 0.4 * (hypot(lo.x - up.x, lo.z - up.z) - lo.r - up.r))) {
+      l.w = min(l.w, 1.5);
+      l.sag = hypot(lo.x - up.x, lo.z - up.z) > lo.r + up.r + 9 ? 0.03 : 0;
+      return void this.span(l, W);
+    }
+    if (lo.lift) {
+      const B = this.end(lo, k, 1), L = hypot(T[0] - B[0], T[1] - B[1]) || 1, s = abs(T[2] - B[2]) / L;
+      l.len = L;
+      l.pts = [T, B];
+      if (s < 0.8) return void this.gang(T, B, l, s);
+      // too near below: a ladder from floor to floor
+      const u = (B[0] - T[0]) / L, v = (B[1] - T[1]) / L;
+      this.rung([T[0] + u * 0.7, T[1] + v * 0.7], [-u, -v], B[2], T[2], l);
+      return;
+    }
+    // down to the ground
+    const E = this.end(lo, k, 1), y = T[2], free = pts => pts.every(q => {
+      if (!W.inside(q)) return false;
+      for (const o of [-1, 1]) if (W.land(q[0] + q[3] * o, q[1] + q[4] * o) > q[2] - (q[5] ? 0.35 : 2.4) && !q[5]) return false;
+      return !this.places.some(p => p.r && p !== up && p !== lo && hypot(p.x - q[0], p.z - q[1]) < p.r + 1.6 && abs(p.y - q[2]) < 4.4) && !this.decks.some(d => d.own !== up && d.o.t === 'strip' && d.o.p.some((a, i) => i && segD(q[0], q[1], d.o.p[i - 1][0], d.o.p[i - 1][1], a[0], a[1]) < a[3] + 1.6 && abs(a[2] - q[2]) < 3.4));
+    });
+    let best = null;
+    for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) for (const turn of [0, 1, -1]) {
+      const a = h + t, ex = up.x + sin(a) * (up.r + 0.35), ez = up.z + cos(a) * (up.r + 0.35), b = turn ? a + (turn * PI) / 2 : a, u = sin(b), v = cos(b), off = turn ? [sin(a) * (w + 0.75), cos(a) * (w + 0.75)] : [0, 0], at = s => [ex + off[0] + u * s, ez + off[1] + v * s];
+      // where the stair meets the land
+      let run = 0;
+      for (let i = 0; i < 6; i++) run = clamp((y - W.land(...at(run))) / 0.72, 1.5, 18);
+      const F = at(run), yf = W.land(...F);
+      if (abs(y - run * 0.72 - yf) > 0.35 || yf < 0.05 || abs(W.land(...at(run + 1.6)) - yf) > 0.6) continue;
+      const pts = [];
+      for (let s = 0.8; s <= run + 1.2; s += 1.1) pts.push([...at(s), y - 0.72 * min(s, run), v * w, -u * w, s > run - 3.6]);
+      if (!free(pts)) continue;
+      const c = hypot(F[0] - E[0], F[1] - E[1]) + abs(t) * 2 + (turn ? 1.5 : 0) + run * 0.3;
+      if (!best || c < best.c) best = { c, F, yf, line: [...(turn ? [[ex - sin(a) * 0.6, ez - cos(a) * 0.6, y], [ex + off[0], ez + off[1], y]] : [[ex - sin(a) * 0.6, ez - cos(a) * 0.6, y], [ex, ez, y]]), [...F, yf]], turn, head: [u, v] };
+    }
+    if (best) {
+      const q = best.line.map(p => [cm(p[0]), cm(p[1]), cm(p[2] + 0.02), w]);
+      // round the corner first, if it leaves along the edge
+      if (best.turn) this.decks.push({ mid: q[0].slice(0, 2), own: up, o: { t: 'strip', p: [q[0], [cm(q[1][0] + best.head[0] * w), cm(q[1][1] + best.head[1] * w), q[1][2], w]], kind: 'auto', rail: false, posts: false } });
+      const top = best.turn ? [q[1][0] - best.head[0] * w, q[1][1] - best.head[1] * w, q[1][2], w] : q[0];
+      this.decks.push({ mid: best.F.slice(), len: 1, foot: [cm(best.F[0] + best.head[0] * 0.8), cm(best.F[1] + best.head[1] * 0.8), cm(best.yf)], top: [up.x, up.z, up.y], own: up, o: { t: 'strip', p: [top, q[1], q[2]], kind: 'auto', steps: true, rail: true } });
+      l.foot = [cm(best.F[0] + best.head[0] * 1.2), cm(best.F[1] + best.head[1] * 1.2), cm(best.yf)];
+      this.turnTo(l, up, atan2(best.line[1][0] - up.x, best.line[1][1] - up.z));
+    } else {
+      // a ladder up its side, where there is ground to stand on
+      for (const t of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, 3.1]) {
+        const a = h + t, x = up.x + sin(a) * (up.r + 1.25), z = up.z + cos(a) * (up.r + 1.25), g = W.land(x, z);
+        if (g < 0.05 || y - g < 2 || y - g > 15 || abs(W.land(x + sin(a), z + cos(a)) - g) > 0.6 || !W.inside([x, z])) continue;
+        this.rung([x, z], [-sin(a), -cos(a)], g, y, l, up);
+        l.foot = [cm(x + sin(a) * 0.8), cm(z + cos(a) * 0.8), cm(g)];
+        this.turnTo(l, up, a);
+        break;
+      }
+      if (!l.foot) return void (l.pts = [T, E]);
+    }
+    // the rest of the way
+    const r = { ...l, kind: 'road', a: l.foot, b: lo, via: [], mend: false, main: false, w: min(l.w, 1.8), parts: [] };
+    if (hypot(l.foot[0] - E[0], l.foot[1] - E[1]) > 1.5) {
+      r.ha = atan2(E[0] - l.foot[0], E[1] - l.foot[1]);
+      r.hb = lo.port ? wrapA(lo.yaw + PI) : lo.r ? wrapA(k + PI) : r.ha;
+      this.trace(r, W);
+      l.parts = r.slope < 0.75 ? r.parts : [];
+    }
+    l.pts = l.parts.length ? l.parts.flat() : [l.foot, E];
+    l.len = hypot(l.foot[0] - E[0], l.foot[1] - E[1]);
+  }
+  // where a way really leaves a place
+  turnTo(l, p, a) {
+    if (l.a === p) l.ha = wrapA(a);
+    else l.hb = wrapA(a + PI);
+  }
+  // a gangway between two floors
+  gang(T, B, l, s) {
+    const L = hypot(T[0] - B[0], T[1] - B[1]) || 1, u = (B[0] - T[0]) / L, v = (B[1] - T[1]) / L, m = max(1, Math.round(L / 3.4)), p = [], long = L > 9 && s < 0.3, sag = long ? 0.045 * L : 0, w = min(l.w, long ? 1.15 : 1.4);
+    for (let i = 0; i <= m; i++) {
+      const t = lerp(-0.45, L + 0.45, i / m), k = sat(t / L);
+      p.push([cm(T[0] + u * t), cm(T[1] + v * t), cm(lerp(T[2], B[2], k) - sag * 4 * k * (1 - k) + 0.02), w]);
+    }
+    this.decks.push({ mid: p[p.length >> 1].slice(0, 2), len: L, link: l, o: { t: 'strip', p, kind: long ? 'rope' : 'auto', steps: s > 0.34, rail: long ? 0.85 : s > 0.34 ? true : this.R.pick([true, 0.7, 0.45]), posts: false, frail: long && this.R.chance(0.22) ? 0.3 : undefined } });
+  }
+  rung(p, d, y0, y1, l, own) {
+    this.decks.push({ mid: [cm(p[0]), cm(p[1])], own, foot: [cm(p[0]), cm(p[1]), cm(y0)], top: [cm(p[0] + d[0] * 1.9), cm(p[1] + d[1] * 1.9), cm(y1)], o: { t: 'ladder', x: cm(p[0]), z: cm(p[1]), yaw: mr(atan2(d[0], d[1])), y0: cm(y0), y1: cm(y1), up: true } });
+    l.climbs.push(1);
+  }
   // a floor on its own legs, in the form's space and the world's heights: a landing, a platform round a trunk, a roof
   slab(x, z, r, y, o = {}) {
     const [wx, wz] = this.world(x, z), d = { mid: [wx, wz], o: { t: 'slab', x: cm(wx), z: cm(wz), y: cm(y), ...(Array.isArray(r) ? { w: r[0], d: r[1] } : { r }), kind: 'auto', rail: true, ...o, yaw: (o.yaw || 0) + this.yaw } };
@@ -611,7 +740,7 @@ class Form {
   }
   // the floors that are built with a place: those that stand on its land
   worksOf(p) {
-    return this.decks.filter(d => this.placeAt(...d.mid) === p).map(d => d.o);
+    return this.decks.filter(d => (d.own || this.placeAt(...d.mid)) === p).map(d => d.o);
   }
   barred(p) {
     const lo = p.gy - 0.6, top = p.gy + p.k.h * p.s;
@@ -647,8 +776,8 @@ class Form {
 
 const ROUND_X = [1, -1, 0, 0, 1, 1, -1, -1], ROUND_Z = [0, 0, 1, -1, 1, -1, 1, -1];
 // ───── how roads find their way: over a coarse grid of the form's land, along the level if they can, round what lies in the way
-// Goes up whenever a plan (Forms) would set its places elsewhere than before. What differs asks for F.rev, so that every country already saved stays as it was. 1: 0.10
-Form.LAID = 2;
+// Goes up whenever a plan (Forms) would set its places elsewhere than before. What differs asks for F.rev, so that every country already saved stays as it was. 1: 0.10, 2: 0.10.1 and 0.10.2, 3: floors of their own (lofts)
+Form.LAID = 3;
 class Paths {
   constructor(F, slow) {
     const g = (this.g = 3), h = F.S * 0.62, n = (this.n = Math.ceil((2 * h) / g) + 1), x0 = (this.x0 = F.X - h), z0 = (this.z0 = F.Z - h), P = (this.P = F.M.terra.patch(x0, z0, x0 + 2 * h, z0 + 2 * h, F));
@@ -659,7 +788,7 @@ class Paths {
     this.best = new Float64Array(n * n); // no rounding: a cost that comes back a hair smaller than it went in would be taken for a better way
     this.from = new Int32Array(n * n);
     this.zone = new Int16Array(n * n).fill(-1);
-    for (const p of F.places) if (p.r) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));
+    for (const p of F.places) if (p.r && !p.lift) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));
     this.cell = cell;
     if (!slow) for (const _ of this.fill());
   }

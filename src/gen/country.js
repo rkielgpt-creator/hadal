@@ -193,6 +193,7 @@ class Country {
         yaw: mr(t && t.ways ? a1 + PI - (t.ways[0] * PI) / 180 : out ? heading(out) : a1), slot: p.fixed ? p.fixed.slot : -1, deep: p.fixed ? 0 : 1, from: -1, fd: 0, way: null, doors: [], far: [],
       };
     p.id = n.id;
+    if (p.lift) n.lift = p.lift;
     for (const k of ['rest', 'cost', 'hurt']) if (p[k]) n[k] = p[k];
     if (p.r && inn) {
       const l = inn, w = l ? l.w : 2.2, x = p.x - sin(a1) * p.r, z = p.z - cos(a1) * p.r, e = l && other(l), far = l ? min(16, hypot(x - e.x, z - e.z) - (e.r || 0)) : 12;
@@ -248,7 +249,8 @@ class Country {
     return n / max(1, road.length - 1);
   }
   choose(F, p, R0, used) {
-    const here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
+    const here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor && !!d.high === !!p.lift), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
+    if (p.lift) return R0.weigh(here.filter(d => (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3 && !(d.fits && !d.fits(p, F))), d => (d.weight || 1) / (1 + 1.2 * times(d.id)) / (1 + 5 * F.places.filter(q => q.tpl === d.id).length));
     if (p.spot) {
       const l = here.filter(d => d.kind === 'spot' && (p.spot === true || d.id.endsWith('.' + p.spot)) && !(d.fits && !d.fits(p, F)));
       return R0.weigh(l.filter(d => (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.7), d => (d.weight || 1) / (1 + 1.5 * times(d.id)) / (1 + 6 * F.places.filter(q => q.tpl === d.id).length));
