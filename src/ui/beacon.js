@@ -121,6 +121,7 @@ Object.assign(UI, {
       },
     });
     this.byEl = S.el;
+    this.byUp = up;
   },
   // the number of nacre on every screen that shows it
   purse() {

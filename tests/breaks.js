@@ -503,7 +503,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
   step(40);
   for (const q of Break.list) whole(q, q.d.id + ' after a rest');
   check(!Break.past.size && !Break.oil.length, 'something is left of them');
-  check(WreckBones.used.every(u => !u.includes(1)), 'their bones are not given back');
+  check(WreckBones.used.every(u => !u || !u.includes(1)), 'their bones are not given back');
   out[region] = row.join(', ');
 }
 if (App.err) throw Error(App.err);

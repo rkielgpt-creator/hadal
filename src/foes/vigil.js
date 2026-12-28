@@ -382,7 +382,7 @@ class Vigil extends Creature {
       const ex = e[0] - s[0], ey = e[1] - s[1], ez = e[2] - s[2], L = ex * ex + ey * ey + ez * ez || 1;
       for (let i = 1; i < VIG_N; i++) {
         if (!this.want1[i]) continue;
-        const qx = this.px[i] - s[0], qy = this.py[i] + 0.06 - s[1], qz = this.pz[i] - s[2], t = clamp((qx * ex + qy * ey + qz * ez) / L), dx = qx - ex * t, dy = qy - ey * t, dz = qz - ez * t;
+        const qx = this.px[i] - s[0], qy = this.py[i] + 0.06 - s[1], qz = this.pz[i] - s[2], t = sat((qx * ex + qy * ey + qz * ez) / L), dx = qx - ex * t, dy = qy - ey * t, dz = qz - ez * t;
         if (dx * dx + dy * dy * 0.6 + dz * dz < 0.052 && this.snuff(i, dir, 1)) n++;
       }
     }
