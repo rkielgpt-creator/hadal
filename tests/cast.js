@@ -13,7 +13,7 @@ World.height = () => 0;
 World.collide = (x, z) => [x, z];
 const p = G.player,
   out = {},
-  used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0) - PieceBones.rows.length - WreckBones.rows.length; // the rows that loose pieces and broken things share are kept for the next one
+  used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0) - PieceBones.rows.filter(r => r !== undefined).length - WreckBones.rows.filter(r => r !== undefined).length; // the rows that loose pieces and broken things share are kept for the next one
 // the Stilt Mourner chooses a side for these when it begins them, so nobody is under them here
 const ASIDE = ['mourner.wash', 'mourner.tread', 'mourner.treadR'];
 let hits = [];
@@ -30,7 +30,7 @@ for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includ
         p.pos[0] = p.pos[2] = 0;
         step(1);
         for (let b = 0; b < bones.length; b++) check(bones[b].every(Number.isFinite), id + ' lost bone ' + b);
-        for (const q of bones.slice(1)) check(hypot(q[0] - f.pos[0], q[2] - f.pos[2]) < 7 && q[1] < 9 && q[1] > -3, id + ' came apart in ' + (f.move || f.state));
+        for (const q of bones.slice(1)) check(hypot(q[0] - f.pos[0], q[2] - f.pos[2]) < 7 && q[1] < (f.floats ? 14 : 9) && q[1] > -3, id + ' came apart in ' + (f.move || f.state));
       }
     };
   tick(90);
@@ -84,6 +84,7 @@ for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includ
   check(f.gone, id + ' would not leave');
   step(3);
   G.clearFoes();
+  while (Debris.pieces.length) Debris.pieces.pop().free(); // (what came off it lies about longer, on a row that all pieces share)
   check(used() === rows, id + ' kept a row of bones');
   check(FX.trails.length === trails, id + ' kept a trail');
   out[id] = row;

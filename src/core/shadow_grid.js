@@ -91,11 +91,13 @@ const ShadowGrid = {
   // off: where in its row of bones this copy of the body begins
   actor(a, off) {
     if (this.full) return;
-    // What has been done to a body (core/wounds.js) is paint to the depth programs, which do not read it, until something has
-    // come off: then the body is another list of triangles with new surfaces (Hide.draw, k), and its boxes are not to be trusted.
-    // A blade's coat is paint only. Anything else that wounds is not known here.
+    // a piece that was cut off says itself how far it reaches (BodyPiece)
+    if (a.ball) return this.ball(a.ball.p[0], a.ball.p[1], a.ball.p[2], a.ball.r);
+    // What has been done to a body (core/wounds.js) is paint to the depth programs, which do not read it. Where something has come off, the body is a shorter
+    // list of the same triangles, some of them cut (Hide.draw, k), and what closes the stump throws no shadow of its own: all of it lies within the boxes of
+    // the whole body. A blade's coat is paint only. Anything else that wounds is not known here.
     const w = a.wnd && a.wnd.on ? a.wnd : null;
-    if (!a.mesh || (w && !(w instanceof Hide ? !w.k : w instanceof Coat))) return this.whole();
+    if (!a.mesh || (w && !(w instanceof Hide ? w.mesh === a.mesh : w instanceof Coat))) return this.whole();
     const b = this.work;
     if (a.skin) {
       const B = a.mesh.poseBounds, row = a.row;

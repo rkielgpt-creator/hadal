@@ -1414,7 +1414,10 @@ Object.assign(UI, {
       shut();
     });
     const list = e.querySelector('.places');
-    list.hidden = D.region !== G.region;
+    const away = !!region && region !== G.region; // the chart of another region: nobody walks there from here
+    list.hidden = away;
+    e.querySelector('.near').hidden = away;
+    this.waters(e, D, shut);
     Snd.play('page', { v: 0.7 });
     Layer.open(e, { back: shut, focus: 'canvas' });
     const count = D.rooms.length + (D.marks || []).length + (D.plate ? 1 : 0),
@@ -1434,8 +1437,10 @@ Object.assign(UI, {
     let vw = 1,
       vh = 1,
       foot = 0;
-    const here = S.at(G.player.pos[0], G.player.pos[2]),
+    const lamps = this.lamps(S, D),
+      home = away && (lamps.L.find(l => l.id === G.home) || lamps.L[0]),
       sc = S.canvas,
+      here = home ? home.at : away ? [sc.width / 2, sc.height / 2] : S.at(G.player.pos[0], G.player.pos[2]),
       eye = { x: here[0], y: here[1], k: 1, to: null };
     const fit = () => {
         const q = [e.clientWidth, e.clientHeight];
@@ -1459,6 +1464,9 @@ Object.assign(UI, {
       close = 1;
     fit();
     eye.k = close;
+    // the two nearest of his other lights are in the picture from the start, unless they are too far off for that
+    for (const [x, y] of lamps.L.map(l => [abs(l.at[0] - here[0]), abs(l.at[1] - here[1])]).filter(d => hypot(...d) > 40 * S.u).sort((a, b) => hypot(...a) - hypot(...b)).slice(0, 2))
+      eye.k = min(eye.k, max(whole, close * 0.42, min((vw / 2 - 48) / max(x, 1), ((vh - foot) / 2 - 58) / max(y, 1))));
     clampEye(eye);
     // ── what is new since you last looked is drawn in front of you, in the order you lit it
     const was = drawn[D.region] || 0,
@@ -1544,6 +1552,9 @@ Object.assign(UI, {
         if (S.bare) S.bare = paint.full = null;
       }
       course?.paint(g, eye.k);
+      const mid = Input.dev === 'touch' ? null : [eye.x, eye.y];
+      if (!inking || !S.bare) lamps.place(K, ox, oy, dpr, mid), lamps.paint(g, eye.k, t, mid, lamps.L.length < 5 || eye.k > whole * 1.3);
+      g.setTransform(K, 0, 0, K, ox, oy);
       // you are here
       if (!region || region === G.region) {
         const p = 0.5 + 0.5 * sin(t * 0.0024),
@@ -1598,7 +1609,8 @@ Object.assign(UI, {
       eye.v = null;
       const k = max(whole, min(close, (vw - 80) / max(1, abs(x - here[0])), (vh - foot - 140) / max(1, abs(y - here[1]))));
       go({ x: (x + here[0]) / 2, y: (y + here[1]) / 2 - 30 / k, k });
-    });
+    }, shut),
+      light = l => (this.tick(), this.leap(l.id, shut, course && (() => course.to(l.id))));
     V.addEventListener('pointerdown', ev => {
       clearTimeout(tap);
       touch = null;
@@ -1642,9 +1654,11 @@ Object.assign(UI, {
       P.set(ev.pointerId, b);
     });
     const up = ev => {
-      if (touch && ev.type === 'pointerup' && P.size === 1 && course) {
+      if (touch && ev.type === 'pointerup' && P.size === 1) {
         const [x, y] = touch.p, k = eye.k, u = eye.x + (x - vw / 2) / k, v = eye.y + (y - (vh - foot) / 2) / k;
-        tap = setTimeout(() => { if (alive && Layer.top?.el === e) course.tap(u, v, k); }, 320);
+        const l = lamps.near(u, v, k, 30);
+        if (l) (last = null), light(l);
+        else if (course) tap = setTimeout(() => { if (alive && Layer.top?.el === e) course.tap(u, v, k); }, 320);
         eye.w = null;
       }
       touch = null;
@@ -1667,7 +1681,11 @@ Object.assign(UI, {
       go({ x: (eye.to || eye).x + (dx * vw * 0.24) / eye.k, y: (eye.to || eye).y + (dy * vh * 0.24) / eye.k });
       return true;
     };
-    V.addEventListener('click', ev => ev.detail === 0 && (course ? list.click() : go({ k: eye.k > close * 0.9 ? whole : close })));
+    V.addEventListener('click', ev => {
+      if (ev.detail !== 0) return;
+      const l = lamps.near(eye.x, eye.y, eye.k, 90);
+      l ? light(l) : course ? list.click() : go({ k: eye.k > close * 0.9 ? whole : close });
+    });
     e.querySelector('.near').addEventListener('click', () => {
       this.tick();
       go({ x: here[0], y: here[1], k: close });

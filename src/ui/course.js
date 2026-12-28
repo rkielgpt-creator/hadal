@@ -18,8 +18,9 @@ Object.assign(UI, {
       e.setAttribute('aria-label', tip.name + ', ' + tip.m + ' metres' + (tip.up ? (tip.up > 0 ? ', above you' : ', below you') : ''));
     }
   },
-  places(plan, select) {
-    const groups = [
+  places(plan, select, shut) {
+    const lit = this.lights().sort(([, a], [, b]) => (b.region === G.region) - (a.region === G.region) || (a.region < b.region ? -1 : 1)),
+      groups = [
       ['Your course', ['active']], ['Not explored yet', ['open']], ['Beacons', ['beacon']],
       ['People and things', ['page', 'item', 'npc', 'sign']], ['Landmarks', ['room']], ['No way there yet', ['blocked']],
     ];
@@ -29,7 +30,18 @@ Object.assign(UI, {
       say: 'Choose a place, and a brass needle points the way to it as you walk.',
       cls: 'gazette',
       build(main, s) {
-        const data = plan.places.slice().sort((a, b) => a.m - b.m);
+        // every light he has lit, here and elsewhere: he may stand beside it at once (lanterns.js)
+        if (shut && lit.length) {
+          main.insertAdjacentHTML('beforeend', '<h3>Beacons you’ve lit</h3>');
+          for (const [id, l] of lit) {
+            const b = document.createElement('button'), far = l.region !== G.region;
+            b.innerHTML = ico('flare') + '<span>' + esc(l.name || 'A beacon') + '<small>' + esc(UI.regionName(l.region)) + '</small></span><em>' + (far || !l.p ? 'Go there' : Math.ceil(off3(l.p, G.player.pos)) + ' m') + '</em>';
+            b.dataset.leap = id;
+            b.onclick = () => UI.leap(id, () => { s.close(); shut(); });
+            main.appendChild(b);
+          }
+        }
+        const data = plan.places.filter(q => q.kind !== 'beacon' || !lit.some(([, l]) => l.region === G.region && l.p && hypot(l.p[0] - q.x, l.p[2] - q.z) < 3)).sort((a, b) => a.m - b.m);
         for (const [group, kinds] of groups) {
           const items = data.filter(q => kinds.includes(!Number.isFinite(q.m) ? 'blocked' :
             q.key === Guide.pin?.key ? 'active' : q.kind));
@@ -53,7 +65,7 @@ Object.assign(UI, {
       },
     });
   },
-  course(e, S, D, here, go) {
+  course(e, S, D, here, go, shut) {
     const plan = Guide.plan(D, S.F), button = e.querySelector('.setcourse'), list = e.querySelector('.places');
     if (Guide.pin?.region === D.region) Guide.restore(plan);
     let path = [], pin = null;
@@ -79,8 +91,13 @@ Object.assign(UI, {
     };
     draw();
     button.onclick = () => select(null);
-    list.onclick = () => { this.tick(); this.places(plan, select); };
+    list.onclick = () => { this.tick(); this.places(plan, select, shut); };
     return {
+      // on foot to a light he has lit
+      to(id) {
+        const { p } = G.lit[id];
+        select(plan.places.find(q => q.kind === 'beacon' && hypot(q.x - p[0], q.z - p[2]) < 3));
+      },
       tap(x, y, k) {
         let best, d = 23;
         for (const q of plan.places) {
