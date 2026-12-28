@@ -499,6 +499,7 @@ const Carve = {
   turn: 0,
   *steps(h, side, o, dry = false) {
     if (!dry) this.turn++; // (a rehearsal under way sees by this that its papers have been taken, and stops)
+    const turn = this.turn;
     const an = h.an,
       d = an.d,
       src = an.u8,
@@ -517,7 +518,8 @@ const Carve = {
     const ns = carveRuns(an.tr, o.hit, d.k, was[0], M.S);
     if (an.tr2) carveRuns(an.tr2, o.hit, d.k2, was[1], M.S2);
     for (let r = 0; r < ns; r += 2) carveSort(ix, M.S[r + 1], side, gone, M.P, M.C, M.N, M.S[r]);
-    if (!dry) yield;
+    yield;
+    if (this.turn !== turn) return this.quit(A, B);
     B.n = carveCopy(ix, M.P, M.N[0], M.to, CarveMesh.w32(src), B.u32, B.ix, B.from, CARVE_MAX);
     B.ni = M.N[0] * 3;
     B.sc.fill(0, 0, B.n * 4);
@@ -526,11 +528,12 @@ const Carve = {
         B.uv[v * 2] = d.uv[B.from[v] * 2];
         B.uv[v * 2 + 1] = d.uv[B.from[v] * 2 + 1];
       }
-    if (!dry) yield;
+    yield;
+    if (this.turn !== turn) return this.quit(A, B);
     for (let i = 0; i < M.N[1]; i++) this.cross(ix, M.C[i], src, side, A, B, M.to, cut);
     if (dry) {
-      const turn = this.turn,
-        g = Section.close(cut, h, A, B, o);
+      yield;
+      const g = this.turn === turn && Section.close(cut, h, A, B, o);
       while (this.turn === turn && !g.next().done) yield;
       if (this.turn === turn) yield o.with && o.with(B);
       if (this.turn === turn) {
@@ -542,11 +545,7 @@ const Carve = {
         B.parts = [];
         if (this.turn === turn) yield this.left(ix, d.k, gone, was[0]);
       }
-      for (const M of [A, B]) {
-        for (const q of M.parts) Section.drop(q.map);
-        M.done();
-      }
-      return null;
+      return this.quit(A, B);
     }
     yield;
     h.was = was;
@@ -593,11 +592,27 @@ const Carve = {
     };
     return B;
   },
+  // nothing comes of these two: their memory goes back
+  quit(...l) {
+    for (const M of l) {
+      for (const q of M.parts) Section.drop(q.map);
+      M.done();
+    }
+    return null;
+  },
   // how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays (below 0). set: the bones that go, c, nn: the plane, ax: the way
   // the limb runs. Near a joint skin hangs on both bones, and going by that alone the cut would wander off along the border between them. So what lies beyond
   // the plane and hangs together with the limb goes too, as far out as the limb is thick
   // Returns how thick it took the limb to be, squared; r2: go by that, and do not look. tear: how torn it is, 0 to 1
-  limb(h, set, c, nn, ax, sd, out, r2 = 0, tear = 0) {
+  limb(...a) {
+    const g = this.limbing(...a);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value;
+    }
+  },
+  // stop: says after the pause that somebody else has the tools now
+  *limbing(h, set, c, nn, ax, sd, out, r2 = 0, tear = 0, stop = null) {
     const an = h.an,
       n = an.n,
       P = an.pos,
@@ -648,6 +663,8 @@ const Carve = {
       }
     }
     let R2 = r2;
+    yield;
+    if (stop && stop()) return 0;
     if (an.wo && (r2 || cnt > 5)) {
       let k = 0,
         g = 0;

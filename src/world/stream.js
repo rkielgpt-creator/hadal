@@ -160,6 +160,7 @@ Object.assign(World, {
     this.sq.clear(); // none of the mixed squares will survive, so don't recompute them
     for (const release of this.uploads) release();
     for (const id of [...this.live.keys()]) this.unbuild(id, true);
+    for (const id of [...this.going.keys()]) this.gone(id);
     this.dropFar();
     R.resetGround();
     this.jobs.clear();
@@ -271,6 +272,7 @@ Object.assign(World, {
   build(id, born) {
     if (this.jobs.has(id)) return this.jobs.get(id);
     if (this.live.has(id)) return Promise.resolve();
+    this.gone(id);
     const run = this.run,
       j = Gen.build(this.realm, id, () => run === this.run).then(r => {
         if (run !== this.run) return;
@@ -441,11 +443,33 @@ Object.assign(World, {
     s.h = h;
     s.w = w;
   },
+  // taken down again: in play one thing a picture, for it lies far behind him; behind a loading page, or when it is wanted again meanwhile, all at once
   unbuild(id, now) {
     const L = this.live.get(id);
     if (!L) return;
     this.live.delete(id);
+    const g = this.razing(id, L, now);
+    if (now || Work.ms > 16) {
+      for (const _ of g);
+      return;
+    }
+    this.going.set(id, g);
+    Work.add(function* () {
+      yield* g;
+      if (World.going.get(id) === g) World.going.delete(id);
+    }, 1);
+  },
+  going: new Map(), // what is being taken down
+  gone(id) {
+    const g = this.going.get(id);
+    if (!g) return;
+    this.going.delete(id);
+    for (const _ of g);
+  },
+  *razing(id, L, now) {
+    yield* Life.clearing(L.n);
     now ? R.cutTile(L.key) : R.dropTile(L.key);
+    yield;
     for (const g of L.r.grids) {
       const k = sqKey(g.tx, g.tz),
         s = this.sq.get(k);
@@ -454,7 +478,9 @@ Object.assign(World, {
       if (s.from.size) this.mix(s);
       else this.sq.delete(k);
     }
+    yield;
     this.cutDecks(L);
+    yield;
     const gone = new Set(L.flames);
     this.flames = this.flames.filter(f => !gone.has(f));
     FX.flames = FX.flames.filter(f => !gone.has(f));

@@ -213,15 +213,17 @@ const Snd = {
       if (m) (this.vary[m[1]] = this.vary[m[1]] || (this.where[m[1]] ? [m[1]] : [])).push(n);
     }
   },
+  rates: {},
   // Quiet or dark pieces are kept at a lower rate: half the memory, no loss anyone could hear
   decode(u8, rate) {
     return new Promise(r => {
       const c = this.ctx,
         buf = u8.slice().buffer;
       let x = c;
+      // (one for each rate and not one for each sound: every context brings a thread of its own for this)
       if (rate && rate < c.sampleRate)
         try {
-          x = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, rate);
+          x = this.rates[rate] || (this.rates[rate] = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, rate));
         } catch (e) {
           x = c;
         }
@@ -345,19 +347,33 @@ const Snd = {
     if (this.ix.packs[more]) first.then(() => this.packs[p] === first && this.need(more));
     return first;
   },
+  // What is unfolded in play goes through the queue of heavy work (sys/work.js), ahead of ground and everything else: one take begins in one picture and not twenty in
+  // the same. Behind a loading page, and for the tools, all at once. g: a generator that yields what it waits for
+  unfold(g) {
+    if (typeof Work !== 'undefined' && Work.ms <= 16 && !this.offline) return Work.add(g, -1);
+    const on = v => {
+      const r = g.next(v);
+      return r.done ? r.value : Promise.resolve(r.value).then(on);
+    };
+    return new Promise(ok => ok(on()));
+  },
   fetch(p) {
-    const k = this.ix.packs[p];
+    const k = this.ix.packs[p],
+      S = this;
     return (this.packs[p] = this.bytes(k.f)
       .then(u =>
         Promise.all(
           Object.keys(k.at).map(async n => {
             const a = k.at[n];
             let coming = null;
-            const open = async () => {
-              let b = await this.decode(u.subarray(a[0], a[0] + a[1]), this.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
-              if (this.lean) b = await this.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
-              if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100), used: this.now(), from: p.replace(/^more_/, '') };
-            };
+            const open = () =>
+              S.unfold(
+                (function* () {
+                  let b = yield S.decode(u.subarray(a[0], a[0] + a[1]), S.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
+                  if (S.lean) b = yield S.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
+                  if (b && S.packs[p]) S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^more_/, '') };
+                })(),
+              );
             // what is hardly ever heard stays folded until it is asked for. Of what a phone has to keep at hand, it keeps two of every three new takes
             const aside = /moments$/.test(p) || (this.lean && ASIDE.test(n));
             if (this.lean && !aside && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
@@ -1476,7 +1492,7 @@ const Snd = {
   async answer(name) {
     const all = this.answers,
       o = all[name] || (await this.cell(name)),
-      h = all[name] || (o && (all[name] = this.answering(o)));
+      h = all[name] || (o && (all[name] = await (o.answer || (o.answer = this.unfold(this.answering(o))))));
     delete this.cells[name];
     if (!h) return null;
     h.used = this.now();
@@ -1487,7 +1503,7 @@ const Snd = {
       }
     return h;
   },
-  answering(o) {
+  *answering(o) {
     const c = this.ctx,
       v = c.createConvolver(),
       g = c.createGain(),
@@ -1496,19 +1512,27 @@ const Snd = {
       all = o.b.length - i0,
       // a phone hears the first 1.2 s of the place, let down gently, for what is missing lies under everything else, and works it out for one ear (wetIn)
       n = this.lean ? Math.min(all, Math.round(1.2 * sr)) : all,
-      ears = [...Array(o.b.numberOfChannels).keys()].map(k => o.b.getChannelData(k).slice(i0));
+      ears = [];
+    for (let k = 0; k < o.b.numberOfChannels; k++) {
+      ears.push(o.b.getChannelData(k).slice(i0));
+      yield;
+    }
     if (this.lean) {
-      for (const x of ears.splice(1)) for (let i = 0; i < all; i++) ears[0][i] += x[i];
+      for (const x of ears.splice(1)) {
+        for (let i = 0; i < all; i++) ears[0][i] += x[i];
+        yield;
+      }
       v.channelCount = 1;
       v.channelCountMode = 'explicit';
     }
     const b = c.createBuffer(ears.length, n, sr);
     let e = 0;
-    ears.forEach((x, k) => {
+    for (const [k, x] of ears.entries()) {
       for (let i = 0; i < all; i++) e += x[i] * x[i];
       if (n < all) for (let i = Math.floor(n * 0.6); i < n; i++) x[i] *= Math.cos(((i / n - 0.6) / 0.4) * 1.5708);
       b.copyToChannel(x.subarray(0, n), k);
-    });
+      yield;
+    }
     v.normalize = false;
     v.buffer = b;
     v.connect(g);

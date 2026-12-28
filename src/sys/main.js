@@ -276,6 +276,7 @@ const App = {
       G.update(1 / 60);
     }
     Bus.emit('boot');
+    if (!window.MANUAL) Work.add(Stuff.ready(), 2);
     $('#load').classList.add('off');
     setTimeout(() => $('#load').remove(), 900);
     addEventListener('resize', () => this.fit());

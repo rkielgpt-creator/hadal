@@ -258,6 +258,7 @@ async function START(o) {
   await App.follow;
   if (o.region === 'shoal') { G.kindle(G.beacons.find(b => b.id === 'shoal.first')); await G.followCurrent(); } else if (!(await G.travel(o.region, { land: true, seed: o.seed }))) throw Error('no way to ' + o.region);
   await App.follow;
+  Work.add(Stuff.ready(), 2); // (as at the title of the real game)
   await settle();
   const pace = () => { const t = performance.now(), F = new Float32Array(3000); let s = 0; for (let k = 0; k < 900; k++) for (let i = 0; i < 3000; i++) { F[i] = F[i] * 0.97 + Math.sqrt(i + k) * 0.1; s += F[i] > 5 ? 1 : 0.5; } return performance.now() - t + s * 1e-12; };
   for (let i = 0; i < 4; i++) pace();

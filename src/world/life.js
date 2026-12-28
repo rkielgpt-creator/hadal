@@ -135,15 +135,21 @@ const Life = {
     out.push(gone);
   },
   clear(n) {
+    for (const _ of this.clearing(n));
+  },
+  // one thing at a time, for ground that is left behind in play
+  *clearing(n) {
     const l = this.on.get(n.id);
     if (!l) return;
     this.on.delete(n.id);
-    for (const f of l)
+    for (const f of l) {
       try {
         f();
       } catch (e) {
         console.error('clearing ' + n.id, e.stack || e);
       }
+      yield;
+    }
   },
   name(n) {
     const d = Rooms.defs[n.tpl];
