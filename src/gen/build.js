@@ -383,6 +383,7 @@ function* buildNode(realm, id) {
   if (steady.length) out.steady = steady;
   if (decks) {
     solids.push(...decks.solids);
+    flames.push(...decks.flames);
     out.decks = decks.finish();
   }
   out.solids = solids;

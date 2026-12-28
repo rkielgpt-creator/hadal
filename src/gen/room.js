@@ -68,6 +68,7 @@ class RoomCtx {
     this.paves = [];
     this.clears = [];
     for (const k of ['foes_', 'items', 'signs', 'lights', 'flames', 'sounds', 'triggers', 'beacons', 'npcs', 'curtains', 'hooks', 'works']) this[k] = [];
+    if (typeof RAW !== 'undefined') Object.assign(this.works, RAW); // beam, box, plate, wall … for grammars that build for themselves (works.js)
     this.focused = null;
     this.warn = [];
     this.used = {}; // how often each kit piece has been picked, for `every`

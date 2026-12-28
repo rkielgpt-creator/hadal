@@ -62,6 +62,7 @@ Object.assign(Player.prototype, {
       this.fallV = max(-20, this.fallV - 15 * this.mods.fall * dt * (plunge ? 1.8 : 1));
       this.pos[1] += this.fallV * dt;
       this.airY = max(this.airY, this.pos[1]);
+      if (this.fallV < -4.5) Snd.run(this, 'windFall', this.pos, 0.1 + 0.9 * smooth(4, 17, -this.fallV), 0.72 + 0.034 * -this.fallV);
       if (this.pos[1] <= g) {
         this.pos[1] = g;
         this.touchDown(g);
@@ -187,7 +188,7 @@ Object.assign(Player.prototype, {
       G.hitstop(0.05 + 0.07 * k);
       G.shake(0.5 + 0.6 * k);
       Input.buzz(60 + 140 * k);
-      Snd.play('armor', { p: this.pos, v: 0.9, r: 0.8 });
+      Snd.play('fallBreak', { p: this.pos, v: 0.45 + 0.55 * k, r: 1.06 - 0.16 * k });
     }
     if (G.cam) G.cam.dip = max(G.cam.dip || 0, 0.12 + 0.5 * k);
   },
@@ -237,7 +238,8 @@ Object.assign(Player.prototype, {
       this.lampK = 1;
       FX.splash([this.pos[0], 0, this.pos[2]], 2.4, 60);
       FX.wave && FX.wave(this.pos[0], this.pos[2], 1.1, 5);
-      Impact.land([this.pos[0], 0, this.pos[2]], 4, { snd: 'landHeavy' });
+      Snd.play('plungeDeep', { p: [this.pos[0], 0, this.pos[2]] });
+      Impact.land([this.pos[0], 0, this.pos[2]], 4, { still: true });
       G.shake(0.8);
       Input.buzz(180);
       this.perish(null);

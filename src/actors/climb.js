@@ -103,9 +103,9 @@
       if (n !== k.n) {
         k.n = n;
         const iron = L.kind === 'iron';
-        if (!k.slide) Snd.play(iron ? 'stepMetal' : 'stepWood', { p: this.pos, v: 0.42, r: rnd(1.05, 1.25) });
+        if (!k.slide) Snd.play(iron ? 'rungIron' : 'rungWood', { p: this.pos, v: 0.9, r: rnd(0.92, 1.1) });
       }
-      if (k.slide && abs(k.vs) > 2) Snd.run(this, 'scrape', this.pos, 0.25 + 0.05 * abs(k.vs), 0.8);
+      if (k.slide && abs(k.vs) > 2) Snd.run(this, 'scrape', this.pos, 0.2 + 0.04 * abs(k.vs), 1.2);
       k.y = y;
       if (y > L.y1 - 1.05 && v > 0) {
         k.y = L.y1 - 1.05;

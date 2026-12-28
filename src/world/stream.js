@@ -289,12 +289,15 @@ Object.assign(World, {
       bufs.push(mesh);
       yield;
     }
-    if (r.decks && r.decks.mesh) {
-      const d = r.decks.mesh, mesh = new Mesh(d);
-      r.decks.skin = mesh;
-      statics.push({ name: 'works', kind: 'plain', mesh, m: m4(), c: vlerp(d.lo, d.hi, 0.5), rad: vdist(d.lo, d.hi) / 2, shadow: true, em: 1 });
-      bufs.push(mesh);
-      yield;
+    if (r.decks) {
+      r.decks.skins = [];
+      for (const d of r.decks.meshes) {
+        const mesh = new Mesh(d);
+        r.decks.skins.push(mesh);
+        bufs.push(mesh);
+        if (d.k) statics.push({ name: 'works', kind: 'plain', mesh, vao: mesh.vao, vao2: mesh.vao2, m: m4(), c: vlerp(d.lo, d.hi, 0.5), rad: vdist(d.lo, d.hi) / 2, lod: 15, shadow: true, em: 1 });
+        yield;
+      }
       for (const l of r.decks.lifts) bufs.push((l.skin = new Mesh(l.mesh))), (l.mesh = null);
     }
     for (const g of r.inst) {
@@ -352,7 +355,7 @@ Object.assign(World, {
     // The GPU owns the mesh and instance buffers. Keep only gameplay data.
     const { grids, solids, posts, flames, smoke, steady, decks } = r;
     const L = { n, r: { grids, solids, posts, flames, smoke, steady, decks }, statics, key };
-    if (decks) decks.mesh = null;
+    if (decks) decks.meshes = null;
     n.first = first;
     n.seen = 1;
     this.live.set(r.id, L);

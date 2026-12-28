@@ -36,7 +36,7 @@ try {
   }, seed);
   const shots = [], down = new Map(); let nid = 1;
   const touch = async type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, p]) => ({ x: p[0], y: p[1], id })) });
-  await page.exposeFunction('__snap', async (name, o = {}) => { shots.push([name, await page.screenshot({ type: 'jpeg', quality: 88, scale: single ? 'device' : 'css', ...(o.clip ? { clip: o.clip } : {}) })]); });
+  await page.exposeFunction('__snap', async (name, o = {}) => { shots.push([name, await page.screenshot({ timeout: 180000, type: 'jpeg', quality: 88, scale: single ? 'device' : 'css', ...(o.clip ? { clip: o.clip } : {}) })]); });
   await page.exposeFunction('__touch', async (what, id, x, y) => {
     if (what === 'down') { id = nid++; down.set(id, [x, y]); await touch('touchStart'); }
     else if (what === 'move') { down.set(id, [x, y]); await touch('touchMove'); }
@@ -48,7 +48,8 @@ try {
     window.FORCE_Q = tier; Opt.v.q = tier; Snd.init = () => {}; QUALITY[tier].px = px;
     for (const [k, v] of Object.entries({ it: safe[0], ib: safe[1], il: safe[2], ir: safe[2] })) document.body.style.setProperty('--' + k, v + 'px');
     await App.boot(); App.qmode = tier; Input.device('touch');
-    window.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) G.update(dt); };
+    // (new ground sets out of the silt picture by picture: without pictures it has to be told of the time)
+    window.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { G.update(dt); if (R.stepTiles) R.stepTiles(dt); } };
     window.pic = () => { if (G.mode !== 'away') R.render(G.focus || G.player.pos); };
     window.run = (n, every = 6) => { for (let i = 0; i < n; i++) { G.update(1 / 60); if (i % every === every - 1) pic(); } };
     window.real = ms => new Promise(r => setTimeout(r, ms));

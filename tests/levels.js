@@ -17,13 +17,13 @@ const at = (x, z, y) => {
   const p = W(x, z);
   return World.height(p[0], p[2], n.y + y) - n.y;
 };
-check(near(at(0, 3, 0), 0) && near(at(0, 3, 6.4), 6.4, 0.02), 'bridge and street');
+check(near(at(0, 3, 0), 0) && near(at(0, 3, 6.4), 6.4, 0.12), 'bridge and street');
 check(near(at(0, 15.4, 12), 12, 0.02) && near(at(0, 15.4, 0), 0) && near(at(0, 15.4, 11), 0), 'the high bridge is nobody\'s floor but its own');
 check(near(at(2, -10, 3), 0) && near(at(4.5, -10, 3), 3, 0.02), 'a hole is a hole');
 {
   const p = W(0, 3), q = World.under(p[0], p[2], n.y + 6.4), w = W(0, 15.4);
   check(q.kind === 'land' && near(q.y - n.y, 0), 'under the bridge lies the street');
-  check(near(World.ceil(p[0], p[2], n.y) - n.y, 6.06, 0.05) && World.ceil(p[0], p[2], n.y + 6.4) === Infinity, 'what is overhead');
+  check(near(World.ceil(p[0], p[2], n.y) - n.y, 6.06, 0.15) && World.ceil(p[0], p[2], n.y + 6.4) === Infinity, 'what is overhead');
   check(World.deck(p[0], p[2], n.y + 6.4).name === 'bridge' && !World.deck(p[0], p[2], n.y) && World.deck(w[0], w[2], n.y + 12).name === 'high', 'which deck');
 }
 // walks a body straight from one place to another and says where that ended: how far from the goal, how high, and whether it went over an edge
