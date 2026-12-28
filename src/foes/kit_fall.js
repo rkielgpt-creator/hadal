@@ -409,7 +409,7 @@ class Fall {
     this.acc = min(this.acc + dt, 0.05);
     const ease = smooth(0, 0.5, this.t);
     for (let i = 0; i < n; i++) {
-      g[i] = ground(p[i * 3], p[i * 3 + 2]);
+      g[i] = ground(p[i * 3], p[i * 3 + 2], p[i * 3 + 1]);
       r[i] = lerp(this.r1[i], this.r[i], ease);
     }
     let N = 0;
