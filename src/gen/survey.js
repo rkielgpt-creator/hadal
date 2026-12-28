@@ -101,6 +101,21 @@ class Survey {
     if (a < 0 || b < 0) return;
     for (const [n, m] of [[a, b], [b, a]]) (this.extra = this.extra || []).push([n, m]);
   }
+  // squares in which somebody could stand with too little air above him
+  tight(any) {
+    let n = 0;
+    for (let c = 0; c < this.N; c++) {
+      const l = [];
+      for (let k = c; k >= 0; k = this.next[k]) l.push(k);
+      if (l.length < 2) continue;
+      l.sort((a, b) => this.y[a] - this.y[b]);
+      for (let i = 1; i < l.length; i++) {
+        const d = this.y[l[i]] - this.y[l[i - 1]];
+        if (d > 1.1 && d < 2.5 && any[l[i - 1]]) n++;
+      }
+    }
+    return n;
+  }
   near(x, z, h) {
     const c = this.cell(x, z);
     return c < 0 ? -1 : this.under(c, h + 1.2);

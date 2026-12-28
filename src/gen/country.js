@@ -50,6 +50,7 @@ class Country {
       }
     }
     if (!F) throw new Error('nothing fits cell ' + c + ' of ' + this.id);
+    F.rec.n = NAMES.of(this.id, F.rec.k, R0, this.forms.map(f => f.rec.n || ''));
     return this.stand(F);
   }
   // the next cell to decide for somebody who stands here, or -1
@@ -261,6 +262,19 @@ class Country {
   }
   route() {
     return null;
+  }
+  // ───── for the chart: how high the land of a place lies, two metres to a step, worked out once
+  relief(n) {
+    if (n.relief) return n.relief;
+    const S = 2, b = n.box, x0 = Math.floor(b[0] / S) * S - S, z0 = Math.floor(b[1] / S) * S - S, w = Math.ceil((b[2] - x0) / S) + 2, d = Math.ceil((b[3] - z0) / S) + 2, P = this.terra.patch(x0, z0, x0 + w * S, z0 + d * S, this.forms[n.form]), h = new Float32Array(w * d);
+    for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) h[j * w + i] = polyD(n.hull.poly, x0 + i * S, z0 + j * S) < 4 ? P.land(x0 + i * S, z0 + j * S) : NaN;
+    const at = (x, z) => {
+      const u = (x - x0) / S, v = (z - z0) / S, i = Math.floor(u), j = Math.floor(v);
+      if (i < 0 || j < 0 || i >= w - 1 || j >= d - 1) return NaN;
+      const a = u - i, c = v - j, o = j * w + i;
+      return (h[o] * (1 - a) + h[o + 1] * a) * (1 - c) + (h[o + w] * (1 - a) + h[o + w + 1] * a) * c;
+    };
+    return (n.relief = { x0, z0, w, d, S, h, at });
   }
   // ───── saving: the lay, what was decided, and what happened there. Everything else is worked out again
   save() {

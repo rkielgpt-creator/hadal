@@ -128,6 +128,8 @@ function furnish(o) {
     for (let i = 0; i < o.passes; i++) R.render(o.studio && window.HERE_ ? HERE_ : HERE);
     shots.push([await createImageBitmap(App.cv), words]);
   };
+  // any other canvas of the page, such as the chart
+  window.keep = async (canvas, words) => shots.push([await createImageBitmap(canvas), words]);
   window.sheet = cols => {
     const w = shots[0][0].width, h = shots[0][0].height;
     cols = Math.min(cols, shots.length);
