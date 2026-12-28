@@ -88,8 +88,8 @@ Object.assign(G, {
     }
     return dd;
   },
-  // The farthest it may stand even for a moment. Things open where they are in the way (R.way), the ground does not: over a low bank it is lifted (seat), but
-  // whatever rises higher than that stops it, or it would stand on top of a cliff from one picture to the next
+  // Where the ground stands so high above the line to it that the eye cannot be lifted over it (seat): before that it stops, and draws in faster than for
+  // things, which open where they are in the way (R.way). The ground does not, but is not seen from inside: a glimpse through it is better than a jump
   bank(F, dx, dz, far, dy) {
     const over = t => World.height(F[0] + dx * t, F[2] + dz * t, F[1] + dy * t + 0.9) > F[1] + dy * t + 0.9;
     for (let t = 0.8, free = 0.4; t < far + 0.4; t += 0.4) {
@@ -110,7 +110,8 @@ Object.assign(G, {
   seat(q, raw) {
     const c = this.cam,
       [x, y, z] = q,
-      g = max(World.height(x, z, y - 0.3), 0) + 0.28;
+      g_ = max(World.height(x, z, y - 0.3), 0) + 0.28,
+      g = y + (g_ - y) * (g_ > y ? 1 - smooth(0.9, 1.9, g_ - y) : 1); // over a bank, not to the top of a cliff
     let to = max(y, g);
     if (World.dk.size) {
       const u = World.ceil(x, z, y - 0.3) - 0.3;
@@ -547,12 +548,8 @@ Object.assign(G, {
     climb = max(climb, 0.42 * c.eave, (0.98 - c.pitch) * c.fall);
     c.climb = damp(c.climb, climb, c.fall > 0.05 ? 9 : climb > c.climb ? 4 : 1.5, raw);
     // It draws in quickly and lets go slowly, both without a jolt. What still stands between the two meanwhile is open (R.way)
-    c.d = spring(c.out, go, go < c.d ? 14 : 3.4, 1, raw);
     const most = this.bank(F, -dir[0], -dir[2], c.d, sp);
-    if (most < c.d) {
-      c.d = c.out.x = most;
-      c.out.v = min(c.out.v, 0);
-    }
+    c.d = spring(c.out, min(go, most), most < c.d - 0.02 ? 24 : go < c.d ? 14 : 3.4, 1, raw);
     let pos = vmad(F, dir, -c.d);
     this.seat(pos, raw);
     // and wherever it has ended up, it does not lose him out of the foot of the picture
