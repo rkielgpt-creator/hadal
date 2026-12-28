@@ -182,6 +182,7 @@ class Paws {
       if (blade) {
         K.bend(blade, lean * 0.52, 0, 0);
         const T = this.shift[i] || (this.shift[i] = [0, 0, 0]);
+        T[0] = 0;
         T[1] = 0.016 * (ld - 0.5);
         T[2] = -0.012 * lean;
         K.T[blade] = T;
