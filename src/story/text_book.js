@@ -225,6 +225,19 @@ const WICK_BOOK = {
       ],
     },
     {
+      id: 'vigil',
+      name: 'Vigil',
+      know: 'seen.vigil',
+      text: [
+        [
+          'One night a year, every family put a candle in a shell and set it on the water for somebody who hadn’t come home. Then they stayed and watched until the last one went out. When the sea went up, nobody was left to watch. The candles got tired of waiting. Now they go about together, looking for the people they were lit for.',
+        ],
+        [
+          'How to fight it: wide swings put out the most candles, and so does a jar of water, but the others will light them again. The one that matters is the blue one, in a glass jar. It’s always there, somewhere in the middle. When the rest draw back from it, strike.',
+        ],
+      ],
+    },
+    {
       id: 'mourner',
       name: 'Stilt Mourner',
       know: 'seen.mourner',

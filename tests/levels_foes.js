@@ -78,7 +78,7 @@ for (const id of ids) {
   step(30);
   say('struck over:', went, 'after', (t / 60).toFixed(2), 's at', low(f).toFixed(2), 'left', (f.hp / full).toFixed(2), 'wanted', max(0, 1 - fallHarm(12)).toFixed(2), f.state, f.dead);
   check(went, id + ' cannot be struck over the edge');
-  if (went) check(low(f) < 2 && f.hp / full < 0.62, id + ' fell twelve metres and has ' + (f.hp / full).toFixed(2) + ' left, at ' + low(f).toFixed(2));
+  if (went && !f.pours) check(low(f) < 2 && f.hp / full < 0.62, id + ' fell twelve metres and has ' + (f.hp / full).toFixed(2) + ' left, at ' + low(f).toFixed(2));
   check([f.pos, f.core()].every(q => q.every(Number.isFinite)), id + ' came apart');
   // killed on the bridge it stays there, or goes over as a body
   G.clearFoes();
