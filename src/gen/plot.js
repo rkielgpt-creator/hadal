@@ -2,6 +2,7 @@
 // Cells of land touch without a seam because every point's height comes from the same question (Patch.land) and belongs to exactly one place.
 class Plot extends Site {
   constructor(M, n) {
+    M.forms[n.form].mend(); // once a form: no traps (survey.js)
     super(M, n);
     this.F = M.forms[n.form];
     this.P = this.F.places.find(p => p.id === n.id);

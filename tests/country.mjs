@@ -46,8 +46,9 @@ for (const id of regions.split(',')) {
     M.slots.forEach((t, i) => t && assert.equal(main[i].tpl, t));
     // the same record, the same country: kept and read back, and decided in another order
     const kept = plain(M.save()), B = new Country(id, 0, kept);
-    assert.deepEqual(plain(B.save()), kept, 'a save read back is another country');
-    assert.deepEqual(B.nodes.map(n => [n.tpl, n.x, n.z, n.y, n.r, n.yaw, n.doors.length]), M.nodes.map(n => [n.tpl, n.x, n.z, n.y, n.r, n.yaw, n.doors.length]));
+    assert(JSON.stringify(B.save()) === JSON.stringify(kept), 'a save read back is another country');
+    const face = M => JSON.stringify(M.nodes.map(n => [n.tpl, n.x, n.z, n.y, n.r, n.yaw, n.doors, n.box]));
+    assert(face(B) === face(M), 'its places have moved');
     // how alike two countries are: the share of 12 m squares, laid over each other from the landing on, whose land has the same height within 1.5 m
     const c0 = M.lay.cells[0], f = new Map();
     for (let i = -20; i <= 20; i++) for (let j = -4; j <= 36; j++) { const x = c0.x + i * 12, z = c0.z + j * 12; let c = null, d = 1e18; for (const q of M.lay.cells) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) (d = e), (c = q); } f.set(i + ':' + j, c.deep ? -9 : M.terra.patch(x - 1, z - 1, x + 1, z + 1, M.form(c.n)).land(x, z)); }
@@ -59,7 +60,7 @@ for (const id of regions.split(',')) {
       r.things += a.count;
       r.tris += a.terr.k / 3;
       for (const w of a.warn) r.warn[w.replace(/ \S*$/, '')] = (r.warn[w.replace(/ \S*$/, '')] || 0) + 1;
-      if (n.id % 9 === 0) { const b = runAll(buildNode(B, n.id)); assert.deepEqual(Buffer.from(a.terr.ab), Buffer.from(b.terr.ab), 'ground of ' + n.id); assert.deepEqual(a.solids, b.solids, 'solids of ' + n.id); assert.equal(JSON.stringify(a.node), JSON.stringify(b.node)); }
+      if (n.id % 9 === 0) { const b = runAll(buildNode(B, n.id)); assert(Buffer.from(a.terr.ab).equals(Buffer.from(b.terr.ab)), 'ground of ' + n.id); assert(JSON.stringify([a.solids, a.node, a.decks && a.decks.plates]) === JSON.stringify([b.solids, b.node, b.decks && b.decks.plates]), 'things of ' + n.id); }
     }
   }
   const k = r.countries, f1 = v => Math.round(v * 100) / 100;
