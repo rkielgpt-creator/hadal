@@ -1,6 +1,16 @@
 # Wounds
 
-Every blow is swept through the posed body. Where the edge truly met the skin a wound is opened, and everything else follows from what it met: the look, the spray, the sound, the weight of the stop. The code is `src/core/wounds.js`, `gore_glsl.js`, `carve.js`, `section.js` with `section_glsl.js` (what is seen in a cut), `spill.js` and `debris.js`.
+Every blow is swept through the posed body. Where the edge truly met the skin a wound is opened, and everything else follows from what it met: the look, the spray, the sound, the weight of the stop. 
+
+| File in `src/core/` | What it does |
+| --- | --- |
+| `wounds.js` | Meets the edge with the body, keeps every wound (its line, depth, slant, how far it gapes), the tables of matters, insides and fluids |
+| `gore_glsl.js` | The wound in the skin, carved by the pixel shader: rim, fat, muscle, bone, blood that fills it and runs from it |
+| `skeleton.js` | The bones and ribs under the skin, worked out from the rig |
+| `tissue.js`, `tissue_grow.js`, `tissue_pic.js`, `tissue_glsl.js` | What stands out of a wound: flaps, strands, vessels, gut, torn cloth, yarns, splinters, torn plate |
+| `carve.js`, `section.js`, `section_glsl.js` | Limbs cut off, and the painted face of a cut |
+| `spill.js` | Fluid in the air, on the ground, on walls and on the lens, and the haze |
+| `impact.js`, `debris.js` | The moment of the blow, and what flies off it |
 
 ## A new creature
 
@@ -22,6 +32,9 @@ Wounds.body('gleaner', {
 - **Fluids** (`SPILLS`): brine blood water tar oil wax silt light ink slag bell dust. `slag` cools black, `bell` (bell metal) cools to bronze.
 - An act with `numb: 1` is never cut: things a creature owns that are not its body.
 - A creature may carry facts of its own in `this.wounds`, when they change from one moment to the next (`casting.js`: `where.at` says dough while he is hot and bronze when he is not).
+
+- **Bones** come by themselves for a rig like ours. `Skeleton.body('fencer', { limbs: [], trunk: [], more: [{ bone: 3, a, b, ra, rb, is: 'chalk' }] })` says how a creature differs; the words are at the head of `skeleton.js`. `none: true` leaves it empty.
+- `like: 'blubber'` in an inside of your own borrows the sounds of another.
 
 ### Parts
 
@@ -89,6 +102,14 @@ Killed by something that comes down on it, a body stays pressed: `Pressed.under(
 ## Calls
 
 `Wounds.open(foe, bone, p, { kind: 'cut' | 'stab' | 'crush', size })`, `Wounds.burn(foe, p, r, k)`, `Wounds.sever(foe, id)`, `Wounds.mend(foe, k)`, `Spill.burst(p, dir, { blood, amount, speed, wide })`, `Spill.sheet(p, dir, blood, k)`, `Spill.pour(p, …)`, `Stains.pool(x, z, r, blood, seconds)`.
+
+## Light
+
+Most light down here is blue-green, and in it red is black. So flesh, blood in the air, stains and wounds take part of every light as white: `GORE_WHITE` and `LT()` in `gore_glsl.js`, `wW` is how much. Anything new that is red needs the same, and any new light in `shaders.js` that falls on a body goes through `LT()`.
+
+## Looking at it
+
+`tools/gore/` has the scripts that stage a fight and photograph it (`r/rev.mjs`: three blows from the side, the creature after them, its largest wounds close by; `r/play.mjs`: the game's own camera, with `TAA=1` through the whole picture pipeline as a player has it). Look at a change on the Balanced level that way too: there the drawn picture is smaller than the shown one, and what reads the picture behind it must ask `Spill.behind()`.
 
 ## Keeping it cheap
 

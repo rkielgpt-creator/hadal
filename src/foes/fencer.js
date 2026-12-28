@@ -1482,8 +1482,8 @@ class Fencer extends Walker {
 if (typeof Wounds !== 'undefined')
   Wounds.body('fencer', {
     blood: 'ink',
-    // pale meat like a cuttlefish's, and a plate of chalk where a man has ribs
-    inside: { is: 'meat', fibre: 0.35, fat: [0.86, 0.82, 0.78, 0.006], flesh: [0.72, 0.62, 0.6], deep: [0.42, 0.3, 0.33, 0.06], bone: [0.88, 0.86, 0.78, 0.055] },
+    // pale meat like a cuttlefish's, wound in rings, and a plate of chalk where a man has ribs
+    inside: { is: 'mantle', bone: [0.88, 0.86, 0.78, 0.055] },
     tough: 0.95,
     parts: [
       { id: 'armR', bone: 11, hp: 46 },
@@ -1495,6 +1495,9 @@ if (typeof Wounds !== 'undefined')
     ],
     cleave: true,
   });
+// no bone in him but that plate
+if (typeof Skeleton !== 'undefined')
+  Skeleton.body('fencer', { limbs: [], trunk: [], more: [-2, -1, 0, 1, 2].map(i => ({ bone: 3, a: [i * 0.045, 1.16 + 0.015 * i * i, 0.078 - 0.005 * i * i], b: [i * 0.034, 1.6 - 0.012 * i * i, 0.066 - 0.004 * i * i], ra: 0.02, rb: 0.014, is: 'chalk' })) });
 Bestiary.add('fencer', {
   name: 'Mantle Fencer',
   cls: Fencer,

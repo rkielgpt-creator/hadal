@@ -1,6 +1,6 @@
 // helpers that live in the page: staging, blows along chosen lines, cameras on wounds, a clean light
 export const LIB=()=>{
- window.stage=async(id,x=0,z=30,o={})=>{G.veils=()=>{};G.clearFoes();const sp=G.spawnFoe(id,{x,z:z+(o.gap||1.5),yaw:Math.PI,...o});await sp.ready;const f=sp.foe;G.put({p:[x,0,z],yaw:0});G.player.maxHp=G.player.hp=9999;window.F=f;
+ window.stage=async(id,x=0,z=30,o={})=>{G._veils=G._veils||G.veils;G.veils=()=>{};G.clearFoes();const sp=G.spawnFoe(id,{x,z:z+(o.gap||1.5),yaw:Math.PI,...o});await sp.ready;const f=sp.foe;G.put({p:[x,0,z],yaw:0});G.player.maxHp=G.player.hp=9999;window.F=f;
   for(let i=0;i<300&&!(f.hides&&f.hides.length);i++){stepFrame(2);G.player.hp=9999;await new Promise(r=>setTimeout(r,3))}
   f.dormant=false;f.hp=f.maxHp=9999;f.stanceMax=1e9;return f};
  // freeze the creature's mind so it stands for its portrait

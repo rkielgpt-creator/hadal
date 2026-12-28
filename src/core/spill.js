@@ -1256,7 +1256,8 @@ void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot
  float sh=visAt(P);vec3 L0=nt(uLC*cookieSoft(P)*sh)*(.16+.30*pow(clamp(dot(D,uL)*.5+.5,0.,1.),3.)),up=nt(uAmbU)*(.5+.5*sh),dn=nt(uAmbD)*(.5+.5*sh),pl=vec3(0.);
  for(int i=0;i<uPN&&i<4;i++){vec3 lv=uPL[i].xyz-P;float d2=dot(lv,lv),r=uPL[i].w;if(d2>r*r)continue;float w=clamp(1.-pow(d2/(r*r),2.),0.,1.);pl+=nt(uPC[i].rgb)*w*w/(d2+.25)*.22;}
  float k=vB.w*vA.w;
- for(int i=0;i<12;i++){if(!in_||float(i)>=N||T<.02)break;vec3 u=(uEye+D*t-vA.xyz)/vA.w;float d=den(u,true);if(d>.004){
+ for(int i=0;i<12;i++){if(!in_||float(i)>=N||T<.02)break;vec3 u=(uEye+D*t-vA.xyz)/vA.w;float d=den(u,true)*smoothstep(.3,1.7,t);if(d>.004){ // nothing of it hangs right before the eye
+   
    float s=den(u+uL*.34,false),a=1.-exp(-d*vB.w*dt);vec3 l=L0*exp(-s*k*.55)*2.2+mix(dn,up,u.y*.5+.5)*(1.-.55*min(1.,s*k*.15))+pl*(1.-.4*min(1.,s*k*.1));
    S+=T*a*(vB.rgb*l+vB.rgb*vC.w*(.35+1.6*d*d));T*=1.-a;}t+=dt;}
 
