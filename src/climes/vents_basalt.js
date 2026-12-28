@@ -40,7 +40,7 @@
       wall: { rough: 0.5 },
       mat: 'sand', matScale: 0.5, rock: 'stone', tread: 'stone',
       coat: { m: 'cinder', s: 0.75, much: 0.3, drift: 1, hues: [['#0f1518', 0.3], ['#2c3a40', 0.45], ['#5f7377', 0.5], ['#a9c9c4', 0.4]] },
-      tint: { floor: ['#262f34', '#69777b'], wet: '#0f2325', rock: ['#1d252b', '#5a676d'], growth: '#3f7f74' },
+      tint: { floor: ['#323d43', '#77868a'], wet: '#153033', rock: ['#2f3a41', '#6f7e85'], growth: '#3f7f74' },
     },
     undergrowth: [
       { kind: 'zeolite', n: 2, patch: [0.24, 0.06, 0.4], zone: [0.3, 0.8, 1.3], foot: 1.8, y: [-0.05, 40], s: [0.9, 1.9], low: 0.9, keep: 2 },
@@ -58,6 +58,7 @@
       high: 0.5,
       ambU: [0.12, 0.175, 0.19],
       ambD: [0.06, 0.095, 0.095],
+      ambS: [0.055, 0.1, 0.108],
       ringC: [0.45, 1, 0.92],
       exp: 1.1,
       sat: 1.02,

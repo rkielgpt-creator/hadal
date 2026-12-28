@@ -36,6 +36,9 @@ float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006
 vec3 fogUp(vec3 d){float g=max(dot(d,uL),0.),g2=g*g,g8=g2*g2;g8*=g8;return mix(uFogA,uFogB,clamp(g2*g*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*(g8*g8*g8)*.035;}
 // smoke that lies on the ground: it glows from the fires in it (uLow.rgb) and keeps out the light from above (uLow.a). From afar, a band along the horizon that thins upward
 vec3 fogCol(vec3 d){float lo=exp(-8.*max(d.y,0.));return fogUp(d)*(1.-uLow.a*lo)+uLow.rgb*lo*.8;}
+// Light from all round at a normal n, with a part v of the hanging sea in sight: from above (U) and a little more from where its light stands, from the ground below (D),
+// and where walls keep the sea out the colour of the shade (uAmbS) instead of nothing
+vec3 allRound(vec3 U,vec3 D,vec3 n,float v){float s=dot(n.xz,uL.xz);return mix(uAmbS*(.82+.34*n.y+.2*s),mix(D,U,n.y*.5+.5)*(1.+.42*s),v);}
 // underside of the hanging sea
 vec3 sky(vec3 d,vec3 eye){vec3 fc=fogCol(normalize(vec3(d.x,max(d.y,.0),d.z)));if(d.y<.012)return fc;float t=(SEA-eye.y)/d.y;vec2 p=eye.xz+d.xz*t;
  vec2 n=(texture(uCau,p*.0105+vec2(.0035,.0021)*uT).ba-.5)*1.1+(texture(uCau,p.yx*.034-vec2(.006,.0045)*uT).ab-.5)*.62;float lod=clamp(log2(t*.02)-log2(max(d.y,.01))*smoothstep(.6,.15,d.y),0.,8.);n/=1.+lod*.55;
@@ -473,6 +476,10 @@ void main(){
  float e=q-uDis.x*1.25+.12;if(e<0.)discard;float g=1.-smoothstep(0.,.10,e);vec3 dc=uDis.z<.5?vec3(.12,.5,.55):uDis.z<1.5?vec3(1.5,.36,.045):vec3(.85,.60,.28);if(uDis.z>.5&&uDis.z<1.5)alb*=.05+.95*smoothstep(.04,.36,e);alb=mix(alb,vec3(.1),g);rough=mix(rough,.2,g);sss=max(sss,g);alb+=g*dc*uDis.y;em=max(em,g*uDis.y);}
  #endif
 ${GORE.f}
+ #if !defined(SKIN)&&!defined(CLOTH)&&!defined(REFL)
+ // nothing that one walks on or into is darker than coal: the darkest paint is lifted, and keeps its hue
+ alb*=1.+.02/(dot(alb,vec3(.3,.6,.1))+.012);
+ #endif
  // wetness gathers on upward faces and near the waterline
  float up=smoothstep(.1,.95,N.y);float tide=1.-smoothstep(.05,1.1,vP.y);float wet=uWet*clamp(up*.45+tide*.8,0.,1.);
  alb*=mix(1.,.55,wet*(1.-metal));rough=mix(rough,rough*.38+.03,wet);
@@ -532,7 +539,7 @@ ${GORE.g}
  if(thr>0.){float sb=shadowAt(vP+uL*.30,Ng,1.,gl_FragCoord.xy);float bk=max(-nl,0.);float t=clamp(dot(-V,uL),0.,1.),t2=t*t,t4=t2*t2;col+=uLC*ck*sb*alb*thr*(.42*bk+1.5*(t4*t4*t2)*bk+.10);}
  #endif
  // local lights
- if(PART(8))for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w,ne=i==0?AT_HIM(.5):1.;r*=ne;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=ne/(d2+.09);float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);at*=wn*wn;
+ if(PART(8))for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w,ne=i==0?AT_HIM(.5):1.;r*=ne;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=ne/(d2*.62+.36);float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);at*=wn*wn;
    #ifdef WND
    at*=i==0?wSh.y:wSh.z;
    #endif
@@ -541,7 +548,7 @@ ${GORE.g}
   float n2=dot(N,l);
   if(n2<=0.&&sss==0.&&thr==0.&&coat==0.)continue;
   #if defined(BALLS)&&!defined(SKIN)&&!defined(CLOTH)
-  if(i==0)at*=ballSh(l,d);
+  if(i==0&&d<8.)at*=ballSh(l,d); // farther off nobody sees whose shade it is
   #endif
   vec3 dd=clamp((n2+wr3)*wrk,0.,1.);vec3 h=normalize(l+V);
   // each part only where it can be other than nothing: the highlight on the lit side, the glow through flesh and leaf where there is any
@@ -551,12 +558,13 @@ ${GORE.g}
   col+=uPC[i].rgb*at*(df*dd*.32+sp+alb*(ts+fzr*dd.g*.8+tt));
   if(coat>0.){float n1c=max(dot(Nc,l),0.);col+=uPC[i].rgb*at*coat*gs*n1c*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.03))*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}}
  // ambient
- float vis=PART(16)?visAt(vP+Ng*.25):1.;vec3 amb=LT(mix(uAmbD,uAmbU,N.y*.5+.5))*(.18+.82*vis);float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
- col+=df*amb*ao;
+ float vis=PART(16)?visAt(vP+Ng*.25):1.;vec3 amb=LT(allRound(uAmbU,uAmbD,N,vis));float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
+ // light goes to and fro in a fold, and takes the colour of its walls
+ {float aa=.16+.84*ao;col+=df*amb*(aa/(1.-(1.-aa)*min(df*1.5,.8)));}
  #if defined(GLOW)&&!defined(REFL)
  if(PART(16)){vec3 g=glowAt(vP+N*.50);col+=g*(df*ao*.42+sss*alb*.20+fzr*alb*.5+f0*(1.-rough)*.12*ao);}
  #endif
- vec3 R=reflect(-V,N);vec3 en=PART(16)?LT(textureLod(uEnv,R,rough*5.2).rgb)*(.12+.88*vis):vec3(.02);
+ vec3 R=reflect(-V,N);vec3 en=PART(16)?LT(mix(uAmbS*(.7+.3*R.y),textureLod(uEnv,R,rough*5.2).rgb,.12+.88*vis)):vec3(.02);
  #if defined(WETREF)&&(defined(TERRAIN)||defined(RINGS))&&!defined(REFL)
  // wet ground near the water mirrors what stands on it, blurred and drawn out downward by how rough it is
  {float wr=clamp(wet*1.6,0.,1.)*smoothstep(1.0,.04,vP.y)*smoothstep(.55,.90,N.y)*smoothstep(.62,.16,rough);if(wr>.01){vec4 rq=uRefM*vec4(vP,1.);vec2 sc=rq.xy/rq.w*.5+.5;vec3 rx=normalize(vec3(V.z,0.,-V.x));vec2 of=vec2(dot(N,rx)*.16,-abs(dot(N,vec3(V.x,0.,V.z)))*.10-vP.y*.06/max(dist*.25,.6));float j=ign(gl_FragCoord.xy)+uFrm;vec3 rr=vec3(0.);
@@ -578,8 +586,8 @@ ${GORE.g}
  #ifndef REFL
  #if defined(SKIN)||defined(CLOTH)
  // two lights that follow the camera round behind the subject, where the bright water is: they draw the outline of whatever is alive
- {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*AT_HIM(.6)*(.30+.70*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
-  col+=LT(uRimC[i])*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
+ {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*AT_HIM(.6)*(.62+.38*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
+  col+=LT(uRimC[i])*k*n1*(df*.5+.016+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
   col+=uFx.z*AT_HIM(.6)*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
  #else
  if(uFx.z>0.)col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
@@ -802,7 +810,7 @@ const FS_VOL =
 #ifdef GLOW
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
 #endif
-in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec4 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;
+in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec4 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;uniform vec4 uHalo[7];uniform vec3 uHaloC;uniform int uHn;
 // banks of ground that has not decided: thick, slow, dark. The front of the light eats them away
 float siltAt(vec3 q,float lg){float s=0.;for(int i=0;i<uSln;i++){float d=distance(q.xz,uSl[i].xy)/uSl[i].z;s=max(s,uSl[i].w*smoothstep(1.,.35,d));}
  if(s<=0.)return 0.;if(uFront.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFront.xy)-uFront.z),uFront.w);float n=textureLod(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT,lg-4.54).g,m=textureLod(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT,lg-3.1).g;
@@ -833,6 +841,8 @@ void main(){
  {float ex=exp(-den*(M-pt));acc+=tr*(1.-ex)*S;tr*=ex;float l=acc.r+acc.g+acc.b;far+=(l-sum)*M;}
  float R=TT-M;if(R>0.){float ex=exp(-R*uFogD*uMist.x*1.31);vec3 a=tr*(1.-ex)*fc*dk;acc+=a;far+=(a.r+a.g+a.b)*(M+.4*R);tr*=ex;}
  for(int i=0;i<uPN&&i<6;i++){vec3 c=uPL[i].xyz-uEye;float b=dot(c,d);float hh=sqrt(max(dot(c,c)-b*b,.012));float I=(atan((TT-b)/hh)+atan(b/hh))/hh;vec3 a=uPC[i].rgb*I*uFogD*.10*uPC[i].w;acc+=a;far+=(a.r+a.g+a.b)*clamp(b,0.,TT);}
+ // the water behind whoever is alive is a little lighter than elsewhere, so that he stands out from what is behind him (G.halos)
+ for(int i=0;i<uHn;i++){vec3 e=uHalo[i].xyz-uEye;float b=dot(e,d);e-=d*b;e.y*=.75;vec3 a=uHaloC*(uHalo[i].w*exp(-dot(e,e)*.62)*smoothstep(-.2,2.2,TT-b)*step(0.,b));acc+=a;far+=(a.r+a.g+a.b)*clamp(b,0.,TT);}
  o=vec4(acc,tr);
  // for FS_COMP: one over the distance of this point, and how far along the way to it the light in the water lies on the average
  way=vec2((uNF.y-z*(uNF.y-uNF.x))/(uNF.x*uNF.y),far/max((acc.r+acc.g+acc.b)*TT,1e-6));}`;
@@ -990,9 +1000,9 @@ void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(
  vec3 bl=texture(uB2,uv).rgb;
  #endif
  col=mix(col,bl*.21,uBK*2.2);col*=uExp;col=mix(col,col*vec3(1.25,.45,.42),uHurt*smoothstep(.05,.5,r2)*1.2);
- col*=1.-smoothstep(.12,.95,r2*1.6)*.62;col=tm(col);
+ col*=1.-smoothstep(.12,.95,r2*1.6)*.42;col=tm(col);
  // split tone: cold ink in the shadows, bone in the lights
- float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,uSat);col+=uTs*(1.-l)*(1.-l)+uTh*l*l;col=mix(col,col*col*(3.-2.*col),uCon);
+ float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,uSat);col+=uTs*(1.-l)*(1.-l)+uTh*l*l;col+=2.*uCon*col*(1.-col)*(col-.3); // steeper round the middle, and the dark end stays open
  vec3 p3=fract(vec3(gl_FragCoord.xyx+floor(uT*24.)*vec3(17.,59.,17.))*.1031);p3+=dot(p3,p3.yzx+33.33);float g=fract((p3.x+p3.y)*p3.z)-.5;col+=g*.018*(1.-l*.6);col=mix(col,uFade.rgb,uFade.a);o=vec4(clamp(col,0.,1.),dot(col,vec3(.299,.587,.114)));}`;
 // The last step to the screen where several pictures were put together before it (TAA, TSR). What moves on its own has no such past: where an edge steps from one row to
 // the next, the pixel is brighter than one neighbour along the edge and darker than the other, and takes the middle of the two. A small light is brighter than both and is

@@ -139,8 +139,8 @@ void main(){
  vec3 thru=alb*(.35+alb/(max(alb.r,max(alb.g,alb.b))+.02));
  vec3 col=Lc*ao*(alb*.32*(re+.12)+thru*tl*(.40*tr+1.4*fw*tr+.07));
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=1.-(d2/(r*r))*(d2/(r*r));float nn=dot(Ns,l),na=abs(nn),b=max(dot(-V,l),0.);b*=b;b*=b*b;
-  col+=uPC[i].rgb*(wn*wn/(d2+.09)*mix(.6,1.,ao))*(alb*.16*(na+nn*f+.2)+thru*tl*(.5*(na-nn*f))*(.30+1.2*b));}
- vec3 amb=mix(uAmbD,uAmbU,(N.y*f)*.5+.5)*(.18+.82*vis);col+=amb*ao*(alb+thru*tl*.35);
+  col+=uPC[i].rgb*(wn*wn/(d2*.62+.36)*mix(.6,1.,ao))*(alb*.16*(na+nn*f+.2)+thru*tl*(.5*(na-nn*f))*(.30+1.2*b));}
+ vec3 amb=allRound(uAmbU,uAmbD,N*f,vis);col+=amb*ao*(alb+thru*tl*.35);
  #ifdef GLOW
  col+=glowAt(P)*(alb*(.42*ao)+thru*tl*.22);
  #endif

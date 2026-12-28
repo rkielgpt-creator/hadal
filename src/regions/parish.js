@@ -17,12 +17,13 @@ Regions.add('parish', {
   look: {
     // evening, all day. Bottle green above, candle light below: the ambient from the ground is warm because the town is
     L: vnorm([-0.42, 0.8, 0.43]),
-    LC: [1.55, 2.6, 1.95],
-    fogA: [0.0042, 0.0098, 0.0078],
-    fogB: [0.036, 0.082, 0.058],
+    LC: [2.75, 3.6, 2.45],
+    fogA: [0.0062, 0.0165, 0.0135],
+    fogB: [0.05, 0.118, 0.084],
     fogD: 0.021,
-    ambU: [0.085, 0.165, 0.125],
-    ambD: [0.052, 0.036, 0.02],
+    ambU: [0.12, 0.25, 0.195],
+    ambD: [0.125, 0.085, 0.045],
+    ambS: [0.1, 0.082, 0.05],
     exp: 1.05,
     sat: 1.08,
     god: 1.15,
@@ -43,7 +44,7 @@ Regions.add('parish', {
     mat: 'sand',
     rock: 'stone',
     coat: { m: 'wrack', s: 0.66, much: 0.36, drift: 1, hues: [['#10141f', 0.32], ['#33271c', 0.78], ['#8f8468', 0.66], ['#5f7f6c', 0.5]] },
-    tint: { floor: ['#2c2f28', '#5c5a4a'], wet: '#1b221c', rock: ['#262b26', '#4c5147'], growth: '#24382a' },
+    tint: { floor: ['#3b3a2f', '#776f5a'], wet: '#232c25', rock: ['#363c37', '#6c7164'], growth: '#24382a' },
   },
   undergrowth: [
     { kind: 'wrack', n: 9, patch: [0.17, -0.05, 0.4], zone: [0.4, 1, 1], foot: 0.7, s: [1, 1.8], low: 0.6 },
