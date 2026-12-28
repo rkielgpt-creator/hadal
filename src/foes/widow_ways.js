@@ -75,7 +75,7 @@
   };
   const perform = P.perform;
   P.perform = function (name, o) {
-    this.hand = name === 'scuttle' ? (abs(Habits.side) > 0.3 && random() < this.mind.wit() ? sign(Habits.side) : random() < 0.5 ? 1 : -1) * clamp((this.dist() + 0.9) / 3, 0.45, 1) : 1;
+    this.goesTo = name === 'scuttle' ? (abs(Habits.side) > 0.3 && random() < this.mind.wit() ? sign(Habits.side) : random() < 0.5 ? 1 : -1) * clamp((this.dist() + 0.9) / 3, 0.45, 1) : 1;
     return perform.call(this, name, o);
   };
   // aside, her feet go with her

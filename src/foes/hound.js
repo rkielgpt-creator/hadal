@@ -922,15 +922,15 @@ class Hound extends Beast {
     // what it looks at: you, or something overhead
     let to = this.yaw + left * 0.5,
       nod = 0.05;
-    if ((this.roused || this.up || this.state === 'wary') && !this.dead) {
-      const e = this.up || (this.state === 'wary' && this.mind.at ? vadd(this.mind.at, [0, 1, 0]) : G.player.core ? G.player.core() : vadd(G.player.pos, [0, 1.1, 0])),
+    if ((this.roused || this.gapeAt || this.state === 'wary') && !this.dead) {
+      const e = this.gapeAt || (this.state === 'wary' && this.mind.at ? vadd(this.mind.at, [0, 1, 0]) : G.player.core ? G.player.core() : vadd(G.player.pos, [0, 1.1, 0])),
         h = K.P[N];
       to = this.yaw + clamp(wrapA(yawOf(h, e) - this.yaw), -2.1, 2.1);
-      nod = clamp(-atan2(e[1] - h[1] - 0.12, max(0.4, dist2(h, e))), this.up ? -1.4 : -0.8, 0.6);
+      nod = clamp(-atan2(e[1] - h[1] - 0.12, max(0.4, dist2(h, e))), this.gapeAt ? -1.4 : -0.8, 0.6);
     }
     this.look[0] = dampA(this.look[0], to, 12, dt);
     this.look[1] = damp(this.look[1], nod, 12, dt);
-    const wary = this.state === 'wary' || this.up ? 1 : 0,
+    const wary = this.state === 'wary' || this.gapeAt ? 1 : 0,
       k = max(aim, (this.wary_ = damp(this.wary_ || 0, wary, 5, dt)) * (1 - 0.6 * this.curl)),
       t = clamp(wrapA(this.look[0] - this.yaw - left), -2, 2) * k,
       n = p('neck') - down,
