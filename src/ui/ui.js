@@ -228,6 +228,13 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     const f = this.el.fade;
     f.style.transition = `opacity ${ms}ms`;
     f.style.opacity = v;
+    this.faded = { v: +v, t: performance.now(), ms };
+  },
+  // is the screen black, or as good as that?
+  dark() {
+    const q = this.faded,
+      t = q && performance.now() - q.t;
+    return !!q && (q.v > 0.99 ? t > q.ms * 0.92 : q.v < 0.01 && t < min(110, q.ms * 0.15));
   },
   place(a, b) {
     const e = this.el.place;
@@ -559,7 +566,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
         (this.rests = this.rests || {})[n] = n === 'ripo' ? 0 : G.time + 4; // and it does not come straight back
       } else
         for (const k in T)
-          if (k !== n && (T[k].pr || 0) > (h.pr || 0) && this.shown[k] !== 2 && T[k].on()) {
+          if (k !== n && (T[k].pr || 0) > (h.pr || 0) && this.shown[k] !== 2 && !(this.rests && this.rests[k] > G.time) && T[k].on()) {
             this.unhint();
             this.hw = 0;
           }
