@@ -651,7 +651,8 @@ const Stains = {
       const whole = s.kind === 'terr' || s.kind === 'plain';
       if ((!whole && s.kind !== 'inst') || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75) || (q.skip || NO_DAM).test(s.name || '') || /gravel|kelp|bones|chain/.test(s.name || '')) return;
       const p = (whole ? R.P.dplain : R.P.dinst).use();
-      p.set('uVP', m).set('uT', 0);
+      R.share(R.cam.pos, true);
+      p.set('uVP', m);
       if (whole) p.set('uM', s.m || (R._id = R._id || m4()));
       R.mesh(p, s.mesh);
       const far = s.vao2 && (q.skip || !/slab|step|stair|tile/.test(s.name || '')) ? 1 : 0; // a pool runs along the joints of the paving; of all else the coarse body will do

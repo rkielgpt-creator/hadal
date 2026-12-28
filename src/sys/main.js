@@ -218,6 +218,7 @@ const App = {
     here.catch(() => {});
     Snd.init(); // sounds find their own files and follow in their own time; nothing waits for them
     await this.tick();
+    R.probing = Probe.on;
     R.init(this.q);
     R.lodK = LODK[this.q];
     R.half = this.q === 0;

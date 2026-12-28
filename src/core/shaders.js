@@ -1,10 +1,9 @@
 // ───────────────────────── shaders ─────────────────────────
-const GLSL_COMMON = `
+const GLSL_COMMON = Shared.glsl + `
 #define PI 3.14159265
 #define TAU 6.2831853
 #define SEA 44.
-uniform vec3 uEye;uniform float uT;uniform vec3 uL;uniform vec3 uLC;uniform vec3 uFogA;uniform vec3 uFogB;uniform vec4 uLow;uniform float uFogD;
-uniform sampler2D uCau;uniform vec4 uLev;uniform vec4 uLev2;uniform vec4 uCur; // the current: heading x z, strength, leaves overhead
+uniform sampler2D uCau; // the rest is in the shared block. uCur is the current: heading x z, strength, leaves overhead
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 // a shock running out over ground and water (r: where from, how far it has got, how strong): thin and bright at its front, and behind that the light it has gathered
@@ -61,7 +60,7 @@ vec3 veil(vec3 P,vec3 h,float u){vec2 q=P.xz*.075+P.y*.047;vec4 a=textureLod(uCa
 `;
 // the windows that travel with the player, each with the one it is fading into
 const GLSL_SEA = `
-uniform sampler2DShadow uShS;uniform sampler2DShadow uShS2;uniform mat4 uMS;uniform mat4 uMS2;uniform float uShK;uniform sampler3D uVis;uniform sampler3D uVis2;uniform vec3 uVLo;uniform vec3 uVSz;uniform vec3 uVLo2;uniform vec3 uVSz2;uniform float uVisK;
+uniform sampler2DShadow uShS;uniform sampler2DShadow uShS2;uniform sampler3D uVis;uniform sampler3D uVis2;
 bool inBox(vec3 s){return all(greaterThan(s.xy,vec2(.002)))&&all(lessThan(s,vec3(.998)));}
 float seaSh1(vec3 p,float b){vec3 s=(uMS*vec4(p,1.)).xyz*.5+.5;float a=inBox(s)?texture(uShS,vec3(s.xy,s.z-b)):1.;if(uShK>0.){s=(uMS2*vec4(p,1.)).xyz*.5+.5;a=mix(a,inBox(s)?texture(uShS2,vec3(s.xy,s.z-b)):1.,uShK);}return a;}
 float visAt(vec3 p){float a=texture(uVis,clamp((p-uVLo)/uVSz,.01,.99)).r;if(uVisK>0.)a=mix(a,texture(uVis2,clamp((p-uVLo2)/uVSz2,.01,.99)).r,uVisK);return a;}
@@ -83,14 +82,12 @@ const GLSL_LIGHT = `
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
 vec3 glowAt(vec3 p){vec3 u=(p-uGLo)/uGSz;if(any(lessThan(u,vec3(0.)))||any(greaterThan(u,vec3(1.))))return vec3(0.);vec3 g=texture(uGlow,u).rgb;return g*g*4.;}
 #endif
-uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform samplerCube uEnv;uniform vec3 uAmbU;uniform vec3 uAmbD;
-uniform sampler2DShadow uShD;uniform mat4 uMD;uniform vec2 uShT;uniform float uFrm;
+uniform samplerCube uEnv;uniform sampler2DShadow uShD;uniform float uFrm;
 float dggx(float nh,float a){float a2=a*a,d=(nh*a2-nh)*nh+1.;return a2/(PI*d*d+1e-7);}
 float vsm(float nv,float nl,float a){return .5/(nl*(nv*(1.-a)+a)+nv*(nl*(1.-a)+a)+1e-4);}
 vec3 fsch(vec3 f0,float u){float f=clamp(1.-u,0.,1.),f2=f*f;f*=f2*f2;return f+f0*(1.-f);}
 #ifdef BALLS
 // the lantern has no shadow map; the bodies near it are a few balls, and a ball between here and the flame is easy to see
-uniform vec4 uBall[BALLS];uniform int uBn;
 float ballSh(vec3 p,vec3 d,float T){float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];vec3 c=b.xyz-p;float t=dot(c,d);if(t<=.0||t>=T)continue;float w=.02+.16*t/max(T-t,.12);s=min(s,mix(.10,1.,smoothstep(b.w*.72-w,b.w+w,length(c-d*t))));}return s;}
 #endif
 float shadowDisk(sampler2DShadow tex,vec3 s,mat2 spin){
@@ -111,7 +108,6 @@ float shadowFade(sampler2DShadow tex,vec3 s,mat2 spin){
 // the moving things' map: uCast has a bit for each cell of 32 by 32 that anything is drawn into or beside (row y is word y); a point
 // in any other cell is lit, as the empty map would have answered. uPage: where the page that is kept begins, and how many times
 // it goes into the whole
-uniform highp uvec4 uCast[8];uniform vec3 uPage;
 float movingDisk(sampler2DShadow tex,vec3 s,mat2 spin){
  float r=0.;
  #ifdef HQ
@@ -162,7 +158,7 @@ layout(location=14) in vec4 a_q; // the frame of a board in a mesh of many (gen/
 out float vQ;
 #endif
 #ifndef DEPTH
-out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;uniform vec4 uMK[48];uniform vec3 uMT[48];
+out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;layout(std140) uniform Layers{vec4 uMK[48];vec4 uMT[48];};
 #ifdef INST
 flat out mat3 vR;
 #else
@@ -218,7 +214,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  if(a_mat.w>.6)vK.y=0.;
  vK.z*=mix(.5,1.25,.5-.5*cos(uT*.8976-dot(w0.xz,uCur.xy)*.05-p.y*.045)); // everything that glows on a stalk breathes together
  #endif
- float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;float ax=floor(la/64.);la-=ax*64.;vL=vec3(la,s,ax);vF=uMK[int(la)];vG=uMT[int(la)];vB=sw(b,ax)*s;
+ float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;float ax=floor(la/64.);la-=ax*64.;vL=vec3(la,s,ax);vF=uMK[int(la)];vG=uMT[int(la)].xyz;vB=sw(b,ax)*s;
  #ifdef INST
  vB=vB*sc+i_d.yzx*3.;
  #endif

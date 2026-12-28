@@ -3275,7 +3275,7 @@ const Tissue = {
     p.set('uVP', VP);
     R.lit(p, eye);
     if (p.u.uFront) R.frontUniform(p);
-    p.set('uMT', LAYER_T).set('uFrm', 0).set('uTis', this.tex).set('uTP', this.pic).set('uPx', this.px);
+    p.set('uFrm', 0).set('uTis', this.tex).set('uTP', this.pic).set('uPx', this.px);
     Gore.ground(p);
     if (p.u.uRimD) p.set('uRimD', R.rimD).set('uRimC', R.rimC);
     gl.enable(gl.CULL_FACE);

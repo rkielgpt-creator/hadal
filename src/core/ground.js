@@ -419,11 +419,12 @@ Object.assign(R, {
     part.sort(CAST_ORDER);
     let lp = null,
       lm = null;
+    this.share(this.cam.pos, true);
     for (let i = 0; i < part.length; i++) {
       const s = part[i],
         whole = s.kind === 'terr' || s.kind === 'plain',
         p = whole ? this.P.dplain : this.P.dinst;
-      if (p !== lp) (lp = p).use().set('uVP', m.M).set('uT', 0);
+      if (p !== lp) (lp = p).use().set('uVP', m.M);
       if (whole) p.set('uM', s.m || (this._id = this._id || m4()));
       if (s.mesh !== lm) this.mesh(p, (lm = s.mesh));
       if (!whole && s.n) i = Batches.cast(part, i, l.planes, m.c, SEA_FINE, texel);
@@ -613,22 +614,6 @@ Object.assign(R, {
     }
   },
   // every light uniform that the windows own
-  seaUniforms(p) {
-    const S = this.sea;
-    p.set('uShS', S.a.t.d)
-      .set('uMS', S.a.M)
-      .set('uShS2', S.b.t.d)
-      .set('uMS2', S.b.M)
-      .set('uShK', S.k)
-      .set('uVis', this.vis)
-      .set('uVLo', this.vLo)
-      .set('uVSz', this.vSz)
-      .set('uVis2', this.vis2 || this.vis)
-      .set('uVLo2', this.vis2 ? this.vLo2 : this.vLo)
-      .set('uVSz2', this.vis2 ? this.vSz2 : this.vSz)
-      .set('uVisK', this.visK || 0);
-    if (this.glowT) p.set('uGlow', this.glowT).set('uGLo', this.glowLo).set('uGSz', [this.GW, this.GH, this.GW]);
-  },
   // ───── drawing: everything visible is gathered by program first, so that changing programs (dear) happens a handful of times a picture
   drawGround(pre, pl, use, eye) {
     const G = (this._groups = this._groups || new Map()),
@@ -733,11 +718,7 @@ Object.assign(R, {
       if (p !== last) {
         last = p;
         this.common(p, c.pos);
-        const n = this.lights.length ? 1 : 0;
         p.set('uVP', c.VP)
-          .set('uPL', this._pl)
-          .set('uPC', n ? this._pc : NO_LIGHT)
-          .set('uAmbU', this.ambU)
           .set('uSilt', this.silt)
           .set('uZ', this.main.d)
           .set('uNF', c.near, c.far)

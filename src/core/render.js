@@ -6,7 +6,8 @@ const QUALITY = [
   { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
 ];
 const MAXB = 200,
-  MAXROW = 28;
+  MAXROW = 28,
+  RING_HUE = [0.25, 0.95, 1];
 const R = {
   P: {},
   L: vnorm([0.3, 0.8, 0.52]),
@@ -51,7 +52,7 @@ const R = {
   init(q) {
     this.q = q;
     this.Q = { ...QUALITY[q] };
-    const hq = (Probe.on ? 'PROBE=1 ' : '') + (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
+    const hq = (this.probing ? 'PROBE=1 ' : '') + (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
     const P = this.P;
     texturePrograms(P);
     // programs with a C can throw pixels away (nets, dissolving bodies, ground that is becoming). The plain ones cannot, which lets phones skip everything hidden behind something else
@@ -113,6 +114,7 @@ const R = {
     P.grade = new Program('grade', FSV, FS_GRADE);
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
     if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
+    Shared.init();
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
     // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
@@ -291,58 +293,87 @@ const R = {
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.env.t);
     gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
   },
+  // ───── what all programs of a picture share (core/shared.js), as it is now, for whoever looks from here
+  // still: the light in which the sea's shadow is drawn, where nothing sways
+  share(eye, still) {
+    const S = Shared,
+      i = still ? 2 : this.cam && eye === this.cam.pos ? 0 : eye === this.eyeR ? 1 : 3;
+    if (this.steady && S.bound === i && S.step === this.steady) return;
+    S.put('uEye', eye)
+      .put('uT', still ? 0 : this.t)
+      .put('uL', this.L)
+      .put('uLC', this.LC)
+      .put('uFogA', this.fogA)
+      .put('uFogB', this.fogB)
+      .put('uLow', this.low)
+      .put('uFogD', this.fogD)
+      .put('uLev', this.lev)
+      .put('uLev2', this.lev2);
+    S.data[S.at.uCur] = sin(this.sway[0]);
+    S.data[S.at.uCur + 1] = cos(this.sway[0]);
+    S.data[S.at.uCur + 2] = this.sway[1];
+    S.data[S.at.uCur + 3] = this.canopy;
+    if (!still && this.MD) this.shareLight(S);
+    S.step = this.steady;
+    S.send(i);
+  },
+  shareLight(S) {
+    const n = min(8, this.lights.length),
+      a = S.at.uPL,
+      b = S.at.uPC,
+      D = S.data,
+      sea = this.sea;
+    for (let i = 0, j = 0; i < 8; i++, j += 4) {
+      const l = i < n ? this.lights[i] : null;
+      D[a + j] = l ? l.p[0] : 0;
+      D[a + j + 1] = l ? l.p[1] : 0;
+      D[a + j + 2] = l ? l.p[2] : 0;
+      D[a + j + 3] = l ? l.r : 0;
+      D[b + j] = l ? l.c[0] : 0;
+      D[b + j + 1] = l ? l.c[1] : 0;
+      D[b + j + 2] = l ? l.c[2] : 0;
+      D[b + j + 3] = l ? (l.v === undefined ? 1 : l.v) : 0;
+    }
+    S.put('uPN', n)
+      .put('uAmbU', this.ambU)
+      .put('uAmbD', this.ambD)
+      .put('uMD', this.MD)
+      .put('uPage', ShadowGrid.page)
+      .put('uShT', 1 / this.Q.shS, 1 / this.Q.sh)
+      .put('uRing', this.rings)
+      .put('uRgC', this.ringC || RING_HUE)
+      .put('uWet', this.wet)
+      .put('uMS', sea.a.M)
+      .put('uMS2', sea.b.M)
+      .put('uShK', sea.k)
+      .put('uVLo', this.vLo)
+      .put('uVSz', this.vSz)
+      .put('uVLo2', this.vis2 ? this.vLo2 : this.vLo)
+      .put('uVSz2', this.vis2 ? this.vSz2 : this.vSz)
+      .put('uVisK', this.visK || 0);
+    S.bits.set(ShadowGrid.rows, S.at.uCast);
+    if (this.ballA) S.put('uBall', this.ballA).put('uBn', this.ballN);
+    if (this.glowT) S.put('uGLo', this.glowLo).put('uGSz', this.GW, this.GH, this.GW);
+  },
   common(p, eye) {
-    p.set('uEye', eye)
-      .set('uT', this.t)
-      .set('uL', this.L)
-      .set('uLC', this.LC)
-      .set('uFogA', this.fogA)
-      .set('uFogB', this.fogB)
-      .set('uLow', this.low)
-      .set('uFogD', this.fogD)
-      .set('uCau', TEX.cau)
-      .set('uLev', this.lev)
-      .set('uLev2', this.lev2)
-      .set('uCur', sin(this.sway[0]), cos(this.sway[0]), this.sway[1], this.canopy);
+    this.share(eye);
+    p.set('uCau', TEX.cau);
   },
   lit(p, eye) {
     this.common(p, eye);
-    const n = min(8, this.lights.length),
-      a = (this._pl = this._pl || new Float32Array(32)),
-      b = (this._pc = this._pc || new Float32Array(32));
-    for (let i = 0; i < n; i++) {
-      const l = this.lights[i];
-      a[i * 4] = l.p[0];
-      a[i * 4 + 1] = l.p[1];
-      a[i * 4 + 2] = l.p[2];
-      a[i * 4 + 3] = l.r;
-      b[i * 4] = l.c[0];
-      b[i * 4 + 1] = l.c[1];
-      b[i * 4 + 2] = l.c[2];
-      b[i * 4 + 3] = l.v === undefined ? 1 : l.v;
-    }
-    p.set('uPL', a)
-      .set('uPC', b)
-      .set('uPN', n)
-      .set('uEnv', this.env)
-      .set('uAmbU', this.ambU)
-      .set('uAmbD', this.ambD)
+    const S = this.sea;
+    p.set('uEnv', this.env)
       .set('uShD', this.shD.d)
-      .set('uMD', this.MD)
-      .set('uCast', ShadowGrid.rows)
-      .set('uPage', ShadowGrid.page)
-      .set('uShT', 1 / this.Q.shS, 1 / this.Q.sh)
       .set('uFrm', this.frm || 0)
       .set('uRef', this.refl.c)
       .set('uRes', this.main.w, this.main.h)
       .set('uMip', this.mip[0], this.mip[1])
       .set('uDet', TEX.det)
-      .set('uBall', this.ballA)
-      .set('uBn', this.ballN)
-      .set('uRing', this.rings)
-      .set('uRgC', this.ringC || [0.25, 0.95, 1])
-      .set('uWet', this.wet);
-    this.seaUniforms(p);
+      .set('uShS', S.a.t.d)
+      .set('uShS2', S.b.t.d)
+      .set('uVis', this.vis)
+      .set('uVis2', this.vis2 || this.vis);
+    if (this.glowT) p.set('uGlow', this.glowT);
   },
   lightMatrix(lo, hi, res, snap) {
     // ortho fit of a world box along the sea light
@@ -368,7 +399,8 @@ const R = {
     return m4mul(m4ortho(x - r, x + r, y - r, y + r, -p[2] - 40, -p[2] + 40), v);
   },
   mesh(p, m) {
-    p.set('uLo', m.lo).set('uExt', m.ext);
+    const l = m.lo;
+    p.set('uBox', l[0], l[1], l[2], m.ext);
   },
   frustum(vp) {
     const m = vp,
@@ -454,10 +486,6 @@ const R = {
           this.lit(p, eye);
           if (p.u.uBorn) p.set('uBorn', Z).set('uBorn2', Z).set('uSilt', this.silt);
           if (p.u.uBnC) this.frontUniform(p); // not uFront: on Low the light of the front is left out, and with it that uniform
-          if (!p.materials) {
-            p.set('uMK', LAYER_K).set('uMT', LAYER_T);
-            p.materials = true;
-          }
           Gore.ground(p);
           if (p === P[pre + 'skin'] || p === P[pre + 'skinC'] || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
@@ -465,7 +493,7 @@ const R = {
           if (p.u.uWay) p.set('uWay', this.way);
           p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
           if (pre === 'r') p.set('uClipY', clip);
-        } else p.set('uT', this.t);
+        } else this.share(eye);
       }
       return p;
     };
@@ -579,6 +607,7 @@ const R = {
     // only the page of it that holds something is drawn and kept. The view is the whole map's, moved by whole texels
     const whole = this.shDs[32].w;
     this.shD = this.shDs[ShadowGrid.plan(this, this.frustum(this.MD), whole)];
+    this.steady = this.frame; // from here to the end of the picture nothing of what is shared changes
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shD.f);
     gl.viewport(-ShadowGrid.page[0] * whole, -ShadowGrid.page[1] * whole, whole, whole);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -591,7 +620,7 @@ const R = {
     gl.enable(gl.DEPTH_TEST);
     const S = m4();
     S[5] = -1;
-    const eR = [c.pos[0], -c.pos[1], c.pos[2]],
+    const eR = (this.eyeR = [c.pos[0], -c.pos[1], c.pos[2]]),
       V2 = m4mul(c.V, S),
       VP2 = m4mul(c.P, V2);
     if (!this.half || this.frame % 2 || !this._rf) {
@@ -731,6 +760,7 @@ const R = {
     if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
     else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();
+    this.steady = 0;
   },
   // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other
   rims(c) {

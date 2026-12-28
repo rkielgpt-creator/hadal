@@ -21,6 +21,10 @@ function initGL(canvas) {
   caps.dbi = gl.getExtension('OES_draw_buffers_indexed'); // a write mask for one colour output alone (R.addUp)
   if (caps.dbi && !caps.dbi.colorMaskiOES) caps.dbi = null;
   caps.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  // A flat varying takes its value from the last corner of a triangle unless told otherwise. Metal knows only the first: there every single draw had its
+  // indices turned round by a program of the driver's own. All three corners of ours agree, so the first will do
+  const turn = gl.getExtension('WEBGL_provoking_vertex');
+  if (turn && turn.provokingVertexWEBGL) turn.provokingVertexWEBGL(turn.FIRST_VERTEX_CONVENTION_WEBGL);
   return true;
 }
 // programs compile in parallel; status is only checked on first use
@@ -37,8 +41,12 @@ class Program {
           .map(x => '#define ' + x.replace('=', ' ') + '\n')
           .join('')
       : '';
+    const shares = (vs + fs).includes(Shared.glsl);
     const mk = (t, s) => {
       const o = gl.createShader(t);
+      // where one half brings the shared block (GLSL_COMMON), nothing in it may be declared again, in either
+      if (shares && (s.includes(Shared.glsl) || s.search(Shared.own) >= 0)) s = Shared.glsl + s.replace(Shared.glsl, '').replace(Shared.own, '');
+      s = s.replace('uniform vec3 uLo;uniform float uExt;', 'uniform vec4 uBox;\n#define uLo uBox.xyz\n#define uExt uBox.w\n'); // where a mesh lies and how large it is: told once for every draw, not twice (R.mesh)
       gl.shaderSource(o, GLSL_HEAD + d + s);
       gl.compileShader(o);
       return o;
@@ -63,6 +71,10 @@ class Program {
       throw new Error(m);
     }
     this.u = {};
+    ['Shared', 'Layers'].forEach((k, i) => {
+      const b = gl.getUniformBlockIndex(this.p, k);
+      if (b < 64) gl.uniformBlockBinding(this.p, b, i); // a program without it answers with the largest number there is
+    });
     const n = gl.getProgramParameter(this.p, gl.ACTIVE_UNIFORMS);
     // Keep the sea, shadows and material textures on the same units across
     // programs. Unit 15 is reserved for uploads. WebGL2 has at least 32
@@ -75,6 +87,7 @@ class Program {
       const a = gl.getActiveUniform(this.p, i),
         k = a.name.replace('[0]', ''),
         l = gl.getUniformLocation(this.p, a.name);
+      if (!l) continue; // it lives in a block (core/shared.js)
       // Every field set() will ever write is here from the start, so that all uniforms of all programs have one shape, and `kind` says which
       // call uploads it without asking the context for its constants at every set.
       const t = a.type,
