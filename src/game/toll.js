@@ -1,7 +1,7 @@
 // ───────────────────────── the Toll: ring at a beacon, and the drowned come up for as long as you can stand ─────────────────────────
 // Waves rise round a kindled beacon. After each he takes one gift, which lasts until the ringing stops, or stops and keeps what he has earned.
 // Drowning loses the nacre that was not yet taken. Walking away ends it and keeps it. The deepest wave in each region is remembered.
-// Who comes follows the region's own table (Regions.defs.<id>.foes), so new creatures join in by being listed there.
+// Who comes follows the table of the landscape he stands in (Clime.table: over Regions.defs.<id>.foes), so new creatures join in by being listed there.
 const GIFTS = [
   { id: 'iron', name: 'Heavier iron', text: '12% more damage.', mods: { dmg: 1.12 } },
   { id: 'breath', name: 'Longer breath', text: 'Spend 10% less stamina and recover it 12% faster.', mods: { stam: 0.9, regen: 1.12 } },
@@ -39,8 +39,9 @@ const Toll = {
   can(b) {
     return !this.on && b.on && b.node !== undefined && b.node !== null && !(G.region === 'shoal' && !Shoal.beyond) && this.who().length > 0 && this.spots(b).length >= 6;
   },
-  who(region = G.region) {
-    const t = (Regions.defs[region] || {}).foes || {};
+  // (own: of the region itself, whatever landscape he stands in)
+  who(region = G.region, own) {
+    const t = own ? (Regions.defs[region] || {}).foes || {} : Clime.table(region);
     return Object.keys(t).filter(id => {
       const d = Bestiary.defs[id];
       return t[id] > 0 && d && !(d.tags || []).includes('keeper') && !(d.packs || []).some(n => Assets.absent(n));
@@ -49,7 +50,7 @@ const Toll = {
   cost: id => ENCOUNTER_COST[id] || 1,
   // who comes in wave n, in the order they come
   wave(n) {
-    const t = Regions.defs[G.region].foes,
+    const t = Clime.table(),
       ids = this.who(),
       L = [];
     let left = 1.4 + 0.9 * n;

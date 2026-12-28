@@ -6,6 +6,8 @@
     name: 'The Tethered Orchard',
     packs: ['clm_orchard'],
     folk: { plank: 2.2, stone: 2.6, rope: 2, hull: 0.4, iron: 0.2 },
+    foes: { buoyman: 2.4, topman: 1.8, gleaner: 1.9, chorister: 1.4, hound: 0.9, hollow: 0.8, fencer: 0.3, mourner: 0.5 }, // all that pulls upwards, and the pickers
+    dust: [1.12, 1.0, 0.86],
     fits: q => (q.hi - q.lo < 9 ? 1.3 : 0.8),
     forms: { open: 1.7, shelves: 1.6, bowl: 1.5, ridge: 1, sink: 0.8, gorge: 0.4, viaduct: 0.4, stack: 0.5, warren: 0.3 },
     relief(F, R) {

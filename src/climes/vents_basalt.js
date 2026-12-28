@@ -6,6 +6,8 @@
     name: 'The Organ Steps',
     packs: ['clm_basalt'],
     folk: { plank: 1.2, stone: 2.8, rope: 0.4, hull: 0.1, iron: 1.6 },
+    foes: { chorister: 2.1, penitent: 2.6, hollow: 1.4, vigil: 0.9, mourner: 0.4, caulker: 0.6, buoyman: 0, topman: 0 }, // an organ, a choir, and those who kneel
+    dust: [0.84, 0.86, 0.9],
     fits: q => (q.hi - q.lo > 5 ? 1.4 : 0.8),
     forms: { shelves: 2, stack: 1.8, ridge: 1.6, bowl: 1.2, gorge: 1.1, open: 0.9, sink: 0.9, viaduct: 0.6, warren: 0.3 },
     relief(F, R) {

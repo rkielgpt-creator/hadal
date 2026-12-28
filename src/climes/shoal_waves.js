@@ -8,6 +8,8 @@
     name: 'The Held Breakers',
     packs: ['clm_waves'],
     folk: { plank: 2.6, stone: 0.8, rope: 1.6, hull: 2.2, iron: 0.2 },
+    foes: { buoyman: 2.4, topman: 1.5, hound: 1.3, chorister: 1.3, vigil: 0 }, // the men who went out for others in weather like this, and their ropes
+    dust: [0.94, 1.04, 1.1],
     fits: q => 0.7 + q.coast,
     forms: { open: 2.6, bowl: 1.4, sink: 1, skerries: 1.2, ridge: 0.9, shelves: 0.7, gorge: 0.5, stack: 0.5, viaduct: 0.4, warren: 0.2 },
     relief(F, R) {

@@ -6,6 +6,8 @@
     name: 'The Thousand Doors',
     packs: ['clm_chalk'],
     folk: { plank: 1.4, stone: 3, rope: 0.5, hull: 0.5, iron: 0.2 },
+    foes: { vigil: 2.4, mourner: 1.7, widow: 1.6, chorister: 1.6, fencer: 0.5, gleaner: 0, caulker: 0, topman: 0.3 }, // a light for every door, and those who carried people out of them
+    dust: [1.2, 1.17, 1.08],
     fits: q => (q.hi > 5 ? 1.7 : 0.7),
     forms: { gorge: 2, shelves: 1.8, stack: 1.6, ridge: 1.5, viaduct: 1.1, sink: 1.1, warren: 0.25, open: 0.7, bowl: 1.1, skerries: 0.5 },
     relief(F, R) {

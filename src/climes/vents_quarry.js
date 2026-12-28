@@ -6,6 +6,8 @@
     name: 'The Bell Quarry',
     packs: ['clm_quarry'],
     folk: { plank: 1, stone: 2.8, rope: 0.5, hull: 0.1, iron: 1.6 },
+    foes: { penitent: 3.8, gleaner: 1.5, hollow: 1.6, caulker: 1.2, mourner: 1.2, chorister: 1.2, buoyman: 0, topman: 0 }, // those who cut the bells, and never set anything down
+    dust: [1.1, 1.1, 0.8],
     fits: q => (q.hi > 4 ? 1.6 : 0.8),
     forms: { sink: 2.2, shelves: 2.2, bowl: 1.8, gorge: 1.4, stack: 1.4, ridge: 0.8, viaduct: 0.8, open: 0.5, warren: 0.3, skerries: 0.2 },
     relief(F, R) {

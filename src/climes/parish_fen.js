@@ -6,6 +6,8 @@
     name: 'The Toll Fens',
     packs: ['clm_fen'],
     folk: { plank: 3.4, stone: 0.6, rope: 1.8, hull: 0.9, iron: 0.2 },
+    foes: { caulker: 2.8, mourner: 2.6, gleaner: 1.8, hound: 0.9, chorister: 1, widow: 0.5, vigil: 0.4, topman: 0 }, // stilts are for places like this, and so are planks with somebody under them
+    dust: [0.86, 0.84, 0.72],
     fits: q => (q.lo < 3 ? 1.6 : 0.5),
     forms: { open: 2.4, sink: 1.6, bowl: 1.4, skerries: 1.4, warren: 0.5, shelves: 0.7, ridge: 0.6, gorge: 0.3, stack: 0.3, viaduct: 1 },
     relief(F, R) {
