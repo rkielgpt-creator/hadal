@@ -124,6 +124,7 @@ const WORK_KIND = {
   root: { mat: 'wood', step: 'wood', t: 0.5 },
   iron: { mat: 'iron', step: 'iron', t: 0.22 },
   bone: { mat: 'bone', step: 'bone', t: 0.45 },
+  table: { mat: 'stone', step: 'stone', t: 1.1 }, // crafts_table.js
 };
 // what the people of a region build with, where it is left to the builder (kind: 'auto')
 const FOLK = {

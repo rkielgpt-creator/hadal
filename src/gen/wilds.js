@@ -144,9 +144,24 @@ class Wilds extends Dresser {
     this.litter();
     yield;
     this.greens();
+    if (n.table) this.tops();
     this.above();
     this.spare();
     for (const f of n.far || []) this.spire(f);
+  }
+  // on a great table things lie and grow about as they do on the land, round the edge of what the room has made of it
+  tops() {
+    const { n, c } = this, R0 = this.R(71), r = n.table, had = c.puts.map(p => [this.site.wx(p.x, p.z), this.site.wz(p.x, p.z), min(p.k.r * p.s, 2.6)]);
+    for (let k = 0, got = 0; k < 70 && got < 4 + r; k++) {
+      const a = R0.rnd(TAU), d = r * R0.rnd(0.45, 0.97), x = n.x + sin(a) * d, z = n.z + cos(a) * d, role = R0.weigh(['bank', 'edge', 'grow', 'floor', 'shore'], q => ({ bank: 2.4, edge: 2, grow: 0.9, floor: 2, shore: 1.4 })[q]),
+        e = this.choose(role, R0, q => q.r < 2.6 && !q.flames);
+      if (!e) continue;
+      const s = R0.of(e.s) * (role === 'bank' ? 0.75 : 0.95), w = min(e.r, 2.6) * s;
+      if (d + w * 0.45 > r || (d < (c.r || 0) * 0.8 && w > 0.8) || had.some(q => hypot(q[0] - x, q[1] - z) < q[2] + w * 0.8 + 0.3)) continue;
+      had.push([x, z, w]);
+      this.put(e, x, z, R0.rnd(TAU), { s, sink: R0.of(e.sink || 0.05), lean: R0.rnd(-0.08, 0.08), roll: R0.rnd(-0.08, 0.08), at: 0.6, role });
+      got++;
+    }
   }
   spire(f) {
     const R0 = this.R(90 + f[0]), e = this.choose('spire', R0);

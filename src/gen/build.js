@@ -277,7 +277,7 @@ function* buildNode(realm, id) {
   for (const p of puts) {
     p.gy = foot(p);
     // nothing stands in a stair, on a bridge, or where one gets on and off a ladder
-    if (open && p.block && p.role !== 'giant' && site.F.barred(p)) continue;
+    if (open && p.role !== 'giant' && ((p.block && site.F.barred(p)) || site.F.roofed(p))) continue;
     // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
     const key = p.m + (p.role === 'spire' ? '~' : p.role === 'giant' ? '^' : '');
     if (!groups.has(key)) groups.set(key, []);
@@ -362,7 +362,17 @@ function* buildNode(realm, id) {
   yield;
   if (open) lat.use('yard');
   if (realm.def.undergrowth) {
-    const g = yield* undergrow({ tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
+    // on a great table it grows on top, not in the dark beneath
+    let U = { h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k };
+    if (n.table) {
+      const h = lat.h.slice(), D = lat.D.slice(), a = ao.slice(), on = new Uint8Array(h.length);
+      for (let j = 0, o = 0; j < lat.d; j++) for (let i = 0; i < lat.w; i++, o++) {
+        const d = hypot(lat.x0 + i * CELL - n.x, lat.z0 + j * CELL - n.z);
+        if (d < n.table + 0.2) (h[o] = n.y), (D[o] = d - n.table + 0.6), (a[o] = 1), (on[o] = 1);
+      }
+      U = { h, D, ao: a, mine: o => on[o] || lat.by[o] === lat.k };
+    }
+    const g = yield* undergrow({ tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, ...U }, realm.def.undergrowth, ...growRoom(puts));
     if (g) out.growth = g;
   }
 

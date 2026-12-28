@@ -194,6 +194,7 @@ class Country {
       };
     p.id = n.id;
     if (p.lift) n.lift = p.lift;
+    if (p.table) n.table = p.r;
     for (const k of ['rest', 'cost', 'hurt']) if (p[k]) n[k] = p[k];
     if (p.r && inn) {
       const l = inn, w = l ? l.w : 2.2, x = p.x - sin(a1) * p.r, z = p.z - cos(a1) * p.r, e = l && other(l), far = l ? min(16, hypot(x - e.x, z - e.z) - (e.r || 0)) : 12;
@@ -239,6 +240,10 @@ class Country {
   used(F) {
     return this.nodes.map(n => n.tpl).concat(F.places.map(p => p.tpl)).filter(t => t);
   }
+  // is all of a room on one level, so that it could stand on a floor as well?
+  static flat(t) {
+    return t.flat === undefined ? (t.flat = !/\.(floor|flood|terrace|tower|deck|slab|stairs|ladder|lift|wall|ledge|ramp|hole|swing|scaffold|gate|lie|water|shut|hook|curtain)\(|c\.level|\.wide/.test(String(t.build))) : t.flat;
+  }
   // does a room keep water in it? Then it has to lie as low as the sea
   static wet(t) {
     return t.wet === undefined ? (t.wet = /\bflood\(|c\.level/.test(String(t.build)) || !!(t.level && t.level[1] < 0.4)) : t.wet;
@@ -250,6 +255,11 @@ class Country {
   }
   choose(F, p, R0, used) {
     const here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor && !!d.high === !!p.lift), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
+    // on a great table there is room for any place that does not dig into the ground
+    if (p.table) {
+      const own = Object.values(Rooms.defs).filter(d => d.region === this.id && !d.high && KINDS.includes(d.kind) && !d.anchor && !d.low && !used.includes(d.id) && Country.flat(d) && (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3);
+      if (own.length && R0.chance(0.4)) return R0.weigh(own, d => d.weight || 1);
+    }
     if (p.lift) return R0.weigh(here.filter(d => (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3 && !(d.fits && !d.fits(p, F))), d => (d.weight || 1) / (1 + 1.2 * times(d.id)) / (1 + 5 * F.places.filter(q => q.tpl === d.id).length));
     if (p.spot) {
       const l = here.filter(d => d.kind === 'spot' && (p.spot === true || d.id.endsWith('.' + p.spot)) && !(d.fits && !d.fits(p, F)));

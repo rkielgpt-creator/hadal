@@ -2,6 +2,7 @@
 const ROUND = { parish: ['par_mast', 1.5], kelp: ['kel_trunkb', 1.6], vents: ['ven_stack', 1.35] }; // what the floors of a region are built round, and how large it is
 Forms.add('floors', {
   weight: 1.7,
+  tables: [1, 2],
   fits: q => (q.ports > 1 ? 1 : 0.5) * (q.lo < 2 ? 1.5 : q.lo < 5 ? 1 : 0.3),
   plan(F) {
     const R = F.R, M = F.mains.length, y = max(0.35, min(F.lo, 3.2)), H1 = cm(y + R.pick([5.4, 6, 6.6])), step = R.pick([4.2, 4.5, 4.8]), H = [H1, cm(H1 + step), cm(H1 + 2 * step)], round_ = ROUND[F.M.id], e = round_ && KIT.of(F.M.id).all[round_[0]];
