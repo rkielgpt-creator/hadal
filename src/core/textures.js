@@ -46,12 +46,13 @@ const LAYERS = [
   'CINDER',
   'SINTER',
   'BARK',
+  'SALT',
 ];
 // how strongly each layer dents the surface, and which keep their height unmixed because the shader cuts or lights by it
 const LAYER_N = [3.2, 2.2, 2.6, 2.6, 2.0, 2.4, 2.4, 2.4, 2.4, 3.2, 2.8, 1.2, 3.4, 2.2, 2.6, 2.4].concat([
-  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 2.9, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6, 4.2, 3.6,
+  0.9, 2.4, 1.6, 2.0, 1.5, 4.2, 3.0, 2.9, 2.6, 1.5, 3.2, 1.1, 4.4, 3.4, 2.6, 2.6, 1.7, 1.7, 2.2, 3.0, 2.6, 1.2, 2.6, 2.6, 2.6, 2.6, 4.2, 3.6, 3.0,
 ]);
-const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2, 42: 2, 43: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
+const LAYER_RAW = { 1: 2, 16: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 1, 23: 1, 25: 2, 28: 1, 29: 2, 32: 2, 33: 2, 34: 2, 36: 2, 37: 2, 38: 2, 39: 2, 40: 2, 41: 2, 42: 2, 43: 2, 44: 2 }; // 1: height as it is, 2: the painter gives the cavity itself
 // These four are not surfaces but what lies about on one: b is the rank of each piece in the heap and a is its colour (FS_DETAIL_H3).
 const isCoat = i => i >= 38 && i <= 41;
 // what the surface does with light beyond the usual: [coat (a clear wet skin over it), fuzz (velvet, wool, moss), through (light passes from behind), kind: 1 cut-out net, 2 glowing cracks, 3 mother of pearl]
@@ -111,6 +112,7 @@ for (const [i, ...k] of [
   [37, 0.6, 0.56, 0.54],
   [42, 0.6, 0.46, 0.38],
   [43, 0.7, 0.42, 0.4],
+  [44, 0.62, 0.66, 0.74],
 ])
   LAYER_T.set(k, i * 3);
 const HARD = [0, 1, 2, 3, 4, 9, 10]; // painted by the first program
@@ -290,6 +292,10 @@ void main(){vec2 u=uv;float h=.5,r=.5,k=.5;
    float own=fract(id.x*7.3+id.y*3.1),wide=j==0?.05+.13*open:.10,edge=smoothstep(wide*.35,wide+.05,a),dome=1.-pow(1.-min(a/.48,1.),2.);float amp=j==0?.42:.17*(.5+.5*seam);
    h+=amp*edge*(.62+.38*dome+(own-.5)*.5-m.y*(j==0?.34:.10)*own);seam*=mix(j==0?.0:.45,1.,edge);tone+=(own-.5)*(j==0?.34:.16);}
   float fib=fb2(u+vec2(fb(u,5,3,51)*.03,0.),ivec2(66,4),3,41),n=fb(u,4,4,61);h=.12+h+fib*.10*(.4+.6*seam)+n*.06;r=.60-.22*seam+n*.3+fib*.12;k=clamp(.05+(.42+tone+fib*.40+n*.22)*seam,0.,1.);}
+ else if(uL==44){ // salt: a crust that dried in plates, each with a rim where it pushed against the next, crystals all over it, and the brine that is still wet in the cracks
+  vec2 q=u+vec2(fb(u,5,3,1),fb(u,5,3,9))*.05;vec2 a=vob(q*3.,3,5),b=vob(q*8.+3.,8,11);float n=fb(u,5,4,2),g=fb(u,60,3,7),f=faces(u*38.,38,7)+.5*faces(u*71.,71,3);
+  float rim=smoothstep(.20,.03,a.x),cr=smoothstep(.030,.004,a.x),sub=smoothstep(.12,.02,b.x)*(1.-rim)*smoothstep(-.12,.2,n);
+  h=.42+rim*(.28+.22*n)+sub*.12-cr*.36+f*.20+n*.10+g*.07;r=.52-.10*rim+n*.2+f*.22-cr*.3;k=.50+.30*rim-cr*.52+sub*.12+f*.16+g*.12+n*.14;}
  else { // steel, ground flat and polished along the plate: strokes that cross at narrow angles, hairlines from use, pinpricks. Even all over, so that a plate shows no patch twice
   #define ST(a,b,p,q,s) fb2(vec2(u.x*a+u.y*b,u.y*a-u.x*b),ivec2(p,q),2,s)
   float lay=ST(1.,0.,3,128,3)*.55+ST(4.,1.,1,31,5)*.45+ST(4.,-1.,1,29,7)*.40+ST(3.,-2.,1,26,9)*.22,hair=max(scratch(u,9,14,.016),max(scratch(u,13,17,.020)*.7,scratch(u,21,24,.030)*.45));vec4 a=vod(u*31.,31,5,1.),b=vod(u*53.,53,8,1.);

@@ -35,6 +35,7 @@ const SOLID = {
   bone: ['strikeBone', 'scrapeBone', 'landReef'],
   shell: ['strikeShell', 'scrapeBone', 'landReef'],
   slag: ['strikeSlag', 'scrapeSlag', 'landSlag'],
+  glass: ['strikeShell', 'scrapeBone', 'landReef'],
   rope: ['strikeRope', 'scrapeRope', 'strikeRope'],
   silt: ['landSilt', 'scrapeSilt', 'landSilt'],
 };

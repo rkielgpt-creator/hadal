@@ -196,6 +196,48 @@ function shadeGround(lat, puts) {
   return ao;
 }
 
+// what the ground of a landscape is painted with, as light, and how strongly each of its floors heaves: `soil(T)` once for each of them
+const SOIL = new WeakMap();
+function soil(T) {
+  let s = SOIL.get(T);
+  if (!s) {
+    const t = T.tint;
+    SOIL.set(T, (s = {
+      hue: Float64Array.from([t.floor[0], t.floor[1], t.wet, t.rock[0], t.rock[1], t.growth].flatMap(hexRGB)),
+      layer: typeof T.mat === 'number' ? T.mat : LAYER_ID[T.mat] === undefined ? 1 : LAYER_ID[T.mat],
+      sc: Math.round((T.matScale || 0.45) * 16),
+      glow: T.glow || 0,
+    }));
+  }
+  return s;
+}
+// the ground of one country at a point where two landscapes may meet: hue holds the six colours there (f0, f1, wet, r0, r1, growth), layer and sc the surface.
+// It does not fade from the one to the other but runs into it in tongues and patches
+class Paint {
+  constructor(region, T, march) {
+    this.march = march && !march.same ? march : null;
+    this.region = region;
+    this.own = soil(T);
+    this.hue = this.own.hue;
+    this.layer = this.own.layer;
+    this.sc = this.own.sc;
+    this.hold = 0; // how much of what lies about on the ground (its coat, one kind to a piece of ground) stays away here: all of it at a border
+    if (this.march) this.hue = new Float64Array(18);
+  }
+  at(x, z) {
+    const m = this.march;
+    if (!m) return this;
+    m.at(x, z);
+    const A = soil(Climes.ground(this.region, m.a)), B = soil(Climes.ground(this.region, m.b)), h = this.hue;
+    const n = 0.55 * gnoise(x * 0.23 + 11, z * 0.23) + 0.35 * gnoise(x * 0.9, z * 0.9 + 5), k = m.k > 0 ? smooth(0.3, 0.7, m.k + n * min(1, m.k * 3)) : 0;
+    for (let i = 0; i < 18; i++) h[i] = A.hue[i] + (B.hue[i] - A.hue[i]) * k;
+    const S = k > 0.5 ? B : A;
+    this.layer = S.layer;
+    this.sc = S.sc;
+    this.hold = 1 - (1 - smooth(0.02, 0.3, m.k)) * smooth(1, 8, m.rim);
+    return this;
+  }
+}
 // the visible ground of a site: [positions u16x4, normals i16x2, colour u8x4, material u8x4] as the terrain shader reads it
 function* terrainMesh(lat, ao, T) {
   const { w, d, h, D, F, x0, z0, k } = lat,
@@ -325,16 +367,7 @@ function* terrainMesh(lat, ao, T) {
     if (h[o] > hi) hi = h[o];
   }
   lo[1] = n ? Math.floor(lo[1]) : 0;
-  const c = {
-      f0: hexRGB(T.tint.floor[0]),
-      f1: hexRGB(T.tint.floor[1]),
-      wet: hexRGB(T.tint.wet),
-      r0: hexRGB(T.tint.rock[0]),
-      r1: hexRGB(T.tint.rock[1]),
-      gr: hexRGB(T.tint.growth),
-    },
-    layer = typeof T.mat === 'number' ? T.mat : LAYER_ID[T.mat] === undefined ? 1 : LAYER_ID[T.mat],
-    sc = Math.round((T.matScale || 0.45) * 16);
+  const paint = new Paint(lat.site.realm.id, T, lat.march);
   for (let q = 0; q < n; q++) {
     const o = vx[q],
       i = o % w,
@@ -385,22 +418,23 @@ function* terrainMesh(lat, ao, T) {
       damp_ = max(smooth(0.05, -0.25, y), sea.bed * 0.58 * smooth(1.8, 0, y)),
       grow = abs(y - 0.02) >= 0.28 ? 0 : smooth(0.28, 0.0, abs(y - 0.02)) * smooth(-0.1, 0.35, gnoise(x * 0.8 + 2, z * 0.8)) * 0.6,
       t2 = sat(0.5 + n2 * 0.7 + n1 * 0.6);
+    const c = paint.at(x, z).hue;
     for (let a = 0; a < 3; a++) {
-      let v = c.f0[a] + (c.f1[a] - c.f0[a]) * t;
-      v += (c.wet[a] - v) * damp_;
-      v += (c.r0[a] + (c.r1[a] - c.r0[a]) * t2 - v) * rk * 0.82;
-      v += (c.gr[a] - v) * grow;
+      let v = c[a] + (c[3 + a] - c[a]) * t;
+      v += (c[6 + a] - v) * damp_;
+      v += (c[9 + a] + (c[12 + a] - c[9 + a]) * t2 - v) * rk * 0.82;
+      v += (c[15 + a] - v) * grow;
       u8[q * 20 + 12 + a] = clamp(Math.sqrt(v) * 255, 0, 255);
     }
     u8[q * 20 + 15] = 219; // roughness .86
     u8[q * 20 + 16] = shade * 255;
     u8[q * 20 + 17] = rk * 255;
     u8[q * 20 + 18] = 0;
-    u8[q * 20 + 19] = 0;
+    u8[q * 20 + 19] = paint.hold * 255;
     u16[q * 10] = (x - lo[0]) * units;
     u16[q * 10 + 1] = (y - lo[1]) * units;
     u16[q * 10 + 2] = (z - lo[2]) * units;
-    u16[q * 10 + 3] = (layer << 8) | sc;
+    u16[q * 10 + 3] = (paint.layer << 8) | paint.sc;
     // octahedral normal, z up in the packing as the shader unfolds it
     const s = abs(nx) + abs(ny) + abs(nz);
     let ex = nx / s,

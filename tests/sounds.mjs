@@ -55,7 +55,7 @@ for (const f of walk(path.join(root, 'src')))
           for (const q of first.replace(/[!=]==?\s*'[^']*'/g, '').matchAll(/'(\w+)'/g))
             if (!/^\w+_$/.test(q[1]) && first.trim() !== `'${q[1]}' +` && !new RegExp(`'${q[1]}'\\s*\\+|\\+\\s*'${q[1]}'`).test(first)) {
               ask(q[1], where);
-              if (/play/.test(m[0]) && loops.has(q[1])) bad.push(`${where} plays ${q[1]}, which has no end: it breaks off after a while. Use Snd.run or Snd.at`);
+              if (/\.play_?\(/.test(m[0]) && loops.has(q[1])) bad.push(`${where} plays ${q[1]}, which has no end: it breaks off after a while. Use Snd.run or Snd.at`);
             }
         }
       }

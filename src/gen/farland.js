@@ -81,8 +81,8 @@ function* farLand(M, c) {
       own.push(id);
     }
   yield;
-  const built = F ? yield* farWorks(M, F, P) : [], land = vx.length, n = land + built.length * 4, ab = new ArrayBuffer(n * 20), u16 = new Uint16Array(ab), i16 = new Int16Array(ab), u8 = new Uint8Array(ab), f0 = hexRGB(T.tint.floor[0]), f1 = hexRGB(T.tint.floor[1]), r0 = hexRGB(T.tint.rock[0]), r1 = hexRGB(T.tint.rock[1]),
-    layer = typeof T.mat === 'number' ? T.mat : LAYER_ID[T.mat] === undefined ? 1 : LAYER_ID[T.mat], sc = Math.round((T.matScale || 0.45) * 16), lo = [i0 * S - 16, 1e9, j0 * S - 16], top = [i0 * S + (w - 1) * S, j0 * S + (d - 1) * S];
+  const built = F ? yield* farWorks(M, F, P) : [], land = vx.length, n = land + built.length * 4, ab = new ArrayBuffer(n * 20), u16 = new Uint16Array(ab), i16 = new Int16Array(ab), u8 = new Uint8Array(ab), paint = new Paint(M.id, Climes.ground(M.id, cell.clime), new Marches(M, i0 * S, j0 * S, (i0 + w) * S, (j0 + d) * S)), r0 = hexRGB(T.tint.rock[0]),
+    layer = paint.layer, sc = paint.sc, lo = [i0 * S - 16, 1e9, j0 * S - 16], top = [i0 * S + (w - 1) * S, j0 * S + (d - 1) * S];
   let hi = -1e9;
   for (const o of vx) (lo[1] = min(lo[1], h[o])), (hi = max(hi, h[o]));
   for (const [Q] of built) for (const q of Q) (lo[1] = min(lo[1], q[1])), (hi = max(hi, q[1])), (top[0] = max(top[0], q[0])), (top[1] = max(top[1], q[2]));
@@ -93,14 +93,16 @@ function* farLand(M, c) {
     const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
     (nx /= l), (ny /= l), (nz /= l);
     const rk = smooth(0.9, 0.62, ny), t = sat(0.5 + gfbm((i0 + i) * 1.4, (j0 + j) * 1.4, 2));
-    for (let a = 0; a < 3; a++) u8[q * 20 + 12 + a] = clamp(Math.sqrt(lerp(lerp(f0[a], f1[a], t), lerp(r0[a], r1[a], t), rk * 0.85)) * 255, 0, 255);
+    const c = paint.at((i0 + i) * S, (j0 + j) * S).hue;
+    for (let a = 0; a < 3; a++) u8[q * 20 + 12 + a] = clamp(Math.sqrt(lerp(lerp(c[a], c[3 + a], t), lerp(c[9 + a], c[12 + a], t), rk * 0.85)) * 255, 0, 255);
     u8[q * 20 + 15] = 225;
     u8[q * 20 + 16] = 235;
     u8[q * 20 + 17] = rk * 255;
     u16[q * 10] = (i * S + 16) * 128;
     u16[q * 10 + 1] = max(0, (y - lo[1]) * 128);
     u16[q * 10 + 2] = (j * S + 16) * 128;
-    u16[q * 10 + 3] = (layer << 8) | sc;
+    u8[q * 20 + 19] = paint.hold * 255;
+    u16[q * 10 + 3] = (paint.layer << 8) | paint.sc;
     const s = abs(nx) + abs(ny) + abs(nz);
     let ex = nx / s, ey = ny / s;
     if (nz < 0) [ex, ey] = [(1 - abs(ey)) * (ex >= 0 ? 1 : -1), (1 - abs(ex)) * (ey >= 0 ? 1 : -1)];

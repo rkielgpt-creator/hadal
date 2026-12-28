@@ -9,7 +9,7 @@ Object.assign(World, {
     H.sig = sig;
     const key = 'far' + r.cell;
     if (!ix.length) return R.tiles.has(key) && R.cutTile(key);
-    const run = this.run, statics = [], bufs = [], T = this.realm.def.terrain || {};
+    const run = this.run, statics = [], bufs = [], T = Climes.over(this.realm.id, Climes.at(this.realm, r.cell)).terrain || {};
     if (ix.length) {
       const mesh = new Mesh({ ab: r.ab, ix: Uint16Array.from(ix), ix2: null, st: 20, big: false, n: r.n, k: ix.length, k2: 0, lo: r.lo, hi: r.hi, ext: r.ext, sk: 0 });
       bufs.push(mesh);
@@ -22,7 +22,7 @@ Object.assign(World, {
   // The giants of a piece of country are there from the moment that it is decided, and stay: they do not come and go with their land, and no light has to reach them
   // first. What is solid about them comes with the land (gen/wilds.js)
   towers(p) {
-    for (const F of this.realm.forms || []) if (F.giants && F.giants.length && !R.tiles.has('big' + F.cell) && hypot(F.X - p[0], F.Z - p[2]) < this.HAZE.near) this.tower(F);
+    for (const F of this.realm.forms || []) if (F.giants && F.giants.length && !R.tiles.has('big' + F.cell) && hypot(F.X - p[0], F.Z - p[2]) < (F.sight ? Clime.SIGHT : this.HAZE.near) && Clime.here(F.cell)) this.tower(F);
   },
   tower(F) {
     const key = 'big' + F.cell, statics = [], bufs = [];
@@ -39,10 +39,10 @@ Object.assign(World, {
       l.forEach((g, i) => {
         const o = i * 16;
         standRows(d, o, { s: g.s, roll: g.roll, lean: g.lean, yaw: g.yaw }, g.y);
-        d[o + 12] = sway && typeof e.sway === 'object' ? g.y - F.placeAt(g.x, g.z).y : 1;
+        d[o + 12] = sway && typeof e.sway === 'object' ? (sway.stiff ? -1e3 - (sway.hub || 0) * 10 : g.y - F.placeAt(g.x, g.z).y) : 1;
         d[o + 13] = floor(gmix(round(g.x * 100), round(g.z * 100)) / 16777216) / 255;
         d[o + 14] = sway ? sway.loose : 0;
-        d[o + 15] = sway ? sway.spin || 0 : 0;
+        d[o + 15] = sway ? (sway.spin || 0) + (sway.wakes ? 2 : 0) : 0;
         d[o + 3] = g.x;
         d[o + 7] = g.y;
         d[o + 11] = g.z;
@@ -75,6 +75,11 @@ Object.assign(World, {
       const w = F.watch, d = w ? hypot(w.x - p[0], w.z - p[2]) : 0;
       if (w && d < to && !this.live.has(F.placeAt(w.x, w.z).id)) add(w.x + 0.4, w.y + 1.25, w.z, vmul([0.62, 0.95, 0.85], 1.3 * smooth(66, 96, d)), 0.8);
     }
+    // the light on the great sight of a landscape: it calls from farther than any lamp
+    for (const F of M.forms) {
+      const q = F.sight, d = q && q.light ? hypot(q.x - p[0], q.z - p[2]) : 1e9;
+      if (d < Clime.SIGHT) l.push({ p: [q.x, q.y + q.light.h * q.s, q.z], c: q.light.c, s: q.light.s || 3, d: d * 0.2 });
+    }
     for (const b of G.beacons || []) if (b.on && b.p) add(b.p[0], b.p[1] + 2.2, b.p[2], vmul(FLAME_WARM, 1.6), 2.6);
     l.sort((a, b) => a.d - b.d);
     FX.lanterns = l.slice(0, this.HARK.most);
@@ -92,7 +97,8 @@ Object.assign(World, {
       let H = this.hazy.get(c.n);
       if (d > this.HAZE.drop) {
         if (H && !H.busy) this.hazy.delete(c.n), R.tiles.has('far' + c.n) && R.cutTile('far' + c.n);
-        if (R.tiles.has('big' + c.n)) R.cutTile('big' + c.n);
+        const F = M.form(c.n);
+        if (R.tiles.has('big' + c.n) && !(F && F.sight && d < Clime.SIGHT + 30)) R.cutTile('big' + c.n);
         continue;
       }
       if (d > this.HAZE.near || (H && H.busy)) continue;

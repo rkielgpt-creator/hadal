@@ -17,6 +17,9 @@ const Guide = {
       const key = q.kind + '.' + q.x.toFixed(2) + '.' + q.z.toFixed(2);
       all.push({ key, ...q, name: q.name || title[q.kind], detail: q.kind === 'beacon' ? title.beacon : names.get(q.room) || title[q.kind] });
     }
+    // the beacons he has lit himself, where the chart has no mark for them
+    for (const [id, b] of UI.lights(D.region))
+      if (b.p && !b.unseen && !D.marks.some(q => q.kind === 'beacon' && hypot(q.x - b.p[0], q.z - b.p[2]) < 3)) all.push({ key: 'light.' + id, kind: 'beacon', x: b.p[0], z: b.p[2], name: b.name || title.beacon, detail: title.beacon });
     for (const q of D.open) {
       const detail = names.get(q.room) || 'The Shoal';
       const edge = q.room === 'base' && this.pin?.edge;

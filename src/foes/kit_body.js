@@ -502,6 +502,15 @@ class Skel {
     for (let i = 0; i < this.n * 3; i++) m = max(m, abs(this.jolt.x[i]), abs(this.jolt.v[i]) * 0.05);
     if (m < 0.002) this.jolts = false;
   }
+  // bone a, that ends at bone b, turned about its own length further than the skin between it and `up` can follow (an elbow over the back does that): from `most`
+  // on, radians, the next joint takes the rest of it. Call it after limb(). Not for one that goes all the way round
+  unwring(up, a, b, most = 1.65) {
+    const d = vnorm(vsub(this.b[b], this.b[a])),
+      r = qmul(qconj(this.R[up]), this.R[a]),
+      t = wrapA(2 * atan2(r[0] * d[0] + r[1] * d[1] + r[2] * d[2], r[3])),
+      over = t - clamp(t, -most, most);
+    if (over) this.R[a] = qmul(this.R[a], qaxis(d[0], d[1], d[2], -over));
+  }
   // bend a two-bone limb (joints a, b, with the end c) so that c reaches W, its elbow or knee toward `pole`. Returns where c got to
   limb(a, b, c, W, pole) {
     const k = a * 1000 + c;

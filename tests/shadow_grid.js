@@ -72,16 +72,17 @@ Object.assign(a, { copies: 2, off: 0 });
 a.wnd = { on: true };
 S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
 check(whole(), 'a wounded body was trusted to its boxes');
-// wounds that are paint leave the body where its boxes are; a cut does not
-for (const C of [Hide, Coat]) {
-  a.wnd = Object.assign(Object.create(C.prototype), { on: true, mesh: a.mesh, k: 0 });
-  S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
-  check(!S.full && S.fit() === 32, 'a painted body took the whole map');
-  covered(0.1, 0.5);
-  a.wnd.k = 3;
-  S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
-  check(S.full === (C === Hide), 'a cut body, or a wet blade, took the wrong way');
-}
+// wounds that are paint leave the body where its boxes are, and so does what has come off
+for (const C of [Hide, Coat])
+  for (const k of [0, 3]) {
+    a.wnd = Object.assign(Object.create(C.prototype), { on: true, mesh: a.mesh, k });
+    S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+    check(!S.full && S.fit() === 32, 'a hurt body, or a wet blade, took the whole map');
+    covered(0.1, 0.5);
+  }
+a.wnd = Object.assign(Object.create(Hide.prototype), { on: true, mesh: {}, k: 3 });
+S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
+check(whole(), 'a body was trusted to the boxes of another');
 a.wnd.on = false;
 a.hide = true;
 S.plan({ MD: I, actors: [a], cloths: [] }, [], 1024);
@@ -122,6 +123,40 @@ for (let i = 0; i < 40; i++) {
         fish++;
       }
 }
+// A creature loses its arms and its head: every corner of the pieces, as they fall and as they lie, has its cell, and the map is still cut down to what is there
+{
+  const c = cos(G.player.yaw), z = sin(G.player.yaw), sp = G.spawnFoe('hollow', { x: G.player.pos[0] + 1.8 * z, z: G.player.pos[2] + 1.8 * c, yaw: G.player.yaw + 3, trait: false });
+  await sp.ready;
+  const f = sp.foe, living = R.living, before = tested, ids = (Wounds.defs.hollow.parts || []).map(q => q.id);
+  R.living = [];
+  for (let i = 0; i < 30; i++) step(1);
+  let small = 0, n = 0;
+  for (let i = 0; i < 200; i++) {
+    G.player.hp = 1e6;
+    if (i % 30 === 0 && ids.length) Wounds.sever(f, ids.shift());
+    step(1);
+    if (i % 3) continue;
+    const foes = new Set(G.foes.filter(g => g !== f).flatMap(g => g.acts || [g.act]));
+    R.actors = R.actors.filter(a => !foes.has(a));
+    R.render(G.player.pos);
+    n++;
+    small += S.page[2] > 1;
+    for (const q of Debris.pieces) {
+      if (!q.act || q.act.hide || !R.actors.includes(q.act)) continue;
+      const T = q.turned(), { p, b } = q.cloud;
+      for (let k = 0; k < b.length; k++) {
+        const o = b[k] * 12, x = p[k * 3], y = p[k * 3 + 1], w = p[k * 3 + 2],
+          at = [0, 4, 8].map((r, e) => T[o + r] * x + T[o + r + 1] * y + T[o + r + 2] * w + T[o + r + 3] + q.x[e]), u = m4pt(R.MD, at);
+        covered(u[0] * 0.5 + 0.5, u[1] * 0.5 + 0.5);
+      }
+    }
+  }
+  check(tested > before + 500, 'hardly any piece of it was looked at: ' + (tested - before));
+  check(small > n * 0.7, `the map was drawn whole for a hurt body and its pieces: ${n - small} of ${n}`);
+  R.living = living;
+  G.removeFoe(f);
+  step(3);
+}
 // a shoal overhead spreads its shadows over the whole map for as long as it stays, which can be minutes,
 // and so do two foes ten metres apart. Round the diver alone the map is cut down
 const living = R.living;
@@ -129,7 +164,7 @@ R.living = [];
 let cut = 0;
 for (let i = 0; i < 40; i++) {
   step(3);
-  const foes = new Set(G.foes.flatMap(f => f.acts || [f.act])), wear = new Set(G.foes.flatMap(f => f.cloths || []));
+  const foes = new Set([...G.foes.flatMap(f => f.acts || [f.act]), ...Debris.pieces.map(q => q.act)]), wear = new Set(G.foes.flatMap(f => f.cloths || []));
   R.actors = R.actors.filter(a => !foes.has(a));
   R.cloths = R.cloths.filter(c => !wear.has(c));
   R.render(G.player.pos);
