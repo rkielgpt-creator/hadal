@@ -57,7 +57,7 @@ function furnish(o) {
       this.mirror();
     };
     R.drawGround = () => {};
-    Undergrowth.draw = () => {};
+    Undergrowth.draw = Skyline.draw = () => {};
     window.wall = window.wall || new Program('studio', VS_SKY, 'in vec3 vD;out vec4 o;void main(){o=vec4(vec3(.13,.135,.14)*(1.-.45*abs(normalize(vD).y)),1.);}');
     R.sky = I => {
       wall.use().set('uIVP', I);

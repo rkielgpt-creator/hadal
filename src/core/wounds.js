@@ -53,7 +53,7 @@ const LAYER_IS = {
   STONE: 'stone', SAND: 'silt', BONE: 'bone', IRON: 'iron', BRASS: 'bronze', CLOTH: 'cloth', LEATHER: 'leather', SKIN: 'skin', SLIME: 'skin', REEF: 'shell',
   WOOD: 'wood', NACRE: 'shell', MAIL: 'iron', KELP: 'leather', ROPE: 'rope', FLESH: 'flesh', GLASS: 'glass', FISHSKIN: 'leather', WAX: 'wax', TAR: 'tar', GILT: 'wood',
   BARNACLE: 'shell', NET: 'rope', SLAG: 'slag', SOOT: 'stone', VELVET: 'cloth', WOOL: 'cloth', IVORY: 'bone', MARROW: 'bone', MOSS: 'leather', LEAF: 'leather',
-  OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin', LIME: 'stone', STEEL: 'iron', SINTER: 'stone',
+  OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin', LIME: 'stone', STEEL: 'iron', SINTER: 'stone', BARK: 'wood',
 }; // prettier-ignore
 // ───── what is likely to be inside something that looks like this, and what runs out of it (Wounds.guess)
 const MADE_OF = {
