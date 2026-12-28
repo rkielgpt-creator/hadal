@@ -668,8 +668,48 @@ class Creature extends Foe {
     if (random() < dt * 70 && this.disv > 0.02 && this.disv < 0.95) Passing.motes(this, this.core(), 0.5, 2);
     if (this.deadT > T + 2.4) this.gone = true;
   }
+  // Where it wants to go lies behind something: it goes round that, by the side that is open, and stays with that side until the way is clear again.
+  // Looked at eight times a second, and only while it is on its way
+  around(dt) {
+    const w = this.want,
+      l = hypot(w.x, w.z);
+    if (l < 0.35 || this.astray || (!this.bent && this.stuck < 0.12)) return void (this.bent = 0); // what it can slide along does not hold it up
+    if ((this.feel = (this.feel || 0) - dt) <= 0) {
+      this.feel = 0.11 + random() * 0.04;
+      const a = atan2(w.x, w.z),
+        [px, , pz] = this.pos,
+        free = b => {
+          for (let d = 0.5; d < 1.2; d += 0.55) {
+            const x = px + sin(b) * d,
+              z = pz + cos(b) * d,
+              c = World.collide(x, z, this.r, this.zMin || -1e9, this.zMax || 1e9);
+            if (abs(c[0] - x) + abs(c[1] - z) > 0.14) return false;
+          }
+          return true;
+        };
+      let to = 0;
+      if (!free(a)) {
+        const s = this.bent ? sign(this.bent) : this.goes || (random() < 0.5 ? 1 : -1);
+        to = null;
+        for (const q of [s, -s]) for (let o = 0.45; o < 2.7 && to === null; o += 0.35) if (free(a + o * q)) to = o * q;
+        if (to) this.goes = sign(to);
+        this.shy = 5;
+      } else if (this.shy > 0 && this.bent) {
+        this.shy--; // it was behind a corner a moment ago
+        to = this.bent * 0.6;
+      }
+      this.bent = to || 0;
+    }
+    if (!this.bent) return;
+    const s = sin(this.bent),
+      c = cos(this.bent),
+      x = w.x;
+    w.x = x * c + w.z * s;
+    w.z = w.z * c - x * s;
+  }
   // the body follows the mind as fast as its weight allows
   travel(dt) {
+    if (!this.clip && !this.dead) this.around(dt);
     const w = this.want,
       v = this.v,
       sp = this.speed,

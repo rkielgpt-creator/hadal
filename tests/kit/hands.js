@@ -14,18 +14,20 @@
   // ───── the way on foot: a grid of half a metre, only as far as it is asked
   const open = (x, z, r = 0.44) => { if (World.walk(x, z) > -r * 0.55) return false; for (const q of World.blockers(x, z, 1)) if (hypot(q[0] - x, q[1] - z) < q[2] + r) return false; for (const b of G.beacons) if (dist2(b.p, [x, 0, z]) < 0.8 + r) return false; return !G.curtains.some(c => c.closed && segD(x, z, c.p[0] - cos(c.yaw) * c.w, c.p[2] + sin(c.yaw) * c.w, c.p[0] + cos(c.yaw) * c.w, c.p[2] - sin(c.yaw) * c.w) < r + 0.3); };
   H.open = open;
+  // no steeper than somebody can walk (steepest, src/world/levels.js)
+  const steep = (x, z, u, v) => abs(World.height(x, z) - World.height(u, v)) > 0.12 + 0.8 * hypot(u - x, v - z);
   const way = (H.way = (a, b, far = 9000) => {
     const C = 0.5, key = (i, j) => (i + 4096) * 8192 + j + 4096, i0 = round(a[0] / C), j0 = round(a[2] / C), i1 = round(b[0] / C), j1 = round(b[2] / C), g = new Map([[key(i0, j0), 0]]), from = new Map(), heap = [[0, i0, j0]], ok = new Map(); let best = [1e9, i0, j0], n = 0;
     const push = e => { let k = heap.push(e) - 1; while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= e[0]) break; heap[k] = heap[q]; k = q; } heap[k] = e; }, pop = () => { const t = heap[0], e = heap.pop(); if (heap.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[k] = heap[c]; k = c; } heap[k] = e; } return t; };
     const free = (i, j) => { const k = key(i, j); let v = ok.get(k); if (v === undefined) ok.set(k, (v = open(i * C, j * C) || hypot(i - i0, j - j0) < 1.5)); return v; };
     while (heap.length && n++ < far) {
       const [, i, j] = pop(), d = hypot(i - i1, j - j1); if (d < best[0]) best = [d, i, j]; if (d < 1.5) break; const c = g.get(key(i, j));
-      for (const [x, y, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const u = i + x, v = j + y, k = key(u, v); if (!free(u, v) || (x && y && !(free(i + x, j) && free(i, j + y)))) continue; const q = c + w; if (q < (g.get(k) ?? 1e9)) { g.set(k, q); from.set(k, [i, j]); push([q + hypot(u - i1, v - j1), u, v]); } }
+      for (const [x, y, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const u = i + x, v = j + y, k = key(u, v); if (!free(u, v) || (x && y && !(free(i + x, j) && free(i, j + y)))) continue; if (steep(i * C, j * C, u * C, v * C)) continue; const q = c + w; if (q < (g.get(k) ?? 1e9)) { g.set(k, q); from.set(k, [i, j]); push([q + hypot(u - i1, v - j1), u, v]); } }
     }
     const out = []; let k = [best[1], best[2]]; while (k) { out.unshift([k[0] * C, 0, k[1] * C]); k = from.get(key(k[0], k[1])); }
     out.reached = best[0] < 2.5; return out;
   });
-  const clear = (a, b) => { const d = dist2(a, b); for (let t = 0.25; t < d; t += 0.25) if (!open(lerp(a[0], b[0], t / d), lerp(a[2], b[2], t / d), 0.4)) return false; return true; };
+  const clear = (a, b) => { const d = dist2(a, b); let x = a[0], z = a[2]; for (let t = 0.25; t < d; t += 0.25) { const u = lerp(a[0], b[0], t / d), v = lerp(a[2], b[2], t / d); if (!open(u, v, 0.4) || steep(x, z, u, v)) return false; (x = u), (z = v); } return true; };
   // towards a place, looking for the way again once in a while. true when there
   const toward = (H.toward = (to, near = 1, mag = 1) => {
     const at = p().pos; if (dist2(at, to) < near) return walk(0, 0), true;

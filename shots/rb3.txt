@@ -1,0 +1,20 @@
+12 min in 276 s, 13 kinds of room, 0 deaths, 2 times stuck, shoal/play
+{"* room":29,"lock":36,"cast":40,"use Read":7,"layer veil.reading":8,"roll":51,"heavy":110,"flare":85,"turn":14,"atk":227,"* kill":27,"* hurt":39,"heal":37,"* riposte":7,"* sever":10,"use Choose a path":1,"layer veil.directions":1,"blur":9,"pause":8,"layer scr.held":10,"* death":1,"use Light the beacon":2,"* kindle":2,"use Take it up":1,"layer veil.in":2,"* region":1,"use Rest at the beacon":2,"* rest":2,"layer scr.b
+sizes [{"spots":6,"offers":20,"later":1,"foes":6,"surf":8,"trails":8,"flames":185,"actors":13,"cloths":3,"live":1,"Buffer":597,"VertexArray":798,"Shader":166,"Program":82,"Texture":61,"Framebuffer":40,"Renderbuffer":1},{"spots":16,"offers":29,"later":0,"foes":13,"surf":8,"trails":13,"flames":594,"actors":23,"cloths":3,"live":8,"Buffer":1368,"VertexArray":2114,"Shader":172,"Program":85,"Texture":69,"Framebuffer":40,"R
+  18x   173f  eye inside a thing | walk  r 2.59 top 4.9  [shoal shoal.shrine#8 at 43.8,2.4,379.8 t191.8 ]
+  12x   110f  eye inside a thing | fight  r 1.48 top 6.1  [shoal shoal.orrery#2 at 36.2,-0.0,182.4 t56.6 ]
+   3x    23f  the eye jumps | ripo finish  2.07 m  [shoal shoal.orrery#2 at 36.2,-0.0,182.4 t56.5 ]
+   2x     3f  the eye jumps | move finish  1.00 m  [shoal shoal.orrery#2 at 40.5,0.5,181.0 t273.6 ]
+   2x     2f  the hero is out of the picture | roll  0.41,-2.97  [shoal shoal.nave#4 at 7.3,0.0,259.9 t104.4 ]
+   2x     2f  gets stuck on a clear way | shoal  at 3.14,0.08,5.78 to 0.5,0.2,42.9 walk -0.18 speed 5.9 solids  foes  next 2.5,41 2,41.5 1.5,42 1,42.5  [shoal at 3.1,0.1,5.8 t601.6 ]
+   1x     2f  jumps | hero BA  0.39 m in a frame from BA  [shoal shoal.orrery#2 at 33.4,-0.2,182.4 t49.1 ]
+   1x     5f  the eye jumps | L1 finish  1.65 m  [shoal shoal.orrery#2 at 36.6,0.2,182.2 t57.8 ]
+   1x     1f  the hero is out of the picture | L1  -0.04,-1.41  [shoal shoal.nave#4 at 10.3,-0.0,261.0 t113.9 ]
+   1x     1f  jumps | hound die  0.39 m in a frame from attack/snap (it is at 7.4,0.0,258.1)  [shoal shoal.nave#4 at 8.5,0.0,259.2 t137.2 ]
+   1x     1f  the hero is out of the picture | move  -0.19,-1.79  [shoal shoal.nave#4 at 7.3,0.0,260.6 t138.2 ]
+   1x     5f  sunk | hound attack/leap  -0.29 m (it is at 37.4,0.1,177.7)  [shoal shoal.orrery#2 at 39.9,0.5,178.0 t251.3 ]
+   1x     1f  the eye jumps | move  1.92 m  [shoal shoal.orrery#2 at 39.0,0.4,182.0 t273.9 ]
+   1x    29f  eye inside a thing | scene  r 1.1 top 3.2  [shoal at -0.2,0.2,5.6 t664.1 ]
+EYE
+705.902 eye 0.55,2.29,-2.66 yaw -13.05 spin -0.00 d 4.30 side 0.09 climb 0.00 him -1.36,0.32,1.16 move
+exit 0

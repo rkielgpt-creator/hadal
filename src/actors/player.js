@@ -546,6 +546,16 @@ class Player {
         }
     this.pos[0] = nx;
     this.pos[2] = nz;
+    // against a wall he does not go on running: his legs slow down to what he really gets on, and along it he keeps his pace
+    if (this.state === 'move' && dt > 1e-4) {
+      const rx = (nx - this.x0) / dt,
+        rz = (nz - this.z0) / dt,
+        v = this.v;
+      if (hypot(rx, rz) < hypot(v[0], v[1]) * 0.75) {
+        v[0] = damp(v[0], rx, 16, dt);
+        v[1] = damp(v[1], rz, 16, dt);
+      }
+    }
     const g = World.height(nx, nz),
       st = this.state,
       air = st === 'fall' || st === 'PLa';

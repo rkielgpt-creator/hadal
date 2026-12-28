@@ -1,0 +1,14 @@
+8 min in 171 s, 12 kinds of room, 1 deaths, 2 times stuck, vents/play
+{"* room":28,"lock":26,"cast":33,"use Ring Corrow’s bell":1,"layer parley.in":15,"turn":7,"roll":35,"heavy":89,"atk":213,"flare":55,"* riposte":7,"heal":20,"* kill":14,"use Read":3,"layer veil.reading":3,"blur":6,"* sever":7,"pause":4,"layer scr.held":4,"use Choose a path":1,"layer veil.directions":1,"* hurt":20,"* death":1,"use Light the beacon":1,"* kindle":1,"use Rest at the beacon":1,"* rest":1,"layer scr.by":1}
+sizes [{"spots":0,"offers":4,"later":0,"foes":0,"surf":2,"trails":1,"flames":8,"actors":7,"cloths":3,"live":1,"Buffer":362,"VertexArray":301,"Shader":166,"Program":82,"Texture":61,"Framebuffer":40,"Renderbuffer":1},{"spots":2,"offers":10,"later":0,"foes":1,"surf":0,"trails":2,"flames":22,"actors":19,"cloths":3,"live":4,"Buffer":674,"VertexArray":863,"Shader":170,"Program":84,"Texture":73,"Framebuffer":40,"Renderbuffe
+   5x    34f  eye inside a thing | walk  r 1.14 top 2.2  [vents vents.moulds#1 at -3.8,0.0,56.2 t45.1 ]
+   2x     2f  gets stuck on a clear way | vents.tip  at 23.88,3.49,229.09 to 29.3,1.7,223.3 walk -7.59 speed 4.4 solids  foes  next 24,229 24.5,228.5 25,228 25.5,227.5  [vents vents.tip#7 at 23.9,3.5,229.1 t152.3 ]
+   1x     8f  inside something | chorister:tenor attack/pounce  0.19 m deep in a thing of r 0.81 (it is at 30.6,1.7,235.2)  [vents vents.tip#7 at 27.2,3.7,234.6 t155.4 ]
+   1x     1f  jumps | hero H1  0.36 m in a frame from H1  [vents vents.tip#7 at 29.5,3.5,235.4 t163.3 ]
+   1x     5f  jumps | hero roll  0.68 m in a frame from roll  [vents vents.tip#7 at 31.7,3.2,237.4 t169.9 ]
+   1x     1f  sunk | hero roll  -0.23 m  [vents vents.tip#7 at 31.4,3.1,237.3 t170.0 ]
+   1x     1f  eye inside a thing | fight  r 0.5 top 6.6  [vents vents.tip#7 at 33.6,1.6,240.5 t175.5 ]
+   1x    10f  too many | later  68  [vents vents.moulds#1 at -6.2,0.1,60.9 t262.7 ]
+   1x     1f  the hero is out of the picture | castS  0.11,-1.24  [vents vents.tip#7 at 37.3,1.7,232.6 t378.3 ]
+   1x    13f  inside something | hero roll  0.23 m deep in a thing of r 0.81  [vents vents.tip#7 at 30.6,1.7,235.2 t387.2 ]
+exit 0

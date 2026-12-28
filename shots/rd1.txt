@@ -1,0 +1,47 @@
+8 min in 170 s, 13 kinds of room, 0 deaths, 0 times stuck, shoal/play
+{"* room":45,"lock":16,"cast":18,"roll":21,"heavy":41,"turn":9,"use Light the beacon":3,"* kindle":3,"use Rest at the beacon":2,"* rest":2,"layer scr.by":5,"* region":1,"atk":123,"flare":37,"heal":18,"* kill":14,"* sever":6,"* hurt":4,"* riposte":6,"use Read":2,"layer veil.reading":2,"use Choose a path":1,"layer veil.directions":1,"blur":3,"pause":3,"layer scr.held":4,"layer scr.charted":3}
+sizes [{"spots":6,"offers":17,"later":0,"foes":6,"surf":6,"trails":8,"flames":133,"actors":18,"cloths":3,"live":0,"Buffer":641,"VertexArray":810,"Shader":166,"Program":82,"Texture":62,"Framebuffer":40,"Renderbuffer":1,"Sync":-1},{"spots":13,"offers":30,"later":0,"foes":9,"surf":8,"trails":10,"flames":358,"actors":15,"cloths":3,"live":5,"Buffer":1266,"VertexArray":2133,"Shader":168,"Program":83,"Texture":68,"Framebuff
+  10x    55f  eye inside a thing | walk  r 1.59 top 6.1  [shoal shoal.markers#7 at 70.7,0.5,318.9 t135.3 ]
+   7x    87f  the eye jumps | ripo finish  2.25 m  [shoal shoal.terraces#9 at 95.1,0.5,337.8 t150.1 ]
+   6x    13f  eye inside a thing | fight  r 1.59 top 6.1  [shoal shoal.markers#7 at 70.3,0.5,319.0 t134.0 ]
+   3x    52f  the eye jumps | move finish  1.99 m  [shoal shoal.orrery#2 at 36.5,0.2,177.8 t60.9 ]
+   1x     1f  the eye jumps | castW finish  0.75 m  [shoal shoal.orrery#2 at 36.5,0.3,178.1 t61.1 ]
+   1x     1f  the eye jumps | move  1.50 m  [shoal shoal.markers#7 at 69.9,0.5,321.2 t135.8 ]
+   1x     6f  the eye jumps | H1 finish  1.09 m  [shoal shoal.terraces#9 at 95.4,0.5,338.1 t151.5 ]
+   1x     8f  sunk | chorister:tenor open  -0.28 m (it is at 97.0,1.1,339.1)  [shoal shoal.terraces#9 at 95.5,0.5,338.2 t152.4 ]
+   1x     5f  sunk | hero H1  -0.27 m  [shoal shoal.terraces#9 at 96.8,1.0,339.0 t153.4 ]
+   1x     6f  sunk | chorister:treble attack/dart  -0.26 m (it is at 95.9,0.7,339.7)  [shoal shoal.terraces#9 at 92.0,0.5,340.4 t162.0 ]
+   1x     3f  sunk | hero SH  -0.25 m  [shoal shoal.terraces#9 at 96.5,1.0,339.7 t163.8 ]
+   1x     3f  the eye jumps | drink finish  0.81 m  [shoal shoal.terraces#9 at 101.8,1.5,339.3 t168.0 ]
+EYE
+59.314 eye 34.70,2.75,173.09 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.322 eye 34.70,2.76,173.10 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.329 eye 34.70,2.76,173.10 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.337 eye 34.70,2.75,173.10 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.344 eye 34.71,2.76,173.10 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.352 eye 34.71,2.76,173.11 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.360 eye 34.71,2.76,173.11 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.369 eye 34.71,2.76,173.11 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 flare lock chorister:tenor
+59.379 eye 34.66,2.75,173.13 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 ripo rc 0.01 D 4.19 lock chorister:tenor
+59.390 eye 34.48,2.74,173.19 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.00,-0.07,177.23 ripo rc 0.02 D 4.68 lock chorister:tenor
+59.401 eye 34.16,2.72,173.31 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.01,-0.07,177.24 ripo rc 0.03 D 5.10 lock chorister:tenor
+59.413 eye 33.70,2.68,173.53 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.02,-0.07,177.25 ripo rc 0.04 D 5.46 lock chorister:tenor
+59.426 eye 33.11,2.64,173.91 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.03,-0.07,177.26 ripo rc 0.06 D 5.78 lock chorister:tenor
+59.439 eye 32.43,2.58,174.54 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.04,-0.07,177.28 ripo rc 0.07 D 6.05 lock chorister:tenor
+59.454 eye 31.78,2.51,175.49 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.06,-0.06,177.29 ripo rc 0.08 D 6.29 lock chorister:tenor
+59.469 eye 31.30,2.43,176.82 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.08,-0.06,177.31 ripo rc 0.10 D 6.49 lock chorister:tenor
+59.485 eye 31.26,2.33,178.50 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.10,-0.05,177.33 ripo rc 0.12 D 6.67 lock chorister:tenor
+59.501 eye 32.51,2.10,179.92 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.12,-0.05,177.35 ripo rc 0.13 D 6.82 lock chorister:tenor
+59.518 eye 33.67,2.02,181.36 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.14,-0.04,177.37 ripo rc 0.15 D 6.95 lock chorister:tenor
+59.535 eye 35.43,1.93,182.29 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.16,-0.03,177.39 ripo rc 0.17 D 7.07 lock chorister:tenor
+59.551 eye 37.51,1.84,182.45 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.17,-0.03,177.40 ripo rc 0.18 D 7.17 lock chorister:tenor
+59.568 eye 38.92,1.68,180.95 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.18,-0.02,177.41 ripo rc 0.20 D 7.25 lock chorister:tenor
+59.585 eye 39.58,1.57,179.39 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.19,-0.01,177.42 ripo rc 0.22 D 7.33 lock chorister:tenor
+59.601 eye 40.47,1.52,178.15 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.25,-0.00,177.48 ripo rc 0.23 D 7.39 lock chorister:tenor
+59.618 eye 40.86,1.48,176.73 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.32,0.02,177.54 ripo rc 0.25 D 7.45 lock chorister:tenor
+59.635 eye 40.78,1.45,175.35 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.39,0.04,177.61 ripo rc 0.27 D 7.50 lock chorister:tenor
+59.651 eye 40.37,1.43,174.20 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.45,0.07,177.67 ripo rc 0.28 D 7.54 lock chorister:tenor
+59.668 eye 39.84,1.43,173.35 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.50,0.10,177.71 ripo rc 0.30 D 7.58 lock chorister:tenor
+59.669 eye 39.92,1.42,173.19 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.50,0.10,177.72 ripo rc 0.30 D 7.62 lock chorister:tenor
+59.669 eye 39.99,1.42,173.04 yaw 0.34 spin -0.00 d 4.56 side -0.16 climb 0.00 him 36.50,0.10,177.72 ripo rc 0.30 D 7.65 lock chorister:tenor
+exit 0
