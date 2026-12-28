@@ -833,7 +833,7 @@ class Hide {
     this.bruise = def.bruise || [0.62, 0.5, 0.55];
     this.dm = null;
     this.gone = null;
-    this.k = this.k2 = 0;
+    this.k = this.k2 = this.k4 = 0;
     this.v0 = 1e9;
     this.v1 = 0;
   }
@@ -885,10 +885,12 @@ class Hide {
     if (this.open !== undefined && Program.cur.u.uGV) Program.cur.set('uGV', lod ? 0 : this.open); // (from far off there are no troughs to look into)
     if (this.k) {
       // something has come off: its own list of triangles
-      const l = lod && this.k2;
+      const l = lod && this.k2,
+        far = l && lod > 1 && this.k4,
+        k = far || (l ? this.k2 : this.k);
       gl.bindVertexArray(l ? this.cut2 : this.cut);
-      Mesh.tris += (l ? this.k2 : this.k) / 3;
-      gl.drawElements(gl.TRIANGLES, l ? this.k2 : this.k, this.mesh.itype, 0);
+      Mesh.tris += k / 3;
+      gl.drawElements(gl.TRIANGLES, k, this.mesh.itype, far ? this.k2 * (this.mesh.itype === gl.UNSIGNED_INT ? 4 : 2) : 0);
       if (lod > 2) return; // a shadow and the mirror do without the inside of a stump
       if (this.extra) this.open_();
       return;
@@ -3856,7 +3858,7 @@ const Gore = {
     Wounds.cap = [8, 12, 16][R.q];
     Spill.cap = [160, 320, 640][R.q];
     Spill.q = [0.55, 0.85, 1.25][R.q];
-    Debris.maxPieces = [6, 10, 18][R.q];
+    Debris.maxPieces = [6, 9, 18][R.q];
     Debris.cap = [50, 100, 160][R.q];
     Spill.init();
     Stains.init();
@@ -3973,7 +3975,8 @@ const Gore = {
     GoreHero.step(dt);
     // the white flash of a hit would hide the wound at the very moment it opens
     for (const h of Wounds.hides) if (h.on && h.act.flash) h.act.flash[3] *= 0.3;
-    for (const q of Debris.pieces) R.actors.push(q.act);
+    const eye = G.lastCam ? G.lastCam.pos : G.player && G.player.pos;
+    for (const q of Debris.pieces) if (q.r > 0.16 || !eye || dist2(q.x, eye) < 11) R.actors.push(q.act); // (a scrap far off is a point)
     const p = G.focus || (G.player && G.player.pos);
     if (p) Stains.flush(p[0], p[2], p[1]);
   },

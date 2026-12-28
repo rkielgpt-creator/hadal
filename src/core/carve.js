@@ -874,14 +874,21 @@ const Carve = {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, a, gl.DYNAMIC_DRAW, 0, max(3, k));
     h.k = max(3, k);
     if (d.k2) {
-      // on a phone the second list is only for its shadow, its mirror picture and far away, and those a whole body leaves to its far version (R.casts)
+      // the coarse version, and on a phone behind it in the same list the one for far away, that throws its shadow and is its mirror picture (R.casts)
       const o = R.q < 2 && d.k4 ? d.k2 + (d.k3 || 0) : 0,
-        // (what is known of untouched stretches is known of the coarse list: the far one, a few thousand corners, is gone through whole)
-        [b, k2] = o ? this.left(d.ix2.subarray(o, o + d.k4), d.k4, gone, this.all_ || (this.all_ = new Uint8Array(4096).fill(1))) : this.left(d.ix2, d.k2, gone, h.was[1]);
+        [b, k2] = this.left(d.ix2, d.k2, gone, h.was[1]),
+        w = b.BYTES_PER_ELEMENT;
+      h.k2 = max(3, k2);
       gl.bindVertexArray(h.cut2);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, h.cutB2);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b, gl.DYNAMIC_DRAW, 0, max(3, k2));
-      h.k2 = max(3, k2);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (h.k2 + (o ? d.k4 : 0)) * w, gl.DYNAMIC_DRAW);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, b, 0, h.k2);
+      if (o) {
+        // (what is known of untouched stretches is known of the coarse list: the far one, a few thousand corners, is gone through whole)
+        const [e, k4] = this.left(d.ix2.subarray(o, o + d.k4), d.k4, gone, this.all_ || (this.all_ = new Uint8Array(4096).fill(1)));
+        h.k4 = max(3, k4);
+        gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, h.k2 * w, e, 0, h.k4);
+      }
     }
     gl.bindVertexArray(null);
   },
