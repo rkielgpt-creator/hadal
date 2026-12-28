@@ -63,10 +63,9 @@ const Climbs = {
       L.n.flags[L.id] = 1;
       this.unfold(L);
       const q = [L.x, L.y1, L.z];
-      Snd.play('chainPour', { p: q, v: 0.7 });
-      Snd.play('hitWood', { p: q, r: 0.9 });
+      Snd.play('ladderDown', { p: q });
       G.after(0.32, () => {
-        Impact.land([L.x, L.y0, L.z], 1.6, { snd: 'thudWood' });
+        Impact.land([L.x, L.y0, L.z], 1.6, {});
         G.shake(0.2);
       });
       Bus.emit('shortcut', { node: L.n, p: q });
@@ -89,7 +88,7 @@ const Climbs = {
     if (T.to === to && T.v) return;
     T.to = to;
     T.off = false;
-    Snd.play('chainPour', { p: [T.x, T.y + 1, T.z], v: 0.8, r: 0.8 });
+    Snd.play('liftStop', { p: [T.x, T.y + 1, T.z], v: 0.7, r: 1.1 });
     G.shake(0.12);
   },
   place(T) {
@@ -125,14 +124,15 @@ const Climbs = {
       const rides = b => abs(b.pos[1] - T.y + dy) < 0.6 && dkIn(T.q.e, b.pos[0], b.pos[2]);
       if (here || rides(p)) (p.pos[1] += dy), (p.floor = T.y);
       for (const f of G.foes) if (!f.airs && rides(f)) f.pos[1] += dy;
-      Snd.run(T, 'chainRun', [T.x, T.y + 1.5, T.z], 0.35 + abs(v) * 0.12, 0.62 + abs(v) * 0.06);
+      Snd.run(T, 'liftRun', [T.x, T.y + 1.5, T.z], 0.4 + abs(v) * 0.2, 0.74 + abs(v) * 0.1);
       if (T.y === goal || abs(goal - T.y) < 1e-4) {
         T.y = goal;
         T.v = 0;
         T.at = T.to;
         T.n.flags[T.id] = T.at;
         this.place(T);
-        Impact.land([T.x, T.y, T.z], 1.4, { snd: 'thudWood', still: true });
+        Snd.play('liftStop', { p: [T.x, T.y, T.z] });
+        G.shake(0.12);
         Chase.forget();
       }
     }

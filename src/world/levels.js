@@ -294,7 +294,7 @@ Object.assign(World, {
     w.gone = true;
     const p = [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2 + w.h * 0.6, (w.z0 + w.z1) / 2];
     Bus.emit('rail', { w, p, n, by });
-    Snd.play('hitWood', { p, v: 0.9, r: rnd(0.85, 1.05) });
+    Snd.play(w.d.mat === 'iron' ? 'gougeMetal' : 'woodSplit', { p, v: 0.8, r: rnd(1, 1.25) });
     FX.dust(p, 6, 0.4);
     this.part(w.d.all, w.part, false);
     if (w.d.node) ((w.d.node.flags = w.d.node.flags || {})['w' + w.id] = 1);
@@ -304,12 +304,14 @@ Object.assign(World, {
 
   // a piece of the mesh of a node's decks comes or goes
   part(D, i, on) {
-    const p = D && D.parts[i], m = D && D.skin;
+    const p = D && D.parts[i], m = p && D.skins && D.skins[p.m];
     if (!p || !m || i === undefined || !p.off === !!on) return;
     p.off = on ? 0 : 1;
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
-    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, p.r[0] * p.ix.BYTES_PER_ELEMENT, on ? p.ix : new p.ix.constructor(p.ix.length));
+    const T = m.itype === gl.UNSIGNED_INT ? Uint32Array : Uint16Array;
+    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, p.r[0] * T.BYTES_PER_ELEMENT, on ? p.ix : new T(p.r[1]));
+    if (p.f && p.f[1] && m.ib2) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib2), gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, p.f[0] * T.BYTES_PER_ELEMENT, new T(p.f[1]));
     R.shadowsChanged(0.2);
   },
   // ───── the decks of a node come and go with its ground
@@ -320,6 +322,9 @@ Object.assign(World, {
     for (const q of D.plates) (q.d = D.list[q.k]), this.file(q, q.b, 'plates');
     D.walls.forEach((w, i) => (w.id = i));
     Climbs.put(L.n, D);
+    Collapse.put(L.n, D);
+    // rails that had been broken before
+    for (const w of D.walls) if (L.n.flags && L.n.flags['w' + w.id]) (w.gone = true), this.part(D, w.part, false);
     for (const w of D.walls) (w.d = D.list[w.k]), this.file(w, [min(w.x0, w.x1), min(w.z0, w.z1), max(w.x0, w.x1), max(w.z0, w.z1)], 'walls');
   },
   file(q, b, list) {
@@ -347,6 +352,7 @@ Object.assign(World, {
     const D = L.r.decks;
     if (!D) return;
     Climbs.take(L.n, D);
+    Collapse.take(L.n, D);
     for (const q of D.plates) this.unfile(q, 'plates');
     for (const w of D.walls) this.unfile(w, 'walls');
   },
