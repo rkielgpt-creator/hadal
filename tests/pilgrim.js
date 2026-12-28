@@ -31,6 +31,7 @@ const field = (V, goal, shut) => {
 // one piece of the country: its mains in order, then the way out
 const piece = (j = k) => {
   const F = M.form(road[j]); if (!F) return null;
+  F.mend(); // the steps that were cut where there was no way out
   const V = new Survey(F), L = F.places.filter(q => q.main !== undefined).sort((a, b) => a.main - b.main).map(q => ({ x: q.x, z: q.z, y: q.y, name: q.tpl, r: Math.min(4, (q.r || 6) * 0.5) }));
   if (F.out) L.push({ x: F.out.x, z: F.out.z, y: F.out.y, name: 'the way out', r: 3 });
   return { F, V, L, i: 0, t0: t, f: null, off: 0, ladder: new Map((V.extra || []).map(e => [e.join(), e])) };

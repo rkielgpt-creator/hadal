@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.88, half: 0.51, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 0.88, half: 0.51, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, air: 2.1 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
 class Survey {
   constructor(F) {
     const L = F.L, c = L.cells[F.cell], poly = Lay.poly(L, c), B = 5; // and a few steps into the neighbours' land
@@ -73,9 +73,16 @@ class Survey {
       const i = c % w, h = y[c];
       S[c] = max(i ? h - y[c - 1] || 0 : 0, i < w - 1 ? h - y[c + 1] || 0 : 0, c >= w ? h - y[c - w] || 0 : 0, c + w < N ? h - y[c + w] || 0 : 0) > SV.steep ? 1 : 0;
     }
+    // Where another floor lies too close above one, nobody gets through: two stairs that cross are two dead ends
+    const low = (this.low = new Uint8Array(M));
+    if (M > N)
+      for (let c = 0; c < N; c++) {
+        if (this.next[c] < 0) continue;
+        for (let n = c; n >= 0; n = this.next[n]) for (let k = c; k >= 0; k = this.next[k]) if (y[k] > y[n] + 0.06 && y[k] < y[n] + SV.air) low[n] = 1;
+      }
     for (let n = 0; n < M; n++) {
       const c = this.where(n), i = c % w, j = (c - i) / w, h = y[n];
-      if (!(h > SV.sunk)) continue;
+      if (!(h > SV.sunk) || low[n]) continue;
       for (let k = 0; k < 8; k++) {
         const a = DX8[k], b = DZ8[k], up = SV.up * (a && b ? 1.414 : 1);
         let u = i, v = j, from = h, at = -1;
@@ -97,7 +104,7 @@ class Survey {
           from = y[q];
           if (!(q < N && S[q] && from > SV.sunk)) break; // else it is still falling along a face
         }
-        if (at < 0) continue;
+        if (at < 0 || low[at]) continue;
         const f = h - y[at];
         to[n * 8 + k] = at;
         fall[n * 8 + k] = f > up ? f : 0;
