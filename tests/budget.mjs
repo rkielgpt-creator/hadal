@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { weigh } from './size.mjs';
 const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.indexOf('--' + k), 1).length > 0,
   opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
 const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
@@ -126,6 +127,9 @@ if (!report) {
     const v = k === 'js' ? r.js.map(x => usual(r, x)) : r[k];
     lim.forEach((l, i) => { if (v[i] > l) { bad++; console.log(`${r.scene}: ${k} ${i ? (k === 'js' ? 'in one picture of a hundred' : 'at most') : k === 'js' ? 'usually' : 'on average'} ${v[i] < 100 ? v[i].toFixed(1) : Math.round(v[i])}, the limit is ${l}`); } });
   }
+  const { line, over } = weigh();
+  console.log([line, ...over].join('\n'));
+  bad += over.length;
   console.log(bad ? 'over budget' : 'within budget');
 }
 process.exit(bad && !report ? 1 : 0);

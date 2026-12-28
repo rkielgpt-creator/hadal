@@ -103,5 +103,7 @@ assert 'src="' not in one.split('<script type="text/plain"')[0] and 'href="css' 
 open(f'{S}/Hadal.html','w').write(one);print('one file %.2f MB'%(os.path.getsize(f'{S}/Hadal.html')/1e6))
 # the light versions of the meshes have to come out of the packs that travel as they went in
 subprocess.run(['node',R+'/tests/thin.mjs'],check=True)
+# what a phone fetches of it keeps within its limits
+subprocess.run(['node',R+'/tests/size.mjs'],check=True)
 tot=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(D) for f in fs)
 print('packs',' '.join(f'{n} {sum(v for k,v in size.items() if k.startswith("data/"+key(n)+"."))/1e6:.2f}' for n in PACKS),'|',' '.join(f'{d} {sum(v for k,v in size.items() if k.startswith(d+"/"))/1e6:.2f}' for d in CARRY));print('files',sum(len(f) for _,_,f in os.walk(D)),'total %.2f MB'%(tot/1e6))

@@ -118,4 +118,6 @@ for f in sorted(os.listdir(WEB+'/pages')) if os.path.isdir(WEB+'/pages') else []
     b=rd(f'{WEB}/pages/{f}');put(f,b.replace('{SITE}',SITE).replace('{VERSION}',now['version']).replace('{DATE}',now['date']))
 for f in ('README.md','CREDITS.md'):
     if os.path.exists(f'{R}/{f}'):put(f,rd(f'{R}/{f}'))
-print(f'release {now["version"]} (build {build}, {V}): {len(files)} files, {info["size"]/1e6:.1f} MB, {info["wire"]/1e6:.1f} MB on the wire'+(f', and {sum(t[2] for t in rich.values())/1e6:.1f} MB of whole pictures for Rich' if rich else '')+(f'; one file {len(one)/1e6:.1f} MB' if one else '')+f'; online: {", ".join(sorted(os.listdir(O+"/v"),key=number,reverse=True))}')
+# a phone leaves out the halves it has pressed, and the takes it never opens (src/sys/update.js, list)
+phone=sum(t[2] for p,t in {**table,**pressed}.items() if p.replace('.half.bin','.astc.bin') not in pressed or p in pressed)-sum(t[2] for p,t in table.items() if p.startswith('audio/rest_'))
+print(f'release {now["version"]} (build {build}, {V}): {len(files)} files, a phone fetches {phone/1e6:.1f} MB; {info["size"]/1e6:.1f} MB, {info["wire"]/1e6:.1f} MB on the wire'+(f', and {sum(t[2] for t in rich.values())/1e6:.1f} MB of whole pictures for Rich' if rich else '')+(f'; one file {len(one)/1e6:.1f} MB' if one else '')+f'; online: {", ".join(sorted(os.listdir(O+"/v"),key=number,reverse=True))}')

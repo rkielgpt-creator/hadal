@@ -1,4 +1,11 @@
 {
+ "size": {
+  "all": 71,
+  "skins": 21.5,
+  "sounds": 34.2,
+  "models": 15,
+  "scripts": 2.1
+ },
  "walk": {
   "main": [
    174000,
