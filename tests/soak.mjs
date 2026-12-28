@@ -119,6 +119,7 @@ for (const region of want) {
   console.log('  ' + did.join(' ').slice(0, 700));
   if (sweeps[region]) { const g = sweeps[region].sort((a, b) => b[0] - a[0]), full = g.filter(x => x[1] === 'full'); console.log(`  collected ${g.length} times, ${full.length} of them everything; half of them under ${g[g.length >> 1][0].toFixed(1)} ms, longest ${g.slice(0, 6).map(x => x[0].toFixed(1) + (x[1] === 'full' ? ' (all)' : '')).join(', ')} ms\n  at pictures ${g.slice().sort((a, b) => a[2] - b[2]).map(x => '#' + x[2] + (x[1] === 'full' ? ' all' : '')).join(', ').slice(0, 900)}`); }
   if (wk) console.log('  its process, MB as it went: ' + held.join(' '));
+  console.log('  sounds ' + (await page.evaluate(() => `asked for ${SOAK_SOUND.plays} times, unfolded ${SOAK_SOUND.n} (${SOAK_SOUND.mb.toFixed(0)} MB); lying open ${Object.keys(Snd.buf).length}`)));
   if (did[1]) bad++;
   if (arrays) { const a = await page.evaluate(() => [SOAK_ARRAYS.n, SOAK_ARRAYS.bytes, [...SOAK_ARRAYS.by].sort((x, y) => y[1][1] + y[1][0] * 100 - x[1][1] - x[1][0] * 100).slice(0, 45)]); console.log(`  typed arrays: ${(a[0] / F.length).toFixed(1)} and ${(a[1] / 1024 / F.length).toFixed(1)} KB a picture\n` + a[2].map(([k, [n, b]]) => `    ${(b / 1024 / F.length).toFixed(2)} KB, ${(n / F.length).toFixed(2)} of them  ${k}`).join('\n')); }
   if (n(limit)) bad++;
@@ -260,6 +261,7 @@ async function START(o) {
   if (o.region === 'shoal') { G.kindle(G.beacons.find(b => b.id === 'shoal.first')); await G.followCurrent(); } else if (!(await G.travel(o.region, { land: true, seed: o.seed }))) throw Error('no way to ' + o.region);
   await App.follow;
   Work.add(Stuff.ready(), 2); // (as at the title of the real game)
+  { const d = Snd.decode, by = (window.SOAK_SOUND = { n: 0, mb: 0, top: {} }), name = Snd.unfold; Snd.decode = function (...a) { return d.apply(this, a).then(b => { if (b) by.n++, (by.mb += (b.length * b.numberOfChannels * 4) / 1048576); return b; }); }; const play = Snd.play_; Snd.play_ = function (n, o) { by.plays = (by.plays || 0) + 1; return play.call(this, n, o); }; }
   await settle();
   const pace = () => { const t = performance.now(), F = new Float32Array(3000); let s = 0; for (let k = 0; k < 900; k++) for (let i = 0; i < 3000; i++) { F[i] = F[i] * 0.97 + Math.sqrt(i + k) * 0.1; s += F[i] > 5 ? 1 : 0.5; } return performance.now() - t + s * 1e-12; };
   for (let i = 0; i < 4; i++) pace();
