@@ -741,23 +741,34 @@ class FencerLight {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix.subarray(0, max(3, this.k)), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
   }
-  // which vertex of the body lies under each of these: the one with the same place in the picture
+  // which corner of the body lies under each of these: the nearest one as he stands in his first pose. (The place in the picture told it before, but the light body of a phone
+  // has lost many of those corners: one in six was told another, and where an arm had been cut off, bits of its light stayed hanging in the water)
   under(h) {
     const m = this.mesh;
     if (m.under) return m.under;
-    const key = (u, i) => (u[i * 2] << 16) | (u[i * 2 + 1] & 65535),
-      at = (h.mesh.at = h.mesh.at || new Map());
-    if (!at.size) for (let i = 0, u = h.mesh.cpu.uv; i < h.mesh.n; i++) at.set(key(u, i), i);
-    // the light body of a phone (sys/thin.js) may have lost that very one: then the nearest in the picture
-    const u = h.mesh.cpu.uv, U = m.cpu.uv, near = i => {
-      let b = 0, best = 1e18;
-      for (let j = 0; j < h.mesh.n; j++) {
-        const x = u[j * 2] - U[i * 2], y = u[j * 2 + 1] - U[i * 2 + 1], d = x * x + y * y;
-        if (d < best) (best = d), (b = j);
+    const d = m.cpu, u = new Uint16Array(d.ab), st = d.st >> 1, k = d.ext / 65535, P = h.an.pos, S = 0.05,
+      cells = (h.mesh.cells = h.mesh.cells || new Map()), key = (x, y, z) => (floor(x / S) + 64) * 16384 + (floor(y / S) + 64) * 128 + floor(z / S) + 64;
+    if (!cells.size)
+      for (let i = 0; i < h.an.n; i++) {
+        const c = key(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), l = cells.get(c);
+        l ? l.push(i) : cells.set(c, [i]);
       }
-      return b;
-    };
-    return (m.under = Uint32Array.from({ length: m.n }, (_, i) => at.get(key(U, i)) ?? near(i)));
+    m.under = new Uint32Array(m.n);
+    for (let i = 0; i < m.n; i++) {
+      const x = d.lo[0] + u[i * st] * k, y = d.lo[1] + u[i * st + 1] * k, z = d.lo[2] + u[i * st + 2] * k;
+      let b = 0, best = 1e9;
+      for (let r = 1; r < 5 && best > (r - 1) * S * (r - 1) * S; r++)
+        for (let a = -r; a <= r; a++) for (let e = -r; e <= r; e++) for (let c = -r; c <= r; c++) {
+          if (r > 1 && max(abs(a), abs(e), abs(c)) < r) continue; // looked into before
+          const l = cells.get(key(x + a * S, y + e * S, z + c * S));
+          if (l) for (const v of l) {
+            const q = (P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2 + (P[v * 3 + 2] - z) ** 2;
+            if (q < best) (best = q), (b = v);
+          }
+        }
+      m.under[i] = b;
+    }
+    return m.under;
   }
   free() {
     if (this.vao) gl.deleteVertexArray(this.vao);
@@ -1417,6 +1428,8 @@ class Fencer extends Walker {
     for (const b of this.bits) if (b.t < 4) this.twitch(b, dt);
     if (this.tug) this.pull(dt);
     if (this.hat && !Wounds.blows.some(b => b.on && b.foe === this)) this.doff(this.hat);
+    // what lies under his light is worked out before he can lose a limb, one mesh a picture
+    if (this.hides && this.hides.length && this.known !== 5) (this.known = this.known || 0), this.bands[this.known++].wnd.under(this.hides[0]);
     if (this.fall.on && !this.lost.hat && this.rig.P[5][1] < World.height(this.pos[0], this.pos[2]) + 0.26) this.doff([this.push[0] * 2, 1, this.push[1] * 2]);
     // the veil comes down slowly and goes up at once
     const hid = !this.dead && !this.crawling && !this.fall.on && this.shown <= 0 && w.to === 0 && (S === 'calm' || S === 'wary' || S === 'fight' || (S === 'attack' && this.clip && this.clip.ink)) && !G.player.dead;
