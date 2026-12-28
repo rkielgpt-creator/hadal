@@ -76,10 +76,10 @@ const WTH_EASE = WTH.pose(WTH_ALL),
   // sideways, with the horn
   K('gore', 1.6, [
     [0, all],
-    [0.35, { ...all, turn: [-46, -20], neck: [48, 34, 14], roll: -6 }],
-    [0.52, { ...all, turn: [-54, -26], neck: [52, 36, 12], roll: -8 }],
-    [0.72, { ...all, turn: [50, 26], neck: [36, 16, 20], roll: 8 }],
-    [0.9, { ...all, turn: [54, 24], neck: [20, 8, 24], roll: 6 }],
+    [0.35, { ...all, y: -0.4, pitch: 20, turn: [-46, -20], neck: [56, 40, 10], roll: -6 }],
+    [0.52, { ...all, y: -0.5, pitch: 24, turn: [-54, -26], neck: [62, 44, 6], roll: -8 }],
+    [0.72, { ...all, y: -0.42, pitch: 20, turn: [50, 26], neck: [52, 32, 14], roll: 8 }],
+    [0.92, { ...all, y: -0.2, pitch: 8, turn: [54, 24], neck: [22, 8, 24], roll: 6 }],
     [1.6, all],
   ], { root: [[0, 0], [0.52, -0.1], [0.74, 1.1], [1.6, 1.2]], reach: 1.5, hit: [[0.54, 0.78]], dmg: 13, kind: 'light', parry: true, horns: true, peak: 0.5, release: 0.54, track: 1.6, hold: 0.25, swing: 'wetherToss', met: 'metWood',
     use: { near: 0, far: 3.4, arc: 0.8, w: 1.2, cost: 12, cool: 2, tags: ['opener', 'answer'] }, next: { gore: 0.3, rear: 0.3 }, link: 1.05 });

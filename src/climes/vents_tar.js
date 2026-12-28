@@ -5,6 +5,7 @@
     region: 'vents',
     name: 'The Black Dunes',
     packs: ['clm_tar'],
+    folk: { plank: 2, stone: 0.4, rope: 0.4, hull: 0.1, iron: 2.6 },
     fits: q => (q.hi - q.lo < 6 ? 1.5 : 0.6),
     forms: { open: 3, bowl: 1.6, shelves: 1.2, ridge: 1.2, skerries: 1, viaduct: 0.8, sink: 0.6, gorge: 0.5, stack: 0.4, warren: 0.05 },
     relief(F, R) {

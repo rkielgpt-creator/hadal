@@ -22,8 +22,8 @@ const Inside = {
   },
   nacre(T, h, n) {
     G.after(0.12, () => {
-      FX.embers(h.p, 14, 1.1, [0.5, 1.3, 1.35]);
-      Growth.earn(n);
+      FX.embers(h.p, 8, 1.1, [0.5, 1.3, 1.35]);
+      Finds.pearls(h.p, Growth.earn(n), 0.15);
     });
   },
 };
