@@ -3043,7 +3043,7 @@ const Tissue = {
     this.later.push(this.rehearse(h));
   },
   *rehearse(h) {
-    Skeleton.of(h);
+    yield* Skeleton.ahead(h);
     yield;
     if (h.line < 0 || this.tried > 2) return;
     const an = h.an,

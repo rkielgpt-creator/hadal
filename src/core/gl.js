@@ -23,6 +23,13 @@ function initGL(canvas) {
   caps.dbi = gl.getExtension('OES_draw_buffers_indexed'); // a write mask for one colour output alone (R.addUp)
   if (caps.dbi && !caps.dbi.colorMaskiOES) caps.dbi = null;
   caps.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced']) {
+    const f = gl[k];
+    gl[k] = (a, b, c, d, e) => {
+      Program.flush();
+      f.call(gl, a, b, c, d, e);
+    };
+  }
   // A flat varying takes its value from the last corner of a triangle unless told otherwise. Metal knows only the first: there every single draw had its
   // indices turned round by a program of the driver's own. All three corners of ours agree, so the first will do
   const turn = gl.getExtension('WEBGL_provoking_vertex');
@@ -37,18 +44,41 @@ const GLSL_HEAD =
 class Program {
   constructor(name, vs, fs, defs = '') {
     this.name = name;
+    Program.by[name] = this;
     const d = defs
       ? defs
           .split(' ')
           .map(x => '#define ' + x.replace('=', ' ') + '\n')
           .join('')
       : '';
+    // Every small uniform of a program goes into one array of fours (Program.flush): a draw then tells the card all that has changed in one call, not in eight
+    const pack = (this.pack = {}), size = { float: 1, int: 1, bool: 1, vec2: 2, vec3: 3, vec4: 4, mat4: 16 };
+    let own = (vs + '\n' + fs).replaceAll('uniform vec3 uLo;uniform float uExt;', 'uniform vec4 uBox;');
+    if (own.includes(Shared.glsl)) own = own.replaceAll(Shared.glsl, '').replace(Shared.own, '');
+    const names = [...own.matchAll(Program.SMALL)].filter((m, i, l) => m[2] !== 'uCut' && l.findIndex(q => q[2] === m[2]) === i).sort((a, b) => size[b[1]] - size[a[1]]);
+    let rows = 0, defs_ = '';
+    const room = []; // [row, floats still free in it]
+    for (const [, t, k] of names) {
+      const n = size[t];
+      let r, c = 0;
+      if (n > 4) (r = rows), (rows += 4);
+      else {
+        const q = room.find(q => q[1] >= n);
+        if (q) (r = q[0]), (c = 4 - q[1]), (q[1] -= n);
+        else room.push([(r = rows++), 4 - n]);
+      }
+      const at = `uPack[${r}].` + 'xyzw'.slice(c, c + n);
+      defs_ += `#define ${k} ` + (n > 4 ? `mat4(uPack[${r}],uPack[${r + 1}],uPack[${r + 2}],uPack[${r + 3}])` : t === 'int' ? `int(${at})` : t === 'bool' ? `(${at}!=0.)` : `(${at})`) + '\n';
+      pack[k] = [r * 4 + c, n];
+    }
+    const packed = rows ? `uniform vec4 uPack[${rows}];\n${defs_}` : '';
     const shares = (vs + fs).includes(Shared.glsl);
     const mk = (t, s) => {
       const o = gl.createShader(t);
       // where one half brings the shared block (GLSL_COMMON), nothing in it may be declared again, in either
       if (shares && (s.includes(Shared.glsl) || s.search(Shared.own) >= 0)) s = Shared.glsl + s.replace(Shared.glsl, '').replace(Shared.own, '');
       s = s.replace('uniform vec3 uLo;uniform float uExt;', 'uniform vec4 uBox;\n#define uLo uBox.xyz\n#define uExt uBox.w\n'); // where a mesh lies and how large it is: told once for every draw, not twice (R.mesh)
+      if (packed) s = packed + s.replace(Program.SMALL, (all, _, k) => (k in pack ? '' : all));
       gl.shaderSource(o, GLSL_HEAD + d + s);
       gl.compileShader(o);
       return o;
@@ -94,13 +124,45 @@ class Program {
       // call uploads it without asking the context for its constants at every set.
       const t = a.type,
         kind = t === gl.FLOAT ? 1 : t === gl.FLOAT_VEC2 ? 2 : t === gl.FLOAT_VEC3 ? 3 : t === gl.FLOAT_VEC4 ? 4 : t === gl.FLOAT_MAT4 ? 5 : t === gl.INT || t === gl.BOOL ? 6 : t === gl.UNSIGNED_INT_VEC4 ? 7 : 0;
-      this.u[k] = { l, t, n: a.size, kind, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null };
+      if (k === 'uPack') {
+        this.packAt = l;
+        this.A = new Float32Array(a.size * 4);
+        continue;
+      }
+      this.u[k] = { l, t, n: a.size, kind, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null, at: -1 };
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
         const slot = Program.fixed[k] ?? unit++;
         gl.uniform1i(l, slot);
         this.u[k].slot = this.tex[k] = slot;
       }
     }
+    // (a driver may cut the array short behind the last one that is really read)
+    if (this.A) for (const k in this.pack) if (this.pack[k][0] < this.A.length) this.u[k] = { l: null, t: 0, n: this.pack[k][1], kind: 9, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null, at: this.pack[k][0] };
+    return this;
+  }
+  // a small uniform: into the array, and sent before the next draw if it is another number than before
+  put(u, v, y, z, w) {
+    const A = this.A, o = u.at, n = min(u.n, A.length - o);
+    if (typeof v === 'number' || typeof v === 'boolean') {
+      const a = fround(+v);
+      if (A[o] !== a) (A[o] = a), (this.dirty = true);
+      if (n > 1 && y !== undefined) {
+        const b = fround(y);
+        if (A[o + 1] !== b) (A[o + 1] = b), (this.dirty = true);
+        if (n > 2 && z !== undefined) {
+          const c = fround(z);
+          if (A[o + 2] !== c) (A[o + 2] = c), (this.dirty = true);
+          if (n > 3 && w !== undefined) {
+            const d = fround(w);
+            if (A[o + 3] !== d) (A[o + 3] = d), (this.dirty = true);
+          }
+        }
+      }
+    } else
+      for (let i = 0; i < n; i++) {
+        const a = fround(v[i]);
+        if (A[o + i] !== a) (A[o + i] = a), (this.dirty = true);
+      }
     return this;
   }
   use() {
@@ -114,6 +176,7 @@ class Program {
   set(k, v, y, z, w) {
     const u = this.u[k];
     if (!u) return this;
+    if (u.at >= 0) return this.put(u, v, y, z, w);
     if (u.slot !== undefined) {
       // All binds outside Program use the dedicated upload unit.
       if (Program.bound[u.slot] !== v.t) {
@@ -172,6 +235,17 @@ class Program {
     return this;
   }
 }
+Program.by = {}; // name → the program, whoever keeps it (core/warm.js)
+// float, vec2 … mat4 that stand alone (arrays and samplers stay what they are)
+Program.SMALL = /uniform\s+(?:highp\s+|mediump\s+)?(float|int|bool|vec2|vec3|vec4|mat4)\s+(\w+)\s*;/g;
+// what was set since the last draw goes to the card. Every draw call does this by itself (initGL)
+Program.flush = () => {
+  const p = Program.cur;
+  if (p && p.dirty) {
+    p.dirty = false;
+    gl.uniform4fv(p.packAt, p.A);
+  }
+};
 Program.cur = null;
 Program.bound = [];
 Program.fixed = Object.fromEntries(['uCau', 'uVis', 'uVis2', 'uShS', 'uShS2', 'uShD', 'uDet', 'uGlow',
@@ -637,6 +711,7 @@ class Mesh {
     gl.bindVertexArray(this.vao);
     Mesh.tris += tris;
     Mesh.calls++;
+    Program.flush();
     if (caps.multi) caps.multi.multiDrawElementsWEBGL(gl.TRIANGLES, C, 0, this.itype, O, 0, n);
     else for (let i = 0; i < n; i++) gl.drawElements(gl.TRIANGLES, C[i], this.itype, O[i]);
   }

@@ -11,7 +11,7 @@ How it measures: it notes down every WebGL call that two pictures make, then pla
 | Line | What it says |
 |---|---|
 | `start` | how long until the programs were built, the files unpacked, the title drawn |
-| `first use` | a driver builds a program to order when it is first drawn with. Summed over all programs: stutter, wherever it is not behind the loading page |
+| `programs warmed`, `first use` | a driver builds a program to order when it is first drawn with. How long that took behind the loading page (core/warm.js), and how much of it was left for later: that part is stutter |
 | `script … + drawing …, then waited` | in play, one picture after another: the game's own script, the script that sends the picture, and the wait for the card afterwards; the worst single picture in brackets |
 | `picture` | the whole picture at full speed, at first and at last (more at last: the phone is slowing itself down from heat); at half the pixels; with every pixel left out but all shapes drawn; with one triangle for every draw (what asking alone costs) |
 | `without` | what each pass costs: mirror (the picture in the water), shadow (moving things), haze (light in the water), glow, history (adding up of pictures), sprites, grade (colour and sharpening), ripple |

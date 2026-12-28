@@ -4,6 +4,7 @@
 // writes it, and the same test says when a new one is missing). Here each is drawn once, three vertices into a picture of four by four pixels, behind the title.
 const Warm = {
   done: new Set(),
+  busy: false,
   targets: new Map(),
   vaos: new Map(),
   left: null,
@@ -59,7 +60,7 @@ const Warm = {
     for (const k in p.u) if (p.u[k].slot !== undefined && any[p.u[k].t]) p.set(k, any[p.u[k].t]);
   },
   one([name, tar, lay, blend, mask, mode]) {
-    const p = R.P[name];
+    const p = Program.by[name];
     if (!p) return false;
     const T = this.target(tar);
     if (!T.ok) return true;
@@ -99,6 +100,7 @@ const Warm = {
     if (!this.left) this.left = WARM_LIST.filter(r => !this.done.has(r));
     const end = performance.now() + ms, wait = [];
     let n = 0;
+    this.busy = true;
     R.share(R.cam.pos);
     while (this.left.length && performance.now() < end) {
       const r = this.left.shift();
@@ -107,12 +109,13 @@ const Warm = {
       if (++n % 3 === 0) gl.getError();
     }
     this.rest();
+    this.busy = false;
     this.late = [...(this.late || []), ...wait];
     return this.left.length > 0;
   },
   // new ground brings new programs
   again() {
-    this.left = this.late || [];
+    this.left = [...(this.left || []), ...(this.late || [])];
     this.late = [];
   },
 };

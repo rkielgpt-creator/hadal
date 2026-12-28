@@ -1,5 +1,12 @@
 # Hadal
 
+## 0.9.2 (28 December 2026)
+
+- Runs much lighter on phones. A picture now takes about half as many steps and far fewer shapes to draw, and looks the same. Your phone should stay cooler and move more smoothly.
+- The Long Kelp has a new forest.
+- High edges are real now. Walk slowly and he stops to look down; run and he goes over. A long fall hurts, and a very long one kills. Foes fall too.
+- Many small faults are mended: foes that got stuck, a camera that lost him in tight places, lessons that flickered, and life bars missing in the second half of Ondrel's fight.
+
 ## 0.9.1 (27 December 2026)
 
 - Settings, Picture, Test this phone: one tap measures how hard Hadal works your device and gives you a short text to copy. It plays a descent of its own and leaves your saves alone.

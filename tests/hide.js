@@ -20,7 +20,7 @@ R.tally = function (k, f) {
 Mesh.prototype.draw = function (vao, n, lod) {
   if (sent && n !== undefined)
     for (const I of this.live) {
-      const ports = [I.view, I.coarse, I.mirror, I.light, I.light2].filter(p => p && p.vao === vao);
+      const ports = [I.view, I.middle, I.coarse, I.sketch, I.speck, I.mirror, I.mirror3, I.mirror4, I.light, I.light2, I.way].filter(p => p && p.vao === vao);
       if (vao === I.vao || vao === I.vao2) for (let i = 0; i < n; i++) sent.add(pass + ' ' + (I.first + i) + ' whole');
       else if (ports.length) for (let i = 0; i < n; i++) sent.add(pass + ' ' + ports[0].ids[i]);
       else continue;

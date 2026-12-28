@@ -7,6 +7,7 @@ Short lists, kept by whoever finds or mends something. How to find more: `tests/
 | What | Where | Whose |
 | --- | --- | --- |
 | The eye goes through props of a metre and more when he runs along them, and stands half a metre behind his head in corners. `G.room` leaves out whatever its starting point is already inside of | `src/game/camera.js` | Span |
+| The blow that takes a limb off, or opens a body for the first time, costs 12 to 25 ms of script in that one picture on a fast computer: cutting (`carve.js`), the end of the stump (`section.js`), the skin beside it (`BodyParts.part`) all in one go. `TIME=1 tests/roam.js` prints the longest pictures | `src/core/wounds.js` | Cool |
 
 ## Left by other sessions
 
@@ -20,6 +21,17 @@ Taken in: the new forest of the Long Kelp with its bark, and the grain of ropes 
 | `53i74h` | Splinters and ink that read better from afar, clouds without shells | one commit, no note |
 | `tzrdku` | The Lantern Widow's second pass | in progress |
 | `we3ek0`, `tf9sbo` | Saint Ebb's new body, sounds of the anchor on his shoulder | begun |
+
+## Mended since 0.9.1
+
+- In the second half of Ondrel's fight the bars came back late or not at all.
+- If the phone took the picture away while the game was put down, it began again at the title. It goes on where he was.
+- Sideways, once chosen, is remembered.
+- Posts and rails no longer throw him off the line of his own chain.
+- Two lessons took turns in every picture. The first light has its moment before anything is explained, and what matters most is told first.
+- Choristers and other singers climb after him, or give up a place they cannot reach.
+- Portraits for the book were taken in the middle of the first fight with each creature, which held the picture up. Now they are taken in the dark between places, or while he stands and looks.
+- What is under a creature's skin is laid in steps while it comes near, not in one picture.
 
 ## Mended in 0.9.1
 

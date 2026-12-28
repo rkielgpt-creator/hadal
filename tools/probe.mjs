@@ -27,6 +27,7 @@ page.on('console', m => ((m.type() === 'error' && !/404/.test(m.text())) || /GL_
 await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual&probe');
 const text = await page.evaluate(async o => {
   window.FORCE_Q = o.tier;
+  window.WARM = 1;
   QUALITY[o.tier].px = o.px;
   Probe.short = o.short;
   await App.boot();
