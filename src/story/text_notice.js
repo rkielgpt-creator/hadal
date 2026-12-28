@@ -218,6 +218,12 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
     how: 'very quiet',
   },
   {
+    id: 'isa.kill.topman',
+    on: 'kill:topman',
+    text: 'Did you see the light in him? They used to see it on the masts before a storm. They always said it was somebody they knew. [0.7] I hope it gets there.',
+    how: 'quiet, looking up',
+  },
+  {
     id: 'isa.kill.mourner',
     on: 'kill:mourner',
     text: 'Mourners carry the dead, and that one had somebody in his jar. [0.5] I hope they’ll be all right without him.',

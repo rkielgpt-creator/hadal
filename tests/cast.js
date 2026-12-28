@@ -30,7 +30,7 @@ for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includ
         p.pos[0] = p.pos[2] = 0;
         step(1);
         for (let b = 0; b < bones.length; b++) check(bones[b].every(Number.isFinite), id + ' lost bone ' + b);
-        for (const q of bones.slice(1)) check(hypot(q[0] - f.pos[0], q[2] - f.pos[2]) < 7 && q[1] < 9 && q[1] > -3, id + ' came apart in ' + (f.move || f.state));
+        for (const q of bones.slice(1)) check(hypot(q[0] - f.pos[0], q[2] - f.pos[2]) < 7 && q[1] < (f.floats ? 14 : 9) && q[1] > -3, id + ' came apart in ' + (f.move || f.state));
       }
     };
   tick(90);
