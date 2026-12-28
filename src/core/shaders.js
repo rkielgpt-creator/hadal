@@ -716,8 +716,12 @@ void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)
  vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);float cl=.5*log2(max(dot(csx,csx),dot(csy,csy)))+log2(float(textureSize(uCau,0).x));
  float sh=shadowAt(vP,vec3(0,1,0),1.,gl_FragCoord.xy);float ck=0.;if(sh>0.)ck=cookieL(cs,cl);vec3 H=normalize(uL+V);float sp=dggx(clamp(dot(N,H),0.,1.),.035)*.25;vec3 sc3=uLC*sh*ck;
  float d=max(dep,0.);float trans=exp(-d*5.5);vec3 tint=mix(vec3(.012,.055,.058),uFogB*.35,.35);float vis=visAt(vP+vec3(0,.4,0));vec3 body=tint*(uAmbU*1.2*vis+sc3*.10);
+ // What lies under it can be read from above. Where one can stand it is lit from within; where the ground lets go it is black, and far down there are cold lights
+ float gulf=smoothstep(1.05,1.9,dep);body=body*(1.-.96*gulf)+tint*uAmbU*vis*(1.-gulf)*smoothstep(.04,.4,dep)*(.5+1.6*l0(p*.7));
+ if(gulf>.01&&V.y>.05){vec2 q=mat2(.8,.6,-.6,.8)*(p-V.xz/max(V.y,.16)*5.5)*.36+vec2(.012,-.017)*uT;q.x+=fract(sin(floor(q.y)*91.7)*437.5);vec2 c=floor(q);float a=fract(sin(dot(c,vec2(12.99,78.23)))*43758.55),b=fract(a*917.3);vec2 e=q-c-.2-.6*vec2(a,b);
+  float w=max(fwidth(q.x)+fwidth(q.y),.012);body+=vec3(.16,.42,.62)*step(.72,a)*(.35+.65*sin(uT*(.25+.5*b)+b*40.))*(exp(-dot(e,e)/(w*w*.6+.0007))*.9+exp(-dot(e,e)*26.)*.05)*gulf;}
  vec3 pl=vec3(0),pl0=vec3(0);for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float dl=sqrt(d2);l/=dl;float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);vec3 h=normalize(l+V);pl0+=uPC[i].rgb*wn*wn/(d2+.6)*.32;pl+=uPC[i].rgb*wn*wn/(d2+.09)*(dggx(clamp(dot(N,h),0.,1.),.05)*.10*max(dot(N,l),0.)+tint*.35);}
- float al=1.-trans*(1.-F);float shore=smoothstep(-.012,.02,dep);vec3 c=rf*F+sc3*sp*F*3.+body*(1.-trans)+pl;c+=uRgC*glow*.75;if(uFront.w>.004){float fd=distance(p,uFront.xy)-uFront.z+3.;c+=uBnC*uFront.w*smoothstep(46.,16.,uFront.z)*(F*.9+.05+chop*2.)*(.4+l0(p))/(1.+fd*fd*.35);}
+ float al=1.-trans*(1.-F);float shore=smoothstep(-.012,.02,dep);vec3 c=rf*F*(1.-.82*gulf)+sc3*sp*F*3.*(1.-.6*gulf)+body*(1.-trans)+pl;c+=uRgC*glow*.75;if(uFront.w>.004){float fd=distance(p,uFront.xy)-uFront.z+3.;c+=uBnC*uFront.w*smoothstep(46.,16.,uFront.z)*(F*.9+.05+chop*2.)*(.4+l0(p))/(1.+fd*fd*.35);}
  // foam: a lace that comes and goes at the edge, and what feet and tails beat up
  float ln=texture(uCau,p*.42+vec2(.011,-.007)*uT).b,l3=texture(uCau,p.yx*1.27+vec2(.02,-.012)*uT).a,l2=texture(uCau,p*3.1-vec2(.013,.017)*uT+(vec2(ln,l3)-.5)*.6).r;
  // a flat pool is all shallow and has no shore: only where the bed climbs does the water break
@@ -735,7 +739,7 @@ const FS_VOL =
 #ifdef GLOW
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
 #endif
-in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec3 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;
+in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec4 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;
 // banks of ground that has not decided: thick, slow, dark. The front of the light eats them away
 float siltAt(vec3 q,float lg){float s=0.;for(int i=0;i<uSln;i++){float d=distance(q.xz,uSl[i].xy)/uSl[i].z;s=max(s,uSl[i].w*smoothstep(1.,.35,d));}
  if(s<=0.)return 0.;if(uFront.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFront.xy)-uFront.z),uFront.w);float n=textureLod(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT,lg-4.54).g,m=textureLod(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT,lg-3.1).g;
@@ -744,12 +748,15 @@ void main(){
  // each small pixel stands for a square of the picture and follows its farthest corner. So a rope is never in it, here or there along its length, and FS_COMP can treat the whole rope alike
  vec2 cr=.375*vec2(dFdx(uv.x),dFdy(uv.y)),cl=vec2(cr.x,-cr.y);float z=max(max(texture(uZ,uv+cr).r,texture(uZ,uv-cr).r),max(texture(uZ,uv+cl).r,texture(uZ,uv-cl).r));
  vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=h.xyz/h.w;vec3 d=p-uEye;float T=length(d);d/=T;float TT=min(T,120.);
- float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d),fu=fogUp(d),S=fc;float pt=0.,den=0.,sum=0.,far=0.;
+ // seen from a height the water ends the look: whatever fog would lie under its surface is not there
+ if(d.y<-1e-3&&uMist.w>0.)TT=min(TT,max(.5,(uEye.y+.4+60.*(1.-uMist.w))/-d.y));
+ float M=min(TT,46.);const int N=STEPS;float j=fract(ign(gl_FragCoord.xy)+uJ);vec3 acc=vec3(0);float tr=1.;float g=dot(d,uL);float ph=.32+1.15*pow(max(g,0.),5.)+.25*g*g;vec3 fc=fogCol(d),fu=fogUp(d),S=fc;float dk=1.-.8*uMist.w*smoothstep(-.03,-.45,d.y);float pt=0.,den=0.,sum=0.,far=0.;
  for(int i=0;i<N;i++){float u=(float(i)+j)/float(N);float t=M*u*u*.55+M*u*.45;float dt=t-pt,lg=log2(dt*256.);pt=t;vec3 q=uEye+d*t;den=uFogD*(uMist.x+uMist.y*exp(-max(q.y,0.)*uMist.z));float bank=.45+1.1*textureLod(uCau,q.xz*.021+vec2(q.y*.013,-q.y*.02)+vec2(.004,.002)*uT,lg-5.57).g;den*=bank;
   float sh=seaSh1(q,.0008);float vis=visAt(q);
   // no taps of the light in full shade. The mips are chosen by hand: steps of neighbouring rays lie far apart, and their slopes say nothing
   float lo=exp(-.3*max(q.y,0.)),up=1.-uLow.a*lo;S=fu*(.25+.75*vis)*.72*up+uLow.rgb*bank*lo;
   if(sh>0.)S+=uLC*uShaft*sh*cookieSoft(q)*ph*uGod*.21*mix(.2,1.,smoothstep(2.,12.,t))*up; // a shaft right before the eye would only wash out what it looks at
+  S*=dk;
   #ifdef GLOW
   {vec3 u=(q-uGLo)/uGSz;if(all(greaterThan(u,vec3(0.)))&&all(lessThan(u,vec3(1.)))){vec3 g=texture(uGlow,u).rgb;S+=g*g*.55;}}
   #endif
@@ -761,7 +768,7 @@ void main(){
   float ex=exp(-den*dt);acc+=tr*(1.-ex)*S;tr*=ex;float l=acc.r+acc.g+acc.b;far+=(l-sum)*t;sum=l;}
  // the last step stands for what is left before the wall too, or every point would lose another share of the water
  {float ex=exp(-den*(M-pt));acc+=tr*(1.-ex)*S;tr*=ex;float l=acc.r+acc.g+acc.b;far+=(l-sum)*M;}
- float R=TT-M;if(R>0.){float ex=exp(-R*uFogD*.55);vec3 a=tr*(1.-ex)*fc;acc+=a;far+=(a.r+a.g+a.b)*(M+.4*R);tr*=ex;}
+ float R=TT-M;if(R>0.){float ex=exp(-R*uFogD*uMist.x*1.31);vec3 a=tr*(1.-ex)*fc*dk;acc+=a;far+=(a.r+a.g+a.b)*(M+.4*R);tr*=ex;}
  for(int i=0;i<uPN&&i<6;i++){vec3 c=uPL[i].xyz-uEye;float b=dot(c,d);float hh=sqrt(max(dot(c,c)-b*b,.012));float I=(atan((TT-b)/hh)+atan(b/hh))/hh;vec3 a=uPC[i].rgb*I*uFogD*.10*uPC[i].w;acc+=a;far+=(a.r+a.g+a.b)*clamp(b,0.,TT);}
  o=vec4(acc,tr);
  // for FS_COMP: one over the distance of this point, and how far along the way to it the light in the water lies on the average

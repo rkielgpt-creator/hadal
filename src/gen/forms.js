@@ -283,6 +283,8 @@ class Form {
     // where no room was left for somebody, nobody lives
     this.places.forEach((p, i) => p.lost && ((p.tpl = ''), (p.wild = true), (p.kind = ''), (p.r = 0), (p.rest = p.cost = undefined), this.fresh && (this.rec.p[i] = { ...this.rec.p[i], tpl: '', rest: undefined, cost: undefined })));
     if (this.fresh && this.links.some(l => l.main && l.slope > 0.62)) throw new Error('form: a way down of the main road is too steep');
+    this.giants = this.tall(W);
+    this.watch = this.watcher(W);
   }
   // its stretches as something that shapes the land
   pave(l) {
@@ -595,7 +597,7 @@ class Paths {
     this.F = F;
     this.off = new Uint8Array(n * n);
     this.laid = [];
-    this.best = new Float32Array(n * n);
+    this.best = new Float64Array(n * n); // no rounding: a cost that comes back a hair smaller than it went in would be taken for a better way
     this.from = new Int32Array(n * n);
     this.zone = new Int16Array(n * n).fill(-1);
     for (const p of F.places) if (p.r) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));

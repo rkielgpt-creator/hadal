@@ -12,34 +12,38 @@ await World.regrowing;
 step(500);
 const out = {}, seeds = +(ENV.SEEDS || 2), first = +(ENV.FIRST || 1);
 // the easiest way on foot from every floor to one of them: along the middle of level ground rather than under cliffs and beside brinks
-const field = (V, from) => {
-  const M = V.y.length, cost = new Float32Array(M).fill(1e9), next = new Int32Array(M).fill(-1), H = [], toll = new Float32Array(M);
+const field = (V, from, shut) => {
+  const M = V.y.length, cost = new Float64Array(M).fill(1e9), next = new Int32Array(M).fill(-1), H = [], toll = new Float32Array(M);
   for (let n = 0; n < M; n++) {
     let k = 0;
     for (let e = n * 8; e < n * 8 + 8; e++) if (V.to[e] < 0 || V.fall[e]) k++;
-    toll[n] = 1 + k * 0.7 + (n < V.N && V.rim[n] ? 1 : 0);
+    toll[n] = shut[n] === 1 && n !== from ? 1e9 : 1 + k * 0.7 + (n < V.N && V.rim[n] ? 1 : 0) + (shut[n] ? 1.5 : 0);
   }
   // moves that end in a floor, turned round
-  const into = new Map(), add = (a, b, d) => into.set(b, (into.get(b) || []).concat([[a, d]]));
-  for (let n = 0; n < M; n++) for (let e = 0; e < 8; e++) if (V.to[n * 8 + e] >= 0 && !V.fall[n * 8 + e]) add(n, V.to[n * 8 + e], e & 1 ? 1.414 : 1);
-  for (const [a, b] of V.extra || []) add(a, b, 6);
+  if (!V.head) V.flood([from], 0, true);
+  const more = V.extra || [];
   cost[from] = 0;
   Paths.push(H, [0, from]);
   while (H.length) {
     const [c, n] = Paths.pop(H);
     if (c > cost[n]) continue;
-    for (const [m, d] of into.get(n) || []) {
+    const come = (m, d) => {
       const k = c + d * toll[m];
-      if (k >= cost[m]) continue;
+      if (k >= cost[m] || k > 1e8) return;
       cost[m] = k;
       next[m] = n;
       Paths.push(H, [k, m]);
+    };
+    for (let i = V.head[n]; i < V.head[n + 1]; i++) {
+      const e = V.tail[i];
+      if (!V.fall[e]) come(e >> 3, e & 1 ? 1.414 : 1);
     }
+    for (const [a, b] of more) if (b === n) come(a, 6);
   }
   return { cost, next };
 };
 for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
-  const r = (out[id] = { walks: 0, metres: 0, lost: [], fell: [] });
+  const r = (out[id] = { walks: 0, metres: 0, shut: [], lost: [], fell: [] });
   for (let s = first; s < first + seeds; s++) {
     World.leave();
     World.region = id;
@@ -51,12 +55,27 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
     for (const F of M.forms) {
       for (const p of F.places) await World.build(p.id, false);
       F.mend();
-      const V = new Survey(F), J = V.judge(), gate = V.near(F.gate.x, F.gate.z, F.gate.y), R0 = new Chance(F.rec.s), home = field(V, gate), any = [], ladder = new Set((V.extra || []).map(e => e.join()));
+      // floors that something stands on (1), or close to (2)
+      const V = new Survey(F), J = V.judge(), shut = new Uint8Array(V.y.length);
+      for (const L of World.live.values()) for (const q of L.r.solids) {
+        const m = q[2] + 0.9;
+        for (let x = Math.ceil(q[0] - m); x <= q[0] + m; x++) for (let z = Math.ceil(q[1] - m); z <= q[1] + m; z++) {
+          const c = V.cell(x, z), d = hypot(x - q[0], z - q[1]) - q[2];
+          if (c < 0 || d > 0.9) continue;
+          for (let n = c; n >= 0; n = V.next[n]) if (!(q.lo !== undefined && (V.y[n] >= q.top - 0.3 || V.y[n] + 1.7 <= q.lo))) shut[n] = d < 0.25 ? 1 : shut[n] || 2;
+        }
+      }
+      const gate = V.near(F.gate.x, F.gate.z, F.gate.y), R0 = new Chance(F.rec.s), home = field(V, gate, shut), any = [], ladder = new Set((V.extra || []).map(e => e.join()));
       for (let n = 0; n < V.y.length; n++) if (J.foot[n] && J.home[n] && home.cost[n] < 1e9 && !(n < V.N && (V.S[n] || V.rim[n]))) any.push(n);
       const goals = F.places.filter(p => p.r).map(p => [V.near(p.x, p.z, p.y), p.tpl + (p.main === undefined ? '' : ' MAIN')]).filter(g => g[0] >= 0 && J.foot[g[0]]);
       for (let i = 0; i < 10 && any.length; i++) goals.push([R0.pick(any), 'somewhere']);
       for (const [goal, name] of goals) for (const back of [false, true]) {
-        const f = back ? home : field(V, goal), P = [];
+        const f = back ? home : field(V, goal, shut), P = [];
+        if (f.cost[back ? goal : gate] > 1e8) {
+          // the things that stand about leave no way
+          if (!back) r.shut.push(`${1000 + s * 7}:${F.cell} ${F.rec.k} ${name} at ${V.spot(goal).map(v => v.toFixed(0))}`);
+          continue;
+        }
         for (let n = back ? goal : gate; n >= 0 && P.length < 900; n = f.next[n]) P.push(n);
         let [x, z, y] = V.spot(P[0]), bad = null, at = 0;
         for (const n of World.wanted([x, y, z], 14)) if (!World.live.has(n.id)) await World.build(n.id, false);
@@ -101,7 +120,7 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
   }
   r.metres = Math.round(r.metres);
 }
-for (const id in out) for (const k of ['lost', 'fell']) out[id][k] = [out[id][k].length, ...out[id][k].slice(0, 8)];
-const bad = Object.entries(out).filter(([, r]) => [...r.lost, ...r.fell].some(s => /MAIN/.test(s)));
+for (const id in out) for (const k of ['shut', 'lost', 'fell']) out[id][k] = [out[id][k].length, ...out[id][k].slice(0, 8)];
+const bad = Object.entries(out).filter(([, r]) => [...r.shut, ...r.lost, ...r.fell].some(s => /MAIN/.test(s)));
 if (ENV.STRICT) check(!bad.length, 'the main road is broken: ' + JSON.stringify(out));
 return out;

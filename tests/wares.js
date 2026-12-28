@@ -149,7 +149,9 @@ const lies = what => {
       const low = l.P.reduce((a, c) => { const q = vadd(l.x, qrot(l.q, c)); return q[1] < a[1] ? q : a; }, [0, 1e9, 0]),
         ground = World.height(low[0], low[2]);
       check(low[1] > ground - 0.14, `${what}: a piece lies ${(ground - low[1]).toFixed(2)} m under the ground`);
-      check(l.wet || low[1] < t.wreck.floor(low[0], low[2]) + 0.14, `${what}: a piece hangs ${(low[1] - t.wreck.floor(low[0], low[2])).toFixed(2)} m in the air`);
+      // on a slope it may lie on a corner that is not its lowest
+      const gap = l.P.reduce((m, c) => { const q = vadd(l.x, qrot(l.q, c)); return min(m, q[1] - t.wreck.floor(q[0], q[2])); }, 9);
+      check(l.wet || gap < 0.14, `${what}: a piece hangs ${gap.toFixed(2)} m in the air`);
     }
   }
 };

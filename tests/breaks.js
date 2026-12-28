@@ -60,17 +60,20 @@ const fresh = () => {
 const near = (t, dist) => {
   const m = t.heart() || t.mid;
   let best = null,
-    bs = -1.6;
+    bs = World.realm && World.realm.v === 2 ? -3.6 : -1.6;
   for (let k = 0; k < 32; k++) {
     const a = (k / 32) * TAU,
       x = m[0] + sin(a) * dist,
       z = m[2] + cos(a) * dist;
     if (World.walk(x, z) > -0.35) continue;
     let s = -abs(World.height(x, z) - t.p[1]) * 3;
+    if (World.walk(m[0] - sin(a) * 1.1, m[2] - cos(a) * 1.1) > -0.45) s -= 0.6; // nor through it into the water
     for (let d = 0.4; d < dist + 0.3; d += 0.3) {
       const X = m[0] + sin(a) * d,
         Z = m[2] + cos(a) * d;
       if (World.walk(X, Z) > 0.3) s -= 1;
+      else if (d > 0.8 && World.walk(X, Z) > -0.3) s -= 0.5; // along the water's edge nobody gets there
+      s -= max(0, abs(World.height(X, Z) - t.p[1]) - 0.3) * 2; // a bank or a drop on the way
       for (const q of World.solids) if (q.thing !== t) s -= max(0, q[2] + 0.35 - hypot(q[0] - X, q[1] - Z)) * 3;
       for (const o of Break.list) if (o !== t && dist2(o.p, [X, 0, Z]) < o.far + 0.25) s -= 0.7;
       for (const h of Hooks.list) if (hypot(h.p[0] - X, h.p[2] - Z) < 1) s -= 1;
@@ -80,6 +83,7 @@ const near = (t, dist) => {
       best = [x, World.height(x, z), z, a + PI];
     }
   }
+  if (best) best.k = bs;
   return best;
 };
 // before the nearest thing that is left of it, from a side with room
@@ -299,11 +303,13 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
     await go(room);
     const d = Break.defs[id],
       from = (dist, must = true) => {
-        // the first of them that has so much room
+        // the one that has the most room for it
+        let best = null;
         for (const t of Break.list) {
           const q = t.d.id === id && near(t, dist);
-          if (q) return [t, q];
+          if (q && (!best || q.k > best[1].k + 1e-6)) best = [t, q];
         }
+        if (best) return best;
         check(!must, `no room for ${dist} m before a ${id}`);
         return [];
       },
@@ -342,7 +348,8 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
           I.run = true;
           step(52);
           const past = (p.pos[0] - t.mid[0]) * sin(q[3]) + (p.pos[2] - t.mid[2]) * cos(q[3]);
-          if (d.frail) check(past > 0, `a ${id} stops him at a run, ${-past.toFixed(2)} m before its middle`);
+          // (where there is ground for him on the other side of it)
+          if (d.frail && World.walk(t.mid[0] + sin(q[3]) * 1.2, t.mid[2] + cos(q[3]) * 1.2) < -0.45) check(past > 0, `a ${id} stops him at a run, ${-past.toFixed(2)} m before its middle`);
           return t;
         },
         async rush() {

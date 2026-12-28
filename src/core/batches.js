@@ -146,8 +146,11 @@ const Batches = {
       ex = E[0], ey = E[1], ez = E[2], k3 = s.mesh.k3, k4 = s.mesh.k4, k5 = s.mesh.k5, lacks = s.mesh.lacks, hold = this.HOLD, err = s.mesh.err,
       // from which distance on each version will do, for one of the model's own size: by how far it strays, where that is known, and never later than its lod says
       stray = mirror ? this.STRAY_MIRROR : this.STRAY, less = min(1, lk),
-      far4 = k4 ? this.reach(err[2], px, stray) * less : 1e9,
-      far5 = k5 ? this.reach(err[3], px, stray) * less : 1e9,
+      // whoever made the model says from where on its coarse version will do. A farther one that strays more will do from farther away: not quite as many
+      // times as far, for with every metre there is more water in between
+      said = err && err[0] > 0 && err[0] < 1e6 ? (s.lod || 24) * lk * (mirror ? 0.5 : 1) : 1e9,
+      far4 = k4 ? min(this.reach(err[2], px, stray) * less, said * max(1.5, pow(err[2] / err[0], 0.6))) : 1e9,
+      far5 = k5 ? min(this.reach(err[3], px, stray) * less, said * max(2.2, pow(err[3] / err[0], 0.75))) : 1e9,
       near2 = err && k2 ? this.reach(err[0], px, stray) * less : 1e9,
       near3 = err && err[1] ? this.reach(err[1], px, stray) * less : 1e9,
       reach = q => (!k2 ? 1e9 : mirror ? -1 : lacks && !err ? (q.d > (q.lod || 24) * lk ? -1 : 1e9) : min(near2, (q.lod || 24) * lk));

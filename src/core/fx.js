@@ -271,6 +271,15 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
         at[1] = f.p[1] + f.s * 0.6;
         push(at, f.s * h * k, col[0] * 0.11, col[1] * 0.11, col[2] * 0.11, 0, 0, 0, 0, 0, 0, 0, 1, sd);
       }
+      // lamps too far off to show a flame are points of light, never smaller than the picture can show (world/distance.js)
+      const thin = clamp(R.mist[0] / 0.42, 0.3, 1);
+      for (const q of this.lanterns || []) {
+        const dx = q.p[0] - E[0], dy = q.p[1] - E[1], dz = q.p[2] - E[2], d = sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < 36 || dx * F[0] + dy * F[1] + dz * F[2] < 0) continue;
+        const sd = (q.p[0] * 7.13 + q.p[2] * 3.7) % 1, o = d * R.fogD * 0.45, k = smooth(36, 52, d) * (1 + 0.16 * n1(R.t * 3 + sd * 50)) * min(1.4, q.s) * exp(o ** 1.2 - (o * thin) ** 1.2), s = max(0.42 * q.s, d * 0.0062 * sqrt(q.s));
+        push(q.p, s, q.c[0] * 0.9 * k, q.c[1] * 0.9 * k, q.c[2] * 0.9 * k, 0, 0, 0, 0, 0, 0, 0, 1, 0.5);
+        push(q.p, s * 4.5, q.c[0] * 0.05 * k, q.c[1] * 0.05 * k, q.c[2] * 0.05 * k, 0, 0, 0, 0, 0, 0, 0, 1, 0.5);
+      }
       // The nearest chimneys smoke. A puff is worked out from the time alone, so nothing is stored and none are ever spawned
       if (this.smoke.length) {
         const near = [];

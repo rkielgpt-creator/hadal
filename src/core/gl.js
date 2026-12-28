@@ -537,6 +537,24 @@ function meshSize(d, ix, k) {
   }
   return [(sum / k) * q, area * 0.5 * q * q, ((glow / 765) * q * q) / 2];
 }
+// A layout of vertices that is made when it is first drawn with. A new piece of the world brings hundreds of groups of things, each layout is some thirty
+// calls, and most of them are only ever drawn through the lists of Batches
+class LateVao {
+  constructor(mesh, buf, lod) {
+    this.mesh = mesh;
+    this.buf = buf;
+    this.lod = lod;
+    this.v = null;
+  }
+  get() {
+    return this.v || (this.v = this.mesh.mkvao(this.buf, null, this.lod));
+  }
+  free() {
+    if (this.v) gl.deleteVertexArray(this.v);
+    this.v = null;
+  }
+}
+LateVao.prototype.late = true;
 class Mesh {
   constructor(d) {
     this.balls = d.sk ? boneBalls(d) : null;
@@ -646,13 +664,13 @@ class Mesh {
     const b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    const I = { vao: this.mkvao(b), vao2: this.k2 || this.k4 ? this.mkvao(b, null, 1) : null, n: data.length / 16, mesh: this, buf: b };
+    const I = { vao: new LateVao(this, b, 0), vao2: this.k2 || this.k4 ? new LateVao(this, b, 1) : null, n: data.length / 16, mesh: this, buf: b };
     Batches.add(I, data);
     I.free = () => {
       if (!this.live.delete(I)) return;
       Batches.free(I);
-      gl.deleteVertexArray(I.vao);
-      gl.deleteVertexArray(I.vao2);
+      I.vao.free();
+      if (I.vao2) I.vao2.free();
       gl.deleteBuffer(b);
     };
     this.live.add(I);
@@ -677,7 +695,7 @@ class Mesh {
     lod = lod ? this.has(lod) : 0; // whoever brings a vao has asked has() before choosing it
     const k = lod === 0 ? this.k : lod === 1 ? this.k2 : lod === 2 ? this.k3 : lod === 3 ? this.k4 : this.k5,
       at = lod > 1 ? (this.k2 + (lod > 2 ? this.k3 : 0) + (lod > 3 ? this.k4 : 0)) * (this.itype === gl.UNSIGNED_INT ? 4 : 2) : 0;
-    gl.bindVertexArray(vao || (lod ? this.vao2 : this.vao));
+    gl.bindVertexArray(vao ? (vao.late ? vao.get() : vao) : lod ? this.vao2 : this.vao);
     Mesh.tris += (k / 3) * (n || 1);
     Mesh.calls++;
     if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, k, this.itype, at, n);

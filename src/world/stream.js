@@ -37,7 +37,7 @@ Object.assign(World, {
         if (y === y) return y;
         for (const q of [o, o + 1, o + SQ, o + SQ + 1]) if (h[q] === h[q]) return h[q];
       }
-      if (!this.baseNode) return SILT;
+      if (!this.baseNode) return this.realm.v === 2 && this.realm.deep(x, z) ? DEEP : SILT;
     }
     return this.h ? this.old.height.call(this, x, z) : SILT;
   },
@@ -569,6 +569,7 @@ Object.assign(World, {
       Bus.emit('room', { node: best, from: old, first });
       this.hook(best, 'onEnter');
     }
+    if (this.realm.v === 2) (this.near.load = 58 + 20 * this.aloft(p)), (this.near.drop = this.near.load + 34);
     this.arrive(p);
     this.choose(p);
     this.haze(p);
@@ -581,10 +582,13 @@ Object.assign(World, {
     return n.kind === 'lair' && !(n.flags && n.flags.fallen);
   },
   // light decides: an open way becomes the moment the lantern comes near enough
+  // how high above the low country somebody is, 0 to 1: up there the air is thin (game/light.js), and more of the country is there
+  aloft: p => smooth(3.5, 12.5, p[1]),
   choose(p) {
     if (this.realm.v === 2) {
       // open country: the next piece of it is decided when he comes within sight of its border
-      const c = this.realm.dawn(p[0], p[2]);
+      // …and from a height he sees farther
+      const c = this.realm.dawn(p[0], p[2], 54 + 130 * this.aloft(p));
       if (c >= 0) this.realm.light(c, this.hurt());
       return;
     }
