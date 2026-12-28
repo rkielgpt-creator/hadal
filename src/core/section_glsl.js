@@ -337,5 +337,9 @@ GORE.f += `
   // the light that is taken as white
   if(uSw.w>0.){vec3 df=alb*(1.-metal)*uSw.w,am=mix(uAmbD,uAmbU,N.y*.5+.5);float vs=visAt(vP+Ng*.25),nl=dot(N,uL),lw=dot(uLC,vec3(.333));wEm+=df*(max(scW(am),-am*.9)*(.18+.82*vs)*ao);
    if(nl>-.2){float s0=shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy);if(s0>0.)wEm+=df*max(scW(uLC),-uLC*.9)*s0*cookie(vP)*sat01(nl*.8+.2)*.32;}}
+  wRaw=1.;
  }
+ // What is raw is rough in the small. From where one point of the picture covers some millimetres of it, all that relief is within the point, and its shine is that of all of it
+ // together: broad and even. Taken from the one spot in the middle it would flash up and go out with every part of a point the body moves (tests/flicker.mjs, grain)
+ wCn*=1.-wFar;if(wRaw>0.)N=normalize(mix(N,Ng,wFar*wRaw*.55));
 #endif`;

@@ -458,7 +458,11 @@ ${GORE.f}
  float pud=smoothstep(.05,-.015,vP.y);rough=mix(rough,.09,pud*.9);alb*=mix(1.,.6,pud);
  #endif
 ${GORE.g}
- vec3 dnx=dFdx(N),dny=dFdy(N);float kr=min(.5*(dot(dnx,dnx)+dot(dny,dny)),.16);float a=rough*rough;a=sqrt(clamp(a*a+kr,.0016,1.));
+ vec3 dnx=dFdx(N),dny=dFdy(N);float kr=min(.5*(dot(dnx,dnx)+dot(dny,dny)),.16);
+ #ifdef WND
+ kr=max(kr,.16*wFar*wRaw);
+ #endif
+ float a=rough*rough;a=sqrt(clamp(a*a+kr,.0016,1.));
  vec3 f0=mix(vec3(.04),alb,metal),df=alb*(1.-metal);float nv=clamp(dot(N,V),.02,1.);
  if(vF.w==3.){float th=.9+.9*texture(uCau,vB.xy*.13).b+.5*texture(uCau,vB.zy*.31).a;vec3 ir=.5+.5*cos(TAU*(th*vec3(1.,1.22,1.48)*sqrt(1.-(1.-nv*nv)*.45)*1.4+vec3(0.,.33,.6)));f0=mix(f0,mix(vec3(.10),ir*.55,.8),.9);df*=mix(vec3(1.),.5+ir*.7,.5);}
  vec3 col=vec3(0);

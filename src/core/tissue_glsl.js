@@ -278,7 +278,8 @@ vec4 tisTri(vec3 p,vec3 w,float l,out vec3 dn){if(tRaw>.5){dn=tDn;return vec4(.5
 void tisMain(){tisPre();tisBurn(int(vTk.x+.5));
  // what is raw gives a little light back by itself, the more the further off it is seen from, as the cut faces do (section_glsl.js)
  if(tRaw>.5&&vTk.x<14.5&&int(vTk.x+.5)!=5)tK.z=max(tK.z,mix(.04,.30,smoothstep(1.4,4.2,distance(uEye,vP)))*(1.-.45*tDy)*(1.-tCh));
- if(tRaw>.5){tFx.yw=vec2(1.,0.);tFx.z*=.35*tEv;}`;
+// (from afar its wet shine is broad and even, as that of the wound it hangs from: section_glsl.js)
+  if(tRaw>.5){float fa=smoothstep(.0010,.0050,max(length(dFdx(vP)),length(dFdy(vP))));tC.a=max(tC.a,.5*fa);tF.x*=1.-.4*fa;tFx.yw=vec2(1.,0.);tFx.z*=.35*tEv;}`;
 // the body's shader with those lines in front of its own. If it ever changes its shape so that they cannot be let in, tissue is drawn plain rather than not at all.
 // What is thin enough to see through (tO) lets the wound behind it show, and keeps its shine whole; what grows out of a wall fades into it (tRt), shine and all
 const FS_TISSUE = (() => {
