@@ -1150,6 +1150,13 @@ const Snd = {
       raw: true,
     });
   },
+  // the ground of the landscape a point lies in (terrain, src/climes), or of the region
+  soil(p) {
+    const M = typeof World !== 'undefined' && World.realm,
+      n = p && M && M.v === 2 && typeof Climes !== 'undefined' && World.at ? World.at(p[0], p[2]) : null,
+      D = typeof Regions !== 'undefined' && Regions.defs[this.place];
+    return n && n.form !== undefined ? Climes.ground(M.id, Climes.under(M, n)) : D && D.terrain;
+  },
   // what the ground is made of at a point: what its room says (mat), what the land there is, or what the region is known for
   floor(p) {
     const own = (PLACES[this.place] || {}).mat;
@@ -1161,8 +1168,8 @@ const Snd = {
     const n = World.at && World.nodes ? World.at(p[0], p[2]) : null;
     if (!n || n.kind === 'base') return own;
     const T = typeof Rooms !== 'undefined' && Rooms.defs && Rooms.defs[n.tpl],
-      D = typeof Regions !== 'undefined' && Regions.defs[this.place],
-      land = D && D.terrain && D.terrain.mat;
+      soil = this.soil(p),
+      land = soil && (soil.tread || soil.mat);
     return (T && T.mat) || FLOOR_OF(n.tpl || '') || (land === undefined ? 'sand' : TREAD[land] ? land : own);
   },
   // speech. placed: recorded where it belongs already, only panned. radio: up a wet rope and through a brass tube.
