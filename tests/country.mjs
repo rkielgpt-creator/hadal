@@ -24,8 +24,8 @@ for (const id of regions.split(',')) {
       const V = new Survey(F), J = V.judge();
       if (J.cut.length) (r.cut++, fail(F, 'cut off: ' + J.cut.map(e => e.tpl || 'port').join()));
       if (J.traps.length) (r.traps += J.traps.length, fail(F, 'traps ' + J.traps.map(t => t.length + '@' + V.spot(t[0]).map(v => v.toFixed(0)))));
-      // a way into a hold can always be reached and left again
-      for (const p of F.places) if (p.hold !== undefined) { r.doors = (r.doors || 0) + 1; const n = V.of(p); if (!J.foot[n] || !J.home[n]) fail(F, 'the way into a hold cannot be walked to: ' + p.tpl); }
+      // a way into a hold can always be walked to (and left: by the way he came, or on into the next piece of country. What cannot be left at all is a trap, see above)
+      for (const p of F.places) if (p.hold !== undefined) { r.doors = (r.doors || 0) + 1; const n = V.of(p); if (!J.foot[n]) fail(F, 'the way into a hold cannot be walked to: ' + p.tpl); }
       for (const p of J.lost) { const n = V.of(p); if (!J.any[n] || !J.home[n]) fail(F, 'cannot be reached at all: ' + p.tpl); else r.brave++; }
       for (const l of F.links) if (l.main) for (const p of l.parts || []) if (p.slope > 0.72) (r.steep++, fail(F, 'main road ' + p.slope.toFixed(2)));
       r.near += J.near * J.land;
