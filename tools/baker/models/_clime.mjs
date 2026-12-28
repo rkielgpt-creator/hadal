@@ -91,3 +91,8 @@ export const pane_ = ({ w = 0.3, h = 0.4, lit = 0.9, hue = [1, 0.74, 0.36], ston
 // every mesh of a pack with its versions for the distance. lods: name → how far off it takes the far one (the lod of its kit entry)
 export const pack = (M, lods, own = {}) => () => Object.fromEntries(Object.entries(M).map(([k, f]) => [k, distant(f(), { name: k, lod: lods[k] || 14, ...own[k] })]));
 export { TAU, V, Group, ball, clamp, fbm, hash, lathe, lerp, noise, smooth, join, make, sheet, distant };
+// every corner of a mesh as soft as this: .5 turns round the hub that its kit names, .4 nods over it (VS_MAIN in src/core/shaders.js)
+export const softly = (m, k) => {
+  for (let i = 3; i < m.mat.length; i += 4) m.mat[i] = k;
+  return m;
+};

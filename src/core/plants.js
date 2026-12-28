@@ -749,3 +749,5 @@ PLANTS.veilgrass = { ...PLANTS.eelgrass, colour: ['#120d20', '#3a3258', '#8f88ac
 PLANTS.turf = { ...PLANTS.eelgrass, colour: ['#232a12', '#5d6b2c', '#a9ad62'], sway: 0.8 };
 PLANTS.malachite = { ...PLANTS.sulphur, colour: ['#0d2c26', '#2f8a72', '#9fe0c4'], glow: [0.05, 0.22, 0.17] };
 PLANTS.brassgrass = { ...PLANTS.eelgrass, colour: ['#2a2412', '#8a7434', '#e0c478'], thin: 0.6, sway: 0.7 };
+PLANTS.saltrose = { ...PLANTS.sulphur, colour: ['#9fb0ba', '#e8e4e0', '#fff4ee'], glow: [0.06, 0.05, 0.05], gloss: 2 };
+PLANTS.glasswort = { ...PLANTS.fingers, colour: ['#4a1f24', '#a85050', '#e6a08e'] };

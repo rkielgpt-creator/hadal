@@ -3,7 +3,7 @@ import { TAU, V, Group, L_, PI, abs, ball, clamp, cos, exp, fbm, floor, hash, he
 import { box, cut, field, lathe, limb, ring } from '../sdf.mjs';
 import { crag, weather } from './_rock.mjs';
 import { block, bronze, chain, lump, net, timber, turned, wood, iron, rod } from './_laid.mjs';
-const M = {}, JADE = [0.12, 0.36, 0.31], TURQ = [0.24, 0.62, 0.52], COPPER = [0.62, 0.36, 0.2], DARK = [0.06, 0.12, 0.12];
+const M = {}, JADE = [0.1, 0.27, 0.24], TURQ = [0.26, 0.55, 0.47], COPPER = [0.62, 0.36, 0.2], DARK = [0.06, 0.12, 0.12];
 // the ore: bands of green and blue-green in rings, like malachite, and raw copper where it broke
 const ore = (s, o = {}) => { const w = weather({ s, base: [0.2, 0.4, 0.35], pale: [0.45, 0.72, 0.62], top: [0.5, 0.42, 0.24], red: 0, gold: 0, rust: 0, low: 0.1, cover: L_.SAND, mottle: 0.5, ...o }); return v => {
   w(v);
@@ -38,8 +38,9 @@ M.qry_bell = () => join(stood(bell(1.75, { s: 2 }), [0, 0.02, 0], 0.4, 0.11), [0
 M.qry_bells = () => join(stood(bell(1.25, { s: 4, sides: 20 }), [0, 0, 0]), stood(bell(0.9, { s: 6, sides: 18 }), [1.15, 0, 0.3]), stood(bell(1.0, { s: 8, sides: 18 }), [-0.9, 0.52, 0.85], 0.7, 1.35), stood(bell(0.6, { s: 9, sides: 16 }), [0.7, 0, 1.15]));
 const slabbed = (c, h, s, F) => block(c, h, p => { const q = fbm(p[0] * 1.1, p[1] * 1.1, p[2] * 1.1, 3, s) * 5 + p[1] * 0.5, b = 0.5 + 0.5 * sin(q * 6.3); return { c: V.mul(mixc(mixc(JADE, TURQ, smooth(0.2, 0.8, b)), COPPER, 0.7 * smooth(0.2, 0.34, fbm(p[0] * 1.7, p[1] * 1.7, p[2] * 1.7, 2, s + 3))), 0.9 + 0.25 * noise(p[0] * 4, p[1] * 4, p[2] * 4, s)), rough: 0.42, lay: 0, scl: 2 }; }, { bev: 0.06, knocked: 0.05, s, ...(F ? { F } : {}) });
 const turn = a => [[cos(a), 0, -sin(a)], [0, 1, 0], [sin(a), 0, cos(a)]];
-M.qry_blocks = () => join(slabbed([0, 0.55, 0], [1.15, 0.6, 0.75], 3), slabbed([0.15, 1.6, 0.05], [0.95, 0.46, 0.68], 5, turn(0.18)), slabbed([1.75, 0.42, 0.35], [0.62, 0.5, 0.72], 7, turn(-0.35)), Array.from({ length: 6 }, (_, i) => timber([-0.9 + i * 0.36, 0.95, 0.74], [-0.9 + i * 0.36, 1.13, 0.77], 0.03, 0.02, () => ({ c: [0.2, 0.19, 0.19], metal: 0.8, rough: 0.5, lay: L_.IRON, scl: 2 }))));
-M.qry_block = () => join(slabbed([0, 0.4, 0], [0.75, 0.5, 0.55], 11), slabbed([0.75, 0.16, 0.75], [0.34, 0.24, 0.3], 13, turn(0.6)));
+const hewn = (list, o) => rockIn(list.map(([c, h, yaw = 0], i) => { const t = [cos(yaw), sin(yaw)]; return field([...c, Math.hypot(...h) + 0.1], (X, Y, Z) => { const x = X - c[0], y = Y - c[1], z = Z - c[2], u = x * t[0] - z * t[1], w = x * t[1] + z * t[0], q = [abs(u) - h[0], abs(y) - h[1], abs(w) - h[2]], d = Math.hypot(max(q[0], 0), max(q[1], 0), max(q[2], 0)) + min(max(q[0], q[1], q[2]), 0) - 0.02; return d + 0.03 * smooth(0.35, 0.65, noise(u * 3, y * 3, w * 3, i + o.s)) + 0.012 * noise(u * 9, y * 9, w * 9, i) + 0.03 * (abs(((u * 2.2) % 1) - 0.5) < 0.08 && y > h[1] * 0.3 ? 1 : 0); }, { k: 0.005, paint: { c: [0.25, 0.5, 0.45], lay: 0, scl: 1.8 } }); }), { h: 0.055, crisp: { deg: 34, flat: 0.75 }, ...o });
+M.qry_blocks = () => hewn([[[0, 0.55, 0], [1.15, 0.6, 0.75]], [[0.15, 1.62, 0.05], [0.95, 0.46, 0.68], 0.18], [[1.8, 0.42, 0.35], [0.62, 0.5, 0.72], -0.35]], { s: 15, tris: 900, paint: { mottle: 1 } });
+M.qry_block = () => hewn([[[0, 0.4, 0], [0.75, 0.5, 0.55]], [[0.85, 0.16, 0.75], [0.34, 0.24, 0.3], 0.6]], { s: 17, tris: 420, paint: { mottle: 1 } });
 M.qry_rock = () => rockIn([stone_([0, 0.65, 0], [1.5, 0.95, 1.15], 91, { bed: 0.5, chip: 0.45 })], { s: 11, h: 0.075, tris: 800 });
 M.qry_rockb = () => rockIn([stone_([0, 1.1, 0], [0.95, 1.6, 0.9], 94, { bed: 0.6, chip: 0.45 })], { s: 13, h: 0.075, tris: 750 });
 // a sledge with the ropes still on it, for hauling
@@ -47,5 +48,5 @@ M.qry_sledge = () => join([-0.55, 0.55].map(x => [timber([x, 0.14, -1.5], [x, 0.
 M.qry_chips = () => join(Array.from({ length: 12 }, (_, i) => { const a = i * 2.4, d = 0.18 * Math.sqrt(i); return lump([sin(a) * d, 0.03, cos(a) * d], lerp(0.05, 0.12, hash(i, 2, 5)), i + 20, p => ({ c: hash(i, 3, 5) > 0.7 ? COPPER : mixc(JADE, TURQ, hash(i, 4, 5)), rough: 0.4, metal: hash(i, 3, 5) > 0.7 ? 0.7 : 0, lay: 0, scl: 2 })); }));
 // a rod with a small bell on it, and a wick in the bell where its tongue should be
 M.qry_lamp = () => join(timber([0, -0.15, 0], [0, 2.3, 0], 0.028, 0.028, p => iron(p, { s: 4 })), rod([0, 2.25, 0], [0, 2.34, 0.42], 0.02, p => iron(p, { s: 5 }), 5), slabbed([0, 0.06, 0], [0.2, 0.14, 0.2], 17), stood(bell(0.42, { s: 7, sides: 14, green: 0.1 }), [0, 1.9, 0.42]), shifted(turned([[1.78, 0.001], [1.8, 0.07], [1.9, 0.09], [2.0, 0.03]], 8, () => ({ c: [1, 0.76, 0.34], rough: 0.4, glow: 1, lay: L_.GLASS, scl: 2 })), [0, 0, 0.42]));
-M.qry_plate = () => slabbed([0, 0, 0], [0.46, 0.05, 0.32], 19);
+M.qry_plate = () => block([0, 0, 0], [0.46, 0.05, 0.32], p => ({ c: mixc([0.4, 0.36, 0.24], [0.3, 0.44, 0.37], 0.3 + 0.7 * fbm(p[0] * 3, p[1] * 5, p[2] * 3, 2, 4)), rough: 0.7, lay: L_.STONE, scl: 2.2 }), { bev: 0.035, knocked: 0.06, s: 9 });
 export default pack(M, { qry_great: 36, qry_niche: 24, qry_crane: 32, qry_tongues: 16, qry_bell: 13, qry_bells: 12, qry_blocks: 14, qry_block: 11, qry_rock: 13, qry_rockb: 13, qry_sledge: 13, qry_chips: 7, qry_lamp: 12, qry_plate: 9 });

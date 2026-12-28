@@ -185,6 +185,10 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  vec4 q=vec4(b,1.);p=vec3(dot(A,q),dot(B,q),dot(C,q));R=transpose(mat3(A.xyz,B.xyz,C.xyz));
 #elif defined(INST)
  #ifdef SWAY
+ // What is stiff may have a part that goes round its hub like the vanes of a mill (soft .5), or one that nods over it (soft .4). i_d.x: below -1000 by ten times the height of the hub
+ if(i_d.x<-999.&&a_mat.w>.36&&a_mat.w<.54){float hub=(-i_d.x-1000.)*.1,t=uT*uCur.z;
+  if(a_mat.w>.46){mat2 m=r2(t*.55+i_d.y*TAU);b.xy=m*(b.xy-vec2(0.,hub))+vec2(0.,hub);n.xy=m*n.xy;}
+  else{mat2 m=r2(.26*sin(t*.8+i_d.y*TAU));b.yz=m*(b.yz-vec2(hub,0.))+vec2(hub,0.);n.yz=m*n.yz;}}
  float wake=step(1.5,i_d.w); // it keeps its light back until somebody comes near
  {float a=(i_d.w-2.*wake)*sin(uT*.23+i_d.y*TAU);mat2 t=mat2(cos(a),-sin(a),sin(a),cos(a));b.xz=t*b.xz;n.xz=t*n.xz;}
  #endif
