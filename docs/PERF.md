@@ -77,17 +77,23 @@ Where one picture of a fight in the Shoal goes:
 
 ## What it holds in memory
 
-Counted in Chrome at an iPhone's size with the phone's settings: each region visited once, one after the other, three creatures and a few seconds of fighting in each. Nothing grew over these four visits. What an hour of play does has not been looked at.
+`far -t 14 "python3 tools/manifest.py; node tests/memory.mjs"` counts it in Chrome at an iPhone's size with the phone's settings: the regions are visited one after the other as in a descent, with half a minute of play in each. "At rest" is after that, as if he had stood about for forty seconds; "at its peak" is the most that was held at once on the way there. It fails above the limits in `tests/budget.json`.
 
-| MB | Shoal | Kelp | Parish | Foundry |
+| MB, before → now | Shoal | Kelp | Parish | Foundry |
 |---|---|---|---|---|
-| Pictures on the card | 213 | 219 | 193 | 182 |
-| Shapes on the card | 16 | 16 | 15 | 12 |
-| Sound, unfolded | 49 | 67 to 70 | 55 | 59 |
-| Script's own heap | 68 | 76 | 74 | 74 |
-| Raw bytes script holds | 17 | 18 | 17 | 15 |
-| Sound still folded (from the sizes of the files) | 17 | 17 | 17 | 17 |
+| Pictures on the card | 185 → 111 | 204 → 117 | 170 → 108 | 170 → 108 |
+| Shapes on the card | 14 | 15 | 13 | 12 |
+| Sound, unfolded | 88 → 51 | 65 → 44 | 76 → 43 | 92 → 44 |
+| Script, with all its raw bytes (17 of them sounds still folded) | 83 | 86 | 88 | 87 |
+| **All, at rest** | 370 → 259 | 371 → 262 | 342 → 252 | 358 → 251 |
+| **All, at its peak** | 392 → 307 | 436 → 323 | 390 → 305 | 415 → 317 |
 
-The largest pictures: the surfaces of all materials 35 MB, painted skins of creatures 38 (Foundry), marks on the floor 18, the sea's shadow 17, the hero's cape and cloth 21, the three large pictures that are added up 20.
+What was done, on the levels of phones:
+- **Pictures as the card holds them (ASTC, 4 × 4).** `tools/astc.py` presses the painted skins (`assets/skins/`), a quarter of the memory, and a creature that arrives has nothing left to unfold. The card's promise is tried once, behind the loading page (`askASTC`); where it does not hold, or a file is missing or stale, the JPEGs are used as before. After painting a creature anew run the tool again: `tools/build.py` names what is stale and leaves it out.
+- **The materials** come pressed as well (`tools/astc.py materials`, eight megabytes). Who has the file already begins with it; on a first visit the card paints them as before and they are changed over once the region stands. After any change to `src/core/textures.js` press them again.
+- **The hero's cloth** lets go of its largest level, which only an eye nearer than a metre and a half would read (`HeroArt.thinner`).
+- **One take of a sound lies open**, the next by the time it is wanted; the rest stay folded (`Snd.prompt`, `ahead`). Music for a fight is fetched when there is danger, a keeper's when he is near, and a fight holds the phrase that comes next and not all of them.
 
-This has been measured, not brought down. Halving the painted skins once more would save some 26 MB, and was reckoned through from the meshes: a phone reads their largest level from nearer than four to seven metres, and in a fight the nearest foe stands at five in the middle and under three in one picture of ten. It would show where he looks most, so they stay.
+What is left, by size: the seven targets the picture is drawn into (37), the marks on the floor (17), the sea's shadow, two maps of 8 MB of which one waits, music (10 to 16), the core sounds (10).
+
+To compare a cheaper picture with the one before: `tools/twins.mjs` draws the same moment twice and says how far apart they are.

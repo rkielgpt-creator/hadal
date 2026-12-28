@@ -17,9 +17,10 @@ const Chase = {
     this.asks.clear();
   },
   key: (i, j, l) => ((i + 8192) * 16384 + j + 8192) * 4 + l,
-  // the floors of one square of the world: h[cell × 4 + level], NaN where there is none. wall: bit 1 something stands towards +x, bit 2 towards +z
+  // the floors of one square of the world: h[cell × 4 + level], NaN where there is none. wall: bit 1 something stands towards +x, bit 2 towards +z,
+  // bit 4 the face of a cliff: nobody walks there (World.cliffs), but one can jump down over it
   square(I, J) {
-    const k = (I + 4096) * 8192 + J + 4096;
+    const k = (I + 4096) * 8192 + J + 4096, sq = World.sq.get(sqKey(floor(I / 2), floor(J / 2))), rough = !!sq && sq.k;
     let s = this.floors.get(k);
     if (s) return s;
     const h = new Float32Array(256).fill(NaN), wall = new Uint8Array(256), c = World.dk.get(k), P = c ? c.plates : [];
@@ -28,6 +29,7 @@ const Chase = {
       for (let b = 0; b < 8; b++) {
         const x = I * 8 + a + 0.5, z = J * 8 + b + 0.5, L = [];
         const g = World.land(x, z);
+        const face = rough && hypot(World.land(x + 0.4, z) - World.land(x - 0.4, z), World.land(x, z + 0.4) - World.land(x, z - 0.4)) > 1.12;
         if (World.shore(x, z) < -0.15) L.push([g, g]);
         for (const q of P) {
           if (q.d.wind || x < q.b[0] || z < q.b[1] || x > q.b[2] || z > q.b[3] || !dkIn(q.e, x, z)) continue;
@@ -41,6 +43,7 @@ const Chase = {
           const y = L[i][0];
           if (L.some(o => o[1] > y + 0.1 && o[1] < y + 1.6) || (i + 1 < L.length && L[i + 1][0] - y < 0.3)) continue; // no headroom, or two that are one
           if (S.some(o => hypot(o[0] - x, o[1] - z) < o[2] + 0.12 && !(o.lo !== undefined && (y >= o.top - 0.35 || y + 1.6 <= o.lo)))) continue;
+          if (face && y === g) wall[(a * 8 + b) * 4 + n] = 4;
           h[(a * 8 + b) * 4 + n++] = y;
         }
       }
@@ -69,16 +72,16 @@ const Chase = {
     const u = ((w.x0 - x) * ez - (w.z0 - z) * ex) / D, v = ((w.x0 - x) * dz - (w.z0 - z) * dx) / D;
     return u >= 0 && u <= 1 && v >= -0.02 && v <= 1.02 ? clamp(v, 0, 1) : -1;
   },
-  // the node nearest to somebody at p, or −1
+  // the node nearest to somebody at p, or −1. Rather one he can stand on than the face of a cliff
   node(p) {
-    let best = -1, bd = 1.6;
-    for (let r = 0; r < 2 && best < 0; r++)
+    let best = -1, bd = 1.6, face = 0;
+    for (let r = 0; r < 2 && (best < 0 || face); r++)
       for (let i = -r; i <= r; i++)
         for (let j = -r; j <= r; j++) {
           const x = floor(p[0]) + i, z = floor(p[2]) + j, s = this.square(floor(x / 8), floor(z / 8)), o = ((x & 7) * 8 + (z & 7)) * 4;
           for (let l = 0; l < 4; l++) {
-            const d = abs(s.h[o + l] - p[1]) + 0.2 * (abs(i) + abs(j));
-            if (d < bd) (bd = d), (best = this.key(x, z, l));
+            const c = s.wall[o + l] & 4, d = abs(s.h[o + l] - p[1]) + 0.2 * (abs(i) + abs(j)) + c * 0.2;
+            if (d < bd) (bd = d), (best = this.key(x, z, l)), (face = c);
           }
         }
     return best;
@@ -118,10 +121,11 @@ const Chase = {
   // do the squares a and (x, z) at height y lie on one stair or slope, or is there a step between them?
   slopes(a, x, z, y) {
     const up = y > a.y, x0 = up ? a.x : x, z0 = up ? a.z : z, dx = up ? x - a.x : a.x - x, dz = up ? z - a.z : a.z - z;
-    let h = min(a.y, y);
+    let h = min(a.y, y), h0 = 1e9;
     for (let i = 1; i <= 4; i++) {
-      const e = World.height(x0 + 0.5 + dx * i * 0.25, z0 + 0.5 + dz * i * 0.25, h);
-      if (abs(e - h) > 0.52) return false;
+      const u = x0 + 0.5 + dx * i * 0.25, v = z0 + 0.5 + dz * i * 0.25, e = World.height(u, v, h);
+      if (abs(e - h) > 0.52 || (e - h0 > 0.6 && e === World.land(u, v))) return false; // bare land is climbed less steeply than stairs
+      h0 = h;
       h = e;
     }
     return abs(h - max(a.y, y)) < 0.2;
@@ -184,7 +188,7 @@ const Chase = {
       if (me[2] !== J.c) continue;
       n--;
       if (J.need.delete(k) && !J.need.size) J.end = min(J.end, J.c + 8);
-      const a = this.of(k), set = (e, drop, c, w, up) => {
+      const a = this.of(k), face = a.s.wall[a.o] & 4, down = face ? me[1] : 0, set = (e, drop, c, w, up) => {
         const old = J.to.get(e);
         if (old && old[2] <= c) return;
         J.to.set(e, [k, drop, c, w, up]);
@@ -199,20 +203,20 @@ const Chase = {
         for (let m = 0; m < 4; m++) {
           const y = s.h[o + m];
           if (y !== y) break;
-          const dy = y - a.y;
+          const dy = y - a.y, brow = face || s.wall[o + m] & 4;
           let cost = 0, drop = 0;
-          if (abs(dy) <= 1.25 && (abs(dy) <= 0.5 || this.slopes(a, x, z, y))) {
+          if (!brow && abs(dy) <= 1.25 && (abs(dy) <= 0.5 || this.slopes(a, x, z, y))) {
             open |= 1 << d;
             if (W || (d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2)) continue;
             cost = 2;
-          } else if (dy > 0 && dy <= this.LEAP) {
+          } else if (dy > (brow ? 0.2 : 0) && dy + down <= this.LEAP) {
             // down from there, if nothing else lies on the way and no rail holds it
             if ((d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2) || (d === 0 && this.railed(a, x, z, y)) || (d === 2 && this.railed(a, x, z, y))) continue;
             let free = true;
             for (let q = a.o - a.l; q < a.o - a.l + 4; q++) if (a.s.h[q] > a.y + 0.3 && a.s.h[q] < y + 1.7) free = false;
             if (!free) continue;
-            drop = dy;
-            cost = 5 + round(dy + fallHarm(dy) * 50);
+            drop = dy + down;
+            cost = 5 + round(dy + (fallHarm(drop) - fallHarm(down)) * 50);
           } else continue;
           set(this.key(x, z, m), drop, J.c + cost);
         }
@@ -232,7 +236,7 @@ const Chase = {
     for (let m = 0; m < 4; m++) {
       const y = s.h[o + m];
       if (y !== y) break;
-      if (abs(y - a.y) > 0.9 || !this.slopes(a, x, z, y)) continue;
+      if (abs(y - a.y) > 0.9 || (s.wall[o + m] | a.s.wall[a.o]) & 4 || !this.slopes(a, x, z, y)) continue;
       return World.through([a.x + 0.5, a.y + 0.4, a.z + 0.5], [x + 0.5, y + 0.4, z + 0.5], true, true) >= 1 ? this.key(x, z, m) : -1;
     }
     return -1;
@@ -274,6 +278,7 @@ const Chase = {
     const m = f.trail_ || (f.trail_ = { t: random() * 0.2, way: null, none: 0 });
     if ((m.t -= dt) > 0) return m.way;
     m.t = 0.16;
+    if (G.time < m.shuns) return (m.way = { none: true });
     const F = this.field, W = F ? F.W : [], his = this.onWind(p, W);
     if (dist2(f.pos, p) > 34 || (his ? abs(p[1] - f.pos[1]) < 0.7 && this.straight(f.pos, p) : this.spots().some(q => this.straight(f.pos, q)))) return (m.way = null);
     this.asked = G.time;
@@ -291,7 +296,7 @@ const Chase = {
     if (his) {
       // he is on such a stair, and it stands before one end of it
       const l = his[0].pts, n = l.length - 1, e = vdist(f.pos, l[0]) < 1.5 ? 1 : vdist(f.pos, l[n]) < 1.5 ? n - 1 : 0;
-      if (e) return (m.way = f.r > 0.75 ? { none: true } : { x: l[e][0], y: l[e][1], z: l[e][2], drop: 0, far: 3, wind: true });
+      if (e) return (m.way = f.r > 0.45 ? { none: true } : { x: l[e][0], y: l[e][1], z: l[e][2], drop: 0, far: 3, wind: true });
     }
     const e = F.to.get(k);
     if (!e) {
@@ -308,11 +313,16 @@ const Chase = {
       if (stair) {
         // before the foot or the head of a winding stair: on to it, if it is not too broad for that
         const l = stair.pts, e = up ? l[1] : l[l.length - 2];
-        if (!q) q = f.r > 0.75 ? { none: true } : { x: e[0], y: e[1], z: e[2], drop: 0, far, wind: true };
+        if (!q) q = f.r > 0.45 ? { none: true } : { x: e[0], y: e[1], z: e[2], drop: 0, far, wind: true };
         break;
       }
       if (drop) {
-        if (!q) q = w;
+        if (q) break;
+        // over the edge. Down the face of a cliff it goes on to where one can stand again
+        const a = this.of(k);
+        let l = o, n = to;
+        for (let e; l.s.wall[l.o] & 4 && (e = F.to.get(n)) && e[1] && e[0] !== n; l = this.of(n)) n = e[0];
+        q = { x: l.x + 0.5, z: l.z + 0.5, y: l.y, drop, far, off: [w.x, w.z], dir: atan2(o.x - a.x, o.z - a.z) };
         break;
       }
       if (q && !this.straight(f.pos, [w.x, w.y, w.z])) break;
@@ -334,10 +344,11 @@ const Chase = {
       d.gone += dt;
       return d.gone < 6.5;
     }
-    let y = atan2(w.x - f.pos[0], w.z - f.pos[2]);
+    const gap = hypot(w.x - f.pos[0], w.z - f.pos[2]);
+    let y = w.drop && gap < 0.8 ? w.dir : atan2(w.x - f.pos[0], w.z - f.pos[2]); // straight down below it: there is no way that points there
     // caught on a corner, on the flank of a stair: round it, to one side and then to the other
     const m = f.trail_;
-    if (w.wind) m.round = 0;
+    if (w.wind) m.round = f.stuck = f.bent = 0; // between the walls of a winding stair there is no way round
     if (m.round > 0) {
       m.round -= dt;
       y += 1.35 * m.side;
@@ -358,12 +369,15 @@ const Chase = {
     if (w.drop) {
       // over the edge after him, if it has the stomach for it
       const harm = fallHarm(w.drop) * 0.7;
-      if (harm > 0 && (harm > 0.45 || harm * f.maxHp > f.hp * 0.5 || (d.te && d.te.bold < 0.25 + harm))) return this.follow(f, { none: true }, dt);
-      if ((f.mass || 1) > 3.2 && w.drop > 3) return this.follow(f, { none: true }, dt);
-      if (hypot(w.x - f.pos[0], w.z - f.pos[2]) < 1.5 && abs(wrapA(y - f.yaw)) < 0.7) {
+      if ((harm > 0 && (harm > 0.45 || harm * f.maxHp > f.hp * 0.5 || (d.te && d.te.bold < 0.25 + harm))) || ((f.mass || 1) > 3.2 && w.drop > 3)) {
+        m.shuns = G.time + 7; // and it does not ask itself again with every step
+        return this.follow(f, (m.way = { none: true }), dt);
+      }
+      if (hypot(w.off[0] - f.pos[0], w.off[1] - f.pos[2]) < 1.5 && abs(wrapA(y - f.yaw)) < 0.7) {
+        const far = clamp((gap * 15) / (2.4 + sqrt(5.8 + 30 * w.drop)), 2.4, 6);
         f.airs = { v: 2.4, top: f.pos[1], leap: true };
-        f.v[0] = sin(y) * 3.2;
-        f.v[1] = cos(y) * 3.2;
+        f.v[0] = sin(y) * far;
+        f.v[1] = cos(y) * far;
         if (f.trail_) f.trail_.t = 0;
       }
     }

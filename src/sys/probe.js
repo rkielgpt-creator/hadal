@@ -22,7 +22,7 @@ const Probe = {
       P = WebGL2RenderingContext.prototype,
       M = this.mem,
       size = this.size,
-      F = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R16F]: 2, [g.RG16F]: 4, [g.R8]: 1, [g.RG8]: 2, [g.DEPTH_COMPONENT16]: 2, [g.R32F]: 4 },
+      F = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R16F]: 2, [g.RG16F]: 4, [g.R8]: 1, [g.RG8]: 2, [g.DEPTH_COMPONENT16]: 2, [g.R32F]: 4, [0x93b0]: 1 },
       bound = {},
       own = (k, f) => (g[k] = f),
       put = (o, kind, n) => {

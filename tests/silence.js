@@ -154,6 +154,7 @@ for (const id of Object.keys(Bestiary.defs)) {
   await E.go(5);
   check(open(), 'the wall stays when the pause is over: ' + share());
   const seen = [0, 0];
+  for (const n of Snd.vary.stepStone) if (!Snd.buf[n] && Snd.folded[n]) await Snd.folded[n](); // (a phone keeps one of them open, and here a dozen are wanted at once)
   for (let far = 3; far < 26; far += 2) {
     Snd.last = {};
     Snd.top = -60;

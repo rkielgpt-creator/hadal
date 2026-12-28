@@ -362,6 +362,7 @@ Story.sofar = function () {
     'One night, nineteen years ago, the sea rose into the sky and stayed there. A lot of people were out in their boats, and they never came home. Ever since then, divers have walked along the dry sea floor and looked for them.',
     'You’re one of those divers. Isaude, who holds your rope, thought that she’d lost you. Now she’s found you again, and she wants to bring you home.',
     'She can only pull you up from one place: the big bell, at the Sounding Stair. It can’t ring, because its two weights are missing.',
+    did.straight && did.straight !== 'shoal' && 'The current carried you a long way out, past the Shoal, to ' + Regions.defs[did.straight].name.replace(/^The /, 'the ') + '.',
     slain.hermit && 'On the road there you beat the Tolling Hermit, who lived inside a fallen bell. When the bell stopped ringing, the sea came down a little.',
     slain.ondrel && 'Then you beat Ondrel, the Hadal Abbess. She kept the drowned asleep, so that they wouldn’t suffer, and she was afraid that your lantern would wake them.',
     did.parish && 'In the Drowned Parish you won back the bell’s big weight from Saint Ebb. He was a wooden statue, and every year they let him down on chains to look for the missing. He asked you to go on looking.',

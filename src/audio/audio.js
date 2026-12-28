@@ -375,16 +375,36 @@ const Snd = {
                 })(),
               );
             // what is hardly ever heard stays folded until it is asked for. Of what a phone has to keep at hand, it keeps two of every three new takes
-            const aside = /moments$/.test(p) || (this.lean && ASIDE.test(n));
+            const aside = /moments$/.test(p) || (this.lean && ASIDE.test(n)),
+              late = SELDOM.has(n) || aside || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n))),
+              few = this.lean && !/^kit_/.test(p);
             if (this.lean && !aside && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
-            if (SELDOM.has(n) || aside || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
-            else await open();
+            if (late || few) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
+            if (late) return;
+            // And of those one take lies open on a phone, the next by the time it is wanted (ahead)
+            const name = n.replace(/\d+$/, ''),
+              l = few && this.vary[name];
+            if (few) this.prompt[l ? name : n] = 1;
+            if (!l || l[0] === n) await open();
           }),
         ),
       )
       .catch(() => {
         delete this.packs[p];
       }));
+  },
+  prompt: {}, // sounds of which a phone always has a take at hand
+  // the only take of its sound that lies open?
+  alone(n) {
+    const l = this.vary[n.replace(/\d+$/, '')];
+    return !l || !l.some(m => m !== n && this.buf[m]);
+  },
+  // the take after the one that was just picked, unfolded while that one sounds
+  ahead(name) {
+    const hand = this.turn[name];
+    if (!hand || hand.some(n => this.buf[n])) return;
+    const n = hand.find(n => this.folded[n]);
+    if (n) this.folded[n]();
   },
   free(p) {
     if (!this.packs[p] || /^(more_)?(core|moments|rare)$/.test(p)) return;
@@ -482,9 +502,20 @@ const Snd = {
     const all = this.vary && this.vary[name];
     if (!all) return name;
     for (let k = 0; k < 2; k++) {
-      const hand = this.turn[name] || (this.turn[name] = []),
-        i = hand.findIndex(n => this.buf[n] || this.folded[n]);
-      if (i >= 0) return (this.turn[name].was = hand.splice(i, 1)[0]);
+      const hand = this.turn[name] || (this.turn[name] = []);
+      // on a phone one that lies open, if there is one
+      let i = this.lean ? hand.findIndex(n => this.buf[n]) : -1;
+      if (this.lean && i < 0) {
+        // the next is not unfolded yet: any that lies open and was not heard this very moment comes before one that comes late
+        const n = all.find(n => this.buf[n] && this.now() - this.buf[n].used > 0.15);
+        if (n) return this.ahead(name), n;
+      }
+      if (i < 0) i = hand.findIndex(n => this.buf[n] || this.folded[n]);
+      if (i >= 0) {
+        hand.was = hand.splice(i, 1)[0];
+        if (this.lean) this.ahead(name);
+        return hand.was;
+      }
       // deal again; the one just heard goes to the bottom
       const was = hand.was;
       this.turn[name] = all.map(n => [n === was ? 2 : Math.random(), n]).sort((x, y) => x[0] - y[0]).map(q => q[1]);
@@ -503,7 +534,11 @@ const Snd = {
   },
   // unfold what will be wanted in a second, so that it does not come late
   warm(...names) {
-    for (const name of names) for (const n of (this.vary && this.vary[name]) || [name]) if (!this.buf[n] && this.folded[n]) this.folded[n]();
+    for (const name of names) {
+      const l = (this.vary && this.vary[name]) || [name];
+      if (this.lean && l.some(n => this.buf[n])) continue;
+      for (const n of this.lean ? l.filter(n => this.folded[n]).slice(0, 1) : l) if (!this.buf[n] && this.folded[n]) this.folded[n]();
+    }
   },
   has(name) {
     name = ALIAS[name] || name;
@@ -1329,7 +1364,8 @@ const Snd = {
   tidy() {
     const t = this.now();
     const going = new Set([...this.held].map(h => (h.in || h).name));
-    for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30 && !going.has(n)) delete this.buf[n];
+    for (const n in this.folded)
+      if (this.buf[n] && t - this.buf[n].used > 30 && !going.has(n) && !((this.prompt[n] || this.prompt[n.replace(/\d+$/, '')]) && this.alone(n))) delete this.buf[n];
     if (this.lean) for (const p in this.packs) if (/^(more_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^more_/, '')] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
@@ -1338,19 +1374,28 @@ const Snd = {
   wanted() {
     const s = SCORE[this.place] || {},
       a = PLACES[this.place] || {},
+      // A long piece is three to nine megabytes. A phone fetches what belongs to danger once there is some, and a keeper's when he is near
+      calm = this.lean && !(this.hot > 0.1) && !this.fight,
       // phrases are fetched one by one as their turn comes, and the rest of a fight once it has begun
-      l = [a.bed, s.bed, s.lean, this.calm && this.calm.isTitle && s.title];
-    if (s.fight) l.push(s.fight.cells[0], (s.fight.high || [])[0]);
+      l = [a.bed, s.bed, !calm && s.lean, this.calm && this.calm.isTitle && s.title];
+    if (s.fight && !calm) l.push(s.fight.cells[0], (s.fight.high || [])[0]);
     for (const id of this.expect || []) {
       const k = KEEPERS[id];
-      if (k) l.push(...this.all(k.form[0]));
+      if (k && (!this.lean || this.keeperNear(id))) l.push(...this.all(k.form[0]));
     }
     const f = this.fight,
       on = f && f.keeper && KEEPERS[f.id] && KEEPERS[f.id].form[f.part + 1];
     if (on) l.push(...this.all(on));
     return l.filter(Boolean);
   },
-  all: f => [f.in, ...f.cells, ...(f.high || []), f.out],
+  // the keeper who fights to this music stands within a phone's hearing (attend)
+  keeperNear(id) {
+    return typeof G !== 'undefined' && !!G.foes && G.foes.some(f => f.keeper && !f.dead && (THEME[this.kind(f)] || this.kind(f)) === id && f.pos && Math.hypot(f.pos[0] - this.pos[0], f.pos[2] - this.pos[2]) < 55);
+  },
+  // the pieces of one part of a fight; on a phone those it begins with, for the others come in their turn (Fight.names)
+  all(f) {
+    return this.lean ? [f.in, f.cells[0], (f.high || [])[0]] : [f.in, ...f.cells, ...(f.high || []), f.out];
+  },
   bands: [],
 
   // ───── where we are
@@ -1821,6 +1866,7 @@ const Snd = {
     if ((this.lookT = (this.lookT || 0) - dt) < 0 && typeof G !== 'undefined' && G.foes) {
       this.lookT = 1.5;
       for (const f of G.foes) if (!f.dead) this.attend(f);
+      if (this.lean) for (const n of this.wanted()) this.cell(n);
     }
     this.small(dt);
   },
@@ -2013,9 +2059,12 @@ class Fight {
     for (const n of this.names()) s.cell(n);
     s.bands.push(this);
   }
+  // A phone holds the piece that comes next and the end, and fetches the one after when that begins. What sounds holds on to itself
   names() {
-    const d = this.d;
-    return [...d.cells, ...(d.high || []), d.in, d.out].filter(Boolean);
+    const d = this.d,
+      h = d.high || [];
+    if (this.s.lean) return [this.first !== false && d.in, d.cells[this.i % d.cells.length], h.length && h[this.i % h.length], d.out].filter(Boolean);
+    return [...d.cells, ...h, d.in, d.out].filter(Boolean);
   }
   put(n, at, to, late) {
     const o = this.s.cells[n];
@@ -2056,6 +2105,7 @@ class Fight {
         this.first = false;
         if (!d.inBars) this.drumsFrom = this.nextCell + m.len;
       } else this.i++;
+      if (s.lean) for (const n of this.names()) s.cell(n);
       this.nextCell += m.len;
     }
     // sung or blown over the top, when it gets worse; it comes and goes on the bar
