@@ -23,7 +23,7 @@ const reach = from => {
       for (let m = 0; m < 4; m++) {
         const y = s.h[o + m], dy = y - a.y;
         if (y !== y) break;
-        if (abs(dy) > 0.95) continue;
+        if (abs(dy) > 1.25 || (abs(dy) > 0.5 && !Chase.slopes(a, x, z, y))) continue;
         if ((d === 0 && a.s.wall[a.o] & 1) || (d === 2 && a.s.wall[a.o] & 2) || (d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2)) continue;
         add(Chase.key(x, z, m));
       }

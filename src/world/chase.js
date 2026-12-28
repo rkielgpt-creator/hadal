@@ -115,6 +115,17 @@ const Chase = {
       }
     return l;
   },
+  // do the squares a and (x, z) at height y lie on one stair or slope, or is there a step between them?
+  slopes(a, x, z, y) {
+    const up = y > a.y, x0 = up ? a.x : x, z0 = up ? a.z : z, dx = up ? x - a.x : a.x - x, dz = up ? z - a.z : a.z - z;
+    let h = min(a.y, y);
+    for (let i = 1; i <= 4; i++) {
+      const e = World.height(x0 + 0.5 + dx * i * 0.25, z0 + 0.5 + dz * i * 0.25, h);
+      if (abs(e - h) > 0.52) return false;
+      h = e;
+    }
+    return abs(h - max(a.y, y)) < 0.2;
+  },
   // the square before its foot (e: 0) or its head (1): the nearest that is level floor and not a tread any more
   landing(w, e) {
     const p = w.pts[e ? w.pts.length - 1 : 0], y = e ? w.y1 : w.y0;
@@ -189,12 +200,8 @@ const Chase = {
           if (y !== y) break;
           const dy = y - a.y;
           let cost = 0, drop = 0;
-          if (abs(dy) <= 0.95) {
+          if (abs(dy) <= 1.25 && (abs(dy) <= 0.5 || this.slopes(a, x, z, y))) {
             if (W || (d === 1 && s.wall[o + m] & 1) || (d === 3 && s.wall[o + m] & 2)) continue;
-            if (abs(dy) > 0.5) {
-              const e = World.height((a.x + x) / 2 + 0.5, (a.z + z) / 2 + 0.5, min(a.y, y) + 0.15);
-              if (abs(e - y) > 0.52 || abs(e - a.y) > 0.52) continue;
-            }
             cost = 2;
           } else if (dy > 0 && dy <= this.LEAP) {
             // down from there, if nothing else lies on the way and no rail holds it
