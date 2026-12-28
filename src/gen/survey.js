@@ -224,6 +224,26 @@ class Survey {
     }
     return on;
   }
+  // where everybody in a trap ends up at last: a way out from there is a way out for all of them
+  sink(t) {
+    const { y, to, fall } = this, T = new Set(t);
+    let from = t[0], R = t;
+    for (let i = 0; i < 6; i++) {
+      R = [from];
+      const on = new Set(R);
+      let low = from;
+      for (const n of R) for (let e = n * 8; e < n * 8 + 8; e++) {
+        const m = to[e];
+        if (m < 0 || on.has(m) || !T.has(m) || fall[e] > SV.safe) continue;
+        on.add(m);
+        R.push(m);
+        if (y[m] < y[low]) low = m;
+      }
+      if (low === from) break;
+      from = low;
+    }
+    return R;
+  }
   // the whole of it: what cannot be reached on foot (cut: on the main road; lost: beside it), and what cannot be left (traps)
   judge() {
     const F = this.F, { y, w, N, to, fall, S, rim } = this, M = y.length, gate = e => this.near(e.x, e.z, e.y), all = F.ports.concat(F.places.filter(p => p.r)),
@@ -287,7 +307,7 @@ Object.assign(Form.prototype, {
     this.seat();
     const F = this;
     for (let k = 0; k < 13; k++) {
-      const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
+      const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [V.sink(t), 1.25]);
       let leap = 0;
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
