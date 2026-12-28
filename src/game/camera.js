@@ -145,6 +145,27 @@ Object.assign(G, {
     for (const f of this.foes) if (f !== lk && this.awake(f) && !f.gone && !f.far && f.state !== 'calm' && f.state !== 'emerge' && off3(f.pos, p.pos) < 6.5) L.push(f);
     return L;
   },
+  // He fights without watching anybody, and leaves the view alone: whoever stands right behind him in the picture is let out at his side, slowly. Whoever has hold of him, wider
+  // and sooner. → how fast to turn
+  beside(raw, near, D, spin) {
+    const c = this.cam, p = this.player, held = p.state === 'held';
+    let f = null, d = held ? 3.4 : 2.6;
+    for (const o of near) {
+      const e = dist2(o.pos, p.pos);
+      if (e < d) (d = e), (f = o);
+    }
+    c.by = f ? c.by || 0 : 0;
+    if (!f || (!held && c.idle < 0.7)) return spin;
+    const off = wrapA(yawOf(p.pos, f.pos) - c.yaw), want = held ? 0.95 : 0.2 + 0.24 * smooth(2.6, 1.2, d);
+    if (abs(off) > want || abs(off) > 1.5) return spin;
+    if (!c.by) {
+      // to the side to which he stands already, unless there is no room for the eye
+      const at = [p.pos[0], p.pos[1] + 1.5, p.pos[2]], free = s => this.room(at, -sin(c.yaw - s * want), -cos(c.yaw - s * want), D, 0.12);
+      c.by = off < 0 ? -1 : 1;
+      if (free(c.by) < min(D, free(-c.by)) - 0.6) c.by = -c.by;
+    }
+    return -c.by * (held ? 1.9 : 0.75) * smooth(0, 0.16, want - off * c.by);
+  },
   // Past which shoulder to look at the foe who stands `d` off in the direction y: 1 the right one, -1 the left. Weighed a few times a second: the room behind him,
   // whom of the others that shows, and who would stand in front of him. It does not change its mind for little
   sides(raw, V, y, d, D, up, tx, near) {
@@ -229,7 +250,7 @@ Object.assign(G, {
     const his = 0.36,
       its = 0.16 + 0.9 * clamp(f ? f.r : 0, 0.34, 1.1);
     // a little more than that from farther off, so that the view does not swing in and out with every step
-    return clamp(Math.asin(sat((his + its + d * (his / zh - V.he[1] * tx)) / max(d, 0.6))), V.turn * 0.5 * (1 - 0.8 * smooth(3, 9, d)), V.turn);
+    return clamp(Math.asin(sat((his + its + d * (his / zh - V.he[1] * tx)) / max(d, 0.6))), V.turn * 0.5 * (1 - 0.8 * smooth(3, 9, d)), V.turn * (1 + 0.5 * smooth(2, 0.9, d))); // breast to breast it takes more, and there is room for it in the picture
   },
   // How far down it has to look, at the least and at the most, for his feet and the crowns of both to lie between V.low and V.top, from D off and `up` high.
   // y: the height of the point it goes round; tv: the tangent of half the view
@@ -468,7 +489,8 @@ Object.assign(G, {
         dist = min(most, dist * (1 + (lo - hi) * 1.3));
       }
       this.sides(raw, V, y, d, dist, up, tx, near);
-      c.round = damp(c.round, c.hand * (this.past(V, d, dist * cos(up), tx, lk) + c.wide), 1.7, raw);
+      const held = p.state === 'held'; // somebody has hold of him: from the side one sees who, and how
+      c.round = damp(c.round, c.hand * (this.past(V, d, dist * cos(up), tx, lk) + c.wide + (held ? 0.5 : 0)), held ? 3 : 1.7, raw);
       // It turns as a head does: gathers way, and comes to rest without a jolt. Very near, where a step changes the direction to him by half a circle, it waits
       const aim = y + c.round,
         // quicker when he is about to leave the picture
@@ -521,6 +543,7 @@ Object.assign(G, {
           spin = clamp(spin + sign(a) * max(0, abs(a) - at[1]) * (Input.touch ? 2.6 : 1.7), -3, 3);
         }
       }
+      if (c.idle > 0.3 && !this.cut && !this.cine && !p.cast.on) spin = this.beside(raw, near, dist, spin);
       c.spin = damp(c.spin, spin, 7, raw);
       c.yaw += c.spin * raw;
       if (p.climb && !c.hung && abs(wrapA(p.climb.L.yaw - c.yaw)) > 0.6) c.recenter = 0.9; // on a ladder he is seen from behind
@@ -610,8 +633,13 @@ Object.assign(G, {
     let pos = vmad(F, dir, -c.d);
     this.seat(pos, raw);
     // and wherever it has ended up, it does not lose him out of the foot of the picture
-    const deep = Math.atan2(pos[1] - p.pos[1] - 1.05, max(0.35, dist2(pos, p.pos))) - fov * 0.36 - up_ - c.tilt;
-    c.keep = damp(c.keep || 0, p.sunk || c.fall > 0.3 ? 0 : clamp(deep, 0, 0.9), 12, raw);
+    // Nor his feet, as long as there is nothing over the two of them that would leave the picture for it: `over` is how much of it is empty there
+    const flat = max(0.35, dist2(pos, p.pos)),
+      deep = Math.atan2(pos[1] - p.pos[1] - 1.05, flat) - fov * 0.36 - up_ - c.tilt,
+      // (or whoever lies at his feet, if that one is nearer)
+      feet = max(Math.atan2(pos[1] - p.pos[1], flat), lk && dist2(lk.pos, p.pos) < 1.6 ? Math.atan2(pos[1] - lk.core()[1] + 0.12, max(0.35, dist2(pos, lk.core()))) : 0) - fov * 0.47 - up_ - c.tilt,
+      over = up_ + c.tilt + fov * 0.5 * (lk ? V.top[0] : 0.5) - max(Math.atan2(p.pos[1] + 1.95 - pos[1], flat), lk ? Math.atan2(c.crown - pos[1], max(0.6, dist2(pos, lk.pos))) : -9);
+    c.keep = damp(c.keep || 0, p.sunk || c.fall > 0.3 ? 0 : clamp(max(deep, min(feet, over)), 0, 0.9), 12, raw);
     if (c.keep < 1e-4) c.keep = 0;
     const lie = up_ + c.tilt + c.keep,
       cl = cos(lie);
@@ -627,6 +655,15 @@ Object.assign(G, {
       pos[1] += 0.2 * c.eave - 0.55 * c.dip;
       look[1] -= 1.1 * c.dip;
       this.seat(pos, 0);
+    }
+    // a heavy blow of his has gone in: for a moment the eye goes a little nearer and turns to the place, so that one sees what it does there
+    const b = c.push;
+    if (b) {
+      b.t += raw;
+      const w = smooth(0, 0.08, b.t) * (1 - smooth(0.2, 0.55, b.t)) * this.calm;
+      if (b.t > 0.6) c.push = null;
+      pos = vlerp(pos, b.p, 0.075 * w);
+      look = vlerp(look, vmad(pos, vnorm(vsub(b.p, pos)), vdist(pos, look)), 0.16 * w);
     }
     // riposte: swing round to the side for the kill
     if (this.rc) {
@@ -714,4 +751,7 @@ Object.assign(G, {
     if (typeof c.skip === 'function') c.skip();
     if (c.end) c.end();
   },
+});
+Bus.on('hit', d => {
+  if (d.heavy && d.foe && d.p && /^[HU]\d|^RH|^PL/.test(d.move || '') && G.cam && !G.cine && !G.rc) G.cam.push = { t: 0, p: d.p.slice() };
 });
