@@ -214,7 +214,7 @@ class HeroBlend {
       t = off[i + 1],
       y2 = wrapA(last[i] + PI - p[i]),
       t2 = PI - last[i + 1] - p[i + 1],
-      far = (y, t) => hypot(y * cos(p[i + 1] + t / 2), t);
+      far = (y, t) => hyp(y * cos(p[i + 1] + t / 2), t);
     if (far(y2, t2) < far(y, t)) {
       off[i] = y2;
       off[i + 1] = t2;
@@ -430,7 +430,7 @@ class HeroMotion {
       d = qrot(back, vnorm(vlerp(point(q.turn), vnorm(vsub(L, G)), k)));
     for (let i = 0; i < 3; i++) P[g.rh.o + i] += mv[i];
     P[g.sw.o] += wrapA(atan2(d[0], d[2]) - P[g.sw.o]);
-    P[g.sw.o + 1] = atan2(d[1], hypot(d[0], d[2]));
+    P[g.sw.o + 1] = atan2(d[1], hyp(d[0], d[2]));
   }
   // a blow at something that stands low: he goes into his knees and bends to it, and the blade comes by that much lower. k: 0..1
   stoop(P, k) {
@@ -449,7 +449,7 @@ class HeroMotion {
       P = this.pose,
       A = this.a,
       C = this.c,
-      s = hypot(m.v[0], m.v[1]),
+      s = hyp(m.v[0], m.v[1]),
       sy = sin(m.yaw),
       cy = cos(m.yaw),
       lx = cy * m.v[0] - sy * m.v[1],

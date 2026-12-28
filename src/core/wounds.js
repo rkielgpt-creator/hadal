@@ -427,7 +427,7 @@ class Anatomy {
       const o = b * 3;
       if (H[o] < L[o]) continue;
       for (let c = 0; c < 3; c++) this.ball[b * 4 + c] = (L[o + c] + H[o + c]) / 2;
-      this.ball[b * 4 + 3] = hypot(H[o] - L[o], H[o + 1] - L[o + 1], H[o + 2] - L[o + 2]) / 2 + 0.01;
+      this.ball[b * 4 + 3] = hyp(H[o] - L[o], H[o + 1] - L[o + 1], H[o + 2] - L[o + 2]) / 2 + 0.01;
     }
     this.runAt = new Uint32Array(nb + 1);
     this.runs = anRuns(d.ix, this.tb, this.to, nb, this.pos, this.runAt);
@@ -1653,7 +1653,7 @@ class Blow {
         j = (m - 1) * 3;
       got++;
       if (m) {
-        const d = hypot(x - this.px[j], y - this.px[j + 1], z - this.px[j + 2]);
+        const d = hyp(x - this.px[j], y - this.px[j + 1], z - this.px[j + 2]);
         if (d < 0.005 || (this.o.kind === 'stab' && this.w)) {
           // a thrust goes on in where it began
           this.dp[m - 1] = max(this.dp[m - 1], min(1 - gHu[k], max(0.05, gHo[k] - gHu[k])) * len);
@@ -1731,7 +1731,7 @@ class Blow {
   back(j) {
     const b = this.b;
     for (let c = 0; c < 3; c++) b[c] = gEdge[j + c] - gEdge[j + 3 + c];
-    const l = hypot(b[0], b[1], b[2]) || 1;
+    const l = hyp(b[0], b[1], b[2]) || 1;
     for (let c = 0; c < 3; c++) b[c] /= l;
     return b;
   }
@@ -1764,7 +1764,7 @@ class Blow {
       ny += Y[i * 3 + 1];
       nz += Y[i * 3 + 2];
       dmx = max(dmx, this.dp[i]);
-      if (i) len += hypot(X[i * 3] - X[i * 3 - 3], X[i * 3 + 1] - X[i * 3 - 2], X[i * 3 + 2] - X[i * 3 - 1]);
+      if (i) len += hyp(X[i * 3] - X[i * 3 - 3], X[i * 3 + 1] - X[i * 3 - 2], X[i * 3 + 2] - X[i * 3 - 1]);
     }
     // the middle of the path, by its length
     let s = len / 2,
@@ -1773,7 +1773,7 @@ class Blow {
     vcopy(c, X);
     for (; i < m; i++) {
       const a = i * 3,
-        d = hypot(X[a] - X[a - 3], X[a + 1] - X[a - 2], X[a + 2] - X[a - 1]);
+        d = hyp(X[a] - X[a - 3], X[a + 1] - X[a - 2], X[a + 2] - X[a - 1]);
       if (d >= s || i === m - 1) {
         const f = d > 1e-6 ? min(1, s / d) : 0;
         for (let k = 0; k < 3; k++) c[k] = lerp(X[a - 3 + k], X[a + k], f);
@@ -1859,7 +1859,7 @@ class Blow {
     const dn = max(0.35, -vdot(b, w.nn));
     w.lean = short && w.kind !== 'stab' ? 0 : clamp(vdot(b, sx) / dn, -1.6, 1.6);
     w.tilt = w.kind === 'stab' ? clamp(vdot(b, t) / dn, -1.6, 1.6) : 0;
-    w.D = max(0.006, w.D / hypot(1, w.lean, w.tilt)); // dp is measured along the blade: a slanting one is less deep than it is long
+    w.D = max(0.006, w.D / hyp(1, w.lean, w.tilt)); // dp is measured along the blade: a slanting one is less deep than it is long
     if (short || m < 3) {
       w.off.fill(0);
       w.up.fill(0);
@@ -2267,7 +2267,7 @@ const Wounds = {
       my = b1[1] - b0[1] + (a1[1] - a0[1]),
       mz = b1[2] - b0[2] + (a1[2] - a0[2]);
     let pl = vcross(d0, [mx, my, mz]);
-    const flat = vlen(pl) > 0.02 * vlen(d0) * hypot(mx, my, mz) && hypot(mx, my, mz) > 1e-5;
+    const flat = vlen(pl) > 0.02 * vlen(d0) * hyp(mx, my, mz) && hyp(mx, my, mz) > 1e-5;
     pl = flat ? vnorm(pl) : vnorm(vcross(d0, abs(d0[1]) < 0.9 * vlen(d0) ? [0, 1, 0] : [1, 0, 0]));
     const pd = vdot(pl, b0);
     let mar = 0.002;
@@ -3126,7 +3126,7 @@ const BodyParts = {
       if (!L.length) return [mid];
       L.sort((i, j) => j[0] - i[0]);
       const out = [L[0]];
-      for (const e of L) if (out.length < k && L[0][0] - e[0] < R_ * 0.8 && out.every(z => hypot(z[1] - e[1], z[2] - e[2]) > R_ * 0.45)) out.push(e);
+      for (const e of L) if (out.length < k && L[0][0] - e[0] < R_ * 0.8 && out.every(z => hyp(z[1] - e[1], z[2] - e[2]) > R_ * 0.45)) out.push(e);
       return out.map(e => spot(e[1], e[2]));
     };
     const heart = (s.is === 'blood' || s.is === 'brine' || s.is === 'ink' || s.is === 'light') && S && S.fleshy,
@@ -3464,7 +3464,7 @@ const Fire = {
   l: [],
   touch(p, r) {
     if (Wounds.level === 'none') return;
-    for (const q of Stains.pools) if (q.blood.burns && !q.lit && hypot(q.x - p[0], q.z - p[2]) < r + q.r) this.pool(q);
+    for (const q of Stains.pools) if (q.blood.burns && !q.lit && hyp(q.x - p[0], q.z - p[2]) < r + q.r) this.pool(q);
     for (const f of G.foes) {
       const s = f.hides && f.hides[0] && f.hides[0].def.blood;
       if (!s || !s.burns || f.dead || f.alight || vdist(f.core(), p) > r) continue;

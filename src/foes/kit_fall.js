@@ -348,7 +348,7 @@ class Fall {
       const k = i * 3;
       let s = 0;
       if (h) {
-        const d = h.p ? hypot(p[k] - h.p[0], p[k + 1] - h.p[1], p[k + 2] - h.p[2]) : 0.4;
+        const d = h.p ? hyp(p[k] - h.p[0], p[k + 1] - h.p[1], p[k + 2] - h.p[2]) : 0.4;
         s = f * (0.55 + 0.75 * exp(-pow(d / 0.45, 2)));
       }
       const u = (o.up || 0) * s;
@@ -360,7 +360,7 @@ class Fall {
     for (let i = 0; i < this.mm; i++) {
       const a = this.ma[i],
         b = this.mb[i];
-      this.ml[i] = hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
+      this.ml[i] = hyp(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
     }
     this.roll = 0;
     this.knees = o.knees === undefined ? 1 : o.knees; // strength of the legs against the rest: 0 gives way at once

@@ -24,7 +24,7 @@ const Scald = {
   },
   // is this place too hot to stand on?
   at(x, z, room = 0, y = World.ref) {
-    for (const s of this.list) if (s.t > 0.1 && !(abs(s.y - y) > 1.5) && hypot(x - s.x, z - s.z) < s.r * 0.86 * (1 - exp((-3.2 * s.t) / s.spread)) + room) return s;
+    for (const s of this.list) if (s.t > 0.1 && !(abs(s.y - y) > 1.5) && hyp(x - s.x, z - s.z) < s.r * 0.86 * (1 - exp((-3.2 * s.t) / s.spread)) + room) return s;
     return null;
   },
   step(dt) {

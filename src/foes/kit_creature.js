@@ -319,7 +319,7 @@ class Creature extends Foe {
         A[w.i + 2] = w.r;
         A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
       }
-      if (!w.hit && w.o.dmg && abs(hypot(p.pos[0] - w.x, p.pos[2] - w.z) - w.r) < 0.38 && w.r < w.o.max * 0.92 && abs(p.pos[1] - this.pos[1]) < 1.7) {
+      if (!w.hit && w.o.dmg && abs(hyp(p.pos[0] - w.x, p.pos[2] - w.z) - w.r) < 0.38 && w.r < w.o.max * 0.92 && abs(p.pos[1] - this.pos[1]) < 1.7) {
         const r = p.takeHit({ dmg: w.o.dmg, kind: w.o.kind, foe: this, parry: false, from: [w.x, 0, w.z] });
         if (r === 'hit' || r === 'dodge') w.hit = true;
       }
@@ -681,7 +681,7 @@ class Creature extends Foe {
   // Looked at eight times a second, and only while it is on its way
   around(dt) {
     const w = this.want,
-      l = hypot(w.x, w.z);
+      l = hyp(w.x, w.z);
     if (l < 0.35 || this.astray || (!this.bent && this.stuck < 0.12)) return void (this.bent = 0); // what it can slide along does not hold it up
     if ((this.feel = (this.feel || 0) - dt) <= 0) {
       this.feel = 0.11 + random() * 0.04;
@@ -730,7 +730,7 @@ class Creature extends Foe {
     this.yaw += this.w * dt;
     const ax = w.x - v[0],
       az = w.z - v[1],
-      al = hypot(ax, az),
+      al = hyp(ax, az),
       lim = sp.accel * (w.x * v[0] + w.z * v[1] < 0 ? 1.5 : 1) * dt,
       k = al > 1e-5 && !this.airs ? min(1, max(lim / al, 1 - exp(-3 * dt))) : 0,
       dx = ax * k,
@@ -740,7 +740,7 @@ class Creature extends Foe {
     const s = sin(this.yaw),
       c = cos(this.yaw),
       f = dt > 0 ? 1 / dt : 0;
-    this.lean[0] = damp(this.lean[0], clamp((c * dx - s * dz) * f * 0.03 + this.w * hypot(v[0], v[1]) * 0.028, -0.3, 0.3), 7, dt);
+    this.lean[0] = damp(this.lean[0], clamp((c * dx - s * dz) * f * 0.03 + this.w * hyp(v[0], v[1]) * 0.028, -0.3, 0.3), 7, dt);
     this.lean[1] = damp(this.lean[1], clamp((s * dx + c * dz) * f * 0.03, -0.25, 0.3), 7, dt);
     let mx = (v[0] + this.push[0]) * dt,
       mz = (v[1] + this.push[1]) * dt;
@@ -779,7 +779,7 @@ class Creature extends Foe {
       if (f !== this && !f.dead && !f.dormant && !f.gone && abs(f.pos[1] - this.pos[1]) < 2.4) {
         const dx = x - f.pos[0],
           dz = z - f.pos[2],
-          d = hypot(dx, dz),
+          d = hyp(dx, dz),
           m = f.r + this.r;
         if (d < m && d > 1e-4) {
           const k = min(m - d, 2.5 * dt) / d; // eased apart, never snapped
@@ -788,8 +788,8 @@ class Creature extends Foe {
         }
       }
     [x, z] = this.below(x, z, dt);
-    const wish = hypot(mx, mz),
-      got = hypot(x - x0, z - z0);
+    const wish = hyp(mx, mz),
+      got = hyp(x - x0, z - z0);
     this.stuck = wish > 0.4 * dt && got < wish * 0.35 ? this.stuck + dt : max(0, this.stuck - dt);
     this.pos[0] = x;
     this.pos[2] = z;
@@ -797,7 +797,7 @@ class Creature extends Foe {
   }
   // may it go over an edge now? Not of itself. A hard blow, a shoulder or the chain takes it over, and in the air there are no edges
   unmoored() {
-    return !!this.airs || this.state === 'hauled' || this.state === 'slung' || hypot(this.push[0], this.push[1]) > 2.4;
+    return !!this.airs || this.state === 'hauled' || this.state === 'slung' || hyp(this.push[0], this.push[1]) > 2.4;
   }
   // light and colour that every creature shares
   finish(dt) {

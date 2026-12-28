@@ -81,7 +81,7 @@ function tisLeaf(sh, o, rnd) {
   for (let k = 0; k < E.length; k++) {
     const p = P[E[k]],
       q = P[E[max(0, k - 1)]];
-    run += hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    run += hyp(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     for (const s of [1, -1]) {
       const v = v0 + E[k] + (s > 0 ? 0 : n);
       sh.put(sh.lp[v * 3], sh.lp[v * 3 + 1], sh.lp[v * 3 + 2], run, s * p[9], o.under, 1, o.grain ? p[6] + s * p[9] : run, p[7], -1, o.grain ? p[8] : (1 - s) * p[9] + 0.0002);
@@ -168,7 +168,7 @@ function tisLobe(sh, o, rnd) {
         const v = v0 + i * (na + 1) + j,
           p = v * 3,
           r = p + (na + 1) * 3;
-        if (i < nr) l += hypot(P[p] - P[r], P[p + 1] - P[r + 1], P[p + 2] - P[r + 2]);
+        if (i < nr) l += hyp(P[p] - P[r], P[p + 1] - P[r + 1], P[p + 2] - P[r + 2]);
         sh.vt[v * 4] = cos(t) * l;
         sh.vt[v * 4 + 1] = sin(t) * l;
       }
@@ -227,7 +227,7 @@ function tisLay(sh, Q, from = 0, l = null) {
     go = (k, p, q) => {
       const dx = q ? Q[k][0] - q[0] : 0,
         dy = q ? Q[k][1] - q[1] : 0,
-        d = hypot(dx, dy);
+        d = hyp(dx, dy);
       return (B[k] = sh.at(Q[k][0], Q[k][1], p[6], 0.004 + 1.4 * d) || [p[0] + dx, p[1] + dy, p[2], p[3], p[4], p[5], p[6]]);
     };
   go(from, l || [0, 0, 0, 0, 0, 1, sh.h], null);
@@ -255,7 +255,7 @@ function tisRim(sh, o) {
     if (vlen(away) < 1e-7) away = [side, 0, 0];
     away = vnorm(away);
     if (away[0] * side < 0) away = vmul(away, -1);
-    if (j) run.push(run[j - 1] + hypot(p[0] - B[j - 1][0], p[1] - B[j - 1][1], p[2] - B[j - 1][2]));
+    if (j) run.push(run[j - 1] + hyp(p[0] - B[j - 1][0], p[1] - B[j - 1][1], p[2] - B[j - 1][2]));
     const h = o.h(g),
       r = o.r(g),
       // it starts under the skin, just outside the hole, comes a little way over that and rolls up and back. What stands further has rolled over further
@@ -377,7 +377,7 @@ function tisTile(sh, o) {
   for (let k = 0; k < E.length; k++) {
     const p = P[E[k]],
       q = P[E[max(0, k - 1)]];
-    run += hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    run += hyp(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     // it does not break square: a hollow runs along it between its two faces
     for (let s = 0; s < 3; s++) {
       const z = s * 0.5 * th,
@@ -486,7 +486,7 @@ Object.assign(Tissue, {
       pick = () => (rnd() < 0.5 ? -1 : 1);
     // wounds that lie on one another: what the first grew stands in the way of the rest, and a place hacked again and again is pulp, not a row of flaps
     let crowd = 0;
-    for (const o of this.sites) if (o.on && o !== site && o.h === h && !o.gone && hypot(o.c[0] - site.c[0], o.c[1] - site.c[1], o.c[2] - site.c[2]) < (o.L + L) * 0.8) crowd++;
+    for (const o of this.sites) if (o.on && o !== site && o.h === h && !o.gone && hyp(o.c[0] - site.c[0], o.c[1] - site.c[1], o.c[2] - site.c[2]) < (o.L + L) * 0.8) crowd++;
     const g = {
       w, site, rnd, rr, pick, h, In, I, inn, m, M, q, wetIn, kind, L, W, D, crowd,
       full: lvl === 'full',
@@ -579,7 +579,7 @@ Object.assign(Tissue, {
             a = a0 + ((p + rr(-0.05, 0.05)) / n) * TAU + (x - 0.5) * aw,
             cx = sin(a) * W * 0.96,
             cy = cos(a) * L * 0.96,
-            l = hypot(cx, cy) || 1;
+            l = hyp(cx, cy) || 1;
           o.hx.push(cx);
           o.hy.push(cy);
           o.dx.push(-cx / l);
@@ -843,7 +843,7 @@ Object.assign(Tissue, {
         tisLobe(sh, soft, rnd);
         const at = [],
           n0 = sh.nv,
-          far = (x, y, z, r) => at.every(p => hypot(p[0] - x, p[1] - y, p[2] - z) > (p[3] + r) * 0.9),
+          far = (x, y, z, r) => at.every(p => hyp(p[0] - x, p[1] - y, p[2] - z) > (p[3] + r) * 0.9),
           most = q > 1 ? 24 : q ? 20 : 12;
         for (let t = 0; t < 400 && at.length < most * 0.7; t++) {
           const v = ((soft.nr * rr(0.42, 0.93)) | 0) * (soft.na + 1) + ((rnd() * soft.na) | 0),

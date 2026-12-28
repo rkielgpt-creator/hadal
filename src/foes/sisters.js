@@ -87,7 +87,7 @@ class TwoLamp {
         x = b[0] - a[0],
         z = b[2] - a[2],
         u = sat(((p[0] - a[0]) * x + (p[2] - a[2]) * z) / (x * x + z * z + 1e-9));
-      d = min(d, hypot(p[0] - a[0] - x * u, p[2] - a[2] - z * u));
+      d = min(d, hyp(p[0] - a[0] - x * u, p[2] - a[2] - z * u));
     }
     return d;
   }
@@ -366,7 +366,7 @@ class Twolight extends Walker {
           to = [q[0] + sin(a) * 4.4, 0, q[2] + cos(a) * 4.4],
           x = to[0] - this.pos[0],
           z = to[2] - this.pos[2],
-          l = hypot(x, z),
+          l = hyp(x, z),
           near = 1.6 * smooth(2.6, 1.2, this.dist()), // but not through you
           b = yawOf(q, this.pos),
           v = min(l * 1.4, l > 3 ? 2.4 : 1.4) / max(l, 0.01),
@@ -528,7 +528,7 @@ class Twolight extends Walker {
         const swing = holder.swingAt();
         if (!L.end) L.end = a.slice();
         const d = vsub(L.end, a),
-          l = hypot(d[0], d[2]);
+          l = hyp(d[0], d[2]);
         if (l > 2.7) {
           L.end[0] = a[0] + (d[0] / l) * 2.7;
           L.end[2] = a[2] + (d[2] / l) * 2.7;

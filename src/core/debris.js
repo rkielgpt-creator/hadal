@@ -246,7 +246,7 @@ const Debris = {
           // it lands with a slap, and lies in what ran out of it
           C.f[i] |= 4;
           // (the print is hardly larger than the lump; what the slap drives out of it goes on ahead in small drops)
-          const l = hypot(C.v[a], C.v[a + 2]),
+          const l = hyp(C.v[a], C.v[a + 2]),
             r0 = max(C.s[a], C.s[a + 2]) * rnd(0.85, 1.35),
             d = atan2(C.v[a + 2], C.v[a]);
           Stains.add(C.p[a], C.p[a + 2], r0, { blood: soft, dir: d, long: 1 + min(0.9, l * 0.35), tail: 0.4, mm: 0.7 });
@@ -618,7 +618,7 @@ class BodyPiece {
     const n = this.map.length;
     if (!this.cloud) this.cloud = { p: new Float32Array(this.pts), b: new Uint8Array(this.pts.length / 3) };
     this.big = 0;
-    for (let i = 0, p = this.cloud.p; i < p.length; i += 3) this.big = max(this.big, hypot(p[i], p[i + 1], p[i + 2]));
+    for (let i = 0, p = this.cloud.p; i < p.length; i += 3) this.big = max(this.big, hyp(p[i], p[i + 1], p[i + 2]));
     this.M = new Float32Array(n * 12); // each bone, relative to the middle of the piece, as it was when it parted
     this.heft();
     const c = this.x;
@@ -748,7 +748,7 @@ class BodyPiece {
     let fx = (l[0] - v[0]) / dt,
       fy = still ? -9.8 : -9.8 + (l[1] - v[1]) / dt,
       fz = (l[2] - v[2]) / dt;
-    const k = min(1, 90 / (hypot(fx, fy, fz) + 1e-6));
+    const k = min(1, 90 / (hyp(fx, fy, fz) + 1e-6));
     fx *= k;
     fy *= k;
     fz *= k;
@@ -786,7 +786,7 @@ class BodyPiece {
   // no joint turns farther than a joint does
   stay(f) {
     const F = this.fl,
-      l = hypot(F[f], F[f + 1]);
+      l = hyp(F[f], F[f + 1]);
     if (l <= 1.25) return;
     F[f] *= 1.25 / l;
     F[f + 1] *= 1.25 / l;
@@ -972,7 +972,7 @@ class BodyPiece {
       const jx = x - (T[u] * J[o] + T[u + 1] * J[o + 1] + T[u + 2] * J[o + 2] + T[u + 3]),
         jz = z - (T[u + 8] * J[o] + T[u + 9] * J[o + 1] + T[u + 10] * J[o + 2] + T[u + 11]),
         k = 1 / ((J[o + 12] * J[o + 12] + 0.0009) * J[o + 13] + 0.00002),
-        full = hypot(F[j * 4], F[j * 4 + 1]) > 1.22;
+        full = hyp(F[j * 4], F[j * 4 + 1]) > 1.22;
       for (let e = 0; e < 2; e++) {
         const a = o + 3 + e * 3,
           l = (T[u + 8] * J[a] + T[u + 9] * J[a + 1] + T[u + 10] * J[a + 2]) * jx - (T[u] * J[a] + T[u + 1] * J[a + 1] + T[u + 2] * J[a + 2]) * jz,
@@ -996,7 +996,7 @@ class BodyPiece {
     }
     // feet send it rolling
     const P = G.player;
-    if (P && P.pos && dist2(this.x, P.pos) < this.r * 0.7 + 0.24 && abs(this.x[1] - P.pos[1]) < 0.5 && P.v && hypot(P.v[0], P.v[1]) > 1.2 && this.t > 0.6) {
+    if (P && P.pos && dist2(this.x, P.pos) < this.r * 0.7 + 0.24 && abs(this.x[1] - P.pos[1]) < 0.5 && P.v && hyp(P.v[0], P.v[1]) > 1.2 && this.t > 0.6) {
       const k = clamp(0.2 / this.r, 0.25, 1);
       this.v[0] += P.v[0] * 0.3 * k;
       this.v[2] += P.v[1] * 0.3 * k;
@@ -1027,7 +1027,7 @@ class BodyPiece {
       l = this.sm || (this.sm = [p[0], p[2], 0]),
       dx = p[0] - l[0],
       dz = p[2] - l[1],
-      d = hypot(dx, dz),
+      d = hyp(dx, dz),
       up = p[1] - g - o.r * 0.9;
     if (d < 0.035 + o.r * 0.25) return;
     l[0] = p[0];
@@ -1071,7 +1071,7 @@ class BodyPiece {
     q[1] += a * (w[1] * qw + w[2] * qx - w[0] * qz);
     q[2] += a * (w[2] * qw + w[0] * qy - w[1] * qx);
     q[3] -= a * (w[0] * qx + w[1] * qy + w[2] * qz);
-    const l = 1 / hypot(q[0], q[1], q[2], q[3]);
+    const l = 1 / hyp(q[0], q[1], q[2], q[3]);
     for (let c = 0; c < 4; c++) q[c] *= l;
     // each place it touches with against the ground
     let on = 0;
@@ -1087,7 +1087,7 @@ class BodyPiece {
       const e = 0.12;
       let nx = -(World.height(x + e, z) - World.height(x - e, z)) / (2 * e),
         nz = -(World.height(x, z + e) - World.height(x, z - e)) / (2 * e),
-        nl = 1 / hypot(nx, 1, nz);
+        nl = 1 / hyp(nx, 1, nz);
       const n = [nx * nl, nl, nz * nl],
         u = vadd(v, vcross(w, p)),
         vn = vdot(u, n),
@@ -1154,7 +1154,7 @@ class BodyPiece {
       if ((this.lookT = (this.lookT || 0) + h) > 0.2) {
         const o = this.lay || (this.lay = [1e9, 0, 0, 0, 0, 0, 0]),
           turn = q[0] * o[3] + q[1] * o[4] + q[2] * o[5] + q[3] * o[6],
-          far = hypot(X[0] - o[0], X[1] - o[1], X[2] - o[2]) + 2 * this.r * Math.sqrt(max(0, 1 - turn * turn));
+          far = hyp(X[0] - o[0], X[1] - o[1], X[2] - o[2]) + 2 * this.r * Math.sqrt(max(0, 1 - turn * turn));
         this.still_ = far < 0.025 ? (this.still_ || 0) + this.lookT : 0;
         for (let c = 0; c < 3; c++) o[c] = X[c];
         for (let c = 0; c < 4; c++) o[3 + c] = q[c];

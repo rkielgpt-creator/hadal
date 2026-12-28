@@ -1334,7 +1334,7 @@ class Loose {
         T[k + 2] = P[2] + w[2];
       }
     }
-    if (this.fresh || hypot(T[0] - X[0], T[1] - X[1], T[2] - X[2]) > 2.5) {
+    if (this.fresh || hyp(T[0] - X[0], T[1] - X[1], T[2] - X[2]) > 2.5) {
       X.set(T);
       Y.set(T);
       this.fresh = false;
@@ -1651,7 +1651,7 @@ class Mourner extends Beast {
       if (f.up > 0.5) continue;
       const dx = p.pos[0] - f.p[0],
         dz = p.pos[2] - f.p[2],
-        d = hypot(dx, dz),
+        d = hyp(dx, dz),
         m = 0.13 + p.r * 0.8;
       if (d < m && d > 1e-3) {
         p.pos[0] += (dx / d) * (m - d);
@@ -1668,7 +1668,7 @@ class Mourner extends Beast {
     if (this.leg.wild > 0.4 || this.leg.hurry > 0.4) Snd.play('mournerCreak', { p: this.pos, v: 0.5, r: rnd(0.9, 1.2) });
     // it does not look where it treads when it is angry
     const p = G.player;
-    if (this.roused && !this.dead && hypot(this.leg.v[0], this.leg.v[1]) > 0.8 && dist2(f.p, p.pos) < 0.42 && this.state !== 'attack')
+    if (this.roused && !this.dead && hyp(this.leg.v[0], this.leg.v[1]) > 0.8 && dist2(f.p, p.pos) < 0.42 && this.state !== 'attack')
       p.takeHit({ dmg: 9, kind: 'light', foe: this, parry: false, from: f.p });
   }
   // ───── getting about
@@ -1682,7 +1682,7 @@ class Mourner extends Beast {
       top = this.speed.turn * w.turn;
     this.w = damp(this.w, clamp(e * 3.2, -top, top), 5, dt);
     this.yaw += this.w * dt;
-    const still = hypot(w.x, w.z) < 0.08 && (this.state === 'attack' || this.planted || (this.clip && this.clip.plant)),
+    const still = hyp(w.x, w.z) < 0.08 && (this.state === 'attack' || this.planted || (this.clip && this.clip.plant)),
       x0 = L.c[0],
       z0 = L.c[1];
     if (still) {
@@ -1746,7 +1746,7 @@ class Mourner extends Beast {
     const q = exp(-6 * dt);
     this.push[0] *= q;
     this.push[1] *= q;
-    const sp = hypot(this.v[0], this.v[1]);
+    const sp = hyp(this.v[0], this.v[1]);
     if (sp > 0.9 && random() < dt * 9) FX.splashOrDust([this.pos[0] + rnd(-0.3, 0.3), this.pos[1], this.pos[2] + rnd(-0.3, 0.3)], 0.3);
     void m;
   }
@@ -1755,7 +1755,7 @@ class Mourner extends Beast {
   comeDown(dx, dz, hard = 1) {
     if (!this.up) return;
     const L = this.leg,
-      l = hypot(dx, dz) || 1,
+      l = hyp(dx, dz) || 1,
       ok = [0, 1].filter(i => !this.broke[i]),
       on = ok.length === 2 && !L.f[L.sup].own && L.mode === 'tread' ? [L.sup] : ok,
       p = [0, 0, 0],
@@ -1763,8 +1763,8 @@ class Mourner extends Beast {
     for (const i of on) for (let a = 0; a < 3; a++) p[a] += L.f[i].p[a] / on.length;
     const ox = h[0] - p[0],
       oz = h[2] - p[2],
-      oh = hypot(ox, oz),
-      len = hypot(oh, h[1] - p[1]),
+      oh = hyp(ox, oz),
+      len = hyp(oh, h[1] - p[1]),
       th = atan2(oh, h[1] - p[1]);
     this.F = {
       on: true,
@@ -1794,13 +1794,13 @@ class Mourner extends Beast {
   }
   // a moment of going over. Its knees give on the way down
   topples(F, h) {
-    const m = hypot(F.t[0], F.t[1]),
+    const m = hyp(F.t[0], F.t[1]),
       a = m > 1e-3 ? (4.1 * sin(min(m, 1.5))) / m : 0;
     for (let k = 0; k < 2; k++) {
       F.v[k] += a * F.t[k] * h;
       F.t[k] += F.v[k] * h;
     }
-    F.L = lerp(F.L0, min(F.L0, 2.7), smooth(0.35, 1.3, hypot(F.t[0], F.t[1])));
+    F.L = lerp(F.L0, min(F.L0, 2.7), smooth(0.35, 1.3, hyp(F.t[0], F.t[1])));
   }
   // The same fall gone through beforehand: how long it will take, and where its body comes down. What is heard of it has to set out in time
   where() {
@@ -1811,7 +1811,7 @@ class Mourner extends Beast {
     while (T < 4 && cos(m) * F.L >= low) {
       this.topples(F, 0.016);
       T += 0.016;
-      m = hypot(F.t[0], F.t[1]);
+      m = hyp(F.t[0], F.t[1]);
     }
     const r = (sin(min(m, 1.55)) * F.L) / (m || 1);
     return { T, p: [F.p[0] + F.t[0] * r, this.pos[1], F.p[2] + F.t[1] * r] };
@@ -1830,7 +1830,7 @@ class Mourner extends Beast {
       if (u >= 1) return this.risen();
     } else
       for (let i = 0; i < n; i++) this.topples(F, h);
-    const m = hypot(F.t[0], F.t[1]) || 1e-6;
+    const m = hyp(F.t[0], F.t[1]) || 1e-6;
     // its knees are the last thing to straighten on the way up
     if (F.rise) F.L = lerp(F.L0, 2.88, smooth(0.62, 1, F.s / F.rise));
     const r = sin(min(m, 1.55)) * F.L,
@@ -1890,14 +1890,14 @@ class Mourner extends Beast {
       h = this.bp,
       ox = h[0] - p[0],
       oz = h[2] - p[2],
-      oh = max(0.2, hypot(ox, oz));
+      oh = max(0.2, hyp(ox, oz));
     this.set('mount', 2.5);
     this.clip = null;
     this.blend.switch(5);
     this.F = {
       on: true,
       p: [p[0], World.height(p[0], p[2]), p[2]],
-      L0: hypot(oh, h[1] - p[1]),
+      L0: hyp(oh, h[1] - p[1]),
       t: [0, 0],
       v: [0, 0],
       s: 0,
@@ -1911,7 +1911,7 @@ class Mourner extends Beast {
     const o = this.side(ox, oz),
       s = sin(this.yaw),
       c = cos(this.yaw),
-      l = hypot(o[0], o[1]),
+      l = hyp(o[0], o[1]),
       a = p[0] + ((c * o[0] + s * o[1]) / l) * 1.7,
       b = p[2] + ((c * o[1] - s * o[0]) / l) * 1.7;
     this.F.foot = [this.cane.p.slice(), [a, World.height(a, b), b]];
@@ -1922,7 +1922,7 @@ class Mourner extends Beast {
   side(x, z) {
     const s = sin(this.yaw),
       c = cos(this.yaw),
-      l = hypot(x, z) || 1,
+      l = hyp(x, z) || 1,
       a = (c * x - s * z) / l,
       b = (s * x + c * z) / l;
     return [0.9 * a - 0.45 * (1 - max(0, a)), 0.9 * b + 0.6 * max(0, a)];
@@ -2107,7 +2107,7 @@ class Mourner extends Beast {
       if (!this.stepOn && up > 0.05 && t < m.hit[0][0]) this.stepOn = { i: j, p: this.leg.f[j].p.slice() };
       if (this.stepOn && t < m.hit[0][0] - 0.12) {
         const f = this.toMe(p.pos),
-          r = hypot(f[0], f[2]),
+          r = hyp(f[0], f[2]),
           k = min(1, 1.35 / max(r, 0.01)),
           q = this.toW(f[0] * k, 0, max(-0.4, f[2] * k)),
           e = 1 - exp(-7 * dt);
@@ -2221,7 +2221,7 @@ class Mourner extends Beast {
       if (m.long) {
         // how far it leans out is how far away you are
         const z = at('hip', 2);
-        if (P[z] > 0) P[z] *= clamp(hypot(q[0], q[2]) / 4.2, 0.45, 1.08);
+        if (P[z] > 0) P[z] *= clamp(hyp(q[0], q[2]) / 4.2, 0.45, 1.08);
       }
     }
     // it leans out over you as far as you are away
@@ -2326,7 +2326,7 @@ class Mourner extends Beast {
       w.r += dt * 7.6;
       A[w.i + 2] = w.r;
       A[w.i + 3] = 1.2 * max(0, 1 - w.r / 9);
-      const d = hypot(p.pos[0] - w.x, p.pos[2] - w.z);
+      const d = hyp(p.pos[0] - w.x, p.pos[2] - w.z);
       if (!w.hit && !p.dead && abs(d - w.r) < 0.4 && w.r < 7.5 && abs(p.pos[1] - this.pos[1]) < 1.7) {
         w.hit = 1;
         p.takeHit({ dmg: 16, kind: 'heavy', foe: this, parry: false, from: [w.x, 0, w.z] });
@@ -2450,7 +2450,7 @@ class Mourner extends Beast {
       p = G.player.pos,
       x = p[0] - this.pos[0],
       z = p[2] - this.pos[2],
-      l = hypot(x, z) || 1,
+      l = hyp(x, z) || 1,
       a = h[0] - this.pos[0],
       b = h[2] - this.pos[2],
       k = (a * x + b * z) / l;
@@ -2567,7 +2567,7 @@ class Mourner extends Beast {
     // where the player is, for eyes that may open
     const l = qrot(qconj(J.q), vsub([p.pos[0], p.pos[1] + 1.4, p.pos[2]], J.p));
     J.gaze[0] = damp(J.gaze[0], clamp(atan2(l[0], l[2]) * 0.8, -1, 1), 3, dt);
-    J.gaze[1] = damp(J.gaze[1], clamp(atan2(l[1], hypot(l[0], l[2])), -1, 1), 3, dt);
+    J.gaze[1] = damp(J.gaze[1], clamp(atan2(l[1], hyp(l[0], l[2])), -1, 1), 3, dt);
     if (f < 0.4 && !this.woke && !this.dead && this.state === 'fight') {
       this.woke = 1;
       this.wakes();
@@ -2892,7 +2892,7 @@ class Mourner extends Beast {
     const air = A.on ? (B.on ? 0 : -1) : 1,
       u = A.on ? B.u : A.u,
       hitch = air * sin(PI * u),
-      go = sat(hypot(L.vd[0], L.vd[1]));
+      go = sat(hyp(L.vd[0], L.vd[1]));
     T.t[0] = clamp(L.off[0] * 0.62, -0.38, 0.38);
     T.t[1] = clamp(-L.off[1] * 0.36, -0.26, 0.3);
     T.t[4] = -hitch * 0.13;
@@ -2955,7 +2955,7 @@ class Mourner extends Beast {
     let fly = false;
     if (F && F.on) {
       // all of a piece, about its feet, and the shoulders fighting it
-      const m = hypot(F.t[0], F.t[1]),
+      const m = hyp(F.t[0], F.t[1]),
         a = m > 1e-5 ? sin(min(m, 1.56)) / m : 1,
         up = [F.t[0] * a, cos(min(m, 1.56)), F.t[1] * a],
         q = qmul(qfromTo([0, 1, 0], up), qy);
@@ -2979,7 +2979,7 @@ class Mourner extends Beast {
     } else {
       const lie = this.lying,
         row = this.cane.on ? 1 : 0,
-        go = sat(hypot(this.v[0], this.v[1])),
+        go = sat(hyp(this.v[0], this.v[1])),
         y = lie ? 0.27 : 0.53 + p('hip', 1) + 0.012 * S.b - 0.05 * go * row,
         q = lie
           ? this.lieQ
@@ -3205,7 +3205,7 @@ class Mourner extends Beast {
     let GR = from(p('rh') - 0.1 * flail, p('rh', 1), p('rh', 2));
     // (rowing it is set down ahead of the way it goes, and pulled or pushed until it is that far behind)
     const w = this.want,
-      sp = hypot(w.x, w.z),
+      sp = hyp(w.x, w.z),
       pace = this.up ? 1 : sat(sp),
       ux = sp > 0.01 ? (c * w.x - s * w.z) / sp : 0,
       uz = sp > 0.01 ? (s * w.x + c * w.z) / sp : 1,
@@ -3237,7 +3237,7 @@ class Mourner extends Beast {
       C.u = 1;
       vcopy(C.from, C.p);
     } else if (!this.nail) {
-      const d = hypot(C.p[0] - hm[0], C.p[2] - hm[2]),
+      const d = hyp(C.p[0] - hm[0], C.p[2] - hm[2]),
         sync = !L.f[0].on || L.mode === 'stand' || !this.up,
         far = this.up ? 0.42 : lerp(0.35, 0.6 + 0.34 * abs(uz), pace);
       if ((d > far && sync) || d > (this.up ? 0.95 : 1.25)) {
@@ -3367,7 +3367,7 @@ class Mourner extends Beast {
         const hy = max(0.03, got[1] - this.pos[1] - 0.03),
           y = clamp(ax[1], -hy / max(0.1, LONG - along), hy / along);
         if (y !== ax[1]) {
-          const r = hypot(ax[0], ax[2]) || 1,
+          const r = hyp(ax[0], ax[2]) || 1,
             m = sqrt(max(0, 1 - y * y)) / r;
           ax = [ax[0] * m, y, ax[2] * m];
         }

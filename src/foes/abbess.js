@@ -1194,7 +1194,7 @@ class Abbess extends Foe {
       const a = rnd(TAU);
       const q = [this.pos[0] + sin(a) * 1.3, 0, this.pos[2] + cos(a) * 1.3];
       FX.splash(q, 0.35, 3);
-      if (random() < 0.4 + 0.3 * hypot(this.v[0], this.v[1])) Snd.play('dripWet', { p: q, v: 0.5, r: rnd(0.6, 0.9) });
+      if (random() < 0.4 + 0.3 * hyp(this.v[0], this.v[1])) Snd.play('dripWet', { p: q, v: 0.5, r: rnd(0.6, 0.9) });
     }
   }
   staffAt(z, l) {
@@ -1247,7 +1247,7 @@ class Abbess extends Foe {
             r = i % 3 === 0 ? 0 : rnd(1.5, 6.5);
           let x = p.pos[0] + sin(a) * r + p.v[0] * 0.4,
             z = p.pos[2] + cos(a) * r + p.v[1] * 0.4;
-          const w = hypot(x, z - 95);
+          const w = hyp(x, z - 95);
           if (w > 15.5) {
             x = (x / w) * 15;
             z = 95 + ((z - 95) / w) * 15;
@@ -1286,7 +1286,7 @@ class Abbess extends Foe {
         A[w.i + 2] = w.r;
         const mx = w.mx || 16;
         A[w.i + 3] = max(0, 1.4 * (1 - w.r / mx));
-        const d = hypot(p.pos[0] - w.x, p.pos[2] - w.z);
+        const d = hyp(p.pos[0] - w.x, p.pos[2] - w.z);
         if (!w.hit && abs(d - w.r) < 0.44 && w.r < mx * 0.85) {
           const r = p.takeHit({ dmg: w.dmg || 20, kind: w.kind || 'heavy', foe: this, from: [w.x, 0, w.z] });
           if (r === 'hit') w.hit = 1;
@@ -1365,7 +1365,7 @@ class Abbess extends Foe {
           G.shake(0.35);
           Snd.play('erupt', { p: [s.x, 0, s.z] });
         }
-        if (s.t < W + 0.22 && !s.hit && hypot(p.pos[0] - s.x, p.pos[2] - s.z) < 0.95) {
+        if (s.t < W + 0.22 && !s.hit && hyp(p.pos[0] - s.x, p.pos[2] - s.z) < 0.95) {
           const r = p.takeHit({ dmg: 22, kind: 'heavy', foe: this, from: [s.x, 0, s.z] });
           if (r === 'hit') s.hit = 1;
         }
@@ -1406,7 +1406,7 @@ class Abbess extends Foe {
         G.shake(0.4);
         Snd.play('column', { p: [q.x, 0, q.z] });
       }
-      if (q.e && q.t < W + 0.2 && !q.hit && hypot(p.pos[0] - q.x, p.pos[2] - q.z) < 1.2) {
+      if (q.e && q.t < W + 0.2 && !q.hit && hyp(p.pos[0] - q.x, p.pos[2] - q.z) < 1.2) {
         const r = p.takeHit({ dmg: 24, kind: 'slam', foe: this, from: [q.x, 0, q.z] });
         if (r === 'hit') q.hit = 1;
       }
@@ -1467,7 +1467,7 @@ class Abbess extends Foe {
       s = sin(this.yaw),
       k = cos(this.yaw),
       want = [H[0] - k * 0.24 + s * 0.12 + this.vel[0] * 0.42, H[2] + s * 0.24 + k * 0.12 + this.vel[1] * 0.42],
-      sp = hypot(this.vel[0], this.vel[1]);
+      sp = hyp(this.vel[0], this.vel[1]);
     if (!c.p) {
       const b = g.swordP ? this.staffAt(-g.butt) : H;
       c.p = [b[0], b[2]];
@@ -1483,7 +1483,7 @@ class Abbess extends Foe {
         R.splash(c.p[0], c.p[1], 0.3, -0.05);
         Snd.play('hitWood', { p: [c.p[0], this.gy, c.p[1]], v: 0.22, r: rnd(0.62, 0.72) });
       }
-    } else if (hypot(c.p[0] - want[0], c.p[1] - want[1]) > (sp > 0.6 ? 0.75 : 0.5)) {
+    } else if (hyp(c.p[0] - want[0], c.p[1] - want[1]) > (sp > 0.6 ? 0.75 : 0.5)) {
       c.u = 0;
       c.from = c.p.slice();
       c.dur = clamp(0.75 - sp * 0.1, 0.4, 0.75);
@@ -1599,7 +1599,7 @@ class Abbess extends Foe {
     let back = 0;
     for (const i of [8, 9, 12, 13]) {
       const p = qrot(q, vsub(P[i], g.attach(3, [0, 4.55, -0.34])));
-      back = max(back, (0.3 - p[2]) * smooth(1.9, 1.6, hypot(p[0], p[1])));
+      back = max(back, (0.3 - p[2]) * smooth(1.9, 1.6, hyp(p[0], p[1])));
     }
     this.ringB = damp(this.ringB, min(back, 0.8), 9, dt);
     ride(

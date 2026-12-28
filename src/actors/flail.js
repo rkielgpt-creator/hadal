@@ -68,7 +68,7 @@ const Flail = {
   aim(f, a, b, sp) {
     const dx = b[0] - a[0],
       dz = b[2] - a[2],
-      d = max(0.3, hypot(dx, dz)),
+      d = max(0.3, hyp(dx, dz)),
       k = f.fall && f.fall.on ? f.fall.drag : 0,
       T = k ? -Math.log(max(0.25, 1 - (k * d) / sp)) / k : d / sp,
       e = k ? (1 - exp(-k * T)) / k : T,
@@ -166,7 +166,7 @@ const Flail = {
       if (q < m * m && q > 1e-6) return [dx / sqrt(q), 0, dz / sqrt(q)];
     }
     const [bx, bz] = G.bar(x, z, r),
-      l = hypot(bx - x, bz - z);
+      l = hyp(bx - x, bz - z);
     if (l > 0.02) return [(bx - x) / l, 0, (bz - z) / l];
     // walls, and rails, which give way
     if (World.dk.size) {
@@ -177,7 +177,7 @@ const Flail = {
       const e = 0.2,
         gx = World.height(x + e, z) - World.height(x - e, z),
         gz = World.height(x, z + e) - World.height(x, z - e),
-        g = hypot(gx, gz);
+        g = hyp(gx, gz);
       if (g > 0.4) return [-gx / g, 0, -gz / g]; // steeper than a man could walk up
     }
     return null;
@@ -200,7 +200,7 @@ const Flail = {
             X = o.pos[0] + d[0] * 1.3,
             Z = o.pos[2] + d[2] * 1.3,
             [a, b] = World.collide(X, Z, o.r);
-          return hypot(a - X, b - Z) < 0.25;
+          return hyp(a - X, b - Z) < 0.25;
         },
         k = off < 0 ? -1 : 1,
         way = room(k) ? k : room(-k) ? -k : 0;
@@ -214,7 +214,7 @@ const Flail = {
   home(f, x, z, r, dt) {
     if (f.astray === 2) return [x, z];
     const [cx, cz] = World.collide(x, z, r),
-      l = hypot(cx - x, cz - z),
+      l = hyp(cx - x, cz - z),
       m = 1.7 * dt;
     if (l <= m) {
       if (l < 0.01) f.astray = 0;
@@ -246,7 +246,7 @@ const Flail = {
     World.ref = c[1] - 0.45; // the floors below it, not the one it was taken from
     q.top = max(q.top === undefined ? c[1] : q.top, c[1]);
     const
-      sp = hypot(q.v[0], q.v[2]),
+      sp = hyp(q.v[0], q.v[2]),
       flat = sp > 0.1 ? [q.v[0] / sp, 0, q.v[2] / sp] : [0, 0, 0],
       turn = (x, y, z) => {
         q.v = [x, y, z];
@@ -304,7 +304,7 @@ const Flail = {
     return q.t > (c[1] > g + 1.5 ? 5 : 1.8);
   },
   land(f, c, g, q) {
-    const hard = sat((hypot(q.v[0], q.v[2]) + abs(q.v[1]) - 2) / 8),
+    const hard = sat((hyp(q.v[0], q.v[2]) + abs(q.v[1]) - 2) / 8),
       at = [c[0], g, c[2]];
     f.landed0 = 1;
     // from higher up than it was thrown: the fall does its own harm

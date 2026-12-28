@@ -83,7 +83,7 @@ class Tamsin extends Beast {
     ];
     this.tails = new Tail(K, TB.head, K.b[TB.ker0], TB.ker0, 2, 0.3, { r: 0.03, grav: -7, drag: 3, stir: 0.08 });
     const n = World.nodes && World.nodes[o.node],
-      own = n && n.x !== undefined && hypot(n.x - this.home.x, n.z - this.home.z) < 14;
+      own = n && n.x !== undefined && hyp(n.x - this.home.x, n.z - this.home.z) < 14;
     this.mid = own ? [n.x, World.height(n.x, n.z), n.z] : [this.home.x, World.height(this.home.x, this.home.z), this.home.z];
     this.turnR = own ? n.yaw || 0 : 0;
     this.peal = new Peal(assets, this.mid);
@@ -141,7 +141,7 @@ class Tamsin extends Beast {
     return [this.mid[0] + x * c + z * s, this.mid[1], this.mid[2] - x * s + z * c];
   }
   out(p = this.pos) {
-    return hypot(p[0] - this.mid[0], p[2] - this.mid[2]);
+    return hyp(p[0] - this.mid[0], p[2] - this.mid[2]);
   }
   soon(t, f) {
     this.later.push({ t, f });
@@ -536,7 +536,7 @@ class Tamsin extends Beast {
     if (random() < dt * 26 * FX.q) FX.add({ p: l, v: [rnd(-0.3, 0.3), rnd(0.4, 1.2), rnd(-0.3, 0.3)], t: 1, s: 0.2, s1: rnd(0.5, 0.9), c: [0.052, 0.026, 0.014], a: 0.4, l: rnd(0.6, 1.1), d: 1.5, fi: 0.4 });
     if (random() < dt * 60) Spill.burst(b, vnorm(vsub(b, l)), { blood: 'bell', amount: 0.3, speed: 2.4, wide: 0.8 });
     this.seared = b.slice();
-    this.spun += hypot(b[0] - l[0], b[2] - l[2]);
+    this.spun += hyp(b[0] - l[0], b[2] - l[2]);
     const y = World.height(b[0], b[2]);
     if (this.spun > 0.7 && b[1] - y < 1.7 && !m.slam) {
       this.spun = 0;
@@ -602,7 +602,7 @@ class Tamsin extends Beast {
       q[0] += sin(a + bend) * 0.95;
       q[2] += cos(a + bend) * 0.95;
       const p = [q[0], World.height(q[0], q[2]), q[2]];
-      if (hypot(p[0] - this.mid[0], p[2] - this.mid[2]) > 14.5) break;
+      if (hyp(p[0] - this.mid[0], p[2] - this.mid[2]) > 14.5) break;
       this.soon(0.05 + 0.075 * i, () => {
         const s = 0.8 + 0.4 * random();
         this.gout(p, s);
@@ -1011,7 +1011,7 @@ class Tamsin extends Beast {
     const L = this.peal,
       p = G.player;
     if (L.lip > 1.7 || p.dead) return;
-    const d = hypot(p.pos[0] - L.at[0], p.pos[2] - L.at[2]),
+    const d = hyp(p.pos[0] - L.at[0], p.pos[2] - L.at[2]),
       m = PEAL.rim + p.r + 0.06;
     if (d >= m) return;
     const k = min(m - d, 9 * dt),
@@ -1201,7 +1201,7 @@ class Tamsin extends Beast {
   standing(B, dt) {
     const S = this.sway,
       at = (k, i = 0) => TAM.at(k, i),
-      v = hypot(this.v[0], this.v[1]),
+      v = hyp(this.v[0], this.v[1]),
       h = this.phase === 2 ? 1.3 : 1;
     B[at('hip')] += 0.045 * S.side;
     B[at('hip', 1)] += 0.01 * S.b - 0.016 * abs(S.side);
@@ -1446,7 +1446,7 @@ class Tamsin extends Beast {
       s.z = clamp(s.z + s.vz * h, -1.2, 1.2);
       s.w = w;
       s.due -= dt;
-      const k = hypot(s.vx, s.vz);
+      const k = hyp(s.vx, s.vz);
       if (k > 5 && s.due < 0 && this.dist() < 12) {
         s.due = rnd(0.25, 0.6);
         Snd.play('tamsinJingle', { p: at, v: min(0.7, k * 0.05), r: rnd(0.94, 1.07) });

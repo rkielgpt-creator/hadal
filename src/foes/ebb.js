@@ -378,7 +378,7 @@ class SaintEbb extends Foe {
       const X = x + sin(a) * e,
         Z = z + cos(a) * e,
         [u, v] = World.collide(X, Z, this.r + r);
-      if (hypot(u - X, v - Z) > 0.05) break;
+      if (hyp(u - X, v - Z) > 0.05) break;
       d = e;
     }
     return d;
@@ -487,7 +487,7 @@ class SaintEbb extends Foe {
       // the water on the floor gets up after him
       if (this.st > this.spray) {
         this.spray = this.st + 0.055;
-        const v = hypot(this.vel[0], this.vel[1]);
+        const v = hyp(this.vel[0], this.vel[1]);
         if (v > 4) FX.splash([this.pos[0] + rnd(-0.5, 0.5), World.height(this.pos[0], this.pos[2]), this.pos[2] + rnd(-0.5, 0.5)], 0.3 + v * 0.03, 9);
       }
       if (this.hitOn < 0 && dist2(this.pos, q.pos) < m.wide + q.r && abs(q.pos[1] - this.pos[1]) < 2.6)
@@ -778,7 +778,7 @@ class SaintEbb extends Foe {
     // they do not get further ahead of him than a stride
     const x = this.hub[0] - this.pos[0],
       z = this.hub[1] - this.pos[2],
-      l = hypot(x, z);
+      l = hyp(x, z);
     if (l > 2.6) this.hub = [this.pos[0] + (x / l) * 2.6, this.pos[2] + (z / l) * 2.6];
   }
   // on his own feet

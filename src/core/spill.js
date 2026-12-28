@@ -427,11 +427,11 @@ const Stains = {
   },
   // is there something wet lying here that a boot would pick up? (the newest marks only)
   at_(x, z) {
-    for (const p of this.pools) if (hypot(p.x - x, p.z - z) < p.r * 0.95 && G.time - p.born < p.blood.dry * 0.8 + p.time) return p.blood;
+    for (const p of this.pools) if (hyp(p.x - x, p.z - z) < p.r * 0.95 && G.time - p.born < p.blood.dry * 0.8 + p.time) return p.blood;
     for (let j = 1; j <= min(this.n, 90); j++) {
       const m = (this.at - j + this.max) % this.max,
         i = m * STAIN_W;
-      if (this.who[m] && this.d[i + 2] > 0.06 && G.time - this.tm[m] < this.who[m].dry * 0.5 && hypot(this.d[i] - x, this.d[i + 1] - z) < this.d[i + 2] * 0.8) return this.who[m];
+      if (this.who[m] && this.d[i + 2] > 0.06 && G.time - this.tm[m] < this.who[m].dry * 0.5 && hyp(this.d[i] - x, this.d[i + 1] - z) < this.d[i + 2] * 0.8) return this.who[m];
     }
     return null;
   },
@@ -450,7 +450,7 @@ const Stains = {
       return null;
     }
     for (const p of this.pools)
-      if (p.blood.is === s.is && p.t < p.time + 30 && hypot(p.x - x, p.z - z) < p.r * 0.8 + r * 0.3 && abs(p.y - y) < 1.6) {
+      if (p.blood.is === s.is && p.t < p.time + 30 && hyp(p.x - x, p.z - z) < p.r * 0.8 + r * 0.3 && abs(p.y - y) < 1.6) {
         // more runs into the one that is there
         p.from = p.out;
         p.V += V;
@@ -514,7 +514,7 @@ const Stains = {
   feed(x, z, ml, s, y = World.ref) {
     if (!s.hold || s.lift !== undefined || !this.on) return false;
     for (const p of this.pools)
-      if (p.blood.is === s.is && hypot(p.x - x, p.z - z) < p.r * 0.9 && abs((p.y === undefined ? y : p.y) - y) < 1.6) {
+      if (p.blood.is === s.is && hyp(p.x - x, p.z - z) < p.r * 0.9 && abs((p.y === undefined ? y : p.y) - y) < 1.6) {
         if (p.slot) {
           p.V += ml / 1000;
           p.slot.due[p.lane] += ml / 1000;
@@ -527,7 +527,7 @@ const Stains = {
       }
     let w = this.wells[0];
     for (const o of this.wells) {
-      if (o.s === s && G.time - o.t < 4 && hypot(o.x - x, o.z - z) < 0.16 && abs(o.y - y) < 1.6) {
+      if (o.s === s && G.time - o.t < 4 && hyp(o.x - x, o.z - z) < 0.16 && abs(o.y - y) < 1.6) {
         o.x += (x - o.x) * 0.1;
         o.z += (z - o.z) * 0.1;
         o.t = G.time;
@@ -653,7 +653,7 @@ const Stains = {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const put = s => {
       const whole = s.kind === 'terr' || s.kind === 'plain';
-      if ((!whole && s.kind !== 'inst') || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75) || (q.skip || NO_DAM).test(s.name || '') || /gravel|kelp|bones|chain/.test(s.name || '')) return;
+      if ((!whole && s.kind !== 'inst') || (s.c && hyp(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75) || (q.skip || NO_DAM).test(s.name || '') || /gravel|kelp|bones|chain/.test(s.name || '')) return;
       const p = (whole ? R.P.dplain : R.P.dinst).use();
       R.share(R.cam.pos, true);
       p.set('uVP', m);
@@ -1204,7 +1204,7 @@ class Film {
       }
       return true;
     }
-    const slow = hypot(v[0], v[1], v[2]) < 0.6 * hypot(W[0], W[1], W[2]); // held up by the hit: what it throws is still as fast
+    const slow = hyp(v[0], v[1], v[2]) < 0.6 * hyp(W[0], W[1], W[2]); // held up by the hit: what it throws is still as fast
     for (let c = 0; c < 3; c++) {
       P[c] += (p[c] - P[c]) * 0.45;
       if (!slow) W[c] += (v[c] - W[c]) * 0.25;
@@ -1413,7 +1413,7 @@ const Haze = {
       A = this.a,
       o = i * 16,
       q = i * 6,
-      v = hypot(vx, vy, vz) || 1,
+      v = hyp(vx, vy, vz) || 1,
       own = SPILLS[s.is] || s;
     this.x[q] = p[0];
     this.x[q + 1] = p[1];
@@ -1648,7 +1648,7 @@ const Spill = {
     this.wt = G.time;
     const S = World.solids;
     this.solids.length = 0;
-    for (const s of S) if (hypot(s[0] - p[0], s[1] - p[2]) < s[2] + 3.5 && this.solids.length < 8 && !(s.lo !== undefined && (p[1] > s.top + 0.5 || p[1] < s.lo - 0.5))) this.solids.push(s);
+    for (const s of S) if (hyp(s[0] - p[0], s[1] - p[2]) < s[2] + 3.5 && this.solids.length < 8 && !(s.lo !== undefined && (p[1] > s.top + 0.5 || p[1] < s.lo - 0.5))) this.solids.push(s);
   },
   film() {
     // one that is free, or the one that has least left to show
@@ -1688,7 +1688,7 @@ const Spill = {
       if (g !== f) f.pair = g.i;
       // the first bite: a small crown at the very place, so there is something to see while the hit holds time still
       const q = FILM_D,
-        h = hypot(v[0], v[1], v[2]) || 1;
+        h = hyp(v[0], v[1], v[2]) || 1;
       for (let c = 0; c < 3; c++) q[c] = (v[c] / h) * 1.05 + back[c] * 0.5 + n[c] * 0.35 + f.s[c] * 0.25;
       this.crown(p, vnorm(q), k, 0.62 * pw, 3.1 * (0.6 + 0.4 * pw), 0.022);
       for (let c = 0; c < 3; c++) q[c] = 0;
@@ -1721,7 +1721,7 @@ const Spill = {
         fine = r < 0.0014,
         l_ = l + rnd(-0.02, 0.02);
       f.leave(w, u, l_, v, n, f.finger(l_));
-      const j = (fine ? 0.24 : 0.13) * hypot(w[0], w[1], w[2]);
+      const j = (fine ? 0.24 : 0.13) * hyp(w[0], w[1], w[2]);
       const b = this.bead(k, p[0] + w[0] * 0.012, p[1] + w[1] * 0.012, p[2] + w[2] * 0.012, w[0] + rnd(-j, j), w[1] + rnd(-j, j), w[2] + rnd(-j, j), r, fine ? rnd(0.5, 1.1) : rnd(1.3, 2.6), (fine ? 1 : 0) | (s.lift !== undefined && (s.all || fine) ? 2 : 0));
       if (b < 0) return f.i;
       if (u < 0.95 && f !== this.loose) {
@@ -1914,10 +1914,10 @@ const Spill = {
   },
   // a rope of liquid: beads one after another, holding on. Call each frame with the last bead returned
   rope(prev, k, p, v, r, life = 2) {
-    const j = 0.03 * hypot(v[0], v[1], v[2]),
+    const j = 0.03 * hyp(v[0], v[1], v[2]),
       i = this.bead(k, p[0], p[1], p[2], v[0] + rnd(-j, j), v[1] + rnd(-j, j), v[2] + rnd(-j, j), r * rnd(0.75, 1.15), life, 0);
     const B = Beads;
-    if (i >= 0 && prev >= 0 && B.t[prev] > 0) this.hold(i, prev, min(0.05, hypot(B.x[i] - B.x[prev], B.y[i] - B.y[prev], B.z[i] - B.z[prev]) * 0.6));
+    if (i >= 0 && prev >= 0 && B.t[prev] > 0) this.hold(i, prev, min(0.05, hyp(B.x[i] - B.x[prev], B.y[i] - B.y[prev], B.z[i] - B.z[prev]) * 0.6));
     return i;
   },
   // bead i holds on to bead j by a thread of length L
@@ -2083,8 +2083,8 @@ const Spill = {
     World.ref = g; // what it leaves lies on this floor
     const s = this.kinds[B.k[i]],
       r = B.r[i],
-      sp = hypot(B.vx[i], B.vz[i]),
-      v = hypot(sp, B.vy[i]);
+      sp = hyp(B.vx[i], B.vz[i]),
+      v = hyp(sp, B.vy[i]);
     if (egg) {
       // roe is soft: it hardly bounces, and lies there sunk into itself
       B.y[i] = top + r * 0.75;
@@ -2128,7 +2128,7 @@ const Spill = {
           w = B.t[o] > 0 ? max(0, up) / max(0.8, -B.vy[o]) : up < 0.03 ? 0 : 9,
           dx = B.x[o] + B.vx[o] * w - x,
           dz = B.z[o] + B.vz[o] * w - z,
-          l = hypot(dx, dz);
+          l = hyp(dx, dz);
         if (w < 0.3 && l > 0.035 && l < 0.55) {
           const b = clamp(l * 0.12, 0.016, 0.03);
           Stains.add(x + dx * 0.5, z + dz * 0.5, b, { kind: 'string', blood: s, dir: atan2(dz, dx), long: (l * 0.55) / b, mm: 0.45, grow: clamp(1.35 - l / (s.hold * 1.8), 0.1, 1) });
@@ -2175,7 +2175,7 @@ const Spill = {
           t = A < 0.01 ? 0 : min(0.06, (b + Math.sqrt(b * b + A * in_)) / A),
           x = B.x[i] - vx * t,
           z = B.z[i] - vz * t,
-          l = hypot(x - s[0], z - s[1]) || 1,
+          l = hyp(x - s[0], z - s[1]) || 1,
           nx = (x - s[0]) / l,
           nz = (z - s[1]) / l;
         if (B.r[i] > 0.0026 || random() < 0.35) WallMarks.add(x, B.y[i] - vy * t, z, nx, nz, B.r[i], this.kinds[B.k[i]], vx, vy, vz);
@@ -2271,7 +2271,7 @@ const Spill = {
         free();
         continue;
       }
-      len = hypot(A[0] - x, A[1] - y, A[2] - z);
+      len = hyp(A[0] - x, A[1] - y, A[2] - z);
       if (len > q.reach || q.t > 1.4) {
         free();
         continue;
@@ -2377,9 +2377,9 @@ const Spill = {
       D[o + 13] = 0;
       if (j < 0 || B.t[j] <= 0 || B.a[j] < 0) {
         // a drop by itself: drawn out along its way, long when it has just torn loose, then it pulls itself together, and quivers
-        const v = hypot(B.vx[i], B.vy[i], B.vz[i]),
+        const v = hyp(B.vx[i], B.vy[i], B.vz[i]),
           // smaller than a point of the picture it is no longer a drop but the streak a drop leaves while the shutter is open, and that is what a spray is made of
-          far = roe ? 0 : smooth(0.5, 1.6, (hypot(B.x[i] - eye[0], B.y[i] - eye[1], B.z[i] - eye[2]) * pix) / r),
+          far = roe ? 0 : smooth(0.5, 1.6, (hyp(B.x[i] - eye[0], B.y[i] - eye[1], B.z[i] - eye[2]) * pix) / r),
           e = roe ? 0 : min(v * sh, 2.2 * r + far) + (B.f[i] & 1 ? 0 : r * (0.6 + 3.4 * ((sd * 7.7) % 1)) * exp(-B.u[i] * 13)) + (r > 0.0035 ? r * 0.45 * sin(B.u[i] * 36 + sd * 30) * exp(-B.u[i] * 2.5) : 0),
           l = max(0, e),
           h = r * pow(1 + (0.75 * l * (1 - far)) / r, -0.3333),
@@ -2413,7 +2413,7 @@ const Spill = {
       const x0 = T[i] >= 0 ? T[i] : i,
         e = B.l[j],
         x3 = e >= 0 && B.t[e] > 0 ? e : j,
-        d = hypot(B.x[i] - B.x[j], B.y[i] - B.y[j], B.z[i] - B.z[j]),
+        d = hyp(B.x[i] - B.x[j], B.y[i] - B.y[j], B.z[i] - B.z[j]),
         ag = a / threadLasts(this.A[k], sd, B.r[i]),
         // drawn out it grows thin, for there is only so much in it. What runs out of a wound is fed from behind and stays full
         st = roe ? 0.92 : min(0.92, max((1.05 * d) / (s.hold + 0.03), 0.95 * ag * ag, f & 72 ? 0 : 1 - sqrt(min(1, (2.4 * r) / max(d, 1e-4))))),
@@ -2683,7 +2683,7 @@ const Spill = {
     return out;
   },
   draw(c) {
-    const l = hypot(c.fwd[0], c.fwd[2]) || 1;
+    const l = hyp(c.fwd[0], c.fwd[2]) || 1;
     this.ahead[0] = c.fwd[0] / l;
     this.ahead[1] = c.fwd[2] / l;
     BloodWater.draw(c);
@@ -2797,7 +2797,7 @@ const BloodWater = {
           m = f ? 2.6 + 3 * rn() : 1 + 1.9 * rn(),
           kx = Math.round(cos(an) * m),
           ky = Math.round(sin(an) * m),
-          l = hypot(kx, ky);
+          l = hyp(kx, ky);
         if (!l) continue;
         const A = Math.pow(l, f ? -0.6 : -1.1),
           ph = rn() * TAU;
@@ -2822,7 +2822,7 @@ const BloodWater = {
     if (!L || Wounds.level === 'none') return;
     let q = null;
     for (const p of this.by)
-      if (p.s === s && p.t < 1.1 && hypot(p.x - x, p.z - z) < p.r * 1.3 + 0.05) {
+      if (p.s === s && p.t < 1.1 && hyp(p.x - x, p.z - z) < p.r * 1.3 + 0.05) {
         p.to = min(2.4, p.to + r * 3.2);
         p.grow = min(0.3, p.grow + r * 0.22);
         return;
@@ -2995,7 +2995,7 @@ const WallMarks = {
   put(x, y, z, r, nx, nz, s, kind, a, long, tail, mm, run) {
     const j = this.at,
       o = j * WALL_W,
-      l = hypot(nx, nz) || 1,
+      l = hyp(nx, nz) || 1,
       d = this.d,
       c = lies(s).col,
       c2 = lies(s).c2 || c;
@@ -3035,10 +3035,10 @@ const WallMarks = {
   // a drop of radius r has struck at x y z, where the wall faces nx nz, flying along v
   add(x, y, z, nx, nz, r, s, vx = 0, vy = 0, vz = 0) {
     if (s.dust) return;
-    const l = hypot(nx, nz) || 1,
+    const l = hyp(nx, nz) || 1,
       vt = (vx * nz - vz * nx) / l,
       vn = max(0.3, -(vx * nx + vz * nz) / l),
-      sp = hypot(vt, vy),
+      sp = hyp(vt, vy),
       fine = r < 0.0026,
       d = this.d;
     let best = -1;
@@ -3047,7 +3047,7 @@ const WallMarks = {
       const o = j * WALL_W,
         k = d[o + 7];
       if (k !== (fine ? 2 : 0) || this.s[j] !== s || G.time - d[o + 16] > 6) continue;
-      const q = hypot(d[o] - x, d[o + 1] - y, d[o + 2] - z);
+      const q = hyp(d[o] - x, d[o + 1] - y, d[o + 2] - z);
       if (q < d[o + 3] * (fine ? 0.8 : 0.42)) best = j;
     }
     if (best >= 0) {
@@ -3063,7 +3063,7 @@ const WallMarks = {
     }
     const e = min(3.2, 1 + (0.75 * sp) / (vn + 0.5)),
       a = sp > 0.3 ? atan2(vy, vt) : -PI / 2;
-    const R1 = r * (2.3 + 0.3 * min(7, hypot(vn, sp))) * s.spread * 1.2,
+    const R1 = r * (2.3 + 0.3 * min(7, hyp(vn, sp))) * s.spread * 1.2,
       ml = 4.19e6 * r * r * r;
     if (fine) this.put(x, y, z, rnd(0.1, 0.17), nx, nz, s, 2, a, min(1.8, e), 0, 0.12, 0);
     else this.put(x, y, z, R1, nx, nz, s, 0, a, e, sat((e - 1.2) * 0.5), clamp((ml * 0.95) / (R1 * R1 * e * 1000), 0.26, 1.6) * (s.thick || 1), ml > 0.13 ? min(0.9, 0.16 * Math.pow(ml, 0.75) * rnd(0.5, 1.5)) * s.run : 0);
@@ -3113,7 +3113,7 @@ const WallMarks = {
   leave(o) {
     listDrop(Spill.solids, o);
     for (let j = 0, k = 0; j < this.n; j++, k += WALL_W)
-      if (abs(hypot(this.d[k] - o[0], this.d[k + 2] - o[1]) - o[2]) < 0.06) {
+      if (abs(hyp(this.d[k] - o[0], this.d[k + 2] - o[1]) - o[2]) < 0.06) {
         this.d[k + 3] = this.d[k + 18] = this.to[j] = 0;
         this.s[j] = null;
         this.dirty = true;

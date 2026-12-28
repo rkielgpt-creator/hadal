@@ -145,7 +145,7 @@ class HeroCloth extends Cloth {
         if (torn(min(i, k), max(i, k), max(j, l))) return;
         const A = at(i, j),
           B_ = at(k, l);
-        C.push([a, b, hung ? hypot(A[0] - B_[0], A[1] - B_[1], A[2] - B_[2]) : hypot(A[0] - B_[0], A[1] - B_[1]), s]);
+        C.push([a, b, hung ? hyp(A[0] - B_[0], A[1] - B_[1], A[2] - B_[2]) : hyp(A[0] - B_[0], A[1] - B_[1]), s]);
       };
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
@@ -213,7 +213,7 @@ class HeroCloth extends Cloth {
     if (h <= 0) return;
     const pins = this.pins;
     for (let j = 0; j < this.pr; j++) for (let i = 0; i < NX; i++) pins[j * NX + i] = this.pin(i, j);
-    if (hypot(pins[0][0] - p[0], pins[0][1] - p[1], pins[0][2] - p[2]) > 1.6) {
+    if (hyp(pins[0][0] - p[0], pins[0][1] - p[1], pins[0][2] - p[2]) > 1.6) {
       this.reset();
       return;
     }
@@ -227,10 +227,10 @@ class HeroCloth extends Cloth {
       ca = cos(da),
       sa = sin(da);
     this.la = an;
-    if (hypot(kx, kz) < 1) clothCarry(p, q, np, L, ca, sa, kx, ky, kz);
+    if (hyp(kx, kz) < 1) clothCarry(p, q, np, L, ca, sa, kx, ky, kz);
     const mid = vlerpTo(CLOTH_MID, pins[0], pins[NX - 1], 0.5),
       // how still he stands: none of it from a metre and three quarters a second on, nor when he lies there
-      calm = sat(1.2 - hypot(kx, kz) / (this.inh * dt * 1.5)) * sat((an[1] - ground - 0.6) * 5);
+      calm = sat(1.2 - hyp(kx, kz) / (this.inh * dt * 1.5)) * sat((an[1] - ground - 0.6) * 5);
     const col = this.colliders(),
       cb = this.cb,
       nc = min(24, col.length);

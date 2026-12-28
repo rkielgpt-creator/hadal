@@ -12,11 +12,11 @@ const Batches = {
     // Include the anchor since uFar shrinks a prop towards it. A rotating
     // plant can move a point by at most radius times angle in radians.
     const bounds = I.boxes = new Float32Array(I.n * 6);
-    const r = hypot(max(abs(lo[0]), abs(hi[0])), max(abs(lo[2]), abs(hi[2])));
+    const r = hyp(max(abs(lo[0]), abs(hi[0])), max(abs(lo[2]), abs(hi[2])));
     I.size = new Float32Array(I.n); // how much larger than its model each one is
     I.level = new Uint8Array(I.n); // the level of detail its distance gave it in the last picture
     for (let i = 0; i < I.n; i++) {
-      I.size[i] = max(0.7, hypot(data[16 * i], data[16 * i + 4], data[16 * i + 8]));
+      I.size[i] = max(0.7, hyp(data[16 * i], data[16 * i + 4], data[16 * i + 8]));
       const spin = r * min(2, abs(data[16 * i + 15]));
       for (let a = 0; a < 3; a++) {
         const o = i * 16 + a * 4;
@@ -28,7 +28,7 @@ const Batches = {
         }
         low = min(0, low); high = max(0, high);
         bounds[6 * i + a] = data[o + 3] + (low + high) * 0.5;
-        bounds[6 * i + a + 3] = (high - low) * 0.5 + spin * hypot(data[o], data[o + 2]) + 0.025;
+        bounds[6 * i + a + 3] = (high - low) * 0.5 + spin * hyp(data[o], data[o + 2]) + 0.025;
       }
     }
   },
@@ -41,7 +41,7 @@ const Batches = {
     let radius = s.rad, drift = 0;
     for (let i = 0; i < I.n; i++) {
       const k = i * 6;
-      radius = max(radius, hypot(abs(b[k] - s.c[0]) + b[k+3],
+      radius = max(radius, hyp(abs(b[k] - s.c[0]) + b[k+3],
         abs(b[k+1] - s.c[1]) + b[k+4], abs(b[k+2] - s.c[2]) + b[k+5]));
       drift = max(drift, 2.25 + 1.4 * abs(I.source[i * 16 + 14]));
     }
@@ -90,7 +90,7 @@ const Batches = {
     const W = R.way;
     for (let o = 0; o < 8; o += 4) {
       if (!W[o + 3]) continue;
-      const x = W[o] - ex, y = W[o + 1] - ey, z = W[o + 2] - ez, h = (1 - 0.6 / hypot(x, y, z)) / 12;
+      const x = W[o] - ex, y = W[o + 1] - ey, z = W[o + 2] - ez, h = (1 - 0.6 / hyp(x, y, z)) / 12;
       for (let t = h; t < 12 * h; t += 2 * h) {
         const r = W[o + 3] * (t + h), low = ey + y * t - B[k + 1], tall = B[k + 4] + abs(y) * h;
         if (abs(ex + x * t - B[k]) < B[k + 3] + r + abs(x) * h && abs(ez + z * t - B[k + 2]) < B[k + 5] + r + abs(z) * h && low < tall + r && low > -tall - r / 0.6) return true;
@@ -163,10 +163,10 @@ const Batches = {
         if (!this.visible(pl, B, k, pad)) continue;
         if (land && Ridge.hides(B[k], B[k + 1], B[k + 2], B[k + 3] + pad, B[k + 4], B[k + 5] + pad)) continue;
         // uFar has shrunk it to a point by here
-        if (far && hypot(source[at + 3] - ex, source[at + 11] - ez) >= far) continue;
-        const d = hypot(max(0, abs(B[k] - ex) - B[k + 3]), max(0, abs(B[k + 1] - ey) - B[k + 4]), max(0, abs(B[k + 2] - ez) - B[k + 5]));
+        if (far && hyp(source[at + 3] - ex, source[at + 11] - ez) >= far) continue;
+        const d = hyp(max(0, abs(B[k] - ex) - B[k + 3]), max(0, abs(B[k + 1] - ey) - B[k + 4]), max(0, abs(B[k + 2] - ez) - B[k + 5]));
         // less than two pixels across (in the mirror eight: there everything is stirred)
-        if (hypot(B[k + 3], B[k + 4], B[k + 5]) * px < (mirror ? d * 4 : d)) continue;
+        if (hyp(B[k + 3], B[k + 4], B[k + 5]) * px < (mirror ? d * 4 : d)) continue;
         if (d < near && (d < 1.3 || this.bars(B, k, ex, ey, ez))) {
           if (!job) {
             job = this.jobs[this.barred] || (this.jobs[this.barred] = { list: null, start: 0, end: 0, first: null, ids: new Float64Array(128), count: 0 });
@@ -263,9 +263,9 @@ const Batches = {
     for (;;) {
       const B = I.boxes, H = I.off ? I.hidden : null;
       for (let i = 0; i < I.n; i++) {
-        const k = 6 * i, r = hypot(B[k + 3], B[k + 4], B[k + 5]);
+        const k = 6 * i, r = hyp(B[k + 3], B[k + 4], B[k + 5]);
         if ((H && H[i]) || 2 * r < texel || !this.visible(pl, B, k, 0)) continue;
-        if (k2 && hypot(B[k] - c[0], B[k + 2] - c[2]) - r > near) this.ids2[count2++] = I.first + i;
+        if (k2 && hyp(B[k] - c[0], B[k + 2] - c[2]) - r > near) this.ids2[count2++] = I.first + i;
         else this.ids[count++] = I.first + i;
       }
       const t = list[end + 1];

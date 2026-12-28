@@ -696,7 +696,7 @@ class Mesh {
         out = p[0] * x + p[1] * y + p[2] * z + p[3] + abs(p[0]) * a + abs(p[1]) * b + abs(p[2]) * c < 0;
       }
       if (out || (Ridge.on && Ridge.hides(x, y, z, a, b, c))) continue;
-      const d = hypot(max(0, abs(x - E[0]) - a), max(0, abs(y - E[1]) - b), max(0, abs(z - E[2]) - c)),
+      const d = hyp(max(0, abs(x - E[0]) - a), max(0, abs(y - E[1]) - b), max(0, abs(z - E[2]) - c)),
         l = d > far ? 4 : d > near ? 2 : 0,
         from = P[i + 6 + l], k = P[i + 7 + l];
       tris += k / 3;

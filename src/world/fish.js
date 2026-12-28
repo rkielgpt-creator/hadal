@@ -70,12 +70,12 @@ const Fish = {
   // ───── where a school may be: on open ground, clear of walls, and of whatever waits
   open(x, z, m) {
     if (World.walk(x, z) > -m) return false;
-    for (const s of World.blockers(x, z, 2)) if (hypot(x - s[0], z - s[1]) < s[2] + m * 0.8) return false;
-    for (let a = 0, S = this.shy; a < this.nShy * 4; a += 4) if (hypot(x - S[a], z - S[a + 1]) < S[a + 2] + 1) return false;
+    for (const s of World.blockers(x, z, 2)) if (hyp(x - s[0], z - s[1]) < s[2] + m * 0.8) return false;
+    for (let a = 0, S = this.shy; a < this.nShy * 4; a += 4) if (hyp(x - S[a], z - S[a + 1]) < S[a + 2] + 1) return false;
     return true;
   },
   way(x, z, X, Z) {
-    const n = min(14, Math.ceil(hypot(X - x, Z - z) / 1.2));
+    const n = min(14, Math.ceil(hyp(X - x, Z - z) / 1.2));
     for (let i = 1; i < n; i++) if (World.walk(lerp(x, X, i / n), lerp(z, Z, i / n)) > -0.7) return false;
     return true;
   },
@@ -111,7 +111,7 @@ const Fish = {
     const pl = G.player,
       H = pl.pos,
       W = this.was || (this.was = [H[0], H[2]]),
-      way = hypot(H[0] - W[0], H[2] - W[1]);
+      way = hyp(H[0] - W[0], H[2] - W[1]);
     W[0] = H[0];
     W[1] = H[2];
     if (way > 5) {
@@ -304,7 +304,7 @@ class Swarm {
         d = (fight ? max(8, o.off) : go ? o.off + 3 : o.off) + D() * 9,
         x = H[0] + sin(a) * d,
         z = H[2] + cos(a) * d,
-        q = D() * 0.8 - abs(hypot(x - g.x, z - g.z) - 7) * 0.12;
+        q = D() * 0.8 - abs(hyp(x - g.x, z - g.z) - 7) * 0.12;
       if (q < best || !Fish.open(x, z, o.berth) || !Fish.way(g.x, g.z, x, z)) continue;
       best = q;
       g.tx = x;
@@ -319,7 +319,7 @@ class Swarm {
   }
   // a flame that can be circled: nothing thicker than its own post close by
   lone(l) {
-    for (const s of World.blockers(l[0], l[2], 2)) if (s[2] > 0.4 && hypot(l[0] - s[0], l[2] - s[1]) < s[2] + 0.9) return false;
+    for (const s of World.blockers(l[0], l[2], 2)) if (s[2] > 0.4 && hyp(l[0] - s[0], l[2] - s[1]) < s[2] + 0.9) return false;
     return World.walk(l[0], l[2]) < -0.4;
   }
   // the walls round about
@@ -328,7 +328,7 @@ class Swarm {
     let k = 0;
     for (const s of World.blockers(g.x, g.z, 7)) {
       if (k >= S.length) break;
-      if (hypot(s[0] - g.x, s[1] - g.z) > s[2] + 5 + g.r) continue;
+      if (hyp(s[0] - g.x, s[1] - g.z) > s[2] + 5 + g.r) continue;
       S[k++] = s[0];
       S[k++] = s[1];
       S[k++] = s[2];
@@ -342,7 +342,7 @@ class Swarm {
       H = pl.pos,
       o = this.o,
       c = R.cam,
-      far = hypot(g.x - H[0], g.z - H[2]),
+      far = hyp(g.x - H[0], g.z - H[2]),
       back = c && c.fwd ? (g.x - c.pos[0]) * c.fwd[0] + (g.z - c.pos[2]) * c.fwd[2] < -1.5 - g.R : false;
     g.t -= dt;
     if (g.lost) {
@@ -369,9 +369,9 @@ class Swarm {
       tx = g.lamp[0];
       ty = max(g.lamp[1] - 0.2, World.height(g.lamp[0], g.lamp[2]) + 0.9);
       tz = g.lamp[2];
-      g.ring = hypot(tx - g.x, tz - g.z) < 1.2 ? 0.5 : 0;
+      g.ring = hyp(tx - g.x, tz - g.z) < 1.2 ? 0.5 : 0;
     } else {
-      if (g.ring || g.lamp || g.t < 0 || hypot(g.tx - g.x, g.tz - g.z) < 1.4) this.pick(g);
+      if (g.ring || g.lamp || g.t < 0 || hyp(g.tx - g.x, g.tz - g.z) < 1.4) this.pick(g);
       g.ring = 0;
       tx = g.tx;
       ty = g.ty;
@@ -380,7 +380,7 @@ class Swarm {
     const dx = tx - g.x,
       dy = ty - g.y,
       dz = tz - g.z,
-      d = hypot(dx, dy, dz) || 1,
+      d = hyp(dx, dy, dz) || 1,
       s = o.cruise * (G.combat ? 1.9 : 1 + (calm ? min(1.8, d * 0.3) : min(1.2, max(0, far - o.off - 5.5) * 0.12))) * min(1, d / 1.2), // to his light they hurry
       q = 1 - exp(-1.4 * dt);
     g.vx += ((dx / d) * s - g.vx) * q;
@@ -396,7 +396,7 @@ class Swarm {
         dx = this.p[j] - x,
         dy = this.p[j + 1] - y,
         dz = this.p[j + 2] - z,
-        d = hypot(dx, dy, dz) || 1e-3,
+        d = hyp(dx, dy, dz) || 1e-3,
         q = k * (1 - 0.5 * (d / r));
       if (d < r && q > this.fear[i]) this.bolt(i, q, dx / d, (dy / d) * 0.6 + 0.1, dz / d);
     }
@@ -413,7 +413,7 @@ class Swarm {
       const j = i * 3,
         x = this.p[j] - g.x,
         z = this.p[j + 2] - g.z,
-        d = hypot(x, z) || 1;
+        d = hyp(x, z) || 1;
       if (d < g.r && d > g.r - g.sp * dt * 1.5 && this.fear[i] < 0.6) this.bolt(i, 0.55 + g.k, x / d, 0.25, z / d);
     }
   }

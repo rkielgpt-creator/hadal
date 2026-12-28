@@ -195,8 +195,8 @@ class Feet {
   // want: null when it walks or stands. During a move, what the pose asks of each foot in body space: [[x, y, z, yaw, pitch], …]
   update(dt, pos, yaw, vx, vz, w, ground, want) {
     const o = this.o;
-    if (this.fresh || hypot(this.f[0].p[0] - pos[0], this.f[0].p[2] - pos[2]) > 3 + o.max) this.place(pos, yaw, ground);
-    const sp = hypot(vx, vz),
+    if (this.fresh || hyp(this.f[0].p[0] - pos[0], this.f[0].p[2] - pos[2]) > 3 + o.max) this.place(pos, yaw, ground);
+    const sp = hyp(vx, vz),
       run = (this.run = smooth(o.run[0], o.run[1], sp)),
       full = o.stride(sp),
       // the faster it goes the shorter each foot is down, and only when that is not enough does the stride itself shorten
@@ -238,7 +238,7 @@ class Feet {
         const x = f.p[0] - pos[0] - c * h[0] - s * h[1] * o.stagger,
           z = f.p[2] - pos[2] + s * h[0] - c * h[1] * o.stagger,
           back = -(x * vx + z * vz) / sp,
-          e = hypot(max(0, back), (x * vz - z * vx) / sp) / A;
+          e = hyp(max(0, back), (x * vz - z * vx) / sp) / A;
         late = max(late, (back / A + 1) * duty * 0.5 - q);
         if (e > 1.25 && !this.air) {
           this.ph = (this.ph + duty - q) % 1;
@@ -256,7 +256,7 @@ class Feet {
           h = o.homes[i],
           ex = pos[0] + c * h[0] + s * (h[1] - 0.45) - f.p[0],
           ez = pos[2] - s * h[0] + c * (h[1] - 0.45) - f.p[2],
-          e = hypot(ex, ez),
+          e = hyp(ex, ez),
           k = e > 0.16 ? (e - 0.16) / e : 0;
         f.p[0] += ex * k;
         f.p[2] += ez * k;
@@ -295,7 +295,7 @@ class Feet {
               hz = h[1] + f.rz,
               ex = pos[0] + c * hx + s * hz - f.p[0],
               ez = pos[2] - s * hx + c * hz - f.p[2],
-              e = hypot(ex, ez) / o.reach + abs(wrapA(yaw + this.out(i, 0) + f.ry - f.yaw)) / o.twist,
+              e = hyp(ex, ez) / o.reach + abs(wrapA(yaw + this.out(i, 0) + f.ry - f.yaw)) / o.twist,
               m = this.stood > 0.45 ? e * 1.9 : e; // having stopped, it tidies its stance
             if (m > 1 && m > wm) {
               wm = m;
@@ -355,7 +355,7 @@ class Feet {
     const o = this.o,
       u = min(1, f.u),
       e = u * u * (3 - 2 * u) * 0.62 + u * 0.38,
-      d = hypot(tx - f.from[0], tz - f.from[2]),
+      d = hyp(tx - f.from[0], tz - f.from[2]),
       lf = lerp(o.lift[0], o.lift[1], run) * (go ? 1 : lerp(0.45, 1, sat(d / 0.4)));
     f.p[0] = lerp(f.from[0], tx, e);
     f.p[2] = lerp(f.from[2], tz, e);
@@ -375,7 +375,7 @@ class Feet {
       wx = pos[0] + c * t[0] + s * t[2],
       wz = pos[2] - s * t[0] + c * t[2],
       // faster than anything can step it leaps. The foot it pushes off from stays until the leg is out, and then both go with the body
-      sp = hypot(vx, vz),
+      sp = hyp(vx, vz),
       leap = f.own ? sp > 4.5 : sp > 6 && (wx - f.p[0]) * vx + (wz - f.p[2]) * vz > 0.12 * sp;
     f.done = false;
     if (leap || (t[1] > 0.012 && (f.on || f.own || f.u > 0.6))) {
@@ -403,7 +403,7 @@ class Feet {
     }
     const ex = wx - f.p[0],
       ez = wz - f.p[2],
-      e = hypot(ex, ez);
+      e = hyp(ex, ez);
     if (f.on) {
       f.up = 0;
       f.pit = damp(f.pit, t[4], 16, dt);
@@ -560,7 +560,7 @@ class Skel {
       C = vmad(S, n, vdot(e, n)),
       x = vsub(E, C),
       z = vcross(n, x),
-      up = hypot(x[1], z[1]);
+      up = hyp(x[1], z[1]);
     if (up < 1e-3) return null;
     const top = atan2(z[1], x[1]),
       wide = acos(clamp((y - C[1]) / up, -1, 1)),

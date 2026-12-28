@@ -56,6 +56,9 @@ const hypot = function (a, b, c, d) {
   }
   return sqrt(s) * m;
 };
+// …and for whatever moves or is drawn the plain root will do: the same but for its last bit, in a fifth of the time. Not for what makes the world (gen/, regions/, rooms/,
+// world/): there every bit has to come out as it did when a descent was saved
+const hyp = (a, b, c = 0, d = 0) => sqrt(a * a + b * b + c * c + d * d);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
   sat = x => (x < 0 ? 0 : x > 1 ? 1 : x),
   lerp = (a, b, t) => a + (b - a) * t;
