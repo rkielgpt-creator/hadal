@@ -37,7 +37,7 @@
     wilds: { giants: { gls_minster: 1.1, gls_organ: 1.5, gls_spire: 1.6 }, scale: { gls_minster: [0.9, 1.35], gls_organ: [0.9, 1.4], gls_spire: [1.3, 2] }, lamps: 16, foot: 0.24, grove: 0.42, grow: 0.5, bank: 0.42, open: 0.26, brink: 0.3, most: 11 },
     terrain: {
       floor: { amp: 0.13, freq: 0.11, wet: 0.16 },
-      mat: 'cloth', matScale: 0.35, rock: 'stone',
+      mat: 36, matScale: 0.42, rock: 'stone',
       coat: { m: 'shingle', s: 0.8, much: 0.22, drift: 1, hues: [['#58666a', 0.3], ['#94a6a6', 0.2], ['#c3d2d0', 0.16], ['#eef8f6', 0.1]] },
       tint: { floor: ['#6d7774', '#c9cec7'], wet: '#39474a', rock: ['#3a4648', '#8b9896'], growth: '#7f9a92' },
     },

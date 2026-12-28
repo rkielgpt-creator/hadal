@@ -720,6 +720,32 @@ const PLANTS = {
       }
     },
   },
+  // cushions with a round head on every stalk, as on any cliff
+  thrift: {
+    colour: ['#39451f', '#6f7c3a', '#d88fa0'],
+    thin: 0.7,
+    rough: 0.7,
+    soft: 0.35,
+    paint: 4,
+    lines: 5,
+    round: 0.8,
+    sway: 0.8,
+    push: 0.9,
+    sprout: { len: 0.05, late: 0.9, order: 0.6, narrow: 0.4, time: 0.9 },
+    make(b, c) {
+      const heads = b.fine ? 4 : 2;
+      for (let i = 0; i < heads; i++) {
+        const a = i * 2.4 + c.rnd(-0.4, 0.4), r = c.rnd(0.02, 0.07), o = { p: [sin(a) * r, 0, cos(a) * r], a, len: c.rnd(0.13, 0.25), lean: c.rnd(0.05, 0.4), bend: c.rnd(-0.2, 0.3), order: i / heads };
+        const k = c.rnd(0.024, 0.034) * (b.fine ? 1 : 1.15);
+        // stalk and head in one: thin until near the top, then a ball
+        b.turned({ ...o, t: u => [0, 0.72, 0.84, 0.95, 1][b.fine ? round(u * 4) : [0, 2, 4][round(u * 2)]], r: t => (t < 0.74 ? 0.0035 : k * sqrt(max(0, 1 - ((t - 0.86) / 0.145) ** 2))), paint: t => (t < 0.76 ? 0.3 * t : 1), shade: t => (t < 0.76 ? 0.4 + 0.4 * t : 0.7 + 0.3 * t), flex: 0.9 }, 2);
+      }
+      while (b.at < b.S) { const a = b.at * 2.4, l = c.rnd(0.05, 0.1); b.ribbon({ p: [sin(a) * 0.03, 0, cos(a) * 0.03], a, len: l, lean: c.rnd(0.4, 0.9), bend: 0.5, w: t => 0.005 * (1 - 0.7 * t), order: 0.2, paint: t => 0.4 * t, plain: true }); }
+    },
+  },
 };
 // the same grass under another light
 PLANTS.veilgrass = { ...PLANTS.eelgrass, colour: ['#120d20', '#3a3258', '#8f88ac'], sway: 1.4 };
+PLANTS.turf = { ...PLANTS.eelgrass, colour: ['#232a12', '#5d6b2c', '#a9ad62'], sway: 0.8 };
+PLANTS.malachite = { ...PLANTS.sulphur, colour: ['#0d2c26', '#2f8a72', '#9fe0c4'], glow: [0.05, 0.22, 0.17] };
+PLANTS.brassgrass = { ...PLANTS.eelgrass, colour: ['#2a2412', '#8a7434', '#e0c478'], thin: 0.6, sway: 0.7 };

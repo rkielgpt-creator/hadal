@@ -68,7 +68,8 @@ Object.assign(Form.prototype, {
   // the lamps beside one of its roads (a Track), as they were meant: {e, x, z, y, s, dir, side, out: it has fallen over, k: a seed of its own}
   lampsOf(l) {
     if (l.lamps) return l.lamps;
-    const clime = Climes.at(this.M, this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, lamp = KIT.of(this.M.id, clime).role.lamp || [], every = wilds.lamps === undefined ? 12 : wilds.lamps, out = (l.lamps = []);
+    // a road over a border belongs to both sides: whoever asks, its lamps are those of the first
+    const clime = Climes.at(this.M, l.tie ? l.tie.a : this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, lamp = KIT.of(this.M.id, clime).role.lamp || [], every = wilds.lamps === undefined ? 12 : wilds.lamps, out = (l.lamps = []);
     if (!lamp.length || !every || l.mend) return out;
     const step = every * (l.main ? 1 : 2.4), a = l.pts;
     for (let k = 0, t = 3 + (l.seed % 500) / 200; t < l.len - 2; k++) {
