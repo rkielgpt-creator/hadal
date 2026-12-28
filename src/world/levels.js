@@ -296,18 +296,30 @@ Object.assign(World, {
     Bus.emit('rail', { w, p, n, by });
     Snd.play('hitWood', { p, v: 0.9, r: rnd(0.85, 1.05) });
     FX.dust(p, 6, 0.4);
+    this.part(w.d.all, w.part, false);
     if (w.d.node) ((w.d.node.flags = w.d.node.flags || {})['w' + w.id] = 1);
     Chase.forget();
     return true;
   },
 
+  // a piece of the mesh of a node's decks comes or goes
+  part(D, i, on) {
+    const p = D && D.parts[i], m = D && D.skin;
+    if (!p || !m || i === undefined || !p.off === !!on) return;
+    p.off = on ? 0 : 1;
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
+    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, p.r[0] * p.ix.BYTES_PER_ELEMENT, on ? p.ix : new p.ix.constructor(p.ix.length));
+    R.shadowsChanged(0.2);
+  },
   // ───── the decks of a node come and go with its ground
   raiseDecks(L) {
     const D = L.r.decks;
     if (!D) return;
-    for (const d of D.list) d.node = L.n;
+    for (const d of D.list) (d.node = L.n), (d.all = D);
     for (const q of D.plates) (q.d = D.list[q.k]), this.file(q, q.b, 'plates');
     D.walls.forEach((w, i) => (w.id = i));
+    Climbs.put(L.n, D);
     for (const w of D.walls) (w.d = D.list[w.k]), this.file(w, [min(w.x0, w.x1), min(w.z0, w.z1), max(w.x0, w.x1), max(w.z0, w.z1)], 'walls');
   },
   file(q, b, list) {
@@ -334,6 +346,7 @@ Object.assign(World, {
   cutDecks(L) {
     const D = L.r.decks;
     if (!D) return;
+    Climbs.take(L.n, D);
     for (const q of D.plates) this.unfile(q, 'plates');
     for (const w of D.walls) this.unfile(w, 'walls');
   },

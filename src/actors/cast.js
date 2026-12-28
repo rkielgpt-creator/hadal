@@ -524,7 +524,10 @@ class Cast {
     this.b = [to[0] - sin(y) * near, 0, to[2] - cos(y) * near];
     const d = dist2(this.a, this.b);
     this.dur = clamp(d / 13, 0.18, 0.72);
-    this.arc = this.h && !this.h.to ? max(0.4, this.h.p[1] - 1.6) : 0.3 + d * 0.085;
+    // round a ring, across a gap
+    this.swung = !!(this.h && this.h.swing);
+    if (this.swung) this.dur = clamp(d / 8, 0.55, 1.7);
+    this.arc = this.swung ? -min(0.2 * d, 2.4) : this.h && !this.h.to ? max(0.4, this.h.p[1] - 1.6) : 0.3 + d * 0.085;
     p.yaw = p.moveYaw = y;
     p.start('castG', 20);
     p.inv = max(p.inv, this.dur * 0.7);
@@ -757,7 +760,7 @@ class Cast {
   go(dt) {
     const p = this.p,
       u = min(1, this.t / this.dur),
-      e = u * u * (2 - u) * 0.6 + u * 0.4;
+      e = this.swung ? lerp(u, 0.5 - 0.5 * cos(PI * u), 0.7) : u * u * (2 - u) * 0.6 + u * 0.4;
     if (this.f && !this.f.dead) {
       // it may have moved
       const f = this.f,

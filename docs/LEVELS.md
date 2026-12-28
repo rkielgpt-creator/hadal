@@ -38,10 +38,11 @@ Ramps and stairs (up to 40°), ladders (climb, slide, kick down from above to op
 c.deck([[x, z, y, w], …], { kind, rail, thick, posts, name })   // a strip along a line: bridges, galleries, stairs (the line may climb)
 c.slab(x, z, r | [w, d], y, { kind, yaw, rail, hole })          // a landing, a storey, a roof
 c.stairs(a, b, w, o)   c.ladder(x, z, yaw, y0, y1, { up: false })   c.lift(x, z, y0, y1, o)
+c.swing(x, y, z, [x, z, y], [x, z, y])   // a ring over a gap: his anchor bites it, and he swings from one end to the other
 c.brink(…)   c.rail(…)   // open or close an edge of land or deck
 ```
 
-As everywhere in the room API, `w`, `d` and `r` are half widths, `y` is metres above the room's own level, and a floor drawn on another may overlap it (rails open by themselves where ways meet, and where the land comes up to the edge). `rail`: `true`, `false`, `'left'`, `'right'` (seen along the line), or the share of it that still stands (0.6). `posts: false` leaves out the legs. `hole: [x, z, r | [w, d]]`, or a list of them, in room coordinates. Things stand on a deck when they say so: `c.foe(id, x, z, { at: 6 })`, and `at` likewise in `item`, `place`, `sign`, `beacon`, `npc`, `trigger`, `hook`: the floor nearest below that height. Ways have `r.deck(line, o)` in the coordinates of the world.
+As everywhere in the room API, `w`, `d` and `r` are half widths, `y` is metres above the room's own level, and a floor drawn on another may overlap it (rails open by themselves where ways meet, and where the land comes up to the edge). `rail`: `true`, `false`, `'left'`, `'right'` (seen along the line), or the share of it that still stands (0.6). `posts: false` leaves out the legs. `hole: [x, z, r | [w, d]]`, or a list of them, in room coordinates. A ladder finds the edge it leans on: give the place where one stands to climb it, and the way one looks (`yaw`, towards the wall). A lift goes when he stands on it and can be called from both ends; leave its shaft free. Things stand on a deck when they say so: `c.foe(id, x, z, { at: 6 })`, and `at` likewise in `item`, `place`, `sign`, `beacon`, `npc`, `trigger`, `hook`: the floor nearest below that height. Ways have `r.deck(line, o)` in the coordinates of the world.
 
 `buildNode(...).decks` holds the plates for tests: `floorsAt(built, x, z)` in `src/gen/works.js` lists every floor over a point, lowest first, with its underside. `World.jump('test.levels')` is a place to try all this in.
 

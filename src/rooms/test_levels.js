@@ -23,6 +23,12 @@ Rooms.add('test.levels', {
     // a floor with a hole in it, low enough to be climbed to from a crate's height
     c.slab(2, -10, 4, 3, { kind: k, hole: [2, -10, 1.3] });
     c.stairs([2, -20, 0], [2, -14, 3], 1, { kind: k });
+    // a ladder to the first storey, one that has to be kicked down, a lift, and a ring to swing from
+    c.ladder(-16.2, 2, PI / 2, 0, 6, { kind: k });
+    c.ladder(13, -1.2, 0, 0, 6, { kind: k, up: false });
+    c.lift(-10, 19.2, 0, 12, { kind: k, w: 1.2 });
+    c.slab(-20, 15.4, 1.7, 12, { kind: k });
+    c.swing(-15.2, 15.4, 16, [-12.4, 15.4, 12], [-18.8, 15.4, 12]);
     // shelves of land: 3 m sheer, with a ramp
     c.ledge(3, 15, -11, 4, 4);
     c.ramp(6, -15.5, 0, 12, -14, 3, 1.6);
