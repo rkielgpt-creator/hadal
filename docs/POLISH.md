@@ -24,6 +24,13 @@ Taken in: the new forest of the Long Kelp with its bark, and the grain of ropes 
 | `tzrdku` | The Lantern Widow's second pass | in progress |
 | `we3ek0`, `tf9sbo` | Saint Ebb's new body, sounds of the anchor on his shoulder | begun |
 
+## Mended since 0.10.2
+
+- On Low everything laid over the picture (glows, motes, trails, veils) went out for as long as a drop of blood was in the air, so it all blinked with every drip of a wound. What is drawn early no longer leaves its own target bound (`R.early`, `addUp`; `tests/flicker.mjs`).
+- A wound seen from afar glittered. Its wet shine is as broad as a point of the picture (`wFar`, `wRaw`).
+- Bits of the Fencer's light hung in the water where an arm had been cut off.
+- From the chart he can go to any beacon he has lit, in every region (`src/ui/lanterns.js`, `tests/leap.js`).
+
 ## Mended since 0.10.1
 
 - A new descent asks where to begin, and can begin straight in open country (`src/game/outset.js`, `tests/outset.js`).
