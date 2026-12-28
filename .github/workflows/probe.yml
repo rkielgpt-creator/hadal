@@ -1,0 +1,19 @@
+name: macprobe
+on:
+  push:
+    branches: ['far/macprobe']
+permissions:
+  contents: write
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-14, macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out; (echo "${{ matrix.os }}"; sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; system_profiler SPDisplaysDataType; ls -d /Applications/Xcode* ; xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep -i iphone | head -20; safaridriver --version; ls /Applications | grep -i -E "chrome|safari|firefox") > out/${{ matrix.os }}.txt 2>&1; cat out/*.txt
+          git config user.name far; git config user.email far@users.noreply.github.com; git checkout -q --orphan out; git rm -rfq --cached . ; git add -f out; git commit -qm out; git push -qf origin HEAD:refs/heads/farout/${{ matrix.os }}
