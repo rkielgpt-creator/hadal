@@ -142,6 +142,8 @@ class Country {
   // which land belongs to which place: whatever is nearest, wide places counting for more, and wild ones where nobody is near
   share(F) {
     const cell = Lay.poly(this.lay, this.lay.cells[F.cell]), area = p => abs(p.reduce((s, a, i) => s + a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1], 0)) / 2;
+    // no land without somebody who looks after it
+    if (!F.places.length) F.places.push({ lx: 0, lz: 0, x: cm(F.X), z: cm(F.Z), y: F.y, r: 0, n: 0, doors: [], set: 'wild', wild: true, tpl: '', seed: gmix(F.rec.s, 899) });
     for (let k = 0; ; k++) {
       const P = F.places;
       for (const a of P) {
@@ -318,9 +320,15 @@ class Country {
     return { v: 2, seed: this.seed, slots: this.slots, lay: Country.pack(this.lay), forms: this.forms.map(f => f.rec), been };
   }
   adopt(s) {
-    for (const r of s.forms) this.stand(new Form(this, r));
-    for (const [id, k, flags] of s.been || []) {
-      const n = this.nodes[id];
+    // Until 0.10 a piece of country in which nothing had found room was left out altogether: it is there now, and whatever comes after it counts on from there
+    const late = [];
+    for (const r of s.forms) {
+      const at = this.nodes.length, bare = !r.p.length && !r.w;
+      this.stand(new Form(this, r));
+      if (bare) (r.w = 1), late.push([at, this.nodes.length - at]);
+    }
+    for (const [i, k, flags] of s.been || []) {
+      const id = late.reduce((v, [at, more]) => (v >= at ? v + more : v), i), n = this.nodes[id];
       if (!n) continue;
       n.seen = 1;
       if (k > 1) n.been = 1;

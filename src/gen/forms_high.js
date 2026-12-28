@@ -121,7 +121,7 @@ Forms.add('viaduct', {
       if (!way) (taken.length = 0), (way = ways.find(q => free(...q)) || ways[0]); // a country that was begun long ago keeps its high road
       const [d, s_] = way, o = s_ * (w + 1.35), p2 = at(t + d * m, o), p3 = at(t + d * (m + 1.8), o), p4 = at(t + d * (run + 1.8), o);
       taken.push({ s: s_, a: min(t, t + d * (run + 4)), b: max(t, t + d * (run + 4)) });
-      F.deck([[...at(t, s_ * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'auto', rail: false });
+      F.deck([[...at(t, s_ * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'auto', rail: false, posts: false }); // its legs would stand in the stair
       F.deck([[...at(t - d * 1.2, o), top], [...at(t + d * 0.1, o), top], [...p2, top - rise / 2], [...p3, top - rise / 2], [...p4, g(p4) + 0.02]], 1.15, { kind: 'auto', steps: true, rail: true });
       return at(t + d * (run + 3), o);
     };

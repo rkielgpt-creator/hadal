@@ -113,10 +113,53 @@ class Track {
     if (this.cut) for (const e of [0, 1]) if (this.cut[e]) k *= smooth(0, 1.3, this.past(e, x, z));
     return h + (y - h) * k;
   }
+  // only what is walked on, without its shoulders
+  bed(h, x, z) {
+    const d = this.d(x, z) - this.w;
+    if (d >= 0.5) return h;
+    let k = 1 - smooth(-0.15, 0.5, d);
+    if (this.cut) for (const e of [0, 1]) if (this.cut[e]) k *= smooth(0, 1.3, this.past(e, x, z));
+    return h + (this.y - h) * k;
+  }
   // how far along it this is, from its beginning (0) or its end (1). Where a ladder or a stair takes over, a road stops short of the edge
   past(e, x, z) {
     const P = this.pts, a = P[e ? P.length - 1 : 0], b = P[e ? P.length - 2 : 1], l = hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / l;
+  }
+}
+// The land under a floor or a stair, and at the foot of a ladder, stays under it, whatever is laid beside it afterwards: nothing that was built is ever buried
+class Clearance {
+  constructor(o) {
+    const w = o.t === 'strip' ? max(...o.p.map(p => p[3] || 1)) + 5 : 3, P = o.t === 'strip' ? o.p : [[o.x, o.z]];
+    let L = 0;
+    this.o = o;
+    this.s = P.map((p, i) => (i ? (L += hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])) : 0));
+    this.L = L;
+    this.sag = o.t !== 'strip' || o.steps ? 0 : o.sag === undefined ? (o.kind === 'rope' ? 0.055 : 0) : o.sag;
+    this.bb = [min(...P.map(p => p[0])) - w, min(...P.map(p => p[1])) - w, max(...P.map(p => p[0])) + w, max(...P.map(p => p[1])) + w];
+  }
+  static of(d) {
+    if (d.o.t !== 'strip' && d.o.t !== 'ladder') return null;
+    if (!d.clear || d.clear.s.length !== (d.o.p || [0]).length) d.clear = new Clearance(d.o); // its ends may have been drawn out since (Form.seat)
+    return d.clear;
+  }
+  at(h, x, z) {
+    const o = this.o;
+    if (o.t === 'ladder') {
+      // where one stands before it
+      const s = sin(o.yaw), c = cos(o.yaw), a = (x - o.x) * s + (z - o.z) * c, b = abs((x - o.x) * c - (z - o.z) * s);
+      return a > 0.1 || a < -2.2 || b > 1.6 ? h : min(h, o.y0 + 0.04 + 1.5 * max(0, b - 0.7, -a - 1.2));
+    }
+    let best = 1e9, y = 0, w = 0;
+    for (let i = 1; i < o.p.length; i++) {
+      const a = o.p[i - 1], b = o.p[i], u = b[0] - a[0], v = b[1] - a[1], q = u * u + v * v || 1, t = sat(((x - a[0]) * u + (z - a[1]) * v) / q), d = hypot(x - a[0] - u * t, z - a[1] - v * t);
+      if (d >= best) continue;
+      const r = lerp(this.s[i - 1], this.s[i], t);
+      best = d;
+      w = a[3] || 1;
+      y = a[2] + (b[2] - a[2]) * t - (this.sag ? (4 * this.sag * r * (this.L - r)) / this.L : 0);
+    }
+    return best > w + 5 ? h : min(h, y - 0.05 + 1.5 * max(0, best - w - 0.15));
   }
 }
 // wide steps going down one way, their edges winding. levels: [height, where it begins (metres along the slope)], lowest first
@@ -229,6 +272,9 @@ class Patch {
     // steps that were cut afterwards (Form.mend), and the floors and roads they must not spoil
     // what the sea may not wash away: the ground of places, and roads
     this.firm = this.form ? form.pads.concat(form.ways || []).filter(o => hits(o.bb, x0 - 6, z0 - 6, x1 + 6, z1 + 6)) : [];
+    // where two roads run close by each other at different heights, neither may bury the other under its shoulder
+    this.beds = this.form ? (form.ways || []).filter(o => !o.mend && hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
+    this.under = this.form ? (form.decks || []).map(Clearance.of).filter(o => o && hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
     this.late = this.form ? form.mends.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
     this.main = this.late.length ? form.pads.concat(form.ways.filter(o => !o.mend)).filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
   }
@@ -337,6 +383,18 @@ class Patch {
         }
         h = lerp(h, g, smooth(0.5, 3, inner));
       }
+    }
+    if (this.beds.length > 1 && c0 === this.cell && inner > 0.5) {
+      let g = h;
+      for (const l of this.beds) {
+        const b = l.bb;
+        if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) g = l.bed(g, x, z);
+      }
+      if (g !== h) h = lerp(h, g, smooth(0.5, 3, inner));
+    }
+    for (const l of this.under) {
+      const b = l.bb;
+      if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) h = l.at(h, x, z);
     }
     let near = false;
     for (const p of this.passes) {

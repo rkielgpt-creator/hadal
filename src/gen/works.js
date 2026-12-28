@@ -643,7 +643,26 @@ class Works {
       if (q.k === k || x < q.b[0] || z < q.b[1] || x > q.b[2] || z > q.b[3]) continue;
       if (abs(q.g[0] + q.g[1] * x + q.g[2] * z - y) < 0.7 && dkWithin(q.e, x, z, 0)) return true;
     }
+    if (k !== undefined && this.kin().some(o => Works.over(o, x, z, y))) return true;
     return !decks && abs(this.land(x, z) - y) < 0.7;
+  }
+  // floors of the same country that are built with a neighbouring plot: where they join one of ours, no rail may stand in the way
+  kin() {
+    if (this.kin_) return this.kin_;
+    const { realm, n } = this.site, F = realm.forms && realm.forms[n.form], b = n.box;
+    this.kin_ = !F || !F.decks ? [] : F.decks.filter(d => (F.placeAt(...d.mid) || n).id !== n.id && (d.o.p || [[d.o.x, d.o.z]]).some(p => p[0] > b[0] - 24 && p[1] > b[1] - 24 && p[0] < b[2] + 24 && p[1] < b[3] + 24)).map(d => d.o);
+    for (const o of this.kin_) if (o.t === 'ladder') this.heads.push([o.x + sin(o.yaw) * 0.6, o.z + cos(o.yaw) * 0.6, o.y1, 1.2]);
+    return this.kin_;
+  }
+  static over(o, x, z, y) {
+    if (o.t === 'slab') return abs(o.y - y) < 0.7 && hypot(x - o.x, z - o.z) < (o.r || min(o.w, o.d));
+    if (o.t === 'strip')
+      for (let i = 1; i < o.p.length; i++) {
+        const a = o.p[i - 1], b = o.p[i], dx = b[0] - a[0], dz = b[1] - a[1], q = dx * dx + dz * dz || 1, t = ((x - a[0]) * dx + (z - a[1]) * dz) / q;
+        if (t < 0 || t > 1) continue;
+        if (abs(a[2] + (b[2] - a[2]) * t - y) < 0.7 && abs((x - a[0]) * dz - (z - a[1]) * dx) / sqrt(q) < a[3]) return true;
+      }
+    return false;
   }
   // ───── what the crafts ask (crafts.js)
   // the mesh that things at (x, z) are written into. A place is cut into squares of 28 m, each drawn, left out and simplified by itself
@@ -796,6 +815,7 @@ class Works {
   // a rail along stretches [p, q, out], in lengths of about two metres, with gaps where ways meet, and where it has rotted away
   rails(J, C, list, keep, round) {
     const R = this.R;
+    this.kin();
     let up = false; // is there a post at the beginning of this length already?
     for (const [p0, q0, out] of list) {
       const l = hypot(q0[0] - p0[0], q0[2] - p0[2]), n = max(1, Math.round(l / (C.rung || 1.8)));

@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.88, fine: 1.15, half: 0.51, lean: 0.6, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 0.8, fine: 1.15, half: 0.47, lean: 0.52, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
 class Survey {
   // q: how far apart its squares lie. A metre will do for the worker; tests look twice as closely
   constructor(F, q = 1) {
@@ -255,11 +255,18 @@ Object.assign(Form.prototype, {
     if (this.mended !== undefined) return;
     this.mended = 0;
     this.seat();
+    const F = this;
     for (let k = 0; k < 13; k++) {
       const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
+      let leap = 0;
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
-        if (n < 0 || !(e.port || e.main !== undefined || !J.any[n] || !J.home[n])) continue;
+        if (n < 0) continue;
+        // one small place in a form may ask for a brave leap down to it. Whatever else is there can be walked to
+        if (!e.port && e.main === undefined && J.home[n] && e.r < 7 && !leap && (J.bold = J.bold || V.flood([V.near(F.gate.x, F.gate.z, F.gate.y)], SV.brave))[n]) {
+          leap++;
+          continue;
+        }
         // from anywhere one can walk there from; or, if it is the way back that is missing, from anywhere one can walk to
         const on = V.flood([n], 0, !J.any[n] || !J.foot[n]), t = [];
         for (let i = 0; i < on.length; i++) if (on[i] && !(i < V.N && (V.S[i] || V.rim[i]))) t.push(i);

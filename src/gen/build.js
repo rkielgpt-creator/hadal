@@ -183,7 +183,7 @@ function openWays(site, lat, puts) {
 
 // Where two things stand so close that nobody fits between them, a body would be squeezed into the gap and held there: the gap is closed
 function mortar(S, lat) {
-  const most = 0.96, n = S.length, l = S.map((s, i) => [s[0] - s[2], i]).sort((a, b) => a[0] - b[0]);
+  const most = 0.86, n = S.length, l = S.map((s, i) => [s[0] - s[2], i]).sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < n; i++) {
     const a = S[l[i][1]], end = a[0] + a[2] + most;
     for (let j = i + 1; j < n && l[j][0] < end; j++) {

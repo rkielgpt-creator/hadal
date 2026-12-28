@@ -37,6 +37,7 @@ class Form {
     this.mains = c.road >= 0 ? M.slots.slice(c.slots[0], c.slots[0] + c.slots[1]).map((tpl, i) => ({ tpl, slot: c.slots[0] + i, def: tpl && Rooms.defs[tpl] })) : [];
     this.fresh = !rec.p;
     this.def.plan(this);
+    if (this.fresh && !this.places.length) throw new Error('form: nothing found room');
     this.settle();
     if (!slow) for (const _ of this.route());
   }

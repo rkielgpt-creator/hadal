@@ -54,7 +54,9 @@ const map = V => {
 // what lies before him and beside him, on what, and what stands there
 const told = (x, z, y, a) => {
   const row = (s, c) => [-2, -1, 1, 2, 3].map(k => World.height(x + s * k * 0.4, z + c * k * 0.4, y + 0.6).toFixed(1)).join('/'), P = World.realm.terra.patch(x - 2, z - 2, x + 2, z + 2, World.realm.formAt ? World.realm.formAt(x, z) : undefined);
-  return row(sin(a), cos(a)) + ' beside ' + row(cos(a), -sin(a)) + ' plan ' + [0, 1, 2].map(k => P.land(x + sin(a) * k * 0.4, z + cos(a) * k * 0.4).toFixed(1)).join('/') + ' land ' + [0, 1, 2].map(k => World.land(x + sin(a) * k * 0.4, z + cos(a) * k * 0.4).toFixed(1)).join('/') + ' by ' + [...World.blockers(x, z, 1.2)].map(b => [hypot(b[0] - x, b[1] - z) - b[2], b[2], b.lo === undefined ? 0 : b.lo, b.top || 99, 1]).filter(b => b[2] < y + 1.8 && b[3] > y + 0.4).sort((a, b) => a[0] - b[0]).map(b => b.map(v => v.toFixed(1)).join(':')).slice(0, 4).join(' ');
+  World.ref = y;
+  const step = World.collide(x + sin(a) * 0.13, z + cos(a) * 0.13, 0.42, -1e9, 1e9, y, false), held = World.hold(x + sin(a) * 0.13, z + cos(a) * 0.13, 0.42, y, false, 1.7);
+  return row(sin(a), cos(a)) + ' step ' + [step[0] - x, step[1] - z, held[0] - x, held[1] - z].map(v => v.toFixed(2)).join() + ' of ' + [sin(a) * 0.13, cos(a) * 0.13].map(v => v.toFixed(2)).join() + ' beside ' + row(cos(a), -sin(a)) + ' plan ' + [0, 1, 2].map(k => P.land(x + sin(a) * k * 0.4, z + cos(a) * k * 0.4).toFixed(1)).join('/') + ' land ' + [0, 1, 2].map(k => World.land(x + sin(a) * k * 0.4, z + cos(a) * k * 0.4).toFixed(1)).join('/') + ' by ' + [...World.blockers(x, z, 1.2)].map(b => [hypot(b[0] - x, b[1] - z) - b[2], b[2], b.lo === undefined ? 0 : b.lo, b.top || 99, 1]).filter(b => b[2] < y + 1.8 && b[3] > y + 0.4).sort((a, b) => a[0] - b[0]).map(b => b.map(v => v.toFixed(1)).join(':')).slice(0, 4).join(' ');
 };
 // the square a body can stand on that is nearest to somewhere
 const nearest = (V, S, p) => {
@@ -197,6 +199,7 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
       }
       for (const q of near.values()) if (!World.live.has(q.id)) await World.build(q.id, false);
       World.solidsAt = null;
+      const V0 = new Survey(F), J0 = V0.judge(), asked = p => p.r && J0.foot[V0.near(p.x, p.z, p.y)]; // what the plan promises can be walked to
       // the survey knows the plan; what counts here is the ground that was really built, with whatever the rooms have made of it
       const V = new Survey(F, 0.5);
       for (let n = 0; n < V.N; n++) if (!V.rim[n] && V.y[n] === V.y[n]) {
@@ -211,7 +214,7 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
       V.P = { land: (x, z) => World.land(x, z) };
       V.G = null;
       V.links();
-      const J = V.judge(), S = map(V), open_ = n => (S.shut[n] === 1 ? nearest(V, S, (([x, z, y]) => ({ x, z, y }))(V.spot(n))) : n), extra = (V.extra = (V.extra || []).map(e => e.map(open_)).filter(e => e[0] >= 0 && e[1] >= 0)), /* one stands beside a ladder, not in it */ gate = nearest(V, S, F.gate), R0 = new Chance(F.rec.s), any = [], ladder = new Set(extra.map(e => key(...e)));
+      const J = V.judge(), S = map(V), open_ = n => (S.shut[n] === 1 ? nearest(V, S, (([x, z, y]) => ({ x, z, y }))(V.spot(n))) : n), extra = (V.extra = (V.extra || []).map(e => e.map((n, i) => { const m = open_(n); if (m < 0 && ENV.WHY > 1) console.log('shut ladder end', F.rec.k, F.cell, V.spot(n).map(v => v.toFixed(1)).join()); return m; })).filter(e => e[0] >= 0 && e[1] >= 0)), /* one stands beside a ladder, not in it */ gate = nearest(V, S, F.gate), R0 = new Chance(F.rec.s), any = [], ladder = new Set(extra.map(e => key(...e)));
       let home = gate < 0 ? null : field(V, gate, S), stroll = gate < 0 ? null : field(V, gate, S, 0.85);
       if (gate < 0) {
         r.shut.push(`${1000 + s * 7}:${F.cell} ${F.rec.k} the way in MAIN`);
@@ -228,7 +231,7 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
         }
         return b;
       };
-      const goals = F.places.filter(p => p.r && J.foot[V.near(p.x, p.z, p.y)]).map(p => [into(p), p.tpl + (p.main === undefined ? '' : ' MAIN')]);
+      const goals = F.places.filter(asked).map(p => [into(p), p.tpl + (p.main === undefined ? '' : ' MAIN')]);
       for (let i = 0; i < 10 && any.length; i++) goals.push([R0.pick(any), 'somewhere']);
       for (const [goal, name] of goals) for (const back of [false, true]) {
         if (goal < 0) {
@@ -264,7 +267,7 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
             }
           }
           [tx, tz] = V.spot(at);
-          if (hypot(tx - x, tz - z) < 0.24) {
+          if (hypot(tx - x, tz - z) < (ladder.has(key(at, f.next[at])) ? 0.9 : 0.24)) {
             if (f.cost[at] < best - 0.4) (best = f.cost[at]), (since = 0);
             if (at === end) break;
             const t = f.next[at];
