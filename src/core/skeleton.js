@@ -23,14 +23,24 @@ const Skeleton = {
     return (f.rig && f.rig.b) || (f.sk && f.sk.b) || f.b || null;
   },
   of(h) {
-    if (h.bones) return h.bones;
+    if (!h.bones) for (const _ of this.ahead(h));
+    return h.bones;
+  },
+  // the same in steps, for a body that has only just come near (Tissue.rehearse): all of it at once takes longer than a picture has
+  *ahead(h) {
+    if (h.bones) return;
     const f = h.foe,
       d = this.defs[f && f.kindName] || {},
       an = h.an,
       first = !f || !f.hides || !f.hides.length || f.hides[0] === h,
-      key = 'bones_' + (f ? f.kindName : '');
-    if (d.none || !f || (!first && !d.all) || !this.rig(f)) return (h.bones = []);
-    return (h.bones = an[key] = an[key] || this.make(an, this.rig(f), d));
+      key = 'bones_' + (f ? f.kindName : ''),
+      L = [];
+    if (d.none || !f || (!first && !d.all) || !this.rig(f)) h.bones = [];
+    else if (!an[key]) {
+      yield* this.make(an, this.rig(f), d, L);
+      an[key] = an[key] || L;
+    }
+    h.bones = h.bones || an[key];
   },
   plate(h, bone) {
     const d = this.defs[h.foe && h.foe.kindName];
@@ -39,9 +49,8 @@ const Skeleton = {
   },
   // the rigs that go hips, waist, chest, neck, head, arm, arm, leg, leg
   human: b => b.length > 21 && b[4] && b[4][3] === 3 && b[5][3] === 4 && b[6][3] === 3 && b[10][3] === 3,
-  make(an, b, d) {
-    const L = [],
-      is = d.is || 'bone',
+  *make(an, b, d, L) {
+    const is = d.is || 'bone',
       k = d.thick || 1,
       man = this.human(b),
       trunk = d.trunk || (man ? [1, 2, 3, 4] : []),
@@ -57,6 +66,7 @@ const Skeleton = {
         e = P(j),
         l = vdist(a, e);
       if (l < 0.045) continue;
+      yield;
       const m = this.girth(an, p, a, e),
         r = clamp(m * 0.3, 0.005, 0.07) * k,
         A = vlerp(a, e, 0.04),
@@ -66,9 +76,8 @@ const Skeleton = {
       if (!(m > 0.008)) continue;
       L.push({ bone: p, a: A, b: u, ra: r * 1.4, rb: r, is }, { bone: p, a: u, b: v, ra: r, rb: r * 0.92, is }, { bone: p, a: v, b: E, ra: r * 0.95, rb: r * 1.35, is });
     }
-    if (trunk.length > 1) this.trunk(an, b, d, trunk, is, k, L);
+    if (trunk.length > 1) yield* this.trunk(an, b, d, trunk, is, k, L);
     for (const q of d.more || []) L.push({ rb: q.ra, is, ...q });
-    return L;
   },
   // how far the skin lies from the line a-e, for the skin that joint moves
   girth(an, j, a, e) {
@@ -77,16 +86,18 @@ const Skeleton = {
       R = [];
     for (let i = 0, o = 0; i < an.n; i++, o += 3) {
       if (an.dom[i] !== j) continue;
-      const q = [an.pos[o] - a[0], an.pos[o + 1] - a[1], an.pos[o + 2] - a[2]],
-        t = vdot(q, d) / l2;
+      const x = an.pos[o] - a[0],
+        y = an.pos[o + 1] - a[1],
+        z = an.pos[o + 2] - a[2],
+        t = (x * d[0] + y * d[1] + z * d[2]) / l2;
       if (t < 0.2 || t > 0.8) continue;
-      R.push(vlen(vmad(q, d, -t)));
+      R.push(hypot(x - d[0] * t, y - d[1] * t, z - d[2] * t));
     }
     if (R.length < 6) return 0;
     R.sort((x, y) => x - y);
     return R[(R.length * 0.4) | 0];
   },
-  trunk(an, b, d, T, is, k, L) {
+  *trunk(an, b, d, T, is, k, L) {
     const back = vnorm(d.back || [0, 0, -1]),
       P = T.map(j => [b[j][0], b[j][1], b[j][2]]),
       set = new Set(T),
@@ -112,6 +123,7 @@ const Skeleton = {
     // the outline of the trunk: how far out the skin is, by height and by direction. Loose things lie outside it, so not the furthest but most of the way
     const bin = Array.from({ length: N * H }, () => []);
     for (let i = 0, o = 0; i < an.n; i++, o += 3) {
+      if (!(i & 2047)) yield;
       if (!set.has(an.dom[i])) continue;
       const q = [an.pos[o] - A[0], an.pos[o + 1] - A[1], an.pos[o + 2] - A[2]],
         y = vdot(q, ax) / len;
@@ -130,6 +142,7 @@ const Skeleton = {
     }
     if (!n) return;
     all /= n;
+    yield;
     const F = R.slice();
     for (let pass = 0; pass < 3; pass++)
       for (let y = 0; y < H; y++)
@@ -158,6 +171,7 @@ const Skeleton = {
       return lerp(lerp(R[y0 * N + x0], R[y0 * N + x1], fx), lerp(R[y1 * N + x0], R[y1 * N + x1], fx), fy);
     };
     const deep = (d.deep || 0.02) * (all / 0.16);
+    yield;
     // the spine lies just inside the back
     const M = max(6, round(len / 0.05)),
       sp = u => {

@@ -74,7 +74,8 @@ await hears(2, 'wearHero');
   const before = top(await hears(0.02, 'wearHero'));
   G.hitstop(0.12);
   const l = await hears(0.1, 'wearHero');
-  check(top(l) <= before + 1, 'the game stands still, and his mail begins to rattle');
+  // (what he did in the last picture before it is still heard in the first)
+  check(l[0] <= before + 3 && top(l.slice(1)) <= before + 1, `the game stands still, and his mail begins to rattle: ${l.map(v => v.toFixed(0))} after ${before.toFixed(0)}`);
   await hears(2, 'wearHero');
 }
 
