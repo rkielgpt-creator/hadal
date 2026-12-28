@@ -328,11 +328,8 @@ class Hermit extends Foe {
         }
       }
       if (this.cool <= 0 && !p.dead && !G.cut) {
-        const r = random(),
-          an = abs(this.ang());
-        if (d > 4.2 && d < 9) this.go2('slam');
-        else if (an < 0.7 && d < 3.0) this.go2(r < 0.42 ? 'flail' : r < 0.76 ? 'sweep' : 'slam');
-        else if (an >= 0.7 && d < 2.6) this.go2(r < 0.6 ? 'sweep' : 'slam');
+        const n = this.chooses(d, abs(this.ang())); // (hermit_ways.js)
+        if (n) this.go2(n);
       }
     } else if (S === 'flail') {
       // rear the tongue up over the bell, whip it down. x2
@@ -513,8 +510,10 @@ class Hermit extends Foe {
         pit = -0.16 * smooth(1.25, 1.5, v) * (1 - smooth(1.6, 1.8, v));
         if (T > w + air + 1.8) this.done(rnd(0.7, 1.2));
       }
-    } else if (S === 'swat') {
-      this.done(0.4);
+    } else if (HER_ACTS[S]) {
+      // what else it knows is in hermit_ways.js
+      const o = HER_ACTS[S].call(this, { T, d, p, dt, t, at, fw }) || {};
+      ({ mx, mz, hT, curl, pit, rol, tip, k, slack, twist, spread, paw } = { mx, mz, hT, curl, pit, rol, tip, k, slack, twist, spread, paw, ...o });
     } else if (S === 'open') {
       // stunned: it reels about on its hands, tries to get up, and cannot
       const e = 1 - smooth(this.dur - 0.7, this.dur, T),

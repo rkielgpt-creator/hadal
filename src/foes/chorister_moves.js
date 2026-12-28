@@ -279,56 +279,35 @@ for (const V of ['tenor', 'treble', 'bass']) {
       Bus.emit('vault', { foe: this, by: s });
     });
   };
-  // ───── nobody is there. They go in procession, one behind another, singing: round by the way they came
-  Choir.file = null; // { who: [...], way: [[x, z], …], i, t, rest }
+  // ───── nobody is there. They go in procession, one behind another, singing. If a Stilt Mourner is near, it walks in front, as it always has
+  Choir.next = 0;
   Choir.march = function (f) {
-    const F = this.file;
-    if (F) return F.who.includes(f) ? F : null;
-    if (G.time < (this.next || 0) || f.voicePart === undefined) return null;
+    if (Rounds.of(f)) return true;
+    if (G.time < this.next || f.only || !Rounds.free(f)) return false;
     this.next = G.time + 6;
-    const L = this.near(f, 11).filter(o => !o.roused && o.state === 'calm' && !o.prey && !o.only);
-    if (!L.length || f.only || random() < 0.5) return null;
-    const way = [];
-    for (let i = 0, a = random() * TAU, q = f.pos; i < 5; i++, a += rnd(0.7, 1.5)) {
-      const x = f.home.x + sin(a) * rnd(3, 6.5), z = f.home.z + cos(a) * rnd(3, 6.5), y = World.height(x, z, q[1]);
-      if (World.walk(x, z, q[1]) > -0.5 || abs(y - f.pos[1]) > 0.7) continue;
-      const [u, v] = World.collide(x, z, 0.5, -1e9, 1e9, y);
-      if (hyp(u - x, v - z) < 0.05) way.push([x, y, z]);
-    }
-    if (way.length < 3) return null;
-    way.push([f.home.x, f.home.y, f.home.z]);
-    this.file = { who: [f, ...L.sort((a, b) => dist2(a.pos, f.pos) - dist2(b.pos, f.pos)).slice(0, 3)], way, i: 0, t: 0 };
+    const L = this.near(f, 12).filter(Rounds.free), tall = G.foes.find(o => o.kindName === 'mourner' && Rounds.free(o) && o.up && dist2(o.pos, f.pos) < 14);
+    if ((!L.length && !tall) || random() < 0.5) return false;
+    const who = [...(tall ? [tall] : []), f, ...L.sort((a, b) => dist2(a.pos, f.pos) - dist2(b.pos, f.pos)).slice(0, 3)];
+    if (!Rounds.start(who, { far: 15, pace: tall ? 0.62 : 0.72, gap: 1.15, end: () => (this.next = G.time + rnd(25, 60)) })) return false;
     Snd.play('choristerCall', { p: f.pos, r: f.note, v: 0.8 });
-    return this.file;
+    return true;
   };
   P.calm = function (dt) {
-    const F = Choir.march(this);
-    if (!F) return calm.call(this, dt);
-    const w = this.want, n = F.who.indexOf(this), lead = F.who[0];
-    if (!n) {
-      F.t += dt;
-      const q = F.way[F.i];
-      if (dist2(q, this.pos) < 0.7 || this.stuck > 0.6) F.i++;
-      if (F.i >= F.way.length || F.t > 60 || F.who.some(o => o.dead || o.gone || o.roused || o.dormant || o.prey || o.state !== 'calm')) {
-        Choir.file = null;
-        Choir.next = G.time + rnd(25, 60);
-        return calm.call(this, dt);
-      }
+    if (!Choir.march(this) || !Rounds.step(this, dt)) {
+      if (this.line === 'march') (this.line = 'step'), (this.lineT = 1), (this.goal = [this.home.x, 0, this.home.z]);
+      return calm.call(this, dt);
     }
-    // the one before, and a pace and a half between them
-    const to = n ? F.who[n - 1].pos : F.way[F.i], d = dist2(to, this.pos), a = yawOf(this.pos, to), v = n ? clamp((d - 1.5) * 1.1, 0, 1.2) : 0.72 * smooth(1.4, 0.5, abs(wrapA(a - this.yaw)));
-    this.singing = damp(this.singing, lead.beat > 0.5 ? 0.9 : 0.45, 2, dt);
-    this.beat = damp(this.beat, lead.beat, 3, dt);
+    // all of them on one beat, and one of them hums it
+    const r = Rounds.of(this), first = r && r.who.find(o => o.voicePart);
     this.line = 'march';
-    if (!n && (this.hum = (this.hum || 0) - dt) < 0) (this.hum = rnd(4.5, 6)), Snd.play('choirHum', { p: this.pos, r: this.note, v: 0.9 });
-    w.yaw = a;
-    w.turn = 0.5;
-    w.x = sin(a) * v;
-    w.z = cos(a) * v;
+    if (!first) return;
+    this.singing = damp(this.singing, first.beat > 0.5 ? 0.9 : 0.45, 2, dt);
+    if (first !== this) this.beat = damp(this.beat, first.beat, 3, dt);
+    else if ((this.hum = (this.hum || 0) - dt) < 0) (this.hum = rnd(4.5, 6)), Snd.play('choirHum', { p: this.pos, r: this.note, v: 0.9 });
   };
   P.standing = function (B, dt) {
     standing.call(this, B, dt);
-    if (this.roused || this.line !== 'march' || !Choir.file) return;
+    if (this.roused || this.line !== 'march') return;
     // hands before the breast, head bowed, swaying with the step
     const g = GROUPS, b = sin(this.beat * TAU);
     B[g.ch.o] = lerp(B[g.ch.o], 0.16, 0.7);
