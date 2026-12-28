@@ -431,6 +431,8 @@ const PieceBones = {
   },
 };
 const SMEAR = [0, 0, 0];
+// for the sums of one place where a piece touches the ground (sub), and of the turn a push gives it (spin)
+const DB_P = [0, 0, 0], DB_N = [0, 0, 0], DB_U = [0, 0, 0], DB_R = [0, 0, 0], DB_S = [0, 0, 0], DB_T = [0, 0, 0], DB_J = [0, 0, 0], DB_Q = [0, 0, 0, 1];
 // How a thing is told for its fall: its middle, how its weight is spread, and a cloud of points over its outside. It is weighed by its skin, so that the fine mesh of a
 // fresh face weighs no more than a plain one. What only hangs on it (rags, nets, threads) weighs nothing, and holds nothing up
 class Cloud {
@@ -619,6 +621,8 @@ class BodyPiece {
     if (!this.cloud) this.cloud = { p: new Float32Array(this.pts), b: new Uint8Array(this.pts.length / 3) };
     this.big = 0;
     for (let i = 0, p = this.cloud.p; i < p.length; i += 3) this.big = max(this.big, hyp(p[i], p[i + 1], p[i + 2]));
+    // the room it can take up, for its shadow (ShadowGrid): what has joints may come to lie longer than it was
+    if (this.act) this.act.ball = { p: this.x, r: this.big * (this.tree ? 1.35 : 1) + 0.08 };
     this.M = new Float32Array(n * 12); // each bone, relative to the middle of the piece, as it was when it parted
     this.heft();
     const c = this.x;
@@ -717,12 +721,18 @@ class BodyPiece {
     const I = inv3(...A);
     this.iI = [I[0], I[3], I[4], I[1], I[5], I[2]];
   }
-  // the turn that a push T gives it as it lies now
-  spin(T) {
+  // the turn that a push T gives it as it lies now, into o
+  spin(T, o = [0, 0, 0]) {
     const q = this.q,
-      I = this.iI,
-      [x, y, z] = qrot([-q[0], -q[1], -q[2], q[3]], T);
-    return qrot(q, [I[0] * x + I[1] * y + I[2] * z, I[1] * x + I[3] * y + I[4] * z, I[2] * x + I[4] * y + I[5] * z]);
+      I = this.iI;
+    qrotTo(o, qconjTo(DB_Q, q), T);
+    const x = o[0],
+      y = o[1],
+      z = o[2];
+    o[0] = I[0] * x + I[1] * y + I[2] * z;
+    o[1] = I[1] * x + I[3] * y + I[4] * z;
+    o[2] = I[2] * x + I[4] * y + I[5] * z;
+    return qrotTo(o, q, o);
   }
   // where a place told in the pose the body was made in is now, on bone k of the piece. t = 0: a direction
   carry(k, p, out, t = 1) {
@@ -994,8 +1004,10 @@ class BodyPiece {
       if (random() < dt * 20 * (1 - k)) FX.dissolve(this.x, this.r, 1);
       if (k >= 1.05) return false;
     }
-    // feet send it rolling
     const P = G.player;
+    // on a phone a small piece throws its shadow only near him: what lies about farther off would keep the whole map of moving things in use for a speck
+    if (P && P.pos) this.act.noShadow = R.q < 2 && this.big < 0.9 && dist2(this.x, P.pos) > (this.act.noShadow ? 5.6 : 6);
+    // feet send it rolling
     if (P && P.pos && dist2(this.x, P.pos) < this.r * 0.7 + 0.24 && abs(this.x[1] - P.pos[1]) < 0.5 && P.v && hyp(P.v[0], P.v[1]) > 1.2 && this.t > 0.6) {
       const k = clamp(0.2 / this.r, 0.25, 1);
       this.v[0] += P.v[0] * 0.3 * k;
@@ -1105,8 +1117,12 @@ class BodyPiece {
     const F = this.fl,
       L = this.tree ? this.lv : null;
     for (let i = 0; i < this.na; i++) {
-      const p = qrot(q, [A[i * 4], A[i * 4 + 1], A[i * 4 + 2]]),
-        x = X[0] + p[0],
+      const p = DB_P;
+      p[0] = A[i * 4];
+      p[1] = A[i * 4 + 1];
+      p[2] = A[i * 4 + 2];
+      qrotTo(p, q, p);
+      const x = X[0] + p[0],
         y = X[1] + p[1],
         z = X[2] + p[2],
         g = World.height(x, z) + this.lift;
@@ -1115,8 +1131,11 @@ class BodyPiece {
       let nx = -(World.height(x + e, z) - World.height(x - e, z)) / (2 * e),
         nz = -(World.height(x, z + e) - World.height(x, z - e)) / (2 * e),
         nl = 1 / hyp(nx, 1, nz);
-      const n = [nx * nl, nl, nz * nl],
-        u = vadd(v, vcross(w, p)),
+      const n = DB_N;
+      n[0] = nx * nl;
+      n[1] = nl;
+      n[2] = nz * nl;
+      const u = vaddTo(DB_U, v, vcrossTo(DB_U, w, p)),
         vn = vdot(u, n),
         l0 = i * LEVERS * 3;
       on++;
@@ -1136,18 +1155,18 @@ class BodyPiece {
         if (ease) for (let c = l0; c < l0 + LEVERS * 3; c += 3) if (L[c + 2]) F[L[c]] += clamp(L[c + 1] * L[c + 2] * d, -0.06, 0.06);
       }
       if (vn + by > 0) continue;
-      const rn = vcross(p, n),
-        k = 1 / (1 + ease + vdot(rn, this.spin(rn))),
+      const rn = vcrossTo(DB_R, p, n),
+        k = 1 / (1 + ease + vdot(rn, this.spin(rn, DB_S))),
         j = -(1 + (vn < -1.2 ? (this.matter === 'flesh' ? 0.12 : 0.32) : 0)) * (vn + by) * k;
       if (ease) for (let c = l0; c < l0 + LEVERS * 3; c += 3) if (L[c + 2]) F[L[c] + 2] += L[c + 1] * L[c + 2] * j;
       if (vn < -1.1) this.knock(-vn, [x, g, z]);
-      const ut = vmad(u, n, -vn),
+      const ut = vmadTo(DB_T, u, n, -vn),
         ul = vlen(ut),
-        rt = vcross(p, vmul(ut, 1 / max(ul, 1e-4))),
-        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (1 + vdot(rt, this.spin(rt)))) / ul : 0;
-      const J = [n[0] * j - ut[0] * f, n[1] * j - ut[1] * f, n[2] * j - ut[2] * f];
-      for (let c = 0; c < 3; c++) v[c] += J[c];
-      const T = this.spin(vcross(p, J));
+        rt = vcrossTo(DB_R, p, vmulTo(DB_R, ut, 1 / max(ul, 1e-4))),
+        f = ul > 1e-4 ? min(0.62 * j, (0.8 * ul) / (1 + vdot(rt, this.spin(rt, DB_S)))) / ul : 0;
+      const J = DB_J;
+      for (let c = 0; c < 3; c++) v[c] += J[c] = n[c] * j - ut[c] * f;
+      const T = this.spin(vcrossTo(DB_R, p, J), DB_S);
       for (let c = 0; c < 3; c++) w[c] += T[c];
       const wl = vlen(w);
       if (wl > 16) for (let c = 0; c < 3; c++) w[c] *= 16 / wl;
