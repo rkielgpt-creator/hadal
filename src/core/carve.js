@@ -833,7 +833,10 @@ const Carve = {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, a, gl.DYNAMIC_DRAW, 0, max(3, k));
     h.k = max(3, k);
     if (d.k2) {
-      const [b, k2] = this.left(d.ix2, d.k2, gone, h.was[1]);
+      // on a phone the second list is only for its shadow, its mirror picture and far away, and those a whole body leaves to its far version (R.casts)
+      const o = R.q < 2 && d.k4 ? d.k2 + (d.k3 || 0) : 0,
+        // (what is known of untouched stretches is known of the coarse list: the far one, a few thousand corners, is gone through whole)
+        [b, k2] = o ? this.left(d.ix2.subarray(o, o + d.k4), d.k4, gone, this.all_ || (this.all_ = new Uint8Array(4096).fill(1))) : this.left(d.ix2, d.k2, gone, h.was[1]);
       gl.bindVertexArray(h.cut2);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, h.cutB2);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b, gl.DYNAMIC_DRAW, 0, max(3, k2));

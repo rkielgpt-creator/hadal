@@ -884,6 +884,7 @@ class Hide {
       gl.bindVertexArray(l ? this.cut2 : this.cut);
       Mesh.tris += (l ? this.k2 : this.k) / 3;
       gl.drawElements(gl.TRIANGLES, l ? this.k2 : this.k, this.mesh.itype, 0);
+      if (lod > 2) return; // a shadow and the mirror do without the inside of a stump
       for (const x of this.extra || []) {
         gl.vertexAttrib4f(10, 0, 0, 0, 0);
         gl.vertexAttrib4f(11, 0.24 * x.wet, 0.12, 0, 0);

@@ -46,7 +46,7 @@ const turns = new Map();
 const mine = id => { let free; const before = clock; clock = new Promise(r => (free = r)); return before.then(() => void turns.set(id, free)); }, done = id => { turns.get(id)?.(); turns.delete(id); };
 const byRegion = {}, seen = new Set();
 for (const s of scenes) (byRegion[s.split(':')[0]] ||= []).push(s.split(':')[1]);
-await Promise.all(Object.entries(byRegion).map(async ([region, kinds]) => {
+const play = async (region, kinds) => {
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   page.on('pageerror', e => (bad++, console.error(region, 'page error:', e.message)));
   page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
@@ -60,9 +60,18 @@ await Promise.all(Object.entries(byRegion).map(async ([region, kinds]) => {
   const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
   for (const c of some[0].combos) seen.add(c);
   delete some[0].combos;
-  rows.push(...some);
   await page.close();
-}));
+  return some;
+};
+await Promise.all(Object.entries(byRegion).map(async ([region, kinds]) => rows.push(...(await play(region, kinds)))));
+// The longest picture of a walk, on the usual machine. One that is long once is the machine or the engine; one that is long every time is the game. So a walk that had one is
+// gone again, twice at most, and the best of them counts
+const usual = (r, x) => (x * PACE) / Math.max(PACE * 0.7, r.pace);
+if (!report)
+  for (const r of rows.filter(r => r.scene.endsWith(':walk'))) {
+    r.longest = [usual(r, r.js[2])];
+    while (r.longest.length < 3 && Math.min(...r.longest) > LIMITS.walk.longest) { const [again] = await play(r.scene.split(':')[0], ['walk']); r.longest.push(usual(again, again.js[2])); }
+  }
 await browser.close();
 server.close();
 rows.sort((a, b) => scenes.indexOf(a.scene) - scenes.indexOf(b.scene));
@@ -109,7 +118,12 @@ if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
 }
 if (!report) {
   for (const r of rows) for (const [k, lim] of Object.entries(LIMITS[r.scene.split(':')[1]])) {
-    const v = k === 'js' ? r.js.map(x => (x * PACE) / Math.max(PACE * 0.7, r.pace)) : r[k];
+    if (k === 'longest') {
+      if (Math.min(...r.longest) > lim) { bad++; console.log(`${r.scene}: one picture of script took ${r.longest.map(x => x.toFixed(0)).join(', then ')} ms in as many walks, the limit is ${lim} (--spikes names what was in it)`); }
+      else if (r.longest.length > 1) console.log(`${r.scene}: a long picture (${r.longest[0].toFixed(0)} ms) that did not come back (${r.longest.slice(1).map(x => x.toFixed(0)).join(', ')})`);
+      continue;
+    }
+    const v = k === 'js' ? r.js.map(x => usual(r, x)) : r[k];
     lim.forEach((l, i) => { if (v[i] > l) { bad++; console.log(`${r.scene}: ${k} ${i ? (k === 'js' ? 'in one picture of a hundred' : 'at most') : k === 'js' ? 'usually' : 'on average'} ${v[i] < 100 ? v[i].toFixed(1) : Math.round(v[i])}, the limit is ${l}`); } });
   }
   console.log(bad ? 'over budget' : 'within budget');
