@@ -20,6 +20,7 @@ Object.assign(Player.prototype, {
       return;
     }
     if (this.sunk) return this.sink(dt);
+    if (this.climb) return this.climbing(dt);
     const over = this.daring(dt), at = this.was || this.pos;
     if (this.aloft) World.gentle = 0.02 + 3 * dt;
     let [nx, nz] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, G.zMin, G.zMax, this.pos[1], over, 1.75);
@@ -62,6 +63,7 @@ Object.assign(Player.prototype, {
     }
     this.floor = g;
     this.was = [nx, 0, nz];
+    if (!this.aloft) this.reachFor(dt);
   },
   // where he stood last with solid floor all round
   keep(x, y, z) {

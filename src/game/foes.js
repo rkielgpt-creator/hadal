@@ -160,6 +160,7 @@ Object.assign(G, {
     }
     if (gone) for (const f of this.foes.filter(f => f.gone)) this.clearFoe(f);
     for (const b of this.beacons) if (b.act && dist2(b.p, p.pos) < 60) act.push(b.act);
+    for (const a of Climbs.acts) act.push(a);
     R.actors = act;
     R.cloths = cloth;
   },

@@ -44,6 +44,7 @@ class Player {
     this.pos = [p[0], World.height(p[0], p[2], Number.isFinite(p[1]) ? p[1] : 0), p[2]];
     World.ref = this.pos[1];
     this.aloft = false;
+    this.climb = null;
     this.sunk = this.eave = this.was = null;
     this.floor = this.pos[1];
     this.safe = this.pos.slice();
@@ -185,6 +186,7 @@ class Player {
       blow = a === 'atk' || a === 'heavy' || a === 'shove' || a === 'cast';
     if (s === 'move') return true;
     if (!c) return false;
+    if (this.climb) return false;
     if (s === 'fall') return (a === 'atk' || a === 'heavy') && !this.ev.plunge;
     if (this.cast.on) return this.cast.can(a);
     if (c.atk) {
@@ -402,6 +404,7 @@ class Player {
   update(dt, I) {
     const M = this.mods;
     this.t = G.time;
+    this.I = I;
     this.inv = max(0, this.inv - dt);
     this.stT -= dt;
     this.comboT -= dt;
@@ -677,6 +680,7 @@ class Player {
       }
     }
     if (c.loop) t %= c.dur;
+    if (this.climb && !this.climb.end) t = this.ct; // it goes by the rungs (climb.js)
     this.ct = t;
     this.turnAndStep(c, st, t, dt);
     this.events(c, st, t, dt, I);
@@ -1040,6 +1044,7 @@ class Player {
       this.hp = 0;
       this.dead = true;
       if (this.held) this.release();
+      if (this.climb) this.letGo();
       this.cast.drop();
       this.turnY = abs(rel) < 1.6 ? y : y + PI;
       this.turnT = 0.25;
@@ -1047,6 +1052,12 @@ class Player {
       this.start(how, 14, how === 'die' && (this.knelt = !this.knelt) ? 'dieK' : how);
       Snd.play('death', {});
       G.onDeath();
+      return 'hit';
+    }
+    if (this.climb) {
+      // a light blow costs him a few rungs, another takes him off
+      if (small) (this.climb.s = 0.3), (this.climb.vs = -5);
+      else this.letGo(2.2);
       return 'hit';
     }
     if (this.held || this.aloft) return 'hit';

@@ -16,6 +16,19 @@ Object.assign(RoomCtx.prototype, {
   stairs(a, b, w = 1.2, o = {}) {
     return this.work({ t: 'strip', p: [[...a.slice(0, 3), w], [...b.slice(0, 3), w]], steps: true, ...o });
   },
+  // from the floor at y0 up to the one at y1. Whoever climbs it stands at (x, z) and looks along yaw, where the wall is. up: false: it lies folded at the top
+  // until somebody kicks it down from there
+  ladder(x, z, yaw, y0, y1, o = {}) {
+    return this.work({ t: 'ladder', x, z, yaw: +yaw, y0, y1, up: true, ...o });
+  },
+  // a platform between two floors. It goes when somebody stands on it, and comes when it is called from the other end. w: half its width; at: 1 begins above
+  lift(x, z, y0, y1, o = {}) {
+    return this.work({ t: 'lift', x, z, y0, y1, w: 1.3, yaw: 0, ...o });
+  },
+  // a ring over a gap: his anchor bites it, and he swings across to [x, z, y], and back to the other end when he comes from there
+  swing(x, y, z, a, b, o = {}) {
+    return this.work({ t: 'swing', x, y, z, a, b, ...o });
+  },
   work(o) {
     this.works.push(o);
     return o;
@@ -179,6 +192,11 @@ class Works {
     this.walls = [];
     this.solids = [];
     this.posts = [];
+    this.ladders = [];
+    this.lifts = [];
+    this.swings = [];
+    this.heads = []; // where a way comes up through the edge of a floor: no rail there
+    this.parts = []; // pieces of the mesh that come or go: a rail that breaks, a ladder that is kicked down
   }
   land(x, z) {
     let g = this.lat.at(x, z);
@@ -189,6 +207,10 @@ class Works {
     const c = this.site.c, y0 = this.site.n.y;
     // first everything that can be walked on, so that each knows what it meets
     for (const o of c.works) {
+      if (o.t === 'ladder' || o.t === 'lift' || o.t === 'swing') {
+        this.way(o, y0);
+        continue;
+      }
       const K = WORK_KIND[o.kind] || WORK_KIND.plank,
         d = { id: this.list.length, kind: WORK_KIND[o.kind] ? o.kind : 'plank', name: o.name || '', mat: K.mat, step: K.step },
         J = { o, d, t: o.thick || K.t, own: [] };
@@ -201,12 +223,117 @@ class Works {
       else this.floor(J, ...W(o.x, o.z), h0 + o.y, (o.yaw || 0) + (o.world ? 0 : this.site.n.yaw));
       this.jobs = (this.jobs || []).concat(J);
     }
+    for (const l of this.ladders) this.lean(l);
     yield;
     for (const J of this.jobs || []) {
       if (J.line) this.buildStrip(J);
       else this.buildFloor(J);
       yield;
     }
+    for (const l of this.ladders) this.buildLadder(l);
+    for (const l of this.lifts) this.buildLift(l);
+    for (const s of this.swings) this.buildSwing(s);
+  }
+  // ───── ways up and down that are not floors
+  way(o, y0) {
+    const W = o.world ? (x, z) => [x, z] : (x, z) => [this.site.wx(x, z), this.site.wz(x, z)], h0 = o.world ? 0 : y0, turn = o.world ? 0 : this.site.n.yaw, [x, z] = W(o.x, o.z), kind = WORK_KIND[o.kind] ? o.kind : 'plank';
+    if (o.t === 'ladder') {
+      const l = { x, z, yaw: wrapA(o.yaw + turn), y0: h0 + o.y0, y1: h0 + o.y1, up: o.up !== false, kind };
+      this.ladders.push(l);
+    } else if (o.t === 'lift') {
+      const l = { x, z, yaw: wrapA(+o.yaw + turn), y0: h0 + o.y0, y1: h0 + o.y1, w: o.w, at: o.at ? 1 : 0, kind, k: this.list.length };
+      const d = { id: l.k, kind, name: o.name || '', mat: WORK_KIND[kind].mat, step: WORK_KIND[kind].step, lift: this.lifts.length };
+      this.list.push(d);
+      const J = { o, d, t: 0.3, own: [] }, co = cos(l.yaw), si = sin(l.yaw), y = o.at ? l.y1 : l.y0;
+      this.plate(J, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * l.w * co + b * l.w * si, z - a * l.w * si + b * l.w * co]), [y, 0, 0]);
+      l.plate = this.plates.length - 1;
+      this.lifts.push(l);
+      this.heads.push([x, z, l.y1, l.w + 0.9], [x, z, l.y0, l.w + 0.9]);
+    } else {
+      const end = q => {
+        const [a, b] = W(q[0], q[1]);
+        return [a, h0 + q[2], b];
+      };
+      this.swings.push({ x, y: h0 + o.y, z, a: end(o.a), b: end(o.b), kind });
+    }
+  }
+  // a ladder stands a hand's breadth before the edge it leads to, from the floor that is really there to the one above
+  lean(l) {
+    const s = sin(l.yaw), c = cos(l.yaw), at = d => this.floorBelow(l.x + s * d, l.z + c * d, l.y1 + 0.2, -1e9);
+    let e = null;
+    for (let d = -0.6; d < 2.4 && e === null; d += 0.05) if (abs(at(d) - l.y1) < 0.6) e = d;
+    if (e === null && abs(this.land(l.x + s, l.z + c) - l.y1) < 1) for (let d = -0.6; d < 2.4 && e === null; d += 0.05) if (this.land(l.x + s * d, l.z + c * d) > l.y1 - 0.4) e = d;
+    if (e === null) return void this.site.c.warn.push('a ladder leads nowhere');
+    l.x += s * (e - 0.14);
+    l.z += c * (e - 0.14);
+    const top = this.floorBelow(l.x + s * 0.6, l.z + c * 0.6, l.y1 + 0.2, -1e9);
+    l.y1 = max(top, this.land(l.x + s * 0.6, l.z + c * 0.6));
+    l.y0 = this.floorBelow(l.x - s * 0.4, l.z - c * 0.4, l.y0 + 0.4, this.land(l.x - s * 0.4, l.z - c * 0.4));
+    this.heads.push([l.x + s * 0.2, l.z + c * 0.2, l.y1, 0.9]);
+  }
+  // two stiles and rungs. The stiles go on above the floor it leads to, to hold on by
+  buildLadder(l) {
+    const M = this.M, iron = l.kind === 'iron', s = [cos(l.yaw), -sin(l.yaw)], f = [sin(l.yaw), cos(l.yaw)], wood = iron ? WORK_COL.iron : WORK_COL.dark,
+      bar = (y0, y1, off, shut) => {
+        const k0 = M.k, x = l.x + f[0] * off, z = l.z + f[1] * off;
+        for (const e of [-0.24, 0.24]) {
+          M.paint(wood, this.R.rnd(0.9, 1.15));
+          M.beam([x + s[0] * e, y0, z + s[1] * e], [x + s[0] * e, y1, z + s[1] * e], 0.03, 0.045);
+        }
+        for (let y = y0 + 0.2; y < y1 - 0.75; y += shut ? 0.09 : 0.3) {
+          M.paint(iron ? WORK_COL.iron : WORK_COL.wood, this.R.rnd(0.85, 1.2));
+          M.beam([x - s[0] * 0.24, y, z - s[1] * 0.24], [x + s[0] * 0.24, y, z + s[1] * 0.24], 0.022, 0.022);
+        }
+        return [k0, M.k - k0];
+      };
+    if (l.up) bar(l.y0 - 0.15, l.y1 + 0.95, 0);
+    else {
+      l.part = this.parts.length;
+      this.parts.push({ r: bar(l.y0 - 0.1, l.y1 + 0.95, 0), off: 1 });
+      this.parts.push({ r: bar(l.y1 - 0.5, l.y1 + 0.95, 0.03, true), off: 0 });
+    }
+  }
+  // the frame it runs in stands with the rest of the work. What moves is a mesh of its own, with its floor at height 0
+  buildLift(l) {
+    const own = this.M, M = (this.M = new Mason()), w = l.w, R = this.R;
+    for (let i = 0; i < 9; i++) {
+      M.paint(WORK_COL.wood, R.rnd(0.75, 1.15));
+      M.box([((i + 0.5) / 9 - 0.5) * 2 * w, -0.04, 0], [1, 0, 0], [0, 0, -1], [0, 1, 0], [w / 9 - 0.01, w, 0.04]);
+    }
+    M.paint(WORK_COL.iron);
+    for (const s of [-1, 1]) {
+      M.beam([-w, -0.13, s * w * 0.9], [w, -0.13, s * w * 0.9], 0.06, 0.06);
+      M.beam([s * w * 0.96, -0.1, -w], [s * w * 0.96, -0.1, w], 0.05, 0.05);
+      for (const e of [-1, 1]) M.beam([s * w * 0.96, -0.1, e * w * 0.9], [s * w * 0.1, 2.7, 0], 0.028, 0.028);
+    }
+    M.beam([-w * 0.14, 2.72, 0], [w * 0.14, 2.72, 0], 0.09, 0.09);
+    l.mesh = M.done();
+    this.M = own;
+    // two posts and a beam over it, high enough for the yoke
+    const top = l.y1 + 3.5, s = [cos(l.yaw), -sin(l.yaw)], foot = this.land(l.x, l.z);
+    own.paint(WORK_COL.dark);
+    for (const e of [-1, 1]) {
+      const x = l.x + s[0] * e * (w + 0.2), z = l.z + s[1] * e * (w + 0.2);
+      own.beam([x, min(foot, l.y0) - 0.4, z], [x, top, z], 0.13, 0.13);
+      const q = [cm(x), cm(z), 0.16, 99, 'wood'];
+      q.top = cm(top);
+      q.lo = cm(l.y0 - 1);
+      this.solids.push(q);
+    }
+    own.beam([l.x - s[0] * (w + 0.7), top + 0.1, l.z - s[1] * (w + 0.7)], [l.x + s[0] * (w + 0.7), top + 0.1, l.z + s[1] * (w + 0.7)], 0.14, 0.16);
+    l.top = top;
+  }
+  buildSwing(s) {
+    const M = this.M, over = this.site.n.y + 40;
+    M.paint(WORK_COL.iron, 1.2);
+    // a ring, and what it hangs from: a bracket of the nearest floor above, or a long chain into the dark
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU, b = ((i + 1) / 8) * TAU;
+      M.beam([s.x + sin(a) * 0.2, s.y + cos(a) * 0.2, s.z], [s.x + sin(b) * 0.2, s.y + cos(b) * 0.2, s.z], 0.03, 0.03);
+    }
+    let up = s.y + 9;
+    for (const q of this.plates) if (q.lo - q.t > s.y && dkWithin(q.e, s.x, s.z, 0.3)) up = min(up, q.lo - q.t);
+    M.beam([s.x, s.y + 0.2, s.z], [s.x, min(up, over), s.z], 0.025, 0.025);
   }
   // ───── plates
   plate(J, pts, g, joined = []) {
@@ -377,12 +504,15 @@ class Works {
       at = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
     for (let i = 0; i < n; i++) {
       const p = at(i / n), q = at((i + 1) / n), m = at((i + 0.5) / n);
+      if (this.heads.some(h => abs(h[2] - m[2]) < 1 && hypot(h[0] - m[0], h[1] - m[1]) < h[3] + l / n / 2)) continue;
       if ([p, m, q].some(e => this.meets(e[0] + out[0] * 0.35 + (m[0] - e[0]) * 0.2, e[1] + out[1] * 0.35 + (m[1] - e[1]) * 0.2, e[2], J.d.id)) || !this.R.chance(keep)) continue;
+      const k0 = M.k;
       M.paint(WORK_COL.dark, this.R.rnd(0.9, 1.2));
       for (const e of [p, q]) M.beam([e[0], e[2] - 0.2, e[1]], [e[0], e[2] + H, e[1]], 0.05, 0.05);
       M.beam([p[0], p[2] + H - 0.05, p[1]], [q[0], q[2] + H - 0.05, q[1]], 0.035, 0.05);
       M.beam([p[0], p[2] + H * 0.5, p[1]], [q[0], q[2] + H * 0.5, q[1]], 0.025, 0.035);
-      this.walls.push({ x0: p[0], z0: p[1], x1: q[0], z1: q[1], y0: p[2], y1: q[2], h: H, r: 0.05, k: J.d.id, rail: 1 });
+      this.walls.push({ x0: p[0], z0: p[1], x1: q[0], z1: q[1], y0: p[2], y1: q[2], h: H, r: 0.05, k: J.d.id, rail: 1, part: this.parts.length });
+      this.parts.push({ r: [k0, M.k - k0], off: 0 });
     }
   }
   leg(J, x, z, y) {
@@ -398,11 +528,13 @@ class Works {
     this.solids.push(s);
   }
   finish() {
-    if (!this.list.length) return null;
+    if (!this.list.length && !this.ladders.length && !this.swings.length) return null;
     const f = v => Math.round(v * 1000) / 1000;
     for (const q of this.plates) (q.e = q.e.map((v, i) => (i % 4 < 2 ? v : f(v)))), (q.lo = f(q.lo)), (q.hi = f(q.hi)), (q.b = q.b.map(f));
     const mesh = this.M.n ? this.M.done() : null;
-    return { list: this.list, plates: this.plates, walls: this.walls, mesh };
+    // what comes and goes keeps its corners at hand
+    if (mesh) for (const p of this.parts) p.ix = mesh.ix.slice(p.r[0], p.r[0] + p.r[1]), p.off && mesh.ix.fill(0, p.r[0], p.r[0] + p.r[1]);
+    return { list: this.list, plates: this.plates, walls: this.walls, ladders: this.ladders, lifts: this.lifts, swings: this.swings, parts: this.parts, mesh };
   }
 }
 const dkWithin = (e, x, z, m) => {
