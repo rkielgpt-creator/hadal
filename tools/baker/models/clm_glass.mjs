@@ -1,4 +1,5 @@
 // The Ringing Wood: glass sponges as high as steeples, what is left of those that fell, and the tools of the people who tuned them
+import { stone, weathered } from './_stone.mjs';
 import { TAU, V, Group, L_, PI, abs, ball, boulder, clamp, cos, fbm, hash, hex, join, lerp, make, max, min, mixc, noise, pack, pow, ramp3, sheet, shifted, sin, smooth, spine, stem } from './_clime.mjs';
 import { limb } from '../sdf.mjs';
 import { block, timber, turned, wood, lump } from './_laid.mjs';
@@ -51,9 +52,10 @@ M.gls_broken = () => join(
 M.gls_shards = () => join(Array.from({ length: 15 }, (_, i) => { const a = i * 2.4, d = 0.17 * Math.sqrt(i), l = lerp(0.1, 0.34, hash(i, 3, 5)), t = lerp(0.05, 1.1, hash(i, 4, 5)), b = hash(i, 5, 5) * TAU, w = l * 0.4; return sheet(1, 2, (u, v) => { const x = (u - 0.5) * w * (1 - 0.8 * v), y = v * l; return [sin(a) * d + cos(b) * x + sin(b) * y * cos(t), y * sin(t), cos(a) * d - sin(b) * x + cos(b) * y * cos(t)]; }, (u, v) => ({ ...glassy(0.7), glow: 0.08 }), 0.012); }));
 // two that grew together over the road
 M.gls_arch = () => join([-1, 1].map(q => { const f = spine(v => [q * 3.3 * cos(v * PI * 0.5) ** 0.8, 4.9 * sin(v * PI * 0.5) - 0.2, 0.25 * q * sin(v * 3)], [0, 0, 1]), R = v => 0.5 - 0.17 * v; return [0, 1, 2, 3, 4, 5, 6].map(i => stem(spine(v => { const [p, , X, Z] = f(v), a = (i / 7) * TAU + v * 2.2; return V.mad(V.mad(p, X, cos(a) * R(v)), Z, sin(a) * R(v)); }, [0, 0, 1]), () => 0.05, v => ({ ...glassy(0.3 + 0.6 * v), glow: 0.15 }), { sides: 4, rows: 10 })).concat(stem(f, v => R(v) * 0.86, v => ({ ...glassy(0.2 + 0.5 * v, 0.7), soft: 0.5, glow: 0.45 * (1 - v) ** 2 + 0.05 }), { sides: 9, rows: 9 }), Array.from({ length: 8 }, (_, k) => { const [p, T, X, Z] = f(0.08 + k * 0.12); return stem(spine(w => { const a = w * TAU * 0.999, r = R(0.08 + k * 0.12) * 1.04; return V.mad(V.mad(p, X, cos(a) * r), Z, sin(a) * r); }, T), () => 0.045, () => glassy(0.6), { sides: 3, rows: 12 }); })); }), beard(8, 0.4, 0.5, 5).map(m => shifted(m, [3.3, 0, 0])), beard(8, 0.4, 0.5, 6).map(m => shifted(m, [-3.3, 0, 0])));
-const FELT = { base: [0.42, 0.46, 0.46], pale: [0.74, 0.77, 0.74], top: [0.66, 0.7, 0.68], red: 0.12, gold: 0, rust: 0.05, low: 0.3, cover: L_.CLOTH };
-M.gls_rock = () => boulder([1.4, 0.8, 1.05], { s: 14, tris: 800, h: 0.075, bed: 0.3, chip: 0.5, paint: FELT });
-M.gls_rockb = () => boulder([0.8, 1.35, 0.75], { s: 18, tris: 700, h: 0.07, bed: 0.44, chip: 0.4, paint: FELT });
+const FELT = { base: [0.4, 0.45, 0.46], pale: [0.66, 0.71, 0.71], dark: [0.14, 0.17, 0.18], damp: [0.25, 0.3, 0.32], fresh: [0.52, 0.57, 0.58], soil: [0.52, 0.56, 0.55], bed: 0.34, cover: { much: 0.5, thick: 0.1, c: [[0.62, 0.69, 0.69], [0.92, 0.96, 0.94]], lay: L_.LIME, rough: 0.8, fringe: { n: 30, blades: 4, len: [0.14, 0.42], wide: 0.028, stand: 0.9, hang: 0, c: [[0.6, 0.72, 0.73], [0.96, 1, 0.99]], gleam: 0.12, soft: 0.35, lay: L_.GLASS, rough: 0.2 } } };
+M.gls_rock = () => stone([1.4, 0.9, 1.05], { ...FELT, s: 14 });
+M.gls_rockb = () => stone([0.9, 1.4, 0.8], { ...FELT, s: 18, bed: 0.48 });
+M.gls_tor = () => stone([2.6, 2.2, 1.9], { ...FELT, s: 27, tris: 2100, masses: 5, tall: 1, breaks: 3, bed: 0.62, ledge: 0.16, joint: 1.4, cover: { ...FELT.cover, thick: 0.15, fringe: { ...FELT.cover.fringe, n: 44, len: [0.25, 0.8], wide: 0.05 } } });
 // ───── the tuners
 const ASH = { c: [0.4, 0.38, 0.35] };
 // lengths of glass on a frame, from long to short. Whoever brushes by hears what the wood is tuned to
@@ -68,4 +70,4 @@ M.gls_lamp = () => join([0, 1, 2].map(i => { const a = (i / 3) * TAU; return tim
 M.gls_slab = () => block([0, 0, 0], [0.46, 0.045, 0.32], p => ({ c: V.mul([0.62, 0.65, 0.63], 0.8 + 0.4 * fbm(p[0] * 3, p[1] * 9, p[2] * 3, 3, 4)), rough: 0.7, lay: L_.STONE, scl: 2.2 }), { bev: 0.03, knocked: 0.06, s: 6 });
 // the tallest of the wood, and the wood grew out of her
 M.gls_crown = () => join(basket({ h: 31, r: t => 2.5 + 0.9 * sin(PI * pow(t, 0.8) * 0.85) + 0.7 * smooth(0.1, 0, t), ribs: 16, rings: 17, thick: 0.13, twist: 1.6, s: 71, glow: 1, rows: 14 }), [[3.6, 0.6, 21, 1.25], [1.0, 3.6, 17, 1.1], [-2.9, 2.2, 23, 1.3], [-3.1, -2.0, 15, 1.05], [0.9, -3.5, 19, 1.2]].map(([x, z, h, r], i) => basket({ h, r: t => r * (0.72 + 0.36 * t + 0.3 * smooth(0.88, 1, t)), ribs: 8, rings: Math.round(h * 0.42), thick: 0.08, at: [x, 0, z], s: 73 + i, lean: [x * 0.007, z * 0.007], glow: 0.8, crown: false, rows: 7 })), beard(18, 4.6, 1.6, 9));
-export default pack(M, { gls_crown: 70, gls_minster: 40, gls_organ: 34, gls_spire: 24, gls_arch: 24, gls_vase: 17, gls_vases: 14, gls_fingers: 12, gls_cups: 9, gls_broken: 14, gls_shards: 7, gls_rock: 13, gls_rockb: 13, gls_chime: 13, gls_bench: 10, gls_lamp: 12, gls_slab: 9 });
+export default pack(M, { gls_tor: 26, gls_crown: 70, gls_minster: 40, gls_organ: 34, gls_spire: 24, gls_arch: 24, gls_vase: 17, gls_vases: 14, gls_fingers: 12, gls_cups: 9, gls_broken: 14, gls_shards: 7, gls_rock: 13, gls_rockb: 13, gls_chime: 13, gls_bench: 10, gls_lamp: 12, gls_slab: 9 });

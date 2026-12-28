@@ -1,4 +1,5 @@
 // The Bell Quarry: bells were not cast in the beginning. They were found, and cut out
+import { stone, weathered } from './_stone.mjs';
 import { TAU, V, Group, L_, PI, abs, ball, clamp, cos, exp, fbm, floor, hash, hex, join, lerp, make, max, min, mixc, noise, pack, pow, shifted, sin, smooth, softly, spine, stem, stood } from './_clime.mjs';
 import { box, cut, field, lathe, limb, ring } from '../sdf.mjs';
 import { crag, weather } from './_rock.mjs';
@@ -14,7 +15,7 @@ const ore = (s, o = {}) => { const w = weather({ s, base: [0.2, 0.4, 0.35], pale
   v.c = mixc(V.mul(c, 0.85 + 0.3 * clamp(v.edge)), v.c, up * 0.75);
   v.rough = lerp(0.34, 0.8, up); };
 };
-const rockIn = (g, o) => make(new Group(g), { h: 0.1, ao: 0.6, crisp: { deg: 30, flat: 0.7 }, touch: ore(o.s, o.paint), ...o });
+const rockIn = (g, o) => make(new Group(g), { h: 0.1, ao: 0.6, crisp: { deg: 40, flat: 0.35 }, touch: ore(o.s, o.paint), ...o });
 const stone_ = (c, h, s, o = {}) => crag(c, h, { s, cuts: 10, bed: 0.9, ledge: 0.05, joint: 1.6, gape: 0.05, chip: 0.7, bite: 0.05, worn: 0.03, keep: 0.92, paint: { c: [0.25, 0.5, 0.45], lay: 0, scl: 1.8 }, ...o });
 // the outline of a bell: how wide at a height, for one of height 1
 const PROF = [[0, 0.62], [0.03, 0.645], [0.1, 0.6], [0.2, 0.52], [0.36, 0.44], [0.55, 0.385], [0.72, 0.36], [0.84, 0.33], [0.92, 0.25], [0.965, 0.13], [0.985, 0.001]];
@@ -41,8 +42,10 @@ const turn = a => [[cos(a), 0, -sin(a)], [0, 1, 0], [sin(a), 0, cos(a)]];
 const hewn = (list, o) => rockIn(list.map(([c, h, yaw = 0], i) => { const t = [cos(yaw), sin(yaw)]; return field([...c, Math.hypot(...h) + 0.1], (X, Y, Z) => { const x = X - c[0], y = Y - c[1], z = Z - c[2], u = x * t[0] - z * t[1], w = x * t[1] + z * t[0], q = [abs(u) - h[0], abs(y) - h[1], abs(w) - h[2]], d = Math.hypot(max(q[0], 0), max(q[1], 0), max(q[2], 0)) + min(max(q[0], q[1], q[2]), 0) - 0.02; return d + 0.03 * smooth(0.35, 0.65, noise(u * 3, y * 3, w * 3, i + o.s)) + 0.012 * noise(u * 9, y * 9, w * 9, i) + 0.03 * (abs(((u * 2.2) % 1) - 0.5) < 0.08 && y > h[1] * 0.3 ? 1 : 0); }, { k: 0.005, paint: { c: [0.25, 0.5, 0.45], lay: 0, scl: 1.8 } }); }), { h: 0.055, crisp: { deg: 34, flat: 0.75 }, ...o });
 M.qry_blocks = () => hewn([[[0, 0.55, 0], [1.15, 0.6, 0.75]], [[0.15, 1.62, 0.05], [0.95, 0.46, 0.68], 0.18], [[1.8, 0.42, 0.35], [0.62, 0.5, 0.72], -0.35]], { s: 15, tris: 900, paint: { mottle: 1 } });
 M.qry_block = () => hewn([[[0, 0.4, 0], [0.75, 0.5, 0.55]], [[0.85, 0.16, 0.75], [0.34, 0.24, 0.3], 0.6]], { s: 17, tris: 420, paint: { mottle: 1 } });
-M.qry_rock = () => rockIn([stone_([0, 0.65, 0], [1.5, 0.95, 1.15], 91, { bed: 0.5, chip: 0.45 })], { s: 11, h: 0.075, tris: 800 });
-M.qry_rockb = () => rockIn([stone_([0, 1.1, 0], [0.95, 1.6, 0.9], 94, { bed: 0.6, chip: 0.45 })], { s: 13, h: 0.075, tris: 750 });
+const ORE = { base: [0.36, 0.34, 0.27], pale: [0.58, 0.56, 0.44], dark: [0.12, 0.12, 0.09], damp: [0.2, 0.27, 0.22], fresh: [0.5, 0.37, 0.22], soil: [0.42, 0.36, 0.23], bed: 0.4, breaks: 3, cover: { much: 0.4, thick: 0.13, lumpy: 0.9, c: [[0.1, 0.33, 0.28], [0.36, 0.68, 0.56]], lay: 0, rough: 0.42, soft: 0.05, fringe: { n: 18, blades: 5, len: [0.08, 0.24], wide: 0.035, stand: 0.95, hang: 0, c: [[0.1, 0.4, 0.33], [0.5, 0.88, 0.74]], gleam: 0.08, lay: L_.GLASS, rough: 0.25 } } };
+M.qry_rock = () => stone([1.45, 0.95, 1.1], { ...ORE, s: 91 });
+M.qry_rockb = () => stone([0.95, 1.5, 0.9], { ...ORE, s: 94 });
+M.qry_tor = () => stone([2.8, 2.1, 2.0], { ...ORE, s: 97, tris: 2100, masses: 5, tall: 1, bed: 0.7, ledge: 0.2, joint: 1.5, cover: { ...ORE.cover, thick: 0.2, fringe: { ...ORE.cover.fringe, n: 26, len: [0.15, 0.45], wide: 0.07 } } });
 // a sledge with the ropes still on it, for hauling
 M.qry_sledge = () => join([-0.55, 0.55].map(x => [timber([x, 0.14, -1.5], [x, 0.14, 1.3], 0.09, 0.12, wood(x > 0 ? 2 : 3, [0, 0, 1])), timber([x, 0.14, 1.3], [x, 0.55, 1.75], 0.09, 0.1, wood(5, [0, 0, 1]))]), [-1.2, -0.4, 0.4, 1.1].map((z, i) => block([0, 0.31, z], [0.8, 0.05, 0.16], wood(i + 6, [1, 0, 0]), { bev: 0.015 })), stood(bell(1.05, { s: 12, sides: 18 }), [0, 0.92, -0.45], 0, 1.45), [-0.5, 0.5].map(x => rod([x, 0.5, 1.7], [x * 1.4, 0.05, 3.4], 0.025, () => ({ c: [0.45, 0.38, 0.26], rough: 0.9, lay: L_.ROPE, scl: 4 }), 4)));
 M.qry_chips = () => join(Array.from({ length: 12 }, (_, i) => { const a = i * 2.4, d = 0.18 * Math.sqrt(i); return lump([sin(a) * d, 0.03, cos(a) * d], lerp(0.05, 0.12, hash(i, 2, 5)), i + 20, p => ({ c: hash(i, 3, 5) > 0.7 ? COPPER : mixc(JADE, TURQ, hash(i, 4, 5)), rough: 0.4, metal: hash(i, 3, 5) > 0.7 ? 0.7 : 0, lay: 0, scl: 2 })); }));
@@ -51,4 +54,4 @@ M.qry_lamp = () => join(timber([0, -0.15, 0], [0, 2.3, 0], 0.028, 0.028, p => ir
 M.qry_plate = () => block([0, 0, 0], [0.46, 0.05, 0.32], p => ({ c: mixc([0.4, 0.36, 0.24], [0.3, 0.44, 0.37], 0.3 + 0.7 * fbm(p[0] * 3, p[1] * 5, p[2] * 3, 2, 4)), rough: 0.7, lay: L_.STONE, scl: 2.2 }), { bev: 0.035, knocked: 0.06, s: 9 });
 // the first bell of all. It was found hanging, and nobody has dared to ask from what
 M.qry_first = () => { const R = p => iron(p, { s: 3, d: 0.3 }), m = join(stood(bell(15.5, { sides: 34, s: 21, green: 0.55 }), [0, 8.2, 0]), turned([[23.2, 0.4], [23.6, 1.5], [24.4, 1.6], [24.8, 0.6], [24.8, 0.001]], 10, p => bronze([p[0] * 0.3, p[1] * 0.3, p[2] * 0.3])), [0, 1, 2, 3].map(i => { const a = i * PI / 2 + 0.4; return chain([sin(a) * 1.4, 24.2, cos(a) * 1.4], [sin(a) * 4.6, 45, cos(a) * 4.6], R, 2.1); }), stood(turned([[0, 0.3], [5, 0.34], [7.4, 0.5], [8.6, 0.95], [9.6, 0.8], [10.2, 0.001]], 12, R), [0, 15.6, 0], 0, PI)); return softly(m, 0.4); };
-export default pack(M, { qry_first: 60, qry_great: 36, qry_niche: 24, qry_crane: 32, qry_tongues: 16, qry_bell: 13, qry_bells: 12, qry_blocks: 14, qry_block: 11, qry_rock: 13, qry_rockb: 13, qry_sledge: 13, qry_chips: 7, qry_lamp: 12, qry_plate: 9 });
+export default pack(M, { qry_tor: 26, qry_first: 60, qry_great: 36, qry_niche: 24, qry_crane: 32, qry_tongues: 16, qry_bell: 13, qry_bells: 12, qry_blocks: 14, qry_block: 11, qry_rock: 13, qry_rockb: 13, qry_sledge: 13, qry_chips: 7, qry_lamp: 12, qry_plate: 9 });
