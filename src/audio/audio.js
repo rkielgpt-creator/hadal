@@ -258,6 +258,21 @@ const Snd = {
       }
     });
   },
+  // the same sound at another rate
+  atRate(b, hz) {
+    const A = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!A) return b;
+    return new Promise((yes, no) => {
+      const c = new A(b.numberOfChannels, Math.ceil(b.duration * hz), hz),
+        s = c.createBufferSource();
+      s.buffer = b;
+      s.connect(c.destination);
+      s.start();
+      c.oncomplete = e => yes(e.renderedBuffer);
+      const p = c.startRendering();
+      if (p && p.catch) p.catch(no);
+    });
+  },
   // A phone's own speaker gives next to nothing below 400 Hz, and a slam that lives down there is no louder on it than a step. So what is deep (SMALL,
   // in score.js) gets overtones, k times as strong as the lows are once they have been driven against a soft wall, and only where the speaker can play them.
   // This is done once, as a take is unfolded. What is played is one sound as before. tools/sound/small.mjs says who needs it
@@ -1606,14 +1621,15 @@ const Snd = {
     const c = this.ctx,
       v = c.createConvolver(),
       g = c.createGain(),
-      sr = o.b.sampleRate,
+      B = o.b.sampleRate === c.sampleRate ? o.b : yield this.atRate(o.b, c.sampleRate), // other sounds may have any rate, an echo only that of the whole
+      sr = B.sampleRate,
       i0 = Math.floor(o.off * sr), // it must start at once
-      all = o.b.length - i0,
+      all = B.length - i0,
       // a phone hears the first 1.2 s of the place, let down gently, for what is missing lies under everything else, and works it out for one ear (wetIn)
       n = this.lean ? Math.min(all, Math.round(1.2 * sr)) : all,
       ears = [];
-    for (let k = 0; k < o.b.numberOfChannels; k++) {
-      ears.push(o.b.getChannelData(k).slice(i0));
+    for (let k = 0; k < B.numberOfChannels; k++) {
+      ears.push(B.getChannelData(k).slice(i0));
       yield;
     }
     // (a loop inside a generator is a slow one: what goes over every sample is a plain function that is given a stretch at a time)
