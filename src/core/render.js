@@ -83,7 +83,6 @@ const R = {
     P.rcloth = new Program('rcloth', VS_CLOTH, FS_MAIN, 'REFL=1 CLOTH=1');
     P.dskin = new Program('dskin', VS_MAIN, FS_DEPTH, 'DEPTH=1 SKIN=1');
     P.dinst = new Program('dinst', VS_MAIN, FS_DEPTH, 'DEPTH=1 INST=1');
-    P.dsway = new Program('dsway', VS_MAIN, FS_DEPTH, 'DEPTH=1 INST=1 SWAY=1');
     P.dplain = new Program('dplain', VS_MAIN, FS_DEPTH, 'DEPTH=1 PLAIN=1');
     P.dcloth = new Program('dcloth', VS_CLOTH, FS_DEPTH, 'DEPTH=1');
     P.spr = new Program('sprites', VS_SPR, FS_SPR);

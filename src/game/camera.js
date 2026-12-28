@@ -282,6 +282,23 @@ Object.assign(G, {
     W[1] = p.pos[1] + 1.05;
     W[2] = p.pos[2];
     W[3] = open ? 1.1 : 0;
+    // Bridges and towers open only while a post, a rail or a wall of theirs is in the way: drawn like that they are dearer
+    if (World.dk.size) {
+      const t = [W[0], W[1], W[2]];
+      let bar = open && World.through(pos, t, true, true) < 1;
+      if (open && !bar)
+        for (const s of World.blockers((pos[0] + t[0]) / 2, (pos[2] + t[2]) / 2, l / 2)) {
+          if (!s.post) continue;
+          const u = sat(((s[0] - pos[0]) * ax + (s[1] - pos[2]) * az) / (l * l)),
+            y = pos[1] + (t[1] - pos[1]) * u;
+          if (hypot(pos[0] + ax * u - s[0], pos[2] + az * u - s[1]) < s[2] + 0.3 && y < s.top + 0.3 && y > s.lo) {
+            bar = true;
+            break;
+          }
+        }
+      c.bars = bar ? 0.35 : max(0, (c.bars || 0) - raw);
+      R.openWorks = c.bars > 0;
+    } else R.openWorks = false;
     if (f) {
       W[4] = f.pos[0];
       W[5] = f.pos[1] + high * 0.5;

@@ -57,7 +57,7 @@ await Promise.all(Object.entries(byRegion).map(async ([region, kinds]) => {
     Math.random = () => { let x = (s = (s + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
-  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
+  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
   for (const c of some[0].combos) seen.add(c);
   delete some[0].combos;
   rows.push(...some);
@@ -76,9 +76,25 @@ console.log(`this machine: ${rows.map(r => (r.pace / PACE).toFixed(1)).join(' ')
 for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
+// every program in the source must be in that list at all. This does not hang on what a run happens to meet. Never drawn with in play on a phone: the glow and the smoothing of the
+// other levels (up, taa, fxaa, ao), and the sharpening, which draws the title already
+const NOT_IN_PLAY = ['up', 'taa', 'fxaa', 'keen', 'ao'];
+if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
+  const names = new Set(), walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(e.name)) for (const m of fs.readFileSync(f, 'utf8').matchAll(/new Program\(\s*'(\w+)'/g)) names.add(m[1]); } };
+  walk(path.join(base, 'src'));
+  const list = new Set([...fs.readFileSync(path.join(base, 'src/core/warm_list.js'), 'utf8').matchAll(/^  \["(\w+)"/gm)].map(m => m[1])), none = [...names].filter(n => !list.has(n) && !NOT_IN_PLAY.includes(n)).sort();
+  if (none.length && !warm) { console.log(`${none.length} of ${names.size} programs have no line in src/core/warm_list.js, so a phone builds them in play: ${none.join(' ')}`); if (!report) bad++; }
+}
+// a line helps only if its program is there behind the title. The picture of a kept descent is made at a lantern, where nothing moves
+{
+  const late = [...new Set(rows.flatMap(r => r.late || []))].filter(n => n !== 'picture');
+  if (late.length) { console.log(`listed, but built only in play, so the warm-up passes them by: ${late.join(' ')}`); if (!report) bad++; }
+}
+for (const r of rows) if (r.missed && r.missed.length) console.log(`${r.scene.split(':')[0]}: these did not come: ${r.missed.join(', ')}`);
 // every way a program was drawn with, against the list that is gone through behind the title
 if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
   const file = path.join(base, 'src/core/warm_list.js'), had = fs.readFileSync(file, 'utf8').split('\n').filter(l => l.startsWith('  [')).map(l => l.trim().replace(/,$/, '')), cold = [...seen].filter(c => !had.includes(c));
+  if (warm && rows.some(r => r.missed && r.missed.length)) { console.log('the list is left as it is: a picture that breaks off half way leaves the card in a state the game never draws in'); process.exit(1); }
   if (warm) {
     const all = [...new Set([...had, ...seen])].sort();
     fs.mkdirSync(path.join(base, 'build'), { recursive: true });
@@ -153,6 +169,7 @@ async function BUDGET(o) {
     return ok;
   };
   await App.boot();
+  const late = typeof WARM_LIST === 'undefined' ? [] : [...new Set(WARM_LIST.map(l => l[0]))].filter(n => !Program.by[n]);
   // from here on nothing reaches the card: only what makes things or answers questions is real
   const dumb = () => { for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && !/^(get(?!BufferSub)|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) gl[k] = DRAWS.includes(k) ? (...a) => combo(k, a) : TRACK[k] || (() => {}); } };
   dumb();
@@ -323,6 +340,46 @@ async function BUDGET(o) {
     row.err = App.err;
     rows.push(row);
   }
+  // to learn every way to draw (--warm): every creature there is comes on once, is struck and strikes, and what only happens now and then is made to happen
+  if (o.warm) {
+    const missed = [];
+    for (const id of Bestiary.ids()) {
+      try {
+        G.clearFoes();
+        step(2);
+        const y = p.yaw || 0, s = G.spawnFoe(id, { x: p.pos[0] + Math.sin(y) * 3, z: p.pos[2] + Math.cos(y) * 3, yaw: y + Math.PI });
+        await Promise.race([s.ready, rest(15000)]);
+        if (!s.foe) { missed.push(id); continue; }
+        s.foe.hp = s.foe.maxHp = 1e6;
+        for (let i = 0; i < 260; i++) {
+          p.hp = p.maxHp = 1e6;
+          if (i % 45 === 0) p.press(i % 90 ? 'heavy' : 'attack');
+          G.update(1 / 60);
+          // what hangs on the dark, on a splash that comes his way, on ground that is still becoming, on a cloth whose picture is not painted yet
+          const f = p.pos;
+          Stir.k = 1;
+          if (i % 60 === 0) {
+            Stir.mark(f[0] + 1, f[2] + 1, 0.4, 1);
+            Stir.water([f[0], f[1] + 1, f[2]], [0, 1, 0], 0.4, 1);
+            LensDrops.d.push({ x: 0.8, y: 0.3, r: 0.1, s: 0.3, t: 0, l: 1.5, v: 0, go: 0, c: [0.3, 0.01, 0.01] });
+            Medusa.list.push({ p: [f[0] + 1, f[1] + 1.5, f[2] + 1], r: 0.3, up: [0, 1, 0], ph: 0, near: [0, 0, 0], far: [0, 0, 0], open: 1, seed: 0.4, glow: 1, ripe: 1, fright: 0, since: 9, lit: [0.2, 0.3, 0.3], a: 1, spin: 0, len: 4, shut: 0 });
+          }
+          if (s.foe.drawExtra) s.foe.dormant = false;
+          const bare = i % 60 === 30 ? R.cloths.map(c => [c, c.art]) : [];
+          for (const [c] of bare) c.art = null;
+          const loose = R.drawLoose;
+          if (i % 60 === 45) R.drawLoose = function (c) { this.nearBanks = [{ s: [f[0], f[2], 6], k: 1 }]; return loose.call(this, c); };
+          view();
+          R.drawLoose = loose;
+          for (const [c, a] of bare) c.art = a;
+          if (i % 8 === 0) await rest(0);
+        }
+      } catch (e) { missed.push(id + ' (' + (e.stack || e.message).split('\n').slice(0, 3).map(l => l.trim().replace(/http\S*\//, '')).join(' < ').slice(0, 170) + ')'); }
+    }
+    G.clearFoes();
+    if (rows[0]) rows[0].missed = missed;
+  }
   rows[0].combos = [...combos.keys()];
+  rows[0].late = late;
   return rows;
 }
