@@ -60,7 +60,7 @@ const fresh = () => {
 const near = (t, dist) => {
   const m = t.heart() || t.mid;
   let best = null,
-    bs = World.realm && World.realm.v === 2 ? -3.6 : -1.6;
+    bs = -3.6;
   for (let k = 0; k < 32; k++) {
     const a = (k / 32) * TAU,
       x = m[0] + sin(a) * dist,
@@ -324,6 +324,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         whirl() {
           const [t, q] = from(1.9);
+          if (!t) return null;
           put(q);
           I.castHeld = true;
           p.press('cast');
@@ -332,6 +333,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         roll() {
           const [t, q] = from(1.9);
+          if (!t) return null;
           put(q);
           I.mag = 1;
           I.yaw = q[3];
@@ -354,6 +356,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         async rush() {
           const [t, q] = from(3.2);
+          if (!t) return null;
           put(near(t, 5) || q);
           const f = await G.spawnFoe('chorister', { x: q[0], z: q[2], yaw: q[3], guest: true, trait: false, seed: 5 });
           if (f.dormant && f.wake) f.wake();
@@ -366,6 +369,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         async thrown() {
           const [t, q] = from(3.2);
+          if (!t) return null;
           put(near(t, 5) || q);
           const f = await G.spawnFoe('chorister', { x: q[0], z: q[2], yaw: q[3], guest: true, trait: false, seed: 5 });
           if (f.dormant && f.wake) f.wake();
@@ -380,12 +384,14 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         load() {
           const [t, q] = from(1.9);
+          if (!t) return null;
           put(near(t, 5) || q);
           Bus.emit('load', { phase: 'land', load: { x: t.mid[0] + 0.8, z: t.mid[2], s: 1, d: { r: 0.9 } } });
           return t;
         },
         leap() {
           const [t] = from(1.9);
+          if (!t) return null;
           G.areaHit([t.mid[0] + 0.9, t.p[1], t.mid[2]], 2, 10, 10, new Set());
           return t;
         },
