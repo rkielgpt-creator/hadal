@@ -110,6 +110,7 @@ const Shoal = {
   pace: 7, // how fast the picture follows mood(), which is smooth already
   // the air follows Ondrel: red when her mask opens, clear and green as she comes apart; inside the ribs it is darker
   mood(l) {
+    if (G.wide()) return; // open country has its own air, whoever was left alive behind him
     const b = this.ondrel && this.ondrel.foe,
       k = b ? b.p2 * (1 - (b.disv || 0)) : 0,
       dis = b ? (b.dead ? smooth(3, 7, b.deadT) : 0) : this.down('ondrel') ? 1 : 0,

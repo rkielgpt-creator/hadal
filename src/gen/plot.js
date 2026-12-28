@@ -48,7 +48,7 @@ class PlotLat {
     return c === site.P;
   }
   *fill() {
-    const { site, w, d, x0, z0, h, F, room, path, foot, shore, by, own } = this, n = site.n, T = site.T, fl = T.floor, sea = site.current, poly = n.hull.poly, N = w * d;
+    const { site, w, d, x0, z0, h, F, room, path, foot, shore, by, own } = this, n = site.n, T = site.T, fl = T.floor, sea = site.current, poly = n.hull.poly, N = w * d, made = this.patch.base;
     const tide = (this.tide = N <= 65536 ? new Float64Array(N * 3) : null);
     for (let j = 0; j < d; j++) {
       const z = z0 + j * CELL;
@@ -89,9 +89,11 @@ class PlotLat {
             y -= smooth(th, th + 0.58, p) * low * (max(y, 0) + 0.095);
           }
         }
-        h[o] = y;
+        // ground made by hand has its own mesh and its own things. Ours runs on underneath its ragged edge for a few steps, and nothing of ours stands there
+        const firm = made ? this.held(x, z) : 0;
+        h[o] = firm >= 1 ? y - 0.05 : y;
         path[o] = way;
-        if (e < 1.5 && this.mineAt(x, z)) by[o] = 0;
+        if (e < 1.5 && firm < 0.4 && this.mineAt(x, z)) by[o] = 0;
       }
       if (j % 8 === 7) yield;
     }
@@ -115,16 +117,23 @@ class PlotLat {
         }
         const l = i ? h[o - 1] : y, r = i < w - 1 ? h[o + 1] : y, u = j ? h[o - w] : y, v = j < d - 1 ? h[o + w] : y;
         S[o] = y < -0.5 ? 2 : abs(r - l) > 0.95 || abs(v - u) > 0.95 ? 1 : 0;
+        // nobody goes round behind ground made by hand: there is one way into it
+        if (made && S[o] < 2 && this.held(x0 + i * CELL, z0 + j * CELL) > 0.4) S[o] = 2;
       }
     span2(S, w, d, 1, foot);
     span2(S, w, d, 2, shore);
     for (let o = 0; o < N; o++) if (by[o] < 0 && (S[o] === 3 || this.outside(o) > 1.2)) shore[o] = 99;
     // a keeper's floor has an edge that holds, and one way in
     if (n.kind === 'lair') for (let o = 0; o < N; o++) shore[o] = max(shore[o], min(room[o], path[o]));
-    for (let j = 0; j + 2 < d; j += 2) for (let i = 0; i + 2 < w; i += 2) if (h[(j + 1) * w + i + 1] === h[(j + 1) * w + i + 1]) own[(j >> 1) * (w >> 1) + (i >> 1)] = this.mineAt(x0 + (i + 1) * CELL, z0 + (j + 1) * CELL) ? 0 : -1;
+    for (let j = 0; j + 2 < d; j += 2) for (let i = 0; i + 2 < w; i += 2) if (h[(j + 1) * w + i + 1] === h[(j + 1) * w + i + 1]) own[(j >> 1) * (w >> 1) + (i >> 1)] = this.mineAt(x0 + (i + 1) * CELL, z0 + (j + 1) * CELL) && !(made && hullD(made.hull, x0 + (i + 1) * CELL, z0 + (j + 1) * CELL) < LOCK - 4) ? 0 : -1;
     // is a side open, or does the land rise there?
     if (n.r) for (let o = 0; o < N; o++) if (room[o] > 0 && room[o] < 9) this.O[o] = h[o] - n.y > 1.2 ? 0 : 0.2;
     this.use('room');
+  }
+  // how firmly ground made by hand holds a point, but for the lane that leads out of it
+  held(x, z) {
+    const b = this.patch.base, o = b.doors[0], d = hullD(b.hull, x, z);
+    return d >= LOCK + SOFT || segD(x, z, o.x, o.z, o.ex + o.ux * 3, o.ez + o.uz * 3) < o.w + 1 ? 0 : lockAt(b, d, x, z);
   }
   // how far a sample lies outside its own piece of land
   outside(o) {

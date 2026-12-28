@@ -4,6 +4,7 @@
 const check = (ok, what) => {
   if (!ok) throw Error(what);
 };
+Regions.defs.shoal.land = false; // the old string of rooms with its forks, as in a descent begun before there was open country
 await boot();
 Work.ms = 100;
 G.pause = async () => {};
