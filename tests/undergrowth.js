@@ -54,10 +54,11 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
         const u = floor((p[0] - lat.x0) / CELL),
           v = floor((p[2] - lat.z0) / CELL),
           q = v * lat.w + u;
-        for (const k of [q, q + 1, q + lat.w, q + lat.w + 1]) if (lat.by[k] !== lat.k) bad = 'on ground of another room';
+        const top = n.table && hypot(p[0] - n.x, p[2] - n.z) < n.table + 0.2; // a great table: it grows on top of it
+        if (!top) for (const k of [q, q + 1, q + lat.w, q + lat.w + 1]) if (lat.by[k] !== lat.k) bad = 'on ground of another room';
         const lo = min(lat.h[q], lat.h[q + 1], lat.h[q + lat.w], lat.h[q + lat.w + 1]),
           hi = max(lat.h[q], lat.h[q + 1], lat.h[q + lat.w], lat.h[q + lat.w + 1]);
-        if (p[1] < lo - 0.001 || p[1] > hi + 0.001) bad = 'off the ground';
+        if (top ? abs(p[1] - n.y) > 0.01 : p[1] < lo - 0.001 || p[1] > hi + 0.001) bad = 'off the ground';
         for (const s of round) if (hypot(p[0] - s[0], p[2] - s[1]) < s[2] * 0.99) bad = 'inside of something solid';
         for (const s of flat) {
           const dx = p[0] - s[0],

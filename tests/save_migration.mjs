@@ -124,26 +124,24 @@ const save = `
     check(await Save.now('migration'), 'write failed');
     const next = Save.slots[i];
     check(!next.lost && next.seq > old.seq && next.run === old.run, 'incomplete migration');
-    check(next.parts.world[1].shoal.nodes.length >= 1, 'world was not saved');
+    check(next.parts.world[1].shoal && next.parts.world[1].shoal.seed !== undefined, 'world was not saved');
     await G.restart();
   }
 `;
 const migrated = run(candidate, old, resume + `
     check(!old.parts.world, 'legacy run already has a world');
     if (i === 2) {
-      World.choose([0, 0, 103]);
-      check(World.nodes[1]?.tpl === 'shoal.past', 'the first room failed to generate');
+      // an old Shoal of which nothing was seen beyond the bell becomes open country (gen/realm.js)
       check(await G.followCurrent(), 'failed to enter the new map');
       await App.follow;
       step(16);
-      check(World.node?.tpl === 'shoal.past' && G.home !== 'shoal.bell', 'no landing beacon');
+      check(World.realm.v === 2 || World.realm.land || World.nodes.length > 1, 'no land beyond the bell');
     }
 ` + save);
 const reopened = run(candidate, migrated, resume + `
     const before = old.parts.world[1].shoal;
     check(World.realm.seed === before.seed, 'seed changed');
     if (i === 2) {
-      check(World.nodes[1]?.seed === before.nodes[1].seed && World.live.has(1), 'generated room lost');
       check(G.lit['shoal.bell'] && G.lit['shoal.first'], 'original beacons lost');
     }
 ` + save);

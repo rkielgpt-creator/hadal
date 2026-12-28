@@ -125,6 +125,24 @@ const Lay = {
     this.fence(L, R0);
     return L;
   },
+  // Where one gets into the holds of a country (realms of their own beneath it or inside something): { c: the cell of the mouth, b: the cell of the second door }.
+  // A mouth lies off the main road if it can, the second door somewhere else altogether, sooner on the road. Drawn once with dice of its own and kept with the lay; in a country
+  // begun before there were any, only what nobody has seen yet gets one
+  holds(L, seed, decided = new Set()) {
+    if (L.holds) return;
+    const R0 = new Chance(gmix(seed, 1888)), last = max(...L.cells.map(c => c.road)), free = L.cells.filter(c => !c.deep && c.n && c.road !== last && !decided.has(c.n)), n = min(3, Math.round(free.length / 4)), used = new Set();
+    L.holds = [];
+    const far = (a, b) => hypot(a.x - b.x, a.z - b.z) / L.S;
+    for (let k = 0; k < n; k++) {
+      const l = free.filter(c => !used.has(c.n) && L.holds.every(h => far(L.cells[h.c], c) > 1.3));
+      if (!l.length) break;
+      const c = R0.weigh(l, c => (c.road < 0 ? 3 : c.road > 1 ? 1 : 0.2));
+      used.add(c.n);
+      const m = free.filter(b => !used.has(b.n) && far(b, c) > 1.3), t = b => (b.road >= 0 ? b.road : last), b = m.length ? R0.weigh(m, b => (t(b) < t(c) ? 2 : 1) * (b.y > c.y + 4 ? 1.6 : 1)) : null;
+      if (b) used.add(b.n);
+      L.holds.push(b ? { c: c.n, b: b.n } : { c: c.n });
+    }
+  },
   // what lies on every border between two pieces of land
   fence(L, R0) {
     const C = L.cells, road = C.filter(c => c.road >= 0).length;
