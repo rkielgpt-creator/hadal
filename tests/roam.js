@@ -1,6 +1,6 @@
 // MIN=20 REGION=kelp CLUMSY=0.5 SKILL=0.6 node tools/dry.mjs tests/roam.js --seed 7
 // Somebody plays for so many minutes on a phone-sized screen with real sticks and buttons (tests/kit/hands.js), and somebody else watches (tests/kit/watch.js).
-// AT=lair|toll: what he does there. REGION: where he starts (nothing: the opening as it is; shoal: beyond it). GOD=1: he is given his life back. HASTY=1: he taps without reading, twice, and opens and shuts everything. It prints what cannot be, the most frequent first.
+// AT=lair|toll|ondrel: what he does there. REGION: where he starts (nothing: the opening as it is; shoal: beyond it). GOD=1: he is given his life back. HASTY=1: he taps without reading, twice, and opens and shuts everything. It prints what cannot be, the most frequent first.
 const MIN = +(ENV.MIN || 10), SEED = +(ENV.WORLD || ENV.SEED || 112), size = (ENV.SIZE || '393x852').split('x').map(Number);
 [document.documentElement.cw, document.documentElement.ch] = size;
 await boot(); Work.ms = 100; { const wall = setTimeout; setTimeout = window.setTimeout = (f, ms = 0, ...a) => wall(f, ms / 10, ...a); } // the page's own delays, at the pace at which the game runs here
@@ -12,6 +12,7 @@ UI.start(true, 0, SEED);
 if (ENV.REGION) { step(520); await App.follow; if (ENV.REGION === 'shoal') { G.kindle(G.beacons.find(b => b.id === 'shoal.first')); await G.followCurrent(); } else await G.travel(ENV.REGION, { land: true, seed: SEED }); await App.follow; }
 // AT=lair: before the keeper of the region. AT=toll: ringing the bell at the landing
 if (ENV.AT === 'lair') { const r = World.realm; for (let i = 0; r.front() && i < 100; i++) r.decide(...r.front()); const n = r.nodes.find(n => n.kind === 'lair'), at = { p: [n.x - sin(n.yaw) * n.r * 0.8, n.y, n.z - cos(n.yaw) * n.r * 0.8], yaw: n.yaw }; await World.settle(at.p, false); G.put(at); step(2); await Promise.all(G.queue.filter(s => s.o.keeper).map(s => s.ready)); step(14); }
+if (ENV.AT === 'ondrel') { step(520); Shoal.hermit.foe.die(); step(60); G.kindle(Shoal.last); G.put({ p: [0, 0, 70], yaw: 0 }); step(18); G.use(); }
 const toll = () => { const b = G.beacons.find(b => b.on && b.node != null); if (b && Toll.can(b) && !Toll.on && !G.player.dead && G.mode === 'play' && !G.cut && !Layer.top) { G.put(G.placeOf(b.id)); step(5); Toll.start(b); } };
 const rooms = new Set(), deaths = G.deaths; let quiet = 0, paused = 0;
 for (const e of ['kill', 'death', 'room', 'region', 'kindle', 'rest', 'hurt', 'boss', 'sever', 'riposte']) Bus.on(e, () => (H.did['* ' + e] = (H.did['* ' + e] || 0) + 1));
