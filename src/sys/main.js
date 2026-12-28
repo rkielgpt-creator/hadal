@@ -185,6 +185,7 @@ const App = {
       this.prog(0, 'This browser cannot open a WebGL 2 picture, so the descent has to wait for another device.');
       return;
     }
+    if (Probe.on) Probe.hook(), Probe.mark('gl');
     // When local storage is unavailable the settings may arrive from
     // IndexedDB or the native app. Save.ready already has a bounded wait.
     if (!Save.note('opt')) {
@@ -237,7 +238,9 @@ const App = {
       if (!caps.par) made = (i + 1) / P.length;
       if (!caps.par && i % 4 === 0) await this.tick();
     }
+    Probe.mark('made');
     await here;
+    Probe.mark('here');
     clearInterval(bar);
     this.prog(0.92, 'Lighting the lantern');
     await this.tick();
@@ -293,6 +296,8 @@ const App = {
     });
     this.ready = true;
     this.last = performance.now();
+    Probe.mark('title');
+    if (Probe.on) return Probe.start(); // the page is a test of the device and not a game (sys/probe.js)
     if (!window.MANUAL) requestAnimationFrame(t => this.loop(t));
   },
   // ───── pacing: which of the screen's refreshes get a new picture
