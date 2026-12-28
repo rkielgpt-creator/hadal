@@ -427,7 +427,12 @@ const PieceBones = {
     return null;
   },
   free(b) {
-    if (b) this.used[b.line].fill(0, b.from, b.from + b.n);
+    if (!b || !this.used[b.line]) return;
+    const u = this.used[b.line].fill(0, b.from, b.from + b.n);
+    // the last piece on a line gives it back: the next creature may need it
+    if (u.includes(1)) return;
+    R.freeRow(this.rows[b.line]);
+    this.rows[b.line] = this.used[b.line] = undefined;
   },
 };
 const SMEAR = [0, 0, 0];

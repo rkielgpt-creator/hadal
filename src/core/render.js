@@ -576,7 +576,7 @@ const R = {
           .set('uEmC', a.emc || ONES)
           .set('uNear', a.near || 0);
       let lo = !main ? (pre === 'r' ? 4 : this.casts(a.mesh)) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : this.coarse(a, eye);
-      if (G_ && main && lo) lo = this.q < 2 && a._d > (G_.k ? 15 : 9) * min(1, this.thrift + 0.25) ? 1 : 0; // a wound close by needs every corner it has moved; who has lost something has only a far version besides
+      if (G_ && main && lo) lo = this.q < 2 && a._d > 9 * min(1, this.thrift + 0.25) ? 1 : 0; // a wound close by needs every corner it has moved
       const pic = !lo && a.mesh.pic;
       if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
       if (!!a.two !== two) (two = !two) ? gl.disable(gl.CULL_FACE) : gl.enable(gl.CULL_FACE);
