@@ -3,7 +3,7 @@
 // that lean on it, small ones at its foot, and then nothing for a while.
 const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, court: 1, open: 0.35, bank: 0.5, grow: 0.6 },
   // in open country far more is in sight than in a lane. How far off each kind of thing is drawn, and up to where in full
-  SIGHT = { path: [30, 7], floor: [26, 7], edge: [34, 8], bank: [54, 11], shore: [40, 9], grow: [64, 12], way: [60, 12], lamp: [90, 12], over: [90, 13], wall: [110, 15], gate: [110, 16] };
+  SIGHT = { path: [28, 5.5], floor: [24, 6], edge: [30, 6], bank: [48, 8], mid: [54, 9], shore: [36, 7], grow: [58, 9], way: [54, 9], lamp: [84, 9], over: [84, 10], wall: [105, 11], gate: [105, 13], landmark: [110, 14] };
 
 class Wilds extends Dresser {
   constructor(site, lat) {
