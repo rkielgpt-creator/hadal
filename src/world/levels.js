@@ -7,8 +7,8 @@ const STEP = 0.55, // so far above the feet a floor may lie and still be stepped
   LEDGE = 0.7, // and so far below
   DKS = 8,
   dkKey = (x, z) => (floor(x / DKS) + 4096) * 8192 + floor(z / DKS) + 4096;
-// the most that land may rise or fall within q metres and still be walked: a kerb, or a slope of about fifty degrees
-const steepest = q => max(0.5, 0.15 + 0.87 * q);
+// the most that land may rise or fall within q metres and still be walked: a kerb, or a slope of about fifty-five degrees
+const steepest = q => max(0.5, 0.06 + 1.38 * q);
 let PH = 0; // the height of the plate found last
 
 Object.assign(World, {
@@ -206,7 +206,7 @@ Object.assign(World, {
       let a = 0, b = Q;
       for (let k = 0; k < 5; k++) {
         const q = (a + b) / 2, e = this.land(x + u * q, z + v * q) - y;
-        if (up ? e > 0.12 + 0.87 * q : e < -0.12 - 0.87 * q) b = q;
+        if (up ? e > 0.03 + 1.38 * q : e < -0.03 - 1.38 * q) b = q;
         else a = q;
       }
       const k = (up ? rr : m) - a;

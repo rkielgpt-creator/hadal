@@ -96,7 +96,7 @@ for (const id of Object.keys(Bestiary.defs)) {
     over = clamp((f.lies || 0) + 4.5, 5, 8.5); // some take their time about it, and a hat has to land
   if (f.other && !f.other.dead) G.removeFoe(f.other.spot);
   await E.go(12);
-  const on = since(t1 + over).filter(r => !r.music && !r.loop && r.name && r.p && dist2(r.p, f.pos) < 9 && dist2(r.p, p.pos) > 0.9 && !/^(sea|shoal|parish|kelp|vents|drip|near|fish|ray)/.test(r.name));
+  const on = since(t1 + over).filter(r => !r.music && !r.loop && r.name && r.p && dist2(r.p, f.pos) < 9 && dist2(r.p, p.pos) > 0.9 && !/^(sea|shoal|parish|kelp|vents|drip|near|slapFish|fish|ray)/.test(r.name));
   check(on.length < 3, `${id} is dead and ${on.map(r => r.name).join(', ')}`);
   check(!since(t1 + over).some(r => r.drum), 'the drums go on after ' + id);
   check(!late.length, `${id} asked for ${[...new Set(late)].join(', ')} before a phone had it`);

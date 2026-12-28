@@ -13,6 +13,7 @@ Regions.add('parish', {
   fork: 0.5,
   side: 0.65,
   way: { w: [2.1, 2.7], len: [15, 24], bend: 0.65, lamps: 9 },
+  wilds: { giants: { par_mast: 3, par_belfry: 0.7, par_tether: 0.8, par_stern: 0.25 } },
   look: {
     // evening, all day. Bottle green above, candle light below: the ambient from the ground is warm because the town is
     L: vnorm([-0.42, 0.8, 0.43]),

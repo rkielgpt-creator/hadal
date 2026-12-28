@@ -67,7 +67,7 @@
     fork: 0.5,
     side: 0.6,
     way: { w: [1.9, 2.6], len: [16, 27], bend: 0.85, lamps: 12.5 },
-    wilds: { foot: 0.2, grove: 0.24, grow: 0.34, open: 0.26, bank: 0.36, brink: 0.25 },
+    wilds: { giants: { kel_trunkb: 2, kel_trunk: 1.2 }, foot: 0.2, grove: 0.24, grow: 0.34, open: 0.26, bank: 0.36, brink: 0.25 },
     terrain: {
       level: [-0.06, 3.4],
       floor: { amp: 0.17, freq: 0.1, wet: 0.3 },
