@@ -16,8 +16,9 @@ vec3 form(vec3 d){
   float m=length(d.xy),an=atan(q.y,q.x);r*=1.+.05*sin(an*7.+h1(22.)*6.3)+.05*sin(an*11.+h1(23.)*6.3);vec2 xy=q*r*min(1.,m*1.35);xy.x*=1.12-.75*h1(24.)*smoothstep(-.9,.9,xy.y);xy.y+=xy.x*(h1(25.)-.5)*.9;
   float th=(.10+.90*smoothstep(-1.,.9,dot(xy,vec2(cos(h1(20.)*6.3),sin(h1(20.)*6.3)))))*(m<.74?1.:max(.0,(1.-m)/.26*.85+.15));return vec3(xy,sign(d.z)*th+dot(xy,xy)*(h1(21.)-.3)*1.8);}
  float r=1.+.28*sin(dot(d,hd(1.))*3.3+h1(5.)*6.)+.20*sin(dot(d,hd(2.))*5.7+h1(6.)*6.)+.12*sin(dot(d,hd(3.))*11.+h1(7.)*6.);vec3 p=d*r;float tp=smoothstep(-.4,1.1,p.x)*(.35+.6*h1(12.));p.yz*=1.-tp;p.x*=1.+tp*.9*h1(13.);p.z+=(p.x*p.x-.4)*(h1(14.)-.5)*1.3;float t=.36+.12*sin(p.x*3.+h1(8.)*6.)+.09*sin(p.z*4.+h1(9.)*6.),u=clamp(.5+.5*(t-p.y)/.42,0.,1.);p.y=mix(t,p.y,u)-.42*u*(1.-u);return p;}
+// what flies is drawn a little larger from afar, as the drops are: from where the player stands a true splinter is as thin as a hair
 void main(){vec3 d=normalize(k_p),p=form(d),a=normalize(cross(d,abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(d,a);vec3 n=cross(form(normalize(d+a*.1))-form(normalize(d-a*.1)),form(normalize(d+b*.1))-form(normalize(d-b*.1)));if(dot(n,d)<0.)n=-n;
- vec4 q=vec4(p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=n/(s*s)*R;vL=p*s;
+ vec4 q=vec4(p,1.);vP=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));vec3 m=vec3(i_a.w,i_b.w,i_c.w);vP=m+(vP-m)*clamp(.7+.22*distance(m,uEye),1.,1.9);mat3 R=mat3(i_a.xyz,i_b.xyz,i_c.xyz);vec3 s=vec3(length(vec3(i_a.x,i_b.x,i_c.x)),length(vec3(i_a.y,i_b.y,i_c.y)),length(vec3(i_a.z,i_b.z,i_c.z)));vN=n/(s*s)*R;vL=p*s;
  vO=i_e.y>2.5?smoothstep(.12,.26,p.y)*smoothstep(.2,.6,d.y):i_e.y>1.5?smoothstep(-.25,.15,d.z):i_e.y>.5?step(.86,h1(11.))*step(0.,d.x):step(.5,dot(d,hd(0.)));vC=i_d;vE=i_e;vF=i_f;gl_Position=uVP*vec4(vP,1.);}`;
 const FS_CHIP =
   GLSL_COMMON +

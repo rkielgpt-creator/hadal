@@ -38,12 +38,12 @@ const SPILL_LOOK = {
   brine: { near: [0.2, 0.31, 0.29], ab: [60, 22, 26], milk: 14, froth: 0.05, live: 0.21, web: 0.85, f0: 0.05, far: { near: [0.108, 0.0031, 0.0021], ab: [260, 2300, 2700], milk: 1000, dark: 0.95 } },
   blood: { near: [0.112, 0.0032, 0.0021], ab: [260, 2300, 2700], milk: 1250, dark: 1.02, neu: 0.7, froth: 0.03, live: 0.22, web: 0.85 },
   water: { near: [0.55, 0.7, 0.68], ab: [26, 9, 9], milk: 30, froth: 0.7, live: 0.17, web: 0.75, f0: 0.1, neu: 0.35 },
-  tar: { near: [0.02, 0.0125, 0.007], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
+  tar: { near: [0.075, 0.04, 0.016], ab: [1500, 2600, 4200], milk: 5000, froth: 0, live: 0.44, web: 1.1, f0: 0.055, pull: 1, go: 0.3 },
   oil: { near: [0.46, 0.23, 0.032], ab: [30, 150, 900], milk: 42, froth: 0.03, live: 0.22, web: 1.1, f0: 0.06, neu: 0.7, go: 0.85 },
   wax: { near: [0.8, 0.68, 0.5], ab: [60, 110, 220], milk: 700, froth: 0, live: 0.26, web: 1.1, wet: 0.22, neu: 0.8, pull: 0.45, go: 0.42 },
   silt: { near: [0.3, 0.28, 0.22], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
   light: { near: [0.12, 0.72, 0.95], ab: [40, 12, 10], milk: 90, froth: 0, live: 0.27, web: 1, neu: 0, go: 0.6 },
-  ink: { near: [0.017, 0.011, 0.03], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.32, web: 1.1, f0: 0.05, go: 0.5 },
+  ink: { near: [0.036, 0.02, 0.074], ab: [2400, 2700, 1900], milk: 2600, froth: 0, live: 0.32, web: 1.1, f0: 0.05, go: 0.5 },
   slag: { near: [1, 0.13, 0.012], ab: [300, 900, 2000], milk: 3000, froth: 0, live: 0.21, web: 1, f0: 0.08, go: 0.6 },
   bell: { near: [1, 0.2, 0.02], ab: [250, 800, 1900], milk: 3000, froth: 0, live: 0.21, web: 1, f0: 0.2, go: 0.65 },
   dust: { near: [0.42, 0.38, 0.31], ab: [400, 420, 500], milk: 3000, froth: 0, live: 0.2, web: 0.6 },
@@ -1225,12 +1225,12 @@ const HAZE_LOOK = {
   brine: { c: [0.088, 0.0072, 0.0062], d: 13, drag: 5, rise: -0.3, edge: -0.34 }, // edge: how soft; below nought: it draws out into strings and veils, as blood does in water
   blood: { c: [0.088, 0.0044, 0.0034], d: 18, drag: 5, rise: -0.32, edge: -0.34 },
   water: { c: [0.12, 0.155, 0.155], d: 2.2, drag: 4.5, rise: -0.6, edge: -0.6 },
-  tar: { c: [0.02, 0.014, 0.009], d: 2.4, drag: 5, rise: -0.8, edge: 0.6 },
+  tar: { c: [0.035, 0.022, 0.012], d: 3, drag: 5, rise: -0.8, edge: 0.6 },
   oil: { c: [0.26, 0.15, 0.025], d: 2, drag: 5, rise: -0.6, edge: 0.7 },
   wax: { c: [0.27, 0.245, 0.2], d: 1.3, drag: 5, rise: -0.6, edge: 0.7 },
   silt: { c: [0.15, 0.14, 0.11], d: 6, drag: 3, rise: -0.06, edge: 0.5 },
   light: { c: [0.05, 0.3, 0.42], d: 1.6, drag: 2.2, rise: 0.35, edge: 0.9, glow: 0.42 },
-  ink: { c: [0.024, 0.023, 0.032], d: 46, drag: 2.6, rise: 0.05, edge: 0.4 },
+  ink: { c: [0.022, 0.017, 0.036], d: 46, drag: 2.6, rise: 0.05, edge: 0.4 },
   slag: { c: [0.05, 0.042, 0.038], d: 4, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.1 },
   bell: { c: [0.09, 0.07, 0.05], d: 3, drag: 2.5, rise: 0.9, edge: 0.6, glow: 0.12 },
   dust: { c: [0.23, 0.21, 0.17], d: 6.5, drag: 3.2, rise: -0.05, edge: 0.5 },
@@ -1238,8 +1238,9 @@ const HAZE_LOOK = {
 const VS_HAZE = `layout(location=0) in vec4 h_a;layout(location=1) in vec4 h_b;layout(location=2) in vec4 h_c;layout(location=3) in vec4 h_d;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;out vec3 vW;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;flat out vec4 vD;flat out vec3 vFar;
 // a: middle, radius. b: colour, thickness. c: seed, churn, how far eaten away, glow. d: which way it is drawn out, softness
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vA=h_a;vB=h_b;vC=h_c;vD=h_d;vec3 f=h_a.xyz-uEye;float d=length(f);
- // its strings, large ones and small ones, are blurred before they are thinner than a point of the picture: from afar they would be nothing but grain
- {float t=uLens.z*d/h_a.w;vFar=vec3(smoothstep(.022,.060,t),smoothstep(.010,.030,t),smoothstep(.0045,.0125,t));}
+ // its strings, large ones and small ones, are blurred before they are thinner than a point of the picture: from afar they would be nothing but grain. The heads of a cloud are
+ // broader than strings and last longer
+ {float t=uLens.z*d/h_a.w;vFar=h_d.w<0.?vec3(smoothstep(.022,.060,t),smoothstep(.010,.030,t),0.):vec3(0.,smoothstep(.047,.095,t),smoothstep(.019,.038,t));}
  if(d<h_a.w*1.2){vW=uEye+uFw+uR*q.x*uLens.x+uU*q.y*uLens.y;gl_Position=vec4(q,0.,1.);return;} // the eye is inside it
  f/=d;vec3 r=normalize(cross(f,uU)),u=cross(r,f);vW=h_a.xyz+(r*q.x+u*q.y)*h_a.w*d/sqrt(d*d-h_a.w*h_a.w);gl_Position=uVP*vec4(vW,1.);}`;
 const FS_HAZE =
@@ -1256,7 +1257,7 @@ float den(vec3 u,bool fine){float e0=1.-dot(u,u);if(vD.w==.5)u+=(texture(uNz,u*.
  float b=texture(uNz,q+vec3(0.,-vC.y*.03,0.)).r;if(fine){vec4 f=texture(uNz,q*2.9+vC.y*.03);b=b*.60+mix(f.r,.5,vFar.y)*.28+mix(texture(uNz,q*7.3+f.gba*.35).r,.5,vFar.z)*.14;}else b=b*.60+.21;
  return smoothstep(0.,vD.w,e*(1.2-.5*vC.z)-(.47-b)*(vD.w==.5?3.6:2.3)-.46-vC.z*.5);}
 void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot(oc,oc)+vA.w*vA.w;bool in_=h>0.;h=sqrt(max(h,0.));float t0=max(-b-h,.10),t1=min(-b+h,lz(texture(uZ,gl_FragCoord.xy/uRes).r)/max(dot(D,uFw),.05));in_=in_&&t1>t0;
- float N=uHz.y,dt=(t1-t0)/N,t=t0+dt*(.25+.5*mod(floor(gl_FragCoord.y),2.)),T=1.;vec3 S=vec3(0.),P=uEye+D*(t0+t1)*.5;
+ float N=uHz.y,dt=(t1-t0)/N,t=t0+dt*(.5*mod(floor(gl_FragCoord.y),2.)+(vD.w<0.?.25:.5*ign(floor(gl_FragCoord.xy*.5)))),T=1.;vec3 S=vec3(0.),P=uEye+D*(t0+t1)*.5;
  float sh=visAt(P);vec3 L0=nt(uLC*cookieSoft(P)*sh)*(.16+.30*pow(clamp(dot(D,uL)*.5+.5,0.,1.),3.)),up=nt(uAmbU)*(.5+.5*sh),dn=nt(uAmbD)*(.5+.5*sh),pl=vec3(0.);
  for(int i=0;i<uPN&&i<4;i++){vec3 lv=uPL[i].xyz-P;float d2=dot(lv,lv),r=uPL[i].w;if(d2>r*r)continue;float w=clamp(1.-pow(d2/(r*r),2.),0.,1.);pl+=nt(uPC[i].rgb)*w*w/(d2+.25)*.22;}
  float k=vB.w*vA.w;
@@ -1266,7 +1267,8 @@ void main(){vec3 D=normalize(vW-uEye),oc=uEye-vA.xyz;float b=dot(oc,D),h=b*b-dot
    S+=T*a*(vB.rgb*l+vB.rgb*vC.w*(.35+1.6*d*d));T*=1.-a;}t+=dt;}
 
  // in every other line of the picture the steps begin half a step further on, and two lines are evened out here: as good as twice the steps. Two beginnings among four points and
- // no more, or it would not come out even: the machine only knows one difference across them and one down
+ // no more, or it would not come out even: the machine only knows one difference across them and one down. A thick cloud would still show its shells, so there the beginnings
+ // also differ from one four to the next
  vec4 c=vec4(S,1.-T);vec2 w=(mod(floor(gl_FragCoord.xy),2.)*2.-1.)*.5;vec4 cx=dFdx(c),cy=dFdy(c);c=max(c-cx*w.x-cy*w.y,vec4(0.));float ds=length(P-uEye),fg=exp(-pow(ds*uFogD*.45,1.2));if(c.a<.003)discard;o=c*fg;}`;
 const Haze = {
   n: 0,
