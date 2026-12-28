@@ -70,6 +70,7 @@ const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draw
 const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL.map((_, i) => Math.max(...T.map(r => r[i].length)));
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
+console.log("pace " + rows.map(r => r.pace.toFixed(1)).join(" "));
 for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
@@ -168,6 +169,17 @@ async function BUDGET(o) {
   Input.read = () => I;
   Input.take = () => [];
   const FIGHT = { shoal: ['chorister', 'chorister', 'hermit', 'mourner', 'chorister'], kelp: ['hollow', 'hollow', 'chorister', 'chorister', 'mourner'], parish: ['mourner', 'mourner', 'chorister', 'chorister', 'hollow'], vents: ['hollow', 'chorister', 'mourner', 'chorister', 'hollow'] };
+  // how fast this machine is: the same little sum everywhere, in ms. The usual one takes PACE; what the script takes is held against that
+  const pace = () => {
+    let best = 1e9;
+    for (let r = 0; r < 6; r++) {
+      const t = performance.now(), F = new Float32Array(3000);
+      let s = 0;
+      for (let k = 0; k < 900; k++) for (let i = 0; i < 3000; i++) { F[i] = F[i] * 0.97 + Math.sqrt(i + k) * 0.1; s += F[i] > 5 ? 1 : 0.5; }
+      best = Math.min(best, performance.now() - t + s * 1e-12);
+    }
+    return best;
+  };
   const PLACE = [[-2.5, 4], [2.5, 4], [-1, 6], [2, 5.5], [-4, 5]], rows = [], N = Math.round(o.secs * 60);
   for (const kind of o.kinds) {
     const fs = [], yaw = p.yaw || 0;
@@ -212,6 +224,7 @@ async function BUDGET(o) {
     if (o.spikes) cost = window.COST = new Map();
     const long = [];
     await clockMine();
+    row.pace = pace();
     if (window.gc) gc();
     for (let i = 0; i < N; i++) {
       hands();
@@ -233,15 +246,20 @@ async function BUDGET(o) {
     row.made = performance.memory && clean ? made / clean : -1;
     // then with every call counted
     let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
+    let this_ = {}, peak = [0, {}];
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
-    const W = { calls: {}, asks: {}, touched: {}, passes: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
+    const W = { calls: {}, asks: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
       const m = open.f ? fbs.get(open.f) || {} : { c: [gl.drawingBufferWidth, gl.drawingBufferHeight, 4] };
       passes++;
       blame('passes', 1, open.drawn);
-      for (const a in m) if (m[a]) { const n = m[a][0] * m[a][1] * m[a][2], dep = +a === gl.DEPTH_ATTACHMENT; moved += n * ((dep ? open.keepD : open.keepC) + (dep ? open.loadD : open.loadC)); }
+      let by = 0, px = 0;
+      for (const a in m) if (m[a]) { const n = m[a][0] * m[a][1] * m[a][2], dep = +a === gl.DEPTH_ATTACHMENT; by += n * ((dep ? open.keepD : open.keepC) + (dep ? open.loadD : open.loadC)); px = Math.max(px, m[a][0] * m[a][1]); }
+      moved += by;
+      blame('MB moved', by / 1e6, open.drawn);
+      blame('thousand pixels', px / 1e3, open.drawn);
       open = null;
     };
     for (const k of Object.getOwnPropertyNames(P)) {
@@ -252,15 +270,16 @@ async function BUDGET(o) {
       gl[k] = function (...a) {
         if (drawn && Program.flush) Program.flush();
         calls++;
-        if (o.who) blame('calls', 1, k + ' ' + line());
+        if (o.who) { const at = k + ' ' + line(); blame('calls', 1, at); this_[at] = (this_[at] || 0) + 1; }
         if (/^(get(?!Extension)|is(?!Context)|check|clientWait|finish)/.test(k) || (k === 'readPixels' && !bound[gl.PIXEL_PACK_BUFFER])) { asks++; if (o.who) blame('asks', 1, k + ' ' + line()); }
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
         else if (drawn || k === 'blitFramebuffer') { if (open) open.drawn ||= Program.cur ? Program.cur.name + (o.who ? ' ' + line() : '') : k; if (drawn) return combo(k, a); }
         else if (k === 'clear' && open && !open.drawn) { if (a[0] & gl.DEPTH_BUFFER_BIT) open.loadD = 0; if (a[0] & gl.COLOR_BUFFER_BIT) open.loadC = 0; }
+        else if (k === 'clearBufferfv' && open && !open.drawn && !gl.isEnabled(gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
         else if (k === 'invalidateFramebuffer' && open) { const dep = a[1].includes(gl.DEPTH_ATTACHMENT), col = a[1].some(x => x !== gl.DEPTH_ATTACHMENT); if (open.drawn) { if (dep) open.keepD = 0; if (col) open.keepC = 0; } else { if (dep) open.loadD = 0; if (col) open.loadC = 0; } }
         else if (k === 'bindBuffer') bound[a[0]] = a[1];
         else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; } }
-        else if (k === 'bufferSubData') { sent += a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); }
+        else if (k === 'bufferSubData') { sent += a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
         else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('touched', b, line()); }
         else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; }
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
@@ -268,24 +287,37 @@ async function BUDGET(o) {
     }
     const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
     if (many) caps.multi.multiDrawElementsWEBGL = () => { calls++; if (o.who) blame('calls', 1, 'multiDraw ' + line()); if (open) open.drawn ||= Program.cur.name; combo('drawElements'); };
-    const mo = new MutationObserver(l => (dom += l.length));
+    const mo = new MutationObserver(l => { dom += l.length; if (o.who) for (const m of l) blame('dom', 1, (m.target.id ? '#' + m.target.id : m.target.className || (m.target.parentElement && m.target.parentElement.className) || m.target.nodeName) + ' ' + m.type + ' ' + (m.attributeName || '')); });
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
-    const names = {};
+    // whose triangles the main view is made of
+    const M = Mesh.prototype, md = M.draw, ms = M.squares, rt = R.tally;
+    if (o.who) {
+      const names = new Map(Object.entries(Assets.all).map(([k, v]) => [v, k]));
+      let pass = '';
+      W.triangles = {};
+      R.tally = function (k, f) { const was = pass, t = Mesh.tris; pass = k; let told = 0; const b = W.triangles, n0 = Object.values(b).reduce((x, y) => x + y, 0); rt.call(this, k, f); told = Object.values(b).reduce((x, y) => x + y, 0) - n0; if (k === 'main') blame('triangles', Mesh.tris - t - told, 'what is no mesh (undergrowth, fish, threads)'); pass = was; };
+      M.draw = function (v, n, l) { const t = Mesh.tris; md.call(this, v, n, l); if (pass === 'main') blame('triangles', Mesh.tris - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
+      M.squares = function (...a) { const t = Mesh.tris; ms.apply(this, a); if (pass === 'main') blame('triangles', Mesh.tris - t, 'ground, in squares'); };
+    }
     for (let i = 0; i < Math.min(N, 300); i++) {
       hands();
       G.update(1 / 60);
       view();
       close();
       await rest(0);
+      if (calls > peak[0]) peak = [calls, this_];
+      this_ = {};
       add('main', R.cost.main[0]); add('mainD', R.cost.main[1]); add('refl', R.cost.refl[0]); add('reflD', R.cost.refl[1]); add('shadow', R.cost.shadow[0]);
       add('calls', calls); add('asks', asks); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
       calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
+    M.draw = md; M.squares = ms; R.tally = rt;
     if (many) caps.multi.multiDrawElementsWEBGL = many;
     for (const k in was) was[k] ? (gl[k] = was[k]) : delete gl[k];
     for (const k in S) row[k] = [S[k][0] / Math.min(N, 300), S[k][1]];
-    if (o.who) row.who = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, k === 'calls' ? 40 : 14).map(([id, n]) => [Math.round((n / Math.min(N, 300)) * 10) / 10, id])]));
+    if (o.who) row.who = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, k === 'calls' || k === 'triangles' ? 40 : 22).map(([id, n]) => [Math.round((n / Math.min(N, 300)) * 10) / 10, id])]));
+    if (o.who) row.who['calls, in the picture with the most of them (' + peak[0] + ')'] = Object.entries(peak[1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, n]) => [n, id]);
     if (o.code) row.eval = (0, eval)(o.code);
     row.err = App.err;
     rows.push(row);
