@@ -56,7 +56,7 @@ Object.assign(RoomCtx.prototype, {
     }
     for (let i = 0; i < n; i++) {
       // somebody left a light on most floors
-      if (o.lamps !== false && this.chance(0.8)) this.lantern(x - sin(a) * R * 0.35, z - cos(a) * R * 0.35, y0 + (i + 1) * h - 0.4, this.rnd(1.2, 2));
+      if (o.lamps !== false && this.chance(0.8)) this.lantern(x - sin(a) * R * 0.35, z - cos(a) * R * 0.35, y0 + (i + 1) * h - 0.4, max(0.5, h - 0.4 - this.rnd(2.4, 3)));
       if (o.open && o.open.includes(i)) continue;
       ring.forEach((p, j) => {
         const q = ring[(j + 1) % ring.length], l = hypot(q[0] - p[0], q[1] - p[1]), m = atan2((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - z), D = (o.doors || []).filter(d => d[0] === i && abs(wrapA(d[1] - m)) < PI / ring.length + 0.02).map(d => {

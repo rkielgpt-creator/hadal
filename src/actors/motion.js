@@ -557,6 +557,7 @@ class HeroMotion {
     this.listen(P, m, dt, m.clip ? 0 : 1 - F);
     this.slope(P, m, dt, m.clip && !(upper > 0) ? 0.4 : 1);
     this.springs(P, m, dt, s, lx, lz);
+    if (m.teeter && !m.clip) this.teeter(P, m.teeter);
     this.blend.apply(P, dt);
     // feet
     const o = this.so || (this.so = {});
@@ -596,6 +597,26 @@ class HeroMotion {
     this.rig.pos = m.pos;
     this.rig.yaw = m.yaw;
     this.body.frame(P, dt, m.t, this.steps.f);
+  }
+  // he has run up to an edge and catches himself: his trunk goes out over it and is pulled back, his arms go round
+  teeter(P, q) {
+    const g = GROUPS,
+      t = q.t,
+      e = q.k * smooth(0, 0.1, t) * (1 - smooth(0.6, 1.25, t)),
+      out = q.k * smooth(0, 0.08, t) * exp(-4.2 * t),
+      back = e * smooth(0.12, 0.38, t),
+      w = t * 12.5;
+    P[g.ch.o] += 0.52 * out - 0.2 * back;
+    P[g.hip.o + 2] += 0.1 * out - 0.1 * back;
+    P[g.hip.o + 1] -= 0.07 * e;
+    P[g.hd.o] += 0.26 * e;
+    P[g.x1.o] *= 1 - e;
+    P[g.lh.o] += 0.3 * e;
+    P[g.lh.o + 1] += (0.34 + 0.2 * sin(w)) * e;
+    P[g.lh.o + 2] += 0.2 * cos(w) * e;
+    P[g.rh.o] -= 0.24 * e;
+    P[g.rh.o + 1] += (0.26 + 0.17 * sin(w + 2.4)) * e;
+    P[g.rh.o + 2] += 0.17 * cos(w + 2.4) * e;
   }
   // breath and small shifts of weight, never the same twice
   drift(A, m, dt, still, F) {

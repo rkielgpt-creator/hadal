@@ -99,6 +99,7 @@ Object.assign(Player.prototype, {
   // He stands at an edge: how deep is it, and is he leaning out?
   eaves(dt, x, z) {
     const e = this.eave;
+    if (this.tee && (this.tee.t += dt) > 1.25) this.tee = null;
     let b = World.brim;
     // he has stopped short of it, but there it still is
     if (!b && e && World.height(x + e.n[0] * 0.5, z + e.n[1] * 0.5, this.pos[1]) < this.pos[1] - LEDGE) b = e.n;
@@ -112,6 +113,10 @@ Object.assign(Player.prototype, {
       if (!n.said && n.y > FALL.heavy && this.sp > 2.4) {
         n.said = 1;
         this.skid(this.sp);
+        if (sin(this.yaw) * b[0] + cos(this.yaw) * b[1] > 0.4) {
+          this.tee = { t: 0, k: clamp((this.sp - 1.4) / 3, 0.5, 1) };
+          Snd.breath(this.rig.P[5], 0.9, 0, 1.12);
+        }
       }
     } else if (e) {
       e.on -= dt;
@@ -124,6 +129,7 @@ Object.assign(Player.prototype, {
   fallOff(v) {
     if (!this.aloft) this.airY = this.pos[1];
     this.aloft = true;
+    this.tee = null;
     this.fallV = v;
     // how deep it goes where he will come down, for the camera
     this.drops = this.pos[1] - World.height(this.pos[0] + this.v[0] * 0.5, this.pos[2] + this.v[1] * 0.5, this.pos[1]);
