@@ -8,6 +8,9 @@ def lines(b,w=16384):s=base64.b64encode(b).decode();return [s[i:i+w] for i in ra
 # Each picture of a surface is a file of its own beside it, data/<pack>.<picture>.bin, its three JPEGs one after the other. src/sys/files.js and
 # tools/prepare.py read them back
 def dump(name,meta,b):
+    # the lighter versions ride at the end under their own entry (tools/prepare.py): off with them first, and back on wherever the rest now ends
+    light=meta.pop('~thin',None);tail=b''
+    if light:tail=b[light['at']:];b=b[:light['at']]
     pics={k:m['jpg'] for k,m in meta.items() if isinstance(m,dict) and 'jpg' in m}
     if pics:
         body=b''
@@ -17,6 +20,9 @@ def dump(name,meta,b):
                 meta[k]={**m,'jpg':[[sum(l for _,l in m['jpg'][:i]),l] for i,(_,l) in enumerate(m['jpg'])]}
             elif isinstance(m,dict) and m.get('len'):meta[k]={**m,'off':len(body)};body+=b[m['off']:m['off']+m['len']]
         assert len(body)+sum(l for p in pics.values() for _,l in p)==len(b),name+' holds bytes that belong to no mesh and no picture';b=body
+    if light:
+        d=len(b)-light['at']
+        meta['~thin']={'at':len(b),'of':{n:{k:[v[0]+d,v[1]] if k in 'bcfg' and isinstance(v,list) else v for k,v in m.items()} for n,m in light['of'].items()}};b+=tail
     c=zlib.compressobj(9,zlib.DEFLATED,-15,9);z=c.compress(b)+c.flush();small=len(z)<len(b)*.97
     open(f'{D}/data/{name}.bin','wb').write(json.dumps({**({'size':len(b)} if small else {}),'meta':meta},separators=(',',':')).encode()+b'\n'+(z if small else b))
 # a pack travels if it has been baked and something asks for it: the hero, or whatever a region or a creature lists under packs: [...]

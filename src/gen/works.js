@@ -316,6 +316,20 @@ class Works {
     l.y1 = max(this.floorBelow(...top, l.y1 + 0.2, -1e9), this.land(...top));
     l.y0 = this.floorBelow(...low, l.y0 + 0.4, this.land(...low));
     if (l.y1 - l.y0 < 1.2) return this.lose(l, 'a ladder of a step');
+    // no floor may cut through the shaft he climbs in: where one does, that floor is a way up itself
+    for (let y = l.y0 + 0.6; y < l.y1 - 0.3; y += 0.25) {
+      const k = l.run * (1 - (y - l.y0) / (l.y1 - l.y0)) + 0.4, f = this.floorBelow(l.x - s * k, l.z - c * k, y - 0.55, -1e9);
+      if (f > y - 0.3 && f > l.y0 + 0.5) return this.lose(l, 'a ladder through a floor');
+    }
+    // nor one that is built with the next piece of the same country
+    const { realm, n } = this.site, form = realm.forms && realm.forms[n.form];
+    for (const { o } of (form && form.decks) || [])
+      if (o.t === 'strip')
+        for (let i = 1; i < o.p.length; i++) {
+          const a = o.p[i - 1], b = o.p[i], dx = b[0] - a[0], dz = b[1] - a[1], px = l.x - s * (l.run * 0.5 + 0.4), pz = l.z - c * (l.run * 0.5 + 0.4),
+            t = clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), y = a[2] + (b[2] - a[2]) * t;
+          if (hypot(a[0] + dx * t - px, a[1] + dz * t - pz) < (a[3] || 1) + 0.1 && y > l.y0 + 0.6 && y < l.y1 - 0.4) return this.lose(l, 'a ladder through a floor');
+        }
     this.heads.push([l.x + s * 0.2, l.z + c * 0.2, l.y1, 0.9]);
   }
   lose(l, why) {

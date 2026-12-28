@@ -69,6 +69,12 @@
       if (b && b.a === 'roll') (k.slide = true), (this.buf = null);
       else if (b) this.buf = null;
       if (k.slide && up > 0.3) k.slide = false;
+      // near its foot he steps off to the side he is pushed to
+      k.aside = !k.end && k.y - L.y0 < 1.3 && abs(up) < 0.3 && abs(sin(I.yaw - L.yaw)) * I.mag > 0.6 ? (k.aside || 0) + dt : 0;
+      if (k.aside > 0.3) {
+        this.letGo();
+        return void ((this.v[0] = sin(I.yaw) * 1.6), (this.v[1] = cos(I.yaw) * 1.6));
+      }
       if (k.end) {
         // over the top
         k.end += dt;

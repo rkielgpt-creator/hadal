@@ -47,7 +47,11 @@ Object.assign(G, {
       }
       const Bq = ox * dx + oz * dz,
         C = ox * ox + oz * oz - r * r;
-      if (C < 0) continue;
+      if (C < 0) {
+        // his shoulder leans on it already: not into the thing, that is all
+        if (Bq < -0.1 * sqrt(A) && r > 0.8 && (top === undefined || F[1] - 0.5 < top)) dd = min(dd, 0.4);
+        continue;
+      }
       const D = Bq * Bq - A * C;
       if (D <= 0) continue;
       const q = sqrt(D),
@@ -464,14 +468,15 @@ Object.assign(G, {
     low += 0.3 * c.fall + 0.16 * c.eave - 0.42 * ahead;
     fov = c.fov = damp(c.fov, fov, 5, raw);
     c.tilt = damp(c.tilt, low, 5, raw);
-    // his chest, a little late: he may get ahead of the picture, but not out of it
+    // his chest, a little late: he may get ahead of the picture, but not out of it, which with the eye close to him takes less
     const kf = 1 - exp(-(p.state === 'roll' ? 6 : 10) * raw),
+      late = min(0.6, 0.5 * tx * max(c.d, 0.7)),
       f = c.f,
       X = lerp(p.pos[0], m[0], 0.5),
       Y = max(p.pos[1] + (port ? 1.42 : 1.5), p.sunk ? 1.1 : -99),
       far = 0.5 + 1.7 * c.fall,
       Z = lerp(p.pos[2], m[2], 0.5);
-    c.f = [clamp(lerp(f[0], X, kf), X - 0.6, X + 0.6), clamp(lerp(f[1], Y, kf * (0.6 - 0.25 * c.fall)), Y - 0.5, Y + far), clamp(lerp(f[2], Z, kf), Z - 0.6, Z + 0.6)];
+    c.f = [clamp(lerp(f[0], X, kf), X - late, X + late), clamp(lerp(f[1], Y, kf * (0.6 - 0.25 * c.fall)), Y - 0.5, Y + far), clamp(lerp(f[2], Z, kf), Z - late, Z + late)];
     c.dist = damp(c.dist, dist, 3, raw);
     const up_ = c.pitch + c.climb,
       cp = cos(up_),
@@ -492,6 +497,14 @@ Object.assign(G, {
       const a = c.pitch + 0.34;
       if (dd < 1.3 || this.room(F, -sin(c.yaw) * cos(a), -cos(c.yaw) * cos(a), c.dist, sin(a)) > dd + (c.climb > 0.05 ? 0 : 0.35)) climb = 0.34;
     }
+    // hardly any at all, among cliffs and walls: as high up as it takes to see him whole
+    if (dd < 1.9)
+      for (let a = 0.4, best = max(dd, 0.9); a < 1.2; a += 0.3) {
+        const q = c.pitch + a,
+          d = this.room(F, -sin(c.yaw) * cos(q), -cos(c.yaw) * cos(q), 2.8, sin(q));
+        if (d > best + 0.35) (best = d), (climb = max(climb, a));
+        if (d > 2.3) break;
+      }
     // stairs and slopes that rise behind him: over them
     if (back > 0.05) climb = max(climb, min(0.8, back + 0.2 - c.pitch));
     // it looks down over his shoulder at a brink, and after him from above as he falls
@@ -501,7 +514,10 @@ Object.assign(G, {
     c.d = spring(c.out, go, go < c.d ? 14 : 3.4, 1, raw);
     let pos = vmad(F, dir, -c.d);
     this.seat(pos, raw);
-    const lie = up_ + c.tilt,
+    // and wherever it has ended up, it does not lose him out of the foot of the picture
+    const deep = Math.atan2(pos[1] - p.pos[1] - 1.05, max(0.35, dist2(pos, p.pos))) - fov * 0.36 - up_ - c.tilt;
+    c.keep = damp(c.keep || 0, p.sunk || c.fall > 0.3 ? 0 : clamp(deep, 0, 0.9), 12, raw);
+    const lie = up_ + c.tilt + c.keep,
       cl = cos(lie);
     let look = vadd(pos, [sin(c.yaw) * cl * 4, -sin(lie) * 4, cos(c.yaw) * cl * 4]),
       up = [0, 1, 0],

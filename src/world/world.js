@@ -300,8 +300,23 @@ const World = {
         }
       }
     }
-    if (over === 2 || this.uneven(x, z)) [x, z] = this.hold(x, z, r, y, over, H);
-    else [x, z] = this.ashore(x, z, r);
+    if (over === 2 || this.uneven(x, z)) {
+      const u = x, v = z;
+      [x, z] = this.hold(x, z, r, y, over, H);
+      // a wall or a bank has moved it: not into one of the things it has only just been kept out of
+      if (abs(x - u) + abs(z - v) > 1e-3)
+        for (const s of nearby) {
+          const dx = x - s[0],
+            dz = z - s[1],
+            m = s[2] + r,
+            q = dx * dx + dz * dz;
+          if (q < m * m && q > 1e-6 && !(s.lo !== undefined && (y >= s.top || y + H <= s.lo))) {
+            const k = m / sqrt(q);
+            x = s[0] + dx * k;
+            z = s[1] + dz * k;
+          }
+        }
+    } else [x, z] = this.ashore(x, z, r);
     if (G.curtains.length || G.beacons.length) [x, z] = G.bar(x, z, r, y);
     return [x, clamp(z, zMin, zMax)];
   },
