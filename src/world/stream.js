@@ -96,7 +96,7 @@ Object.assign(World, {
     return lockAt(n, hullD(n.hull, x, z), x, z) < 0.6 || segD(x, z, o.x - o.ux * 2, o.z - o.uz * 2, o.ex, o.ez) < o.w + 1.2;
   },
   // the spires painted round the hand-made level are its horizon. Open country has one of its own, and one can walk to where they stand
-  horizon() {
+  unpaint() {
     const o = this.baseNode && this.baseNode.doors[0], open = o && this.realm.v === 2;
     if (this.painted) this.statics = R.statics = open ? this.painted.filter(s => s.name !== 'spire' || (s.c[0] - o.ex) * o.ux + (s.c[2] - o.ez) * o.uz < -20) : this.painted;
   },
@@ -140,7 +140,7 @@ Object.assign(World, {
     this.realm.baseField =
       this.h && r.ground ? { h: this.h, w: this.hd[0], d: this.hd[1], x0: this.hd[2], z0: this.hd[3], sx: this.hd[4], sz: this.hd[5] } : null;
     this.nodes = this.realm.nodes;
-    this.horizon();
+    this.unpaint();
     this.baked = r.ground ? this.solids : null;
     this.solidsAt = null;
     this.node = this.room = null;
