@@ -119,4 +119,33 @@ I.yaw = off;
 t = 0;
 while (!p.dead && t++ < 300) step(1);
 check(p.dead && Answer.fallen && abs(Answer.fallen.p[1] - n.y - 12) < 0.3, 'his light: ' + JSON.stringify(Answer.fallen));
+// where there is no ground at all, the black water takes him, from however low he comes
+let hole = null;
+for (let a = 0; a < 6.28 && !hole; a += 0.2)
+  for (let r = 24; r < 40 && !hole; r += 1) {
+    const q = W(sin(a) * r, cos(a) * r, 0);
+    if ([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].every(([x, z]) => World.gulf(q[0] + x, q[2] + z))) hole = q;
+  }
+check(hole, 'there is no black water round the place');
+G.easy = 0;
+G.mode = 'play';
+put(0, 15.4, 12, off);
+G.combat = 0;
+const brink = p.pos.slice();
+p.safe = brink.slice();
+p.pos = [hole[0], 5, hole[2]];
+p.v = [0, 0];
+p.fallOff(0);
+I.mag = 0;
+t = 0;
+while (!p.dead && t++ < 300) step(1);
+check(p.dead && p.sunk && p.hp === 0, 'the black water let him go: ' + p.hp + ' ' + p.pos);
+const wet = t;
+step(60);
+check(p.pos[1] < -0.8 && p.pos[1] > -8, 'he does not go down: ' + p.pos[1]);
+if (LOG) console.log('drowned after', (wet / 60).toFixed(2), 's, a second later at', p.pos[1].toFixed(2), 'camera', R.cam.pos.map(v => +v.toFixed(1)), 'light left at', JSON.stringify(Answer.fallen && Answer.fallen.p));
+t = 0;
+while (p.dead && t++ < 1200) step(1);
+check(!p.dead && !p.sunk && !p.aloft && p.hp === p.maxHp && abs(p.pos[1] - World.height(p.pos[0], p.pos[2], p.pos[1])) < 0.1, 'he does not come back: ' + JSON.stringify([p.dead, p.sunk, p.pos, G.mode]));
+if (LOG) console.log('back after', (t / 60).toFixed(1), 's at', p.pos.map(v => +v.toFixed(1)));
 return 'falls ok';

@@ -150,7 +150,7 @@ const Gen = {
     delete r.puts;
     return r;
   },
-  async air(cx, cz, depth, posts, order, current) {
+  async air(cx, cz, depth, posts, order, current, y0, plates) {
     await this.start();
     if (!current()) return;
     // Sample the water window at metre centres instead of cloning every
@@ -158,13 +158,13 @@ const Gen = {
     let top = skyFloor(depth);
     if (this.w)
       try {
-        return await this.send({ op: 'air', cx, cz, posts, top }, [top.buffer]);
+        return await this.send({ op: 'air', cx, cz, posts, top, y0, plates }, [top.buffer]);
       } catch (e) {
         if (!current()) return;
         console.warn('worker could not see the sky: ' + e.message);
         if (!top.byteLength) top = skyFloor(depth);
       }
-    return Work.add(this.whileCurrent(skyVolume(cx, cz, top, posts), current), order);
+    return Work.add(this.whileCurrent(skyVolume(cx, cz, top, posts, y0, plates), current), order);
   },
 };
 // what scripts written for the page may touch while they load, made harmless

@@ -319,7 +319,7 @@ class Creature extends Foe {
         A[w.i + 2] = w.r;
         A[w.i + 3] = max(0, w.o.w * (1 - w.r / w.o.max));
       }
-      if (!w.hit && w.o.dmg && abs(hypot(p.pos[0] - w.x, p.pos[2] - w.z) - w.r) < 0.38 && w.r < w.o.max * 0.92) {
+      if (!w.hit && w.o.dmg && abs(hypot(p.pos[0] - w.x, p.pos[2] - w.z) - w.r) < 0.38 && w.r < w.o.max * 0.92 && abs(p.pos[1] - this.pos[1]) < 1.7) {
         const r = p.takeHit({ dmg: w.o.dmg, kind: w.o.kind, foe: this, parry: false, from: [w.x, 0, w.z] });
         if (r === 'hit' || r === 'dodge') w.hit = true;
       }

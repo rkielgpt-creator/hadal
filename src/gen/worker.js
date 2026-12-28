@@ -34,7 +34,7 @@ function genServe(port) {
         }
         port.postMessage({ n: m.n, r }, move);
       } else if (m.op === 'air') {
-        const r = runAll(skyVolume(m.cx, m.cz, m.top, m.posts));
+        const r = runAll(skyVolume(m.cx, m.cz, m.top, m.posts, m.y0, m.plates));
         port.postMessage({ n: m.n, r }, [r.data.buffer]);
       }
     } catch (err) {

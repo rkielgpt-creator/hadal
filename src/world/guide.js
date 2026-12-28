@@ -226,7 +226,9 @@ const Guide = {
     };
     while (leg.length > 2 && !visible(leg[leg.length - 1])) leg.pop();
     const [x, z] = leg.pop();
-    return this.tip = { x, z, m: Math.ceil(m), name: q.name };
+    // how much higher or lower it is, where that is known
+    const h = q.y !== undefined ? q.y : World.at(q.x, q.z) ? World.land(q.x, q.z) : NaN, rise = h > -1 ? h - p[1] : 0;
+    return this.tip = { x, z, m: Math.ceil(m), name: q.name, up: rise > 3 ? 1 : rise < -3 ? -1 : 0 };
   },
 };
 Save.part('course', {
