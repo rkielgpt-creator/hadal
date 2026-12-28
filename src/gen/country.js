@@ -48,7 +48,7 @@ class Country {
     const count = this.forms.length, R0 = new Chance(gmix(gmix(this.salt, 4100 + c), count)), no = {}; // no: how often a kind of form would not go here
     let F = null;
     for (let i = 0; i < 24 && !F; i++) {
-      const k = o.kind || this.kind(c, R0, no), rec = { c, k, s: R0.int(1, 2e9) };
+      const k = o.kind || this.kind(c, R0, no), rec = { c, k, s: R0.int(1, 2e9), v: Form.LAID };
       this.hurt = hurt;
       try {
         F = new Form(this, rec, true);

@@ -101,7 +101,7 @@ class PlotLat {
       for (let i = 1; i + 1 < w; i++) {
         const o = j * w + i, a = abs(g[o + 1] - g[o - 1]), b = abs(g[o + w] - g[o - w]), s = max(a, b);
         if (!(s > 0.7) || g[o] < -1) continue;
-        h[o] += (gridge((x0 + i * CELL) * 0.45, (z0 + j * CELL) * 0.45, 2) - 0.42) * rough * smooth(0.7, 2, s) * 1.3;
+        h[o] += (gridge((x0 + i * CELL) * 0.45, (z0 + j * CELL) * 0.45, 2) - 0.42) * rough * smooth(0.95, 2.1, s) * 1.3;
       }
     yield;
     // what stops a foot: steep faces and deep water; and where the land ends altogether

@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.8, fine: 1.15, half: 0.47, lean: 0.52, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 0.7, fine: 1.15, half: 0.42, lean: 0.45, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
 class Survey {
   // q: how far apart its squares lie. A metre will do for the worker; tests look twice as closely
   constructor(F, q = 1) {
@@ -138,7 +138,14 @@ class Survey {
   }
   // a ladder joins its foot and its top
   tie(q) {
-    const a = this.near(...q.foot), b = this.near(...q.top);
+    // one stands a step before it, and gets off a step beyond its head; just there the wall may begin
+    const s = sin(q.o.yaw), c = cos(q.o.yaw), seek = (p, k) => {
+      for (const d of [0, 0.4, 0.8, 1.2]) {
+        const n = this.near(p[0] + s * d * k, p[1] + c * d * k, p[2]);
+        if (n >= 0 && abs(this.y[n] - p[2]) < 1.1) return n;
+      }
+      return this.near(...p);
+    }, a = seek(q.foot, -1), b = seek(q.top, 1);
     if (a < 0 || b < 0) return;
     for (const [n, m] of [[a, b], [b, a]]) (this.extra = this.extra || []).push([n, m]);
   }

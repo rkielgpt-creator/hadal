@@ -36,6 +36,7 @@ class Form {
     this.hi = max(...this.ports.map(p => p.y));
     this.mains = c.road >= 0 ? M.slots.slice(c.slots[0], c.slots[0] + c.slots[1]).map((tpl, i) => ({ tpl, slot: c.slots[0] + i, def: tpl && Rooms.defs[tpl] })) : [];
     this.fresh = !rec.p;
+    this.rev = rec.v || 1; // the rules it was laid out by: a country that somebody has begun keeps its own
     this.def.plan(this);
     if (this.fresh && !this.places.length) throw new Error('form: nothing found room');
     this.settle();
@@ -577,6 +578,13 @@ class Form {
   worksOf(p) {
     return this.decks.filter(d => this.placeAt(...d.mid) === p).map(d => d.o);
   }
+  barred(p) {
+    const lo = p.gy - 0.6, top = p.gy + p.k.h * p.s;
+    return this.decks.some(d => {
+      const c = Clearance.of(d);
+      return c && p.block.some(b => c.bars(b[0], b[1], b[2], lo, top));
+    });
+  }
   placeAt(x, z) {
     let best = null, b = 1e18;
     for (const p of this.places) {
@@ -603,6 +611,8 @@ class Form {
 }
 
 // ───── how roads find their way: over a coarse grid of the form's land, along the level if they can, round what lies in the way
+// Goes up whenever a plan (Forms) would set its places elsewhere than before. What differs asks for F.rev, so that every country already saved stays as it was. 1: 0.10
+Form.LAID = 2;
 class Paths {
   constructor(F, slow) {
     const g = (this.g = 3), h = F.S * 0.62, n = (this.n = Math.ceil((2 * h) / g) + 1), x0 = (this.x0 = F.X - h), z0 = (this.z0 = F.Z - h), P = (this.P = F.M.terra.patch(x0, z0, x0 + 2 * h, z0 + 2 * h, F));

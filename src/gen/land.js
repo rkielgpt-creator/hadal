@@ -143,12 +143,29 @@ class Clearance {
     if (!d.clear || d.clear.s.length !== (d.o.p || [0]).length) d.clear = new Clearance(d.o); // its ends may have been drawn out since (Form.seat)
     return d.clear;
   }
+  // would something solid here, so thick, from this height to that, stand in the way of whoever comes along it, or up to it? A step before its ends counts too
+  bars(x, z, r, lo, top) {
+    const o = this.o, b = this.bb;
+    if (x < b[0] || z < b[1] || x > b[2] || z > b[3]) return false;
+    if (o.t === 'ladder') {
+      const s = sin(o.yaw), c = cos(o.yaw);
+      return [[-0.7, o.y0], [1.2, o.y1]].some(([k, y]) => lo < y + 1.8 && top > y + 0.35 && hypot(o.x + s * k - x, o.z + c * k - z) < r + 0.75);
+    }
+    for (let i = 1; i < o.p.length; i++) {
+      const p = o.p[i - 1], q = o.p[i], u = q[0] - p[0], v = q[1] - p[1], l = hypot(u, v) || 1, t = clamp(((x - p[0]) * u + (z - p[1]) * v) / (l * l), i === 1 ? -1.2 / l : 0, i === o.p.length - 1 ? 1 + 1.2 / l : 1),
+        k = lerp(this.s[i - 1], this.s[i], sat(t)), y = lerp(p[2], q[2], sat(t)) - (this.sag ? (4 * this.sag * k * (this.L - k)) / this.L : 0);
+      if (lo < y + 1.8 && top > y + 0.3 && hypot(p[0] + u * t - x, p[1] + v * t - z) < (p[3] || 1) + r + 0.1) return true;
+    }
+    return false;
+  }
   at(h, x, z) {
     const o = this.o;
     if (o.t === 'ladder') {
       // where one stands before it
       const s = sin(o.yaw), c = cos(o.yaw), a = (x - o.x) * s + (z - o.z) * c, b = abs((x - o.x) * c - (z - o.z) * s);
-      return a > 0.1 || a < -2.2 || b > 1.6 ? h : min(h, o.y0 + 0.04 + 1.5 * max(0, b - 0.7, -a - 1.2));
+      if (a < 0.1) return a < -2.2 || b > 1.6 ? h : min(h, o.y0 + 0.04 + 1.5 * max(0, b - 0.7, -a - 1.2));
+      // and where one gets off
+      return a < 0.7 || a > 2.6 || b > 1.6 ? h : max(h, o.y1 - 0.04 - 1.5 * max(0, b - 0.7, a - 1.6));
     }
     let best = 1e9, y = 0, w = 0;
     for (let i = 1; i < o.p.length; i++) {

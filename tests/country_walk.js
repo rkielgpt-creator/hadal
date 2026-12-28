@@ -32,7 +32,7 @@ const map = V => {
   for (const [, n] of order) {
     const [x, z, y] = V.spot(n);
     if (!(y > -0.6)) shut[n] = 1;
-    else if (n >= V.N || !V.rim[n]) {
+    else {
       const d = push(x, z, y, false);
       shut[n] = d > 0.16 || World.ceil(x, z, y) < y + 1.8 ? 1 : d > 0.02 ? 2 : 0;
     }
@@ -45,7 +45,7 @@ const map = V => {
         // the edge of a keeper's floor holds everybody, thin as it is
         if (Rooms.defs[World.at(ax, az)?.tpl]?.kind === 'lair' && [0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 1].some(k => World.walk(lerp(ax, bx, k), lerp(az, bz, k), ay) > -0.17)) way[a * 8 + e] = -1;
         else
-        way[a * 8 + e] = (a < V.N && V.rim[a]) || push((ax + bx) / 2, (az + bz) / 2, (ay + by) / 2, by < ay - 0.3 ? 1 : false) <= 0.18 ? 1 : -1;
+        way[a * 8 + e] = push((ax + bx) / 2, (az + bz) / 2, (ay + by) / 2, by < ay - 0.3 ? 1 : false) <= 0.18 ? 1 : -1;
       }
       return way[a * 8 + e] < 0;
     },
@@ -101,7 +101,7 @@ const field = (V, from, S, easy = 9) => {
       const steep = abs(V.y[n] - V.y[m]) / l;
       if (!V.fall[e] && steep < easy && !S.wall(m, e & 7, n)) come(m, l * (1 + 14 * max(0, steep - 0.7)));
     }
-    for (const [a, b] of V.extra || []) if (b === n) come(a, 6);
+    for (const a of V.lead.get(n) || []) come(a, 6);
   }
   return { cost, next };
 };
@@ -114,7 +114,7 @@ const reach = (V, S, from) => {
       const m = V.to[n * 8 + e];
       if (m >= 0 && !V.fall[n * 8 + e] && !on[m] && S.shut[m] !== 1 && !S.wall(n, e, m)) (on[m] = 1), Q.push(m);
     }
-    for (const [a, b] of V.extra || []) if (a === n && !on[b]) (on[b] = 1), Q.push(b);
+    for (const b of V.leads.get(n) || []) if (!on[b]) (on[b] = 1), Q.push(b);
   }
   return { on, Q };
 };
@@ -202,7 +202,7 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
       const V0 = new Survey(F), J0 = V0.judge(), asked = p => p.r && J0.foot[V0.near(p.x, p.z, p.y)]; // what the plan promises can be walked to
       // the survey knows the plan; what counts here is the ground that was really built, with whatever the rooms have made of it
       const V = new Survey(F, 0.5);
-      for (let n = 0; n < V.N; n++) if (!V.rim[n] && V.y[n] === V.y[n]) {
+      for (let n = 0; n < V.N; n++) if (V.y[n] === V.y[n]) {
         const [x, z] = V.spot(n);
         if (World.sq.has(sqKey(floor(x / 16), floor(z / 16)))) V.y[n] = World.land(x, z);
       }
@@ -214,7 +214,16 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
       V.P = { land: (x, z) => World.land(x, z) };
       V.G = null;
       V.links();
-      const J = V.judge(), S = map(V), open_ = n => (S.shut[n] === 1 ? nearest(V, S, (([x, z, y]) => ({ x, z, y }))(V.spot(n))) : n), extra = (V.extra = (V.extra || []).map(e => e.map((n, i) => { const m = open_(n); if (m < 0 && ENV.WHY > 1) console.log('shut ladder end', F.rec.k, F.cell, V.spot(n).map(v => v.toFixed(1)).join()); return m; })).filter(e => e[0] >= 0 && e[1] >= 0)), /* one stands beside a ladder, not in it */ gate = nearest(V, S, F.gate), R0 = new Chance(F.rec.s), any = [], ladder = new Set(extra.map(e => key(...e)));
+      const J = V.judge(), S = map(V), open_ = n => (S.shut[n] === 1 ? nearest(V, S, (([x, z, y]) => ({ x, z, y }))(V.spot(n))) : n), extra = (V.extra = (V.extra || []).filter((_, i) => i % 2 === 0).flatMap(([a, b]) => {
+        // one takes a ladder from wherever one stands close enough to it, not from within it
+        const [lo, hi] = V.y[a] < V.y[b] ? [a, b] : [b, a], by = (n, dy) => {
+          const [x, z, y] = V.spot(n), l = [];
+          for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let m = V.cell(x + i * V.q, z + j * V.q); m >= 0; m = V.next[m]) if (S.shut[m] !== 1 && hypot(i, j) * V.q < 1.15 && abs(V.y[m] - y) < dy) l.push([hypot(i, j), m]);
+          return l.sort((p, q) => p[0] - q[0]).map(q => q[1]);
+        }, F0 = by(lo, 1.3), T0 = by(hi, 0.8);
+        if (!F0.length || !T0.length) return ENV.WHY > 1 && console.log('shut ladder end', F.rec.k, F.cell, V.spot(lo).map(v => v.toFixed(1)).join(), F0.length, V.spot(hi).map(v => v.toFixed(1)).join(), T0.length), [];
+        return F0.map(n => [n, T0[0]]).concat(T0.flatMap(n => F0.map(m => [n, m])));
+      })), _ = [['leads', 0, 1], ['lead', 1, 0]].forEach(([k, i, j]) => extra.reduce((M, e) => M.set(e[i], (M.get(e[i]) || []).concat(e[j])), (V[k] = new Map()))), gate = nearest(V, S, F.gate), R0 = new Chance(F.rec.s), any = [], ladder = new Set(extra.map(e => key(...e)));
       let home = gate < 0 ? null : field(V, gate, S), stroll = gate < 0 ? null : field(V, gate, S, 0.85);
       if (gate < 0) {
         r.shut.push(`${1000 + s * 7}:${F.cell} ${F.rec.k} the way in MAIN`);

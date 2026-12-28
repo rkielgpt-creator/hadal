@@ -275,6 +275,8 @@ function* buildNode(realm, id) {
     };
   for (const p of puts) {
     p.gy = foot(p);
+    // nothing stands in a stair, on a bridge, or where one gets on and off a ladder
+    if (open && p.block && p.role !== 'giant' && site.F.barred(p)) continue;
     // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
     const key = p.m + (p.role === 'spire' ? '~' : p.role === 'giant' ? '^' : '');
     if (!groups.has(key)) groups.set(key, []);
