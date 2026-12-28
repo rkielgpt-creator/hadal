@@ -280,7 +280,8 @@ function* buildNode(realm, id) {
     // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
     const key = p.m + (p.role === 'spire' ? '~' : p.role === 'giant' ? '^' : '');
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(p);
+    // the giants of open country are drawn by themselves, whether their land stands or not (world/distance.js)
+    if (!open || p.role !== 'giant') groups.get(key).push(p);
     if (p.block)
       for (const b of p.block) {
         const s = [cm(b[0]), cm(b[1]), cm(b[2])];

@@ -27,6 +27,7 @@ const Habits = {
   // whom he is dealing with: the one that strikes, or the nearest
   whom(p) {
     if (G.token && !G.token.dead) return G.token;
+    if (G.bossF && !G.bossF.dead) return G.bossF;
     let b = null, d = 9;
     for (const f of Troupe.all) if (!f.dead && dist2(f.pos, p.pos) < d) (d = dist2(f.pos, p.pos)), (b = f);
     return b;

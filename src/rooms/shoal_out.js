@@ -464,6 +464,19 @@ Rooms.add('shoal.past', {
   // up out of the arena, past the jaw, and the first sight of how far it goes on
   build(c) {
     const v = c.out ? c.out.yaw : 0;
+    if (c.wide) {
+      // In open country it is a bare table high over the shallows, and her bones stand where they belong (forms_shoal.js). Nothing on it takes from the view
+      const X = (a, d) => [sin(v + a) * d, cos(v + a) * d];
+      for (const s of [-1, 1]) c.place('saint', sin(v) * c.r * 0.8 + cos(v) * s * 5.6, cos(v) * c.r * 0.8 - sin(v) * s * 5.6, { yaw: v + PI - s * 0.7, s: 1.05 });
+      c.beacon(...X(-0.95, 3.35)); // a few steps before whoever comes to himself here (G.followCurrent)
+      c.sign('shoal.past', ...X(0.62, c.r * 0.5), v + PI);
+      c.place('ship', ...X(0.5, 58), { s: 1.9, y: 27, yaw: v + 1.3, lean: 0.12, air: true, solid: false });
+      c.place('ship', ...X(-0.62, 74), { s: 1.6, y: 30, yaw: v - 0.7, roll: 0.1, air: true, solid: false });
+      c.pave(sin(c.in.yaw) * c.r, cos(c.in.yaw) * c.r, 0, 0, 1.7);
+      c.pave(0, 0, sin(v) * c.r, cos(v) * c.r, 2);
+      c.clear(0, 0, 4);
+      return;
+    }
     c.open(v + 0.75, 1.5);
     c.open(v - 0.85, 1.3);
     c.floor(-0.5, 4.5, 2.4, sin(v) * c.r * 0.62, cos(v) * c.r * 0.62);

@@ -180,7 +180,7 @@ class Wilds extends Dresser {
   }
   // the giants of this piece of country that stand on this place's land
   giants() {
-    for (const g of this.site.F.giants) if (this.lat.mine(g.x, g.z)) (this.put({ ...g.e, far: undefined }, g.x, g.z, g.yaw, { s: g.s, lean: g.lean, roll: g.roll, y: g.y, abs: true, role: 'giant', src: 'giant' }).keep = true);
+    for (const g of this.site.F.giants) if (this.lat.mine(g.x, g.z)) (this.put({ ...g.e, far: undefined }, g.x, g.z, g.yaw, { s: g.s, lean: g.lean, roll: g.roll, y: g.y, solid: g.air ? false : undefined, abs: true, role: 'giant', src: 'giant' }).keep = true);
   }
   static along(P, x, z) {
     let b = 1e9, d = [0, 1];

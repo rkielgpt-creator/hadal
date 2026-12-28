@@ -748,6 +748,7 @@ class Dresser {
         a = R0.rnd(TAU),
         d = n.r * R0.rnd(0.4, 1.7),
         y = R0.of(e.y || [22, 38]);
+      if (site.F && site.F.seen(site.wx(sin(a) * d, cos(a) * d), site.wz(sin(a) * d, cos(a) * d))) continue;
       this.put(e, site.wx(sin(a) * d, cos(a) * d), site.wz(sin(a) * d, cos(a) * d), R0.rnd(TAU), {
         s: R0.of(e.s),
         lean: R0.rnd(-0.06, 0.06),

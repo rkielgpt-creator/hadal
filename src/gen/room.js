@@ -46,11 +46,11 @@ class Exit {
 
 // The terrain worker deliberately has no creatures or renderer. Never consult the
 // live Bestiary while building a room. Even one extra random draw moves the walls.
-const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, penitent: 3, fencer: 3, hollow: 4, hermit: 4, caulker: 2, buoyman: 3 };
+const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, penitent: 3, fencer: 3, hollow: 4, hermit: 4, caulker: 2, buoyman: 3, vigil: 3 };
 // Creatures invented after people had saved worlds. They never touch the draws that lay out a room (see foes()): add every new ordinary creature here.
-const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1, penitent: 1, fencer: 1, caulker: 1, buoyman: 1 };
+const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1, penitent: 1, fencer: 1, caulker: 1, buoyman: 1, vigil: 1 };
 // who can be met on a narrow floor high up, and how gladly
-const ALOFT = { chorister: 1.6, hollow: 1.2, fencer: 1, hound: 0.4, penitent: 0.5, caulker: 2.6, buoyman: 2.2 };
+const ALOFT = { chorister: 1.6, hollow: 1.2, fencer: 1, hound: 0.4, penitent: 0.5, caulker: 2.6, buoyman: 2.2, vigil: 0.7 };
 class RoomCtx {
   constructor(realm, n) {
     this.realm = realm;
@@ -60,6 +60,7 @@ class RoomCtx {
     this.R0 = new Chance(gmix(n.seed, 3));
     this.r = n.r;
     this.level = n.y;
+    this.wide = n.form !== undefined; // it lies in open country
     this.hurt = n.hurt || 0;
     this.rest = !!n.rest;
     this.budget = n.cost || 0;

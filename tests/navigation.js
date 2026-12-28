@@ -63,6 +63,7 @@ const chart = () => Chart.data('shoal');
 const open = (D, o) => D.open.some(q => q.x === o.ex && q.z === o.ez);
 const hasRoom = (D, n) => D.rooms.some(r => r.id === n.id && r.x === n.x && r.z === n.z);
 
+Regions.defs.shoal.land = false; // the old string of rooms with its forks, as in a descent begun before there was open country
 await boot();
 Work.ms = 100;
 UI.start(true, 0);

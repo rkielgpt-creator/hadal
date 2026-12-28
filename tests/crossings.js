@@ -2,6 +2,7 @@
 // CROSSING_SEED=168 BEARING=1 node tools/dry.mjs tests/crossings.js
 // A moving collision probe with the hero's radius. No ability, AI or combat
 // can distort the measurement. The world, door choices and streaming are live.
+if (ENV.OLD) Regions.defs.shoal.land = false; // the old string of rooms
 const seed = Number(ENV.CROSSING_SEED ?? 112), pickIndex = Number(ENV.BEARING ?? 0);
 World.dice = () => seed;
 await boot();
@@ -31,6 +32,7 @@ const stream = async a => {
 };
 const valid = (x, z) => {
   if (World.walk(x, z) > -r * 0.5) return false;
+  World.ref = World.height(x, z);
   const [a, b] = World.collide(x, z, r, G.zMin, G.zMax);
   return abs(a - x) + abs(b - z) < 1e-5 && Number.isFinite(World.height(x, z));
 };
@@ -107,7 +109,7 @@ async function walkTo(goal, radius = 1) {
   }
 }
 function probe(n, door) {
-  const line = [[door.x, door.z], ...Realm.line(n)];
+  const line = [[door.x, door.z], ...(n.form === undefined ? Realm.line(n) : World.realm.forms[n.form].links[0].parts[0].slice(0, -2))];
   let worstWalk = -100, worstRise = 0, whereWalk, whereRise, last, blocked;
   for (let k = 1; k < line.length; k++) {
     const a = line[k - 1], b = line[k], steps = max(1, Math.ceil(near(a, b) / 0.15));
@@ -169,7 +171,7 @@ async function links(n) {
 const landing = here(), base = World.nodes[0], door = base.doors[0], first = World.nodes[1];
 need(World.realm.seed === seed, 'unpinned seed');
 await stream(landing);
-need(World.shut(base) && Shoal.jaw.closed && !valid(door.ex, door.ez), 'unearned crossing');
+need(World.shut(base) && Shoal.jaw.closed && (World.realm.v === 2 || !valid(door.ex, door.ez)), 'unearned crossing');
 need(!findPath(landing, [0, 95], 1.2, true), 'back door to the arena');
 stats.seals++;
 // Occupy the far side of the same seam as if the keeper had fallen.
@@ -187,7 +189,17 @@ console.log('authored seam ok');
 delete G.slain.ondrel;
 Shoal.ondrel.dead = false;
 Shoal.bounds();
-const stair = await links(first);
+let stair;
+if (World.realm.v === 2) {
+  // open country is walked by tests/country_walk.js. Here: the interchange at its end
+  const M = World.realm;
+  while (M.front()) need(M.decide(...M.front()), 'no way on');
+  stair = M.nodes.find(n => n.tpl === 'shoal.stair');
+  const a = stair.way.b[2], q = [stair.x - sin(a) * stair.r * 0.6, 0, stair.z - cos(a) * stair.r * 0.6];
+  await World.settle(q, false);
+  G.put({ p: [q[0], World.land(q[0], q[2]), q[2]], yaw: a });
+  await stream(here());
+} else stair = await links(first);
 need(stair.tpl === 'shoal.stair', 'did not reach stair');
 for (const region of ['home', 'parish', 'kelp']) {
   label = 'stair -> ' + region;

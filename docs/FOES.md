@@ -195,7 +195,7 @@ It says so on the bus: `lifts` and `kicks` when it begins, `hurled` when the thi
 
 Over some rooms hangs something heavy that the hero can bring down (`src/game/loads.js`). A creature needs nothing for it: small ones are flattened (`src/foes/pressed.js`), big ones thrown aside and left open. Two things it can be asked to do, by anybody:
 
-- `f.gape(p, seconds)`: it stops where it is and looks up at `p`. A `Beast` that has a head should turn it to `this.up`, as `hound.js` does.
+- `f.gape(p, seconds)`: it stops where it is and looks up at `p`. A `Beast` that has a head should turn it to `this.gapeAt`, as `hound.js` does.
 - `f.within = dt => true`: it is inside something. It neither thinks, moves nor is seen until `f.within` is `null` again.
 
 `REGION=kelp node tools/dry.mjs tests/loads.js --seed 112` drops one region's load on it and on others.
