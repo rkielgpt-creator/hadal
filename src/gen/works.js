@@ -563,6 +563,7 @@ class Works {
     while (all < round - PI) all += TAU;
     const da = (all / n) * o.turn, r0 = 0.16;
     J.at = [x, z, h0 + o.y0, h0 + o.y1];
+    J.d.wind = 1; // the hunt has its own way up such a stair (world/chase.js)
     (this.winds = this.winds || []).push({ x, z, r: o.r, a: a0, da, n, y0: h0 + o.y0, y1: h0 + o.y1 });
     J.treads = [];
     J.t = 0.16;

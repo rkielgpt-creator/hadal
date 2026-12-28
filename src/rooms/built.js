@@ -11,8 +11,12 @@ const BUILT = {
     if (ruin < 0.55) c.slab(x, z, [w + 0.35, d + 0.35], h, { kind: 'auto', yaw, rail: o.rail === undefined ? 0.45 : o.rail, posts: false });
     if (ruin < 0.55) {
       const e = at(side * (w + 1.5), 0);
-      if (o.stair !== false && c.chance(0.5)) c.stairs([...at(side * (w + 1.45), -side * 0 - d * 0.2 + h / 1.45), 0], [...at(side * (w + 1.45), -d * 0.2 - h / 1.45 + 0.6), h], 0.95, { kind: 'auto', at: [x, z] });
-      else c.ladder(...at(side * (w + 0.95), c.rnd(-0.4, 0.4) * d), yaw - (side * PI) / 2, 0, h, { up: c.chance(0.75) });
+      if (o.stair !== false && c.chance(0.5)) {
+        // along the wall, and from its head a landing leads over to the roof
+        const top = max(1 - d, -d * 0.2 - h / 1.45 + 0.6);
+        c.stairs([...at(side * (w + 1.45), top + (2 * h) / 1.45 - 0.6), 0], [...at(side * (w + 1.45), top), h], 0.95, { kind: 'auto', at: [x, z] });
+        c.slab(...at(side * (w + 1.15), top - 0.7), [1.25, 0.95], h, { kind: 'auto', at: [x, z], yaw, rail: 0.5 });
+      } else c.ladder(...at(side * (w + 0.95), c.rnd(-0.4, 0.4) * d), yaw - (side * PI) / 2, 0, h); // never drawn up: there is no other way to that roof
       return { h, e, at };
     }
     return { h, at };
@@ -23,7 +27,7 @@ Rooms.add('any.tower', {
   region: '*', kind: 'spot', name: '', r: [6.4, 13], weight: 1, foes: [1.6, 5], built: true,
   build(c) {
     const l = c.lie(), a = l.rise > 2 ? l.high : c.rnd(TAU), R = min(4.7, c.rnd(3.3, 4.4), c.r * 0.55), n = c.pick([2, 2, 3]), h = c.rnd(5, 6), d = max(0, c.r - R - 2.4) * c.rnd(0.2, 0.8), x = sin(a) * d, z = cos(a) * d, to = atan2(c.in.x - x, c.in.z - z);
-    c.tower(x, z, R, 0, n, { kind: 'auto', h, doors: [[0, to], [c.int(1, n - 1), to + c.rnd(-1.4, 1.4)]], ruin: c.chance(0.5) ? c.rnd(0.3, 0.9) : 0, open: c.chance(0.4) ? [n - 1] : [], top: c.rnd(0.4, 0.8) });
+    c.tower(x, z, R, 0, n, { kind: 'auto', h, doors: [[0, to], [c.int(1, n - 1), to + c.rnd(-1.4, 1.4)]], ruin: c.chance(0.5) ? c.rnd(0.3, 0.9) : 0, open: c.chance(0.4) ? [n - 1] : [], top: c.rnd(0.4, 0.8), stair: to + PI + c.rnd(-0.6, 0.6) }); // the stair on the far side from the door, and what lies up there not in it
     c.focus(x, z);
     const e = c.entry('lamp');
     if (e) c.stand(e, x + sin(to + 0.5) * (R + 1.3), z + cos(to + 0.5) * (R + 1.3), to + PI, { role: 'lamp' });
@@ -101,7 +105,8 @@ Rooms.add('any.loft', {
       if (!last) c.ladder(x + sin(a) * (r + 0.55), z + cos(a) * (r + 0.55), a + PI, 0, y);
       else {
         const u = atan2(x - last.x, z - last.z), l = hypot(x - last.x, z - last.z);
-        if ((y - last.y) / max(0.5, l - r - last.r + 1.2) < 0.72) c.stairs([last.x + sin(u) * (last.r - 0.5), last.z + cos(u) * (last.r - 0.5), last.y], [x - sin(u) * (r - 0.5), z - cos(u) * (r - 0.5), y], 0.85, { kind: 'auto' });
+        // not through what stands in the middle
+        if ((y - last.y) / max(0.5, l - r - last.r + 1.2) < 0.72 && (!e || hypot(x + last.x, z + last.z) / 2 > e.r * 1.15 + 1.3)) c.stairs([last.x + sin(u) * (last.r - 0.5), last.z + cos(u) * (last.r - 0.5), last.y], [x - sin(u) * (r - 0.5), z - cos(u) * (r - 0.5), y], 0.85, { kind: 'auto' });
         else c.ladder(x - sin(u) * (r + 0.5), z - cos(u) * (r + 0.5), u, last.y, y);
       }
       last = { x, z, y, r };
