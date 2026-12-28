@@ -784,6 +784,27 @@ class Walker extends Creature {
     P[G.hd.o + 2] += 0.28 * w(8.1, 1.2) * k;
     P[G.hip.o + 1] -= (0.04 + 0.03 * w(9.1, 0)) * k;
   }
+  // crouched to jump; in the air, one knee up, arms out; and the landing, which goes into its knees and its back
+  leapt(P) {
+    const G = GROUPS, a = this.fly, q = max(this.coil * 0.9, this.landK);
+    P[G.hip.o + 1] -= 0.3 * q;
+    P[G.hip.o + 2] -= 0.06 * q;
+    P[G.ch.o] += 0.62 * q - 0.1 * a;
+    P[G.hd.o] -= 0.5 * q;
+    for (const [k, s] of [['rh', -1], ['lh', 1]]) {
+      const o = G[k].o;
+      P[o] += s * (0.14 * q + 0.2 * a);
+      P[o + 1] += 0.1 * this.coil + 0.42 * a - 0.1 * this.landK;
+      P[o + 2] -= 0.38 * this.coil + 0.12 * a;
+    }
+    if (a < 0.03) return;
+    P[G.air.o] = max(P[G.air.o], a);
+    const to = (k, v) => v.forEach((n, i) => (P[G[k].o + i] = lerp(P[G[k].o + i], n, a)));
+    to('lf', [0.15, 0.4, 0.2]);
+    to('rf', [-0.16, 0.14, -0.26]);
+    P[G.lfR.o + 1] = lerp(P[G.lfR.o + 1], 0.35, a);
+    P[G.rfR.o + 1] = lerp(P[G.rfR.o + 1], 0.9, a);
+  }
   // where it is looking, or null
   look() {
     const S = this.state,
@@ -791,7 +812,9 @@ class Walker extends Creature {
     if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down' || this.wild > 0.3) return null;
     if (this.up) return this.up;
     if (this.roused) return [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
-    if (S === 'wary' && this.mind.at) return [this.mind.at[0], this.mind.at[1] + 1.4, this.mind.at[2]];
+    if (this.prey) return G.headOf(this.prey);
+    // (the eyes go there before the feet stop)
+    if ((S === 'wary' || (S === 'calm' && this.mind.alert > 0.1)) && this.mind.at) return [this.mind.at[0], this.mind.at[1] + 1.4, this.mind.at[2]];
     // alone: the eyes go somewhere, stay, and go somewhere else
     if (!this.eyes || (this.eyeT -= this.dt) < 0) {
       this.eyeT = rnd(0.8, 4);
@@ -917,7 +940,7 @@ class Walker extends Creature {
     this.rv[0] = far ? 0 : damp(this.rv[0], (this.pos[0] - was[0]) / dt, 24, dt);
     this.rv[1] = far ? 0 : damp(this.rv[1], (this.pos[2] - was[2]) / dt, 24, dt);
     vcopy(was, this.pos);
-    this.mood = damp(this.mood, this.roused && !this.dead ? 1 : 0, 3.2, dt);
+    this.mood = damp(this.mood, (this.roused || this.prey) && !this.dead ? 1 : 0, 3.2, dt);
     this.weary = damp(this.weary, max(sat(1 - this.mind.breath / 45) * 0.8, sat(0.4 - this.hp / this.maxHp) * 1.6), 1.2, dt);
     // (lerp, written out: in a function of this length it is not taken in, and every channel's three numbers and its answer went on the heap)
     const ea = this.ease,
@@ -970,6 +993,7 @@ class Walker extends Creature {
     this.wild = damp(this.wild || 0, this.panic > 0 && S === 'fight' && !m ? 1 : 0, 9, dt);
     if (this.wild > 0.02) this.ablaze(P, this.wild);
     if (this.over) this.over(P, dt); // last word on the pose for the creature itself
+    if (this.coil > 0.01 || this.fly > 0.01 || this.landK > 0.01) this.leapt(P);
     if (this.armful) this.armful.pose(P); // but for the hand that takes something up (hurl.js)
     this.blend.apply(P, dt);
     // follow-through

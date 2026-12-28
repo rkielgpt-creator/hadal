@@ -53,15 +53,17 @@ Object.assign(G, {
       this.mode = 'away';
       this.clearStage();
       this.openStage(id);
-      if (o.beacon && this.lit[o.beacon]?.region === id) o.node = this.lit[o.beacon].node;
+      const light = this.lit[o.beacon], far = light?.region === id && light.unseen; // he knows of it, and was never there
+      if (light?.region === id) o.node = far ? await this.seek(id, far) : light.node;
       else o.beacon = null;
       await App.ground(id, o); // packs and floor
       this.setPieces();
       if (o.script && this.script.load) this.script.load(o.script);
       // Taking a current kindles the landing light. Dying or leaving without
       // noticing it must never put us back in a different region's coordinates.
-      if (o.land) {
+      if (o.land || far) {
         const b = this.beacons.find(b => b.node === (o.node ?? 0));
+        if (far) o.beacon = null;
         if (b) {
           b.on = b.k = 1;
           this.keep(b);
@@ -123,7 +125,7 @@ Object.assign(G, {
   async toBeacon(id) {
     const b = this.lit[id];
     if (!b || this.moving) return false;
-    if (b.region !== this.region) return this.travel(b.region, { beacon: id });
+    if (b.region !== this.region || b.unseen) return this.travel(b.region, { beacon: id });
     this.moving = true;
     this.frame(true);
     UI.fade(1, 600);
