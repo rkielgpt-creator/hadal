@@ -212,6 +212,19 @@ const WICK_BOOK = {
       ],
     },
     {
+      id: 'buoyman',
+      name: 'Cork Saviour',
+      know: 'seen.buoyman',
+      text: [
+        [
+          'When a ship was sinking, he used to fire a rope out to it with a little brass gun, and bring people home along the rope, one at a time. He wore a jacket made of cork, so that he would float. On the night the sea went up, he floated. He’s still tied to the ground by one rope, and he’s still trying to save people. He has just seen you.',
+        ],
+        [
+          'How to fight him: roll when the gun goes off. If the rope catches you, he’ll pull you over to him, and you’ll fall if you break free halfway. Cut the rope he’s tied to and he’ll shoot up into the air, then come down hard where you were standing. Every float you burst brings him lower. His boots are the only heavy thing about him, so think before you take them.',
+        ],
+      ],
+    },
+    {
       id: 'mourner',
       name: 'Stilt Mourner',
       know: 'seen.mourner',

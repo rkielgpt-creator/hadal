@@ -121,7 +121,7 @@ for (const region of ENV.ONLY ? [ENV.ONLY] : ['parish', 'kelp', 'vents']) {
     check(!(p.body.swordFree && p.body.swordFree.k === 1), 'the anchor stayed away');
     step(330);
     check(a.state === 'fight' && b.state === 'fight' && !a.astray && World.walk(a.pos[0], a.pos[2]) < 0.3, `${name} did not get up: ${a.state} ${b.state} ${a.astray}`);
-    check(abs(a.pos[1] - World.height(a.pos[0], a.pos[2])) < 0.1, name + ' floats');
+    check(a.floats || abs(a.pos[1] - World.height(a.pos[0], a.pos[2])) < 0.1, name + ' floats');
     // it digs its heels in now
     check(!Flail.can(a) || G.time > a.braced, name + ' is not braced');
     out[name] = high.toFixed(2);
