@@ -288,7 +288,7 @@ const World = {
         dz = z - s[1],
         m = s[2] + r,
         q = dx * dx + dz * dz;
-      if (q < m * m && q > 1e-6 && !(s.lo !== undefined && (y >= s.top - 0.3 || y + H <= s.lo))) {
+      if (q < m * m && q > 1e-6 && !(s.lo !== undefined && (y >= s.top - (s.post || 0) || y + H <= s.lo))) {
         const l = sqrt(q),
           // what hangs at the height of his head, over ground that rises to it, he only ever meets when he is under it already: it eases him aside
           k = s.lo > y + 0.8 ? min(m, l + 0.07) : m;
@@ -312,7 +312,7 @@ const World = {
             dz = z - s[1],
             m = s[2] + r,
             q = dx * dx + dz * dz;
-          if (q < m * m && q > 1e-6 && !(s.lo !== undefined && (y >= s.top - 0.3 || s.lo > y + 0.8))) {
+          if (q < m * m && q > 1e-6 && !(s.lo !== undefined && (y >= s.top - (s.post || 0) || s.lo > y + 0.8))) {
             const k = m / sqrt(q);
             x = s[0] + dx * k;
             z = s[1] + dz * k;
