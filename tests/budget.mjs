@@ -22,7 +22,7 @@ const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(im
 const want = A.length ? A : ['shoal', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
 // limits for tier 1: [what, the most its mean may be, the most any picture may be]
-const LIMITS = JSON.parse(fs.readFileSync(path.join(base, 'tests/budget.json'), 'utf8'));
+const here = path.dirname(fileURLToPath(import.meta.url)), LIMITS = JSON.parse(fs.readFileSync(path.join(here, 'budget.json'), 'utf8'));
 const { chromium, webkit } = createRequire(wk ? '/tmp/wk/x.js' : import.meta.url)('playwright');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
 const server = http.createServer((q, r) => {
@@ -65,7 +65,7 @@ for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} $
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
 // every way a program was drawn with, against the list that is gone through behind the title
-{
+if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
   const file = path.join(base, 'src/core/warm_list.js'), had = fs.readFileSync(file, 'utf8').split('\n').filter(l => l.startsWith('  [')).map(l => l.trim().replace(/,$/, '')), cold = [...seen].filter(c => !had.includes(c));
   if (warm) {
     const all = [...new Set([...had, ...seen])].sort();
@@ -117,6 +117,7 @@ async function BUDGET(o) {
   initGL = cv => {
     const ok = real(cv);
     for (const k of DRAWS) gl[k] = (...a) => combo(k, a);
+    if (caps.multi) caps.multi.multiDrawElementsWEBGL = () => combo('drawElements');
     if (caps.dbi) { const m = caps.dbi.colorMaskiOES; caps.dbi.colorMaskiOES = function (i, ...a) { if (i === 1) cur.mask1 = a[0] ? 0 : 1; return m.call(caps.dbi, i, ...a); }; }
     // what every framebuffer carries: [width, height, bytes of colour a pixel, bytes of depth]
     const B = { [gl.RGBA32F]: 16, [gl.RGBA16F]: 8, [gl.R8]: 1, [gl.RG8]: 2, [gl.R16F]: 2, [gl.DEPTH_COMPONENT16]: 2 }, b = f => B[f] || 4;
@@ -217,6 +218,7 @@ async function BUDGET(o) {
       was[k] = Object.hasOwn(gl, k) ? gl[k] : null;
       const drawn = DRAWS.includes(k);
       gl[k] = function (...a) {
+        if (drawn && Program.flush) Program.flush();
         calls++;
         if (o.who) blame('calls', 1, k + ' ' + line());
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
@@ -231,6 +233,8 @@ async function BUDGET(o) {
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
     }
+    const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
+    if (many) caps.multi.multiDrawElementsWEBGL = () => { calls++; if (o.who) blame('calls', 1, 'multiDraw ' + line()); if (open) open.drawn ||= Program.cur.name; combo('drawElements'); };
     const mo = new MutationObserver(l => (dom += l.length));
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     const names = {};
@@ -245,6 +249,7 @@ async function BUDGET(o) {
       calls = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
+    if (many) caps.multi.multiDrawElementsWEBGL = many;
     for (const k in was) was[k] ? (gl[k] = was[k]) : delete gl[k];
     for (const k in S) row[k] = [S[k][0] / Math.min(N, 300), S[k][1]];
     if (o.who) row.who = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, k === 'calls' ? 40 : 14).map(([id, n]) => [Math.round((n / Math.min(N, 300)) * 10) / 10, id])]));

@@ -527,8 +527,9 @@ Object.assign(UI, {
         F.pick([
           'fps',
           'Frame rate',
-          'Cool draws half as many pictures a second. The phone stays cooler and the battery lasts longer.',
+          'Automatic takes the smooth rate where this device can hold it, and an even cool one where not. Cool draws half as many pictures: the phone stays cooler and the battery lasts longer.',
           [
+            [1, 'Automatic', App.want === 1 ? `now ${App.fps}` : ''],
             [60, 'Smooth', String(App.hz ? round(App.hz / App.per(60)) : 60)],
             [30, 'Cool', String(App.hz ? round(App.hz / App.per(30)) : 30)],
             // only where the screen has more to give
