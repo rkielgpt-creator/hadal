@@ -14,7 +14,7 @@ const Reaches = {
     if (!World.node || World.node.form !== q.form || (q.wait -= raw) < 0) return void (this.next = null);
     if (G.mode !== 'play' || G.combat || G.cut || G.cine || G.player.dead || Story.busy || UI.placeTime > 0 || UI.S || Layer.top) return;
     this.next = null;
-    UI.place(q.name, Regions.get(G.region).name);
+    UI.place(q.name, Clime.name()); // over the name of the landscape it lies in
   },
 };
 Bus.on('room', d => Reaches.entered(d));

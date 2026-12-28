@@ -23,6 +23,7 @@ class PlotLat {
     const N = this.w * this.d;
     if (!(this.w > 0 && this.d > 0 && this.w <= 1023 && this.d <= 1023)) throw new RangeError('Invalid bounds for place ' + n.id);
     this.patch = M.terra.patch(x0, z0, x0 + this.w * CELL, z0 + this.d * CELL, site.F);
+    this.march = new Marches(M, x0, z0, x0 + this.w * CELL, z0 + this.d * CELL); // which landscape each point belongs to
     this.h = new Float32Array(N).fill(NaN);
     this.O = new Float32Array(N).fill(1);
     this.by = new Int16Array(N).fill(-1);
@@ -48,7 +49,7 @@ class PlotLat {
     return c === site.P;
   }
   *fill() {
-    const { site, w, d, x0, z0, h, F, room, path, foot, shore, by, own } = this, n = site.n, T = site.T, fl = T.floor, sea = site.current, poly = n.hull.poly, N = w * d, made = this.patch.base, mouth = n.kind === 'lair' ? new Float32Array(N).fill(99) : null; // the one gap in the edge of a keeper's floor, as wide as his gate
+    const { site, w, d, x0, z0, h, F, room, path, foot, shore, by, own } = this, n = site.n, T = site.T, fl = T.floor, heave = new Heave(site.realm.id, T, this.march), sea = site.current, poly = n.hull.poly, N = w * d, made = this.patch.base, mouth = n.kind === 'lair' ? new Float32Array(N).fill(99) : null; // the one gap in the edge of a keeper's floor, as wide as his gate
     const tide = (this.tide = N <= 65536 ? new Float64Array(N * 3) : null);
     for (let j = 0; j < d; j++) {
       const z = z0 + j * CELL;
@@ -82,15 +83,15 @@ class PlotLat {
           }
         }
         // underfoot: slow swells, small unevenness, and hollows that hold water where the land is low
-        const n1 = gfbm(x * fl.freq, z * fl.freq, 3), n2 = gnoise(x * 0.62, z * 0.62);
+        const n1 = gfbm(x * fl.freq, z * fl.freq, 3), n2 = gnoise(x * 0.62, z * 0.62), G = heave.at(x, z);
         sea.sample(x, z);
         if (tide) (tide[o * 3] = sea.bed), (tide[o * 3 + 1] = sea.shelf), (tide[o * 3 + 2] = sea.ripple);
         F[o] = y;
         if (y > -0.4) {
           const low = (1 - smooth(0.1, 0.55, y)) * (1 - smooth(0.01, 0.4, bare)) * smooth(-0.6, 1.2, way);
-          y += (fl.amp * (n1 * 1.06 + n2 * 0.2) + sea.swell * (0.22 * sea.shelf - 0.19 * sea.bed + 0.013 * sea.ripple) * (y < 2 ? 1 : 0.4)) * (1 - 0.6 * smooth(0.5, -1.5, way)) * (1 - 0.7 * smooth(0, 0.8, bare));
-          if (fl.wet > 0 && low > 0) {
-            const p = gnoise(x * 0.17 + 31, z * 0.21 - 7) + 0.35 * gnoise(x * 0.5 + 3, z * 0.5), th = 0.72 - fl.wet * 1.25 - sea.bed * 0.36;
+          y += G.own * (1 - 0.8 * smooth(0.5, -1, way)) * (1 - smooth(0, 0.5, bare)) + (G.amp * (n1 * 1.06 + n2 * 0.2) + sea.swell * (0.22 * sea.shelf - 0.19 * sea.bed + 0.013 * sea.ripple) * (y < 2 ? 1 : 0.4)) * (1 - 0.6 * smooth(0.5, -1.5, way)) * (1 - 0.7 * smooth(0, 0.8, bare));
+          if (G.wet > 0 && low > 0) {
+            const p = gnoise(x * 0.17 + 31, z * 0.21 - 7) + 0.35 * gnoise(x * 0.5 + 3, z * 0.5), th = 0.72 - G.wet * 1.25 - sea.bed * 0.36;
             y -= smooth(th, th + 0.58, p) * low * (max(y, 0) + 0.095);
           }
         }
@@ -103,12 +104,12 @@ class PlotLat {
       if (j % 8 === 7) yield;
     }
     // faces of rock are rough
-    const rough = T.wall.rough * 0.5, g = h.slice();
+    const g = h.slice();
     for (let j = 1; j + 1 < d; j++)
       for (let i = 1; i + 1 < w; i++) {
         const o = j * w + i, a = abs(g[o + 1] - g[o - 1]), b = abs(g[o + w] - g[o - w]), s = max(a, b);
         if (!(s > 0.7) || g[o] < -1) continue;
-        h[o] += (gridge((x0 + i * CELL) * 0.45, (z0 + j * CELL) * 0.45, 2) - 0.42) * rough * smooth(0.95, 2.1, s) * 1.3;
+        h[o] += (gridge((x0 + i * CELL) * 0.45, (z0 + j * CELL) * 0.45, 2) - 0.42) * heave.at(x0 + i * CELL, z0 + j * CELL).rough * 0.5 * smooth(0.95, 2.1, s) * 1.3;
       }
     yield;
     // what stops a foot: steep faces and deep water; and where the land ends altogether

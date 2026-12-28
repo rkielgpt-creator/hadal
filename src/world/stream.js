@@ -235,7 +235,7 @@ Object.assign(World, {
       const m = Assets.all[n];
       if (m && m.lo && m.hi) z[n] = { lo: m.lo, hi: m.hi, w: round((m.k2 || m.k || 0) / 3) }; // w: triangles of its coarse version
     }
-    MESH_BOX = z;
+    MESH_BOX = { ...z, ...Climes.SIZES }; // those of the climes are known before they are loaded, and are the same for everybody
   },
   // builds what is near p now and waits for it (behind a fade). born: as for R.addTile; false is simply there
   async settle(p, born) {
@@ -281,7 +281,7 @@ Object.assign(World, {
     if (this.live.has(id)) return Promise.resolve();
     this.gone(id);
     const run = this.run,
-      j = Gen.build(this.realm, id, () => run === this.run).then(r => {
+      j = Promise.all([Gen.build(this.realm, id, () => run === this.run), Clime.ready(this.nodes[id])]).then(([r]) => {
         if (run !== this.run) return;
         return Work.add(this.raise(r, born, run), 0);
       });
@@ -294,7 +294,7 @@ Object.assign(World, {
     if (r.terr && r.terr.n) {
       const mesh = new Mesh(r.terr),
         c = [(mesh.lo[0] + mesh.hi[0]) / 2, (mesh.lo[1] + mesh.hi[1]) / 2, (mesh.lo[2] + mesh.hi[2]) / 2];
-      const T = this.realm.def.terrain || {};
+      const T = Climes.over(this.realm.id, Climes.under(this.realm, this.nodes[r.id])).terrain || {};
       statics.push({ name: 'ground', kind: 'terr', mesh, vao: null, m: m4(), c, rad: vdist(mesh.lo, mesh.hi) / 2, rock: T.rock || 'stone', coat: T.coat, em: 1 });
       bufs.push(mesh);
       yield;
@@ -640,6 +640,7 @@ Object.assign(World, {
       if (this.planning) return;
       c = this.realm.dawn(p[0], p[2], 54);
       if (c < 0 && this.aloft(p) > 0) c = this.realm.dawn(p[0], p[2], 54 + 130 * this.aloft(p));
+      if (c < 0) c = Clime.beckon(p); // …and the great sights from farther still
       if (c < 0) return;
       // a plan takes ten milliseconds and more: a little of it at a time, so that no picture has to wait
       const mine = (this.planning = Work.add(this.realm.lighten(c, this.hurt()), 1).then(() => 0, e => console.warn('the country ahead: ' + ((e && e.message) || e))).then(() => this.planning === mine && (this.planning = null)));
