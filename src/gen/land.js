@@ -5,7 +5,7 @@ const DEEP2 = -2.6, // the bed under black water
 
 // ───── shapes: how far a point is from the edge of one, negative inside
 // a round or drawn-out patch with an uneven edge
-class Blob {
+class Round {
   constructor(x, z, r, o = {}) {
     Object.assign(this, { x, z, r, a: 1, yaw: 0, wob: 0.14, f: 0.05, s: 0 }, o);
     this.co = cos(this.yaw);
@@ -76,7 +76,7 @@ class Level {
   }
 }
 // a road: points [x, z, y], level across, falling away steeply where it is cut into a slope or carried over one
-class Trail {
+class Track {
   constructor(pts, w, o = {}) {
     Object.assign(this, { pts, w, soft: 0 }, o);
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, len = 0;
@@ -112,7 +112,7 @@ class Trail {
   }
 }
 // wide steps going down one way, their edges winding. levels: [height, where it begins (metres along the slope)], lowest first
-class Steps {
+class Shelving {
   constructor(shape, yaw, levels, o = {}) {
     Object.assign(this, { shape, levels, wind: 7, f: 0.035, s: 0, run: 1.4, fade: 5, dx: sin(yaw), dz: cos(yaw), x: shape.x, z: shape.z }, o);
     const b = shape.bb, r = this.fade;
@@ -164,32 +164,32 @@ class Terra {
     this.L = L;
     this.realm = realm;
     this.current = realm.current || (realm.current = new Current(realm));
-    const r = new Chance(gmix(realm.seed, 1207)), T = realm.def.terrain || {};
+    const r = new Chance(gmix(realm.salt, 1207)), T = realm.def.terrain || {};
     this.o = [0, 0, 0, 0].map(() => r.rnd(-300, 300));
     this.T = {};
     for (const k in TERRAIN) this.T[k] = TERRAIN[k] && TERRAIN[k].constructor === Object ? { ...TERRAIN[k], ...T[k] } : T[k] === undefined ? TERRAIN[k] : T[k];
     this.T = { ...T, ...this.T };
     // how restless the ground of a cell is of itself
     this.C = L.cells.map(c => {
-      const q = new Chance(gmix(gmix(realm.seed, 1301), c.n));
+      const q = new Chance(gmix(gmix(realm.salt, 1301), c.n));
       return { x: c.x, z: c.z, y: c.y, deep: !!c.deep, amp: c.deep ? 0 : c.y < 1.5 ? q.rnd(0.3, 0.8) : q.rnd(1.4, 3.6), step: q.rnd(0.55, 1) };
     });
     this.ties = L.ties.filter(t => t.kind === 'strait' || t.kind === 'ridge').map(t => {
-      const e = Lay.edge(L, L.cells[t.a], L.cells[t.b]), m = max(2, e.len / 2 - (t.kind === 'ridge' ? 3 : -4)), q = new Chance(gmix(gmix(realm.seed, 1402), t.a * 64 + t.b));
+      const e = Lay.edge(L, L.cells[t.a], L.cells[t.b]), m = max(2, e.len / 2 - (t.kind === 'ridge' ? 3 : -4)), q = new Chance(gmix(gmix(realm.salt, 1402), t.a * 64 + t.b));
       return { t, water: t.kind === 'strait', x1: e.x - e.vx * m, z1: e.z - e.vz * m, x2: e.x + e.vx * m, z2: e.z + e.vz * m, w: t.kind === 'strait' ? q.rnd(5.5, 9.5) : q.rnd(1.6, 3), top: q.rnd(5, 9), s: q.rnd(200) };
     });
     this.passes = L.ties.filter(t => t.pass).map(t => this.pass(t));
   }
   // the road over a border, known to both sides: a saddle at the height of the tie, and the trail across it
   pass(t) {
-    const [x, z, yaw] = t.pass, u = sin(yaw), v = cos(yaw), n = 10, pts = [], q = new Chance(gmix(gmix(this.realm.seed, 1503), t.a * 64 + t.b)), bow = q.rnd(-2.4, 2.4);
+    const [x, z, yaw] = t.pass, u = sin(yaw), v = cos(yaw), n = 10, pts = [], q = new Chance(gmix(gmix(this.realm.salt, 1503), t.a * 64 + t.b)), bow = q.rnd(-2.4, 2.4);
     for (let i = 0; i <= n; i++) {
       const s = -t.far + (2 * t.far * i) / n, b = bow * sin((i / n) * TAU);
       pts.push([x + u * s + v * b, z + v * s - u * b, t.y]);
     }
-    const l = new Trail(pts, t.w), narrow = t.kind === 'strait' || t.kind === 'ridge';
+    const l = new Track(pts, t.w, { main: true, seed: gmix(gmix(this.realm.salt, 1504), t.a * 64 + t.b) }), narrow = t.kind === 'strait' || t.kind === 'ridge';
     l.tie = t;
-    l.saddle = new Level(new Blob(x, z, narrow ? q.rnd(5, 8) : q.rnd(9, 13), { a: q.rnd(1.1, 1.5), yaw, wob: 0.2, s: q.rnd(99) }), t.y, { run: 1.5 });
+    l.saddle = new Level(new Round(x, z, narrow ? q.rnd(5, 8) : q.rnd(9, 13), { a: q.rnd(1.1, 1.5), yaw, wob: 0.2, s: q.rnd(99) }), t.y, { run: 1.5 });
     const b = l.saddle.bb;
     l.bb = [min(l.bb[0], b[0]), min(l.bb[1], b[1]), max(l.bb[2], b[2]), max(l.bb[3], b[3])];
     return l;
@@ -217,7 +217,9 @@ class Patch {
     this.ties = T.ties.filter(t => hits([min(t.x1, t.x2) - 24, min(t.z1, t.z2) - 24, max(t.x1, t.x2) + 24, max(t.z1, t.z2) + 24], x0, z0, x1, z1));
     this.passes = T.passes.filter(p => hits(p.bb, x0, z0, x1, z1));
     this.ops = this.form ? form.ops.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
-    this.floor = 0; // the level of the country here, before roughness
+    // steps that were cut afterwards (Form.mend), and the main road, which they must not spoil
+    this.late = this.form ? form.mends.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
+    this.main = this.late.length ? form.ways.filter(o => o.main && hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
   }
   // how high the country lies, without the small roughness underfoot
   land(x, z) {
@@ -293,6 +295,20 @@ class Patch {
         h = lerp(low, h, smooth(0, run, e));
       }
       if (rim < 5) h = lerp(DEEP2, h, smooth(1.5, 5, rim));
+    }
+    if (this.late.length && c0 === this.cell) {
+      let g = h, on = false;
+      for (const l of this.late) {
+        const b = l.bb;
+        if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) (g = l.at(g, x, z)), (on = true);
+      }
+      if (on) {
+        for (const l of this.main) {
+          const b = l.bb;
+          if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) g = l.at(g, x, z);
+        }
+        h = lerp(h, g, smooth(0.5, 3, inner));
+      }
     }
     for (const p of this.passes) {
       const b = p.bb;

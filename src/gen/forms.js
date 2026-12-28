@@ -9,13 +9,14 @@
 //   F.road(a, b, {main, via, w})  F.bridge  F.stair  F.ladder  F.lift   between places, ports and points [x, z, y]
 //   F.deck(pts, o)  F.slab(x, z, r | [w, d], y, o)                floors above the land (docs/LEVELS.md)
 const Forms = Registry('form');
+const RIMS = { court: 6, open: 4, perch: 1.2 }; // level ground beyond the edge of a place, by its setting: closed in by houses, open, or on a height
 const DOOR_GAP = 0.78; // ways out of one place lie at least so far apart (radians, at a radius of 12 m)
 
 class Form {
   constructor(M, rec) {
     const L = M.lay, c = L.cells[rec.c];
     Object.assign(this, { M, L, rec, def: Forms.get(rec.k), cell: rec.c, X: c.x, Z: c.z, y: c.y, S: L.S, R: new Chance(rec.s), road_: c.road, id: M.id });
-    for (const k of ['ops', 'pads', 'places', 'links', 'decks', 'warn']) this[k] = [];
+    for (const k of ['ops', 'pads', 'places', 'links', 'decks', 'mends', 'warn']) this[k] = [];
     this.ports = L.ties.filter(t => t.pass && (t.a === c.n || t.b === c.n)).map(t => {
       const here = t.a === c.n ? -1 : 1, [x, z, a] = t.pass, o = L.cells[here < 0 ? t.b : t.a];
       return { port: true, x: x + sin(a) * t.far * here, z: z + cos(a) * t.far * here, y: t.y, yaw: here < 0 ? wrapA(a + PI) : a, w: t.w, tie: t, to: o.n, road: o.road, doors: [] };
@@ -29,6 +30,7 @@ class Form {
     this.co = cos(this.yaw);
     this.si = sin(this.yaw);
     for (const p of this.ports) [p.lx, p.lz] = this.local(p.x, p.z);
+    this.gate = this.in || this.out; // where one comes in, or at least out
     this.lo = min(...this.ports.map(p => p.y));
     this.hi = max(...this.ports.map(p => p.y));
     this.mains = c.road >= 0 ? M.slots.slice(c.slots[0], c.slots[0] + c.slots[1]).map((tpl, i) => ({ tpl, slot: c.slots[0] + i, def: tpl && Rooms.defs[tpl] })) : [];
@@ -49,7 +51,7 @@ class Form {
   }
   // ───── shapes, in the form's own space
   blob(x, z, r, o = {}) {
-    return new Blob(...this.world(x, z), r, { s: this.s(), ...o, yaw: (o.yaw || 0) + this.yaw });
+    return new Round(...this.world(x, z), r, { s: this.s(), ...o, yaw: (o.yaw || 0) + this.yaw });
   }
   band(pts, o = {}) {
     return new Band(pts.map(p => [...this.world(p[0], p[1]), p[2]]), { s: this.s(), ...o });
@@ -89,6 +91,7 @@ class Form {
     const l = { kind, a, b, w: this.R.rnd(1.7, 2.5), ...o };
     if (l.main) l.w = max(l.w, 2);
     for (const e of [a, b]) if (e.doors) e.doors.push(l);
+    l.n = this.links.length;
     this.links.push(l);
     return l;
   }
@@ -140,9 +143,9 @@ class Form {
       else this.M.fill(this, p);
       p.r = min(p.r, p.R || p.r);
     });
-    if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.r }));
-    // level ground under each of them, a little wider than it needs
-    for (const p of P) this.pads.push(new Level(new Blob(p.x, p.z, p.r + (p.set === 'perch' ? 1.2 : 2.6), { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' ? 1.5 : 2.2 }));
+    if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.r, rest: p.rest, cost: p.cost, hurt: p.hurt }));
+    // level ground under each of them, wider than it needs, for what stands round it
+    for (const p of P) this.pads.push(new Level(new Round(p.x, p.z, p.r + (p.rim || RIMS[p.set] || 3), { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' ? 1.5 : 2.2 }));
   }
   // ───── the ways: where each leaves its place, how it winds, how it climbs
   route() {
@@ -187,27 +190,45 @@ class Form {
     this.ops = this.ops.concat(this.pads);
     const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this));
     for (const l of roads) this.trace(l, W);
-    this.ways = roads.reverse().map(l => (l.trail = new Trail(l.pts, l.w)));
+    this.ways = roads.reverse().map(l => (l.trail = new Track(l.pts, l.w, { main: !!l.main, seed: gmix(this.rec.s, 60 + l.n) })));
     this.ops = this.ops.concat(this.ways);
     for (const l of this.links) if (l.kind !== 'road') this.span(l);
   }
   // where a way begins or ends: at the edge of a place, at a port, at a point
-  end(e, h, out) {
-    return e.port ? [e.x, e.z, e.y] : Array.isArray(e) ? [...this.world(e[0], e[1]), e[2]] : [e.x + sin(h) * out * e.r, e.z + cos(h) * out * e.r, e.y];
+  end(e, h, out, at) {
+    return e.port ? [e.x, e.z, e.y] : Array.isArray(e) ? (at ? e : [...this.world(e[0], e[1]), e[2]]) : [e.x + sin(h) * out * e.r, e.z + cos(h) * out * e.r, e.y];
   }
   // a road finds its own way over the land, along the level where it can, and is cut or raised where it has to climb
   trace(l, W) {
-    const A = this.end(l.a, l.ha, 1), B = this.end(l.b, l.hb, -1), far = hypot(A[0] - B[0], A[1] - B[1]), lead = clamp(far * 0.25, 1, 5),
+    const A = this.end(l.a, l.ha, 1, l.mend), B = this.end(l.b, l.hb, -1, l.mend), far = hypot(A[0] - B[0], A[1] - B[1]), lead = l.mend ? 0.4 : clamp(far * 0.25, 1, 5),
       a = [A[0] + sin(l.ha) * lead, A[1] + cos(l.ha) * lead], b = [B[0] - sin(l.hb) * lead, B[1] - cos(l.hb) * lead];
-    let P = [A.slice(0, 2)];
-    const stops = [a, ...l.via.map(q => q.slice(0, 2)), b];
-    for (let i = 1; i < stops.length; i++) {
-      const q = W.find(stops[i - 1], stops[i], l);
-      P.push(...(i > 1 ? q.slice(1) : q));
+    const T = l.main ? 0.4 : l.mend ? 0.72 : 0.5, rise = abs(A[2] - B[2]), go = via => {
+      const stops = [a, ...via, b];
+      let P = [A.slice(0, 2)];
+      for (let i = 1; i < stops.length; i++) {
+        const q = W.find(stops[i - 1], stops[i], l);
+        P.push(...(i > 1 ? q.slice(1) : q));
+      }
+      P.push(B.slice(0, 2));
+      P = Form.curve(Form.ease(P), 1.7);
+      P.len = P.reduce((s, p, i) => (i ? s + hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), 0);
+      return P;
+    };
+    let P = go(l.via.map(q => q.slice(0, 2)));
+    // too short for the climb: round by way of somewhere that makes it long enough, on ground that costs little to cut
+    for (const k of [0.5, 0.72]) {
+      const want = rise / T + 6;
+      if (l.via.length || P.len >= want * 0.96) break;
+      const h = atan2(b[0] - a[0], b[1] - a[1]), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, d = sqrt(max(4, (want * k) ** 2 - (hypot(a[0] - b[0], a[1] - b[1]) / 2) ** 2));
+      let best = null;
+      for (const t of [1.57, -1.57, 1, -1, 2.1, -2.1, 0.4, -0.4, 2.8, -2.8]) {
+        const q = [mx + sin(h + t) * d, mz + cos(h + t) * d], c = W.toll(q, l, A[2], B[2]) + 3 * abs(abs(t) - 1.57);
+        if (!best || c < best.c) best = { c, q };
+      }
+      const Q = go([best.q]);
+      if (Q.len > P.len) P = Q;
     }
-    P.push(B.slice(0, 2));
-    P = Form.curve(Form.ease(P), 1.7);
-    const s = [0], T = l.main ? 0.4 : 0.5;
+    const s = [0];
     for (let i = 1; i < P.length; i++) s.push(s[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     const L = s[s.length - 1], need = abs(B[2] - A[2]) / max(1, L - 4), m = max(T, need * 1.02), n = P.length,
       // as near to the lie of the land as a road of this slope can be: midway between the highest and the lowest it could run
@@ -227,7 +248,7 @@ class Form {
     l.len = L;
     l.pts = P.map((p, i) => [cm(p[0]), cm(p[1]), cm(y[i])]);
     W.tread(l);
-    if (m > 0.66) this.warn.push(`steep ${m.toFixed(2)} ${l.main ? 'main ' : ''}road from ${A[2]} to ${B[2]}`);
+    if (m > 0.66) this.warn.push(`steep ${l.main ? 'main ' : ''}road ${m < 0.85 ? 'a bit' : m < 1.3 ? 'much' : 'far too'}: ${m.toFixed(2)} over ${L.toFixed(0)} m`);
   }
   // the points of a found path, drawn gently straight between its ends
   static ease(P) {
@@ -243,6 +264,10 @@ class Form {
     l.pts = Form.curve([A.slice(0, 2), ...l.via.map(q => q.slice(0, 2)), B.slice(0, 2)], 3).map((p, i, P) => [cm(p[0]), cm(p[1]), cm(lerp(A[2], B[2], i / (P.length - 1)))]);
     l.len = hypot(A[0] - B[0], A[1] - B[1]);
     l.slope = abs(A[2] - B[2]) / l.len;
+  }
+  // the floors that are built with a place
+  worksOf(p) {
+    return this.decks.filter(d => d.by === p).map(d => d.o);
   }
   // a smooth line through points, a step a point
   static curve(P, step) {
@@ -293,6 +318,11 @@ class Paths {
   }
   at(p) {
     return clamp(round((p[1] - this.z0) / this.g), 0, this.n - 1) * this.n + clamp(round((p[0] - this.x0) / this.g), 0, this.n - 1);
+  }
+  // what a road would have to pay to come by here
+  toll(q, l, y0, y1) {
+    const o = this.at(q), h = this.H[o], z = this.zone[o];
+    return (this.C[o] > 1 ? 60 : 0) + (z >= 0 && z !== l.a.n && z !== l.b.n ? 40 : 0) + 4 * max(0, min(y0, y1) - 1 - h, h - max(y0, y1) - 1);
   }
   // other roads are good to join, and a road once made is level ground
   tread(l) {

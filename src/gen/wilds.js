@@ -1,0 +1,186 @@
+// ───────────────────────── dressing open country: rooms keep their own things (dress.js); this is what belongs to roads, cliffs, brinks and wild ground ─────────────────────────
+// Everything is chosen by where it is, so a piece of land looks the same whoever built its neighbours. In clumps, never evenly: one large thing, some
+// that lean on it, small ones at its foot, and then nothing for a while.
+const WILDS = { road: 1, lamps: 12, foot: 0.45, brink: 0.35, grove: 0.5, court: 1, open: 0.45 };
+
+class Wilds extends Dresser {
+  constructor(site, lat) {
+    super(site, lat);
+    this.much = { ...WILDS, ...(site.realm.def.wilds || {}) };
+    this.how = { ...this.how };
+    this.how.wall *= this.n.set === 'court' ? this.much.court : this.n.set === 'open' ? this.much.open : 0;
+    if (this.n.set === 'perch') this.how.bank *= 0.35;
+  }
+  // is the ground level enough for something this wide?
+  even(x, z, r, most = 0.5 + r * 0.3) {
+    const F = this.lat.F, y = this.lat.sample(F, x, z, NaN);
+    let lo = y, hi = y;
+    for (let i = 0; i < 6; i++) {
+      const v = this.lat.sample(F, x + sin((i / 6) * TAU) * r, z + cos((i / 6) * TAU) * r, NaN);
+      lo = min(lo, v);
+      hi = max(hi, v);
+    }
+    return hi - lo < most;
+  }
+  // out of the way of roads and of the rooms' own floors
+  clear(x, z, r) {
+    const { lat } = this;
+    return lat.sample(lat.path, x, z, 99) > r + 0.2 && lat.sample(lat.room, x, z, 99) > r + 0.5;
+  }
+  stand(e, x, z, yaw, R0, o = {}) {
+    if (e && !o.air && e.h > 0.6 && !this.even(x, z, min(e.r, 2.6) * 0.8)) return null;
+    return super.stand(e, x, z, yaw, R0, o);
+  }
+  *run() {
+    const { c, site, n, how, lat } = this;
+    if (n.r) {
+      if (how.gate && n.set === 'court') for (const e of c.exits) if (!e.in && !e.framed && c.entry('gate')) c.gate(e);
+      if (how.lamp && c.out && !c.puts.some(p => p.role === 'gate' && p.k.flames)) this.lampsAt(c.out);
+    }
+    for (const p of c.puts) {
+      const x = site.wx(p.x, p.z), z = site.wz(p.x, p.z);
+      // what a room sets down beyond its own floor may find a brink there now
+      if (!p.air && !(p.y > 3) && hypot(p.x, p.z) > c.r - 0.5 && !this.even(x, z, min(p.k.r * p.s, 3) * 0.75, 1.6)) continue;
+      const q = this.put(p.k, x, z, p.yaw + n.yaw, { ...p, air: p.air || (p.y > 3 && p.air !== false), src: p });
+      q.keep = !p.group;
+    }
+    this.sights();
+    yield;
+    lat.use('room');
+    if (n.r) {
+      if (how.path) this.paving();
+      this.bound();
+      yield;
+      this.banks();
+    }
+    yield;
+    this.roads();
+    yield;
+    this.edges();
+    yield;
+    this.groves();
+    lat.use('yard');
+    this.kerbs();
+    this.litter();
+    yield;
+    this.greens();
+    this.above();
+    for (const f of n.far || []) this.spire(f);
+  }
+  spire(f) {
+    const R0 = this.R(90 + f[0]), e = this.choose('spire', R0);
+    if (e) this.put(e, f[0], f[1], R0.rnd(TAU), { s: f[2] * R0.of(e.s), roll: R0.rnd(-0.07, 0.07), lean: R0.rnd(-0.05, 0.05), role: 'spire', y: -2, abs: true, src: 'far' });
+  }
+  // the rooms' own paving, without the roads
+  paving() {
+    const w = this.n.way, d = this.n.doors;
+    this.n.way = null;
+    this.n.doors = [];
+    try {
+      super.paving();
+    } finally {
+      this.n.way = w;
+      this.n.doors = d;
+    }
+  }
+  // ───── roads: laid with stones where many went, and lit where the main road runs
+  roads() {
+    const { lat, site, much } = this, lamp = this.entries('lamp');
+    lat.use('foot');
+    for (const l of site.trails) {
+      const R0 = new Chance(gmix(l.seed, this.n.id));
+      this.course(l.pts, l.w - 0.2, R0, l.main ? 0.12 : 0.5);
+      if (!lamp.length || !much.lamps) continue;
+      const step = much.lamps * (l.main ? 1 : 2.6);
+      for (let k = 0, t = 4 + (l.seed % 500) / 100; t < l.len - 3; k++) {
+        const q = new Chance(gmix(l.seed, 40 + k)), [x, z, , u] = lineAt(l.pts.map(p => [p[0], p[1], p[2], 0]), t).filter((v, i) => i !== 2), a = l.pts, side = q.chance(0.5) ? 1 : -1;
+        t += step * q.rnd(0.8, 1.25);
+        const dir = Wilds.along(a, x, z), e = q.pick(lamp), s = q.of(e.s), o = l.w + 0.3 + e.r * s, px = x + dir[1] * o * side, pz = z - dir[0] * o * side;
+        if (!lat.mine(px, pz) || !this.empty(px, pz, e.r * s, 0.3) || lat.dist(px, pz) > -0.3 || lat.at(px, pz) < -0.2 || lat.sample(lat.room, px, pz, 99) < 0.6) continue;
+        const yaw = atan2(dir[0], dir[1]) - (side * PI) / 2;
+        if (e.falls && q.chance(e.falls)) this.put(e, px, pz, yaw, { s, lean: 1.42, y: 0.12, role: 'lamp', flames: false });
+        else super.stand(e, px, pz, yaw + q.rnd(-0.2, 0.2), q, { s, role: 'lamp' });
+      }
+    }
+  }
+  static along(P, x, z) {
+    let b = 1e9, d = [0, 1];
+    for (let i = 1; i < P.length; i++) {
+      const v = segD(x, z, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]);
+      if (v < b) {
+        const l = hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) || 1;
+        b = v;
+        d = [(P[i][0] - P[i - 1][0]) / l, (P[i][1] - P[i - 1][1]) / l];
+      }
+    }
+    return d;
+  }
+  // ───── where level ground ends: at the foot of a cliff things pile up and people build; at a brink there is little, and it leans out
+  edges() {
+    const { lat, much } = this, R0 = this.R(23), walls = this.entries('wall'), low = this.c.kitted.role.edge || [];
+    lat.use('foot');
+    for (const line of contour(lat, -0.8)) {
+      const len = line[line.length - 1][4], P = s => line[clamp(Math.round((s / len) * (line.length - 1)), 0, line.length - 1)];
+      let s = R0.rnd(0, 3), left = 0;
+      while (s < len) {
+        const p = P(s), here = lat.at(p[0], p[1]), there = lat.at(p[0] + p[2] * 3.4, p[1] + p[3] * 3.4), up = there - here;
+        if (!lat.mine(p[0], p[1]) || there !== there || here < -0.2) {
+          s += 1.2;
+          continue;
+        }
+        const wish = gnoise(p[0] * 0.045 + 70, p[1] * 0.045) * 0.9 + 0.5;
+        if (up > 1.8) {
+          if (left <= 0) {
+            left = wish > 1 - much.foot ? R0.int(1, 4) : 0;
+            s += left ? 0.4 : R0.rnd(2, 5);
+            if (!left) continue;
+          }
+          const e = this.choose('wall', R0, w => w.h < up * 2.4 + 2) || R0.pick(walls);
+          if (!e) return;
+          const k = R0.of(e.s) * R0.rnd(0.8, 1.05), q = P(min(len, s + e.w * k * 0.4)), back = 0.8 - e.d * k * 0.42, x = q[0] + q[2] * back, z = q[1] + q[3] * back, r = e.r * k;
+          // room to walk past it
+          const fx = x - q[2] * (e.d * k * 0.5 + 2.2), fz = z - q[3] * (e.d * k * 0.5 + 2.2);
+          if (lat.mine(x, z) && this.clear(x, z, min(r, e.d * k * 0.6)) && this.empty(x, z, r * 0.6) && lat.dist(fx, fz) < -1.2 && !this.cleared(x, z)) {
+            const yaw = e.yaw === 'any' ? R0.rnd(TAU) : atan2(-q[2], -q[3]) + (typeof e.yaw === 'number' ? (e.yaw * PI) / 180 : 0) + R0.rnd(-0.14, 0.14);
+            super.stand(e, x, z, yaw, R0, { s: k, role: 'wall' });
+            s += e.w * k * R0.rnd(0.65, 0.95);
+          } else s += 1.4;
+          left--;
+          if (!left) s += R0.rnd(2, 7);
+        } else if (up < -1.8 && low.length && wish > 1 - much.brink) {
+          const e = this.choose('edge', R0), k = R0.of(e.s);
+          if (this.clear(p[0], p[1], 0.2) && this.empty(p[0], p[1], e.r * k * 0.6)) super.stand(e, p[0] + p[2] * 0.2, p[1] + p[3] * 0.2, atan2(p[2], p[3]) + R0.rnd(-0.4, 0.4), R0, { s: k, role: 'edge' });
+          s += e.w * k * R0.rnd(0.9, 2.4);
+        } else s += 1.5;
+      }
+    }
+  }
+  // ───── clumps on open ground
+  groves() {
+    const { lat, n, much } = this, b = n.box, G = 8.5, big = [...this.entries('wall'), ...this.entries('landmark')].filter(e => e.r < 2.2);
+    lat.use('foot');
+    for (let gz = Math.floor(b[1] / G); gz <= b[3] / G; gz++)
+      for (let gx = Math.floor(b[0] / G); gx <= b[2] / G; gx++) {
+        const q = new Chance(gmix(gmix(this.site.realm.seed, gx + 5000), gz + 9000)), x = (gx + q.rnd(0.1, 0.9)) * G, z = (gz + q.rnd(0.1, 0.9)) * G,
+          wish = gnoise(x * 0.03 + 400, z * 0.03) * 0.8 + 0.45;
+        if (!lat.mine(x, z) || q.next() > wish * much.grove * 1.7 || lat.dist(x, z) > -2.2 || lat.at(x, z) < 0) continue;
+        const one = (e, px, pz, k) => {
+          if (!e) return null;
+          const s = q.of(e.s) * k, r = e.r * s;
+          if (!lat.mine(px, pz) || !this.clear(px, pz, r + 0.3) || !this.empty(px, pz, r * 0.7) || this.blocksView(px, pz, r, e.h * s) || lat.dist(px, pz) > -r * 0.6 - 0.4 || !this.even(px, pz, min(r, 2.4))) return null;
+          return super.stand(e, px, pz, q.rnd(TAU), q, { s, role: 'bank' });
+        };
+        const a = big.length && q.chance(0.5) ? q.weigh(big, e => e.weight) : q.weigh(this.entries('bank'), e => e.weight * e.h), top = one(a, x, z, q.rnd(0.85, 1.15));
+        if (!top) continue;
+        const r = a.r * top.s, t = q.rnd(TAU);
+        for (let i = q.int(1, 3); i > 0; i--) {
+          const e = q.weigh(this.entries('bank'), e => e.weight), d = t + i * q.rnd(0.9, 1.6);
+          one(e, x + sin(d) * (r + e.r * 0.7), z + cos(d) * (r + e.r * 0.7), q.rnd(0.6, 0.9));
+        }
+        for (let i = q.int(2, 4); i > 0; i--) {
+          const e = q.weigh(this.entries('bank').filter(e => e.h < 1.5), e => e.weight), d = q.rnd(TAU);
+          if (e) one(e, x + sin(d) * (r + q.rnd(0.6, 2.6)), z + cos(d) * (r + q.rnd(0.6, 2.6)), q.rnd(0.4, 0.7));
+        }
+      }
+  }
+}

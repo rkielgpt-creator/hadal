@@ -107,12 +107,19 @@ const Gen = {
         id: realm.id,
         seed: realm.seed,
         slots: realm.slots,
+        v: realm.v,
+        lay: realm.v === 2 ? Country.pack(realm.lay) : undefined,
         lone: realm.lone,
         base: realm.baseField,
         sizes: MESH_BOX,
       });
     }
-    if (t.count < realm.nodes.length) {
+    if (realm.v === 2) {
+      if (t.count < realm.forms.length) {
+        this.w.postMessage({ op: 'nodes', key: t.key, forms: realm.forms.slice(t.count).map(f => f.rec) });
+        t.count = realm.forms.length;
+      }
+    } else if (t.count < realm.nodes.length) {
       this.w.postMessage({ op: 'nodes', key: t.key, nodes: realm.records(t.count) });
       t.count = realm.nodes.length;
     }

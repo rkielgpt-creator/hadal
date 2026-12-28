@@ -140,17 +140,27 @@ const Lay = {
         if (last) kind = 'strait';
         else if (!pass) kind = skip && dy > 5 ? 'scarp' : R0.chance(0.6) ? 'strait' : 'ridge'; // from the later bend one may drop down to the earlier
         const t = { a: a.n, b: b.n, kind };
-        if (pass) {
-          const s = R0.rnd(-0.26, 0.26) * max(0, e.len - 30), sk = last ? 0 : R0.rnd(-0.32, 0.32);
-          t.pass = [cm(e.x + e.vx * s), cm(e.z + e.vz * s), mr(atan2(b.x - a.x, b.z - a.z) + sk)];
-          t.w = cm(R0.rnd(2.3, 3.6));
-          t.far = cm(R0.rnd(16, 19)); // from the middle of the border to where the forms on both sides take the road over
-          // at the height of one side, of the other, or between them: the climb is a matter for the forms
-          const own = q => q.road === 0 || q.road === road - 1, k = own(a) ? 0 : own(b) ? 1 : R0.pick([0, 0.5, 1]);
-          t.y = cm(max(min(a.y, 0.6), a.y + dy * k + (dy || own(a) || own(b) || a.y < 2 ? 0 : R0.pick([-3, 0, 0, 3]))));
-        }
+        if (pass) this.open(L, t, R0);
         L.ties.push(t);
       }
+    // no piece of land without a way to the road
+    for (;;) {
+      const seen = new Set([0]);
+      for (let k = 0; k < C.length; k++) for (const t of L.ties) if (t.pass && seen.has(t.a) !== seen.has(t.b)) seen.add(t.a).add(t.b);
+      const l = L.ties.filter(t => !t.pass && seen.has(t.a) !== seen.has(t.b) && ![t.a, t.b].includes(road - 1)), t = l.length && R0.pick(l);
+      if (!t) break;
+      this.open(L, t, R0);
+    }
+    for (const c of C) if (!c.deep && !L.ties.some(t => t.pass && (t.a === c.n || t.b === c.n))) c.deep = 1;
+  },
+  // a road over a border, at the height of one side, of the other, or between them: the climb is a matter for the forms
+  open(L, t, R0) {
+    const a = L.cells[t.a], b = L.cells[t.b], e = this.edge(L, a, b), dy = b.y - a.y, road = L.cells.filter(c => c.road >= 0).length, own = q => q.road === 0 || q.road === road - 1, last = a.road === road - 1 || b.road === road - 1,
+      s = R0.rnd(-0.26, 0.26) * max(0, e.len - 30), sk = last ? 0 : R0.rnd(-0.32, 0.32), k = own(a) ? 0 : own(b) ? 1 : R0.pick([0, 0.5, 1]);
+    t.pass = [cm(e.x + e.vx * s), cm(e.z + e.vz * s), mr(atan2(b.x - a.x, b.z - a.z) + sk)];
+    t.w = cm(R0.rnd(2.3, 3.6));
+    t.far = cm(R0.rnd(16, 19)); // from the middle of the border to where the forms on both sides take the road over
+    t.y = cm(max(min(a.y, 0.6), a.y + dy * k + (dy || own(a) || own(b) || a.y < 2 ? 0 : R0.pick([-3, 0, 0, 3]))));
   },
   // the border of two cells: its middle, its direction and its length; null if they do not touch
   edge(L, a, b) {

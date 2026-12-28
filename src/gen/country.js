@@ -16,7 +16,8 @@ class Country {
     this.axis = this.def.axis || 0;
     if (saved && saved.slots) this.slots = saved.slots;
     else Realm.prototype.plan.call(this);
-    this.lay = saved && saved.lay ? Country.unpack(saved.lay) : Lay.make(this.seed, this.def, this.slots);
+    this.salt = gmix(this.seed, gname(id)); // so that two regions of one seed are two countries
+    this.lay = saved && saved.lay ? Country.unpack(saved.lay) : Lay.make(this.salt, this.def, this.slots);
     const b = this.def.base;
     if (b) {
       const o = Realm.prototype.door({ ...b.door });
@@ -36,7 +37,7 @@ class Country {
   // decides one cell. hurt 0..2: how badly off the player is
   light(c, hurt = 0, o = {}) {
     if (this.at_[c] || this.lay.cells[c].deep) return this.at_[c];
-    const R0 = new Chance(gmix(gmix(this.seed, 4100 + c), this.forms.length));
+    const R0 = new Chance(gmix(gmix(this.salt, 4100 + c), this.forms.length));
     this.hurt = hurt;
     let F = null;
     for (let i = 0; i < 8 && !F; i++) {
@@ -50,6 +51,17 @@ class Country {
     }
     if (!F) throw new Error('nothing fits cell ' + c + ' of ' + this.id);
     return this.stand(F);
+  }
+  // the next cell to decide for somebody who stands here, or -1
+  dawn(x, z, sight = 54) {
+    let best = -1, near = sight;
+    for (const c of this.lay.cells) {
+      if (c.deep || this.at_[c.n]) continue;
+      if (!c.poly) c.poly = Lay.poly(this.lay, c);
+      const d = polyD(c.poly, x, z);
+      if (d < near) (near = d), (best = c.n);
+    }
+    return best;
   }
   // which kind of form: what fits the height of the land and its roads, not what lies next door, and least of all what he has just seen
   kind(c, R0) {
@@ -72,6 +84,7 @@ class Country {
     F.first = this.nodes.length;
     this.share(F);
     F.places.forEach(p => this.node(F, p));
+    this.horizon(F);
     // roads between places know both their ends, and roads over borders whoever is there already
     for (const p of F.ports) {
       const G = p.to >= 0 && this.at_[p.to], l = p.doors[0];
@@ -83,6 +96,23 @@ class Country {
       for (const [n, to, tie] of [[a, b, p.tie], [b, a, p.tie]]) for (const d of this.nodes[n].doors) if (d.tie === this.lay.ties.indexOf(tie)) d.to = to;
     }
     return F;
+  }
+  // black shapes out in the water, each kept by the place nearest to it
+  horizon(F) {
+    if (!KIT.of(this.id).role.spire) return;
+    const c = this.lay.cells[F.cell];
+    for (const o of this.lay.cells) {
+      if (!o.deep || hypot(o.x - c.x, o.z - c.z) > this.lay.S * 1.35) continue;
+      const R0 = new Chance(gmix(gmix(this.salt, 6100 + c.n), o.n));
+      if (!R0.chance(0.75)) continue;
+      const t = R0.rnd(0.72, 0.98), s = cm(R0.rnd(0.9, 1.9)), x = cm(lerp(c.x, o.x, t) + R0.rnd(-22, 22)), z = cm(lerp(c.z, o.z, t) + R0.rnd(-22, 22));
+      let best = null, b = 1e9;
+      for (const p of F.places) {
+        const d = hypot(p.x - x, p.z - z);
+        if (d < b) (b = d), (best = p);
+      }
+      if (best) this.nodes[best.id].far.push([x, z, s]);
+    }
   }
   // which land belongs to which place: whatever is nearest, wide places counting for more, and wild ones where nobody is near
   share(F) {
@@ -119,6 +149,7 @@ class Country {
         yaw: mr(t && t.ways ? a1 + PI - (t.ways[0] * PI) / 180 : out ? heading(out) : a1), slot: p.fixed ? p.fixed.slot : -1, deep: p.fixed ? 0 : 1, from: -1, fd: 0, way: null, doors: [], far: [],
       };
     p.id = n.id;
+    for (const k of ['rest', 'cost', 'hurt']) if (p[k]) n[k] = p[k];
     if (p.r) {
       const l = inn, w = l ? l.w : 2.2, x = p.x - sin(a1) * p.r, z = p.z - cos(a1) * p.r, e = l && other(l), far = l ? min(16, hypot(x - e.x, z - e.z) - (e.r || 0)) : 12;
       n.way = { a: [cm(x - sin(a1) * far), cm(z - cos(a1) * far), mr(a1)], b: [cm(x), cm(z), mr(a1)], k: 0.33, w: cm(w), y0: p.y, y1: p.y };
@@ -148,51 +179,105 @@ class Country {
 
   // ───── who lives in a place
   recall(r, p) {
-    return { tpl: r.tpl, seed: r.seed, R: r.R };
+    return { tpl: r.tpl, seed: r.seed, R: r.R, rest: r.rest, cost: r.cost, hurt: r.hurt };
   }
   fill(F, p) {
     const R0 = F.R.fork(700 + p.n), used = this.used(F);
     p.seed = R0.int(1, 4e9);
-    if (p.fixed && p.fixed.tpl) {
-      p.tpl = p.fixed.tpl;
-      p.R = R0.of(Rooms.defs[p.tpl].r);
-      return;
-    }
-    const t = this.choose(F, p, R0, used);
+    const t = p.fixed && p.fixed.tpl ? Rooms.defs[p.fixed.tpl] : this.choose(F, p, R0, used);
     p.tpl = t ? t.id : '';
-    p.R = t ? min(p.r, R0.of(t.r)) : p.r;
+    p.R = t ? (p.fixed && p.fixed.tpl ? R0.of(t.r) : min(p.r, R0.of(t.r))) : p.r;
+    this.pace(F, p, t, R0);
   }
   used(F) {
     return this.nodes.map(n => n.tpl).concat(F.places.map(p => p.tpl)).filter(t => t);
   }
+  // does a room keep water in it? Then it has to lie as low as the sea
   static wet(t) {
-    return t.wet === undefined ? (t.wet = /\bflood\(|c\.level/.test(String(t.build)) || (t.level && t.level[1] < 0.4)) : t.wet;
+    return t.wet === undefined ? (t.wet = /\bflood\(|c\.level/.test(String(t.build)) || !!(t.level && t.level[1] < 0.4)) : t.wet;
+  }
+  // how far along the road this piece of country lies, 0 to 1
+  along(F) {
+    const C = this.lay.cells, road = C.filter(c => c.road >= 0), c = C[F.cell], n = c.road >= 0 ? c.road : road.reduce((b, q) => (hypot(q.x - c.x, q.z - c.z) < hypot(b.x - c.x, b.z - c.z) ? q : b)).road;
+    return n / max(1, road.length - 1);
   }
   choose(F, p, R0, used) {
-    const here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor), want = p.want || KINDS, doors = p.doors.length;
+    const here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
     if (p.spot) {
-      const l = here.filter(d => d.kind === 'spot' && (p.spot === true || d.spot === p.spot || d.id.endsWith('.' + p.spot)));
-      return R0.weigh(l, d => (d.weight || 1) / (1 + 3 * used.filter(u => u === d.id).length));
+      const l = here.filter(d => d.kind === 'spot' && (p.spot === true || d.id.endsWith('.' + p.spot)) && !(d.fits && !d.fits(p, F)));
+      return R0.weigh(l, d => (d.weight || 1) / (1 + 3 * times(d.id)));
     }
-    const l = here.filter(d => KINDS.includes(d.kind) && want.includes(d.kind) && (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3 && (!Country.wet(d) || p.y < 0.9));
-    return R0.weigh(l, d => (d.weight || 1) * (d.region === '*' ? 0.2 : 1) * (this.def.rooms && this.def.rooms[d.kind] !== undefined ? this.def.rooms[d.kind] : 1) / (1 + 40 * used.filter(u => u === d.id).length) * (d.exits && (doors - 1 < d.exits[0] || doors - 1 > d.exits[1]) ? 0.4 : 1));
+    // fights wind up, quiet lets go: what the last places on the way here were
+    let t = 0;
+    const last = this.nodes.concat(F.places.filter(q => q.kind)).filter(n => n.kind !== 'wild').slice(-4);
+    for (const n of last) t = n.kind === 'fight' || n.kind === 'lair' ? t + 1 : n.kind === 'treasure' ? t * 0.7 : t * 0.35;
+    const main = p.main !== undefined, W = this.def.rooms || {}, h = this.hurt || 0,
+      mood = k => (W[k] === undefined ? 1 : W[k]) * (k === 'fight' ? (t < 0.6 ? 2 : t < 1.6 ? 1 : 0.2) * (1 - 0.3 * h) * (main ? 1 : 0.7) : k === 'quiet' ? (t > 1.4 ? 2.2 : 0.8) * (1 + h) * (main ? 1 : 0.7) : k === 'vista' ? (p.y > 5 ? 2 : 0.8) : main ? 0.15 : 2.6),
+      l = here.filter(d => KINDS.includes(d.kind) && want.includes(d.kind) && (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3 && (!Country.wet(d) || p.y < 0.95) && !(d.once && used.includes(d.id)));
+    const d = R0.weigh(l, d => (d.weight || 1) * (d.region === '*' ? 0.08 : 1) * mood(d.kind) / (1 + 60 * times(d.id)) * (d.exits && (doors - 1 < d.exits[0] || doors - 1 > d.exits[1]) ? 0.45 : 1));
+    return d;
+  }
+  // a place to rest, and how much may live here
+  pace(F, p, t, R0) {
+    p.kind = t ? t.kind : '';
+    p.hurt = this.hurt || undefined;
+    if (!t) return;
+    const main = p.main !== undefined, past = this.nodes.concat(F.places.slice(0, p.n)), next = this.slots[(p.fixed ? p.fixed.slot : -9) + 1];
+    let since = 0;
+    for (let i = past.length - 1; i >= 0; i--) {
+      const q = past[i];
+      if (q.rest) break;
+      if ((q.slot >= 0 || q.main !== undefined) && q.kind !== 'wild') since++;
+    }
+    const before = next && Rooms.defs[next] && Rooms.defs[next].kind === 'lair', soft = t.kind === 'quiet' || t.kind === 'vista';
+    p.rest = t.kind === 'refuge' || t.kind === 'gate' || (t.kind !== 'lair' && t.kind !== 'spot' && main && (since >= 3 || (since >= 2 && soft) || before)) || undefined;
+    const f = t.foes || (t.kind === 'fight' ? [2, 4] : t.kind === 'treasure' ? [1, 2] : [0, 0]);
+    p.cost = Math.round(lerp(f[0], f[1], sat(this.along(F) * 0.7 + R0.rnd(0, 0.45))) * 10) / 10 || undefined;
   }
 
   // ───── the face it shares with a Realm
+  // the open end of the main road: [node, door], or null once all of it is decided
   front() {
+    const c = this.lay.cells.find(c => c.road > 0 && !this.at_[c.n]), F = c && this.at_[this.lay.cells.find(q => q.road === c.road - 1).n];
+    if (!F) return null;
+    for (const p of F.ports) {
+      if (p.to !== c.n) continue;
+      const i = this.lay.ties.indexOf(p.tie), n = this.nodes.slice(F.first, F.first + F.places.length).find(n => n.doors.some(d => d.tie === i));
+      if (n) return [n, n.doors.find(d => d.tie === i)];
+    }
     return null;
+  }
+  // what lies beyond a door: the piece of country there is decided as a whole
+  decide(n, o, k = 0, hurt = 0) {
+    if (o.to < 0 && o.tie !== undefined) {
+      const t = this.lay.ties[o.tie], F = this.forms[n.form];
+      this.light(t.a === F.cell ? t.b : t.a, hurt);
+    }
+    return this.nodes[o.to] || null;
+  }
+  offer(n, o) {
+    return o.to >= 0 ? [this.nodes[o.to]] : [];
   }
   route() {
     return null;
   }
+  // ───── saving: the lay, what was decided, and what happened there. Everything else is worked out again
+  save() {
+    const been = this.nodes.filter(n => n.seen || n.been || (n.flags && Object.keys(n.flags).length)).map(n => [n.id, n.been ? 2 : 1, n.flags && Object.keys(n.flags).length ? n.flags : undefined]);
+    return { v: 2, seed: this.seed, slots: this.slots, lay: Country.pack(this.lay), forms: this.forms.map(f => f.rec), been };
+  }
   adopt(s) {
     for (const r of s.forms) this.stand(new Form(this, r));
-  }
-  save() {
-    return { v: 2, seed: this.seed, slots: this.slots, lay: Country.pack(this.lay), forms: this.forms.map(f => f.rec) };
+    for (const [id, k, flags] of s.been || []) {
+      const n = this.nodes[id];
+      if (!n) continue;
+      n.seen = 1;
+      if (k > 1) n.been = 1;
+      if (flags) n.flags = flags;
+    }
   }
   static pack(L) {
-    return { ...L, start: undefined };
+    return { ...L, start: undefined, cells: L.cells.map(c => ({ ...c, poly: undefined })) };
   }
   static unpack(L) {
     return L;

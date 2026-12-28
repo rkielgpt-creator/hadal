@@ -110,10 +110,10 @@ function openWays(site, lat, puts) {
   const cell = (x, z) => clamp(Math.round((z - z0) / CELL), 0, d - 1) * w + clamp(Math.round((x - x0) / CELL), 0, w - 1),
     // Follow the curve. Extrapolating the tangent for seven metres can
     // put the starting point behind the bank of a narrow hairpin.
-    line = n.way && Realm.line(n),
+    line = n.way && n.form === undefined && Realm.line(n),
     inset = line && min(3, floor(line.length / 2)),
-    start = n.way ? cell(...line[inset]) : cell(n.x - sin(n.yaw) * n.r * 0.72, n.z - cos(n.yaw) * n.r * 0.72),
-    goals = n.doors.map(o => cell(o.x + o.ux * 3, o.z + o.uz * 3));
+    start = line ? cell(...line[inset]) : n.way ? cell(n.way.b[0], n.way.b[1]) : cell(n.x - sin(n.yaw) * n.r * 0.72, n.z - cos(n.yaw) * n.r * 0.72),
+    goals = n.doors.map(o => cell(o.x + o.ux * (line ? 3 : 0.5), o.z + o.uz * (line ? 3 : 0.5)));
   if (n.join) goals.push(cell(...line[line.length - 1 - inset]));
   // A gate can have no outgoing roads and several usable thresholds.
   // Track each one separately. The middle of the Stair is a solid anchor.
@@ -183,15 +183,16 @@ function openWays(site, lat, puts) {
 
 function* buildNode(realm, id) {
   const n = realm.nodes[id],
-    sites = sitesFor(realm, id),
+    open = n.form !== undefined, // a place in a country (plot.js)
+    sites = open ? [new Plot(realm, n)] : sitesFor(realm, id),
     site = sites[sites.length - 1],
     c = site.c,
     T = site.T,
     out = { id, warn: c.warn.slice() };
   yield;
-  const lat = new Lattice(site, sites);
+  const lat = open ? new PlotLat(site) : new Lattice(site, sites);
   yield* lat.fill();
-  const dr = new Dresser(site, lat);
+  const dr = open ? new Wilds(site, lat) : new Dresser(site, lat);
   yield* dr.run();
   let puts = dr.puts;
   yield;
@@ -205,6 +206,7 @@ function* buildNode(realm, id) {
     p.block = S.map(q => [p.wx + (cy * q[0] + sy * q[1]) * p.s, p.wz + (-sy * q[0] + cy * q[1]) * p.s, q[2] * p.s]);
   }
   {
+    if (open) lat.use('foot');
     let ways = openWays(site, lat, puts);
     if (ways.gone.length) {
       const g = new Set(ways.gone);
@@ -330,9 +332,11 @@ function* buildNode(realm, id) {
     }
   }
   yield;
+  if (open) lat.use('foot');
   const ao = shadeGround(lat, puts),
     terr = yield* terrainMesh(lat, ao, T);
   yield;
+  if (open) lat.use('yard');
   if (realm.def.undergrowth) {
     const g = yield* undergrow({ x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
     if (g) out.growth = g;
@@ -370,6 +374,7 @@ function* buildNode(realm, id) {
     focus: c.focused ? { p: G3(c.focused.x, c.focused.z), h: c.focused.h } : null,
   };
   // the outline for the chart
+  if (open) lat.use('room');
   out.outline = contour(lat, -0.1).map(l => l.filter((p, i) => i % 3 === 0 || i === l.length - 1).map(p => [cm(p[0]), cm(p[1])]));
   out.terr = terr;
   out.inst = inst;
@@ -382,6 +387,7 @@ function* buildNode(realm, id) {
   }
   out.solids = solids;
   out.posts = posts;
+  if (open) lat.use('shore');
   out.grids = walkGrids(lat);
   out.count = puts.length;
   out.lat = lat; // for the tests and pictures; the host does not send it on

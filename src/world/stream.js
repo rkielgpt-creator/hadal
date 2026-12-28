@@ -130,7 +130,7 @@ Object.assign(World, {
     this.sizes();
     this.realm = o.room
       ? Realm.lone(id, o.seed || 1, o.room)
-      : this.realms[id] || (this.realms[id] = new Realm(id, o.seed === undefined ? this.dice() : o.seed));
+      : this.realms[id] || (this.realms[id] = Realm.open(id, o.seed === undefined ? this.dice() : o.seed));
     this.realm.sites = null;
     this.realm.baseField =
       this.h && r.ground ? { h: this.h, w: this.hd[0], d: this.hd[1], x0: this.hd[2], z0: this.hd[3], sx: this.hd[4], sz: this.hd[5] } : null;
@@ -558,6 +558,12 @@ Object.assign(World, {
   },
   // light decides: an open way becomes the moment the lantern comes near enough
   choose(p) {
+    if (this.realm.v === 2) {
+      // open country: the next piece of it is decided when he comes within sight of its border
+      const c = this.realm.dawn(p[0], p[2]);
+      if (c >= 0) this.realm.light(c, this.hurt());
+      return;
+    }
     let visible = false;
     const up = [...this.live.values()].map(L => L.n);
     if (this.nodes[0] && this.nodes[0].kind === 'base') up.push(this.nodes[0]);
@@ -623,12 +629,12 @@ Save.part('world', {
   },
   load(o) {
     World.realms = {};
-    for (const id in o) if (Regions.defs[id]) World.realms[id] = new Realm(id, o[id].seed, o[id]);
+    for (const id in o) if (Regions.defs[id]) World.realms[id] = Realm.open(id, o[id].seed, o[id]);
     World.regrowing = World.region ? World.regrow({}) : null;
   },
   fresh() {
     World.realms = {};
-    if (Number.isInteger(World.nextSeed)) World.realms.shoal = new Realm('shoal', World.nextSeed);
+    if (Number.isInteger(World.nextSeed)) World.realms.shoal = Realm.open('shoal', World.nextSeed);
     World.regrowing = World.region ? World.regrow({}) : null;
   },
 });

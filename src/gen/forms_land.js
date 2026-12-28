@@ -12,10 +12,11 @@ Forms.add('shelves', {
     else hi += more;
     const n = hi - lo > 10 && R.chance(0.6) ? 4 : 3, ends = n === 4 ? [-21, 1, 23] : [-13, 14], L = [[lo, -99]], ux = sin(a), uz = cos(a);
     for (let i = 1; i < n; i++) L.push([cm(lerp(lo, hi, i / (n - 1))), ends[i - 1] + R.rnd(-3.5, 3.5)]);
-    F.op(new Steps(F.blob(0, 0, 47, { wob: 0.08 }), a + F.yaw, L, { wind: R.rnd(6, 11), s: F.s() }));
+    F.op(new Shelving(F.blob(0, 0, 47, { wob: 0.08 }), a + F.yaw, L, { wind: R.rnd(6, 11), s: F.s() }));
     // a place on each shelf, now left, now right, and the road goes from one to the next
-    const side = R.pick([-1, 1]), P = [], mid = i => (i === 0 ? L[1][1] - 13 : i === n - 1 ? L[i][1] + 13 : (L[i][1] + L[i + 1][1]) / 2), up = F.out && F.out.y < F.in.y - 1 ? -1 : 1;
-    const order = [...Array(n).keys()].map(i => (up > 0 ? i : n - 1 - i)).filter(i => !F.in || !F.out || (L[i][0] >= min(F.in.y, F.out.y) - 1 && L[i][0] <= max(F.in.y, F.out.y) + 1));
+    const side = R.pick([-1, 1]), P = [], mid = i => (i === 0 ? L[1][1] - 13 : i === n - 1 ? L[i][1] + 13 : (L[i][1] + L[i + 1][1]) / 2), up = F.out && F.out.y < F.gate.y - 1 ? -1 : 1;
+    const order = [...Array(n).keys()].map(i => (up > 0 ? i : n - 1 - i)).filter(i => !F.in || !F.out || (L[i][0] >= min(F.gate.y, F.out.y) - 1 && L[i][0] <= max(F.gate.y, F.out.y) + 1));
+    if (!order.length) order.push(L.reduce((b, l, i) => (abs(l[0] - F.gate.y) < abs(L[b][0] - F.gate.y) ? i : b), 0));
     order.forEach((i, k) => {
       if (k >= max(1, F.mains.length) && k > 1) return;
       const s = mid(i), t = side * (k & 1 ? -1 : 1) * R.rnd(9, 17);
@@ -154,7 +155,7 @@ Forms.add('open', {
 Forms.add('threshold', {
   last: true,
   plan(F) {
-    const y = F.in.y, n = F.mains.length;
+    const y = F.gate.y, n = F.mains.length;
     F.level(F.blob(0, 0, 60, { wob: 0.05 }), DEEP2, { run: 6 });
     const P = [];
     for (let i = 0; i < n; i++) P.push(F.main(i, i === n - 1 ? 0 : 6, i === n - 1 ? 9 : -26, y, 17.5, { set: 'court' }));

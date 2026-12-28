@@ -1,0 +1,213 @@
+// ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
+// Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
+// It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
+const SV = { up: 1.02, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5 }; // how steep one can walk, falls that do no harm, that hurt, that one survives; how deep one can wade
+class Survey {
+  constructor(F) {
+    const L = F.L, c = L.cells[F.cell], poly = Lay.poly(L, c), B = 5; // and a few steps into the neighbours' land
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (const p of poly) (x0 = min(x0, p[0])), (z0 = min(z0, p[1])), (x1 = max(x1, p[0])), (z1 = max(z1, p[1]));
+    Object.assign(this, { F, poly, x0: Math.floor(x0) - B, z0: Math.floor(z0) - B });
+    const w = (this.w = Math.ceil(x1) + B - this.x0 + 1), d = (this.d = Math.ceil(z1) + B - this.z0 + 1), N = (this.N = w * d), P = F.M.terra.patch(this.x0, this.z0, x1 + B, z1 + B, F);
+    // floors: the land first, one a square, then whatever lies above it
+    const y = (this.y = []), next = (this.next = []), rim = (this.rim = new Uint8Array(N));
+    for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {
+      const X = this.x0 + i, Z = this.z0 + j, e = polyD(poly, X, Z);
+      rim[j * w + i] = e > 0 ? 1 : 0;
+      y.push(e > B ? NaN : P.land(X, Z));
+      next.push(-1);
+    }
+    this.cellOf = [];
+    for (const q of F.decks) this.lay(q.o);
+    this.links();
+  }
+  cell(x, z) {
+    const i = round(x - this.x0), j = round(z - this.z0);
+    return i < 0 || j < 0 || i >= this.w || j >= this.d ? -1 : j * this.w + i;
+  }
+  // a floor over the squares it covers
+  lay(o) {
+    const seen = new Set(), put = (x, z, y) => {
+      const c = this.cell(x, z);
+      if (c < 0 || seen.has(c)) return;
+      seen.add(c);
+      this.next.push(this.next[c]);
+      this.next[c] = this.y.length;
+      this.cellOf.push(c);
+      this.y.push(y);
+    };
+    if (o.t === 'strip')
+      for (let i = 1; i < o.p.length; i++) {
+        const a = o.p[i - 1], b = o.p[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l;
+        for (let s = 0; s <= l; s += 0.45) for (let t = -a[3]; t <= a[3]; t += 0.45) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l);
+      }
+    else if (o.t === 'slab') {
+      const w = o.r || hypot(o.w, o.d), co = cos(o.yaw || 0), si = sin(o.yaw || 0), H = o.hole ? (Array.isArray(o.hole[0]) ? o.hole : [o.hole]) : [];
+      for (let a = -w; a <= w; a += 0.45) for (let b = -w; b <= w; b += 0.45) {
+        if (o.r ? hypot(a, b) > o.r : abs(a) > o.w || abs(b) > o.d) continue;
+        const x = o.x + a * co + b * si, z = o.z - a * si + b * co;
+        if (!H.some(h => (Array.isArray(h[2]) ? abs(x - h[0]) < h[2][0] && abs(z - h[1]) < h[2][1] : hypot(x - h[0], z - h[1]) < h[2]))) put(x, z, o.y);
+      }
+    }
+  }
+  where(n) {
+    return n < this.N ? n : this.cellOf[n - this.N];
+  }
+  spot(n) {
+    const c = this.where(n), i = c % this.w;
+    return [this.x0 + i, this.z0 + (c - i) / this.w, this.y[n]];
+  }
+  // the highest floor of a square not above a height; -1 if none
+  under(c, top) {
+    let b = -1, h = -1e9;
+    for (let n = c; n >= 0; n = this.next[n]) if (this.y[n] <= top && this.y[n] > h) (h = this.y[n]), (b = n);
+    return b;
+  }
+  // moves out of every floor, eight ways: where to, and how far it falls (0: it walks)
+  links() {
+    const { y, w, d, N } = this, M = y.length, to = (this.to = new Int32Array(M * 8).fill(-1)), fall = (this.fall = new Float32Array(M * 8)), S = (this.S = new Uint8Array(N));
+    for (let c = 0; c < N; c++) {
+      const i = c % w, h = y[c];
+      S[c] = max(i ? h - y[c - 1] || 0 : 0, i < w - 1 ? h - y[c + 1] || 0 : 0, c >= w ? h - y[c - w] || 0 : 0, c + w < N ? h - y[c + w] || 0 : 0) > 1.25 ? 1 : 0;
+    }
+    for (let n = 0; n < M; n++) {
+      const c = this.where(n), i = c % w, j = (c - i) / w, h = y[n];
+      if (!(h > SV.sunk)) continue;
+      for (let k = 0; k < 8; k++) {
+        const a = DX8[k], b = DZ8[k], up = SV.up * (a && b ? 1.414 : 1);
+        let u = i, v = j, from = h, at = -1;
+        for (let s = 0; s < 7; s++) {
+          u += a;
+          v += b;
+          if (u < 0 || v < 0 || u >= w || v >= d) break;
+          const q = this.under(v * w + u, from + up);
+          if (q < 0) break;
+          at = q;
+          if (s === 0 && y[q] >= h - up) break; // it walks
+          from = y[q];
+          if (!(q < N && S[q] && from > SV.sunk)) break; // else it is still falling along a face
+        }
+        if (at < 0) continue;
+        const f = h - y[at];
+        to[n * 8 + k] = at;
+        fall[n * 8 + k] = f > up ? f : 0;
+      }
+    }
+  }
+  near(x, z, h) {
+    const c = this.cell(x, z);
+    return c < 0 ? -1 : this.under(c, h + 1.2);
+  }
+  // everything that can be got to from these floors by falls no deeper than most, or (back) everything they can be got to from
+  flood(from, most, back) {
+    const { y, to, fall } = this, M = y.length, on = new Uint8Array(M), Q = new Int32Array(M);
+    let n = 0;
+    for (const f of from) if (f >= 0 && !on[f]) (on[f] = 1), (Q[n++] = f);
+    if (back && !this.head) {
+      // the moves turned round, sorted by where they lead
+      const H = (this.head = new Int32Array(M + 1)), T = (this.tail = new Int32Array(M * 8));
+      for (let e = 0; e < to.length; e++) if (to[e] >= 0) H[to[e] + 1]++;
+      for (let i = 0; i < M; i++) H[i + 1] += H[i];
+      const at = H.slice();
+      for (let e = 0; e < to.length; e++) if (to[e] >= 0) T[at[to[e]]++] = e;
+    }
+    for (let k = 0; k < n; k++) {
+      const q = Q[k];
+      if (back)
+        for (let i = this.head[q]; i < this.head[q + 1]; i++) {
+          const e = this.tail[i], m = e >> 3;
+          if (!on[m] && fall[e] <= most) (on[m] = 1), (Q[n++] = m);
+        }
+      else
+        for (let e = q * 8; e < q * 8 + 8; e++) {
+          const m = to[e];
+          if (m >= 0 && !on[m] && fall[e] <= most && y[m] > SV.sunk) (on[m] = 1), (Q[n++] = m);
+        }
+    }
+    return on;
+  }
+  // the whole of it: what cannot be reached on foot (cut: on the main road; lost: beside it), and what cannot be left (traps)
+  judge() {
+    const F = this.F, { y, w, N, to, fall, S, rim } = this, M = y.length, gate = e => this.near(e.x, e.z, e.y), all = F.ports.concat(F.places.filter(p => p.r)),
+      s = gate(F.gate), foot = this.flood([s], 0), any = this.flood([s], SV.most), home = this.flood([s], SV.safe, true), rash = this.flood([s], SV.brave, true),
+      out = { cut: [], lost: [], traps: [], foot, any, home };
+    for (const e of all) {
+      const n = gate(e);
+      if (n < 0 || !foot[n]) (e.port || e.main !== undefined ? out.cut : out.lost).push(e);
+    }
+    const seen = new Uint8Array(M);
+    for (let n = 0; n < M; n++) {
+      if (!any[n] || home[n] || seen[n] || (n < N && (S[n] || rim[n]))) continue;
+      const l = [n];
+      let edge = 0;
+      seen[n] = 1;
+      for (let k = 0; k < l.length; k++)
+        for (let e = l[k] * 8; e < l[k] * 8 + 8; e++) {
+          const m = to[e];
+          if (m >= 0 && !fall[e] && !home[m] && !seen[m] && any[m]) (seen[m] = 1), l.push(m), (edge += m < N && rim[m]);
+        }
+      // a ledge no bigger than a table may be left by a leap that hurts
+      if (l.length > 2 && !edge && !(l.length < 14 && l.some(m => rash[m]))) out.traps.push(l);
+    }
+    // how much of what can be walked lies over or under something else that can, and how much has another level within a few steps
+    let near = 0;
+    out.over = out.land = 0;
+    for (let c = 0; c < N; c++) {
+      if (!any[c] || S[c] || rim[c]) continue;
+      out.land++;
+      if (this.next[c] >= 0) out.over++;
+      for (const o of [6, -6, 6 * w, -6 * w]) if (c + o >= 0 && c + o < N && any[c + o] && abs(y[c + o] - y[c]) > 2.4) {
+        near++;
+        break;
+      }
+    }
+    out.near = near / max(1, out.land);
+    return out;
+  }
+}
+Object.assign(Form.prototype, {
+  // a way out of every trap, and a way to whatever cannot be reached: steps cut into the rock, as people would have cut them
+  mend() {
+    if (this.mended !== undefined) return;
+    this.mended = 0;
+    for (let k = 0; k < 4; k++) {
+      const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
+      for (const e of J.cut.concat(J.lost)) {
+        const n = V.near(e.x, e.z, e.y);
+        if (n >= 0 && (e.port || e.main !== undefined || !J.any[n])) bad.push([[n], 1.7]);
+      }
+      if (!bad.length) break;
+      const cut = [];
+      for (const [t, w] of bad) {
+        // the shortest climb from there to ground that leads on
+        let best = null;
+        const step = max(1, Math.floor(t.length / 60));
+        for (let i = 0; i < t.length; i += step) {
+          const c = V.where(t[i]), x = c % V.w, z = (c - x) / V.w, h = V.y[t[i]];
+          for (let r = 1; r < 26; r += r < 8 ? 1 : 2) {
+            if (best && r * 0.8 > best.c) break;
+            for (let q = 0; q < 16; q++) {
+              const a = (q / 16) * TAU, u = round(x + sin(a) * r), v = round(z + cos(a) * r), o = v * V.w + u;
+              if (u < 0 || v < 0 || u >= V.w || v >= V.d || V.rim[o] || V.S[o] || !J.home[o] || !J.foot[o]) continue;
+              const g = abs(V.y[o] - h), k = r * 0.8 + g * 1.6;
+              if (!best || k < best.c) best = { c: k, a: V.spot(t[i]), b: V.spot(o) };
+            }
+          }
+        }
+        if (best) cut.push({ kind: 'road', a: best.a, b: best.b, w, mend: true });
+      }
+      if (!cut.length) break;
+      const W = this.walkers;
+      for (const l of cut) {
+        const h = atan2(l.b[0] - l.a[0], l.b[1] - l.a[1]);
+        Object.assign(l, { via: [], ha: h, hb: h, n: this.links.length });
+        this.trace(l, W);
+        this.links.push(l);
+        l.trail = new Track(l.pts, l.w, { seed: gmix(this.rec.s, 60 + l.n), mend: true });
+        this.ways.unshift(l.trail);
+        this.mends.push(l.trail);
+        this.mended++;
+      }
+    }
+  },
+});
