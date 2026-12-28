@@ -383,7 +383,11 @@ const Snd = {
                 (function* () {
                   let b = yield S.decode(u.subarray(a[0], a[0] + a[1]), S.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
                   if (S.lean) b = yield S.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
-                  if (b && S.packs[p]) S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^more_/, '') };
+                  if (!b || !S.packs[p]) return;
+                  S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^more_/, '') };
+                  S.opened++;
+                  // let go of and wanted again before long: it stays twice as long as it did
+                  if (S.now() - S.went[n] < 150) S.stay[n] = Math.min(8, 2 * (S.stay[n] || 1));
                 })(),
               );
             // what is hardly ever heard stays folded until it is asked for. Of what a phone has to keep at hand, it keeps two of every three new takes
@@ -1379,12 +1383,29 @@ const Snd = {
       });
     return o.p;
   },
-  // let go of long sounds and pieces nobody will want soon
+  // Let go of long sounds and pieces nobody will want soon. Half a minute after it was last heard a sound is folded up again, but one that comes back and back stays for minutes:
+  // to unfold it costs a phone's battery each time. What lies open keeps within so many megabytes all the same: what is over goes, the longest unheard first
+  stay: {},
+  went: {},
+  opened: 0,
   tidy() {
-    const t = this.now();
+    const t = this.now(),
+      l = [];
     const going = new Set([...this.held].map(h => (h.in || h).name));
-    for (const n in this.folded)
-      if (this.buf[n] && t - this.buf[n].used > 30 && !going.has(n) && !((this.prompt[n] || this.prompt[n.replace(/\d+$/, '')]) && this.alone(n))) delete this.buf[n];
+    let mb = 0;
+    for (const n in this.folded) {
+      const s = this.buf[n];
+      if (!s || going.has(n) || ((this.prompt[n] || this.prompt[n.replace(/\d+$/, '')]) && this.alone(n))) continue;
+      l.push({ n, old: (t - s.used) / (this.stay[n] || 1), mb: (s.b.length * s.b.numberOfChannels) / 262144 });
+      mb += l[l.length - 1].mb;
+    }
+    l.sort((a, b) => b.old - a.old);
+    for (const q of l) {
+      if (q.old <= 30 && (mb <= (this.lean ? 26 : 90) || q.old < 4)) break;
+      delete this.buf[q.n];
+      this.went[q.n] = t;
+      mb -= q.mb;
+    }
     if (this.lean) for (const p in this.packs) if (/^(more_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^more_/, '')] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
