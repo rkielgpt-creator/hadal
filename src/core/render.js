@@ -700,6 +700,7 @@ const R = {
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
     this.uploadBones();
+    Gore.send(c.pos);
     this.tally('sea', () => this.stepGround(focus));
     this.bodies(focus);
     this.stepGlow(focus);
