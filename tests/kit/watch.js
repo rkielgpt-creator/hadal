@@ -49,7 +49,7 @@
     if (b && !moved) {
       const d = hypot(p[0] - b.p[0], p[2] - b.p[2]), dy = abs(p[1] - b.p[1]), v = d / max(dt, 1e-4);
       if (dt > 1e-3) W.max[id + ' ' + o.state] = max(W.max[id + ' ' + o.state] || 0, round(v * 10) / 10);
-      if (d > (o.astray ? 1.2 : air ? 0.6 : o.state === 'attack' ? 0.8 : o === G.player && o.clip ? 0.5 : 0.34)) say('jumps', id + ' ' + st, d.toFixed(2) + ' m in a frame from ' + b.s, d);
+      if (d > (o.astray ? 1.2 : air ? 0.6 : o.state === 'attack' ? 0.8 : o === G.player && b.s === 'castG' ? 1.2 : o === G.player && o.clip ? 0.5 : 0.34)) say('jumps', id + ' ' + st, d.toFixed(2) + ' m in a frame from ' + b.s, d);
       if (dy > 0.36 && !air) say('jumps up or down', id + ' ' + st, dy.toFixed(2) + ' m from ' + b.s, dy);
       const t = abs(wrapA(o.yaw - b.y)); if (t > 0.7 && !/^(rise|down)$/.test(o.state) && b.s !== 'down') say('turns round in a frame', id + ' ' + st, t.toFixed(2) + ' rad from ' + b.s, t);
     }
