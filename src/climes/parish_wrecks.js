@@ -5,6 +5,7 @@
     region: 'parish',
     name: 'The Breakers’ Strand',
     packs: ['clm_wrecks'],
+    folk: { plank: 2, stone: 0.5, rope: 1.6, hull: 3, iron: 0.3 },
     fits: q => (q.lo < 4 ? 1.5 : 0.6),
     forms: { open: 2.6, shelves: 1.3, skerries: 1.8, ridge: 1.3, viaduct: 1, bowl: 1.2, gorge: 0.8, stack: 0.6, sink: 0.5, warren: 0.15 },
     relief(F, R) {

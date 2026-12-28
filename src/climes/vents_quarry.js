@@ -5,6 +5,7 @@
     region: 'vents',
     name: 'The Bell Quarry',
     packs: ['clm_quarry'],
+    folk: { plank: 1, stone: 2.8, rope: 0.5, hull: 0.1, iron: 1.6 },
     fits: q => (q.hi > 4 ? 1.6 : 0.8),
     forms: { sink: 2.2, shelves: 2.2, bowl: 1.8, gorge: 1.4, stack: 1.4, ridge: 0.8, viaduct: 0.8, open: 0.5, warren: 0.3, skerries: 0.2 },
     relief(F, R) {
