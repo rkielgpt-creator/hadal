@@ -25,6 +25,14 @@ for (let i = 0; i < MIN * 3600; i++) {
   if (!App.paused) step(1); if (App.paused && !Layer.top) { await wait(8); if (++paused > 320) { W.say('paused with nothing open', G.region + ' ' + G.mode, H.last || ''); App.paused = false; paused = 0; } } else paused = 0;
   if (i % 20 === 0) await wait(0); if (i % 600 === 0) { await App.follow; await Promise.all([...World.jobs.values()].map(j => j.catch(() => {}))); }
   if (ENV.AT === 'toll' && i % 600 === 60) toll();
+  // SAVE=1: every now and then he puts the game down and takes it up again, and has to find himself where he was
+  if (ENV.SAVE && i % 1500 === 1400 && G.mode === 'play' && !Layer.top && !App.paused && !G.moving) {
+    const p = G.player, was = { r: G.region, still: G.still(), pos: p.pos.slice(), hp: p.hp, home: G.home, at: G.lit[G.home], kills: G.kills, nacre: Growth.nacre, need: G.region === 'shoal' && !G.home }, slot = Save.live;
+    await Save.now('test'); await G.restart(); await wait(5);
+    if (!Save.resume(slot)) W.say('a save that cannot be read', was.r); else { await G.resume(); await App.follow; step(8); await wait(2);
+      const d = hypot(p.pos[0] - was.pos[0], p.pos[2] - was.pos[2]);
+      if (G.mode !== 'play' || G.cut) W.say('taken up again, and not in play', G.mode + ' ' + was.r); else if (was.still && G.region !== was.r) W.say('taken up in another region', was.r + ' to ' + G.region); else if (was.still && d > 1.5) W.say('taken up in another place', G.region + ' ' + (World.node?.tpl || ''), d.toFixed(1) + ' m from ' + was.pos.map(v => v.toFixed(1)), d);
+      if (Growth.nacre !== was.nacre) W.say('nacre changed over a save', was.nacre + ' to ' + Growth.nacre); H.did.resumed = (H.did.resumed || 0) + 1; H.goal = null; } }
   if (G.mode === 'title' || G.mode === 'end') { quiet++; if (quiet > 600) { quiet = 0; UI.start(true, 0, SEED + i); } }
 }
 return [`${MIN} min in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${rooms.size} kinds of room, ${G.deaths - deaths} deaths, ${H.stuck} times stuck, ${G.region}/${G.mode}`, JSON.stringify(H.did), 'sizes ' + JSON.stringify(W.grew.filter((_, i, a) => i === 0 || i === a.length - 1 || i === a.length >> 1)), W.report(+(ENV.MOST || 70))].join('\n');
