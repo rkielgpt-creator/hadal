@@ -316,6 +316,11 @@ class Works {
     l.y1 = max(this.floorBelow(...top, l.y1 + 0.2, -1e9), this.land(...top));
     l.y0 = this.floorBelow(...low, l.y0 + 0.4, this.land(...low));
     if (l.y1 - l.y0 < 1.2) return this.lose(l, 'a ladder of a step');
+    // no floor may cut through the shaft he climbs in: where one does, that floor is a way up itself
+    for (let y = l.y0 + 0.6; y < l.y1 - 0.3; y += 0.25) {
+      const k = l.run * (1 - (y - l.y0) / (l.y1 - l.y0)) + 0.4, f = this.floorBelow(l.x - s * k, l.z - c * k, y - 0.55, -1e9);
+      if (f > y - 0.3 && f > l.y0 + 0.5) return this.lose(l, 'a ladder through a floor');
+    }
     this.heads.push([l.x + s * 0.2, l.z + c * 0.2, l.y1, 0.9]);
   }
   lose(l, why) {
