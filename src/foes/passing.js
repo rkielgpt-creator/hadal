@@ -342,5 +342,6 @@ const Passing = {
     },
   },
 };
+Passing.stuff.mantle = Passing.stuff.meat; // three hearts, and they give out one after another
 Passing.stuff.rope = Passing.stuff.silt;
 Passing.stuff.slag = Passing.stuff.stone;

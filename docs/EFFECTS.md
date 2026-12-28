@@ -31,9 +31,9 @@ Sparks, silt, drops, embers, flashes, shocks and the wake of a weapon. The recip
 | 5 | ring on the ground | 13 | drop of water, a lens |
 | 6 | light in murky water | 14 | flash of metal on metal |
 | 7 | dark fleck, lit | 16 | grain of stone, lit |
-| 12 | sheet of flame, standing on its foot | | |
+| 12 | sheet of flame, standing on its foot | 17 | loose threads, lit (`s1`: how thick, 0 to 1) |
 
-15 is the shock and only comes from `FX.dome`. Shapes 1, 7, 13 and 16 are lit where they are, by the sea, the lantern and the lamps near by. Give silt and stone the colour they have in the common light of the place.
+15 is the shock and only comes from `FX.dome`. Shapes 1, 7, 13, 16 and 17 are lit where they are, by the sea, the lantern and the lamps near by. Give silt and stone the colour they have in the common light of the place.
 
 - A fleck cannot be changed once it is off. It is written down once, and the vertex shader works out from its age where it is. If something has to follow a creature, put it into `FX.glows` anew every frame instead.
 - `fl` is the height of the floor it bounces on. `up` is the moment from which it falls upward, as water does here.

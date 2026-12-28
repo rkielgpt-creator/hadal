@@ -3,7 +3,7 @@
 (() => {
   const T = {}, C = {}, wrapG = k => { const f = window[k]; window[k] = function () { const t = performance.now(); try { return f.apply(this, arguments); } finally { T[k] = (T[k] || 0) + performance.now() - t; C[k] = (C[k] || 0) + 1; } }; };
   const wrapM = (o, k, name) => { const f = o[k]; o[k] = function () { const t = performance.now(); try { return f.apply(this, arguments); } finally { T[name] = (T[name] || 0) + performance.now() - t; C[name] = (C[name] || 0) + 1; } }; };
-  for (const k of ['carveSort', 'carveCopy', 'carveKeep', 'limbSide', 'goneBones', 'posedPoints', 'pieceSkin', 'planeSide', 'farthest']) wrapG(k);
+  for (const k of ['carveSort', 'carveCopy', 'carveKeep', 'goneBones', 'posedPoints', 'pieceSkin', 'planeSide', 'farthest']) wrapG(k);
   wrapM(Carve, 'split', 'Carve.split'); wrapM(Carve, 'face', 'Carve.face'); wrapM(Carve, 'trim', 'Carve.trim'); wrapM(Carve, 'room', 'Carve.room'); wrapM(Carve, 'cross', 'Carve.cross'); wrapM(PieceBones, 'take', 'PieceBones.take'); wrapM(Hide.prototype, 'near', 'h.near'); wrapM(GoreTable, 'take', 'GoreTable.take');
   wrapM(CarveMesh.prototype, 'mesh', 'CarveMesh.mesh'); wrapM(CarveMesh.prototype, 'smooth', 'CarveMesh.smooth');
   wrapM(BodyParts, 'off', 'BodyParts.off'); wrapM(BodyParts, 'cleave', 'BodyParts.cleave'); wrapM(BodyParts, 'part', 'BodyParts.part'); wrapM(BodyParts, 'bleed', 'BodyParts.bleed'); wrapM(BodyParts, 'bones', 'BodyParts.bones');

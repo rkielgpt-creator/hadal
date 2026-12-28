@@ -370,9 +370,9 @@ const TAM_MOVES = {};
 // ───────────────────────── what she is made of ─────────────────────────
 if (typeof Wounds !== 'undefined') {
   // she has stood by the fire until she took its colour. An edge leaves the skin bright, and turns it up in a burr on both sides
-  MATTER.bellskin = { c: [0.92, 0.5, 0.19], T: 0.007, rag: 0.12, lip: 0.013, metal: 0.85, wide: 1, rough: 0.24, n: 0.7, tex: 'BRASS', s: 8, soft: 1.05, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
+  MATTER.bellskin = { look: 11, c: [0.92, 0.5, 0.19], T: 0.007, rag: 0.12, lip: 0.013, metal: 0.85, wide: 1, rough: 0.24, n: 0.7, tex: 'BRASS', s: 8, soft: 1.05, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
   // an apron and four widths of skirt. Nothing lies right behind them: a slit in one is dark
-  MATTER.hem = { c: [0.012, 0.009, 0.008], T: 0.5, rag: 0.8, lip: 0.007, rough: 0.95, n: 1.2, tex: 'WOOL', s: 6, soft: 1, sound: 'cutCloth', old: 'hitCloth' };
+  MATTER.hem = { look: 1, c: [0.012, 0.009, 0.008], T: 0.5, rag: 0.8, lip: 0.007, rough: 0.95, n: 1.2, tex: 'WOOL', s: 6, soft: 1, sound: 'cutCloth', old: 'hitCloth' };
   Wounds.body('tamsin', {
     blood: 'bell',
     // what moves under it is drawn like wire, and it has never cooled

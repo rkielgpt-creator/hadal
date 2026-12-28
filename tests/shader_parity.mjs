@@ -8,7 +8,9 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 function bundle(dir) {
-  const source = ['gl','gore_glsl','shaders'].map(n => readFileSync(new URL('../'+dir+'/core/'+n+'.js',import.meta.url),'utf8')).join('\n');
+  const read = n => readFileSync(new URL('../'+dir+'/core/'+n+'.js',import.meta.url),'utf8');
+  // wounds ask for the detail layers by name
+  const source = (read('textures').match(/const LAYERS = \[[^]*?\];/)||[''])[0]+['gl','gore_glsl','shaders'].map(read).join('\n');
   return vm.runInNewContext(source+'\n;({GLSL_HEAD,FSV,GLSL_COMMON,GLSL_SEA,GLSL_LIGHT,FS_DOWN,FS_UP,FS_MAIN,FS_WATER,FS_VOL,FS_TAA})');
 }
 const old = bundle('v/9e6aa27d13/js'), current = bundle('src');

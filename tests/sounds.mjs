@@ -76,7 +76,7 @@ for (const m of Object.values(T.TREAD)) for (const k of ['step', 'scuff', 'creep
 for (const [m, [a, b]] of Object.entries(MET)) ask(a, 'MET.' + m), ask(b, 'MET.' + m);
 for (const T2 of [FALLS, ARMED]) for (const k in T2) ask(T2[k], 'strikes.js: ' + k);
 for (const k in WRECK.lands) ask(WRECK.lands[k], 'WRECK.lands.' + k);
-for (const k in INSIDE) for (const w of ['in', 'out']) ask(w + k[0].toUpperCase() + k.slice(1), 'INSIDE.' + k);
+for (const i in INSIDE) for (const w of ['in', 'out']) { const k = INSIDE[i].like || i; ask(w + k[0].toUpperCase() + k.slice(1), 'INSIDE.' + i); }
 for (const T2 of [HEARD, BRUSHED]) for (const k in T2) ask(T2[k][0], 'heard.js: ' + k);
 // what grows on the ground of a region is heard by its name (src/audio/meadow.js), and has to be kept where the region finds it
 ask('gustLeaves', 'meadow.js');

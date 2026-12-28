@@ -904,7 +904,7 @@ class Mould {
 
 if (typeof Wounds !== 'undefined') {
   // metal that has not made up its mind. An edge goes in deep and pulls it up in ridges on both sides
-  MATTER.dough = { c: [0.95, 0.34, 0.055], T: 0.006, rag: 0.14, lip: 0.007, rough: 0.35, n: 0.9, tex: 'SLAG', s: 4, soft: 1, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
+  MATTER.dough = { look: 5, c: [0.95, 0.34, 0.055], T: 0.006, rag: 0.14, lip: 0.007, rough: 0.35, n: 0.9, tex: 'SLAG', s: 4, soft: 1, hot: 1, sound: 'cutFlesh', old: 'hitFlesh' };
   Wounds.body('casting', {
     blood: 'bell',
     // no skin on him to speak of: the same stuff all the way in, and brighter
