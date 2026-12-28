@@ -10,13 +10,25 @@ const cx = vm.createContext({ console, window: {}, TextDecoder });
 vm.runInContext(['src/core/math.js', 'src/core/shared.js', 'src/core/gl.js', 'src/sys/thin.js'].map(f => read(f)).join('\n').replace(/^Shared\.lay\(\);$/m, '') + ';var R = {}; globalThis.unfold = (q, bin, m, t) => { R.q = q; const run = g => { let r; do r = g.next(); while (!r.done); return r.value; }; const d = run(meshSteps(bin, m)); if (t) run(Thin.fit(d, t, bin)); return d; };', cx);
 const packs = { build: n => ({ meta: JSON.parse(read(`build/${n}.json`)), bin: read(`build/${n}.bin`) }), dist: n => { const b = read(`dist/data/${n}.bin`), at = b.indexOf(10), h = JSON.parse(b.subarray(0, at)), z = b.subarray(at + 1); return { meta: h.meta, bin: h.size ? zlib.inflateRawSync(z) : z }; } };
 const sum = l => { let h = 2166136261; for (const v of l) h = Math.imul(h ^ v, 16777619); return h >>> 0; };
-let meshes = 0, whole = 0, light = 0, sent = 0;
+let meshes = 0, whole = 0, light = 0, sent = 0, same = 0;
 const names = fs.readdirSync(path.join(root, 'build')).filter(f => f.endsWith('.json') && fs.existsSync(path.join(root, 'build', f.replace('.json', '.bin')))).map(f => f.slice(0, -5));
 for (const n of names) {
   const a = packs.build(n), T = a.meta['~thin'];
   if (!T) continue;
   const out = fs.existsSync(path.join(root, `dist/data/${n}.bin`)) ? packs.dist(n) : null;
   if (out && !out.meta['~thin']) bad.push(`${n}: its light versions did not travel`);
+  // the pack as phones get it (tools/light.mjs): unfolded it is what the whole one becomes on a phone, to the last bit
+  const own = out && fs.existsSync(path.join(root, `dist/data/l-${n}.bin`)) ? packs.dist('l-' + n) : null;
+  if (out && !own && Object.entries(T.of).some(([k, t]) => t.b && a.meta[k])) bad.push(`${n}: there is no pack for phones`);
+  if (own) {
+    if (Object.keys(own.meta).sort().join() !== Object.keys(out.meta).sort().join()) bad.push(`${n}: the pack for phones holds other things than the whole one`);
+    for (const [k, m] of Object.entries(own.meta)) {
+      if (k[0] === '~' || !m || !m.len || !a.meta[k]) { if (k[0] !== '~' && JSON.stringify(m) !== JSON.stringify(out.meta[k])) bad.push(`${n} ${k}: is something else on a phone`); continue; }
+      const one = (b, x, t) => { const d = cx.unfold(1, b, x, t || { e: 0 }); return [sum(d.ix), sum(d.ix2 || []), sum(new Uint32Array(d.ab)), sum(d.uv || []), d.n, d.k, d.k2, d.k3 || 0, d.k4, d.k5, d.st, d.big, JSON.stringify([d.err, d.lo, d.hi, d.ext, d.sk, d.far, d.sec])].join(); };
+      if (one(own.bin, m, own.meta['~thin'].of[k]) !== one(a.bin, a.meta[k], T.of[k])) bad.push(`${n} ${k}: the pack for phones holds another mesh`);
+      else same++;
+    }
+  }
   for (const k in T.of) {
     const m = a.meta[k], fail = w => bad.push(`${n} ${k}: ${w}`);
     if (!m) { fail('there is no such mesh'); continue; }
@@ -38,5 +50,5 @@ for (const n of names) {
   }
 }
 if (!meshes) bad.push('no light versions at all: run tools/prepare.py');
-console.log(bad.length ? bad.slice(0, 12).join('\n') : `${meshes} light meshes unfold, ${Math.round(whole / 1000)}k triangles → ${Math.round(light / 1000)}k on a phone${sent ? `; ${sent} the same in the release` : ''}`);
+console.log(bad.length ? bad.slice(0, 12).join('\n') : `${meshes} light meshes unfold, ${Math.round(whole / 1000)}k triangles → ${Math.round(light / 1000)}k on a phone${sent ? `; ${sent} the same in the release, ${same} in the packs for phones` : ''}`);
 process.exit(bad.length ? 1 : 0);

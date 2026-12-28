@@ -112,9 +112,16 @@ const Files = {
       pics[n] = from(0);
       pics[n].catch(() => {}); // whoever waits for it hears of it
     }
-    return { ...(yield* unpack(yield this.bytes(this.key(name)))), pics };
+    const u = this.own(name),
+      b = u === this.key(name) ? this.bytes(u) : this.bytes(u, 3).catch(() => this.bytes(this.key(name)));
+    return { ...(yield* unpack(yield b)), pics };
   },
   key: name => 'data/' + name.replace(/\//g, '_') + '.bin',
+  // a pack with bodies that a phone draws in a lighter version travels twice: whole for the rich level, and with nothing but the light ones for the others (tools/light.mjs)
+  own(name) {
+    const u = 'data/l-' + name.replace(/\//g, '_') + '.bin';
+    return R.q < 2 && u in SIZES ? u : this.key(name);
+  },
   // A picture is painted twice (tools/baker/jpeg.mjs): whole for the rich level, and as "<name>.half" for the others, who show no more of it. Most cards of phones
   // take that half as it is pressed for them, "<name>.astc" (tools/astc.py). The one for this level and this card comes first; the others can stand in for it
   ways: n => (R.q > 1 ? [n, n + '.half'] : [...(caps.astc && askASTC() ? [n + '.astc'] : []), n + '.half', n]),
@@ -131,7 +138,7 @@ const Files = {
   },
   // every file that this level fetches for a pack
   parts(name) {
-    return [this.key(name), ...Object.values(this.pics(name)).map(([x]) => this.key(name + '.' + x))];
+    return [this.own(name), ...Object.values(this.pics(name)).map(([x]) => this.key(name + '.' + x))];
   },
 };
 // ───────── from text back to bytes, a little at a time

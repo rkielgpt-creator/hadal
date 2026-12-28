@@ -79,9 +79,10 @@ files['page.html']=plain.replace(css,head+stamp()+css,1).replace('</body>','<scr
 # page.html is parsed before its deferred scripts run, and shell.js must come after the game's own
 wire=lambda p,b:len(gzip.compress(b,6)) if p.rsplit('.',1)[-1] in ('js','css','json','html','svg','txt') else len(b)
 table={p:[len(b),sha(b),wire(p,b)] for p,b in sorted(files.items())}
-# The whole pictures of surfaces are on a list of their own: only the rich level shows them, every other shows the halves beside them. An updater that does
+# The whole pictures of surfaces are on a list of their own: only the rich level shows them, every other shows the halves beside them. So are the whole packs of
+# which there is one for phones (tools/light.mjs). An updater that does
 # not know the second list (0.7 and older) leaves them out, and the game fetches them when it wants them
-rich={p:table.pop(p) for p in list(table) if p.endswith('.bin') and p[:-4]+'.half.bin' in table}
+rich={p:table.pop(p) for p in list(table) if p.endswith('.bin') and (p[:-4]+'.half.bin' in table or p.replace('data/','data/l-',1) in table)}
 # …and the halves as the cards of most phones take them, for whoever has such a card: a third list, that updaters up to 0.10 leave out in the same way
 pressed={p:table.pop(p) for p in list(table) if p.endswith('.astc.bin')}
 listing=json.dumps({'hash':V,'build':build,'version':now['version'],'files':table,'rich':rich,'pressed':pressed},separators=(',',':')).encode()

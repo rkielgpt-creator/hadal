@@ -40,6 +40,7 @@ PACKS=[n for n in want if os.path.exists(f'{R}/build/{n}.json') and os.path.exis
 if set(want)-set(PACKS):raise SystemExit('Missing assets. Prepare this checkout with python3 tools/prepare.py. ' + ', '.join(sorted(set(want)-set(PACKS))))
 key=lambda n:n.replace('/','_')
 for n in PACKS:dump(key(n),json.load(open(f'{R}/build/{n}.json')),open(f'{R}/build/{n}.bin','rb').read())
+subprocess.run(['node',R+'/tools/light.mjs',D+'/data'],check=True)
 f=f'{R}/assets/skins/materials.bin';z=open(f,'rb').read() if os.path.exists(f) else b'{}\n'
 if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(open(f'{R}/src/core/textures.js','rb').read()).hexdigest()[:16]:open(f'{D}/data/materials.astc.bin','wb').write(z)
 else:STALE.append('materials')
@@ -91,7 +92,7 @@ one=html.replace('<link rel="stylesheet" href="css/game.css">','<meta name="appl
 one=re.sub(r'<meta name="claude:search"[^>]*>\n','',one).replace('<div id="peek">','<div id="peek" class="file">')
 text=lambda u:'\n'.join(lines(open(f'{D}/{u}','rb').read()))
 # it carries only the whole pictures, which every level can do with
-keep={u:n for u,n in size.items() if not u.endswith(('.half.bin','.astc.bin'))}
+keep={u:n for u,n in size.items() if not u.endswith(('.half.bin','.astc.bin')) and not u.startswith('data/l-')}
 data=''.join(f'<script type="text/plain" id="file:{u}">{text(u)}</script>\n' for u in keep)
 k=one.index('<script defer src="js/core/math.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
 one=one[:k]+data+''.join(f'<script data-js="js/{j}.js">\n{rd(f"js/{j}.js")}</script>\n' for j in ORDER)+one[e:]

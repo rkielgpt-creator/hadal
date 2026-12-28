@@ -139,8 +139,8 @@ for path, (length, digest, _) in {**whole['files'], **whole.get('rich', {})}.ite
         put(build / ('snd' if kind == 'audio' else 'voice') / 'ship' / name, data)
 for name in packed:
     stem = Path(name).stem
-    if '.' in stem:
-        continue  # a picture: it comes with its pack
+    if '.' in stem or stem.startswith('l-'):
+        continue  # a picture, which comes with its pack, or the pack once more as phones get it (tools/light.mjs)
     meta, raw = unpack(name, packed)
     published[stem] = meta, raw
     if not (build / (stem + '.json')).exists() or not (build / (stem + '.bin')).exists():
