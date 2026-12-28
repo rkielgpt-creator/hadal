@@ -171,6 +171,15 @@ Object.assign(World, {
         if (a > d) (d = a), (nx = -g[1] / s), (nz = -g[2] / s);
         if (u > d) (d = u), (nx = g[1] / s), (nz = g[2] / s);
       } else if (g[0] <= y + STEP || g[0] - q.t >= y + H) continue;
+      if (d < -0.35) {
+        // He has come under it from below, where the ground rises towards it: back the way the ground falls, not out through the side
+        const e = 0.3, up = (a, b) => g[0] + g[1] * a + g[2] * b - this.land(a, b), ux = up(x + e, z) - up(x - e, z), uz = up(x, z + e) - up(x, z - e), l = hypot(ux, uz);
+        if (l > 0.12) {
+          const m = min(((y + H - (g[0] + g[1] * x + g[2] * z - q.t)) * 2 * e) / l, 0.12, this.gentle || 0.12);
+          if (m > 0) (x += (ux / l) * m), (z += (uz / l) * m);
+          continue;
+        }
+      }
       if (d < rr) {
         const m = min(rr - d, this.gentle || 0.6);
         x += nx * m;
