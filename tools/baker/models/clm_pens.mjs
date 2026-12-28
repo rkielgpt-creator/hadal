@@ -34,7 +34,7 @@ M.pen_bulbs = () => make(new Group(Array.from({ length: 7 }, (_, i) => {
   return [lathe([x, -0.1, z], [[0.16 * k, 0], [0.27 * k, 0.22 * k], [0.24 * k, 0.52 * k], [0.1 * k, 0.78 * k]], 0.09 * k, { k: 0.05, paint: { c: ROSE, rough: 0.36, soft: 0.5, lay: L_.FLESH, scl: 3, amp: 0.02, bump: (p, y, q) => 0.02 * sin(y * 60 + sin(p * 9 + q * 7) * 1.5), tone: (p, y) => 0.55 + 0.7 * smooth(0, 0.5, y) } }), ball([x, 0.72 * k, z], [0.1 * k, 0.09 * k, 0.1 * k], { k: 0.05, paint: { c: CYAN, rough: 0.3, glow: 0.8, soft: 0.6, lay: L_.MEMBRANE, scl: 3 } })];
 })), { h: 0.03, tris: 900, tris2: 220, ao: 0.4 });
 // stones the current has polished, veined like the shell of a mussel
-const SLATE = { base: [0.27, 0.24, 0.34], pale: [0.52, 0.47, 0.6], top: [0.3, 0.2, 0.36], red: 0.7, gold: 0, rust: 0.1, low: 0.4 };
+const SLATE = { base: [0.27, 0.24, 0.34], pale: [0.52, 0.47, 0.6], top: [0.3, 0.2, 0.36], red: 0.7, gold: 0, rust: 0.1, low: 0.4, cover: L_.SAND };
 M.pen_rock = () => boulder([1.5, 0.95, 1.1], { s: 5, tris: 900, h: 0.075, bed: 0.34, worn: 0.16, chip: 0.7, paint: SLATE });
 M.pen_rockb = () => boulder([0.9, 1.5, 0.8], { s: 9, tris: 800, h: 0.07, bed: 0.5, worn: 0.14, chip: 0.5, paint: SLATE });
 // ───── the scriveners

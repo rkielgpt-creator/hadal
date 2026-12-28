@@ -678,6 +678,48 @@ const PLANTS = {
       }
     },
   },
+  // needles of glass that stand up like frost, and catch whatever light there is
+  spicules: {
+    colour: ['#4b5a5c', '#a4b8b6', '#f2fffb'],
+    thin: 0.9,
+    rough: 0.12,
+    gloss: 2.4,
+    soft: 0.25,
+    round: 0.5,
+    glow: [0.35, 0.6, 0.58],
+    breath: 0.5,
+    wakes: 0.8,
+    sway: 0.08,
+    push: 0.5,
+    sprout: { len: 0.02, late: 1.1, order: 0.8, narrow: 0.4, time: 0.5 },
+    make(b, c) {
+      for (let i = 0; i < b.S; i++) {
+        const a = i * 2.4 + c.rnd(-0.3, 0.3), r = 0.06 * sqrt(i / b.S);
+        b.ribbon({ p: [sin(a) * r, 0, cos(a) * r], a, len: c.rnd(0.14, 0.42) * (1 - 0.4 * (i / b.S)), lean: 0.06 + (i / b.S) * c.rnd(0.35, 0.8), bend: c.rnd(-0.1, 0.12), w: t => (b.fine ? 0.0042 : 0.0072) * (1 - 0.9 * t), order: i / b.S, paint: t => t, shade: t => 0.35 + 0.65 * t, flex: 0.3, glow: t => t * t });
+      }
+    },
+  },
+  // goblets no longer than a finger, with a drop of light at the bottom
+  glasscup: {
+    colour: ['#567074', '#9fc0be', '#eafffb'],
+    thin: 1,
+    rough: 0.14,
+    gloss: 1.8,
+    soft: 0.2,
+    glow: [0.45, 0.95, 0.9],
+    breath: 0.7,
+    wakes: 0.6,
+    sway: 0.05,
+    push: 0.2,
+    sprout: { len: 0.1, late: 0.9, order: 0.7, narrow: 0.2, time: 0.8 },
+    make(b, c) {
+      const n = b.S / 3;
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4, r = i ? c.rnd(0.05, 0.09) : 0, k = (i ? c.rnd(0.026, 0.04) : 0.05) * (b.fine ? 1 : 1.1);
+        b.turned({ p: [sin(a) * r, -0.005, cos(a) * r], a, len: (i ? c.rnd(0.07, 0.14) : c.rnd(0.14, 0.2)), lean: i ? c.rnd(0.1, 0.45) : 0.05, r: t => k * (0.25 + 0.2 * t + 0.7 * t * t * t), in: false, order: i / n, paint: t => t, shade: t => 0.35 + 0.65 * t, flex: 0.1, glow: t => (1 - t) * (1 - t) }, 3);
+      }
+    },
+  },
 };
 // the same grass under another light
 PLANTS.veilgrass = { ...PLANTS.eelgrass, colour: ['#120d20', '#3a3258', '#8f88ac'], sway: 1.4 };

@@ -13,6 +13,14 @@ Object.assign(Climes, {
     return (id && this.defs[id]) || null;
   },
   // the clime of a cell of a country, of a node, or none
+  // …and tells the ground what its things are made of and how they are heard (heard.js), in the same words: made: { glass: 'name name' }, heard: { name: […] }, brushed: { name: […] }
+  add(id, def) {
+    for (const is in def.made || {}) for (const n of def.made[is].split(/\s+/)) MADE[n] = is;
+    Object.assign(HEARD, def.heard);
+    Object.assign(BRUSHED, def.brushed);
+    def.id = id;
+    return (this.defs[id] = def);
+  },
   at: (M, cell) => (M.lay && M.lay.cells[cell] && M.lay.cells[cell].clime) || undefined,
   under: (M, n) => (n.form !== undefined && M.forms ? Climes.at(M, M.forms[n.form].cell) : M.lone && n.tpl ? [].concat((Rooms.defs[n.tpl] || {}).clime)[0] : undefined),
   // the region as it is in this clime

@@ -39,7 +39,7 @@ Object.assign(World, {
       l.forEach((g, i) => {
         const o = i * 16;
         standRows(d, o, { s: g.s, roll: g.roll, lean: g.lean, yaw: g.yaw }, g.y);
-        d[o + 12] = sway && typeof e.sway === 'object' ? g.y - F.placeAt(g.x, g.z).y : 1;
+        d[o + 12] = sway && typeof e.sway === 'object' ? (sway.stiff ? -1e3 : g.y - F.placeAt(g.x, g.z).y) : 1;
         d[o + 13] = floor(gmix(round(g.x * 100), round(g.z * 100)) / 16777216) / 255;
         d[o + 14] = sway ? sway.loose : 0;
         d[o + 15] = sway ? (sway.spin || 0) + (sway.wakes ? 2 : 0) : 0;

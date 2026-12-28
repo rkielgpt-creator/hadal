@@ -311,7 +311,7 @@ function* buildNode(realm, id) {
       g.forEach((p, i) => {
         const o = i * 16;
         standRows(d, o, p, p.gy);
-        d[o + 12] = sway && typeof e.sway === 'object' ? p.gy - n.y : 1;
+        d[o + 12] = sway && typeof e.sway === 'object' ? (sway.stiff ? -1e3 : p.gy - n.y) : 1; // what is stiff does not bend, but its light breathes and wakes
         d[o + 13] = Math.floor(gmix(Math.round(p.wx * 100), Math.round(p.wz * 100)) / 16777216) / 255;
         d[o + 14] = sway ? sway.loose : 0;
         d[o + 15] = sway ? (sway.spin || 0) + (sway.wakes ? 2 : 0) : 0;

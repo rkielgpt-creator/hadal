@@ -80,7 +80,7 @@ const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 // what the sea does to stone it has had for a long time. o: s which stone, base its colour, top what settles on it, red and gold how much colour grows on it and rust how
 // much runs down it, 0..1, low the height it is crusted up to
 export function weather(o = {}) {
-  const { s = 1, base = [0.35, 0.38, 0.36], pale = [0.58, 0.57, 0.51], top = [0.25, 0.31, 0.16], red = 0.5, gold = 0.35, rust = 1, low = 0.7, bed = 0.4 } = o;
+  const { s = 1, base = [0.35, 0.38, 0.36], pale = [0.58, 0.57, 0.51], top = [0.25, 0.31, 0.16], red = 0.5, gold = 0.35, rust = 1, low = 0.7, bed = 0.4, cover = MOSS } = o; // cover: the layer of what settles on it
   return v => {
     const [x, y, z] = v.p, up = v.n[1], a = fbm(x * 1.3, y * 1.3, z * 1.3, 3, s + 31), b = fbm(x * 3.1, y * 3.1, z * 3.1, 2, s + 37), band = noise(x * 0.4, (y / bed) * 1.3, z * 0.4, s + 41);
     let c = V.mul(base, 1 + 0.55 * a + 0.22 * band);
@@ -106,7 +106,7 @@ export function weather(o = {}) {
     c = mix(c, [0.52, 0.5, 0.44], crust * 0.6);
     v.c = c;
     v.rough = rough;
-    if (lie > 0.6 && silt < 0.5) v.lay = MOSS;
+    if (lie > 0.6 && silt < 0.5) v.lay = cover;
     else if (crust > 0.55) v.lay = BARNACLE;
     else if (rim * red > 0.42 || g * gold > 0.3) v.lay = REEF;
   };
