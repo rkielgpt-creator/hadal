@@ -1,6 +1,6 @@
 // ───────────────────────── the Brine Mirrors: white pans that hold the hanging sea a second time, and brine that falls from it in frozen stalks. Whoever raked here went away in a hurry, or did not ─────────────────────────
 {
-  const ROSY = [2.2, 1.05, 0.62], STILL = { sway: { stiff: 1, loose: 0, spin: 0 } };
+  const ROSY = [2.2, 1.05, 0.62], STILL = { sway: { stiff: 1, loose: 0, spin: 0 } }, P = Places('shoal', 'shoal.pans');
   Climes.add('shoal.pans', {
     region: 'shoal',
     name: 'The Brine Mirrors',
@@ -19,6 +19,7 @@
     },
     bare: ['hang', 'gate', 'over', 'wall', 'grow', 'floor', 'shore', 'edge', 'bank', 'mid', 'landmark', 'path', 'lamp'],
     kit: [
+      { m: 'pan_curtain', role: [], w: 23, d: 13, h: 44, r: 7, ...STILL, lod: 82, em: 1, solid: [[0, 0, 5.4], [-4.4, 0, 4.6], [4.4, 0, 4.6], [-8, 0, 2.8], [8, 0, 2.8]] },
       { m: 'pan_fall', role: [], w: 4, d: 4, h: 40, r: 1.6, ...STILL, lod: 60, em: 1, solid: [[0, 0, 1.15]] },
       { m: 'pan_mill', role: 'landmark', weight: 0.7, w: 5, d: 5, h: 13, r: 1.9, sway: { stiff: 1, loose: 0, spin: 0, hub: 8.6 }, lod: 34, solid: [[-1.15, -1.25, 0.3], [1.15, -1.25, 0.3], [-1.15, 1.2, 0.3], [1.15, 1.2, 0.3], [0, -0.3, 1.1]] },
       { m: 'pan_heap', role: ['bank', 'mid', 'wall', 'edge'], weight: 2, s: [0.7, 1.35], w: 2.7, d: 2.7, h: 1.6, r: 1.1, lod: 12, solid: [[0, 0, 0.95]] },
@@ -70,6 +71,7 @@
       bornD: [0.5, 0.55, 0.62],
       sway: [0.9, 1],
       canopy: 0,
+      nets: 0.3,
       wet: 0.34,
       motes: 0.4,
       rain: 0.25,
@@ -77,6 +79,7 @@
       airC: { snow: [[0.7, 0.72, 0.74], [0.95, 0.9, 0.86]], rain: [[0.36, 0.37, 0.4], [0.36, 0.37, 0.4]], motes: [[0.9, 0.9, 0.9], [1, 0.8, 0.7]] },
     },
   });
+  P.sight('The Long Pour', { m: 'pan_curtain', front: 1, y: -0.25, h: 44, light: { h: 20, c: [1.5, 1.75, 1.9], s: 3 }, off: 9, lamp: 'pan_lamp', round: ['pan_heap', 'pan_wife', 'pan_crystals'], n: 6, says: 'shoal.pans.sight' });
   // which way they looked back: the same all over the country, towards where the road begins
   const back = c => wrapA((c.realm.axis || 0) + PI - c.node.yaw);
   Rooms.add('shoal.pans.mill', {

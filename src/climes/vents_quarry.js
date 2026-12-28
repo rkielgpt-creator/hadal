@@ -1,6 +1,6 @@
 // ───────────────────────── the Bell Quarry: green ore in square steps under golden dust. The first bells were not cast, they were found here in the rock and cut out ─────────────────────────
 {
-  const WICK = [2.3, 1.3, 0.45];
+  const WICK = [2.3, 1.3, 0.45], P = Places('vents', 'vents.quarry');
   Climes.add('vents.quarry', {
     region: 'vents',
     name: 'The Bell Quarry',
@@ -12,11 +12,13 @@
       const a = R.rnd(TAU), y = F.lo;
       for (let i = R.int(2, 4); i > 0; i--) {
         const b = R.rnd(TAU), d = R.rnd(20, 46), x = sin(b) * d, z = cos(b) * d, w = R.rnd(6, 12), l = R.rnd(5, 10), h = R.pick([2, 3]);
+        if (F.seen(...F.world(x, z))) continue;
         for (let k = 0; k < 3; k++) F.level(F.block(x + R.rnd(-1, 1) * k, z + R.rnd(-1, 1) * k, w - k * 2.6, l - k * 2.3, a + R.pick([0, PI / 2]), { round: 0.2 }), y + h * (k + 1), { m: 1, run: 1.05 });
       }
     },
     bare: ['hang', 'gate', 'over', 'wall', 'grow', 'floor', 'shore', 'edge', 'bank', 'mid', 'landmark', 'path', 'lamp'],
     kit: [
+      { m: 'qry_first', role: [], w: 20, d: 20, h: 45, r: 9, sway: { stiff: 1, loose: 0, spin: 0, hub: 44 }, lod: 66 },
       { m: 'qry_great', role: 'landmark', weight: 0.4, w: 15, d: 14, h: 10.3, r: 6.6, lod: 36, solid: Array.from({ length: 13 }, (_, i) => { const a = 0.3 + (i / 12) * (Math.PI * 2 - 0.6); return [Math.sin(a) * 5.6, Math.cos(a) * 5.6, 1.15]; }) },
       { m: 'qry_niche', role: ['wall', 'landmark'], weight: 1.1, s: [0.9, 1.1], sink: [0.05, 0.2], w: 7.4, d: 4, h: 7.6, r: 3, lod: 24, solid: [[-2.7, -0.6, 1.3], [2.7, -0.6, 1.3], [0, -2.6, 1.8]], every: 4 },
       { m: 'qry_crane', role: 'landmark', weight: 0.7, w: 4, d: 8, h: 10.4, r: 2, lod: 32, solid: [[-1.6, -1.2, 0.3], [1.6, -1.2, 0.3], [-1.6, 1.2, 0.3], [1.6, 1.2, 0.3], [0, 0, 1.3]] },
@@ -79,6 +81,7 @@
       airC: { motes: [[1.1, 0.8, 0.3], [0.4, 0.9, 0.7]], rain: [[0.3, 0.27, 0.17], [0.3, 0.27, 0.17]], bubbles: [[0.4, 0.4, 0.3], [0.5, 0.45, 0.3]] },
     },
   });
+  P.sight('The One That Was Here First', { m: 'qry_first', air: true, h: 24, light: { h: 9.5, c: WICK, s: 3.4 }, under: true, lamp: 'qry_lamp', round: ['qry_blocks', 'qry_bells', 'qry_sledge'], n: 7, says: 'vents.quarry.sight' });
   // ── they had her free down to the waist. One can go in where they began to hollow her
   Rooms.add('vents.quarry.great', {
     region: 'vents', clime: 'vents.quarry', kind: 'treasure', name: 'The Unrung', r: [13.5, 16], set: 'open', foes: [2, 5],

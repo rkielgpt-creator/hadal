@@ -82,7 +82,7 @@ Object.assign(Climes, {
       const n = patches[i][0], j = patches.findIndex((p, k) => k !== i && p.length < 4 && p.some(m => ties[n].some(([q, t]) => q === m && t.kind !== 'scarp')));
       if (j >= 0) (patches[j].push(n), patches.splice(i, 1));
     }
-    const had = {};
+    const had = {}, mark = c => (c.road < 0 ? 1.2 : 0) + c.y / 8 - ties[c.n].filter(([, t]) => !t.pass).length * 0.1;
     patches.sort((a, b) => b.length - a.length || a[0] - b[0]);
     for (const p of patches) {
       const ys = p.map(n => C[n].y), q = { y: ys.reduce((a, b) => a + b, 0) / ys.length, lo: min(...ys), hi: max(...ys), n: p.length, coast: p.filter(n => Climes.coast(L, C[n])).length / p.length },
@@ -91,10 +91,17 @@ Object.assign(Climes, {
       if (!c || (!c.id && !this.force)) continue;
       had[c.id] = (had[c.id] || 0) + 1;
       for (const n of p) C[n].clime = this.force || c.id;
+      // one great sight to each, off the road if it can be and high: it is seen from two hundred metres, and whoever walks there finds something at its foot
+      p.slice().sort((a, b) => mark(C[b]) - mark(C[a]) || a - b).slice(0, 1).forEach(n => (C[n].sight = 1));
     }
   },
   // does black water lie beside this cell?
   coast: (L, c) => L.cells.some(d => d.deep && hypot(d.x - c.x, d.z - c.z) < L.S * 1.25),
+  // the room at the foot of the great sight of this piece of country, if it has one. It goes to the widest place that is still free
+  sight(M, F, p) {
+    const c = M.lay.cells[F.cell], C = c.sight && this.of(c.clime), d = C && Rooms.defs[c.clime + '.sight'], free = q => !(q.fixed && q.fixed.tpl) && !q.spot && !q.wild;
+    return d && free(p) && F.places.filter(free).reduce((a, b) => (b.r > a.r ? b : a)) === p ? d : null;
+  },
   // may a room stand in this clime, and how gladly? A room that names a clime goes nowhere else. The region's own come as guests
   room(d, id) {
     const c = this.of(id);

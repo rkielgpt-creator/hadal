@@ -3,6 +3,7 @@
 const Clime = {
   NEAR: 230, // metres to its nearest piece of land: what it needs is sent for. Its great pieces are seen from as far as that
   FAR: 300, // and let go of again
+  SIGHT: 290, // from here on the great sight of a landscape stands on the horizon, whether anybody has been near its land or not
   MEET: 22, // metres on either side of a border over which the one light becomes the other
   id: undefined, // the landscape he stands in, none in the region's own
   full: new Map(),
@@ -76,6 +77,12 @@ const Clime = {
     const was = this.id;
     this.id = m.k < 0.45 ? m.a : was;
     if (this.id !== was) Bus.emit('clime', { id: this.id, from: was });
+  },
+  // the next piece of country to be decided because something stands on it that calls from afar, or -1
+  beckon(p) {
+    const M = World.realm;
+    if (this.on()) for (const c of M.lay.cells) if (c.sight && !c.deep && !M.at_[c.n] && hypot(c.x - p[0], c.z - p[2]) < this.SIGHT) return c.n;
+    return -1;
   },
   // what the landscape is called that he stands in
   name() {

@@ -1,6 +1,6 @@
 // ───────────────────────── the Thousand Doors: white cliffs in broad daylight, and in them a door for everybody who ever lived here. Most have a light behind them. Nobody has ever seen one opened ─────────────────────────
 {
-  const LAMP = [2.2, 1.35, 0.55];
+  const LAMP = [2.2, 1.35, 0.55], P = Places('parish', 'parish.chalk');
   Climes.add('parish.chalk', {
     region: 'parish',
     name: 'The Thousand Doors',
@@ -12,11 +12,13 @@
       const y = F.lo;
       for (let i = R.int(4, 6); i > 0; i--) {
         const b = R.rnd(TAU), d = R.rnd(18, 48);
-        F.level(F.blob(sin(b) * d, cos(b) * d, R.rnd(4, 9), { a: R.rnd(1, 2), yaw: R.rnd(TAU), wob: 0.2 }), y + R.pick([4.5, 6, 7.5, 9]) + R.rnd(0, 0.5), { m: 1, run: 1.2 });
+        const o = F.blob(sin(b) * d, cos(b) * d, R.rnd(4, 9), { a: R.rnd(1, 2), yaw: R.rnd(TAU), wob: 0.2 }), h = R.pick([4.5, 6, 7.5, 9]) + R.rnd(0, 0.5);
+        if (!F.seen(...F.world(sin(b) * d, cos(b) * d))) F.level(o, y + h, { m: 1, run: 1.2 });
       }
     },
     bare: ['hang', 'gate', 'over', 'wall', 'grow', 'floor', 'shore', 'edge', 'bank', 'mid', 'landmark', 'path', 'lamp'],
     kit: [
+      { m: 'chk_great', role: [], w: 24, d: 14, h: 24, r: 9, lod: 62, solid: [[0, -3.2, 4.4], [-4.4, -3.6, 4.2], [4.4, -3.6, 4.2], [-7.6, -2.6, 3.4], [7.4, -2.4, 3.2], [-3, 0.6, 1.5], [3, 0.6, 1.5], [0, 0.4, 1.5]] },
       { m: 'chk_needle', role: 'landmark', weight: 0.5, w: 7.6, d: 7.6, h: 17, r: 3.8, lod: 38, solid: [[0, 0, 3.5]] },
       { m: 'chk_arch', role: [], w: 13.6, d: 4, h: 9.4, r: 4, lod: 34, solid: [[-5.2, 0, 1.7], [-3.9, 0, 1.6], [5, 0, 1.5]] },
       { m: 'chk_front', role: ['wall', 'landmark'], weight: 0.55, s: [0.95, 1.1], sink: [0.05, 0.15], w: 7.4, d: 2.6, h: 7, r: 3, lod: 26, solid: [[-2.6, 0, 1.2], [-1, 0, 1.1], [1, 0, 1.1], [2.6, 0, 1.2]], every: 6 },
@@ -72,6 +74,7 @@
       bornD: [0.45, 0.5, 0.45],
       sway: [0.9, 1.1],
       canopy: 0,
+      nets: 0.4,
       wet: 0.32,
       motes: 0.5,
       rain: 0.55,
@@ -79,6 +82,7 @@
       airC: { rain: [[0.3, 0.34, 0.34], [0.3, 0.34, 0.34]], motes: [[0.8, 0.85, 0.75], [1, 0.9, 0.65]] },
     },
   });
+  P.sight('The Door for Somebody Else', { m: 'chk_great', front: 1, y: -0.35, h: 23, light: { h: 7, c: LAMP, s: 3 }, off: 6, lamp: 'chk_lamp', round: ['chk_flints', 'chk_boots', 'chk_door'], n: 5, says: 'parish.chalk.sight' });
   // ── doors to the top, and nobody has carried the stair any farther
   Rooms.add('parish.chalk.needle', {
     region: 'parish', clime: 'parish.chalk', kind: 'vista', name: 'The Address', r: [12, 15], set: 'open', foes: [0, 2],

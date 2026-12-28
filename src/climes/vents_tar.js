@@ -12,6 +12,7 @@
     },
     bare: ['hang', 'gate', 'over', 'wall', 'grow', 'floor', 'shore', 'edge', 'bank', 'mid', 'landmark', 'path', 'lamp'],
     kit: [
+      { m: 'tar_tower', role: [], w: 8, d: 8, h: 32, r: 4, sway: { stiff: 1, loose: 0, spin: 0 }, em: 2.4, lod: 62, solid: [[-3.35, -3.35, 0.35], [3.35, -3.35, 0.35], [-3.35, 3.35, 0.35], [3.35, 3.35, 0.35], [0, 0, 0.8]] },
       { m: 'tar_pump', role: ['landmark', 'mid'], weight: 1, w: 3, d: 8, h: 6.4, r: 1.6, ...NOD, lod: 32, solid: [[-1, -1, 0.35], [1, -1, 0.35], [-1, 1, 0.35], [1, 1, 0.35], [0, 0, 0.7], [0, 3.9, 0.5]], every: 3 },
       { m: 'tar_beast', role: 'landmark', weight: 0.7, w: 11, d: 3.4, h: 5, r: 2.6, lod: 32, solid: [[-2.4, 0, 0.8], [-1, 0, 1.2], [0.6, 0, 1.3], [2.2, 0, 1.2], [3.4, 0, 0.9]] },
       { m: 'tar_cart', role: ['bank', 'mid'], weight: 0.7, w: 2.6, d: 4.4, h: 1.8, r: 1.4, lod: 18, solid: [[0, -0.8, 0.95], [0, 0.6, 0.8]], every: 4 },
@@ -73,6 +74,7 @@
       airC: { bubbles: [[0.3, 0.28, 0.08], [0.42, 0.38, 0.12]], rain: [[0.26, 0.24, 0.1], [0.26, 0.24, 0.1]], motes: [[0.9, 0.8, 0.25], [0.6, 0.6, 0.2]] },
     },
   });
+  P.sight('The One That Stayed Lit', { m: 'tar_tower', y: -0.1, h: 32, light: { h: 28, c: [3, 1.4, 0.3], s: 5 }, off: 6, lamp: 'tar_torch', round: ['tar_drums', 'tar_vents', 'tar_hands'], n: 6, says: 'vents.tar.sight' });
   P.avenue('row', 'The Nodding Row', { m: 'tar_pump', n: 3, side: 5.4, step: 0.62, along: true, s: [0.85, 1.05], r: [13, 16] });
   P.middle('beast', 'The Thirst', { m: 'tar_beast', kind: 'treasure', rich: true, round: ['tar_hands', 'tar_vents', 'tar_rockb'], n: 5, lamp: 'tar_torch', light: [1.5, 1.2, 0.3], s: [1.05, 1.3], off: 3 });
   P.rows('drums', 'The Weighing Yard', { m: ['tar_drums', 'tar_drums', 'tar_cart', 'tar_vents'], big: 'tar_pump', gaps: 0.45, any: true });

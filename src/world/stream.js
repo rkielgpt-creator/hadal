@@ -640,6 +640,7 @@ Object.assign(World, {
       if (this.planning) return;
       c = this.realm.dawn(p[0], p[2], 54);
       if (c < 0 && this.aloft(p) > 0) c = this.realm.dawn(p[0], p[2], 54 + 130 * this.aloft(p));
+      if (c < 0) c = Clime.beckon(p); // …and the great sights from farther still
       if (c < 0) return;
       // a plan takes ten milliseconds and more: a little of it at a time, so that no picture has to wait
       const mine = (this.planning = Work.add(this.realm.lighten(c, this.hurt()), 1).then(() => 0, e => console.warn('the country ahead: ' + ((e && e.message) || e))).then(() => this.planning === mine && (this.planning = null)));

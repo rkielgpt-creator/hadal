@@ -230,7 +230,7 @@ class Country {
   fill(F, p) {
     const R0 = F.R.fork(700 + p.n), used = this.used(F);
     p.seed = R0.int(1, 4e9);
-    let t = p.fixed && p.fixed.tpl ? Rooms.defs[p.fixed.tpl] : this.choose(F, p, R0, used);
+    let t = p.fixed && p.fixed.tpl ? Rooms.defs[p.fixed.tpl] : Climes.sight(this, F, p) || this.choose(F, p, R0, used);
     if (!t && !p.spot) (p.spot = true), (t = this.choose(F, p, R0, used)); // too small for a room, or nothing left that fits
     p.tpl = t ? t.id : '';
     p.R = t ? (p.fixed && p.fixed.tpl ? R0.of(t.r) : min(p.r, R0.of(t.r))) : p.r;

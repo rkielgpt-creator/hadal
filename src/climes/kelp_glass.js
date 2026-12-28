@@ -1,6 +1,6 @@
 // ───────────────────────── the Ringing Wood: glass sponges as high as steeples on ground like white felt. They were tuned, once, so that whoever walked through heard one long chord ─────────────────────────
 {
-  const G = { sway: { stiff: 1, loose: 0, spin: 0, wakes: 1 }, em: 1.25 }, COLD = [1.05, 1.5, 1.45];
+  const G = { sway: { stiff: 1, loose: 0, spin: 0, wakes: 1 }, em: 1.25 }, COLD = [1.05, 1.5, 1.45], P = Places('kelp', 'kelp.glass');
   Climes.add('kelp.glass', {
     region: 'kelp',
     name: 'The Ringing Wood',
@@ -11,11 +11,13 @@
       // tables of rock, pale and level, that the wood stands on in steps
       for (let i = R.int(3, 5); i > 0; i--) {
         const b = R.rnd(TAU), d = R.rnd(16, 47);
-        F.level(F.blob(sin(b) * d, cos(b) * d, R.rnd(4, 9), { a: R.rnd(1, 1.8), yaw: R.rnd(TAU), wob: 0.26 }), F.lo + R.pick([1.5, 3, 4.5]) + R.rnd(0, 0.4), { m: 1, run: 1.3 });
+        const o = F.blob(sin(b) * d, cos(b) * d, R.rnd(4, 9), { a: R.rnd(1, 1.8), yaw: R.rnd(TAU), wob: 0.26 }), h = R.pick([1.5, 3, 4.5]) + R.rnd(0, 0.4);
+        if (!F.seen(...F.world(sin(b) * d, cos(b) * d))) F.level(o, F.lo + h, { m: 1, run: 1.3 });
       }
     },
     bare: ['hang', 'gate', 'over', 'wall', 'grow', 'floor', 'shore', 'edge', 'bank', 'mid', 'landmark'],
     kit: [
+      { m: 'gls_crown', role: [], w: 11, d: 11, h: 31, r: 4.5, ...G, lod: 72, solid: [[0, 0, 2.7], [3.6, 0.6, 1.2], [1, 3.6, 1.05], [-2.9, 2.2, 1.25], [-3.1, -2, 1], [0.9, -3.5, 1.15]] },
       { m: 'gls_minster', role: 'landmark', weight: 0.6, w: 4.6, d: 4.6, h: 15.5, r: 2, ...G, lod: 40, solid: Array.from({ length: 11 }, (_, i) => { const a = Math.PI + 0.72 + (i / 10) * (Math.PI * 2 - 1.44); return [Math.sin(a) * 1.82, Math.cos(a) * 1.82, 0.34]; }) },
       { m: 'gls_organ', role: ['landmark', 'wall'], weight: 0.8, s: [0.8, 1.1], w: 4, d: 3.4, h: 11, r: 1.7, ...G, lod: 32, solid: [[0, 0, 0.8], [1.15, 0, 0.55], [-1.2, 0.1, 0.6], [-0.2, -0.85, 0.6]] },
       { m: 'gls_spire', role: ['wall', 'bank', 'grow'], weight: 1.5, s: [0.75, 1.3], lean: 4, w: 1.8, d: 1.8, h: 7.6, r: 0.8, ...G, lod: 22, solid: [[0, 0, 0.5]] },
@@ -69,6 +71,7 @@
       bornD: [0.35, 0.5, 0.55],
       sway: [0.4, 0.7],
       canopy: 0,
+      nets: 0.34,
       wet: 0.5,
       motes: 0.7,
       snow: 0.55,
@@ -77,6 +80,7 @@
       airC: { motes: [[0.6, 0.85, 0.85], [0.95, 1, 0.9]], snow: [[0.5, 0.58, 0.6], [0.7, 0.75, 0.74]], rain: [[0.2, 0.26, 0.27], [0.2, 0.26, 0.27]] },
     },
   });
+  P.sight('The Highest Note', { m: 'gls_crown', y: -0.2, h: 31, light: { h: 22, c: COLD, s: 3 }, off: 7, lamp: 'gls_lamp', round: ['gls_organ', 'gls_vases', 'gls_cups'], n: 6, says: 'kelp.glass.sight' });
   // ── one can stand inside. The one who tuned it is still listening
   Rooms.add('kelp.glass.minster', {
     region: 'kelp', clime: 'kelp.glass', kind: 'treasure', name: 'The Low Note', r: [11, 14], set: 'open', foes: [1, 3],

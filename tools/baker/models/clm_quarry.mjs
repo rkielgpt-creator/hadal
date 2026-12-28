@@ -1,5 +1,5 @@
 // The Bell Quarry: bells were not cast in the beginning. They were found, and cut out
-import { TAU, V, Group, L_, PI, abs, ball, clamp, cos, exp, fbm, floor, hash, hex, join, lerp, make, max, min, mixc, noise, pack, pow, shifted, sin, smooth, spine, stem, stood } from './_clime.mjs';
+import { TAU, V, Group, L_, PI, abs, ball, clamp, cos, exp, fbm, floor, hash, hex, join, lerp, make, max, min, mixc, noise, pack, pow, shifted, sin, smooth, softly, spine, stem, stood } from './_clime.mjs';
 import { box, cut, field, lathe, limb, ring } from '../sdf.mjs';
 import { crag, weather } from './_rock.mjs';
 import { block, bronze, chain, lump, net, timber, turned, wood, iron, rod } from './_laid.mjs';
@@ -49,4 +49,6 @@ M.qry_chips = () => join(Array.from({ length: 12 }, (_, i) => { const a = i * 2.
 // a rod with a small bell on it, and a wick in the bell where its tongue should be
 M.qry_lamp = () => join(timber([0, -0.15, 0], [0, 2.3, 0], 0.028, 0.028, p => iron(p, { s: 4 })), rod([0, 2.25, 0], [0, 2.34, 0.42], 0.02, p => iron(p, { s: 5 }), 5), slabbed([0, 0.06, 0], [0.2, 0.14, 0.2], 17), stood(bell(0.42, { s: 7, sides: 14, green: 0.1 }), [0, 1.9, 0.42]), shifted(turned([[1.78, 0.001], [1.8, 0.07], [1.9, 0.09], [2.0, 0.03]], 8, () => ({ c: [1, 0.76, 0.34], rough: 0.4, glow: 1, lay: L_.GLASS, scl: 2 })), [0, 0, 0.42]));
 M.qry_plate = () => block([0, 0, 0], [0.46, 0.05, 0.32], p => ({ c: mixc([0.4, 0.36, 0.24], [0.3, 0.44, 0.37], 0.3 + 0.7 * fbm(p[0] * 3, p[1] * 5, p[2] * 3, 2, 4)), rough: 0.7, lay: L_.STONE, scl: 2.2 }), { bev: 0.035, knocked: 0.06, s: 9 });
-export default pack(M, { qry_great: 36, qry_niche: 24, qry_crane: 32, qry_tongues: 16, qry_bell: 13, qry_bells: 12, qry_blocks: 14, qry_block: 11, qry_rock: 13, qry_rockb: 13, qry_sledge: 13, qry_chips: 7, qry_lamp: 12, qry_plate: 9 });
+// the first bell of all. It was found hanging, and nobody has dared to ask from what
+M.qry_first = () => { const R = p => iron(p, { s: 3, d: 0.3 }), m = join(stood(bell(15.5, { sides: 34, s: 21, green: 0.55 }), [0, 8.2, 0]), turned([[23.2, 0.4], [23.6, 1.5], [24.4, 1.6], [24.8, 0.6], [24.8, 0.001]], 10, p => bronze([p[0] * 0.3, p[1] * 0.3, p[2] * 0.3])), [0, 1, 2, 3].map(i => { const a = i * PI / 2 + 0.4; return chain([sin(a) * 1.4, 24.2, cos(a) * 1.4], [sin(a) * 4.6, 45, cos(a) * 4.6], R, 2.1); }), stood(turned([[0, 0.3], [5, 0.34], [7.4, 0.5], [8.6, 0.95], [9.6, 0.8], [10.2, 0.001]], 12, R), [0, 15.6, 0], 0, PI)); return softly(m, 0.4); };
+export default pack(M, { qry_first: 60, qry_great: 36, qry_niche: 24, qry_crane: 32, qry_tongues: 16, qry_bell: 13, qry_bells: 12, qry_blocks: 14, qry_block: 11, qry_rock: 13, qry_rockb: 13, qry_sledge: 13, qry_chips: 7, qry_lamp: 12, qry_plate: 9 });

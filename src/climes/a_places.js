@@ -13,6 +13,27 @@ const Places = (region, clime) => {
     far = (c, gap = 0.5) => { const a = c.in.yaw + PI; let b = a; for (let i = 0; i < 18 && !c.clearOf(b, gap); i++) b = a + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * 0.22; return b; };
   return {
     add, one, find, round, far,
+    // the foot of the great sight of a landscape, which is seen from two hundred metres (Climes.sight). Whoever walks there finds a lantern and something worth the way.
+    // m: its model, s: how large it stands, h: how high it is, light: { h, c, s } the light on it that calls; front: it looks at whoever comes in; air: it hangs; under: the lantern stands beneath it; says: what is written there
+    sight(name, o) {
+      return Rooms.add(clime + '.sight', {
+        region, clime, name, kind: 'vista', anchor: true, once: true, r: [14, 17], set: 'open', foes: o.foes || [2, 5], dress: { grow: 0.6, wall: 0.4 }, sight: { m: o.m, s: o.s || 1, y: o.y || 0, h: o.h, light: o.light, air: o.air, front: o.front },
+        build(c) {
+          const a = c.in.yaw, u = sin(a), v = cos(a), d = max(o.off || 6, c.r * 0.55);
+          c.focus(0, 0);
+          if (o.under) c.beacon(0, 0, a);
+          else c.beacon(u * d + v * 2.6, v * d - u * 2.6, a);
+          if (o.lamp) for (const q of [-1, 1]) c.place(o.lamp, u * (d + 2) + v * q * 4.4, v * (d + 2) - u * q * 4.4, { yaw: a });
+          round(c, o.round, o.n || 6, 0.62, 0.9);
+          // behind it, or at its feet if it has a front
+          const far = o.under ? 2.4 : o.front ? (o.off || 6) * 0.8 : -(o.off || 6) - 1;
+          c.nacre(c.int(60, 120), u * far, v * far);
+          c.sign(o.says || '*', u * (d - 1.4) - v * 1.6, v * (d - 1.4) + u * 1.6, a + PI);
+          if (o.more) o.more(c, u, v);
+          c.foes(-u * 3, -v * 3, c.r * 0.6);
+        },
+      });
+    },
     // one great thing in the middle, some that belong to it round about
     middle(id, name, o) {
       return add(id, name, o.kind || 'vista', { set: 'open', ...o }, c => {

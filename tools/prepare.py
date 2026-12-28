@@ -50,7 +50,7 @@ def thin():
                 if k in t:
                     more.append(raw[t[k][0] : t[k][0] + 3 * t[k][1]])
                     mine[name][k] = [at + sum(map(len, more[:-1])), t[k][1]]
-        if path.stem.startswith(('env', 'foe_', 'hero', 'brk_', 'abbess', 'common')) and any(
+        if path.stem.startswith(('env', 'clm_', 'foe_', 'hero', 'brk_', 'abbess', 'common')) and any(
             isinstance(m, dict) and m.get('len') and m.get('i', 0) > 1500 and name not in mine and name not in lists.get('~plain', []) and name != 'terrain' for name, m in meta.items()
         ):
             stale.append(path.stem)

@@ -13,6 +13,12 @@ Object.assign(Form.prototype, {
   tall(W) {
     const clime = Climes.at(this.M, this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, want = wilds.giants, K = want && KIT.of(this.M.id, clime), out = [];
     if (!want) return out;
+    // the great thing in the middle of a room: it is there before the room is, and is seen from as far as the water lets anybody see
+    for (const p of this.places) {
+      const q = (Rooms.defs[p.tpl] || {}).sight;
+      if (!q || !K.all[q.m]) continue;
+      out.push((this.sight = { e: K.all[q.m], x: p.x, z: p.z, y: cm(p.y + (q.y || 0)), s: q.s || 1, yaw: q.front && p.inn ? (p.inn.a === p ? p.inn.ha : wrapA(p.inn.hb + PI)) : this.R.fork(9150).rnd(TAU), lean: 0, roll: 0, k: 99, air: q.air, light: q.light, crown: q.h || 20 }));
+    }
     // what the plan itself has set down: { m, at: [x, z] in the form's space, y or none for the land there, s, yaw, lean, roll, sink, air }
     for (const b of this.bones || []) {
       const e = K.all[b.m], [x, z] = this.world(...b.at), y = b.y === undefined ? W.land(x, z) - (b.sink || 0) : b.y;

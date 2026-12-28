@@ -752,3 +752,5 @@ PLANTS.brassgrass = { ...PLANTS.eelgrass, colour: ['#2a2412', '#8a7434', '#e0c47
 PLANTS.saltrose = { ...PLANTS.sulphur, colour: ['#9fb0ba', '#e8e4e0', '#fff4ee'], glow: [0.06, 0.05, 0.05], gloss: 2 };
 PLANTS.glasswort = { ...PLANTS.fingers, colour: ['#4a1f24', '#a85050', '#e6a08e'] };
 PLANTS.deadgrass = { ...PLANTS.eelgrass, colour: ['#0d0b08', '#4a4022', '#a3924a'], thin: 0.5, sway: 0.9 };
+PLANTS.rosefan = { ...PLANTS.seafan, colour: ['#5a2a30', '#b0565f', '#f0b49c'] };
+PLANTS.bonegrass = { ...PLANTS.eelgrass, colour: ['#3c4a40', '#8d9a7c', '#e6dcc0'], sway: 1.1 };

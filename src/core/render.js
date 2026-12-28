@@ -368,6 +368,7 @@ const R = {
       .put('uMS2', sea.b.M)
       .put('uShK', sea.k)
       .put('uVLo', this.vLo)
+      .put('uNet', this.nets === undefined ? 1 : this.nets)
       .put('uVSz', this.vSz)
       .put('uVLo2', this.vis2 ? this.vLo2 : this.vLo)
       .put('uVSz2', this.vis2 ? this.vSz2 : this.vSz)

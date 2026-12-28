@@ -1,6 +1,6 @@
 // ───────────────────────── the Quill Meadows: open swells under a violet sea, and sea pens on them as high as masts. Whoever wrote the tide-books of the parish came here to cut quills ─────────────────────────
 {
-  const CYAN = [0.42, 1.25, 1.5], PEN = { sway: { loose: 0.12, spin: 0.35, wakes: 1 }, em: 1.5 };
+  const CYAN = [0.42, 1.25, 1.5], PEN = { sway: { loose: 0.12, spin: 0.35, wakes: 1 }, em: 1.5 }, P = Places('kelp', 'kelp.pens');
   Climes.add('kelp.pens', {
     region: 'kelp',
     name: 'The Quill Meadows',
@@ -12,11 +12,13 @@
       const a = R.rnd(TAU), y = F.lo;
       for (let i = R.int(4, 6); i > 0; i--) {
         const b = R.rnd(TAU), d = R.rnd(12, 47);
-        F.level(F.blob(sin(b) * d, cos(b) * d, R.rnd(5, 9), { a: R.rnd(1.5, 2.6), yaw: a, wob: 0.1 }), y + R.rnd(1.6, 4.2), { m: 1, run: R.rnd(8, 12) });
+        const o = F.blob(sin(b) * d, cos(b) * d, R.rnd(5, 9), { a: R.rnd(1.5, 2.6), yaw: a, wob: 0.1 }), h = R.rnd(1.6, 4.2), run = R.rnd(8, 12);
+        if (!F.seen(...F.world(sin(b) * d, cos(b) * d))) F.level(o, y + h, { m: 1, run });
       }
     },
     bare: ['hang', 'gate', 'over', 'wall', 'grow', 'floor', 'shore', 'edge'],
     kit: [
+      { m: 'pen_queen', role: [], w: 9, d: 8, h: 34, r: 2, ...PEN, sway: { loose: 0.05, spin: 0.08, wakes: 1 }, lod: 72, solid: [[0, 0, 0.95], [2.6, 0.8, 0.45], [-2.4, 1.2, 0.4], [0.8, -2.6, 0.4], [-1.6, -2.1, 0.35]] },
       { m: 'pen_mother', role: 'landmark', weight: 0.8, w: 4, d: 4, h: 12, r: 1, ...PEN, lod: 34, solid: [[0, 0, 0.55]] },
       { m: 'pen_grey', role: ['landmark', 'wall'], weight: 1, s: [0.9, 1.15], w: 3, d: 3, h: 9, r: 0.9, ...PEN, lod: 30, solid: [[0, 0, 0.45]] },
       { m: 'pen_arch', role: [], w: 11, d: 2, h: 5.3, r: 2, ...PEN, lod: 26, solid: [[-5.5, 0, 0.5], [5.5, 0, 0.3]] },
@@ -69,6 +71,7 @@
       stirC: [0.3, 0.75, 1.2],
       sway: [0.4, 1.15],
       canopy: 0,
+      nets: 0.8,
       wet: 0.55,
       motes: 1.1,
       spores: 0.5,
@@ -76,6 +79,7 @@
       airC: { motes: [[0.4, 0.95, 1.1], [1, 0.5, 0.95]], spores: [[0.3, 0.3, 0.62], [0.5, 0.34, 0.62]], rain: [[0.16, 0.14, 0.3], [0.16, 0.14, 0.3]] },
     },
   });
+  P.sight('The First Stroke', { m: 'pen_queen', s: 1, y: -0.2, h: 34, light: { h: 25, c: CYAN, s: 3 }, off: 5, lamp: 'pen_lamp', round: ['pen_tall', 'pen_trio', 'pen_well'], n: 6, says: 'kelp.pens.sight' });
   // ── every quill was cut standing on somebody's shoulders. The oldest they left alone
   Rooms.add('kelp.pens.mother', {
     region: 'kelp', clime: 'kelp.pens', kind: 'quiet', name: 'The Uncut', r: [11, 14], set: 'open',

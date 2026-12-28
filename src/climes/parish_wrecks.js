@@ -1,6 +1,6 @@
 // ───────────────────────── the Breakers' Strand: a field of wrecks of every size, under rain that goes up. The parish was built out of what came down here ─────────────────────────
 {
-  const LAMP = [2.2, 1.3, 0.5];
+  const LAMP = [2.2, 1.3, 0.5], P = Places('parish', 'parish.wrecks');
   Climes.add('parish.wrecks', {
     region: 'parish',
     name: 'The Breakers’ Strand',
@@ -17,6 +17,7 @@
     },
     bare: ['hang', 'gate', 'over', 'wall', 'grow', 'floor', 'shore', 'edge', 'bank', 'mid', 'landmark', 'path', 'lamp'],
     kit: [
+      { m: 'wrk_standing', role: [], w: 12, d: 12, h: 48, r: 6, lod: 72, solid: [[0, 0, 4.4], [-2.6, 0, 3], [2.6, 0, 3], [0, -3, 3.4]] },
       { m: 'wrk_ship', role: 'landmark', weight: 0.35, w: 12, d: 34, h: 12, r: 6, lod: 44, solid: [[0.5, -13, 2.6], [0.6, -9.6, 3.2], [0.6, -5.8, 3.4], [0.6, -2.2, 3.2], [0.4, 3, 3], [0.5, 6.6, 2.9], [0.7, 10, 2.3], [1, 13, 1.5]] },
       { m: 'wrk_bow', role: 'landmark', weight: 0.4, w: 8, d: 8, h: 19, r: 3.6, lod: 36, solid: [[0, 0, 3.3]] },
       { m: 'wrk_ribs', role: 'landmark', weight: 0.6, w: 8, d: 21, h: 6.6, r: 3.6, lod: 34, solid: Array.from({ length: 14 }, (_, i) => [(i & 1 ? 1 : -1) * [2.4, 3.3, 3.6, 3.6, 3.2, 2.5, 1.5][i >> 1], -8.4 + (i >> 1) * 2.8, 0.7]) },
@@ -79,6 +80,7 @@
       airC: { rain: [[0.2, 0.26, 0.33], [0.24, 0.3, 0.37]], motes: [[0.4, 0.55, 0.7], [0.9, 0.7, 0.45]] },
     },
   });
+  P.sight('The Refusal', { m: 'wrk_standing', y: -2.4, h: 46, light: { h: 40, c: LAMP, s: 3 }, off: 7, lamp: 'wrk_lamp', round: ['wrk_casks', 'wrk_heads', 'wrk_anchor'], n: 6, says: 'parish.wrecks.sight' });
   Rooms.add('parish.wrecks.church', {
     region: 'parish', clime: 'parish.wrecks', kind: 'quiet', name: 'The Oldest Keel', r: [12, 15], outline: 'long', set: 'open', foes: [0, 3],
     build(c) {
