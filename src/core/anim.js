@@ -2172,7 +2172,7 @@ function clothCarry(p, q, from, L, ca, sa, kx, ky, kz) {
     }
   }
 }
-const CLOTH_DEEP = 28; // a fold of three and a half centimetres is as dark as folds get
+const CLOTH_DEEP = 28; // a fold of three and a half centimetres is as dark as folds get (tools/cloth/cloth.c has it too)
 class Cloth {
   constructor(o) {
     // {nx,ny,w,h, pin(i)->world pos, flare, layer, cl:[w,h,seed,_], colliders()->[[a,b,r]], stiff}
@@ -2337,9 +2337,14 @@ class Cloth {
     this.packColliders(col, nc);
     const its = this.it || 4,
       wd = this.wind,
-      m = this.a.length;
+      m = this.a.length,
+      wx = n1(t * 0.43 + 7) * 0.9 + (wd ? wd[0] : 0),
+      wz = n1(t * 0.37 + 31) * 0.9 + (wd ? wd[2] : 0),
+      done = typeof Loom === 'undefined' ? -1 : Loom.step(this, nc, dr, wx, wz, G, h * h, t, ground + 0.015); // the loops below, elsewhere
+    if (!done) this.reset();
+    if (done >= 0) return;
     for (let s = 0; s < N; s++) {
-      clothMove(p, q, nx, n, NX, ny, dr, n1(t * 0.43 + 7) * 0.9 + (wd ? wd[0] : 0), n1(t * 0.37 + 31) * 0.9 + (wd ? wd[2] : 0), G, h * h, t);
+      clothMove(p, q, nx, n, NX, ny, dr, wx, wz, G, h * h, t);
       const f = (s + 1) / N;
       for (let i = 0; i < nx; i++) {
         const k = i * 3,
@@ -2359,8 +2364,14 @@ class Cloth {
     }
   }
   upload() {
+    if (typeof Loom === 'undefined' || !Loom.refine(this)) this.refine();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vd);
+  }
+  refine() {
     const { p, nx, ny, sub, rx, ry, vd } = this,
       w = sub + 1;
+    this.box = null; // the room it takes up, if somebody knows (Loom)
     clothRefine(p, vd, this.rows, nx, ny, rx, ry, sub);
     for (let j = 0; j < ry; j++)
       for (let i = 0; i < rx; i++) {
@@ -2391,8 +2402,6 @@ class Cloth {
         vd[o + 7] = ty;
         vd[o + 8] = tz;
       }
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, vd);
   }
   draw() {
     gl.bindVertexArray(this.vao);
