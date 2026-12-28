@@ -2,6 +2,7 @@
 // Creature: everything the director expects of a foe, for any body. It notices, fights through its Mind, plays moves on a clock
 // that is never quite the same twice, aims and stretches at you until it commits, is shoved, broken open, killed.
 // You give it stats, moves, a weapon and a pose. For two-legged bodies start from Walker (kit_walker.js) instead.
+const DIVE = { kind: 'heavy', heavy: 1, hit: [[0.55, 1.4]], dur: 1.6 }; // for whoever asks what kind of a move a jump from a ledge is
 const LIGHT_SHAKES = 0.6; // of its poise is what a light blow does to a foe's balance. A heavy one does it whole: that is what heavy ones are for
 class Creature extends Foe {
   constructor(assets, row, o) {
@@ -46,6 +47,7 @@ class Creature extends Foe {
     this.yaw = this.home.yaw;
     this.v[0] = this.v[1] = this.push[0] = this.push[1] = 0;
     this.roused = false;
+    this.crouch = this.airs = this.prey = null;
     this.clip = null;
     this.dormant = !!this.sleep;
     this.mind.reset();
@@ -163,7 +165,7 @@ class Creature extends Foe {
   }
   attack(dt) {
     const m = this.clip,
-      p = G.player,
+      p = this.prey || G.player,
       A = this.aim,
       w = this.want,
       n = m.hit.length;
@@ -256,7 +258,7 @@ class Creature extends Foe {
   bite(m, i) {
     if (m.edge === false) return; // its harm is done some other way (a ring, a shot, a cry)
     const W = this.weapon(m, i),
-      p = G.player;
+      p = this.prey || G.player;
     if (!W) return;
     const L = typeof W[2] === 'number' ? [W] : W;
     if (!this.la) this.la = L.map(w => [w[0].slice(), w[1].slice()]);
@@ -275,7 +277,7 @@ class Creature extends Foe {
   // the blow has met the player
   touch(m, i) {
     const pick = v => (Array.isArray(v) ? v[min(i, v.length - 1)] : v),
-      r = G.player.takeHit({
+      r = (this.prey || G.player).takeHit({
         dmg: pick(m.dmg) * (this.might || 1),
         kind: pick(m.kind) || 'light',
         foe: this,
@@ -287,6 +289,8 @@ class Creature extends Foe {
     if (r === 'hit') {
       this.landed++;
       this.mind.tell('landed');
+      if (this.prey) return r; // what it does with him it does with nobody else
+      if (m.over) Place.over(this, m);
       if (this.onLanded) this.onLanded(m, i);
     }
     return r;
@@ -341,15 +345,15 @@ class Creature extends Foe {
     this.seen = 6;
     if (this.dormant || this.dead) return 'none';
     if (this.state === 'spit') return 'flesh'; // run through: the finish does the harm (onBurn), not the blade going in
-    const dark = !this.roused && Dark.unseen();
-    if (!this.roused) {
+    const spat = !!(h && h.feud), dark = !spat && !this.roused && Dark.unseen();
+    if (!this.roused && !spat) {
       this.rouse(true);
       d *= 1.5; // it never saw it coming
     }
     const crit = this.open > 0;
     if (crit) d *= 1.4;
     this.hp -= d;
-    if (this.state !== 'open') this.stance += h.heavy ? poise : poise * LIGHT_SHAKES; // one that has lost its balance has none to lose
+    if (this.state !== 'open' && !spat) this.stance += h.heavy ? poise : poise * LIGHT_SHAKES; // one that has lost its balance has none to lose
     this.effort = 1;
     this.bleed(h);
     this.mind.tell('hurt', d / this.maxHp);
@@ -377,6 +381,13 @@ class Creature extends Foe {
     this.fed += 1;
     if (!crit && !committed && gives && this.fed < 4.2) this.reel(h, f);
     return 'flesh';
+  }
+  // another creature has struck it. That hurts less than his anchor does, and is never the end of it
+  takeHit(h) {
+    if (this.dead || this.dormant || this.within || this.airs || !h.foe) return 'none';
+    const big = h.kind === 'heavy';
+    this.hurt(clamp((h.dmg || 0) * 0.5, 0, max(0, this.hp - this.maxHp * 0.3)), big ? 26 : 15, { p: this.core(), dir: dirY(yawOf(h.foe.pos, this.pos)), heavy: big, part: 'body', by: h.foe, feud: 1 });
+    return 'hit';
   }
   bleed(h) {
     FX.ichor(h.p, h.dir, h.heavy ? 34 : 20, this.blood); // what it sounds like: src/audio/strikes.js
@@ -525,6 +536,7 @@ class Creature extends Foe {
   rouse(sudden) {
     if (this.roused) return;
     this.roused = true;
+    this.prey = null;
     this.mind.hunt = null;
     this.mind.alert = 1;
     this.mind.cool = sudden ? rnd(0.3, 0.7) : rnd(0.5, 1.3);
@@ -579,23 +591,31 @@ class Creature extends Foe {
     if (c && c.lands) this.lands(c);
     // and what else is heard of it on the way, whatever state it is in
     if (c && c.cues) for (const q of c.cues) this.at(q.at, 'cue' + q.snd + q.at, () => Snd.play(q.snd, { p: this.pos, v: q.v || 1, r: (q.r || 1) * rnd(0.95, 1.06) }));
+    if (S !== 'fight') this.crouch = null;
     if (this.airs && !this.dead) w.x = w.z = w.turn = 0; // on its way down
     else if (S === 'attack') this.attack(dt);
     else if (S === 'fight') this.beside(dt) || this.comesDown(dt) || this.fight(dt);
     else if (S === 'calm') {
-      this.calm(dt);
-      const a = this.mind.sense(dt);
+      if (!this.prey || !Feud.step(this, dt)) this.calm(dt);
+      const a = this.mind.sense(this.prey ? dt * 0.45 : dt); // whoever quarrels hears less
       if (a >= 1) this.rouse();
-      else if (a > 0.32) this.set('wary');
+      else if (a > 0.32) {
+        this.set('wary');
+        Troupe.hint(this);
+      }
     } else if (S === 'wary') {
-      // something is there. It stops, and turns to look
+      // something is there. It stops, and turns to look. Those beside it lift their heads as well. If it is not sure after a while it goes to see
       w.x = w.z = 0;
       w.turn = 0.45;
-      if (this.mind.hunt) Dark.hunt(this, dt);
-      else if (this.mind.at && this.st > 0.35) w.yaw = yawOf(this.pos, this.mind.at);
-      const a = this.mind.sense(dt);
+      const M = this.mind;
+      if (M.hunt) Dark.hunt(this, dt);
+      else if (M.at && this.st > 0.35) {
+        w.yaw = yawOf(this.pos, M.at);
+        if (this.st > 1.6 + 1.6 * M.te.patient && M.alert > 0.2 && this.goesToSee !== false) Dark.seek(this, M.at);
+      }
+      const a = M.sense(dt);
       if (a >= 1) this.rouse();
-      else if (a < 0.08 && this.st > 1.5 && !this.mind.hunt) this.set('calm');
+      else if (a < 0.08 && this.st > 1.5 && !M.hunt) this.set('calm');
     } else if (S === 'notice') {
       w.x = w.z = 0;
       w.yaw = yawOf(this.pos, G.player.pos);
@@ -609,6 +629,7 @@ class Creature extends Foe {
     if (this.up && G.time > this.upT) this.up = null;
     if (this.up) w.x = w.z = w.turn = 0;
     this.travel(dt);
+    this.legs3(dt);
     this.pose(dt);
     if (this.shocks && this.shocks.length) this.ripple(dt);
     this.finish(dt);
@@ -630,7 +651,7 @@ class Creature extends Foe {
       return;
     }
     // he is on another floor, or there is a gulf between them
-    const way = Chase.lead(this, dt);
+    const way = this.mind.plan === 'perch' && this.mind.pt < this.mind.pd ? null : Chase.lead(this, dt); // (or it is on its way up to where it can jump at him from)
     if (way && Chase.follow(this, way, dt)) {
       if (this.mind.gone <= 5) return;
       this.roused = false;
@@ -800,13 +821,30 @@ class Creature extends Foe {
     this.pos[2] = z;
     if (!(this.fall && this.fall.on)) this.onFloor(x, z, dt);
   }
-  // He stands below it, near, and neither can reach the other. It takes his measure, and jumps. The heavy ones, and who guards a place, stay up there
+  // He stands below it, near, and neither can reach the other. It takes his measure, crouches, and jumps at him: whoever stands still under it is struck. The heavy
+  // ones, and who guards a place, stay up there
   comesDown(dt) {
-    const p = G.player, y = this.pos[1], dy = y - p.pos[1], d = dist2(this.pos, p.pos);
+    const p = G.player, y = this.pos[1], dy = y - p.pos[1], d = dist2(this.pos, p.pos), c0 = this.crouch;
+    if (c0) {
+      this.want.x = this.want.z = 0;
+      this.want.yaw = yawOf(this.pos, p.pos);
+      this.want.turn = 1.2;
+      this.effort = 1;
+      if ((c0.t -= dt) > 0) return true;
+      this.crouch = null;
+      return this.leapsDown(dy, d);
+    }
     if (!(dy > 1.1 && dy < 6.5) || d > 6.5 || p.dead || p.aloft || p.climb || this.airs || this.keeper || (this.mass || 1) > 2.15) return void (this.above = 0);
     if ((this.above = (this.above || 0) + dt) < 0.9 + 0.8 * (this.seed ? this.seed % 1 : 0.5)) return;
     this.above = 0.4; // no way down just here? Then it asks again in a moment
-    const to = yawOf(this.pos, p.pos);
+    if (this.wayDown(dy, d) === null) return;
+    this.crouch = { t: 0.55 };
+    this.voice('attack', DIVE, { top: 0.4 });
+    return true;
+  }
+  // which way it could jump to come down by him, and how far the edge is: [heading, metres], or null
+  wayDown(dy, d) {
+    const to = yawOf(this.pos, G.player.pos), y = this.pos[1];
     for (const o of [0, 0.5, -0.5, 1, -1]) {
       const s = sin(to + o), c = cos(to + o);
       let edge = 0;
@@ -816,17 +854,39 @@ class Creature extends Foe {
         const g = World.height(x, z, y);
         if (g < y - 1) (edge = q), World.gulf(x, z, World.land(x, z)) && (edge = -1);
       }
-      if (edge <= 0) continue;
-      const up = 3.1, t = (up + sqrt(up * up + 30 * dy)) / 15, far = max(edge + 0.6, d - 1.2 - p.r);
-      this.v[0] = (s * far) / t;
-      this.v[1] = (c * far) / t;
-      this.yaw += clamp(wrapA(to + o - this.yaw), -0.6, 0.6);
-      this.airs = { v: up, top: y, leap: true };
-      this.above = -2;
-      this.mind.cool = min(this.mind.cool || 0, 0.35);
-      Snd.play('clothSnap', { p: this.pos, v: 0.7 });
-      return true;
+      if (edge > 0) return [to + o, edge];
     }
+    return null;
+  }
+  leapsDown(dy, d) {
+    this.above = 0.4;
+    const way = dy > 1 && this.wayDown(dy, d);
+    if (!way) return;
+    // (to where he is now: he has the time of its flight to be somewhere else)
+    const up = 3.1, t = (up + sqrt(up * up + 30 * dy)) / 15, far = max(way[1] + 0.6, d - 0.35 - G.player.r), s = sin(way[0]), c = cos(way[0]);
+    this.v[0] = (s * far) / t;
+    this.v[1] = (c * far) / t;
+    this.yaw += clamp(wrapA(way[0] - this.yaw), -0.6, 0.6);
+    this.airs = { v: up, top: this.pos[1], leap: true, dive: true };
+    this.above = -2;
+    this.mind.pd = 0;
+    this.mind.cool = min(this.mind.cool || 0, 0.5);
+    Snd.play('clothSnap', { p: this.pos, v: 0.7 });
+    return true;
+  }
+  // it has come down, and its knees with it
+  alights(h, a) {
+    this.landK = max(this.landK || 0, sat(0.2 + h * 0.13));
+    super.alights(h, a);
+    if (!a || !a.dive || this.dead || this.gone || h < 1) return;
+    const p = G.player, r = this.r + 0.62;
+    if (dist2(this.pos, p.pos) < r + p.r && abs(p.pos[1] - this.pos[1]) < 1.3) p.takeHit({ dmg: (13 + 1.6 * min(h, 6)) * (this.might || 1), kind: 'heavy', foe: this, parry: false, from: this.pos });
+  }
+  // how far it is crouched to jump, in the air, and folded by the landing: three numbers from 0 to 1 for the body to use (Walker.leapt, Beast.pose)
+  legs3(dt) {
+    this.coil = damp(this.coil || 0, this.crouch ? 1 : 0, this.crouch ? 7 : 16, dt);
+    this.fly = damp(this.fly || 0, this.airs ? 1 : 0, this.airs ? 11 : 20, dt);
+    this.landK = (this.landK || 0) > 0.01 ? damp(this.landK, 0, 5.5, dt) : 0;
   }
   // may it go over an edge now? Not of itself. A hard blow, a shoulder or the chain takes it over, and in the air there are no edges
   unmoored() {
