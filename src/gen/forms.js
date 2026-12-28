@@ -85,14 +85,37 @@ class Form {
       // a fixed room keeps its size and its two ways; whoever else comes by joins somewhere else
       if (d) (p.r = Array.isArray(d.r) ? d.r[1] : d.r), (p.shy = !!d.ways), (p.set = d.set || (o.set === undefined || o.set === 'open' ? 'court' : o.set));
     }
-    // no place may lie across the border: it moves in until there is room
+    // no place may lie across the border, or where a road comes in over it: it moves in until there is room
     if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
-    for (let k = 0; k < 24 && polyD(this.edge, p.x, p.z) > -p.r - 5.5; k++) {
-      p.lx *= 0.95;
-      p.lz *= 0.95;
-      const [u, v] = this.world(p.lx, p.lz);
-      p.x = cm(u);
-      p.z = cm(v);
+    const tight = () => polyD(this.edge, p.x, p.z) > -max(p.r + 5.5, 14.5) || this.ports.some(q => hypot(q.x - p.x, q.z - p.z) < p.r + (p.spot ? 3 : 5)),
+      // two places on different levels stand well apart
+      crush = q => (abs(q.y - p.y) < 0.6 ? 0 : p.r + q.r + 2.4 + 0.25 * abs(q.y - p.y) - hypot(q.x - p.x, q.z - p.z)),
+      go = (x, z) => {
+        const [u, v] = this.world((p.lx = x), (p.lz = z));
+        p.x = cm(u);
+        p.z = cm(v);
+      };
+    for (let k = 0; k < 40; k++) {
+      let near = null, c = 0.05;
+      for (const q of this.places) if (crush(q) > c) (c = crush(q)), (near = q);
+      if (tight()) go(p.lx * 0.95, p.lz * 0.95);
+      else if (near) {
+        const d = hypot(p.lx - near.lx, p.lz - near.lz) || 1, u = d < 0.5 ? 1 : (p.lx - near.lx) / d, v = d < 0.5 ? 0 : (p.lz - near.lz) / d;
+        go(p.lx + u * (c + 0.2), p.lz + v * (c + 0.2));
+      } else break;
+    }
+    if (tight()) {
+      if (p.fixed && this.fresh) throw new Error('form: no room for a place of the main road');
+      p.lost = !p.fixed;
+    }
+    // still no room: the smaller of the two gives way
+    for (const q of this.places) {
+      const c = crush(q);
+      if (c < 0.3) continue;
+      const w = p.fixed && p.fixed.def ? q : p, r = w.r - c;
+      if (w.fixed && w.fixed.def) {
+        if (this.fresh) throw new Error('form: two places on one spot');
+      } else w.r = max(2.6, r);
     }
     this.places.push(p);
     return p;
@@ -160,7 +183,11 @@ class Form {
     });
     if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.r, rest: p.rest, cost: p.cost, hurt: p.hurt }));
     // level ground under each of them, wider than it needs, for what stands round it
-    for (const p of P) this.pads.push(new Level(new Round(p.x, p.z, p.r + (p.rim || RIMS[p.set] || 3), { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' ? 1.5 : 2.2 }));
+    for (const p of P) {
+      let rim = p.rim || RIMS[p.set] || 3;
+      for (const q of P) if (abs(q.y - p.y) > 0.6) rim = clamp(hypot(q.x - p.x, q.z - p.z) - p.r - q.r - 0.8 - 0.25 * abs(q.y - p.y), min(0.4, rim), rim);
+      this.pads.push(new Level(new Round(p.x, p.z, p.r + rim, { wob: 0.05, f: 0.12, s: p.n * 9 }), p.y, { run: p.set === 'perch' || rim < 2 ? 1.5 : 2.2 }));
+    }
   }
   // ───── the ways: where each leaves its place, how it winds, how it climbs
   route() {
@@ -226,6 +253,13 @@ class Form {
     this.ways = this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)).concat(this.ways);
     this.ops = this.ops.concat(this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)));
     if (this.def.after) this.def.after(this, W);
+    for (const p of this.places) if (p.r && !p.lost && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < p.r - 1 && abs(q[2] - p.y) > 0.7)))) {
+      if (!p.fixed) p.lost = true;
+      else if (this.fresh) throw new Error('form: a road runs over a place of the main road');
+    }
+    // where no room was left for somebody, nobody lives
+    this.places.forEach((p, i) => p.lost && ((p.tpl = ''), (p.wild = true), (p.kind = ''), (p.r = 0), (p.rest = p.cost = undefined), this.fresh && (this.rec.p[i] = { ...this.rec.p[i], tpl: '', rest: undefined, cost: undefined })));
+    if (this.fresh && this.links.some(l => l.main && l.slope > 0.62)) throw new Error('form: a way down of the main road is too steep');
   }
   // its stretches as something that shapes the land
   pave(l) {
@@ -603,7 +637,7 @@ class Paths {
       for (const [u, v, d] of N) {
         const x = i + u, z = j + v;
         if (x < 0 || z < 0 || x >= n || z >= n) continue;
-        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] >= 0 && !own.includes(zone[t]) ? (l.mend ? 40 : 14) : 1) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
+        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] < 0 ? 1 : own.includes(zone[t]) ? 2.5 : l.mend ? 40 : 24) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
         if (k >= best[t]) continue;
         best[t] = k;
         from[t] = o;

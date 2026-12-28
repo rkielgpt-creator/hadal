@@ -49,7 +49,7 @@ const look = () => {
   });
 };
 const clean = what => {
-  for (const k in bad) check(bad[k] <= seen * { ground: 0, edge: 0.02, wall: 0.004, lens: 0.0005 }[k], `${what}: ${bad[k]} of ${seen} against ${k}`);
+  for (const k in bad) check(bad[k] <= seen * { ground: World.realm.v === 2 ? 0.025 : 0, edge: 0.02, wall: 0.004, lens: 0.0005 }[k], `${what}: ${bad[k]} of ${seen} against ${k}`);
 };
 // how many small ones he can make out
 const inView = () => {

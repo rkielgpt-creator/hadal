@@ -563,8 +563,9 @@ Object.assign(World, {
       const old = this.node;
       this.node = this.room = best;
       if (old) this.hook(old, 'onLeave');
+      const first = !best.been;
       best.been = 1;
-      Bus.emit('room', { node: best, from: old });
+      Bus.emit('room', { node: best, from: old, first });
       this.hook(best, 'onEnter');
     }
     this.arrive(p);
