@@ -6,7 +6,7 @@ const MIN = +(ENV.MIN || 10), SEED = +(ENV.WORLD || ENV.SEED || 112), size = (EN
 await boot(); Work.ms = 100; Input.device('touch'); G.pause = async () => {};
 const W = eval(await (await fetch('tests/kit/watch.js')).text())({ skin: ENV.SKIN !== '0', trace: ENV.TRACE || '' });
 const H = eval(await (await fetch('tests/kit/hands.js')).text())({ skill: +(ENV.SKILL || 0.6), clumsy: +(ENV.CLUMSY || 0.4), seed: SEED, size });
-W.loud = 1; const log = [], told = new Set(); H.onStuck = (at, to) => W.say('gets stuck on a clear way', World.node?.tpl || G.region, 'at ' + at.map(v => v.toFixed(1)) + ' to ' + (to || []).map(v => (+v).toFixed(1)));
+W.loud = 1; const log = [], told = new Set(); H.onStuck = (at, to) => W.say('gets stuck on a clear way', World.node?.tpl || G.region, 'at ' + at.map(v => v.toFixed(2)) + ' to ' + (to || []).map(v => (+v).toFixed(1)) + ' walk ' + World.walk(at[0], at[2], at[1]).toFixed(2) + ' speed ' + G.player.sp.toFixed(1) + ' solids ' + World.blockers(at[0], at[2], 1).filter(q => hypot(q[0] - at[0], q[1] - at[2]) < q[2] + 0.6).map(q => q.slice(0, 3).map(v => v.toFixed(1)) + (q.top ? '^' + q.top.toFixed(1) : '')).join(' ') + ' foes ' + G.foes.filter(f => dist2(f.pos, at) < 3).map(f => f.kindName + ':' + f.state + '@' + dist2(f.pos, at).toFixed(1)).join(' ') + ' next ' + (H.path || []).slice(0, 4).map(q => q[0] + ',' + q[2]).join(' '));
 UI.start(true, 0, SEED);
 if (ENV.REGION) { step(520); await App.follow; if (ENV.REGION === 'shoal') { G.kindle(G.beacons.find(b => b.id === 'shoal.first')); await G.followCurrent(); } else await G.travel(ENV.REGION, { land: true, seed: SEED }); await App.follow; }
 const rooms = new Set(), deaths = G.deaths; let quiet = 0;

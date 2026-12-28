@@ -68,6 +68,7 @@ Object.assign(G, {
     }
     f.spot = s;
     f.def = d;
+    f.far = true; // until its first step (stepFoes) nobody can meet it: its limbs are not in the world yet, but at the middle of it
     f.row = row;
     f.name = f.name || d.name;
     f.keeper = !!(d.tags && d.tags.includes('keeper'));

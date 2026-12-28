@@ -274,7 +274,7 @@ class Cast {
     Break.sweep(a0, b0, a1, b1, 0.12, { by: p, hard: BREAK.ring[0] * M.dmg, wide: BREAK.ring[1], d: along });
     if (Flail.list.length) Hurled.met(p.rig.swordP, b0, p.rig.swordP, b1, 'cut', 0.32); // nor does a jar get through the chain
     for (const f of G.foes) {
-      if (f.dead || f.dormant || f.gone || this.struck.has(f)) continue;
+      if (f.dead || f.dormant || f.gone || f.far || this.struck.has(f)) continue;
       const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
       if (!h) continue;
       this.struck.add(f);
@@ -349,7 +349,7 @@ class Cast {
     if (air && bites) return this.biteWare(air);
     let hit = null;
     for (const f of G.foes) {
-      if (f.dead || f.dormant || f.gone) continue;
+      if (f.dead || f.dormant || f.gone || f.far) continue;
       const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
       if (h && (!hit || dist2(f.pos, p.pos) < dist2(hit.f.pos, p.pos))) hit = { f, h };
     }

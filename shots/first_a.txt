@@ -1,0 +1,295 @@
+ 0:00.0  z   1 shoal  enters base
+ 0:00.3  z   1 shoal  “One night, the sea rose into the sky and stayed there.”
+ 0:03.4  z   1 shoal  “The sea floor has been dry ever since.”
+ 0:08.6  z   1 shoal  “Isaude: Kit? Is that you? It’s Isaude, up at the winch. I thought I’d lost you.”
+ 0:11.6  z   1 shoal  LESSON move: Walk
+ 0:15.5  z   1 shoal  “Isaude: You’re down on the sea floor, and I’ve still got hold of your rope. I’m going to bring you home.”
+ 0:19.2  z  -1 shoal  LESSON look: Look around
+ 0:23.2  z   4 shoal  [Light the beacon]
+ 0:23.3  z   4 shoal  [Read]
+ 0:23.6  z   5 shoal  [Light the beacon]
+ 0:23.6  z   6 shoal  “Isaude: I can only pull you up from one place: the big bell at the end of this road. When you ring it, I’ll know you’re there.”
+ 0:23.8  z   6 shoal  LESSON look: Look around
+ 0:24.7  z   6 shoal  lights a beacon
+ 0:26.4  z   6 shoal  [Rest at the beacon]
+ 0:26.7  z   5 shoal  rests
+ 0:27.4  z   5 shoal  LESSON look: Look around
+ 0:29.5  z   5 shoal  [Rest at the beacon]
+ 0:34.0  z   5 shoal  “Isaude: But the bell can’t ring, because its two weights are missing. We have to find them and put them back.”
+ 0:38.2  z   5 shoal  LESSON look: Look around
+ 0:38.7  z   4 shoal  keeper start The Tolling Hermit
+ 0:38.7  z   4 shoal  first strike that lands
+ 0:38.7  z   4 shoal  NOTE Your first beaconWalk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.
+ 0:39.4  z   4 shoal  “Isaude: A hermit lives in that bell! When he jumps at you, roll away, and hit him before he gets up.”
+ 0:40.6  z   4 shoal  [Rest at the beacon]
+ 0:47.4  z   4 shoal  NOTE Your first beaconWalk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.
+ 0:52.3  z   4 shoal  rests
+ 0:57.3  z   4 shoal  “Isaude: You have a rest, Kit. I’ll put the kettle on.”
+ 0:57.3  z   4 shoal  LESSON look: Look around
+ 0:59.4  z   4 shoal  [Rest at the beacon]
+ 1:00.8  z   4 shoal  LESSON look: Look around
+ 1:01.8  z   4 shoal  NOTE Your first beaconWalk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.
+ 1:02.5  z   4 shoal  [Rest at the beacon]
+ 1:13.5  z   4 shoal  “Isaude: It’s very quiet down there. I’ll talk to you for a bit, if you don’t mind. It makes me feel less far away.”
+ 1:19.2  z   4 shoal  rests
+ 1:31.0  z   4 shoal  [Rest at the beacon]
+ 1:39.7  z   4 shoal  [Rest at the beacon]
+ 1:41.8  z   4 shoal  drink
+ 1:42.5  z   4 shoal  “Isaude: There. I expect that’s put some colour back in your cheeks.”
+ 1:43.4  z   4 shoal  [Rest at the beacon]
+ 1:46.0  z   4 shoal  [Rest at the beacon]
+ 1:47.3  z   6 shoal  [Rest at the beacon]
+ 1:47.3  z   6 shoal  rests
+ 1:49.3  z 125 shoal shoal.past  enters shoal.past
+ 1:52.5  z 142 shoal shoal.past  “Isaude: But the bell can’t ring, because its two weights are missing. We have to find them and put them back.”
+ 1:53.2  z 146 shoal shoal.orrery  enters shoal.orrery
+ 1:53.3  z 147 shoal shoal.past  enters shoal.past
+ 1:54.2  z 151 shoal shoal.orrery  enters shoal.orrery
+ 1:56.7  z 166 shoal shoal.orrery  LESSON atk: Strike, up to 3 in a row
+ 2:02.0  z 178 shoal shoal.orrery  KILLS Brine Chorister
+ 2:02.0  z 178 shoal shoal.orrery  “Isaude: They hate the light. Raise your lantern just as a blow lands, and you’ll knock the blow aside.”
+ 2:02.0  z 178 shoal shoal.orrery  LESSON flare: Raise it as the blow lands to parry
+ 2:06.8  z 180 shoal shoal.orrery  is hurt 21 by ?
+ 2:09.2  z 179 shoal shoal.orrery  LESSON ripo: Strike now!
+ 2:10.3  z 179 shoal shoal.orrery  “Isaude: It’s off balance! Hit it now!”
+ 2:10.7  z 179 shoal shoal.orrery  is hurt 7 by ?
+ 2:12.6  z 178 shoal shoal.orrery  LESSON flare: Raise it as the blow lands to parry
+ 2:14.9  z 178 shoal shoal.orrery  KILLS Haul Hound
+ 2:16.3  z 178 shoal shoal.orrery  is hurt 10 by ?
+ 2:16.4  z 178 shoal shoal.orrery  “Isaude: If something hurts you, hit it straight back. You’ll win back some of the life you’ve just lost.”
+ 2:18.4  z 179 shoal shoal.orrery  KILLS Brine Chorister
+ 2:18.8  z 179 shoal shoal.orrery  is hurt 20 by ?
+ 2:18.8  z 179 shoal shoal.orrery  LESSON heal: Drink to heal
+ 2:21.5  z 180 shoal shoal.orrery  LESSON flare: Raise it as the blow lands to parry
+ 2:22.1  z 180 shoal shoal.orrery  KILLS Brine Chorister
+ 2:22.9  z 180 shoal shoal.orrery  [Read]
+ 2:23.9  z 182 shoal shoal.orrery  NOTE Follow the lamps to the big bellIt’s at the Sounding Stair. Two orange lamps side by side mark the road. To go back to the first shore, rest at a beacon and choose Travel
+ 2:24.7  z 185 shoal shoal.orrery  “Isaude: I can’t see you from up here. I can only hear you, so I’ll talk you through it.”
+ 2:26.3  z 191 shoal shoal.orrery  [Choose a path]
+ 2:32.2  z 193 shoal shoal.orrery  “Isaude: Follow the lamps along the road, Kit. They lead to the bell.”
+ 2:36.2  z 195 shoal shoal.wreck  enters shoal.wreck
+ 2:37.4  z 198 shoal shoal.wreck  “Isaude: And don’t worry about the sea over your head. It’s been up there for nineteen years, and it hasn’t fallen yet.”
+ 2:43.1  z 218 shoal shoal.wreck  LESSON flare: Raise it as the blow lands to parry
+ 2:45.9  z 230 shoal shoal.wreck  NOTE Follow the lamps to the big bell
+ 2:46.6  z 233 shoal shoal.wreck  NOTE Follow the lamps to the big bellIt’s at the Sounding Stair. Two orange lamps side by side mark the road. To go back to the first shore, rest at a beacon and choose Travel
+ 2:49.1  z 244 shoal shoal.wreck  “Isaude: Four fathoms. You’re doing well, Kit.”
+ 2:49.3  z 246 shoal shoal.pools  enters shoal.pools
+ 2:52.6  z 247 shoal shoal.pools  NOTE Follow the lamps to the big bellIt’s at the Sounding Stair. Two orange lamps side by side mark the road. To go back to the first shore, rest at a beacon and choose Travel
+ 2:55.2  z 262 shoal shoal.pools  [Light the beacon]
+ 2:55.7  z 265 shoal shoal.pools  “Isaude: That’s two fathoms, which is twelve feet. I’ll call out the depth as you go down.”
+ 2:56.8  z 266 shoal shoal.pools  lights a beacon
+ 3:00.8  z 278 shoal shoal.hull  enters shoal.hull
+ 3:02.1  z 286 shoal shoal.hull  “Isaude: Ow! When you lit that beacon, I felt it burn my hand. How odd. It’s nowhere near me.”
+ 3:10.3  z 307 shoal shoal.hull  NOTE Follow the lamps to the big bellIt’s at the Sounding Stair. Two orange lamps side by side mark the road. To go back to the first shore, rest at a beacon and choose Travel
+ 3:10.7  z 308 shoal shoal.markers  enters shoal.markers
+ 3:13.4  z 314 shoal shoal.markers  “Isaude: Eight fathoms. If your ears hurt, swallow.”
+ 3:20.2  z 320 shoal shoal.markers  LESSON flare: Raise it as the blow lands to parry
+ 3:22.4  z 320 shoal shoal.markers  “Isaude: Something close to you rang like a whole row of glasses. If I can hear it from up here, they can hear it too. Be careful.”
+ 3:27.7  z 320 shoal shoal.markers  KILLS Brine Chorister
+ 3:30.8  z 325 shoal shoal.terraces  enters shoal.terraces
+ 3:31.3  z 326 shoal shoal.markers  enters shoal.markers
+ 3:31.8  z 327 shoal shoal.terraces  enters shoal.terraces
+ 3:32.5  z 330 shoal shoal.terraces  LESSON flare: Raise it as the blow lands to parry
+ 3:32.7  z 331 shoal shoal.terraces  NOTE You’ve frightened the jellyfish
+ 3:34.0  z 334 shoal shoal.terraces  NOTE A violet lamp
+ 3:35.8  z 334 shoal shoal.terraces  “Isaude: When they’re all around you, swing the anchor round your head before you throw it. It’ll hit every one of them.”
+ 3:38.6  z 335 shoal shoal.terraces  KILLS Brine Chorister
+ 3:43.6  z 337 shoal shoal.terraces  KILLS Brine Chorister
+ 3:44.3  z 337 shoal shoal.terraces  NOTE Something hangs overhead
+ 3:49.6  z 340 shoal shoal.terraces  KILLS Brine Chorister
+ 3:51.6  z 341 shoal shoal.terraces  NOTE Pearl-bearing
+ 3:58.8  z 345 shoal shoal.terraces  LESSON ripo: Strike now!
+ 3:58.8  z 345 shoal shoal.terraces  NOTE Something hangs overhead
+ 4:00.3  z 345 shoal shoal.terraces  KILLS Brine Chorister
+ 4:00.3  z 345 shoal shoal.terraces  NOTE Something hangs overheadThrow your anchor at it, and it comes down on whoever is underneath.
+ 4:02.3  z 348 shoal shoal.terraces  “Isaude: Something’s brushing against the rope. It’s fish! They can swim in the air. Keep still, and they’ll come to your light.”
+ 4:05.5  z 353 shoal shoal.nave  enters shoal.nave
+ 4:11.8  z 361 shoal shoal.nave  NOTE Something hangs overhead
+ 4:13.4  z 359 shoal shoal.nave  KILLS Haul Hound
+ 4:17.5  z 366 shoal shoal.nave  NOTE Swing the anchor first
+ 4:18.2  z 367 shoal shoal.nave  KILLS Brine Chorister
+ 4:19.7  z 364 shoal shoal.nave  NOTE Pearl-bearing
+ 4:21.7  z 360 shoal shoal.nave  is hurt 9 by ?
+ 4:24.4  z 361 shoal shoal.nave  LESSON ripo: Strike now!
+ 4:26.9  z 363 shoal shoal.nave  NOTE You won some life back
+ 4:27.4  z 363 shoal shoal.nave  KILLS Brine Chorister
+ 4:29.5  z 361 shoal shoal.nave  is hurt 5 by ?
+ 4:32.2  z 360 shoal shoal.nave  is hurt 7 by ?
+ 4:32.8  z 360 shoal shoal.nave  KILLS Haul Hound
+ 4:32.8  z 360 shoal shoal.nave  NOTE Something hangs overheadThrow your anchor at it, and it comes down on whoever is underneath.
+ 4:34.4  z 363 shoal shoal.nave  “Isaude: Those dogs used to be mooring ropes, you know. Holding on tight is all they were ever taught to do.”
+ 4:42.5  z 371 shoal shoal.nave  NOTE Something hangs overheadThrow your anchor at it, and it comes down on whoever is underneath.
+ 4:45.7  z 360 shoal shoal.nave  “Isaude: Did it leave something shiny behind? That’s nacre, the stuff that pearls are made of. Keep all you can find.”
+ 4:50.4  z 351 shoal shoal.bell  enters shoal.bell
+ 4:54.1  z 341 shoal shoal.bell  “Isaude: You can use it at any beacon to make yourself stronger.”
+ 4:58.9  z 325 shoal shoal.spine  enters shoal.spine
+ 4:58.9  z 325 shoal shoal.spine  NOTE Something hangs overheadThrow your anchor at it, and it comes down on whoever is underneath.
+ 4:59.0  z 325 shoal shoal.bell  enters shoal.bell
+ 4:59.2  z 325 shoal shoal.spine  enters shoal.spine
+ 4:59.4  z 326 shoal shoal.bell  enters shoal.bell
+ 5:07.7  z 351 shoal shoal.nave  enters shoal.nave
+ 5:10.6  z 358 shoal shoal.nave  “Isaude: You’ve beaten a lot of Choristers by now. They were only singing to help people sleep. I try not to think about that.”
+ 5:18.7  z 354 shoal shoal.terraces  enters shoal.terraces
+ 5:28.7  z 326 shoal shoal.markers  enters shoal.markers
+ 5:29.0  z 326 shoal shoal.terraces  enters shoal.terraces
+ 5:29.7  z 324 shoal shoal.markers  enters shoal.markers
+ 5:33.4  z 320 shoal shoal.markers  “Isaude: I can hear something small near your feet. I think it’s afraid of your light. Cover your lantern and stand still for a moment.”
+ 5:33.4  z 320 shoal shoal.markers  LESSON wild: Hold it to cover your lantern, and stand still
+ 5:39.8  z 307 shoal shoal.markers  drink
+ 5:40.0  z 307 shoal shoal.hull  enters shoal.hull
+ 5:46.0  z 289 shoal shoal.anchorage  enters shoal.anchorage
+ 5:59.9  z 252 shoal shoal.anchorage  LESSON ripo: Strike now!
+ 6:00.4  z 252 shoal shoal.anchorage  is hurt 9 by ?
+ 6:02.4  z 252 shoal shoal.anchorage  NOTE You won some life back
+ 6:13.1  z 253 shoal shoal.anchorage  is hurt 20 by ?
+ 6:14.4  z 254 shoal shoal.anchorage  KILLS Brine Chorister
+ 6:16.0  z 253 shoal shoal.anchorage  is hurt 16 by ?
+ 6:18.8  z 251 shoal shoal.anchorage  KILLS Brine Chorister
+ 6:18.9  z 251 shoal shoal.anchorage  NOTE You won some life backStrike back before the pale part of your life bar fades, and you get that part back.
+ 6:23.9  z 236 shoal  enters loop
+ 6:30.7  z 207 shoal shoal.orrery  enters shoal.orrery
+ 6:43.7  z 204 shoal  enters loop
+ 6:51.2  z 237 shoal shoal.anchorage  enters shoal.anchorage
+ 6:57.8  z 263 shoal shoal.anchorage  “Isaude: I said I’d talk to you for a bit. I’ll tell you what it’s like up here.”
+ 7:04.7  z 288 shoal shoal.hull  enters shoal.hull
+ 7:04.9  z 288 shoal shoal.hull  “Isaude: I’m in the winch-house, up on the cliff. It’s one small room, with a stove, a chair and a window.”
+ 7:07.6  z 297 shoal shoal.hull  [Light the beacon]
+ 7:11.5  z 309 shoal shoal.markers  enters shoal.markers
+ 7:16.2  z 320 shoal shoal.markers  “Isaude: You’ve just walked past a beacon, Kit, and it isn’t lit. Go back and light it. If anything happens to you, you’ll wake up there.”
+ 7:16.7  z 320 shoal shoal.markers  LESSON wild: Hold it to cover your lantern, and stand still
+ 7:23.2  z 342 shoal shoal.shrine  enters shoal.shrine
+ 7:29.2  z 366 shoal shoal.shrine  “Isaude: If I wanted to hide something, I’d hide it somewhere like this. Have a good look round.”
+ 7:36.2  z 373 shoal shoal.belvedere  enters shoal.belvedere
+ 7:38.3  z 383 shoal shoal.belvedere  [Take it up]
+ 7:38.8  z 386 shoal shoal.belvedere  LESSON wild: Hold it to cover your lantern, and stand still
+ 7:39.3  z 389 shoal shoal.belvedere  “Isaude: That’s a high place you’ve come to. You must be able to see a long way. Don’t tell me how far, or I’ll get dizzy.”
+ 7:40.8  z 386 shoal shoal.belvedere  [Take it up]
+ 7:45.7  z 371 shoal shoal.shrine  enters shoal.shrine
+ 7:52.2  z 343 shoal shoal.markers  enters shoal.markers
+ 7:59.5  z 327 shoal shoal.terraces  enters shoal.terraces
+ 8:10.0  z 350 shoal shoal.nave  enters shoal.nave
+ 8:22.4  z 349 shoal shoal.bell  enters shoal.bell
+ 8:30.2  z 324 shoal shoal.spine  enters shoal.spine
+ 8:31.3  z 320 shoal shoal.spine  NOTE A violet lampThis lamp is a dare. Light it, and win this fight by its rule, and you earn nacre. If you fail, you lose nothing.
+ 8:31.7  z 319 shoal shoal.spine  NOTE A violet lamp
+ 8:32.3  z 316 shoal shoal.spine  [Dare: beat the flame, for 70 nacre]
+ 8:36.6  z 307 shoal shoal.spine  KILLS Brine Chorister
+ 8:38.9  z 305 shoal shoal.spine  NOTE Thirsting
+ 8:42.0  z 305 shoal shoal.spine  KILLS Haul Hound
+ 8:44.3  z 305 shoal shoal.spine  is hurt 19 by ?
+ 8:44.3  z 305 shoal shoal.spine  “Isaude: You’re hurt, Kit. Drink some of the light from your lantern. It sounds strange, I know, but it’ll heal you.”
+ 8:44.3  z 305 shoal shoal.spine  LESSON heal: Drink to heal
+ 8:45.6  z 305 shoal shoal.spine  is hurt 15 by ?
+ 8:48.6  z 304 shoal shoal.spine  KILLS Brine Chorister
+ 8:52.5  z 313 shoal shoal.spine  NOTE A violet lampThis lamp is a dare. Light it, and win this fight by its rule, and you earn nacre. If you fail, you lose nothing.
+ 8:55.5  z 325 shoal shoal.bell  enters shoal.bell
+ 8:59.2  z 339 shoal shoal.bell  NOTE ThirstingEach time it hits you, it heals itself and takes some of your stamina.
+ 8:59.3  z 339 shoal shoal.bell  drink
+ 9:00.0  z 340 shoal shoal.bell  “Isaude: What does that light taste of? You told me once that it was like sucking a penny.”
+ 9:03.7  z 351 shoal shoal.nave  enters shoal.nave
+ 9:07.0  z 358 shoal shoal.nave  NOTE ThirstingEach time it hits you, it heals itself and takes some of your stamina.
+ 9:12.2  z 358 shoal shoal.nave  NOTE Lamp-drunkA moment after it falls, it bursts. Stand clear, or make it fall next to other foes.
+ 9:15.9  z 350 shoal shoal.terraces  enters shoal.terraces
+ 9:25.2  z 327 shoal shoal.markers  enters shoal.markers
+ 9:25.7  z 326 shoal shoal.terraces  enters shoal.terraces
+ 9:26.4  z 324 shoal shoal.markers  enters shoal.markers
+ 9:36.5  z 307 shoal shoal.hull  enters shoal.hull
+ 9:41.2  z 289 shoal shoal.anchorage  enters shoal.anchorage
+ 9:57.5  z 273 shoal shoal.anchorage  NOTE Swing the anchor firstHold the button instead of tapping it. The anchor swings round you and hits everyone near. Then it flies out harder.
+10:02.4  z 287 shoal shoal.hull  enters shoal.hull
+10:09.7  z 278 shoal shoal.pools  enters shoal.pools
+10:12.3  z 266 shoal shoal.pools  [Rest at the beacon]
+10:17.4  z 245 shoal shoal.wreck  enters shoal.wreck
+10:25.9  z 229 shoal shoal.wreck  NOTE Riptide
+10:26.7  z 228 shoal shoal.wreck  KILLS Brine Chorister
+10:32.9  z 220 shoal shoal.wreck  is hurt 27 by ?
+10:36.5  z 218 shoal shoal.wreck  is hurt 9 by ?
+10:39.1  z 219 shoal shoal.wreck  is hurt 12 by ?
+10:39.1  z 219 shoal shoal.wreck  LESSON heal: Drink to heal
+10:39.9  z 219 shoal shoal.wreck  KILLS Brine Chorister
+10:39.9  z 219 shoal shoal.wreck  NOTE RiptideIt’s faster than the rest of its kind, but it has less life.
+10:45.1  z 228 shoal shoal.wreck  “Isaude: Where was I? Oh, yes. I was telling you about the winch-house.”
+10:49.0  z 245 shoal shoal.pools  enters shoal.pools
+10:50.8  z 254 shoal shoal.pools  “Isaude: The winch takes up most of it. There are a hundred fathoms of rope on the drum, and you’re on the other end.”
+10:52.6  z 261 shoal shoal.pools  [Rest at the beacon]
+10:52.7  z 262 shoal shoal.pools  rests
+10:55.5  z 262 shoal shoal.pools  [Rest at the beacon]
+10:58.4  z 278 shoal shoal.hull  enters shoal.hull
+10:59.9  z 287 shoal shoal.hull  NOTE RiptideIt’s faster than the rest of its kind, but it has less life.
+11:00.6  z 290 shoal shoal.hull  drink
+11:02.9  z 295 shoal shoal.hull  [Light the beacon]
+11:03.1  z 296 shoal shoal.hull  “Isaude: Not so fast, Kit. You’ll choke.”
+11:04.1  z 296 shoal shoal.hull  lights a beacon
+11:05.7  z 296 shoal shoal.hull  [Rest at the beacon]
+11:06.2  z 298 shoal shoal.hull  rests
+11:07.9  z 298 shoal shoal.hull  “Isaude: Good. If I lose you, I’ll know to look for you at that beacon.”
+11:10.0  z 298 shoal shoal.hull  [Rest at the beacon]
+11:12.7  z 287 shoal shoal.anchorage  enters shoal.anchorage
+11:28.4  z 257 shoal shoal.anchorage  KILLS Brine Chorister
+11:34.1  z 256 shoal shoal.anchorage  is hurt 3 by ?
+11:34.7  z 256 shoal shoal.anchorage  is hurt 3 by ?
+11:35.4  z 256 shoal shoal.anchorage  is hurt 3 by ?
+11:36.0  z 256 shoal shoal.anchorage  is hurt 3 by ?
+11:36.6  z 256 shoal shoal.anchorage  is hurt 3 by ?
+11:37.3  z 256 shoal shoal.anchorage  is hurt 3 by ?
+11:37.9  z 256 shoal shoal.anchorage  is hurt 10 by ?
+11:38.6  z 257 shoal shoal.anchorage  is hurt 12 by ?
+11:38.6  z 257 shoal shoal.anchorage  LESSON heal: Drink to heal
+11:39.5  z 257 shoal shoal.anchorage  KILLS Brine Chorister
+11:40.5  z 256 shoal shoal.anchorage  is hurt 3 by ?
+11:45.2  z 236 shoal  enters loop
+11:45.9  z 233 shoal shoal.anchorage  enters shoal.anchorage
+11:46.4  z 231 shoal  enters loop
+11:52.2  z 207 shoal shoal.orrery  enters shoal.orrery
+11:52.7  z 205 shoal shoal.orrery  drink
+11:53.4  z 204 shoal shoal.orrery  “Isaude: That’s it. Drink the light slowly.”
+12:01.0  z 186 shoal shoal.orrery  KILLS Brine Chorister
+12:08.4  z 178 shoal shoal.orrery  KILLS Brine Chorister
+12:10.4  z 180 shoal shoal.orrery  is hurt 11 by ?
+12:15.8  z 183 shoal shoal.orrery  is hurt 5 by ?
+12:19.5  z 182 shoal shoal.orrery  is hurt 19 by ?
+12:20.6  z 182 shoal shoal.orrery  is hurt 15 by ?
+12:20.6  z 182 shoal shoal.orrery  LESSON heal: Drink to heal
+12:24.5  z 182 shoal shoal.orrery  is hurt 11 by ?
+12:29.0  z 181 shoal shoal.orrery  is hurt 7 by ?
+12:31.4  z 182 shoal shoal.orrery  is hurt 19 by ?
+12:31.8  z 182 shoal shoal.orrery  “Isaude: Back up, Kit. Give yourself some room.”
+12:32.7  z 181 shoal shoal.orrery  is hurt 4 by ?
+12:33.8  z 180 shoal shoal.orrery  is hurt 5 by ?
+12:34.3  z 180 shoal shoal.orrery  drink
+12:36.0  z 180 shoal shoal.orrery  is hurt 7 by ?
+12:37.3  z 180 shoal shoal.orrery  KILLS Haul Hound
+12:38.0  z 180 shoal shoal.orrery  KILLS Brine Chorister
+12:38.6  z 180 shoal shoal.orrery  [Read]
+12:40.3  z 185 shoal shoal.orrery  “Isaude: Take a minute, Kit. You’ve earned it.”
+12:45.2  z 205 shoal  enters loop
+12:52.5  z 237 shoal shoal.anchorage  enters shoal.anchorage
+12:55.5  z 250 shoal shoal.anchorage  “Isaude: You never use your lantern in a fight, Kit. Raise it just as a blow lands, and it’ll knock the blow aside.”
+13:07.4  z 290 shoal shoal.hull  enters shoal.hull
+13:12.0  z 307 shoal shoal.markers  enters shoal.markers
+13:14.0  z 313 shoal shoal.markers  drink
+13:14.8  z 313 shoal shoal.markers  “Isaude: That was the last of the light in your lantern. You can fill it up again at a beacon.”
+13:29.6  z 319 shoal shoal.markers  KILLS Brine Chorister
+13:32.1  z 322 shoal shoal.markers  LESSON wild: Hold it to cover your lantern, and stand still
+13:36.9  z 344 shoal shoal.shrine  enters shoal.shrine
+13:37.8  z 348 shoal shoal.shrine  “Isaude: Somebody’s been through here in heavy boots. Oh. That was you.”
+13:44.0  z 372 shoal shoal.belvedere  enters shoal.belvedere
+13:47.4  z 385 shoal shoal.belvedere  LESSON wild: Hold it to cover your lantern, and stand still
+13:53.5  z 372 shoal shoal.shrine  enters shoal.shrine
+13:55.7  z 364 shoal shoal.shrine  [Take it up]
+14:01.4  z 343 shoal shoal.markers  enters shoal.markers
+14:07.9  z 327 shoal shoal.terraces  enters shoal.terraces
+14:11.4  z 335 shoal shoal.terraces  NOTE Pearl-bearing
+14:18.4  z 337 shoal shoal.terraces  KILLS Brine Chorister
+14:22.2  z 339 shoal shoal.terraces  is hurt 12 by ?
+14:23.8  z 339 shoal shoal.terraces  is hurt 20 by ?
+14:26.1  z 340 shoal shoal.terraces  KILLS Brine Chorister
+14:26.9  z 340 shoal shoal.terraces  is hurt 22 by ?
+14:31.4  z 340 shoal shoal.terraces  KILLS Brine Chorister
+14:38.8  z 344 shoal shoal.terraces  KILLS Brine Chorister
+14:38.8  z 344 shoal shoal.terraces  NOTE Pearl-bearingIt has more life than the rest of its kind, and it leaves much more nacre behind.
+14:41.2  z 339 shoal shoal.terraces  “Isaude: Give me a minute. My hands won’t stop shaking.”
+14:45.3  z 350 shoal shoal.terraces  NOTE Pearl-bearingIt has more life than the rest of its kind, and it leaves much more nacre behind.
+14:46.9  z 350 shoal shoal.nave  enters shoal.nave
+14:54.4  z 361 shoal shoal.nave  KILLS Haul Hound
+14:58.0  z 365 shoal shoal.nave  is hurt 9 by ?

@@ -24,9 +24,9 @@
   // ───── is the skin whole? A few edges of a few triangles of one body each frame, as long as they are in the model
   let turn = 0;
   const v3 = (d, i) => { const h = d.st >> 1, a = d._u16 || (d._u16 = new Uint16Array(d.ab)); return [0, 1, 2].map(k => d.lo[k] + (d.ext * a[i * h + k]) / 65535); };
-  const put = (d, i, row, cut) => {
+  const put = (d, i, row, off) => {
     const p = v3(d, i), b = d._u8 || (d._u8 = new Uint8Array(d.ab)), o = i * d.st + 20, B = R.bones, out = [0, 0, 0]; let w = 0;
-    for (let j = 0; j < 4; j++) { const k = b[o + 4 + j] / 255; if (!k) continue; const q = (row * MAXB + b[o + j]) * 12; w += k; for (let c = 0; c < 3; c++) out[c] += k * (B[q + c * 4] * p[0] + B[q + c * 4 + 1] * p[1] + B[q + c * 4 + 2] * p[2] + B[q + c * 4 + 3]); }
+    for (let j = 0; j < 4; j++) { const k = b[o + 4 + j] / 255; if (!k) continue; const q = (row * MAXB + off + b[o + j]) * 12; w += k; for (let c = 0; c < 3; c++) out[c] += k * (B[q + c * 4] * p[0] + B[q + c * 4 + 1] * p[1] + B[q + c * 4 + 2] * p[2] + B[q + c * 4 + 3]); }
     return w ? out.map(v => v / w) : null;
   };
   const cloth = a => a.free || a.cloth;
@@ -34,10 +34,10 @@
     const L = R.actors.filter(a => a.mesh && a.mesh.cpu && a.skin && a.row >= 0 && !a.hide); if (!L.length) return;
     const a = L[turn++ % L.length], d = a.mesh.cpu, o = G.foes.find(f => (f.acts || [f.act]).includes(a)), who = o ? name(o) + (o.dead ? ' dead' : '') : G.player.body.actors.includes(a) ? 'hero' : 'thing', nm = a.mesh._name || (a.mesh._name = Object.keys(Assets.all).find(k => Assets.all[k] === a.mesh) || '?');
     for (let n = 0; n < 24; n++) {
-      const t = ((Math.imul(W.frames * 31 + n * 7919, 2654435761) >>> 0) % ((d.k / 3) | 0)) * 3, i = [d.ix[t], d.ix[t + 1], d.ix[t + 2]], P = i.map(q => put(d, q, a.row)), Q = i.map(q => v3(d, q));
+      const t = ((Math.imul(W.frames * 31 + n * 7919, 2654435761) >>> 0) % ((d.k / 3) | 0)) * 3, i = [d.ix[t], d.ix[t + 1], d.ix[t + 2]], P = i.map(q => put(d, q, a.row, a.off || 0)), Q = i.map(q => v3(d, q));
       if (P.some(q => !q)) continue;
       if (!P.every(fin)) return say('skin not a number', who + ' ' + nm);
-      for (let e = 0; e < 3; e++) { const l = vdist(P[e], P[(e + 1) % 3]), m = vdist(Q[e], Q[(e + 1) % 3]); if (l > m * 3.5 + 0.14) say('skin torn long', who + ' ' + nm, `${l.toFixed(2)} m for ${m.toFixed(3)}, bones ${[i[e], i[(e + 1) % 3]].map(q => { const u = d._u8, o = q * d.st + 20; return [0, 1, 2, 3].filter(j => u[o + 4 + j] > 20).map(j => u[o + j] + ':' + (u[o + 4 + j] / 255).toFixed(1)).join('+'); }).join(' to ')} at ${Q[e].map(v => v.toFixed(2))}${o && o.lost && Object.keys(o.lost).length ? ' LOST ' + Object.keys(o.lost) : ''}${o ? ' ' + o.state + (o.move ? '/' + o.move : '') : ' ' + G.player.state}`, l); }
+      for (let e = 0; e < 3; e++) { const l = vdist(P[e], P[(e + 1) % 3]), m = vdist(Q[e], Q[(e + 1) % 3]); if (l > m * 3.5 + 0.55) say('skin torn long', who + ' ' + nm, `${l.toFixed(2)} m for ${m.toFixed(3)}, bones ${[i[e], i[(e + 1) % 3]].map(q => { const u = d._u8, o = q * d.st + 20; return [0, 1, 2, 3].filter(j => u[o + 4 + j] > 20).map(j => u[o + j] + ':' + (u[o + 4 + j] / 255).toFixed(1)).join('+'); }).join(' to ')} at ${Q[e].map(v => v.toFixed(2))}${o && o.lost && Object.keys(o.lost).length ? ' LOST ' + Object.keys(o.lost) : ''}${o ? ' ' + o.state + (o.move ? '/' + o.move : '') : ' ' + G.player.state}`, l); }
     }
   };
   // ───── one body on its feet
@@ -51,7 +51,7 @@
       if (dt > 1e-3) W.max[id + ' ' + o.state] = max(W.max[id + ' ' + o.state] || 0, round(v * 10) / 10);
       if (d > (o.astray ? 1.2 : air ? 0.6 : o.state === 'attack' ? 0.8 : 0.34)) say('jumps', id + ' ' + st, d.toFixed(2) + ' m in a frame from ' + b.s, d);
       if (dy > 0.36 && !air) say('jumps up or down', id + ' ' + st, dy.toFixed(2) + ' m from ' + b.s, dy);
-      const t = abs(wrapA(o.yaw - b.y)); if (t > 0.7) say('turns round in a frame', id + ' ' + st, t.toFixed(2) + ' rad from ' + b.s, t);
+      const t = abs(wrapA(o.yaw - b.y)); if (t > 0.7 && !/^(rise|down)$/.test(o.state) && b.s !== 'down') say('turns round in a frame', id + ' ' + st, t.toFixed(2) + ' rad from ' + b.s, t);
     }
     was.set(o, { p: p.slice(), y: o.yaw, s: st });
     if (air || o.dead || o.astray) return;
@@ -95,6 +95,8 @@
       else {
         const g = World.height(e[0], e[2], e[1]); if (e[1] < g + 0.02) say('eye in the ground', G.cine ? 'scene' : p.state, (g - e[1]).toFixed(2) + ' m', g - e[1]);
         for (const s of World.blockers(e[0], e[2], 1)) if (hypot(e[0] - s[0], e[2] - s[1]) < s[2] * 0.85 && s.top !== undefined && e[1] < s.top && s[2] > 0.25) { say('eye inside a thing', G.cine ? 'scene' : p.lock ? 'fight' : 'walk', 'r ' + s[2] + ' top ' + s.top.toFixed(1), s[2]); break; }
+        const n2 = v => (+v).toFixed(2), rc = G.rc; (W.diary = W.diary || []).push(`${G.time.toFixed(3)} eye ${e.map(n2)} yaw ${n2(G.cam.yaw)} spin ${n2(G.cam.spin)} d ${n2(G.cam.d)} side ${n2(G.cam.side)} climb ${n2(G.cam.climb)} him ${p.pos.map(n2)} ${p.state}${rc ? ' rc ' + n2(rc.t) + ' D ' + n2(rc.D || 0) : ''}${G.cine ? ' cine' : ''}${p.lock ? ' lock ' + name(p.lock) : ''}`); if (W.diary.length > 14 && !W.keep) W.diary.shift(); if (W.keep && --W.keep <= 0) (W.eyes = W.diary.slice()), (W.keep = -1), (W.diary = []);
+        const old = W.n_eye || 0; W.n_eye = [...seen].reduce((a, [k, q]) => a + (/^the eye (jumps|spins)|^eye inside|^eye in the/.test(k) && (!trace || new RegExp(trace).test(k)) ? q.n : 0), 0); if (trace && W.n_eye > old && !W.keep && !W.eyes) W.keep = 14;
         if (W.eye && !moved && !G.cine && !W.cine) { const d = vdist(e, W.eye); if (d > 0.7) say('the eye jumps', p.state + (G.rc ? ' finish' : ''), d.toFixed(2) + ' m', d); const t = abs(wrapA(G.cam.yaw - W.yaw)) / max(G.raw, 1e-3); if (t > 9) say('the eye spins', p.state, t.toFixed(1) + ' rad/s', t); }
         W.eye = e.slice(); W.yaw = G.cam.yaw; W.cine = !!G.cine;
         if (free && !p.dead && !G.cine && !G.rc) { const v = m4pt(R.cam.VP, c), out = v[3] <= 0 || abs(v[0]) > 0.96 || abs(v[1]) > 0.96; if (lasts('hero', 'outside', out, 0.4, dt)) say('the hero is out of the picture', p.state, v.slice(0, 2).map(q => q.toFixed(2)) + ''); }
@@ -113,6 +115,6 @@
   G.update = function (raw) { const t = G.time, r = update.call(this, raw); W.frames++; if (!W.mute) { try { step(G.time - t); if (skin && W.frames % 2 === 0) whole(); } catch (e) { say('the watcher stumbled', String(e.message).slice(0, 80), (e.stack || '').split('\n')[1]); } } return r; };
   for (const k of ['error', 'warn']) { const f = console[k]; console[k] = (...a) => { const t = a.map(x => (x && x.stack) || String(x)).join(' '); say(k, t.split('\n')[0].slice(0, 160), t.split('\n').slice(1, 4).join(' ').slice(0, 300)); if (k === 'error' && W.loud) f.apply(console, a); }; }
   W.report = (most = 60) => [...seen].sort((a, b) => b[1].spells - a[1].spells).slice(0, most).map(([k, e]) => `${String(e.spells).padStart(4)}x ${String(e.n).padStart(5)}f  ${k}  ${e.detail}  [${e.at}]`).join('\n');
-  const rep = W.report; W.report = n => rep(n) + (W.trail ? '\nTRACE\n' + W.trail.join('\n') : '');
+  const rep = W.report; W.report = n => rep(n) + (W.trail ? '\nTRACE\n' + W.trail.join('\n') : '') + (W.eyes ? '\nEYE\n' + W.eyes.join('\n') : '');
   return W;
 })

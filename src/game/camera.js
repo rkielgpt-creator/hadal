@@ -239,16 +239,21 @@ Object.assign(G, {
     W[7] = c.iris > 0.02 ? c.iris * clamp(max(0.6 + f.r, 0.4 * high), 1, 2.2) : 0;
   },
   // Part of the way from a to b, w = 0 … 1: round c, and not straight past him, which would bring the eye up to his face
-  arc(a, b, w, c) {
+  // keep: where it remembers from picture to picture which way round it is going. With the two right across from each other either way is as short, and an eye that
+  // changed its mind about it would be on the other side of him at once
+  arc(a, b, w, c, keep) {
     const x = a[0] - c[0],
       z = a[2] - c[2],
       X = b[0] - c[0],
       Z = b[2] - c[2],
       y = atan2(x, z),
-      o = y + wrapA(atan2(X, Z) - y) * w,
+      turn = wrapA(atan2(X, Z) - y),
+      far = (keep.far = keep.far === undefined ? turn : keep.far + wrapA(turn - keep.far)),
+      o = y + far * w,
       r = lerp(hypot(x, z), hypot(X, Z), w),
       h = lerp(a[1], b[1], w);
-    const free = w > 0.02 && w < 0.98 && r > 0.6 ? max(0.6, min(r, this.room(c, sin(o), cos(o), r, (h - c[1]) / r))) : r;
+    const room = w > 0.02 && w < 0.98 && r > 0.6 ? max(0.6, min(r, this.room(c, sin(o), cos(o), r, (h - c[1]) / r))) / r : 1,
+      free = r * (keep.free = keep.free === undefined ? room : damp(keep.free, room, room < keep.free ? 20 : 5, this.raw));
     return [c[0] + sin(o) * free, lerp(c[1], h, free / max(r, 1e-3)), c[2] + cos(o) * free];
   },
   // What to keep in the picture while he watches nobody: [where, how far from the middle it may drift]. The foe he is fighting, or the anchor while it is out
@@ -473,7 +478,7 @@ Object.assign(G, {
         q = [md[0] - sin(a) * D, p.pos[1] + (h ? 1.5 : 1.25), md[2] - cos(a) * D],
         ly = p.pos[1] + (h ? 1.75 : 1.28);
       q[1] = max(q[1], World.height(q[0], q[2]) + 0.4);
-      pos = this.arc(pos, q, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]]);
+      pos = this.arc(pos, q, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]], r);
       look = vlerp(look, [md[0], own ? lerp(ly, own[1] + 0.1, 0.4) : ly, md[2]], w);
       fov = lerp(fov, h ? 0.82 : 0.74, w);
       dof = w * 0.5;

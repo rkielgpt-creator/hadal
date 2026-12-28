@@ -331,6 +331,11 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     Story.firsts();
     this.showNote(0);
   },
+  // somebody is in the middle of a notice: what she has to say can wait until he has read it (Story.may)
+  reading() {
+    const q = this.notices[0];
+    return !!q && q.full && q.shown && !this.el.notes.hidden && this.el.notes._q === q;
+  },
   // whatever has waited too long, or is no longer so, goes
   sift(dt) {
     const list = this.notices;
@@ -366,11 +371,17 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
         q = list[0];
         dt = 0;
       }
-    const none = hidden || !q;
+    const none = hidden || !q,
+      was = box._q;
+    // Broken off by a fight or a voice: whoever has had time to read most of it is not shown it again, and nobody is shown it a third time
+    if (was && was.full && (none || q !== was) && box._t === was.text) {
+      if (was.seen > 3.4 || (was.cuts = (was.cuts || 0) + 1) > 1) listDrop(list, was);
+      box._t = null;
+    }
     if (box.hidden !== none) box.hidden = none;
     if (hidden) return;
     const text = q && (q.now || !G.combat) ? q.text : '';
-    if (q && text === q.text) q.full = true;
+    if (q && text === q.text) (q.full = true), (q.seen = (q.seen || 0) + dt);
     if (box._q === q && box._t === text) return;
     if (q && !q.shown) this.tick('note');
     if (q) q.shown = true;

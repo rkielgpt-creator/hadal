@@ -363,7 +363,8 @@ class Player {
       by = this.lastRipo && this.lastRipo[n] === n ? { ripo: 'ripoK', ripoS: 'ripoT', ripoB: 'ripoC', ripoD: 'ripoE' }[n] : n,
       c = HC[by];
     (this.lastRipo = this.lastRipo || {})[n] = by;
-    this.yaw = y;
+    const was = this.yaw;
+    this.yaw = y; // what follows asks how he will stand
     this.start(n, 18, by);
     this.last = null;
     this.rf = f;
@@ -380,6 +381,9 @@ class Player {
     Bus.emit('riposte', { foe: f });
     Snd.play('ripoStart', { p: this.pos });
     this.inv = c.dur + 0.5;
+    // and he turns to it, quickly, while he steps in
+    this.yaw = was;
+    this.turnTowards(y, 0.3);
   }
   // where the blade has to go, and how much his pose is bent to take it there: all of it from the thrust until it comes out again (HeroMotion.drive)
   into(c) {
@@ -396,6 +400,8 @@ class Player {
   update(dt, I) {
     const M = this.mods;
     this.t = G.time;
+    this.x0 = this.pos[0]; // where he was a frame ago
+    this.z0 = this.pos[2];
     this.inv = max(0, this.inv - dt);
     this.stT -= dt;
     this.comboT -= dt;
@@ -522,7 +528,8 @@ class Player {
       return;
     }
     let [nx, nz] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, G.zMin, G.zMax);
-    const c = this.clip;
+    const c = this.clip,
+      went = hypot(nx - this.x0, nz - this.z0);
     if (!(c && c.ripo) && !this.cast.flying)
       for (const f of G.foes)
         if (!f.dead && !f.dormant && f.r) {
@@ -531,8 +538,10 @@ class Player {
             d = hypot(dx, dz),
             m = f.r + this.r;
           if (d < m && d > 1e-4) {
-            nx = f.pos[0] + (dx / d) * m;
-            nz = f.pos[2] + (dz / d) * m;
+            // what he runs into stops him. What comes down on top of him shoves him aside, and does not put him somewhere else
+            const k = min(m - d, went + 5 * dt) / d;
+            nx += dx * k;
+            nz += dz * k;
           }
         }
     this.pos[0] = nx;
@@ -964,7 +973,7 @@ class Player {
     Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06 + (this.aimB ? this.aimB.under : 0), { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
     if (Flail.list.length) Hurled.met(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, c.heavy ? 'back' : 'cut', 0.45);
     for (const f of G.foes) {
-      if (f.dead || f.dormant || this.hits.has(f)) continue;
+      if (f.dead || f.dormant || f.far || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);
       if (!h) continue;
       this.hits.add(f);
