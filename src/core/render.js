@@ -77,7 +77,7 @@ const R = {
   t: 0,
   frame: 0,
   scaleMul: 1,
-  outMul: 0, // the shown picture's pixels, as scaleMul is the drawn one's; 0: the same
+  outMul: 0, // the shown picture's pixels, as scaleMul is the drawn one's; 0: the same. The steps of the governor hold it, so that only what is drawn changes its size (lay)
   mip: 0,
   mipK: 1,
   UP: [2.3, 0.8, 0.5, -0.5],
@@ -219,12 +219,24 @@ const R = {
     this.ow = W;
     this.oh = H;
     this._rf = 0;
+    const was = this.up;
     this.up = W > w || H > h ? (W * H) / (w * h) : 0;
+    // only the drawn picture is another: what is shown, what has been added up and the glow stay as they are, and nobody sees that anything has changed
+    const stay = was && this.up && this.comp && this.comp.w === W && this.comp.h === H && this.shown === cw + 'x' + ch;
+    this.shown = cw + 'x' + ch;
     // what does not gain from either size keeps the one it had when both pictures were one: where the coarse meshes come in, the light in the water
     const s0 = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
       w0 = max(64, round(cw * s0)),
       h0 = max(64, round(ch * s0));
     this.lodH = h0;
+    if (stay) {
+      for (const k of ['main', 'lit_', 'refl', 'occ']) this[k].free();
+      this.main = new Target(w, h, { depth: 'tex' });
+      this.lit_ = new Target(w, h);
+      this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
+      this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
+      return;
+    }
     for (const k of ['main', 'comp', 'ldr', 'vol', 'vol2', 'refl', 'occ', 'hisA', 'hisB']) this[k] && this[k].free();
     this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
