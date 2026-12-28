@@ -45,6 +45,7 @@ class Player {
     World.ref = this.pos[1];
     this.aloft = false;
     this.climb = null;
+    this.offAt = -9; // no ladder let go of just now
     this.sunk = this.eave = this.was = this.tee = null;
     this.floor = this.pos[1];
     this.safe = this.pos.slice();

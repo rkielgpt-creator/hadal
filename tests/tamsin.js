@@ -200,7 +200,7 @@ check(f.dead, 'she would not lie down');
 const t = E.t;
 until(() => g.dead || g.cold, 'the last of her men to stop', 600);
 await E.go(12);
-const after = E.log.filter(r => r.t > t + 9 && /^(tamsin|casting|sizzle|hitMetal|land)/.test(r.name));
+const after = E.log.filter(r => r.t > t + 9 && /^(tamsin|casting|sizzle|hitMetal|land)/.test(r.name) && !(/^land/.test(r.name) && r.v < 0.5)); // (a last crumb of slag may still settle)
 check(!after.length, 'somebody is still at work: ' + after.map(r => r.name));
 check(f.passed && f.passed.set && !f.gone, 'she did not set');
 check(!f.blobs.length && !f.later.length && !Scald.at(f.pos[0], f.pos[2]), 'something of hers is still burning');

@@ -103,18 +103,23 @@ Forms.add('viaduct', {
     F.deck(way(a, g0), w, { kind, rail: 0.75, name: 'viaduct' });
     F.deck(way(g1, b), w, { kind, rail: 0.75, name: 'viaduct' });
     // from the side of a stretch down along it to the plain, with a landing half way
+    const taken = []; // [side, from, to]: two stairs on one side must not run through each other
     const drop = (t, d0) => {
-      // along the piers one way or the other, wherever the plain is free for it
-      const top = h(t), o = s * (w + 1.35), rise = top - y, run = rise / 0.72, m = run / 2, free = d => {
+      // along the piers one way or the other, wherever the plain is free for it; and on their far side if it is not
+      const top = h(t), rise = top - y, run = rise / 0.72, m = run / 2, free = (d, o) => {
         for (let q = 0; q <= run + 4; q += 1.2) {
           const e = q < m ? q : q < m + 1.8 ? m : min(run, q - 1.8), l = top - e * 0.72;
           for (const v of [o - 1, o + 1]) if (g(at(t + d * q, v)) > (q > run ? y + 0.9 : max(y + 0.9, l - 0.4))) return false;
         }
         return abs(g(at(t + d * (run + 1.8), o)) - g(at(t + d * (run + 3.4), o))) < 0.6;
-      }, d = [d0, -d0].find(free);
-      if (!d) throw new Error('form: no room for a stair from the high road');
+      }, ways = [[d0, s], [-d0, s], [d0, -s], [-d0, -s]], span = ([d, k]) => [k, min(t - d * 2.6, t + d * (run + 4)), max(t - d * 2.6, t + d * (run + 4))],
+        clear = q => !taken.some(p => p[0] === q[0] && p[1] < q[2] && p[2] > q[1]),
+        best = ways.find(q => free(q[0], q[1] * (w + 1.35)) && clear(span(q))) || (F.fresh ? null : ways.find(q => free(q[0], q[1] * (w + 1.35)))); // what is kept stays as it was
+      if (!best) throw new Error('form: no room for a stair from the high road');
+      taken.push(span(best));
+      const [d, s_] = best, o = s_ * (w + 1.35);
       const p2 = at(t + d * m, o), p3 = at(t + d * (m + 1.8), o), p4 = at(t + d * (run + 1.8), o);
-      F.deck([[...at(t, s * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'auto', rail: false });
+      F.deck([[...at(t, s_ * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'auto', rail: false });
       F.deck([[...at(t - d * 1.2, o), top], [...at(t + d * 0.1, o), top], [...p2, top - rise / 2], [...p3, top - rise / 2], [...p4, g(p4) + 0.02]], 1.15, { kind: 'auto', steps: true, rail: true });
       return at(t + d * (run + 3), o);
     };
