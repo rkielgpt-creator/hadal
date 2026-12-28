@@ -3,9 +3,11 @@ await boot();
 G.pause = async () => {};
 const select = (i, value) => {
   UI.descents();
-  const screen = Layer.top.el;
-  screen.querySelector('.seedbox input').value = value;
-  screen.querySelectorAll('button.slot')[i].click();
+  Layer.top.el.querySelectorAll('button.slot')[i].click();
+  const field = Layer.top?.el.querySelector('.seedbox input');
+  if (!field) return; // a descent that goes on is not asked
+  field.value = value;
+  Layer.top.el.querySelector('.way').click();
 };
 const check = (v, t) => { if (!v) throw new Error(t); };
 for (const [i,seed] of [0, 4294967295, 314159].entries()) {

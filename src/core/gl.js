@@ -23,6 +23,7 @@ function initGL(canvas) {
   caps.dbi = gl.getExtension('OES_draw_buffers_indexed'); // a write mask for one colour output alone (R.addUp)
   if (caps.dbi && !caps.dbi.colorMaskiOES) caps.dbi = null;
   caps.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  caps.astc = gl.getExtension('WEBGL_compressed_texture_astc'); // pictures at a quarter of the memory (core/picture.js); askASTC says whether it keeps the promise
   for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced']) {
     const f = gl[k];
     gl[k] = (a, b, c, d, e) => {
@@ -287,6 +288,47 @@ function texture(o) {
       gl.deleteTexture(t);
     },
   };
+}
+// Does the card really show what is pressed for it? Two layers of four blocks, each of one plain colour, put on it and read back. Asked once, behind the loading page
+function askASTC() {
+  const x = caps.astc;
+  if (!x || caps.astcAsked) return !!x;
+  caps.astcAsked = true;
+  const all = new Uint8Array(128),
+    hue = (i, k) => ((i * 37 + k * 71 + 20) % 200) + 25;
+  for (let i = 0; i < 8; i++) {
+    all.set([0xfc, 0xfd, 255, 255, 255, 255, 255, 255], i * 16);
+    for (let k = 0; k < 4; k++) all[i * 16 + 8 + k * 2] = all[i * 16 + 9 + k * 2] = hue(i, k);
+  }
+  const t = gl.createTexture(),
+    to = new Target(8, 8, { color: { ifmt: gl.RGBA8 }, filter: gl.NEAREST }),
+    p = new Program('asked', FSV, 'precision highp sampler2DArray;in vec2 uv;out vec4 o;uniform sampler2DArray uA;void main(){o=textureLod(uA,vec3(uv,1.),0.);}'),
+    got = new Uint8Array(256);
+  let good = false;
+  try {
+    while (gl.getError());
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, x.COMPRESSED_RGBA_ASTC_4x4_KHR, 8, 8, 2);
+    gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 8, 8, 2, x.COMPRESSED_RGBA_ASTC_4x4_KHR, all);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    to.bind();
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    p.use().set('uA', { t, target: gl.TEXTURE_2D_ARRAY });
+    fsTri();
+    gl.readPixels(0, 0, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, got);
+    good = !gl.getError();
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) if (abs(got[((i >> 1) * 4 + 1) * 32 + ((i & 1) * 4 + 1) * 4 + k] - hue(4 + i, k)) > 3) good = false;
+  } catch (e) {}
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteTexture(t);
+  Program.bound.fill(null);
+  to.free();
+  if (!good) caps.astc = null;
+  return good;
 }
 const HDR = () => (caps.half ? { ifmt: gl.RGBA16F, fmt: gl.RGBA, type: gl.HALF_FLOAT } : { ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE });
 class Target {

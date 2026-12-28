@@ -1,5 +1,12 @@
 # Hadal
 
+## 0.10.2 (28 December 2026)
+
+- The picture stays beautiful. It used to get coarser after a while and rarely came back, even on strong computers. Now it is the last thing the game gives up, and full quality returns within seconds.
+- Settings, Picture, Hold: choose Picture (the default) or Smoothness. Show frame rate now also says how hard the graphics card and the game itself are working.
+- Foes think further: they remember your habits, agree on who presses and who waits, lose their nerve, quarrel, and use ledges.
+- Side roads and steps in the open country no longer catch your feet. Start a new descent for new ground.
+
 ## 0.10.1 (28 December 2026)
 
 - The camera stays out of cliffs in the open country.

@@ -46,7 +46,7 @@ const Assets = {
         v = new Mesh(d);
       } else if (m && m.jpg) {
         const [x, b] = yield pics[n];
-        v = yield* Picture.unpack(b, meta[x], R.q > 1 ? meta[x].size : m.size >> 1);
+        v = yield* x.endsWith('.astc') ? Picture.pressed(b) : Picture.unpack(b, meta[x], R.q > 1 ? meta[x].size : m.size >> 1);
         if (k.off) return v && v.free();
       }
       if (n in this.all) console.warn(`"${n}" is in two packs; the one from ${k.name} wins`);

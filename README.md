@@ -20,7 +20,7 @@ That link is all anybody needs. Nothing to install, no account, no advertising.
 
 In **Settings → Picture → Detail**, choose **High** for the most detail, full lighting and shadows. Changes to resolution take effect immediately. If the game asks you to reopen it, choose **Restart to apply** at the title or close and reopen Hadal to load the new lighting. During a descent, save before closing.
 
-**Automatic** changes the detail as you play. If the phone gets warm, set **Frame rate** to **Cool**: it draws half as many pictures a second and the battery lasts longer. **Show frame rate** displays the number of frames the game draws per second during play. The display, power settings and temperature of the phone can affect the reading.
+**Automatic** takes the level that suits the device and keeps it. If the phone gets warm, set **Frame rate** to **Cool**: it draws half as many pictures a second and the battery lasts longer. **Show frame rate** displays the number of frames the game draws per second during play. The display, power settings and temperature of the phone can affect the reading.
 
 [The Shoal with full lighting at 1704 × 786](docs/rich-shoal.png)
 
@@ -40,7 +40,7 @@ Where the road forks, walk up to the shapes in the silt and use **Choose a path*
 
 Follow the lamps to the Sounding Stair. The left arch leads to the Drowned Parish, and the one straight ahead to the Long Kelp. Each has one of the bell's two weights at its far end. With both of them, ring the bell in the right-hand arch to go home. After that you can go on exploring. The warm arch furthest right leads to the Foundry.
 
-For a repeatable starting point, open **Descents**, enter a number from 0 through 4294967295 and start in an empty slot. Leave it blank for a random seed. Each save records its own seed. Different choices, exploration order and health can change what you find, even with the same seed.
+A new descent asks where you want to begin: with the first light, which tells the story from its start, or straight in the open country of the Drowned Parish, the Long Kelp or the Foundry. For a repeatable starting point enter a number from 0 through 4294967295 on the same screen. Leave it blank for a random seed. Each save records its own seed. Different choices, exploration order and health can change what you find, even with the same seed.
 
 [Paired lights](docs/paired-lights.jpg) · [A return road](docs/parish-crossing.jpg) · [A side path in the kelp](docs/kelp-path.jpg)
 

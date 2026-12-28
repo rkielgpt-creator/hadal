@@ -57,7 +57,7 @@ Object.assign(G, {
   stairLight() {
     return Object.keys(this.lit).find(id => {
       const b = this.lit[id];
-      return b && b.region === this.START && World.realms[this.START]?.nodes[b.node]?.tpl === 'shoal.stair';
+      return b && b.region === this.START && (b.unseen || World.realms[this.START]?.nodes[b.node]?.tpl) === 'shoal.stair';
     });
   },
   bothWeights() {

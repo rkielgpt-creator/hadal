@@ -22,7 +22,7 @@ const Probe = {
       P = WebGL2RenderingContext.prototype,
       M = this.mem,
       size = this.size,
-      F = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R16F]: 2, [g.RG16F]: 4, [g.R8]: 1, [g.RG8]: 2, [g.DEPTH_COMPONENT16]: 2, [g.R32F]: 4 },
+      F = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R16F]: 2, [g.RG16F]: 4, [g.R8]: 1, [g.RG8]: 2, [g.DEPTH_COMPONENT16]: 2, [g.R32F]: 4, [0x93b0]: 1 },
       bound = {},
       own = (k, f) => (g[k] = f),
       put = (o, kind, n) => {
@@ -506,7 +506,7 @@ const Probe = {
       q ^= q + Math.imul(q ^ (q >>> 7), q | 61);
       return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
     };
-    L.push(`the title at full speed ${App.ms ? App.ms.toFixed(1) : '?'} ms a picture: ${App.rate} a second at level ${App.lv}`);
+    L.push(`the title at full speed ${App.ms ? App.ms.toFixed(1) : '?'} ms a picture: ${round((App.hz || 60) / App.every)} a second, step ${App.lv} (${Governor.why || 'the whole picture'})`);
     App.paused = true;
     App.qmode = App.q;
     App.level(0);

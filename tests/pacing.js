@@ -1,22 +1,32 @@
 // node tools/dry.mjs tests/pacing.js --seed 112
-// Frame pacing, the quiet states and the detail controller, against a made-up screen and a made-up graphics card.
-// The screen asks at its own rate (with a wobbling clock); a frame that costs more than one refresh makes the next ask late.
+// Frame pacing, the quiet states and what gives way when a device cannot keep up (sys/governor.js), against a made-up screen, a made-up script and a made-up graphics card.
+// The screen asks at its own rate (with a wobbling clock). Script holds up the next ask; the card works beside it, one picture behind at the most, and what it takes is told
+// to the governor as a browser would tell it: how long after the last call of a picture its last point is there.
 const check = (x, why) => { if (!x) throw Error(why); };
 await boot();
 requestAnimationFrame = () => 0; // the loop is turned by hand here
 const frame = App.frame, out = {};
-let drawn = [], cost = () => 0, rnd = 7;
+let drawn = [], card = () => 0, script = () => 2, rnd = 7;
 const wob = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647 - 0.5) * 1.2; // ±0.6 ms
-App.frame = dt => { drawn.push([now, dt]); busy = cost(App.lv, now / 1000) * 1000; };
-let now = 1000, busy = 0;
+let now = 1000, main = 0, free = 0, tells = [];
+Governor.clock = () => now;
+Governor.x = null; // no clock of its own: by fences
+App.frame = dt => {
+  drawn.push([now, dt]);
+  const t = now / 1000, S = script(t), C = card(Governor.now, t), from = Math.max(now + S * 0.5, free), P = Governor.period(Governor.now) * 1000;
+  free = from + C;
+  main = now + S;
+  App.worked = S / 1000;
+  if (Governor.begin()) tells.push([free, free - main]);
+};
 // turn the screen for s seconds at hz
 const turn = (hz, s) => {
   const r = 1000 / hz, end = now + s * 1000;
   drawn = [];
   while (now < end) {
-    const from = drawn.length ? drawn[drawn.length - 1][0] : -1e9;
-    do now += r; while (now < from + busy - 0.01);
-    busy = busy && now >= from + busy - 0.01 ? 0 : busy;
+    // the next refresh for which script is done and the picture before the last one is through the card
+    do now += r; while (now < main - 0.01 || now < free - r - 0.01);
+    while (tells.length && tells[0][0] <= now) Governor.heard(tells.shift()[1]);
     App.loop(now + wob());
   }
   if (drawn.length < 2) return { n: drawn.length, fps: 0 };
@@ -24,7 +34,7 @@ const turn = (hz, s) => {
   return { fps: (drawn.length - 1) / ((drawn[drawn.length - 1][0] - drawn[0][0]) / 1000), lo: Math.min(...gaps), hi: Math.max(...gaps), time: drawn.reduce((a, d) => a + d[1], 0), n: drawn.length };
 };
 const fresh = () => { App.hz = App.ri = 0; App.rd.length = 0; App.pace(); };
-Opt.set('q', 1); // a fixed level: pacing alone
+Opt.set('q', 1); // a level somebody chose: pacing alone
 G.mode = 'play';
 
 // ── 1. even turns at every screen rate, and never fewer than were asked for
@@ -87,102 +97,138 @@ e = scr('set');
 check(abs(turn(60, 2).fps - 60) < 0.5, 'play slowed without a pause');
 Layer.close(e);
 
-// ── 3. the detail controller
-const changes = (hz, s, c) => {
-  let n = 0, was = App.lv; const lv = App.level; cost = c;
-  App.level = function (l) { if (l !== was) n++; was = l; return lv.call(this, l); };
-  turn(hz, s - 2);
-  const fps = +turn(hz, 2).fps.toFixed(1);
-  App.level = lv; cost = () => 0;
-  return { n, lv: App.lv, fps };
+// ── 3. what gives way, and how it comes back. Points of the picture: never fewer than about four fifths, and those only as the very last thing
+const run = (hz, s, S, C, last = 5) => {
+  let n = 0, least = 1, at = App.lv;
+  const lay = Governor.set, up = Governor.up;
+  Governor.set = function (i, w) { const r = lay.call(this, i, w); if (this.at !== at) n++; at = this.at; least = Math.min(least, this.now.px); return r; };
+  script = S; card = C;
+  if (s > last) turn(hz, s - last);
+  const r = turn(hz, last);
+  Governor.set = lay;
+  script = () => 2; card = () => 0;
+  return { n, at: App.lv, px: Governor.now.px, least, every: App.every, fps: +r.fps.toFixed(1), even: r.hi - r.lo < 2.6, why: Governor.why };
 };
-const px = l => App.LV[l][0];
-const auto = f => { Opt.set('fps', f); Opt.set('q', 'auto'); fresh(); turn(60, 1); Opt.set('q', 'auto'); };
-// a card that carries level 2 with room and level 1 not at all
+// a share of what a picture costs does not depend on its points
+const cost = (ms, s) => ms * (0.36 + 0.64 * s.px) * (s.eco ? 0.95 : 1);
+const auto = (hz, fps = 1, hold = 0) => {
+  Opt.set('fps', fps); Opt.set('hold', hold); Opt.set('q', 'auto'); App.setPx(1); fresh(); main = free = now; tells = [];
+  Governor.strong = false; Governor.key = ''; Governor.fails = 0; Governor.failT = -1e9; Governor.triedT = -1e9; Governor.warm = 0;
+  turn(hz, 1); Governor.again(); turn(hz, 4);
+};
+const whole = (r, why) => check(r.least === 1 && r.at === 0 && r.n === 0, why + ': ' + JSON.stringify(r));
+const every = (k, a, b) => { let i = 0; return () => (++i % k === 0 ? b : a); };
+let r2;
+// script that stumbles: one picture in ten takes 30 ms, and twice a minute something takes half a second. The card has nothing to do with it
 auto(60);
-r = changes(60, 600, l => 0.004 + 0.019 * px(l));
-check(r.lv === 2 && r.fps > 59, 'did not settle where it fits: ' + JSON.stringify(r));
-check(r.n <= 14, 'kept trying a level that fails: ' + r.n + ' changes in ten minutes');
-out.steady = r;
-// the old way let a level stand while a third of its frames came late
+whole(run(60, 600, every(10, 3, 30), s => cost(6, s)), 'spikes of script cost the picture something');
 auto(60);
-let k = 0;
-r = changes(60, 60, l => (l < 1 && ++k % 3 === 0 ? 0.02 : 0.004));
-check(r.lv === 1, 'one frame in three late and it stayed: ' + JSON.stringify(r));
-// a phone growing warm: the same work takes 1.7 times as long after five minutes, and stays so
+whole(run(60, 600, every(110, 3, 45), s => cost(9, s)), 'collections of garbage cost the picture something');
 auto(60);
-const T0 = now / 1000;
-r = changes(60, 300, (l, t) => (0.004 + 0.011 * px(l)) * (1 + 0.7 * min(1, (t - T0) / 300)));
-const warm = r.lv;
-check(warm >= 1 && warm <= 3, 'warmth not answered: ' + JSON.stringify(r));
-r = changes(60, 600, l => (0.004 + 0.011 * px(l)) * 1.7);
-check(r.lv === warm || r.lv === warm + 1, 'did not hold while warm: ' + JSON.stringify(r));
-check(r.n <= 12, 'swung while warm: ' + r.n + ' changes in ten minutes');
-out.warm = { lv: warm, after: r };
-// Cool: the same level that 60 would carry, at half the frames; not the spare time spent on detail
+whole(run(60, 300, every(1700, 3, 520), s => cost(9, s)), 'a standstill now and then cost the picture something');
+// a phone's card runs only as fast as it must: it takes most of the time it is given, and keeps up
+auto(60);
+whole(run(60, 600, () => 3, s => 15.4), 'a card that is full and keeps up was taken for a slow one');
+auto(60);
+whole(run(60, 600, every(30, 3, 22), s => 15.4), 'a full card that keeps up, with some spikes of script');
+// screens that turn 120 and 144 times a second
+for (const hz of [120, 144]) { auto(hz); const r = run(hz, 200, every(12, 3, 24), s => cost(7, s)); whole(r, 'a strong card at ' + hz + ' Hz'); check(r.fps > 55, 'too few pictures at ' + hz + ' Hz: ' + r.fps); }
+// low power mode: the screen itself turns 30 times a second
 auto(30);
-r = changes(60, 300, l => 0.004 + 0.019 * px(l));
-check(r.lv === 2 && abs(r.fps - 30) < 0.5, 'Cool is not half the work: ' + JSON.stringify(r));
-out.cool = r;
-// a card with room for everything stays whole, at either rate
-auto(30);
-r = changes(120, 120, l => 0.006);
-check(r.lv === 0 && abs(r.fps - 30) < 0.5 && r.n === 0, 'Cool on a strong card: ' + JSON.stringify(r));
+r = run(30, 120, () => 4, s => cost(12, s));
+whole(r, 'low power mode cost the picture something');
+check(abs(r.fps - 30) < 0.5, 'low power mode: ' + r.fps);
+// a card too slow for 60: an even 30 and the whole picture; trying again now and then does not go on for ever
 auto(60);
-r = changes(120, 120, l => 0.006);
-check(r.lv === 0 && abs(r.fps - 60) < 0.5 && r.n === 0, 'Smooth on a strong card: ' + JSON.stringify(r));
-// the rate is ours to choose (setting 1). A strong card stays at 60 and whole
-const own = () => { App.rate = 60; App.again_ = 0; auto(1); };
-own();
-r = changes(60, 120, l => 0.006);
-check(r.lv === 0 && abs(r.fps - 60) < 0.5 && r.n === 0, 'automatic on a strong card: ' + JSON.stringify(r));
-// one that cannot hold 60 at any fair size of picture goes to an even 30 once, and stays there
-own();
-r = changes(60, 600, l => 0.007 + 0.016 * px(l));
-check(abs(r.fps - 30) < 0.5 && r.lv <= 2 && r.n <= 4, 'automatic on a weak card: ' + JSON.stringify(r));
-check(r.n && turn(60, 60).hi < 34, 'uneven at 30');
-out.own = r;
-// a phone growing warm at 60: less detail, then 30, and no way back and forth
-own();
-const T1 = now / 1000;
-r = changes(60, 900, (l, t) => (0.004 + 0.0105 * px(l)) * (1 + 1.2 * min(1, (t - T1) / 600)));
-check(abs(r.fps - 30) < 0.5 && r.n <= 5, 'automatic while warm: ' + JSON.stringify(r));
-out.ownWarm = r;
-App.rate = 60;
-// low power mode: the screen itself turns 30 times a second, and that is not the card's fault
-auto(60); fresh();
-r = changes(30, 120, l => 0.006);
-check(r.lv === 0 && App.capped, 'low power mode cost detail: ' + JSON.stringify(r));
-
-// a card too weak for 60 at any level still gets its 30
-auto(30);
-r = changes(120, 60, l => 0.023);
-check(r.lv === 5 && abs(r.fps - 30) < 0.5 && !App.probe, 'Cool on a weak card: ' + JSON.stringify(r));
-// where the card tells its own time, a level that would not fit is not tried at all
+r = out.slow = run(60, 900, () => 4, s => cost(23, s), 60);
+check(r.least === 1 && r.every === 2 && r.n < 26, 'a slow card: ' + JSON.stringify(r));
+turn(60, 1); card = s => cost(23, s); r2 = run(60, 8, () => 4, s => cost(23, s)); card = () => 0;
+// …and on a screen of 120 an even 40, if that is enough
+auto(120);
+r = out.forty = run(120, 300, () => 4, s => cost(21, s), 10);
+check(r.least === 1 && r.every === 3 && r.even && abs(r.fps - 40) < 0.7, 'no even 40 at 120 Hz: ' + JSON.stringify(r));
+// a card far too slow for its level: 30, and the one small step. Never less
 auto(60);
-const tx = App.tx, seenBy = App.frame;
-App.tx = null;
-App.frame = dt => { seenBy(dt); if (App.lv) App.gt.push(busy / 1000), App.gt.length > 48 && App.gt.shift(); };
-r = changes(60, 600, l => 0.004 + 0.019 * px(l));
-check(r.lv === 2 && r.n === 2, 'tried what the card said would not fit: ' + JSON.stringify(r));
-out.timed = r;
-App.frame = seenBy;
-// the clock itself: answers are read back, a full card says no, nonsense is not believed
-const gq = gl.getQueryParameter, gp = gl.getParameter;
-let ns = 12e6;
-gl.getQueryParameter = (q, k) => (k === gl.QUERY_RESULT_AVAILABLE ? true : ns);
-gl.getParameter = () => false;
-App.tx = { TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 };
-App.level(2);
-const ask = n => { for (let i = 0; i < n; i++) App.tic(); };
-ask(12);
-check(App.gt.length === 11 && App.tp.length === 1 && abs(App.gt[0] - 0.012) < 1e-9, 'clock not read: ' + App.gt.length + ' ' + App.tp.length);
-check(!App.room(1 / 60), 'a full card was asked for more');
-App.gt.length = 0; ns = 6e6; ask(12);
-check(App.room(1 / 60), 'an idle card was refused');
-App.gt.length = 0; ns = 40e6; ask(12);
-check(App.room(1 / 60) && App.tx === null, 'believed a clock slower than the frames');
-gl.getQueryParameter = gq; gl.getParameter = gp; App.tx = tx; App.tp.length = App.gt.length = 0;
+r = out.weak = run(60, 300, () => 4, s => cost(37, s), 10);
+check(r.px === 0.82 && r.least === 0.82 && r.every === 2, 'a weak card: ' + JSON.stringify(r));
+auto(60);
+r = run(60, 300, () => 4, s => cost(80, s), 10);
+check(r.least === 0.82, 'the picture fell below what it may: ' + JSON.stringify(r));
+// smoothness first, if he wants it so: the small steps come before the slower turn
+auto(60, 1, 1);
+r = out.smooth = run(60, 300, () => 4, s => cost(18.2, s), 20);
+check(r.every === 1 && r.px < 1 && r.px >= 0.82 && r.fps > 57, 'smoothness: ' + JSON.stringify(r));
+auto(60, 1, 1);
+r = run(60, 300, () => 4, s => cost(27, s), 10);
+check(r.every === 2 && r.least >= 0.82, 'smoothness on a slow card: ' + JSON.stringify(r));
+// a phone that grows warm and cools again: whole all the while, 30 while it is warm, and 60 again soon after
+auto(60);
+const T0 = now / 1000, heat = t => 10.5 + 13 * clamp((t - T0 - 60) / 240, 0, 1) - 13 * clamp((t - T0 - 900) / 240, 0, 1);
+r = out.warm = run(60, 840, () => 4, (s, t) => cost(heat(t), s), 30);
+check(r.least === 1 && r.every === 2 && r.n < 30, 'warmth: ' + JSON.stringify(r));
+r = out.cooled = run(60, 480, () => 4, (s, t) => cost(heat(t), s), 10);
+check(r.least === 1 && r.at === 0 && r.fps > 59, 'it did not come back when it had cooled: ' + JSON.stringify(r));
+// one hard minute, and then room again: back within ten seconds of it
+auto(60);
+r = run(60, 60, () => 4, s => cost(24, s));
+check(r.every === 2, 'a hard minute: ' + JSON.stringify(r));
+r = out.back = run(60, 10 + 15 * 2 ** Governor.fails, () => 4, s => cost(8, s), 3);
+check(r.at === 0 && r.fps > 58, 'slow to come back: ' + JSON.stringify(r));
+// script that needs more than a turn of the screen for seconds on end: fewer pictures, none of them smaller; and back when it is done
+auto(60);
+r = out.script = run(60, 60, () => 19, s => cost(6, s), 5);
+check(r.least === 1 && abs(r.fps - 30) < 0.5 && r.even, 'heavy script: ' + JSON.stringify(r));
+r = run(60, 60, () => 5, s => cost(6, s), 5);
+check(r.at === 0 && r.fps > 59, 'after heavy script: ' + JSON.stringify(r));
+// what is not play says nothing: a menu, a scene, a loading page
+for (const [on, off, name] of [[() => (G.cut = 1), () => (G.cut = 0), 'a scene'], [() => (Work.ms = 30), () => (Work.ms = 6), 'loading'], [() => (G.mode = 'title'), () => (G.mode = 'play'), 'the title']]) {
+  auto(60); on();
+  whole(run(60, 40, () => 4, s => 40), name + ' was taken for play');
+  off();
+}
+// a level that he chose himself stays as it is; only the turns may be slower, if they are left to us
+Opt.set('q', 2); Opt.set('fps', 1); fresh(); turn(60, 4);
+r = run(60, 60, () => 4, s => 24, 8);
+check(r.least === 1 && !Governor.now.eco && r.every === 2, 'a level he chose: ' + JSON.stringify(r));
+Opt.set('fps', 60); turn(60, 3);
+r = run(60, 60, () => 4, s => 40, 8);
+check(r.at === 0, 'a level and a rate he chose: ' + JSON.stringify(r));
+// a strong card on the rich level: nothing of it moves, whatever comes late
+Opt.set('fps', 1); Opt.set('q', 'auto'); App.setPx(2); fresh(); Governor.weigh(4); turn(120, 3); Governor.again();
+check(Governor.strong && Governor.list.every(s => s.px === 1 && !s.eco), 'Rich is not fixed on a strong card: ' + JSON.stringify(Governor.list));
+whole(run(120, 300, every(9, 4, 28), s => 15.5), 'Rich on a strong card');
+App.setPx(1);
+// what the title says about a card, before play begins
+auto(60); const q0 = window.FORCE_Q; window.FORCE_Q = undefined;
+for (const [ms, every_, px] of [[5, 1, 1], [13, 1, 1], [18, 2, 1], [30, 2, 1]]) { Governor.again(); Governor.weigh(ms); check(App.every === every_ && Governor.now.px === px, `${ms} ms for the title: ` + JSON.stringify([App.every, Governor.now])); }
+window.FORCE_Q = q0; Governor.again();
+// ── the clocks themselves: a query is read back, nonsense is not believed, and a fence is asked until it answers
+const held = App.frame;
+{
+  const gq = gl.getQueryParameter, gp = gl.getParameter, ge = gl.getExtension;
+  let ns = 12e6;
+  gl.getQueryParameter = (q, k) => (k === gl.QUERY_RESULT_AVAILABLE ? true : ns);
+  gl.getParameter = () => false;
+  Governor.x = { TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 };
+  Governor.cards.length = Governor.asked.length = 0; Governor.k = 0;
+  for (let i = 0; i < 400; i++) { const a = Governor.begin(); if (a) Governor.end(a); }
+  check(Governor.cards.length > 8 && Governor.card() === 12, 'clock not read: ' + Governor.cards.length + ' ' + Governor.card());
+  ns = 150e6;
+  for (let i = 0; i < 90; i++) { const a = Governor.begin(); if (a) Governor.end(a); }
+  check(Governor.x === null, 'believed a clock that says more than there was');
+  gl.getQueryParameter = gq; gl.getParameter = gp;
+  const fs = gl.fenceSync, gs = gl.getSyncParameter, sig = gl.SIGNALED, t0 = now;
+  gl.fenceSync = () => ({}); gl.SIGNALED = 7; gl.getSyncParameter = () => (now += 3, now > t0 + 14 ? 7 : 0);
+  Governor.cards.length = 0; Governor.out = 0;
+  Governor.end(1);
+  for (let i = 0; i < 60 && !Governor.cards.length; i++) await new Promise(r => setTimeout(r, 5));
+  check(Governor.cards.length && Governor.cards[0][1] >= 12 && Governor.cards[0][1] < 20, 'fence not read: ' + JSON.stringify(Governor.cards));
+  gl.fenceSync = fs; gl.getSyncParameter = gs; gl.SIGNALED = sig;
+}
+// ── what he can read out to us
+Governor.again(); Governor.set(1, 'the card took 21 ms');
+check(/^58 fps of 60\nMedium, .*step 1 of \d\nscript 3\.2 ms, card .*\n0 s ago: the card took 21 ms$/.test(Governor.tell(58, 3.2)), 'the corner says: ' + Governor.tell(58, 3.2));
+Governor.again();
 
 // ── 4. the setting is there to be tapped, and a broken one falls back
 Opt.set('fps', 60); Opt.set('q', 'auto'); G.mode = 'title';
@@ -192,7 +238,12 @@ check(b.length >= 2 && b.some(x => x.dataset.v === '30'), 'no frame rate in sett
 b.find(x => x.dataset.v === '30').click();
 check(Opt.get('fps') === 30 && App.fps === 30, 'tap did not set the rate');
 Opt.set('fps', 60);
-Save.note('opt', { fps: 45 }); Opt.init();
-check(Opt.get('fps') === 1, 'kept a rate that does not exist');
+const h = [...Layer.top.el.querySelectorAll('button[data-k="hold"]')];
+check(h.length === 2, 'nothing to hold in settings');
+App.setPx(1);
+h.find(x => x.dataset.v === '1').click();
+check(Opt.get('hold') === 1 && Governor.list.some(s => s.px === 0.9), 'tap did not change what is held');
+Save.note('opt', { fps: 45, hold: 3 }); Opt.init();
+check(Opt.get('fps') === 1 && Opt.get('hold') === 0, 'kept a rate that does not exist');
 App.frame = frame;
 return out;

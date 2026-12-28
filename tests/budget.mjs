@@ -86,8 +86,8 @@ for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + 
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
 // every program in the source must be in that list at all. This does not hang on what a run happens to meet. Never drawn with in play on a phone: the glow and the smoothing of the
-// other levels (up, taa, fxaa, ao), and the sharpening, which draws the title already
-const NOT_IN_PLAY = ['up', 'taa', 'fxaa', 'keen', 'ao'];
+// other levels (up, taa, fxaa, ao), the sharpening, which draws the title already, and the question about pressed pictures, which is put behind the loading page
+const NOT_IN_PLAY = ['up', 'taa', 'fxaa', 'keen', 'ao', 'asked'];
 if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
   const names = new Set(), walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(e.name)) for (const m of fs.readFileSync(f, 'utf8').matchAll(/new Program\(\s*'(\w+)'/g)) names.add(m[1]); } };
   walk(path.join(base, 'src'));
@@ -314,6 +314,7 @@ async function BUDGET(o) {
         else if (k === 'bufferSubData') { sent += a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
         else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('touched', b, line()); }
         else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; }
+        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; }
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
     }

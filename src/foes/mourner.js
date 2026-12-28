@@ -1683,6 +1683,7 @@ class Mourner extends Beast {
   travel(dt) {
     this.mild = !this.roused; // it does not mean you any harm yet
     if (this.state === 'wary' || this.state === 'wakes') this.hushing(dt);
+    if (!this.clip && !this.dead) this.around(dt);
     if (!this.up) return this.crawl(dt);
     const L = this.leg,
       w = this.want,

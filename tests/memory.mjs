@@ -65,6 +65,12 @@ function COUNT() {
   M.now = () => { const t = { tex: M.tex / MB, rb: M.rb / MB, buf: M.buf / MB, snd: M.snd / MB, can: M.canvases() / MB, js: js() / MB }; t.all = t.tex + t.rb + t.buf + t.snd + t.can + t.js; return t; };
   const put = (o, kind, bytes) => { let q = info.get(o); if (!q) info.set(o, (q = { kind, bytes: 0, by: who() })); M[kind] += bytes - q.bytes; q.bytes = bytes; if (bytes > 65536) M.look(); }, drop = o => { const q = info.get(o); if (q) (M[q.kind] -= q.bytes), info.delete(o); };
   M.owners = () => { const by = new Map(); for (const q of info.values()) { const k = q.kind + '  ' + q.by, e = by.get(k) || by.set(k, [k, 0, 0]).get(k); e[1]++; e[2] += q.bytes / MB; } return [...by.values()].sort((a, b) => b[2] - a[2]).slice(0, 60); };
+  // unfolded sounds by the pack they came from, and the long pieces by name
+  M.sounds = () => {
+    const by = new Map(), add = (k, b) => { const e = by.get(k) || by.set(k, [k, 0, 0]).get(k); e[1]++; e[2] += (b.length * b.numberOfChannels * 4) / MB; };
+    if (typeof Snd !== 'undefined') { for (const n in Snd.buf) add('snd  takes of ' + Snd.buf[n].from, Snd.buf[n].b); for (const n in Snd.cells) if (Snd.cells[n].b) add('snd  ' + n, Snd.cells[n].b); for (const n in Snd.answers) add('snd  the answer of ' + n, Snd.answers[n].v.buffer); }
+    return [...by.values()];
+  };
   const on = (k, f) => { const o = P[k]; P[k] = function (...a) { const r = o.apply(this, a); f.call(this, a, r); return r; }; };
   let unit = 0;
   on('activeTexture', a => (unit = a[0]));
@@ -99,11 +105,13 @@ function COUNT() {
   setInterval(gc, 400); // what is held, not what some engine has not got round to sweep up
   M.rest = async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
+    // sound goes by the clock and not by the game's steps: as if he had stood about for forty seconds
+    if (typeof Snd !== 'undefined' && Snd.ix) { for (const n in Snd.buf) Snd.buf[n].used -= 40; for (const n in Snd.asked) Snd.asked[n] -= 40; Snd.tidy(); }
     for (let i = 0; i < 3; i++) { gc(); await wait(60); }
     const t = M.now(), p = M.peak, a = M.at;
     M.peak = 0;
     M.look();
-    return { ...t, peak: Math.max(p, t.all), at: p > t.all ? a : t, owners: M.owners() };
+    return { ...t, peak: Math.max(p, t.all), at: p > t.all ? a : t, owners: [...M.sounds(), ...M.owners()].sort((x, y) => y[2] - x[2]) };
   };
 }
 async function BOOT(o) {
