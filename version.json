@@ -1,14 +1,24 @@
 {
  "name": "Hadal",
- "version": "0.10.1",
+ "version": "0.10.2",
  "date": "28 December 2026",
  "memo": [],
- "build": 13,
- "hash": "f250ff2adc",
+ "build": 14,
+ "hash": "a29b1b45cd",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.10.1",
+   "date": "28 December 2026",
+   "memo": [
+    "The camera stays out of cliffs in the open country.",
+    "Foes on a ledge above you may jump down after you.",
+    "A limb that comes off no longer makes the picture hitch, and new ground joins in smaller steps.",
+    "Mended: a picture that stood still after coming back from a high place, bodies that flew up winding stairs, and holes in cliffs with no way out."
+   ]
+  },
   {
    "version": "0.10",
    "date": "28 December 2026",
@@ -137,18 +147,18 @@
    ]
   }
  ],
- "size": 97768911,
- "wire": 93930591,
- "list": "28ea0d0ec41e3003f9b63340fba2a2c6685194152431c8d6679afd9218abe50a",
+ "size": 97836817,
+ "wire": 93954905,
+ "list": "78d96efc283b4bb94102d7f1464319c8920914a5a2639228fecd4853ee78d367",
  "whole": [
-  159623003,
-  "edc9cc46e7301d9f2759a4ebada44ef137a7bf29d20a9493261f82fed0c5f879",
-  113672135
+  159690156,
+  "d9118f6a000cab6ce06c86461d60b7c33569f50a320a68a8ebca6a2f2e5fae26",
+  113694833
  ],
  "details": [
-  "The camera stays out of cliffs in the open country.",
-  "Foes on a ledge above you may jump down after you.",
-  "A limb that comes off no longer makes the picture hitch, and new ground joins in smaller steps.",
-  "Mended: a picture that stood still after coming back from a high place, bodies that flew up winding stairs, and holes in cliffs with no way out."
+  "The picture stays beautiful. It used to get coarser after a while and rarely came back, even on strong computers. Now it is the last thing the game gives up, and full quality returns within seconds.",
+  "Settings, Picture, Hold: choose Picture (the default) or Smoothness. Show frame rate now also says how hard the graphics card and the game itself are working.",
+  "Foes think further: they remember your habits, agree on who presses and who waits, lose their nerve, quarrel, and use ledges.",
+  "Side roads and steps in the open country no longer catch your feet. Start a new descent for new ground."
  ]
 }

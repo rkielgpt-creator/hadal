@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 # assembles dist/: index.html, css, js, data (packs), audio and voice; and single/Hadal.html with all of it inside
-import json,zlib,base64,os,shutil,subprocess,re,glob
+import json,zlib,base64,os,shutil,subprocess,re,glob,hashlib
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));D=R+'/dist';shutil.rmtree(D,ignore_errors=True)
 for d in ('css','js','data'):os.makedirs(f'{D}/{d}')
 def lines(b,w=16384):s=base64.b64encode(b).decode();return [s[i:i+w] for i in range(0,len(s),w)]
 # A pack as it travels, data/<pack>.bin: one line of text, { size?, meta }, then its bytes, deflated (raw) if that makes them fewer; size is how many there were.
 # Each picture of a surface is a file of its own beside it, data/<pack>.<picture>.bin, its three JPEGs one after the other. src/sys/files.js and
 # tools/prepare.py read them back
+# The same pictures as a phone's card holds them (tools/astc.py) go along as data/<pack>.<picture>.astc.bin, if they were made from the painting that travels here
+STALE=[]
+def pressed(name,k,b,jpg):
+    if k.endswith('.half'):return
+    f=f'{R}/assets/skins/{k}.bin';z=open(f,'rb').read() if os.path.exists(f) else b'{}\n'
+    if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(b''.join(b[o:o+l] for o,l in jpg)).hexdigest()[:16]:open(f'{D}/data/{name}.{k}.astc.bin','wb').write(z)
+    else:STALE.append(k)
 def dump(name,meta,b):
     # the lighter versions ride at the end under their own entry (tools/prepare.py): off with them first, and back on wherever the rest now ends
     light=meta.pop('~thin',None);tail=b''
@@ -17,6 +24,7 @@ def dump(name,meta,b):
         for k,m in meta.items():
             if k in pics:
                 open(f'{D}/data/{name}.{k}.bin','wb').write(b''.join(b[o:o+l] for o,l in m['jpg']))
+                pressed(name,k,b,m['jpg'])
                 meta[k]={**m,'jpg':[[sum(l for _,l in m['jpg'][:i]),l] for i,(_,l) in enumerate(m['jpg'])]}
             elif isinstance(m,dict) and m.get('len'):meta[k]={**m,'off':len(body)};body+=b[m['off']:m['off']+m['len']]
         assert len(body)+sum(l for p in pics.values() for _,l in p)==len(b),name+' holds bytes that belong to no mesh and no picture';b=body
@@ -32,6 +40,10 @@ PACKS=[n for n in want if os.path.exists(f'{R}/build/{n}.json') and os.path.exis
 if set(want)-set(PACKS):raise SystemExit('Missing assets. Prepare this checkout with python3 tools/prepare.py. ' + ', '.join(sorted(set(want)-set(PACKS))))
 key=lambda n:n.replace('/','_')
 for n in PACKS:dump(key(n),json.load(open(f'{R}/build/{n}.json')),open(f'{R}/build/{n}.bin','rb').read())
+f=f'{R}/assets/skins/materials.bin';z=open(f,'rb').read() if os.path.exists(f) else b'{}\n'
+if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(open(f'{R}/src/core/textures.js','rb').read()).hexdigest()[:16]:open(f'{D}/data/materials.astc.bin','wb').write(z)
+else:STALE.append('materials')
+if STALE:print('No pressed skins (phones unfold the JPEGs):',' '.join(STALE),'- far -a "astcenc python3-opencv python3-numpy" -g assets/skins python3 tools/astc.py')
 # sounds and voices each bring a folder of their own: an index.json and the files it names
 for d,src in (('audio',R+'/build/snd/ship'),('voice',R+'/build/voice/ship')):
     if os.path.exists(src+'/index.json'):
@@ -79,11 +91,11 @@ one=html.replace('<link rel="stylesheet" href="css/game.css">','<meta name="appl
 one=re.sub(r'<meta name="claude:search"[^>]*>\n','',one).replace('<div id="peek">','<div id="peek" class="file">')
 text=lambda u:'\n'.join(lines(open(f'{D}/{u}','rb').read()))
 # it carries only the whole pictures, which every level can do with
-keep={u:n for u,n in size.items() if not u.endswith('.half.bin')}
+keep={u:n for u,n in size.items() if not u.endswith(('.half.bin','.astc.bin'))}
 data=''.join(f'<script type="text/plain" id="file:{u}">{text(u)}</script>\n' for u in keep)
 k=one.index('<script defer src="js/core/math.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
 one=one[:k]+data+''.join(f'<script data-js="js/{j}.js">\n{rd(f"js/{j}.js")}</script>\n' for j in ORDER)+one[e:]
-one=one.replace('const SIZES = '+json.dumps(size)+';','const SIZES = '+json.dumps(keep)+';',1);assert '.half.bin"' not in one
+one=one.replace('const SIZES = '+json.dumps(size)+';','const SIZES = '+json.dumps(keep)+';',1);assert '.half.bin"' not in one and '.astc.bin"' not in one
 assert 'src="' not in one.split('<script type="text/plain"')[0] and 'href="css' not in one
 open(f'{S}/Hadal.html','w').write(one);print('one file %.2f MB'%(os.path.getsize(f'{S}/Hadal.html')/1e6))
 # the light versions of the meshes have to come out of the packs that travel as they went in

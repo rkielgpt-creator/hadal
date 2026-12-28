@@ -279,7 +279,14 @@ Object.assign(Story, {
     // you walked away from the end of the line without answering: she says nothing more until you pull twice
     if (this.F.cut && id !== 'bight' && !this.H['isa.cut.two'] && !this.H['isa.cut.late']) this.set('hushed', 'cut');
     if (id !== 'shoal') this.sound(0);
-    if (!been) this.moment('enter:' + id, { wait: 2.6 });
+    if (been) return;
+    // straight in open country: who she is, and what he is down here for, comes first
+    const straight = G.did.straight === id && id !== G.START && !this.H['isa.land.1'];
+    if (straight) {
+      for (const k of ['isa.begin.1', 'isa.begin.2', 'isa.begin.4', 'isa.begin.6']) this.H[k] = this.H[k] || 1;
+      this.moment('begin:land', { wait: 2.6, pri: 8, ttl: 240 });
+    }
+    this.moment('enter:' + id, straight ? { wait: 4, ttl: 240 } : { wait: 2.6 });
   },
   entered(n) {
     // Connecting paths already count as leaving the previous room.
@@ -489,7 +496,7 @@ Story.fresh();
     }
   });
   on('begin', d => {
-    if (d.fresh) return S.brief(8.6);
+    if (d.fresh) return d.to ? null : S.brief(8.6);
     S.moment('resume', { wait: 3 });
     S.brief(9);
   });

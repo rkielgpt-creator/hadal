@@ -124,6 +124,7 @@ Object.assign(G, {
   keep(b) {
     this.home = b.id;
     this.lit[b.id] = { region: this.region, p: b.p.map(v => round(v * 100) / 100), yaw: b.yaw, name: b.name, at: b.at || null, node: b.node ?? null };
+    for (const id in this.lit) if (this.lit[id].unseen && this.lit[id].region === this.region && this.lit[id].unseen === World.nodes[b.node]?.tpl) delete this.lit[id]; // now he has been there (Outset)
   },
   mend() {
     const p = this.player;

@@ -464,7 +464,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       p: ['Left stick'],
       t: 'Left thumb',
       x: 'Walk',
-      on: () => G.script && G.script.stage === 0 && !G.combat && !Shoal.beyond,
+      on: () => !G.combat && (G.region === G.START ? G.script && G.script.stage === 0 && !Shoal.beyond : !!G.did.straight),
       ok: () => (UI.gone = (UI.gone || 0) + G.player.sp * 0.016) > 3,
     },
     look: { k: ['Mouse'], p: ['Right stick'], t: 'Right thumb', x: 'Look around', most: 16, on: () => UI.shown.move === 2, ok: () => (G.did.look || 0) > 0.5 },

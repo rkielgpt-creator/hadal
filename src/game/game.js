@@ -254,7 +254,7 @@ const G = {
           if (a === 'flare') this.did.flare = 1;
         }
       }
-    this.combat = this.foes.some(f => this.awake(f) && off3(f.pos, p.pos) < 13);
+    this.combat = this.foes.some(f => this.awake(f) && !f.cold && off3(f.pos, p.pos) < 13);
     if (p.lock && (p.lock.dead || dist2(p.lock.pos, p.pos) > 30)) {
       this.unlock();
       if (Input.auto && this.combat) {

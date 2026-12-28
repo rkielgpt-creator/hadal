@@ -285,25 +285,34 @@ const Update = (() => {
     const bytes = new TextEncoder().encode(t),
       print = await sha(bytes);
     if (v !== me && print !== v.list) throw trouble('damaged');
-    const { hash, build, version, files: most, rich = {} } = JSON.parse(t),
-      files = { ...most, ...rich };
+    const { hash, build, version, files: most, rich = {}, pressed = {} } = JSON.parse(t),
+      files = { ...most, ...rich, ...pressed };
     if (hash !== v.hash || build !== v.build || version !== v.version || !files['index.html'] || !files['page.html']) throw trouble('damaged');
     for (const [path, entry] of Object.entries(files)) {
       if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(path) || path.includes('..') || path === 'files.json' ||
           !Array.isArray(entry) || !Number.isSafeInteger(entry[0]) || entry[0] < 0 || !fingerprint(entry[1]) ||
           !Number.isSafeInteger(entry[2]) || entry[2] < 0) throw trouble('damaged');
     }
-    manifests.set(v, { bytes, print, files, rich });
+    manifests.set(v, { bytes, print, files, rich, pressed });
     return files;
   }
-  // …and what of it this device keeps. Pictures of surfaces are there twice (Files.both): whole, on a list of their own ("rich"), for the one level that shows
-  // them so, and as halves for all others. A browser keeps the kind it shows and comes for the other when the level is changed; an app could not, and keeps both
+  // …and what of it this device keeps. Pictures of surfaces are there three times (Files.ways): whole, on a list of their own ("rich"), for the one level that shows
+  // them so; as halves for all others; and those once more as most cards take them ("pressed"). A browser keeps the kind it shows and comes for the others when the
+  // level is changed; an app could not, and keeps them all
   async function list(v) {
     const files = await whole(v);
     if (kind === 'app') return files;
-    const { rich } = manifests.get(v),
-      best = typeof R !== 'undefined' && R.q > 1;
-    return Object.fromEntries(Object.entries(files).filter(([p]) => (best ? !(p.endsWith('.half.bin') && p.replace('.half.bin', '.bin') in rich) : !(p in rich))));
+    const { rich, pressed } = manifests.get(v),
+      best = typeof R !== 'undefined' && R.q > 1,
+      card = !best && typeof caps !== 'undefined' && !!caps.astc,
+      half = p => p.endsWith('.half.bin') && p.replace('.half.bin', '.bin');
+    return Object.fromEntries(
+      Object.entries(files).filter(([p]) => {
+        if (p in pressed) return card;
+        if (p in rich) return best;
+        return !half(p) || !(best ? half(p) in rich : card && p.replace('.half.bin', '.astc.bin') in pressed);
+      }),
+    );
   }
   // what still has to travel, and what can be taken over from the release that is running
   async function plan(v, verify = false) {

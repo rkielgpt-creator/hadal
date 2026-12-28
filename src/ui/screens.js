@@ -32,7 +32,7 @@ Object.assign(UI, {
       .join('')}</div></div></div>`,
   titleOn(on) {
     const met = f => (Opt.get('met') ? f() : this.meet(f));
-    on('go', () => met(() => this.start()));
+    on('go', () => met(() => (Save.best() >= 0 ? this.start() : this.outset(max(0, Save.empty())))));
     on('fresh', () => met(() => this.newDescent()));
     on('lines', () => this.descents());
     on('sets', () => this.settings());
@@ -101,8 +101,9 @@ Object.assign(UI, {
         ? `Yesterday, ${hm}`
         : d.toLocaleDateString([], { day: 'numeric', month: 'long', year: n > 300 ? 'numeric' : undefined });
   },
-  // start() goes on where the light was left if it can, otherwise it begins. start(true) always begins; start(true, i) in place i
-  start(fresh, i, seed) {
+  // start() goes on where the light was left if it can, otherwise it begins. start(true) always begins; start(true, i) in place i.
+  // region: straight there, without the first shore (src/game/outset.js)
+  start(fresh, i, seed, region) {
     if (G.mode !== 'title') return;
     const b = i === undefined ? Save.best() : i;
     Snd.unlock();
@@ -116,12 +117,43 @@ Object.assign(UI, {
       } finally {
         World.nextSeed = undefined;
       }
-      G.begin();
+      region ? G.beginAt(region) : G.begin();
     }
   },
   newDescent() {
-    if (Save.empty() >= 0) return this.start(true, Save.empty());
+    if (Save.empty() >= 0) return this.outset(Save.empty());
     this.descents('new');
+  },
+  // ───────────────────────── where a new descent begins, asked every time: with the first light, or straight in open country ─────────────────────────
+  outset(i) {
+    const way = (to, name, say) => `<button class="slot way" data-to="${to}"><i class="pic ${to || 'light'}"></i><b>${name}</b><span>${say}</span></button>`;
+    const S = this.screen({
+      title: 'New descent',
+      say: 'Where do you want to begin?',
+      cls: 'outset',
+      build: m => {
+        m.innerHTML =
+          `<div class="kept">${way('', 'From the first light', 'The whole story, first lessons included.')}</div>` +
+          `<h4 class="reg">Straight into open country</h4><p class="small">You arrive stronger, beside a beacon, with nacre to spend.</p>` +
+          `<div class="kept ways">${Outset.to().map(id => way(id, Outset.names[id], Regions.defs[id].sub)).join('')}</div>` +
+          '<label class="seedbox"><span>Seed<small>Leave blank for a random world. Your choices still shape it.</small></span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off"></label>';
+      },
+    });
+    const field = S.main.querySelector('.seedbox input');
+    field.addEventListener('keydown', e => {
+      if (e.code === 'Enter') field.blur();
+      if (e.code !== 'Escape' && e.code !== 'Tab') e.stopPropagation();
+    });
+    S.main.addEventListener('click', e => {
+      const b = e.target.closest('.way');
+      if (!b) return;
+      this.tick();
+      const value = field.value.trim(), seed = value === '' ? undefined : Number(value);
+      if (value && (!/^\d{1,10}$/.test(value) || seed > 4294967295))
+        return Layer.card({ title: 'Seed', say: 'Enter a whole number from 0 to 4294967295, or leave it blank.', acts: [{ t: 'Back', f: () => {} }] });
+      S.close();
+      this.start(true, i, seed, b.dataset.to || undefined);
+    });
   },
   labels() {
     if (!this.el) return;
@@ -156,8 +188,8 @@ Object.assign(UI, {
       },
     });
     const draw = () => {
-      const best = Save.best(), value = S.main.querySelector('.seedbox input')?.value || '';
-      S.main.innerHTML = `${Save.lasting || choosing ? '' : '<p class="warn">Saves are temporary. Keep a copy before closing this page.</p>'}${placing ? '' : `<label class="seedbox"><span>New descent seed<small>Leave blank for a random start. Your choices still shape the coast.</small></span><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Random" aria-label="New descent seed"></label>`}<div class="kept">${Save.slots
+      const best = Save.best();
+      S.main.innerHTML = `${Save.lasting || choosing ? '' : '<p class="warn">Saves are temporary. Keep a copy before closing this page.</p>'}<div class="kept">${Save.slots
         .map((s, i) =>
           s
             ? `<div><button class="slot ${i === best && !choosing ? 'at' : ''}" data-i="${i}"><div class="pic"${s.card && s.card.pic ? ` style="background-image:url(${s.card.pic})"` : ''}></div><b>${esc(this.where(s))}</b><span>${this.spent(s)}${s.card && s.card.deaths ? `, drowned ${this.times(s.card.deaths)}` : ''}</span><span>${this.when(s.at)}${Number.isInteger(s.parts?.world?.[1]?.shoal?.seed) ? ' · Seed ' + s.parts.world[1].shoal.seed : ''}</span></button>${choosing ? '' : `<div class="do"><button class="alt" data-do="copy" data-i="${i}">Keep a copy</button><button class="alt" data-do="gone" data-i="${i}">Delete</button></div>`}</div>`
@@ -168,14 +200,6 @@ Object.assign(UI, {
           ? ''
           : `<div class="copies"><button data-do="open">${ico('open')}<b>Open a copy</b><span>Continue from a .hadal save file.</span></button>${Carry.can ? `<button data-do="whole">${ico('whole')}<b>Save the whole game</b><span>Open this file in a browser to play offline with all your saved descents.</span></button>` : ''}</div>`
       }`;
-      const field = S.main.querySelector('.seedbox input');
-      if (field) {
-        field.value = value;
-        field.addEventListener('keydown', e => {
-          if (e.code === 'Enter') field.blur();
-          if (e.code !== 'Escape' && e.code !== 'Tab') e.stopPropagation();
-        });
-      }
     };
     draw();
     this.redraw = () => S.el.isConnected && !S.el.classList.contains('out') && draw();
@@ -208,11 +232,6 @@ Object.assign(UI, {
               away(() => this.goOn(i, why.body)),
             )
           : away(() => this.goOn(i, why.body));
-      const value = S.main.querySelector('.seedbox input')?.value.trim() || '';
-      const seed = value === '' ? undefined : Number(value);
-      if ((choosing || !s) && value && (!/^\d{1,10}$/.test(value) || seed > 4294967295)) {
-        return Layer.card({ title: 'New descent seed', say: 'Enter a whole number from 0 to 4294967295, or leave it blank.', acts: [{ t: 'Back', f: () => {} }] });
-      }
       if (choosing)
         return s
           ? this.sure(
@@ -220,10 +239,10 @@ Object.assign(UI, {
               `${esc(this.where(s))}, ${this.spent(s).toLowerCase()}. Starting over will overwrite this save.`,
               'Replace',
               'Cancel',
-              () => away(() => this.start(true, i, seed)),
+              () => away(() => this.outset(i)),
             )
-          : away(() => this.start(true, i, seed));
-      away(() => (s ? this.start(false, i) : this.start(true, i, seed)));
+          : away(() => this.outset(i));
+      away(() => (s ? this.start(false, i) : this.outset(i)));
     });
   },
   sure: (title, say, yes, no, f) =>
@@ -515,7 +534,7 @@ Object.assign(UI, {
         F.pick([
           'q',
           'Detail',
-          'Automatic changes the detail as you play, to keep the picture smooth. High keeps full lighting, shadows and reflections.',
+          'Automatic takes the level that suits this device, and keeps it. High has full lighting, shadows and reflections.',
           [
             ['auto', 'Automatic'],
             [0, 'Low'],
@@ -527,16 +546,25 @@ Object.assign(UI, {
         F.pick([
           'fps',
           'Frame rate',
-          'Automatic takes the smooth rate where this device can hold it, and an even cool one where not. Cool draws half as many pictures: the phone stays cooler and the battery lasts longer.',
+          'Automatic takes the smooth rate where this device can hold it, and an even, slower one where not. Cool draws half as many pictures: the phone stays cooler and the battery lasts longer.',
           [
-            [1, 'Automatic', App.want === 1 ? `now ${App.fps}` : ''],
+            [1, 'Automatic', App.want === 1 ? `now ${round((App.hz || 60) / App.every)}` : ''],
             [60, 'Smooth', String(App.hz ? round(App.hz / App.per(60)) : 60)],
             [30, 'Cool', String(App.hz ? round(App.hz / App.per(30)) : 30)],
             // only where the screen has more to give
             ...(App.per(60) > 1 || Opt.get('fps') === 0 ? [[0, 'Highest', App.per(60) > 1 ? String(round(App.hz)) : 'Every refresh']] : []),
           ],
         ]),
-        F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
+        F.pick([
+          'hold',
+          'Hold',
+          'What comes first if this device cannot keep up. Picture: it stays as sharp as it is, and fewer are shown, evenly. Smoothness: as many as before, and each a little softer.',
+          [
+            [0, 'Picture'],
+            [1, 'Smoothness'],
+          ],
+        ]),
+        F.lamp(['rate', 'Show frame rate', 'With it the level, how long script and graphics card take, and why it last changed.']),
         `<div class="row"><span>Test this phone<small>Under a minute. It ends with a text to copy and send.</small></span><button class="alt probe">Test</button></div>`,
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
         sl(['shake', 'Camera shake', '', 0, 1, 0.1]),

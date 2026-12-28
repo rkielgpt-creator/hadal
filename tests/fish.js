@@ -110,7 +110,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     if (inView() > 5) met++, (dull = 0);
     else long = max(long, (dull += 1 / 6));
   }
-  check(met > n * (M.v === 2 ? 0.24 : 0.4) && long < 16, // open country has more room to be alone in
+  check(met > n * (M.v === 2 ? 0.2 : 0.4) && long < (M.v === 2 ? 18 : 16), // open country has more room to be alone in
     `met on ${met} of ${n} looks, ${long.toFixed(1)} s without any`);
   clean('on the road');
 

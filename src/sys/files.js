@@ -96,30 +96,36 @@ const Files = {
         at = this.key(name),
         [meta, bin] = yield Promise.all([this.fetch(u + '.json', at, b => JSON.parse(new TextDecoder().decode(b))), this.fetch(u + '.bin', at)]),
         pics = {};
-      for (const n in meta) if (meta[n] && meta[n].jpg && !n.endsWith('.half')) pics[n] = Promise.resolve([this.both(n).find(x => meta[x]), bin]);
+      for (const n in meta)
+        if (meta[n] && meta[n].jpg && !n.endsWith('.half')) {
+          const [x, ...l] = this.ways(n),
+            jpg = [[x, ...l].find(x => meta[x]), bin];
+          pics[n] = x.endsWith('.astc') ? this.fetch('assets/skins/' + n + '.bin', at + n).then(b => [x, b], () => jpg) : Promise.resolve(jpg);
+        }
       return { meta, bin, pics };
     }
     const pics = {},
       file = (n, most) => this.bytes(this.key(name + '.' + n), most).then(b => [n, b]);
-    for (const [n, [x, y]] of Object.entries(this.pics(name))) {
+    for (const [n, l] of Object.entries(this.pics(name))) {
       // three tries for the one that is wanted, if there is another: a phone set to Rich far from any connection shows what it has
-      pics[n] = y ? file(x, 3).catch(() => file(y)) : file(x);
+      const from = i => (i + 1 < l.length ? file(l[i], 3).catch(() => from(i + 1)) : file(l[i]));
+      pics[n] = from(0);
       pics[n].catch(() => {}); // whoever waits for it hears of it
     }
     return { ...(yield* unpack(yield this.bytes(this.key(name)))), pics };
   },
   key: name => 'data/' + name.replace(/\//g, '_') + '.bin',
-  // A picture is painted twice (tools/baker/jpeg.mjs): whole for the rich level, and as "<name>.half" for the others, who show no more of it. The one
-  // for this level comes first; the other can stand in for it
-  both: n => (R.q > 1 ? [n, n + '.half'] : [n + '.half', n]),
-  // the pictures that travel beside a pack: name → those of the two that are here
+  // A picture is painted twice (tools/baker/jpeg.mjs): whole for the rich level, and as "<name>.half" for the others, who show no more of it. Most cards of phones
+  // take that half as it is pressed for them, "<name>.astc" (tools/astc.py). The one for this level and this card comes first; the others can stand in for it
+  ways: n => (R.q > 1 ? [n, n + '.half'] : [...(caps.astc && askASTC() ? [n + '.astc'] : []), n + '.half', n]),
+  // the pictures that travel beside a pack: name → those of the three that are here
   pics(name) {
     const at = this.key(name).slice(0, -3),
       out = {};
     for (const u in SIZES)
       if (u.startsWith(at) && u !== at + 'bin') {
-        const n = u.slice(at.length, -4).replace(/\.half$/, '');
-        out[n] = this.both(n).filter(x => this.has(at + x + '.bin'));
+        const n = u.slice(at.length, -4).replace(/\.(half|astc)$/, '');
+        out[n] = this.ways(n).filter(x => this.has(at + x + '.bin'));
       }
     return out;
   },

@@ -8,7 +8,7 @@ Short lists, kept by whoever finds or mends something. How to find more: `tests/
 | --- | --- | --- |
 | The eye still jumps a metre or two about once in twenty minutes of clumsy play: he falls past a ledge, or a thumb turns the view steeply up in a cleft | `bank`, `camera` in `src/game/camera.js` | whoever takes the camera |
 | It passes through props of a metre and more when he runs along them (`G.room` leaves out what its starting point is already inside of); they open, so it is seen as a flicker of leaves | `src/game/camera.js` | the same |
-| A foe on the far side of a rail or up a stair sometimes only paces to and fro. Those above him jump down now, those below do not know the way up | `src/foes/kit_mind.js` | open |
+| A mourner is too broad for a winding stair: at its head it only watches, and in the end turns away | `Chase.lead` in `src/world/chase.js` | open |
 | The last frames of a creature that dies in the middle of a leap: 0.35 to 0.45 m in one picture | `src/foes/kit_creature.js` | open |
 
 ## Left by other sessions
@@ -26,6 +26,10 @@ Taken in: the new forest of the Long Kelp with its bark, and the grain of ropes 
 
 ## Mended since 0.10.1
 
+- A new descent asks where to begin, and can begin straight in open country (`src/game/outset.js`, `tests/outset.js`).
+- Foes stood still before the face of a cliff, one in four who hunted him from another height. They go round by where one can walk, or jump down over it (one in fifty is left).
+- The mourner stopped at whatever stood in its way. It goes round things like the rest.
+- Near a casting gone cold nobody could rest or leave: a statue counted as a fight.
 - Two taps on Leave and a quick Continue took the ground away under the next descent.
 - Squeezed in close above him the eye looked past him. It looks at him.
 - On a ladder the view comes round behind him.
