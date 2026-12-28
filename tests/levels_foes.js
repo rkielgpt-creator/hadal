@@ -32,6 +32,13 @@ for (const id of ids) {
   const a = W(3, 15.4, 12);
   let f = await G.spawnFoe(id, { x: a[0], y: a[1], z: a[2], yaw: yawOf(a, p.pos), seed: 5 });
   if (f.deck) check(abs(up(f) - 11.6) < 0.4, id + ' does not hang under the bridge: ' + up(f)), f.surface();
+  if (f.floats) { // it hangs over whatever there is, and no edge means anything to it
+    f.rouse(true);
+    for (let i = 0; i < 60 * 8; i++) (p.hp = p.maxHp), step(1);
+    check(up(f) > 9 && f.hp > 0, id + ' did not stay up: ' + up(f).toFixed(2));
+    G.clearFoes();
+    continue;
+  }
   check(f && abs(up(f) - 12) < 0.3, id + ' does not stand on the bridge: ' + (f && up(f)));
   f.rouse(true);
   // it comes for him along the bridge, and he only stands there
