@@ -168,7 +168,7 @@ const qslerpTo = (o, a, b, t) => {
     y = a[1] * u + b[1] * v,
     z = a[2] * u + b[2] * v,
     w = a[3] * u + b[3] * v,
-    l = hypot(x, y, z, w) || 1;
+    l = hyp(x, y, z, w) || 1;
   const o0 = x / l,
     o1 = y / l,
     o2 = z / l,
@@ -189,7 +189,7 @@ const qfromToTo = (o, a, b) => {
     y = a[2] * b[0] - a[0] * b[2],
     z = a[0] * b[1] - a[1] * b[0],
     w = 1 + d,
-    l = hypot(x, y, z, w) || 1;
+    l = hyp(x, y, z, w) || 1;
   const o0 = x / l,
     o1 = y / l,
     o2 = z / l,
@@ -784,7 +784,7 @@ function limbIK(body, S, W, l1, l2, pole, rig, iu, il) {
 function bindGrip(arm, hand, grip, z) {
   const o = (arm.offset = vsub(grip, hand)),
     axis = z ? across(o, z) : vnorm([o[0], o[1], 0]);
-  arm.palm = z ? vdot(o, axis) : hypot(o[0], o[1]); // from the wrist to the middle of the fist
+  arm.palm = z ? vdot(o, axis) : hyp(o[0], o[1]); // from the wrist to the middle of the fist
   z = z || [0, 0, 1];
   arm.inverse = qconj(qbasis(axis, vcross(z, axis), z));
 }
@@ -967,7 +967,7 @@ class Pendant {
         }
         if (h[1] + d[1] * L < floor) {
           const y = clamp((floor - h[1]) / L, -1, 0.95),
-            k = sqrt(1 - y * y) / (hypot(d[0], d[2]) || 1);
+            k = sqrt(1 - y * y) / (hyp(d[0], d[2]) || 1);
           d = d[0] || d[2] ? [d[0] * k, y, d[2] * k] : [sqrt(1 - y * y), y, 0];
           if (w[1] < 0) w[1] = 0;
         }
@@ -1200,7 +1200,7 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
       y = vcrossTo(RG_Y, z, f),
       h0 = fresh ? null : rotYTo(RG_H0, was.h || was.d, yaw),
       g0 = h0 ? atan2(vdot(h0, y), vdot(h0, z)) : 0,
-      g = clamp(lerp(g0 + wrapA(atan2(vdot(hang, y), vdot(hang, z)) - g0), -side * 1.2 * smooth(0.2, 0.85, hypot(f[0], f[2])), k), -1.35, 1.35),
+      g = clamp(lerp(g0 + wrapA(atan2(vdot(hang, y), vdot(hang, z)) - g0), -side * 1.2 * smooth(0.2, 0.85, hyp(f[0], f[2])), k), -1.35, 1.35),
       c = clamp(l * (1 - k), -0.45, 0.45),
       x = sqrt(1 - c * c),
       zk = cos(g) * x, yk = sin(g) * x;
@@ -1301,19 +1301,19 @@ function reachGrip(body, s, G, S, dir, pole, dt, hold = 1, hang = dir) {
 const tilt = (G, dir, long, y) => {
   const s = clamp((y - G[1]) / long, -0.985, 0.6),
     c = sqrt(1 - s * s),
-    h = hypot(dir[0], dir[2]) || 1;
+    h = hyp(dir[0], dir[2]) || 1;
   return [(dir[0] / h) * c, s, (dir[2] / h) * c];
 };
 // and tilted only if the end of it would go lower than that. air: it is tumbling, and what points straight down then has no side to be tilted to
 const above = (G, dir, long, y, air) => {
   if (G[1] + dir[1] * long >= y) return dir;
   const t = tilt(G, dir, long, y);
-  return air > 0.5 ? vnorm(vlerp(dir, t, smooth(0.2, 0.5, hypot(dir[0], dir[2])))) : t;
+  return air > 0.5 ? vnorm(vlerp(dir, t, smooth(0.2, 0.5, hyp(dir[0], dir[2])))) : t;
 };
 // A shaft held at G lies along d on a shoulder whose top is A: it may come up off it, but does not sink in, whatever hand and shoulder are doing.
 // k: how much of its weight is on there
 function perch(G, d, A, k) {
-  const h = hypot(d[0], d[2]) || 1e-6,
+  const h = hyp(d[0], d[2]) || 1e-6,
     out = ((A[0] - G[0]) * d[0] + (A[2] - G[2]) * d[2]) / h; // how far away the shoulder is, along the shaft
   if (out < 0.08) return d;
   const at = atan2(d[1], h),
@@ -1515,7 +1515,7 @@ class Humanoid {
         if (!f.lock) f.lock = [w[0] + f.off[0], 0, w[2] + f.off[2]];
         const ex = f.lock[0] - w[0],
           ez = f.lock[2] - w[2],
-          e = hypot(ex, ez),
+          e = hyp(ex, ez),
           M = this.o.slack || 0.2;
         if (e > M * 2.6) {
           f.lock = null;
@@ -1569,7 +1569,7 @@ class Humanoid {
         dl = vsubTo(HS_T0, this.look, hp),
         l = qrotTo(HS_T0, qconjTo(HS_Q0, Rr[3]), dl);
       ly = clamp(atan2(l[0], l[2]), -1.15, 1.15);
-      lp = clamp(-atan2(l[1], hypot(l[0], l[2])), -0.6, 0.6);
+      lp = clamp(-atan2(l[1], hyp(l[0], l[2])), -0.6, 0.6);
       if (abs(atan2(l[0], l[2])) > 2.2) ly = lp = 0;
     }
     this.lookYaw = damp(this.lookYaw, ly * this.lookW, 7, dt);
@@ -1743,9 +1743,9 @@ class Humanoid {
     const L = this.long + this.slide,
       gy = this.ground(G[0] + dir[0] * L * 0.8, G[2] + dir[2] * L * 0.8),
       m = this.belly,
-      y = gy - this.dig + (m ? 0.08 : this.wide) * hypot(dir[0], dir[2]);
+      y = gy - this.dig + (m ? 0.08 : this.wide) * hyp(dir[0], dir[2]);
     dir = above(G, dir, L, y, air);
-    if (m) dir = above(G, dir, m, gy - this.dig + this.wide * hypot(dir[0], dir[2]), air);
+    if (m) dir = above(G, dir, m, gy - this.dig + this.wide * hyp(dir[0], dir[2]), air);
     // nor does the other end
     const e = this.butt - this.slide;
     if (e < 0.2 || G[1] - dir[1] * e > y) return dir;
@@ -1755,7 +1755,7 @@ class Humanoid {
   lay(d) {
     const [u, r] = this.guard,
       p = vmad(this.swordP, d, u),
-      h = hypot(d[0], d[2]) + 1e-6,
+      h = hyp(d[0], d[2]) + 1e-6,
       most = max(0, p[1] - this.ground(p[0], p[2]) + this.dig) / (r * h),
       up = [(-d[1] * d[0]) / h, h, (-d[1] * d[2]) / h],
       s = vdot(this.edge, up);
@@ -1906,7 +1906,7 @@ function setBoneShaped(row, i, q, p, b, S) {
 }
 // ───────── locomotion: feet follow the real ground speed so they never slide
 function locomotion(out, st, phase, vx, vz, o) {
-  const s = hypot(vx, vz),
+  const s = hyp(vx, vz),
     G = GROUPS,
     W = smooth(0.05, 0.5, s);
   out.set(st);
@@ -2155,7 +2155,7 @@ class Cloth {
         if (i + 1 < o.nx) this.C.push([id(i, j), id(i + 1, j), W(j), 1]);
         if (j + 1 < o.ny) this.C.push([id(i, j), id(i, j + 1), hh, 1]);
         if (i + 1 < o.nx && j + 1 < o.ny) {
-          const d = hypot(W(j), hh);
+          const d = hyp(W(j), hh);
           this.C.push([id(i, j), id(i + 1, j + 1), d, 0.35], [id(i + 1, j), id(i, j + 1), d, 0.35]);
         }
         if (i + 2 < o.nx) this.C.push([id(i, j), id(i + 2, j), W(j) * 2, 0.1]);
@@ -2284,10 +2284,10 @@ class Cloth {
         ca = cos(da),
         sa = sin(da);
       this.la = an;
-      if (hypot(kx, kz) < 1) clothCarry(p, q, nx, L, ca, sa, kx, ky, kz);
+      if (hyp(kx, kz) < 1) clothCarry(p, q, nx, L, ca, sa, kx, ky, kz);
     }
     // teleport guard
-    if (hypot(pins[0][0] - p[0], pins[0][2] - p[2]) > 1.5) {
+    if (hyp(pins[0][0] - p[0], pins[0][2] - p[2]) > 1.5) {
       this.reset();
       return;
     }

@@ -7,7 +7,7 @@ const HER_RIM = {
   r: 1.01,
   out(s, e, w) {
     for (const [a, b] of [[s, e], [e, w]]) {
-      if (hypot(b[0], b[2]) <= this.r) continue;
+      if (hyp(b[0], b[2]) <= this.r) continue;
       const x = b[0] - a[0],
         z = b[2] - a[2],
         A = x * x + z * z,
@@ -582,7 +582,7 @@ class Hermit extends Foe {
         q = [A[i], 0, A[i + 1]];
       A[i + 2] = this.ringR;
       A[i + 3] = 1.3 * (1 - this.ringR / 13);
-      const pd = hypot(p.pos[0] - q[0], p.pos[2] - q[2]);
+      const pd = hyp(p.pos[0] - q[0], p.pos[2] - q[2]);
       if (!this.ringHit && abs(pd - this.ringR) < 0.42 && this.ringR < 9.5) {
         const r = p.takeHit({ dmg: 20, kind: 'heavy', foe: this, from: q });
         if (r === 'hit') this.ringHit = 1;
@@ -714,7 +714,7 @@ class Hermit extends Foe {
     Rr[0] = qy;
     P[1] = bw(B[1]);
     Rr[1] = qb;
-    const spd = hypot(this.v[0], this.v[1]);
+    const spd = hyp(this.v[0], this.v[1]);
     let stepping = 0;
     for (const l of this.legs) if (l.t < 1) stepping++;
     this.legs.forEach((l, n) => {
@@ -746,7 +746,7 @@ class Hermit extends Foe {
           l.to = [rest[0], World.height(rest[0], rest[2]), rest[2]];
           l.t = 0.6;
         }
-        const e = hypot(rest[0] - l.f[0], rest[2] - l.f[2]),
+        const e = hyp(rest[0] - l.f[0], rest[2] - l.f[2]),
           ya = abs(wrapA(this.yaw - l.yaw));
         if (l.t >= 1 && (e > 0.5 || ya > 0.5) && stepping < 3 && !(this.legs[(n + 1) % 6].t < 1) && !(this.legs[(n + 5) % 6].t < 1)) {
           l.t = 0;

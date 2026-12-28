@@ -517,7 +517,7 @@ class FencerMantle {
       N = n * m;
     // it hangs from the shoulders, so it faces where they do
     const u = qrot(g.R[3], [0, 0, 1]),
-      e = hypot(u[0], u[2]);
+      e = hyp(u[0], u[2]);
     if (e > 0.35) this.yaw = atan2(u[0], u[2]);
     const sy = sin(this.yaw),
       cy = cos(this.yaw);
@@ -640,7 +640,7 @@ class FencerMantle {
         v = out[i0 + si],
         ux = (u[0] + v[0]) / 2,
         uz = (u[2] + v[2]) / 2,
-        ul = 1 / (hypot(ux, uz) || 1),
+        ul = 1 / (hyp(ux, uz) || 1),
         x = (cy * ux + sy * uz) * ul,
         z = (cy * uz - sy * ux) * ul;
       for (let k = 1; k < 2 * m - 1; k++) {
@@ -1026,7 +1026,7 @@ class Fencer extends Walker {
         free = s => World.collide(q[0] + sin(a + s * 1.2) * 1.3, q[2] + cos(a + s * 1.2) * 1.3, this.r, -1e9, 1e9);
       const gap = s => {
         const [x, z] = free(s);
-        return hypot(x - q[0] - sin(a + s * 1.2) * 1.3, z - q[2] - cos(a + s * 1.2) * 1.3);
+        return hyp(x - q[0] - sin(a + s * 1.2) * 1.3, z - q[2] - cos(a + s * 1.2) * 1.3);
       };
       const l = gap(1),
         r = gap(-1);

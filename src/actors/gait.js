@@ -58,7 +58,7 @@ class Steps {
   // o: {pos, yaw, v:[x,z], want: speed asked for, dir: its heading, leg: how far the hips turn toward travel, ground, w: half width}
   walk(p, dt, o) {
     if (this.fresh) this.place(p, o.pos, o.yaw);
-    const s = hypot(o.v[0], o.v[1]),
+    const s = hyp(o.v[0], o.v[1]),
       go = o.want > 0.12 || s > 0.7;
     if (this.mode !== (go ? 'go' : 'stay')) {
       const was = this.mode;
@@ -124,7 +124,7 @@ class Steps {
       wz = cos(o.dir) * o.want,
       px = lerp(o.v[0], wx, 0.4),
       pz = lerp(o.v[1], wz, 0.4),
-      pl = hypot(px, pz) || 1,
+      pl = hyp(px, pz) || 1,
       dx = px / pl,
       dz = pz / pl,
       hy = o.yaw + (o.leg || 0),
@@ -150,7 +150,7 @@ class Steps {
         // the body has run on past this foot: let the sole drag rather than tear the leg
         const ex = F.x - o.pos[0],
           ez = F.z - o.pos[2],
-          e = hypot(ex, ez),
+          e = hyp(ex, ez),
           M = 0.74;
         if (e > M) {
           F.x = o.pos[0] + (ex / e) * M;
@@ -184,7 +184,7 @@ class Steps {
   }
   settle(p, dt, o) {
     let busy = false;
-    const s = hypot(o.v[0], o.v[1]);
+    const s = hyp(o.v[0], o.v[1]);
     const H = [0, 1].map(k => this.home(k, p, o.pos, o.yaw));
     for (let k = 0; k < 2; k++) {
       const F = this.f[k],
@@ -217,7 +217,7 @@ class Steps {
       F.lift = 0;
       F.gy = o.ground(F.x, F.z);
       F.pit = damp(F.pit, h[3], 11, dt);
-      const need = hypot(F.x - h[0], F.z - h[1]) / 0.125 + abs(wrapA(F.yaw - h[2])) / 0.55;
+      const need = hyp(F.x - h[0], F.z - h[1]) / 0.125 + abs(wrapA(F.yaw - h[2])) / 0.55;
       if (need > bn) {
         bn = need;
         best = k;
@@ -306,7 +306,7 @@ class Steps {
           F.ox = F.x - h[0];
           F.oz = F.z - h[1];
           F.oy = wrapA(F.yaw - h[2]);
-          if (hypot(F.ox, F.oz) > (o.slack || 0.3) || abs(F.oy) > 0.9) {
+          if (hyp(F.ox, F.oz) > (o.slack || 0.3) || abs(F.oy) > 0.9) {
             F.hop = 1e-3;
             F.hx = F.ox;
             F.hz = F.oz;

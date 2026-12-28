@@ -266,6 +266,7 @@ vec4 tisTri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){if(tRaw>.5){dn=tD
 #define vK tK
 #define vF tF
 #define vN tN
+#undef uFx
 #define uFx tFx
 #undef uLC
 #undef uAmbU

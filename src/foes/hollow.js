@@ -656,7 +656,7 @@ class Hollow extends Walker {
     const x = this.pos[0] + sin(a) * r,
       z = this.pos[2] + cos(a) * r,
       [cx, cz] = World.collide(x, z, this.r, this.zMin || -1e4, this.zMax || 1e4);
-    return hypot(cx - x, cz - z) < 0.2 && abs(World.height(x, z) - this.pos[1]) < 0.7;
+    return hyp(cx - x, cz - z) < 0.2 && abs(World.height(x, z) - this.pos[1]) < 0.7;
   }
   canCatch() {
     return !!this.lamp && !this.broken && this.lit < 0.3 && !(G.time < this.wetT);
@@ -1122,7 +1122,7 @@ class Hollow extends Walker {
           return;
         }
       }
-      if (tip[1] < g + 0.03 || A.run > 8.6 || hypot(cx - tip[0], cz - tip[2]) > 0.06) {
+      if (tip[1] < g + 0.03 || A.run > 8.6 || hyp(cx - tip[0], cz - tip[2]) > 0.06) {
         A.how = 'lie';
         A.t = 0;
         FX.sparks([tip[0], g + 0.05, tip[2]], 14, vmul(A.d, -1), [3, 1.6, 0.6], 5);

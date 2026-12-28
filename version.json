@@ -1,14 +1,22 @@
 {
  "name": "Hadal",
- "version": "0.9.1",
- "date": "27 December 2026",
+ "version": "0.9.2",
+ "date": "28 December 2026",
  "memo": [],
- "build": 10,
- "hash": "8db952b2cb",
+ "build": 11,
+ "hash": "d85338eb1a",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.9.1",
+   "date": "27 December 2026",
+   "memo": [
+    "Settings, Picture, Test this phone: one tap measures how hard Hadal works your device and gives you a short text to copy. It plays a descent of its own and leaves your saves alone.",
+    "Blood is drawn on phones as it should be, and can be seen from where you stand."
+   ]
+  },
   {
    "version": "0.9",
    "date": "27 December 2026",
@@ -108,16 +116,18 @@
    ]
   }
  ],
- "size": 94463197,
- "wire": 91010646,
- "list": "c232f3f785db584967e98b156fb3a8311de1809cf16b746c2cf217d4b805a311",
+ "size": 97492588,
+ "wire": 93833670,
+ "list": "eaa5ad21e82f663bf62ec7b348cdc12f65c89305563892b0890498c7fc9ab847",
  "whole": [
-  155412342,
-  "a099df08600761225267213dfb4524dff56720c8fd212467405aac8423807786",
-  110813944
+  159348828,
+  "d29d00b9d8302b4a98ceb7b8610426684266ee6144dab7a0ccbba1a593ddf36b",
+  113585347
  ],
  "details": [
-  "Settings, Picture, Test this phone: one tap measures how hard Hadal works your device and gives you a short text to copy. It plays a descent of its own and leaves your saves alone.",
-  "Blood is drawn on phones as it should be, and can be seen from where you stand."
+  "Runs much lighter on phones. A picture now takes about half as many steps and far fewer shapes to draw, and looks the same. Your phone should stay cooler and move more smoothly.",
+  "The Long Kelp has a new forest.",
+  "High edges are real now. Walk slowly and he stops to look down; run and he goes over. A long fall hurts, and a very long one kills. Foes fall too.",
+  "Many small faults are mended: foes that got stuck, a camera that lost him in tight places, lessons that flickered, and life bars missing in the second half of Ondrel's fight."
  ]
 }

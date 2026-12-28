@@ -306,7 +306,7 @@ function fishReach(k, v) {
       s = 0.5 - z,
       t = max(-0.24 - z, 0),
       m = g[3] > 0.5 ? pow(x * 2, 1.5) * (g[0] + 1.5 * g[1]) + t * t * 0.46 + t * 0.05 : 2.1 * abs(g[0] - 0.082 * s + g[1] * s * s) + 0.5 * (s - 0.34) * (s - 0.34) + (v[i + 6] > 1.5 ? 0.12 * abs(v[i + 8]) : 0);
-    r = max(r, hypot(x, v[i + 1], z) + m);
+    r = max(r, hyp(x, v[i + 1], z) + m);
   }
   return r;
 }

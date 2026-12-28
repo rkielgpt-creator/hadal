@@ -120,7 +120,7 @@ class Peal {
     const W = [this.at[0], this.at[1] + PEAL.up, this.at[2]],
       dx = a[0] - W[0],
       dz = a[2] - W[2],
-      d = hypot(dx, dz),
+      d = hyp(dx, dz),
       r = PEAL.wheel;
     this.t += dt;
     if (this.yaw === null) this.yaw = atan2(dx, dz);
@@ -130,7 +130,7 @@ class Peal {
       leave = q => {
         const x = (q[0] - W[0]) * u[0] + (q[2] - W[2]) * u[2],
           y = q[1] - W[1];
-        return atan2(y, x) + acos(r / max(hypot(x, y), r + 0.01));
+        return atan2(y, x) + acos(r / max(hyp(x, y), r + 0.01));
       },
       on = f => [W[0] + u[0] * r * cos(f), W[1] + r * sin(f), W[2] + u[2] * r * cos(f)];
     let f = leave(a),
@@ -204,6 +204,6 @@ class Peal {
   }
   // how far a place is inside the bell's wall: more than 0 is under it
   under(p) {
-    return PEAL.rim - hypot(p[0] - this.at[0], p[2] - this.at[2]);
+    return PEAL.rim - hyp(p[0] - this.at[0], p[2] - this.at[2]);
   }
 }

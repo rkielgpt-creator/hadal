@@ -3,11 +3,13 @@
 // Fails when a limit below is broken (--report only prints). Nothing is rasterised: draws are counted and left out, so all of it takes a minute or two.
 //   main, mirror, shadow   triangles (thousands) and draws of the pass: the mean, and the most of any picture
 //   calls                  WebGL calls a picture. Each one crosses to another process on an iPhone
+//   asks                   those of them that wait for the card's answer: the script stands still until the other process has caught up. None in a steady picture
 //   up                     KB sent to the card a picture, and (touched) KB of the buffers those writes landed in, which Metal may copy whole
 //   moved                  MB a tile renderer stores and loads again for the targets of a picture (attachments not invalidated or cleared)
 //   dom                    changes to the page a picture (the meters, the words)
 //   script                 ms a picture: the median, the 99th of a hundred, the worst; update + drawing. Measured here: a phone's own number comes from ?probe
 //   --warm                 writes src/core/warm_list.js: every way a program was drawn with (core/warm.js). Without it the test names those that are missing there
+//   --spikes               the longest pictures of script and what was in them (what is spread over functions that have nothing to do with it is the engine itself: garbage, compiling)
 //   --who                  adds, for every scene, which lines of the source make the calls, the uploads and the passes
 //   made                   KB of garbage a picture (Chrome only)
 import { createRequire } from 'node:module';
@@ -17,12 +19,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.indexOf('--' + k), 1).length > 0,
   opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const warm = flag('warm'), who = flag('who'), wk = flag('webkit'), report = flag('report'), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
+const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const want = A.length ? A : ['shoal', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
 // limits for tier 1: [what, the most its mean may be, the most any picture may be]
-const LIMITS = JSON.parse(fs.readFileSync(path.join(base, 'tests/budget.json'), 'utf8'));
+const here = path.dirname(fileURLToPath(import.meta.url)), LIMITS = JSON.parse(fs.readFileSync(path.join(here, 'budget.json'), 'utf8'));
 const { chromium, webkit } = createRequire(wk ? '/tmp/wk/x.js' : import.meta.url)('playwright');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
 const server = http.createServer((q, r) => {
@@ -36,18 +38,24 @@ const args = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--en
 const browser = wk ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME, args });
 let bad = 0;
 const rows = [];
+// the pages count side by side, but only one of them at a time is timed: four at once on four cores say twice what one alone would
+let clock = Promise.resolve();
+const turns = new Map();
+const mine = id => { let free; const before = clock; clock = new Promise(r => (free = r)); return before.then(() => void turns.set(id, free)); }, done = id => { turns.get(id)?.(); turns.delete(id); };
 const byRegion = {}, seen = new Set();
 for (const s of scenes) (byRegion[s.split(':')[0]] ||= []).push(s.split(':')[1]);
 await Promise.all(Object.entries(byRegion).map(async ([region, kinds]) => {
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   page.on('pageerror', e => (bad++, console.error(region, 'page error:', e.message)));
   page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
+  await page.exposeFunction('clockMine', () => mine(region));
+  await page.exposeFunction('clockDone', () => done(region));
   await page.addInitScript(() => {
     let s = 351;
     Math.random = () => { let x = (s = (s + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
-  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
+  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
   for (const c of some[0].combos) seen.add(c);
   delete some[0].combos;
   rows.push(...some);
@@ -57,15 +65,16 @@ await browser.close();
 server.close();
 rows.sort((a, b) => scenes.indexOf(a.scene) - scenes.indexOf(b.scene));
 const f1 = v => (v < 10 ? v.toFixed(1) : v.toFixed(0)), two = (a, k = 1) => f1(a[0] / k) + '/' + f1(a[1] / k);
-const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draws', r => two(r.mainD)], ['mirror k', r => two(r.refl, 1000)], ['draws', r => two(r.reflD)], ['shadow k', r => two(r.shadow, 1000)], ['calls', r => two(r.calls)],
+const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draws', r => two(r.mainD)], ['mirror k', r => two(r.refl, 1000)], ['draws', r => two(r.reflD)], ['shadow k', r => two(r.shadow, 1000)], ['calls', r => two(r.calls)], ['asks', r => two(r.asks)],
   ['up KB', r => two(r.up, 1024)], ['touched', r => two(r.touched, 1024)], ['passes', r => two(r.passes)], ['moved MB', r => two(r.moved, 1e6)], ['dom', r => two(r.dom)], ['script ms', r => r.js.map(v => v.toFixed(1)).join('/')], ['upd+draw', r => r.parts.map(v => v.toFixed(1)).join('+')], ['made KB', r => (r.made < 0 ? '?' : f1(r.made / 1024))]];
 const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL.map((_, i) => Math.max(...T.map(r => r[i].length)));
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
+for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
 // every way a program was drawn with, against the list that is gone through behind the title
-{
+if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
   const file = path.join(base, 'src/core/warm_list.js'), had = fs.readFileSync(file, 'utf8').split('\n').filter(l => l.startsWith('  [')).map(l => l.trim().replace(/,$/, '')), cold = [...seen].filter(c => !had.includes(c));
   if (warm) {
     const all = [...new Set([...had, ...seen])].sort();
@@ -117,6 +126,7 @@ async function BUDGET(o) {
   initGL = cv => {
     const ok = real(cv);
     for (const k of DRAWS) gl[k] = (...a) => combo(k, a);
+    if (caps.multi) caps.multi.multiDrawElementsWEBGL = () => combo('drawElements');
     if (caps.dbi) { const m = caps.dbi.colorMaskiOES; caps.dbi.colorMaskiOES = function (i, ...a) { if (i === 1) cur.mask1 = a[0] ? 0 : 1; return m.call(caps.dbi, i, ...a); }; }
     // what every framebuffer carries: [width, height, bytes of colour a pixel, bytes of depth]
     const B = { [gl.RGBA32F]: 16, [gl.RGBA16F]: 8, [gl.R8]: 1, [gl.RG8]: 2, [gl.R16F]: 2, [gl.DEPTH_COMPONENT16]: 2 }, b = f => B[f] || 4;
@@ -141,7 +151,7 @@ async function BUDGET(o) {
   };
   await App.boot();
   // from here on nothing reaches the card: only what makes things or answers questions is real
-  const dumb = () => { for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && !/^(get|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) gl[k] = DRAWS.includes(k) ? (...a) => combo(k, a) : TRACK[k] || (() => {}); } };
+  const dumb = () => { for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && !/^(get(?!BufferSub)|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) gl[k] = DRAWS.includes(k) ? (...a) => combo(k, a) : TRACK[k] || (() => {}); } };
   dumb();
   App.qmode = o.tier;
   const step = n => { for (let i = 0; i < n; i++) G.update(1 / 60); }, view = () => R.render(G.focus || G.player.pos), rest = ms => new Promise(r => setTimeout(r, ms));
@@ -183,6 +193,25 @@ async function BUDGET(o) {
     const js = [], up = [], dr = [];
     let made = 0, clean = 0;
     const heap = () => performance.memory ? performance.memory.usedJSHeapSize : 0;
+    let cost = null;
+    if (o.spikes && !window.WRAPPED) {
+      window.WRAPPED = 1;
+      const wrap = (x, on) => {
+        for (const k of Object.getOwnPropertyNames(x)) {
+          const d = Object.getOwnPropertyDescriptor(x, k);
+          if (!d || typeof d.value !== 'function' || !d.writable || /^(constructor|visible|hides|squares|set|use|put|bars|vis_|inView|share|mesh|has|send|draw|reach|height|walk|land|deck)$/.test(k) || /^class/.test(Function.prototype.toString.call(d.value).slice(0, 6))) continue;
+          const f = d.value, n = on + '.' + k;
+          x[k] = function (...a) { if (!window.COST) return f.apply(this, a); const t = performance.now(); try { return f.apply(this, a); } finally { const w = performance.now() - t; if (w > 0.4) window.COST.set(n, (window.COST.get(n) || 0) + w); } };
+        }
+      };
+      const T = {};
+      for (const k of 'G R FX World Wounds Spill Stains Tissue UI Story Snd Undergrowth Impact Medusa Skyline ShadowGrid PoseBounds Life Bus Voice Batches Beads Lying BloodWater'.split(' ')) try { T[k] = (0, eval)(k); } catch {}
+      for (const k in T) if (T[k]) wrap(T[k], k);
+      for (const k of 'Player Foe Hide HeroBody HeroCloth Creature Cape'.split(' ')) try { wrap((0, eval)(k).prototype, k); } catch {}
+    }
+    if (o.spikes) cost = window.COST = new Map();
+    const long = [];
+    await clockMine();
     if (window.gc) gc();
     for (let i = 0; i < N; i++) {
       hands();
@@ -191,17 +220,21 @@ async function BUDGET(o) {
       const b = performance.now();
       view();
       const c = performance.now(), h2 = heap();
+      if (cost) { if (c - a > 9 && i > 20) long.push([c - a, i, b - a, [...cost].sort((x, y) => y[1] - x[1]).filter(x => x[1] > (c - a) * 0.2).slice(0, 8).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', ')]); cost.clear(); }
       if (i > 20) { js.push(c - a); up.push(b - a); dr.push(c - b); if (h2 >= h) { made += h2 - h; clean++; } }
       if (i % 4 === 3) await rest(0);
     }
+    await clockDone();
+    window.COST = null;
+    if (o.spikes) row.long = long.sort((x, y) => y[0] - x[0]).slice(0, 14).map(l => `${l[0].toFixed(0)} ms #${l[1]} (update ${l[2].toFixed(0)}): ${l[3]}`);
     const at = (l, q) => l.slice().sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * q))];
     row.js = [at(js, 0.5), at(js, 0.99), at(js, 1)];
     row.parts = [at(up, 0.5), at(dr, 0.5)];
     row.made = performance.memory && clean ? made / clean : -1;
     // then with every call counted
-    let calls = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
+    let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
-    const W = { calls: {}, touched: {}, passes: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
+    const W = { calls: {}, asks: {}, touched: {}, passes: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
@@ -217,8 +250,10 @@ async function BUDGET(o) {
       was[k] = Object.hasOwn(gl, k) ? gl[k] : null;
       const drawn = DRAWS.includes(k);
       gl[k] = function (...a) {
+        if (drawn && Program.flush) Program.flush();
         calls++;
         if (o.who) blame('calls', 1, k + ' ' + line());
+        if (/^(get(?!Extension)|is(?!Context)|check|clientWait|finish)/.test(k) || (k === 'readPixels' && !bound[gl.PIXEL_PACK_BUFFER])) { asks++; if (o.who) blame('asks', 1, k + ' ' + line()); }
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
         else if (drawn || k === 'blitFramebuffer') { if (open) open.drawn ||= Program.cur ? Program.cur.name + (o.who ? ' ' + line() : '') : k; if (drawn) return combo(k, a); }
         else if (k === 'clear' && open && !open.drawn) { if (a[0] & gl.DEPTH_BUFFER_BIT) open.loadD = 0; if (a[0] & gl.COLOR_BUFFER_BIT) open.loadC = 0; }
@@ -231,6 +266,8 @@ async function BUDGET(o) {
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
     }
+    const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
+    if (many) caps.multi.multiDrawElementsWEBGL = () => { calls++; if (o.who) blame('calls', 1, 'multiDraw ' + line()); if (open) open.drawn ||= Program.cur.name; combo('drawElements'); };
     const mo = new MutationObserver(l => (dom += l.length));
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     const names = {};
@@ -241,10 +278,11 @@ async function BUDGET(o) {
       close();
       await rest(0);
       add('main', R.cost.main[0]); add('mainD', R.cost.main[1]); add('refl', R.cost.refl[0]); add('reflD', R.cost.refl[1]); add('shadow', R.cost.shadow[0]);
-      add('calls', calls); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
-      calls = sent = touched = passes = moved = dom = 0;
+      add('calls', calls); add('asks', asks); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
+      calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
+    if (many) caps.multi.multiDrawElementsWEBGL = many;
     for (const k in was) was[k] ? (gl[k] = was[k]) : delete gl[k];
     for (const k in S) row[k] = [S[k][0] / Math.min(N, 300), S[k][1]];
     if (o.who) row.who = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, k === 'calls' ? 40 : 14).map(([id, n]) => [Math.round((n / Math.min(N, 300)) * 10) / 10, id])]));

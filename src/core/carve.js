@@ -716,7 +716,7 @@ const Carve = {
         y = an.pos[v * 3 + 1] - mid[1],
         z = an.pos[v * 3 + 2] - mid[2];
       const d = x * nn[0] + y * nn[1] + z * nn[2],
-        l = hypot((x -= nn[0] * d), (y -= nn[1] * d), (z -= nn[2] * d)) + 1e-6;
+        l = hyp((x -= nn[0] * d), (y -= nn[1] * d), (z -= nn[2] * d)) + 1e-6;
       q.x += x / l;
       q.y += y / l;
       q.z += z / l;
@@ -726,7 +726,7 @@ const Carve = {
     for (const w of small) {
       const q = root(w);
       if (!few(q)) continue; // it has grown together with something since
-      if (w.e > 5 && hypot(w.x, w.y, w.z) < w.e * 0.4) continue; // its rim goes all round the middle: that is no scrap but the limb, cut near its end
+      if (w.e > 5 && hyp(w.x, w.y, w.z) < w.e * 0.4) continue; // its rim goes all round the middle: that is no scrap but the limb, cut near its end
       const by = new Set([...q.by].map(root).filter(r => r !== q && r.s !== q.s));
       if (!by.size) continue;
       // it goes over, and is one with all it lies against
@@ -886,7 +886,7 @@ const Carve = {
         qz = p[2] - c[2],
         x = qx * U[0] + qy * U[1] + qz * U[2],
         y = qx * V_[0] + qy * V_[1] + qz * V_[2],
-        r = hypot(x, y),
+        r = hyp(x, y),
         a = ((atan2(y, x) / TAU) * M + M) % M,
         m = floor(a) % M;
       for (let j = m, e = 0; e < 2; e++, j = (m + 1) % M)

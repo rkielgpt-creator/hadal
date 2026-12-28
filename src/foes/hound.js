@@ -31,7 +31,7 @@ const HND_PLANS = {
         r = m.ring() * 0.8,
         x = q.pos[0] + sin(a) * r - m.f.pos[0],
         z = q.pos[2] + cos(a) * r - m.f.pos[2],
-        l = hypot(x, z),
+        l = hyp(x, z),
         v = m.f.speed.run * sat(l / 1.6);
       if (l < 0.7) return m.step(0, 0);
       // round, not through
@@ -244,7 +244,7 @@ class Hound extends Beast {
     if (this.state !== 'fight' || G.player.dead) return;
     // it runs the way it is going, and looks at you over its shoulder; square to you, it means it
     const w = this.want,
-      v = hypot(w.x, w.z),
+      v = hyp(w.x, w.z),
       m = this.mind;
     if (v > 1.3 && m.cool > 0.2) {
       w.yaw = atan2(w.x, w.z);
@@ -262,7 +262,7 @@ class Hound extends Beast {
         const x = this.pos[0] + cos(a) * s * 1.3,
           z = this.pos[2] - sin(a) * s * 1.3,
           [u, v] = World.collide(x, z, this.r, this.zMin || -1e9, this.zMax || 1e9);
-        return hypot(u - x, v - z);
+        return hyp(u - x, v - z);
       },
       s = free(1) > free(-1) + 0.05 ? -1 : free(-1) > free(1) + 0.05 ? 1 : random() < 0.5 ? 1 : -1;
     this.hop = [cos(a) * s * 9.5, -sin(a) * s * 9.5];
@@ -306,7 +306,7 @@ class Hound extends Beast {
       const x = lerp(a[0], b[0], i / n),
         z = lerp(a[2], b[2], i / n),
         [u, v] = World.collide(x, z, 0.1);
-      if (hypot(u - x, v - z) > 0.02) return false;
+      if (hyp(u - x, v - z) > 0.02) return false;
     }
     return true;
   }
@@ -597,7 +597,7 @@ class Hound extends Beast {
       S = this.sway,
       set = (k, ...v) => v.forEach((x, i) => (P[HND.at(k, i)] = x)),
       add = (k, i, x) => (P[HND.at(k, i)] += x);
-    this.paws.gait(dt, hypot(this.gv[0], this.gv[1]));
+    this.paws.gait(dt, hyp(this.gv[0], this.gv[1]));
     this.steps.drag = this.state === 'hauled' ? 1 : 0;
     if (this.state === 'slung') {
       const o = this.slung,
@@ -710,7 +710,7 @@ class Hound extends Beast {
   standing(B, dt) {
     const S = this.sway,
       at = (k, i = 0) => HND.at(k, i),
-      v = hypot(this.gv[0], this.gv[1]),
+      v = hyp(this.gv[0], this.gv[1]),
       calm = 1 - this.mood,
       still = this.roused || this.dead ? 0 : 1;
     this.sits = damp(this.sits, still && this.rest === 'sit' ? 1 : 0, 3.4, dt);
@@ -805,7 +805,7 @@ class Hound extends Beast {
       yaw = qaxis(0, 1, 0, this.yaw),
       lean = this.lean,
       roll = p('roll'),
-      sp = hypot(this.gv[0], this.gv[1]),
+      sp = hyp(this.gv[0], this.gv[1]),
       hang = [clamp(p('hang'), 0, 1), clamp(p('hang', 1), 0, 1)],
       lie = min(hang[0], hang[1]),
       g = this.paws.w[2] * this.paws.on;
@@ -870,7 +870,7 @@ class Hound extends Beast {
     if (K.P[b][1] >= y) return false;
     const l = vlen(d),
       up = clamp(y - P[1], -0.98 * l, 0.98 * l),
-      k = sqrt(l * l - up * up) / max(1e-4, hypot(d[0], d[2]));
+      k = sqrt(l * l - up * up) / max(1e-4, hyp(d[0], d[2]));
     K.R[a] = qmul(qfromTo(vmul(d, 1 / l), [(d[0] * k) / l, up / l, (d[2] * k) / l]), K.R[a]);
     return true;
   }

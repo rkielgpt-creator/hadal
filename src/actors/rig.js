@@ -206,7 +206,7 @@ class HeroRig {
       for (let s = 0; s < 2; s++) {
         if (F[s].lift > 0.02) continue;
         const T = vaddTo(HR_T, hip, qrotTo(HR_T, Rr[1], vsubTo(HR_T, J[s ? 18 : 14], J[1]))),
-          h = hypot(A[s].a[0] - T[0], A[s].a[2] - T[2]),
+          h = hyp(A[s].a[0] - T[0], A[s].a[2] - T[2]),
           v = T[1] - A[s].a[1],
           ok = sqrt(max(0.02, mx * mx - h * h));
         low = max(low, v - ok);
@@ -232,7 +232,7 @@ class HeroRig {
         a = atan2(l[0], l[2]);
       if (abs(a) < 2.2) {
         ly = clamp(a, -1.2, 1.2);
-        lp = clamp(-atan2(l[1], hypot(l[0], l[2])), -0.7, 0.6);
+        lp = clamp(-atan2(l[1], hyp(l[0], l[2])), -0.7, 0.6);
       }
     }
     const ldt = min(dt, 0.04);

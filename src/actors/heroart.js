@@ -169,7 +169,7 @@ const HeroArt = {
     for (let i = 0; i + 1 < P.length; i++) {
       const [ax, ay] = P[i],
         [bx, by] = P[i + 1],
-        L = hypot(bx - ax, by - ay);
+        L = hyp(bx - ax, by - ay);
       let s = left;
       for (; s <= L; s += step) out.push([ax + ((bx - ax) * s) / L, ay + ((by - ay) * s) / L]);
       left = s - L;
@@ -192,7 +192,7 @@ const HeroArt = {
   side(P, i) {
     const a = P[max(i - 1, 0)],
       b = P[min(i + 1, P.length - 1)],
-      L = hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      L = hyp(b[0] - a[0], b[1] - a[1]) || 1;
     return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
   },
   // how much is left of the work at a place, 0 gone .. 1 as new. S.lost: more of it gone than of his
@@ -616,11 +616,11 @@ const HeroArt = {
       s = 0.098,
       side = (q, d, y) => q * (W(y) / 2 - d);
     // the chart, everywhere but under the sign
-    this.chart(S, [-0.44, 0.13, 0.44, 1.06], 13, (x, y) => hypot((x - X) / 1.08, y - Y) < 0.145 || (abs(x - X) < 0.05 && y > Y && y < 0.73) || (abs(x - X) < 0.25 && y > 0.575 && y < 0.69));
+    this.chart(S, [-0.44, 0.13, 0.44, 1.06], 13, (x, y) => hyp((x - X) / 1.08, y - Y) < 0.145 || (abs(x - X) < 0.05 && y > Y && y < 0.73) || (abs(x - X) < 0.25 && y > 0.575 && y < 0.69));
     for (let i = 0; i < 22; i++) {
       const y = lerp(0.16, 1.0, (i + r()) / 22),
         x = (r() - 0.5) * 0.76 * W(y);
-      if (hypot(x - X, y - Y) > 0.17 && (abs(x - X) > 0.07 || y < 0.3 || y > 0.76) && (y < 0.56 || y > 0.7 || abs(x - X) > 0.27)) this.number(S, x, y, 1 + ((r() * 98) | 0), 0.0037, CHART, (r() - 0.5) * 0.3);
+      if (hyp(x - X, y - Y) > 0.17 && (abs(x - X) > 0.07 || y < 0.3 || y > 0.76) && (y < 0.56 || y > 0.7 || abs(x - X) > 0.27)) this.number(S, x, y, 1 + ((r() * 98) | 0), 0.0037, CHART, (r() - 0.5) * 0.3);
     }
     // along both sides: a scale of fathoms, and the sea running down between two cords
     for (const q of [-1, 1]) {
@@ -658,7 +658,7 @@ const HeroArt = {
     for (let i = 0; i < 26; i++) {
       const y = lerp(0.2, 1.04, sqrt(r())),
         x = (r() - 0.5) * 0.9 * W(y);
-      if (hypot(x - X, y - Y) > 0.12) this.hole(S, x, y, 0.0012 + 0.0024 * r() * r(), r() * 3);
+      if (hyp(x - X, y - Y) > 0.12) this.hole(S, x, y, 0.0012 + 0.0024 * r() * r(), r() * 3);
     }
     // torn twice from the hem, along the threads. Where the cut has a slit the cloth hangs in two parts, and nothing may be left between them: whatever
     // remained of that narrow column would be pulled wide as the slit opens, face the lantern and burn red

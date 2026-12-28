@@ -160,7 +160,7 @@ class NetBody {
     // let down to the floor it comes to rest on it, and lies over
     const high = A[1] - o.floor,
       a = acos(clamp((high - 0.3) / 0.98, 0, 1));
-    if (a < 0.02) S.tip = hypot(S.x[0], S.x[1]) > 0.12 ? atan2(S.x[0], S.x[1]) : o.yaw + PI + 0.4 * n1(this.seed);
+    if (a < 0.02) S.tip = hyp(S.x[0], S.x[1]) > 0.12 ? atan2(S.x[0], S.x[1]) : o.yaw + PI + 0.4 * n1(this.seed);
     const d = vnorm([sin(a) * sin(S.tip) + S.x[0] * cos(a), -cos(a), sin(a) * cos(S.tip) + S.x[1] * cos(a)]),
       R2 = qmul(qfromTo(GLE_DOWN, d), qaxis(0, 1, 0, S.y));
     K.L[2] = qmul(qconj(K.R[1]), R2);

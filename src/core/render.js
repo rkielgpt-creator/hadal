@@ -435,10 +435,17 @@ const R = {
         b = m[7] + s * m[4 + i],
         c = m[11] + s * m[8 + i],
         d = m[15] + s * m[12 + i],
-        l = hypot(a, b, c);
+        l = hyp(a, b, c);
       pl.push([a / l, b / l, c / l, d / l]);
     }
     return pl;
+  },
+  // was a place in the last picture? r: how far round it counts
+  inView(p, r) {
+    const l = this.eyePl;
+    if (!l) return true;
+    for (const q of l) if (q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] < -r) return false;
+    return true;
   },
   vis_(pl, s) {
     if (!s.c) return true;
@@ -453,19 +460,25 @@ const R = {
     if (!m.e2 || a.copies) return 0;
     let d, s = 1;
     const b = a.skin && PoseBounds.box(a);
-    if (b) d = hypot(max(0, b[0] - E[0], E[0] - b[3]), max(0, b[1] - E[1], E[1] - b[4]), max(0, b[2] - E[2], E[2] - b[5]));
+    if (b) d = hyp(max(0, b[0] - E[0], E[0] - b[3]), max(0, b[1] - E[1], E[1] - b[4]), max(0, b[2] - E[2], E[2] - b[5]));
     else if (a.skin) return 0;
     else {
       const M = a.m;
-      s = max(hypot(M[0], M[1], M[2]), hypot(M[4], M[5], M[6]), hypot(M[8], M[9], M[10]));
-      d = max(0, hypot(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
+      s = max(hyp(M[0], M[1], M[2]), hyp(M[4], M[5], M[6]), hyp(M[8], M[9], M[10]));
+      d = max(0, hyp(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
     }
-    if (m.err) {
-      // a version whose distance from the true body is known: a third of a pixel is what nobody sees even on whom he looks at all the time
-      const t = ((max(d, 0.05) * 0.36) / (s * this.cam.P[5] * this.lodH * 0.5)) * min(1, ((this.lodK || 1) / 0.75) * this.thrift), was = a._lo;
+    if (m.err && this.q < 2) {
+      // a version whose distance from the true body is known: a third of a pixel is what nobody sees even on whom he looks at all the time (two thirds when
+      // the picture has too much in it)
+      const t = (max(d, 0.05) * 0.36) / (s * this.cam.P[5] * this.lodH * 0.5 * clamp(((this.lodK || 1) / 0.75) * this.thrift, 0.5, 1)), was = a._lo;
+      a._d = d;
       return (a._lo = m.k4 && m.err[2] * (was === 3 ? 0.9 : 1) < t ? 3 : m.err[0] * (was ? 0.9 : 1) < t ? 1 : 0);
     }
     return (a._lo = m.e2 * s * this.cam.P[5] * this.lodH * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
+  },
+  // the version of a body that throws its shadow: on a phone the one for far away, unless a shadow would show it (a pace of the map is some two centimetres)
+  casts(m) {
+    return this.q < 2 && m.k4 && m.err && m.err[2] < max(0.025, m.err[0] * 1.7) ? 3 : 1;
   },
   // what each pass of the last picture cost: [triangles, draw calls]
   cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
@@ -511,6 +524,7 @@ const R = {
     if (pre === 'r') pl.push([0, 1, 0, -clip]);
     let last = null;
     const main = pre === '';
+    if (main) this.eyePl = pl;
     const use = p => {
       p.use();
       if (last !== p) {
@@ -554,8 +568,9 @@ const R = {
           .set('uDis', this.gone(a))
           .set('uTint', a.tint || [1, 1, 1])
           .set('uEmC', a.emc || [1, 1, 1]);
-      const lo = !main ? (pre === 'r' && !G_ ? 4 : 1) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : G_ ? 0 : this.coarse(a, eye),
-        pic = !lo && a.mesh.pic;
+      let lo = !main ? (pre === 'r' ? 4 : this.casts(a.mesh)) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : this.coarse(a, eye);
+      if (G_ && main && lo) lo = this.q < 2 && a._d > 9 ? 1 : 0; // a wound close by needs every corner it has moved
+      const pic = !lo && a.mesh.pic;
       if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
       if (a.two) gl.disable(gl.CULL_FACE);
       if (a.copies)
@@ -624,7 +639,7 @@ const R = {
   mirror(c) {
     const every = this.Q.hq ? 1 : this.half ? 3 : 2, there = this.low_(c);
     this.shore = there;
-    if (this._rf && (!there || this.frame - this._rf < every)) return;
+    if (this._rf && (!there || this.frame - this._rf < every)) return void (this.cost.refl[0] = this.cost.refl[1] = 0);
     this._rf = this.frame;
     const S = m4();
     S[5] = -1;
@@ -667,7 +682,7 @@ const R = {
         const x = (i / 2 - 1) * a, y = (j / 2.5 - 1) * b, dx = V[0] * x + V[1] * y - V[2], dy = V[4] * x + V[5] * y - V[6], dz = V[8] * x + V[9] * y - V[10];
         if (dy > -0.02) continue;
         const t = (0.5 - E[1]) / dy, X = E[0] + dx * t, Z = E[2] + dz * t;
-        if (t * hypot(dx, dy, dz) > 70) continue;
+        if (t * hyp(dx, dy, dz) > 70) continue;
         const u = round(((X - h.x0) / h.sx) * (h.w - 1)), v = round(((Z - h.z0) / h.sz) * (h.h - 1));
         if (u < 0 || v < 0 || u >= h.w || v >= h.h || h.data[v * h.w + u] < 1.1) return true;
       }
@@ -897,7 +912,7 @@ const R = {
     else for (let i = 0; i < 12; i++) M[i] = a.m[(i % 4) * 4 + ((i / 4) | 0)];
     const L = a._pm || (a._pm = new Float32Array(13));
     let id = 0;
-    if (L[12] === this.frame - 1 && this.mvN < 12 && hypot(M[3] - L[3], M[7] - L[7], M[11] - L[11]) < 0.8) {
+    if (L[12] === this.frame - 1 && this.mvN < 12 && hyp(M[3] - L[3], M[7] - L[7], M[11] - L[11]) < 0.8) {
       // before * inverse(now)
       const [a0, a1, a2, , b0, b1, b2, , c0, c1, c2] = M,
         A = b1 * c2 - b2 * c1,
