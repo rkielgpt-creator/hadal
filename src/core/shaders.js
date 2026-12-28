@@ -146,6 +146,9 @@ float shadowAt(vec3 p,vec3 n,float nl,vec2 fc){
  return sh;}
 `;
 // ─── uber vertex shader: SKIN | INST | plain, REFL / DEPTH variants
+// The fourth number of the drawn picture says how a point has moved since the last one: 1 it stands in the world, n/32 with body n as a whole, nothing 0, and from TRACK on
+// with bone (it - TRACK) of the table that R.track lays out, two hundred to a body
+const TRACK = 64;
 const VS_MAIN =
   GLSL_COMMON +
   GLSL_BORN +
@@ -186,6 +189,9 @@ vec4 quat(mat3 m){float t=m[0][0]+m[1][1]+m[2][2];
  float s=sqrt(1.+m[2][2]-m[0][0]-m[1][1])*2.;return vec4(m[2][0]+m[0][2],m[1][2]+m[2][1],.25*s*s,m[0][1]-m[1][0])/s;}
 #elif defined(SKIN)
 out mat3 vR;
+#ifndef REFL
+flat out float vBo; // the bone it hangs on most, for whoever asks how it has moved (R.track)
+#endif
 #endif
 #endif
 // how far the water carries a stalk that stands at w, at a height of y metres: whatever is tied to it asks the same question
@@ -195,6 +201,9 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
 #ifdef SKIN
  vec4 A=vec4(0),B=vec4(0),C=vec4(0);for(int i=0;i<4;i++){float w=a_bw[i];if(w<=0.)continue;int x=(int(a_bi[i])+uOff)*3;A+=w*texelFetch(uBones,ivec2(x,uRow),0);B+=w*texelFetch(uBones,ivec2(x+1,uRow),0);C+=w*texelFetch(uBones,ivec2(x+2,uRow),0);}
  vec4 q=vec4(b,1.);p=vec3(dot(A,q),dot(B,q),dot(C,q));R=transpose(mat3(A.xyz,B.xyz,C.xyz));
+ #if !defined(DEPTH)&&!defined(REFL)
+ {int j=a_bw.y>a_bw.x?1:0;if(a_bw.z>a_bw[j])j=2;if(a_bw.w>a_bw[j])j=3;vBo=float(int(a_bi[j])+uOff);}
+ #endif
 #elif defined(INST)
  #ifdef SWAY
  // What is stiff may have a part that goes round its hub like the vanes of a mill (soft .5), or one that nods over it (soft .4). i_d.x: below -1000 by ten times the height of the hub
@@ -277,6 +286,9 @@ in vec3 vB;
 #endif
 #ifdef SKIN
 in mat3 vR;
+#ifndef REFL
+flat in float vBo;
+#endif
 #else
 mat3 vR;
 #endif
@@ -591,6 +603,9 @@ ${GORE.g}
  float f=1.-exp(-pow(dist*uFogD*.55,1.2));col=mix(col,fogCol(-V),f);
  #endif
  float own=uOwn;
+ #if defined(SKIN)&&!defined(REFL)&&!defined(TISSUE)
+ if(own>1.5)own+=vBo;
+ #endif
  o=vec4(min(max(col,0.),vec3(60.)),own);}`;
 // ─── grains of silt: every few vertices of the very mesh that is becoming, flying home to where they belong in it
 // Each is a soft point over the finished picture. uPt: size of a grain at one metre in pixels, the largest and the smallest it may be, and (z) which share of them starts out early
@@ -849,24 +864,24 @@ void main(){vec2 e=1./vec2(textureSize(uV,0));float b=at(uv);vec4 s=texture(uV,u
 // ─── depth-aware upsample + composite
 const FS_COMP = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform sampler2D uI;uniform vec2 uNF;uniform vec3 uRise;uniform vec2 uTan;uniform float uVeil;
 void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float d=texture(uZ,uv).r,near=max((uNF.y-d*(uNF.y-uNF.x))/(uNF.x*uNF.y),.0083);
- vec4 s=vec4(0);float w=0.;vec2 m=vec2(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;vec2 g=texture(uI,c).rg;float n=max(g.r,.0083);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(n-near)/min(n,near)*6.);s+=texture(uV,c)*k;m+=vec2(n,g.g)*k;w+=k;}s/=w;m/=w;vec4 c=texture(uC,uv);
+ vec4 s=vec4(0);float w=0.;vec2 m=vec2(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;vec2 g=texture(uI,c).rg;float n=max(g.r,.0083);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(n-near)/min(n,near)*6.);s+=texture(uV,c)*k;m+=vec2(n,g.g)*k;w+=k;}s/=w;m/=w;vec4 c=texture(uC,uv);float ca=c.a>1.5?.5:c.a; // 1: the world. Less, or more than one: something that lives (R.track)
  // the small picture of the shafts holds all the water in front of whatever is broad enough for it. A rope that hangs nearer gets the share up to its own distance
  s=share(s,m.g,m.r/near);
  // overhead the sea is seen through clear water
  if(d>=.99999){vec2 n=uv*2.-1.;float y=dot(uRise,vec3(n,1.))/length(vec3(n*uTan,1.));s.a=mix(1.,s.a,smoothstep(.10,-.02,y));s.rgb*=mix(.75,1.,smoothstep(.25,0.,y));
-  if(d<1.)s.rgb*=mix(1.,mix(uVeil,1.,smoothstep(.11,-.015,y)),1.-min((1.-c.a)*80.,1.));} // the skyline: it stands before much of the light in that water, and rises out of the rest
+  if(d<1.)s.rgb*=mix(1.,mix(uVeil,1.,smoothstep(.11,-.015,y)),1.-min((1.-ca)*80.,1.));} // the skyline: it stands before much of the light in that water, and rises out of the rest
  #ifdef AO
  #define lz(z) (uNF.x*uNF.y/(uNF.y-(z)*(uNF.y-uNF.x)))
  float z=lz(d);
  // the shade is worked out for every fourth pixel from a few guesses each: sixteen neighbours together, those at the same depth, hide the grain
- if(c.a>.99){vec2 e=1./vec2(textureSize(uO,0));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,u).r*k;n+=k;}c.rgb*=a/n;}
+ if(ca>.99){vec2 e=1./vec2(textureSize(uO,0));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,u).r*k;n+=k;}c.rgb*=a/n;}
  #else
- if(c.a>.99)c.rgb*=texture(uO,uv).r;
+ if(ca>.99)c.rgb*=texture(uO,uv).r;
  #endif
  o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
 // ─── several pictures into one: each is shaken by less than a pixel, the last ones are carried along with the camera and kept while they agree.
 // Alpha says whose pixel it is: 1 the world; a number over 32 a body, whose own movement is taken off as well; 0 nobody's, keep nothing
-const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
+const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform sampler2D uMvT;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
 vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
 vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
 void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,uv);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a;
@@ -880,7 +895,9 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,u
  float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));
  int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(texture(uC,uv+uJit).rgb,1.);return;}
  vec4 ndc=vec4((uv+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
- if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}else q=uRe*ndc;vec2 v=q.xy/q.w*.5+.5-zo;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(c.rgb,1.);return;}
+ if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}
+ else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*3,k/200);vec4 w=uIVP*ndc;w=vec4(w.xyz/w.w,1.);q=uPVP*vec4(dot(texelFetch(uMvT,t,0),w),dot(texelFetch(uMvT,t+ivec2(1,0),0),w),dot(texelFetch(uMvT,t+ivec2(2,0),0),w),1.);}
+ else q=uRe*ndc;vec2 v=q.xy/q.w*.5+.5-zo;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(c.rgb,1.);return;}
  vec3 h;
  #ifdef HQ
  {vec2 p=v*n-.5,f=fract(p);p=floor(p)+.5;vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,t1=(p+w2/w)*px,t0=(p-1.)*px,t3=(p+2.)*px;
@@ -896,7 +913,7 @@ void main(){resolveHistory();history=o;}`;
 // has near it, the nearer the more, and keeps the weight of all it has gathered in the history's alpha: a pixel that lost its past
 // starts from the smooth small picture and is sharp again within a few frames. The shake has more places to stand (R.shake), and the
 // history is read where the pixel itself was, not where the shaken sample was
-const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
+const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform sampler2D uMvT;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
 // the smooth small picture, for a pixel with little or no past. Most pixels never ask for it
 #define SOFT textureLod(uC,uv+uJit,0.).rgb
 vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
@@ -916,7 +933,9 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize
  float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));cur/=ws;
  int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(SOFT,0.);return;}
  vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
- if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(SOFT,0.);return;}
+ if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}
+ else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*3,k/200);vec4 w=uIVP*ndc;w=vec4(w.xyz/w.w,1.);q=uPVP*vec4(dot(texelFetch(uMvT,t,0),w),dot(texelFetch(uMvT,t+ivec2(1,0),0),w),dot(texelFetch(uMvT,t+ivec2(2,0),0),w),1.);}
+ else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(SOFT,0.);return;}
  vec3 h;float W;
  {vec2 p=v*nh-.5,f=fract(p);p=floor(p)+.5;vec2 g=1.-f,w0=uUp.w*f*g*g,w3=uUp.w*f*f*g,w1=1.+f*f*((uUp.w+2.)*f-uUp.w-3.),w2=1.-w0-w1-w3,w=w1+w2,t1=(p+w2/w)*ph,t0=(p-1.)*ph,t3=(p+2.)*ph;vec4 mid=texture(uH,t1);W=mid.a;
   vec4 a=vec4(texture(uH,vec2(t1.x,t0.y)).rgb,1.)*w.x*w0.y+vec4(texture(uH,vec2(t0.x,t1.y)).rgb,1.)*w0.x*w.y+vec4(mid.rgb,1.)*w.x*w.y+vec4(texture(uH,vec2(t3.x,t1.y)).rgb,1.)*w3.x*w.y+vec4(texture(uH,vec2(t1.x,t3.y)).rgb,1.)*w.x*w3.y;h=max(a.rgb/a.a,0.);}

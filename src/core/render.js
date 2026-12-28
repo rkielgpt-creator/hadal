@@ -5,6 +5,28 @@ const QUALITY = [
   { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.32, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88, up: [0.62, 1], tris: 145e3 },
   { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
 ];
+// for k bones that begin at o: into T from t on, what carries a point from where bone and all are now (B) to where they were (was), and what is now is remembered. Each is
+// three rows of four numbers. One that has been drawn together into a point (pinchBone) carries it along with that point
+const boneWays = (T, t, B, was, o, k) => {
+  for (const e = o + k * 12; o < e; o += 12, t += 12) {
+    const a0 = B[o], a1 = B[o + 1], a2 = B[o + 2], a3 = B[o + 3], b0 = B[o + 4], b1 = B[o + 5], b2 = B[o + 6], b3 = B[o + 7], c0 = B[o + 8], c1 = B[o + 9], c2 = B[o + 10], c3 = B[o + 11],
+      A = b1 * c2 - b2 * c1, E = b2 * c0 - b0 * c2, F = b0 * c1 - b1 * c0, d = a0 * A + a1 * E + a2 * F;
+    if (abs(d) > 1e-9) {
+      const q = 1 / d,
+        i0 = A * q, i1 = (a2 * c1 - a1 * c2) * q, i2 = (a1 * b2 - a2 * b1) * q, i3 = E * q, i4 = (a0 * c2 - a2 * c0) * q, i5 = (a2 * b0 - a0 * b2) * q, i6 = F * q, i7 = (a1 * c0 - a0 * c1) * q, i8 = (a0 * b1 - a1 * b0) * q;
+      for (let r = 0; r < 12; r += 4) {
+        const w0 = was[o + r], w1 = was[o + r + 1], w2 = was[o + r + 2],
+          x = w0 * i0 + w1 * i3 + w2 * i6, y = w0 * i1 + w1 * i4 + w2 * i7, z = w0 * i2 + w1 * i5 + w2 * i8;
+        T[t + r] = x;
+        T[t + r + 1] = y;
+        T[t + r + 2] = z;
+        T[t + r + 3] = was[o + r + 3] - x * a3 - y * b3 - z * c3;
+      }
+    } else for (let r = 0; r < 12; r++) T[t + r] = r % 4 === 3 ? was[o + r] - B[o + r] : r === (r >> 2) * 5 ? 1 : 0;
+    for (let r = 0; r < 12; r++) was[o + r] = B[o + r];
+  }
+};
+const TRACKED = 8; // so many bodies have their bones followed one by one (R.track)
 const MAXB = 200,
   MAXROW = 28,
   RING_HUE = [0.25, 0.95, 1];
@@ -560,7 +582,13 @@ const R = {
     };
     // which way each body has moved, before anything is drawn: the cape belongs to the first of them. A body keeps its slot in the history even if it
     // is then found outside the view. The shadow and the reflected eye use independent planes
-    if (main) for (const a of this.actors) if (!a.hide) a._own = a.still ? 1 : a.loose ? 0 : this.follow(a);
+    if (main)
+      for (const a of this.actors)
+        if (!a.hide) {
+          const id = a.still ? 1 : a.loose ? 0 : this.follow(a),
+            s = id && id < 1 && a.skin ? this.slots[a.row] : 0;
+          a._own = s ? TRACK + (s - 1) * MAXB : id;
+        }
     // the cape first: it hangs between the eye and the body it hides. It has holes, and a phone that has gathered hidden things must shade them all when such a thing comes
     this.drawCloths(pre, use, Z);
     // then actors (front to back-ish), then world
@@ -746,6 +774,7 @@ const R = {
     // 3 main pass, moved by a fraction of a pixel when pictures are being added up
     const J = this.shake(c);
     this.rims(c);
+    this.track(c.pos);
     this.mvN = 0;
     this.main.bind(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -973,6 +1002,51 @@ const R = {
     a._id = id;
     return id;
   },
+  // ───── how every part of a body has moved. Told only where its middle was, the history lost whatever moves by itself: an arm that swings, a jaw, the edge of a wound on
+  // either came out of a picture or two and shimmered. So the nearest bodies have a table with three rows of numbers for every bone, which carry a point from where it is
+  // now to where it was in the last picture. A pixel says by its fourth number which bone it hangs on
+  slots: new Uint8Array(MAXROW), // row of bones → its line in the table and one more; 0: it has none in this picture
+  rowMost: new Uint8Array(MAXROW), // how many bones of each row have ever been set
+  track(eye) {
+    const S = this.slots.fill(0);
+    if (!this.hisA || this.noTaa || !caps.half) return;
+    const B = this.bones,
+      was = this.was || (this.was = new Float32Array(B.length)),
+      seen = this.wasAt || (this.wasAt = new Int32Array(MAXROW).fill(-9)),
+      T = this.ways || (this.ways = new Float32Array(MAXB * 12 * TRACKED)),
+      near = this.nearL || (this.nearL = new Float32Array(TRACKED)),
+      rows = this.nearR || (this.nearR = new Uint8Array(TRACKED));
+    if (!this.mvT) this.mvT = texture({ w: MAXB * 3, h: TRACKED, ifmt: gl.RGBA32F, filter: gl.NEAREST });
+    let n = 0,
+      wide = 0;
+    for (const a of this.actors) {
+      if (a.hide || !a.skin || a.still || a.loose || S[a.row]) continue;
+      const o = (a.row * MAXB + (a.b0 || 0)) * 12,
+        d = a.row ? hyp(B[o + 3] - eye[0], B[o + 7] - eye[1], B[o + 11] - eye[2]) : 0;
+      if (d > 18 || (n === TRACKED && d >= near[n - 1])) continue;
+      if (n === TRACKED) S[rows[--n]] = 0;
+      let i = n++;
+      for (; i > 0 && near[i - 1] > d; i--) (near[i] = near[i - 1]), (rows[i] = rows[i - 1]);
+      near[i] = d;
+      rows[i] = a.row;
+      S[a.row] = 1;
+    }
+    for (let s = 0; s < n; s++) {
+      const r = rows[s],
+        o = r * MAXB * 12,
+        k = this.rowMost[r];
+      S[r] = seen[r] === this.frame - 1 ? s + 1 : 0;
+      seen[r] = this.frame;
+      if (S[r]) wide = max(wide, k);
+      boneWays(T, s * MAXB * 12, B, was, o, k);
+    }
+    if (!wide) return;
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D, this.mvT.t);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, MAXB * 3);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide * 3, n, gl.RGBA, gl.FLOAT, T);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+  },
   addUp(c, J) {
     if (!this.hisA || this.noTaa) {
       if (this.up) return this.enlarge();
@@ -993,6 +1067,7 @@ const R = {
       .set('uIVP', J.I)
       .set('uPVP', this._pVP || c.VP)
       .set('uMv', this.mvA)
+      .set('uMvT', this.mvT || this.white)
       .set('uJit', J.x, J.y)
       .set('uK', this.hisOk && !cut ? this.Q.taa : 0);
     fsTri();
@@ -1034,6 +1109,8 @@ const R = {
       if (!this.rowUsed[r]) {
         this.rowUsed[r] = 1;
         this.rowNew[r] = MAXB;
+        this.rowMost[r] = 0;
+        if (this.wasAt) this.wasAt[r] = -9;
         this.bones.fill(0, r * MAXB * 12, (r + 1) * MAXB * 12); // so nothing of the last owner shows before the first pose
         return r;
       }
@@ -1052,6 +1129,7 @@ const R = {
     // Skip unused tails of short rigs. Coalesce adjacent rows with a
     // similar width. UNPACK_ROW_LENGTH keeps the original CPU stride.
     const D = this.rowNew;
+    for (let r = 0; r < MAXROW; r++) if (D[r] > this.rowMost[r]) this.rowMost[r] = D[r];
     let active = false, strided = false;
     for (let a = 0; a < MAXROW;) {
       if (!D[a]) { a++; continue; }
