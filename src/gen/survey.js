@@ -2,9 +2,12 @@
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
 const SV = { up: 0.88, land: 0.8, fine: 1.15, half: 0.47, lean: 0.52, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk on what was built and on bare ground (less than the engine allows, for the ground is rougher than its plan), the same where squares are smaller, for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade, and how low a floor may hang over one's head
+// since version 3 of the rules: what is really built is rougher than its plan, so a slope that can only just be climbed does not count as a way
+const SV3 = { ...SV, up: 0.8, land: 0.68, half: 0.41, lean: 0.46 };
 class Survey {
   // q: how far apart its squares lie. A metre will do for the worker; tests look twice as closely
   constructor(F, q = 1) {
+    this.sv = F.rev > 2 ? SV3 : SV;
     const L = F.L, c = L.cells[F.cell], poly = Lay.poly(L, c), B = 5; // and a few steps into the neighbours' land
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const p of poly) (x0 = min(x0, p[0])), (z0 = min(z0, p[1])), (x1 = max(x1, p[0])), (z1 = max(z1, p[1]));
@@ -21,6 +24,7 @@ class Survey {
     }
     this.cellOf = [];
     this.runs = [];
+    this.held = [];
     this.deckOf = [];
     for (const q of F.decks) this.lay(q.o);
     this.heads();
@@ -34,7 +38,7 @@ class Survey {
   // a floor over the squares it covers
   lay(o) {
     const st = 0.45 * this.q, seen = new Set(), low = !!o.steps, me = (this.decks = (this.decks || 0) + 1);
-    let dir = null; // which way it runs, if it is a way
+    let dir = null, mid = 0; // which way it runs, if it is a way; whether a railing keeps one on it here, away from both its ends
     const put = (x, z, y) => {
       const c = this.cell(x, z);
       if (c < 0 || seen.has(c)) return;
@@ -43,6 +47,7 @@ class Survey {
       this.next[c] = this.y.length;
       this.cellOf.push(c);
       this.runs.push(dir);
+      this.held.push(mid);
       this.deckOf.push(me);
       if (low) this.stair = (this.stair || new Set()).add(this.y.length);
       this.y.push(y);
@@ -51,12 +56,15 @@ class Survey {
     const sag = o.t !== 'strip' || o.steps ? 0 : o.sag === undefined ? (o.kind === 'rope' ? 0.055 : 0) : o.sag;
     let L = 0, run = 0;
     if (sag) for (let i = 1; i < o.p.length; i++) L += hypot(o.p[i][0] - o.p[i - 1][0], o.p[i][1] - o.p[i - 1][1]);
+    let whole = 0, gone = 0;
+    if (o.t === 'strip' && o.rail && this.F.rev > 2) for (let i = 1; i < o.p.length; i++) whole += hypot(o.p[i][0] - o.p[i - 1][0], o.p[i][1] - o.p[i - 1][1]);
     if (o.t === 'strip')
       for (let i = 1; i < o.p.length; i++) {
         const a = o.p[i - 1], b = o.p[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l;
         dir = [u, v];
-        for (let s = 0; s <= l; s += st) for (let t = -a[3]; t <= a[3]; t += st) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l - (sag ? 4 * sag * (run + s) * (1 - (run + s) / L) : 0));
+        for (let s = 0; s <= l; s += st, mid = gone + s > 1.5 && gone + s < whole - 1.5 ? 1 : 0) for (let t = -a[3]; t <= a[3]; t += st) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l - (sag ? 4 * sag * (run + s) * (1 - (run + s) / L) : 0));
         run += l;
+        gone += l;
       }
     else if (o.t === 'slab') {
       const w = o.r || hypot(o.w, o.d), co = cos(o.yaw || 0), si = sin(o.yaw || 0), H = o.hole ? (Array.isArray(o.hole[0]) ? o.hole : [o.hole]) : [];
@@ -67,8 +75,15 @@ class Survey {
       }
     }
   }
-  // where a floor hangs too low over another, nobody can stand on the lower one
+  // where a floor hangs too low over another, nobody can stand on the lower one. Nor where one of its feet is
   heads() {
+    for (const { o } of this.F.decks) for (const l of o.legs || []) {
+      const r = l[2] * 1.15 + 0.4, k = Math.ceil(r / this.q);
+      for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) {
+        const x = l[0] + i * this.q, z = l[1] + j * this.q, c = this.cell(x, z);
+        if (c >= 0 && hypot(i, j) * this.q < r) for (let n = c; n >= 0; n = this.next[n]) if (this.y[n] < o.y - 0.5) this.y[n] = NaN;
+      }
+    }
     for (let c = 0; c < this.N; c++) {
       if (this.next[c] < 0) continue;
       const l = [];
@@ -104,7 +119,7 @@ class Survey {
       const c = this.where(n), i = c % w, j = (c - i) / w, h = y[n];
       if (!(h > SV.sunk)) continue;
       for (let k = 0; k < 8; k++) {
-        const a = DX8[k], b = DZ8[k], up = (g === 1 ? SV.up : SV.fine) * g * (a && b ? 1.414 : 1);
+        const a = DX8[k], b = DZ8[k], up = (g === 1 ? this.sv.up : SV.fine) * g * (a && b ? 1.414 : 1);
         let u = i, v = j, from = h, at = -1, step = false;
         for (let s = 0; s < 7 / g; s++) {
           u += a;
@@ -112,15 +127,25 @@ class Survey {
           if (u < 0 || v < 0 || u >= w || v >= d) break;
           const q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
           if (q < 0) break;
-          if (g === 1 && !s && n < N && q < N && y[q] > h + SV.land * (a && b ? 1.414 : 1)) break; // bare ground is rougher than its plan
+          if (g === 1 && !s && n < N && q < N && y[q] > h + this.sv.land * (a && b ? 1.414 : 1)) break; // bare ground is rougher than its plan
+          // a railing lets nobody through, neither on nor off
+          if (g === 1 && !s && (n < N ? 0 : this.held[n - N]) + (q < N ? 0 : this.held[q - N]) && (n < N || q < N || this.deckOf[n - N] !== this.deckOf[q - N])) {
+            const r = (n >= N && this.held[n - N] ? this.runs[n - N] : this.runs[q - N]) || [0, 0];
+            if (abs(a * r[0] + b * r[1]) < (a && b ? 1.06 : 0.75)) break;
+          }
           at = q;
           if (s === 0 && y[q] >= h - up) {
             // up on to a stair one comes by its foot. From the side its flank is in the way
             const run = g === 1 && y[q] > h + 0.5 && q >= N && (n < N || this.deckOf[q - N] !== this.deckOf[n - N]) ? this.runs[q - N] : null;
             if (run && abs(a * run[0] + b * run[1]) < (a && b ? 1.06 : 0.75)) at = -1;
+            // and nobody steps up to the edge of a floor that lies higher than a step
+            else if (g === 1 && this.F.rev > 2 && n < N !== q < N && abs(y[q] - h) > 0.42) {
+              const [f, e, l] = n < N ? [q, 1, h] : [n, -1, y[q]];
+              if (abs(this.edge(f, a * e, b * e) - l) > 0.42) y[q] > h ? (at = -1) : (step = true);
+            }
             // half way there may be a step that a metre does not show: up it one cannot go, and down it is a fall
             else if (g === 1 && abs(y[q] - h) > 0.48 && n < N && q < N) {
-              const m = this.P.land(this.x0 + i + a / 2, this.z0 + j + b / 2), lim = SV.half * (a && b ? 1.35 : 1), r = max(abs(m - h), abs(y[q] - m));
+              const m = this.P.land(this.x0 + i + a / 2, this.z0 + j + b / 2), lim = this.sv.half * (a && b ? 1.35 : 1), r = max(abs(m - h), abs(y[q] - m));
               if (r > lim || (y[q] > h && !(this.climbs(n) && this.climbs(q)))) {
                 if (y[q] > h) at = -1;
                 else step = true;
@@ -139,6 +164,12 @@ class Survey {
     }
     if (g === 1) this.narrow();
   }
+  // how high a floor is half a step before one of its squares, seen from where it goes on by [a, b]: a way that climbs comes out higher or lower than its last square
+  edge(n, a, b) {
+    const c = this.where(n), i = (c % this.w) + a, j = Math.floor(c / this.w) + b;
+    if (i >= 0 && j >= 0 && i < this.w && j < this.d) for (let m = this.next[j * this.w + i]; m >= 0; m = this.next[m]) if (this.deckOf[m - this.N] === this.deckOf[n - this.N]) return this.y[n] + (this.y[n] - this.y[m]) * 0.5;
+    return this.y[n];
+  }
   // A steep bit that lets one through at a single square, and not at the next to either side, is luck: on the ground that is built from this plan it may be shut
   narrow() {
     const { y, w, N, to, fall } = this, out = [];
@@ -155,7 +186,7 @@ class Survey {
     const G = this.G || (this.G = new Int8Array(this.N));
     if (!G[n]) {
       const i = n % this.w, x = this.x0 + i * this.q, z = this.z0 + ((n - i) / this.w) * this.q, h = this.y[n], P = this.P, q = 0.46;
-      G[n] = hypot(max(P.land(x + q, z) - h, P.land(x - q, z) - h, 0), max(P.land(x, z + q) - h, P.land(x, z - q) - h, 0)) < SV.lean ? 1 : -1;
+      G[n] = hypot(max(P.land(x + q, z) - h, P.land(x - q, z) - h, 0), max(P.land(x, z + q) - h, P.land(x, z - q) - h, 0)) < this.sv.lean ? 1 : -1;
     }
     return G[n] > 0;
   }
@@ -186,6 +217,10 @@ class Survey {
       }
     }
     return n;
+  }
+  // the square where one stands in a place, or at a gate. Where a trunk goes up through its middle that is beside the trunk
+  of(e) {
+    return this.near(e.x + (e.trunk ? e.trunk + 1.3 : 0), e.z, e.y);
   }
   near(x, z, h) {
     const c = this.cell(x, z), n = c < 0 ? -1 : this.under(c, h + 1.2);
@@ -246,7 +281,7 @@ class Survey {
   }
   // the whole of it: what cannot be reached on foot (cut: on the main road; lost: beside it), and what cannot be left (traps)
   judge() {
-    const F = this.F, { y, w, N, to, fall, S, rim } = this, M = y.length, gate = e => this.near(e.x, e.z, e.y), all = F.ports.concat(F.places.filter(p => p.r)),
+    const F = this.F, { y, w, N, to, fall, S, rim } = this, M = y.length, gate = e => this.of(e), all = F.ports.concat(F.places.filter(p => p.r)),
       s = gate(F.gate), foot = this.flood([s], 0), any = this.flood([s], SV.most), home = this.flood([s], SV.safe, true), rash = this.flood([s], SV.brave, true),
       out = { cut: [], lost: [], traps: [], foot, any, home };
     for (const e of all) {
@@ -310,10 +345,10 @@ Object.assign(Form.prototype, {
       const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [V.sink(t), 1.25]);
       let leap = 0;
       for (const e of J.cut.concat(J.lost)) {
-        const n = V.near(e.x, e.z, e.y);
+        const n = V.of(e);
         if (n < 0) continue;
         // one small place in a form may ask for a brave leap down to it. Whatever else is there can be walked to
-        if (!e.port && e.main === undefined && J.home[n] && e.r < 7 && !leap && (J.bold = J.bold || V.flood([V.near(F.gate.x, F.gate.z, F.gate.y)], SV.brave))[n]) {
+        if (!e.port && e.main === undefined && e.hold === undefined && J.home[n] && e.r < 7 && !leap && (J.bold = J.bold || V.flood([V.near(F.gate.x, F.gate.z, F.gate.y)], SV.brave))[n]) {
           leap++;
           continue;
         }

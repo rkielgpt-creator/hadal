@@ -1,5 +1,20 @@
 # Hadal
 
+## 0.11 (28 December 2026)
+
+- Mended: the game became choppy after a while and ran well again as soon as you read or picked up something. Two faults kept it slow after a few heavy seconds. It now gets out of that by itself.
+- When a phone needs relief, the picture becomes a little softer for a moment instead of dropping to half the pictures. You will hardly see it. Settings, Picture, Hold decides what comes first.
+- Still choppy? Pause, then tap "Runs badly? Copy a report" at the bottom, and paste it to us. Nothing is sent by itself.
+- Blades cut now. A blow opens the body it lands on: a real trough with lips, fat and meat, a piece hewn out, a hand that hangs by a strip, a limb that comes off where the edge went. Coats and robes open too.
+- Mended: wounded foes flickered until they died, and fencers flashed white with every hit.
+- What lies on the ground is easier to know from afar: every kind has its own light, shape and sound, and it comes to your hand.
+- The Shoal is open country as well. Beyond the first level the land begins at once, with a road through the ribs of a leviathan.
+- Ten new landscapes, a different handful in every descent, among them the Brine Mirrors, the Thousand Doors, the Tethered Orchard and the Black Dunes.
+- Travel by the chart: tap any beacon you have lit, and you stand beside it.
+- New to meet: the Cork Saviour, who hangs over gulfs and hauls people in; the Vigil, a flood of candles set out for the dead; the Shroud Topman, a dead sailor who wants to go up; and the Chapel of Ease, carried on the shoulders of twelve.
+- Ondrel arrives anew. The hall is silent when you step in. Look up.
+- Every creature knows four or more new moves, the great ones more, and they choose them by what you do. Foes have a life before they notice you: they patrol, keep watch and lie in wait.
+
 ## 0.10.3 (28 December 2026)
 
 - Mended: glowing things flickered wildly whenever a foe was wounded (on the Low picture level).
