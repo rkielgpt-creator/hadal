@@ -75,7 +75,9 @@ for (const s of list) {
       }
       return false;
     })) continue;
-    expected.push(inst.first + i + '-' + (s.mesh.k2 && hypot(b[k] - mid[0], b[k + 2] - mid[2]) - r > 17 ? 1 : 0));
+    // what is large, or strays far from its fine shape, throws its shadow in full
+    const slight = s.mesh.err ? inst.size[i] < 0.05 / s.mesh.err[0] : r < 5;
+    expected.push(inst.first + i + '-' + (s.mesh.k2 && slight && hypot(b[k] - mid[0], b[k + 2] - mid[2]) - r > 17 ? 1 : 0));
   }
 }
 Mesh.prototype.draw = function (vao, n, lod) {

@@ -39,7 +39,7 @@
     terrain: {
       floor: { amp: 0.06, freq: 0.08, wet: 0.42 },
       wall: { rough: 0.5 },
-      mat: 44, matScale: 0.3, rock: 'salt',
+      mat: 44, matScale: 0.3, rock: 'salt', tread: 'reef',
       coat: { m: 'shingle', s: 0.8, much: 0.12, drift: 1, hues: [['#7c8a92', 0.3], ['#b4bcc0', 0.25], ['#e4d2cc', 0.2], ['#fbfaf6', 0.12]] },
       tint: { floor: ['#aeb4b8', '#efebe4'], wet: '#7f939f', rock: ['#8f9aa2', '#e4e0da'], growth: '#d8aea4' },
     },

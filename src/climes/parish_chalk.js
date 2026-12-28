@@ -41,7 +41,7 @@
     terrain: {
       floor: { amp: 0.14, freq: 0.1, wet: 0.12 },
       wall: { rough: 0.75 },
-      mat: 36, matScale: 0.4, rock: 'plaster',
+      mat: 36, matScale: 0.4, rock: 'plaster', tread: 'stone',
       coat: { m: 'shingle', s: 0.75, much: 0.3, drift: 1, hues: [['#1d2024', 0.35], ['#7d7f72', 0.6], ['#b8b5a4', 0.7], ['#e2ded0', 0.7]] },
       tint: { floor: ['#6f7a4a', '#c9c5b0'], wet: '#5b6353', rock: ['#a8a596', '#ece8da'], growth: '#6c7d48' },
     },
