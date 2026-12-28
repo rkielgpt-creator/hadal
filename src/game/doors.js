@@ -24,8 +24,21 @@ Object.assign(G, {
   stepCurtains(dt) {
     for (const c of this.curtains) {
       c.k = damp(c.k, c.closed ? 1 : 0, c.closed ? 5 : 1.6, dt);
-      c.s.a = c.k;
+      c.s.a = c.k * this.parted(c, dt);
     }
+  },
+  // Nobody watches a fight through falling water: a curtain that has come to stand between the eye and him, or right before the lens, thins out until the eye is on his side. (Not in a scene: whoever stages one knows what he wants to show.)
+  // c: { p, nx, nz, w }. → how much of it is there, 0 to 1
+  parted(c, dt) {
+    const e = this.lastCam && this.lastCam.pos, q = this.player.pos;
+    let on = 1;
+    if (e && !this.player.dead && !this.cine) {
+      const a = (e[0] - c.p[0]) * c.nx + (e[2] - c.p[2]) * c.nz, b = (q[0] - c.p[0]) * c.nx + (q[2] - c.p[2]) * c.nz,
+        side = (x, z) => abs((x - c.p[0]) * c.nz - (z - c.p[2]) * c.nx), t = a * b < 0 ? a / (a - b) : 1;
+      if (a * b < 0 && side(lerp(e[0], q[0], t), lerp(e[2], q[2], t)) < c.w + 1.5) on = 0.06;
+      if (side(e[0], e[2]) < c.w + 1.5) on = min(on, smooth(0.3, 1.6, abs(a)));
+    }
+    return (c.on = damp(c.on === undefined ? 1 : c.on, on, on < (c.on ?? 1) ? 16 : 3, dt));
   },
   // keeps a body of radius r out of beacons, and on its own side of whatever is closed; World.collide asks
   bar(x, z, r, y = World.ref) {
