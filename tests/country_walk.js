@@ -214,14 +214,17 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
       V.P = { land: (x, z) => World.land(x, z) };
       V.G = null;
       V.links();
-      const J = V.judge(), S = map(V), open_ = n => (S.shut[n] === 1 ? nearest(V, S, (([x, z, y]) => ({ x, z, y }))(V.spot(n))) : n), extra = (V.extra = (V.extra || []).filter((_, i) => i % 2 === 0).flatMap(([a, b]) => {
-        // one takes a ladder from wherever one stands close enough to it, not from within it
-        const [lo, hi] = V.y[a] < V.y[b] ? [a, b] : [b, a], by = (n, dy) => {
-          const [x, z, y] = V.spot(n), l = [];
-          for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let m = V.cell(x + i * V.q, z + j * V.q); m >= 0; m = V.next[m]) if (S.shut[m] !== 1 && hypot(i, j) * V.q < 1.15 && abs(V.y[m] - y) < dy) l.push([hypot(i, j), m]);
+      const J = V.judge(), S = map(V), open_ = n => (S.shut[n] === 1 ? nearest(V, S, (([x, z, y]) => ({ x, z, y }))(V.spot(n))) : n), extra = (V.extra = Climbs.ladders.flatMap(L => {
+        // the ladders that were really built, taken from wherever the game offers them
+        const by = (x, z, y, r) => {
+          const l = [], k = Math.ceil(r / V.q), c = V.cell(x, z);
+          if (c >= 0) for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) for (let m = V.cell(x + i * V.q, z + j * V.q); m >= 0; m = V.next[m]) {
+            const [X, Z, Y] = V.spot(m), d = hypot(X - x, Z - z);
+            if (d < r && abs(Y - y) < 1.05 && S.shut[m] !== 1) l.push([d, m]);
+          }
           return l.sort((p, q) => p[0] - q[0]).map(q => q[1]);
-        }, F0 = by(lo, 1.3), T0 = by(hi, 0.8);
-        if (!F0.length || !T0.length) return ENV.WHY > 1 && console.log('shut ladder end', F.rec.k, F.cell, V.spot(lo).map(v => v.toFixed(1)).join(), F0.length, V.spot(hi).map(v => v.toFixed(1)).join(), T0.length), [];
+        }, F0 = by(...Climbs.line(L, L.y0, 0.4), L.y0, 1.15), T0 = by(L.x + sin(L.yaw) * (L.in + 0.15), L.z + cos(L.yaw) * (L.in + 0.15), L.y1, 1.25);
+        if (!F0.length || !T0.length) return ENV.WHY > 1 && polyD(V.poly, L.x, L.z) < 0 && console.log('shut ladder end', F.rec.k, F.cell, [L.x, L.z, L.y0, L.y1].map(v => v.toFixed(1)).join(), F0.length, T0.length), [];
         return F0.map(n => [n, T0[0]]).concat(T0.flatMap(n => F0.map(m => [n, m])));
       })), _ = [['leads', 0, 1], ['lead', 1, 0]].forEach(([k, i, j]) => extra.reduce((M, e) => M.set(e[i], (M.get(e[i]) || []).concat(e[j])), (V[k] = new Map()))), gate = nearest(V, S, F.gate), R0 = new Chance(F.rec.s), any = [], ladder = new Set(extra.map(e => key(...e)));
       let home = gate < 0 ? null : field(V, gate, S), stroll = gate < 0 ? null : field(V, gate, S, 0.85);
