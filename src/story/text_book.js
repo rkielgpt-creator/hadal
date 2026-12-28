@@ -251,6 +251,19 @@ const WICK_BOOK = {
       ],
     },
     {
+      id: 'chapel',
+      name: 'Chapel of Ease',
+      know: 'seen.chapel',
+      text: [
+        [
+          'It was built for people who lived too far away to walk to church. When the water came, they got underneath and lifted it onto their shoulders, and others climbed on top of them to lift it higher. A clerk stood at the front and knocked on the boards: once to stop, twice to go on. He never told them they could put it down.',
+        ],
+        [
+          'How to fight it: when a leg lifts off the ground, get away from it. Break two legs and the whole thing comes down. Or go up. There’s a ladder on each side of the porch, and your anchor will pull you there too. Deal with the clerk first. Then knock on the door, three times.',
+        ],
+      ],
+    },
+    {
       id: 'mourner',
       name: 'Stilt Mourner',
       know: 'seen.mourner',

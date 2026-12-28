@@ -2,7 +2,7 @@
 const check = (v, what) => { if (!v) throw Error(what); };
 await boot();
 Work.ms = 80;
-await Promise.all(['hero', 'abbess', 'foe_hermit', 'foe_hollow', 'foe_chorister', 'foe_ebb', 'foe_mourner', 'foe_sisters', 'foe_gleaner', 'foe_hound', 'foe_widow', 'foe_penitent', 'foe_fencer', 'foe_caulker', 'foe_buoyman', 'foe_vigil', 'foe_topman', 'foe_tamsin', 'foe_casting']
+await Promise.all(['hero', 'abbess', 'foe_hermit', 'foe_hollow', 'foe_chorister', 'foe_ebb', 'foe_mourner', 'foe_sisters', 'foe_gleaner', 'foe_hound', 'foe_widow', 'foe_penitent', 'foe_fencer', 'foe_caulker', 'foe_buoyman', 'foe_vigil', 'foe_topman', 'foe_chapel', 'foe_tamsin', 'foe_casting']
   .map(name => Assets.load(name, { now: true })));
 const row = MAXROW - 1, base = row * MAXB * 12;
 check(!R.rowUsed[row], 'expected spare row');

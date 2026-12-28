@@ -1,4 +1,5 @@
 // The Quill Meadows: sea pens as high as masts, and what the scriveners left who came here to cut them
+import { stone, weathered } from './_stone.mjs';
 import { TAU, V, Group, L_, PI, ball, boulder, clamp, cos, fbm, hash, hex, join, lathe, lerp, make, max, min, mixc, noise, pack, pow, ramp3, sheet, sheetOn, shifted, sin, smooth, spine, stem, vane } from './_clime.mjs';
 import { bar, limb, ring, rope } from '../sdf.mjs';
 import { timber, wood, block, turned } from './_laid.mjs';
@@ -34,9 +35,10 @@ M.pen_bulbs = () => make(new Group(Array.from({ length: 7 }, (_, i) => {
   return [lathe([x, -0.1, z], [[0.16 * k, 0], [0.27 * k, 0.22 * k], [0.24 * k, 0.52 * k], [0.1 * k, 0.78 * k]], 0.09 * k, { k: 0.05, paint: { c: ROSE, rough: 0.36, soft: 0.5, lay: L_.FLESH, scl: 3, amp: 0.02, bump: (p, y, q) => 0.02 * sin(y * 60 + sin(p * 9 + q * 7) * 1.5), tone: (p, y) => 0.55 + 0.7 * smooth(0, 0.5, y) } }), ball([x, 0.72 * k, z], [0.1 * k, 0.09 * k, 0.1 * k], { k: 0.05, paint: { c: CYAN, rough: 0.3, glow: 0.8, soft: 0.6, lay: L_.MEMBRANE, scl: 3 } })];
 })), { h: 0.03, tris: 900, tris2: 220, ao: 0.4 });
 // stones the current has polished, veined like the shell of a mussel
-const SLATE = { base: [0.27, 0.24, 0.34], pale: [0.52, 0.47, 0.6], top: [0.3, 0.2, 0.36], red: 0.7, gold: 0, rust: 0.1, low: 0.4, cover: L_.SAND };
-M.pen_rock = () => boulder([1.5, 0.95, 1.1], { s: 5, tris: 900, h: 0.075, bed: 0.34, worn: 0.16, chip: 0.7, paint: SLATE });
-M.pen_rockb = () => boulder([0.9, 1.5, 0.8], { s: 9, tris: 800, h: 0.07, bed: 0.5, worn: 0.14, chip: 0.5, paint: SLATE });
+const SLATE = { base: [0.33, 0.33, 0.38], pale: [0.58, 0.58, 0.64], dark: [0.1, 0.1, 0.14], damp: [0.19, 0.19, 0.25], fresh: [0.46, 0.46, 0.52], soil: [0.26, 0.24, 0.31], bed: 0.3, ledge: 0.1, cover: { much: 0.42, thick: 0.1, c: [[0.3, 0.24, 0.36], [0.56, 0.49, 0.62]], lay: L_.WOOL, fringe: { n: 22, blades: 3, len: [0.12, 0.32], wide: 0.05, stand: 0.95, hang: 0.05, round: 1, c: [[0.3, 0.2, 0.42], [0.45, 0.86, 0.95]], gleam: 0.35, lay: L_.MEMBRANE } } };
+M.pen_rock = () => stone([1.45, 0.95, 1.1], { ...SLATE, s: 5 });
+M.pen_rockb = () => stone([0.95, 1.5, 0.85], { ...SLATE, s: 9, bed: 0.42 });
+M.pen_tor = () => stone([2.7, 2.3, 1.9], { ...SLATE, s: 23, tris: 2100, masses: 5, tall: 1, breaks: 3, bed: 0.55, ledge: 0.17, joint: 1.5, cover: { ...SLATE.cover, thick: 0.16, fringe: { ...SLATE.cover.fringe, n: 30, len: [0.2, 0.6], wide: 0.09 } } });
 // ───── the scriveners
 const SHAFT = (x0, y0, z0, x1, y1, z1, s) => { const f = spine(v => [lerp(x0, x1, v), lerp(y0, y1, v), lerp(z0, z1, v) + 0.03 * sin(v * 3 + s)]); return [stem(f, v => 0.016 * (1 - 0.6 * v), () => ({ c: IVORY, rough: 0.4, lay: L_.IVORY, scl: 3 }), { sides: 4, rows: 3 }), vane(f, { n: 6, from: 0.4, len: v => 0.13 * pow(sin(PI * clamp(v * 0.8 + 0.12)), 0.6), over: 2.2, s, nu: 2, nv: 1, free: 0.02, hue: (v, u) => ramp3(hex('#4a3a58'), hex('#a58fb4'), IVORY, u), glow: () => 0.05 })]; };
 // a frame of poles with cut quills hung up to dry, heads down
@@ -66,4 +68,4 @@ M.pen_lamp = () => join(make(new Group([limb([0, -0.12, 0], [0, 0.42, 0], [[0, 0
   shifted(turned([[1.6, 0.001], [1.6, 0.085], [1.68, 0.115], [1.8, 0.085], [1.88, 0.03], [1.94, 0.034]], 10, ([x, y]) => ({ c: y < 1.85 ? CYAN : [0.5, 0.45, 0.5], rough: 0.15, glow: y < 1.84 ? 1 : 0, lay: L_.GLASS, scl: 2 })), [0.74, 0, 0]));
 // the queen of the meadow. She is seen from the edge of the forest, and all the others lean towards her
 M.pen_queen = () => join(pen({ h: 35, wide: 6.6, n: 34, bow: 0.15, side: 0.03, s: 61, foot: 0.85, nu: 6, rows: 22, free: 0.12, from: 0.24 }), [[2.6, 0.8, 11, 2.5, 1.6], [-2.4, 1.2, 9, 2.1, -1.2], [0.8, -2.6, 8, 1.9, 2.8], [-1.6, -2.1, 6.2, 1.5, -2.4]].map(([x, z, h, w, a], i) => pen({ h, wide: w, n: 15, s: 64 + i, foot: 0.24, at: [x, 0, z], yaw: a, nu: 3, bow: 0.3, tone: i & 1, rows: 10 })));
-export default pack(M, { pen_queen: 70, pen_mother: 34, pen_grey: 30, pen_arch: 26, pen_tall: 18, pen_tallb: 16, pen_trio: 14, pen_bulbs: 9, pen_rock: 13, pen_rockb: 13, pen_rack: 11, pen_pages: 13, pen_desk: 11, pen_well: 11, pen_lamp: 13, pen_slate: 9 });
+export default pack(M, { pen_tor: 26, pen_queen: 70, pen_mother: 34, pen_grey: 30, pen_arch: 26, pen_tall: 18, pen_tallb: 16, pen_trio: 14, pen_bulbs: 9, pen_rock: 13, pen_rockb: 13, pen_rack: 11, pen_pages: 13, pen_desk: 11, pen_well: 11, pen_lamp: 13, pen_slate: 9 });
