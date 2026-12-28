@@ -94,11 +94,11 @@ class Country {
       P = this.lay.ties.filter(t => t.pass && (t.a === c || t.b === c)), ys = P.map(t => t.y),
       q = { y: cell.y, lo: min(...ys), hi: max(...ys), ports: P.length, road: cell.road, mains: cell.slots ? cell.slots[1] : 0, last: cell.road >= 0 && cell.slots[0] + cell.slots[1] === this.slots.length },
       beside = new Set(this.lay.ties.filter(t => t.a === c || t.b === c).map(t => this.at_[t.a === c ? t.b : t.a]).filter(f => f).map(f => f.rec.k)),
-      n = this.forms.map(f => f.rec.k), lately = this.lately || [];
+      n = this.forms.map(f => f.rec.k), lately = this.lately || [], likes = (cell.clime && typeof Climes !== 'undefined' && Climes.of(cell.clime) || {}).forms || {};
     return R0.weigh(Object.keys(Forms.defs), k => {
       const d = Forms.defs[k], w = T[k] === undefined ? (d.region && d.region !== this.id ? 0 : d.weight === undefined ? 1 : d.weight) : T[k], fit = d.fits ? d.fits(q) : 1;
       if (q.last !== !!d.last || (c === 0) !== !!d.first) return 0;
-      return w * max(fit, no[k] === undefined && Object.keys(no).length > 2 ? 0.1 : 0) * (beside.has(k) ? 0.02 : 1) / (1 + 4 * (no[k] || 0)) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
+      return w * (likes[k] === undefined ? 1 : likes[k]) * max(fit, no[k] === undefined && Object.keys(no).length > 2 ? 0.1 : 0) * (beside.has(k) ? 0.02 : 1) / (1 + 4 * (no[k] || 0)) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
     });
   }
   // its places become nodes

@@ -38,9 +38,20 @@ class Form {
     this.fresh = !rec.p;
     this.rev = rec.v || 1; // the rules it was laid out by: a country that somebody has begun keeps its own
     this.def.plan(this);
+    this.clime();
     if (this.fresh && !this.places.length) throw new Error('form: nothing found room');
     this.settle();
     if (!slow) for (const _ of this.route());
+  }
+  // what the clime of this piece of country adds to its land (climes.js): dunes, pans, pillars, great pieces. It has dice of its own, so nothing that comes after
+  // it falls differently, and places, roads and borders keep their height by themselves
+  clime() {
+    const id = this.L.cells[this.cell].clime, C = id && typeof Climes !== 'undefined' && Climes.of(id);
+    if (!C || !C.relief) return;
+    const R = this.R;
+    this.R = new Chance(gmix(this.rec.s, 1778));
+    C.relief(this, this.R);
+    this.R = R;
   }
   // ───── its own space and the world
   world(x, z) {
