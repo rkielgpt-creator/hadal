@@ -18,6 +18,8 @@ const SEC_OWN = {
   rope: { rope: 1, skin: 1, flesh: 1 },
 };
 const SEC_FLESH = { skin: 1, flesh: 1, tar: 1, wax: 1 };
+// one row of a frayed edge (fringe)
+const FR_O = [0, 0, 0], FR_N = [0, 0, 0], FR_G = [0, 0, 0];
 const SEC_FRAY = { cloth: 1, leather: 2, rope: 3 }; // what ends in threads when it is parted, and how the shader draws them
 const Section = {
   none: null, // what is bound when nothing is cut
@@ -1684,14 +1686,24 @@ const Section = {
         row = e => {
           const v0 = E.v[a * 5 + at + e],
             p0 = this.spot(S, a, e),
-            O = vadd(vmul(U, X[a * 8 + 6]), vmul(V, X[a * 8 + 7])),
+            O = FR_O,
+            N = FR_N,
             w = Math.sin(along * 47) * 0.45 + Math.sin(along * 131 + 2) * 0.35,
             long = len * (0.72 + 0.28 * Math.sin(along * 71 + l.x * 90) + 0.2 * Math.sin(along * 193)),
             q = [];
+          for (let c = 0; c < 3; c++) {
+            O[c] = U[c] * X[a * 8 + 6] + V[c] * X[a * 8 + 7];
+            N[c] = O[c] + n[c] * (sg * 0.15);
+          }
+          vnormTo(N, N);
           for (let r = 0; r < 3; r++) {
             const t = r / 2,
-              g = vadd(vadd(vmul(n, sg * long * t), vmul(O, long * t * (w * t - (r ? 0.12 : 0)))), vmul(dn, long * 0.55 * t * t)),
-              v = M.twin(v0, vadd(p0, g), vnorm(vadd(O, vmul(n, sg * 0.15))));
+              k1 = sg * long * t,
+              k2 = long * t * (w * t - (r ? 0.12 : 0)),
+              k3 = long * 0.55 * t * t,
+              g = FR_G;
+            for (let c = 0; c < 3; c++) g[c] = p0[c] + (n[c] * k1 + O[c] * k2 + dn[c] * k3);
+            const v = M.twin(v0, g, N);
             this.mark(M, v, (along % 4) / 4, t, 2, lk / 16);
             q.push(v);
           }
