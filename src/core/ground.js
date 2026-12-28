@@ -87,6 +87,7 @@ Object.assign(R, {
       t.b.fan = [atan2(dx, dz), way > wide ? Math.asin(wide / way) : PI * (1 - (0.5 * way) / wide)];
     }
     this.tiles.set(t.key, t);
+    this.tileL = [...this.tiles.values()];
     if (!t.b) this.shadowsChanged(0.35);
     else if (t.b.cap > 1) t.b.sh = 1; // its shadows follow once enough of it stands
     return t;
@@ -104,8 +105,10 @@ Object.assign(R, {
   stood(p) {
     let k = 1;
     if (!this.becoming) return k; // (asked for every flame, lamp and prop in every picture)
-    for (const t of this.tiles.values()) {
-      const b = t.b;
+    const L = this.tileL;
+    for (let i = 0; i < L.length; i++) {
+      const t = L[i],
+        b = t.b;
       if (!b || b.out || dist2(p, t.c) > t.rad) continue;
       k = min(k, b.cap < 1 ? 0 : sat((b.r - hyp(p[0] - b.x, p[2] - b.z) - max(p[1], 0) * 0.35 - b.band * 0.8) / 2.5));
     }
@@ -134,6 +137,7 @@ Object.assign(R, {
     const t = this.tiles.get(key);
     if (!t) return;
     this.tiles.delete(key);
+    this.tileL = [...this.tiles.values()];
     // The shadow queue can span several frames and still reference this tile.
     if (this.sea) this.sea.job = null;
     for (const s of t.statics) this.freeGrains(s);
@@ -209,14 +213,20 @@ Object.assign(R, {
       b.k = on ? min(1, b.k + dt / 1.5) : b.k - dt / 3;
       if (b.k <= 0 && !on) B.delete(k);
     }
-    const e = this.cam ? this.cam.pos : [0, 0, 0];
-    this.nearBanks = [...B.values()]
-      .filter(b => b.k > 0.01)
-      .map(b => [hyp(b.s[0] - e[0], b.s[1] - e[2]) - b.s[2], b])
-      .filter(a => a[0] < 46)
-      .sort((a, b) => a[0] - b[0])
-      .slice(0, 3)
-      .map(a => a[1]);
+    // the nearest three of them
+    const L = this.nearBanks || (this.nearBanks = []),
+      eye = this.cam && this.cam.pos;
+    L.length = 0;
+    if (B.size)
+      for (const b of B.values()) {
+        if (!(b.k > 0.01)) continue;
+        b.off = hyp(b.s[0] - (eye ? eye[0] : 0), b.s[1] - (eye ? eye[2] : 0)) - b.s[2];
+        if (b.off >= 46) continue;
+        let i = L.length;
+        while (i > 0 && L[i - 1].off > b.off) i--;
+        if (i < 3) L.splice(i, 0, b);
+        if (L.length > 3) L.length = 3;
+      }
   },
   // the front runs over water as a ring of small rises, and every wick it passes catches
   wake(b, dt) {
@@ -709,9 +719,10 @@ Object.assign(R, {
     const O = GROUND_ORDER;
     let two = false; // are both sides of what is drawn now shown?
     for (let i = 0; i < O.length; i++) {
-      const l = G.get(pre + O[i]);
+      const name = PASS[pre][O[i]],
+        l = G.get(name);
       if (!l || !l.length) continue;
-      const p = use(this.P[pre + O[i]]);
+      const p = use(this.P[name]);
       if (p.u.uOwn) p.set('uOwn', 1);
       // The kind that comes nearest goes first, so that what it hides is never shaded: phones do not sort that out by themselves.
       // Within a kind the order stays, which keeps neighbours together for Batches.
