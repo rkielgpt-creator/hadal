@@ -86,8 +86,8 @@ for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + 
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
 // every program in the source must be in that list at all. This does not hang on what a run happens to meet. Never drawn with in play on a phone: the glow and the smoothing of the
-// other levels (up, taa, fxaa, ao), and the sharpening, which draws the title already
-const NOT_IN_PLAY = ['up', 'taa', 'fxaa', 'keen', 'ao'];
+// other levels (up, taa, fxaa, ao), the sharpening, which draws the title already, and the question about pressed pictures, which is put behind the loading page
+const NOT_IN_PLAY = ['up', 'taa', 'fxaa', 'keen', 'ao', 'asked'];
 if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
   const names = new Set(), walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(e.name)) for (const m of fs.readFileSync(f, 'utf8').matchAll(/new Program\(\s*'(\w+)'/g)) names.add(m[1]); } };
   walk(path.join(base, 'src'));
