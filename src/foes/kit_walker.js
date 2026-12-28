@@ -573,7 +573,7 @@ class Walker extends Creature {
     if (!F.step(dt, FLOOR)) return;
     World.ref = F.p[k + 1] - 0.3;
     // keep it inside the world. Limp, it slides over edges
-    const [x, z] = this.astray ? Flail.home(this, F.p[k], F.p[k + 2], 0.25, dt) : World.collide(F.p[k], F.p[k + 2], 0.25, undefined, undefined, World.ref, true),
+    const [x, z] = this.astray ? Flail.home(this, F.p[k], F.p[k + 2], 0.25, dt) : World.collide(F.p[k], F.p[k + 2], 0.25, undefined, undefined, World.ref, this.airs ? 2 : true),
       dx = x - F.p[k],
       dz = z - F.p[k + 2];
     if (dx || dz)

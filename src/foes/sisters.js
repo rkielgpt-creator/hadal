@@ -605,7 +605,7 @@ class Twolight extends Walker {
           d = dist2(this.pos, p.pos),
           k = (T.to - d) * (1 - exp(-13 * dt));
         if (T.to < 1 ? k < 0 : k > 0) {
-          const [x, z] = World.collide(p.pos[0] + sin(a) * k, p.pos[2] + cos(a) * k, p.r, -99, 999);
+          const [x, z] = World.collide(p.pos[0] + sin(a) * k, p.pos[2] + cos(a) * k, p.r, -1e9, 1e9);
           p.pos[0] = x;
           p.pos[2] = z;
         }

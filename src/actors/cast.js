@@ -244,7 +244,7 @@ class Cast {
     let [o, d] = at(this.len);
     for (let k = 0; k < 5; k++) {
       const tip = vmad(o, d, 1.3),
-        [cx, cz] = World.collide(tip[0], tip[2], 0.05, -1e4, 1e4, tip[1] - 0.35, true, 0.6);
+        [cx, cz] = World.collide(tip[0], tip[2], 0.05, -1e4, 1e4, tip[1] - 0.35, 2, 0.6);
       if (hypot(cx - tip[0], cz - tip[2]) < 0.05) break;
       if (k === 0 && !this.scrape) {
         this.scrape = 0.16;
@@ -541,7 +541,7 @@ class Cast {
       x = lerp(this.a[0], this.b[0], e),
       z = lerp(this.a[2], this.b[2], e),
       line = lerp(this.a[1], p.pos[1], e), // from another floor, or over a gulf, it hangs on the chain
-      [cx, cz] = f.ware ? [x, z] : World.collide(x, z, f.r, f.zMin || -1e4, f.zMax || 1e4, line, true), // nothing nudges a jar aside: it breaks
+      [cx, cz] = f.ware ? [x, z] : World.collide(x, z, f.r, f.zMin || -1e4, f.zMax || 1e4, line, 2), // nothing nudges a jar aside: it breaks
       floor_ = max(World.height(cx, cz, line), line - 0.35);
     if (f.dead || f.gone) {
       this.free();

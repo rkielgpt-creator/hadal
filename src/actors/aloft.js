@@ -23,8 +23,8 @@ Object.assign(Player.prototype, {
     // on the chain he goes where the chain takes him: a post on the way would throw him to its side and the chain back again
     if (this.cast.flying) return void ((this.floor = null), (this.was = [this.pos[0], 0, this.pos[2]]));
     if (this.climb) return this.climbing(dt);
-    const over = this.daring(dt), at = this.was || this.pos;
-    if (this.aloft) World.gentle = 0.02 + 3 * dt;
+    const over = this.aloft ? 2 : this.daring(dt), at = this.was || this.pos;
+    World.gentle = this.aloft ? 0.02 + 3 * dt : 0.04 + 9 * dt;
     let [nx, nz] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, G.zMin, G.zMax, this.pos[1], over, 1.75);
     World.gentle = 0;
     const c = this.clip,
@@ -73,7 +73,12 @@ Object.assign(Player.prototype, {
       if (dt > 0 && c && c.root) (this.v[0] = clamp((nx - at[0]) / dt, -7, 7)), (this.v[1] = clamp((nz - at[2]) / dt, -7, 7));
       this.fallOff(0);
     } else {
-      this.pos[1] = damp(this.pos[1], g, gap > 0 ? 15 : 17, dt);
+      // on a slope he goes up and down with it, only steps are taken softly
+      const rise = this.floor === null || this.floor === undefined ? 1 : g - this.floor;
+      const v = dt > 0 && abs(rise) < 0.24 ? rise / dt : 0;
+      this.gv = damp(this.gv || 0, clamp(v - clamp(v, -2.6, 2.6), -7, 7), 8, dt); // his legs take up the small dips
+      const y = damp(this.pos[1] + this.gv * dt, g, gap > 0 ? 15 : 17, dt);
+      this.pos[1] = this.gv > 0 ? min(y, max(g + 0.03, this.pos[1])) : max(y, min(g - 0.03, this.pos[1]));
       if (!over || this.sp < 0.5) this.keep(nx, g, nz);
     }
     this.floor = g;
