@@ -88,13 +88,20 @@ const Chase = {
     const l = k & 3, q = floor(k / 4), x = floor(q / 16384) - 8192, z = (q % 16384) - 8192, s = this.square(floor(x / 8), floor(z / 8));
     return { x, z, l, s, o: ((x & 7) * 8 + (z & 7)) * 4 + l, y: s.h[((x & 7) * 8 + (z & 7)) * 4 + l] };
   },
+  // Where one gets at him from. On a ladder that is its foot, and its head
+  spots() {
+    const p = G.player, L = p.climb && p.climb.L;
+    if (!L) return [p.pos];
+    const s = sin(L.yaw), c = cos(L.yaw);
+    return [[L.x - s * 0.7, L.y0, L.z - c * 0.7], [L.x + s * 0.9, L.y1, L.z + c * 0.9]];
+  },
   begin(p) {
-    const k = this.node(p);
-    if (k < 0) return;
+    const K = this.spots().map(q => this.node(q)).filter(k => k >= 0);
+    if (!K.length) return;
     // it need not look farther than those who ask
     const need = new Set();
     for (const [f, a] of this.asks) f.gone || f.dead || G.time - a[1] > 1.2 ? this.asks.delete(f) : need.add(a[0]);
-    this.job = { to: new Map([[k, [k, 0, 0]]]), Q: [[k]], c: 0, i: 0, at: p.slice(), need, end: this.FAR * 2 };
+    this.job = { to: new Map(K.map(k => [k, [k, 0, 0]])), Q: [K], c: 0, i: 0, at: p.slice(), need, end: this.FAR * 2 };
   },
   // looks at so many more squares. From each, back to those from which one could come here
   work(n) {
@@ -186,7 +193,7 @@ const Chase = {
     const m = f.trail_ || (f.trail_ = { t: random() * 0.2, way: null, none: 0 });
     if ((m.t -= dt) > 0) return m.way;
     m.t = 0.16;
-    if (dist2(f.pos, p) > 34 || this.straight(f.pos, p)) return (m.way = null);
+    if (dist2(f.pos, p) > 34 || this.spots().some(q => this.straight(f.pos, q))) return (m.way = null);
     this.asked = G.time;
     let k = this.node(f.pos);
     this.asks.set(f, [k, G.time]);
