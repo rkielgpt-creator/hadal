@@ -28,6 +28,7 @@ const Clime = {
     if (!l) {
       const b = (Regions.defs[region] || {}).look || {}, c = Climes.of(id);
       this.full.set(key, (l = { ...LOOK, airC: null, high: 0.42, ...b, ...(wide ? b.wide : null), ...(c ? c.look : null) }));
+      Key.set(l, Climes.ground(region, id).tint);
     }
     return l;
   },

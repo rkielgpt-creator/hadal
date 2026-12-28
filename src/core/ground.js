@@ -310,7 +310,28 @@ Object.assign(R, {
     t.d = d;
     return t;
   },
+  // how much of the sea overhead can be seen from here, 0 to 1, out of the box that the card has
+  skyAt(p) {
+    const o = this.skyBox;
+    if (!o) return 1;
+    const i = floor(((p[0] - o.lo[0]) / o.size[0]) * o.w), j = floor(((p[1] - o.lo[1]) / o.size[1]) * o.h), k = floor(((p[2] - o.lo[2]) / o.size[2]) * o.d);
+    return i < 0 || k < 0 || i >= o.w || k >= o.d ? 1 : o.data[i + o.w * (clamp(j, 0, o.h - 1) + o.h * k)] / 255;
+  },
+  // Eyes get used to the dark: under roofs and between high walls the picture opens by up to a third, and closes again in the open. Looked for where he stands and along the way he looks
+  adapt(focus, dt) {
+    const f = this.cam.fwd, q = this._ea || (this._ea = [0, 0, 0]), n = [0, 2, 5, 9, 14];
+    let s = 0;
+    for (let i = 0; i < 5; i++) {
+      q[0] = focus[0] + f[0] * n[i];
+      q[1] = focus[1] + 1.2;
+      q[2] = focus[2] + f[2] * n[i];
+      s += this.skyAt(q) * (i ? 0.15 : 0.4);
+    }
+    const to = 1 + 0.35 * (1 - smooth(0.15, 0.55, s));
+    this.eyes = dt > 0 ? damp(this.eyes, to, to > this.eyes ? 1.3 : 2.6, dt) : to;
+  },
   setSky(o) {
+    this.skyBox = o;
     if (this.vis2) this.endSky();
     const now = !this.skySet || o.now, t = this.windowTexture(o, now ? this.vis : this.spareVis);
     if (now) {
@@ -500,6 +521,7 @@ Object.assign(R, {
     if (this.vis2 && (this.visK += dt / 1.2) >= 1) this.endSky();
     if (this.hgt2 && (this.hgtK += dt / 1.2) >= 1) this.endGround();
     this.stepSea(focus, dt);
+    this.adapt(focus, dt);
   },
   // ───── the light of all small flames near the player, in one coarse box (one-metre cells). Cheap enough to make afresh whenever something changed
   GW: 48,

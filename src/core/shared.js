@@ -22,6 +22,7 @@ const Shared = {
     [['uPage', 3]],
     [['uRgC', 3]],
     [['uShT', 2]],
+    [['uAmbS', 3], ['uSeaK', 1]], // uSeaK: how bright the hanging sea itself is (Key in air.js)
     'uLow', 'uLev', 'uLev2', 'uCur',
     'mat4 uMS', 'mat4 uMS2', 'mat4 uMD', 'mat4 uRefM',
     'uPL[8]', 'uPC[8]', 'uRing[4]', 'uBall[16]', 'uBallR[16]', 'uvec4 uCast[8]',

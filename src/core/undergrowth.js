@@ -131,6 +131,7 @@ void main(){
  vec3 V=normalize(uEye-P);
  // its colour: root, middle, tip
  vec3 alb=D.y<.5?mix(k0.rgb,k1.rgb,D.y*2.):mix(k1.rgb,k2.rgb,D.y*2.-1.);float hue=(i_c.x-.5)*2.;alb*=max(vec3(1.+.30*hue,1.+.10*hue,1.-.25*hue),0.);
+ alb=paint(alb,P,.62);
  float ao=D.z*mix(.45,1.,i_c.z),tl=k1.w,rough=k0.w,gloss=k2.w;
  // light: the sea's, the lantern's and those of all flames, found at every corner
  float vis=visAt(P+vec3(0.,.25,0.)),sh=seaSh1(P,.0012);{vec3 s=(uMD*vec4(P,1.)).xyz*.5+.5;if(inBox(s))sh*=texture(uShD,vec3(s.xy,s.z-.0016));}
@@ -139,8 +140,8 @@ void main(){
  vec3 thru=alb*(.35+alb/(max(alb.r,max(alb.g,alb.b))+.02));
  vec3 col=Lc*ao*(alb*.32*(re+.12)+thru*tl*(.40*tr+1.4*fw*tr+.07));
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=1.-(d2/(r*r))*(d2/(r*r));float nn=dot(Ns,l),na=abs(nn),b=max(dot(-V,l),0.);b*=b;b*=b*b;
-  col+=uPC[i].rgb*(wn*wn/(d2+.09)*mix(.6,1.,ao))*(alb*.16*(na+nn*f+.2)+thru*tl*(.5*(na-nn*f))*(.30+1.2*b));}
- vec3 amb=mix(uAmbD,uAmbU,(N.y*f)*.5+.5)*(.18+.82*vis);col+=amb*ao*(alb+thru*tl*.35);
+  col+=uPC[i].rgb*(wn*wn/(d2*.62+.36)*mix(.6,1.,ao))*(alb*.16*(na+nn*f+.2)+thru*tl*(.5*(na-nn*f))*(.30+1.2*b));}
+ vec3 amb=allRound(uAmbU,uAmbD,N*f,vis);col+=amb*ao*(alb+thru*tl*.35);
  #ifdef GLOW
  col+=glowAt(P)*(alb*(.42*ao)+thru*tl*.22);
  #endif

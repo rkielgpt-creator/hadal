@@ -21,14 +21,15 @@ Regions.add('shoal', {
     fogB: [0.03, 0.108, 0.122],
     fogD: 0.0195,
     ambU: [0.115, 0.27, 0.285],
-    ambD: [0.03, 0.052, 0.05],
+    ambD: [0.045, 0.075, 0.075],
+    ambS: [0.05, 0.075, 0.13],
     ringC: [0.25, 0.95, 1],
     exp: 1,
     sat: 1.06,
     god: 1,
     skyK: 1,
     // beyond the first level (shoal_out.js): deeper, clearer, and the light stands behind what one walks towards
-    wide: { LC: [2.3, 4.5, 4.7], fogA: [0.002, 0.0098, 0.0162], fogB: [0.0185, 0.094, 0.125], fogD: 0.0165, ambU: [0.072, 0.205, 0.245], ambD: [0.02, 0.042, 0.05], god: 1.35, sat: 1.15, exp: 1.02 },
+    wide: { LC: [1.6, 3.7, 4], fogA: [0.003, 0.015, 0.021], fogB: [0.028, 0.118, 0.135], haze: [0.004, 0.018, 0.03, 0.2, 0.01, 0.046, 0.058, 0.28, 0.03, 0.085, 0.105, 0.34], ambU: [0.22, 0.8, 1], ambD: [0.2, 0.5, 0.55], ambS: [0.3, 0.42, 0.85], key: [27, 9], fogD: 0.0165, god: 1.35, sat: 1.15, exp: 1.02 },
   },
   snd: { music: 'explore', amb: 'amb' },
   fish: [
