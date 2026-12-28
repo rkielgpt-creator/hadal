@@ -20,7 +20,7 @@ That link is all anybody needs. Nothing to install, no account, no advertising.
 
 In **Settings → Picture → Detail**, choose **High** for the most detail, full lighting and shadows. Changes to resolution take effect immediately. If the game asks you to reopen it, choose **Restart to apply** at the title or close and reopen Hadal to load the new lighting. During a descent, save before closing.
 
-**Automatic** changes the detail as you play. If the phone gets warm, set **Frame rate** to **Cool**: it draws half as many pictures a second and the battery lasts longer. **Show frame rate** displays the number of frames the game draws per second during play. The display, power settings and temperature of the phone can affect the reading.
+**Automatic** takes the level that suits the device and keeps it. If the phone gets warm, set **Frame rate** to **Cool**: it draws half as many pictures a second and the battery lasts longer. **Show frame rate** displays the number of frames the game draws per second during play. The display, power settings and temperature of the phone can affect the reading.
 
 [The Shoal with full lighting at 1704 × 786](docs/rich-shoal.png)
 

@@ -80,7 +80,7 @@ Forms.add('viaduct', {
     const A = foot(E, inn), B = foot(G, out), ax = B.lx - A.lx, az = B.lz - A.lz, l = hypot(ax, az), ux = ax / l, uz = az / l, at = (t, o) => [A.lx + ux * t + uz * o, A.lz + uz * t - ux * o];
     // below: a place on either side of the piers
     const g0 = l * R.rnd(0.4, 0.47), g1 = g0 + R.rnd(9, 12), t0 = R.rnd(0.3, 0.7),
-      C = F.place(...at((g0 + g1) / 2, s * R.rnd(15, 18)), y, 12.5, { ...(M > 0 ? { main: 0 } : {}), low: true }), D = F.place(...at(l * t0, -s * R.rnd(20, 25)), y, 11, { ...(M > 1 ? { main: 1 } : {}), low: true });
+      C = F.place(...at((g0 + g1) / 2, s * (R.rnd(15, 18) + (F.rev > 1 ? 3 : 0))), y, 12.5, { ...(M > 0 ? { main: 0 } : {}), low: true }), D = F.place(...at(l * t0, -s * R.rnd(20, 25)), y, 11, { ...(M > 1 ? { main: 1 } : {}), low: true });
     F.high = { A, B, C, at, l, g0, g1, y, s, inn: up(inn), out: up(out) };
     if (inn) F.road(inn, up(inn) ? A : C, { main: true, w: 2.2 });
     if (M > 1) F.road(C, D, { main: true });
@@ -102,24 +102,26 @@ Forms.add('viaduct', {
     if (g0 - a < 6 || b - g1 < 6) return;
     F.deck(way(a, g0), w, { kind, rail: 0.75, name: 'viaduct' });
     F.deck(way(g1, b), w, { kind, rail: 0.75, name: 'viaduct' });
-    // from the side of a stretch down along it to the plain, with a landing half way
-    const taken = []; // [side, from, to]: two stairs on one side must not run through each other
-    const drop = (t, d0) => {
-      // along the piers one way or the other, wherever the plain is free for it; and on their far side if it is not
-      const top = h(t), rise = top - y, run = rise / 0.72, m = run / 2, free = (d, o) => {
+    // From the side of a stretch down along it to the plain, with a landing half way. On either side of it, either way along it, wherever the plain is free; and the
+    // two stairs never cross
+    const taken = [], full = F.places.filter(p => p.r && p.tpl), drop = (t, d0) => {
+      const top = h(t), rise = top - y, run = rise / 0.72, m = run / 2, free = (d, s, old) => {
+        const o = s * (w + 1.35);
+        if (taken.some(k => k.s === s && min(t, t + d * (run + 4)) < k.b + 1.5 && max(t, t + d * (run + 4)) > k.a - 1.5)) return false;
         for (let q = 0; q <= run + 4; q += 1.2) {
           const e = q < m ? q : q < m + 1.8 ? m : min(run, q - 1.8), l = top - e * 0.72;
+          const c = at(t + d * q, o);
+          if (!old && full.some(p => hypot(p.lx - c[0], p.lz - c[1]) < p.r + (Rooms.defs[p.tpl].built ? 1.4 : 0.8))) return false; // not down onto what stands in somebody's place, and there may be a tower as high as the road
           for (const v of [o - 1, o + 1]) if (g(at(t + d * q, v)) > (q > run ? y + 0.9 : max(y + 0.9, l - 0.4))) return false;
         }
         return abs(g(at(t + d * (run + 1.8), o)) - g(at(t + d * (run + 3.4), o))) < 0.6;
-      }, ways = [[d0, s], [-d0, s], [d0, -s], [-d0, -s]], span = ([d, k]) => [k, min(t - d * 2.6, t + d * (run + 4)), max(t - d * 2.6, t + d * (run + 4))],
-        clear = q => !taken.some(p => p[0] === q[0] && p[1] < q[2] && p[2] > q[1]),
-        best = ways.find(q => free(q[0], q[1] * (w + 1.35)) && clear(span(q))) || (F.fresh ? null : ways.find(q => free(q[0], q[1] * (w + 1.35)))); // what is kept stays as it was
-      if (!best) throw new Error('form: no room for a stair from the high road');
-      taken.push(span(best));
-      const [d, s_] = best, o = s_ * (w + 1.35);
-      const p2 = at(t + d * m, o), p3 = at(t + d * (m + 1.8), o), p4 = at(t + d * (run + 1.8), o);
-      F.deck([[...at(t, s_ * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'auto', rail: false });
+      }, ways = [[d0, s], [-d0, s], [d0, -s], [-d0, -s]];
+      let way = ways.find(q => free(...q));
+      if (!way && F.fresh) throw new Error('form: no room for a stair from the high road');
+      if (!way) way = ways.find(q => free(...q, true)) || ((taken.length = 0), ways.find(q => free(...q, true)) || ways[0]); // a country that was begun long ago keeps its high road
+      const [d, s_] = way, o = s_ * (w + 1.35), p2 = at(t + d * m, o), p3 = at(t + d * (m + 1.8), o), p4 = at(t + d * (run + 1.8), o);
+      taken.push({ s: s_, a: min(t, t + d * (run + 4)), b: max(t, t + d * (run + 4)) });
+      F.deck([[...at(t, s_ * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'auto', rail: false, posts: false }); // its legs would stand in the stair
       F.deck([[...at(t - d * 1.2, o), top], [...at(t + d * 0.1, o), top], [...p2, top - rise / 2], [...p3, top - rise / 2], [...p4, g(p4) + 0.02]], 1.15, { kind: 'auto', steps: true, rail: true });
       return at(t + d * (run + 3), o);
     };
