@@ -16,8 +16,7 @@ const BUILT = {
         const top = max(1 - d, -d * 0.2 - h / 1.45 + 0.6);
         c.stairs([...at(side * (w + 1.45), top + (2 * h) / 1.45 - 0.6), 0], [...at(side * (w + 1.45), top), h], 0.95, { kind: 'auto', at: [x, z] });
         c.slab(...at(side * (w + 1.15), top - 0.7), [1.25, 0.95], h, { kind: 'auto', at: [x, z], yaw, rail: 0.5 });
-      }
-      else c.ladder(...at(side * (w + 0.95), c.rnd(-0.4, 0.4) * d), yaw - (side * PI) / 2, 0, h, { up: c.chance(0.75) });
+      } else c.ladder(...at(side * (w + 0.95), c.rnd(-0.4, 0.4) * d), yaw - (side * PI) / 2, 0, h); // never drawn up: there is no other way to that roof
       return { h, e, at };
     }
     return { h, at };
