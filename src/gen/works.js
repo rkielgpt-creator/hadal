@@ -124,6 +124,7 @@ const WORK_KIND = {
   root: { mat: 'wood', step: 'wood', t: 0.5 },
   iron: { mat: 'iron', step: 'iron', t: 0.22 },
   bone: { mat: 'bone', step: 'bone', t: 0.45 },
+  table: { mat: 'stone', step: 'stone', t: 1.1 }, // crafts_table.js
 };
 // what the people of a region build with, where it is left to the builder (kind: 'auto')
 const FOLK = {
@@ -268,7 +269,7 @@ class Works {
   way(o, y0) {
     const W = o.world ? (x, z) => [x, z] : (x, z) => [this.site.wx(x, z), this.site.wz(x, z)], h0 = o.world ? 0 : y0, turn = o.world ? 0 : this.site.n.yaw, [x, z] = W(o.x, o.z), kind = this.kindOf(o);
     if (o.t === 'ladder') {
-      const l = { x, z, yaw: wrapA(o.yaw + turn), y0: h0 + o.y0, y1: h0 + o.y1, up: o.up !== false, kind };
+      const l = { x, z, yaw: wrapA(o.yaw + turn), y0: h0 + o.y0, y1: h0 + o.y1, up: o.up !== false, kind, ...(o.on ? { on: 1 } : {}) };
       this.ladders.push(l);
     } else if (o.t === 'lift') {
       const l = { x, z, yaw: wrapA(+o.yaw + turn), y0: h0 + o.y0, y1: h0 + o.y1, w: o.w, at: o.at ? 1 : 0, kind, k: this.list.length };
@@ -316,7 +317,7 @@ class Works {
     l.z += c * e;
     const top = [l.x + s * (l.in + 0.05), l.z + c * (l.in + 0.05)], low = [l.x - s * (l.run + 0.4), l.z - c * (l.run + 0.4)];
     l.y1 = max(this.floorBelow(...top, l.y1 + 0.2, -1e9), this.land(...top));
-    l.y0 = this.floorBelow(...low, l.y0 + 0.4, this.land(...low));
+    if (!l.on) l.y0 = this.floorBelow(...low, l.y0 + 0.4, this.land(...low)); // on: it stands on a floor of another place, as high as it was told
     if (l.y1 - l.y0 < 1.2) return this.lose(l, 'a ladder of a step');
     // no floor may cut through the shaft he climbs in: where one does, that floor is a way up itself
     for (let y = l.y0 + 0.6; y < l.y1 - 0.3; y += 0.25) {

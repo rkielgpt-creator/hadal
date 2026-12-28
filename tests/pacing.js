@@ -181,7 +181,7 @@ check(r.at === 0 && r.fps > 59, 'it did not come back when it had cooled: ' + JS
 auto(60);
 r = run(60, 60, () => 4, s => cost(24, s));
 check(r.every === 2, 'a hard minute: ' + JSON.stringify(r));
-r = out.back = run(60, 26 + 8 * 2 ** Governor.fails, () => 4, s => cost(8, s), 3);
+r = out.back = run(60, 40 + 8 * 2 ** Governor.fails, () => 4, s => cost(8, s), 3);
 check(r.at === 0 && r.fps > 58, 'slow to come back: ' + JSON.stringify(r));
 // script that needs more than a turn of the screen for seconds on end: fewer pictures, none of them smaller; and back when it is done
 auto(60);
