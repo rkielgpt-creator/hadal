@@ -35,6 +35,7 @@
     { m: 'ven_runnel', role: [], w: 1.1, d: 3.05, h: 0.2, r: 0.6, lod: 13, noRefl: true, glow: [[0, 0.45, -0.75, 1.9, 0.62, 0.09, 9], [0, 0.45, 0.75, 1.9, 0.62, 0.09, 9]], solid: [[0, -1.1, 0.5], [0, -0.35, 0.5], [0, 0.35, 0.5], [0, 1.1, 0.5]] },
   ];
   Regions.add('vents', {
+    bridge: 'auto', // what bridges and floors are made of: the builder's choice (FOLK in works.js)
     name: 'The Foundry of Black Smokers',
     sub: 'Every bell holds up its own patch of sea',
     order: 3,
