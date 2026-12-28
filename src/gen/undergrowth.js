@@ -100,6 +100,7 @@ function* undergrow(L, list, flat, round) {
           y: (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + f * u) * v,
           z,
           c: (Math.floor(x / GROW_CELL) + 32768) * 65536 + Math.floor(z / GROW_CELL) + 32768,
+          t: L.tall ? Math.floor(((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + f * u) * v) / 3) : 0, // above a cliff and below it are two cells
           rank: ((r2 >>> 8) & 65535) / 65536 / K.keep,
           b: [(r >>> 20) & 255, clamp(Math.round((s / 4) * 255), 1, 255), k * 3 + ((r2 >>> 24) % 3), 0, r2 >>> 24, (r >>> 24) ^ (r2 & 255), clamp(Math.round(ao[o] * 255), 0, 255), 0],
           gx,
@@ -112,7 +113,7 @@ function* undergrow(L, list, flat, round) {
   }
   if (!out.length) return null;
   // cell by cell, and in every cell those first that are left out last
-  out.sort((p, q) => p.c - q.c || p.rank - q.rank);
+  out.sort((p, q) => p.c - q.c || p.t - q.t || p.rank - q.rank);
   const data = new ArrayBuffer(out.length * GROW_BYTES),
     f32 = new Float32Array(data),
     u8 = new Uint8Array(data),
@@ -122,7 +123,7 @@ function* undergrow(L, list, flat, round) {
     let e = i,
       lo = 1e9,
       hi = -1e9;
-    while (e < out.length && out[e].c === out[i].c) {
+    while (e < out.length && out[e].c === out[i].c && out[e].t === out[i].t) {
       lo = min(lo, out[e].y);
       hi = max(hi, out[e].y);
       e++;

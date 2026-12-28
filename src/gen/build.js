@@ -338,7 +338,7 @@ function* buildNode(realm, id) {
   yield;
   if (open) lat.use('yard');
   if (realm.def.undergrowth) {
-    const g = yield* undergrow({ x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
+    const g = yield* undergrow({ tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
     if (g) out.growth = g;
   }
 
