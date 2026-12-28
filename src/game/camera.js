@@ -509,6 +509,8 @@ Object.assign(G, {
       }
       c.spin = damp(c.spin, spin, 7, raw);
       c.yaw += c.spin * raw;
+      if (p.climb && !c.hung && abs(wrapA(p.climb.L.yaw - c.yaw)) > 0.6) c.recenter = 0.9; // on a ladder he is seen from behind
+      c.hung = !!p.climb;
       if (c.recenter > 0 && p.state !== 'castO') {
         // round behind him: it gathers way, comes to rest, and lets go as soon as the player looks about himself
         const a = wrapA(p.yaw - c.yaw);
