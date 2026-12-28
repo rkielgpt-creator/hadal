@@ -99,7 +99,7 @@ class Country {
     return R0.weigh(Object.keys(Forms.defs), k => {
       const d = Forms.defs[k], w = T[k] === undefined ? (d.region && d.region !== this.id ? 0 : d.weight === undefined ? 1 : d.weight) : T[k], fit = d.fits ? d.fits(q) : 1;
       if (q.last !== !!d.last || (c === 0) !== !!d.first) return 0;
-      return w * (likes[k] === undefined ? 1 : likes[k]) * max(fit, no[k] === undefined && Object.keys(no).length > 2 ? 0.1 : 0) * (beside.has(k) ? 0.02 : 1) / (1 + 4 * (no[k] || 0)) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
+      return w * (likes[k] === undefined ? 1 : likes[k]) * max(fit, no[k] === undefined && Object.keys(no).length > 2 ? 0.1 : 0) * (beside.has(k) ? 0.001 : 1) / (1 + 4 * (no[k] || 0)) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
     });
   }
   // its places become nodes
@@ -194,6 +194,8 @@ class Country {
         yaw: mr(t && t.ways ? a1 + PI - (t.ways[0] * PI) / 180 : out ? heading(out) : a1), slot: p.fixed ? p.fixed.slot : -1, deep: p.fixed ? 0 : 1, from: -1, fd: 0, way: null, doors: [], far: [],
       };
     p.id = n.id;
+    if (p.lift) n.lift = p.lift;
+    if (p.table) n.table = p.r;
     for (const k of ['rest', 'cost', 'hurt']) if (p[k]) n[k] = p[k];
     if (p.r && inn) {
       const l = inn, w = l ? l.w : 2.2, x = p.x - sin(a1) * p.r, z = p.z - cos(a1) * p.r, e = l && other(l), far = l ? min(16, hypot(x - e.x, z - e.z) - (e.r || 0)) : 12;
@@ -239,6 +241,10 @@ class Country {
   used(F) {
     return this.nodes.map(n => n.tpl).concat(F.places.map(p => p.tpl)).filter(t => t);
   }
+  // is all of a room on one level, so that it could stand on a floor as well?
+  static flat(t) {
+    return t.flat === undefined ? (t.flat = !/\.(floor|flood|terrace|tower|deck|slab|stairs|ladder|lift|wall|ledge|ramp|hole|swing|scaffold|gate|lie|water|shut|hook|curtain)\(|c\.level|\.wide/.test(String(t.build))) : t.flat;
+  }
   // does a room keep water in it? Then it has to lie as low as the sea
   static wet(t) {
     return t.wet === undefined ? (t.wet = /\bflood\(|c\.level/.test(String(t.build)) || !!(t.level && t.level[1] < 0.4)) : t.wet;
@@ -249,7 +255,13 @@ class Country {
     return n / max(1, road.length - 1);
   }
   choose(F, p, R0, used) {
-    const clime = Climes.at(this, F.cell), glad = d => Climes.room(d, clime), here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor && glad(d) > 0), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
+    const clime = Climes.at(this, F.cell), glad = d => Climes.room(d, clime), here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor && !!d.high === !!p.lift && glad(d) > 0), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
+    // on a great table there is room for any place that does not dig into the ground
+    if (p.table) {
+      const own = Object.values(Rooms.defs).filter(d => d.region === this.id && !d.high && KINDS.includes(d.kind) && !d.anchor && !d.low && !used.includes(d.id) && glad(d) > 0 && Country.flat(d) && (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3);
+      if (own.length && R0.chance(0.4)) return R0.weigh(own, d => (d.weight || 1) * glad(d));
+    }
+    if (p.lift) return R0.weigh(here.filter(d => (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3 && !(d.fits && !d.fits(p, F))), d => (d.weight || 1) * glad(d) / (1 + 1.2 * times(d.id)) / (1 + 5 * F.places.filter(q => q.tpl === d.id).length));
     if (p.spot) {
       const l = here.filter(d => d.kind === 'spot' && (p.spot === true || d.id.endsWith('.' + p.spot)) && !(d.fits && !d.fits(p, F)));
       return R0.weigh(l.filter(d => (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.7), d => (d.weight || 1) * (d.clime ? 2.4 : glad(d)) / (1 + 1.5 * times(d.id)) / (1 + 6 * F.places.filter(q => q.tpl === d.id).length));

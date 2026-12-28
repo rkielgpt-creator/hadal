@@ -67,8 +67,15 @@ class Survey {
       }
     }
   }
-  // where a floor hangs too low over another, nobody can stand on the lower one
+  // where a floor hangs too low over another, nobody can stand on the lower one. Nor where one of its feet is
   heads() {
+    for (const { o } of this.F.decks) for (const l of o.legs || []) {
+      const r = l[2] * 1.15 + 0.4, k = Math.ceil(r / this.q);
+      for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) {
+        const x = l[0] + i * this.q, z = l[1] + j * this.q, c = this.cell(x, z);
+        if (c >= 0 && hypot(i, j) * this.q < r) for (let n = c; n >= 0; n = this.next[n]) if (this.y[n] < o.y - 0.5) this.y[n] = NaN;
+      }
+    }
     for (let c = 0; c < this.N; c++) {
       if (this.next[c] < 0) continue;
       const l = [];

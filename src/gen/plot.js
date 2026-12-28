@@ -73,7 +73,7 @@ class PlotLat {
           if (r < n.r + 5) {
             const q = site.roomD(lx, lz, r);
             room[o] = q;
-            if (q < 3) {
+            if (q < 3 && !n.lift) {
               const f = n.y + site.roomF(lx, lz);
               bare = abs(f - n.y);
               // where the land falls away close by, it stays a brink: a slope of floor spread over it would bury whatever leads up there
