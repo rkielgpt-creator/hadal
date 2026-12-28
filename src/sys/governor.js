@@ -278,7 +278,8 @@ const Governor = {
         gl.deleteQuery(q);
         if (!gl.getParameter(x.GPU_DISJOINT_EXT)) this.heard(ms);
       }
-    if (++this.k % (this.late || this.tight ? 2 : 30) || !this.watching()) return 0;
+    if (this.sync && this.clock() - this.syncT > this.period(this.now) * 500) this.ask();
+    if (++this.k % (this.late || this.tight ? 15 : 30) || !this.watching()) return 0;
     if (!x) return 1;
     if (l.length > 3) return 0;
     const q = gl.createQuery();
@@ -288,28 +289,30 @@ const Governor = {
   },
   end(how) {
     if (how === 2) return gl.endQuery(this.x.TIME_ELAPSED_EXT);
-    if (how !== 1 || !gl.fenceSync || this.out) return;
-    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0),
-      t = this.clock();
-    if (!s) return;
+    if (how !== 1 || !gl.fenceSync || this.sync) return;
+    this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!this.sync) return;
     gl.flush();
-    this.out = 1;
-    let n = 0;
-    const over = () => {
-        gl.deleteSync(s);
-        this.out = 0;
-      },
-      ask = () => {
-        const ms = this.clock() - t;
-        if (document.hidden) return over();
-        if (ms > 150 || gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED) return over(), this.heard(ms);
-        // a browser makes the fifth of a chain of timers wait for four milliseconds; a letter to oneself begins a new chain
-        if (++n % 4) return void setTimeout(ask, 1);
-        const c = (this.post = this.post || new MessageChannel());
-        c.port1.onmessage = () => setTimeout(ask, 1);
-        c.port2.postMessage(0);
-      };
-    setTimeout(ask, 2);
+    this.syncT = this.clock();
+    const P = this.period(this.now) * 1000;
+    setTimeout(() => this.ask(), max(2, P * 0.36));
+    if (this.late || this.tight) setTimeout(() => this.ask(), P * 0.86);
+  },
+  // Where the browser has no clock of the card (Safari), a fence stands behind the last call of a picture. To ask it is a call that stands still until the other process has worked off
+  // whatever was sent before, and that is long when the card has fallen behind. Asked every millisecond, as it was up to 0.10.3, it kept a slow card slow, until something held the game
+  // up for a moment and let it catch up. So a fence is asked three times in a turn and no more: is there much room, is it done in time, and once as the next picture begins,
+  // when nothing stands in the queue; and only a few pictures in a second are asked at all
+  sync: null,
+  syncT: 0,
+  ask() {
+    const s = this.sync;
+    if (!s) return;
+    const ms = this.clock() - this.syncT;
+    if (ms < 1) return;
+    if (ms < 150 && !document.hidden && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) return;
+    gl.deleteSync(s);
+    this.sync = null;
+    if (!document.hidden) this.heard(ms);
   },
   heard(ms) {
     if (!(ms > 0.3 && ms < 200)) return;
