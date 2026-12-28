@@ -314,7 +314,7 @@ function* buildNode(realm, id) {
         d[o + 12] = sway && typeof e.sway === 'object' ? p.gy - n.y : 1;
         d[o + 13] = Math.floor(gmix(Math.round(p.wx * 100), Math.round(p.wz * 100)) / 16777216) / 255;
         d[o + 14] = sway ? sway.loose : 0;
-        d[o + 15] = sway ? sway.spin || 0 : 0;
+        d[o + 15] = sway ? (sway.spin || 0) + (sway.wakes ? 2 : 0) : 0;
         for (let q = 0; q < 8; q++) {
           const v = rowsAt(d, o, [q & 1 ? z.hi[0] : z.lo[0], q & 2 ? z.hi[1] : z.lo[1], q & 4 ? z.hi[2] : z.lo[2]]);
           for (let a = 0; a < 3; a++) {
@@ -360,8 +360,12 @@ function* buildNode(realm, id) {
     terr = yield* terrainMesh(lat, ao, T);
   yield;
   if (open) lat.use('yard');
-  if (realm.def.undergrowth) {
-    const g = yield* undergrow({ tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
+  // what grows here, and over the border of the next landscape a little of what grows there
+  let grows = c.def.undergrowth;
+  const march = open && lat.march && !lat.march.same ? lat.march : null;
+  if (march) grows = [...new Set(march.C.map(q => q.clime))].flatMap(k => (Climes.over(realm.id, k).undergrowth || []).map(o => ({ ...o, clime: k })));
+  if (grows) {
+    const g = yield* undergrow({ march, all: Climes.grows(realm.id), tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, grows, ...growRoom(puts));
     if (g) out.growth = g;
   }
 

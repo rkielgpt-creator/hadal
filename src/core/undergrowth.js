@@ -4,7 +4,7 @@
 // can lie rolled up and unroll, and a worm can go back into its tube. All bundles have the same corners in the same order, and what makes one a
 // fern and another a mussel is read from a texture. That way one call draws everything near and one more the rest, however many kinds there are.
 // Where they grow is worked out with the ground (src/gen/undergrowth.js); how they look and behave is said in core/plants.js.
-const UG = { fine: [12, 4], coarse: [6, 2], texels: 5, bytes: 24, looks: 8, kinds: 8, forms: 3, fronts: 4, movers: 12 };
+const UG = { fine: [12, 4], coarse: [6, 2], texels: 5, bytes: 24, looks: 8, kinds: 16, forms: 3, fronts: 4, movers: 12 };
 UG.wide = (UG.fine[0] * (UG.fine[1] + 1) + UG.coarse[0] * (UG.coarse[1] + 1)) * 2 * UG.texels;
 UG.from = UG.fine[0] * (UG.fine[1] + 1) * 2 * UG.texels; // where the coarse bundle begins in its row
 
@@ -85,7 +85,7 @@ const VS_UNDER =
   GLSL_LIGHT +
   `
 in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d; // where | turn, size, which bundle, rank | hue, a number of its own, shade of the ground, front | slope x z
-uniform mat4 uVP;uniform sampler2D uUg;uniform vec4 uUk[64];uniform int uAt;uniform vec4 uGr[4];uniform vec4 uGq[4];uniform vec4 uMv[12];uniform int uMvn;uniform vec4 uGu[4];uniform vec4 uThin;uniform vec3 uBnC;uniform vec4 uRing[4];uniform vec4 uWay[2];uniform float uPx;uniform float uTick;
+uniform mat4 uVP;uniform sampler2D uUg;uniform vec4 uUk[128];uniform int uAt;uniform vec4 uGr[4];uniform vec4 uGq[4];uniform vec4 uMv[12];uniform int uMvn;uniform vec4 uGu[4];uniform vec4 uThin;uniform vec3 uBnC;uniform vec4 uRing[4];uniform vec4 uWay[2];uniform float uPx;uniform float uTick;
 out vec3 vL;out vec3 vP;out vec3 vN;out vec4 vU;flat out vec4 vF;flat out vec4 vB;
 void main(){
  gl_Position=vec4(0.,0.,2.,1.);vL=vP=vN=vec3(0.);vU=vF=vB=vec4(0.);
@@ -179,7 +179,8 @@ void main(){
 const Undergrowth = {
   sites: new Map(), // key → what grows there: {n, bytes, cells, front, slot}
   id: null,
-  list: [], // the kinds of this region
+  all: [], // every kind that this region knows, its climes included: what the ground writes down is a number in this list
+  list: [], // those that stand here just now, sixteen at the most: { kind }, or null where there is room for another
   near: 0, // drawn finely, and coarsely, in the last picture
   far: 0,
   thin: 1, // the share of them that this level can carry from here, and the share there is just now: it follows without haste
@@ -197,7 +198,8 @@ const Undergrowth = {
     if (id === this.id) return;
     this.leave();
     this.id = id;
-    this.list = ((Regions.defs[id] || {}).undergrowth || []).filter(o => PLANTS[o.kind]).slice(0, UG.kinds);
+    this.all = Climes.grows(id);
+    this.stale = new Set();
   },
   leave() {
     this.sites.clear();
@@ -205,23 +207,44 @@ const Undergrowth = {
     if (this.tex) this.tex.free();
     this.tex = this.id = null;
     this.list = [];
+    this.all = [];
     this.near = this.far = 0;
     this.dirty = this.fresh = true;
   },
-  // ───── the bundles of this region as a texture, one row for every form of every kind, and how the kinds look as a table
+  // the place in `list` of a kind out of `all`. Kinds that stand nowhere any more make room for others; -1 if there is none
+  seat(n) {
+    const kind = this.all[n];
+    if (!PLANTS[kind]) return -1;
+    let i = this.list.findIndex(o => o && o.kind === kind);
+    if (i >= 0) return i;
+    if (this.list.length < UG.kinds) i = this.list.length;
+    else {
+      const used = new Set();
+      for (const s of this.sites.values()) for (const k of s.kinds) used.add(k);
+      i = this.list.findIndex((o, k) => !used.has(k));
+      if (i < 0) return -1;
+    }
+    this.list = this.list.slice(); // whoever keeps something by it (audio/meadow.js) sees that it is another
+    this.list[i] = { kind };
+    this.stale.add(i);
+    return i;
+  },
+  // ───── the bundles of what stands here as a texture, one row for every form of every kind, and how the kinds look as a table
   make() {
-    const L = this.list,
-      row = UG.wide * 4,
-      a = new Float32Array(row * L.length * UG.forms),
-      looks = (this.looks = new Float32Array(UG.kinds * UG.looks * 4));
-    L.forEach((o, i) => {
-      const P = PLANTS[o.kind];
+    const row = UG.wide * 4,
+      looks = (this.looks = this.looks || new Float32Array(UG.kinds * UG.looks * 4));
+    if (!this.tex) {
+      this.tex = texture({ w: UG.wide, h: UG.kinds * UG.forms, ifmt: gl.RGBA32F, fmt: gl.RGBA, type: gl.FLOAT, data: new Float32Array(row * UG.kinds * UG.forms), filter: gl.NEAREST });
+      this.list.forEach((o, i) => this.stale.add(i));
+    }
+    for (const i of this.stale) {
+      const o = this.list[i], P = PLANTS[o.kind], a = new Float32Array(row * UG.forms);
       for (let f = 0; f < UG.forms; f++)
         for (const fine of [true, false]) {
           const b = new Bundle(fine, new Chance(gmix(gname(o.kind), f)));
           P.make(b, b.c);
           for (let k = 19; k < b.data.length; k += 20) b.data[k] = i + 0.4 * b.data[k];
-          a.set(b.data, row * (i * UG.forms + f) + (fine ? 0 : UG.from * 4));
+          a.set(b.data, row * f + (fine ? 0 : UG.from * 4));
         }
       const c = (h, w) => [...hexRGB(h), w],
         s = P.sprout || {};
@@ -238,8 +261,11 @@ const Undergrowth = {
         ].flat(),
         i * UG.looks * 4,
       );
-    });
-    this.tex = texture({ w: UG.wide, h: L.length * UG.forms, ifmt: gl.RGBA32F, fmt: gl.RGBA, type: gl.FLOAT, data: a, filter: gl.NEAREST });
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i * UG.forms, UG.wide, UG.forms, gl.RGBA, gl.FLOAT, a);
+    }
+    this.stale.clear();
   },
   buffers() {
     const mk = ([S, K]) => {
@@ -288,6 +314,13 @@ const Undergrowth = {
       site = { n: s.n, bytes: new Uint8Array(s.data), words: new Uint32Array(s.data), at: new Float32Array(s.data), cells: s.cells, slot: 0, front: null, tile, wait: !!(tile && tile.b) };
     site.lod = new Uint8Array(m); // drawn finely, coarsely or not at all, by cell, and since when
     site.when = new Float32Array(m).fill(-9);
+    site.kinds = new Set();
+    for (let i = 0, o = 14, seat = []; i < s.n; i++, o += UG.bytes) {
+      const n = (site.bytes[o] / 3) | 0;
+      if (seat[n] === undefined) (seat[n] = this.seat(n)), seat[n] >= 0 && site.kinds.add(seat[n]);
+      if (seat[n] < 0) site.bytes[o - 1] = 0;
+      else site.bytes[o] = seat[n] * 3 + (site.bytes[o] % 3);
+    }
     this.sites.set(key, site);
     if (site.wait) this.follow(site);
     this.dirty = true;
@@ -355,7 +388,7 @@ const Undergrowth = {
     L.mine = o => own[o] === 1;
     yield;
     const [flat, round] = growRoom(puts),
-      g = yield* undergrow(L, this.list, flat, round.concat((W.baked || []).map(s => [s[0], s[1], s[2] * 0.96])));
+      g = yield* undergrow(L, (Regions.defs[W.region] || {}).undergrowth || [], flat, round.concat((W.baked || []).map(s => [s[0], s[1], s[2] * 0.96])));
     if (run === W.run) this.add('home', g, null);
   },
   // Nothing grows within r of x, z any more, until this ground is made again: something has been set down there, or it burns. Then it goes within so
@@ -556,7 +589,7 @@ const Undergrowth = {
   draw(pre, VP, eye) {
     if (pre !== '' || !this.sites.size || !this.list.length) return;
     if (!this.ring) this.buffers();
-    if (!this.tex) this.make();
+    if (!this.tex || this.stale.size) this.make();
     this.fill();
     if (!this.near && !this.far) return;
     const p = R.P.under.use(),

@@ -185,7 +185,8 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  vec4 q=vec4(b,1.);p=vec3(dot(A,q),dot(B,q),dot(C,q));R=transpose(mat3(A.xyz,B.xyz,C.xyz));
 #elif defined(INST)
  #ifdef SWAY
- {float a=i_d.w*sin(uT*.23+i_d.y*TAU);mat2 t=mat2(cos(a),-sin(a),sin(a),cos(a));b.xz=t*b.xz;n.xz=t*n.xz;}
+ float wake=step(1.5,i_d.w); // it keeps its light back until somebody comes near
+ {float a=(i_d.w-2.*wake)*sin(uT*.23+i_d.y*TAU);mat2 t=mat2(cos(a),-sin(a),sin(a),cos(a));b.xz=t*b.xz;n.xz=t*n.xz;}
  #endif
  vec4 q=vec4(b,1.);p=vec3(dot(i_a,q),dot(i_b,q),dot(i_c,q));R=transpose(mat3(i_a.xyz,i_b.xyz,i_c.xyz));float sc=length(R[0]);R/=sc;
  #ifndef DEPTH
@@ -228,6 +229,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  #ifdef SWAY
  if(a_mat.w>.6)vK.y=0.;
  vK.z*=mix(.5,1.25,.5-.5*cos(uT*.8976-dot(w0.xz,uCur.xy)*.05-p.y*.045)); // everything that glows on a stalk breathes together
+ if(wake>0.){float e=distance(p.xz,uPL[0].xz)+p.y*.35;vK.z*=.30+3.*smoothstep(25.,3.,e)*(.7+.3*sin(e*.62-uT*2.3));} // rings of light run out from whoever carries the lantern
  #endif
  vLs=a_pos.w;
  #ifndef TERRAIN
@@ -336,6 +338,9 @@ void main(){
  #endif
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 n0=normalize(vN);
  vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
+ #ifdef TERRAIN
+ float held=sss;sss=0.; // where two landscapes meet neither lets its coat lie
+ #endif
  #ifdef PIC
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
  if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
@@ -380,7 +385,7 @@ void main(){
  #ifdef TERRAIN
  // What lies about on the ground, in drifts that gather in hollows and at the foot of things. Every piece has a rank: a thin scatter shows the first
  // of them whole and leaves out the rest, down to the shade they throw. Far off, where pieces are smaller than pixels, they count by their number
- if(uCoat.z>0.){vec4 nz=texture(uCau,vP.xz*.045+.31);float cov=min(uCoat.z+((nz.b-.5)*1.5+(nz.a-.5)*.7)*uCoat.w+(1.-vK.r)*.45,1.)*(1.-bare)*smoothstep(.55,.85,n0.y);
+ if(uCoat.z>0.){vec4 nz=texture(uCau,vP.xz*.045+.31);float cov=min(uCoat.z+((nz.b-.5)*1.5+(nz.a-.5)*.7)*uCoat.w+(1.-vK.r)*.45,1.)*(1.-bare)*(1.-held)*smoothstep(.55,.85,n0.y);
   if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=textureGrad(uDet,vec3(g,uCoat.x),gx+gx*uMip.y,gy+gy*uMip.y);
    float t=1.-.82*cov,la=length(gx),lb=length(gy),far=smoothstep(1.2,6.,max(min(la,lb),max(la,lb)*.35)*float(textureSize(uDet,0).x));lain=mix(clamp((c.b-t)/.035+.5,0.,1.),cov*.85,far);
    float under=clamp((c.b*5.26-t)/(1.05-t),0.,1.)*step(c.b,.2)*(1.-far);float h=clamp(c.a,0.,1.)*3.;vec4 hue=h<1.?mix(uHues[0],uHues[1],h):h<2.?mix(uHues[1],uHues[2],h-1.):mix(uHues[2],uHues[3],h-2.);

@@ -380,7 +380,7 @@ class Realm {
       const defs = Object.values(Rooms.defs);
       this.pools = Object.create(null);
       for (const k of KINDS) {
-        const here = defs.filter(d => d.region === this.id && d.kind === k && !d.anchor),
+        const here = defs.filter(d => d.region === this.id && d.kind === k && !d.anchor && !d.clime),
           any = defs.filter(d => d.region === '*' && d.kind === k && !d.anchor && (here.length < 3 || d.always));
         this.pools[k] = here.concat(any);
       }

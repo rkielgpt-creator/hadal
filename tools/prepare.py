@@ -170,4 +170,5 @@ for pack, q in new['packs'].items():
             del old[take]
 (build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
 thin()
+subprocess.run(['node', str(root / 'tools/climes.mjs')], check=True)
 print('Assets ready for', v['version'], v['hash'])

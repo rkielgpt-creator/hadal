@@ -4,7 +4,7 @@ const GIANT = { apart: 14, rim: 9, from: 5, to: 8 }; // metres between two of th
 Object.assign(Form.prototype, {
   // tall things: {e: entry of the region's kit, x, z, y, s, yaw, lean, roll}. They stand where they are seen, on crests and at brinks, and out of everybody's way
   tall(W) {
-    const wilds = this.M.def.wilds || {}, want = wilds.giants, K = want && KIT.of(this.M.id), out = [];
+    const clime = Climes.at(this.M, this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, want = wilds.giants, K = want && KIT.of(this.M.id, clime), out = [];
     if (!want) return out;
     // what the plan itself has set down: { m, at: [x, z] in the form's space, y or none for the land there, s, yaw, lean, roll, sink, air }
     for (const b of this.bones || []) {
@@ -68,7 +68,7 @@ Object.assign(Form.prototype, {
   // the lamps beside one of its roads (a Track), as they were meant: {e, x, z, y, s, dir, side, out: it has fallen over, k: a seed of its own}
   lampsOf(l) {
     if (l.lamps) return l.lamps;
-    const lamp = KIT.of(this.M.id).role.lamp || [], every = (this.M.def.wilds || {}).lamps === undefined ? 12 : this.M.def.wilds.lamps, out = (l.lamps = []);
+    const clime = Climes.at(this.M, this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, lamp = KIT.of(this.M.id, clime).role.lamp || [], every = wilds.lamps === undefined ? 12 : wilds.lamps, out = (l.lamps = []);
     if (!lamp.length || !every || l.mend) return out;
     const step = every * (l.main ? 1 : 2.4), a = l.pts;
     for (let k = 0, t = 3 + (l.seed % 500) / 200; t < l.len - 2; k++) {

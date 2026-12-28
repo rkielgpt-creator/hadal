@@ -9,7 +9,7 @@ const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, court: 1, open: 0
 class Wilds extends Dresser {
   constructor(site, lat) {
     super(site, lat);
-    this.much = { ...WILDS, ...(site.realm.def.wilds || {}) };
+    this.much = { ...WILDS, ...(site.c.def.wilds || {}) };
     this.how = { ...this.how };
     this.how.wall *= this.n.set === 'court' ? this.much.court : this.n.set === 'open' ? this.much.open : 0;
     this.how.bank *= this.n.set === 'perch' ? 0.2 : this.much.bank;

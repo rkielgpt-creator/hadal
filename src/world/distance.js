@@ -9,7 +9,7 @@ Object.assign(World, {
     H.sig = sig;
     const key = 'far' + r.cell;
     if (!ix.length) return R.tiles.has(key) && R.cutTile(key);
-    const run = this.run, statics = [], bufs = [], T = this.realm.def.terrain || {};
+    const run = this.run, statics = [], bufs = [], T = Climes.over(this.realm.id, Climes.at(this.realm, r.cell)).terrain || {};
     if (ix.length) {
       const mesh = new Mesh({ ab: r.ab, ix: Uint16Array.from(ix), ix2: null, st: 20, big: false, n: r.n, k: ix.length, k2: 0, lo: r.lo, hi: r.hi, ext: r.ext, sk: 0 });
       bufs.push(mesh);
@@ -22,7 +22,7 @@ Object.assign(World, {
   // The giants of a piece of country are there from the moment that it is decided, and stay: they do not come and go with their land, and no light has to reach them
   // first. What is solid about them comes with the land (gen/wilds.js)
   towers(p) {
-    for (const F of this.realm.forms || []) if (F.giants && F.giants.length && !R.tiles.has('big' + F.cell) && hypot(F.X - p[0], F.Z - p[2]) < this.HAZE.near) this.tower(F);
+    for (const F of this.realm.forms || []) if (F.giants && F.giants.length && !R.tiles.has('big' + F.cell) && hypot(F.X - p[0], F.Z - p[2]) < this.HAZE.near && Clime.here(F.cell)) this.tower(F);
   },
   tower(F) {
     const key = 'big' + F.cell, statics = [], bufs = [];
@@ -42,7 +42,7 @@ Object.assign(World, {
         d[o + 12] = sway && typeof e.sway === 'object' ? g.y - F.placeAt(g.x, g.z).y : 1;
         d[o + 13] = floor(gmix(round(g.x * 100), round(g.z * 100)) / 16777216) / 255;
         d[o + 14] = sway ? sway.loose : 0;
-        d[o + 15] = sway ? sway.spin || 0 : 0;
+        d[o + 15] = sway ? (sway.spin || 0) + (sway.wakes ? 2 : 0) : 0;
         d[o + 3] = g.x;
         d[o + 7] = g.y;
         d[o + 11] = g.z;

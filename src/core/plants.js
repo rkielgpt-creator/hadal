@@ -652,4 +652,32 @@ const PLANTS = {
       }
     },
   },
+  // ─── the climes (docs/CLIMES.md)
+  // small sea pens: feathers that stand in the ground, dark until somebody goes by
+  quill: {
+    colour: ['#1d1230', '#4c4270', '#93a9c4'],
+    thin: 0.95,
+    rough: 0.36,
+    gloss: 0.7,
+    soft: 0.3,
+    paint: 1,
+    lines: 17,
+    glow: [0.3, 0.95, 1.25],
+    breath: 0.6,
+    wakes: 0.82,
+    sway: 0.95,
+    push: 0.8,
+    sprout: { len: 0.05, curl: 1.4, late: 0.9, order: 0.5, time: 1.2 },
+    make(b, c) {
+      const n = b.S / 2;
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + c.rnd(-0.4, 0.4), r = i ? c.rnd(0.05, 0.13) : 0, tall = i ? c.rnd(0.24, 0.44) : c.rnd(0.46, 0.6), spin = c.rnd(-0.5, 0.5),
+          o = { p: [sin(a) * r, 0, cos(a) * r], a, len: tall, lean: c.rnd(0.02, 0.2), bend: c.rnd(0.25, 0.75), order: i / n, paint: t => 0.1 + 0.9 * t, shade: t => 0.3 + 0.7 * t, flex: 1, glow: t => smooth(0.2, 0.85, t) };
+        // two halves that stand a little towards each other
+        for (const q of [-1, 1]) b.ribbon({ ...o, w: t => (b.fine ? 0.045 : 0.056) * tall * 2 * (t < 0.2 ? 0.1 : pow(sin(PI * min(1, (t - 0.16) / 0.86)), 0.6)), twist: () => spin + q * 0.42 });
+      }
+    },
+  },
 };
+// the same grass under another light
+PLANTS.veilgrass = { ...PLANTS.eelgrass, colour: ['#120d20', '#3a3258', '#8f88ac'], sway: 1.4 };

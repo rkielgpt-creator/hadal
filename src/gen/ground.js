@@ -46,14 +46,11 @@ class Site {
     this.n = n;
     this.current = realm.current || (realm.current = new Current(realm));
     this.realm = realm;
-    const D = realm.def.terrain || {},
-      T = (this.T = {});
-    for (const k in TERRAIN)
-      T[k] = TERRAIN[k] && TERRAIN[k].constructor === Object ? { ...TERRAIN[k], ...D[k] } : D[k] === undefined ? TERRAIN[k] : D[k];
+    const c = (this.c = new RoomCtx(realm, n));
+    this.T = Climes.ground(realm.id, c.clime);
     this.def = (n.tpl && Rooms.defs[n.tpl]) || {};
     this.cos = cos(n.yaw);
     this.sin = sin(n.yaw);
-    const c = (this.c = new RoomCtx(realm, n));
     if (n.r && this.def.build)
       try {
         this.def.build(c);
