@@ -113,7 +113,8 @@
       if (!held) return;
       f.has = true;
       f.attack('kiss', 9);
-      Snd.play('catch', { p: p.pos, v: 1, r: 0.7 });
+      Snd.play('thudFlesh', { p: p.pos, v: 1, r: 1.1 });
+      Snd.play('armor', { p: p.pos, v: 0.9, r: 0.85 });
     },
   });
   K('kiss', 4.6, [

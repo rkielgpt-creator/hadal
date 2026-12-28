@@ -427,6 +427,7 @@ class Widow extends Beast {
         }
       }
       K.limb(b, b + 1, b + 2, W, [c * sd * 0.9 - s * 0.35, 0.75, -s * sd * 0.9 - c * 0.35]);
+      K.unwring(1, b, b + 1);
       const flatQ = qaxis(0, 1, 0, f.yaw === undefined ? this.yaw : f.yaw),
         rest = vnorm(vsub(K.b[b + 2], K.b[b + 1])),
         d = vnorm(vsub(K.P[b + 2], K.P[b + 1]));

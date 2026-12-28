@@ -592,6 +592,7 @@ class Casting extends Beast {
       const e = p('el', i),
         pole = [sd * cos(e) * 0.95, sin(e) + 0.15, -0.45];
       K.limb(b + 1, b + 2, b + 3, W, [c * pole[0] + s * pole[2], pole[1], -s * pole[0] + c * pole[2]]);
+      K.unwring(3, b + 1, b + 2);
       const w = i ? 'wR' : 'wL',
         loose = qmul(K.R[b + 2], qeuler(p(w), p(w, 1), p(w, 2)));
       K.R[b + 3] = free > 0.002 ? qslerp(flat, loose, free) : flat;
