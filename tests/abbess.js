@@ -263,12 +263,13 @@ for (const part of (ENV.PART || 'go,blows,falls').split(',')) {
   } else if (part === 'blows') {
     for (const two of [0, 1]) {
       f.phase2 = f.p2 = two;
-      for (const m of ['sweep', 'sweep2', 'slam', 'glide', 'cast', 'plunge', 'sea', 'nova']) {
-        if (two && !/slam|cast|nova/.test(m)) continue;
+      for (const m of ['sweep', 'sweep2', 'slam', 'glide', 'cast', 'plunge', 'sea', 'nova', 'hem', 'crook', 'take', 'kiss', 'ascend', 'rosary']) {
+        if (two && !/slam|cast|nova|hem|take/.test(m)) continue;
         ready();
-        p.pos = [0, 0, m === 'glide' ? -2 : 1.5];
-        const next = AC.sweep.next;
-        AC.sweep.next = null;
+        p.pos = [0, 0, /glide|crook|take|kiss/.test(m) ? -2 : 1.5];
+        const next = AC.sweep.next,
+          then = AC.crook.next;
+        AC.sweep.next = AC.crook.next = null;
         f.attack(m === 'sweep2' ? 'sweep' : m);
         // the second sweep comes out of the first
         if (m === 'sweep2') {
@@ -277,6 +278,7 @@ for (const part of (ENV.PART || 'go,blows,falls').split(',')) {
         }
         for (let i = 0; i < 500 && f.state === 'attack'; i++) turn(m + (two ? ' in red' : ''), i);
         AC.sweep.next = next;
+        AC.crook.next = then;
       }
     }
   } else {
