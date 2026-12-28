@@ -35,7 +35,7 @@ for (const id of ids) {
   if (f.floats) { // it hangs over whatever there is, and no edge means anything to it
     f.rouse(true);
     for (let i = 0; i < 60 * 8; i++) (p.hp = p.maxHp), step(1);
-    check(up(f) > 9 && f.hp > 0, id + ' did not stay up: ' + up(f).toFixed(2));
+    check((up(f) > 9 || p.pos[1] < n.y + 9) && f.hp > 0, id + ' did not stay up: ' + up(f).toFixed(2)); // (unless he has taken him down there with him)
     G.clearFoes();
     continue;
   }

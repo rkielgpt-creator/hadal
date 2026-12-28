@@ -275,32 +275,13 @@ const HER_ACTS = {
     const h = G.player.held;
     return !!h && h.by instanceof Hermit;
   };
-  // which of them now: what fits where he stands and what he does, rather than what it has just done
+  // which of them now: what fits where he stands and what he does, rather than what it has just done (Picks, kit_wits.js)
   P.chooses = function (d, an) {
-    const lost = 1 - this.hp / this.maxHp, L = [];
-    let sum = 0;
-    this.did = this.did || {};
-    for (const k in HER_LIKES) {
-      const n = HER_LIKES[k];
-      if (d < n.near || d > n.far || an > n.arc || lost < n.from) continue;
-      const t = this.did[k] === undefined ? 99 : G.time - this.did[k];
-      let s = n.w * clamp(t / n.cool, 0.08, 1) * Shown.fresh(this, k) * (n.on ? n.on(this, an, d) : 1);
-      if (k === this.last) s *= 0.35;
-      if (d > 3.1 && n.far < 4) s = 0;
-      if (s <= 0) continue;
-      L.push([k, s * s]);
-      sum += s * s;
-    }
-    let r = random() * sum;
-    for (const [k, s] of L) if ((r -= s) <= 0) return k;
-    return null;
+    return Picks.of(this, HER_LIKES, d, an);
   };
   P.go2 = function (s) {
     go2.call(this, s);
-    this.did = this.did || {};
-    this.did[s] = G.time;
-    this.last = s;
-    Shown.note(this, s);
+    Picks.did(this, s);
   };
   // the tongue finds him
   P.licks = function () {

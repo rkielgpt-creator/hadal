@@ -115,8 +115,53 @@ const vigil = {
   vigilQuit: { n: 2, lufs: -23, make: say(0.3, i => lay([hush(1, [60, 57][i], 'u', { loud: swell(0.2, 1, 0.7), bend: fall(1, 0, -5) }), 0.8], [flutter(0.9, 22), 0.6], [shells(0.8, 18, fade(0.8)), 0.4, 0.4])) },
   vigilSong: { lufs: -26, loop: 6, make: say(0, () => lay([throats({ type: 1, d: 6.8, m: 62, vow: 'u', breath: 0.85, eff: 0.1, vib: 0.03, loud: t => 0.7 + 0.3 * Math.sin((t / 6) * 6.2832) }, [0, 7], 0.6, 0), 0.6], [throats({ type: 1, d: 6.8, m: 65, vow: 'u', breath: 0.9, eff: 0.08, vib: 0.03, loud: t => 0.6 + 0.4 * Math.sin((t / 6) * 6.2832 + 2) }, [0, 5], 0.6, 0), 0.4], [flutter(6.8, 260), 0.8], [nz(6.8, t => 0.5 + 0.2 * Math.sin(t * 9.42), k(420), 0.6), 0.3])) },
 };
+// ───── the Shroud Topman. Canvas, from a rustle to a topsail taken aback; a man's breath drawn through it; his chain; and the call the boatswain piped him aloft with
+const // low note, high note, and the finger shaken between them. There is water in it, and cloth over it
+  piped = (d, f, env, wet = 0.3) => lpf(lay([tone(d, env, f, 0.12, 0.03), 0.8], [nz(d, env, f, 14), 0.55], [bubbles(d, Math.round(d * 26 * wet), 900, 1900, k(1)), 0.12 * wet]), 3000),
+  warble = (t, r = 19, w = 0.05) => 1 + w * Math.sin(t * r * 6.283),
+  // what is said in there
+  sewn = (d, m, vow, o) => lay([hpf(lpf(one(throats({ type: 2, d, m, vow, breath: 0.6, eff: 0.6, size: 1.04, wet: 0.2, ...o }, [0, 0.3], 0.15)), 1050), 90), 1], [cloth(d, t => (0.35 + 0.3 * Math.sin(t * 61)) * hump(0.4, d)(t), 0.4), 0.45]),
+  // the cloth goes in at his mouth, flutters, and holds
+  sucks = (d, g = 1) => lay([inhale(d, g, 1.05), 0.8], [cloth(d, t => hump(0.7, d, 1.4)(t) * (0.5 + 0.5 * Math.sin(t * (30 + 50 * (t / d)) * 6.283 * 0.5)), 0.25), 0.8], [nz(0.05, dec(0.03, 0.001), k(700), 0.8), 0.5, d - 0.06]),
+  // a sail fills with a clap
+  crackd = (s = 1, f = 1) => lay([nz(0.05 * s, dec(0.03 * s, 0.0003), k(1900 * f), 0.6), 1], [thump(86 * f, 0.16 * s, 0.8), 0.9], [cloth(0.5 * s, hump(0.1, 0.5 * s), 0.25), 0.9], [whoosh(0.4 * s, 700 * f, 110, 0.2, 0.9, 1.3), 0.6]),
+  links = (d, n, dens, s0 = 0.5, s1 = 1.1) => lay([rattle('iron', d, n, s0, s1, dens, 0.0004), 1], [rattle('iron', d, Math.ceil(n / 3), 1.4, 2.2, dens, 0.0009), 0.5]);
+const topman = {
+  topmanPipe: { n: 3, lufs: -14, far: true, make: say(0.35, i => { const d = [1.0, 1.1, 0.95][i], a = 0.26, lo = [1240, 1180, 1290][i], hi = lo * 1.5; return piped(d, t => (t < a ? lo * (1 + 0.02 * Math.sin(t * 40)) : t < a + 0.1 ? lo + (hi - lo) * ((t - a) / 0.1) : hi * warble(t, 17 + i * 2, 0.055) * (1 + 0.1 * Math.max(0, (t - 0.7) / 0.3))), t => Math.min(1, t / 0.03) * (t < a ? 0.6 : 0.6 + 0.4 * (t / d)) * Math.min(1, (d - t) / 0.02)); }) },
+  topmanBreath: { n: 4, lufs: -20, make: say(0.16, i => lay([sucks([0.85, 0.7, 1.0, 0.78][i]), 1], [exhale([0.7, 0.6, 0.8, 0.64][i], 0.7, 1), 0.4, [0.95, 0.8, 1.1, 0.88][i]])) },
+  topmanFlap: { n: 5, lufs: -12, make: say(0.14, i => crackd([1, 0.8, 1.2, 0.9, 1.1][i], [1, 1.2, 0.85, 1.1, 0.92][i])) },
+  topmanSweep: { n: 4, lufs: -14, make: say(0.12, i => { const d = [0.6, 0.52, 0.68, 0.56][i]; return lay([whoosh(d, [1500, 1800, 1300, 1650][i], 120, 0.55, 1, 1.5), 1], [cloth(d, t => hump(0.55, d, 1.3)(t) * (0.5 + 0.5 * Math.sin(t * [26, 33, 21, 29][i] * 6.283)), 0.2), 1], [rope(d, sweep(60, 240, d), hump(0.6, d)), 0.3]); }) },
+  topmanDrag: { n: 3, lufs: -15, make: say(0.12, i => { const d = [0.7, 0.6, 0.8][i]; return lay([links(d, [16, 13, 19][i], hump(0.5, d)), 1], [whoosh(d, 900, 120, 0.5, 0.8, 1.3), 0.6], [grains(d, 18, 500, 2600, 2, hump(0.5, d)), 0.35]); }) },
+  topmanHeave: { n: 4, lufs: -15, make: say(0.1, i => { const d = [0.46, 0.4, 0.52, 0.44][i]; return lay([whoosh(d, [900, 1100, 800, 1000][i], 90, 0.55, 1.3, 1.8), 1], [links(d, 12, k(1), 0.7, 1.3), 0.5], [tone(d, t => Math.max(0, hump(0.5, d)(Math.min(t, d))) || 0, sweep(70, [130, 150, 118, 140][i], d), 0.3), 0.5]); }) },
+  topmanShot: { n: 3, lufs: -9, make: say(0.2, i => lay([thump([52, 46, 58][i], 0.42, 1), 1.1], [knock('stone', [2.6, 3, 2.3][i], 0.0009), 0.9], [knock('iron', [2.4, 2.1, 2.8][i], 0.0007), 0.6], [links(0.5, 9, fade(1.6), 0.7, 1.4), 0.5, 0.03], [grains(0.8, 34, 400, 2600, 2, fade(1.6)), 0.45, 0.02])) },
+  topmanSnag: { n: 3, lufs: -13, make: say(0.12, i => lay([links([0.5, 0.42, 0.6][i], [12, 10, 15][i], fade(1.4)), 1], [bank(slip(0.4, sweep(160, 40, 0.4), fade(1.2), 0.4), matter('iron', 1.3), 0.6), 0.5], [knock('iron', [1.7, 1.5, 2][i], 0.0005), 0.8, 0.02])) },
+  topmanSmother: { n: 2, lufs: -13, make: say(0.12, i => lay([cloth(0.9, hump(0.2, 0.9), 0.3), 1.1], [crackd(0.9, 0.7), 0.5], [lpf(whoosh(0.9, 900, 70, 0.3, 0.8, 1.4), 700), 0.9], [sewn(0.7, [40, 42][i], 'um', { eff: 0.3, loud: swell(0.2, 0.7, 0.4) }), 0.5, 0.25])) },
+  // fire that burns nothing
+  topmanSpark: { n: 3, lufs: -20, make: say(0.14, i => lay([rattle('glass', 0.8, 26, 0.3, 0.7, rise(), 0.0002), 0.35], [nz(0.8, t => (K.rn() < 0.3 ? 1 : 0.25) * swell(0.3, 0.8, 0.2)(t), k(6200), 0.9), 0.6], [tone(0.8, swell(0.4, 0.8, 0.2), t => [118, 126, 110][i] * (1 + 0.004 * Math.sin(t * 300)), 0.7, 0.5), 0.3])) },
+  topmanBolt: { n: 3, lufs: -10, make: say(0.3, i => lay([nz(0.03, dec(0.014, 0.0002), k(5200), 0.5), 1.1], [nz(0.35, dec(0.12, 0.0004), sweep(3800, 500, 0.35), 0.6), 0.9], [thump([72, 64, 80][i], 0.3, 1.1), 0.9], [rattle('glass', 0.4, 12, 0.3, 0.6, fade(2), 0.0002), 0.3, 0.02], [nz(0.9, dec(0.7, 0.003), k(210), 0.6), 0.5, 0.02])) },
+  // the chain parts. For the first time there is nothing in his voice but air; and somebody pipes him over the side
+  topmanFree: { n: 1, lufs: -12, far: true, make: say(0.5, () => lay([knock('iron', 1.5, 0.0004), 1], [links(0.9, 18, fade(1.2), 0.6, 1.4), 0.8, 0.01], [thump(58, 0.4, 0.9), 0.8, 0.12], [exhale(2.2, 1, 1.1), 0.7, 0.5], [crackd(1.4, 0.7), 0.6, 0.8],
+    [piped(3.4, t => (t < 0.8 ? 1180 : t < 1.0 ? 1180 + 590 * ((t - 0.8) / 0.2) : t < 2.4 ? 1770 * warble(t, 8, 0.006) : 1770 - 590 * Math.min(1, (t - 2.4) / 0.35)), t => 0.8 * Math.min(1, t / 0.12) * Math.min(1, (3.4 - t) / 0.7), 0.1), 0.5, 1.5])) },
+  topmanFall: { n: 2, lufs: -14, make: say(0.14, i => lay([cloth(0.8, hump(0.12, 0.8), 0.4), 1], [thump([64, 58][i], 0.24, 0.8), 0.9], [knock('flesh', 2.4, 0.004), 0.6], [links(0.5, 8, fade(1.4)), 0.5, 0.05])) },
+  topmanStep: { n: 5, lufs: -24, make: say(0.08, i => lay([knock('flesh', [1.2, 1, 1.4, 1.1, 1.3][i], 0.004), 0.8], [cloth([0.3, 0.26, 0.34, 0.28, 0.32][i], hump(0.4, 0.3), 0.3), 0.9])) },
+  topmanNotice: { n: 2, lufs: -14, make: say(0.2, i => lay([sucks(1.25, 1.2), 1.1], [sewn(0.8, [43, 41][i], ['uo', 'oa'][i], { bend: pts([0, -3], [0.4, 0], [0.8, 3]), loud: swell(0.2, 0.8, 0.3) }), 0.7, 1.1], [creak(1.2, 1.1, sweep(18, 60, 1.2), rise()), 0.4, 0.3])) },
+  topmanWind: { n: 3, lufs: -19, make: say(0.12, i => sucks([0.5, 0.6, 0.44][i], 1.1)) },
+  topmanAtk: { n: 4, lufs: -16, make: say(0.12, i => { const d = [0.4, 0.5, 0.34, 0.44][i]; return lay([sewn(d, [46, 44, 48, 45][i], ['ua', 'oa', 'ue', 'ao'][i], { bend: arc(2, 4, 6, d), loud: swell(0.03, d, 0.5), eff: 0.9 }), 1], [exhale(d, 0.8, 1), 0.4]); }) },
+  topmanHeavy: { n: 3, lufs: -14, make: say(0.14, i => { const d = [0.8, 0.95, 0.7][i]; return lay([sewn(d, [40, 38, 42][i], ['uoa', 'uao', 'oau'][i], { bend: arc(3, 5, 7, d), loud: swell(0.08, d, 0.5), eff: 1 }), 1], [exhale(d, 0.9, 1.1), 0.4]); }) },
+  topmanHurt: { n: 4, lufs: -14, make: say(0.12, i => { const d = [0.4, 0.3, 0.5, 0.36][i]; return lay([sewn(d, [50, 53, 48, 51][i], ['a', 'eu', 'oa', 'e'][i], { bend: fall(d, [5, 7, 4, 6][i], -5), loud: swell(0.015, d, 0.6), eff: 1 }), 1], [cloth(d, hump(0.2, d), 0.2), 0.6]); }) },
+  topmanStagger: { n: 2, lufs: -13, make: say(0.16, i => { const d = [1.2, 1.0][i]; return lay([crackd(1.1, 0.8), 0.7], [sewn(d, [47, 49][i], ['auo', 'oeu'][i], { bend: pts([0, 6], [d * 0.3, 0], [d, -8]), loud: swell(0.03, d, 0.7), eff: 1 }), 1], [cloth(d, hump(0.3, d), 0.4), 0.5]); }) },
+  topmanDie: { n: 2, lufs: -13, make: say(0.25, i => lay([sewn(1.4, [46, 44][i], 'aou', { bend: pts([0, 5], [0.4, 0], [1.4, -10]), loud: swell(0.03, 1.4, 0.7), eff: 0.9 }), 1], [cloth(1.6, hump(0.35, 1.6), 0.4), 0.7, 0.3], [exhale(2.0, 1, 1.1), 0.7, 1.2], [links(0.7, 9, fade(1.4)), 0.4, 0.9])) },
+  // in, and out. It might be the wind
+  topmanIdle: { n: 3, lufs: -30, make: say(0.18, i => lay([sucks([1.4, 1.7, 1.2][i], 0.8), 0.8], [exhale([1.4, 1.6, 1.3][i], 0.7, 1.1), 0.6, [1.6, 1.9, 1.4][i]], [creak(1.6, 1.2, sweep(9, 20, 1.6), hump(0.5, 1.6)), 0.35, 0.8], [links(1.4, 4, k(1), 0.6, 1), 0.2, 1])) },
+  topmanWary: { n: 2, lufs: -21, make: say(0.16, i => lay([sucks([0.55, 0.65][i], 1), 1], [creak(0.6, 1.1, sweep(20, 60, 0.6), rise()), 0.5, 0.5])) },
+  topmanSeek: { n: 3, lufs: -22, make: say(0.2, i => piped([0.5, 0.6, 0.42][i], t => [1180, 1120, 1240][i] * (1 + 0.24 * Math.max(0, t - 0.2)), t => Math.min(1, t / 0.05) * Math.min(1, ([0.5, 0.6, 0.42][i] - t) / 0.12), 0.5)) },
+  topmanQuit: { n: 2, lufs: -22, make: say(0.18, i => lay([exhale([1.1, 1.3][i], 1, 1.1), 0.8], [cloth(0.9, hump(0.4, 0.9), 0.3), 0.6, 0.3], [creak(0.7, 1.2, sweep(40, 12, 0.7), fade()), 0.4, 0.7])) },
+  topmanRush: { lufs: -15, loop: 1.4, make: say(0, () => again(1.4, 1.4, d => lay([nz(d, k(0.85), t => 760 + 160 * Math.sin(t * 17.95), 0.6), 1], [cloth(d, t => 0.5 + 0.5 * Math.sin(t * 130), 0.15), 0.9]))) },
+  topmanWhirl: { lufs: -15, loop: 1.248, make: say(0, () => again(1.248, 1.248, d => lay([nz(d, t => 0.25 + 0.75 * Math.abs(Math.sin(t * 5.034)) ** 2, t => 420 + 520 * Math.abs(Math.sin(t * 5.034)), 0.8), 1], [links(d, 22, k(1), 0.6, 1.2), 0.4], [tone(d, t => Math.abs(Math.sin(t * 5.034)) ** 3, k(92), 0.4), 0.4]))) },
+  topmanChain: { lufs: -21, loop: 1.6, make: say(0, () => again(1.6, 1.6, d => links(d, 26, k(1)))) },
+};
 function hump2(u) {
   return 0.2 + 0.8 * Math.sin(Math.min(1, u * 1.2) * Math.PI);
 }
 
-export default { foe_caulker: caulker, foe_buoyman: buoyman, foe_vigil: vigil };
+export default { foe_caulker: caulker, foe_buoyman: buoyman, foe_vigil: vigil, foe_topman: topman };

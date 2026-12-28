@@ -45,7 +45,7 @@ const die = async (id, how, inside) => {
   f.hp = 0;
   if (how === 'burnt') { f.burn = 1; Wounds.burn(f, f.core(), 0.3, 1); f.die(); }
   else f.die({ p: f.core(), dir: [0, 0, 1], swing: [1, 0, 0], heavy: how === 'hewn', by: G.player });
-  const cold = ['stone', 'light', 'slag'].includes(inside);
+  const own = (Wounds.defs[id] || {}).inside, cold = ['stone', 'light', 'slag'].includes(inside || (own && own.is) || own);
   let edge = 0;
   for (let i = 0; i < 900 && !f.gone; i++) {
     step(1);
@@ -59,7 +59,7 @@ const die = async (id, how, inside) => {
   if (how === 'burnt' && !cold) must(edge === 1, id + ' burns without embers');
   report[`${inside || id} ${how}`] = +f.passT.toFixed(1);
 };
-for (const id of ['chorister', 'gleaner', 'mourner', 'hollow', 'hound', 'widow', 'penitent', 'fencer', 'caulker', 'buoyman']) for (const how of ['burnt', 'hewn', 'spent']) await die(id, how);
+for (const id of ['chorister', 'gleaner', 'mourner', 'hollow', 'hound', 'widow', 'penitent', 'fencer', 'caulker', 'buoyman', 'topman']) for (const how of ['burnt', 'hewn', 'spent']) await die(id, how);
 for (const inside in INSIDE) must(Passing.stuff[inside] || ['blubber', 'jelly', 'marrow'].includes(inside), 'nobody said how ' + inside + ' dies');
 for (const inside of ['wood', 'stone', 'light', 'wax', 'silt', 'rope']) for (const how of ['hewn', 'burnt']) await die('chorister', how, inside);
 return report;

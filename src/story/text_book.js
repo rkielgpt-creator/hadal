@@ -238,6 +238,19 @@ const WICK_BOOK = {
       ],
     },
     {
+      id: 'topman',
+      name: 'Shroud Topman',
+      know: 'seen.topman',
+      text: [
+        [
+          'When a sailor died at sea, they sewed him into his hammock with two cannonballs at his feet, and put the last stitch through his nose, to be sure. This one had worked all his life at the top of the mast. Then the sea went up, and he wanted to go up after it. The cannonballs won’t let him. He has been pulling at them ever since.',
+        ],
+        [
+          'How to fight him: when he whistles, he’s going to dive. The cannonballs stick in the ground and hold him there for a moment, like a kite. Your anchor brings him down as well. If he drops on top of you, hit out until you’re clear. Tear off a wing and he’ll never fly again. Or leave his wings alone, and break his chain. He won’t fight you after that.',
+        ],
+      ],
+    },
+    {
       id: 'mourner',
       name: 'Stilt Mourner',
       know: 'seen.mourner',
