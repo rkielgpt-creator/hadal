@@ -1,9 +1,9 @@
-// node tests/country.mjs [seeds=20] [first=1] [region=parish,kelp,vents] [build=2]
+// node tests/country.mjs [seeds=20] [first=1] [region=shoal,parish,kelp,vents] [build=2]
 // The land of whole countries, form by form: that the main road is walked without a fall, that whatever one can drop into can be left again, that floors
 // keep their distance, that the same record gives the same country, and how different two countries are. build: of so many seeds every place is also built.
 import assert from 'node:assert/strict';
 import { load, sizes } from '../tools/genload.mjs';
-const [N = 20, from = 1, regions = 'parish,kelp,vents', build = 2] = process.argv.slice(2), G = load(',Country,Lay,Forms,Survey,polyD');
+const [N = 20, from = 1, regions = 'shoal,parish,kelp,vents', build = 2] = process.argv.slice(2), G = load(',Country,Lay,Forms,Survey,polyD');
 G.setSizes(sizes());
 const { Country, Survey, Rooms, Lay, buildNode, runAll, polyD } = G, plain = v => JSON.parse(JSON.stringify(v));
 const out = {}, bad = [];

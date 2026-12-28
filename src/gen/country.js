@@ -345,6 +345,6 @@ class Country {
     return { ...L, start: undefined, cells: L.cells.map(c => ({ ...c, poly: undefined })) };
   }
   static unpack(L) {
-    return L;
+    return { ...L }; // what was kept stays as it was kept
   }
 }

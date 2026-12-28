@@ -177,7 +177,7 @@ const between = (V, S, gate, goal, name) => {
   }
   console.log('shut', name, 'from', p.map(v => v.toFixed(1)).join(), 'to', q.map(v => v.toFixed(1)).join(), 'squares there', B.length, 'height(push)', line.join(' '), 'in', World.at(q[0], q[1])?.tpl);
 };
-for (const id of (ENV.REGION || 'parish,kelp,vents').split(',')) {
+for (const id of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
   const r = (out[id] = { walks: 0, metres: 0, held: 0, slips: 0, late: 0, shut: [], lost: [], fell: [] });
   for (let s = first; s < first + seeds; s++) {
     World.leave();
