@@ -1,7 +1,8 @@
 // A player with thumbs: he uses the sticks and buttons of the touch screen, finds his way on foot, fights, reads, chooses, and is as clumsy as you like.
 //   const H = eval(await (await fetch('tests/kit/hands.js')).text())({ skill: 0.6, clumsy: 0.3 });   after boot; then, for each frame, H.frame() before step(1)
+// hasty: he taps before he has read, twice as often as not, and presses whatever opens and shuts things.
 // skill: the share of blows he sees coming. clumsy: how much he mashes, runs into walls, pauses, turns the phone and lets go of it.
-(({ skill = 0.6, clumsy = 0, seed = 5, size = [393, 852], log = () => {} } = {}) => {
+(({ skill = 0.6, clumsy = 0, seed = 5, size = [393, 852], hasty = false } = {}) => {
   let s = seed; const dice = () => { s = (s + 0x6d2b79f5) | 0; let x = Math.imul(s ^ (s >>> 15), s | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   const H = { did: {}, dice, goal: null, path: null, been: new Map(), pressed: [], t: 0, stuck: 0 }, note = k => (H.did[k] = (H.did[k] || 0) + 1);
   const p = () => G.player;
@@ -53,7 +54,7 @@
     return true;
   };
   // ───── cards, screens, talk
-  const layer = () => { const t = Layer.top; if (!t) return void (H.readT = 0); walk(0, 0); look(0); H.readT = (H.readT || 0) + 1 / 60; if (H.readT < 0.5 + dice()) return; H.readT = 0; const B = [...t.el.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('.off,[hidden]')); if (H.onLayer) H.onLayer(t.el, B); note('layer ' + (t.el.className || '').split(' ').slice(0, 2).join('.')); if (t.back && dice() < (H.stays > 6 ? 1 : 0.35)) return void ((H.stays = 0), t.back()); H.stays = (H.stays || 0) + 1; if (t.keep && (!B.length || dice() < 0.5)) return void t.keep(); if (B.length) B[(dice() * B.length) | 0].click(); else if (t.back) t.back(); };
+  const layer = () => { const t = Layer.top; if (!t) return void (H.readT = 0); walk(0, 0); look(0); H.readT = (H.readT || 0) + 1 / 60; if (H.readT < (hasty ? 0.1 * dice() : 0.5 + dice())) return; H.readT = 0; const B = [...t.el.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('.off,[hidden]')); if (H.onLayer) H.onLayer(t.el, B); note('layer ' + (t.el.className || '').split(' ').slice(0, 2).join('.')); if (t.back && dice() < (H.stays > 6 ? 1 : 0.35)) return void ((H.stays = 0), t.back()); H.stays = (H.stays || 0) + 1; if (t.keep && (!B.length || dice() < 0.5)) return void t.keep(); if (B.length) { const b = B[(dice() * B.length) | 0]; b.click(); if (hasty && dice() < 0.4) b.click(); } else if (t.back) t.back(); };
   // ───── where to next: an open way out first, else a room he has not seen, else anywhere
   const wander = () => {
     const at = p().pos, here = World.at ? World.at(at[0], at[2]) : null, N = World.nodes || []; let best = null, bs = 1e9;
@@ -64,6 +65,7 @@
   // ───── one frame of him
   H.frame = () => {
     H.t += 1 / 60; release();
+    if (hasty && dice() < 0.012) { const q = dice(); note('hasty'); if (q < 0.35) UI.key('Escape'); else if (q < 0.5) UI.chart && G.mode === 'play' && !G.cut && UI.chart(); else if (q < 0.62) UI.book && G.mode === 'play' && !G.cut && UI.book(); else if (q < 0.8) UI.pause(dice() < 0.7); else if (q < 0.9) G.use(); else UI.skip(); }
     if (Layer.top) return layer();
     if (G.mode !== 'play' || G.cut) { walk(0, 0); if (G.cine && G.cine.skip && G.cine.t > 1 && dice() < 0.02) UI.skip(); return; }
     const h = p(); if (h.dead) return void (walk(0, 0), dice() < 0.01 && press('atk'));

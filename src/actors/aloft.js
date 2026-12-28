@@ -20,6 +20,8 @@ Object.assign(Player.prototype, {
       return;
     }
     if (this.sunk) return this.sink(dt);
+    // on the chain he goes where the chain takes him: a post on the way would throw him to its side and the chain back again
+    if (this.cast.flying) return void ((this.floor = null), (this.was = [this.pos[0], 0, this.pos[2]]));
     if (this.climb) return this.climbing(dt);
     const over = this.daring(dt), at = this.was || this.pos;
     if (this.aloft) World.gentle = 0.02 + 3 * dt;
@@ -54,7 +56,6 @@ Object.assign(Player.prototype, {
         v[1] = damp(v[1], rz, k, dt);
       }
     }
-    if (this.cast.flying) return void (this.floor = null);
     const g = World.height(nx, nz, this.pos[1]),
       gap = this.pos[1] - g;
     if (this.aloft) {
