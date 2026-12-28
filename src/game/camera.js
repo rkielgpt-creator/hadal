@@ -19,7 +19,7 @@ const VIEW = {
 };
 // how it stands before anything has moved it
 const EYE = () => ({ yaw: 0, pitch: 0.12, tilt: 0, climb: 0, f: [0, 1.5, 0], dist: 3.8, d: 3.8, out: { x: 3.8, v: 0 }, side: 0.34, round: 0, hand: 1, wide: 0, spin: 0, rate: 0, was: undefined, lead: 0, over: 0, fov: 0.9, idle: 0, who: null, aim: null, to: null, crown: null, stay: 0, weigh: 0, kept: 9, thin: 1, iris: 0 });
-const ASIDE = [-0.56, -0.36, -0.2, -0.09, 0.09, 0.2, 0.36, 0.56]; // where else it feels for land (G.camera)
+const EITHER = [-0.56, -0.36, -0.2, -0.09, 0.09, 0.2, 0.36, 0.56]; // where else it feels for land (G.camera)
 const SIDES = [0, -0.2, 0.24, 0.5]; // what else it tries, farther round him or less far (G.sides)
 Object.assign(G, {
   // How far from F, up to `far`, the eye may go before something solid comes between them. dx, dz: how far that takes it over the ground, for each metre;
@@ -582,7 +582,7 @@ Object.assign(G, {
     const reach = max(c.d, go), hard = this.bank(F, -dir[0], -dir[2], reach, sp);
     let most = hard;
     if (World.sq && World.sq.size)
-      for (const o of ASIDE) {
+      for (const o of EITHER) {
         const a = c.yaw + rate * 0.07 + o;
         most = min(most, this.bank(F, -sin(a) * cp, -cos(a) * cp, reach, sp) + abs(o) * 4.2);
       }
