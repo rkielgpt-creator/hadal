@@ -14,8 +14,9 @@ for (const f of fs.readdirSync(HOME + '/tests').filter(f => /^saves_.*\.json$/.t
     places.forEach((p, i) => assert.deepEqual(now[i], p, `${what}: place ${i}`));
     assert.deepEqual(M.nodes.filter(n => n.been).map(n => n.id), save.been.filter(b => b[1] > 1).map(b => b[0]), what + ': where he has been');
     // what was decided keeps the region's own landscape; the rest may be given one when it is read (climes.js). Nothing else of it changes, and from then on it stays
-    const plain = v => JSON.parse(JSON.stringify(v)), again = plain(M.save()), bare = s => ({ ...s, lay: { ...s.lay, climed: undefined, cells: s.lay.cells.map(c => ({ ...c, clime: undefined, sight: undefined })) } });
+    const plain = v => JSON.parse(JSON.stringify(v)), again = plain(M.save()), bare = s => ({ ...s, lay: { ...s.lay, climed: undefined, holds: undefined, cells: s.lay.cells.map(c => ({ ...c, clime: undefined, sight: undefined })) } });
     if (!save.lay.climed) for (const f of save.forms) assert(!again.lay.cells[f.c].clime, `${what}: cell ${f.c} has another landscape now`);
+    if (!save.lay.holds) for (const h of again.lay.holds) for (const c of [h.c, h.b]) assert(!save.forms.some(f => f.c === c), `${what}: a way into a hold where he has been already`);
     assert.deepEqual(plain(bare(again)), plain(bare(save)), what + ': saved again it is another');
     assert.deepEqual(plain(new G.Country(id, 0, plain(again)).save()), again, what + ': and once more it is another again');
     G.runAll(G.buildNode(M, Math.min(9, M.nodes.length - 1)));

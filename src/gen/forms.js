@@ -194,8 +194,41 @@ class Form {
   spread(keep = []) {
     if (this.rev < 3 || this.spread_) return;
     this.spread_ = true;
+    this.mouths(keep.concat(this.keep || []));
     const [a, b] = this.def.tables || [3, 5];
     if (b) this.tables(this.R.int(a, b), keep.concat(this.keep || []));
+  }
+  // the ways into holds that lie in this piece of country (Lay.holds): on the ground, off the roads, with a cliff behind them where there is one
+  mouths(keep) {
+    (this.L.holds || []).forEach((h, k) => {
+      for (const back of [false, true]) if ((back ? h.b : h.c) === this.cell) this.mouth(k, back, keep);
+    });
+  }
+  mouth(k, back, keep) {
+    if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
+    const R = this.R, P = this.M.terra.patch(this.X - 66, this.Z - 66, this.X + 66, this.Z + 66, this), land = (x, z) => P.land(...this.world(x, z)), tried = [], o = { hold: k, ...(back ? { back: true } : {}), set: 'court' };
+    for (let i = 0; i < 160; i++) {
+      const r = 9 - (i > 60 ? 1 : 0) - (i > 110 ? 1.2 : 0), a = R.rnd(TAU), d = sqrt(R.next()) * 46, x = sin(a) * d, z = cos(a) * d, y = land(x, z);
+      if (y < 0.8 || y > 12.4 || polyD(this.edge, ...this.world(x, z)) > -max(r + 5.6, 14.6)) continue;
+      if (this.places.some(p => p.r && hypot(p.lx - x, p.lz - z) < p.r + r + 2.5 + 0.25 * abs(p.y - y)) || this.ports.some(p => hypot(p.lx - x, p.lz - z) < r + 9) || keep.some(l => segD(x, z, l[0], l[1], l[2], l[3]) < r + l[4])) continue;
+      let lo = y, hi = y, cliff = 0;
+      for (let j = 0; j < 8; j++) {
+        const s = sin(j * 0.785), c = cos(j * 0.785), h = land(x + s * r * 0.8, z + c * r * 0.8);
+        (lo = min(lo, h)), (hi = max(hi, h)), (cliff = max(cliff, land(x + s * (r + 5), z + c * (r + 5)) - y));
+      }
+      if (lo < 0.3 || hi - lo > 4) continue;
+      tried.push({ x, z, r, y: cm(max(0.9, (lo + hi) / 2)), v: min(6, cliff) * 0.7 - (hi - lo) + R.rnd(0, 3) });
+    }
+    tried.sort((a, b) => b.v - a.v);
+    for (const t of tried.slice(0, 12)) {
+      const p = this.place(t.x, t.z, t.y, t.r, { ...o });
+      if (!p.lost && p.r > t.r - 0.01 && hypot(p.lx - t.x, p.lz - t.z) < 0.05) return;
+      this.places.pop();
+    }
+    // no room for one of its own: it takes a place that is there, the largest that nothing depends on. Every hold has both its doors, whatever happens
+    const q = this.places.filter(p => p.r && !p.lift && !p.fixed && !p.lost && p.main === undefined && p.hold === undefined).sort((a, b) => (b.spot ? 0 : 20) + b.r - (a.spot ? 0 : 20) - a.r)[0];
+    if (q) Object.assign(q, o, { spot: undefined, want: undefined });
+    else this.place(0, 0, max(0.9, this.y), 6.5, o);
   }
   // Great tables of rock or coral (crafts_table.js): room to live on top, and a hollow with a roof for whoever is beneath. One stands beside something of about its
   // height, or by itself over low ground with a stair up to it, and now and then one has grown out over the edge of another

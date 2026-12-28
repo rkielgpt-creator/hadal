@@ -344,7 +344,7 @@ Object.assign(Form.prototype, {
         const n = V.near(e.x, e.z, e.y);
         if (n < 0) continue;
         // one small place in a form may ask for a brave leap down to it. Whatever else is there can be walked to
-        if (!e.port && e.main === undefined && J.home[n] && e.r < 7 && !leap && (J.bold = J.bold || V.flood([V.near(F.gate.x, F.gate.z, F.gate.y)], SV.brave))[n]) {
+        if (!e.port && e.main === undefined && e.hold === undefined && J.home[n] && e.r < 7 && !leap && (J.bold = J.bold || V.flood([V.near(F.gate.x, F.gate.z, F.gate.y)], SV.brave))[n]) {
           leap++;
           continue;
         }

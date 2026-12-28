@@ -18,7 +18,9 @@ class Country {
     else Realm.prototype.plan.call(this);
     this.salt = gmix(this.seed, gname(id)); // so that two regions of one seed are two countries
     this.lay = saved && saved.lay ? Country.unpack(saved.lay) : Lay.make(this.salt, this.def, this.slots);
-    Climes.lay(this, new Set(((saved && saved.forms) || []).map(f => f.c))); // which landscape lies where
+    const decided = new Set(((saved && saved.forms) || []).map(f => f.c));
+    Climes.lay(this, decided); // which landscape lies where
+    Lay.holds(this.lay, this.salt, decided); // and the ways down
     const b = this.def.base;
     if (b) {
       const o = Realm.prototype.door({ ...b.door });
@@ -196,6 +198,7 @@ class Country {
     p.id = n.id;
     if (p.lift) n.lift = p.lift;
     if (p.table) n.table = p.r;
+    if (p.hold !== undefined) (n.hold = p.hold), p.back && (n.back = 1); // the way into a hold, or its second door
     for (const k of ['rest', 'cost', 'hurt']) if (p[k]) n[k] = p[k];
     if (p.r && inn) {
       const l = inn, w = l ? l.w : 2.2, x = p.x - sin(a1) * p.r, z = p.z - cos(a1) * p.r, e = l && other(l), far = l ? min(16, hypot(x - e.x, z - e.z) - (e.r || 0)) : 12;
@@ -256,6 +259,11 @@ class Country {
   }
   choose(F, p, R0, used) {
     const clime = Climes.at(this, F.cell), glad = d => Climes.room(d, clime), here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor && !!d.high === !!p.lift && glad(d) > 0), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
+    // the way into a hold, or out of its other end: the hold itself knows which door it has (holds.js). Without one it is a place like any other
+    if (p.hold !== undefined) {
+      const m = typeof Holds !== 'undefined' && Holds.mouth(this, p.hold, !!p.back, p);
+      if (m && Rooms.defs[m]) return Rooms.defs[m];
+    }
     // on a great table there is room for any place that does not dig into the ground
     if (p.table) {
       const own = Object.values(Rooms.defs).filter(d => d.region === this.id && !d.high && KINDS.includes(d.kind) && !d.anchor && !d.low && !used.includes(d.id) && glad(d) > 0 && Country.flat(d) && (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3);
