@@ -88,13 +88,10 @@ class Country {
     this.horizon(F);
     // roads between places know both their ends, and roads over borders whoever is there already
     for (const p of F.ports) {
-      const G = p.to >= 0 && this.at_[p.to], l = p.doors[0];
-      if (!G || !l) continue;
-      const q = G.ports.find(q => q.tie === p.tie), m = q && q.doors[0];
-      if (!m) continue;
-      const a = (l.a === p ? l.b : l.a).id, b = (m.a === q ? m.b : m.a).id;
-      if (a === undefined || b === undefined) continue;
-      for (const [n, to, tie] of [[a, b, p.tie], [b, a, p.tie]]) for (const d of this.nodes[n].doors) if (d.tie === this.lay.ties.indexOf(tie)) d.to = to;
+      const G = p.to >= 0 && this.at_[p.to], q = G && G.ports.find(q => q.tie === p.tie), t = this.lay.ties.indexOf(p.tie);
+      if (!q) continue;
+      const ends = e => e.doors.slice().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0)).map(l => (l.a === e ? l.b : l.a).id).filter(i => i !== undefined), A = ends(p), B = ends(q);
+      for (const [from, to] of [[A, B], [B, A]]) for (const i of from) for (const d of this.nodes[i].doors) if (d.tie === t && to.length) d.to = to[0];
     }
     return F;
   }

@@ -109,17 +109,20 @@ Forms.add('viaduct', {
       F.deck([[...at(t - d * 1.2, o), top], [...at(t + d * 0.1, o), top], [...p2, top - rise / 2], [...p3, top - rise / 2], [...p4, g(p4) + 0.02]], 1.15, { kind: 'plank', steps: true, rail: true });
       return at(t + d * (run + 3), o);
     };
-    const link = (p, main) => {
-      const e = F.world(...p), k = { kind: 'road', a: C, b: p, w: 2, main: main && F.road_ >= 0, via: [], n: F.links.length };
+    const link = (p, main, back) => {
+      const e = F.world(...p), k = { kind: 'road', a: back ? p : C, b: back ? C : p, w: 2, main: main && F.road_ >= 0, via: [], n: F.links.length };
       p[2] = cm(g(p));
-      k.ha = k.hb = atan2(e[0] - C.x, e[1] - C.z);
+      k.ha = k.hb = back ? atan2(C.x - e[0], C.z - e[1]) : atan2(e[0] - C.x, e[1] - C.z);
+      C.doors.push(k);
+      if (k.main && back) C.inn = k;
+      else if (k.main) C.outt = k;
       F.trace(k, W);
       F.links.push(k);
       const t = F.pave(k);
       F.ways.push(...t);
       F.ops.push(...t);
     };
-    link(drop(g0 - 1.6, -1), inn);
+    link(drop(g0 - 1.6, -1), inn, true);
     link(drop(g1 + 1.6, 1), out);
     // whoever is brave takes the ring over the gap
     const c = F.world(...at((g0 + g1) / 2, 0)), p = F.world(...at(g0 - 1, 0)), q = F.world(...at(g1 + 1, 0));

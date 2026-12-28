@@ -174,7 +174,8 @@ class Form {
     for (const p of this.places) {
       const side = l => (l.a === p ? l.ha : wrapA(l.hb + PI)),
         put = (l, a) => (l.a === p ? (l.ha = wrapA(a)) : (l.hb = wrapA(a + PI)));
-      p.inn = p.doors.find(l => l.main && l.b === p) || p.doors.find(l => l.b === p) || p.doors[0] || null;
+      const on = p.doors.find(l => l.main && l.a === p); // the way on is never the way in, and nobody comes in where it all begins
+      p.inn = p.doors.find(l => l.main && l.b === p) || (p.main === 0 && !this.in ? null : p.doors.find(l => l !== on && l.b === p) || p.doors.find(l => l !== on) || null);
       p.outt = p.doors.find(l => l.main && l !== p.inn) || p.doors.find(l => l !== p.inn) || null;
       const ways = p.tpl && Rooms.defs[p.tpl].ways;
       if (ways && p.inn) {
@@ -602,7 +603,7 @@ class Paths {
       for (const [u, v, d] of N) {
         const x = i + u, z = j + v;
         if (x < 0 || z < 0 || x >= n || z >= n) continue;
-        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] >= 0 && !own.includes(zone[t]) ? 5 : 1) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
+        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] >= 0 && !own.includes(zone[t]) ? (l.mend ? 40 : 14) : 1) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
         if (k >= best[t]) continue;
         best[t] = k;
         from[t] = o;

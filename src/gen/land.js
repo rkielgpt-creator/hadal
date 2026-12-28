@@ -221,7 +221,7 @@ class Patch {
     // what the sea may not wash away: the ground of places, and roads
     this.firm = this.form ? form.pads.concat(form.ways || []).filter(o => hits(o.bb, x0 - 6, z0 - 6, x1 + 6, z1 + 6)) : [];
     this.late = this.form ? form.mends.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
-    this.main = this.late.length ? form.ways.filter(o => o.main && hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
+    this.main = this.late.length ? form.pads.concat(form.ways.filter(o => o.main)).filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
   }
   // how high the country lies, without the small roughness underfoot
   land(x, z) {
@@ -315,7 +315,7 @@ class Patch {
       if (on) {
         for (const l of this.main) {
           const b = l.bb;
-          if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) g = l.at(g, x, z);
+          if (x > b[0] && z > b[1] && x < b[2] && z < b[3] && (!l.shape || l.shape.d(x, z) < -1.5)) g = l.at(g, x, z, x, z);
         }
         h = lerp(h, g, smooth(0.5, 3, inner));
       }

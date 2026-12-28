@@ -28,13 +28,14 @@ class Survey {
   }
   // a floor over the squares it covers
   lay(o) {
-    const seen = new Set(), put = (x, z, y) => {
+    const seen = new Set(), low = !!o.steps, put = (x, z, y) => {
       const c = this.cell(x, z);
       if (c < 0 || seen.has(c)) return;
       seen.add(c);
       this.next.push(this.next[c]);
       this.next[c] = this.y.length;
       this.cellOf.push(c);
+      if (low) this.stair = (this.stair || new Set()).add(this.y.length);
       this.y.push(y);
     };
     if (o.t === 'strip')
@@ -81,7 +82,7 @@ class Survey {
           u += a;
           v += b;
           if (u < 0 || v < 0 || u >= w || v >= d) break;
-          const q = this.under(v * w + u, from + up);
+          const q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
           if (q < 0) break;
           at = q;
           if (s === 0 && y[q] >= h - up) break; // it walks
@@ -111,7 +112,7 @@ class Survey {
       l.sort((a, b) => this.y[a] - this.y[b]);
       for (let i = 1; i < l.length; i++) {
         const d = this.y[l[i]] - this.y[l[i - 1]];
-        if (d > 1.1 && d < 2.5 && any[l[i - 1]]) n++;
+        if (d > 1.1 && d < 2.5 && any[l[i - 1]] && !(this.stair && this.stair.has(l[i]))) n++; // under a stair it always grows low
       }
     }
     return n;
@@ -197,27 +198,40 @@ Object.assign(Form.prototype, {
       const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
-        if (n >= 0 && (e.port || e.main !== undefined || !J.any[n])) bad.push([[n], 1.7]);
+        if (n < 0 || !(e.port || e.main !== undefined || !J.any[n] || !J.home[n])) continue;
+        // from anywhere on the ground it stands on
+        const on = V.flood([n], 0), t = [];
+        for (let i = 0; i < on.length; i++) if (on[i] && !(i < V.N && (V.S[i] || V.rim[i]))) t.push(i);
+        bad.push([t.length ? t : [n], 1.7]);
       }
       if (!bad.length) break;
       const cut = [];
-      let placed = false;
+      let placed = false, good = null;
       for (const [t, w] of bad) {
-        // the shortest climb from there to ground that leads on
+        // the shortest climb from there to ground that leads on: first roughly, then round about the best
+        const cost = (n, o) => {
+          const p = V.where(n), q = V.where(o), i = p % V.w, j = q % V.w, r = hypot(i - j, (p - i) / V.w - (q - j) / V.w), g = abs(V.y[o] - V.y[n]);
+          return r < 1 ? 1e9 : k < 3 ? r * 0.8 + g * 1.6 : r * 4 + g;
+        }, few = (l, m) => (l.length <= m ? l : l.filter((_, i) => i % Math.ceil(l.length / m) === 0));
         let best = null;
-        const step = max(1, Math.floor(t.length / 60));
-        for (let i = 0; i < t.length; i += step) {
-          const c = V.where(t[i]), x = c % V.w, z = (c - x) / V.w, h = V.y[t[i]];
-          for (let r = 1; r < 26; r += r < 8 ? 1 : 2) {
-            if (best && r * (k < 3 ? 0.8 : 4) > best.c) break;
-            for (let q = 0; q < 16; q++) {
-              const a = (q / 16) * TAU, u = round(x + sin(a) * r), v = round(z + cos(a) * r), o = v * V.w + u;
-              if (u < 0 || v < 0 || u >= V.w || v >= V.d || V.rim[o] || V.S[o] || !J.home[o] || !J.foot[o]) continue;
-              const g = abs(V.y[o] - h), c = k < 3 ? r * 0.8 + g * 1.6 : r * 4 + g;
-              if (!best || c < best.c) best = { c, a: V.spot(t[i]), b: V.spot(o) };
-            }
+        const look = (P, Q) => {
+          for (const n of P) for (const o of Q) {
+            const c = cost(n, o);
+            if (!best || c < best.c) best = { c, n, o };
           }
-        }
+        }, round_ = (n, ok) => {
+          const c = V.where(n), i = c % V.w, j = (c - i) / V.w, out = [];
+          for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) {
+            const u = i + a, v = j + b, o = v * V.w + u;
+            if (u >= 0 && v >= 0 && u < V.w && v < V.d && ok(o)) out.push(o);
+          }
+          return out;
+        }, inT = new Set(t);
+        if (!good) for (let o = 0, l = (good = []); o < V.N; o++) if (J.home[o] && J.foot[o] && !V.S[o] && !V.rim[o]) l.push(o);
+        const free = good.filter(o => !inT.has(o));
+        look(few(t, 260), few(free, 420));
+        for (let i = 0; i < 2 && best; i++) look(round_(best.n, o => inT.has(o)).concat(best.n), round_(best.o, o => J.home[o] && J.foot[o] && !V.S[o] && !V.rim[o] && !inT.has(o)));
+        if (best) (best.a = V.spot(best.n)), (best.b = V.spot(best.o));
         // where steps would not hold, a plain ladder from the one to the other
         if (best && k >= 3) {
           const [p, q] = best.a[2] < best.b[2] ? [best.a, best.b] : [best.b, best.a], a = atan2(q[0] - p[0], q[1] - p[1]);
