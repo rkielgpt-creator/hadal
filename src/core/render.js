@@ -1,7 +1,7 @@
 // ───────────────────────── renderer ─────────────────────────
 // tris: triangles the main view should keep to (R.spare). px: pixels of the picture, shS/shR: size of the sea-shadow map and half the width it covers in metres, sh: the moving things' map
 const QUALITY = [
-  { name: 'low', px: 0.42e6, sh: 1024, shS: 1024, shR: 30, vd: 5, steps: 9, rs: 0.28, hq: false, det: 256, rip: 128, balls: 0, taa: 0, tris: 80e3 },
+  { name: 'low', px: 0.5e6, sh: 1024, shS: 1024, shR: 30, vd: 5, steps: 9, rs: 0.28, hq: false, det: 256, rip: 128, balls: 4, wet: 1, taa: 0.88, up: [0.6, 1.24], tris: 80e3 },
   { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.32, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88, up: [0.62, 1], tris: 145e3 },
   { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
 ];
@@ -779,6 +779,7 @@ const R = {
     this.vol2.bind(1);
     P.vblur.use().set('uV', this.vol.c).set('uI', this.vol.e);
     fsTri();
+    for (const f of this.early) f(c); // what the transparent layers will need a picture of its own for. It binds that one, so it comes before the picture they are laid on is begun
     this.lit_.bind(1);
     const tx = 1 / c.P[0],
       ty = 1 / c.P[5];
@@ -794,7 +795,6 @@ const R = {
       .set('uVeil', Skyline.veil)
       .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
-    for (const f of this.early) f(c); // what the transparent layers will need a picture of its own for
     const color = this.addUp(c, J);
     // 5 transparent layers: silt in the air, sprites, trails, veils
     this.drawLoose(c);
@@ -945,7 +945,11 @@ const R = {
     return id;
   },
   addUp(c, J) {
-    if (!this.hisA || this.noTaa) return this.up ? this.enlarge() : this.comp.c;
+    if (!this.hisA || this.noTaa) {
+      if (this.up) return this.enlarge();
+      this.comp.bind(); // (whoever draws after this lays it on that picture)
+      return this.comp.c;
+    }
     const cut = !this._pVP || vdist(this._pE, c.pos) > 2.5 || vdot(this._pF, c.fwd) < 0.6; // a cut in the film: start afresh
     this.hisB.bind(!this.dual);
     if (this.dual) {

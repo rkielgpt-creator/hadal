@@ -578,5 +578,5 @@ class Gleaner extends Beast {
 }
 
 if (typeof Wounds !== 'undefined')
-  Wounds.body('gleaner', { blood: 'water', inside: 'hollow', tough: 1.1, parts: GLE_PARTS.map((id, i) => ({ id, bone: GLB.ropes[i] + 3, hp: 60 })), cleave: false });
+  Wounds.body('gleaner', { blood: 'water', inside: { is: 'hollow', own: [0.75, 0.85, 0.5, 0.45], beat: [0.5, 0.6, 0.014] }, tough: 1.1, parts: GLE_PARTS.map((id, i) => ({ id, bone: GLB.ropes[i] + 3, hp: 60 })).concat([[0, 1.03, -0.89], [0.87, 1.03, -0.49], [-0.88, 1.05, 0.35], [0.15, 1.12, -0.15], [0.25, 1.21, 0.21], [-0.26, 1.05, -0.16]].map((at, i) => ({ id: 'catch' + i, at, dry: true, near: 0.34, hp: 20 }))), cleave: false });
 Bestiary.add('gleaner', { name: 'Gleaner', cls: Gleaner, packs: ['foe_gleaner'], cost: 3, regions: { parish: 2 }, tags: ['common', 'large'], nacre: 55 });

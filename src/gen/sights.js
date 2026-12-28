@@ -2,6 +2,13 @@
 // The ground worker stands them up with their land (wilds.js), the page shows them long before (world/distance.js). Both work them out from the same form.
 const GIANT = { apart: 14, rim: 9, from: 5, to: 8 }; // metres between two of them and to the border; how many in a piece of country
 Object.assign(Form.prototype, {
+  // what a form wants seen (views: { at, to: points in its own space, half: how wide, far }): nothing tall may stand there or hang over it
+  seen(x, z) {
+    return (this.views || []).some(v => {
+      const [a, b] = this.world(...v.at), [c, d] = this.world(...v.to);
+      return hypot(x - a, z - b) < v.far && abs(wrapA(atan2(x - a, z - b) - atan2(c - a, d - b))) < v.half;
+    });
+  },
   // tall things: {e: entry of the region's kit, x, z, y, s, yaw, lean, roll}. They stand where they are seen, on crests and at brinks, and out of everybody's way
   tall(W) {
     const clime = Climes.at(this.M, this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, want = wilds.giants, K = want && KIT.of(this.M.id, clime), out = [];
@@ -21,6 +28,7 @@ Object.assign(Form.prototype, {
     const R0 = this.R.fork(9100), n = R0.int(GIANT.from, GIANT.to), tracks = this.ways.concat(W.P.passes), cand = [];
     const room = (x, z, r) => {
       if (polyD(this.edge, x, z) > -GIANT.rim) return NaN;
+      if (this.seen(x, z)) return NaN;
       for (const p of this.places) if (p.r && hypot(p.x - x, p.z - z) < p.r + r + 1.6) return NaN;
       const y = W.land(x, z);
       if (y < 0.1) return NaN;

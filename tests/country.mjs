@@ -45,7 +45,7 @@ for (const id of regions.split(',')) {
     assert.deepEqual(main.map(n => n.slot), M.slots.map((_, i) => i), 'slots');
     M.slots.forEach((t, i) => t && assert.equal(main[i].tpl, t));
     // the same record, the same country: kept and read back, and decided in another order
-    const kept = plain(M.save()), B = new Country(id, 0, kept);
+    const kept = plain(M.save()), B = new Country(id, 0, kept); if (B.def.base) B.baseField = field; {}
     assert(JSON.stringify(B.save()) === JSON.stringify(kept), 'a save read back is another country');
     const face = M => JSON.stringify(M.nodes.map(n => [n.tpl, n.x, n.z, n.y, n.r, n.yaw, n.doors, n.box]));
     assert(face(B) === face(M), 'its places have moved');

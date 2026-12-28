@@ -182,7 +182,7 @@ for (const V of ['tenor', 'treble', 'bass']) {
     const s = name === 'vault' ? this.steed() : null;
     if (name === 'vault' && !s) name = 'dart';
     // round him to the side he likes to go to, if it has seen that; else to where there is room
-    this.hand = name === 'flank' ? (abs(Habits.side) > 0.3 && random() < 0.3 + 0.6 * this.mind.wit() ? sign(Habits.side) : random() < 0.5 ? 1 : -1) * clamp((this.dist() + 0.7) / 2.7, 0.4, 1) : 1;
+    this.goesTo = name === 'flank' ? (abs(Habits.side) > 0.3 && random() < 0.3 + 0.6 * this.mind.wit() ? sign(Habits.side) : random() < 0.5 ? 1 : -1) * clamp((this.dist() + 0.7) / 2.7, 0.4, 1) : 1;
     perform.call(this, name, o);
     this.back_ = s;
     if (s) {
@@ -205,7 +205,10 @@ for (const V of ['tenor', 'treble', 'bass']) {
   P.weapon = function (m, i) {
     const p = this.rig.P;
     if (m.hug) return [[p[8], p[9], 0.17], [p[12], p[13], 0.17], [p[3], vlerp(p[9], p[13], 0.5), 0.12]];
-    return weapon.call(this, m, i);
+    const w = weapon.call(this, m, i);
+    // it goes by too fast to be a needle, and what it wears goes round with it
+    if (m.name === 'wheel' && w) return [[w[0], w[1], 0.15], [vadd(w[0], [0, -0.4, 0]), vadd(vlerp(w[0], w[1], 0.8), [0, -0.4, 0]), 0.15]];
+    return w;
   };
   P.onLanded = function (m) {
     if (m.name !== 'clasp' || G.player.dead) return;

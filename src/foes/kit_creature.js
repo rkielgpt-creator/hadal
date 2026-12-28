@@ -120,7 +120,7 @@ class Creature extends Foe {
     this.clip = clip;
     this.ct = 0;
     this.rootL = this.spinL = this.sideL = 0;
-    this.sideK = this.hand || 1; // `hand` −1 plays the ground of a move that goes aside to the other side
+    this.sideK = this.goesTo || 1; // `goesTo` −1 plays the ground of a move that goes aside to the other side
     this.hitOn = {};
     this.ev = {};
     this.la = null;
@@ -586,7 +586,7 @@ class Creature extends Foe {
   // something overhead: it stops where it is, and looks up at p for t seconds. One that is busy does not hear it
   gape(p, t) {
     if (this.dormant || this.dead || !/^(calm|wary|notice|fight)$/.test(this.state)) return;
-    this.up = p;
+    this.gapeAt = p;
     this.upT = G.time + t;
     this.mind.cool = max(this.mind.cool, t);
   }
@@ -648,8 +648,8 @@ class Creature extends Foe {
       if (S !== 'hauled') w.turn = 0;
       this.other(dt, S);
     }
-    if (this.up && G.time > this.upT) this.up = null;
-    if (this.up) w.x = w.z = w.turn = 0;
+    if (this.gapeAt && G.time > this.upT) this.gapeAt = null;
+    if (this.gapeAt) w.x = w.z = w.turn = 0;
     this.travel(dt);
     this.legs3(dt);
     this.pose(dt);
@@ -799,7 +799,7 @@ class Creature extends Foe {
       this.yaw += (z - (this.spinL || 0)) * D2R;
       this.spinL = z;
     }
-    if (m && m.root && this.state !== 'spit' && !(this.up && this.state === 'notice')) {
+    if (m && m.root && this.state !== 'spit' && !(this.gapeAt && this.state === 'notice')) {
       const z = m.rootAt(this.ct);
       let d = z - this.rootL;
       this.rootL = z;
