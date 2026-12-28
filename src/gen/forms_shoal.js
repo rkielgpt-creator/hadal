@@ -54,6 +54,11 @@ Forms.add('leviathan', {
       const u = (i * v - 4) / (t1 - t0), k = 0.72 + 0.3 * sin(PI * clamp(u * 0.82 + 0.1, 0, 1)) ** 0.8;
       bones.push({ m: 'vertebra', at: at(t0 - 4 + i * v, R.rnd(-0.2, 0.2)), y: sea + 20.4 * k - 0.6, s: 1.32 * k, yaw: 0, roll: R.rnd(-0.05, 0.05), lean: R.rnd(-0.05, 0.05), hold: true, air: true });
     }
+    // her tail comes down on the cliff and lies along the road
+    for (let j = 1; j < 6; j++) {
+      const k = 0.98 ** j;
+      bones.push({ m: 'vertebra', at: at(t1 + 4 + j * v * 0.92, -s * min(5.2, 0.5 * j * j)), y: max(O.y + 0.15, sea + 20.4 * 0.8 - 0.62 * j * j), s: 1.05 * k - j * 0.07, yaw: s * 0.16 * j, roll: j > 2 ? -s * 0.5 : 0, lean: 0.12 * j, hold: true, air: j < 3 });
+    }
     // what has fallen lies beside the tongue
     for (let i = 3, g = R.pick([-1, 1]); i < n - 3; i += 2, g = -g) {
       const p = line[i], q = line[i + 1], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, o = g * R.rnd(5.2, 6.4);

@@ -243,6 +243,7 @@ Object.assign(World, {
       if (run !== this.run) return;
       // whoever arrives on a height sees far at once, so more of it has to stand
       const far = this.realm.v === 2 ? 26 + 40 * this.aloft(p) : 26;
+      if (this.realm.v === 2) this.towers(p);
       await Promise.all(this.wanted(p, far).map(m => this.build(m.id, born)));
       if (run !== this.run) return;
       this.gather(p);
