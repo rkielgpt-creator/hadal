@@ -155,6 +155,9 @@ uniform mat4 uVP;uniform vec3 uLo;uniform float uExt;uniform float uFar;${GORE.v
 #ifdef PIC
 layout(location=12) in vec2 a_uv;out vec2 vPc;
 #endif
+#if defined(PLAIN)&&!defined(DEPTH)
+layout(location=14) in vec4 a_q; // the frame of a board in a mesh of many (gen/works.js); nothing for all others
+#endif
 #ifdef BORN
 out float vQ;
 #endif
@@ -191,6 +194,9 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  #endif
 #else
  p=(uM*vec4(b,1.)).xyz;R=mat3(uM);R/=length(R[0]);
+ #if defined(PLAIN)&&!defined(DEPTH)
+ if(a_q.w<.999){vec4 q=normalize(a_q);vec3 a=q.xyz*2.;mat3 Q=mat3(1.-a.y*q.y-a.z*q.z,a.x*q.y+a.z*q.w,a.x*q.z-a.y*q.w,a.x*q.y-a.z*q.w,1.-a.x*q.x-a.z*q.z,a.y*q.z+a.x*q.w,a.x*q.z+a.y*q.w,a.y*q.z-a.x*q.w,1.-a.x*q.x-a.y*q.y);b=b*Q;n=n*Q;R=R*Q;}
+ #endif
 #endif
 #ifdef BORN
  vQ=2.;

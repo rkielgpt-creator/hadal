@@ -41,7 +41,7 @@ const Life = {
       if (!Bestiary.defs[who]) return;
       const p = clear(q.p, q.o.keeper ? 1.2 : 0.65);
       avoid.push([p[0], p[2], 0.65]);
-      const s = G.spawnFoe(who, { ...q.o, x: p[0], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
+      const s = G.spawnFoe(who, { ...q.o, x: p[0], y: p[1], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
       out.push(() => G.removeFoe(s));
     });
     for (const q of n.curtains) {
@@ -73,11 +73,16 @@ const Life = {
     });
   },
   clearSpot(p, avoid, margin, yaw = 0) {
+    // whatever is asked for on a deck stays on that deck, and only what reaches up to there is in its way
+    const y = p[1], up = World.deck(p[0], p[2], y);
+    if (World.dk.size) avoid = avoid.filter(s => s.lo === undefined || (y < s.top && y + 2 > s.lo));
     for (let k = 0; k <= 180; ++k) {
       const a = yaw + k * 2.399963, d = 0.58 * sqrt(k),
         x = p[0] + sin(a) * d, z = p[2] + cos(a) * d;
-      if (World.walk(x, z) > -margin || avoid.some(s => hypot(s[0] - x, s[1] - z) < s[2] + margin)) continue;
-      return [x, World.height(x, z), z];
+      if (up && !World.deck(x, z, y)) continue;
+      const g = up ? y : World.land(x, z);
+      if (World.walk(x, z, g) > -margin || avoid.some(s => hypot(s[0] - x, s[1] - z) < s[2] + margin)) continue;
+      return [x, World.height(x, z, g), z];
     }
     return p;
   },
@@ -142,7 +147,7 @@ const Life = {
     const n = World.node;
     if (!n || !n.triggers) return;
     n.triggers.forEach((t, i) => {
-      if (t.fn.startsWith('to_') || n.flags['t' + i] || hypot(t.p[0] - p[0], t.p[2] - p[2]) > t.r) return;
+      if (t.fn.startsWith('to_') || n.flags['t' + i] || hypot(t.p[0] - p[0], t.p[2] - p[2]) > t.r || abs(t.p[1] - p[1]) > 3) return;
       n.flags['t' + i] = 1;
       World.hook(n, t.fn, t);
     });

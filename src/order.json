@@ -2,7 +2,7 @@
  "folders": ["core", "world", "gen", "actors", "foes", "regions", "rooms", "story", "game", "ui", "audio", "sys"],
  "first": {
   "core": ["math", "registry", "gl", "textures", "gore_glsl", "section_glsl", "soak_glsl", "shaders", "render", "fx", "impact", "anim"],
-  "world": ["world"],
+  "world": ["world", "stream", "levels"],
   "actors": ["clips", "rig", "gait", "motion", "cape", "heroart", "herobody", "growth", "cast", "player"],
   "foes": ["foe", "kit_body", "kit_fall", "kit_mind", "kit_creature", "kit_walker", "kit_beast", "kit_paws"],
   "game": ["game"],

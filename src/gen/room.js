@@ -67,7 +67,7 @@ class RoomCtx {
     this.puts = [];
     this.paves = [];
     this.clears = [];
-    for (const k of ['foes_', 'items', 'signs', 'lights', 'flames', 'sounds', 'triggers', 'beacons', 'npcs', 'curtains', 'hooks']) this[k] = [];
+    for (const k of ['foes_', 'items', 'signs', 'lights', 'flames', 'sounds', 'triggers', 'beacons', 'npcs', 'curtains', 'hooks', 'works']) this[k] = [];
     this.focused = null;
     this.warn = [];
     this.used = {}; // how often each kit piece has been picked, for `every`
@@ -393,31 +393,32 @@ class RoomCtx {
   nacre(amount, x, z) {
     this.items.push({ id: 'nacre', amount, x, z });
   }
-  beacon(x, z, yaw = 0) {
-    this.beacons.push({ x, z, yaw: +yaw });
+  // o.at in all of these: the floor nearest below that height above the room's level, instead of the land
+  beacon(x, z, yaw = 0, o = {}) {
+    this.beacons.push({ x, z, yaw: +yaw, at: o.at });
   }
-  npc(id, x, z, yaw = 0) {
-    this.npcs.push({ id, x, z, yaw: +yaw });
+  npc(id, x, z, yaw = 0, o = {}) {
+    this.npcs.push({ id, x, z, yaw: +yaw, at: o.at });
   }
-  sign(text, x, z, yaw = 0) {
-    this.signs.push({ text, x, z, yaw: +yaw });
+  sign(text, x, z, yaw = 0, o = {}) {
+    this.signs.push({ text, x, z, yaw: +yaw, at: o.at });
   }
-  light(p, c, radius = 6) {
-    this.lights.push({ p, c, r: radius });
+  light(p, c, radius = 6, o = {}) {
+    this.lights.push({ p, c, r: radius, at: o.at });
   }
   flame(x, y, z, size = 0.2, o = {}) {
-    this.flames.push({ x, y, z, s: size, cold: o.cold ? 1 : 0 });
+    this.flames.push({ x, y, z, s: size, cold: o.cold ? 1 : 0, at: o.at });
   }
   sound(name, x, y, z) {
     this.sounds.push({ name, x, y, z });
   }
-  trigger(x, z, r, fn) {
-    this.triggers.push({ x, z, r, fn });
+  trigger(x, z, r, fn, o = {}) {
+    this.triggers.push({ x, z, r, fn, at: o.at });
   }
   curtain(exit) {
     this.curtains.push({ yaw: exit.yaw, x: exit.x, z: exit.z, w: exit.w, in: !!exit.in });
   }
   hook(x, y, z, o = {}) {
-    this.hooks.push({ x, y, z, r: o.r || 0.6, kind: o.kind || 'pull', on: o.on });
+    this.hooks.push({ x, y, z, r: o.r || 0.6, kind: o.kind || 'pull', on: o.on, at: o.at });
   }
 }

@@ -239,6 +239,22 @@ const World = {
     ar = min(ar, max(abs(x) - 4, abs(z - 80) - 3));
     return min(d, ar);
   },
+  // back onto the ground that can be walked
+  ashore(x, z, r) {
+    for (let k = 0; k < 3; k++) {
+      const d = this.shore(x, z) + r * 0.5;
+      if (d > 0) {
+        const e = 0.06,
+          gx = this.shore(x + e, z) - this.shore(x - e, z),
+          gz = this.shore(x, z + e) - this.shore(x, z - e),
+          l = hypot(gx, gz) || 1,
+          m = min(d, 0.6); // never more than a step, whatever the ground says: a wrong answer must not fling anybody
+        x -= (gx / l) * m;
+        z -= (gz / l) * m;
+      } else break;
+    }
+    return [x, z];
+  },
   // The body, camera and nearby creatures often share one 8 m square.
   // Build its candidate list once per gather, only for occupied squares.
   // Eight metres of padding covers the reach of the query from any
@@ -259,8 +275,9 @@ const World = {
     }
     return nearby;
   },
-  // push a body of radius r out of walls and props; returns corrected [x,z]
-  collide(x, z, r, zMin = -1e9, zMax = 1e9) {
+  // push a body of radius r, whose feet are at y, out of walls and props; returns corrected [x,z].
+  // over: it may go over a brink, which holds everybody else back (levels.js). H: how tall it is
+  collide(x, z, r, zMin = -1e9, zMax = 1e9, y = this.ref, over = false, H = 1.7) {
     const x0 = x, z0 = z;
     let nearby = this.blockers(x, z, r);
     for (let i = 0; i < nearby.length; i++) {
@@ -269,7 +286,7 @@ const World = {
         dz = z - s[1],
         m = s[2] + r,
         q = dx * dx + dz * dz;
-      if (q < m * m && q > 1e-6) {
+      if (q < m * m && q > 1e-6 && !(s.lo !== undefined && (y >= s.top || y + H <= s.lo))) {
         const l = sqrt(q);
         x = s[0] + (dx / l) * m;
         z = s[1] + (dz / l) * m;
@@ -281,19 +298,9 @@ const World = {
         }
       }
     }
-    for (let k = 0; k < 3; k++) {
-      const d = this.walk(x, z) + r * 0.5;
-      if (d > 0) {
-        const e = 0.06,
-          gx = this.walk(x + e, z) - this.walk(x - e, z),
-          gz = this.walk(x, z + e) - this.walk(x, z - e),
-          l = hypot(gx, gz) || 1,
-          m = min(d, 0.6); // never more than a step, whatever the ground says: a wrong answer must not fling anybody
-        x -= (gx / l) * m;
-        z -= (gz / l) * m;
-      } else break;
-    }
-    if (G.curtains.length || G.beacons.length) [x, z] = G.bar(x, z, r);
+    if (this.uneven(x, z)) [x, z] = this.hold(x, z, r, y, over, H);
+    else [x, z] = this.ashore(x, z, r);
+    if (G.curtains.length || G.beacons.length) [x, z] = G.bar(x, z, r, y);
     return [x, clamp(z, zMin, zMax)];
   },
 };
