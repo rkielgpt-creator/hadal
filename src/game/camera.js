@@ -94,6 +94,7 @@ Object.assign(G, {
       if (to > u) to = max(u, g - 0.1);
     }
     c.seat = raw ? damp(c.seat || 0, to < g + 1e-3 && to > y ? to - y : clamp(to - y, -0.7, 0), 16, raw) : c.seat || 0;
+    if (abs(c.seat) < 1e-4) c.seat = 0;
     q[1] = max(raw ? y + c.seat : y, g - 0.14);
   },
   // Whom the picture is about: the foe he watches. One that has just fallen keeps it for a moment, unless another is upon him
@@ -278,8 +279,17 @@ Object.assign(G, {
       o = y + round * w,
       r = lerp(hypot(x, z), hypot(X, Z), w),
       h = lerp(a[1], b[1], w);
-    const room = w > 0.02 && w < 0.98 && r > 0.6 ? max(0.6, min(r, this.room(c, sin(o), cos(o), r, (h - c[1]) / r))) / r : 1,
-      free = r * (keep.open = keep.open === undefined ? room : damp(keep.open, room, room < keep.open ? 20 : 5, this.raw));
+    // What stands on the rest of its way counts before it is there, so that the eye comes in early and gently. A post it passes in a moment is
+    // opened anyhow (R.way), and no reason to come up to his neck
+    const on = w >= (keep.w || 0) ? 0.11 : -0.11;
+    let room = 1;
+    keep.w = w;
+    if (w > 0.02 && w < 0.98 && r > 0.6)
+      for (let i = 0; i < 4; i++) {
+        const u = y + round * clamp(w + i * on, 0, 1);
+        room = min(room, max(0.45, min(r, this.room(c, sin(u), cos(u), r, (h - c[1]) / r)) / r) + i * 0.07);
+      }
+    const free = r * (keep.open = keep.open === undefined ? room : damp(keep.open, room, room < keep.open ? 9 : 4, this.raw));
     return [c[0] + sin(o) * free, lerp(c[1], h, free / max(r, 1e-3)), c[2] + cos(o) * free];
   },
   // What to keep in the picture while he watches nobody: [where, how far from the middle it may drift]. The foe he is fighting, or the anchor while it is out
@@ -517,6 +527,7 @@ Object.assign(G, {
     // and wherever it has ended up, it does not lose him out of the foot of the picture
     const deep = Math.atan2(pos[1] - p.pos[1] - 1.05, max(0.35, dist2(pos, p.pos))) - fov * 0.36 - up_ - c.tilt;
     c.keep = damp(c.keep || 0, p.sunk || c.fall > 0.3 ? 0 : clamp(deep, 0, 0.9), 12, raw);
+    if (c.keep < 1e-4) c.keep = 0;
     const lie = up_ + c.tilt + c.keep,
       cl = cos(lie);
     let look = vadd(pos, [sin(c.yaw) * cl * 4, -sin(lie) * 4, cos(c.yaw) * cl * 4]),
@@ -541,14 +552,16 @@ Object.assign(G, {
         a = y + r.s * (1.25 - 0.35 * smooth(0, r.d, r.t)),
         h = r.big,
         own = r.f.coup && r.f.vital(), // one that asks for a finish of its own is looked at where that goes in
-        md = vlerp(p.pos, own || r.f.pos, h ? 0.55 : 0.42),
+        to = vlerp(p.pos, own || r.f.pos, h ? 0.55 : 0.42),
+        ly = p.pos[1] + (h ? 1.75 : 1.28),
+        aim = [to[0], own ? lerp(ly, own[1] + 0.1, 0.4) : ly, to[2]],
+        md = (r.md = r.md ? vlerp(r.md, aim, 1 - exp(-10 * raw)) : aim), // eased: the place it is struck in is gone in the very frame in which it dies
         far = r.far * (port ? 1.45 : 1),
         D = (r.D = damp(r.D || far, max(1.5, this.room([md[0], p.pos[1] + 1.3, md[2]], -sin(a), -cos(a), far) - 0.1), 9, raw)),
-        q = [md[0] - sin(a) * D, p.pos[1] + (h ? 1.5 : 1.25), md[2] - cos(a) * D],
-        ly = p.pos[1] + (h ? 1.75 : 1.28);
+        q = [md[0] - sin(a) * D, p.pos[1] + (h ? 1.5 : 1.25), md[2] - cos(a) * D];
       q[1] = max(q[1], World.height(q[0], q[2]) + 0.4);
       pos = this.arc(pos, q, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]], r);
-      look = vlerp(look, [md[0], own ? lerp(ly, own[1] + 0.1, 0.4) : ly, md[2]], w);
+      look = vlerp(look, md, w);
       fov = lerp(fov, h ? 0.82 : 0.74, w);
       dof = w * 0.5;
       dofd = D;
