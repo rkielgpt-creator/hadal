@@ -581,7 +581,7 @@ class Creature extends Foe {
     if (c && c.cues) for (const q of c.cues) this.at(q.at, 'cue' + q.snd + q.at, () => Snd.play(q.snd, { p: this.pos, v: q.v || 1, r: (q.r || 1) * rnd(0.95, 1.06) }));
     if (this.airs && !this.dead) w.x = w.z = w.turn = 0; // on its way down
     else if (S === 'attack') this.attack(dt);
-    else if (S === 'fight') this.beside(dt) || this.fight(dt);
+    else if (S === 'fight') this.beside(dt) || this.comesDown(dt) || this.fight(dt);
     else if (S === 'calm') {
       this.calm(dt);
       const a = this.mind.sense(dt);
@@ -799,6 +799,34 @@ class Creature extends Foe {
     this.pos[0] = x;
     this.pos[2] = z;
     if (!(this.fall && this.fall.on)) this.onFloor(x, z, dt);
+  }
+  // He stands below it, near, and neither can reach the other. It takes his measure, and jumps. The heavy ones, and who guards a place, stay up there
+  comesDown(dt) {
+    const p = G.player, y = this.pos[1], dy = y - p.pos[1], d = dist2(this.pos, p.pos);
+    if (!(dy > 1.1 && dy < 6.5) || d > 6.5 || p.dead || p.aloft || p.climb || this.airs || this.keeper || (this.mass || 1) > 2.15) return void (this.above = 0);
+    if ((this.above = (this.above || 0) + dt) < 0.9 + 0.8 * (this.seed ? this.seed % 1 : 0.5)) return;
+    this.above = 0.4; // no way down just here? Then it asks again in a moment
+    const to = yawOf(this.pos, p.pos);
+    for (const o of [0, 0.5, -0.5, 1, -1]) {
+      const s = sin(to + o), c = cos(to + o);
+      let edge = 0;
+      for (let q = 0.4; q < 2.8 && !edge; q += 0.3) {
+        const x = this.pos[0] + s * q, z = this.pos[2] + c * q, w = World.collide(x, z, this.r, -1e9, 1e9, y, 2);
+        if (abs(w[0] - x) + abs(w[1] - z) > 0.25) break;
+        const g = World.height(x, z, y);
+        if (g < y - 1) (edge = q), World.gulf(x, z, World.land(x, z)) && (edge = -1);
+      }
+      if (edge <= 0) continue;
+      const up = 3.1, t = (up + sqrt(up * up + 30 * dy)) / 15, far = max(edge + 0.6, d - 1.2 - p.r);
+      this.v[0] = (s * far) / t;
+      this.v[1] = (c * far) / t;
+      this.yaw += clamp(wrapA(to + o - this.yaw), -0.6, 0.6);
+      this.airs = { v: up, top: y, leap: true };
+      this.above = -2;
+      this.mind.cool = min(this.mind.cool || 0, 0.35);
+      Snd.play('clothSnap', { p: this.pos, v: 0.7 });
+      return true;
+    }
   }
   // may it go over an edge now? Not of itself. A hard blow, a shoulder or the chain takes it over, and in the air there are no edges
   unmoored() {
