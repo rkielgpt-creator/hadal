@@ -440,7 +440,7 @@ class Form {
       if (abs(W.land(...at(top + 1.6)) - yt) > lax || abs(yt - y1) > lax + 0.4) continue;
       if (stairs) {
         const run = (yt - y0) / 0.72, F = at(top - 0.1 - run), yf = W.land(...F), r = (yt - yf) / 0.72, G = at(top - 0.1 - r), yg = W.land(...G), kind = 'auto';
-        let free = yg >= 0 && !W.within(G, 3.5) && abs(yg - yf) <= 0.35 && W.inside(G) && r >= 1.2;
+        let free = yg >= 0 && !W.within(G, l.main ? 0.6 : 1.6) && abs(yg - yf) <= 0.35 && W.inside(G) && r >= 1.2;
         for (let k = 0.5; k < r && free; k += 0.7) for (const o of [-w - 0.3, 0, w + 0.3]) if (W.land(G[0] + u * k + v * o, G[1] + v * k - u * o) > yg + k * 0.72 + (k > r - 2.2 ? 3 : 0.3)) free = false;
         for (const o of [-1, 0, 1]) if (abs(W.land(G[0] - u * 1.2 + v * o, G[1] - v * 1.2 - u * o) - yg) > 0.5) free = false;
         const head = [cm(T[0]), cm(T[1]), cm(yt)], pt = (q, y, w) => [cm(q[0]), cm(q[1]), cm(y + 0.02), w];
@@ -451,7 +451,7 @@ class Form {
             let r = (yt - y0) / 0.72, H = on(o, d * (r + w)), yh = W.land(...H);
             r = (yt - yh) / 0.72;
             H = on(o, d * (r + w));
-            if (r < 1.5 || abs(W.land(...H) - yh) > 0.4 || yh < 0 || !W.inside(H) || W.within(on(o, (d * r) / 2), 3)) continue;
+            if (r < 1.5 || abs(W.land(...H) - yh) > 0.4 || yh < 0 || !W.inside(H) || W.within(on(o, (d * r) / 2), 1.6)) continue;
             let ok = true;
             for (let k = -w; k < r + w && ok; k += 0.8) for (const e of [0.2, o, o + w]) if (W.land(...on(e + 0.25, d * k)) > yt - 0.72 * max(0, k - w) - (k > r + w - 1.5 ? -0.25 : 0.35)) ok = false;
             for (const e of [o - 0.6, o + 0.6]) if (abs(W.land(...on(e, d * (r + w + 1.2))) - yh) > 0.5) ok = false;
