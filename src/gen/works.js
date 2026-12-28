@@ -305,7 +305,7 @@ class Works {
       if (hi - lo < 1.2 || e - foot > 0.95 * (hi - lo)) return this.lose(l, 'a ladder where one can walk');
       // clear of whatever bulges between
       for (let d = foot; d <= e; d += 0.1) gap = max(gap, foot + (e - foot) * clamp((G(d) - lo) / (hi - lo), 0, 1) - d + 0.07);
-      gap = min(gap, 0.9);
+      gap = min(gap, 1.7);
       l.run = e - foot;
       l.in = 0.5 + gap;
       e -= gap;
