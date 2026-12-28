@@ -94,6 +94,7 @@ Object.assign(G, {
       if (to > u) to = max(u, g - 0.1);
     }
     c.seat = raw ? damp(c.seat || 0, to < g + 1e-3 && to > y ? to - y : clamp(to - y, -0.7, 0), 16, raw) : c.seat || 0;
+    if (abs(c.seat) < 1e-4) c.seat = 0;
     q[1] = max(raw ? y + c.seat : y, g - 0.14);
   },
   // Whom the picture is about: the foe he watches. One that has just fallen keeps it for a moment, unless another is upon him
@@ -516,6 +517,7 @@ Object.assign(G, {
     // and wherever it has ended up, it does not lose him out of the foot of the picture
     const deep = Math.atan2(pos[1] - p.pos[1] - 1.05, max(0.35, dist2(pos, p.pos))) - fov * 0.36 - up_ - c.tilt;
     c.keep = damp(c.keep || 0, p.sunk || c.fall > 0.3 ? 0 : clamp(deep, 0, 0.9), 12, raw);
+    if (c.keep < 1e-4) c.keep = 0;
     const lie = up_ + c.tilt + c.keep,
       cl = cos(lie);
     let look = vadd(pos, [sin(c.yaw) * cl * 4, -sin(lie) * 4, cos(c.yaw) * cl * 4]),
