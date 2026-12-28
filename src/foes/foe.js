@@ -64,7 +64,7 @@ class Foe {
   go(vx, vz, dt) {
     this.v[0] = damp(this.v[0], vx, 6, dt);
     this.v[1] = damp(this.v[1], vz, 6, dt);
-    let [x, z] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, this.zMin, this.zMax, this.pos[1], !!this.airs);
+    let [x, z] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, this.zMin, this.zMax, this.pos[1], this.airs ? 2 : false);
     for (const f of G.foes)
       if (f !== this && !f.dead && !f.dormant && abs(f.pos[1] - this.pos[1]) < 2.4) {
         const dx = x - f.pos[0],

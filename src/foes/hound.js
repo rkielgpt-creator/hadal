@@ -261,7 +261,7 @@ class Hound extends Beast {
       free = s => {
         const x = this.pos[0] + cos(a) * s * 1.3,
           z = this.pos[2] - sin(a) * s * 1.3,
-          [u, v] = World.collide(x, z, this.r, this.zMin || -99, this.zMax || 999);
+          [u, v] = World.collide(x, z, this.r, this.zMin || -1e9, this.zMax || 1e9);
         return hypot(u - x, v - z);
       },
       s = free(1) > free(-1) + 0.05 ? -1 : free(-1) > free(1) + 0.05 ? 1 : random() < 0.5 ? 1 : -1;
@@ -333,7 +333,7 @@ class Hound extends Beast {
   }
   drag(x, z) {
     const p = G.player,
-      [px, pz] = World.collide(p.pos[0] + x, p.pos[2] + z, p.r, -99, 999);
+      [px, pz] = World.collide(p.pos[0] + x, p.pos[2] + z, p.r, -1e9, 1e9);
     p.pos[0] = px;
     p.pos[2] = pz;
   }

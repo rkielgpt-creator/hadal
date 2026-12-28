@@ -300,7 +300,7 @@ const World = {
         }
       }
     }
-    if (over || this.uneven(x, z)) [x, z] = this.hold(x, z, r, y, over, H);
+    if (over === 2 || this.uneven(x, z)) [x, z] = this.hold(x, z, r, y, over, H);
     else [x, z] = this.ashore(x, z, r);
     if (G.curtains.length || G.beacons.length) [x, z] = G.bar(x, z, r, y);
     return [x, clamp(z, zMin, zMax)];

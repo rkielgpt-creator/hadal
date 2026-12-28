@@ -79,6 +79,19 @@ Object.assign(G, {
     }
     return dd;
   },
+  // The eye keeps clear of the ground, and does not look into the boards of a floor it is close under or upon
+  seat(q, raw) {
+    const c = this.cam,
+      [x, y, z] = q,
+      g = max(World.height(x, z, y - 0.3), 0) + 0.28;
+    let to = max(y, g);
+    if (World.dk.size) {
+      const u = World.ceil(x, z, y - 0.3) - 0.3;
+      if (to > u) to = max(u, g - 0.1);
+    }
+    c.seat = raw ? damp(c.seat || 0, to < g + 1e-3 && to > y ? to - y : clamp(to - y, -0.7, 0), 16, raw) : c.seat || 0;
+    q[1] = max(raw ? y + c.seat : y, g - 0.14);
+  },
   // Whom the picture is about: the foe he watches. One that has just fallen keeps it for a moment, unless another is upon him
   subject(raw) {
     const c = this.cam,
@@ -487,8 +500,7 @@ Object.assign(G, {
     // It draws in quickly and lets go slowly, both without a jolt. What still stands between the two meanwhile is open (R.way)
     c.d = spring(c.out, go, go < c.d ? 14 : 3.4, 1, raw);
     let pos = vmad(F, dir, -c.d);
-    const gy = max(World.height(pos[0], pos[2]), 0) + 0.28;
-    if (pos[1] < gy) pos[1] = gy;
+    this.seat(pos, raw);
     const lie = up_ + c.tilt,
       cl = cos(lie);
     let look = vadd(pos, [sin(c.yaw) * cl * 4, -sin(lie) * 4, cos(c.yaw) * cl * 4]),
@@ -502,7 +514,7 @@ Object.assign(G, {
     if (c.fall > 0.01 || c.eave > 0.01 || c.dip > 0.005) {
       pos[1] += 0.2 * c.eave - 0.55 * c.dip;
       look[1] -= 1.1 * c.dip;
-      if (pos[1] < gy) pos[1] = gy;
+      this.seat(pos, 0);
     }
     // riposte: swing round to the side for the kill
     if (this.rc) {
