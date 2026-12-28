@@ -1172,7 +1172,8 @@ class Chorister extends Walker {
       }
     } else if (this.line === 'step') {
       const a = yawOf(this.pos, this.goal);
-      if (dist2(this.pos, this.goal) > 0.3 && this.stuck < 0.4) {
+      if (this.stuck > 0.38) this.goal = this.pos.slice(); // something is in the way: here will do
+      if (dist2(this.pos, this.goal) > 0.3) {
         w.yaw = a;
         w.turn = 0.4;
         w.x = sin(a) * 0.62;

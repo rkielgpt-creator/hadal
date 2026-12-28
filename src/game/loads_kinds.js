@@ -506,7 +506,7 @@ Load.add('stone', {
         on = dx * w[0] + dz * w[2],
         off = abs(dx * w[2] - dz * w[0]);
       if (!L.hit.has(f)) {
-        if (v < 0.9 || on < 0 || hypot(dx, dz) > r + f.r * 0.7 || off > r * 0.95) continue;
+        if (v < 0.9 || on < 0 || abs(at[1] - L.g) > 2.6 || hypot(dx, dz) > r + f.r * 0.7 || off > r * 0.95) continue;
         L.hit.add(f);
         const down = off < r * 0.62;
         if (!f.dead) L.harm(f, LOAD.dmg * (0.35 + 0.65 * k) * (down ? 1 : 0.6), 120, { p: vmad(f.core(), w, -0.2), dir: vnorm([w[0], -0.35, w[2]]), swing: w });
@@ -538,7 +538,7 @@ Load.add('stone', {
         Dread.spread(f, 1.2);
         return false;
       });
-    if (!p.dead && !L.hit.has(p) && v > 1 && hypot(p.pos[0] - L.x, p.pos[2] - L.z) < r + 0.3) {
+    if (!p.dead && !L.hit.has(p) && v > 1 && hypot(p.pos[0] - L.x, p.pos[2] - L.z) < r + 0.3 && abs(p.pos[1] - L.g) < 2.2) {
       if (p.takeHit({ dmg: LOAD.hero[0] * (0.4 + 0.6 * k), kind: 'slam', parry: false, foe: null, from: [L.x, 0, L.z] }) !== 'none') L.hit.add(p);
     }
   },

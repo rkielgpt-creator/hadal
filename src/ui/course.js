@@ -14,7 +14,8 @@ Object.assign(UI, {
     if (tip !== e._tip) {
       e._tip = tip;
       e.lastElementChild.textContent = tip.m + ' m';
-      e.setAttribute('aria-label', tip.name + ', ' + tip.m + ' metres');
+      e.lastElementChild.className = tip.up > 0 ? 'up' : tip.up < 0 ? 'down' : '';
+      e.setAttribute('aria-label', tip.name + ', ' + tip.m + ' metres' + (tip.up ? (tip.up > 0 ? ', above you' : ', below you') : ''));
     }
   },
   places(plan, select) {

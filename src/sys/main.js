@@ -180,6 +180,7 @@ const App = {
     Stage.el = $('#stage');
     const cv = (this.cv = $('#c'));
     if (!$('#load .mark')) $('#load').insertAdjacentHTML('afterbegin', MARK());
+    Stage.rot = !!Opt.get('side');
     Stage.fit();
     if (!initGL(cv)) {
       this.prog(0, 'This browser cannot open a WebGL 2 picture, so the descent has to wait for another device.');
@@ -191,6 +192,7 @@ const App = {
     if (!Save.note('opt')) {
       await Save.ready;
       if (Save.note('opt')) Opt.init();
+      Stage.rot = !!Opt.get('side');
     }
     // Compile the requested lighting, shadow, texture and AA variants.
     // A later resolution change alone cannot add a missing shader.
@@ -278,7 +280,17 @@ const App = {
     cv.addEventListener('webglcontextlost', e => {
       e.preventDefault();
       this.paused = true;
-      this.oops('The phone took the picture away. Tap here to dive again.', () => location.reload());
+      // Phones take the picture away from whoever has been in the background for long. The page has to load again, and whoever was on his way goes on from there
+      // without having to ask for it. By itself it does so once a minute at the most
+      const under = G.mode === 'play' && Save.live >= 0,
+        dive = () => {
+          this.dived(under);
+          location.reload();
+        };
+      if (under) Save.now('lost');
+      this.oops('The phone took the picture away. Tap here to dive again.', dive);
+      if (Date.now() - this.dived() < 6e4) return;
+      if (document.hidden) document.addEventListener('visibilitychange', () => document.hidden || dive());
     });
     if (window.ResizeObserver)
       new ResizeObserver(() => this.fit()).observe(document.documentElement);
@@ -298,6 +310,7 @@ const App = {
     this.last = performance.now();
     Probe.mark('title');
     if (Probe.on) return Probe.start(); // the page is a test of the device and not a game (sys/probe.js)
+    if (Date.now() - this.dived() < 9e5 && !window.MANUAL && Save.best() >= 0 && sessionStorage.getItem('hadal.on') === '1') UI.start();
     if (!window.MANUAL) requestAnimationFrame(t => this.loop(t));
   },
   // ───── pacing: which of the screen's refreshes get a new picture
@@ -409,6 +422,15 @@ const App = {
     this.meterTime = 0;
     this.meterFrames = 1;
     this.meter.textContent = fps + ' fps';
+  },
+  // when the page last loaded itself again. on: it does so now, and was he on his way?
+  dived(on) {
+    try {
+      if (on === undefined) return +sessionStorage.getItem('hadal.dive') || 0;
+      sessionStorage.setItem('hadal.dive', Date.now());
+      sessionStorage.setItem('hadal.on', on ? '1' : '0');
+    } catch (e) {}
+    return 0;
   },
   frame(dt) {
     try {

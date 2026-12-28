@@ -55,6 +55,7 @@
     { m: 'kel_tower', role: [], w: 5.6, d: 5.6, h: 27, r: 2.9, sway: { loose: 0 }, lod: 40, solid: [[-2.3, -2.3, 0.45], [2.3, -2.3, 0.45], [-2.3, 2.3, 0.45], [2.3, 2.3, 0.45], [0, 0, 1.6]] },
   ];
   Regions.add('kelp', {
+    bridge: 'auto', // what bridges and floors are made of: the builder's choice (FOLK in works.js)
     name: 'The Long Kelp',
     sub: 'A graveyard that grows up to the sea',
     order: 2,

@@ -1013,8 +1013,9 @@ class Hollow extends Walker {
       return;
     }
     this.idleT = (this.idleT === undefined ? rnd(0.5, 2) : this.idleT) - dt;
+    if (this.stuck > 0.38) this.idleGo = null; // something is in the way
     const g = this.idleGo;
-    if (g && dist2(g, this.pos) > 0.4 && this.stuck < 0.4) {
+    if (g && dist2(g, this.pos) > 0.4) {
       const a = yawOf(this.pos, g);
       w.yaw = a;
       w.x = sin(a) * 0.95;

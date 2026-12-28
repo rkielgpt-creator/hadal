@@ -303,7 +303,8 @@ Object.assign(G, {
   Save.part('game', {
     order: -10,
     save() {
-      const p = G.player;
+      const p = G.player,
+        on = ((p.aloft || p.climb || p.cast.flying) && p.safe) || p.pos; // nobody wakes in the air
       return {
         region: G.region,
         home: G.home,
@@ -316,7 +317,7 @@ Object.assign(G, {
         kills: G.kills,
         easy: r2(G.easy),
         script: G.script.save ? G.script.save() : null,
-        at: G.still() ? { p: p.pos.map(r2), yaw: r2(p.yaw), cam: r2(G.cam.yaw), hp: Math.ceil(p.hp), flask: p.flask } : null,
+        at: G.still() ? { p: on.map(r2), yaw: r2(p.yaw), cam: r2(G.cam.yaw), hp: Math.ceil(p.hp), flask: p.flask } : null,
       };
     },
     load(o) {

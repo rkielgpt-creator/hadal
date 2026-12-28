@@ -231,7 +231,7 @@ const Shoal = {
     G.unlock();
     Snd.play('part', {});
     G.auto = { m: 0, y: 0 };
-    p.yaw = 0;
+    p.turnTowards(0, 0.5);
     for (let i = 0; i < 26; i++)
       FX.add({
         p: [rnd(-1.6, 1.6), rnd(0.2, 4), 72],
@@ -249,6 +249,7 @@ const Shoal = {
     G.cine = {
       t: 0,
       d: 2.9,
+      out: first ? 0 : 1.1, // she has been seen coming down: the eye goes straight on to him
       f: t => {
         const z = lerp(a[2] - 2.2, 76.5, smooth(0, 2.9, t));
         return {
@@ -406,6 +407,7 @@ const Shoal = {
       end: () => {
         G.cut = false;
         UI.bars(false);
+        UI.hud(true);
         if (!p.dead) G.lockOn(b);
       },
     };

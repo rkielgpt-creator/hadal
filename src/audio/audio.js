@@ -525,6 +525,11 @@ const Snd = {
     o.pan = Math.max(-1, Math.min(1, -Math.sin(a) * near * 0.75));
     // distance takes the edge off; so does being behind you
     o.cut = Math.min(this.clear, 17000 / (1 + far * 0.11 + near * (0.5 - 0.5 * Math.cos(a)) * 0.7));
+    // and so does a floor between it and him
+    if ((dy > 2.2 || dy < -2.2) && o.g > 0.01 && typeof World !== 'undefined' && World.dk.size && World.through([p[0], p[1] + 0.6, p[2]], [this.pos[0], this.pos[1] + 1.2, this.pos[2]]) < 1) {
+      o.cut *= 0.38;
+      o.g *= 0.72;
+    }
     return o;
   },
   play(name, o = {}) {

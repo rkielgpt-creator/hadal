@@ -55,7 +55,7 @@ Forms.add('gorge', {
         return null;
       });
       if (!ends[0] || !ends[1] || F.decks.some(d => hypot(d.mid[0] - F.world(...c)[0], d.mid[1] - F.world(...c)[1]) < 9)) continue;
-      F.deck([ends[0], [...c, ledge - 0.25], ends[1]], 1.1, { kind: 'rope', rail: 0.8, posts: false, fall: true });
+      F.deck([ends[0], [...c, ledge - 0.25], ends[1]], 1.1, { kind: 'rope', rail: 0.8, posts: false, frail: 0.35 });
       break;
     }
   },
@@ -89,7 +89,7 @@ Forms.add('viaduct', {
     F.knit(2);
   },
   after(F, W) {
-    const { A, B, C, at, l, g0, g1, y, s, inn, out } = F.high, R = F.R, kind = F.M.def.viaduct || 'stone', w = 1.9, h = t => lerp(A.y, B.y, sat((t - 9) / max(1, l - 18))) + 0.02, g = p => W.land(...F.world(...p));
+    const { A, B, C, at, l, g0, g1, y, s, inn, out } = F.high, R = F.R, kind = ({ kelp: 'root', vents: 'iron' })[F.id] || 'stone', w = 1.9, h = t => lerp(A.y, B.y, sat((t - 9) / max(1, l - 18))) + 0.02, g = p => W.land(...F.world(...p));
     // how far out from either end its table of rock reaches
     const far = k => {
       for (let d = 3; d < 22; d += 0.5) if (g(at(k ? l - d : d, 0)) < (k ? B : A).y - 0.6) return d - 1;
@@ -105,8 +105,8 @@ Forms.add('viaduct', {
     // from the side of a stretch down along it to the plain, with a landing half way
     const drop = (t, d) => {
       const top = h(t), rise = top - y, run = rise / 0.72, m = run / 2, o = s * (w + 1.35), p2 = at(t + d * m, o), p3 = at(t + d * (m + 1.8), o), p4 = at(t + d * (run + 1.8), o);
-      F.deck([[...at(t, s * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'plank', rail: false });
-      F.deck([[...at(t - d * 1.2, o), top], [...at(t + d * 0.1, o), top], [...p2, top - rise / 2], [...p3, top - rise / 2], [...p4, g(p4) + 0.02]], 1.15, { kind: 'plank', steps: true, rail: true });
+      F.deck([[...at(t, s * (w - 0.2)), top], [...at(t, o), top]], 1.25, { kind: 'auto', rail: false });
+      F.deck([[...at(t - d * 1.2, o), top], [...at(t + d * 0.1, o), top], [...p2, top - rise / 2], [...p3, top - rise / 2], [...p4, g(p4) + 0.02]], 1.15, { kind: 'auto', steps: true, rail: true });
       return at(t + d * (run + 3), o);
     };
     const link = (p, main, back) => {
@@ -239,7 +239,7 @@ Forms.add('warren', {
       s0 = max(0, s0 - 0.9);
       s1 = min(d, s1 + 0.9);
       if (s1 - s0 < 2) continue;
-      F.decks.push({ mid: [a.x + (u * (s0 + s1)) / 2, a.z + (v * (s0 + s1)) / 2], o: { t: 'strip', p: [[cm(a.x + u * s0), cm(a.z + v * s0), cm(a.h + 0.03), 1], [cm(a.x + u * s1), cm(a.z + v * s1), cm(b.h + 0.03), 1]], kind: F.M.def.bridge || 'plank', rail: false, posts: false, fall: R.chance(0.2) } });
+      F.decks.push({ mid: [a.x + (u * (s0 + s1)) / 2, a.z + (v * (s0 + s1)) / 2], o: { t: 'strip', p: [[cm(a.x + u * s0), cm(a.z + v * s0), cm(a.h + 0.03), 1], [cm(a.x + u * s1), cm(a.z + v * s1), cm(b.h + 0.03), 1]], kind: 'auto', rail: false, posts: false, frail: R.chance(0.2) ? 0.5 : undefined } });
       n++;
     }
     F.tops = { tops, root };

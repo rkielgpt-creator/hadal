@@ -523,13 +523,27 @@ Object.assign(World, {
     for (const L of this.live.values()) for (const s of L.r.posts) if (near(s)) posts.push(s);
     if (this.baseNode && this.h && this.baked)
       for (const s of this.baked) if (near(s) && !s.thing) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
-    const task = this.airBusy = Gen.air(cx, cz, this.depth, posts, now ? 0 : 1, current);
+    const y0 = (this.airY0 = max(AIRBOX.y0, round(((this.pos ? this.pos[1] : 0) - 10) / 2) * 2 + AIRBOX.y0)), task = this.airBusy = Gen.air(cx, cz, this.depth, posts, now ? 0 : 1, current, y0, this.covers(cx, cz));
     try {
       const v = await task;
       if (current()) R.setSky({ ...v, now });
     } finally {
       if (this.airBusy === task) this.airBusy = null;
     }
+  },
+
+  // floors in the air within the box, as skyCover wants them
+  covers(cx, cz) {
+    const l = [];
+    for (const L of this.live.values())
+      if (L.r.decks)
+        for (const q of L.r.decks.plates) {
+          const b = q.b;
+          if (b[0] > cx + 54 || b[2] < cx - 54 || b[1] > cz + 54 || b[3] < cz - 54 || q.gone) continue;
+          l.push(q.e.length / 4, q.g[0] - q.t, q.g[1], q.g[2], b[0], b[1], b[2], b[3]);
+          for (let i = 0; i < q.e.length; i += 4) l.push(q.e[i], q.e[i + 1], q.e[i + 2]);
+        }
+    return l.length ? new Float32Array(l) : null;
   },
 
   // ───── every frame
@@ -539,6 +553,7 @@ Object.assign(World, {
     if (!this.solidsAt || hypot(p[0] - this.solidsAt[0], p[2] - this.solidsAt[1]) > 8) this.gather(p);
     R.revealFloor(p);
     if (!this.settling && (this.winDirty || (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 14))) this.windows(p);
+    else if (this.airY0 !== undefined && !this.settling && !this.airBusy && abs(max(AIRBOX.y0, p[1] - 11) - this.airY0) > 7) this.air();
     this.clock = (this.clock || 0) - dt;
     if (this.clock > 0) return;
     this.clock = 0.15;

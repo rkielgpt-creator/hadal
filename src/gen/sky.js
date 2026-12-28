@@ -8,8 +8,8 @@ function skyFloor(depth) {
     for (let i = 0; i < N; i++) top[j * N + i] = depth[(j * 2 + 1) * N * 2 + i * 2 + 1];
   return top;
 }
-// posts: [x, z, r, top] of everything tall
-function* skyVolume(cx, cz, top, posts) {
+// posts: [x, z, r, top] of everything tall. y0: where the box begins, plates: floors that hang in the air, as Air.over hands them on
+function* skyVolume(cx, cz, top, posts, y0 = AIRBOX.y0, plates) {
   const A = AIRBOX,
     N = 128, // the ground under and around, one height a metre
     x0 = Math.round(cx / 8) * 8 - (A.w * A.cell) / 2,
@@ -53,7 +53,7 @@ function* skyVolume(cx, cz, top, posts) {
         if (tops[q] > highest) highest = tops[q];
       }
       for (let j = 0; j < A.h; j++) {
-        const y = max(A.y0 + (j + 0.5) * A.cell, g + 0.3), o = i + A.w * (j + A.h * k);
+        const y = max(y0 + (j + 0.5) * A.cell, g + 0.3), o = i + A.w * (j + A.h * k);
         // No ray can hit a blocker lower than the eye. Samples buried
         // under the same floor all ask about the same height.
         if (y >= highest) {
@@ -79,5 +79,40 @@ function* skyVolume(cx, cz, top, posts) {
     }
     if (k % 3 === 2) yield;
   }
-  return { data: out, w: A.w, h: A.h, d: A.d, lo: [x0, A.y0, z0], size: [A.w * A.cell, A.h * A.cell, A.d * A.cell] };
+  if (plates && plates.length) {
+    const c = skyCover(plates, x0, y0, z0);
+    yield;
+    for (let i = 0; i < c.length; i++) if (c[i] > 0) out[i] *= 1 - 0.86 * min(1, c[i]);
+  }
+  return { data: out, w: A.w, h: A.h, d: A.d, lo: [x0, y0, z0], size: [A.w * A.cell, A.h * A.cell, A.d * A.cell] };
+}
+// How much of the sky over every cell is hidden by floors above it. plates: corners as edges (a, b, c of each), then the height of the underside as a plane:
+// [n, g0, gx, gz, a, b, c, a, b, c, …] one after the other. A cell close under a floor is left alone: it is shared with what stands on top
+function skyCover(plates, x0, y0, z0) {
+  const A = AIRBOX, C = A.cell, out = new Float32Array(A.w * A.h * A.d), R = 7;
+  for (let p = 0; p < plates.length; ) {
+    const n = plates[p], g0 = plates[p + 1], gx = plates[p + 2], gz = plates[p + 3], e = p + 8;
+    const bx0 = plates[p + 4], bz0 = plates[p + 5], bx1 = plates[p + 6], bz1 = plates[p + 7];
+    p = e + n * 3;
+    for (let z = Math.floor(bz0) + 0.5; z < bz1; z++)
+      for (let x = Math.floor(bx0) + 0.5; x < bx1; x++) {
+        let inside = true;
+        for (let k = 0; k < n && inside; k++) inside = plates[e + k * 3] * x + plates[e + k * 3 + 1] * z <= plates[e + k * 3 + 2] + 0.2;
+        if (!inside) continue;
+        const u = g0 + gx * x + gz * z,
+          i0 = max(0, Math.ceil((x - R - x0) / C - 0.5)), i1 = min(A.w - 1, Math.floor((x + R - x0) / C - 0.5)),
+          k0 = max(0, Math.ceil((z - R - z0) / C - 0.5)), k1 = min(A.d - 1, Math.floor((z + R - z0) / C - 0.5)),
+          j1 = min(A.h - 1, Math.floor((u - 0.9 - y0) / C - 0.5));
+        for (let k = k0; k <= k1; k++)
+          for (let i = i0; i <= i1; i++) {
+            const dx = x0 + (i + 0.5) * C - x, dz = z0 + (k + 0.5) * C - z, flat = dx * dx + dz * dz;
+            for (let j = j1; j >= 0; j--) {
+              const dy = u - y0 - (j + 0.5) * C, d = flat + dy * dy;
+              if (dy > 12) break;
+              out[i + A.w * (j + A.h * k)] += (smooth(0.9, 2.2, dy) * dy * dy) / (PI * d * d + dy * dy);
+            }
+          }
+      }
+  }
+  return out;
 }

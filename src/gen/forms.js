@@ -368,7 +368,7 @@ class Form {
       const T = at(top + 0.5), yt = W.land(...T);
       if (abs(W.land(...at(top + 1.6)) - yt) > lax || abs(yt - y1) > lax + 0.4) continue;
       if (stairs) {
-        const run = (yt - y0) / 0.72, F = at(top - 0.1 - run), yf = W.land(...F), r = (yt - yf) / 0.72, G = at(top - 0.1 - r), yg = W.land(...G), kind = this.M.def.stairs || 'plank';
+        const run = (yt - y0) / 0.72, F = at(top - 0.1 - run), yf = W.land(...F), r = (yt - yf) / 0.72, G = at(top - 0.1 - r), yg = W.land(...G), kind = 'auto';
         let free = yg >= 0 && !W.within(G, 3.5) && abs(yg - yf) <= 0.35 && W.inside(G) && r >= 1.2;
         for (let k = 0.5; k < r && free; k += 0.7) for (const o of [-w - 0.3, 0, w + 0.3]) if (W.land(G[0] + u * k + v * o, G[1] + v * k - u * o) > yg + k * 0.72 + (k > r - 2.2 ? 3 : 0.3)) free = false;
         for (const o of [-1, 0, 1]) if (abs(W.land(G[0] - u * 1.2 + v * o, G[1] - v * 1.2 - u * o) - yg) > 0.5) free = false;
@@ -455,7 +455,7 @@ class Form {
       l.pts = l.parts[0];
       return;
     }
-    const t0 = max(0, i0 / n - 1.1 / L), t1 = min(1, i1 / n + 1.1 / L), P = at(t0), Q = at(t1), D = (t1 - t0) * L, m = max(2, Math.round(D / 3.2)), kind = l.of || this.M.def.bridge || 'plank', sag = l.sag === undefined ? (kind === 'rope' ? 0.05 : kind === 'plank' ? 0.018 : 0) : l.sag,
+    const t0 = max(0, i0 / n - 1.1 / L), t1 = min(1, i1 / n + 1.1 / L), P = at(t0), Q = at(t1), D = (t1 - t0) * L, m = max(2, Math.round(D / 3.2)), kind = l.of || 'auto', sag = l.sag || 0,
       side = [(Q[1] - P[1]) / D, -(Q[0] - P[0]) / D], bow = (l.bow || 0) * D, line = [];
     for (let i = 0; i <= m; i++) {
       const u = i / m, k = 4 * u * (1 - u), p = at(lerp(t0, t1, u));
@@ -464,12 +464,12 @@ class Form {
     if (t0 * L > 1.5) l.parts.push(Form.profile(Form.curve([A.slice(0, 2), P.slice(0, 2)], 1.7), A[2], P[2], 0.5, W));
     if ((1 - t1) * L > 1.5) l.parts.push(Form.profile(Form.curve([Q.slice(0, 2), B.slice(0, 2)], 1.7), Q[2], B[2], 0.5, W));
     l.pts = [A, ...line.map(p => p.slice(0, 3)), B];
-    this.decks.push({ mid: line[m >> 1].slice(0, 2), len: D, link: l, o: { t: 'strip', p: line, kind, rail: l.rail === undefined ? this.R.pick([true, true, 0.7]) : l.rail, posts: l.posts === undefined ? kind !== 'rope' : l.posts, name: l.name, fall: l.fall } });
+    this.decks.push({ mid: line[m >> 1].slice(0, 2), len: D, link: l, o: { t: 'strip', p: line, kind, rail: l.rail === undefined ? this.R.pick([true, true, 0.7]) : l.rail, posts: l.posts === undefined ? kind !== 'rope' : l.posts, name: l.name, frail: l.frail } });
     W.tread({ parts: l.parts, w: l.w });
   }
   // a floor on its own legs, in the form's space and the world's heights: a landing, a platform round a trunk, a roof
   slab(x, z, r, y, o = {}) {
-    const [wx, wz] = this.world(x, z), d = { mid: [wx, wz], o: { t: 'slab', x: cm(wx), z: cm(wz), y: cm(y), ...(Array.isArray(r) ? { w: r[0], d: r[1] } : { r }), kind: this.M.def.bridge || 'plank', rail: true, ...o, yaw: (o.yaw || 0) + this.yaw } };
+    const [wx, wz] = this.world(x, z), d = { mid: [wx, wz], o: { t: 'slab', x: cm(wx), z: cm(wz), y: cm(y), ...(Array.isArray(r) ? { w: r[0], d: r[1] } : { r }), kind: 'auto', rail: true, ...o, yaw: (o.yaw || 0) + this.yaw } };
     this.decks.push(d);
     return d;
   }
@@ -478,7 +478,7 @@ class Form {
     const p = pts.map(q => {
       const [x, z] = this.world(q[0], q[1]);
       return [cm(x), cm(z), cm(q[2]), q[3] || w];
-    }), d = { mid: p[p.length >> 1].slice(0, 2), o: { t: 'strip', p, kind: this.M.def.bridge || 'plank', rail: true, ...o } };
+    }), d = { mid: p[p.length >> 1].slice(0, 2), o: { t: 'strip', p, kind: 'auto', rail: true, ...o } };
     this.decks.push(d);
     return d;
   }

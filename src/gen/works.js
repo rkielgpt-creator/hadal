@@ -51,12 +51,12 @@ Object.assign(RoomCtx.prototype, {
     // the stair stands to one side, so that there is room on every floor
     const a = o.stair === undefined ? this.rnd(TAU) : +o.stair, sr = min(1.7, R * 0.42), sx = x + sin(a) * (R - sr - 0.55), sz = z + cos(a) * (R - sr - 0.55), turn = this.chance(0.5) ? 1 : -1, stair = o.stair !== false;
     for (let i = 1; i <= n; i++) {
-      out.push(this.slab(x, z, box ? r : { ring }, y0 + i * h, { kind, yaw, rail: i === n ? (o.top === undefined ? 0.7 : o.top) : !!(o.open && o.open.includes(i)), posts: false, hole: stair ? [sx, sz, sr + 0.12] : undefined, name: o.name, tower: true }));
-      if (stair) this.spiral(sx, sz, sr, y0 + (i - 1) * h, y0 + i * h, { kind: o.steps || (kind === 'stone' ? 'stone' : kind), from: a + PI + turn * -1.2, to: a + PI + turn * 1.2, turn, tower: true });
+      out.push(this.slab(x, z, box ? r : { ring }, y0 + i * h, { kind, at: [x, z], yaw, rail: i === n ? (o.top === undefined ? 0.7 : o.top) : !!(o.open && o.open.includes(i)), posts: false, hole: stair ? [sx, sz, sr + 0.12] : undefined, name: o.name, tower: true }));
+      if (stair) this.spiral(sx, sz, sr, y0 + (i - 1) * h, y0 + i * h, { kind: o.steps || kind, at: [x, z], from: a + PI + turn * -1.2, to: a + PI + turn * 1.2, turn, tower: true });
     }
     for (let i = 0; i < n; i++) {
       // somebody left a light on most floors
-      if (o.lamps !== false && this.chance(0.8)) this.lantern(x - sin(a) * R * 0.35, z - cos(a) * R * 0.35, y0 + (i + 1) * h - 0.4, this.rnd(1.2, 2));
+      if (o.lamps !== false && this.chance(0.8)) this.lantern(x - sin(a) * R * 0.35, z - cos(a) * R * 0.35, y0 + (i + 1) * h - 0.4, max(0.5, h - 0.4 - this.rnd(2.4, 3)));
       if (o.open && o.open.includes(i)) continue;
       ring.forEach((p, j) => {
         const q = ring[(j + 1) % ring.length], l = hypot(q[0] - p[0], q[1] - p[1]), m = atan2((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - z), D = (o.doors || []).filter(d => d[0] === i && abs(wrapA(d[1] - m)) < PI / ring.length + 0.02).map(d => {
@@ -64,7 +64,7 @@ Object.assign(RoomCtx.prototype, {
           const w = clamp(Math.tan(wrapA(d[1] - m)) * R * cos(PI / ring.length) + l / 2, 1.1, l - 1.1);
           return [hypot(p[0] - x, p[1] - z) && wrapA(atan2(q[0] - x, q[1] - z) - atan2(p[0] - x, p[1] - z)) > 0 ? w : l - w, 0.95];
         });
-        out.push(this.wall([p, q], y0 + i * h, h - 0.35, { kind, doors: D, windows: D.length || this.chance(0.45) ? [] : [[l / 2, 0.38]], ruin: i === n - 1 ? o.ruin || 0 : 0 }));
+        out.push(this.wall([p, q], y0 + i * h, h - 0.35, { kind, at: [x, z], doors: D, windows: D.length || this.chance(0.45) ? [] : [[l / 2, 0.38]], ruin: i === n - 1 ? o.ruin || 0 : 0 }));
       });
     }
     return out;
@@ -125,6 +125,13 @@ const WORK_KIND = {
   iron: { mat: 'iron', step: 'iron', t: 0.22 },
   bone: { mat: 'bone', step: 'bone', t: 0.45 },
 };
+// what the people of a region build with, where it is left to the builder (kind: 'auto')
+const FOLK = {
+  shoal: { plank: 2.4, hull: 1.6, bone: 1.6, rope: 0.8, stone: 0.4 },
+  parish: { plank: 2.6, stone: 2.3, hull: 1.6, rope: 0.7, iron: 0.3 },
+  kelp: { root: 3, rope: 1.6, plank: 1.5, bone: 0.4 },
+  vents: { iron: 3, stone: 2, plank: 0.6, bone: 0.4 },
+};
 class Works {
   constructor(site, lat) {
     this.site = site;
@@ -170,8 +177,9 @@ class Works {
         (this.masonry = this.masonry || []).push(o);
         continue;
       }
-      const K = WORK_KIND[o.kind] || WORK_KIND.plank,
-        d = { id: this.list.length, kind: WORK_KIND[o.kind] ? o.kind : 'plank', name: o.name || '', mat: K.mat, step: K.step },
+      o.kind = this.kindOf(o);
+      const K = WORK_KIND[o.kind],
+        d = { id: this.list.length, kind: o.kind, name: o.name || '', mat: K.mat, step: K.step },
         J = { o, d, t: o.thick || K.t, own: [] };
       this.list.push(d);
       o.k = d.id;
@@ -238,9 +246,25 @@ class Works {
     go();
     if (o.o.far) M.far(go);
   }
+  // One craft for a neighbourhood, now and then another, and never one that could not bear it. Taken from where it stands, so that nothing else changes with it
+  kindOf(o) {
+    if (WORK_KIND[o.kind]) return o.kind;
+    if (o.kind !== 'auto') return 'plank';
+    const { n, realm } = this.site, F = FOLK[realm.id] || FOLK.parish, all = Object.keys(F), at = o.at || (o.p ? o.p[o.p.length >> 1] : [o.x, o.z]),
+      near = new Chance(gmix(realm.seed, 7919 + (n.form === undefined ? n.id : n.form))), own = new Chance(gmix(Math.round(at[0] * 4) * 7349 + Math.round(at[1] * 4), 977));
+    let k = near.weigh(all, q => F[q]);
+    if (own.chance(0.3)) k = own.weigh(all, q => F[q]);
+    if (!o.p || o.t === 'wall') return k === 'rope' ? all[0] : k;
+    let l = 0, w = 0;
+    o.p.forEach((q, i) => (i && (l += hypot(q[0] - o.p[i - 1][0], q[1] - o.p[i - 1][1])), (w = max(w, q[3] || 0))));
+    // ropes want a long way and no crowd; what nothing carries from below hangs in ropes, or is iron or grown
+    if (k === 'rope' && (l < 9 || w > 1.5 || o.steps)) k = all[0];
+    if (o.posts === false && l > 8 && w <= 1.5 && (k === 'plank' || k === 'stone' || k === 'bone')) k = 'rope';
+    return k;
+  }
   // ───── ways up and down that are not floors
   way(o, y0) {
-    const W = o.world ? (x, z) => [x, z] : (x, z) => [this.site.wx(x, z), this.site.wz(x, z)], h0 = o.world ? 0 : y0, turn = o.world ? 0 : this.site.n.yaw, [x, z] = W(o.x, o.z), kind = WORK_KIND[o.kind] ? o.kind : 'plank';
+    const W = o.world ? (x, z) => [x, z] : (x, z) => [this.site.wx(x, z), this.site.wz(x, z)], h0 = o.world ? 0 : y0, turn = o.world ? 0 : this.site.n.yaw, [x, z] = W(o.x, o.z), kind = this.kindOf(o);
     if (o.t === 'ladder') {
       const l = { x, z, yaw: wrapA(o.yaw + turn), y0: h0 + o.y0, y1: h0 + o.y1, up: o.up !== false, kind };
       this.ladders.push(l);
@@ -357,7 +381,7 @@ class Works {
   }
   // the line as it is built: bent smoothly where people had only wood and rope, and sagging where it hangs
   trace(o, P) {
-    const kind = WORK_KIND[o.kind] ? o.kind : 'plank';
+    const kind = this.kindOf(o);
     if (P.length > 2 && o.curve !== false && !/stone|iron/.test(kind) && !o.steps) {
       const out = [], N = P.length;
       for (let i = 0; i + 1 < N; i++) {
@@ -547,7 +571,7 @@ class Works {
   }
   // ───── walls
   buildWall(o, y0) {
-    const W = o.world ? (x, z) => [x, z] : (x, z) => [this.site.wx(x, z), this.site.wz(x, z)], h0 = (o.world ? 0 : y0) + o.y, P = o.p.map(q => W(q[0], q[1])), kind = WORK_KIND[o.kind] ? o.kind : 'stone', C = CRAFT[kind], K = WORK_KIND[kind];
+    const W = o.world ? (x, z) => [x, z] : (x, z) => [this.site.wx(x, z), this.site.wz(x, z)], h0 = (o.world ? 0 : y0) + o.y, P = o.p.map(q => W(q[0], q[1])), kind = o.kind === 'auto' || WORK_KIND[o.kind] ? this.kindOf(o) : 'stone', C = CRAFT[kind], K = WORK_KIND[kind];
     let k = this.list.findIndex(d => d.walls && d.kind === kind);
     if (k < 0) (k = this.list.length), this.list.push({ id: k, kind, name: '', mat: K.mat, step: K.step, walls: 1 });
     for (let i = 0; i + 1 < P.length; i++) {
