@@ -46,6 +46,32 @@ class Picture {
     }
     return new Picture(src, size);
   }
+  // the same, pressed for the card (tools/astc.py): it goes up as it is, and stays a quarter as large. b: one line of text, then the levels, largest first
+  static *pressed(b) {
+    const at = b.indexOf(10),
+      { size, levels } = JSON.parse(new TextDecoder().decode(b.subarray(0, at))),
+      f = caps.astc.COMPRESSED_RGBA_ASTC_4x4_KHR,
+      t = texture({ w: size, h: size, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: f, levels: levels.length, aniso: 4 }),
+      p = Object.assign(Object.create(Picture.prototype), { size, t: t.t, target: t.target, free: t.free });
+    let o = at + 1;
+    for (const [l, n] of levels.entries()) {
+      const m = max(1, size >> l);
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
+      // the largest a layer at a time
+      if (l) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, m, m, 2, f, b.subarray(o, o + n));
+      else
+        for (let k = 0; k < 2; k++) {
+          if (k) yield;
+          gl.activeTexture(gl.TEXTURE15);
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
+          gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, m, m, 1, f, b.subarray(o + (k * n) / 2, o + ((k + 1) * n) / 2));
+        }
+      o += n;
+      if (l < 2) yield;
+    }
+    return p;
+  }
   static load(i) {
     const s = texture({ w: i.width, h: i.height, ifmt: gl.RGBA8 });
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

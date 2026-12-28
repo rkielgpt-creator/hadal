@@ -99,6 +99,8 @@ function COUNT() {
   setInterval(gc, 400); // what is held, not what some engine has not got round to sweep up
   M.rest = async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
+    // sound goes by the clock and not by the game's steps: as if he had stood about for forty seconds
+    if (typeof Snd !== 'undefined' && Snd.ix) { for (const n in Snd.buf) Snd.buf[n].used -= 40; for (const n in Snd.asked) Snd.asked[n] -= 40; Snd.tidy(); }
     for (let i = 0; i < 3; i++) { gc(); await wait(60); }
     const t = M.now(), p = M.peak, a = M.at;
     M.peak = 0;
