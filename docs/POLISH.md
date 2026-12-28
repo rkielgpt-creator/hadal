@@ -29,6 +29,8 @@ Taken in: the new forest of the Long Kelp with its bark, and the grain of ropes 
 - On Low everything laid over the picture (glows, motes, trails, veils) went out for as long as a drop of blood was in the air, so it all blinked with every drip of a wound. What is drawn early no longer leaves its own target bound (`R.early`, `addUp`; `tests/flicker.mjs`).
 - A wound seen from afar glittered. Its wet shine is as broad as a point of the picture (`wFar`, `wRaw`).
 - Bits of the Fencer's light hung in the water where an arm had been cut off.
+- Ondrel's entrance is staged anew (`src/rooms/shoal_arrival.js`, `tests/arrival.js`).
+- The eye cut him off at the shins in one picture of five on a phone, and his foe stood hidden behind his back in every second one without a lock. It looks as low as the top of the picture allows, and goes round him.
 - From the chart he can go to any beacon he has lit, in every region (`src/ui/lanterns.js`, `tests/leap.js`).
 
 ## Mended since 0.10.1

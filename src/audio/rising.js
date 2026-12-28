@@ -72,7 +72,7 @@ Object.assign(Snd, {
       },
       sets = some(alone ? RISES.sets[few] : RISES.more[few], 4);
     for (const q of sets) {
-      const name = 'sets' + this.cap(q.m === 'leather' ? 'weed' : q.m),
+      const name = 'sets' + this.cap(q.m === 'leather' ? 'weed' : q.m === 'glass' ? 'shell' : q.m),
         take = this.dealt(name),
         size = Math.log2(q.g);
       l.push({ r: q.r, lead: RISES.lead.sets, go: top => this.play(name, { p: q.p, take, top, v: clamp(0.62 + 0.17 * size, 0.45, 1.15), r: Math.pow(2, -0.16 * (size - 1.2)) * (0.96 + Math.random() * 0.08), reach: 22, wet: this.lean ? 0 : 1 }) });

@@ -754,3 +754,9 @@ PLANTS.glasswort = { ...PLANTS.fingers, colour: ['#4a1f24', '#a85050', '#e6a08e'
 PLANTS.deadgrass = { ...PLANTS.eelgrass, colour: ['#0d0b08', '#4a4022', '#a3924a'], thin: 0.5, sway: 0.9 };
 PLANTS.rosefan = { ...PLANTS.seafan, colour: ['#5a2a30', '#b0565f', '#f0b49c'] };
 PLANTS.bonegrass = { ...PLANTS.eelgrass, colour: ['#3c4a40', '#8d9a7c', '#e6dcc0'], sway: 1.1 };
+PLANTS.orchgrass = { ...PLANTS.eelgrass, colour: ['#24230f', '#6b6a31', '#c9b96c'], sway: 0.9 };
+PLANTS.campion = { ...PLANTS.loosestrife, colour: ['#3a3a1e', '#a8707c', '#f7c9cd'] };
+// what fell down here: it stands on the thread it hung by, and shines
+PLANTS.windfall = { ...PLANTS.thrift, colour: ['#4a351c', '#b8641c', '#ffc25a'], glow: [1.05, 0.55, 0.16], breath: 0.4 };
+PLANTS.foamcup = { ...PLANTS.thrift, colour: ['#2c5a4c', '#8fcbb6', '#ffffff'], sway: 0.5, soft: 0.5 };
+PLANTS.jadegrass = { ...PLANTS.eelgrass, colour: ['#0c3029', '#2f7f69', '#b5ecd6'], sway: 1.2 };

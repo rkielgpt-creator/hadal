@@ -160,8 +160,58 @@ const topman = {
   topmanWhirl: { lufs: -15, loop: 1.248, make: say(0, () => again(1.248, 1.248, d => lay([nz(d, t => 0.25 + 0.75 * Math.abs(Math.sin(t * 5.034)) ** 2, t => 420 + 520 * Math.abs(Math.sin(t * 5.034)), 0.8), 1], [links(d, 22, k(1), 0.6, 1.2), 0.4], [tone(d, t => Math.abs(Math.sin(t * 5.034)) ** 3, k(92), 0.4), 0.4]))) },
   topmanChain: { lufs: -21, loop: 1.6, make: say(0, () => again(1.6, 1.6, d => links(d, 26, k(1)))) },
 };
+// ───── the Chapel of Ease. Forty people's worth of timber on the shoulders of twelve, who sing so as to keep in step; a Clerk; and one bell
+const HYMN = [['mf d4/2 f4/1 e4/1 | d4/2 a4/2 | g4/1 f4/1 e4/2 | d4/4', 1], ['mf a3/2 d4/1 c4/1 | a3/2 d4/2 | d4/1 d4/1 c4/2 | a3/4', 1], ['mf f3/2 a3/1 g3/1 | f3/2 f3/2 | bb3/1 a3/1 g3/2 | f3/4', 2], ['f d3/2 d3/1 a2/1 | d3/2 d3/2 | g2/1 d3/1 a2/2 | d2/4', 3]],
+  // sung under a load, with the head bowed. n voices to a part
+  choir = (parts, bpm, vow, n = 2, o = {}, tail = 0.6) => norm(parts.flatMap(([l, type], j) => Array.from({ length: n }, (_, i) => [sing(score(l, bpm), { type, vow: vow[(i + j) % vow.length], effort: 0.5, breath: 0.3, tune: 0.22, vib: 0.12, glide: 0.09, size: rr(0.94, 1.08), ...o }, tail), rr(0.7, 1), rr(0, 0.05)])).reduce((x, [y, g, at]) => addb(x, y, g, at), new Float32Array(0))),
+  timbers = (d, n = 1) => lay([creak(d, 2.6 * n, sweep(7, 19, d), hump(0.5, d), 0.3), 1], [creak(d, 1.7 * n, sweep(13, 31, d), hump(0.35, d), 0.3), 0.7, 0.08], [rope(d, sweep(18, 40, d), hump(0.5, d)), 0.4]),
+  beam = (s, f) => lay([knock('hollow', 2.6 * s, 0.002), 1], [knock('wood', 2.2 * s, 0.0012), 0.8], [thump(f, 0.28 * s, 0.8), 1]),
+  tolled = (f, d, k = 1) => lay([bell(f, d, 0.0011, 0.0016, 1.1), 1], [bell(f * 2.004, d * 0.6, 0.0007, 0.001, 1), 0.3 * k], [knock('iron', 2.6, 0.0011), 0.25]),
+  // an old man who has said the same word ten thousand times
+  clerk = (d, m, vow, o) => hpf(lpf(one(throats({ type: 3, d, m, vow, breath: 0.22, eff: 0.75, size: 0.98, wet: 0.1, vib: 0.35, ...o }, [0], 0.05)), 3200), 110),
+  crowd = (d, vow, n, o) => norm(Array.from({ length: n }, (_, i) => [one(throats({ type: i % 3 ? 2 : 1, d: d * rr(0.7, 1), m: rr(43, 62), vow: vow[i % vow.length], breath: 0.55, eff: 0.6, size: rr(0.85, 1.1), wet: 0.2, ...o }, [0], 0.05)), rr(0.4, 1), rr(0, d * 0.25)]).reduce((x, [y, g, at]) => addb(x, y, g, at), new Float32Array(0)));
+const chapel = {
+  chapelHymn: { lufs: -21, loop: 14.545, make: say(0.35, () => again(14.545, 14.545, () => lpf(choir(HYMN, 66, ['uoa', 'oau', 'ouo'], 2, {}, 1.4), 2300))) },
+  chapelTread: { n: 6, lufs: -19, make: say(0.12, i => lay([thump([74, 66, 82, 70, 78, 62][i], 0.16, 0.7), 1], [knock('flesh', [2, 2.4, 1.8, 2.2, 1.9, 2.5][i], 0.004), 0.7], [silt2(0.24, i), 0.6], [knock('hollow', 2.4, 0.004), 0.25, 0.03])) },
+  chapelKnock: { n: 4, lufs: -11, far: true, make: say(0.3, i => lay([knock('wood', [1.7, 1.8, 1.62, 1.74][i], 0.0005), 1], [knock('hollow', [2.2, 2.4, 2.1, 2.3][i], 0.0009), 1], [thump([104, 98, 110, 101][i], 0.15, 0.6), 0.7], [knock('iron', 1.1, 0.0004), 0.3])) },
+  chapelStamp: { n: 3, lufs: -10, make: say(0.2, i => lay([beam(1.2, [48, 44, 53][i]), 1], [thump([42, 38, 47][i], 0.5, 1), 1], [crowd(0.4, ['u', 'o'], 5, { eff: 0.9, loud: swell(0.02, 0.4, 0.6) }), 0.5], [grains(0.8, 30, 380, 2400, 2, fade(1.6)), 0.4, 0.02])) },
+  chapelCrash: { n: 2, lufs: -7, far: true, make: say(0.4, i => lay([thump([34, 38][i], 1.1, 1.2), 1.2], [beam(1.9, 41), 1], [rattle('wood', 1.8, 46, 0.7, 2.4, fade(1.5), 0.001), 0.9, 0.02], [timbers(2.0, 1.2), 0.8, 0.15], [rattle('glass', 1.2, 24, 0.5, 1.6, fade(1.8), 0.0003), 0.35, 0.08], [grains(1.8, 70, 260, 1900, 2, fade(1.4)), 0.5, 0.03])) },
+  chapelGrasp: { n: 3, lufs: -14, make: say(0.14, i => lay([crowd(0.8, ['ao', 'ue', 'oa'], 7, { loud: swell(0.15, 0.8, 0.4), bend: arc(2, 4, 3, 0.8) }), 1], [cloth(0.6, hump(0.25, 0.6), 0.6), 0.8], [knock('flesh', [1.6, 1.4, 1.8][i], 0.003), 0.8, 0.05], [knock('flesh', 1.3, 0.003), 0.6, 0.16])) },
+  chapelCreak: { n: 5, lufs: -18, make: say(0.2, i => timbers([1.1, 0.9, 1.4, 1.2, 0.8][i], [1, 0.8, 1.2, 0.9, 1.1][i])) },
+  chapelGroan: { lufs: -21, loop: 5.2, make: say(0.25, () => again(5.2, 5.2, d => lay([creak(d, 2.8, k(9), t => 0.35 + 0.65 * Math.abs(Math.sin((t * Math.PI) / 1.3)), 0.35), 1], [creak(d, 1.8, k(15), t => 0.2 + 0.8 * Math.abs(Math.sin((t * Math.PI) / 1.3 + 0.9)), 0.3), 0.7], [rope(d, k(24), k(0.6)), 0.4]))) },
+  chapelOil: { n: 3, lufs: -16, make: say(0.12, i => lay([knock('wood', 1.3, 0.001), 0.6], [knock('hollow', [0.7, 0.8, 0.64][i], 0.0006), 0.8, 0.04], [whoosh(0.5, 1300, 200, 0.4, 0.9, 1.4), 0.8, 0.06], [bubbles(0.4, 9, 300, 900, k(1)), 0.4, 0.05])) },
+  chapelFlames: { n: 3, lufs: -13, make: say(0.16, i => lay([knock('hollow', 0.7, 0.0005), 0.7], [rattle('glass', 0.5, 16, 0.4, 1.5, fade(2), 0.0003), 0.7, 0.01], [nz(1.2, hump(0.12, 1.2, 0.7), sweep([420, 380, 480][i], 160, 1.2), 0.6), 1.1, 0.04], [grains(1.0, 26, 900, 4200, 2, fade(1.2)), 0.3, 0.1])) },
+  chapelBurns: { lufs: -23, loop: 2.4, make: say(0.1, () => again(2.4, 2.4, d => lay([nz(d, t => 0.6 + 0.25 * Math.sin(t * 7.85) + 0.15 * Math.sin(t * 20.9), k(320), 0.5), 1], [grains(d, 60, 900, 4600, 2, k(1)), 0.35]))) },
+  chapelBell: { n: 2, lufs: -12, far: true, make: say(0.4, i => tolled([392, 390][i], [3.4, 3.1][i])) },
+  chapelCoins: { n: 3, lufs: -17, make: say(0.12, i => lay([rattle('shell', 0.5, [12, 9, 15][i], 0.25, 0.6, fade(1.4), 0.0002), 1], [cloth(0.4, hump(0.2, 0.4), 0.2), 0.5], [bell([2350, 2600, 2180][i], 0.5, 0.0001, 0.001), 0.25, 0.05])) },
+  // the word that he is there to say
+  chapelAmen: { n: 3, lufs: -12, make: say(0.35, i => { const m = [43, 41, 44][i], a = [0.7, 0.8, 0.62][i], b = [1.1, 1.3, 1.0][i]; return lay([clerk(a, m + 3, 'a', { loud: swell(0.08, a, 0.2), bend: pts([0, -1], [0.15, 0], [a, -1]) }), 0.9], [clerk(b, m, 'eum', { loud: swell(0.03, b, 0.7), bend: pts([0, 1], [0.2, 0], [b, -1]) }), 1, a - 0.05], [choir([['mf d4/1 d4/1.6', 1], ['mf g3/1 a3/1.6', 2], ['mf g2/1 d3/1.6', 3]], 84, ['ae', 'ao'], 1, { breath: 0.45 }, 0.6), 0.45, 0.2]); }) },
+  chapelBook: { n: 2, lufs: -13, make: say(0.16, i => lay([knock('wood', [1.4, 1.5][i], 0.0011), 1], [knock('flesh', 1.6, 0.0016), 0.7], [nz(0.2, dec(0.09, 0.001), k(900), 0.6), 0.7], [thump(96, 0.16, 0.6), 0.6])) },
+  // he stops in the middle of a word
+  chapelClerk: { n: 1, lufs: -13, make: say(0.4, () => lay([clerk(0.9, 45, 'ae', { loud: swell(0.05, 0.9, 0.15), bend: pts([0, 0], [0.6, 2], [0.9, -4]), eff: 1 }), 1], [exhale(1.4, 0.9, 1), 0.6, 0.85], [knock('flesh', 1.9, 0.004), 0.8, 1.3], [knock('wood', 1.3, 0.002), 0.6, 1.33], [knock('wood', 1.7, 0.0006), 0.5, 1.7], [rattle('wood', 0.6, 5, 1, 1.6, fade(1.2), 0.001), 0.3, 1.8])) },
+  chapelDoor: { n: 4, lufs: -9, far: true, make: say(0.35, i => lay([knock('iron', [2.2, 2.1, 2.35, 2.25][i], 0.0005), 0.8], [knock('hollow', [3, 3.2, 2.9, 3.1][i], 0.0011), 1.2], [thump([70, 66, 74, 68][i], 0.34, 0.9), 1.1], [knock('wood', 2.4, 0.001), 0.7])) },
+  chapelBoards: { n: 3, lufs: -15, make: say(0.14, i => lay([beam([0.8, 0.9, 0.72][i], [84, 78, 92][i]), 1], [creak(0.4, 1.8, sweep(30, 12, 0.4), fade()), 0.4, 0.05])) },
+  chapelStaff: { n: 4, lufs: -16, make: say(0.1, i => lay([whoosh([0.4, 0.34, 0.46, 0.37][i], [1700, 2100, 1450, 1850][i], 220, 0.6, 1.1, 1.7), 1], [cloth(0.35, hump(0.4, 0.35), 0.2), 0.7])) },
+  // and all the people said it, and it was over
+  chapelRest: { n: 1, lufs: -13, far: true, make: say(0.6, () => lay([lpf(choir([['mf g4/2 f#4/1 g4/1 | a4/6', 1], ['mf d4/2 d4/2 | d4/6', 1], ['mf bb3/2 a3/2 | f#3/6', 2], ['f g2/2 g2/2 | d3/6', 3]], 60, ['ao', 'aeo', 'oa'], 2, { effort: 0.35, breath: 0.35 }, 1.6), 2700), 1, 0.7], [timbers(3.4, 1.1), 0.5, 1.4], [tolled(392, 4.2), 0.35, 7.2], [beam(1.4, 46), 0.6, 4.6], [exhale(2.4, 1, 1.1), 0.5, 9.2])) },
+  chapelFalls: { n: 1, lufs: -9, far: true, make: say(0.4, () => lay([crowd(1.6, ['aoe', 'eao', 'oau'], 10, { eff: 1, loud: swell(0.06, 1.6, 0.4), bend: pts([0, 6], [0.4, 2], [1.6, -8]) }), 1], [timbers(1.7, 1.3), 1], [tolled(392, 2.8), 0.5, 0.35], [rattle('wood', 1.4, 24, 0.9, 2, rise(), 0.001), 0.6])) },
+  chapelFall: { n: 2, lufs: -12, make: say(0.3, i => beam([1.6, 1.8][i], [46, 42][i])) },
+  chapelStep: { n: 3, lufs: -24, make: say(0.1, i => lay([thump([72, 80, 66][i], 0.12, 0.6), 1], [cloth(0.2, hump(0.4, 0.2), 0.6), 0.5])) },
+  chapelNotice: { n: 1, lufs: -14, make: say(0.35, () => lay([crowd(0.9, ['ue', 'oa', 'eu'], 8, { loud: swell(0.25, 0.9, 0.25), breath: 0.7, bend: arc(1, 3, 2, 0.9) }), 0.9, 0.9], [clerk(0.5, 46, 'ao', { loud: swell(0.05, 0.5, 0.4) }), 0.8, 0.25], [timbers(0.9), 0.5, 0.6])) },
+  chapelWind: { n: 3, lufs: -17, make: say(0.2, i => lay([crowd(0.5, ['u', 'o', 'a'], 6, { breath: 0.9, eff: 0.2, loud: swell(0.35, 0.5, 0.1) }), 0.8], [timbers([0.6, 0.7, 0.54][i], 0.9), 0.7])) },
+  chapelAtk: { n: 4, lufs: -14, make: say(0.2, i => { const d = [0.5, 0.62, 0.44, 0.56][i]; return lay([crowd(d, [['oa', 'ao', 'ue'], ['ou', 'oa', 'uo'], ['a', 'o', 'e'], ['uo', 'ao', 'oe']][i], 8, { eff: 0.95, loud: swell(0.04, d, 0.5), bend: arc(2, 4, 5, d) }), 1], [clerk(d, [48, 46, 50, 47][i], ['o', 'a', 'e', 'o'][i], { loud: swell(0.03, d, 0.5) }), 0.5]); }) },
+  chapelHeavy: { n: 2, lufs: -12, make: say(0.25, i => { const d = [0.95, 1.1][i]; return lay([crowd(d, ['uoa', 'oau', 'aou'], 9, { eff: 1, loud: swell(0.1, d, 0.5), bend: arc(3, 5, 7, d) }), 1], [clerk(d, [45, 43][i], 'ao', { loud: swell(0.05, d, 0.5) }), 0.5], [timbers(d, 1.1), 0.5]); }) },
+  chapelHurt: { n: 4, lufs: -14, make: say(0.18, i => { const d = [0.4, 0.32, 0.5, 0.36][i]; return crowd(d, [['a', 'eu'], ['e', 'oa'], ['ao', 'e'], ['ue', 'a']][i], 4, { eff: 1, loud: swell(0.015, d, 0.6), bend: fall(d, 6, -5) }); }) },
+  chapelStagger: { n: 1, lufs: -11, make: say(0.35, () => lay([crowd(1.7, ['auo', 'oeu', 'eao'], 10, { eff: 0.9, loud: swell(0.05, 1.7, 0.6), bend: pts([0, 5], [0.5, 0], [1.7, -7]) }), 1], [timbers(1.8, 1.3), 0.9, 0.1], [beam(1.3, 48), 0.7, 0.9], [tolled(392, 2), 0.25, 0.5])) },
+  chapelDie: { n: 1, lufs: -14, make: say(0.35, () => crowd(1.6, ['aou', 'eau', 'uao'], 8, { eff: 0.8, loud: swell(0.05, 1.6, 0.7), bend: pts([0, 4], [0.5, 0], [1.6, -9]) })) },
+  chapelIdle: { n: 2, lufs: -28, make: say(0.3, i => lay([timbers([1.6, 2][i]), 0.7], [exhale(1.4, 0.7, 1), 0.4, 0.5], [knock('wood', 1.7, 0.003), 0.25, 1.1])) },
+  chapelWary: { n: 1, lufs: -18, make: say(0.3, () => lay([crowd(0.7, ['u', 'ue'], 5, { breath: 0.8, eff: 0.3, loud: swell(0.2, 0.7, 0.3), bend: arc(0, 3, 3, 0.7) }), 1], [timbers(0.7), 0.5])) },
+  chapelSeek: { n: 2, lufs: -20, make: say(0.3, i => clerk([0.7, 0.6][i], [45, 47][i], ['eo', 'oe'][i], { loud: swell(0.08, 0.7, 0.3), bend: pts([0, 0], [0.6, 4]) })) },
+  chapelQuit: { n: 1, lufs: -20, make: say(0.3, () => lay([crowd(1.0, ['uo', 'u'], 6, { breath: 0.8, eff: 0.2, loud: swell(0.1, 1, 0.6), bend: fall(1, 1, -4) }), 1], [timbers(1), 0.5, 0.3])) },
+};
+function silt2(d, i) { return nz(d, dec(0.09, 0.002), k([620, 540, 700, 580, 660, 510][i]), 0.6); }
 function hump2(u) {
   return 0.2 + 0.8 * Math.sin(Math.min(1, u * 1.2) * Math.PI);
 }
 
-export default { foe_caulker: caulker, foe_buoyman: buoyman, foe_vigil: vigil, foe_topman: topman };
+export default { foe_caulker: caulker, foe_buoyman: buoyman, foe_vigil: vigil, foe_topman: topman, foe_chapel: chapel };

@@ -135,6 +135,13 @@ export default {
     ], x => hp(x, 200, 0.6)),
   },
   // some hundreds of feet of wax, and what stands on them
+  foe_chapel: {
+    wearChapel: worn(r => [
+      [creaks(r, 12, 60, 'beam', 210, { ring: 1.4, soft: 6 }), 0],
+      [rubs(r, 700, 9), -3],
+      [clinks(r, 8, 'wood', [260, 900], 0.1, 0.8), -7],
+    ]),
+  },
   foe_topman: {
     wearTopman: worn(r => [
       [flaps(r, 9, 620, 0.09), 0],

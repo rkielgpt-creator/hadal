@@ -15,7 +15,7 @@ const p = G.player,
   out = {},
   used = () => R.rowUsed.reduce((a, b) => a + (b ? 1 : 0), 0) - PieceBones.rows.filter(r => r !== undefined).length - WreckBones.rows.filter(r => r !== undefined).length; // the rows that loose pieces and broken things share are kept for the next one
 // the Stilt Mourner chooses a side for these when it begins them, so nobody is under them here
-const ASIDE = ['mourner.wash', 'mourner.tread', 'mourner.treadR'];
+const ASIDE = ['mourner.wash', 'mourner.tread', 'mourner.treadR', 'chapel.tread', 'chapel.verge', 'chapel.rod', 'chapel.jolt', 'chapel.amen']; // (what the chapel does to those on its porch: tests/porch.js)
 let hits = [];
 p.takeHit = o => (hits.push(o), 'hit');
 for (const id of Bestiary.ids().filter(k => !(Bestiary.get(k).tags || []).includes('keeper') && k !== 'hermit')) {

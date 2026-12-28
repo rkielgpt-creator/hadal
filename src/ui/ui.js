@@ -245,8 +245,10 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.hw = 4.2;
     this.placeTime = 2.7;
   },
-  bossName(a, b) {
+  // side: beside a face that stands to the right (upright, under it), and not across the middle of the picture
+  bossName(a, b, side) {
     const e = this.el.name;
+    e.classList.toggle('side', !!side);
     e.innerHTML = `<b>${LET(a)}</b><span>${LET(b || '')}</span>`;
     this.vis('name', 1);
     clearTimeout(this.nt);
