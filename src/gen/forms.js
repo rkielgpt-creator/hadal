@@ -250,8 +250,14 @@ class Form {
     // land is shaped first, then ground is made level for the places, then the roads go through: small ones, larger ones, the main road
     this.ops = this.ops.concat(this.pads);
     const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this));
-    for (const l of this.links) if (l.kind === 'bridge') this.span(l, W);
-    for (const l of roads) this.trace(l, W);
+    const base = this.ops, laid = [], lay = l => {
+      laid.unshift(l); // the last word has whoever came first
+      this.ways = laid.flatMap(m => this.pave(m));
+      this.ops = base.concat(this.ways);
+      W.renew();
+    };
+    for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
+    for (const l of roads) this.trace(l, W), lay(l);
     if (this.fresh && roads.some(l => l.main && l.slope > 0.62)) throw new Error('form: the main road is too steep');
     // a side road that would be a ladder is left out. Who has no other gets steps cut into the rock later (Form.mend)
     for (const l of roads.slice()) {
@@ -266,10 +272,9 @@ class Form {
       this.links.splice(this.links.indexOf(l), 1);
       W.laid.splice(W.laid.indexOf(l), 1);
     }
-    this.ways = roads.reverse().flatMap(l => this.pave(l));
-    this.ops = this.ops.concat(this.ways);
-    this.ways = this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)).concat(this.ways);
-    this.ops = this.ops.concat(this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)));
+    this.ways = laid.filter(l => this.links.includes(l)).flatMap(l => this.pave(l));
+    this.ops = base.concat(this.ways);
+    W.renew();
     if (this.def.after) this.def.after(this, W);
     for (const p of this.places) if (p.r && !p.lost && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
       if (!p.fixed) p.lost = true;
@@ -281,7 +286,7 @@ class Form {
   }
   // its stretches as something that shapes the land
   pave(l) {
-    return l.parts.filter(p => p.length > 1).map((p, i) => new Track(p, l.w, { main: !!l.main, mend: l.mend, seed: gmix(this.rec.s, 60 + l.n * 2 + i) }));
+    return l.parts.filter(p => p.length > 1).map((p, i) => new Track(p, l.w, { main: !!l.main, mend: l.mend, cut: p.cut && (p.cut[0] || p.cut[1]) ? p.cut : null, seed: gmix(this.rec.s, 60 + l.n * 2 + i) }));
   }
   // where a way begins or ends: at the edge of a place, at a port, at a point
   end(e, h, out, at) {
@@ -314,7 +319,7 @@ class Form {
         l.slope = max(0, ...S.parts.map(p => p.slope));
         l.len = S.parts.reduce((s, p) => s + p.len, 0) + S.climbs.reduce((s, c) => s + c.len, 0);
         l.pts = S.pts;
-        for (const c of S.climbs) this.decks.push(c, ...(c.more ? [{ mid: c.mid, o: c.more }] : []));
+        for (const c of S.climbs) this.decks.push(c, ...(c.more ? [{ mid: c.mid, o: c.more }] : [])), W.guard(c);
         W.tread(l);
         return;
       }
@@ -380,6 +385,7 @@ class Form {
       const r = Form.profile(c, p[2], q[2], l.main ? 0.4 : 0.55, W);
       r.len = r.reduce((s, v, i) => (i ? s + hypot(v[0] - r[i - 1][0], v[1] - r[i - 1][1]) : 0), 0);
       if (r.slope > 0.72 || Form.knot(r, l.w)) return false;
+      r.cut = [p !== lo, q !== hi];
       parts.push(r);
       pts.push(...r);
       return true;
@@ -450,12 +456,12 @@ class Form {
         const foot = [cm(G[0] - u * 0.6), cm(G[1] - v * 0.6), cm(yg)];
         return { foot, top: head, len: r, mid: [(G[0] + T[0]) / 2, (G[1] + T[1]) / 2], o: { t: 'strip', p: [[cm(G[0]), cm(G[1]), cm(yg + 0.02), w], [cm(at(top + 0.15)[0]), cm(at(top + 0.15)[1]), cm(yt + 0.02), w]], steps: true, rail: true, kind } };
       }
-      // a ladder: the foot of the wall, as near to the edge as there is level ground
-      for (let s = top - 0.6; s > top - 3.6; s -= 0.25) {
+      // a ladder: the foot of the wall, as near to the edge as there is level ground to stand on
+      for (let s = top - 0.6; s > top - 3.8; s -= 0.25) {
         const F = at(s), yf = W.land(...F);
-        if (yt - yf < 1.2 || abs(W.land(...at(s - 0.9)) - yf) > lax * 0.6 || yf < -0.1) continue;
-        const foot = [cm(F[0] - u * 0.4), cm(F[1] - v * 0.4), cm(yf)], head = [cm(T[0] + u * 0.3), cm(T[1] + v * 0.3), cm(yt)];
-        return { foot, top: head, len: yt - yf, mid: F, o: { t: 'ladder', x: cm(F[0]), z: cm(F[1]), yaw: mr(atan2(u, v)), y0: cm(yf), y1: cm(yt), up: true } };
+        if (yt - yf < 1.2 || abs(W.land(...at(s - 0.7)) - yf) > lax * 0.55 || yf < -0.1) continue;
+        const e = at(top + 0.9), ye = W.land(...e);
+        return { foot: [cm(F[0]), cm(F[1]), cm(yf)], top: [cm(e[0]), cm(e[1]), cm(ye)], len: yt - yf, mid: F, o: { t: 'ladder', x: cm(F[0]), z: cm(F[1]), yaw: mr(atan2(u, v)), y0: cm(yf), y1: cm(yt), up: true } };
       }
     }
     return null;
@@ -608,6 +614,15 @@ class Paths {
   }
   land(x, z) {
     return this.P.land(x, z);
+  }
+  // the land with whatever the form has laid since
+  renew() {
+    const h = this.F.S * 0.62;
+    this.P = this.F.M.terra.patch(this.x0, this.z0, this.x0 + 2 * h, this.z0 + 2 * h, this.F);
+  }
+  // nobody lays a road over the foot of a ladder
+  guard(c) {
+    for (const p of [c.foot, c.top, c.mid]) if (p) this.each(p[0], p[1], 2.8, o => (this.C[o] = max(this.C[o], 14)));
   }
   at(p) {
     return clamp(round((p[1] - this.z0) / this.g), 0, this.n - 1) * this.n + clamp(round((p[0] - this.x0) / this.g), 0, this.n - 1);

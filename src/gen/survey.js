@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 1.02, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5 }; // how steep one can walk, falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 1.02, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5 }; // how steep one can walk, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
 class Survey {
   constructor(F) {
     const L = F.L, c = L.cells[F.cell], poly = Lay.poly(L, c), B = 5; // and a few steps into the neighbours' land
@@ -71,7 +71,7 @@ class Survey {
     const { y, w, d, N } = this, M = y.length, to = (this.to = new Int32Array(M * 8).fill(-1)), fall = (this.fall = new Float32Array(M * 8)), S = (this.S = new Uint8Array(N));
     for (let c = 0; c < N; c++) {
       const i = c % w, h = y[c];
-      S[c] = max(i ? h - y[c - 1] || 0 : 0, i < w - 1 ? h - y[c + 1] || 0 : 0, c >= w ? h - y[c - w] || 0 : 0, c + w < N ? h - y[c + w] || 0 : 0) > 1.25 ? 1 : 0;
+      S[c] = max(i ? h - y[c - 1] || 0 : 0, i < w - 1 ? h - y[c + 1] || 0 : 0, c >= w ? h - y[c - w] || 0 : 0, c + w < N ? h - y[c + w] || 0 : 0) > SV.steep ? 1 : 0;
     }
     for (let n = 0; n < M; n++) {
       const c = this.where(n), i = c % w, j = (c - i) / w, h = y[n];
@@ -202,7 +202,7 @@ Object.assign(Form.prototype, {
   mend() {
     if (this.mended !== undefined) return;
     this.mended = 0;
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 8; k++) {
       const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
@@ -213,7 +213,8 @@ Object.assign(Form.prototype, {
         bad.push([t.length ? t : [n], 1.7]);
       }
       if (!bad.length) break;
-      const cut = [];
+      bad.sort((a, b) => b[0].length - a[0].length);
+      const cut = [], done = [], again = p => done.some(q => hypot(q[0] - p[0], q[1] - p[1]) < 7); // near one that was just made, first see what it has done
       let placed = false, good = null;
       for (const [t, w] of bad) {
         // the shortest climb from there to ground that leads on: first roughly, then round about the best
@@ -239,7 +240,14 @@ Object.assign(Form.prototype, {
         const free = good.filter(o => !inT.has(o));
         look(few(t, 260), few(free, 420));
         for (let i = 0; i < 2 && best; i++) look(round_(best.n, o => inT.has(o)).concat(best.n), round_(best.o, o => J.home[o] && J.foot[o] && !V.S[o] && !V.rim[o] && !inT.has(o)));
-        if (best) (best.a = V.spot(best.n)), (best.b = V.spot(best.o));
+        if (best) {
+          (best.a = V.spot(best.n)), (best.b = V.spot(best.o));
+          if (again(best.a) || again(best.b)) {
+            placed = true;
+            continue;
+          }
+          done.push(best.a, best.b);
+        }
         // where steps would not hold, a plain ladder from the one to the other
         if (best && k >= 3) {
           const [p, q] = best.a[2] < best.b[2] ? [best.a, best.b] : [best.b, best.a], a = atan2(q[0] - p[0], q[1] - p[1]);
@@ -254,6 +262,7 @@ Object.assign(Form.prototype, {
       }
       const W = new Paths(this); // the land as it is by now
       for (const l of this.links) if (l.parts && l.parts.length) W.tread(l);
+      for (const d of this.decks) if (d.foot) W.guard(d);
       for (const l of cut) {
         const h = atan2(l.b[0] - l.a[0], l.b[1] - l.a[1]);
         Object.assign(l, { via: [], ha: h, hb: h, n: this.links.length });
@@ -263,6 +272,7 @@ Object.assign(Form.prototype, {
         const t = this.pave(l);
         this.ways.unshift(...t);
         this.mends.push(...t);
+        W.renew();
         this.mended++;
       }
     }

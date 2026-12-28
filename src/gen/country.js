@@ -142,7 +142,18 @@ class Country {
       const t = 0.56, x = lerp(big.p.x, big.at[0], t), z = lerp(big.p.z, big.at[1], t), [lx, lz] = F.local(x, z);
       F.places.push({ lx, lz, x: cm(x), z: cm(z), y: F.y, r: 0, n: P.length, doors: [], set: 'wild', wild: true, tpl: '', seed: gmix(F.rec.s, 900 + P.length) });
     }
-    F.places = F.places.filter(p => p.poly.length > 2 || p.doors.length);
+    // who has no land has no name either, and no road counts as leading there
+    for (const p of F.places) {
+      if (p.poly.length > 2) continue;
+      if (p.fixed && F.fresh) throw new Error('form: no land for a place of the main road');
+      for (const l of p.doors) {
+        const e = l.a === p ? l.b : l.a, D = e.doors || [];
+        if (D.includes(l)) D.splice(D.indexOf(l), 1);
+        if (e.inn === l) e.inn = D.find(m => m !== e.outt) || null;
+        if (e.outt === l) e.outt = D.find(m => m !== e.inn) || null;
+      }
+    }
+    F.places = F.places.filter(p => p.poly.length > 2);
   }
   // a place as the rest of the game knows it
   node(F, p) {

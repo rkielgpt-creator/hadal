@@ -108,7 +108,15 @@ class Track {
   at(h, x, z) {
     const d = this.d(x, z) - this.w - 0.25 * gnoise(x * 0.4, z * 0.4), y = this.y,
       soft = this.soft || clamp(0.5 + abs(h - y) * 0.3, 0.9, 2.3);
-    return d >= soft ? h : h + (y - h) * (d <= 0 ? 1 : 1 - smooth(0, soft, d));
+    if (d >= soft) return h;
+    let k = d <= 0 ? 1 : 1 - smooth(0, soft, d);
+    if (this.cut) for (const e of [0, 1]) if (this.cut[e]) k *= smooth(0, 1.3, this.past(e, x, z));
+    return h + (y - h) * k;
+  }
+  // how far along it this is, from its beginning (0) or its end (1). Where a ladder or a stair takes over, a road stops short of the edge
+  past(e, x, z) {
+    const P = this.pts, a = P[e ? P.length - 1 : 0], b = P[e ? P.length - 2 : 1], l = hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / l;
   }
 }
 // wide steps going down one way, their edges winding. levels: [height, where it begins (metres along the slope)], lowest first
