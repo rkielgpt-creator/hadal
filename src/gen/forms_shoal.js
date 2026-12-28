@@ -38,6 +38,7 @@ Forms.add('leviathan', {
     F.road(far, O, { w: 1.7 });
     F.road(C, tide, { w: 1.9 });
     F.knit(1);
+    F.views = [{ at: at(tb - 6, 0), to: at(L, 0), half: 0.78, far: 88 }]; // what one sees on coming to oneself beside the lamp
     // her bones. Every rib is a quarter of a round 21 metres high: two and two they meet over the road
     // the first pair stands beyond the rope bridge, so that nothing is in its way
     const t0 = tb + max(17, (perch.lz - past.lz) * min(1, 19.6 / max(1, abs(perch.lx - past.lx))) + 2.8), t1 = L - 9, m = max(5, Math.round((t1 - t0) / 5.7)), bones = (F.bones = []), gone = new Set([R.int(1, m - 1)]);

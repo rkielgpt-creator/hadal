@@ -45,7 +45,8 @@ const World = {
     if (this.shrink) this.shrink();
     Undergrowth.leave();
     Skyline.leave();
-    for (const s of this.statics) if (s.free) s.free();
+    for (const s of this.painted || this.statics) if (s.free) s.free();
+    this.painted = null;
     this.statics = R.statics = [];
     this.solids = [];
     this.solidIndex = null;
@@ -208,7 +209,7 @@ const World = {
     }
     statics.push({ name: 'terrain', kind: 'terr', mesh: this.meshes.terrain, m: m4(), coat: (Regions.defs[this.region]?.terrain || {}).coat });
     for (const s of statics) if (s.kind === 'sway') Batches.enclose(s);
-    this.statics = statics;
+    this.statics = this.painted = statics;
     // nearest first helps early depth rejection
     return statics;
   },
