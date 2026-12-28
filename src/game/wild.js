@@ -41,8 +41,8 @@ const Wild = {
       const ripe = i < grown,
         a = f(100 + i) * TAU,
         d = i ? 0.7 + 2.1 * f(130 + i) : 0,
-        q = Life.clearSpot([at[0] + sin(a) * d, 0, at[2] + cos(a) * d], L, 0.3),
-        g = max(0, World.height(q[0], q[2])),
+        q = Life.clearSpot([at[0] + sin(a) * d, at[1] || 0, at[2] + cos(a) * d], L, 0.3),
+        g = max(0, World.height(q[0], q[2], q[1])),
         r = lerp(...(ripe ? WILD.grown : WILD.young), f(160 + i));
       if (hypot(q[0] - at[0], q[2] - at[2]) > 4.5) continue;
       band.set.push({ key: n.id + '.' + i, band, ripe, r, home: [q[0], g + r * 0.14, q[2]], seed: f(190 + i), wait: lerp(...WILD.wait, f(220 + i)) });
@@ -215,7 +215,7 @@ const Wild = {
     Snd.play('jellyFright', { p: j.p, r: 1.2 - 0.9 * j.r });
     if (from === G.player.pos) Answer.tell('wildFright', 'You’ve frightened the jellyfish', 'They flash when you run or strike near them, and foes come to look. Wait in the dark, and they come back.');
     Bus.emit('fright', { p: j.p.slice(), j });
-    Dark.noise([j.p[0], World.height(j.p[0], j.p[2]), j.p[2]], WILD.heard);
+    Dark.noise([j.p[0], World.height(j.p[0], j.p[2], j.p[1]), j.p[2]], WILD.heard);
     // and one after the other they all go off
     for (const o of j.band.list) if (o !== j) G.after(0.12 + 0.11 * vdist(o.p, j.p), () => o.gone || this.fright(o, from, true));
   },
@@ -225,15 +225,15 @@ const Wild = {
     j.think = fxr(0.5, 1.1);
     const c = p.pos,
       d = dist2(j.home, c),
-      ground = (x, z) => max(0, World.height(x, z));
-    if (this.still > WILD.still && d < 9 && World.walk(c[0], c[2]) < -0.6) {
+      ground = (x, z) => max(0, World.height(x, z, j.p[1] - 0.2));
+    if (this.still > WILD.still && d < 9 && abs(c[1] + 1 - j.p[1]) < 3.5 && World.walk(c[0], c[2], c[1]) < -0.6) {
       // round him, each at its own place, and none where he hides it from whoever looks on, or it him
       const eye = yawOf(c, R.cam.pos),
         off = wrapA(yawOf(c, j.p) + (j.seed > 0.5 ? 0.45 : -0.45) - eye),
         a = eye + clamp(abs(off), 0.8, PI - 0.55) * (off < 0 ? -1 : 1);
       const r = WILD.round + 0.7 * ((j.seed * 7) % 1) + (j.ripe ? -0.3 : 0.25),
         q = [c[0] + sin(a) * r, 0, c[2] + cos(a) * r];
-      if (World.walk(q[0], q[2]) < -0.2) {
+      if (World.walk(q[0], q[2], c[1]) < -0.2) {
         q[1] = ground(q[0], q[2]) + lerp(1, 1.75, (j.seed * 17) % 1);
         return (j.to = q);
       }
@@ -241,8 +241,8 @@ const Wild = {
     for (let i = 0; i < 5; i++) {
       const a = fxr(0, TAU),
         r = fxr(0.3, 2.3),
-        q = [j.home[0] + sin(a) * r, 0, j.home[2] + cos(a) * r];
-      if (World.walk(q[0], q[2]) > -0.5 || !Dark.roomy(q, 0.25)) continue;
+        q = [j.home[0] + sin(a) * r, j.home[1], j.home[2] + cos(a) * r];
+      if (World.walk(q[0], q[2], j.home[1]) > -0.5 || !Dark.roomy(q, 0.25)) continue;
       q[1] = ground(q[0], q[2]) + fxr(...WILD.high);
       return (j.to = q);
     }
@@ -264,12 +264,12 @@ const Wild = {
     for (let i = 0; i < 3; i++) v[i] = (v[i] + j.up[i] * push * dt - (i === 1 ? 0.2 * dt : 0)) * slow;
     // what stands there turns it aside
     if (floor(was * 8) !== floor(j.ph * 8)) {
-      const [x, z] = World.collide(p[0], p[2], j.r + 0.12, G.zMin, G.zMax);
+      const [x, z] = World.collide(p[0], p[2], j.r + 0.12, G.zMin, G.zMax, p[1] - 0.4, true, 0.8);
       v[0] += (x - p[0]) * 2;
       v[2] += (z - p[2]) * 2;
     }
     for (let i = 0; i < 3; i++) p[i] += v[i] * dt;
-    p[1] = max(p[1], max(0, World.height(p[0], p[2])) + j.r * 0.3);
+    p[1] = max(p[1], max(0, World.height(p[0], p[2], p[1] - 0.3)) + j.r * 0.3);
     j.spin += dt * 0.12;
     this.trail(j, dt);
     if (u > 0.04 && was % 1 <= 0.04) Stir.water([p[0] - up[0] * j.r, p[1] - up[1] * j.r, p[2] - up[2] * j.r], [-up[0] * 0.5, -up[1] * 0.5, -up[2] * 0.5], j.r * 0.8, 0.35 * j.open, { life: 0.9 });
@@ -337,7 +337,7 @@ const Wild = {
   },
   // ───── caught
   near(j, p) {
-    return !j.gone && (j.state === 'swim' || j.state === 'rise') && j.open > 0.6 && dist2(j.p, p.pos) < WILD.reach && j.p[1] - p.pos[1] < 2.3;
+    return !j.gone && (j.state === 'swim' || j.state === 'rise') && j.open > 0.6 && dist2(j.p, p.pos) < WILD.reach && abs(j.p[1] - p.pos[1]) < 2.3;
   },
   take(j) {
     const p = G.player;

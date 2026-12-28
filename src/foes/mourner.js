@@ -1412,7 +1412,7 @@ class Mourner extends Beast {
     this.low = false; // never again
     this.broke = [false, false];
     this.oar = [70, 70]; // what each will take before the old break goes again
-    this.leg = new Stilts((x, z) => World.height(x, z), { onStep: (i, f, v) => this.stamp(i, f, v) });
+    this.leg = new Stilts((x, z) => World.sole(x, z), { onStep: (i, f, v) => this.stamp(i, f, v) });
     this.F = null; // the fall it is in the middle of
     this.falls = 0;
     this.lying = false;
@@ -2327,7 +2327,7 @@ class Mourner extends Beast {
       A[w.i + 2] = w.r;
       A[w.i + 3] = 1.2 * max(0, 1 - w.r / 9);
       const d = hypot(p.pos[0] - w.x, p.pos[2] - w.z);
-      if (!w.hit && !p.dead && abs(d - w.r) < 0.4 && w.r < 7.5) {
+      if (!w.hit && !p.dead && abs(d - w.r) < 0.4 && w.r < 7.5 && abs(p.pos[1] - this.pos[1]) < 1.7) {
         w.hit = 1;
         p.takeHit({ dmg: 16, kind: 'heavy', foe: this, parry: false, from: [w.x, 0, w.z] });
       }
@@ -2865,7 +2865,9 @@ class Mourner extends Beast {
     H.capsule(1, k.P[2], k.P[4], 0.175);
     H.step(dt, this.sway.t, k, gy);
     this.crape(dt);
-    for (const j of this.hide) k.P[j] = [this.pos[0], -60, this.pos[2]];
+    // the parts this one was made without are drawn into the seam they would hang from
+    k.without = this.hide;
+    for (const j of this.hide) k.P[j] = (j >= MB.TAIL && j < MB.WEEP ? k.P[MB.TAIL] : k.P[k.par[j] < 0 ? MB.PEL : k.par[j]]).slice();
     // pieces that are no longer part of it
     for (let i = 0; i < 3; i++) {
       const q = this.bits[i],

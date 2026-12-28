@@ -34,6 +34,7 @@ def bare(path):
 def thin():
     lists = json.loads((root / 'assets/thin.json').read_bytes())
     raw = zlib.decompress((root / 'assets/thin.bin').read_bytes(), -15)
+    stale = []
     for path in build.glob('*.json'):
         meta = json.loads(path.read_bytes())
         if not isinstance(meta, dict):
@@ -49,11 +50,17 @@ def thin():
                 if k in t:
                     more.append(raw[t[k][0] : t[k][0] + 3 * t[k][1]])
                     mine[name][k] = [at + sum(map(len, more[:-1])), t[k][1]]
+        if path.stem.startswith(('env', 'foe_', 'hero', 'brk_', 'abbess', 'common')) and any(
+            isinstance(m, dict) and m.get('len') and m.get('i', 0) > 1500 and name not in mine and name not in lists.get('~plain', []) and name != 'terrain' for name, m in meta.items()
+        ):
+            stale.append(path.stem)
         if mine:
             meta['~thin'] = {'at': at, 'of': mine}
             with open(path.with_suffix('.bin'), 'ab') as f:
                 f.write(b''.join(more))
             path.write_text(json.dumps(meta, separators=(',', ':')))
+    if stale:
+        print('No light versions yet (they are drawn whole):', ' '.join(sorted(stale)), '· node tools/baker/thin.mjs those, then --join')
 
 
 for path in build.glob('*.json'):

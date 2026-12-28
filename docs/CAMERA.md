@@ -20,6 +20,10 @@ A scene is `G.cine`. The head of the file says what it consists of.
 - **A creature**: `caps()`. The top of the highest one is how far up the picture has to reach, with a margin of 8%. `r` is how wide it is, and `tall` lets the eye go farther back. A creature must not use the name `sheer`: that is how far it is seen through (`a.sheer` on each of its actors).
 - **A solid**: `solid.top`, the height at which it ends, in the world. `build.js` and `world.js` take it from the model. A solid that is put up by hand and has none counts as a wall, whatever its height. The fourth number of a solid can say the same (`[x, z, r, top]`), as long as it is below 99.
 
+## High places
+
+`c.fall`, `c.eave` and `c.dip` run from nought to one. At a brink (`player.eave`) the eye goes up a little and looks down over the edge, in the air it tips over and lags behind, and a landing presses it down. A floor between the eye and him counts as a wall (`World.through` in `room`), so the eye never looks at him from under the boards he stands on.
+
 ## Scenery opens
 
 A wreck, a trunk or a net that comes between the eye and him is not drawn where it hides him, or the foe he watches. `R.way` holds two places, each with the width that opens round it, and `FS_MAIN` leaves out what lies in the two cones from the eye to them, with a soft, stippled edge. The ground never opens, nor does what stands beside or behind them. Undergrowth in the way keeps low instead.

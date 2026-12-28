@@ -525,6 +525,11 @@ const Snd = {
     o.pan = Math.max(-1, Math.min(1, -Math.sin(a) * near * 0.75));
     // distance takes the edge off; so does being behind you
     o.cut = Math.min(this.clear, 17000 / (1 + far * 0.11 + near * (0.5 - 0.5 * Math.cos(a)) * 0.7));
+    // and so does a floor between it and him
+    if ((dy > 2.2 || dy < -2.2) && o.g > 0.01 && typeof World !== 'undefined' && World.dk.size && World.through([p[0], p[1] + 0.6, p[2]], [this.pos[0], this.pos[1] + 1.2, this.pos[2]]) < 1) {
+      o.cut *= 0.38;
+      o.g *= 0.72;
+    }
     return o;
   },
   play(name, o = {}) {
@@ -1086,6 +1091,9 @@ const Snd = {
   floor(p) {
     const own = (PLACES[this.place] || {}).mat;
     if (!p || typeof World === 'undefined') return own;
+    // a deck sounds of what it is made of
+    const up = World.dk && World.dk.size && World.deck(p[0], p[2], p[1]);
+    if (up) return up.step;
     if (World.surface) return World.surface(p[0], p[2]) || own;
     const n = World.at && World.nodes ? World.at(p[0], p[2]) : null;
     if (!n || n.kind === 'base') return own;
@@ -1409,7 +1417,7 @@ const Snd = {
         if (name)
           for (const k of sides)
             l.push(
-              this.spot(name, [x + Math.cos(n.yaw || 0) * k * R * 0.55, World.height(x, z) + 2.5, z - Math.sin(n.yaw || 0) * k * R * 0.55], {
+              this.spot(name, [x + Math.cos(n.yaw || 0) * k * R * 0.55, World.land(x, z) + 2.5, z - Math.sin(n.yaw || 0) * k * R * 0.55], {
                 air: true,
                 reach: Math.max(6, R * 0.75),
                 far: R + 16,

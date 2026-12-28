@@ -27,14 +27,14 @@ function genServe(port) {
         const move = [r.terr.ab, r.terr.ix.buffer];
         if (r.growth) move.push(r.growth.data, r.growth.cells.buffer);
         for (const g of r.inst) move.push(g.data.buffer);
-        if (r.decks && r.decks.mesh) move.push(r.decks.mesh.ab, r.decks.mesh.ix.buffer);
+        if (r.decks) for (const m of [...r.decks.meshes, ...r.decks.lifts.map(l => l.mesh)]) if (m) move.push(m.ab, m.ix.buffer, ...(m.ix2 ? [m.ix2.buffer] : []));
         for (const g of r.grids) {
           move.push(g.h.buffer, g.w.buffer);
           if (g.p) move.push(g.p.buffer);
         }
         port.postMessage({ n: m.n, r }, move);
       } else if (m.op === 'air') {
-        const r = runAll(skyVolume(m.cx, m.cz, m.top, m.posts));
+        const r = runAll(skyVolume(m.cx, m.cz, m.top, m.posts, m.y0, m.plates));
         port.postMessage({ n: m.n, r }, [r.data.buffer]);
       }
     } catch (err) {

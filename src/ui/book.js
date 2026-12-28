@@ -4,14 +4,14 @@
 UI.Bk = {};
 Save.part('ui', {
   order: 50,
-  save: () => ({ drawn: UI.Bk.drawn, plates: UI.Bk.plates, read: UI.Bk.read, basket: UI.Bk.basket, far: Chart.far ? round(Chart.far) : 0 }),
+  save: () => ({ drawn: UI.Bk.drawn, plates: UI.Bk.plates, met: UI.Bk.met, read: UI.Bk.read, basket: UI.Bk.basket, far: Chart.far ? round(Chart.far) : 0 }),
   load(o) {
-    UI.Bk = { drawn: o.drawn || {}, plates: o.plates || {}, read: o.read || {}, basket: o.basket || null };
+    UI.Bk = { drawn: o.drawn || {}, plates: o.plates || {}, met: o.met || {}, read: o.read || {}, basket: o.basket || null };
     Chart.far = o.far || 0;
     Chart.last = null;
   },
   fresh() {
-    UI.Bk = { drawn: {}, plates: {}, read: {}, basket: null };
+    UI.Bk = { drawn: {}, plates: {}, met: {}, read: {}, basket: null };
     Chart.far = 0;
     Chart.last = null;
   },
@@ -38,26 +38,38 @@ const Plates = {
     this.cut[k] = { src, c };
     return c;
   },
-  // ───── taking one. The thing is photographed twice, with itself and without, so that what stands behind it can be let go pale
+  // ───── taking one. The thing is photographed twice, with itself and without, so that what stands behind it can be let go pale. That is two whole pictures more, and
+  // on a phone a stumble that everybody would feel, so it is never done in a fight: those he has met are photographed when the screen is dark, when he stands about
+  // and nothing goes on, or while a keeper has a scene to itself
   t: 0,
+  still: 0,
   job: null,
+  fit: f => !f.dead && !f.dormant && !f.gone && !f.far && !/sleep|emerge|idle|down|turn|rise|slung|hauled|spit/.test(f.state || ''),
   watch(dt) {
     if (this.job) return this.step();
-    if ((this.t -= dt) > 0 || G.mode !== 'play' || G.cut || Save.live < 0 || Layer.top) return;
-    this.t = 0.4;
+    if (G.mode !== 'play' || Save.live < 0) return;
     const p = G.player,
-      P = UI.Bk.plates || (UI.Bk.plates = {});
+      dark = UI.dark(),
+      scene = !!G.cine && G.cine.t > 1.5 && !Layer.top;
+    this.still = G.combat || G.cut || Layer.top || p.dead || p.state !== 'move' || p.sp > 0.15 ? 0 : this.still + dt;
+    if ((this.t -= dt) > 0 && !dark) return;
+    this.t = 0.4;
+    const P = UI.Bk.plates || (UI.Bk.plates = {}),
+      met = UI.Bk.met || (UI.Bk.met = {});
+    let best = null;
     for (const f of G.foes) {
       const id = f.kindName;
-      if (!id || P[id] || f.dead || f.dormant || f.gone || /sleep|emerge|idle|down|turn|rise/.test(f.state || '')) continue;
+      if (!id || P[id] || !this.fit(f)) continue;
       const d = dist2(f.pos, p.pos);
-      if (d > (f.tall ? 16 : 9) || d < 2) continue;
-      if ((f._pl = (f._pl || 0) + 0.4) < 0.9) continue; // let it stand up first
-      this.job = { id, f, n: 0 };
-      return;
+      // seen from near by for a moment
+      if (!met[id] && d < (f.tall ? 16 : 9) && (f._pl = (f._pl || 0) + 0.4) > 0.9) met[id] = 1;
+      const star = scene && f.keeper;
+      if (!(met[id] || star) || (f._no || 0) > G.time) continue;
+      if ((dark || this.still > 1.4 || star) && (!best || d < dist2(best.pos, p.pos)) && d > (dark ? 0 : 2)) best = f;
     }
+    if (best) return void (this.job = { id: best.kindName, f: best, n: 0 });
     const r = 'at.' + G.region;
-    if (G.region && !P[r] && !G.combat && (this.still = (this.still || 0) + 0.4) > 9) this.job = { id: r, n: 0 };
+    if (G.region && !P[r] && this.still > 9) this.job = { id: r, n: 0 };
   },
   view(f) {
     const k = f.tall === undefined ? (f.r > 0.8 ? 0.4 : 0) : f.tall,
@@ -98,7 +110,7 @@ const Plates = {
       } else {
         const out = this.lift(j.a, c);
         if (out) UI.Bk.plates[j.id] = out.toDataURL('image/jpeg', 0.6);
-        else j.f._pl = -6; // something stood in the way: try again later
+        else j.f._no = G.time + 6; // something stood in the way: try again later
         this.job = null;
       }
     } catch (e) {

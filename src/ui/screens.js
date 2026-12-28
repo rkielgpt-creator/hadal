@@ -132,6 +132,7 @@ Object.assign(UI, {
   },
   turn() {
     Stage.rot = !Stage.rot;
+    Opt.set('side', Stage.rot ? 1 : 0);
     App.resize();
     this.labels();
     this.lay();

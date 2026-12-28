@@ -7,7 +7,7 @@ const BigBell = {
   at: null,
   place(c, arch, out) {
     const p = [lerp(c[0], arch[0], 0.88), 0, lerp(c[1], arch[2], 0.88)];
-    p[1] = World.height(p[0], p[2]) + this.HIGH + this.S * this.EYE[1];
+    p[1] = World.land(p[0], p[2]) + this.HIGH + this.S * this.EYE[1];
     const b = (this.at = { p, yaw: atan2(arch[0] - c[0], arch[2] - c[1]), a: 0, v: 0, t: 0, act: { mesh: null, m: null, em: 1, rim: 0.32 }, rope: { mesh: null, m: null, em: 1, rim: 0.12 } });
     out.push(() => this.at === b && (this.at = null));
   },
@@ -48,7 +48,7 @@ Object.assign(G, {
       UI.place('Beyond the Jaw', 'The pilgrim road');
       Story.brief(3.2);
       this.after(3.7, () => UI.note({ title: 'Follow the lamps to the big bell', text: 'It’s at the Sounding Stair. Two orange lamps side by side mark the road. To go back to the first shore, rest at a beacon and choose Travel.', secs: 9,
-        valid: () => G.region === G.START && Shoal.beyond && !Story.F['been.stair'] }));
+        ahead: true, valid: () => G.region === G.START && Shoal.beyond && !Story.F['been.stair'] }));
     }
     return ok;
   },
@@ -154,8 +154,11 @@ Object.assign(G, {
 
 Bus.on('kindle', ({ beacon }) => {
   if (beacon.id === 'shoal.first' && !G.slain.ondrel)
-    UI.note({ title: 'Your first beacon', text: 'Walk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.', secs: 8,
-      valid: () => !Shoal.beyond && G.player.pos[2] < 14 });
+    // the light has its moment first
+    G.after(2.7, () =>
+      UI.note({ title: 'Your first beacon', text: 'Walk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.', secs: 8, ahead: true,
+      valid: () => !Shoal.beyond && G.player.pos[2] < 14 }),
+    );
 });
 Bus.on('room', ({ node: n }) => {
   if (n.tpl !== 'shoal.stair') return;

@@ -59,6 +59,15 @@ Object.assign(G, {
       else dd = t;
     }
     if (pole && pole < dd && pole > dd - this.cam.thin) dd = pole;
+    // floors and walls above, below and behind (world/levels.js)
+    if (World.dk.size) {
+      const E = (this._eye = this._eye || [0, 0, 0]);
+      E[0] = F[0] + dx * (dd + 0.3);
+      E[1] = F[1] + dy * (dd + 0.3);
+      E[2] = F[2] + dz * (dd + 0.3);
+      const k = World.through(F, E, false, true);
+      if (k < 1) dd = max(0.3, k * (dd + 0.3) - 0.3);
+    }
     // the ground where it rises: banks, cliffs
     for (let t = 0.7, free = 0.3; t < dd + 0.7; t += 0.7) {
       const q = min(t, dd);
@@ -91,7 +100,7 @@ Object.assign(G, {
     const L = (this._company = this._company || []),
       p = this.player;
     L.length = 0;
-    for (const f of this.foes) if (f !== lk && this.awake(f) && !f.gone && !f.far && f.state !== 'calm' && f.state !== 'emerge' && dist2(f.pos, p.pos) < 6.5) L.push(f);
+    for (const f of this.foes) if (f !== lk && this.awake(f) && !f.gone && !f.far && f.state !== 'calm' && f.state !== 'emerge' && off3(f.pos, p.pos) < 6.5) L.push(f);
     return L;
   },
   // Past which shoulder to look at the foe who stands `d` off in the direction y: 1 the right one, -1 the left. Weighed a few times a second: the room behind him,
@@ -239,16 +248,21 @@ Object.assign(G, {
     W[7] = c.iris > 0.02 ? c.iris * clamp(max(0.6 + f.r, 0.4 * high), 1, 2.2) : 0;
   },
   // Part of the way from a to b, w = 0 … 1: round c, and not straight past him, which would bring the eye up to his face
-  arc(a, b, w, c) {
+  // keep: where it remembers from picture to picture which way round it is going. With the two right across from each other either way is as short, and an eye that
+  // changed its mind about it would be on the other side of him at once
+  arc(a, b, w, c, keep) {
     const x = a[0] - c[0],
       z = a[2] - c[2],
       X = b[0] - c[0],
       Z = b[2] - c[2],
       y = atan2(x, z),
-      o = y + wrapA(atan2(X, Z) - y) * w,
+      turn = wrapA(atan2(X, Z) - y),
+      round = (keep.round = keep.round === undefined ? turn : keep.round + wrapA(turn - keep.round)),
+      o = y + round * w,
       r = lerp(hypot(x, z), hypot(X, Z), w),
       h = lerp(a[1], b[1], w);
-    const free = w > 0.02 && w < 0.98 && r > 0.6 ? max(0.6, min(r, this.room(c, sin(o), cos(o), r, (h - c[1]) / r))) : r;
+    const room = w > 0.02 && w < 0.98 && r > 0.6 ? max(0.6, min(r, this.room(c, sin(o), cos(o), r, (h - c[1]) / r))) / r : 1,
+      free = r * (keep.open = keep.open === undefined ? room : damp(keep.open, room, room < keep.open ? 20 : 5, this.raw));
     return [c[0] + sin(o) * free, lerp(c[1], h, free / max(r, 1e-3)), c[2] + cos(o) * free];
   },
   // What to keep in the picture while he watches nobody: [where, how far from the middle it may drift]. The foe he is fighting, or the anchor while it is out
@@ -304,6 +318,19 @@ Object.assign(G, {
   heading() {
     const c = this.cam;
     return c.yaw - c.round * 0.5;
+  },
+  // How steeply the floor rises behind him, where the eye would have to be, and before him, where he is going, as angles
+  grade(raw, c, p) {
+    const S = c.grade || (c.grade = { b: 0, a: 0, t: 0, B: 0, A: 0 });
+    if ((S.t -= raw) < 0) {
+      S.t = 0.1;
+      const s = sin(c.yaw), k = cos(c.yaw), y = p.pos[1], at = (d, up) => World.height(p.pos[0] + s * d, p.pos[2] + k * d, y + up) - y;
+      S.B = p.aloft ? 0 : clamp(Math.atan(max(at(-1.2, 1.1) / 1.2, at(-2.4, 2.1) / 2.4, at(-3.4, 2.9) / 3.4)), 0, 0.9);
+      S.A = p.aloft ? 0 : clamp(Math.atan((at(2, 1.8) / 2 + at(4, 3.4) / 4) / 2), -0.62, 0.62);
+    }
+    S.b = damp(S.b, S.B, 5, raw);
+    S.a = damp(S.a, abs(S.A) < 0.08 ? 0 : S.A, 3, raw);
+    return [S.b, S.a];
   },
   camera(raw, dt, I) {
     const c = this.cam,
@@ -403,20 +430,35 @@ Object.assign(G, {
       c.spin = damp(c.spin, spin, 7, raw);
       c.yaw += c.spin * raw;
       if (c.recenter > 0 && p.state !== 'castO') {
-        c.recenter -= raw;
-        c.yaw = dampA(c.yaw, p.yaw, 12, raw);
+        // round behind him: it gathers way, comes to rest, and lets go as soon as the player looks about himself
+        const a = wrapA(p.yaw - c.yaw);
+        c.recenter = c.idle < 0.02 && abs(I.cx) > 0.004 ? 0 : c.recenter - raw;
+        c.sweep = damp(c.sweep || 0, clamp(a * 8, -7, 7), 13, raw);
+        c.yaw += c.sweep * raw;
+        if (abs(a) < 0.015) c.recenter = 0;
+        if (c.recenter <= 0) c.sweep = 0;
       }
     }
     if (p.sp > 5) fov += 0.06;
+    // the depth: he stands at the edge of it, or falls into it
+    const fall = p.sunk ? 1 : p.aloft ? max(smooth(6, 16, -p.fallV), smooth(3.5, 9, p.drops) * smooth(-1, -5, p.fallV)) : 0,
+      edge = p.eave && p.eave.k > 0.01 ? p.eave.k * sat(0.35 + 0.9 * (sin(c.yaw) * p.eave.n[0] + cos(c.yaw) * p.eave.n[1])) : 0,
+      [back, ahead] = this.grade(raw, c, p);
+    c.fall = damp(c.fall || 0, fall, fall > (c.fall || 0) ? 6 : 3.2, raw);
+    c.eave = damp(c.eave || 0, edge, 2.4, raw);
+    c.dip = damp(c.dip || 0, 0, 7, raw);
+    fov += 0.2 * c.fall + 0.05 * c.eave;
+    low += 0.3 * c.fall + 0.16 * c.eave - 0.42 * ahead;
     fov = c.fov = damp(c.fov, fov, 5, raw);
     c.tilt = damp(c.tilt, low, 5, raw);
     // his chest, a little late: he may get ahead of the picture, but not out of it
     const kf = 1 - exp(-(p.state === 'roll' ? 6 : 10) * raw),
       f = c.f,
       X = lerp(p.pos[0], m[0], 0.5),
-      Y = p.pos[1] + (port ? 1.42 : 1.5),
+      Y = max(p.pos[1] + (port ? 1.42 : 1.5), p.sunk ? 1.1 : -99),
+      far = 0.5 + 1.7 * c.fall,
       Z = lerp(p.pos[2], m[2], 0.5);
-    c.f = [clamp(lerp(f[0], X, kf), X - 0.6, X + 0.6), clamp(lerp(f[1], Y, kf * 0.6), Y - 0.5, Y + 0.5), clamp(lerp(f[2], Z, kf), Z - 0.6, Z + 0.6)];
+    c.f = [clamp(lerp(f[0], X, kf), X - 0.6, X + 0.6), clamp(lerp(f[1], Y, kf * (0.6 - 0.25 * c.fall)), Y - 0.5, Y + far), clamp(lerp(f[2], Z, kf), Z - 0.6, Z + 0.6)];
     c.dist = damp(c.dist, dist, 3, raw);
     const up_ = c.pitch + c.climb,
       cp = cos(up_),
@@ -437,7 +479,11 @@ Object.assign(G, {
       const a = c.pitch + 0.34;
       if (dd < 1.3 || this.room(F, -sin(c.yaw) * cos(a), -cos(c.yaw) * cos(a), c.dist, sin(a)) > dd + (c.climb > 0.05 ? 0 : 0.35)) climb = 0.34;
     }
-    c.climb = damp(c.climb, climb, climb ? 4 : 1.5, raw);
+    // stairs and slopes that rise behind him: over them
+    if (back > 0.05) climb = max(climb, min(0.8, back + 0.2 - c.pitch));
+    // it looks down over his shoulder at a brink, and after him from above as he falls
+    climb = max(climb, 0.42 * c.eave, (0.98 - c.pitch) * c.fall);
+    c.climb = damp(c.climb, climb, c.fall > 0.05 ? 9 : climb > c.climb ? 4 : 1.5, raw);
     // It draws in quickly and lets go slowly, both without a jolt. What still stands between the two meanwhile is open (R.way)
     c.d = spring(c.out, go, go < c.d ? 14 : 3.4, 1, raw);
     let pos = vmad(F, dir, -c.d);
@@ -453,12 +499,17 @@ Object.assign(G, {
       pos[1] += 0.75 * c.over;
       look[1] -= 0.35 * c.over;
     }
+    if (c.fall > 0.01 || c.eave > 0.01 || c.dip > 0.005) {
+      pos[1] += 0.2 * c.eave - 0.55 * c.dip;
+      look[1] -= 1.1 * c.dip;
+      if (pos[1] < gy) pos[1] = gy;
+    }
     // riposte: swing round to the side for the kill
     if (this.rc) {
       const r = this.rc;
       r.t += dt;
-      const w = smooth(0, 0.28, r.t) * (1 - smooth(r.d - 0.5, r.d + 0.3, r.t)), // he may already move while the last of it goes by
-        y = p.yaw,
+      const w = smooth(0, r.in, r.t) * (1 - smooth(r.d - 0.5, r.d + 0.3, r.t)), // he may already move while the last of it goes by
+        y = r.y, // and turn, which is not to swing the eye about
         a = y + r.s * (1.25 - 0.35 * smooth(0, r.d, r.t)),
         h = r.big,
         own = r.f.coup && r.f.vital(), // one that asks for a finish of its own is looked at where that goes in
@@ -468,7 +519,7 @@ Object.assign(G, {
         q = [md[0] - sin(a) * D, p.pos[1] + (h ? 1.5 : 1.25), md[2] - cos(a) * D],
         ly = p.pos[1] + (h ? 1.75 : 1.28);
       q[1] = max(q[1], World.height(q[0], q[2]) + 0.4);
-      pos = this.arc(pos, q, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]]);
+      pos = this.arc(pos, q, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]], r);
       look = vlerp(look, [md[0], own ? lerp(ly, own[1] + 0.1, 0.4) : ly, md[2]], w);
       fov = lerp(fov, h ? 0.82 : 0.74, w);
       dof = w * 0.5;
@@ -516,9 +567,13 @@ Object.assign(G, {
       // from the side with room to see it from
       at = vlerp(p.pos, f.pos, 0.42),
       free = s => min(...[1.25, 0.9].map(a => this.room([at[0], p.pos[1] + 1.3, at[2]], -sin(p.yaw + s * a), -cos(p.yaw + s * a), far)));
-    let s = random() < 0.5 ? 1 : -1;
+    // the side the eye is nearer to, so that it need not go far round him
+    const near = wrapA(this.cam.yaw - p.yaw);
+    let s = abs(near) < 0.12 ? (random() < 0.5 ? 1 : -1) : near > 0 ? 1 : -1;
     if (free(s) < min(far, free(-s))) s = -s;
-    this.rc = { t: 0, d: 1.75, f, s, big, far };
+    // the farther round it has to go, the longer it takes
+    const turn = abs(wrapA(p.yaw + s * 1.25 - this.cam.yaw));
+    this.rc = { t: 0, d: 1.75, f, s, big, far, y: p.yaw, in: clamp(0.2 + 0.17 * turn, 0.28, 0.62) };
   },
   // the player has seen enough
   skipCine() {

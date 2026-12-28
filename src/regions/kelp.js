@@ -55,10 +55,11 @@
     { m: 'kel_tower', role: [], w: 5.6, d: 5.6, h: 27, r: 2.9, sway: { loose: 0 }, lod: 40, solid: [[-2.3, -2.3, 0.45], [2.3, -2.3, 0.45], [-2.3, 2.3, 0.45], [2.3, 2.3, 0.45], [0, 0, 1.6]] },
   ];
   Regions.add('kelp', {
+    bridge: 'auto', // what bridges and floors are made of: the builder's choice (FOLK in works.js)
     name: 'The Long Kelp',
     sub: 'A graveyard that grows up to the sea',
     order: 2,
-    packs: ['env_kelp1', 'env_kelp2', 'sky_kelp'],
+    packs: ['env_forest', 'env_kelp1', 'env_kelp2', 'sky_kelp'],
     skyline: { m: 'sky_kelp', haze: [0.1, 0.0024, 0.3, 0.12], lamp: [[30.6, 32.7, 128.4], [-34.4, 27.7, 137.8], 5.4], dark: () => !!G.did.kelp }, // the sisters' lamp goes to and fro on its line, until they rest
     chain: ['kelp.lead', [2, 3], 'kelp.hand', [2, 3], 'kelp.wayup', [2, 3], 'kelp.twolight'],
     rooms: { fight: 4, quiet: 2.2, vista: 1, treasure: 1 },

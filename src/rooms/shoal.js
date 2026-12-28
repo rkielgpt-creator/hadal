@@ -92,7 +92,9 @@ const Shoal = {
     // The road may turn back on itself. Only seal the mouth of the jaw,
     // never a whole latitude through the generated rooms.
     if (this.jaw) this.jaw.shut(this.beyond && !free);
-    G.zMin = free || this.beyond ? -1e9 : this.arena ? 77.5 : -4.5;
+    if (this.arena) this.sill = clamp(G.player.pos[2], this.sill || 72.5, 77.5);
+    else this.sill = 0;
+    G.zMin = free || this.beyond ? -1e9 : this.arena ? this.sill : -4.5;
   },
   tick(dt) {
     const p = G.player;
@@ -190,11 +192,18 @@ const Shoal = {
           dd: 2.1,
         };
       },
+      skip: Opt.get('risen')
+        ? () => {
+            G.later.length = 0;
+            if (p.state === 'kneel') p.start('rise', 10);
+          }
+        : null,
       end: () => {
         G.cut = false;
         UI.bars(false);
         UI.hud(true);
         this.stage = 0;
+        Opt.set('risen', 1);
       },
     };
     G.after(0.3, () => UI.say('One night, the sea rose into the sky and stayed there.', 2.9));
@@ -222,7 +231,7 @@ const Shoal = {
     G.unlock();
     Snd.play('part', {});
     G.auto = { m: 0, y: 0 };
-    p.yaw = 0;
+    p.turnTowards(0, 0.5);
     for (let i = 0; i < 26; i++)
       FX.add({
         p: [rnd(-1.6, 1.6), rnd(0.2, 4), 72],
@@ -240,6 +249,7 @@ const Shoal = {
     G.cine = {
       t: 0,
       d: 2.9,
+      out: first ? 0 : 1.1, // she has been seen coming down: the eye goes straight on to him
       f: t => {
         const z = lerp(a[2] - 2.2, 76.5, smooth(0, 2.9, t));
         return {
@@ -397,6 +407,7 @@ const Shoal = {
       end: () => {
         G.cut = false;
         UI.bars(false);
+        UI.hud(true);
         if (!p.dead) G.lockOn(b);
       },
     };

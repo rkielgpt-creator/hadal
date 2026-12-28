@@ -248,7 +248,9 @@ const World = {
           gx = this.shore(x + e, z) - this.shore(x - e, z),
           gz = this.shore(x, z + e) - this.shore(x, z - e),
           l = hypot(gx, gz) || 1,
-          m = min(d, 0.6); // never more than a step, whatever the ground says: a wrong answer must not fling anybody
+          // Where two pieces of ground meet, the distance to the edge may grow many times as fast as he walks: taken at its word it would throw him back and
+          // forth. And never more than a step, whatever the ground says: a wrong answer must not fling anybody
+          m = min(d / max(1, l / (2 * e)), 0.6);
         x -= (gx / l) * m;
         z -= (gz / l) * m;
       } else break;
@@ -298,7 +300,7 @@ const World = {
         }
       }
     }
-    if (this.uneven(x, z)) [x, z] = this.hold(x, z, r, y, over, H);
+    if (over || this.uneven(x, z)) [x, z] = this.hold(x, z, r, y, over, H);
     else [x, z] = this.ashore(x, z, r);
     if (G.curtains.length || G.beacons.length) [x, z] = G.bar(x, z, r, y);
     return [x, clamp(z, zMin, zMax)];

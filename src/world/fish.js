@@ -79,6 +79,13 @@ const Fish = {
     for (let i = 1; i < n; i++) if (World.walk(lerp(x, X, i / n), lerp(z, Z, i / n)) > -0.7) return false;
     return true;
   },
+  // how high a school goes over a place: near the ground mostly, but where he stands far above it some come up to him
+  high: 0,
+  level(x, z, d) {
+    const h = World.height(x, z),
+      up = G.player.pos[1] - h;
+    return up > 2.5 && d > 0.4 ? h + up * min(1, (d - 0.4) * 2.2) : h;
+  },
   heed() {
     const H = G.player.pos,
       S = this.shy;
@@ -111,8 +118,10 @@ const Fish = {
       // set down somewhere else while the screen is black: they are there already when it clears
       this.dark = true;
       this.fast = 0;
+      this.high = H[1];
       for (const s of this.swarms) s.lose();
     } else if (dt > 1e-4) this.fast += (min(9, way / dt) - this.fast) * 0.2;
+    this.high += (H[1] - this.high) * min(1, dt * 0.4);
     if (this.fast > 2) this.dark = false;
     this.still = this.fast < 0.25 && !pl.dead ? this.still + dt : 0;
     if (pl.flareK > 1.5 && !(this.flare > 1.5)) this.scare(pl.body.flame, 9);
@@ -188,6 +197,7 @@ class Swarm {
     this.ph = f(1); // where the beat of its tail stands, and how hard it beats
     this.amp = f(1);
     this.low = f(1); // the ground under it, when it last looked
+    this.high = f(1); // and a floor over it
     this.own = f(4); // its place in the school (three numbers in a ball), and one for itself
     this.len = f(1);
     this.kin = new Uint16Array(n * FISH_KIN);
@@ -238,7 +248,7 @@ class Swarm {
         x = H[0] + sin(a) * d,
         z = H[2] + cos(a) * d;
       if (!Fish.open(x, z, o.berth + 0.2)) continue;
-      const y = World.height(x, z) + lerp(o.roam[0], o.roam[1], 0.3 + 0.5 * D()),
+      const y = Fish.level(x, z, D()) + lerp(o.roam[0], o.roam[1], 0.3 + 0.5 * D()),
         w = atan2(H[0] - x, H[2] - z) + (D() - 0.5);
       g.x = x;
       g.y = y;
@@ -255,7 +265,8 @@ class Swarm {
           j = i * 3;
         this.p[j] = x + this.own[e] * g.r;
         this.p[j + 2] = z + this.own[e + 2] * g.r;
-        this.low[i] = World.height(this.p[j], this.p[j + 2]);
+        this.low[i] = World.height(this.p[j], this.p[j + 2], y);
+        this.high[i] = 1e9;
         this.p[j + 1] = max(this.low[i] + 0.3, y + this.own[e + 1] * g.r * o.flat);
         this.f[j] = this.u[j] = sin(w);
         this.f[j + 1] = this.u[j + 1] = 0;
@@ -297,7 +308,7 @@ class Swarm {
       if (q < best || !Fish.open(x, z, o.berth) || !Fish.way(g.x, g.z, x, z)) continue;
       best = q;
       g.tx = x;
-      g.ty = World.height(x, z) + lerp(o.roam[0], o.roam[1], D()) + (fight ? 1.3 : 0);
+      g.ty = Fish.level(x, z, D()) + lerp(o.roam[0], o.roam[1], D()) + (fight ? 1.3 : 0);
       g.tz = z;
     }
     if (best > -1e9) return;
@@ -529,7 +540,10 @@ class Swarm {
       uz += dz * s + dx * s * 0.3 * g.spin;
     }
     // the ground, the edge of it, and the top
-    if (fear > 0.3 || (Fish.turn + i) % 2) this.low[i] = World.height(x, z);
+    if (fear > 0.3 || (Fish.turn + i) % 2) {
+      this.low[i] = World.height(x, z, y);
+      this.high[i] = World.dk.size ? World.ceil(x, z, y) - 0.45 : 1e9;
+    }
     const h = this.low[i],
       w = g.edge ? World.walk(x, z) + 0.75 : 0;
     if (w > 0) {
@@ -542,7 +556,7 @@ class Swarm {
     }
     const low = h + o.roam[0] - 0.35;
     if (y < low) uy += (low - y) * 7;
-    const top = max(h, 0) + o.roam[1] + 1.6;
+    const top = max(h, 0, Fish.high) + o.roam[1] + 1.6;
     if (y > top) uy -= (y - top) * 3;
     const l = sqrt(ux * ux + uy * uy + uz * uz) || 1e-3;
     this.w[i] = clamp(l, o.cruise * 0.35, lerp(o.cruise * 2.1, o.bolt, sat(fear * 1.6)));
@@ -580,7 +594,7 @@ class Swarm {
     this.turn[i] += ((come - this.turn[i]) * 9 * dt) / (1 + 9 * dt);
     this.roll[i] += ((clamp(this.turn[i] * o.lean, -1.25, 1.25) - this.roll[i]) * 2 * o.agile * dt) / (1 + 2 * o.agile * dt);
     this.p[j] += x * v * dt;
-    this.p[j + 1] = max(this.p[j + 1] + y * v * dt, this.low[i] + 0.12);
+    this.p[j + 1] = max(min(this.p[j + 1] + y * v * dt, this.high[i]), this.low[i] + 0.12);
     this.p[j + 2] += z * v * dt;
     // a few strokes, then it lets itself glide
     const t = (G.time * (0.55 + 0.35 * own) * o.pace + own * 7) % 1,

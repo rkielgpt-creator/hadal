@@ -267,7 +267,7 @@ class Mind {
       e = this.o.eyes,
       q = Watch.at(0.2);
     if (!q || G.player.dead) return (this.alert = max(0, this.alert - dt * 0.3));
-    const d = dist2(f.pos, G.player.pos),
+    const d = off3(f.pos, G.player.pos),
       a = abs(wrapA(yawOf(f.pos, G.player.pos) - f.yaw - (f.gaze || 0))),
       front = 1 - smooth(e.wide * 0.6, e.wide, a),
       loud = q.act === 'run' || q.act === 'roll' || q.act === 'swing' ? 1 : q.act === 'walk' ? 0.35 : 0.05;

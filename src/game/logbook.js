@@ -56,7 +56,7 @@ const Logbook = {
       avoid = World.live.get(n.id).r.solids.slice();
     for (const b of G.beacons) if (b.node === n.id) avoid.push([b.p[0], b.p[2], 1.35]);
     for (const q of [...n.items, ...n.npcs, ...n.signs]) avoid.push([q.p[0], q.p[2], 1.8]);
-    const p = Life.clearSpot([x, World.height(x, z), z], avoid, 0.6);
+    const p = Life.clearSpot([x, World.land(x, z), z], avoid, 0.6);
     p[0] = cm(p[0]);
     p[2] = cm(p[2]);
     n.flags.drift = [p[0], p[2]];

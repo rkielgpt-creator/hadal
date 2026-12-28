@@ -35,6 +35,8 @@ const Opt = {
     hints: 1,
     keys: {},
     met: 0, // the first questions have been answered
+    side: 0, // held sideways while the phone thinks it is upright
+    risen: 0, // the opening has been seen to its end, and may be skipped
   },
   v: {},
   init() {

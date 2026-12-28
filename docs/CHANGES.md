@@ -1,5 +1,10 @@
 # Hadal
 
+## 0.9.1 (27 December 2026)
+
+- Settings, Picture, Test this phone: one tap measures how hard Hadal works your device and gives you a short text to copy. It plays a descent of its own and leaves your saves alone.
+- Blood is drawn on phones as it should be, and can be seen from where you stand.
+
 ## 0.9 (27 December 2026)
 
 - Every blow carves a wound into the body, as deep and as slanted as the blade that made it. Inside is what that creature is made of: fat, muscle and bone, or wood, rope, stone and slag.

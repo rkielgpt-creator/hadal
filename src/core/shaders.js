@@ -176,7 +176,6 @@ vec4 quat(mat3 m){float t=m[0][0]+m[1][1]+m[2][2];
 out mat3 vR;
 #endif
 #endif
-vec3 sw(vec3 v,float a){return a<.5?v:a<1.5?v.yxz:v.xzy;}
 // how far the water carries a stalk that stands at w, at a height of y metres: whatever is tied to it asks the same question
 vec2 current(vec2 w,float y){float a=dot(w,uCur.xy)*.11-uT*.62,b=a*.37+w.x*.05;return (uCur.xy*(.55*sin(a)+.45*sin(b)+.35)+vec2(-uCur.y,uCur.x)*.5*sin(a*.73+w.y*.09))*1.15*(1.-exp(-y*y*.0035))*uCur.z;}
 vec3 od(vec2 e){vec3 n=vec3(e,1.-abs(e.x)-abs(e.y));float t=max(-n.z,0.);n.xy+=mix(vec2(t),vec2(-t),greaterThanEqual(n.xy,vec2(0.)));return normalize(n);}
@@ -232,7 +231,7 @@ void main(){vec3 b=uLo+a_pos.xyz*(uExt/65535.);vec3 n=od(a_nrm);mat3 R;vec3 p;${
  #endif
  vLs=a_pos.w;
  #ifndef TERRAIN
- float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;vB=sw(b,floor(la/64.))*s;
+ float la=floor(a_pos.w/256.),s=(a_pos.w-la*256.)/16.;vB=b*s;
  #endif
  #ifdef INST
  vB=vB*sc+i_d.yzx*3.;
@@ -272,7 +271,7 @@ void slim(){float la=floor(vLs/256.),s=(vLs-la*256.)/16.,ax=floor(la/64.);la-=ax
  #ifdef INST
  vec4 q=vQt;vec3 a=q.xyz*2.,b=q.xyz*a,c=q.xxy*a.yzz,d=q.w*a;vR=mat3(1.-b.y-b.z,c.x+d.z,c.y-d.y,c.x-d.z,1.-b.x-b.z,c.z+d.x,c.y+d.y,c.z-d.x,1.-b.x-b.y);
  #elif defined(TERRAIN)
- vR=mat3(1.);vB=sw(vP,ax)*s;
+ vR=mat3(1.);vB=vP*s;
  #elif defined(PLAIN)
  vR=mat3(uM);vR/=length(vR[0]);
  #endif
@@ -362,7 +361,7 @@ void main(){
  #ifdef REFL
  vec3 N=normalize(vR*n0);float cavd=1.;
  #else
- vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 bx=dFdx(vB),by=dFdy(vB);vec3 dn=vec3(0.);vec4 dt=vec4(.5);if(PART(4))dt=tri(vB,bx,by,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
+ vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 B=sw(vB,vL.z),bx=dFdx(B),by=dFdy(B);vec3 dn=vec3(0.);vec4 dt=vec4(.5);if(PART(4))dt=tri(B,bx,by,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
  #ifdef CUT
  if(vF.w==1.){ // knotted net: far away the holes turn to a steady stipple instead of closing
   float fp=max(length(bx),length(by))*float(textureSize(uDet,0).x);if(dt.b<mix(.20,.62*ign(gl_FragCoord.xy)+.02,smoothstep(1.2,5.,fp)))discard;}
@@ -370,7 +369,7 @@ void main(){
  #ifdef TERRAIN
  float bare=0.,lain=0.;
  // the rock shows where its hollows are deeper than the ground's. No hollow is deeper than 1: where even that would not bring it out, do not ask for it
- if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
+ if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(B*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
  #endif
  vec3 n1=normalize(nm+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
  #ifdef TERRAIN

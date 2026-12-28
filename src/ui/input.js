@@ -108,6 +108,7 @@ const Input = {
       K[c] = 1;
       this.device('key');
       if (UI.key(c)) return;
+      if (G.player && G.player.dead) return void G.hurry();
       const a = Opt.act[c] || also[c];
       if (this.ACT[a]) this.down(a);
       if (a === 'run' && Opt.get('run') === 'tap') this.ran = !this.ran;

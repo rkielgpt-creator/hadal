@@ -189,7 +189,7 @@ class Rubble {
       b.on = vlen(b.v) < 0.3 && vlen(b.w) < 1.2 ? b.on + 1 : 0;
     }
     // a wall
-    const [x, z] = World.collide(b.p[0], b.p[2], 0.08, -99, 999);
+    const [x, z] = World.collide(b.p[0], b.p[2], 0.08, -99, 999, b.p[1] - 0.3, true, 0.5);
     if (abs(x - b.p[0]) + abs(z - b.p[2]) > 1e-4) {
       b.v[0] = (x - b.p[0]) * 6;
       b.v[2] = (z - b.p[2]) * 6;
@@ -198,7 +198,7 @@ class Rubble {
     }
     // one of them can still put an eye out
     const P = G.player;
-    if (b.flies && !P.dead && vlen(b.v) > 4 && dist2(b.p, P.pos) < P.r + 0.22 && b.p[1] < P.pos[1] + 1.7) {
+    if (b.flies && !P.dead && vlen(b.v) > 4 && dist2(b.p, P.pos) < P.r + 0.22 && b.p[1] < P.pos[1] + 1.7 && b.p[1] > P.pos[1] - 0.2) {
       b.flies = 0;
       if (P.takeHit({ dmg: 8, kind: 'light', foe: null, parry: false, from: vsub(b.p, b.v) }) === 'hit') b.v = vmul(b.v, -0.2);
     }

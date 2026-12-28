@@ -53,7 +53,7 @@ const LAYER_IS = {
   STONE: 'stone', SAND: 'silt', BONE: 'bone', IRON: 'iron', BRASS: 'bronze', CLOTH: 'cloth', LEATHER: 'leather', SKIN: 'skin', SLIME: 'skin', REEF: 'shell',
   WOOD: 'wood', NACRE: 'shell', MAIL: 'iron', KELP: 'leather', ROPE: 'rope', FLESH: 'flesh', GLASS: 'glass', FISHSKIN: 'leather', WAX: 'wax', TAR: 'tar', GILT: 'wood',
   BARNACLE: 'shell', NET: 'rope', SLAG: 'slag', SOOT: 'stone', VELVET: 'cloth', WOOL: 'cloth', IVORY: 'bone', MARROW: 'bone', MOSS: 'leather', LEAF: 'leather',
-  OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin', LIME: 'stone', STEEL: 'iron', SINTER: 'stone',
+  OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin', LIME: 'stone', STEEL: 'iron', SINTER: 'stone', BARK: 'wood',
 }; // prettier-ignore
 // ───── what is likely to be inside something that looks like this, and what runs out of it (Wounds.guess)
 const MADE_OF = {
@@ -3781,7 +3781,7 @@ const Gore = {
     for (const h of Wounds.hides) if (h.on && h.act.flash) h.act.flash[3] *= 0.3;
     for (const q of Debris.pieces) R.actors.push(q.act);
     const p = G.focus || (G.player && G.player.pos);
-    if (p) Stains.flush(p[0], p[2]);
+    if (p) Stains.flush(p[0], p[2], p[1]);
   },
   water(p) {
     const C = BloodWater.c,

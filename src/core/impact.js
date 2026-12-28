@@ -11,7 +11,7 @@ const Impact = {
     if (Snd.hush) Snd.hush(k, s);
   },
   land(p, m = 1, o = {}) {
-    const g = World.height(p[0], p[2]),
+    const g = World.height(p[0], p[2], p[1]),
       wet = g < -0.005,
       y = max(g, 0),
       s = pow(m, 0.42), // how big it looks
@@ -21,6 +21,7 @@ const Impact = {
       d = min(pl ? dist2(p, pl.pos) : 99, cam ? dist2(p, cam.pos) : 99),
       near = 1 / (1 + pow(max(0, d - 2 * s) / (5 + 4 * s), 2)),
       q = [p[0], y + 0.02, p[2]];
+    if (m >= 2.2 && typeof Collapse !== 'undefined') Collapse.bear(p, m * 0.13);
     this.sound(q, m, wet, o.snd, o.v);
     if (Snd.hush) Snd.hush(1, 0);
     if (wet) this.crown(q, r, s, o.c);

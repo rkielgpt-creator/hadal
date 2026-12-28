@@ -114,15 +114,26 @@ const pack = L => {
 };
 const args = process.argv.slice(2);
 if (args[0] === '--join') {
-  const meta = {}, bins = [];
+  // what was made before stays, unless it has been made anew: so a single pack can be done by itself
+  const file = path.join(root, 'assets/thin.json'), old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {}, was = Object.keys(old).length ? zlib.inflateRawSync(fs.readFileSync(path.join(root, 'assets/thin.bin'))) : null;
+  const meta = {}, bins = [], plain = new Set(old['~plain'] || []), fresh = fs.existsSync(parts) ? fs.readdirSync(parts) : [];
   let at = 0;
-  for (const f of fs.readdirSync(parts).filter(f => f.endsWith('.json')).sort()) {
+  const now = new Set(fresh.filter(f => f.endsWith('.json')).flatMap(f => JSON.parse(fs.readFileSync(path.join(parts, f)))['~all'] || []));
+  for (const k in old) {
+    if (k[0] === '~' || now.has(k)) continue;
+    meta[k] = old[k];
+    for (const l of 'bcfg') if (old[k][l]) { const [o, n] = old[k][l]; bins.push(was.subarray(o, o + 3 * n)); meta[k][l] = [at, n]; at += 3 * n; }
+  }
+  for (const f of fresh.filter(f => f.endsWith('.json')).sort()) {
     const j = JSON.parse(fs.readFileSync(path.join(parts, f))), b = fs.readFileSync(path.join(parts, f.replace('.json', '.bin')));
+    for (const k of j['~all'] || []) j[k] ? plain.delete(k) : plain.add(k);
+    delete j['~all'];
     for (const k in j) { for (const l of ['b', 'c', 'f', 'g']) if (j[k][l]) j[k][l][0] += at; meta[k] = j[k]; }
     bins.push(b);
     at += b.length;
   }
-  fs.writeFileSync(path.join(root, 'assets/thin.json'), JSON.stringify(meta));
+  meta['~plain'] = [...plain]; // too small to be worth it
+  fs.writeFileSync(file, JSON.stringify(meta));
   fs.writeFileSync(path.join(root, 'assets/thin.bin'), zlib.deflateRawSync(Buffer.concat(bins), { level: 9 }));
   console.log(Object.keys(meta).length, 'meshes', at, 'bytes', fs.statSync(path.join(root, 'assets/thin.bin')).size, 'packed');
 } else {
@@ -132,6 +143,7 @@ if (args[0] === '--join') {
     let at = 0;
     for (const k in j) {
       if (!j[k] || !j[k].v || !j[k].len || j[k].sec || k === 'terrain') continue; // one drawn in sections of its own list (core/skyline.js) stays as it is
+      (meta['~all'] ||= []).push(k);
       const r = one(k, bin, j[k]);
       if (!r) continue;
       for (const l in r.L) { const b = pack(cacheOrder(r.L[l], j[k].v)); r.out[l] = [at, r.L[l].length]; bins.push(b); at += b.length; }
