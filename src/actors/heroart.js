@@ -601,8 +601,29 @@ const HeroArt = {
       gl.bindTexture(gl.TEXTURE_2D, t.t);
       gl.generateMipmap(gl.TEXTURE_2D);
     }
+    const sent = R.q < 2 ? [this.thinner(art), this.thinner(art2)] : [art, art2];
     for (const k of was) gl.enable(k);
-    return { art, art2 };
+    return { art: sent[0], art2: sent[1] };
+  },
+  // The threads are painted finer than any picture shows them: the largest level would only be read by an eye less than a metre and a half away. A phone lets go of it, and with it
+  // of three quarters of the memory
+  thinner(t) {
+    const w = t.w >> 1,
+      h = t.h >> 1,
+      n = floor(Math.log2(max(w, h))) + 1,
+      u = texture({ w, h, ifmt: gl.RGBA8, levels: n, aniso: 4 }),
+      f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    for (let l = 0; l < n; l++) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, l + 1);
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D, u.t);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, l, 0, 0, 0, 0, max(1, w >> l), max(1, h >> l));
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(f);
+    t.free();
+    return u;
   },
   cape(cols, slits, rows) {
     if (this.made.cape) return this.made.cape;
