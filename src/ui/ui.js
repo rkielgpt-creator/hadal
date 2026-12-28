@@ -559,7 +559,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
         (this.rests = this.rests || {})[n] = n === 'ripo' ? 0 : G.time + 4; // and it does not come straight back
       } else
         for (const k in T)
-          if (k !== n && (T[k].pr || 0) > (h.pr || 0) && this.shown[k] !== 2 && T[k].on()) {
+          if (k !== n && (T[k].pr || 0) > (h.pr || 0) && this.shown[k] !== 2 && !(this.rests && this.rests[k] > G.time) && T[k].on()) {
             this.unhint();
             this.hw = 0;
           }
