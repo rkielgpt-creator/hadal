@@ -319,6 +319,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 .held .main{display:flex;flex-direction:column}.port .held .main .hang{margin-top:auto}.held .hang>button{min-height:max(52px,3.3rem);font-size:1.5rem}
 .low .held .hang>button{min-height:46px;font-size:1.3rem}
 .since{font-style:italic;color:#b9c6c0;margin:1.2rem 0 0 .4rem}
+.ran{display:block;min-height:2.6rem;margin:.3rem 0 0;padding:0 .4rem;background:none;border:0;color:#b9c6c0;opacity:.72;font-size:.92em;text-decoration:underline;text-underline-offset:.25em}
 .port .held header{align-items:center;text-align:center;padding-top:9vh}.held>footer{border-top:0}.held>footer .back{display:none}.port .held>footer .go,.port .fin>footer .go{width:100%}.wide .held>footer .go{min-width:13rem}
 /* what is tied to you */
 .carried{margin:0 .3rem 1.4rem}.carried p{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;font-size:1.05rem;color:#c3cec8}.carried p b{font-weight:400;color:var(--light)}.carried .task{display:block;max-width:32em;margin-bottom:.9rem;font-size:1.12rem;line-height:1.36;color:var(--pale)}.carried ul{list-style:none;padding:0;display:grid;gap:.5rem;margin-top:.8rem}.carried li{display:flex;gap:.7rem;align-items:center;font-size:1.05rem;line-height:1.2;color:var(--pale)}.carried li svg{width:1.8rem;height:1.8rem;color:var(--light)}.carried small{display:block;font-size:.93rem;color:var(--dim)}
