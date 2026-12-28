@@ -619,6 +619,8 @@ class BodyPiece {
     if (!this.cloud) this.cloud = { p: new Float32Array(this.pts), b: new Uint8Array(this.pts.length / 3) };
     this.big = 0;
     for (let i = 0, p = this.cloud.p; i < p.length; i += 3) this.big = max(this.big, hyp(p[i], p[i + 1], p[i + 2]));
+    // the room it can take up, for its shadow (ShadowGrid): what has joints may come to lie longer than it was
+    if (this.act) this.act.ball = { p: this.x, r: this.big * (this.tree ? 1.35 : 1) + 0.08 };
     this.M = new Float32Array(n * 12); // each bone, relative to the middle of the piece, as it was when it parted
     this.heft();
     const c = this.x;
@@ -994,8 +996,10 @@ class BodyPiece {
       if (random() < dt * 20 * (1 - k)) FX.dissolve(this.x, this.r, 1);
       if (k >= 1.05) return false;
     }
-    // feet send it rolling
     const P = G.player;
+    // on a phone a small piece throws its shadow only near him: what lies about farther off would keep the whole map of moving things in use for a speck
+    if (P && P.pos) this.act.noShadow = R.q < 2 && this.big < 0.9 && dist2(this.x, P.pos) > (this.act.noShadow ? 5.6 : 6);
+    // feet send it rolling
     if (P && P.pos && dist2(this.x, P.pos) < this.r * 0.7 + 0.24 && abs(this.x[1] - P.pos[1]) < 0.5 && P.v && hyp(P.v[0], P.v[1]) > 1.2 && this.t > 0.6) {
       const k = clamp(0.2 / this.r, 0.25, 1);
       this.v[0] += P.v[0] * 0.3 * k;
