@@ -21,6 +21,8 @@ const VIEW = {
 const EYE = () => ({ yaw: 0, pitch: 0.12, tilt: 0, climb: 0, f: [0, 1.5, 0], dist: 3.8, d: 3.8, out: { x: 3.8, v: 0 }, side: 0.34, round: 0, hand: 1, wide: 0, spin: 0, rate: 0, was: undefined, lead: 0, over: 0, fov: 0.9, idle: 0, who: null, aim: null, to: null, crown: null, stay: 0, weigh: 0, kept: 9, thin: 1, iris: 0 });
 const EITHER = [-0.56, -0.36, -0.2, -0.09, 0.09, 0.2, 0.36, 0.56]; // where else it feels for land (G.camera)
 const SIDES = [0, -0.2, 0.24, 0.5]; // what else it tries, farther round him or less far (G.sides)
+// does the land stand over the line from F, t metres along it?
+const landOver = (F, dx, dz, dy, t) => World.land(F[0] + dx * t, F[2] + dz * t) > F[1] + dy * t + 0.17;
 Object.assign(G, {
   // How far from F, up to `far`, the eye may go before something solid comes between them. dx, dz: how far that takes it over the ground, for each metre;
   // dy: how far up. A solid that ends below that line is no wall (its .top, or [3] where something of the game's own stands), and neither is a pole or a
@@ -91,13 +93,12 @@ Object.assign(G, {
   },
   // How far the eye may go before the land stands higher over its line than it can be lifted (seat). Things open where they are in its way (R.way), land does not
   bank(F, dx, dz, far, dy) {
-    const over = t => World.land(F[0] + dx * t, F[2] + dz * t) > F[1] + dy * t + 0.17;
     for (let t = 0.8, free = 0.4; t < far + 0.4; t += 0.4) {
       let q = min(t, far);
-      if (over(q)) {
+      if (landOver(F, dx, dz, dy, q)) {
         for (let i = 0; i < 4; i++) {
           const m = (free + q) / 2;
-          if (over(m)) q = m;
+          if (landOver(F, dx, dz, dy, m)) q = m;
           else free = m;
         }
         return max(0.4, free - 0.12);

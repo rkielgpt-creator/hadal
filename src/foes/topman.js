@@ -187,6 +187,9 @@ class Topman extends Beast {
   comesDown() {
     return false;
   }
+  reaches() {
+    return true; // what he does he does with something that hangs from him
+  }
   fight(dt) {
     const p = G.player, m = this.mind, w = this.want;
     if (p.dead || G.cut) {
@@ -599,7 +602,7 @@ class Topman extends Beast {
       if (this.dead) return;
       // the chain is through. There
       this.freed = true;
-      this.nacre = round((this.nacre || 0) * 1.5);
+      this.nacre = round((this.nacre === undefined ? Bestiary.defs.topman.nacre : this.nacre) * 1.5);
       this.hp = 0;
       this.die({ dir: [0, 1, 0], p: this.core(), up: true });
       return;

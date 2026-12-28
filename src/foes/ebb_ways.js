@@ -126,7 +126,7 @@
     if (S === 'recover' && !this.has && this.linked < 1 + (own ? 1 : 0) && this.turn > 4 && !this.linkAsked && this.st > this.dur * 0.55) {
       this.linkAsked = 1;
       const L = (LINK[own ? 'own' : 'hung'][this.move] || []).filter(n => this.can(n)), hurt = 1 - this.hp / this.maxHp, d = this.dist();
-      if (L.length && !p.dead && d < 7 && abs(this.ang()) < 1.3 && random() < 0.12 + 0.34 * hurt) {
+      if (L.length && !p.dead && d < 7 && abs(this.ang()) < 1.3 && random() < 0.08 + 0.27 * hurt) {
         this.chained = true;
         this.wind(L[(random() * L.length) | 0]);
       }
@@ -253,7 +253,7 @@
       G.after(i * 0.1, () => {
         if (this.dead) return;
         const q = this.lost > 0.7 ? this.known : G.player.pos, v = G.player.v, a = rnd(TAU), r = i % 3 ? rnd(1.3, 3.4) : 0, from = this.rig.attach(5, [rnd(-0.4, 0.4), 5.9, 0.3]);
-        Gobs.throw(this, from, { at: [q[0] + sin(a) * r + v[0] * 0.5, y, q[2] + cos(a) * r + v[1] * 0.5], speed: 6.2, up: 0, r: 0.15, dmg: 9, c: [2.3, 0.95, 0.24], k: 1, scald: [3.4, 0.85] });
+        Gobs.throw(this, from, { at: [q[0] + sin(a) * r + v[0] * 0.5, y, q[2] + cos(a) * r + v[1] * 0.5], speed: 6.2, up: 0, r: 0.15, dmg: 8, c: [2.3, 0.95, 0.24], k: 1, scald: [2.6, 0.85] });
       });
   };
 }

@@ -55,7 +55,9 @@ fs.writeFileSync(copy + '/src/core/math.js', `const MADE__ = new Float64Array(${
 fs.writeFileSync(tmp + '/probe.js', '(() => { const a = MADE__.slice(); let n = 0; const f = R.render; R.render = function (p) { n++; return f.call(this, p); }; return () => [n, Array.from(MADE__, (v, i) => v - a[i])]; })()');
 const all = {};
 for (const sc of scenes) {
-  const out = execFileSync('node', ['--expose-gc', copy + '/tools/dry.mjs', copy + '/tests/cpu_bench.mjs', '--here', '--seed', '7', sc, '--runs', '1', '--steps', String(frames), '--probe', tmp + '/probe.js'], { cwd: copy, maxBuffer: 1e9 }).toString(), l = out.split('\n').find(x => /^\[\d+,\[/.test(x));
+  let ran;
+  try { ran = execFileSync('node', ['--expose-gc', copy + '/tools/dry.mjs', copy + '/tests/cpu_bench.mjs', '--here', '--seed', '7', sc, '--runs', '1', '--steps', String(frames), '--probe', tmp + '/probe.js'], { cwd: copy, maxBuffer: 1e9 }); } catch (e) { console.log('the scene ' + sc + ' did not run:\n' + String(e.stdout || e).slice(0, 2000)); process.exit(1); }
+  const out = ran.toString(), l = out.split('\n').find(x => /^\[\d+,\[/.test(x));
   if (!l) { console.log(out.slice(0, 3000)); process.exit(1); }
   const [n, M] = JSON.parse(l);
   all[sc] = M.map(v => v / n);

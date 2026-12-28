@@ -224,6 +224,12 @@ Story.add({ who: 'isaude', radio: 1, once: 1, pri: 5 }, [
     how: 'quiet, looking up',
   },
   {
+    id: 'isa.kill.chapel',
+    on: 'kill:chapel',
+    text: 'They said they’d hold it up until the water went down. [0.8] And then I suppose nobody ever came back to tell them they could stop.',
+    how: 'quiet',
+  },
+  {
     id: 'isa.kill.mourner',
     on: 'kill:mourner',
     text: 'Mourners carry the dead, and that one had somebody in his jar. [0.5] I hope they’ll be all right without him.',
