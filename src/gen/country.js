@@ -190,7 +190,7 @@ class Country {
       inn = p.inn, out = p.outt,
       a1 = inn ? wrapA(heading(inn) + PI) : F.yaw,
       n = {
-        id: this.nodes.length, form: F.id, tpl: p.tpl || '', kind: t ? t.kind : 'wild', seed: p.seed >>> 0, x: p.x, z: p.z, y: p.y, r: p.wild ? 0 : cm(p.r), set: p.set, detail: 1,
+        id: this.nodes.length, form: F.id, tpl: p.tpl || '', kind: t ? t.kind : 'wild', seed: p.seed >>> 0, x: p.x, z: p.z, y: p.y, r: p.wild ? 0 : cm(p.table ? p.room : p.r), set: p.set, detail: 1,
         yaw: mr(t && t.ways ? a1 + PI - (t.ways[0] * PI) / 180 : out ? heading(out) : a1), slot: p.fixed ? p.fixed.slot : -1, deep: p.fixed ? 0 : 1, from: -1, fd: 0, way: null, doors: [], far: [],
       };
     p.id = n.id;

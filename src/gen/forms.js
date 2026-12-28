@@ -317,9 +317,11 @@ class Form {
     P.forEach((p, i) => {
       if (old) Object.assign(p, this.M.recall(old[i], p));
       else this.M.fill(this, p);
-      p.r = min(p.r, p.R || p.r);
+      // a great table stays as large as it has grown; the room lies in the middle of it
+      if (p.table) p.room = min(p.r, p.R || p.r);
+      else p.r = min(p.r, p.R || p.r);
     });
-    if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.r, rest: p.rest, cost: p.cost, hurt: p.hurt }));
+    if (!old) this.rec.p = P.map(p => ({ tpl: p.tpl, seed: p.seed, R: p.table ? p.room : p.r, rest: p.rest, cost: p.cost, hurt: p.hurt }));
     // level ground under each of them, wider than it needs, for what stands round it
     for (const p of P) {
       if (p.lift) {
@@ -743,7 +745,7 @@ class Form {
       for (const t of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
         const a = c + t, x = up.x + sin(a) * (up.r + 1.95), z = up.z + cos(a) * (up.r + 1.95);
         if (hypot(x - lo.x, z - lo.z) > lo.r - 0.9 || (lo.legs || []).some(g => hypot(g[0] - x, g[1] - z) < g[2] + 1.2)) continue;
-        this.rung([x, z], [-sin(a), -cos(a)], lo.y, up.y, l, up);
+        this.rung([x, z], [-sin(a), -cos(a)], lo.y, up.y, l, up, true);
         l.pts = [T, [x, z, lo.y]];
         l.len = 2;
         return void this.turnTo(l, up, a);
@@ -758,14 +760,14 @@ class Form {
       if (s < 0.8) return void this.gang(T, B, l, s);
       // too near below: a ladder from floor to floor
       const u = (B[0] - T[0]) / L, v = (B[1] - T[1]) / L;
-      this.rung([T[0] + u * 0.7, T[1] + v * 0.7], [-u, -v], B[2], T[2], l);
+      this.rung([T[0] + u * 0.7, T[1] + v * 0.7], [-u, -v], B[2], T[2], l, undefined, true);
       return;
     }
     // down to the ground
     const E = this.end(lo, k, 1), y = T[2], free = pts => pts.every(q => {
       if (!W.inside(q)) return false;
       for (const o of [-1, 1]) if (W.land(q[0] + q[3] * o, q[1] + q[4] * o) > q[2] - (q[5] ? 0.35 : 2.4) && !q[5]) return false;
-      return !this.places.some(p => p.r && p !== up && p !== lo && hypot(p.x - q[0], p.z - q[1]) < p.r + 1.6 && abs(p.y - q[2]) < 4.4) && !this.decks.some(d => d.own !== up && d.o.t === 'strip' && d.o.p.some((a, i) => i && segD(q[0], q[1], d.o.p[i - 1][0], d.o.p[i - 1][1], a[0], a[1]) < a[3] + 1.6 && abs(a[2] - q[2]) < 3.4));
+      return !this.places.some(p => p.r && p !== up && p !== lo && hypot(p.x - q[0], p.z - q[1]) < p.r + 1.6 && abs(p.y - q[2]) < 4.4) && !this.decks.some(d => d.o.t === 'strip' && d.o.p.some((a, i) => i && segD(q[0], q[1], d.o.p[i - 1][0], d.o.p[i - 1][1], a[0], a[1]) < a[3] + (d.own === up ? w + 0.1 : 1.6) && abs(a[2] - q[2]) < 3.4)); // nor do two stairs of one table run through each other
     });
     let best = null;
     for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) for (const turn of [0, 1, -1]) {
@@ -826,8 +828,9 @@ class Form {
     }
     this.decks.push({ mid: p[p.length >> 1].slice(0, 2), len: L, link: l, o: { t: 'strip', p, kind: long ? 'rope' : 'auto', steps: s > 0.34, rail: long ? 0.85 : s > 0.34 ? true : this.R.pick([true, 0.7, 0.45]), posts: false, frail: long && this.R.chance(0.22) ? 0.3 : undefined } });
   }
-  rung(p, d, y0, y1, l, own) {
-    this.decks.push({ mid: [cm(p[0]), cm(p[1])], own, foot: [cm(p[0]), cm(p[1]), cm(y0)], top: [cm(p[0] + d[0] * 1.9), cm(p[1] + d[1] * 1.9), cm(y1)], o: { t: 'ladder', x: cm(p[0]), z: cm(p[1]), yaw: mr(atan2(d[0], d[1])), y0: cm(y0), y1: cm(y1), up: true } });
+  // on: its foot stands on a floor, which whoever builds it may not know, as it belongs to another place
+  rung(p, d, y0, y1, l, own, on) {
+    this.decks.push({ mid: [cm(p[0]), cm(p[1])], own, foot: [cm(p[0]), cm(p[1]), cm(y0)], top: [cm(p[0] + d[0] * 1.9), cm(p[1] + d[1] * 1.9), cm(y1)], o: { t: 'ladder', ...(on ? { on: true } : {}), x: cm(p[0]), z: cm(p[1]), yaw: mr(atan2(d[0], d[1])), y0: cm(y0), y1: cm(y1), up: true } });
     l.climbs.push(1);
   }
   // a floor on its own legs, in the form's space and the world's heights: a landing, a platform round a trunk, a roof
