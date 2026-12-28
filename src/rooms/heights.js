@@ -39,8 +39,8 @@ Rooms.add('any.hoist', {
     c.nacre(c.int(28, 64), u, v, { at: end.y + 0.5 });
     const e = c.entry('bank', null, q => q.h < 1.4 && q.r < 0.9);
     if (e) for (let i = 0; i < 2; i++) c.stand(e, ...HIGH.at(a + c.rnd(-0.5, 0.5), R + c.rnd(-0.6, 0.8)), c.rnd(TAU), { role: 'mid', k: 0.8 });
-    c.foes(-sin(a) * c.r * 0.25, -cos(a) * c.r * 0.25, c.r * 0.4);
     c.aloft(u, v, 0.6, end.y + 0.5);
+    c.foes(-sin(a) * c.r * 0.25, -cos(a) * c.r * 0.25, c.r * 0.4);
   },
 });
 // A stair that winds up round a mast through one open floor after another. A line leads from the middle of it to a lookout
@@ -59,8 +59,8 @@ Rooms.add('any.winding', {
     }
     c.focus(x, z);
     c.nacre(c.int(26, 60), x + sin(a + t) * R * 0.45, z + cos(a + t) * R * 0.45, { at: n * h + 0.5 });
-    c.foes(-sin(a) * c.r * 0.35, -cos(a) * c.r * 0.35, c.r * 0.35);
     c.aloft(x + sin(a + t) * R * 0.4, z + cos(a + t) * R * 0.4, 0.4, h * c.int(1, n) + 0.5);
+    c.foes(-sin(a) * c.r * 0.35, -cos(a) * c.r * 0.35, c.r * 0.35);
   },
 });
 // Floors on posts with nothing between them but rings. The boards that joined them lie below
@@ -85,8 +85,8 @@ Rooms.add('any.rings', {
     c.nacre(c.int(30, 66), F[n - 1].x, F[n - 1].z, { at: F[n - 1].y + 0.5 });
     const e = c.entry('bank', null, q => q.h < 1.5);
     if (e) c.stand(e, ...HIGH.at(a + step / 2, R * 0.75), c.rnd(TAU), { role: 'mid' });
-    c.foes(0, 0, c.r * 0.42);
     if (n > 2) c.aloft(F[1].x, F[1].z, 0.4, F[1].y + 0.5);
+    c.foes(0, 0, c.r * 0.42);
   },
 });
 // A gallery on three stands that the water has been at. Some of it still carries a man, if he does not run
@@ -113,6 +113,7 @@ Rooms.add('any.rotten', {
     c.lantern(F[1].x, F[1].z, F[1].y - 0.3, 0.6);
     // they have learned to wait under it
     const [x, z] = HIGH.at(a + t * 1.25, R * 0.62);
+    if (c.chance(0.5)) c.aloft(F[1].x, F[1].z, 0.3, F[1].y + 0.5);
     c.foes(x, z, c.r * 0.3);
   },
 });
@@ -135,7 +136,7 @@ Rooms.add('any.crossing', {
     c.focus(0, 0);
     c.lantern(0, 0, low - 0.2, 0.8);
     c.nacre(c.int(28, 60), B[1].x, B[1].z, { at: B[1].y + 0.5 });
-    c.foes(0, 0, c.r * 0.4);
     c.aloft(0, 0, 1, low + 0.6);
+    c.foes(0, 0, c.r * 0.4);
   },
 });
