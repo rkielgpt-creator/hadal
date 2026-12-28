@@ -298,11 +298,18 @@ class Twolight extends Walker {
     FX.flash(this.eye(), 1.3, this.K.lens.map(v => v * 1.6), 0.35);
     Snd.play('bell', { p: this.pos, r: this.vael ? 1.6 : 1.25, v: 0.7 });
   }
-  rouse() {
+  rouse(sudden) {
     if (this.roused) return;
+    const l = this.lit || !this.sister() ? this : this.sister(), // the one with the lamp, and it is in the lamp's light that one sees her
+      first = !sudden && G.meet(this, {
+        omen: () => l.hand(), near: 1.5, omenS: 1.7, high: 2.7, riseS: 2.4, face: () => vadd(l.eye(), [0, -0.12, 0]), faceR: 0.62, name: ['Vael and Vesper', 'the Two at the Lights'],
+        beats: [[0.4, () => Snd.play('bell', { p: l.pos, r: 1.5, v: 0.35 })]],
+        stir: () => this.rouse(true),
+      });
+    if (first) return;
     super.rouse(true);
     // each of them says good evening in her own way
-    if (this.state === 'fight' && !G.cut) {
+    if (this.state === 'fight' && (!G.cut || G.meeting)) {
       this.set('notice', this.moves.notice.dur);
       this.play(this.moves.notice, 10);
       this.voice('notice');
@@ -311,7 +318,7 @@ class Twolight extends Walker {
     const o = this.sister();
     G.bossBegin(o && !this.lit ? o : this);
     G.bossF.watch = max(G.bossF.passing ? 0 : -1.2, min(G.bossF.watch, SIS_PASS - 3));
-    o?.rouse();
+    o?.rouse(true);
     UI.note({ title: 'Strike the sister with the lamp', text: 'Roll out of the way when the lamp flies across.', secs: 7, now: true,
       valid: () => !this.dead && !this.gone && this.sister() && !G.player.dead });
   }

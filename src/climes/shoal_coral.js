@@ -5,6 +5,7 @@
     region: 'shoal',
     name: 'The Bone Terraces',
     packs: ['clm_coral'],
+    folk: { plank: 0.8, stone: 2.6, rope: 1.4, hull: 0.8, iron: 0.1 },
     fits: q => (q.hi > 3 ? 1.4 : 0.7),
     forms: { shelves: 3, stack: 2.2, bowl: 1.4, sink: 1.2, ridge: 1.2, gorge: 0.9, open: 0.6, viaduct: 0.5, skerries: 0.8, warren: 0.3 },
     relief(F, R) {
@@ -65,6 +66,7 @@
       high: 0.5,
       ambU: [0.2, 0.31, 0.32],
       ambD: [0.26, 0.19, 0.15],
+      ambS: [0.17, 0.125, 0.15],
       ringC: [1, 0.72, 0.6],
       exp: 0.98,
       sat: 1.1,

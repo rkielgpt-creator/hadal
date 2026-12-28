@@ -5,6 +5,7 @@
     region: 'parish',
     name: 'The Thousand Doors',
     packs: ['clm_chalk'],
+    folk: { plank: 1.4, stone: 3, rope: 0.5, hull: 0.5, iron: 0.2 },
     fits: q => (q.hi > 5 ? 1.7 : 0.7),
     forms: { gorge: 2, shelves: 1.8, stack: 1.6, ridge: 1.5, viaduct: 1.1, sink: 1.1, warren: 0.25, open: 0.7, bowl: 1.1, skerries: 0.5 },
     relief(F, R) {
@@ -63,6 +64,7 @@
       high: 0.5,
       ambU: [0.27, 0.33, 0.33],
       ambD: [0.19, 0.185, 0.15],
+      ambS: [0.145, 0.165, 0.17],
       ringC: [0.9, 1, 0.9],
       exp: 0.98,
       sat: 1.02,

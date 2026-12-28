@@ -137,7 +137,7 @@ const GoreTable = {
       const w = o.own || [0, 0, 0, 0],
         v = o.beat || [0, 1];
       this.put(r, 11, w[0], w[1], w[2], w[3] === undefined ? 0.6 : w[3]);
-      this.put(r, 12, v[0], v[1], v[2] || 0.012, 0);
+      this.put(r, 12, v[0] * 0.2, v[1] * 0.25, v[2] || 0.012, 0); // (it breathes. It must never look as if it flickered)
     });
   },
   upload() {
@@ -3553,13 +3553,16 @@ function washSkin(A, P, n, dry, line, wash, hide) {
 class Coat {
   constructor(act) {
     const m = (this.mesh = act.mesh),
-      n = (this.n_ = m.n),
-      u = new Uint8Array(n * m.st);
+      n = (this.n_ = m.n);
     this.act = act;
-    gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
-    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, u);
-    this.pos = new Float32Array(n * 3);
-    anPositions(new Uint16Array(u.buffer), n, m.st >> 1, m.lo, m.ext / 65535, this.pos);
+    // read back from the card once for every blade, and not once for every life
+    if (!m.at) {
+      const u = new Uint8Array(n * m.st);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
+      gl.getBufferSubData(gl.ARRAY_BUFFER, 0, u);
+      anPositions(new Uint16Array(u.buffer), n, m.st >> 1, m.lo, m.ext / 65535, (m.at = new Float32Array(n * 3)));
+    }
+    this.pos = m.at;
     this.dm = new Uint8Array(n * 8);
     this.line = GoreTable.take();
     this.inner = GoreTable.inner('hollow', SPILLS.brine);

@@ -68,6 +68,7 @@ const reload = async () => {
   check(G.home === home && G.region === region, 'lost return light');
 };
 await boot();
+const met = () => { for (let i = 0; i < 80 && (!G.bossF || G.cut); i++) step(15); }; // the first sight of a keeper is a scene (src/game/meeting.js)
 Work.ms = 100;
 UI.start(true, 0);
 step(510);
@@ -91,6 +92,7 @@ await arrive();
 stair = World.node;
 await cross(stair, 'parish');
 const nave = await route('lair');
+met();
 const saint = G.bossF;
 check(saint instanceof SaintEbb && !portal(nave, 'stair').text(), 'missing saint or unsealed passage');
 check(G.curtains.some(c => c.closed), 'nave is open');
@@ -114,6 +116,7 @@ await cross(World.node, 'stair');
 stair = World.node;
 await cross(stair, 'kelp');
 const tower = await route('lair');
+met();
 let pair = G.foes.filter(f => f instanceof Twolight);
 const bearer = G.bossF;
 check(pair.length === 2 && pair.includes(bearer), 'missing sisters');

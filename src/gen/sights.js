@@ -25,7 +25,6 @@ Object.assign(Form.prototype, {
       if (!e || (!b.hold && (y < -0.6 || this.ways.concat(W.P.passes).some(l => l.d(x, z) < l.w + min(e.r, 2) * b.s + 0.7) || this.places.some(p => p.r && hypot(p.x - x, p.z - z) < p.r + 1)))) continue;
       out.push({ e, x: cm(x), z: cm(z), y: cm(y), s: b.s, yaw: wrapA(b.yaw + this.yaw), lean: b.lean || 0, roll: b.roll || 0, k: 99, air: b.air });
     }
-    const own = out.length;
     const kinds = [], had = new Set();
     for (const r in K.role) for (const e of K.role[r]) if (want[e.m] && !had.has(e.m)) had.add(e.m), kinds.push(e);
     for (const m in K.all) if (want[m] && !had.has(m)) had.add(m), kinds.push(K.all[m]);
@@ -51,17 +50,23 @@ Object.assign(Form.prototype, {
       }
       return y;
     };
+    // what a floor is built round, from the ground up through its middle
+    for (const p of this.places) if (p.trunk && p.r) {
+      const e = p.round, y = W.land(p.x, p.z), s = p.trunk_;
+      out.push({ e, x: p.x, z: p.z, y: cm(y - 0.2), s, yaw: R0.rnd(TAU), lean: 0, roll: 0 });
+    }
+    const most = n + out.length;
     for (let k = 0; k < 70; k++) {
-      const a = R0.rnd(TAU), d = sqrt(R0.next()) * 54, e = R0.weigh(kinds, e => want[e.m]), s = R0.rnd(...((wilds.scale || {})[e.m] || [1.15, 1.6])), x = this.X + sin(a) * d, z = this.Z + cos(a) * d, r = min(e.r, 2) * s, y = room(x, z, r);
+      const a = R0.rnd(TAU), d = sqrt(R0.next()) * 54, e = R0.weigh(kinds, e => want[e.m]), s = R0.rnd(...((wilds.scale || {})[e.m] || [1.15, 1.6])), x = this.X + sin(a) * d, z = this.Z + cos(a) * d, r = (e.girth || min(e.r, 2)) * s, y = room(x, z, r);
       if (y !== y) continue;
       // where the land falls away beside it one sees it from below
       let brink = 0;
       for (let i = 0; i < 4; i++) if (W.land(x + DX8[i * 2] * (r + 5), z + DZ8[i * 2] * (r + 5)) < y - 3) brink = 3.5;
-      cand.push({ e, x: cm(x), z: cm(z), y, s, yaw: R0.rnd(TAU), lean: R0.rnd(-0.06, 0.06), roll: R0.rnd(-0.06, 0.06), k: y * 0.5 + brink + R0.rnd(0, 6) });
+      cand.push({ e, x: cm(x), z: cm(z), y, s, yaw: e.yaw === 'sea' ? wrapA((this.M.axis || 0) + 2.6 + R0.rnd(-0.3, 0.3)) : R0.rnd(TAU), lean: R0.rnd(-0.06, 0.06), roll: R0.rnd(-0.06, 0.06), k: y * 0.5 + brink + R0.rnd(0, 6) });
     }
     cand.sort((a, b) => b.k - a.k);
     for (const c of cand) {
-      if (out.length >= n + own) break;
+      if (out.length >= most) break;
       if (out.some(q => hypot(q.x - c.x, q.z - c.z) < GIANT.apart)) continue;
       c.y = cm(c.y - 0.12 * c.s);
       out.push(c);

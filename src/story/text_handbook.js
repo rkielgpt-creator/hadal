@@ -208,6 +208,15 @@ const Handbook = Registry('handbook page');
   });
 
   group('Growing stronger', null, {
+    finds: {
+      name: 'What lies about',
+      text: [
+        'Things that lie on the ground give a light, and the light tells you what they are. You can see it from thirty metres away. Walk up to one, and it comes to your hand by itself.',
+        'A low, pale shimmer on the ground is nacre. A tall, thin flame of gold is gear: a sinker for your rope, or something for your anchor. Blue light belongs to the story, such as a lost page. A red light that beats like a heart is a drink for your lantern.',
+        'If your lantern can’t hold another drink, the red one stays where it is until you need it. Gear waits until a fight is over. A page rises up in front of you, and you take it with {use}.',
+        'If you’re close and still can’t see one, listen. Each kind has a sound of its own.',
+      ],
+    },
     nacre: {
       name: 'Nacre',
       text: [

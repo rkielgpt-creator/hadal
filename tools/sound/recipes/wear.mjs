@@ -142,6 +142,13 @@ export default {
       [clinks(r, 8, 'wood', [260, 900], 0.1, 0.8), -7],
     ]),
   },
+  foe_wether: {
+    wearWether: worn(r => [
+      [rubs(r, 620, 7), 0],
+      [flaps(r, 5, 420, 0.12), -4],
+      [clinks(r, 7, 'shell', [900, 2600], 0.1, 0.5), -9],
+    ]),
+  },
   foe_topman: {
     wearTopman: worn(r => [
       [flaps(r, 9, 620, 0.09), 0],

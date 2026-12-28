@@ -65,7 +65,7 @@ const Life = {
     }
     n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
     Logbook.place(n);
-    for (const S of [Ferry, Load, Break, Dare, Wild]) {
+    for (const S of [Ferry, Load, Break, Dare, Wild, Roaming]) {
       yield;
       if (over()) return;
       S.place(n, out);
@@ -98,41 +98,9 @@ const Life = {
     }
     return p;
   },
-  // something to pick up: a small light over it until it is taken
+  // something to pick up (src/game/finds.js)
   lay(n, q, k, out) {
-    if (n.flags[k]) return;
-    const page = q.id.startsWith('page.'),
-      t = { p: vadd(q.p, [0, page ? 0.68 : 0.35, 0]), s: page ? 0.24 : 0.09, cold: page, still: !page, col: page ? [0.45, 1.3, 2.8] : [1.5, 1.2, 0.7] },
-      lamp = page && G.addLamp({ p: t.p, c: [0.25, 0.78, 1.9], r: 4.5 }),
-      o = G.offer({
-        p: q.p,
-        r: 1.7,
-        text: page ? 'Take the folded page' : 'Take it up',
-        over: page ? 2 : 0,
-        run: () => {
-          if (n.flags[k]) return;
-          n.flags[k] = 1;
-          gone();
-          if (page) FX.flash(t.p, 4, t.col, 0.65);
-          else FX.embers(t.p, 16, 1.4);
-          if (q.id === 'nacre') Growth.earn(q.amount || 30);
-          if (q.id === 'flask') {
-            if (G.player.flask < G.player.maxFlask) {
-              G.player.flask++;
-              UI.note({ title: 'One more drink of light' });
-            } else Growth.earn(35);
-          }
-          const item = q.id === 'sinker' ? '*' : q.id;
-          Bus.emit('pickup', { item, seed: item === '*' ? gmix(n.seed, gname(k)) : undefined, amount: q.amount, node: n, p: q.p });
-        },
-      }),
-      gone = () => {
-        o.remove();
-        if (lamp) lamp.remove();
-        FX.flames = FX.flames.filter(f => f !== t);
-      };
-    FX.flames.push(t);
-    out.push(gone);
+    return Finds.lay(n, q, k, out);
   },
   clear(n) {
     for (const _ of this.clearing(n));

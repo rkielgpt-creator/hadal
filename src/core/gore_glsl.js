@@ -119,7 +119,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
 #endif`,
   f: `
 #ifdef WND
- vec3 wEm=vec3(0.),wSh=vec3(1.),wPx=dFdx(vWb.xyz),wPy=dFdy(vWb.xyz);float wCoat=-1.,wCn=0.,wLay=0.,wfp=max(length(wPx),length(wPy)),wFar=smoothstep(.0010,.0050,wfp),wRaw=0.; // wFar: how far off it is, 0 from close by, 1 where a point of the picture covers half a centimetre of it. wRaw: how raw and wet it is
+ vec3 wEm=vec3(0.),wSh=vec3(1.),wPx=dFdx(vWb.xyz),wPy=dFdy(vWb.xyz);float wCoat=-1.,wCn=0.,wLay=0.,wfp=max(length(wPx),length(wPy)),wFar=smoothstep(.0007,.0032,wfp),wRaw=0.; // wFar: how far off it is, 0 from close by, 1 where a point of the picture covers three millimetres of it. wRaw: how raw and wet it is
  if(vWm!=0u||dot(vWp,vec4(1.))>.004){
   vec3 Vb=normalize(V*vR),nb=n0,Nb=normalize(N*vR),nO=normalize(vWn);vec2 pu=w.x>.5?vWb.zy:w.y>.5?vWb.xz:vWb.xy;vec2 pn=gn(pu*3.1,wfp*3.1);int ri=int(uGC.w);
   // i9: how the inside is built. mk: what this very place is made of (the look of its matter, alive or not, metal or not)
@@ -177,7 +177,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
   // what is molten lies on the skin as metal does: bright where it has just come out, then a skin forms on it in islands, and then it is what it will be (its second colour)
   if(hotk>0.){float lay=th;if(lay>0.){vec3 c2=gt(ri,7).rgb;float mt=smoothstep(.1,.3,c2.r),hn=pn.x*.9+pn.y*.7,T=max(tf*smoothstep(.1,.9,vWp.x),hf*rT)*(1.+.5*hn),bare=smoothstep(.42,.75,T*.9+hn*.8),q=T*lay*mix(smoothstep(.62,.16,dt.b)*.4+smoothstep(.10,.0,abs(hn))*.6,1.,bare);
    wLay=lay;alb=mix(alb,c2*(1.+mt)*(.85+hn),lay);metal=mix(metal,mt,lay);rough=mix(rough,mix(.85,.34+.5*pn.y,mt),lay);Nb=normalize(mix(Nb,nb+vec3(pn.x,pn.y,pn.x)*.4,lay*.92));wEm+=vec3(1.5,.10,.008)*q+vec3(2.,.6,.065)*q*q*q;wCoat=lay*.2;}}
-  else if(th>0.){vec2 op=gt(ri,5).yz;vec3 bl=gblood(pu+pn*.02,wfp);float body=smoothstep(.2,.5,th)*op.x,film=smoothstep(0.,.2,th)*(1.-body)*op.x,wv=smoothstep(.05,.35,th),wn=1.-dk,rd_=step(.01,bl.r-bl.b);
+  else if(th>0.){vec2 op=gt(ri,5).yz;vec3 bl=mix(gblood(pu+pn*.02,wfp),uGB.rgb*1.15,.3+.6*wFar);float body=smoothstep(.2,.5,th)*op.x,film=smoothstep(0.,.2,th)*(1.-body)*op.x,wv=smoothstep(.05,.35,th),wn=1.-dk,rd_=step(.01,bl.r-bl.b);
    // thin, it only stains; thicker, it is itself, and darker the thicker; a darker line where it ends
    alb=mix(alb,alb*mix(vec3(1.),uGB.rgb/max(max(uGB.r,uGB.g),max(uGB.b,1e-4)),.85)*.72,film);
    alb=mix(alb,mix(bl*mix(1.9,1.05,smoothstep(.45,1.,th)),bl*.5+vec3(.012,.004,.003)*rd_,dk)*(.85+.3*dt.b*(1.-th)),body);alb*=1.-.4*op.x*exp(-pow((th-.27)/.07,2.))*(.2+.8*dk);

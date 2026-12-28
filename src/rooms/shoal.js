@@ -109,7 +109,8 @@ const Shoal = {
   },
   tick(dt) {
     const p = G.player;
-    this.gate.a = damp(this.gate.a, G.slain.ondrel ? 0 : this.parting ? 0.15 : 1, 3, dt);
+    this.gateK = damp(this.gateK === undefined ? 1 : this.gateK, G.slain.ondrel ? 0 : this.parting ? 0.15 : 1, 3, dt);
+    this.gate.a = this.gateK * G.parted((this.mouth = this.mouth || { p: [0, 0, 72], nx: 0, nz: 1, w: 2.4 }), dt);
     if (G.mode !== 'play') return;
     this.bounds();
     if (!this.beyond && this.stage === 0 && p.pos[2] > 26 && !G.did.lv) {

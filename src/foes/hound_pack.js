@@ -122,6 +122,7 @@
   P.over = function (P_, dt) {
     const m = this.clip, p = G.player;
     this.r = this.state === 'attack' && m && m.name === 'hurdle' && this.ct > 0.5 && this.ct < 1.02 ? 0.05 : 0.36;
+    this.girth = 0.36;
     if (this.rides && !(this.state === 'attack' && m && m.name === 'ride')) this.letsGo();
     over.call(this, P_, dt);
     if (this.state !== 'attack' || !m) return;

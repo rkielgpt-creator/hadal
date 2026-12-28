@@ -1,7 +1,7 @@
 // ───────────────────────── dressing open country: rooms keep their own things (dress.js); this is what belongs to roads, cliffs, brinks and wild ground ─────────────────────────
 // Everything is chosen by where it is, so a piece of land looks the same whoever built its neighbours. In clumps, never evenly: one large thing, some
 // that lean on it, small ones at its foot, and then nothing for a while.
-const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, mass: 0.8, apart: 25, court: 1, open: 0.35, bank: 0.5, grow: 0.6, most: 11 },
+const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, mass: 0.8, apart: 25, lip: 1.8, along: [0.9, 2.4], court: 1, open: 0.35, bank: 0.5, grow: 0.6, most: 11 },
   SPARED = new Set(['bank', 'wall', 'edge', 'shore', 'mid', 'grow', 'path', 'floor', 'landmark']),
   // in open country far more is in sight than in a lane. How far off each kind of thing is drawn, and up to where in full
   SIGHT = { path: [28, 5.5], floor: [24, 6], edge: [30, 6], bank: [48, 8], mid: [54, 9], shore: [36, 7], grow: [58, 9], way: [54, 9], lamp: [84, 9], over: [84, 10], wall: [105, 11], mass: [125, 17], gate: [105, 13], landmark: [110, 14] };
@@ -113,19 +113,21 @@ class Wilds extends Dresser {
     }
     for (const p of c.puts) {
       const x = site.wx(p.x, p.z), z = site.wz(p.x, p.z);
+      // on a floor of its own a room has nothing beyond the edge, and nothing on the land
+      if (n.lift && hypot(p.x, p.z) > c.r + 0.2) continue;
       // what a room sets down beyond its own floor may find a brink there now
-      if (!p.air && !(p.y > 3) && hypot(p.x, p.z) > c.r - 0.5) {
+      if (!n.lift && !p.air && !(p.y > 3) && hypot(p.x, p.z) > c.r - 0.5) {
         const r = min(p.k.r * p.s, 3.4);
         if (!this.even(x, z, r * 0.75, 1.6) || (p.solid !== false && this.bars(p.solid || p.k.solid, x, z, p.yaw + n.yaw, p.s))) continue;
       }
-      const q = this.put(p.k, x, z, p.yaw + n.yaw, { ...p, air: p.air || (p.y > 3 && p.air !== false), src: p });
+      const q = this.put(p.k, x, z, p.yaw + n.yaw, { ...p, air: p.air || (p.y > 3 && p.air !== false), at: p.at === undefined && n.lift ? 0.6 : p.at, src: p });
       q.keep = !p.group;
     }
     this.giants();
     this.sights();
     yield;
     lat.use('room');
-    if (n.r) {
+    if (n.r && !n.lift) {
       if (how.path) this.paving();
       this.bound();
       yield;
@@ -144,9 +146,24 @@ class Wilds extends Dresser {
     this.litter();
     yield;
     this.greens();
+    if (n.table) this.tops();
     this.above();
     this.spare();
     for (const f of n.far || []) this.spire(f);
+  }
+  // on a great table things lie and grow about as they do on the land, round the edge of what the room has made of it
+  tops() {
+    const { n, c } = this, R0 = this.R(71), r = n.table, had = c.puts.map(p => [this.site.wx(p.x, p.z), this.site.wz(p.x, p.z), min(p.k.r * p.s, 2.6)]);
+    for (let k = 0, got = 0; k < 70 && got < 4 + r; k++) {
+      const a = R0.rnd(TAU), d = r * R0.rnd(0.45, 0.97), x = n.x + sin(a) * d, z = n.z + cos(a) * d, role = R0.weigh(['bank', 'edge', 'grow', 'floor', 'shore'], q => ({ bank: 2.4, edge: 2, grow: 0.9, floor: 2, shore: 1.4 })[q]),
+        e = this.choose(role, R0, q => q.r < 2.6 && !q.flames);
+      if (!e) continue;
+      const s = R0.of(e.s) * (role === 'bank' ? 0.75 : 0.95), w = min(e.r, 2.6) * s;
+      if (d + w * 0.45 > r || (d < (c.r || 0) * 0.8 && w > 0.8) || had.some(q => hypot(q[0] - x, q[1] - z) < q[2] + w * 0.8 + 0.3)) continue;
+      had.push([x, z, w]);
+      this.put(e, x, z, R0.rnd(TAU), { s, sink: R0.of(e.sink || 0.05), lean: R0.rnd(-0.08, 0.08), roll: R0.rnd(-0.08, 0.08), at: 0.6, role });
+      got++;
+    }
   }
   spire(f) {
     const R0 = this.R(90 + f[0]), e = this.choose('spire', R0);
@@ -228,10 +245,10 @@ class Wilds extends Dresser {
           } else s += 1.4;
           left--;
           if (!left) s += R0.rnd(2, 7);
-        } else if (up < -1.8 && low.length && wish > 1 - much.brink) {
+        } else if (up < -much.lip && low.length && wish > 1 - much.brink) {
           const e = this.choose('edge', R0), k = R0.of(e.s);
           if (this.clear(p[0], p[1], 0.2) && this.empty(p[0], p[1], e.r * k * 0.6)) super.stand(e, p[0] + p[2] * 0.2, p[1] + p[3] * 0.2, atan2(p[2], p[3]) + R0.rnd(-0.4, 0.4), R0, { s: k, role: 'edge' });
-          s += e.w * k * R0.rnd(0.9, 2.4);
+          s += e.w * k * R0.rnd(...much.along);
         } else s += 1.5;
       }
     }
@@ -244,7 +261,8 @@ class Wilds extends Dresser {
     lat.use('foot');
     for (let gz = Math.floor(b[1] / G); gz <= b[3] / G; gz++)
       for (let gx = Math.floor(b[0] / G); gx <= b[2] / G; gx++) {
-        const q = new Chance(gmix(gmix(this.site.realm.seed, gx + 7000), gz + 3000)), e = q.weigh(high, e => e.weight), t = q.rnd(TAU);
+        const q = new Chance(gmix(gmix(this.site.realm.seed, gx + 7000), gz + 3000)), e = q.weigh(high, e => e.weight), t = q.rnd(TAU),
+          turn = e => (e.yaw === 'sea' ? (this.site.realm.axis || 0) + 2.6 + q.rnd(-0.3, 0.3) : q.rnd(TAU)); // 'sea': all of them look the way the sea was coming, towards him
         if (q.next() > much.mass) continue;
         const one = (e, x, z, s, role, yaw) => {
           const r = e.r * s;
@@ -252,14 +270,14 @@ class Wilds extends Dresser {
           return this.stand(e, x, z, yaw, q, { s, role });
         };
         let top = null, x, z, s;
-        for (let i = 0; i < 5 && !top; i++) (x = (gx + q.rnd(0.12, 0.88)) * G), (z = (gz + q.rnd(0.12, 0.88)) * G), (s = q.of(e.s) * q.rnd(0.9, 1.12)), (top = one(e, x, z, s, 'mass', q.rnd(TAU)));
+        for (let i = 0; i < 5 && !top; i++) (x = (gx + q.rnd(0.12, 0.88)) * G), (z = (gz + q.rnd(0.12, 0.88)) * G), (s = q.of(e.s) * q.rnd(0.9, 1.12)), (top = one(e, x, z, s, 'mass', turn(e)));
         if (!top) continue;
         const r = e.r * s, u = sin(t), v = cos(t), f = q.weigh(high.filter(k => k.h * 0.8 < e.h * s), k => k.weight / (1 + k.r));
-        if (f && q.chance(0.55)) { const k = q.of(f.s) * 0.62; one(f, x - v * (r + f.r * k * 0.8), z + u * (r + f.r * k * 0.8), k, 'mass', q.rnd(TAU)); }
+        if (f && q.chance(0.55)) { const k = q.of(f.s) * 0.62; one(f, x - v * (r + f.r * k * 0.8), z + u * (r + f.r * k * 0.8), k, 'mass', turn(f)); }
         for (let i = 0, d = r * 0.85, m = low.length ? q.int(3, 5) : 0; i < m; i++) {
           const k = q.weigh(low, k => k.weight), w = q.of(k.s) * lerp(1.05, 0.5, i / m), o = q.rnd(-0.55, 0.55) * (1 + i * 0.4);
           d += k.r * w * 0.9;
-          one(k, x + u * d + v * o, z + v * d - u * o, w, 'bank', q.rnd(TAU));
+          one(k, x + u * d + v * o, z + v * d - u * o, w, 'bank', turn(k));
           d += k.r * w * q.rnd(0.5, 1.3);
         }
       }

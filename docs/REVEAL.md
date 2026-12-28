@@ -17,6 +17,8 @@ The lantern itself swells as the ring leaves it (`G.lights`).
 
 What is heard follows the same ring: `src/audio/rising.js` plays a thing's closing in the picture in which it closes (docs/SOUND.md). If you change `BECOME`, or how `R.stepTiles` moves the ring, change `Snd.until` with it; `tests/rising.js` tells you.
 
+How bright, thin and lasting the seam and the lines are is one number, `lines`, and how far from the lantern they are seen is `reach` (metres, 0 for everywhere). `BECOME` in `src/core/ground.js` has them for ground that comes as he walks: a third of the full light, soft, and only where the lantern falls, so that he sees the ground settle and not a net over the picture. A tile that is an event of its own brings its own: `R.addTile({ …, born: 'new', lines: 1, reach: 0 })`.
+
 ## Rules that keep it soft
 
 - **What forms is not drawn half-transparent.** Every picture has other pixels of it, and the pictures are added up (TAA, TSR). That is why a thing in the making keeps its past like everything else. On Low, where pictures are not added up, it is a fine fixed pattern.

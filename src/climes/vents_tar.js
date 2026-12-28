@@ -5,6 +5,7 @@
     region: 'vents',
     name: 'The Black Dunes',
     packs: ['clm_tar'],
+    folk: { plank: 2, stone: 0.4, rope: 0.4, hull: 0.1, iron: 2.6 },
     fits: q => (q.hi - q.lo < 6 ? 1.5 : 0.6),
     forms: { open: 3, bowl: 1.6, shelves: 1.2, ridge: 1.2, skerries: 1, viaduct: 0.8, sink: 0.6, gorge: 0.5, stack: 0.4, warren: 0.05 },
     relief(F, R) {
@@ -36,7 +37,7 @@
       wall: { rough: 0.5 },
       mat: 'sand', matScale: 0.5, rock: 'slag',
       coat: { m: 'cinder', s: 0.7, much: 0.16, drift: 1, hues: [['#0b0a08', 0.2], ['#2c2518', 0.45], ['#74671f', 0.7], ['#cdbb3c', 0.75]] },
-      tint: { floor: ['#0e0c0a', '#40382a'], wet: '#040303', rock: ['#231f18', '#6d5f3e'], growth: '#8f8020' },
+      tint: { floor: ['#1d1915', '#574c39'], wet: '#0a0908', rock: ['#352e24', '#83734c'], growth: '#8f8020' },
     },
     undergrowth: [
       { kind: 'sulphur', n: 7, patch: [0.3, 0.14, 0.46], zone: [0.15, 0.7, 1.1], foot: 1.8, y: [-0.05, 40], s: [0.8, 2], low: 0.8, keep: 1.6 },
@@ -55,6 +56,7 @@
       high: 0.5,
       ambU: [0.15, 0.155, 0.1],
       ambD: [0.105, 0.09, 0.035],
+      ambS: [0.092, 0.07, 0.052],
       ringC: [1, 0.88, 0.3],
       exp: 1.05,
       sat: 1.0,

@@ -269,7 +269,7 @@ const G = {
     }
     if (Input.auto && !p.lock && this.combat && !this.cut && !p.dead) {
       // (in the dark he keeps his eyes to himself, until one knows of him)
-      const f = this.foes.find(f => this.awake(f) && (f.roused || !Dark.on) && f.state !== 'emerge' && off3(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
+      const f = this.foes.find(f => this.awake(f) && !f.still && (f.roused || !Dark.on) && f.state !== 'emerge' && off3(f.pos, p.pos) < 7.5 && !p.cast.swings(f));
       if (f && !this.noAuto) this.lockOn(f);
     }
     // somebody is upon him, and he is looking at one far off whom he did not choose

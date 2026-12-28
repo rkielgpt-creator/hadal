@@ -5,6 +5,7 @@
     region: 'shoal',
     name: 'The Brine Mirrors',
     packs: ['clm_pans'],
+    folk: { plank: 3, stone: 0.6, rope: 1, hull: 0.6, iron: 0.4 },
     fits: q => (q.lo < 1.5 ? 2.4 : q.lo < 4 ? 0.8 : 0.25),
     forms: { open: 3, skerries: 1.4, bowl: 1.2, shelves: 0.9, ridge: 0.6, viaduct: 0.8, stack: 0.4, gorge: 0.3, sink: 0.4, warren: 0.1 },
     relief(F, R) {
@@ -61,6 +62,7 @@
       high: 0.55,
       ambU: [0.27, 0.3, 0.35],
       ambD: [0.25, 0.24, 0.25],
+      ambS: [0.17, 0.175, 0.215],
       ringC: [1, 0.86, 0.8],
       exp: 0.94,
       sat: 0.96,

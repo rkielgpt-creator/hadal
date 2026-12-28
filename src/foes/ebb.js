@@ -139,8 +139,16 @@ class SaintEbb extends Foe {
     return max(this.state === 'spit' ? m.stay : min(this.st, m.stay), m.dur - (this.dur - this.st));
   }
   // ───── the fight
-  begin() {
+  // struck: he has been hit or hooked before he moved
+  begin(struck) {
     if (this.state !== 'sleep') return;
+    const K = this.rig,
+      first = !struck && G.meet(this, {
+        omen: () => vlerp(K.P[9], K.P[8], 0.2), near: 2.7, omenUp: -0.9, omenS: 1.9, high: 5.2, mid: () => vlerp(K.P[2], K.P[5], 0.3), riseS: 2.9, face: () => vadd(K.P[5], [0, 0.35, 0]), faceR: 1.45, faceUp: -0.2, faceS: 2.5, name: ['Saint Ebb', 'let down on his chains'],
+        beats: [[0.3, () => Snd.play('ebbHaul', { p: this.core(), v: 0.6, r: 0.9 })]],
+        stir: () => this.begin(true),
+      });
+    if (first) return;
     this.set('down', 2.35);
     this.play(EBB_MOVES.hang, 1.6);
     this.say('ebbWake');
@@ -157,7 +165,7 @@ class SaintEbb extends Foe {
   }
   onHook() {
     if (this.dead) return 'slip';
-    this.begin();
+    this.begin(true);
     if (!this.phase2 && !this.cool && this.cuts < this.lines.length) this.cut(this.cuts);
     return 'go';
   }
@@ -219,7 +227,7 @@ class SaintEbb extends Foe {
   }
   hurt(d, poise, h) {
     if (this.dead || this.state === 'spit') return 'none';
-    this.begin();
+    this.begin(true);
     // while they still have hold of him he does not end: he has something to find out first
     this.hp = max(this.phase2 && this.now === this.self ? 0 : this.maxHp * 0.3, this.hp - d * (this.open ? 1.45 : 1));
     this.hitT = 0.5;
@@ -674,7 +682,7 @@ class SaintEbb extends Foe {
       own = this.now === this.self,
       to = yawOf(this.pos, G.player.pos);
     if (S === 'sleep') {
-      if (this.dist() < 12.5) this.begin();
+      if (this.dist() < 12.5 && !G.cut) this.begin();
     } else if (S === 'down') {
       this.steer(to, 1.6, 0.42, dt);
       if (this.st >= this.dur) this.rest(0.9);

@@ -58,7 +58,7 @@
       matScale: 0.5,
       rock: 'slag',
       coat: { m: 'cinder', s: 0.7, much: 0.58, drift: 1, hues: [['#0e0d10', 0.42], ['#3d2620', 0.75], ['#857a74', 0.88], ['#cfa02c', 0.75]] },
-      tint: { floor: ['#1c1b20', '#544847'], wet: '#0d0c0e', rock: ['#1c191d', '#51403a'], growth: '#6b4a1a' },
+      tint: { floor: ['#2e2c33', '#6f605d'], wet: '#17151a', rock: ['#312a30', '#73594f'], growth: '#6b4a1a' },
     },
     undergrowth: [
       { kind: 'filaments', n: 9, patch: [0.19, -0.1, 0.35], zone: [0.4, 1, 0.8], foot: 0.8, s: [1, 2], low: 0.65 },
@@ -77,8 +77,9 @@
       fogD: 0.0175,
       mist: [0.36, 1.7, 0.4],
       low: [0.42, 0.165, 0.038, 0.95], // and smoke on the ground, lit by a hundred vents out of sight: chimneys stand black against it
-      ambU: [0.08, 0.112, 0.17],
-      ambD: [0.3, 0.105, 0.03],
+      ambU: [0.115, 0.155, 0.235],
+      ambD: [0.34, 0.13, 0.045],
+      ambS: [0.17, 0.066, 0.042],
       ringC: [1, 0.52, 0.16],
       exp: 1.04,
       sat: 1.05,

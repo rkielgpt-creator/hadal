@@ -289,6 +289,7 @@ const Dark = {
     by('LC', clamp(to / (0.3 * l.LC[0] + 0.6 * l.LC[1] + 0.1 * l.LC[2]), least, most));
     by('ambU', DARK.shade);
     by('ambD', DARK.shade);
+    by('ambS', DARK.shade);
     by('fogA', DARK.haze);
     by('fogB', DARK.haze);
     by('low', DARK.haze);

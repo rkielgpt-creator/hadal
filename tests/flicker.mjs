@@ -183,7 +183,7 @@ for (const tier of tiers) {
         G.stop = 0;
         G.slowT = 0;
       };
-      const cases = [...(tier ? [['still', false]] : []), ['grain', true], ['30', false], ['alive', false]].filter(c => !pick.how || c[0] === pick.how), far = short ? [] : pick.d, before = {}, rows = [];
+      const cases = [...(R.hisA ? [['still', false]] : []), ['grain', true], ['30', false], ['alive', false]].filter(c => !pick.how || c[0] === pick.how), far = short ? [] : pick.d, before = {}, rows = [];
       if (pick.how === 'alive') far.length = 0;
       const box = {}; // how much of the picture the creature takes up, before it is hurt
       for (const d of far) {
@@ -195,6 +195,16 @@ for (const tier of tiers) {
           if (q) for (let i = 0; i < 8; i++) { const v = m4pt(R.cam.VP, [q[i & 1 ? 3 : 0], q[i & 2 ? 4 : 1], q[i & 4 ? 5 : 2]]); B[0] = min(B[0], v[0]); B[1] = min(B[1], v[1]); B[2] = max(B[2], v[0]); B[3] = max(B[3], v[1]); }
         }
       }
+      // the same with nothing of the creature in it
+      const without = go => {
+        const L = new Set([...(f.acts || []), f.act, ...f.hides.map(h => h.act)].filter(a => a && !a.hide)), T = Tissue.draw;
+        for (const a of L) a.hide = true;
+        Tissue.draw = () => {};
+        const r = go();
+        for (const a of L) a.hide = false;
+        Tissue.draw = T;
+        return r;
+      };
       let struck = 0, worst = null;
       const tried = [];
       const laid = [];
@@ -231,14 +241,15 @@ for (const tier of tiers) {
           eye(d);
           for (const [how, bare] of cases) {
             if (how === 'alive') continue;
-            const b = before[d + how + bare], a = look(how, bare, want);
+            const b = before[d + how + bare], a = look(how, bare, want), one = () => ((R.noTaa = true), R.setCamera(E, L, [0, 1, 0], fov, W / H), shot(new Uint8Array(W * H * 4))), its = one(), rest = without(one);
+            R.noTaa = false;
             // where the wounds are: what looks another than before, as blocks of eight points
-            const bw = W >> 3, bh = H >> 3, seen = new Float32Array(bw * bh), now = new Float32Array(bw * bh), was = new Float32Array(bw * bh);
-            for (let y = 0; y < bh * 8; y++) for (let x = 0; x < bw * 8; x++) { const i = y * W + x, j = (y >> 3) * bw + (x >> 3); seen[j] += abs(a.mean[i] - b.mean[i]) / 64; now[j] += a.way[i] / 64; was[j] += b.way[i] / 64; }
-            // (only as far as the creature reaches)
+            const bw = W >> 3, bh = H >> 3, seen = new Float32Array(bw * bh), his = new Float32Array(bw * bh), now = new Float32Array(bw * bh), was = new Float32Array(bw * bh);
+            for (let y = 0; y < bh * 8; y++) for (let x = 0; x < bw * 8; x++) { const i = y * W + x, j = (y >> 3) * bw + (x >> 3); seen[j] += abs(a.mean[i] - b.mean[i]) / 64; his[j] += (abs(its[i * 4] - rest[i * 4]) + abs(its[i * 4 + 1] - rest[i * 4 + 1]) + abs(its[i * 4 + 2] - rest[i * 4 + 2])) / 192; now[j] += a.way[i] / 64; was[j] += b.way[i] / 64; }
+            // (only as far as the creature reaches, and only what is of it: grass and flames beside it have moved as well since then, and are nobody's wound)
             const [u0, v0, u1, v1] = box[d].map((v, i) => ((v * 0.5 + 0.5) * (i & 1 ? H : W)) / 8);
             let m = 0, s0 = 0, s1 = 0, peak = 0, pj = 0;
-            for (let j = 0; j < seen.length; j++) if (seen[j] > 3 && j % bw >= u0 - 1 && j % bw <= u1 && j / bw >= v0 - 1 && j / bw <= v1 + 1) { m++; s0 += was[j]; s1 += now[j]; if (now[j] - was[j] > peak) (peak = now[j] - was[j]), (pj = j); }
+            for (let j = 0; j < seen.length; j++) if (seen[j] > 3 && his[j] > 3 && j % bw >= u0 - 1 && j % bw <= u1 && j / bw >= v0 - 1 && j / bw <= v1 + 1) { m++; s0 += was[j]; s1 += now[j]; if (now[j] - was[j] > peak) (peak = now[j] - was[j]), (pj = j); }
             const row = { id, count, d, name: how + (attempt && ', ' + attempt), attempt, blocks: m, was: s0 / (m || 1), now: s1 / (m || 1), peak, nan: nan() };
             rows.push(row);
             if (want && attempt && (!tried.length || tried[0].row.d === d)) tried.push({ row, pics: a.pics, way: a.way, x: tried.length ? tried[0].x : (pj % bw) * 8, y: tried.length ? tried[0].y : ((pj / bw) | 0) * 8 });
@@ -289,10 +300,10 @@ for (const tier of tiers) {
           const own = new Float32Array(bw * bh);
           for (let t = 1; t < L.length - 1; t++) for (let y = bh >> 3; y < bh * 0.9; y++) for (let x = Math.floor(bw * 0.25); x < bw * 0.75; x++) { const j = y * bw + x, e = abs(L[t][j] - (L[t - 1][j] + L[t + 1][j]) / 2); own[j] += e / (L.length - 2); sum += e; k++; }
           for (const v of own) most = max(most, v);
-          let jump = 0;
-          for (let t = 1; t < all.length - 1; t++) jump = max(jump, abs(all[t] - (all[t - 1] + all[t + 1]) / 2));
+          let jump = 0, when = 0;
+          for (let t = 1; t < all.length - 1; t++) { const e = abs(all[t] - (all[t - 1] + all[t + 1]) / 2); if (e > jump) (jump = e), (when = t); }
           const mean = all.reduce((a, b) => a + b, 0) / all.length;
-          return { fro: sum / k, most, jump, mean, all, pics };
+          return { fro: sum / k, most, jump, when, mean, all, pics };
         };
         run(60);
         const a = watch(2);
@@ -345,7 +356,7 @@ for (const tier of tiers) {
       else if (all) console.log('ok        ' + s);
     }
     if (r.life) {
-      const { a, b } = r.life, s = `level ${tier} ${id}, ${r.life.wounds} wounds, alive: a patch jumps by ${b.fro.toFixed(2)} (${a.fro.toFixed(2)} before it was struck), the worst by ${b.most.toFixed(1)} (${a.most.toFixed(1)}), all of it by ${b.jump.toFixed(1)} (${a.jump.toFixed(1)}), brightness ${b.mean.toFixed(0)} (${a.mean.toFixed(0)})`;
+      const { a, b } = r.life, s = `level ${tier} ${id}, ${r.life.wounds} wounds, alive: a patch jumps by ${b.fro.toFixed(2)} (${a.fro.toFixed(2)} before it was struck), the worst by ${b.most.toFixed(1)} (${a.most.toFixed(1)}), all of it by ${b.jump.toFixed(1)} (${a.jump.toFixed(1)}) in picture ${b.when}, brightness ${b.mean.toFixed(0)} (${a.mean.toFixed(0)})`;
       if (b.jump > a.jump * 2 + 1.5 || b.most > a.most * 2 + 4 || !r.life.wounds) wrong(s + '\n     ' + b.all.map(v => v.toFixed(0)).join(' '));
       else if (all) console.log('ok        ' + s);
     }

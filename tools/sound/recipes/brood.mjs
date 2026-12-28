@@ -1,7 +1,7 @@
 // The six who came when the country got its heights: what they say, and what is heard of them. Out of the same throats, ropes and boards as the others (kit.mjs).
 import * as K from '../kit.mjs';
 import { crack, fall, grow, say, some } from './voices.mjs';
-const { rr, pts, arc, swell, sweep, hump, dec, fade, rise, throats, cry, one, inhale, exhale, mouthed, whoosh, cloth, bubbles, grains, rattle, knock, slip, creak, rope, glass, bell, bank, thump, nz, tick, lay, lpf, hpf, norm, addb, matter, tone, drip, verb } = K,
+const { rr, pts, arc, swell, sweep, hump, dec, fade, rise, throats, cry, one, inhale, exhale, mouthed, whoosh, cloth, bubbles, grains, rattle, knock, slip, creak, rope, glass, bell, bank, thump, nz, tick, lay, lpf, hpf, norm, addb, matter, tone, drip, verb, cracked, silt } = K,
   k = K.K;
 
 // ───── the Devil Caulker. A mallet that can be told from every other in the yard, wet leather, pitch; and a mouth full of tow
@@ -209,9 +209,46 @@ const chapel = {
   chapelSeek: { n: 2, lufs: -20, make: say(0.3, i => clerk([0.7, 0.6][i], [45, 47][i], ['eo', 'oe'][i], { loud: swell(0.08, 0.7, 0.3), bend: pts([0, 0], [0.6, 4]) })) },
   chapelQuit: { n: 1, lufs: -20, make: say(0.3, () => lay([crowd(1.0, ['uo', 'u'], 6, { breath: 0.8, eff: 0.2, loud: swell(0.1, 1, 0.6), bend: fall(1, 1, -4) }), 1], [timbers(1), 0.5, 0.3])) },
 };
+// ───── the Wether. A bell out of a ship, small and very clear, that is heard before it is seen; hooves that ask first; and the voice of an animal that has long had nobody to call to
+const quake = (x, r = 7, dep = 0.6) => x.map((v, i) => { const t = i / 44100; return v * (1 - dep * (0.5 + 0.5 * Math.sin(6.2832 * t * r + 1.6 * Math.sin(t * 5)))); }),
+  bleat = (d, m, vow, o, r = 7.4, dep = 0.62) => quake(hpf(lpf(one(throats({ d, m, vow, breath: 0.35, eff: 0.62, size: 1.32, ...o }, [0, 0.4], 0.12)), 2900), 75), r, dep),
+  hoofed = (s = 1, hard = 0.0009) => lay([knock('wood', 0.8 * s, hard), 1], [knock('hollow', 0.7 * s, hard * 1.4), 0.6], [nz(0.05, dec(0.02, 0.0006), k(1900 / s), 0.8), 0.45], [thump(120 / s, 0.09, 0.4), 0.5]),
+  FOB = 1108;
+const wether = {
+  wetherBell: { n: 3, lufs: -20, far: true, make: say(0.55, i => lay([bell(FOB * [1, 1.003, 0.997][i], [2.6, 2.2, 2.9][i], [0.0005, 0.0009, 0.0007][i], 0.0011, 1.1), 1], [knock('iron', 0.5, 0.0004), 0.12])) },
+  wetherCracked: { n: 3, lufs: -17, far: true, make: say(0.45, i => lay([cracked(FOB * [0.94, 0.937, 0.944][i], [0.9, 0.7, 1.1][i], 0.0005, 0.45), 1], [cracked(FOB * 0.571, 0.5, 0.0009, 0.6), 0.45], [knock('iron', 0.6, 0.0003), 0.3])) },
+  wetherCracks: { n: 1, lufs: -11, far: true, make: say(0.5, () => lay([knock('iron', 1.1, 0.0002), 1], [cracked(FOB * 0.95, 1.7, 0.0003, 0.6), 0.9, 0.012], [nz(0.05, dec(0.02, 0.0002), k(4300), 0.8), 0.8], [bell(FOB * 0.94, 1.4, 0.0005, 0.02), 0.4, 0.02], [creak(0.5, 0.5, sweep(160, 40, 0.5), fade(1.6), 0.4), 0.25, 0.05])) },
+  wetherBleat: { n: 3, lufs: -17, far: true, make: say(0.5, i => { const d = [1.5, 1.15, 1.8][i]; return bleat(d, [45, 47, 44][i], ['e', 'ea', 'ae'][i], { loud: swell(0.12, d, 0.5), bend: pts([0, -3], [d * 0.2, 1], [d * 0.7, 0], [d, -4]) }, [7.4, 8.1, 6.8][i]); }) },
+  wetherHum: { n: 1, lufs: -20, make: say(0.3, () => lay([quake(lpf(one(throats({ d: 3.4, m: 37, vow: 'om', breath: 0.3, eff: 0.3, size: 1.5, loud: swell(0.7, 3.4, 1.2) }, [0, 0.2], 0.25)), 700), 3.1, 0.3), 1], [grains(3.2, 40, 1400, 5200, 2, hump(0.4, 3.2)), 0.12], [bell(FOB, 2.4, 0.0016, 0.001, 0.7), 0.1, 0.5])) },
+  wetherScrape: { n: 3, lufs: -17, make: say(0.14, i => lay([silt(0.5, hump(0.3, 0.5, 0.8), sweep([1500, 1250, 1700][i], 620, 0.5), 1), 1], [hoofed([1, 1.1, 0.94][i]), 0.6], [rattle('stone', 0.5, [9, 7, 11][i], 0.25, 0.7, fade(1.2), 0.0006), 0.5, 0.08])) },
+  wetherTap: { n: 4, lufs: -24, make: say(0.12, i => hoofed([0.72, 0.8, 0.66, 0.76][i], [0.0012, 0.0008, 0.001, 0.0014][i])) },
+  wetherStep: { n: 5, lufs: -23, make: say(0.12, i => lay([hoofed([1, 1.08, 0.94, 1.04, 0.9][i], 0.0018), 1], [silt(0.2, dec(0.09, 0.004), k([800, 700, 900, 760, 860][i])), 0.45, 0.01])) },
+  wetherStamp: { n: 3, lufs: -10, make: say(0.18, i => lay([hoofed([1.6, 1.75, 1.5][i], 0.0005), 1], [hoofed([1.5, 1.4, 1.62][i], 0.0006), 0.9, [0.022, 0.03, 0.016][i]], [thump([58, 52, 63][i], 0.42, 0.9), 1.1], [grains(0.6, 34, 420, 2600, 2, fade(1.5)), 0.4, 0.02])) },
+  wetherToss: { n: 3, lufs: -16, make: say(0.1, i => lay([whoosh([0.42, 0.36, 0.48][i], [900, 1100, 780][i], 170, 0.55, 1, 1.6), 1], [cloth(0.4, hump(0.5, 0.4), 0.4), 0.5], [cracked(FOB * 0.94, 0.3, 0.0008, 0.5), 0.12, 0.1])) },
+  wetherLunge: { n: 2, lufs: -15, make: say(0.12, i => lay([whoosh([0.7, 0.8][i], 620, 110, 0.5, 0.9, 1.4), 1], [exhale(0.6, 1, 1.4), 0.7], [cracked(FOB * 0.94, 0.4, 0.0006, 0.5), 0.2, 0.12])) },
+  wetherBalk: { n: 2, lufs: -13, make: say(0.2, i => lay([silt(0.55, dec(0.24, 0.004), sweep(1500, 500, 0.55), 1), 1], [hoofed(1.4, 0.0007), 0.9], [hoofed(1.3, 0.0008), 0.8, 0.07], [rattle('stone', 0.8, 18, 0.25, 0.9, fade(1.4), 0.0006), 0.5, 0.06], [nz(0.55, hump(0.2, 0.55, 0.8), sweep(1500, 700, 0.55), 0.8), [0.8, 0.95][i], 0.42], [quake(exhale(0.6, 1, 1.5), 21, 0.6), 0.9, 0.42])) },
+  wetherShed: { n: 3, lufs: -16, make: say(0.14, i => lay([cloth(0.5, hump(0.3, 0.5), 0.9), 1], [quake(whoosh(0.5, 1200, 300, 0.4, 0.8, 1.2), 17, 0.8), 0.8], [grains(0.7, 22, 1600, 6200, 3, fade(1.2)), 0.4, 0.1], [bubbles(0.4, 7, 400, 1200, fade()), 0.25, 0.1])) },
+  // They are still coming
+  wetherFlock: { n: 1, lufs: -11, far: true, make: say(0.6, () => { const run = hump(0.62, 4.2, 1.1), parts = [];
+    for (let i = 0; i < 90; i++) { const t = 4 * Math.pow(rr(0, 1), 0.72); parts.push([hoofed(rr(0.5, 1), rr(0.0009, 0.002)), 0.35 * run(t) * rr(0.4, 1), t]); }
+    for (let i = 0; i < 9; i++) { const d = rr(0.5, 1); parts.push([lpf(bleat(d, rr(50, 62), ['e', 'ae', 'ea'][i % 3], { size: rr(0.8, 1), loud: swell(0.05, d, 0.4), bend: arc(1, 2, 3, d) }, rr(8, 11)), 1700), 0.35 * rr(0.5, 1), rr(0.2, 3.2)]); }
+    return lay([nz(4.2, t => run(t) * 0.8, k(120), 0.6), 1.2], [silt(4.2, run, k(700), 1), 0.6], ...parts); }) },
+  wetherHooves: { lufs: -17, loop: 1.8, make: say(0.12, () => again(1.8, 1.8, d => lay([nz(d, k(0.8), k(130), 0.6), 0.8], ...Array.from({ length: 34 }, (_, i) => [hoofed(rr(0.5, 0.95), rr(0.001, 0.002)), rr(0.2, 0.5), (i / 34) * d])))) },
+  wetherRush: { lufs: -14, loop: 0.92, make: say(0.12, () => again(0.92, 0.92, d => lay(...[0, 0.1, 0.23, 0.33, 0.46, 0.56, 0.69, 0.79].map((t, i) => [lay([hoofed([1.3, 1.5][i % 2], 0.0009), 1], [thump([72, 64][i % 2], 0.12, 0.7), 0.7]), [1, 0.8, 1, 0.85][i % 4], t]), [quake(nz(d, k(0.5), k(900), 0.7), 4.35, 0.8), 0.35], [cracked(FOB * 0.94, 0.3, 0.0007, 0.5), 0.12, 0.1], [cracked(FOB * 0.94, 0.3, 0.0009, 0.5), 0.09, 0.56]))) },
+  wetherNotice: { n: 1, lufs: -13, make: say(0.5, () => { const d = 2.1; return lay([bleat(d, 41, 'eao', { loud: swell(0.25, d, 0.6), bend: pts([0, 2], [0.5, 6], [1.2, 1], [d, -7]), eff: 0.95 }, 6.2, 0.7), 1, 0.35], [bleat(d * 0.8, 53, 'ae', { size: 0.9, loud: swell(0.5, d, 0.4), breath: 0.8 }, 9, 0.7), 0.3, 0.7], [exhale(1.2, 1, 1.4), 0.5, 1.8]); }) },
+  wetherWind: { n: 3, lufs: -19, make: say(0.12, i => { const d = [0.45, 0.55, 0.38][i]; return lay([inhale(d, 1, 1.4), 0.9], [quake(nz(d, hump(0.6, d), k([700, 620, 800][i]), 0.8), 19, 0.5), 0.4]); }) },
+  wetherAtk: { n: 4, lufs: -15, make: say(0.16, i => { const d = [0.5, 0.42, 0.6, 0.46][i]; return bleat(d, [44, 46, 42, 45][i], ['ea', 'e', 'ao', 'ae'][i], { eff: 0.95, loud: swell(0.03, d, 0.5), bend: arc(2, 3, 6, d) }, [11, 12, 10, 13][i], 0.5); }) },
+  wetherHeavy: { n: 2, lufs: -13, make: say(0.2, i => { const d = [0.9, 1.05][i]; return bleat(d, [40, 38][i], ['eao', 'aoe'][i], { eff: 1, loud: swell(0.05, d, 0.5), bend: arc(3, 5, 8, d) }, 9, 0.6); }) },
+  wetherHurt: { n: 3, lufs: -15, make: say(0.14, i => { const d = [0.4, 0.34, 0.5][i]; return bleat(d, [51, 53, 49][i], ['e', 'i', 'ea'][i], { eff: 1, loud: swell(0.012, d, 0.6), bend: fall(d, 5, -6) }, 14, 0.45); }) },
+  wetherStagger: { n: 1, lufs: -12, make: say(0.35, () => lay([bleat(1.4, 46, 'eao', { eff: 0.9, loud: swell(0.04, 1.4, 0.5), bend: pts([0, 6], [0.4, 0], [1.4, -9]) }, 8, 0.65), 1], [hoofed(1.4, 0.001), 0.6, 0.5], [hoofed(1.5, 0.001), 0.7, 0.72], [thump(66, 0.3, 0.7), 0.8, 0.8])) },
+  // and for a while after that one still hears the bell, whole again
+  wetherDie: { n: 1, lufs: -14, far: true, make: say(0.7, () => lay([bleat(2.2, 43, 'eaou', { eff: 0.5, breath: 0.6, loud: swell(0.1, 2.2, 0.9), bend: pts([0, 4], [0.7, 0], [2.2, -10]) }, 5.4, 0.7), 1], [thump(58, 0.4, 0.8), 0.8, 1.3], [cloth(0.9, hump(0.2, 0.9), 0.7), 0.5, 1.3], [bell(FOB, 3.4, 0.0012, 0.0009, 0.9), 0.24, 2.4], [bell(FOB, 3, 0.0016, 0.0009, 0.8), 0.12, 3.5])) },
+  wetherWary: { n: 1, lufs: -21, make: say(0.3, () => lay([quake(exhale(0.8, 1, 1.4), 17, 0.6), 1], [cracked(FOB * 0.94, 0.5, 0.001, 0.5), 0.25, 0.2])) },
+  wetherFall: { n: 1, lufs: -14, make: say(0.2, () => lay([thump(56, 0.4, 0.8), 1], [cloth(0.7, hump(0.12, 0.7), 0.8), 0.8], [hoofed(1.2, 0.002), 0.4, 0.1], [cracked(FOB * 0.94, 0.5, 0.0007, 0.5), 0.3, 0.05])) },
+};
 function silt2(d, i) { return nz(d, dec(0.09, 0.002), k([620, 540, 700, 580, 660, 510][i]), 0.6); }
 function hump2(u) {
   return 0.2 + 0.8 * Math.sin(Math.min(1, u * 1.2) * Math.PI);
 }
 
-export default { foe_caulker: caulker, foe_buoyman: buoyman, foe_vigil: vigil, foe_topman: topman, foe_chapel: chapel };
+export default { foe_caulker: caulker, foe_buoyman: buoyman, foe_vigil: vigil, foe_topman: topman, foe_chapel: chapel, foe_wether: wether };
