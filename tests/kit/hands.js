@@ -24,7 +24,7 @@
     const shut = (i, j) => { const k = (i + 4096) * 8192 + j; let v = bar.get(k); if (v === undefined) bar.set(k, (v = shuts(i * C, j * C, 0.42) && hypot(i - i0, j - j0) >= 1.5)); return v; };
     while (heap.length && n++ < far) {
       const [, s] = pop(), [i, j, y] = s, d = hypot(i - i1, j - j1) + (b[1] ? abs(y - b[1]) * 2 : 0); if (d < best[0]) best = [d, s]; if (d < 1.5) break; const c = g.get(key(i, j, y)), x = i ? i * C : i * C, z = j * C, close = hypot(i - i0, j - j0) < 1.5;
-      for (const [e, f, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const u = i + e, v = j + f; if (shut(u, v)) continue; let h = pass(x, z, y, u * C, v * C); if (h === null) { if (!close) continue; h = pass(x, z, y, u * C, v * C, 0.2); if (h === null) continue; } const k = key(u, v, h), q = c + w; if (q < (g.get(k) ?? 1e9)) { g.set(k, q); from.set(k, s); push([q + hypot(u - i1, v - j1) * 1.01, [u, v, h]]); } }
+      for (const [e, f, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const u = i + e, v = j + f; if (shut(u, v)) continue; let h = pass(x, z, y, u * C, v * C); if (h === null) { if (!close) continue; h = pass(x, z, y, u * C, v * C, 0.2); if (h === null || h - y > 0.3) continue; } const k = key(u, v, h), q = c + w; if (q < (g.get(k) ?? 1e9)) { g.set(k, q); from.set(k, s); push([q + hypot(u - i1, v - j1) * 1.01, [u, v, h]]); } }
     }
     const out = []; let k = best[1], m = 0; while (k && m++ < 4000) { out.unshift([k[0] * C, k[2], k[1] * C]); k = k === s0 ? null : from.get(key(...k)); }
     out.reached = best[0] < 2.5; return out;
