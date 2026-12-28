@@ -328,7 +328,7 @@ class Works {
         for (let i = 1; i < o.p.length; i++) {
           const a = o.p[i - 1], b = o.p[i], dx = b[0] - a[0], dz = b[1] - a[1], px = l.x - s * (l.run * 0.5 + 0.4), pz = l.z - c * (l.run * 0.5 + 0.4),
             t = clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), y = a[2] + (b[2] - a[2]) * t;
-          if (hypot(a[0] + dx * t - px, a[1] + dz * t - pz) < (a[3] || 1) + 0.1 && y > l.y0 + 0.6 && y < l.y1 - 0.4) return this.lose(l, 'a ladder through a floor');
+          if (hypot(a[0] + dx * t - px, a[1] + dz * t - pz) < (a[3] || 1) + 0.1 && y > l.y0 + 0.6 && y < l.y1 - 0.15) return this.lose(l, 'a ladder through a floor');
         }
     this.heads.push([l.x + s * 0.2, l.z + c * 0.2, l.y1, 0.9]);
   }
