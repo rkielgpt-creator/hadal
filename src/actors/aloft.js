@@ -75,7 +75,8 @@ Object.assign(Player.prototype, {
     } else {
       // on a slope he goes up and down with it, only steps are taken softly
       const rise = this.floor === null || this.floor === undefined ? 1 : g - this.floor;
-      this.gv = dt > 0 ? damp(this.gv || 0, abs(rise) < 0.24 ? clamp(rise / dt, -8, 8) : 0, 14, dt) : 0;
+      const v = dt > 0 && abs(rise) < 0.24 ? rise / dt : 0;
+      this.gv = damp(this.gv || 0, clamp(v - clamp(v, -2.6, 2.6), -7, 7), 8, dt); // his legs take up the small dips
       const y = damp(this.pos[1] + this.gv * dt, g, gap > 0 ? 15 : 17, dt);
       this.pos[1] = this.gv > 0 ? min(y, max(g + 0.03, this.pos[1])) : max(y, min(g - 0.03, this.pos[1]));
       if (!over || this.sp < 0.5) this.keep(nx, g, nz);
