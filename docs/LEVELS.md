@@ -52,6 +52,10 @@ As everywhere in the room API, `w`, `d` and `r` are half widths, `y` is metres a
 
 `kind` is what it is made of: `plank`, `hull`, `stone`, `rope`, `root`, `iron`, `bone`. With `'auto'` the builder chooses what the people of the region build with (`FOLK` in `works.js`): one craft for a neighbourhood, now and then another, ropes only where the way is long. `works.js` lays the plates and decides where legs, rails and lengths go, `crafts.js` has one builder for each kind (`CRAFT.plank` …: `way`, `slab`, `rail`, `legs`, `wall`), `mason.js` writes the corners. They make the geometry from it: beams, posts down to the land, planks with gaps, rails, ropes that sag, all different every time, in the region's materials. No model files.
 
+Places made of these pieces: `src/rooms/built.js` (towers, halls, stagings, lofts) and `src/rooms/heights.js` (a hoist, a winding stair, rings, a rotten gallery, two ways that cross). Every one has two ways down, and one of them is usually a ladder to kick.
+
+Whoever hunts him finds the way over all of this (`src/world/chase.js`): a field of metre squares over every floor, and winding stairs (`decks.winds`) as ways of their own. A ladder is only for him.
+
 ## Budgets
 
 For a phone, with everything of a place in sight: 150,000 triangles in the main pass and 120 draw calls, decks included. Decks of one node are at most a few draw calls. Far decks are simple boxes.

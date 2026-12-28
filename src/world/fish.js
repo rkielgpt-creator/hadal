@@ -69,7 +69,7 @@ const Fish = {
   },
   // ───── where a school may be: on open ground, clear of walls, and of whatever waits
   open(x, z, m) {
-    if (World.walk(x, z) > -m) return false;
+    if (World.walk(x, z) > -m || World.height(x, z) > G.player.pos[1] + 3.2) return false; // nor up on a cliff he stands under
     for (const s of World.blockers(x, z, 2)) if (hyp(x - s[0], z - s[1]) < s[2] + m * 0.8) return false;
     for (let a = 0, S = this.shy; a < this.nShy * 4; a += 4) if (hyp(x - S[a], z - S[a + 1]) < S[a + 2] + 1) return false;
     return true;
@@ -84,7 +84,7 @@ const Fish = {
   level(x, z, d) {
     const h = World.height(x, z),
       up = G.player.pos[1] - h;
-    return up > 2.5 && d > 0.4 ? h + up * min(1, (d - 0.4) * 2.2) : h;
+    return up > 2.5 && d > 0.2 ? h + up * min(1, 0.3 + d) : h; // over a drop they keep to his height, not to the ground
   },
   heed() {
     const H = G.player.pos,

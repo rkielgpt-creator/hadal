@@ -563,6 +563,8 @@ class Works {
     while (all < round - PI) all += TAU;
     const da = (all / n) * o.turn, r0 = 0.16;
     J.at = [x, z, h0 + o.y0, h0 + o.y1];
+    J.d.wind = 1; // the hunt has its own way up such a stair (world/chase.js)
+    (this.winds = this.winds || []).push({ x, z, r: o.r, a: a0, da, n, y0: h0 + o.y0, y1: h0 + o.y1 });
     J.treads = [];
     J.t = 0.16;
     for (let i = 0; i < n; i++) {
@@ -849,7 +851,7 @@ class Works {
     const meshes = [...this.meshes.values()].map(M => M.done());
     // what is not there yet keeps its corners at hand
     for (const p of this.parts) if (p.off) (p.ix = meshes[p.m].ix.slice(p.r[0], p.r[0] + p.r[1])), meshes[p.m].ix.fill(0, p.r[0], p.r[0] + p.r[1]);
-    return { list: this.list, plates: this.plates, walls: this.walls, ladders: this.ladders, lifts: this.lifts, swings: this.swings, parts: this.parts, meshes };
+    return { list: this.list, plates: this.plates, walls: this.walls, ladders: this.ladders, lifts: this.lifts, swings: this.swings, winds: this.winds || [], parts: this.parts, meshes };
   }
 }
 const dkWithin = (e, x, z, m) => {

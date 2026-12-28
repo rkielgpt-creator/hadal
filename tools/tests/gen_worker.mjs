@@ -1,6 +1,6 @@
 // the worker's script, made exactly as the page makes it, must give the same ground as the plain code: node tools/tests/gen_worker.mjs [seeds]
 import fs from 'fs'; import vm from 'vm'; import { load, sizes, HOME, envField } from '../genload.mjs';
-const N = +process.argv[2] || 3, X = load(',Gen:0,GEN_FILES:0'), Z = sizes(); X.setSizes(Z); const field = envField();
+const N = +process.argv[2] || 3, X = load(',Gen:0,GEN_FILES:0,Country,farLand'), Z = sizes(); X.setSizes(Z); const field = envField();
 const host = fs.readFileSync(HOME + '/src/gen/host.js', 'utf8'), cx0 = vm.createContext({ console, window: {}, document: {} }); vm.runInContext(host + ';globalThis.H={GEN_FILES,GEN_STUBS,Gen}', cx0); const H = cx0.H;
 const all = JSON.parse(fs.readFileSync(HOME + '/src/manifest.json')).scripts.filter(s => H.GEN_FILES.test(s)); console.log('worker files:', all.join(' '));
 const fold = host.match(/texts\[i\]([\s\S]*?)\+\s*'\\n\}catch/)[1], code = [H.GEN_STUBS]; for (const n of all) { const t = fs.readFileSync(`${HOME}/src/${n}.js`, 'utf8'); code.push('try{' + Function('t', 'return t' + fold)(t) + '\n}catch(e){BAD.push(' + JSON.stringify(n) + '+": "+e)}'); } code.push('genServe(self);');
@@ -9,4 +9,9 @@ const tell = m => { got.length = 0; w.onmessage({ data: structuredClone(m) }); r
 let bad = 0, n = 0; for (const id of ['shoal','parish','kelp','vents']) for (let s = 1; s <= N; s++) { const M = new X.Realm(id, s); if (M.def.base) M.baseField = field; const R0 = new X.Chance(s); for (let g = 0; g < 9; g++) { const open = []; for (const q of M.nodes) for (const o of q.doors) if (o.to < 0) open.push([q, o]); if (!open.length) break; const p = R0.pick(open), h = M.offer(p[0], p[1], 0); M.decide(p[0], p[1], R0.int(0, h.length - 1), 0); }
   tell({ op: 'realm', key: s, id, seed: M.seed, slots: M.slots, base: M.baseField, sizes: Z }); tell({ op: 'nodes', key: s, nodes: M.records() });
   for (let i = M.def.base ? 1 : 0; i < M.nodes.length; i++) { const a = X.runAll(X.buildNode(M, i)), b = tell({ op: 'build', key: s, id: i, n: 1 }); n++; if (b.err) { console.log('seed', s, 'node', i, b.err); bad++; } else if (sig(a) !== sig(b.r)) { console.log('seed', s, 'node', i, M.nodes[i].tpl, 'differs'); bad++; } } }
+// countries go over form by form, as they are decided
+for (const id of ['shoal','parish','kelp','vents']) if (X.Regions.get(id).land !== false) for (let s = 1; s <= Math.ceil(N / 2); s++) { const M = new X.Country(id, s), k = 'c' + s; for (const c of M.lay.cells) if (!c.deep && c.n % 2) M.light(c.n);
+  tell({ op: 'realm', key: k, id, v: 2, seed: M.seed, slots: M.slots, lay: JSON.parse(JSON.stringify(X.Country.pack(M.lay))), sizes: Z }); tell({ op: 'nodes', key: k, forms: M.forms.map(f => f.rec) });
+  for (let i = 0; i < M.nodes.length; i += 3) { const a = X.runAll(X.buildNode(M, i)), b = tell({ op: 'build', key: k, id: i, n: 1 }); n++; if (b.err) { console.log('country', s, 'node', i, b.err); bad++; } else if (sig(a) !== sig(b.r)) { console.log('country', s, 'node', i, M.nodes[i].tpl, 'differs'); bad++; } }
+  const c = M.forms[2].cell, a = X.runAll(X.farLand(M, c)), b = tell({ op: 'far', key: k, cell: c, n: 1 }); n++; if (b.err || hash(a.ab) !== hash(b.r.ab)) { console.log('country', s, 'far', c, b.err || 'differs'); bad++; } }
 console.log(bad ? 'FAIL ' + bad + ' of ' + n : 'same ground in and out of the worker: ' + n + ' pieces'); process.exit(bad ? 1 : 0);

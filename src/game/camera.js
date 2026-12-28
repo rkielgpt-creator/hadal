@@ -18,7 +18,7 @@ const VIEW = {
   port: { walk: 4.3, fight: 4.2, most: 8.6, he: [0.07, 0.12], up: 0.26, low: [-0.42, -0.42], top: [0.58, 0.48], turn: 0.46, tilt: [0.115, 0.03] }, // held upright: thumbs on the lower third
 };
 // how it stands before anything has moved it
-const EYE = () => ({ yaw: 0, pitch: 0.12, tilt: 0, climb: 0, f: [0, 1.5, 0], dist: 3.8, d: 3.8, out: { x: 3.8, v: 0 }, side: 0.34, round: 0, hand: 1, wide: 0, spin: 0, lead: 0, over: 0, fov: 0.9, idle: 0, who: null, aim: null, to: null, crown: null, stay: 0, weigh: 0, kept: 9, thin: 1, iris: 0 });
+const EYE = () => ({ yaw: 0, pitch: 0.12, tilt: 0, climb: 0, f: [0, 1.5, 0], dist: 3.8, d: 3.8, out: { x: 3.8, v: 0 }, side: 0.34, round: 0, hand: 1, wide: 0, spin: 0, rate: 0, was: undefined, lead: 0, over: 0, fov: 0.9, idle: 0, who: null, aim: null, to: null, crown: null, stay: 0, weigh: 0, kept: 9, thin: 1, iris: 0 });
 const SIDES = [0, -0.2, 0.24, 0.5]; // what else it tries, farther round him or less far (G.sides)
 Object.assign(G, {
   // How far from F, up to `far`, the eye may go before something solid comes between them. dx, dz: how far that takes it over the ground, for each metre;
@@ -76,6 +76,11 @@ Object.assign(G, {
     for (let t = 0.7, free = 0.3; t < dd + 0.7; t += 0.7) {
       const q = min(t, dd);
       if (World.height(F[0] + dx * q, F[2] + dz * q) + 0.24 > F[1] + dy * q) {
+        for (let i = 0, to = q; i < 3; i++) {
+          const m = (free + to) / 2;
+          if (World.height(F[0] + dx * m, F[2] + dz * m) + 0.24 > F[1] + dy * m) to = m;
+          else free = m;
+        }
         dd = free;
         break;
       }
@@ -83,11 +88,30 @@ Object.assign(G, {
     }
     return dd;
   },
+  // Where the ground stands so high above the line to it that the eye cannot be lifted over it (seat): before that it stops, and draws in faster than for
+  // things, which open where they are in the way (R.way). The ground does not, but is not seen from inside: a glimpse through it is better than a jump
+  bank(F, dx, dz, far, dy) {
+    const over = t => World.height(F[0] + dx * t, F[2] + dz * t, F[1] + dy * t + 0.9) > F[1] + dy * t + 0.9;
+    for (let t = 0.8, free = 0.4; t < far + 0.4; t += 0.4) {
+      let q = min(t, far);
+      if (over(q)) {
+        for (let i = 0; i < 4; i++) {
+          const m = (free + q) / 2;
+          if (over(m)) q = m;
+          else free = m;
+        }
+        return max(0.4, free - 0.3);
+      }
+      free = q;
+    }
+    return far;
+  },
   // The eye keeps clear of the ground, and does not look into the boards of a floor it is close under or upon
   seat(q, raw) {
     const c = this.cam,
       [x, y, z] = q,
-      g = max(World.height(x, z, y - 0.3), 0) + 0.28;
+      g_ = max(World.height(x, z, y - 0.3), 0) + 0.28,
+      g = y + (g_ - y) * (g_ > y ? 1 - smooth(0.9, 1.9, g_ - y) : 1); // over a bank, not to the top of a cliff
     let to = max(y, g);
     if (World.dk.size) {
       const u = World.ceil(x, z, y - 0.3) - 0.3;
@@ -95,7 +119,7 @@ Object.assign(G, {
     }
     c.seat = raw ? damp(c.seat || 0, to < g + 1e-3 && to > y ? to - y : clamp(to - y, -0.7, 0), 16, raw) : c.seat || 0;
     if (abs(c.seat) < 1e-4) c.seat = 0;
-    q[1] = max(raw ? y + c.seat : y, g - 0.14);
+    q[1] = max(raw ? y + c.seat : y, min(g, y + 0.45) - 0.14); // a little of it at once, the rest in time
   },
   // Whom the picture is about: the foe he watches. One that has just fallen keeps it for a moment, unless another is upon him
   subject(raw) {
@@ -499,8 +523,11 @@ Object.assign(G, {
     c.side = damp(c.side, by, abs(by) < abs(c.side) ? 8 : 3.4, raw);
     const F = vmad(c.f, rt, c.side),
       dd = max(0.5, this.room(F, -dir[0], -dir[2], c.dist, sp)),
-      soon = c.yaw + c.spin * 0.16; // where it is turning to: it does not wait until it stands against the wall there
-    const go = abs(c.spin) < 0.25 ? dd : max(0.5, min(dd, this.room(F, -sin(soon) * cp, -cos(soon) * cp, c.dist, sp)));
+      // how fast it turns, by itself or under a thumb, and where that takes it: it does not wait until it stands against the wall there
+      rate = (c.rate = damp(c.rate, clamp(wrapA(c.yaw - (c.was === undefined ? c.yaw : c.was)) / max(raw, 1e-3), -8, 8), 16, raw)),
+      soon = c.yaw + rate * 0.12;
+    c.was = c.yaw;
+    const go = abs(rate) < 0.25 ? dd : max(0.5, min(dd, this.room(F, -sin(soon) * cp, -cos(soon) * cp, c.dist, sp)));
     // too little room behind him: over his head
     let climb = 0;
     if (dd < c.dist * 0.72 && (lk || c.idle > 0.4)) {
@@ -521,7 +548,8 @@ Object.assign(G, {
     climb = max(climb, 0.42 * c.eave, (0.98 - c.pitch) * c.fall);
     c.climb = damp(c.climb, climb, c.fall > 0.05 ? 9 : climb > c.climb ? 4 : 1.5, raw);
     // It draws in quickly and lets go slowly, both without a jolt. What still stands between the two meanwhile is open (R.way)
-    c.d = spring(c.out, go, go < c.d ? 14 : 3.4, 1, raw);
+    const most = this.bank(F, -dir[0], -dir[2], max(c.d, go), sp);
+    c.d = spring(c.out, min(go, most), most < c.d - 0.02 ? 24 : go < c.d ? 14 : 3.4, 1, raw);
     let pos = vmad(F, dir, -c.d);
     this.seat(pos, raw);
     // and wherever it has ended up, it does not lose him out of the foot of the picture

@@ -28,6 +28,7 @@ Object.assign(Regions.defs.shoal, {
     ],
   },
   axis: 0.42,
+  land: false, // not yet open country
   chain: ['shoal.past', [2, 3], 'shoal.hull', [2, 3], 'shoal.stair'],
   rooms: { fight: 4, quiet: 2, vista: 1, treasure: 1 },
   fork: 0.5,

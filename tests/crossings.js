@@ -196,7 +196,17 @@ for (const region of ['home', 'parish', 'kelp']) {
   if (region === 'home') continue;
   const offer = G.offers.find(o => o.p === gate.p);
   need(await offer.run(), 'crossing failed to ' + region);
-  const end = await links(World.nodes[0]);
+  let end;
+  if (World.realm.v === 2) {
+    // open country is walked by tests/country_walk.js. Here: its keeper's floor, which has one way in and one lock
+    const M = World.realm;
+    while (M.front()) need(M.decide(...M.front()), 'no way on');
+    end = M.nodes.find(n => n.kind === 'lair');
+    const a = end.way.b[2], q = [end.x - sin(a) * end.r * 0.5, 0, end.z - cos(a) * end.r * 0.5];
+    await World.settle(q, false);
+    G.put({ p: [q[0], World.land(q[0], q[2]), q[2]], yaw: a });
+    await stream(here());
+  } else end = await links(World.nodes[0]);
   need(end.kind === 'lair' && World.shut(end), 'unsealed lair');
   label = end.tpl + ' floor';
   const t = end.triggers.find(t => t.fn === 'to_stair');
@@ -204,9 +214,9 @@ for (const region of ['home', 'parish', 'kelp']) {
   const exit = G.offers.find(o => o.p === t.p);
   need(!exit.text(), 'early exit');
   const seal = G.curtains.find(c => c.node === end.id);
-  const line = Realm.line(end);
+  const line = World.realm.v === 2 ? World.realm.forms[end.form].links.find(l => l.main && l.b.id === end.id).pts : Realm.line(end);
   seal.shut(true);
-  checkSeal(seal, here(), line[Math.floor(line.length / 2)], end.tpl);
+  checkSeal(seal, here(), line[Math.floor(line.length * 0.6)], end.tpl);
   end.flags.fallen = 1;
   need(exit.text() && await exit.run(), 'no return trip');
   await stream(here());

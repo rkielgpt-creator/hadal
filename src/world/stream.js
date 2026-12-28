@@ -130,7 +130,7 @@ Object.assign(World, {
     this.sizes();
     this.realm = o.room
       ? Realm.lone(id, o.seed || 1, o.room)
-      : this.realms[id] || (this.realms[id] = new Realm(id, o.seed === undefined ? this.dice() : o.seed));
+      : this.realms[id] || (this.realms[id] = Realm.open(id, o.seed === undefined ? this.dice() : o.seed));
     this.realm.sites = null;
     this.realm.baseField =
       this.h && r.ground ? { h: this.h, w: this.hd[0], d: this.hd[1], x0: this.hd[2], z0: this.hd[3], sx: this.hd[4], sz: this.hd[5] } : null;
@@ -156,6 +156,7 @@ Object.assign(World, {
     if (this.realm) Gen.forget(this.realm);
     this.airRun = (this.airRun || 0) + 1;
     this.run = (this.run || 0) + 1;
+    this.clearHaze();
     this.sq.clear(); // none of the mixed squares will survive, so don't recompute them
     for (const release of this.uploads) release();
     for (const id of [...this.live.keys()]) this.unbuild(id, true);
@@ -164,6 +165,7 @@ Object.assign(World, {
     this.jobs.clear();
     this.realm = null;
     this.pos = this.baked = this.winAt = this.airBusy = null;
+    this.airY0 = undefined;
     if (!this.keepBase) this.baseNode = this.coast = this.h = this.hd = null;
     this.node = this.room = null;
     this.nodes = [];
@@ -224,7 +226,7 @@ Object.assign(World, {
     const z = {};
     for (const n in Assets.all) {
       const m = Assets.all[n];
-      if (m && m.lo && m.hi) z[n] = { lo: m.lo, hi: m.hi };
+      if (m && m.lo && m.hi) z[n] = { lo: m.lo, hi: m.hi, w: round((m.k2 || m.k || 0) / 3) }; // w: triangles of its coarse version
     }
     MESH_BOX = z;
   },
@@ -552,7 +554,7 @@ Object.assign(World, {
     if (!this.solidsAt || hypot(p[0] - this.solidsAt[0], p[2] - this.solidsAt[1]) > 8) this.gather(p);
     R.revealFloor(p);
     if (!this.settling && (this.winDirty || (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 14))) this.windows(p);
-    else if (this.airY0 !== undefined && !this.settling && !this.airBusy && abs(max(AIRBOX.y0, p[1] - 11) - this.airY0) > 7) this.air();
+    else if (this.winAt && this.airY0 !== undefined && !this.settling && !this.airBusy && abs(max(AIRBOX.y0, p[1] - 11) - this.airY0) > 7) this.air();
     this.clock = (this.clock || 0) - dt;
     if (this.clock > 0) return;
     this.clock = 0.15;
@@ -562,12 +564,14 @@ Object.assign(World, {
       const old = this.node;
       this.node = this.room = best;
       if (old) this.hook(old, 'onLeave');
+      const first = !best.been;
       best.been = 1;
-      Bus.emit('room', { node: best, from: old });
+      Bus.emit('room', { node: best, from: old, first });
       this.hook(best, 'onEnter');
     }
     this.arrive(p);
     this.choose(p);
+    this.haze(p);
     for (const n of this.wanted(p, this.near.load, true)) this.build(n.id);
     for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop) this.unbuild(id);
   },
@@ -578,6 +582,12 @@ Object.assign(World, {
   },
   // light decides: an open way becomes the moment the lantern comes near enough
   choose(p) {
+    if (this.realm.v === 2) {
+      // open country: the next piece of it is decided when he comes within sight of its border
+      const c = this.realm.dawn(p[0], p[2]);
+      if (c >= 0) this.realm.light(c, this.hurt());
+      return;
+    }
     let visible = false;
     const up = [...this.live.values()].map(L => L.n);
     if (this.nodes[0] && this.nodes[0].kind === 'base') up.push(this.nodes[0]);
@@ -643,12 +653,12 @@ Save.part('world', {
   },
   load(o) {
     World.realms = {};
-    for (const id in o) if (Regions.defs[id]) World.realms[id] = new Realm(id, o[id].seed, o[id]);
+    for (const id in o) if (Regions.defs[id]) World.realms[id] = Realm.open(id, o[id].seed, o[id]);
     World.regrowing = World.region ? World.regrow({}) : null;
   },
   fresh() {
     World.realms = {};
-    if (Number.isInteger(World.nextSeed)) World.realms.shoal = new Realm('shoal', World.nextSeed);
+    if (Number.isInteger(World.nextSeed)) World.realms.shoal = Realm.open('shoal', World.nextSeed);
     World.regrowing = World.region ? World.regrow({}) : null;
   },
 });

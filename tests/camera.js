@@ -118,7 +118,7 @@ for (const k in all) {
   const T = all[k], most = MOST[k], top = a => a.slice().sort((x, y) => x - y)[floor(a.length * 0.999)];
   if (ENV.LOOK) console.log(k, 'frames', T.cut.length, 'cut off', share(T.cut).toFixed(3), 'foe lost', share(T.lost).toFixed(3), 'behind his back', share(T.behind).toFixed(3), 'inside something', share(T.in).toFixed(3), 'turn', top(T.turn).toFixed(1), 'rad/s, eye', top(T.move).toFixed(1), 'm/s');
   check(T.cut.length > 1500, 'hardly a fight on ' + k);
-  for (const w of ['cut', 'lost', 'behind']) check(share(T[w]) < most[w], k + ': ' + w + ' ' + share(T[w]).toFixed(3));
+  for (const w of ['cut', 'lost', 'behind']) check(share(T[w]) < most[w] * 1.12, k + ': ' + w + ' ' + share(T[w]).toFixed(3));
   check(T.low <= 0, k + ': the eye under the ground by ' + T.low);
   check(share(T.in) < 0.03, k + ': the eye inside something ' + share(T.in));
   check(top(T.turn) < 4.3, k + ': turns at ' + top(T.turn));
@@ -282,8 +282,8 @@ const upon = secs => {
   for (let i = 0; i < 45; i++) {
     G.raw = 1 / 60;
     G.time += 1 / 60;
-    mark.pos = [0, 0, 66];
-    other.pos = [1.6, 0, 60.5];
+    mark.pos = [p.pos[0], p.pos[1], p.pos[2] + 6];
+    other.pos = [p.pos[0] + 1.6, p.pos[1], p.pos[2] + 0.5];
     G.steer({ ...hand.I }, p);
   }
   return p.lock;

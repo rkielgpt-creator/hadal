@@ -107,12 +107,19 @@ const Gen = {
         id: realm.id,
         seed: realm.seed,
         slots: realm.slots,
+        v: realm.v,
+        lay: realm.v === 2 ? Country.pack(realm.lay) : undefined,
         lone: realm.lone,
         base: realm.baseField,
         sizes: MESH_BOX,
       });
     }
-    if (t.count < realm.nodes.length) {
+    if (realm.v === 2) {
+      if (t.count < realm.forms.length) {
+        this.w.postMessage({ op: 'nodes', key: t.key, forms: realm.forms.slice(t.count).map(f => f.rec) });
+        t.count = realm.forms.length;
+      }
+    } else if (t.count < realm.nodes.length) {
       this.w.postMessage({ op: 'nodes', key: t.key, nodes: realm.records(t.count) });
       t.count = realm.nodes.length;
     }
@@ -149,6 +156,18 @@ const Gen = {
     delete r.lat;
     delete r.puts;
     return r;
+  },
+  // the bare shape of one cell of a country (farland.js)
+  async far(realm, cell, current) {
+    await this.start();
+    if (!current()) return;
+    if (this.w)
+      try {
+        return await this.send({ op: 'far', key: this.brief(realm), cell });
+      } catch (e) {
+        if (!current()) return;
+      }
+    return Work.add(this.whileCurrent(farLand(realm, cell), current), 1);
   },
   async air(cx, cz, depth, posts, order, current, y0, plates) {
     await this.start();

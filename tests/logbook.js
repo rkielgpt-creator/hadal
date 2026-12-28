@@ -34,7 +34,7 @@ const take = async (leaf, read) => {
   for (const n of realm.nodes) for (const d of n.doors) if (d.to < 0) realm.decide(n, d);
   const site = Logbook.site(realm);
   check(site, 'no page');
-  check(Logbook.site(new Realm(realm.id, 0, JSON.parse(JSON.stringify(realm.save())))).id === site.id, 'unstable room');
+  check(Logbook.site(Realm.open(realm.id, 0, JSON.parse(JSON.stringify(realm.save())))).id === site.id, 'unstable room');
   await visit(site);
   // A tile can be put up again without restarting a descent.
   Life.again();
