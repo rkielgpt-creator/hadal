@@ -134,6 +134,29 @@ until(() => p.climb, 60);
 check(p.climb, 'he does not climb the ladder he kicked down');
 until(() => !p.climb);
 check(abs(rise() - 6) < 0.1, 'not up the second: ' + rise());
+// one that leans against the face of a shelf: up over the slope of it, not through it, and down again
+{
+  const C = Climbs.ladders.find(l => l.run > 0.2), f = Climbs.line(C, C.y0, 1.1);
+  check(C, 'no ladder leans');
+  const at = n.local(f[0], f[1]);
+  put(at[0], at[1], 0, C.yaw);
+  I.mag = 1;
+  I.yaw = C.yaw;
+  until(() => p.climb, 60);
+  check(p.climb, 'he does not take hold of it');
+  let deep = 0;
+  t = until(() => (p.climb && p.climb.t > 0.3 && !p.climb.end && (deep = max(deep, World.land(p.pos[0], p.pos[2]) - p.pos[1])), !p.climb));
+  say('leaning', C.run.toFixed(2), 'm over', (C.y1 - C.y0).toFixed(1), 'm, up in', (t / 60).toFixed(2), 's, in the ground by', deep.toFixed(2));
+  check(deep < 0.12, 'he climbs through the land: ' + deep);
+  check(abs(p.pos[1] - C.y1) < 0.15 && !p.aloft, 'not up: ' + p.pos[1] + ' ' + C.y1);
+  step(40);
+  check(abs(p.pos[1] - World.height(p.pos[0], p.pos[2], p.pos[1])) < 0.1 && p.pos[1] > C.y1 - 0.4, 'he does not stay up there');
+  I.yaw = C.yaw + PI;
+  until(() => p.climb, 200);
+  check(p.climb, 'he does not find it from above');
+  until(() => !p.climb);
+  check(p.pos[1] < C.y0 + 0.3 && p.hp === p.maxHp, 'not down');
+}
 // the lift
 put(-10, 19.2, 0, 0);
 t = until(() => rise() > 11.9);

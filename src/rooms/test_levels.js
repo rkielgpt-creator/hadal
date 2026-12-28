@@ -40,5 +40,6 @@ Rooms.add('test.levels', {
     // shelves of land: 3 m sheer, with a ramp
     c.ledge(3, 15, -11, 4, 4);
     c.ramp(6, -15.5, 0, 12, -14, 3, 1.6);
+    c.ladder(15, -6.2, PI, 0, 3, { kind: k }); // it leans
   },
 });

@@ -4,15 +4,20 @@ const Climbs = {
   ladders: [], // { x, z, yaw, y0, y1, open, n, D }
   lifts: [], // { x, z, y0, y1, w, y, v, at, to, plate, act }
   acts: [], // what moves and has to be drawn
+  // where ladder L is at height y, and out metres in front of it there: against a cliff it leans
+  line(L, y, out = 0) {
+    const k = L.run * (1 - clamp((y - L.y0) / (L.y1 - L.y0), 0, 1)) + out;
+    return [L.x - sin(L.yaw) * k, L.z - cos(L.yaw) * k];
+  },
   put(n, D) {
     const F = (n.flags = n.flags || {}), out = (D.out = []);
     D.ladders.forEach((l, i) => {
       const L = { ...l, id: 'l' + i, n, D, open: l.up || !!F['l' + i] };
       if (!l.up && L.open) this.unfold(L);
       this.ladders.push(L);
-      const s = sin(l.yaw), c = cos(l.yaw), low = G.offer({ p: [l.x - s * 0.4, l.y0, l.z - c * 0.4], r: 1.15, over: -1, calm: () => true, text: () => (L.open ? 'Climb' : null), run: () => G.player.grab(L, 0) }),
+      const s = sin(l.yaw) * (l.in + 0.15), c = cos(l.yaw) * (l.in + 0.15), ft = this.line(l, l.y0, 0.4), low = G.offer({ p: [ft[0], l.y0, ft[1]], r: 1.15, over: -1, calm: () => true, text: () => (L.open ? 'Climb' : null), run: () => G.player.grab(L, 0) }),
         top = G.offer({
-          p: [l.x + s * 0.7, l.y1, l.z + c * 0.7],
+          p: [l.x + s, l.y1, l.z + c],
           r: 1.25,
           calm: () => true,
           text: () => (L.open ? 'Climb down' : 'Kick the ladder down'),
@@ -65,7 +70,8 @@ const Climbs = {
       const q = [L.x, L.y1, L.z];
       Snd.play('ladderDown', { p: q });
       G.after(0.32, () => {
-        Impact.land([L.x, L.y0, L.z], 1.6, {});
+        const f = this.line(L, L.y0);
+        Impact.land([f[0], L.y0, f[1]], 1.6, {});
         G.shake(0.2);
       });
       Bus.emit('shortcut', { node: L.n, p: q });
@@ -75,11 +81,11 @@ const Climbs = {
   // the ladder at whose foot or head somebody at p stands, looking the way of yaw: [ladder, 0 its foot | 1 its head]
   near(p, yaw) {
     for (const L of this.ladders) {
-      if (!L.open || abs(L.x - p[0]) > 1.6 || abs(L.z - p[2]) > 1.6) continue;
-      const s = sin(L.yaw), c = cos(L.yaw), dx = p[0] - L.x, dz = p[2] - L.z, on = dx * s + dz * c, off = abs(dx * c - dz * s), a = cos(yaw - L.yaw);
+      if (!L.open || abs(L.x - p[0]) > 1.6 + L.run || abs(L.z - p[2]) > 1.6 + L.run) continue;
+      const s = sin(L.yaw), c = cos(L.yaw), f = this.line(L, p[1]), dx = p[0] - f[0], dz = p[2] - f[1], on = dx * s + dz * c, off = abs(dx * c - dz * s), a = cos(yaw - L.yaw);
       if (off > 0.5) continue;
       if (a > 0.8 && on > -0.85 && on < 0.1 && p[1] < L.y1 - 1.6 && p[1] > L.y0 - 0.6) return [L, 0];
-      if (a < -0.8 && on < 1 && on > 0.05 && abs(p[1] - L.y1) < 0.5) return [L, 1];
+      if (a < -0.8 && on < 0.45 + L.in && on > 0.05 && abs(p[1] - L.y1) < 0.5) return [L, 1];
     }
     return null;
   },
