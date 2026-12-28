@@ -228,6 +228,16 @@ const Snd = {
   rates: {},
   // Quiet or dark pieces are kept at a lower rate: half the memory, no loss anyone could hear
   decode(u8, rate) {
+    if (Opus.is(u8)) {
+      const hz = Opus.rate(rate);
+      return Opus.open(u8, hz)
+        .then(ears => {
+          const b = this.ctx.createBuffer(ears.length, ears[0].length, hz);
+          ears.forEach((x, i) => b.getChannelData(i).set(x));
+          return b;
+        })
+        .catch(e => (console.error('a sound that will not open: ' + e.message), null));
+    }
     return new Promise(r => {
       const c = this.ctx,
         buf = u8.slice().buffer;

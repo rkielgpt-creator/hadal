@@ -168,6 +168,25 @@ for pack, q in new['packs'].items():
         old = index['packs'].get(pack.replace('more_', '', 1), {'at': {}})['at']
         for take in [n for n in old if n.rstrip('0123456789') == name]:
             del old[take]
+# What has been pressed into Opus since (tools/opus/press.py) takes the place of the MP3s it was made from. Loudness and the like are said by the list of today
+opus = root / 'assets/opus'
+if (opus / 'index.json').exists():
+    pressed, plain = json.loads((opus / 'index.json').read_bytes()), []
+    for kind in ('packs', 'cells'):
+        for name, q in index[kind].items():
+            file = build / 'snd/ship' / q['f']
+            of, p = q.get('of') or sha256(file.read_bytes()).hexdigest()[:16], pressed[kind].get(name)
+            if not p or p['of'] != of or any(n not in p['at'] for n in q.get('at', {})):
+                if not q.get('of'):
+                    plain.append(name)
+                continue
+            file.unlink()
+            put(build / 'snd/ship' / p['f'], (opus / p['f']).read_bytes())
+            q.update(f=p['f'], of=of)
+            for n, a in q.get('at', {}).items():
+                a[:2] = p['at'][n][:2]
+    if plain:
+        print('Sounds that travel as MP3:', ' '.join(plain), '- far -a "ffmpeg libopus-dev" -g assets/opus python3 tools/opus/press.py')
 (build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
 thin()
 subprocess.run(['node', str(root / 'tools/climes.mjs')], check=True)

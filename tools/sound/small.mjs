@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as D from './dsp.mjs';
+import { forFfmpeg } from '../opus/open.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   SHIP = path.join(ROOT, 'build/snd/ship'),
@@ -17,9 +18,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
   LOST = 9, // dB. As much as that is nothing unusual
   LEFT = 8; // what is helped is brought back to this
 
-const decode = (bytes, ch) =>
-  new Promise((yes, no) => {
-    const p = spawn('ffmpeg', ['-v', 'error', '-i', '-', '-f', 'f32le', '-ac', String(ch), '-ar', String(D.SR), '-']),
+const decode = async (take, ch) => {
+  const [way, bytes] = await forFfmpeg(take);
+  return new Promise((yes, no) => {
+    const p = spawn('ffmpeg', ['-v', 'error', ...way, '-f', 'f32le', '-ac', String(ch), '-ar', String(D.SR), '-']),
       out = [];
     p.stdout.on('data', b => out.push(b));
     p.on('error', no);
@@ -30,6 +32,7 @@ const decode = (bytes, ch) =>
     p.stdin.on('error', () => {});
     p.stdin.end(bytes);
   });
+};
 // a slope of the third order at 420 Hz: between what was measured of large and of small phones
 const speaker = x => {
     const y = D.hp(x.slice(), 420, 1),
