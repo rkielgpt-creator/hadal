@@ -48,7 +48,8 @@ try {
     window.FORCE_Q = tier; Opt.v.q = tier; Snd.init = () => {}; QUALITY[tier].px = px;
     for (const [k, v] of Object.entries({ it: safe[0], ib: safe[1], il: safe[2], ir: safe[2] })) document.body.style.setProperty('--' + k, v + 'px');
     await App.boot(); App.qmode = tier; Input.device('touch');
-    window.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) G.update(dt); };
+    // (new ground sets out of the silt picture by picture: without pictures it has to be told of the time)
+    window.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { G.update(dt); if (R.stepTiles) R.stepTiles(dt); } };
     window.pic = () => { if (G.mode !== 'away') R.render(G.focus || G.player.pos); };
     window.run = (n, every = 6) => { for (let i = 0; i < n; i++) { G.update(1 / 60); if (i % every === every - 1) pic(); } };
     window.real = ms => new Promise(r => setTimeout(r, ms));

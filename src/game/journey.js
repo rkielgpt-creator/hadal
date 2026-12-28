@@ -48,7 +48,7 @@ Object.assign(G, {
       UI.place('Beyond the Jaw', 'The pilgrim road');
       Story.brief(3.2);
       this.after(3.7, () => UI.note({ title: 'Follow the lamps to the big bell', text: 'It’s at the Sounding Stair. Two orange lamps side by side mark the road. To go back to the first shore, rest at a beacon and choose Travel.', secs: 9,
-        valid: () => G.region === G.START && Shoal.beyond && !Story.F['been.stair'] }));
+        ahead: true, valid: () => G.region === G.START && Shoal.beyond && !Story.F['been.stair'] }));
     }
     return ok;
   },
@@ -154,7 +154,7 @@ Object.assign(G, {
 
 Bus.on('kindle', ({ beacon }) => {
   if (beacon.id === 'shoal.first' && !G.slain.ondrel)
-    UI.note({ title: 'Your first beacon', text: 'Walk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.', secs: 8,
+    UI.note({ title: 'Your first beacon', text: 'Walk on along the road, and you learn how to fight as you go. If you know how already, rest here and choose Skip ahead.', secs: 8, ahead: true,
       valid: () => !Shoal.beyond && G.player.pos[2] < 14 });
 });
 Bus.on('room', ({ node: n }) => {
