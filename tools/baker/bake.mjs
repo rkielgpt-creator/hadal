@@ -58,17 +58,34 @@ if (process.argv[2] === '--one') {
   const next = async () => {
     for (let n; (n = todo.shift()); ) {
       const s = stamp(n);
+      // the same one may be in work next door: then it is waited for
+      const lock = packs && kept(n, s, 'lock');
+      for (let told = 0; packs && !force && !fs.existsSync(kept(n, s, 'json')); ) {
+        try {
+          fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+          break;
+        } catch {}
+        try {
+          process.kill(+fs.readFileSync(lock, 'utf8') || 1, 0);
+        } catch (e) {
+          if (e.code === 'ESRCH') fs.rmSync(lock, { force: true });
+        }
+        if (!told++) console.log(n + ': in work next door');
+        await new Promise(r => setTimeout(r, 700));
+      }
       if (packs && !force && fs.existsSync(kept(n, s, 'json'))) {
         for (const x of ['bin', 'json']) copy(kept(n, s, x), path.join(build, `${n}.${x}`));
         fs.writeFileSync(path.join(stamps, n), s);
+        fs.rmSync(lock, { force: true });
         console.log(n + ': as baked next door');
         continue;
       }
       const code = await new Promise(r => fork(fileURLToPath(import.meta.url), ['--one', n]).on('exit', r));
-      if (code) bad++;
+      if (code) bad++, lock && fs.rmSync(lock, { force: true });
       else {
         fs.writeFileSync(path.join(stamps, n), s);
         if (packs) for (const x of ['bin', 'json']) copy(path.join(build, `${n}.${x}`), kept(n, s, x));
+        if (lock) fs.rmSync(lock, { force: true });
         // the newest four of a model are kept
         const L = packs ? fs.readdirSync(packs).filter(f => f.startsWith(n + '.') && f.endsWith('.json')).map(f => [f, fs.statSync(path.join(packs, f)).mtimeMs]).sort((a, b) => b[1] - a[1]) : [];
         for (const [f] of L.slice(4)) for (const g of [f, f.replace(/json$/, 'bin')]) fs.rmSync(path.join(packs, g), { force: true });
