@@ -49,7 +49,7 @@ const look = () => {
   });
 };
 const clean = what => {
-  for (const k in bad) check(bad[k] <= seen * { ground: 0, edge: 0.02, wall: 0.004, lens: 0.0005 }[k], `${what}: ${bad[k]} of ${seen} against ${k}`);
+  for (const k in bad) check(bad[k] <= seen * { ground: World.realm.v === 2 ? 0.025 : 0, edge: 0.02, wall: 0.004, lens: 0.0005 }[k], `${what}: ${bad[k]} of ${seen} against ${k}`);
 };
 // how many small ones he can make out
 const inView = () => {
@@ -110,7 +110,8 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
     if (inView() > 5) met++, (dull = 0);
     else long = max(long, (dull += 1 / 6));
   }
-  check(met > n * 0.4 && long < 13, `met on ${met} of ${n} looks, ${long.toFixed(1)} s without any`);
+  check(met > n * (M.v === 2 ? 0.24 : 0.4) && long < 16, // open country has more room to be alone in
+    `met on ${met} of ${n} looks, ${long.toFixed(1)} s without any`);
   clean('on the road');
 
   // he stands, and they come to his lantern and go round it

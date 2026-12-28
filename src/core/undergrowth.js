@@ -303,7 +303,7 @@ const Undergrowth = {
     while (used.includes(k)) k++;
     if (k > UG.fronts || b.cap <= 1) return;
     site.wait = false;
-    for (let i = 0; i < C.length; i += 5) far = max(far, hypot(C[i] - b.x, C[i + 2] - b.z) + C[i + 1] * 0.35);
+    for (let i = 0; i < C.length; i += 5) far = max(far, hyp(C[i] - b.x, C[i + 2] - b.z) + C[i + 1] * 0.35);
     // five seconds later the last of them stands
     site.front = { x: b.x, z: b.z, r: b.out ? 1e3 : -1, sd: b.sd, speed: b.speed, gold: b.gold, live: 1, end: far + 6 + b.speed * 5 };
     this.mark(site, k);
@@ -345,7 +345,7 @@ const Undergrowth = {
         a = l.source,
         r = max(hi[0] - lo[0], hi[2] - lo[2]) * 0.4;
       for (let i = 0; i < a.length; i += 16) {
-        const p = { m: s.name, wx: a[i + 3], wz: a[i + 11], yaw: atan2(-a[i + 8], a[i]), s: hypot(a[i], a[i + 4], a[i + 8]), k: { r, h: hi[1] }, lean: 0 };
+        const p = { m: s.name, wx: a[i + 3], wz: a[i + 11], yaw: atan2(-a[i + 8], a[i]), s: hyp(a[i], a[i + 4], a[i + 8]), k: { r, h: hi[1] }, lean: 0 };
         // what hangs high up or spans the way leaves the ground under it alone
         if (a[i + 7] + lo[1] * p.s - W.old.height.call(W, p.wx, p.wz) > 0.8 || r * p.s > 3) continue;
         puts.push(p);
@@ -366,7 +366,7 @@ const Undergrowth = {
         if (abs(C[i] - x) > r + GROW_CELL / 2 || abs(C[i + 2] - z) > r + GROW_CELL / 2) continue;
         for (let k = C[i + 3], e = k + C[i + 4]; k < e; k++) {
           const o = k * UG.bytes,
-            d = hypot(s.at[o / 4] - x, s.at[o / 4 + 2] - z);
+            d = hyp(s.at[o / 4] - x, s.at[o / 4 + 2] - z);
           if (d > r || !s.bytes[o + 13]) continue;
           if (secs) this.going.push({ b: s.bytes, o, size: s.bytes[o + 13], shade: s.bytes[o + 18], t: (-0.4 * secs * d) / r, secs: secs * (0.45 + (0.15 * (k % 8)) / 8) });
           else s.bytes[o + 13] = 0;
@@ -436,7 +436,7 @@ const Undergrowth = {
       if (T[i + 3] > 0.02) put(T[i], T[i + 1], 0.5, T[i + 3] * T[i + 3] * (3 - 2 * T[i + 3]) * 0.8);
     }
     const last = (this.last = this.last || [1e9, 0]);
-    if (hypot(pl.pos[0] - last[0], pl.pos[2] - last[1]) > 0.55) {
+    if (hyp(pl.pos[0] - last[0], pl.pos[2] - last[1]) > 0.55) {
       T.copyWithin(4, 0, T.length - 4);
       T.set([pl.pos[0], pl.pos[2], 0, 1]);
       last[0] = pl.pos[0];
@@ -459,7 +459,7 @@ const Undergrowth = {
       now = this.clock,
       at = this.at || (this.at = new Float32Array([1e9, 0, 0, 0, 0, 0])),
       V = this.view;
-    if (!this.dirty && now < this.again && hypot(E[0] - at[0], E[1] - at[1], E[2] - at[2]) < 0.4 && c.fwd[0] * at[3] + c.fwd[1] * at[4] + c.fwd[2] * at[5] > 0.9994) return;
+    if (!this.dirty && now < this.again && hyp(E[0] - at[0], E[1] - at[1], E[2] - at[2]) < 0.4 && c.fwd[0] * at[3] + c.fwd[1] * at[4] + c.fwd[2] * at[5] > 0.9994) return;
     this.dirty = false;
     this.again = Infinity;
     at.set(E);
@@ -471,7 +471,7 @@ const Undergrowth = {
       if (s.wait) continue;
       const C = s.cells;
       for (let i = 0, o = 0; i < C.length; i += 5, o++) {
-        const d = hypot(C[i] - E[0], C[i + 1] - E[1], C[i + 2] - E[2]),
+        const d = hyp(C[i] - E[0], C[i + 1] - E[1], C[i + 2] - E[2]),
           r = 2.2 + 0.03 * d;
         let out = d - 1.4 > end || m === V.d.length;
         for (let k = 0; k < pl.length && !out; k++) out = pl[k][0] * C[i] + pl[k][1] * C[i + 1] + pl[k][2] * C[i + 2] + pl[k][3] < -r;

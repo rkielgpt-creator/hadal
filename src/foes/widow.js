@@ -268,7 +268,7 @@ class Widow extends Beast {
       if (v > 0.04) Snd.run(this, 'widowLure', this.sk.P[9], v, 1 + 0.03 * sin(t * 5));
     } else if (this.dark > 0) {
       const o = this.goneFrom || (this.goneFrom = [this.pos[0], this.pos[2]]),
-        go = dt > 0 ? hypot(this.pos[0] - o[0], this.pos[2] - o[1]) / dt : 0;
+        go = dt > 0 ? hyp(this.pos[0] - o[0], this.pos[2] - o[1]) / dt : 0;
       this.goneFrom = [this.pos[0], this.pos[2]];
       if (dt > 0) this.hemV = damp(this.hemV || 0, clamp(go / 3, 0, 1), 6, dt);
       if (this.lampK > 0.12) Snd.run(this, 'widowLure', this.sk.P[9], 1.8 * this.lampK, 0.5 + 0.5 * this.lampK);

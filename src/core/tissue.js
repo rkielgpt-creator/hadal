@@ -718,7 +718,7 @@ class TisSite {
     const Bl = h.mesh.balls || [],
       near = [];
     for (let i = 0; i < Bl.length; i += 5) {
-      const d = hypot(Bl[i + 1] - w.c[0], Bl[i + 2] - w.c[1], Bl[i + 3] - w.c[2]) - Bl[i + 4];
+      const d = hyp(Bl[i + 1] - w.c[0], Bl[i + 2] - w.c[1], Bl[i + 3] - w.c[2]) - Bl[i + 4];
       if (d < 0.5) near.push([d, i]);
     }
     near.sort((a, b) => a[0] - b[0]);
@@ -811,7 +811,7 @@ class TisSite {
     return out;
   }
   // the skin under the place x across and y along the wound. Leaves it in TisSkin.hit
-  drop(x, y, at = 0, tol = 0.025 + 0.9 * hypot(x, y)) {
+  drop(x, y, at = 0, tol = 0.025 + 0.9 * hyp(x, y)) {
     const c = this.c,
       s = this.s,
       t = this.t;
@@ -1257,7 +1257,7 @@ class TisSheet {
       sg = (this.sg = vdot(vcross(e1, e2), nn) >= 0 ? 1 : -1);
     this.asg = vdot(e1, vcross(e2, nn)) >= 0 ? 1 : -1;
     // how long everything is, and how it wants to lie
-    const D = (a, b) => hypot(RB[a * 3] - RB[b * 3], RB[a * 3 + 1] - RB[b * 3 + 1], RB[a * 3 + 2] - RB[b * 3 + 2]);
+    const D = (a, b) => hyp(RB[a * 3] - RB[b * 3], RB[a * 3 + 1] - RB[b * 3 + 1], RB[a * 3 + 2] - RB[b * 3 + 2]);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const n = j * nu + i,
@@ -1384,7 +1384,7 @@ class TisSheet {
         // the facing: straight out of the sheet, leaning outward over the edge as the rounding turns
         let ou = max(0, 1 - eR / r) - max(0, 1 - eL / r),
           ov = max(0, 1 - eF / r);
-        const ol = hypot(ou, ov),
+        const ol = hyp(ou, ov),
           sl = x < 1 && ol > 0 ? min(6, (h * (1 - x)) / (r * max(zp, 0.08))) / ol : 0;
         ou *= sl;
         ov *= sl;
@@ -1517,7 +1517,7 @@ class TisSheet {
       } else if (this.soft) {
         // soft fat is set shivering by every start and stop of the body under it
         const J = this.jv,
-          d = hypot(jx - J[0], jy - J[1], jz - J[2]);
+          d = hyp(jx - J[0], jy - J[1], jz - J[2]);
         this.jig = min(0.0025 * this.soft, this.jig + d * 0.25 * this.soft);
         J[0] = jx;
         J[1] = jy;
@@ -2078,7 +2078,7 @@ class TisChain {
       }
       this.kr[k] = o.stiff ? o.stiff(f) : 0;
       this.r[k] = o.r(f, k);
-      if (k) span += hypot(P[k * 3] - P[k * 3 - 3], P[k * 3 + 1] - P[k * 3 - 2], P[k * 3 + 2] - P[k * 3 - 1]);
+      if (k) span += hyp(P[k * 3] - P[k * 3 - 3], P[k * 3 + 1] - P[k * 3 - 2], P[k * 3 + 2] - P[k * 3 - 1]);
     }
     const len = o.len || span;
     this.len = 0;
@@ -2286,7 +2286,7 @@ class TisChain {
     // flesh gives a little and no more
     const whole = this.two && this.cut < 0,
       far = whole ? n >> 1 : this.two ? this.cut : n - 1,
-      give = whole ? max(1.1, (hypot(P[n * 3 - 3] - P[0], P[n * 3 - 2] - P[1], P[n * 3 - 1] - P[2]) / this.len) * 1.15) : 1.1;
+      give = whole ? max(1.1, (hyp(P[n * 3 - 3] - P[0], P[n * 3 - 2] - P[1], P[n * 3 - 1] - P[2]) / this.len) * 1.15) : 1.1;
     for (let i = 1; i <= far; i++) tisTaut(P, i * 3, i * 3 - 3, L[i - 1] * fd * give);
     if (this.two) for (let i = n - 2; i > far; i--) tisTaut(P, i * 3, i * 3 + 3, L[i] * fd * give);
     const ih = 1 / h;
@@ -2300,7 +2300,7 @@ class TisChain {
     // drawn out too far, it parts at its weakest place and both ends spring back
     if (this.brk && this.cut < 0) {
       for (let i = 0; i < n - 1; i++) {
-        len += hypot(P[i * 3 + 3] - P[i * 3], P[i * 3 + 4] - P[i * 3 + 1], P[i * 3 + 5] - P[i * 3 + 2]);
+        len += hyp(P[i * 3 + 3] - P[i * 3], P[i * 3 + 4] - P[i * 3 + 1], P[i * 3 + 5] - P[i * 3 + 2]);
         slack += L[i];
       }
       if (len > slack * this.brk) {
@@ -2374,8 +2374,8 @@ class TisChain {
         pk = tisNear(this, k, tx, ty, tz, rx, ry, rz);
       }
       // drawn out it thins; a free end tapers
-      const la = k > 0 && k - 1 !== this.cut ? hypot(P[q] - P[q - 3], P[q + 1] - P[q - 2], P[q + 2] - P[q - 1]) / L[k - 1] : 0,
-        lb = k < n - 1 && k !== this.cut ? hypot(P[q + 3] - P[q], P[q + 4] - P[q + 1], P[q + 5] - P[q + 2]) / L[k] : 0,
+      const la = k > 0 && k - 1 !== this.cut ? hyp(P[q] - P[q - 3], P[q + 1] - P[q - 2], P[q + 2] - P[q - 1]) / L[k - 1] : 0,
+        lb = k < n - 1 && k !== this.cut ? hyp(P[q + 3] - P[q], P[q + 4] - P[q + 1], P[q + 5] - P[q + 2]) / L[k] : 0,
         str = la && lb ? (la + lb) / 2 : la || lb || 1,
         end = k === n - 1 && !this.two ? this.tip : 1,
         x = P[q],
@@ -2466,7 +2466,7 @@ function tisApart(a, last) {
   for (let i = 0; i < a.n - 2; i++) {
     const o = i * 3,
       l = (L[i] + L[i + 1]) * (a.age < a.feed ? 0.18 + 0.82 * smooth(0, a.feed, a.age) : 1) * 0.86,
-      d = hypot(P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]);
+      d = hyp(P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]);
     if (d < l) tisLink(P, o, o + 6, l, i === 0 ? 0 : i === a.n - 3 ? 1 : 0.5, 0.6);
   }
   for (let i = 1; i < last; i++) {
@@ -2796,7 +2796,7 @@ class TisChunk {
     q[1] += a * (w[1] * qw + w[2] * qx - w[0] * qz);
     q[2] += a * (w[2] * qw + w[0] * qy - w[1] * qx);
     q[3] -= a * (w[0] * qx + w[1] * qy + w[2] * qz);
-    const l = 1 / hypot(q[0], q[1], q[2], q[3]);
+    const l = 1 / hyp(q[0], q[1], q[2], q[3]);
     for (let c = 0; c < 4; c++) q[c] *= l;
     let on = 0;
     const ii = 1 / (0.4 * this.r * this.r);
@@ -2822,7 +2822,7 @@ class TisChunk {
         if (this.wet > 0 && g >= 0) Stains.add(x, z, tisAny(0.6, 1.1) * this.r * (0.8 + kk), { blood: this.blood, dir: atan2(v[2], v[0]), long: 1.4, tail: 0.6 });
       }
       const ut = [u[0], 0, u[2]],
-        ul = hypot(ut[0], ut[2]),
+        ul = hyp(ut[0], ut[2]),
         f = ul > 1e-4 ? min(0.9 * j, 0.9 * ul * k) / ul : 0,
         J = [-ut[0] * f, j, -ut[2] * f],
         T = vcross(p, J);
@@ -2876,7 +2876,7 @@ class TisChunk {
   }
 }
 const vnorm4 = q => {
-  const l = 1 / (hypot(q[0], q[1], q[2], q[3]) || 1);
+  const l = 1 / (hyp(q[0], q[1], q[2], q[3]) || 1);
   return [q[0] * l, q[1] * l, q[2] * l, q[3] * l];
 };
 // ───── the whole of it
@@ -3023,7 +3023,7 @@ const Tissue = {
   },
   // a step of it, and more as long as there is time
   tend() {
-    const end = performance.now() + 2;
+    const end = performance.now() + (R.q < 2 ? 1.2 : 2);
     do {
       if (!this.job && this.due.length) {
         let b = 0;

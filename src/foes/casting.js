@@ -135,7 +135,7 @@ class Rubble {
         for (const o of who) {
           const dx = b.p[0] - o.pos[0],
             dz = b.p[2] - o.pos[2],
-            d = hypot(dx, dz),
+            d = hyp(dx, dz),
             m = o.r * 0.7 + min(b.s[0], b.s[2]);
           if (d > m || d < 1e-3 || b.p[1] > o.pos[1] + 0.7) continue;
           b.on = 0;
@@ -496,7 +496,7 @@ class Casting extends Beast {
   standing(B, dt) {
     const S = this.sway,
       at = (k, i = 0) => CST.at(k, i),
-      v = hypot(this.v[0], this.v[1]);
+      v = hyp(this.v[0], this.v[1]);
     B[at('arch')] += 0.05 * S.b;
     B[at('head', 1)] += 0.09 * S.n(4, 0.5);
     B[at('head', 2)] += 0.13 * S.n(5, 0.4);

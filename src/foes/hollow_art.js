@@ -146,13 +146,13 @@ const HollowArt = {
     }
     for (let k = 0; k < 900 && stars.length < 64; k++) {
       const y = lerp(0.07, H * 0.93, r()), x = (r() - 0.5) * (W(y) - 0.15), big = r();
-      if (stars.every(s => hypot(s[0] - x, s[1] - y) > 0.058)) stars.push([x, y, big > 0.86 ? 0.03 : big > 0.5 ? 0.015 : 0.009]);
+      if (stars.every(s => hyp(s[0] - x, s[1] - y) > 0.058)) stars.push([x, y, big > 0.86 ? 0.03 : big > 0.5 ? 0.015 : 0.009]);
     }
     // lines from each to the next one of its figure
     const taken = new Set();
     stars.forEach(([x, y, s], i) => {
       if (s < 0.012 && r() < 0.4) return;
-      const near = stars.map((q, j) => [hypot(q[0] - x, q[1] - y), j]).filter(q => q[1] !== i && !taken.has(min(i, q[1]) * 99 + max(i, q[1]))).sort((a, b) => a[0] - b[0]).slice(0, 1 + (s > 0.02));
+      const near = stars.map((q, j) => [hyp(q[0] - x, q[1] - y), j]).filter(q => q[1] !== i && !taken.has(min(i, q[1]) * 99 + max(i, q[1]))).sort((a, b) => a[0] - b[0]).slice(0, 1 + (s > 0.02));
       for (const [d, j] of near) if (d < 0.15) { taken.add(min(i, j) * 99 + max(i, j)); const [u, v] = stars[j]; A.running(S, [[lerp(x, u, 0.018 / d), lerp(y, v, 0.018 / d)], [lerp(u, x, 0.014 / d), lerp(v, y, 0.014 / d)]], SILVER, { step: 0.0105, fill: 0.55, w: max(0.0012, S.px * 1.2) }); }
     });
     for (const [x, y, s] of stars) {

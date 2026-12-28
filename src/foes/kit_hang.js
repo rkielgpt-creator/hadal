@@ -45,7 +45,7 @@ class Hangings {
           first,
           m,
           o: n,
-          out: hypot(out[0], out[2]) > 1e-3 ? vnorm(out) : [0, 0, 1],
+          out: hyp(out[0], out[2]) > 1e-3 ? vnorm(out) : [0, 0, 1],
           over: Array.isArray(G.over) ? G.over[i] : !!G.over,
           prev: -1,
           next: -1,
@@ -135,7 +135,7 @@ class Hangings {
       loose = o.loose || 0,
       keep = (o.hold === undefined ? 1 : o.hold) * (1 - loose),
       u = qrotTo(HANG_E, g.R[1], HANG_FRONT);
-    if (hypot(u[0], u[2]) > 0.35) this.yaw = atan2(u[0], u[2]);
+    if (hyp(u[0], u[2]) > 0.35) this.yaw = atan2(u[0], u[2]);
     const up = qaxisTo(HANG_UP, 0, 1, 0, this.yaw);
     for (const s of S) {
       const r = g.attachTo(s.r1, s.from, g.bind[s.first]),
@@ -143,7 +143,7 @@ class Hangings {
       if (s.G.tilt) qslerpTo(s.F, up, g.R[s.from], s.G.tilt);
       else qset(s.F, up[0], up[1], up[2], up[3]);
       const f = qrotTo(HANG_OUT, s.F, s.out),
-        l = 1 / (hypot(f[0], f[2]) + 1e-9);
+        l = 1 / (hyp(f[0], f[2]) + 1e-9);
       s.fx = f[0] * l;
       s.fz = f[2] * l;
       for (let k = 1; k < s.m; k++) {
@@ -209,7 +209,7 @@ class Hangings {
       for (let k = 1; k < s.m; k++) {
         const j = e + k * 3,
           // the faster it goes the more it flutters, every strip at another time
-          f = flap ? flap * min(hypot(v[j], v[j + 1], v[j + 2]), 5) * sin(t * (11 + 1.3 * s.ph) + s.ph * 2 - k * 1.3) * h : 0,
+          f = flap ? flap * min(hyp(v[j], v[j + 1], v[j + 2]), 5) * sin(t * (11 + 1.3 * s.ph) + s.ph * 2 - k * 1.3) * h : 0,
           q = (k / s.m) * h * 0.9;
         v[j] = v[j] * dr + (wx + 0.7 * drift(t * 0.55 + s.ph)) * q + s.fx * f;
         v[j + 1] = v[j + 1] * dr + gy + 0.6 * drift(t * 0.4 + s.ph + 40) * q;
@@ -234,7 +234,7 @@ class Hangings {
           x = p[b] - p[a],
           y = p[b + 1] - p[a + 1],
           q = p[b + 2] - p[a + 2],
-          m = hypot(x, y, q) + 1e-9,
+          m = hyp(x, y, q) + 1e-9,
           to = clamp(m, td[i] * 0.45, td[i] * td[i + 1]);
         if (to === m) continue;
         const f = ((m - to) / m) * 0.5;
@@ -267,7 +267,7 @@ class Hangings {
         let x = p[j] - p[j - 3],
           y = p[j + 1] - p[j - 2],
           z = p[j + 2] - p[j - 1];
-        const f = d / (hypot(x, y, z) + 1e-9);
+        const f = d / (hyp(x, y, z) + 1e-9);
         x *= f;
         y *= f;
         z *= f;

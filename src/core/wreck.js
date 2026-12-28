@@ -34,7 +34,7 @@ class Wreck {
   constructor(o) {
     const { is, m } = o,
       n = (this.n = is.of.length),
-      s = (this.s = hypot(m[0], m[4], m[8]) || 1);
+      s = (this.s = hyp(m[0], m[4], m[8]) || 1);
     Object.assign(this, { is, m, own: o.solid || (() => false), fling: o.fling || 1, t: 0, lots: [], awake: false, moved: false, heap: null, said: -9 });
     this.pos = [m[3], m[7], m[11]];
     this.base = min(m[7], World.height(m[3], m[11], m[7])); // it may lie upside down
@@ -293,7 +293,7 @@ class Wreck {
     for (const l of this.levels) {
       const { m0, m, h0, h } = this.strain(l, by.p);
       if (!m || h >= (h0 * WRECK.needs * m) / m0) continue;
-      for (const b of l.over) if (this.lot[b.a] === -1 && hypot(b.p[0] - by.p[0], b.p[2] - by.p[2]) < WRECK.feels) b.h = 0;
+      for (const b of l.over) if (this.lot[b.a] === -1 && hyp(b.p[0] - by.p[0], b.p[2] - by.p[2]) < WRECK.feels) b.h = 0;
     }
     const seen = new Uint8Array(this.n),
       split = new Set();
@@ -644,7 +644,7 @@ class Wreck {
         const e = 0.05,
           sx = (this.floor(x + e, z) - this.floor(x - e, z)) / (2 * e),
           sz = (this.floor(x, z + e) - this.floor(x, z - e)) / (2 * e),
-          s = hypot(sx, sz),
+          s = hyp(sx, sz),
           G0 = World.height(x, z),
           side = g - y > WRECK.edge && y > G0 && s > 0.8 && (s > 2.5 || g > G0 + 0.03); // against the side of something, not on top of it. A bank is no side, and what is in the ground goes up
         let nx = side ? -sx : clamp(-sx, -1, 1),
@@ -732,7 +732,7 @@ class Wreck {
       if (l.lookT > 0.2) {
         const o = l.look || (l.look = [1e9, 0, 0, 0, 0, 0, 0]),
           turn = q[0] * o[3] + q[1] * o[4] + q[2] * o[5] + q[3] * o[6],
-          far = hypot(X[0] - o[0], X[1] - o[1], X[2] - o[2]) + 2 * l.r * sqrt(max(0, 1 - turn * turn));
+          far = hyp(X[0] - o[0], X[1] - o[1], X[2] - o[2]) + 2 * l.r * sqrt(max(0, 1 - turn * turn));
         l.still = far < (wet && !on ? 0.05 : 0.025) || l.t > 7 ? l.still + l.lookT : 0;
         for (let c = 0; c < 3; c++) o[c] = X[c];
         for (let c = 0; c < 4; c++) o[3 + c] = q[c];
@@ -749,8 +749,8 @@ class Wreck {
   // the pillars and walls that l may meet before it has gone half a metre
   walls(l) {
     const { x: X, near: o } = l;
-    if (o && o.all === World.solids && hypot(X[0] - o.x, X[2] - o.z) < 0.5) return o.list;
-    const list = World.blockers(X[0], X[2], 1).filter(s => hypot(s[0] - X[0], s[1] - X[2]) < s[2] + 0.7 && !this.own(s));
+    if (o && o.all === World.solids && hyp(X[0] - o.x, X[2] - o.z) < 0.5) return o.list;
+    const list = World.blockers(X[0], X[2], 1).filter(s => hyp(s[0] - X[0], s[1] - X[2]) < s[2] + 0.7 && !this.own(s));
     l.near = { all: World.solids, x: X[0], z: X[2], list };
     return list;
   }

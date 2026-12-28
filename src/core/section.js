@@ -171,7 +171,7 @@ const Section = {
       }
       const ox = P[s + 6] * U[0] + P[s + 7] * U[1] + P[s + 8] * U[2],
         oy = P[s + 6] * V[0] + P[s + 7] * V[1] + P[s + 8] * V[2],
-        l = hypot(ox, oy) || 1;
+        l = hyp(ox, oy) || 1;
       X[d + 6] = ox / l;
       X[d + 7] = oy / l;
       if ((X[d + 4] - X[d + 1]) * ox - (X[d + 3] - X[d]) * oy < 0) {
@@ -274,7 +274,7 @@ const Section = {
       mat[i] = this.matter(h, v);
       if (o.kin && !o.kin[h.an.dom[v]]) off[i] = 1;
       if (own[mat[i]]) some = true;
-      len[mat[i]] = (len[mat[i]] || 0) + hypot(X[i * 8 + 3] - X[i * 8], X[i * 8 + 4] - X[i * 8 + 1]);
+      len[mat[i]] = (len[mat[i]] || 0) + hyp(X[i * 8 + 3] - X[i * 8], X[i * 8 + 4] - X[i * 8 + 1]);
       S.isl[i] = isl[v];
       if (w !== undefined) same[i] = w;
       at.set(q, i);
@@ -359,8 +359,8 @@ const Section = {
             b = ((ring ? q + 1 : min(c - 1, q + 1)) % c) * 3,
             o = q * 3,
             // the nearer neighbour counts for more, so that where the edges are short little moves
-            la = hypot(P[o] - P[a], P[o + 1] - P[a + 1]) + 1e-5,
-            lb = hypot(P[o] - P[b], P[o + 1] - P[b + 1]) + 1e-5,
+            la = hyp(P[o] - P[a], P[o + 1] - P[a + 1]) + 1e-5,
+            lb = hyp(P[o] - P[b], P[o + 1] - P[b + 1]) + 1e-5,
             w = la / (la + lb),
             f = !ring && (q === 0 || q === c - 1) ? 0 : pass & 1 ? -0.34 : 0.62; // (out again a little each time, or a round limb would shrink)
           for (let e = 0; e < 3; e++) Q[o + e] = P[o + e] + (P[a + e] + (P[b + e] - P[a + e]) * w - P[o + e]) * f;
@@ -370,7 +370,7 @@ const Section = {
       for (let q = 0; q < c; q++) {
         const o = q * 3,
           d = [P[o] - O[o], P[o + 1] - O[o + 1], P[o + 2] - O[o + 2]],
-          l = hypot(d[0], d[1], d[2]),
+          l = hyp(d[0], d[1], d[2]),
           f = l > big ? big / l : 1;
         for (let e = 0; e < 3; e++) d[e] *= f;
         const mv = (t, e) => {
@@ -411,7 +411,7 @@ const Section = {
         let j = i,
           len = 0;
         for (; ; j = nx[j]) {
-          len += hypot(X[j * 8 + 3] - X[j * 8], X[j * 8 + 4] - X[j * 8 + 1]);
+          len += hyp(X[j * 8 + 3] - X[j * 8], X[j * 8 + 4] - X[j * 8 + 1]);
           if (nx[j] < 0) break;
         }
         O.push([len, i, j]);
@@ -468,7 +468,7 @@ const Section = {
         seen[t] = 1;
         s.push(t);
         const a = t * 8,
-          l = hypot(X[a + 3] - X[a], X[a + 4] - X[a + 1]) + 1e-7;
+          l = hyp(X[a + 3] - X[a], X[a + 4] - X[a + 1]) + 1e-7;
         len += l;
         cx += (X[a] + X[a + 3]) * 0.5 * l;
         cy += (X[a + 1] + X[a + 4]) * 0.5 * l;
@@ -486,7 +486,7 @@ const Section = {
         off += abs(X[a + 2] - cz) / s.length;
         if (br[s[q]] && (t === j || q < s.length - 1)) {
           gaps++;
-          miss += hypot(X[b] - X[a + 3], X[b + 1] - X[a + 4]);
+          miss += hyp(X[b] - X[a + 3], X[b + 1] - X[a + 4]);
         }
       }
       // miss: how much of it was not there; off: how far it strays from a plane
@@ -507,7 +507,7 @@ const Section = {
     for (const l of own) {
       if (!l.closed) continue;
       // of a limb it is the one that goes round its axis; of a trunk the largest. It lies in the plane of the cut, and most of it is there
-      const w = ((l.area * (o.whole ? 1 : 1 / (0.12 + pow(hypot(l.x, l.y) / 0.09, 2)))) / (1 + pow(l.off / 0.012, 2))) * pow(l.len / (l.len + l.miss), 1.5);
+      const w = ((l.area * (o.whole ? 1 : 1 / (0.12 + pow(hyp(l.x, l.y) / 0.09, 2)))) / (1 + pow(l.off / 0.012, 2))) * pow(l.len / (l.len + l.miss), 1.5);
       if (l.area > 1.6e-4 && w > bw) {
         bw = w;
         big = l;
@@ -551,7 +551,7 @@ const Section = {
     const r = Math.sqrt(abs(big.area) / PI),
       turns = (S.turns = S.outer === 'rope' && (is === 'hollow' || is === 'rope'));
     for (const l of own) {
-      const far = hypot(l.x - big.x, l.y - big.y),
+      const far = hyp(l.x - big.x, l.y - big.y),
         thick = (2 * abs(l.area)) / l.len; // rags are all edge: they have no inside to show
       if (l === big || (l.closed && (turns || l.isl === big.isl) && l.off < (turns ? 0.06 : 0.03) && abs(l.area) > max(2e-4, big.area * (turns ? 0.01 : 0.05)) && far < r * 3 && thick > 0.007 && (l.area > 0 || far < r * 1.2))) {
         S.loops.push(l);
@@ -618,7 +618,7 @@ const Section = {
     const add = (a, b, da, db, i) => {
       if (ne >= SEC_EDGE) return;
       const e = ne * 8,
-        l2 = hypot(b[0] - a[0], b[1] - a[1]);
+        l2 = hyp(b[0] - a[0], b[1] - a[1]);
       if (l2 < 1e-5) return;
       for (let c = 0; c < 3; c++) {
         F[e + c] = a[c];
@@ -648,7 +648,7 @@ const Section = {
             b = at(j + 1),
             dx = X[b] - X[a],
             dy = X[b + 1] - X[a + 1],
-            ll = hypot(dx, dy) || 1e-6;
+            ll = hyp(dx, dy) || 1e-6;
           let ok = !S.br[s[j - 1]] && !S.br[s[j]] && j - i < 40;
           for (let q = i + 1; ok && q <= j; q++) ok = abs((X[at(q)] - X[a]) * dy - (X[at(q) + 1] - X[a + 1]) * dx) / ll < tol && (X[at(q)] - X[a]) * dx + (X[at(q) + 1] - X[a + 1]) * dy > 0;
           if (!ok) K.push((i = j));
@@ -665,7 +665,7 @@ const Section = {
           a = [X[p * 8], X[p * 8 + 1], X[p * 8 + 2]],
           b = [X[q * 8 + 3], X[q * 8 + 4], X[q * 8 + 5]],
           c = [X[n_ * 8], X[n_ * 8 + 1], X[n_ * 8 + 2]],
-          gap = S.br[q] ? hypot(c[0] - b[0], c[1] - b[1]) : 0;
+          gap = S.br[q] ? hyp(c[0] - b[0], c[1] - b[1]) : 0;
         if (gap < 0.0015) add(a, c, S.dl[p * 2], S.dl[n_ * 2], p);
         else {
           add(a, b, S.dl[p * 2], S.dl[q * 2 + 1], p);
@@ -808,7 +808,7 @@ const Section = {
       const e = S.st,
         gx = this.din(S, q.x + e, q.y) - this.din(S, q.x - e, q.y),
         gy = this.din(S, q.x, q.y + e) - this.din(S, q.x, q.y - e),
-        l = hypot(gx, gy);
+        l = hyp(gx, gy);
       if (l < 1e-6) {
         q.x = lerp(q.x, S.mx, 0.3);
         q.y = lerp(q.y, S.my, 0.3);
@@ -852,7 +852,7 @@ const Section = {
       const ax = vnorm(vsub(b, a)),
         e = { x, y, r: lerp(q.ra, q.rb, t), ax: ax[2] < 0 ? vmul(ax, -1) : ax, k: q.spine ? 3 : q.rib ? 2 : abs(q.ra / q.rb - 1) > 0.2 && (q.ra > q.rb ? t < 0.6 : t > 0.4) ? 1 : 0, sd: r() };
       // one that lies along the cut would show its whole length
-      const flat = hypot(e.ax[0], e.ax[1]),
+      const flat = hyp(e.ax[0], e.ax[1]),
         up = e.k === 3 ? 0.92 : e.k === 2 ? 0.66 : 0.5;
       if (e.ax[2] < up) e.ax = vnorm([e.ax[0], e.ax[1], (flat * up) / Math.sqrt(1 - up * up)]);
       if (q.spine) spine = e;
@@ -863,10 +863,10 @@ const Section = {
       neck = (S.neck = flesh && !trunk && o.id === 'head' ? 1 : 0);
     // two joints of one limb meet here: one bone is enough
     bones.sort((a, b) => b.k - a.k || b.r - a.r);
-    for (let i = 0; i < bones.length; i++) for (let j = bones.length - 1; j > i; j--) if (hypot(bones[i].x - bones[j].x, bones[i].y - bones[j].y) < (bones[i].r + bones[j].r) * 0.85) bones.splice(j, 1);
+    for (let i = 0; i < bones.length; i++) for (let j = bones.length - 1; j > i; j--) if (hyp(bones[i].x - bones[j].x, bones[i].y - bones[j].y) < (bones[i].r + bones[j].r) * 0.85) bones.splice(j, 1);
     const bk = Skeleton.defs[h.foe && h.foe.kindName],
       w = im((bk && bk.back) || [0, 0, -1]),
-      wl = hypot(w[0], w[1]);
+      wl = hyp(w[0], w[1]);
     // a creature with bones in it has one here too, even if the rig says nothing of it. In a trunk that is the spine, and it runs down the back
     if (flesh && !(trunk ? spine : bones.some(b => b.k !== 2)) && rods.length && R_ > 0.012) {
       const e = { x: S.mx + r(-0.12, 0.12) * R_, y: S.my + r(-0.12, 0.12) * R_, r: clamp(R_ * (trunk ? 0.2 : neck ? 0.24 : 0.26), 0.004, 0.036), ax: [0, 0, 1], k: neck || trunk ? 3 : 0, sd: r() };
@@ -881,7 +881,7 @@ const Section = {
     S.back = [0, 0];
     if (spine) {
       // the side the spine is on is the back
-      const d = hypot(spine.x - S.mx, spine.y - S.my);
+      const d = hyp(spine.x - S.mx, spine.y - S.my);
       S.back = wl > 0.3 ? [w[0] / wl, w[1] / wl] : d > 0.005 ? [(spine.x - S.mx) / d, (spine.y - S.my) / d] : [0, -1];
       if (neck) spine.r = min(spine.r, S.deep * 0.42);
     }
@@ -889,7 +889,7 @@ const Section = {
     S.bones = bones.filter(b => {
       const lim = b.k === 3 ? S.deep * 0.45 : b.k === 2 ? S.deep * 0.3 : S.deep * 0.5;
       b.r = min(b.r, lim);
-      for (const l of S.shown) if (b.k === 2 && hypot(l.x - b.x, l.y - b.y) < b.r * 2.5) return false; // that rib is there to be seen already
+      for (const l of S.shown) if (b.k === 2 && hyp(l.x - b.x, l.y - b.y) < b.r * 2.5) return false; // that rib is there to be seen already
       return b.r > 0.0015 && this.tuck(S, b, b.k === 2 ? b.r + lay + 0.002 : min(S.deep * 0.97, b.r * (b.k === 3 ? 1.7 : 1.25) + lay));
     });
     if (S.bones.length > 40) S.bones.length = 40;
@@ -915,7 +915,7 @@ const Section = {
         d = this.din(S, x, y);
       if (d <= 0 || !ok(x, y, d)) continue;
       let q = min(d * 1.7, S.R);
-      for (const p of L) q = min(q, hypot(p.x - x, p.y - y) - (p.r || 0) * 0.8 - w);
+      for (const p of L) q = min(q, hyp(p.x - x, p.y - y) - (p.r || 0) * 0.8 - w);
       if (q > bd) {
         bd = q;
         b = { x, y, d, gap: q };
@@ -945,7 +945,7 @@ const Section = {
       L = K.map(b => ({ x: b.x, y: b.y, r: b.r * 1.15 })),
       pull = clamp(R_ * 0.11, 0.0012, 0.0085) * (1 + S.tear * 1.2);
     for (let i = 0; i < cnt; i++) {
-      const p = this.far(S, L, (x, y, d) => d > in_ + R_ * 0.12 && !K.some(b => hypot(b.x - x, b.y - y) < b.r * 1.25), 26);
+      const p = this.far(S, L, (x, y, d) => d > in_ + R_ * 0.12 && !K.some(b => hyp(b.x - x, b.y - y) < b.r * 1.25), 26);
       if (!p) break;
       const a = atan2(p.y - S.my, p.x - S.mx) + PI / 2 + r(-0.6, 0.6);
       // the outer ones have further to draw back than those that hold on to the bone
@@ -954,7 +954,7 @@ const Section = {
     }
     // vessels keep together, beside the bone and between the bundles
     const b0 = K[0] || { x: S.mx, y: S.my, r: R_ * 0.1 },
-      ok = (x, y, d) => d > in_ + R_ * 0.18 && !K.some(b => hypot(b.x - x, b.y - y) < b.r * 1.3 + R_ * 0.07),
+      ok = (x, y, d) => d > in_ + R_ * 0.18 && !K.some(b => hyp(b.x - x, b.y - y) < b.r * 1.3 + R_ * 0.07),
       put = (x, y, q, ty, m = 1) => S.vessels.push({ x, y, r: q * m, ty, sd: r(0.02, 0.98) }),
       vr = clamp(R_ * 0.05, 0.0011, 0.0036);
     for (let i = 0; i < (R_ > 0.02 ? (R_ > 0.055 ? 3 : 2) : 1); i++) {
@@ -966,7 +966,7 @@ const Section = {
           x = b0.x + cos(a) * q,
           y = b0.y + sin(a) * q;
         if (!ok(x, y, this.din(S, x, y))) continue;
-        const s = -this.border(S, x, y) * 3 + min(...S.vessels.map(v => hypot(v.x - x, v.y - y)), R_) * 0.6;
+        const s = -this.border(S, x, y) * 3 + min(...S.vessels.map(v => hyp(v.x - x, v.y - y)), R_) * 0.6;
         if (s > bs) (bs = s), (best = [x, y, a]);
       }
       if (!best) break;
@@ -1035,7 +1035,7 @@ const Section = {
       }
     }
     this.bid = id;
-    return f2 > 999 ? 1 : (f2 - f1) / max(hypot(bx - ax, by - ay), 1e-3);
+    return f2 > 999 ? 1 : (f2 - f1) / max(hyp(bx - ax, by - ay), 1e-3);
   },
   trunk(S, spine, ribs) {
     const r = S.rnd,
@@ -1050,7 +1050,7 @@ const Section = {
       const a = e * 8,
         dx = F[a + 3] - F[a],
         dy = F[a + 4] - F[a + 1],
-        l = hypot(dx, dy);
+        l = hyp(dx, dy);
       acc += l;
       if (acc < gap || l < 1e-5) continue;
       acc = 0;
@@ -1146,14 +1146,14 @@ const Section = {
       const a = e * 8,
         dx = F[a + 3] - F[a],
         dy = F[a + 4] - F[a + 1],
-        l = hypot(dx, dy);
+        l = hyp(dx, dy);
       for (let t = 0; t < l; t += 0.002) {
         acc += 0.002;
         if (acc < q * 2) continue;
         acc = 0;
         const x = F[a] + (dx * t) / l - (dy / l) * q,
           y = F[a + 1] + (dy * t) / l + (dx / l) * q;
-        if (this.din(S, x, y) < q * 0.7 || S.bundles.some(b => hypot(b.x - x, b.y - y) < q * 1.5)) continue;
+        if (this.din(S, x, y) < q * 0.7 || S.bundles.some(b => hyp(b.x - x, b.y - y) < q * 1.5)) continue;
         S.bundles.push({ x, y, size: q * r(0.94, 1.06), a: r(TAU), long: 1, tint: r(), back: 0, grain: 1, turn: r() });
       }
     }
@@ -1221,7 +1221,7 @@ const Section = {
           if (d > S.T) q = 5;
         }
         for (const b of S.bones) {
-          const l = hypot(x - b.x, y - b.y);
+          const l = hyp(x - b.x, y - b.y);
           if (l < b.r * 1.1) {
             f = lerp(f, 0, 0.8);
             q = 6;
@@ -1249,7 +1249,7 @@ const Section = {
       vel = o.v ? h.turnBind(o.bone || 0, o.v) : [S.rnd(-1, 1), S.rnd(-1, 1), S.rnd(-1, 1)];
     let tx = vdot(vel, S.U),
       ty = vdot(vel, S.V);
-    const tl = hypot(tx, ty) || 1;
+    const tl = hyp(tx, ty) || 1;
     tx /= tl;
     ty /= tl;
     const e3 = (r, i, v, w) => put(r, i, v[0], v[1], v[2], w || 0);
@@ -1557,7 +1557,7 @@ const Section = {
         b = w * 8;
       let ox = X[a + 6] + X[b + 6],
         oy = X[a + 7] + X[b + 7];
-      const lo = hypot(ox, oy) || 1;
+      const lo = hyp(ox, oy) || 1;
       ox /= lo;
       oy /= lo;
       const O = vadd(vmul(U, ox), vmul(V, oy)),
@@ -1586,7 +1586,7 @@ const Section = {
         b = s[(i + 1) % m],
         joined = i > 0 ? !S.br[p] : l.closed && !S.br[p],
         q0 = was && joined ? was : ring(a, joined ? p : a, 0);
-      along += hypot(X[a * 8 + 3] - X[a * 8], X[a * 8 + 4] - X[a * 8 + 1]);
+      along += hyp(X[a * 8 + 3] - X[a * 8], X[a * 8 + 4] - X[a * 8 + 1]);
       const q1 = i === m - 1 && l.closed && !S.br[a] && first && along % 2 < 0.0001 ? first : ring(a, i < m - 1 || l.closed ? (S.br[a] ? a : b) : a, 1);
       if (!first && !(l.closed && S.br[p])) first = q0;
       for (let r = 0; r < 3; r++) {
@@ -1635,7 +1635,7 @@ const Section = {
           return q;
         },
         q0 = joined && was ? was : row(0);
-      along += hypot(X[a * 8 + 3] - X[a * 8], X[a * 8 + 4] - X[a * 8 + 1]);
+      along += hyp(X[a * 8 + 3] - X[a * 8], X[a * 8 + 4] - X[a * 8 + 1]);
       const q1 = row(1);
       for (let r = 0; r < 2; r++) {
         M.tri(q0[r], q1[r], q1[r + 1]);

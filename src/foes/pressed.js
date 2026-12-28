@@ -35,7 +35,7 @@ const Pressed = {
       const p = P[i];
       if (!p) continue;
       let k = F.k[i];
-      if (k === undefined) k = F.k[i] = 1 - smooth(F.r * 0.8, F.r * 1.2, hypot(p[0] - F.x, p[2] - F.z));
+      if (k === undefined) k = F.k[i] = 1 - smooth(F.r * 0.8, F.r * 1.2, hyp(p[0] - F.x, p[2] - F.z));
       const g = World.height(p[0], p[2]),
         h = max(0, p[1] - g),
         low = min(0.45, this.LEFT / (h + 0.06));
@@ -75,7 +75,7 @@ const Pressed = {
     }
     // it goes out all round, low and fast, more to one side than to the other: a body does not lie in the middle
     const c = f.core(),
-      off = hypot(c[0] - x, c[2] - z),
+      off = hyp(c[0] - x, c[2] - z),
       a0 = off > 0.05 ? atan2(c[0] - x, c[2] - z) : rnd(TAU),
       N = R.q === 0 ? 8 : 12;
     for (let i = 0; i < N; i++) {
@@ -114,7 +114,7 @@ const Pressed = {
     }
     // the bones that took it are broken open where they lie
     const L = [];
-    for (let i = 1; i < P.length; i++) if (P[i]) L.push([hypot(P[i][0] - x, P[i][2] - z), i]);
+    for (let i = 1; i < P.length; i++) if (P[i]) L.push([hyp(P[i][0] - x, P[i][2] - z), i]);
     L.sort((a, b) => a[0] - b[0]);
     let n = 0;
     for (const [e, i] of L) {
@@ -127,7 +127,7 @@ const Pressed = {
       for (const q of d.parts || []) {
         const b = q.bone !== undefined && P[q.bone];
         if (!b || f.lost[q.id] || off_ > 2) continue;
-        const e = hypot(b[0] - x, b[2] - z);
+        const e = hyp(b[0] - x, b[2] - z);
         if (e < r * 0.72 || e > r * 1.7 || random() > 0.85) continue;
         const v = vnorm([b[0] - x, 0.35, b[2] - z]);
         if (Wounds.sever(f, q.id, { dir: v, force: rnd(0.45, 0.9) })) off_++;

@@ -211,7 +211,7 @@ function* terrainMesh(lat, ao, T) {
   // small squares where people walk and where the land bends sharply
   const fine = (i, j) => {
     const c = (j + 1) * w + i + 1;
-    if (D[c] < 5.5) return true;
+    if (D[c] < 5.5 && !lat.own) return true; // open land is only as fine as it is rough
     const a = h[j * w + i],
       b = h[j * w + i + 2],
       e = h[(j + 2) * w + i],

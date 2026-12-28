@@ -461,7 +461,7 @@ class Walker extends Creature {
   // it has lost a leg, or has no more strength to stand: it comes on over the ground
   creep(P, dt) {
     const G = GROUPS,
-      sp = hypot(this.v[0], this.v[1]);
+      sp = hyp(this.v[0], this.v[1]);
     this.cr = ((this.cr || 0) + dt * (0.18 + 1.05 * sp)) % 1;
     P.set(this.B);
     P[G.body.o] = 80 * D2R;
@@ -607,7 +607,7 @@ class Walker extends Creature {
   losesFloor() {
     this.airs = null;
     if (this.fall.on) return true;
-    const v = [(this.v[0] + this.push[0]) * 0.8, 0, (this.v[1] + this.push[1]) * 0.8], l = hypot(v[0], v[2]);
+    const v = [(this.v[0] + this.push[0]) * 0.8, 0, (this.v[1] + this.push[1]) * 0.8], l = hyp(v[0], v[2]);
     if (this.dead) this.drop0(null, 0, { tone: 0.2, fade: 3 });
     else if (!this.fell({ dir: l > 0.2 ? [v[0] / l, 0, v[2] / l] : dirY(this.yaw), p: this.core() }, 0)) return false;
     this.fall.hurl(v, 0.6);
@@ -911,7 +911,7 @@ class Walker extends Creature {
     }
     // how fast it is really going, whatever is moving it
     const was = this.was || (this.was = this.pos.slice()),
-      far = hypot(this.pos[0] - was[0], this.pos[2] - was[2]) > 1 || dt < 1e-4;
+      far = hyp(this.pos[0] - was[0], this.pos[2] - was[2]) > 1 || dt < 1e-4;
     this.rv[0] = far ? 0 : damp(this.rv[0], (this.pos[0] - was[0]) / dt, 24, dt);
     this.rv[1] = far ? 0 : damp(this.rv[1], (this.pos[2] - was[2]) / dt, 24, dt);
     vcopy(was, this.pos);
@@ -931,7 +931,7 @@ class Walker extends Creature {
       vz = hauled ? 0 : this.rv[1],
       lx = c * vx - s * vz,
       lz = s * vx + c * vz,
-      sp = hypot(vx, vz);
+      sp = hyp(vx, vz);
     if (m) {
       m.eval(this.ct, P);
       if (m.hit) this.suit(P, m);

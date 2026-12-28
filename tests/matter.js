@@ -63,7 +63,7 @@ for (const t of Object.values(TREAD)) check(MATTER[Snd.madeOf(Object.keys(TREAD)
 for (const id of ['shoal', 'parish', 'kelp', 'vents']) {
   check(await G.travel(id, { land: true, seed: 112 }), 'no way to ' + id);
   await App.follow;
-  for (let i = 0; i < 20 && World.jobs.size; i++) await E.go(0.25);
+  for (let i = 0; i < 160 && World.jobs.size; i++) await E.go(0.25);
   const c = {};
   for (const L of World.live.values())
     for (const s of L.r.solids) {
@@ -77,6 +77,7 @@ check(/leather/.test(report.kelp) && /iron/.test(report.vents) && /wood/.test(re
 // ───── a stroke against each of them
 for (const f of G.foes.slice()) G.removeFoe(f);
 World.surface = () => 'stone';
+World.gather = () => {}; // open country goes on arriving for a while; nothing but the one thing shall stand here
 const solids = World.solids,
   floor = World.height(p.pos[0], p.pos[2]);
 for (const m of Object.keys(SOLID)) {

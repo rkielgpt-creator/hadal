@@ -115,7 +115,7 @@
     held('music of a fight that is over', free && !G.bossF && /^(hermit|boss2?|ebb|sisters|tamsin)$/.test(Snd.track || ''), 12, Snd.track || '');
     held('seen through', free && !G.cine && !G.rc && (p.body.a.sheer || 0) > 0.55, 1.2, p.lock ? 'fight' : 'walk', 'sheer ' + (p.body.a.sheer || 0).toFixed(2));
     // ───── words
-    const pr = G.useA || ''; if (pr !== W.prompt) { (W.flick = (W.flick || []).filter(t => G.time - t < 2)).push(G.time); if (W.flick.length > 5) say('the prompt flickers', pr || W.prompt || '', W.flick.length + ' in 2 s', W.flick.length); W.prompt = pr; }
+    const pr = G.useA || ''; if (pr !== W.prompt) { (W.flick = (W.flick || []).filter(q => G.time - q[0] < 2)).push([G.time, `${pr || '-'} ${p.state}${G.combat ? ' fight' : ''}${Layer.top ? ' layer' : ''}${G.cut ? ' cut' : ''}`]); if (W.flick.length > 5) say('the prompt flickers', pr || W.prompt || '', W.flick.map(q => q[1]).join(', '), W.flick.length); W.prompt = pr; }
     const hn = UI.hintNow || ''; if (hn !== W.hint) { (W.hf = (W.hf || []).filter(t => G.time - t < 3)).push(G.time); if (W.hf.length > 7) say('the lesson flickers', hn || W.hint || '', W.hf.length + ' in 3 s'); W.hint = hn; }
     if (UI.notices && UI.notices.length > 4) say('notices pile up', String(UI.notices.length), UI.notices.map(n => n.title).join(', '), UI.notices.length);
     // ───── what only grows

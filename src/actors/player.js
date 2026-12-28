@@ -463,7 +463,7 @@ class Player {
       this.stT = 0.25;
       if (this.st <= 0) this.st = -10;
     }
-    const s = hypot(this.v[0], this.v[1]);
+    const s = hyp(this.v[0], this.v[1]);
     // turning round at a run: plant, let the weight go past, come out of it the other way
     if (free && want > 2.5 && s > 3.4 && this.piv <= 0 && abs(wrapA(atan2(this.v[0], this.v[1]) - this.dir)) > 1.95) {
       this.piv = lerp(0.13, 0.2, smooth(3.4, 6, s));
@@ -493,7 +493,7 @@ class Player {
       if (o > 0) {
         tx -= e.n[0] * o;
         tz -= e.n[1] * o;
-        want = hypot(tx, tz);
+        want = hyp(tx, tz);
         k = max(k, 14);
       }
     }
@@ -518,7 +518,7 @@ class Player {
       const r = lk && !sprint ? 12 : lerp(10.5, 6.5, smooth(3, 6, s)) * (this.piv > 0 ? 1.7 : 1);
       this.turnTo(face, r, dt);
     }
-    this.sp = hypot(this.v[0], this.v[1]);
+    this.sp = hyp(this.v[0], this.v[1]);
   }
   // comes round like something with weight: a frame or two to get going, a top speed (cap, radians a second), no jump at the start
   turnTo(y, r, dt, cap = 17) {

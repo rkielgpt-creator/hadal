@@ -91,7 +91,7 @@ const Skeleton = {
         z = an.pos[o + 2] - a[2],
         t = (x * d[0] + y * d[1] + z * d[2]) / l2;
       if (t < 0.2 || t > 0.8) continue;
-      R.push(hypot(x - d[0] * t, y - d[1] * t, z - d[2] * t));
+      R.push(hyp(x - d[0] * t, y - d[1] * t, z - d[2] * t));
     }
     if (R.length < 6) return 0;
     R.sort((x, y) => x - y);
@@ -131,7 +131,7 @@ const Skeleton = {
       const c = vsub([an.pos[o], an.pos[o + 1], an.pos[o + 2]], at(y).p),
         x = vdot(c, sd),
         z = vdot(c, bk);
-      bin[clamp((y * H) | 0, 0, H - 1) * N + (((atan2(x, z) / TAU + 1) * N + 0.5) | 0) % N].push(hypot(x, z));
+      bin[clamp((y * H) | 0, 0, H - 1) * N + (((atan2(x, z) / TAU + 1) * N + 0.5) | 0) % N].push(hyp(x, z));
     }
     let all = 0,
       n = 0;

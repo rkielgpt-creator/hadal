@@ -110,7 +110,7 @@ class Paws {
     const v = vsub(K.P[c], K.P[h]),
       far0 = vlen(v),
       up = clamp(b[c][1] + front - b[h][1] - rear, -0.97 * far0, 0.97 * far0),
-      flat = max(1e-4, hypot(v[0], v[2])),
+      flat = max(1e-4, hyp(v[0], v[2])),
       out = sqrt(far0 * far0 - up * up) / flat;
     K.R[h] = qmul(qfromTo(vmul(v, 1 / far0), [(v[0] * out) / far0, up / far0, (v[2] * out) / far0]), K.R[h]);
     K.fk(l, c + 1);
@@ -126,7 +126,7 @@ class Paws {
         if (!f[i].on) continue;
         const o = vadd(J, qrot(T, vsub(b[L[1]], j))),
           r = this.long[i] * 0.95,
-          far = hypot(o[0] - p[0], o[2] - p[2]);
+          far = hyp(o[0] - p[0], o[2] - p[2]);
         d = max(d, o[1] - p[1] - b[L[4]][1] - sqrt(max(0.02, r * r - far * far)));
       }
       S[q] = clamp(S[q] + d * e, 0, 0.16);

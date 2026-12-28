@@ -217,7 +217,7 @@ class Gleaner extends Beast {
     B[at('tilt', 1)] += 0.06 * S.n(5, 0.3) - 0.05 * S.side;
     if (this.roused) {
       // one bunch of hands is held out to you, and is never quite still. Going any distance, or far from you, it needs them all to walk on
-      const far = max(smooth(4.2, 5.6, this.mind.d === undefined ? this.dist() : this.mind.d), smooth(1.3, 2.1, hypot(this.v[0], this.v[1]))),
+      const far = max(smooth(4.2, 5.6, this.mind.d === undefined ? this.dist() : this.mind.d), smooth(1.3, 2.1, hyp(this.v[0], this.v[1]))),
         R = at('R');
       B[at('kR')] *= 1 - far;
       B[R] += 0.12 * S.n(8, 0.8);
@@ -269,7 +269,7 @@ class Gleaner extends Beast {
       this.creak -= dt;
       if (this.creak < 0) {
         this.creak = rnd(3, 7);
-        Snd.play(this.rest === 'hung' ? 'gleanerHum' : hypot(this.v[0], this.v[1]) > 0.5 ? 'gleanerDrag' : 'gleanerIdle', { p: this.pos, v: 0.7 });
+        Snd.play(this.rest === 'hung' ? 'gleanerHum' : hyp(this.v[0], this.v[1]) > 0.5 ? 'gleanerDrag' : 'gleanerIdle', { p: this.pos, v: 0.7 });
         this.drips(rnd(1, 4));
       }
     }
@@ -325,7 +325,7 @@ class Gleaner extends Beast {
           x = p.pos[0] + p.v[0] * t * 0.75,
           z = p.pos[2] + p.v[1] * t * 0.75,
           a = clamp(wrapA(atan2(x - this.pos[0], z - this.pos[2]) - this.yaw), -0.5, 0.5) + this.yaw,
-          r = clamp(hypot(x - this.pos[0], z - this.pos[2]), 1.7, 6.6),
+          r = clamp(hyp(x - this.pos[0], z - this.pos[2]), 1.7, 6.6),
           at = [this.pos[0] + sin(a) * r, 0, this.pos[2] + cos(a) * r];
         at[1] = World.height(at[0], at[2]);
         if (this.net.throwTo(at)) Snd.play('gleanerNetSwing', { p: this.pos });

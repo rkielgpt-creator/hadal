@@ -62,7 +62,7 @@ class Site {
       }
     this.shape(c);
     this.sides(c);
-    if (n.way) this.line(Realm.line(n), n.way);
+    if (n.way && n.form === undefined) this.line(Realm.line(n), n.way); // a place in a country has no road of its own
     this.tune = [gmix(n.seed, 5) % 977, gmix(n.seed, 6) % 977];
   }
   // room space to world

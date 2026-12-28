@@ -264,7 +264,7 @@ class Penitent extends Beast {
       h = this.home,
       x = this.pos[0] - h.x,
       z = this.pos[2] - h.z,
-      d = hypot(x, z);
+      d = hyp(x, z);
     this.lap -= dt;
     if (this.lap < 0) {
       this.rest = !this.rest;
@@ -504,7 +504,7 @@ class Penitent extends Beast {
   standing(B, dt) {
     const S = this.sway,
       at = (k, i = 0) => PEN.at(k, i),
-      v = hypot(this.v[0], this.v[1]);
+      v = hyp(this.v[0], this.v[1]);
     B[at('hip')] += 0.035 * S.side;
     B[at('hip', 1)] += 0.008 * S.b - 0.012 * abs(S.side);
     B[at('hipR', 2)] -= 0.05 * S.side;

@@ -65,7 +65,7 @@ class Stilts {
   shove(vx, vz, foot, kx = 0, kz = 0) {
     this.v[0] += vx;
     this.v[1] += vz;
-    this.trip = max(this.trip, 0.5 + hypot(vx, vz) * 0.9);
+    this.trip = max(this.trip, 0.5 + hyp(vx, vz) * 0.9);
     if (foot >= 0) {
       const f = this.f[foot];
       f.jolt = 1;
@@ -92,7 +92,7 @@ class Stilts {
     f.up = f.out = 0;
     f.p[1] = this.ground(f.p[0], f.p[2]);
     this.steps++;
-    this.o.onStep(i, f, sat(0.45 + this.wild + hypot(this.v[0], this.v[1]) * 0.25));
+    this.o.onStep(i, f, sat(0.45 + this.wild + hyp(this.v[0], this.v[1]) * 0.25));
   }
   // seconds a step takes at speed s: slow and doubtful in place, quicker as it goes
   beat(s) {
@@ -103,7 +103,7 @@ class Stilts {
     const u = f.u,
       e = u * u * (3 - 2 * u),
       e2 = e * 0.7 + u * 0.3,
-      d = hypot(tx - f.from[0], tz - f.from[2]);
+      d = hyp(tx - f.from[0], tz - f.from[2]);
     f.p[0] = lerp(f.from[0], tx, e2);
     f.p[2] = lerp(f.from[2], tz, e2);
     f.p[1] = lerp(f.from[1], this.ground(tx, tz), e2);
@@ -140,7 +140,7 @@ class Stilts {
       B = this.f[1 - this.sup];
     this.vd[0] = damp(this.vd[0], vx, 2.6, dt);
     this.vd[1] = damp(this.vd[1], vz, 2.6, dt);
-    if (hypot(vx, vz) < 0.1) {
+    if (hyp(vx, vz) < 0.1) {
       // told to stay: it stays about here
       this.vd[0] += clamp((this.spot[0] - this.c[0]) * 0.5, -0.4, 0.4) * dt * 2.6;
       this.vd[1] += clamp((this.spot[1] - this.c[1]) * 0.5, -0.4, 0.4) * dt * 2.6;
@@ -148,7 +148,7 @@ class Stilts {
       this.spot[0] = this.c[0] + this.v[0] * 0.5;
       this.spot[1] = this.c[1] + this.v[1] * 0.5;
     }
-    const sp = hypot(this.vd[0], this.vd[1]),
+    const sp = hyp(this.vd[0], this.vd[1]),
       wide = o.width * (1 + 0.25 * smooth(1, 2.2, sp)),
       e0 = exp(-om * this.t),
       E1 = exp(om * this.T),
@@ -157,7 +157,7 @@ class Stilts {
       // how far from the walk it meant to be doing it has been thrown
       dx = (this.c[0] + this.v[0] / om - A.p[0]) * e0 - (this.vd[0] * b0 + c * l0),
       dz = (this.c[1] + this.v[1] / om - A.p[2]) * e0 - (this.vd[1] * b0 - s * l0),
-      hurry = this.t < 0.05 ? this.hurry * 0.5 : smooth(0.1, 0.34, hypot(dx, dz)),
+      hurry = this.t < 0.05 ? this.hurry * 0.5 : smooth(0.1, 0.34, hyp(dx, dz)),
       T = max(0.36, this.T * (1 - 0.5 * hurry)),
       dbl = min(0.15, T * 0.2) * (1 - hurry * 0.7);
     this.hurry = hurry;
@@ -194,7 +194,7 @@ class Stilts {
     // nor reach further than they are long
     const bx = this.c[0] + this.v[0] * left,
       bz = this.c[1] + this.v[1] * left,
-      d = hypot(tx - bx, tz - bz);
+      d = hyp(tx - bx, tz - bz);
     this.wild = damp(this.wild, smooth(0.62, o.reach, d), 9, dt);
     if (d > o.reach) {
       tx = bx + ((tx - bx) / d) * o.reach;
@@ -254,7 +254,7 @@ class Stilts {
     for (let i = 0; i < 2; i++) {
       const f = this.f[i],
         h = homes[i],
-        e = hypot(h[0] - f.p[0], h[1] - f.p[2]);
+        e = hyp(h[0] - f.p[0], h[1] - f.p[2]);
       if (h[3] > 0.02 || f.own) {
         if (h[3] > 0.02) {
           f.on = false;
@@ -278,12 +278,12 @@ class Stilts {
       } else if ((e > 0.13 || abs(wrapA(h[2] - f.yaw)) > 0.4) && on === 2) {
         settled = false;
         const g = this.f[1 - i],
-          e2 = hypot(homes[1 - i][0] - g.p[0], homes[1 - i][1] - g.p[2]);
+          e2 = hyp(homes[1 - i][0] - g.p[0], homes[1 - i][1] - g.p[2]);
         if (e >= e2 || e2 < 0.13) this.lift(f, clamp(0.26 + e * 0.22, 0.28, 0.5));
         break;
       }
     }
-    const far = hypot(x0 - px, x1 - pz);
+    const far = hyp(x0 - px, x1 - pz);
     this.wild = damp(this.wild, smooth(0.3, 0.8, far), 8, dt);
     // with the crutch well planted it may stand as wide as it likes. Knock it then, and there is nothing under it
     this.lost = far > 1.25 && k < 0.6 ? this.lost + dt : max(0, this.lost - dt);
@@ -306,7 +306,7 @@ class Stilts {
       b = this.f[1],
       x = this.c[0] + this.v[0] / this.o.om,
       z = this.c[1] + this.v[1] / this.o.om;
-    if (a.on && b.on) this.sup = hypot(x - a.p[0], z - a.p[2]) < hypot(x - b.p[0], z - b.p[2]) ? 0 : 1;
+    if (a.on && b.on) this.sup = hyp(x - a.p[0], z - a.p[2]) < hyp(x - b.p[0], z - b.p[2]) ? 0 : 1;
     else this.sup = a.on ? 0 : 1;
     // it leans over the foot that stays before the other comes up
     const A = this.f[this.sup],

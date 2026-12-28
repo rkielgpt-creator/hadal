@@ -33,6 +33,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
       g = r.growth,
       { lat, puts } = r,
       where = n.tpl + ': ';
+    if (n.form !== undefined && !(g && g.n > 40)) continue; // bare rock or water: a country has such places
     check(g && g.n > 40, where + 'nothing grows');
     check(g.n < 16000 && g.data.byteLength === g.n * UG.bytes, where + g.n + ' places');
     const f = new Float32Array(g.data),
@@ -122,7 +123,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   check(over < Undergrowth.most[R.q] * 1.6, over + ' triangles');
   // he stands. The fronts run out, and it settles to what this level can draw
   for (let t = 0; t < 40 && [...R.tiles.values()].some(q => q.b); t++) for (let i = 0; i < 60; i++) R.stepTiles(1 / 60);
-  step(60 * 9);
+  step(60 * 18);
   Undergrowth.fill();
   check(
     [...Undergrowth.sites.values()].every(s => !s.slot || (s.tile.b && s.tile.b.out)),

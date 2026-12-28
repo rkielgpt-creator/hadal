@@ -69,7 +69,7 @@ class Foe {
       if (f !== this && !f.dead && !f.dormant && abs(f.pos[1] - this.pos[1]) < 2.4) {
         const dx = x - f.pos[0],
           dz = z - f.pos[2],
-          d = hypot(dx, dz),
+          d = hyp(dx, dz),
           m = f.r + this.r;
         if (d < m && d > 1e-4) {
           const k = min(m - d, 2.5 * dt) / d; // eased apart, never snapped
@@ -88,7 +88,7 @@ class Foe {
     if (!p.climb || p.dead || abs(p.pos[1] - this.pos[1] - 1) > 1.8) return [x, z];
     const dx = x - p.pos[0],
       dz = z - p.pos[2],
-      d = hypot(dx, dz),
+      d = hyp(dx, dz),
       m = p.r + this.r;
     if (d >= m || d < 1e-4) return [x, z];
     const k = min(m - d, 5 * dt) / d;

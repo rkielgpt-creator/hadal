@@ -49,6 +49,8 @@ class Exit {
 const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, penitent: 3, fencer: 3, hollow: 4, hermit: 4 };
 // Creatures invented after people had saved worlds. They never touch the draws that lay out a room (see foes()): add every new ordinary creature here.
 const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1, penitent: 1, fencer: 1 };
+// who can be met on a narrow floor high up, and how gladly
+const ALOFT = { chorister: 1.6, hollow: 1.2, fencer: 1, hound: 0.4, penitent: 0.5 };
 class RoomCtx {
   constructor(realm, n) {
     this.realm = realm;
@@ -117,6 +119,21 @@ class RoomCtx {
       e = this.R0.weigh(l, e => (e.every && this.used[e.m] !== undefined && n - this.used[e.m] < e.every ? 0 : e.weight));
     if (e) this.used[e.m] = n;
     return e || (l.length ? this.R0.pick(l) : null);
+  }
+
+  // how the land lies round a place in a country: the heading in which it falls away most and by how much, and the one in which it rises
+  lie() {
+    if (this.lay) return this.lay;
+    const n = this.node, M = this.realm, out = { low: PI / 2, drop: 0, high: -PI / 2, rise: 0 };
+    if (n.form !== undefined) {
+      const R = n.r + 6, P = M.terra.patch(n.x - R, n.z - R, n.x + R, n.z + R, M.forms[n.form]);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU, w = a + n.yaw, h = d => P.land(n.x + sin(w) * (n.r + d), n.z + cos(w) * (n.r + d)) - n.y, lo = min(h(2.5), h(5)), hi = max(h(2.5), h(5));
+        if (-lo > out.drop) (out.drop = -lo), (out.low = wrapA(a));
+        if (hi > out.rise) (out.rise = hi), (out.high = wrapA(a));
+      }
+    }
+    return (this.lay = out);
   }
 
   // ───── ground
@@ -388,11 +405,17 @@ class RoomCtx {
     }
     return foes;
   }
+  // one of them up there, if the budget runs to it: on the floor nearest below `at`
+  aloft(x, z, radius, at) {
+    const table = this.realm.def.foes || {}, left = this.budget, R = new Chance(gmix(this.node.seed, 91 + this.foes_.length)),
+      id = left > 0.4 && R.weigh(Object.keys(table).filter(k => ALOFT[k]), k => ((ENCOUNTER_COST[k] || 1) <= left + 0.5 ? table[k] * ALOFT[k] : 0));
+    if (id) this.foe(id, x + R.rnd(-radius, radius), z + R.rnd(-radius, radius), { drawn: true, at });
+  }
   item(id, x, z, o = {}) {
     this.items.push({ id, x, z, ...o });
   }
-  nacre(amount, x, z) {
-    this.items.push({ id: 'nacre', amount, x, z });
+  nacre(amount, x, z, o = {}) {
+    this.items.push({ id: 'nacre', amount, x, z, ...o });
   }
   // o.at in all of these: the floor nearest below that height above the room's level, instead of the land
   beacon(x, z, yaw = 0, o = {}) {
