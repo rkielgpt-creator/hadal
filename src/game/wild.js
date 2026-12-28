@@ -337,7 +337,7 @@ const Wild = {
   },
   // ───── caught
   near(j, p) {
-    return !j.gone && (j.state === 'swim' || j.state === 'rise') && j.open > 0.6 && dist2(j.p, p.pos) < WILD.reach && j.p[1] - p.pos[1] < 2.3;
+    return !j.gone && (j.state === 'swim' || j.state === 'rise') && j.open > 0.6 && dist2(j.p, p.pos) < WILD.reach && abs(j.p[1] - p.pos[1]) < 2.3;
   },
   take(j) {
     const p = G.player;

@@ -2327,7 +2327,7 @@ class Mourner extends Beast {
       A[w.i + 2] = w.r;
       A[w.i + 3] = 1.2 * max(0, 1 - w.r / 9);
       const d = hypot(p.pos[0] - w.x, p.pos[2] - w.z);
-      if (!w.hit && !p.dead && abs(d - w.r) < 0.4 && w.r < 7.5) {
+      if (!w.hit && !p.dead && abs(d - w.r) < 0.4 && w.r < 7.5 && abs(p.pos[1] - this.pos[1]) < 1.7) {
         w.hit = 1;
         p.takeHit({ dmg: 16, kind: 'heavy', foe: this, parry: false, from: [w.x, 0, w.z] });
       }

@@ -495,7 +495,8 @@ Object.assign(R, {
     if (this.frame < this.glowNext) return;
     this.glowNext = this.frame + 12;
     const x0 = round(focus[0] / 4) * 4 - W / 2,
-      y0 = round(focus[1] / 2) * 2 - 3,
+      // where he stands high, the box reaches further down: the lamps below him go on burning on their ground
+      y0 = round((focus[1] - (typeof World === 'undefined' ? 0 : clamp(focus[1] - World.land(focus[0], focus[2]) || 0, 0, 6))) / 2) * 2 - 3,
       z0 = round(focus[2] / 4) * 4 - W / 2,
       L = (this._gl = this._gl || []);
     L.length = 0;

@@ -583,7 +583,7 @@ Object.assign(Break, {
     const met = [];
     for (const s of World.blockers(p[0], p[2], r)) {
       const t = s.thing;
-      if (!t || (t.empty && !t.due) || hypot(s[0] - p[0], s[1] - p[2]) > s[2] + r || p[1] > t.p[1] + 2.4 || (t.by === h.by && G.time - t.at < 0.3)) continue;
+      if (!t || (t.empty && !t.due) || hypot(s[0] - p[0], s[1] - p[2]) > s[2] + r || p[1] > t.p[1] + 2.4 || p[1] < t.p[1] - 1.2 || (t.by === h.by && G.time - t.at < 0.3)) continue;
       let c = null,
         at = null,
         d = 0.75;
