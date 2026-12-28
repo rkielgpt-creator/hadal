@@ -137,7 +137,7 @@ const GoreTable = {
       const w = o.own || [0, 0, 0, 0],
         v = o.beat || [0, 1];
       this.put(r, 11, w[0], w[1], w[2], w[3] === undefined ? 0.6 : w[3]);
-      this.put(r, 12, v[0], v[1], v[2] || 0.012, 0);
+      this.put(r, 12, v[0] * 0.2, v[1] * 0.25, v[2] || 0.012, 0); // (it breathes. It must never look as if it flickered)
     });
   },
   upload() {

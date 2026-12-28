@@ -1162,7 +1162,7 @@ class Fencer extends Walker {
       poise *= 1.6; // a parry is no use against a thing like that
     }
     this.show(4.5);
-    this.pale = 1;
+    this.pale = max(this.pale, 0.3); // (the blood goes out of his skin, and comes back: no flash, one long breath)
     if (h.bone === FEN_HAT || (h.bone === 5 && h.heavy)) this.hat = h.v || [0, 0, 0];
     return super.hurt(d, poise, h);
   }
@@ -1437,7 +1437,7 @@ class Fencer extends Walker {
     if (this.veil < 0.004) this.veil = 0;
     const v = this.veil,
       open = this.open > 0;
-    this.pale = damp(this.pale, 0, 5, dt);
+    this.pale = damp(this.pale, 0, this.pale > 0.35 ? 5 : 1.1, dt);
     w.k = damp(w.k, w.to, w.to > w.k ? 10 : 4.5, dt);
     w.all = damp(w.all, 0, 3.2, dt);
     w.ph = (w.ph + dt * w.rate) % 1000;
@@ -1488,7 +1488,7 @@ class Fencer extends Walker {
   // a piece of him does not know yet that it is one: for a few seconds the colours go on, in fits, and then it is as white as the rest of him will be
   twitch(b, dt) {
     const t = (b.t += dt),
-      w = exp(-t * 0.75) * max(0, sin(t * 13 + 3 * sin(t * 4.1))) ** 2,
+      w = exp(-t * 0.9) * (0.5 + 0.5 * sin(t * 2.1 + 1.2)), // (slow: a quick flicker at his feet, after every blow, is all one would see of the fight)
       white = 0.42 * smooth(0.6, 3.6, t) + 0.75 * w,
       h = t * 2.6;
     b.a.tint = [1 + white * 0.7, 1 + white * 0.68, 1 + white * 0.6];
