@@ -93,7 +93,7 @@ class Form {
   }
   // ───── places
   place(x, z, y, r, o = {}) {
-    const [wx, wz] = this.world(x, z), p = { lx: x, lz: z, x: cm(wx), z: cm(wz), y: cm(max(0.12, y)), r, n: this.places.length, doors: [], set: 'open', ...o };
+    const [wx, wz] = this.world(x, z), p = { lx: x, lz: z, x: cm(wx), z: cm(wz), y: cm(max(0.12, y)), r, n: this.places.length, doors: [], set: 'open', ...o, small: !!o.spot }; // small: what the plan said; a place too small for a room becomes a spot later on
     if (o.main !== undefined) {
       p.fixed = this.mains[o.main];
       const d = p.fixed.def;
@@ -240,7 +240,10 @@ class Form {
         if (!best || v > best.v) best = { v, x, z, y, r, q, up, top };
       }
       if (!best) continue;
-      const { x, z, y, r, q, up, top } = best, one = r < 10 || R.chance(0.45), t0 = R.rnd(TAU),
+      const { x, z, y, r, q, up, top } = best, one = r < 10 || R.chance(0.45), t0 = R.rnd(TAU);
+      // its feet do not stand in the middle of a small place beneath it
+      if (this.places.some(o => o.small && !o.lift && hypot(o.lx - x, o.lz - z) < o.r * 0.7 + (one ? 2.4 : r * 0.56 + 1.6) && (one || hypot(o.lx - x, o.lz - z) > r * 0.56 - o.r * 0.7 - 1.6))) continue;
+      const
         p = this.place(x, z, y, r, { lift: cm(y - top), set: 'perch', table: true, over: !!up });
       if (p.lost) continue;
       p.legs = one ? [[p.x, p.z, cm(0.5 + r * 0.115)]] : [0, 1, 2].map(j => [cm(p.x + sin(t0 + j * 2.09) * r * 0.56), cm(p.z + cos(t0 + j * 2.09) * r * 0.56), cm(0.42 + r * 0.06)]);
@@ -706,7 +709,7 @@ class Form {
       for (let i = 0, k = 0; i < n && k < 26; k++) {
         const r = R.rnd(3.4, 5.6), a = R.rnd(TAU), d = p.r + r * R.rnd(0.25, 0.5), x = cm(p.x + sin(a) * d), z = cm(p.z + cos(a) * d), y = cm(p.y - R.rnd(0.24, 0.34));
         if (polyD(this.edge, x, z) > -r - 6 || this.ports.some(q => hypot(q.x - x, q.z - z) < r + 7) || (this.keep || []).some(l => segD(...this.local(x, z), l[0], l[1], l[2], l[3]) < r + l[4])) continue;
-        if (this.places.some(q => q !== p && q.r && abs(q.y - y) < (q.spot ? 5 : 40) && hypot(q.x - x, q.z - z) < q.r + r + 1.6)) continue;
+        if (this.places.some(q => q !== p && q.r && abs(q.y - y) < (q.small ? 5 : 40) && hypot(q.x - x, q.z - z) < q.r + r + 1.6)) continue;
         let high = false;
         for (let j = 0; j < 7 && !high; j++) high = W.land(x + sin(j) * (j ? r : 0), z + cos(j) * (j ? r : 0)) > y - 4.4;
         // nothing that leads up here, or passes, may end up under it
