@@ -14,7 +14,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from './mesh.mjs';
 import { charts, layout, paint, compose, encode, split } from './atlas.mjs';
 
-const self = fileURLToPath(import.meta.url), here = path.dirname(self), shelf = path.resolve(here, '../../build/.parts');
+const self = fileURLToPath(import.meta.url), here = path.dirname(self);
+// Several working copies side by side share what they have baked, if there is a folder .bakes beside them
+export const shared = [path.resolve(here, '../../../.bakes')].find(f => fs.existsSync(f));
+const shelf = shared ? path.join(shared, 'parts') : path.resolve(here, '../../build/.parts');
 // every file a model is made of: whatever it names in quotes with a leading dot
 export function source(f, seen = new Set()) {
   if (seen.has(f)) return seen;

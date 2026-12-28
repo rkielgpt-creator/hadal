@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writePack } from './pack.mjs';
-import { source } from './parts.mjs';
+import { source, shared } from './parts.mjs';
 import { join } from './mesh.mjs';
 import { wrap } from './atlas.mjs';
 import { halved } from './jpeg.mjs';
@@ -49,11 +49,30 @@ if (process.argv[2] === '--one') {
   };
   const todo = (names.length ? names : all).filter(n => !old(n));
   let bad = 0;
+  const packs = shared && path.join(shared, 'packs'), kept = (n, s, x) => path.join(packs, `${n}.${s.slice(0, 24)}.${x}`);
+  if (packs) fs.mkdirSync(packs, { recursive: true });
+  const copy = (a, b) => {
+    fs.copyFileSync(a, b + '.' + process.pid);
+    fs.renameSync(b + '.' + process.pid, b);
+  };
   const next = async () => {
     for (let n; (n = todo.shift()); ) {
-      const s = stamp(n), code = await new Promise(r => fork(fileURLToPath(import.meta.url), ['--one', n]).on('exit', r));
+      const s = stamp(n);
+      if (packs && !force && fs.existsSync(kept(n, s, 'json'))) {
+        for (const x of ['bin', 'json']) copy(kept(n, s, x), path.join(build, `${n}.${x}`));
+        fs.writeFileSync(path.join(stamps, n), s);
+        console.log(n + ': as baked next door');
+        continue;
+      }
+      const code = await new Promise(r => fork(fileURLToPath(import.meta.url), ['--one', n]).on('exit', r));
       if (code) bad++;
-      else fs.writeFileSync(path.join(stamps, n), s);
+      else {
+        fs.writeFileSync(path.join(stamps, n), s);
+        if (packs) for (const x of ['bin', 'json']) copy(path.join(build, `${n}.${x}`), kept(n, s, x));
+        // the newest four of a model are kept
+        const L = packs ? fs.readdirSync(packs).filter(f => f.startsWith(n + '.') && f.endsWith('.json')).map(f => [f, fs.statSync(path.join(packs, f)).mtimeMs]).sort((a, b) => b[1] - a[1]) : [];
+        for (const [f] of L.slice(4)) for (const g of [f, f.replace(/json$/, 'bin')]) fs.rmSync(path.join(packs, g), { force: true });
+      }
     }
   };
   if (!todo.length) console.log('Every model is baked');
