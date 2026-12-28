@@ -203,7 +203,7 @@ const Impact = {
     const u = (this.clock - s.t) / 0.2;
     if (u >= 1) return null;
     const a = s.v,
-      k = 2.6 * s.k * (1 - u) ** 1.4 * (typeof Opt !== 'undefined' && Opt.v && Opt.v.flash !== undefined ? Opt.v.flash : 1);
+      k = 1.15 * s.k * (1 - u) ** 1.2 * (typeof Opt !== 'undefined' && Opt.v && Opt.v.flash !== undefined ? Opt.v.flash : 1);
     a[0] = k;
     a[1] = 0.62 * k;
     a[2] = 0.33 * k;
@@ -211,7 +211,7 @@ const Impact = {
     a[4] = f.pos[0] + s.x;
     a[5] = f.pos[1] + s.y;
     a[6] = f.pos[2] + s.z;
-    a[7] = 0.36 + 1.7 * (1 - (1 - u) ** 1.6);
+    a[7] = 0.34 + 0.3 * u; // (it stays by the wound: run over all of him it looked, on a phone, as if the whole body flashed)
     return a;
   },
   step(dt) {
