@@ -49,7 +49,8 @@ Rooms.add('any.winding', {
   build(c) {
     const K = HIGH.craft(c), n = c.pick([2, 3, 3]), h = c.rnd(4.3, 5.2), S = HIGH.sides(c), a = S[0], R = c.rnd(3, 3.6), d = max(0, min(c.r - R - 2.4, 2.4)), [x, z] = HIGH.at(a, d), t = c.pick([-1, 1]) * c.rnd(1.7, 2.3),
       T = { x, z, y: h * (n - 1), r: R * 0.84 }, l = min(c.r + 0.5, d + R + 6.2), [u, v] = HIGH.at(a + t, max(4.5, l - 2.4)), look = { x: u, z: v, y: T.y + c.rnd(-1.2, 1), r: 1.7 };
-    c.tower(x, z, R, 0, n, { ...K, h, open: Array.from({ length: n }, (_, i) => i), top: 0.7 });
+    // the stair keeps to the side away from the lookout, or the way there would run through it
+    c.tower(x, z, R, 0, n, { ...K, h, open: Array.from({ length: n }, (_, i) => i), top: 0.7, stair: a + t + PI + c.rnd(-0.5, 0.5) });
     if (hypot(u - x, v - z) > R + look.r + 2.2) {
       c.slab(u, v, look.r, look.y, { ...K, rail: 0.8, yaw: a + t });
       HIGH.way(c, T, look, 0.9, { ...K, rail: 0.75, posts: false });
@@ -57,9 +58,9 @@ Rooms.add('any.winding', {
       c.nacre(c.int(16, 36), u, v, { at: look.y + 0.5 });
     }
     c.focus(x, z);
-    c.nacre(c.int(26, 60), x + sin(a) * R * 0.5, z + cos(a) * R * 0.5, { at: n * h + 0.5 });
+    c.nacre(c.int(26, 60), x + sin(a + t) * R * 0.45, z + cos(a + t) * R * 0.45, { at: n * h + 0.5 });
     c.foes(-sin(a) * c.r * 0.35, -cos(a) * c.r * 0.35, c.r * 0.35);
-    c.aloft(x - sin(a) * R * 0.4, z - cos(a) * R * 0.4, 0.5, h * c.int(1, n) + 0.5);
+    c.aloft(x + sin(a + t) * R * 0.4, z + cos(a + t) * R * 0.4, 0.4, h * c.int(1, n) + 0.5);
   },
 });
 // Floors on posts with nothing between them but rings. The boards that joined them lie below
