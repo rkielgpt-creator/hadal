@@ -200,6 +200,7 @@ class Form {
   // Great tables of rock or coral (crafts_table.js): room to live on top, and a hollow with a roof for whoever is beneath. One stands beside something of about its
   // height, or by itself over low ground with a stair up to it, and now and then one has grown out over the edge of another
   tables(n, keep = []) {
+    if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
     const R = this.R, P = this.M.terra.patch(this.X - 66, this.Z - 66, this.X + 66, this.Z + 66, this), out = [], land = (x, z) => P.land(...this.world(x, z)), gap = (p, q) => hypot(p.lx - q.lx, p.lz - q.lz) - p.r - q.r,
       lines = keep.concat(this.links.filter(l => l.kind === 'bridge').map(l => [l.a.lx, l.a.lz, l.b.lx, l.b.lz, l.w]));
     for (let i = 0; i < n; i++) {
@@ -222,7 +223,7 @@ class Form {
           const d = sqrt(R.next()) * 44;
           (x = sin(a) * d), (z = cos(a) * d), (y = cm(land(x, z) + R.rnd(5.6, 7.6)));
         }
-        if (hypot(x, z) > 49 - r * 0.35 || y > 20) continue;
+        if (hypot(x, z) > 49 - r * 0.35 || y > 20 || polyD(this.edge, ...this.world(x, z)) > -max(r + 5.6, 14.6)) continue;
         const me = { lx: x, lz: z, r };
         // it may hang over somebody's small place, but over no room; and nothing hangs over a gate
         if (this.places.some(p => p !== q && p.r && gap(p, me) < (p.table && abs(p.y - y) > 4.8 ? -0.7 * min(r, p.r) : p.spot && y - p.y > 5.2 ? -9 : p.lift ? 2.7 : 1.4)) || (up && this.places.some(p => p.r && !p.table && !p.spot && gap(p, me) < 1.4))) continue;
@@ -245,7 +246,11 @@ class Form {
       if (this.places.some(o => o.small && !o.lift && hypot(o.lx - x, o.lz - z) < o.r * 0.7 + (one ? 2.4 : r * 0.56 + 1.6) && (one || hypot(o.lx - x, o.lz - z) > r * 0.56 - o.r * 0.7 - 1.6))) continue;
       const
         p = this.place(x, z, y, r, { lift: cm(y - top), set: 'perch', table: true, over: !!up });
-      if (p.lost) continue;
+      // where it would have to give way to something it has no business to be
+      if (p.lost || p.r < r - 0.01 || hypot(p.lx - x, p.lz - z) > 0.05) {
+        this.places.pop();
+        continue;
+      }
       p.legs = one ? [[p.x, p.z, cm(0.5 + r * 0.115)]] : [0, 1, 2].map(j => [cm(p.x + sin(t0 + j * 2.09) * r * 0.56), cm(p.z + cos(t0 + j * 2.09) * r * 0.56), cm(0.42 + r * 0.06)]);
       out.push(p);
       if (up) this.road(p, q, { w: 1.2, rung: true });
