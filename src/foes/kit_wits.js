@@ -87,6 +87,29 @@ const Shown = {
   },
 };
 
+// ───────── Picks: how the great ones choose, who have no mind of the kit's. L: { name: { near, far (metres), arc (how wide ahead, radians), w (how much), cool (seconds
+// until it does it again), from (how much of its life it must have lost first), on(f, an, d) → times that } }
+const Picks = {
+  of(f, L, d, an) {
+    const lost = 1 - f.hp / f.maxHp, C = [], did = (f.did = f.did || {});
+    let sum = 0;
+    for (const k in L) {
+      const n = L[k];
+      if (d < n.near || d > n.far || an > (n.arc || 9) || lost < (n.from || 0)) continue;
+      const s = n.w * clamp((G.time - (did[k] === undefined ? -99 : did[k])) / n.cool, 0.08, 1) * Shown.fresh(f, k) * (n.on ? n.on(f, an, d) : 1) * (k === f.latest ? 0.35 : 1);
+      if (s > 0) C.push([k, s * s]), (sum += s * s);
+    }
+    let r = random() * sum;
+    for (const [k, s] of C) if ((r -= s) <= 0) return k;
+    return null;
+  },
+  did(f, k) {
+    (f.did = f.did || {})[k] = G.time;
+    f.latest = k;
+    Shown.note(f, k);
+  },
+};
+
 // ───────── Place
 const Place = {
   t: -9,
