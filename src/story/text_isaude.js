@@ -704,6 +704,18 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 7 }, [
     text: 'That’s not a sail. [0.4] Kit, there’s somebody in it! When you hear him whistle, get out from under him.',
     how: 'puzzled, then quick',
   },
+  {
+    id: 'isa.see.chapel',
+    on: 'see:chapel',
+    text: 'Is that a chapel? It’s walking. [0.6] Kit, there are people under it. Don’t let them make room for you!',
+    how: 'wondering, then frightened for him',
+  },
+  {
+    id: 'isa.hush.chapel',
+    on: 'hush:chapel',
+    text: 'He’s stopped. [0.5] They’re all waiting. One knock was stop, wasn’t it, and two was walk? [0.6] Try three, Kit. On the door.',
+    how: 'thinking aloud, then sure',
+  },
   { id: 'isa.see.mourner', on: 'see:mourner', text: 'That’s a Mourner. It’s up on stilts, out of reach. Throw your anchor at its legs, and you’ll bring it down.', how: 'quick' },
   { id: 'isa.see.widow', on: 'see:widow', text: 'That’s a Lantern Widow. Her lamp drags in anybody who faces it, so turn your back on it!', how: 'sharp whisper' },
   { id: 'isa.see.hound', on: 'see:hound', text: 'I can hear Haul Hounds. They’re dogs made of old rope. If one bites you and won’t let go, roll to shake it off.', how: 'low, quick' },
