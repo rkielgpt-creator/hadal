@@ -748,7 +748,16 @@ class FencerLight {
     const key = (u, i) => (u[i * 2] << 16) | (u[i * 2 + 1] & 65535),
       at = (h.mesh.at = h.mesh.at || new Map());
     if (!at.size) for (let i = 0, u = h.mesh.cpu.uv; i < h.mesh.n; i++) at.set(key(u, i), i);
-    return (m.under = Uint32Array.from({ length: m.n }, (_, i) => at.get(key(m.cpu.uv, i)) || 0));
+    // the light body of a phone (sys/thin.js) may have lost that very one: then the nearest in the picture
+    const u = h.mesh.cpu.uv, U = m.cpu.uv, near = i => {
+      let b = 0, best = 1e18;
+      for (let j = 0; j < h.mesh.n; j++) {
+        const x = u[j * 2] - U[i * 2], y = u[j * 2 + 1] - U[i * 2 + 1], d = x * x + y * y;
+        if (d < best) (best = d), (b = j);
+      }
+      return b;
+    };
+    return (m.under = Uint32Array.from({ length: m.n }, (_, i) => at.get(key(U, i)) ?? near(i)));
   }
   free() {
     if (this.vao) gl.deleteVertexArray(this.vao);

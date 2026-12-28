@@ -20,6 +20,47 @@ build = root / 'build'
 build.mkdir(exist_ok=True)
 
 
+# The lighter versions for phones and for the distance (assets/thin.*, tools/baker/thin.mjs) ride at the end of the pack whose meshes they belong to, under '~thin'.
+# They are taken off before anything here looks at a pack and put back at the very end
+def bare(path):
+    meta = json.loads(path.read_bytes())
+    if '~thin' in meta:
+        at = meta.pop('~thin')['at']
+        raw = path.with_suffix('.bin').read_bytes()
+        path.write_text(json.dumps(meta, separators=(',', ':')))
+        path.with_suffix('.bin').write_bytes(raw[:at])
+
+
+def thin():
+    lists = json.loads((root / 'assets/thin.json').read_bytes())
+    raw = zlib.decompress((root / 'assets/thin.bin').read_bytes(), -15)
+    for path in build.glob('*.json'):
+        meta = json.loads(path.read_bytes())
+        if not isinstance(meta, dict):
+            continue
+        mine, more, at = {}, [], path.with_suffix('.bin').stat().st_size if path.with_suffix('.bin').exists() else 0
+        for name, m in meta.items():
+            t = lists.get(name)
+            # made for another version of this mesh: it does without until thin.mjs has run again
+            if not t or not isinstance(m, dict) or m.get('v') != t['v'] or m.get('i') != t['i'] or m.get('i2', 0) != t['i2']:
+                continue
+            mine[name] = {k: v for k, v in t.items() if k not in ('v', 'i', 'i2')}
+            for k in 'bcfg':
+                if k in t:
+                    more.append(raw[t[k][0] : t[k][0] + 3 * t[k][1]])
+                    mine[name][k] = [at + sum(map(len, more[:-1])), t[k][1]]
+        if mine:
+            meta['~thin'] = {'at': at, 'of': mine}
+            with open(path.with_suffix('.bin'), 'ab') as f:
+                f.write(b''.join(more))
+            path.write_text(json.dumps(meta, separators=(',', ':')))
+
+
+for path in build.glob('*.json'):
+    if path.with_suffix('.bin').exists():
+        bare(path)
+
+
 def put(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
@@ -45,6 +86,8 @@ def unpack(name, packed):
         raw = zlib.decompress(raw, -15)
         if len(raw) != pack['size']:
             raise ValueError('Bad pack size ' + name)
+    if '~thin' in pack['meta']:
+        raw = raw[: pack['meta'].pop('~thin')['at']]
     for k, m in pack['meta'].items():
         picture = packed.get(f'{Path(name).stem}.{k}.bin')
         if picture:
@@ -119,4 +162,5 @@ for pack, q in new['packs'].items():
         for take in [n for n in old if n.rstrip('0123456789') == name]:
             del old[take]
 (build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
+thin()
 print('Assets ready for', v['version'], v['hash'])

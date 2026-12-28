@@ -316,6 +316,7 @@ Object.assign(R, {
     this.visK = 0;
   },
   setGround(o) {
+    this.ground = o; // R.low_ asks it whether there is water in sight
     if (this.hgt2) this.endGround();
     const now = !this.hgtSet || o.now, t = this.windowTexture(o, now ? this.hgt : this.spareHgt),
       r = [o.x0, o.z0, o.sx, o.sz];
@@ -428,7 +429,10 @@ Object.assign(R, {
       if (whole) p.set('uM', s.m || (this._id = this._id || m4()));
       if (s.mesh !== lm) this.mesh(p, (lm = s.mesh));
       if (!whole && s.n) i = Batches.cast(part, i, l.planes, m.c, SEA_FINE, texel);
-      else s.mesh.draw(s.far_ ? s.vao2 : s.vao, s.n, s.far_);
+      else {
+        const l = s.far_ ? s.mesh.has(1) : 0;
+        s.mesh.draw(l ? s.vao2 : s.vao, s.n, l);
+      }
     }
     l.cursor = end;
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -619,9 +623,17 @@ Object.assign(R, {
     const G = (this._groups = this._groups || new Map()),
       E = this.cam.pos,
       refl = pre === 'r',
-      lk = this.lodK || 1,
+      lk = (this.lodK || 1) * this.thrift,
       px = this.cam.P[5] * (refl ? this.refl.h : this.main.h) * 0.5, // pixels to the metre, a metre away
       at = (this._at = (this._at || 0) + 1);
+    // while land is still gathering out of the silt, or going back to it, it hides nothing
+    let land = !refl && pre !== 'd';
+    if (land) {
+      for (const t of this.tiles.values()) if (t.b && (t.b.out || t.b.cap > 1)) land = false;
+      Ridge.on = false;
+      if (land && !this.hgtK) Ridge.look(E, this.cam.V, Skyline.wide() + 0.12, this.ground);
+      land = Ridge.on;
+    }
     for (const l of G.values()) l.length = 0;
     const put = (s, b) => {
       if (refl && (s.kind === 'terr' || s.noRefl)) return;
@@ -631,6 +643,7 @@ Object.assign(R, {
         d = max(0, hypot(s.c[0] - E[0], s.c[1] - E[1], s.c[2] - E[2]) - s.rad);
         if (d > (s.far || 1e9)) return;
         if (b && !b.out && b.r - (hypot(s.c[0] - b.x, s.c[2] - b.z) - s.rad) < -9) return; // still wholly silt
+        if (land && !b && Ridge.hides(s.c[0], s.c[1], s.c[2], s.rad, s.rad, s.rad)) return;
       }
       s.d = d;
       s.b = b;
@@ -676,6 +689,7 @@ Object.assign(R, {
         if (p.u.uCoat) this.coat(p, s.coat);
         if (s.two) gl.disable(gl.CULL_FACE);
         if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, near);
+        else if (s.mesh.patch && !refl) s.mesh.squares(pl, eye, s.b ? 1e9 : Batches.reach(PATCH.off[0], px, Batches.STRAY) * min(1, lk), s.b ? 1e9 : Batches.reach(PATCH.off[1], px, Batches.STRAY) * min(1, lk)); // ground that is still becoming moves with its vertices: the finest of it
         else Batches.whole(s, refl, lk);
         if (s.two) gl.enable(gl.CULL_FACE);
       }

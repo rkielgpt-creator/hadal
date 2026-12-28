@@ -1,8 +1,8 @@
 // ───────────────────────── renderer ─────────────────────────
-// px: pixels of the picture, shS/shR: size of the sea-shadow map and half the width it covers in metres, sh: the moving things' map
+// tris: triangles the main view should keep to (R.spare). px: pixels of the picture, shS/shR: size of the sea-shadow map and half the width it covers in metres, sh: the moving things' map
 const QUALITY = [
-  { name: 'low', px: 0.42e6, sh: 1024, shS: 1024, shR: 30, vd: 5, steps: 9, rs: 0.34, hq: false, det: 256, rip: 128, balls: 0, taa: 0 },
-  { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.42, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88, up: [0.62, 1] },
+  { name: 'low', px: 0.42e6, sh: 1024, shS: 1024, shR: 30, vd: 5, steps: 9, rs: 0.28, hq: false, det: 256, rip: 128, balls: 0, taa: 0, tris: 80e3 },
+  { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.32, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88, up: [0.62, 1], tris: 145e3 },
   { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
 ];
 const MAXB = 200,
@@ -34,6 +34,7 @@ const R = {
   actors: [],
   cloths: [],
   transp: [],
+  early: [], // called before the transparent layers: whoever draws into a picture of its own for one of them does it here
   living: [],
   bones: new Float32Array(MAXB * 3 * 4 * MAXROW),
   rowUsed: new Uint8Array(MAXROW).fill(1, 0, 1), // row 0 is always the hero's
@@ -111,7 +112,9 @@ const R = {
     P.vblur = new Program('vblur', FSV, FS_VBLUR);
     P.down = new Program('down', FSV, FS_DOWN);
     P.up = new Program('up', FSV, FS_UP);
-    P.grade = new Program('grade', FSV, FS_GRADE);
+    this.mips = !this.Q.hq; // how the glow is made (FS_GLOW)
+    if (this.mips) P.glow = new Program('glow', FSV, FS_GLOW);
+    P.grade = new Program('grade', FSV, FS_GRADE, this.mips ? 'GLOWM=1' : '');
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
     if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
     Shared.init();
@@ -219,7 +222,22 @@ const R = {
     this.chain = [];
     let a = W,
       b = H;
-    for (let i = 0; i < 6; i++) {
+    if (this.mips) {
+      // the glow for a phone: a quarter of the picture with its mips, and what is gathered from them
+      const w4 = max(16, W >> 2), h4 = max(16, H >> 2);
+      for (const ifmt of caps.float ? [gl.R11F_G11F_B10F, HDR().ifmt] : [HDR().ifmt]) {
+        while (gl.getError());
+        const t = new Target(w4, h4, { color: { ifmt, levels: 5 } });
+        gl.activeTexture(gl.TEXTURE15);
+        gl.bindTexture(gl.TEXTURE_2D, t.c.t);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError()) {
+          this.chain.push(t, new Target(w4, h4, { color: { ifmt } }));
+          break;
+        }
+        t.free();
+      }
+    } else for (let i = 0; i < 6; i++) {
       a = max(2, a >> 1);
       b = max(2, b >> 1);
       this.chain.push(lean(a, b));
@@ -353,6 +371,7 @@ const R = {
       .put('uVisK', this.visK || 0);
     S.bits.set(ShadowGrid.rows, S.at.uCast);
     if (this.ballA) S.put('uBall', this.ballA).put('uBn', this.ballN);
+    if (this.refM) S.put('uRefM', this.refM);
     if (this.glowT) S.put('uGLo', this.glowLo).put('uGSz', this.GW, this.GH, this.GW);
   },
   common(p, eye) {
@@ -441,10 +460,25 @@ const R = {
       s = max(hypot(M[0], M[1], M[2]), hypot(M[4], M[5], M[6]), hypot(M[8], M[9], M[10]));
       d = max(0, hypot(M[12] - E[0], M[13] - E[1], M[14] - E[2]) - (m.ext || 0) * s);
     }
+    if (m.err) {
+      // a version whose distance from the true body is known: a third of a pixel is what nobody sees even on whom he looks at all the time
+      const t = ((max(d, 0.05) * 0.36) / (s * this.cam.P[5] * this.lodH * 0.5)) * min(1, ((this.lodK || 1) / 0.75) * this.thrift), was = a._lo;
+      return (a._lo = m.k4 && m.err[2] * (was === 3 ? 0.9 : 1) < t ? 3 : m.err[0] * (was ? 0.9 : 1) < t ? 1 : 0);
+    }
     return (a._lo = m.e2 * s * this.cam.P[5] * this.lodH * 0.5 < max(d, 0.05) * (a._lo ? 1.65 : 1.5) ? 1 : 0);
   },
   // what each pass of the last picture cost: [triangles, draw calls]
   cost: { shadow: [0, 0], refl: [0, 0], main: [0, 0], sea: [0, 0] },
+  // The main view keeps to a number of triangles (Q.tris), however much a place has standing about: when there are more, every version for the distance
+  // comes in a little earlier, and when there is room again, a little later. Slowly, so that nothing jumps
+  thrift: 1,
+  spare() {
+    const goal = this.Q.tris,
+      n = this.cost.main[0];
+    if (!goal) return;
+    if (n > goal) this.thrift = max(0.5, this.thrift * max(0.93, 1 - 0.25 * (n / goal - 1)));
+    else if (n < goal * 0.86 && this.thrift < 1) this.thrift = min(1, this.thrift * 1.004);
+  },
   tally(k, f) {
     const t = Mesh.tris,
       c = Mesh.calls;
@@ -468,9 +502,9 @@ const R = {
   whole: [0, 0, 0, 0],
   // Whom the scenery must not hide: two places, and how wide it opens round each, 0 for not at all (G.veils sets them, FS_MAIN and Batches read them)
   way: new Float32Array(8),
-  drawScene(pre, VP, eye, clip) {
+  drawScene(pre, VP, eye, clip, seen = VP) {
     // pre: '' main, 'r' reflection, 'd' depth
-    const pl = this.frustum(VP),
+    const pl = this.frustum(seen),
       P = this.P,
       Z = [0, 0, 0, 0];
     // Only the part above the waterline survives the reflection shader.
@@ -492,7 +526,6 @@ const R = {
           if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
           if (p.u.uWay) p.set('uWay', this.way);
           p.set('uOwn', p === P[pre + 'skin'] || p === P[pre + 'skinC'] ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
-          if (pre === 'r') p.set('uClipY', clip);
         } else this.share(eye);
       }
       return p;
@@ -521,7 +554,7 @@ const R = {
           .set('uDis', this.gone(a))
           .set('uTint', a.tint || [1, 1, 1])
           .set('uEmC', a.emc || [1, 1, 1]);
-      const lo = !main || (a.copies && this.lodK < 0.5) || (!G_ && this.coarse(a, eye)) ? 1 : 0,
+      const lo = !main ? (pre === 'r' && !G_ ? 4 : 1) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : G_ ? 0 : this.coarse(a, eye),
         pic = !lo && a.mesh.pic;
       if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
       if (a.two) gl.disable(gl.CULL_FACE);
@@ -586,6 +619,60 @@ const R = {
       [this.ripA, this.ripB] = [this.ripB, this.ripA];
     }
   },
+  // ───── what stands over the water, seen from under it. On the phone levels it is drawn for every other picture, and not at all where neither water nor
+  // low wet ground is in sight. Whoever reads it asks where a place was on the picture for which it was drawn (uRefM), so it does not swim when the view turns
+  mirror(c) {
+    const every = this.Q.hq ? 1 : this.half ? 3 : 2, there = this.low_(c);
+    this.shore = there;
+    if (this._rf && (!there || this.frame - this._rf < every)) return;
+    this._rf = this.frame;
+    const S = m4();
+    S[5] = -1;
+    const eR = (this.eyeR = [c.pos[0], -c.pos[1], c.pos[2]]),
+      V2 = m4mul(c.V, S),
+      VP2 = m4mul(c.P, V2),
+      cut = VP2.slice();
+    // The near edge of its view is laid into the water, so that the card drops what is under it, instead of a program that throws pixels away: with such a one a phone
+    // must shade everything that is hidden as well. (Lengyel, Oblique view frustum: the row of the depth becomes the plane y = 0)
+    const I = m4inv(c.P), Y = [V2[1], V2[5], V2[9], V2[13]], N = this._ob || (this._ob = [0, 0, 0, 0]), R3 = m4inv(V2);
+    // the plane y = 0 in the mirrored eye's own space
+    for (let i = 0; i < 4; i++) N[i] = R3[i * 4 + 1];
+    const qx = sign(N[0]), qy = sign(N[1]), q = [I[0] * qx + I[4] * qy + I[8] + I[12], I[1] * qx + I[5] * qy + I[9] + I[13], I[2] * qx + I[6] * qy + I[10] + I[14], I[3] * qx + I[7] * qy + I[11] + I[15]],
+      k = 2 / (N[0] * q[0] + N[1] * q[1] + N[2] * q[2] + N[3] * q[3]), P = c.P.slice();
+    P[2] = N[0] * k - P[3];
+    P[6] = N[1] * k - P[7];
+    P[10] = N[2] * k - P[11];
+    P[14] = N[3] * k - P[15];
+    cut.set(m4mul(P, V2));
+    this.refM = c.VP.slice();
+    this.refl.bind(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.frontFace(gl.CW);
+    this.tally('refl', () => {
+      this.drawScene('r', cut, eR, 0.0, VP2);
+      Skyline.draw(VP2, eR, true);
+    });
+    gl.frontFace(gl.CCW);
+    gl.disable(gl.CULL_FACE);
+    this.sky(m4inv(VP2), eR);
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, (this._da = this._da || [gl.DEPTH_ATTACHMENT]));
+  },
+  // is there water, or ground so low that it is wet, anywhere in this view? A few looks down onto the level of the water, near and far, at the heights the water itself goes by
+  low_(c) {
+    const E = c.pos, V = c.V, a = 1 / c.P[0], b = 1 / c.P[5], h = this.ground;
+    if (!h) return true;
+    if (E[1] < 1.2) return true;
+    for (let j = 0; j < 6; j++)
+      for (let i = 0; i < 5; i++) {
+        const x = (i / 2 - 1) * a, y = (j / 2.5 - 1) * b, dx = V[0] * x + V[1] * y - V[2], dy = V[4] * x + V[5] * y - V[6], dz = V[8] * x + V[9] * y - V[10];
+        if (dy > -0.02) continue;
+        const t = (0.5 - E[1]) / dy, X = E[0] + dx * t, Z = E[2] + dz * t;
+        if (t * hypot(dx, dy, dz) > 70) continue;
+        const u = round(((X - h.x0) / h.sx) * (h.w - 1)), v = round(((Z - h.z0) / h.sz) * (h.h - 1));
+        if (u < 0 || v < 0 || u >= h.w || v >= h.h || h.data[v * h.w + u] < 1.1) return true;
+      }
+    return false;
+  },
   splash(x, z, r = 0.3, h = 0.1) {
     if (this.drops.length < 40) this.drops.push([x, z, r, h]);
   },
@@ -616,27 +703,9 @@ const R = {
     this.tally('shadow', () => this.drawScene('d', this.MD, c.pos));
     gl.disable(gl.POLYGON_OFFSET_FILL);
     // 2 water ripples and planar reflection
-    this.ripples(focus[0], focus[2]);
+    if (this.shore !== false) this.ripples(focus[0], focus[2]);
     gl.enable(gl.DEPTH_TEST);
-    const S = m4();
-    S[5] = -1;
-    const eR = (this.eyeR = [c.pos[0], -c.pos[1], c.pos[2]]),
-      V2 = m4mul(c.V, S),
-      VP2 = m4mul(c.P, V2);
-    if (!this.half || this.frame % 2 || !this._rf) {
-      this._rf = 1;
-      this.refl.bind(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.frontFace(gl.CW);
-      this.tally('refl', () => {
-        this.drawScene('r', VP2, eR, 0.0);
-        Skyline.draw(VP2, eR, true);
-      });
-      gl.frontFace(gl.CCW);
-      gl.disable(gl.CULL_FACE);
-      this.sky(m4inv(VP2), eR);
-      gl.invalidateFramebuffer(gl.FRAMEBUFFER, (this._da = this._da || [gl.DEPTH_ATTACHMENT]));
-    }
+    this.mirror(c);
     // 3 main pass, moved by a fraction of a pixel when pictures are being added up
     const J = this.shake(c);
     this.rims(c);
@@ -649,6 +718,7 @@ const R = {
       this.drawScene('', J.VP, c.pos);
       Skyline.draw(J.VP, c.pos);
     });
+    this.spare();
     this.mip = this.mip0;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
@@ -709,6 +779,7 @@ const R = {
       .set('uVeil', Skyline.veil)
       .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
+    for (const f of this.early) f(c); // what the transparent layers will need a picture of its own for
     const color = this.addUp(c, J);
     // 5 transparent layers: silt in the air, sprites, trails, veils
     this.drawLoose(c);
@@ -719,7 +790,18 @@ const R = {
     gl.disable(gl.CULL_FACE);
     // 6 bloom
     let src = color;
-    this.chain.forEach((t, i) => {
+    if (this.mips) {
+      const [t, u] = this.chain;
+      t.bind(1);
+      P.down.use().set('uC', src).set('uFirst', 1);
+      fsTri();
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D, t.c.t);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      u.bind(1);
+      P.glow.use().set('uC', t.c);
+      fsTri();
+    } else this.chain.forEach((t, i) => {
       t.bind(1);
       P.down
         .use()
@@ -731,7 +813,7 @@ const R = {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     const K = [0, 0.75, 0.85, 0.95, 1, 1.1];
-    for (let i = 5; i > 0; i--) {
+    for (let i = this.mips ? 0 : 5; i > 0; i--) {
       this.chain[i - 1].bind();
       P.up.use().set('uC', this.chain[i].c).set('uK', K[i]);
       fsTri();

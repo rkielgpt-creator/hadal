@@ -116,7 +116,7 @@ Object.assign(World, {
       }
     d.ix = d.ix.slice(0, c);
     d.k = c;
-    s.mesh = new Mesh(d);
+    s.mesh = new Mesh(runAll(patchwork(d)));
     s.free = () => s.mesh.free();
   },
 

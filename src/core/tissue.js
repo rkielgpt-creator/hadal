@@ -2933,7 +2933,7 @@ const Tissue = {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, B.ix.byteLength, gl.DYNAMIC_DRAW);
     gl.bindVertexArray(null);
     this.tex = texture({ w: TIS_CW, h: B.rows, ifmt: gl.RGBA32F, filter: gl.NEAREST });
-    R.P.tissue = new Program('tissue', VS_TISSUE, FS_TISSUE, (R.Q.hq ? 'HQ=1 ' : '') + (R.Q.wet ? 'WETREF=' + R.Q.wet + ' GLOW=1 ' : '') + (R.Q.balls ? 'BALLS=' + R.Q.balls + ' ' : '') + 'SKIN=1 CUT=1');
+    R.P.tissue = new Program('tissue', VS_TISSUE, FS_TISSUE, (R.Q.hq ? 'HQ=1 ' : '') + (R.Q.wet ? 'WETREF=' + R.Q.wet + ' GLOW=1 ' : '') + (R.Q.balls ? 'BALLS=' + R.Q.balls + ' ' : '') + 'SKIN=1 CUT=1 TISSUE=1');
     this.pic = TisPic.paint();
     this.sites = Array.from({ length: nw }, (_, i) => new TisSite(i * 3));
     this.items = [];

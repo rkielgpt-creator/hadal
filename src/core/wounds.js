@@ -3829,6 +3829,7 @@ const Gore = {
     if (f && f.state === 'spit' && Wounds.level !== 'none') return Spill.burst(p, dir, { blood: Wounds.facts(f).blood, amount: n / 26, speed: 3.6 });
     Spill.burst(p, dir, { blood: f ? Wounds.facts(f).blood : 'brine', amount: n / 20, speed: 3 });
   };
+  R.early.push(c => Spill.early(c));
   FX.draw = function (c) {
     draw.call(this, c);
     WallMarks.draw(c);
