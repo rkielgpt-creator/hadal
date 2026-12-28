@@ -83,6 +83,7 @@ class Player {
     this.airY = 0;
     this.bite = 0;
     this.piv = 0;
+    this.turnT = 0;
     this.push = 0;
     this.want = 0;
     this.dir = yaw;
@@ -371,7 +372,8 @@ class Player {
       by = this.lastRipo && this.lastRipo[n] === n ? { ripo: 'ripoK', ripoS: 'ripoT', ripoB: 'ripoC', ripoD: 'ripoE' }[n] : n,
       c = HC[by];
     (this.lastRipo = this.lastRipo || {})[n] = by;
-    this.yaw = y;
+    const was = this.yaw;
+    this.yaw = y; // what follows asks how he will stand
     this.start(n, 18, by);
     this.last = null;
     this.rf = f;
@@ -388,6 +390,9 @@ class Player {
     Bus.emit('riposte', { foe: f });
     Snd.play('ripoStart', { p: this.pos });
     this.inv = c.dur + 0.5;
+    // and he turns to it, quickly, while he steps in
+    this.yaw = was;
+    this.turnTowards(y, 0.3);
   }
   // where the blade has to go, and how much his pose is bent to take it there: all of it from the thrust until it comes out again (HeroMotion.drive)
   into(c) {
@@ -503,7 +508,13 @@ class Player {
     this.want = want;
     if (free || slow) {
       if (lk && !sprint) face = yawOf(this.pos, lk.pos);
-      else if (want > 0) face = this.dir;
+      else if (want > 0) {
+        face = this.dir;
+        if (free) this.turnT = 0; // he has thought better of it
+      } else if (free && this.turnT > 0) {
+        this.turnT -= dt;
+        face = this.turnY;
+      }
       const r = lk && !sprint ? 12 : lerp(10.5, 6.5, smooth(3, 6, s)) * (this.piv > 0 ? 1.7 : 1);
       this.turnTo(face, r, dt);
     }
@@ -513,6 +524,11 @@ class Player {
   turnTo(y, r, dt, cap = 17) {
     this.yv = damp(this.yv || 0, clamp(wrapA(y - this.yaw) * r, -cap, cap), 42, dt);
     this.yaw = wrapA(this.yaw + this.yv * dt);
+  }
+  // he turns to something, standing: s seconds at the most
+  turnTowards(y, s = 0.5) {
+    this.turnY = y;
+    this.turnT = s;
   }
   skid(s) {
     const g = World.height(this.pos[0], this.pos[2]);
@@ -912,7 +928,7 @@ class Player {
     Break.felt(Break.sweep(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, (c.wide || 0.1) + 0.06 + (this.aimB ? this.aimB.under : 0), { by: this, hard: H[0] * M.dmg * (1 + (this.charge || 0) * 0.6) * (c.big ? 1.25 : 1), wide: H[1] }), c.heavy);
     if (Flail.list.length) Hurled.met(vlerp(la, lb, -0.3), lb, vlerp(a, b, -0.3), b, c.heavy ? 'back' : 'cut', 0.45);
     for (const f of G.foes) {
-      if (f.dead || f.dormant || this.hits.has(f)) continue;
+      if (f.dead || f.dormant || f.far || this.hits.has(f)) continue;
       const h = G.sweep(la, lb, a, b, f.caps(), c.wide || 0.1);
       if (!h) continue;
       this.hits.add(f);

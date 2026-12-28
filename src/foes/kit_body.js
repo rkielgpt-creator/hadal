@@ -441,6 +441,7 @@ class Skel {
     this.jolt = new Springs(this.n * 3, 17, 0.38); // shoves: a turning vector for each bone, always on its way back to nothing
     this.jolts = false;
     this.rigs = {};
+    this.without = []; // bones whose part this one does not have
   }
   // where the whole body is
   root(pos, q) {
@@ -579,6 +580,7 @@ class Skel {
   }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
+    for (const i of this.without) R.pinchBone(row, i, this.P[i]);
   }
 }
 

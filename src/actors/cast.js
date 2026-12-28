@@ -274,7 +274,7 @@ class Cast {
     Break.sweep(a0, b0, a1, b1, 0.12, { by: p, hard: BREAK.ring[0] * M.dmg, wide: BREAK.ring[1], d: along });
     if (Flail.list.length) Hurled.met(p.rig.swordP, b0, p.rig.swordP, b1, 'cut', 0.32); // nor does a jar get through the chain
     for (const f of G.foes) {
-      if (f.dead || f.dormant || f.gone || this.struck.has(f)) continue;
+      if (f.dead || f.dormant || f.gone || f.far || this.struck.has(f)) continue;
       const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
       if (!h) continue;
       this.struck.add(f);
@@ -308,7 +308,7 @@ class Cast {
     this.whirl = 0;
     if (!this.turns && !G.did.whirl && (G.did.casts = (G.did.casts | 0) + 1) === 3) {
       G.did.whirl = 1;
-      if (Opt.get('hints')) UI.note({ title: 'Swing the anchor first', text: 'Hold the button instead of tapping it. The anchor swings round you and hits everyone near. Then it flies out harder.', secs: 7 });
+      if (Opt.get('hints')) UI.note({ title: 'Swing the anchor first', text: 'Hold the button instead of tapping it. The anchor swings round you and hits everyone near. Then it flies out harder.', secs: 7, wait: 20, again: () => ((G.did.whirl = 0), (G.did.casts = 1)) });
     }
     this.phase = 'fly';
     this.t = 0;
@@ -349,7 +349,7 @@ class Cast {
     if (air && bites) return this.biteWare(air);
     let hit = null;
     for (const f of G.foes) {
-      if (f.dead || f.dormant || f.gone) continue;
+      if (f.dead || f.dormant || f.gone || f.far) continue;
       const h = G.sweep(a0, b0, a1, b1, f.caps(), 0.16);
       if (h && (!hit || dist2(f.pos, p.pos) < dist2(hit.f.pos, p.pos))) hit = { f, h };
     }
@@ -597,7 +597,7 @@ class Cast {
     if (f.ware) return p.st > 0 ? this.sling() : this.free();
     if (this.again && p.st > 0 && Flail.can(f)) return this.sling();
     if (!G.did.flung && Flail.can(f) && (G.did.hauls = (G.did.hauls | 0) + 1) === 3 && Opt.get('hints'))
-      UI.note({ title: 'Swing a foe', text: 'While the chain is dragging a light foe to you, hold the button for the anchor again. You swing the foe round you. Let go to throw it.', secs: 7 });
+      UI.note({ title: 'Swing a foe', text: 'While the chain is dragging a light foe to you, hold the button for the anchor again. You swing the foe round you. Let go to throw it.', secs: 7, wait: 20, again: () => (G.did.hauls = 1) });
     this.rip();
   }
   // ───── the foe goes round
@@ -818,7 +818,7 @@ class Cast {
     FX.splashOrDust(p.pos, 0.5);
   }
   free() {
-    if (this.f && this.f.fall) this.f.fall.pin = null;
+    if (this.f && this.f.fall instanceof Fall) this.f.fall.pin = null; // (some have only a number there)
     if (this.f && this.f.ware) this.letGo(this.f);
     this.phase = 'back';
     this.t = 0;
@@ -868,7 +868,7 @@ class Cast {
   end(back) {
     const b = this.p.body,
       f = this.f;
-    if (f && f.fall && this.phase !== 'swing') f.fall.pin = null;
+    if (f && f.fall instanceof Fall && this.phase !== 'swing') f.fall.pin = null;
     if (f && f.ware && this.phase !== 'swing') this.letGo(f);
     // struck, or rolled away, with someone still on the chain: it goes where it was going
     if (this.phase === 'swing' && f && !f.gone) {

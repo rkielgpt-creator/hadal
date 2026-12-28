@@ -259,7 +259,7 @@ const Wares = {
     const t = L.find(t => t.d.haul);
     if (!t || G.did.hurled || (G.did.smashed = (G.did.smashed | 0) + 1) !== 3 || !Opt.get('hints')) return;
     const n = t.d.called;
-    UI.note({ title: `Throw a ${n}`, text: `Throw your anchor at a ${n}. While it’s flying, press the button again and hold it, and you swing the ${n} round you. Let go to throw it.`, secs: 8 });
+    UI.note({ title: `Throw a ${n}`, text: `Throw your anchor at a ${n}. While it’s flying, press the button again and hold it, and you swing the ${n} round you. Let go to throw it.`, secs: 8, wait: 20, again: () => (G.did.smashed = 1) });
   },
   // can that one be taken off its place? A thing that has lost half of itself has spilt what it held
   whole: (t, of) => !!(t.d.haul && t.d.haul[of] && !t.done.has(of) && !(t.empty && !t.due)),

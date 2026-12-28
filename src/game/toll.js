@@ -149,7 +149,7 @@ const Toll = {
     if (d > this.END) return this.finish('left');
     if (d > this.NEAR !== T.warned) {
       T.warned = !T.warned;
-      if (T.warned) UI.note({ title: 'You’re walking away from the bell', text: 'Go back to the beacon to fight on. If you keep walking, it’s over, and you keep what you’ve won.', secs: 5, valid: () => this.on === T && T.warned });
+      if (T.warned) UI.note({ title: 'You’re walking away from the bell', text: 'Go back to the beacon to fight on. If you keep walking, it’s over, and you keep what you’ve won.', secs: 5, now: true, valid: () => this.on === T && T.warned });
     }
     if (!T.fighting) {
       if ((T.wait -= dt) > 0) return;

@@ -67,7 +67,10 @@ Object.assign(Story, {
     // Keep the plot markers in this stretch. The last mark before the
     // Bight falls between two regions. Don't replay old depths on arrival.
     const first = region === 'bight' ? 60 : a,
-      c = (this.M.count || []).filter(l => l.at >= first && l.at <= d && (l.must || l.at > d - 5) && this.fits(l)).sort((x, y) => x.at - y.at);
+      all = this.M.count || [],
+      // she never goes back to a depth she has passed, and never calls out one that is well behind him
+      past = all.reduce((m, l) => (this.H[l.id] && l.at >= first && l.at <= d ? max(m, l.at) : m), 0),
+      c = all.filter(l => l.at >= first && l.at <= d && l.at > past && (l.must || l.at > d - 3) && this.fits(l)).sort((x, y) => x.at - y.at);
     for (const l of c.filter((l, i) => l.must || i === c.length - 1).slice(-3))
       this.queue([l], {
         // The welcome at the Bight calls sixty-one. Say sixty first.

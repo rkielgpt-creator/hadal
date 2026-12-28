@@ -72,8 +72,9 @@ class Foe {
           d = hypot(dx, dz),
           m = f.r + this.r;
         if (d < m && d > 1e-4) {
-          x = f.pos[0] + (dx / d) * m;
-          z = f.pos[2] + (dz / d) * m;
+          const k = min(m - d, 2.5 * dt) / d; // eased apart, never snapped
+          x += dx * k;
+          z += dz * k;
         }
       }
     this.pos[0] = x;

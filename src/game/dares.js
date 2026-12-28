@@ -86,7 +86,7 @@ Object.assign(Dare, {
     Snd.play('dareTake', { p });
     FX.flash(p, 2.4, this.C, 0.5);
     FX.embers(p, 18, 1.6, this.C);
-    UI.note({ title: t.name, text: t.text(d), secs: 6, valid: () => this.on === d });
+    UI.note({ title: t.name, text: t.text(d), secs: 6, now: true, valid: () => this.on === d });
     Bus.emit('dare', { phase: 'taken', id: t.id, node: n });
   },
   // why: won, lost, gone (the room was put away, or he walked off)
@@ -128,7 +128,7 @@ Object.assign(Dare, {
       e.show(!!(d && d.n === e.n) || this.open(e.n));
       if (near < 7 && !G.did.dares && !G.cut && this.calm(e.n) && this.open(e.n)) {
         G.did.dares = 1;
-        if (Opt.get('hints')) UI.note({ title: 'A violet lamp', text: 'This lamp is a dare. Light it, and win this fight by its rule, and you earn nacre. If you fail, you lose nothing.', secs: 7 });
+        if (Opt.get('hints')) UI.note({ title: 'A violet lamp', text: 'This lamp is a dare. Light it, and win this fight by its rule, and you earn nacre. If you fail, you lose nothing.', secs: 7, wait: 12, again: () => (G.did.dares = 0) });
       }
     }
     if (!d || p.dead || G.cut) return;

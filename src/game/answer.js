@@ -65,10 +65,10 @@ const Answer = {
     return p.hp + this.owed;
   },
   // said once in a descent, and not while a blow is falling
-  tell(k, title, text) {
+  tell(k, title, text, o) {
     if (G.did[k]) return;
     G.did[k] = 1;
-    if (Opt.get('hints')) UI.note({ title, text, secs: 6 });
+    if (Opt.get('hints')) UI.note({ title, text, secs: 6, wait: 25, again: () => (G.did[k] = 0), ...o });
   },
   // ───── the light left behind
   fell(p) {

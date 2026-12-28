@@ -25,7 +25,8 @@ Object.assign(Player.prototype, {
     if (this.aloft) World.gentle = 0.02 + 3 * dt;
     let [nx, nz] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, G.zMin, G.zMax, this.pos[1], over, 1.75);
     World.gentle = 0;
-    const c = this.clip;
+    const c = this.clip,
+      went = hypot(nx - at[0], nz - at[2]);
     if (!(c && c.ripo) && !this.cast.flying)
       for (const f of G.foes)
         if (!f.dead && !f.dormant && f.r && abs(f.pos[1] - this.pos[1]) < 2) {
@@ -34,13 +35,20 @@ Object.assign(Player.prototype, {
             d = hypot(dx, dz),
             m = f.r + this.r;
           if (d < m && d > 1e-4) {
-            nx = f.pos[0] + (dx / d) * m;
-            nz = f.pos[2] + (dz / d) * m;
+            // what he runs into stops him. What comes down on top of him shoves him aside, and does not put him somewhere else
+            const k = min(m - d, went + 5 * dt) / d;
+            nx += dx * k;
+            nz += dz * k;
           }
         }
     this.eaves(dt, nx, nz);
     this.pos[0] = nx;
     this.pos[2] = nz;
+    // against a wall he does not go on running: his legs slow down to what he really gets on, and along it he keeps his pace
+    if (this.state === 'move' && dt > 1e-4) {
+      const rx = (nx - at[0]) / dt, rz = (nz - at[2]) / dt, v = this.v;
+      if (hypot(rx, rz) < hypot(v[0], v[1]) * 0.75) (v[0] = damp(v[0], rx, 16, dt)), (v[1] = damp(v[1], rz, 16, dt));
+    }
     if (this.cast.flying) return void (this.floor = null);
     const g = World.height(nx, nz, this.pos[1]),
       gap = this.pos[1] - g;

@@ -248,16 +248,21 @@ Object.assign(G, {
     W[7] = c.iris > 0.02 ? c.iris * clamp(max(0.6 + f.r, 0.4 * high), 1, 2.2) : 0;
   },
   // Part of the way from a to b, w = 0 … 1: round c, and not straight past him, which would bring the eye up to his face
-  arc(a, b, w, c) {
+  // keep: where it remembers from picture to picture which way round it is going. With the two right across from each other either way is as short, and an eye that
+  // changed its mind about it would be on the other side of him at once
+  arc(a, b, w, c, keep) {
     const x = a[0] - c[0],
       z = a[2] - c[2],
       X = b[0] - c[0],
       Z = b[2] - c[2],
       y = atan2(x, z),
-      o = y + wrapA(atan2(X, Z) - y) * w,
+      turn = wrapA(atan2(X, Z) - y),
+      round = (keep.round = keep.round === undefined ? turn : keep.round + wrapA(turn - keep.round)),
+      o = y + round * w,
       r = lerp(hypot(x, z), hypot(X, Z), w),
       h = lerp(a[1], b[1], w);
-    const free = w > 0.02 && w < 0.98 && r > 0.6 ? max(0.6, min(r, this.room(c, sin(o), cos(o), r, (h - c[1]) / r))) : r;
+    const room = w > 0.02 && w < 0.98 && r > 0.6 ? max(0.6, min(r, this.room(c, sin(o), cos(o), r, (h - c[1]) / r))) / r : 1,
+      free = r * (keep.open = keep.open === undefined ? room : damp(keep.open, room, room < keep.open ? 20 : 5, this.raw));
     return [c[0] + sin(o) * free, lerp(c[1], h, free / max(r, 1e-3)), c[2] + cos(o) * free];
   },
   // What to keep in the picture while he watches nobody: [where, how far from the middle it may drift]. The foe he is fighting, or the anchor while it is out
@@ -425,8 +430,13 @@ Object.assign(G, {
       c.spin = damp(c.spin, spin, 7, raw);
       c.yaw += c.spin * raw;
       if (c.recenter > 0 && p.state !== 'castO') {
-        c.recenter -= raw;
-        c.yaw = dampA(c.yaw, p.yaw, 12, raw);
+        // round behind him: it gathers way, comes to rest, and lets go as soon as the player looks about himself
+        const a = wrapA(p.yaw - c.yaw);
+        c.recenter = c.idle < 0.02 && abs(I.cx) > 0.004 ? 0 : c.recenter - raw;
+        c.sweep = damp(c.sweep || 0, clamp(a * 8, -7, 7), 13, raw);
+        c.yaw += c.sweep * raw;
+        if (abs(a) < 0.015) c.recenter = 0;
+        if (c.recenter <= 0) c.sweep = 0;
       }
     }
     if (p.sp > 5) fov += 0.06;
@@ -498,8 +508,8 @@ Object.assign(G, {
     if (this.rc) {
       const r = this.rc;
       r.t += dt;
-      const w = smooth(0, 0.28, r.t) * (1 - smooth(r.d - 0.5, r.d + 0.3, r.t)), // he may already move while the last of it goes by
-        y = p.yaw,
+      const w = smooth(0, r.in, r.t) * (1 - smooth(r.d - 0.5, r.d + 0.3, r.t)), // he may already move while the last of it goes by
+        y = r.y, // and turn, which is not to swing the eye about
         a = y + r.s * (1.25 - 0.35 * smooth(0, r.d, r.t)),
         h = r.big,
         own = r.f.coup && r.f.vital(), // one that asks for a finish of its own is looked at where that goes in
@@ -509,7 +519,7 @@ Object.assign(G, {
         q = [md[0] - sin(a) * D, p.pos[1] + (h ? 1.5 : 1.25), md[2] - cos(a) * D],
         ly = p.pos[1] + (h ? 1.75 : 1.28);
       q[1] = max(q[1], World.height(q[0], q[2]) + 0.4);
-      pos = this.arc(pos, q, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]]);
+      pos = this.arc(pos, q, w, [p.pos[0], p.pos[1] + 1.4, p.pos[2]], r);
       look = vlerp(look, [md[0], own ? lerp(ly, own[1] + 0.1, 0.4) : ly, md[2]], w);
       fov = lerp(fov, h ? 0.82 : 0.74, w);
       dof = w * 0.5;
@@ -557,9 +567,13 @@ Object.assign(G, {
       // from the side with room to see it from
       at = vlerp(p.pos, f.pos, 0.42),
       free = s => min(...[1.25, 0.9].map(a => this.room([at[0], p.pos[1] + 1.3, at[2]], -sin(p.yaw + s * a), -cos(p.yaw + s * a), far)));
-    let s = random() < 0.5 ? 1 : -1;
+    // the side the eye is nearer to, so that it need not go far round him
+    const near = wrapA(this.cam.yaw - p.yaw);
+    let s = abs(near) < 0.12 ? (random() < 0.5 ? 1 : -1) : near > 0 ? 1 : -1;
     if (free(s) < min(far, free(-s))) s = -s;
-    this.rc = { t: 0, d: 1.75, f, s, big, far };
+    // the farther round it has to go, the longer it takes
+    const turn = abs(wrapA(p.yaw + s * 1.25 - this.cam.yaw));
+    this.rc = { t: 0, d: 1.75, f, s, big, far, y: p.yaw, in: clamp(0.2 + 0.17 * turn, 0.28, 0.62) };
   },
   // the player has seen enough
   skipCine() {

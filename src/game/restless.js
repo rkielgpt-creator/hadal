@@ -109,7 +109,7 @@ const Restless = {
       G.bossF = f; // its name and its bar, without a keeper's music or doors
       UI.boss(f);
       const t = Traits.get(q.trait);
-      if (Opt.get('hints')) UI.note({ title: RESTLESS[q.name], text: `${t.name}. ${t.text}`, secs: 6, valid: () => G.bossF === f });
+      if (Opt.get('hints')) UI.note({ title: RESTLESS[q.name], text: `${t.name}. ${t.text}`, secs: 6, now: true, valid: () => G.bossF === f });
     }
   },
   dress(f, q) {

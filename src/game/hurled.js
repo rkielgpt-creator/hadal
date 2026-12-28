@@ -236,7 +236,7 @@ const Hurled = {
 // what he throws himself never touches him. What was thrown at him, and burst on him or at his feet, does
 Hurled.near = e => (e.ware.by && e.ware.by !== G.player && !e.ware.spent && !G.player.dead ? Hurled.him() : null);
 Bus.on('oiled', ({ foe }) => {
-  if (foe.hero) Answer.tell('oiledHim', 'You’re covered in oil', 'Don’t raise your lantern now, or the oil on you catches fire. Roll twice to get it off, or walk into the sea.');
+  if (foe.hero) Answer.tell('oiledHim', 'You’re covered in oil', 'Don’t raise your lantern now, or the oil on you catches fire. Roll twice to get it off, or walk into the sea.', { now: true, wait: 5 });
 });
 Bus.on('lifts', () => Answer.tell('lifted', 'It’s about to throw that', 'Strike the foe before it throws, and the thing breaks over its own head. If it’s already flying at you, roll, or strike it out of the air.'));
 Bus.on('kicks', () => Answer.tell('booted', 'It’s about to kick that at you', 'Roll, or strike the thing out of the air. A heavy strike sends it back.'));

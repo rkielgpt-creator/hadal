@@ -195,7 +195,7 @@ Load.add('bell', {
     Bus.emit('load', { kind: L.id, phase: 'shut', node: L.n, load: L, foe: f });
     if (!G.did.belled) {
       G.did.belled = 1;
-      if (Opt.get('hints')) UI.note({ title: 'A foe under the bell', text: 'Strike the bell while the foe is inside. It feels every blow, and so do the others close by.', secs: 7, valid: () => L.f === f });
+      if (Opt.get('hints')) UI.note({ title: 'A foe under the bell', text: 'Strike the bell while the foe is inside. It feels every blow, and so do the others close by.', secs: 7, now: true, valid: () => L.f === f });
     }
   },
   free(L) {
