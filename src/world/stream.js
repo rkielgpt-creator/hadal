@@ -165,6 +165,7 @@ Object.assign(World, {
     this.jobs.clear();
     this.realm = null;
     this.pos = this.baked = this.winAt = this.airBusy = null;
+    this.airY0 = undefined;
     if (!this.keepBase) this.baseNode = this.coast = this.h = this.hd = null;
     this.node = this.room = null;
     this.nodes = [];
@@ -553,7 +554,7 @@ Object.assign(World, {
     if (!this.solidsAt || hypot(p[0] - this.solidsAt[0], p[2] - this.solidsAt[1]) > 8) this.gather(p);
     R.revealFloor(p);
     if (!this.settling && (this.winDirty || (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 14))) this.windows(p);
-    else if (this.airY0 !== undefined && !this.settling && !this.airBusy && abs(max(AIRBOX.y0, p[1] - 11) - this.airY0) > 7) this.air();
+    else if (this.winAt && this.airY0 !== undefined && !this.settling && !this.airBusy && abs(max(AIRBOX.y0, p[1] - 11) - this.airY0) > 7) this.air();
     this.clock = (this.clock || 0) - dt;
     if (this.clock > 0) return;
     this.clock = 0.15;
