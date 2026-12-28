@@ -60,7 +60,7 @@ const fresh = () => {
 const near = (t, dist) => {
   const m = t.heart() || t.mid;
   let best = null,
-    bs = World.realm && World.realm.v === 2 ? -3.6 : -1.6;
+    bs = -3.6;
   for (let k = 0; k < 32; k++) {
     const a = (k / 32) * TAU,
       x = m[0] + sin(a) * dist,
@@ -73,7 +73,7 @@ const near = (t, dist) => {
         Z = m[2] + cos(a) * d;
       if (World.walk(X, Z) > 0.3) s -= 1;
       else if (d > 0.8 && World.walk(X, Z) > -0.3) s -= 0.5; // along the water's edge nobody gets there
-      s -= max(0, abs(World.height(X, Z) - t.p[1]) - 0.3) * 2; // a bank or a drop on the way
+      s -= max(0, abs(World.height(X, Z) - World.height(m[0], m[2])) - 0.3) * 2; // a bank or a drop on the way
       for (const q of World.solids) if (q.thing !== t) s -= max(0, q[2] + 0.35 - hypot(q[0] - X, q[1] - Z)) * 3;
       for (const o of Break.list) if (o !== t && dist2(o.p, [X, 0, Z]) < o.far + 0.25) s -= 0.7;
       for (const h of Hooks.list) if (hypot(h.p[0] - X, h.p[2] - Z) < 1) s -= 1;
@@ -324,6 +324,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         whirl() {
           const [t, q] = from(1.9);
+          if (!t) return null;
           put(q);
           I.castHeld = true;
           p.press('cast');
@@ -332,6 +333,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         roll() {
           const [t, q] = from(1.9);
+          if (!t) return null;
           put(q);
           I.mag = 1;
           I.yaw = q[3];
@@ -354,6 +356,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         async rush() {
           const [t, q] = from(3.2);
+          if (!t) return null;
           put(near(t, 5) || q);
           const f = await G.spawnFoe('chorister', { x: q[0], z: q[2], yaw: q[3], guest: true, trait: false, seed: 5 });
           if (f.dormant && f.wake) f.wake();
@@ -366,6 +369,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         async thrown() {
           const [t, q] = from(3.2);
+          if (!t) return null;
           put(near(t, 5) || q);
           const f = await G.spawnFoe('chorister', { x: q[0], z: q[2], yaw: q[3], guest: true, trait: false, seed: 5 });
           if (f.dormant && f.wake) f.wake();
@@ -380,12 +384,14 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
         },
         load() {
           const [t, q] = from(1.9);
+          if (!t) return null;
           put(near(t, 5) || q);
           Bus.emit('load', { phase: 'land', load: { x: t.mid[0] + 0.8, z: t.mid[2], s: 1, d: { r: 0.9 } } });
           return t;
         },
         leap() {
           const [t] = from(1.9);
+          if (!t) return null;
           G.areaHit([t.mid[0] + 0.9, t.p[1], t.mid[2]], 2, 10, 10, new Set());
           return t;
         },

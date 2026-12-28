@@ -36,22 +36,32 @@ class Country {
   }
   // decides one cell. hurt 0..2: how badly off the player is
   light(c, hurt = 0, o = {}) {
+    const g = this.lighten(c, hurt, o);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value;
+    }
+  }
+  // the same a little at a time, for whoever must not hold up a picture. Null if another piece was decided meanwhile: then it has to be asked again
+  *lighten(c, hurt = 0, o = {}) {
     if (this.at_[c] || this.lay.cells[c].deep) return this.at_[c];
-    const R0 = new Chance(gmix(gmix(this.salt, 4100 + c), this.forms.length));
-    this.hurt = hurt;
+    const count = this.forms.length, R0 = new Chance(gmix(gmix(this.salt, 4100 + c), count)), no = {}; // no: how often a kind of form would not go here
     let F = null;
-    const no = {}; // how often a kind of form would not go here
     for (let i = 0; i < 24 && !F; i++) {
       const k = o.kind || this.kind(c, R0, no), rec = { c, k, s: R0.int(1, 2e9) };
+      this.hurt = hurt;
       try {
-        F = new Form(this, rec);
+        F = new Form(this, rec, true);
+        yield* F.route();
         this.share(F); // whether everybody gets some land
       } catch (e) {
         if (!/^form: /.test(e.message)) throw e;
         F = null;
         no[k] = (no[k] || 0) + 1;
       }
+      yield;
     }
+    if (this.at_[c] || this.forms.length !== count) return this.at_[c] || null;
     if (!F) throw new Error('nothing fits cell ' + c + ' of ' + this.id);
     F.rec.n = NAMES.of(this.id, F.rec.k, R0, this.forms.map(f => f.rec.n || ''));
     return this.stand(F);

@@ -18,7 +18,8 @@ const fights = async region => {
   check(await G.travel(region, { land: true, seed: 112 }), 'travel');
   await App.follow;
   step(16);
-  for (let k = 0; k < 40; k++) {
+  if (World.realm.v === 2) World.realm.lay.cells.forEach((c, i) => c.deep || World.realm.light(i)); // open country: all of it
+  else for (let k = 0; k < 40; k++) {
     let more = false;
     for (const n of World.nodes.slice())
       if (n && n.doors) n.doors.forEach((d, i) => {
@@ -223,7 +224,7 @@ for (const region of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
     check(World.walk(...l.home) < -(l.d.r + 1), 'over the edge at ' + n.tpl);
     check(n.doors.every(o => hypot(o.x - l.home[0], o.z - l.home[1]) > 4), 'in a doorway of ' + n.tpl);
     check(l.pt([0, 0, 0])[1] > World.height(...l.home) + 2.3, 'he knocks his head on it in ' + n.tpl);
-    if (q) check(hypot(q.x - l.home[0], q.z - l.home[1]) < 1e-6, 'it has moved');
+    if (q) check(hypot(q.x - l.home[0], q.z - l.home[1]) < (World.realm.v === 2 ? 9 : 1e-6), 'it has moved'); // in open country the pieces next door have a say in where there is room
     first = first || n;
   }
   check(has > 0 && (region === 'kelp' || F[0].tpl), 'no room has one');

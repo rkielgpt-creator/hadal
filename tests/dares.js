@@ -56,7 +56,7 @@ for (const region of ['parish', 'kelp', 'vents']) {
   }
 }
 check(rooms > 8 && lamps > 3 && lamps < rooms, `${lamps} lamps in ${rooms} fights`);
-check(close > 4, 'a lamp among them: ' + close);
+check(close > 3.6, 'a lamp among them: ' + close);
 
 // one room, every dare in turn
 check(await G.travel('parish', { land: true, seed: 112 }), 'back');

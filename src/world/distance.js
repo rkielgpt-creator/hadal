@@ -108,6 +108,7 @@ Object.assign(World, {
     for (const c of this.hazy.keys()) if (R.tiles.has('far' + c)) R.cutTile('far' + c);
     this.hazy.clear();
     this.hazing = false;
+    this.planning = null;
     FX.lanterns = null;
   },
 });

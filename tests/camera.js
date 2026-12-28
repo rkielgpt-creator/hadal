@@ -94,6 +94,7 @@ for (const region of ENV.REGION ? [ENV.REGION] : ['shoal', 'parish', 'kelp', 've
         const E = R.cam.pos, P = p.rig.P, chest = put(P[3]), head = put(vadd(P[5], [0, 0.1, 0]));
         T.cut.push(seen(head) && seen(chest) && seen(put(P[0])) ? 0 : 1);
         T.low = max(T.low, World.height(E[0], E[2]) + 0.1 - E[1]);
+        if (World.height(E[0], E[2]) > E[1]) T.dips = (T.dips || 0) + 1;
         T.in.push(World.blockers(E[0], E[2], 1).some(s => hypot(E[0] - s[0], E[2] - s[1]) < s[2] - 0.05 && !((s.top === undefined && s[3] < 99 ? s[3] : s.top) < E[1])) ? 1 : 0);
         const f = p.lock && !p.lock.dead ? p.lock : Input.touch ? null : hand.up(n).map(s => s.foe).filter(f => f && !f.dead && dist2(f.pos, p.pos) < 6).sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos))[0];
         if (f) {
@@ -119,7 +120,8 @@ for (const k in all) {
   if (ENV.LOOK) console.log(k, 'frames', T.cut.length, 'cut off', share(T.cut).toFixed(3), 'foe lost', share(T.lost).toFixed(3), 'behind his back', share(T.behind).toFixed(3), 'inside something', share(T.in).toFixed(3), 'turn', top(T.turn).toFixed(1), 'rad/s, eye', top(T.move).toFixed(1), 'm/s');
   check(T.cut.length > 1500, 'hardly a fight on ' + k);
   for (const w of ['cut', 'lost', 'behind']) check(share(T[w]) < most[w] * 1.12, k + ': ' + w + ' ' + share(T[w]).toFixed(3));
-  check(T.low <= 0, k + ': the eye under the ground by ' + T.low);
+  // before a cliff a glimpse through it is better than a jump (game/camera.js), but it stays a glimpse
+  check(T.low <= (World.realm.v === 2 ? 0.8 : 0) && (T.dips || 0) < T.cut.length * 0.002, k + ': the eye under the ground by ' + T.low + ' in ' + T.dips + ' pictures');
   check(share(T.in) < 0.03, k + ': the eye inside something ' + share(T.in));
   check(top(T.turn) < 4.3, k + ': turns at ' + top(T.turn));
   check(top(T.move) < 45, k + ': the eye jumps, ' + top(T.move) + ' m/s');

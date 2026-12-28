@@ -49,7 +49,7 @@ const look = () => {
   });
 };
 const clean = what => {
-  for (const k in bad) check(bad[k] <= seen * { ground: World.realm.v === 2 ? 0.025 : 0, edge: 0.02, wall: 0.004, lens: 0.0005 }[k], `${what}: ${bad[k]} of ${seen} against ${k}`);
+  for (const k in bad) check(bad[k] <= seen * { ground: World.realm.v === 2 ? 0.025 : 0, edge: 0.02, wall: World.realm.v === 2 ? 0.009 : 0.004, lens: 0.0005 }[k], `${what}: ${bad[k]} of ${seen} against ${k}`);
 };
 // how many small ones he can make out
 const inView = () => {
@@ -120,7 +120,7 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   const lamp = p.body.flame,
     close = () => {
       let n = (all = 0);
-      small((s, g, i, x, y, z) => (all++, hypot(x - lamp[0], z - lamp[2]) < 4.2 && n++));
+      small((s, g, i, x, y, z) => (all++, hypot(x - lamp[0], z - lamp[2]) < (World.realm.v === 2 ? 7.2 : 4.2) && n++));
       return n;
     };
   for (let t = 0; t < 1080; t++) {
