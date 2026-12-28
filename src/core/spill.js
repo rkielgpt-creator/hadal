@@ -334,9 +334,11 @@ const Stains = {
     }
     this.T = N / 8; // drying goes round in patches, one a frame
     this.bit = new Target(this.T, this.T, { color: { ifmt: gl.RGBA8 }, filter: gl.NEAREST });
-    this.when = new Float32Array(64);
+    this.when = new Float32Array(64); // when each patch dried last,
+    this.damp = new Float32Array(64).fill(-1); // and until when there is anything wet in it
     this.turn = 0;
     this.wetTill = -1;
+    this.owed = []; // on a phone: what has changed and is not worked out yet (look)
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f);
     gl.clearBufferfv(gl.COLOR, 1, new Float32Array([0, 0.5, 0, 0]));
@@ -566,6 +568,16 @@ const Stains = {
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   },
+  // there is something wet in this box until then. Counted in windows: the whole of it is one across
+  wets(x, y, w, h, till) {
+    if (till < G.time) return;
+    for (let b = floor(max(0, y) * 8), e = min(7, floor((y + h) * 8)); b <= e; b++)
+      for (let a = floor(max(0, x) * 8), f = min(7, floor((x + w) * 8)); a <= f; a++) {
+        const i = b * 8 + a;
+        if (this.damp[i] < G.time) this.when[i] = G.time;
+        this.damp[i] = max(this.damp[i], till);
+      }
+  },
   // m marks from place `from` in the ring, only where they touch the box. all: also those that already lie there
   stamp(from, m, bx0, bz0, bx1, bz1, all) {
     const S = STAIN_M,
@@ -587,6 +599,7 @@ const Stains = {
             q = v + b * S;
           if (p + r < 0 || p - r > S || q + r < 0 || q - r > S) continue;
           this.put(d, j, n++, p, q);
+          if (d[i + 13]) this.wets((p - r) / S, (q - r) / S, (2 * r) / S, (2 * r) / S, this.tm[j] + 2 / (d[i + 13] * d[i + 13]));
           if (n === 256) {
             this.draw(n);
             n = 0;
@@ -690,7 +703,7 @@ const Stains = {
       gl.disable(gl.BLEND);
       gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.DEPTH_TEST);
-      const I = R.q > 1 && q.awake > 0.7 ? 4 : 2,
+      const I = q.awake > 0.7 ? 4 : 2,
         a = q.M / n; // a texel
       for (let i = 0; i < 4; i++) {
         // litres over the round place it wells up in, as millimetres at every step
@@ -736,6 +749,7 @@ const Stains = {
     const px = this.N / STAIN_M;
     this.pieces(q.x - e, q.z - e, q.x + e, q.z + e, (x, y, w, h, ox, oz) => {
       gl.scissor(x, y, w, h);
+      this.wets(x / this.N, y / this.N, w / this.N, h / this.N, G.time + b.dry * 5);
       p.set('uO', (q.x - e) * px - ox, (q.z - e) * px - oz, 1 / (q.M * px), 0);
       fsTri();
     });
@@ -765,12 +779,12 @@ const Stains = {
       b += m;
     }
   },
-  // work out how a box of ground looks now
+  // work out how a box of ground looks now. A phone notes it down and does all of them in one go (flush)
   look(x0, z0, x1, z1) {
-    const m = this.parts;
-    m.length = 0;
+    const m = R.q < 2 ? this.owed : this.parts;
+    if (R.q > 1) m.length = 0;
     this.pieces(x0, z0, x1, z1, (x, y, w, h) => m.push(x, y, w, h));
-    this.laid(m);
+    if (R.q > 1) this.laid(m);
   },
   laid(m) {
     const N = this.N;
@@ -810,16 +824,14 @@ const Stains = {
   flush(cx, cz, y = World.ref) {
     if (!this.on || !TEX.cau) return;
     Lying.look();
-    // On a phone new marks, running pools and drying take turns, a picture each: together they were dozens of passes, and nobody sees blood wait a fiftieth of a second
+    // A phone's card loads and stores the whole of a target for every pass, however little of it is drawn. So there the work goes round in four pictures:
+    // the pool that has waited longest runs on, and it and all new marks go into the window, in one pass (1); a patch dries (2); how all of that looks is
+    // worked out, in one pass (3), and its smaller pictures are made (0). Nobody sees blood wait a twentieth of a second
     const calm = R.q < 2,
-      turn = calm ? (this.beat = ((this.beat || 0) + 1) % 3) : -1,
+      turn = calm ? (this.beat = ((this.beat || 0) + 1) & 3) : -1,
       step_ = calm ? 1.6 : 0.8;
-    if (calm && this.stale && !turn) {
-      this.stale = false;
-      gl.activeTexture(gl.TEXTURE15);
-      gl.bindTexture(gl.TEXTURE_2D, this.col.t);
-      gl.generateMipmap(gl.TEXTURE_2D);
-    }
+    if (calm && !turn && this.stale) this.small();
+    if (turn === 3 && this.owed.length) this.settle();
     // one picture holds one floor: the hero's. When he has come to another the marks of that one are drawn
     if (this.lev === undefined) this.lev = y;
     let moved = false;
@@ -835,7 +847,7 @@ const Stains = {
     const far = moved || abs(cx - this.c[0]) > S / 2 || abs(cz - this.c[1]) > S / 2,
       nx = far || abs(cx - this.c[0]) > step_ ? Math.round(cx) : this.c[0],
       nz = far || abs(cz - this.c[1]) > step_ ? Math.round(cz) : this.c[1],
-      dt = clamp(G.time - (this.last || 0), 0, 0.1);
+      dt = clamp(G.time - (this.last || 0), 0, calm ? 0.16 : 0.1);
     if (turn < 0 || turn === 1) this.last = G.time;
     let run = false;
     for (const q of this.slots) if (q.p && q.awake > 0) run = true;
@@ -868,6 +880,13 @@ const Stains = {
         for (const q of this.slots) if (q.p && !q.fresh && q.x + q.M / 2 > x0 && q.x - q.M / 2 < x1 && q.z + q.M / 2 > z0 && q.z - q.M / 2 < z1) this.lay(q);
         this.look(x0, z0, x1, z1);
       };
+    if (!far && this.clean && !this.n && !run) {
+      // not a drop has fallen yet: a window with nothing in it moves by itself
+      this.c[0] = nx;
+      this.c[1] = nz;
+      return;
+    }
+    this.clean = far && !this.n;
     if (far) {
       this.c[0] = nx;
       this.c[1] = nz;
@@ -884,18 +903,12 @@ const Stains = {
           b = this.c[1] - S / 2;
         ax ? again(a, lo, a + S, hi) : again(lo, b, hi, b + S);
       }
-      if (this.new_ && turn < 1) {
+      if (this.new_ && turn < 0) {
         blend();
         this.stamp(this.at - this.new_, this.new_, nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2, false);
       }
     }
     const B = this.box;
-    if (turn < 1 || far) {
-      if (this.new_ && !far) this.look(B[0], B[1], B[2], B[3]);
-      B[0] = B[1] = 1e9;
-      B[2] = B[3] = -1e9;
-      this.new_ = 0;
-    }
     if (run && calm && turn === 1) {
       // the one that has waited longest, a new one first
       let w = null;
@@ -905,19 +918,55 @@ const Stains = {
       w.when_ = G.time;
     }
     if (run && (!calm || turn === 1)) this.flow(dt);
+    if (this.new_ && turn === 1 && !far) {
+      blend();
+      gl.disable(gl.SCISSOR_TEST);
+      this.stamp(this.at - this.new_, this.new_, nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2, false);
+    }
+    if (turn < 0 || turn === 1 || far) {
+      if (this.new_ && !far) this.look(B[0], B[1], B[2], B[3]);
+      B[0] = B[1] = 1e9;
+      B[2] = B[3] = -1e9;
+      this.new_ = 0;
+    }
     if (G.time <= this.wetTill && (!calm || turn === 2)) this.dry();
+    if (far && calm) {
+      this.settle();
+      this.small();
+    }
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },
+  // how everything looks that a phone has noted down
+  settle() {
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    const m = this.parts;
+    m.length = 0;
+    for (const v of this.owed) m.push(v);
+    this.owed.length = 0;
+    this.laid(m);
+  },
+  small() {
+    this.stale = false;
+    gl.activeTexture(gl.TEXTURE15);
+    gl.bindTexture(gl.TEXTURE_2D, this.col.t);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  },
   dry() {
+    // round the patches, but only to those with something wet in them
+    let i = this.turn, k = 0;
+    do i = (i + 1) & 63;
+    while (this.damp[i] < G.time && ++k < 64);
+    if (k > 63) return;
+    this.turn = i;
     const T = this.T,
-      i = (this.turn = (this.turn + 1) & 63),
       x = (i & 7) * T,
       y = (i >> 3) * T,
-      s = min(4, G.time - this.when[i]);
+      s = min(6, G.time - this.when[i]);
+    if (s < 0.2) return;
     this.when[i] = G.time;
-    if (s <= 0) return;
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fw);
@@ -927,6 +976,7 @@ const Stains = {
     gl.viewport(x, y, T, T);
     R.P.dry.use().set('uA', this.amt).set('uW', this.bit.c).set('uO', x, y, s, random() * 50);
     fsTri();
+    if (R.q < 2) return void this.owed.push(x, y, T, T);
     const m = this.parts;
     m.length = 4;
     m[0] = x;
@@ -2295,21 +2345,22 @@ const Spill = {
   },
   // ── the picture of it ──
   // two pictures as large as the screen's, to gather the liquid in
-  // the pictures the liquid is gathered in, one for every kind that is in the air at once: j. On a phone each is only as large as most splashes are on the screen, and
-  // what is larger goes in smaller. Where all of it has the size of the picture there is but one
-  pools: [],
+  // the picture the liquid is gathered in. On a phone it is only as large as most splashes are on the screen, what is larger goes in smaller, and all
+  // kinds that are in the air at once share it, for they are gathered in one pass: ROOM is where each has its place, as shares of the whole
+  pool: null,
   MOST: 3,
-  fit(j = 0) {
+  ROOM: [[[0, 0, 1, 1]], [[0, 0, 0.6, 1], [0.6, 0, 0.4, 1]], [[0, 0, 0.5, 1], [0.5, 0, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]]],
+  fit() {
     const small = R.q < 2,
       w = small ? Math.ceil(R.comp.w * 0.42) : R.comp.w,
       h = small ? Math.ceil(R.comp.h * 0.56) : R.comp.h,
-      q = this.pools[j];
+      q = this.pool;
     if (q && q.w === w && q.h === h) return q;
     if (q) {
       q.c2.free();
       q.free();
     }
-    const t = (this.pools[j] = new Target(w, h, {}));
+    const t = (this.pool = new Target(w, h, {}));
     t.c2 = texture({ w, h, ...HDR() });
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t.c2.t, 0);
@@ -2518,7 +2569,8 @@ const Spill = {
     gl.viewport(0, 0, R.comp.w, R.comp.h);
   },
   // Everything of one kind that is in the air, gathered into picture j → what light() needs, or null. dry: only to have run it once
-  gather(k, c, roe, dry, j = 0) {
+  // j, of: which of how many kinds this is
+  gather(k, c, roe, dry, j = 0, of = 1) {
     const s = this.kinds[k],
       L = roe ? ROE_LOOK : spillLook(s),
       b = this.box,
@@ -2545,12 +2597,18 @@ const Spill = {
       x1 = clamp(Math.ceil((b[2] * 0.5 + 0.5) * w) + 2, 0, w),
       y1 = clamp(Math.ceil((b[3] * 0.5 + 0.5) * h) + 2, 0, h);
     if (x1 <= x0 || y1 <= y0) return null;
-    const T = this.fit(j),
+    const T = this.fit(),
       P = R.P,
       tan = Math.tan(c.fov / 2),
-      q = min(1, T.w / (x1 - x0), T.h / (y1 - y0)),
-      X = floor(x0 * q),
-      Y = floor(y0 * q),
+      room = this.ROOM[of - 1][j],
+      gap = of > 1 ? 4 : 0,
+      sx = Math.ceil(room[0] * T.w) + (j ? gap : 0),
+      sy = Math.ceil(room[1] * T.h) + (j > 1 ? gap : 0),
+      sw = floor(room[2] * T.w) - gap,
+      sh = floor(room[3] * T.h) - gap,
+      q = min(1, sw / (x1 - x0), sh / (y1 - y0)),
+      X = floor(x0 * q) - sx,
+      Y = floor(y0 * q) - sy,
       W = round(w * q),
       H = round(h * q);
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.f);
@@ -2558,8 +2616,15 @@ const Spill = {
     if (R.masked) caps.dbi.colorMaskiOES(1, true, true, true, true);
     gl.viewport(-X, -Y, W, H);
     gl.disable(gl.SCISSOR_TEST);
-    gl.clearBufferfv(gl.COLOR, 0, NOUGHT);
-    gl.clearBufferfv(gl.COLOR, 1, NOUGHT);
+    if (!this.begun) {
+      gl.clearBufferfv(gl.COLOR, 0, NOUGHT);
+      gl.clearBufferfv(gl.COLOR, 1, NOUGHT);
+    }
+    if (of > 1) {
+      this.begun = true;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(sx, sy, sw, sh);
+    }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     if (!caps.half) gl.blendEquation(gl.MAX);
@@ -2666,20 +2731,26 @@ const Spill = {
       this.cell();
       if (!early) this.back();
     }
-    const go = (k, roe) => {
-      const g = this.gather(k, c, roe, false, early ? out.length : 0);
-      if (g) early ? out.push(g) : this.light(g, c);
-    };
     if (early) {
       const some = [];
       for (let k = 0; k < this.kinds.length; k++) if (S[k]) some.push(k);
-      if (some.length > this.MOST) some.sort((a, b) => S[b] - S[a]);
-      for (const k of some) if (out.length < this.MOST) go(k, false);
-      if (eggs && out.length < this.MOST) go(eggs - 1, true);
-    } else {
-      for (let k = 0; k < this.kinds.length; k++) if (S[k]) go(k, false);
-      if (eggs) go(eggs - 1, true);
+      if (some.length > 1) some.sort((a, b) => S[b] - S[a]);
+      if (some.length > this.MOST) some.length = this.MOST;
+      const roe = eggs && some.length < this.MOST ? some.push(eggs - 1) - 1 : -1;
+      this.begun = false;
+      for (let i = 0; i < some.length; i++) {
+        const g = this.gather(some[i], c, i === roe, false, i, some.length);
+        if (g) out.push(g);
+      }
+      return out;
     }
+    const go = (k, roe) => {
+      const g = this.gather(k, c, roe, false);
+      if (g) this.light(g, c);
+    };
+    this.begun = false;
+    for (let k = 0; k < this.kinds.length; k++) if (S[k]) go(k, false);
+    if (eggs) go(eggs - 1, true);
     return out;
   },
   draw(c) {
@@ -2688,7 +2759,7 @@ const Spill = {
     this.ahead[1] = c.fwd[2] / l;
     BloodWater.draw(c);
     if (!this.n && !this.sheets.length) {
-      const q = this.pools[0];
+      const q = this.pool;
       if (!q || this.sized !== R.comp) this.ready(c);
       this.sized = R.comp;
       return this.hang(c);

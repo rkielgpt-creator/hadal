@@ -188,9 +188,9 @@ const Undergrowth = {
   clock: 0,
   again: Infinity, // when to look again, though nothing moved
   view: { site: [], d: new Float32Array(3000), cell: new Uint16Array(3000), share: new Float32Array(3000), next: new Int16Array(3000), head: new Int16Array(40) },
-  reach: [[3.8, 14], [5.6, 23], [11, 32]], // to here finely, and to here at all, by quality
+  reach: [[3.4, 14], [4.4, 23], [11, 32]], // to here finely, and to here at all, by quality
   much: [0.5, 0.8, 1],
-  most: [16e3, 40e3, 110e3], // triangles
+  most: [14e3, 30e3, 110e3], // triangles
   trail: new Float32Array(6 * 4),
   going: [], // those that burn
   enter(id) {
