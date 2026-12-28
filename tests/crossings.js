@@ -109,7 +109,7 @@ async function walkTo(goal, radius = 1) {
   }
 }
 function probe(n, door) {
-  const line = [[door.x, door.z], ...Realm.line(n)];
+  const line = [[door.x, door.z], ...(n.form === undefined ? Realm.line(n) : World.realm.forms[n.form].links[0].parts[0].slice(0, -2))];
   let worstWalk = -100, worstRise = 0, whereWalk, whereRise, last, blocked;
   for (let k = 1; k < line.length; k++) {
     const a = line[k - 1], b = line[k], steps = max(1, Math.ceil(near(a, b) / 0.15));

@@ -12,8 +12,8 @@ const Shoal = {
     Object.assign(this, { stage: undefined, arena: false, parting: false, fight: false, met: !!G.did.met, passed: false });
     this.silent = !!G.slain.hermit;
     this.beyond = false;
-    const door = World.baseNode?.doors[0];
-    this.jaw = door && G.addCurtain({ p: [door.ex, door.y, door.ez], yaw: door.yaw, w: door.w + 1, manual: true });
+    this.jaw = null;
+    this.gateway();
     // everyone here stands here once
     const put = (key, id, o) => G.spawnFoe(id, { key, once: true, ...o });
     this.c1 = put('c1', 'chorister', { x: 1.7, z: 18.5, sleep: 1, trig: 8.0, only: 'reap', slow: 1.5, hp: 88, maxHp: 88 });
@@ -85,7 +85,17 @@ const Shoal = {
     this.arena = this.fight = this.parting = false;
     this.bounds();
   },
+  // The gate in front of the jaw, for whoever has gone past Ondrel's house and would come in from behind. Into open country the road runs out on a tongue of rock
+  // with water on either hand: there it stands across the whole of the tongue
+  gateway() {
+    const door = World.baseNode?.doors[0], v = World.realm?.v || 1;
+    if (!door || (this.jaw && this.jaw.v === v)) return;
+    const was = this.jaw, k = v === 2 ? 6.5 : 0;
+    this.jaw = G.addCurtain({ p: [door.ex + door.ux * k, door.y + k * 0.2, door.ez + door.uz * k], yaw: door.yaw, w: v === 2 ? 7.5 : door.w + 1, manual: true, v });
+    if (was) this.jaw.shut(was.closed), was.remove();
+  },
   bounds() {
+    this.gateway();
     // with Ondrel gone nothing is shut any more
     const free = this.goesOn && this.down('ondrel');
     G.zMax = free || this.beyond ? 1e9 : this.arena || this.parting ? 111 : this.silent ? this.GATE : 64.6;

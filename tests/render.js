@@ -135,7 +135,8 @@ await World.windows(G.player.pos);
 check(R.hgt2, 'expected a pending water height texture');
 World.unbuild(World.live.keys().next().value, false);
 await region('shoal');
-check(!R.tiles.size && !R.hgt2 && !R.vis2, 'a streamed tile or window survived travel');
+// (of open country what stands far off is there from the beginning)
+check((World.realm.v === 2 ? [...R.tiles.keys()].every(k => /^(big|far)/.test(k)) : !R.tiles.size) && !R.hgt2 && !R.vis2, 'a streamed tile or window survived travel');
 for (let i = 0; i < 20; ++i) { step(6); view(); }
 check(JSON.stringify([R.hr, R.vLo, R.vSz]) === home, 'old water or light returned after the fade');
 // A new descent at the Shoal must restore ground at the origin, even without

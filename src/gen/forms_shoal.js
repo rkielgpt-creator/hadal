@@ -14,7 +14,7 @@ Forms.add('leviathan', {
     F.level(F.band([[...at(L + 8, -66), 17], [...at(L + 2, -24), 15], [...at(L + 2, 24), 15], [...at(L + 8, 66), 17]], { wob: 1.8, f: 0.08 }), O.y, { m: 1, run: 1.6 });
     for (const p of F.ports) if (p !== I && p !== O) F.level(F.band([[p.lx * 0.45, p.lz * 0.45, 8], [p.lx, p.lz, 8], [p.lx * 1.3, p.lz * 1.3, 9]], { wob: 1.5 }), p.y, { m: -1, run: 1.6 });
     // the tongue. It sets out the way the gate looks, and bends into the line of the road
-    const a = I.yaw - F.yaw, line = Form.curve([[x0, z0], [x0 + sin(a) * 9, z0 + cos(a) * 9], at(24, sin(a) * 6), at(tb - 12, 0)], 2.4), n = line.length - 1;
+    const a = I.yaw - F.yaw, line = Form.curve([[x0, z0], [x0 + sin(a) * 7, z0 + cos(a) * 7], [x0 + sin(a) * 15, z0 + cos(a) * 15], at(tb - 13, 0)], 2.2), n = line.length - 1;
     F.op(new Track(line.map((p, i) => [...F.world(...p), lerp(0.12, hi, smooth(0.04, 0.98, i / n))]), 3.9, { soft: 4.6, seed: F.s() | 0 }));
     F.level(F.blob(...at(tb, 0), 14.6, { wob: 0.1 }), hi, { m: 1, run: 1.4 });
     const past = F.main(0, ...at(tb, 0), hi, 13, { set: 'perch' });
@@ -30,7 +30,7 @@ Forms.add('leviathan', {
     const C = F.place(...at(tb + 37, s * R.rnd(0, 3)), sea, 12.5, { low: true, want: ['fight', 'fight', 'vista'] }),
       far = F.place(...at(L - 1, s * R.rnd(19, 24)), O.y, 8.5, { want: ['quiet', 'vista', 'fight'] }), tide = F.place(...D, sea, 10, { low: true, want: ['treasure', 'fight', 'quiet'] }), perch = F.place(...E, O.y + 3, 7, { set: 'perch', want: ['vista', 'treasure'] });
     F.place(...at(tb + 58, -s * R.rnd(26, 32)), sea, 6, { spot: true, low: true });
-    F.road(I, past, { main: true, w: 2.4 });
+    F.road(I, past, { main: true, w: 2.4, via: [0.22, 0.46, 0.7].map(t => line[Math.round(n * t)]) }); // along the back of the tongue
     F.bridge(past, O, { main: true, w: 1.9, of: 'bone', rail: 0.8, posts: false, sag: 0.022, name: 'leviathan' });
     F.bridge(past, perch, { w: 1.1, of: 'rope', sag: 0.05 });
     F.road(past, C, { w: 1.8, stairs: true });
