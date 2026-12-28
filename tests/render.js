@@ -14,7 +14,7 @@ Mesh.prototype.draw = function (vao, count, lod) {
 const view = () => {
   R.render(G.player.pos);
   check(R.cost.main[1] > 0 && R.cam.VP.every(Number.isFinite), 'empty scene or invalid camera');
-  check(R._groups.get('terr')?.length || R._groups.get('terrC')?.length, 'terrain missing from main pass');
+  check(['terr', 'terrS', 'terrC'].some(k => R._groups.get(k)?.length), 'terrain missing from main pass');
   for (const s of [...R.statics, ...Array.from(R.tiles.values()).flatMap(t => t.statics)]) {
     check(s.mesh?.k && s.mesh.vb && !s.mesh.vb.gone, 'unloaded mesh ' + s.name);
     if (s.c) check(s.c.every(Number.isFinite) && s.rad >= 0, 'invalid bounds ' + s.name);
@@ -135,7 +135,8 @@ await World.windows(G.player.pos);
 check(R.hgt2, 'expected a pending water height texture');
 World.unbuild(World.live.keys().next().value, false);
 await region('shoal');
-check(!R.tiles.size && !R.hgt2 && !R.vis2, 'a streamed tile or window survived travel');
+// (of open country what stands far off is there from the beginning)
+check((World.realm.v === 2 ? [...R.tiles.keys()].every(k => /^(big|far)/.test(k)) : !R.tiles.size) && !R.hgt2 && !R.vis2, 'a streamed tile or window survived travel');
 for (let i = 0; i < 20; ++i) { step(6); view(); }
 check(JSON.stringify([R.hr, R.vLo, R.vSz]) === home, 'old water or light returned after the fade');
 // A new descent at the Shoal must restore ground at the origin, even without

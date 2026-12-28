@@ -118,6 +118,8 @@ class Realm {
   }
   // a region as it was kept, or a new one. Descents begun before there were countries go on as they were
   static open(id, seed, saved) {
+    // …but for a Shoal of which nothing beyond the first level was decided yet: nobody has seen any of it, so it can be open country
+    if (saved && saved.v !== 2 && Regions.get(id).base && Regions.get(id).land !== false && saved.nodes && saved.nodes.length < 2) (seed = saved.seed), (saved = null);
     return saved ? (saved.v === 2 ? new Country(id, seed, saved) : new Realm(id, seed, saved)) : Regions.get(id).land === false ? new Realm(id, seed) : new Country(id, seed);
   }
   // a tiny region of a plain start and one chosen room, for trying rooms out

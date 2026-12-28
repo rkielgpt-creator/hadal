@@ -60,6 +60,7 @@ class RoomCtx {
     this.R0 = new Chance(gmix(n.seed, 3));
     this.r = n.r;
     this.level = n.y;
+    this.wide = n.form !== undefined; // it lies in open country
     this.hurt = n.hurt || 0;
     this.rest = !!n.rest;
     this.budget = n.cost || 0;

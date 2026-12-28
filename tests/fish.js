@@ -144,7 +144,10 @@ for (const region of ['shoal', 'parish', 'kelp', 'vents']) {
   const fled = far();
   check(fled > before + 0.6, `the flare moved them from ${before.toFixed(1)} to ${fled.toFixed(1)} m`);
   step(780);
-  check(close() > all * 0.7 && far() < fled - 0.3, `they did not come back: ${close()} of ${all}, ${far().toFixed(1)} m after ${fled.toFixed(1)}`);
+  // a school that fled round a corner, and has a wall between itself and him now, stays there. Whoever has a free way to him comes
+  let free = 0;
+  small((s, g, i, x, y, z) => (hypot(x - lamp[0], z - lamp[2]) < 7.2 || Fish.way(x, z, p.pos[0], p.pos[2])) && free++);
+  check(free > all / 2 && close() > free * 0.7 && far() < fled - 0.3, `they did not come back: ${close()} of ${free} that could (${all} in all), ${far().toFixed(1)} m after ${fled.toFixed(1)}`);
 
   // a foe: they leave him the room to see it by
   await G.spawnFoe('chorister', { x: p.pos[0] + sin(p.yaw) * 4, z: p.pos[2] + cos(p.yaw) * 4, yaw: p.yaw + PI, seed: 5 });

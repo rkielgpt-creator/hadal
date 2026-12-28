@@ -1,4 +1,4 @@
-// node tests/budget.mjs [shoal kelp:fight …] [--secs 10] [--webkit] [--report] [--seed 112] [--tier 1] [--json out.json] [--root dir]
+// node tests/budget.mjs [shoal open kelp:fight …]   (open: the Shoal beyond its first level, over the leviathan's back) [--secs 10] [--webkit] [--report] [--seed 112] [--tier 1] [--json out.json] [--root dir]
 // What a picture asks of a phone, counted on any machine: the real game in a headless browser at an iPhone's size, a run and a fight in every region.
 // Fails when a limit below is broken (--report only prints). Nothing is rasterised: draws are counted and left out, so all of it takes a minute or two.
 //   main, mirror, shadow   triangles (thousands) and draws of the pass: the mean, and the most of any picture
@@ -21,7 +21,7 @@ const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.
   opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
 const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
-const want = A.length ? A : ['shoal', 'kelp', 'parish', 'vents'];
+const want = A.length ? A : ['shoal', 'open', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
 // limits for tier 1, for a walk and for a fight: { what: [the most its mean may be, the most any picture may be] }; js: [the median, the 99th of a hundred] in ms on the
 // usual machine, one that needs PACE ms for the little sum in pace()
@@ -195,13 +195,18 @@ async function BUDGET(o) {
   await World.regrowing;
   step(520);
   G.pause = async () => {};
-  if (o.region !== G.region) { if (!(await G.travel(o.region, { seed: 351, quiet: true }))) throw Error('no way to ' + o.region); await App.follow; }
+  let way = null;
+  if (o.region === 'open') {
+    G.slain.ondrel = 1;
+    if (!(await G.followCurrent())) throw Error('no way into the open Shoal');
+    way = World.realm.form(0).decks.find(d => d.o.name === 'leviathan').o.p;
+  } else if (o.region !== G.region) { if (!(await G.travel(o.region, { seed: 351, quiet: true }))) throw Error('no way to ' + o.region); await App.follow; }
   await settle();
   step(60);
   const p = G.player, I = { mag: 0, yaw: 0, run: false, heavyHeld: false, atkHeld: false, castHeld: false, cx: 0, cy: 0, cxr: 0 };
   Input.read = () => I;
   Input.take = () => [];
-  const FIGHT = { shoal: ['chorister', 'chorister', 'hermit', 'mourner', 'chorister'], kelp: ['hollow', 'hollow', 'chorister', 'chorister', 'mourner'], parish: ['mourner', 'mourner', 'chorister', 'chorister', 'hollow'], vents: ['hollow', 'chorister', 'mourner', 'chorister', 'hollow'] };
+  const FIGHT = { open: ['chorister', 'chorister', 'hermit', 'mourner', 'chorister'], shoal: ['chorister', 'chorister', 'hermit', 'mourner', 'chorister'], kelp: ['hollow', 'hollow', 'chorister', 'chorister', 'mourner'], parish: ['mourner', 'mourner', 'chorister', 'chorister', 'hollow'], vents: ['hollow', 'chorister', 'mourner', 'chorister', 'hollow'] };
   // how fast this machine is: the same little sum everywhere, in ms. The usual one takes PACE; what the script takes is held against that
   const pace = () => {
     const t = performance.now(), F = new Float32Array(3000);
@@ -222,11 +227,11 @@ async function BUDGET(o) {
       for (const f of fs) { f.dormant = false; f.hp = f.maxHp = 9000; }
     }
     p.maxHp = p.hp = 1e6;
-    let n = 0;
+    let n = 0, on = 0;
     const hands = () => {
       n++;
       p.hp = 1e6;
-      if (kind === 'walk') { I.mag = 1; I.yaw = yaw + 0.9 * Math.sin(n * 0.004); I.run = true; if (n % 170 === 0) p.press('roll'); }
+      if (kind === 'walk') { I.mag = 1; I.yaw = yaw + 0.9 * Math.sin(n * 0.004); if (way) { while (on < way.length - 1 && Math.hypot(way[on][0] - p.pos[0], way[on][1] - p.pos[2]) < 2.5) on++; I.yaw = Math.atan2(way[on][0] - p.pos[0], way[on][1] - p.pos[2]); } I.run = true; if (n % 170 === 0 && !way) p.press('roll'); }
       else { I.mag = 0; if (n % 45 === 0) p.press(n % 180 === 0 ? 'heavy' : 'atk'); if (n % 210 === 100) p.press('roll'); if (n === 200 && fs.length > 2) { const f = fs[fs.length - 1]; f.hp = 1; } }
     };
     const row = { scene: o.region + ':' + kind }, S = {}, add = (k, v) => { const s = (S[k] ||= [0, 0]); s[0] += v; s[1] = Math.max(s[1], v); };
@@ -326,11 +331,15 @@ async function BUDGET(o) {
     const M = Mesh.prototype, md = M.draw, ms = M.squares, rt = R.tally;
     if (o.who) {
       const names = new Map(Object.entries(Assets.all).map(([k, v]) => [v, k]));
-      let pass = '';
+      let pass = '', T = Mesh.tris, by = 0;
       W.triangles = {};
-      R.tally = function (k, f) { const was = pass, t = Mesh.tris; pass = k; let told = 0; const b = W.triangles, n0 = Object.values(b).reduce((x, y) => x + y, 0); rt.call(this, k, f); told = Object.values(b).reduce((x, y) => x + y, 0) - n0; if (k === 'main') blame('triangles', Mesh.tris - t - told, 'what is no mesh (undergrowth, fish, threads)'); pass = was; };
-      M.draw = function (v, n, l) { const t = Mesh.tris; md.call(this, v, n, l); if (pass === 'main') blame('triangles', Mesh.tris - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
-      M.squares = function (...a) { const t = Mesh.tris; ms.apply(this, a); if (pass === 'main') blame('triangles', Mesh.tris - t, 'ground, in squares'); };
+      W['triangles in the shadows'] = {};
+      const own = (n, id) => pass === 'main' ? blame('triangles', n, id) : pass === 'shadow' && blame('triangles in the shadows', n, id);
+      // whatever draws without a Mesh counts its own (undergrowth, fish, skin with wounds in it): those go by the line that says so
+      Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass && !by) own(v - T, line()); T = v; } });
+      R.tally = function (k, f) { const was = pass; pass = k; rt.call(this, k, f); pass = was; };
+      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
+      M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; own(T - t, 'ground, in squares'); };
     }
     for (let i = 0; i < Math.min(N, 300); i++) {
       hands();

@@ -28,7 +28,9 @@ Object.assign(Regions.defs.shoal, {
     ],
   },
   axis: 0.42,
-  land: false, // not yet open country
+  // open country (country.js). What stands on its heights is seen from far off: drowned steeples, ribs, anchors that somebody let go
+  forms: { landing: 0 },
+  wilds: { giants: { spire: 1.5, ribC: 1.6, anchor: 0.7 }, scale: { spire: [0.55, 0.85], ribC: [0.75, 1.1], anchor: [1.6, 2.2] }, foot: 0.3, grove: 0.3, open: 0.3, bank: 0.4, brink: 0.3, grow: 0.5 },
   chain: ['shoal.past', [2, 3], 'shoal.hull', [2, 3], 'shoal.stair'],
   rooms: { fight: 4, quiet: 2, vista: 1, treasure: 1 },
   fork: 0.5,
@@ -118,6 +120,9 @@ Object.assign(Regions.defs.shoal, {
     { m: 'sho_jelly', role: [], w: 1, d: 1, h: 0.5, r: 0.5, sway: { loose: 0.5, spin: 0.3 }, lod: 12, far: 70, em: 2.2 },
     { m: 'kelp', role: 'grow', s: [0.65, 1.25], sink: [0.05, 0.15], sway: true, lod: 15, far: 85 },
     { m: 'ship', role: 'hang', s: [1.25, 1.7], y: [38.5, 41], lod: 24 },
-    { m: 'spire', role: 'spire', s: [0.9, 1.15], lod: 52 },
+    { m: 'ribA', role: [], r: 2.4, solid: [[0.9, 0, 1.45]], lod: 13 },
+    { m: 'ribB', role: [], r: 2.4, solid: [[0.9, 0, 1.45]], lod: 13 },
+    { m: 'ribC', role: [], r: 2, solid: [[0.9, 0, 1.45]], lod: 13 },
+    { m: 'spire', role: 'spire', s: [0.9, 1.15], solid: [[0, 0, 3.4]], lod: 52 },
   ],
 });

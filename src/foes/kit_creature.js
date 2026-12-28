@@ -630,14 +630,15 @@ class Creature extends Foe {
       w.x = w.z = 0;
       w.turn = 0.45;
       const M = this.mind;
-      if (M.hunt) Dark.hunt(this, dt);
+      if (M.lurk || (M.hunt && Lurk.begins(this))) Lurk.step(this, dt);
+      else if (M.hunt) Dark.hunt(this, dt);
       else if (M.at && this.st > 0.35) {
         w.yaw = yawOf(this.pos, M.at);
         if (this.st > 1.6 + 1.6 * M.te.patient && M.alert > 0.2 && this.goesToSee !== false) Dark.seek(this, M.at);
       }
       const a = M.sense(dt);
       if (a >= 1) this.rouse();
-      else if (a < 0.08 && this.st > 1.5 && !M.hunt) this.set('calm');
+      else if (a < 0.08 && this.st > 1.5 && !M.hunt && !M.lurk) this.set('calm');
     } else if (S === 'notice') {
       w.x = w.z = 0;
       w.yaw = yawOf(this.pos, G.player.pos);
@@ -919,7 +920,7 @@ class Creature extends Foe {
   }
   // how far it is crouched to jump, in the air, and folded by the landing: three numbers from 0 to 1 for the body to use (Walker.leapt, Beast.pose)
   legs3(dt) {
-    this.coilK = damp(this.coilK || 0, this.crouch ? 1 : 0, this.crouch ? 7 : 16, dt);
+    this.coilK = damp(this.coilK || 0, this.crouch ? 1 : this.low_ && this.state === 'wary' ? 0.55 : 0, this.crouch ? 7 : 9, dt);
     this.flyK = damp(this.flyK || 0, this.airs ? 1 : 0, this.airs ? 11 : 20, dt);
     this.landK = (this.landK || 0) > 0.01 ? damp(this.landK, 0, 5.5, dt) : 0;
   }

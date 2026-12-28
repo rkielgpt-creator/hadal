@@ -171,9 +171,19 @@
     reset.call(this);
   };
   // ───── nobody is there: one runs, the other runs after it, and when it has it they change places
-  const Romp = { a: null, b: null, t: 0, next: 0, to: null };
+  // Or they all go the round of the place, one behind another at a trot, and stop where something smells
+  const Romp = { a: null, b: null, t: 0, next: 0, to: null, round: 0 };
   P.calm = function (dt) {
     const R_ = Romp, mine = R_.a === this || R_.b === this;
+    if (Rounds.of(this)) {
+      this.rest = '';
+      this.restT = 3;
+      if (Rounds.step(this, dt)) return;
+    } else if (!mine && G.time > R_.round && this.rest === '' && Rounds.free(this)) {
+      R_.round = G.time + 9;
+      const L = G.foes.filter(o => o !== this && o instanceof Hound && Rounds.free(o) && o.rest !== 'sleep' && R_.a !== o && R_.b !== o && dist2(o.pos, this.pos) < 11);
+      if (L.length && random() < 0.4 && Rounds.start([this, ...L.slice(0, 3)], { far: 18, n: 7, pace: 2.3, gap: 0.75, end: () => (R_.round = G.time + rnd(30, 70)) })) return Snd.play('houndIdle', { p: this.pos, v: 0.9, r: 1.1 });
+    }
     if (!mine && !R_.a && this.rest === '' && G.time > R_.next && random() < dt * 0.25) {
       R_.next = G.time + 3;
       const o = G.foes.find(o => o !== this && o instanceof Hound && !o.roused && !o.dead && !o.dormant && o.state === 'calm' && o.rest !== 'sleep' && !o.prey && dist2(o.pos, this.pos) < 9);
