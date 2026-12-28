@@ -48,8 +48,7 @@ const R = {
   frame: 0,
   scaleMul: 1,
   outMul: 0, // the shown picture's pixels, as scaleMul is the drawn one's; 0: the same
-  mip: [0, 0],
-  mip0: [0, 0],
+  mip: 0,
   mipK: 1,
   UP: [2.3, 0.8, 0.5, -0.5],
   UQ: [0, 0, 2, 0.8], // how much more than the pixels around it the history may keep: [of their spread, flat, gone at 1/z pixels of movement]; w: how much of its past a body keeps
@@ -73,6 +72,10 @@ const R = {
     P.plainC = new Program('plainC', VS_MAIN, FS_MAIN, hq + 'PLAIN=1 CUT=1 BORN=1 PIC=1');
     P.terr = new Program('terrain', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1');
     P.terrC = new Program('terrainC', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1 CUT=1 BORN=1');
+    // and those with an S are for stone, wood, metal and the moss on them (Mesh.stone), which is most of the picture. A shader that knows nothing of flesh and wet
+    // skin needs half the registers, so that a phone can have twice as many pixels in hand
+    P.instS = new Program('instS', VS_MAIN, FS_MAIN, hq + 'INST=1 RINGS=1 STONE=1');
+    P.terrS = new Program('terrainS', VS_MAIN, FS_MAIN, hq + 'TERRAIN=1 STONE=1');
     P.grI = new Program('grainI', VS_GRAIN, FS_GRAIN, 'INST=1');
     P.grP = new Program('grainP', VS_GRAIN, FS_GRAIN, 'PLAIN=1');
     P.silt = new Program('silt', VS_SILT, FS_GRAIN);
@@ -373,7 +376,7 @@ const R = {
       .put('uVSz2', this.vis2 ? this.vSz2 : this.vSz)
       .put('uVisK', this.visK || 0);
     S.bits.set(ShadowGrid.rows, S.at.uCast);
-    if (this.ballA) S.put('uBall', this.ballA).put('uBn', this.ballN);
+    if (this.ballA) S.put('uBall', this.ballA).put('uBallR', this.ballR).put('uBn', this.ballN);
     if (this.refM) S.put('uRefM', this.refM);
     if (this.glowT) S.put('uGLo', this.glowLo).put('uGSz', this.GW, this.GH, this.GW);
   },
@@ -389,7 +392,7 @@ const R = {
       .set('uFrm', this.frm || 0)
       .set('uRef', this.refl.c)
       .set('uRes', this.main.w, this.main.h)
-      .set('uMip', this.mip[0], this.mip[1])
+      .set('uMip', this.mip)
       .set('uDet', TEX.det)
       .set('uShS', S.a.t.d)
       .set('uShS2', S.b.t.d)
@@ -543,14 +546,17 @@ const R = {
       }
       return p;
     };
-    // actors first (front to back-ish), then world
+    // which way each body has moved, before anything is drawn: the cape belongs to the first of them. A body keeps its slot in the history even if it
+    // is then found outside the view. The shadow and the reflected eye use independent planes
+    if (main) for (const a of this.actors) if (!a.hide) a._own = a.still ? 1 : a.loose ? 0 : this.follow(a);
+    // the cape first: it hangs between the eye and the body it hides. It has holes, and a phone that has gathered hidden things must shade them all when such a thing comes
+    this.drawCloths(pre, use, Z);
+    // then actors (front to back-ish), then world
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
+    let two = false; // both sides are being drawn
     for (const a of this.actors) {
       if (a.hide || (pre === 'd' && a.noShadow) || (pre === 'r' && a.noRefl)) continue;
-      // Keep the original history slot even if this draw is rejected.
-      // The shadow and reflected eye use independent planes.
-      const owner = main ? (a.still ? 1 : a.loose ? 0 : this.follow(a)) : 0;
       if (a.skin && !PoseBounds.visible(a, pl)) continue;
       const G_ = a.wnd && a.wnd.on ? a.wnd : null, // what has been done to it (Wounds)
         cut = !main ? '' : G_ ? 'W' : a.mesh.cut || a.sheer > 0 || (a.dis && a.dis[0] > 0) ? 'C' : '',
@@ -560,34 +566,40 @@ const R = {
       if (a.skin) p.set('uBones', this.boneTex).set('uRow', a.row).set('uOff', a.off || 0);
       else p.set('uM', a.m);
       this.mesh(p, a.mesh);
-      if (main) p.set('uOwn', owner);
+      if (main) p.set('uOwn', a._own);
       if (pre !== 'd')
         p.set('uFx', a.em === undefined ? 1 : a.em, a.ds || 1, a.rim === undefined ? 0.05 : a.rim, a.glow || 0)
           .set('uFlash', a.flash || Z)
           .set('uDis', this.gone(a))
           .set('uTint', a.tint || ONES)
-          .set('uEmC', a.emc || ONES);
+          .set('uEmC', a.emc || ONES)
+          .set('uNear', a.near || 0);
       let lo = !main ? (pre === 'r' ? 4 : this.casts(a.mesh)) : a.copies ? (this.lodK < 0.5 ? 1 : 0) : this.coarse(a, eye);
-      if (G_ && main && lo) lo = this.q < 2 && a._d > (G_.k ? 15 : 9) ? 1 : 0; // a wound close by needs every corner it has moved; who has lost something has only a far version besides
+      if (G_ && main && lo) lo = this.q < 2 && a._d > (G_.k ? 15 : 9) * min(1, this.thrift + 0.25) ? 1 : 0; // a wound close by needs every corner it has moved; who has lost something has only a far version besides
       const pic = !lo && a.mesh.pic;
       if (p.u.uPic) pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPicOn', 0);
-      if (a.two) gl.disable(gl.CULL_FACE);
+      if (!!a.two !== two) (two = !two) ? gl.disable(gl.CULL_FACE) : gl.enable(gl.CULL_FACE);
       if (a.copies)
         for (let i = 0; i < a.copies; i++) {
           p.set('uOff', i * a.stride);
           M.draw(null, undefined, lo);
         }
       else M.draw(null, undefined, lo);
-      if (a.two) gl.enable(gl.CULL_FACE);
     }
+    if (two) gl.enable(gl.CULL_FACE);
     last = null;
     if (main) Gore.solid(VP, eye);
     for (const f of this.living) f(pre, VP, eye); // what brings its own program (world/fish.js)
+    if (pre === 'd') return gl.disable(gl.CULL_FACE);
+    this.drawGround(pre, pl, use, eye);
+  },
+  drawCloths(pre, use, Z) {
+    const main = pre === '', a = this.actors[0];
     gl.disable(gl.CULL_FACE);
     for (const c of this.cloths) {
       if (c.hide) continue;
-      const p = use(P[pre + 'cloth' + (c.art && pre !== 'd' ? 'A' : '')]);
-      p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && this.actors[0] ? this.actors[0]._id || 0 : 0).set('uFrm', 0);
+      const p = use(this.P[pre + 'cloth' + (c.art && pre !== 'd' ? 'A' : '')]);
+      p.set('uLay', c.layer).set('uCl', c.cl).set('uOwn', main && a ? a._id || 0 : 0).set('uFrm', 0);
       if (c.art && pre !== 'd') p.set('uArt', c.art).set('uArt2', c.art2 || this.grey);
       if (pre !== 'd')
         p.set('uFx', 1, 1, 0.05, 0)
@@ -595,8 +607,6 @@ const R = {
           .set('uFlash', c.flash || Z);
       c.draw();
     }
-    if (pre === 'd') return;
-    this.drawGround(pre, pl, use, eye);
   },
   ripples(cx, cz) {
     const N = this.Q.rip,
@@ -728,13 +738,13 @@ const R = {
     this.main.bind(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     // a small picture that will be shown large asks its textures for the detail of the large one
-    if (this.up && !this.noTaa) this.mip = [-0.5 * Math.log2(this.up) * this.mipK, pow(this.up, -0.5 * this.mipK) - 1];
+    if (this.up && !this.noTaa) this.mip = -0.5 * Math.log2(this.up) * this.mipK;
     this.tally('main', () => {
       this.drawScene('', J.VP, c.pos);
       Skyline.draw(J.VP, c.pos);
     });
     this.spare();
-    this.mip = this.mip0;
+    this.mip = 0;
     gl.disable(gl.CULL_FACE);
     this.sky(J.I, c.pos);
     gl.enable(gl.BLEND);

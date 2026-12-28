@@ -397,6 +397,7 @@ const App = {
     go(3); // it takes a moment to come up to speed
     let ms = go(6);
     if (ms < 25) ms = min(ms, go(10));
+    if (ms < 12) ms = min(ms, go(16)); // awake by now, if it was asleep
     this.ms = ms;
     Governor.weigh(ms);
   },

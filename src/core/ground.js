@@ -40,7 +40,7 @@ const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._
 // the sea's shadow: within so many metres of the middle of the map a prop is drawn in full detail; and the order of a share of casters
 const SEA_FINE = 17,
   CAST_ORDER = (a, b) => (a.kind === 'terr' || a.kind === 'plain' ? 0 : 1) - (b.kind === 'terr' || b.kind === 'plain' ? 0 : 1) || (a.mesh._no || 0) - (b.mesh._no || 0);
-const GROUND_ORDER = ['plain', 'plainC', 'inst', 'instC', 'sway', 'swayC', 'terr', 'terrC'],
+const GROUND_ORDER = ['plain', 'plainC', 'instS', 'inst', 'instC', 'sway', 'swayC', 'terrS', 'terr', 'terrC'], // (C can throw pixels away, S is stone, wood and metal alone: R.init)
   NO_LIGHT = new Float32Array(32),
   O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
 Object.assign(R, {
@@ -537,7 +537,8 @@ Object.assign(R, {
     this.glowLo = [x0, y0, z0];
   },
   // ───── where the bodies are, as balls: a few stand in the lantern's light, the lowest of each touch the ground
-  ballA: new Float32Array(16 * 4),
+  ballA: new Float32Array(16 * 4), // the way from the flame to each, and the square of its length
+  ballR: new Float32Array(16 * 4), // what else ballSh would have to work out for every pixel (two numbers each)
   ballN: 0,
   touch: new Float32Array(48 * 4),
   touchN: 0,
@@ -599,10 +600,12 @@ Object.assign(R, {
             z = Z - lz,
             d = x * x + y * y + z * z;
           if (d < reach && d > (w * 1.05) ** 2) {
-            A[na * 4] = X;
-            A[na * 4 + 1] = Y;
-            A[na * 4 + 2] = Z;
-            A[na * 4 + 3] = w;
+            A[na * 4] = x;
+            A[na * 4 + 1] = y;
+            A[na * 4 + 2] = z;
+            A[na * 4 + 3] = d;
+            this.ballR[na * 4] = w * 0.72 - 0.02;
+            this.ballR[na * 4 + 1] = w * 0.28 + 0.04;
             na++;
             took++;
           }
@@ -692,7 +695,7 @@ Object.assign(R, {
         m._d = d;
       } else if (d < m._d) m._d = d;
       const cut = !refl && (b || s.mesh.cut || s.fringe || (this.openWorks && d < 4 && s.name === 'works')),
-        n = pre + s.kind + (cut ? 'C' : '');
+        n = pre + s.kind + (cut ? 'C' : !refl && s.mesh.stone && (s.kind === 'inst' || s.kind === 'terr') ? 'S' : '');
       let l = G.get(n);
       if (!l) G.set(n, (l = []));
       l.push(s);
