@@ -322,7 +322,7 @@ class Works {
       if (f > y - 0.3 && f > l.y0 + 0.5) return this.lose(l, 'a ladder through a floor');
     }
     // nor one that is built with the next piece of the same country
-    const { realm, n } = this.site, form = realm.form && n.form !== undefined && realm.form(n.form);
+    const { realm, n } = this.site, form = realm.forms && realm.forms[n.form];
     for (const { o } of (form && form.decks) || [])
       if (o.t === 'strip')
         for (let i = 1; i < o.p.length; i++) {
