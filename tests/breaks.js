@@ -163,7 +163,7 @@ if (!ENV.REGION || /shoal/.test(ENV.REGION)) {
   }
   for (const t of J[0].shell) J[0].hurt({ by: null, p: vlerp(t[0], t[1], 0.5), d: [1, 0.2, 0], hard: 4, wide: 0.8, of: t[3] });
   check(J[0].wreck && !J[0].solids.some(s => s.on), 'jars on the shore do not break');
-  check(WallMarks.n === 2 && !WallMarks.d[3] && WallMarks.d[19] > 0, 'the blood on them stays in the air, or leaves the others too');
+  check(WallMarks.n === 2 && !WallMarks.d[3] && WallMarks.d[WALL_W + 3] > 0, 'the blood on them stays in the air, or leaves the others too');
   step(200);
   // away and back
   await go('parish.nave');

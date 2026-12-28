@@ -71,12 +71,12 @@ for (const m of /TICKS: \{(.*)\}/.exec(fs.readFileSync(path.join(root, 'src/ui/u
 for (const n in T.LAID) for (const l of T.LAID[n]) ask(l[0], 'LAID.' + n);
 for (const n in T.SMALL) ask(n, 'SMALL');
 for (const k in T.HAPPENS) for (const e of T.HAPPENS[k]) ask(e[0], 'HAPPENS.' + k);
-for (const m of Object.values(T.TREAD)) for (const k of ['step', 'scuff']) ask(k + m, 'TREAD');
+for (const m of Object.values(T.TREAD)) for (const k of ['step', 'scuff', 'creep']) ask(k + m, 'TREAD');
 // blows, and what stands in rooms
 for (const [m, [a, b]] of Object.entries(MET)) ask(a, 'MET.' + m), ask(b, 'MET.' + m);
 for (const T2 of [FALLS, ARMED]) for (const k in T2) ask(T2[k], 'strikes.js: ' + k);
 for (const k in WRECK.lands) ask(WRECK.lands[k], 'WRECK.lands.' + k);
-for (const k in INSIDE) for (const w of ['in', 'out']) ask(w + k[0].toUpperCase() + k.slice(1), 'INSIDE.' + k);
+for (const i in INSIDE) for (const w of ['in', 'out']) { const k = INSIDE[i].like || i; ask(w + k[0].toUpperCase() + k.slice(1), 'INSIDE.' + i); }
 for (const T2 of [HEARD, BRUSHED]) for (const k in T2) ask(T2[k][0], 'heard.js: ' + k);
 // what grows on the ground of a region is heard by its name (src/audio/meadow.js), and has to be kept where the region finds it
 ask('gustLeaves', 'meadow.js');
@@ -95,7 +95,7 @@ for (const m in SOLID) {
   if (m !== 'silt') ask('sets' + (m === 'leather' ? 'Weed' : m[0].toUpperCase() + m.slice(1)), 'rising.js: ' + m);
 }
 for (const id of ['shoal', 'parish', 'kelp', 'vents']) for (const n of ['Ring', 'Note']) if (!(kept.get(id + n) || new Set()).has(T.PLACES[id].pack)) bad.push(`new ground in ${id} has no ${id + n}`);
-for (const k of ['step', 'scuff']) want.delete(k); // chosen by what the ground is
+for (const k of ['step', 'scuff', 'creep']) want.delete(k); // chosen by what the ground is
 for (const [n, where] of want) if (!have.has(T.ALIAS[n] || n)) bad.push(`${where} asks for ${n}, which does not exist`);
 // how rooms answer, and what hangs in the air of each kind of room that a place has
 for (const k in T.HALLS) if (!ix.cells[T.HALLS[k][0]]) bad.push(`HALLS.${k} answers with ${T.HALLS[k][0]}, which does not exist`);

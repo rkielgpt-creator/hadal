@@ -89,12 +89,9 @@ float dggx(float nh,float a){float a2=a*a,d=(nh*a2-nh)*nh+1.;return a2/(PI*d*d+1
 float vsm(float nv,float nl,float a){return .5/(nl*(nv*(1.-a)+a)+nv*(nl*(1.-a)+a)+1e-4);}
 vec3 fsch(vec3 f0,float u){float f=clamp(1.-u,0.,1.),f2=f*f;f*=f2*f2;return f+f0*(1.-f);}
 #ifdef BALLS
-// the lantern has no shadow map; the bodies near it are a few balls, and a ball between here and the flame is easy to see.
-// uBall: the way from the flame to each ball, and the square of its length. uBallR: .72 of its radius less two centimetres, .28 of it and four more (R.bodies)
-uniform vec4 uBall[BALLS];uniform vec2 uBallR[BALLS];uniform int uBn;
-// d: which way the flame lies, T: how far. u: how far from the flame the ball stands on that line, t: how far from here. The nearer the flame, the softer its shade
-float ballSh(vec3 d,float T){float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];float u=-dot(b.xyz,d),t=T-u;if(t<=.0||u<=.0)continue;
- float g=max(u,.12),q=clamp(((sqrt(max(b.w-u*u,0.))-uBallR[i].x)*g+.16*t)/(uBallR[i].y*g+.32*t),0.,1.);s=min(s,.1+.9*q*q*(3.-2.*q));}return s;}
+// the lantern has no shadow map; the bodies near it are a few balls, and a ball between here and the flame is easy to see
+uniform vec4 uBall[BALLS];uniform int uBn;
+float ballSh(vec3 p,vec3 d,float T){float s=1.;for(int i=0;i<uBn;i++){vec4 b=uBall[i];vec3 c=b.xyz-p;float t=dot(c,d);if(t<=.0||t>=T)continue;float w=.02+.16*t/max(T-t,.12);s=min(s,mix(.10,1.,smoothstep(b.w*.72-w,b.w+w,length(c-d*t))));}return s;}
 #endif
 float shadowDisk(sampler2DShadow tex,vec3 s,mat2 spin){
  float r=0.;
@@ -240,7 +237,7 @@ flat in mat3 vR;flat in vec4 vI;
 #else
 in mat3 vR;
 #endif
-uniform sampler2DArray uDet;uniform float uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash;uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform vec4 uWay[2];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+uniform sampler2DArray uDet;uniform vec2 uMip;uniform vec4 uFx;uniform vec3 uEmC;uniform vec4 uFlash[2];uniform vec4 uDis;uniform vec3 uTint;uniform vec4 uRing[4];uniform vec3 uRgC;uniform float uWet;uniform float uClipY;uniform float uRock;uniform vec4 uCoat;uniform vec4 uHues[4];uniform vec4 uWay[2];uniform float uOwn;uniform sampler2D uRef;uniform vec2 uRes;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 out vec4 o;${GORE.fd}${GORE.gd}
 #ifdef PIC
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
@@ -272,26 +269,20 @@ void clothPaint(inout vec3 alb,inout float rough,inout float metal,inout float e
  float bd=abs(edge-.055);float line=smoothstep(.0055,.0025,bd)+smoothstep(.004,.0015,abs(edge-.075));float tk=step(abs(fract(q.y*14.)-.5),.10)*step(edge,.072)*step(.055,edge);float big=step(abs(fract(q.y*2.8)-.5),.03)*step(edge,.115)*step(.055,edge);
  float st=clamp(line+tk+big,0.,1.)*smoothstep(.25,.6,n2+.2)*(1.-.8*worn);alb=mix(alb,vec3(.42,.30,.13),st*.85);metal=st*.7;rough=mix(.93,.45,st);sss=.18;em=0.;ao*=mix(.55,1.,smoothstep(0.,.35,u.y));}
 #endif
-// the slopes are left to texture(): handed over by name they cost several plain looks, on phones too. p is known where every pixel passes, and where a side
-// begins to count it counts for next to nothing, so a chip that guesses the slopes along that line does not show
-vec4 tri(vec3 p,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);
- if(w.x>.04){vec4 a=texture(uDet,vec3(p.zy,l),uMip);vec2 t=a.xy*2.-1.;dn+=vec3(0.,t.y,t.x)*w.x;r+=a*w.x;}
- if(w.y>.04){vec4 a=texture(uDet,vec3(p.xz,l),uMip);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
- if(w.z>.04){vec4 a=texture(uDet,vec3(p.xy,l),uMip);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
+// dx, dy: the slopes of p, taken by the caller where every pixel passes
+vec4 tri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){vec4 r=vec4(0);dn=vec3(0);dx+=dx*uMip.y;dy+=dy*uMip.y;
+ if(w.x>.04){vec4 a=textureGrad(uDet,vec3(p.zy,l),dx.zy,dy.zy);vec2 t=a.xy*2.-1.;dn+=vec3(0.,t.y,t.x)*w.x;r+=a*w.x;}
+ if(w.y>.04){vec4 a=textureGrad(uDet,vec3(p.xz,l),dx.xz,dy.xz);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,0.,t.y)*w.y;r+=a*w.y;}
+ if(w.z>.04){vec4 a=textureGrad(uDet,vec3(p.xy,l),dx.xy,dy.xy);vec2 t=a.xy*2.-1.;dn+=vec3(t.x,t.y,0.)*w.z;r+=a*w.z;}return r;}
 void main(){
  #ifdef REFL
  if(vP.y<uClipY)discard;
  #endif
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 n0=normalize(vN);
- vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b;float layer=vL.x;vec3 nm=n0;
- #ifdef STONE
- const float sss=0.,coat=0.; // nothing in the whole mesh is flesh, or wet (Mesh.stone)
- #else
- float sss=vK.a;
- #endif
+ vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
  #ifdef PIC
  // the picture of its surface (core/picture.js): relief beside the smooth normal, colour, roughness, metal
- if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip),b=texture(uPic,vec3(vPc,1.),uMip);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
+ if(uPicOn>0.){vec4 a=texture(uPic,vec3(vPc,0.),uMip.x),b=texture(uPic,vec3(vPc,1.),uMip.x);nm=normalize(n0+(a.xyz*255.-128.)/127.);rough=a.w;alb=b.rgb*b.rgb*uTint;metal=b.w;}
  #endif
  #ifdef CLOTH
  // shade lies in its folds, whichever side of it is seen, and what stands out is worn
@@ -314,7 +305,7 @@ void main(){
  #ifdef REFL
  vec3 N=normalize(vR*n0);float cavd=1.;
  #else
- vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 bx=dFdx(vB),by=dFdy(vB);vec3 dn;vec4 dt=tri(vB,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
+ vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 bx=dFdx(vB),by=dFdy(vB);vec3 dn;vec4 dt=tri(vB,bx,by,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
  #ifdef CUT
  if(vF.w==1.){ // knotted net: far away the holes turn to a steady stipple instead of closing
   float fp=max(length(bx),length(by))*float(textureSize(uDet,0).x);if(dt.b<mix(.20,.62*ign(gl_FragCoord.xy)+.02,smoothstep(1.2,5.,fp)))discard;}
@@ -322,14 +313,14 @@ void main(){
  #ifdef TERRAIN
  float bare=0.,lain=0.;
  // the rock shows where its hollows are deeper than the ground's. No hollow is deeper than 1: where even that would not bring it out, do not ask for it
- if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
+ if(metal+(1.-dt.b)*.55>.35){vec3 dn2;vec4 d2=tri(vB*.55,bx*.55,by*.55,w,uRock,dn2);float k=smoothstep(.35,.65,metal+(d2.b-dt.b)*.55);dt=mix(dt,d2,k);dn=mix(dn,dn2*1.2,k);bare=k;}metal=0.;
  #endif
- vec3 N=normalize(vR*(nm+dn*ds));float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
+ vec3 n1=normalize(nm+dn*ds);vec3 N=normalize(vR*n1);float cavd=dt.b;alb*=mix(vG,vec3(1.),smoothstep(.12,.55,cavd))*mix(1.,.42+1.16*cavd,.85);rough=clamp(rough+(dt.a-.5)*.42,.06,1.);ao*=mix(1.,smoothstep(-.1,.55,cavd),.5);
  #ifdef TERRAIN
  // What lies about on the ground, in drifts that gather in hollows and at the foot of things. Every piece has a rank: a thin scatter shows the first
  // of them whole and leaves out the rest, down to the shade they throw. Far off, where pieces are smaller than pixels, they count by their number
  if(uCoat.z>0.){vec4 nz=texture(uCau,vP.xz*.045+.31);float cov=min(uCoat.z+((nz.b-.5)*1.5+(nz.a-.5)*.7)*uCoat.w+(1.-vK.r)*.45,1.)*(1.-bare)*smoothstep(.55,.85,n0.y);
-  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=texture(uDet,vec3(g,uCoat.x),uMip);
+  if(cov>.01){vec2 g=vP.xz*uCoat.y,gx=bx.xz*(uCoat.y/vL.y),gy=by.xz*(uCoat.y/vL.y);vec4 c=textureGrad(uDet,vec3(g,uCoat.x),gx+gx*uMip.y,gy+gy*uMip.y);
    float t=1.-.82*cov,la=length(gx),lb=length(gy),far=smoothstep(1.2,6.,max(min(la,lb),max(la,lb)*.35)*float(textureSize(uDet,0).x));lain=mix(clamp((c.b-t)/.035+.5,0.,1.),cov*.85,far);
    float under=clamp((c.b*5.26-t)/(1.05-t),0.,1.)*step(c.b,.2)*(1.-far);float h=clamp(c.a,0.,1.)*3.;vec4 hue=h<1.?mix(uHues[0],uHues[1],h):h<2.?mix(uHues[1],uHues[2],h-1.):mix(uHues[2],uHues[3],h-2.);
    alb=mix(alb*(1.-.55*under),mix(hue.rgb*mix(.5,1.2,smoothstep(.25,.85,c.b)),alb,.15),lain);rough=mix(rough,hue.a,lain);ao=mix(ao*(1.-.35*under),vK.r,lain);N=normalize(vR*normalize(nm+mix(dn*ds,vec3(c.x*2.-1.,0.,c.y*2.-1.),lain)));}}
@@ -386,24 +377,26 @@ ${GORE.g}
  vec3 f0=mix(vec3(.04),alb,metal),df=alb*(1.-metal);float nv=clamp(dot(N,V),.02,1.);
  if(vF.w==3.){float th=.9+.9*texture(uCau,vB.xy*.13).b+.5*texture(uCau,vB.zy*.31).a;vec3 ir=.5+.5*cos(TAU*(th*vec3(1.,1.22,1.48)*sqrt(1.-(1.-nv*nv)*.45)*1.4+vec3(0.,.33,.6)));f0=mix(f0,mix(vec3(.10),ir*.55,.8),.9);df*=mix(vec3(1.),.5+ir*.7,.5);}
  vec3 col=vec3(0);
- // clear wet skin over the surface: levels the small relief, adds its own tight highlight
- #ifndef STONE
- float coat=vF.x;
+ // the light of the place, as what is drawn here takes it (GORE.fd)
+ #ifndef LT
+ #define LT(c) (c)
  #endif
- float fuzz=vF.y,thr=vF.z;${GORE.fc}
+ // clear wet skin over the surface: levels the small relief, adds its own tight highlight
+ float coat=vF.x,fuzz=vF.y,thr=vF.z;${GORE.fc}
  #ifdef TERRAIN
  fuzz*=1.-lain;thr*=1.-lain;
  #endif
- vec3 Nc=N;float ac=.05,nvc=nv;
- #ifndef REFL
- if(coat>0.){Nc=normalize(mix(N,Ng,.55));ac=sqrt(clamp(.0009+kr*.6,.0009,.2));nvc=clamp(dot(Nc,V),.02,1.);}
- df*=1.-.55*max(thr-.5,0.);
+ #ifdef REFL
+ vec3 Nc=N;float ac=.05;
+ #else
+ vec3 Nc=normalize(mix(N,Ng,.55));float ac=sqrt(clamp(.0009+kr*.6,.0009,.2));df*=1.-.55*max(thr-.5,0.);
  #endif
- float iv=1.-nv,iv3=iv*iv*iv,fzr=fuzz*iv3;
+  #ifdef WND
+  Nc=normalize(mix(Nc,N,wCn));
+  #endif
+ float iv=1.-nv,iv3=iv*iv*iv,fzr=fuzz*iv3,nvc=clamp(dot(Nc,V),.02,1.);
  // sea light
- float nl=dot(N,uL),wrap=sss*.45;vec3 wr3=vec3(0.),wrk=vec3(1.);
- if(sss>0.){wr3=sss*mix(vec3(.30),clamp(alb*1.5/(max(alb.r,max(alb.g,alb.b))+.02),0.,1.4)*.45,.8);wrk=1./((1.+wr3)*(1.+wr3));}
- vec3 dif=clamp((nl+wr3)*wrk,0.,1.);
+ float nl=dot(N,uL);float wrap=sss*.45;vec3 wr3=sss*mix(vec3(.30),clamp(alb*1.5/(max(alb.r,max(alb.g,alb.b))+.02),0.,1.4)*.45,.8);vec3 dif=clamp((nl+wr3)/((1.+wr3)*(1.+wr3)),0.,1.);
  #ifdef REFL
  float sh=1.;float ck=.8;
  #else
@@ -411,7 +404,10 @@ ${GORE.g}
  vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);float cl=.5*log2(max(dot(csx,csx),dot(csy,csy)))+log2(float(textureSize(uCau,0).x));
  float sh=(nl>-wrap)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):0.;float ck=0.;if(sh>0.||thr>0.)ck=cookieL(cs,cl);
  #endif
- if(sh>0.){vec3 Lc=uLC*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
+  #ifdef WND
+  sh*=wSh.x;
+  #endif
+ if(sh>0.){vec3 Lc=LT(uLC)*ck*sh;vec3 H=normalize(uL+V);float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
   col+=Lc*(df*dif*(.32*3.1416/PI)+max(nl,0.)*dggx(nh,a)*vsm(nv,max(nl,0.),a)*fsch(f0,vh)*.9);
   if(sss>0.){float t=clamp(dot(V,-normalize(uL+N*.35)),0.,1.);col+=Lc*sss*alb*(t*t*t*.5);}
   if(coat>0.){float n1c=max(dot(Nc,uL),0.);col+=Lc*coat*n1c*dggx(clamp(dot(Nc,H),0.,1.),ac)*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}
@@ -421,14 +417,17 @@ ${GORE.g}
  #endif
  // local lights
  for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=1./(d2+.09);float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);at*=wn*wn;
+   #ifdef WND
+   at*=i==0?wSh.y:wSh.z;
+   #endif
   // On an opaque uncoated surface a back light cannot add diffuse,
   // specular, fuzz or transmission. Skip even the lantern's blockers.
   float n2=dot(N,l);
   if(n2<=0.&&sss==0.&&thr==0.&&coat==0.)continue;
   #if defined(BALLS)&&!defined(SKIN)&&!defined(CLOTH)
-  if(i==0)at*=ballSh(l,d);
+  if(i==0)at*=ballSh(vP,l,d);
   #endif
-  vec3 dd=clamp((n2+wr3)*wrk,0.,1.);vec3 h=normalize(l+V);
+  vec3 dd=clamp((n2+wr3)/((1.+wr3)*(1.+wr3)),0.,1.);vec3 h=normalize(l+V);
   // each part only where it can be other than nothing: the highlight on the lit side, the glow through flesh and leaf where there is any
   float gs=smoothstep(-.12,.2,dot(Ng,l)),vh=clamp(dot(V,h),0.,1.);vec3 sp=vec3(0.);if(n2>0.)sp=gs*n2*dggx(clamp(dot(N,h),0.,1.),max(a,.02))*vsm(nv,n2,a)*fsch(f0,vh);
   float ts=0.,tt=0.;if(sss>0.){ts=clamp(dot(V,-normalize(l+N*.4)),0.,1.);ts*=ts*sss*.35;}
@@ -436,12 +435,12 @@ ${GORE.g}
   col+=uPC[i].rgb*at*(df*dd*.32+sp+alb*(ts+fzr*dd.g*.8+tt));
   if(coat>0.){float n1c=max(dot(Nc,l),0.);col+=uPC[i].rgb*at*coat*gs*n1c*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.03))*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}}
  // ambient
- float vis=visAt(vP+Ng*.25);vec3 amb=mix(uAmbD,uAmbU,N.y*.5+.5)*(.18+.82*vis);float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
+ float vis=visAt(vP+Ng*.25);vec3 amb=LT(mix(uAmbD,uAmbU,N.y*.5+.5))*(.18+.82*vis);float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
  col+=df*amb*ao;
  #if defined(GLOW)&&!defined(REFL)
  {vec3 g=glowAt(vP+N*.50);col+=g*(df*ao*.42+sss*alb*.20+fzr*alb*.5+f0*(1.-rough)*.12*ao);}
  #endif
- vec3 R=reflect(-V,N);vec3 en=textureLod(uEnv,R,rough*5.2).rgb*(.12+.88*vis);
+ vec3 R=reflect(-V,N);vec3 en=LT(textureLod(uEnv,R,rough*5.2).rgb)*(.12+.88*vis);
  #if defined(WETREF)&&(defined(TERRAIN)||defined(RINGS))&&!defined(REFL)
  // wet ground near the water mirrors what stands on it, blurred and drawn out downward by how rough it is
  {float wr=clamp(wet*1.6,0.,1.)*smoothstep(1.0,.04,vP.y)*smoothstep(.55,.90,N.y)*smoothstep(.62,.16,rough);if(wr>.01){vec2 sc=gl_FragCoord.xy/uRes;vec3 rx=normalize(vec3(V.z,0.,-V.x));vec2 of=vec2(dot(N,rx)*.16,-abs(dot(N,vec3(V.x,0.,V.z)))*.10-vP.y*.06/max(dist*.25,.6));float j=ign(gl_FragCoord.xy)+uFrm;vec3 rr=vec3(0.);
@@ -449,7 +448,7 @@ ${GORE.g}
  #endif
  vec4 c0=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a4=min(c0.x*c0.x,exp2(-9.28*nv))*c0.x+c0.y;vec2 ab=vec2(-1.04,1.04)*a4+c0.zw;col+=en*(f0*ab.x+ab.y)*aoS;
  col+=fzr*amb*alb*2.2*ao;
- if(coat>0.)col+=coat*textureLod(uEnv,reflect(-V,Nc),1.2).rgb*(.12+.88*vis)*(.04+.96*fsch(vec3(0.),nvc).r)*aoS;
+ if(coat>0.)col+=coat*LT(textureLod(uEnv,reflect(-V,Nc),1.2).rgb)*(.12+.88*vis)*(.04+.96*fsch(vec3(0.),nvc).r)*aoS;
  if(thr>0.)col+=thr*alb*textureLod(uEnv,normalize(-V+N*.25),3.).rgb*(.2+.8*vis)*.9;
  // coloured emissive (alb carries colour), character rim (the colour of the bright water of the place) and hit flash
  if(vF.w==2.){ // cooled crust: heat shows only down in the cracks, and breathes
@@ -464,12 +463,16 @@ ${GORE.g}
  #if defined(SKIN)||defined(CLOTH)
  // two lights that follow the camera round behind the subject, where the bright water is: they draw the outline of whatever is alive
  {float k=(min(uFx.z*20.,1.)+max(uFx.z-.05,0.)*1.5)*(.30+.70*vis);for(int i=0;i<2;i++){vec3 l=uRimD[i],h=normalize(l+V);float n1=max(dot(N,l),0.)*smoothstep(-.25,.35,dot(Ng,l))*smoothstep(-.75,.15,N.y);if(n1<=0.)continue;float ar=max(a,.05);
-  col+=uRimC[i]*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
+  col+=LT(uRimC[i])*k*n1*(df*.55+dggx(clamp(dot(N,h),0.,1.),ar)*vsm(nv,n1,ar)*fsch(f0,clamp(dot(V,h),0.,1.))+coat*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.04))*vsm(nvc,n1,max(ac,.04))*.10+sss*alb*.35)*mix(.45,1.,ao);}
   col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao*.6;}
  #else
- if(uFx.z>0.)col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
+ col+=uFx.z*iv3*mix(uFogB*.8/max(max(uFogB.r,uFogB.g),max(uFogB.b,.001)),alb,.2)*(.3+.7*vis)*ao;
  #endif
- if(uFlash.a>0.)col=mix(col,uFlash.rgb,uFlash.a*(.25+.75*iv*sqrt(iv)));
+ // struck (Impact.glow marks it with a<0): the light of the blow. [1]: a place just outside the body where the edge met it, and how far the ring has run. It is light, so
+ // what is dark and red stays dark and red under it, and nearest to the wound there is none
+ if(uFlash[0].a<0.){vec3 q=uFlash[1].xyz-vP;float e=length(q),g=(e-uFlash[1].w)/(.08+.26*uFlash[1].w);g=exp(-g*g*(g>0.?2.5:.7))*smoothstep(.24,.40,e);float l=max(dot(N,q/max(e,.02))*.7+.3,0.);
+  col+=uFlash[0].rgb*g*(alb*l*l+(.05+.25*f0)*iv*iv*smoothstep(-.6,.2,dot(N,q/max(e,.02))));}
+ else col=mix(col,uFlash[0].rgb,uFlash[0].a*(.25+.75*iv*sqrt(iv)));
  #endif
  #if defined(TERRAIN)||defined(RINGS)
  for(int i=0;i<4;i++)if(uRing[i].w>0.)col+=uRgC*shock(vP.xz,uRing[i]);

@@ -115,14 +115,14 @@ export default async function ({js}) {
         out.strokes++; if (+x.split('#')[0]) out.met++;
       }
       // local edits, each on its own copy of the damage
-      const dm = h.dm.slice(), w = { h, c: [0, 0, 0], t: [1, 0, 0], nn: [0, 1, 0], matter: 'skin' };
+      const dm = h.dm.slice(), w = new Wound(h, 0); w.reset();
       const D32 = new Uint32Array(h.dm.buffer, h.dm.byteOffset, h.dm.length >> 2);
       const run = (i, f) => { h.dm.set(dm); h.v0 = 1e9; h.v1 = 0; const r = clock(i, f); let x = 2166136261; for (let i = 0; i < D32.length; i++) x = Math.imul(x ^ D32[i], 16777619); return [r, h.v0, h.v1, x >>> 0].join(); };
       for (let i = 0; i < 40; i++) {
         const v = rng.rnd() * an.n | 0, c = [P[v * 3] + rnd(-0.03, 0.03), P[v * 3 + 1] + rnd(-0.03, 0.03), P[v * 3 + 2] + rnd(-0.03, 0.03)];
         const N = [an.nrm[v * 3], an.nrm[v * 3 + 1], an.nrm[v * 3 + 2]], r = [0, 0.004, 0.03, 0.09, 0.2, 0.6][i % 6], ch = i & 3;
         w.c = c; w.nn = vnorm(N[0] || N[1] || N[2] ? N : [0, 1, 0]); w.t = vnorm(vcross(w.nn, abs(w.nn[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
-        w.L = rnd(0.01, 0.3); w.W = rnd(0.002, 0.03); w.D = rnd(0.002, 0.08); w.bend = rnd(-1, 1); w.dent = i % 5 ? 0 : rnd(0.005, 0.03); w.dentR = rnd(0.03, 0.2);
+        w.L = rnd(0.01, 0.3); w.W = rnd(0.002, 0.03); w.D = rnd(0.002, 0.08); w.gape = rnd(0.2, 1); w.kind = ['cut', 'stab', 'crush', 'cut'][i & 3]; for (let k = 0; k < WOUND_STEPS; k++) (w.off[k] = rnd(-0.1, 0.1) * w.L), (w.deep[k] = rnd(0.1, 1)); w.dent = i % 5 ? 0 : rnd(0.005, 0.03); w.dentR = rnd(0.03, 0.2);
         const edits = [
           () => paintSkin(h, c, r, ch, rnd(0.2, 1), N[0], N[1], N[2]),
           () => paintSkin(h, c, r, ch, 0.5),

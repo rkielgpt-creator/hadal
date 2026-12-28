@@ -447,15 +447,6 @@ function meshSize(d, ix, k) {
   }
   return [(sum / k) * q, area * 0.5 * q * q, ((glow / 765) * q * q) / 2];
 }
-// has it no corner that is flesh (the last byte of a_mat) or wet (LAYER_K)?
-function plainStone(d) {
-  if (!d.ab) return false;
-  const u = new Uint16Array(d.ab, 0, (d.n * d.st) >> 1),
-    h = d.st >> 1;
-  for (let i = 0, a = 0; i < d.n; i++, a += h)
-    if (u[a + 9] >> 8 || LAYER_K[((u[a + 3] >> 8) & 63) * 4]) return false;
-  return true;
-}
 class Mesh {
   constructor(d) {
     this.balls = d.sk ? boneBalls(d) : null;
@@ -472,7 +463,6 @@ class Mesh {
     }
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, sec: d.sec, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     if (d.sk) PoseBounds.prepare(this, d);
-    this.stone = !d.sk && plainStone(d); // R.drawGround gives it the shorter program
     this.live = new Set(); // instance lists made from this mesh
     this._no = ++Mesh.made;
     if (d.sk) this.cpu = d; // blows are worked out against the real triangles (core/wounds.js)

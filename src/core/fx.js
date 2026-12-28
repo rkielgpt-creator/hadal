@@ -340,8 +340,14 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
     },
     // ── recipes ──
     // Struck from metal or stone. Most fall short and a few go far, white at first and red before they are out, and they bounce. star: how large the flash is at
-    // the point of contact
+    // the point of contact. Of a blow that is being struck on a body just here Impact knows more: soft things give no sparks at all, and no star covers the wound
     sparks(p, n = 14, dir = [0, 1, 0], c = [3.2, 1.7, 0.6], sp = 6, star = 0.42) {
+      const on = Impact.at(p);
+      if (on) {
+        if (!on.hard) return;
+        dir = vnorm([dir[0] * 0.4 + on.v[0] + on.n[0] * 0.5, dir[1] * 0.4 + on.v[1] + on.n[1] * 0.5 + 0.1, dir[2] * 0.4 + on.v[2] + on.n[2] * 0.5]);
+        star *= 0.35;
+      }
       const N = max(1, round(n * 1.8 * this.q)),
         g = World.height(p[0], p[2]),
         wet = g < -0.02;

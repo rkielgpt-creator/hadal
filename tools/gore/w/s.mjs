@@ -1,0 +1,4 @@
+import {boot,HELP} from './boot.mjs';const g=await boot({w:320,h:180,q:0});await g.page.evaluate(HELP);
+console.log(JSON.stringify(await g.page.evaluate(async()=>{const f=await stage('chorister',0,30,{seed:5});for(let i=0;i<300&&!(f.hides&&f.hides.length);i++){stepFrame(2);await new Promise(r=>setTimeout(r,3))}stepFrame(30);f.hp=f.maxHp=600;
+const out=[];const orig=Spill.bead.bind(Spill);Spill.bead=function(...a){const s=Math.hypot(a[4],a[5],a[6]);if(s>12&&out.length<12)out.push([+s.toFixed(1),new Error().stack.split('\n').slice(2,5).map(x=>x.trim().split(' ')[1]+x.match(/:(\d+):/)[0]).join('<'),+G.slowT?.toFixed?.(2)]);return orig(...a)};
+for(let t=0;t<8;t++){G.player.hp=9999;const d=dist2(F.pos,G.player.pos);if(d>1.9)G.put({p:vadd(F.pos,vmul(vnorm(vsub(G.player.pos,F.pos)),1.6)),yaw:yawOf(G.player.pos,F.pos)});G.player.press(t%3==2?'heavy':'atk');for(let i=0;i<60;i++)G.update(1/60)}return out}),null,1));await g.close();

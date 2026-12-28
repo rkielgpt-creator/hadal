@@ -51,7 +51,7 @@ void main(){vQ=vec2(0.);vC=vK=vec4(0.);vL=vD=vec3(0.);vH=vec2(0.);float t=uNow-f
  float u=t/life,ty=f_k.x,sd=f_k.y,st=f_k.w;vec3 P,V;at(t,P,V);vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
  // a shock is all edge: a band laid round it, not a square with nothing in it
  if(ty==15.){float a=float(gl_VertexID>>1)/40.*TAU,w=.055+2.6*mix(.085,.034,u);q=vec2(cos(a),sin(a))*(.9+(gl_VertexID%2==0?w:-w));}
- vQ=q;float s=mix(f_s.x,f_s.y,ty==1.||ty==9.||ty==12.?u*(2.-u):ty==5.?1.:u);if(ty==15.){float k=1.-u;s=mix(f_s.y,f_s.x,k*k*k);}
+ vQ=q;float s=mix(f_s.x,ty==17.?f_s.x:f_s.y,ty==1.||ty==9.||ty==12.?u*(2.-u):ty==5.?1.:u);if(ty==15.){float k=1.-u;s=mix(f_s.y,f_s.x,k*k*k);}
  float hold=step(1.5,f_r.w),fi=f_r.w-2.*hold;float f=(fi>0.?min(1.,u/fi):1.)*(ty==5.?pow(1.-u,1.4):ty==9.||ty==10.||ty==11.||ty==12.?1.:ty==6.||ty==14.?(1.-u)*(1.-u):hold>0.?min(1.,(1.-u)*4.):1.-u*u);
  vec3 c=f_c.rgb;float dist=distance(P,uEye),px=dist*uPx,m=s;
  // small things never get thinner than the picture can show. They grow fainter instead
@@ -68,10 +68,10 @@ void main(){vQ=vec2(0.);vC=vK=vec4(0.);vL=vD=vec3(0.);vH=vec2(0.);float t=uNow-f
  else{float a=f_r.x+f_r.y*t;r=uR*cos(a)+uU*sin(a);w=uU*cos(a)-uR*sin(a);if(ty==16.)sy*=.35+.65*abs(cos(t*(9.+14.*sd)+sd*9.));}
  // what is loose and has no light of its own is lit where it is: by the sea if the sun reaches it, by the lantern and by whatever burns near by.
  // Its colour is given as it looks in the common light of the place, so only what differs from that counts
- if(ty==1.||ty==7.||ty==13.||ty==16.){vec3 k=vec3(.3,.5,.2),A=mix(uAmbD,uAmbU,.6);float a=dot(A,k),S=dot(uLC,k)*.16,v=visAt(P),all=a+S*v;vec3 D=uL*S*v+vec3(0.,a*.5,0.),lamp=vec3(0.);
+ if(ty==1.||ty==7.||ty==13.||ty==16.||ty==17.){vec3 k=vec3(.3,.5,.2),A=mix(uAmbD,uAmbU,.6);float a=dot(A,k),S=dot(uLC,k)*.16,v=visAt(P),all=a+S*v;vec3 D=uL*S*v+vec3(0.,a*.5,0.),lamp=vec3(0.);
   for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-P;float d2=dot(l,l),R=uPL[i].w;if(d2>R*R)continue;float b=d2/(R*R);b=(1.-b*b);vec3 x=uPC[i].rgb*b*b*.17/(d2+.25);lamp+=x;D+=l*inversesqrt(d2)*dot(x,k);}
   vec3 L=A+uLC*.16*v;if(ty==13.)vL=L+lamp;else vL=(mix(vec3(all),L,.6)+lamp)/(a+S*.6);D=normalize(D+1e-5);vD=vec3(dot(D,r),dot(D,w),dot(D,normalize(uEye-P)));}
- vec3 X=P+r*q.x*sx+w*q.y*sy;vC=vec4(c,f_c.a);vK=vec4(ty,sd,u,m/px);vH=vec2(f*far,s);gl_Position=uVP*vec4(X,1.);}`;
+ vec3 X=P+r*q.x*sx+w*q.y*sy;vC=vec4(c,f_c.a);vK=vec4(ty,sd,u,m/px);vH=vec2(f*far,ty==17.?f_s.y:s);gl_Position=uVP*vec4(X,1.);}`;
 const FS_FLECK =
   GLSL_FX +
   `in vec2 vQ;flat in vec4 vC;flat in vec4 vK;flat in vec3 vL;flat in vec3 vD;flat in vec2 vH;out vec4 o;
@@ -101,6 +101,8 @@ void main(){float ty=vK.x,sd=vK.y,u=vK.z,px=vK.w,rr=dot(vQ,vQ),r=sqrt(rr),z=lz(g
   c=c*b*b*(.03+.24*smoothstep(.35,.75,n)*(1.-u));if(uBend>0.){float k=smoothstep(.02,.4,b);c+=behind(-vQ/max(r,.01)*x*b*th*px*1.5)*k;o=vec4(c,k)*vH.x*soft;return;}a=1.;}
  else if(ty==7.){float n=texture(uCau,vQ*.22+sd*5.).b;a=smoothstep(.85,.55,r+(.5-n)*.95);c*=vL*(.75+.45*dot(vQ,vD.xy));}
  else if(ty==16.){float an=atan(vQ.y,vQ.x),e=.70+.17*cos(an*3.+sd*20.)+.10*cos(an*5.+sd*9.);a=smoothstep(e,e-1.2/max(px,1.2),r);float side=step(0.,dot(vQ,vec2(cos(sd*40.),sin(sd*40.)))+.15);c*=vL*(.55+.5*dot(vQ,vD.xy)+.45*side);}
+ // a loose end out of cloth or rope: three threads that leave one place and part, each as long as it is. vH.y: how thick
+ else if(ty==17.){float y=vQ.y*.5+.5,pw=max(fwidth(vQ.x),1./px)*1.1,w=.012+.075*vH.y,q=sd*40.;for(int i=0;i<3;i++){float f=float(i)-1.,x=(sin(y*2.4+q+f*.5)-sin(q+f*.5))*.30+f*(.10+.42*fract(q*3.7))*y*y+sin(y*7.+q*2.+uT*1.3+f*2.)*.035*y,wd=w*(1.-.75*y)*(i==1?1.:.7),e=.72+.28*fract(q*5.3+f*.37);a=max(a,smoothstep(wd+pw,wd*.5,abs(vQ.x-x))*min(1.,wd*2.2/pw)*smoothstep(e,e-.12,y));}a*=smoothstep(.0,.03,y);c*=vL*(.8+.4*step(0.,sin(y*46.+q)));}
  else if(ty==5.){float q=r-u;a=(exp(-q*q*260.)+.35*exp(-abs(q)*9.)*step(q,0.))*step(r,1.);}
  else if(ty==9.){vec2 p=vQ*.21+vec2(sd*7.3,sd*3.1);float n=texture(uCau,p+vec2(.031,-.047)*uT).b*.6+texture(uCau,p*2.9-vec2(.06,.021)*uT).a*.4;float h=(1.-rr)*1.2+(n-.5)*2.3-u*1.3;a=smoothstep(0.,.3,h);
   c=mix(mix(vec3(.30,.022,.002),vec3(1.35,.27,.022),smoothstep(.04,.5,h)),vec3(2.7,1.25,.30),smoothstep(.45,1.15,h))*vC.rgb;}

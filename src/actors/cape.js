@@ -239,13 +239,7 @@ class HeroCloth extends Cloth {
     const its = this.it || 4,
       w = this.wind,
       m = this.a.length,
-      dr = exp(-(this.drag || 2.6) * h),
-      wx = n1(t * 0.43 + 7) * 0.9 + (w ? w[0] : 0),
-      wz = n1(t * 0.37 + 31) * 0.9 + (w ? w[2] : 0),
-      back = this.home && calm ? 1 - exp(-1.4 * calm * h) : 0,
-      done = typeof Loom === 'undefined' || this.grips ? -1 : Loom.step(this, nc, dr, wx, wz, this.grav || -12, h * h, t, ground + 0.015, mid, an[3], back); // the loops below, elsewhere; what a hand holds stays here
-    if (!done) this.reset();
-    if (done >= 0) return;
+      dr = exp(-(this.drag || 2.6) * h);
     for (let s = 0; s < N; s++) {
       clothMove(
         p,
@@ -255,8 +249,8 @@ class HeroCloth extends Cloth {
         NX,
         ny,
         dr,
-        wx,
-        wz,
+        n1(t * 0.43 + 7) * 0.9 + (w ? w[0] : 0),
+        n1(t * 0.37 + 31) * 0.9 + (w ? w[2] : 0),
         this.grav || -12,
         h * h,
         t,
@@ -270,7 +264,7 @@ class HeroCloth extends Cloth {
         q[k + 2] = p[k + 2] = lerp(p[k + 2], a[2], f);
       }
       const g = this.grips;
-      if (back) clothHome(p, q, this.home, np, n, mid, sin(an[3]), cos(an[3]), back, NX, g ? g.free : 0);
+      if (this.home && calm) clothHome(p, q, this.home, np, n, mid, sin(an[3]), cos(an[3]), 1 - exp(-1.4 * calm * h), NX, g ? g.free : 0);
       for (let it = 0; it < its; it++) {
         if (g) this.pull(g);
         clothSolve(p, this.a, this.b, this.l, this.wa, this.wb, m);

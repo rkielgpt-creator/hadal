@@ -213,9 +213,7 @@ const Snd = {
       if (m) (this.vary[m[1]] = this.vary[m[1]] || (this.where[m[1]] ? [m[1]] : [])).push(n);
     }
   },
-  // Quiet or dark pieces are kept at a lower rate: half the memory, no loss anyone could hear. One context for each rate is enough: Safari gives every
-  // one of them a thread of its own to decode with
-  rates: {},
+  // Quiet or dark pieces are kept at a lower rate: half the memory, no loss anyone could hear
   decode(u8, rate) {
     return new Promise(r => {
       const c = this.ctx,
@@ -223,7 +221,7 @@ const Snd = {
       let x = c;
       if (rate && rate < c.sampleRate)
         try {
-          x = this.rates[rate] || (this.rates[rate] = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, rate));
+          x = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, rate);
         } catch (e) {
           x = c;
         }
@@ -351,8 +349,7 @@ const Snd = {
     const k = this.ix.packs[p];
     return (this.packs[p] = this.bytes(k.f)
       .then(u =>
-        // it may have been let go of meanwhile
-        !this.packs[p] ? null : Promise.all(
+        Promise.all(
           Object.keys(k.at).map(async n => {
             const a = k.at[n];
             let coming = null;
@@ -361,42 +358,17 @@ const Snd = {
               if (this.lean) b = await this.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
               if (b && this.packs[p]) this.buf[n] = { b, vol: a[2], lufs: a[3], off: this.lead(b, a[4], a[6] || 44100), used: this.now(), from: p.replace(/^more_/, '') };
             };
-            // what is hardly ever heard stays folded until it is asked for
-            if (this.skips(n)) return;
-            const long = SELDOM.has(n) || this.aside(n) || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n))),
-              one = !long && this.oneOf(n);
-            if (one) this.few.add(one);
-            if (long || one) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
+            // what is hardly ever heard stays folded until it is asked for. Of what a phone has to keep at hand, it keeps two of every three new takes
+            const aside = /moments$/.test(p) || (this.lean && ASIDE.test(n));
+            if (this.lean && !aside && /^more_(core|foe)/.test(p) && /[369]$/.test(n)) return;
+            if (SELDOM.has(n) || aside || (a[4] > 1.6 * 44100 && (/amb_/.test(p) || LONG.test(n)))) this.folded[n] = () => coming || (coming = open().finally(() => (coming = null)));
             else await open();
           }),
         ),
       )
-      .then(() => Promise.all([...new Set(Object.keys(k.at).map(n => this.oneOf(n)))].map(q => this.few.has(q) && this.ahead(q))))
       .catch(() => {
         delete this.packs[p];
       }));
-  },
-  // A phone has one take of a sound open, the one that will be heard next, and opens another as soon as that one is heard (pick). What nobody has heard
-  // for half a minute is folded again (tidy). Not so with what warns of a blow, or comes from a creature or a drum: all of that is always at hand
-  few: new Set(), // the names of these sounds
-  oneOf(n) {
-    const name = n.replace(/(\D)\d+$/, '$1'),
-      all = this.lean && !/^(more_)?(foe|in|kit)_/.test(this.where[n]) && !WARN.test(name) && !CRY.test(name) && this.vary[name];
-    return all && all.filter(n => !this.skips(n)).length > 1 ? name : null;
-  },
-  // what only some places or moments need: folded, with all its takes
-  aside(n) {
-    return /moments$/.test(this.where[n]) || (this.lean && ASIDE.test(n));
-  },
-  // of the new takes that have to be at hand it keeps two in three
-  skips(n) {
-    return this.lean && !this.aside(n) && /^more_(core|foe)/.test(this.where[n]) && /[369]$/.test(n);
-  },
-  ahead(name) {
-    const hand = this.turn[name] || [],
-      all = hand.length ? hand : this.vary[name],
-      n = !all.some(n => this.buf[n] && n !== hand.was) && all.find(n => this.folded[n] && n !== hand.was);
-    return n ? this.folded[n]() : null;
   },
   free(p) {
     if (!this.packs[p] || /^(more_)?(core|moments|rare)$/.test(p)) return;
@@ -491,28 +463,18 @@ const Snd = {
 
   // ───── one sound
   pick(name) {
-    const all = this.vary && this.vary[name],
-      few = this.few.has(name);
+    const all = this.vary && this.vary[name];
     if (!all) return name;
     for (let k = 0; k < 2; k++) {
-      const hand = this.turn[name] || this.deal(name);
-      let i = few ? hand.findIndex(n => this.buf[n] && n !== hand.was) : -1;
-      if (i < 0) i = hand.findIndex(n => this.buf[n] || this.folded[n]);
-      if (i >= 0) {
-        const n = (hand.was = hand.splice(i, 1)[0]);
-        if (few) hand.length || this.deal(name), this.ahead(name);
-        return n;
-      }
-      this.deal(name);
+      const hand = this.turn[name] || (this.turn[name] = []),
+        i = hand.findIndex(n => this.buf[n] || this.folded[n]);
+      if (i >= 0) return (this.turn[name].was = hand.splice(i, 1)[0]);
+      // deal again; the one just heard goes to the bottom
+      const was = hand.was;
+      this.turn[name] = all.map(n => [n === was ? 2 : Math.random(), n]).sort((x, y) => x[0] - y[0]).map(q => q[1]);
+      this.turn[name].was = was;
     }
     return all[0];
-  },
-  // the one just heard goes to the bottom
-  deal(name) {
-    const was = (this.turn[name] || {}).was,
-      hand = this.vary[name].filter(n => !this.skips(n)).map(n => [n === was ? 2 : Math.random(), n]).sort((x, y) => x[0] - y[0]).map(q => q[1]);
-    hand.was = was;
-    return (this.turn[name] = hand);
   },
   // a cry that, at this pitch, can still be at its loudest in s seconds, if there is one among the next few
   fits(name, s, r = 1) {
@@ -547,6 +509,7 @@ const Snd = {
     return r;
   },
   // level, side and dullness of something at a place in the world
+  ears: 1,
   hear(p, o) {
     const dx = p[0] - this.pos[0],
       dy = (p[1] || 0) - this.pos[1],
@@ -555,7 +518,7 @@ const Snd = {
       far = Math.max(0, Math.hypot(dx, dy, dz) - 3),
       a = Math.atan2(dx, dz) - this.yaw,
       near = Math.min(1, flat / 5),
-      R = o.reach || 11,
+      R = (o.reach || 11) * this.ears, // further in the dark, when he listens (suspects.js)
       out = Math.max(0, Math.min(1, (far / R - 3.2) / 2.3)); // from three times as far it sinks into silence, or a quiet place would be full of steps a street away
     o.far = far;
     o.g = (1 / (1 + Math.pow(far / R, 1.5))) * (1 - out) * (1 - out);
@@ -581,7 +544,7 @@ const Snd = {
     if (o.p && typeof G !== 'undefined' && G.mode === 'away') return null;
     if (name === 'kindle' && o.v === 0.5) return this.play_('rest', { p: o.p });
     if (name === 'step' || name === 'stepWet') {
-      if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet', soft: o.soft });
+      if (!o.raw) return this.step(o.p, { v: (o.v === undefined ? 1 : o.v) * 1.7, r: o.r, wet: name === 'stepWet', soft: o.soft, creep: o.creep });
     }
     const n = o.take || (o.top !== undefined && CRY.test(name) ? this.fits(name, this.real(o.top), o.r) : this.pick(name)),
       s = this.buf[n];
@@ -1110,9 +1073,9 @@ const Snd = {
       grown = !o.mat && this.through(p, v, r),
       under = p && !o.wet && !o.mat && !(this.lean && grown) && this.natural(p) && this.crunch(p, v, r);
     // his own feet carry everything that hangs from him
-    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && (under || grown))) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)) * (o.soft ? 0.6 : 1), layer: true });
-    // soft: a foot that is only moved, with no weight on it
-    return this.play((o.soft ? 'scuff' : 'step') + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
+    if (p && q && Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.6 && !(this.lean && (under || grown))) this.play_('layGear', { p, v: Math.min(1.3, 0.4 + (o.v === undefined ? 1 : o.v)) * (o.soft || o.creep ? 0.6 : 1), layer: true });
+    // soft: a foot that is only moved, with no weight on it. creep: one that is put down so that nobody hears it
+    return this.play((o.soft ? 'scuff' : o.creep ? 'creep' : 'step') + (TREAD[m] || TREAD[(PLACES[this.place] || {}).mat] || 'Stone'), {
       p,
       v,
       r: (o.r || 0.94 + Math.random() * 0.12) * r,
@@ -1342,7 +1305,6 @@ const Snd = {
   tidy() {
     const t = this.now();
     const going = new Set([...this.held].map(h => (h.in || h).name));
-    for (const name of this.few) going.add((this.turn[name] || this.vary[name]).find(n => this.buf[n]));
     for (const n in this.folded) if (this.buf[n] && t - this.buf[n].used > 30 && !going.has(n)) delete this.buf[n];
     if (this.lean) for (const p in this.packs) if (/^(more_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^more_/, '')] < 60)) this.free(p);
     const keep = new Set(this.wanted());
@@ -1352,17 +1314,15 @@ const Snd = {
   wanted() {
     const s = SCORE[this.place] || {},
       a = PLACES[this.place] || {},
-      f = this.fight,
-      on = f && f.keeper && KEEPERS[f.id] && KEEPERS[f.id].form[f.part + 1];
-    // while a phone plays for a keeper it has nothing else at hand: what comes after him takes its time (Calm)
-    if (this.lean && f && f.keeper) return [a.bed, ...(on ? this.all(on) : [])].filter(Boolean);
-    // phrases are fetched one by one as their turn comes, and the rest of a fight once it has begun
-    const l = [a.bed, s.bed, s.lean, this.calm && this.calm.isTitle && s.title];
+      // phrases are fetched one by one as their turn comes, and the rest of a fight once it has begun
+      l = [a.bed, s.bed, s.lean, this.calm && this.calm.isTitle && s.title];
     if (s.fight) l.push(s.fight.cells[0], (s.fight.high || [])[0]);
     for (const id of this.expect || []) {
       const k = KEEPERS[id];
       if (k) l.push(...this.all(k.form[0]));
     }
+    const f = this.fight,
+      on = f && f.keeper && KEEPERS[f.id] && KEEPERS[f.id].form[f.part + 1];
     if (on) l.push(...this.all(on));
     return l.filter(Boolean);
   },
@@ -1413,9 +1373,7 @@ const Snd = {
       this.track = null;
       this.music(t);
     }
-    // a phone lets go of the last place at once, and of its beds when they have faded
-    if (this.lean) this.tidy();
-    this.after(this.lean ? 9 : 6, () => this.tidy());
+    this.after(6, () => this.tidy());
   },
   kind(f) {
     return f.kindName || (f.row && f.row.id) || f.id || '';
@@ -1647,7 +1605,7 @@ const Snd = {
   // ───── music
   music(t) {
     if (SCORE[t]) t = 'explore';
-    if (t === 'explore' && this.place === 'shoal' && !this.expect && this.ctx && !this.lean) {
+    if (t === 'explore' && this.place === 'shoal' && !this.expect && this.ctx) {
       this.expect = ['hermit'];
       this.after(45, () => this.place === 'shoal' && this.expects('hermit', 'abbess'));
     }
@@ -1695,7 +1653,6 @@ const Snd = {
     if (!this.ix || !k) return;
     if (phase === 'end') {
       if (id === 'marrow') this.stilled = true;
-      if (this.lean) this.expect = null;
       if (this.fight && this.fight.keeper) this.fight.stop(0.5);
       this.fight = null;
       return;
@@ -1714,16 +1671,6 @@ const Snd = {
   expects(...ids) {
     this.expect = ids.map(i => THEME[i] || i);
     if (this.ix) for (const n of this.wanted()) this.cell(n);
-  },
-  // a phone does so when he is no more than forty metres off, for one keeper's music can be fifteen megabytes
-  nears() {
-    let who = null,
-      best = 40;
-    for (const f of G.foes) {
-      const d = f.keeper && !f.dead && f.pos ? Math.hypot(f.pos[0] - this.pos[0], f.pos[2] - this.pos[2]) : best;
-      if (d < best) (best = d), (who = this.kind(f));
-    }
-    if (who && !(this.expect || []).includes(THEME[who] || who)) this.expects(who);
   },
   beat() {
     const f = this.fight;
@@ -1800,7 +1747,7 @@ const Snd = {
     // far things, seldom, and never over a fight
     if (this.evs && this.hot < 0.4 && !this.paused)
       for (const q of this.evs) {
-        if ((q.t -= dt) > 0) continue;
+        if ((q.t -= dt * this.ears) > 0) continue;
         q.t = q.e.every[0] + Math.random() * (q.e.every[1] - q.e.every[0]);
         this.afar(q.e);
       }
@@ -1824,8 +1771,9 @@ const Snd = {
     this.brushed(dt);
     this.meadows(dt);
     this.wears(dt);
+    this.suspects(dt);
     this.rising();
-    this.stirring(dt);
+    this.stirring(dt * this.ears);
     this.lampRuns();
     this.swim(dt);
     if ((this.tidyT = (this.tidyT === undefined ? 30 : this.tidyT) - dt) < 0) {
@@ -1841,7 +1789,6 @@ const Snd = {
     if ((this.lookT = (this.lookT || 0) - dt) < 0 && typeof G !== 'undefined' && G.foes) {
       this.lookT = 1.5;
       for (const f of G.foes) if (!f.dead) this.attend(f);
-      if (this.lean) this.nears();
     }
     this.small(dt);
   },

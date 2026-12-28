@@ -1,5 +1,13 @@
 # Hadal
 
+## 0.9 (27 December 2026)
+
+- Every blow carves a wound into the body, as deep and as slanted as the blade that made it. Inside is what that creature is made of: fat, muscle and bone, or wood, rope, stone and slag.
+- Torn hide, cloth and plate hang from wounds and move with the body. Cut limbs show what was in them, and blood fills a wound, runs from it and lies where it fell.
+- Hold the flare button and he covers his lantern with his cape. In the dark you can creep up on foes, strike first and slip away. Some things come out only when the light goes.
+- Sister Ondrel has a new body. The anchor has weight when he shoulders, drags and swings it, and his cape hangs in folds.
+- Bodies can be heard as they move, by what they wear. With the lantern covered he listens harder.
+
 ## 0.8 (27 December 2026)
 
 - Every blow leaves its own wound, in flesh, shell, stone or wax, and blood runs, spreads and thins in the water. Limbs come off, and a staggered foe can be finished in new ways.
