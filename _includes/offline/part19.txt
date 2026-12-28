@@ -1,4 +1,3488 @@
-{% raw %}dder: ['parishTimber', 1, 22, 64],
+{% raw %}= sqrt(x * x + y * y + z * z) || 1;
+    F[j] = x /= l;
+    F[j + 1] = y /= l;
+    F[j + 2] = z /= l;
+    const come = clamp((c * x - a * z) / max(dt, 1e-4), -9, 9), // how fast it comes about
+      q = (o.agile * 0.55 + 9 * fear) * dt,
+      v = (this.v[i] += ((this.w[i] - this.v[i]) * q) / (1 + q));
+    this.turn[i] += ((come - this.turn[i]) * 9 * dt) / (1 + 9 * dt);
+    this.roll[i] += ((clamp(this.turn[i] * o.lean, -1.25, 1.25) - this.roll[i]) * 2 * o.agile * dt) / (1 + 2 * o.agile * dt);
+    this.p[j] += x * v * dt;
+    this.p[j + 1] = max(this.p[j + 1] + y * v * dt, this.low[i] + 0.12);
+    this.p[j + 2] += z * v * dt;
+    // a few strokes, then it lets itself glide
+    const t = (G.time * (0.55 + 0.35 * own) * o.pace + own * 7) % 1,
+      go = fear > 0.1 || this.w[i] > v * 1.12 || abs(this.turn[i]) > 1.2 || (t > 0.05 && t < 0.62) ? 1 : 0,
+      b = 9 * o.pace * dt;
+    this.amp[i] += ((0.16 + 0.84 * go + 0.5 * fear - this.amp[i]) * b) / (1 + b);
+    this.ph[i] = (this.ph[i] + TAU * dt * (0.8 * o.pace + (o.beat * v) / this.len[i]) * (0.35 + 0.65 * go)) % 6283.1853;
+  }
+  // the nearest of its own school, looked for now and then
+  meet(i, g) {
+    const P = this.p,
+      K = this.kin,
+      D = this.D.fill(1e9),
+      j = i * 3,
+      o = i * FISH_KIN;
+    for (let a = g.a; a < g.b; a++) {
+      if (a === i) continue;
+      const x = P[a * 3] - P[j],
+        y = P[a * 3 + 1] - P[j + 1],
+        z = P[a * 3 + 2] - P[j + 2],
+        d = x * x + y * y + z * z;
+      if (d >= D[FISH_KIN - 1]) continue;
+      let k = FISH_KIN - 1;
+      while (k > 0 && D[k - 1] > d) {
+        D[k] = D[k - 1];
+        K[o + k] = K[o + k - 1];
+        k--;
+      }
+      D[k] = d;
+      K[o + k] = a;
+    }
+  }
+  step(dt, turn) {
+    for (const g of Impact.gusts) if (g.r < g.end) this.gust(g, dt);
+    for (let s = 0; s < this.schools.length; s++) {
+      const g = this.schools[s];
+      this.plan(g, dt);
+      if (g.lost) continue;
+      if ((turn + s * 5) % 14 === 0) {
+        this.feel(g);
+        g.edge = World.walk(g.cx, g.cz) > -g.R - 1.2; // or none of them is anywhere near it
+      }
+      for (let i = g.a + (turn % 3); i < g.b; i += 3) this.think(i, g);
+      for (let i = g.a + (turn % 23); i < g.b; i += 23) this.meet(i, g);
+      let x = 0,
+        z = 0,
+        r = 0;
+      for (let i = g.a; i < g.b; i++) {
+        this.swim(i, dt);
+        x += this.p[i * 3];
+        z += this.p[i * 3 + 2];
+      }
+      const n = g.b - g.a;
+      g.cx = x /= n;
+      g.cz = z /= n;
+      for (let i = g.a; i < g.b; i++) {
+        const a = this.p[i * 3] - x,
+          c = this.p[i * 3 + 2] - z;
+        r = max(r, a * a + c * c);
+      }
+      g.R = sqrt(r) + this.k.size;
+    }
+    this.fill();
+  }
+  // ───── drawing
+  make() {
+    const k = this.k,
+      Z = [0, 0, 0];
+    this.ib = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.ib);
+    gl.bufferData(gl.ARRAY_BUFFER, this.B.byteLength, gl.DYNAMIC_DRAW);
+    this.vao = Fish.body(this.o.kind).map(m => {
+      const v = gl.createVertexArray();
+      gl.bindVertexArray(v);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
+      [0, 1, 3].forEach((l, i) => {
+        gl.enableVertexAttribArray(l);
+        gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 36, i * 12);
+      });
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.eb);
+      for (let l = 6; l < 10; l++) {
+        gl.enableVertexAttribArray(l);
+        gl.vertexAttribDivisor(l, 1);
+      }
+      gl.bindVertexArray(null);
+      return { v, k: m.k, reach: m.reach, from: -1 };
+    });
+    this.skin = {
+      uFc: new Float32Array([k.back, k.flank, k.belly, k.fin, k.glow || Z].flat()),
+      uFs: [k.silver, k.rough, k.play, k.scales],
+      uFe: [...k.eye, k.gill],
+      uFg: [...(k.lit || Z), k.lamps || 24],
+      uFb: [...(k.bars || [0, 1]), k.gems || 0],
+      uFw: k.womb || [0.1, 5],
+    };
+    this.gait = k.gait || [0.02, 0.165, 6.1, 0];
+  }
+  free() {
+    for (const m of this.vao) gl.deleteVertexArray(m.v);
+    gl.deleteBuffer(this.ib);
+  }
+  // What the lens can see: near ones first, so that one call draws them finely and the next the rest. Behind those, in the second half,
+  // the ones that are near enough to him to throw a shadow, wherever they are
+  fill() {
+    const B = this.B,
+      c = R.cam,
+      H = G.player.pos;
+    this.nNear = this.nSeen = this.nShade = 0;
+    if (!c || !c.right) return;
+    const C = c.pos,
+      f = c.fwd,
+      r = c.right,
+      wide = 1 / c.P[0],
+      slant = sqrt(1 + wide * wide),
+      end = this.k.wings ? 60 : 27, // there the dark has them
+      fine = [3.5, 5.5, 8][R.q || 0] * this.o.near;
+    let a = 0,
+      b = this.n,
+      e = this.n;
+    for (const g of this.schools) {
+      if (g.lost) continue;
+      const s = smooth(0, 1.6, g.age);
+      for (let i = g.a; i < g.b; i++) {
+        const j = i * 3,
+          x = this.p[j] - C[0],
+          y = this.p[j + 1] - C[1],
+          z = this.p[j + 2] - C[2],
+          l = this.len[i],
+          deep = x * f[0] + y * f[1] + z * f[2],
+          side = x * r[0] + y * r[1] + z * r[2];
+        if (deep > -l && deep < end && abs(side) < deep * wide + (l + 0.3) * slant) {
+          const d = sqrt(x * x + y * y + z * z);
+          // never a wall across the lens, and out of the dark as they came into it
+          // (its size is written here and not handed to put: a number given to a function that is not taken in goes on the heap first, for every fish)
+          const to = d < fine ? a++ : --b;
+          this.put(to, i);
+          B[to * 16 + 3] = s * l * clamp((d / max(0.6, l) - 0.5) * 1.6, 0, 1) * min(1, (end - deep) * 0.25);
+        }
+        const u = this.p[j] - H[0],
+          v = this.p[j + 2] - H[2];
+        if (u * u + v * v < 150) {
+          this.put(e, i);
+          B[e++ * 16 + 3] = s * l;
+        }
+      }
+    }
+    // close the gap between the near and the far
+    if (b < this.n && b > a) B.copyWithin(a * 16, b * 16, this.n * 16);
+    this.nNear = a;
+    this.nSeen = a + this.n - b;
+    this.nShade = e - this.n;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.ib);
+    if (this.nSeen) gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, this.nSeen * 16);
+    if (this.nShade) gl.bufferSubData(gl.ARRAY_BUFFER, this.n * 64, B, this.n * 16, this.nShade * 16);
+  }
+  put(to, i) {
+    const B = this.B,
+      o = to * 16,
+      j = i * 3;
+    B[o] = this.p[j];
+    B[o + 1] = this.p[j + 1];
+    B[o + 2] = this.p[j + 2];
+    B[o + 4] = this.f[j];
+    B[o + 5] = this.f[j + 1];
+    B[o + 6] = this.f[j + 2];
+    B[o + 7] = this.roll[i];
+    B[o + 8] = this.ph[i];
+    B[o + 9] = this.amp[i];
+    B[o + 10] = clamp(this.turn[i] * 0.13, -0.5, 0.5);
+    B[o + 11] = this.own[i * 4 + 3];
+    B[o + 12] = clamp(1.3 - this.v[i] / this.o.cruise, 0, 1);
+    B[o + 13] = 1;
+  }
+  run(m, from, n) {
+    if (!n) return;
+    gl.bindVertexArray(m.v);
+    if (m.from !== from) {
+      m.from = from;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ib);
+      for (let l = 0; l < 4; l++) gl.vertexAttribPointer(6 + l, 4, gl.FLOAT, false, 64, from * 64 + l * 16);
+    }
+    gl.drawElementsInstanced(gl.TRIANGLES, m.k, gl.UNSIGNED_SHORT, 0, n);
+    Mesh.tris += (m.k / 3) * n;
+    Mesh.calls++;
+  }
+  draw(p, pre) {
+    p.set('uGait', this.gait);
+    if (pre !== 'd') p.all(this.skin);
+    // in the shadow and in the water they are coarse, all of them
+    if (pre === 'd') this.run(this.vao[1], this.n, this.nShade);
+    else if (pre) this.run(this.vao[1], 0, R.q < 2 ? this.nNear : this.nSeen);
+    else {
+      this.run(this.vao[0], 0, this.nNear);
+      this.run(this.vao[1], this.nNear, this.nSeen - this.nNear);
+    }
+  }
+}
+{
+  const init = R.init;
+  R.init = function (q) {
+    const P = this.P;
+    P.fish = new Program('fish', VS_FISH, FS_FISH);
+    P.rfish = new Program('rfish', VS_FISH, FS_FISH, 'REFL=1');
+    P.dfish = new Program('dfish', VS_FISH, FS_FISH_D, 'DEPTH=1');
+    init.call(this, q);
+    const f = (pre, VP, eye) => Fish.draw(pre, VP, eye);
+    f.cast = S => Fish.cast(S);
+    this.living.push(f);
+  };
+}
+Bus.on('title', () => Fish.enter(G.region));
+Bus.on('region', e => Fish.enter(e.id));
+Bus.on('frame', t => Fish.step(t.dt));
+Bus.on('hit', e => e.p && Fish.scare(e.p, e.heavy ? 4.5 : 3.2, 0.9));
+Bus.on('kill', e => e.foe && Fish.scare(e.foe.pos, 6));
+Bus.on('hurt', () => Fish.scare(G.player.pos, 3.5, 0.9));
+</script>
+<script data-js="js/world/fish_body.js">
+// ───────────────────────── fish: their bodies, and the light on them. How they live is in fish.js ─────────────────────────
+// Nothing here is baked. A kind of fish is a few outlines (FISHES), turned into one small mesh and a coarse one beside it, and all fish of a kind are
+// drawn together, one instance each. The vertex shader makes them swim: a wave runs down the spine and grows to the tail, and the body bends into its turns.
+// The flanks are what they are on real fish, thousands of small upright mirrors: they give back the dark water, until the fish rolls and all of them find the light at once.
+// Lengths are in lengths of the fish, z to the front: the snout is at 0.5, the tips of the tail at -0.5.
+// body: how much of the length is body, the rest is tail. top, low, wide: how far it reaches up, down and to the side, at so much of the way from the snout to the root of the tail.
+// fins: { root: from, to; tips: a line from the first ray's tip to the last one's; pair: one on each side }, all [z, y] or [x, y, z]; tail: { up, low, fork, round }
+// back, flank, belly, fin: colours. silver 0 to 1, rough, play (of colour across the silver), scales (to a length), eye [z, y, r], gill: how far behind the eye the head ends
+// glow: a colour it shines with by itself; lit: [from inside the belly, from the cracks between its scales, from a row of lights along its side], womb: where that belly is and how short, lamps: lights to a length; gems: some scales shine; bars: dark bands [strength, to a length]
+const FISHES = {
+  // the open sea's own coin: slender, all flash
+  sprat: {
+    size: 0.21,
+    body: 0.83,
+    top: [[0, 0.004], [0.04, 0.026], [0.12, 0.052], [0.28, 0.083], [0.45, 0.09], [0.65, 0.071], [0.85, 0.041], [1, 0.032]],
+    low: [[0, 0.009], [0.04, 0.032], [0.12, 0.06], [0.28, 0.096], [0.45, 0.108], [0.65, 0.085], [0.85, 0.044], [1, 0.032]],
+    wide: [[0, 0.004], [0.04, 0.019], [0.12, 0.036], [0.28, 0.049], [0.45, 0.049], [0.65, 0.036], [0.85, 0.016], [1, 0.003]],
+    fins: [
+      { root: [[0.1, 0.083], [-0.02, 0.08]], tips: [[0.045, 0.168], [0.0, 0.142], [-0.055, 0.105]] },
+      { root: [[-0.14, -0.071], [-0.27, -0.045]], tips: [[-0.18, -0.118], [-0.24, -0.088], [-0.3, -0.066]] },
+      { root: [[0.02, 0.03, -0.092], [0.018, -0.02, -0.092]], tips: [[0.03, -0.03, -0.14], [0.026, -0.05, -0.118]], pair: 1 },
+      { root: [[0.038, 0.3, -0.05], [0.036, 0.275, -0.066]], tips: [[0.075, 0.17, -0.1], [0.06, 0.185, -0.12], [0.045, 0.2, -0.118]], pair: 1 },
+    ],
+    tail: { up: 0.142, low: 0.15, fork: 0.1, round: 0 },
+    back: [0.012, 0.05, 0.062],
+    flank: [0.86, 0.93, 0.95],
+    belly: [0.78, 0.82, 0.8],
+    fin: [0.2, 0.27, 0.27],
+    silver: 0.94,
+    rough: 0.24,
+    play: 0.5,
+    scales: 38,
+    eye: [0.432, 0.008, 0.021],
+    gill: 0.1,
+  },
+  // candlefish: so full of oil that one will burn on a pin. What it ate last shines through it, and the bones stand dark in front
+  candle: {
+    size: 0.25,
+    body: 0.76,
+    top: [[0, 0.006], [0.05, 0.036], [0.14, 0.068], [0.28, 0.088], [0.45, 0.08], [0.65, 0.057], [0.85, 0.034], [1, 0.026]],
+    low: [[0, 0.012], [0.05, 0.04], [0.14, 0.074], [0.28, 0.1], [0.45, 0.088], [0.65, 0.058], [0.85, 0.034], [1, 0.026]],
+    wide: [[0, 0.006], [0.05, 0.026], [0.14, 0.046], [0.28, 0.053], [0.45, 0.044], [0.65, 0.028], [0.85, 0.013], [1, 0.003]],
+    fins: [
+      { root: [[0.16, 0.08], [-0.02, 0.058]], tips: [[0.09, 0.215], [-0.02, 0.2], [-0.12, 0.145]], cols: 4, rays: 13 },
+      { root: [[-0.03, -0.062], [-0.17, -0.038]], tips: [[-0.09, -0.165], [-0.17, -0.15], [-0.25, -0.1]], cols: 4, rays: 13 },
+      { root: [[0.026, 0.12, -0.092], [0.022, 0.08, -0.088]], tips: [[0.05, 0.0, -0.19], [0.04, 0.0, -0.15]], pair: 1, rays: 5 },
+      { root: [[0.044, 0.29, -0.028], [0.042, 0.26, -0.056]], tips: [[0.13, 0.17, -0.05], [0.115, 0.15, -0.09], [0.08, 0.16, -0.115]], pair: 1, rays: 9 },
+    ],
+    tail: { up: 0.13, low: 0.135, fork: 0.045, round: 0, rays: 23 },
+    back: [0.1, 0.075, 0.036],
+    flank: [0.74, 0.62, 0.42],
+    belly: [0.8, 0.62, 0.36],
+    fin: [0.42, 0.32, 0.17],
+    glow: [2.6, 0.98, 0.2],
+    lit: [0.95, 0, 0],
+    womb: [0.16, 6.2],
+    silver: 0.42,
+    rough: 0.34,
+    play: 0.2,
+    scales: 34,
+    eye: [0.425, 0.014, 0.027],
+    gill: 0.105,
+  },
+  // the wrack's own: deep, slow and golden, with a few scales along its side that are blue by themselves
+  wrack: {
+    size: 0.29,
+    body: 0.79,
+    top: [[0, 0.006], [0.05, 0.052], [0.14, 0.112], [0.3, 0.172], [0.47, 0.176], [0.67, 0.13], [0.86, 0.064], [1, 0.052]],
+    low: [[0, 0.014], [0.05, 0.05], [0.14, 0.106], [0.3, 0.16], [0.47, 0.168], [0.67, 0.13], [0.86, 0.064], [1, 0.052]],
+    wide: [[0, 0.008], [0.05, 0.03], [0.14, 0.054], [0.3, 0.068], [0.47, 0.062], [0.67, 0.042], [0.86, 0.019], [1, 0.005]],
+    fins: [
+      { root: [[0.25, 0.15], [-0.19, 0.085]], tips: [[0.21, 0.205], [0.06, 0.235], [-0.06, 0.225], [-0.17, 0.235], [-0.27, 0.13]], cols: 6, rays: 21 },
+      { root: [[0.0, -0.155], [-0.2, -0.08]], tips: [[-0.03, -0.225], [-0.14, -0.235], [-0.27, -0.13]], cols: 4, rays: 13 },
+      { root: [[0.03, 0.17, -0.142], [0.028, 0.11, -0.15]], tips: [[0.05, 0.05, -0.255], [0.045, 0.02, -0.2]], pair: 1, rays: 5 },
+      { root: [[0.058, 0.25, -0.03], [0.056, 0.215, -0.075]], tips: [[0.13, 0.1, -0.01], [0.12, 0.075, -0.075], [0.09, 0.12, -0.13]], pair: 1, rays: 9 },
+    ],
+    tail: { up: 0.15, low: 0.15, fork: 0.055, round: 0, rays: 17 },
+    back: [0.15, 0.07, 0.018],
+    flank: [0.78, 0.38, 0.075],
+    belly: [0.88, 0.56, 0.18],
+    fin: [0.6, 0.25, 0.045],
+    glow: [0.05, 0.9, 1.9],
+    gems: 0.7,
+    bars: [0.32, 3.1],
+    silver: 0.46,
+    rough: 0.33,
+    play: 0.16,
+    scales: 27,
+    eye: [0.4, 0.03, 0.026],
+    gill: 0.135,
+  },
+  // cinders: black as slag, all jaw in front, and the heat they live in shows between their scales
+  cinder: {
+    size: 0.23,
+    body: 0.84,
+    top: [[0, 0.012], [0.05, 0.05], [0.13, 0.092], [0.27, 0.122], [0.44, 0.105], [0.64, 0.062], [0.85, 0.032], [1, 0.024]],
+    low: [[0, 0.022], [0.05, 0.075], [0.13, 0.135], [0.27, 0.158], [0.44, 0.115], [0.64, 0.06], [0.85, 0.031], [1, 0.024]],
+    wide: [[0, 0.01], [0.05, 0.036], [0.13, 0.058], [0.27, 0.06], [0.44, 0.042], [0.64, 0.025], [0.85, 0.012], [1, 0.003]],
+    fins: [
+      { root: [[0.13, 0.112], [-0.02, 0.092]], tips: [[0.03, 0.235], [-0.02, 0.185], [-0.08, 0.13]], rays: 8 },
+      { root: [[-0.08, -0.075], [-0.26, -0.038]], tips: [[-0.14, -0.155], [-0.22, -0.115], [-0.31, -0.07]], cols: 3, rays: 11 },
+      { root: [[0.05, 0.27, -0.06], [0.046, 0.235, -0.09]], tips: [[0.12, 0.09, -0.13], [0.1, 0.1, -0.165], [0.07, 0.14, -0.17]], pair: 1, rays: 7 },
+    ],
+    tail: { up: 0.13, low: 0.14, fork: 0.115, round: 0, rays: 13 },
+    back: [0.008, 0.008, 0.01],
+    flank: [0.06, 0.058, 0.066],
+    belly: [0.03, 0.022, 0.02],
+    fin: [0.028, 0.02, 0.018],
+    glow: [2.9, 0.62, 0.07],
+    lit: [0.05, 0.9, 0.55],
+    lamps: 22,
+    womb: [0.2, 9],
+    silver: 0.7,
+    rough: 0.3,
+    play: 0.1,
+    scales: 24,
+    eye: [0.405, 0.034, 0.024],
+    gill: 0.13,
+  },
+  // eagle rays: they fly rather than swim, high up, and their shadows go over the ground like something else's.
+  // Lengths are in spans of the wings here. front, rear, thick: at so much of the way out along a wing; tail: how long the whip is
+  ray: {
+    size: 2.3,
+    wings: true,
+    front: [[0, 0.315], [0.05, 0.3], [0.1, 0.235], [0.16, 0.205], [0.34, 0.165], [0.56, 0.095], [0.78, 0.005], [1, -0.105]],
+    rear: [[0, -0.25], [0.08, -0.245], [0.16, -0.205], [0.34, -0.15], [0.56, -0.135], [0.78, -0.135], [1, -0.112]],
+    thick: [[0, 0.07], [0.08, 0.062], [0.2, 0.04], [0.45, 0.022], [0.75, 0.01], [1, 0.0015]],
+    tail: 1.15,
+    back: [0.02, 0.028, 0.034],
+    flank: [0.6, 0.66, 0.64],
+    belly: [0.66, 0.68, 0.64],
+    fin: [0.1, 0.12, 0.13],
+    silver: 0,
+    rough: 0.36,
+    play: 0,
+    scales: 21,
+    eye: [0.232, 0.018, 0.014],
+    gill: 0.1,
+    gait: [0.05, 0.27, 1.5, 1],
+  },
+};
+// ─── the outline as a smooth line through its points, which never swings past them
+const fishLine = (l, s) => {
+  let i = 0;
+  while (i < l.length - 2 && s > l[i + 1][0]) i++;
+  const [a, A] = l[i],
+    [b, B] = l[i + 1],
+    m = (B - A) / (b - a),
+    slope = j => {
+      if (j <= 0 || j >= l.length - 1) return m;
+      const p = (l[j][1] - l[j - 1][1]) / (l[j][0] - l[j - 1][0]),
+        q = (l[j + 1][1] - l[j][1]) / (l[j + 1][0] - l[j][0]);
+      return p * q <= 0 ? 0 : (2 * p * q) / (p + q);
+    },
+    t = clamp((s - a) / (b - a), 0, 1),
+    d = b - a;
+  return A * (1 + 2 * t) * (1 - t) * (1 - t) + slope(i) * d * t * (1 - t) * (1 - t) + B * t * t * (3 - 2 * t) - slope(i + 1) * d * t * t * (1 - t);
+};
+// a: 0 at the back, half a turn at the belly. The sides are flatter than an ellipse, and the belly is a keel
+const fishSkin = (k, s, a) => {
+  const c = cos(a),
+    n = sin(a),
+    w = fishLine(k.wide, s) * sign(n) * pow(abs(n), 0.8) * (c < 0 ? 1 - 0.3 * c * c : 1);
+  return [w, c * fishLine(c > 0 ? k.top : k.low, s), 0.5 - s * k.body];
+};
+const fishAlong = (l, t) => {
+  const u = t * (l.length - 1),
+    i = min(floor(u), l.length - 2);
+  return l[i].map((x, c) => lerp(x, l[i + 1][c], u - i));
+};
+// nine numbers to a corner: place, normal, then what it is part of (0 body, 1 fin, 2 fin of a pair), how high on the body (-1 belly, 1 back) or which ray of the fin, and how far out on the fin
+function fishMesh(k, fine) {
+  if (k.wings) return rayMesh(k, fine);
+  const v = [],
+    ix = [],
+    put = (p, n, part, h, u) => (v.push(p[0], p[1], p[2], n[0], n[1], n[2], part, h, u), v.length / 9 - 1),
+    rings = fine ? [0.012, 0.05, 0.12, 0.22, 0.35, 0.5, 0.66, 0.82, 0.93, 1] : [0.02, 0.13, 0.34, 0.62, 0.87, 1],
+    N = fine ? 8 : 4,
+    e = 1e-3;
+  rings.forEach((s, r) => {
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU,
+        s0 = min(s, 1 - e),
+        A = vsub(fishSkin(k, s0, a + e * 6), fishSkin(k, s0, a - e * 6)),
+        B = vsub(fishSkin(k, s0 + e, a), fishSkin(k, max(s0 - e, 0), a));
+      let n = vnorm(vcross(A, B));
+      const p = fishSkin(k, s, a);
+      if (n[0] * p[0] + n[1] * p[1] < 0) n = vmul(n, -1);
+      put(p, n, 0, cos(a), s);
+      if (r) {
+        const j = (i + 1) % N,
+          o = (r - 1) * N,
+          q = r * N;
+        ix.push(o + i, q + i, o + j, o + j, q + i, q + j);
+      }
+    }
+  });
+  const nose = put([0, (fishLine(k.top, 0) - fishLine(k.low, 0)) / 2, 0.5 + 0.004], [0, 0, 1], 0, 0, 0);
+  for (let i = 0; i < N; i++) ix.push(nose, i, (i + 1) % N);
+  // a sheet between two lines
+  const sheet = (inner, outer, cols, rows, part, rays, flip) => {
+    const at = v.length / 9;
+    for (let c = 0; c <= cols; c++) {
+      const t = c / cols,
+        a = inner(t),
+        b = outer(t);
+      for (let r = 0; r <= rows; r++) {
+        const u = r / rows,
+          p = a.map((x, i) => lerp(x, b[i], i === 1 && part === 1 ? pow(u, 0.85) : u));
+        put(p, part === 2 ? [flip * 0.85, 0.5, 0.15] : [1, 0, 0], part, t * rays, u);
+        if (c && r) {
+          const q = at + c * (rows + 1) + r;
+          ix.push(q - rows - 2, q - rows - 1, q - 1, q - 1, q - rows - 1, q);
+        }
+      }
+    }
+  };
+  const T = k.tail,
+    z = 0.5 - k.body;
+  sheet(
+    t => [0, lerp(fishLine(k.top, 1), -fishLine(k.low, 1), t), z + 0.012],
+    t => {
+      const q = 2 * t - 1,
+        y = q < 0 ? -q * T.up : -q * T.low,
+        f = T.round ? -0.5 + T.round * q * q : -0.5 + T.fork * (1 - pow(abs(q), 1.25));
+      return [0, y, f];
+    },
+    fine ? 8 : 2,
+    fine ? 2 : 1,
+    1,
+    T.rays || 19,
+  );
+  for (const f of k.fins) {
+    if (!fine && f.pair) continue;
+    const three = p => (p.length === 3 ? [p[0], p[2], p[1]] : [0, p[1], p[0]]),
+      root = f.root.map(three),
+      tips = f.tips.map(three);
+    for (const m of f.pair ? [1, -1] : [1]) {
+      const side = l => t => {
+        const p = fishAlong(l, t);
+        return [p[0] * m, p[1], p[2]];
+      };
+      sheet(side(root), side(tips), fine ? f.cols || (f.pair ? 2 : 3) : 1, 1, f.pair ? 2 : 1, f.rays || (f.pair ? 7 : 11), m);
+    }
+  }
+  return { v: new Float32Array(v), ix: new Uint16Array(ix), n: v.length / 9, k: ix.length };
+}
+// a ray: two skins between a front and a rear edge, and a whip. Here the third of the last three numbers is how far out on the wing, and the second which skin
+function rayMesh(k, fine) {
+  const v = [],
+    ix = [],
+    out = fine ? [0, 0.05, 0.1, 0.16, 0.26, 0.4, 0.56, 0.72, 0.87, 1] : [0, 0.1, 0.3, 0.65, 1],
+    along = fine ? [0, 0.06, 0.18, 0.36, 0.58, 0.8, 1] : [0, 0.3, 1],
+    X = [...out.slice(1).reverse().map(u => -u), ...out],
+    e = 1e-3,
+    at = (x, c, up) => {
+      const u = min(abs(x), 1),
+        z = lerp(fishLine(k.front, u), fishLine(k.rear, u), clamp(c, 0, 1));
+      return [x / 2, up * (up > 0 ? 1 : 0.55) * fishLine(k.thick, u) * 2.6 * sqrt(clamp(c, 0, 1)) * (1 - clamp(c, 0, 1)), z];
+    },
+    put = (p, n, h, u) => (v.push(p[0], p[1], p[2], n[0], n[1], n[2], 3, h, u), v.length / 9 - 1);
+  for (const up of [1, -1]) {
+    const o = v.length / 9,
+      N = along.length;
+    X.forEach((x, i) =>
+      along.forEach((c, j) => {
+        const c0 = clamp(c, 0.02, 0.98),
+          x0 = clamp(x, -1 + 2 * e, 1 - 2 * e),
+          A = vsub(at(x0 + e, c0, up), at(x0 - e, c0, up)),
+          B = vsub(at(x0, c0 + e, up), at(x0, c0 - e, up));
+        let n = vnorm(vcross(A, B));
+        if (n[1] * up < 0) n = vmul(n, -1);
+        // the edges are round, not sharp
+        if (c === 0) n = vnorm([n[0], n[1] * 0.4, 1]);
+        const q = put(at(x, c, up), n, up, abs(x));
+        if (i && j) ix.push(q - N - 1, q - 1, q - N, q - N, q - 1, q);
+      }),
+    );
+  }
+  const S = fine ? 9 : 3,
+    M = fine ? 4 : 3,
+    z0 = k.rear[0][1] + 0.05,
+    o = v.length / 9;
+  for (let i = 0; i <= S; i++)
+    for (let m = 0; m < M; m++) {
+      const t = i / S,
+        a = (m / M) * TAU,
+        r = 0.011 * pow(1 - t, 0.8) + 0.001;
+      const q = put([cos(a) * r, sin(a) * r + 0.004, z0 - t * k.tail], [cos(a), sin(a), 0], sin(a) > -0.2 ? 1 : 0.4, 0);
+      if (i) {
+        const w = o + (i - 1) * M + ((m + 1) % M);
+        ix.push(q - M, q, w, w, q, w + M);
+      }
+    }
+  return { v: new Float32Array(v), ix: new Uint16Array(ix), n: v.length / 9, k: ix.length };
+}
+// ─── swimming. i_a: where, how long; i_b: which way it points, how far it rolls; i_c: where the beat of its tail stands, how hard it beats, how it bends, a number of its own; i_d: fins spread, light of its own
+// how far from its middle any point of a body can get, in lengths of it, however it beats and turns: VS_FISH at its widest
+// (a beat of 1.5 and a turn of .5, the most that Swarm.swim and put allow)
+function fishReach(k, v) {
+  const g = k.gait || [0.02, 0.165, 6.1, 0];
+  let r = 0;
+  for (let i = 0; i < v.length; i += 9) {
+    const x = abs(v[i]),
+      z = v[i + 2],
+      s = 0.5 - z,
+      t = max(-0.24 - z, 0),
+      m = g[3] > 0.5 ? pow(x * 2, 1.5) * (g[0] + 1.5 * g[1]) + t * t * 0.46 + t * 0.05 : 2.1 * abs(g[0] - 0.082 * s + g[1] * s * s) + 0.5 * (s - 0.34) * (s - 0.34) + (v[i + 6] > 1.5 ? 0.12 * abs(v[i + 8]) : 0);
+    r = max(r, hypot(x, v[i + 1], z) + m);
+  }
+  return r;
+}
+const VS_FISH =
+  GLSL_COMMON +
+  `
+in vec3 a_pos;in vec3 a_nrm;in vec3 a_mat;in vec4 i_a;in vec4 i_b;in vec4 i_c;in vec4 i_d;uniform mat4 uVP;uniform vec4 uGait;
+out vec3 vP;out vec3 vN;out vec3 vT;out vec3 vF;out vec3 vL;out vec3 vM;flat out vec2 vI;
+void main(){vec3 p=a_pos,n=a_nrm,l,m;float s=.5-p.z;vec2 t=vec2(1.,0.);
+ if(uGait.w>.5){ // wings: the beat starts at the body and runs out to the tips, which stay behind. The whip trails
+  float u=abs(p.x)*2.,h=pow(u,1.5),a=i_c.x-u*uGait.z+p.z*1.4,b=uGait.x+i_c.y*uGait.y*sin(a),dy=1.5*sqrt(u)*b-h*i_c.y*uGait.y*uGait.z*cos(a);p.y+=h*b;p.x*=1.-.35*b*b*u;n.x-=sign(p.x)*dy*2.*n.y;
+  float k=max(-.24-p.z,0.);p.x+=k*k*(sin(i_c.x*.7-k*3.)*.16-i_c.z*.5);p.y+=k*(sin(i_c.x-k*4.)*.05-.05*k);l=p;m=n;}
+ else{
+ if(a_mat.x>1.5){float k=a_mat.z,sd=sign(p.x);p.x+=sd*k*i_d.x*.075;p.z+=k*i_d.x*.05;p.y+=k*sin(i_c.x*.5+i_c.w*40.+sd)*.016*(1.-i_c.y*.6);}
+ // the wave: hardly there at the head, a tenth of a length at the tail. Then the turn, which bends all of it one way
+ float A=i_c.y*(uGait.x-.082*s+uGait.y*s*s),dA=i_c.y*(-.082+2.*uGait.y*s),a=i_c.x-uGait.z*s,q=s-.34,w=A*sin(a)+i_c.z*q*q,dw=dA*sin(a)-A*uGait.z*cos(a)+2.*i_c.z*q;
+ if(a_mat.x>.5&&a_mat.x<1.5)w+=A*.35*a_mat.z*sin(a-1.1); // fins give way
+ t=vec2(1.,dw)/sqrt(1.+dw*dw);l=vec3(w+p.x*t.x,p.y,p.z+p.x*t.y);m=vec3(n.x*t.x-n.z*t.y,n.y,n.x*t.y+n.z*t.x);}
+ vec3 f=i_b.xyz,r0=normalize(vec3(f.z,0.,-f.x)+vec3(1e-5,0.,0.)),u0=cross(f,r0);float c=cos(i_b.w),k=sin(i_b.w);vec3 r=r0*c+u0*k,u=u0*c-r0*k;
+ vP=i_a.xyz+i_a.w*(r*l.x+u*l.y+f*l.z);
+ #ifndef DEPTH
+ vN=r*m.x+u*m.y+f*m.z;vT=r*t.x+f*t.y;vF=f*t.x-r*t.y;vL=a_pos;vM=a_mat;vI=vec2(i_c.w,i_d.y);
+ #endif
+ gl_Position=uVP*vec4(vP,1.);}`;
+const FS_FISH =
+  GLSL_COMMON +
+  GLSL_SEA +
+  GLSL_LIGHT +
+  `in vec3 vP;in vec3 vN;in vec3 vT;in vec3 vF;in vec3 vL;in vec3 vM;flat in vec2 vI;out vec4 o;
+uniform vec3 uFc[5];uniform vec4 uFs;uniform vec4 uFe;uniform vec4 uFg;uniform vec3 uFb;uniform vec2 uFw;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 N=normalize(vN),T=normalize(vT),F=normalize(vF),U=cross(F,T);
+ if(dot(N,V)<0.&&vM.x>.5&&vM.x<2.5)N=-N;float sd=dot(N,T)<0.?-1.:1.,vis=visAt(vP);
+ vec3 alb,g=vec3(0.);vec3 M=N;float met=0.,ro=.5,thin=0.,cl=0.;
+ if(vM.x>2.5){ // a ray: slate with pale rings above, white below, and thin enough at the edges for the light to come through
+  vec2 q=vL.xz*uFs.w;q.x+=.5*mod(floor(q.y),2.);vec2 id=floor(q),f=fract(q)-.5;float w=max(fwidth(q.x),fwidth(q.y)),nr=1.-smoothstep(.25,.8,w),r=h1(id+vI.x*13.),d=length(f+(vec2(h1(id+5.1),h1(id+9.7))-.5)*.35),sz=.13+.20*r;
+  float sp=smoothstep(sz+.05+w*.5,sz-.03-w*.5,d)*(1.-.75*step(.55,r)*smoothstep(.22,.08,w)*smoothstep(sz*.55+.04,sz*.55-.04,d));sp=mix(.22,sp,nr)*smoothstep(.13,-.02,vL.z)*step(.12,r)*step(-.30,vL.z);
+  float top=smoothstep(-.2,.3,vM.y),ed=smoothstep(.55,1.,vM.z),ax=abs(vL.x);
+  vec3 un=uFc[2]*(1.-.55*ed);float gi=smoothstep(.022,.012,abs(ax-.062-(.1-vL.z)*.10))*smoothstep(.36,.12,abs(fract(vL.z*34.)-.5))*step(-.04,vL.z)*step(vL.z,.115);un*=1.-.8*gi*nr;un*=1.-.75*smoothstep(.006,.002,abs(vL.z-.20+ax*ax*4.))*step(ax,.045);
+  alb=mix(un,mix(uFc[0]*(1.+.8*ed),uFc[1],sp),top);ro=uFs.y;cl=.45;thin=.75*smoothstep(.12,.9,vM.z);
+  float el=length(vec2(vL.z-uFe.x,vL.y-uFe.y))/uFe.z;if(el<1.&&ax>.03&&ax<.09){alb=vec3(.004);ro=.1;cl=1.;}}
+ else if(vM.x>.5){ // a fin: rays, and a skin between them that lets light through
+  // each ray splits towards its end, and the skin hangs back between them, so the edge is ragged
+  float w=fwidth(vM.y),x=fract(vM.y)-.5,u=vM.z,cr=1.-smoothstep(.28,.7,w),k=smoothstep(.40,.72,u)*.21,ray=mix(.42,1.-smoothstep(.05,.05+max(.13,w),abs(abs(x)-k)),cr),root=1.-smoothstep(.0,.26,u);
+  if(u>1.-(.05+.17*x*x*4.)*(.4+.6*cr)-.05*h1(vec2(floor(vM.y),vI.x)))discard;
+  alb=mix(uFc[3]*(.50+.60*ray)*(1.-.30*u),uFc[1]*.62,root*.75);met=.45*root*uFs.x;ro=.40;thin=(1.-.75*ray)*(1.-.85*root);N=normalize(N+U*x*.5*cr);}
+ else{
+  float t=vM.y;
+  // scales lie like tiles, each over the one behind it: which one is this, and how near is the edge of the next one over it
+  vec2 q=vL.zy*uFs.w;float w=max(fwidth(q.x),fwidth(q.y)),nr=1.-smoothstep(.16,.46,w),y0=floor(q.y*2.);vec2 c=vec2(-1e3,0.);
+  for(int j=0;j<2;j++){float r=y0+float(j),e=q.y-r*.5,of=.5*mod(r,2.),cx=floor(q.x+sqrt(max(.25-e*e,0.))-of)+of;if(cx>c.x)c=vec2(cx,r*.5);}
+  vec2 f=q-c;float rim=1.-smoothstep(.0,.20,min(length(f-vec2(1.,0.)),min(length(f-vec2(.5,.5)),length(f-vec2(.5,-.5))))-.5);
+  float hd=length(vec2(vL.z-uFe.x,(vL.y+.012)*.82)),gl=uFe.w-hd,bd=vL.z>uFe.x-.012?0.:smoothstep(-.004,.004,-gl),sc=nr*bd; // bd: behind the gill cover, where the scales are
+  vec3 h=vec3(h1(c+vI.x*17.),h1(c+3.7),h1(c.yx+vI.x*5.))-.5;
+  float wv=sin(vL.z*31.+vI.x*9.)*.05,tb=t+wv+h.x*.16*sc,bk=smoothstep(.20,.58,tb),lo=smoothstep(-.40,-.90,t+h.y*.1*sc);
+  alb=mix(uFc[1],uFc[0]*(1.25-.6*smoothstep(.5,1.,t)),bk);alb=mix(alb,uFc[2],lo);
+  float bar=uFb.x*smoothstep(.35,.62,.5+.5*sin((vL.z+wv*.12)*TAU*uFb.y+vI.x*2.))*(1.-lo);alb*=1.-.86*bar;
+  met=uFs.x*(1.-.86*bk)*(1.-.4*lo)*(1.-.7*bar);ro=uFs.y+.16*bk+.1*lo+.05*sin(vL.z*23.+vI.x*31.);cl=.4*bk;
+  alb*=1.-.55*rim*sc;alb*=1.+.28*h.x*sc;
+  M=normalize(mix(N,T*sd,.42*met)+(h.x*T*.5+h.y*U+h.z*F)*.20*sc*(.3+met)-F*(f.x*.30)*sc+U*f.y*.22*sc);
+  // the head: a cover over the gills, a mouth, an eye
+  float hw=1.-smoothstep(.25,.9,w*.45);if(vL.z<uFe.x+.01)alb*=1.-.7*hw*(1.-smoothstep(.0,.010,abs(gl+.003)));alb*=1.-.35*bd*hw*smoothstep(.03,.0,-gl)*step(gl,0.);
+  float mo=abs(vL.y+.010+(.5-vL.z)*.42);if(vL.z>uFe.x+.022)alb*=1.-.8*hw*(1.-smoothstep(.0,.0045,mo));
+  float ll=(1.-smoothstep(.02,.06,abs(t-.13)))*bd*nr*step(.4,fract(vL.z*uFs.w));alb*=1.-.4*ll;
+  vec2 e=vec2(vL.z-uFe.x,vL.y-uFe.y)/uFe.z;float el=length(e);
+  if(el<1.2&&abs(dot(N,T))>.25){float ew=fwidth(el),pu=1.-smoothstep(.50-ew,.54+ew,el),wh=1.-smoothstep(.96-ew,1.02+ew,el);
+   alb=mix(alb*.35,mix(uFc[1]*vec3(1.,.93,.72)*(.55+.45*smoothstep(.5,.75,el)),vec3(.003),pu),wh);met=mix(met,.85*(1.-pu),wh);ro=mix(ro,.16,wh);cl=max(cl,wh);
+   M=normalize(T*sd+(F*e.x+U*e.y)*.65*wh);N=mix(N,M,wh);bk=mix(bk,0.,wh);}
+  // light of its own: from inside a belly the light can leave, from between the scales, or from a row of small lamps
+  float bl=exp(-pow((vL.z-uFw.x)*uFw.y,2.))*smoothstep(.55,-.35,t);g+=uFc[4]*uFg.x*bl*(1.-.5*nr*step(.62,abs(fract(vL.z*26.)*2.-1.))*smoothstep(-.6,.2,t))*(.55+.45*max(dot(N,V),0.));
+  {float ht=.5+.5*sin(vL.z*15.+vI.x*20.+sin(vL.y*24.+vI.x*7.)*1.8-uT*.7);g+=uFc[4]*uFg.y*mix(.17,rim*rim*(.5+max(h.y,0.)),nr)*(.10+1.5*ht*ht)*(1.-lo*.4)*bd;}
+  {float lx=vL.z*uFg.w,lw=fwidth(lx),li=length(vec2((fract(lx)-.5)/uFg.w,(t+.55)*.075));float on=mix(1.-smoothstep(.0035,.0075,li),.13*smoothstep(.34,.1,abs(t+.55)),smoothstep(.2,.6,lw));g+=uFc[4]*uFg.z*on*step(vL.z,uFe.x-.05)*step(-.31,vL.z);}
+  g+=uFc[4]*uFb.z*mix(.035,step(.40,h.z)*(1.-rim)*(1.-smoothstep(.16,.40,length(f))),nr)*bd*smoothstep(-.5,-.1,t);
+  g*=vI.y;}
+ if(vM.x>2.5)M=N;float mn=dot(M,V);if(mn<.02)M=normalize(M+V*(.03-mn));float nv=clamp(dot(M,V),.04,1.),a=max(ro*ro,.02);
+ // colours that slide along the silver as it turns
+ vec3 ir=.5+vec3(.30,.42,.50)*cos(TAU*(vec3(.06,.36,.62)+(1.-nv)*1.1+vM.y*.38+vI.x*.3));vec3 f0=mix(vec3(.04),alb*mix(vec3(1.),.55+.9*ir,uFs.z*step(vM.x,.5)),met),df=alb*(1.-met);
+ #ifdef REFL
+ float sh=vis;
+ #else
+ float sh=seaSh1(vP,.0016);
+ #endif
+ vec3 Lc=uLC*cookie(vP)*sh,H=normalize(uL+V);float nl=max(dot(N,uL),0.),ml=max(dot(M,uL),0.),bk2=max(-dot(N,uL),0.);
+ vec3 col=Lc*(df*(nl+thin*bk2*.8)*.32+ml*dggx(max(dot(M,H),0.),a)*vsm(nv,ml,a)*fsch(f0,max(dot(V,H),0.))*.9);
+ for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;l/=sqrt(d2);float wn=clamp(1.-pow(d2/(r*r),2.),0.,1.);float n2=max(dot(N,l),0.),m2=max(dot(M,l),0.);vec3 h=normalize(l+V);
+  col+=uPC[i].rgb*wn*wn/(d2+.09)*(df*(n2+thin*max(-dot(N,l),0.)*.8)*.32+m2*dggx(max(dot(M,h),0.),max(a,.03))*vsm(nv,m2,a)*fsch(f0,max(dot(V,h),0.)));}
+ col/=1.+.16*max(col.r,max(col.g,col.b)); // a glint is bright, but it does not swallow the fish
+ col+=df*mix(uAmbD,uAmbU,N.y*.5+.5)*(.18+.82*vis);
+ vec3 R=reflect(-V,M);col+=textureLod(uEnv,R,ro*5.2).rgb*(.12+.88*vis)*(f0+(1.-f0)*.6*pow(1.-nv,5.)*(1.-ro));
+ if(cl>0.)col+=cl*textureLod(uEnv,reflect(-V,N),1.2).rgb*(.12+.88*vis)*(.04+.96*pow(1.-max(dot(N,V),0.),5.));
+ if(thin>0.)col=mix(col,textureLod(uEnv,-V,2.6).rgb*(.2+.8*vis),.42*thin); // what is behind it shows through
+ #ifndef REFL
+ for(int i=0;i<2;i++){float n1=max(dot(N,uRimD[i]),0.);col+=uRimC[i]*(.30+.70*vis)*n1*(df*.45+f0*.10+pow(1.-max(dot(N,V),0.),3.)*.12);}
+ #endif
+ col+=g;
+ #ifdef REFL
+ float f=1.-exp(-pow(dist*uFogD*.55,1.2));col=mix(col,fogCol(-V),f);
+ #endif
+ o=vec4(min(max(col,0.),vec3(60.)),0.);}`;
+const FS_FISH_D = 'void main(){}';
+</script>
+<script data-js="js/world/guide.js">
+// Wick's dividers. Lay a course over inked floor, never over the silhouettes
+// of unchosen rooms. A reverse shortest-path field also works on the far side
+// of a loop. Following it after a wrong turn costs no more than walking straight.
+const Guide = {
+  pin: null, field: null,
+  places(D) {
+    const all = [], names = new Map(), title = {
+      beacon: 'Beacon', page: 'One of Wick’s lost pages', npc: 'Someone to talk to', item: 'Something to pick up', sign: 'Something to read', restless: 'One of the restless',
+    };
+    for (const r of D.rooms) {
+      if (r.kind === 'way') continue;
+      const name = r.name || (r.kind === 'fight' ? 'Guarded ground' : 'A clearing');
+      names.set(r.id, name);
+      all.push({ key: 'room.' + r.id, x: r.x, z: r.z, name, kind: 'room', detail: r.side ? 'Side passage' : 'Landmark' });
+    }
+    for (const q of D.marks) {
+      const key = q.kind + '.' + q.x.toFixed(2) + '.' + q.z.toFixed(2);
+      all.push({ key, ...q, name: q.name || title[q.kind], detail: q.kind === 'beacon' ? title.beacon : names.get(q.room) || title[q.kind] });
+    }
+    for (const q of D.open) {
+      const detail = names.get(q.room) || 'The Shoal';
+      const edge = q.room === 'base' && this.pin?.edge;
+      const at = edge && edge <= q.z ? { x: World.pathX(edge), z: edge } : {};
+      all.push({ ...q, ...at, key: q.room === 'base' ? 'shore' : 'end.' + q.room + '.' + q.door, kind: 'open', detail,
+        name: q.fork ? 'A choice of paths' : q.side ? 'Side path, not explored' : 'The road on' });
+    }
+    return all;
+  },
+  // Mask closed doors without erasing them from the engraving.
+  floor(D, F) {
+    const { W, H, c, gx, gz, f } = F, cost = new Uint8Array(f.length);
+    for (let i = 0; i < f.length; i++) {
+      const d = -f[i];
+      if (d > 0.38) cost[i] = d > 1.65 ? 10 : d > 0.95 ? 11 : 17;
+    }
+    const cut = (x, z, r, hit) => {
+      const l = max(0, floor((x - r - gx) / c)), h = min(W - 1, Math.ceil((x + r - gx) / c));
+      for (let j = max(0, floor((z - r - gz) / c)); j <= min(H - 1, (z + r - gz) / c); j++)
+        for (let i = l; i <= h; i++)
+          if (cost[j * W + i] && hit(gx + c * i - x, gz + c * j - z)) cost[j * W + i] = 0;
+    };
+    const wall = (x, z, nx, nz, w) => cut(x, z, w + 2, (u, v) =>
+      abs(u * nx + v * nz) <= max(c, 0.55) && abs(u * nz - v * nx) < w + 0.5);
+    if (D.walk && !G.slain.ondrel && !Shoal.parting)
+      wall(0, Shoal.arena ? 76.8 : Shoal.silent ? Shoal.GATE + 0.8 : 65.2, 0, 1, 5);
+    for (const o of D.seals || []) wall(o.ex, o.ez, o.ux, o.uz, o.w + 0.8);
+    for (const b of G.curtains) if (b.closed) wall(b.p[0], b.p[2], b.nx, b.nz, b.w);
+    const pillar = (x, z, r) => cut(x, z, r + 0.43, (u, v) => u * u + v * v < (r + 0.43) ** 2);
+    if (D.walk) for (const s of World.baked || []) pillar(s[0], s[1], s[2]);
+    for (const L of World.live.values()) for (const s of L.r.solids) pillar(s[0], s[1], s[2]);
+    for (const b of G.beacons) if (b.act) pillar(b.p[0], b.p[2], 1.1);
+    const point = k => [gx + (k % W) * c, gz + floor(k / W) * c];
+    // A beacon itself is solid. Snap to its nearest bank even when that
+    // bank is unreachable, so we can't jump a gap to an unrelated island.
+    const cell = (x, z, r = 2.2) => {
+      const u = (x - gx) / c, v = (z - gz) / c, k = round(u) + round(v) * W;
+      if (u < 0 || v < 0 || u >= W || v >= H) return -1;
+      if (cost[k]) return k;
+      let best = -1, d = (r / c) ** 2;
+      for (let j = max(0, floor(v - r / c)); j <= min(H - 1, v + r / c); j++)
+        for (let i = max(0, floor(u - r / c)); i <= min(W - 1, u + r / c); i++) {
+          const a = (i - u) ** 2 + (j - v) ** 2;
+          if (a < d && cost[j * W + i]) { best = j * W + i; d = a; }
+        }
+      return best;
+    };
+    return { W, c, cost, cell, point };
+  },
+  // Eight neighbours. Keep clear of the lip of the abyss, and never cut a
+  // diagonal through a corner. The field already has a wide, empty margin.
+  flood(map, x, z, radius) {
+    return runAll(this.search(map, x, z, radius));
+  },
+  *search(map, x, z, radius) {
+    const { W, c, cost, cell } = map, start = cell(x, z, radius);
+    if (start < 0) return null;
+    const score = new Int32Array(cost.length).fill(2147483647), next = new Int8Array(cost.length),
+      metres = new Float32Array(cost.length), dirs = [1, -1, W, -W, W+1, W-1, 1-W, -W-1],
+      heap = [start], weights = [0];
+    score[start] = 0;
+    let count = 0;
+    while (heap.length) {
+      if (++count % 512 === 0) yield;
+      const k = heap[0], t = weights[0], end = heap.pop(), last = weights.pop();
+      if (heap.length) {
+        let i = 0;
+        while (2*i+1 < heap.length) {
+          let j = 2*i+1;
+          if (weights[j+1] < weights[j]) j++;
+          if (weights[j] >= last) break;
+          heap[i] = heap[j]; weights[i] = weights[j]; i = j;
+        }
+        heap[i] = end; weights[i] = last;
+      }
+      if (t !== score[k]) continue;
+      for (let a = 0; a < 8; a++) {
+        const m = k + dirs[a], d = a >= 4;
+        if (!cost[m] || (d && (!cost[k + dirs[a % 2]] || !cost[k + dirs[a < 6 ? 2 : 3]]))) continue;
+        const w = t + (d ? 14 : 10) * (cost[m] + cost[k]);
+        if (w >= score[m]) continue;
+        score[m] = w; next[m] = a + 1; metres[m] = metres[k] + (d ? 1.41421356 : 1) * c;
+        let i = heap.length;
+        while (i > 0) {
+          const j = (i - 1) >> 1;
+          if (weights[j] <= w) break;
+          heap[i] = heap[j]; weights[i] = weights[j]; i = j;
+        }
+        heap[i] = m; weights[i] = w;
+      }
+    }
+    const distance = k => k === start || next[k] ? metres[k] : Infinity;
+    const path = (k, limit = Infinity) => {
+      if (!Number.isFinite(distance(k))) return [];
+      const p = [map.point(k)];
+      while (k !== start && --limit > 0) {
+        k -= dirs[next[k] - 1];
+        p.push(map.point(k));
+      }
+      return p;
+    };
+    return { distance, path };
+  },
+  plan(D, F = Chart.field(D, true)) {
+    const map = this.floor(D, F), p = G.player.pos, here = map.cell(p[0], p[2]),
+      from = this.flood(map, p[0], p[2]), places = this.places(D);
+    for (const q of places) {
+      q.cell = map.cell(q.x, q.z, q.kind === 'room' ? 6 : 2.8);
+      q.m = from ? from.distance(q.cell) : Infinity;
+    }
+    return { region: D.region, map, places, here };
+  },
+  clear() {
+    this.pin = this.field = this.tip = this.pending = null;
+    this.clock = 0;
+  },
+  set(plan, q) {
+    if (!Number.isFinite(q.m)) return false;
+    const flood = this.flood(plan.map, ...plan.map.point(q.cell));
+    if (!flood) return false;
+    this.clear();
+    this.pin = { key: q.key, region: plan.region };
+    if (q.key === 'shore') this.pin.edge = q.z;
+    this.field = { map: plan.map, q, flood, realm: World.realm, state: this.state() };
+    return true;
+  },
+  state() {
+    const nodes = World.realm?.nodes || [];
+    return [nodes.length, nodes.filter(n => n.seen || n.been).length, !!G.slain.ondrel, Shoal.arena, Shoal.parting,
+      Shoal.silent, G.curtains.filter(b => b.closed).map(b => b.p.join()).join('/')].join('|');
+  },
+  restore(plan) {
+    const q = plan.places.find(v => v.key === this.pin?.key);
+    if (!q || !this.set(plan, q)) this.clear();
+  },
+  // Rebuild only the reverse field for a pinned destination. Stop work as
+  // soon as the player cancels, travels, or supersedes the pending course.
+  *reroute(pin, realm, state) {
+    const D = Chart.data(pin.region), q = this.places(D).find(v => v.key === pin.key);
+    if (!q) return null;
+    const stale = () => this.pin !== pin || World.realm !== realm;
+    const finish = function* (job) {
+      while (!stale()) {
+        const result = job.next();
+        if (result.done) return result.value;
+        yield;
+      }
+    };
+    const F = yield* finish(Chart.raster(D, true));
+    if (!F) return null;
+    const map = this.floor(D, F);
+    yield;
+    const flood = yield* finish(this.search(map, q.x, q.z, q.kind === 'room' ? 6 : 2.8));
+    if (!flood) return null;
+    const p = G.player.pos;
+    q.m = flood.distance(map.cell(p[0], p[2]));
+    if (!Number.isFinite(q.m)) return null;
+    return { map, q, flood, realm, state };
+  },
+  refresh(state) {
+    if (this.pending) return;
+    const realm = World.realm, pin = this.pin;
+    this.field = this.tip = null;
+    const pending = this.pending = Work.add(this.reroute(pin, realm, state));
+    pending.then(field => {
+      if (this.pending !== pending) return;
+      this.pending = null;
+      this.clock = 0;
+      if (this.pin !== pin || World.realm !== realm || state !== this.state()) return;
+      if (field) this.field = field;
+      else this.clear();
+    }, error => {
+      if (this.pending === pending) this.clear();
+      console.warn('[course]', error);
+    });
+  },
+  step(dt) {
+    if (!this.pin || G.mode !== 'play' || G.cut || !World.realm) return null;
+    if (this.pin.region !== G.region) { this.clear(); return null; }
+    this.clock -= dt;
+    if (this.clock > 0) return this.tip;
+    this.clock = 0.18;
+    const state = this.state();
+    if (this.field?.realm !== World.realm || this.field.state !== state) {
+      this.refresh(state);
+      return null;
+    }
+    const { map, q, flood } = this.field, p = G.player.pos, k = map.cell(p[0], p[2]), m = flood.distance(k);
+    if (!Number.isFinite(m)) return this.tip = null;
+    const near = hypot(q.x - p[0], q.z - p[2]);
+    if (m <= (q.kind === 'room' ? 3 : q.fork ? 5 : 1.9) || (m < 7 && near < 2.4)) {
+      this.clear();
+      Save.soon('course');
+      UI.note({ icon: 'chart', title: q.name, text: 'You have arrived.', secs: 2.4 });
+      return null;
+    }
+    // Aim down the next visible stretch. Pointing four metres ahead around
+    // a tight bend could put the needle on the wrong side of a well or pier.
+    const leg = flood.path(k, Math.ceil(4.2 / map.c));
+    const visible = ([x, z]) => {
+      const dx = x - p[0], dz = z - p[2], steps = Math.ceil(hypot(dx, dz) / 0.32);
+      for (let i = 1; i <= steps; i++)
+        if (World.walk(p[0] + dx * i / steps, p[2] + dz * i / steps) > -0.21) return false;
+      for (const s of World.solids)
+        if (segD(s[0], s[1], p[0], p[2], x, z) < s[2] + 0.32) return false;
+      return true;
+    };
+    while (leg.length > 2 && !visible(leg[leg.length - 1])) leg.pop();
+    const [x, z] = leg.pop();
+    return this.tip = { x, z, m: Math.ceil(m), name: q.name };
+  },
+};
+Save.part('course', {
+  save: () => Guide.pin || {},
+  load(o) {
+    Guide.clear();
+    if (typeof o?.key === 'string' && typeof o.region === 'string') {
+      Guide.pin = { key: o.key, region: o.region };
+      if (o.key === 'shore' && Number.isFinite(o.edge) && o.edge > 0 && o.edge <= 108) Guide.pin.edge = o.edge;
+    }
+  },
+  fresh: () => Guide.clear(),
+});
+</script>
+<script data-js="js/world/life.js">
+// ───────────────────────── what lives on decided ground: put in when the ground stands, taken away with it ─────────────────────────
+// A room only writes down wishes (foes, beacons, lamps, things to pick up or read, triggers). Here they reach the director.
+const Life = {
+  on: new Map(), // node id → what was put in, each with a way to take it out again
+  settle(n) {
+    if (this.on.has(n.id) || !n.foes) return;
+    const id = World.region + '.' + n.id,
+      out = [];
+    this.on.set(n.id, out);
+    // The authored point may be occupied by a prop, or beyond an irregular
+    // shoreline. Test the actual generated collision field before placing life.
+    const avoid = World.live.get(n.id).r.solids.slice();
+    const clear = (p, margin, yaw) => this.clearSpot(p, avoid, margin, yaw);
+    n.beacons.forEach((q, i) => {
+      const key = id + '.b' + i, saved = G.lit[key];
+      const p = saved?.p || clear(q.p, 1.1);
+      avoid.push([p[0], p[2], 1.1]);
+      // Facing along the road with a beacon directly behind the player
+      // puts its cage between the lens and the hero. Land on the clearer
+      // shoulder, with enough room for the camera and the first roll.
+      const road = n.doors.find(o => o.main);
+      const yaw = road ? atan2(road.x - p[0], road.z - p[2]) : q.yaw;
+      const shoulder = side => {
+        const start = vadd(p, vmul(dirY(yaw + side * PI / 2), 2.85));
+        const at = clear(start, 0.55, yaw);
+        let score = -dist2(start, at);
+        for (let i = -4; i <= 3; i++) {
+          const v = vadd(at, vmul(dirY(yaw), i));
+          if (World.walk(v[0], v[2]) > -0.55 || avoid.some(s => hypot(s[0] - v[0], s[1] - v[2]) < s[2] + 0.45)) score -= 4;
+        }
+        return { at, score };
+      };
+      const left = shoulder(1), right = shoulder(-1);
+      const at = saved?.at || { p: (left.score >= right.score ? left : right).at, yaw };
+      const b = G.addBeacon({ id: key, name: this.name(n), p, yaw: q.yaw, node: n.id, at });
+      out.push(() => G.removeBeacon(b));
+    });
+    n.foes.forEach((q, i) => {
+      // a keeper who is still on the way can name someone to stand in
+      const who = Bestiary.defs[q.id] ? q.id : q.o.stand;
+      if (!Bestiary.defs[who]) return;
+      const p = clear(q.p, q.o.keeper ? 1.2 : 0.65);
+      avoid.push([p[0], p[2], 0.65]);
+      const s = G.spawnFoe(who, { ...q.o, x: p[0], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!q.o.keeper });
+      out.push(() => G.removeFoe(s));
+    });
+    for (const q of n.curtains) {
+      const c = G.addCurtain({ ...q, node: n.id });
+      out.push(c.remove);
+    }
+    for (const t of n.triggers) if (t.fn.startsWith('to_')) G.passage(n, t, out);
+    for (const q of n.lights) {
+      const l = G.addLamp({ p: q.p, c: q.c, r: q.r });
+      out.push(() => l.remove());
+    }
+    n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
+    Logbook.place(n);
+    Ferry.place(n, out);
+    Load.place(n, out);
+    Break.place(n, out);
+    Dare.place(n, out);
+    Wild.place(n, out);
+    n.signs.forEach((q, i) => {
+      const text = q.text === 'parish.pegs' ? 'Examine the low peg' : q.text === 'parish.whistle' ? 'Read the tag' : 'Read';
+      const o = G.offer({ p: q.p, r: 1.9, text, run: () => Bus.emit('read', { text: q.text, node: n, i, p: q.p }) });
+      out.push(() => o.remove());
+    });
+    n.npcs.forEach(q => Bus.emit('npc', { id: q.id, p: q.p, yaw: q.yaw, node: n, out }));
+    n.hooks.forEach(q => {
+      if (typeof Hooks === 'undefined' || q.on === 'drop') return; // that one has something hanging from it (src/game/loads.js)
+      const h = Hooks.add({ p: q.p, r: q.r, kind: q.kind, on: () => World.hook(n, q.on) });
+      out.push(() => h.remove());
+    });
+  },
+  clearSpot(p, avoid, margin, yaw = 0) {
+    for (let k = 0; k <= 180; ++k) {
+      const a = yaw + k * 2.399963, d = 0.58 * sqrt(k),
+        x = p[0] + sin(a) * d, z = p[2] + cos(a) * d;
+      if (World.walk(x, z) > -margin || avoid.some(s => hypot(s[0] - x, s[1] - z) < s[2] + margin)) continue;
+      return [x, World.height(x, z), z];
+    }
+    return p;
+  },
+  // something to pick up: a small light over it until it is taken
+  lay(n, q, k, out) {
+    if (n.flags[k]) return;
+    const page = q.id.startsWith('page.'),
+      t = { p: vadd(q.p, [0, page ? 0.68 : 0.35, 0]), s: page ? 0.24 : 0.09, cold: page, still: !page, col: page ? [0.45, 1.3, 2.8] : [1.5, 1.2, 0.7] },
+      lamp = page && G.addLamp({ p: t.p, c: [0.25, 0.78, 1.9], r: 4.5 }),
+      o = G.offer({
+        p: q.p,
+        r: 1.7,
+        text: page ? 'Take the folded page' : 'Take it up',
+        over: page ? 2 : 0,
+        run: () => {
+          if (n.flags[k]) return;
+          n.flags[k] = 1;
+          gone();
+          if (page) FX.flash(t.p, 4, t.col, 0.65);
+          else FX.embers(t.p, 16, 1.4);
+          if (q.id === 'nacre') Growth.earn(q.amount || 30);
+          if (q.id === 'flask') {
+            if (G.player.flask < G.player.maxFlask) {
+              G.player.flask++;
+              UI.note({ title: 'One more drink of light' });
+            } else Growth.earn(35);
+          }
+          const item = q.id === 'sinker' ? '*' : q.id;
+          Bus.emit('pickup', { item, seed: item === '*' ? gmix(n.seed, gname(k)) : undefined, amount: q.amount, node: n, p: q.p });
+        },
+      }),
+      gone = () => {
+        o.remove();
+        if (lamp) lamp.remove();
+        FX.flames = FX.flames.filter(f => f !== t);
+      };
+    FX.flames.push(t);
+    out.push(gone);
+  },
+  clear(n) {
+    const l = this.on.get(n.id);
+    if (!l) return;
+    this.on.delete(n.id);
+    for (const f of l)
+      try {
+        f();
+      } catch (e) {
+        console.error('clearing ' + n.id, e.stack || e);
+      }
+  },
+  name(n) {
+    const d = Rooms.defs[n.tpl];
+    return (d && d.name) || (Regions.defs[World.region] || {}).name || '';
+  },
+  // the director has swept the stage (a new descent, a death): put everything back that stands on ground that is still up
+  again() {
+    for (const L of World.live.values()) this.clear(L.n);
+    for (const L of World.live.values()) this.settle(L.n);
+  },
+  // things that happen when the player steps on a certain spot, once
+  step(p) {
+    const n = World.node;
+    if (!n || !n.triggers) return;
+    n.triggers.forEach((t, i) => {
+      if (t.fn.startsWith('to_') || n.flags['t' + i] || hypot(t.p[0] - p[0], t.p[2] - p[2]) > t.r) return;
+      n.flags['t' + i] = 1;
+      World.hook(n, t.fn, t);
+    });
+    const d = Rooms.defs[n.tpl];
+    if (d && d.onTick) World.hook(n, 'onTick', G.tock.dt);
+  },
+};
+Bus.on('ground', e => Life.settle(e.node));
+Bus.on('unground', e => Life.clear(e.node));
+Bus.on('region', () => {
+  // clean() and resume() clear the stage without moving the ground
+  if (
+    World.live.size &&
+    ![...World.live.values()].every(L => Life.on.has(L.n.id) && (!L.n.beacons || !L.n.beacons.length || G.beacons.some(b => b.node === L.n.id)))
+  )
+    Life.again();
+});
+Bus.on('frame', () => Life.step(G.player.pos));
+</script>
+<script data-js="js/world/stream.js">
+// ───────────────────────── decided ground in the running game: when to choose, build, show, keep and let go ─────────────────────────
+// Realm (src/gen) knows what exists. This file watches the player, asks for ground, turns results into tiles, and answers questions
+// about height and walls. The hand-made Shoal keeps its own answers (World.old) and is simply the first piece of its region.
+const SQ = 33, // points along the side of a 16 m walking square
+  sqKey = (tx, tz) => (tx + 2048) * 4096 + tz + 2048;
+
+Object.assign(World, {
+  old: { height: World.height, walk: World.walk },
+  realm: null,
+  live: new Map(), // node id -> what stands of it
+  sq: new Map(), // walking squares
+  jobs: new Map(),
+  uploads: new Set(), // partially uploaded tiles, not yet owned by the renderer
+  node: null,
+  room: null,
+  near: { load: 58, drop: 92 },
+  nodes: [],
+
+  // ───── questions
+  height(x, z) {
+    if (this.realm) {
+      const tx = floor(x / 16),
+        tz = floor(z / 16),
+        s = this.sq.size && this.sq.get(sqKey(tx, tz));
+      // With no streamed square the baked answer wins even outside
+      // the fixed coast. Only test the seam if both fields exist.
+      if (s && !(this.baseNode && this.fixedAt(x, z))) {
+        const u = (x - tx * 16) * 2,
+          v = (z - tz * 16) * 2,
+          i = min(floor(u), 31),
+          j = min(floor(v), 31),
+          a = u - i,
+          b = v - j,
+          o = j * SQ + i,
+          h = s.h,
+          y = (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + SQ] * (1 - a) + h[o + SQ + 1] * a) * b;
+        if (y === y) return y;
+        for (const q of [o, o + 1, o + SQ, o + SQ + 1]) if (h[q] === h[q]) return h[q];
+      }
+      if (!this.baseNode) return SILT;
+    }
+    return this.h ? this.old.height.call(this, x, z) : SILT;
+  },
+  // signed distance to the edge of the walkable ground, negative inside
+  walk(x, z) {
+    let d = Infinity;
+    if (this.realm && this.sq.size) {
+      const tx = floor(x / 16),
+        tz = floor(z / 16),
+        s = this.sq.get(sqKey(tx, tz));
+      if (s) {
+        const u = (x - tx * 16) * 2,
+          v = (z - tz * 16) * 2,
+          i = min(floor(u), 31),
+          j = min(floor(v), 31),
+          a = u - i,
+          b = v - j,
+          o = j * SQ + i,
+          w = s.w;
+        d = (w[o] * (1 - a) + w[o + 1] * a) * (1 - b) + (w[o + SQ] * (1 - a) + w[o + SQ + 1] * a) * b;
+      }
+    }
+    if (!this.h || (this.realm && !this.baseNode)) return min(d, 99);
+    // The baked outline and the short lane out of its last gate lie
+    // inside the base hull. Beyond its box, use the streamed distance
+    // alone if even the nearest edge of the box is farther away.
+    const base = this.nodes[0];
+    if (d < Infinity && base?.kind === 'base') {
+      const b = base.box;
+      if (max(b[0] - x, b[1] - z, x - b[2], z - b[3]) > max(d, 0)) return d;
+    }
+    d = min(d, this.old.walk.call(this, x, z));
+    if (this.baseNode && !this.baseNode.def.shut()) {
+      const o = this.baseNode.doors[0];
+      d = min(d, segD(x, z, o.x - o.ux * 3, o.z - o.uz * 3, o.ex, o.ez) - o.w);
+    }
+    return d;
+  },
+  // ground that belongs to the hand-made level
+  fixedAt(x, z) {
+    const n = this.baseNode;
+    return !!n && lockAt(n, hullD(n.hull, x, z), x, z) >= 1;
+  },
+  // the hand-made level as the first piece of its region: what it holds, and where the road leaves it
+  baseOf(r) {
+    if (!r || !r.base || !r.chain) return null;
+    const o = Realm.prototype.door({ ...r.base.door });
+    return { hull: flatten(r.base.hull.slice()), doors: [o], def: { shut: () => false, ...r.base } };
+  },
+  // baked scenery that would stand on decided ground stays away
+  unwanted(name, x, z) {
+    const n = this.region && (this.baseNode = this.baseNode || this.baseOf(Regions.defs[this.region]));
+    if (!n || n.def.keep.test(name)) return false;
+    const o = n.doors[0];
+    if (name === 'spire') return segD(x, z, o.ex, o.ez, o.ex + o.ux * 80, o.ez + o.uz * 80) < 26;
+    return lockAt(n, hullD(n.hull, x, z), x, z) < 0.6 || segD(x, z, o.x - o.ux * 2, o.z - o.uz * 2, o.ex, o.ez) < o.w + 1.2;
+  },
+  // cuts the baked ground where decided ground begins
+  trim(r, k) {
+    const n = this.baseNode,
+      s = this.statics.find(s => s.name === 'terrain');
+    if (!n || !s) return;
+    const d = decodeMesh(k.bin, k.meta.terrain),
+      u16 = new Uint16Array(d.ab),
+      h = d.st >> 1,
+      on = new Uint8Array(d.n),
+      q = d.ext / 65535;
+    for (let i = 0; i < d.n; i++) on[i] = this.fixedAt(d.lo[0] + u16[i * h] * q, d.lo[2] + u16[i * h + 2] * q) ? 1 : 0;
+    let c = 0;
+    for (let i = 0; i < d.k; i += 3)
+      if (on[d.ix[i]] && on[d.ix[i + 1]] && on[d.ix[i + 2]]) {
+        d.ix[c] = d.ix[i];
+        d.ix[c + 1] = d.ix[i + 1];
+        d.ix[c + 2] = d.ix[i + 2];
+        c += 3;
+      }
+    d.ix = d.ix.slice(0, c);
+    d.k = c;
+    s.mesh = new Mesh(d);
+    s.free = () => s.mesh.free();
+  },
+
+  // ───── coming and going. Keel's World.enter puts up hand-made ground if there is any, then calls grow; World.leave calls shrink
+  realms: {}, // region id -> its Realm, for as long as this descent lasts
+  // o: {node, beacon, seed, room}. Resolves when the ground under the arrival stands
+  async grow(r, o = {}) {
+    const id = r.id, run = this.run;
+    KIT.cache = {};
+    Undergrowth.enter(id);
+    this.sizes();
+    this.realm = o.room
+      ? Realm.lone(id, o.seed || 1, o.room)
+      : this.realms[id] || (this.realms[id] = new Realm(id, o.seed === undefined ? this.dice() : o.seed));
+    this.realm.sites = null;
+    this.realm.baseField =
+      this.h && r.ground ? { h: this.h, w: this.hd[0], d: this.hd[1], x0: this.hd[2], z0: this.hd[3], sx: this.hd[4], sz: this.hd[5] } : null;
+    this.nodes = this.realm.nodes;
+    this.baked = r.ground ? this.solids : null;
+    this.solidsAt = null;
+    this.node = this.room = null;
+    const at = this.start(o.node);
+    this.winAt = null;
+    if (this.baseNode && this.h && !this.coast) {
+      // Sample the fixed shore just once behind the loading screen.
+      await Work.add(this.sampleCoast(run), 0);
+      if (run !== this.run) return;
+    }
+    if (this.baseNode && this.h && !Undergrowth.sites.has('home')) Work.add(Undergrowth.home(this, run), 1);
+    await this.settle(at.p, false);
+    if (run === this.run) this.open = true;
+  },
+  shrink() {
+    this.open = false;
+    this.settling = this.winDirty = false;
+    this.closeFork();
+    if (this.realm) Gen.forget(this.realm);
+    this.airRun = (this.airRun || 0) + 1;
+    this.run = (this.run || 0) + 1;
+    this.sq.clear(); // none of the mixed squares will survive, so don't recompute them
+    for (const release of this.uploads) release();
+    for (const id of [...this.live.keys()]) this.unbuild(id, true);
+    this.dropFar();
+    R.resetGround();
+    this.jobs.clear();
+    this.realm = null;
+    this.pos = this.baked = this.winAt = this.airBusy = null;
+    if (!this.keepBase) this.baseNode = this.coast = this.h = this.hd = null;
+    this.node = this.room = null;
+    this.nodes = [];
+  },
+  dice: () => (Math.random() * 4294967296) >>> 0,
+  // the same region again with another history (a new descent, or one read back in) without putting up its hand-made part twice
+  async regrow(o) {
+    const r = Regions.defs[this.region];
+    if (!r || !r.chain || (r.ground && !r.base)) return;
+    const baked = this.baked, streamed = this.winAt;
+    this.keepBase = true;
+    this.shrink();
+    this.keepBase = false;
+    if (baked) this.solids = baked;
+    const run = this.run;
+    await this.grow(r, o);
+    if (run !== this.run) return;
+    // A new descent can start back at the baked Shoal while the water and
+    // light textures still cover a distant room from the previous descent.
+    if (streamed && this.baseNode && !this.winAt) await this.windows(this.start(o?.node).p, true);
+  },
+  // where the player stands on arriving
+  start(id = 0) {
+    const n = this.nodes[id] || this.nodes[0];
+    if (!n || n.kind === 'base') return { p: [0, 0, 0], yaw: 0 };
+    const a = n.way ? n.way.b[2] : n.yaw;
+    return { p: [n.x - sin(a) * n.r * 0.72, n.y, n.z - cos(a) * n.r * 0.72], yaw: a };
+  },
+  // does ground stand at this place? (a beacon, a saved position, [x, y, z])
+  ready(at) {
+    if (!this.realm || !at) return true;
+    const p = at.p || at;
+    // A distant beacon can already be standing while water and lighting
+    // still cover the departure point. Refresh them behind the fade.
+    if (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 32) return false;
+    // On a seam both owners must be present, even if the closest is the
+    // baked shore. A room outline may also extend beyond its coarse hull.
+    return this.nodes.every(n => n.kind === 'base' || this.live.has(n.id) || this.away(n, p) > 4);
+  },
+  // the decided piece at a point, or null
+  at(x, z) {
+    let best = null,
+      bd = 0.8;
+    for (const n of this.nodes) {
+      // Even the 3 m room preference cannot win outside this margin.
+      const b = n.box;
+      if (x < b[0] - 4 || z < b[1] - 4 || x > b[2] + 4 || z > b[3] + 4) continue;
+      const d = hullD(n.hull, x, z) - (n.r && hypot(n.x - x, n.z - z) < n.r ? 3 : 0);
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    return best;
+  },
+  // the generator needs to know how big every mesh is
+  sizes() {
+    const z = {};
+    for (const n in Assets.all) {
+      const m = Assets.all[n];
+      if (m && m.lo && m.hi) z[n] = { lo: m.lo, hi: m.hi };
+    }
+    MESH_BOX = z;
+  },
+  // builds what is near p now and waits for it (behind a fade). born: as for R.addTile; false is simply there
+  async settle(p, born) {
+    if (!this.realm) return;
+    this.pos = p;
+    const run = this.run, n = this.at(p[0], p[2]);
+    // The landing and its neighbours share one water and sky update.
+    this.settling = true;
+    try {
+      if (n && n.kind !== 'base') await this.build(n.id, born);
+      if (run !== this.run) return;
+      for (const m of this.wanted(p, 26)) {
+        await this.build(m.id, born);
+        if (run !== this.run) return;
+      }
+      this.gather(p);
+      if (!this.live.size && this.h && !this.winAt) return; // the hand-made level brings its own windows
+      R.revealFloor(p);
+      await this.windows(p, true);
+    } finally {
+      if (run === this.run) this.settling = false;
+    }
+  },
+  wanted(p, d = this.near.load, missing = false) {
+    const close = [];
+    for (const n of this.nodes) {
+      if (n.kind === 'base' || (missing && (this.live.has(n.id) || this.jobs.has(n.id)))) continue;
+      const b = n.box;
+      if (p[0] < b[0] - d || p[2] < b[1] - d || p[0] > b[2] + d || p[2] > b[3] + d) continue;
+      const distance = this.away(n, p);
+      if (distance < d) close.push({ n, distance });
+    }
+    return close.sort((a, b) => a.distance - b.distance).map(q => q.n);
+  },
+  away(n, p) {
+    return hullD(n.hull, p[0], p[2]);
+  },
+
+  // ───── building
+  build(id, born) {
+    if (this.jobs.has(id)) return this.jobs.get(id);
+    if (this.live.has(id)) return Promise.resolve();
+    const run = this.run,
+      j = Gen.build(this.realm, id, () => run === this.run).then(r => {
+        if (run !== this.run) return;
+        return Work.add(this.raise(r, born, run), 0);
+      });
+    this.jobs.set(id, j);
+    j.catch(e => console.error('ground', id, e.stack || e)).then(() => run === this.run && this.jobs.delete(id));
+    return j;
+  },
+  // turns what the generator made into things the renderer can draw, a few at a time
+  *upload(r, statics, bufs, run) {
+    if (r.terr && r.terr.n) {
+      const mesh = new Mesh(r.terr),
+        c = [(mesh.lo[0] + mesh.hi[0]) / 2, (mesh.lo[1] + mesh.hi[1]) / 2, (mesh.lo[2] + mesh.hi[2]) / 2];
+      const T = this.realm.def.terrain || {};
+      statics.push({ name: 'ground', kind: 'terr', mesh, vao: null, m: m4(), c, rad: vdist(mesh.lo, mesh.hi) / 2, rock: T.rock || 'stone', coat: T.coat, em: 1 });
+      bufs.push(mesh);
+      yield;
+    }
+    for (const g of r.inst) {
+      if (run !== this.run) return;
+      const mesh = Assets.all[g.name];
+      if (!mesh || !mesh.instanced) continue;
+      const I = mesh.instanced(g.data),
+        hint = this.hint[g.name] || [];
+      bufs.push(I);
+      statics.push({
+        name: g.name,
+        kind: g.kind,
+        mesh,
+        vao: I.vao,
+        vao2: I.vao2,
+        n: I.n,
+        c: g.c,
+        rad: g.rad,
+        lod: g.lod || hint[0] || 22,
+        far: g.far || hint[1],
+        two: g.two,
+        shadow: g.shadow,
+        noRefl: g.noRefl,
+        em: g.em,
+        role: g.role,
+      });
+      yield;
+    }
+  },
+  *raise(r, born, run) {
+    if (run !== this.run) return;
+    const n = this.nodes[r.id], first = !n.seen, statics = [], bufs = [], key = 'n' + r.id;
+    const release = () => {
+      this.uploads.delete(release);
+      for (const b of bufs) b.free();
+      bufs.length = 0;
+    };
+    this.uploads.add(release);
+    try {
+      yield* this.upload(r, statics, bufs, run);
+      if (run !== this.run) return;
+      const p = this.pos || [n.x, 0, n.z];
+      R.addTile({
+        key, statics, floor: true,
+        born: born === undefined ? (first ? 'new' : 'back') : born,
+        from: [p[0], p[2]],
+        done: () => (Undergrowth.drop(key), release()),
+      });
+      Undergrowth.add(key, r.growth, R.tiles.get(key));
+      this.uploads.delete(release); // R.cutTile owns it now
+      R.revealFloor(p);
+    } finally {
+      if (this.uploads.has(release)) release();
+    }
+    // The GPU owns the mesh and instance buffers. Keep only gameplay data.
+    const { grids, solids, posts, flames, smoke, steady } = r;
+    const L = { n, r: { grids, solids, posts, flames, smoke, steady }, statics, key };
+    n.first = first;
+    n.seen = 1;
+    this.live.set(r.id, L);
+    this.plant(L);
+    this.winDirty = true;
+    n.world = (x, z) => {
+      const a = [n.x + x * cos(n.yaw) + z * sin(n.yaw), 0, n.z - x * sin(n.yaw) + z * cos(n.yaw)];
+      a[1] = this.height(a[0], a[2]);
+      return a;
+    };
+    n.local = (x, z) => {
+      const dx = x - n.x,
+        dz = z - n.z;
+      return [dx * cos(n.yaw) - dz * sin(n.yaw), dx * sin(n.yaw) + dz * cos(n.yaw)];
+    };
+    Object.assign(n, r.node);
+    n.outline = r.outline;
+    n.flags = n.flags || {};
+    if (first) {
+      Bus.emit('lit', { node: n });
+      this.hook(n, 'onLit');
+    }
+    Bus.emit('ground', { node: n });
+  },
+  // walking squares, solids, flames
+  plant(L) {
+    for (const g of L.r.grids) {
+      const k = sqKey(g.tx, g.tz);
+      let s = this.sq.get(k);
+      if (!s) this.sq.set(k, (s = { from: new Map(), h: null, w: null, tx: g.tx, tz: g.tz }));
+      s.from.set(L.n.id, g);
+      this.mix(s);
+    }
+    L.flames = L.r.flames;
+    this.flames = this.flames.concat(L.flames);
+    if (this.open) FX.flames = FX.flames.concat(L.flames); // before that the director hands them all over at once
+    this.smoulder();
+    this.solidsAt = null;
+  },
+  smoulder() {
+    FX.smoke = [...this.live.values()].flatMap(L => L.r.smoke || []);
+    FX.steady = [...this.live.values()].flatMap(L => L.r.steady || []);
+  },
+  // older pieces fixed their points first; younger ones only fill what was left
+  mix(s) {
+    if (s.from.size === 1) {
+      // A lone owner needs no merged copy. Keep provisional cells separate
+      // from its immutable source, so a later neighbour can claim them.
+      const g = s.from.values().next().value;
+      s.w = g.w;
+      s.h = g.p ? g.h.slice() : g.h;
+      if (g.p) for (let i = 0; i < s.h.length; i++) if (s.h[i] !== s.h[i]) s.h[i] = g.p[i];
+      return;
+    }
+    const N = SQ * SQ,
+      h = new Float32Array(N).fill(NaN),
+      w = new Float32Array(N).fill(99);
+    const order = [...s.from].sort((a, b) => a[0] - b[0]);
+    for (const [, g] of order)
+      for (let i = 0; i < N; i++) {
+        if (h[i] !== h[i]) h[i] = g.h[i];
+        if (g.w[i] < w[i]) w[i] = g.w[i];
+      }
+    for (const [, g] of order.reverse()) if (g.p) for (let i = 0; i < N; i++) if (h[i] !== h[i]) h[i] = g.p[i];
+    s.h = h;
+    s.w = w;
+  },
+  unbuild(id, now) {
+    const L = this.live.get(id);
+    if (!L) return;
+    this.live.delete(id);
+    now ? R.cutTile(L.key) : R.dropTile(L.key);
+    for (const g of L.r.grids) {
+      const k = sqKey(g.tx, g.tz),
+        s = this.sq.get(k);
+      if (!s) continue;
+      s.from.delete(id);
+      if (s.from.size) this.mix(s);
+      else this.sq.delete(k);
+    }
+    const gone = new Set(L.flames);
+    this.flames = this.flames.filter(f => !gone.has(f));
+    FX.flames = FX.flames.filter(f => !gone.has(f));
+    this.smoulder();
+    this.solidsAt = null;
+    Bus.emit('unground', { node: L.n });
+  },
+  hook(n, name, a) {
+    const d = n.tpl && Rooms.defs[n.tpl];
+    if (d && d[name])
+      try {
+        d[name](n, a);
+      } catch (e) {
+        console.error(n.tpl + '.' + name, e.stack || e);
+      }
+  },
+
+  // ───── windows on the ground for the renderer
+  *sampleCoast(run) {
+    // Every moving water window snaps to the same half-metre grid. A
+    // compact rectangle is enough, as lockAt cannot reach beyond this rim.
+    const b = this.nodes[0].box, m = LOCK + SOFT,
+      x0 = floor(b[0] - m), z0 = floor(b[1] - m),
+      w = (Math.ceil(b[2] + m) - x0) * 2, h = (Math.ceil(b[3] + m) - z0) * 2,
+      data = new Float32Array(w * h).fill(DEEP);
+    for (let j = 0; j < h; j++) {
+      if (run !== this.run) return;
+      for (let i = 0; i < w; i++) {
+        const x = x0 + i / 2, z = z0 + j / 2;
+        if (this.fixedAt(x, z)) data[j * w + i] = this.old.height.call(this, x, z);
+      }
+      if (j % 8 === 7) yield;
+    }
+    if (run === this.run) this.coast = { x0, z0, w, h, data };
+  },
+  windows(p, now) {
+    if (!this.realm) return;
+    const S = 128,
+      N = S * 2,
+      x0 = Math.round(p[0] / 8) * 8 - S / 2,
+      z0 = Math.round(p[2] / 8) * 8 - S / 2,
+      d = (this.depth || (this.depth = new Float32Array(N * N))).fill(DEEP),
+      deep = Math.fround(DEEP), a = this.coast;
+    this.winDirty = false;
+    if (a) {
+      const x = (x0 - a.x0) * 2, z = (z0 - a.z0) * 2,
+        left = max(0, x), right = min(a.w, x + N);
+      if (right > left) for (let j = max(0, z); j < min(a.h, z + N); j++)
+        d.set(a.data.subarray(j * a.w + left, j * a.w + right), (j - z) * N + left - x);
+    }
+    for (const s of this.sq.values()) {
+      const ox = (s.tx * 16 - x0) * 2,
+        oz = (s.tz * 16 - z0) * 2;
+      if (ox <= -32 || oz <= -32 || ox >= N || oz >= N) continue;
+      for (let j = 0; j < 32; j++) {
+        const zz = oz + j;
+        if (zz < 0 || zz >= N) continue;
+        for (let i = 0; i < 32; i++) {
+          const xx = ox + i;
+          if (xx < 0 || xx >= N) continue;
+          const v = s.h[j * SQ + i];
+          if (v === v && v !== deep) d[zz * N + xx] = v;
+        }
+      }
+    }
+    // a point of the grid is the middle of its texel
+    R.setGround({ data: d, w: N, h: N, x0: x0 - 0.25, z0: z0 - 0.25, sx: S, sz: S, now });
+    R.water = [p[0] - 130, p[2] - 130, p[0] + 130, p[2] + 130];
+    this.winAt = [x0 + S / 2, z0 + S / 2];
+    return this.air(now);
+  },
+  // the box of air that knows how much sea light gets in; made in the background, newest wish wins
+  async air(now) {
+    const run = this.airRun = (this.airRun || 0) + 1,
+      current = () => run === this.airRun,
+      cx = this.winAt[0], cz = this.winAt[1];
+    // One worker request in flight. Coalesce any intermediate positions.
+    if (this.airBusy) await this.airBusy;
+    if (!current()) return;
+    const posts = [], near = s => abs(s[0] - cx) <= 64 + s[2] && abs(s[1] - cz) <= 64 + s[2];
+    for (const L of this.live.values()) for (const s of L.r.posts) if (near(s)) posts.push(s);
+    if (this.baseNode && this.h && this.baked)
+      for (const s of this.baked) if (near(s) && !s.thing) posts.push([s[0], s[1], s[2], this.old.height.call(this, s[0], s[1]) + 4]);
+    const task = this.airBusy = Gen.air(cx, cz, this.depth, posts, now ? 0 : 1, current);
+    try {
+      const v = await task;
+      if (current()) R.setSky({ ...v, now });
+    } finally {
+      if (this.airBusy === task) this.airBusy = null;
+    }
+  },
+
+  // ───── every frame
+  update(dt, p) {
+    if (!this.realm) return;
+    this.pos = p;
+    if (!this.solidsAt || hypot(p[0] - this.solidsAt[0], p[2] - this.solidsAt[1]) > 8) this.gather(p);
+    R.revealFloor(p);
+    if (!this.settling && (this.winDirty || (this.winAt && max(abs(p[0] - this.winAt[0]), abs(p[2] - this.winAt[1])) > 14))) this.windows(p);
+    this.clock = (this.clock || 0) - dt;
+    if (this.clock > 0) return;
+    this.clock = 0.15;
+    // which piece is he in
+    const best = this.at(p[0], p[2]);
+    if (best && best !== this.node) {
+      const old = this.node;
+      this.node = this.room = best;
+      if (old) this.hook(old, 'onLeave');
+      best.been = 1;
+      Bus.emit('room', { node: best, from: old });
+      this.hook(best, 'onEnter');
+    }
+    this.arrive(p);
+    this.choose(p);
+    for (const n of this.wanted(p, this.near.load, true)) this.build(n.id);
+    for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop) this.unbuild(id);
+  },
+  // ways that stay shut for now: out of the hand-made level until its keeper has fallen, and out of a lair likewise
+  shut(n) {
+    if (n.kind === 'base') return !!Regions.defs.shoal.base?.shut?.();
+    return n.kind === 'lair' && !(n.flags && n.flags.fallen);
+  },
+  // light decides: an open way becomes the moment the lantern comes near enough
+  choose(p) {
+    let visible = false;
+    const up = [...this.live.values()].map(L => L.n);
+    if (this.nodes[0] && this.nodes[0].kind === 'base') up.push(this.nodes[0]);
+    for (const n of up) {
+      if (this.shut(n)) continue;
+      for (const o of n.doors) {
+        if (o.to >= 0) continue;
+        const d = hypot(p[0] - o.ex, p[2] - o.ez),
+          e = hypot(p[0] - o.x, p[2] - o.z);
+        if (o.main ? d >= 21 : e >= 8.5) continue;
+        if (o.fork && o === this.realm.front()?.[1]) {
+          const heads = this.realm.offer(n, o, this.hurt());
+          if (heads.length > 1) {
+            visible = true;
+            this.preview(n, o, heads);
+            continue;
+          }
+        }
+        this.realm.decide(n, o, 0, this.hurt());
+      }
+    }
+    if (!visible) this.closeFork();
+  },
+  hurt() {
+    const p = typeof G !== 'undefined' && G.player;
+    return p ? (p.hp < p.maxHp * 0.3 ? 2 : p.hp < p.maxHp * 0.6 || !p.flask ? 1 : 0) : 0;
+  },
+  // solids near the player, in one list for collisions and the camera
+  gather(p) {
+    const l = [];
+    if (this.baked) for (const s of this.baked) if (hypot(s[0] - p[0], s[1] - p[2]) < 48) l.push(s);
+    for (const L of this.live.values())
+      if (this.away(L.n, p) < 48) for (const s of L.r.solids) if (abs(s[0] - p[0]) < 48 && abs(s[1] - p[2]) < 48) l.push(s);
+    this.solids = l;
+    this.solidIndex = l.length >= 96 ? { all: l, n: l.length, cells: new Map() } : null;
+    this.solidsAt = [p[0], p[2]];
+  },
+  // the great landmark ahead; comes with a later step
+  dropFar() {},
+  // for trying things out: one room by itself, the hero at its way in
+  async jump(room, seed = 1) {
+    const d = Rooms.get(room),
+      id = d.region === '*' ? this.region || 'shoal' : d.region;
+    this.leave();
+    this.region = id;
+    await this.grow(Regions.get(id), { room, seed });
+    const n = this.nodes[1] || this.realm.decide(this.nodes[0], this.nodes[0].doors[0], 0, 0),
+      a = n.way.b[2],
+      p = [n.x - sin(a) * n.r * 0.9, n.y, n.z - cos(a) * n.r * 0.9];
+    await this.settle(p, false);
+    FX.flames = FX.flames.concat(this.flames.filter(f => !FX.flames.includes(f)));
+    if (G.player) G.put({ p, yaw: a });
+    return { p, yaw: a };
+  },
+});
+Bus.on('frame', f => World.update(f.raw, G.player.pos));
+// every region the player has been in, as seeds and choices
+Save.part('world', {
+  save() {
+    const o = {};
+    for (const id in World.realms) o[id] = World.realms[id].save();
+    return o;
+  },
+  load(o) {
+    World.realms = {};
+    for (const id in o) if (Regions.defs[id]) World.realms[id] = new Realm(id, o[id].seed, o[id]);
+    World.regrowing = World.region ? World.regrow({}) : null;
+  },
+  fresh() {
+    World.realms = {};
+    if (Number.isInteger(World.nextSeed)) World.realms.shoal = new Realm('shoal', World.nextSeed);
+    World.regrowing = World.region ? World.regrow({}) : null;
+  },
+});
+</script>
+<script data-js="js/gen/build.js">
+// ───────────────────────── building one node: its record in, everything the game needs to show and walk on out ─────────────────────────
+// A generator function, so it can run straight through in the worker or in small pieces on the main thread. Same record, same result.
+
+// all sites that could touch this one, oldest first, itself last
+function sitesFor(realm, id) {
+  const C = (realm.sites = realm.sites || {}),
+    get = i =>
+      C[i] || (C[i] = realm.nodes[i].kind === 'base' ? realm.baseSite || new BaseSite(realm, realm.nodes[i]) : new Site(realm, realm.nodes[i])),
+    b = realm.nodes[id].box,
+    m = 2 * (LOCK + SOFT) + 1,
+    out = [];
+  for (let i = 0; i < id; i++) {
+    const a = realm.nodes[i].box;
+    if (a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m) out.push(get(i));
+  }
+  // the one being built starts afresh, or a second building would add to the first
+  delete C[id];
+  out.push(get(id));
+  return out;
+}
+// hand-made ground at the start of a region: a height field from its pack, fixed wherever its outline holds it
+class BaseSite {
+  constructor(realm, n) {
+    this.n = n;
+    this.realm = realm;
+    this.f = realm.def.base.field || null; // {h, w, d, x0, z0, sx, sz}, given by the host
+  }
+  base(x, z) {
+    const f = this.f || (this.f = this.realm.baseField);
+    const o = this.n.doors[0];
+    gD = segD(x, z, o.x, o.z, o.ex, o.ez) - o.w; // its own floor is World.old's business; only the way out matters here
+    gO = 0.5;
+    let y = 0;
+    if (f) {
+      const u = ((x - f.x0) / f.sx) * f.w - 0.5,
+        v = ((z - f.z0) / f.sz) * f.d - 0.5,
+        i = clamp(Math.floor(u), 0, f.w - 2),
+        j = clamp(Math.floor(v), 0, f.d - 2),
+        a = clamp(u - i, 0, 1),
+        b = clamp(v - j, 0, 1),
+        o = j * f.w + i,
+        h = f.h;
+      y = (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + f.w] * (1 - a) + h[o + f.w + 1] * a) * b;
+    }
+    gF = y;
+    return y;
+  }
+}
+
+// three rows of the matrix that stands a piece up: scale, then roll, lean, yaw, then place
+function standRows(a, o, p, y) {
+  const s = p.s,
+    cr = cos(p.roll),
+    sr = sin(p.roll),
+    cl = cos(p.lean),
+    sl = sin(p.lean),
+    cy = cos(p.yaw),
+    sy = sin(p.yaw);
+  for (let c = 0; c < 3; c++) {
+    // where each axis of the mesh goes
+    let ax = c === 0 ? 1 : 0,
+      z = c === 2 ? 1 : 0;
+    if (p.spin) {
+      ax = c === 0 ? cos(p.spin) : c === 2 ? sin(p.spin) : 0;
+      z = c === 0 ? -sin(p.spin) : c === 2 ? cos(p.spin) : 0;
+    }
+    const ay = c === 1 ? 1 : 0,
+      x = ax * cr - ay * sr,
+      v = ax * sr + ay * cr;
+    const v2 = v * cl - z * sl,
+      z2 = v * sl + z * cl,
+      x3 = cy * x + sy * z2,
+      z3 = -sy * x + cy * z2;
+    a[o + c] = x3 * s;
+    a[o + 4 + c] = v2 * s;
+    a[o + 8 + c] = z3 * s;
+  }
+  a[o + 3] = p.wx;
+  a[o + 7] = y;
+  a[o + 11] = p.wz;
+}
+const rowsAt = (a, o, q) => [
+  a[o] * q[0] + a[o + 1] * q[1] + a[o + 2] * q[2] + a[o + 3],
+  a[o + 4] * q[0] + a[o + 5] * q[1] + a[o + 6] * q[2] + a[o + 7],
+  a[o + 8] * q[0] + a[o + 9] * q[1] + a[o + 10] * q[2] + a[o + 11],
+];
+
+// can a body get from the way in to every way out? returns the pieces in the way, smallest first removed
+function openWays(site, lat, puts) {
+  const n = site.n,
+    { w, d, D, x0, z0 } = lat,
+    N = w * d,
+    block = new Int32Array(N).fill(-1),
+    body = 0.42;
+  puts.forEach((p, i) => {
+    if (!p.block) return;
+    for (const c of p.block) {
+      const r = c[2] + body;
+      for (let j = max(0, Math.ceil((c[1] - r - z0) / CELL)); j <= min(d - 1, Math.floor((c[1] + r - z0) / CELL)); j++)
+        for (let k = max(0, Math.ceil((c[0] - r - x0) / CELL)); k <= min(w - 1, Math.floor((c[0] + r - x0) / CELL)); k++) {
+          const dx = x0 + k * CELL - c[0],
+            dz = z0 + j * CELL - c[1];
+          if (dx * dx + dz * dz < r * r) {
+            const o = j * w + k;
+            if (block[o] < 0 || puts[block[o]].k.r * puts[block[o]].s < p.k.r * p.s) block[o] = i;
+          }
+        }
+    }
+  });
+  const cell = (x, z) => clamp(Math.round((z - z0) / CELL), 0, d - 1) * w + clamp(Math.round((x - x0) / CELL), 0, w - 1),
+    // Follow the curve. Extrapolating the tangent for seven metres can
+    // put the starting point behind the bank of a narrow hairpin.
+    line = n.way && Realm.line(n),
+    inset = line && min(3, floor(line.length / 2)),
+    start = n.way ? cell(...line[inset]) : cell(n.x - sin(n.yaw) * n.r * 0.72, n.z - cos(n.yaw) * n.r * 0.72),
+    goals = n.doors.map(o => cell(o.x + o.ux * 3, o.z + o.uz * 3));
+  if (n.join) goals.push(cell(...line[line.length - 1 - inset]));
+  // A gate can have no outgoing roads and several usable thresholds.
+  // Track each one separately. The middle of the Stair is a solid anchor.
+  const targets = [...site.c.triggers.filter(t => String(t.fn).startsWith('to_')), ...site.c.beacons, ...site.c.items];
+  if (!goals.length && !targets.length && n.r) targets.push({ x: 0, z: 0, r: 3 });
+  const near = new Map();
+  for (const t of targets) {
+    const g = cell(site.wx(t.x, t.z), site.wz(t.x, t.z));
+    if (!goals.includes(g)) {
+      goals.push(g);
+      near.set(g, min(t.r || 1.4, 3) - 0.4);
+    }
+  }
+  // cheapest road, where passing through a piece costs more the bigger it is
+  const cost = new Float32Array(N).fill(1e9),
+    from = new Int32Array(N).fill(-1),
+    Bk = [[start]];
+  cost[start] = 0;
+  for (let c = 0; c < Bk.length && c < 6000; c++) {
+    const l = Bk[c];
+    if (!l) continue;
+    for (const o of l) {
+      if (cost[o] !== c) continue;
+      for (const q of [o - 1, o + 1, o - w, o + w]) {
+        if (q < 0 || q >= N || (abs(q - o) === 1 && abs(q % w - o % w) > 1) || D[q] > -0.15) continue;
+        const b = block[q],
+          e = c + 1 + (b >= 0 && b !== block[o] ? 60 + Math.round(puts[b].k.r * puts[b].s * 60) + (puts[b].keep ? 200 : 0) : 0);
+        if (e < cost[q]) {
+          cost[q] = e;
+          from[q] = o;
+          (Bk[e] = Bk[e] || []).push(q);
+        }
+      }
+    }
+    Bk[c] = null;
+  }
+  const out = new Set();
+  let lost = 0;
+  for (const g of goals) {
+    let o = g;
+    // A pickup on a plinth is reachable from beside it. Prefer an open
+    // approach within use distance over removing the whole set piece.
+    if (near.has(g)) {
+      const radius = near.get(g) / CELL;
+      for (let j = -floor(radius); j <= radius; j++) for (let i = -floor(radius); i <= radius; i++) {
+        if (i * i + j * j > radius * radius || g % w + i < 0 || g % w + i >= w) continue;
+        const q = g + j * w + i;
+        if (q >= 0 && q < N && cost[q] < cost[o]) o = q;
+      }
+    }
+    if (cost[o] > 1e8) {
+      // the goal itself may sit inside something: look at its neighbours
+      for (let r = 1; r < 5 && cost[o] > 1e8; r++)
+        for (const q of [g - r, g + r, g - r * w, g + r * w]) if (q >= 0 && q < N && cost[q] < cost[o]) o = q;
+      if (cost[o] > 1e8) {
+        lost++;
+        continue;
+      }
+    }
+    while (o >= 0) {
+      if (block[o] >= 0) out.add(block[o]);
+      o = from[o];
+    }
+  }
+  return { gone: [...out], lost };
+}
+
+function* buildNode(realm, id) {
+  const n = realm.nodes[id],
+    sites = sitesFor(realm, id),
+    site = sites[sites.length - 1],
+    c = site.c,
+    T = site.T,
+    out = { id, warn: c.warn.slice() };
+  yield;
+  const lat = new Lattice(site, sites);
+  yield* lat.fill();
+  const dr = new Dresser(site, lat);
+  yield* dr.run();
+  let puts = dr.puts;
+  yield;
+
+  // circles that block
+  for (const p of puts) {
+    const S = p.solid === false ? null : p.solid || p.k.solid;
+    if (!S || p.air || p.role === 'spire') continue;
+    const cy = cos(p.yaw),
+      sy = sin(p.yaw);
+    p.block = S.map(q => [p.wx + (cy * q[0] + sy * q[1]) * p.s, p.wz + (-sy * q[0] + cy * q[1]) * p.s, q[2] * p.s]);
+  }
+  {
+    let ways = openWays(site, lat, puts);
+    if (ways.gone.length) {
+      const g = new Set(ways.gone);
+      for (const i of g) if (puts[i].keep) out.warn.push('in the way, removed: ' + puts[i].m);
+      puts = puts.filter((p, i) => !g.has(i));
+      ways = openWays(site, lat, puts);
+      if (ways.gone.length) puts = puts.filter((p, i) => !ways.gone.includes(i));
+    }
+    if (ways.lost) out.warn.push(ways.lost + ' way(s) cannot be reached');
+  }
+  yield;
+
+  // stand everything on the land
+  const groups = new Map(),
+    flames = [],
+    smoke = [],
+    steady = [], // what glows without a flame: lit windows, molten metal, the seams of a chimney
+    solids = [],
+    posts = [], // tall things, for the sea light
+    foot = p => {
+      if (p.abs) return p.y;
+      let g = lat.at(p.wx, p.wz);
+      if (g !== g) g = lat.land.at(p.wx, p.wz);
+      if (p.air) return n.y + p.y - (p.sink || 0) * p.s;
+      if (p.role === 'path') return g + p.y;
+      // big things rest on the lowest ground under them, so nothing floats at one edge
+      const r = p.k.r * p.s * 0.6;
+      if (r > 0.45)
+        for (let i = 0; i < 4; i++) {
+          const v = lat.at(p.wx + DX8[i * 2] * r, p.wz + DZ8[i * 2] * r);
+          if (v < g) g = lerp(g, v, 0.7);
+        }
+      return g + p.y - p.sink * p.s;
+    };
+  for (const p of puts) {
+    p.gy = foot(p);
+    // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
+    const key = p.m + (p.role === 'spire' ? '~' : '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+    if (p.block)
+      for (const b of p.block) {
+        const s = [cm(b[0]), cm(b[1]), cm(b[2])];
+        if (MADE[p.m]) s.push(99, MADE[p.m]); // higher than any blade reaches, and what it rings on. The rest is stone
+        s.top = cm(p.gy + p.k.h * p.s); // how high it really is: the eye passes over it (G.room)
+        solids.push(s);
+        if (p.k.h * p.s > 1.4) posts.push([cm(b[0]), cm(b[1]), cm(b[2]), cm(p.gy + p.k.h * p.s * 0.92)]);
+      }
+  }
+  const inst = [];
+  for (const [key, l] of groups) {
+    const part = new Map();
+    for (const p of l) {
+      const k = l.length > 10 ? Math.floor(p.wx / 13) + ':' + Math.floor(p.wz / 13) : '';
+      if (!part.has(k)) part.set(k, []);
+      part.get(k).push(p);
+    }
+    for (const g of part.values()) {
+      const e = g[0].k,
+        z = MESH_BOX[e.m] || { lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5] },
+        d = new Float32Array(g.length * 16),
+        lo = [1e9, 1e9, 1e9],
+        hi = [-1e9, -1e9, -1e9],
+        sway = e.sway ? (typeof e.sway === 'object' ? e.sway : { loose: 1, spin: 0 }) : null;
+      g.forEach((p, i) => {
+        const o = i * 16;
+        standRows(d, o, p, p.gy);
+        d[o + 12] = sway && typeof e.sway === 'object' ? p.gy - n.y : 1;
+        d[o + 13] = Math.floor(gmix(Math.round(p.wx * 100), Math.round(p.wz * 100)) / 16777216) / 255;
+        d[o + 14] = sway ? sway.loose : 0;
+        d[o + 15] = sway ? sway.spin || 0 : 0;
+        for (let q = 0; q < 8; q++) {
+          const v = rowsAt(d, o, [q & 1 ? z.hi[0] : z.lo[0], q & 2 ? z.hi[1] : z.lo[1], q & 4 ? z.hi[2] : z.lo[2]]);
+          for (let a = 0; a < 3; a++) {
+            lo[a] = min(lo[a], v[a]);
+            hi[a] = max(hi[a], v[a]);
+          }
+        }
+        if (e.flames && p.flames !== false)
+          for (const f of e.flames)
+            flames.push({
+              p: rowsAt(d, o, f),
+              s: (f[3] || 0.2) * p.s,
+              cold: e.cold ? 1 : 0,
+              bowl: e.bowl || (f[3] || 0.2) > 0.15 ? 1 : 0,
+              col: e.col,
+              still: e.still,
+            });
+        if (e.smoke && !(p.flames === false)) for (const f of e.smoke) smoke.push({ p: rowsAt(d, o, f), s: f[3] * p.s });
+        if (e.glow && p.flames !== false) for (const f of e.glow) steady.push({ p: rowsAt(d, o, f), c: [f[3], f[4], f[5]], k: (f[6] / 10) ** 2 * p.s });
+      });
+      const cc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
+        role = g[0].role;
+      inst.push({
+        name: e.m,
+        kind: sway ? 'sway' : 'inst',
+        data: d,
+        n: g.length,
+        c: cc,
+        rad: hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + (sway ? 1.5 : 0),
+        lod: e.lod,
+        far: e.far,
+        two: sway || e.two ? true : undefined,
+        shadow: e.shadow === undefined ? !(role === 'spire' || role === 'path' || role === 'grow' || (role === 'floor' && e.h < 0.3)) : e.shadow,
+        noRefl: role === 'path' || (role === 'floor' && e.h < 0.5),
+        em: e.em === undefined ? 1.2 : e.em,
+        role,
+      });
+    }
+  }
+  yield;
+  const ao = shadeGround(lat, puts),
+    terr = yield* terrainMesh(lat, ao, T);
+  yield;
+  if (realm.def.undergrowth) {
+    const g = yield* undergrow({ x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k }, realm.def.undergrowth, ...growRoom(puts));
+    if (g) out.growth = g;
+  }
+
+  // what the room asked for, in world terms
+  const W = (x, z) => [cm(site.wx(x, z)), cm(site.wz(x, z))],
+    G3 = (x, z, y = 0) => {
+      const [a, b] = W(x, z);
+      let g = lat.at(a, b);
+      if (g !== g) g = n.y;
+      return [a, cm(g + y), b];
+    };
+  for (const f of c.flames) {
+    const p = G3(f.x, f.z, f.y);
+    flames.push({ p, s: f.s, cold: f.cold, bowl: f.s > 0.15 ? 1 : 0 });
+  }
+  if (c.rest && !c.beacons.length && n.r) {
+    // no one said where to rest: beside the way in, a little to the left
+    const a = c.in.yaw + 0.5;
+    c.beacons.push({ x: sin(a) * n.r * 0.6, z: cos(a) * n.r * 0.6, yaw: 0 });
+  }
+  out.node = {
+    foes: c.foes_.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw), o: f.o })),
+    items: c.items.map(f => ({ ...f, p: G3(f.x, f.z, f.y || 0) })),
+    signs: c.signs.map(f => ({ text: f.text, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
+    lights: c.lights.map(f => ({ p: G3(f.p[0], f.p[2], f.p[1]), c: f.c, r: f.r })),
+    sounds: c.sounds.map(f => ({ name: f.name, p: G3(f.x, f.z, f.y) })),
+    heard: overheard(puts, cm, c.sounds.map(f => f.name)),
+    triggers: c.triggers.map(f => ({ p: G3(f.x, f.z), r: f.r, fn: f.fn })),
+    beacons: c.beacons.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
+    npcs: c.npcs.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
+    hooks: c.hooks.map(f => ({ p: G3(f.x, f.z, f.y), r: f.r, kind: f.kind, on: f.on })),
+    curtains: c.curtains.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw), w: f.w, in: f.in })),
+    focus: c.focused ? { p: G3(c.focused.x, c.focused.z), h: c.focused.h } : null,
+  };
+  // the outline for the chart
+  out.outline = contour(lat, -0.1).map(l => l.filter((p, i) => i % 3 === 0 || i === l.length - 1).map(p => [cm(p[0]), cm(p[1])]));
+  out.terr = terr;
+  out.inst = inst;
+  out.flames = flames;
+  if (smoke.length) out.smoke = smoke; // only where something burns, so that records of other places stay as they were
+  if (steady.length) out.steady = steady;
+  out.solids = solids;
+  out.posts = posts;
+  out.grids = walkGrids(lat);
+  out.count = puts.length;
+  out.lat = lat; // for the tests and pictures; the host does not send it on
+  out.puts = puts;
+  return out;
+}
+// straight through, for the worker and the tools
+function runAll(g) {
+  let r;
+  do r = g.next();
+  while (!r.done);
+  return r.value;
+}
+</script>
+<script data-js="js/gen/chance.js">
+// ───────────────────────── seeded chance and noise: integer arithmetic, so every browser gives the same world ─────────────────────────
+const gmix = (a, b) => {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b + 0x7f4a7c15) | 0, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return (h ^ (h >>> 15)) >>> 0;
+};
+const gname = s => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+class Chance {
+  constructor(seed) {
+    this.s = seed >>> 0;
+  }
+  next() {
+    const a = (this.s = (this.s + 0x6d2b79f5) | 0);
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  // rnd() 0..1, rnd(b) 0..b, rnd(a, b)
+  rnd(a, b) {
+    const v = this.next();
+    return a === undefined ? v : b === undefined ? v * a : a + v * (b - a);
+  }
+  int(a, b) {
+    return a + Math.floor(this.next() * (b - a + 1));
+  }
+  of(range) {
+    return typeof range === 'number' ? range : this.rnd(range[0], range[1]);
+  }
+  pick(l) {
+    return l[Math.floor(this.next() * l.length)];
+  }
+  chance(p) {
+    return this.next() < p;
+  }
+  // one of a list, by the weight w(item) gives it; null when all weigh nothing
+  weigh(l, w) {
+    let sum = 0;
+    const k = l.map(x => {
+      const v = max(0, w(x) || 0);
+      sum += v;
+      return v;
+    });
+    let v = this.next() * sum;
+    if (sum <= 0) return null;
+    for (let i = 0; i < l.length; i++) if ((v -= k[i]) < 0) return l[i];
+    return l[l.length - 1];
+  }
+  shuffle(l) {
+    for (let i = l.length - 1; i > 0; i--) {
+      const j = Math.floor(this.next() * (i + 1));
+      [l[i], l[j]] = [l[j], l[i]];
+    }
+    return l;
+  }
+  fork(k) {
+    return new Chance(gmix(this.s, k));
+  }
+}
+// gradient noise over the plane, about -1 to 1
+const GN = new Uint8Array(514);
+{
+  const c = new Chance(90210),
+    p = c.shuffle(Array.from({ length: 256 }, (_, i) => i));
+  for (let i = 0; i < 514; i++) GN[i] = p[i & 255];
+}
+const GX = new Float32Array([1, -1, 1, -1, 1.4142135, -1.4142135, 0, 0]),
+  GZ = new Float32Array([1, 1, -1, -1, 0, 0, 1.4142135, -1.4142135]);
+function gnoise(x, z) {
+  const fx = Math.floor(x),
+    fz = Math.floor(z),
+    X = fx & 255,
+    Z = fz & 255,
+    a = x - fx,
+    b = z - fz,
+    u = a * a * a * (a * (a * 6 - 15) + 10),
+    v = b * b * b * (b * (b * 6 - 15) + 10),
+    A = GN[X] + Z,
+    B = GN[X + 1] + Z,
+    g0 = GN[A] & 7,
+    g1 = GN[B] & 7,
+    g2 = GN[A + 1] & 7,
+    g3 = GN[B + 1] & 7,
+    n0 = GX[g0] * a + GZ[g0] * b,
+    n1 = GX[g1] * (a - 1) + GZ[g1] * b,
+    n2 = GX[g2] * a + GZ[g2] * (b - 1),
+    n3 = GX[g3] * (a - 1) + GZ[g3] * (b - 1),
+    p = n0 + (n1 - n0) * u,
+    q = n2 + (n3 - n2) * u;
+  return (p + (q - p) * v) * 1.1;
+}
+function gfbm(x, z, o) {
+  let a = 0.5,
+    r = 0;
+  for (let i = 0; i < o; i++) {
+    r += a * gnoise(x, z);
+    x = x * 2.03 + 17.3;
+    z = z * 2.03 - 9.1;
+    a *= 0.5;
+  }
+  return r;
+}
+// 0..1, sharp along the crests
+function gridge(x, z, o) {
+  let a = 0.5,
+    r = 0;
+  for (let i = 0; i < o; i++) {
+    const n = 1 - Math.abs(gnoise(x, z));
+    r += a * n * n;
+    x = x * 2.07 + 11.7;
+    z = z * 2.07 + 5.3;
+    a *= 0.5;
+  }
+  return r;
+}
+// broken ground: which block of rock a point belongs to. Leaves its random number, the neighbour's, and how near the crack is
+let gcA = 0,
+  gcB = 0,
+  gcE = 1,
+  gcX = 0,
+  gcZ = 0;
+function gblocks(x, z) {
+  const X = Math.floor(x),
+    Z = Math.floor(z);
+  let d1 = 9,
+    d2 = 9,
+    a = 0,
+    b = 0;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const A = GN[(X + i) & 255] + ((Z + j) & 255),
+        h = GN[A],
+        h2 = GN[h + 1],
+        px = X + i + 0.12 + (h / 255) * 0.76,
+        pz = Z + j + 0.12 + (h2 / 255) * 0.76,
+        dx = x - px,
+        dz = z - pz,
+        d = dx * dx + dz * dz;
+      if (d < d1) {
+        d2 = d1;
+        b = a;
+        d1 = d;
+        a = GN[h2 + 1];
+        gcX = dx;
+        gcZ = dz;
+      } else if (d < d2) {
+        d2 = d;
+        b = GN[h2 + 1];
+      }
+    }
+  gcA = a / 255;
+  gcB = b / 255;
+  gcE = Math.sqrt(d2) - Math.sqrt(d1);
+}
+</script>
+<script data-js="js/gen/current.js">
+// The ancient seabed lies beneath the individual rooms. A long, crooked tide
+// channel and its feeder gullies run through a whole region in world coordinates.
+// Sample from the region seed alone, so an unopened neighbour need never be known.
+class Current {
+  constructor(realm) {
+    const r = new Chance(gmix(realm.seed, gname(realm.id)));
+    this.dx = r.rnd(-500, 500);
+    this.dz = r.rnd(-500, 500);
+    const a = r.rnd(-0.66, 0.66) + realm.axis;
+    this.co = cos(a);
+    this.si = sin(a);
+    this.width = r.rnd(0.83, 1.22);
+    this.swell = realm.id === 'parish' ? 0.55 : realm.id === 'kelp' ? 0.8 : 1;
+  }
+  sample(x, z) {
+    const u = (x * this.co - z * this.si) * 0.025 + this.dx,
+      v = (x * this.si + z * this.co) * 0.017 + this.dz,
+      bend = gnoise(u * 0.73, v * 1.22) * 0.76,
+      across = u + bend,
+      strait = abs(gnoise(across, v * 0.52)),
+      feeder = abs(gnoise(across * 2.3 + 7, v * 1.7 + 5));
+    this.bed = (1 - smooth(0, 0.21 * this.width, strait)) * 0.76 +
+      (1 - smooth(0, 0.12, feeder)) * 0.24;
+    this.shelf = gnoise(u * 0.57 + 17, v * 0.83 + 10);
+    this.ripple = sin((across * 1.8 + v * 0.34 + feeder * 0.13) * 64);
+  }
+}
+</script>
+<script data-js="js/gen/dress.js">
+// ───────────────────────── dressing: everything round a room that would be dull to place by hand ─────────────────────────
+// Works outwards from what the room itself placed: frame the ways, pave towards the subject, wall the outline in groups, fill the bank
+// with things that belong together, and leave the lines of sight alone.
+const DRESS = { wall: 1, bank: 1, edge: 1, floor: 1, grow: 1, hang: 1, shore: 1, gate: true, path: true, lamp: true, over: 1 };
+
+// lines where a lattice value crosses `iso`, only over ground this site owns: [[x, z, outward x, outward z, metres along], …]
+function contour(lat, iso) {
+  const { w, d, D, by, k, x0, z0 } = lat,
+    next = new Map(),
+    pt = new Map(),
+    out = [];
+  // each crossed lattice edge has one key; walk square by square and link the two edges it is crossed on
+  const cut = (a, b, key) => {
+    if (!pt.has(key)) {
+      const t = (iso - D[a]) / (D[b] - D[a]),
+        ax = a % w,
+        az = (a - ax) / w,
+        bx = b % w,
+        bz = (b - bx) / w;
+      pt.set(key, [x0 + (ax + (bx - ax) * t) * CELL, z0 + (az + (bz - az) * t) * CELL]);
+    }
+    return key;
+  };
+  for (let j = 0; j + 1 < d; j++)
+    for (let i = 0; i + 1 < w; i++) {
+      const a = j * w + i,
+        b = a + 1,
+        c = a + w,
+        e = c + 1;
+      if (by[a] !== k || by[b] !== k || by[c] !== k || by[e] !== k) continue;
+      const m = (D[a] < iso ? 1 : 0) | (D[b] < iso ? 2 : 0) | (D[e] < iso ? 4 : 0) | (D[c] < iso ? 8 : 0);
+      if (m === 0 || m === 15) continue;
+      const S = () => cut(a, b, a * 2),
+        N = () => cut(c, e, c * 2),
+        W = () => cut(a, c, a * 2 + 1),
+        E = () => cut(b, e, b * 2 + 1),
+        go = (p, q) => next.set(p, q);
+      // inside kept on the left
+      if (m === 1) go(S(), W());
+      else if (m === 2) go(E(), S());
+      else if (m === 3) go(E(), W());
+      else if (m === 4) go(N(), E());
+      else if (m === 6) go(N(), S());
+      else if (m === 7) go(N(), W());
+      else if (m === 8) go(W(), N());
+      else if (m === 9) go(S(), N());
+      else if (m === 11) go(E(), N());
+      else if (m === 12) go(W(), E());
+      else if (m === 13) go(S(), E());
+      else if (m === 14) go(W(), S());
+      else {
+        go(S(), W());
+        go(N(), E());
+      }
+    }
+  const heads = new Set(next.keys());
+  for (const v of next.values()) heads.delete(v);
+  const done = new Set(),
+    trace = s => {
+      const l = [];
+      let p = s,
+        len = 0;
+      while (p !== undefined && !done.has(p)) {
+        done.add(p);
+        const q = pt.get(p);
+        if (l.length) len += hypot(q[0] - l[l.length - 1][0], q[1] - l[l.length - 1][1]);
+        l.push([q[0], q[1], 0, 0, len]);
+        p = next.get(p);
+      }
+      for (let i = 0; i < l.length; i++) {
+        // outward normal, smoothed over a few points
+        const a = l[max(0, i - 4)],
+          b = l[min(l.length - 1, i + 4)],
+          dx = b[0] - a[0],
+          dz = b[1] - a[1],
+          m = hypot(dx, dz) || 1;
+        l[i][2] = dz / m;
+        l[i][3] = -dx / m;
+      }
+      if (l.length > 6) out.push(l);
+    };
+  for (const h of heads) trace(h);
+  for (const h of next.keys()) if (!done.has(h)) trace(h);
+  // make sure "outward" really is
+  for (const l of out) {
+    let s = 0;
+    for (let i = 0; i < l.length; i += 5)
+      s += lat.dist(l[i][0] + l[i][2] * 1.2, l[i][1] + l[i][3] * 1.2) - lat.dist(l[i][0] - l[i][2] * 1.2, l[i][1] - l[i][3] * 1.2);
+    if (s < 0) for (const p of l) ((p[2] = -p[2]), (p[3] = -p[3]));
+  }
+  return out;
+}
+
+// A way has its own coordinates: metres along its curve and metres to
+// the right. Its scenery uses neither the room's stream nor the planner's.
+function roadAt(site, t, off = 0) {
+  const a = site.way;
+  let i = 3;
+  while (i < a.length - 3 && a[i + 2] < t) i += 3;
+  const u = sat((t - a[i - 1]) / (a[i + 2] - a[i - 1] || 1)),
+    yaw = atan2(a[i] - a[i - 3], a[i + 1] - a[i - 2]);
+  return { x: lerp(a[i - 3], a[i], u) + off * cos(yaw), z: lerp(a[i - 2], a[i + 1], u) - off * sin(yaw), yaw };
+}
+class WayCtx extends Chance {
+  constructor(site, def) {
+    super(gmix(site.n.seed, 118));
+    this.site = site;
+    this.def = def;
+    this.w = site.n.way.w;
+    this.len = min(site.wayLen, 44); // one scene on a long return, with quiet approaches
+    this.start = (site.wayLen - this.len) * 0.5;
+    this.puts = [];
+    this.dress = def.dress || {};
+    def.build(this);
+  }
+  at(t, off = 0) {
+    return roadAt(this.site, this.start + t, off);
+  }
+  open() {
+    this.exposed = true;
+  }
+  place(m, x, z, opts = {}) {
+    this.puts.push({ m, x, z, opts });
+  }
+}
+
+class Dresser {
+  constructor(site, lat) {
+    this.site = site;
+    this.lat = lat;
+    this.c = site.c;
+    this.n = site.n;
+    this.road = site.road;
+    this.how = { ...DRESS, ...(site.realm.def.dress || {}), ...(site.def.dress || {}) };
+    this.puts = [];
+    this.cells = new Map(); // what stands where, in 3 m squares
+    this.sight = [];
+    this.lights = [];
+  }
+  R(k) {
+    return new Chance(gmix(this.n.seed, 300 + k));
+  }
+  entries(role) {
+    const K = this.c.kitted.role;
+    return K[role] && K[role].length ? K[role] : ROLE_FALL[role] && K[ROLE_FALL[role]] ? K[ROLE_FALL[role]] : [];
+  }
+  choose(role, R0, f) {
+    const l = this.entries(role).filter(e => !f || f(e));
+    if (!l.length) return null;
+    const u = (this.turn = (this.turn || 0) + 1),
+      C = this.c.used,
+      e = R0.weigh(l, e => (e.every && C[role + e.m] !== undefined && u - C[role + e.m] < e.every ? 0 : e.weight)) || R0.pick(l);
+    C[role + e.m] = u;
+    return e;
+  }
+
+  // An open causeway can end in a crowded town. Street densities belong
+  // only to the way in, never to the destination or its other exits.
+  density(role, x, z) {
+    const d = this.road && this.road.dress[role],
+      n = this.n;
+    if (d === undefined || (n.r && hypot(x - n.x, z - n.z) < n.r + 2)) return this.how[role];
+    for (const o of n.doors) if (segD(x, z, o.x, o.z, o.ex, o.ez) < o.w + LOCK) return this.how[role];
+    return d;
+  }
+  // ───── what is already there
+  key(x, z) {
+    return Math.floor(x / 3) * 4096 + Math.floor(z / 3);
+  }
+  note(p) {
+    const r = p.k.r * p.s,
+      q = [p.wx, p.wz, r, p];
+    for (let i = Math.floor((p.wx - r) / 3); i <= Math.floor((p.wx + r) / 3); i++)
+      for (let j = Math.floor((p.wz - r) / 3); j <= Math.floor((p.wz + r) / 3); j++) {
+        const k = i * 4096 + j;
+        if (!this.cells.has(k)) this.cells.set(k, []);
+        this.cells.get(k).push(q);
+      }
+  }
+  // free of other things by `gap` metres? flat things do not count
+  empty(x, z, r, gap = 0) {
+    const R1 = r + gap;
+    for (let i = Math.floor((x - R1) / 3); i <= Math.floor((x + R1) / 3); i++)
+      for (let j = Math.floor((z - R1) / 3); j <= Math.floor((z + R1) / 3); j++) {
+        const l = this.cells.get(i * 4096 + j);
+        if (l)
+          for (const q of l) {
+            const dx = q[0] - x,
+              dz = q[1] - z,
+              m = q[2] + R1;
+            if (dx * dx + dz * dz < m * m) return false;
+          }
+      }
+    return true;
+  }
+  // would something this tall stand in a line of sight?
+  blocksView(x, z, r, h) {
+    if (h < 1.1) return false;
+    for (const s of this.sight) if (segD(x, z, s[0], s[1], s[2], s[3]) < s[4] + r) return true;
+    return false;
+  }
+  cleared(x, z) {
+    for (const q of this.c.clears) if (hypot(this.site.wx(q[0], q[1]) - x, this.site.wz(q[0], q[1]) - z) < q[2]) return true;
+    return false;
+  }
+  // stand one piece in the world. y is measured from the land unless it hangs
+  put(e, x, z, yaw, o = {}) {
+    if (!e) return null;
+    const p = {
+      m: e.m,
+      k: e,
+      wx: x,
+      wz: z,
+      yaw,
+      s: o.s === undefined ? 1 : o.s,
+      y: o.y || 0,
+      lean: o.lean || 0,
+      roll: o.roll || 0,
+      sink: o.sink || 0,
+      role: o.role || 'own',
+      air: o.air,
+      solid: o.solid,
+      flames: o.flames,
+      em: o.em,
+      src: o.src,
+      spin: o.spin || 0,
+      abs: o.abs,
+    };
+    this.puts.push(p);
+    if (!p.air && !o.flat && e.h * p.s > 0.25) this.note(p);
+    return p;
+  }
+  // …with the scale, tilt and sink its kit entry asks for
+  stand(e, x, z, yaw, R0, o = {}) {
+    if (!e) return null;
+    const l = e.lean || 0;
+    return this.put(e, x, z, yaw, {
+      s: R0.of(e.s) * (o.k || 1),
+      lean: R0.rnd(-l, l) * 0.01745,
+      roll: R0.rnd(-l, l) * 0.01745,
+      sink: R0.of(e.sink),
+      ...o,
+    });
+  }
+
+  *run() {
+    const { c, site, n, how } = this;
+    // ways out get their frames first, in the room's own terms
+    if (n.r) {
+      if (how.gate) for (const e of c.exits) if (!e.in && !e.framed && c.entry('gate')) c.gate(e);
+      if (how.lamp && c.out && !c.puts.some(p => p.role === 'gate' && p.k.flames)) this.lampsAt(c.out);
+    }
+    for (const p of c.puts) {
+      const q = this.put(p.k, site.wx(p.x, p.z), site.wz(p.x, p.z), p.yaw + n.yaw, { ...p, air: p.air || (p.y > 3 && p.air !== false), src: p });
+      q.keep = !p.group;
+    }
+    this.sights();
+    yield;
+    if (how.path) this.paving();
+    yield;
+    if (n.way) this.along();
+    this.bound();
+    yield;
+    this.banks();
+    yield;
+    this.kerbs();
+    this.litter();
+    yield;
+    this.greens();
+    this.above();
+    for (const f of n.far || []) {
+      const R0 = this.R(90 + f[0]);
+      const e = this.choose('spire', R0);
+      if (e)
+        this.put(e, f[0], f[1], R0.rnd(TAU), {
+          s: f[2] * R0.of(e.s),
+          roll: R0.rnd(-0.07, 0.07),
+          lean: R0.rnd(-0.05, 0.05),
+          role: 'spire',
+          y: -2,
+          abs: true,
+          src: 'far',
+        });
+    }
+    // New ground carries the marks of the pilot. Run last, outside the
+    // placement streams. Old tiles and already-offered bearings stay as cut.
+    if (n.detail === 1) Waymarks.dress(this);
+  }
+  // Decoration in absolute world space. Even a mesh normally used as a
+  // solid wall must leave the shoreline, route checks and contact shade alone.
+  trim(m, x, y, z, yaw, s, opts = {}) {
+    if (!MESH_BOX[m]) return;
+    const k = this.c.kitted.all[m] || KIT.entry({ m });
+    return this.put({ ...k, shadow: false }, x, z, yaw, {
+      s, y, role: 'way', src: 'waymark', ...opts, air: true, abs: true, solid: false,
+    });
+  }
+  // Flames are stored in room space with their height measured off the floor.
+  wick(x, y, z, cold, size = 0.145) {
+    const { site, n } = this, dx = x - n.x, dz = z - n.z, floor = this.lat.at(x, z);
+    if (Number.isFinite(floor))
+      this.c.flame(dx * site.cos - dz * site.sin, y - floor, dx * site.sin + dz * site.cos, size, { cold });
+  }
+  // a pair of lights just inside the way on
+  lampsAt(e) {
+    const c = this.c,
+      k = c.entry('lamp');
+    if (!k) return;
+    const s = c.R0.of(k.s),
+      gap = e.w + 0.35 + k.r * s,
+      at = this.site.kind === 1 ? -1.2 : 0.8,
+      u = sin(e.yaw),
+      v = cos(e.yaw),
+      px = u * (c.r + at - 1.6),
+      pz = v * (c.r + at - 1.6);
+    for (const q of [-1, 1]) c.place(k.m, px + v * q * gap, pz - u * q * gap, { s, yaw: e.yaw + PI - q * 0.35, sink: c.R0.of(k.sink), role: 'lamp' });
+  }
+  // from the way in: the subject, the way on, the other ways
+  sights() {
+    const { c, site } = this;
+    if (!this.n.r) return;
+    const W = (x, z) => [site.wx(x, z), site.wz(x, z)],
+      a = W(c.in.x, c.in.z);
+    if (c.focused) this.sight.push([...a, ...W(c.focused.x, c.focused.z), 0.9]);
+    for (const e of c.exits) if (!e.in) this.sight.push([...a, ...W(e.x, e.z), e.main ? 1.1 : 0.5]);
+    if (c.focused && c.out) this.sight.push([...W(c.focused.x, c.focused.z), ...W(c.out.x, c.out.z), 0.8]);
+  }
+
+  // ───── paving
+  slab(x, z, yaw, R0, keep) {
+    const l = this.entries('path');
+    if (!l.length || R0.next() > keep || !this.lat.mine(x, z)) return;
+    const D = this.lat.dist(x, z);
+    if (D > 0.2 || !this.empty(x, z, 0.1, 0)) return;
+    const e = R0.weigh(l, q => q.weight),
+      h = this.lat.at(x, z);
+    this.put(e, x, z, yaw + R0.rnd(-0.06, 0.06) + (R0.chance(0.5) ? PI : 0), {
+      s: R0.of(e.s),
+      y: (e.lift === undefined ? -0.045 : e.lift) + R0.rnd(-0.02, 0.02) - (h < 0.05 ? 0.05 : 0),
+      lean: R0.rnd(-0.05, 0.05),
+      roll: R0.rnd(-0.05, 0.05),
+      role: 'path',
+      flat: true,
+    });
+  }
+  // rows of stones along a line of points, in broken bond, with whole patches missing
+  course(pts, w, R0, worn) {
+    const l = this.entries('path');
+    if (!l.length) return;
+    const pw = l[0].w * 0.98,
+      pd = l[0].d * 1.02;
+    let go = 0,
+      row = 0,
+      at = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i][0] - pts[i - 1][0],
+        dz = pts[i][1] - pts[i - 1][1],
+        L = hypot(dx, dz) || 1e-6,
+        u = dx / L,
+        v = dz / L,
+        yaw = atan2(u, v);
+      while (at <= go + L) {
+        const t = at - go,
+          x = pts[i - 1][0] + u * t,
+          z = pts[i - 1][1] + v * t,
+          N = Math.ceil(w / pw);
+        for (let k = -N; k <= N; k++) {
+          const o = (k + (row & 1 ? 0.5 : 0)) * pw + R0.rnd(-0.05, 0.05);
+          if (abs(o) > w) continue;
+          const px = x + v * o,
+            pz = z - u * o,
+            wear = 0.5 + 0.9 * gnoise(px * 0.21 + 40, pz * 0.21) + 0.25 * gnoise(px * 0.8, pz * 0.8);
+          this.slab(px, pz, yaw, R0, 1 - worn - smooth(0.45, 0.95, wear) * 0.85 - (abs(o) / w) * 0.18);
+        }
+        at += pd;
+        row++;
+      }
+      go += L;
+    }
+  }
+  rounds(x, z, r0, r1, R0, worn) {
+    const l = this.entries('path');
+    if (!l.length) return;
+    const pw = l[0].w * 1.03,
+      pd = l[0].d * 1.08;
+    let ring = 0;
+    for (let r = r0; r <= r1; r += pd, ring++) {
+      const N = r < 0.3 ? 1 : max(3, Math.round((TAU * r) / pw));
+      for (let i = 0; i < N; i++) {
+        const a = ((i + (ring & 1 ? 0.5 : 0)) / N) * TAU,
+          px = x + sin(a) * r,
+          pz = z + cos(a) * r,
+          wear = 0.5 + 0.9 * gnoise(px * 0.21 + 40, pz * 0.21);
+        this.slab(px, pz, a, R0, 1 - worn - smooth(0.5, 1, wear) * 0.7 - smooth(0.55, 1, (r - r0) / max(0.1, r1 - r0)) * 0.45);
+      }
+    }
+  }
+  paving() {
+    const { c, site, n } = this,
+      R0 = this.R(1);
+    if (!this.entries('path').length) return;
+    if (n.way) {
+      const w = n.way.w;
+      this.course(Realm.line(n), w - 0.25, R0, 0.08);
+    }
+    for (const o of n.doors)
+      this.course(
+        [
+          [o.x - o.ux * 2, o.z - o.uz * 2],
+          [o.ex, o.ez],
+        ],
+        o.w - 0.25,
+        R0,
+        0.1,
+      );
+    if (!n.r) return;
+    const W = (x, z) => [site.wx(x, z), site.wz(x, z)];
+    if (c.paves.length)
+      for (const p of c.paves) {
+        if (p.t === 0) this.course([W(p.x1, p.z1), W(p.x2, p.z2)], p.w, R0, 0.06);
+        else this.rounds(...W(p.x, p.z), p.r0, p.r1, R0, 0.05);
+      }
+    else {
+      // round the subject, and a worn road past it
+      const f = c.focused;
+      if (f) this.rounds(...W(f.x, f.z), f.r + 0.5, f.r + 0.5 + min(3.4, c.r * 0.28), R0, 0.05);
+      const from = c.in,
+        to = c.out || (f ? null : c.exits.find(e => !e.in));
+      const bend = (a, b) => {
+        // a curve that leaves the subject to one side
+        const pts = [];
+        let mx = (a[0] + b[0]) / 2,
+          mz = (a[1] + b[1]) / 2;
+        if (f) {
+          const dx = mx - f.x,
+            dz = mz - f.z,
+            l = hypot(dx, dz) || 1,
+            need = f.r + 2.2;
+          if (l < need) {
+            mx = f.x + (dx / l) * need * 1.5;
+            mz = f.z + (dz / l) * need * 1.5;
+          }
+        }
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10,
+            k = 1 - t;
+          pts.push(W(k * k * a[0] + 2 * k * t * mx + t * t * b[0], k * k * a[1] + 2 * k * t * mz + t * t * b[1]));
+        }
+        return pts;
+      };
+      if (to) this.course(bend([from.x, from.z], [to.x, to.z]), 1.5, R0, 0.16);
+      else if (f) this.course([W(from.x, from.z), W(f.x, f.z)], 1.4, R0, 0.16);
+      for (const e of c.exits) if (!e.in && e !== to) this.course([W(e.x, e.z), W(e.x * 0.45, e.z * 0.45)], 1.1, R0, 0.3);
+    }
+  }
+
+  // ───── the way that leads here
+  along() {
+    const { site, n, how } = this,
+      R0 = this.R(2),
+      W = site.realm.def.way || {},
+      step = W.lamps === undefined ? 8.5 : W.lamps,
+      L = site.wayLen,
+      at = t => {
+        const p = roadAt(site, t);
+        return [p.x, p.z, p.yaw];
+      },
+      dress = this.road ? { ...how, ...this.road.dress } : how;
+    if (this.road) {
+      for (const { m, x, z, opts } of this.road.puts) {
+        if (!this.lat.mine(x, z) || this.cleared(x, z) || !MESH_BOX[m]) continue;
+        const k = this.c.kitted.all[m] || KIT.entry({ m }),
+          e = opts.foot ? { ...k, r: opts.foot } : k, // an arch occupies only a foot on the ground
+          r = e.r * (opts.s || 1);
+        if (!opts.air && !this.empty(x, z, r * 0.45)) continue;
+        const h = this.lat.at(x, z);
+        if (!Number.isFinite(h)) continue;
+        this.put(e, x, z, opts.yaw || 0, {
+          role: 'way',
+          ...opts,
+          y: (opts.y || 0) + (opts.air ? h - n.y : 0),
+          src: this.road.def.id,
+        });
+      }
+    }
+    if (dress.lamp && step && this.entries('lamp').length) {
+      const both = R0.chance(0.5);
+      let side = R0.chance(0.5) ? 1 : -1;
+      const e = this.choose('lamp', R0);
+      for (let t = 6.5 + R0.rnd(0, 2); t < L - 3; t += step * R0.rnd(0.85, 1.15)) {
+        for (const q of both ? [-1, 1] : [side]) {
+          const s = R0.of(e.s),
+            tt = t + (both && q > 0 ? 0.8 : 0),
+            [x, z, yaw] = at(tt),
+            o = n.way.w + 0.25 + e.r * s,
+            px = x + cos(yaw) * o * q,
+            pz = z - sin(yaw) * o * q;
+          if (!this.lat.mine(px, pz) || !this.empty(px, pz, e.r * s, 0.4)) continue;
+          // now and then one has fallen
+          if (e.falls && R0.chance(e.falls))
+            this.put(e, px + cos(yaw) * q * 0.8, pz - sin(yaw) * q * 0.8, yaw - (q * PI) / 2 + 0.3, {
+              s,
+              lean: 1.42,
+              y: 0.12,
+              role: 'lamp',
+              flames: false,
+            });
+          else this.stand(e, px, pz, yaw - (q * PI) / 2 + R0.rnd(-0.14, 0.14), R0, { s, role: 'lamp' });
+        }
+        side = -side;
+      }
+    }
+    // things that span the way
+    const over = this.entries('over');
+    if (dress.over && over.length) {
+      let t = R0.rnd(9, 14);
+      while (t < L - 6) {
+        const e = this.choose('over', R0),
+          [x, z, yaw] = at(t),
+          s = e.span ? max(e.s[0], (n.way.w + 0.4) / e.span) * R0.rnd(1, 1.08) : R0.of(e.s);
+        if (this.lat.mine(x, z)) this.put(e, x, z, yaw, { s, sink: R0.of(e.sink), role: 'over' });
+        t += (e.gap || 11) * R0.rnd(0.85, 1.4);
+      }
+    }
+  }
+
+  // ───── the outline: walls in groups of two to four that lean on each other, biggest at the turns, then a gap where the cliff shows
+  bound() {
+    const { lat, site, how } = this,
+      l = this.entries('wall');
+    if (!l.length || !how.wall) return;
+    const R0 = this.R(3),
+      T = site.T,
+      at = T.wall.at === undefined ? lerp(T.bank.w[0], T.bank.w[1], 0.4) : T.wall.at,
+      cover = (T.wall.cover === undefined ? 0.62 : T.wall.cover) * min(1, how.wall),
+      W = e => (e.w * (e.s[0] + e.s[1])) / 2,
+      big = max(...l.map(W));
+    for (const line of contour(lat, at)) {
+      const len = line[line.length - 1][4],
+        P = s => line[clamp(Math.round((s / len) * (line.length - 1)), 0, line.length - 1)];
+      let s = R0.rnd(0, 3),
+        left = 0,
+        lead = false;
+      while (s < len - 0.8) {
+        const p = P(s),
+          q = P(min(len, s + 3)),
+          b = P(max(0, s - 3)),
+          turn = abs(wrapA(atan2(q[2], q[3]) - atan2(b[2], b[3])));
+        if (left <= 0) {
+          // how far to the next group: nothing at all where a street wants to be closed
+          if (cover < 0.99) s += (R0.rnd(3.5, 9) * (1 - cover)) / max(0.15, cover) + (lead ? 0 : 0.01);
+          left = R0.int(2, 4);
+          lead = true;
+          if (cover < 0.99) continue;
+        }
+        const density = this.density('wall', p[0], p[1]);
+        if (lat.sample(lat.O, p[0], p[1], 1) > 0.55 || !density || (density < how.wall && !R0.chance(density / how.wall))) {
+          s += 1.2;
+          left = 0;
+          continue;
+        }
+        // the first of a group is a large one, and so is any at a corner
+        const e = this.choose('wall', R0, w => (lead || turn > 0.5 ? W(w) > big * 0.6 : true)),
+          k = R0.of(e.s) * (lead ? 1.08 : R0.rnd(0.72, 1)),
+          w = e.w * k,
+          c = P(min(len, s + w * 0.42)),
+          out = (lead ? R0.rnd(0.3, 1.1) : R0.rnd(-0.5, 0.5)) + e.d * k * 0.25,
+          x = c[0] + c[2] * out,
+          z = c[1] + c[3] * out,
+          inward = atan2(-c[2], -c[3]);
+        if (lat.mine(x, z) && lat.dist(x, z) > e.d * k * 0.35 + 0.4 && this.empty(x, z, min(e.r, w * 0.3) * k * 0.5, 0) && !this.cleared(x, z)) {
+          const yaw = e.yaw === 'any' ? R0.rnd(TAU) : inward + (typeof e.yaw === 'number' ? (e.yaw * PI) / 180 : 0) + R0.rnd(-0.16, 0.16);
+          this.stand(e, x, z, yaw, R0, { s: k, role: 'wall' });
+          s += w * R0.rnd(0.6, 0.82);
+          left--;
+          lead = false;
+        } else s += 0.9;
+      }
+    }
+  }
+
+  // ───── the bank: one big, two middling, some small, then nothing for a while
+  banks() {
+    const { lat, how, site } = this,
+      l = this.entries('bank');
+    if (!l.length || !how.bank) return;
+    const R0 = this.R(4),
+      sizes = l.map(e => e.h * (e.s[0] + e.s[1]) * 0.5).sort((a, b) => a - b),
+      tall = sizes[Math.floor(sizes.length * 0.6)],
+      low = sizes[Math.floor(sizes.length * 0.35)],
+      H = e => e.h * (e.s[0] + e.s[1]) * 0.5,
+      B = site.T.bank.w;
+    const one = (e, x, z, k) => {
+      if (!e) return null;
+      const s = R0.of(e.s) * k,
+        r = e.r * s,
+        D = lat.dist(x, z);
+      if (D < r * 0.55 + 0.15 || !lat.mine(x, z) || !this.empty(x, z, r * 0.6) || this.blocksView(x, z, r, e.h * s) || this.cleared(x, z))
+        return null;
+      return this.stand(e, x, z, R0.rnd(TAU), R0, { s, role: 'bank' });
+    };
+    for (const line of contour(lat, B[0] * 0.55)) {
+      const len = line[line.length - 1][4];
+      let s = R0.rnd(0, 4);
+      while (s < len) {
+        const p = line[clamp(Math.round((s / len) * (line.length - 1)), 0, line.length - 1)],
+          out = R0.rnd(0.2, B[0] * 0.55),
+          x = p[0] + p[2] * out,
+          z = p[1] + p[3] * out,
+          a0 = atan2(p[2], p[3]);
+        const a = this.choose('bank', R0, e => H(e) >= tall),
+          rate = this.density('bank', x, z),
+          big = rate && one(a, x, z, 1);
+        if (big) {
+          const r = a.r * big.s;
+          for (let i = R0.int(1, 2); i > 0; i--) {
+            const e = this.choose('bank', R0, e => H(e) >= low),
+              q = a0 + (i % 2 ? 1 : -1) * R0.rnd(0.9, 1.9);
+            one(e, x + sin(q) * (r + e.r * 0.45), z + cos(q) * (r + e.r * 0.45), R0.rnd(0.5, 0.75));
+          }
+          for (let i = R0.int(2, 4); i > 0; i--) {
+            const e = this.choose('bank', R0, e => H(e) <= max(low, 0.8)),
+              q = a0 + PI + R0.rnd(-1.7, 1.7),
+              d = r + e.r * R0.rnd(0.4, 1.5);
+            one(e, x + sin(q) * d, z + cos(q) * d, R0.rnd(0.45, 0.9));
+          }
+        }
+        s += (big ? R0.rnd(5, 10.5) : 1.6) / max(0.25, rate);
+      }
+    }
+  }
+
+  // ───── the seam between floor and bank
+  kerbs() {
+    const { lat, how } = this,
+      l = this.c.kitted.role.edge || [],
+      R0 = this.R(5);
+    if (!l.length || !how.edge) return;
+    for (const line of contour(lat, 0.35)) {
+      const len = line[line.length - 1][4];
+      let s = 0;
+      while (s < len) {
+        const p = line[clamp(Math.round((s / len) * (line.length - 1)), 0, line.length - 1)],
+          here = gnoise(p[0] * 0.19 - 8, p[1] * 0.19 + 50),
+          e = this.choose('edge', R0),
+          k = R0.of(e.s);
+        const rate = this.density('edge', p[0], p[1]);
+        if (rate && here > 0.02 && lat.mine(p[0], p[1]) && this.empty(p[0], p[1], e.r * k * 0.6) && !this.cleared(p[0], p[1])) {
+          const o = R0.rnd(-0.15, 0.5);
+          this.stand(e, p[0] + p[2] * o, p[1] + p[3] * o, e.yaw === 'any' ? R0.rnd(TAU) : atan2(-p[2], -p[3]) + R0.rnd(-0.3, 0.3), R0, {
+            s: k,
+            role: 'edge',
+          });
+          s += (e.w * k * R0.rnd(0.9, 1.5)) / max(0.2, rate);
+        } else s += 0.8;
+      }
+    }
+  }
+  // flat litter gathers in drifts near the edges; small lights gather at the feet of things that matter
+  litter() {
+    const { lat, how, c, site, n } = this,
+      R0 = this.R(6),
+      all = this.entries('floor'),
+      dull = all.filter(e => !e.flames),
+      lit = all.filter(e => e.flames);
+    if (how.floor && dull.length) {
+      const b = n.box;
+      for (let z = b[1]; z < b[3]; z += 1.7)
+        for (let x = b[0]; x < b[2]; x += 1.7) {
+          const px = x + R0.rnd(-0.8, 0.8),
+            pz = z + R0.rnd(-0.8, 0.8),
+            v = R0.next(),
+            D = lat.dist(px, pz);
+          if (D > 1.6 || D < -5 || !lat.mine(px, pz)) continue;
+          const drift = gnoise(px * 0.16 + 90, pz * 0.16) + 0.4 * gnoise(px * 0.6, pz * 0.6 + 9),
+            rim = smooth(-4.5, -0.6, D);
+          if (v > how.floor * rim * smooth(0.05, 0.55, drift) * 0.95) continue;
+          const e = this.choose('floor', R0, q => !q.flames);
+          if (e && this.empty(px, pz, e.r * 0.5)) this.stand(e, px, pz, R0.rnd(TAU), R0, { role: 'floor', flat: true });
+        }
+    }
+    if (lit.length && n.r) {
+      const spots = [];
+      if (c.focused) for (let i = R0.int(2, 4); i > 0; i--) spots.push([c.focused.x, c.focused.z, c.focused.r + R0.rnd(0.35, 1)]);
+      if (c.out) for (let i = R0.int(1, 3); i > 0; i--) spots.push([c.out.x * 0.93, c.out.z * 0.93, c.out.w + R0.rnd(0.1, 0.7)]);
+      for (const p of c.puts) if (p.role === 'gate' && R0.chance(0.4)) spots.push([p.x, p.z, p.k.r * p.s + 0.35]);
+      for (const [x, z, r] of spots) {
+        const a = R0.rnd(TAU),
+          px = site.wx(x + sin(a) * r, z + cos(a) * r),
+          pz = site.wz(x + sin(a) * r, z + cos(a) * r),
+          e = R0.pick(lit);
+        if (lat.dist(px, pz) < 0.9 && !c.inWay(x + sin(a) * r, z + cos(a) * r, -0.9) && this.empty(px, pz, e.r * 0.4))
+          this.stand(e, px, pz, R0.rnd(TAU), R0, { role: 'floor', y: 0.02 });
+      }
+    }
+  }
+  // soft tall things in stands behind the bank; small life where the ground is just under water
+  greens() {
+    const { lat, how, n } = this,
+      b = n.box,
+      M = LOCK,
+      R0 = this.R(7),
+      g = this.c.kitted.role.grow || [],
+      s = this.c.kitted.role.shore || [];
+    if (g.length && how.grow)
+      for (let z = b[1] - M; z < b[3] + M; z += 2.6)
+        for (let x = b[0] - M; x < b[2] + M; x += 2.6) {
+          const px = x + R0.rnd(-1.2, 1.2),
+            pz = z + R0.rnd(-1.2, 1.2),
+            v = R0.next(),
+            D = lat.dist(px, pz);
+          if (D < 1.9 || D > M - 0.5 || !lat.mine(px, pz)) continue;
+          const stand = gnoise(px * 0.085 + 200, pz * 0.085) + 0.25 * gnoise(px * 0.4, pz * 0.4);
+          if (v > smooth(0.08, 0.45, stand) * 0.75 * this.density('grow', px, pz) || lat.at(px, pz) < -1.4) continue;
+          const e = this.choose('grow', R0);
+          if (!this.blocksView(px, pz, e.r * 0.5, 9) && this.empty(px, pz, 0.3) && !this.cleared(px, pz))
+            this.stand(e, px, pz, R0.rnd(TAU), R0, { role: 'grow', flat: true });
+        }
+    if (s.length && how.shore)
+      for (let z = b[1] - 6; z < b[3] + 6; z += 1.5)
+        for (let x = b[0] - 6; x < b[2] + 6; x += 1.5) {
+          const px = x + R0.rnd(-0.7, 0.7),
+            pz = z + R0.rnd(-0.7, 0.7),
+            v = R0.next(),
+            D = lat.dist(px, pz);
+          if (D < 0.35 || D > 6.5 || !lat.mine(px, pz)) continue;
+          const y = lat.at(px, pz);
+          if (y > 0.12 || y < -0.75) continue;
+          const bed = gnoise(px * 0.2 + 300, pz * 0.2) + 0.3 * gnoise(px * 0.7, pz * 0.7);
+          if (v > smooth(0.0, 0.5, bed) * 0.62 * how.shore) continue;
+          const e = this.choose('shore', R0);
+          if (e && this.empty(px, pz, e.r * 0.45)) this.stand(e, px, pz, R0.rnd(TAU), R0, { role: 'shore' });
+        }
+  }
+  // what hangs from the sea
+  above() {
+    const { c, site, n, how } = this,
+      l = this.c.kitted.role.hang || [],
+      R0 = this.R(8);
+    if (!l.length || !how.hang || !n.r) return;
+    for (let i = 0; i < 2; i++) {
+      if (!R0.chance(0.55 * how.hang)) continue;
+      const e = this.choose('hang', R0),
+        a = R0.rnd(TAU),
+        d = n.r * R0.rnd(0.4, 1.7),
+        y = R0.of(e.y || [22, 38]);
+      this.put(e, site.wx(sin(a) * d, cos(a) * d), site.wz(sin(a) * d, cos(a) * d), R0.rnd(TAU), {
+        s: R0.of(e.s),
+        lean: R0.rnd(-0.06, 0.06),
+        roll: R0.rnd(-0.12, 0.12),
+        y,
+        air: true,
+        role: 'hang',
+      });
+    }
+  }
+}
+</script>
+<script data-js="js/gen/ground.js">
+// ───────────────────────── ground: what the land does at any point of a decided node ─────────────────────────
+// A Site is a node together with what its room's build() asked for. Its land is a pure function of its own record,
+// and where sites meet the older one always wins (lockAt), so nothing already built can move.
+const TERRAIN = {
+  level: [-0.1, 5],
+  floor: { amp: 0.12, freq: 0.12, wet: 0.35 },
+  bank: { w: [3, 6], drop: 0.55 },
+  wall: { h: [6, 14], steep: 0.9, rough: 0.6 },
+  open: 0.35,
+  mat: 'sand',
+  rock: 'stone',
+  tint: { floor: ['#343a37', '#6a6f64'], wet: '#232c28', rock: ['#2c3533', '#5b6661'], growth: '#27392c' },
+};
+const DEEP = -2.3; // the floor of the black water on open sides
+let gD = 0, // signed distance to walkable ground, negative inside
+  gF = 0, // floor height
+  gO = 0, // 1 where the side is open, 0 where it is walled
+  gB = 0; // the level of the country here, whatever steps and pools the room cut into it
+
+const smin = (a, b, k) => {
+  const h = max(k - abs(a - b), 0) / k;
+  return min(a, b) - h * h * k * 0.25;
+};
+// signed distance to a box with rounded corners
+const boxD = (x, z, w, d, r) => {
+  const a = abs(x) - w + r,
+    b = abs(z) - d + r;
+  return sqrt(max(a, 0) ** 2 + max(b, 0) ** 2) + min(max(a, b), 0) - r;
+};
+const segD = (x, z, x1, z1, x2, z2) => {
+  const bx = x2 - x1,
+    bz = z2 - z1,
+    t = sat(((x - x1) * bx + (z - z1) * bz) / (bx * bx + bz * bz || 1));
+  return hypot(x - x1 - bx * t, z - z1 - bz * t);
+};
+
+// height v seen as shelves s metres apart, shifted by k of a shelf
+const shelfAt = (v, s, k) => {
+  const q = v / s + k,
+    f = Math.floor(q);
+  return max(0, (f + smooth(0.45, 0.95, q - f) - k) * s);
+};
+
+class Site {
+  constructor(realm, n) {
+    this.n = n;
+    this.current = realm.current || (realm.current = new Current(realm));
+    this.realm = realm;
+    const D = realm.def.terrain || {},
+      T = (this.T = {});
+    for (const k in TERRAIN)
+      T[k] = TERRAIN[k] && TERRAIN[k].constructor === Object ? { ...TERRAIN[k], ...D[k] } : D[k] === undefined ? TERRAIN[k] : D[k];
+    this.def = (n.tpl && Rooms.defs[n.tpl]) || {};
+    this.cos = cos(n.yaw);
+    this.sin = sin(n.yaw);
+    const c = (this.c = new RoomCtx(realm, n));
+    if (n.r && this.def.build)
+      try {
+        this.def.build(c);
+      } catch (e) {
+        c.warn.push('build failed: ' + ((e && e.message) || e));
+      }
+    this.shape(c);
+    this.sides(c);
+    if (n.way) this.line(Realm.line(n), n.way);
+    this.tune = [gmix(n.seed, 5) % 977, gmix(n.seed, 6) % 977];
+  }
+  // room space to world
+  wx(x, z) {
+    return this.n.x + x * this.cos + z * this.sin;
+  }
+  wz(x, z) {
+    return this.n.z - x * this.sin + z * this.cos;
+  }
+  shape(c) {
+    const n = this.n,
+      r = n.r;
+    this.kind = { blob: 1, round: 2, oval: 3, court: 4, long: 5, none: 0 }[this.def.outline || 'blob'];
+    this.r = r;
+    this.o1 = c.R0.rnd(TAU);
+    this.o2 = c.R0.rnd(TAU);
+    this.wide = c.R0.chance(0.5);
+    // The grade and rotated shapes do not change between samples.
+    if (n.rise && c.out) {
+      this.riseX = sin(c.out.yaw) - sin(c.in.yaw);
+      this.riseZ = cos(c.out.yaw) - cos(c.in.yaw);
+      this.riseL = hypot(this.riseX, this.riseZ) || 1;
+    }
+    this.shapes = c.shapes.map(q => q[0] === 1 ? [...q, cos(q[5]), sin(q[5])] : q);
+    this.floors = c.floors.map(q => q.t === 1 ? { ...q, co: cos(q.yaw), si: sin(q.yaw) } : q);
+    // the straight run from each way out in towards the floor
+    this.lanes = c.exits.map(e => {
+      const s = sin(e.yaw),
+        k = cos(e.yaw);
+      let tx = s * r * 0.35,
+        tz = k * r * 0.35;
+      if (this.kind === 0 && c.shapes.length) {
+        let best = 1e9;
+        for (const q of c.shapes)
+          if (q[0] < 2) {
+            const d = hypot(q[1] - e.x, q[2] - e.z);
+            if (d < best) {
+              best = d;
+              tx = q[1];
+              tz = q[2];
+            }
+          }
+      }
+      // A lane can only affect the smooth union within 1.4 m of the
+      // current distance, or the grade within 3.6 m of its mouth.
+      const pad = e.w + 1.41;
+      return {
+        x: e.x, z: e.z, tx, tz, w: e.w, y: e.y,
+        x0: min(e.x, tx) - pad, z0: min(e.z, tz) - pad,
+        x1: max(e.x, tx) + pad, z1: max(e.z, tz) + pad,
+        reach2: (e.w + 3.61) ** 2,
+      };
+    });
+  }
+  // which way the room is open to the water, from the region's share, the room's wishes and where the ways lie
+  sides(c) {
+    const N = 48,
+      a = (this.openRing = new Float32Array(N + 1)),
+      share = this.n.kind === 'vista' ? max(this.T.open, 0.5) : this.T.open,
+      R0 = new Chance(gmix(this.n.seed, 21)),
+      v = [],
+      p = R0.rnd(100);
+    for (let i = 0; i < N; i++) {
+      const t = (i / N) * TAU;
+      v.push(gnoise(p + sin(t) * 1.15, 40 + cos(t) * 1.15) + (this.n.kind === 'vista' ? 0.55 * cos(t - (c.out ? c.out.yaw + 0.9 : 0)) : 0));
+    }
+    const sorted = v.slice().sort((x, y) => y - x),
+      th = share <= 0 ? 9 : share >= 1 ? -9 : sorted[Math.floor(share * N)];
+    for (let i = 0; i < N; i++) a[i] = smooth(th - 0.14, th + 0.14, v[i]);
+    for (const [yaw, w, k] of c.opens)
+      for (let i = 0; i < N; i++) {
+        const d = abs(wrapA((i / N) * TAU - yaw));
+        a[i] = lerp(a[i], k, 1 - smooth(w * 0.5, w * 0.5 + 0.35, d));
+      }
+    a[N] = a[0];
+  }
+  line(p, w) {
+    const N = p.length,
+      a = (this.way = new Float64Array(N * 3));
+    let s = 0;
+    for (let i = 0; i < N; i++) {
+      if (i) s += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+      a[i * 3] = p[i][0];
+      a[i * 3 + 1] = p[i][1];
+      a[i * 3 + 2] = s;
+    }
+    this.wayLen = s;
+    this.w = w;
+    const road = w.tpl && Rooms.defs[w.tpl];
+    if (road && road.kind === 'way') this.road = new WayCtx(this, road);
+    // which side of the way is open: slow changes along it, seldom both
+    const R0 = new Chance(gmix(this.n.seed, 22));
+    this.wayOpen = [R0.rnd(100), this.n.kind === 'end' ? -9 : (this.realm.def.way && this.realm.def.way.open) || this.T.open];
+  }
+  outline(x, z, d = hypot(x, z)) {
+    const r = this.r;
+    if (this.kind === 2) return d - r;
+    if (this.kind === 1) {
+      const s = d > 1e-6 ? x / d : 0,
+        k = d > 1e-6 ? z / d : 1;
+      return (d - r * (0.87 + 0.17 * gnoise(this.o1 + s * 1.3, this.o2 + k * 1.3))) * 0.93;
+    }
+    if (this.kind === 3) {
+      const a = this.wide ? r * 0.98 : r * 0.72,
+        b = this.wide ? r * 0.72 : r * 0.98,
+        q = hypot(x / a, z / b);
+      return (q - 1) * min(a, b) * 0.95;
+    }
+    if (this.kind === 4) return this.wide ? boxD(x, z, r * 0.84, r * 0.56, 1.2) : boxD(x, z, r * 0.6, r * 0.82, 1.2);
+    if (this.kind === 5) return segD(x, z, 0, -r * 0.56, 0, r * 0.56) - r * 0.42;
+    return 1e3;
+  }
+  // distance to the room's own floor (room space)
+  roomD(x, z, radius = hypot(x, z)) {
+    let d = this.outline(x, z, radius);
+    const S = this.shapes;
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
+      if (s[0] === 0) d = smin(d, hypot(x - s[1], z - s[2]) - s[3], 1.2);
+      else if (s[0] === 1) {
+        const a = s[6],
+          b = s[7],
+          px = x - s[1],
+          pz = z - s[2];
+        d = smin(d, boxD(px * a - pz * b, px * b + pz * a, s[3], s[4], 0.5), 0.8);
+      } else if (s[0] === 2) d = smin(d, segD(x, z, s[1], s[2], s[3], s[4]) - s[5], 1);
+    }
+    const L = this.lanes;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      if (x < l.x0 - d || z < l.z0 - d || x > l.x1 + d || z > l.z1 + d) continue;
+      d = smin(d, segD(x, z, l.x, l.z, l.tx, l.tz) - l.w, 1.4);
+    }
+    for (let i = 0; i < S.length; i++) if (S[i][0] === 3) d = max(d, S[i][3] - hypot(x - S[i][1], z - S[i][2]));
+    return max(d, radius - this.r - 0.3);
+  }
+  // floor height above the room's own level (room space)
+  roomF(x, z) {
+    const n = this.n;
+    let f = this.riseL ? n.rise * smooth(-0.62, 0.62, (x * this.riseX + z * this.riseZ) / this.riseL / this.r) : 0;
+    for (const q of this.floors) {
+      let d,
+        h = q.h;
+      if (q.t === 0) d = hypot(x - q.x, z - q.z) - q.r;
+      else if (q.t === 1) {
+        const a = q.co,
+          b = q.si,
+          px = x - q.x,
+          pz = z - q.z;
+        d = boxD(px * a - pz * b, px * b + pz * a, q.w, q.d, 0.4);
+      } else {
+        const bx = q.x2 - q.x1,
+          bz = q.z2 - q.z1,
+          t = sat(((x - q.x1) * bx + (z - q.z1) * bz) / (bx * bx + bz * bz || 1));
+        d = hypot(x - q.x1 - bx * t, z - q.z1 - bz * t) - q.w;
+        h = lerp(q.h1, q.h2, t);
+      }
+      // A high tide pool may dry up inland. Never dig a sheer pit to reach sea level.
+      if (q.abs) h = max(h - n.y, -min(0.85, q.soft * 0.38));
+      const soft = q.sheer ? q.soft : max(q.soft, abs(h - f) * 2.3);
+      if (d < soft) f = lerp(f, h, 1 - smooth(0, soft, d));
+    }
+    // level with each way where it joins
+    const L = this.lanes;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i], dx = x - l.x, dz = z - l.z;
+      if (dx * dx + dz * dz > l.reach2) continue;
+      const d = hypot(dx, dz) - l.w;
+      if (d < 3.6) f = lerp(f, l.y, 1 - smooth(0.3, 3.6, d));
+    }
+    return f;
+  }
+
+  // sets gD, gF, gO for a point in the world
+  walk(x, z, band) {
+    // Beyond 5.1 m from the nearest feature the blend weight is below
+    // 0.004 and both smooth unions have ended.
+    const n = this.n, blend = 5.1;
+    // ways out
+    let dd = 1e3,
+      fd = 0;
+    for (let i = 0; i < n.doors.length; i++) {
+      const o = n.doors[i];
+      let d = segD(x, z, o.x, o.z, o.ex, o.ez) - o.w;
+      if (o.fork) d = smin(d, hypot(x - o.ax, z - o.az) - APRON + 0.5, 2);
+      if (d < dd) {
+        dd = d;
+        fd = o.y;
+      }
+    }
+    // the way in
+    let dw = 1e3,
+      fw = 0,
+      ow = 0;
+    if (this.way) {
+      const a = this.way,
+        N = band ? band.end : a.length / 3;
+      let best = 1e9,
+        bs = 0,
+        side = 0;
+      for (let i = band ? band.start : 1; i < N; i++) {
+        const x1 = a[i * 3 - 3],
+          z1 = a[i * 3 - 2],
+          bx = a[i * 3] - x1,
+          bz = a[i * 3 + 1] - z1,
+          px = x - x1,
+          pz = z - z1;
+        let t = (px * bx + pz * bz) / (bx * bx + bz * bz || 1);
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = px - bx * t,
+          ez = pz - bz * t,
+          e = ex * ex + ez * ez;
+        if (e < best) {
+          best = e;
+          bs = lerp(a[i * 3 - 1], a[i * 3 + 2], t);
+          side = px * bz - pz * bx;
+        }
+      }
+      const L = this.wayLen, ends = smooth(0, 6, bs) * smooth(0, 6, L - bs);
+      dw = sqrt(best) - this.w.w * (1 + 0.22 * gnoise(bs * 0.16 + this.wayOpen[0], side > 0 ? 3 : 9) * ends);
+      if (dw <= dd + blend) {
+        const q = sat((bs / L - 0.12) / 0.76);
+        fw = lerp(this.w.y0, this.w.y1, q * q * (3 - 2 * q));
+        ow = this.road && this.road.exposed ? 1 : smooth(-0.16, 0.16, gnoise(bs * 0.055 + this.wayOpen[0], side > 0 ? 20 : 60) + (this.wayOpen[1] - 0.5) * 1.1);
+      }
+    }
+    // The enclosing disc is a lower bound even when a room contains
+    // extra lanes, pools or holes.
+    let dr = 1e3, fr = 0, or = 0;
+    if (n.r) {
+      const dx = x - n.x, dz = z - n.z,
+        lx = dx * this.cos - dz * this.sin, lz = dx * this.sin + dz * this.cos,
+        radius = hypot(lx, lz), limit = min(dw, dd) + blend;
+      if (radius - n.r - 0.3 <= limit) {
+        dr = this.roomD(lx, lz, radius);
+        if (dr < 24 && dr <= limit) {
+          fr = n.y + this.roomF(lx, lz);
+          const a = ((atan2(lx, lz) / TAU + 1) % 1) * 48, i = Math.floor(a);
+          or = lerp(this.openRing[i], this.openRing[i + 1], a - i);
+        }
+      }
+    }
+    const D = smin(smin(dr, dd, 1.6), dw, 1.6), m = min(dr, dd, dw);
+    let wsum = 0, F = 0, O = 0, B = 0;
+    // whichever is nearest decides, softly
+    for (let i = 0; i < 3; i++) {
+      const d = i === 0 ? dr : i === 1 ? dd : dw;
+      if (d > 900 || d - m > blend) continue;
+      const w = d === m ? 1 : exp(-(d - m) * 1.1);
+      if (w < 0.004) continue;
+      wsum += w;
+      F += w * (i === 0 ? fr : i === 1 ? fd : fw);
+      B += w * (i === 0 ? n.y : i === 1 ? fd : fw);
+      O += w * (i === 0 ? or : i === 1 ? 0.3 : ow);
+    }
+    gD = D;
+    gF = wsum ? F / wsum : 0;
+    gB = wsum ? B / wsum : 0;
+    gO = wsum ? O / wsum : 0;
+  }
+
+  // height of the land; also leaves gD, gF, gO set
+  height(x, z, band) {
+    this.walk(x, z, band);
+    return this.land(x, z, gD, gF, gO, gB);
+  }
+  land(x, z, D, F, O, B) {
+    const T = this.T,
+      fl = T.floor,
+      n1 = gfbm(x * fl.freq, z * fl.freq, 3),
+      n2 = gnoise(x * 0.62, z * 0.62);
+    // underfoot: slow swells, small unevenness, and hollows that hold water where the floor is low
+    const sea = this.current;
+    sea.sample(x, z);
+    const scour = sea.swell * (0.22 * sea.shelf - 0.19 * sea.bed + 0.013 * sea.ripple);
+    // Keep the original relief at ramps and ledges. The low, wet channel carries
+    // further up the shore when it reaches the mouth of a gully.
+    let h = F + fl.amp * (n1 * 1.06 + n2 * 0.2) + scour * (1 - 0.8 * smooth(0, 0.85, abs(F - B)));
+    const low = (1 - smooth(0.08, 0.49, max(F, B))) * (1 - smooth(0.01, 0.46, abs(F - B)));
+    if (fl.wet > 0 && low > 0) {
+      const p = gnoise(x * 0.17 + 31, z * 0.21 - 7) + 0.35 * gnoise(x * 0.5 + 3, z * 0.5),
+        th = 0.72 - fl.wet * 1.25 - sea.bed * 0.36,
+        k = smooth(th, th + 0.58, p) * low;
+      h -= k * (max(h, 0) + 0.095);
+    }
+    if (D < -1.2) return h;
+    // over the edge: down to the bank
+    const drop = T.bank.drop * (0.75 + 0.7 * sat(0.5 + n2)),
+      bank = F - drop * smooth(-1.0, 1.5, D) + 0.35 * n1 * smooth(0, 3, D);
+    h = lerp(h, bank, smooth(-1.0, 1.2, D));
+    if (D < 0.4) return h;
+    const bw = lerp(T.bank.w[0], T.bank.w[1], sat(0.5 + 0.8 * gnoise(x * 0.09 + 60, z * 0.09))),
+      rough = T.wall.rough,
+      wob = D + rough * (gnoise(x * 0.23 + 9, z * 0.23) * 1.7 + gnoise(x * 0.7, z * 0.7 + 5) * 0.5);
+    // a walled side: cliffs of broken blocks, each with its own shelves
+    let hc = h;
+    if (T.wall.h[1] > 0 && O < 0.999) {
+      const Hw = lerp(T.wall.h[0], T.wall.h[1], sat(0.5 + 0.73 * gnoise(x * 0.05 - 20, z * 0.05 + 13) + sea.shelf * 0.7 - sea.bed * 0.18)),
+        run = Hw * (1.28 - T.wall.steep) + 1.4,
+        up = smooth(bw, bw + run, wob);
+      if (up > 0) {
+        gblocks(x * 0.36 + 0.35 * gnoise(x * 0.31, z * 0.31), z * 0.36 + 0.35 * gnoise(x * 0.31 + 40, z * 0.31));
+        const s = T.wall.shelf || 2.1,
+          v = Hw * up,
+          a = shelfAt(v, s, gcA),
+          b = gcE < 0.16 ? shelfAt(v, s, gcB) : a,
+          tilt = ((gcA - 0.5) * gcX + (gcB - 0.5) * gcZ) * 1.5,
+          k = smooth(0, 0.16, gcE);
+        hc =
+          h +
+          lerp(v, lerp((a + b) * 0.5, a, k) + tilt * rough * k, smooth(0, 0.12, up)) +
+          (gridge(x * 0.5, z * 0.5, 2) - 0.4) * 0.55 * rough * smooth(0, 0.3, up);
+      }
+    }
+    // an open side: the land lets go and black water begins
+    let ho = h;
+    if (O > 0.001) {
+      const s0 = bw * 0.5 + 0.4,
+        k = smooth(s0, s0 + 2.2 + max(0, F) * 0.8, wob);
+      ho = lerp(h, DEEP + 0.35 * n1, k);
+      if (F > 0 && k > 0 && k < 1) ho += F * 0.35 * (gridge(x * 0.3, z * 0.3, 2) - 0.4) * k * (1 - k) * 4;
+    }
+    return lerp(hc, ho, O);
+  }
+}
+
+// ───── the land of several sites together: older ones first, each fixed where it holds the ground
+// sites: those with a lower or equal id that could matter here, in order
+class Land {
+  constructor(sites) {
+    this.sites = sites;
+    this.D = 1e3;
+    this.F = 0;
+    this.O = 0;
+    this.by = -1; // index into sites of the one that fixes this point, or -1
+  }
+  // hd0 is the distance to the last site's outline when already known.
+  // During rasterization, band also rules out remote older sites and
+  // remote stretches of the last site's road. Off-grid queries omit it.
+  // Height, floor and walkable edge are all mixed with the same weights, so where an older piece holds the ground its walls hold too
+  at(x, z, hd0, band) {
+    let rem = 1,
+      h = 0,
+      D = 0,
+      bF = 0,
+      bO = 0,
+      by = -1;
+    const S = this.sites,
+      N = S.length,
+      M = LOCK + SOFT;
+    // Most cells have no older neighbour within the blending band.
+    if (band && band.first === N - 1) {
+      const s = S[N - 1],
+        e = s.height(x, z, band);
+      this.D = min(gD, 24);
+      this.F = gF;
+      this.O = gO;
+      this.by = 1 - lockAt(s.n, hd0, x, z) <= 1e-9 ? N - 1 : -1;
+      return e;
+    }
+    for (let i = band ? band.first : 0; i < N && rem > 0; i++) {
+      const s = S[i],
+        n = s.n,
+        b = n.box,
+        last = i === N - 1;
+      if (!last && (x < b[0] - M || z < b[1] - M || x > b[2] + M || z > b[3] + M)) continue;
+      const hd = last && hd0 !== undefined ? hd0 : hullD(n.hull, x, z),
+        m = lockAt(n, hd, x, z);
+      if (m <= 0 && !last) continue;
+      const e = s.base ? s.base(x, z) : s.height(x, z, last ? band : undefined),
+        w = last ? rem : rem * m;
+      h += w * e;
+      D += w * min(gD, 24);
+      bF += w * gF;
+      bO += w * gO;
+      // half of an older cliff is no floor either
+      if (last && rem < 1) D = max(D, abs(h - gF) - 0.6);
+      rem *= 1 - m;
+      if (rem <= 1e-9) {
+        by = i;
+        rem = 0;
+      }
+    }
+    this.D = D;
+    this.F = bF;
+    this.O = bO;
+    this.by = by;
+    return h;
+  }
+}
+const SILT = -0.3;
+</script>
+<script data-js="js/gen/heard.js">
+// ───────────────────────── what stands in a room can be heard: rope works, hulls knock, nets drip ─────────────────────────
+// mesh: [sound, how high up it is made, seconds of rest between, at least and at most]
+const HEARD = {
+  // the Shoal
+  ribA: ['shoalRibs', 5, 18, 50],
+  ribB: ['shoalRibs', 5, 18, 50],
+  ribC: ['shoalRibs', 2, 18, 50],
+  vertebra: ['shoalRibs', 2, 20, 60],
+  anchor: ['shoalChain', 2, 16, 48],
+  ship: ['shoalShip', 0, 26, 80],
+  anemone: ['shoalPolyps', 0.3, 7, 24],
+  tubes: ['shoalPolyps', 0.6, 7, 24],
+  fan: ['shoalPolyps', 0.6, 9, 30],
+  saint: ['shoalSaint', 2.2, 30, 90],
+  sho_bell: ['shoalDiver', 1.6, 12, 36],
+  sho_shell: ['shoalRibs', 1, 14, 40],
+  sho_orrery: ['shoalOrrery', 2, 9, 28],
+  sho_jelly: ['shoalJelly', 0.4, 10, 32],
+  sho_table: ['shoalPolyps', 1, 9, 30],
+  // the Drowned Parish
+  par_organ: ['parishOrgan', 3, 14, 44],
+  par_font: ['parishFont', 0.9, 7, 22],
+  par_tomb: ['parishSlab', 0.6, 20, 60],
+  par_rudder: ['parishTimber', 1, 22, 64],
   par_aloft: ['parishTether', 2, 14, 40],
   par_tether: ['parishTether', 0.8, 14, 40],
   par_net: ['parishNets', 1.4, 9, 30],
@@ -67630,6 +71114,7 @@ Object.assign(UI, {
           ],
         ]),
         F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
+        `<div class="row"><span>Test this phone<small>Under a minute. It ends with a text to copy and send.</small></span><button class="alt probe">Test</button></div>`,
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
         sl(['shake', 'Camera shake', '', 0, 1, 0.1]),
         F.pick([
@@ -67732,6 +71217,7 @@ Object.assign(UI, {
           }
         };
         lighting();
+        m.querySelector('.probe').addEventListener('click', () => Probe.open());
         const k01 = i => i.style.setProperty('--k', (i.value - i.min) / (i.max - i.min));
         m.querySelectorAll('input[type=range]').forEach(k01);
         m.addEventListener('input', e => {
@@ -72795,6 +76281,558 @@ Object.assign(Snd, {
   },
 });
 </script>
+<script data-js="js/sys/probe.js">
+// ───────────────────────── the phone's own word: ?probe in the address, or Settings → Picture → Test this phone ─────────────────────────
+// No browser on a phone tells what its graphics card is doing. So the page draws three heavy views, notes down every call one picture makes, and plays
+// that list many times over with one part left out at a time: what is missing from the clock is what the part costs. Then it swims for a few seconds as in
+// play and counts the late pictures. Nothing here runs in the game itself, and no descent is touched. docs/PERF.md explains the lines it writes.
+const Probe = {
+  on: /[?&]probe\b/.test(location.search),
+  // the parts of the main shader that uCut leaves out (FS_MAIN, PART)
+  PARTS: { shade: 1, caustic: 2, relief: 4, lamps: 8, fill: 16, flat: 64 },
+  t: { page: performance.now() },
+  first: {}, // program → [milliseconds its first draws held everything up, how many ways it was drawn]
+  mem: { tex: 0, buf: 0, rb: 0 },
+  size: new Map(),
+  line: [],
+  mark(k) {
+    this.t[k] = performance.now();
+  },
+  // ───── from the first call on: what is put on the card, and what the first draw of every program costs
+  hook() {
+    const g = gl,
+      P = WebGL2RenderingContext.prototype,
+      M = this.mem,
+      size = this.size,
+      F = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R16F]: 2, [g.RG16F]: 4, [g.R8]: 1, [g.RG8]: 2, [g.DEPTH_COMPONENT16]: 2, [g.R32F]: 4 },
+      bound = {},
+      own = (k, f) => (g[k] = f),
+      put = (o, kind, n) => {
+        const was = size.get(o);
+        if (was) M[was[0]] -= was[1];
+        size.set(o, [kind, n]);
+        M[kind] += n;
+      },
+      gone = o => {
+        const was = size.get(o);
+        if (was) M[was[0]] -= was[1];
+        size.delete(o);
+      };
+    own('bindTexture', (t, o) => ((bound[t] = o), P.bindTexture.call(g, t, o)));
+    own('bindBuffer', (t, o) => ((bound[t] = o), P.bindBuffer.call(g, t, o)));
+    own('bindRenderbuffer', (t, o) => ((bound[t] = o), P.bindRenderbuffer.call(g, t, o)));
+    own('bindVertexArray', o => ((bound[g.ELEMENT_ARRAY_BUFFER] = null), P.bindVertexArray.call(g, o)));
+    const tex = (t, l, f, w, h, d) => {
+      let n = 0;
+      for (let i = 0; i < l; i++) n += max(1, w >> i) * max(1, h >> i) * (t === g.TEXTURE_3D ? max(1, d >> i) : d);
+      put(bound[t], 'tex', n * (F[f] || 4) * (t === g.TEXTURE_CUBE_MAP ? 6 : 1));
+    };
+    own('texStorage2D', (t, l, f, w, h) => (tex(t, l, f, w, h, 1), P.texStorage2D.call(g, t, l, f, w, h)));
+    own('texStorage3D', (t, l, f, w, h, d) => (tex(t, l, f, w, h, d), P.texStorage3D.call(g, t, l, f, w, h, d)));
+    own('renderbufferStorage', (t, f, w, h) => (put(bound[t], 'rb', w * h * 4), P.renderbufferStorage.call(g, t, f, w, h)));
+    own('bufferData', (...a) => {
+      if (bound[a[0]]) put(bound[a[0]], 'buf', typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0);
+      return P.bufferData.apply(g, a);
+    });
+    for (const k of ['deleteTexture', 'deleteBuffer', 'deleteRenderbuffer']) own(k, o => (gone(o), P[k].call(g, o)));
+    // the first draw of a program for a kind of target makes the driver build it to order, there and then
+    const seen = new Set();
+    let blend = 0,
+      fb = null;
+    own('enable', c => (c === g.BLEND && (blend = 1), P.enable.call(g, c)));
+    own('disable', c => (c === g.BLEND && (blend = 0), P.disable.call(g, c)));
+    own('bindFramebuffer', (t, f) => ((fb = f), P.bindFramebuffer.call(g, t, f)));
+    this.DRAWS.forEach(k =>
+      own(k, (...a) => {
+        const p = Program.cur,
+          id = (p ? p.name : '?') + '|' + this.passOf(fb) + '|' + blend;
+        if (seen.has(id)) return P[k].apply(g, a);
+        seen.add(id);
+        g.getError();
+        const t = performance.now();
+        P[k].apply(g, a);
+        g.getError();
+        const f = (this.first[p ? p.name : '?'] ||= [0, 0]);
+        f[0] += performance.now() - t;
+        f[1]++;
+      }),
+    );
+  },
+  DRAWS: ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced'],
+  // from here on nothing stands between the game and the card
+  unhook() {
+    for (const k of [...this.DRAWS, 'enable', 'disable', 'bindFramebuffer']) delete gl[k];
+  },
+  // which pass draws into this framebuffer
+  passOf(f) {
+    if (!f) return 'screen';
+    const is = t => t && t.f === f;
+    if (is(R.main)) return 'main';
+    if (is(R.refl)) return 'mirror';
+    if (R.shDs && Object.values(R.shDs).some(is)) return 'shadow';
+    if (is(R.vol) || is(R.vol2)) return 'haze';
+    if (is(R.lit_)) return 'join';
+    if (is(R.hisA) || is(R.hisB) || is(R.comp)) return 'history';
+    if (is(R.ldr)) return 'grade';
+    if (is(R.occ)) return 'contact';
+    if (is(R.ripA) || is(R.ripB)) return 'ripple';
+    if (R.chain && R.chain.some(is)) return 'glow';
+    return 'other';
+  },
+  // what a draw of the main pass is part of
+  kind(n) {
+    return /^(skin|plain|cloth|gore|soak|solid)/.test(n) ? 'bodies' : /^(sway|under)/.test(n) ? 'plants' : /^inst/.test(n) ? 'things' : /^terr/.test(n) ? 'ground' : /^(sky|far|water)/.test(n) ? n : 'rest';
+  },
+  // ───── pictures as a list of calls. Two on end, since some targets take turns from one picture to the next
+  record(draw) {
+    const g = gl,
+      P = WebGL2RenderingContext.prototype,
+      L = [],
+      names = [];
+    let fb = null,
+      late = false;
+    for (const k of Object.getOwnPropertyNames(P)) {
+      const d = Object.getOwnPropertyDescriptor(P, k);
+      if (typeof d.value !== 'function' || /^(get|is|check|create|delete|read|finish|flush|fence|client|wait|constructor|make|begin|end|texStorage|renderbufferStorage)/.test(k)) continue;
+      const was = Object.hasOwn(g, k) ? g[k] : null;
+      names.push([k, was]);
+      g[k] = (...a) => {
+        if (k === 'bindFramebuffer' && a[0] !== g.READ_FRAMEBUFFER) (fb = a[1]), (late = false);
+        const kept = a.map(v => (ArrayBuffer.isView(v) || Array.isArray(v) ? v.slice() : v)),
+          drawn = this.DRAWS.includes(k),
+          prog = Program.cur ? Program.cur.name : '?';
+        let pass = this.passOf(fb);
+        if (pass === 'history' && drawn) {
+          if (late) pass = 'sprites';
+          late = true;
+        }
+        L.push({ k, f: d.value, a: kept, pass, drawn, prog, kind: drawn && pass === 'main' ? this.kind(prog) : '' });
+        return was ? was(...a) : d.value.apply(g, a);
+      };
+    }
+    // the one call that belongs to an extension and not to the context
+    const x = caps.dbi,
+      mask = x && x.colorMaskiOES;
+    if (x)
+      x.colorMaskiOES = (...a) => {
+        L.push({ k: 'colorMaski', f: { apply: (_, b) => mask.apply(x, b) }, a, pass: '', kind: '' });
+        return mask.apply(x, a);
+      };
+    try {
+      draw();
+    } finally {
+      for (const [k, was] of names) was ? (g[k] = was) : delete g[k];
+      if (x) delete x.colorMaskiOES;
+    }
+    return L;
+  },
+  // the list with a part left out: c → keep it?   blind: everything falls into one pixel; bare: and every draw is one triangle
+  list(L, keep = null, blind = false, bare = false) {
+    const out = [];
+    for (const c of L) {
+      const work = c.drawn || c.k === 'clear' || c.k === 'invalidateFramebuffer' || c.k === 'blitFramebuffer';
+      if (work && keep && !keep(c)) continue;
+      let a = blind && c.k === 'viewport' ? [0, 0, 1, 1] : c.a;
+      if (bare && c.drawn) {
+        a = a.slice();
+        const i = c.k.startsWith('drawArrays') ? 2 : 1;
+        a[i] = min(a[i], 3);
+        if (c.k.endsWith('Instanced')) a[a.length - 1] = 1;
+      }
+      out.push([c.f, a]);
+    }
+    return out;
+  },
+  play(l) {
+    for (let i = 0; i < l.length; i++) l[i][0].apply(gl, l[i][1]);
+    gl.flush();
+  },
+  one: new Uint8Array(4),
+  // everything sent so far is done
+  sync() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.one);
+  },
+  // milliseconds a picture, many drawn on end. The clock of Safari counts whole milliseconds, so a turn has to be long
+  async clock(l, ms = 230) {
+    const g = gl;
+    this.sync();
+    let n = 2,
+      t = performance.now();
+    for (let i = 0; i < n; i++) this.play(l);
+    this.sync();
+    const guess = max(0.5, (performance.now() - t) / n);
+    if (guess < ms / 2) {
+      n = clamp(round(ms / guess), 2, 90);
+      t = performance.now();
+      for (let i = 0; i < n; i++) this.play(l);
+      this.sync();
+      t = (performance.now() - t) / n;
+    } else t = guess;
+    t /= 2;
+    if (g.isContextLost()) throw Error('the card gave up');
+    this.done += 1;
+    this.say();
+    await this.rest(12);
+    return t;
+  },
+  rest: ms => new Promise(r => setTimeout(r, ms)),
+  cut(v) {
+    for (const p of R.allPrograms())
+      if (p.u && p.u.uCut) {
+        gl.useProgram(p.p);
+        gl.uniform1i(p.u.uCut.l, v);
+      }
+    if (Program.cur) gl.useProgram(Program.cur.p);
+  },
+  done: 0,
+  whole: 65,
+  say(t) {
+    if (t) this.word = t;
+    this.el.querySelector('p').textContent = `${this.word} · ${min(99, round((this.done / this.whole) * 100))}%`;
+  },
+  // ───── the views
+  async stand(steps) {
+    for (let i = 0; i < steps; i++) {
+      G.update(1 / 60);
+      if (i % 40 === 39) await this.rest(0);
+    }
+  },
+  async settle(s = 20) {
+    const t = performance.now();
+    while ((Work.q.length || Work.waiting) && performance.now() - t < s * 1000) await this.rest(30);
+  },
+  async crowd(list) {
+    G.clearFoes();
+    const p = G.player,
+      c = cos(p.yaw || 0),
+      s = sin(p.yaw || 0),
+      F = [];
+    for (const [id, x, z] of list) {
+      const sp = G.spawnFoe(id, { x: p.pos[0] + x * c + z * s, z: p.pos[2] - x * s + z * c, yaw: (p.yaw || 0) + PI, trait: false });
+      await Promise.race([sp.ready, this.rest(9000)]);
+      if (sp.foe) F.push(sp.foe);
+    }
+    p.hp = p.maxHp = 1e6;
+    for (const f of F) {
+      f.dormant = false;
+      f.hp = f.maxHp = 9000;
+    }
+    await this.settle();
+  },
+  // the hands of a player who strikes, rolls and looks about, the same in every test
+  hands(run) {
+    let n = 0;
+    Input.read = () => {
+      n++;
+      return { mag: run ? 1 : 0, yaw: G.cam.yaw + 0.4 * sin(n * 0.013), run, heavyHeld: false, atkHeld: false, castHeld: false, cx: 0, cy: 0, cxr: 0 };
+    };
+    Input.take = () => (!run && n % 34 === 0 ? ['atk'] : run && n % 170 === 0 ? ['roll'] : []);
+  },
+  async view(name, all) {
+    this.say(name);
+    this.hands(false);
+    await this.stand(70);
+    const draw = () => R.render(G.focus || G.player.pos);
+    // as in play: one picture after another, each waited for
+    let up = 0,
+      dr = 0,
+      wait = 0,
+      peak = [0, 0];
+    const N = 30;
+    for (let i = 0; i < N + 4; i++) {
+      const a = performance.now();
+      G.update(1 / 60);
+      const b = performance.now();
+      draw();
+      const c = performance.now();
+      this.sync();
+      if (i > 3) (up += b - a), (dr += c - b), (wait += performance.now() - c), (peak = [max(peak[0], b - a), max(peak[1], c - b)]);
+      if (i % 8 === 7) await this.rest(0);
+    }
+    G.update(1 / 60);
+    const L = this.record(() => (draw(), G.update(1 / 60), draw())),
+      T = {},
+      cost = JSON.parse(JSON.stringify(R.cost)),
+      base = [],
+      f = v => (v < 10 ? v.toFixed(2) : v.toFixed(1)),
+      every = this.list(L),
+      less = async (k, keep) => (T[k] = await this.clock(this.list(L, keep)));
+    await this.clock(every, 120);
+    base.push(await this.clock(every));
+    const err = gl.getError();
+    if (err) this.line.push(`(${name}: error ${err} while playing back)`);
+    const has = new Set(L.filter(c => c.drawn).map(c => c.pass)),
+      kinds = new Set(L.map(c => c.kind).filter(Boolean)),
+      passes = [],
+      sorts = [],
+      parts = [];
+    for (const k of ['mirror', 'shadow', 'haze', 'contact', 'glow', 'history', 'sprites', 'grade', 'ripple'])
+      if (has.has(k)) {
+        await less(k, c => c.pass !== k);
+        passes.push(k);
+      }
+    base.push(await this.clock(every));
+    if (all) {
+      for (const k of ['bodies', 'plants', 'things', 'ground', 'under', 'water', 'sky', 'far'])
+        if (kinds.has(k)) {
+          await less(k, c => c.kind !== k);
+          sorts.push(k);
+        }
+      base.push(await this.clock(every));
+    }
+    for (const k in this.PARTS)
+      if (all || k === 'flat') {
+        this.cut(this.PARTS[k]);
+        T[k] = await this.clock(every);
+        parts.push(k);
+      }
+    this.cut(0);
+    base.push(await this.clock(every));
+    // the same calls with one triangle each, all in one pixel: what it costs to ask. And all the shapes, but no pixels
+    T.calls = await this.clock(this.list(L, null, true, true));
+    T.shapes = await this.clock(this.list(L, null, true));
+    const b = base.reduce((s, v) => s + v, 0) / base.length,
+      minus = l => l.map(k => `${k} ${(b - T[k]).toFixed(2)}`).join(', ');
+    // the same view in half the pixels
+    App.level(0);
+    R.scaleMul = 0.5;
+    App.resize(true);
+    draw();
+    draw();
+    const half = await this.clock(this.list(this.record(() => (draw(), draw()))));
+    R.scaleMul = 1;
+    App.resize(true);
+    draw();
+    const n = round(L.length / 2),
+      sum = k => Object.values(cost).reduce((s, v) => s + v[k], 0);
+    this.line.push(
+      '',
+      `${name.toUpperCase()}  ${R.main.w}x${R.main.h} shown ${R.comp.w}x${R.comp.h}, ${n} calls, ${sum(1)} draws, ${round(sum(0) / 1000)}k triangles (main ${round(cost.main[0] / 1000)}k, mirror ${round(cost.refl[0] / 1000)}k)`,
+      `script ${f(up / N)} (worst ${peak[0].toFixed(0)}) + drawing ${f(dr / N)} (worst ${peak[1].toFixed(0)}), then waited ${f(wait / N)}`,
+      `picture ${f(b)} (${f(base[0])} at first, ${f(base[base.length - 1])} at last), half the pixels ${f(half)}, no pixels ${f(T.shapes)}, calls only ${f(T.calls)}`,
+      `without: ${minus(passes)}`,
+    );
+    if (sorts.length) this.line.push(`in the main view: ${minus(sorts)}`);
+    this.line.push(`of its shader: ${minus(parts)}`);
+  },
+  // ───── a swim through the region at the screen's own pace, everything on
+  async swim(secs) {
+    this.say('Swimming');
+    this.hands(true);
+    const gap = [],
+      list = [],
+      run = Work.run,
+      ren = R.render,
+      m = { up: 0, draw: 0, work: 0 },
+      from = G.player.pos.slice();
+    let work = 0,
+      draw = 0;
+    Work.run = function (ms) {
+      const t = performance.now();
+      run.call(this, ms);
+      work += performance.now() - t;
+    };
+    R.render = function (f) {
+      const t = performance.now();
+      ren.call(this, f);
+      draw += performance.now() - t;
+    };
+    let far = 0;
+    await new Promise(end => {
+      let t0 = 0,
+        was = 0,
+        n = 0;
+      const go = now => {
+        if (!t0) t0 = was = now;
+        const g = now - was;
+        was = now;
+        const w = work;
+        work = draw = 0;
+        const t = performance.now();
+        App.frame(min(0.05, max(g, 1) / 1000));
+        const s = performance.now() - t;
+        if (n++ > 2) {
+          gap.push(g);
+          list.push([g, s - draw, draw, w]);
+          m.up += s - draw;
+          m.draw += draw;
+          m.work += w;
+        }
+        far = hypot(G.player.pos[0] - from[0], G.player.pos[2] - from[2]);
+        if (now - t0 < secs * 1000) requestAnimationFrame(go);
+        else end();
+      };
+      requestAnimationFrame(go);
+    });
+    Work.run = run;
+    R.render = ren;
+    const s = gap.slice().sort((a, b) => a - b),
+      q = k => s[min(s.length - 1, floor(s.length * k))].toFixed(0),
+      n = s.length,
+      late = gap.filter(g => g > max(1.5 * this.beat, 21)).length;
+    // a long gap belongs to what was done in the picture before it
+    const worst = list.map((l, i) => [l[0], ...(i ? list[i - 1].slice(1, 3) : [0, 0]), l[3]]).sort((a, b) => b[0] - a[0]).slice(0, 5);
+    this.line.push(
+      '',
+      `SWIM ${secs} s, ${far.toFixed(0)} m: ${n} pictures, ${((n * 1000) / gap.reduce((a, b) => a + b, 0)).toFixed(1)} a second; gaps median ${q(0.5)}, 95% ${q(0.95)}, 99% ${q(0.99)}, longest ${q(1)}; ${late} late`,
+      `script ${(m.up / n).toFixed(2)} + drawing ${(m.draw / n).toFixed(2)} + loading ${(m.work / n).toFixed(2)} a picture`,
+      `worst (gap: script/drawing/loading): ${worst.map(w => `${w[0].toFixed(0)}: ${w.slice(1).map(v => v.toFixed(0)).join('/')}`).join(', ')}`,
+    );
+  },
+  // all that script holds on to in large pieces
+  held() {
+    const seen = new Set(),
+      bufs = new Set(),
+      todo = [Assets, Files, World, G, R, Snd, Wounds, UI, FX, Regions].map(o => [o, 0]);
+    let snd = 0,
+      js = 0;
+    while (todo.length) {
+      const [o, d] = todo.pop();
+      if (!o || (typeof o !== 'object' && typeof o !== 'function') || seen.has(o) || d > 14) continue;
+      seen.add(o);
+      if (seen.size > 6e5) break;
+      const b = ArrayBuffer.isView(o) ? o.buffer : o instanceof ArrayBuffer ? o : null;
+      if (b) {
+        if (!bufs.has(b)) (js += b.byteLength), bufs.add(b);
+        continue;
+      }
+      if (window.AudioBuffer && o instanceof AudioBuffer) {
+        snd += o.length * o.numberOfChannels * 4;
+        continue;
+      }
+      if (o instanceof Node || o === window) continue;
+      if (o instanceof Map || o instanceof Set) for (const v of o.values()) todo.push([v, d + 1]);
+      else if (!Array.isArray(o) || typeof o[0] === 'object')
+        for (const k of Object.keys(o)) {
+          const p = Object.getOwnPropertyDescriptor(o, k);
+          if (p && p.value && typeof p.value === 'object') todo.push([p.value, d + 1]);
+        }
+    }
+    return [js, snd, seen.size];
+  },
+  async run() {
+    const T = this.t,
+      L = this.line,
+      s = (a, b) => ((T[b] - T[a]) / 1000).toFixed(1),
+      mb = n => (n / 1048576).toFixed(0);
+    // the screen's own beat, with nothing to do
+    const g = await new Promise(r => {
+      const a = [];
+      let p = 0;
+      const f = t => {
+        if (p) a.push(t - p);
+        p = t;
+        a.length < 40 ? requestAnimationFrame(f) : r(a.sort((x, y) => x - y));
+      };
+      requestAnimationFrame(f);
+    });
+    this.beat = g[20];
+    const ua = navigator.userAgent,
+      os = (/(?:iPhone )?OS ([\d_]+)|Android [\d.]+|Mac OS X [\d_]+|Linux|Windows/.exec(ua) || ['?'])[0].replace(/_/g, '.'),
+      v = (/Version\/([\d.]+)|(?:Chrome|CriOS|FxiOS)\/([\d.]+)/.exec(ua) || ['?'])[0],
+      x = gl.getExtension('WEBGL_debug_renderer_info');
+    L.push(
+      `HADAL phone test · ${document.querySelector('base') ? (document.querySelector('base').getAttribute('href') || '').replace(/^v\/|\/$/g, '') : 'dev'} · ${new Date().toISOString().slice(0, 16)}`,
+      `${os}, ${v}, ${x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)}, ${navigator.hardwareConcurrency || '?'} cores`,
+      `screen ${screen.width}x${screen.height} x${devicePixelRatio}, ${(1000 / this.beat).toFixed(0)} Hz (gap ${g[2].toFixed(1)} to ${g[37].toFixed(1)}); level of detail ${R.q}; canvas ${App.cv.width}x${App.cv.height}; ${['float', 'half', 'dbi', 'par', 'aniso'].filter(k => caps[k]).join(' ')}${gl.getExtension('EXT_disjoint_timer_query_webgl2') ? ' timer' : ''}${gl.getExtension('WEBGL_multi_draw') ? ' multi' : ''}${gl.getExtension('WEBGL_compressed_texture_astc') ? ' astc' : ''}`,
+    );
+    const F = Object.entries(this.first).sort((a, b) => b[1][0] - a[1][0]),
+      ft = F.reduce((q, f) => q + f[1][0], 0);
+    this.unhook();
+    L.push(`start: programs ${s('gl', 'made')} s, files and models by ${s('page', 'here')} s, the sea stood at ${s('page', 'title')} s`);
+    L.push(`first use of ${F.length} programs held it up ${ft.toFixed(0)} ms: ${F.slice(0, 7).map(([k, f]) => `${k} ${f[0].toFixed(0)}`).join(', ')}`);
+    // a descent of its own that is written nowhere
+    await Save.ready;
+    Save.cups = [];
+    Save.slots = [null, null, null];
+    let seed = 351;
+    Math.random = () => {
+      let q = (seed = (seed + 0x6d2b79f5) | 0);
+      q = Math.imul(q ^ (q >>> 15), q | 1);
+      q ^= q + Math.imul(q ^ (q >>> 7), q | 61);
+      return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
+    };
+    App.paused = true;
+    App.qmode = App.q;
+    G.calm = 0;
+    G.pause = () => this.rest(0);
+    const go = async (id, name, foes, all) => {
+      if (G.region !== id) {
+        this.say('On the way to ' + name);
+        const t = performance.now();
+        if (!(await G.travel(id, { seed: 351, quiet: true }))) throw Error('no way to ' + id);
+        const a = performance.now();
+        await App.follow;
+        await this.settle();
+        L.push('', `the way to ${name} took ${((a - t) / 1000).toFixed(1)} s, its creatures ${((performance.now() - a) / 1000).toFixed(1)} more`);
+      }
+      await this.stand(30);
+      await this.crowd(foes);
+      await this.view(name, all);
+    };
+    UI.start(true, 0, 112);
+    await World.regrowing;
+    await this.stand(525);
+    await App.follow;
+    await this.settle();
+    await go('shoal', 'Shoal', [['chorister', -3, 3.5], ['chorister', 3, 3.5], ['hermit', -1.5, 5], ['mourner', 2, 5]], true);
+    if (!this.short) {
+      await go('kelp', 'Kelp', [['hollow', -2, 4], ['hollow', 2, 4], ['chorister', -4, 5]], false);
+      G.clearFoes();
+      await this.swim(8);
+      await go('parish', 'Parish', [['mourner', -2.5, 4], ['chorister', -4, 5], ['hollow', 0, 5.5]], false);
+    } else await this.swim(4);
+    const M = this.mem,
+      [js, snd, objs] = this.held(),
+      pm = performance.memory;
+    L.push('', `memory: on the card ${mb(M.tex + M.rb)} MB pictures + ${mb(M.buf)} MB shapes; in script ${mb(js)} MB arrays, ${mb(snd)} MB sound, ${round(objs / 1000)}k things${pm ? `, heap ${mb(pm.usedJSHeapSize)} MB` : ''}; whole test ${((performance.now() - T.title) / 1000).toFixed(0)} s`);
+  },
+  async start() {
+    const el = (this.el = document.createElement('section'));
+    el.id = 'phone';
+    el.className = 'lay';
+    el.innerHTML = `<h2>${LET('Testing this phone')}</h2><p role="status"></p><small>Keep it in your hand, with the screen on. It takes under a minute.</small>`;
+    Stage.el.appendChild(el);
+    this.say('Looking at the screen');
+    let bad = '';
+    try {
+      await this.run();
+    } catch (e) {
+      bad = `stopped: ${e.message || e}\n${(e.stack || '').split('\n').slice(0, 4).join('\n')}`;
+      console.error(e.stack || e);
+    }
+    if (bad) this.line.push('', bad);
+    const text = (this.text = this.line.join('\n'));
+    try {
+      localStorage.setItem('hadal.probe', text);
+    } catch (e) {}
+    el.innerHTML = `<h2>${LET('Done')}</h2><button class="big" id="copy">Copy</button><p role="status">Tap Copy, then paste it into the chat.</p><textarea readonly spellcheck="false"></textarea><button class="alt" id="home">Back to the game</button>`;
+    const area = el.querySelector('textarea'),
+      note = el.querySelector('p');
+    area.value = text;
+    el.querySelector('#copy').addEventListener('click', async () => {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (e) {
+        area.focus();
+        area.setSelectionRange(0, text.length);
+        ok = document.execCommand && document.execCommand('copy');
+      }
+      note.textContent = ok ? 'Copied. Paste it into the chat.' : 'Hold the text below, choose Select All, then Copy.';
+    });
+    el.querySelector('#home').addEventListener('click', () => (location.href = location.pathname));
+    this.ended = true;
+  },
+  // from Settings: the page opens again as the test
+  async open() {
+    if (Save.live >= 0) await Save.now('probe');
+    location.search = '?probe';
+  },
+};
+</script>
 <script data-js="js/sys/update.js">
 // ───────────────────────── updates that ask first ─────────────────────────
 // On launch, if there is a connection, the game reads one small file (version.json) to see whether a newer release exists. If so, the card
@@ -73500,7 +77538,7 @@ const Work = {
 // ───────────────────────── the game's files, wherever this edition keeps them ─────────────────────────
 // While we work on it they lie in build/. On the web tools/build.py packs them into data/ and audio/. The one-file edition carries the
 // same packed files inside the page. Everybody asks here, by the packed name, and never needs to know which it was.
-const SIZES = {"data/abbess.abbessMap.bin": 2796364, "data/abbess.bin": 738612, "data/brk_kelp.bin": 218243, "data/brk_parish.bin": 360444, "data/brk_shoal.bin": 192975, "data/brk_vents.bin": 278683, "data/common.bin": 112374, "data/env.bin": 546634, "data/env_carved.bin": 450321, "data/env_growth.bin": 26347, "data/env_kelp1.bin": 1253805, "data/env_kelp2.bin": 147219, "data/env_loads.bin": 297773, "data/env_parish1.bin": 1349271, "data/env_parish2.bin": 133822, "data/env_shoal1.bin": 1089521, "data/env_shoal2.bin": 192969, "data/env_slag.bin": 110580, "data/env_smokers.bin": 210027, "data/env_stone.bin": 262561, "data/env_vents.bin": 213848, "data/env_works.bin": 139764, "data/env_yard.bin": 82478, "data/foe_casting.bin": 534198, "data/foe_casting.castMap.bin": 1536737, "data/foe_casting.mouldMap.bin": 1306091, "data/foe_chorister.bin": 590850, "data/foe_chorister.choirMap.bin": 1605123, "data/foe_ebb.bin": 1922685, "data/foe_fencer.bin": 595830, "data/foe_fencer.fencerMap.bin": 1287293, "data/foe_gleaner.bin": 785846, "data/foe_gleaner.gleanerMap.bin": 4603943, "data/foe_hermit.bin": 723142, "data/foe_hermit.hermitMap.bin": 3617258, "data/foe_hollow.bin": 1020020, "data/foe_hollow.holMap.bin": 3576126, "data/foe_hound.bin": 528732, "data/foe_hound.houndMap.bin": 4424447, "data/foe_mourner.bin": 391480, "data/foe_mourner.mournerMap.bin": 1598312, "data/foe_penitent.bin": 208360, "data/foe_sisters.bin": 1424070, "data/foe_sisters.sisMap.bin": 4376606, "data/foe_sisters.sisMap2.bin": 4478896, "data/foe_tamsin.bin": 1124588, "data/foe_tamsin.tamBellMap.bin": 1166719, "data/foe_tamsin.tamMap.bin": 4612520, "data/foe_widow.bin": 191211, "data/hero.bin": 1037993, "data/hero.heroMap.bin": 3154224, "data/hero.thingsMap.bin": 841107, "data/sky_kelp.bin": 167095, "data/sky_parish.bin": 84570, "data/sky_shoal.bin": 133917, "data/sky_vents.bin": 122221, "audio/amb_kelp.bin": 164736, "audio/amb_ossuary.bin": 151776, "audio/amb_parish.bin": 286296, "audio/amb_shoal.bin": 174912, "audio/amb_unsounded.bin": 197208, "audio/amb_vents.bin": 148656, "audio/core.bin": 1026288, "audio/ebb_1a.mp3": 89952, "audio/ebb_1b.mp3": 90672, "audio/ebb_2a.mp3": 109272, "audio/ebb_2b.mp3": 109032, "audio/foe_abbess.bin": 449424, "audio/foe_casting.bin": 716727, "audio/foe_chorister.bin": 200496, "audio/foe_deacon.bin": 149592, "audio/foe_ebb.bin": 308760, "audio/foe_fencer.bin": 139368, "audio/foe_flenser.bin": 173544, "audio/foe_gleaner.bin": 150168, "audio/foe_hermit.bin": 132672, "audio/foe_hollow.bin": 109512, "audio/foe_hound.bin": 114240, "audio/foe_mourner.bin": 160752, "audio/foe_penitent.bin": 134760, "audio/foe_sisters.bin": 1525963, "audio/foe_tamsin.bin": 1513863, "audio/foe_unlit.bin": 100176, "audio/foe_widow.bin": 103536, "audio/forks.bin": 625494, "audio/hermit_a.mp3": 134784, "audio/hermit_b.mp3": 135216, "audio/in_blubber.bin": 72669, "audio/in_drowned.bin": 81131, "audio/in_hollow.bin": 94665, "audio/in_jelly.bin": 66349, "audio/in_light.bin": 109964, "audio/in_marrow.bin": 69066, "audio/in_meat.bin": 64598, "audio/in_rope.bin": 101499, "audio/in_silt.bin": 108029, "audio/in_slag.bin": 138427, "audio/in_stone.bin": 85982, "audio/in_wax.bin": 57105, "audio/in_wood.bin": 93056, "audio/index.json": 225492, "audio/ir_bells.mp3": 24660, "audio/ir_bone.mp3": 20952, "audio/ir_cabin.mp3": 7812, "audio/ir_cairn.mp3": 12024, "audio/ir_chapel.mp3": 29772, "audio/ir_cloister.mp3": 21600, "audio/ir_forest.mp3": 7128, "audio/ir_foundry.mp3": 14256, "audio/ir_hull.mp3": 13356, "audio/ir_kiln.mp3": 12492, "audio/ir_ledge.mp3": 11304, "audio/ir_nave.mp3": 16200, "audio/ir_open.mp3": 9504, "audio/ir_pool.mp3": 23616, "audio/ir_ribs.mp3": 21384, "audio/ir_void.mp3": 25704, "audio/ir_weed.mp3": 6372, "audio/ir_well.mp3": 35388, "audio/kelp_amb.mp3": 146472, "audio/kelp_bed.mp3": 349200, "audio/kelp_f1.mp3": 143496, "audio/kelp_f2.mp3": 144864, "audio/kelp_h1.mp3": 180648, "audio/kelp_h2.mp3": 150912, "audio/kelp_lean.mp3": 176256, "audio/kelp_say1.mp3": 254592, "audio/kelp_say2.mp3": 195876, "audio/kelp_say3.mp3": 222696, "audio/kelp_say4.mp3": 269532, "audio/kit_forge.bin": 62903, "audio/kit_hands.bin": 29376, "audio/kit_hull.bin": 51984, "audio/kit_reed.bin": 53761, "audio/kit_skin.bin": 38664, "audio/kit_veil.bin": 42984, "audio/moments.bin": 518568, "audio/more_amb_kelp.bin": 1874761, "audio/more_amb_parish.bin": 1844050, "audio/more_amb_shoal.bin": 1837520, "audio/more_amb_vents.bin": 1937762, "audio/more_core.bin": 7012903, "audio/more_foe_abbess.bin": 439271, "audio/more_foe_chorister.bin": 1187968, "audio/more_foe_deacon.bin": 34619, "audio/more_foe_ebb.bin": 970101, "audio/more_foe_fencer.bin": 662915, "audio/more_foe_flenser.bin": 44783, "audio/more_foe_gleaner.bin": 895114, "audio/more_foe_hermit.bin": 282263, "audio/more_foe_hollow.bin": 723335, "audio/more_foe_hound.bin": 986911, "audio/more_foe_mourner.bin": 926130, "audio/more_foe_penitent.bin": 760805, "audio/more_foe_unlit.bin": 45504, "audio/more_foe_widow.bin": 612229, "audio/more_moments.bin": 2573173, "audio/ondrel_1a.mp3": 179064, "audio/ondrel_1b.mp3": 179064, "audio/ondrel_2a.mp3": 117192, "audio/ondrel_2b.mp3": 117072, "audio/ossuary_amb.mp3": 150432, "audio/parish_amb.mp3": 156432, "audio/parish_bed.mp3": 135672, "audio/parish_f1.mp3": 65352, "audio/parish_f2.mp3": 65832, "audio/parish_h1.mp3": 65472, "audio/parish_h2.mp3": 65952, "audio/parish_lean.mp3": 77352, "audio/parish_say1.mp3": 77232, "audio/parish_say2.mp3": 85632, "audio/parish_say3.mp3": 74832, "audio/parish_say4.mp3": 70992, "audio/rare.bin": 204840, "audio/shoal_amb.mp3": 146472, "audio/shoal_bed.mp3": 157872, "audio/shoal_end.mp3": 239544, "audio/shoal_f1.mp3": 129600, "audio/shoal_f2.mp3": 130032, "audio/shoal_h1.mp3": 111276, "audio/shoal_h2.mp3": 111096, "audio/shoal_lean.mp3": 90072, "audio/shoal_say1.mp3": 98712, "audio/shoal_say2.mp3": 68232, "audio/shoal_say3.mp3": 90432, "audio/shoal_say4.mp3": 82272, "audio/shoal_say5.mp3": 88152, "audio/shoal_title.mp3": 239712, "audio/sisters_1a.mp3": 308772, "audio/sisters_1b.mp3": 334440, "audio/sisters_2a.mp3": 246060, "audio/sisters_2b.mp3": 271512, "audio/tamsin_1a.mp3": 150696, "audio/tamsin_1b.mp3": 149436, "audio/tamsin_2a.mp3": 128952, "audio/tamsin_2b.mp3": 114588, "audio/unsounded_amb.mp3": 136392, "audio/vents_amb.mp3": 156432, "audio/vents_bed.mp3": 279792, "audio/vents_f1.mp3": 117648, "audio/vents_f2.mp3": 119916, "audio/vents_h1.mp3": 115524, "audio/vents_h2.mp3": 125820, "audio/vents_lean.mp3": 173124, "audio/vents_say1.mp3": 184176, "audio/vents_say2.mp3": 228672, "audio/vents_say3.mp3": 219924, "audio/vents_say4.mp3": 226188, "voice/index.json": 1715, "voice/shoal.bin": 255672}; // tools/build.py writes the bytes of each packed file here, so the loading bar can tell the truth
+const SIZES = {"data/abbess.abbessMap.bin": 2796364, "data/abbess.bin": 742508, "data/brk_kelp.bin": 219422, "data/brk_parish.bin": 361294, "data/brk_shoal.bin": 193758, "data/brk_vents.bin": 279236, "data/common.bin": 113080, "data/env.bin": 549039, "data/env_carved.bin": 451104, "data/env_growth.bin": 26414, "data/env_kelp1.bin": 1260402, "data/env_kelp2.bin": 148216, "data/env_loads.bin": 298926, "data/env_parish1.bin": 1359404, "data/env_parish2.bin": 134813, "data/env_shoal1.bin": 1094159, "data/env_shoal2.bin": 194178, "data/env_slag.bin": 111321, "data/env_smokers.bin": 211056, "data/env_stone.bin": 264321, "data/env_vents.bin": 215605, "data/env_works.bin": 140500, "data/env_yard.bin": 83131, "data/foe_casting.bin": 536961, "data/foe_casting.castMap.bin": 1536737, "data/foe_casting.mouldMap.bin": 1306091, "data/foe_chorister.bin": 593246, "data/foe_chorister.choirMap.bin": 1605123, "data/foe_ebb.bin": 1935888, "data/foe_fencer.bin": 599953, "data/foe_fencer.fencerMap.bin": 1287293, "data/foe_gleaner.bin": 787255, "data/foe_gleaner.gleanerMap.bin": 4603943, "data/foe_hermit.bin": 727869, "data/foe_hermit.hermitMap.bin": 3617258, "data/foe_hollow.bin": 1024078, "data/foe_hollow.holMap.bin": 3576126, "data/foe_hound.bin": 530525, "data/foe_hound.houndMap.bin": 4424447, "data/foe_mourner.bin": 393773, "data/foe_mourner.mournerMap.bin": 1598312, "data/foe_penitent.bin": 209268, "data/foe_sisters.bin": 1434831, "data/foe_sisters.sisMap.bin": 4376606, "data/foe_sisters.sisMap2.bin": 4478896, "data/foe_tamsin.bin": 1129569, "data/foe_tamsin.tamBellMap.bin": 1166719, "data/foe_tamsin.tamMap.bin": 4612520, "data/foe_widow.bin": 191913, "data/hero.bin": 1042288, "data/hero.heroMap.bin": 3154224, "data/hero.thingsMap.bin": 841107, "data/sky_kelp.bin": 167858, "data/sky_parish.bin": 85148, "data/sky_shoal.bin": 134222, "data/sky_vents.bin": 122651, "audio/amb_kelp.bin": 164736, "audio/amb_ossuary.bin": 151776, "audio/amb_parish.bin": 286296, "audio/amb_shoal.bin": 174912, "audio/amb_unsounded.bin": 197208, "audio/amb_vents.bin": 148656, "audio/core.bin": 1026288, "audio/ebb_1a.mp3": 89952, "audio/ebb_1b.mp3": 90672, "audio/ebb_2a.mp3": 109272, "audio/ebb_2b.mp3": 109032, "audio/foe_abbess.bin": 449424, "audio/foe_casting.bin": 716727, "audio/foe_chorister.bin": 200496, "audio/foe_deacon.bin": 149592, "audio/foe_ebb.bin": 308760, "audio/foe_fencer.bin": 139368, "audio/foe_flenser.bin": 173544, "audio/foe_gleaner.bin": 150168, "audio/foe_hermit.bin": 132672, "audio/foe_hollow.bin": 109512, "audio/foe_hound.bin": 114240, "audio/foe_mourner.bin": 160752, "audio/foe_penitent.bin": 134760, "audio/foe_sisters.bin": 1525963, "audio/foe_tamsin.bin": 1513863, "audio/foe_unlit.bin": 100176, "audio/foe_widow.bin": 103536, "audio/forks.bin": 625494, "audio/hermit_a.mp3": 134784, "audio/hermit_b.mp3": 135216, "audio/in_blubber.bin": 72669, "audio/in_drowned.bin": 81131, "audio/in_hollow.bin": 94665, "audio/in_jelly.bin": 66349, "audio/in_light.bin": 109964, "audio/in_marrow.bin": 69066, "audio/in_meat.bin": 64598, "audio/in_rope.bin": 101499, "audio/in_silt.bin": 108029, "audio/in_slag.bin": 138427, "audio/in_stone.bin": 85982, "audio/in_wax.bin": 57105, "audio/in_wood.bin": 93056, "audio/index.json": 225492, "audio/ir_bells.mp3": 24660, "audio/ir_bone.mp3": 20952, "audio/ir_cabin.mp3": 7812, "audio/ir_cairn.mp3": 12024, "audio/ir_chapel.mp3": 29772, "audio/ir_cloister.mp3": 21600, "audio/ir_forest.mp3": 7128, "audio/ir_foundry.mp3": 14256, "audio/ir_hull.mp3": 13356, "audio/ir_kiln.mp3": 12492, "audio/ir_ledge.mp3": 11304, "audio/ir_nave.mp3": 16200, "audio/ir_open.mp3": 9504, "audio/ir_pool.mp3": 23616, "audio/ir_ribs.mp3": 21384, "audio/ir_void.mp3": 25704, "audio/ir_weed.mp3": 6372, "audio/ir_well.mp3": 35388, "audio/kelp_amb.mp3": 146472, "audio/kelp_bed.mp3": 349200, "audio/kelp_f1.mp3": 143496, "audio/kelp_f2.mp3": 144864, "audio/kelp_h1.mp3": 180648, "audio/kelp_h2.mp3": 150912, "audio/kelp_lean.mp3": 176256, "audio/kelp_say1.mp3": 254592, "audio/kelp_say2.mp3": 195876, "audio/kelp_say3.mp3": 222696, "audio/kelp_say4.mp3": 269532, "audio/kit_forge.bin": 62903, "audio/kit_hands.bin": 29376, "audio/kit_hull.bin": 51984, "audio/kit_reed.bin": 53761, "audio/kit_skin.bin": 38664, "audio/kit_veil.bin": 42984, "audio/moments.bin": 518568, "audio/more_amb_kelp.bin": 1874761, "audio/more_amb_parish.bin": 1844050, "audio/more_amb_shoal.bin": 1837520, "audio/more_amb_vents.bin": 1937762, "audio/more_core.bin": 7012903, "audio/more_foe_abbess.bin": 439271, "audio/more_foe_chorister.bin": 1187968, "audio/more_foe_deacon.bin": 34619, "audio/more_foe_ebb.bin": 970101, "audio/more_foe_fencer.bin": 662915, "audio/more_foe_flenser.bin": 44783, "audio/more_foe_gleaner.bin": 895114, "audio/more_foe_hermit.bin": 282263, "audio/more_foe_hollow.bin": 723335, "audio/more_foe_hound.bin": 986911, "audio/more_foe_mourner.bin": 926130, "audio/more_foe_penitent.bin": 760805, "audio/more_foe_unlit.bin": 45504, "audio/more_foe_widow.bin": 612229, "audio/more_moments.bin": 2573173, "audio/ondrel_1a.mp3": 179064, "audio/ondrel_1b.mp3": 179064, "audio/ondrel_2a.mp3": 117192, "audio/ondrel_2b.mp3": 117072, "audio/ossuary_amb.mp3": 150432, "audio/parish_amb.mp3": 156432, "audio/parish_bed.mp3": 135672, "audio/parish_f1.mp3": 65352, "audio/parish_f2.mp3": 65832, "audio/parish_h1.mp3": 65472, "audio/parish_h2.mp3": 65952, "audio/parish_lean.mp3": 77352, "audio/parish_say1.mp3": 77232, "audio/parish_say2.mp3": 85632, "audio/parish_say3.mp3": 74832, "audio/parish_say4.mp3": 70992, "audio/rare.bin": 204840, "audio/shoal_amb.mp3": 146472, "audio/shoal_bed.mp3": 157872, "audio/shoal_end.mp3": 239544, "audio/shoal_f1.mp3": 129600, "audio/shoal_f2.mp3": 130032, "audio/shoal_h1.mp3": 111276, "audio/shoal_h2.mp3": 111096, "audio/shoal_lean.mp3": 90072, "audio/shoal_say1.mp3": 98712, "audio/shoal_say2.mp3": 68232, "audio/shoal_say3.mp3": 90432, "audio/shoal_say4.mp3": 82272, "audio/shoal_say5.mp3": 88152, "audio/shoal_title.mp3": 239712, "audio/sisters_1a.mp3": 308772, "audio/sisters_1b.mp3": 334440, "audio/sisters_2a.mp3": 246060, "audio/sisters_2b.mp3": 271512, "audio/tamsin_1a.mp3": 150696, "audio/tamsin_1b.mp3": 149436, "audio/tamsin_2a.mp3": 128952, "audio/tamsin_2b.mp3": 114588, "audio/unsounded_amb.mp3": 136392, "audio/vents_amb.mp3": 156432, "audio/vents_bed.mp3": 279792, "audio/vents_f1.mp3": 117648, "audio/vents_f2.mp3": 119916, "audio/vents_h1.mp3": 115524, "audio/vents_h2.mp3": 125820, "audio/vents_lean.mp3": 173124, "audio/vents_say1.mp3": 184176, "audio/vents_say2.mp3": 228672, "audio/vents_say3.mp3": 219924, "audio/vents_say4.mp3": 226188, "voice/index.json": 1715, "voice/shoal.bin": 255672}; // tools/build.py writes the bytes of each packed file here, so the loading bar can tell the truth
 const Files = {
   dev: !!window.DEV,
   got: {}, // path → how much of it is here, 0..1
@@ -74100,6 +78138,7 @@ const App = {
       this.prog(0, 'This browser cannot open a WebGL 2 picture, so the descent has to wait for another device.');
       return;
     }
+    if (Probe.on) Probe.hook(), Probe.mark('gl');
     // When local storage is unavailable the settings may arrive from
     // IndexedDB or the native app. Save.ready already has a bounded wait.
     if (!Save.note('opt')) {
@@ -74152,7 +78191,9 @@ const App = {
       if (!caps.par) made = (i + 1) / P.length;
       if (!caps.par && i % 4 === 0) await this.tick();
     }
+    Probe.mark('made');
     await here;
+    Probe.mark('here');
     clearInterval(bar);
     this.prog(0.92, 'Lighting the lantern');
     await this.tick();
@@ -74208,6 +78249,8 @@ const App = {
     });
     this.ready = true;
     this.last = performance.now();
+    Probe.mark('title');
+    if (Probe.on) return Probe.start(); // the page is a test of the device and not a game (sys/probe.js)
     if (!window.MANUAL) requestAnimationFrame(t => this.loop(t));
   },
   // ───── pacing: which of the screen's refreshes get a new picture
