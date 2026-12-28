@@ -464,14 +464,15 @@ Object.assign(G, {
     low += 0.3 * c.fall + 0.16 * c.eave - 0.42 * ahead;
     fov = c.fov = damp(c.fov, fov, 5, raw);
     c.tilt = damp(c.tilt, low, 5, raw);
-    // his chest, a little late: he may get ahead of the picture, but not out of it
+    // his chest, a little late: he may get ahead of the picture, but not out of it, which with the eye close to him takes less
     const kf = 1 - exp(-(p.state === 'roll' ? 6 : 10) * raw),
+      late = min(0.6, 0.5 * tx * max(c.d, 0.7)),
       f = c.f,
       X = lerp(p.pos[0], m[0], 0.5),
       Y = max(p.pos[1] + (port ? 1.42 : 1.5), p.sunk ? 1.1 : -99),
       far = 0.5 + 1.7 * c.fall,
       Z = lerp(p.pos[2], m[2], 0.5);
-    c.f = [clamp(lerp(f[0], X, kf), X - 0.6, X + 0.6), clamp(lerp(f[1], Y, kf * (0.6 - 0.25 * c.fall)), Y - 0.5, Y + far), clamp(lerp(f[2], Z, kf), Z - 0.6, Z + 0.6)];
+    c.f = [clamp(lerp(f[0], X, kf), X - late, X + late), clamp(lerp(f[1], Y, kf * (0.6 - 0.25 * c.fall)), Y - 0.5, Y + far), clamp(lerp(f[2], Z, kf), Z - late, Z + late)];
     c.dist = damp(c.dist, dist, 3, raw);
     const up_ = c.pitch + c.climb,
       cp = cos(up_),
