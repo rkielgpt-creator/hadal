@@ -2507,7 +2507,7 @@ const Wounds = {
       return;
     }
     const v = vnorm(h.v || h.swing || h.dir || [0, 0, 1]);
-    Spill.sheet(h.p, vnorm([v[0] * 0.8 + h.n[0], v[1] * 0.45 + h.n[1] + 0.3, v[2] * 0.8 + h.n[2]]), s, pw * (f.dead ? 1.5 : 1));
+    Spill.sheet(h.p, vnorm([v[0] * 0.8 + h.n[0], v[1] * 0.45 + h.n[1] + 0.3, v[2] * 0.8 + h.n[2]]), s, pw * (f.dead ? 1.5 : 1), v);
   },
   // the whole of it shows what it has been through: sores and stains that were not there at the start, thicker each time a third of its life is gone
   batter(f) {

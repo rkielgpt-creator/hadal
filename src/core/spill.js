@@ -1809,12 +1809,13 @@ const Spill = {
       Haze.add(k, p, dir[0] * a + rnd(-e, e), dir[1] * a + rnd(-e * 0.4, e), dir[2] * a + rnd(-e, e), rnd(0.03, 0.06), rnd(0.8, 1.2) * (0.4 - 0.2 * u) * (0.7 + 0.3 * min(2, am)), rnd(0.8, 1.9) * (s.cloud ? 2 : 1), rnd(0.6, 1.2) * (s.dust ? 0.36 : 1), s.dust ? 0.5 + u : 0.2 + 0.5 * u);
     }
   },
-  // a film with no stroke behind it: thrown out of one place, like the crown round a stone dropped in water, but only on the side d points to
-  sheet(p, d, blood, k = 1) {
+  // a film with no stroke behind it: thrown out of one place, like the crown round a stone dropped in water, but only on the side d points to. v: the way the blow went, if there
+  // was one. The finest of it is so light that the blade draws it along
+  sheet(p, d, blood, k = 1, v) {
     if (Wounds.level !== 'full') return;
     const s = spillOf(blood);
     if (!s.hold || s.dust) return;
-    this.mist(p, d, s, k, true);
+    this.mist(p, v ? vnorm([v[0] + d[0] * 0.7, v[1] + d[1] * 0.7, v[2] + d[2] * 0.7]) : d, s, k, true);
     if (G.time - (this.castT || -9) < 0.12 || (R.q === 0 && k < 1.2)) return; // the edge itself has thrown one
     this.crown(p, d, this.id(blood), k, (2.1 + 1.3 * k) * rnd(0.85, 1.15), 0.012);
   },
