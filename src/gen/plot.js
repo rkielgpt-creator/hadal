@@ -67,7 +67,7 @@ class PlotLat {
           if (r < n.r + 5) {
             const q = site.roomD(lx, lz, r);
             room[o] = q;
-            if (q < 3) {
+            if (q < 3 && !n.lift) {
               const f = n.y + site.roomF(lx, lz);
               bare = abs(f - n.y);
               y = lerp(f, y, smooth(0.3, 3, q));

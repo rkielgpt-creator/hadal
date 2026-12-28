@@ -361,8 +361,10 @@ class RoomCtx {
     this.budget -= ENCOUNTER_COST[id] || 1;
   }
   foes(x = 0, z = 0, radius = this.r * 0.6) {
-    const table = this.realm.def.foes || {},
-      ids = Object.keys(table).filter(k => table[k] > 0),
+    let table = this.realm.def.foes || {};
+    // on a high floor stands who can stand there
+    if (this.node.lift) table = Object.fromEntries(Object.keys(table).map(k => [k, table[k] * (ALOFT[k] || 0)]));
+    const ids = Object.keys(table).filter(k => table[k] > 0),
       old = ids.filter(k => !NEWCOMERS[k]),
       from = this.foes_.length,
       purse = this.budget,

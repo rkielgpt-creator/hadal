@@ -97,19 +97,21 @@ class Wilds extends Dresser {
     }
     for (const p of c.puts) {
       const x = site.wx(p.x, p.z), z = site.wz(p.x, p.z);
+      // on a floor of its own a room has nothing beyond the edge, and nothing on the land
+      if (n.lift && hypot(p.x, p.z) > c.r + 0.2) continue;
       // what a room sets down beyond its own floor may find a brink there now
-      if (!p.air && !(p.y > 3) && hypot(p.x, p.z) > c.r - 0.5) {
+      if (!n.lift && !p.air && !(p.y > 3) && hypot(p.x, p.z) > c.r - 0.5) {
         const r = min(p.k.r * p.s, 3.4);
         if (!this.even(x, z, r * 0.75, 1.6) || (p.solid !== false && this.bars(p.solid || p.k.solid, x, z, p.yaw + n.yaw, p.s))) continue;
       }
-      const q = this.put(p.k, x, z, p.yaw + n.yaw, { ...p, air: p.air || (p.y > 3 && p.air !== false), src: p });
+      const q = this.put(p.k, x, z, p.yaw + n.yaw, { ...p, air: p.air || (p.y > 3 && p.air !== false), at: p.at === undefined && n.lift ? 0.6 : p.at, src: p });
       q.keep = !p.group;
     }
     this.giants();
     this.sights();
     yield;
     lat.use('room');
-    if (n.r) {
+    if (n.r && !n.lift) {
       if (how.path) this.paving();
       this.bound();
       yield;

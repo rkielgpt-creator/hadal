@@ -41,6 +41,7 @@ Forms.add('gorge', {
       F.place(...at(t, mid(t) + o * (w + 3)), ledge, 3.6, { spot: true, shy: true, set: 'perch', rim: 0.6 });
     }
     F.lower = { at, mid, ledge, floor, rim, W1 };
+    F.lofts(R.pick([1, 1, 2]));
     F.knit(1);
   },
   // a second, lower crossing where the ledges face each other
@@ -86,6 +87,7 @@ Forms.add('viaduct', {
     if (M > 1) F.road(C, D, { main: true });
     if (out) F.road(up(out) ? B : M > 1 ? D : C, out, { main: true, w: 2.2 });
     F.place(...at(l * (t0 < 0.5 ? 0.84 : 0.16), -s * R.rnd(16, 22)), y, 6.5, { spot: true });
+    F.lofts(R.int(1, 2), [[A.lx, A.lz, B.lx, B.lz, 4.6]]);
     F.knit(2, [[A, C], [B, C]]);
   },
   after(F, W) {
@@ -164,6 +166,7 @@ Forms.add('ridge', {
     const U = F.place(...side(R.rnd(0.3, 0.5), s * -27), lo, 11, { low: true }), V = F.place(...side(R.rnd(0.5, 0.7), s * 27), lo, 10, { low: true });
     F.road(A, U, { w: 1.8 });
     F.road(B, V, { w: 1.8 });
+    F.lofts(R.int(1, 3));
     F.knit(1);
   },
 });
@@ -302,6 +305,7 @@ Forms.add('skerries', {
     }
     if (!P.length) P.push(F.places[0]);
     F.through(P);
+    F.lofts(R.int(2, 4));
     F.knit(2);
   },
 });

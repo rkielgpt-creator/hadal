@@ -229,6 +229,7 @@ class Dresser {
       src: o.src,
       spin: o.spin || 0,
       abs: o.abs,
+      at: o.at,
     };
     this.puts.push(p);
     if (!p.air && !o.flat && e.h * p.s > 0.25) this.note(p);

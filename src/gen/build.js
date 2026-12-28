@@ -87,6 +87,7 @@ const rowsAt = (a, o, q) => [
 
 // can a body get from the way in to every way out? returns the pieces in the way, smallest first removed
 function openWays(site, lat, puts) {
+  if (site.n.lift) return { gone: [], lost: 0 }; // nothing of it stands on the land
   const n = site.n,
     { w, d, D, x0, z0 } = lat,
     N = w * d,
@@ -333,7 +334,7 @@ function* buildNode(realm, id) {
   }
   yield;
   if (open) lat.use('foot');
-  const ao = shadeGround(lat, puts),
+  const ao = shadeGround(lat, n.lift ? puts.filter(p => p.at === undefined) : puts),
     terr = yield* terrainMesh(lat, ao, T);
   yield;
   if (open) lat.use('yard');
@@ -346,6 +347,7 @@ function* buildNode(realm, id) {
   const W = (x, z) => [cm(site.wx(x, z)), cm(site.wz(x, z))],
     G3 = (x, z, y = 0, at) => {
       const [a, b] = W(x, z);
+      if (at === undefined && n.lift && hypot(a - n.x, b - n.z) < n.r + 0.6) at = 0.6;
       let g = at === undefined || !decks ? lat.at(a, b) : floorAt(a, b, at);
       if (g !== g) g = n.y;
       return [a, cm(g + y), b];

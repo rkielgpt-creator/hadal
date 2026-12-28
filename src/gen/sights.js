@@ -29,6 +29,12 @@ Object.assign(Form.prototype, {
       }
       return y;
     };
+    // what a floor is built round, from the ground up through its middle
+    for (const p of this.places) if (p.trunk && p.r) {
+      const e = p.round, y = W.land(p.x, p.z), s = p.trunk_;
+      out.push({ e, x: p.x, z: p.z, y: cm(y - 0.2), s, yaw: R0.rnd(TAU), lean: 0, roll: 0 });
+    }
+    const n_ = n + out.length;
     for (let k = 0; k < 70; k++) {
       const a = R0.rnd(TAU), d = sqrt(R0.next()) * 54, e = R0.weigh(kinds, e => want[e.m]), s = R0.rnd(1.15, 1.6), x = this.X + sin(a) * d, z = this.Z + cos(a) * d, r = min(e.r, 2) * s, y = room(x, z, r);
       if (y !== y) continue;
@@ -39,7 +45,7 @@ Object.assign(Form.prototype, {
     }
     cand.sort((a, b) => b.k - a.k);
     for (const c of cand) {
-      if (out.length >= n) break;
+      if (out.length >= n_) break;
       if (out.some(q => hypot(q.x - c.x, q.z - c.z) < GIANT.apart)) continue;
       c.y = cm(c.y - 0.12 * c.s);
       out.push(c);
