@@ -115,6 +115,15 @@ export default {
     ], x => peak(hp(x, 380, 0.6), 1150, 0.8, 5)),
   },
   // clinker, plate over plate, with grit between them; a chain; and under it something that still burns
+  // leather as stiff as a board that has gone soft at the folds, tar that sticks and lets go, tow
+  foe_caulker: {
+    wearCaulker: worn(r => [
+      [creaks(r, 26, 110, 'wood', 260, { ring: 0.7 }), 0],
+      [flaps(r, 11, 640, 0.05), -1],
+      [rubs(r, 2300, 12), -5],
+      [wet(r, 10, [260, 700]), -9],
+    ], x => peak(hp(x, 180, 0.6), 700, 0.8, 4)),
+  },
   foe_penitent: {
     wearPenitent: worn(r => [
       [clinks(r, 26, 'stone', [420, 1700], 1.4, 0.6), 0],

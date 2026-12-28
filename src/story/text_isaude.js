@@ -656,6 +656,12 @@ Story.add({ who: 'isaude', radio: 1, once: 1, needs: '!cut', pri: 7 }, [
     text: 'That’s a Gleaner. It’s a fishing net that’s come to life, and it’ll drop on you if you stand still underneath it.',
     how: 'urgent',
   },
+  {
+    id: 'isa.see.caulker',
+    on: 'see:caulker',
+    text: 'Did you hear that tapping? That’s a Caulker, and he’s right underneath you. Hit the floor, hard. He’ll feel it.',
+    how: 'listening, then quick',
+  },
   { id: 'isa.see.mourner', on: 'see:mourner', text: 'That’s a Mourner. It’s up on stilts, out of reach. Throw your anchor at its legs, and you’ll bring it down.', how: 'quick' },
   { id: 'isa.see.widow', on: 'see:widow', text: 'That’s a Lantern Widow. Her lamp drags in anybody who faces it, so turn your back on it!', how: 'sharp whisper' },
   { id: 'isa.see.hound', on: 'see:hound', text: 'I can hear Haul Hounds. They’re dogs made of old rope. If one bites you and won’t let go, roll to shake it off.', how: 'low, quick' },
