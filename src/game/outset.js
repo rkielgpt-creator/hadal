@@ -14,6 +14,7 @@ Object.assign(G, {
   async beginAt(to) {
     if (this.mode !== 'title' || !Outset.to().includes(to)) return false;
     UI.title(false);
+    UI.fade(1, 500);
     this.mode = 'away';
     this.t0 = this.time;
     this.did.straight = to;
