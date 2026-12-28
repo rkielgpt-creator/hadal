@@ -456,18 +456,19 @@ Object.assign(Tissue, {
     }
     return o;
   },
-  // ── what grows out of wound w
-  grow(w, pw, blow) {
+  // ── what grows out of wound w, in steps (Tissue.tend). mute: it is only a rehearsal
+  *grow(w, pw, mute) {
     const lvl = Wounds.level;
     if (lvl === 'none') return;
-    w.tis = w.seed;
-    w.tisL = w.L;
     for (const s of this.sites) if (s.on && s.w === w && !s.gone) s.gone = 1; // torn wider: what grew before goes, and it grows again
-    this.room();
+    if (!mute) this.room();
     const site = this.sites.find(s => !s.on);
-    if (!site || !site.open(w)) return;
+    if (!site || !(yield* site.open(w))) return;
     site.n = 0;
     site.born = ++this.clock;
+    if (mute) site.mute = site.gone = 1;
+    // it may have healed, been torn wider or gone with its body in the meantime
+    const over = () => !site.on || site.w !== w || (!mute && (site.gone || w.seed !== site.seed));
     const rnd = tisRand(w.seed),
       h = w.h,
       In = this.inside(h),
@@ -487,7 +488,7 @@ Object.assign(Tissue, {
     let crowd = 0;
     for (const o of this.sites) if (o.on && o !== site && o.h === h && !o.gone && hypot(o.c[0] - site.c[0], o.c[1] - site.c[1], o.c[2] - site.c[2]) < (o.L + L) * 0.8) crowd++;
     const g = {
-      w, blow, site, rnd, rr, pick, h, In, I, inn, m, M, q, wetIn, kind, L, W, D, crowd,
+      w, site, rnd, rr, pick, h, In, I, inn, m, M, q, wetIn, kind, L, W, D, crowd,
       full: lvl === 'full',
       fleshy: (m === 'skin' || m === 'flesh') && wetIn,
       long: 2 * L,
@@ -518,12 +519,22 @@ Object.assign(Tissue, {
       // a place on a lip: [x, y, half width there]
       onLip: (side, u = rr(-0.85, 0.85), k = 1) => [site.mid(u) + side * site.half(u) * k, u * L, site.half(u)],
     }; // prettier-ignore
-    if (g.fleshy && g.full && crowd < 2) this.growHide(g);
-    if (g.full && wetIn && crowd < 2) this.growGuts(g);
-    if (g.full && wetIn && D > 0.008 && g.long >= 0.03 && crowd < 2) this.growFlesh(g);
+    if (g.fleshy && g.full && crowd < 2) {
+      this.growHide(g);
+      yield;
+      if (over()) return;
+    }
+    if (g.full && wetIn && crowd < 2) {
+      this.growGuts(g);
+      if (D > 0.008 && g.long >= 0.03) this.growFlesh(g);
+      yield;
+      if (over()) return;
+    }
     this.growDry(g);
+    yield;
+    if (over()) return;
     this.growHot(g);
-    this.growOut(g);
+    if (!mute) this.growOut(g);
     if (!site.n) site.on = false;
   },
   // ── hide that hangs. A nick grows nothing, or at most one soft lip. A cut lifts one tongue of it, where it can fall open: gravity draws the lower lip away

@@ -6,6 +6,8 @@
 // The script moves only a few knots of each piece. The pieces themselves are fine nets of vertices written once, when they are made, and laid smoothly
 // through the knots by the vertex shader (tissue_glsl.js); they are drawn with the body's own lighting. What grows, and when, is tissue_grow.js.
 const TIS_BIN = 20;
+const TIS_FAR = [64, 144, 400], // from how far off it only rides along, and from how far it swings in fewer steps, by the Detail setting: square metres
+  TIS_MID = [4, 9, 20];
 const TIS_GRID = 11, // the skin round a wound is kept as heights on a grid this many wide
   TIS_MU = 16, // and closer over its mouth: at so many places along it, so many across from lip to lip
   TIS_MV = 9,
@@ -592,10 +594,11 @@ class TisSite {
     this.q = [0, 0];
     this.on = false;
   }
-  // set up for wound w
-  open(w) {
+  // set up for wound w, in three steps
+  *open(w) {
     const h = w.h;
-    this.on = true;
+    this.on = false; // nobody may ask anything of it before it is ready
+    this.mute = false;
     this.w = w;
     this.h = h;
     this.lg = -1;
@@ -617,12 +620,11 @@ class TisSite {
     this.mark();
     const R_ = (this.R = max(w.L, w.W) + 0.05);
     TisSkin.gather(h, w.c, w.nn, R_ * 1.45);
+    yield;
     TisSkin.bin(w.c, this.s, this.t, R_ * 1.45);
+    yield;
     // the bones that carry the middle of it
-    if (!TisSkin.cast(w.c[0], w.c[1], w.c[2], w.nn)) {
-      this.on = false;
-      return false;
-    }
+    if (!TisSkin.cast(w.c[0], w.c[1], w.c[2], w.nn)) return false;
     this.h0 = TisSkin.hit.h;
     this.A.set(0, h.an);
     this.matter = MATTER[w.matter] ? w.matter : 'skin';
@@ -723,7 +725,7 @@ class TisSite {
     this.nb = min(8, near.length);
     for (let i = 0; i < this.nb; i++) this.balls[i] = near[i][1];
     this.pose();
-    return true;
+    return (this.on = true);
   }
   // the blow dents the skin and raises its lips (the wound shader moves the vertices): the heights follow
   dent() {
@@ -2887,6 +2889,11 @@ const Tissue = {
   live: 0,
   dirty: true, // the list of triangles must be made again: something was made or has gone
   sites: [],
+  due: [], // wounds that have yet to grow what they grow: {w, pw}
+  later: [], // and what there is no hurry for
+  job: null, // what is being made: see tend
+  met: new WeakSet(),
+  tried: 0,
   items: [], // sheets, strands and stiff things, all of them, in use or not
   chunks: [],
   all: [],
@@ -2952,6 +2959,8 @@ const Tissue = {
     this.ready = true;
   },
   wipe() {
+    this.due.length = this.later.length = 0;
+    this.job = null;
     for (const x of this.items) x.on = false;
     for (const s of this.sites) s.on = false;
     for (const c of this.chunks) c.on = false;
@@ -2966,6 +2975,7 @@ const Tissue = {
   // everything that grew on creature f goes at once (it is healed, or gone)
   clear(f) {
     if (!this.ready || !f || !f.hides) return;
+    this.due = this.due.filter(d => !f.hides.includes(d.w.h));
     for (const x of this.items) if (x.on && f.hides.includes(x.site.h)) this.free(x);
     for (const s of this.sites) if (s.on && f.hides.includes(s.h)) s.on = false;
   },
@@ -2997,15 +3007,74 @@ const Tissue = {
     }
   },
   clock: 0,
-  // Blow.close() tells us of each wound a blow leaves
+  // Blow.close() tells us of each wound a blow leaves. What grows out of it is made in the next few frames, a step at a time and the largest wound first: the
+  // moment of the blow has enough to do, and nobody sees a flap that comes a thirtieth of a second late
   wound(w, blow) {
     if (!this.ready || !w || !w.on || !w.h || !w.h.an || !w.h.act) return;
-    this.grow(w, (blow && blow.o && blow.o.power) || 1, blow);
+    this.owe(w, (blow && blow.o && blow.o.power) || 1);
+  },
+  owe(w, pw) {
+    w.tis = w.seed;
+    w.tisL = w.L;
+    if (Wounds.level === 'none') return;
+    const d = this.due.find(d => d.w === w);
+    if (d) d.pw = max(d.pw, pw);
+    else this.due.push({ w, pw });
+  },
+  // a step of it, and more as long as there is time
+  tend() {
+    const end = performance.now() + 2;
+    do {
+      if (!this.job && this.due.length) {
+        let b = 0;
+        for (let i = 1; i < this.due.length; i++) if (this.due[i].w.L * this.due[i].w.D > this.due[b].w.L * this.due[b].w.D) b = i;
+        const d = this.due.splice(b, 1)[0];
+        if (!d.w.on || d.w.h.line < 0) continue;
+        this.job = this.grow(d.w, d.pw);
+      } else if (!this.job) this.job = this.later.shift();
+      if (this.job.next().done) this.job = null;
+    } while ((this.job || this.due.length || this.later.length) && performance.now() < end);
+  },
+  // a body that has come near (Wounds.ready): its bones are laid before the first blow asks for them. And since a browser runs slowly what it has never run
+  // before, a wound is grown on each of the first few of them that nobody ever sees
+  meet(h) {
+    if (!this.ready || Wounds.level === 'none' || !h.an || this.met.has(h.an)) return;
+    this.met.add(h.an);
+    this.later.push(this.rehearse(h));
+  },
+  *rehearse(h) {
+    Skeleton.of(h);
+    yield;
+    if (h.line < 0 || this.tried > 2) return;
+    const an = h.an,
+      w = new Wound(h, 0);
+    let v = floor(an.n * 0.3);
+    for (; v < an.n; v += 101) if (h.matterAt(v) === 'skin') break;
+    if (v >= an.n) return;
+    this.tried++;
+    for (let i = 0; i < 3; i++) (w.c[i] = an.pos[v * 3 + i]), (w.nn[i] = an.nrm[v * 3 + i]);
+    vcopy(w.nn, vnorm(w.nn));
+    vcopy(w.t, vnorm(vcross(w.nn, abs(w.nn[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])));
+    w.L = 0.07;
+    w.W = 0.024;
+    w.D = 0.05;
+    w.gape = 1;
+    w.age = w.heat = w.char = w.lean = w.tilt = w.dent = w.dentR = w.bend = 0;
+    w.kind = 'cut';
+    w.matter = 'skin';
+    w.seed = 0.171 + 0.29 * this.tried;
+    w.bone = an.dom[v];
+    w.deep.fill(1);
+    w.on = true;
+    w.found(1);
+    yield;
+    yield* this.grow(w, 1.6, true);
   },
   add(site, kind, f) {
     const x = this.get(kind);
     if (!x) return null;
     if (!f(x)) return null;
+    if (site.mute) x.fade = 0;
     site.n++;
     this.dirty = true;
     return x;
@@ -3044,8 +3113,9 @@ const Tissue = {
     if (Wounds.level !== 'none')
       for (const h of Wounds.hides) {
         if (h.line < 0 || !h.w || !h.an) continue;
-        for (const w of h.w) if (w.on && !w.live && (w.tis !== w.seed || w.tisL !== w.L) && w.kind) this.grow(w, w.kind === 'crush' ? 1.6 : 1.2, null);
+        for (const w of h.w) if (w.on && !w.live && (w.tis !== w.seed || w.tisL !== w.L) && w.kind) this.owe(w, w.kind === 'crush' ? 1.6 : 1.2);
       }
+    if (this.job || this.due.length || this.later.length) this.tend();
     let live = 0;
     for (const s of this.sites) {
       if (!s.on) continue;
@@ -3057,14 +3127,18 @@ const Tissue = {
       if (!s.gone && (!s.w.on || s.w.seed !== s.seed)) s.gone = 1;
       if (!s.gone) s.mark();
       s.pose();
-      // too far off to be seen swinging: it only rides along
-      const E = this.eye;
-      s.far = (s.X[0] - E[0]) * (s.X[0] - E[0]) + (s.X[1] - E[1]) * (s.X[1] - E[1]) + (s.X[2] - E[2]) * (s.X[2] - E[2]) > 400;
+      // too far off to be seen swinging: it only rides along. And not quite near: it swings, but in fewer steps
+      const E = this.eye,
+        d2 = (s.X[0] - E[0]) * (s.X[0] - E[0]) + (s.X[1] - E[1]) * (s.X[1] - E[1]) + (s.X[2] - E[2]) * (s.X[2] - E[2]);
+      s.far = d2 > TIS_FAR[R.q];
+      s.lax = d2 > TIS_MID[R.q];
       if (s.fresh > 0) s.dent();
       s.fresh -= dt;
     }
     const n = dt < 0.002 ? 0 : clamp(round(dt * 120), 1, R.q ? 3 : 2),
       hh = n ? min(dt, 0.04) / n : 0,
+      n1 = n > 1 ? n - 1 : n,
+      h1 = n1 ? min(dt, 0.04) / n1 : 0,
       it = this.it,
       jd = Math.exp(-5 * dt);
     for (const x of this.items) {
@@ -3091,11 +3165,12 @@ const Tissue = {
       }
       if (x.beat) this.throb(x);
       if (x.jig) x.jig *= jd;
-      if (!n || s.far) x.pin(0, 1, true);
+      // what has hung still for some seconds is left as it hangs until its body stirs
+      if (!n || s.far || x.idle > 200) x.pin(0, 1, true);
       else
-        for (let k = 0; k < n; k++) {
-          x.pin(k, n);
-          if (x.step(hh, it) && x.flesh && s.h.spill) {
+        for (let k = 0, m = s.lax ? n1 : n; k < m; k++) {
+          x.pin(k, m);
+          if (x.step(s.lax ? h1 : hh, s.lax ? 2 : it) && x.flesh && s.h.spill) {
             // a strand parts: a drop or two is flung from it
             const c = x.cut * 3,
               id = Spill.id(s.h.spill);

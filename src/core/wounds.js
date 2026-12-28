@@ -2071,7 +2071,9 @@ const Wounds = {
         l.push(h);
         this.hides.push(h);
       }
-    return (f.hides = l);
+    f.hides = l;
+    if (typeof Tissue !== 'undefined') for (const h of l) Tissue.meet(h);
+    return l;
   },
   // from now on every hurt() of this creature passes through Wounds.hurt
   watch(f) {
