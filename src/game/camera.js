@@ -305,6 +305,19 @@ Object.assign(G, {
     }
     W[7] = c.iris > 0.02 ? c.iris * clamp(max(0.6 + f.r, 0.4 * high), 1, 2.2) : 0;
   },
+  // Squeezed in close above him it must not look past him: he stays off the lower rim of the picture, and off the upper
+  onHim(q, look, tv) {
+    const c = this.player.rig.P[3],
+      dx = look[0] - q[0],
+      dz = look[2] - q[2],
+      far = max(1e-3, hypot(dx, dz)),
+      d = hypot(c[0] - q[0], c[2] - q[2]),
+      his = Math.atan2(q[1] - c[1], max(0.05, d)),
+      now = Math.atan2(q[1] - look[1], far),
+      most = Math.atan(tv) * lerp(0.45, 0.74, smooth(1, 3, d)),
+      l = now + max(0, his - now - most) + min(0, his - now + most);
+    return l === now ? look : [q[0] + (dx / far) * cos(l) * 4, q[1] - sin(l) * 4, q[2] + (dz / far) * cos(l) * 4];
+  },
   // the last word: out of the land. A little is a lift, and from a cliff it goes back along the line to him
   unearth(q, c) {
     const deep = (x, y, z) => World.land(x, z) + 0.12 - y, d = deep(q[0], q[1], q[2]);
@@ -664,7 +677,11 @@ Object.assign(G, {
       look = vadd(look, [n1(st * 25 + 70) * a * 1.6, n1(st * 22 + 31) * a * 1.6, 0]);
       up = vnorm([n1(st * 19 + 5) * 0.05 * tr, 1, 0]);
     }
-    if (!this.cine) this.unearth(pos, [p.pos[0], p.pos[1] + 1.4, p.pos[2]]);
+    if (!this.cine) {
+      const b = pos.slice();
+      this.unearth(pos, [p.pos[0], p.pos[1] + 1.4, p.pos[2]]);
+      if (!this.rc) look = this.onHim(pos, vadd(look, vsub(pos, b)), tv);
+    }
     this.veils(pos, raw);
     R.setCamera(pos, look, up, fov - this.fovK, asp);
     R.dof = [dofd, dofd * 0.35, dof, 1];
