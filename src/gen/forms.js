@@ -115,7 +115,8 @@ class Form {
       const w = p.fixed && p.fixed.def ? q : p, r = w.r - c;
       if (w.fixed && w.fixed.def) {
         if (this.fresh) throw new Error('form: two places on one spot');
-      } else w.r = max(2.6, r);
+      } else if (r < 2.6) w.lost = true;
+      else w.r = r;
     }
     this.places.push(p);
     return p;
@@ -253,7 +254,7 @@ class Form {
     this.ways = this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)).concat(this.ways);
     this.ops = this.ops.concat(this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)));
     if (this.def.after) this.def.after(this, W);
-    for (const p of this.places) if (p.r && !p.lost && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < p.r - 1 && abs(q[2] - p.y) > 0.7)))) {
+    for (const p of this.places) if (p.r && !p.lost && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
       if (!p.fixed) p.lost = true;
       else if (this.fresh) throw new Error('form: a road runs over a place of the main road');
     }

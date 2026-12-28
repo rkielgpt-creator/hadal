@@ -157,7 +157,7 @@ class Survey {
       out = { cut: [], lost: [], traps: [], foot, any, home };
     for (const e of all) {
       const n = gate(e);
-      if (n < 0 || !foot[n]) (e.port || e.main !== undefined ? out.cut : out.lost).push(e);
+      if (n < 0 || !foot[n]) ((e.port ? e.road >= 0 : e.main !== undefined) ? out.cut : out.lost).push(e); // a side road may end in a drop
     }
     const seen = new Uint8Array(M);
     for (let n = 0; n < M; n++) {

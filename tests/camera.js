@@ -282,8 +282,8 @@ const upon = secs => {
   for (let i = 0; i < 45; i++) {
     G.raw = 1 / 60;
     G.time += 1 / 60;
-    mark.pos = [0, p.pos[1], 66];
-    other.pos = [1.6, p.pos[1], 60.5];
+    mark.pos = [p.pos[0], p.pos[1], p.pos[2] + 6];
+    other.pos = [p.pos[0] + 1.6, p.pos[1], p.pos[2] + 0.5];
     G.steer({ ...hand.I }, p);
   }
   return p.lock;
