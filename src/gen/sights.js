@@ -9,6 +9,7 @@ Object.assign(Form.prototype, {
     const kinds = [], had = new Set();
     for (const r in K.role) for (const e of K.role[r]) if (want[e.m] && !had.has(e.m)) had.add(e.m), kinds.push(e);
     if (!kinds.length) return out;
+    if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
     const R0 = this.R.fork(9100), n = R0.int(GIANT.from, GIANT.to), tracks = this.ways.concat(W.P.passes), cand = [];
     const room = (x, z, r) => {
       if (polyD(this.edge, x, z) > -GIANT.rim) return NaN;

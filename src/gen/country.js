@@ -45,6 +45,7 @@ class Country {
       const k = o.kind || this.kind(c, R0, no), rec = { c, k, s: R0.int(1, 2e9) };
       try {
         F = new Form(this, rec);
+        this.share(F); // whether everybody gets some land
       } catch (e) {
         if (!/^form: /.test(e.message)) throw e;
         F = null;
@@ -94,7 +95,7 @@ class Country {
     this.forms.push(F);
     this.at_[F.cell] = F;
     F.first = this.nodes.length;
-    this.share(F);
+    if (!F.shared) this.share(F);
     F.places.forEach(p => this.node(F, p));
     this.horizon(F);
     // roads between places know both their ends, and roads over borders whoever is there already
@@ -163,6 +164,7 @@ class Country {
       }
     }
     F.places = F.places.filter(p => p.poly.length > 2);
+    F.shared = true;
   }
   // a place as the rest of the game knows it
   node(F, p) {
