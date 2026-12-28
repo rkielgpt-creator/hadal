@@ -85,6 +85,15 @@ class Form {
       // a fixed room keeps its size and its two ways; whoever else comes by joins somewhere else
       if (d) (p.r = Array.isArray(d.r) ? d.r[1] : d.r), (p.shy = !!d.ways), (p.set = d.set || (o.set === undefined || o.set === 'open' ? 'court' : o.set));
     }
+    // no place may lie across the border: it moves in until there is room
+    if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
+    for (let k = 0; k < 24 && polyD(this.edge, p.x, p.z) > -p.r - 5.5; k++) {
+      p.lx *= 0.95;
+      p.lz *= 0.95;
+      const [u, v] = this.world(p.lx, p.lz);
+      p.x = cm(u);
+      p.z = cm(v);
+    }
     this.places.push(p);
     return p;
   }
@@ -95,7 +104,7 @@ class Form {
   // ───── what joins them
   link(kind, a, b, o = {}) {
     const l = { kind, a, b, w: this.R.rnd(1.7, 2.5), ...o };
-    if (l.main) l.w = max(l.w, 2);
+    if (l.main) (l.w = max(l.w, 2)), (l.main = this.road_ >= 0); // off the main road nothing is the main road
     for (const e of [a, b]) if (e.doors) e.doors.push(l);
     l.n = this.links.length;
     this.links.push(l);
@@ -195,6 +204,7 @@ class Form {
     // land is shaped first, then ground is made level for the places, then the roads go through: small ones, larger ones, the main road
     this.ops = this.ops.concat(this.pads);
     const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this));
+    for (const l of this.links) if (l.kind === 'bridge') this.span(l, W);
     for (const l of roads) this.trace(l, W);
     if (this.fresh && roads.some(l => l.main && l.slope > 0.62)) throw new Error('form: the main road is too steep');
     // a side road that would be a ladder is left out. Who has no other gets steps cut into the rock later (Form.mend)
@@ -212,7 +222,9 @@ class Form {
     }
     this.ways = roads.reverse().flatMap(l => this.pave(l));
     this.ops = this.ops.concat(this.ways);
-    for (const l of this.links) if (l.kind !== 'road') this.span(l);
+    this.ways = this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)).concat(this.ways);
+    this.ops = this.ops.concat(this.links.filter(l => l.kind === 'bridge').flatMap(l => this.pave(l)));
+    if (this.def.after) this.def.after(this, W);
   }
   // its stretches as something that shapes the land
   pave(l) {
@@ -235,9 +247,23 @@ class Form {
         while (!(on[j] === on[j])) j--;
         parts.push(Form.profile(P.slice(0, i + 1), A[2], on[i], T, W), Form.profile(P.slice(j), on[j], B[2], T, W));
       }
-      const m = max(...parts.map(q => (Form.knot(q, l.w) ? max(1.1, q.slope) : q.slope)));
+      const m = max(...parts.map(q => (!l.mend && Form.knot(q, l.w) ? max(1.1, q.slope) : q.slope)));
       if (!best || m < best.m - 0.03) best = { m, parts, len: P.len };
       if (m <= T * 1.1) break;
+    }
+    // no room for a ramp: up the face of the rock then, by stairs or a ladder
+    if (best.m > (l.main ? 0.5 : 0.62)) {
+      const S = this.scale(l, W, A, B);
+      if (S) {
+        l.parts = S.parts;
+        l.climbs = S.climbs;
+        l.slope = max(0, ...S.parts.map(p => p.slope));
+        l.len = S.parts.reduce((s, p) => s + p.len, 0) + S.climbs.reduce((s, c) => s + c.len, 0);
+        l.pts = S.pts;
+        for (const c of S.climbs) this.decks.push(c, ...(c.more ? [{ mid: c.mid, o: c.more }] : []));
+        W.tread(l);
+        return;
+      }
     }
     l.parts = best.parts;
     l.slope = best.m;
@@ -286,6 +312,100 @@ class Form {
     }
     return P;
   }
+  // the shortest way there, whatever it has to climb: roads on the level, and stairs or a ladder wherever the land steps up
+  scale(l, W, A, B) {
+    const down = A[2] > B[2], lo = down ? B : A, hi = down ? A : B, hl = down ? wrapA(l.hb + PI) : l.ha, hh = down ? l.ha : wrapA(l.hb + PI), lead = l.mend ? 0.2 : hypot(A[0] - B[0], A[1] - B[1]) < 9 ? -2.5 : 2, // near neighbours are looked at from a little inside
+      a = [lo[0] + sin(hl) * lead, lo[1] + cos(hl) * lead], b = [hi[0] + sin(hh) * lead, hi[1] + cos(hh) * lead],
+      P = Form.curve(Form.ease(W.find(a, b, l, 0, 1)), 0.5), H = P.map(p => W.land(p[0], p[1])), parts = [], climbs = [], pts = [];
+    let from = lo;
+    const road = (p, q) => {
+      if (hypot(p[0] - q[0], p[1] - q[1]) < 0.8) return pts.push(p, q);
+      const c = Form.curve(Form.ease(W.find(p, q, l)), 1.7);
+      c[0] = p.slice(0, 2);
+      c[c.length - 1] = q.slice(0, 2);
+      const r = Form.profile(c, p[2], q[2], l.main ? 0.4 : 0.55, W);
+      r.len = r.reduce((s, v, i) => (i ? s + hypot(v[0] - r[i - 1][0], v[1] - r[i - 1][1]) : 0), 0);
+      if (r.slope > 0.72 || Form.knot(r, l.w)) return false;
+      parts.push(r);
+      pts.push(...r);
+      return true;
+    };
+    for (let i = 1; i < P.length; i++) {
+      if (H[i] - H[i - 1] < 0.42) continue;
+      let k = i;
+      while (k + 1 < P.length && (H[k + 1] - H[k] > 0.2 || (k + 2 < P.length && H[k + 2] - H[k] > 0.8))) k++;
+      const rise = H[k] - H[i - 1];
+      if (rise > (l.mend ? 0.8 : 1.2)) {
+        const c = this.climb(l, W, P[i - 1], P[k], H[i - 1], H[k]);
+        if (!c || climbs.length > 2 || road(from, c.foot) === false) return null;
+        climbs.push(c);
+        pts.push(c.foot, c.top);
+        from = c.top;
+      }
+      i = k;
+    }
+    if (!climbs.length || road(from, hi) === false) return null;
+    if (down) pts.reverse();
+    return { parts, climbs, pts };
+  }
+  // one step of the land, from its foot p up to its edge q
+  climb(l, W, p, q, y0, y1) {
+    const e = 0.8, mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+    let gx = W.land(mx + e, mz) - W.land(mx - e, mz), gz = W.land(mx, mz + e) - W.land(mx, mz - e);
+    const g = hypot(gx, gz);
+    if (g < 0.4) (gx = q[0] - p[0]), (gz = q[1] - p[1]);
+    const n = hypot(gx, gz) || 1, u = gx / n, v = gz / n, rise = y1 - y0, stairs = l.main || (!l.mend && rise < 7.5 && this.R.chance(0.7)), w = l.main ? 1.5 : 1.15, lax = l.mend ? 1.5 : 0.6;
+    for (const t of l.mend ? [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 5, -5] : [0, 2.5, -2.5, 5, -5, 7.5, -7.5]) {
+      // the edge, looked for along this line up the slope
+      const at = s => [mx + v * t + u * s, mz - u * t + v * s];
+      let s0 = -4, top = null;
+      for (let s = -4; s < 5; s += 0.25) if (W.land(...at(s)) > y1 - 0.35) {
+        top = s;
+        break;
+      }
+      if (top === null || top < -3.5) continue;
+      const T = at(top + 0.5), yt = W.land(...T);
+      if (abs(W.land(...at(top + 1.6)) - yt) > lax || abs(yt - y1) > lax + 0.4) continue;
+      if (stairs) {
+        const run = (yt - y0) / 0.72, F = at(top - 0.1 - run), yf = W.land(...F), r = (yt - yf) / 0.72, G = at(top - 0.1 - r), yg = W.land(...G), kind = this.M.def.stairs || 'plank';
+        let free = yg >= 0 && !W.within(G, 3.5) && abs(yg - yf) <= 0.35 && W.inside(G) && r >= 1.2;
+        for (let k = 0.5; k < r && free; k += 0.7) for (const o of [-w - 0.3, 0, w + 0.3]) if (W.land(G[0] + u * k + v * o, G[1] + v * k - u * o) > yg + k * 0.72 + (k > r - 2.2 ? 3 : 0.3)) free = false;
+        for (const o of [-1, 0, 1]) if (abs(W.land(G[0] - u * 1.2 + v * o, G[1] - v * 1.2 - u * o) - yg) > 0.5) free = false;
+        const head = [cm(T[0]), cm(T[1]), cm(yt)], pt = (q, y, w) => [cm(q[0]), cm(q[1]), cm(y + 0.02), w];
+        if (!free) {
+          // no room to come straight down: along the face of it then, from a landing that stands out from the edge
+          const o = w + 0.55, on = (s, k) => [mx + v * (t + k) + u * (top - s), mz - u * (t + k) + v * (top - s)];
+          for (const d of [1, -1]) {
+            let r = (yt - y0) / 0.72, H = on(o, d * (r + w)), yh = W.land(...H);
+            r = (yt - yh) / 0.72;
+            H = on(o, d * (r + w));
+            if (r < 1.5 || abs(W.land(...H) - yh) > 0.4 || yh < 0 || !W.inside(H) || W.within(on(o, (d * r) / 2), 3)) continue;
+            let ok = true;
+            for (let k = -w; k < r + w && ok; k += 0.8) for (const e of [0.2, o, o + w]) if (W.land(...on(e + 0.25, d * k)) > yt - 0.72 * max(0, k - w) - (k > r + w - 1.5 ? -0.25 : 0.35)) ok = false;
+            for (const e of [o - 0.6, o + 0.6]) if (abs(W.land(...on(e, d * (r + w + 1.2))) - yh) > 0.5) ok = false;
+            if (!ok) continue;
+            const f = on(o, d * (r + w + 0.6));
+            return {
+              foot: [cm(f[0]), cm(f[1]), cm(yh)], top: head, len: r, mid: on(o, (d * r) / 2),
+              o: { t: 'strip', p: [pt(on(o, -d * w), yt, w), pt(on(o, d * w), yt, w), pt(H, yh, w)], steps: true, rail: true, kind },
+              more: { t: 'strip', p: [pt(on(-0.7, 0), yt, w), pt(on(o + w * 0.6, 0), yt, w)], rail: false, kind, posts: false },
+            };
+          }
+          continue;
+        }
+        const foot = [cm(G[0] - u * 0.6), cm(G[1] - v * 0.6), cm(yg)];
+        return { foot, top: head, len: r, mid: [(G[0] + T[0]) / 2, (G[1] + T[1]) / 2], o: { t: 'strip', p: [[cm(G[0]), cm(G[1]), cm(yg + 0.02), w], [cm(at(top + 0.15)[0]), cm(at(top + 0.15)[1]), cm(yt + 0.02), w]], steps: true, rail: true, kind } };
+      }
+      // a ladder: the foot of the wall, as near to the edge as there is level ground
+      for (let s = top - 0.6; s > top - 3.6; s -= 0.25) {
+        const F = at(s), yf = W.land(...F);
+        if (yt - yf < 1.2 || abs(W.land(...at(s - 0.9)) - yf) > lax * 0.6 || yf < -0.1) continue;
+        const foot = [cm(F[0] - u * 0.4), cm(F[1] - v * 0.4), cm(yf)], head = [cm(T[0] + u * 0.3), cm(T[1] + v * 0.3), cm(yt)];
+        return { foot, top: head, len: yt - yf, mid: F, o: { t: 'ladder', x: cm(F[0]), z: cm(F[1]), yaw: mr(atan2(u, v)), y0: cm(yf), y1: cm(yt), up: true } };
+      }
+    }
+    return null;
+  }
   // how high a road lies along its line: as near to the lie of the land as one of this slope can be, midway between the highest and the lowest it could run
   static profile(P, y0, y1, T, W) {
     const n = P.length, s = [0];
@@ -315,16 +435,69 @@ class Form {
     }
     return P.filter((p, i) => i < 2 || i > P.length - 3 || i % 2 === 0);
   }
-  // a floor above the land from one end to the other
-  span(l) {
-    const A = this.end(l.a, l.ha, 1), B = this.end(l.b, l.hb, -1);
-    l.pts = Form.curve([A.slice(0, 2), ...l.via.map(q => q.slice(0, 2)), B.slice(0, 2)], 3).map((p, i, P) => [cm(p[0]), cm(p[1]), cm(lerp(A[2], B[2], i / (P.length - 1)))]);
-    l.len = hypot(A[0] - B[0], A[1] - B[1]);
-    l.slope = abs(A[2] - B[2]) / l.len;
+  // a bridge from one end to the other: a road as far as the land goes with it, then a floor over whatever falls away, then a road again
+  span(l, W) {
+    const A = this.end(l.a, l.ha, 1), B = this.end(l.b, l.hb, -1), L = hypot(A[0] - B[0], A[1] - B[1]), n = max(4, Math.round(L / 0.8)), at = t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t)];
+    let i0 = -1, i1 = -1;
+    for (let i = 0; i <= n; i++) {
+      const p = at(i / n);
+      if (W.land(p[0], p[1]) < p[2] - 0.7) {
+        if (i0 < 0) i0 = i;
+        i1 = i;
+      }
+    }
+    l.parts = [];
+    l.len = L;
+    l.slope = abs(A[2] - B[2]) / L;
+    if (i0 < 0) {
+      l.parts.push(Form.profile(Form.curve([A.slice(0, 2), B.slice(0, 2)], 1.7), A[2], B[2], 0.5, W));
+      l.pts = l.parts[0];
+      return;
+    }
+    const t0 = max(0, i0 / n - 1.1 / L), t1 = min(1, i1 / n + 1.1 / L), P = at(t0), Q = at(t1), D = (t1 - t0) * L, m = max(2, Math.round(D / 3.2)), kind = l.of || this.M.def.bridge || 'plank', sag = l.sag === undefined ? (kind === 'rope' ? 0.05 : kind === 'plank' ? 0.018 : 0) : l.sag,
+      side = [(Q[1] - P[1]) / D, -(Q[0] - P[0]) / D], bow = (l.bow || 0) * D, line = [];
+    for (let i = 0; i <= m; i++) {
+      const u = i / m, k = 4 * u * (1 - u), p = at(lerp(t0, t1, u));
+      line.push([cm(p[0] + side[0] * bow * k), cm(p[1] + side[1] * bow * k), cm(p[2] - sag * D * k + 0.02), l.w]);
+    }
+    if (t0 * L > 1.5) l.parts.push(Form.profile(Form.curve([A.slice(0, 2), P.slice(0, 2)], 1.7), A[2], P[2], 0.5, W));
+    if ((1 - t1) * L > 1.5) l.parts.push(Form.profile(Form.curve([Q.slice(0, 2), B.slice(0, 2)], 1.7), Q[2], B[2], 0.5, W));
+    l.pts = [A, ...line.map(p => p.slice(0, 3)), B];
+    this.decks.push({ mid: line[m >> 1].slice(0, 2), len: D, link: l, o: { t: 'strip', p: line, kind, rail: l.rail === undefined ? this.R.pick([true, true, 0.7]) : l.rail, posts: l.posts === undefined ? kind !== 'rope' : l.posts, name: l.name, fall: l.fall } });
+    W.tread({ parts: l.parts, w: l.w });
   }
-  // the floors that are built with a place
+  // a floor on its own legs, in the form's space and the world's heights: a landing, a platform round a trunk, a roof
+  slab(x, z, r, y, o = {}) {
+    const [wx, wz] = this.world(x, z), d = { mid: [wx, wz], o: { t: 'slab', x: cm(wx), z: cm(wz), y: cm(y), ...(Array.isArray(r) ? { w: r[0], d: r[1] } : { r }), kind: this.M.def.bridge || 'plank', rail: true, ...o, yaw: (o.yaw || 0) + this.yaw } };
+    this.decks.push(d);
+    return d;
+  }
+  // a strip of floor through points [x, z, y] of the form
+  deck(pts, w, o = {}) {
+    const p = pts.map(q => {
+      const [x, z] = this.world(q[0], q[1]);
+      return [cm(x), cm(z), cm(q[2]), q[3] || w];
+    }), d = { mid: p[p.length >> 1].slice(0, 2), o: { t: 'strip', p, kind: this.M.def.bridge || 'plank', rail: true, ...o } };
+    this.decks.push(d);
+    return d;
+  }
+  // from the floor at y0 to the one at y1, the wall on the far side of a (heading in the form's space)
+  ladder(x, z, a, y0, y1, o = {}) {
+    const [wx, wz] = this.world(x, z), h = a + this.yaw, d = { mid: [wx, wz], foot: [cm(wx - sin(h) * 0.4), cm(wz - cos(h) * 0.4), y0], top: [cm(wx + sin(h) * 1.1), cm(wz + cos(h) * 1.1), y1], o: { t: 'ladder', x: cm(wx), z: cm(wz), yaw: mr(h), y0: cm(y0), y1: cm(y1), up: true, ...o } };
+    this.decks.push(d);
+    return d;
+  }
+  // the floors that are built with a place: those that stand on its land
   worksOf(p) {
-    return this.decks.filter(d => d.by === p).map(d => d.o);
+    return this.decks.filter(d => this.placeAt(...d.mid) === p).map(d => d.o);
+  }
+  placeAt(x, z) {
+    let best = null, b = 1e18;
+    for (const p of this.places) {
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2 - p.r * p.r;
+      if (d < b) (b = d), (best = p);
+    }
+    return best;
   }
   // a smooth line through points, a step a point
   static curve(P, step) {
@@ -409,7 +582,14 @@ class Paths {
     }
     return best;
   }
-  find(p, q, l, shy) {
+  // well inside somebody's place?
+  within(p, d) {
+    return this.F.places.some(q => hypot(q.x - p[0], q.z - p[1]) < q.r - d);
+  }
+  inside(p) {
+    return this.C[this.at(p)] < 8;
+  }
+  find(p, q, l, shy, climb) {
     const { g, n, H, C, best, from, zone } = this, a = this.at(p), b = this.at(q), own = [l.a.n, l.b.n], bi = b % n, bj = (b - bi) / n, heap = [[0, a]],
       N = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
     best.fill(1e9);
@@ -422,7 +602,7 @@ class Paths {
       for (const [u, v, d] of N) {
         const x = i + u, z = j + v;
         if (x < 0 || z < 0 || x >= n || z >= n) continue;
-        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] >= 0 && !own.includes(zone[t]) ? 5 : 1) * (this.off[t] ? 9 : 1) + 1.5 * h + 9 * max(0, h - 0.4 * d * g);
+        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] >= 0 && !own.includes(zone[t]) ? 5 : 1) * (this.off[t] ? 9 : 1) + 1.5 * h + (climb ? 0.6 : 9) * max(0, h - 0.4 * d * g);
         if (k >= best[t]) continue;
         best[t] = k;
         from[t] = o;

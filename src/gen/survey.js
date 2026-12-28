@@ -20,6 +20,7 @@ class Survey {
     this.cellOf = [];
     for (const q of F.decks) this.lay(q.o);
     this.links();
+    for (const q of F.decks) if (q.o.t === 'ladder' || q.o.t === 'lift') this.tie(q);
   }
   cell(x, z) {
     const i = round(x - this.x0), j = round(z - this.z0);
@@ -94,6 +95,12 @@ class Survey {
       }
     }
   }
+  // a ladder joins its foot and its top
+  tie(q) {
+    const a = this.near(...q.foot), b = this.near(...q.top);
+    if (a < 0 || b < 0) return;
+    for (const [n, m] of [[a, b], [b, a]]) (this.extra = this.extra || []).push([n, m]);
+  }
   near(x, z, h) {
     const c = this.cell(x, z);
     return c < 0 ? -1 : this.under(c, h + 1.2);
@@ -113,6 +120,7 @@ class Survey {
     }
     for (let k = 0; k < n; k++) {
       const q = Q[k];
+      if (this.extra) for (const [a, b] of this.extra) if ((back ? b : a) === q && !on[back ? a : b]) (on[back ? a : b] = 1), (Q[n++] = back ? a : b);
       if (back)
         for (let i = this.head[q]; i < this.head[q + 1]; i++) {
           const e = this.tail[i], m = e >> 3;
@@ -170,7 +178,7 @@ Object.assign(Form.prototype, {
   mend() {
     if (this.mended !== undefined) return;
     this.mended = 0;
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 6; k++) {
       const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [t, 1.25]);
       for (const e of J.cut.concat(J.lost)) {
         const n = V.near(e.x, e.z, e.y);
@@ -178,6 +186,7 @@ Object.assign(Form.prototype, {
       }
       if (!bad.length) break;
       const cut = [];
+      let placed = false;
       for (const [t, w] of bad) {
         // the shortest climb from there to ground that leads on
         let best = null;
@@ -185,24 +194,34 @@ Object.assign(Form.prototype, {
         for (let i = 0; i < t.length; i += step) {
           const c = V.where(t[i]), x = c % V.w, z = (c - x) / V.w, h = V.y[t[i]];
           for (let r = 1; r < 26; r += r < 8 ? 1 : 2) {
-            if (best && r * 0.8 > best.c) break;
+            if (best && r * (k < 3 ? 0.8 : 4) > best.c) break;
             for (let q = 0; q < 16; q++) {
               const a = (q / 16) * TAU, u = round(x + sin(a) * r), v = round(z + cos(a) * r), o = v * V.w + u;
               if (u < 0 || v < 0 || u >= V.w || v >= V.d || V.rim[o] || V.S[o] || !J.home[o] || !J.foot[o]) continue;
-              const g = abs(V.y[o] - h), k = r * 0.8 + g * 1.6;
-              if (!best || k < best.c) best = { c: k, a: V.spot(t[i]), b: V.spot(o) };
+              const g = abs(V.y[o] - h), c = k < 3 ? r * 0.8 + g * 1.6 : r * 4 + g;
+              if (!best || c < best.c) best = { c, a: V.spot(t[i]), b: V.spot(o) };
             }
           }
         }
-        if (best) cut.push({ kind: 'road', a: best.a, b: best.b, w, mend: true });
+        // where steps would not hold, a plain ladder from the one to the other
+        if (best && k >= 3) {
+          const [p, q] = best.a[2] < best.b[2] ? [best.a, best.b] : [best.b, best.a], a = atan2(q[0] - p[0], q[1] - p[1]);
+          this.decks.push({ mid: p.slice(0, 2), foot: p, top: q, o: { t: 'ladder', x: cm(p[0] + sin(a) * 0.3), z: cm(p[1] + cos(a) * 0.3), yaw: mr(a), y0: cm(p[2]), y1: cm(q[2]), up: true } });
+          this.mended++;
+          placed = true;
+        } else if (best) cut.push({ kind: 'road', a: best.a, b: best.b, w, mend: true });
       }
-      if (!cut.length) break;
-      const W = this.walkers;
+      if (!cut.length) {
+        if (placed) continue;
+        break;
+      }
+      const W = new Paths(this); // the land as it is by now
       for (const l of cut) {
         const h = atan2(l.b[0] - l.a[0], l.b[1] - l.a[1]);
         Object.assign(l, { via: [], ha: h, hb: h, n: this.links.length });
         this.trace(l, W);
         this.links.push(l);
+        if (l.slope > 0.9) l.parts = [];
         const t = this.pave(l);
         this.ways.unshift(...t);
         this.mends.push(...t);

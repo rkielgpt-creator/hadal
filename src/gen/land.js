@@ -218,6 +218,8 @@ class Patch {
     this.passes = T.passes.filter(p => hits(p.bb, x0, z0, x1, z1));
     this.ops = this.form ? form.ops.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
     // steps that were cut afterwards (Form.mend), and the main road, which they must not spoil
+    // what the sea may not wash away: the ground of places, and roads
+    this.firm = this.form ? form.pads.concat(form.ways || []).filter(o => hits(o.bb, x0 - 6, z0 - 6, x1 + 6, z1 + 6)) : [];
     this.late = this.form ? form.mends.filter(o => hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
     this.main = this.late.length ? form.ways.filter(o => o.main && hits(o.bb, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) : [];
   }
@@ -289,7 +291,15 @@ class Patch {
     }
     // the shore: cliffs where the land is high, with a lower ledge here and there, and beaches where it is low
     if (coast < 40) {
-      const w = 6 + 5 * gnoise(x * 0.03 + o[3], z * 0.03) + jig * 1.1, high = smooth(1.4, 3.6, h), run = lerp(9, 1.6, high), e = coast - w;
+      const w = 6 + 5 * gnoise(x * 0.03 + o[3], z * 0.03) + jig * 1.1, high = smooth(1.4, 3.6, h), run = lerp(9, 1.6, high);
+      let e = coast - w;
+      if (e < run && c0 === this.cell)
+        for (const o of this.firm) {
+          const b = o.bb;
+          if (x < b[0] - 4 || z < b[1] - 4 || x > b[2] + 4 || z > b[3] + 4) continue;
+          const d = o.shape ? o.shape.d(x, z) : o.d(x, z) - o.w;
+          if (d < 4.5) e = max(e, run * (1 - smooth(0.6, 4.5, d)));
+        }
       if (e < run) {
         const ledge = high * smooth(0.02, 0.2, gnoise(x * 0.022 + o[0], z * 0.022 + 9)) * (h > 4 ? 0.45 : 0), low = ledge ? lerp(DEEP2, h * ledge, smooth(-7, -5.4, e)) : DEEP2;
         h = lerp(low, h, smooth(0, run, e));

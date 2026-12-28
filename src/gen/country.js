@@ -41,7 +41,7 @@ class Country {
     this.hurt = hurt;
     let F = null;
     for (let i = 0; i < 8 && !F; i++) {
-      const k = (i === 0 && o.kind) || this.kind(c, R0), rec = { c, k, s: R0.int(1, 2e9) };
+      const k = o.kind || this.kind(c, R0), rec = { c, k, s: R0.int(1, 2e9) };
       try {
         F = new Form(this, rec);
       } catch (e) {
