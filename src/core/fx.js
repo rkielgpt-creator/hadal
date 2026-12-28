@@ -544,7 +544,7 @@ class Trail {
       x = b[0] - l.b[0],
       y = b[1] - l.b[1],
       z = b[2] - l.b[2],
-      way = hypot(x, y, z);
+      way = hyp(x, y, z);
     if (way < 9 * h || way > 60 * h) return;
     const n = way * 9 * FX.q + fx01();
     for (let i = 1; i < n; i++) {

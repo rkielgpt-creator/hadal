@@ -77,7 +77,7 @@ class Cast {
     let best = null,
       bs = 1e9;
     const see = (at, o, bias) => {
-      const d = hypot(dist2(at, p.pos), max(0, abs(at[1] - p.pos[1]) - 3.2));
+      const d = hyp(dist2(at, p.pos), max(0, abs(at[1] - p.pos[1]) - 3.2));
       if (d > this.reach + 1 || d < 1.2 || (World.dk.size && World.through([p.pos[0], p.pos[1] + 1.4, p.pos[2]], [at[0], at[1] + (o.f ? 1.1 : 0), at[2]], false, true) < 0.97)) return;
       const a = abs(wrapA(yawOf(p.pos, at) - y0)),
         s = a * 7 + d * 0.3 - bias;
@@ -245,7 +245,7 @@ class Cast {
     for (let k = 0; k < 5; k++) {
       const tip = vmad(o, d, 1.3),
         [cx, cz] = World.collide(tip[0], tip[2], 0.05, -1e4, 1e4, tip[1] - 0.35, 2, 0.6);
-      if (hypot(cx - tip[0], cz - tip[2]) < 0.05) break;
+      if (hyp(cx - tip[0], cz - tip[2]) < 0.05) break;
       if (k === 0 && !this.scrape) {
         this.scrape = 0.16;
         FX.sparks(tip, 8, vmul(flat, -1), [3.2, 1.7, 0.6], 4);
@@ -376,7 +376,7 @@ class Cast {
       // the side or the underside of a floor, or a wall, on the way
       deck = World.dk.size > 0 && World.through(a0, b1, false, true) < 1,
       // the edge of the path is nothing that would stop it, and neither is what is lower than it flies
-      wall = deck || World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && !(s.lo !== undefined && (tip[1] > s.top || tip[1] < s.lo)) && hypot(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08);
+      wall = deck || World.blockers(tip[0], tip[2], 0.08).some(s => !(tip[1] > s[3]) && !(s.lo !== undefined && (tip[1] > s.top || tip[1] < s.lo)) && hyp(s[0] - tip[0], s[1] - tip[2]) < s[2] + 0.08);
     if (wall && !held) Break.against(tip, blow);
     if (broke.length && !this.broke) {
       this.broke = true;
@@ -564,7 +564,7 @@ class Cast {
     f.airs = null;
     if (f.v) f.v[0] = f.v[1] = 0;
     if (f.onHaul)
-      f.onHaul(dt, { dir: vnorm([p.pos[0] - cx, 0, p.pos[2] - cz]), speed: dt > 0 ? hypot(cx - was[0], cz - was[1]) / dt : 0, t: u, by: p });
+      f.onHaul(dt, { dir: vnorm([p.pos[0] - cx, 0, p.pos[2] - cz]), speed: dt > 0 ? hyp(cx - was[0], cz - was[1]) / dt : 0, t: u, by: p });
     if (random() < dt * 40) FX.splashOrDust([cx, 0, cz], 0.25);
     this.hang();
     p.yaw = dampA(p.yaw, yawOf(p.pos, f.pos), 16, dt);
@@ -573,7 +573,7 @@ class Cast {
   // drawn straight into something that does not give, on its way to (x, z), it is broken on that and the anchor comes out. What it only brushes it goes round
   snag(f, dt, x, z) {
     const a = this.drag ? f.core() : f.pos,
-      d = hypot(x - a[0], z - a[2]),
+      d = hyp(x - a[0], z - a[2]),
       way = vnorm([this.b[0] - this.a[0], 0, this.b[2] - this.a[2]]);
     if (!(dt > 0) || d < 1e-3) return false;
     for (let s = min(d, 0.25); ; s = min(d, s + 0.25)) {

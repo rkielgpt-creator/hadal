@@ -80,7 +80,8 @@ const Chart = {
     if (D.walk) box(...(D.bakedBounds || D.bounds), D.walk);
     for (const r of D.rooms) {
       yield;
-      if (r.distance) box(r.x - r.r, r.z - r.r, r.x + r.r, r.z + r.r, r.distance);
+      if (r.reach) box(r.cx - r.reach, r.cz - r.reach, r.cx + r.reach, r.cz + r.reach, r.distance);
+      else if (r.distance) box(r.x - r.r, r.z - r.r, r.x + r.r, r.z + r.r, r.distance);
       else if (r.outline && r.outline.length > 2) {
         const P = r.outline,
           xs = P.map(p => p[0]),
@@ -231,6 +232,10 @@ const Chart = {
     if (!alive() || !lines) return null;
     this.wash(T, lines[0]);
     await rest();
+    if (D.country) {
+      this.heights(T);
+      await rest();
+    }
     this.coast(T, lines);
     await rest();
     this.motifs(T, lines[0]);
@@ -379,6 +384,36 @@ const Chart = {
     }
     g.restore();
   },
+  // ───── the lie of the land: higher ground is paler, and every cliff is hatched down its face
+  heights({ g, D, X, Y, s, u, rnd, INK }) {
+    g.fillStyle = INK;
+    for (const r of D.rooms) {
+      const E = r.relief(), q = 1.25;
+      for (let z = r.cz - r.reach; z < r.cz + r.reach; z += q)
+        for (let x = r.cx - r.reach; x < r.cx + r.reach; x += q) {
+          if (!r.inside(x, z)) continue;
+          const h = E.at(x, z);
+          if (!(h > -0.3)) continue;
+          const gx = E.at(x + 1, z) - E.at(x - 1, z), gz = E.at(x, z + 1) - E.at(x, z - 1), k = hypot(gx, gz) / 2;
+          if (h > 2) {
+            g.fillStyle = 'rgba(255,250,232,1)';
+            g.globalAlpha = min(0.3, h * 0.016);
+            g.fillRect(X(x) - (q * s) / 2, Y(z) - (q * s) / 2, q * s + 0.6, q * s + 0.6);
+            g.fillStyle = INK;
+          }
+          if (!(k > 0.75)) continue;
+          // a stroke from the edge down the slope, heavier where it is steeper and where the light does not reach
+          const ux = gx / (2 * k), uz = gz / (2 * k), a = X(x + rnd() - 0.5), b = Y(z + rnd() - 0.5), shade = 0.6 + 0.4 * (ux * 0.6 - uz * 0.8), len = min(2.1, 0.7 + k * 0.4) * s, th = (0.55 + min(1.3, k * 0.35)) * (0.7 + shade * 0.6) * u;
+          g.globalAlpha = 0.34 + 0.4 * shade;
+          g.beginPath();
+          g.moveTo(a - uz * th, b + ux * th);
+          g.lineTo(a + ux * len, b + uz * len);
+          g.lineTo(a + uz * th, b - ux * th);
+          g.fill();
+        }
+    }
+    g.globalAlpha = 1;
+  },
   // ───── the coast: a heavy line, cliffs hatched outward from it, then the ripples of a shore running out
   coast({ g, s, u, INK, F, rnd, X, Y }, L) {
     const n = Stuff.noise(256, 16, 22, 16, 3, 99),
@@ -475,6 +510,10 @@ const Chart = {
   ways({ g, D, X, Y, u, INK }) {
     g.fillStyle = INK;
     for (const w of D.ways || []) {
+      if (w.over) {
+        this.bridge(g, w, X, Y, u);
+        continue;
+      }
       let run = 6 * u,
         side = 1;
       for (let i = 1; i < w.line.length; i++) {
@@ -497,6 +536,35 @@ const Chart = {
       }
     }
     g.globalAlpha = 1;
+  },
+  // a bridge is two lines with boards between them, a stair the same without the lines
+  bridge(g, { line, w, over }, X, Y, u) {
+    g.save();
+    g.strokeStyle = this.INK;
+    const P = line.map(p => [X(p[0]), Y(p[1])]), k = max(3.2 * u, w * abs(X(1) - X(0)) * 0.9);
+    let run = 0;
+    g.lineWidth = 0.9 * u;
+    g.globalAlpha = 0.8;
+    for (let i = 1; i < P.length; i++) {
+      const [ax, ay] = P[i - 1], [bx, by] = P[i], l = hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l, ny = (bx - ax) / l;
+      g.fillStyle = 'rgba(232,217,180,.9)';
+      g.beginPath();
+      g.moveTo(ax + nx * k, ay + ny * k);
+      g.lineTo(bx + nx * k, by + ny * k);
+      g.lineTo(bx - nx * k, by - ny * k);
+      g.lineTo(ax - nx * k, ay - ny * k);
+      g.fill();
+      g.beginPath();
+      for (; run < l; run += (over === 'steps' ? 3.2 : 4.6) * u) {
+        const x = lerp(ax, bx, run / l), y = lerp(ay, by, run / l);
+        g.moveTo(x + nx * k, y + ny * k);
+        g.lineTo(x - nx * k, y - ny * k);
+      }
+      run -= l;
+      if (over !== 'steps') for (const q of [-1, 1]) g.moveTo(ax + nx * k * q, ay + ny * k * q), g.lineTo(bx + nx * k * q, by + ny * k * q);
+      g.stroke();
+    }
+    g.restore();
   },
   // ───── where the light has not been: headings that trail off into grains
   silt({ g, D, X, Y, u, s, rnd, INK }) {
@@ -586,6 +654,13 @@ const Chart = {
   names(T) {
     const { g, D, X, Y, u, dist, Wp, m } = T;
     T.labels = [];
+    // what the whole piece of country is called, in larger letters across the middle of it
+    for (const t of D.titles || []) {
+      const px = 38 * u, x = X(t.x), y = Y(t.z);
+      g.font = this.font(px, 1);
+      const w = g.measureText(t.t).width;
+      T.labels.push({ t: t.t, x, y, px, align: 'center', a: x - w / 2, b: x + w / 2 });
+    }
     for (const r of D.rooms) {
       if (r.kind === 'way' || !r.name) continue;
       const x = X(r.x),
@@ -807,7 +882,7 @@ const Chart = {
   rooms({ g, D, X, Y, u, labels }) {
     const M = D.marks || [];
     for (const r of D.rooms) {
-      if (r.kind === 'way') continue;
+      if (r.kind === 'way' || r.kind === 'spot') continue;
       const x = X(r.x),
         y = Y(r.z);
       if (!M.some(q => hypot(X(q.x) - x, Y(q.z) - y) < 40 * u)) this.sign(g, r.kind, x, y, 26 * u, r);

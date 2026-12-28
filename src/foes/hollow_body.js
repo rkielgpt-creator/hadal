@@ -60,7 +60,7 @@ class HollowMaw {
     if (this.aim) {
       const l = qrot(qconj(H), vsub(this.aim, P[HB.MW0]));
       yw += clamp(atan2(l[0], l[2]), -0.34, 0.34) * w * 0.8;
-      pt += clamp(-atan2(l[1], hypot(l[0], l[2])), -0.6, 0.8) * w * 0.8;
+      pt += clamp(-atan2(l[1], hyp(l[0], l[2])), -0.6, 0.8) * w * 0.8;
     }
     T[2] = yw;
     T[3] = pt;
@@ -344,7 +344,7 @@ class HollowHeap {
       p[2] += this.hv[2] * dt;
       at[5].q[0] += this.hv[0] * dt;
       at[5].q[2] += this.hv[2] * dt;
-      this.roll += hypot(this.hv[0], this.hv[2]) * 6.5 * dt;
+      this.roll += hyp(this.hv[0], this.hv[2]) * 6.5 * dt;
       g.R[5] = qmul(qaxis(this.ax[0], 0, this.ax[2], this.roll), this.H0);
     } else g.R[5] = g.R[3];
     g.R[4] = g.R[5];

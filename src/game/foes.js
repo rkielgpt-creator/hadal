@@ -127,6 +127,7 @@ Object.assign(G, {
       cloth = p.body.cloths.slice();
     this.serve();
     let gone = 0;
+    this.beat = (this.beat || 0) + 1;
     for (const f of this.foes.slice()) {
       if (f.gone) {
         gone++;
@@ -136,8 +137,23 @@ Object.assign(G, {
       if (f.within && f.within(dt)) continue; // shut away somewhere: it is still among the living, but not here
       f.far = !f.keeper && !f.dormant && dist2(f.pos, p.pos) > (f.spot && f.spot.o.far ? f.spot.o.far : FAR);
       if (f.far) continue;
+      // Whoever is far off, or out of sight, lives in larger steps: every second picture, or every third. Nobody who strikes, is looked at, or is a keeper
+      let step = dt;
+      const d = dist2(f.pos, p.pos);
+      if (d > 13 && dt < 0.024 && f !== this.bossF && f !== p.lock && !f.keeper && f.state !== 'attack' && !this.cut) {
+        const n = R.inView(f.pos, 3.5) ? (d > 24 ? 2 : 1) : d > 24 ? 3 : 2;
+        f.owed = (f.owed || 0) + dt;
+        if (n > 1 && (this.beat + (f.nth = f.nth || (this.nth = (this.nth || 0) + 1))) % n) {
+          if (f.acts) act.push(...f.acts);
+          else if (f.act) act.push(f.act);
+          if (f.cloths && !f.dormant) cloth.push(...f.cloths);
+          continue;
+        }
+        step = min(0.05, f.owed);
+      }
+      f.owed = 0;
       try {
-        f.update(dt);
+        f.update(step);
         if (f.flat) Pressed.lay(f, dt);
       } catch (e) {
         // one broken creature must not end the descent

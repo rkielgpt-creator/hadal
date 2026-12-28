@@ -20,6 +20,7 @@ Input.take = () => [];
 p.inv = 1e9;
 const since = (t, re) => E.log.filter(q => q.t >= t && re.test(q.name));
 
+for (const id in Regions.defs) Regions.defs[id].land = false; // single rooms, one after the other, as in descents begun before there was open country
 for (const id of ['shoal', 'parish', 'kelp', 'vents']) {
   check(await G.travel(id, { land: true, seed: 112 }), 'no way there');
   await App.follow;

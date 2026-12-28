@@ -212,7 +212,7 @@ class Armful {
     if (way.kicks) {
       // it goes where the leg goes, more or less
       const a = f.yaw + clamp(wrapA(atan2(go[0], go[2]) - f.yaw), -way.kicks, way.kicks),
-        s = hypot(go[0], go[2]);
+        s = hyp(go[0], go[2]);
       go[0] = sin(a) * s;
       go[2] = cos(a) * s;
     }
@@ -276,7 +276,7 @@ const Hurl = {
     for (const [a, b, r, o] of t.caps)
       if (o === of) {
         top = max(top, a[1] + r, b[1] + r);
-        wide = max(wide, hypot(a[0] - p[0], a[2] - p[2]) + r, hypot(b[0] - p[0], b[2] - p[2]) + r);
+        wide = max(wide, hyp(a[0] - p[0], a[2] - p[2]) + r, hyp(b[0] - p[0], b[2] - p[2]) + r);
       }
     return { top, wide };
   },
@@ -323,8 +323,8 @@ const Hurl = {
         x = p[0] + sin(a) * d,
         z = p[2] + cos(a) * d,
         [cx, cz] = World.collide(x, z, f.r),
-        off = hypot(cx - p[0], cz - p[2]);
-      if (hypot(cx - x, cz - z) > 0.22 || off > d + 0.12 || World.walk(cx, cz) > -0.15 || abs(World.height(cx, cz) - World.height(p[0], p[2])) > 0.4) continue;
+        off = hyp(cx - p[0], cz - p[2]);
+      if (hyp(cx - x, cz - z) > 0.22 || off > d + 0.12 || World.walk(cx, cz) > -0.15 || abs(World.height(cx, cz) - World.height(p[0], p[2])) > 0.4) continue;
       const at = [cx, 0, cz];
       // nor in the middle of what stands next to it, nor so that he comes down with his foot in that
       if (others.some(c => Break.off(at, c) < c[2] + f.r * 0.7)) continue;

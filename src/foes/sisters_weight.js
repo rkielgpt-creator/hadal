@@ -105,7 +105,7 @@ class ClockWeight {
           for (const p of [a, b]) {
             const X = p[0] - f.pos[0],
               Z = p[2] - f.pos[2],
-              r = hypot(X, Z) + 1e-9,
+              r = hyp(X, Z) + 1e-9,
               R_ = p === b ? 0.36 : 0.3;
             if (r < R_ && p[1] - f.pos[1] < 1.2 && !f.dead) {
               p[0] += (X / r) * (R_ - r);

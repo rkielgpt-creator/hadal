@@ -28,13 +28,13 @@ Object.assign(Player.prototype, {
     let [nx, nz] = World.collide(this.pos[0] + this.v[0] * dt, this.pos[2] + this.v[1] * dt, this.r, G.zMin, G.zMax, this.pos[1], over, 1.75);
     World.gentle = 0;
     const c = this.clip,
-      went = hypot(nx - at[0], nz - at[2]);
+      went = hyp(nx - at[0], nz - at[2]);
     if (!(c && c.ripo) && !this.cast.flying)
       for (const f of G.foes)
         if (!f.dead && !f.dormant && f.r && abs(f.pos[1] - this.pos[1]) < 2) {
           const dx = nx - f.pos[0],
             dz = nz - f.pos[2],
-            d = hypot(dx, dz),
+            d = hyp(dx, dz),
             m = f.r + this.r;
           if (d < m && d > 1e-4) {
             // what he runs into stops him. What comes down on top of him shoves him aside, and does not put him somewhere else
@@ -49,7 +49,7 @@ Object.assign(Player.prototype, {
     // against a wall he does not go on running: his legs slow down to what he really gets on, and along it he keeps his pace
     if (this.state === 'move' && dt > 1e-4) {
       const rx = (nx - at[0]) / dt, rz = (nz - at[2]) / dt, v = this.v;
-      this.against = hypot(rx, rz) < hypot(v[0], v[1]) * 0.75 ? min(1, (this.against || 0) + dt * 1.6) : 0;
+      this.against = hyp(rx, rz) < hyp(v[0], v[1]) * 0.75 ? min(1, (this.against || 0) + dt * 1.6) : 0;
       if (this.against) {
         const k = 3 + 22 * this.against * this.against; // not at once: whatever hangs from him would fly up
         v[0] = damp(v[0], rx, k, dt);
@@ -178,7 +178,7 @@ Object.assign(Player.prototype, {
     if (rolled) {
       // rolled out of it: he keeps his way and his speed
       this.buf = null;
-      const s = hypot(this.v[0], this.v[1]);
+      const s = hyp(this.v[0], this.v[1]);
       this.start('roll', 22);
       this.moveYaw = this.rollTurn = s > 0.8 ? atan2(this.v[0], this.v[1]) : this.yaw;
       Snd.play('roll', { p: this.pos });

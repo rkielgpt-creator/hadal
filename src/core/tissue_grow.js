@@ -81,7 +81,7 @@ function tisLeaf(sh, o, rnd) {
   for (let k = 0; k < E.length; k++) {
     const p = P[E[k]],
       q = P[E[max(0, k - 1)]];
-    run += hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    run += hyp(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     for (const s of [1, -1]) {
       const v = v0 + E[k] + (s > 0 ? 0 : n);
       sh.put(sh.lp[v * 3], sh.lp[v * 3 + 1], sh.lp[v * 3 + 2], run, s * p[9], o.under, 1, o.grain ? p[6] + s * p[9] : run, p[7], -1, o.grain ? p[8] : (1 - s) * p[9] + 0.0002);
@@ -168,7 +168,7 @@ function tisLobe(sh, o, rnd) {
         const v = v0 + i * (na + 1) + j,
           p = v * 3,
           r = p + (na + 1) * 3;
-        if (i < nr) l += hypot(P[p] - P[r], P[p + 1] - P[r + 1], P[p + 2] - P[r + 2]);
+        if (i < nr) l += hyp(P[p] - P[r], P[p + 1] - P[r + 1], P[p + 2] - P[r + 2]);
         sh.vt[v * 4] = cos(t) * l;
         sh.vt[v * 4 + 1] = sin(t) * l;
       }
@@ -227,7 +227,7 @@ function tisLay(sh, Q, from = 0, l = null) {
     go = (k, p, q) => {
       const dx = q ? Q[k][0] - q[0] : 0,
         dy = q ? Q[k][1] - q[1] : 0,
-        d = hypot(dx, dy);
+        d = hyp(dx, dy);
       return (B[k] = sh.at(Q[k][0], Q[k][1], p[6], 0.004 + 1.4 * d) || [p[0] + dx, p[1] + dy, p[2], p[3], p[4], p[5], p[6]]);
     };
   go(from, l || [0, 0, 0, 0, 0, 1, sh.h], null);
@@ -255,7 +255,7 @@ function tisRim(sh, o) {
     if (vlen(away) < 1e-7) away = [side, 0, 0];
     away = vnorm(away);
     if (away[0] * side < 0) away = vmul(away, -1);
-    if (j) run.push(run[j - 1] + hypot(p[0] - B[j - 1][0], p[1] - B[j - 1][1], p[2] - B[j - 1][2]));
+    if (j) run.push(run[j - 1] + hyp(p[0] - B[j - 1][0], p[1] - B[j - 1][1], p[2] - B[j - 1][2]));
     const h = o.h(g),
       r = o.r(g),
       // it starts under the skin, just outside the hole, comes a little way over that and rolls up and back. What stands further has rolled over further
@@ -377,7 +377,7 @@ function tisTile(sh, o) {
   for (let k = 0; k < E.length; k++) {
     const p = P[E[k]],
       q = P[E[max(0, k - 1)]];
-    run += hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    run += hyp(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     // it does not break square: a hollow runs along it between its two faces
     for (let s = 0; s < 3; s++) {
       const z = s * 0.5 * th,
@@ -486,7 +486,7 @@ Object.assign(Tissue, {
       pick = () => (rnd() < 0.5 ? -1 : 1);
     // wounds that lie on one another: what the first grew stands in the way of the rest, and a place hacked again and again is pulp, not a row of flaps
     let crowd = 0;
-    for (const o of this.sites) if (o.on && o !== site && o.h === h && !o.gone && hypot(o.c[0] - site.c[0], o.c[1] - site.c[1], o.c[2] - site.c[2]) < (o.L + L) * 0.8) crowd++;
+    for (const o of this.sites) if (o.on && o !== site && o.h === h && !o.gone && hyp(o.c[0] - site.c[0], o.c[1] - site.c[1], o.c[2] - site.c[2]) < (o.L + L) * 0.8) crowd++;
     const g = {
       w, site, rnd, rr, pick, h, In, I, inn, m, M, q, wetIn, kind, L, W, D, crowd,
       full: lvl === 'full',
@@ -519,27 +519,20 @@ Object.assign(Tissue, {
       // a place on a lip: [x, y, half width there]
       onLip: (side, u = rr(-0.85, 0.85), k = 1) => [site.mid(u) + side * site.half(u) * k, u * L, site.half(u)],
     }; // prettier-ignore
-    if (g.fleshy && g.full && crowd < 2) {
-      this.growHide(g);
-      yield;
-      if (over()) return;
+    // a piece of it at a time, for as long as there is a wound
+    const wet = g.full && wetIn && crowd < 2;
+    for (const part of [g.fleshy && g.full && crowd < 2 && 'growHide', wet && 'growGuts', wet && D > 0.008 && g.long >= 0.03 && 'growFlesh', 'growDry', 'growHot', !mute && 'growOut']) {
+      if (!part) continue;
+      for (const it = this[part](g); !it.next().done; ) {
+        yield;
+        if (over()) return;
+      }
     }
-    if (g.full && wetIn && crowd < 2) {
-      this.growGuts(g);
-      if (D > 0.008 && g.long >= 0.03) this.growFlesh(g);
-      yield;
-      if (over()) return;
-    }
-    this.growDry(g);
-    yield;
-    if (over()) return;
-    this.growHot(g);
-    if (!mute) this.growOut(g);
     if (!site.n) site.on = false;
   },
   // ── hide that hangs. A nick grows nothing, or at most one soft lip. A cut lifts one tongue of it, where it can fall open: gravity draws the lower lip away
   // from the wound, and lays the upper one back over it. Only a long gash or a heavy blow lifts a second. A blow that burst the skin folds petals of it outward
-  growHide(g) {
+  *growHide(g) {
     const { site, rr, pick, rnd, In, L, W, D, kind, lean, heavy, crowd, burnt, q, long, dn, steep } = g,
       th0 = clamp(In.ft * 0.42 + 0.0052, 0.005, 0.011) * (1 - 0.3 * burnt),
       soft = In.soft,
@@ -579,7 +572,7 @@ Object.assign(Tissue, {
             a = a0 + ((p + rr(-0.05, 0.05)) / n) * TAU + (x - 0.5) * aw,
             cx = sin(a) * W * 0.96,
             cy = cos(a) * L * 0.96,
-            l = hypot(cx, cy) || 1;
+            l = hyp(cx, cy) || 1;
           o.hx.push(cx);
           o.hy.push(cy);
           o.dx.push(-cx / l);
@@ -588,6 +581,7 @@ Object.assign(Tissue, {
           o.skew.push(-(x - 0.5) * aw * l * 0.55);
         }
         g.sheet(o);
+        yield;
       }
       return;
     }
@@ -609,6 +603,7 @@ Object.assign(Tissue, {
       else hide(uc, len * rr(0.6, 0.8), side, len * 1.6, { nu: 5, nv: nvB, sub: q > 1 ? 3 : 2, open: rr(1.7, 2.5), curl: rr(-0.15, 0.3), pop: 1, taper: 0.45, th0: th0 * 0.8, th1: th0 * 0.45 }, rr(-0.3, 0.3));
     }
     if (long > 0.09 && q && !crowd && (heavy || rnd() < 0.45)) {
+      yield;
       // the second, always smaller, further along; over the wound it only lifts, and shows its red side
       const l2 = len * rr(0.42, 0.6),
         s2 = rnd() < 0.6 ? side : -side;
@@ -617,7 +612,7 @@ Object.assign(Tissue, {
   },
   // ── what still holds the two sides together, and what has let go: films and strings of it where the gape is narrow, and in a wide deep gash the ends of the
   // bundles that were cut through, sprung apart
-  growFlesh(g) {
+  *growFlesh(g) {
     const { site, rr, rnd, In, L, W, D, kind, q, long, I } = g,
       F = In.F,
       str = tisPaint(tisMix3(F, I.fat, 0.35), { rough: 0.2, coat: 1, sss: 0.6 }),
@@ -643,6 +638,7 @@ Object.assign(Tissue, {
             nk = q ? 9 : 7,
             wa = rr(1.2, 2.4);
           if (site.half(v) > 0.036 || hw < 0.003 || !g.clear(v)) continue;
+          yield;
           g.chain({
             n: nk, K: q ? 5 : 4, sub: 2, is: 2,
             a: [mx - hw - 0.003, v * L, site.deep(v) * dep, site.half(v)],
@@ -658,8 +654,8 @@ Object.assign(Tissue, {
     }
     // a cut artery stands a little out of the meat, a pale tube with a dark mouth that beats while it pours; a sinew hangs out as a flat white cord
     if (kind !== 'crush' && D > 0.016 && W > 0.007) {
-      if (this.what === 'artery' || (g.reach.artery && rnd() < 0.85)) this.vessel(g, 0);
-      if (this.what === 'sinew' || g.reach.tendon || (D > 0.03 && rnd() < 0.3)) this.vessel(g, 1);
+      if (this.what === 'artery' || (g.reach.artery && rnd() < 0.85)) yield* this.vessel(g, 0);
+      if (this.what === 'sinew' || g.reach.tendon || (D > 0.03 && rnd() < 0.3)) yield* this.vessel(g, 1);
     }
     // the bundles of muscle a blade went through draw back, each as far as it likes. Their blunt ends stand up out of the wall, close together, and beside
     // them a few cords that were pulled out of the meat hang limp over the lower lip
@@ -691,6 +687,7 @@ Object.assign(Tissue, {
             ph = rnd() * 9,
             nk = q ? 12 : 9;
           if (hw < 0.006 || !g.clear(v)) continue;
+          yield;
           g.chain({
             ...base, damp: 5, n: nk, K: q > 1 ? 9 : q ? 7 : 5, sub: 2, p1: 0.004,
             a: [mx - hw - 0.011, v * L, site.deep(v) * dep, site.half(v)],
@@ -704,6 +701,7 @@ Object.assign(Tissue, {
         return;
       }
       if (g.belly) return;
+      yield;
       const nb = 2 + ((rnd() * 2) | 0),
         wd = clamp(nb * 0.0095 * k, 0.014, 0.045),
         us = min(wd / (2 * L), 0.4),
@@ -741,13 +739,14 @@ Object.assign(Tissue, {
           oy = rr(-0.55, 0.55),
           ph = rnd() * 9,
           ph2 = rnd() * 9;
+        yield;
         g.chain({ ...base, n: q ? 9 : 7, K: q ? 5 : 4, sub: 2, p1: 0.004, lump: 0.6, a: at(v, dep), len, r: f => r * (1.35 + 1.3 * pow(1 - f, 7) - 0.55 * f + 0.18 * sin(f * 13 + ph) + 0.12 * sin(f * 29 + ph2)), wide: f => w * (1 - 0.6 * f), rest: (k, f) => [side * len * (f * f * 0.9 - 0.25 * f), len * f * (oy + 0.22 * sin(f * 5 + ph2)), len * f * (1 - 0.6 * f)], stiff: f => 0.3 * pow(1 - f, 3), grav: 1, damp: 5, tip: 0.6, thin: 0.45, feed: rr(0.15, 0.35) });
       } // prettier-ignore
     }
   },
   // cord 0: the end of an artery, 1: of a sinew. Both come out of the wall just under the fat. The tube stands up out of the hole and leans across it; the
   // sinew lies out over the lip, or falls across the hole where it hangs from its upper wall: a flat ribbon, and a thread or two beside it torn from the same end
-  vessel(g, cord) {
+  *vessel(g, cord) {
     const { site, rr, rnd, L, W, D, q, w, I } = g,
       // where the blood of it leaps from, if it does already; else anywhere but under a flap
       q0 = !cord && Spill.pours.find(p => p.w === w && p.pulse && p.u),
@@ -761,6 +760,7 @@ Object.assign(Tissue, {
       root = (u, deep) => [lerp(site.mid(u), site.floorX(u), dep) + side * (g.gap(u, dep) + deep), u * L, site.deep(u) * dep, site.half(u)],
       base = { sub: 2, is: 8, paint: () => P, hole: true, flesh: true, feed: 0.25 };
     if (!g.clear(u)) return;
+    yield;
     if (!cord) {
       const r = 0.003 * k * rr(0.85, 1.2),
         len = down + r * rr(1.5, 3.2),
@@ -776,6 +776,7 @@ Object.assign(Tissue, {
         ph = rnd() * 9,
         cu = rr(0.05, 0.13) * len,
         fw = (i ? 0.15 : 0.42) + 0.1 * rnd();
+      if (i) yield;
       // drawn tight all its life it springs back when it is cut: its end curls a little
       g.chain({ ...base, n: 10, K: q > 1 && !i ? 8 : 5, p1: 1, a: root(clamp(u + (i ? rr(-0.004, 0.004) / L : 0), -0.9, 0.9), 0.003), len, r: f => r * (1.2 - 0.25 * f + 0.08 * sin(f * 9 + ph)), wide: f => fw * (1 - 0.3 * f), lump: 0.4, oval: 0.1, rest: (j, f) => [way * len * (f * f * 0.9 - (fall ? 0 : 0.25) * f) + cu * sin(f * 5.5 + ph) * f * f, len * f * oy + cu * cos(f * 6.5 + ph) * f * f, len * f * (1 - 0.6 * f) * (fall ? 0.6 : 1)], stiff: f => 0.3 * pow(1 - f, 4) + 0.035 * f * f, grav: 1, damp: 5, tip: 0.85, thin: i ? 0.4 : 0 }); // prettier-ignore
     }
@@ -783,7 +784,7 @@ Object.assign(Tissue, {
   // ── a belly or a chest laid open: what lay packed inside pushes out into the hole and settles there. One thing, or two of a kind: a loop of gut that slides
   // out and hangs over the lower lip, a lobe of liver or lung that swells between the lips, or the clear roe of a drowned body. Not every time, and hardly
   // ever twice on one body
-  growGuts(g) {
+  *growGuts(g) {
     const { w, site, rr, rnd, In, I, inn, L, W, D, kind, q, heavy, h, reach, dn } = g,
       trunk = this.trunk(w),
       forced = /gut|roe|liver|lung/.test(this.what || '') && this.what,
@@ -826,7 +827,11 @@ Object.assign(Tissue, {
         gap = (r * 1.35) / L;
       g.belly = [uc - gap - (r * 1.4) / L, uc + (q && L > 0.075 ? 2.6 : 1) * gap + (r * 1.4) / L];
       const one = loop(uc - gap, uc + gap, rr(0.17, 0.27) * clamp(L / 0.1, 0.7, 1.1), r);
-      if (q) g.web(one);
+      if (q) {
+        yield;
+        g.web(one);
+        yield;
+      }
       if (q && L > 0.075) loop(uc + gap * rr(1.8, 2.6), uc + gap * rr(-0.6, 0.2), rr(0.1, 0.16) * clamp(L / 0.1, 0.7, 1.1), r * 0.94);
     } else if (what === 'roe') {
       // a skein of it, heavy and close packed in its thin skin, slumps out over the lower lip. Its beads are painted on a soft lobe, hundreds of them; real
@@ -843,7 +848,7 @@ Object.assign(Tissue, {
         tisLobe(sh, soft, rnd);
         const at = [],
           n0 = sh.nv,
-          far = (x, y, z, r) => at.every(p => hypot(p[0] - x, p[1] - y, p[2] - z) > (p[3] + r) * 0.9),
+          far = (x, y, z, r) => at.every(p => hyp(p[0] - x, p[1] - y, p[2] - z) > (p[3] + r) * 0.9),
           most = q > 1 ? 24 : q ? 20 : 12;
         for (let t = 0; t < 400 && at.length < most * 0.7; t++) {
           const v = ((soft.nr * rr(0.42, 0.93)) | 0) * (soft.na + 1) + ((rnd() * soft.na) | 0),
@@ -901,7 +906,7 @@ Object.assign(Tissue, {
     if (h.spill) Spill.burst(site.X.slice(), site.N.slice(), { blood: h.spill, amount: 0.5, speed: 1, wide: 0.6 });
   },
   // ── what is dry breaks dry: woven stuff hangs in frayed strips, rope springs open, wood splits along its grain, plate is bent out, shell and stone flake
-  growDry(g) {
+  *growDry(g) {
     const { site, rr, pick, rnd, m, M, L, W, D, kind, q, long, sz, heavy, onLip } = g,
       few = long < 0.035,
       fresh = tisPaint(M.c, { rough: M.rough, metal: M.metal || 0, tex: M.tex, s: M.s, sss: m === 'wax' ? 1 : 0 }),
@@ -924,6 +929,7 @@ Object.assign(Tissue, {
           // a strip tears along its threads: straight sides, and an end that runs off at a slant
           sl = rr(-0.45, 0.45),
           waves = clamp(wd / 0.016, 1.1, 3) * rr(0.8, 1.2);
+        yield;
         g.sheet(
           this.lip(
             site,
@@ -945,6 +951,7 @@ Object.assign(Tissue, {
           ph = rnd() * TAU,
           ox = side * rr(0.3, 1),
           oy = rr(-0.6, 0.6);
+        yield;
         g.chain({ n: 8, K: 3, sub: 2, is: 10, p2: 0.0006, a: [p[0], p[1], 0.001, p[2]], len, r: f => 0.00036 * (1 + 0.3 * sin(f * 21 + ph)), paint: () => bp, thin: 0.45, tip: 1, grav: 0.35, damp: 6, rest: (k, f) => [(ox * f + sin(f * tw + ph) * 0.22 * f) * len, (oy * f + cos(f * tw + ph) * 0.22 * f) * len, f * (1 - 0.5 * f) * len * 0.8], stiff: f => 0.14 * (1 - f) });
       }
     }
@@ -971,6 +978,7 @@ Object.assign(Tissue, {
             ph = rnd() * 9,
             y0 = cos(a) * 0.0035,
             x0 = sin(a) * 0.0026;
+          yield;
           g.chain({
             n: 9, K: q > 1 ? 6 : 5, sub: 2, is: 10, p1: soak * 0.7, p2: r,
             a: [p[0] + x0, p[1] + y0, 0.0015, p[2] * 0.95], len,
@@ -1009,6 +1017,7 @@ Object.assign(Tissue, {
           E = [];
         // every other line across it is the point of a needle, the ones between are the clefts
         for (let j = 0; j <= nc; j++) E.push(clamp(1 - 0.5 * pow(abs(j - peak) / nc, 0.8) - (j & 1 ? rr(0, 0.16) : rr(0.22, 0.46)), 0.12, 1));
+        yield;
         g.bit(p[0], p[1], p[2], { is: 11 }, sh =>
           tisLeaf(sh, { org: [side * 0.001, 0, -th * 0.9], dir: [side * rr(-0.2, 0.1), a, sin(lift)], up: [0, 0, 1], len, wide, w: root, side: f => slant * (1 - root(f)), bend: f => bow * f, cup: 0.7, th: f => th * (1 - 0.7 * f), end: x => E[round(x * nc)], nf: big > 0.5 ? 9 : 6, nc, grain: true, rough: 0.0007, top: bp, under: pale }, rnd),
         ); // prettier-ignore
@@ -1017,6 +1026,7 @@ Object.assign(Tissue, {
         const side = pick(),
           p = onLip(side, undefined, rr(0.8, 1)),
           len = rr(0.012, 0.03) * sz;
+        yield;
         g.bit(p[0], p[1], p[2], { is: 11 }, sh => tisSpike(sh, { base: [side * 0.002, 0, -0.004], dir: [side * rr(-0.4, 0.3), along * rr(0.6, 1), rr(0.2, 0.6)], len, r0: rr(0.0011, 0.002), K: 6, rings: 6, flat: rr(0.4, 0.8), tp: 0.8, bend: [0, 0, len * rr(0, 0.25)], paint: () => pale }, rnd));
       }
     } else if (M.metal) {
@@ -1045,6 +1055,7 @@ Object.assign(Tissue, {
               t = ((x - z[0]) / (z[1] - z[0])) * 2 - 1;
             return z[2] * (0.28 + 0.72 * pow(1 - pow(abs(t), 3.5), 0.7)) * (1 + z[3] * t) * (1 + 0.06 * sin(x * 31 + ph) + 0.05 * sin(x * 83 + ph * 2));
           };
+        yield;
         g.bit(p[0], p[1], p[2], { is: 13, p2: m === 'bronze' || m === 'bellskin' ? 1 : 0 }, sh =>
           tisRim(sh, { side, nc, nf: q > 1 ? 8 : 5, th, r: x => tongue(x)[4] * sz, top: bp, under: fresh, at: x => [site.edge(uc + (x * 2 - 1) * us, side), (uc + (x * 2 - 1) * us) * L], h: x => 0.0015 + H * pow(sin(PI * clamp(x, 0.001, 0.999)), 0.6) * high(x) }),
         ); // prettier-ignore
@@ -1059,6 +1070,7 @@ Object.assign(Tissue, {
           // tar does not break: it lets go in a thick string that sags
           const len = rr(0.03, 0.06),
             r = rr(0.0014, 0.0026);
+          yield;
           g.chain({ n: 9, K: 6, sub: 2, is: 0, a: [p[0], p[1], 0.002, p[2]], len, r: f => r * (1.7 - 1.3 * sin(PI * min(1, f * 1.1)) + 0.9 * f * f), paint: () => fresh, tip: 1, damp: 8, drag: 0.9, st: 0.7, feed: 0.8 });
           continue;
         }
@@ -1069,24 +1081,26 @@ Object.assign(Tissue, {
           bnd = rr(0.35, 0.65),
           roll = rr(0.0052, 0.0075) * sz,
           ph = rnd() * 9;
+        yield;
         g.bit(...onLip(side, uc, 1), { is: 14 }, sh =>
           tisRim(sh, { side, nc: q > 1 ? 22 : 12, nf: q > 1 ? 12 : 7, th: 0.0034, thin: 0.7, r: () => roll, top: bp, under: fresh, at: x => [site.edge(uc + (x * 2 - 1) * us, side), (uc + (x * 2 - 1) * us) * L], h: x => 0.002 + H * pow(sin(PI * pow(clamp(x, 0.001, 0.999), Math.log(0.5) / Math.log(bnd))), 0.55) * (1 + 0.07 * sin(x * 11 + ph) + 0.03 * sin(x * 29 + ph)) }),
         ); // prettier-ignore
       }
     } else if (m === 'slag') {
       // the crust has cracked into plates; where one is levered up, what has not cooled looks out from under it
-      this.tiles(g, { is: 15, p1: rr(0.55, 0.9) }, rr(0.004, 0.0065), fresh);
+      yield* this.tiles(g, { is: 15, p1: rr(0.55, 0.9) }, rr(0.004, 0.0065), fresh);
     } else if (M.hard && m === 'glass') {
       for (let i = few ? 1 : min(q ? 4 : 2, 1 + round(L * 14 * rr(0.6, 1.2))); i > 0; i--) {
         const side = pick(),
           p = onLip(side, undefined, rr(0.85, 1.1)),
           tilt = rr(0.4, 1.25),
           P = tisPaint(M.c, { rough: 0.05, coat: 1, thr: 0.5, tex: M.tex, s: M.s });
+        yield;
         g.bit(p[0], p[1], p[2], {}, sh => tisSpike(sh, { base: [0, 0, -0.003], dir: [side * cos(tilt), rr(-0.6, 0.6), sin(tilt)], len: rr(0.015, 0.045) * sz, r0: rr(0.004, 0.009) * sz, K: 4, rings: 3, flat: 0.22, sd: 1, paint: () => P }, rnd));
       }
     } else if (M.hard && m !== 'stone') {
       // shell, bone, the leaves of a cuttlebone: a piece or two broken loose and levered up along the lip, the broken edge showing its layers
-      this.tiles(g, { is: 12, p2: m === 'chalk' ? 1500 : m === 'bone' ? 500 : 1100 }, clamp(M.T * 0.28, 0.0024, 0.0052), fresh);
+      yield* this.tiles(g, { is: 12, p2: m === 'chalk' ? 1500 : m === 'bone' ? 500 : 1100 }, clamp(M.T * 0.28, 0.0024, 0.0052), fresh);
     }
     // and chips of it lie in the hole
     if (M.hard && D > 0.01 && W > 0.006 && m !== 'glass' && !M.metal)
@@ -1096,11 +1110,12 @@ Object.assign(Tissue, {
           r = rr(0.0022, 0.0055) * clamp(W / 0.02, 0.6, 1.4),
           x = lerp(site.mid(u), site.floorX(u), dep) + rr(-0.6, 0.6) * g.gap(u, dep),
           z = -site.deep(u) * dep;
+        yield;
         g.bit(x, u * L, 0, { is: m === 'wood' ? 11 : 12, hole: true, p2: 0 }, sh => tisSpike(sh, { base: [0, 0, z], dir: [rr(-1, 1), rr(-1, 1), rr(-0.2, 0.4)], len: r * rr(1.6, 3), r0: r * 0.9, r1: r * 0.35, K: 5, rings: 3, flat: rr(0.45, 0.8), paint: () => fresh }, rnd));
       }
   },
   // pieces of something hard, cracked loose along the lips. o: is, p1, p2, th: how thick, fresh: what it is made of
-  tiles(g, o, th, fresh) {
+  *tiles(g, o, th, fresh) {
     const { site, rr, rnd, q, L, long, sz, heavy } = g,
       few = long < 0.035,
       n = few ? (rnd() < 0.6 ? 1 : 0) : min(q ? 3 : 2, 1 + round(L * 9 * rr(0.6, 1.2)));
@@ -1115,13 +1130,14 @@ Object.assign(Tissue, {
         at = x => [site.edge(uc + (x * 2 - 1) * us, side) + side * 0.0012 * (0.5 + 0.5 * sin(x * 23 + ph) * sin(x * 9 + ph)), (uc + (x * 2 - 1) * us) * L],
         ph = rnd() * 9,
         out = site.paintAt(...at(0.5));
+      yield;
       g.bit(site.edge(uc, side), uc * L, site.half(uc), o, sh =>
         tisTile(sh, { side, at, th: th * lerp(0.8, 1, big), tilt: rr(0.2, 0.42) * (heavy ? 1.25 : 1), slant: rr(-0.35, 0.35), long: us * L * 2, nt: q > 1 ? 4 : 3, nc: q > 1 ? 11 : 6, cut: [[0, D * rr(0.15, 0.55)], [c1, D * rr(0.7, 1.05)], [c2, D * rr(0.65, 1)], [1, D * rr(0.12, 0.5)]], top: q ? (x, y) => site.paintAt(x, y) : () => out, under: fresh, bed: fresh }),
       ); // prettier-ignore
     }
   },
   // ── what is molten inside runs out in a thread that sags, crusts over from its skin and its end, and is gone in a breath or two
-  growHot(g) {
+  *growHot(g) {
     const { site, rr, rnd, inn, q, L, D, long, heavy, low, In } = g;
     if (!(inn === 'slag' || In.bl.hot) || long < 0.03 || D < 0.006) return;
     const hotP = tisPaint([1, 0.4, 0.08], { rough: 0.4, em: 1, tex: 'SLAG', s: 3 });
@@ -1129,6 +1145,7 @@ Object.assign(Tissue, {
       const u = low * rr(0.35, 0.85),
         len = rr(0.05, 0.12) * (i ? 0.6 : 1),
         r0 = rr(0.0016, 0.0026);
+      yield;
       if (g.m !== 'dough') g.chain({ n: 9, K: q ? 6 : 4, sub: 2, is: 5, a: [site.mid(u), u * L, 0.002, 0], len, r: f => r0 * (1 - 0.7 * f + (f > 0.8 ? 2.2 * (f - 0.8) : 0)), paint: () => hotP, tip: 1, grav: 1, damp: 6, drag: 0.8, st: 0.6, thin: 0.5, cool: rr(1.1, 1.7), life: rr(1.5, 2.2), feed: 0.35, rest: (k, f) => [0, 0, f * 0.004], stiff: () => 0 });
     }
     if (g.m !== 'dough') return;
@@ -1142,6 +1159,7 @@ Object.assign(Tissue, {
         us = min(i ? rr(0.35, 0.5) : rr(0.6, 0.8), 0.92 - abs(uc)),
         H = rr(0.012, 0.019) * sz * (i ? 0.7 : 1),
         ph = rnd() * 9;
+      yield;
       g.bit(...g.onLip(side, uc, 1), { is: 5, p1: 0.78, cool: rr(9, 13), grow: 0.3, flesh: false }, sh =>
         tisRim(sh, { side, nc: q > 1 ? 30 : 16, nf: q > 1 ? 9 : 6, th: 0.0062 * sz, thin: 0.35, r: () => 0.0085 * sz, top: crust, under: crust, at: x => [site.edge(uc + (x * 2 - 1) * us, side), (uc + (x * 2 - 1) * us) * L], h: x => 0.002 + H * pow(sin(PI * clamp(x, 0.001, 0.999)), 0.7) * (1 + 0.28 * sin(x * 13 + ph) + 0.12 * sin(x * 29 + ph * 2)) }),
       ); // prettier-ignore
@@ -1153,12 +1171,13 @@ Object.assign(Tissue, {
         r0 = rr(0.002, 0.0036) * clamp(site.half(u) / 0.012, 0.5, 1.2),
         ph = rnd() * 9;
       if (e1 - e0 < 0.006) continue;
+      yield;
       g.chain({ n: 10, K: q > 1 ? 9 : q ? 7 : 5, sub: 2, is: 5, a: [e0 - 0.002, u * L, 0.004, site.half(u)], b: [e1 + 0.002, u * L + rr(-0.012, 0.012), 0.004, site.half(u)], len: (e1 - e0 + 0.004) * rr(1.05, 1.5), r: f => r0 * (0.6 + 0.9 * pow(abs(f * 2 - 1), 2.5)) * (1 + 0.15 * sin(f * 14 + ph)), wide: f => 0.3 * pow(abs(f * 2 - 1), 3), paint: () => hotP, brk: rnd() < 0.5 ? 1.25 : 0, weak: 3 + ((rnd() * 4) | 0), grav: 1, damp: 7, drag: 0.85, st: 0.7, thin: 0.5, cool: rr(5, 9), life: rr(9, 14) });
     }
   },
   // ── what a heavy blow knocks loose: a lump of hide with what was under it, flung away; the end of a bone it broke; and out of something that is not flesh
   // what it was stuffed with, or what had made its home in the dark of it
-  growOut(g) {
+  *growOut(g) {
     const { w, site, rr, rnd, In, I, inn, m, L, W, D, kind, q, long, heavy, full, h } = g,
       what = this.what;
     if (!full || kind === 'stab') return;
@@ -1170,12 +1189,14 @@ Object.assign(Tissue, {
           a = clamp(W * rr(0.7, 1.4), 0.012, 0.036) * (i > 1 ? 0.7 : 1),
           sd = rr(-2.2, 2.2);
         if (!c) break;
+        yield;
         c.make(site, { a, b: a * rr(1.1, 1.8), c: a * rr(0.45, 0.75), skin: site.paintAt(0, 0), blood: In.bl, u: In.u, v: [site.N[0] * rr(1, 2.4) + site.T[0] * sd + away[0] * rr(0, 1.2), rr(1.6, 3.4) + site.N[1], site.N[2] * rr(1, 2.4) + site.T[2] * sd + away[2] * rr(0, 1.2)] }, rnd); // prettier-ignore
       }
     if ((g.wetIn && I.bone && heavy && w.bones && w.bones.length && D > 0.04 && W > 0.012 && !site.guts && rnd() < 0.35) || what === 'bone') {
       const u = rr(-0.3, 0.3),
         r = clamp(site.half(u) * 0.42, 0.005, 0.0095),
         P = tisPaint(tisMix3(vmul(I.bone, 0.5), I.flesh, 0.15), { rough: 0.5, sss: 0.2 });
+      yield;
       g.bit(site.mid(u) - g.dn * site.half(u) * 0.2, u * L, 0, { is: 12, hole: true, flesh: true, normals: true, p1: D * 0.65 + 0.028, p2: 420, rise: 0.012, grow: 0.12 }, sh =>
         tisBone(sh, { base: [0, 0, -D * 0.65], dir: [g.dn * rr(0.1, 0.45), rr(-0.5, 0.5), 1], len: D * 0.65 + rr(0.006, 0.016), r, th: r * 0.34, K: q > 1 ? 18 : q ? 14 : 10, P, Q: tisPaint(vmul(I.flesh, 0.45), { rough: 0.3, coat: 1 }) }, rnd),
       ); // prettier-ignore
@@ -1189,6 +1210,7 @@ Object.assign(Tissue, {
         const u = rr(-0.4, 0.4),
           r = rr(0.011, 0.017),
           ph = rnd() * 9;
+        yield;
         loop({ n: 7, sub: 4, grav: 0.6, damp: 4, lump: 0.6, a: [site.mid(u), u * L, D * 0.4, 0], len: rr(0.05, 0.1), r: f => r * (1 - 0.35 * f + 0.22 * sin(f * 11 + ph)), wide: () => 0.25, oval: 0.2, paint: () => wool });
       }
     } else {

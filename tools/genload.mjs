@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url'; import { execFileSync } from 'child_process';
 export const HOME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function sizes() {
-  const out = {}; for (const f of fs.readdirSync(HOME + '/build')) if (f.endsWith('.json')) { const j = JSON.parse(fs.readFileSync(HOME + '/build/' + f, 'utf8')); for (const k in j) if (j[k] && j[k].lo && j[k].v) out[k] = { lo: j[k].lo, hi: j[k].hi, tris: j[k].i / 3, lod: (j[k].i2 || 0) / 3, pack: f.slice(0, -5) }; } return out;
+  const out = {}, T = JSON.parse(fs.readFileSync(HOME + '/assets/thin.json', 'utf8')); for (const f of fs.readdirSync(HOME + '/build')) if (f.endsWith('.json')) { const j = JSON.parse(fs.readFileSync(HOME + '/build/' + f, 'utf8')); for (const k in j) if (j[k] && j[k].lo && j[k].v) out[k] = { lo: j[k].lo, hi: j[k].hi, tris: j[k].i / 3, lod: (j[k].i2 || 0) / 3, w: Math.round(((T[k] && T[k].i2) || j[k].i2 || j[k].i) / 3), pack: f.slice(0, -5) }; } return out;
 }
 // a fresh copy of the whole generator in its own world; returns the globals asked for
 export function load(extra = '') {

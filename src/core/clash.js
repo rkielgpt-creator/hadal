@@ -2,7 +2,7 @@
 // how far p is from the blade from a along d (length2 is d·d): worked out once a stroke for all the pieces and wicks it may touch
 function bladeGap(p, a, d, length2) {
   const u = sat(((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / length2);
-  return hypot(p[0] - (a[0] + d[0] * u), p[1] - (a[1] + d[1] * u), p[2] - (a[2] + d[2] * u));
+  return hyp(p[0] - (a[0] + d[0] * u), p[1] - (a[1] + d[1] * u), p[2] - (a[2] + d[2] * u));
 }
 const Clash = {
   key: null, // the stroke going on now
@@ -82,7 +82,7 @@ const Clash = {
     }
     if (this.dug) {
       const d = this.dug;
-      if (hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 0.5) this.scar(big);
+      if (hyp(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 0.5) this.scar(big);
     }
   },
   // the line the tip has drawn becomes a groove in the ground
@@ -90,7 +90,7 @@ const Clash = {
     const d = this.dug,
       dx = d.b[0] - d.a[0],
       dz = d.b[1] - d.a[1],
-      l = hypot(dx, dz);
+      l = hyp(dx, dz);
     this.dug = null;
     if (l < 0.05) return;
     const w = big ? 0.11 : 0.07;
@@ -113,7 +113,7 @@ const Clash = {
       if (D < 0 && C > 0) continue;
       const u = (-B - Math.sqrt(max(0, D))) / A;
       if (C > 0 && (u < 0 || u > 1)) continue;
-      const w = C > 0 ? 0 : hypot(p.pos[0] - q[0], p.pos[2] - q[1]) || 1, // so close that the hilt is past its face: he struck it right in front of him
+      const w = C > 0 ? 0 : hyp(p.pos[0] - q[0], p.pos[2] - q[1]) || 1, // so close that the hilt is past its face: he struck it right in front of him
         at = C > 0 ? vlerp(a1, b1, u) : [q[0] + ((p.pos[0] - q[0]) / w) * q[2], lerp(a1[1], b1[1], 0.2), q[1] + ((p.pos[2] - q[1]) / w) * q[2]];
       if ((q[3] !== undefined && at[1] > q[3]) || (q.lo !== undefined && (at[1] > q.top || at[1] < q.lo))) continue; // over the top of it
       const n = vnorm([at[0] - q[0], 0, at[2] - q[1]]),

@@ -36,6 +36,7 @@ Rooms.add('test.levels', {
     // a tower, a winding stair and staging
     c.tower(-2, -17, 3.6, 0, 2, { kind: k, doors: [[0, 0], [1, PI / 2], [1, 0]], ruin: 0.3 });
     c.spiral(20, -3, 1.6, 0, 6, { kind: k, from: PI, to: 0 });
+    c.slab(20, 0.2, [1.5, 1.5], 6, { kind: k, rail: 0.6 });
     c.scaffold(9, -18, 2.4, 1.1, 0, 2, { yaw: 0.2 });
     // shelves of land: 3 m sheer, with a ramp
     c.ledge(3, 15, -11, 4, 4);

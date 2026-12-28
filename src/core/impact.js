@@ -70,7 +70,7 @@ const Impact = {
   flame(p) {
     let k = 1;
     for (const g of this.gusts) {
-      const d = hypot(p[0] - g.x, p[2] - g.z),
+      const d = hyp(p[0] - g.x, p[2] - g.z),
         q = g.r - d; // seconds since it passed, in metres
       if (q > 0) k *= 1 - g.k * exp(-q * 0.13) * (0.75 + 0.25 * sin(q * 5));
     }
@@ -224,7 +224,7 @@ const Impact = {
       if (!pl || was > g.end) continue;
       const dx = pl.pos[0] - g.x,
         dz = pl.pos[2] - g.z,
-        d = hypot(dx, dz) || 1;
+        d = hyp(dx, dz) || 1;
       if (was < d && g.r >= d) this.blown = { t: 0, k: (g.k * 46) / (1 + d * 0.16), x: dx / d, z: dz / d };
     }
     this.gusts = this.gusts.filter(g => g.r < g.end + 34);

@@ -212,7 +212,7 @@ const Jars = {
       v = [],
       ix = [];
     rows.forEach(([a, y, nr, ny, kn], j) => {
-      const l = hypot(nr, ny);
+      const l = hyp(nr, ny);
       for (let i = 0; i <= N; i++) {
         const t = (TAU * i) / N;
         v.push(sin(t) * a, y, cos(t) * a, (sin(t) * nr) / l, ny / l, (cos(t) * nr) / l, kn);
@@ -444,7 +444,7 @@ class Jar {
     this.level = damp(this.level, this.full, 1.4, dt);
     W[2] = lerp(0.47, 0.055, this.level);
     this.stir = max(0, this.stir - dt * 0.45);
-    W[3] = min(1.2, this.stir * 0.5 + hypot(this.wv[0], this.wv[1]) * 0.12 + 0.12);
+    W[3] = min(1.2, this.stir * 0.5 + hyp(this.wv[0], this.wv[1]) * 0.12 + 0.12);
     // the sleeper turns slowly, like anything hung in water
     const s = this.t * 0.31 + this.sd,
       k = 1 - this.awake;

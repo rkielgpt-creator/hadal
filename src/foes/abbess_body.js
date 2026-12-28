@@ -25,7 +25,7 @@ function strung(T, A, B, C, D) {
       d = u * u * u,
       o = i * 4;
     for (let k = 0; k < 3; k++) S[o + k] = a * A[k] + b * B[k] + c * C[k] + d * D[k];
-    if (i) len += hypot(S[o] - S[o - 4], S[o + 1] - S[o - 3], S[o + 2] - S[o - 2]);
+    if (i) len += hyp(S[o] - S[o - 4], S[o + 1] - S[o - 3], S[o + 2] - S[o - 2]);
     S[o + 3] = len;
   }
   for (let j = 0, i = 1; j < 9; j++) {
@@ -79,7 +79,7 @@ class Gown {
       S = this.arms,
       down = qrot(g.R[1], [0, -1, 0]);
     w.t = G.time;
-    w.sp = hypot(w.vel[0], w.vel[1]);
+    w.sp = hyp(w.vel[0], w.vel[1]);
     for (const s of S) {
       const a = s.ang + g.yaw;
       s.root = g.attach(1, [sin(s.ang) * 0.5, 1.62, cos(s.ang) * 0.5]);
@@ -117,7 +117,7 @@ class Gown {
             b = B[k],
             x = b[0] - a[0],
             z = b[2] - a[2],
-            d = hypot(x, b[1] - a[1], z),
+            d = hyp(x, b[1] - a[1], z),
             r = 0.36 - 0.012 * (j + k);
           if (d >= r) continue;
           // away to its own side of the two; but a tip that stands, stands
@@ -166,7 +166,7 @@ class Gown {
     for (let i = 0; i < n; i++) {
       const s = S[i];
       if (s.u < 1 || S[(i + 1) % n].u < 1 || S[(i + n - 1) % n].u < 1) continue;
-      const e = hypot(s.hx - s.x, s.hz - s.z) + (hypot(s.x - s.root[0], s.z - s.root[2]) > 2.45 ? 1 : 0);
+      const e = hyp(s.hx - s.x, s.hz - s.z) + (hyp(s.x - s.root[0], s.z - s.root[2]) > 2.45 ? 1 : 0);
       if (e > most) {
         most = e;
         who = s;
@@ -207,7 +207,7 @@ class Gown {
       fe = f ? smooth(0, 0.5, f.t) * smooth(f.dur, f.dur - 0.5, f.t) : 0;
     let dx = s.x - A[0],
       dz = s.z - A[2];
-    const d = max(hypot(dx, dz), 1e-3);
+    const d = max(hyp(dx, dz), 1e-3);
     dx /= d;
     dz /= d;
     const along = min(1, d / 1.3) * clamp(1.5 - 0.32 * h, 0.35, 1),

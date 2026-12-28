@@ -78,11 +78,11 @@ Object.assign(R, {
     if (b) {
       // the front has to pass the farthest corner before the tile is finished
       let far = 0;
-      for (const s of t.statics) far = max(far, hypot(s.c[0] - f[0], s.c[2] - f[1]) + s.rad);
+      for (const s of t.statics) far = max(far, hyp(s.c[0] - f[0], s.c[2] - f[1]) + s.rad);
       t.b = { x: f[0], z: f[1], r: 0, end: far + b.band * (b.gold ? 2 : 1.6) + hi[1] * 0.35, age: 0, dir: 1, sd: random(), ...b };
       t.b.cap = t.hold === undefined ? 9 : t.hold;
       // which way it lies from there, and half the angle it takes up
-      const dx = (lo[0] + hi[0]) / 2 - f[0], dz = (lo[2] + hi[2]) / 2 - f[1], wide = hypot(hi[0] - lo[0], hi[2] - lo[2]) / 2, way = hypot(dx, dz);
+      const dx = (lo[0] + hi[0]) / 2 - f[0], dz = (lo[2] + hi[2]) / 2 - f[1], wide = hyp(hi[0] - lo[0], hi[2] - lo[2]) / 2, way = hyp(dx, dz);
       t.b.fan = [atan2(dx, dz), way > wide ? Math.asin(wide / way) : PI * (1 - (0.5 * way) / wide)];
     }
     this.tiles.set(t.key, t);
@@ -96,7 +96,7 @@ Object.assign(R, {
     for (const t of this.tiles.values()) {
       const b = t.b;
       if (t.floor && b && !b.out && b.cap > 1)
-        b.r = max(b.r, hypot(p[0] - b.x, p[2] - b.z) + max(0, p[1]) * 0.35 + b.band + 5);
+        b.r = max(b.r, hyp(p[0] - b.x, p[2] - b.z) + max(0, p[1]) * 0.35 + b.band + 5);
     }
   },
   // has the ground at this point set? 0 still silt, 1 yes. Flames and lights that stand on new ground wait for this
@@ -105,7 +105,7 @@ Object.assign(R, {
     for (const t of this.tiles.values()) {
       const b = t.b;
       if (!b || b.out || dist2(p, t.c) > t.rad) continue;
-      k = min(k, b.cap < 1 ? 0 : sat((b.r - hypot(p[0] - b.x, p[2] - b.z) - max(p[1], 0) * 0.35 - b.band * 0.8) / 2.5));
+      k = min(k, b.cap < 1 ? 0 : sat((b.r - hyp(p[0] - b.x, p[2] - b.z) - max(p[1], 0) * 0.35 - b.band * 0.8) / 2.5));
     }
     return k;
   },
@@ -159,7 +159,7 @@ Object.assign(R, {
       a = s.m || m4(),
       p = [(m.lo[0] + m.hi[0]) / 2, (m.lo[1] + m.hi[1]) / 2, (m.lo[2] + m.hi[2]) / 2];
     s.c = m4pt(a, p);
-    s.rad = (vdist(m.lo, m.hi) / 2) * hypot(a[0], a[1], a[2]);
+    s.rad = (vdist(m.lo, m.hi) / 2) * hyp(a[0], a[1], a[2]);
   },
   stepTiles(dt) {
     for (const [key, t] of this.tiles) {
@@ -206,7 +206,7 @@ Object.assign(R, {
     const e = this.cam ? this.cam.pos : [0, 0, 0];
     this.nearBanks = [...B.values()]
       .filter(b => b.k > 0.01)
-      .map(b => [hypot(b.s[0] - e[0], b.s[1] - e[2]) - b.s[2], b])
+      .map(b => [hyp(b.s[0] - e[0], b.s[1] - e[2]) - b.s[2], b])
       .filter(a => a[0] < 46)
       .sort((a, b) => a[0] - b[0])
       .slice(0, 3)
@@ -231,7 +231,7 @@ Object.assign(R, {
     }
     for (const f of FX.flames) {
       if (f.caught || f.still) continue;
-      const d = b.r - hypot(f.p[0] - b.x, f.p[2] - b.z);
+      const d = b.r - hyp(f.p[0] - b.x, f.p[2] - b.z);
       if (d < 0 || d > b.band * 2 + 6) continue;
       const k = this.stood(f.p);
       if (f.caught === undefined) f.caught = k < 0.4 ? 0 : 1;
@@ -542,49 +542,81 @@ Object.assign(R, {
       T = this.touch,
       A = this.ballA,
       gy = typeof World !== 'undefined' && World.height,
-      near = [];
+      near = (this._near = this._near || Array.from({ length: 10 }, () => ({ d: 0, a: null, r: 0, m: null }))),
+      low = (this._low = this._low || Array.from({ length: 6 }, () => new Float64Array(5)));
     let nt = 0,
-      na = 0;
+      na = 0,
+      num = 0;
+    // the ten nearest, in order
     for (const a of this.actors) {
       const m = a.mesh.balls;
       if (!a.skin || a.hide || a.copies || !m || !m.length || (a.dis && a.dis[0] > 0.3)) continue;
       const r = a.row * MAXB * 12,
-        x = B[r + 3],
-        z = B[r + 11];
-      near.push([hypot(x - focus[0], z - focus[2]), a, r, m]);
+        x = B[r + 3] - focus[0],
+        z = B[r + 11] - focus[2],
+        d = x * x + z * z;
+      if (d > 576 || (num === 10 && near[9].d <= d)) continue;
+      let i = num < 10 ? num++ : 9;
+      const e = near[i];
+      while (i > 0 && near[i - 1].d > d) (near[i] = near[i - 1]), i--;
+      near[i] = e;
+      e.d = d;
+      e.a = a;
+      e.r = r;
+      e.m = m;
     }
-    near.sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < near.length && i < 10; i++) {
-      const [d, a, r, m] = near[i];
-      if (d > 24) break;
-      let took = 0;
-      const n = m.length / 5,
-        low = (this._low = this._low || []);
-      low.length = 0;
-      let ground = null;
+    const lit = cap && L,
+      lx = lit ? L.p[0] : 0,
+      ly = lit ? L.p[1] : 0,
+      lz = lit ? L.p[2] : 0,
+      reach = lit ? min(L.r, 7) ** 2 : 0;
+    for (let i = 0; i < num; i++) {
+      const { r, m } = near[i],
+        n = m.length / 5;
+      let took = 0,
+        lows = 0,
+        ground = 0;
       for (let k = 0; k < n; k++) {
-        const o = r + m[k * 5] * 12,
-          px = m[k * 5 + 1],
-          py = m[k * 5 + 2],
-          pz = m[k * 5 + 3],
-          w = m[k * 5 + 4],
+        const j = k * 5,
+          o = r + m[j] * 12,
+          px = m[j + 1],
+          py = m[j + 2],
+          pz = m[j + 3],
+          w = m[j + 4],
           X = B[o] * px + B[o + 1] * py + B[o + 2] * pz + B[o + 3],
           Y = B[o + 4] * px + B[o + 5] * py + B[o + 6] * pz + B[o + 7],
           Z = B[o + 8] * px + B[o + 9] * py + B[o + 10] * pz + B[o + 11];
-        if (ground === null) ground = gy ? gy.call(World, X, Z) : 0;
-        if (cap && L && na < cap && took < (i ? 5 : 7) && w > 0.05 && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) < min(L.r, 7) && hypot(X - L.p[0], Y - L.p[1], Z - L.p[2]) > w * 1.05) {
-          A[na * 4] = X;
-          A[na * 4 + 1] = Y;
-          A[na * 4 + 2] = Z;
-          A[na * 4 + 3] = w;
-          na++;
-          took++;
+        if (!k) ground = gy ? gy.call(World, X, Z) : 0;
+        if (lit && na < cap && took < (i ? 5 : 7) && w > 0.05) {
+          const x = X - lx,
+            y = Y - ly,
+            z = Z - lz,
+            d = x * x + y * y + z * z;
+          if (d < reach && d > (w * 1.05) ** 2) {
+            A[na * 4] = X;
+            A[na * 4 + 1] = Y;
+            A[na * 4 + 2] = Z;
+            A[na * 4 + 3] = w;
+            na++;
+            took++;
+          }
         }
         const h = Y - ground;
-        if (h < w * 3.2 + 0.05) low.push([(w * w) / max(h * h, w * w * 0.5) + w, X, Y, Z, w]);
+        if (h >= w * 3.2 + 0.05) continue;
+        // the six that press most on the ground, in order
+        const s = (w * w) / max(h * h, w * w * 0.5) + w;
+        if (lows === 6 && low[5][0] >= s) continue;
+        let q = lows < 6 ? lows++ : 5;
+        const e = low[q];
+        while (q > 0 && low[q - 1][0] < s) (low[q] = low[q - 1]), q--;
+        low[q] = e;
+        e[0] = s;
+        e[1] = X;
+        e[2] = Y;
+        e[3] = Z;
+        e[4] = w;
       }
-      low.sort((p, q) => q[0] - p[0]);
-      for (let k = 0; k < low.length && k < 6 && nt < 48; k++, nt++) T.set(low[k].slice(1), nt * 4);
+      for (let k = 0; k < lows && nt < 48; k++, nt++) for (let q = 0; q < 4; q++) T[nt * 4 + q] = low[k][q + 1];
     }
     this.ballN = na;
     this.touchN = nt;
@@ -641,9 +673,9 @@ Object.assign(R, {
       if (!this.vis_(pl, s)) return;
       let d = 0;
       if (s.c) {
-        d = max(0, hypot(s.c[0] - E[0], s.c[1] - E[1], s.c[2] - E[2]) - s.rad);
+        d = max(0, hyp(s.c[0] - E[0], s.c[1] - E[1], s.c[2] - E[2]) - s.rad);
         if (d > (s.far || 1e9)) return;
-        if (b && !b.out && b.r - (hypot(s.c[0] - b.x, s.c[2] - b.z) - s.rad) < -9) return; // still wholly silt
+        if (b && !b.out && b.r - (hyp(s.c[0] - b.x, s.c[2] - b.z) - s.rad) < -9) return; // still wholly silt
         if (land && !b && Ridge.hides(s.c[0], s.c[1], s.c[2], s.rad, s.rad, s.rad)) return;
       }
       s.d = d;
@@ -663,7 +695,7 @@ Object.assign(R, {
     for (const t of this.tiles.values()) if (this.vis_(pl, t)) for (const s of t.statics) put(s, t.b);
     gl.enable(gl.CULL_FACE);
     // how far away anything can stand between the eye and those it must not lose
-    const W = this.way, near = refl || !W[3] ? 0 : max(hypot(W[0] - E[0], W[1] - E[1], W[2] - E[2]), W[7] ? hypot(W[4] - E[0], W[5] - E[1], W[6] - E[2]) : 0);
+    const W = this.way, near = refl || !W[3] ? 0 : max(hyp(W[0] - E[0], W[1] - E[1], W[2] - E[2]), W[7] ? hyp(W[4] - E[0], W[5] - E[1], W[6] - E[2]) : 0);
     Batches.barred = 0;
     const O = GROUND_ORDER;
     for (let i = 0; i < O.length; i++) {
@@ -760,7 +792,7 @@ Object.assign(R, {
       for (const s of l) {
         const b = s.b;
         if (!b || s.d > 34) continue;
-        if (!b.out && s.c && b.cap > 1 && b.r - (hypot(s.c[0] - b.x, s.c[2] - b.z) + s.rad) > b.band * 1.6 + 4) continue; // home already
+        if (!b.out && s.c && b.cap > 1 && b.r - (hyp(s.c[0] - b.x, s.c[2] - b.z) + s.rad) > b.band * 1.6 + 4) continue; // home already
         if (!p) p = use(this.P[O_GRAIN[i + 1]], 0.018);
         this.mesh(p, s.mesh);
         if (s.m) p.set('uM', s.m);

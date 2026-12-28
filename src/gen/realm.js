@@ -16,6 +16,7 @@ const UNIT_RINGS = new Map();
 // distance from a point to the simple outline of a node: discs and lanes, five numbers each [ax, az, bx, bz, radius], as a list of lists
 // or, much faster, laid end to end in one array (quick)
 function hullD(h, x, z) {
+  if (h.poly) return polyD(h.poly, x, z); // a place in a country (country.js)
   if (h.quick) return flatD(h.quick, x, z);
   let d = 1e9;
   for (let i = 0; i < h.length; i++) {
@@ -114,6 +115,10 @@ class Realm {
     this.plan();
     if (saved) this.restore(saved);
     else this.begin();
+  }
+  // a region as it was kept, or a new one. Descents begun before there were countries go on as they were
+  static open(id, seed, saved) {
+    return saved ? (saved.v === 2 ? new Country(id, seed, saved) : new Realm(id, seed, saved)) : Regions.get(id).land === false ? new Realm(id, seed) : new Country(id, seed);
   }
   // a tiny region of a plain start and one chosen room, for trying rooms out
   static lone(id, seed, room) {

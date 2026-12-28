@@ -81,11 +81,14 @@ for (const id of ids) {
   say('dead at', low(f).toFixed(2));
   G.clearFoes();
 }
+const wound = Chase.winds().find(w => abs(n.local(w.x, w.z)[0] - 20) < 1).pts[9];
 // one that hunts him finds its way: up the stair, along the bridge, and down after him over the edge if it has the stomach for it
 for (const [him, it, what] of [
   [[0, 3, 6.4], [-3, -4, 0], 'up the stair and along the bridge'],
   [[0, -4, 0], [0, 3, 6.4], 'down after him'],
   [[6, 8, 0], [4, 15.4, 12], 'down two storeys'],
+  [[20, 0.4, 6], [17, -7, 0], 'up the winding stair'],
+  [[...n.local(wound[0], wound[2]), wound[1] - n.y], [17, -7, 0], 'up to the middle of it'],
 ]) {
   p.reset(W(...him), 0);
   const a = W(...it),

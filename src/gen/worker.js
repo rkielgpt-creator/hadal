@@ -11,11 +11,11 @@ function genServe(port) {
           MESH_BOX = m.sizes;
           KIT.cache = {};
         }
-        const M = new Realm(m.id, m.seed, { slots: m.slots, nodes: [] });
+        const M = m.v === 2 ? new Country(m.id, m.seed, { v: 2, seed: m.seed, slots: m.slots, lay: m.lay, forms: [] }) : new Realm(m.id, m.seed, { slots: m.slots, nodes: [] });
         if (m.lone) M.def = { ...M.def, base: null, fork: 0 };
         M.baseField = m.base;
         realms.set(m.key, M);
-      } else if (m.op === 'nodes') realms.get(m.key).adopt(m.nodes);
+      } else if (m.op === 'nodes') realms.get(m.key).adopt(m.forms ? m : m.nodes);
       else if (m.op === 'forget') realms.delete(m.key);
       else if (m.op === 'build') {
         Math.random = () => {
@@ -33,6 +33,9 @@ function genServe(port) {
           if (g.p) move.push(g.p.buffer);
         }
         port.postMessage({ n: m.n, r }, move);
+      } else if (m.op === 'far') {
+        const r = runAll(farLand(realms.get(m.key), m.cell));
+        port.postMessage({ n: m.n, r }, [r.ab, r.ix.buffer, r.own.buffer]);
       } else if (m.op === 'air') {
         const r = runAll(skyVolume(m.cx, m.cz, m.top, m.posts, m.y0, m.plates));
         port.postMessage({ n: m.n, r }, [r.data.buffer]);
