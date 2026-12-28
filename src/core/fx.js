@@ -18,6 +18,7 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
     trails: [],
     surf: [],
     flames: [],
+    stand: [], // f(push, camera): who writes sprites of his own for every picture, after the flames
     smoke: [], // mouths of chimneys: { p, s: how wide }
     steady: [], // steady lights without a flame: { p, c: colour, k: strength }
     waves: [], // rings that run out by themselves: { i, x, z, w, r, end, v }
@@ -300,6 +301,7 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
           }
         }
       }
+      for (const f of this.stand) f(push, c);
       for (const g of this.glows || []) push(g.p, g.s, g.c[0], g.c[1], g.c[2], 0, 0, 0, 0, 0, g.t || 0, g.r || 0, 1, g.sd === undefined ? 0.5 : g.sd); // sd: a number of its own for one that flickers (t: 4)
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
