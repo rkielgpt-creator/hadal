@@ -151,6 +151,25 @@ Forms.add('open', {
     F.knit(3);
   },
 });
+// Where one comes ashore: low ground with black water behind, and the road leading in. The first cliff of the country is already in sight
+Forms.add('landing', {
+  first: true,
+  plan(F) {
+    const R = F.R, y = F.y, r = F.mains[0].def ? F.mains[0].def.r : 12, s = R.pick([-1, 1]);
+    F.op(new Swell(F.blob(0, 0, 46, { wob: 0.1 }), y + 0.1, 0.5, { s: F.s(), fade: 9 }));
+    const g = F.main(0, 0, -22 + (r > 18 ? 4 : 0), y, r, {}), P = [g];
+    for (let i = 1; i < F.mains.length; i++) P.push(F.main(i, s * R.rnd(6, 12), 22, y + 0.1, 11.5));
+    const cross = F.mains.length > 1 ? null : F.place(s * R.rnd(4, 9), 20, y + R.rnd(0, 0.5), 9.5, { want: ['quiet', 'vista', 'fight'] });
+    if (cross) P.push(cross);
+    if (cross) F.through([g, cross], { each: () => ({ main: true }) });
+    else F.through(P);
+    // a table of rock to climb on either hand, and somebody else's landing
+    F.level(F.blob(-s * R.rnd(27, 34), R.rnd(4, 20), R.rnd(9, 13), { a: R.rnd(1, 1.5), yaw: R.rnd(TAU), wob: 0.2 }), y + R.pick([4.5, 6]), { m: 1, run: 1.4 });
+    F.place(-s * R.rnd(26, 31), R.rnd(6, 16), y + 5, 7.5, { set: 'perch', want: ['treasure', 'vista', 'quiet'] });
+    F.place(s * R.rnd(33, 38), R.rnd(-14, 0), y, R.rnd(7.5, 9.5));
+    F.knit(1);
+  },
+});
 // The end of a region: the keeper's floor alone in black water, and one road to it
 Forms.add('threshold', {
   last: true,

@@ -41,7 +41,7 @@ class Country {
     this.hurt = hurt;
     let F = null;
     for (let i = 0; i < 8 && !F; i++) {
-      const k = (i === 0 && o.kind) || (i < 7 ? this.kind(c, R0) : 'open'), rec = { c, k, s: R0.int(1, 2e9) };
+      const k = (i === 0 && o.kind) || this.kind(c, R0), rec = { c, k, s: R0.int(1, 2e9) };
       try {
         F = new Form(this, rec);
       } catch (e) {
@@ -72,7 +72,7 @@ class Country {
       n = this.forms.map(f => f.rec.k), lately = this.lately || [];
     return R0.weigh(Object.keys(Forms.defs), k => {
       const d = Forms.defs[k], w = T[k] === undefined ? (d.region && d.region !== this.id ? 0 : d.weight === undefined ? 1 : d.weight) : T[k], fit = d.fits ? d.fits(q) : 1;
-      if (q.last !== !!d.last) return 0;
+      if (q.last !== !!d.last || (c === 0) !== !!d.first) return 0;
       return w * fit * (beside.has(k) ? 0.02 : 1) / (1 + 2.2 * n.filter(x => x === k).length) / (lately.includes(k) ? 1.8 : 1);
     });
   }
@@ -150,7 +150,7 @@ class Country {
       };
     p.id = n.id;
     for (const k of ['rest', 'cost', 'hurt']) if (p[k]) n[k] = p[k];
-    if (p.r) {
+    if (p.r && inn) {
       const l = inn, w = l ? l.w : 2.2, x = p.x - sin(a1) * p.r, z = p.z - cos(a1) * p.r, e = l && other(l), far = l ? min(16, hypot(x - e.x, z - e.z) - (e.r || 0)) : 12;
       n.way = { a: [cm(x - sin(a1) * far), cm(z - cos(a1) * far), mr(a1)], b: [cm(x), cm(z), mr(a1)], k: 0.33, w: cm(w), y0: p.y, y1: p.y };
       if (inn && e.id !== undefined) n.from = e.id;

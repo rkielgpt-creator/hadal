@@ -46,6 +46,7 @@
     fork: 0.5,
     side: 0.6,
     way: { w: [2, 2.7], len: [15, 26], bend: 0.7, lamps: 12 },
+    wilds: { foot: 0.24, grove: 0.28, open: 0.3, bank: 0.4 },
     terrain: {
       level: [0.1, 3],
       floor: { amp: 0.12, freq: 0.13, wet: 0.22 },

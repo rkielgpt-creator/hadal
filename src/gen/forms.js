@@ -34,6 +34,7 @@ class Form {
     this.lo = min(...this.ports.map(p => p.y));
     this.hi = max(...this.ports.map(p => p.y));
     this.mains = c.road >= 0 ? M.slots.slice(c.slots[0], c.slots[0] + c.slots[1]).map((tpl, i) => ({ tpl, slot: c.slots[0] + i, def: tpl && Rooms.defs[tpl] })) : [];
+    this.fresh = !rec.p;
     this.def.plan(this);
     this.settle();
     this.route();
@@ -78,11 +79,16 @@ class Form {
   // ───── places
   place(x, z, y, r, o = {}) {
     const [wx, wz] = this.world(x, z), p = { lx: x, lz: z, x: cm(wx), z: cm(wz), y: cm(max(0.12, y)), r, n: this.places.length, doors: [], set: 'open', ...o };
-    if (o.main !== undefined) p.fixed = this.mains[o.main];
+    if (o.main !== undefined) {
+      p.fixed = this.mains[o.main];
+      const d = p.fixed.def;
+      // a fixed room keeps its size and its two ways; whoever else comes by joins somewhere else
+      if (d) (p.r = Array.isArray(d.r) ? d.r[1] : d.r), (p.shy = !!d.ways), (p.set = d.set || (o.set === undefined || o.set === 'open' ? 'court' : o.set));
+    }
     this.places.push(p);
     return p;
   }
-  // the places of the main road, one after the other. Whatever the form does not take up is laid beside the last one
+  // the places of the main road, one after the other
   main(i, x, z, y, r, o = {}) {
     return i < this.mains.length ? this.place(x, z, y, r, { ...o, main: i }) : null;
   }
@@ -190,30 +196,80 @@ class Form {
     this.ops = this.ops.concat(this.pads);
     const order = l => (l.main ? 2 : l.w > 2 ? 1 : 0), roads = this.links.filter(l => l.kind === 'road').sort((a, b) => order(b) - order(a)), W = (this.walkers = new Paths(this));
     for (const l of roads) this.trace(l, W);
-    this.ways = roads.reverse().map(l => (l.trail = new Track(l.pts, l.w, { main: !!l.main, seed: gmix(this.rec.s, 60 + l.n) })));
+    if (this.fresh && roads.some(l => l.main && l.slope > 0.62)) throw new Error('form: the main road is too steep');
+    // a side road that would be a ladder is left out. Who has no other gets steps cut into the rock later (Form.mend)
+    for (const l of roads.slice()) {
+      if (l.main || l.slope < 0.9) continue;
+      if ([l.a, l.b].some(e => e.doors && e.doors.length < 2)) {
+        W.laid.splice(W.laid.indexOf(l), 1);
+        l.parts = [];
+        continue;
+      }
+      for (const e of [l.a, l.b]) if (e.doors) e.doors.splice(e.doors.indexOf(l), 1);
+      roads.splice(roads.indexOf(l), 1);
+      this.links.splice(this.links.indexOf(l), 1);
+      W.laid.splice(W.laid.indexOf(l), 1);
+    }
+    this.ways = roads.reverse().flatMap(l => this.pave(l));
     this.ops = this.ops.concat(this.ways);
     for (const l of this.links) if (l.kind !== 'road') this.span(l);
+  }
+  // its stretches as something that shapes the land
+  pave(l) {
+    return l.parts.filter(p => p.length > 1).map((p, i) => new Track(p, l.w, { main: !!l.main, mend: l.mend, seed: gmix(this.rec.s, 60 + l.n * 2 + i) }));
   }
   // where a way begins or ends: at the edge of a place, at a port, at a point
   end(e, h, out, at) {
     return e.port ? [e.x, e.z, e.y] : Array.isArray(e) ? (at ? e : [...this.world(e[0], e[1]), e[2]]) : [e.x + sin(h) * out * e.r, e.z + cos(h) * out * e.r, e.y];
   }
-  // a road finds its own way over the land, along the level where it can, and is cut or raised where it has to climb
+  // a road finds its own way over the land, along the level where it can, and is cut or raised where it has to climb. Where it meets a road that is there
+  // already it ends in it; what is left of it on the other side sets out from there
   trace(l, W) {
-    const A = this.end(l.a, l.ha, 1, l.mend), B = this.end(l.b, l.hb, -1, l.mend), far = hypot(A[0] - B[0], A[1] - B[1]), lead = l.mend ? 0.4 : clamp(far * 0.25, 1, 5),
-      a = [A[0] + sin(l.ha) * lead, A[1] + cos(l.ha) * lead], b = [B[0] - sin(l.hb) * lead, B[1] - cos(l.hb) * lead];
-    const T = l.main ? 0.4 : l.mend ? 0.72 : 0.5, rise = abs(A[2] - B[2]), go = via => {
-      const stops = [a, ...via, b];
-      let P = [A.slice(0, 2)];
-      for (let i = 1; i < stops.length; i++) {
-        const q = W.find(stops[i - 1], stops[i], l);
-        P.push(...(i > 1 ? q.slice(1) : q));
+    const A = this.end(l.a, l.ha, 1, l.mend), B = this.end(l.b, l.hb, -1, l.mend), T = l.main ? 0.4 : l.mend ? 0.72 : 0.5;
+    let best = null;
+    for (const shy of [0, 1]) {
+      const P = this.course(l, W, A, B, T, shy), on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
+      if (i < 0) parts.push(Form.profile(P, A[2], B[2], T, W));
+      else {
+        let j = P.length - 1;
+        while (!(on[j] === on[j])) j--;
+        parts.push(Form.profile(P.slice(0, i + 1), A[2], on[i], T, W), Form.profile(P.slice(j), on[j], B[2], T, W));
       }
-      P.push(B.slice(0, 2));
-      P = Form.curve(Form.ease(P), 1.7);
-      P.len = P.reduce((s, p, i) => (i ? s + hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), 0);
-      return P;
-    };
+      const m = max(...parts.map(q => (Form.knot(q, l.w) ? max(1.1, q.slope) : q.slope)));
+      if (!best || m < best.m - 0.03) best = { m, parts, len: P.len };
+      if (m <= T * 1.1) break;
+    }
+    l.parts = best.parts;
+    l.slope = best.m;
+    l.len = best.len;
+    l.pts = l.parts.length > 1 ? l.parts[0].concat(l.parts[1]) : l.parts[0];
+    W.tread(l);
+    if (best.m > 0.66) this.warn.push(`steep ${l.main ? 'main ' : ''}road ${best.m < 0.85 ? 'a bit' : best.m < 1.3 ? 'much' : 'far too'}: ${best.m.toFixed(2)} over ${best.len.toFixed(0)} m`);
+  }
+  // does it run beside itself at another height, too near for both to have room?
+  static knot(P, w) {
+    for (let i = 0; i < P.length; i++) for (let j = i + 3; j < P.length; j++) if (abs(P[i][2] - P[j][2]) > 0.9 && hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) < 2 * w + 0.4 && (j - i) * 1.7 > 3.4 * w) return true;
+    return false;
+  }
+  // the line of a road over the land. shy: it keeps off other roads
+  course(l, W, A, B, T, shy) {
+    const far = hypot(A[0] - B[0], A[1] - B[1]), lead = l.mend ? 0.4 : clamp(far * 0.25, 1, 5), a = [A[0] + sin(l.ha) * lead, A[1] + cos(l.ha) * lead], b = [B[0] - sin(l.hb) * lead, B[1] - cos(l.hb) * lead],
+      rise = abs(A[2] - B[2]), go = via => {
+        const stops = [a, ...via, b];
+        let P = [A.slice(0, 2)];
+        for (let i = 1; i < stops.length; i++) {
+          const q = W.find(stops[i - 1], stops[i], l, shy);
+          P.push(...(i > 1 ? q.slice(1) : q));
+          if (i + 1 < stops.length) W.keepOff(q, l.w + 2.6, stops[i]); // the way back does not run beside the way there
+        }
+        W.keepOff();
+        P.push(B.slice(0, 2));
+        P = Form.curve(Form.ease(P), 1.7);
+        P.at = [0];
+        for (let i = 1; i < P.length; i++) P.at.push(P.at[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+        P.len = P.at[P.length - 1];
+        return P;
+      };
     let P = go(l.via.map(q => q.slice(0, 2)));
     // too short for the climb: round by way of somewhere that makes it long enough, on ground that costs little to cut
     for (const k of [0.5, 0.72]) {
@@ -228,27 +284,28 @@ class Form {
       const Q = go([best.q]);
       if (Q.len > P.len) P = Q;
     }
-    const s = [0];
-    for (let i = 1; i < P.length; i++) s.push(s[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-    const L = s[s.length - 1], need = abs(B[2] - A[2]) / max(1, L - 4), m = max(T, need * 1.02), n = P.length,
-      // as near to the lie of the land as a road of this slope can be: midway between the highest and the lowest it could run
-      g = P.map((p, i) => clamp(W.land(p[0], p[1]), max(0.12, A[2] - m * max(0, s[i] - 2), B[2] - m * max(0, L - 2 - s[i])), min(A[2] + m * max(0, s[i] - 2), B[2] + m * max(0, L - 2 - s[i]))));
-    const y = g.map((_, i) => {
-      let u = 1e9, v = -1e9;
-      for (let k = 0; k < n; k++) {
-        const d = m * abs(s[i] - s[k]);
-        u = min(u, g[k] + d);
-        v = max(v, g[k] - d);
-      }
-      return (u + v) / 2;
-    });
-    y[0] = A[2];
-    y[n - 1] = B[2];
-    l.slope = m;
-    l.len = L;
-    l.pts = P.map((p, i) => [cm(p[0]), cm(p[1]), cm(y[i])]);
-    W.tread(l);
-    if (m > 0.66) this.warn.push(`steep ${l.main ? 'main ' : ''}road ${m < 0.85 ? 'a bit' : m < 1.3 ? 'much' : 'far too'}: ${m.toFixed(2)} over ${L.toFixed(0)} m`);
+    return P;
+  }
+  // how high a road lies along its line: as near to the lie of the land as one of this slope can be, midway between the highest and the lowest it could run
+  static profile(P, y0, y1, T, W) {
+    const n = P.length, s = [0];
+    for (let i = 1; i < n; i++) s.push(s[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const L = s[n - 1], flat = min(2, L * 0.12), m = max(T, (1.02 * abs(y1 - y0)) / max(0.5, L - 2 * flat)),
+      g = P.map((p, i) => {
+        const lo = max(0.12, y0 - m * max(0, s[i] - flat), y1 - m * max(0, L - flat - s[i])), hi = min(y0 + m * max(0, s[i] - flat), y1 + m * max(0, L - flat - s[i]));
+        return clamp(W.land(p[0], p[1]), lo, max(lo, hi));
+      }),
+      out = P.map((p, i) => {
+        let u = 1e9, v = -1e9;
+        for (let k = 0; k < n; k++) {
+          const d = m * abs(s[i] - s[k]);
+          u = min(u, g[k] + d);
+          v = max(v, g[k] - d);
+        }
+        return [cm(p[0]), cm(p[1]), cm(i === 0 ? y0 : i === n - 1 ? y1 : (u + v) / 2)];
+      });
+    out.slope = n > 1 ? m : 0;
+    return out;
   }
   // the points of a found path, drawn gently straight between its ends
   static ease(P) {
@@ -303,10 +360,19 @@ class Paths {
         C[o] = rim < 3 ? 9 : H[o] < -0.35 ? 7 : 1; // not along the border, and not through water if it can be helped
       }
     this.F = F;
+    this.off = new Uint8Array(n * n);
+    this.laid = [];
     this.best = new Float32Array(n * n);
     this.from = new Int32Array(n * n);
     this.zone = new Int16Array(n * n).fill(-1);
     for (const p of F.places) if (p.r) this.each(p.x, p.z, p.r + 1, o => (this.zone[o] = p.n));
+    // the roads over the borders lie already
+    for (const p of P.passes) this.tread({ parts: [p.pts], w: p.w });
+  }
+  // ground a road shall keep away from while it is being found, but for the neighbourhood of one point. Nothing: all of it free again
+  keepOff(P, r, but) {
+    if (!P) this.off.fill(0);
+    else for (const p of P) if (hypot(p[0] - but[0], p[1] - but[1]) > r + 1.5) this.each(p[0], p[1], r, o => (this.off[o] = 1));
   }
   each(x, z, r, f) {
     const { g, n } = this;
@@ -326,12 +392,24 @@ class Paths {
   }
   // other roads are good to join, and a road once made is level ground
   tread(l) {
-    for (const p of l.pts) this.each(p[0], p[1], 1.6, o => {
-      this.C[o] = min(this.C[o], 0.55);
-      this.H[o] = p[2];
-    });
+    for (const P of l.parts) for (const p of P) {
+      this.each(p[0], p[1], l.w + 2.2, o => (this.H[o] = p[2]));
+      this.each(p[0], p[1], 1.6, o => (this.C[o] = min(this.C[o], 0.55)));
+    }
+    this.laid.push(l);
   }
-  find(p, q, l) {
+  // how high another road lies here, NaN if there is none
+  road(x, z) {
+    let best = NaN, near = -0.5;
+    for (const l of this.laid) for (const P of l.parts) {
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], bx = b[0] - a[0], bz = b[1] - a[1], t = sat(((x - a[0]) * bx + (z - a[1]) * bz) / (bx * bx + bz * bz || 1)), d = hypot(x - a[0] - bx * t, z - a[1] - bz * t) - l.w;
+        if (d < near) (near = d), (best = cm(a[2] + (b[2] - a[2]) * t));
+      }
+    }
+    return best;
+  }
+  find(p, q, l, shy) {
     const { g, n, H, C, best, from, zone } = this, a = this.at(p), b = this.at(q), own = [l.a.n, l.b.n], bi = b % n, bj = (b - bi) / n, heap = [[0, a]],
       N = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
     best.fill(1e9);
@@ -344,7 +422,7 @@ class Paths {
       for (const [u, v, d] of N) {
         const x = i + u, z = j + v;
         if (x < 0 || z < 0 || x >= n || z >= n) continue;
-        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * C[t] * (zone[t] >= 0 && !own.includes(zone[t]) ? 5 : 1) + 1.5 * h + 9 * max(0, h - 0.4 * d * g);
+        const t = z * n + x, h = abs(H[t] - H[o]), k = c + d * g * (shy && C[t] < 1 ? 12 : C[t]) * (zone[t] >= 0 && !own.includes(zone[t]) ? 5 : 1) * (this.off[t] ? 9 : 1) + 1.5 * h + 9 * max(0, h - 0.4 * d * g);
         if (k >= best[t]) continue;
         best[t] = k;
         from[t] = o;

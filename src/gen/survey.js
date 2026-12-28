@@ -203,9 +203,9 @@ Object.assign(Form.prototype, {
         Object.assign(l, { via: [], ha: h, hb: h, n: this.links.length });
         this.trace(l, W);
         this.links.push(l);
-        l.trail = new Track(l.pts, l.w, { seed: gmix(this.rec.s, 60 + l.n), mend: true });
-        this.ways.unshift(l.trail);
-        this.mends.push(l.trail);
+        const t = this.pave(l);
+        this.ways.unshift(...t);
+        this.mends.push(...t);
         this.mended++;
       }
     }
