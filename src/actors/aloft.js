@@ -84,6 +84,7 @@ Object.assign(Player.prototype, {
     this.floor = g;
     this.was = [nx, 0, nz];
     if (!this.aloft) this.reachFor(dt);
+    this.unpin(dt);
   },
   // where he stood last with solid floor all round
   keep(x, y, z) {
