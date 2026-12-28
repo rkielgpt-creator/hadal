@@ -1,0 +1,48 @@
+# A world with height
+
+The ground used to be one sheet: at every point of the map exactly one floor. This page is the agreement that lifts it: bridges over streets, galleries round a pit, roofs you can walk, and falls that hurt. Span owns the engine half, Tide the generator half. Where the code says something else than this page, change one of them the same day.
+
+## Words
+
+- **Land**: the ground itself, one height for every x, z. It now runs from the black water up to about 30 m, in shelves.
+- **Deck**: any floor above the land: a bridge, a stair, a landing, a gallery, a roof, the storey of a tower. Decks may lie over each other and over the land, with at least 3.4 m of air wherever somebody can walk.
+- **Storey**: 6 m. Heights like whole and half storeys, so that ways meet.
+- **Brink**: an edge that can be gone over. **Rail**: one that cannot (some break). **Void**: a brink with nothing under it but the deep.
+
+## Asking for the floor
+
+`World.height(x, z, y)`, `World.walk(x, z, y)`, `World.collide(x, z, r, zMin, zMax, y)` answer for somebody whose feet are at `y`: the floor is the highest surface not more than 0.55 m above `y`. Without `y` they use `World.ref`, which whoever moves a body sets first (`World.ref = body.pos[1]`; the loops over hero, creatures, props, debris and drops do it), so old callers stay right. New: `World.ceil(x, z, y)` the underside of what is overhead (Infinity if open), `World.under(x, z, y)` → `{y, kind: 'land'|'deck'|'void', depth, mat}` the next floor below, `World.deck(x, z, y)` the deck stood on, or null.
+
+Decks are part of what the generator hands over for a node, live in the same 16 m squares as the land, cost nothing where there are none, and are as deterministic as everything else.
+
+## Going over the edge
+
+One law for everybody, hero, creature, crate and corpse.
+
+| Fall | What it does to the hero |
+|---|---|
+| up to 2 m | a step, a bend of the knees |
+| to 4.5 m | a heavy landing, no harm |
+| 4.5 to 16 m | harm = full life × ((h − 4.5) / 11.5)^1.25: 8 m costs about a quarter, 11 m half, 14 m four fifths |
+| 16 m and more, or the void | death |
+
+A roll pressed just before the ground takes a third of the harm away and keeps his speed. Water deeper than a metre halves it. Attack in the air is a plunge: it strikes with the height behind it, and landing on a body spares half of his own harm. Walking slowly he stops at a brink and looks down; running or rolling he goes over. Falling to his death leaves his nacre at the brink. Creatures obey the same law: they can be shoved, hauled, thrown and frightened over, some follow a player down by choice, and none walk off by accident.
+
+## Ways up and down
+
+Ramps and stairs (up to 40°), ladders (climb, slide, kick down from above to open a shortcut), lifts on chains, hooks to swing or haul from (`c.hook`), broken masts and ribs as beams, and drops, which only go one way. The main road can always be walked without harm. Whatever can be dropped into has a way out.
+
+## Saying it (room API)
+
+```js
+c.deck([[x, z, y, w], …], { kind, rail, thick, posts, name })   // a strip along a line: bridges, galleries, stairs (the line may climb)
+c.slab(x, z, r | [w, d], y, { kind, yaw, rail, hole })          // a landing, a storey, a roof
+c.stairs(a, b, w, o)   c.ladder(x, z, yaw, y0, y1, { up: false })   c.lift(x, z, y0, y1, o)
+c.brink(…)   c.rail(…)   // open or close an edge of land or deck
+```
+
+`kind` is what it is made of: `plank`, `hull`, `stone`, `rope`, `root`, `iron`, `bone`. The builder (`src/gen/works.js`) makes the geometry from it: beams, posts down to the land, planks with gaps, rails, ropes that sag, all different every time, in the region's materials. No model files.
+
+## Budgets
+
+For a phone, with everything of a place in sight: 150,000 triangles in the main pass and 120 draw calls, decks included. Decks of one node are at most a few draw calls. Far decks are simple boxes.
