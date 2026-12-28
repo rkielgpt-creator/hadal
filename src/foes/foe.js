@@ -87,7 +87,7 @@ class Foe {
       g = World.height(x, z, y);
     let a = this.airs;
     if (!a) {
-      if (y - g < 0.95) return void (this.pos[1] = damp(y, g, 10, dt));
+      if (y - g < 0.95) return void (this.pos[1] = damp(y, g, g - y > 0.1 ? 24 : 10, dt)); // a leap up a slope does not take it through the slope
       a = this.airs = { v: 0, top: y, leap: false };
       if (this.losesFloor()) return;
     }

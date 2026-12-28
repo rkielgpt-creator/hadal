@@ -1,6 +1,6 @@
 // MIN=20 REGION=kelp CLUMSY=0.5 SKILL=0.6 node tools/dry.mjs tests/roam.js --seed 7
 // Somebody plays for so many minutes on a phone-sized screen with real sticks and buttons (tests/kit/hands.js), and somebody else watches (tests/kit/watch.js).
-// REGION: where he starts (nothing: the opening as it is; shoal: beyond it). GOD=1: he is given his life back. It prints what cannot be, the most frequent first.
+// AT=lair|toll: what he does there. REGION: where he starts (nothing: the opening as it is; shoal: beyond it). GOD=1: he is given his life back. It prints what cannot be, the most frequent first.
 const MIN = +(ENV.MIN || 10), SEED = +(ENV.WORLD || ENV.SEED || 112), size = (ENV.SIZE || '393x852').split('x').map(Number);
 [document.documentElement.cw, document.documentElement.ch] = size;
 await boot(); Work.ms = 100; Input.device('touch'); G.pause = async () => {};
@@ -9,6 +9,9 @@ const H = eval(await (await fetch('tests/kit/hands.js')).text())({ skill: +(ENV.
 W.loud = 1; const log = [], told = new Set(); H.onStuck = (at, to) => W.say('gets stuck on a clear way', World.node?.tpl || G.region, 'at ' + at.map(v => v.toFixed(2)) + ' to ' + (to || []).map(v => (+v).toFixed(1)) + ' walk ' + World.walk(at[0], at[2], at[1]).toFixed(2) + ' speed ' + G.player.sp.toFixed(1) + ' solids ' + World.blockers(at[0], at[2], 1).filter(q => hypot(q[0] - at[0], q[1] - at[2]) < q[2] + 0.6).map(q => q.slice(0, 3).map(v => v.toFixed(1)) + (q.top ? '^' + q.top.toFixed(1) : '')).join(' ') + ' foes ' + G.foes.filter(f => dist2(f.pos, at) < 3).map(f => f.kindName + ':' + f.state + '@' + dist2(f.pos, at).toFixed(1)).join(' ') + ' next ' + (H.path || []).slice(0, 4).map(q => q[0] + ',' + q[2]).join(' '));
 UI.start(true, 0, SEED);
 if (ENV.REGION) { step(520); await App.follow; if (ENV.REGION === 'shoal') { G.kindle(G.beacons.find(b => b.id === 'shoal.first')); await G.followCurrent(); } else await G.travel(ENV.REGION, { land: true, seed: SEED }); await App.follow; }
+// AT=lair: before the keeper of the region. AT=toll: ringing the bell at the landing
+if (ENV.AT === 'lair') { const r = World.realm; for (let i = 0; r.front() && i < 100; i++) r.decide(...r.front()); const n = r.nodes.find(n => n.kind === 'lair'), at = { p: [n.x - sin(n.yaw) * n.r * 0.8, n.y, n.z - cos(n.yaw) * n.r * 0.8], yaw: n.yaw }; await World.settle(at.p, false); G.put(at); step(2); await Promise.all(G.queue.filter(s => s.o.keeper).map(s => s.ready)); step(14); }
+const toll = () => { const b = G.beacons.find(b => b.on && b.node != null); if (b && Toll.can(b) && !Toll.on && !G.player.dead && G.mode === 'play' && !G.cut && !Layer.top) { G.put(G.placeOf(b.id)); step(5); Toll.start(b); } };
 const rooms = new Set(), deaths = G.deaths; let quiet = 0, paused = 0;
 for (const e of ['kill', 'death', 'room', 'region', 'kindle', 'rest', 'hurt', 'boss', 'sever', 'riposte']) Bus.on(e, () => (H.did['* ' + e] = (H.did['* ' + e] || 0) + 1));
 Bus.on('room', e => e.node && rooms.add(G.region + ' ' + e.node.tpl)); const t0 = Date.now();
@@ -19,6 +22,7 @@ for (let i = 0; i < MIN * 3600; i++) {
   H.frame(); if (ENV.GOD && G.player.hp < 40 && !G.player.dead) G.player.hp = G.player.maxHp;
   if (!App.paused) step(1); if (App.paused && !Layer.top && (paused = (paused || 0) + 1) > 90) { W.say('paused with nothing open', G.region); App.paused = false; paused = 0; }
   if (i % 20 === 0) await wait(0); if (i % 600 === 0) { await App.follow; await Promise.all([...World.jobs.values()].map(j => j.catch(() => {}))); }
+  if (ENV.AT === 'toll' && i % 600 === 60) toll();
   if (G.mode === 'title' || G.mode === 'end') { quiet++; if (quiet > 600) { quiet = 0; UI.start(true, 0, SEED + i); } }
 }
 return [`${MIN} min in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${rooms.size} kinds of room, ${G.deaths - deaths} deaths, ${H.stuck} times stuck, ${G.region}/${G.mode}`, JSON.stringify(H.did), 'sizes ' + JSON.stringify(W.grew.filter((_, i, a) => i === 0 || i === a.length - 1 || i === a.length >> 1)), W.report(+(ENV.MOST || 70))].join('\n');

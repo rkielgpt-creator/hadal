@@ -47,7 +47,12 @@ Object.assign(Player.prototype, {
     // against a wall he does not go on running: his legs slow down to what he really gets on, and along it he keeps his pace
     if (this.state === 'move' && dt > 1e-4) {
       const rx = (nx - at[0]) / dt, rz = (nz - at[2]) / dt, v = this.v;
-      if (hypot(rx, rz) < hypot(v[0], v[1]) * 0.75) (v[0] = damp(v[0], rx, 16, dt)), (v[1] = damp(v[1], rz, 16, dt));
+      this.against = hypot(rx, rz) < hypot(v[0], v[1]) * 0.75 ? min(1, (this.against || 0) + dt * 1.6) : 0;
+      if (this.against) {
+        const k = 3 + 22 * this.against * this.against; // not at once: whatever hangs from him would fly up
+        v[0] = damp(v[0], rx, k, dt);
+        v[1] = damp(v[1], rz, k, dt);
+      }
     }
     if (this.cast.flying) return void (this.floor = null);
     const g = World.height(nx, nz, this.pos[1]),
