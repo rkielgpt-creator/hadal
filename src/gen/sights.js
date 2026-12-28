@@ -4,10 +4,18 @@ const GIANT = { apart: 14, rim: 9, from: 5, to: 8 }; // metres between two of th
 Object.assign(Form.prototype, {
   // tall things: {e: entry of the region's kit, x, z, y, s, yaw, lean, roll}. They stand where they are seen, on crests and at brinks, and out of everybody's way
   tall(W) {
-    const want = (this.M.def.wilds || {}).giants, K = want && KIT.of(this.M.id), out = [];
+    const wilds = this.M.def.wilds || {}, want = wilds.giants, K = want && KIT.of(this.M.id), out = [];
     if (!want) return out;
+    // what the plan itself has set down: { m, at: [x, z] in the form's space, y or none for the land there, s, yaw, lean, roll, sink, air }
+    for (const b of this.bones || []) {
+      const e = K.all[b.m], [x, z] = this.world(...b.at), y = b.y === undefined ? W.land(x, z) - (b.sink || 0) : b.y;
+      if (!e || (!b.hold && (y < -0.6 || this.ways.concat(W.P.passes).some(l => l.d(x, z) < l.w + min(e.r, 2) * b.s + 0.7) || this.places.some(p => p.r && hypot(p.x - x, p.z - z) < p.r + 1)))) continue;
+      out.push({ e, x: cm(x), z: cm(z), y: cm(y), s: b.s, yaw: wrapA(b.yaw + this.yaw), lean: b.lean || 0, roll: b.roll || 0, k: 99, air: b.air });
+    }
+    const own = out.length;
     const kinds = [], had = new Set();
     for (const r in K.role) for (const e of K.role[r]) if (want[e.m] && !had.has(e.m)) had.add(e.m), kinds.push(e);
+    for (const m in K.all) if (want[m] && !had.has(m)) had.add(m), kinds.push(K.all[m]);
     if (!kinds.length) return out;
     if (!this.edge) this.edge = Lay.poly(this.L, this.L.cells[this.cell]);
     const R0 = this.R.fork(9100), n = R0.int(GIANT.from, GIANT.to), tracks = this.ways.concat(W.P.passes), cand = [];
@@ -30,7 +38,7 @@ Object.assign(Form.prototype, {
       return y;
     };
     for (let k = 0; k < 70; k++) {
-      const a = R0.rnd(TAU), d = sqrt(R0.next()) * 54, e = R0.weigh(kinds, e => want[e.m]), s = R0.rnd(1.15, 1.6), x = this.X + sin(a) * d, z = this.Z + cos(a) * d, r = min(e.r, 2) * s, y = room(x, z, r);
+      const a = R0.rnd(TAU), d = sqrt(R0.next()) * 54, e = R0.weigh(kinds, e => want[e.m]), s = R0.rnd(...((wilds.scale || {})[e.m] || [1.15, 1.6])), x = this.X + sin(a) * d, z = this.Z + cos(a) * d, r = min(e.r, 2) * s, y = room(x, z, r);
       if (y !== y) continue;
       // where the land falls away beside it one sees it from below
       let brink = 0;
@@ -39,7 +47,7 @@ Object.assign(Form.prototype, {
     }
     cand.sort((a, b) => b.k - a.k);
     for (const c of cand) {
-      if (out.length >= n) break;
+      if (out.length >= n + own) break;
       if (out.some(q => hypot(q.x - c.x, q.z - c.z) < GIANT.apart)) continue;
       c.y = cm(c.y - 0.12 * c.s);
       out.push(c);

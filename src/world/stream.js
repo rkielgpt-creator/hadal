@@ -241,10 +241,11 @@ Object.assign(World, {
     try {
       if (n && n.kind !== 'base') await this.build(n.id, born);
       if (run !== this.run) return;
-      for (const m of this.wanted(p, 26)) {
-        await this.build(m.id, born);
-        if (run !== this.run) return;
-      }
+      // whoever arrives on a height sees far at once, so more of it has to stand
+      const far = this.realm.v === 2 ? 26 + 40 * this.aloft(p) : 26;
+      if (this.realm.v === 2) this.towers(p);
+      await Promise.all(this.wanted(p, far).map(m => this.build(m.id, born)));
+      if (run !== this.run) return;
       this.gather(p);
       if (!this.live.size && this.h && !this.winAt) return; // the hand-made level brings its own windows
       R.revealFloor(p);

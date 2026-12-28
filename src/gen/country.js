@@ -22,6 +22,8 @@ class Country {
     if (b) {
       const o = Realm.prototype.door({ ...b.door });
       this.lay.start = { x: o.ex - o.ux * 2, z: o.ez - o.uz * 2, y: o.y, yaw: o.yaw, w: o.w };
+      // ground made by hand comes before the first form. It is a node like any other, but nothing of it is ever built or changed
+      Realm.prototype.add.call(this, { tpl: '', kind: 'base', seed: 1, x: b.x, z: b.z, yaw: 0, r: b.r, y: 0, slot: -1, from: -1, fd: 0, way: null, hull: b.hull, far: [], doors: [Realm.prototype.door({ ...b.door, main: true })] });
     }
     this.terra = new Terra(this.lay, this);
     if (saved && saved.forms) this.adopt(saved);
@@ -108,6 +110,9 @@ class Country {
     if (!F.shared) this.share(F);
     F.places.forEach(p => this.node(F, p));
     this.horizon(F);
+    // the road out of the ground made by hand
+    const base = this.nodes[0], gate = base.kind === 'base' && F.ports.find(p => !p.tie), way = gate && gate.doors[0], next = way && (way.a === gate ? way.b : way.a);
+    if (next && next.id !== undefined) (base.doors[0].to = next.id), (this.nodes[next.id].from = 0);
     // roads between places know both their ends, and roads over borders whoever is there already
     for (const p of F.ports) {
       const G = p.to >= 0 && this.at_[p.to], q = G && G.ports.find(q => q.tie === p.tie), t = this.lay.ties.indexOf(p.tie);
@@ -212,7 +217,8 @@ class Country {
   door(p, l, yaw, e) {
     const o = Realm.prototype.door({ yaw, x: p.x + sin(yaw) * p.r, z: p.z + cos(yaw) * p.r, w: l.w, y: p.y, len: 5 });
     o.to = e.id === undefined ? -1 : e.id;
-    if (e.port) o.tie = this.lay.ties.indexOf(e.tie);
+    if (e.port && e.tie) o.tie = this.lay.ties.indexOf(e.tie);
+    else if (e.port) o.to = 0; // back to the ground made by hand
     return o;
   }
 

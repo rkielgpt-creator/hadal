@@ -68,9 +68,10 @@ Object.assign(G, {
   atmos(dt) {
     const l = this.air,
       base = (Regions.defs[this.region] || {}).look || {},
-      room = (World.node && Rooms.defs[World.node.tpl] && Rooms.defs[World.node.tpl].look) || {};
-    for (const k in LOOK) l[k] = room[k] !== undefined ? room[k] : base[k] !== undefined ? base[k] : LOOK[k];
-    l.airC = room.airC || base.airC || null;
+      room = (World.node && Rooms.defs[World.node.tpl] && Rooms.defs[World.node.tpl].look) || {},
+      wide = (this.wide() && base.wide) || {}; // where a region begins with ground made by hand, open country has a light of its own
+    for (const k in LOOK) l[k] = room[k] !== undefined ? room[k] : wide[k] !== undefined ? wide[k] : base[k] !== undefined ? base[k] : LOOK[k];
+    l.airC = room.airC || wide.airC || base.airC || null;
     if (this.script.mood) this.script.mood(l, dt);
     Dark.air(l);
     this.lofty(l);
@@ -92,8 +93,9 @@ Object.assign(G, {
   },
   // The water thins with height. Low ground is close and murky, and whoever climbs sees the country open: black shapes, lamps along the roads, the mist lying in the
   // hollows below. look.high: what is left of the fog up there; Country only, where there is something to see
+  wide: () => !!World.realm && World.realm.v === 2 && !(World.node && World.node.kind === 'base'),
   lofty(l) {
-    const high = !!World.realm && World.realm.v === 2, up = high ? World.aloft(this.player.pos) : 0, look = (Regions.defs[this.region] || {}).look || {};
+    const high = this.wide(), up = high ? World.aloft(this.player.pos) : 0, look = (Regions.defs[this.region] || {}).look || {};
     this.up = up;
     // the haze at the horizon stays as bright as it was: before it things far off are black
     l.mist = [l.mist[0] * (high ? lerp(1.06, look.high || 0.42, up) : 1), l.mist[1] * (1 - 0.5 * up), l.mist[2], up];
