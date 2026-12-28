@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.7, fine: 1.15, half: 0.42, lean: 0.45, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 0.88, land: 0.66, fine: 1.15, half: 0.42, lean: 0.45, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, head: 2.15 }; // how steep one can walk on what was built and on bare ground (less than the engine allows, for the ground is rougher than its plan), the same where squares are smaller, for half a metre, for as far as a body reaches, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade, and how low a floor may hang over one's head
 class Survey {
   // q: how far apart its squares lie. A metre will do for the worker; tests look twice as closely
   constructor(F, q = 1) {
@@ -20,6 +20,8 @@ class Survey {
       next.push(-1);
     }
     this.cellOf = [];
+    this.runs = [];
+    this.deckOf = [];
     for (const q of F.decks) this.lay(q.o);
     this.heads();
     this.links();
@@ -31,13 +33,17 @@ class Survey {
   }
   // a floor over the squares it covers
   lay(o) {
-    const st = 0.45 * this.q, seen = new Set(), low = !!o.steps, put = (x, z, y) => {
+    const st = 0.45 * this.q, seen = new Set(), low = !!o.steps, me = (this.decks = (this.decks || 0) + 1);
+    let dir = null; // which way it runs, if it is a way
+    const put = (x, z, y) => {
       const c = this.cell(x, z);
       if (c < 0 || seen.has(c)) return;
       seen.add(c);
       this.next.push(this.next[c]);
       this.next[c] = this.y.length;
       this.cellOf.push(c);
+      this.runs.push(dir);
+      this.deckOf.push(me);
       if (low) this.stair = (this.stair || new Set()).add(this.y.length);
       this.y.push(y);
     };
@@ -48,6 +54,7 @@ class Survey {
     if (o.t === 'strip')
       for (let i = 1; i < o.p.length; i++) {
         const a = o.p[i - 1], b = o.p[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l;
+        dir = [u, v];
         for (let s = 0; s <= l; s += st) for (let t = -a[3]; t <= a[3]; t += st) put(a[0] + u * s + v * t, a[1] + v * s - u * t, a[2] + ((b[2] - a[2]) * s) / l - (sag ? 4 * sag * (run + s) * (1 - (run + s) / L) : 0));
         run += l;
       }
@@ -69,7 +76,7 @@ class Survey {
       l.sort((a, b) => this.y[a] - this.y[b]);
       for (let i = 1; i < l.length; i++) {
         const d = this.y[l[i]] - this.y[l[i - 1]];
-        if (d > 0.5 && d < SV.head) this.y[l[i - 1]] = NaN;
+        if (d > 0.06 && d < SV.head) this.y[l[i - 1]] = NaN;
       }
     }
   }
@@ -105,10 +112,14 @@ class Survey {
           if (u < 0 || v < 0 || u >= w || v >= d) break;
           const q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
           if (q < 0) break;
+          if (g === 1 && !s && n < N && q < N && y[q] > h + SV.land * (a && b ? 1.414 : 1)) break; // bare ground is rougher than its plan
           at = q;
           if (s === 0 && y[q] >= h - up) {
+            // up on to a stair one comes by its foot. From the side its flank is in the way
+            const run = g === 1 && y[q] > h + 0.5 && q >= N && (n < N || this.deckOf[q - N] !== this.deckOf[n - N]) ? this.runs[q - N] : null;
+            if (run && abs(a * run[0] + b * run[1]) < (a && b ? 1.06 : 0.75)) at = -1;
             // half way there may be a step that a metre does not show: up it one cannot go, and down it is a fall
-            if (g === 1 && abs(y[q] - h) > 0.48 && n < N && q < N) {
+            else if (g === 1 && abs(y[q] - h) > 0.48 && n < N && q < N) {
               const m = this.P.land(this.x0 + i + a / 2, this.z0 + j + b / 2), lim = SV.half * (a && b ? 1.35 : 1), r = max(abs(m - h), abs(y[q] - m));
               if (r > lim || (y[q] > h && !(this.climbs(n) && this.climbs(q)))) {
                 if (y[q] > h) at = -1;

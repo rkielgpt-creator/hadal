@@ -1,6 +1,7 @@
 // ───────────────────────── creatures on the stage: standing them up, keeping them going, taking them away ─────────────────────────
 // A *spot* is where a creature belongs: { id, o, foe, dead }. It outlives the creature, so after a death the director stands a new one there.
 const FAR = 46; // metres beyond which a creature neither moves nor is drawn (keepers always do)
+const COMES = 64, GOES = 84; // so near the inhabitants of a place are made, and so far away they are let go of again: open country has more of them than there are bone rows
 const listDrop = (l, x) => {
   const i = l.indexOf(x);
   if (i >= 0) l.splice(i, 1);
@@ -20,7 +21,7 @@ Object.assign(G, {
     s.then = (a, b) => s.ready.then(a, b);
     this.spots.push(s);
     if (s.dead) s.ok(null);
-    else if (this.mode === 'away' || !this.fill(s)) this.queue.push(s);
+    else if (this.mode === 'away' || this.off(s) > COMES || !this.fill(s)) this.queue.push(s);
     return s;
   },
   // a creature or its spot, standing or still on its way
@@ -32,8 +33,39 @@ Object.assign(G, {
     listDrop(this.queue, s);
     if (s.ok) s.ok(null);
   },
+  // how far away somebody who lives in a place is. Keepers, helpers and those a script has called for are never too far
+  off(s, q) {
+    const o = s.o, p = this.player.pos;
+    if (o.node === undefined || o.guest || o.keeper || o.x === undefined) return 0;
+    return hypot((q ? q[0] : o.x) - p[0], (q ? q[2] : o.z) - p[2]) - max(0, (o.far || FAR) - FAR);
+  },
+  // (in play one a picture: to stand somebody up is work)
   serve() {
-    if (this.queue.length && this.mode !== 'away') this.queue = this.queue.filter(s => !this.fill(s));
+    if (this.mode === 'away') return;
+    if (this.queue.length) {
+      let one = false;
+      if (R.rowsFree() < 5) this.queue.sort((a, b) => this.off(a) - this.off(b));
+      this.queue = this.queue.filter(s => {
+        if (this.off(s) < COMES) {
+          if (one && this.mode === 'play' && !this.moving) return true;
+          const n = this.foes.length,
+            done = this.fill(s);
+          if (this.foes.length > n) one = true;
+          return !done;
+        }
+        const d = Bestiary.get(s.id);
+        if (d && !s.sent) (s.sent = 1), Assets.want(d.packs || []); // but what they are made of may already come
+        return true;
+      });
+    }
+    // Unhurt, and knowing of nobody: such a one is the same when he is made again
+    if ((this.beat || 0) % 45 === 0)
+      for (const f of this.foes.slice()) {
+        const s = f.spot;
+        if (!s || f.keeper || f.dead || f.gone || f.roused || f === this.bossF || f === this.player.lock || f.hp < f.maxHp || min(this.off(s), this.off(s, f.pos)) < (R.rowsFree() < 5 ? FAR + 8 : GOES)) continue;
+        this.clearFoe(f);
+        this.queue.push(s);
+      }
   },
   // stands the creature up if all it needs is here; true when the spot needs no more waiting
   fill(s) {
@@ -109,7 +141,7 @@ Object.assign(G, {
       if (s.o.once && (s.dead || !all)) continue;
       if (s.foe) this.clearFoe(s.foe);
       s.dead = false;
-      if (!this.queue.includes(s) && (this.mode === 'away' || !this.fill(s))) this.queue.push(s);
+      if (!this.queue.includes(s) && (this.mode === 'away' || this.off(s) > COMES || !this.fill(s))) this.queue.push(s);
     }
     this.fell = {};
     this.token = null;

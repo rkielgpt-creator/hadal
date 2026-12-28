@@ -130,7 +130,7 @@ const Pressed = {
         const e = hyp(b[0] - x, b[2] - z);
         if (e < r * 0.72 || e > r * 1.7 || random() > 0.85) continue;
         const v = vnorm([b[0] - x, 0.35, b[2] - z]);
-        if (Wounds.sever(f, q.id, { dir: v, force: rnd(0.45, 0.9) })) off_++;
+        if (Wounds.sever(f, q.id, { dir: v, force: rnd(0.45, 0.9), soon: true })) off_++;
       }
   },
 };

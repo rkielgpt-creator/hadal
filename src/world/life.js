@@ -3,15 +3,20 @@
 const Life = {
   on: new Map(), // node id → what was put in, each with a way to take it out again
   settle(n) {
-    if (this.on.has(n.id) || !n.foes) return;
+    for (const _ of this.settling(n));
+  },
+  // the same a wish at a time, for ground that comes up while he walks (World.raise)
+  *settling(n) {
+    if (this.on.has(n.id) || !n.foes || !World.live.has(n.id)) return;
     const id = World.region + '.' + n.id,
-      out = [];
+      out = [],
+      over = () => this.on.get(n.id) !== out; // taken away again in the meantime
     this.on.set(n.id, out);
     // The authored point may be occupied by a prop, or beyond an irregular
     // shoreline. Test the actual generated collision field before placing life.
     const avoid = World.live.get(n.id).r.solids.slice();
     const clear = (p, margin, yaw) => this.clearSpot(p, avoid, margin, yaw);
-    n.beacons.forEach((q, i) => {
+    for (const [i, q] of n.beacons.entries()) {
       const key = id + '.b' + i, saved = G.lit[key];
       const p = saved?.p || clear(q.p, 1.1);
       avoid.push([p[0], p[2], 1.1]);
@@ -34,17 +39,21 @@ const Life = {
       const at = saved?.at || { p: (left.score >= right.score ? left : right).at, yaw };
       const b = G.addBeacon({ id: key, name: this.name(n), p, yaw: q.yaw, node: n.id, at });
       out.push(() => G.removeBeacon(b));
-    });
-    n.foes.forEach((q, i) => {
+      yield;
+      if (over()) return;
+    }
+    for (const [i, q] of n.foes.entries()) {
       // a keeper who is still on the way can name someone to stand in
       const who = Bestiary.defs[q.id] ? q.id : q.o.stand;
-      if (!Bestiary.defs[who]) return;
+      if (!Bestiary.defs[who]) continue;
       const p = clear(q.p, q.o.keeper ? 1.2 : 0.65);
       avoid.push([p[0], p[2], 0.65]);
       const { at, ...o } = q.o || {}, // at: the floor it was put on, which is in p already
         s = G.spawnFoe(who, { ...o, x: p[0], y: p[1], z: p[2], yaw: q.yaw, seed: gmix(n.seed, i), key: id + '.' + i, node: n.id, once: !!o.keeper });
       out.push(() => G.removeFoe(s));
-    });
+      yield;
+      if (over()) return;
+    }
     for (const q of n.curtains) {
       const c = G.addCurtain({ ...q, node: n.id });
       out.push(c.remove);
@@ -56,11 +65,13 @@ const Life = {
     }
     n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
     Logbook.place(n);
-    Ferry.place(n, out);
-    Load.place(n, out);
-    Break.place(n, out);
-    Dare.place(n, out);
-    Wild.place(n, out);
+    for (const S of [Ferry, Load, Break, Dare, Wild]) {
+      yield;
+      if (over()) return;
+      S.place(n, out);
+    }
+    yield;
+    if (over()) return;
     n.signs.forEach((q, i) => {
       const text = q.text === 'parish.pegs' ? 'Examine the low peg' : q.text === 'parish.whistle' ? 'Read the tag' : 'Read';
       const o = G.offer({ p: q.p, r: 1.9, text, run: () => Bus.emit('read', { text: q.text, node: n, i, p: q.p }) });

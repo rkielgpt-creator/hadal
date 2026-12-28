@@ -294,7 +294,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   reset() {
     this.shown = {};
     this.gone = this.rn = this.hw = this.idle = 0;
-    this.rests = null;
+    this.rests = this.had = null;
     this.clearWords();
   },
   deny() {
@@ -467,7 +467,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       on: () => G.script && G.script.stage === 0 && !G.combat && !Shoal.beyond,
       ok: () => (UI.gone = (UI.gone || 0) + G.player.sp * 0.016) > 3,
     },
-    look: { k: ['Mouse'], p: ['Right stick'], t: 'Right thumb', x: 'Look around', on: () => UI.shown.move === 2, ok: () => (G.did.look || 0) > 0.5 },
+    look: { k: ['Mouse'], p: ['Right stick'], t: 'Right thumb', x: 'Look around', most: 16, on: () => UI.shown.move === 2, ok: () => (G.did.look || 0) > 0.5 },
     atk: { k: ['Left click'], p: ['RB'], i: 'atk', x: 'Strike, up to 3 in a row', on: () => UI.foeNear(), ok: () => (G.did.atk || 0) >= 3 },
     roll: { a: ['roll'], p: ['B'], i: 'roll', x: 'Roll through its swing', on: () => UI.shown.atk === 2 && UI.foeNear(), ok: () => G.did.rolled },
     lock: { a: ['lock'], p: ['R3'], i: 'lock', x: 'Lock on', on: () => !Input.auto && UI.shown.roll === 2 && G.combat, ok: () => G.did.lock },
@@ -557,10 +557,12 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       n = this.hintNow;
     if (n) {
       this.ht += dt;
-      const h = T[n];
+      const h = T[n],
+        had = ((this.had = this.had || {})[n] = (this.had[n] || 0) + dt), // in all, however often something else was said in between
+        done = this.ht > 14 || had > (h.most || 45);
       this.idle = h.on() ? 0 : (this.idle || 0) + dt; // a foe who takes one step back does not end the lesson
-      if ((h.ok() && this.ht > 0.5) || this.ht > 14 || (this.idle > 0.9 && this.ht > 1.2)) {
-        if (h.ok() || this.ht > 14) this.shown[n] = 2;
+      if ((h.ok() && this.ht > 0.5) || done || (this.idle > 0.9 && this.ht > 1.2)) {
+        if (h.ok() || done) this.shown[n] = 2;
         this.unhint();
         this.hw = 0.45;
         (this.rests = this.rests || {})[n] = n === 'ripo' ? 0 : G.time + 4; // and it does not come straight back

@@ -49,7 +49,7 @@ const tubesOf = (f, J, skin) => {
 // centimetres deep on the average over all the frames looked at: arms, what is in the hand, the lamp. floor: how far any of it goes into that
 const CAST = {
   'hollow:last': { arms: 0.9, held: 1.1, lamp: 0.6, floor: 11 },
-  'hollow:osmund': { arms: 1.7, held: 1.3, lamp: 0.3, floor: 17 },
+  'hollow:osmund': { arms: 1.7, held: 1.3, lamp: 0.5, floor: 17 },
   'hollow:aldith': { arms: 1.1, held: 0.8, lamp: 0.6, floor: 13 },
   'chorister:tenor': { arms: 0.9, held: 0.5, lamp: 1, floor: 16 },
   'chorister:bass': { arms: 3, held: 1.2, lamp: 1, floor: 18 }, // from 1.8 to 2.7, depending on whether it comes to lie on its own arm

@@ -26,6 +26,18 @@ const up = async id => {
   return f;
 };
 const whole = v => (Array.isArray(v) || v instanceof Float32Array ? [...v].every(Number.isFinite) : true);
+// No list of a body that has lost something keeps a triangle of what is gone. The one its shadow, its mirror picture and the distance are drawn from is another than the
+// one seen close by: a limb left in it would still throw its shadow
+const left = Carve.left;
+let lists = 0;
+Carve.left = function (ix, k, gone, was) {
+  const r = left.call(this, ix, k, gone, was);
+  let kept = 0;
+  for (let i = 0; i < r[1]; i++) if (gone[r[0][i]]) kept++;
+  check(!kept, `a list of ${k / 3} triangles keeps ${kept} corners of what has come off`);
+  lists++;
+  return r;
+};
 for (const region of ['parish', 'kelp', 'vents']) {
   check(await G.travel(region, { land: true, seed: 112 }), 'travel');
   await App.follow;

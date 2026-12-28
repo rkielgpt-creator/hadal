@@ -41,11 +41,11 @@ Counted by `tests/budget.mjs` at an iPhone's size (852 by 393 points at three pi
 |---|---|---|---|---|
 | Walk, main view, triangles (thousands) | 133 to 151 | 133 | 139 | 103 to 107 |
 | Fight, main view | 165 to 188 | 119 to 146 | 121 to 159 | 129 to 153 |
-| Walk, longest picture of script (ms) | 17 to 37 | 10 to 27 | 10 to 30 | **33 to 62** |
+| Walk, longest picture of script (ms on the usual machine, three runs) | 23 to 29 | 14 to 20 | 9 to 17 | 13 to 16 |
 
 Script on the remote machine: median 2 to 5 ms walking, 3.6 to 7 fighting, 99 of 100 under 25. The machines differ by a factor of two, which is most of that spread.
 
-**Not reached.** The aim was 150,000 triangles in the main view: walks are at it, fights in the Shoal are a quarter over. The aim for script was 3 ms in the middle and 8 at worst in a fight: neither holds. New ground was to cost no picture more than 25 ms: it does in the Foundry, once in every run, where `World.choose` has the next piece of country decided all at once (`realm.light`, up to 24 tries in a row). The test does not catch that yet: it holds the 99th picture of a hundred, not the longest one.
+**Not reached.** The aim was 150,000 triangles in the main view: walks are at it, fights in the Shoal are a quarter over. The aim for script was 3 ms in the middle and 8 at worst in a fight: neither holds. New ground was to cost no picture more than 25 ms: eleven of twelve walks kept to it, one in the Shoal came to 29. (The Foundry had one of 33 to 62 in every run while the next piece of open country was decided all at once; it is now planned a little at a time.)
 
 Where one picture of a fight in the Shoal goes:
 
@@ -66,7 +66,7 @@ Where one picture of a fight in the Shoal goes:
 
 ### What keeps it so
 
-- `far -t 14 "python3 tools/manifest.py; node tests/budget.mjs"` fails when a mean or a worst picture goes over `tests/budget.json`. `--report` only prints, `--who` names the models, source lines and passes behind every number, `--spikes` takes the longest pictures of script apart. The limits stand above what five runs in open country came to, by some 15 parts in a hundred, for two runs of the same land differ by nearly as much; the shadow of a fight, which differs more, is held halfway to what it was before the far bodies threw it. They hold what there is; they are not the aim. Raise one only with a reason, and write it here. It was tried on a copy broken on purpose (whole bodies throwing the shadow, a question to the card in every picture, a lost line, a program built late) and named all four.
+- `far -t 14 "python3 tools/manifest.py; node tests/budget.mjs"` fails when a mean or a worst picture goes over `tests/budget.json`. `--report` only prints, `--who` names the models, source lines and passes behind every number, `--spikes` takes the longest pictures of script apart. The limits stand above what five runs in open country came to, by some 15 parts in a hundred, for two runs of the same land differ by nearly as much. They hold what there is; they are not the aim. The longest picture of a walk is held too: one that is long once is the machine, one that is long every time is the game, so a walk that had one is gone again, twice at most, and the best counts. Reckoned over machines that differ by a factor of two this will miss a spike of 30 ms now and then; one of 60 ms, planted to try it, was found in both walks. Raise one only with a reason, and write it here. It was tried on a copy broken on purpose (whole bodies throwing the shadow, a question to the card in every picture, a lost line, a program built late) and named all four.
 - **Programs are finished behind the title.** Three things are held, and only the last hangs on what a run happens to meet: every program in the source has a line in `src/core/warm_list.js`; every program in that list is there when the title is, for one that is built in its own first `draw` is passed over by the warm-up (the first use of such a one asks the card some seventy questions in one picture); and no way to draw turns up that the list does not know. After a change to programs, targets or vertex layouts run the test once with `--warm`: it lets every creature of the Bestiary come on, sets off what is rare, and writes the list. It writes nothing when a picture broke off half way, for such a run leaves states behind that the game never draws in.
 - **Models.** Every model has versions for the distance (`tools/baker/thin.mjs`, kept in `assets/thin.*`); `tools/prepare.py` names those that have none. A version comes in where it strays less than two thirds of a pixel, or as far out as its `lod` says. The main view holds itself near 145,000 triangles by letting versions come in up to twice as early (`R.spare`); a thicket goes a little further.
 - **Ground** is drawn in squares of ten metres with three levels each (`src/gen/patches.js`), and what stands behind land is left out (`src/core/ridge.js`).
@@ -74,3 +74,20 @@ Where one picture of a fight in the Shoal goes:
 - **Nothing that throws pixels away in the plain programs.** `discard` stops the card from skipping what is hidden. Whatever needs it (a tile that becomes, what stands in the eye's way, wounds) has a program of its own.
 - **Calls cross to another process.** Shared values live in one block (`src/core/shared.js`), small uniforms go out as one array per draw (`Program.flush`), layouts are made when they are first drawn with. A call that asks for an answer (`get…`, `readPixels` into memory) stands still until the card has caught up: none in a steady picture.
 - **Even pace.** With the frame rate on Automatic the game times itself behind the title and takes 60 only where that leaves room; otherwise an even 30 in a finer picture. It listens to how long the card needs (one picture in a hundred), so a phone that grows warm gets a little less detail before a picture comes late. The rate does not go back up before new ground; detail does only after a long quiet stretch in which the card says it is half idle. The title runs at 30, menus at 14, a hidden page not at all.
+
+## What it holds in memory
+
+Counted in Chrome at an iPhone's size with the phone's settings: each region visited once, one after the other, three creatures and a few seconds of fighting in each. Nothing grew over these four visits. What an hour of play does has not been looked at.
+
+| MB | Shoal | Kelp | Parish | Foundry |
+|---|---|---|---|---|
+| Pictures on the card | 213 | 219 | 193 | 182 |
+| Shapes on the card | 16 | 16 | 15 | 12 |
+| Sound, unfolded | 49 | 67 to 70 | 55 | 59 |
+| Script's own heap | 68 | 76 | 74 | 74 |
+| Raw bytes script holds | 17 | 18 | 17 | 15 |
+| Sound still folded (from the sizes of the files) | 17 | 17 | 17 | 17 |
+
+The largest pictures: the surfaces of all materials 35 MB, painted skins of creatures 38 (Foundry), marks on the floor 18, the sea's shadow 17, the hero's cape and cloth 21, the three large pictures that are added up 20.
+
+This has been measured, not brought down. Halving the painted skins once more would save some 26 MB, and was reckoned through from the meshes: a phone reads their largest level from nearer than four to seven metres, and in a fight the nearest foe stands at five in the middle and under three in one picture of ten. It would show where he looks most, so they stay.

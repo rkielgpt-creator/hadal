@@ -1,14 +1,25 @@
 {
  "name": "Hadal",
- "version": "0.10",
+ "version": "0.10.1",
  "date": "28 December 2026",
  "memo": [],
- "build": 12,
- "hash": "a1044d6bd9",
+ "build": 13,
+ "hash": "f250ff2adc",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.10",
+   "date": "28 December 2026",
+   "memo": [
+    "The Drowned Parish, the Long Kelp and the Foundry are open country now, and every new descent draws its own: gorges, hill towns, pits with galleries round their walls, long viaducts, terraces and wide free land, up to 25 metres high. Start a new descent to walk it. Descents you have begun keep the ground they know.",
+    "Bridges cross over streets, stairs wind up towers, and there are ladders to climb and kick down, lifts, and rings to swing from on your chain.",
+    "Mind the edge. One storey stings, two can cost most of your life, three will kill you. Roll as you land to save some of it, or strike as you fall. Foes can be knocked, thrown and hauled over too.",
+    "Places have names, and the chart shows them.",
+    "Lighter again on phones, above all in a fight, with fewer hitches the first time something appears."
+   ]
+  },
   {
    "version": "0.9.2",
    "date": "28 December 2026",
@@ -126,19 +137,18 @@
    ]
   }
  ],
- "size": 97753356,
- "wire": 93925182,
- "list": "1ce68504e626bca06307ba18959560418a30216a4967898b7bff4b2ae88a97f1",
+ "size": 97768911,
+ "wire": 93930591,
+ "list": "28ea0d0ec41e3003f9b63340fba2a2c6685194152431c8d6679afd9218abe50a",
  "whole": [
-  159607856,
-  "1bd785d3f814d26a3d9850a4e39ac0e82b78fbfa2c09f59b0b98a6b110810a5d",
-  113667079
+  159623003,
+  "edc9cc46e7301d9f2759a4ebada44ef137a7bf29d20a9493261f82fed0c5f879",
+  113672135
  ],
  "details": [
-  "The Drowned Parish, the Long Kelp and the Foundry are open country now, and every new descent draws its own: gorges, hill towns, pits with galleries round their walls, long viaducts, terraces and wide free land, up to 25 metres high. Start a new descent to walk it. Descents you have begun keep the ground they know.",
-  "Bridges cross over streets, stairs wind up towers, and there are ladders to climb and kick down, lifts, and rings to swing from on your chain.",
-  "Mind the edge. One storey stings, two can cost most of your life, three will kill you. Roll as you land to save some of it, or strike as you fall. Foes can be knocked, thrown and hauled over too.",
-  "Places have names, and the chart shows them.",
-  "Lighter again on phones, above all in a fight, with fewer hitches the first time something appears."
+  "The camera stays out of cliffs in the open country.",
+  "Foes on a ledge above you may jump down after you.",
+  "A limb that comes off no longer makes the picture hitch, and new ground joins in smaller steps.",
+  "Mended: a picture that stood still after coming back from a high place, bodies that flew up winding stairs, and holes in cliffs with no way out."
  ]
 }

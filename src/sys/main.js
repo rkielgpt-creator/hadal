@@ -370,6 +370,7 @@ const App = {
     const n = this.per(this.probe ? 60 : this.fps),
       goal = this.capped || (this.fps === 30 && !this.probe) ? 1 / 27 : 1 / 47;
     if (n !== this.every || goal !== this.goal) this.ft.length = 0;
+    Work.share = n * (this.ri || 1 / 60) > 0.025 ? 13 : 8;
     this.every = n;
     this.goal = goal;
   },
@@ -478,7 +479,7 @@ const App = {
     this.seen = t;
     // Half a beat of slack keeps the count right when the browser's clock wobbles. Cool with nothing to leave out means
     // the screen looked slow: if that was only the card being busy, holding to 30 by the clock shows the real beat again
-    if (raw < max(n < 2 && this.fps === 30 && !this.probe ? 0.029 : 0.0065, (n - 0.5) * this.ri)) return;
+    if (raw < max(n < 2 && this.fps === 30 && !this.probe ? 0.029 : 0.0065, (n - 0.5) * this.ri)) return void Work.turn();
     this.last = t;
     if (this.paused) {
       this.meterFrames = this.meterTime = 0;
@@ -524,15 +525,18 @@ const App = {
   frame(dt) {
     try {
       Mesh.tris = 0;
-      this.t0 = performance.now();
+      Purse.open((this.t0 = performance.now()));
       G.update(dt);
       Snd.update(dt);
       if (G.mode === 'away') return; // between regions there is nothing whole to draw, and the screen is dark
+      const moved = performance.now();
       const q = this.lv && this.qmode === 'auto' && !(this.fn++ & 3) ? this.tic() : null;
       R.render(G.focus || G.player.pos);
       if (Warm.left && Warm.left.length && !window.MANUAL) Warm.step(0);
       if (q) gl.endQuery(this.tx.TIME_ELAPSED_EXT);
       this.listen();
+      Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
+      Work.turn(this.t0);
     } catch (e) {
       if (!this.err) {
         this.err = 1;

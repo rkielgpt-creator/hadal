@@ -660,6 +660,7 @@ class TisSite {
       this.fd[k] = fd;
       this.fx[k] = fx;
     }
+    yield;
     // how high the skin stands over the wound's own plane, all round it: flaps lie on this, and nothing that hangs may pass through it
     const G = TIS_GRID,
       e = (2 * R_) / (G - 1);
@@ -694,6 +695,7 @@ class TisSite {
           this.hg[j * G + i] = b - 10; // marked, so that the next does not take it for skin
         }
     for (let i = 0; i < G * G; i++) if (this.hg[i] < -8) this.hg[i] += 10;
+    yield;
     for (let k = 0, o = 0; k < TIS_MU; k++) {
       const u = (k / (TIS_MU - 1)) * 2 - 1,
         e0 = (this.ma[k * 2] = this.edge(u, -1)),
@@ -3021,9 +3023,11 @@ const Tissue = {
     if (d) d.pw = max(d.pw, pw);
     else this.due.push({ w, pw });
   },
-  // a step of it, and more as long as there is time
+  // a step of it, and more as long as the picture has time for it. One that is full already leaves it for the next, three times running at most
   tend() {
-    const end = performance.now() + (R.q < 2 ? 1.2 : 2);
+    if (Purse.left() < 0.5 && (this.idle = (this.idle || 0) + 1) < 4) return;
+    this.idle = 0;
+    const end = performance.now() + min(R.q < 2 ? 1.2 : 2, Purse.left() * 0.7);
     do {
       if (!this.job && this.due.length) {
         let b = 0;

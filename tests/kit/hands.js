@@ -15,20 +15,21 @@
   // ───── the way on foot: a grid of half a metre, only as far as it is asked
   const open = (x, z, r = 0.44) => { if (World.walk(x, z) > -r * 0.55) return false; if (World.cliffs) { const [u, v] = World.collide(x, z, r, -1e9, 1e9, World.height(x, z), true, 1.75); if (hypot(u - x, v - z) > 0.12) return false; } for (const q of World.blockers(x, z, 1)) if (hypot(q[0] - x, q[1] - z) < q[2] + r) return false; for (const b of G.beacons) if (dist2(b.p, [x, 0, z]) < 0.8 + r) return false; return !G.curtains.some(c => c.closed && segD(x, z, c.p[0] - cos(c.yaw) * c.w, c.p[2] + sin(c.yaw) * c.w, c.p[0] + cos(c.yaw) * c.w, c.p[2] - sin(c.yaw) * c.w) < r + 0.3); };
   H.open = open;
-  // no steeper than somebody can walk (steepest, src/world/levels.js)
-  const steep = (x, z, u, v) => abs(World.height(x, z) - World.height(u, v)) > 0.05 + 1.25 * hypot(u - x, v - z);
+  // one stride from (x, z) at height y to (u, v): the game's own collision on the floor he stands on. The height he comes to; null if something stops him, or he would fall
+  const shuts = (x, z, r) => { for (const b of G.beacons) if (dist2(b.p, [x, 0, z]) < 0.8 + r) return true; return G.curtains.some(c => c.closed && segD(x, z, c.p[0] - cos(c.yaw) * c.w, c.p[2] + sin(c.yaw) * c.w, c.p[0] + cos(c.yaw) * c.w, c.p[2] - sin(c.yaw) * c.w) < r + 0.3); };
+  const pass = (H.pass = (x, z, y, u, v, r = 0.42) => { const c = World.collide(u, v, r, -1e9, 1e9, y, true, 1.75); if (hypot(c[0] - u, c[1] - v) > 0.12) return null; const h = World.height(u, v, y), d = hypot(u - x, v - z); return h - y > max(0.5, 0.05 + 1.25 * d) || y - h > 0.6 + 1.25 * d ? null : h; });
   const way = (H.way = (a, b, far = 9000) => {
-    const C = 0.5, key = (i, j) => (i + 4096) * 8192 + j + 4096, i0 = round(a[0] / C), j0 = round(a[2] / C), i1 = round(b[0] / C), j1 = round(b[2] / C), g = new Map([[key(i0, j0), 0]]), from = new Map(), heap = [[0, i0, j0]], ok = new Map(); let best = [1e9, i0, j0], n = 0;
+    const C = 0.5, i0 = round(a[0] / C), j0 = round(a[2] / C), i1 = round(b[0] / C), j1 = round(b[2] / C), y0 = World.height(a[0], a[2], a[1]), key = (i, j, y) => ((i + 4096) * 8192 + j + 4096) * 64 + clamp(round((y - y0) / 1.3) + 32, 0, 63), s0 = [i0, j0, y0], g = new Map([[key(...s0), 0]]), from = new Map(), heap = [[0, s0]], bar = new Map(); let best = [1e9, s0], n = 0;
     const push = e => { let k = heap.push(e) - 1; while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= e[0]) break; heap[k] = heap[q]; k = q; } heap[k] = e; }, pop = () => { const t = heap[0], e = heap.pop(); if (heap.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[k] = heap[c]; k = c; } heap[k] = e; } return t; };
-    const free = (i, j) => { const k = key(i, j); let v = ok.get(k); if (v === undefined) ok.set(k, (v = open(i * C, j * C) || hypot(i - i0, j - j0) < 1.5)); return v; };
+    const shut = (i, j) => { const k = (i + 4096) * 8192 + j; let v = bar.get(k); if (v === undefined) bar.set(k, (v = shuts(i * C, j * C, 0.42) && hypot(i - i0, j - j0) >= 1.5)); return v; };
     while (heap.length && n++ < far) {
-      const [, i, j] = pop(), d = hypot(i - i1, j - j1); if (d < best[0]) best = [d, i, j]; if (d < 1.5) break; const c = g.get(key(i, j));
-      for (const [x, y, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const u = i + x, v = j + y, k = key(u, v); if (!free(u, v) || (x && y && !(free(i + x, j) && free(i, j + y)))) continue; if (steep(i * C, j * C, u * C, v * C)) continue; const q = c + w; if (q < (g.get(k) ?? 1e9)) { g.set(k, q); from.set(k, [i, j]); push([q + hypot(u - i1, v - j1), u, v]); } }
+      const [, s] = pop(), [i, j, y] = s, d = hypot(i - i1, j - j1) + (b[1] ? abs(y - b[1]) * 2 : 0); if (d < best[0]) best = [d, s]; if (d < 1.5) break; const c = g.get(key(i, j, y)), x = i ? i * C : i * C, z = j * C, close = hypot(i - i0, j - j0) < 1.5;
+      for (const [e, f, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const u = i + e, v = j + f; if (shut(u, v)) continue; let h = pass(x, z, y, u * C, v * C); if (h === null) { if (!close) continue; h = pass(x, z, y, u * C, v * C, 0.2); if (h === null || h - y > 0.3) continue; } const k = key(u, v, h), q = c + w; if (q < (g.get(k) ?? 1e9)) { g.set(k, q); from.set(k, s); push([q + hypot(u - i1, v - j1) * 1.01, [u, v, h]]); } }
     }
-    const out = []; let k = [best[1], best[2]]; while (k) { out.unshift([k[0] * C, 0, k[1] * C]); k = from.get(key(k[0], k[1])); }
+    const out = []; let k = best[1], m = 0; while (k && m++ < 4000) { out.unshift([k[0] * C, k[2], k[1] * C]); k = k === s0 ? null : from.get(key(...k)); }
     out.reached = best[0] < 2.5; return out;
   });
-  const clear = (a, b) => { const d = dist2(a, b); let x = a[0], z = a[2]; for (let t = 0.25; t < d; t += 0.25) { const u = lerp(a[0], b[0], t / d), v = lerp(a[2], b[2], t / d); if (!open(u, v, 0.4) || steep(x, z, u, v)) return false; (x = u), (z = v); } return true; };
+  const clear = (a, b) => { const d = dist2(a, b); let x = a[0], z = a[2], y = World.height(a[0], a[2], a[1]); for (let t = 0.25; t < d + 0.2; t += 0.25) { const k = min(1, t / d), u = lerp(a[0], b[0], k), v = lerp(a[2], b[2], k); if (shuts(u, v, 0.4)) return false; y = pass(x, z, y, u, v, 0.38); if (y === null) return false; (x = u), (z = v); } return !b[1] || abs(y - b[1]) < 1; };
   // towards a place, looking for the way again once in a while. true when there
   const toward = (H.toward = (to, near = 1, mag = 1) => {
     const at = p().pos; if (dist2(at, to) < near) return walk(0, 0), true;
@@ -43,7 +44,7 @@
   // ───── a fight
   const about = (m, d) => m + d * sqrt(-2 * Math.log(1 - dice())) * cos(TAU * dice());
   const fight = () => {
-    const h = p(), L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && (f.roused === undefined || f.roused || dist2(f.pos, h.pos) < 9) && dist2(f.pos, h.pos) < (f.keeper ? 40 : 13)).sort((a, b) => dist2(a.pos, h.pos) - dist2(b.pos, h.pos)), f = L[0]; if (!f) return false;
+    const h = p(); if (h.climb) return false; const L = G.foes.filter(f => !f.dead && !f.gone && !f.dormant && (!H.road || f.keeper || abs(f.pos[1] - h.pos[1]) < 2.6) && (f.roused === undefined || f.roused || dist2(f.pos, h.pos) < 9) && dist2(f.pos, h.pos) < (f.keeper ? 40 : 13)).sort((a, b) => dist2(a.pos, h.pos) - dist2(b.pos, h.pos)), f = L[0]; if (!f) return false;
     for (const o of L) { const at = o.state === 'wind' ? o.st : o.ct, hit = o.state === 'wind' ? o.dur : o.state === 'attack' && o.clip && o.clip.hit && (o.clip.hit.find(q => q[0] > o.ct) || [0])[0]; if (!hit) { o._sees = null; continue; } if (o._sees !== o.move + o.clip) { o._sees = o.move + o.clip; o._lead = dice() < skill ? max(0.02, about(0.17, 0.08)) : -1; o._way = dice(); } if (o._lead > 0 && dist2(o.pos, h.pos) < (o.tall ? 7 : 4.2) && hit - at < o._lead && at < hit) { o._lead = -1; if (o._way < 0.25) press('flare'); else { walk(yawOf(h.pos, o.pos) + (dice() < 0.5 ? 1.4 : -1.4)); press('roll'); } return true; } }
     const d = dist2(f.pos, h.pos) - f.r;
     if (h.hp < h.maxHp * 0.4 && h.flask > 0 && (d > 2.6 || dice() < 0.01) && h.state === 'move') return walk(0, 0), press('heal'), true;
@@ -78,6 +79,7 @@
     if (H.dodge > H.t) return walk(H.dodgeA), gets();
     if (!H.calm && fight()) return void gets();
     if (G.useA && G.useA !== H.usedA && dice() < 0.03) { H.usedA = G.useA; H.usedT = H.t; note('use ' + G.useA); return G.use(); } if (H.usedA && H.t - H.usedT > 25) H.usedA = null;
+    if (H.road) { const w = H.road(h); if (w) { if (w.yaw !== undefined) walk(w.yaw, w.mag || 1); else { toward(w.to, 0.5); if (H.lost) walk(yawOf(h.pos, w.to), 1); } return gets(); } }
     if (!H.goal || H.t > H.goalT) { H.goal = wander(); H.goalT = H.t + 40; }
     if (H.goal && toward(H.goal, 1.2, 1)) H.goal = null; if (H.lost && H.t > H.goalT - 32) { H.goal = null; H.lost = 0; }
     gets();
