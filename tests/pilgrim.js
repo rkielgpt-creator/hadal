@@ -29,8 +29,8 @@ const field = (V, goal, shut) => {
   return { cost, next };
 };
 // one piece of the country: its mains in order, then the way out
-const piece = () => {
-  const F = M.form(road[k]); if (!F) return null;
+const piece = (j = k) => {
+  const F = M.form(road[j]); if (!F) return null;
   const V = new Survey(F), L = F.places.filter(q => q.main !== undefined).sort((a, b) => a.main - b.main).map(q => ({ x: q.x, z: q.z, y: q.y, name: q.tpl, r: Math.min(4, (q.r || 6) * 0.5) }));
   if (F.out) L.push({ x: F.out.x, z: F.out.z, y: F.out.y, name: 'the way out', r: 3 });
   return { F, V, L, i: 0, t0: t, f: null, off: 0, ladder: new Map((V.extra || []).map(e => [e.join(), e])) };
@@ -49,9 +49,10 @@ H.road = h => {
   S.aim = null;
   let n = floorAt(S.V, h.pos, S.f);
   if (n < 0) {
-    // between two pieces: on to the gate of the next
+    // between two pieces: on to the gate of the next. Or he has fallen back into one he had left, or woke at a beacon: through that again
     const e = S.F.gate, far = hypot(e.x - h.pos[0], e.z - h.pos[2]);
-    if (++S.off === 2400) { say('off the road, far from any way to ' + g.name); S.lost = (S.lost || 0) + 1; }
+    if (++S.off % 240 === 200) for (let j = k; j >= 0; j--) { if (!M.form(road[j])) continue; const s = j === k ? S : piece(j), i = s.L.length - 1, o = s.L[i], f = field(s.V, s.V.near(o.x, o.z, o.y), shutBy(s.V)); if (floorAt(s.V, h.pos, f) < 0) continue; if (j !== k) say('is back in piece ' + j); (k = j), (S = s), (S.i = i), (S.f = f), (S.again = t + 360), (S.aim = null), (S.off = 0); return null; }
+    if (S.off === 2400) { say('off the road, far from any way to ' + g.name); S.lost = (S.lost || 0) + 1; }
     if (S.off > 2400 && S.off % 1200 < 600) return null;
     return (S.aim = { to: far > 12 ? [h.pos[0] + ((e.x - h.pos[0]) / far) * 9, 0, h.pos[2] + ((e.z - h.pos[2]) / far) * 9] : [e.x, 0, e.z], t: t + 90 });
   }
@@ -75,7 +76,7 @@ H.road = h => {
     if (i > 0 && (abs(r[2] - h.pos[1]) > 0.4 + 0.8 * far || (near > 1.5 && far < near + 0.2))) break;
     q = r; n = m;
   }
-  return (S.aim = { to: [q[0], 0, q[1]], t: t + 150 });
+  return (S.aim = { to: [q[0], q[2], q[1]], t: t + 150 });
 };
 H.onStuck = at => say('held up at ' + at.map(v => v.toFixed(2)) + ' in ' + (World.node?.tpl || '') + (World.blockers(at[0], at[2], 1).length ? ' by solids' : ''));
 Bus.on('boss', e => say('keeper ' + e.phase + ' ' + e.foe.name)); Bus.on('death', () => say('DROWNS')); Bus.on('freed', () => say('is drawn out of a hole')); Bus.on('kindle', () => say('lights a beacon'));
