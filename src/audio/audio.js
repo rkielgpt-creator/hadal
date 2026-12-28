@@ -364,9 +364,10 @@ const Snd = {
     const k = this.ix && this.ix.packs[p];
     if (!k) return Promise.resolve();
     if (this.packs[p]) return this.packs[p];
+    // after it its newer takes, and after those the third of them that a phone leaves out (tools/opus/apart.mjs)
     const first = this.fetch(p),
-      more = 'more_' + p;
-    if (this.ix.packs[more]) first.then(() => this.packs[p] === first && this.need(more));
+      next = !/^more_/.test(p) ? 'more_' + p : this.lean ? '' : p.replace('more_', 'rest_');
+    if (this.ix.packs[next]) first.then(() => this.packs[p] === first && this.need(next));
     return first;
   },
   // What is unfolded in play goes through the queue of heavy work (sys/work.js), ahead of ground and everything else: one take begins in one picture and not twenty in
@@ -394,7 +395,7 @@ const Snd = {
                   let b = yield S.decode(u.subarray(a[0], a[0] + a[1]), S.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
                   if (S.lean) b = yield S.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
                   if (!b || !S.packs[p]) return;
-                  S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^more_/, '') };
+                  S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^(more|rest)_/, '') };
                   S.opened++;
                   // let go of and wanted again before long: it stays twice as long as it did
                   if (S.now() - S.went[n] < 150) S.stay[n] = Math.min(8, 2 * (S.stay[n] || 1));
@@ -435,9 +436,10 @@ const Snd = {
     if (n) this.folded[n]();
   },
   free(p) {
-    if (!this.packs[p] || /^(more_)?(core|moments|rare)$/.test(p)) return;
+    if (!this.packs[p] || /^((more|rest)_)?(core|moments|rare)$/.test(p)) return;
     delete this.packs[p];
     this.free('more_' + p);
+    this.free('rest_' + p);
     for (const n in this.ix.packs[p].at) delete this.buf[n], delete this.folded[n];
   },
   unlock() {
@@ -640,7 +642,7 @@ const Snd = {
       else if (o.again) return null;
       else if (this.folded[n]) this.folded[n]().then(soon(0.4));
       else {
-        this.asked[w.replace(/^more_/, '')] = t;
+        this.asked[w.replace(/^(more|rest)_/, '')] = t;
         // a bell or a cry may come a little later than a blow
         this.need(w)
           .then(() => !this.buf[n] && this.folded[n] && this.folded[n]())
@@ -1418,7 +1420,7 @@ const Snd = {
       this.went[q.n] = t;
       mb -= q.mb;
     }
-    if (this.lean) for (const p in this.packs) if (/^(more_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^more_/, '')] < 60)) this.free(p);
+    if (this.lean) for (const p in this.packs) if (/^((more|rest)_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^(more|rest)_/, '')] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
     for (const n in this.cells) if (!keep.has(n) && this.cells[n].b) delete this.cells[n];
@@ -1480,7 +1482,7 @@ const Snd = {
       // most of what walks here is drowned, or empty
       want.add('in_drowned').add('in_hollow');
     }
-    for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
+    for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^(more|rest)_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(this.airOf(typeof World === 'undefined' ? null : World.node, this.pos));
     this.onRoad = 0;

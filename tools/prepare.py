@@ -155,7 +155,7 @@ sound = root / 'assets/sound'
 new = json.loads((sound / 'index.json').read_bytes())
 index = json.loads((build / 'snd/ship/index.json').read_bytes())
 for pack in list(index['packs']):
-    if pack.startswith('more_') and pack not in new['packs']:
+    if pack.startswith('rest_') or pack.startswith('more_') and pack not in new['packs']:
         del index['packs'][pack]
 for kind in ('packs', 'cells'):
     index[kind].update(new[kind])

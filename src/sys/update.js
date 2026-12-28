@@ -309,6 +309,7 @@ const Update = (() => {
     return Object.fromEntries(
       Object.entries(files).filter(([p]) => {
         if (p in pressed) return card;
+        if (p.startsWith('audio/rest_')) return !(typeof Snd !== 'undefined' && Snd.lean); // takes that a phone never opens (tools/opus/apart.mjs)
         if (p.startsWith('data/l-')) return !best; // a pack for phones; the whole one is on the list of the rich level
         if (p in rich) return best;
         return !half(p) || !(best ? half(p) in rich : card && p.replace('.half.bin', '.astc.bin') in pressed);

@@ -54,6 +54,7 @@ for d,src in (('audio',R+'/build/snd/ship'),('voice',R+'/build/voice/ship')):
     if os.path.exists(src+'/index.json'):
         os.makedirs(f'{D}/{d}',exist_ok=True)
         for f in sorted(os.listdir(src)):shutil.copy(f'{src}/{f}',f'{D}/{d}/{f}')
+if os.path.exists(D+'/audio/index.json'):subprocess.run(['node',R+'/tools/opus/apart.mjs',D+'/audio'],check=True)
 CARRY=[d for d in ('data','audio','voice') if os.path.isdir(f'{D}/{d}')]
 subprocess.run(['python3',R+'/tools/manifest.py'],check=True,stdout=subprocess.DEVNULL)
 ORDER=json.load(open(f'{R}/src/manifest.json'))['scripts']
@@ -63,6 +64,7 @@ for j in ORDER:
     s=open(f'{R}/src/{j}.js').read()
     if j=='sys/files':assert 'const SIZES = {};' in s;s=s.replace('const SIZES = {};','const SIZES = '+json.dumps(size)+';')
     open(f'{D}/js/{j}.js','w').write(s)
+subprocess.run(['node','--expose-internals',R+'/tools/plain.mjs',f'{D}/js'],check=True) # plain letters, no comments: Safari holds such a script once and not three times
 shutil.copy(f'{R}/src/ui/style.css',f'{D}/css/game.css')
 ui=open(f'{R}/src/ui/ui.js').read();m=ui[ui.index('const MARK'):ui.index('\n})();',ui.index('const MARK'))+6];mark=subprocess.run(['node','-e',m+'\nconsole.log(MARK())'],capture_output=True,text=True,check=True).stdout.strip()
 desc="Hadal is a short playable action game demo in the soulslike genre. A diver with an anchor for a sword fights eldritch sea creatures beneath an ocean that hangs overhead like a ceiling. A tutorial teaches striking, rolling, lantern parries and lock-on, then come a bell-wearing hermit crab and a two-phase boss, the Hadal Abbess. It is real-time 3D in deep teal and lantern gold, and plays with keyboard and mouse, a gamepad or twin on-screen joysticks."
