@@ -102,9 +102,20 @@
         if (free && !p.dead && !G.cine && !G.rc) { const v = m4pt(R.cam.VP, c), out = v[3] <= 0 || abs(v[0]) > 0.96 || abs(v[1]) > 0.96; if (lasts('hero', 'outside', out, 0.4, dt)) say('the hero is out of the picture', p.state, v.slice(0, 2).map(q => q.toFixed(2)) + ''); }
       }
     }
+    // ───── the game stands still, or hides itself, and nothing says why
+    const top = Layer.top, held = (k, on, secs, who, d) => { if (lasts('game', k, on, secs, G.raw || 0.016)) say(k, who, d); if (!on) long.delete('game' + k); };
+    held('a scene that does not end', play && G.cut && !G.cine && !top && !G.moving && !G.later.length, 4, 'cut', 'nothing is going on');
+    held('steered by nobody', play && !G.cut && !top && !!G.auto, 4, 'auto');
+    held('no bars and buttons', free && !top && !p.dead && UI.el.hud.classList.contains('off'), 1.5, p.state);
+    held('the dark does not lift', free && !top && !p.dead && +(UI.el.fade.style.opacity || 0) > 0.5, 3, p.state);
+    held('away for good', G.mode === 'away', 40, G.region || '');
+    held('the bar of one who is not here', play && !!UI.bf && (UI.bf !== G.bossF || UI.bf.gone || UI.bf.dead), 2, 'boss');
+    held('a keeper far away', free && !!G.bossF && !G.bossF.dead && dist2(G.bossF.pos, p.pos) > 34, 6, 'boss', G.bossF ? dist2(G.bossF.pos, p.pos).toFixed(0) + ' m' : '');
+    held('music of a fight that is over', free && !G.bossF && /^(hermit|boss2?|ebb|sisters|tamsin)$/.test(Snd.track || ''), 12, Snd.track || '');
+    held('seen through', free && !G.cine && !G.rc && (p.body.a.sheer || 0) > 0.55, 1.2, p.lock ? 'fight' : 'walk', 'sheer ' + (p.body.a.sheer || 0).toFixed(2));
     // ───── words
     const pr = G.useA || ''; if (pr !== W.prompt) { (W.flick = (W.flick || []).filter(t => G.time - t < 2)).push(G.time); if (W.flick.length > 5) say('the prompt flickers', pr || W.prompt || '', W.flick.length + ' in 2 s', W.flick.length); W.prompt = pr; }
-    const hn = UI.hintNow || ''; if (hn !== W.hint) { (W.hf = (W.hf || []).filter(t => G.time - t < 3)).push(G.time); if (W.hf.length > 5) say('the lesson flickers', hn || W.hint || '', W.hf.length + ' in 3 s'); W.hint = hn; }
+    const hn = UI.hintNow || ''; if (hn !== W.hint) { (W.hf = (W.hf || []).filter(t => G.time - t < 3)).push(G.time); if (W.hf.length > 7) say('the lesson flickers', hn || W.hint || '', W.hf.length + ' in 3 s'); W.hint = hn; }
     if (UI.notices && UI.notices.length > 4) say('notices pile up', String(UI.notices.length), UI.notices.map(n => n.title).join(', '), UI.notices.length);
     // ───── what only grows
     if (W.frames % 600 === 0) W.sizes = { spots: G.spots.length, offers: G.offers.length, later: G.later.length, foes: G.foes.length, surf: FX.surf.length, trails: FX.trails.length, flames: FX.flames.length, actors: R.actors.length, cloths: R.cloths.length, live: World.live.size, ...(typeof GLN === 'undefined' ? {} : GLN) }, (W.grew = W.grew || []).push(W.sizes);

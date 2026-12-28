@@ -279,7 +279,8 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   reset() {
     this.shown = {};
-    this.gone = this.rn = this.hw = 0;
+    this.gone = this.rn = this.hw = this.idle = 0;
+    this.rests = null;
     this.clearWords();
   },
   deny() {
@@ -543,10 +544,12 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     if (n) {
       this.ht += dt;
       const h = T[n];
-      if ((h.ok() && this.ht > 0.5) || this.ht > 14 || (!h.on() && this.ht > 1.2)) {
+      this.idle = h.on() ? 0 : (this.idle || 0) + dt; // a foe who takes one step back does not end the lesson
+      if ((h.ok() && this.ht > 0.5) || this.ht > 14 || (this.idle > 0.9 && this.ht > 1.2)) {
         if (h.ok() || this.ht > 14) this.shown[n] = 2;
         this.unhint();
         this.hw = 0.45;
+        (this.rests = this.rests || {})[n] = n === 'ripo' ? 0 : G.time + 4; // and it does not come straight back
       } else
         for (const k in T)
           if (k !== n && (T[k].pr || 0) > (h.pr || 0) && this.shown[k] !== 2 && T[k].on()) {
@@ -565,6 +568,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
         this.shown[k] = 2;
         continue;
       }
+      if (this.rests && this.rests[k] > G.time) continue;
       if (h.on() && (!b || (h.pr || 0) > (T[b].pr || 0))) b = k;
     }
     if (!b || (b === 'ripo' && (this.rn = (this.rn || 0) + 1) > 4)) return;
