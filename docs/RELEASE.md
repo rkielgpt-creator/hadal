@@ -25,6 +25,7 @@ The route planner stores its seed, mandatory stops, actual choices and unfinishe
 - Run `node tools/dry.mjs tests/toll.js --seed 112` to ring the bell in all three regions, choose gifts, stop, walk away and drown.
 - Run `node tests/sounds.mjs` after changing anything that makes a noise. It fails if a script asks for a sound that does not exist. See [Sounds](SOUND.md).
 - Run `node tools/dry.mjs tests/traits.js --seed 112` to check every trait on every ordinary creature.
+- Run `node tools/dry.mjs tests/scenes.js --seed 112` after changing a scene, a keeper or the camera: every scene is watched on both kinds of screen and skipped at four moments. See `src/core/scenes.js`.
 - Run `node tools/dry.mjs tests/sisters.js --seed 112` to play Vael and Vesper through the passing lamp, the hauled line, a flare and the last one alone.
 - Run `node tools/dry.mjs tests/whirl.js --seed 112` to whirl the anchor, and `node tools/dry.mjs tests/dares.js --seed 112` to win and lose every dare.
 - Run `node tools/dry.mjs tests/flail.js --seed 112` after changing the chain, a light creature or how bodies fall. It swings and throws every light creature of three regions, onto others, into walls and past the edge. `ONLY=kelp` runs one region.

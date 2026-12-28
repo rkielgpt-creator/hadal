@@ -14,7 +14,7 @@ Scenes.add('shoal.open', {
     s.eye({ p: t => [s0.pos[0], s0.pos[1] + 0.5 * smooth(0, 3, t), s0.pos[2] - 0.7 * smooth(0, 3, t)], l: t => vlerp(s0.look, [0.4, 11, 9], smooth(0.1, 2.3, t)), f: t => lerp(G.cam.fov, 0.9, smooth(0, 2, t)) }, { pk: 1.2, sway: 0.004 });
     s.at(0.2, () => s.tell('One night, the sea rose into the sky and stayed there.', 2.5));
     s.at(0.6, () => G.leviathan(40, 34, 0.1, 1.1, 8, 22));
-    yield 2.75;
+    yield 2.6;
     // the rope, from where it goes into the dark
     Rope.lay([[-0.34, -0.28], [-0.62, -1.3], [-0.2, -2.5], [0.42, -3.7], [0.3, -5.1], [-0.5, -6.6], [-0.9, -8.6], [-0.4, -11.5], [0.6, -16]].map(([x, d]) => { const q = z + d; return [x, World.height(x, q), q]; }));
     s.kept.push(() => Rope.lay(null));
@@ -31,9 +31,10 @@ Scenes.add('shoal.open', {
     // he lifts his head
     s.hero.do('rise', 8);
     s.eye('hero', { size: 'bust', from: -32, up: -3, in: 0.1, secs: 3, at: [-0.14, 0] });
-    yield 0.6;
-    UI.place(Regions.get('shoal').name, Regions.get('shoal').sub);
-    yield 1;
+    yield 1.15;
     s.free(1.35, 0);
+    yield 0.6; // (by then the eye is behind him: a title does not stand on a face)
+    UI.place(Regions.get('shoal').name, Regions.get('shoal').sub);
+    UI.placeTime = 2.05; // (she is waiting to speak)
   },
 });
