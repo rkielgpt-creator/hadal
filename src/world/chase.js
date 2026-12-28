@@ -240,7 +240,7 @@ const Chase = {
     const on = this.onWind(f.pos, W);
     if (on) {
       // on a winding stair: up or down it, whichever end is nearer to him
-      const [w, i] = on, both = his && his[0] === w, c = both ? [i - his[1], his[1] - i] : w.k.map(k => (F.to.get(k) || [0, 0, 1e9])[2]), up = c[1] <= c[0] ? 1 : -1, q = w.pts[clamp(i + up * 2, 0, w.pts.length - 1)];
+      const [w, i] = on, both = his && his[0] === w, c = both ? [his[1] - i, i - his[1]] : w.k.map(k => (F.to.get(k) || [0, 0, 1e9])[2]), up = c[1] <= c[0] ? 1 : -1, q = w.pts[clamp(i + up * 2, 0, w.pts.length - 1)];
       if (both && abs(i - his[1]) <= 2) return (m.way = null);
       this.asks.set(f, [w.k ? w.k[up > 0 ? 1 : 0] : -1, G.time]);
       return (m.way = min(...c) < 1e9 ? { x: q[0], y: q[1], z: q[2], drop: 0, far: 3, wind: true } : { none: true });
