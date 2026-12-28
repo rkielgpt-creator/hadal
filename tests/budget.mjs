@@ -8,6 +8,7 @@
 //   dom                    changes to the page a picture (the meters, the words)
 //   script                 ms a picture: the median, the 99th of a hundred, the worst; update + drawing. Measured here: a phone's own number comes from ?probe
 //   --warm                 writes src/core/warm_list.js: every way a program was drawn with (core/warm.js). Without it the test names those that are missing there
+//   --spikes               the longest pictures of script and what was in them (what is spread over functions that have nothing to do with it is the engine itself: garbage, compiling)
 //   --who                  adds, for every scene, which lines of the source make the calls, the uploads and the passes
 //   made                   KB of garbage a picture (Chrome only)
 import { createRequire } from 'node:module';
@@ -17,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.indexOf('--' + k), 1).length > 0,
   opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const warm = flag('warm'), who = flag('who'), wk = flag('webkit'), report = flag('report'), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
+const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const want = A.length ? A : ['shoal', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
@@ -36,18 +37,24 @@ const args = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--en
 const browser = wk ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME, args });
 let bad = 0;
 const rows = [];
+// the pages count side by side, but only one of them at a time is timed: four at once on four cores say twice what one alone would
+let clock = Promise.resolve();
+const turns = new Map();
+const mine = id => { let free; const before = clock; clock = new Promise(r => (free = r)); return before.then(() => void turns.set(id, free)); }, done = id => { turns.get(id)?.(); turns.delete(id); };
 const byRegion = {}, seen = new Set();
 for (const s of scenes) (byRegion[s.split(':')[0]] ||= []).push(s.split(':')[1]);
 await Promise.all(Object.entries(byRegion).map(async ([region, kinds]) => {
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   page.on('pageerror', e => (bad++, console.error(region, 'page error:', e.message)));
   page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
+  await page.exposeFunction('clockMine', () => mine(region));
+  await page.exposeFunction('clockDone', () => done(region));
   await page.addInitScript(() => {
     let s = 351;
     Math.random = () => { let x = (s = (s + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
-  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
+  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
   for (const c of some[0].combos) seen.add(c);
   delete some[0].combos;
   rows.push(...some);
@@ -62,6 +69,7 @@ const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draw
 const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL.map((_, i) => Math.max(...T.map(r => r[i].length)));
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
+for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
 // every way a program was drawn with, against the list that is gone through behind the title
@@ -184,6 +192,25 @@ async function BUDGET(o) {
     const js = [], up = [], dr = [];
     let made = 0, clean = 0;
     const heap = () => performance.memory ? performance.memory.usedJSHeapSize : 0;
+    let cost = null;
+    if (o.spikes && !window.WRAPPED) {
+      window.WRAPPED = 1;
+      const wrap = (x, on) => {
+        for (const k of Object.getOwnPropertyNames(x)) {
+          const d = Object.getOwnPropertyDescriptor(x, k);
+          if (!d || typeof d.value !== 'function' || !d.writable || /^(constructor|visible|hides|squares|set|use|put|bars|vis_|inView|share|mesh|has|send|draw|reach|height|walk|land|deck)$/.test(k) || /^class/.test(Function.prototype.toString.call(d.value).slice(0, 6))) continue;
+          const f = d.value, n = on + '.' + k;
+          x[k] = function (...a) { if (!window.COST) return f.apply(this, a); const t = performance.now(); try { return f.apply(this, a); } finally { const w = performance.now() - t; if (w > 0.4) window.COST.set(n, (window.COST.get(n) || 0) + w); } };
+        }
+      };
+      const T = {};
+      for (const k of 'G R FX World Wounds Spill Stains Tissue UI Story Snd Undergrowth Impact Medusa Skyline ShadowGrid PoseBounds Life Bus Voice Batches Beads Lying BloodWater'.split(' ')) try { T[k] = (0, eval)(k); } catch {}
+      for (const k in T) if (T[k]) wrap(T[k], k);
+      for (const k of 'Player Foe Hide HeroBody HeroCloth Creature Cape'.split(' ')) try { wrap((0, eval)(k).prototype, k); } catch {}
+    }
+    if (o.spikes) cost = window.COST = new Map();
+    const long = [];
+    await clockMine();
     if (window.gc) gc();
     for (let i = 0; i < N; i++) {
       hands();
@@ -192,9 +219,13 @@ async function BUDGET(o) {
       const b = performance.now();
       view();
       const c = performance.now(), h2 = heap();
+      if (cost) { if (c - a > 9 && i > 20) long.push([c - a, i, b - a, [...cost].sort((x, y) => y[1] - x[1]).filter(x => x[1] > (c - a) * 0.2).slice(0, 8).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', ')]); cost.clear(); }
       if (i > 20) { js.push(c - a); up.push(b - a); dr.push(c - b); if (h2 >= h) { made += h2 - h; clean++; } }
       if (i % 4 === 3) await rest(0);
     }
+    await clockDone();
+    window.COST = null;
+    if (o.spikes) row.long = long.sort((x, y) => y[0] - x[0]).slice(0, 14).map(l => `${l[0].toFixed(0)} ms #${l[1]} (update ${l[2].toFixed(0)}): ${l[3]}`);
     const at = (l, q) => l.slice().sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * q))];
     row.js = [at(js, 0.5), at(js, 0.99), at(js, 1)];
     row.parts = [at(up, 0.5), at(dr, 0.5)];

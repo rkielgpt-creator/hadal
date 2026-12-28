@@ -3023,7 +3023,7 @@ const Tissue = {
   },
   // a step of it, and more as long as there is time
   tend() {
-    const end = performance.now() + 2;
+    const end = performance.now() + (R.q < 2 ? 1.2 : 2);
     do {
       if (!this.job && this.due.length) {
         let b = 0;
