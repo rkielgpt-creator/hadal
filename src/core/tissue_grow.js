@@ -266,19 +266,20 @@ function tisRim(sh, o) {
       const a = ang(i / nf),
         m = ang((i - 0.5) / nf);
       if (i) for (let k = 0; k < 3; k++) c[k] += (up[k] * sin(m) - away[k] * cos(m)) * (h / nf);
-      col.push([c[0], c[1], c[2], [0, 1, 2].map(k => up[k] * cos(a) + away[k] * sin(a)), (i / nf) * h, h * (1 - i / nf)]);
+      // (numbers only: a list in the list, and V8 keeps every number in a box of its own from here on, in whatever is worked out with the same functions)
+      col.push([c[0], c[1], c[2], up[0] * cos(a) + away[0] * sin(a), up[1] * cos(a) + away[1] * sin(a), up[2] * cos(a) + away[2] * sin(a), (i / nf) * h, h * (1 - i / nf)]);
     }
     C.push(col);
   }
   const v0 = sh.nv,
     put = (j, q, s, b, e, P) => {
-      const w = (s * th * (1 - (o.thin || 0) * (q[4] / (q[4] + q[5] + 1e-6)))) / 2;
-      return sh.put(q[0] + q[3][0] * w, q[1] + q[3][1] * w, q[2] + q[3][2] * w, run[j], b, P, 1, run[j], q[4], s, e);
+      const w = (s * th * (1 - (o.thin || 0) * (q[6] / (q[6] + q[7] + 1e-6)))) / 2;
+      return sh.put(q[0] + q[3] * w, q[1] + q[4] * w, q[2] + q[5] * w, run[j], b, P, 1, run[j], q[6], s, e);
     };
-  for (const s of [1, -1]) for (let j = 0; j <= nc; j++) for (const q of C[j]) put(j, q, s, q[4], q[5], s > 0 ? o.top : o.under);
+  for (const s of [1, -1]) for (let j = 0; j <= nc; j++) for (const q of C[j]) put(j, q, s, q[6], q[7], s > 0 ? o.top : o.under);
   const m = nc >> 1,
     a0 = C[m][1],
-    flip = vdot(vcross(vsub(C[m][2], a0), vsub(C[m + 1][1], a0)), a0[3]) < 0,
+    flip = vdot(vcross(vsub(C[m][2], a0), vsub(C[m + 1][1], a0)), [a0[3], a0[4], a0[5]]) < 0,
     quad = (a, b, c, d) => (flip ? sh.quad(a, d, c, b) : sh.quad(a, b, c, d)),
     n1 = (nc + 1) * rows;
   for (let j = 0; j < nc; j++)

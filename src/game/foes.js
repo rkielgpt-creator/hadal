@@ -39,12 +39,20 @@ Object.assign(G, {
     if (o.node === undefined || o.guest || o.keeper || o.x === undefined) return 0;
     return hypot((q ? q[0] : o.x) - p[0], (q ? q[2] : o.z) - p[2]) - max(0, (o.far || FAR) - FAR);
   },
+  // (in play one a picture: to stand somebody up is work)
   serve() {
     if (this.mode === 'away') return;
     if (this.queue.length) {
+      let one = false;
       if (R.rowsFree() < 5) this.queue.sort((a, b) => this.off(a) - this.off(b));
       this.queue = this.queue.filter(s => {
-        if (this.off(s) < COMES) return !this.fill(s);
+        if (this.off(s) < COMES) {
+          if (one && this.mode === 'play' && !this.moving) return true;
+          const n = this.foes.length,
+            done = this.fill(s);
+          if (this.foes.length > n) one = true;
+          return !done;
+        }
         const d = Bestiary.get(s.id);
         if (d && !s.sent) (s.sent = 1), Assets.want(d.packs || []); // but what they are made of may already come
         return true;

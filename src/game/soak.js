@@ -489,9 +489,9 @@ for (const ev of ['region', 'title'])
       Soak.tell(this, p);
     };
   }
-  const { part } = BodyParts;
-  BodyParts.part = function (f, h, side, o) {
-    const pc = part.call(this, f, h, side, o);
+  const { parting } = BodyParts;
+  BodyParts.parting = function* (f, h, side, o) {
+    const pc = yield* parting.call(this, f, h, side, o);
     Soak.piece(h, pc);
     return pc;
   };

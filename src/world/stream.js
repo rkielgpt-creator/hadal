@@ -340,6 +340,7 @@ Object.assign(World, {
     try {
       yield* this.upload(r, statics, bufs, run);
       if (run !== this.run) return;
+      // Behind the loading page all of it at once. In play each of these is a piece of its own, and nothing of it is met before it is whole: it lies far off
       const p = this.pos || [n.x, 0, n.z];
       R.addTile({
         key, statics, floor: true,
@@ -347,9 +348,11 @@ Object.assign(World, {
         from: [p[0], p[2]],
         done: () => (Undergrowth.drop(key), release()),
       });
-      Undergrowth.add(key, r.growth, R.tiles.get(key));
       this.uploads.delete(release); // R.cutTile owns it now
       R.revealFloor(p);
+      yield;
+      if (run !== this.run) return;
+      if (R.tiles.has(key)) Undergrowth.add(key, r.growth, R.tiles.get(key));
     } finally {
       if (this.uploads.has(release)) release();
     }
@@ -360,7 +363,10 @@ Object.assign(World, {
     n.first = first;
     n.seen = 1;
     this.live.set(r.id, L);
-    this.plant(L);
+    for (const _ of this.planting(L)) {
+      yield;
+      if (run !== this.run) return;
+    }
     this.winDirty = true;
     n.world = (x, z) => {
       const a = [n.x + x * cos(n.yaw) + z * sin(n.yaw), 0, n.z - x * sin(n.yaw) + z * cos(n.yaw)];
@@ -375,22 +381,30 @@ Object.assign(World, {
     Object.assign(n, r.node);
     n.outline = r.outline;
     n.flags = n.flags || {};
+    yield;
+    if (run !== this.run) return;
     if (first) {
       Bus.emit('lit', { node: n });
       this.hook(n, 'onLit');
+      yield;
+      if (run !== this.run) return;
     }
+    yield* Life.settling(n);
+    if (run !== this.run) return;
     Bus.emit('ground', { node: n });
   },
   // walking squares, solids, flames
-  plant(L) {
+  *planting(L) {
     for (const g of L.r.grids) {
       const k = sqKey(g.tx, g.tz);
       let s = this.sq.get(k);
       if (!s) this.sq.set(k, (s = { from: new Map(), h: null, w: null, tx: g.tx, tz: g.tz }));
       s.from.set(L.n.id, g);
       this.mix(s);
+      yield;
     }
     this.raiseDecks(L);
+    yield;
     L.flames = L.r.flames;
     this.flames = this.flames.concat(L.flames);
     if (this.open) FX.flames = FX.flames.concat(L.flames); // before that the director hands them all over at once
@@ -574,7 +588,7 @@ Object.assign(World, {
     this.choose(p);
     this.haze(p);
     for (const n of this.wanted(p, this.near.load, true)) this.build(n.id);
-    for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop) this.unbuild(id);
+    for (const [id, L] of this.live) if (this.away(L.n, p) > this.near.drop && !this.jobs.has(id)) this.unbuild(id);
   },
   // ways that stay shut for now: out of the hand-made level until its keeper has fallen, and out of a lair likewise
   shut(n) {
