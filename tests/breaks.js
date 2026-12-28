@@ -73,7 +73,7 @@ const near = (t, dist) => {
         Z = m[2] + cos(a) * d;
       if (World.walk(X, Z) > 0.3) s -= 1;
       else if (d > 0.8 && World.walk(X, Z) > -0.3) s -= 0.5; // along the water's edge nobody gets there
-      s -= max(0, abs(World.height(X, Z) - t.p[1]) - 0.3) * 2; // a bank or a drop on the way
+      s -= max(0, abs(World.height(X, Z) - World.height(m[0], m[2])) - 0.3) * 2; // a bank or a drop on the way
       for (const q of World.solids) if (q.thing !== t) s -= max(0, q[2] + 0.35 - hypot(q[0] - X, q[1] - Z)) * 3;
       for (const o of Break.list) if (o !== t && dist2(o.p, [X, 0, Z]) < o.far + 0.25) s -= 0.7;
       for (const h of Hooks.list) if (hypot(h.p[0] - X, h.p[2] - Z) < 1) s -= 1;
