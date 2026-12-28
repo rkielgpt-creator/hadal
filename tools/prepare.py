@@ -188,6 +188,11 @@ if (opus / 'index.json').exists():
     if plain:
         print('Sounds that travel as MP3:', ' '.join(plain), '- far -a "ffmpeg libopus-dev" -g assets/opus python3 tools/opus/press.py')
 (build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
+# what the list does not name any more (an MP3 of the last release whose Opus lies here) would travel for nothing
+named = {q['f'] for kind in ('packs', 'cells') for q in index[kind].values()} | {'index.json'}
+for file in (build / 'snd/ship').iterdir():
+    if file.name not in named:
+        file.unlink()
 thin()
 subprocess.run(['node', str(root / 'tools/climes.mjs')], check=True)
 print('Assets ready for', v['version'], v['hash'])
