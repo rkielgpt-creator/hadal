@@ -9,21 +9,24 @@ const App = {
   qname() {
     return this.qmode === 'auto' ? 'automatic' : QUALITY[this.q].name;
   },
+  how: 'for a test', // why the level is the one it is (Settings, Show frame rate)
+  // the level a device begins with
   detect() {
     const m = matchMedia('(pointer:coarse)').matches,
       c = navigator.hardwareConcurrency || 4,
       d = gl.getExtension('WEBGL_debug_renderer_info'),
-      g = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : '';
-    if (/swiftshader|llvmpipe|software/i.test(g)) return 0;
-    const q = this.guess(g, m, c),
-      k = Governor.kept(); // …but some days ago at the most it has turned out to be too much for it, or too little
-    return k.q === undefined ? q : k.less ? min(q, k.q) : max(q, k.q);
-  },
-  guess(g, m, c) {
-    if (/Mali-[GT][3-6]|Adreno.*[1-5]\d\d|PowerVR/i.test(g)) return 0;
-    if (/Apple GPU/i.test(g) && m) return 1;
-    if (m) return 1;
-    return c >= 6 || /RTX|RX|Apple M|GTX 1[0-9]|Arc/i.test(g) ? 2 : 1;
+      g = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : '',
+      ios = /OS (\d+)_/.exec(navigator.userAgent),
+      is = (q, how) => ((this.how = how), q);
+    if (/swiftshader|llvmpipe|software/i.test(g)) return is(0, 'no graphics card');
+    // every Apple phone and tablet of the last eight years has a card for the middle level and is never sent below it, whatever anybody has measured
+    const sure = (Governor.sure = m && /Apple/i.test(g) && !(ios && +ios[1] < 17)),
+      k = Governor.kept();
+    if (k.q !== undefined && !(sure && !k.q)) return is(k.q, k.how);
+    if (sure) return is(1, min(Stage.w, Stage.h) < 700 ? 'for an Apple phone' : 'for a tablet');
+    if (/Mali-(T|G[35]\d\b)|Adreno\D*[1-5]\d\d\b|PowerVR/i.test(g)) return is(0, 'for a small card');
+    if (m) return is(1, 'for a phone');
+    return c >= 6 || /RTX|RX|Apple M|GTX 1[0-9]|Arc/i.test(g) ? is(2, 'for a computer') : is(1, 'for a small computer');
   },
   cycleQuality() {
     const o = ['auto', 0, 1, 2],
@@ -356,6 +359,7 @@ const App = {
     r = k > 5 ? r / k : a[12];
     const alike = a[21] < a[2] * 1.25;
     a.length = 0;
+    if (r > 0.036) return void (this.slack = 0); // no screen turns fewer than thirty times a second: that is a card that holds every picture up, and must not pass for one that keeps up
     if (this.ri && r > this.ri * 1.3 && !(alike && ++this.slack > 3)) return void (alike || (this.slack = 0));
     this.slack = 0;
     this.ri = this.ri && abs(r - this.ri) < this.ri * 0.08 ? this.ri + (r - this.ri) * 0.3 : r;
@@ -376,8 +380,8 @@ const App = {
     this.fps = v === 1 ? 60 : v;
     Governor.again();
   },
-  // Behind the loading page the title is drawn some dozen times on end and waited for: that is the card's true pace, which nothing tells later, when every picture
-  // waits for the screen (Governor.weigh)
+  // Behind the loading page the title is drawn some dozen times on end and waited for. A quick answer is a strong card; a slow one says nothing at all, for shaders are still
+  // being finished then, packs are unfolded and the card is asleep (Governor.weigh)
   gauge() {
     const one = new Uint8Array(4),
       go = n => {

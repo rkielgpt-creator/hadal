@@ -13,7 +13,7 @@ const MATTER = {
   flesh: { look: 0, live: 1, c: [0.4, 0.16, 0.14], T: 0.002, rag: 0.36, lip: 0.008, rough: 0.25, n: 0.9, tex: 'FLESH', s: 7, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
   cloth: { look: 1, c: [0.1, 0.09, 0.08], T: 0.003, rag: 0.75, lip: 0.004, rough: 0.95, n: 1.2, tex: 'WOOL', s: 6, soft: 1, sound: 'cutCloth', old: 'hitCloth' },
   leather: { look: 2, c: [0.3, 0.19, 0.12], T: 0.006, rag: 0.34, lip: 0.007, rough: 0.6, n: 0.8, tex: 'LEATHER', s: 6, soft: 0.8, sound: 'cutCloth', old: 'hitCloth' },
-  rope: { look: 3, c: [0.42, 0.33, 0.21], T: 0.02, rag: 0.95, lip: 0.013, rough: 0.9, n: 1.8, tex: 'ROPE', s: 7, soft: 0.8, sound: 'cutRope', old: 'hitCloth' },
+  rope: { look: 3, c: [0.62, 0.5, 0.32], T: 0.02, rag: 0.95, lip: 0.013, rough: 0.9, n: 1.8, tex: 'ROPE', s: 7, soft: 0.8, sound: 'cutRope', old: 'hitCloth' },
   wood: { look: 4, c: [0.46, 0.29, 0.15], T: 0.5, rag: 0.9, lip: 0.006, crack: 0.1, rough: 0.72, n: 1.7, tex: 'WOOD', s: 3, soft: 0.42, hard: 0.35, chips: 'splinter', sound: 'gashWood', old: 'hitWood' },
   wax: { look: 5, c: [0.8, 0.63, 0.38], T: 0.5, rag: 0.35, lip: 0.007, crack: 0.05, rough: 0.38, n: 0.7, tex: 'WAX', s: 4, soft: 0.9, chips: 'flake', sound: 'cutFlesh', old: 'hitCloth' },
   tar: { look: 6, c: [0.02, 0.016, 0.012], T: 0.03, rag: 0.2, lip: 0.012, rough: 0.12, n: 0.8, tex: 'TAR', s: 4, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
@@ -30,6 +30,7 @@ const MATTER = {
 };
 // ───── what is under the surface. fat [r,g,b, how thick], flesh [r,g,b], fibre how stringy, bone [r,g,b, how deep it lies], deep [r,g,b, from what depth],
 // glow [r,g,b] in the depth, roe how much of it, organ [r,g,b] of what lies behind the ribs.
+// own [r,g,b, how strongly it comes through the skin round a wound]: a light of its own, so that a wound reads across a dark room. beat [how unsteady 0..1, how fast, how far it reaches in m]
 // like: whose sounds it has, if it has none of its own. look: the way the shader builds it (0 meat, 1 drowned, 2 blubber, 3 jelly, 4 hollow, 5 wood, 6 rope, 7 wax, 8 marrow, 9 stone, 10 slag, 11 silt, 12 light, 13 mantle)
 const INSIDE = {
   meat: { look: 0, fat: [0.8, 0.6, 0.38, 0.0036], flesh: [0.36, 0.034, 0.028], deep: [0.17, 0.014, 0.013, 0.05], bone: [0.72, 0.66, 0.52, 0.05], organ: [0.2, 0.035, 0.04], fibre: 1, rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
@@ -133,6 +134,10 @@ const GoreTable = {
       this.put(r, 7, c[0], c[1], c[2], c[3] === undefined ? 1 : c[3]);
       this.put(r, 9, o.look || 0, sp.dry === undefined ? 40 : sp.dry, sp.hot || 0, sp.dust || 0);
       this.put(r, 10, q[0], q[1], q[2], 0);
+      const w = o.own || [0, 0, 0, 0],
+        v = o.beat || [0, 1];
+      this.put(r, 11, w[0], w[1], w[2], w[3] === undefined ? 0.6 : w[3]);
+      this.put(r, 12, v[0], v[1], v[2] || 0.012, 0);
     });
   },
   upload() {
@@ -877,6 +882,7 @@ class Hide {
     p.set('uGB', b.col[0], b.col[1], b.col[2], b.glow).set('uGC', this.bruise[0], this.bruise[1], this.bruise[2], this.inner);
   }
   draw(vao, n, lod) {
+    if (this.open !== undefined && Program.cur.u.uGV) Program.cur.set('uGV', lod ? 0 : this.open); // (from far off there are no troughs to look into)
     if (this.k) {
       // something has come off: its own list of triangles
       const l = lod && this.k2;
@@ -884,14 +890,19 @@ class Hide {
       Mesh.tris += (l ? this.k2 : this.k) / 3;
       gl.drawElements(gl.TRIANGLES, l ? this.k2 : this.k, this.mesh.itype, 0);
       if (lod > 2) return; // a shadow and the mirror do without the inside of a stump
-      for (const x of this.extra || []) {
-        gl.vertexAttrib4f(10, 0, 0, 0, 0);
-        gl.vertexAttrib4f(11, 0.24 * x.wet, 0.12, 0, 0);
-        x.mesh.draw();
-      }
+      if (this.extra) this.open_();
       return;
     }
     this.mesh.draw(lod && this.mesh.k2 ? this.vao2 : this.vao, n, lod);
+    if (!lod && this.extra && this.extra.length) this.open_();
+  }
+  // what stands open on it (wounds_gash.js) and what is left where something came off, each a small mesh of its own
+  open_() {
+    for (const x of this.extra) {
+      gl.vertexAttrib4f(10, 0, 0, 0, 0);
+      gl.vertexAttrib4f(11, 0.24 * x.wet, 0.12 * x.wet, 0, 0);
+      x.mesh.draw();
+    }
   }
   free() {
     GoreTable.free(this.line);
@@ -980,7 +991,10 @@ class Hide {
         w.br *= e;
         w.run = w.runTo = w.run * e;
         if (w.W < 0.002) w.on = false;
+        const g = w.gash;
+        if (g) Gash.drop(this, w);
         w.write();
+        if (g && this.foe) BodyParts.opens(this.foe, this, w); // smaller now, and built anew
       }
     if (k >= 1 && !this.k) {
       this.on = false;
@@ -1020,6 +1034,7 @@ class Hide {
 //   kind     a word of WOUND_KIND
 // The shader carves its hole out of these numbers and nothing else, so the same hole can be asked for here: edge(u, side, out) is a point of the open
 // rim and floor(u, out) the bottom under it, for u from -1 to 1 along the wound and side -1 or 1.
+const WIDER = [1.35, 1.3, 1.1]; // how much wider than true a cut gapes, by the Detail setting
 const WOUND_STEPS = 8;
 // how each kind is formed. end: how the width runs out towards the ends (1 a lens with points, less is blunter); wall: 1 a straight V, more a trough
 // with steep sides, less a funnel; rag: how torn the rim; teeth: holes in a row along it; ties: strands left standing across it
@@ -1075,6 +1090,8 @@ class Wound {
     this.lean = this.tilt = 0;
     this.rag = 1;
     this.hole = this.plate = 0;
+    if (this.gash) Gash.drop(this.h, this);
+    this.gash = null;
     this.spread = 0;
     this.deep.fill(1);
     this.off.fill(0);
@@ -1300,6 +1317,7 @@ class Wound {
       W = max(0.0015, this.W * g),
       { c, t, nn: n, off: o, deep: d, up: z, rim: q, g: dn } = this;
     const R_ = max(this.L, this.W) * 1.25 + 0.05 + max(this.run * 1.02, (m.crack || 0) * 1.35);
+    if (!this.on && this.gash) Gash.drop(this.h, this);
     T.put(r, k, c[0], c[1], c[2], this.on ? R_ : 0);
     T.put(r, k + 1, t[0], t[1], t[2], this.L);
     T.put(r, k + 2, n[0], n[1], n[2], W);
@@ -1616,6 +1634,7 @@ class Blow {
     this.pa = this.pb = this.ax = null;
     this.owed = 0;
     this.sever = this.cleave = null;
+    this.took = 0; // it has taken something off the body
     this.foe = foe;
     this.hide = hide;
     this.o = o;
@@ -1676,6 +1695,9 @@ class Blow {
         // the way the blade itself points, as this bone sees it: a thrust goes in along it
         const e = k * 6;
         this.ax = vnorm(h.turnBind(gHb[k], [gEdge[e + 3] - gEdge[e], gEdge[e + 4] - gEdge[e + 1], gEdge[e + 5] - gEdge[e + 2]]));
+        // through one limb and on into the next: that one takes its share of it
+        const q = this.cuts && !this.sever && this.o.tell && BodyParts.struck(this.foe, h, this.bone, t);
+        if (q && !q.dry && q !== this.o.tell.h.piece) Wounds.enough(this.foe, this.o.tell.h, this.o.tell.dmg * 0.8, q, this);
       }
       this.m++;
       this.at = gHu[k];
@@ -1840,7 +1862,8 @@ class Blow {
       w.bend = clamp(syy > 1e-12 ? sxy / syy : 0, -0.35 / w.L, 0.35 / w.L);
       // skin gapes when it is cut across the limb, and lies nearly closed when cut along it
       const along = abs(vdot(t, this.grain()));
-      w.W = clamp((0.009 + 0.4 * w.D) * lerp(1.25, 0.75, along * along) * (M.wide || (M.metal ? 0.5 : 1)), 0.004, 0.042);
+      // (on a screen as wide as a hand a true cut would be a hair)
+      w.W = clamp((0.009 + 0.4 * w.D) * lerp(1.25, 0.75, along * along) * (M.wide || (M.metal ? 0.5 : 1)) * WIDER[R.q], 0.004, 0.05);
     }
     this.trace(w, stab || nick, sx, vnorm([nx, ny, nz]), dmx);
     w.write();
@@ -1918,10 +1941,18 @@ class Blow {
     }
     const cleave = this.cleave;
     this.cleave = null;
+    if (!cleave && Hew.wants(f, h, w, o.power || 1, this.took)) {
+      this.took = 1;
+      // it is a cut like any other until the piece is out of it, and stays one if there was nothing to take
+      const v = o.v,
+        k = o.power || 1;
+      this.shut(w, f, h, o, this.pl, null, true);
+      return BodyParts.takes(f, h, w, k, v, o);
+    }
     this.shut(w, f, h, o, this.pl, cleave);
   }
   // what a wound does once it is left to itself
-  shut(w, f, h, o, pl, cleave) {
+  shut(w, f, h, o, pl, cleave, bare) {
     const M = MATTER[w.matter],
       s = h.spill;
     w.live = false;
@@ -1943,9 +1974,10 @@ class Blow {
       }
       w.write();
       if (through) this.drain(w, s, o);
-      if (typeof Tissue !== 'undefined') Tissue.wound(w, { o });
+      if (typeof Tissue !== 'undefined' && !bare) Tissue.wound(w, { o });
       Snd.parted({ hide: h, foe: f, o, pl }, w, through);
       if (o.onWound) o.onWound(w);
+      if (!bare) BodyParts.opens(f, h, w);
     };
     // (a blow has enough to do in the moment it ends)
     if (!cleave) return Soon.add(() => w.on && w.h === h && h.line >= 0 && rest());
@@ -2537,7 +2569,11 @@ const Wounds = {
       const g = this.lean ? E : e;
       this.go(b, g.a0, g.b0, g.a1, g.b1, e.dt || 1 / 60);
       b.new_ = !!E;
-      if (q) this.enough(f, h, dmg, q, b);
+      b.o.tell = { h, dmg };
+      if (q && !q.dry) this.enough(f, h, dmg, q, b);
+      if (E && !b.sever && !b.cleave) b.took = BodyParts.across(f, best, h, dmg, e, q);
+      if (b.sever || b.cleave) b.took = 1;
+      if (Worn.struck(f, best, h, dmg, q)) b.took = 1;
       if (f.dead && h.heavy && best.def.cleave && !b.sever) b.cleave = { h, p: h.p.slice(), n: this.plane.slice() };
       if (E) {
         const M = MATTER[h.matter] || MATTER.skin,
@@ -2628,12 +2664,16 @@ const Wounds = {
   },
   // did that part of it have enough?
   enough(f, h, dmg, q, b) {
-    if (this.level !== 'full' || f.lost[q.id] || Cuts.has(f, q.id)) return;
-    if (!f.dead && (q.only === 'dead' || (q.needs === 'heavy' && !h.heavy))) return;
+    if (this.gives(f, h, dmg, q)) b.sever = { def: q, h, at: b.bone };
+  },
+  gives(f, h, dmg, q) {
+    if (this.level !== 'full' || f.lost[q.id] || Cuts.has(f, q.id)) return false;
+    if (!f.dead && (q.only === 'dead' || (q.needs === 'heavy' && !h.heavy))) return false;
     const P = (f.partHp = f.partHp || {});
-    if (P[q.id] === undefined) P[q.id] = q.hp || f.maxHp / 3;
-    P[q.id] -= dmg * (h.heavy ? 1.5 : 1);
-    if (P[q.id] <= 0 || (f.dead && random() < (h.heavy ? 1 : 0.6))) b.sever = { def: q, h, at: b.bone };
+    // no two blows find it alike: half through at the first, and off at the next; or off at once
+    if (P[q.id] === undefined) P[q.id] = (q.hp || f.maxHp / 3) * rnd(0.28, 0.66);
+    P[q.id] -= dmg * (h.heavy ? 1.7 : 1);
+    return P[q.id] <= 0 || (f.dead && random() < (h.heavy ? 1 : 0.75));
   },
   // no edge: something heavy or a wave of heat has struck it
   bash(f, x, h, e, b) {
@@ -2658,7 +2698,7 @@ const Wounds = {
         }
     const w = this.pending;
     if (e && w) {
-      if (w.n++ > 12 || w.f.gone) this.pending = null;
+      if (w.n++ > 12 || w.f.gone) this.graze();
       else if (w.n > 1 || w.hold !== undefined)
         for (const x of w.f.hides || []) {
           const K = clamp(Math.ceil(vdist(e.b0, e.b1) / 0.03), 2, 24);
@@ -2671,8 +2711,34 @@ const Wounds = {
           for (const b of this.blows) b.new_ = false;
           break;
         }
-    } else if (w && !e) this.pending = null;
+    } else if (w && !e) this.graze();
     this.edge = null;
+  },
+  // It counted as a hit, and yet the edge went by without touching anything that is there: then it takes what lay nearest to it. No blow leaves a body as it was
+  graze() {
+    const w = this.pending,
+      f = w.f,
+      p = w.h.p;
+    this.pending = null;
+    if (!p || f.gone || !f.hides || this.level === 'none') return;
+    let at = null,
+      d = 0.45;
+    for (const x of f.hides)
+      for (let b = 0, a = x.an.ball; b < x.an.nb; b++) {
+        if (x.line < 0 || x.an.to[b + 1] === x.an.to[b]) continue;
+        const c = x.toWorld(b, [a[b * 4], a[b * 4 + 1], a[b * 4 + 2]], [0, 0, 0]),
+          l = vdist(c, p) - a[b * 4 + 3];
+        if (l < d) ((d = l), (at = { x, b }));
+      }
+    if (!at) return;
+    const { x, b } = at,
+      o = x.at(b),
+      B = R.bones,
+      q = x.turnBind(b, [p[0] - B[o + 3], p[1] - B[o + 7], p[2] - B[o + 11]], [0, 0, 0]),
+      u = this.open(f, b, q, { kind: 'cut', size: w.h.heavy ? 1.5 : 1.05, mesh: f.hides.indexOf(x), dir: w.h.swing || w.h.dir });
+    if (!u) return;
+    if (Hew.wants(f, x, u, w.h.heavy ? 1.6 : 1, 0)) BodyParts.takes(f, x, u, w.h.heavy ? 1.6 : 1, w.h.v || vmul(w.h.dir || [0, 0, 1], 5));
+    else BodyParts.opens(f, x, u);
   },
   sever(f, id, o = {}) {
     const H = this.ready(f),
@@ -2960,7 +3026,7 @@ const BodyParts = {
       for (let i = 0; i < n; i++) side[i] = !ids || ids.includes(I[i]) ? 1 : -1;
     }
     yield;
-    const r = yield* this.parting(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, tear: this.torn(at.h), matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
+    const r = yield* this.parting(f, h, side, { c, n: nn, mid, bone: j, sbone: sb, other, kin, tear: this.torn(at.h), hang: !q.dry && !f.dead && q.id !== 'head' && at.v && random() < (at.h && at.h.heavy ? 0.15 : 0.45), matter: q.dry ? this.stuff(h, side) : at.matter, seed: sd, v: at.v, id: q.id, life: q.life, dry: q.dry });
     if (!r) return null;
     f.lost[q.id] = true;
     if (f.onLose) f.onLose(q, at.h || {});
@@ -3040,7 +3106,7 @@ const BodyParts = {
     };
   },
   *parting(f, h, side, o) {
-    if (o.n) Carve.tidy(h, side, o.mid, o.n);
+    if (o.n && !o.bowl) Carve.tidy(h, side, o.mid, o.n);
     yield;
     const an = h.an,
       seen = (this.seen = this.seen || new Uint8Array(256)),
@@ -3053,7 +3119,7 @@ const BodyParts = {
     hit.fill(0, 0, nq + 1);
     const cnt = goneBones(an.u8, side, an.n, seen, hit);
     goneSums(hit, nq);
-    if (cnt < 20 || cnt > CARVE_MAX - 2000) return null;
+    if (cnt < (o.bowl ? 5 : 20) || cnt > CARVE_MAX - 2000) return null;
     if (o.bone !== undefined) seen[o.bone] = 1;
     // what the creature carries or wears as a mesh of its own (a weapon grown into the arm, a crown, a net) goes with the part that bore it
     const gear = [];
@@ -3062,7 +3128,7 @@ const BodyParts = {
         if (x === h || !x.act || x.act.row !== h.act.row || !x.an) continue;
         const s = new Float32Array(x.an.n);
         o.other(x, s);
-        if (o.n) Carve.tidy(x, s, o.mid, o.n);
+        if (o.n && !o.bowl) Carve.tidy(x, s, o.mid, o.n);
         const k = goneBones(x.an.u8, s, x.an.n, seen);
         if (k && k < CARVE_MAX - 2000) gear.push({ x, s });
         yield;
@@ -3083,7 +3149,7 @@ const BodyParts = {
         ...o,
         inside,
         hit,
-        takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
+        takes: o.bowl ? x => !!x.c && Hew.in(o.bowl, x.c[0], x.c[1], x.c[2]) > 0 : x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
       },
       cut = [[h, yield* Carve.steps(h, side, how)]],
       plan = how.plan;
@@ -3159,6 +3225,7 @@ const BodyParts = {
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1 },
     });
     Debris.pieces.push(pc);
+    if (o.hang && plan) this.hangs(pc, h, o, plan);
     if (o.dry) this.shed(pc);
     else if (o.n) this.bleed(f, h, o, pc, plan);
     return pc;
