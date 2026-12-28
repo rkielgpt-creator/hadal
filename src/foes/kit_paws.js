@@ -14,6 +14,9 @@ const PAW_GAITS = [
 ];
 const PAW_FLAT = [0, 0, 0],
   PAW_FREE = [0, 0];
+// the sums of one leg (legs)
+const PW_AT = [0, 0, 0], PW_P = [0, 0, 0], PW_J = [0, 0, 0], PW_D = [0, 0, 0], PW_W = [0, 0, 0], PW_BONE = [0, 0, 0], PW_POLE = [0, 0, 0],
+  PW_YAW = [0, 0, 0, 1], PW_Q = [0, 0, 0, 1], PW_Q2 = [0, 0, 0, 1];
 
 class Paws {
   // sk: a Skel. feet: the Feet that go with it. o:
@@ -30,6 +33,9 @@ class Paws {
     this.on = 0; // 0 standing, 1 on its way
     this.sink = [0, 0]; // how far a long stride pulls withers and hips down
     this.load = [0, 0, 0, 0]; // how much of the weight each leg has
+    this.shift = []; // for each leg: how its blade has slid, and how paw and toes are turned (lists of their own, for the body keeps them)
+    this.turnP = [];
+    this.turnT = [];
     feet.o.duty = [0.64, 0.64];
     feet.o.phase = PAW_GAITS[0].falls.map(x => (1 - x) % 1);
     const b = sk.b;
@@ -147,49 +153,63 @@ class Paws {
         k = clamp(hang[fore ? 0 : 1], 0, 1),
         fl = fold[fore ? 0 : 1],
         body = K.R[fore ? chest : hips],
-        yaw = qaxis(0, 1, 0, f.yaw);
+        yaw = qaxisTo(PW_YAW, 0, 1, 0, f.yaw);
       // where its toes are
-      let at = [f.p[0], f.p[1] + b[toe][1] + f.up, f.p[2]];
+      const at = vcopy(PW_AT, f.p);
+      at[1] = f.p[1] + b[toe][1] + f.up;
       if (k > 0.002) {
         const o = set ? set(i) : PAW_FLAT,
-          p = K.attach(fore ? chest : hips, [b[toe][0] + side * o[0], b[toe][1] + o[1], b[toe][2] + o[2]]);
+          p = PW_P;
+        p[0] = b[toe][0] + side * o[0];
+        p[1] = b[toe][1] + o[1];
+        p[2] = b[toe][2] + o[2];
+        K.attachTo(p, fore ? chest : hips, p);
         p[1] = max(p[1], World.height(p[0], p[2]) + 0.034);
-        at = vlerp(at, p, k);
+        vlerpTo(at, at, p, k);
       }
       // how far the body has come past them: that swings the blade, and tips the paw over its toes
-      const J = K.attach(fore ? chest : hips, b[up]),
-        d = vsub(J, at),
+      const J = K.attachTo(PW_J, fore ? chest : hips, b[up]),
+        d = vsubTo(PW_D, J, at),
         s = sin(f.yaw),
         c = cos(f.yaw);
       let lean = atan2(d[0] * s + d[2] * c, max(0.14, d[1]));
       if (k > 0.002) {
-        const q = qrot(qconj(body), d);
+        const q = qrotTo(PW_P, qconjTo(PW_Q, body), d);
         lean = lerp(lean, atan2(q[2], max(0.14, q[1])), k);
       }
       lean = clamp(lean - this.lean0[i], -1.15, 1.15);
       const ld = (this.load[i] = damp(this.load[i], f.on && k < 0.5 ? 1 - 0.6 * sat(abs(lean) * 1.6) : 0, 16, dt));
       if (blade) {
         K.bend(blade, lean * 0.52, 0, 0);
-        K.T[blade] = [0, 0.016 * (ld - 0.5), -0.012 * lean];
+        const T = this.shift[i] || (this.shift[i] = [0, 0, 0]);
+        T[0] = 0;
+        T[1] = 0.016 * (ld - 0.5);
+        T[2] = -0.012 * lean;
+        K.T[blade] = T;
         K.fk(blade, blade + 1);
       }
       K.fk(up, up + 1);
-      const stand = k > 0.002 ? qslerp(yaw, body, k) : yaw,
-        bone = vsub(b[paw], b[toe]);
+      const stand = k > 0.002 ? qslerpTo(PW_YAW, yaw, body, k) : yaw,
+        bone = vsubTo(PW_BONE, b[paw], b[toe]);
       let tip = lerp(lean * (fore ? 0.6 : 0.5) + f.pit * (f.on ? 0.8 : fore ? 1.35 : 1.05), 0, k) + fl;
       // too far for the leg: the paw stands up on its toes until it is not
       const S = K.P[up],
         r = (vdist(b[up], b[low]) + vdist(b[low], b[paw])) * 0.985;
-      let W = vadd(at, qrot(stand, qrot(qaxis(1, 0, 0, tip), bone)));
+      const W = PW_W;
+      vaddTo(W, at, qrotTo(W, stand, qrotTo(W, qaxisTo(PW_Q, 1, 0, 0, tip), bone)));
       const over = vdist(S, W) - r;
       if (over > 0) {
-        const e = vsub(S, at),
+        const e = vsubTo(PW_P, S, at),
           to = atan2(e[0] * s + e[2] * c, max(0.02, e[1])) - atan2(bone[2], bone[1]);
         tip += wrapA(to - tip) * sat(over / 0.05) * (1 - k);
-        W = vadd(at, qrot(stand, qrot(qaxis(1, 0, 0, tip), bone)));
+        vaddTo(W, at, qrotTo(W, stand, qrotTo(W, qaxisTo(PW_Q, 1, 0, 0, tip), bone)));
       }
-      const q = qmul(stand, qaxis(1, 0, 0, tip));
-      const pole = qrot(body, fore ? [side * 0.16, 0, -1] : [side * 0.2, 0.05, 1]);
+      const q = qmulTo(this.turnP[i] || (this.turnP[i] = Q()), stand, qaxisTo(PW_Q, 1, 0, 0, tip)),
+        pole = PW_POLE;
+      pole[0] = side * (fore ? 0.16 : 0.2);
+      pole[1] = fore ? 0 : 0.05;
+      pole[2] = fore ? -1 : 1;
+      qrotTo(pole, body, pole);
       pole[1] *= 1 - lie;
       K.limb(up, low, paw, W, pole);
       // lying down, elbows and hocks stay above the floor
@@ -197,7 +217,12 @@ class Paws {
       K.R[paw] = q;
       vcopy(K.P[toe], at);
       const air = max(k, f.on ? 0 : sat(f.up / 0.05));
-      K.R[toe] = qslerp(qmul(stand, qaxis(1, 0, 0, max(0, f.pit - 0.3) * 0.7)), qmul(q, qaxis(1, 0, 0, fore ? 0.4 : 0.3)), air);
+      K.R[toe] = qslerpTo(
+        this.turnT[i] || (this.turnT[i] = Q()),
+        qmulTo(PW_Q, stand, qaxisTo(PW_Q, 1, 0, 0, max(0, f.pit - 0.3) * 0.7)),
+        qmulTo(PW_Q2, q, qaxisTo(PW_Q2, 1, 0, 0, fore ? 0.4 : 0.3)),
+        air,
+      );
     }
   }
 }

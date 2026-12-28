@@ -1,4 +1,5 @@
 // ───────────────────────── lamps, air and great shadows ─────────────────────────
+const WITCHLIGHT = [0.35, 1.5, 1.65]; // of a flame in a bowl that has no colour of its own
 Object.assign(G, {
   lamps: [], // steady lights a room puts down: { p, c, r, v }. addLamp hands back { remove() }
   air: {}, // the look wanted at this moment
@@ -13,17 +14,20 @@ Object.assign(G, {
   lights(dt) {
     const p = this.player,
       b = p.body,
-      L = [];
+      L = this.L_ || (this.L_ = []);
+    L.length = 0;
     // the light that runs out over new ground leaves the lantern with a swell
     const F = R.front, sent = F && F.gold && F.dir > 0 ? smooth(0, 0.15, F.age) * exp(-2.4 * F.age) : 0,
       fl = b.lampOn * b.flick,
       k = 1 + (p.flareK || 0) * 0.9 + sent * 1.6;
-    L.push({
-      p: vadd(b.flame, [0, 0.02, 0]),
-      c: [3.0 * fl * k * 0.82, 1.42 * fl * k * 0.82, 0.48 * fl * k * 0.82],
-      r: 8.5 + (p.flareK || 0) * 1.2,
-      v: 1,
-    });
+    const own = this.own_ || (this.own_ = { p: [0, 0, 0], c: [0, 0, 0], r: 0, v: 1 });
+    vcopy(own.p, b.flame);
+    own.p[1] += 0.02;
+    own.c[0] = 3.0 * fl * k * 0.82;
+    own.c[1] = 1.42 * fl * k * 0.82;
+    own.c[2] = 0.48 * fl * k * 0.82;
+    own.r = 8.5 + (p.flareK || 0) * 1.2;
+    L.push(own);
     FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5 + sent * 1.2), c: vmul([0.62, 0.28, 0.08], fl) });
     const eye = b.rig.attach(5, [0, 1.75, 0.16]);
     if (p.lampK > 0.1) FX.glows.push({ p: eye, s: 0.09, c: vmul([0.5, 0.22, 0.05], p.lampK) });
@@ -36,7 +40,15 @@ Object.assign(G, {
     const shows = f => f.lights && !f.dormant && !f.gone && !f.far;
     for (const f of this.foes) if (f.keeper && shows(f)) f.lights(L);
     for (const q of this.beacons)
-      if (q.k > 0.01 && dist2(q.p, p.pos) < 34) L.push({ p: [q.p[0], q.p[1] + q.h, q.p[2]], c: [4.4 * q.k, 2.2 * q.k, 0.8 * q.k], r: 11, v: 1 });
+      if (q.k > 0.01 && dist2(q.p, p.pos) < 34) {
+        const l = q.lit_ || (q.lit_ = { p: [0, 0, 0], c: [0, 0, 0], r: 11, v: 1 });
+        vcopy(l.p, q.p);
+        l.p[1] += q.h;
+        l.c[0] = 4.4 * q.k;
+        l.c[1] = 2.2 * q.k;
+        l.c[2] = 0.8 * q.k;
+        L.push(l);
+      }
     for (const f of this.foes) if (!f.keeper && shows(f) && dist2(f.pos, p.pos) < 12) f.lights(L);
     Wild.lights(L);
     Dark.lights(L);
@@ -53,15 +65,16 @@ Object.assign(G, {
       ).slice(0, 2);
       this._lamp = near(this.lamps, 22).slice(0, 4);
     }
-    for (const [, l] of this._lamp) if (L.length < 8) L.push(l);
-    for (const [, f] of this._near)
-      if (L.length < 8)
-        L.push({
-          p: [f.p[0], f.p[1] + 0.25, f.p[2]],
-          c: vmul(f.col || [0.35, 1.5, 1.65], (0.62 + 0.1 * n1(this.time * 7 + f.p[2])) * Impact.flame(f.p) * R.stood(f.p)),
-          r: 5.5,
-          v: 0.8,
-        });
+    for (const q of this._lamp) if (L.length < 8) L.push(q[1]);
+    for (const q of this._near)
+      if (L.length < 8) {
+        const f = q[1],
+          l = f.lit_ || (f.lit_ = { p: [0, 0, 0], c: [0, 0, 0], r: 5.5, v: 0.8 });
+        vcopy(l.p, f.p);
+        l.p[1] += 0.25;
+        vmulTo(l.c, f.col || WITCHLIGHT, (0.62 + 0.1 * n1(this.time * 7 + f.p[2])) * Impact.flame(f.p) * R.stood(f.p));
+        L.push(l);
+      }
     R.lights = L.slice(0, 8);
   },
   // the region's look, or the room's where it differs, then what the script makes of it at this moment. The renderer walks there

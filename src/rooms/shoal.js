@@ -259,9 +259,10 @@ const Shoal = {
     });
     G.cine = {
       t: 0,
-      d: 2.9,
+      d: first ? 3.4 : 2.9,
       out: first ? 0 : 1.1, // she has been seen coming down: the eye goes straight on to him
       f: t => {
+        if (first && t > 1.15) return this.steps(t); // (shoal_arrival.js)
         const z = lerp(a[2] - 2.2, 76.5, smooth(0, 2.9, t));
         return {
           p: [lerp(1.6, 2.2, t / 3), 1.5, lerp(a[2] - 3.0, 74.2, smooth(0.2, 2.9, t))],
@@ -286,64 +287,6 @@ const Shoal = {
       return;
     }
     first ? this.intro(b) : this.begin(b, true);
-  },
-  intro(b) {
-    const p = G.player;
-    this.met = true;
-    G.did.met = 1;
-    G.cut = true;
-    UI.bars(true);
-    p.yaw = 0;
-    Snd.music('silence');
-    b.pos = [0, 0, 97];
-    b.yaw = PI;
-    b.home.x = 0;
-    G.after(0.4, () => {
-      G.leviathan(38, 104, 0.12, 1.25, 9, 20);
-    });
-    G.after(1.5, () => {
-      b.intro();
-      Snd.play('descend', {});
-      Snd.music('boss');
-      for (let i = 0; i < 5; i++) G.after(i * 0.5, () => FX.column([rnd(-1, 1), 0, 97 + rnd(-1, 1)], rnd(0.4, 1.1), 44, [0.2, 0.5, 0.56], 1.6));
-    });
-    // she comes down hard 4.9 s after this (Abbess, state 'intro')
-    G.after(7.2, () => {
-      UI.bossName('Ondrel', 'the Hadal Abbess');
-      Snd.play('abbessCry', { v: 1 });
-    });
-    G.cine = {
-      t: 0,
-      d: 10.8,
-      out: 1.4,
-      f: t => {
-        if (t < 6.4) {
-          const u = smooth(0, 6.4, t),
-            y = b.dormant ? 34 : b.y + 3.2;
-          return { p: [lerp(3.4, 1.6, u), lerp(1.1, 0.9, u), lerp(80, 86.5, u)], l: [0, clamp(y, 3.2, 24), 98], f: lerp(1.0, 0.78, u), pk: 1.35 };
-        }
-        const v = smooth(6.4, 8.0, t),
-          w = smooth(8.4, 10.8, t);
-        return {
-          p: vlerp(vlerp([1.6, 0.9, 86.5], [0.75, 3.5, 93.2], v), [-0.55, 4.05, 93.6], w),
-          l: vlerp([0, 3.6, 97], [0, 4.25, 97], v),
-          f: lerp(0.78, 0.58, v),
-          dof: v * 0.8,
-          dd: 3.7,
-          pk: 1.25,
-        };
-      },
-      skip: () => {
-        G.later = [];
-        if (b.dormant) b.intro();
-        b.ct = 7.4;
-        b.y = 0;
-        b.set('hunt');
-        UI.vis('name', 0);
-        Snd.music('boss');
-      },
-      end: () => this.begin(b, false),
-    };
   },
   begin(b, again) {
     G.cut = false;
