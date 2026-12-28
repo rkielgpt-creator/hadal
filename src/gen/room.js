@@ -446,6 +446,10 @@ class RoomCtx {
   trigger(x, z, r, fn, o = {}) {
     this.triggers.push({ x, z, r, fn, at: o.at });
   }
+  // a place that has not made up its mind between these shapes (src/game/undecided.js). yaw: the way it looks, if not to the way in
+  undecided(L, x, z, o = {}) {
+    (this.maybes = this.maybes || []).push({ L, x, z, yaw: o.yaw === undefined ? undefined : +o.yaw, at: o.at, key: o.key });
+  }
   curtain(exit) {
     this.curtains.push({ yaw: exit.yaw, x: exit.x, z: exit.z, w: exit.w, in: !!exit.in });
   }

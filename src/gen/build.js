@@ -400,6 +400,8 @@ function* buildNode(realm, id) {
     curtains: c.curtains.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw), w: f.w, in: f.in })),
     focus: c.focused ? { p: G3(c.focused.x, c.focused.z), h: c.focused.h } : null,
   };
+  // undecided places (src/game/undecided.js), only where there are any, so that records of other places stay as they were
+  if (c.maybes) out.node.maybe = c.maybes.map(f => ({ L: f.L, key: f.key, p: G3(f.x, f.z, 0, f.at), yaw: mr((f.yaw === undefined ? atan2(c.in.x - f.x, c.in.z - f.z) : f.yaw) + n.yaw) }));
   // the outline for the chart
   if (open) lat.use('room');
   out.outline = contour(lat, -0.1).map(l => l.filter((p, i) => i % 3 === 0 || i === l.length - 1).map(p => [cm(p[0]), cm(p[1])]));
