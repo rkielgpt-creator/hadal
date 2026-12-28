@@ -57,7 +57,7 @@ const Lay = {
         k = path.length,
         last = k === N - 1,
         opts = this.near(...p).filter(q => {
-          if (on.has(key(q)) || (def.base && (q[0] < 0 || (q[0] === 0 && k > 1)))) return false;
+          if (on.has(key(q)) || (def.base && q[0] < 1)) return false; // out of ground made by hand the road goes straight ahead first
           const touch = this.near(...q).filter(m => on.has(key(m)) && on.get(key(m)) !== k - 1).length;
           return last ? !touch : touch < (k > 3 ? 2 : 1);
         });

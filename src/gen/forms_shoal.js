@@ -30,7 +30,7 @@ Forms.add('leviathan', {
     const C = F.place(...at(tb + 37, s * R.rnd(0, 3)), sea, 12.5, { low: true, want: ['fight', 'fight', 'vista'] }),
       far = F.place(...at(L - 1, s * R.rnd(19, 24)), O.y, 8.5, { want: ['quiet', 'vista', 'fight'] }), tide = F.place(...D, sea, 10, { low: true, want: ['treasure', 'fight', 'quiet'] }), perch = F.place(...E, O.y + 3, 7, { set: 'perch', want: ['vista', 'treasure'] });
     F.place(...at(tb + 58, -s * R.rnd(26, 32)), sea, 6, { spot: true, low: true });
-    F.road(I, past, { main: true, w: 2.4, via: [0.22, 0.46, 0.7].map(t => line[Math.round(n * t)]) }); // along the back of the tongue
+    F.road(I, past, { main: true, w: 2.4, as: line }); // along the back of the tongue
     F.bridge(past, O, { main: true, w: 1.9, of: 'bone', rail: 0.8, posts: false, sag: 0.022, name: 'leviathan' });
     F.bridge(past, perch, { w: 1.1, of: 'rope', sag: 0.05 });
     F.road(past, C, { w: 1.8, stairs: true });

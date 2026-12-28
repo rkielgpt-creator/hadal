@@ -327,7 +327,7 @@ class Form {
       f0 = l.a.port ? 3.6 : 2, f1 = l.b.port ? 3.6 : 2; // over a border it is level
     let best = null;
     for (const shy of [0, 1]) {
-      const P = yield* this.course(l, W, A, B, T, shy);
+      const P = l.as ? this.drawn(l, A, B) : yield* this.course(l, W, A, B, T, shy);
       yield;
       const on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
       if (i < 0) parts.push(Form.profile(P, A[2], B[2], T, W, f0, f1));
@@ -361,6 +361,15 @@ class Form {
     l.pts = l.parts.length > 1 ? l.parts[0].concat(l.parts[1]) : l.parts[0];
     W.tread(l);
     if (best.m > 0.66) this.warn.push(`steep ${l.main ? 'main ' : ''}road ${best.m < 0.85 ? 'a bit' : best.m < 1.3 ? 'much' : 'far too'}: ${best.m.toFixed(2)} over ${best.len.toFixed(0)} m`);
+  }
+  // a road whose line its form has drawn itself (o.as, points in the form's own space)
+  drawn(l, A, B) {
+    const far = (p, q) => hypot(p[0] - q[0], p[1] - q[1]) > 2.5,
+      P = Form.curve([A.slice(0, 2), ...l.as.map(q => this.world(q[0], q[1])).filter(q => far(q, A) && far(q, B)), B.slice(0, 2)], 1.7);
+    P.at = [0];
+    for (let i = 1; i < P.length; i++) P.at.push(P.at[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    P.len = P.at[P.length - 1];
+    return P;
   }
   // does it run beside itself at another height, too near for both to have room?
   static knot(P, w) {
