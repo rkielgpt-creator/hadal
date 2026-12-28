@@ -106,16 +106,37 @@ Object.assign(World, {
       const f = this.height(x, z, y);
       if (f > y - LEDGE) y = f; // a body lags behind its floor on a slope
     }
+    // The shore holds whoever stands on land. In the air (over is 2), or just off a deck, there is none
+    const shore = () => {
+      const g = this.land(x, z), q = c && this.plateAt(x, z, y);
+      if (!(q && PH > g) && !(over && y > g + 1.2 && (over === 2 || this.beside(c, x, z, y)))) [x, z] = this.ashore(x, z, r);
+    };
+    let left = this.gentle || 0.3; // how far steep land may move it this time: it slides off, it is not flung
     for (let k = 0; k < 3; k++) {
       const x1 = x, z1 = z;
       if (c) [x, z] = this.fend(c, x, z, r, y, H);
       if (!over && c) [x, z] = this.brinks(c, x, z, clamp(r * 0.5, 0.12, 0.42), y);
-      const g = this.land(x, z), q = c && this.plateAt(x, z, y);
-      if (!(q && PH > g) && !(over && y > g + 1.2)) [x, z] = this.ashore(x, z, r);
-      [x, z] = this.cliffs(x, z, r, y, over);
+      shore();
+      const u = x, v = z;
+      if (left > 1e-3) [x, z] = this.cliffs(x, z, r, y, over, left);
+      left -= hypot(x - u, z - v);
       if (abs(x - x1) + abs(z - z1) < 1e-4) break;
     }
-    return x === x0 && z === z0 ? [x0, z0] : [x, z];
+    // between a steep bank and the water, the water has the last word
+    if (x !== x0 || z !== z0) shore();
+    return [x, z];
+  },
+  // has it only just left a deck of its own height?
+  beside(c, x, z, y) {
+    if (c)
+      for (const q of c.plates) {
+        const b = q.b, m = 0.7;
+        if (x < b[0] - m || z < b[1] - m || x > b[2] + m || z > b[3] + m || abs(q.g[0] + q.g[1] * x + q.g[2] * z - y) > LEDGE + 0.3) continue;
+        let d = -9;
+        for (let i = 0; i < q.e.length; i += 4) d = max(d, q.e[i] * x + q.e[i + 1] * z - q.e[i + 2]);
+        if (d < m) return true;
+      }
+    return false;
   },
   // walls and rails, and the flanks of decks one can neither step on nor pass under
   fend(c, x, z, r, y, H) {
@@ -159,11 +180,12 @@ Object.assign(World, {
     return [x, z];
   },
   // land that rises too steeply to walk up, and land that falls away
-  cliffs(x, z, r, y, over) {
+  cliffs(x, z, r, y, over, most = 9) {
     const s = this.sq.get(sqKey(floor(x / 16), floor(z / 16)));
     if (!s || !s.k) return [x, z];
     const rr = clamp(r, 0.3, 1), m = clamp(r * 0.5, 0.15, 0.42), Q = max(rr, m + 0.25), lim = steepest(Q),
       on = !over && this.height(x, z, y) >= y - LEDGE;
+    let sx = 0, sz = 0, far = 0;
     for (let i = 0; i < 8; i++) {
       const u = DX8[i] * (i & 1 ? 0.7071 : 1), v = DZ8[i] * (i & 1 ? 0.7071 : 1), h = this.land(x + u * Q, z + v * Q) - y;
       let up = h > lim;
@@ -175,11 +197,18 @@ Object.assign(World, {
         if (up ? e > 0.12 + 0.87 * q : e < -0.12 - 0.87 * q) b = q;
         else a = q;
       }
-      const k = min((up ? rr : m) - a, this.gentle || 9);
+      const k = (up ? rr : m) - a;
       if (k <= 0) continue;
       if (!up) this.brim = [u, v];
-      x -= u * k;
-      z -= v * k;
+      sx -= u * k;
+      sz -= v * k;
+      far = max(far, k);
+    }
+    if (far) {
+      // several headings see the same face: no farther than the nearest of them asks for
+      const l = hypot(sx, sz), k = min(far, most, l) / (l || 1);
+      x += sx * k;
+      z += sz * k;
     }
     // he is over the edge already: back up the slope of the land
     if (!over && !on && this.land(x, z) < y - LEDGE) {

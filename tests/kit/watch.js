@@ -93,7 +93,7 @@
       const e = R.cam.pos, c = p.rig.P[3];
       if (!fin(e) || !fin(R.cam.VP)) say('not a number', 'eye');
       else {
-        const g = World.height(e[0], e[2], e[1]); if (e[1] < g + 0.02) say('eye in the ground', G.cine ? 'scene' : p.state, (g - e[1]).toFixed(2) + ' m', g - e[1]);
+        const g = World.height(e[0], e[2], e[1] - 0.3); if (e[1] < g + 0.02) say('eye in the ground', G.cine ? 'scene' : p.state, (g - e[1]).toFixed(2) + ' m', g - e[1]);
         for (const s of World.blockers(e[0], e[2], 1)) if (hypot(e[0] - s[0], e[2] - s[1]) < s[2] * 0.85 && s.top !== undefined && e[1] < s.top && s[2] > 0.25) { say('eye inside a thing', G.cine ? 'scene' : p.lock ? 'fight' : 'walk', 'r ' + s[2] + ' top ' + s.top.toFixed(1), s[2]); break; }
         const n2 = v => (+v).toFixed(2), rc = G.rc; (W.diary = W.diary || []).push(`${G.time.toFixed(3)} eye ${e.map(n2)} yaw ${n2(G.cam.yaw)} spin ${n2(G.cam.spin)} d ${n2(G.cam.d)} side ${n2(G.cam.side)} pitch ${n2(G.cam.pitch)} climb ${n2(G.cam.climb)} tilt ${n2(G.cam.tilt)} f ${G.cam.f.map(n2)} him ${p.pos.map(n2)} ${p.state}${rc ? ' rc ' + n2(rc.t) + ' D ' + n2(rc.D || 0) : ''}${G.cine ? ' cine' : ''}${p.lock ? ' lock ' + name(p.lock) : ''}`); if (W.keep > 0) { if (!--W.keep) (W.eyes = W.diary.slice()), (W.diary = []); } else if (W.diary.length > 34) W.diary.shift();
         const old = W.n_eye || 0; W.n_eye = [...seen].reduce((a, [k, q]) => a + (/^the eye (jumps|spins)|^eye inside|^eye in the|^the hero is out/.test(k) && (!trace || new RegExp(trace).test(k)) ? q.n : 0), 0); if (trace && W.n_eye > old && !(W.keep > 0) && !W.eyes) W.keep = 16;

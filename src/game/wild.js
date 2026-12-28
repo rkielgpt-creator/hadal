@@ -264,7 +264,7 @@ const Wild = {
     for (let i = 0; i < 3; i++) v[i] = (v[i] + j.up[i] * push * dt - (i === 1 ? 0.2 * dt : 0)) * slow;
     // what stands there turns it aside
     if (floor(was * 8) !== floor(j.ph * 8)) {
-      const [x, z] = World.collide(p[0], p[2], j.r + 0.12, G.zMin, G.zMax, p[1] - 0.4, true, 0.8);
+      const [x, z] = World.collide(p[0], p[2], j.r + 0.12, G.zMin, G.zMax, p[1] - 0.4, World.dk.size ? 2 : true, 0.8);
       v[0] += (x - p[0]) * 2;
       v[2] += (z - p[2]) * 2;
     }
