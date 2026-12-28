@@ -63,7 +63,6 @@
       else this.stop(14);
     },
     climbing(dt) {
-      this.offAt = G.time;
       const k = this.climb, L = k.L, I = this.I || { mag: 0, yaw: 0 };
       k.t += dt;
       const e = smooth(0, 0.24, k.t), up = cos(I.yaw - L.yaw) * I.mag, b = this.buf;
@@ -73,6 +72,7 @@
       // near its foot he steps off to the side he is pushed to
       k.aside = !k.end && k.y - L.y0 < 1.3 && abs(up) < 0.3 && abs(sin(I.yaw - L.yaw)) * I.mag > 0.6 ? (k.aside || 0) + dt : 0;
       if (k.aside > 0.3) {
+        this.offAt = G.time;
         this.letGo();
         return void ((this.v[0] = sin(I.yaw) * 1.6), (this.v[1] = cos(I.yaw) * 1.6));
       }
@@ -126,6 +126,7 @@
       if (y <= L.y0 + 0.02 && k.vs < 0) {
         // down
         const hard = -k.vs;
+        this.offAt = G.time;
         this.climb = null;
         this.pos[0] = this.at_[0];
         this.pos[2] = this.at_[1];
