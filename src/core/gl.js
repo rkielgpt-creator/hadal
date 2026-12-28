@@ -18,9 +18,15 @@ function initGL(canvas) {
   gl.getExtension('OES_texture_float_linear');
   caps.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   caps.par = gl.getExtension('KHR_parallel_shader_compile');
+  caps.multi = gl.getExtension('WEBGL_multi_draw'); // many ranges of one mesh in one call
+  if (caps.multi && !caps.multi.multiDrawElementsWEBGL) caps.multi = null;
   caps.dbi = gl.getExtension('OES_draw_buffers_indexed'); // a write mask for one colour output alone (R.addUp)
   if (caps.dbi && !caps.dbi.colorMaskiOES) caps.dbi = null;
   caps.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  // A flat varying takes its value from the last corner of a triangle unless told otherwise. Metal knows only the first: there every single draw had its
+  // indices turned round by a program of the driver's own. All three corners of ours agree, so the first will do
+  const turn = gl.getExtension('WEBGL_provoking_vertex');
+  if (turn && turn.provokingVertexWEBGL) turn.provokingVertexWEBGL(turn.FIRST_VERTEX_CONVENTION_WEBGL);
   return true;
 }
 // programs compile in parallel; status is only checked on first use
@@ -37,8 +43,12 @@ class Program {
           .map(x => '#define ' + x.replace('=', ' ') + '\n')
           .join('')
       : '';
+    const shares = (vs + fs).includes(Shared.glsl);
     const mk = (t, s) => {
       const o = gl.createShader(t);
+      // where one half brings the shared block (GLSL_COMMON), nothing in it may be declared again, in either
+      if (shares && (s.includes(Shared.glsl) || s.search(Shared.own) >= 0)) s = Shared.glsl + s.replace(Shared.glsl, '').replace(Shared.own, '');
+      s = s.replace('uniform vec3 uLo;uniform float uExt;', 'uniform vec4 uBox;\n#define uLo uBox.xyz\n#define uExt uBox.w\n'); // where a mesh lies and how large it is: told once for every draw, not twice (R.mesh)
       gl.shaderSource(o, GLSL_HEAD + d + s);
       gl.compileShader(o);
       return o;
@@ -63,6 +73,10 @@ class Program {
       throw new Error(m);
     }
     this.u = {};
+    ['Shared', 'Layers'].forEach((k, i) => {
+      const b = gl.getUniformBlockIndex(this.p, k);
+      if (b < 64) gl.uniformBlockBinding(this.p, b, i); // a program without it answers with the largest number there is
+    });
     const n = gl.getProgramParameter(this.p, gl.ACTIVE_UNIFORMS);
     // Keep the sea, shadows and material textures on the same units across
     // programs. Unit 15 is reserved for uploads. WebGL2 has at least 32
@@ -75,6 +89,7 @@ class Program {
       const a = gl.getActiveUniform(this.p, i),
         k = a.name.replace('[0]', ''),
         l = gl.getUniformLocation(this.p, a.name);
+      if (!l) continue; // it lives in a block (core/shared.js)
       // Every field set() will ever write is here from the start, so that all uniforms of all programs have one shape, and `kind` says which
       // call uploads it without asking the context for its constants at every set.
       const t = a.type,
@@ -381,10 +396,11 @@ function boneBalls(d) {
     lo = new Float32Array(768).fill(1e9),
     hi = new Float32Array(768).fill(-1e9),
     num = new Int32Array(256),
+    few = d.n0 ? (24 * d.n) / d.n0 : 24, // the light body of a phone (sys/thin.js) has fewer vertices to a bone
     out = [];
   ballBounds(n, st, h, u16, u8, lo, hi, num);
   for (let b = 0; b < 256; b++) {
-    if (num[b] < 24) continue;
+    if (num[b] < few) continue;
     const c = [0, 1, 2].map(a => ((lo[b * 3 + a] + hi[b * 3 + a]) / 2) * q + d.lo[a]),
       e = [0, 1, 2].map(a => ((hi[b * 3 + a] - lo[b * 3 + a]) / 2) * q),
       a = e[0] > e[1] ? (e[0] > e[2] ? 0 : 2) : e[1] > e[2] ? 1 : 2,
@@ -458,7 +474,7 @@ class Mesh {
     if (d.k2) {
       const a = meshSize(d, d.ix, d.k),
         b = meshSize(d, d.ix2, d.k2);
-      if (d.far || b[1] > a[1] * 0.95) this.e2 = b[0];
+      if (d.far || d.err || b[1] > a[1] * 0.95) this.e2 = b[0];
       if (!d.k3 && !d.far && (b[1] < a[1] * 0.92 || (a[2] > 1e-3 && b[2] < a[2] * 0.8))) this.lacks = 1;
     }
     Object.assign(this, { k: d.k, n: d.n, lo: d.lo, hi: d.hi, ext: d.ext, sk: d.sk, st: d.st, cut: d.cut, sec: d.sec, q: d.q, itype: d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
@@ -479,7 +495,11 @@ class Mesh {
     this.vao = this.mkvao(null, d.ix);
     this.k2 = d.k2;
     this.k3 = d.k3 || 0;
-    if (d.k2) {
+    this.k4 = d.k4 || 0; // what is left of it far off
+    this.k5 = d.k5 || 0; // …and when it is a dozen pixels tall
+    this.err = d.err || null; // how far each of [the coarse, the middle, the far, the last one] strays from the mesh, in metres
+    this.patch = d.patch || null; // ground in squares (gen/patches.js)
+    if (d.k2 || d.k4) {
       this.ib2 = gl.createBuffer();
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib2);
@@ -552,7 +572,7 @@ class Mesh {
     const b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    const I = { vao: this.mkvao(b), vao2: this.k2 ? this.mkvao(b, null, 1) : null, n: data.length / 16, mesh: this, buf: b };
+    const I = { vao: this.mkvao(b), vao2: this.k2 || this.k4 ? this.mkvao(b, null, 1) : null, n: data.length / 16, mesh: this, buf: b };
     Batches.add(I, data);
     I.free = () => {
       if (!this.live.delete(I)) return;
@@ -571,17 +591,54 @@ class Mesh {
     for (const b of [this.vb, this.ib, this.ib2, this.ub]) if (b) gl.deleteBuffer(b);
     this.vao = this.vao2 = this.vb = this.ib = this.ib2 = this.ub = this.pic = null;
   }
-  // lod: 0 all of it, 1 the coarse level, 2 the middle one, which lies behind the coarse one in the same buffer
+  // the level there is for one that is asked for. 0 all of it, 1 the coarse one, 2 the middle one, 3 what is left of it far off, 4 farther still
+  has(lod) {
+    if (lod === 4 && !this.k5) lod = 3;
+    if (lod === 3 && !this.k4) lod = 1;
+    if (lod === 2 && !this.k3) lod = 1;
+    return lod === 1 && !this.k2 ? 0 : lod;
+  }
+  // The coarse, the middle and the far one lie one behind the other in one buffer
   draw(vao, n, lod) {
-    if (!this.k2) lod = 0;
-    else if (lod === 2 && !this.k3) lod = 1;
-    const k = lod ? (lod === 2 ? this.k3 : this.k2) : this.k,
-      at = lod === 2 ? this.k2 * (this.itype === gl.UNSIGNED_INT ? 4 : 2) : 0;
+    lod = lod ? this.has(lod) : 0; // whoever brings a vao has asked has() before choosing it
+    const k = lod === 0 ? this.k : lod === 1 ? this.k2 : lod === 2 ? this.k3 : lod === 3 ? this.k4 : this.k5,
+      at = lod > 1 ? (this.k2 + (lod > 2 ? this.k3 : 0) + (lod > 3 ? this.k4 : 0)) * (this.itype === gl.UNSIGNED_INT ? 4 : 2) : 0;
     gl.bindVertexArray(vao || (lod ? this.vao2 : this.vao));
     Mesh.tris += (k / 3) * (n || 1);
     Mesh.calls++;
     if (n !== undefined) gl.drawElementsInstanced(gl.TRIANGLES, k, this.itype, at, n);
     else gl.drawElements(gl.TRIANGLES, k, this.itype, at);
+  }
+  // Ground in squares: those in sight, each in the version its distance allows. near, far: from how many metres on the middle and the far one will do;
+  // pl: the edges of the picture, E: the eye
+  squares(pl, E, near, far) {
+    const P = this.patch, w = this.itype === gl.UNSIGNED_INT ? 4 : 2, C = Mesh.counts, O = Mesh.offsets;
+    let n = 0, end = -1, tris = 0;
+    for (let i = 0; i < P.length; i += 12) {
+      const x = P[i], y = P[i + 1], z = P[i + 2], a = P[i + 3], b = P[i + 4], c = P[i + 5];
+      let out = false;
+      for (let j = 0; j < pl.length && !out; j++) {
+        const p = pl[j];
+        out = p[0] * x + p[1] * y + p[2] * z + p[3] + abs(p[0]) * a + abs(p[1]) * b + abs(p[2]) * c < 0;
+      }
+      if (out || (Ridge.on && Ridge.hides(x, y, z, a, b, c))) continue;
+      const d = hypot(max(0, abs(x - E[0]) - a), max(0, abs(y - E[1]) - b), max(0, abs(z - E[2]) - c)),
+        l = d > far ? 4 : d > near ? 2 : 0,
+        from = P[i + 6 + l], k = P[i + 7 + l];
+      tris += k / 3;
+      if (from === end && n) C[n - 1] += k;
+      else if (n < C.length) {
+        O[n] = from * w;
+        C[n++] = k;
+      }
+      end = from + k;
+    }
+    if (!n) return;
+    gl.bindVertexArray(this.vao);
+    Mesh.tris += tris;
+    Mesh.calls++;
+    if (caps.multi) caps.multi.multiDrawElementsWEBGL(gl.TRIANGLES, C, 0, this.itype, O, 0, n);
+    else for (let i = 0; i < n; i++) gl.drawElements(gl.TRIANGLES, C[i], this.itype, O[i]);
   }
   // only the triangles from a up to b, of all of it or of the coarse level
   part(a, b, lod) {
@@ -591,6 +648,8 @@ class Mesh {
     gl.drawElements(gl.TRIANGLES, (b - a) * 3, this.itype, a * 3 * (this.itype === gl.UNSIGNED_INT ? 4 : 2));
   }
 }
+Mesh.counts = new Int32Array(400);
+Mesh.offsets = new Int32Array(400);
 Mesh.tris = 0;
 Mesh.calls = 0;
 Mesh.made = 0;

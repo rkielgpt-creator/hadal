@@ -418,7 +418,7 @@ function* terrainMesh(lat, ao, T) {
   lat.tide = null;
   const big = n > 65535,
     ix = !big && tri.BYTES_PER_ELEMENT === 4 ? new Uint16Array(tri.subarray(0, count)) : tri.slice(0, count);
-  return { ab, ix, ix2: null, st: 20, big, n, k: ix.length, k2: 0, lo, ext, hi: [x0 + (w - 1) * CELL, hi, z0 + (d - 1) * CELL], sk: 0 };
+  return yield* patchwork({ ab, ix, ix2: null, st: 20, big, n, k: ix.length, k2: 0, lo, ext, hi: [x0 + (w - 1) * CELL, hi, z0 + (d - 1) * CELL], sk: 0 });
 }
 const DX8 = [1, 1, 0, -1, -1, -1, 0, 1],
   DZ8 = [0, 1, 1, 1, 0, -1, -1, -1];

@@ -90,7 +90,7 @@ const BEADS = 900,
 const GLSL_POOL = `
 #define EDGE .2035
 #define WIDE 1.35
-layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uEye;uniform float uPix;
+layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec2 uOf;uniform vec3 uEye;uniform float uPix;
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 void put(float f,float r,float z,float heat,float mx,float fr,vec2 nb){
 #ifdef LOW
@@ -117,7 +117,7 @@ void main(){float L=vG.z,t=clamp(vQ.y/L,0.,1.);
  float a1=t*L,a0=L-a1,th=max(min(vG.x,vG.y)*(1.-vC.w),vD.z*.8),r=min(th+(vG.x-th)*clamp((exp(-a0*a0/(2.4*vG.x*vG.x))-vE.z)/max(1.-vE.z,1e-4),0.,1.)+(vG.y-th)*clamp((exp(-a1*a1/(2.4*vG.y*vG.y))-vE.w)/max(1.-vE.w,1e-4),0.,1.),max(vG.x,vG.y));
  if(vC.w<0.)r=mix(vG.y,vG.x,t)*(.50+.62*sqrt(4.*t*(1.-t)+.03)); // alone: full in the middle, drawn to a point at its ends
  r*=1.+vD.y*sin(vQ.y/(r*1.9)+vD.x*40.);
- vec2 e=vec2(vQ.x,vQ.y-a1)/(r*WIDE);float x=dot(e,e);if(x>=1.)discard;float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float s=clamp((sz-vZ)/(r*1.2)+.7,0.,1.);if(s<=0.)discard;
+ vec2 e=vec2(vQ.x,vQ.y-a1)/(r*WIDE);float x=dot(e,e);if(x>=1.)discard;float sz=lz(texture(uZ,(gl_FragCoord.xy+uOf)/uRes).r);float s=clamp((sz-vZ)/(r*1.2)+.7,0.,1.);if(s<=0.)discard;
  float f=(1.-x)*(1.-x)*vG.w*s,mx=vC.x*smoothstep(1.,.35,abs(vQ.x/r-(mix(vE.y,vE.x,t)*1.5-.75))/(.22+.55*vC.x));put(f,r,vZ,vC.z,mx,vC.y,vec2(0.));}`;
 // cells that fit together, for the way a film goes to pieces: how far to the edge between two of them, how far to the middle of this one, a number for the
 // cell, and soft noise. Some cells are missing, so there are large ones among the small
@@ -139,7 +139,7 @@ const FS_FILM =
   `in vec3 vW;in vec4 vA;in vec4 vB;in vec3 vN;in float vZ;in float vH;in float vF;uniform sampler2D uCell;uniform sampler2D uCau;uniform vec3 uR;uniform vec3 uU;uniform vec4 uWeb;uniform float uPull; // cells to a metre, share of the second colour, froth, thick
 // the lesser of the two, without a corner where they meet: its own skin pulls a torn edge round
 float sm(float a,float b){float h=max(.18-abs(a-b),0.)/.18;return min(a,b)-h*h*.045;}
-void main(){float sz=lz(texture(uZ,gl_FragCoord.xy/uRes).r);float soft=clamp((sz-vZ)*40.+.6,0.,1.);if(soft<=0.)discard;float sd=vB.w,op=vA.z;
+void main(){float sz=lz(texture(uZ,(gl_FragCoord.xy+uOf)/uRes).r);float soft=clamp((sz-vZ)*40.+.6,0.,1.);if(soft<=0.)discard;float sd=vB.w,op=vA.z;
  vec2 q=vA.xy*vec2(1.+uPull*.5,1.-uPull*.78)*uWeb.x*.125+vec2(sd*7.3,sd*3.1);vec4 c=texture(uCell,q),c2=texture(uCell,q.yx*2.3+vec2(.31,sd));vec2 dx=dFdx(q),dy=dFdy(q);float px=max(length(dx),length(dy))*8.; // a pixel, in cells
  // a round hole opens in the middle of each cell, in its own time, until the holes meet: a net is left. Its threads part where they are thinnest, and what is
  // left at the corners is drops. Small holes come first where it is thin
@@ -164,25 +164,26 @@ const FS_FLUID =
   GLSL_COMMON +
   GLSL_SEA +
   GLSL_LIGHT +
-  `in vec2 uv;out vec4 o;uniform sampler2D uF0;uniform sampler2D uF1;uniform sampler2D uSc;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;uniform vec3 uAb[2];uniform vec3 uNear[2];uniform vec3 uDeep[2];uniform vec4 uK;uniform vec4 uK2;uniform vec4 uK3;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
+  `in vec2 uv;out vec4 o;uniform sampler2D uF0;uniform sampler2D uF1;uniform sampler2D uSc;uniform sampler2D uZ;uniform vec2 uNF;uniform vec2 uRes;uniform vec3 uMap;uniform vec3 uR;uniform vec3 uU;uniform vec3 uFw;uniform vec3 uLens;uniform vec3 uAb[2];uniform vec3 uNear[2];uniform vec3 uDeep[2];uniform vec4 uK;uniform vec4 uK2;uniform vec4 uK3;uniform vec3 uRimD[2];uniform vec3 uRimC[2];
 #define EDGE .2035
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 // half the thickness, from how much there is: a lone drop comes out as a true ball, two that touch as one with a waist
 float hh(vec4 a){return a.y/max(a.x,1e-3)*.01*sqrt(max(0.,(sqrt(a.x)-.4511)*1.8218));}
 // red has nothing to live on in the light of the deep, so part of every light is taken as white
 vec3 nt(vec3 c){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),uK2.w);}
-vec4 pt(ivec2 q){vec4 a=texelFetch(uF0,q,0);
+// uMap: how large a point of the gathered picture is beside one of this, and where in the picture that one begins (Spill.gather)
+vec4 pt(vec2 q){vec4 a=textureLod(uF0,q/vec2(textureSize(uF0,0)),0.);
 #ifdef LOW
  a.y*=2.5;a.z=a.z*12.+.3*a.x;
 #endif
  return a;}
-void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec4 a=pt(q);if(a.x<.02)discard;vec4 l=pt(q-ivec2(1,0)),r=pt(q+ivec2(1,0)),d=pt(q-ivec2(0,1)),u=pt(q+ivec2(0,1));
- vec2 gf=vec2(r.x-l.x,u.x-d.x)*.5;float al=clamp((a.x-EDGE)/max(length(gf),.03)+.5,0.,1.);if(al<=.004)discard;
- vec4 b=texelFetch(uF1,q,0)/a.x;
+void main(){vec2 q=gl_FragCoord.xy*uMap.x-uMap.yz;vec4 a=pt(q);if(a.x<.02)discard;vec4 l=pt(q-vec2(1.,0.)),r=pt(q+vec2(1.,0.)),d=pt(q-vec2(0.,1.)),u=pt(q+vec2(0.,1.));
+ vec2 gf=vec2(r.x-l.x,u.x-d.x)*.5*uMap.x;float al=clamp((a.x-EDGE)/max(length(gf),.03)+.5,0.,1.);if(al<=.004)discard;
+ vec4 b=textureLod(uF1,q/vec2(textureSize(uF1,0)),0.)/a.x;
 #ifdef LOW
  b.zw=b.zw*2.-1.;
 #endif
- float z=a.z/a.x,px=z*uLens.z,rb=a.y/a.x*.01,h=max(hh(a),rb*.22);vec2 gh=vec2(hh(r)-hh(l),hh(u)-hh(d))/(2.*px),bn=b.zw;bn*=min(1.,.97/max(length(bn),1e-3));
+ float z=a.z/a.x,px=z*uLens.z,rb=a.y/a.x*.01,h=max(hh(a),rb*.22);vec2 gh=vec2(hh(r)-hh(l),hh(u)-hh(d))*uMap.x/(2.*px),bn=b.zw;bn*=min(1.,.97/max(length(bn),1e-3));
  vec2 sc=gl_FragCoord.xy/uRes*2.-1.;vec3 D=normalize(uFw+uR*sc.x*uLens.x+uU*sc.y*uLens.y),V=-D,P=uEye+D*(z/dot(D,uFw));vec3 n=normalize(vec3(bn-gh,sqrt(1.-dot(bn,bn))+.02));vec3 N=normalize(uR*n.x+uU*n.y+V*n.z);
  float mx=clamp(b.x,0.,1.),T=1.25*h,nv=clamp(dot(N,V),.03,1.),dist=length(P-uEye);float mc=1.-pow(1.-mx,max(uK3.z,1.));vec3 ab=mix(uAb[0],uAb[1],mc),near=mix(uNear[0],uNear[1],mc),deep=mix(uDeep[0],uDeep[1],mc);float milk=mix(uK.x,uK.y,mx),fro=b.y;
  // what is behind it, bent by it, and robbed of its green and blue on the way through
@@ -654,10 +655,11 @@ const Stains = {
       const whole = s.kind === 'terr' || s.kind === 'plain';
       if ((!whole && s.kind !== 'inst') || (s.c && hypot(s.c[0] - q.x, s.c[2] - q.z) - s.rad > M * 0.75) || (q.skip || NO_DAM).test(s.name || '') || /gravel|kelp|bones|chain/.test(s.name || '')) return;
       const p = (whole ? R.P.dplain : R.P.dinst).use();
-      p.set('uVP', m).set('uT', 0);
+      R.share(R.cam.pos, true);
+      p.set('uVP', m);
       if (whole) p.set('uM', s.m || (R._id = R._id || m4()));
       R.mesh(p, s.mesh);
-      const far = s.vao2 && (q.skip || !/slab|step|stair|tile|works/.test(s.name || '')) ? 1 : 0; // a pool runs along the joints of the paving; of all else the coarse body will do
+      const far = s.vao2 && s.mesh.k2 && (q.skip || !/slab|step|stair|tile|works/.test(s.name || '')) ? 1 : 0; // a pool runs along the joints of the paving; of all else the coarse body will do
       s.mesh.draw(far ? s.vao2 : s.vao, s.n, far);
     };
     for (const s of R.statics) put(s);
@@ -674,6 +676,7 @@ const Stains = {
       if (!q.p || q.awake <= 0) continue;
       q.dt = min(0.2, (q.dt || 0) + step);
       if (++busy > 2 && !q.fresh && (this.tick + j) % 3) continue;
+      if (R.q < 2 && q !== this.next_) continue; // one of them a turn on a phone (flush)
       if (q.fresh && floors++) continue; // the floor under one new pool is enough for one picture
       const n = this.pn,
         dt = q.dt;
@@ -687,7 +690,7 @@ const Stains = {
       gl.disable(gl.BLEND);
       gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.DEPTH_TEST);
-      const I = R.q && q.awake > 0.7 ? 4 : 2,
+      const I = R.q > 1 && q.awake > 0.7 ? 4 : 2,
         a = q.M / n; // a texel
       for (let i = 0; i < 4; i++) {
         // litres over the round place it wells up in, as millimetres at every step
@@ -781,7 +784,13 @@ const Stains = {
       fsTri();
     }
     gl.disable(gl.SCISSOR_TEST);
-    // and the smaller pictures of it, only there
+    // and the smaller pictures of it, only there. For a phone each of those would be a pass of its own that loads and stores the whole of it: there the card
+    // makes all of them in one go, once for everything that has changed since (flush)
+    if (R.q < 2) {
+      this.stale = true;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return;
+    }
     for (let l = 1; l < 6; l++) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.mf[l - 1]);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.mf[l]);
@@ -801,6 +810,16 @@ const Stains = {
   flush(cx, cz, y = World.ref) {
     if (!this.on || !TEX.cau) return;
     Lying.look();
+    // On a phone new marks, running pools and drying take turns, a picture each: together they were dozens of passes, and nobody sees blood wait a fiftieth of a second
+    const calm = R.q < 2,
+      turn = calm ? (this.beat = ((this.beat || 0) + 1) % 3) : -1,
+      step_ = calm ? 1.6 : 0.8;
+    if (calm && this.stale && !turn) {
+      this.stale = false;
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D, this.col.t);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
     // one picture holds one floor: the hero's. When he has come to another the marks of that one are drawn
     if (this.lev === undefined) this.lev = y;
     let moved = false;
@@ -814,10 +833,10 @@ const Stains = {
     cx += e[0] * 3.2;
     cz += e[1] * 3.2;
     const far = moved || abs(cx - this.c[0]) > S / 2 || abs(cz - this.c[1]) > S / 2,
-      nx = far || abs(cx - this.c[0]) > 0.8 ? Math.round(cx) : this.c[0],
-      nz = far || abs(cz - this.c[1]) > 0.8 ? Math.round(cz) : this.c[1],
+      nx = far || abs(cx - this.c[0]) > step_ ? Math.round(cx) : this.c[0],
+      nz = far || abs(cz - this.c[1]) > step_ ? Math.round(cz) : this.c[1],
       dt = clamp(G.time - (this.last || 0), 0, 0.1);
-    this.last = G.time;
+    if (turn < 0 || turn === 1) this.last = G.time;
     let run = false;
     for (const q of this.slots) if (q.p && q.awake > 0) run = true;
     if (!this.new_ && !run && nx === this.c[0] && nz === this.c[1] && !far && G.time > this.wetTill) return;
@@ -865,18 +884,28 @@ const Stains = {
           b = this.c[1] - S / 2;
         ax ? again(a, lo, a + S, hi) : again(lo, b, hi, b + S);
       }
-      if (this.new_) {
+      if (this.new_ && turn < 1) {
         blend();
         this.stamp(this.at - this.new_, this.new_, nx - S / 2, nz - S / 2, nx + S / 2, nz + S / 2, false);
       }
     }
     const B = this.box;
-    if (this.new_ && !far) this.look(B[0], B[1], B[2], B[3]);
-    B[0] = B[1] = 1e9;
-    B[2] = B[3] = -1e9;
-    this.new_ = 0;
-    if (run) this.flow(dt);
-    if (G.time <= this.wetTill) this.dry();
+    if (turn < 1 || far) {
+      if (this.new_ && !far) this.look(B[0], B[1], B[2], B[3]);
+      B[0] = B[1] = 1e9;
+      B[2] = B[3] = -1e9;
+      this.new_ = 0;
+    }
+    if (run && calm && turn === 1) {
+      // the one that has waited longest, a new one first
+      let w = null;
+      for (const q of this.slots) if (q.p && q.awake > 0 && (!w || (q.fresh && !w.fresh) || (q.fresh === w.fresh && (q.when_ || 0) < (w.when_ || 0)))) w = q;
+      for (const q of this.slots) if (q !== w && q.p && q.awake > 0) q.dt = min(0.2, (q.dt || 0) + dt);
+      this.next_ = w;
+      w.when_ = G.time;
+    }
+    if (run && (!calm || turn === 1)) this.flow(dt);
+    if (G.time <= this.wetTill && (!calm || turn === 2)) this.dry();
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2266,17 +2295,22 @@ const Spill = {
   },
   // ── the picture of it ──
   // two pictures as large as the screen's, to gather the liquid in
-  fit() {
-    const w = R.comp.w,
-      h = R.comp.h,
-      q = this.pool;
+  // the pictures the liquid is gathered in, one for every kind that is in the air at once: j. On a phone each is only as large as most splashes are on the screen, and
+  // what is larger goes in smaller. Where all of it has the size of the picture there is but one
+  pools: [],
+  MOST: 3,
+  fit(j = 0) {
+    const small = R.q < 2,
+      w = small ? Math.ceil(R.comp.w * 0.42) : R.comp.w,
+      h = small ? Math.ceil(R.comp.h * 0.56) : R.comp.h,
+      q = this.pools[j];
     if (q && q.w === w && q.h === h) return q;
     if (q) {
       q.c2.free();
       q.free();
     }
-    const t = (this.pool = new Target(w, h, { filter: gl.NEAREST }));
-    t.c2 = texture({ w, h, ...HDR(), filter: gl.NEAREST });
+    const t = (this.pools[j] = new Target(w, h, {}));
+    t.c2 = texture({ w, h, ...HDR() });
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t.c2.t, 0);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
@@ -2474,7 +2508,8 @@ const Spill = {
     if (!this.cells) this.cell();
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    this.group(0, c, false, true);
+    const g = this.gather(0, c, false, true);
+    if (g) this.light(g, c);
     this.back();
   },
   // back to the picture everything is laid on
@@ -2482,8 +2517,8 @@ const Spill = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.hisA && !R.noTaa && R.dual ? R.hisA.f : R.comp.f);
     gl.viewport(0, 0, R.comp.w, R.comp.h);
   },
-  // everything of one kind that is in the air: gathered, then lit. dry: only to have run it once
-  group(k, c, roe, dry) {
+  // Everything of one kind that is in the air, gathered into picture j → what light() needs, or null. dry: only to have run it once
+  gather(k, c, roe, dry, j = 0) {
     const s = this.kinds[k],
       L = roe ? ROE_LOOK : spillLook(s),
       b = this.box,
@@ -2504,21 +2539,25 @@ const Spill = {
           gl.bufferSubData(gl.ARRAY_BUFFER, f.i * FILM_R * FILM_C * 64, this.mesh, 0, f.n * FILM_C * 16);
           films++;
         }
-    if (!m && !films) return;
+    if (!m && !films) return null;
     const x0 = clamp(floor((b[0] * 0.5 + 0.5) * w) - 2, 0, w),
       y0 = clamp(floor((b[1] * 0.5 + 0.5) * h) - 2, 0, h),
       x1 = clamp(Math.ceil((b[2] * 0.5 + 0.5) * w) + 2, 0, w),
       y1 = clamp(Math.ceil((b[3] * 0.5 + 0.5) * h) + 2, 0, h);
-    if (x1 <= x0 || y1 <= y0) return;
-    const T = this.fit(),
+    if (x1 <= x0 || y1 <= y0) return null;
+    const T = this.fit(j),
       P = R.P,
-      tan = Math.tan(c.fov / 2);
+      tan = Math.tan(c.fov / 2),
+      q = min(1, T.w / (x1 - x0), T.h / (y1 - y0)),
+      X = floor(x0 * q),
+      Y = floor(y0 * q),
+      W = round(w * q),
+      H = round(h * q);
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.f);
     // while the transparent layers are drawn no second output is written, whatever is drawn into (R.addUp). The liquid needs both
     if (R.masked) caps.dbi.colorMaskiOES(1, true, true, true, true);
-    gl.viewport(0, 0, w, h);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(x0, y0, x1 - x0, y1 - y0);
+    gl.viewport(-X, -Y, W, H);
+    gl.disable(gl.SCISSOR_TEST);
     gl.clearBufferfv(gl.COLOR, 0, NOUGHT);
     gl.clearBufferfv(gl.COLOR, 1, NOUGHT);
     gl.enable(gl.BLEND);
@@ -2534,8 +2573,9 @@ const Spill = {
         .set('uU', c.up)
         .set('uZ', R.main.d)
         .set('uNF', c.near, c.far)
-        .set('uRes', w, h)
-        .set('uPix', (2 * tan) / h);
+        .set('uRes', W, H)
+        .set('uOf', X, Y)
+        .set('uPix', (2 * tan) / H);
     if (m) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.buf, 0, m * 16);
@@ -2553,11 +2593,20 @@ const Spill = {
       if (dry) gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
       else for (const f of this.sheets) if (f.k === k && f.n > 1) gl.drawElements(gl.TRIANGLES, (f.n - 1) * (FILM_C - 1) * 6, gl.UNSIGNED_SHORT, f.i * (FILM_R - 1) * (FILM_C - 1) * 12);
     }
-    // lit, over the finished picture
     if (!caps.half) gl.blendEquation(gl.FUNC_ADD);
     if (R.masked) caps.dbi.colorMaskiOES(1, false, false, false, false);
-    const taa = R.hisA && !R.noTaa;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, taa && R.dual ? R.hisA.f : R.comp.f);
+    return { T, L, x0, y0, x1, y1, q: W / w, X, Y, tan };
+  },
+  // …and lit, over the finished picture
+  light(g, c) {
+    const { T, L, x0, y0, x1, y1, tan } = g,
+      P = R.P,
+      w = R.comp.w,
+      h = R.comp.h;
+    this.back();
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(x0, y0, x1 - x0, y1 - y0);
+    gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const p = P.fluid.use();
     R.lit(p, c.pos);
@@ -2567,6 +2616,7 @@ const Spill = {
       .set('uZ', R.main.d)
       .set('uNF', c.near, c.far)
       .set('uRes', w, h)
+      .set('uMap', g.q, g.X, g.Y)
       .set('uR', c.right)
       .set('uU', c.up)
       .set('uFw', c.fwd)
@@ -2582,19 +2632,20 @@ const Spill = {
     fsTri();
     gl.disable(gl.SCISSOR_TEST);
   },
-  draw(c) {
-    const l = hypot(c.fwd[0], c.fwd[2]) || 1;
-    this.ahead[0] = c.fwd[0] / l;
-    this.ahead[1] = c.fwd[2] / l;
-    BloodWater.draw(c);
-    if (!this.n && !this.sheets.length) {
-      const q = this.pool;
-      if (!q || q.w !== R.comp.w || q.h !== R.comp.h) this.ready(c);
-      return this.hang(c);
-    }
+  // On a phone the liquid is gathered before the transparent layers begin (R.render), so that their picture need not be put away and fetched back for every kind of it
+  early(c) {
+    this.got = null;
+    if (R.q > 1 || !(this.n || this.sheets.length)) return;
+    this.got = this.all(c, true);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.BLEND);
+  },
+  // every kind in the air. early: gather them all, the most common ones if there are too many → what light() needs of each. Otherwise each is gathered and lit in turn
+  all(c, early) {
     const B = Beads,
       S = this.seen,
-      T = this.to;
+      T = this.to,
+      out = [];
     let eggs = 0;
     S.fill(0);
     T.fill(-1, 0, this.n);
@@ -2613,10 +2664,40 @@ const Spill = {
     gl.disable(gl.CULL_FACE);
     if (!this.cells) {
       this.cell();
-      this.back();
+      if (!early) this.back();
     }
-    for (let k = 0; k < this.kinds.length; k++) if (S[k]) this.group(k, c, false);
-    if (eggs) this.group(eggs - 1, c, true);
+    const go = (k, roe) => {
+      const g = this.gather(k, c, roe, false, early ? out.length : 0);
+      if (g) early ? out.push(g) : this.light(g, c);
+    };
+    if (early) {
+      const some = [];
+      for (let k = 0; k < this.kinds.length; k++) if (S[k]) some.push(k);
+      if (some.length > this.MOST) some.sort((a, b) => S[b] - S[a]);
+      for (const k of some) if (out.length < this.MOST) go(k, false);
+      if (eggs && out.length < this.MOST) go(eggs - 1, true);
+    } else {
+      for (let k = 0; k < this.kinds.length; k++) if (S[k]) go(k, false);
+      if (eggs) go(eggs - 1, true);
+    }
+    return out;
+  },
+  draw(c) {
+    const l = hypot(c.fwd[0], c.fwd[2]) || 1;
+    this.ahead[0] = c.fwd[0] / l;
+    this.ahead[1] = c.fwd[2] / l;
+    BloodWater.draw(c);
+    if (!this.n && !this.sheets.length) {
+      const q = this.pools[0];
+      if (!q || this.sized !== R.comp) this.ready(c);
+      this.sized = R.comp;
+      return this.hang(c);
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    if (this.got) for (const g of this.got) this.light(g, c);
+    else this.all(c, false);
+    this.got = null;
     this.hang(c);
   },
   // the haze lies over it
