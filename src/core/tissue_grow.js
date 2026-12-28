@@ -358,7 +358,8 @@ function tisTile(sh, o) {
     }
   }
   const c = (nc >> 1) * rows,
-    flip = vdot(vcross(vsub(P[c + 1], P[c]), vsub(P[c + rows], P[c])), P[c][3]) < 0,
+    at = k => [P[k][0], P[k][1], P[k][2]], // (numbers alone, for the same reason as in tisRim)
+    flip = vdot(vcross(vsub(at(c + 1), at(c)), vsub(at(c + rows), at(c))), P[c][3]) < 0,
     quad = (a, b, c, d) => (flip ? sh.quad(a, d, c, b) : sh.quad(a, b, c, d));
   for (let j = 0; j < nc; j++)
     for (let i = 0; i < nt; i++) {

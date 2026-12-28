@@ -465,7 +465,7 @@ const Undergrowth = {
     at.set(E);
     at.set(c.fwd, 3);
     V.head.fill(-1);
-    const pl = R.frustum(c.VP);
+    const pl = (this.planes = R.frustum(c.VP, this.planes));
     let m = 0;
     for (const s of this.sites.values()) {
       if (s.wait) continue;

@@ -14,7 +14,7 @@ const HDANGLE = [
 ];
 const HBLADE = 1.3; // from the middle of the grip to the point
 // what his arms and what hangs from him are worked out in: never kept. And four places on him that are only ever read
-const HR_T = [0, 0, 0], HR_D = [0, 0, 0], HR_REST = [0, 0, 0], HR_Q = [0, 0, 0, 1], HR_Q2 = [0, 0, 0, 1],
+const HR_PIN = [0, 0, 0], HR_T = [0, 0, 0], HR_D = [0, 0, 0], HR_REST = [0, 0, 0], HR_Q = [0, 0, 0, 1], HR_Q2 = [0, 0, 0, 1],
   HR_HIP = [0, 0, 0], HR_W = [0, 0, 0], HR_CHD = [0, 0, 0], HR_G = [0, 0, 0], HR_FW = [0, 0, 0], HR_Q3 = [0, 0, 0, 1], HR_QB0 = [0, 0, 0, 1],
   HR_QB = [0, 0, 0, 1], HR_QA = [0, 0, 0, 1], V_FWD = [0, 0, 1],
   HR_A = [
@@ -78,14 +78,17 @@ class HeroRig {
       c = cos(this.yaw);
     return [this.pos[0] + c * p[0] + s * p[2], this.pos[1] + p[1], this.pos[2] - s * p[0] + c * p[2]];
   }
+  // q: turned how, as its parent sees it. (The bones are written in place: ownOf in core/anim.js)
   fk(i, par, q) {
-    this.P[i] = this.attach(par, this.b[i]);
-    this.R[i] = q;
+    const M = this.mine || ownOf(this);
+    this.P[i] = this.attachTo(M.P[i], par, this.b[i]);
+    this.R[i] = qmulTo(M.R[i], this.R[par], q);
   }
   // s: 0 left, 1 right. G: where the grip should be, dir: where the fist's tunnel points
   // hold, hang: see reachGrip
   arm(s, G, dir, el, qA, dt, hold, hang) {
     const { P, R: Rr, b: J } = this,
+      M = this.mine || ownOf(this),
       cl = s ? 10 : 6,
       ua = cl + 1,
       rig = this.arms[s],
@@ -95,9 +98,9 @@ class HeroRig {
       aim = vnormTo(HR_T, vsubTo(HR_T, G, S0)),
       up = sat(aim[1] * 1.4),
       qs = qslerpTo(HR_Q, QID, qfromToTo(HR_Q, qrotTo(HR_D, Rr[3], rig.a), aim), 0.22 + 0.16 * up);
-    P[cl] = boneRide(P, Rr, J, 3, cl);
-    Rr[cl] = qmul(qmulTo(HR_Q, qs, Rr[3]), qaxisTo(HR_Q2, 0, 0, 1, sx * this.breath * 0.05));
-    const S = boneRide(P, Rr, J, cl, ua),
+    P[cl] = boneRideTo(M.P[cl], P, Rr, J, 3, cl);
+    Rr[cl] = qmulTo(M.R[cl], qmulTo(HR_Q, qs, Rr[3]), qaxisTo(HR_Q2, 0, 0, 1, sx * this.breath * 0.05));
+    const S = boneRideTo(M.P[ua], P, Rr, J, cl, ua),
       pole = HR_D;
     pole[0] = sx * (0.55 + 0.5 * sin(el));
     pole[1] = -0.75 * cos(el);
@@ -109,8 +112,8 @@ class HeroRig {
     const P = this.P,
       b = this.bulk;
     b.clear();
-    b.put(this.attach(1, HR_F0), this.attach(3, HR_F1), 0.185);
-    b.put(this.attach(5, HR_F2), this.attach(5, HR_F3), 0.135);
+    b.put(this.attachTo(HR_T, 1, HR_F0), this.attachTo(HR_D, 3, HR_F1), 0.185);
+    b.put(this.attachTo(HR_T, 5, HR_F2), this.attachTo(HR_D, 5, HR_F3), 0.135);
     b.put(P[14], P[15], 0.095);
     b.put(P[15], P[16], 0.08);
     b.put(P[18], P[19], 0.095);
@@ -119,8 +122,9 @@ class HeroRig {
   // F: two feet {w, gy, lift, yaw, pit, sp, sr}
   solve(p, dt, F = this.feet) {
     const g = GROUPS,
+      M = this.mine || ownOf(this),
       at = (k, i = 0) => p[g[k].o + i],
-      qy = qaxis(0, 1, 0, this.yaw),
+      qy = qaxisTo(M.R[0], 0, 1, 0, this.yaw),
       J = this.b,
       P = this.P,
       Rr = this.R,
@@ -163,7 +167,7 @@ class HeroRig {
     hip[1] = H + at('hip', 1) + this.sink;
     hip[2] = at('hip', 2);
     body(hip);
-    Rr[1] = qmul(rq, qmulTo(HR_Q, qB, qeulerTo(HR_Q, at('hipR', 0), at('hipR', 1), at('hipR', 2))));
+    Rr[1] = qmulTo(M.R[1], rq, qmulTo(HR_Q, qB, qeulerTo(HR_Q, at('hipR', 0), at('hipR', 1), at('hipR', 2))));
     // feet to ankles, before the hips settle, so that a long lunge lowers the body instead of tearing the back foot off the floor
     const A = HR_A;
     for (let s = 0; s < 2; s++) {
@@ -173,7 +177,7 @@ class HeroRig {
         fq0 = qmulTo(A[s].fq0, qaxisTo(HR_Q, 0, 1, 0, f.yaw), qmulTo(HR_Q2, qaxisTo(HR_Q2, 1, 0, 0, f.sp * (1 - air)), qaxisTo(HR_Q3, 0, 0, 1, f.sr * (1 - air)))),
         pq = qaxisTo(HR_Q, 1, 0, 0, f.pit),
         w = vcopy(HR_W, f.w);
-      let fq = qmul(fq0, pq);
+      let fq = qmulTo(M.R[ft], fq0, pq);
       if (air > 0) {
         HR_T[0] = at(s ? 'rf' : 'lf', 0);
         HR_T[1] = at(s ? 'rf' : 'lf', 1);
@@ -190,13 +194,13 @@ class HeroRig {
         HR_D[0] = ank[0] - J[to][0];
         HR_D[1] = ank[1];
         HR_D[2] = ank[2] - J[to][2];
-        a = vadd(vaddTo(HR_T, w, qrotTo(HR_T, fq0, HR_T)), qrotTo(HR_D, fq, HR_D));
+        a = vaddTo(M.P[ft], vaddTo(HR_T, w, qrotTo(HR_T, fq0, HR_T)), qrotTo(HR_D, fq, HR_D));
       } else {
         HR_T[0] = HR_T[2] = 0;
         HR_T[1] = ank[1];
-        a = vadd(w, qrotTo(HR_T, fq, HR_T));
+        a = vaddTo(M.P[ft], w, qrotTo(HR_T, fq, HR_T));
       }
-      if (air > 0) a = vlerp(a, w, air);
+      if (air > 0) vlerpTo(a, a, w, air);
       A[s].a = a;
       A[s].fq = fq;
     }
@@ -217,12 +221,12 @@ class HeroRig {
       this.low = clamp(this.low, was - 2.2 * dt, was + 2.6 * dt);
       hip[1] -= this.low * (1 - air * 2);
     }
-    P[1] = vadd(hip, rp);
-    P[0] = this.pos.slice();
+    P[1] = vaddTo(M.P[1], hip, rp);
+    P[0] = vcopy(M.P[0], this.pos);
     Rr[0] = qy;
     const br = this.breath * 0.022;
-    this.fk(2, 1, qmul(Rr[1], qeulerTo(HR_Q, at('ch', 0) * 0.42 - br * 0.5, at('ch', 1) * 0.42, at('ch', 2) * 0.42)));
-    this.fk(3, 2, qmul(Rr[2], qeulerTo(HR_Q, at('ch', 0) * 0.58 - br, at('ch', 1) * 0.58, at('ch', 2) * 0.58)));
+    this.fk(2, 1, qeulerTo(HR_Q, at('ch', 0) * 0.42 - br * 0.5, at('ch', 1) * 0.42, at('ch', 2) * 0.42));
+    this.fk(3, 2, qeulerTo(HR_Q, at('ch', 0) * 0.58 - br, at('ch', 1) * 0.58, at('ch', 2) * 0.58));
     // head: authored pose plus a look that arrives a little late and settles
     let ly = 0,
       lp = 0;
@@ -240,8 +244,8 @@ class HeroRig {
     spring(this.lp, lp * this.lookW, 9, 0.85, ldt);
     const hw = 1 - 0.75 * this.lookW,
       hq = qeulerTo(HR_Q, (at('hd', 0) + this.lp.x) * 0.5, (at('hd', 1) * (this.look ? hw : 1) + this.ly.x) * 0.5, at('hd', 2) * 0.5);
-    this.fk(4, 3, qmul(Rr[3], hq));
-    this.fk(5, 4, qmul(Rr[4], hq));
+    this.fk(4, 3, hq);
+    this.fk(5, 4, hq);
     // legs
     for (let s = 0; s < 2; s++) {
       const th = s ? 18 : 14,
@@ -250,7 +254,7 @@ class HeroRig {
         f = F[s],
         sx = s ? -1 : 1,
         { a, fq, fq0 } = A[s];
-      const T = boneRide(P, Rr, J, 1, th);
+      const T = boneRideTo(M.P[th], P, Rr, J, 1, th);
       HR_T[0] = sx * 0.2;
       HR_T[1] = 0.12;
       HR_T[2] = 1;
@@ -258,8 +262,8 @@ class HeroRig {
       if (air > 0) pole = vlerp(pole, qrot(qB, [sx * 0.3, 0.1, 1]), air);
       P[ft] = limbIK(this, T, a, this.len.th, this.len.sh, pole, this.legs[s], th, th + 1);
       Rr[ft] = fq;
-      P[to] = vadd(P[ft], qrotTo(HR_T, fq, vsubTo(HR_T, J[to], J[ft])));
-      Rr[to] = f.pit > 0 ? qmul(fq0, qaxisTo(HR_Q, 1, 0, 0, f.pit * 0.15)) : fq;
+      P[to] = vaddTo(M.P[to], P[ft], qrotTo(HR_T, fq, vsubTo(HR_T, J[to], J[ft])));
+      Rr[to] = f.pit > 0 ? qmulTo(M.R[to], fq0, qaxisTo(HR_Q, 1, 0, 0, f.pit * 0.15)) : fq;
     }
     this.fill();
     // arms: targets ride on the chest position but keep the character's heading, so blade arcs stay exactly as authored
@@ -332,9 +336,10 @@ class HeroRig {
   }
   // a hanging thing: a weight on a short line, pulled gently back to how it was sewn on
   swing(q, dt) {
-    // q.t and q.o belong to q alone and are written where they are; the rest is scratch, and only the pivot and the turn are made anew
+    // q.t and q.o belong to q alone and are written where they are; the rest is scratch
     const { P, R: Rr, b: J } = this,
-      A = vadd(P[q.par], qrotTo(HR_T, Rr[q.par], vsubTo(HR_T, q.p, J[q.par]))),
+      M = this.mine,
+      A = vaddTo(HR_PIN, P[q.par], qrotTo(HR_T, Rr[q.par], vsubTo(HR_T, q.p, J[q.par]))),
       rest = qrotTo(HR_REST, Rr[q.par], V_DOWN),
       N = 2,
       h = min(dt, 0.04) / N;
@@ -395,8 +400,8 @@ class HeroRig {
     }
     // nothing hangs into the body: keep it on the outside of its pivot
     const d = vnormTo(HR_D, vsubTo(HR_D, t, A));
-    Rr[q.i] = qmul(qfromToTo(HR_Q, rest, d), Rr[q.par]);
-    P[q.i] = A;
+    Rr[q.i] = qmulTo(M.R[q.i], qfromToTo(HR_Q, rest, d), Rr[q.par]);
+    P[q.i] = vcopy(M.P[q.i], A);
   }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
@@ -418,5 +423,9 @@ class HeroRig {
       ty = 2 * (z * v0 - x * v2),
       tz = 2 * (x * v1 - y * v0);
     return [P[0] + (v0 + w * tx + y * tz - z * ty), P[1] + (v1 + w * ty + z * tx - x * tz), P[2] + (v2 + w * tz + x * ty - y * tx)];
+  }
+  // the same into o, for a place that is read at once or that is the caller's alone
+  attachTo(o, i, p) {
+    return boneAt(o, this.P[i], this.R[i], p, this.b[i]);
   }
 }

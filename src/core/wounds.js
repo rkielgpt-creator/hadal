@@ -1090,8 +1090,9 @@ class Wound {
     this.rim[2] = 11 + 9 * ((s * 3.71) % 1);
     this.rim[3] = s * 91;
   }
+  // (a list of its own, written over: read it at once)
   side() {
-    return vcross(this.nn, this.t);
+    return vcrossTo(this.s_ || (this.s_ = [0, 0, 0]), this.nn, this.t);
   }
   weight() {
     // what is lost least when it goes: small, old

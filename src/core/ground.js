@@ -79,6 +79,7 @@ Object.assign(R, {
       // the front has to pass the farthest corner before the tile is finished
       let far = 0;
       for (const s of t.statics) far = max(far, hyp(s.c[0] - f[0], s.c[2] - f[1]) + s.rad);
+      this.becoming = true;
       t.b = { x: f[0], z: f[1], r: 0, end: far + b.band * (b.gold ? 2 : 1.6) + hi[1] * 0.35, age: 0, dir: 1, sd: random(), ...b };
       t.b.cap = t.hold === undefined ? 9 : t.hold;
       // which way it lies from there, and half the angle it takes up
@@ -102,6 +103,7 @@ Object.assign(R, {
   // has the ground at this point set? 0 still silt, 1 yes. Flames and lights that stand on new ground wait for this
   stood(p) {
     let k = 1;
+    if (!this.becoming) return k; // (asked for every flame, lamp and prop in every picture)
     for (const t of this.tiles.values()) {
       const b = t.b;
       if (!b || b.out || dist2(p, t.c) > t.rad) continue;
@@ -162,9 +164,12 @@ Object.assign(R, {
     s.rad = (vdist(m.lo, m.hi) / 2) * hyp(a[0], a[1], a[2]);
   },
   stepTiles(dt) {
-    for (const [key, t] of this.tiles) {
-      const b = t.b;
+    let any = false;
+    for (const t of this.tiles.values()) {
+      const b = t.b,
+        key = t.key;
       if (!b) continue;
+      any = true;
       b.age += dt;
       if (b.out) {
         b.k = (b.k === undefined ? 1 : b.k) - dt / 1.6;
@@ -183,6 +188,7 @@ Object.assign(R, {
         if (t.set) t.set();
       }
     }
+    this.becoming = any;
   },
   // ───── banks of silt over ground that has not decided: each belongs to a tile (t.silt = [x, z, radius]) and fades with it
   stepSilt(dt) {

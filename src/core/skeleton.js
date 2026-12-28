@@ -230,10 +230,10 @@ const Skeleton = {
   along(h, w, n = 8) {
     const L = this.of(h),
       out = [],
-      P = [],
+      P = this.line || (this.line = Array.from({ length: 15 }, () => [0, 0, 0])),
       reach = max(w.W, 0.012) + 0.012;
     if (!L.length) return out;
-    for (let i = -2; i <= 2; i++) for (const e of [0, 0.5, 1]) P.push(w.floor(i * 0.45, [0, 0, 0], e));
+    for (let i = -2, k = 0; i <= 2; i++) for (let e = 0; e < 3; e++) w.floor(i * 0.45, P[k++], e / 2);
     for (const s of L) {
       let d = 1e9;
       for (const p of P) d = min(d, this.gap(s, p));
@@ -244,9 +244,14 @@ const Skeleton = {
     return out.map(x => x.s);
   },
   gap(s, p) {
-    const d = vsub(s.b, s.a),
-      t = clamp(vdot(vsub(p, s.a), d) / (vdot(d, d) || 1), 0, 1);
-    return vdist(p, vmad(s.a, d, t)) - lerp(s.ra, s.rb, t);
+    // (a hundred bones and more are asked for each wound: plain numbers)
+    const a = s.a,
+      b = s.b,
+      d0 = b[0] - a[0],
+      d1 = b[1] - a[1],
+      d2 = b[2] - a[2],
+      t = clamp(((p[0] - a[0]) * d0 + (p[1] - a[1]) * d1 + (p[2] - a[2]) * d2) / (d0 * d0 + d1 * d1 + d2 * d2 || 1), 0, 1);
+    return hypot(p[0] - (a[0] + d0 * t), p[1] - (a[1] + d1 * t), p[2] - (a[2] + d2 * t)) - lerp(s.ra, s.rb, t);
   },
 };
 // ropes that learnt to come when they are called, a net, and an empty suit

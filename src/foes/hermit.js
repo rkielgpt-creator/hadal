@@ -6,7 +6,9 @@ const HER_RIM = {
   y: 1.3,
   r: 1.01,
   out(s, e, w) {
-    for (const [a, b] of [[s, e], [e, w]]) {
+    for (let k = 0; k < 2; k++) {
+      const a = k ? e : s,
+        b = k ? w : e;
       if (hyp(b[0], b[2]) <= this.r) continue;
       const x = b[0] - a[0],
         z = b[2] - a[2],
@@ -19,6 +21,7 @@ const HER_RIM = {
     return w[1];
   },
 };
+const HR6_Q = [0, 0, 0, 1], HR6_S = [0, 0, 0], HR6_W = [0, 0, 0], HR6_D = [0, 0, 0], HR6_U = [0, 0, 0], HR6_V = [0, 0, 0], HR6_C = [0, 0, 0], HR6_E = [0, 0, 0], HR6_UP = [0, 0, 0]; // Hermit.crook
 class Hermit extends Foe {
   constructor(assets, row, o) {
     super({
@@ -636,21 +639,25 @@ class Hermit extends Foe {
   // elbow is carried high as long as that is so. When it is not, it is turned down and back until the arm is clear, and in the end lies flat on the floor.
   // Where its elbow points, then: S, W shoulder and wrist, up where it would like to have it, base, qb the bell. All of it is worked out as the bell sees it
   crook(l, S, W, up, base, qb, dt) {
-    const q = qconj(qb),
-      s = vadd(HER_PIV, qrot(q, vsub(vsub(S, base), HER_PIV))),
-      w = vadd(HER_PIV, qrot(q, vsub(vsub(W, base), HER_PIV))),
+    // (asked for six arms in every frame, and `cut` up to thirty times for each: in lists of its own)
+    const q = qconjTo(HR6_Q, qb),
+      s = vaddTo(HR6_S, HER_PIV, qrotTo(HR6_S, q, vsubTo(HR6_S, vsubTo(HR6_S, S, base), HER_PIV))),
+      w = vaddTo(HR6_W, HER_PIV, qrotTo(HR6_W, q, vsubTo(HR6_W, vsubTo(HR6_W, W, base), HER_PIV))),
       far = vdist(s, w),
       len = clamp(far, abs(l.l1 - l.l2) + 0.02, l.l1 + l.l2 - 0.02),
-      d = vmul(vsub(w, s), 1 / max(far, 1e-4)),
+      d = vmulTo(HR6_D, vsubTo(HR6_D, w, s), 1 / max(far, 1e-4)),
       a = (l.l1 * l.l1 - l.l2 * l.l2 + len * len) / (2 * len),
       h = sqrt(max(0, l.l1 * l.l1 - a * a)),
-      u0 = qrot(q, up),
-      u = vnorm(vsub(u0, vmul(d, vdot(u0, d)))),
-      v = vmul(vcross(d, u), sin(l.a) > 0 ? -1 : 1),
-      c = vmad(s, d, a),
+      u0 = qrotTo(HR6_U, q, up),
+      u = vnormTo(HR6_U, vsubTo(HR6_U, u0, vmulTo(HR6_V, d, vdot(u0, d)))),
+      v = vmulTo(HR6_V, vcrossTo(HR6_V, d, u), sin(l.a) > 0 ? -1 : 1),
+      c = vmadTo(HR6_C, s, d, a),
       // how high above the rim an arm bent that way goes through the wall
       cut = f => {
-        const e = vadd(c, vadd(vmul(u, cos(f) * h), vmul(v, sin(f) * h)));
+        const e = HR6_E,
+          k = cos(f) * h,
+          m = sin(f) * h;
+        for (let i = 0; i < 3; i++) e[i] = c[i] + (u[i] * k + v[i] * m);
         return max(HER_RIM.out(s, e, w) - HER_RIM.y, 0);
       };
     // in the leap it hangs down before it has to, or the fall is over before it is there
@@ -676,7 +683,7 @@ class Hermit extends Foe {
       best = x[1] <= y[1] ? x[0] : y[0];
     }
     l.crook = l.crook === undefined ? best : dampA(l.crook, best, 18, dt);
-    return qrot(qb, vadd(vmul(u, cos(l.crook)), vmul(v, sin(l.crook))));
+    return qrotTo(HR6_E, qb, vaddTo(HR6_E, vmulTo(HR6_U, u, cos(l.crook)), vmulTo(HR6_V, v, sin(l.crook))));
   }
   solve(dt, hT, pit, rol, curl, tip, k, slack, twist, spread, paw) {
     // it leans on the hands that are down, and droops toward the ones that are not
@@ -708,8 +715,9 @@ class Hermit extends Foe {
     const P = this.P,
       Rr = this.R,
       B = this.b,
-      piv = [0, 1.0, 0],
-      bw = v => vadd(base, vadd(piv, qrot(qb, vsub(v, piv))));
+      // a point of the bell, as it was cast, where it is now: into o
+      bwTo = (o, v) => vaddTo(o, base, vaddTo(o, HER_PIV, qrotTo(o, qb, vsubTo(o, v, HER_PIV)))),
+      bw = v => bwTo([0, 0, 0], v);
     P[0] = this.pos.slice();
     Rr[0] = qy;
     P[1] = bw(B[1]);
@@ -774,7 +782,7 @@ class Hermit extends Foe {
         }
       }
       const sW = bw(B[l.i]),
-        up = vnorm(vadd(vmul([sin(a), 0, cos(a)], 0.75), [0, 1, 0])),
+        up = vnormTo(HR6_UP, vaddTo(HR6_UP, vmulTo(HR6_UP, vset(HR6_UP, sin(a), 0, cos(a)), 0.75), V_UP)),
         hw = [sin(a) * -0.06, l.wy, cos(a) * -0.06],
         W = vadd(l.f, hw);
       const sd = sin(l.a) > 0 ? 1 : -1,
