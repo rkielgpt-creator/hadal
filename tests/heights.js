@@ -57,18 +57,17 @@ for (const id of (ENV.REGION || 'parish,kelp,vents').split(','))
       Chase.forget();
       const R = reach([n.x - sin(a) * n.r * 0.9, n.y, n.z - cos(a) * n.r * 0.9]);
       if (R.size < 60) lost.push(who + ' nobody gets in: ' + R.size);
-      for (const q of L.r.node.items || []) {
+      for (const q of n.items || []) {
         const k = Chase.node(q.p);
         things++;
         if (k < 0 || !R.has(k)) lost.push(`${who} ${q.id} at ${n.local(q.p[0], q.p[2]).map(v => v.toFixed(1))}, ${(q.p[1] - n.y).toFixed(1)} up: ${k < 0 ? 'lies nowhere' : 'nobody gets there'}`);
       }
-      for (const q of L.r.node.foes || []) {
+      for (const q of n.foes || []) {
         const y = World.height(q.p[0], q.p[2], q.p[1]);
         if (q.o && q.o.at) ups++;
         if (abs(q.p[1] - y) > 0.4 || (q.o && q.o.at && q.p[1] - n.y < q.o.at - 1.2)) lost.push(`${who} ${q.id} was to stand ${((q.o && q.o.at) || 0).toFixed(1)} up, is at ${(q.p[1] - n.y).toFixed(1)}`);
       }
-      const w = (L.r.warn || []).concat(L.r.node.warn || []);
-      if (ENV.SHOW) console.log(who, 'plates', D.plates.length, 'ladders', D.ladders.length, 'lifts', D.lifts.length, 'rings', D.swings.length, 'squares', R.size, 'of them up', [...R].filter(k => Chase.of(k).y > n.y + 2.4).length, w.join('; '));
+      if (ENV.SHOW) console.log(who, 'plates', D.plates.length, 'ladders', D.ladders.length, 'lifts', D.lifts.length, 'rings', D.swings.length, 'squares', R.size, 'of them up', [...R].filter(k => Chase.of(k).y > n.y + 2.4).length);
     }
 check(!lost.length, lost.length + ' things out of reach:\n' + lost.slice(0, 20).join('\n'));
 return `heights ok: ${places} places, ${things} things, ${ups} creatures on floors`;
