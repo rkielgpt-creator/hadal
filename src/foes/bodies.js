@@ -19,7 +19,7 @@
   // six human arms under a cracked bell. The arms bleed as arms do
   say('hermit', {
     blood: 'blood',
-    inside: 'meat',
+    inside: { is: 'meat', own: [0.9, 0.16, 0.05, 0.35], beat: [0.5, 1, 0.012] },
     tough: 1.1,
     where: { bone: { 1: 'bronze' } },
     parts: [0, 1, 2, 3, 4, 5].map(k => ({ id: 'arm' + k, bone: 3 + k * 3, hp: 60 })),

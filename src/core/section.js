@@ -203,7 +203,7 @@ const Section = {
     const face = S.loops.length > 0;
     S.dl = this.dl || (this.dl = new Float32Array(SEC_SEG * 2));
     S.dl.fill(0, 0, m * 2);
-    if (face && S.fleshy && !S.clad) this.shrink(S, own);
+    if (face && S.fleshy && !S.clad && !o.bowl) this.shrink(S, own);
     if (face) {
       yield;
       this.grid(S);
@@ -834,8 +834,10 @@ const Section = {
     S.fat = min((I.fat[3] === undefined ? I0.fat[3] : I.fat[3]) * clamp(R_ / 0.055, 0.35, 1.5), S.deep * 0.5);
     const im = vec => [vdot(vec, U), vdot(vec, V), vdot(vec, n)],
       bones = [],
-      rods = bony ? Skeleton.of(h) : [],
+      all = bony ? Skeleton.of(h) : [],
+      rods = o.bowl ? [] : all,
       zm = S.zm;
+    if (o.bowl) this.bared(S, all);
     let ribs = 0,
       spine = null;
     for (const q of rods) {
@@ -1173,7 +1175,7 @@ const Section = {
       in_ = S.T + S.fat,
       hollow = S.look === 4,
       // the skin has drawn back furthest, the outer muscles less, the deep ones least: a stump is a low cone
-      cone = S.trunk ? 0.004 : clamp(S.R * r(0.06, 0.13), 0.0012, 0.012) * (1 + S.tear),
+      cone = S.o.bowl ? 0 : S.trunk ? 0.004 : clamp(S.R * r(0.06, 0.13), 0.0012, 0.012) * (1 + S.tear),
       deep = hollow ? clamp(S.R * 0.9, 0.03, 0.14) : 0,
       bare = 0.004 + S.R * 0.05,
       jag = S.look === 5 || S.look === 9 ? clamp(S.R * 0.12, 0.002, 0.012) : 0,
@@ -1189,7 +1191,7 @@ const Section = {
           x = S.gx + i * st,
           y = S.gy + j * st,
           ze = lerp(F[e + 2], F[e + 5], T[k]);
-        B[k] = lerp(ze, S.zm, smooth(0, max(S.deep * 0.8, 0.01), d));
+        B[k] = S.o.bowl ? this.bowl(S, x, y, ze, d) : lerp(ze, S.zm, smooth(0, max(S.deep * 0.8, 0.01), d));
         let z = cone * smooth(S.T, S.deep * 0.9, d) - 0.0016 * (1 - smooth(0, S.T * 1.3 + 0.0006, d)) - lerp(F[e + 6], F[e + 7], T[k]) * (1 - smooth(0, bare, d)),
           f = 0,
           q = 1;
@@ -1230,6 +1232,64 @@ const Section = {
         Hs[k] = z;
         Hf[k] = z + f;
         Z[k] = q;
+      }
+  },
+  // the floor of a place that was hewn out (wounds_hew.js), at x, y of the plane; at its edge it is the skin itself
+  bowl(S, x, y, ze, d) {
+    const E = S.o.bowl,
+      p = [S.U[0] * x + S.V[0] * y, S.U[1] * x + S.V[1] * y, S.U[2] * x + S.V[2] * y];
+    return lerp(ze, min(ze, Hew.floor(E, vdot(p, E.s), vdot(p, E.t))), smooth(0, 0.007, d));
+  },
+  // the bones that run through what was hewn out are left standing in it: from where each comes out of the wall to where it goes in again
+  bared(S, rods) {
+    const E = S.o.bowl,
+      L = (S.rods = []);
+    for (const q of rods) {
+      if (L.length > 7) break;
+      let a = -1,
+        b = -1;
+      const K = 14;
+      for (let i = 0; i <= K; i++) {
+        const p = vlerp(q.a, q.b, i / K);
+        if (Hew.in(E, p[0], p[1], p[2]) > 0.001) {
+          if (a < 0) a = i;
+          b = i;
+        }
+      }
+      if (a < 0) continue;
+      // only what lies under the skin that was there
+      const m = vlerp(q.a, q.b, (a + b) / 2 / K),
+        r = lerp(q.ra, q.rb, (a + b) / 2 / K);
+      if (vdot(vsub(m, E.c), E.n) > -r * 0.4) continue;
+      L.push({ a: vlerp(q.a, q.b, max(0, a - 1.6) / K), b: vlerp(q.a, q.b, min(K, b + 1.6) / K), r, rib: q.rib });
+    }
+  },
+  rod(S, M, q, bone) {
+    const K = [6, 7, 10][R.q],
+      ax = vnorm(vsub(q.b, q.a)),
+      u = vnorm(vcross(ax, abs(ax[1]) < 0.8 ? [0, 1, 0] : [1, 0, 0])),
+      v = vcross(ax, u),
+      col = S.I.bone || [0.7, 0.62, 0.48],
+      rows = [];
+    for (let j = 0; j < 4; j++) {
+      const f = j / 3,
+        c = vlerp(q.a, q.b, f),
+        r = q.r * (1 + 0.12 * Math.sin(f * 7 + S.o.seed * 40)),
+        w = [];
+      for (let i = 0; i < K; i++) {
+        const a = (i / K) * TAU,
+          n = vadd(vmul(u, Math.cos(a)), vmul(v, Math.sin(a))),
+          o = M.put(vmad(c, n, r), n, col, 0.35, 0.95, 0, 0, 0.35, max(0, LAYERS.indexOf('IVORY')), 9, bone);
+        this.mark(M, o, ((a * q.r) % 1 + 1) % 1, f, 5, 0.5);
+        w.push(o);
+      }
+      rows.push(w);
+    }
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < K; i++) {
+        const e = (i + 1) % K;
+        M.tri(rows[j][i], rows[j][e], rows[j + 1][e]);
+        M.tri(rows[j][i], rows[j + 1][e], rows[j + 1][i]);
       }
   },
   // ───── the picture of it
@@ -1347,7 +1407,7 @@ const Section = {
     if (!p || !p.u || !p.u.uSec) return;
     if (!m) return void p.set('uSec', this.none || R.noPic).set('uSw', 0, 0, 0, 0);
     const t = G.time - m.born;
-    p.set('uSec', m.t).set('uSw', 0.25 + 0.8 * smooth(-0.3, 2.6, t), smooth(14, 80, t), m.hot * (0.42 + 0.58 * Math.exp(-max(0, t) / 26)), m.neu);
+    p.set('uSec', m.t || this.none || R.noPic).set('uSw', 0.25 + 0.8 * smooth(-0.3, 2.6, t), smooth(14, 80, t), m.hot * (0.42 + 0.58 * Math.exp(-max(0, t) / 26)), m.neu);
   },
   // ───── triangles
   // the colour, layer and so on of things that the wound shader works out for itself: what mirrors, shadows and plain programs see
@@ -1419,6 +1479,7 @@ const Section = {
         if (sg > 0) sw ? (M.tri(a, b, f), M.tri(b, e, f)) : (M.tri(a, b, e), M.tri(a, e, f));
         else sw ? (M.tri(a, f, b), M.tri(b, f, e)) : (M.tri(a, e, b), M.tri(a, f, e));
       }
+    if (sg > 0) for (const q of S.rods || []) this.rod(S, M, q, b0);
     for (const b of S.bones) if (b.r > 0.0028 && !b.own && b.k !== 3) this.stub(S, M, sg, b, b0); // (a vertebra lies level with what is round it)
   },
   mark(M, v, x, y, k, w) {
@@ -1543,6 +1604,7 @@ const Section = {
       s = l.s,
       m = s.length,
       at = sg > 0 ? 1 : 3,
+      wide = S.o.bowl ? 3.2 : 1.5, // (true to life they could not be seen from where he stands)
       T = S.clad ? 0.002 : clamp(min(S.T, (abs(l.area) / l.len) * 0.9), 0.0008, 0.0045),
       hard = !S.fleshy && S.look !== 7,
       look = (MATTER[S.outer] || MATTER.skin).look / 16,
@@ -1570,8 +1632,8 @@ const Section = {
         w1 = T * (0.35 + 0.75 * j),
         low = hard ? 0 : 0.5 + (0.5 * (x * S.gv[0] + y * S.gv[1])) / Math.sqrt(max(S.big.area, 1e-5) / PI), // the wet gathers at the bottom of it
         // out over the skin, and up
-        g = [0, hard ? 0.0003 : 0.0002 + 0.0017 * j * j, -w1, -w1 - 0.0018],
-        z = [0, hard ? 0.0008 : 0.0003 + 0.0012 * j, 0.0002, -0.0030];
+        g = [0, hard ? 0.0003 : (0.0002 + 0.0017 * j * j) * wide, -w1 * wide, -w1 * wide - 0.0018],
+        z = [0, hard ? 0.0008 : (0.0003 + 0.0012 * j) * wide, 0.0002, -0.003 * wide];
       for (let r = 0; r < 4; r++) {
         const nr = r === 0 ? O : r === 1 ? vnorm(vadd(vmul(n, sg), vmul(O, 0.7))) : r === 2 ? vnorm(vadd(vmul(n, sg), vmul(O, -0.5))) : vnorm(vadd(vmul(n, sg * 0.5), vmul(O, -1)));
         const v = M.twin(v0, vadd(p0, vadd(vmul(O, g[r]), vmul(n, sg * z[r]))), nr);

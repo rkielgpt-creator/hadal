@@ -3100,7 +3100,7 @@ const Tissue = {
       E = tisRed(I.deep, I.look, 0.25),
       O = I.organ || vmul(I.flesh, 0.6),
       // fat: its colour, and how much of it there is; flesh, and how far light goes into it; blood; the depth, and how wide the pale edge of a cut hide is; organs
-      u = new Float32Array([I.fat[0], I.fat[1], I.fat[2], clamp(ft / 0.01, 0, 2.5), F[0], F[1], F[2], clamp(I.sss - 0.3, 0, 0.7) * min(1, soft), bc[0], bc[1], bc[2], bl.glow || 0, E[0], E[1], E[2], 0.0012, O[0], O[1], O[2], 0]);
+      u = new Float32Array([I.fat[0], I.fat[1], I.fat[2], clamp(ft / 0.01, 0, 2.5), F[0], F[1], F[2], clamp(I.sss - 0.3, 0, 0.7) * min(1, soft), bc[0], bc[1], bc[2], bl.glow || 0, E[0], E[1], E[2], 0.0012, O[0], O[1], O[2], 0, ...(I.own || [0, 0, 0, 0])]);
     return (h.tisIn = { b, is, I, bl, bc, ft, soft, u, F });
   },
   // is the wound in the trunk? By the bones under it if the body has them, else by where it is in the body

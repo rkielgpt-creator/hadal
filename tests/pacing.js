@@ -153,7 +153,7 @@ r = out.weak = run(60, 300, () => 4, s => cost(37, s), 10);
 check(r.px === 0.82 && r.least === 0.82 && r.every === 2, 'a weak card: ' + JSON.stringify(r));
 auto(60);
 r = run(60, 300, () => 4, s => cost(80, s), 10);
-check(r.least === 0.82, 'the picture fell below what it may: ' + JSON.stringify(r));
+check(r.least === 0.82 && r.px === 0.82 && App.hz > 58, 'the picture fell below what it may, or a card that holds every picture up was taken for a slow screen: ' + JSON.stringify([App.hz, r]));
 // smoothness first, if he wants it so: the small steps come before the slower turn
 auto(60, 1, 1);
 r = out.smooth = run(60, 300, () => 4, s => cost(18.2, s), 20);
@@ -198,9 +198,58 @@ Opt.set('fps', 1); Opt.set('q', 'auto'); App.setPx(2); fresh(); Governor.weigh(4
 check(Governor.strong && Governor.list.every(s => s.px === 1 && !s.eco), 'Rich is not fixed on a strong card: ' + JSON.stringify(Governor.list));
 whole(run(120, 300, every(9, 4, 28), s => 15.5), 'Rich on a strong card');
 App.setPx(1);
-// what the title says about a card, before play begins
+// a slow title says nothing about a card: shaders are being finished, packs unfolded, the card is asleep
 auto(60); const q0 = window.FORCE_Q; window.FORCE_Q = undefined;
-for (const [ms, every_, px] of [[5, 1, 1], [13, 1, 1], [18, 2, 1], [30, 2, 1]]) { Governor.again(); Governor.weigh(ms); check(App.every === every_ && Governor.now.px === px, `${ms} ms for the title: ` + JSON.stringify([App.every, Governor.now])); }
+for (const ms of [5, 13, 30, 80, 400]) { Governor.again(); Governor.weigh(ms); check(App.every === 1 && Governor.now.px === 1 && !Governor.next && !localStorage.getItem('hadal.card'), `${ms} ms for the title: ` + JSON.stringify([App.every, Governor.now, Governor.next])); }
+// ── which level a device begins with, and who may ever be sent to another
+{
+  const ge = gl.getExtension, gp = gl.getParameter, mm = matchMedia, ua = navigator.userAgent, phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)';
+  const as = (g, agent, coarse = true) => {
+    gl.getExtension = k => (/debug_renderer/.test(k) ? { UNMASKED_RENDERER_WEBGL: 99 } : ge.call(gl, k)); gl.getParameter = k => (k === 99 ? g : gp.call(gl, k));
+    matchMedia = q => ({ ...mm(q), matches: coarse && /coarse/.test(q) }); navigator.userAgent = agent;
+    Governor.next = null; Governor.shorts = Governor.room = 0; Governor.shortT = -1e9;
+    App.auto0 = App.detect(); auto(60); App.setPx(App.auto0);
+    return App.auto0;
+  };
+  const says = (q, how, why) => { check(App.auto0 === q && how.test(App.how), `${why}: ${App.auto0}, ${App.how}`); };
+  // what 0.10.2 wrote down after a slow start is forgotten
+  localStorage.setItem('hadal.tier', JSON.stringify({ q: 0, less: 1, t: Date.now() }));
+  as('Apple GPU', phone); says(1, /Apple phone/, 'an iPhone that was taken for a weak one');
+  check(!localStorage.getItem('hadal.tier'), 'the old note is still there');
+  // an Apple phone stays on its level whatever is measured, and whatever is written down
+  r = run(60, 900, () => 4, s => cost(80, s), 10);
+  check(!Governor.next && !localStorage.getItem('hadal.card'), 'an iPhone is to begin with less: ' + JSON.stringify(Governor.next));
+  Governor.keep({ q: 0, n: 1, left: 3, how: 'x' }); as('Apple GPU', phone); says(1, /Apple phone/, 'an iPhone with a note');
+  localStorage.removeItem('hadal.card');
+  as('Apple GPU', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'); check(Governor.sure, 'an iPad was not known');
+  as('Apple GPU', 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_8 like Mac OS X)'); check(!Governor.sure, 'an iPhone 7 is not a new one');
+  as('Apple M5 Max', 'x', false); says(2, /computer/, 'a new Mac');
+  for (const g of ['Mali-G52 MC2', 'Mali-T830', 'Adreno (TM) 506', 'PowerVR Rogue GE8320']) as(g, 'x'), says(0, /small card/, g);
+  for (const g of ['Mali-G610', 'Mali-G78', 'Mali-G720', 'Adreno (TM) 619', 'Adreno (TM) 740', 'Xclipse 940']) as(g, 'x'), says(1, /for a phone/, g);
+  // another phone begins with less only after its card was too slow in three different minutes of play, not because of script, a start or one hard minute
+  as('Adreno (TM) 610', 'x');
+  r = run(60, 600, () => 45, s => cost(9, s), 10);
+  check(!Governor.next, 'script made a weak card of it');
+  as('Adreno (TM) 610', 'x');
+  r = run(60, 100, () => 4, s => cost(80, s), 10);
+  check(!Governor.next, 'one hard minute was enough');
+  r = run(60, 200, () => 4, s => cost(80, s), 10);
+  check(Governor.next && Governor.next.q === 0 && App.q === 1, 'a weak card was not noticed, or something changed under his hands: ' + JSON.stringify([Governor.next, App.q]));
+  out.next = Governor.tell(18, 4).split('\n').pop();
+  check(/^from the next start on Low: in play the card took \d+ ms$/.test(out.next), 'the corner does not say so: ' + out.next);
+  as('Adreno (TM) 610', 'x'); says(0, /in play the card took/, 'the next start');
+  // …for one start; then it is asked again, and if the answer is the same it holds for two
+  as('Adreno (TM) 610', 'x'); says(1, /for a phone/, 'the start after that');
+  run(60, 300, () => 4, s => cost(80, s), 10);
+  for (const q of [0, 0, 1]) check(as('Adreno (TM) 610', 'x') === q, 'asked again too soon or too late');
+  // on Low with room to spare: the next start begins with more
+  localStorage.removeItem('hadal.card'); as('Mali-G57 MC2', 'x'); check(App.q === 0, 'Mali-G57');
+  run(60, 200, () => 4, s => 14, 5); check(!Governor.next, 'a full card is to do more');
+  run(60, 200, () => 4, s => 6, 5); check(Governor.next && Governor.next.q === 1, 'room on Low was not seen: ' + JSON.stringify(Governor.next));
+  as('Mali-G57 MC2', 'x'); says(1, /on Low the card took \d ms/, 'after room on Low');
+  localStorage.removeItem('hadal.card'); gl.getExtension = ge; gl.getParameter = gp; matchMedia = mm; navigator.userAgent = ua;
+  Governor.kept_ = {}; Governor.next = null; Governor.sure = false; App.auto0 = 1; App.how = 'for a test'; auto(60);
+}
 window.FORCE_Q = q0; Governor.again();
 // ── the clocks themselves: a query is read back, nonsense is not believed, and a fence is asked until it answers
 const held = App.frame;
@@ -227,7 +276,7 @@ const held = App.frame;
 }
 // ── what he can read out to us
 Governor.again(); Governor.set(1, 'the card took 21 ms');
-check(/^58 fps of 60\nMedium, .*step 1 of \d\nscript 3\.2 ms, card .*\n0 s ago: the card took 21 ms$/.test(Governor.tell(58, 3.2)), 'the corner says: ' + Governor.tell(58, 3.2));
+check(/^58 fps of 60\nMedium \(for a test\), .*step 1 of \d\nscript 3\.2 ms, card .*\n0 s ago: the card took 21 ms$/.test(Governor.tell(58, 3.2)), 'the corner says: ' + Governor.tell(58, 3.2));
 Governor.again();
 
 // ── 4. the setting is there to be tapped, and a broken one falls back

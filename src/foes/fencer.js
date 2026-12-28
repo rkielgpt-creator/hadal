@@ -1492,7 +1492,7 @@ if (typeof Wounds !== 'undefined')
   Wounds.body('fencer', {
     blood: 'ink',
     // pale meat like a cuttlefish's, wound in rings, and a plate of chalk where a man has ribs
-    inside: { is: 'mantle', bone: [0.88, 0.86, 0.78, 0.055] },
+    inside: { is: 'mantle', bone: [0.88, 0.86, 0.78, 0.055], own: [0.42, 0.2, 1.1, 0.5], beat: [0.9, 1.2, 0.02] },
     tough: 0.95,
     parts: [
       { id: 'armR', bone: 11, hp: 46 },

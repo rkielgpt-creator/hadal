@@ -1005,7 +1005,7 @@ class BodyPiece {
       this.w[2] += rnd(-2, 2) * k;
       this.rest = this.still_ = 0;
     }
-    if (this.rest > 0.4 && !(this.tree && this.t < 4)) return true;
+    if (this.rest > 0.4 && !(this.tree && this.t < 4) && !this.hang) return true;
     const N = 2,
       h = min(dt, 0.033) / N;
     if (this.tree) {
@@ -1013,10 +1013,37 @@ class BodyPiece {
       this.bend();
     }
     this.feel();
-    for (let s = 0; s < N; s++) this.sub(h);
+    if (this.hang && !BodyParts.held(this, dt)) this.hang = null;
+    for (let s = 0; s < N; s++) {
+      this.sub(h);
+      if (this.hang) this.tether(h);
+    }
     this.pose();
-    this.smear();
+    if (!this.hang) this.smear();
     return true;
+  }
+  // It still hangs by a strip of itself (hang: l the place of that on the piece as it lay when it parted, at where the body has it now, go how fast that moves)
+  tether(h) {
+    const { l, at, go } = this.hang,
+      X = this.x,
+      v = this.v,
+      w = this.w,
+      r = qrot(this.q, l);
+    for (let it = 0; it < 2; it++)
+      for (let a = 0; a < 3; a++) {
+        const n = [a === 0 ? 1 : 0, a === 1 ? 1 : 0, a === 2 ? 1 : 0],
+          u = v[a] + (a === 0 ? w[1] * r[2] - w[2] * r[1] : a === 1 ? w[2] * r[0] - w[0] * r[2] : w[0] * r[1] - w[1] * r[0]),
+          rn = vcross(r, n),
+          j = (go[a] - u) / (1 + vdot(rn, this.spin(rn)));
+        v[a] += j;
+        const T = this.spin(vmul(rn, j));
+        for (let c = 0; c < 3; c++) w[c] += T[c];
+      }
+    const e = exp(-1.6 * h);
+    for (let c = 0; c < 3; c++) {
+      X[c] = at[c] - r[c];
+      w[c] = clamp(w[c] * e, -14, 14);
+    }
   }
   // the open end wipes the floor as it goes: a broken streak, wide where it presses, thinner the less is left in it
   smear() {
