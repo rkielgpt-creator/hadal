@@ -424,7 +424,14 @@ class Form {
       W.renew();
     };
     for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
-    for (const l of this.links.filter(l => l.kind === 'air')) this.hang(l, W), lay(l);
+    const air = this.links.filter(l => l.kind === 'air');
+    for (const l of air) {
+      const n = this.decks.length;
+      this.hang(l, W);
+      l.ok = this.decks.length > n || l.parts.length > 0;
+      lay(l);
+    }
+    this.strand(air);
     this.lobes(W);
     for (const l of roads) {
       yield;
@@ -452,8 +459,8 @@ class Form {
     W.renew();
     if (this.def.after) this.def.after(this, W);
     for (const p of this.places) if (p.r && !p.lost && !p.lift && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
-      if (!p.fixed) p.lost = true;
-      else if (this.fresh) throw new Error('form: a road runs over a place of the main road');
+      if (!p.fixed && p.hold === undefined) p.lost = true;
+      else if (this.fresh) throw new Error('form: a road runs over a place that has to be there');
     }
     // where no room was left for somebody, nobody lives
     this.places.forEach((p, i) => p.lost && ((p.tpl = ''), (p.wild = true), (p.kind = ''), (p.r = 0), (p.rest = p.cost = undefined), this.fresh && (this.rec.p[i] = { ...this.rec.p[i], tpl: '', rest: undefined, cost: undefined })));
@@ -741,6 +748,19 @@ class Form {
     this.decks.push({ mid: line[m >> 1].slice(0, 2), len: D, link: l, o: { t: 'strip', p: line, kind, rail: l.rail === undefined ? this.R.pick([true, true, 0.7]) : l.rail, posts: l.posts === undefined ? kind !== 'rope' : l.posts, name: l.name, frail: l.frail } });
     W.tread({ parts: l.parts, w: l.w });
     W.shade(this.decks[this.decks.length - 1].o);
+  }
+  // a floor that no way has been found to, not even by way of others, is not there at all
+  strand(air) {
+    const on = new Set(this.places.filter(p => !p.lift).concat(this.ports));
+    for (let more = true; more; ) {
+      more = false;
+      for (const l of air) if (l.ok && on.has(l.a) !== on.has(l.b)) on.add(l.a).add(l.b), (more = true);
+    }
+    for (const p of this.places) {
+      if (!p.lift || on.has(p)) continue;
+      p.lost = true;
+      this.decks = this.decks.filter(d => d.own !== p && !(d.link && (d.link.a === p || d.link.b === p)));
+    }
   }
   // no table is a plain round: one or two smaller ones have grown together with it, a step lower, wherever nothing is in their way
   lobes(W) {

@@ -369,12 +369,13 @@ function* buildNode(realm, id) {
     // on a great table it grows on top, not in the dark beneath
     let U = { h: lat.h, D: lat.D, ao, mine: o => lat.by[o] === lat.k };
     if (n.table) {
-      const h = lat.h.slice(), D = lat.D.slice(), a = ao.slice(), on = new Uint8Array(h.length);
+      const h = lat.h.slice(), D = lat.D.slice(), a = ao.slice(), on = new Uint8Array(h.length); // 1: on top, 2: at its edge, where nothing would find a hold
       for (let j = 0, o = 0; j < lat.d; j++) for (let i = 0; i < lat.w; i++, o++) {
         const d = hypot(lat.x0 + i * CELL - n.x, lat.z0 + j * CELL - n.z);
         if (d < n.table + 0.2) (h[o] = n.y), (D[o] = d - n.table + 0.6), (a[o] = 1), (on[o] = 1);
+        if (abs(d - n.table - 0.2) < 0.76) on[o] = 2;
       }
-      U = { h, D, ao: a, mine: o => on[o] || lat.by[o] === lat.k };
+      U = { h, D, ao: a, mine: o => on[o] === 1 || (!on[o] && lat.by[o] === lat.k) };
     }
     const g = yield* undergrow({ march, all: Climes.grows(realm.id), tall: open, x0: lat.x0, z0: lat.z0, w: lat.w, d: lat.d, ...U }, grows, ...growRoom(puts));
     if (g) out.growth = g;

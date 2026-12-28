@@ -199,7 +199,7 @@ for (const id of (ENV.REGION || 'shoal,parish,kelp,vents').split(',')) {
       }
       for (const q of near.values()) if (!World.live.has(q.id)) await World.build(q.id, false);
       World.solidsAt = null;
-      const V0 = new Survey(F), J0 = V0.judge(), asked = p => p.r && J0.foot[V0.near(p.x, p.z, p.y)]; // what the plan promises can be walked to
+      const V0 = new Survey(F), J0 = V0.judge(), asked = p => p.r && J0.foot[V0.of(p)]; // what the plan promises can be walked to
       // the survey knows the plan; what counts here is the ground that was really built, with whatever the rooms have made of it
       const V = new Survey(F, 0.5);
       for (let n = 0; n < V.N; n++) if (V.y[n] === V.y[n]) {

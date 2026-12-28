@@ -218,6 +218,10 @@ class Survey {
     }
     return n;
   }
+  // the square where one stands in a place, or at a gate. Where a trunk goes up through its middle that is beside the trunk
+  of(e) {
+    return this.near(e.x + (e.trunk ? e.trunk + 1.3 : 0), e.z, e.y);
+  }
   near(x, z, h) {
     const c = this.cell(x, z), n = c < 0 ? -1 : this.under(c, h + 1.2);
     if (c < 0 || n >= 0) return n;
@@ -277,7 +281,7 @@ class Survey {
   }
   // the whole of it: what cannot be reached on foot (cut: on the main road; lost: beside it), and what cannot be left (traps)
   judge() {
-    const F = this.F, { y, w, N, to, fall, S, rim } = this, M = y.length, gate = e => this.near(e.x, e.z, e.y), all = F.ports.concat(F.places.filter(p => p.r)),
+    const F = this.F, { y, w, N, to, fall, S, rim } = this, M = y.length, gate = e => this.of(e), all = F.ports.concat(F.places.filter(p => p.r)),
       s = gate(F.gate), foot = this.flood([s], 0), any = this.flood([s], SV.most), home = this.flood([s], SV.safe, true), rash = this.flood([s], SV.brave, true),
       out = { cut: [], lost: [], traps: [], foot, any, home };
     for (const e of all) {
@@ -341,7 +345,7 @@ Object.assign(Form.prototype, {
       const V = new Survey(this), J = V.judge(), bad = J.traps.map(t => [V.sink(t), 1.25]);
       let leap = 0;
       for (const e of J.cut.concat(J.lost)) {
-        const n = V.near(e.x, e.z, e.y);
+        const n = V.of(e);
         if (n < 0) continue;
         // one small place in a form may ask for a brave leap down to it. Whatever else is there can be walked to
         if (!e.port && e.main === undefined && e.hold === undefined && J.home[n] && e.r < 7 && !leap && (J.bold = J.bold || V.flood([V.near(F.gate.x, F.gate.z, F.gate.y)], SV.brave))[n]) {
