@@ -243,6 +243,13 @@ out vec4 o;${GORE.fd}${GORE.gd}
 in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;
 #endif
 uniform vec4 uFront;uniform vec3 uBnC;
+// the phone test (sys/probe.js) leaves out one part of the work at a time to see what it costs. In the game PART is always true and gone when the shader is built
+#ifdef PROBE
+uniform int uCut;
+#define PART(n) ((uCut&n)==0)
+#else
+#define PART(n) true
+#endif
 #ifdef BORN
 in float vQ;uniform vec4 uBorn;uniform vec4 uBorn2;uniform vec3 uSilt;
 // the chart draws itself on new ground: a line for every depth, a heavier one for every fifth
@@ -278,6 +285,7 @@ void main(){
  #ifdef REFL
  if(vP.y<uClipY)discard;
  #endif
+ if(!PART(64)){o=vec4(.02,.05,.06,uOwn);return;}
  vec3 V=uEye-vP;float dist=length(V);V/=dist;vec3 n0=normalize(vN);
  vec3 alb=vC.rgb*vC.rgb*uTint;float rough=vC.a,ao=vK.r,metal=vK.g,em=vK.b,sss=vK.a;float layer=vL.x;vec3 nm=n0;
  #ifdef PIC
@@ -305,7 +313,7 @@ void main(){
  #ifdef REFL
  vec3 N=normalize(vR*n0);float cavd=1.;
  #else
- vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 bx=dFdx(vB),by=dFdy(vB);vec3 dn;vec4 dt=tri(vB,bx,by,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
+ vec3 w=abs(sw(n0,vL.z)),w2=w*w;w*=w2*w2;w/=w.x+w.y+w.z;vec3 bx=dFdx(vB),by=dFdy(vB);vec3 dn=vec3(0.);vec4 dt=vec4(.5);if(PART(4))dt=tri(vB,bx,by,w,layer,dn);dn=sw(dn,vL.z);float ds=uFx.y;
  #ifdef CUT
  if(vF.w==1.){ // knotted net: far away the holes turn to a steady stipple instead of closing
   float fp=max(length(bx),length(by))*float(textureSize(uDet,0).x);if(dt.b<mix(.20,.62*ign(gl_FragCoord.xy)+.02,smoothstep(1.2,5.,fp)))discard;}
@@ -402,7 +410,7 @@ ${GORE.g}
  #else
  // in full shade the sea light adds nothing, whatever the surface: leave out its caustics and all its terms. Leaves that let light through still ask
  vec2 cs=seaP(vP),csx=dFdx(cs),csy=dFdy(cs);float cl=.5*log2(max(dot(csx,csx),dot(csy,csy)))+log2(float(textureSize(uCau,0).x));
- float sh=(nl>-wrap)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):0.;float ck=0.;if(sh>0.||thr>0.)ck=cookieL(cs,cl);
+ float sh=(nl>-wrap)?(PART(1)?shadowAt(vP,Ng,max(dot(Ng,uL),0.),gl_FragCoord.xy):1.):0.;float ck=0.;if(sh>0.||thr>0.)ck=PART(2)?cookieL(cs,cl):1.;
  #endif
   #ifdef WND
   sh*=wSh.x;
@@ -416,7 +424,7 @@ ${GORE.g}
  if(thr>0.){float sb=shadowAt(vP+uL*.30,Ng,1.,gl_FragCoord.xy);float bk=max(-nl,0.);float t=clamp(dot(-V,uL),0.,1.),t2=t*t,t4=t2*t2;col+=uLC*ck*sb*alb*thr*(.42*bk+1.5*(t4*t4*t2)*bk+.10);}
  #endif
  // local lights
- for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=1./(d2+.09);float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);at*=wn*wn;
+ if(PART(8))for(int i=0;i<uPN;i++){vec3 l=uPL[i].xyz-vP;float d2=dot(l,l),r=uPL[i].w;if(d2>r*r)continue;float d=sqrt(d2);l/=d;float at=1./(d2+.09);float wq=d2/(r*r),wn=clamp(1.-wq*wq,0.,1.);at*=wn*wn;
    #ifdef WND
    at*=i==0?wSh.y:wSh.z;
    #endif
@@ -435,12 +443,12 @@ ${GORE.g}
   col+=uPC[i].rgb*at*(df*dd*.32+sp+alb*(ts+fzr*dd.g*.8+tt));
   if(coat>0.){float n1c=max(dot(Nc,l),0.);col+=uPC[i].rgb*at*coat*gs*n1c*dggx(clamp(dot(Nc,h),0.,1.),max(ac,.03))*vsm(nvc,n1c,ac)*fsch(vec3(.04),vh);}}
  // ambient
- float vis=visAt(vP+Ng*.25);vec3 amb=LT(mix(uAmbD,uAmbU,N.y*.5+.5))*(.18+.82*vis);float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
+ float vis=PART(16)?visAt(vP+Ng*.25):1.;vec3 amb=LT(mix(uAmbD,uAmbU,N.y*.5+.5))*(.18+.82*vis);float aoS=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);
  col+=df*amb*ao;
  #if defined(GLOW)&&!defined(REFL)
- {vec3 g=glowAt(vP+N*.50);col+=g*(df*ao*.42+sss*alb*.20+fzr*alb*.5+f0*(1.-rough)*.12*ao);}
+ if(PART(16)){vec3 g=glowAt(vP+N*.50);col+=g*(df*ao*.42+sss*alb*.20+fzr*alb*.5+f0*(1.-rough)*.12*ao);}
  #endif
- vec3 R=reflect(-V,N);vec3 en=LT(textureLod(uEnv,R,rough*5.2).rgb)*(.12+.88*vis);
+ vec3 R=reflect(-V,N);vec3 en=PART(16)?LT(textureLod(uEnv,R,rough*5.2).rgb)*(.12+.88*vis):vec3(.02);
  #if defined(WETREF)&&(defined(TERRAIN)||defined(RINGS))&&!defined(REFL)
  // wet ground near the water mirrors what stands on it, blurred and drawn out downward by how rough it is
  {float wr=clamp(wet*1.6,0.,1.)*smoothstep(1.0,.04,vP.y)*smoothstep(.55,.90,N.y)*smoothstep(.62,.16,rough);if(wr>.01){vec2 sc=gl_FragCoord.xy/uRes;vec3 rx=normalize(vec3(V.z,0.,-V.x));vec2 of=vec2(dot(N,rx)*.16,-abs(dot(N,vec3(V.x,0.,V.z)))*.10-vP.y*.06/max(dist*.25,.6));float j=ign(gl_FragCoord.xy)+uFrm;vec3 rr=vec3(0.);
