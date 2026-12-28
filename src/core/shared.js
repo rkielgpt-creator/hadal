@@ -14,7 +14,7 @@ const Shared = {
     [['uAmbU', 3], ['uPN', 0]], // 0: a whole number, kept as a float
     [['uAmbD', 3], ['uBn', 0]],
     [['uVLo', 3], ['uNet', 1]], // uNet: how sharply the light of the sea is drawn on what it falls on
-    [['uVSz', 3]],
+    [['uVSz', 3], ['uSeaY', 1]], // uSeaY: how high the sea hangs
     [['uVLo2', 3]],
     [['uVSz2', 3]],
     [['uGLo', 3]],
@@ -22,7 +22,7 @@ const Shared = {
     [['uPage', 3]],
     [['uRgC', 3]],
     [['uShT', 2]],
-    [['uAmbS', 3]],
+    [['uAmbS', 3], ['uSeaK', 1]], // uSeaK: how bright the hanging sea itself is (Key in air.js)
     'uLow', 'uLev', 'uLev2', 'uCur',
     'mat4 uMS', 'mat4 uMS2', 'mat4 uMD', 'mat4 uRefM',
     'uPL[8]', 'uPC[8]', 'uRing[4]', 'uBall[16]', 'uBallR[16]', 'uvec4 uCast[8]',

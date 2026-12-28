@@ -134,6 +134,11 @@ Story.add({ who: 'isaude', radio: 1, where: 'parish', once: 1, pri: 8 }, [
     text: 'We will, Saint Ebb. I promise. [0.5] You can rest now.',
     how: 'to him, not to you. She means it',
   },
+  {
+    id: 'isa.ebb.rope',
+    text: 'One pull. [0.6] That means “more rope”. [0.7] Have all you want.',
+    how: 'he has pulled at the chain with his own hand (story/scene_ends.js). An old signal, answered',
+  },
 ]);
 
 // ── Vael and Vesper, Who Share a Lantern. Two lights and one lamp, thrown from one to the other all night, so that they have never sat in the light

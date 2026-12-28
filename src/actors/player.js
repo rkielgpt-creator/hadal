@@ -88,7 +88,7 @@ class Player {
     this.push = 0;
     this.want = 0;
     this.dir = yaw;
-    this.look = null;
+    this.look = this.gaze = this.wick = null; // wick: how high a scene wants his light, 0 out … 1
     this.lookT = 0;
     this.row = 1;
     this.ev = {};
@@ -578,7 +578,7 @@ class Player {
     m.lookW = lk ? 0.85 : 0.6;
     m.teeter = this.tee;
     m.tilt = this.climb ? this.climb.tilt * smooth(0, 0.24, this.climb.t) : 0;
-    this.lampK = damp(this.lampK, this.dead ? 0 : Dark.on ? DARK.left : 1, this.dead ? 0.9 : 5, dt);
+    this.lampK = damp(this.lampK, this.dead ? 0 : this.wick !== null ? this.wick : Dark.on ? DARK.left : 1, this.dead ? 0.9 : 5, dt);
     this.body.lampOn = this.lampK * lerp(0.72, 1, smooth(0.05, 0.4, hp)) * this.mods.lamp + this.flareK;
     this.body.fear = this.dead ? 0 : max(smooth(0.5, 0.15, hp), this.hurtT > 0 ? 1 : 0, m.fight ? 0.35 : 0);
     this.flareK = damp(this.flareK, 0, 7, dt);
@@ -636,6 +636,7 @@ class Player {
   }
   // his eyes go to what matters: the foe he is watching, or something nearby worth a look
   lookAround(dt, lk) {
+    if (this.gaze) return void (this.look = this.gaze()); // a scene says where
     if (lk) {
       this.look = lk.lockP();
       this.lookF = null;

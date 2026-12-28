@@ -1,7 +1,7 @@
 // far -t 14 "python3 tools/manifest.py; node tools/play.mjs tests/vistas.js --where parish.chalk --size 852x393 --cols 2 --each 560 --out shots/v_chalk"
 // Six fixed looks at one landscape (--where: a region, or one of its climes) without buttons, for whoever paints or lights it: along a road, down from the highest place, a cliff
-// from three metres, the same from thirty, the darkest spot one can stand on, foes at 6, 11 and 17 metres. Printed for each: how much of it is black (under 6 of 255) and nearly
-// (under 16), its middle and its tenth brightest and darkest, how colourful. VARY = { words: () => … } before this file takes every look once for each entry.
+// from three metres, the same from thirty, the darkest spot one can stand on, foes at 6, 11 and 17 metres. Printed for each, of a hundred: how bright its
+// darkest tenth, quarter, middle, brightest quarter, tenth and thirtieth are, how much of it is black (under 2.4) and above 60 (lamps, shafts and crests only), how colourful. VARY = { words: () => … } before this file takes every look once for each entry.
 const ID = window.WHERE || 'parish', RG = ID.split('.')[0], SEED = window.SEED || 3, W = World, out = [], LOOKS = (window.ONLY || 'road height cliff far shade foes').split(' ');
 const soon = (q, s = 25) => Promise.race([q, new Promise(r => setTimeout(() => r('late'), s * 1000))]);
 document.head.append(Object.assign(document.createElement('style'), { textContent: 'body>*:not(#stage),#stage>*:not(canvas){display:none!important}' }));
@@ -26,8 +26,8 @@ const count = () => { // what is on the canvas now, before the page takes it awa
   const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, d = new Uint8Array(w * h * 4), H = new Uint32Array(256); let sat = 0, n = 0;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
   for (let i = 0; i < d.length; i += 4) { const a = d[i], b = d[i + 1], c = d[i + 2], l = Math.round(0.2126 * a + 0.7152 * b + 0.0722 * c), m = Math.max(a, b, c); H[l]++; n++; if (m > 12) sat += (m - Math.min(a, b, c)) / m; }
-  const at = q => { let s = 0, i = 0; for (; i < 255 && (s += H[i]) < q * n; i++); return i; }, under = k => { let s = 0; for (let i = 0; i < k; i++) s += H[i]; return ((s / n) * 100).toFixed(0); };
-  return `<6 ${under(6)}% <16 ${under(16)}%  p10 ${at(0.1)} p50 ${at(0.5)} p90 ${at(0.9)}  sat ${(sat / n).toFixed(2)}`;
+  const at = q => { let s = 0, i = 0; for (; i < 255 && (s += H[i]) < q * n; i++); return String(Math.round(i / 2.55)).padStart(3); }, share = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += H[i]; return ((s / n) * 100).toFixed(1); };
+  return [0.1, 0.25, 0.5, 0.75, 0.9, 0.97].map(at).join(' ') + `  black ${share(0, 6)}%  >60 ${share(153, 256)}%  sat ${(sat / n).toFixed(2)}`;
 };
 const see = async words => {
   const V = window.VARY || { '': () => {} };

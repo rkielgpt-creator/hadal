@@ -1,7 +1,8 @@
 // ───────────────────────── climes: the landscapes inside a region (docs/CLIMES.md) ─────────────────────────
 // A region is one country with one story; a clime is one landscape of it, two to four cells of its lay wide, with ground, rock, growth, great stones, light, air and
 // sound of its own. It says so in the same words as a region (Regions.add); what it leaves out is as in the region round it.
-//   Climes.add('kelp.pens', { region, name, sub, packs, weight, fits(q), forms, relief(F, R), underfoot(x, z), terrain, kit, bare, undergrowth, wilds, foes, look, snd })
+//   Climes.add('kelp.pens', { region, name, sub, packs, weight, fits(q), forms, relief(F, R), underfoot(x, z), terrain, kit, bare, undergrowth, wilds, foes, dust, look, snd })
+// foes: who lives there, over the region's own table (0 for whoever does not). dust: what the land does to the colour of whoever does (world/climes.js)
 const Climes = Registry('clime'),
   OWN = { weight: 0.4 }; // as gladly a patch stays what the region is anyway
 Object.assign(Climes, {

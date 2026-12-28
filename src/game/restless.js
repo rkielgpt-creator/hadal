@@ -18,7 +18,7 @@ const Restless = {
   tough: (rank, id) => 1 + (0.7 + 0.15 * min(rank, 8)) * ((ENCOUNTER_COST[id] || 1) > 3 ? 0.45 : (ENCOUNTER_COST[id] || 1) > 1 ? 1.3 : 1.7),
   // the region's own, without the heaviest for the first two: whoever has only just felled one keeper has raised little
   who(region) {
-    const L = Toll.who(region).filter(id => !Bestiary.defs[id].plain),
+    const L = Toll.who(region, true).filter(id => !Bestiary.defs[id].plain),
       light = L.filter(id => (ENCOUNTER_COST[id] || 1) < 4);
     return this.laid < 2 && light.length ? light : L;
   },

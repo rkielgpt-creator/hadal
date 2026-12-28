@@ -2,7 +2,7 @@
 const GLSL_COMMON = Shared.glsl + `
 #define PI 3.14159265
 #define TAU 6.2831853
-#define SEA 44.
+#define SEA uSeaY
 uniform sampler2D uCau; // the rest is in the shared block. uCur is the current: heading x z, strength, leaves overhead
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -26,18 +26,23 @@ float web(vec2 s){return twine(texture(uCau,s*.050+vec2(.010,.006)*uT).r,texture
 float roof(vec2 s){float n=texture(uCau,s*.021+uCur.xy*.03*sin(uT*.31)).b*.6+texture(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47)).a*.4;return mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w);}
 // and for whoever knows how coarse a look it wants: l is the mip of the wide holes, k of the small ones
 float roof(vec2 s,float l,float k){float n=textureLod(uCau,s*.021+uCur.xy*.03*sin(uT*.31),l).b*.6+textureLod(uCau,s.yx*.053-uCur.yx*.022*sin(uT*.47),k).a*.4;return mix(1.,smoothstep(.45,.66,n)*2.3,uCur.w);}
-float cookie(vec3 p){vec2 s=seaP(p);float big=texture(uCau,s*.0075+vec2(.0021,-.0013)*uT).g;if(uCur.w>0.)big=(big+.17)*roof(s)-.17;return (.30+3.4*mix(.2,web(s),uNet))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
+// the light of the sea falls in wide pools that wander, with dark country between them: great masses of the one and the other, and not the same light everywhere
+float pool(float b){return .08+1.84*smoothstep(.26,.74,b);}
+float cookie(vec3 p){vec2 s=seaP(p);float big=pool(texture(uCau,s*.0075+vec2(.0021,-.0013)*uT).g);if(uCur.w>0.)big*=roof(s);return (.30+3.4*mix(.2,web(s),uNet))*big*levi(s,uLev,3.5)*levi(s,uLev2,3.5);}
 // the same light for a shader that asks only where the sun reaches. It brings s=seaP(p) and l, the mip that texture() would choose for s itself (log2 of the steeper slope of s in texels), found where every pixel passes. Each tap is s scaled, so its mip is l plus the log2 of its scale
-float cookieL(vec2 s,float l){float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,l-7.0589).g;
- if(uCur.w>0.)big=(big+.17)*roof(s,l-5.5735,l-4.2379)-.17;
+float cookieL(vec2 s,float l){float big=pool(textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,l-7.0589).g);
+ if(uCur.w>0.)big*=roof(s,l-5.5735,l-4.2379);
  float a=textureLod(uCau,s*.050+vec2(.010,.006)*uT,l-4.3219).r,b=textureLod(uCau,mat2(.0402,.0536,-.0536,.0402)*s-vec2(.008,.011)*uT,l-3.8997).r;
- return (.30+3.4*mix(.2,twine(a,b),uNet))*(.25+1.5*big)*levi(s,uLev,3.5)*levi(s,uLev2,3.5);} // a fifth is what all threads together come to on the average
-float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b;c*=sqrt(c)*7.2;float big=textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g;if(uCur.w>0.)big=(big+.17)*roof(s,2.,3.)-.17;return (.10+2.6*c)*(.25+1.5*big)*levi(s,uLev,5.)*levi(s,uLev2,5.);}
+ return (.30+3.4*mix(.2,twine(a,b),uNet))*big*levi(s,uLev,3.5)*levi(s,uLev2,3.5);} // a fifth is what all threads together come to on the average
+float cookieSoft(vec3 p){vec2 s=seaP(p);float a=textureLod(uCau,s*.030+vec2(.006,.004)*uT,2.5).r,b=textureLod(uCau,s.yx*.041-vec2(.005,.007)*uT,2.5).r;float c=a*b;c*=sqrt(c)*7.2;float big=pool(textureLod(uCau,s*.0075+vec2(.0021,-.0013)*uT,1.).g);if(uCur.w>0.)big*=roof(s,2.,3.);return (.10+2.6*c)*big*levi(s,uLev,5.)*levi(s,uLev2,5.);}
 vec3 fogUp(vec3 d){float g=max(dot(d,uL),0.),g2=g*g,g8=g2*g2;g8*=g8;return mix(uFogA,uFogB,clamp(g2*g*.85+.18*smoothstep(-.1,.9,d.y),0.,1.))+uLC*(g8*g8*g8)*.035;}
 // smoke that lies on the ground: it glows from the fires in it (uLow.rgb) and keeps out the light from above (uLow.a). From afar, a band along the horizon that thins upward
 vec3 fogCol(vec3 d){float lo=exp(-8.*max(d.y,0.));return fogUp(d)*(1.-uLow.a*lo)+uLow.rgb*lo*.8;}
 // Light from all round at a normal n, with a part v of the hanging sea in sight: from above (U) and a little more from where its light stands, from the ground below (D),
 // and where walls keep the sea out the colour of the shade (uAmbS) instead of nothing
+// What a thing is painted with, as this light shows it: nothing darker than coal nor whiter than bone, and by the light of the sea only a part k of its colour. The lantern
+// (its first lamp) gives things their colours back
+vec3 paint(vec3 c,vec3 p,float k){float l=dot(c,vec3(.25,.65,.10));vec3 q=uPL[0].xyz-p;float n=max(1.-dot(q,q)/(uPL[0].w*uPL[0].w+1e-3),0.);return mix(vec3(l),c,mix(k,1.,n*n))*((1.+.02/(l+.012))/(1.+1.7*l));}
 vec3 allRound(vec3 U,vec3 D,vec3 n,float v){float s=dot(n.xz,uL.xz);return mix(uAmbS*(.82+.34*n.y+.2*s),mix(D,U,n.y*.5+.5)*(1.+.42*s),v);}
 // underside of the hanging sea
 vec3 sky(vec3 d,vec3 eye){vec3 fc=fogCol(normalize(vec3(d.x,max(d.y,.0),d.z)));if(d.y<.012)return fc;float t=(SEA-eye.y)/d.y;vec2 p=eye.xz+d.xz*t;
@@ -49,7 +54,7 @@ vec3 sky(vec3 d,vec3 eye){vec3 fc=fogCol(normalize(vec3(d.x,max(d.y,.0),d.z)));i
  float wb=twine(textureLod(uCau,p*.026+n*.05+vec2(.006,.004)*uT,lod).r,textureLod(uCau,mat2(.021,.028,-.028,.021)*p-vec2(.005,.007)*uT,lod).r);
  float lv=levi(p,uLev,1.2)*levi(p,uLev2,1.2);float lit=.035+.42*(s3*s3)+2.2*(s32*s16*s8*s4)+16.*(s512*(s128*s128)*s128*s4);
  vec3 deep=mix(uFogA*.55,uFogB*1.05,.35+.65*s3);vec3 col=deep*(.45+.8*texture(uCau,p*.006+vec2(.0012)*uT).g)+uLC*lit*(.10+wb*.95)*.36;
- col+=uLC*wb*.055*(1.+3.*s8);col*=mix(.055,1.,lv);col=mix(col,uFogA*.9,fr*.75);
+ col+=uLC*wb*.055*(1.+3.*s8);col*=mix(.055,1.,lv)*uSeaK;col=mix(col,uFogA*.9,fr*.75);
  float f=1.-exp(-pow(t*uFogD*.36,1.35));return mix(col,fc,f);}
 `;
 // becoming: a front spreads out from where the light came. 0 and below is silt, 1 and above is set for good
@@ -477,8 +482,11 @@ void main(){
  #endif
 ${GORE.f}
  #if !defined(SKIN)&&!defined(CLOTH)&&!defined(REFL)
- // nothing that one walks on or into is darker than coal: the darkest paint is lifted, and keeps its hue
- alb*=1.+.02/(dot(alb,vec3(.3,.6,.1))+.012);
+#ifdef STONE
+ alb=paint(alb,vP,.8);
+#else
+ alb=paint(alb,vP,max(vF.y+vF.z>.05?.6:.8,min(em*4.,1.)));
+#endif
  #endif
  // wetness gathers on upward faces and near the waterline
  float up=smoothstep(.1,.95,N.y);float tide=1.-smoothstep(.05,1.1,vP.y);float wet=uWet*clamp(up*.45+tide*.8,0.,1.);
@@ -810,7 +818,7 @@ const FS_VOL =
 #ifdef GLOW
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
 #endif
-in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec4 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;uniform vec4 uHalo[7];uniform vec3 uHaloC;uniform int uHn;
+in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec4 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;uniform vec4 uHalo[7];uniform vec3 uHaloC;uniform int uHn;uniform vec4 uHaze[3];
 // banks of ground that has not decided: thick, slow, dark. The front of the light eats them away
 float siltAt(vec3 q,float lg){float s=0.;for(int i=0;i<uSln;i++){float d=distance(q.xz,uSl[i].xy)/uSl[i].z;s=max(s,uSl[i].w*smoothstep(1.,.35,d));}
  if(s<=0.)return 0.;if(uFront.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFront.xy)-uFront.z),uFront.w);float n=textureLod(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT,lg-4.54).g,m=textureLod(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT,lg-3.1).g;
@@ -840,6 +848,9 @@ void main(){
  // the last step stands for what is left before the wall too, or every point would lose another share of the water
  {float ex=exp(-den*(M-pt));acc+=tr*(1.-ex)*S;tr*=ex;float l=acc.r+acc.g+acc.b;far+=(l-sum)*M;}
  float R=TT-M;if(R>0.){float ex=exp(-R*uFogD*uMist.x*1.31);vec3 a=tr*(1.-ex)*fc*dk;acc+=a;far+=(a.r+a.g+a.b)*(M+.4*R);tr*=ex;}
+ // Haze hangs over the country in three sheets, from 25, 55 and 105 metres on, each of a colour of its own: what stands between two of them is one tone. High things rise out of it
+ {float w=textureLod(uCau,p.xz*.0065+vec2(.0012,-.0008)*uT,2.).g-.5,hi=z>=.99999?exp(-9.*max(d.y,0.)):mix(1.,.35,smoothstep(3.,30.,p.y)),fw=.75+.9*max(g,0.)*max(g,0.);vec3 at=vec3(25.,55.,105.)*(1.+.5*w);
+ for(int i=0;i<3;i++){float a=uHaze[i].a*hi*smoothstep(at[i],at[i]*1.45,TT)*dk;vec3 c=uHaze[i].rgb*(tr*a*fw);acc+=c;far+=(c.r+c.g+c.b)*min(at[i]*1.2,TT);tr*=1.-a;}}
  for(int i=0;i<uPN&&i<6;i++){vec3 c=uPL[i].xyz-uEye;float b=dot(c,d);float hh=sqrt(max(dot(c,c)-b*b,.012));float I=(atan((TT-b)/hh)+atan(b/hh))/hh;vec3 a=uPC[i].rgb*I*uFogD*.10*uPC[i].w;acc+=a;far+=(a.r+a.g+a.b)*clamp(b,0.,TT);}
  // the water behind whoever is alive is a little lighter than elsewhere, so that he stands out from what is behind him (G.halos)
  for(int i=0;i<uHn;i++){vec3 e=uHalo[i].xyz-uEye;float b=dot(e,d);e-=d*b;e.y*=.75;vec3 a=uHaloC*(uHalo[i].w*exp(-dot(e,e)*.62)*smoothstep(-.2,2.2,TT-b)*step(0.,b));acc+=a;far+=(a.r+a.g+a.b)*clamp(b,0.,TT);}

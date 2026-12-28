@@ -7,6 +7,7 @@ const LOOK = {
   fogA: [0.0032, 0.012, 0.0165], // fog away from the light, and towards it
   fogB: [0.03, 0.108, 0.122],
   fogD: 0.0195, // thickness
+  haze: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // three sheets of it over the country, from 25, 55 and 105 metres on: the colour of each, and how much it hides
   low: [0, 0, 0, 0], // smoke on the ground: how it glows from the fires in it, and how much of the light from above it keeps out
   mist: [0.42, 1.7, 0.42, 0], // how the fog lies: everywhere, extra on the ground, how fast that thins upward; and how high the eye stands over the country, 0 to 1 (G.lofty): then it is dark to look down
   ambU: [0.115, 0.27, 0.285], // light from above and from below in the shade
@@ -20,6 +21,7 @@ const LOOK = {
   tintS: [-0.008, 0.006, 0.013], // added to shadows, added to lights
   tintH: [0.018, 0.008, -0.014],
   skyK: 1,
+  seaK: 1, // how bright the underside of the hanging sea is, against its haze. Key sees to it that it stays darker than the land
   rimK: 1, // light behind whatever is alive
   wet: 0.8,
   heat: 0, // shimmer in the distance, 0 to 1
@@ -51,6 +53,34 @@ const AIRS = {
   snow: { n: 420, box: [20, 11, 20], v: [0.05, -0.16, 0.03], r: [0.1, 0.12, 0.1], sw: [0.3, 0.3], s: [0.006, 0.02], a: 0.12, ty: 0, c: [[0.34, 0.4, 0.42], [0.52, 0.55, 0.52]] },
   petals: { n: 90, box: [18, 9, 18], v: [0.25, -0.14, 0.1], r: [0.3, 0.14, 0.3], sw: [0.7, 0.6], s: [0.02, 0.05], a: 0.9, ty: 7, c: [[0.16, 0.012, 0.018], [0.3, 0.05, 0.05]] },
   bubbles: { n: 160, box: [20, 12, 20], v: [0, 0.9, 0], r: [0.05, 0.7, 0.05], sw: [0.18, 2.2], s: [0.012, 0.04], ty: 8, c: [[0.16, 0.42, 0.46], [0.3, 0.55, 0.55]] },
+};
+// ───── the key: every landscape comes out at the same few values, whatever its ground is painted with. A look writes only the colours of its lights, and how bright its ground
+// shall be on the screen, of a hundred, in the light of the sea and in the shade of a wall (`key: [27, 9]`); how strong they must be for that is reckoned here, the way the picture is made (paint, allRound and FS_GRADE in shaders.js)
+//   shade 6 to 14 of a hundred and never grey, ground in the light of the sea 18 to 35, white ground 45 at most; above 60 only lamps, windows, shafts and crests of light
+const Key = {
+  // what a grey light y is on the screen, 0 to 1
+  show(y, con) {
+    const x = clamp((Math.log2(max(y, 1e-6)) + 12.47393) / 16.5, 0, 1), t = max(0, ((((((15.5 * x - 40.14) * x + 31.96) * x - 6.868) * x + 0.4298) * x + 0.1191) * x) - 0.00232) ** 1.22;
+    return clamp(t + 2 * con * t * (1 - t) * (t - 0.3), 0, 1);
+  },
+  light(v, con) {
+    let a = -14, b = 4;
+    for (let i = 0; i < 30; i++) this.show(2 ** ((a + b) / 2), con) < v ? (a = (a + b) / 2) : (b = (a + b) / 2);
+    return 2 ** a;
+  },
+  lum: c => 0.25 * c[0] + 0.65 * c[1] + 0.1 * c[2],
+  // l: a whole look, tint: the paint of its ground (terrain.tint)
+  set(l, tint) {
+    if (!l.key || !tint) return l;
+    const f = tint.floor.map(hexRGB), g = [0, 1, 2].map(i => (f[0][i] * 0.5 + f[1][i] * 0.5) * 0.9 * (1 - 0.2 * l.wet)), y = this.lum(g), c = (1 + 0.02 / (y + 0.012)) / (1 + 1.7 * y),
+      p = g.map(v => (y + (v - y) * 0.8) * c), on = q => this.lum(q.map((v, i) => v * p[i])), up = max(0.68, vnorm(l.L)[1]), // under a low light the walls are what it falls on
+      round = v => on([0, 1, 2].map(i => l.ambS[i] * 1.1 * (1 - v) + (l.ambU[i] * 0.9 + l.ambD[i] * 0.1) * v)),
+      a = this.light(l.key[1] / 100, l.con) / l.exp / round(0.45), s = (this.light(l.key[0] / 100, l.con) / l.exp - round(0.9) * a) / (on(l.LC) * 0.32 * up);
+    for (const k of ['ambU', 'ambD', 'ambS']) l[k] = l[k].map(v => v * a);
+    l.LC = l.LC.map(v => v * max(s, 0.1));
+    l.seaK = min(1, this.light((l.key[0] * 0.72) / 100, l.con) / (0.27 * this.lum(l.fogA) + 0.38 * this.lum(l.fogB) + 0.0153 * this.lum(l.LC)));
+    return l;
+  },
 };
 Object.assign(R, {
   // walk the picture towards a look. Call every frame; snap when nobody can see (behind a fade)

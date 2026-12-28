@@ -6,6 +6,8 @@
     name: 'The Quill Meadows',
     packs: ['clm_pens'],
     folk: { plank: 2.2, stone: 1.2, rope: 2.4, hull: 0.6, iron: 0.2 },
+    foes: { hound: 3.2, mourner: 1.8, chorister: 2, hollow: 1.3, buoyman: 0.8, fencer: 0.6, topman: 0.4 }, // open ground, for whatever hunts in packs
+    dust: [1.02, 0.96, 1.12],
     fits: q => (q.hi - q.lo < 7 ? 1.4 : 0.7),
     forms: { open: 3.2, shelves: 1.3, bowl: 1.6, ridge: 1.1, stack: 0.7, gorge: 0.5, viaduct: 0.5, warren: 0.05, skerries: 0.6 },
     // long swells that all run one way, and a few high backs for the great ones to stand on
@@ -51,19 +53,21 @@
     ],
     look: {
       L: [-0.34, 0.72, 0.6],
-      LC: [2.7, 2.75, 4.3], // a moon behind the water
+      LC: [2.6, 2.7, 4.4], // a moon behind the water
       shaft: [0.8, 0.82, 1.25],
       god: 0.9,
-      fogA: [0.0048, 0.0052, 0.0165],
-      fogB: [0.05, 0.046, 0.125],
+      fogA: [0.006, 0.005, 0.018],
+      fogB: [0.045, 0.042, 0.12],
+      haze: [0.014, 0.006, 0.032, 0.2, 0.02, 0.022, 0.06, 0.28, 0.046, 0.05, 0.105, 0.32],
       fogD: 0.0118,
       mist: [0.38, 2.2, 0.36],
       high: 0.5,
-      ambU: [0.13, 0.13, 0.25],
-      ambD: [0.11, 0.05, 0.12],
-      ambS: [0.095, 0.058, 0.165],
+      ambU: [0.5, 0.5, 1],
+      ambD: [0.55, 0.3, 0.7],
+      ambS: [0.55, 0.33, 1],
       ringC: [0.55, 0.75, 1],
       exp: 1.06,
+      key: [25, 9],
       sat: 1.06,
       con: 0.62,
       tintS: [0.002, 0, 0.018],

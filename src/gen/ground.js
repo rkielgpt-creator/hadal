@@ -334,7 +334,7 @@ class Site {
     // underfoot: slow swells, small unevenness, and hollows that hold water where the floor is low
     const sea = this.current;
     sea.sample(x, z);
-    const scour = sea.swell * (0.22 * sea.shelf - 0.19 * sea.bed + 0.013 * sea.ripple);
+    const scour = T.plain ? 0 : sea.swell * (0.22 * sea.shelf - 0.19 * sea.bed + 0.013 * sea.ripple);
     // Keep the original relief at ramps and ledges. The low, wet channel carries
     // further up the shore when it reaches the mouth of a gully.
     let h = F + fl.amp * (n1 * 1.06 + n2 * 0.2) + scour * (1 - 0.8 * smooth(0, 0.85, abs(F - B)));

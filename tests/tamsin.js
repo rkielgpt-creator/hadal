@@ -197,6 +197,7 @@ const g = await new Promise(yes => {
 });
 f.hurt(9999, 0, { p: f.core(), dir: [0, 0, 1], heavy: true });
 check(f.dead, 'she would not lie down');
+for (let i = 0; i < 3000 && Scenes.now; i++) { step(1); if (Scenes.now && Scenes.now.held) G.skipCine(); } await wait(5); // (the scene of it: tests/scenes.js)
 const t = E.t;
 until(() => g.dead || g.cold, 'the last of her men to stop', 600);
 await E.go(12);

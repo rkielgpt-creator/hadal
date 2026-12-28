@@ -184,12 +184,16 @@ Bus.on('boss', ({ foe, phase }) => {
   if (!n || n.kind !== 'lair' || n.flags.fallen) return;
   n.flags.fallen = 1;
   G.did[G.region] = 1;
-  Bus.emit('pickup', { item: 'lead.' + G.region, node: n });
-  G.after(1.5, () => {
-    UI.victory({ parish: 'The saint is free', vents: 'The Foundry falls quiet' }[G.region] || 'The sisters are at rest');
+  const region = G.region, item = 'lead.' + region;
+  Story.set(item); // it is his from the last blow on, whatever happens to the scene
+  // first how it ends (story/scene_ends.js), and then what he has won by it
+  Scenes.ends(foe).then(async told => {
+    if (!told) await G.wait(1.5);
+    if (G.region !== region || G.player.dead) return;
+    Bus.emit('pickup', { item, node: n });
+    UI.victory({ parish: 'The saint is free', vents: 'The Foundry falls quiet' }[region] || 'The sisters are at rest');
     Snd.music('explore');
+    G.after(5, () => UI.note({ title: 'The way back', text: 'A flame has lit up on the far side of the water. Go to it, and it takes you back to the Sounding Stair.', secs: 9,
+      valid: () => G.region === region && !G.player.dead }));
   });
-  const region = G.region;
-  G.after(6.5, () => UI.note({ title: 'The way back', text: 'A flame has lit up on the far side of the water. Go to it, and it takes you back to the Sounding Stair.', secs: 9,
-    valid: () => G.region === region && !G.player.dead }));
 }, -1);

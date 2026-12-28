@@ -3,6 +3,14 @@
 const check = (condition, what) => {
   if (!condition) throw Error(what);
 };
+// the scene of a keeper's end is skipped as soon as it can be (tests/scenes.js plays them)
+const over = async () => {
+  for (let i = 0; i < 3000 && Scenes.now; i++) {
+    step(1);
+    if (Scenes.now && Scenes.now.held) G.skipCine();
+  }
+  await wait(5);
+};
 await boot();
 Work.ms = 100;
 UI.start(true, 0);
@@ -15,6 +23,7 @@ G.put({ p: [0, 0, 52], yaw: 0 });
 step(230);
 Shoal.hermit.foe.die();
 step(60);
+await over();
 check(Shoal.silent && G.slain.hermit, 'hermit did not open the gate');
 G.kindle(Shoal.last);
 G.put({ p: [0, 0, 70], yaw: 0 });
@@ -24,7 +33,8 @@ G.use();
 for (let i = 0; i < 140 && !G.bossF; i++) step(10);
 check(G.bossF === Shoal.ondrel.foe, 'no Ondrel');
 G.bossF.die();
-step(900);
+await over();
+step(300);
 check(G.mode === 'play' && !G.cut && G.slain.ondrel, 'old ending interrupted play');
 G.put({ p: [4, 0, 103], yaw: 0.5 });
 step(25);
