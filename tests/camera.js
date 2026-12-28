@@ -73,13 +73,14 @@ const great = async () => {
 
 // ───── fights
 // at most so much of the time: he is cut off, his foe is out of the picture (once the view has had time to turn to that one), or stands behind his back
-const MOST = { wee: { cut: 0.12, lost: 0.03, behind: 0.2 }, port: { cut: 0.06, lost: 0.04, behind: 0.24 }, desk: { cut: 0.24, lost: 0.1, behind: 0.3 } };
+// (cut: his head, his chest or his hips. feet: the place he stands on, which a wall close behind the eye takes away)
+const MOST = { wee: { cut: 0.05, feet: 0.16, lost: 0.03, behind: 0.17 }, port: { cut: 0.04, feet: 0.05, lost: 0.04, behind: 0.21 }, desk: { cut: 0.03, feet: 0.1, lost: 0.05, behind: 0.24 } };
 const all = {};
 for (const region of ENV.REGION ? [ENV.REGION] : ['shoal', 'parish', 'kelp', 'vents']) {
   const rooms = (await hand.land(region)).slice(0, 2);
   for (const k in SCREENS) {
     screen(k);
-    const T = (all[k] = all[k] || { cut: [], lost: [], behind: [], turn: [], move: [], low: 0, in: [] });
+    const T = (all[k] = all[k] || { cut: [], feet: [], lost: [], behind: [], turn: [], move: [], low: 0, in: [] });
     for (const n of rooms) {
       await hand.enter(region, n);
       let foe = null, since = 0, eye = null, yaw = 0;
@@ -93,7 +94,8 @@ for (const region of ENV.REGION ? [ENV.REGION] : ['shoal', 'parish', 'kelp', 've
         // the book takes a portrait of every new kind of creature with this camera, in the middle of a frame. The frame's own picture comes after it
         check(vdist(R.cam.pos, G.lastCam.pos) < 1e-6 && !R.noTaa, k + ': the picture would be taken from somewhere else');
         const E = R.cam.pos, P = p.rig.P, chest = put(P[3]), head = put(vadd(P[5], [0, 0.1, 0]));
-        T.cut.push(seen(head) && seen(chest) && seen(put(P[0])) ? 0 : 1);
+        T.cut.push(seen(head) && seen(chest) && seen(put(P[1])) ? 0 : 1);
+        T.feet.push(seen(put(P[0])) ? 0 : 1);
         T.low = max(T.low, World.height(E[0], E[2]) + 0.1 - E[1]);
         if (World.height(E[0], E[2]) > E[1]) T.dips = (T.dips || 0) + 1;
         T.in.push(World.blockers(E[0], E[2], 1).some(s => hypot(E[0] - s[0], E[2] - s[1]) < s[2] - 0.05 && !((s.top === undefined && s[3] < 99 ? s[3] : s.top) < E[1])) ? 1 : 0);
@@ -118,9 +120,9 @@ for (const region of ENV.REGION ? [ENV.REGION] : ['shoal', 'parish', 'kelp', 've
 }
 for (const k in all) {
   const T = all[k], most = MOST[k], top = a => a.slice().sort((x, y) => x - y)[floor(a.length * 0.999)];
-  if (ENV.LOOK) console.log(k, 'frames', T.cut.length, 'cut off', share(T.cut).toFixed(3), 'foe lost', share(T.lost).toFixed(3), 'behind his back', share(T.behind).toFixed(3), 'inside something', share(T.in).toFixed(3), 'turn', top(T.turn).toFixed(1), 'rad/s, eye', top(T.move).toFixed(1), 'm/s');
+  if (ENV.LOOK) console.log(k, 'frames', T.cut.length, 'cut off', share(T.cut).toFixed(3), 'feet', share(T.feet).toFixed(3), 'foe lost', share(T.lost).toFixed(3), 'behind his back', share(T.behind).toFixed(3), 'inside something', share(T.in).toFixed(3), 'turn', top(T.turn).toFixed(1), 'rad/s, eye', top(T.move).toFixed(1), 'm/s');
   check(T.cut.length > 1500, 'hardly a fight on ' + k);
-  for (const w of ['cut', 'lost', 'behind']) check(share(T[w]) < most[w] * 1.12, k + ': ' + w + ' ' + share(T[w]).toFixed(3));
+  for (const w of ['cut', 'feet', 'lost', 'behind']) check(share(T[w]) < most[w] * 1.12, k + ': ' + w + ' ' + share(T[w]).toFixed(3));
   // before a cliff a glimpse through it is better than a jump (game/camera.js), but it stays a glimpse
   check(T.low <= (World.realm.v === 2 ? 0.8 : 0) && (T.dips || 0) < T.cut.length * 0.002, k + ': the eye under the ground by ' + T.low + ' in ' + T.dips + ' pictures');
   check(share(T.in) < 0.03, k + ': the eye inside something ' + share(T.in));
@@ -167,7 +169,9 @@ const spawn = async (id, o = {}) => {
     await new Promise(r => setTimeout(r, 1));
   }
   check(s.foe, 'no ' + id);
-  return s.foe;
+  const f = s.foe;
+  f.core = () => [f.pos[0], f.pos[1] + 1, f.pos[2]]; // it is never stepped here, so its limbs are still where they were made
+  return f;
 };
 let mark = await spawn('chorister');
 for (const k in SCREENS) {
