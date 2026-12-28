@@ -51,7 +51,7 @@ const R = {
   init(q) {
     this.q = q;
     this.Q = { ...QUALITY[q] };
-    const hq = (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
+    const hq = (Probe.on ? 'PROBE=1 ' : '') + (this.Q.hq ? 'HQ=1 ' : '') + (this.Q.wet ? 'WETREF=' + this.Q.wet + ' GLOW=1 ' : '') + (this.Q.balls ? 'BALLS=' + this.Q.balls + ' ' : '');
     const P = this.P;
     texturePrograms(P);
     // programs with a C can throw pixels away (nets, dissolving bodies, ground that is becoming). The plain ones cannot, which lets phones skip everything hidden behind something else
