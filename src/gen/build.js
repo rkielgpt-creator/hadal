@@ -181,6 +181,25 @@ function openWays(site, lat, puts) {
   return { gone: [...out], lost };
 }
 
+// Where two things stand so close that nobody fits between them, a body would be squeezed into the gap and held there: the gap is closed
+function mortar(S, lat) {
+  const most = 0.86, n = S.length, l = S.map((s, i) => [s[0] - s[2], i]).sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < n; i++) {
+    const a = S[l[i][1]], end = a[0] + a[2] + most;
+    for (let j = i + 1; j < n && l[j][0] < end; j++) {
+      const b = S[l[j][1]], d = hypot(b[0] - a[0], b[1] - a[1]), g = d - a[2] - b[2];
+      if (g < 0.12 || g > most) continue;
+      const lo = max(a.lo, b.lo), top = min(a.top, b.top);
+      if (top < lo + 0.7) continue;
+      const k = (a[2] + g / 2) / d, x = lerp(a[0], b[0], k), z = lerp(a[1], b[1], k);
+      if (lat.sample(lat.path, x, z, 99) < g / 2) continue; // never across a road
+      const s = [cm(x), cm(z), cm(g / 2 + 0.02)];
+      s.lo = lo;
+      s.top = top;
+      S.push(s);
+    }
+  }
+}
 function* buildNode(realm, id) {
   const n = realm.nodes[id],
     open = n.form !== undefined, // a place in a country (plot.js)
@@ -256,6 +275,8 @@ function* buildNode(realm, id) {
     };
   for (const p of puts) {
     p.gy = foot(p);
+    // nothing stands in a stair, on a bridge, or where one gets on and off a ladder
+    if (open && p.block && p.role !== 'giant' && site.F.barred(p)) continue;
     // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
     const key = p.m + (p.role === 'spire' ? '~' : p.role === 'giant' ? '^' : '');
     if (!groups.has(key)) groups.set(key, []);
@@ -270,6 +291,7 @@ function* buildNode(realm, id) {
         if (p.k.h * p.s > 1.4) posts.push([cm(b[0]), cm(b[1]), cm(b[2]), cm(p.gy + p.k.h * p.s * 0.92)]);
       }
   }
+  if (open) mortar(solids, lat);
   const inst = [];
   for (const [key, l] of groups) {
     const part = new Map();

@@ -73,21 +73,27 @@ Where one picture of a fight in the Shoal goes:
 - **Passes.** A phone's card loads and stores the whole of a target for each pass, however small the thing drawn. Draw everything for one target together, clear or invalidate before the first draw, and invalidate what nobody reads afterwards.
 - **Nothing that throws pixels away in the plain programs.** `discard` stops the card from skipping what is hidden. Whatever needs it (a tile that becomes, what stands in the eye's way, wounds) has a program of its own.
 - **Calls cross to another process.** Shared values live in one block (`src/core/shared.js`), small uniforms go out as one array per draw (`Program.flush`), layouts are made when they are first drawn with. A call that asks for an answer (`get…`, `readPixels` into memory) stands still until the card has caught up: none in a steady picture.
-- **Even pace.** With the frame rate on Automatic the game times itself behind the title and takes 60 only where that leaves room; otherwise an even 30 in a finer picture. It listens to how long the card needs (one picture in a hundred), so a phone that grows warm gets a little less detail before a picture comes late. The rate does not go back up before new ground; detail does only after a long quiet stretch in which the card says it is half idle. The title runs at 30, menus at 14, a hidden page not at all.
+- **The picture stays (`src/sys/governor.js`).** Where the card cannot follow, first what nobody sees gives way (the mirror comes for every third picture, far things are a little coarser), then the number of pictures (an even 40 or 30 at the whole picture), and only when even that is too much one small step of the size, never under 82%. *Settings, Hold: Smoothness* puts the small steps before the slower turn. Only the card's own time brings any of that about: by its clock (`EXT_disjoint_timer_query_webgl2`), else by a fence after the last call, asked twice a second and for every second picture while they come late, over three seconds. Late because of script, garbage, loading, menus or a hidden page changes nothing. A phone's card slows itself down until its work just fits, so a full one that keeps up is no bad sign. What was given up comes back after four quiet seconds if the card says there is room, else it is tried after fifteen; each failure doubles that, for three minutes. A desktop whose card draws the title with room to spare keeps Rich as it is; one that needs more than 36 ms for the title begins again a level lower, and a tablet that needs under 2.6 begins again with Rich (both remembered for a week). *Show frame rate* also says the level, script and card in ms, and why it last changed. The title runs at 30, menus at 14, a hidden page not at all.
 
 ## What it holds in memory
 
-Counted in Chrome at an iPhone's size with the phone's settings: each region visited once, one after the other, three creatures and a few seconds of fighting in each. Nothing grew over these four visits. What an hour of play does has not been looked at.
+`far -t 14 "python3 tools/manifest.py; node tests/memory.mjs"` counts it in Chrome at an iPhone's size with the phone's settings: the regions are visited one after the other as in a descent, with half a minute of play in each. "At rest" is after that, as if he had stood about for forty seconds; "at its peak" is the most that was held at once on the way there. It fails above the limits in `tests/budget.json`.
 
-| MB | Shoal | Kelp | Parish | Foundry |
+| MB, before → now | Shoal | Kelp | Parish | Foundry |
 |---|---|---|---|---|
-| Pictures on the card | 213 | 219 | 193 | 182 |
-| Shapes on the card | 16 | 16 | 15 | 12 |
-| Sound, unfolded | 49 | 67 to 70 | 55 | 59 |
-| Script's own heap | 68 | 76 | 74 | 74 |
-| Raw bytes script holds | 17 | 18 | 17 | 15 |
-| Sound still folded (from the sizes of the files) | 17 | 17 | 17 | 17 |
+| Pictures on the card | 185 → 111 | 204 → 117 | 170 → 108 | 170 → 108 |
+| Shapes on the card | 14 | 15 | 13 | 12 |
+| Sound, unfolded | 88 → 51 | 65 → 44 | 76 → 43 | 92 → 44 |
+| Script, with all its raw bytes (17 of them sounds still folded) | 83 | 86 | 88 | 87 |
+| **All, at rest** | 370 → 259 | 371 → 262 | 342 → 252 | 358 → 251 |
+| **All, at its peak** | 392 → 307 | 436 → 323 | 390 → 305 | 415 → 317 |
 
-The largest pictures: the surfaces of all materials 35 MB, painted skins of creatures 38 (Foundry), marks on the floor 18, the sea's shadow 17, the hero's cape and cloth 21, the three large pictures that are added up 20.
+What was done, on the levels of phones:
+- **Pictures as the card holds them (ASTC, 4 × 4).** `tools/astc.py` presses the painted skins (`assets/skins/`), a quarter of the memory, and a creature that arrives has nothing left to unfold. The card's promise is tried once, behind the loading page (`askASTC`); where it does not hold, or a file is missing or stale, the JPEGs are used as before. After painting a creature anew run the tool again: `tools/build.py` names what is stale and leaves it out.
+- **The materials** come pressed as well (`tools/astc.py materials`, eight megabytes). Who has the file already begins with it; on a first visit the card paints them as before and they are changed over once the region stands. After any change to `src/core/textures.js` press them again.
+- **The hero's cloth** lets go of its largest level, which only an eye nearer than a metre and a half would read (`HeroArt.thinner`).
+- **One take of a sound lies open**, the next by the time it is wanted; the rest stay folded (`Snd.prompt`, `ahead`). Music for a fight is fetched when there is danger, a keeper's when he is near, and a fight holds the phrase that comes next and not all of them.
 
-This has been measured, not brought down. Halving the painted skins once more would save some 26 MB, and was reckoned through from the meshes: a phone reads their largest level from nearer than four to seven metres, and in a fight the nearest foe stands at five in the middle and under three in one picture of ten. It would show where he looks most, so they stay.
+What is left, by size: the seven targets the picture is drawn into (37), the marks on the floor (17), the sea's shadow, two maps of 8 MB of which one waits, music (10 to 16), the core sounds (10).
+
+To compare a cheaper picture with the one before: `tools/twins.mjs` draws the same moment twice and says how far apart they are.

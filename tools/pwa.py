@@ -82,7 +82,9 @@ table={p:[len(b),sha(b),wire(p,b)] for p,b in sorted(files.items())}
 # The whole pictures of surfaces are on a list of their own: only the rich level shows them, every other shows the halves beside them. An updater that does
 # not know the second list (0.7 and older) leaves them out, and the game fetches them when it wants them
 rich={p:table.pop(p) for p in list(table) if p.endswith('.bin') and p[:-4]+'.half.bin' in table}
-listing=json.dumps({'hash':V,'build':build,'version':now['version'],'files':table,'rich':rich},separators=(',',':')).encode()
+# …and the halves as the cards of most phones take them, for whoever has such a card: a third list, that updaters up to 0.10 leave out in the same way
+pressed={p:table.pop(p) for p in list(table) if p.endswith('.astc.bin')}
+listing=json.dumps({'hash':V,'build':build,'version':now['version'],'files':table,'rich':rich,'pressed':pressed},separators=(',',':')).encode()
 
 # ───── writing
 if os.path.commonpath([os.path.realpath(O),R])==os.path.realpath(O):sys.exit("Use a staging directory such as site/ for release output.")

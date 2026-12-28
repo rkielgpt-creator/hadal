@@ -3249,12 +3249,10 @@ const Tissue = {
     this.ni = ni;
     this.dirty = false;
   },
-  draw(VP, eye) {
+  // the knots of all of it as they are now, and the list of triangles if anything was made or has gone: before the first pass (Gore.send)
+  lay(eye) {
     if (!this.ready || !this.live) return;
-    const B = TisBuf,
-      G_ = this.groups,
-      Z = this.Z,
-      C = B.ctl;
+    const C = TisBuf.ctl;
     vcopy(this.eye, eye);
     this.px = 1.2 / (R.main.h || 720);
     // where every piece is now: its few knots, into the picture the vertex shader reads
@@ -3270,12 +3268,20 @@ const Tissue = {
         const e = x.row + (x.nv || (x.kind === 1 ? 2 : 1));
         if (e > top) top = e;
       }
-    if (this.dirty) this.index();
-    if (!G_.length) return;
+    if (this.dirty) {
+      this.index();
+      gl.bindVertexArray(null);
+    }
+    if (!this.groups.length) return;
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TIS_CW, top, gl.RGBA, gl.FLOAT, C, 0);
+  },
+  draw(VP, eye) {
+    const G_ = this.groups,
+      Z = this.Z;
+    if (!this.ready || !this.live || !G_.length || this.dirty) return;
     gl.bindVertexArray(this.vao);
     const p = R.P.tissue.use();
     p.set('uVP', VP);

@@ -54,6 +54,30 @@ Story.add({ who: 'isaude', radio: 1, on: 'begin', once: 1 }, [
   },
 ]);
 
+// Whoever begins straight in open country hears these instead, before what she has to say about the place
+Story.add({ who: 'isaude', radio: 1, on: 'begin:land', once: 1 }, [
+  {
+    id: 'isa.land.1',
+    seq: 1,
+    text: 'Kit? [0.5] Is that you? It’s Isaude, up at the winch. The current’s carried you a long way out.',
+    how: 'hardly daring to believe it, then very glad',
+  },
+  {
+    id: 'isa.land.2',
+    seq: 2,
+    calm: 1,
+    text: 'I’ve still got hold of your rope, but I can only pull you up from one place: the big bell at the Sounding Stair.',
+    how: 'clear and practical. This is the plan',
+  },
+  {
+    id: 'isa.land.3',
+    seq: 3,
+    calm: 1,
+    text: 'It can’t ring, because its two weights are missing. One’s in the Drowned Parish, and the other’s in the Long Kelp. We have to put them back.',
+    how: 'the difficulty, plainly',
+  },
+]);
+
 // ── teaching: she says it once, the first time it would help. The prompt on the screen names the button, so she says when to do it and why
 Story.add({ who: 'isaude', radio: 1, once: 1, pri: 6 }, [
   {

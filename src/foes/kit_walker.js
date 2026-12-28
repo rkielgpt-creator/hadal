@@ -784,6 +784,27 @@ class Walker extends Creature {
     P[G.hd.o + 2] += 0.28 * w(8.1, 1.2) * k;
     P[G.hip.o + 1] -= (0.04 + 0.03 * w(9.1, 0)) * k;
   }
+  // crouched to jump; in the air, one knee up, arms out; and the landing, which goes into its knees and its back
+  leapt(P) {
+    const G = GROUPS, a = this.flyK, q = max(this.coilK * 0.9, this.landK);
+    P[G.hip.o + 1] -= 0.3 * q;
+    P[G.hip.o + 2] -= 0.06 * q;
+    P[G.ch.o] += 0.62 * q - 0.1 * a;
+    P[G.hd.o] -= 0.5 * q;
+    for (const [k, s] of [['rh', -1], ['lh', 1]]) {
+      const o = G[k].o;
+      P[o] += s * (0.14 * q + 0.2 * a);
+      P[o + 1] += 0.1 * this.coilK + 0.42 * a - 0.1 * this.landK;
+      P[o + 2] -= 0.38 * this.coilK + 0.12 * a;
+    }
+    if (a < 0.03) return;
+    P[G.air.o] = max(P[G.air.o], a);
+    const to = (k, v) => v.forEach((n, i) => (P[G[k].o + i] = lerp(P[G[k].o + i], n, a)));
+    to('lf', [0.15, 0.4, 0.2]);
+    to('rf', [-0.16, 0.14, -0.26]);
+    P[G.lfR.o + 1] = lerp(P[G.lfR.o + 1], 0.35, a);
+    P[G.rfR.o + 1] = lerp(P[G.rfR.o + 1], 0.9, a);
+  }
   // where it is looking, or null
   look() {
     const S = this.state,
@@ -791,7 +812,9 @@ class Walker extends Creature {
     if (S === 'open' || S === 'spit' || S === 'emerge' || S === 'die' || S === 'down' || this.wild > 0.3) return null;
     if (this.up) return this.up;
     if (this.roused) return [p.pos[0], p.pos[1] + 1.5, p.pos[2]];
-    if (S === 'wary' && this.mind.at) return [this.mind.at[0], this.mind.at[1] + 1.4, this.mind.at[2]];
+    if (this.prey) return G.headOf(this.prey);
+    // (the eyes go there before the feet stop)
+    if ((S === 'wary' || (S === 'calm' && this.mind.alert > 0.1)) && this.mind.at) return [this.mind.at[0], this.mind.at[1] + 1.4, this.mind.at[2]];
     // alone: the eyes go somewhere, stay, and go somewhere else
     if (!this.eyes || (this.eyeT -= this.dt) < 0) {
       this.eyeT = rnd(0.8, 4);
@@ -799,6 +822,33 @@ class Walker extends Creature {
       this.eyes = [this.pos[0] + sin(a) * 6, this.pos[1] + rnd(0.2, 3.4), this.pos[2] + cos(a) * 6];
     }
     return this.eyes;
+  }
+  // How it feels, in the way it stands. Hurt, it folds over its side and holds it; enraged, it comes forward over its toes, wide open, and shakes; afraid, it
+  // shrinks away behind its hands. free: the left hand has nothing else to do
+  bearing(P) {
+    const F = this.mien;
+    if (!F || this.plain || F.hurt + F.rage + F.fear < 0.02) return;
+    const G = GROUPS, r = F.rage, f = F.fear, h = F.hurt * (1 - 0.7 * r) * (1 - 0.6 * f), sh = r * 0.014 * sin(this.sway.t * 43), free = this.freeHand !== false && !this.lost.armL && !(this.rig.two > 0.05),
+      hand = (x, y, z, k) => {
+        const o = G.lh.o;
+        P[o] = lerp(P[o], x, k);
+        P[o + 1] = lerp(P[o + 1], y, k);
+        P[o + 2] = lerp(P[o + 2], z, k);
+      };
+    P[G.ch.o] += 0.2 * h + 0.17 * r - 0.16 * f + sh;
+    P[G.ch.o + 1] += 0.1 * h;
+    P[G.ch.o + 2] += 0.17 * h;
+    P[G.hd.o] += 0.12 * h - 0.2 * r + 0.16 * f;
+    P[G.hd.o + 2] += 0.1 * h + sh * 2;
+    P[G.hip.o + 1] -= 0.05 * h + 0.06 * r + 0.05 * f;
+    P[G.hip.o + 2] += 0.05 * r - 0.09 * f;
+    P[G.rh.o] -= 0.1 * r;
+    P[G.rh.o + 1] += 0.05 * r + 0.1 * f - 0.05 * h;
+    P[G.rh.o + 2] += 0.08 * f;
+    if (!free) return;
+    if (r > 0.01) (P[G.lh.o] += 0.13 * r), (P[G.lh.o + 1] += 0.07 * r + sh);
+    if (h > 0.01) hand(0.15, -0.46, 0.2, 0.8 * h);
+    if (f > 0.01) hand(0.14, -0.02 + 0.04 * sin(this.sway.t * 17), 0.4, 0.75 * f);
   }
   // breath, weight and tiredness, laid over the standing pose
   carry(P, k, dt) {
@@ -917,7 +967,7 @@ class Walker extends Creature {
     this.rv[0] = far ? 0 : damp(this.rv[0], (this.pos[0] - was[0]) / dt, 24, dt);
     this.rv[1] = far ? 0 : damp(this.rv[1], (this.pos[2] - was[2]) / dt, 24, dt);
     vcopy(was, this.pos);
-    this.mood = damp(this.mood, this.roused && !this.dead ? 1 : 0, 3.2, dt);
+    this.mood = damp(this.mood, (this.roused || this.prey) && !this.dead ? 1 : 0, 3.2, dt);
     this.weary = damp(this.weary, max(sat(1 - this.mind.breath / 45) * 0.8, sat(0.4 - this.hp / this.maxHp) * 1.6), 1.2, dt);
     // (lerp, written out: in a function of this length it is not taken in, and every channel's three numbers and its answer went on the heap)
     const ea = this.ease,
@@ -925,6 +975,7 @@ class Walker extends Creature {
       md = this.mood;
     for (let i = 0; i < NCH; i++) B[i] = ea[i] + (gd[i] - ea[i]) * md;
     if (this.standing) this.standing(B, dt); // a creature may change its standing pose from moment to moment
+    this.bearing(B);
     this.carry(B, this.life, dt);
     const s = sin(this.yaw),
       c = cos(this.yaw),
@@ -941,14 +992,14 @@ class Walker extends Creature {
     } else if (this.crawling) this.creep(P, dt);
     else {
       locomotion(P, B, st.ph, lx, lz, gt);
-      const w = sat(sp);
-      if (gt.lurch) {
+      const w = sat(sp), lurch = gt.lurch + (this.mien && !this.plain ? 0.16 * this.mien.hurt : 0);
+      if (lurch) {
         // an uneven walk: one side works, the other is brought along
         const a = sin(st.ph * TAU + 0.6);
-        P[G.ch.o + 2] += a * gt.lurch * w;
-        P[G.ch.o] += max(0, a) * gt.lurch * 0.8 * w;
-        P[G.hd.o + 2] -= a * gt.lurch * 0.7 * w;
-        P[G.hip.o + 1] -= max(0, a) * gt.lurch * 0.22 * w;
+        P[G.ch.o + 2] += a * lurch * w;
+        P[G.ch.o] += max(0, a) * lurch * 0.8 * w;
+        P[G.hd.o + 2] -= a * lurch * 0.7 * w;
+        P[G.hip.o + 1] -= max(0, a) * lurch * 0.22 * w;
       }
     }
     if (hauled && !m) {
@@ -970,6 +1021,7 @@ class Walker extends Creature {
     this.wild = damp(this.wild || 0, this.panic > 0 && S === 'fight' && !m ? 1 : 0, 9, dt);
     if (this.wild > 0.02) this.ablaze(P, this.wild);
     if (this.over) this.over(P, dt); // last word on the pose for the creature itself
+    if (this.coilK > 0.01 || this.flyK > 0.01 || this.landK > 0.01) this.leapt(P);
     if (this.armful) this.armful.pose(P); // but for the hand that takes something up (hurl.js)
     this.blend.apply(P, dt);
     // follow-through
@@ -1032,9 +1084,10 @@ class Walker extends Creature {
           w[4] = P[G[k + 'R'].o + 1];
           return w;
         });
-      const rv = m && m.root && S === 'attack' ? ((m.rootAt(this.ct + 0.02) - m.rootAt(this.ct)) / 0.02) * this.aim.reach : 0;
+      const rv = m && m.root && S === 'attack' ? ((m.rootAt(this.ct + 0.02) - m.rootAt(this.ct)) / 0.02) * this.aim.reach : 0,
+        sv = m && m.side && S === 'attack' ? ((m.sideAt(this.ct + 0.02) - m.sideAt(this.ct)) / 0.02) * this.sideK : 0;
       st.drag = hauled ? 1 : 0;
-      st.update(dt, this.pos, this.yaw, rv ? s * rv : vx, rv ? c * rv : vz, this.w, g.ground, want);
+      st.update(dt, this.pos, this.yaw, rv || sv ? s * rv + c * sv : vx, rv || sv ? c * rv - s * sv : vz, this.w, g.ground, want);
       if (gt.toe) for (const f of st.f) if (f.up < 0.12) f.pit = max(f.pit, gt.toe); // on its toes, but for a foot that is on its way somewhere else
       g.ext = st.f;
       // its weight is over the feet that carry it, unless a move has it elsewhere

@@ -1405,7 +1405,7 @@ class Hollow extends Walker {
       hand = this.lampHand(),
       // one who needs both hands for his weapon hangs it on his belt, far enough back to be out of the way of his knee
       hip = this.two ? sat(this.both * 1.6) : 0,
-      h = hip > 0 ? vlerp(hand, g.attach(1, vmul([this.K.left ? -0.22 : 0.22, 1.05, -0.09], s)), hip) : hand;
+      h = hip > 0 ? vlerp(hand, g.attach(1, vmul([this.K.left ? -0.245 : 0.245, 1.05, -0.1], s)), hip) : hand;
     if (this.heap && !this.lampDown) this.lampDown = [h[0], h[1], h[2]];
     if (this.lampDown) return;
     const d = this.hang.step(h, dt, gy + 0.04, g.bulk, this.state === 'attack' && c && c.lamp ? 1 : 0);

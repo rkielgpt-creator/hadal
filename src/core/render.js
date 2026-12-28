@@ -636,7 +636,7 @@ const R = {
   // ───── what stands over the water, seen from under it. On the phone levels it is drawn for every other picture, and not at all where neither water nor
   // low wet ground is in sight. Whoever reads it asks where a place was on the picture for which it was drawn (uRefM), so it does not swim when the view turns
   mirror(c) {
-    const every = this.Q.hq ? 1 : this.half ? 3 : 2, there = this.low_(c);
+    const every = (this.Q.hq ? 1 : 2) + (this.half ? 1 : 0), there = this.low_(c);
     this.shore = there;
     if (this._rf && (!there || this.frame - this._rf < every)) return void (this.cost.refl[0] = this.cost.refl[1] = 0);
     this._rf = this.frame;
@@ -700,6 +700,7 @@ const R = {
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
     this.uploadBones();
+    Gore.send(c.pos);
     this.tally('sea', () => this.stepGround(focus));
     this.bodies(focus);
     this.stepGlow(focus);

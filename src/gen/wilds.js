@@ -82,7 +82,23 @@ class Wilds extends Dresser {
     const { lat } = this;
     return lat.sample(lat.path, x, z, 99) > r + 0.2 && lat.sample(lat.room, x, z, 99) > r + 0.5;
   }
+  // How far anything solid of it reaches toward a neighbour's land: he cannot know of it, and might set his own things so close that somebody is caught between
+  crowds(solid, x, z, yaw, s) {
+    let most = -9;
+    for (const q of solid) most = max(most, polyD(this.n.hull.poly, x + (cos(yaw) * q[0] + sin(yaw) * q[1]) * s, z + (-sin(yaw) * q[0] + cos(yaw) * q[1]) * s) + q[2] * s + 0.52);
+    return most;
+  }
   stand(e, x, z, yaw, R0, o = {}) {
+    if (e && !o.air && e.solid) {
+      const s = o.s || 1, d = this.crowds(e.solid, x, z, yaw, s);
+      if (d > 0) {
+        // a step back from the border, if that is enough
+        const D = (a, b) => polyD(this.n.hull.poly, a, b), gx = D(x + 0.1, z) - D(x - 0.1, z), gz = D(x, z + 0.1) - D(x, z - 0.1), l = hypot(gx, gz) || 1;
+        x -= (gx / l) * (d + 0.02);
+        z -= (gz / l) * (d + 0.02);
+        if (d > 1.6 || this.crowds(e.solid, x, z, yaw, s) > 0.05) return null;
+      }
+    }
     if (e && !o.air && e.h > 0.6) {
       const r = min(e.r, 3.4) * (o.s || 1);
       if ((!o.rock && !this.even(x, z, min(r, 2.6) * 0.8)) || this.bars(e.solid, x, z, yaw, o.s || 1)) return null;
