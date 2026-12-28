@@ -1,0 +1,30 @@
+// ───────────────────────── a place to try floors above floors in. Nothing leads here: World.jump('test.levels') in the console ─────────────────────────
+Rooms.add('test.levels', {
+  region: 'parish',
+  kind: 'test',
+  name: 'The Try-Works',
+  r: 22,
+  weight: 0,
+  exits: [0, 1],
+  outline: 'round',
+  dress: { mid: 0, bank: 0, edge: 0 },
+  build(c) {
+    const k = this.of || 'plank';
+    // a bridge over the room, a stair up to it and a landing at each end
+    c.slab(-13, 2, [2.6, 2.6], 6, { kind: k, rail: true });
+    c.slab(13, 2, [2.6, 2.6], 6, { kind: k, rail: true });
+    c.deck([[-10.4, 2, 6, 1.3], [-4, 3, 6.4, 1.3], [4, 3, 6.4, 1.3], [10.4, 2, 6, 1.3]], { kind: k, name: 'bridge', rail: 0.6 });
+    c.stairs([-13, -9.5, 0], [-13, -0.6, 6], 1.2, { kind: k });
+    // a second storey over the first, without any rail
+    c.stairs([13, 4.6, 6], [13, 13.4, 12], 1.1, { kind: k });
+    c.slab(13, 15.4, [2.2, 2], 12, { kind: k });
+    c.deck([[10.8, 15.4, 12, 0.9], [-8, 15.4, 12, 0.9]], { kind: k, name: 'high', rail: false });
+    c.slab(-10, 15.4, 2.2, 12, { kind: k });
+    // a floor with a hole in it, low enough to be climbed to from a crate's height
+    c.slab(2, -10, 4, 3, { kind: k, hole: [2, -10, 1.3] });
+    c.stairs([2, -20, 0], [2, -14, 3], 1, { kind: k });
+    // shelves of land: 3 m sheer, with a ramp
+    c.ledge(3, 15, -11, 4, 4);
+    c.ramp(6, -15.5, 0, 12, -14, 3, 1.6);
+  },
+});

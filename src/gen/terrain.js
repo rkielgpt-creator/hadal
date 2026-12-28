@@ -423,6 +423,18 @@ function* terrainMesh(lat, ao, T) {
 const DX8 = [1, 1, 0, -1, -1, -1, 0, 1],
   DZ8 = [0, 1, 1, 1, 0, -1, -1, -1];
 
+// does the land rise or fall more steeply than one can walk, anywhere in this square that can be walked on, or just beside it?
+function steepIn(lat, oi, oj, M) {
+  const { w, d, h, D } = lat;
+  for (let j = max(0, oj - 3); j < min(d - 1, oj + M + 3); j++)
+    for (let i = max(0, oi - 3); i < min(w - 1, oi + M + 3); i++) {
+      const o = j * w + i;
+      if (D[o] > 0.3) continue;
+      if ((D[o + 1] < 0.3 && abs(h[o] - h[o + 1]) > 0.46) || (D[o + w] < 0.3 && abs(h[o] - h[o + w]) > 0.46)) return 1;
+    }
+  return 0;
+}
+
 // the grids the game walks on, in 16 m squares: height where this site fixes the ground (NaN elsewhere) and distance to the edge
 function walkGrids(lat) {
   const out = [],
@@ -464,7 +476,7 @@ function walkGrids(lat) {
           }
         }
       }
-      if (any) out.push({ tx, tz, h: H, w: W, p: provisional });
+      if (any) out.push({ tx, tz, h: H, w: W, p: provisional, k: steepIn(lat, oi, oj, M) });
     }
   return out;
 }

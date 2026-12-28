@@ -41,6 +41,10 @@ c.stairs(a, b, w, o)   c.ladder(x, z, yaw, y0, y1, { up: false })   c.lift(x, z,
 c.brink(…)   c.rail(…)   // open or close an edge of land or deck
 ```
 
+As everywhere in the room API, `w`, `d` and `r` are half widths, `y` is metres above the room's own level, and a floor drawn on another may overlap it (rails open by themselves where ways meet, and where the land comes up to the edge). `rail`: `true`, `false`, `'left'`, `'right'` (seen along the line), or the share of it that still stands (0.6). `posts: false` leaves out the legs. `hole: [x, z, r | [w, d]]`, or a list of them, in room coordinates. Things stand on a deck when they say so: `c.foe(id, x, z, { at: 6 })`, and `at` likewise in `item`, `place`, `sign`, `beacon`, `npc`, `trigger`, `hook`: the floor nearest below that height. Ways have `r.deck(line, o)` in the coordinates of the world.
+
+`buildNode(...).decks` holds the plates for tests: `floorsAt(built, x, z)` in `src/gen/works.js` lists every floor over a point, lowest first, with its underside. `World.jump('test.levels')` is a place to try all this in.
+
 `kind` is what it is made of: `plank`, `hull`, `stone`, `rope`, `root`, `iron`, `bone`. The builder (`src/gen/works.js`) makes the geometry from it: beams, posts down to the land, planks with gaps, rails, ropes that sag, all different every time, in the region's materials. No model files.
 
 ## Budgets

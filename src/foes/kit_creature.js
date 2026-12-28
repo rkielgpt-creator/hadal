@@ -42,7 +42,7 @@ class Creature extends Foe {
   reset() {
     this.hp = this.ghost = this.maxHp;
     this.stance = this.open = this.fed = this.effort = 0;
-    this.pos = [this.home.x, World.height(this.home.x, this.home.z), this.home.z];
+    this.pos = [this.home.x, World.height(this.home.x, this.home.z, this.home.y), this.home.z];
     this.yaw = this.home.yaw;
     this.v[0] = this.v[1] = this.push[0] = this.push[1] = 0;
     this.roused = false;
