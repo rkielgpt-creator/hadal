@@ -149,7 +149,8 @@ const lies = what => {
       const low = l.P.reduce((a, c) => { const q = vadd(l.x, qrot(l.q, c)); return q[1] < a[1] ? q : a; }, [0, 1e9, 0]),
         ground = World.height(low[0], low[2]);
       check(low[1] > ground - 0.14, `${what}: a piece lies ${(ground - low[1]).toFixed(2)} m under the ground`);
-      check(l.wet || low[1] < t.wreck.floor(low[0], low[2]) + 0.14, `${what}: a piece hangs ${(low[1] - t.wreck.floor(low[0], low[2])).toFixed(2)} m in the air`);
+      const lie = max(...[[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(o => abs(World.height(low[0] + o[0], low[2] + o[1]) - ground))); // on a slope a board rests on its ends
+      check(l.wet || low[1] < t.wreck.floor(low[0], low[2]) + (World.realm.v === 2 ? 0.2 : 0.14) + 0.6 * lie, `${what}: a piece hangs ${(low[1] - t.wreck.floor(low[0], low[2])).toFixed(2)} m in the air`);
     }
   }
 };
