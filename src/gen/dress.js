@@ -135,7 +135,7 @@ class Dresser {
     this.c = site.c;
     this.n = site.n;
     this.road = site.road;
-    this.how = { ...DRESS, ...(site.realm.def.dress || {}), ...(site.def.dress || {}) };
+    this.how = { ...DRESS, ...(site.c.def.dress || {}), ...(site.def.dress || {}) };
     this.puts = [];
     this.cells = new Map(); // what stands where, in 3 m squares
     this.sight = [];

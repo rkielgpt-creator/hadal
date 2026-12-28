@@ -821,11 +821,12 @@ class Creature extends Foe {
     }
     this.go2(mx, mz, dt);
   }
-  // move by (mx, mz), out of walls and other bodies
+  // move by (mx, mz), out of walls and other bodies. girth: how much room it needs between walls, where its r has been made small to let it pass over somebody
   go2(mx, mz, dt) {
     const x0 = this.pos[0],
-      z0 = this.pos[2];
-    let [x, z] = this.astray ? Flail.home(this, x0 + mx, z0 + mz, this.r, dt) : World.collide(x0 + mx, z0 + mz, this.r, this.zMin || -1e9, this.zMax || 1e9, this.pos[1], this.airs || this.state === 'hauled' ? 2 : this.unmoored(), 1.7 + 1.6 * (this.tall || 0));
+      z0 = this.pos[2],
+      r = this.girth || this.r;
+    let [x, z] = this.astray ? Flail.home(this, x0 + mx, z0 + mz, r, dt) : World.collide(x0 + mx, z0 + mz, r, this.zMin || -1e9, this.zMax || 1e9, this.pos[1], this.airs || this.state === 'hauled' ? 2 : this.unmoored(), 1.7 + 1.6 * (this.tall || 0));
     this.brim = World.brim;
     for (const f of G.foes)
       if (f !== this && !f.dead && !f.dormant && !f.gone && abs(f.pos[1] - this.pos[1]) < 2.4) {

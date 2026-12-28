@@ -29,7 +29,8 @@ const WreckBones = {
   },
 };
 // what the parts are worked out in, and what has not been turned
-const WR_X = [0, 0, 0], WR_Y = [0, 0, 0], WR_J = [0, 0, 0], WR_Q = [0, 0, 0, 1], WR_R = [0, 0, 0, 1], WR_M = [0, 0, 0, 0, 0, 0], WR_9 = [0, 0, 0, 0, 0, 0, 0, 0, 0],
+let WR_C = new Float64Array(192); // corners, one after another (Wreck.pile)
+const WR_V = [0, 0, 0], WR_T = [0, 0, 0, 1], WR_X = [0, 0, 0], WR_Y = [0, 0, 0], WR_J = [0, 0, 0], WR_Q = [0, 0, 0, 1], WR_R = [0, 0, 0, 1], WR_M = [0, 0, 0, 0, 0, 0], WR_9 = [0, 0, 0, 0, 0, 0, 0, 0, 0],
   WR_STILL = { q: [0, 0, 0, 1], o: [0, 0, 0] },
   vset9 = (o, a, b, c, d, e, f, g, h, i) => {
     o[0] = a; o[1] = b; o[2] = c; o[3] = d; o[4] = e; o[5] = f; o[6] = g; o[7] = h; o[8] = i;
@@ -141,7 +142,7 @@ class Wreck {
     for (const [, l] of L) {
       let on = l.wet;
       for (const c of l.P) {
-        const p = vadd(l.x, qrot(l.q, c));
+        const p = vaddTo(WR_V, l.x, qrotTo(WR_V, l.q, c));
         if (p[1] < this.floor(p[0], p[2]) + 0.03) on = true;
       }
       if (on) for (const i of l.parts) this.pile(i);
@@ -150,7 +151,7 @@ class Wreck {
   }
   under(l) {
     let y = 1e9;
-    for (const c of l.P) y = min(y, l.x[1] + qrot(l.q, c)[1]);
+    for (const c of l.P) y = min(y, l.x[1] + qrotTo(WR_V, l.q, c)[1]);
     return y;
   }
   // the height of the ground there, for the first who asks
@@ -159,19 +160,53 @@ class Wreck {
     return (this.heap[k] = this.ground[k] = World.height(this.ox + ((k % N) + 0.5) * WRECK.cell, this.oz + (floor(k / N) + 0.5) * WRECK.cell, this.base + 0.1));
   }
   pile(i) {
-    const c = this.X(i),
-      N = WRECK.N,
-      P = this.corners(i),
-      n = P.length;
+    const N = WRECK.N,
+      c0 = this.x[i * 3],
+      c1 = this.x[i * 3 + 1],
+      c2 = this.x[i * 3 + 2],
+      Z = this.is.p[i],
+      n = Z.length / 3,
+      all = (n * (n + 1)) / 2;
+    // its corners as they lie now, one after another in one long list (asked for every part of every heap each time something of it has moved)
+    if (WR_C.length < all * 3) WR_C = new Float64Array(all * 3);
+    const P = WR_C,
+      q = WR_T;
+    let m = n,
+      broad = false;
+    for (let k = 0; k < 4; k++) q[k] = this.q[i * 4 + k];
+    for (let k = 0; k < n; k++) {
+      WR_V[0] = Z[k * 3] * this.s;
+      WR_V[1] = Z[k * 3 + 1] * this.s;
+      WR_V[2] = Z[k * 3 + 2] * this.s;
+      qrotTo(WR_V, q, WR_V);
+      P[k * 3] = c0 + WR_V[0];
+      P[k * 3 + 1] = c1 + WR_V[1];
+      P[k * 3 + 2] = c2 + WR_V[2];
+      if (hyp(P[k * 3] - c0, P[k * 3 + 1] - c1, P[k * 3 + 2] - c2) > 0.16) broad = true;
+    }
     // a broad thing covers what is between its corners as well
-    if (P.some(p => vdist(p, c) > 0.16)) for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (vdist(P[a], P[b]) > 0.12) P.push(vlerp(P[a], P[b], 0.5));
-    for (const p of P)
+    if (broad)
+      for (let a = 0; a < n; a++)
+        for (let b = a + 1; b < n; b++) {
+          const x = P[a * 3],
+            y = P[a * 3 + 1],
+            z = P[a * 3 + 2],
+            X = P[b * 3],
+            Y = P[b * 3 + 1],
+            W = P[b * 3 + 2];
+          if (!(hyp(x - X, y - Y, z - W) > 0.12)) continue;
+          P[m * 3] = x + (X - x) * 0.5;
+          P[m * 3 + 1] = y + (Y - y) * 0.5;
+          P[m * 3 + 2] = z + (W - z) * 0.5;
+          m++;
+        }
+    for (let j = 0; j < m; j++)
       for (let u = 0; u <= 1; u += 0.25) {
-        const a = floor((lerp(c[0], p[0], u) - this.ox) / WRECK.cell),
-          b = floor((lerp(c[2], p[2], u) - this.oz) / WRECK.cell);
+        const a = floor((lerp(c0, P[j * 3], u) - this.ox) / WRECK.cell),
+          b = floor((lerp(c2, P[j * 3 + 2], u) - this.oz) / WRECK.cell);
         if (a < 0 || b < 0 || a >= N || b >= N) continue;
         const k = b * N + a,
-          h = lerp(c[1], p[1], u),
+          h = lerp(c1, P[j * 3 + 1], u),
           g = this.heap[k];
         if (h > (g === g ? g : this.soil(k))) this.heap[k] = h;
         if (h > this.peak) this.peak = h;
@@ -637,7 +672,6 @@ class Wreck {
         m7 = 2 * (qy * qz + qw * qx),
         m8 = 1 - 2 * (qx * qx + qy * qy);
       let M = null; // what it does to a push at its side, seen from the world: only what touches something needs it
-      const by = (x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[1] * x + M[3] * y + M[4] * z, M[2] * x + M[4] * y + M[5] * z];
       for (const [cx, cy, cz] of l.P) {
         const py = m3 * cx + m4 * cy + m5 * cz,
           y = X[1] + py;
@@ -698,11 +732,15 @@ class Wreck {
         const jx = nx * j - tx * f,
           jy = ny * j - ty * f,
           jz = nz * j - tz * f,
-          dw = by(py * jz - pz * jy, pz * jx - px * jz, px * jy - py * jx);
+          tx_ = py * jz - pz * jy,
+          ty_ = pz * jx - px * jz,
+          tz_ = px * jy - py * jx;
         v[0] += jx * im;
         v[1] += jy * im;
         v[2] += jz * im;
-        for (let c = 0; c < 3; c++) w[c] += dw[c];
+        w[0] += M[0] * tx_ + M[1] * ty_ + M[2] * tz_;
+        w[1] += M[1] * tx_ + M[3] * ty_ + M[4] * tz_;
+        w[2] += M[2] * tx_ + M[4] * ty_ + M[5] * tz_;
       }
     }
     const wl = vlen(w);
@@ -896,8 +934,11 @@ class Wreck {
     let n = 0;
     for (const l of this.lots) {
       if (!l.parts.length || l.held || l.t < 0.35 || this.t - (l.hit || -9) < 0.4) continue;
-      const u = sat(vdot(vsub(l.x, a), vsub(b, a)) / (vdot(vsub(b, a), vsub(b, a)) || 1)),
-        p = vlerp(a, b, u);
+      const x = b[0] - a[0],
+        y = b[1] - a[1],
+        z = b[2] - a[2],
+        u = sat(((l.x[0] - a[0]) * x + (l.x[1] - a[1]) * y + (l.x[2] - a[2]) * z) / (x * x + y * y + z * z || 1)),
+        p = vlerpTo(WR_V, a, b, u);
       if (vdist(p, l.x) > 0.1 + min(0.3, l.r) * 0.6) continue;
       l.hit = this.t;
       this.kick(l, v, vadd(p, [0, -0.05, 0]));

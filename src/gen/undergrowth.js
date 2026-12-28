@@ -14,10 +14,11 @@ const GROWS = {
 };
 const GROW_CELL = 2, // metres along the side of a cell: what the eye takes or leaves in one piece
   GROW_BYTES = 24;
-// A piece of ground as this file wants it: {x0, z0, w, d, h, D, ao, mine(o)} on the lattice of half-metre squares, and what lies or stands on it:
+// A piece of ground as this file wants it: {x0, z0, w, d, h, D, ao, mine(o), all: the kinds of the whole region (Climes.grows), if not those of the list; march: where
+// two landscapes meet (climes.js), and then every line of the list says whose it is} on the lattice of half-metre squares, and what lies or stands on it:
 // flat: [x, z, cos, sin, half width, half depth], round: [x, z, radius]
 function* undergrow(L, list, flat, round) {
-  const kinds = list.map(o => ({ ...GROWS, ...o })),
+  const kinds = list.map((o, i) => ({ ...GROWS, ...o, no: L.all ? L.all.indexOf(o.kind) : i })),
     { x0, z0, w, d, h, D, ao } = L,
     M = kinds.length,
     out = [],
@@ -66,15 +67,18 @@ function* undergrow(L, list, flat, round) {
         mid = smooth(-1.6, -4.2, e),
         far = smooth(-0.6, 1.4, e);
       let sum = 0;
+      if (L.march) L.march.at(X, Z);
       for (let k = 0; k < M; k++) {
         const K = kinds[k],
-          P = K.patch;
+          P = K.patch,
+          share = L.march ? L.march.of(K.clime) : 1;
         want[k] = 0;
+        if (share < 0.02) continue;
         if (a < K.y[0] - 0.15 || a > K.y[1] + 0.3 || up < K.steep) continue;
         const v = gnoise(X * P[0] + K.seed, Z * P[0] - K.seed * 0.7) + 0.35 * gnoise(X * P[0] * 3.1 - K.seed, Z * P[0] * 3.1) + K.foot * near * 0.35,
           p = smooth(P[1], P[2], v);
         if (p <= 0) continue;
-        want[k] = K.n * 0.25 * p * lerp(lerp(K.zone[1], K.zone[2], far), K.zone[0], mid) * (1 + K.foot * near) * smooth(K.y[0] - 0.12, K.y[0] + 0.04, a) * smooth(K.y[1] + 0.3, K.y[1], a);
+        want[k] = share * K.n * 0.25 * p * lerp(lerp(K.zone[1], K.zone[2], far), K.zone[0], mid) * (1 + K.foot * near) * smooth(K.y[0] - 0.12, K.y[0] + 0.04, a) * smooth(K.y[1] + 0.3, K.y[1], a);
         sum += want[k];
       }
       if (sum <= 0) continue;
@@ -102,7 +106,7 @@ function* undergrow(L, list, flat, round) {
           c: (Math.floor(x / GROW_CELL) + 32768) * 65536 + Math.floor(z / GROW_CELL) + 32768,
           t: L.tall ? Math.floor(((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + f * u) * v) / 3) : 0, // above a cliff and below it are two cells
           rank: ((r2 >>> 8) & 65535) / 65536 / K.keep,
-          b: [(r >>> 20) & 255, clamp(Math.round((s / 4) * 255), 1, 255), k * 3 + ((r2 >>> 24) % 3), 0, r2 >>> 24, (r >>> 24) ^ (r2 & 255), clamp(Math.round(ao[o] * 255), 0, 255), 0],
+          b: [(r >>> 20) & 255, clamp(Math.round((s / 4) * 255), 1, 255), K.no * 3 + ((r2 >>> 24) % 3), 0, r2 >>> 24, (r >>> 24) ^ (r2 & 255), clamp(Math.round(ao[o] * 255), 0, 255), 0],
           gx,
           gz,
           up,

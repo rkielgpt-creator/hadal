@@ -120,6 +120,30 @@ const qmulTo = (o, a, b) => {
   o[3] = o3;
   return o;
 };
+// m4trs into a matrix the caller has
+const m4trsTo = (m, p, q, s = 1) => {
+  const x = q[0],
+    y = q[1],
+    z = q[2],
+    w = q[3];
+  m[0] = (1 - 2 * (y * y + z * z)) * s;
+  m[1] = 2 * (x * y + w * z) * s;
+  m[2] = 2 * (x * z - w * y) * s;
+  m[3] = 0;
+  m[4] = 2 * (x * y - w * z) * s;
+  m[5] = (1 - 2 * (x * x + z * z)) * s;
+  m[6] = 2 * (y * z + w * x) * s;
+  m[7] = 0;
+  m[8] = 2 * (x * z + w * y) * s;
+  m[9] = 2 * (y * z - w * x) * s;
+  m[10] = (1 - 2 * (x * x + y * y)) * s;
+  m[11] = 0;
+  m[12] = p[0];
+  m[13] = p[1];
+  m[14] = p[2];
+  m[15] = 1;
+  return m;
+};
 const qconjTo = (o, q) => {
   const o0 = -q[0],
     o1 = -q[1],

@@ -265,6 +265,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:5px solid #000
 #big svg{filter:drop-shadow(0 0 26px currentColor)}#big small{font:400 1rem/1.4 var(--serif);color:#8fa9a6;margin-top:2.2rem;opacity:0;animation:late 1s 1.1s forwards}@keyframes late{to{opacity:1}}#big.dead:not(.off){pointer-events:auto}#big p{font-style:italic;font-size:1.25rem;line-height:1.4;color:#c4d6d3;margin-top:1.4rem;max-width:26em;text-wrap:balance}
 #place .let,#name .let,#ban .let,#big .let,.port .held h2 .let{justify-content:center}#place svg,#name svg{filter:drop-shadow(0 2px 14px #000a)}
 .port #name b{font-size:min(15vw,96px)}.port #big{font-size:min(9vw,64px)}.port #place b{font-size:min(8vw,48px)}
+#name.side{top:36%;left:max(7%,var(--il));right:50%;text-align:left}#name.side .let{justify-content:flex-start}.port #name.side{top:62%;left:0;right:0;text-align:center}.port #name.side .let{justify-content:center}
 #big svg,#name svg,#place svg{max-width:100%}
 .port #place{top:25%}
 .wide:is(.touch,.low) #needle{left:auto;right:calc(var(--ir) + 61px);font-size:14px;transform:none}

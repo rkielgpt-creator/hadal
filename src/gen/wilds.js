@@ -1,15 +1,15 @@
 // ───────────────────────── dressing open country: rooms keep their own things (dress.js); this is what belongs to roads, cliffs, brinks and wild ground ─────────────────────────
 // Everything is chosen by where it is, so a piece of land looks the same whoever built its neighbours. In clumps, never evenly: one large thing, some
 // that lean on it, small ones at its foot, and then nothing for a while.
-const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, court: 1, open: 0.35, bank: 0.5, grow: 0.6, most: 11 },
+const WILDS = { lamps: 12, foot: 0.4, brink: 0.35, grove: 0.4, mass: 0.8, apart: 25, lip: 1.8, along: [0.9, 2.4], court: 1, open: 0.35, bank: 0.5, grow: 0.6, most: 11 },
   SPARED = new Set(['bank', 'wall', 'edge', 'shore', 'mid', 'grow', 'path', 'floor', 'landmark']),
   // in open country far more is in sight than in a lane. How far off each kind of thing is drawn, and up to where in full
-  SIGHT = { path: [28, 5.5], floor: [24, 6], edge: [30, 6], bank: [48, 8], mid: [54, 9], shore: [36, 7], grow: [58, 9], way: [54, 9], lamp: [84, 9], over: [84, 10], wall: [105, 11], gate: [105, 13], landmark: [110, 14] };
+  SIGHT = { path: [28, 5.5], floor: [24, 6], edge: [30, 6], bank: [48, 8], mid: [54, 9], shore: [36, 7], grow: [58, 9], way: [54, 9], lamp: [84, 9], over: [84, 10], wall: [105, 11], mass: [125, 17], gate: [105, 13], landmark: [110, 14] };
 
 class Wilds extends Dresser {
   constructor(site, lat) {
     super(site, lat);
-    this.much = { ...WILDS, ...(site.realm.def.wilds || {}) };
+    this.much = { ...WILDS, ...(site.c.def.wilds || {}) };
     this.how = { ...this.how };
     this.how.wall *= this.n.set === 'court' ? this.much.court : this.n.set === 'open' ? this.much.open : 0;
     this.how.bank *= this.n.set === 'perch' ? 0.2 : this.much.bank;
@@ -136,6 +136,8 @@ class Wilds extends Dresser {
     yield;
     this.edges();
     yield;
+    this.masses();
+    yield;
     this.groves();
     lat.use('yard');
     this.kerbs();
@@ -226,13 +228,42 @@ class Wilds extends Dresser {
           } else s += 1.4;
           left--;
           if (!left) s += R0.rnd(2, 7);
-        } else if (up < -1.8 && low.length && wish > 1 - much.brink) {
+        } else if (up < -much.lip && low.length && wish > 1 - much.brink) {
           const e = this.choose('edge', R0), k = R0.of(e.s);
           if (this.clear(p[0], p[1], 0.2) && this.empty(p[0], p[1], e.r * k * 0.6)) super.stand(e, p[0] + p[2] * 0.2, p[1] + p[3] * 0.2, atan2(p[2], p[3]) + R0.rnd(-0.4, 0.4), R0, { s: k, role: 'edge' });
-          s += e.w * k * R0.rnd(0.9, 2.4);
+          s += e.w * k * R0.rnd(...much.along);
         } else s += 1.5;
       }
     }
+  }
+  // ───── the middle distance: every so many paces of open ground something stands that an eye can rest on between the way and the horizon. A high thing, one that leans on
+  // it, and to one side a tail of what came off, smaller and smaller. Only where a kit has things for it (role 'mass')
+  masses() {
+    const { lat, n, much } = this, b = n.box, G = much.apart, high = this.c.kitted.role.mass || [], low = this.entries('bank').filter(e => e.h < 2.8);
+    if (!high.length || !much.mass) return;
+    lat.use('foot');
+    for (let gz = Math.floor(b[1] / G); gz <= b[3] / G; gz++)
+      for (let gx = Math.floor(b[0] / G); gx <= b[2] / G; gx++) {
+        const q = new Chance(gmix(gmix(this.site.realm.seed, gx + 7000), gz + 3000)), e = q.weigh(high, e => e.weight), t = q.rnd(TAU),
+          turn = e => (e.yaw === 'sea' ? (this.site.realm.axis || 0) + 2.6 + q.rnd(-0.3, 0.3) : q.rnd(TAU)); // 'sea': all of them look the way the sea was coming, towards him
+        if (q.next() > much.mass) continue;
+        const one = (e, x, z, s, role, yaw) => {
+          const r = e.r * s;
+          if (!lat.mine(x, z) || lat.at(x, z) < 0 || !this.clear(x, z, r + 0.4) || !this.empty(x, z, r * 0.75) || this.blocksView(x, z, r, e.h * s) || this.cleared(x, z) || lat.dist(x, z) > -min(r, 2) - 0.5 || !this.even(x, z, min(r, 2.6))) return null;
+          return this.stand(e, x, z, yaw, q, { s, role });
+        };
+        let top = null, x, z, s;
+        for (let i = 0; i < 5 && !top; i++) (x = (gx + q.rnd(0.12, 0.88)) * G), (z = (gz + q.rnd(0.12, 0.88)) * G), (s = q.of(e.s) * q.rnd(0.9, 1.12)), (top = one(e, x, z, s, 'mass', turn(e)));
+        if (!top) continue;
+        const r = e.r * s, u = sin(t), v = cos(t), f = q.weigh(high.filter(k => k.h * 0.8 < e.h * s), k => k.weight / (1 + k.r));
+        if (f && q.chance(0.55)) { const k = q.of(f.s) * 0.62; one(f, x - v * (r + f.r * k * 0.8), z + u * (r + f.r * k * 0.8), k, 'mass', turn(f)); }
+        for (let i = 0, d = r * 0.85, m = low.length ? q.int(3, 5) : 0; i < m; i++) {
+          const k = q.weigh(low, k => k.weight), w = q.of(k.s) * lerp(1.05, 0.5, i / m), o = q.rnd(-0.55, 0.55) * (1 + i * 0.4);
+          d += k.r * w * 0.9;
+          one(k, x + u * d + v * o, z + v * d - u * o, w, 'bank', turn(k));
+          d += k.r * w * q.rnd(0.5, 1.3);
+        }
+      }
   }
   // ───── clumps on open ground
   groves() {

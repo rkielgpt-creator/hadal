@@ -225,6 +225,7 @@ class Casting extends Beast {
       dials: CST,
       stance: CST_ON,
       moves: CST_MOVES,
+      turns: ['roll'],
       loose: { y: [20, 0.6], z: [22, 0.8], pitch: [18, 0.62], roll: [18, 0.6], arch: [18, 0.5], side: [17, 0.5], neck: [17, 0.45], head: [18, 0.4], L: [24, 0.6], R: [20, 0.55], kL: [40, 1], kR: [40, 1], wL: [20, 0.5], wR: [18, 0.5], el: [16, 0.7], grip: [22, 0.8] },
       feet: { homes: CST_HOMES, phase: [0, 0.5], stride: s => 0.34 + 0.4 * s, duty: [0.6, 0.56], run: [3, 5], lift: [0.1, 0.12], reach: 0.2, twist: 0.6, quick: 0.34, max: 0.62, toe: 0.22, span: 0.3 },
     });
@@ -592,6 +593,7 @@ class Casting extends Beast {
       const e = p('el', i),
         pole = [sd * cos(e) * 0.95, sin(e) + 0.15, -0.45];
       K.limb(b + 1, b + 2, b + 3, W, [c * pole[0] + s * pole[2], pole[1], -s * pole[0] + c * pole[2]]);
+      K.unwring(3, b + 1, b + 2);
       const w = i ? 'wR' : 'wL',
         loose = qmul(K.R[b + 2], qeuler(p(w), p(w, 1), p(w, 2)));
       K.R[b + 3] = free > 0.002 ? qslerp(flat, loose, free) : flat;

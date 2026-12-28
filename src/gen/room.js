@@ -4,16 +4,20 @@ let MESH_BOX = {}; // mesh name -> {lo, hi}, told to the generator by whoever ho
 const ROLE_FALL = { gate: 'lamp', bank: 'edge', edge: 'bank', grow: '', shore: 'edge', mid: 'bank' };
 const KIT = {
   cache: {},
-  // the region's kit by role, with every default filled in
-  of(id) {
-    if (this.cache[id]) return this.cache[id];
-    const out = { all: {}, role: {} };
-    for (const k of (Regions.get(id) || {}).kit || []) {
+  // the region's kit by role, with every default filled in. In a clime, whatever that has something of its own for is taken from there, and `bare` roles are empty;
+  // the region's things keep their names, for rooms that ask for them
+  of(id, clime) {
+    const key = clime ? id + '/' + clime : id;
+    if (this.cache[key]) return this.cache[key];
+    const out = { all: {}, role: {} }, C = Climes.of(clime), own = new Set(C ? C.bare || [] : []), put = (k, no) => {
       const e = this.entry(k);
       if (!out.all[k.m]) out.all[k.m] = e;
-      for (const r of [].concat(k.role || [])) (out.role[r] = out.role[r] || []).push(e);
-    }
-    return (this.cache[id] = out);
+      for (const r of [].concat(k.role || [])) if (!no || !no.has(r) || (C.keep && C.keep.includes(k.m))) (out.role[r] = out.role[r] || []).push(e);
+    };
+    if (C) for (const k of C.kit || []) put(k);
+    for (const r in out.role) own.add(r);
+    for (const k of (Regions.get(id) || {}).kit || []) put(k, own);
+    return (this.cache[key] = out);
   },
   entry(k) {
     const z = MESH_BOX[k.m] || { lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5] },
@@ -46,9 +50,9 @@ class Exit {
 
 // The terrain worker deliberately has no creatures or renderer. Never consult the
 // live Bestiary while building a room. Even one extra random draw moves the walls.
-const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, penitent: 3, fencer: 3, hollow: 4, hermit: 4, caulker: 2, buoyman: 3, vigil: 3, topman: 4 };
+const ENCOUNTER_COST = { chorister: 1, hound: 1, mourner: 3, gleaner: 3, widow: 3, penitent: 3, fencer: 3, hollow: 4, hermit: 4, caulker: 2, buoyman: 3, vigil: 3, topman: 4, chapel: 6 };
 // Creatures invented after people had saved worlds. They never touch the draws that lay out a room (see foes()): add every new ordinary creature here.
-const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1, penitent: 1, fencer: 1, caulker: 1, buoyman: 1, vigil: 1, topman: 1 };
+const NEWCOMERS = { gleaner: 1, hound: 1, widow: 1, penitent: 1, fencer: 1, caulker: 1, buoyman: 1, vigil: 1, topman: 1, chapel: 1 };
 // who can be met on a narrow floor high up, and how gladly
 const ALOFT = { chorister: 1.6, hollow: 1.2, fencer: 1, hound: 0.4, penitent: 0.5, caulker: 2.6, buoyman: 2.2, vigil: 0.7, topman: 1.8 };
 class RoomCtx {
@@ -56,7 +60,9 @@ class RoomCtx {
     this.realm = realm;
     this.node = n;
     this.region = realm.id;
-    this.kitted = KIT.of(realm.id);
+    this.clime = Climes.under(realm, n); // the landscape it lies in, or none
+    this.def = Climes.over(realm.id, this.clime); // and what the region is like there
+    this.kitted = KIT.of(realm.id, this.clime);
     this.R0 = new Chance(gmix(n.seed, 3));
     this.r = n.r;
     this.level = n.y;
@@ -362,7 +368,7 @@ class RoomCtx {
     this.budget -= ENCOUNTER_COST[id] || 1;
   }
   foes(x = 0, z = 0, radius = this.r * 0.6) {
-    const table = this.realm.def.foes || {},
+    const table = this.def.foes || {},
       ids = Object.keys(table).filter(k => table[k] > 0),
       old = ids.filter(k => !NEWCOMERS[k]),
       from = this.foes_.length,
@@ -408,7 +414,7 @@ class RoomCtx {
   }
   // one of them up there, if the budget runs to it: on the floor nearest below `at`
   aloft(x, z, radius, at) {
-    const table = this.realm.def.foes || {}, left = this.budget, R = new Chance(gmix(this.node.seed, 91 + this.foes_.length)),
+    const table = this.def.foes || {}, left = this.budget, R = new Chance(gmix(this.node.seed, 91 + this.foes_.length)),
       id = left > 0.4 && R.weigh(Object.keys(table).filter(k => ALOFT[k]), k => ((ENCOUNTER_COST[k] || 1) <= left + 0.5 ? table[k] * ALOFT[k] : 0));
     if (id) this.foe(id, x + R.rnd(-radius, radius), z + R.rnd(-radius, radius), { drawn: true, at });
   }

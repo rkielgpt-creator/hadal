@@ -15,6 +15,7 @@ const LOOK = {
   exp: 1,
   sat: 1.06,
   con: 0.55, // contrast
+  nets: 1, // how strong the bright threads are that the sea's light draws on the ground, against its evenness: on white ground a third is plenty
   tintS: [-0.008, 0.006, 0.013], // added to shadows, added to lights
   tintH: [0.018, 0.008, -0.014],
   skyK: 1,

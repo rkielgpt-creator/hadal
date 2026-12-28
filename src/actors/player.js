@@ -969,7 +969,7 @@ class Player {
       this.mo.recoil.v -= res === 'metal' ? 9 : 3;
       if (res === 'metal') this.mo.shove(-1.6, wi % 2 ? 2.4 : -2.4);
       else this.bite = c.shove ? 0 : big ? 0.075 : 0.05;
-      G.hitstop(res === 'metal' ? 0.05 : c.shove ? 0.06 : big ? 0.095 : 0.055);
+      G.hitstop(res === 'metal' ? 0.05 : c.shove ? 0.06 : c.heavy ? 0.12 : big ? 0.095 : 0.055);
       G.shake(big ? 0.3 : 0.14);
       G.kick(big ? 0.05 : 0.025);
       if (G.cam && G.cam.f) G.cam.f = vmad(G.cam.f, swing, (big ? 0.13 : 0.07) * (G.calm === undefined ? 1 : G.calm));

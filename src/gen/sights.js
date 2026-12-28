@@ -11,8 +11,14 @@ Object.assign(Form.prototype, {
   },
   // tall things: {e: entry of the region's kit, x, z, y, s, yaw, lean, roll}. They stand where they are seen, on crests and at brinks, and out of everybody's way
   tall(W) {
-    const wilds = this.M.def.wilds || {}, want = wilds.giants, K = want && KIT.of(this.M.id), out = [];
+    const clime = Climes.at(this.M, this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, want = wilds.giants, K = want && KIT.of(this.M.id, clime), out = [];
     if (!want) return out;
+    // the great thing in the middle of a room: it is there before the room is, and is seen from as far as the water lets anybody see
+    for (const p of this.places) {
+      const q = (Rooms.defs[p.tpl] || {}).sight;
+      if (!q || !K.all[q.m]) continue;
+      out.push((this.sight = { e: K.all[q.m], x: p.x, z: p.z, y: cm(p.y + (q.y || 0)), s: q.s || 1, yaw: q.front && p.inn ? (p.inn.a === p ? p.inn.ha : wrapA(p.inn.hb + PI)) : this.R.fork(9150).rnd(TAU), lean: 0, roll: 0, k: 99, air: q.air, light: q.light, crown: q.h || 20 }));
+    }
     // what the plan itself has set down: { m, at: [x, z] in the form's space, y or none for the land there, s, yaw, lean, roll, sink, air }
     for (const b of this.bones || []) {
       const e = K.all[b.m], [x, z] = this.world(...b.at), y = b.y === undefined ? W.land(x, z) - (b.sink || 0) : b.y;
@@ -46,12 +52,12 @@ Object.assign(Form.prototype, {
       return y;
     };
     for (let k = 0; k < 70; k++) {
-      const a = R0.rnd(TAU), d = sqrt(R0.next()) * 54, e = R0.weigh(kinds, e => want[e.m]), s = R0.rnd(...((wilds.scale || {})[e.m] || [1.15, 1.6])), x = this.X + sin(a) * d, z = this.Z + cos(a) * d, r = min(e.r, 2) * s, y = room(x, z, r);
+      const a = R0.rnd(TAU), d = sqrt(R0.next()) * 54, e = R0.weigh(kinds, e => want[e.m]), s = R0.rnd(...((wilds.scale || {})[e.m] || [1.15, 1.6])), x = this.X + sin(a) * d, z = this.Z + cos(a) * d, r = (e.girth || min(e.r, 2)) * s, y = room(x, z, r);
       if (y !== y) continue;
       // where the land falls away beside it one sees it from below
       let brink = 0;
       for (let i = 0; i < 4; i++) if (W.land(x + DX8[i * 2] * (r + 5), z + DZ8[i * 2] * (r + 5)) < y - 3) brink = 3.5;
-      cand.push({ e, x: cm(x), z: cm(z), y, s, yaw: R0.rnd(TAU), lean: R0.rnd(-0.06, 0.06), roll: R0.rnd(-0.06, 0.06), k: y * 0.5 + brink + R0.rnd(0, 6) });
+      cand.push({ e, x: cm(x), z: cm(z), y, s, yaw: e.yaw === 'sea' ? wrapA((this.M.axis || 0) + 2.6 + R0.rnd(-0.3, 0.3)) : R0.rnd(TAU), lean: R0.rnd(-0.06, 0.06), roll: R0.rnd(-0.06, 0.06), k: y * 0.5 + brink + R0.rnd(0, 6) });
     }
     cand.sort((a, b) => b.k - a.k);
     for (const c of cand) {
@@ -76,7 +82,8 @@ Object.assign(Form.prototype, {
   // the lamps beside one of its roads (a Track), as they were meant: {e, x, z, y, s, dir, side, out: it has fallen over, k: a seed of its own}
   lampsOf(l) {
     if (l.lamps) return l.lamps;
-    const lamp = KIT.of(this.M.id).role.lamp || [], every = (this.M.def.wilds || {}).lamps === undefined ? 12 : this.M.def.wilds.lamps, out = (l.lamps = []);
+    // a road over a border belongs to both sides: whoever asks, its lamps are those of the first
+    const clime = Climes.at(this.M, l.tie ? l.tie.a : this.cell), wilds = Climes.over(this.M.id, clime).wilds || {}, lamp = KIT.of(this.M.id, clime).role.lamp || [], every = wilds.lamps === undefined ? 12 : wilds.lamps, out = (l.lamps = []);
     if (!lamp.length || !every || l.mend) return out;
     const step = every * (l.main ? 1 : 2.4), a = l.pts;
     for (let k = 0, t = 3 + (l.seed % 500) / 200; t < l.len - 2; k++) {

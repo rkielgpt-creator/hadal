@@ -5,7 +5,7 @@
 // borrows (Snd.lent).
 const WEAR = {
     // how much speed its limbs must gain or lose, in metres a second within a twentieth of one, for it to be as loud as it gets. A large body is quick without meaning to be
-    ...{ hero: 3, hollow: 2.6, chorister: 3, widow: 2.6, hound: 3.4, fencer: 3.2, penitent: 1.8, gleaner: 2.8, mourner: 2.4, vael: 2.4, vesper: 2.4, caulker: 3, buoyman: 2.8, vigil: 4, topman: 5 },
+    ...{ hero: 3, hollow: 2.6, chorister: 3, widow: 2.6, hound: 3.4, fencer: 3.2, penitent: 1.8, gleaner: 2.8, mourner: 2.4, vael: 2.4, vesper: 2.4, caulker: 3, buoyman: 2.8, vigil: 4, topman: 5, chapel: 1 },
     ...{ tamsin: 3, casting: 1.6, abbess: 7, hermit: 6, ebb: 9 },
   },
   JOINTS = 12; // so many places on it are watched

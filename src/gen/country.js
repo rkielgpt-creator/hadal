@@ -18,6 +18,7 @@ class Country {
     else Realm.prototype.plan.call(this);
     this.salt = gmix(this.seed, gname(id)); // so that two regions of one seed are two countries
     this.lay = saved && saved.lay ? Country.unpack(saved.lay) : Lay.make(this.salt, this.def, this.slots);
+    Climes.lay(this, new Set(((saved && saved.forms) || []).map(f => f.c))); // which landscape lies where
     const b = this.def.base;
     if (b) {
       const o = Realm.prototype.door({ ...b.door });
@@ -229,7 +230,7 @@ class Country {
   fill(F, p) {
     const R0 = F.R.fork(700 + p.n), used = this.used(F);
     p.seed = R0.int(1, 4e9);
-    let t = p.fixed && p.fixed.tpl ? Rooms.defs[p.fixed.tpl] : this.choose(F, p, R0, used);
+    let t = p.fixed && p.fixed.tpl ? Rooms.defs[p.fixed.tpl] : Climes.sight(this, F, p) || this.choose(F, p, R0, used);
     if (!t && !p.spot) (p.spot = true), (t = this.choose(F, p, R0, used)); // too small for a room, or nothing left that fits
     p.tpl = t ? t.id : '';
     p.R = t ? (p.fixed && p.fixed.tpl ? R0.of(t.r) : min(p.r, R0.of(t.r))) : p.r;
@@ -248,19 +249,19 @@ class Country {
     return n / max(1, road.length - 1);
   }
   choose(F, p, R0, used) {
-    const here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
+    const clime = Climes.at(this, F.cell), glad = d => Climes.room(d, clime), here = Object.values(Rooms.defs).filter(d => (d.region === this.id || d.region === '*') && !d.anchor && glad(d) > 0), want = p.want || KINDS, doors = p.doors.length, times = id => used.filter(u => u === id).length;
     if (p.spot) {
       const l = here.filter(d => d.kind === 'spot' && (p.spot === true || d.id.endsWith('.' + p.spot)) && !(d.fits && !d.fits(p, F)));
-      return R0.weigh(l.filter(d => (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.7), d => (d.weight || 1) / (1 + 1.5 * times(d.id)) / (1 + 6 * F.places.filter(q => q.tpl === d.id).length));
+      return R0.weigh(l.filter(d => (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.7), d => (d.weight || 1) * (d.clime ? 2.4 : glad(d)) / (1 + 1.5 * times(d.id)) / (1 + 6 * F.places.filter(q => q.tpl === d.id).length));
     }
     // fights wind up, quiet lets go: what the last places on the way here were
     let t = 0;
     const last = this.nodes.concat(F.places.filter(q => q.kind)).filter(n => n.kind !== 'wild').slice(-4);
     for (const n of last) t = n.kind === 'fight' || n.kind === 'lair' ? t + 1 : n.kind === 'treasure' ? t * 0.7 : t * 0.35;
-    const main = p.main !== undefined, W = this.def.rooms || {}, h = this.hurt || 0,
+    const main = p.main !== undefined, W = Climes.over(this.id, clime).rooms || {}, h = this.hurt || 0,
       mood = k => (W[k] === undefined ? 1 : W[k]) * (k === 'fight' ? (t < 0.6 ? 2 : t < 1.6 ? 1 : 0.2) * (1 - 0.3 * h) * (main ? 1 : 0.7) : k === 'quiet' ? (t > 1.4 ? 2.2 : 0.8) * (1 + h) * (main ? 1 : 0.7) : k === 'vista' ? (p.y > 5 ? 2 : 0.8) : main ? 0.15 : 2.6),
       l = here.filter(d => KINDS.includes(d.kind) && want.includes(d.kind) && (typeof d.r === 'number' ? d.r : d.r[0]) <= p.r + 0.3 && (!Country.wet(d) || p.y < 0.95) && !(d.once && used.includes(d.id)));
-    const d = R0.weigh(l, d => (d.weight || 1) * (d.region === '*' ? 0 : 1) * mood(d.kind) * (times(d.id) ? 0 : 1) * (d.exits && (doors - 1 < d.exits[0] || doors - 1 > d.exits[1]) ? 0.45 : 1));
+    const d = R0.weigh(l, d => (d.weight || 1) * (d.clime ? 3 : glad(d)) * (d.region === '*' ? 0 : 1) * mood(d.kind) * (times(d.id) ? 0 : 1) * (d.exits && (doors - 1 < d.exits[0] || doors - 1 > d.exits[1]) ? 0.45 : 1));
     return d;
   }
   // a place to rest, and how much may live here
