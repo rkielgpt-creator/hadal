@@ -206,7 +206,7 @@ const Dark = {
     Bus.emit('lost', { foe: f });
   },
   roomy(q, r) {
-    const [x, z] = World.collide(q[0], q[2], r, G.zMin, G.zMax);
+    const [x, z] = World.collide(q[0], q[2], r, G.zMin, G.zMax, q[1]);
     return hypot(x - q[0], z - q[2]) < 0.05;
   },
   // it goes and looks: at the place, and then here and there round it
@@ -230,7 +230,7 @@ const Dark = {
           const a = rnd(0, TAU),
             d = rnd(1.5, 4.5),
             q = [h.p[0] + sin(a) * d, 0, h.p[2] + cos(a) * d];
-          if (World.walk(q[0], q[2]) > -0.3 && this.roomy(q, f.r)) {
+          if (World.walk(q[0], q[2], q[1]) > -0.3 && this.roomy(q, f.r)) {
             h.go = q;
             break;
           }

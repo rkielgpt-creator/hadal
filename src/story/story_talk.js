@@ -323,7 +323,7 @@ Object.assign(Story, {
   Bus.on('region', ({ id }) => {
     for (const o of own) o.remove();
     own = ((S.fixed || {})[id] || []).map(([k, x, z, r, when]) =>
-      G.offer({ p: [x, World.height(x, z), z], r, text: () => (S.test(when) ? 'Read' : null), run: () => S.read(k) }),
+      G.offer({ p: [x, World.land(x, z), z], r, text: () => (S.test(when) ? 'Read' : null), run: () => S.read(k) }),
     );
   });
   Bus.on('cue', ({ id }) => {

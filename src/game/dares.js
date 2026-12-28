@@ -34,7 +34,7 @@ Object.assign(Dare, {
     for (const b of G.beacons) if (b.node === n.id) avoid.push([b.p[0], b.p[2], 2]);
     const side = gmix(n.seed, 17) & 1 ? 1 : -1,
       [x, , z] = n.world(side * 2.3, -n.r * 0.68);
-    return Life.clearSpot([x, World.height(x, z), z], avoid, 0.7);
+    return Life.clearSpot([x, World.land(x, z), z], avoid, 0.7);
   },
   place(n, out) {
     const t = this.of(n);

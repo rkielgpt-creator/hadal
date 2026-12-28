@@ -1086,6 +1086,9 @@ const Snd = {
   floor(p) {
     const own = (PLACES[this.place] || {}).mat;
     if (!p || typeof World === 'undefined') return own;
+    // a deck sounds of what it is made of
+    const up = World.dk && World.dk.size && World.deck(p[0], p[2], p[1]);
+    if (up) return up.step;
     if (World.surface) return World.surface(p[0], p[2]) || own;
     const n = World.at && World.nodes ? World.at(p[0], p[2]) : null;
     if (!n || n.kind === 'base') return own;
@@ -1409,7 +1412,7 @@ const Snd = {
         if (name)
           for (const k of sides)
             l.push(
-              this.spot(name, [x + Math.cos(n.yaw || 0) * k * R * 0.55, World.height(x, z) + 2.5, z - Math.sin(n.yaw || 0) * k * R * 0.55], {
+              this.spot(name, [x + Math.cos(n.yaw || 0) * k * R * 0.55, World.land(x, z) + 2.5, z - Math.sin(n.yaw || 0) * k * R * 0.55], {
                 air: true,
                 reach: Math.max(6, R * 0.75),
                 far: R + 16,

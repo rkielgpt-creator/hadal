@@ -120,7 +120,7 @@ Object.assign(Snd, {
         r = Math.min(4, g.end * 0.6);
       let w = 0;
       this.growing(g.x, g.z, r, (k, d, s) => K[k].thru && (w += s * (1 - d / r)));
-      if (w / (r * r) > 0.35) this.play_('gustLeaves', { p: [g.x, World.height(g.x, g.z), g.z], v: g.k * Math.min(1.1, 0.4 + (0.5 * w) / (r * r)), at: this.now() + 0.05, wet: this.lean ? 0 : 1, layer: true });
+      if (w / (r * r) > 0.35) this.play_('gustLeaves', { p: [g.x, World.land(g.x, g.z), g.z], v: g.k * Math.min(1.1, 0.4 + (0.5 * w) / (r * r)), at: this.now() + 0.05, wet: this.lean ? 0 : 1, layer: true });
     }
   },
   // The light runs over new ground, and where it has been everything comes up. It is heard from where most of it stands, when the light gets there

@@ -583,7 +583,7 @@ class Penitent extends Beast {
     const K = this.sk,
       p = (k, i = 0) => P[PEN.at(k, i)],
       F = this.steps.f,
-      ground = (x, z) => World.height(x, z),
+      ground = (x, z) => World.sole(x, z),
       s = sin(this.yaw),
       c = cos(this.yaw),
       curl = clamp(p('curl')),

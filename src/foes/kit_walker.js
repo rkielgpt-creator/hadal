@@ -313,6 +313,7 @@ function walkerClips(base, has = {}, { low = -26, free = {} } = {}) {
   };
 }
 
+const FLOOR = (x, z) => World.height(x, z);
 class Walker extends Creature {
   // o, besides what Creature takes: mesh, bones (names in the pack), stance (pose on guard), ease (pose at rest), moves (Clips),
   // gait {stride, lift, width, toe, lurch}, gripR, gripL, held (its weapon is not part of its hand), life (how much it breathes and shifts, 1),
@@ -324,7 +325,7 @@ class Walker extends Creature {
     this.life = o.life === undefined ? 1 : o.life;
     this.armed = !!o.held; // with something it could drop
     this.rig = new Humanoid(assets[o.bones], {
-      ground: (x, z) => World.height(x, z),
+      ground: (x, z) => World.sole(x, z),
       gripR: o.gripR,
       gripL: o.gripL,
       slack: 0.24,
@@ -433,6 +434,7 @@ class Walker extends Creature {
     if (this.first) this.pose(1 / 60); // struck down before anybody has seen it: it has to stand somewhere to fall from there
     this.fall.start(h, f, o);
     this.landed0 = 0;
+    this.fallTop = undefined;
     this.push[0] = this.push[1] = this.v[0] = this.v[1] = 0;
   }
   other(dt, S) {
@@ -564,11 +566,14 @@ class Walker extends Creature {
   // the body is on the ground, or on its way
   limp(dt) {
     const F = this.fall,
-      g = this.rig;
-    if (!F.step(dt, g.ground)) return;
-    // keep it inside the world
-    const k = F.at[1] * 3,
-      [x, z] = this.astray ? Flail.home(this, F.p[k], F.p[k + 2], 0.25, dt) : World.collide(F.p[k], F.p[k + 2], 0.25),
+      g = this.rig,
+      k = F.at[1] * 3;
+    // the floor it lies on, or falls to, is the one under its own hips
+    World.ref = F.p[k + 1] - 0.3;
+    if (!F.step(dt, FLOOR)) return;
+    World.ref = F.p[k + 1] - 0.3;
+    // keep it inside the world. Limp, it slides over edges
+    const [x, z] = this.astray ? Flail.home(this, F.p[k], F.p[k + 2], 0.25, dt) : World.collide(F.p[k], F.p[k + 2], 0.25, undefined, undefined, World.ref, true),
       dx = x - F.p[k],
       dz = z - F.p[k + 2];
     if (dx || dz)
@@ -588,8 +593,25 @@ class Walker extends Creature {
     if (this.armed) g.keep(vnorm(vsub(F.tip(1), F.pt(g.main ? 13 : 9))), dt, true);
     this.pos[0] = F.p[k];
     this.pos[2] = F.p[k + 2];
-    this.pos[1] = g.ground(this.pos[0], this.pos[2]);
+    const fl = World.height(this.pos[0], this.pos[2]), hip = F.p[k + 1];
+    this.pos[1] = max(fl, hip - 0.95);
+    this.fallTop = max(this.fallTop === undefined ? hip : this.fallTop, hip);
+    if (hip < -0.3 && World.gulf(this.pos[0], this.pos[2])) this.sinks();
+    else if (hip - fl < 0.75 && F.touch > 1) {
+      const h = this.fallTop - hip;
+      this.fallTop = hip;
+      if (h > FALL.step) this.alights(h, { by: this.fellBy });
+    }
     g.pos = this.pos;
+  }
+  losesFloor() {
+    this.airs = null;
+    if (this.fall.on) return true;
+    const v = [(this.v[0] + this.push[0]) * 0.8, 0, (this.v[1] + this.push[1]) * 0.8], l = hypot(v[0], v[2]);
+    if (this.dead) this.drop0(null, 0, { tone: 0.2, fade: 3 });
+    else if (!this.fell({ dir: l > 0.2 ? [v[0] / l, 0, v[2] / l] : dirY(this.yaw), p: this.core() }, 0)) return false;
+    this.fall.hurl(v, 0.6);
+    return true;
   }
   die(h) {
     const was = this.state,

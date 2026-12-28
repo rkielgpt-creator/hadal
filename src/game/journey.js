@@ -7,7 +7,7 @@ const BigBell = {
   at: null,
   place(c, arch, out) {
     const p = [lerp(c[0], arch[0], 0.88), 0, lerp(c[1], arch[2], 0.88)];
-    p[1] = World.height(p[0], p[2]) + this.HIGH + this.S * this.EYE[1];
+    p[1] = World.land(p[0], p[2]) + this.HIGH + this.S * this.EYE[1];
     const b = (this.at = { p, yaw: atan2(arch[0] - c[0], arch[2] - c[1]), a: 0, v: 0, t: 0, act: { mesh: null, m: null, em: 1, rim: 0.32 }, rope: { mesh: null, m: null, em: 1, rim: 0.12 } });
     out.push(() => this.at === b && (this.at = null));
   },

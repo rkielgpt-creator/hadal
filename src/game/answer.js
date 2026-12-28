@@ -72,7 +72,8 @@ const Answer = {
   },
   // ───── the light left behind
   fell(p) {
-    this.fallen = { region: G.region, p: [cm(p.pos[0]), cm(max(0, World.height(p.pos[0], p.pos[2]))), cm(p.pos[2])] };
+    const q = p.lostAt || p.pos; // whoever fell to his death left it at the brink
+    this.fallen = { region: G.region, p: [cm(q[0]), cm(max(0, World.height(q[0], q[2], q[1]))), cm(q[2])] };
   },
   frame() {
     const p = G.player,

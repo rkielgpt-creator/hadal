@@ -7,23 +7,24 @@ const Scald = {
   list: [],
   wait: 0,
   pour(x, z, r, o = {}) {
-    if (World.height(x, z) < -0.05) {
+    const y = World.height(x, z);
+    if (y < -0.05) {
       // into water: it goes out at once, and the water does not take it kindly
       FX.splash([x, 0, z], r, 14);
       for (let i = 0; i < 6; i++) FX.add({ p: [x + rnd(-r, r), 0.1, z + rnd(-r, r)], v: [rnd(-0.2, 0.2), rnd(0.8, 1.6), rnd(-0.2, 0.2)], t: 1, s: 0.15, s1: rnd(0.5, 0.9), c: [0.4, 0.42, 0.42], a: 0.35, l: rnd(0.8, 1.5), d: 1.2 });
       Snd.play('sizzle', { p: [x, 0, z], v: 1 });
       return null;
     }
-    Stains.pool(x, z, r, o.metal || (o.foe && o.foe.metal) || 'slag', o.spread || 1);
+    Stains.pool(x, z, r, o.metal || (o.foe && o.foe.metal) || 'slag', o.spread || 1, 0, y);
     Snd.play('sizzle', { p: [x, 0, z], v: 0.55, r: rnd(0.8, 0.95) });
     if (this.list.length > 23) this.list.shift();
-    const s = { x, z, r, t: 0, time: o.time || 3, spread: o.spread || 1, dmg: o.dmg || 7, foe: o.foe || null, all: !!o.all };
+    const s = { x, y, z, r, t: 0, time: o.time || 3, spread: o.spread || 1, dmg: o.dmg || 7, foe: o.foe || null, all: !!o.all };
     this.list.push(s);
     return s;
   },
   // is this place too hot to stand on?
-  at(x, z, room = 0) {
-    for (const s of this.list) if (s.t > 0.1 && hypot(x - s.x, z - s.z) < s.r * 0.86 * (1 - exp((-3.2 * s.t) / s.spread)) + room) return s;
+  at(x, z, room = 0, y = World.ref) {
+    for (const s of this.list) if (s.t > 0.1 && !(abs(s.y - y) > 1.5) && hypot(x - s.x, z - s.z) < s.r * 0.86 * (1 - exp((-3.2 * s.t) / s.spread)) + room) return s;
     return null;
   },
   step(dt) {
@@ -37,8 +38,8 @@ const Scald = {
     }
     this.foes();
     const p = G.player;
-    if (!p || p.dead || this.wait > 0 || p.pos[1] > World.height(p.pos[0], p.pos[2]) + 0.25) return;
-    const s = this.at(p.pos[0], p.pos[2], 0.04);
+    if (!p || p.dead || this.wait > 0 || p.pos[1] > World.height(p.pos[0], p.pos[2], p.pos[1]) + 0.25) return;
+    const s = this.at(p.pos[0], p.pos[2], 0.04, p.pos[1]);
     if (!s) return;
     this.wait = 0.55;
     if (p.takeHit({ dmg: s.dmg, kind: 'light', parry: false, foe: s.foe && !s.foe.gone ? s.foe : null, from: [s.x, 0, s.z] }) !== 'hit') return;
@@ -54,8 +55,8 @@ const Scald = {
       if (f.gone || f.dormant || f.within || f.far || G.time < (f.scaldT || 0)) continue;
       const lies = (f.fall && f.fall.on) || f.state === 'slung',
         q = lies ? f.core() : f.pos,
-        s = this.at(q[0], q[2], lies ? 0.25 : f.r * 0.4),
-        g = s && World.height(q[0], q[2]);
+        s = this.at(q[0], q[2], lies ? 0.25 : f.r * 0.4, q[1]),
+        g = s && World.height(q[0], q[2], q[1]);
       if (!s || !(s.all || lies) || q[1] > g + (lies ? 0.5 : 0.3) || this.proof(f)) continue;
       f.scaldT = G.time + 0.5;
       const at = [q[0], g + (lies ? 0.12 : 0.2), q[2]];

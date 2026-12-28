@@ -232,7 +232,7 @@ const Debris = {
       const a = i * 3,
         y = C.p[a + 1];
       if (y > 1.2) continue;
-      const g = Lying.at(C.p[a], C.p[a + 2]);
+      const g = Lying.at(C.p[a], C.p[a + 2], C.p[a + 1] - 0.3);
       if (y < 0 && g < 0 && !(C.f[i] & 2)) {
         C.f[i] |= 2;
         R.splash(C.p[a], C.p[a + 2], 0.07, -0.03);
@@ -268,11 +268,15 @@ const Debris = {
         }
       }
     }
-    for (let i = this.pieces.length - 1; i >= 0; i--)
+    const own = World.ref;
+    for (let i = this.pieces.length - 1; i >= 0; i--) {
+      World.ref = this.pieces[i].x[1] - 0.25; // each has the floor that lies under itself
       if (!this.pieces[i].step(dt)) {
         this.pieces[i].free();
         this.pieces.splice(i, 1);
       }
+    }
+    World.ref = own;
   },
   // nothing comes to rest on its edge: turn it so that its thinnest way is up
   lie(i) {
@@ -351,7 +355,7 @@ const Debris = {
     Impact.land(p, m, o); // comes back here through `scar`
   },
   scar(p, m, o = {}) {
-    const g = World.height(p[0], p[2]),
+    const g = World.height(p[0], p[2], p[1]),
       s = pow(m, 0.42),
       r = o.r || 0.45 * s;
     if (g < -0.005) {
@@ -373,7 +377,7 @@ const Debris = {
         d = rnd(0.5, 1.5) * r,
         x = p[0] + sin(a) * d,
         z = p[2] + cos(a) * d;
-      this.chip(shape, [x, max(World.height(x, z), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER[m].c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5, m);
+      this.chip(shape, [x, max(World.height(x, z, p[1]), 0) + 0.02, z], [sin(a) * rnd(0.4, 1.9) * s, rnd(1.1, 3) * Math.sqrt(s) * (1.5 - d / (1.6 * r)), cos(a) * rnd(0.4, 1.9) * s], MATTER[m].c, 0, 0.9, rnd(0.6, 1.3) * Math.sqrt(s), 5, m);
     }
   },
   // a sheet of water thrown up in a ring, breaking into drops
@@ -1123,6 +1127,7 @@ class BodyPiece {
     }
     this.on_ = on;
     for (const s of World.solids) {
+      if (s.lo !== undefined && (X[1] > s.top + this.r || X[1] < s.lo)) continue;
       const dx = X[0] - s[0],
         dz = X[2] - s[1],
         m = s[2] + this.r * 0.5,

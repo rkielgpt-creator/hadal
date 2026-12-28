@@ -3180,9 +3180,11 @@ const Tissue = {
     }
     for (const c of this.chunks)
       if (c.on) {
+        World.ref = c.x ? c.x[1] - 0.25 : World.ref;
         c.step(dt);
         live++;
       }
+    if (G.player) World.ref = G.player.pos[1];
     this.live = live;
   },
   // a cut artery swells with each beat for as long as it pours (Spill.pours)

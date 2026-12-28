@@ -24,7 +24,7 @@ class Ware {
     this.mass = o.m;
     this.left = o.tough || 1;
     this.r = clamp(l.r * 0.7, 0.2, 0.5);
-    this.pos = [l.x[0], World.height(l.x[0], l.x[2]), l.x[2]];
+    this.pos = [l.x[0], World.height(l.x[0], l.x[2], l.x[1]), l.x[2]];
     this.up = max(0.1, l.x[1] - this.pos[1]);
     this.v = [0, 0];
     this.push = [0, 0];
@@ -51,7 +51,7 @@ class Ware {
   }
   // out of the air, on its way to him. d: the way the anchor went
   snatched(at, d) {
-    this.up = max(0.1, this.l.x[1] - World.height(this.l.x[0], this.l.x[2]));
+    this.up = max(0.1, this.l.x[1] - World.height(this.l.x[0], this.l.x[2], this.l.x[1]));
     this.bitten(at);
     this.set('taken');
     this.by = G.player;
@@ -101,14 +101,14 @@ class Ware {
     this.w.put(this.l, x, q);
     this.pos[0] = x[0];
     this.pos[2] = x[2];
-    this.pos[1] = World.height(x[0], x[2]);
+    this.pos[1] = World.height(x[0], x[2], x[1]);
     for (const f of this.fires) vcopy(f.p, vadd(x, qrot(q, f.off)));
     if (dt > 0) this.leak(dt);
   }
   // over the ground to him: it leaves its place with a jerk, and is in the air by the time it is there
   onHaul(dt, { dir, t }) {
     if (!this.on) return this.lost();
-    const g = World.height(this.pos[0], this.pos[2]),
+    const g = World.height(this.pos[0], this.pos[2], this.pos[1]),
       x = [this.pos[0], g + lerp(this.up, 0.72, t * t) + 0.3 * sin(PI * t) + 0.02, this.pos[2]];
     this.put(x, this.hung(vmul(dir, -1), 0.85 * smooth(0, 0.9, t), dt), dt);
   }
@@ -209,7 +209,7 @@ class Ware {
     // it stops where it met something, and what it is made of goes on a little
     const v = h.n ? vadd(vmul(this.go, 0.12), vmul(h.n, 1.6)) : vmul(this.go, h.on ? 0.22 : 0.34),
       x = this.core(),
-      at = [x[0], World.height(x[0], x[2]), x[2]];
+      at = [x[0], World.height(x[0], x[2], x[1]), x[2]];
     const bits = w.burst(l, { p: vlerp(p, x, 0.4), d: h.n ? vnorm(vadd(h.n, [0, 0.5, 0])) : dir, v, w: this.spin || [0, 0, 0], out: 1.5 + 0.09 * s, fine: o.fine ? 0.8 : 0.55, loose: o.loose, alone: h.on ? shards + 2 : 0 });
     if (h.on) Stuck.into(h.on, w, bits, { p, d: dir, n: shards });
     T.roams = true;

@@ -28,10 +28,10 @@ const Toll = {
         d = 4.5 + 6.5 * sqrt((i + 0.5) / 72),
         x = b.p[0] + sin(a) * d,
         z = b.p[2] + cos(a) * d;
-      if (World.walk(x, z) > -0.8 || solids.some(s => hypot(s[0] - x, s[1] - z) < s[2] + 0.7)) continue;
-      let ok = abs(World.height(x, z) - b.p[1]) < 1.6;
-      for (let k = 2; ok && k < d; k += 0.6) ok = World.walk(b.p[0] + sin(a) * k, b.p[2] + cos(a) * k) < -0.35;
-      if (ok) L.push([x, World.height(x, z), z]);
+      if (World.walk(x, z, b.p[1]) > -0.8 || solids.some(s => hypot(s[0] - x, s[1] - z) < s[2] + 0.7)) continue;
+      let ok = abs(World.height(x, z, b.p[1]) - b.p[1]) < 1.6;
+      for (let k = 2; ok && k < d; k += 0.6) ok = World.walk(b.p[0] + sin(a) * k, b.p[2] + cos(a) * k, b.p[1]) < -0.35;
+      if (ok) L.push([x, World.height(x, z, b.p[1]), z]);
     }
     return L;
   },

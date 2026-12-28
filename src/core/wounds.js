@@ -3781,7 +3781,7 @@ const Gore = {
     for (const h of Wounds.hides) if (h.on && h.act.flash) h.act.flash[3] *= 0.3;
     for (const q of Debris.pieces) R.actors.push(q.act);
     const p = G.focus || (G.player && G.player.pos);
-    if (p) Stains.flush(p[0], p[2]);
+    if (p) Stains.flush(p[0], p[2], p[1]);
   },
   water(p) {
     const C = BloodWater.c,
