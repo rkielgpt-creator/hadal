@@ -535,6 +535,7 @@ Object.assign(UI, {
           ],
         ]),
         F.lamp(['rate', 'Show frame rate', 'See frames per second during play.']),
+        `<div class="row"><span>Test this phone<small>Under a minute. It ends with a text to copy and send.</small></span><button class="alt probe">Test</button></div>`,
         sl(['bright', 'Brightness', '', 0.7, 1.5, 0.05]),
         sl(['shake', 'Camera shake', '', 0, 1, 0.1]),
         F.pick([
@@ -637,6 +638,7 @@ Object.assign(UI, {
           }
         };
         lighting();
+        m.querySelector('.probe').addEventListener('click', () => Probe.open());
         const k01 = i => i.style.setProperty('--k', (i.value - i.min) / (i.max - i.min));
         m.querySelectorAll('input[type=range]').forEach(k01);
         m.addEventListener('input', e => {
