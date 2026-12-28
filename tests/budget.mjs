@@ -23,7 +23,9 @@ const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const want = A.length ? A : ['shoal', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
-// limits for tier 1: [what, the most its mean may be, the most any picture may be]
+// limits for tier 1, for a walk and for a fight: { what: [the most its mean may be, the most any picture may be] }; js: [the median, the 99th of a hundred] in ms on the
+// usual machine, one that needs PACE ms for the little sum in pace()
+const PACE = 7.5;
 const here = path.dirname(fileURLToPath(import.meta.url)), LIMITS = JSON.parse(fs.readFileSync(path.join(here, 'budget.json'), 'utf8'));
 const { chromium, webkit } = createRequire(wk ? '/tmp/wk/x.js' : import.meta.url)('playwright');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
@@ -70,7 +72,7 @@ const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draw
 const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL.map((_, i) => Math.max(...T.map(r => r[i].length)));
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
-console.log("pace " + rows.map(r => r.pace.toFixed(1)).join(" "));
+console.log(`this machine: ${rows.map(r => (r.pace / PACE).toFixed(1)).join(' ')} times the usual one's time`);
 for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
 if (out) fs.writeFileSync(out, JSON.stringify(rows, null, 1));
@@ -90,9 +92,9 @@ if (fs.existsSync(path.join(base, 'src/core/warm_list.js'))) {
   }
 }
 if (!report) {
-  for (const r of rows) for (const [k, [a, b]] of Object.entries(LIMITS)) {
-    const v = r[k], lim = [a, b];
-    v.length && [0, 1].forEach(i => { const x = k === 'js' ? [v[0], v[2]][i] : v[i]; if (lim[i] && x > lim[i]) { bad++; console.log(`${r.scene}: ${k} ${i ? 'at most' : 'on average'} ${x.toFixed(1)}, the limit is ${lim[i]}`); } });
+  for (const r of rows) for (const [k, lim] of Object.entries(LIMITS[r.scene.split(':')[1]])) {
+    const v = k === 'js' ? r.js.map(x => (x * PACE) / Math.max(PACE * 0.7, r.pace)) : r[k];
+    lim.forEach((l, i) => { if (v[i] > l) { bad++; console.log(`${r.scene}: ${k} ${i ? (k === 'js' ? 'in one picture of a hundred' : 'at most') : k === 'js' ? 'usually' : 'on average'} ${v[i] < 100 ? v[i].toFixed(1) : Math.round(v[i])}, the limit is ${l}`); } });
   }
   console.log(bad ? 'over budget' : 'within budget');
 }
@@ -171,14 +173,10 @@ async function BUDGET(o) {
   const FIGHT = { shoal: ['chorister', 'chorister', 'hermit', 'mourner', 'chorister'], kelp: ['hollow', 'hollow', 'chorister', 'chorister', 'mourner'], parish: ['mourner', 'mourner', 'chorister', 'chorister', 'hollow'], vents: ['hollow', 'chorister', 'mourner', 'chorister', 'hollow'] };
   // how fast this machine is: the same little sum everywhere, in ms. The usual one takes PACE; what the script takes is held against that
   const pace = () => {
-    let best = 1e9;
-    for (let r = 0; r < 6; r++) {
-      const t = performance.now(), F = new Float32Array(3000);
-      let s = 0;
-      for (let k = 0; k < 900; k++) for (let i = 0; i < 3000; i++) { F[i] = F[i] * 0.97 + Math.sqrt(i + k) * 0.1; s += F[i] > 5 ? 1 : 0.5; }
-      best = Math.min(best, performance.now() - t + s * 1e-12);
-    }
-    return best;
+    const t = performance.now(), F = new Float32Array(3000);
+    let s = 0;
+    for (let k = 0; k < 900; k++) for (let i = 0; i < 3000; i++) { F[i] = F[i] * 0.97 + Math.sqrt(i + k) * 0.1; s += F[i] > 5 ? 1 : 0.5; }
+    return performance.now() - t + s * 1e-12;
   };
   const PLACE = [[-2.5, 4], [2.5, 4], [-1, 6], [2, 5.5], [-4, 5]], rows = [], N = Math.round(o.secs * 60);
   for (const kind of o.kinds) {
@@ -224,7 +222,8 @@ async function BUDGET(o) {
     if (o.spikes) cost = window.COST = new Map();
     const long = [];
     await clockMine();
-    row.pace = pace();
+    const paces = [];
+    for (let i = 0; i < 4; i++) pace();
     if (window.gc) gc();
     for (let i = 0; i < N; i++) {
       hands();
@@ -236,8 +235,10 @@ async function BUDGET(o) {
       if (cost) { if (c - a > 9 && i > 20) long.push([c - a, i, b - a, [...cost].sort((x, y) => y[1] - x[1]).filter(x => x[1] > (c - a) * 0.2).slice(0, 8).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', ')]); cost.clear(); }
       if (i > 20) { js.push(c - a); up.push(b - a); dr.push(c - b); if (h2 >= h) { made += h2 - h; clean++; } }
       if (i % 4 === 3) await rest(0);
+      if (i % 30 === 15) paces.push(pace());
     }
     await clockDone();
+    row.pace = paces.sort((x, y) => x - y)[paces.length >> 1];
     window.COST = null;
     if (o.spikes) row.long = long.sort((x, y) => y[0] - x[0]).slice(0, 14).map(l => `${l[0].toFixed(0)} ms #${l[1]} (update ${l[2].toFixed(0)}): ${l[3]}`);
     const at = (l, q) => l.slice().sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * q))];
@@ -275,7 +276,7 @@ async function BUDGET(o) {
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
         else if (drawn || k === 'blitFramebuffer') { if (open) open.drawn ||= Program.cur ? Program.cur.name + (o.who ? ' ' + line() : '') : k; if (drawn) return combo(k, a); }
         else if (k === 'clear' && open && !open.drawn) { if (a[0] & gl.DEPTH_BUFFER_BIT) open.loadD = 0; if (a[0] & gl.COLOR_BUFFER_BIT) open.loadC = 0; }
-        else if (k === 'clearBufferfv' && open && !open.drawn && !gl.isEnabled(gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
+        else if (k === 'clearBufferfv' && open && !open.drawn && !P.isEnabled.call(gl, gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
         else if (k === 'invalidateFramebuffer' && open) { const dep = a[1].includes(gl.DEPTH_ATTACHMENT), col = a[1].some(x => x !== gl.DEPTH_ATTACHMENT); if (open.drawn) { if (dep) open.keepD = 0; if (col) open.keepC = 0; } else { if (dep) open.loadD = 0; if (col) open.loadC = 0; } }
         else if (k === 'bindBuffer') bound[a[0]] = a[1];
         else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; } }
