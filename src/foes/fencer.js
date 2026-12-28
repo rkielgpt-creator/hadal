@@ -1014,7 +1014,7 @@ class Fencer extends Walker {
       // he goes by on the side where there is more room
       const a = yawOf(this.pos, G.player.pos),
         q = G.player.pos,
-        free = s => World.collide(q[0] + sin(a + s * 1.2) * 1.3, q[2] + cos(a + s * 1.2) * 1.3, this.r, -99, 999);
+        free = s => World.collide(q[0] + sin(a + s * 1.2) * 1.3, q[2] + cos(a + s * 1.2) * 1.3, this.r, -1e9, 1e9);
       const gap = s => {
         const [x, z] = free(s);
         return hypot(x - q[0] - sin(a + s * 1.2) * 1.3, z - q[2] - cos(a + s * 1.2) * 1.3);
@@ -1211,7 +1211,7 @@ class Fencer extends Walker {
     if (T.t > 0.34 || p.dead || p.state === 'roll' || this.state !== 'attack') return (this.tug = null);
     const a = yawOf(p.pos, this.pos),
       v = 5.4 * sin((T.t / 0.34) * PI) * sat((this.dist() - 0.9) * 1.4) * dt,
-      [x, z] = World.collide(p.pos[0] + sin(a) * v, p.pos[2] + cos(a) * v, p.r, -99, 999);
+      [x, z] = World.collide(p.pos[0] + sin(a) * v, p.pos[2] + cos(a) * v, p.r, -1e9, 1e9);
     p.pos[0] = x;
     p.pos[2] = z;
   }

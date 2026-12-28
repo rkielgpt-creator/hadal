@@ -291,7 +291,7 @@ class Widow extends Beast {
     if (see <= 0 || d < 1.7 || d > 9) return;
     const a = yawOf(p.pos, this.pos),
       v = 1.55 * see * smooth(0.8, 1.3, t) * dt,
-      [x, z] = World.collide(p.pos[0] + sin(a) * v, p.pos[2] + cos(a) * v, p.r, -99, 999);
+      [x, z] = World.collide(p.pos[0] + sin(a) * v, p.pos[2] + cos(a) * v, p.r, -1e9, 1e9);
     p.pos[0] = x;
     p.pos[2] = z;
     if (random() < dt * 26 * FX.q) {

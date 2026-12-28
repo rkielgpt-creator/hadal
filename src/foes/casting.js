@@ -189,7 +189,7 @@ class Rubble {
       b.on = vlen(b.v) < 0.3 && vlen(b.w) < 1.2 ? b.on + 1 : 0;
     }
     // a wall
-    const [x, z] = World.collide(b.p[0], b.p[2], 0.08, -99, 999, b.p[1] - 0.3, true, 0.5);
+    const [x, z] = World.collide(b.p[0], b.p[2], 0.08, -1e9, 1e9, b.p[1] - 0.3, true, 0.5);
     if (abs(x - b.p[0]) + abs(z - b.p[2]) > 1e-4) {
       b.v[0] = (x - b.p[0]) * 6;
       b.v[2] = (z - b.p[2]) * 6;
