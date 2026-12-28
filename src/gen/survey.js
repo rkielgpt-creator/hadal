@@ -1,7 +1,7 @@
 // ───────────────────────── a survey: can everything in a great form be reached, and can one get away again from wherever one falls? ─────────────────────────
 // Walks the land and the floors above it on a grid of one metre, the way the game lets a body move: up what is not too steep, down anything.
 // It is asked by the tests, and by the ground worker, which sets a way out wherever the survey finds a trap (Form.mend).
-const SV = { up: 0.88, half: 0.51, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, air: 2.1 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
+const SV = { up: 0.88, land: 0.66, half: 0.42, steep: 1.04, safe: 4.5, brave: 9, most: 15.5, sunk: -0.5, air: 2.1 }; // how steep one can walk (a little less than the engine allows, for the ground is rougher than its plan), the same for half a metre, and from where on one slides; falls that do no harm, that hurt, that one survives; how deep one can wade
 class Survey {
   constructor(F) {
     const L = F.L, c = L.cells[F.cell], poly = Lay.poly(L, c), B = 5; // and a few steps into the neighbours' land
@@ -97,8 +97,9 @@ class Survey {
           u += a;
           v += b;
           if (u < 0 || v < 0 || u >= w || v >= d) break;
-          const q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
+          let q = this.under(v * w + u, s ? from + 0.2 : from + up); // nobody rises while he falls
           if (q < 0) break;
+          if (!s && n < N && q < N && y[q] > h + SV.land * (a && b ? 1.414 : 1)) break; // bare ground is rougher than its plan
           at = q;
           if (s === 0 && y[q] >= h - up) {
             // half way there may be a step that a metre does not show
