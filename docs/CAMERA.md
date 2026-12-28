@@ -9,6 +9,8 @@
 | `span` | How low to look, and from how far off, for his feet and the crowns of both to fit between `low` and `top`. |
 | `room` | How far back the eye can stand. A solid that ends below the line from his hips to the eye is no wall, and neither is a post far from the eye. |
 | `aside` | He watches nobody and has his back to something: the eye goes round him to where there is room. Not while the player looks about, and not while the anchor is out, because he aims it by where the eye looks. |
+| `beside` | He fights without a lock and leaves the view alone: whoever stands right behind him in the picture is let out at his side. Whoever has hold of him, wider and sooner. |
+| `push` | A heavy blow has gone in: for a third of a second the eye goes 7% nearer and turns to the place. |
 | `veils` | Whoever stands between the eye and him is seen through. Scenery opens round him and his foe. |
 
 `VIEW` holds the numbers for three screens: a wide one, a phone on its side and a phone held upright. Everything else follows from them. It must look the same at 30 and at 120 pictures a second, so whatever moves goes through `damp`, `spring` or a rate times `raw`.
