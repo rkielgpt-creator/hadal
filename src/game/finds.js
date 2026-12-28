@@ -31,7 +31,7 @@ const Finds = {
   make(q) {
     const id = q.id, k = (id === '*' || id === 'sinker') && this.spent() ? 'nacre' : this.is(id), K = this.kinds[k], stuff = k === 'matter' && typeof Tempers !== 'undefined' && Tempers.defs[id.slice(7)];
     const T = { id, q, kind: k, K, c: (stuff && stuff.c) || K.c, m: q.mesh || (stuff && stuff.m) || K.m, p: q.p.slice(), yaw: q.yaw === undefined ? (q.p[0] * 7.3 + q.p[2] * 3.1) % TAU : q.yaw, sd: abs(q.p[0] * 1.37 + q.p[2] * 2.11) % 1, on: 0, t: 0, u: -1, page: /^(page|letter)\./.test(id) };
-    T.act = { mesh: null, m: m4(), em: 1, rim: 0.3, still: 1 };
+    T.act = { mesh: null, m: m4(), em: 1, rim: 0.3, still: 1, noRefl: true };
     this.all.push(T);
     if (K.lamp) T.lamp = G.addLamp({ p: vadd(T.p, [0, 0.55, 0]), c: K.lamp, r: 3.8 });
     return T;

@@ -206,7 +206,7 @@ const Snd = {
       return;
     }
     await this.need('core');
-    this.need('moments').then(() => this.need('rare'));
+    this.need('moments').then(() => this.need('things')).then(() => this.need('rare'));
     this.region(this.place || (typeof World !== 'undefined' && World.region) || 'shoal', true);
     const t = this.track;
     if (t) {
@@ -451,7 +451,7 @@ const Snd = {
     if (n) this.folded[n]();
   },
   free(p) {
-    if (!this.packs[p] || /^((more|rest)_)?(core|moments|rare)$/.test(p)) return;
+    if (!this.packs[p] || /^((more|rest)_)?(core|moments|things|rare)$/.test(p)) return;
     delete this.packs[p];
     this.free('more_' + p);
     this.free('rest_' + p);
@@ -1485,6 +1485,7 @@ const Snd = {
     const want = new Set([
       'core',
       'moments',
+      'things',
       'rare',
       P.pack,
       ...(P.packs || []),

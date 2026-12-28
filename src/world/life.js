@@ -65,7 +65,7 @@ const Life = {
     }
     n.items.forEach((q, i) => this.lay(n, { ...q, p: clear(q.p, 0.42) }, 'i' + i, out));
     Logbook.place(n);
-    for (const S of [Ferry, Load, Break, Dare, Wild, Roaming]) {
+    for (const S of [Ferry, Load, Break, Dare, Wild, Roaming, Undecided]) {
       yield;
       if (over()) return;
       S.place(n, out);

@@ -2894,7 +2894,7 @@ const BodyParts = {
     for (let b = 0; b < an.nb; b++) set[b] = this.under(B, j, b) ? 1 : 0;
     const kin = this.kin(B, j, an.nb);
     for (let k = 0; k < times && h.line >= 0; k++) {
-      while (Cuts.q.length) yield; // a real one is being made with the same tools
+      while (Cuts.q.length) yield 'rest'; // a real one is being made with the same tools
       yield* Carve.limbing(h, set, c, ax, ax, k * 9, side, 0, 0, () => Cuts.q.length > 0);
       yield;
       if (Cuts.q.length) continue;

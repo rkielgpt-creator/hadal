@@ -1,0 +1,506 @@
+// ───────────────────────── the Fathomer's body: skeleton, cloth, chain, the lantern and what lives in it ─────────────────────────
+// Used by the hero and by the Hollow Fathomers. Feed it a pose and two placed feet (HeroMotion does both).
+const JELLY0 = 40, // where the lantern's jellyfish and the chain keep their bones in the hero's row
+  CHAIN0 = 70,
+  CHAINN = 26,
+  HLINK = 0.0415;
+const setBoneS = (row, i, q, p, sx, sy, sz) => {
+  R.setBone(row, i, q, p, [0, 0, 0]);
+  const o = (row * MAXB + i) * 12,
+    B_ = R.bones;
+  for (let r = 0; r < 3; r++) {
+    B_[o + r * 4] *= sx;
+    B_[o + r * 4 + 1] *= sy;
+    B_[o + r * 4 + 2] *= sz;
+  }
+};
+// a chain hung between two points: verlet beads, then links laid along them at a fixed pitch
+class HeroChain {
+  constructor(mesh, row) {
+    this.act = mesh ? { mesh, skin: 1, row, em: 0.05, rim: 0.22, copies: 1, stride: CHAINN } : null;
+    this.row = row;
+    this.n = 18;
+    this.p = null;
+    this.len = 1.2;
+    this.c = new Float32Array(3 * 64);
+  }
+  // a, b ends; len of chain between them; tight 0..1; col: capsules [a,b,r]; gy floor
+  step(a, b, dt, gy, col, o = {}) {
+    const n = this.n,
+      seg = this.len / (n - 1);
+    if (!this.p || vdist(this.p[0], a) > 2.5) {
+      this.p = [];
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1),
+          q = vlerp(a, b, u);
+        q[1] -= sin(PI * u) * min(0.4, this.len * 0.3);
+        this.p.push(q);
+      }
+      this.q = this.p.map(x => x.slice());
+    }
+    const { p, q } = this,
+      N = 3,
+      h = min(dt, 0.034) / N,
+      dr = exp(-(o.drag || 1.8) * h);
+    if (h <= 0) return;
+    const a0 = p[0].slice(),
+      b0 = p[n - 1].slice();
+    for (let s = 0; s < N; s++) {
+      for (let i = 1; i < n - 1; i++) {
+        const x = p[i],
+          y = q[i],
+          vx = (x[0] - y[0]) * dr,
+          vy = (x[1] - y[1]) * dr,
+          vz = (x[2] - y[2]) * dr;
+        y[0] = x[0];
+        y[1] = x[1];
+        y[2] = x[2];
+        x[0] += vx;
+        x[1] += vy - 9.8 * h * h;
+        x[2] += vz;
+      }
+      const f = (s + 1) / N;
+      p[0] = vlerp(a0, a, f);
+      p[n - 1] = vlerp(b0, b, f);
+      for (let it = 0; it < 6; it++) {
+        for (let i = 0; i < n - 1; i++) {
+          const x = p[i],
+            y = p[i + 1],
+            dx = y[0] - x[0],
+            dy = y[1] - x[1],
+            dz = y[2] - x[2],
+            L = sqrt(dx * dx + dy * dy + dz * dz) + 1e-9,
+            wa = i === 0 ? 0 : 1,
+            wb = i === n - 2 ? 0 : 1,
+            k = (L - seg) / L / max(1, wa + wb);
+          if (L < seg && !o.stiff) continue;
+          x[0] += dx * k * wa;
+          x[1] += dy * k * wa;
+          x[2] += dz * k * wa;
+          y[0] -= dx * k * wb;
+          y[1] -= dy * k * wb;
+          y[2] -= dz * k * wb;
+        }
+        for (let i = n - 2; i > 0; i--) {
+          const x = p[i],
+            y = p[i + 1],
+            dx = y[0] - x[0],
+            dy = y[1] - x[1],
+            dz = y[2] - x[2],
+            L = sqrt(dx * dx + dy * dy + dz * dz) + 1e-9;
+          if (L < seg) continue;
+          const wb = i === n - 2 ? 0 : 0.5,
+            k = (L - seg) / L;
+          x[0] += dx * k * (1 - wb);
+          x[1] += dy * k * (1 - wb);
+          x[2] += dz * k * (1 - wb);
+          y[0] -= dx * k * wb;
+          y[1] -= dy * k * wb;
+          y[2] -= dz * k * wb;
+        }
+      }
+      for (let i = 1; i < n - 1; i++) {
+        const x = p[i];
+        for (const c of col || []) {
+          const ba = vsub(c[1], c[0]),
+            u = sat(vdot(vsub(x, c[0]), ba) / (vdot(ba, ba) + 1e-9)),
+            d = vsub(x, vmad(c[0], ba, u)),
+            L = vlen(d),
+            r = c[2] + 0.014;
+          if (L < r && L > 1e-5) {
+            x[0] += (d[0] / L) * (r - L);
+            x[1] += (d[1] / L) * (r - L);
+            x[2] += (d[2] / L) * (r - L);
+          }
+        }
+        if (x[1] < gy + 0.012) {
+          x[1] = gy + 0.012;
+          q[i][0] = lerp(q[i][0], x[0], 0.3);
+          q[i][2] = lerp(q[i][2], x[2], 0.3);
+        }
+      }
+    }
+  }
+  // lay links along one or more polylines, end to end
+  lay(lines, spin = 0) {
+    if (!this.act) return;
+    let total = 0;
+    for (const l of lines) for (let i = 0; i + 1 < l.length; i++) total += vdist(l[i], l[i + 1]);
+    const max_ = CHAINN * 5;
+    let pitch = HLINK,
+      k = 1;
+    if (total / pitch > max_) {
+      pitch = total / max_;
+      k = min(1.6, pitch / HLINK);
+    }
+    let m = 0,
+      up = [0.3, 0.9, 0.2],
+      left = pitch * 0.5;
+    for (const l of lines)
+      for (let i = 0; i + 1 < l.length && m < max_; i++) {
+        const A = l[i],
+          d = vsub(l[i + 1], A),
+          L = vlen(d);
+        if (L < 1e-6) continue;
+        const t = vmul(d, 1 / L);
+        let s = left;
+        while (s < L && m < max_) {
+          const e = vnorm(vsub(up, vmul(t, vdot(up, t))));
+          up = e;
+          let q = qlookZ(t, e);
+          q = qmul(q, qaxis(0, 0, 1, (m & 1 ? PI / 2 : 0) + 0.35 + spin));
+          setBoneS(this.row, CHAIN0 + m, q, vmad(A, t, s), k > 1 ? 1 + (k - 1) * 0.5 : 1, k > 1 ? 1 + (k - 1) * 0.5 : 1, k * 1.03);
+          m++;
+          s += pitch;
+        }
+        left = s - L;
+      }
+    this.act.copies = Math.max(1, Math.ceil(m / CHAINN));
+    const end = this.act.copies * CHAINN;
+    for (; m < end; m++) setBoneS(this.row, CHAIN0 + m, [0, 0, 0, 1], lines[0][0], 0, 0, 0);
+  }
+}
+// the small living light. It pulses along like any jellyfish, quicker when he is hurt, and leans toward what it is afraid of
+class Jelly {
+  constructor(mesh, row) {
+    this.act = mesh ? { mesh, skin: 1, row, em: 9, rim: 0, noShadow: 1 } : null;
+    this.row = row;
+    this.ph = random();
+    this.y = 0;
+    this.v = 0;
+    this.tw = 0;
+    this.open = 0;
+    this.lag = [0, 0];
+  }
+  // m: rotation of the lantern, at: where its light sits; o: {fear 0..1, k brightness, flare, dead, push:[x,z] world}
+  step(q, at, dt, t, o) {
+    const rate = lerp(0.62, 1.7, o.fear) * (o.dead ? 0.25 : 1),
+      was = this.ph;
+    this.ph = (this.ph + rate * dt) % 1;
+    const u = this.ph,
+      squeeze = u < 0.24 ? smooth(0, 0.24, u) : 1 - smooth(0.24, 0.95, u),
+      f = sat((o.flare || 0) / 5);
+    this.sq = squeeze;
+    if (was < 0.12 && u >= 0.12) this.v += 0.085 * (o.dead ? 0.2 : 1);
+    this.v += (-0.05 - this.y * 5.5) * dt;
+    this.v *= exp(-2.4 * dt);
+    this.y = clamp(this.y + this.v * dt, -0.03, 0.03);
+    this.tw += dt * 0.35;
+    this.open = damp(this.open, f, 9, dt);
+    this.lag[0] = damp(this.lag[0], o.push ? o.push[0] : 0, 5, dt);
+    this.lag[1] = damp(this.lag[1], o.push ? o.push[1] : 0, 5, dt);
+    // it stirs, very slightly, when she speaks down the line
+    this.say = damp(this.say || 0, o.voice || 0, 14, dt);
+    this.glow = (0.86 + 0.34 * squeeze + 0.22 * this.say) * (1 + 0.05 * n1(t * 9));
+    if (!this.act) return;
+    const w = (1 - 0.2 * squeeze) * (1 + 0.28 * this.open) * lerp(1, 0.8, o.dead ? 1 : 0),
+      h = (1 + 0.2 * squeeze) * (1 + 0.12 * this.open),
+      tilt = qmul(qaxis(0, 0, 1, -this.lag[0] * 0.5), qaxis(1, 0, 0, this.lag[1] * 0.5)),
+      Q0 = qmul(qmul(q, tilt), qaxis(0, 1, 0, this.tw)),
+      c = vadd(at, qrot(q, [0, this.y, 0]));
+    setBoneS(this.row, JELLY0, Q0, c, lerp(1, w, 0.45), h, lerp(1, w, 0.45));
+    setBoneS(this.row, JELLY0 + 1, Q0, c, w * (1 - 0.1 * squeeze), h, w * (1 - 0.1 * squeeze));
+    // arms: eight lines of three joints, trailing a little behind the pulse
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU,
+        long = k & 1,
+        R0 = long ? 0.027 : 0.012;
+      let p = vadd(c, qrot(Q0, [cos(a) * R0 * w, -0.004, sin(a) * R0 * w])),
+        ql = Q0;
+      for (let j = 0; j < 3; j++) {
+        const wave =
+          sin(t * 2.6 * rate + k * 1.9 - j * 1.1) * (0.12 + 0.13 * j) +
+          (squeeze - 0.4) * (j === 0 ? 0.5 : -0.35) * (long ? 1 : 0.4) +
+          this.open * (j === 0 ? 0.9 : 0.35);
+        ql = qmul(ql, qaxis(-sin(a), 0, cos(a), wave)); // positive bends outward
+        const i = JELLY0 + 2 + k * 3 + j;
+        R.setBone(this.row, i, ql, p, [cos(a) * R0, -0.004 - j * (long ? 0.02 : 0.024), sin(a) * R0]);
+        p = vadd(p, qrot(ql, [0, -(long ? 0.02 : 0.024), 0]));
+      }
+    }
+  }
+}
+class HeroBody {
+  constructor(assets, row, o = {}) {
+    this.rig = new HeroRig(assets.heroBones, { ground: (x, z) => this.groundAt(x, z) });
+    this.groundAt = () => 0;
+    this.row = row;
+    const g = this.rig;
+    this.a = { mesh: assets.hero, skin: 1, row, em: 5, rim: 0.34 };
+    this.sword = { mesh: assets.fluke, m: m4(), em: 0.05, ds: 0.55, rim: 0.25 };
+    this.lamp = { mesh: assets.lantern, m: m4(), em: 9, rim: 0.05 };
+    this.actors = [this.a, this.sword, this.lamp];
+    this.jelly = new Jelly(assets.jelly, row);
+    if (this.jelly.act) this.actors.push(this.jelly.act);
+    this.chain = new HeroChain(assets.chain, row);
+    if (this.chain.act) this.actors.push(this.chain.act);
+    this.buildCloth(g, o);
+    this.fresh = 1;
+    this.tip = null;
+    this.lampOn = 1;
+    this.flick = 1;
+    this.t = 0;
+    this.swordFree = null; // {p, q, k}: the anchor is somewhere else. k under 1 brings it back to the hand
+    this.line = null; // set while the chain is paid out: a list of points from hand to anchor
+    this.fear = 0;
+    this.slow = [0, 0, 0];
+  }
+  buildCloth(g, o) {
+    const pinC = (n, w, y, z, bow, bone) => i => {
+      const u = (i / (n - 1)) * 2 - 1;
+      return g.attach(bone, [-u * w, y - 0.035 * u * u, z + bow * u * u]);
+    };
+    const m = (b, p) => g.attach(b, p);
+    const col = () => {
+      const P = g.P;
+      return [
+        [m(3, [0, 1.4, 0.0]), m(2, [0, 1.16, 0.0]), 0.182],
+        [m(1, [0, 1.02, 0]), m(1, [0, 0.9, 0]), 0.205],
+        [P[14], P[15], 0.125],
+        [P[18], P[19], 0.125],
+        [P[15], P[16], 0.085],
+        [P[19], P[20], 0.085],
+        [P[7], P[8], 0.08],
+        [P[11], P[12], 0.08],
+        [m(3, [0.1, 1.47, -0.02]), m(3, [-0.1, 1.47, -0.02]), 0.13],
+        [m(1, [0.13, 1.0, -0.15]), m(1, [-0.17, 1.0, -0.15]), 0.13], // pouch and roll at the back of the belt
+      ];
+    };
+    const low = () => {
+      const P = g.P;
+      return [
+        [m(1, [0, 1.04, 0]), m(1, [0, 0.92, 0]), 0.212],
+        [P[14], P[15], 0.135],
+        [P[18], P[19], 0.135],
+        [P[15], P[16], 0.09],
+        [P[19], P[20], 0.09],
+      ];
+    };
+    // the cape hangs from the left shoulder across to the right shoulder blade, so that the sword arm and the right leg are free of it.
+    // It is cut longer on the left, and has been torn twice from the hem
+    const NX = 12,
+      NY = 15,
+      SL = [
+        [3, 8],
+        [7, 6],
+      ],
+      col_x = [];
+    {
+      let x = 0;
+      for (let i = 0; i < NX; i++) {
+        col_x.push(x);
+        x += SL.some(q => q[0] === i) ? 0.35 : 1;
+      }
+      for (let i = 0; i < NX; i++) col_x[i] /= x - 1;
+    }
+    this.capeCols = col_x;
+    this.cape = new HeroCloth({
+      nx: NX,
+      ny: NY,
+      w: 0.47,
+      flare: 0.33,
+      h: 1.16,
+      cut: (i, j) => {
+        const u = col_x[i],
+          v = j / (NY - 1);
+        return [(u - 0.5) * lerp(0.6, 0.98, v) - v * 0.05, v * lerp(1.18, 1.0, u)]; // cut fuller than the shoulders, so it falls in folds
+      },
+      slits: SL,
+      pin: i => {
+        const u = col_x[i] * 2 - 1;
+        return g.attach(3, [0.03 - u * 0.225, 1.485 - 0.035 * u * u, -0.152 + 0.075 * u * u]);
+      },
+      colliders: col,
+      back: j => {
+        // upper rows answer to the ribs, lower ones to the hips and the way he faces
+        const v = j / (NY - 1),
+          k = smooth(0.25, 0.7, v),
+          O = g.attach(3, [0, 1.485, -0.1]),
+          C = [0, 1, 2].map(a => qrot(g.R[3], [a === 0 ? 1 : 0, a === 1 ? 1 : 0, a === 2 ? 1 : 0])),
+          fy = dirY(g.yaw),
+          Y = vnorm(vlerp(C[1], [0, 1, 0], k)),
+          Z = vnorm(vlerp(C[2], fy, k)),
+          o = vlerp(O, [g.P[1][0], O[1], g.P[1][2]], k * 0.8);
+        const X = vnorm(vcross(Y, Z));
+        return [o[0], o[1], o[2], X[0], X[2], Y[0], Y[1], Y[2], Z[0], Z[1], Z[2], 0.06 - v * 0.5, lerp(-0.02, 0.1, v), lerp(0.16, 0.12, v)];
+      },
+      layer: 5,
+      cl: [0.7, 1.16, 0, 0],
+      it: 5,
+      grav: -13,
+      drag: 2.7,
+      stiffY: 0.22,
+    });
+    this.tabF = new Cloth({
+      nx: 5,
+      ny: 9,
+      w: 0.19,
+      flare: 0.05,
+      h: 0.64,
+      pin: pinC(5, 0.092, 1.045, 0.222, -0.012, 1),
+      colliders: low,
+      layer: 5,
+      cl: [0.22, 0.64, 0.37, 0],
+      it: 4,
+      drag: 3.4,
+      grav: -8,
+    });
+    // the tail of the oilskin: it stays between his legs and the cape
+    this.tabB = new HeroCloth({
+      nx: 6,
+      ny: 9,
+      w: 0.27,
+      flare: 0.12,
+      h: 0.62,
+      pin: i => {
+        const u = (i / 5) * 2 - 1;
+        return g.attach(1, [-u * 0.135, 1.03, -0.205 + 0.03 * u * u]);
+      },
+      colliders: low,
+      back: j => {
+        const v = j / 8,
+          f = dirY(g.yaw),
+          o = g.P[1];
+        return [o[0], o[1], o[2], f[2], -f[0], 0, 1, 0, -f[0], 0, -f[2], 0.3, 0.2 + v * 0.1, 9];
+      },
+      layer: 5,
+      cl: [0.27, 0.62, 0.71, 0],
+      it: 3,
+      drag: 4,
+      grav: -11,
+    });
+    this.cloths = [this.cape, this.tabF, this.tabB];
+    if (!window.NOART && o.art !== false) {
+      Object.assign(this.cape, HeroArt.cape(col_x, SL, NY));
+      Object.assign(this.tabF, HeroArt.tab());
+      Object.assign(this.tabB, HeroArt.oilskin());
+    }
+    const an = () => [g.P[3][0], g.P[3][1], g.P[3][2], g.yaw];
+    for (const c of this.cloths) {
+      c.anchor = an;
+      c.inh = 0.62;
+    }
+    this.cape.inh = 0.6;
+    this.cape.bk = 0.2;
+    this.tabF.bk = -0.1;
+    this.tabB.bk = 0.1;
+  }
+  frame(pose, dt, t, feet) {
+    const g = this.rig;
+    this.t = t;
+    g.solve(pose, dt, feet);
+    g.upload(this.row);
+    const gy = this.groundAt(g.pos[0], g.pos[2]);
+    this.holdSword(dt);
+    this.swingLamp(dt, t, gy);
+    this.hangChain(dt, gy);
+    if (this.fresh) {
+      this.fresh = 0;
+      for (const c of this.cloths) c.reset();
+      if (this.chain) this.chain.p = null;
+    }
+    for (const c of this.cloths) c.step(dt, t, gy);
+  }
+  holdSword(dt) {
+    const g = this.rig,
+      f = this.swordFree;
+    if (!f) {
+      this.sp = g.swordP;
+      this.sq = g.swordQ;
+    } else if (f.k === 1) {
+      this.sp = f.p;
+      this.sq = f.q;
+    } else {
+      f.k = max(0, f.k - dt / (f.back || 0.14));
+      const e = smooth(0, 1, f.k);
+      this.sp = vlerp(g.swordP, f.p, e);
+      this.sq = qslerp(g.swordQ, f.q, e);
+      if (f.k <= 0) this.swordFree = null;
+    }
+    this.sword.m = m4trs(this.sp, this.sq);
+  }
+  // the lantern hangs from the fist and swings; its light is the jellyfish
+  swingLamp(dt, t, gy) {
+    const g = this.rig,
+      h = g.lampP;
+    if (!this.tip || vdist(this.tip, h) > 1) {
+      this.tip = [h[0], h[1] - 0.25, h[2]];
+      this.tipO = this.tip.slice();
+    }
+    const N = 3,
+      dd = min(dt, 0.04) / N;
+    for (let i = 0; i < N; i++) {
+      const dr = exp(-2.2 * dd),
+        v = vmul(vsub(this.tip, this.tipO), dr);
+      this.tipO = this.tip.slice();
+      this.tip = vadd(this.tip, v);
+      this.tip[1] -= 9.8 * dd * dd;
+      this.tip = vmad(h, vnorm(vsub(this.tip, h)), 0.25);
+      if (this.tip[1] < gy + 0.07) this.tip[1] = gy + 0.07;
+      // it knocks against the thigh rather than passing through it
+      for (const [a, b] of [
+        [14, 15],
+        [15, 16],
+      ]) {
+        const A = g.P[a],
+          ba = vsub(g.P[b], A),
+          u = sat(vdot(vsub(this.tip, A), ba) / vdot(ba, ba)),
+          d = vsub(this.tip, vmad(A, ba, u)),
+          L = vlen(d);
+        if (L < 0.17 && L > 1e-4) this.tip = vmad(this.tip, d, (0.17 - L) / L);
+      }
+    }
+    const dn = vnorm(vsub(h, this.tip)),
+      qf = qmul(qfromTo([0, 1, 0], dn), qaxis(0, 1, 0, g.yaw + 0.4));
+    this.lamp.m = m4trs(h, qf);
+    const o = {
+      fear: this.fear,
+      flare: this.lampOn > 1 ? this.lampOn - 1 : 0,
+      dead: this.lampOn < 0.4,
+      voice: typeof Voice !== 'undefined' && Voice.loud ? Voice.loud() : 0,
+      push: dt > 0 ? [clamp(((this.tip[0] - this.tipO[0]) / dd) * 0.35, -1, 1), clamp(((this.tip[2] - this.tipO[2]) / dd) * 0.35, -1, 1)] : null,
+    };
+    const at = vmad(h, dn, -0.176);
+    this.jelly.step(qf, at, dt, t, o);
+    this.flame = vadd(at, vmul(dn, this.jelly.y));
+    const fl = this.jelly.glow * (1 + 0.05 * n1(t * 7.3));
+    this.flick = fl;
+    if (this.jelly.act) {
+      this.lamp.em = 1.2 * fl * this.lampOn;
+      this.jelly.act.em = 1.25 * fl * this.lampOn;
+    } else this.lamp.em = 9 * fl * this.lampOn;
+  }
+  pommel() {
+    return vadd(this.sp, qrot(this.sq, [0, 0, -0.223]));
+  }
+  hangChain(dt, gy) {
+    const c = this.chain;
+    if (!c || !c.act) return;
+    const g = this.rig,
+      P = g.P,
+      ring = g.attach(1, [-0.205, 1.03, -0.075]),
+      legs = [
+        [P[18], P[19], 0.115],
+        [P[19], P[20], 0.085],
+        [g.attach(1, [0, 1.04, 0]), g.attach(1, [0, 0.92, 0]), 0.205],
+      ];
+    if (this.line) {
+      // paid out: hip to hand hangs, hand to anchor is what the cast says it is
+      c.len = max(0.75, vdist(ring, g.swordP) * 1.12);
+      c.step(ring, g.swordP, dt, gy, legs);
+      c.lay([c.p, this.line], this.spin || 0);
+    } else {
+      const e = this.pommel();
+      c.len = max(1.22, vdist(ring, e) * 1.02);
+      c.step(ring, e, dt, gy, legs);
+      c.lay([c.p]);
+    }
+  }
+  finish() {
+    for (const c of this.cloths) c.upload();
+  }
+  // point u metres up the blade, wherever the anchor is
+  blade(u) {
+    return this.sp ? vadd(this.sp, qrot(this.sq, [0, 0, u])) : vmad(this.rig.swordP, this.rig.swordD, u);
+  }
+}

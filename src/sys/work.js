@@ -51,11 +51,13 @@ const Work = {
       };
       r.value.then(back(false), back(true));
     } else j.v = r.value; // what need not be waited for comes straight back, as it would from a promise
+    this.rest = r.value === 'rest'; // it waits for something that only another picture brings: no use asking it again in this one
     return true;
   },
   run(ms) {
     const end = performance.now() + ms;
-    while (this.piece() && performance.now() < end);
+    while (this.piece() && !this.rest && performance.now() < end);
+    this.rest = false;
   },
   // at the end of a picture that was begun at t0, or (nothing given) on a turn of the screen that has none
   turn(t0) {

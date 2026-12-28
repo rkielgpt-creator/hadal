@@ -197,6 +197,16 @@ const Handbook = Registry('handbook page');
         'If you drown again and again, foes start to hit less hard. You can turn that off in Settings, under Difficulty.',
       ],
     },
+    unsure: {
+      name: 'Things that haven’t made up their mind',
+      needs: () => !!G.did.unsure || Undecided.n > 0,
+      text: [
+        'Here and there something shivers in the silt, with two or three pale lights going round it. It could still be one thing or another. What it looks like depends on where you stand.',
+        'When the light of your lantern reaches it, it becomes what you were seeing at that moment. So walk round it first, a few steps outside your own light, and then go closer. If you raise your lantern, it settles from further away.',
+        'If you don’t like what you’ve got, cover your lantern and stay beside it. In the dark it comes loose again, and you can choose from another side. That only works as long as you haven’t used it.',
+        'Look closely before you choose. Not everybody who waits for you is a friend, and not every chest is a chest.',
+      ],
+    },
     beacon: {
       name: 'Beacons',
       text: [
