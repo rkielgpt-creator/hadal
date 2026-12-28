@@ -33,7 +33,7 @@ Rooms.add('any.hoist', {
     c.slab(x, z, r, h, { ...K, yaw: a, rail: 0.8 });
     c.slab(u, v, end.r, end.y, { ...K, yaw: a + t, rail: 0.75 });
     HIGH.way(c, head, end, 0.95, { ...K, rail: 0.7, posts: false, frail: c.chance(0.45) ? 0.34 : 0 });
-    HIGH.up(c, end, a + t + (t > 0 ? 0.7 : -0.7), { ...K, up: false });
+    HIGH.up(c, end, a + t + PI + (t > 0 ? -0.6 : 0.6), { ...K, up: false });
     c.focus(p, q);
     c.lantern(x, z, h - 0.3, 0.7);
     c.nacre(c.int(28, 64), u, v, { at: end.y + 0.5 });
@@ -78,7 +78,7 @@ Rooms.add('any.rings', {
       if (c.chance(0.7)) c.deck([[p.x + sin(s) * (p.r - 0.3), p.z + cos(s) * (p.r - 0.3), p.y, 0.85], [p.x + sin(s) * (p.r + 1.3), p.z + cos(s) * (p.r + 1.3), p.y - 0.1, 0.8]], { ...K, posts: false, rail: false });
     }
     HIGH.up(c, F[0], a + c.pick([-1, 1]) * c.rnd(1.2, 1.9), K);
-    HIGH.up(c, F[n - 1], a + step * (n - 1) + (step > 0 ? 1 : -1) * c.rnd(0.9, 1.5), { ...K, up: false });
+    HIGH.up(c, F[n - 1], a + step * (n - 1) + (step > 0 ? 1 : -1) * c.rnd(1.5, 2.1), { ...K, up: false });
     c.focus(0, 0);
     c.lantern(F[0].x, F[0].z, F[0].y - 0.3, 0.6);
     c.nacre(c.int(30, 66), F[n - 1].x, F[n - 1].z, { at: F[n - 1].y + 0.5 });
@@ -106,7 +106,7 @@ Rooms.add('any.rotten', {
       if (hypot(...b) < c.r - 0.8 && !c.inWay(...b, 1)) c.stairs([...b, 0], [...e, F[0].y], 0.95, K);
       else HIGH.up(c, F[0], s, K);
     }
-    HIGH.up(c, F[2], a + t * 2.5 + t * 0.9, { ...K, up: false });
+    HIGH.up(c, F[2], a + t * 2.5 + t * 1.4, { ...K, up: false });
     c.focus(0, 0);
     c.nacre(c.int(34, 72), F[2].x, F[2].z, { at: F[2].y + 0.5 });
     c.lantern(F[1].x, F[1].z, F[1].y - 0.3, 0.6);
@@ -127,10 +127,10 @@ Rooms.add('any.crossing', {
       c.deck([[P[0].x + sin(u) * (P[0].r - 0.3), P[0].z + cos(u) * (P[0].r - 0.3), P[0].y, w], mid, [P[1].x - sin(u) * (P[1].r - 0.3), P[1].z - cos(u) * (P[1].r - 0.3), P[1].y, w]], { ...K, rail: c.rnd(0.4, 0.8), frail: P === B && c.chance(0.35) ? 0.3 : 0 });
     }
     // up to the lower one, from the lower to the higher, and home again
-    HIGH.up(c, A[0], a + c.pick([-1, 1]) * c.rnd(1, 1.5), K);
-    HIGH.up(c, A[1], a + PI + c.pick([-1, 1]) * c.rnd(1, 1.5), { ...K, up: c.chance(0.5) });
-    HIGH.up(c, B[0], b + c.pick([-1, 1]) * c.rnd(0.9, 1.4), K);
-    HIGH.up(c, B[1], b + PI + c.pick([-1, 1]) * c.rnd(0.9, 1.4), { ...K, up: false });
+    HIGH.up(c, A[0], a + PI + c.pick([-1, 1]) * c.rnd(1.1, 1.5), K);
+    HIGH.up(c, A[1], a + c.pick([-1, 1]) * c.rnd(1.1, 1.5), { ...K, up: c.chance(0.5) });
+    HIGH.up(c, B[0], b + PI + c.pick([-1, 1]) * c.rnd(1.1, 1.5), K);
+    HIGH.up(c, B[1], b + c.pick([-1, 1]) * c.rnd(1.1, 1.5), { ...K, up: false });
     c.focus(0, 0);
     c.lantern(0, 0, low - 0.2, 0.8);
     c.nacre(c.int(28, 60), B[1].x, B[1].z, { at: B[1].y + 0.5 });
