@@ -419,6 +419,8 @@ const Snd = {
   ahead(name) {
     const hand = this.turn[name];
     if (!hand || hand.some(n => this.buf[n])) return;
+    // half a dozen of them lying open are enough for a phone. The next time he comes this way it will be others
+    if (this.vary[name].filter(n => this.buf[n]).length > 5) return;
     const n = hand.find(n => this.folded[n]);
     if (n) this.folded[n]();
   },
@@ -522,9 +524,9 @@ const Snd = {
       // on a phone one that lies open, if there is one
       let i = this.lean ? hand.findIndex(n => this.buf[n]) : -1;
       if (this.lean && i < 0) {
-        // the next is not unfolded yet: any that lies open and was not heard this very moment comes before one that comes late
-        const n = all.find(n => this.buf[n] && this.now() - this.buf[n].used > 0.06);
-        if (n) return this.ahead(name), n;
+        // the next is not unfolded yet: one that lies open and was not heard this very moment comes before one that comes late, one of the three that have been silent longest
+        const l = all.filter(n => this.buf[n] && this.now() - this.buf[n].used > 0.06).sort((a, b) => this.buf[a].used - this.buf[b].used);
+        if (l.length) return this.ahead(name), l[Math.floor(Math.random() * Math.min(3, Math.ceil(l.length / 2)))];
       }
       if (i < 0) i = hand.findIndex(n => this.buf[n] || this.folded[n]);
       if (i >= 0) {
