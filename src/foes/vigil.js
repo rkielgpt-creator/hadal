@@ -464,9 +464,9 @@ class Vigil extends Creature {
         const r = p.takeHit({ dmg: m.dmg * (this.might || 1), kind: 'light', foe: this, parry: false, from: [this.px[0], this.py[0], this.pz[0]] });
         if (r === 'hit') (this.hitOn.p = 1), this.landed++, this.mind.tell('landed'), this.waxed(m.wax);
       }
-      // it does not come after him: its middle stays where the ring is
-      this.want.x = clamp((this.where[0] - this.pos[0]) * 2, -3, 3);
-      this.want.z = clamp((this.where[2] - this.pos[2]) * 2, -3, 3);
+      // it does not come after him: its middle is where the blue one is, for that is where he and the eye should look
+      this.want.x = clamp((this.px[0] - this.pos[0]) * 3, -3, 3);
+      this.want.z = clamp((this.pz[0] - this.pos[2]) * 3, -3, 3);
     }
     if (m.spits) m.spits.forEach((c, i) => this.at(c, 's' + i, () => this.spew(i)));
     if (m.dark) {

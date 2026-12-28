@@ -42,6 +42,7 @@ const blow = (f, k) => {
     return f;
   },
   calm = f => {
+    if (f.wrong && !f.wronged) f.wrong(), f.set('fight'), (f.clip = null); // (it means no harm until then)
     if (f.rouse) f.rouse(true);
     if (f.mind) f.mind.think = () => null;
     f.fight = () => {};

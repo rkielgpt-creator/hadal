@@ -72,7 +72,7 @@ for (const id of Object.keys(Bestiary.defs)) {
   if (f.rouse) f.rouse(true);
   let k = 0,
     mine = [];
-  for (let n = 0; n < 7 && (n < 2 || !mine.length); n++) {
+  for (let n = 0; n < 16 && (n < 2 || !mine.length); n++) {
     await E.go(3, i => {
       p.hp = p.maxHp;
       if (i % 50 === 20 && !f.dead) {
