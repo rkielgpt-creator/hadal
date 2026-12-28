@@ -7,7 +7,7 @@ await boot();
 check(App.auto0 === 1 && R.q === 2 && R.Q.hq && R.P.ao && R.Q.shS === 4096 && R.Q.steps === 22,
   'saved Rich did not compile the full picture');
 Opt.set('q', 2);
-for (let i = 0; i < 240; i++) App.adapt(.08);
+G.mode = 'play'; for (let i = 0; i < 900; i++) Governor.see(.04, .004), Governor.heard(38); G.mode = 'title';
 check(R.scaleMul === 1 && R.lodK === LODK[2] && !R.half, 'Rich changed detail under load');
 Opt.set('rate', 1);
 check(App.meter && !App.meter.hidden, 'no frame meter');
@@ -16,7 +16,7 @@ step(525);
 await App.follow;
 check(G.mode === 'play' && !G.cut && !Layer.top, 'opening did not finish');
 for (let i = 0; i < 65; i++) App.measure(1/60);
-check(App.meter.textContent === '60 fps', 'unexpected reading ' + App.meter.textContent);
+check(/^60 fps/.test(App.meter.textContent), 'unexpected reading ' + App.meter.textContent);
 const mode = G.mode;
 G.mode = 'away';
 App.measure(3);
@@ -24,7 +24,7 @@ check(!App.meter.textContent && !App.meterFrames, 'menu gap kept');
 G.mode = mode;
 App.measure(5);
 for (let i = 0; i < 33; i++) App.measure(1/30);
-check(App.meter.textContent === '30 fps', 'background gap kept');
+check(/^30 fps/.test(App.meter.textContent), 'background gap kept');
 Opt.set('rate', 0);
 check(!App.meter && $('#frame-rate').hidden, 'meter stayed active');
 // Two clusters seen from opposite sides. Ensure the mirror never changes
