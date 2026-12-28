@@ -297,6 +297,15 @@ class Patch {
         if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) g = l[i].at(g, x, z, u, v);
       }
       h = lerp(h, g, smooth(2, 13, inner));
+      // what people walk on does not let go: the floors of places are level and roads run as they were laid, close up to the border
+      if (inner < 13) {
+        let f = h;
+        for (const o of this.firm) {
+          const b = o.bb;
+          if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) f = o.at(f, x, z, u, v);
+        }
+        h = lerp(h, f, smooth(1, 4.5, inner));
+      }
     }
     // the shore: cliffs where the land is high, with a lower ledge here and there, and beaches where it is low
     if (coast < 40) {

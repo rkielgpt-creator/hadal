@@ -70,7 +70,8 @@ class PlotLat {
             if (q < 3) {
               const f = n.y + site.roomF(lx, lz);
               bare = abs(f - n.y);
-              y = lerp(f, y, smooth(0.3, 3, q));
+              // where the land falls away close by, it stays a brink: a slope of floor spread over it would bury whatever leads up there
+              y = lerp(f, y, smooth(0.3, lerp(3, 0.9, smooth(0.8, 2.6, abs(f - y))), q));
             }
           }
         }
