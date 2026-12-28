@@ -779,6 +779,7 @@ const R = {
     this.vol2.bind(1);
     P.vblur.use().set('uV', this.vol.c).set('uI', this.vol.e);
     fsTri();
+    for (const f of this.early) f(c); // what the transparent layers will need a picture of its own for. It binds that one, so it comes before the picture they are laid on is begun
     this.lit_.bind(1);
     const tx = 1 / c.P[0],
       ty = 1 / c.P[5];
@@ -794,7 +795,6 @@ const R = {
       .set('uVeil', Skyline.veil)
       .set('uRise', c.V[4] * tx, c.V[5] * ty, -c.V[6]); // how steeply the eye looks up at a point of the picture
     fsTri();
-    for (const f of this.early) f(c); // what the transparent layers will need a picture of its own for
     const color = this.addUp(c, J);
     // 5 transparent layers: silt in the air, sprites, trails, veils
     this.drawLoose(c);
@@ -945,7 +945,11 @@ const R = {
     return id;
   },
   addUp(c, J) {
-    if (!this.hisA || this.noTaa) return this.up ? this.enlarge() : this.comp.c;
+    if (!this.hisA || this.noTaa) {
+      if (this.up) return this.enlarge();
+      this.comp.bind(); // (whoever draws after this lays it on that picture)
+      return this.comp.c;
+    }
     const cut = !this._pVP || vdist(this._pE, c.pos) > 2.5 || vdot(this._pF, c.fwd) < 0.6; // a cut in the film: start afresh
     this.hisB.bind(!this.dual);
     if (this.dual) {

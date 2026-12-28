@@ -31,6 +31,7 @@ for (const id of ids) {
   p.reset(W(-6, 15.4, 12), 0);
   const a = W(3, 15.4, 12);
   let f = await G.spawnFoe(id, { x: a[0], y: a[1], z: a[2], yaw: yawOf(a, p.pos), seed: 5 });
+  if (f.deck) check(abs(up(f) - 11.6) < 0.4, id + ' does not hang under the bridge: ' + up(f)), f.surface();
   check(f && abs(up(f) - 12) < 0.3, id + ' does not stand on the bridge: ' + (f && up(f)));
   f.rouse(true);
   // it comes for him along the bridge, and he only stands there
@@ -52,6 +53,7 @@ for (const id of ids) {
   // struck hard across the bridge
   p.reset(W(-7, 15.4, 12), 0);
   f = await G.spawnFoe(id, { x: a[0], y: a[1], z: a[2], yaw: yawOf(a, p.pos), seed: 5 });
+  if (f.surface) f.surface(); // who lives under it is asked to come up
   f.rouse(true);
   f.mind.think = () => null;
   step(20);
@@ -74,6 +76,7 @@ for (const id of ids) {
   // killed on the bridge it stays there, or goes over as a body
   G.clearFoes();
   f = await G.spawnFoe(id, { x: a[0], y: a[1], z: a[2], yaw: yawOf(a, p.pos), seed: 6 });
+  if (f.surface) f.surface(); // who lives under it is asked to come up
   f.rouse(true);
   step(5);
   f.hurt(9999, 40, { p: f.core(), dir: dirY(off), swing: dirY(off), heavy: true, by: p, move: 'H1' });

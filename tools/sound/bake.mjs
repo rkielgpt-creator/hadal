@@ -2,6 +2,7 @@
 // node tools/sound/bake.mjs [name…]   makes the sounds and writes assets/sound/: one NAME.bin of small mp3s per pack, and index.json.
 // Give names (or the start of names) to hear only those: they go to build/listen/ as .wav and nothing else is touched.
 // What was made before is kept in build/bake/ and used again, as long as neither its recipe file nor anything that file takes from here has changed.
+// --packs foe_eel,in_jelly   makes only what lies in these packs, anew, and leaves every other file in assets/sound as it is: for a new creature, on a machine that has nothing kept.
 // Needs ffmpeg with libmp3lame. Then run python3 tools/prepare.py, which lays assets/sound/ over the sounds recovered from the release.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,7 +21,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)),
   KEPT = path.join(ROOT, 'build/bake');
 
 // packs that 0.7 did not have at all; the others are laid beside the old one of the same name
-const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|in_\w+)$/;
+const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|foe_caulker|foe_linesman|foe_vigil|foe_topman|foe_chapel|foe_wether|in_\w+)$/;
 // the text of a file here and of all that it takes from the others
 const source = (f, seen = new Set()) => {
   if (seen.has(f)) return '';
@@ -153,11 +154,12 @@ if (!isMainThread) {
   });
 } else {
   const all = await recipes(),
-    ask = process.argv.slice(2),
-    jobs = all.map((_, k) => k).filter(k => !ask.length || ask.some(a => all[k].id.startsWith(a))),
+    packs_ = process.argv[2] === '--packs' ? process.argv[3].split(',') : null,
+    ask = packs_ ? [] : process.argv.slice(2),
+    jobs = all.map((_, k) => k).filter(k => (packs_ ? packs_.includes(all[k].pack) : !ask.length || ask.some(a => all[k].id.startsWith(a)))),
     done = {},
     index = path.join(KEPT, 'index.json'),
-    kept = !ask.length && fs.existsSync(index) ? JSON.parse(fs.readFileSync(index, 'utf8')) : {},
+    kept = !ask.length && !packs_ && fs.existsSync(index) ? JSON.parse(fs.readFileSync(index, 'utf8')) : {},
     file = s => path.join(KEPT, s.id + '.mp3');
   if (!jobs.length) throw Error('No recipe has that name');
   for (const k of jobs) {
@@ -204,7 +206,7 @@ if (!isMainThread) {
     for (const k of jobs) fs.writeFileSync(path.join(d, all[k].id + '.wav'), done[k].data);
     console.log(jobs.length + ' sounds in build/listen');
   } else {
-    keep();
+    if (!packs_) keep();
     fs.mkdirSync(OUT, { recursive: true });
     const packs = {},
       bin = {},
@@ -229,8 +231,8 @@ if (!isMainThread) {
       if (s.q.anew && !s.i) (p.anew = p.anew || []).push(s.name);
     }
     for (const p in bin) fs.writeFileSync(path.join(OUT, packs[p].f), Buffer.concat(bin[p]));
-    const f = path.join(OUT, 'index.json');
-    fs.writeFileSync(f, JSON.stringify({ packs, cells }));
+    const f = path.join(OUT, 'index.json'), was = packs_ ? JSON.parse(fs.readFileSync(f, 'utf8')) : { packs: {}, cells: {} };
+    fs.writeFileSync(f, JSON.stringify({ packs: { ...was.packs, ...packs }, cells: { ...was.cells, ...cells } }));
     console.log(jobs.length + ' sounds, ' + todo.length + ' of them made now:', Object.keys(bin).map(p => p + ' ' + Math.round(Buffer.concat(bin[p]).length / 1024) + ' KB').join(', '));
   }
 }

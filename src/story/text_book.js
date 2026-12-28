@@ -199,6 +199,19 @@ const WICK_BOOK = {
       ],
     },
     {
+      id: 'caulker',
+      name: 'Devil Caulker',
+      know: 'seen.caulker',
+      text: [
+        [
+          'The longest seam in a ship, down by the keel, is called the devil. Somebody has to lie underneath and stop it up with tar. He was lying there when the ship came down on him. He’s as flat as a plank now, and he still can’t bear a leak. To him, that’s what you are: water, coming in between the boards.',
+        ],
+        [
+          'How to fight him: when he’s under the floor, he’s blind. He follows your steps, and the light of your lantern through the cracks. Cover the lantern and stand still, and he’ll lose you. A heavy blow goes through the boards and hits him. Two or three will knock him loose, and then he falls as far as there is to fall.',
+        ],
+      ],
+    },
+    {
       id: 'mourner',
       name: 'Stilt Mourner',
       know: 'seen.mourner',
