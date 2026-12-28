@@ -152,9 +152,14 @@ for (const moves of [0, 1]) {
   f.rouse(true);
   f.mind.choose = () => null;
   f.beside = () => false; // no jars now
-  const h0 = World.height, c0 = World.collide, q = f.pos.slice(), base = p.pos[1];
+  const h0 = World.height, c0 = World.collide, g0 = World.gulf, q = f.pos.slice(), base = p.pos[1];
   World.height = (x, z, at) => (hypot(x - q[0], z - q[2]) < 1.1 && (at === undefined || at > base + 3.4) ? base + 4 : base);
-  World.collide = (x, z) => ((World.brim = null), [x, z]);
+  World.collide = (x, z, r, a, b, y, over) => {
+    World.brim = null;
+    const d = hypot(x - q[0], z - q[2]);
+    return !over && y > base + 3 && d > 0.9 ? [q[0] + ((x - q[0]) / d) * 0.9, q[2] + ((z - q[2]) / d) * 0.9] : [x, z];
+  };
+  World.gulf = () => false;
   f.pos[1] = base + 4;
   let hits = 0, crouched = 0, flew = 0;
   const take = p.takeHit;
@@ -169,12 +174,14 @@ for (const moves of [0, 1]) {
     }
     step(1);
   }
+  say("landed", dist2(f.pos, p.pos).toFixed(2), "r", f.r, p.r, "dy", (f.pos[1] - p.pos[1]).toFixed(2), f.state, "p", p.state, p.inv);
   say(moves ? 'he walks on' : 'he stands', ': crouched', crouched, 'frames, in the air', flew, 'hits', hits);
   check(crouched > 25 && flew > 25, 'no crouch, or no leap: ' + crouched + ' ' + flew);
   check(moves ? !hits : hits === 1, moves ? 'struck although he has gone on' : 'stands under it and is not struck: ' + hits);
   p.takeHit = take;
   World.height = h0;
   World.collide = c0;
+  World.gulf = g0;
 }
 // ───── by an unguarded edge a blow that throws takes him over it. If it is the end of him, only the second one does
 {

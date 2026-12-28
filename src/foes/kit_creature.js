@@ -119,7 +119,8 @@ class Creature extends Foe {
   play(clip, w = 12) {
     this.clip = clip;
     this.ct = 0;
-    this.rootL = this.spinL = 0;
+    this.rootL = this.spinL = this.sideL = 0;
+    this.sideK = this.hand || 1; // `hand` −1 plays the ground of a move that goes aside to the other side
     this.hitOn = {};
     this.ev = {};
     this.la = null;
@@ -172,8 +173,9 @@ class Creature extends Foe {
     w.x = w.z = 0;
     this.effort = 1;
     // aim: free to follow through the wind-up, less and less, then set
+    // (`wide`: it does not mean to go through him but past him, by so many metres)
     const d = dist2(this.pos, p.pos),
-      yaw = yawOf(this.pos, p.pos);
+      yaw = yawOf(this.pos, p.pos) + (m.wide ? atan2(m.wide * this.sideK, max(d, 0.8)) : 0);
     let track = 0;
     if (this.ct < this.release) track = (m.track === undefined ? 1.25 : m.track) * (1 - 0.72 * smooth(0.25 * this.release, this.release, this.ct));
     else
@@ -294,6 +296,24 @@ class Creature extends Foe {
       if (this.onLanded) this.onLanded(m, i);
     }
     return r;
+  }
+  // Takes hold of him for as long as it plays a move with the fact `holds`: whatever ends that lets go of him. o as for Player.hold. If he breaks loose it is
+  // thrown back and has lost some of its balance, unless o.onFree has other plans
+  grips(o) {
+    const p = G.player, own = o.onFree;
+    if (!p.hold({ yaw: () => this.yaw + PI, dur: 2, need: 7, ...o, by: this, onFree: broke => (own ? own(broke) : broke && this.shaken()) })) return false;
+    if (p.lock !== this && !p.lock && Input.auto) G.lockOn(this);
+    return true;
+  }
+  get holding() {
+    const h = G.player.held;
+    return !!h && h.by === this;
+  }
+  shaken(k = 26) {
+    if (this.dead || this.state !== 'attack') return;
+    this.stance += k;
+    if (this.stance >= this.stanceMax) this.breakOpen(this.stagger);
+    else this.reel({ dir: dirY(yawOf(G.player.pos, this.pos)), p: this.core() }, 1.4);
   }
   // a blow over an area rather than along an edge
   blast(p, r, h) {
@@ -592,6 +612,8 @@ class Creature extends Foe {
     // and what else is heard of it on the way, whatever state it is in
     if (c && c.cues) for (const q of c.cues) this.at(q.at, 'cue' + q.snd + q.at, () => Snd.play(q.snd, { p: this.pos, v: q.v || 1, r: (q.r || 1) * rnd(0.95, 1.06) }));
     if (S !== 'fight') this.crouch = null;
+    if (this.holding && !(S === 'attack' && c && c.holds)) G.player.release(false);
+    this.feels(dt);
     if (this.airs && !this.dead) w.x = w.z = w.turn = 0; // on its way down
     else if (S === 'attack') this.attack(dt);
     else if (S === 'fight') this.beside(dt) || this.comesDown(dt) || this.fight(dt);
@@ -790,6 +812,12 @@ class Creature extends Foe {
       mx += s * d;
       mz += c * d;
     }
+    if (m && m.side && this.state === 'attack') {
+      const z = m.sideAt(this.ct), d = (z - this.sideL) * this.sideK;
+      this.sideL = z;
+      mx += c * d;
+      mz -= s * d;
+    }
     this.go2(mx, mz, dt);
   }
   // move by (mx, mz), out of walls and other bodies
@@ -882,10 +910,17 @@ class Creature extends Foe {
     const p = G.player, r = this.r + 0.62;
     if (dist2(this.pos, p.pos) < r + p.r && abs(p.pos[1] - this.pos[1]) < 1.3) p.takeHit({ dmg: (13 + 1.6 * min(h, 6)) * (this.might || 1), kind: 'heavy', foe: this, parry: false, from: this.pos });
   }
+  // What it has been through shows in how it stands: { hurt, rage, fear }, each from 0 to 1 and slow to change. Walker.bearing uses them, and a Beast's `standing` may
+  feels(dt) {
+    const F = this.mien || (this.mien = { hurt: 0, rage: 0, fear: 0 }), on = this.roused && !this.dead ? 1 : 0;
+    F.hurt = damp(F.hurt, on * smooth(0.45, 0.2, this.hp / this.maxHp), 1.6, dt);
+    F.rage = damp(F.rage, on * smooth(0.12, 0.8, this.mind.rage), 3, dt);
+    F.fear = damp(F.fear, on * smooth(0.35, 0.95, this.mind.fright) * (1 - F.rage), 4, dt);
+  }
   // how far it is crouched to jump, in the air, and folded by the landing: three numbers from 0 to 1 for the body to use (Walker.leapt, Beast.pose)
   legs3(dt) {
-    this.coil = damp(this.coil || 0, this.crouch ? 1 : 0, this.crouch ? 7 : 16, dt);
-    this.fly = damp(this.fly || 0, this.airs ? 1 : 0, this.airs ? 11 : 20, dt);
+    this.coilK = damp(this.coilK || 0, this.crouch ? 1 : 0, this.crouch ? 7 : 16, dt);
+    this.flyK = damp(this.flyK || 0, this.airs ? 1 : 0, this.airs ? 11 : 20, dt);
     this.landK = (this.landK || 0) > 0.01 ? damp(this.landK, 0, 5.5, dt) : 0;
   }
   // may it go over an edge now? Not of itself. A hard blow, a shoulder or the chain takes it over, and in the air there are no edges

@@ -479,6 +479,10 @@ class Clip {
   spinAt(t) {
     return this.along(this.spin, t);
   }
+  // and how far to its left: side:[[t,x],...]
+  sideAt(t) {
+    return this.along(this.side, t);
+  }
   along(r, t) {
     if (!r) return 0;
     if (t <= r[0][0]) return r[0][1];
