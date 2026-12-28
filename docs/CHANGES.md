@@ -1,5 +1,14 @@
 # Hadal
 
+## 0.10.3 (28 December 2026)
+
+- Mended: glowing things flickered wildly whenever a foe was wounded (on the Low picture level).
+- Mended: phones lost many of their sounds since the last update.
+- A new descent asks where you want to begin: from the first light, or straight into open country in the Drowned Parish, the Long Kelp or the Foundry, beside a lit beacon and with some strength already.
+- Look down when you cross a bridge. The Devil Caulker lives under the planks, flat as one of them, and reaches up.
+- The Choristers, the Hollows, the Lantern Widow and the Haul Hounds know many more moves. They work together, and they show when they are hurt, angry or afraid.
+- Foes find their way up and down cliffs to reach you.
+
 ## 0.10.2 (28 December 2026)
 
 - The picture stays beautiful. It used to get coarser after a while and rarely came back, even on strong computers. Now it is the last thing the game gives up, and full quality returns within seconds.

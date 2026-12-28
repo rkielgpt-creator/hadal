@@ -579,7 +579,7 @@ const Carve = {
       A.damage(dm, 0);
       yield;
       const m = A.mesh(d.ext, dm);
-      stump = { mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, wet: 1 };
+      stump = { mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, nn: o.n, wet: 1 };
     }
     A.done();
     B.fit = () => {

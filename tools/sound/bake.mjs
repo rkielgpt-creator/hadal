@@ -21,7 +21,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)),
   KEPT = path.join(ROOT, 'build/bake');
 
 // packs that 0.7 did not have at all; the others are laid beside the old one of the same name
-const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|foe_caulker|foe_linesman|foe_vigil|foe_topman|foe_chapel|foe_wether|in_\w+)$/;
+const OWN = /^(forks|kit_reed|kit_forge|foe_sisters|foe_tamsin|foe_casting|foe_caulker|foe_buoyman|foe_vigil|foe_topman|foe_chapel|foe_wether|in_\w+)$/;
 // the text of a file here and of all that it takes from the others
 const source = (f, seen = new Set()) => {
   if (seen.has(f)) return '';

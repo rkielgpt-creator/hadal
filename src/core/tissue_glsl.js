@@ -102,7 +102,7 @@ void main(){int md=int(t_k.x+.5),row=int(t_k.z+t_k.w*256.+.5);bool gu=md==1&&int
 const TIS_FS =
   GLSL_TIS +
   `
-in vec4 vT;flat in vec4 vTk;flat in int vSt;in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;uniform vec4 uTI[5];uniform sampler2DArray uTP;uniform vec4 uTW;
+in vec4 vT;flat in vec4 vTk;flat in int vSt;in vec2 vPc;uniform sampler2DArray uPic;uniform float uPicOn;uniform vec4 uTI[6];uniform sampler2DArray uTP;uniform vec4 uTW;
 vec4 tC,tK,tF,tFx,tA,tB;vec3 tN,tDn,tLC,tAU,tAD;float tO,tRaw,tEv,tNt,tRt,tSd,tCh,tHt,tDy;
 // red has nothing to live on in the light of the deep: what is raw and wet takes part (k) of the sea's light as white, as the liquid and the cut faces do (nt, scW)
 vec3 tnt(vec3 c,float k){return mix(c,dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92),k);}
@@ -212,7 +212,7 @@ void tisPre(){float tg=floor(vTk.y);tSd=vTk.y-tg;tCh=mod(tg,16.)/15.;tHt=mod(flo
   c=mix(c,co*vec3(.44,.16,.05),far*.8);c=mix(c,bl*.35,gap*.9);
   // the skin of the skein still lies over some of it, red and full of vessels, and blood stands between the beads
   if(mb>0.){tp(3.,vec2(a,b)*T*1.7+sh,gx*T*1.7,gy*T*1.7,1.);c=mix(c,c*vec3(.72,.34,.28)+vec3(.030,.006,.005),mb*.8);c=mix(c,vec3(.10,.006,.008),max(tA.r,tB.a*.5)*mb*.8);m=normalize(mix(m,normalize(vR[2]),mb*.55));}
-  float bk=smoothstep(.44,.70,n1*.75+n2*.25+.25*(1.-ai)+gap*.16+.25*(1.-sat1(e)));r=mix(.10,.07,mb);c*=mix(vec3(1.),vec3(.80,.36,.30),smoothstep(.25,.55,n1)*.55);c=mix(c,bl*.75,bk*.85);raw(c,r,1.,.7*(1.-gap),.62);tLC=tnt(lc,.62);tF.z=.30*(1.-bk);tK.b=0.;tK.r=ai*(1.-.75*gap);tEv*=1.4*(1.-.8*gap);tN=m*vR;tDn=vec3(0.);return;}
+  float bk=smoothstep(.44,.70,n1*.75+n2*.25+.25*(1.-ai)+gap*.16+.25*(1.-sat1(e)));r=mix(.10,.07,mb);c*=mix(vec3(1.),vec3(.80,.36,.30),smoothstep(.25,.55,n1)*.55);c=mix(c,bl*.75,bk*.85);raw(c,r,1.,.7*(1.-gap),.62);tLC=tnt(lc,.62);tF.z=.30*(1.-bk);tK.b=2.6*uTI[5].w*(1.-bk)*(.35+.65*lt)*(1.-.6*tDy);tK.r=ai*(1.-.75*gap);tEv*=1.4*(1.-.8*gap);tN=m*vR;tDn=vec3(0.);return;}
  if(kd==8){ // ── a vessel or a sinew. p1: 0 a pale tube with a wall and a dark hollow (sd under 0: inside it), 1 a flat white cord, shining along its fibres
   tp(1.,vec2(a*2.2,b*.6)*T+sh,vec2(gx.x*2.2,gx.y*.6)*T,vec2(gy.x*2.2,gy.y*.6)*T,.35);
   if(vTk.z<.5){if(sd<0.){raw(mix(vec3(.05,.004,.004),bl*.7,.5),.2,.6,.2,.6);tLC=tnt(lc,.6)*.15;tK.r=.12*ai;tEv*=.1;return;}
@@ -275,7 +275,10 @@ vec4 tisTri(vec3 p,vec3 dx,vec3 dy,vec3 w,float l,out vec3 dn){if(tRaw>.5){dn=tD
 #define uAmbU tAU
 #define uAmbD tAD
 #define textureLod tisEnv
-void tisMain(){tisPre();tisBurn(int(vTk.x+.5));if(tRaw>.5){tFx.yw=vec2(1.,0.);tFx.z*=.35*tEv;}`;
+void tisMain(){tisPre();tisBurn(int(vTk.x+.5));
+ // what is raw gives a little light back by itself, the more the further off it is seen from, as the cut faces do (section_glsl.js)
+ if(tRaw>.5&&vTk.x<14.5&&int(vTk.x+.5)!=5)tK.z=max(tK.z,mix(.04,.30,smoothstep(1.4,4.2,distance(uEye,vP)))*(1.-.45*tDy)*(1.-tCh));
+ if(tRaw>.5){tFx.yw=vec2(1.,0.);tFx.z*=.35*tEv;}`;
 // the body's shader with those lines in front of its own. If it ever changes its shape so that they cannot be let in, tissue is drawn plain rather than not at all.
 // What is thin enough to see through (tO) lets the wound behind it show, and keeps its shine whole; what grows out of a wall fades into it (tRt), shine and all
 const FS_TISSUE = (() => {

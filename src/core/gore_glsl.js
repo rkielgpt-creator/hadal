@@ -48,7 +48,7 @@ out vec4 vWb;out vec4 vWp;out vec3 vWn;flat out uint vWm;
 #define WREF 3
 #define WSHAD 0
 #endif
-in vec4 vWb;in vec4 vWp;in vec3 vWn;flat in uint vWm;uniform highp sampler2D uGT;uniform int uGR;uniform vec4 uGB;uniform vec4 uGC;uniform int uGN;uniform float uGE;
+in vec4 vWb;in vec4 vWp;in vec3 vWn;flat in uint vWm;uniform highp sampler2D uGT;uniform int uGR;uniform vec4 uGB;uniform vec4 uGC;uniform int uGN;uniform float uGE;uniform int uGV;
 vec4 gt(int r,int i){return texelFetch(uGT,ivec2(i,r),0);}
 ${GORE_WHITE}#define LT(c) wLt(c)
 // coarse and fine noise about zero, softened where the picture is too small to hold it
@@ -129,6 +129,8 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
   if(ruk>0.){vec4 a0=gt(ri,0),a1=gt(ri,1),a2=gt(ri,2);float z=smoothstep(.55,1.25,ru);vec3 rc=mix(a0.rgb,mix(a1.rgb,a2.rgb,smoothstep(.45,1.,z)),smoothstep(.0,.35,z))*(.55+.6*dt.b)*.6;alb=mix(alb,rc,ruk);rough=mix(rough,.34,ruk);metal*=1.-ruk;ao*=mix(1.,.72,ruk);
    Nb=normalize(Nb+ruk*vec3(pn.x,pn.y,-pn.x)*.55);}
   // the wounds themselves: find the two this place lies deepest in, and gather lips, bruises and runs from all of them
+  // a light of its own (INSIDE.own): it shines out of the open wound, through the thin skin round it and out of the cracks in what is hard. ov: how unsteady, how fast, how far it reaches
+  vec4 ow=gt(ri,11),ov=gt(ri,12);float wBt=1.,wGl=0.;if(ow.w>0.)wBt=max(.1,1.+ov.x*2.*(textureLod(uCau,vec2(uT*ov.y,float(uGR)*.37),0.).b-.5));
   float hotk=i9.z,rT=0.,e0=-vWb.w,vz=max(dot(Vb,nO),.06),b1=-1.,b2=-1.,lip=0.,br=0.,hf=0.,dkf=0.,edg=0.,crk=0.,col_=0.,red=0.;int k1=-1,k2=-1;WS S1,S2;vec3 p1=vec3(0.),p2=vec3(0.),r1=vec3(0.),r2=vec3(0.),ln=vec3(0.),lipc=vec3(0.),fN=vec3(0.);uint m=vWm;
   for(int i=0;i<16;i++){if(m==0u)break;bool on=(m&1u)==1u;m>>=1u;if(!on)continue;int k=i*WT;
    vec4 c=gt(uGR,k),t=gt(uGR,k+1),n=gt(uGR,k+2),d=gt(uGR,k+3),e=gt(uGR,k+4),g=gt(uGR,k+5),f=gt(uGR,k+6);WS S=wLoad(k,wfp);vec4 o1=gt(int(e.x),1);if(o1.z==0.&&mk.z>.5)continue; // (a cut in flesh is none in the plate beside it)
@@ -142,7 +144,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
    if(sI>b1){b2=b1;k2=k1;S2=S1;p2=p1;r2=r1;b1=sI;k1=k;S1=S;p1=vec3(x,y,e0);r1=vec3(-dot(Vb,s),-dot(Vb,t.xyz),vz);}
    else if(sI>b2){b2=sI;k2=k;S2=S;p2=vec3(x,y,e0);r2=vec3(-dot(Vb,s),-dot(Vb,t.xyz),vz);}
    // the lips stand up, and are red and sore close to the edge
-   float lw=S.W*.45+.007,cl=(de-.38*lw)/(.62*lw),bp=d.w*exp(-cl*cl);lip=max(lip,bp/max(d.w,1e-4)*step(1e-4,d.w));ln+=go*(2.*cl/(.62*lw))*bp;red=max(red,exp(-de/(.004+S.W*.3))*sat01(fc*3.));
+   float lw=S.W*.45+.007,cl=(de-.38*lw)/(.62*lw),bp=d.w*exp(-cl*cl);lip=max(lip,bp/max(d.w,1e-4)*step(1e-4,d.w));ln+=go*(2.*cl/(.62*lw))*bp;red=max(red,exp(-de/(.004+S.W*.3))*sat01(fc*3.));if(ow.w>0.&&S.D>S.T)wGl=max(wGl,exp(-de/(ov.z+S.W*.6))*sat01(fc*2.5+.3)*(1.-.7*f.z));
    // the bruise comes up in patches, and spreads as the minutes pass
    float sp=gt(uGR,k+14).w;br=max(br,f.w*exp(-de*de/((S.W*S.W*3.5+.0016)*(1.+3.*sp)))*(.5+1.2*smoothstep(-.25,.3,pn.x+z.x*.5)));
    float ew=.0026+wfp*.6,ed=smoothstep(ew*2.4,ew*.3,de)*step(sI,0.)*sat01(.55+z.y*1.6);if(ed>edg){edg=ed;lipc=gt(int(e.x),0).rgb;}
@@ -160,6 +162,8 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
      sp_=max(sp_,smoothstep(R+wfp*m*.5+.02,R-wfp*m*.5-.04,length(fract(sq)-.5-o_))*step(gh(si+11.),exp(-ds_/(mr*(j==0?2.4:3.6)))*.9*f.y));}
     float hq=max(st,max(sm,sp_*.7)*step(.05,f.y))*smoothstep(-.1,.25,fc);if(hq>hf){hf=hq;dkf=f.z;rT=1.-f.z;}}
   }
+  // between the lips of one that has been built (wounds_gash.js) there is no skin: one looks into it
+  if(uGV!=0){if(b1>0.&&((uGV>>(k1/WT))&1)==1||b2>0.&&((uGV>>(k2/WT))&1)==1)discard;if(k1>=0&&((uGV>>(k1/WT))&1)==1)b1=-1.;}
   // a bruise is livid in the middle and yellow-green at its margin
   alb*=mix(vec3(1.),mix(vec3(.88,.9,.6),uGC.rgb,smoothstep(.15,.5,br)),sat01(br*1.3));
   if(mk.y>.5)alb=mix(alb,alb*vec3(1.12,.62,.58),red*.5);
@@ -197,6 +201,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
     float cz=mk.x==4.?gdt(${GORE_L('STONE')},pu,22.,wfp).b:gdt(${GORE_L('SLAG')},pu,34.,wfp).b;vec3 cb=vec3(.012,.010,.009)*(.5+1.2*cz);cb=mix(cb,vec3(.2,.19,.18),smoothstep(.6,.9,cz+pn.y*.5)*smoothstep(.7,1.,bn)*.6);
     alb=mix(alb,cb,ch*.95);rough=mix(rough,.9,ch);metal*=1.-ch;wCoat*=1.-ch;
     if(uGE>0.)wEm+=ghot(uGE*1.1)*smoothstep(.3,.12,cz)*step(.2,pn.x+pn.y)*ch;}}
+  if(ow.w>0.)wEm+=ow.rgb*ow.w*wBt*(wGl*wGl*(mk.z>.5?.0:.15+.85*smoothstep(.7,.2,dt.b))*.6+crk);
   if(b1>-wfp*.6){ // down inside: walk the eye's ray into the hole until it meets a wall
    bool two=k2>=0&&b2>-.02;float tau=0.,tq=0.,dq=0.,in_=smoothstep(-wfp*.6,wfp*.6,b1);wEm*=1.-in_;
    for(int i=0;i<WSTEP;i++){dq=wIn(S1,p1+r1*tau);if(two)dq=max(dq,wIn(S2,p2+r2*tau));if(dq<wfp*.12)break;tq=tau;tau+=max(dq*.9,wfp*.25);}
@@ -257,12 +262,13 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
    Nw=normalize(Nw+bum);
    if(gone){ // through into the hollow behind: dark, and what lies in there a little way off
     vec4 og=gt(ri,10);vec2 zq=gn((p.xy+r1.xy*(.02/max(r1.z,.2)))*1.9+e.z*9.,wfp*2.);float lump=smoothstep(-.25,.3,zq.x+zq.y*.6);
-    ca=il==4.?vec3(.004):og.rgb*(.25+.75*lump)*.5;cr=il==4.?.9:.22;cs=il==4.?0.:.6;cc=il==4.?0.:.8;cm=0.;Nw=normalize(mix(nO,Nw,.2)+s*zq.x*1.2+t.xyz*zq.y*1.2);df=1.;}
+    ca=il==4.?vec3(.004):og.rgb*(.25+.75*lump)*.5;if(ow.w>0.)wEm+=ow.rgb*wBt*(.35+1.5*lump);cr=il==4.?.9:.22;cs=il==4.?0.:.6;cc=il==4.?0.:.8;cm=0.;Nw=normalize(mix(nO,Nw,.2)+s*zq.x*1.2+t.xyz*zq.y*1.2);df=1.;}
    // roe: packed in the depth of it, each with a dark eye
    float rd=i5.x;if(rd>0.&&sub<0.&&!gone&&zz>To+i0.w&&df>.25){vec2 q=P/.0042+e.z*40.,id=floor(q),fr=fract(q)-.5;float h=gh(id),h2=gh(id+9.7);vec2 of=vec2(h-.5,h2-.5)*.3;float rr=.3+.1*h2,ds_=length(fr-of)/rr;
     if(ds_<1.&&h<rd*3.*smoothstep(.05,.3,gn(P*4.+e.z*3.,wfp*4.).x+df*.25)){vec2 w2=(fr-of)/rr;vec3 sn=vec3(w2,sqrt(1.-ds_*ds_));float eye=smoothstep(.42,.28,length(w2-vec2(h2-.5,h-.4)*.6));vec4 rq=gt(ri,6);ca=mix(rq.rgb*(.45+.7*sn.z),vec3(.006,.008,.010),eye*.92);cr=.14;cs=1.;cc=1.;Nw=normalize(mix(Nw,T1*sn.x+T2*sn.y+Nw*sn.z,.9));wEm+=rq.rgb*rq.w*(1.-eye)*(.3+.7*sn.z);}}
    if(i3.w==23.)wEm+=(vec3(1.7,.16,.012)+vec3(3.4,1.4,.2)*df)*smoothstep(.75,.15,hb)*(1.-.85*f.z);
    // light down there is never even: it drifts, and gathers in the deepest of it
+   if(ow.w>0.&&!gone)wEm+=ow.rgb*wBt*.42*smoothstep(.3,1.,df)*(.3+.7*hb)*(1.-.6*f.z);
    if(i3.r+i3.b>.001)wEm+=i3.rgb*df*df*(.35+.9*hb)*(1.-.6*f.z)*(.12+2.6*smoothstep(-.16,.24,gn(P*5.+uT*vec2(.011,-.017)+e.z*7.,wfp*5.).x+(df-.6)*.25));
    // what runs out films the walls, most where it gathers, and sets dark as it dries. In the low part it stands
    vec3 bl=gblood(P,wfp);float wt=f.y*(1.-.6*f.z),tr=smoothstep(-.1,.2,gn(vec2(P.y*14.+e.z,P.x*1.6),wfp*14.).x),fm=sat01(wt*(.06+.3*tr*smoothstep(.0,.5,df)+1.1*df*df*df+.75*smoothstep(.45,.9,dot(Nw,nO))))*i5.y;
@@ -273,6 +279,7 @@ const vec4 WSB[15]=vec4[15](vec4(.4,.3,.5,1.),vec4(.95,0.,.2,1.2),vec4(.8,0.,.1,
    float hwm=max(l.z,1e-4),open=hwm/sqrt(hwm*hwm+pz*pz*1.5),ai=mix(il<2.5?.36:.14,1.,open)*(gone?.3:1.);ca=pow(ca,vec3(1.+(il<2.5?.18:.45)*(1.-open)));
    {float ch=e.w;if(ch>0.&&cm<.5){ca=mix(ca,vec3(.013,.010,.009)*(.5+1.4*hb),ch*.9);cr=mix(cr,.88,ch);cs*=1.-ch;cc*=1.-ch;}}
    if(f.x>0.){float hv=cm>.5?.55+hb*.35:.08+.9*smoothstep(.06,.0,abs(gn(P*7.+e.z*5.,wfp*7.).x+(hb-.5)*.22));wEm+=ghot(f.x*1.25*hv+(df-.7)*.35*f.x*step(.5,cm));}
+   wEm+=ca*(1.-cm)*(gone?0.:mix(.05,.30,smoothstep(1.4,4.2,dist)))*(1.-.45*f.z)*(1.-e.w);
    vec3 nc=vec3(dot(Nw,s),dot(Nw,t.xyz),-dot(Nw,nO)),ps=pv+nc*.0007,Lb=uL*vR;
    wSh.x=mix(1.,wShade(S1,ps,vec3(dot(Lb,s),dot(Lb,t.xyz),-dot(Lb,nO))),in_);
    if(uPN>0){vec3 l2=normalize(uPL[0].xyz-vP)*vR;wSh.y=mix(1.,wShade(S1,ps,vec3(dot(l2,s),dot(l2,t.xyz),-dot(l2,nO))),in_);}

@@ -3584,8 +3584,15 @@ Bestiary.add('mourner', {
   nacre: 90,
 });
 Wounds.body('mourner', {
-  blood: 'water',
-  inside: 'drowned',
+  blood: 'sea',
+  inside: { is: 'drowned', own: [0.1, 0.78, 0.9, 0.6], beat: [0.8, 0.5, 0.02] },
+  lining: [0.4, 0.42, 0.46],
+  parts: [
+    { id: 'armL', bone: 8, hp: 90 },
+    { id: 'armR', bone: 12, hp: 90 },
+    // the tails of the pall
+    ...[32, 36, 40, 44, 48, 52, 57].map((bone, i) => ({ id: 'tail' + i, bone, hp: 22 })),
+  ],
   tough: 0.8,
   where: { bone: { [MB.ROOT]: 'glass' } },
 });
