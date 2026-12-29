@@ -133,10 +133,12 @@ const Governor = {
   // a page holds the game (App.loop, every turn of it): after half a second, four pictures on end and a wait, turn after turn, so that the page above stays alive: until
   // they come no faster than the four before (the clock is up), eight times at the most
   restT: 0,
+  restedT: -1e9,
   resting() {
     const t = this.clock();
     if (G.mode !== 'play' || G.cut || document.hidden || Probe.on || this.strong || this.blind || !this.free() || App.err || Perf.off.weigh || Perf.off.governor) return;
-    if (!this.restT) (this.restT = t), (this.restK = 0), (this.restMs = 1e9);
+    // (not at every page: every two minutes at the most, and not what was weighed a moment ago while he stood)
+    if (!this.restT) (this.restT = t), (this.restK = t - this.restedT < 12e4 || (this.known && !this.known.most && t - this.known.t < 6e4) ? 9 : 0), (this.restMs = 1e9);
     if (this.restK > 7 || t - this.restT < 500) return;
     const one = this.one || (this.one = new Uint8Array(4));
     for (let i = 0; i < 4; i++) R.render(G.focus || G.player.pos), gl.flush();
@@ -149,7 +151,7 @@ const Governor = {
     const was = this.restMs;
     if (this.restK++ && ms < was) (this.restMs = ms), (this.restMost = sent > ms * 4 * 0.6);
     if (ms > 45) this.restK = 9; // a card as slow as that is not held up any longer
-    else if (this.restK > 7 || (this.restK > 2 && ms > was * 0.96)) (this.restK = 9), this.weighed(this.restMs, 'a page was open', this.restMost);
+    else if (this.restK > 7 || (this.restK > 2 && ms > was * 0.96)) (this.restK = 9), (this.restedT = t), this.weighed(this.restMs, 'a page was open', this.restMost);
   },
   // he stands, nothing is about, and it is not known or was known long ago: so many pictures more for this turn (App.frame)
   sw: null,
@@ -168,6 +170,7 @@ const Governor = {
       look = (c.yaw || 0) + 7 * (c.pitch || 0), // (the eye stands as well: a picture that turns shows every one that is missing)
       quiet = !this.fight && !G.combat && t - this.fightT > 8000 && p && !p.dead && p.state === 'move' && !(p.sp > 0.15) && Input.L.id == null && Input.R.id == null && abs(look - this.look) < 0.002;
     this.look = look;
+    this.quiet = quiet; // (App.doubt: a moment in which a blink is not seen either)
     if (this.blind || Perf.off.weigh) return false;
     this.stillT = quiet ? this.stillT || t : 0;
     if (!w) {
@@ -389,6 +392,7 @@ const Governor = {
     this.restT = 0;
     if (!this.watching() || gap > 0.4) {
       this.sw = null;
+      this.quiet = undefined; // (nothing is known about whether he stands)
       if (this.nap) (this.nap = null), this.shrink(1);
       else if (this.n) this.fresh(1.5);
       if (gap > 0.4) Diary.note(Layer.top || App.paused ? 'a page was open' : `nothing for ${gap.toFixed(1)} s`);
@@ -432,6 +436,9 @@ const Governor = {
       drag = this.mine > this.n * 0.5 && work > P * 0.85,
       t = this.clock(),
       trying = t - this.triedT < 15e3;
+    // (all turns alike and long, at rest: it may be the screen that has become slower, Low Power Mode or warmth. That is asked within seconds, and until it has been,
+    // nothing is given up and no card woken for it)
+    if (full && !this.fight && App.unsure(t)) return void (this.n = this.sec = this.late = this.mine = this.works.length = 0);
     this.tight = full ? this.tight + (late > 0.45 ? 1.5 : 1) : max(0, this.tight - 1);
     this.drag = drag ? this.drag + 1 : 0;
     if (full || late > 0.12) this.calm = 0;
@@ -455,7 +462,6 @@ const Governor = {
   cost: s => (R.scale ? 0.45 + 0.55 * s.px : 0.36 + 0.64 * s.px) * (s.eco ? 0.94 : 1), // (drawn into a part, a little more stays as it was: haze, mirror, shadows, what is as large as the shown picture)
   down(why, trying, card) {
     this.tight = 0;
-    // perhaps it only sleeps
     const t = this.clock();
     if (this.asks) this.woke(false);
     if (this.at + 1 >= this.list.length) return void this.short();
@@ -481,8 +487,10 @@ const Governor = {
     if (w.px > 1) this.less = min(this.less || 9, L[i].px); // (in a fight nothing is made anew: it is stepped down like anything else, and given up when it is over)
     if (trying) (this.fails = min(4, this.fails + 1)), (this.failT = this.clock());
     if (trying && this.said && ++this.lies > 1) (this.blind = true), Diary.note('what was weighed is not believed any more');
-    // it came late where there was said to be room: what was known does not hold any more (another place, a warmer phone), and is weighed again
-    if (this.duty(w, this.fight ? this.F : 1) && this.duty(w, this.fight ? this.F : 1) < 0.85) (this.known = null), (this.due = true);
+    // It came late where there was said to be room. In a fight, this one costs more than fights were thought to; at rest what was known does not hold any more
+    // (another place, a warmer phone), and is weighed again
+    const d = this.duty(w, this.fight ? this.F : 1);
+    if (d && d < 0.85) this.fight ? (this.F = min(2.5, this.F * 1.15)) : ((this.known = null), (this.due = true));
     // it was held for long and then no more: that is warmth, and does not pass in seconds
     this.warm = !trying && this.held > 40 ? 20 : 0;
     if (this.x && !this.fight) {

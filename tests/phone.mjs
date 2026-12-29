@@ -102,6 +102,11 @@ for (const o of family) {
   check(end.every(x => x[1] >= 58 && x[2] > 0.89), 'after low power mode in a fight: ' + JSON.stringify(end[19]), r);
   check(r.fight.naps + r.fight.hushes === 0, 'low power mode in a fight: something was tried', r);
 }
+// ── 4b. Low Power Mode while he walks, no foe about: an even thirty with every point within ten seconds, no card woken for it (that is seen), sixty again afterwards
+{
+  const r = phone({ need: 11, pipe: 2, spikes: 0, story: [{ lpm: [40, 120] }], secs: 200 }), mid = r.perSec.slice(55, 115), end = r.perSec.slice(-30);
+  check(mid.every(x => x[1] >= 20 && x[2] > 0.89) && mid.filter(x => x[1] < 29).length <= 2 && end.every(x => x[1] >= 58) && r.rest.naps === 0 && (r.blinks || 0) <= 2, 'low power mode on a walk: ' + JSON.stringify([mid.filter(x => x[1] < 29).length, r.rest.naps, r.blinks, end[29]]), r);
+}
 // ── 5. Where nothing may be under way beside the picture that is begun (pipe 0), points cannot help: nothing is made worse there, and nothing tried in a fight
 {
   const r = phone({ need: 8, pipe: 0, clock: 'eager', story: DAY });
