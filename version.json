@@ -1,14 +1,27 @@
 {
  "name": "Hadal",
- "version": "0.12",
- "date": "28 December 2026",
+ "version": "0.13",
+ "date": "29 December 2026",
  "memo": [],
- "build": 17,
- "hash": "61f4f2f542",
+ "build": 18,
+ "hash": "41f948f280",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.12",
+   "date": "28 December 2026",
+   "memo": [
+    "Light. No part of the land drowns in black any more: shade has colour, lamps reach farther, haze lies in layers, and every region has its own mood.",
+    "Half the download: a new phone fetches about 65 MB instead of 120, and can play after a quarter of that. This update is a large one for that reason; the next ones are small again.",
+    "Some places have not made up their mind. They shimmer between two or three things, and whatever your lantern touches first, they become for good: a bridge or something with teeth, a stair or a chest. Cover your lantern to pass without deciding.",
+    "He wakes under the hanging sea: a new beginning. Every keeper has an entrance and an end you can see now.",
+    "The high places of new lands have rooms on top and hollows beneath.",
+    "New to meet: the Wether, who means no harm and knows where things lie. Every landscape has inhabitants of its own.",
+    "The camera keeps his feet and his foe in the picture, and leans in on a heavy blow."
+   ]
+  },
   {
    "version": "0.11",
    "date": "28 December 2026",
@@ -187,21 +200,21 @@
    ]
   }
  ],
- "size": 52262763,
- "wire": 48010874,
- "list": "c7b7e325782a57ab42ab310143230aa919ccbdc9f736431208d62f5676261809",
+ "size": 52425899,
+ "wire": 48066897,
+ "list": "f53973e99ae9449572130b0f0be4f6f168dfdf392988181b37b3975ff371f0ed",
  "whole": [
-  149358186,
-  "15a61cf12e3e8165ab518a3a7d20099cf6dc7500ac2003a903f500347e664938",
-  109054162
+  149872347,
+  "8c836a7cde7dd19b973c6aa6dd95e5585577801b569f83fe14843f4464d6ed2a",
+  109300443
  ],
  "details": [
-  "Light. No part of the land drowns in black any more: shade has colour, lamps reach farther, haze lies in layers, and every region has its own mood.",
-  "Half the download: a new phone fetches about 65 MB instead of 120, and can play after a quarter of that. This update is a large one for that reason; the next ones are small again.",
-  "Some places have not made up their mind. They shimmer between two or three things, and whatever your lantern touches first, they become for good: a bridge or something with teeth, a stair or a chest. Cover your lantern to pass without deciding.",
-  "He wakes under the hanging sea: a new beginning. Every keeper has an entrance and an end you can see now.",
-  "The high places of new lands have rooms on top and hollows beneath.",
-  "New to meet: the Wether, who means no harm and knows where things lie. Every landscape has inhabitants of its own.",
-  "The camera keeps his feet and his foe in the picture, and leans in on a heavy blow."
+  "Fights run lighter, with the same picture. In a long fight the game now gives your phone's graphics chip about a quarter fewer drawing commands and less than half the data.",
+  "A wound is carved over several pictures. It no longer holds up the one in which the blow lands.",
+  "The bars of life and stamina are drawn with the picture and no longer disturb the page above it.",
+  "Sounds are prepared beside the game instead of in the middle of a blow.",
+  "The open country is drawn with about a third fewer triangles while you walk.",
+  "If a phone falls behind in a fight, the pace holds and the picture softens a little for that moment. Afterwards it comes back at once.",
+  "New to find: machines that work together, locks that are small puzzles, vaults and chests. The anchor can be laid down and called back."
  ]
 }
