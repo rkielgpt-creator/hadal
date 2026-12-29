@@ -59,7 +59,7 @@ export function phone(o = {}) {
     Opt: { get: k => ({ hold, fps })[k] }, Bus: { on: (k, f) => void (subs[k] ||= []).push(f), emit: (k, e) => (subs[k] || []).forEach(f => f(e)) },
     Snd: { live: { size: 12 }, update() {} }, Mesh: { tris: 140e3 }, Update: { version: 'model', name: 'on a made-up phone' }, FX: {}, UI: {}, Save: {}, Input: { L: { id: null }, R: { id: null } },
     // Safari: the card has no clock of its own, a fence stands behind the last call of a picture and may be asked
-    gl: { getExtension: () => null, fenceSync: () => cur, flush() {}, deleteSync() {}, getSyncParameter: s => (asks++, now >= s.done ? 7 : 0), SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 7, bindFramebuffer() {}, readPixels: () => wait() },
+    gl: { getExtension: () => null, fenceSync: () => cur, flush() {}, deleteSync() {}, getSyncParameter: s => (asks++, (now += now >= s.done ? 0.2 : 1), (mainFree = Math.max(mainFree, now)), now >= s.done ? 7 : 0) /* to ask is to wait for the other process: longer while it is busy */, SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 7, bindFramebuffer() {}, readPixels: () => wait() },
   };
   vm.createContext(ctx);
   const src = ['governor', 'main', 'diary'].map(f => fs.readFileSync(path.join(dir, 'src/sys', f + '.js'), 'utf8')).join('\n');
@@ -218,6 +218,7 @@ export function phone(o = {}) {
     App.loop(t + (R01() - 0.5) * 0.6);
     shownEvery = App.every;
     if (App.hush > h) (W.fight || s - tail < 3.5 ? sum.fight : sum.rest).hushes++;
+    if (App.hush > h && !W.still && !W.page) sum.blinks = (sum.blinks || 0) + 1; // blinks he could see: the sea stood still while he moved
     hushed = App.hush ? 3 : hushed - 1;
   }
   sum.asks = asks;

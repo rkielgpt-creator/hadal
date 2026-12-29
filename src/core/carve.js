@@ -862,14 +862,21 @@ const Carve = {
       h.k2 = max(3, k2);
       gl.bindVertexArray(h.cut2);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, h.cutB2);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (h.k2 + (o ? d.k4 : 0)) * w, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (h.k2 + (o ? d.k4 + (d.k5 || 0) : 0)) * w, gl.DYNAMIC_DRAW);
       gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, b, 0, h.k2);
       if (o) {
         // (what is known of untouched stretches is known of the coarse list: the far one, a few thousand corners, is gone through whole)
         const [e, k4] = this.left(d.ix2.subarray(o, o + d.k4), d.k4, gone, this.all_ || (this.all_ = new Uint8Array(4096).fill(1)));
         h.k4 = max(3, k4);
         gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, h.k2 * w, e, 0, h.k4);
-      }
+        // …and behind that the last of all, a dozen pixels tall: a whole body is that in the mirror, and one that has lost a hand is no more there
+        h.k5 = 0;
+        if (d.k5) {
+          const [g, k5] = this.left(d.ix2.subarray(o + d.k4, o + d.k4 + d.k5), d.k5, gone, this.all_);
+          h.k5 = max(3, k5);
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, (h.k2 + h.k4) * w, g, 0, h.k5);
+        }
+      } else h.k4 = h.k5 = 0; // (the level was raised since: the list no longer holds them)
     }
     gl.bindVertexArray(null);
   },

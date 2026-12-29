@@ -635,15 +635,24 @@ Object.assign(World, {
     if (this.realm.v === 2) {
       // open country: the next piece of it is decided when he comes within sight of its border
       // …and from a height he sees farther
+      // …and if the plan for it is not ready when he is near, it goes before all other work; only at the border itself does a picture wait for it (it takes 30 ms)
       let c = this.realm.dawn(p[0], p[2], 22);
-      if (c >= 0) return void this.realm.light(c, this.hurt()); // there is no time left
-      if (this.planning) return;
+      if (c >= 0 && this.realm.dawn(p[0], p[2], 8) >= 0) return void this.realm.light(c, this.hurt()); // there is no time left
+      if (this.planning) {
+        const i = c < 0 ? -1 : Work.q.findIndex(j => j.g === this.plan_);
+        if (i >= 0 && Work.q[i].order) {
+          const j = Work.q.splice(i, 1)[0];
+          j.order = 0;
+          Work.put(j);
+        }
+        return;
+      }
       c = this.realm.dawn(p[0], p[2], 54);
       if (c < 0 && this.aloft(p) > 0) c = this.realm.dawn(p[0], p[2], 54 + 130 * this.aloft(p));
       if (c < 0) c = Clime.beckon(p); // …and the great sights from farther still
       if (c < 0) return;
       // a plan takes ten milliseconds and more: a little of it at a time, so that no picture has to wait
-      const mine = (this.planning = Work.add(this.realm.lighten(c, this.hurt()), 1).then(() => 0, e => console.warn('the country ahead: ' + ((e && e.message) || e))).then(() => this.planning === mine && (this.planning = null)));
+      const mine = (this.planning = Work.add((this.plan_ = this.realm.lighten(c, this.hurt())), 1).then(() => 0, e => console.warn('the country ahead: ' + ((e && e.message) || e))).then(() => this.planning === mine && (this.planning = null)));
       return;
     }
     let visible = false;
