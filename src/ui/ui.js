@@ -69,7 +69,7 @@ const UI = {
 <div class="cb t"></div><div class="cb b"></div>
 <div class="lay" id="forks"></div><div class="lay" id="msgs"><button id="use" class="off"></button><div id="place" class="off"></div><div id="name" class="off"></div><div id="ban" class="off"></div><div id="big" class="off"></div><div id="kept" class="off">Written down</div></div>
 <button id="skip" class="off">Skip</button><button id="cz" class="off" aria-label="Chart">${ico('chart')}</button><button id="pz" class="off" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
-${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="hint" class="off"></div><div id="over"><div id="notes" aria-live="polite"></div><div id="say" class="sub off" aria-live="polite" aria-atomic="true"><p></p></div></div></div></div>`,
+${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="hint" class="off"></div><div id="over"><div id="notes" aria-live="polite"></div><div id="say" class="sub off" aria-live="polite" aria-atomic="true"><p></p></div></div></div></div><div id="glow" aria-hidden="true"></div>`,
     );
     this.el = {};
     for (const e of document.querySelectorAll('#stage [id]')) this.el[e.id] = e;

@@ -95,7 +95,7 @@ async function RUN(N) {
     R.render(G.focus || p.pos);
   };
   for (let i = 0; i < 60; i++) await turn(i);
-  const mo = new MutationObserver(l => { for (const m of l) { if (m.target.parentElement && m.target.parentElement.id === 'plates') { moved++; continue; } dom++; const t = m.target.nodeType === 1 ? m.target : m.target.parentElement, k = (t.id ? '#' + t.id : (t.parentElement.id || t.parentElement.className) + '>' + t.nodeName + '.' + (t.getAttribute('class') || '')) + ' ' + (m.attributeName || m.type); who[k] = (who[k] || 0) + 1; } });
+  const mo = new MutationObserver(l => { for (const m of l) { if (m.target.parentElement && /^(plates|glow)$/.test(m.target.parentElement.id)) { moved++; continue; } dom++; const t = m.target.nodeType === 1 ? m.target : m.target.parentElement, k = (t.id ? '#' + t.id : (t.parentElement.id || t.parentElement.className) + '>' + t.nodeName + '.' + (t.getAttribute('class') || '')) + ' ' + (m.attributeName || m.type); who[k] = (who[k] || 0) + 1; } });
   mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   for (let i = 60; i < N + 60; i++) { await turn(i); most = Math.max(most, dom - was); was = dom; }
   await next();

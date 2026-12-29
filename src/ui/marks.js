@@ -7,7 +7,7 @@
 //   Marks.stale = 1      the page has moved: ask it again where things lie, once, at the next picture
 class Plate {
   // paint(c, p): draws p.s into c, in points, from the middle or from the corner, as it likes
-  constructor(paint) {
+  constructor(paint, over) {
     this.el = document.createElement('canvas');
     this.c = this.el.getContext('2d');
     this.paint = paint;
@@ -16,7 +16,7 @@ class Plate {
     this.w = this.h = this.x = this.y = 0;
     this.on = false;
     this.el.style.visibility = 'hidden';
-    $('#plates').appendChild(this.el);
+    $(over ? '#glow' : '#plates').appendChild(this.el);
   }
   size(w, h) {
     w = Math.ceil(w);
@@ -276,11 +276,13 @@ const Marks = {
       })),
       press: this.press.map((b, i) => new Plate(c => {
         const r = this.press[i].r;
-        c.fillStyle = '#f3ad58';
         c.beginPath();
-        c.arc(r + 2, r + 2, r + 0.3, 0, TAU);
+        c.arc(r + 2, r + 2, r - 0.5, 0, TAU);
+        c.fillStyle = '#f3ad586b';
+        c.strokeStyle = '#f3ad58';
         c.fill();
-      })),
+        c.stroke();
+      }, 1)),
     };
     for (const p of [...this.P.foe]) p.size(90, 24);
     for (const p of this.P.eye) p.size(56, 40);
@@ -405,7 +407,7 @@ const Marks = {
       d = this.dpr,
       see = Input.touch && UI.live ? Opt.get('btnSee') : 0,
       fine = (v, w) => round(v * w * d) / (w * d); // to a point of the screen
-    for (let i = 0; i < this.press.length; i++) P.press[i].put(this.press[i].k * see * 0.95);
+    for (let i = 0; i < this.press.length; i++) P.press[i].put(this.press[i].k * see);
     for (let i = 0; i < 2; i++) {
       const o = Input.sticks[i],
         S = o.S;
