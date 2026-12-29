@@ -1,5 +1,15 @@
 # Hadal
 
+## 0.13 (29 December 2026)
+
+- Fights run lighter, with the same picture. In a long fight the game now gives your phone's graphics chip about a quarter fewer drawing commands and less than half the data.
+- A wound is carved over several pictures. It no longer holds up the one in which the blow lands.
+- The bars of life and stamina are drawn with the picture and no longer disturb the page above it.
+- Sounds are prepared beside the game instead of in the middle of a blow.
+- The open country is drawn with about a third fewer triangles while you walk.
+- If a phone falls behind in a fight, the pace holds and the picture softens a little for that moment. Afterwards it comes back at once.
+- New to find: machines that work together, locks that are small puzzles, vaults and chests. The anchor can be laid down and called back.
+
 ## 0.12 (28 December 2026)
 
 - Light. No part of the land drowns in black any more: shade has colour, lamps reach farther, haze lies in layers, and every region has its own mood.
