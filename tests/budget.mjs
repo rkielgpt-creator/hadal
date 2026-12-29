@@ -55,7 +55,7 @@ for (const s of scenes) (byRegion[s.split(':')[0]] ||= []).push(s.split(':')[1])
 const play = async (region, kinds) => {
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   page.on('pageerror', e => (bad++, console.error(region, 'page error:', e.message)));
-  page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
+  page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
   const cdp = prof || heap ? await page.context().newCDPSession(page) : null;
   let timed = 0;
   await page.exposeFunction('clockMine', async () => {

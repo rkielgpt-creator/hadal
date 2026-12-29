@@ -39,7 +39,7 @@ for (const region of want) {
     const browser = wk ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME, args });
     const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !desk, isMobile: !wk && !desk, deviceScaleFactor: 3 });
     page.on('pageerror', e => (bad++, console.error(region, 'page error:', e.message)));
-    page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
+    page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
     await page.addInitScript(d => {
       // sound throws dice of its own, so that the fight is the same whatever is done to the sound
       window.RNG = [351, 351];

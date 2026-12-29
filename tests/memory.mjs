@@ -26,7 +26,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
 let bad = 0;
 page.on('pageerror', e => (bad++, console.error('page error:', (e.stack || e.message).slice(0, 600))));
-page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(m.text().slice(0, 400))));
+page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text()) && (bad++, console.error(m.text().slice(0, 400))));
 await page.addInitScript(COUNT);
 await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
 const rows = {}, limits = JSON.parse(fs.readFileSync(path.join(base, 'tests/budget.json'), 'utf8')).memory, F = x => (x < 10 ? x.toFixed(1) : x.toFixed(0)).padStart(8);
