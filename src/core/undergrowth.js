@@ -212,8 +212,7 @@ const Undergrowth = {
   leave() {
     this.sites.clear();
     this.going.length = this.view.site.length = 0;
-    if (this.tex) this.tex.free();
-    this.tex = this.id = null;
+    this.id = null; // (its texture stays: half a megabyte that need not be sent again)
     this.list = [];
     this.all = [];
     this.near = this.far = 0;
@@ -238,12 +237,13 @@ const Undergrowth = {
     return i;
   },
   // ───── the bundles of what stands here as a texture, one row for every form of every kind, and how the kinds look as a table
+  // Working one kind out takes a millisecond or two: one a picture, and until its turn has come none of it is drawn. It is asked for as its tile arrives, long before the front
+  // of that lets anything sprout
   make() {
     const row = UG.wide * 4,
       looks = (this.looks = this.looks || new Float32Array(UG.kinds * UG.looks * 4));
     if (!this.tex) {
-      this.tex = texture({ w: UG.wide, h: UG.kinds * UG.forms, ifmt: gl.RGBA32F, fmt: gl.RGBA, type: gl.FLOAT, data: new Float32Array(row * UG.kinds * UG.forms), filter: gl.NEAREST });
-      this.list.forEach((o, i) => this.stale.add(i));
+      this.tex = texture({ w: UG.wide, h: UG.kinds * UG.forms, ifmt: gl.RGBA32F, fmt: gl.RGBA, type: gl.FLOAT, filter: gl.NEAREST });
     }
     for (const i of this.stale) {
       const o = this.list[i], P = PLANTS[o.kind], a = new Float32Array(row * UG.forms);
@@ -272,8 +272,10 @@ const Undergrowth = {
       gl.activeTexture(gl.TEXTURE15);
       gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i * UG.forms, UG.wide, UG.forms, gl.RGBA, gl.FLOAT, a);
+      this.stale.delete(i);
+      this.dirty = true;
+      break;
     }
-    this.stale.clear();
   },
   buffers() {
     const mk = ([S, K]) => {
@@ -574,7 +576,9 @@ const Undergrowth = {
           if (turning) this.again = min(this.again, s.when[o] + 0.25);
           if (k <= 0) continue;
           for (let a = s.cells[o * 5 + 3], e = a + k; a < e; a++) {
-            const cut = sign || (holes && airy[(s.bytes[a * UG.bytes + 14] / 3) | 0]),
+            const seat = (s.bytes[a * UG.bytes + 14] / 3) | 0;
+            if (this.stale.has(seat)) continue; // not worked out yet
+            const cut = sign || (holes && airy[seat]),
               T = cut ? X : W;
             let w = (cut ? c++ : n++) * Z,
               r = a * Z;
