@@ -78,7 +78,7 @@ server.close();
 rows.sort((a, b) => scenes.indexOf(a.scene) - scenes.indexOf(b.scene));
 const f1 = v => (v < 10 ? v.toFixed(1) : v.toFixed(0)), two = (a, k = 1) => f1(a[0] / k) + '/' + f1(a[1] / k);
 const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draws', r => two(r.mainD)], ['mirror k', r => two(r.refl, 1000)], ['draws', r => two(r.reflD)], ['shadow k', r => two(r.shadow, 1000)], ['calls', r => two(r.calls)], ['asks', r => two(r.asks)],
-  ['up KB', r => two(r.up, 1024)], ['touched', r => two(r.touched, 1024)], ['passes', r => two(r.passes)], ['moved MB', r => two(r.moved, 1e6)], ['dom', r => two(r.dom)], ['script ms', r => r.js.map(v => v.toFixed(1)).join('/')], ['upd+draw', r => r.parts.map(v => v.toFixed(1)).join('+')], ['made KB', r => (r.made < 0 ? '?' : f1(r.made / 1024))]];
+  ['up KB', r => two(r.up, 1024)], ['land k', r => two(r['land tris'], 1e3)], ['draws', r => two(r['land draws'])], ['calls', r => two(r['land calls'])], ['KB', r => two(r['land sent'], 1024)], ['touched', r => two(r.touched, 1024)], ['passes', r => two(r.passes)], ['moved MB', r => two(r.moved, 1e6)], ['dom', r => two(r.dom)], ['script ms', r => r.js.map(v => v.toFixed(1)).join('/')], ['upd+draw', r => r.parts.map(v => v.toFixed(1)).join('+')], ['made KB', r => (r.made < 0 ? '?' : f1(r.made / 1024))]];
 const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL.map((_, i) => Math.max(...T.map(r => r[i].length)));
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
@@ -289,7 +289,7 @@ async function BUDGET(o) {
     let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
     let this_ = {}, peak = [0, {}];
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
-    const W = { calls: {}, asks: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
+    const W = { calls: {}, asks: {}, sent: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
@@ -319,13 +319,20 @@ async function BUDGET(o) {
         else if (k === 'clearBufferfv' && open && !open.drawn && !P.isEnabled.call(gl, gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
         else if (k === 'invalidateFramebuffer' && open) { const dep = a[1].includes(gl.DEPTH_ATTACHMENT), col = a[1].some(x => x !== gl.DEPTH_ATTACHMENT); if (open.drawn) { if (dep) open.keepD = 0; if (col) open.keepC = 0; } else { if (dep) open.loadD = 0; if (col) open.loadC = 0; } }
         else if (k === 'bindBuffer') bound[a[0]] = a[1];
-        else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; } }
-        else if (k === 'bufferSubData') { sent += a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
-        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('touched', b, line()); }
-        else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; }
-        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; }
+        else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; blame('sent', b, line()); } }
+        else if (k === 'bufferSubData') { const w = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += w; blame('sent', w, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
+        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('sent', b, line()); blame('touched', b, line()); }
+        else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; blame('sent', b, line()); }
+        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; blame('sent', b, line()); }
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
+    }
+    // what of it is the land's: ground, props, plants, swarms, the far country, the sea's light on them
+    const L = { calls: 0, sent: 0, draws: 0, tris: 0 }, undo = [];
+    for (const [x, ...l] of [[R, 'drawGround', 'stepSea', 'stepGround'], [Undergrowth, 'draw'], [Skyline, 'draw'], [Swarm.prototype, 'fill', 'draw']]) for (const k of l) if (x[k]) {
+      const f = x[k];
+      undo.push(() => (x[k] = f));
+      x[k] = function (...a) { if (L.in) return f.apply(this, a); Program.flush && Program.flush(); const c = calls, s = sent, d = Mesh.calls, t = Mesh.tris; L.in = 1; try { return f.apply(this, a); } finally { L.in = 0; L.calls += calls - c; L.sent += sent - s; L.draws += Mesh.calls - d; L.tris += Mesh.tris - t; } };
     }
     const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
     if (many) caps.multi.multiDrawElementsWEBGL = () => { calls++; if (o.who) blame('calls', 1, 'multiDraw ' + line()); if (open) open.drawn ||= Program.cur.name; combo('drawElements'); };
@@ -345,8 +352,16 @@ async function BUDGET(o) {
       Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass && !by) own(v - T, line()); T = v; } });
       R.tally = function (k, f) { const was = pass; pass = k; rt.call(this, k, f); pass = was; };
       W['draws in the main view, by mesh'] = {};
-      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; if (pass === 'main') blame('draws in the main view, by mesh', 1, names.get(this) || (this.patch ? 'ground' : 'other')); own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
-      M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; own(T - t, 'ground, in squares'); };
+      // by program, and in what state the land is that they belong to (docs/RENDER.md)
+      W['draws of the main view'] = {}; W['thousand triangles by program'] = {};
+      let bs = '';
+      const bo = R.born, dg = R.drawGround;
+      R.born = function (p, b) { bs = !b ? '' : b.out ? ' going' : b.cap < 1 ? ' a sketch' : b.gold ? ' coming, new' : ' coming, back'; return bo.call(this, p, b); };
+      R.drawGround = function (...a) { try { return dg.apply(this, a); } finally { bs = ''; } };
+      undo.push(() => { R.born = bo; R.drawGround = dg; });
+      const prog = n => { if (pass === 'main') { blame('draws of the main view', 1, Program.cur.name + bs); blame('thousand triangles by program', n / 1e3, Program.cur.name + bs); } };
+      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; if (pass === 'main') blame('draws in the main view, by mesh', 1, names.get(this) || (this.patch ? 'ground' : 'other')); prog(T - t); own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
+      M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; if (T > t) prog(T - t); own(T - t, 'ground, in squares'); };
     }
     for (let i = 0; i < Math.min(N, 300); i++) {
       hands();
@@ -358,10 +373,12 @@ async function BUDGET(o) {
       this_ = {};
       add('main', R.cost.main[0]); add('mainD', R.cost.main[1]); add('refl', R.cost.refl[0]); add('reflD', R.cost.refl[1]); add('shadow', R.cost.shadow[0]);
       add('calls', calls); add('asks', asks); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
+      for (const k of ['calls', 'sent', 'draws', 'tris']) add('land ' + k, L[k]), (L[k] = 0);
       if (o.who) blame('how far the levels are drawn in (R.thrift; 100: not at all)', R.thrift * 100, 'on average');
       calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
+    for (const f of undo.reverse()) f();
     M.draw = md; M.squares = ms; R.tally = rt;
     if (many) caps.multi.multiDrawElementsWEBGL = many;
     for (const k in was) was[k] ? (gl[k] = was[k]) : delete gl[k];
