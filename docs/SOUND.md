@@ -78,6 +78,8 @@ Its swings need nothing either: the plain `swing` of a move becomes `eelSwing` i
 
 **What it costs a phone:** the echo most of all, then every filter, and a filter or a side (panner) that is being turned far more than one that stands still. So a phone mixes 32,000 times a second (in Chromium), works the echo out for one ear and spreads it over both, and gives none to what is fainter than −40 or goes on and on. When you add to `src/audio/audio.js`: a filter for a whole group stands beside its way until it is wanted (`aside`, `pass`), and one that follows something gets `Snd.coarse(filter, side)`.
 
+**What it may take from a picture:** nothing that can be heard. Opening a take, finding its loudest moment, the overtones and the echoes of a place are worked out in the threads of `src/audio/opus.js`; what comes back is copied a little in every picture (`Snd.pours`). The echoes of all rooms of a region are made while it is dark (`Snd.echoes`), for a browser needs up to 22 ms to take one in. The nodes a sound goes through are used again (`Snd.chain`), so never keep `q.g` of a sound that has ended. `node tests/sound_cost.mjs` measures a fight: ms of a picture, nodes made, and (`--heard`, `--against`) whether two hundred sounds still mix as they did, sample by sample.
+
 A name that does not exist is silent for the player and a warning in the console of `dev.html`.
 
 ## Listening without ears
