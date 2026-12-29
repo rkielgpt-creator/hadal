@@ -207,6 +207,19 @@ const Handbook = Registry('handbook page');
         'Look closely before you choose. Not everybody who waits for you is a friend, and not every chest is a chest.',
       ],
     },
+    locks: {
+      name: 'Gates and what opens them',
+      needs: () => Locks.n > 0 || !!G.did.lock,
+      text: [
+        'Some gates have small lamps over them. From each lamp a chain leads to something you can work. When that’s done, light runs along the chain and its lamp goes on. When all the lamps are lit, the gate goes up.',
+        'A winch: turn it with {use}, or let your anchor bite it from a distance. It runs back by itself, so hurry.',
+        'A round plate in the ground wants a weight. You can stand on it, or leave your anchor there and walk on without it. {atk}, {heavy} or {cast} calls it back to your hand, through anybody who’s in the way.',
+        'A bowl on three legs wants fire. Light it with {use}, or raise your lantern near it. If there’s more than one, they burn out after a while.',
+        'A pale bud opens only in the dark. Cover your lantern, wait beside it, and don’t uncover it until you’re well away.',
+        'A row of bells plays a few notes by itself. Strike the same bells in the same order. A rope with a board beside it wants as many pulls as there are notches on the board, and then a moment’s peace.',
+        'Once you’ve been through a gate or opened what’s behind it, it stays open.',
+      ],
+    },
     beacon: {
       name: 'Beacons',
       text: [

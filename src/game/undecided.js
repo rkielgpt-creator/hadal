@@ -121,6 +121,7 @@ class Unsure {
       const want = i === here ? lerp(0.34, 0.66, this.sure) + 0.14 * near + e : i === this.other ? lerp(0.3, -0.25, this.sure) - e : -0.3;
       T.now = damp(T.now === undefined ? -0.3 : T.now, want, 4.5, dt);
       T.cap(T.now);
+      for (const s of T.statics) s.far = T.now < -0.22 ? 1e-3 : undefined; // what nobody sees is not drawn
     });
     const S = Undecided.defs[this.L[here]];
     if ((this.say -= dt) < 0 && d < 17 && !G.combat) {
