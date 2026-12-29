@@ -1,4 +1,4 @@
-// node tests/fight_bench.mjs [shoal open kelp parish vents] [--webkit] [--secs 2] [--parts blood,shadows] [--tier 1] [--px 40000] [--json shots/fb.json] [--full] [--root dir]
+// node tests/fight_bench.mjs [shoal open kelp parish vents] [--webkit] [--secs 2] [--parts blood,shadows] [--great abbess] [--tier 1] [--px 40000] [--json shots/fb.json] [--full] [--root dir]
 // The fight bench for all seats: the same staged fight in every region (open: the Shoal beyond its first level), five foes, one falling and one coming in every
 // bout, and in each bout one part of the game left out (src/sys/probe_bench.js has the list and does the work; this file only opens its address and listens).
 // What it says, a picture: script ms by part (average, 99th, most), calls, asks, KB sent and touched, passes, MB moved, draws, changes of the page, garbage
@@ -103,7 +103,7 @@ if (flag('far')) {
 
 const wk = flag('webkit'), real = flag('real'), full = flag('full');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
-const scenes = A.filter((a, i) => !a.startsWith('--') && /^(shoal|open|kelp|parish|vents)$/.test(a) && !/^--(secs|parts|tier|px|json|root|serve|page)$/.test(A[i - 1] || ''));
+const scenes = A.filter((a, i) => !a.startsWith('--') && /^(shoal|open|kelp|parish|vents)$/.test(a) && !/^--(secs|parts|tier|px|json|root|serve|page|great)$/.test(A[i - 1] || ''));
 if (!scenes.length) scenes.push('shoal', 'open', 'kelp', 'parish', 'vents');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 // the folder, and a place for the pages of results to be posted to
@@ -135,7 +135,7 @@ const server = http.createServer((q, r) => {
 const port = +opt('serve', 0) || 0;
 await new Promise(r => server.listen(flag('serve') && port ? port : 0, '127.0.0.1', r));
 const home = 'http://127.0.0.1:' + server.address().port;
-const address = (region, id, more = '') => `${home}/${opt('page', 'dev.html')}?bench=fight&region=${region}&seed=${opt('seed', 351)}&secs=${opt('secs', real ? 2 : wk ? 3 : 6)}${opt('parts', '') ? '&parts=' + opt('parts', '') : ''}${more}&report=${encodeURIComponent(`${home}/report/${id}`)}`;
+const address = (region, id, more = '') => `${home}/${opt('page', 'dev.html')}?bench=fight&region=${region}&seed=${opt('seed', 351)}&secs=${opt('secs', real ? 2 : wk ? 3 : 6)}${opt('parts', '') ? '&parts=' + opt('parts', '') : ''}${opt('great', '') ? '&great=' + opt('great', '') : ''}${more}&report=${encodeURIComponent(`${home}/report/${id}`)}`;
 const out = opt('json', ''), all = { when: new Date().toISOString(), browser: wk ? 'webkit' : 'chrome', runs: {} };
 if (out && fs.existsSync(out) && flag('add')) Object.assign(all.runs, JSON.parse(fs.readFileSync(out, 'utf8')).runs);
 function keep(id, j) {
@@ -192,7 +192,7 @@ const { chromium, webkit } = createRequire(wk ? '/tmp/wk/x.js' : import.meta.url
 const browser = wk ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
 let bad = 0;
 async function play(region) {
-  const id = `${region}-${wk ? 'webkit' : 'chrome'}`, t0 = Date.now();
+  const id = `${region}${opt('great', '') ? '+' + opt('great', '') : ''}-${wk ? 'webkit' : 'chrome'}`, t0 = Date.now();
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   const errs = [];
   page.on('pageerror', e => errs.push('page error: ' + e.message.slice(0, 300)));

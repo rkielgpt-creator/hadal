@@ -12,6 +12,7 @@
 //   &region=shoal|open|kelp|parish|vents  &seed=351  &secs=2 (a bout's length)  &parts=blood,shadows (only these; any name of Perf.off will do)  &tier=1
 //   &step=1   pictures in steps of a sixtieth, one after the other, not at the screen's pace: for machines without a card
 //   &dumb=1   nothing reaches the card but what makes things or answers (as tests/budget.mjs has it): the script alone is timed, everything is still counted
+//   &great=abbess   the strong one of the five is a keeper instead (any name of the Bestiary)
 //   &px=40000 a small picture
 //   &report=http://127.0.0.1:PORT/x   the page of results is posted there (this origin or this machine only), as { text, data }
 // Nothing is written: a descent of its own, as in Probe.run. docs/PERF.md, "The fight bench".
@@ -22,7 +23,7 @@ Object.assign(Probe, {
         return m ? decodeURIComponent(m[1]) : '';
       },
       n = (k, d) => (s(k) === '' || isNaN(+s(k)) ? d : +s(k));
-    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report') };
+    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report'), great: s('great') };
   })(),
   // who fights where (tests/budget.mjs has the same five), and where they stand before him
   FIGHTS: {
@@ -838,7 +839,8 @@ Object.assign(Probe, {
       key = e => e.stopImmediatePropagation(),
       ren = R.render;
     let F = null;
-    this.foes = this.FIGHTS[A.region] || this.FIGHTS.shoal;
+    this.foes = (this.FIGHTS[A.region] || this.FIGHTS.shoal).slice();
+    if (A.great) this.foes[max(0, this.foes.findIndex(id => id === 'hermit' || id === 'hollow'))] = A.great; // one of them a great one: a keeper by its name in the Bestiary
     const say = this.say;
     this.say = t => (t && t !== this.word && this.post('', t), say.call(this, t));
     this.whole = 99;
