@@ -31,7 +31,7 @@ const Governor = {
       L = [{ eco: 0, skip: 0, px: 1 }],
       turns = [],
       // a level that somebody chose is kept, and so is the one of a strong card: if that comes late, it is not for want of a card
-      far = this.fight && hold !== 2, // (whoever asked for the picture first keeps it in a fight too)
+      far = this.fight && hold !== 2 && this.phone(), // (whoever asked for the picture first keeps it in a fight too)
       small = !auto || (App.q > 1 && this.strong) ? [] : App.q ? (far ? this.FAR : hold === 2 ? [0.82] : [0.9, 0.82]) : [0.8, 0.62, 0.5],
       add = o => L.push({ ...L[L.length - 1], ...o }),
       px = L => L.forEach(px => add({ px }));
@@ -79,7 +79,7 @@ const Governor = {
   // The share of the points that is drawn. Where the renderer can draw into a part of its targets (R.scale), they are made once, as large as the top of the list (the level,
   // or what a phone with room draws beyond it), and a step only changes the part: nothing is made anew, no picture stumbles, and it may happen in any turn. Elsewhere the
   // targets themselves are made again. true: they were
-  free: () => !!R.scale && !!R.Q && !!R.Q.up,
+  free: () => !!R.scale,
   size(px) {
     const top = this.free() ? max(1, this.list[0].px) : px,
       anew = R.scaleMul !== top;
@@ -111,7 +111,7 @@ const Governor = {
     const L = this.list,
       least = (this.fight ? this.KEEN : 0.82) - 1e-6;
     let i = this.at;
-    if (this.known && this.known.most) return i; // (no more than so much: that says what fits, and asks for nothing)
+    if ((this.known && this.known.most) || !this.phone()) return i; // (no more than so much: that says what fits, and asks for nothing)
     // (where it stands it may fill a little more: what was weighed is right to a few parts in a hundred, and a picture that changes for that is worse)
     while (this.duty(L[i], k) > this.ROOM + (i === this.at ? 0.04 : 0) && i + 1 < L.length && L[i + 1].skip === L[i].skip && L[i + 1].px >= least) i++;
     return i;
@@ -205,6 +205,9 @@ const Governor = {
   // When it is over, all he had before is back at once: what a fight costs has gone with it.
   FAR: [0.9, 0.82, 0.72, 0.62, 0.55],
   KEEN: 0.72,
+  // All of that holds on a phone, where it was filmed. A tablet or a computer shows every point to an eye that sits before it: there a fight gives no more than a walk,
+  // nothing is given up for room, and the picture holds its level
+  phone: () => min(Stage.w, Stage.h) < 500,
   TAIL: 4000, // so long after the last foe what flies about still belongs to the fight
   fight: false,
   fightT: -1e9, // when a foe was last about
@@ -634,7 +637,7 @@ const Governor = {
         if (!gl.getParameter(x.GPU_DISJOINT_EXT)) this.heard(ms);
       }
     if (this.sync && this.clock() - this.syncT > this.period(this.now) * 500) this.ask();
-    if (++this.k % (this.late || this.tight || this.fight ? 15 : 30) || !this.watching() || this.sw) return 0;
+    if (++this.k % (this.late || this.tight ? 15 : 30) || !this.watching() || this.sw) return 0;
     if (!x) return 1;
     if (l.length > 3) return 0;
     const q = gl.createQuery();

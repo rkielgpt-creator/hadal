@@ -76,6 +76,11 @@ for (const o of family) {
   const b = phone({ need: 9, pipe: 2, spikes: 0, script: 9.5, story: still, secs: 200 });
   check(!b.the.Governor.known && b.rest.px === 1, 'script that fills the turn was taken for a slow card: ' + JSON.stringify(b.the.Governor.known), b);
 }
+// ── 1e. A large screen shows every point: there a fight gives no more than a walk does, and nothing is given up for room
+{
+  const r = phone({ need: 12.5, pipe: 2, story: DAY, setup: (the, ctx) => { ctx.Stage.w = 1512; ctx.Stage.h = 982; } });
+  check(r.fight.least >= 0.819 && r.rest.px === 1 && r.trace.every(x => !/third/.test(x[4])), 'a large screen gave up what a phone may: ' + r.trace.map(x => x.join(' ')).join('; '), r);
+}
 // ── 2. What it learned is there at the next start
 {
   const a = phone({ need: 13, pipe: 2, spikes: 0, story: MANY, secs: 640 }), b = phone({ need: 13, pipe: 2, spikes: 0, story: DAY, store: a.store });
