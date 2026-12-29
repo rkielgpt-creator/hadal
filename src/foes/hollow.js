@@ -1366,7 +1366,7 @@ class Hollow extends Walker {
       }
       this.tuck();
       this.cape.step(dt, G.time, gy);
-      if (this.inEye !== false) this.cape.upload();
+      this.cape.upload();
     }
   }
   // a cape thrown forward over the shoulder in a hard move is drawn back again
