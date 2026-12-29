@@ -85,6 +85,36 @@ function spillLook(s) {
     share: s.c2 ? (c2[3] === undefined ? 1 : c2[3]) : 0,
   });
 }
+// What is written anew in every picture goes into the smallest of a few buffers that holds it: a card may copy the whole of a buffer for the least that is written into it.
+// lay: tells the card what lies in it (its vertex array and the buffer are bound), n: how many numbers each of them holds
+class Feed {
+  constructor(sizes, lay) {
+    this.l = sizes.map(n => {
+      const vb = gl.createBuffer(),
+        vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, n * 4, gl.DYNAMIC_DRAW);
+      lay();
+      gl.bindVertexArray(null);
+      return { vb, vao, n };
+    });
+  }
+  // the first n numbers of a → what to bind for the draw
+  put(a, n) {
+    const q = this.l.find(q => q.n >= n) || this.l[this.l.length - 1];
+    gl.bindBuffer(gl.ARRAY_BUFFER, q.vb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, a, 0, min(n, q.n));
+    return q.vao;
+  }
+}
+const fours = each => () => {
+  for (let i = 0; i < 4; i++) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
+    if (each) gl.vertexAttribDivisor(i, 1);
+  }
+};
 const BEADS = 900,
   SPILL_DRAW = 1500; // pieces drawn: a thread between two beads is bent into up to three
 // The picture of the liquid. Every bead, thread and film adds to it: how much of it is here (1 in the middle of a drop, and where the sum falls under SPILL_EDGE
@@ -1437,17 +1467,7 @@ const Haze = {
           for (let c = 0; c < 3; c++) D[i++] = 255 * (soft(4, x, y, z, 11 + c) * 0.65 + soft(9, x, y, z, 17 + c) * 0.35);
         }
     this.nz = texture({ w: N, h: N, d: N, target: gl.TEXTURE_3D, ifmt: gl.RGBA8, fmt: gl.RGBA, type: gl.UNSIGNED_BYTE, data: D, wrap: gl.REPEAT });
-    this.vb = gl.createBuffer();
-    this.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferData(gl.ARRAY_BUFFER, this.b.byteLength, gl.DYNAMIC_DRAW);
-    for (let i = 0; i < 4; i++) {
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
-      gl.vertexAttribDivisor(i, 1);
-    }
-    gl.bindVertexArray(null);
+    this.feed = new Feed([128, this.b.length], fours(true));
     R.P.haze = new Program('haze', VS_HAZE, FS_HAZE);
   },
   // one puff: thrown at v from p, r0 wide at first and r1 at last. k: number of the substance; thick: against what is usual; long: how much it is drawn out
@@ -1575,9 +1595,7 @@ const Haze = {
       .set('uRes', R.comp.w, R.comp.h)
       .set('uNz', this.nz)
       .set('uHz', 0.6, [4, 7, 11][R.q]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, B, 0, m * 16);
-    gl.bindVertexArray(this.vao);
+    gl.bindVertexArray(this.feed.put(B, m * 16));
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m);
   },
@@ -1611,21 +1629,6 @@ const Spill = {
     this.cap = [280, 520, BEADS][R.q];
     this.buf = new Float32Array(SPILL_DRAW * 16);
     this.to = new Int16Array(BEADS);
-    const net = (n, count) => {
-      const vb = gl.createBuffer(),
-        vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-      gl.bufferData(gl.ARRAY_BUFFER, n * 64, gl.DYNAMIC_DRAW);
-      for (let i = 0; i < 4; i++) {
-        gl.enableVertexAttribArray(i);
-        gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16);
-        if (count) gl.vertexAttribDivisor(i, 1);
-      }
-      return [vb, vao];
-    };
-    [this.vb, this.vao] = net(SPILL_DRAW, true);
-    [this.fb, this.fao] = net(FILMS * FILM_R * FILM_C, false);
     const ix = new Uint16Array(FILMS * (FILM_R - 1) * (FILM_C - 1) * 6);
     for (let f = 0, o = 0; f < FILMS; f++)
       for (let j = 0; j < FILM_R - 1; j++)
@@ -1635,10 +1638,15 @@ const Spill = {
           ix.set([a, b, a + 1, a + 1, b, b + 1], o);
           o += 6;
         }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    this.mesh = new Float32Array(FILM_R * FILM_C * 16);
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+    const one = FILM_R * FILM_C * 16;
+    this.mesh = new Float32Array(FILMS * one);
+    // up to MOST kinds are in the air at once, each with its own
+    this.drops = Array.from({ length: this.MOST }, () => new Feed([48, 192, 600, SPILL_DRAW].map(n => n * 16), fours(true)));
+    this.veils = Array.from({ length: this.MOST }, () => new Feed([1, 3, FILMS].map(n => n * one), () => (fours(false)(), gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib))));
     const P = R.P;
     P.cells = new Program('cells', FSV, FS_CELLS);
     const low = caps.half ? '' : 'LOW=1';
@@ -2507,7 +2515,7 @@ const Spill = {
     return m;
   },
   // one film as a net of triangles: where each point is, how thin it has been drawn there, and which way it faces
-  weave(f, L) {
+  weave(f, L, base) {
     const D = this.mesh,
       X = f.x,
       n = f.n,
@@ -2520,7 +2528,7 @@ const Spill = {
         dl = max(0.004, f.l[min(n - 1, j + 1)] - f.l[max(0, j - 1)]),
         fe = min(f.l[j] + 0.012, len - f.l[j] + (f.live ? 0.08 : 0.012));
       for (let c = 0; c < C; c++) {
-        const o = (j * C + c) * 16,
+        const o = base + (j * C + c) * 16,
           i = (j * C + c) * 3,
           p = (a + c) * 3,
           q = (b + c) * 3,
@@ -2586,16 +2594,16 @@ const Spill = {
     b[0] = b[1] = 9;
     b[2] = b[3] = -9;
     const m = dry ? 1 : this.fill(k, L, roe);
-    let films = dry ? 1 : 0;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.fb);
+    let films = dry ? 1 : 0,
+      rows = 0; // of the last of them
     if (dry) {
       this.buf.fill(0, 0, 16);
       b.fill(-1);
     } else if (!roe)
       for (const f of this.sheets)
         if (f.k === k && f.n > 1) {
-          this.weave(f, L);
-          gl.bufferSubData(gl.ARRAY_BUFFER, f.i * FILM_R * FILM_C * 64, this.mesh, 0, f.n * FILM_C * 16);
+          this.weave(f, L, films * FILM_R * FILM_C * 16);
+          rows = f.n;
           films++;
         }
     if (!m && !films) return null;
@@ -2649,21 +2657,24 @@ const Spill = {
         .set('uOf', X, Y)
         .set('uPix', (2 * tan) / H);
     if (m) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.buf, 0, m * 16);
+      const vao = this.drops[j].put(this.buf, m * 16);
       set(P.bead).set('uBig', 1);
-      gl.bindVertexArray(this.vao);
+      gl.bindVertexArray(vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m);
     }
     if (films) {
+      const vao = this.veils[j].put(this.mesh, dry ? 48 : ((films - 1) * FILM_R + rows) * FILM_C * 16);
       set(P.film)
         .set('uCell', this.cells)
         .set('uCau', TEX.cau)
         .set('uWeb', 1 / (FILM_CELL * L.web), L.share, L.k2[0], s.thick || 1)
         .set('uPull', L.pull || 0);
-      gl.bindVertexArray(this.fao);
+      gl.bindVertexArray(vao);
       if (dry) gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
-      else for (const f of this.sheets) if (f.k === k && f.n > 1) gl.drawElements(gl.TRIANGLES, (f.n - 1) * (FILM_C - 1) * 6, gl.UNSIGNED_SHORT, f.i * (FILM_R - 1) * (FILM_C - 1) * 12);
+      else {
+        let q = 0;
+        for (const f of this.sheets) if (f.k === k && f.n > 1) gl.drawElements(gl.TRIANGLES, (f.n - 1) * (FILM_C - 1) * 6, gl.UNSIGNED_SHORT, q++ * (FILM_R - 1) * (FILM_C - 1) * 12);
+      }
     }
     if (!caps.half) gl.blendEquation(gl.FUNC_ADD);
     if (R.masked) caps.dbi.colorMaskiOES(1, false, false, false, false);
