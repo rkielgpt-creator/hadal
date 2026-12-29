@@ -27,6 +27,7 @@ const Perf = {
     growth: false, // nothing grows on the ground
     land: false, // the ground and what stands on it is not drawn
     lights: false, // no lamps of their own
+    scale: false, // the drawn picture keeps all its points, whatever the governor asks for (R.scale)
   },
   on: false, // is this picture being timed?
   every: 0, // …every nth is (0: none)

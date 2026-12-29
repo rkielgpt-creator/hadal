@@ -81,7 +81,7 @@ class Program {
       if (shares && (s.includes(Shared.glsl) || s.search(Shared.own) >= 0)) s = Shared.glsl + s.replace(Shared.glsl, '').replace(Shared.own, '');
       s = s.replace('uniform vec3 uLo;uniform float uExt;', 'uniform vec4 uBox;\n#define uLo uBox.xyz\n#define uExt uBox.w\n'); // where a mesh lies and how large it is: told once for every draw, not twice (R.mesh)
       if (packed) s = packed + s.replace(Program.SMALL, (all, _, k) => (k in pack ? '' : all));
-      gl.shaderSource(o, GLSL_HEAD + d + s);
+      gl.shaderSource(o, GLSL_HEAD + d + Part.glsl(s)); // whoever reads the scene's depth or the scene behind it reads the part of them that is drawn into (core/render.js, Part)
       gl.compileShader(o);
       return o;
     };
@@ -107,7 +107,7 @@ class Program {
       throw new Error(m);
     }
     this.u = {};
-    ['Shared', 'Layers'].forEach((k, i) => {
+    ['Shared', 'Layers', 'Part'].forEach((k, i) => {
       const b = gl.getUniformBlockIndex(this.p, k);
       if (b < 64) gl.uniformBlockBinding(this.p, b, i); // a program without it answers with the largest number there is
     });
