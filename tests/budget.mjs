@@ -354,7 +354,7 @@ async function BUDGET(o) {
       const c = performance.now(), h2 = heap();
       if (cost) { if (c - a > 9 && i > 20) long.push([c - a, i, b - a, [...cost].sort((x, y) => y[1] - x[1]).filter(x => x[1] > (c - a) * 0.2).slice(0, 8).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', ')]); cost.clear(); }
       if (i > 20) { js.push(c - a); up.push(b - a); dr.push(c - b); if (h2 >= h) { made += h2 - h; clean++; } }
-      if (o.print) { mark(p.pos); if (p.h && p.h.palette) mark(p.h.palette); for (const f of G.foes) { mark(f.pos); one[0] = f.hp; mark(one); const r = f.h || f.rig || f.sk; if (r && r.palette) mark(r.palette); } if (i % 60 === 59) row.print = (row.print || '') + (print >>> 0).toString(36) + ' '; }
+      if (o.print) { mark(p.pos); for (const q of p.rig.P) mark(q); for (const f of G.foes) { mark(f.pos); one[0] = f.hp; mark(one); const r = f.rig || f.sk; if (r && r.P) for (const q of r.P) mark(q); } if (i % 60 === 59) row.print = (row.print || '') + (print >>> 0).toString(36) + ' '; }
       if (o.print) for (let k = 0; k < 40 && (Work.q.length || Work.waiting || World.jobs.size); k++) await rest(1); else if (i % 4 === 3) await rest(0);
       if (i % 30 === 15) paces.push(pace());
     }
