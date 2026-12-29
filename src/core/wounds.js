@@ -3281,6 +3281,9 @@ const BodyParts = {
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1, noRefl: r < 0.15, noShadow: r < (R.q < 2 ? 0.17 : 0.05) }, // (nobody misses the shadow or the mirror picture of a scrap)
     });
     Debris.pieces.push(pc);
+    // the oldest makes room in time: it sinks away, and does not vanish when the next one comes
+    const o0 = Debris.pieces[0];
+    if (Debris.pieces.length >= Debris.maxPieces && o0 !== pc) o0.t = max(o0.t, o0.life || 24);
     if (o.hang && plan) this.hangs(pc, h, o, plan);
     if (o.dry) this.shed(pc);
     else if (o.n) this.bleed(f, h, o, pc, plan);
@@ -3909,7 +3912,7 @@ const Gore = {
     Wounds.cap = [8, 12, 16][R.q];
     Spill.cap = [160, 320, 640][R.q];
     Spill.q = [0.55, 0.85, 1.25][R.q];
-    Debris.maxPieces = [6, 9, 18][R.q];
+    Debris.maxPieces = [5, 7, 18][R.q];
     Debris.cap = [50, 100, 160][R.q];
     Spill.init();
     Stains.init();

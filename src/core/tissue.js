@@ -3318,7 +3318,8 @@ const Tissue = {
     if (p.u.uRimD) p.set('uRimD', R.rimD).set('uRimC', R.rimC);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
-    let film = 0;
+    let film = 0,
+      shown;
     for (let i = 0; i < G_.length; i += 5) {
       const a = G_[i],
         lump = a === 0 || a === 1,
@@ -3344,8 +3345,9 @@ const Tissue = {
       }
       p.set('uTW', 1, film, 0, 0);
       if (p.u.uPic) {
-        const pic = !lump && a.mesh && a.mesh.pic;
-        pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPic', R.noPic).set('uPicOn', 0);
+        const pic = (!lump && a.mesh && a.mesh.pic) || null;
+        if (pic !== shown) p.set('uPic', (shown = pic) || R.noPic);
+        p.set('uPicOn', pic ? 1 : 0);
       }
       Mesh.tris += G_[i + 2] / 3;
       gl.drawElements(gl.TRIANGLES, G_[i + 2], gl.UNSIGNED_SHORT, G_[i + 1] * 2);
