@@ -7,6 +7,9 @@
 //   far -t 14 "python3 tools/manifest.py; . tools/webkit.sh; node tests/fight_bench.mjs --webkit --json shots/fbw.json"
 //   node tests/fight_bench.mjs --compare shots/before.json shots/after.json                                    two runs side by side (here, no browser)
 //   node tests/fight_bench.mjs --far --json shots/after.json          the same from here: a machine for each region, side by side (add --webkit for that engine)
+//   --long 180   one fight of three minutes with everything on instead of the bouts, a row for every five seconds with what lies about counted: does it grow dearer
+//                as the carnage gathers? (add --wait 500; with --far a machine a region as ever)
+//   --cast chapel,mourner,mourner,chorister,chorister   five of one's own choosing;  --flare  his lantern flares now and then, and what is oil burns
 //   --off many   the whole run with a switch of Perf.off thrown from the start (for those that are read once: many); compare it with a run without
 //   --real    at the screen's own pace and with the card: for a machine that has one (adds pictures a second, late turns, script and card on end, the card alone)
 //   --mac     on a Mac: sends the link to Safari itself and then to an iPhone in the simulator, waits for each and prints its page (far -m mac -t 30 "python3 tools/manifest.py; node tests/fight_bench.mjs --mac")
@@ -104,7 +107,7 @@ if (flag('far')) {
 
 const wk = flag('webkit'), real = flag('real'), full = flag('full');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
-const scenes = A.filter((a, i) => !a.startsWith('--') && /^(shoal|open|kelp|parish|vents)$/.test(a) && !/^--(secs|parts|tier|px|json|root|serve|page|great|off)$/.test(A[i - 1] || ''));
+const scenes = A.filter((a, i) => !a.startsWith('--') && /^(shoal|open|kelp|parish|vents)$/.test(a) && !/^--(secs|parts|tier|px|json|root|serve|page|great|off|long|wait|many|seed|cast)$/.test(A[i - 1] || ''));
 if (!scenes.length) scenes.push('shoal', 'open', 'kelp', 'parish', 'vents');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 // the folder, and a place for the pages of results to be posted to
@@ -120,7 +123,7 @@ const server = http.createServer((q, r) => {
       const id = decodeURIComponent(u.pathname.slice(8));
       let j = null;
       try { j = JSON.parse(body); } catch { j = { text: body, data: null }; }
-      if (j && j.progress) { last.set(id, j.progress); return void r.writeHead(204).end(); } // a word on the way
+      if (j && j.progress) { last.set(id, [j.progress, Date.now()]); return void r.writeHead(204).end(); } // a word on the way
       got.set(id, j);
       if (waiting.has(id)) waiting.get(id)(j);
       else if (flag('serve')) { console.log(`\n───── ${id}\n${j.text}`); keep(id, j); }
@@ -136,7 +139,7 @@ const server = http.createServer((q, r) => {
 const port = +opt('serve', 0) || 0;
 await new Promise(r => server.listen(flag('serve') && port ? port : 0, '127.0.0.1', r));
 const home = 'http://127.0.0.1:' + server.address().port;
-const address = (region, id, more = '') => `${home}/${opt('page', 'dev.html')}?bench=fight&region=${region}&seed=${opt('seed', 351)}&secs=${opt('secs', real ? 2 : wk ? 3 : 6)}${opt('parts', '') ? '&parts=' + opt('parts', '') : ''}${opt('great', '') ? '&great=' + opt('great', '') : ''}${opt('off', '') ? '&off=' + opt('off', '') : ''}${more}&report=${encodeURIComponent(`${home}/report/${id}`)}`;
+const address = (region, id, more = '') => `${home}/${opt('page', 'dev.html')}?bench=fight&region=${region}&seed=${opt('seed', 351)}&secs=${opt('secs', real ? 2 : wk ? 3 : 6)}${opt('parts', '') ? '&parts=' + opt('parts', '') : ''}${opt('great', '') ? '&great=' + opt('great', '') : ''}${opt('off', '') ? '&off=' + opt('off', '') : ''}${opt('long', '') ? '&long=' + opt('long', '') : ''}${opt('cast', '') ? '&cast=' + opt('cast', '') : ''}${flag('flare') ? '&flare=1' : ''}${more}&report=${encodeURIComponent(`${home}/report/${id}`)}`;
 const out = opt('json', ''), all = { when: new Date().toISOString(), browser: wk ? 'webkit' : 'chrome', runs: {} };
 if (out && fs.existsSync(out) && flag('add')) Object.assign(all.runs, JSON.parse(fs.readFileSync(out, 'utf8')).runs);
 function keep(id, j) {
@@ -145,38 +148,88 @@ function keep(id, j) {
   if (j.data) all.runs[id] = j.data;
   if (out) fs.writeFileSync(out, JSON.stringify(all));
 }
-// ───── on a Mac (far -m mac -t 30 "python3 tools/manifest.py; node tests/fight_bench.mjs --mac"): Safari itself, then an iPhone in the simulator, each sent the link and waited for
+// ───── on a Mac (far -m mac -t 60 "python3 tools/manifest.py; node tests/fight_bench.mjs --mac"): Safari itself, then an iPhone in the simulator; each is sent the
+// link of every region in turn and waited for. The page says a word at every step, so a silence is known for what it is
 if (flag('mac')) {
-  const { execSync } = await import('node:child_process');
-  const sh = (c, t = 120) => { try { return execSync(c, { timeout: t * 1000, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return `FAILED ${c.slice(0, 80)}: ${String(e.stderr || e.message).trim().slice(0, 300)}`; } };
-  const region = scenes[0], secs = +opt('wait', 420);
+  const { execSync, spawn } = await import('node:child_process');
+  const sh = (c, t = 120) => { try { return execSync(c, { timeout: t * 1000, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return `FAILED ${c.slice(0, 90)}: ${String(e.stderr || e.message).trim().slice(0, 300)}`; } };
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), cap = +opt('wait', 330);
   fs.mkdirSync(path.join(base, 'shots/fight_bench'), { recursive: true });
-  console.log(sh('sw_vers | tr "\\n" " "; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType 2>/dev/null | grep -E "Chipset|Metal|Vendor" | tr "\\n" " "', 60));
-  const one = async (id, open, shot) => {
-    const p = new Promise(r => { waiting.set(id, r); setTimeout(() => r(null), secs * 1000); }), t0 = Date.now();
-    const o = sh(open(address(region, id, '&tier=1')));
-    if (o) console.log(o);
-    const j = await p, took = `${((Date.now() - t0) / 1000).toFixed(0)} s`;
-    console.log(shot());
-    if (!j) return void console.log(`${id}: NO REPORT after ${took}; the last word from the page: ${last.get(id) || 'none at all'}`);
+  console.log(sh('sw_vers | tr "\\n" " "; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType 2>/dev/null | grep -E "Chipset|Metal|Vendor|Resolution" | tr "\\n" " "', 60));
+  // sent the link, a browser gets a quarter of a minute to say its first word and then may never be silent for two minutes and a half
+  const one = async (id, region, send, shot) => {
+    const t0 = Date.now(), p = new Promise(r => waiting.set(id, r));
+    let j = null;
+    p.then(x => (j = x));
+    const o = await send(address(region, id, '&tier=1'));
+    if (o) console.log(String(o).slice(0, 300));
+    while (!j) {
+      await sleep(1000);
+      const w = last.get(id), dt = (Date.now() - t0) / 1000;
+      if ((!w && dt > 75) || (w && Date.now() - w[1] > 150000) || dt > cap) break;
+    }
+    const took = `${((Date.now() - t0) / 1000).toFixed(0)} s`;
+    if (!j) { console.log(`${id}: NO REPORT after ${took}; the last word from the page: ${last.get(id) ? last.get(id)[0] : 'none at all'}`, shot()); return last.has(id) ? 'silent' : 'deaf'; }
     keep(id, j);
     console.log(`\n───── ${id} (${took})\n${j.text}`);
+    return 'ok';
   };
   if (!flag('nosafari')) {
-    await one(region + '-safari', u => `open -a Safari '${u}'`, () => sh(`screencapture -x /tmp/safari.png && sips -Z 900 /tmp/safari.png --out '${base}/shots/fight_bench/safari.png' > /dev/null`));
-    sh('pkill -x Safari');
+    // Safari is handed the link as anybody would hand it; if it does not even read the page, through its driver
+    let sid = '';
+    const drive = async u => {
+      if (!sid) {
+        console.log(sh('sudo safaridriver --enable', 40));
+        spawn('safaridriver', ['-p', '4723'], { stdio: 'ignore', detached: true }).unref();
+        await sleep(3000);
+        const r = await fetch('http://127.0.0.1:4723/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: 'safari' } } }) }).then(r => r.json()).catch(e => ({ value: { message: e.message } }));
+        sid = (r.value && r.value.sessionId) || '';
+        if (!sid) return 'no session with the driver: ' + JSON.stringify(r).slice(0, 200);
+      }
+      return fetch(`http://127.0.0.1:4723/session/${sid}/url`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: u }) }).then(() => '', e => 'driver: ' + e.message);
+    };
+    const shot = () => sh(`screencapture -x /tmp/safari.png && sips -Z 900 /tmp/safari.png --out '${base}/shots/fight_bench/safari.png' > /dev/null`);
+    let by = u => sh(`open -a Safari '${u}'`), n = 0;
+    for (const region of scenes) {
+      let r = await one(`${region}-safari`, region, by, shot);
+      if (r === 'deaf' && !n && !sid) { console.log('Safari did not read the page when handed the link: through its driver'); by = drive; r = await one(`${region}-safari`, region, by, shot); }
+      if (r !== 'ok' && !n) { console.log('no Safari here'); break; }
+      n += r === 'ok';
+    }
+    console.log(shot());
+    if (sid) await fetch(`http://127.0.0.1:4723/session/${sid}`, { method: 'DELETE' }).catch(() => 0);
+    sh('pkill -x Safari; pkill -x safaridriver');
+  }
+  // Chrome on the same machine and card (--macchrome): what Safari's numbers are to be held against
+  if (flag('macchrome')) {
+    const shot = () => sh(`screencapture -x /tmp/chrome.png && sips -Z 900 /tmp/chrome.png --out '${base}/shots/fight_bench/macchrome.png' > /dev/null`);
+    let n = 0;
+    for (const region of scenes) {
+      const r = await one(`${region}-macchrome`, region, u => sh(`open -na 'Google Chrome' --args --user-data-dir=/tmp/chrome-bench --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --autoplay-policy=no-user-gesture-required '${u}'`), shot);
+      if (r !== 'ok' && !n) break;
+      n += r === 'ok';
+    }
+    console.log(shot());
+    sh("pkill -f 'Google Chrome'");
   }
   if (!flag('nosim')) {
-    let udid = '', name = '';
-    try {
-      const D = JSON.parse(sh('xcrun simctl list devices available -j', 120)).devices, R = Object.keys(D).filter(k => /iOS/.test(k) && D[k].some(d => /^iPhone/.test(d.name))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-      const rt = R[R.length - 1], d = D[rt].filter(d => /^iPhone/.test(d.name)).pop();
-      udid = d.udid; name = `${d.name}, ${rt.split('.').pop()}`;
-    } catch (e) { console.log('no simulator to be had: ' + e.message.slice(0, 200)); }
-    if (udid) {
-      console.log(`simulator: ${name}`, sh(`xcrun simctl boot ${udid}`, 300), sh(`xcrun simctl bootstatus ${udid} -b > /dev/null 2>&1; echo booted`, 420));
-      await one(region + '-simulator', u => `xcrun simctl openurl ${udid} '${u}'`, () => sh(`xcrun simctl io ${udid} screenshot /tmp/sim.png > /dev/null 2>&1 && sips -Z 900 /tmp/sim.png --out '${base}/shots/fight_bench/simulator.png' > /dev/null`));
-      sh(`xcrun simctl shutdown ${udid}`, 60);
+    let D = {};
+    try { D = JSON.parse(sh('xcrun simctl list devices available -j', 120)).devices; } catch (e) { console.log('no simulator to be had: ' + e.message.slice(0, 200)); }
+    const R = Object.keys(D).filter(k => /iOS/.test(k) && D[k].some(d => /^iPhone/.test(d.name))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    console.log('simulators: ' + R.map(k => k.split('.').pop()).join(' '));
+    // the iPhone of the oldest system first (all regions), then the newest (one region)
+    for (const [i, rt] of [R[0], R.length > 1 ? R[R.length - 1] : null].filter(Boolean).entries()) {
+      const d = D[rt].find(d => d.name === 'iPhone 16') || D[rt].filter(d => /^iPhone/.test(d.name)).pop(), tag = rt.split('.').pop().replace(/^iOS-/, 'ios').replace(/-/g, '.');
+      console.log(`simulator: ${d.name}, ${tag}`, sh(`xcrun simctl boot ${d.udid}`, 300), sh(`xcrun simctl bootstatus ${d.udid} -b > /dev/null 2>&1; echo up`, 480));
+      const shot = () => sh(`xcrun simctl io ${d.udid} screenshot /tmp/sim.png > /dev/null 2>&1 && sips -Z 900 /tmp/sim.png --out '${base}/shots/fight_bench/simulator-${tag}.png' > /dev/null`);
+      let n = 0;
+      for (const region of i ? scenes.slice(0, 1) : scenes) {
+        const r = await one(`${region}-simulator-${tag}`, region, u => sh(`xcrun simctl openurl ${d.udid} '${u}'`, 60), shot);
+        if (r !== 'ok' && !n) break;
+        n += r === 'ok';
+      }
+      console.log(shot());
+      sh(`xcrun simctl shutdown ${d.udid}`, 90);
     }
   }
   server.close();
@@ -193,11 +246,17 @@ const { chromium, webkit } = createRequire(wk ? '/tmp/wk/x.js' : import.meta.url
 const browser = wk ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
 let bad = 0;
 async function play(region) {
-  const id = `${region}${opt('great', '') ? '+' + opt('great', '') : ''}-${wk ? 'webkit' : 'chrome'}`, t0 = Date.now();
+  const id = `${region}${opt('great', '') ? '+' + opt('great', '') : ''}${opt('long', '') ? '-long' : ''}${flag('flare') ? '-flare' : ''}-${wk ? 'webkit' : 'chrome'}`, t0 = Date.now();
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   const errs = [];
   page.on('pageerror', e => errs.push('page error: ' + e.message.slice(0, 300)));
-  page.on('console', m => m.type() === 'error' && !/404|Failed to load resource/.test(m.text()) && errs.push(m.text().slice(0, 300)));
+  // whatever the card refuses fails the run (a draw that is refused is a hole in the picture), but for one thing that only this way of running brings about
+  const refused = [];
+  page.on('console', m => {
+    const t = m.text();
+    if (/WebGL|GL_INVALID|GL ERROR|INVALID_(ENUM|VALUE|OPERATION|FRAMEBUFFER)/.test(t)) { if (!/useProgram: attempt to use a deleted object/.test(t)) refused.push(t.slice(0, 240)); } // (that one: a program made for one picture and deleted is still on the list of the warming; told Frost)
+    else if (m.type() === 'error' && !/404|Failed to load resource/.test(t)) errs.push(t.slice(0, 300));
+  });
   // WebKit says when it collects, and for how long: laid to the bout that was running
   const swept = {};
   let word = 'before';
@@ -212,7 +271,7 @@ async function play(region) {
   // (an iPhone's size and its level, as tests/budget.mjs counts; with a card that is a program the picture may be small, for nothing of it is counted)
   await page.goto(address(region, id, (real ? '' : '&step=1&dumb=1') + `&tier=${opt('tier', 1)}` + (opt('px', '') ? '&px=' + opt('px', '') : '')));
   const watch = setInterval(async () => { try { word = await page.evaluate(() => (typeof Probe !== 'undefined' && Probe.fighting ? Probe.word : 'before')); } catch {} }, 150);
-  const j = await Promise.race([done, new Promise(r => setTimeout(() => r(null), +opt('wait', 240) * 1000))]);
+  const j = await Promise.race([done, new Promise(r => setTimeout(() => r(null), +opt('wait', opt('long', '') ? 600 : 240) * 1000))]);
   clearInterval(watch);
   if (!j) {
     bad++;
@@ -226,11 +285,14 @@ async function play(region) {
     const S = Object.entries(swept).filter(([k]) => k !== 'before'), n = S.reduce((s, [, v]) => s + v.n, 0), ms = S.reduce((s, [, v]) => s + v.ms, 0), on = swept['Everything on'];
     j.text += `\n\nCOLLECTIONS (WebKit, in the fight): ${n}, ${S.reduce((s, [, v]) => s + v.full, 0)} of them of everything, ${ms.toFixed(0)} ms in all, the longest ${Math.max(0, ...S.map(([, v]) => v.longest)).toFixed(1)} ms` + (on ? `; with everything on ${on.n} in ${on.ms.toFixed(0)} ms` : '') + '\n ' + S.map(([k, v]) => `${k.toLowerCase()}: ${v.n} (${v.ms.toFixed(0)} ms${v.full ? ', ' + v.full + ' full' : ''})`).join(' · ');
   }
+  if (j.data && j.data.gl && j.data.gl.length) refused.push(...j.data.gl.map(x => 'gl.getError ' + x));
+  if (refused.length) { bad++; j.text += `\n\nTHE CARD REFUSED (${refused.length}):\n ` + [...new Set(refused)].slice(0, 8).join('\n '); console.log(`${id}: THE CARD REFUSED ${refused.length}: ${[...new Set(refused)].slice(0, 3).join(' | ')}`); }
   if (errs.length) j.text += '\n\nERRORS on the page:\n ' + [...new Set(errs)].slice(0, 8).join('\n ');
   keep(id, j);
   const d = j.data;
-  if (!d || d.halt || !d.rows.length) bad++;
-  if (full || !d) console.log(`\n───── ${id} (${((Date.now() - t0) / 1000).toFixed(0)} s)\n${j.text}`);
+  if (!d || d.halt || !(d.rows.length || (d.long && d.long.length))) bad++;
+  if (d && d.long && !full) console.log(`\n───── ${id} (${((Date.now() - t0) / 1000).toFixed(0)} s)\n` + j.text.split('\n').slice(3).filter(l => !/^start:|^first use/.test(l)).join('\n'));
+  else if (full || !d) console.log(`\n───── ${id} (${((Date.now() - t0) / 1000).toFixed(0)} s)\n${j.text}`);
   else {
     short(id, d, `${((Date.now() - t0) / 1000).toFixed(0)} s`);
     if (errs.length) console.log(' errors: ' + [...new Set(errs)].slice(0, 3).join(' | '));
