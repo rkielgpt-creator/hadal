@@ -681,7 +681,9 @@ class Creature extends Foe {
       this.mind.reset();
       return void this.set('calm');
     }
-    const n = this.mind.think(dt);
+    Perf.mark('minds');
+    const n = Perf.off.minds ? null : this.mind.think(dt);
+    Perf.end();
     if (n) this.perform(n);
     else if (this.mind.gone > 5) {
       this.roused = false;

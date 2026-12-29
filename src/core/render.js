@@ -794,12 +794,12 @@ const R = {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.2, 2);
-    this.tally('shadow', () => this.drawScene('d', this.MD, c.pos));
+    if (!Perf.off.shadows) this.tally('shadow', () => this.drawScene('d', this.MD, c.pos));
     gl.disable(gl.POLYGON_OFFSET_FILL);
     // 2 water ripples and planar reflection
     if (this.shore !== false) this.ripples(focus[0], focus[2]);
     gl.enable(gl.DEPTH_TEST);
-    this.mirror(c);
+    if (!Perf.off.mirror) this.mirror(c);
     // 3 main pass, moved by a fraction of a pixel when pictures are being added up
     const J = this.shake(c);
     this.rims(c);
