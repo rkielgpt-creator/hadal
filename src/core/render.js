@@ -80,6 +80,7 @@ const Part = {
   },
 };
 const NIL4 = [0, 0, 0, 0],
+  ONE4 = [1, 1, 1, 1],
   ONES = [1, 1, 1],
   PLANES = { '': [], d: [], r: [0, 1, 2, 3, 4, 5].map(() => [0, 1, 0, 0]) };
 const R = {
@@ -190,6 +191,7 @@ const R = {
     P.vol = new Program('vol', FSV, FS_VOL, 'STEPS=' + this.Q.steps + (this.Q.hq ? ' GLOW=1' : ''));
     if (this.Q.hq) P.ao = new Program('ao', FSV, FS_AO);
     P.occ = new Program('contact', VS_OCC, FS_OCC);
+    if (!this.Q.hq) P.occ3 = new Program('contact3', VS_OCC, FS_OCC, 'THIRD=1'); // the same as the third output of the pass that works out the light in the water (R.touch_)
     P.comp = new Program('comp', FSV, FS_COMP, this.Q.hq ? 'AO=1' : '');
     if (this.Q.taa) P.taa = new Program('taa', FSV, FS_TAA, this.Q.hq ? 'HQ=1' : '');
     if (this.Q.taa && caps.half) P.tsr = new Program('tsr', FSV, FS_TSR, this.Q.hq ? 'HQ=1' : '');
@@ -198,6 +200,7 @@ const R = {
     P.up = new Program('up', FSV, FS_UP);
     this.mips = !this.Q.hq; // how the glow is made (FS_GLOW)
     if (this.mips) P.glow = new Program('glow', FSV, FS_GLOW);
+    if (this.mips) P.down2 = new Program('down2', FSV, FS_DOWN2);
     P.grade = new Program('grade', FSV, FS_GRADE, this.mips ? 'GLOWM=1' : '');
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
     Marks.init();
@@ -205,6 +208,7 @@ const R = {
     if (this.Q.taa) P.last = new Program('last', FSV, FS_LAST, this.mips ? 'GLOWM=1' : ''); // grade and keen in one pass, onto the screen
     Shared.init();
     this.partF = new Float32Array(16).fill(1);
+    this.partO = [1, 1, 1, 1]; // where the contact shade lies in the picture of its own (FS_COMP, uOk)
     this.partB = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.partB);
     gl.bufferData(gl.UNIFORM_BUFFER, this.partF, gl.DYNAMIC_DRAW);
@@ -300,6 +304,7 @@ const R = {
       this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
       return void this.part_();
     }
+    this.vol && this.vol.o && this.vol.o.free();
     for (const k of ['main', 'comp', 'ldr', 'vol', 'vol2', 'refl', 'occ', 'hisA', 'hisB']) this[k] && this[k].free();
     this.lit_ && this.lit_ !== this.comp && this.lit_.free();
     (this.chain || []).forEach(t => t.free());
@@ -328,6 +333,20 @@ const R = {
     }
     this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
     this.vol = new Target(w0 / this.Q.vd, h0 / this.Q.vd, { also: this.pair }); // the light in the water, and where it lies along the way
+    // …and as a third output of that pass the shade bodies lay on the ground near them: one pass fewer than with a picture of its own (R.touch_). Not where
+    // the shade of corners is worked out as well (P.ao), which wants more points than these
+    if (this.P.occ3 && this.vol.all) {
+      const o = texture({ w: this.vol.w, h: this.vol.h, ifmt: gl.R8 }), three = [...this.vol.all, gl.COLOR_ATTACHMENT2];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.vol.f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, o.t, 0);
+      gl.drawBuffers(three);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) (this.vol.o = o), (this.vol.all = three);
+      else {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, null, 0);
+        gl.drawBuffers(this.vol.all);
+        o.free();
+      }
+    }
     this.vol2 = new Target(w0 / this.Q.vd, h0 / this.Q.vd);
     this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
     this.chain = [];
@@ -344,6 +363,22 @@ const R = {
         gl.generateMipmap(gl.TEXTURE_2D);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError()) {
           this.chain.push(t, new Target(w4, h4, { color: { ifmt } }));
+          // a second quarter with its mips: this picture's is written while the wide glow is gathered from the last one's, in one pass with two outputs (FS_DOWN2)
+          const b = new Target(w4, h4, { color: { ifmt, levels: 5 } }), two = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
+          this.glow2 = true;
+          for (const q of [t, b]) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, q.f);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.chain[1].c.t, 0);
+            gl.drawBuffers(two);
+            if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) this.glow2 = false;
+          }
+          if (this.glow2) (t.all = b.all = two), this.chain.push(b);
+          else {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, t.f);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
+            gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+            b.free();
+          }
           break;
         }
         t.free();
@@ -367,6 +402,20 @@ const R = {
     // the one time that costs: a level whose drawn picture was the shown one (High) gets a target for it. Without FS_TSR the picture itself is made again
     if (!this.P.tsr) typeof App !== 'undefined' && App.resize(true);
     else if (!this.apart) this.resize(this.cw, this.ch);
+  },
+  // The shade bodies lay on the ground near them, as boxes into the third output of the pass that has just worked out the light in the water (FS_VOL left it white).
+  // What these boxes give to the first two outputs is nothing, and the blend, what stands less its share of what comes, leaves those as they are: no mask is needed
+  touch_(c) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.FRONT);
+    this.P.occ3.use().set('uVP', c.VP).set('uB', this.touch).set('uZ', this.main.d).set('uIVP', c.I).set('uRes', this.vol.w, this.vol.h);
+    gl.bindVertexArray(this.emptyVao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.touchN);
+    gl.cullFace(gl.BACK);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
   },
   // the part that holds from here on, and what its readers need to know of it (Part)
   part_() {
@@ -393,7 +442,7 @@ const R = {
     F[9] = o.h / oh;
     F[10] = (o.w - 0.5) / ow;
     F[11] = (o.h - 0.5) / oh;
-    for (let i = 0; i < 4; i++) F[12 + i] = whole ? 1 : F[i];
+    for (let i = 0; i < 4; i++) (F[12 + i] = whole ? 1 : F[i]), (this.partO[i] = F[8 + i]);
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.partB);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, F);
   },
@@ -788,28 +837,28 @@ const R = {
     this.rr[1] = nz;
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
-    for (let k = 0; k < 2; k++) {
-      const d = (this._rd = this._rd || new Float32Array(32));
-      let n = 0;
-      if (k === 0)
-        for (const q of this.drops.splice(0, 8)) {
-          d[n * 4] = (q[0] - nx) / S + 0.5;
-          d[n * 4 + 1] = (q[1] - nz) / S + 0.5;
-          d[n * 4 + 2] = q[2] / S;
-          d[n * 4 + 3] = q[3];
-          n++;
-        }
-      this.ripB.bind(1);
-      this.P.rip
-        .use()
-        .set('uS', this.ripA.c)
-        .set('uOff', k ? 0 : ox, k ? 0 : oz)
-        .set('uD', d)
-        .set('uN', n)
-        .set('uE', 1 / N);
-      fsTri();
-      [this.ripA, this.ripB] = [this.ripB, this.ripA];
+    // both steps of a picture in one pass (FS_RIPPLE)
+    const d = (this._rd = this._rd || new Float32Array(32));
+    const D = this.drops, m = min(D.length, 8);
+    let n = 0;
+    for (; n < m; n++) {
+      const q = D[n];
+      d[n * 4] = (q[0] - nx) / S + 0.5;
+      d[n * 4 + 1] = (q[1] - nz) / S + 0.5;
+      d[n * 4 + 2] = q[2] / S;
+      d[n * 4 + 3] = q[3];
     }
+    if (m) D.splice(0, m);
+    this.ripB.bind(1);
+    this.P.rip
+      .use()
+      .set('uS', this.ripA.c)
+      .set('uOff', ox, oz)
+      .set('uD', d)
+      .set('uN', n)
+      .set('uE', 1 / N);
+    fsTri();
+    [this.ripA, this.ripB] = [this.ripB, this.ripA];
   },
   // ───── what stands over the water, seen from under it. On the phone levels it is drawn for every other picture, and not at all where neither water nor
   // low wet ground is in sight. Whoever reads it asks where a place was on the picture for which it was drawn (uRefM), so it does not swim when the view turns
@@ -942,8 +991,9 @@ const R = {
     // 4 contact shade, then volumetric light
     gl.disable(gl.DEPTH_TEST);
     // nobody stands near the ground and no corners are shaded: no pass for that, and FS_COMP reads one white pixel
-    const shade = P.ao || this.touchN;
-    if (shade) this.drawContact(J);
+    // Perf.off.touch1: the shade near bodies in a pass of its own, as it was
+    const shade = P.ao || this.touchN, third = !!this.vol.o && !P.ao && !Perf.off.touch1;
+    if (shade && !third) this.drawContact(J);
     this.vol.bind(1);
     const v = P.vol.use(), hz = this._hz || (this._hz = new Float32Array(12));
     hz.set(this.haze);
@@ -961,6 +1011,7 @@ const R = {
       .set('uHaze', hz);
     this.siltUniforms(v);
     fsTri();
+    if (third && shade) this.touch_(J);
     this.vol2.bind(1);
     P.vblur.use().set('uV', this.vol.c).set('uI', this.vol.e);
     fsTri();
@@ -971,7 +1022,8 @@ const R = {
     P.comp
       .use()
       .set('uC', this.main.c)
-      .set('uO', shade ? this.occ.c : this.white)
+      .set('uO', shade ? (third ? this.vol.o : this.occ.c) : this.white)
+      .set('uOk', third ? ONE4 : this.partO)
       .set('uV', this.vol2.c)
       .set('uI', this.vol.e)
       .set('uZ', this.main.d)
@@ -990,11 +1042,24 @@ const R = {
     gl.disable(gl.CULL_FACE);
     // 6 bloom
     let src = color;
-    if (this.mips) {
+    if (this.mips && this.glow2 && !Perf.off.glow1) {
+      // one pass: the quarter of this picture into the one of two that is not the last picture's, and the wide glow from the mips of that last one
+      const C = this.chain, last = C[0], t = (C[0] = C[2]);
+      C[2] = last;
+      t.bind(1);
+      P.down2.use().set('uC', src).set('uP', last.c);
+      fsTri();
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D, t.c.t);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    } else if (this.mips) {
+      // in two passes, as it was
       const [t, u] = this.chain;
       t.bind(1);
+      if (this.glow2) gl.drawBuffers(this.one0 || (this.one0 = [gl.COLOR_ATTACHMENT0, gl.NONE])); // a program with one output may not draw where two are open
       P.down.use().set('uC', src).set('uFirst', 1);
       fsTri();
+      if (this.glow2) gl.drawBuffers(t.all);
       gl.activeTexture(gl.TEXTURE15);
       gl.bindTexture(gl.TEXTURE_2D, t.c.t);
       gl.generateMipmap(gl.TEXTURE_2D);

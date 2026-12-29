@@ -809,7 +809,16 @@ void main(){vec2 p=vP.xz;float hg=texture(uHgt,(p-uHR.xy)/uHR.zw).r;if(uHgtK>0.)
  foam*=smoothstep(26.,8.,dist);c+=foam*(uAmbU*.75*vis+sc3*.16+pl0*.5);al=clamp(al+glow*.3+foam*.55,0.,1.);${GORE.w}
  o=vec4(min(c,vec3(60.))*shore,al*shore);}`;
 // ripple simulation: r height, g previous height
-const FS_RIPPLE = `in vec2 uv;out vec4 o;uniform sampler2D uS;uniform vec2 uOff;uniform vec4 uD[8];uniform int uN;uniform float uE;void main(){vec2 p=uv+uOff;vec2 c=texture(uS,p).rg;float s=texture(uS,p+vec2(uE,0)).r+texture(uS,p-vec2(uE,0)).r+texture(uS,p+vec2(0,uE)).r+texture(uS,p-vec2(0,uE)).r;float h=(s*.5-c.g)*.982;for(int i=0;i<uN;i++){vec2 d=(uv-uD[i].xy)/uD[i].z;h+=uD[i].w*exp(-dot(d,d)*3.);}vec2 e=smoothstep(vec2(0.),vec2(.06),uv)*smoothstep(vec2(1.),vec2(.94),uv);h*=e.x*e.y;o=vec4(clamp(h,-1.,1.),c.r,0,1);}`;
+// Two steps of the water in one picture. A step: where it stands (r) and where it stood (g) give where it will stand, half the sum of four neighbours less what was,
+// a little damped, and nothing at the rim. Here that is done for this point and for its four neighbours, and once more from those five: thirteen points read, and the
+// second pass with its store and load is not needed. What falls in falls in at the second step
+const FS_RIPPLE = `in vec2 uv;out vec4 o;uniform sampler2D uS;uniform vec2 uOff;uniform vec4 uD[8];uniform int uN;uniform float uE;
+float rim(vec2 q){vec2 e=smoothstep(vec2(0.),vec2(.06),q)*smoothstep(vec2(1.),vec2(.94),q);return e.x*e.y;}
+float nx(float s,float was,vec2 q){return clamp((s*.5-was)*.982*rim(q),-1.,1.);}
+void main(){vec2 p=uv+uOff,x=vec2(uE,0.),y=vec2(0.,uE);vec2 c=texture(uS,p).rg,l=texture(uS,p-x).rg,r=texture(uS,p+x).rg,d=texture(uS,p-y).rg,u=texture(uS,p+y).rg;
+ float ll=texture(uS,p-2.*x).r,rr=texture(uS,p+2.*x).r,dd=texture(uS,p-2.*y).r,uu=texture(uS,p+2.*y).r,ld=texture(uS,p-x-y).r,lu=texture(uS,p-x+y).r,rd=texture(uS,p+x-y).r,ru=texture(uS,p+x+y).r;
+ float h1=nx(l.r+r.r+d.r+u.r,c.g,uv),h=((nx(ll+c.r+ld+lu,l.g,uv-x)+nx(c.r+rr+rd+ru,r.g,uv+x)+nx(ld+rd+dd+c.r,d.g,uv-y)+nx(lu+ru+c.r+uu,u.g,uv+y))*.5-c.r)*.982;
+ for(int i=0;i<uN;i++){vec2 q=(uv-uD[i].xy)/uD[i].z;h+=uD[i].w*exp(-dot(q,q)*3.);}o=vec4(clamp(h*rim(uv),-1.,1.),h1,0,1);}`;
 // ─── volumetric light, quarter res
 const FS_VOL =
   GLSL_COMMON +
@@ -818,12 +827,13 @@ const FS_VOL =
 #ifdef GLOW
 uniform sampler3D uGlow;uniform vec3 uGLo;uniform vec3 uGSz;
 #endif
-in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec4 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;uniform vec4 uHalo[7];uniform vec3 uHaloC;uniform int uHn;uniform vec4 uHaze[3];
+in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec2 way;layout(location=2) out vec4 touch;uniform sampler2D uZ;uniform vec2 uNF;uniform mat4 uIVP;uniform vec4 uPL[8];uniform vec4 uPC[8];uniform int uPN;uniform float uJ;uniform vec3 uAmbU;uniform float uGod;uniform vec4 uMist;uniform vec3 uShaft;uniform vec4 uSl[3];uniform vec4 uFront;uniform int uSln;uniform vec3 uSilt;uniform vec3 uBnC;uniform vec4 uHalo[7];uniform vec3 uHaloC;uniform int uHn;uniform vec4 uHaze[3];
 // banks of ground that has not decided: thick, slow, dark. The front of the light eats them away
 float siltAt(vec3 q,float lg){float s=0.;for(int i=0;i<uSln;i++){float d=distance(q.xz,uSl[i].xy)/uSl[i].z;s=max(s,uSl[i].w*smoothstep(1.,.35,d));}
  if(s<=0.)return 0.;if(uFront.w>0.)s*=mix(1.,smoothstep(.5,5.,distance(q.xz,uFront.xy)-uFront.z),uFront.w);float n=textureLod(uCau,q.xz*.043+vec2(q.y*.052,-q.y*.061)+vec2(.0045,-.0031)*uT,lg-4.54).g,m=textureLod(uCau,q.zx*.117+vec2(-q.y*.13,q.y*.11)-vec2(.0062,.0071)*uT,lg-3.1).g;
  return s*smoothstep(.55,1.25,n*.62+m*.50+s*.55-max(q.y-2.2,0.)*.075+.35*exp(-max(q.y,0.)*1.4));}
-void main(){
+void main(){touch=vec4(1.); // the contact shade begins white (R.touch_)
+
  // each small pixel stands for a square of the picture and follows its farthest corner. So a rope is never in it, here or there along its length, and FS_COMP can treat the whole rope alike
  vec2 cr=.375*vec2(dFdx(uv.x),dFdy(uv.y)),cl=vec2(cr.x,-cr.y);float z=max(max(texture(uZ,uv+cr).r,texture(uZ,uv-cr).r),max(texture(uZ,uv+cl).r,texture(uZ,uv-cl).r));
  vec4 h=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=h.xyz/h.w;vec3 d=p-uEye;float T=length(d);d/=T;float TT=min(T,120.);
@@ -866,7 +876,17 @@ void main(){if(texture(uZ,uv).r>=.99995){o=vec4(1.);return;}vec3 p=wp(uv);float 
  o=vec4(vec3(clamp(1.-s*.21,.12,1.)),1.);}`;
 // ─── contact: where a body comes near the ground it takes some of the light away, whatever the light is. Boxes round the balls, read against the depth
 const VS_OCC = `uniform mat4 uVP;uniform vec4 uB[48];uniform vec3 uEye;flat out vec4 vB;void main(){int i=gl_VertexID;ivec3 k=ivec3[36](ivec3(0,0,0),ivec3(1,1,0),ivec3(1,0,0),ivec3(1,1,0),ivec3(0,0,0),ivec3(0,1,0),ivec3(0,0,1),ivec3(1,0,1),ivec3(1,1,1),ivec3(1,1,1),ivec3(0,1,1),ivec3(0,0,1),ivec3(0,1,1),ivec3(0,1,0),ivec3(0,0,0),ivec3(0,0,0),ivec3(0,0,1),ivec3(0,1,1),ivec3(1,1,1),ivec3(1,0,0),ivec3(1,1,0),ivec3(1,0,0),ivec3(1,1,1),ivec3(1,0,1),ivec3(0,0,0),ivec3(1,0,0),ivec3(1,0,1),ivec3(1,0,1),ivec3(0,0,1),ivec3(0,0,0),ivec3(0,1,0),ivec3(1,1,1),ivec3(1,1,0),ivec3(1,1,1),ivec3(0,1,0),ivec3(0,1,1))[i];vB=uB[gl_InstanceID];gl_Position=uVP*vec4(vB.xyz+(vec3(k)*2.-1.)*vB.w*3.2,1.);}`;
-const FS_OCC = `flat in vec4 vB;out vec4 o;uniform sampler2D uZ;uniform mat4 uIVP;uniform vec2 uRes;void main(){vec2 uv=gl_FragCoord.xy/uRes;vec4 h=uIVP*vec4(uv*2.-1.,texture(uZ,uv).r*2.-1.,1.);vec3 p=h.xyz/h.w,d=vB.xyz-p;float l2=dot(d,d),R=vB.w*3.2;if(l2>R*R)discard;float l=sqrt(l2);
+const FS_OCC = `flat in vec4 vB;
+#ifdef THIRD
+layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o;
+#else
+out vec4 o;
+#endif
+uniform sampler2D uZ;uniform mat4 uIVP;uniform vec2 uRes;void main(){
+#ifdef THIRD
+o0=vec4(0.);o1=vec4(0.);
+#endif
+vec2 uv=gl_FragCoord.xy/uRes;vec4 h=uIVP*vec4(uv*2.-1.,texture(uZ,uv).r*2.-1.,1.);vec3 p=h.xyz/h.w,d=vB.xyz-p;float l2=dot(d,d),R=vB.w*3.2;if(l2>R*R)discard;float l=sqrt(l2);
  float f=1.-l/R;o=vec4(vec3(clamp(.80*vB.w*vB.w/max(l2,vB.w*vB.w*.45)*clamp(d.y/l+.35,0.,1.),0.,.72)*f*f*(3.-2.*f)*1.25),1.);}`;
 // the light in the water v up to a part n of the way only. far says where along the way it lies on the average: near the eye most of it stays, and of a shaft that falls behind this point little
 const GLSL_SHARE = `vec4 share(vec4 v,float far,float n){return vec4(v.rgb*pow(min(n,1.),far/(1.01-min(far,1.))),pow(max(v.a,1e-4),min(n,4.)));}
@@ -884,7 +904,7 @@ void main(){vec2 e=1./vec2(textureSize(uV,0));float b=at(uv);vec4 s=texture(uV,u
   if(n<p*.9)v=share(v,m.g,max(m.r,.0083)/p),k=max(k,.3);
   k*=1.-float(i)*.035;s+=v*k;w+=k;}o=s/w;}`;
 // ─── depth-aware upsample + composite
-const FS_COMP = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform sampler2D uI;uniform vec2 uNF;uniform vec3 uRise;uniform vec2 uTan;uniform float uVeil;
+const FS_COMP = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform sampler2D uI;uniform vec2 uNF;uniform vec3 uRise;uniform vec2 uTan;uniform float uVeil;uniform vec4 uOk;
 void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float d=texture(uZ,uv).r,near=max((uNF.y-d*(uNF.y-uNF.x))/(uNF.x*uNF.y),.0083);
  vec4 s=vec4(0);float w=0.;vec2 m=vec2(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;vec2 g=texture(uI,c).rg;float n=max(g.r,.0083);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(n-near)/min(n,near)*6.);s+=texture(uV,c)*k;m+=vec2(n,g.g)*k;w+=k;}s/=w;m/=w;vec4 c=texture(uC,min(uv*uPart.xy,uPart.zw));float ca=c.a>1.5?.5:c.a; // 1: the world. Less, or more than one: something that lives (R.track)
  // the small picture of the shafts holds all the water in front of whatever is broad enough for it. A rope that hangs nearer gets the share up to its own distance
@@ -896,9 +916,9 @@ void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;
  #define lz(z) (uNF.x*uNF.y/(uNF.y-(z)*(uNF.y-uNF.x)))
  float z=lz(d);
  // the shade is worked out for every fourth pixel from a few guesses each: sixteen neighbours together, those at the same depth, hide the grain
- if(ca>.99){vec2 e=1./(uPartO.xy*vec2(textureSize(uO,0)));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,min(u*uPartO.xy,uPartO.zw)).r*k;n+=k;}c.rgb*=a/n;}
+ if(ca>.99){vec2 e=1./(uOk.xy*vec2(textureSize(uO,0)));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,min(u*uOk.xy,uOk.zw)).r*k;n+=k;}c.rgb*=a/n;}
  #else
- if(ca>.99)c.rgb*=texture(uO,min(uv*uPartO.xy,uPartO.zw)).r;
+ if(ca>.99)c.rgb*=texture(uO,min(uv*uOk.xy,uOk.zw)).r;
  #endif
  o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
 // ─── several pictures into one: each is shaken by less than a pixel, the last ones are carried along with the camera and kept while they agree.
@@ -993,7 +1013,15 @@ void main(){
 const FS_GLOW = `in vec2 uv;out vec4 o;uniform sampler2D uC;
 vec3 t(int l){vec2 n=vec2(textureSize(uC,l)),p=uv*n-.5,f=fract(p),center=floor(p)+.5,a=3.-2.*f,b=1.+2.*f,lo=(center-(1.-f)/a)/n,hi=(center+1.+f/b)/n;float k=float(l);
  return ((textureLod(uC,lo,k).rgb*a.x+textureLod(uC,vec2(hi.x,lo.y),k).rgb*b.x)*a.y+(textureLod(uC,vec2(lo.x,hi.y),k).rgb*a.x+textureLod(uC,hi,k).rgb*b.x)*b.y)/16.;}
-void main(){o=vec4(textureLod(uC,uv,0.).rgb+t(1)*.85+t(2)*.8075+t(3)*.8075+t(4)*.888,1.);}`;
+void main(){o=vec4(t(1)*.85+t(2)*.8075+t(3)*.8075+t(4)*.888,1.);}`;
+// …and both in one pass: this picture at a quarter of its size, and beside it the wide glow gathered from the mips of the last picture's quarter (uP). The wide part
+// is one picture late, which nobody sees of something that soft; the quarter itself, which lies close round a light, is this picture's (FS_LAST adds the two)
+const FS_DOWN2 = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 wide;uniform sampler2D uC;uniform sampler2D uP;vec3 s(vec2 p){return min(texture(uC,p).rgb,vec3(40.));}
+vec3 t(int l){vec2 n=vec2(textureSize(uP,l)),p=uv*n-.5,f=fract(p),center=floor(p)+.5,a=3.-2.*f,b=1.+2.*f,lo=(center-(1.-f)/a)/n,hi=(center+1.+f/b)/n;float k=float(l);
+ return ((textureLod(uP,lo,k).rgb*a.x+textureLod(uP,vec2(hi.x,lo.y),k).rgb*b.x)*a.y+(textureLod(uP,vec2(lo.x,hi.y),k).rgb*a.x+textureLod(uP,hi,k).rgb*b.x)*b.y)/16.;}
+void main(){vec2 e=1./vec2(textureSize(uC,0));vec3 a=s(uv+e*vec2(-1,-1)),b=s(uv+e*vec2(1,-1)),c=s(uv+e*vec2(-1,1)),d=s(uv+e*vec2(1,1));
+ a/=1.+max(a.r,max(a.g,a.b));b/=1.+max(b.r,max(b.g,b.b));c/=1.+max(c.r,max(c.g,c.b));d/=1.+max(d.r,max(d.g,d.b));vec3 r=(a+b+c+d)*.25;r/=max(1.-max(r.r,max(r.g,r.b)),.02);
+ if(!(r.r>=0.&&r.g>=0.&&r.b>=0.))r=vec3(0);o=vec4(r,1.);wide=vec4(t(1)*.85+t(2)*.8075+t(3)*.8075+t(4)*.888,1.);}`;
 // ─── grade + tonemap. GLSL_GRADE: where the picture is read (bent), and from the colour of the scene there to the colour on the screen (grade; gk: how strong the grain is)
 const GLSL_GRADE = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uB;uniform sampler2D uB2;uniform sampler2D uZ;uniform vec2 uNF;uniform float uExp;uniform vec4 uDof;uniform float uSat;uniform vec4 uFade;uniform float uHurt;uniform float uT;uniform float uAb;uniform vec3 uRad;uniform float uBK;uniform float uHeat;uniform sampler2D uCau;uniform float uCon;uniform vec3 uTs;uniform vec3 uTh;
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
@@ -1005,10 +1033,16 @@ vec2 bent(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(
 vec3 grade(vec3 col,vec2 u_,float r2,float gk){
  #define uv u_
  if(uRad.z>0.){vec3 s=col;for(int i=1;i<6;i++)s+=texture(uC,uv+(uRad.xy-uv)*uRad.z*float(i)*.02).rgb;col=s/6.;}
- if(uDof.z>0.){float z=lz(texture(uZ,uv).r);float k=clamp((abs(z-uDof.x)-uDof.y)/max(uDof.y,.1)*.6,0.,1.)*uDof.z;vec3 b1=texture(uB,uv).rgb*.25;col=mix(col,b1,k);}
+ if(uDof.z>0.){float z=lz(texture(uZ,uv).r);float k=clamp((abs(z-uDof.x)-uDof.y)/max(uDof.y,.1)*.6,0.,1.)*uDof.z;
+ #ifdef GLOWM
+ vec3 b1=(texture(uB,uv).rgb+textureLod(uB2,uv,0.).rgb)*.25;
+ #else
+ vec3 b1=texture(uB,uv).rgb*.25;
+ #endif
+ col=mix(col,b1,k);}
 
  #ifdef GLOWM
- vec3 bl=textureLod(uB2,uv,0.).rgb+texture(uB,uv).rgb*.75;
+ vec3 bl=textureLod(uB2,uv,0.).rgb*1.75+texture(uB,uv).rgb*.75; // the quarter picture (uB2), and what was gathered from its mips (uB)
  #else
  vec3 bl=texture(uB2,uv).rgb;
  #endif
