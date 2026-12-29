@@ -13,6 +13,7 @@ const Bus = {
   },
   emit(ev, data) {
     const l = this.L[ev];
+    if (Perf.on && l && ev === 'frame') return Perf.emit(l, data); // each listener timed under its own name (sys/perf.js)
     if (l)
       for (let i = 0; i < l.length; i++)
         try {
