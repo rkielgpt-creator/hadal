@@ -711,7 +711,7 @@ class Swarm {
       r = c.right,
       wide = 1 / c.P[0],
       slant = sqrt(1 + wide * wide),
-      eyes = R.eyes || 0, // in a fight (Batches.watch) they keep to what is near
+      eyes = R.foeEye || 0, // in a fight (Batches.watch) they keep to what is near
       end = this.k.wings ? 60 : 27 - 7 * eyes, // there the dark has them
       shade = 150 - 80 * eyes,
       fine = [3.5, 5.5, 8][R.q || 0] * this.o.near * (1 - 0.4 * eyes);

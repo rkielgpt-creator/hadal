@@ -535,7 +535,7 @@ const Undergrowth = {
       }
     }
     // so much of it that it keeps to its triangles; on a phone to fewer where the whole picture has too many (R.spare)
-    const most = this.most[q] * (1 - 0.35 * (R.eyes || 0)) * (q < 2 ? clamp(R.thrift + 0.15, 0.55, 1) : 1);
+    const most = this.most[q] * (1 - 0.35 * (R.foeEye || 0)) * (q < 2 ? clamp(R.thrift + 0.15, 0.55, 1) : 1);
     this.want = 1;
     for (let k = 0; k < 4; k++) {
       let t = 0;

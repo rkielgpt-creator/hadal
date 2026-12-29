@@ -130,12 +130,12 @@ const Batches = {
     return !!I && I.n === s.n && I.n <= this.ids.length;
   },
   // Eyes on the foe: in a fight what lies beyond some 35 m goes one step coarser, and what is a speck there is left out. He looks at who wants to kill him, and there is haze over
-  // the rest. The limit comes in from afar over two seconds, so that nothing changes at a stroke. R.eyes: 0 nobody near … 1 a fight. Rich leaves everything as it is
+  // the rest. The limit comes in from afar over two seconds, so that nothing changes at a stroke. R.foeEye: 0 nobody near … 1 a fight. Rich leaves everything as it is
   far: 1e9,
   watch(dt) {
     const on = (G.combat || (G.player && G.player.lock)) && R.q < 2 && !Perf.off.eyes ? 1 : 0;
-    R.eyes = clamp((R.eyes || 0) + (on ? dt / 2 : -dt / 4), 0, 1);
-    this.far = R.eyes > 0 ? 35 + 75 * (1 - R.eyes) : 1e9;
+    R.foeEye = clamp((R.foeEye || 0) + (on ? dt / 2 : -dt / 4), 0, 1);
+    this.far = R.foeEye > 0 ? 35 + 75 * (1 - R.foeEye) : 1e9;
   },
   NEXT: [1, 3, 1, 4, 4], // the level after each: 0 fine, 2 middle, 1 coarse, 3 far, 4 farther
   // s alone, whole, by the distance of its cluster: for what has no list here
