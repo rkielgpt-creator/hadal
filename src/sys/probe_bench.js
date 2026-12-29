@@ -816,13 +816,13 @@ Object.assign(Probe, {
     return L;
   },
   // the results go where the address said: to this origin, or to this machine. Nowhere else, whatever the address says
-  post(text) {
+  post(text, progress) {
     let u;
     try {
       u = new URL(this.arg.report, location.href);
     } catch (e) {}
     if (!this.arg.report || !u || !(u.origin === location.origin || /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname))) return;
-    const body = JSON.stringify({ text, data: this.data || null });
+    const body = JSON.stringify(progress ? { progress } : { text, data: this.data || null }); // (progress: a word on the way, so that whoever waits knows where it stands)
     fetch(u.href, { method: 'POST', mode: u.origin === location.origin ? 'same-origin' : 'no-cors', headers: { 'content-type': 'text/plain' }, body }).catch(() => 0);
   },
   // ───── the whole of it
@@ -839,6 +839,8 @@ Object.assign(Probe, {
       ren = R.render;
     let F = null;
     this.foes = this.FIGHTS[A.region] || this.FIGHTS.shoal;
+    const say = this.say;
+    this.say = t => (t && t !== this.word && this.post('', t), say.call(this, t));
     this.whole = 99;
     el.innerHTML = `<h2>${LET('The fight bench')}</h2><p role="status"></p>`;
     this.say('Looking at the screen');
@@ -977,10 +979,15 @@ Object.assign(Probe, {
     M.secs = (performance.now() - t0) / 1000;
     const head = this.line.slice();
     this.line.push(...this.page(rows, heats, F, M), '', `start: programs ${((T.made - T.gl) / 1000).toFixed(1)} s, files and models by ${((T.here - T.page) / 1000).toFixed(1)} s, the sea stood at ${((T.title - T.page) / 1000).toFixed(1)} s`);
-    this.data = { v: 1, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T }, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
+    // how fast this machine is: what the little sum of tests/budget.mjs would take here (900 rounds; the usual machine needs 7.5 ms), from the long one of `heat`
+    const pace = heats.length ? (min(...heats.map(h => h[0])) * 900) / this.sumN : 0;
+    if (pace) this.line.push(`this machine: ${(pace / 7.5).toFixed(2)} times the usual one's time for the same sum`);
+    this.data = { v: 1, pace, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T }, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
   },
 });
 if (Probe.bench) {
+  Probe.post('', 'the page is read');
+  addEventListener('error', e => Probe.post('', 'error: ' + String(e.message || e).slice(0, 200)));
   if (Probe.arg.tier >= 0) window.FORCE_Q = Probe.arg.tier;
   if (Probe.arg.px) for (const q of QUALITY) q.px = Probe.arg.px;
 }

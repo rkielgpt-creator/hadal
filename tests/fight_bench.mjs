@@ -8,6 +8,7 @@
 //   node tests/fight_bench.mjs --compare shots/before.json shots/after.json                                    two runs side by side (here, no browser)
 //   node tests/fight_bench.mjs --far --json shots/after.json          the same from here: a machine for each region, side by side (add --webkit for that engine)
 //   --real    at the screen's own pace and with the card: for a machine that has one (adds pictures a second, late turns, script and card on end, the card alone)
+//   --mac     on a Mac: sends the link to Safari itself and then to an iPhone in the simulator, waits for each and prints its page (far -m mac -t 30 "python3 tools/manifest.py; node tests/fight_bench.mjs --mac")
 //   --serve [port]   opens nothing: prints the addresses, and whatever browser is sent there posts its page back (Safari on a Mac, a simulator, a phone on this machine)
 // The page works from a link alone: …/index.html?bench=fight&region=kelp&seed=351&report=http://127.0.0.1:PORT/report/x  (the head of probe_bench.js has every word).
 import { createRequire } from 'node:module';
@@ -21,14 +22,16 @@ const A = process.argv.slice(2),
   f1 = v => (v === undefined || v === null || isNaN(v) ? '?' : Math.abs(v) < 9.95 ? v.toFixed(1) : v.toFixed(0)),
   HEAD = [['js', 'script ms'], ['p99', '99th'], ['most', 'most'], ['calls', 'calls'], ['asks', 'asks'], ['sent', 'KB sent'], ['touched', 'KB touched'], ['passes', 'passes'], ['moved', 'MB moved'], ['points', 'M points'], ['draws', 'draws'], ['dom', 'page'], ['garbage', 'garbage KB'], ['over', 'over 25'], ['fps', 'a second'], ['late', 'late'], ['whole', 'script+card'], ['after', 'held after']],
   mean = (rows, k) => { const v = rows.map(r => r[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : undefined; },
-  everything = d => Object.fromEntries(HEAD.map(([k]) => [k, mean(d.rows.filter(r => r.key === 'all'), k)]));
+  // script's time as the usual machine would need it (the one that takes 7.5 ms for the little sum; tests/budget.mjs holds its limits the same way)
+  usual = (d, x) => (d.pace && typeof x === 'number' ? (x * 7.5) / Math.max(5.25, d.pace) : x),
+  everything = d => Object.fromEntries(HEAD.map(([k]) => [k, /^(js|p99|most)$/.test(k) ? usual(d, mean(d.rows.filter(r => r.key === 'all'), k)) : mean(d.rows.filter(r => r.key === 'all'), k)]));
 
 // the short of a run; the whole page is in shots/fight_bench/<id>.txt
 function short(id, d, took = '') {
   const e = everything(d), parts = d.rows.filter(r => r.key !== 'all'), b = k => mean(d.rows.filter(r => r.key === 'all'), k), key = e.whole !== undefined ? 'whole' : 'js';
-  console.log(`\n${id} (${[took, d.halt].filter(Boolean).join(', ')}): ` + HEAD.filter(([k]) => e[k] !== undefined).map(([k, t]) => `${t} ${f1(e[k])}`).join(' | '));
-  console.log(' by part: ' + d.parts.slice(0, 14).map(p => `${p[0]} ${p[1].toFixed(2)}/${f1(p[3])}`).join(' · '));
-  console.log(' left out (' + (key === 'whole' ? 'script+card' : 'script') + ' ms, calls, KB sent, MB moved): ' + parts.map(r => [r, r[key] - b(key)]).sort((x, y) => x[1] - y[1]).map(([r, v]) => `${r.key} ${v > 0 ? '+' : ''}${f1(v)}, ${f1(r.calls - b('calls'))}, ${f1(r.sent - b('sent'))}, ${f1(r.moved - b('moved'))}`).join(' · '));
+  console.log(`\n${id} (${[took, d.halt, d.pace ? 'script as on the usual machine, this one took ' + (d.pace / 7.5).toFixed(2) + ' times as long' : ''].filter(Boolean).join(', ')}): ` + HEAD.filter(([k]) => e[k] !== undefined).map(([k, t]) => `${t} ${f1(e[k])}`).join(' | '));
+  console.log(' by part: ' + d.parts.slice(0, 14).map(p => `${p[0]} ${usual(d, p[1]).toFixed(2)}/${f1(usual(d, p[3]))}`).join(' · '));
+  console.log(' left out (' + (key === 'whole' ? 'script+card' : 'script') + ' ms, calls, KB sent, MB moved): ' + parts.map(r => [r, key === 'js' ? usual(d, r[key] - b(key)) : r[key] - b(key)]).sort((x, y) => x[1] - y[1]).map(([r, v]) => `${r.key} ${v > 0 ? '+' : ''}${f1(v)}, ${f1(r.calls - b('calls'))}, ${f1(r.sent - b('sent'))}, ${f1(r.moved - b('moved'))}`).join(' · '));
   console.log(` first draws in the fight ${d.firsts.length}${d.firsts.length ? ': ' + [...new Set(d.firsts.map(x => x[0]))].join(' ') : ''}; asks ${Object.entries(d.asks || {}).map(([k, n]) => k + ' ' + n).join(', ') || 'none'}; over 25 ms ${d.slowN}${d.slow.length ? ': ' + d.slow.slice(0, 4).map(s => `${Math.round(s[0])} ${s[2]}`).join(' | ') : ''}`);
   if (d.swept) { const S = Object.entries(d.swept).filter(([k]) => k !== 'before'); console.log(` collections ${S.reduce((s, [, v]) => s + v.n, 0)} (${S.reduce((s, [, v]) => s + v.ms, 0).toFixed(0)} ms, longest ${Math.max(0, ...S.map(([, v]) => v.longest)).toFixed(1)})`); }
 }
@@ -47,7 +50,7 @@ if (flag('board')) {
   ];
   console.log(`| a fight, everything on, a picture | ${files.map((f, i) => path.basename(f, '.json').replace(/_/g, ' ')).join(' | ')} |\n|---|${files.map(() => '---').join('|')}|`);
   for (const [name, get, d] of rows) { const c = J.map(j => span(j, get, d)); if (c.some(Boolean)) console.log(`| ${name} | ${c.join(' | ')} |`); }
-  const parts = j => { const m = new Map(); for (const r of Object.values(j.runs)) for (const p of r.parts) m.set(p[0], (m.get(p[0]) || 0) + p[1] / Object.keys(j.runs).length); return [...m].sort((a, b) => b[1] - a[1]); };
+  const parts = j => { const m = new Map(); for (const r of Object.values(j.runs)) for (const p of r.parts) m.set(p[0], (m.get(p[0]) || 0) + usual(r, p[1]) / Object.keys(j.runs).length); return [...m].sort((a, b) => b[1] - a[1]); };
   for (const [i, j] of J.entries()) console.log(`\n${path.basename(files[i], '.json')}, script by part (mean of the regions): ` + parts(j).slice(0, 16).map(p => `${p[0]} ${p[1].toFixed(2)}`).join(' · '));
   // what leaving a part out takes away, against everything on as that stood before and after it; mean of the regions, of the last file
   const j = J[J.length - 1], K = ['calls', 'sent', 'touched', 'passes', 'moved', 'draws'], acc = new Map();
@@ -71,7 +74,7 @@ if (flag('compare')) {
     const p = everything(x), q = everything(y), noise = k => { const v = x.rows.filter(r => r.key === 'all').map(r => r[k]).filter(v => typeof v === 'number'); return v.length > 1 ? Math.max(...v) - Math.min(...v) : 0; };
     console.log(`\n${name}  (everything on, a picture: before → after; * beyond what the first run differed from itself)`);
     console.log(' ' + HEAD.filter(([k]) => p[k] !== undefined && q[k] !== undefined).map(([k, t]) => { const d = q[k] - p[k], far = Math.abs(d) > Math.max(noise(k), Math.abs(p[k]) * 0.03, 0.05); if (far && d > 0 && k !== 'fps') worse++; return `${t} ${f1(p[k])} → ${f1(q[k])}${far ? '*' : ''}`; }).join(' | '));
-    const P = new Map(x.parts.map(e => [e[0], e])), L = y.parts.map(e => [e[0], (P.get(e[0]) || [0, 0])[1], e[1]]).filter(e => Math.abs(e[2] - e[1]) >= 0.05).sort((u, v) => Math.abs(v[2] - v[1]) - Math.abs(u[2] - u[1])).slice(0, 10);
+    const P = new Map(x.parts.map(e => [e[0], e])), L = y.parts.map(e => [e[0], usual(x, (P.get(e[0]) || [0, 0])[1]), usual(y, e[1])]).filter(e => Math.abs(e[2] - e[1]) >= 0.05).sort((u, v) => Math.abs(v[2] - v[1]) - Math.abs(u[2] - u[1])).slice(0, 10);
     if (L.length) console.log(' script by part: ' + L.map(e => `${e[0]} ${e[1].toFixed(2)} → ${e[2].toFixed(2)}`).join(' · '));
     console.log(` first draws in the fight ${x.firsts.length} → ${y.firsts.length}; pictures over 25 ms ${x.slowN} → ${y.slowN}`);
   }
@@ -104,7 +107,7 @@ const scenes = A.filter((a, i) => !a.startsWith('--') && /^(shoal|open|kelp|pari
 if (!scenes.length) scenes.push('shoal', 'open', 'kelp', 'parish', 'vents');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 // the folder, and a place for the pages of results to be posted to
-const waiting = new Map(), got = new Map();
+const waiting = new Map(), got = new Map(), last = new Map();
 const server = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
   if (u.pathname.startsWith('/report/')) {
@@ -116,6 +119,7 @@ const server = http.createServer((q, r) => {
       const id = decodeURIComponent(u.pathname.slice(8));
       let j = null;
       try { j = JSON.parse(body); } catch { j = { text: body, data: null }; }
+      if (j && j.progress) { last.set(id, j.progress); return void r.writeHead(204).end(); } // a word on the way
       got.set(id, j);
       if (waiting.has(id)) waiting.get(id)(j);
       else if (flag('serve')) { console.log(`\n───── ${id}\n${j.text}`); keep(id, j); }
@@ -139,6 +143,43 @@ function keep(id, j) {
   fs.writeFileSync(path.join(base, 'shots/fight_bench', id + '.txt'), j.text + '\n');
   if (j.data) all.runs[id] = j.data;
   if (out) fs.writeFileSync(out, JSON.stringify(all));
+}
+// ───── on a Mac (far -m mac -t 30 "python3 tools/manifest.py; node tests/fight_bench.mjs --mac"): Safari itself, then an iPhone in the simulator, each sent the link and waited for
+if (flag('mac')) {
+  const { execSync } = await import('node:child_process');
+  const sh = (c, t = 120) => { try { return execSync(c, { timeout: t * 1000, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return `FAILED ${c.slice(0, 80)}: ${String(e.stderr || e.message).trim().slice(0, 300)}`; } };
+  const region = scenes[0], secs = +opt('wait', 420);
+  fs.mkdirSync(path.join(base, 'shots/fight_bench'), { recursive: true });
+  console.log(sh('sw_vers | tr "\\n" " "; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType 2>/dev/null | grep -E "Chipset|Metal|Vendor" | tr "\\n" " "', 60));
+  const one = async (id, open, shot) => {
+    const p = new Promise(r => { waiting.set(id, r); setTimeout(() => r(null), secs * 1000); }), t0 = Date.now();
+    const o = sh(open(address(region, id, '&tier=1')));
+    if (o) console.log(o);
+    const j = await p, took = `${((Date.now() - t0) / 1000).toFixed(0)} s`;
+    console.log(shot());
+    if (!j) return void console.log(`${id}: NO REPORT after ${took}; the last word from the page: ${last.get(id) || 'none at all'}`);
+    keep(id, j);
+    console.log(`\n───── ${id} (${took})\n${j.text}`);
+  };
+  if (!flag('nosafari')) {
+    await one(region + '-safari', u => `open -a Safari '${u}'`, () => sh(`screencapture -x /tmp/safari.png && sips -Z 900 /tmp/safari.png --out '${base}/shots/fight_bench/safari.png' > /dev/null`));
+    sh('pkill -x Safari');
+  }
+  if (!flag('nosim')) {
+    let udid = '', name = '';
+    try {
+      const D = JSON.parse(sh('xcrun simctl list devices available -j', 120)).devices, R = Object.keys(D).filter(k => /iOS/.test(k) && D[k].some(d => /^iPhone/.test(d.name))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const rt = R[R.length - 1], d = D[rt].filter(d => /^iPhone/.test(d.name)).pop();
+      udid = d.udid; name = `${d.name}, ${rt.split('.').pop()}`;
+    } catch (e) { console.log('no simulator to be had: ' + e.message.slice(0, 200)); }
+    if (udid) {
+      console.log(`simulator: ${name}`, sh(`xcrun simctl boot ${udid}`, 300), sh(`xcrun simctl bootstatus ${udid} -b > /dev/null 2>&1; echo booted`, 420));
+      await one(region + '-simulator', u => `xcrun simctl openurl ${udid} '${u}'`, () => sh(`xcrun simctl io ${udid} screenshot /tmp/sim.png > /dev/null 2>&1 && sips -Z 900 /tmp/sim.png --out '${base}/shots/fight_bench/simulator.png' > /dev/null`));
+      sh(`xcrun simctl shutdown ${udid}`, 60);
+    }
+  }
+  server.close();
+  process.exit(0);
 }
 if (flag('serve')) {
   console.log('open one of these in the browser to be measured (it runs by itself and posts its page here):');
