@@ -29,6 +29,7 @@ const Perf = {
     land: false, // the ground and what stands on it is not drawn
     split: false, // land that becomes: what the front has passed is drawn like the rest of it that is still to come
     lights: false, // no lamps of their own
+    scale: false, // the drawn picture keeps all its points, whatever the governor asks for (R.scale)
   },
   on: false, // is this picture being timed?
   every: 0, // …every nth is (0: none)

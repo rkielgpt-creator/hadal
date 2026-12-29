@@ -89,7 +89,7 @@ class Program {
       if (this.rows && t === gl.VERTEX_SHADER) s = Many.glsl(s, this.rows, this.props);
       s = s.replace('uniform vec3 uLo;uniform float uExt;', 'uniform vec4 uBox;\n#define uLo uBox.xyz\n#define uExt uBox.w\n'); // where a mesh lies and how large it is: told once for every draw, not twice (R.mesh)
       if (packed) s = packed + s.replace(Program.SMALL, (all, _, k) => (k in pack ? '' : all));
-      gl.shaderSource(o, (this.rows && t === gl.VERTEX_SHADER ? GLSL_HEAD.replace('#version 300 es\n', '#version 300 es\n#extension GL_ANGLE_multi_draw : require\n') : GLSL_HEAD) + d + s);
+      gl.shaderSource(o, (this.rows && t === gl.VERTEX_SHADER ? GLSL_HEAD.replace('#version 300 es\n', '#version 300 es\n#extension GL_ANGLE_multi_draw : require\n') : GLSL_HEAD) + d + Part.glsl(s)); // whoever reads the scene's depth or the scene behind it reads the part of them that is drawn into (core/render.js, Part)
       gl.compileShader(o);
       return o;
     };
@@ -412,9 +412,9 @@ class Target {
 }
 let _tri = null; // attribute-less fullscreen triangle
 const FSV = 'out vec2 uv;void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}';
+const noVao = () => _tri || (_tri = gl.createVertexArray()); // for what makes its corners itself
 const fsTri = () => {
-  if (!_tri) _tri = gl.createVertexArray();
-  gl.bindVertexArray(_tri);
+  gl.bindVertexArray(noVao());
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 // ───────────────────────── mesh decoding (see baker/core.h writeMesh) ─────────────────────────

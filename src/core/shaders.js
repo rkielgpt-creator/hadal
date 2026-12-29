@@ -886,7 +886,7 @@ void main(){vec2 e=1./vec2(textureSize(uV,0));float b=at(uv);vec4 s=texture(uV,u
 // ─── depth-aware upsample + composite
 const FS_COMP = GLSL_SHARE + `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uO;uniform sampler2D uV;uniform sampler2D uZ;uniform sampler2D uI;uniform vec2 uNF;uniform vec3 uRise;uniform vec2 uTan;uniform float uVeil;
 void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;float d=texture(uZ,uv).r,near=max((uNF.y-d*(uNF.y-uNF.x))/(uNF.x*uNF.y),.0083);
- vec4 s=vec4(0);float w=0.;vec2 m=vec2(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;vec2 g=texture(uI,c).rg;float n=max(g.r,.0083);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(n-near)/min(n,near)*6.);s+=texture(uV,c)*k;m+=vec2(n,g.g)*k;w+=k;}s/=w;m/=w;vec4 c=texture(uC,uv);float ca=c.a>1.5?.5:c.a; // 1: the world. Less, or more than one: something that lives (R.track)
+ vec4 s=vec4(0);float w=0.;vec2 m=vec2(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 c=(b+vec2(x,y)+.5)/r;vec2 g=texture(uI,c).rg;float n=max(g.r,.0083);float bw=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)+.03;float k=bw/(.02+abs(n-near)/min(n,near)*6.);s+=texture(uV,c)*k;m+=vec2(n,g.g)*k;w+=k;}s/=w;m/=w;vec4 c=texture(uC,min(uv*uPart.xy,uPart.zw));float ca=c.a>1.5?.5:c.a; // 1: the world. Less, or more than one: something that lives (R.track)
  // the small picture of the shafts holds all the water in front of whatever is broad enough for it. A rope that hangs nearer gets the share up to its own distance
  s=share(s,m.g,m.r/near);
  // overhead the sea is seen through clear water
@@ -896,9 +896,9 @@ void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;
  #define lz(z) (uNF.x*uNF.y/(uNF.y-(z)*(uNF.y-uNF.x)))
  float z=lz(d);
  // the shade is worked out for every fourth pixel from a few guesses each: sixteen neighbours together, those at the same depth, hide the grain
- if(ca>.99){vec2 e=1./vec2(textureSize(uO,0));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,u).r*k;n+=k;}c.rgb*=a/n;}
+ if(ca>.99){vec2 e=1./(uPartO.xy*vec2(textureSize(uO,0)));float a=0.,n=0.;for(int i=0;i<4;i++){vec2 u=uv+(vec2(i&1,i>>1)*2.-1.)*e;float k=1./(.02+abs(lz(texture(uZ,u).r)-z)/max(z,.1)*8.);a+=texture(uO,min(u*uPartO.xy,uPartO.zw)).r*k;n+=k;}c.rgb*=a/n;}
  #else
- if(ca>.99)c.rgb*=texture(uO,uv).r;
+ if(ca>.99)c.rgb*=texture(uO,min(uv*uPartO.xy,uPartO.zw)).r;
  #endif
  o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
 // ─── several pictures into one: each is shaken by less than a pixel, the last ones are carried along with the camera and kept while they agree.
@@ -937,19 +937,21 @@ void main(){resolveHistory();history=o;}`;
 // history is read where the pixel itself was, not where the shaken sample was
 const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform highp isampler2D uMvT;uniform vec3 uMvO;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
 // the smooth small picture, for a pixel with little or no past. Most pixels never ask for it
-#define SOFT textureLod(uC,uv+uJit,0.).rgb
+// the drawn picture lies in a part of its target (R.scale): n is that part's points, and a place in the picture becomes one in the target
+#define AT(u) min((u)*uPart.xy,uPart.zw)
+#define SOFT textureLod(uC,AT(uv+uJit),0.).rgb
 vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
 vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
-void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n,nh=vec2(textureSize(uH,0)),ph=1./nh,rr=nh*px;
+void resolveHistory(){vec2 n=uPartN.xy,px=uPartN.zw,nh=vec2(textureSize(uH,0)),ph=1./nh,rr=nh*px;
  // the sample nearest this pixel, and how far off it stands, in pixels of the large picture
- vec2 sp=(uv+uJit)*n,ce=floor(sp)+.5,d0=ce-sp,su=ce*px,e=d0*rr;vec4 c=texture(uC,su);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a,w=exp(-uUp.x*dot(e,e)),ws=w;vec3 cur=m*w;
+ vec2 sp=(uv+uJit)*n,ce=floor(sp)+.5,d0=ce-sp,su=ce*px,e=d0*rr;vec4 c=texture(uC,AT(su));vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a,w=exp(-uUp.x*dot(e,e)),ws=w;vec3 cur=m*w;
  #ifdef HQ
  const int K=8;vec2 D[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),vec2(1,1),vec2(-1,1),vec2(1,-1),vec2(-1,-1));
  #else
  const int K=4;vec2 D[4]=vec2[4](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1));
  #endif
  float z=texture(uZ,su).r,al[4],ha=la;vec2 zo=vec2(0.);
- for(int i=0;i<K;i++){vec4 t=texture(uC,su+D[i]*px);vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);ha=max(ha,t.a);if(i<4)al[i]=t.a;e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;}
+ for(int i=0;i<K;i++){vec4 t=texture(uC,AT(su+D[i]*px));vec3 y=a_(t.rgb);m1+=y;m2+=y*y;lo=min(lo,y);hi=max(hi,y);own=min(own,t.a);ha=max(ha,t.a);if(i<4)al[i]=t.a;e=(d0+D[i])*rr;w=exp(-uUp.x*dot(e,e));cur+=y*w;ws+=w;}
  // whose movement is it, at an edge? That of whatever is nearest. Where all of it is of one colour there is no edge that could be seen, and nobody asks how far away it lies
  vec3 flat_=hi-lo;if(ha!=own||max(flat_.x,max(flat_.y,flat_.z))>.012)for(int i=0;i<4;i++){float q=texture(uZ,su+D[i]*px).r;if(q<z){z=q;zo=D[i]*px;la=al[i];}}
  float N=float(K+1);m1/=N;vec3 sd=sqrt(max(m2/N-m1*m1,0.));cur/=ws;

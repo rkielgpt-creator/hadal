@@ -39,9 +39,11 @@ Object.assign(UI, {
       f._z = f.k < 0.01;
       const x = clamp((v[0] * 0.5 + 0.5) * Stage.w, 70, Stage.w - 70),
         y = clamp((0.5 - v[1] * 0.5) * Stage.h, Stage.h * (Stage.w > Stage.h ? 0.34 : 0.3), Stage.h * 0.52);
-      f.e.style.opacity = f.k.toFixed(2);
+      const o = f.k.toFixed(2),
+        near = f === best;
+      if (f._o !== o) f.e.style.opacity = f._o = o;
       if (vis) shown.push({ f, x, y });
-      f.e.classList.toggle('near', f === best);
+      if (f._near !== near) f.e.classList.toggle('near', (f._near = near));
     }
     // Keep the threads at the projected positions. Slide the captions along
     // the horizon in screen order, including when looking back at the fork.
@@ -54,10 +56,12 @@ Object.assign(UI, {
       const centre = single ? clamp(x, 12 + column / 2, Stage.w - 12 - column / 2)
         : clamp(x, left + column / 2, Stage.w - 8 - column * (shown.length - i - 0.5));
       left = centre + column / 2;
-      f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-      const span = f.e.lastElementChild;
-      span.style.maxWidth = column + 'px';
-      span.style.left = (centre - x).toFixed(1) + 'px';
+      const at = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`,
+        span = f.e.lastElementChild,
+        off = (centre - x).toFixed(1);
+      if (f._at !== at) f.e.style.transform = f._at = at;
+      if (f._col !== column) span.style.maxWidth = (f._col = column) + 'px';
+      if (f._off !== off) span.style.translate = (f._off = off) + 'px 0'; // not left: that would lay the page out again
     });
   },
   // ───── the way there, if it takes longer than a breath
