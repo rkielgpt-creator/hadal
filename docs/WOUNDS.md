@@ -139,3 +139,10 @@ He watches from four to six metres, on a screen as wide as a hand: ten centimetr
 An unhurt body is drawn by the ordinary shader. The wound shader runs only for a body that has been hurt. Nothing is allocated for beads in a fight, and the counts follow the Detail setting (`Gore.init`). Light detail draws threads straight and leaves out the sheet of a light blow. The player's own setting (`Wounds.level`: `full`, `less`, `none`) must be respected by anything new.
 
 `node tools/dry.mjs tests/wounds.js --seed 112` strikes, burns, kills and heals each kind of body and checks the rules above.
+
+### What it may cost
+
+- Script: carving at most 1 ms a picture (`Cuts.step`), 1.6 when more than three wait, nothing in the picture of the hit. A step (`yield`) should stay under half a millisecond.
+- Calls: all stumps and open cuts of one body are one mesh (`Gash.pack`), all painted faces lie in one picture with many layers (`Section.all`), and each vertex carries the number of its cut (`Section.tell`).
+- Uploads: `GoreTable` sends lines that changed, `Hide.flush` stretches that changed and that at most every fourth picture, streams go through `Feed` into the smallest buffer that holds them.
+- Floor: one pass a picture at most on a phone, six pictures a round (`Stains.flush`). Pieces: 5 on Low, 7 on Balanced, 18 on High; the oldest sinks away.
