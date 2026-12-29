@@ -217,17 +217,24 @@ const G = {
       p = this.player;
     World.ref = p.pos[1]; // which floor is meant by whoever does not say (world/levels.js)
     this.steer(I, p);
+    Perf.mark('hero');
     p.update(dt, I);
     if (this.token && this.token.dead) this.token = null;
+    Perf.end(), Perf.mark('foes');
     this.stepFoes(dt);
     World.ref = p.pos[1];
+    Perf.end(), Perf.mark('hero');
     p.body.finish();
+    Perf.end(), Perf.mark('fx');
     FX.step(dt);
+    Perf.end();
     this.flow(dt, raw, I);
     this.lights(dt);
     this.camera(raw, dt, I);
     this.atmos(dt);
-    UI.update(raw);
+    Perf.mark('page');
+    if (!Perf.off.page) UI.update(raw);
+    Perf.end();
     this.tock.dt = dt;
     this.tock.raw = raw;
     Bus.emit('frame', this.tock);

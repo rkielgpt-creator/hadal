@@ -519,16 +519,22 @@ const App = {
     try {
       Mesh.tris = 0;
       Purse.open((this.t0 = performance.now()));
+      Perf.turn(), Perf.mark('update'); // sys/perf.js: who takes how long, when somebody asks
       G.update(dt);
-      Snd.update(dt);
+      Perf.end(), Perf.mark('sound');
+      if (!Perf.off.sound) Snd.update(dt);
+      Perf.end();
       if (G.mode === 'away') return; // between regions there is nothing whole to draw, and the screen is dark
       const moved = performance.now();
       const asked = Governor.begin();
+      Perf.mark('draw');
       R.render(G.focus || G.player.pos);
       if (Warm.left && Warm.left.length && !window.MANUAL) Warm.step(0);
       if (asked) Governor.end(asked);
       Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
+      Perf.end(), Perf.mark('work');
       Work.turn(this.t0);
+      Perf.end();
       this.worked = (performance.now() - this.t0) / 1000;
       if (asked) Governor.handed();
     } catch (e) {
