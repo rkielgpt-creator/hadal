@@ -1,14 +1,32 @@
 {
  "name": "Hadal",
- "version": "0.11",
+ "version": "0.12",
  "date": "28 December 2026",
  "memo": [],
- "build": 16,
- "hash": "3c7c2d9049",
+ "build": 17,
+ "hash": "61f4f2f542",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.11",
+   "date": "28 December 2026",
+   "memo": [
+    "Mended: the game became choppy after a while and ran well again as soon as you read or picked up something. Two faults kept it slow after a few heavy seconds. It now gets out of that by itself.",
+    "When a phone needs relief, the picture becomes a little softer for a moment instead of dropping to half the pictures. You will hardly see it. Settings, Picture, Hold decides what comes first.",
+    "Still choppy? Pause, then tap \"Runs badly? Copy a report\" at the bottom, and paste it to us. Nothing is sent by itself.",
+    "Blades cut now. A blow opens the body it lands on: a real trough with lips, fat and meat, a piece hewn out, a hand that hangs by a strip, a limb that comes off where the edge went. Coats and robes open too.",
+    "Mended: wounded foes flickered until they died, and fencers flashed white with every hit.",
+    "What lies on the ground is easier to know from afar: every kind has its own light, shape and sound, and it comes to your hand.",
+    "The Shoal is open country as well. Beyond the first level the land begins at once, with a road through the ribs of a leviathan.",
+    "Ten new landscapes, a different handful in every descent, among them the Brine Mirrors, the Thousand Doors, the Tethered Orchard and the Black Dunes.",
+    "Travel by the chart: tap any beacon you have lit, and you stand beside it.",
+    "New to meet: the Cork Saviour, who hangs over gulfs and hauls people in; the Vigil, a flood of candles set out for the dead; the Shroud Topman, a dead sailor who wants to go up; and the Chapel of Ease, carried on the shoulders of twelve.",
+    "Ondrel arrives anew. The hall is silent when you step in. Look up.",
+    "Every creature knows four or more new moves, the great ones more, and they choose them by what you do. Foes have a life before they notice you: they patrol, keep watch and lie in wait."
+   ]
+  },
   {
    "version": "0.10.3",
    "date": "28 December 2026",
@@ -169,26 +187,21 @@
    ]
   }
  ],
- "size": 110441484,
- "wire": 105965812,
- "list": "06fe0eab3824967914a9343a5d6152b0693f9ab8b20b5eeee4ca1ee750e78011",
+ "size": 52262763,
+ "wire": 48010874,
+ "list": "c7b7e325782a57ab42ab310143230aa919ccbdc9f736431208d62f5676261809",
  "whole": [
-  180228908,
-  "4e510e9ab5e0935d31a6bf8718ed3e440f7587008a417058b6aedc03dde937a1",
-  128312594
+  149358186,
+  "15a61cf12e3e8165ab518a3a7d20099cf6dc7500ac2003a903f500347e664938",
+  109054162
  ],
  "details": [
-  "Mended: the game became choppy after a while and ran well again as soon as you read or picked up something. Two faults kept it slow after a few heavy seconds. It now gets out of that by itself.",
-  "When a phone needs relief, the picture becomes a little softer for a moment instead of dropping to half the pictures. You will hardly see it. Settings, Picture, Hold decides what comes first.",
-  "Still choppy? Pause, then tap \"Runs badly? Copy a report\" at the bottom, and paste it to us. Nothing is sent by itself.",
-  "Blades cut now. A blow opens the body it lands on: a real trough with lips, fat and meat, a piece hewn out, a hand that hangs by a strip, a limb that comes off where the edge went. Coats and robes open too.",
-  "Mended: wounded foes flickered until they died, and fencers flashed white with every hit.",
-  "What lies on the ground is easier to know from afar: every kind has its own light, shape and sound, and it comes to your hand.",
-  "The Shoal is open country as well. Beyond the first level the land begins at once, with a road through the ribs of a leviathan.",
-  "Ten new landscapes, a different handful in every descent, among them the Brine Mirrors, the Thousand Doors, the Tethered Orchard and the Black Dunes.",
-  "Travel by the chart: tap any beacon you have lit, and you stand beside it.",
-  "New to meet: the Cork Saviour, who hangs over gulfs and hauls people in; the Vigil, a flood of candles set out for the dead; the Shroud Topman, a dead sailor who wants to go up; and the Chapel of Ease, carried on the shoulders of twelve.",
-  "Ondrel arrives anew. The hall is silent when you step in. Look up.",
-  "Every creature knows four or more new moves, the great ones more, and they choose them by what you do. Foes have a life before they notice you: they patrol, keep watch and lie in wait."
+  "Light. No part of the land drowns in black any more: shade has colour, lamps reach farther, haze lies in layers, and every region has its own mood.",
+  "Half the download: a new phone fetches about 65 MB instead of 120, and can play after a quarter of that. This update is a large one for that reason; the next ones are small again.",
+  "Some places have not made up their mind. They shimmer between two or three things, and whatever your lantern touches first, they become for good: a bridge or something with teeth, a stair or a chest. Cover your lantern to pass without deciding.",
+  "He wakes under the hanging sea: a new beginning. Every keeper has an entrance and an end you can see now.",
+  "The high places of new lands have rooms on top and hollows beneath.",
+  "New to meet: the Wether, who means no harm and knows where things lie. Every landscape has inhabitants of its own.",
+  "The camera keeps his feet and his foe in the picture, and leans in on a heavy blow."
  ]
 }
