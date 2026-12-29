@@ -12,6 +12,7 @@
 //   &region=shoal|open|kelp|parish|vents  &seed=351  &secs=2 (a bout's length)  &parts=blood,shadows (only these; any name of Perf.off will do)  &tier=1
 //   &step=1   pictures in steps of a sixtieth, one after the other, not at the screen's pace: for machines without a card
 //   &dumb=1   nothing reaches the card but what makes things or answers (as tests/budget.mjs has it): the script alone is timed, everything is still counted
+//   &cast=chapel,mourner,mourner,chorister,chorister   five of one's own choosing;  &flare=1  his lantern flares now and then, so that what is oil burns
 //   &great=abbess   the strong one of the five is a keeper instead (any name of the Bestiary)
 //   &long=180  instead of the bouts: one fight of so many seconds with everything on, a row for every five, and what lies about counted with it (pieces, tissue,
 //              drops, marks, fires): does a fight grow dearer as its carnage gathers? Before it and after it the hero swings at nothing, and at last the ground is wiped
@@ -25,7 +26,7 @@ Object.assign(Probe, {
         return m ? decodeURIComponent(m[1]) : '';
       },
       n = (k, d) => (s(k) === '' || isNaN(+s(k)) ? d : +s(k));
-    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report'), great: s('great'), long: n('long', 0) };
+    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report'), great: s('great'), long: n('long', 0), cast: s('cast'), flare: n('flare', 0) };
   })(),
   // who fights where (tests/budget.mjs has the same five), and where they stand before him
   FIGHTS: {
@@ -103,7 +104,8 @@ Object.assign(Probe, {
       C = this.cast,
       c = cos(p.yaw || 0),
       s = sin(p.yaw || 0),
-      V = this.foes.map((id, i) => (id === 'chorister' ? i : -1)).filter(i => i >= 0);
+      V0 = this.foes.map((id, i) => (id === 'chorister' ? i : -1)).filter(i => i >= 0),
+      V = V0.length ? V0 : [this.foes.length - 1];
     p.hp = p.maxHp = 1e6;
     for (let i = 0; i < C.length; i++) {
       const f = C[i];
@@ -632,6 +634,14 @@ Object.assign(Probe, {
     const slice = async (phase, fight) => {
       this.say(`${phase}, ${t} s`);
       if (fight) this.turnover(kills++);
+      // (&flare: every ten seconds a lamp's worth of oil is spilt before him, as when a jar breaks; his lantern's flare sets it alight)
+      if (fight && this.arg.flare && kills % 2 === 0) {
+        const p = G.player,
+          y = p.yaw || 0;
+        try {
+          Spill.burst([p.pos[0] + sin(y) * 1.6, p.pos[1] + 0.6, p.pos[2] + cos(y) * 1.6], [0, 0.6, 0], { blood: 'oil', amount: 0.7, speed: 2, wide: 1 });
+        } catch (e) {}
+      }
       const a = await this.go(4.2, 0, true),
         c = await this.go(0.8, 2),
         r = this.row({ key: 'all', name: phase, a, b: null, c });
@@ -1061,6 +1071,7 @@ Object.assign(Probe, {
       ren = R.render;
     let F = null;
     this.foes = (this.FIGHTS[A.region] || this.FIGHTS.shoal).slice();
+    if (A.cast) this.foes = A.cast.split(/[,+ ]+/).filter(Boolean).slice(0, 5); // five of one's own choosing (the common one that falls and comes again is the chorister, if there is one)
     if (A.great) this.foes[max(0, this.foes.findIndex(id => id === 'hermit' || id === 'hollow'))] = A.great; // one of them a great one: a keeper by its name in the Bestiary
     const say = this.say;
     this.say = t => (t && t !== this.word && this.post('', t), say.call(this, t));
@@ -1140,7 +1151,7 @@ Object.assign(Probe, {
         ren.call(this, f);
         Probe.drawn += performance.now() - t;
       };
-      this.hands(false, true);
+      this.hands(false, true, !!A.flare);
       Perf.listen(1);
       // the place is looked at first: what it sends to the card when it is first drawn is not the fight's
       this.say('The place');

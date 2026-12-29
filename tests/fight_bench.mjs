@@ -9,6 +9,7 @@
 //   node tests/fight_bench.mjs --far --json shots/after.json          the same from here: a machine for each region, side by side (add --webkit for that engine)
 //   --long 180   one fight of three minutes with everything on instead of the bouts, a row for every five seconds with what lies about counted: does it grow dearer
 //                as the carnage gathers? (add --wait 500; with --far a machine a region as ever)
+//   --cast chapel,mourner,mourner,chorister,chorister   five of one's own choosing;  --flare  his lantern flares now and then, and what is oil burns
 //   --off many   the whole run with a switch of Perf.off thrown from the start (for those that are read once: many); compare it with a run without
 //   --real    at the screen's own pace and with the card: for a machine that has one (adds pictures a second, late turns, script and card on end, the card alone)
 //   --mac     on a Mac: sends the link to Safari itself and then to an iPhone in the simulator, waits for each and prints its page (far -m mac -t 30 "python3 tools/manifest.py; node tests/fight_bench.mjs --mac")
@@ -106,7 +107,7 @@ if (flag('far')) {
 
 const wk = flag('webkit'), real = flag('real'), full = flag('full');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
-const scenes = A.filter((a, i) => !a.startsWith('--') && /^(shoal|open|kelp|parish|vents)$/.test(a) && !/^--(secs|parts|tier|px|json|root|serve|page|great|off|long|wait|many|seed)$/.test(A[i - 1] || ''));
+const scenes = A.filter((a, i) => !a.startsWith('--') && /^(shoal|open|kelp|parish|vents)$/.test(a) && !/^--(secs|parts|tier|px|json|root|serve|page|great|off|long|wait|many|seed|cast)$/.test(A[i - 1] || ''));
 if (!scenes.length) scenes.push('shoal', 'open', 'kelp', 'parish', 'vents');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 // the folder, and a place for the pages of results to be posted to
@@ -138,7 +139,7 @@ const server = http.createServer((q, r) => {
 const port = +opt('serve', 0) || 0;
 await new Promise(r => server.listen(flag('serve') && port ? port : 0, '127.0.0.1', r));
 const home = 'http://127.0.0.1:' + server.address().port;
-const address = (region, id, more = '') => `${home}/${opt('page', 'dev.html')}?bench=fight&region=${region}&seed=${opt('seed', 351)}&secs=${opt('secs', real ? 2 : wk ? 3 : 6)}${opt('parts', '') ? '&parts=' + opt('parts', '') : ''}${opt('great', '') ? '&great=' + opt('great', '') : ''}${opt('off', '') ? '&off=' + opt('off', '') : ''}${opt('long', '') ? '&long=' + opt('long', '') : ''}${more}&report=${encodeURIComponent(`${home}/report/${id}`)}`;
+const address = (region, id, more = '') => `${home}/${opt('page', 'dev.html')}?bench=fight&region=${region}&seed=${opt('seed', 351)}&secs=${opt('secs', real ? 2 : wk ? 3 : 6)}${opt('parts', '') ? '&parts=' + opt('parts', '') : ''}${opt('great', '') ? '&great=' + opt('great', '') : ''}${opt('off', '') ? '&off=' + opt('off', '') : ''}${opt('long', '') ? '&long=' + opt('long', '') : ''}${opt('cast', '') ? '&cast=' + opt('cast', '') : ''}${flag('flare') ? '&flare=1' : ''}${more}&report=${encodeURIComponent(`${home}/report/${id}`)}`;
 const out = opt('json', ''), all = { when: new Date().toISOString(), browser: wk ? 'webkit' : 'chrome', runs: {} };
 if (out && fs.existsSync(out) && flag('add')) Object.assign(all.runs, JSON.parse(fs.readFileSync(out, 'utf8')).runs);
 function keep(id, j) {
@@ -245,7 +246,7 @@ const { chromium, webkit } = createRequire(wk ? '/tmp/wk/x.js' : import.meta.url
 const browser = wk ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
 let bad = 0;
 async function play(region) {
-  const id = `${region}${opt('great', '') ? '+' + opt('great', '') : ''}${opt('long', '') ? '-long' : ''}-${wk ? 'webkit' : 'chrome'}`, t0 = Date.now();
+  const id = `${region}${opt('great', '') ? '+' + opt('great', '') : ''}${opt('long', '') ? '-long' : ''}${flag('flare') ? '-flare' : ''}-${wk ? 'webkit' : 'chrome'}`, t0 = Date.now();
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   const errs = [];
   page.on('pageerror', e => errs.push('page error: ' + e.message.slice(0, 300)));

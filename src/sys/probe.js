@@ -276,7 +276,7 @@ const Probe = {
     await this.settle();
   },
   // the hands of a player who strikes, rolls and looks about, the same in every test
-  hands(run, clock) {
+  hands(run, clock, flare) {
     let n = 0,
       was = 0;
     Input.read = () => {
@@ -289,7 +289,7 @@ const Probe = {
       const k = floor(n / 34),
         go = k !== was;
       was = k;
-      return !go ? [] : k % 9 === 8 ? ['roll'] : [k % 4 === 3 ? 'heavy' : 'atk'];
+      return !go ? [] : flare && k % 11 === 5 ? ['flare'] : k % 9 === 8 ? ['roll'] : [k % 4 === 3 ? 'heavy' : 'atk']; // (flare: now and then his lantern flares, and what is oil burns)
     };
   },
   async view(name, all) {
