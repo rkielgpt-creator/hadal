@@ -34,7 +34,7 @@ const Diary = {
       f = (x, d = 0) => x.toFixed(d),
       p = G.player.pos;
     this.put(
-      `${this.clock()} ${f(this.n / this.sec)}fps uneven ${f((100 * this.uneven) / this.n)}% worst ${f(this.most * 1000)} | script ${f((this.work / this.n) * 1000, 1)}/${f(this.busy * 1000)}${g.over ? ` handed over in ${f(g.over, 1)}` : ''} ${g.x ? 'card' : 'through the card in'} ${f(g.card() || g.last || 0)} | ` +
+      `${this.clock()} ${f(this.n / this.sec)}fps uneven ${f((100 * this.uneven) / this.n)}% worst ${f(this.most * 1000)} | script ${f((this.work / this.n) * 1000, 1)}/${f(this.busy * 1000)}${g.over ? ` handed over in ${f(g.over, 1)}` : ''} ${g.x ? 'card' : 'through the card in'} ${f(g.card() || g.last || 0)}${g.known && !g.blind ? ` whole ${g.known.most ? '<' : ''}${f(g.known.ms, 1)}` : ''} | ` +
         `step ${g.at} px ${f(R.scaleMul * (R.scaleK || 1) * 100)} 1/${App.every} of ${f(App.hz || 0)}Hz${g.fight ? ' fight' : ''} | foes ${G.foes.filter(o => !o.far && !o.dormant).length}/${G.foes.length} tris ${f(Mesh.tris / 1000)}k sounds ${Snd.live ? Snd.live.size : '?'} queue ${Work.q.length} | ${G.region || '?'} ${f(p[0])},${f(p[2])}`,
     );
     this.n = this.sec = this.uneven = this.most = this.work = this.busy = 0;

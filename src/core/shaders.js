@@ -689,11 +689,11 @@ const FS_GRAIN = `in vec4 vG;flat in vec3 vS;flat in vec2 vK;out vec4 o;void mai
 const VS_CLOTH =
   GLSL_COMMON +
   `
-layout(location=0) in vec3 c_p;layout(location=1) in vec3 c_n;layout(location=2) in vec3 c_t;layout(location=3) in vec2 c_u;uniform mat4 uVP;uniform float uLay;
+layout(location=0) in vec3 c_s;layout(location=1) in vec3 c_l;uniform vec4 uCo;layout(location=2) in vec3 c_t;layout(location=3) in vec2 c_u;uniform mat4 uVP;uniform float uLay;
 #ifndef DEPTH
 uniform vec4 uCl;out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;out mat3 vR;out vec2 vU;
 #endif
-void main(){
+void main(){vec3 c_p=c_s*uCo.w+uCo.xyz,c_n=c_l*1e-4;
 #ifndef DEPTH
 float deep=length(c_n);vec3 n=c_n/deep,t=normalize(c_t-n*dot(c_t,n));vP=c_p;vR=mat3(t,cross(n,t),n);vN=vec3(0,0,1);vU=c_u;vB=vec3(c_u*uCl.xy*5.,0.);vC=vec4(.4,.1,.1,.9);vK=vec4(deep-2.,0,0,.2);vL=vec3(uLay,5.,0.);vF=vec4(0.,1.,.0,0.);vG=vec3(1.);
 #endif
@@ -903,7 +903,7 @@ void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;
  o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
 // ─── several pictures into one: each is shaken by less than a pixel, the last ones are carried along with the camera and kept while they agree.
 // Alpha says whose pixel it is: 1 the world; a number over 32 a body, whose own movement is taken off as well; 0 nobody's, keep nothing
-const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform sampler2D uMvT;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
+const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform highp isampler2D uMvT;uniform vec3 uMvO;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
 vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
 vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
 void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,uv);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a;
@@ -918,7 +918,7 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,u
  int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(texture(uC,uv+uJit).rgb,1.);return;}
  vec4 ndc=vec4((uv+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
  if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}
- else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*3,k/200);vec4 w=uIVP*ndc;w=vec4(w.xyz/w.w,1.);q=uPVP*vec4(dot(texelFetch(uMvT,t,0),w),dot(texelFetch(uMvT,t+ivec2(1,0),0),w),dot(texelFetch(uMvT,t+ivec2(2,0),0),w),1.);}
+ else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*2,k/200);vec4 w=uIVP*ndc,d=vec4(texelFetch(uMvT,t,0))/32767.;vec3 s=vec3(texelFetch(uMvT,t+ivec2(1,0),0).xyz)/8192.,e=w.xyz/w.w-uMvO;q=uPVP*vec4(e+2.*cross(d.xyz,cross(d.xyz,e)+d.w*e)+s+uMvO,1.);}
  else q=uRe*ndc;vec2 v=q.xy/q.w*.5+.5-zo;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(c.rgb,1.);return;}
  vec3 h;
  #ifdef HQ
@@ -935,7 +935,7 @@ void main(){resolveHistory();history=o;}`;
 // has near it, the nearer the more, and keeps the weight of all it has gathered in the history's alpha: a pixel that lost its past
 // starts from the smooth small picture and is sharp again within a few frames. The shake has more places to stand (R.shake), and the
 // history is read where the pixel itself was, not where the shaken sample was
-const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform sampler2D uMvT;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
+const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform highp isampler2D uMvT;uniform vec3 uMvO;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
 // the smooth small picture, for a pixel with little or no past. Most pixels never ask for it
 // the drawn picture lies in a part of its target (R.scale): n is that part's points, and a place in the picture becomes one in the target
 #define AT(u) min((u)*uPart.xy,uPart.zw)
@@ -958,7 +958,7 @@ void resolveHistory(){vec2 n=uPartN.xy,px=uPartN.zw,nh=vec2(textureSize(uH,0)),p
  int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(SOFT,0.);return;}
  vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
  if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}
- else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*3,k/200);vec4 w=uIVP*ndc;w=vec4(w.xyz/w.w,1.);q=uPVP*vec4(dot(texelFetch(uMvT,t,0),w),dot(texelFetch(uMvT,t+ivec2(1,0),0),w),dot(texelFetch(uMvT,t+ivec2(2,0),0),w),1.);}
+ else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*2,k/200);vec4 w=uIVP*ndc,d=vec4(texelFetch(uMvT,t,0))/32767.;vec3 s=vec3(texelFetch(uMvT,t+ivec2(1,0),0).xyz)/8192.,e=w.xyz/w.w-uMvO;q=uPVP*vec4(e+2.*cross(d.xyz,cross(d.xyz,e)+d.w*e)+s+uMvO,1.);}
  else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(SOFT,0.);return;}
  vec3 h;float W;
  {vec2 p=v*nh-.5,f=fract(p);p=floor(p)+.5;vec2 g=1.-f,w0=uUp.w*f*g*g,w3=uUp.w*f*f*g,w1=1.+f*f*((uUp.w+2.)*f-uUp.w-3.),w2=1.-w0-w1-w3,w=w1+w2,t1=(p+w2/w)*ph,t0=(p-1.)*ph,t3=(p+2.)*ph;vec4 mid=texture(uH,t1);W=mid.a;
@@ -994,16 +994,16 @@ const FS_GLOW = `in vec2 uv;out vec4 o;uniform sampler2D uC;
 vec3 t(int l){vec2 n=vec2(textureSize(uC,l)),p=uv*n-.5,f=fract(p),center=floor(p)+.5,a=3.-2.*f,b=1.+2.*f,lo=(center-(1.-f)/a)/n,hi=(center+1.+f/b)/n;float k=float(l);
  return ((textureLod(uC,lo,k).rgb*a.x+textureLod(uC,vec2(hi.x,lo.y),k).rgb*b.x)*a.y+(textureLod(uC,vec2(lo.x,hi.y),k).rgb*a.x+textureLod(uC,hi,k).rgb*b.x)*b.y)/16.;}
 void main(){o=vec4(textureLod(uC,uv,0.).rgb+t(1)*.85+t(2)*.8075+t(3)*.8075+t(4)*.888,1.);}`;
-// ─── grade + tonemap, then FXAA + sharpen to screen
-const FS_GRADE = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uB;uniform sampler2D uB2;uniform sampler2D uZ;uniform vec2 uNF;uniform float uExp;uniform vec4 uDof;uniform float uSat;uniform vec4 uFade;uniform float uHurt;uniform float uT;uniform float uAb;uniform vec3 uRad;uniform float uBK;uniform float uHeat;uniform sampler2D uCau;uniform float uCon;uniform vec3 uTs;uniform vec3 uTh;
+// ─── grade + tonemap. GLSL_GRADE: where the picture is read (bent), and from the colour of the scene there to the colour on the screen (grade; gk: how strong the grain is)
+const GLSL_GRADE = `in vec2 uv;out vec4 o;uniform sampler2D uC;uniform sampler2D uB;uniform sampler2D uB2;uniform sampler2D uZ;uniform vec2 uNF;uniform float uExp;uniform vec4 uDof;uniform float uSat;uniform vec4 uFade;uniform float uHurt;uniform float uT;uniform float uAb;uniform vec3 uRad;uniform float uBK;uniform float uHeat;uniform sampler2D uCau;uniform float uCon;uniform vec3 uTs;uniform vec3 uTh;
 float lz(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
 vec3 tm(vec3 x){ // AgX-like curve in a rotated space
  const mat3 A=mat3(.842479,.0423282,.0423757,.0784336,.878469,.0784336,.0792237,.0791661,.879143);const mat3 B=mat3(1.19688,-.0528968,-.0529716,-.0980209,1.1519,-.0980434,-.0990297,-.0989612,1.15107);
  x=A*x;x=clamp((log2(max(x,1e-6))+12.47393)/16.5,0.,1.);vec3 x2=x*x,x4=x2*x2;x=15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+.4298*x2+.1191*x-.00232;
  float l=dot(x,vec3(.2126,.7152,.0722));x=l+(x-l)*1.28;x=pow(max(x,0.),vec3(1.22));return clamp(B*x,0.,1.);}
-void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(uCau,vec2(uv.x*2.2,uv.y*1.3-uT*.22)).ba+texture(uCau,vec2(uv.x*5.1+.3,uv.y*2.7-uT*.41)).ab*.5-.75;u_+=w*uHeat*.0075*smoothstep(3.,16.,z);}
+vec2 bent(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(uCau,vec2(uv.x*2.2,uv.y*1.3-uT*.22)).ba+texture(uCau,vec2(uv.x*5.1+.3,uv.y*2.7-uT*.41)).ab*.5-.75;u_+=w*uHeat*.0075*smoothstep(3.,16.,z);}return u_;}
+vec3 grade(vec3 col,vec2 u_,float r2,float gk){
  #define uv u_
- vec2 c=uv-.5;float r2=dot(c,c);vec3 col=texture(uC,uv).rgb;if(uAb>0.){vec2 ab=c*r2*uAb;col.r=texture(uC,uv+ab).r;col.b=texture(uC,uv-ab).b;}
  if(uRad.z>0.){vec3 s=col;for(int i=1;i<6;i++)s+=texture(uC,uv+(uRad.xy-uv)*uRad.z*float(i)*.02).rgb;col=s/6.;}
  if(uDof.z>0.){float z=lz(texture(uZ,uv).r);float k=clamp((abs(z-uDof.x)-uDof.y)/max(uDof.y,.1)*.6,0.,1.)*uDof.z;vec3 b1=texture(uB,uv).rgb*.25;col=mix(col,b1,k);}
 
@@ -1016,7 +1016,27 @@ void main(){vec2 u_=uv;if(uHeat>0.){float z=lz(texture(uZ,uv).r);vec2 w=texture(
  col*=1.-smoothstep(.12,.95,r2*1.6)*.42;col=tm(col);
  // split tone: cold ink in the shadows, bone in the lights
  float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,uSat);col+=uTs*(1.-l)*(1.-l)+uTh*l*l;col+=2.*uCon*col*(1.-col)*(col-.3); // steeper round the middle, and the dark end stays open
- vec3 p3=fract(vec3(gl_FragCoord.xyx+floor(uT*24.)*vec3(17.,59.,17.))*.1031);p3+=dot(p3,p3.yzx+33.33);float g=fract((p3.x+p3.y)*p3.z)-.5;col+=g*.018*(1.-l*.6);col=mix(col,uFade.rgb,uFade.a);o=vec4(clamp(col,0.,1.),dot(col,vec3(.299,.587,.114)));}`;
+ vec3 p3=fract(vec3(gl_FragCoord.xyx+floor(uT*24.)*vec3(17.,59.,17.))*.1031);p3+=dot(p3,p3.yzx+33.33);float g=fract((p3.x+p3.y)*p3.z)-.5;col+=g*.018*(1.-l*.6)*gk;return mix(col,uFade.rgb,uFade.a);
+ #undef uv
+}
+`;
+// …into a picture of its own, for FS_FXAA: only where no history is kept, and for a picture that is to stand alone (R.noTaa)
+const FS_GRADE = GLSL_GRADE + `void main(){vec2 u=bent(),c=u-.5;float r2=dot(c,c);vec3 col=texture(uC,u).rgb;if(uAb>0.){vec2 ab=c*r2*uAb;col.r=texture(uC,u+ab).r;col.b=texture(uC,u-ab).b;}col=grade(col,u,r2,1.);o=vec4(clamp(col,0.,1.),dot(col,vec3(.299,.587,.114)));}`;
+// …and straight onto the screen, with what FS_KEEN did after it in a second picture as large as the screen: one pass, and one stored picture, fewer. The steps of an edge are
+// smoothed and every point is pushed away from its neighbours first, on the picture as the history gives it, in numbers that run as the screen's own do: nr is tm() for a
+// grey to within a few parts in a hundred, x/(x+.3) of the light to the power of 7/8, with the light and the dark corners in it, and bk goes back. So the bright end has
+// as little room to be pushed into as it had after the grade. Then the colour, as before. The grain is
+// laid on after the sharpening now, so it is made as strong as the sharpening used to leave it (a point less w of each of four neighbours, over 1 - 4w)
+const FS_LAST = GLSL_GRADE + `uniform float uSh;float ex;vec3 nr(vec3 c){vec3 r=sqrt(max(c,0.)*ex),x=r*sqrt(r)*sqrt(sqrt(r));return x/(x+.3);}vec3 bk(vec3 p){p=min(p,.9995);return pow(.3*p/(1.-p),vec3(1.142857))/ex;}vec3 wd(vec3 p){return clamp(mix(vec3(dot(p,vec3(.299,.587,.114))),p,1.25),0.,1.);}
+void main(){vec2 u=bent(),e=1./vec2(textureSize(uC,0)),v=u-.5;float r2=dot(v,v);ex=uExp*(1.-smoothstep(.12,.95,r2*1.6)*.42);vec3 h=texture(uC,u).rgb,m=nr(h),a=nr(texture(uC,u+vec2(0.,-e.y)).rgb),b=nr(texture(uC,u+vec2(0.,e.y)).rgb),c=nr(texture(uC,u+vec2(-e.x,0.)).rgb),d=nr(texture(uC,u+vec2(e.x,0.)).rgb);
+ const vec3 Y=vec3(.299,.587,.114);float my=dot(m,Y);vec2 g=vec2(dot(d-c,Y),dot(b-a,Y));float l=length(g);
+ if(l>.06){vec2 t=vec2(-g.y,g.x)/l*e;vec3 p=nr(textureLod(uC,u+t,0.).rgb),q=nr(textureLod(uC,u-t,0.).rgb);float s=(dot(p,Y)-my)*(my-dot(q,Y));m=mix(m,(p+q)*.5,.75*smoothstep(0.,.0009,s));}
+ // how far it may be pushed is asked of the colours as tm() spreads them, a quarter wider: a red that the screen shows with no blue in it is not pushed at all, as before
+ vec3 wa=wd(a),wb=wd(b),wc=wd(c),wd_=wd(d),wm=wd(m),lo=min(min(wa,wb),min(wc,wd_)),hi=max(max(wa,wb),max(wc,wd_)),k=min(min(lo,wm)/(4.*hi+1e-3),(1.-max(hi,wm))/(4.001-4.*lo));float w=min(min(k.r,min(k.g,k.b)),.1875)*uSh;
+ vec3 col=bk((m-w*(a+b+c+d))/(1.-4.*w)),dl=col-h;
+ // the red and the blue are read a little to the side, and sharpened by as much as the middle is
+ if(uAb>0.){vec2 ab=v*r2*uAb;col.r=max(texture(uC,u+ab).r+dl.r,0.);col.b=max(texture(uC,u-ab).b+dl.b,0.);}
+ col=grade(col,u,r2,sqrt(1.+4.*w*w)/(1.-4.*w));o=vec4(clamp(col,0.,1.),1.);}`;
 // The last step to the screen where several pictures were put together before it (TAA, TSR). What moves on its own has no such past: where an edge steps from one row to
 // the next, the pixel is brighter than one neighbour along the edge and darker than the other, and takes the middle of the two. A small light is brighter than both and is
 // left alone. Then every pixel is pushed away from its four neighbours as far as their own range allows and no farther, so nothing rings

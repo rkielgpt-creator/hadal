@@ -129,6 +129,15 @@ const Batches = {
     const I = this.lists.get(s.vao);
     return !!I && I.n === s.n && I.n <= this.ids.length;
   },
+  // Eyes on the foe: in a fight what lies beyond some 35 m goes one step coarser, and what is a speck there is left out. He looks at who wants to kill him, and there is haze over
+  // the rest. The limit comes in from afar over two seconds, so that nothing changes at a stroke. R.foeEye: 0 nobody near … 1 a fight. Rich leaves everything as it is
+  far: 1e9,
+  watch(dt) {
+    const on = (G.combat || (G.player && G.player.lock)) && R.q < 2 && !Perf.off.eyes ? 1 : 0;
+    R.foeEye = clamp((R.foeEye || 0) + (on ? dt / 2 : -dt / 4), 0, 1);
+    this.far = R.foeEye > 0 ? 35 + 75 * (1 - R.foeEye) : 1e9;
+  },
+  NEXT: [1, 3, 1, 4, 4], // the level after each: 0 fine, 2 middle, 1 coarse, 3 far, 4 farther
   // s alone, whole, by the distance of its cluster: for what has no list here
   whole(s, mirror, lk) {
     const lod = s.vao2 ? s.mesh.has(mirror ? 4 : s.d > (s.lod || 24) * lk ? 1 : 0) : 0;
@@ -187,7 +196,7 @@ const Batches = {
         if (far && hyp(source[at + 3] - ex, source[at + 11] - ez) >= far) continue;
         const d = hyp(max(0, abs(B[k] - ex) - B[k + 3]), max(0, abs(B[k + 1] - ey) - B[k + 4]), max(0, abs(B[k + 2] - ez) - B[k + 5]));
         // less than two pixels across (in the mirror eight: there everything is stirred)
-        if (hyp(B[k + 3], B[k + 4], B[k + 5]) * px < (mirror ? d * 4 : d)) continue;
+        if (hyp(B[k + 3], B[k + 4], B[k + 5]) * px < (mirror ? d * 4 : d > this.far ? d * 2.5 : d)) continue;
         if (d < near && (d < 1.3 || this.bars(B, k, ex, ey, ez))) {
           if (!job) {
             job = this.jobs[this.barred] || (this.jobs[this.barred] = { list: null, start: 0, end: 0, first: null, ids: new Float64Array(128), count: 0 });
@@ -202,6 +211,8 @@ const Batches = {
           const z = Z[i], own = from * z, was = L[i], h = was ? hold : 1;
           l = d > far5 * z * (was === 4 ? hold : 1) ? 4 : d > far4 * z * (was >= 3 ? hold : 1) ? 3 : d > own * (was === 1 || was >= 3 ? hold : 1) ? 1 : k3 && d > min(own * this.MIDDLE, near3 * z) * h ? 2 : 0;
           L[i] = l;
+          if (d > this.far) l = this.NEXT[l];
+          while (l && !(l === 1 ? k2 : l === 2 ? k3 : l === 3 ? k4 : k5)) l = l === 4 ? 3 : l === 3 ? 1 : 0;
         } else l = k5 && d > far5 * Z[i] ? 4 : k4 && d > far4 * Z[i] ? 3 : k2 ? 1 : 0;
         if (l === 1) n1++;
         else if (l === 2) n2++;
@@ -345,3 +356,4 @@ const Batches = {
     s.mesh.draw(p.vao, count, lod);
   },
 };
+Bus.on('frame', t => Batches.watch(t.raw));

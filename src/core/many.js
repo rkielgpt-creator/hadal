@@ -224,29 +224,35 @@ const Many = {
     for (const k of ['bindFramebuffer', 'blendFunc', 'blendFuncSeparate', 'blendEquation', 'blendEquationSeparate', 'bufferSubData', 'texSubImage2D', 'colorMask', 'depthFunc', 'frontFace', 'viewport', 'scissor', 'polygonOffset', 'clear', 'clearBufferfv',
       'invalidateFramebuffer', 'blitFramebuffer', 'drawBuffers', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements', 'readPixels', 'finish', 'flush', 'fenceSync', 'bindBufferBase', 'bindBufferRange', 'useProgram']) go(k);
     // Switches are thrown when something is about to be drawn, and only those that are set otherwise by then: many a one is turned on and off again with nothing in between
-    const want = new Map(), is = new Map(), late = (k, f) => {
-      raw[k] = gl[k];
-      gl[k] = f;
+    const KEYS = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.POLYGON_OFFSET_FILL], N = KEYS.length, want = new Int32Array(N + 2).fill(-1), is = want.slice();
+    let any = false;
+    for (const k of ['enable', 'disable', 'depthMask', 'cullFace']) raw[k] = gl[k];
+    const turn = (v, on) => {
+      const i = KEYS.indexOf(v);
+      if (i < 0) return raw[on ? 'enable' : 'disable'].call(gl, v);
+      want[i] = on;
+      any = true;
     };
-    late('enable', v => want.set(v, true));
-    late('disable', v => want.set(v, false));
-    late('depthMask', v => want.set('depthMask', !!v));
-    late('cullFace', v => want.set('cullFace', v));
-    gl.isEnabled = v => !!(want.has(v) ? want.get(v) : is.get(v)); // (to ask the card would hold the page)
+    gl.enable = v => turn(v, 1);
+    gl.disable = v => turn(v, 0);
+    gl.depthMask = v => ((want[N] = v ? 1 : 0), (any = true));
+    gl.cullFace = v => ((want[N + 1] = v), (any = true));
+    gl.isEnabled = v => (i => (want[i] >= 0 ? want[i] : is[i]) === 1)(KEYS.indexOf(v)); // (to ask the card would hold the page)
     this.settle = () => {
-      if (!want.size) return;
-      let other = false;
-      for (const [k, v] of want) if (is.get(k) !== v) other = true;
-      if (other) {
-        if (this.n) this.go();
-        for (const [k, v] of want)
-          if (is.get(k) !== v) {
-            is.set(k, v);
-            if (k === 'depthMask' || k === 'cullFace') raw[k].call(gl, v);
-            else raw[v ? 'enable' : 'disable'].call(gl, k);
-          }
+      if (!any) return;
+      any = false;
+      let sent = false;
+      for (let i = 0; i < N + 2; i++) {
+        const v = want[i];
+        want[i] = -1;
+        if (v < 0 || v === is[i]) continue;
+        if (this.n && !sent) this.go();
+        sent = true;
+        is[i] = v;
+        if (i < N) raw[v ? 'enable' : 'disable'].call(gl, KEYS[i]);
+        else if (i === N) raw.depthMask.call(gl, !!v);
+        else raw.cullFace.call(gl, v);
       }
-      want.clear();
     };
     // one buffer is bound as often as it is written: again and again the same
     raw.bindBuffer = gl.bindBuffer;
