@@ -2283,6 +2283,8 @@ const Wounds = {
       }
     f.hides = l;
     if (typeof Tissue !== 'undefined') for (const h of l) Tissue.meet(h);
+    // and a cut is rehearsed on it as it comes near, not at the first blow: code runs slowly the first few times
+    if (l[0] && l[0].def.parts && f !== G.player) BodyParts.ahead(f, l[0], l[0].def.parts);
     return l;
   },
   // from now on every hurt() of this creature passes through Wounds.hurt
