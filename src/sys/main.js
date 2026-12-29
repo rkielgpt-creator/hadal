@@ -534,7 +534,13 @@ const App = {
       Perf.turn(), Perf.mark('update'); // sys/perf.js: who takes how long, when somebody asks
       G.update(dt);
       Perf.end(), Perf.mark('sound');
-      if (!Perf.off.sound) Snd.update(dt);
+      // (what breaks in the sound must not cost the picture)
+      if (!Perf.off.sound && !this.resting('sound'))
+        try {
+          Snd.update(dt);
+        } catch (e) {
+          this.fault('sound', e);
+        }
       Perf.end();
       if (G.mode === 'away') return; // between regions there is nothing whole to draw, and the screen is dark
       const moved = performance.now();
@@ -546,7 +552,12 @@ const App = {
       if (asked) Governor.end(asked);
       Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
       Perf.end(), Perf.mark('work');
-      Work.turn(this.t0);
+      if (!this.resting('work'))
+        try {
+          Work.turn(this.t0);
+        } catch (e) {
+          this.fault('work', e);
+        }
       Perf.end();
       this.worked = (performance.now() - this.t0) / 1000;
       if (asked) Governor.handed();

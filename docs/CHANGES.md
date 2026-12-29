@@ -1,5 +1,10 @@
 # Hadal
 
+## 0.13.2 (29 December 2026)
+
+- Mended: a sinker on the line stopped the picture, and again every time that save was opened. Saves that stood still open again, with everything in them. All 27 sinkers have been worn, taken off, saved and brought back.
+- A fault in the sound can no longer stop the picture either.
+
 ## 0.13.1 (29 December 2026)
 
 - Mended: the game could stand still at a beacon after the waves of foes, and again every time the save was opened. What stopped it can't stop it any more.

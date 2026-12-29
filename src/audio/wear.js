@@ -51,6 +51,7 @@ Object.assign(Snd, {
     let sum = 0;
     for (let i = 0; i < n; i++) {
       const p = P[Math.floor(((i + 0.5) * P.length) / n)];
+      if (!p) continue;
       for (let j = i * 3, a = 0; a < 3; j++, a++) {
         const v = q.fresh ? 0 : (p[a] - q.at[j]) / s;
         q.at[j] = p[a];

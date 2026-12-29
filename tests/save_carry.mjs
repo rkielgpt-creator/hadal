@@ -72,6 +72,7 @@ const play = L => `
     const from = G.player.pos.slice();
     for (let k = 0; k < 600; k++) { G.player.hp = G.player.maxHp; for (const f of G.foes) f.hp = Math.min(f.hp, 1e9); step(1); }
     Save.secs = 700 + i;
+    Growth.own = ['manacle', 'gravechain']; Growth.worn = ['manacle', null, 'gravechain']; // (put on at the last moment: up to 0.13.1 a worn sinker stopped the game)
     check(await Save.now('carry'), 'could not save');
     await Save.leave();
     await G.restart();
@@ -95,7 +96,8 @@ const look = L => `
     check(dist2(p, at) < 0.6, region + ': he stands ' + dist2(p, at).toFixed(1) + ' m from where he stood');
     check(World.walk(p[0], p[2], p[1]) < 0.3, region + ': he stands outside the map');
     for (let k = 0; k < 240; k++) { G.player.hp = G.player.maxHp; step(1); }
-    check(!App.err && !G.player.dead, region + ': it stopped');
+    check(!App.err && !G.player.dead && !Object.keys(App.faults || {}).length, region + ': it stopped ' + JSON.stringify(App.faults));
+    check(G.player.rig.P.every(Boolean) && Growth.worn.join() === 'manacle,,gravechain', region + ': his sinkers ' + Growth.worn);
     check(await Save.now('carry'), 'could not write ' + region);
     await Save.leave();
     await G.restart();

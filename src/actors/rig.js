@@ -352,7 +352,7 @@ class HeroRig {
     // what lies on his back is lifted by the air when he runs, and slaps down again
     let lift = 0;
     if (q.out) {
-      const v = min(vdist(A, P[q.i]) / dt, 7);
+      const v = P[q.i] ? min(vdist(A, P[q.i]) / dt, 7) : 0;
       q.gone += dt * (2 + 1.4 * v);
       lift = 0.55 * v * v * max(0, 0.45 + n1(q.gone + 9 * q.i)) * h * h;
       qrotTo(HR_W, Rr[q.par], q.out);
@@ -400,8 +400,9 @@ class HeroRig {
     }
     // nothing hangs into the body: keep it on the outside of its pivot
     const d = vnormTo(HR_D, vsubTo(HR_D, t, A));
-    Rr[q.i] = qmulTo(M.R[q.i], qfromToTo(HR_Q, rest, d), Rr[q.par]);
-    P[q.i] = vcopy(M.P[q.i], A);
+    // (what he puts on later, a sinker, comes with lists of its own)
+    Rr[q.i] = qmulTo(M.R[q.i] || (M.R[q.i] = [0, 0, 0, 1]), qfromToTo(HR_Q, rest, d), Rr[q.par]);
+    P[q.i] = vcopy(M.P[q.i] || (M.P[q.i] = [0, 0, 0]), A);
   }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);

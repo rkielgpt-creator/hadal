@@ -519,7 +519,7 @@ class HeroBody {
       const a = { mesh, m: m4(), em: 1, rim: 0.3 },
         an = [1.25, 0.82, 0.42][k],
         q = {
-          i: 60 + k,
+          i: this.rig.n + this.worn.length, // right behind his own bones: his lists of joints have no gaps (tests/relics.js)
           par: 1,
           p: [sin(an) * 0.212, 1.028 - 0.006 * k, cos(an) * 0.186],
           l: 0.075 + 0.012 * k,
