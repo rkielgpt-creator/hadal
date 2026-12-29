@@ -692,16 +692,87 @@ Object.assign(Probe, {
     // the same calls with one triangle each, all in one point: what asking costs. And all the shapes, but no points
     T.calls = await this.clock(this.list(L, null, true, true), 150);
     T.shapes = await this.clock(this.list(L, null, true), 150);
+    // (the same again without what carries bytes: for what a KB sent costs, below. All that plays this list comes before anything that may make targets anew)
+    const ups = c => /^(bufferData|bufferSubData|texSubImage2D|texSubImage3D|compressedTexSubImage2D|compressedTexSubImage3D)$/.test(c.k);
+    T.quiet = await this.clock(this.list(L.filter(c => !ups(c)), null, true, true), 150);
     F.err = gl.getError();
-    R.scaleMul = 0.5;
-    App.resize(true);
+    this.points(true);
     draw();
     draw();
     T.half = await this.clock(this.list(this.record(() => (draw(), draw()))), 150);
-    R.scaleMul = 1;
-    App.resize(true);
+    this.points(false);
     draw();
     F.whole = base.reduce((s, v) => s + v, 0) / base.length;
+    // ───── what things cost here, one by one
+    const g = gl,
+      U = (F.unit = {});
+    let kb = 0;
+    for (const c of L) if (ups(c)) for (const a of c.a) if (ArrayBuffer.isView(a)) kb += a.byteLength;
+    U.calls = L.length / 2;
+    U.kb = kb / 2048;
+    // a call: all of them with one triangle each into one point. A KB sent: the same without what carries bytes, and the difference
+    U.call = T.calls / U.calls;
+    U.sent = U.kb > 1 ? max(0, T.calls - T.quiet) / U.kb : 0;
+    // an ask with nothing before it: the way there and back
+    this.sync();
+    let t = performance.now();
+    for (let i = 0; i < 60; i++) g.getError();
+    U.ask = (performance.now() - t) / 60;
+    // a pass over a target as large as the drawn picture, with one point drawn: loaded and stored (nothing said), or cleared first and thrown away after
+    const P = this.paint;
+    if (P && R.main) {
+      const mk = () => {
+          const tx = g.createTexture();
+          g.activeTexture(g.TEXTURE15);
+          g.bindTexture(g.TEXTURE_2D, tx);
+          g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA16F, R.main.w, R.main.h);
+          const f = g.createFramebuffer();
+          g.bindFramebuffer(g.FRAMEBUFFER, f);
+          g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tx, 0);
+          return { tx, f };
+        },
+        two = [mk(), mk()],
+        att = [g.COLOR_ATTACHMENT0],
+        pass = said => {
+          this.sync();
+          const t = performance.now();
+          for (let i = 0; i < 30; i++)
+            for (const x of two) {
+              g.bindFramebuffer(g.FRAMEBUFFER, x.f);
+              g.viewport(0, 0, 1, 1);
+              if (said) g.clear(g.COLOR_BUFFER_BIT);
+              g.useProgram(P.p);
+              g.uniform1f(P.k, i);
+              fsTri();
+              if (said) g.invalidateFramebuffer(g.FRAMEBUFFER, att);
+            }
+          this.sync();
+          return (performance.now() - t) / 60;
+        };
+      g.bindTexture(g.TEXTURE_2D, null);
+      g.disable(g.BLEND);
+      g.disable(g.DEPTH_TEST);
+      pass(false);
+      U.pass = pass(false);
+      U.passSaid = pass(true);
+      for (const x of two) g.deleteFramebuffer(x.f), g.deleteTexture(x.tx);
+      Program.cur = null;
+      Program.bound[15] = null;
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+    }
+    // a first draw: what the driver took to build a way to draw to order, behind the loading page and in the warming
+    const ways = [...Object.entries(this.first), ...Object.entries(this.later)].filter(e => e[1][1]),
+      n1 = ways.reduce((q, e) => q + e[1][1], 0) + this.warmed[1],
+      ms1 = ways.reduce((q, e) => q + e[1][0], 0) + this.warmed[0];
+    U.first = n1 ? ms1 / n1 : 0;
+    U.firsts = n1;
+    U.dear = ways
+      .map(e => [e[0], e[1][0] / e[1][1]])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(e => `${e[0]} ${e[1].toFixed(1)}`)
+      .join(', ');
+    F.err2 = g.getError();
     return F;
   },
   // ───── what is said
@@ -817,9 +888,19 @@ Object.assign(Probe, {
       if (F.passes.length) L.push(` without: ${minus(F.passes)}`);
       if (F.kinds.length) L.push(` in the main view: ${minus(F.kinds)}`);
       if (F.gore.length) L.push(` of the fight: ${minus(F.gore)}`);
+      const U = F.unit,
+        u = v => (v === undefined ? '?' : v < 0.1 ? v.toFixed(4) : v.toFixed(2));
+      if (U)
+        L.push(
+          '',
+          'WHAT THINGS COST HERE (ms)',
+          ` a call ${u(U.call)} (${k(U.calls)} of a picture, each with one triangle into one point: ${f(F.T.calls)}); a KB sent ${u(U.sent)} (${k(U.kb)} KB of a picture: ${f(F.T.calls - F.T.quiet)}); an ask with nothing before it ${u(U.ask)}; a pass over a target of the drawn size ${u(U.pass)} loaded and stored, ${u(U.passSaid)} cleared first and thrown away after; a first draw ${u(U.first)} (${U.firsts} of them; the dearest: ${U.dear})${F.err2 ? ` (error ${F.err2})` : ''}`,
+        );
     }
     if (M.first) L.push('', M.first);
     if (M.err) L.push(`an error in play during "${M.err}" (the fight went on)`);
+    if (M.flat) L.push(M.flat);
+    if (M.gl.length) L.push(`THE CARD REFUSED SOMETHING (gl.getError after a bout): ${M.gl.join(', ')}`);
     return L;
   },
   // the results go where the address said: to this origin, or to this machine. Nowhere else, whatever the address says
@@ -840,7 +921,7 @@ Object.assign(Probe, {
       t0 = performance.now(),
       rows = [],
       heats = [],
-      M = { region: A.region, sound: '?', secs: 0, skipped: [], first: '', err: '', bouts: 0 },
+      M = { region: A.region, sound: '?', secs: 0, skipped: [], first: '', err: '', bouts: 0, gl: [] },
       real = !A.step,
       key = e => e.stopImmediatePropagation(),
       ren = R.render;
@@ -962,9 +1043,20 @@ Object.assign(Probe, {
         if (this.halt) break;
         rows.push(this.row(o));
         if (App.err && !M.err) M.err = name;
+        if (!this.dumbed) {
+          const e = gl.getError(); // (asked between bouts: what the card refused in this one)
+          if (e) M.gl.push(`0x${e.toString(16)} ${name}`);
+        }
         if (k === 'all' && i) {
           heats.push(this.heat());
-          if (!F && real && !this.dumbed) F = await this.flat();
+          if (!F && !this.flatTried && real && !this.dumbed)
+            try {
+              F = await this.flat();
+            } catch (e) {
+              M.flat = `the card alone: stopped (${e.message || e})`; // (the fight goes on without it)
+              F = null;
+              this.flatTried = true;
+            }
         }
       }
     } catch (e) {
@@ -990,7 +1082,7 @@ Object.assign(Probe, {
     // how fast this machine is: what the little sum of tests/budget.mjs would take here (900 rounds; the usual machine needs 7.5 ms), from the long one of `heat`
     const pace = heats.length ? (min(...heats.map(h => h[0])) * 900) / this.sumN : 0;
     if (pace) this.line.push(`this machine: ${(pace / 7.5).toFixed(2)} times the usual one's time for the same sum`);
-    this.data = { v: 1, pace, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T }, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
+    this.data = { v: 1, pace, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T, unit: F.unit }, gl: M.gl, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
   },
 });
 if (Probe.bench) {
