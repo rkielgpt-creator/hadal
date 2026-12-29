@@ -1,0 +1,6 @@
+// a real fight seen through the game's own camera: node v.mjs <id> <tag> [tier]
+import {boot,HELP} from './boot.mjs';import {execSync} from 'child_process';const [,,id,tag,q='1']=process.argv;const g=await boot({w:852,h:393,q:+q});await g.page.evaluate(HELP);const ev=(f,a)=>g.page.evaluate(f,a);const names=[];const shot=async()=>{const n=tag+'_'+names.length;await g.shot(n);names.push(n)};
+await ev(async id=>{const f=await stage(id,0,30,{seed:5});G.cine=null;for(let i=0;i<300&&!(f.hides&&f.hides.length);i++){stepFrame(2);G.player.hp=9999;await new Promise(r=>setTimeout(r,3))}stepFrame(30);f.hp=f.maxHp=600},id);
+const hit=(k,n)=>ev(([k,n])=>{const a=F.hp;for(let t=0;t<4;t++){G.player.hp=9999;const d=dist2(F.pos,G.player.pos);if(d>1.9)G.put({p:vadd(F.pos,vmul(vnorm(vsub(G.player.pos,F.pos)),1.6)),yaw:yawOf(G.player.pos,F.pos)});G.player.yaw=yawOf(G.player.pos,F.pos);if(G.cam)0;G.player.press(k);for(let i=0;i<70;i++){G.update(1/60);if(F.hp<a){stepFrame(n);return +(a-F.hp).toFixed(0)}}}return 0},[k,n]);
+const L=[];for(const k of ['atk','atk','heavy']){L.push(await hit(k,8));await shot();await ev(()=>stepFrame(6));await shot();await ev(()=>stepFrame(9));await shot();await ev(()=>stepFrame(30))}
+console.log(id,L);execSync(`montage ${names.map(n=>n+'.jpg').join(' ')} -tile 3x -geometry 640x295+3+3 ${tag}.jpg`);await g.close();
