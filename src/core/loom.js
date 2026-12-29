@@ -108,7 +108,9 @@ const Loom = {
       H[3] = cos(yaw);
       H[4] = k;
     }
+    Perf.mark('cloth');
     const ok = this.x.step(S.at);
+    Perf.end();
     c.p.set(S.p);
     c.q.set(S.q);
     return ok;
@@ -118,7 +120,9 @@ const Loom = {
     const S = this.of(c);
     if (!S) return false;
     S.p.set(c.p);
+    Perf.mark('cloth');
     this.x.refine(S.at);
+    Perf.end();
     c.vd.set(S.vd);
     const b = c.box || (c.box = new Float32Array(6));
     for (let k = 0; k < 3; k++) {

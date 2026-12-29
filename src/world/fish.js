@@ -666,7 +666,9 @@ class Swarm {
     this.ib = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ib);
     gl.bufferData(gl.ARRAY_BUFFER, this.B.byteLength, gl.DYNAMIC_DRAW);
-    this.vao = Fish.body(this.o.kind).map(m => {
+    // fine near by; coarse behind those, in the sea's light and in the mirror: each has its own beginning in the list, and so a layout of its own
+    const [fine, coarse] = Fish.body(this.o.kind);
+    this.vao = [fine, coarse, coarse, coarse].map(m => {
       const v = gl.createVertexArray();
       gl.bindVertexArray(v);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
@@ -786,8 +788,8 @@ class Swarm {
     p.set('uGait', this.gait);
     if (pre !== 'd') p.all(this.skin);
     // in the shadow and in the water they are coarse, all of them
-    if (pre === 'd') this.run(this.vao[1], this.n, this.nShade);
-    else if (pre) this.run(this.vao[1], 0, R.q < 2 ? this.nNear : this.nSeen);
+    if (pre === 'd') this.run(this.vao[2], this.n, this.nShade);
+    else if (pre) this.run(this.vao[3], 0, R.q < 2 ? this.nNear : this.nSeen);
     else {
       this.run(this.vao[0], 0, this.nNear);
       this.run(this.vao[1], this.nNear, this.nSeen - this.nNear);

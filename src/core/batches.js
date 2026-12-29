@@ -8,7 +8,7 @@ const Batches = {
   add(I, data) {
     const { lo, hi } = I.mesh;
     I.source = data;
-    I.first = this.next;
+    I.first = Many.on ? I.slot : this.next;
     this.next += I.n;
     this.lists.set(I.vao, I);
     // Include the anchor since uFar shrinks a prop towards it. A rotating
@@ -75,6 +75,7 @@ const Batches = {
     I.off = (I.off || 0) + (v ? 1 : -1);
     gl.bindBuffer(gl.ARRAY_BUFFER, I.buf);
     gl.bufferSubData(gl.ARRAY_BUFFER, i * 64, v ? this.none : I.source, v ? 0 : i * 16, 16);
+    if (Many.on) Slots.put(I.slot + i, v ? this.none : I.source, 1, v ? 0 : i * 16);
     R.shadowsChanged();
     return true;
   },
@@ -323,6 +324,7 @@ const Batches = {
   },
   send(list, start, end, first, key, ids, count, lod, one) {
     const s = list[start];
+    if (Many.on) return s.mesh.list(ids, count, lod);
     if (one && count === s.n) {
       s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
       return;

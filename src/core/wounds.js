@@ -67,7 +67,7 @@ const GoreTable = {
   lo: 0,
   hi: GORE_H, // lines changed since the last upload lie between these two
   new_: new Uint8Array(GORE_H).fill(1), // and these are they
-  next: GORE_LINES + 1,
+  next: GORE_LINES + 2, // (the line before it: the cuts, Section.tell)
   used: new Uint8Array(GORE_LINES),
   rows: {},
   tex: null,
@@ -937,17 +937,9 @@ class Hide {
     this.mesh.draw(lod && this.mesh.k2 ? this.vao2 : this.vao, n, lod);
     if (!lod && this.extra && this.extra.length) this.open_();
   }
-  // what stands open on it (wounds_gash.js) and what is left where something came off, each a small mesh of its own
+  // what stands open on it (wounds_gash.js) and what is left where something came off, all of it one mesh (Gash.pack)
   open_() {
-    let wet = -1;
-    const as = w => {
-      if (w === wet) return;
-      if (wet < 0) gl.vertexAttrib4f(10, 0, 0, 0, 0);
-      gl.vertexAttrib4f(11, 0.24 * w, 0.12 * w, 0, 0);
-      wet = w;
-    };
-    for (const x of this.extra) if (!x.gash) (as(x.wet), x.mesh.draw());
-    if (this.pack) (as(0), this.pack.draw());
+    if (this.pack) this.pack.draw();
   }
   free() {
     GoreTable.free(this.line);
@@ -956,7 +948,8 @@ class Hide {
     if (!this.dm) return;
     for (const v of [this.vao, this.vao2, this.cut, this.cut2]) if (v) gl.deleteVertexArray(v);
     for (const b of [this.vb, this.cutB, this.cutB2]) if (b) gl.deleteBuffer(b);
-    for (const x of this.extra || []) if (x.mesh) x.mesh.free();
+    for (const x of this.extra || []) Gash.lose(x);
+    this.extra = null;
     if (this.pack) this.pack.free();
     this.pack = null;
     this.dm = null;
@@ -3288,6 +3281,9 @@ const BodyParts = {
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1, noRefl: r < 0.15, noShadow: r < (R.q < 2 ? 0.17 : 0.05) }, // (nobody misses the shadow or the mirror picture of a scrap)
     });
     Debris.pieces.push(pc);
+    // the oldest makes room in time: it sinks away, and does not vanish when the next one comes
+    const o0 = Debris.pieces[0];
+    if (Debris.pieces.length >= Debris.maxPieces && o0 !== pc) o0.t = max(o0.t, o0.life || 24);
     if (o.hang && plan) this.hangs(pc, h, o, plan);
     if (o.dry) this.shed(pc);
     else if (o.n) this.bleed(f, h, o, pc, plan);
@@ -3916,7 +3912,7 @@ const Gore = {
     Wounds.cap = [8, 12, 16][R.q];
     Spill.cap = [160, 320, 640][R.q];
     Spill.q = [0.55, 0.85, 1.25][R.q];
-    Debris.maxPieces = [6, 9, 18][R.q];
+    Debris.maxPieces = [5, 7, 18][R.q];
     Debris.cap = [50, 100, 160][R.q];
     Spill.init();
     Stains.init();
@@ -4071,6 +4067,7 @@ const Gore = {
   },
   // the ground shaders ask for the marks on it
   ground(p) {
+    if (p.u.uSec) p.set('uSec', Section.all || R.noPic);
     if (p.u.uStR) p.set('uStC', Stains.col).set('uStW', Stains.wet).set('uStR', Stains.c[0], Stains.c[1], STAIN_M, Stains.on ? 1 : 0);
   },
 };
