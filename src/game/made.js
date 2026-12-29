@@ -27,17 +27,26 @@ class Made {
     const N = (this.N = { id: n.id, seed: n.seed, x: x0, y: y0, z: z0, yaw, flags: o.flags || {} }), realm = World.realm || { id: World.region || 'shoal', seed: 1 }, at = (x, z) => World.land(x, z);
     this.stuff = STUFF[realm.id] || STUFF.parish;
     if (!f) return;
+    // o.slow: made in small pieces between pictures; `made` says when it is there. Nobody may show it before
+    const G = this.make(f, N, realm, at, y0);
+    if (o.slow) this.made = Work.add(G, 0);
+    else for (const _ of G);
+  }
+  *make(f, N, realm, at, y0) {
     const b = Object.create(RoomCtx.prototype);
     Object.assign(b, { realm, node: N, region: realm.id, R0: this.R, level: y0, works: Object.assign([], RAW), flames: [], warn: [], sets: [], bumps: [], T: this });
     b.set = (m, x, y, z, q = {}) => b.sets.push({ m, x, y, z, yaw: 0, s: 1, lean: 0, roll: 0, ...q });
     b.solid = (x, z, r, high = 2, mat) => b.bumps.push([x, z, r, high, mat]);
     f(b);
+    yield;
     const W = new Works({ n: N, realm, c: b, wx: (x, z) => this.wx(x, z), wz: (x, z) => this.wz(x, z) }, { at, land: { at } });
-    for (const _ of W.run());
+    for (const _ of W.run()) yield;
     this.D = W.finish() || (W.meshes.size ? { list: W.list, plates: [], walls: W.walls, ladders: [], lifts: [], swings: [], winds: [], parts: [], meshes: [...W.meshes.values()].map(M => M.done()) } : null);
     if (this.D) {
       this.D.skins = [];
       for (const d of this.D.meshes) {
+        yield;
+        if (this.gone) return; // let go of while it was being made
         const m = new Mesh(d);
         this.D.skins.push(m);
         this.bufs.push(m);
