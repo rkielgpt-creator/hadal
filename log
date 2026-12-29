@@ -1,0 +1,13 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.evaluate: TypeError: G.cine.end is not a function
+    at eval (eval at evaluate (:311:30), <anonymous>:1:55)
+    at UtilityScript.evaluate (<anonymous>:313:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+    at /home/runner/work/hadal/hadal/tests/live_fight.mjs:19:12 {
+  log: []
+}
+
+Node.js v24.24.0
