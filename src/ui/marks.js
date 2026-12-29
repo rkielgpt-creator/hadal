@@ -25,7 +25,7 @@ void gauge(){vec2 h=vA.zw;float t=h.y*1.24,y=(q.y+h.y)/(2.*h.y),d=prow(q,h,t);
  on((v<m?mix(a,b,v/m):mix(b,c,(v-m)/(1.-m)))*(1.+.4*vC.y),in_*cov(x-vB.y*w)*step(.0005,vB.y));
  float s=.2*h.x,k=mod(q.x+h.x,s);on(hx(0x02080a),.55*cov(max(abs(k-s+.5)-.5,h.y*.1-q.y))*cov(d));}
 // under a foe's bar: the line that fills from the middle as its balance goes
-void line(){float w=vA.z*vB.y,x=abs(q.x)/max(w,.01),e=vC.x>.5?1.-smoothstep(.64,1.,x):1.-min(x,1.);if(vC.y>.5)on(hx(0xff9d3c),.55*(1.-smoothstep(0.,5.,max(abs(q.y)-vA.w,abs(q.x)-w)));
+void line(){float w=vA.z*vB.y,x=abs(q.x)/max(w,.01),e=vC.x>.5?1.-smoothstep(.64,1.,x):1.-min(x,1.);if(vC.y>.5)on(hx(0xff9d3c),.55*(1.-smoothstep(0.,5.,max(abs(q.y)-vA.w,abs(q.x)-w))));
  on(hx(vC.y>.5?0xfff1c8:0xf6e6b0),e*cov(abs(q.y)-vA.w)*(vC.y>.5?1.:.8));}
 void breath(){float h=vA.z,x=q.x+h,w=2.*h*vB.y;bool low=vC.x>.5;on(hx(0xddd6c4),.3*cov(max(abs(q.y)-2.,abs(q.x)-h-.5)));on(hx(0x02080a),.7*cov(max(abs(q.y)-1.5,abs(q.x)-h)));
  on(low?hx(0xcf5a49):mix(hx(0x4fa79b),hx(0xbdf0e2),x/max(w,1.)),cov(max(abs(q.y)-1.,max(-x,x-w))));
