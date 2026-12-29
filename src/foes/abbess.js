@@ -1161,7 +1161,7 @@ class Abbess extends Foe {
     this.gown.wide = damp(this.gown.wide, S === 'attack' && clip && clip.slam && this.ct > 0.4 && this.ct < 2.3 ? 1.24 : 1, 5, dt); // she braces herself
     this.gown.step(dt, { g, row: this.rowT, gy: this.gy, y: this.y, vel: this.vel, mode, look: S === 'hunt' && !p.dead ? p.pos : null });
     this.veil.step(dt, t, 0.05);
-    if (this.inEye !== false) this.veil.upload();
+    this.veil.upload();
     g.upload(this.row);
     this.staff.m = m4trs(g.swordP, g.swordQ);
     const lu = this.staffAt(0, this.lureL);

@@ -173,7 +173,7 @@ const Chase = {
   },
   // looks at so many more squares. From each, back to those from which one could come here
   work(n) {
-    const J = this.job;
+    const J = this.job, end = performance.now() + 1.5; // and never longer than this: a square is dear while the engine has not yet warmed to it
     while (n > 0) {
       const l = J.Q[J.c];
       if (!l || J.i >= l.length) {
@@ -189,6 +189,7 @@ const Chase = {
       const k = l[J.i++], me = J.to.get(k);
       if (me[2] !== J.c) continue;
       n -= 1 + 40 * this.fresh;
+      if (this.fresh && performance.now() > end) n = 0;
       this.fresh = 0;
       if (J.need.delete(k) && !J.need.size) J.end = min(J.end, J.c + 8);
       const a = this.of(k), face = a.s.wall[a.o] & 4, down = face ? me[1] : 0, set = (e, drop, c, w, up) => {
@@ -260,7 +261,7 @@ const Chase = {
   step() {
     if (!this.job && G.time - this.asked > 0.8) return void (this.field && G.time - this.field.t > 6 && (this.field = null));
     const p = G.player, F = this.field;
-    if (!this.job && !p.aloft && (!F || G.time - F.t > (dist2(F.at, p.pos) > 1.5 || abs(F.at[1] - p.pos[1]) > 1 ? 0.35 : 3))) this.begin(p.pos);
+    if (!this.job && !p.aloft && (!F || G.time - F.t > (dist2(F.at, p.pos) > 1.5 || abs(F.at[1] - p.pos[1]) > 1 ? 0.35 : 3))) return void this.begin(p.pos); // (its first squares are enough for one picture)
     if (this.job) this.work(180);
   },
   // can f go to him as the crow flies: the same floor all the way, no gulf, no rail?
