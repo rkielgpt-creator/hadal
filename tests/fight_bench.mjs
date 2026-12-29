@@ -34,6 +34,33 @@ function short(id, d, took = '') {
 }
 if (flag('show')) { const j = JSON.parse(fs.readFileSync(opt('show', ''), 'utf8')); for (const id in j.runs) short(id, j.runs[id]); process.exit(0); }
 
+// ───── the rows of docs/PERF_BOARD.md: --board before.json after.json [more.json …], lowest to highest of the regions
+if (flag('board')) {
+  const files = A.slice(A.indexOf('--board') + 1).filter(a => !a.startsWith('--')), J = files.map(f => JSON.parse(fs.readFileSync(f, 'utf8')));
+  const span = (j, get, d = 0) => { const v = Object.values(j.runs).map(get).filter(x => typeof x === 'number' && !isNaN(x)); if (!v.length) return ''; const a = Math.min(...v), b = Math.max(...v), f = x => x.toFixed(d); return f(a) === f(b) ? f(a) : `${f(a)} to ${f(b)}`; };
+  const fight = d => Object.entries(d.swept || {}).filter(([k]) => k !== 'before').map(([, v]) => v);
+  const rows = [
+    ['GL calls', r => everything(r).calls], ['asks that wait', r => everything(r).asks, 1], ['KB sent', r => everything(r).sent], ['KB of buffers touched', r => everything(r).touched], ['passes', r => everything(r).passes, 1],
+    ['MB moved for targets', r => everything(r).moved], ['draws', r => everything(r).draws], ['changes of the page', r => everything(r).dom, 1], ['script ms (without the longest twentieth)', r => everything(r).js, 1],
+    ['script ms, 99th', r => everything(r).p99, 1], ['script ms, most', r => everything(r).most], ['garbage KB', r => everything(r).garbage], ['collections in the fight', r => (r.swept ? fight(r).reduce((s, v) => s + v.n, 0) : undefined)],
+    ['longest collection ms', r => (r.swept ? Math.max(0, ...fight(r).map(v => v.longest)) : undefined)], ['pictures over 25 ms, whole run', r => r.slowN], ['first draws in the fight', r => r.firsts.length],
+  ];
+  console.log(`| a fight, everything on, a picture | ${files.map((f, i) => path.basename(f, '.json').replace(/_/g, ' ')).join(' | ')} |\n|---|${files.map(() => '---').join('|')}|`);
+  for (const [name, get, d] of rows) { const c = J.map(j => span(j, get, d)); if (c.some(Boolean)) console.log(`| ${name} | ${c.join(' | ')} |`); }
+  const parts = j => { const m = new Map(); for (const r of Object.values(j.runs)) for (const p of r.parts) m.set(p[0], (m.get(p[0]) || 0) + p[1] / Object.keys(j.runs).length); return [...m].sort((a, b) => b[1] - a[1]); };
+  for (const [i, j] of J.entries()) console.log(`\n${path.basename(files[i], '.json')}, script by part (mean of the regions): ` + parts(j).slice(0, 16).map(p => `${p[0]} ${p[1].toFixed(2)}`).join(' · '));
+  // what leaving a part out takes away, against everything on as that stood before and after it; mean of the regions, of the last file
+  const j = J[J.length - 1], K = ['calls', 'sent', 'touched', 'passes', 'moved', 'draws'], acc = new Map();
+  for (const d of Object.values(j.runs)) {
+    const all = d.rows.filter(r => r.key === 'all'), at = r => d.rows.indexOf(r);
+    const base = (r, k) => { let a = null, b = null; for (const q of all) at(q) < at(r) ? (a = q) : b || (b = q); return !a || !b ? (a || b)[k] : a[k] + ((b[k] - a[k]) * (at(r) - at(a))) / (at(b) - at(a)); };
+    for (const r of d.rows.filter(r => r.key !== 'all')) { const e = acc.get(r.key) || acc.set(r.key, { n: 0 }).get(r.key); e.n++; for (const k of K) e[k] = (e[k] || 0) + r[k] - base(r, k); }
+  }
+  console.log(`\n| ${path.basename(files[files.length - 1], '.json').replace(/_/g, ' ')}: left out | calls | KB sent | KB touched | passes | MB moved | draws |\n|---|---|---|---|---|---|---|`);
+  for (const [k, e] of acc) console.log(`| ${k} | ${K.map(q => (e[q] / e.n).toFixed(q === 'passes' || q === 'moved' ? 1 : 0)).join(' | ')} |`);
+  process.exit(0);
+}
+
 // ───── two runs side by side
 if (flag('compare')) {
   const i = A.indexOf('--compare'), [a, b] = [A[i + 1], A[i + 2]].map(f => JSON.parse(fs.readFileSync(f, 'utf8')));

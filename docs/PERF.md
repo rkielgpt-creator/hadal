@@ -20,6 +20,41 @@ How it measures: it notes down every WebGL call that two pictures make, then pla
 | `SWIM` | eight seconds at the screen's own pace while running through the Kelp: gaps between pictures, and for the worst of them what script did just before |
 | `memory` | what was put on the card, and the large pieces script holds |
 
+## The fight bench
+
+The owner runs no tests for us, so fights are held against each other here. One staged fight, the same every time: the hero stands, five creatures of the region come at him (`Probe.FIGHTS`), the hands of `Probe.hands` strike by the game's clock (a blow every 34 sixtieths, every fourth heavy, now and then a roll), and in every bout one of the common ones is made to fall and another comes in his place, so that wounds, pieces, blood, a death and an arrival are in every bout. Fifteen bouts: everything on (three times: at first, in the middle, at last), and one part of the game left out in each of the others. Code: `src/sys/probe_bench.js` in the page, `tests/fight_bench.mjs` to open it.
+
+```
+node tests/fight_bench.mjs --far --json shots/before.json            all five regions, a remote machine each, about two and a half minutes (Chrome)
+node tests/fight_bench.mjs --far --webkit --json shots/before.wk.json  the same in WebKit: the phone's script engine, and its collections
+node tests/fight_bench.mjs --compare shots/before.json shots/after.json
+far -t 8 "python3 tools/manifest.py; node tests/fight_bench.mjs kelp --parts blood,pieces --full"     one region, two parts, the whole page
+node tests/fight_bench.mjs --show shots/before.json                   the short of a run again
+```
+
+The whole page of every run is kept in `shots/fight_bench/<region>-<browser>.txt`. Regions: `shoal open kelp parish vents` (open: the Shoal beyond its first level).
+
+| It says | What it is |
+|---|---|
+| `script` | ms of script a picture without its longest twentieth (what bouts are held against each other by: one stall would outweigh any part), then with it, the 99th of a hundred and the longest. Here the card is left out (`&dumb=1`: nothing reaches it but what makes things or answers), so this is the game's own script and the script that sends the picture, not the driver |
+| `SCRIPT BY PART` | the same split by `Perf.mark`: average / 99th / most. A part is charged with its own time only; all parts add up to the picture |
+| `calls`, `asks` | WebGL calls that reach the card (counted behind the guards of `core/many.js`), and those of them that wait for an answer. `ASKS` names them |
+| `KB sent`, `KB touched` | bytes handed over with the calls, and the whole size of every buffer a part of which was written: what Metal may copy |
+| `passes`, `MB moved`, `M points` | targets drawn into, what a tile renderer loads before and stores after them, and the points of those targets (a stand-in for points shaded: nothing here says how often each is) |
+| `page` | changes of the DOM a picture |
+| `garbage`, collections | Chrome: KB made a picture, and how often the heap fell. WebKit: every collection with its length, from the browser itself, by bout |
+| `FIRST DRAWS` | ways to draw (program, targets, layout, blending: a row of `core/warm_list.js`) that were drawn for the first time in the fight: each is a stall on a phone. Those that only a part left out brings about are named apart |
+| `PICTURES OVER 25 ms` | each with what it was: a first draw, a call that held it up by name (asks, room made on the card, a program built: every such call over 3 ms is noted), an upload over a megabyte, a decode, a collection (Chrome: the heap fell), and its dearest parts |
+| `WHAT EACH PART COSTS` | every bout with a part left out against everything on as that stood before and after it. The counts are firm; the script's difference is only worth what the last line says two equal bouts differ by |
+
+Left out in turn: wounds, pieces and blood together (`Wounds.setLevel('none')`), blood, pieces, shadows, mirror, cloth, sound, the page above the picture, minds, history, two foes of five, half the points. `&parts=` takes these keys and any name of `Perf.off`; a seat that makes a new switch gives it a bout by adding a line to `Probe.BOUTS`.
+
+**From a link alone** (Safari on a Mac, a simulator, any phone on its own machine): `…/index.html?bench=fight&region=kelp&seed=351&report=http://127.0.0.1:8080/report/kelp`. It runs by itself at the screen's own pace and with the card, shows its page with a Copy button and posts it as `{ text, data }`, only ever to its own origin or to 127.0.0.1. `node tests/fight_bench.mjs --serve 8080` serves the folder, prints the links and prints what comes back. With a real card it adds: pictures a second, late turns and uneven gaps; how long the page was held after the picture's script was done (Safari waits there until the picture two before is through the card, so on a phone this is the card's own word); the same fight with every picture waited for (script and card on end, against one turn of the screen); the card alone (one picture of the fight as a list of calls, played flat out, whole and with each pass, each kind of thing and the programs of wounds, pieces and blood left out); and heat (the same sum and the same drawing at first, in the middle and at last: slower means the device is holding itself back). `&step=1&dumb=1` turns all that off for a machine without a card. `--real` does the same from the test, which is only good for trying the test.
+
+### Parts (`src/sys/perf.js`)
+
+`Perf` is the first script of all. `if (Perf.off.blood) return;` leaves a part out (only tests set these; `?off=blood,cloth` in the address does it for a whole session). `Perf.mark('minds'); … Perf.end();` times a part: marks may lie inside one another, and nothing is measured while nobody listens (`?perf` listens always; then `Perf.take()` gives `[[part, ms a picture, longest], …]`). Every listener of the Bus's `frame` is timed under the name of its object without a mark. The names of all switches, with what is then missing, are the table at the head of the file.
+
 ## What a picture costs
 
 Counted by `tests/budget.mjs` at an iPhone's size (852 by 393 points at three pixels each): drawn at 1068 by 493, added up to 1356 by 627. Ten seconds of running, then ten of fighting five creatures. Triangles are of all passes, bytes are what a tile renderer stores and loads for the targets of one picture. None of this was measured on a phone.
