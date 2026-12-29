@@ -119,8 +119,8 @@ async function BOOT(o) {
   Opt.v.q = o.tier;
   await App.boot();
   const P = WebGL2RenderingContext.prototype;
-  for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && /^(draw(?!ingBuffer|Buffers)|clear(?!Color|Depth|Stencil)|blit|copyTex|generateMipmap|fenceSync)/.test(k)) gl[k] = k === 'fenceSync' ? () => null : () => {}; }
-  if (caps.multi) caps.multi.multiDrawElementsWEBGL = () => {};
+  for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && /^(draw(?!ingBuffer|Buffers)|clear(?!Color|Depth|Stencil)|blit|copyTex|generateMipmap|fenceSync)/.test(k)) (typeof Many === 'undefined' ? gl : Many.door(k))[k] = k === 'fenceSync' ? () => null : () => {}; }
+  if (caps.multi) caps.multi.multiDrawElementsWEBGL = caps.multi.multiDrawElementsInstancedWEBGL = () => {};
   gl.canvas.style.display = 'none';
   App.qmode = o.tier;
   App.ready = true;

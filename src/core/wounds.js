@@ -65,12 +65,14 @@ const MADE_OF = {
 const GoreTable = {
   d: new Float32Array(GORE_W * GORE_H * 4),
   lo: 0,
-  hi: GORE_H, // lines changed since the last upload
-  next: GORE_LINES + 1,
+  hi: GORE_H, // lines changed since the last upload lie between these two
+  new_: new Uint8Array(GORE_H).fill(1), // and these are they
+  next: GORE_LINES + 2, // (the line before it: the cuts, Section.tell)
   used: new Uint8Array(GORE_LINES),
   rows: {},
   tex: null,
   touch(r) {
+    this.new_[r] = 1;
     if (r < this.lo) this.lo = r;
     if (r >= this.hi) this.hi = r + 1;
   },
@@ -145,12 +147,19 @@ const GoreTable = {
       this.tex = texture({ w: GORE_W, h: GORE_H, ifmt: gl.RGBA32F, filter: gl.NEAREST });
       this.lo = 0;
       this.hi = GORE_H;
+      this.new_.fill(1);
     }
     if (this.hi > this.lo) {
       gl.activeTexture(gl.TEXTURE15);
       gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this.lo, GORE_W, this.hi - this.lo, gl.RGBA, gl.FLOAT, this.d, this.lo * GORE_W * 4);
+      for (let r = this.lo; r < this.hi; r++) {
+        if (!this.new_[r]) continue;
+        let e = r;
+        while (e < this.hi && this.new_[e]) this.new_[e++] = 0;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r, GORE_W, e - r, gl.RGBA, gl.FLOAT, this.d, r * GORE_W * 4);
+        r = e;
+      }
       this.lo = GORE_H;
       this.hi = 0;
     }
@@ -865,11 +874,41 @@ class Hide {
     if (b > this.v1) this.v1 = b;
   }
   flush() {
-    if (this.v1 <= this.v0) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, this.v0 * 8, this.dm, this.v0 * 8, (this.v1 - this.v0) * 8);
+    if (this.v1 <= this.v0 || R.frame - (this.sentAt || -9) < 4) return;
+    this.sentAt = R.frame;
+    const A = this.dm,
+      at = A.byteOffset,
+      a = this.v0 * 2,
+      b = min(A.byteLength >> 2, this.v1 * 2);
     this.v0 = 1e9;
     this.v1 = 0;
+    if (!this.now_ || this.now_.buffer !== A.buffer) {
+      this.now_ = new Uint32Array(A.buffer, at, A.byteLength >> 2);
+      this.was_ = null;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    if (!this.was_) {
+      this.was_ = this.now_.slice();
+      return void gl.bufferSubData(gl.ARRAY_BUFFER, 0, A);
+    }
+    // in steps of 1 KB; stretches that lie nearly side by side go as one
+    const N = this.now_,
+      O = this.was_;
+    let from = -1,
+      to = -1,
+      n = 0;
+    const go = () => (n++, gl.bufferSubData(gl.ARRAY_BUFFER, from * 4, N, from, to - from));
+    for (let i = a & ~255; i < b; i += 256) {
+      const e = min(N.length, i + 256);
+      let k = i;
+      while (k < e && N[k] === O[k]) k++;
+      if (k === e) continue;
+      for (; k < e; k++) O[k] = N[k];
+      if (from >= 0 && i - to > (n < 4 ? 1024 : 1e9)) (go(), (from = i));
+      else if (from < 0) from = i;
+      to = e;
+    }
+    if (from >= 0) go();
   }
   // the renderer calls these two
   bind(p) {
@@ -898,17 +937,9 @@ class Hide {
     this.mesh.draw(lod && this.mesh.k2 ? this.vao2 : this.vao, n, lod);
     if (!lod && this.extra && this.extra.length) this.open_();
   }
-  // what stands open on it (wounds_gash.js) and what is left where something came off, each a small mesh of its own
+  // what stands open on it (wounds_gash.js) and what is left where something came off, all of it one mesh (Gash.pack)
   open_() {
-    let wet = -1;
-    const as = w => {
-      if (w === wet) return;
-      if (wet < 0) gl.vertexAttrib4f(10, 0, 0, 0, 0);
-      gl.vertexAttrib4f(11, 0.24 * w, 0.12 * w, 0, 0);
-      wet = w;
-    };
-    for (const x of this.extra) if (!x.gash) (as(x.wet), x.mesh.draw());
-    if (this.pack) (as(0), this.pack.draw());
+    if (this.pack) this.pack.draw();
   }
   free() {
     GoreTable.free(this.line);
@@ -917,7 +948,8 @@ class Hide {
     if (!this.dm) return;
     for (const v of [this.vao, this.vao2, this.cut, this.cut2]) if (v) gl.deleteVertexArray(v);
     for (const b of [this.vb, this.cutB, this.cutB2]) if (b) gl.deleteBuffer(b);
-    for (const x of this.extra || []) if (x.mesh) x.mesh.free();
+    for (const x of this.extra || []) Gash.lose(x);
+    this.extra = null;
     if (this.pack) this.pack.free();
     this.pack = null;
     this.dm = null;
@@ -1422,7 +1454,15 @@ class Wound {
       this.set_ = true;
       pressWound(this.h, this);
     }
-    if (ch) this.write();
+    if (ch) this.owes = true;
+    if (!this.owes) return;
+    if (this.gape === 1 && this.gv === 0 && this.set_) {
+      const beat = this.age < 5 || this.heat > 0 ? 9 : 2,
+        t = G.time * beat + this.h.line * 0.37;
+      if (floor(t) === floor(t - dt * beat)) return;
+    }
+    this.owes = false;
+    this.write();
   }
   // which way is down, as this bone sees it
   fall(k) {
@@ -2067,8 +2107,15 @@ const Cuts = {
     const j = this.q[0];
     if (!j) return;
     j.n++;
-    while ((!this.piece() || this.q.length) && Purse.left() > (j.n > 6 || this.q.length > 1 ? -2 : 1));
+    // The picture of a hit has enough to do: the first step comes in the next. Then a millisecond in each, a little more when much is waiting: twenty steps of half a tenth to half a
+    // millisecond, so a limb is off within a fifth of a second even so (the blow stops everything for half of that)
+    if (Wounds.hitT === G.time && j.n < 3) return;
+    const t = performance.now(),
+      most = this.q.length > 3 ? 1.6 : 1;
+    while ((!this.piece() || this.q.length) && performance.now() - t < most && (j.n > 6 || Purse.left() > 0));
+    this.spent = performance.now() - t;
   },
+  spent: 0, // in this picture. What grows out of wounds waits for the next one if this has had its share (Tissue.tend)
   // somebody needs the tools, or the body is about to go: all that is under way at once
   finish() {
     while (this.q.length) this.piece();
@@ -2236,6 +2283,8 @@ const Wounds = {
       }
     f.hides = l;
     if (typeof Tissue !== 'undefined') for (const h of l) Tissue.meet(h);
+    // and a cut is rehearsed on it as it comes near, not at the first blow: code runs slowly the first few times
+    if (l[0] && l[0].def.parts && f !== G.player) BodyParts.ahead(f, l[0], l[0].def.parts);
     return l;
   },
   // from now on every hurt() of this creature passes through Wounds.hurt
@@ -2551,6 +2600,7 @@ const Wounds = {
     }
     const was = this.now;
     this.now = f;
+    this.hitT = G.time;
     this.told = !!best;
     const r = say();
     this.now = was;
@@ -3233,6 +3283,9 @@ const BodyParts = {
       act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1, noRefl: r < 0.15, noShadow: r < (R.q < 2 ? 0.17 : 0.05) }, // (nobody misses the shadow or the mirror picture of a scrap)
     });
     Debris.pieces.push(pc);
+    // the oldest makes room in time: it sinks away, and does not vanish when the next one comes
+    const o0 = Debris.pieces[0];
+    if (Debris.pieces.length >= Debris.maxPieces && o0 !== pc) o0.t = max(o0.t, o0.life || 24);
     if (o.hang && plan) this.hangs(pc, h, o, plan);
     if (o.dry) this.shed(pc);
     else if (o.n) this.bleed(f, h, o, pc, plan);
@@ -3861,7 +3914,7 @@ const Gore = {
     Wounds.cap = [8, 12, 16][R.q];
     Spill.cap = [160, 320, 640][R.q];
     Spill.q = [0.55, 0.85, 1.25][R.q];
-    Debris.maxPieces = [6, 9, 18][R.q];
+    Debris.maxPieces = [5, 7, 18][R.q];
     Debris.cap = [50, 100, 160][R.q];
     Spill.init();
     Stains.init();
@@ -3965,23 +4018,27 @@ const Gore = {
       }
     }
     Soon.step();
+    Cuts.spent = 0;
     Cuts.step();
+    Perf.mark('wounds');
     Wounds.update(dt);
     Passing.step(dt);
-    Spill.step(dt);
-    Stains.step(dt);
-    Debris.step(dt);
-    Tissue.step(dt);
-    BloodWater.step(dt);
+    Perf.end(), Perf.mark('blood');
+    if (!Perf.off.blood) Spill.step(dt), Stains.step(dt);
+    Perf.end(), Perf.mark('pieces');
+    if (!Perf.off.pieces) Debris.step(dt), Tissue.step(dt);
+    Perf.end(), Perf.mark('blood');
+    if (!Perf.off.blood) BloodWater.step(dt);
     Fire.step(dt);
-    LensDrops.step(dt);
+    if (!Perf.off.blood) LensDrops.step(dt);
+    Perf.end();
     GoreHero.step(dt);
     // the white flash of a hit would hide the wound at the very moment it opens
     for (const h of Wounds.hides) if (h.on && h.act.flash) h.act.flash[3] *= 0.3;
     const eye = G.lastCam ? G.lastCam.pos : G.player && G.player.pos;
-    for (const q of Debris.pieces) if (q.r > 0.16 || !eye || dist2(q.x, eye) < 11) R.actors.push(q.act); // (a scrap far off is a point)
+    if (!Perf.off.pieces) for (const q of Debris.pieces) if (q.r > 0.16 || !eye || dist2(q.x, eye) < 11) R.actors.push(q.act); // (a scrap far off is a point)
     const p = G.focus || (G.player && G.player.pos);
-    if (p) Stains.flush(p[0], p[2], p[1]);
+    if (p && !Perf.off.blood) Stains.flush(p[0], p[2], p[1]);
   },
   water(p) {
     const C = BloodWater.c,
@@ -4006,15 +4063,17 @@ const Gore = {
   send(eye) {
     GoreTable.upload();
     for (const h of Wounds.hides) if (h.dm) h.flush();
-    Tissue.lay(eye);
+    if (!Perf.off.pieces) Tissue.lay(eye);
   },
   // small solid things, drawn with the scene
   solid(VP, eye) {
+    if (Perf.off.pieces) return;
     Debris.draw(VP, eye);
     Tissue.draw(VP, eye);
   },
   // the ground shaders ask for the marks on it
   ground(p) {
+    if (p.u.uSec) p.set('uSec', Section.all || R.noPic);
     if (p.u.uStR) p.set('uStC', Stains.col).set('uStW', Stains.wet).set('uStR', Stains.c[0], Stains.c[1], STAIN_M, Stains.on ? 1 : 0);
   },
 };
@@ -4036,9 +4095,10 @@ const Gore = {
     if (f && f.state === 'spit' && Wounds.level !== 'none') return Spill.burst(p, dir, { blood: Wounds.facts(f).blood, amount: n / 26, speed: 3.6 });
     Spill.burst(p, dir, { blood: f ? Wounds.facts(f).blood : 'brine', amount: n / 20, speed: 3 });
   };
-  R.early.push(c => Spill.early(c));
+  R.early.push(c => Perf.off.blood || Spill.early(c));
   FX.draw = function (c) {
     draw.call(this, c);
+    if (Perf.off.blood) return;
     WallMarks.draw(c);
     Spill.draw(c);
     LensDrops.draw(c);

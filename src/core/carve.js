@@ -284,13 +284,26 @@ class CarveMesh {
   }
   // hand it to the graphics card. dm: damage of the vertices, 8 bytes each, or null
   mesh(ext, dm) {
-    const vao = gl.createVertexArray(),
+    const n = this.n,
+      vao = gl.createVertexArray(),
       vb = gl.createBuffer(),
       ib = gl.createBuffer(),
-      big = this.n > 65535;
+      big = n > 65535,
+      ends = this.parts.length > 0 || this.ends,
+      a = n * 28, // the baker's own, then the damage, the picture's places, and which part of a cut it is
+      b = a + (dm ? n * 8 : 0),
+      c = b + (this.tex ? n * 4 : 0),
+      all = c + (ends ? n * 8 : 0),
+      parts = this.parts;
+    let U = CarveMesh.up;
+    if (!U || U.length < all) U = CarveMesh.up = new Uint8Array(all * 2);
+    U.set(this.b.subarray(0, a));
+    if (dm) U.set(dm.subarray(0, n * 8), a);
+    if (this.tex) U.set(new Uint8Array(this.uv.buffer, this.uv.byteOffset, n * 4), b);
+    if (ends) U.set(new Uint8Array(this.sc.buffer, this.sc.byteOffset, n * 8), c);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-    gl.bufferData(gl.ARRAY_BUFFER, this.b.subarray(0, this.n * 28), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, U, gl.STATIC_DRAW, 0, all);
     for (let i = 0; i < 6; i++) gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, false, 28, 0);
     gl.vertexAttribPointer(1, 2, gl.SHORT, true, 28, 8);
@@ -298,33 +311,19 @@ class CarveMesh {
     gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 16);
     gl.vertexAttribIPointer(4, 4, gl.UNSIGNED_BYTE, 28, 20);
     gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, 28, 24);
-    let db = null;
     if (dm) {
-      db = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, db);
-      gl.bufferData(gl.ARRAY_BUFFER, dm.subarray(0, this.n * 8), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(10);
       gl.enableVertexAttribArray(11);
-      gl.vertexAttribPointer(10, 4, gl.BYTE, true, 8, 0);
-      gl.vertexAttribPointer(11, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+      gl.vertexAttribPointer(10, 4, gl.BYTE, true, 8, a);
+      gl.vertexAttribPointer(11, 4, gl.UNSIGNED_BYTE, true, 8, a + 4);
     }
-    const parts = this.parts,
-      more = [];
     if (this.tex) {
-      const b = gl.createBuffer();
-      more.push(b);
-      gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      gl.bufferData(gl.ARRAY_BUFFER, this.uv.subarray(0, this.n * 2), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(12);
-      gl.vertexAttribPointer(12, 2, gl.SHORT, true, 4, 0);
+      gl.vertexAttribPointer(12, 2, gl.SHORT, true, 4, b);
     }
-    if (parts.length || this.ends) {
-      const b = gl.createBuffer();
-      more.push(b);
-      gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      gl.bufferData(gl.ARRAY_BUFFER, this.sc.subarray(0, this.n * 4), gl.STATIC_DRAW);
+    if (ends) {
       gl.enableVertexAttribArray(13);
-      gl.vertexAttribPointer(13, 4, gl.UNSIGNED_SHORT, true, 8, 0);
+      gl.vertexAttribPointer(13, 4, gl.UNSIGNED_SHORT, true, 8, c);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? this.ix.subarray(0, this.ni) : new Uint16Array(this.ix.subarray(0, this.ni)), gl.STATIC_DRAW);
@@ -353,32 +352,16 @@ class CarveMesh {
       own() {
         gl.bindVertexArray(vao);
         const P = this.parts,
-          p = Program.cur;
-        // a shadow does without the faces of the cuts (they come after the skin, which is drawn from both sides)
-        if (P.length && P[0].from > 0 && p && p.name[0] === 'd') {
-          Mesh.tris += P[0].from / 3;
-          gl.drawElements(gl.TRIANGLES, P[0].from, this.itype, 0);
-          return;
-        }
-        Mesh.tris += this.k / 3;
-        // a face shows its own picture; one picture, or a pass that has no use for any, is one call
-        if (P.length < 2 || !p || !p.u || !p.u.uSec) {
-          Section.wear(P.length ? P[0].map : null);
-          gl.drawElements(gl.TRIANGLES, this.k, this.itype, 0);
-          return;
-        }
-        let at = 0;
-        const size = big ? 4 : 2;
-        for (let i = 0; i < P.length; i++) {
-          const to = i === P.length - 1 ? this.k : P[i].to;
-          Section.wear(P[i].map);
-          if (to > at) gl.drawElements(gl.TRIANGLES, to - at, this.itype, at * size);
-          at = to;
-        }
+          p = Program.cur,
+          // a shadow does without the faces of the cuts (they come after the skin, which is drawn from both sides)
+          k = P.length && P[0].from > 0 && p && p.name[0] === 'd' ? P[0].from : this.k;
+        Mesh.tris += k / 3;
+        gl.drawElements(gl.TRIANGLES, k, this.itype, 0);
       },
       free() {
         gl.deleteVertexArray(vao);
-        for (const b of [vb, ib, db, ...more]) if (b) gl.deleteBuffer(b);
+        gl.deleteBuffer(vb);
+        gl.deleteBuffer(ib);
         for (const q of parts) Section.drop(q.map);
         for (const m of this.more) m.free();
         this.parts = this.more = [];
@@ -570,7 +553,7 @@ const Carve = {
           for (let k = 0; k < 2; k++) B.uv[(at + v) * 2 + k] = x.uv[v * 2 + k];
         }
         if (room === x.n) for (let q = 0; q < x.ix.length; q += 3) B.tri(x.ix[q] + at, x.ix[q + 1] + at, x.ix[q + 2] + at);
-        for (const q of x.parts || x.mesh.parts) B.parts.push({ from: i0 + q.from, to: i0 + q.to, map: Section.hold(q.map) });
+        for (const q of x.parts) B.parts.push({ from: i0 + q.from, to: i0 + q.to, map: Section.hold(q.map) });
         old.push(x);
       }
     }
@@ -584,20 +567,18 @@ const Carve = {
       const dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
       A.damage(dm, 0);
       yield;
-      const m = A.mesh(d.ext, dm);
-      stump = { mesh: m, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, nn: o.n, wet: 1 };
+      // (no mesh of its own: all that is left of cuts on one body is drawn as one, Gash.pack)
+      stump = { parts: A.parts, n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), dm: dm.slice(0, A.n * 8), ix: A.ix.slice(0, A.ni), bone: o.sbone === undefined ? o.bone : o.sbone, c: o.c, nn: o.n };
     }
     A.done();
     B.fit = () => {
-      let open_ = false;
       for (const x of old) {
-        if (x.mesh) x.mesh.free();
-        else open_ = true;
+        Gash.lose(x);
         h.extra.splice(h.extra.indexOf(x), 1);
       }
-      if (open_) Gash.pack(h);
       this.trim(h, d, gone);
       if (stump) (h.extra = h.extra || []).push(stump);
+      if (stump || old.length) Gash.pack(h);
     };
     return B;
   },

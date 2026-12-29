@@ -2,6 +2,18 @@
 // Once a picture the land is looked over from the eye, outward along some seventy lines, and for every line it is noted how steeply one must look up to see past
 // everything up to there. A thing whose top lies under that all along its width is behind the land: it need not be sent. It never hides what can be seen: the land
 // is taken a hand lower than it is, a thing a line wider, and where the heights are not known nothing hides anything.
+// Land that becomes: a front runs outward from where the light began (R.addTile). What lies well behind it has settled: nothing of it changes any more, and it can
+// be drawn like all other land, by the plain programs, its props one by one. Only what the front is passing just now needs programs that throw pixels away: a phone must
+// shade everything behind such things too. (bec() in core/shaders.js: settled from 2.1 on, and the drawing on the ground is gone by 1.95 of the band)
+const Front = {
+  home(b, x, top, z, r) {
+    return !b || (!b.out && b.cap > 1 && b.r - hyp(x - b.x, z - b.z) - r - max(0, top) * 0.35 > b.band * 2.1 + 4);
+  },
+  // nothing of it is there yet
+  silt(b, x, z, r) {
+    return !b.out && b.r - (hyp(x - b.x, z - b.z) - r) < -9;
+  },
+};
 const Ridge = {
   LINES: 72,
   STEPS: 40,
@@ -12,7 +24,8 @@ const Ridge = {
   k: 0,
   E: [0, 0, 0],
   // heights: R.ground, a square sheet of the land round the player. The eye looks along V, wide: half its view in radians
-  look(E, V, wide, g) {
+  // open: land that is still on its way out of the silt or back into it, [middle x, z, how far it reaches, its front]: it hides only where it has settled
+  look(E, V, wide, g, open = null) {
     this.on = false;
     if (!g || wide > 1.45) return;
     const L = this.LINES, S = this.STEPS, D = g.data, W = g.w, H = g.h, kx = W / g.sx, kz = H / g.sz;
@@ -33,7 +46,7 @@ const Ridge = {
       let m = -9;
       for (let i = 0; i < S; i++) {
         const t = F[i], x = ((E[0] + dx * t - g.x0) * kx) | 0, z = ((E[2] + dz * t - g.z0) * kz) | 0;
-        if (x > 0 && z > 0 && x < W && z < H) {
+        if (x > 0 && z > 0 && x < W && z < H && !(open && open.length && this.unset(open, E[0] + dx * t, E[2] + dz * t))) {
           const s = (D[z * W + x] - 0.3 - E[1]) / t;
           if (s > m) m = s;
         }
@@ -42,6 +55,10 @@ const Ridge = {
       if (m > -0.05) any = true;
     }
     this.on = any;
+  },
+  unset(open, x, z) {
+    for (const t of open) if (sqrt((x - t.c[0]) ** 2 + (z - t.c[2]) ** 2) < t.rad && !Front.home(t.b, x, 8, z, 1)) return true;
+    return false;
   },
   // is the box round x, y, z (half as large as a, b, c) wholly behind the land?
   hides(x, y, z, a, b, c) {

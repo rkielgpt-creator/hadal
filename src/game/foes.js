@@ -156,12 +156,20 @@ Object.assign(G, {
   },
   stepFoes(dt) {
     const p = this.player,
-      act = p.body.actors.slice(),
-      cloth = p.body.cloths.slice();
+      // two lists for what is drawn, turn about: the last picture's may still be asked for
+      odd = (this.odd = this.odd ? 0 : 1),
+      act = (this.acts_ || (this.acts_ = [[], []]))[odd],
+      cloth = (this.cloths_ || (this.cloths_ = [[], []]))[odd];
+    act.length = cloth.length = 0;
+    for (const a of p.body.actors) act.push(a);
+    for (const c of p.body.cloths) cloth.push(c);
     this.serve();
     let gone = 0;
     this.beat = (this.beat || 0) + 1;
-    for (const f of this.foes.slice()) {
+    const all = this.foesNow || (this.foesNow = []); // (somebody may come or go while they are gone through)
+    all.length = 0;
+    for (const f of this.foes) all.push(f);
+    for (const f of all) {
       if (f.gone) {
         gone++;
         continue;
@@ -173,18 +181,20 @@ Object.assign(G, {
       // Whoever is far off, or out of sight, lives in larger steps: every second picture, or every third. Nobody who strikes, is looked at, or is a keeper
       let step = dt;
       const d = dist2(f.pos, p.pos);
-      if (d > 13 && dt < 0.024 && f !== this.bossF && f !== p.lock && !f.keeper && f.state !== 'attack' && !this.cut) {
-        const n = R.inView(f.pos, 3.5) ? (d > 24 ? 2 : 1) : d > 24 ? 3 : 2;
+      f.inEye = !!this.cut || d < 2.5 || R.inView(f.pos, 3.5); // cloth that nobody sees is not made ready to be drawn
+      if (d > (f.inEye ? 13 : 4) && dt < 0.024 && f !== this.bossF && f !== p.lock && !f.keeper && f.state !== 'attack' && !this.cut && (d > 13 || (!f.airs && !(f.hitT > 0) && /^(fight|calm|wary)$/.test(f.state)))) {
+        const n = f.inEye ? (d > 24 ? 2 : 1) : d > 24 ? 3 : 2;
         f.owed = (f.owed || 0) + dt;
-        if (n > 1 && (this.beat + (f.nth = f.nth || (this.nth = (this.nth || 0) + 1))) % n) {
-          if (f.acts) act.push(...f.acts);
+        if (n > 1 && f.lived && (this.beat + (f.nth = f.nth || (this.nth = (this.nth || 0) + 1))) % n) {
+          if (f.acts) for (const a of f.acts) act.push(a);
           else if (f.act) act.push(f.act);
-          if (f.cloths && !f.dormant) cloth.push(...f.cloths);
+          if (f.cloths && !f.dormant && f.inEye) for (const c of f.cloths) cloth.push(c);
           continue;
         }
         step = min(0.05, f.owed);
       }
       f.owed = 0;
+      f.lived = true; // whoever is new gets a first step at once: until then it has neither a pose nor a light
       try {
         f.update(step);
         if (f.flat) Pressed.lay(f, dt);
@@ -195,9 +205,9 @@ Object.assign(G, {
         gone++;
         continue;
       }
-      if (f.acts) act.push(...f.acts);
+      if (f.acts) for (const a of f.acts) act.push(a);
       else if (f.act) act.push(f.act);
-      if (f.cloths && !f.dormant) cloth.push(...f.cloths);
+      if (f.cloths && !f.dormant && f.inEye) for (const c of f.cloths) cloth.push(c);
       if (f.dead || f.dormant) continue;
       if (p.lock === f && this.mode === 'play' && !this.cut) {
         const q = f.lockP();

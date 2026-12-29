@@ -308,7 +308,7 @@ class Vigil extends Creature {
   fight(dt) {
     // it does not need stairs
     if (G.player.dead || G.cut) return super.fight(dt);
-    const n = this.mind.think(dt);
+    const n = Perf.off.minds ? null : this.mind.think(dt);
     if (n) this.perform(n);
     else if (this.mind.gone > 5) {
       this.roused = false;

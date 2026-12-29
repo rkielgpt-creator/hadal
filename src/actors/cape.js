@@ -224,6 +224,7 @@ class HeroCloth extends Cloth {
     }
   }
   step(dt, t, ground) {
+    if (Perf.off.cloth) return;
     const { p, q, nx: NX, ny } = this,
       np = NX * this.pr,
       n = NX * ny,

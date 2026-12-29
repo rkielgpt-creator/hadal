@@ -23,7 +23,6 @@ const FR_O = [0, 0, 0], FR_N = [0, 0, 0], FR_G = [0, 0, 0];
 const SEC_FRAY = { cloth: 1, leather: 2, rope: 3 }; // what ends in threads when it is parted, and how the shader draws them
 const Section = {
   none: null, // what is bound when nothing is cut
-  spare: [], // pictures nobody uses now
   made: 0,
   init() {
     const P = R.P;
@@ -33,13 +32,12 @@ const Section = {
     this.data = new Float32Array(SEC_W * SEC_H * 4);
     this.tab = texture({ w: SEC_W, h: SEC_H, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.fbo = gl.createFramebuffer();
-    this.sides = [
-      [192, 256],
-      [288, 416],
-      [448, 640],
-    ][R.q]; // of the picture of a limb and of a trunk, in pixels
-    this.tmp = [0, 1].map(() => texture({ w: this.sides[1], h: this.sides[1], ifmt: gl.RGBA8, filter: gl.NEAREST }));
-    this.spare = [];
+    // all faces that are seen lie in one picture, two layers each, so that no draw has to bind one of its own
+    this.side = [256, 320, 512][R.q];
+    this.slots = new Array([10, 14, 20][R.q]).fill(null);
+    this.all = texture({ w: this.side, h: this.side, d: this.slots.length * 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, mips: true, aniso: 4 });
+    this.info = new Array(62).fill(null); // cuts that are drawn: the number each vertex carries (tell) leads to its line in GoreTable
+    this.tmp = [0, 1].map(() => texture({ w: this.side, h: this.side, ifmt: gl.RGBA8, filter: gl.NEAREST }));
   },
   // ───── the edges, as Carve finds them. a, b, c: the triangle; e, f: the ends of the new edge in what stays, g, k: the same two in what goes
   open() {
@@ -230,7 +228,10 @@ const Section = {
       for (const l of cloak) if (l.area > l.len * 0.002) this.plug(S, M, sg, l, 'raw');
       for (const l of soft) if (!l.used) this.fringe(S, M, sg, l);
       for (const l of hard) this.plug(S, M, sg, l, null);
-      if (face) M.parts.push({ from: i0, to: M.ni, map: this.hold(S.map) });
+      if (face) {
+        this.tell(M, i0, S.map);
+        M.parts.push({ from: i0, to: M.ni, map: this.hold(S.map) });
+      }
     }
     return face ? S : null;
   },
@@ -1307,7 +1308,7 @@ const Section = {
       { I, F, A, E, h, o } = S,
       fl = h.def.blood || {},
       hs = S.hs,
-      side = this.sides[S.trunk ? 1 : 0],
+      side = this.side,
       vel = o.v ? h.turnBind(o.bone || 0, o.v) : [S.rnd(-1, 1), S.rnd(-1, 1), S.rnd(-1, 1)];
     let tx = vdot(vel, S.U),
       ty = vdot(vel, S.V);
@@ -1359,12 +1360,14 @@ const Section = {
       put(6, i * 2, b.x - X, b.y - Y, b.a, b.b);
       put(6, i * 2 + 1, b.turn, b.ty, b.tint, b.sd);
     });
-    const old = this.spare.findIndex(q => q.side === side),
-      map = (S.map = old >= 0 ? this.spare.splice(old, 1)[0] : { t: texture({ w: side, h: side, d: 2, target: gl.TEXTURE_2D_ARRAY, ifmt: gl.RGBA8, mips: true, aniso: 4 }), side, no: ++this.made });
-    map.refs = 0;
-    map.born = G.time;
-    map.hot = fl.hot ? 1 : 0;
-    map.neu = { blood: 0.62, brine: 0.55, water: 0.35, tar: 0.4, wax: 0.6, oil: 0.6 }[fl.is] || 0.2;
+    // a free pair of layers, or that of the oldest cut
+    let at = this.slots.indexOf(null);
+    if (at < 0) {
+      at = 0;
+      for (let i = 1; i < this.slots.length; i++) if (this.slots[i].born < this.slots[at].born) at = i;
+    }
+    const map = (S.map = { at, refs: 0, born: G.time, hot: fl.hot ? 1 : 0, neu: { blood: 0.62, brine: 0.55, water: 0.35, tar: 0.4, wax: 0.6, oil: 0.6 }[fl.is] || 0.2 });
+    this.slots[at] = map;
     const on = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE].filter(k => gl.isEnabled(k)),
       FB = gl.FRAMEBUFFER,
       C0 = gl.COLOR_ATTACHMENT0,
@@ -1382,8 +1385,8 @@ const Section = {
     gl.viewport(0, 0, side, side);
     R.P.section.use().set('uSD', this.tab);
     fsTri();
-    gl.framebufferTextureLayer(FB, C0, map.t.t, 0, 0);
-    gl.framebufferTextureLayer(FB, C1, map.t.t, 0, 1);
+    gl.framebufferTextureLayer(FB, C0, this.all.t, 0, at * 2);
+    gl.framebufferTextureLayer(FB, C1, this.all.t, 0, at * 2 + 1);
     R.P.section2.use().set('uSD', this.tab).set('uA', this.tmp[0]).set('uH', this.tmp[1]).set('uN', side);
     fsTri();
     gl.framebufferTextureLayer(FB, C0, null, 0, 0);
@@ -1391,7 +1394,7 @@ const Section = {
     gl.bindFramebuffer(FB, null);
     for (const k of on) gl.enable(k);
     gl.activeTexture(gl.TEXTURE15);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, map.t.t);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.all.t);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   },
   hold(m) {
@@ -1400,17 +1403,27 @@ const Section = {
   },
   drop(m) {
     if (!m || --m.refs > 0) return;
-    if (this.spare.length < 3) this.spare.push(m);
-    else m.t.free();
+    if (this.slots[m.at] === m) this.slots[m.at] = null;
+    if (this.info[m.no - 1] === m) this.info[m.no - 1] = null;
   },
-  // the renderer is about to draw a mesh with faces on it: hand its program the picture, and how the wet on it has aged
-  wear(m) {
-    const p = Program.cur;
-    if (!p || !p.u || !p.u.uSec) return;
-    if (!m) return void p.set('uSec', this.none || R.noPic).set('uSw', 0, 0, 0, 0);
-    const t = G.time - m.born;
-    if (m.t || !p.sec) p.set('uSec', (p.sec = m.t || this.none || R.noPic)); // (what has no picture never looks at one)
-    p.set('uSw', 0.25 + 0.8 * smooth(-0.3, 2.6, t), smooth(14, 80, t), m.hot * (0.42 + 0.58 * Math.exp(-max(0, t) / 26)), m.neu);
+  // The corners of the triangles from `from` on in M belong to the cut m: each carries its number, between the numbers of the kinds (mark). The line in the table: when it was
+  // made by the picture's clock, how hot, how much of the light is taken as white on it, which layers show it
+  tell(M, from, m) {
+    if (!m.no) {
+      let i = this.info.indexOf(null);
+      if (i < 0) {
+        i = 0;
+        for (let k = 1; k < this.info.length; k++) if (this.info[k].born < this.info[i].born) i = k;
+      }
+      this.info[i] = m;
+      m.no = i + 1;
+      GoreTable.put(GORE_LINES + 1, m.no, R.t || 0, m.hot, m.neu, m.at === undefined ? -1 : m.at);
+      GoreTable.touch(GORE_LINES + 1);
+    }
+    for (let i = from, z = M.sc; i < M.ni; i++) {
+      const o = M.ix[i] * 4 + 2;
+      if (z[o] > 2000) z[o] = (z[o] & 0xf000) + m.no * 32;
+    }
   },
   // ───── triangles
   // the colour, layer and so on of things that the wound shader works out for itself: what mirrors, shadows and plain programs see
@@ -1490,7 +1503,7 @@ const Section = {
       s = M.sc;
     s[o] = clamp(x, 0, 1) * 65535;
     s[o + 1] = clamp(y, 0, 1) * 65535;
-    s[o + 2] = (k * 65535) / 16 + 0.5;
+    s[o + 2] = k * 4096; // (and under that the number of the cut: tell)
     s[o + 3] = clamp(w, 0, 1) * 65535;
   },
   // v moves with the bones of vertex u of the same mesh, and by share k with bone b

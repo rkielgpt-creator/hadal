@@ -193,7 +193,7 @@ const App = {
       this.prog(0, 'This browser cannot open a WebGL 2 picture, so the descent has to wait for another device.');
       return;
     }
-    if (Probe.on) Probe.hook(), Probe.mark('gl');
+    if (Probe.on) Probe.bench ? Probe.tap() : Probe.hook(), Probe.mark('gl');
     // When local storage is unavailable the settings may arrive from
     // IndexedDB or the native app. Save.ready already has a bounded wait.
     if (!Save.note('opt')) {
@@ -227,7 +227,7 @@ const App = {
     here.catch(() => {});
     Snd.init(); // sounds find their own files and follow in their own time; nothing waits for them
     await this.tick();
-    R.probing = Probe.on;
+    R.probing = Probe.on && !Probe.bench; // (the fight bench draws with the game's own programs)
     R.init(this.q);
     R.lodK = LODK[this.q];
     R.half = this.q === 0;
@@ -388,9 +388,9 @@ const App = {
     // a screen that was slow a while ago (a phone saving its battery, or itself from heat) need not be so any more
     if (this.hz < 46) this.doubt(t);
   },
-  // is it the screen or the card? It is asked in a quiet moment, after half a minute again, and then ever less often
+  // is it the screen or the card? It is asked in a quiet moment, after half a minute again, and then ever less often; never in a fight, where a blink is a stutter
   doubt(t) {
-    if (t - this.doubtT < min(24e4, 3e4 * 2 ** (this.doubts - 1)) || (G.combat && ++this.slack < 7)) return;
+    if (t - this.doubtT < min(24e4, 3e4 * 2 ** (this.doubts - 1)) || G.combat || Governor.fight) return;
     if (t - this.doubtT > 6e5) this.doubts = 0;
     this.doubts++;
     this.doubtT = t;
