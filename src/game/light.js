@@ -39,7 +39,7 @@ Object.assign(G, {
       L.push({ p: f.p, c: vmul(f.c, q * q), r: f.r, v: 0.8 });
     }
     if (this.fxl.length) this.fxl = this.fxl.filter(f => f.t > 0);
-    const shows = f => f.lights && !f.dormant && !f.gone && !f.far;
+    const shows = f => f.lights && !f.dormant && !f.gone && !f.far && !f.within; // (within: shut up in something, and not once updated yet)
     for (const f of this.foes) if (f.keeper && shows(f)) f.lights(L);
     for (const q of this.beacons)
       if (q.k > 0.01 && dist2(q.p, p.pos) < 34) {

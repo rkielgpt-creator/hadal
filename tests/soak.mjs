@@ -271,8 +271,8 @@ async function START(o) {
   await App.boot();
   // nothing is painted: draws, clears and copies are left out. What is sent to the card is sent
   const P = WebGL2RenderingContext.prototype;
-  for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && /^(draw(?!ingBuffer|Buffers)|clear(?!Color|Depth|Stencil)|blit|generateMipmap|copyTex|fenceSync)/.test(k)) gl[k] = k === 'fenceSync' ? () => null : () => {}; }
-  if (caps.multi) caps.multi.multiDrawElementsWEBGL = () => {};
+  for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && /^(draw(?!ingBuffer|Buffers)|clear(?!Color|Depth|Stencil)|blit|generateMipmap|copyTex|fenceSync)/.test(k)) (typeof Many === 'undefined' ? gl : Many.door(k))[k] = k === 'fenceSync' ? () => null : () => {}; }
+  if (caps.multi) caps.multi.multiDrawElementsWEBGL = caps.multi.multiDrawElementsInstancedWEBGL = () => {};
   gl.canvas.style.display = 'none'; // and nobody puts the empty picture together on the cores that are being timed
   App.qmode = o.tier;
   App.ready = true;

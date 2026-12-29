@@ -1,6 +1,7 @@
 // ───────────────────────── things of the story that simply stand about ─────────────────────────
 // Things.lay('sty_sleeperA', [[x, y, z, yaw, size], …], { lod, far }) puts copies of a model into the picture, drawn all at once like any scenery, once its pack is there.
 // They go with the region, or when what comes back is called.
+const ROPE_D = [0, 0, 0], ROPE_Q = [0, 0, 0, 1], ROPE_Z = [0, 0, 1], ROPE_AT = [0, 0, 0]; // what the rope is worked out in
 const Things = {
   PACK: { packs: ['env_story'] }, // for tools/build.py, which reads what a release has to carry
   lay(mesh, places, o = {}) {
@@ -89,7 +90,11 @@ class Tether {
     if (this.floor) for (const p of P) p[1] = max(p[1], World.height(p[0], p[2], p[1] + 0.4) + 0.018);
     const m = (this.act.mesh = Assets.all.sty_line);
     if (!m) return;
-    for (let i = 0; i < n; i++) R.setBone(this.row, i, qfromTo([0, 0, 1], vnorm(vsub(P[min(i + 1, n - 1)], P[max(i - 1, 0)]))), P[i], [0, 0, i / (n - 1)]);
+    for (let i = 0; i < n; i++) {
+      vnormTo(ROPE_D, vsubTo(ROPE_D, P[min(i + 1, n - 1)], P[max(i - 1, 0)]));
+      ROPE_AT[2] = i / (n - 1);
+      R.setBone(this.row, i, qfromToTo(ROPE_Q, ROPE_Z, ROPE_D), P[i], ROPE_AT);
+    }
     R.actors.push(this.act);
   }
   free() {

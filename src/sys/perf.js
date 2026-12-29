@@ -9,6 +9,7 @@
 const Perf = {
   // a line for every part that can be left out. A seat that makes a switch adds its name here, and says in a few words what is then missing
   off: {
+    many: false, // draws are gathered and go out many in one call (core/many.js; read once, at the start)
     wounds: false, // no new wounds, and bodies drawn without them
     pieces: false, // nothing is cut off, falls or lies about
     blood: false, // none in the air, none on the floor
@@ -26,6 +27,7 @@ const Perf = {
     fish: false,
     growth: false, // nothing grows on the ground
     land: false, // the ground and what stands on it is not drawn
+    split: false, // land that becomes: what the front has passed is drawn like the rest of it that is still to come
     lights: false, // no lamps of their own
     scale: false, // the drawn picture keeps all its points, whatever the governor asks for (R.scale)
   },
