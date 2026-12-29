@@ -12,7 +12,7 @@ const Work = {
   // order: 0 wanted now, 1 when there is time
   add(gen, order = 1) {
     return new Promise((ok, no) => {
-      this.put({ g: typeof gen === 'function' ? gen() : gen, ok, no, order, v: undefined, err: false });
+      this.put({ g: typeof gen === 'function' ? gen() : gen, ok, no, order, v: undefined, err: false, who: Perf.on ? 'work ' + Perf.line(3) : '' }); // (who: for Perf, the line that asked)
     });
   },
   put(j) {
@@ -26,12 +26,14 @@ const Work = {
     const j = this.q[0];
     if (!j) return false;
     let r;
+    Perf.mark(j.who || 'work');
     const t0 = performance.now();
     try {
       r = j.err ? j.g.throw(j.v) : j.g.next(j.v);
     } catch (e) {
       this.q.splice(this.q.indexOf(j), 1);
       j.no(e);
+      Perf.end();
       return true;
     }
     j.v = undefined;
@@ -51,6 +53,7 @@ const Work = {
       };
       r.value.then(back(false), back(true));
     } else j.v = r.value; // what need not be waited for comes straight back, as it would from a promise
+    Perf.end();
     this.rest = r.value === 'rest'; // it waits for something that only another picture brings: no use asking it again in this one
     return true;
   },

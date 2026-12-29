@@ -13,6 +13,7 @@
 //   --who                  adds, for every scene, which lines of the source make the calls, the uploads and the passes
 //   --prof [30]            which functions the timed pictures spend their script in: ms a picture by themselves, and with all they call
 //   --heap [30]            the same for garbage: KB a picture, and who called for it. Not together with --prof
+//   --parts                script by part (sys/perf.js): the mean, the 99th of a hundred and the most, in ms. In WebKit too
 //   --print                a number for how the fight went (where everybody was, every bone): the same before and after means it plays the same
 //   made                   KB of garbage a picture (Chrome only)
 import { createRequire } from 'node:module';
@@ -23,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { weigh } from './size.mjs';
 const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.indexOf('--' + k), 1).length > 0,
   opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), print = flag('print'), prof = +opt('prof', 0), heap = +opt('heap', 0), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
+const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), print = flag('print'), parts = flag('parts'), prof = +opt('prof', 0), heap = +opt('heap', 0), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const want = A.length ? A : ['shoal', 'open', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
@@ -73,7 +74,7 @@ const play = async (region, kinds) => {
     Math.random = () => { let x = (s = (s + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
-  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, print, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
+  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, print, parts, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
   for (const c of some[0].combos) seen.add(c);
   delete some[0].combos;
   await page.close();
@@ -98,6 +99,7 @@ const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
 for (const t of told) console.log(t);
+for (const r of rows) if (r.share) console.log(`${r.scene}, by part\n` + r.share.map(l => `  ${l[1].toFixed(2)} / ${l[2].toFixed(1)} / ${l[3].toFixed(1)}  ${l[0]}`).join('\n'));
 for (const r of rows) if (r.print) console.log(`${r.scene} print ${r.print}`);
 console.log(`this machine: ${rows.map(r => (r.pace / PACE).toFixed(1)).join(' ')} times the usual one's time`);
 for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
@@ -338,7 +340,7 @@ async function BUDGET(o) {
       for (const k of 'Player Foe Hide HeroBody HeroCloth Creature Cape'.split(' ')) try { wrap((0, eval)(k).prototype, k); } catch {}
     }
     if (o.spikes) cost = window.COST = new Map();
-    const long = [], one = [0], f1 = new Float32Array(1), u1 = new Uint32Array(f1.buffer);
+    const each = [], long = [], one = [0], f1 = new Float32Array(1), u1 = new Uint32Array(f1.buffer);
     let print = 7;
     const mark = a => { for (let i = 0; i < a.length; i++) { f1[0] = a[i]; print = Math.imul(print ^ u1[0], 16777619); print ^= print >>> 13; } };
     await clockMine();
@@ -349,6 +351,7 @@ async function BUDGET(o) {
     for (let i = 0; i < N; i++) {
       hands();
       const h = heap(), a = performance.now();
+      if (o.parts) { if (i > 21) for (let k = 0; k < Perf.names.length; k++) (each[k] ||= []).push(Perf.ms[k]); if (i === 20) Perf.listen(1); Perf.turn(); }
       G.update(1 / 60);
       const b = performance.now();
       view();
@@ -365,6 +368,7 @@ async function BUDGET(o) {
     window.COST = null;
     if (o.spikes) row.long = long.sort((x, y) => y[0] - x[0]).slice(0, 14).map(l => `${l[0].toFixed(0)} ms #${l[1]} (update ${l[2].toFixed(0)}): ${l[3]}`);
     const at = (l, q) => l.slice().sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * q))];
+    if (o.parts) { row.share = each.map((l, k) => [Perf.names[k], l.reduce((x, y) => x + y, 0) / l.length, at(l, 0.99), at(l, 1)]).sort((x, y) => y[1] - x[1]).slice(0, 22); Perf.listen(0); }
     row.js = [at(js, 0.5), at(js, 0.99), at(js, 1)];
     row.parts = [at(up, 0.5), at(dr, 0.5)];
     row.made = performance.memory && clean ? made / clean : -1;
@@ -372,11 +376,7 @@ async function BUDGET(o) {
     let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
     let this_ = {}, peak = [0, {}];
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
-<<<<<<< HEAD
     let pass = ''; const W = { 'calls by pass': {}, 'KB sent': {}, calls: {}, asks: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
-=======
-    const W = { calls: {}, asks: {}, sent: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
->>>>>>> main
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
@@ -408,19 +408,11 @@ async function BUDGET(o) {
         else if (k === 'clearBufferfv' && open && !open.drawn && !P.isEnabled.call(gl, gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
         else if (k === 'invalidateFramebuffer' && open) { const dep = a[1].includes(gl.DEPTH_ATTACHMENT), col = a[1].some(x => x !== gl.DEPTH_ATTACHMENT); if (open.drawn) { if (dep) open.keepD = 0; if (col) open.keepC = 0; } else { if (dep) open.loadD = 0; if (col) open.loadC = 0; } }
         else if (k === 'bindBuffer') bound[a[0]] = a[1];
-<<<<<<< HEAD
         else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; if (o.who) blame('KB sent', b / 1024, line()); } }
         else if (k === 'bufferSubData') { const sb = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += sb; if (o.who) blame('KB sent', sb / 1024, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
         else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; if (o.who) blame('KB sent', b / 1024, line()); touched += b; blame('touched', b, line()); }
         else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; }
         else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; }
-=======
-        else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; blame('sent', b, line()); } }
-        else if (k === 'bufferSubData') { const w = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += w; blame('sent', w, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
-        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('sent', b, line()); blame('touched', b, line()); }
-        else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; blame('sent', b, line()); }
-        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; blame('sent', b, line()); }
->>>>>>> main
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
     }
@@ -486,11 +478,8 @@ async function BUDGET(o) {
       calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
-<<<<<<< HEAD
     if (un) un();
-=======
     for (const f of undo.reverse()) f();
->>>>>>> main
     M.draw = md; M.squares = ms; R.tally = rt;
     if (many) caps.multi.multiDrawElementsWEBGL = many;
     if (manyI) caps.multi.multiDrawElementsInstancedWEBGL = manyI;
