@@ -709,8 +709,10 @@ class Swarm {
       r = c.right,
       wide = 1 / c.P[0],
       slant = sqrt(1 + wide * wide),
-      end = this.k.wings ? 60 : 27, // there the dark has them
-      fine = [3.5, 5.5, 8][R.q || 0] * this.o.near;
+      eyes = R.eyes || 0, // in a fight (Batches.watch) they keep to what is near
+      end = this.k.wings ? 60 : 27 - 7 * eyes, // there the dark has them
+      shade = 150 - 80 * eyes,
+      fine = [3.5, 5.5, 8][R.q || 0] * this.o.near * (1 - 0.4 * eyes);
     let a = 0,
       b = this.n,
       e = this.n;
@@ -735,7 +737,7 @@ class Swarm {
         }
         const u = this.p[j] - H[0],
           v = this.p[j + 2] - H[2];
-        if (u * u + v * v < 150) {
+        if (u * u + v * v < shade) {
           this.put(e, i);
           B[e++ * 16 + 3] = s * l;
         }

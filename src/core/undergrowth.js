@@ -160,13 +160,18 @@ uniform vec3 uEye;uniform vec3 uL;uniform vec3 uLC;uniform vec4 uPL[8];uniform v
 in vec3 vL;in vec3 vP;in vec3 vN;in vec4 vU;flat in vec4 vF;flat in vec4 vB;out vec4 o;
 void main(){
  // one level comes through the other as grain
+ #ifdef CUT
  if(vB.w<1.){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+uTick*5.588,vec2(.06711056,.00583715))));if(vB.w<0.?n<-vB.w:n>=vB.w)discard;}
+ #endif
  float u=vU.x,t=vU.y,e=abs(u),m=1.,bow=vF.z;int k=int(vF.x+.5);
  if(e>2.){u=e=bow=0.;}
  else if(k==0){float w=fwidth(u);m=mix(.80,1.16,e)*(1.-.34*smoothstep(.16+w,.04,e));} // a leaf with a rib down the middle
  else if(k==1){ // a feather: barbs on both sides of a quill. Too fine to be told apart they join two by two, down to three or four of them
   float q=t*vF.y-e*1.1,w=max(fwidth(q),1e-4),l=min(max(log2(w*2.6),0.),log2(vF.y*.28)),a=floor(l),s=exp2(-a),f=abs(fract(q*s)-.5)*2.,far=smoothstep(.5,1.1,w*s*.5);f=mix(f,abs(fract(q*s*.5)-.5)*2.,l-a);
-  if(e>.13&&f>.86-.50*e+.5*far)discard;m=mix(mix(.74,1.22,smoothstep(.9,.1,f)),.92,far)*(1.-.25*smoothstep(.14,.05,e));}
+  #ifdef CUT
+  if(e>.13&&f>.86-.50*e+.5*far)discard;
+  #endif
+  m=mix(mix(.74,1.22,smoothstep(.9,.1,f)),.92,far)*(1.-.25*smoothstep(.14,.05,e));}
  else if(k==2){float q=t*vF.y,w=fwidth(q);m=mix(1.,.72+.5*smoothstep(.25,.75,abs(fract(q)-.5)*2.),1.-smoothstep(.3,.8,w));} // rings of growth
  else if(k==3){float w=fwidth(u);m=mix(.75,1.15,t)*(1.+.9*smoothstep(.86-w,1.,e));} // a crystal: light runs along its edges
  else if(k==4){vec2 q=vec2(u*vF.y*2.,t*vF.y+.5*floor(u*vF.y*2.)),w=fwidth(q),c=floor(q),h=fract(sin(vec2(dot(c,vec2(12.99,78.23)),dot(c,vec2(39.35,11.14))))*43758.55);float d=length((fract(q)-.5-(h-.5)*.5)*vec2(1.,.8));m=mix(1.,.80+.6*(.4+.8*h.x)*smoothstep(.42,.08,d),1.-smoothstep(.3,.8,max(w.x,w.y)));} // small polyps all over
@@ -195,6 +200,8 @@ const Undergrowth = {
   most: [14e3, 30e3, 110e3], // triangles
   trail: new Float32Array(6 * 4),
   going: [], // those that burn
+  airy: new Uint8Array(UG.kinds), // which places of `list` are feathers
+  cut: [0, 0], // how many of the near and of the far ones, at the end of each lot, need the program with holes
   enter(id) {
     if (id === this.id) return;
     this.leave();
@@ -284,6 +291,7 @@ const Undergrowth = {
     };
     this.cap = [1200, 3600, 8000][R.q || 0];
     this.W = new Uint32Array((this.cap * UG.bytes) / 4);
+    this.X = new Uint32Array(this.W.length);
     // three in turn, so that none is written while the card still reads it
     const lv = [mk(UG.fine), mk(UG.coarse)];
     this.ring = [0, 1, 2].map(() => {
@@ -292,7 +300,7 @@ const Undergrowth = {
       gl.bufferData(gl.ARRAY_BUFFER, this.W.byteLength, gl.DYNAMIC_DRAW);
       return {
         buf,
-        lv: lv.map(m => {
+        lv: [lv[0], lv[1], lv[0], lv[1]].map(m => { // the last two for those with holes
           const v = gl.createVertexArray();
           gl.bindVertexArray(v);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.eb);
@@ -527,7 +535,7 @@ const Undergrowth = {
       }
     }
     // so much of it that it keeps to its triangles; on a phone to fewer where the whole picture has too many (R.spare)
-    const most = this.most[q] * (q < 2 ? clamp(R.thrift + 0.15, 0.55, 1) : 1);
+    const most = this.most[q] * (1 - 0.35 * (R.eyes || 0)) * (q < 2 ? clamp(R.thrift + 0.15, 0.55, 1) : 1);
     this.want = 1;
     for (let k = 0; k < 4; k++) {
       let t = 0;
@@ -541,11 +549,17 @@ const Undergrowth = {
     }
     if (this.fresh) this.thin = this.want;
     this.fresh = false;
+    // Feathers have holes between their barbs, and what comes or goes comes as grain. Those go out last, in a program that can throw pixels away, and all the rest in one that
+    // cannot: a phone then never shades what they hide
     const W = this.W,
-      Z = UG.bytes / 4;
+      Z = UG.bytes / 4,
+      X = this.X,
+      airy = this.airy;
+    for (let i = 0; i < this.list.length; i++) airy[i] = this.list[i] && PLANTS[this.list[i].kind].paint === 1 ? 1 : 0;
     let n = 0;
     const lot = level => {
       const from = n;
+      let c = 0;
       for (let b = 0; b < V.head.length; b++)
         for (let i = V.head[b]; i >= 0; i = V.next[i]) {
           const s = V.site[i],
@@ -553,15 +567,24 @@ const Undergrowth = {
             turning = now - s.when[o] < 0.25,
             here = s.lod[o] === level;
           if (!here && !turning) continue;
-          const k = min(Math.ceil(s.cells[o * 5 + 4] * min(1, V.share[i] * this.thin)), this.cap - n),
+          const k = min(Math.ceil(s.cells[o * 5 + 4] * min(1, V.share[i] * this.thin)), this.cap - n - c),
+            holes = level === 1 || V.d[i] < 9,
             // when it began, in sixtieths, and whether it is the one that goes
             sign = turning ? ((this.tick(s.when[o]) << 16) | (here ? 0 : 1 << 24)) >>> 0 : 0;
           if (turning) this.again = min(this.again, s.when[o] + 0.25);
           if (k <= 0) continue;
-          for (let a = s.cells[o * 5 + 3] * Z, e = a + k * Z, w = n * Z; a < e; a++) W[w++] = s.words[a];
-          if (sign) for (let a = n * Z + Z - 1, e = a + k * Z; a < e; a += Z) W[a] |= sign;
-          n += k;
+          for (let a = s.cells[o * 5 + 3], e = a + k; a < e; a++) {
+            const cut = sign || (holes && airy[(s.bytes[a * UG.bytes + 14] / 3) | 0]),
+              T = cut ? X : W;
+            let w = (cut ? c++ : n++) * Z,
+              r = a * Z;
+            for (let b = 0; b < Z; b++) T[w++] = s.words[r++];
+            if (sign) T[w - 1] |= sign;
+          }
         }
+      W.set(c * Z === X.length ? X : X.subarray(0, c * Z), n * Z);
+      n += c;
+      this.cut[level - 1] = c;
       return n - from;
     };
     this.near = lot(1);
@@ -594,8 +617,30 @@ const Undergrowth = {
     if (!this.tex || this.stale.size) this.make();
     this.fill();
     if (!this.near && !this.far) return;
-    const p = R.P.under.use(),
-      F = (this.F = this.F || new Float32Array(UG.fronts * 4)),
+    this.dress(R.P.under, VP, eye);
+    const g = this.ring[this.turn], [c1, c2] = this.cut, p = R.P.under;
+    p.set('uAt', 0);
+    this.run(g.lv[0], g.buf, 0, this.near - c1);
+    p.set('uAt', UG.from);
+    this.run(g.lv[1], g.buf, this.near, this.far - c2);
+    this.VP = VP;
+    this.after = c1 + c2;
+  },
+  // …and after all of the land those with holes
+  airs(eye) {
+    if (!this.after) return;
+    this.after = 0;
+    this.dress(R.P.underC, this.VP, eye);
+    const g = this.ring[this.turn], [c1, c2] = this.cut, p = R.P.underC;
+    p.set('uAt', 0);
+    this.run(g.lv[2], g.buf, this.near - c1, c1);
+    p.set('uAt', UG.from);
+    this.run(g.lv[3], g.buf, this.near + this.far - c2, c2);
+    gl.enable(gl.CULL_FACE);
+  },
+  dress(p, VP, eye) {
+    p.use();
+    const F = (this.F = this.F || new Float32Array(UG.fronts * 4)),
       Q2 = (this.Q2 = this.Q2 || new Float32Array(UG.fronts * 4)),
       Gu = (this.Gu = this.Gu || new Float32Array(16)),
       [near, end] = this.reach[R.q || 0];
@@ -620,18 +665,15 @@ const Undergrowth = {
       .set('uBnC', R.bornC)
       .set('uWay', R.way)
       .set('uTick', this.tick(this.clock));
+    p.set('uMvn', this.nmv || 0);
     gl.disable(gl.CULL_FACE);
-    const g = this.ring[this.turn];
-    p.set('uAt', 0).set('uMvn', this.nmv || 0);
-    this.run(g.lv[0], g.buf, 0, this.near);
-    p.set('uAt', UG.from);
-    this.run(g.lv[1], g.buf, this.near, this.far);
   },
 };
 {
   const init = R.init;
   R.init = function (q) {
     this.P.under = new Program('under', VS_UNDER, FS_UNDER, 'GLOW=1');
+    this.P.underC = new Program('underC', VS_UNDER, FS_UNDER, 'GLOW=1 CUT=1');
     init.call(this, q);
     const f = (pre, VP, eye) => Undergrowth.draw(pre, VP, eye);
     f.cast = () => {}; // it throws no shadow of its own
