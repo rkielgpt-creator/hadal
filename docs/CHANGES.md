@@ -1,5 +1,15 @@
 # Hadal
 
+## 0.12 (28 December 2026)
+
+- Light. No part of the land drowns in black any more: shade has colour, lamps reach farther, haze lies in layers, and every region has its own mood.
+- Half the download: a new phone fetches about 65 MB instead of 120, and can play after a quarter of that. This update is a large one for that reason; the next ones are small again.
+- Some places have not made up their mind. They shimmer between two or three things, and whatever your lantern touches first, they become for good: a bridge or something with teeth, a stair or a chest. Cover your lantern to pass without deciding.
+- He wakes under the hanging sea: a new beginning. Every keeper has an entrance and an end you can see now.
+- The high places of new lands have rooms on top and hollows beneath.
+- New to meet: the Wether, who means no harm and knows where things lie. Every landscape has inhabitants of its own.
+- The camera keeps his feet and his foe in the picture, and leans in on a heavy blow.
+
 ## 0.11 (28 December 2026)
 
 - Mended: the game became choppy after a while and ran well again as soon as you read or picked up something. Two faults kept it slow after a few heavy seconds. It now gets out of that by itself.
