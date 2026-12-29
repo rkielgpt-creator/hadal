@@ -202,6 +202,7 @@ const R = {
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
     Marks.init();
     if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
+    if (this.Q.taa) P.last = new Program('last', FSV, FS_LAST, this.mips ? 'GLOWM=1' : ''); // grade and keen in one pass, onto the screen
     Shared.init();
     this.partF = new Float32Array(16).fill(1);
     this.partB = gl.createBuffer();
@@ -317,7 +318,7 @@ const R = {
     // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
     this.comp = new Target(W, H);
     this.lit_ = apart ? new Target(w, h) : this.comp;
-    this.ldr = new Target(W, H, { color: { ifmt: gl.RGBA8 } });
+    this.ldr = null; // only a picture that stands alone asks for it (R.render, 7)
     this.hisA = this.hisB = null;
     this.hisOk = 0;
     if (this.Q.taa) {
@@ -1018,9 +1019,18 @@ const R = {
       fsTri();
     }
     gl.disable(gl.BLEND);
-    // 7 grade, antialias, present
-    this.ldr.bind(1);
-    const g = P.grade.use();
+    // 7 grade, antialias, present: in one pass, straight onto the screen (FS_LAST). A picture that stands alone (R.noTaa), or a level that keeps no history, is graded into
+    // a picture of its own first and smoothed from there (FS_FXAA): one pass more, and that picture is given back as soon as nobody asks for it.
+    // Perf.off.last1: in two passes as it was (FS_GRADE, FS_KEEN), to see on a phone what the one saves
+    const keep = this.hisA && !this.noTaa, one = keep && !Perf.off.last1;
+    if (one && this.ldr) this.ldr.free(), (this.ldr = null);
+    if (!one) (this.ldr || (this.ldr = new Target(this.comp.w, this.comp.h, { color: { ifmt: gl.RGBA8 } }))).bind(1);
+    else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.clear(gl.COLOR_BUFFER_BIT); // so that a phone does not fetch the last picture first
+    }
+    const g = (one ? P.last : P.grade).use();
     g.set('uC', color)
       .set('uB', this.chain[1].c)
       .set('uB2', this.chain[0].c)
@@ -1035,13 +1045,16 @@ const R = {
       .set('uAb', this.ab)
       .set('uRad', this.rad);
     g.set('uBK', 0.035).set('uHeat', this.heat).set('uCau', TEX.cau).set('uCon', this.con).set('uTs', this.tintS).set('uTh', this.tintH);
+    if (one) g.set('uSh', 0.65);
     fsTri();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clear(gl.COLOR_BUFFER_BIT); // so that a phone does not fetch the last picture first
-    if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
-    else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
-    fsTri();
+    if (!one) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (keep) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
+      else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
+      fsTri();
+    }
     Marks.draw(); // in the same pass: the bars, and what the thumbs hold
     this.steady = 0;
   },

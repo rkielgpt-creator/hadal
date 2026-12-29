@@ -5,7 +5,7 @@ const Opus = new Function(at('opus.js') + '\nreturn Opus;')(),
   code = Buffer.from(/OPUS_CODE = '([^']+)'/.exec(at('opus_code.js'))[1], 'base64'),
   self = { postMessage: m => heard(m) };
 let heard = null;
-new Function('self', `(function ${Opus.thread})()`)(self);
+new Function('self', `(function ${Opus.thread})(${Opus.loudest})`)(self);
 self.onmessage({ data: { code } });
 let last = Promise.resolve();
 export const is = Opus.is;

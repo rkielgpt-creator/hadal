@@ -21,7 +21,8 @@ import { fileURLToPath } from 'node:url';
 
 const HOME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // five minutes of play: three fights, a page that is opened, a great foe
-export const DAY = [{ fight: [40, 58] }, { fight: [80, 92] }, { page: [110, 116] }, { fight: [130, 165] }, { great: [200, 250] }];
+// (he stands still for a moment now and then, as everybody does)
+export const DAY = [{ still: [8, 13] }, { fight: [40, 58] }, { still: [66, 70] }, { fight: [80, 92] }, { page: [110, 116] }, { fight: [130, 165] }, { still: [180, 186] }, { great: [200, 250] }, { still: [270, 276] }];
 // how the card's clock follows its work. target: the share of the time it likes to be busy; up, down: how fast it follows; floor: its slowest
 export const CLOCKS = {
   quick: { target: 0.85, up: 1.6, down: 0.5, floor: 0.35 },
@@ -51,14 +52,14 @@ export function phone(o = {}) {
     navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1', hardwareConcurrency: 6 },
     matchMedia: () => ({ matches: false }), devicePixelRatio: 3, requestAnimationFrame: () => 0, setTimeout: later,
     MessageChannel: class { constructor() { const a = (this.port1 = {}); this.port2 = { postMessage: () => later(() => a.onmessage && a.onmessage({}), holdMs) }; } },
-    G: { mode: 'play', combat: false, cut: 0, foes: [], player: { pos: [0, 0, 0] }, region: 'kelp', bossF: null },
+    G: { mode: 'play', combat: false, cut: 0, foes: [], player: { pos: [0, 0, 0], state: 'move', sp: 3, dead: false }, region: 'kelp', bossF: null },
     Layer: { top: null, stack: [] }, Work: { ms: 6, share: 8, q: [], turn() {} }, Probe: { on: false, mark() {} }, Stage: { w: 852, h: 393, fit() {} },
     Perf: { off: {}, mark() {}, end() {}, turn() {}, take: () => [] },
     R: { scaleMul: 1, outMul: 0, Q: { up: [0.62, 1], px: 0.85e6 }, main: { w: 1069, h: 493 }, ow: 1357, oh: 626 },
     Opt: { get: k => ({ hold, fps })[k] }, Bus: { on: (k, f) => void (subs[k] ||= []).push(f), emit: (k, e) => (subs[k] || []).forEach(f => f(e)) },
-    Snd: { live: { size: 12 }, update() {} }, Mesh: { tris: 140e3 }, Update: { version: 'model', name: 'on a made-up phone' }, FX: {}, UI: {}, Save: {}, Input: {},
+    Snd: { live: { size: 12 }, update() {} }, Mesh: { tris: 140e3 }, Update: { version: 'model', name: 'on a made-up phone' }, FX: {}, UI: {}, Save: {}, Input: { L: { id: null }, R: { id: null } },
     // Safari: the card has no clock of its own, a fence stands behind the last call of a picture and may be asked
-    gl: { getExtension: () => null, fenceSync: () => cur, flush() {}, deleteSync() {}, getSyncParameter: s => (asks++, now >= s.done ? 7 : 0), SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 7 },
+    gl: { getExtension: () => null, fenceSync: () => cur, flush() {}, deleteSync() {}, getSyncParameter: s => (asks++, (now += now >= s.done ? 0.2 : 1), (mainFree = Math.max(mainFree, now)), now >= s.done ? 7 : 0) /* to ask is to wait for the other process: longer while it is busy */, SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 7, bindFramebuffer() {}, readPixels: () => wait() },
   };
   vm.createContext(ctx);
   const src = ['governor', 'main', 'diary'].map(f => fs.readFileSync(path.join(dir, 'src/sys', f + '.js'), 'utf8')).join('\n');
@@ -72,7 +73,7 @@ export function phone(o = {}) {
   for (const e of story) if (e.fight && e.first) stalls.push([e.fight[0] + 2.2, 50], [e.fight[0] + 3, 40]);
   stalls.sort((a, b) => a[0] - b[0]);
   const world = s => {
-    const w = { load: 1, fight: 0, cut: false, page: false, lpm: false, slow: 1 };
+    const w = { load: 1, fight: 0, cut: false, page: false, lpm: false, slow: 1, still: false };
     for (const e of story) {
       const sp = e.fight || e.great;
       if (sp) {
@@ -82,6 +83,7 @@ export function phone(o = {}) {
         if (s >= a && s < sp[1] + 3) w.load = Math.max(w.load, 1 + (k - 1) * Math.min(lead ? clamp((s - a) / lead, 0, 1) : 1, 1 - clamp((s - sp[1]) / 3, 0, 1)));
       }
       if (e.page && s >= e.page[0] && s < e.page[1]) w.page = true;
+      if (e.still && s >= e.still[0] && s < e.still[1]) w.still = true;
       if (e.lpm && s >= e.lpm[0] && s < e.lpm[1]) w.lpm = true;
       if (e.slow && s >= e.slow[0] && s < e.slow[1]) w.slow = e.slow[2]; // the card is that much slower for a while, for whatever reason
     }
@@ -90,9 +92,9 @@ export function phone(o = {}) {
   // ───── the phone
   let clock = 1, util = 0.6, temp = 0.3, slowed = false, lastDone = 0, mainFree = 0, lastT0 = 0, anew = 0, lastPx = 1, W = world(0);
   const dones = [], pend = [], work = [];
-  let gapMs = 16, tail = -1e9;
+  let gapMs = 16, tail = -1e9, weighedT = -1e9;
   // the fastest the card may run now: warm it is a little slower, hot the system halves it; Low Power Mode holds it down as well
-  const top = () => ((slowed ? 0.55 : 1 - 0.15 * clamp((temp - 0.65) / 0.15, 0, 1)) * (W.lpm ? 0.7 : 1)) / W.slow;
+  const top = () => ((slowed ? 0.55 : 1 - (heat && heat.sudden ? 0 : 0.15) * clamp((temp - 0.65) / 0.15, 0, 1)) * (W.lpm ? 0.7 : 1)) / W.slow; // (heat.sudden: no warning before the system steps in)
   const mk = () => ({ secs: 0, pics: 0, half: 0, px: 0, least: 9, hitch: 0, made: 0, mid: 0, naps: 0, hushes: 0, steps: 0, worst: 0, turns: 0 });
   const sum = { fight: mk(), rest: mk(), asks: 0, hot: 0, slowed: 0, power: 0, n: 0, dropped: 0, trace: [] };
   const reg = () => (W.fight || W.tail ? sum.fight : sum.rest);
@@ -101,14 +103,35 @@ export function phone(o = {}) {
   const wake = Governor.wake, set = Governor.set;
   Governor.wake = function () { (W.fight || now / 1000 - tail < 3.5 ? sum.fight : sum.rest).naps++; sum.trace.push([+(now / 1000).toFixed(1), 'nap']); return wake.call(this); };
   Governor.set = function (i, why) { const at = this.at, p = this.now.px, e = App.every, r = set.call(this, i, why); if (this.at !== at || this.now.px !== p || App.every !== e) { reg().steps++; sum.trace.push([+(now / 1000).toFixed(1), 'step ' + this.at, 'px ' + this.now.px, '1/' + App.every, why || '']); } return r; };
+  // pictures drawn on end while a page is open, and the wait for their last point: the card works them off, and its clock comes up while it does
+  let owed = 0, owedT = 0;
+  R.render = () => { if (!owed) owedT = now; owed += need * W.load * (free ? 0.45 + 0.55 * px() : 0.36 + 0.64 * px()) * (Governor.now.eco ? 0.94 : 1); now += 2; };
+  const wait = () => {
+    let tt = Math.max(owedT + 2, lastDone); // (the card begins while the next picture is still being sent)
+    const t0 = tt;
+    while (owed > 1e-6) {
+      const dt = Math.min(2, owed / clock);
+      tt += dt; owed -= dt * clock;
+      util += (1 - util) * (1 - Math.exp(-dt / 40));
+      if (K.sleeper) clock *= util > 0.93 ? 1.03 ** (dt / 16.7) : 1;
+      else if (!K.fixed) clock *= 1 + (util - K.target) * (util > K.target ? K.up : K.down) * (dt / 60);
+      clock = clamp(clock, Math.min(K.floor, top()), top());
+    }
+    work.push([t0, tt]);
+    owed = 0;
+    lastDone = tt;
+    now = mainFree = Math.max(now, tt);
+    sum.weighs = (sum.weighs || 0) + 1;
+  };
   App.frame = function () {
     const s = now / 1000, t0 = now, tick = W.lpm ? 2000 / 60 : 1000 / 60;
-    let S = script * (W.fight ? 1.5 : 1) * (spikes && R01() < 0.01 ? 4 : 1) + anew;
+    const more = Governor.extra ? Governor.extra() : 0; // he stands still and the card is weighed: so many pictures more in this turn
+    let S = script * (W.fight ? 1.5 : 1) * (spikes && R01() < 0.01 ? 4 : 1) + anew + more * 2;
     anew = 0;
     while (stalls.length && stalls[0][0] <= s) S += stalls.shift()[1];
     const t1 = t0 + S, p = px();
     clock = Math.min(clock, top());
-    const C = (need * W.load * (spikes && R01() < 0.0125 ? 1.7 : 1) * (free ? 0.45 + 0.55 * p : 0.36 + 0.64 * p) * (Governor.now.eco ? 0.94 : 1)) / clock;
+    const C = ((1 + more) * need * W.load * (spikes && R01() < 0.0125 ? 1.7 : 1) * (free ? 0.45 + 0.55 * p : 0.36 + 0.64 * p) * (Governor.now.eco ? 0.94 : 1)) / clock;
     const sent = t1 + hand * (W.fight ? 1.7 : 1), from = Math.max(sent, lastDone), done = (lastDone = from + C);
     dones.push(done);
     work.push([from, done]);
@@ -166,19 +189,20 @@ export function phone(o = {}) {
     // what the screen shows at this turn: the newest picture that is through the card
     let got = null;
     while (pend.length && pend[0][0] <= t) { if (got) sum.dropped++; got = pend.shift(); }
-    const quiet = W.page || W.cut || hushed > 0 || Governor.nap;
+    const quiet = W.page || W.cut || hushed > 0 || Governor.nap || Governor.sw || s - weighedT < 0.3;
+    if (Governor.sw) weighedT = s, sum.weighing = (sum.weighing || 0) + tick / 1000;
     if (got) {
       const turns = (t - lastShown) / tick, r = reg();
       if (!quiet && lastShown && turns > shownEvery + 0.5) { hit++; r.hitch++; row.hit++; r.worst = Math.max(r.worst, t - lastShown); row.worst = Math.max(row.worst, t - lastShown); }
       lastShown = t;
-      n++; pxs += got[1]; r.pics++; r.px += got[1]; if (!got[2]) r.least = Math.min(r.least, got[1]); row.n++; // (not the small pictures that wake a card) row.px += got[1];
+      n++; pxs += got[1]; r.pics++; r.px += got[1]; if (!got[2]) r.least = Math.min(r.least, got[1]); /* (not the small pictures that wake a card) */ row.n++; row.px += got[1];
     }
     if (t >= (sec + 1) * 1000) {
       const r = reg();
       r.secs++;
       if (!quiet && n < 0.75 * (1000 / tick)) r.half++;
       if (App.every > 1) r.turns++; // seconds in which the game itself left turns out
-      perSec.push([sec + 1, n, n ? pxs / n : 0, hit, W.fight, App.every, +clock.toFixed(2), +temp.toFixed(2), Governor.at]);
+      perSec.push([sec + 1, n, n ? pxs / n : 0, hit, W.fight, App.every, +clock.toFixed(2), +temp.toFixed(2), Governor.at, Governor.sw ? 1 : 0]);
       sec++; n = pxs = hit = 0;
       if (sec % 10 === 0) { rows.push([sec, Math.round(row.n / 10), row.n ? Math.round((100 * row.px) / row.n) : 0, row.hit, Math.round(App.hz), +clock.toFixed(2), +temp.toFixed(2), Governor.at, Math.round(row.worst)]); row = { n: 0, px: 0, hit: 0, worst: 0 }; }
     }
@@ -186,7 +210,7 @@ export function phone(o = {}) {
     while (timers.length && Math.max(timers[0][0], mainFree) <= t) { const [due, f] = timers.shift(); now = Math.max(due, mainFree, now); f(); }
     if (mainFree > t) continue; // the page is held: this turn passes without a call
     now = t;
-    G.combat = !!W.fight; G.cut = W.cut ? 1 : 0; G.bossF = W.fight === 2 ? {} : null;
+    G.combat = !!W.fight; G.cut = W.cut ? 1 : 0; G.bossF = W.fight === 2 ? {} : null; G.player.sp = W.still ? 0 : 3;
     if (W.fight === 2 && was !== 2) ctx.Bus.emit('boss', { foe: G.bossF, phase: 'start' });
     was = W.fight;
     App.paused = W.page; Layer.top = W.page ? {} : null;
