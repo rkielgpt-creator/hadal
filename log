@@ -1,0 +1,13 @@
+ok dark 42s
+ok hands 17s
+ok balance 67s
+ok holds 11s
+ok cast 73s
+ok picture 9s
+FAILED fish 87s: ERR Error: shoal: only 60 of 96 came to the light|
+FAILED shadow_grid 12s: ERR Error: shadow grid: no fish threw a shadow|
+ok mourner 40s
+ok limbs 45s
+ok tamsin 26s
+ok wrung 13s
+ok wares 50s
