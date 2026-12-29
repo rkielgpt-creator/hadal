@@ -1,0 +1,17 @@
+name: far
+on:
+  push:
+    branches: ['far/**']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ${{ startsWith(github.ref_name, 'far/mac') && 'macos-latest' || startsWith(github.ref_name, 'far/win') && 'windows-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash far_run.sh
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          SLOT: ${{ github.ref_name }}

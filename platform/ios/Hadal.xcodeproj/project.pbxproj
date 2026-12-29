@@ -1,0 +1,367 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		4AD0A1000000000000000016 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000001;
+		};
+		4AD0A1000000000000000017 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000002;
+		};
+		4AD0A1000000000000000018 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000003;
+		};
+		4AD0A1000000000000000019 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000004;
+		};
+		4AD0A1000000000000000020 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000005;
+		};
+		4AD0A1000000000000000021 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000006;
+		};
+		4AD0A1000000000000000022 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000007;
+		};
+		4AD0A1000000000000000025 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000008;
+		};
+		4AD0A1000000000000000026 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000009;
+		};
+		4AD0A1000000000000000027 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000010;
+		};
+		4AD0A1000000000000000028 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000012;
+		};
+		4AD0A1000000000000000029 = {
+			isa = PBXBuildFile;
+			fileRef = 4AD0A1000000000000000013;
+		};
+		4AD0A1000000000000000001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = App.swift;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000002 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Bridge.swift;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000003 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Feel.swift;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000004 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = GameFiles.swift;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000005 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = GameScreen.swift;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000006 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Keep.swift;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000007 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Releases.swift;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000008 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000009 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xml;
+			path = PrivacyInfo.xcprivacy;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000010 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.javascript;
+			path = trial.js;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000011 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000012 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.javascript;
+			path = ../shared/host.js;
+			sourceTree = SOURCE_ROOT;
+			name = host.js;
+		};
+		4AD0A1000000000000000013 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			path = www;
+			sourceTree = SOURCE_ROOT;
+		};
+		4AD0A1000000000000000014 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Config.xcconfig;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000015 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Hadal.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		4AD0A1000000000000000024 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4AD0A1000000000000000031 = {
+			isa = PBXGroup;
+			children = (
+				4AD0A1000000000000000015,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000032 = {
+			isa = PBXGroup;
+			children = (
+				4AD0A1000000000000000001,
+				4AD0A1000000000000000002,
+				4AD0A1000000000000000003,
+				4AD0A1000000000000000004,
+				4AD0A1000000000000000005,
+				4AD0A1000000000000000006,
+				4AD0A1000000000000000007,
+				4AD0A1000000000000000008,
+				4AD0A1000000000000000009,
+				4AD0A1000000000000000010,
+				4AD0A1000000000000000011,
+			);
+			path = Hadal;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000033 = {
+			isa = PBXGroup;
+			children = (
+				4AD0A1000000000000000012,
+				4AD0A1000000000000000013,
+			);
+			name = Game;
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000034 = {
+			isa = PBXGroup;
+			children = (
+				4AD0A1000000000000000014,
+				4AD0A1000000000000000032,
+				4AD0A1000000000000000033,
+				4AD0A1000000000000000031,
+			);
+			sourceTree = "<group>";
+		};
+		4AD0A1000000000000000041 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4AD0A1000000000000000040;
+			buildPhases = (
+				4AD0A1000000000000000023,
+				4AD0A1000000000000000024,
+				4AD0A1000000000000000030,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Hadal;
+			productName = Hadal;
+			productReference = 4AD0A1000000000000000015;
+			productType = "com.apple.product-type.application";
+		};
+		4AD0A1000000000000000042 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					4AD0A1000000000000000041 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+				};
+			};
+			buildConfigurationList = 4AD0A1000000000000000037;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 4AD0A1000000000000000034;
+			productRefGroup = 4AD0A1000000000000000031;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4AD0A1000000000000000041,
+			);
+		};
+		4AD0A1000000000000000030 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4AD0A1000000000000000025,
+				4AD0A1000000000000000026,
+				4AD0A1000000000000000027,
+				4AD0A1000000000000000028,
+				4AD0A1000000000000000029,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4AD0A1000000000000000023 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4AD0A1000000000000000016,
+				4AD0A1000000000000000017,
+				4AD0A1000000000000000018,
+				4AD0A1000000000000000019,
+				4AD0A1000000000000000020,
+				4AD0A1000000000000000021,
+				4AD0A1000000000000000022,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4AD0A1000000000000000035 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+			baseConfigurationReference = 4AD0A1000000000000000014;
+		};
+		4AD0A1000000000000000036 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+			baseConfigurationReference = 4AD0A1000000000000000014;
+		};
+		4AD0A1000000000000000038 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Hadal/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4AD0A1000000000000000039 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Hadal/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4AD0A1000000000000000037 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AD0A1000000000000000035,
+				4AD0A1000000000000000036,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4AD0A1000000000000000040 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AD0A1000000000000000038,
+				4AD0A1000000000000000039,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 4AD0A1000000000000000042;
+}
