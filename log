@@ -1,0 +1,9 @@
+WebKit, parish, 20 kinds
+chorister: DIE start@js/foes/kit_fall.js:355:46
+drop0@js/foes/kit_walker.js:437:20
+die@js/foes/kit_walker.js:637:20
+die@js/foes/chorister.js:1403:14
+@
+evaluate@
+@
+1 of 20 kinds broke
