@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+v22.23.2
+Python 3.14.7
+_config.yml assets build dev.html docs far_cmd.sh far_meta.sh far_run.sh far_vendor icons index.html manifest.webmanifest platform privacy.html README.md shots src sw.js tests tools v version.json      124
+Firefox.app Google Chrome for Testing.app Google Chrome.app Microsoft Edge.app Safari.app Included with Safari 27.2 (20625.2.8.18.4)
+/usr/local/bin/npx
