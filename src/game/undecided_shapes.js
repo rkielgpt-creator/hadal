@@ -3,8 +3,8 @@
 // read at a glance is worth more than fine work. How the pieces are written: RAW in gen/works.js.
 {
   const U = Undecided,
-    BLACK = { l: 0, s: 1, r: 1, c: '#070605' }, GLOW = { l: 16, s: 1, r: 0.3, c: '#ffc978', e: 0.7 }, BRONZE = { l: 4, s: 3, r: 0.34, m: 0.92, c: '#94703a' }, POOL = { l: 16, s: 1, r: 0.04, c: '#4fd8cf', e: 0.3 }, TOOTH = { l: 2, s: 1, r: 0.45, c: '#d9d2bb' },
-    more = () => round(clamp((Growth.cost() === Infinity ? 600 : Growth.cost()) * 0.42, 45, 420)), // a purse worth picking up, however far he has grown
+    GLOW = { l: 16, s: 1, r: 0.3, c: '#ffc978', e: 0.7 }, BRONZE = { l: 4, s: 3, r: 0.34, m: 0.92, c: '#94703a' }, POOL = { l: 16, s: 1, r: 0.04, c: '#4fd8cf', e: 0.3 }, TOOTH = { l: 2, s: 1, r: 0.45, c: '#d9d2bb' },
+    more = () => Coffer.purse(), // a purse worth picking up, however far he has grown
     // somebody of this region who is up to so much
     who = (R, lo, hi) => {
       const F = (World.realm && Climes.over(World.realm.id, null).foes) || Regions.defs[World.region].foes || {}, ids = Object.keys(F).filter(k => Bestiary.defs[k] && (ENCOUNTER_COST[k] || 1) >= lo && (ENCOUNTER_COST[k] || 1) <= hi);
@@ -45,66 +45,16 @@
   gift('gear', 'something for the rope', 'fnd_gear', 1.8, () => ({ id: '*' }));
 
   // ───── a chest, and a chest that has teeth
-  const body = (c, open) => {
-    c.box([0, 0.23, 0], [0.5, 0.23, 0.3], 0, 'dark', 1.25, { far: true });
-    c.box([0, 0.462, 0], [0.45, 0.004, 0.25], 0, BLACK, 1);
-    for (const x of [-0.31, 0.31]) c.box([x, 0.23, 0], [0.04, 0.236, 0.318], 0, 'iron', 1.2);
-    for (const y of [0.05, 0.42]) c.box([0, y, 0], [0.515, 0.022, 0.312], 0, 'iron', 1);
-  }, lid = (M, S) => { // about its hinge, which is behind and on top
-    M.paint(S.wood, 0.95);
-    M.tube([[-0.5, 0, 0.3], [0.5, 0, 0.3]], 0.3, 12, { turn: 0 });
-    M.paint(S.iron, 1.2);
-    for (const x of [-0.31, 0.31]) M.tube([[x - 0.04, 0, 0.3], [x + 0.04, 0, 0.3]], 0.312, 12, { turn: 0 });
-    M.box([0, -0.02, 0.61], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0.07, 0.09, 0.02]);
-  }, shut = c => {
-    c.tube([[-0.5, 0.47, 0], [0.5, 0.47, 0]], 0.3, 12, 'wood', 0.95, { far: true });
-    for (const x of [-0.31, 0.31]) c.tube([[x - 0.04, 0.47, 0], [x + 0.04, 0.47, 0]], 0.312, 12, 'iron', 1.2);
-    c.box([0, 0.45, 0.31], [0.07, 0.09, 0.02], 0, 'iron', 1.4);
-  };
+  const body = c => Coffer.body(c), shut = c => Coffer.shut(c);
   U.add('chest', {
     name: 'a chest', voice: ['knockOnce', 0.35, 0.8],
     build(b) { body(b.works); shut(b.works); b.solid(0, 0, 0.42, 0.75, 'wood'); },
     set(q, T) {
       // the same again, with a lid that moves
-      const L = new Made({ n: q.n, key: q.key + '.live', p: q.p, yaw: q.yaw, seed: gmix(q.n.seed, 3) }, b => { body(b.works); b.solid(0, 0, 0.42, 0.75, 'wood'); });
-      q.lid = L.part(lid, [0, 0.47, -0.3]);
       T.fall();
       T.hidden = true;
       if (R.tiles.has(T.key)) R.cutTile(T.key);
-      L.show();
-      L.stand();
-      q.live = L;
-      q.out.push(() => (L.free(), (q.live = null)));
-      q.gape = q.f.used ? 1 : 0;
-      this.lift(q);
-      if (q.f.used) return;
-      const o = G.offer({ p: q.p, r: 1.7, text: 'Open the chest', run: () => {
-        o.remove();
-        q.used();
-        q.opens = 0;
-        Snd.play('loadCreak', { p: q.p, v: 0.8, r: 1.25 });
-        Snd.play('undChest', { p: q.p });
-      } });
-      q.out.push(() => o.remove());
-    },
-    lift(q) { q.lid.q = qaxis(1, 0, 0, -1.75 * q.gape); },
-    step(q, dt) {
-      if (!q.live) return;
-      q.live.draw();
-      if (q.opens === undefined || q.gape >= 1) return;
-      q.opens += dt;
-      const u = sat(q.opens / 0.75);
-      q.gape = u >= 1 ? 1 : 1.08 * sin((u * PI) / 2) - 0.08 * u;
-      this.lift(q);
-      if (u < 0.45 || q.gave) return;
-      q.gave = 1;
-      const at = vadd(q.p, [0, 0.62, 0]), f = dirY(q.yaw), R = new Chance(gmix(q.n.seed, 9)), out = (id, a, o) => Finds.drop(id, at, { v: [f[0] * 1.5 + f[2] * a, 3.6, f[2] * 1.5 - f[0] * a], ...o });
-      FX.flash(at, 1.3, [0.9, 1.1, 1.2], 0.6);
-      FX.embers(at, 14, 1.2, [1.2, 1.7, 1.8]);
-      out('nacre', -0.9, { amount: more() });
-      if (R.chance(0.3)) out('*', 0.9);
-      else if (R.chance(0.5)) out('flask', 0.9);
-      if (typeof Tempers !== 'undefined' && R.chance(0.45)) out(Tempers.here(R), 0);
+      Coffer.put(q.n, { p: q.p, yaw: q.yaw }, q.key + 'c', q.out, () => q.used());
     },
   });
   U.add('teeth', {

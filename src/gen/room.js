@@ -452,6 +452,19 @@ class RoomCtx {
   trigger(x, z, r, fn, o = {}) {
     this.triggers.push({ x, z, r, fn, at: o.at });
   }
+  // something to work (src/game/machines.js): o.out the wire it speaks on, o.in the wire it listens to
+  machine(id, x, z, o = {}) {
+    (this.machs = this.machs || []).push({ ...o, id, x, z, yaw: +(o.yaw || 0) });
+  }
+  // a chest (src/game/coffer.js). rich: 0 by the way, 1 behind a lock, 2 at the bottom of a hold
+  coffer(x, z, o = {}) {
+    (this.cofs = this.cofs || []).push({ ...o, x, z, yaw: +(o.yaw || 0) });
+  }
+  // a gate that only opens to a small problem made of verbs (src/game/locks.js): w half its width, at: spots [x, z, yaw, at] for what works it, on the near side;
+  // verbs: which of light cover haul weigh ring pull may be asked for, hard: 0 to 1. +z of the gate's yaw is the side one comes from
+  lock(x, z, o = {}) {
+    (this.lcks = this.lcks || []).push({ ...o, x, z, yaw: +(o.yaw || 0) });
+  }
   // a place that has not made up its mind between these shapes (src/game/undecided.js). yaw: the way it looks, if not to the way in
   undecided(L, x, z, o = {}) {
     (this.maybes = this.maybes || []).push({ L, x, z, yaw: o.yaw === undefined ? undefined : +o.yaw, at: o.at, key: o.key });

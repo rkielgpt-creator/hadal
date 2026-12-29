@@ -193,13 +193,48 @@ class Made {
     q.of = this;
     return q;
   }
+  // is what is r wide round p before the eye, or so near that its shadow is? (The last picture's eye. What has no bones is sent whether it is seen or not)
+  static seen(p, r = 1) {
+    const c = R.cam;
+    if (!c) return true;
+    const x = p[0] - c.pos[0], y = p[1] - c.pos[1], z = p[2] - c.pos[2], F = c.fwd, l = x * F[0] + y * F[1] + z * F[2], d2 = x * x + y * y + z * z;
+    return d2 < 30 || (l > -r && sqrt(max(0, d2 - l * l)) - r * 1.6 < max(l, 0) * 1.35);
+  }
+  // The body of another thing, built into this one: what stands together is drawn together. b: what the builder of this one was given, p and yaw: the other's own space
+  static fold(b, p, yaw, f) {
+    const s = sin(yaw), c = cos(yaw), X = q => [p[0] + q[0] * c + q[2] * s, p[1] + q[1], p[2] - q[0] * s + q[2] * c], u = Object.create(b);
+    u.works = Object.assign([], RAW);
+    u.solid = (x, z, r, high, mat) => {
+      const l = b.T.local(X([x, 0, z]));
+      b.bumps.push([l[0], l[2], r, high, mat]);
+    };
+    u.flame = (x, y, z, size, o) => {
+      const l = b.T.local(X([x, y, z]));
+      b.flame(l[0], l[1], l[2], size, o);
+    };
+    f(u);
+    for (const o of u.works) {
+      if (!o.world && !o.o.world) {
+        o.P = o.P.map(X);
+        o.world = true;
+        if (o.f === 'box') o.yaw += yaw;
+        if (o.y !== undefined) o.y += p[1];
+        if (o.o.y2 !== undefined) o.o.y2 += p[1];
+        if (o.f === 'solid') o.top += p[1];
+        if (o.o.up) o.o.up = [o.o.up[0] * c + o.o.up[2] * s, o.o.up[1], o.o.up[2] * c - o.o.up[0] * s];
+      }
+      b.works.push(o);
+    }
+  }
   // its moving pieces, for this picture
   draw() {
     if (this.hidden) return;
     const Y = this.turn || (this.turn = qaxis(0, 1, 0, this.yaw));
+    if (!this.parts.length || !Made.seen(this.p, 2.5)) return;
     for (const q of this.parts) {
       if (q.hide) continue;
       m4trsTo(q.act.m, this.at(q.p[0], q.p[1], q.p[2]), qmul(Y, q.q), q.s);
+      if (q.wide !== undefined) for (let k = 0, m = q.act.m; k < 3; k++) (m[k] *= q.wide), (m[8 + k] *= q.wide), (m[4 + k] *= q.high); // stretched, as a bud that opens
       R.actors.push(q.act);
     }
   }
