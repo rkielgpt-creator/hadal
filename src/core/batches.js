@@ -113,7 +113,7 @@ const Batches = {
   },
   MIDDLE: 0.42, // where a middle level begins, as a share of the distance at which the coarse one does
   HOLD: 0.92, // how much nearer than it began a level ends, so that nobody who stands at the limit sees a prop go back and forth
-  CALL: 6000, // indices: a level that would save less goes out with the next finer one, because another draw costs more (on a phone each one crosses to another process, and its card has triangles to spare)
+  CALL: 2700, // indices: a level that would save less goes out with the next finer one, because another draw costs more
   ids: new Float64Array(128),
   ids2: new Float64Array(128),
   ids3: new Float64Array(128),
