@@ -1,0 +1,7 @@
+SEAT=gauge
+ID=gauge-523367176-17448
+LIMIT=12
+APT=''
+GET=''
+TMPS=''
+PY=
