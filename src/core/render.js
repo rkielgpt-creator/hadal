@@ -596,7 +596,7 @@ const R = {
           Gore.ground(p);
           if (p === skin || p === skinC || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
-          if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
+          if (p.u.uPic) (p.u.uPicOn ? p.set('uPicOn', 0) : 0), Program.bound[p.u.uPic.slot] || p.set('uPic', this.noPic); // (any picture is good enough for whoever does not look at it)
           if (p.u.uWay) p.set('uWay', this.way);
           p.set('uOwn', p === skin || p === skinC ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
         } else this.share(eye);

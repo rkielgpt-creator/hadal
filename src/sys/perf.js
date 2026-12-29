@@ -9,6 +9,7 @@
 const Perf = {
   // a line for every part that can be left out. A seat that makes a switch adds its name here, and says in a few words what is then missing
   off: {
+    many: false, // draws are gathered and go out many in one call (core/many.js; read once, at the start)
     wounds: false, // no new wounds, and bodies drawn without them
     pieces: false, // nothing is cut off, falls or lies about
     blood: false, // none in the air, none on the floor

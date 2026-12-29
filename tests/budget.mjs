@@ -236,16 +236,17 @@ async function BUDGET(o) {
     const row = [p.name, col.join(',') + '|' + dep, lay, cur.blend ? [cur.eq[0], cur.fn[0], cur.fn[1], cur.eq[1], cur.fn[2], cur.fn[3]].join(' ') : '', cur.mask1 && col.length > 1 ? 1 : 0, k === 'drawArrays' ? 0 : /Arrays/.test(k) ? 1 : 2], id = JSON.stringify(row);
     combos.set(id, (combos.get(id) || 0) + 1);
   };
+  const door = k => (typeof Many === 'undefined' ? gl : Many.door(k));
   const size = new Map(), real = initGL, tex = new Map(), fbs = new Map(), hold = {};
   initGL = cv => {
     const ok = real(cv);
-    for (const k of DRAWS) gl[k] = (...a) => combo(k, a);
-    if (caps.multi) caps.multi.multiDrawElementsWEBGL = () => combo('drawElements');
+    for (const k of DRAWS) door(k)[k] = (...a) => combo(k, a);
+    if (caps.multi) (caps.multi.multiDrawElementsWEBGL = () => combo('drawElements')), (caps.multi.multiDrawElementsInstancedWEBGL = () => combo('drawElementsInstanced'));
     if (caps.dbi) { const m = caps.dbi.colorMaskiOES; caps.dbi.colorMaskiOES = function (i, ...a) { if (i === 1) cur.mask1 = a[0] ? 0 : 1; return m.call(caps.dbi, i, ...a); }; }
     // what every framebuffer carries: [width, height, bytes of colour a pixel, bytes of depth]
     const B = { [gl.RGBA32F]: 16, [gl.RGBA16F]: 8, [gl.R8]: 1, [gl.RG8]: 2, [gl.R16F]: 2, [gl.DEPTH_COMPONENT16]: 2 }, b = f => B[f] || 4;
     let fb = null;
-    const own = (k, f) => (gl[k] = function (...a) { f(...a); return P[k].apply(gl, a); });
+    const own = (k, f) => (door(k)[k] = function (...a) { f(...a); return P[k].apply(gl, a); });
     own('bindTexture', (t, o) => (hold[t] = o));
     // the layout of every vertex array, and what every framebuffer draws into: what a driver builds its programs to order for (core/warm.js)
     for (const [k, f] of Object.entries(TRACK)) own(k, f);
@@ -266,7 +267,7 @@ async function BUDGET(o) {
   await App.boot();
   const late = typeof WARM_LIST === 'undefined' ? [] : [...new Set(WARM_LIST.map(l => l[0]))].filter(n => !Program.by[n]);
   // from here on nothing reaches the card: only what makes things or answers questions is real
-  const dumb = () => { for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && !/^(get(?!BufferSub)|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) gl[k] = DRAWS.includes(k) ? (...a) => combo(k, a) : TRACK[k] || (() => {}); } };
+  const dumb = () => { for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value === 'function' && !/^(get(?!BufferSub)|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) door(k)[k] = DRAWS.includes(k) ? (...a) => combo(k, a) : TRACK[k] || (() => {}); } };
   dumb();
   App.qmode = o.tier;
   const step = n => { for (let i = 0; i < n; i++) G.update(1 / 60); }, view = () => R.render(G.focus || G.player.pos), rest = ms => new Promise(r => setTimeout(r, ms));
@@ -371,7 +372,11 @@ async function BUDGET(o) {
     let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
     let this_ = {}, peak = [0, {}];
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
+<<<<<<< HEAD
+    let pass = ''; const W = { 'calls by pass': {}, 'KB sent': {}, calls: {}, asks: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
+=======
     const W = { calls: {}, asks: {}, sent: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
+>>>>>>> main
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
@@ -388,12 +393,14 @@ async function BUDGET(o) {
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
       if (typeof d.value !== 'function' || k === 'constructor') continue;
-      was[k] = Object.hasOwn(gl, k) ? gl[k] : null;
+      // what the game's own guards let through (core/many.js) is what reaches the card
+      const at = door(k);
+      was[k] = Object.hasOwn(at, k) ? at[k] : null;
       const drawn = DRAWS.includes(k);
-      gl[k] = function (...a) {
+      at[k] = function (...a) {
         if (drawn && Program.flush) Program.flush();
         calls++;
-        if (o.who) { const at = k + ' ' + line(); blame('calls', 1, at); this_[at] = (this_[at] || 0) + 1; }
+        if (o.who) { const at = k + ' ' + line(); blame('calls', 1, at); blame('calls by pass', 1, (pass || (Program.cur ? 'with ' + Program.cur.name : '')) + ' · ' + k.replace(/^(uniform|vertexAttrib|bind(?=Tex|Buf|Frame)).*/, '$1…')); this_[at] = (this_[at] || 0) + 1; }
         if (/^(get(?!Extension)|is(?!Context)|check|clientWait|fenceSync|finish)/.test(k) || (k === 'readPixels' && !bound[gl.PIXEL_PACK_BUFFER])) { asks++; if (o.who) blame('asks', 1, k + ' ' + line()); }
         if (k === 'bindFramebuffer' && a[0] !== gl.READ_FRAMEBUFFER) { if (a[1] !== fb || !open) { close(); fb = a[1]; open = { f: fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 }; } }
         else if (drawn || k === 'blitFramebuffer') { if (open) open.drawn ||= Program.cur ? Program.cur.name + (o.who ? ' ' + line() : '') : k; if (drawn) return combo(k, a); }
@@ -401,11 +408,19 @@ async function BUDGET(o) {
         else if (k === 'clearBufferfv' && open && !open.drawn && !P.isEnabled.call(gl, gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
         else if (k === 'invalidateFramebuffer' && open) { const dep = a[1].includes(gl.DEPTH_ATTACHMENT), col = a[1].some(x => x !== gl.DEPTH_ATTACHMENT); if (open.drawn) { if (dep) open.keepD = 0; if (col) open.keepC = 0; } else { if (dep) open.loadD = 0; if (col) open.loadC = 0; } }
         else if (k === 'bindBuffer') bound[a[0]] = a[1];
+<<<<<<< HEAD
+        else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; if (o.who) blame('KB sent', b / 1024, line()); } }
+        else if (k === 'bufferSubData') { const sb = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += sb; if (o.who) blame('KB sent', sb / 1024, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
+        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; if (o.who) blame('KB sent', b / 1024, line()); touched += b; blame('touched', b, line()); }
+        else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; }
+        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; }
+=======
         else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; blame('sent', b, line()); } }
         else if (k === 'bufferSubData') { const w = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += w; blame('sent', w, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
         else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('sent', b, line()); blame('touched', b, line()); }
         else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; blame('sent', b, line()); }
         else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; blame('sent', b, line()); }
+>>>>>>> main
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
     }
@@ -418,19 +433,30 @@ async function BUDGET(o) {
     }
     const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
     if (many) caps.multi.multiDrawElementsWEBGL = () => { calls++; if (o.who) blame('calls', 1, 'multiDraw ' + line()); if (open) open.drawn ||= Program.cur.name; combo('drawElements'); };
+    const manyI = many && caps.multi.multiDrawElementsInstancedWEBGL;
+    if (manyI) caps.multi.multiDrawElementsInstancedWEBGL = () => { calls++; if (o.who) { blame('calls', 1, 'multiDrawInstanced ' + line()); blame('calls by pass', 1, pass + ' · multiDraw'); } if (open) open.drawn ||= Program.cur.name; combo('drawElementsInstanced'); };
+    let un = null;
     const mo = new MutationObserver(l => { dom += l.length; if (o.who) for (const m of l) blame('dom', 1, (m.target.id ? '#' + m.target.id : m.target.className || (m.target.parentElement && m.target.parentElement.className) || m.target.nodeName) + ' ' + m.type + ' ' + (m.attributeName || '')); });
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     // whose triangles the main view is made of
     const M = Mesh.prototype, md = M.draw, ms = M.squares, rt = R.tally;
     if (o.who) {
       const names = new Map(Object.entries(Assets.all).map(([k, v]) => [v, k]));
-      let pass = '', T = Mesh.tris, by = 0;
+      let T = Mesh.tris, by = 0;
       W.triangles = {};
       W['triangles in the shadows'] = {};
       W['triangles in the mirror'] = {};
       W['how far the levels are drawn in (R.thrift; 100: not at all)'] = {};
       const own = (n, id) => pass === 'main' ? blame('triangles', n, id) : pass === 'shadow' ? blame('triangles in the shadows', n, id) : pass === 'refl' && blame('triangles in the mirror', n, id);
       // whatever draws without a Mesh counts its own (undergrowth, fish, skin with wounds in it): those go by the line that says so
+      // which sampler of which program a texture is bound for
+      W['textures by name'] = {};
+      const ps = Program.prototype.set, bt = gl.bindTexture; let nm = '';
+      Program.prototype.set = function (k, ...v) { const w = nm; nm = k + ' in ' + this.name + (pass ? ', ' + pass : ''); const r = ps.call(this, k, ...v); nm = w; return r; };
+      gl.bindTexture = function (...x) { blame('textures by name', 1, nm || 'elsewhere ' + line()); return bt.apply(this, x); };
+      W['what sends the gathered draws'] = {};
+      if (typeof Many !== 'undefined') Many.why = n => blame('what sends the gathered draws', 1, (nm && !/^uZ|noPic/.test(nm) ? nm : line()) + (pass ? '' : ' (no pass)'));
+      un = () => { if (typeof Many !== 'undefined') Many.why = null; Program.prototype.set = ps; gl.bindTexture = bt; };
       Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass && !by) own(v - T, line()); T = v; } });
       R.tally = function (k, f) { const was = pass; pass = k; rt.call(this, k, f); pass = was; };
       W['draws in the main view, by mesh'] = {};
@@ -460,10 +486,15 @@ async function BUDGET(o) {
       calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
+<<<<<<< HEAD
+    if (un) un();
+=======
     for (const f of undo.reverse()) f();
+>>>>>>> main
     M.draw = md; M.squares = ms; R.tally = rt;
     if (many) caps.multi.multiDrawElementsWEBGL = many;
-    for (const k in was) was[k] ? (gl[k] = was[k]) : delete gl[k];
+    if (manyI) caps.multi.multiDrawElementsInstancedWEBGL = manyI;
+    for (const k in was) { const at = door(k); was[k] ? (at[k] = was[k]) : delete at[k]; }
     for (const k in S) row[k] = [S[k][0] / Math.min(N, 300), S[k][1]];
     if (o.who) row.who = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, k === 'calls' || k === 'triangles' ? 40 : 22).map(([id, n]) => [Math.round((n / Math.min(N, 300)) * 10) / 10, id])]));
     if (o.who) row.who['calls, in the picture with the most of them (' + peak[0] + ')'] = Object.entries(peak[1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, n]) => [n, id]);

@@ -24,7 +24,7 @@ const Probe = {
       size = this.size,
       F = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R16F]: 2, [g.RG16F]: 4, [g.R8]: 1, [g.RG8]: 2, [g.DEPTH_COMPONENT16]: 2, [g.R32F]: 4, [0x93b0]: 1 },
       bound = {},
-      own = (k, f) => (g[k] = f),
+      own = (k, f) => (Many.door(k)[k] = f), // behind the guards of core/many.js
       put = (o, kind, n) => {
         const was = size.get(o);
         if (was) M[was[0]] -= was[1];
@@ -61,7 +61,7 @@ const Probe = {
     own('disable', c => (c === g.BLEND && (blend = 0), P.disable.call(g, c)));
     own('bindFramebuffer', (t, f) => ((fb = f), P.bindFramebuffer.call(g, t, f)));
     const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
-    this.flushed = Object.fromEntries(this.DRAWS.map(k => [k, g[k]])); // the draws as initGL has made them: they send the uniforms first
+    this.flushed = Object.fromEntries(this.DRAWS.map(k => [k, Many.door(k)[k]])); // the draws as initGL has made them: they send the uniforms first
     [...this.DRAWS, ...(many ? ['many'] : [])].forEach(k =>
       own(k, (...a) => {
         const p = Program.cur,
@@ -86,8 +86,9 @@ const Probe = {
   // from here on nothing stands between the game and the card
   unhook() {
     const flushed = this.flushed;
-    for (const k of ['enable', 'disable', 'bindFramebuffer', 'many']) delete gl[k];
-    for (const k of this.DRAWS) gl[k] = flushed[k];
+    delete gl.many;
+    for (const k of ['enable', 'disable', 'bindFramebuffer']) Many.door(k)[k] = WebGL2RenderingContext.prototype[k];
+    for (const k of this.DRAWS) Many.door(k)[k] = flushed[k];
     if (caps.multi) delete caps.multi.multiDrawElementsWEBGL;
   },
   // which pass draws into this framebuffer
@@ -121,9 +122,10 @@ const Probe = {
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
       if (typeof d.value !== 'function' || /^(get|is|check|create|delete|read|finish|flush|fence|client|wait|constructor|make|begin|end|texStorage|renderbufferStorage)/.test(k)) continue;
-      const was = Object.hasOwn(g, k) ? g[k] : null;
-      names.push([k, was]);
-      g[k] = (...a) => {
+      const at = Many.door(k),
+        was = Object.hasOwn(at, k) ? at[k] : null;
+      names.push([k, was, at]);
+      at[k] = (...a) => {
         if (k === 'bindFramebuffer' && a[0] !== g.READ_FRAMEBUFFER) (fb = a[1]), (late = false);
         if (this.DRAWS.includes(k)) Program.flush(); // so that it is noted before the draw that it is for
         const kept = a.map(v => (ArrayBuffer.isView(v) || Array.isArray(v) ? v.slice() : v)),
@@ -135,20 +137,28 @@ const Probe = {
           late = true;
         }
         L.push({ k, f: d.value, a: kept, pass, drawn, prog, kind: drawn && pass === 'main' ? this.kind(prog) : '' });
-        return was && !drawn ? was(...a) : d.value.apply(g, a);
+        return was && !drawn ? was.apply(g, a) : d.value.apply(g, a);
       };
     }
     // the two calls that belong to an extension and not to the context
     const x = caps.dbi,
       mask = x && x.colorMaskiOES,
       y = caps.multi,
-      many = y && y.multiDrawElementsWEBGL;
+      many = y && y.multiDrawElementsWEBGL,
+      manyI = y && y.multiDrawElementsInstancedWEBGL;
     if (y)
       y.multiDrawElementsWEBGL = (...a) => {
         const pass = this.passOf(fb),
           prog = Program.cur ? Program.cur.name : '?';
         L.push({ k: 'multiDraw', f: { apply: (_, b) => many.apply(y, b) }, a: a.map(v => (ArrayBuffer.isView(v) ? v.slice() : v)), pass, drawn: true, prog, kind: pass === 'main' ? this.kind(prog) : '' });
         return many.apply(y, a);
+      };
+    if (manyI)
+      y.multiDrawElementsInstancedWEBGL = (...a) => {
+        const pass = this.passOf(fb),
+          prog = Program.cur ? Program.cur.name : '?';
+        L.push({ k: 'multiDraw', f: { apply: (_, b) => manyI.apply(y, b) }, a: a.map(v => (ArrayBuffer.isView(v) ? v.slice() : v)), pass, drawn: true, prog, kind: pass === 'main' ? this.kind(prog) : '' });
+        return manyI.apply(y, a);
       };
     if (x)
       x.colorMaskiOES = (...a) => {
@@ -158,9 +168,9 @@ const Probe = {
     try {
       draw();
     } finally {
-      for (const [k, was] of names) was ? (g[k] = was) : delete g[k];
+      for (const [k, was, at] of names) was ? (at[k] = was) : delete at[k];
       if (x) delete x.colorMaskiOES;
-      if (y) delete y.multiDrawElementsWEBGL;
+      if (y) (delete y.multiDrawElementsWEBGL), delete y.multiDrawElementsInstancedWEBGL;
     }
     return L;
   },
