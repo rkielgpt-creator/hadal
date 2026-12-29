@@ -41,7 +41,7 @@ const browser = wk ? await webkit.launch() : await chromium.launch({ executableP
 let bad = 0;
 const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: draw ? 1 : 3 });
 page.on('pageerror', e => (bad++, console.error('page error:', (e.stack || e.message).slice(0, 500))));
-page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(m.text().slice(0, 400))));
+page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text()) && (bad++, console.error(m.text().slice(0, 400))));
 await page.exposeFunction('tell', s => console.log(s));
 // how many things of every class of the game are alive (Chrome): asked twice, after ten kills and at the end
 const censuses = [], cdp = wk ? null : await page.context().newCDPSession(page);
