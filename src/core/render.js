@@ -1065,14 +1065,6 @@ const R = {
     g.set('uBK', 0.035).set('uHeat', this.heat).set('uCau', TEX.cau).set('uCon', this.con).set('uTs', this.tintS).set('uTh', this.tintH);
     if (one) g.set('uSh', 0.65);
     fsTri();
-<<<<<<< HEAD
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clear(gl.COLOR_BUFFER_BIT); // so that a phone does not fetch the last picture first
-    if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
-    else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
-    fsTri();
-=======
     if (!one) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -1081,8 +1073,6 @@ const R = {
       else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
       fsTri();
     }
-    Marks.draw(); // in the same pass: the bars, and what the thumbs hold
->>>>>>> main
     this.steady = 0;
     Marks.draw(); // the bars over the picture, from the eye that drew it
   },
