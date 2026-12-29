@@ -12,6 +12,7 @@
 //   &region=shoal|open|kelp|parish|vents  &seed=351  &secs=2 (a bout's length)  &parts=blood,shadows (only these; any name of Perf.off will do)  &tier=1
 //   &step=1   pictures in steps of a sixtieth, one after the other, not at the screen's pace: for machines without a card
 //   &dumb=1   nothing reaches the card but what makes things or answers (as tests/budget.mjs has it): the script alone is timed, everything is still counted
+//   &great=abbess   the strong one of the five is a keeper instead (any name of the Bestiary)
 //   &px=40000 a small picture
 //   &report=http://127.0.0.1:PORT/x   the page of results is posted there (this origin or this machine only), as { text, data }
 // Nothing is written: a descent of its own, as in Probe.run. docs/PERF.md, "The fight bench".
@@ -22,7 +23,7 @@ Object.assign(Probe, {
         return m ? decodeURIComponent(m[1]) : '';
       },
       n = (k, d) => (s(k) === '' || isNaN(+s(k)) ? d : +s(k));
-    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report') };
+    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report'), great: s('great') };
   })(),
   // who fights where (tests/budget.mjs has the same five), and where they stand before him
   FIGHTS: {
@@ -46,11 +47,14 @@ Object.assign(Probe, {
     ['sound', 'sound', 'sound', 'quiet'],
     ['page', 'the page above the picture', 'page', 'bare'],
     ['minds', 'minds', 'minds'],
-    ['history', 'history (the adding up of pictures)', '', 'plain'],
+    ['poses', 'poses', 'poses'],
+    ['history', 'history (the adding up of pictures; the last step is two passes then)', '', 'plain'],
+    ['last1', 'the last step in two passes, as it was', 'last1'],
     ['foes', 'two foes of five', '', 'fewer'],
     ['points', 'half the points', '', 'points'],
     ['all', 'everything on'],
   ],
+  WITH: /^(foes|points|last1)$/, // bouts that put something in its place instead of leaving it out
   slow: [], // [ms, script of that picture, its cause, in which bout]
   decodes: 0,
   // ───── what brings a part about that no switch does
@@ -85,6 +89,7 @@ Object.assign(Probe, {
     if (!v) this.gone = null;
   },
   points(v) {
+    if (R.scale) return void R.scale(v ? 0.5 : 1); // (into a corner of the same targets: nothing is made anew)
     R.scaleMul = v ? 0.5 : 1;
     App.resize(true);
   },
@@ -387,7 +392,7 @@ Object.assign(Probe, {
     }
     C.was = {};
     C.open = null;
-    C.calls = C.asks = C.passes = C.moved = C.points = C.draws = C.dom = 0;
+    C.calls = C.asks = C.passes = C.moved = C.points = C.draws = C.dom = C.view = 0;
     // a pass is over: what a tile renderer had to load for it and has to store after it
     C.close = () => {
       const o = C.open;
@@ -402,7 +407,7 @@ Object.assign(Probe, {
         C.moved += m[a][0] * m[a][1] * m[a][2] * ((dep ? o.keepD : o.keepC) + (dep ? o.loadD : o.loadC));
         px = max(px, m[a][0] * m[a][1]);
       }
-      C.points += px;
+      C.points += o.px ? min(px, o.px) : px; // (the part of the target that was drawn into: its viewport)
     };
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
@@ -422,8 +427,9 @@ Object.assign(Probe, {
             C.fb = a[1];
             C.open = { f: C.fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 };
           }
-        } else if (drawn || k === 'blitFramebuffer') {
-          if (o) o.drawn = 1;
+        } else if (k === 'viewport') C.view = a[2] * a[3];
+        else if (drawn || k === 'blitFramebuffer') {
+          if (o) (o.drawn = 1), C.view > (o.px || 0) && (o.px = C.view);
           if (drawn) C.draws++;
         } else if (k === 'clear' && o && !o.drawn) {
           if (a[0] & g.DEPTH_BUFFER_BIT) o.loadD = 0;
@@ -446,7 +452,8 @@ Object.assign(Probe, {
       y[k] = (...a) => {
         C.calls++;
         C.draws++;
-        if (C.open) C.open.drawn = 1;
+        const o = C.open;
+        if (o) (o.drawn = 1), C.view > (o.px || 0) && (o.px = C.view);
         return many.apply(y, a);
       };
     }
@@ -671,7 +678,7 @@ Object.assign(Probe, {
       F = { passes: [], kinds: [], gore: [], T, base };
     await this.clock(every, 100);
     base.push(await this.clock(every, 150));
-    for (const k of ['history', 'shadow', 'haze', 'mirror', 'contact', 'glow', 'sprites', 'grade', 'ripple', 'join', 'other']) if (has.has(k)) await less(k, c => c.pass !== k), F.passes.push(k);
+    for (const k of ['history', 'shadow', 'haze', 'mirror', 'contact', 'glow', 'sprites', 'grade', 'screen', 'ripple', 'join', 'other']) if (has.has(k)) await less(k, c => c.pass !== k), F.passes.push(k);
     base.push(await this.clock(every, 150));
     for (const k of ['bodies', 'ground', 'plants', 'things', 'under', 'water', 'sky', 'far', 'rest']) if (kinds.has(k)) await less(k, c => c.kind !== k), F.kinds.push(k);
     // what a fight adds, by the programs that draw it (wounds.js, tissue.js, section.js, spill.js)
@@ -763,7 +770,7 @@ Object.assign(Probe, {
       L.push('', `WHAT EACH PART COSTS (against everything on; by ${main === 'whole' ? 'script and card on end' : 'script'}, the dearest first)`);
       for (const { r } of parts)
         L.push(
-          ` ${r.key === 'foes' || r.key === 'points' ? 'with' : 'without'} ${r.name}: ` +
+          ` ${this.WITH.test(r.key) ? 'with' : 'without'} ${r.name}: ` +
             (main === 'whole' ? `picture ${d(D(r, 'whole'))} ms (script ${d(D(r, 'jsW'))}, card ${d(D(r, 'wait'))}), then ${f(r.fps)} a second, ${r.late} late, held ${f(r.after)} | ` : '') +
             `script ${d(D(r, 'js'))} (99th ${d(D(r, 'p99'))}) | calls ${d(D(r, 'calls'))}, KB sent ${d(D(r, 'sent'))}, touched ${d(D(r, 'touched'))}, passes ${d(D(r, 'passes'))}, MB moved ${d(D(r, 'moved'))}, M points ${d(D(r, 'points'))}, draws ${d(D(r, 'draws'))}, page ${d(D(r, 'dom'))}` +
             (r.garbage !== undefined ? `, garbage ${d(D(r, 'garbage'))} KB` : ''),
@@ -816,13 +823,13 @@ Object.assign(Probe, {
     return L;
   },
   // the results go where the address said: to this origin, or to this machine. Nowhere else, whatever the address says
-  post(text) {
+  post(text, progress) {
     let u;
     try {
       u = new URL(this.arg.report, location.href);
     } catch (e) {}
     if (!this.arg.report || !u || !(u.origin === location.origin || /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname))) return;
-    const body = JSON.stringify({ text, data: this.data || null });
+    const body = JSON.stringify(progress ? { progress } : { text, data: this.data || null }); // (progress: a word on the way, so that whoever waits knows where it stands)
     fetch(u.href, { method: 'POST', mode: u.origin === location.origin ? 'same-origin' : 'no-cors', headers: { 'content-type': 'text/plain' }, body }).catch(() => 0);
   },
   // ───── the whole of it
@@ -838,7 +845,10 @@ Object.assign(Probe, {
       key = e => e.stopImmediatePropagation(),
       ren = R.render;
     let F = null;
-    this.foes = this.FIGHTS[A.region] || this.FIGHTS.shoal;
+    this.foes = (this.FIGHTS[A.region] || this.FIGHTS.shoal).slice();
+    if (A.great) this.foes[max(0, this.foes.findIndex(id => id === 'hermit' || id === 'hollow'))] = A.great; // one of them a great one: a keeper by its name in the Bestiary
+    const say = this.say;
+    this.say = t => (t && t !== this.word && this.post('', t), say.call(this, t));
     this.whole = 99;
     el.innerHTML = `<h2>${LET('The fight bench')}</h2><p role="status"></p>`;
     this.say('Looking at the screen');
@@ -931,7 +941,7 @@ Object.assign(Probe, {
       heats.push(this.heat());
       for (let i = 0; i < bouts.length && !this.halt; i++) {
         const [k, name, off, how] = bouts[i];
-        this.say(k === 'all' ? 'Everything on' : (k === 'foes' || k === 'points' ? 'With ' : 'Without ') + name);
+        this.say(k === 'all' ? 'Everything on' : (this.WITH.test(k) ? 'With ' : 'Without ') + name);
         if (how && this[how](true) === false) {
           M.skipped.push(name);
           continue;
@@ -977,10 +987,15 @@ Object.assign(Probe, {
     M.secs = (performance.now() - t0) / 1000;
     const head = this.line.slice();
     this.line.push(...this.page(rows, heats, F, M), '', `start: programs ${((T.made - T.gl) / 1000).toFixed(1)} s, files and models by ${((T.here - T.page) / 1000).toFixed(1)} s, the sea stood at ${((T.title - T.page) / 1000).toFixed(1)} s`);
-    this.data = { v: 1, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T }, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
+    // how fast this machine is: what the little sum of tests/budget.mjs would take here (900 rounds; the usual machine needs 7.5 ms), from the long one of `heat`
+    const pace = heats.length ? (min(...heats.map(h => h[0])) * 900) / this.sumN : 0;
+    if (pace) this.line.push(`this machine: ${(pace / 7.5).toFixed(2)} times the usual one's time for the same sum`);
+    this.data = { v: 1, pace, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T }, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
   },
 });
 if (Probe.bench) {
+  Probe.post('', 'the page is read');
+  addEventListener('error', e => Probe.post('', 'error: ' + String(e.message || e).slice(0, 200)));
   if (Probe.arg.tier >= 0) window.FORCE_Q = Probe.arg.tier;
   if (Probe.arg.px) for (const q of QUALITY) q.px = Probe.arg.px;
 }
