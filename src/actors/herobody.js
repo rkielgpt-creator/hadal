@@ -551,7 +551,9 @@ class HeroBody {
       if (this.chain) this.chain.p = null;
     }
     this.cape.grips = this.cover > 0.02 ? this.drawn() : null;
+    Perf.mark('cloth');
     for (const c of this.cloths) c.step(dt, t, gy);
+    Perf.end();
   }
   // The cape drawn over the lantern (cover, 0 to 1): his left fist has its edge and holds it out before the light, and it hangs over his arm and the glass.
   // What it must go round besides his body:

@@ -8,7 +8,7 @@ const Batches = {
   add(I, data) {
     const { lo, hi } = I.mesh;
     I.source = data;
-    I.first = this.next;
+    I.first = Many.on ? I.slot : this.next;
     this.next += I.n;
     this.lists.set(I.vao, I);
     // Include the anchor since uFar shrinks a prop towards it. A rotating
@@ -52,6 +52,11 @@ const Batches = {
   },
   free(I) {
     this.lists.delete(I.vao);
+    for (const k of ['view_', 'middle_', 'coarse_', 'sketch_', 'speck_']) if (I[k]) {
+      gl.deleteVertexArray(I[k].vao);
+      gl.deleteBuffer(I[k].buf);
+      I[k] = null;
+    }
     for (const p of [I.view, I.middle, I.coarse, I.sketch, I.speck, I.mirror, I.mirror3, I.mirror4, I.light, I.light2, I.way]) if (p) {
       gl.deleteVertexArray(p.vao);
       gl.deleteBuffer(p.buf);
@@ -70,6 +75,7 @@ const Batches = {
     I.off = (I.off || 0) + (v ? 1 : -1);
     gl.bindBuffer(gl.ARRAY_BUFFER, I.buf);
     gl.bufferSubData(gl.ARRAY_BUFFER, i * 64, v ? this.none : I.source, v ? 0 : i * 16, 16);
+    if (Many.on) Slots.put(I.slot + i, v ? this.none : I.source, 1, v ? 0 : i * 16);
     R.shadowsChanged();
     return true;
   },
@@ -118,6 +124,11 @@ const Batches = {
   found: new Float64Array(128),
   as: new Uint8Array(128),
   data: new Float32Array(128 * 16),
+  // can s go out prop by prop?
+  parts(s) {
+    const I = this.lists.get(s.vao);
+    return !!I && I.n === s.n && I.n <= this.ids.length;
+  },
   // s alone, whole, by the distance of its cluster: for what has no list here
   whole(s, mirror, lk) {
     const lod = s.vao2 ? s.mesh.has(mirror ? 4 : s.d > (s.lod || 24) * lk ? 1 : 0) : 0;
@@ -138,7 +149,8 @@ const Batches = {
   // level may come, and MIDDLE at what share of that a mesh with a middle level goes over to it. Where the coarse level lacks ropes, netting
   // or lamps, the whole cluster is coarse or none of it, so that they go out as far away as can be. Better to bake it one that has them.
   // near: up to this far away a prop may stand in the eye's way (R.way). Such ones are left out here and kept in `jobs`, for a program that can open them
-  draw(list, start, pl, mirror, lk, E, px, near = 0) {
+  // side: 1 only props that stand on settled ground, whatever tile they belong to; 2 only those that the front of their tile has yet to pass (Front); 0 all of them
+  draw(list, start, pl, mirror, lk, E, px, near = 0, side = 0) {
     const s = list[start], first = this.lists.get(s.vao);
     if (!first || first.n !== s.n || first.n > this.ids.length) {
       this.whole(s, mirror, lk);
@@ -159,10 +171,14 @@ const Batches = {
     const land = !mirror && Ridge.on;
     let all = 0, end = start, I = first, from = coarseFrom(two, s, lk, near2), n1 = 0, n2 = 0, n4 = 0, n5 = 0, job = null;
     for (;;) {
-      const source = I.source, B = I.boxes, Z = I.size, L = I.level, H = I.off ? I.hidden : null;
+      const source = I.source, B = I.boxes, Z = I.size, L = I.level, H = I.off ? I.hidden : null, F = side ? list[end].b : null;
       for (let i = 0; i < I.n; i++) {
         const at = 16 * i, k = 6 * i;
         if (H && H[i]) continue;
+        if (F) {
+          const x = B[k], z = B[k + 2], r = hyp(B[k + 3], B[k + 5]), home = Front.home(F, x, B[k + 1] + B[k + 4], z, r);
+          if (side === 1 ? !home : home || Front.silt(F, x, z, r)) continue;
+        }
         // VS_MAIN adds the current, free ends and leaf flutter in world space.
         const pad = sway ? sway * (2.25 + 1.4 * abs(source[at + 14])) : 0;
         if (!this.visible(pl, B, k, pad)) continue;
@@ -195,7 +211,7 @@ const Batches = {
         this.found[all++] = I.first + i;
       }
       const t = list[end + 1];
-      if (!t || t.mesh !== s.mesh || t.b || t.two !== s.two || t.em !== s.em || t.far !== s.far ||
+      if (!t || t.mesh !== s.mesh || (side !== 1 && t.b !== s.b) || t.two !== s.two || t.em !== s.em || t.far !== s.far ||
           all + t.n > this.ids.length) break;
       I = this.lists.get(t.vao);
       if (!I || I.n !== t.n) break;
@@ -246,6 +262,15 @@ const Batches = {
       else this.ids[count++] = this.found[i];
     }
     const one = end === start;
+    if (side === 2 && s.b) {
+      // lists of its own: the settled props of the same clusters keep theirs
+      if (count) this.send(list, start, end, first, 'view_', this.ids, count, 0, one);
+      if (count3) this.send(list, start, end, first, 'middle_', this.ids3, count3, 2, one);
+      if (count2) this.send(list, start, end, first, 'coarse_', this.ids2, count2, 1, one);
+      if (count4) this.send(list, start, end, first, 'sketch_', this.ids4, count4, 3, one);
+      if (count5) this.send(list, start, end, first, 'speck_', this.ids5, count5, 4, one);
+      return end;
+    }
     if (count) this.send(list, start, end, first, 'view', this.ids, count, 0, one);
     if (count3) this.send(list, start, end, first, 'middle', this.ids3, count3, 2, one);
     if (count2) this.send(list, start, end, first, mirror ? 'mirror' : 'coarse', this.ids2, count2, 1, one);
@@ -288,6 +313,7 @@ const Batches = {
   },
   send(list, start, end, first, key, ids, count, lod, one) {
     const s = list[start];
+    if (Many.on) return s.mesh.list(ids, count, lod);
     if (one && count === s.n) {
       s.mesh.draw(lod ? s.vao2 : s.vao, s.n, lod);
       return;

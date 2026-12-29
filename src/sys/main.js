@@ -192,7 +192,7 @@ const App = {
       this.prog(0, 'This browser cannot open a WebGL 2 picture, so the descent has to wait for another device.');
       return;
     }
-    if (Probe.on) Probe.hook(), Probe.mark('gl');
+    if (Probe.on) Probe.bench ? Probe.tap() : Probe.hook(), Probe.mark('gl');
     // When local storage is unavailable the settings may arrive from
     // IndexedDB or the native app. Save.ready already has a bounded wait.
     if (!Save.note('opt')) {
@@ -226,7 +226,7 @@ const App = {
     here.catch(() => {});
     Snd.init(); // sounds find their own files and follow in their own time; nothing waits for them
     await this.tick();
-    R.probing = Probe.on;
+    R.probing = Probe.on && !Probe.bench; // (the fight bench draws with the game's own programs)
     R.init(this.q);
     R.lodK = LODK[this.q];
     R.half = this.q === 0;

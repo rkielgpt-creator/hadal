@@ -77,7 +77,7 @@ const Input = {
     this.held = {};
     this.q.length = 0;
     this.mdx = this.mdy = 0;
-    for (const o of this.sticks || []) this.rest(o);
+    for (const o of this.sticks) if (o.S) this.rest(o);
   },
   buzz(ms) {
     if (!Opt.get('buzz')) return;
@@ -176,26 +176,32 @@ const Input = {
   rest(o) {
     o.S.id = null;
     o.S.x = o.S.y = 0;
-    o.k.style.transform = '';
-    o.el.classList.remove('on');
-    o.el.style.translate = '';
   },
-  // sticks and buttons live in #touch
+  // Where a stick lies (UI.lay). m: how far its knob goes, in widths of the ring. Drawn by ui/marks.js
+  sticks: [
+    { S: null, m: 0.42, cx: 0, cy: 0, r: 1 },
+    { S: null, m: 0.426, cx: 0, cy: 0, r: 1 },
+  ],
+  place(i, at) {
+    const o = this.sticks[i];
+    o.cx = at.x;
+    o.cy = at.y;
+    o.r = at.r;
+  },
+  // Sticks and buttons live in #touch. A finger's events only write numbers down: nothing here asks the page or changes it, the next picture shows them
   bindTouch(root) {
-    const stick = (S, el, m) => ({ S, el, k: el.firstElementChild, m }),
-      A = (this.sticks = [stick(this.L, root.querySelector('#sl'), 0.42), stick(this.R, root.querySelector('#sr'), 0.426)]);
+    const A = this.sticks,
+      B = [...root.querySelectorAll('[data-a]')],
+      ids = B.map(() => null);
+    A[0].S = this.L;
+    A[1].S = this.R;
     const mv = (o, x, y) => {
-      let dx = x - o.S.ox,
-        dy = y - o.S.oy;
-      const l = hypot(dx, dy),
-        m = o.el.offsetWidth * o.m;
-      if (l > m) {
-        dx *= m / l;
-        dy *= m / l;
-      }
-      o.S.x = dx / m;
-      o.S.y = dy / m;
-      o.k.style.transform = `translate(${dx}px,${dy}px)`;
+      const m = o.r * 2 * o.m,
+        dx = x - o.S.ox,
+        dy = y - o.S.oy,
+        k = 1 / max(m, hypot(dx, dy));
+      o.S.x = dx * k;
+      o.S.y = dy * k;
     };
     root.addEventListener('pointerdown', e => {
       this.lastTouch = performance.now();
@@ -205,11 +211,12 @@ const Input = {
       e.preventDefault();
       const [x, y] = Stage.pt(e);
       if (b) {
-        b.classList.add('on');
+        const i = B.indexOf(b);
+        ids[i] = e.pointerId;
+        if (Marks.press[i]) Marks.press[i].on = true;
         try {
           b.setPointerCapture(e.pointerId);
         } catch (x) {}
-        b._id = e.pointerId;
         this.down(b.dataset.a);
         return;
       }
@@ -217,18 +224,9 @@ const Input = {
         o = walks ? A[0] : A[1];
       if (o.S.id !== null) return;
       o.S.id = e.pointerId;
-      const r = o.el.offsetWidth / 2,
-        cx = o.el.offsetLeft + r,
-        cy = o.el.offsetTop + r;
-      if (hypot(x - cx, y - cy) > r * 1.5) {
-        o.S.ox = x;
-        o.S.oy = y;
-        o.el.style.translate = `${x - cx}px ${y - cy}px`;
-      } else {
-        o.S.ox = cx;
-        o.S.oy = cy;
-      }
-      o.el.classList.add('on');
+      const far = hypot(x - o.cx, y - o.cy) > o.r * 1.5;
+      o.S.ox = far ? x : o.cx;
+      o.S.oy = far ? y : o.cy;
       mv(o, x, y);
       try {
         root.setPointerCapture(e.pointerId);
@@ -236,22 +234,18 @@ const Input = {
     });
     root.addEventListener('pointermove', e => {
       this.lastTouch = performance.now();
-      for (const o of A)
-        if (o.S.id === e.pointerId) {
-          const [x, y] = Stage.pt(e);
-          mv(o, x, y);
-        }
-    });
+      const o = A[0].S.id === e.pointerId ? A[0] : A[1].S.id === e.pointerId ? A[1] : null;
+      if (o) Stage.r ? mv(o, e.clientY, Stage.W - e.clientX) : mv(o, e.clientX, e.clientY);
+    }, { passive: true });
     const up = e => {
       this.lastTouch = performance.now();
       for (const o of A) if (o.S.id === e.pointerId) this.rest(o);
-      root.querySelectorAll('[data-a]').forEach(b => {
-        if (b._id === e.pointerId) {
-          b.classList.remove('on');
-          b._id = null;
-          this.up(b.dataset.a);
+      for (let i = 0; i < B.length; i++)
+        if (ids[i] === e.pointerId) {
+          ids[i] = null;
+          if (Marks.press[i]) Marks.press[i].on = false;
+          this.up(B[i].dataset.a);
         }
-      });
     };
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);

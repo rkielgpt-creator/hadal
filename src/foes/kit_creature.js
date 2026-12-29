@@ -604,6 +604,7 @@ class Creature extends Foe {
     this.fed = max(0, this.fed - dt * 0.8);
     this.effort = max(0, this.effort - dt * 0.12);
     this.sway.step(dt, this.dead ? 0 : max(this.effort * 0.8, 1 - this.mind.breath / 70, this.hp < this.maxHp * 0.35 ? 0.5 : 0));
+    Perf.mark('minds');
     const S = this.state,
       w = this.want,
       c = this.clip;
@@ -651,9 +652,12 @@ class Creature extends Foe {
     }
     if (this.gapeAt && G.time > this.upT) this.gapeAt = null;
     if (this.gapeAt) w.x = w.z = w.turn = 0;
+    Perf.end(), Perf.mark('collide');
     this.travel(dt);
     this.legs3(dt);
-    this.pose(dt);
+    Perf.end(), Perf.mark('poses');
+    if (!Perf.off.poses) this.pose(dt);
+    Perf.end();
     if (this.shocks && this.shocks.length) this.ripple(dt);
     this.finish(dt);
   }
@@ -681,7 +685,9 @@ class Creature extends Foe {
       this.mind.reset();
       return void this.set('calm');
     }
-    const n = this.mind.think(dt);
+    Perf.mark('minds');
+    const n = Perf.off.minds ? null : this.mind.think(dt);
+    Perf.end();
     if (n) this.perform(n);
     else if (this.mind.gone > 5) {
       this.roused = false;

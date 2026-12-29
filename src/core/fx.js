@@ -206,7 +206,8 @@ const MAXP = 1500, // sprites that stand: flames, glows, the smoke of chimneys. 
       p.set('uRes', R.comp.w, R.comp.h).set('uNow', this.now).set('uShock', shock);
       if (shock) for (const a of S) this.from(a % n, 82, 1);
       else
-        for (let a = this.tail; a < this.head; ) {
+        // from a place that is the same for many pictures, or the layout would be told anew in every one: what is over is no more than a corner to the card
+        for (let a = max(0, this.head - n, this.tail - (this.tail % 64)); a < this.head; ) {
           const m = min(n - (a % n), this.head - a);
           this.from(a % n, 4, m);
           a += m;

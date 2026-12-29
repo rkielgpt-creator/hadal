@@ -4,13 +4,12 @@ Object.assign(UI, {
   needle(dt) {
     const e = this.el.needle, tip = Guide.step(dt);
     if (!tip || this.bf || G.combat || G.player.dead || G.player.lock || !this.el.place.classList.contains('off')) {
-      if (!e.hidden) e.hidden = true;
+      if (!e.hidden) (e.hidden = true), (Marks.stale = 1);
       return;
     }
-    if (e.hidden) e.hidden = false;
-    // the page is only told when the needle has really turned
-    const a = wrapA(G.cam.yaw - yawOf(G.player.pos, [tip.x, 0, tip.z])), turn = 'rotate(' + a.toFixed(3) + 'rad)';
-    if (e._turn !== turn) e.firstElementChild.style.transform = e._turn = turn;
+    if (e.hidden) (e.hidden = false), (Marks.stale = 1);
+    const a = wrapA(G.cam.yaw - yawOf(G.player.pos, [tip.x, 0, tip.z])), turn = a;
+    Marks.turn = turn;
     if (tip !== e._tip) {
       e._tip = tip;
       e.lastElementChild.textContent = tip.m + ' m';

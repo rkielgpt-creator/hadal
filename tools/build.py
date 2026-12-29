@@ -96,7 +96,7 @@ text=lambda u:'\n'.join(lines(open(f'{D}/{u}','rb').read()))
 # it carries only the whole pictures, which every level can do with
 keep={u:n for u,n in size.items() if not u.endswith(('.half.bin','.astc.bin')) and not u.startswith('data/l-')}
 data=''.join(f'<script type="text/plain" id="file:{u}">{text(u)}</script>\n' for u in keep)
-k=one.index('<script defer src="js/core/math.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
+k=one.index(f'<script defer src="js/{ORDER[0]}.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
 one=one[:k]+data+''.join(f'<script data-js="js/{j}.js">\n{rd(f"js/{j}.js")}</script>\n' for j in ORDER)+one[e:]
 one=one.replace('const SIZES = '+json.dumps(size)+';','const SIZES = '+json.dumps(keep)+';',1);assert '.half.bin"' not in one and '.astc.bin"' not in one
 assert 'src="' not in one.split('<script type="text/plain"')[0] and 'href="css' not in one
