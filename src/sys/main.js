@@ -527,6 +527,7 @@ const App = {
     return 0;
   },
   frame(dt) {
+    dt = max(dt, 1e-4); // two turns of the screen can carry the same time: speeds are ways divided by it, and one 0 / 0 ends up in the camera and turns the picture black for good
     try {
       Mesh.tris = 0;
       Purse.open((this.t0 = performance.now()));

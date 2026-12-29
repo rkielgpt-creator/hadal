@@ -51,6 +51,8 @@ Left out for a bout, against everything on before and after it. This is the most
 | half the points | | | | | -5.4 | |
 | cloth, sound, minds, the page | within what two equal bouts differ by | | | | | |
 
+With a great one among the five (`--great abbess`, Shoal, 00:10, Chrome): script 7.1 ms against 4 to 5 without her, 860 calls against 715 to 775, 474 KB sent against 323 to 363; her own step stands under `foes` (1.2 ms), for she has no marks of her own yet.
+
 At the start blood alone was -291 calls, -155 KB, -2.7 passes, -14 MB; pieces -216 calls, -135 KB; all three -278 calls, -263 KB sent, -740 KB touched.
 
 ## Stalls: pictures over 25 ms, and whose they are
@@ -98,3 +100,7 @@ Asks that wait for the card, in 540 counted pictures of a fight: `fenceSync` 3 t
 - 23:37 Gauge: the fight bench (`?bench=fight`, `tests/fight_bench.mjs`), gates for blood, pieces, shadows, mirror, minds, cloth; the build mended (it stopped since perf.js leads the scripts).
 - 23:38 Rend: a cut is rehearsed as a creature comes near, not at the first blow; passes of a fight held at 16.5 / 22.
 - 23:44 Gauge: a chorister asked for its light before its first step broke the picture off in kelp and vents (a foe out of sight begins at half rate): guarded.
+- 23:55 Sinew: mends 39dbfbd: a creature that comes behind him has its first step at once and a colour of light from birth.
+- 23:55 to 00:10 Helm: in a fight the points give way first and far, the rate last; the card is weighed, and a third of each turn stays free.
+- 00:07 Chime: voices go through chains of nodes that are used again (160 made a second → 65); a region's echoes made in the dark (10 ms spikes in Chrome, 22 in WebKit, gone); peaks and overtones in the decoder's threads.
+- 00:15 Gauge: fight rows of `tests/budget.json` drawn in to 15 parts in a hundred above the highest of three runs: KB sent 520 → 430 (the most of one picture stays at 3100: it came to 1.2, 1.2 and 2.9 MB in three runs, and that picture is a stall to be found), MB moved 58 → 52.5 (most 90 → 85), asks 1.2 → 0.3 (most 8 → 5), changes of the page 0.12 → 0.1, script's median 8.6 → 7.7 ms; a new row for KB of buffers touched, 815 (most 3200). The 99th of script stays at 40: it came to 19, 19 and 35 in three runs.
