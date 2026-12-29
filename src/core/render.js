@@ -39,6 +39,46 @@ for (const pre of ['', 'r', 'd']) {
 }
 const SKINS = { '': 'skin', C: 'skinC', W: 'skinW' },
   PLAINS = { '': 'plain', C: 'plainC', W: 'plainW' };
+// ───── the part of the drawn pictures that holds this picture (R.scale). What the scene is drawn into (main, its depth, lit_, occ) is made once, at its largest;
+// a smaller picture lies in the lower left corner of it, and nothing is made or freed when its size changes. Whoever reads one of them still asks with a place
+// in the picture, 0 to 1: here every read of uZ (the scene's depth) and of uSc, uScn (the scene behind something clear) is rewritten, when its shader is built
+// (Program), to ask that corner and to keep off the rest, which holds an older picture. A new sampler of main.d has to be called uZ: tools/tests/part.js names one that is not.
+// The block: uPart = [the part of the width, of the height, the middle of its last point, both ways]; uPartN = [its points, one over them];
+// uPartO: the same for occ; uPartS: for the scene behind, which is whole where the history stands in for it
+const Part = {
+  by: { uZ: 'uPart', uSc: 'uPartS', uScn: 'uPartS' },
+  head: 'layout(std140) uniform Part{vec4 uPart;vec4 uPartN;vec4 uPartO;vec4 uPartS;};\n',
+  read: /\b(texture|textureLod|texelFetch|textureSize)\(\s*(uZ|uScn?)\s*,/g,
+  glsl(s) {
+    const t = this.turn(s);
+    return t !== s || s.includes('uPart') ? this.head + t : s;
+  },
+  turn(s) {
+    const re = new RegExp(this.read.source, 'g');
+    let out = '', at = 0, m;
+    while ((m = re.exec(s))) {
+      const [, f, n] = m, own = n === 'uZ';
+      if ((f === 'texelFetch' || f === 'textureSize') && !own) continue;
+      // the argument after the sampler: up to the comma or the bracket that ends it
+      let e = re.lastIndex, d = 0;
+      for (; e < s.length; e++) {
+        const c = s[e];
+        if (c === '(' || c === '[') d++;
+        else if (c === ')' || c === ']') {
+          if (!d) break;
+          d--;
+        } else if (c === ',' && !d) break;
+      }
+      const a = this.turn(s.slice(re.lastIndex, e)), k = this.by[n];
+      out += s.slice(at, m.index);
+      if (f === 'textureSize') (out += 'ivec2(uPartN.xy)'), (e = s.indexOf(')', e) + 1);
+      else if (f === 'texelFetch') out += `texelFetch(${n},min(${a},ivec2(uPartN.xy)-1)`;
+      else out += `${f}(${n},min((${a})*${k}.xy,${k}.zw)`;
+      re.lastIndex = at = e;
+    }
+    return at ? out + s.slice(at) : s;
+  },
+};
 const NIL4 = [0, 0, 0, 0],
   ONES = [1, 1, 1],
   PLANES = { '': [], d: [], r: [0, 1, 2, 3, 4, 5].map(() => [0, 1, 0, 0]) };
@@ -83,7 +123,8 @@ const R = {
   drops: [],
   t: 0,
   frame: 0,
-  scaleMul: 1,
+  scaleMul: 1, // of the points of its level: what the drawn targets are made for (R.resize). Changing it makes them again
+  scaleK: 1, // …and the part of those that is drawn into from the next picture on (R.scale). Changing it costs nothing
   outMul: 0, // the shown picture's pixels, as scaleMul is the drawn one's; 0: the same. The steps of the governor hold it, so that only what is drawn changes its size (lay)
   mip: 0,
   mipK: 1,
@@ -162,6 +203,12 @@ const R = {
     Marks.init();
     if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
     Shared.init();
+    this.partF = new Float32Array(16).fill(1);
+    this.partB = gl.createBuffer();
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.partB);
+    gl.bufferData(gl.UNIFORM_BUFFER, this.partF, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, this.partB);
+    this.partK = -1;
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
     this.initSea();
     // the moving things' map, whole and as a half and a quarter of it: each picture takes the smallest that holds what moves (ShadowGrid)
@@ -213,24 +260,31 @@ const R = {
     // cw,ch: canvas backing size
     // the picture that is shown may be larger than the one that is drawn: W,H is the shown one, gathered from several drawn ones (FS_TSR).
     // Q.up says how: [the part of the pixels that is drawn, how many times the pixels the shown one has]
+    // Without the program that gathers a larger picture there is no part: the drawn picture is the shown one, and both are made again at the size R.scale asks for
     const u = this.P.tsr ? this.upK || this.Q.up : 0,
-      s = min(1, sqrt((this.Q.px * this.scaleMul * (u ? u[0] : 1)) / (cw * ch))),
+      s = min(1, sqrt((this.Q.px * this.scaleMul * (this.P.tsr ? 1 : this.scaleK) * (u ? u[0] : 1)) / (cw * ch))),
       w = max(64, round(cw * s)),
       h = max(64, round(ch * s));
     const S = this.P.tsr ? min(1, sqrt((this.Q.px * max(this.outMul || 0, this.scaleMul * (u ? u[1] : 1))) / (cw * ch))) : s,
       W = max(w, round(cw * S)),
       H = max(h, round(ch * S));
-    if (this.main && this.main.w === w && this.main.h === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch) return;
+    // apart: the drawn picture has a target of its own (lit_) and is gathered into the shown one. Once it is so it stays so, for only then can its size change at no cost
+    const apart = !!this.P.tsr && (W > w || H > h || this.scaleK < 1 || !!this.apart);
+    if (this.main && this.dw === w && this.dh === h && this.comp.w === W && this.comp.h === H && this.cw === cw && this.ch === ch && apart === this.apart) return;
     this.cw = cw;
     this.ch = ch;
+    this.dw = w;
+    this.dh = h;
     // what the canvas needs to hold: the shown picture. Whoever owns the canvas makes it so (App.resize); a larger one is filled all the same
     this.ow = W;
     this.oh = H;
     this._rf = 0;
-    const was = this.up;
-    this.up = W > w || H > h ? (W * H) / (w * h) : 0;
+    const was = this.apart;
+    this.apart = apart;
+    this.up = apart ? max(1, (W * H) / (w * h)) : 0; // how many times the points of the drawn picture the shown one has (R.part_ keeps it); 0: they are one
+    this.partK = -1;
     // only the drawn picture is another: what is shown, what has been added up and the glow stay as they are, and nobody sees that anything has changed
-    const stay = was && this.up && this.comp && this.comp.w === W && this.comp.h === H && this.shown === cw + 'x' + ch;
+    const stay = was && apart && this.comp && this.comp.w === W && this.comp.h === H && this.shown === cw + 'x' + ch;
     this.shown = cw + 'x' + ch;
     // what does not gain from either size keeps the one it had when both pictures were one: where the coarse meshes come in, the light in the water
     const s0 = min(1, sqrt((this.Q.px * this.scaleMul) / (cw * ch))),
@@ -243,7 +297,7 @@ const R = {
       this.lit_ = new Target(w, h);
       this.occ = new Target(w / 2, h / 2, { color: { ifmt: gl.R8 } });
       this.refl = new Target(w * this.Q.rs, h * this.Q.rs, { depth: 'rb' });
-      return;
+      return void this.part_();
     }
     for (const k of ['main', 'comp', 'ldr', 'vol', 'vol2', 'refl', 'occ', 'hisA', 'hisB']) this[k] && this[k].free();
     this.lit_ && this.lit_ !== this.comp && this.lit_.free();
@@ -262,7 +316,7 @@ const R = {
     };
     // comp is what the transparent layers are laid on and measure themselves by; lit_ is the drawn picture with its shade and light, the same one unless the shown picture is larger
     this.comp = new Target(W, H);
-    this.lit_ = this.up ? new Target(w, h) : this.comp;
+    this.lit_ = apart ? new Target(w, h) : this.comp;
     this.ldr = new Target(W, H, { color: { ifmt: gl.RGBA8 } });
     this.hisA = this.hisB = null;
     this.hisOk = 0;
@@ -298,6 +352,49 @@ const R = {
       b = max(2, b >> 1);
       this.chain.push(lean(a, b));
     }
+    this.part_();
+  },
+  // ───── The share k of the points of the drawn picture, 0.25 to 1 of what its targets were made for (its sides shrink by the root of k), from the next picture on.
+  // Nothing is made, freed or asked: the targets keep their size and the picture is drawn into a corner of them (Part). What is shown, the history, the glow, the
+  // light in the water and where the coarse meshes come in stay as they are; the history takes a smaller picture after a larger one as it takes any other (FS_TSR
+  // weighs every drawn point by how near it lies). R.scaleK is the value that holds. The governor's (sys/governor.js); Perf.off.scale keeps the whole picture.
+  scale(k) {
+    k = clamp(+k || 1, 0.25, 1);
+    if (k === this.scaleK) return;
+    this.scaleK = k;
+    if (!this.main) return;
+    // the one time that costs: a level whose drawn picture was the shown one (High) gets a target for it. Without FS_TSR the picture itself is made again
+    if (!this.P.tsr) typeof App !== 'undefined' && App.resize(true);
+    else if (!this.apart) this.resize(this.cw, this.ch);
+  },
+  // the part that holds from here on, and what its readers need to know of it (Part)
+  part_() {
+    const k = this.apart && !Perf.off.scale ? this.scaleK : 1, q = sqrt(k), W = this.dw, H = this.dh, o = this.occ,
+      w = k < 1 ? clamp(round(W * q), min(64, W), W) : W,
+      h = k < 1 ? clamp(round(H * q), min(64, H), H) : H,
+      whole = this.hisA && !this.noTaa && !this.dual;
+    this.partK = k + (whole ? 2 : 0);
+    this.main.w = w;
+    this.main.h = h;
+    if (this.apart) (this.lit_.w = w), (this.lit_.h = h), (this.up = max(1, (this.comp.w * this.comp.h) / (w * h)));
+    const ow = (o.W = o.W || o.w), oh = (o.H = o.H || o.h), F = this.partF;
+    o.w = max(1, min(ow, w >> 1));
+    o.h = max(1, min(oh, h >> 1));
+    F[0] = w / W;
+    F[1] = h / H;
+    F[2] = (w - 0.5) / W;
+    F[3] = (h - 0.5) / H;
+    F[4] = w;
+    F[5] = h;
+    F[6] = 1 / w;
+    F[7] = 1 / h;
+    F[8] = o.w / ow;
+    F[9] = o.h / oh;
+    F[10] = (o.w - 0.5) / ow;
+    F[11] = (o.h - 0.5) / oh;
+    for (let i = 0; i < 4; i++) F[12 + i] = whole ? 1 : F[i];
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.partB);
+    gl.bufferSubData(gl.UNIFORM_BUFFER, 0, F);
   },
   // Once the composite has consumed main.c, the original scene colour is
   // dead. Write the resolved image there AND into the next history in one
@@ -308,7 +405,7 @@ const R = {
     this.onlyColor = [gl.COLOR_ATTACHMENT0];
     for (const t of [this.hisA, this.hisB]) {
       t.bind();
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (this.up ? this.comp : this.main).c.t, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (this.apart ? this.comp : this.main).c.t, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t.c.t, 0);
       gl.drawBuffers(both);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
@@ -774,6 +871,7 @@ const R = {
     const c = this.cam,
       P = this.P;
     this.frame++;
+    if ((this.apart && !Perf.off.scale ? this.scaleK : 1) + (this.hisA && !this.noTaa && !this.dual ? 2 : 0) !== this.partK) this.part_();
     this.breath = 0.5 - 0.5 * cos(this.t * 0.8976); // seven seconds; the kelp's glow keeps this time
     gl.disable(gl.BLEND);
     gl.depthFunc(gl.LEQUAL);
