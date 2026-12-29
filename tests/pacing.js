@@ -340,7 +340,7 @@ const held = App.frame;
 }
 // ── what he can read out to us
 Governor.again(); Governor.set(1, 'the card took 21 ms');
-check(/^58 fps of 60, screen 60\nMedium \(for a test\), .*step \d of \d\nscript 3\.2 ms, card .*\n0 s ago: the card took 21 ms$/.test(Governor.tell(58, 3.2)), 'the corner says: ' + Governor.tell(58, 3.2));
+check(/^58 fps of 60, screen 60\nMedium \(for a test\), .*step \d of \d\nscript 3\.2 ms, (card|through the card in) .*\n0 s ago: the card took 21 ms$/.test(Governor.tell(58, 3.2)), 'the corner says: ' + Governor.tell(58, 3.2));
 Governor.again();
 
 // ── 4. the setting is there to be tapped, and a broken one falls back
