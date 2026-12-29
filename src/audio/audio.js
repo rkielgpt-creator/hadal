@@ -179,6 +179,7 @@ const Snd = {
       if (document.hidden) return;
       this.wakes();
       this.clock();
+      if (this.jugs.length && performance.now() - this.poured > 100) this.pours(8);
     }, 120);
   },
   async bytes(f) {
@@ -205,6 +206,7 @@ const Snd = {
     } catch (e) {
       return;
     }
+    if (this.place || !this.offline) this.echoes(this.place || (typeof World !== 'undefined' && World.region) || 'shoal');
     await this.need('core');
     this.need('moments').then(() => this.need('things')).then(() => this.need('rare'));
     this.region(this.place || (typeof World !== 'undefined' && World.region) || 'shoal', true);
@@ -227,15 +229,11 @@ const Snd = {
   },
   rates: {},
   // Quiet or dark pieces are kept at a lower rate: half the memory, no loss anyone could hear
-  decode(u8, rate) {
+  decode(u8, rate, o) {
     if (Opus.is(u8)) {
       const hz = Opus.rate(rate);
-      return Opus.open(u8, hz)
-        .then(ears => {
-          const b = this.ctx.createBuffer(ears.length, ears[0].length, hz);
-          ears.forEach((x, i) => b.copyToChannel(x, i)); // (getChannelData would count it all as the script's as well)
-          return b;
-        })
+      return Opus.open(u8, hz, o)
+        .then(({ ears, top, e }) => this.pour(Object.assign(this.ctx.createBuffer(ears.length, ears[0].length, hz), { top, e }), ears))
         .catch(e => (console.error('a sound that will not open: ' + e.message), null));
     }
     return new Promise(r => {
@@ -258,6 +256,38 @@ const Snd = {
       }
     });
   },
+  // Fills a buffer. Copying is the one part of it that only the page's own thread can do, and a minute of music is twenty megabytes: in play it goes a little in
+  // every picture, the shortest first (pours). Behind a loading page, and while nothing is drawn, all at once
+  jugs: [],
+  pour(b, ears) {
+    if (this.offline || (typeof Work !== 'undefined' && Work.ms > 16) || !(performance.now() - this.poured < 100)) {
+      ears.forEach((x, k) => b.copyToChannel(x, k)); // (getChannelData would count it all as the script's as well)
+      return b;
+    }
+    return new Promise(ok => {
+      const n = ears.length * ears[0].length,
+        i = this.jugs.findIndex(q => q.n > n);
+      this.jugs.splice(i < 0 ? this.jugs.length : i, 0, { b, ears, n, k: 0, at: 0, ok });
+    });
+  },
+  pours(ms = 0.3) {
+    const t = (this.poured = performance.now()),
+      l = this.jugs;
+    while (l.length) {
+      const q = l[0],
+        x = q.ears[q.k],
+        e = Math.min(x.length, q.at + 24576);
+      // (it is filled to the end even if something is wrong with it, or whoever waits for it waits for ever)
+      try {
+        q.b.copyToChannel(q.at || e < x.length ? x.subarray(q.at, e) : x, q.k, q.at);
+      } catch (err) {}
+      q.n -= e - q.at;
+      q.at = e;
+      if (e === x.length) (q.at = 0), q.k++;
+      if (q.k === q.ears.length) l.shift(), q.ok(q.b);
+      if (performance.now() - t > ms) return;
+    }
+  },
   // the same sound at another rate
   atRate(b, hz) {
     const A = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -273,82 +303,14 @@ const Snd = {
       if (p && p.catch) p.catch(no);
     });
   },
-  // A phone's own speaker gives next to nothing below 400 Hz, and a slam that lives down there is no louder on it than a step. So what is deep (SMALL,
-  // in score.js) gets overtones, k times as strong as the lows are once they have been driven against a soft wall, and only where the speaker can play them.
-  // This is done once, as a take is unfolded. What is played is one sound as before. tools/sound/small.mjs says who needs it
-  overtones(b, k) {
-    const A = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (!b || !k || !A) return b;
-    return new Promise(yes => {
-      const no = () => yes(b);
-      try {
-        const c = new A(b.numberOfChannels, b.length, b.sampleRate),
-          src = c.createBufferSource(),
-          wall = c.createWaveShaper(),
-          g = c.createGain(),
-          cv = new Float32Array(1025);
-        // a little lopsided, so that even overtones come as well as odd ones
-        for (let i = 0; i < 1025; i++) {
-          const v = Math.tanh(3 * (i / 512 - 1));
-          cv[i] = v + 0.35 * Math.abs(v);
-        }
-        wall.curve = cv;
-        g.gain.value = k;
-        src.buffer = b;
-        let e = src;
-        // the sharpness of these is in dB
-        const filter = (type, hz, q) => {
-          const f = c.createBiquadFilter();
-          f.type = type;
-          f.frequency.value = hz;
-          f.Q.value = q;
-          return f;
-        };
-        for (const n of [filter('lowpass', 260, -5.3), filter('lowpass', 260, 2.3), wall, filter('highpass', 380, -5.3), filter('highpass', 380, 2.3), filter('lowpass', 1500, -3), g]) {
-          e.connect(n);
-          e = n;
-        }
-        g.connect(c.destination);
-        src.connect(c.destination);
-        src.start();
-        c.oncomplete = e => yes(e.renderedBuffer);
-        const p = c.startRendering();
-        if (p && p.then) p.then(yes, no);
-      } catch (e) {
-        no();
-      }
-    });
-  },
   // mp3 decoders disagree about the padding at the start of a file; the true length settles it
   lead(b, n, sr) {
     const extra = b.length / b.sampleRate - n / 44100;
     return extra > 0.018 ? Math.min(extra, 1105 / sr) : 0;
   },
-  // when a take is loudest, in seconds from its beginning. Found by listening to it, the first time somebody wants to know: thirty milliseconds at a
-  // time, and more to what is high than to what is low, as an ear does
+  // when a take is loudest, in seconds from its beginning. Opus.thread has listened to it already
   topOf(s) {
-    if (s.top === undefined) {
-      const x = s.b.getChannelData(0),
-        w = Math.round(s.b.sampleRate * 0.01),
-        i0 = Math.round(s.off * s.b.sampleRate),
-        n = Math.floor((x.length - i0) / w);
-      let a = 0,
-        b = 0,
-        most = 0,
-        was = 0;
-      s.top = 0;
-      for (let k = 0; k < n; k++) {
-        let c = 0;
-        for (let i = i0 + k * w, e = i + w; i < e; i++) {
-          const d = x[i] - 0.8 * was;
-          was = x[i];
-          c += d * d;
-        }
-        if (a + b + c > most) (most = a + b + c), (s.top = Math.max(0, k - 0.5) * 0.01);
-        a = b;
-        b = c;
-      }
-    }
+    if (s.top === undefined) s.top = s.b.top !== undefined ? Math.max(0, s.b.top - s.off) : Opus.loudest(s.b.getChannelData(0), Math.round(s.off * s.b.sampleRate), s.b.sampleRate);
     return s.top;
   },
   // how much later than the picture a sound reaches him. The device says so, and a phone may need a tenth of a second
@@ -407,8 +369,7 @@ const Snd = {
             const open = () =>
               S.unfold(
                 (function* () {
-                  let b = yield S.decode(u.subarray(a[0], a[0] + a[1]), S.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
-                  if (S.lean) b = yield S.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
+                  const b = yield S.decode(u.subarray(a[0], a[0] + a[1]), S.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0, { deep: S.lean ? SMALL[n.replace(/(\D)\d+$/, '$1')] : 0 });
                   if (!b || !S.packs[p]) return;
                   S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^(more|rest)_/, '') };
                   S.opened++;
@@ -1392,14 +1353,14 @@ const Snd = {
 
   // ───── long pieces
   cells: {},
-  cell(n) {
+  cell(n, as) {
     const m = this.ix && this.ix.cells[n];
     if (!m) return Promise.resolve(null);
     const k = this.cells[n];
     if (k) return k.p;
     const o = (this.cells[n] = { m });
     o.p = this.bytes(m.f)
-      .then(u => this.decode(u, m.rate))
+      .then(u => (as ? this.decode(u, as.rate, as) : this.decode(u, m.rate)))
       .then(b => {
         if (!b) throw 0;
         o.b = b;
@@ -1475,6 +1436,7 @@ const Snd = {
     }
     if (id === this.place && !now) return;
     this.place = id;
+    if (!now) this.echoes(id);
     const P = PLACES[id] || PLACES.shoal,
       rg = typeof Regions !== 'undefined' && Regions.defs[id];
     this.late = !!P.late;
@@ -1591,12 +1553,14 @@ const Snd = {
     const t = this.now(),
       old = this.conv;
     if (h !== old) {
+      // (only while it is heard does it hang in the way of the sound: one that hangs there is worked out, silent or not)
       this.hall.connect(h.v);
+      h.g.connect(this.wetIn);
       this.conv = h;
       if (old) {
         old.g.gain.setTargetAtTime(0, t, 0.35);
         old.till = t + 2.5;
-        this.after(2.5, () => old !== this.conv && this.now() > old.till - 0.1 && this.hall.disconnect(old.v));
+        this.after(2.5, () => old !== this.conv && this.now() > old.till - 0.1 && (this.hall.disconnect(old.v), old.g.disconnect()));
       }
     }
     h.g.gain.setTargetAtTime(h.loud * Math.pow(10, db / 20), t, 0.35);
@@ -1606,23 +1570,43 @@ const Snd = {
   answers: {}, // { v, g, loud: what makes it as strong as what goes in, used }
   async answer(name) {
     const all = this.answers,
-      o = all[name] || (await this.cell(name)),
+      sr = this.ctx.sampleRate,
+      o = all[name] || (await this.cell(name, Opus.rate(sr) === sr && { rate: sr, echo: this.lean ? 1.2 : 60 })),
       h = all[name] || (o && (all[name] = await (o.answer || (o.answer = this.unfold(this.answering(o))))));
     delete this.cells[name];
     if (!h) return null;
     h.used = this.now();
     for (const n of Object.keys(all).sort((a, b) => all[b].used - all[a].used).slice(3))
-      if (all[n] !== this.conv && !(all[n].till > this.now())) {
-        all[n].g.disconnect();
-        delete all[n];
-      }
+      if (all[n] !== this.conv && !(all[n].till > this.now()) && !this.halls.has(n)) delete all[n];
     return h;
+  },
+  // A browser takes ten to twenty milliseconds to take an echo in, and nobody can cut that in pieces. So every way in which the rooms of a region answer is made
+  // while it is dark (App.ground), or behind the title, and kept for as long as he is there. What comes late waits until nobody fights
+  halls: new Set(),
+  async echoes(id) {
+    const airs = [(PLACES[id] || PLACES.shoal).air, ...Object.keys(AIR_OF[id] || {}), ...(id === 'shoal' ? SHORE.air.map(q => q[1]) : [])],
+      want = (this.halls = new Set(airs.map(k => HALLS[k][0])));
+    for (const n of want) {
+      while (this.hot > 0.15 && this.halls === want) await new Promise(r => setTimeout(r, 500));
+      if (this.halls !== want) return;
+      await this.answer(n);
+    }
   },
   *answering(o) {
     const c = this.ctx,
       v = c.createConvolver(),
-      g = c.createGain(),
-      B = o.b.sampleRate === c.sampleRate ? o.b : yield this.atRate(o.b, c.sampleRate), // other sounds may have any rate, an echo only that of the whole
+      g = c.createGain();
+    // Opus.thread has made it ready, if it can work at the rate that the device mixes at
+    if (o.b.e) {
+      yield;
+      v.normalize = false;
+      if (this.lean) (v.channelCount = 1), (v.channelCountMode = 'explicit');
+      v.buffer = o.b;
+      v.connect(g);
+      g.gain.value = 0;
+      return { v, g, loud: 1 / Math.sqrt(o.b.e), used: 0 };
+    }
+    const B = o.b.sampleRate === c.sampleRate ? o.b : yield this.atRate(o.b, c.sampleRate), // other sounds may have any rate, an echo only that of the whole
       sr = B.sampleRate,
       i0 = Math.floor(o.off * sr), // it must start at once
       all = B.length - i0,
@@ -1652,7 +1636,6 @@ const Snd = {
     v.normalize = false;
     v.buffer = b;
     v.connect(g);
-    g.connect(this.wetIn);
     g.gain.value = 0;
     return { v, g, loud: e > 0 ? 1 / Math.sqrt(e / ears.length) : 1, used: 0 };
   },
@@ -1885,6 +1868,7 @@ const Snd = {
     }
   },
   update(dt) {
+    this.pours();
     if (!this.on()) return;
     this.sense(dt);
     if ((this.clockT = (this.clockT || 0) - dt) <= 0) {
