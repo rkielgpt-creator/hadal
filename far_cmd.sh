@@ -1,0 +1,1 @@
+python3 tools/manifest.py >/dev/null; for r in kelp vents open; do node tests/budget.mjs $r:fight --report 2>&1 | grep -cE 'Error|left the stage'; done > shots/r_4.txt; node tools/dry.mjs tests/loads.js --seed 112 >/dev/null 2>&1; echo loads $? >> shots/r_4.txt
