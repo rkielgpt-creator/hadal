@@ -387,9 +387,9 @@ const App = {
     // a screen that was slow a while ago (a phone saving its battery, or itself from heat) need not be so any more
     if (this.hz < 46) this.doubt(t);
   },
-  // is it the screen or the card? It is asked in a quiet moment, after half a minute again, and then ever less often
+  // is it the screen or the card? It is asked in a quiet moment, after half a minute again, and then ever less often; never in a fight, where a blink is a stutter
   doubt(t) {
-    if (t - this.doubtT < min(24e4, 3e4 * 2 ** (this.doubts - 1)) || (G.combat && ++this.slack < 7)) return;
+    if (t - this.doubtT < min(24e4, 3e4 * 2 ** (this.doubts - 1)) || G.combat || Governor.fight) return;
     if (t - this.doubtT > 6e5) this.doubts = 0;
     this.doubts++;
     this.doubtT = t;
