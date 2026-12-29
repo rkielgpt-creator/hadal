@@ -43,7 +43,7 @@ let bad = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.on('pageerror', e => (bad++, console.log('ERR', e.message)));
-  page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.log('ERR', m.text().slice(0, 400))));
+  page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404/.test(m.text()) && (bad++, console.log('ERR', m.text().slice(0, 400))));
   await page.addInitScript(() => {
     let s = 351;
     window.reseed = () => (s = 351);

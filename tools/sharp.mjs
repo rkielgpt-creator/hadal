@@ -56,6 +56,7 @@ try {
     console.error('page error:', e.message);
   });
   page.on('console', m => {
+    if (/GL_INVALID|WebGL: INVALID/.test(m.text())) failed = true;
     if (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) console.error(m.text().slice(0, 300));
   });
   await page.exposeFunction('keep', (name, url) => {

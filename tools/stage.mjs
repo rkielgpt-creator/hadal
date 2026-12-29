@@ -227,8 +227,9 @@ class House {
     page.setDefaultTimeout(600000);
     page.on('pageerror', e => (this.bad++, this.log.push('page: ' + e.message)));
     page.on('console', m => {
-      if (m.type() === 'error' && !/404/.test(m.text())) this.bad++;
-      if (m.type() === 'error' || m.type() === 'log' || /no creature|no move|nothing called/.test(m.text())) this.log.push(m.text().slice(0, 600));
+      const gl = /GL_INVALID|WebGL: INVALID/.test(m.text());
+      if ((m.type() === 'error' || gl) && !/404/.test(m.text())) this.bad++;
+      if (gl || m.type() === 'error' || m.type() === 'log' || /no creature|no move|nothing called/.test(m.text())) this.log.push(m.text().slice(0, 600));
     });
     await page.goto(`http://127.0.0.1:${this.server.address().port}/dev.html?manual`);
     await page.evaluate(`(${open})(${JSON.stringify(o)})`);

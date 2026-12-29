@@ -29,7 +29,7 @@ let failed = 0;
 try {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: dpr }), cdp = await page.context().newCDPSession(page);
   page.on('pageerror', e => { failed = 1; console.log('page error:', (e.stack || e.message).slice(0, 600)); });
-  page.on('console', m => { if (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) console.log('console:', m.text().slice(0, 500)); });
+  page.on('console', m => { if (/GL_INVALID|WebGL: INVALID/.test(m.text())) failed = 1; if (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) console.log('console:', m.text().slice(0, 500)); });
   await page.addInitScript(w => (window.WHERE = w), where); // for the script: a region
   await page.addInitScript(s => {
     let seed = s;

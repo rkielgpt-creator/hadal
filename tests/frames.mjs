@@ -29,7 +29,7 @@ try {
   browser = await chromium.launch({executablePath:process.env.CHROME, args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const page = await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:+(process.env.DPR||1)});
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{ if(m.type()==='error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) console.error(m.text().slice(0,200)); });
+  page.on('console',m=>{ if(m.type()==='error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) process.exitCode=1, console.error(m.text().slice(0,200)); });
   await page.addInitScript(()=>{
     let seed=351;
     window.resetSeed=()=>{seed=351};

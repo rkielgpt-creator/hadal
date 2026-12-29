@@ -197,7 +197,7 @@ async function play(region) {
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   const errs = [];
   page.on('pageerror', e => errs.push('page error: ' + e.message.slice(0, 300)));
-  page.on('console', m => m.type() === 'error' && !/404|Failed to load resource/.test(m.text()) && errs.push(m.text().slice(0, 300)));
+  page.on('console', m => (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text())) && !/404|Failed to load resource/.test(m.text()) && errs.push(m.text().slice(0, 300)));
   // WebKit says when it collects, and for how long: laid to the bout that was running
   const swept = {};
   let word = 'before';
