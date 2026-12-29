@@ -1,0 +1,6 @@
+ok 1s node tools/tests/gen_names.mjs
+ok 15s node tools/dry.mjs tests/streaming.js --seed 112
+ok 20s node tools/dry.mjs tests/render.js --seed 112
+ok 20s node tools/dry.mjs tests/navigation.js --seed 112
+ok 29s node tools/dry.mjs tests/journey_shoal.js --seed 112
+ok 84s node tools/dry.mjs tests/journey.js --seed 112
