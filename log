@@ -1,0 +1,26 @@
+336 scripts
+
+───── shoal-long-flare-chrome (134 s)
+shoal, seed 351; in steps of a sixtieth, nothing reaches the card; drawn 1069x493; Medium; sound running
+
+A LONG FIGHT (everything on; one falls and one comes every five seconds; a line for every twenty)
+ seconds: script (99th, most) | calls, KB sent, KB touched, draws, k triangles, passes | garbage KB | lying: pieces, tissue, drops, pours, marks, pools, on walls, fires | foes, dead, wounds
+   0-20  alone: 2.3 (6.3, 10) | 509, 107, 277, 90, 196, 13 | 413 | 0, 0, 0, 0, 4, 0, 5, 0 | 6, 0, 0
+  20-40  fight: 5.5 (15, 19) | 698, 191, 511, 118, 232, 14 | 939 | 4, 11, 0, 7, 586, 2, 34, 0 | 10, 1, 7
+  40-60  fight: 4.5 (12, 16) | 782, 226, 641, 135, 265, 14 | 722 | 7, 24, 0, 5, 1024, 11, 64, 0 | 9, 1, 19
+  60-80  fight: 4.0 (9.5, 12) | 749, 213, 593, 125, 244, 14 | 607 | 7, 23, 0, 8, 1024, 12, 64, 0 | 8, 1, 31
+  80-100 fight: 3.5 (8.8, 9.6) | 712, 206, 600, 116, 229, 14 | 542 | 6, 23, 0, 5, 1024, 12, 64, 0 | 9, 0, 32
+ 100-120 fight: 3.7 (10, 19) | 740, 207, 619, 121, 237, 14 | 557 | 6, 20, 0, 4, 1024, 12, 64, 0 | 8, 1, 38
+ 120-140 fight: 4.1 (10, 14) | 792, 252, 715, 137, 260, 14 | 607 | 7, 26, 0, 9, 1024, 12, 64, 0 | 6, 1, 39
+ 140-160 alone, with what lies there: 1.8 (5.4, 7.2) | 543, 103, 303, 94, 165, 13 | 216 | 5, 4, 0, 0, 1024, 12, 64, 0 | 0, 0, 12
+ 160-180 alone, the ground wiped: 1.5 (4.6, 12) | 450, 87, 238, 72, 153, 13 | 210 | 0, 0, 0, 0, 3, 0, 3, 0 | 0, 0, 0
+
+THE FIRST 60 s OF THE FIGHT AGAINST ITS LAST 60: script 4.6 → 3.8 (-19%) · p99 11 → 8.1 (-28%) · calls 743 → 748 (+1%) · sent 210 → 222 (+6%) · touched 582 → 645 (+11%) · draws 126 → 125 (-1%) · tris 247 → 242 (-2%) · garbage 756 → 568 (-25%)
+ script by part, what changed most: poses 0.97 → 0.69 · draw 1.61 → 1.42 · foes 0.30 → 0.22 · hero 0.39 → 0.34 · collide 0.11 → 0.06 · fx 0.15 → 0.10 · update 0.17 → 0.13 · minds 0.12 → 0.08
+ the hero alone, before → with what lies there → the ground wiped: script 2.3 → 1.8 → 1.5 · calls 509 → 543 → 450 · sent 107 → 103 → 87 · touched 277 → 303 → 238 · draws 90 → 94 → 72 · tris 196 → 165 → 153 · garbage 413 → 216 → 210
+
+PICTURES OVER 25 ms: 0
+
+FIRST DRAWS in the fight: 0
+
+this machine: 0.95 times the usual one's time for the same sum
