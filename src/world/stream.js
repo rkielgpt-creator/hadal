@@ -121,7 +121,9 @@ Object.assign(World, {
       }
     d.ix = d.ix.slice(0, c);
     d.k = c;
-    s.mesh = new Mesh(runAll(patchwork(d)));
+    const cut = runAll(patchwork(d));
+    s.mesh = new Mesh(cut);
+    Lying.keep(s.mesh, cut, 'terrain', true);
     s.free = () => s.mesh.free();
   },
 
@@ -294,6 +296,7 @@ Object.assign(World, {
     if (r.terr && r.terr.n) {
       const mesh = new Mesh(r.terr),
         c = [(mesh.lo[0] + mesh.hi[0]) / 2, (mesh.lo[1] + mesh.hi[1]) / 2, (mesh.lo[2] + mesh.hi[2]) / 2];
+      Lying.keep(mesh, r.terr, 'ground', true); // (what comes to rest on it must know how high it lies: core/spill.js)
       const T = Climes.over(this.realm.id, Climes.under(this.realm, this.nodes[r.id])).terrain || {};
       statics.push({ name: 'ground', kind: 'terr', mesh, vao: null, m: m4(), c, rad: vdist(mesh.lo, mesh.hi) / 2, rock: T.rock || 'stone', coat: T.coat, em: 1 });
       bufs.push(mesh);
@@ -303,6 +306,7 @@ Object.assign(World, {
       r.decks.skins = [];
       for (const d of r.decks.meshes) {
         const mesh = new Mesh(d);
+        Lying.keep(mesh, d, 'works');
         r.decks.skins.push(mesh);
         bufs.push(mesh);
         if (d.k) statics.push({ name: 'works', kind: 'plain', mesh, vao: mesh.vao, vao2: mesh.vao2, m: m4(), c: vlerp(d.lo, d.hi, 0.5), rad: vdist(d.lo, d.hi) / 2, lod: 15, shadow: true, em: 1 });

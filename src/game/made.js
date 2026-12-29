@@ -48,6 +48,7 @@ class Made {
         yield;
         if (this.gone) return; // let go of while it was being made
         const m = new Mesh(d);
+        Lying.keep(m, d, 'works');
         this.D.skins.push(m);
         this.bufs.push(m);
         if (d.k) this.statics.push({ name: 'works', kind: 'plain', mesh: m, vao: m.vao, vao2: m.vao2, m: m4(), c: vlerp(d.lo, d.hi, 0.5), rad: vdist(d.lo, d.hi) / 2, lod: 15, shadow: true, em: 1 });

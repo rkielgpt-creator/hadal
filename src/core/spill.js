@@ -1033,10 +1033,12 @@ const POOL_HOT = [2.2, 0.6, 0.1];
 // What small things come to rest on. World.height is the ground that feet are reckoned on; the stones laid over it stand up to a hand higher, and a chip or an egg that lay on that
 // ground would lie inside them, out of sight. So the floor round a fight is looked at from above now and then, as it is for a pool, and read back when the machine has it ready:
 // nothing waits for it. Until then, and wherever nothing is known, it is World.height
+// How high the floor lies where something is about to come to rest, with all that stands on it: slabs, steps, low stones. Worked out here, in the script, from the corners
+// the meshes were made of (keep), a part of it a picture: the card is never asked. (It used to be drawn from above and read back: one question, and the script stood
+// until the card's process had worked off everything sent before it, with every blow that threw something.)
 const Lying = {
   N: 128,
   M: 6.4, // metres across
-  q: null, // see Stains.floor
   h: null, // how high it lies, row by row
   x: 1e6,
   z: 0,
@@ -1044,22 +1046,44 @@ const Lying = {
   ask: null, // where somebody would like to know it
   wait: 0,
   when: -9,
+  job: null, // a look that is being worked out
+  ms: 0.4, // of a picture's time, at most
+  skip: /anemone|branch|fan|tubes|spire|saint|candles|rib|pillar|ship|beacon|skull|portal|anchor|vertebra|link|gravel|kelp|bones|chain/, // nothing comes to rest on those
   init() {
-    const N = this.N,
-      t = { h: new Target(N, N, { color: false, depth: 'tex' }), M: this.M, up: 0.6, x: 0, z: 0, y: 0, skip: /anemone|branch|fan|tubes|spire|saint|candles|rib|pillar|ship|beacon|skull|portal|anchor|vertebra|link/ }; // nothing comes to rest on those
-    this.q = t;
-    this.t = new Target(N, N, { color: { ifmt: gl.RGBA8 }, filter: gl.NEAREST });
-    this.px = new Uint8Array(N * N * 4);
-    this.h = new Float32Array(N * N);
-    this.pb = gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pb);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, this.px.byteLength, gl.STREAM_READ);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    this.sync = null;
+    const N = this.N;
+    this.h = new Float32Array(N * N).fill(-1e9);
+    this.h2 = new Float32Array(N * N);
+    this.v = new Float32Array(3 * 4096);
+    this.job = this.ask = null;
     this.x = 1e6;
-    R.P.lying = new Program('lying', FSV, `in vec2 uv;out vec4 o;uniform sampler2D uH;void main(){float d=texelFetch(uH,ivec2(gl_FragCoord.xy),0).r*255.;o=vec4(floor(d)/255.,fract(d),0.,1.);}`);
+    this.when = -9;
   },
-  // something is about to fall here. The look itself waits three pictures: the one a blow lands in has enough to do, and nothing is down before the look comes back
+  // What the look needs of a mesh, kept beside it: the corners its coarse body uses, as they were baked (three numbers of sixteen bits), and its triangles. d: what the mesh
+  // was made of (meshSteps). whole: ground, which is looked at as finely as it is drawn. A mesh nobody has kept is not there for the look, like those nothing comes to rest on
+  keep(mesh, d, name = '', whole = false) {
+    if (!mesh || !d || d.sk || !d.n || !d.k || this.skip.test(name)) return;
+    const coarse = !whole && d.k2 > 0 && d.ix2, src = coarse ? d.ix2 : d.ix, k = coarse ? d.k2 : d.k, u = new Uint16Array(d.ab, 0, (d.n * d.st) >> 1), h = d.st >> 1;
+    let p, ix, n = d.n;
+    if (coarse) {
+      // only the corners that body has
+      const to = new Int32Array(d.n).fill(-1);
+      n = 0;
+      for (let i = 0; i < k; i++) if (to[src[i]] < 0) to[src[i]] = n++;
+      p = new Uint16Array(n * 3);
+      for (let i = 0; i < d.n; i++) {
+        const j = to[i] * 3;
+        if (j >= 0) (p[j] = u[i * h]), (p[j + 1] = u[i * h + 1]), (p[j + 2] = u[i * h + 2]);
+      }
+      ix = n > 65535 ? new Uint32Array(k) : new Uint16Array(k);
+      for (let i = 0; i < k; i++) ix[i] = to[src[i]];
+    } else {
+      p = new Uint16Array(n * 3);
+      for (let i = 0, o = 0, j = 0; i < n; i++, o += h, j += 3) (p[j] = u[o]), (p[j + 1] = u[o + 1]), (p[j + 2] = u[o + 2]);
+      ix = src.slice(0, k);
+    }
+    mesh.low = { p, ix, n, k, lo: [d.lo[0], d.lo[1], d.lo[2]], s: d.ext / 65535, bins: null };
+  },
+  // something is about to fall here. The look itself waits three pictures: the one a blow lands in has enough to do, and nothing is down before the look is done
   near(x, z, y = World.ref) {
     if (max(abs(x - this.x), abs(z - this.z)) <= 1.8 && G.time - this.when <= 30 && abs(y - this.y) < 2.5) return;
     if (!this.ask) this.wait = 3;
@@ -1076,42 +1100,177 @@ const Lying = {
   },
   // once a picture
   look() {
-    const { q, N } = this;
-    if (!q) return;
-    if (this.sync) {
-      // asked five pictures later and every fifth from then on: a question stands still until the card's process has worked off all that was sent before it
-      if (++this.late % 5 || (gl.clientWaitSync(this.sync, 0, 0) === gl.TIMEOUT_EXPIRED && this.late < 60)) return;
-      gl.deleteSync(this.sync);
-      this.sync = null;
-      if (this.late >= 60) return;
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pb);
-      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.px);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      for (let i = 0, p = this.px, h = this.h; i < N * N; i++) h[i] = q.y + q.up - ((p[i * 4] + p[i * 4 + 1] / 255) / 255) * FLOOR_D;
-      this.x = q.x;
-      this.z = q.z;
+    if (!this.h) return;
+    if (this.job) {
+      const t = performance.now();
+      let r = this.job.next();
+      while (!r.done && performance.now() - t < this.ms) r = this.job.next();
+      if (!r.done) return;
+      const J = this.job;
+      this.job = null;
+      if (J.x === undefined) return; // (it was only sorting)
+      [this.h, this.h2] = [this.h2, this.h];
+      this.x = J.x;
+      this.z = J.z;
       return;
     }
-    if (!this.ask || G.time - this.when < 1 || this.wait-- > 0) return;
+    if (!this.ask) return void (this.job = this.tidy());
+    if (G.time - this.when < 1 || this.wait-- > 0) return;
     this.when = G.time;
-    q.x = this.ask[0];
-    q.z = this.ask[1];
-    this.y = this.ask[2];
-    q.y = World.height(q.x, q.z, this.y);
+    const [x, z, y] = this.ask;
+    this.y = y;
     this.ask = null;
-    this.late = 0;
-    Stains.floor(q);
-    this.t.bind();
-    gl.disable(gl.BLEND);
-    gl.disable(gl.SCISSOR_TEST);
-    R.P.lying.use().set('uH', q.h.d);
-    fsTri();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pb);
-    gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.job = this.work(x, z, World.height(x, z, y));
+    this.job.x = x;
+    this.job.z = z;
+  },
+  // The floor as it is drawn, seen from above: of all that lies between 0.6 m over the ground at (x, z) and FLOOR_D under that, the highest in each of N by N squares.
+  // Ground and works whole, things that stand about by their coarse bodies
+  *work(x, z, y) {
+    const N = this.N, M = this.M, H = this.h2, top = y + 0.6, low = top - FLOOR_D, x0 = x - M / 2, z0 = z - M / 2, x1 = x0 + M, z1 = z0 + M;
+    H.fill(y - 1);
+    // who is near enough is asked first, in one go: the lists may change while the rest is worked out
+    const L = [];
+    const put = s => {
+      const whole = s.kind === 'terr' || s.kind === 'plain';
+      if ((!whole && s.kind !== 'inst') || !s.mesh || !s.mesh.low || (s.c && hyp(s.c[0] - x, s.c[2] - z) - s.rad > M * 0.75) || this.skip.test(s.name || '')) return;
+      L.push(s);
+    };
+    for (const s of R.statics) put(s);
+    if (R.tiles) for (const t of R.tiles.values()) for (const s of t.statics) put(s);
+    yield;
+    for (const s of L) {
+      const W = s.mesh.low;
+      if (s.kind !== 'inst') {
+        const m = s.m;
+        if (m && !(m[0] === 1 && m[5] === 1 && m[10] === 1 && m[1] === 0 && m[2] === 0 && m[4] === 0 && m[6] === 0 && m[8] === 0 && m[9] === 0)) {
+          yield* this.body(W, H, top, low, x0, z0, m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14]);
+          continue;
+        }
+        yield* this.ground(W, H, top, low, x0, z0, m ? m[12] : 0, m ? m[13] : 0, m ? m[14] : 0);
+        continue;
+      }
+      const I = s.vao && s.vao.of, D = I && I.source, B = I && I.boxes;
+      if (!D) continue;
+      for (let i = 0; i < I.n; i++) {
+        if (I.hidden && I.hidden[i]) continue;
+        const b = i * 6, o = i * 16;
+        if (B[b] + B[b + 3] < x0 || B[b] - B[b + 3] > x1 || B[b + 2] + B[b + 5] < z0 || B[b + 2] - B[b + 5] > z1 || B[b + 1] - B[b + 4] > top || B[b + 1] + B[b + 4] < low) continue;
+        yield* this.body(W, H, top, low, x0, z0, D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11]);
+      }
+    }
+  },
+  // one thing, where it stands (three rows of its matrix): all its corners, then its triangles
+  *body(W, H, top, low, x0, z0, a, b, c, d, e, f, g, h, i, j, k, l) {
+    const N = this.N, K = N / this.M, P = W.p, s = W.s, lx = W.lo[0], ly = W.lo[1], lz = W.lo[2], n = W.n;
+    if (this.v.length < n * 3) this.v = new Float32Array(n * 3 + 3000);
+    const V = this.v, ix = W.ix;
+    for (let q = 0, o = 0; q < n; q++, o += 3) {
+      const X = lx + P[o] * s, Y = ly + P[o + 1] * s, Z = lz + P[o + 2] * s;
+      V[o] = (a * X + b * Y + c * Z + d - x0) * K;
+      V[o + 1] = e * X + f * Y + g * Z + h;
+      V[o + 2] = (i * X + j * Y + k * Z + l - z0) * K;
+      if (q % 2048 === 2047) yield;
+    }
+    yield;
+    for (let t = 0; t < W.k; t += 3) {
+      const A = ix[t] * 3, B = ix[t + 1] * 3, C = ix[t + 2] * 3;
+      this.tri(H, N, top, low, V[A], V[A + 1], V[A + 2], V[B], V[B + 1], V[B + 2], V[C], V[C + 1], V[C + 2]);
+      if (t % 384 === 381) yield;
+    }
+    yield;
+  },
+  // ground and works stand where they were made (moved at most): only the triangles of the squares the look touches are gone through
+  *ground(W, H, top, low, x0, z0, ox, oy, oz) {
+    const N = this.N, K = N / this.M, P = W.p, s = W.s, lx = W.lo[0] + ox, ly = W.lo[1] + oy, lz = W.lo[2] + oz, ix = W.ix, C = 2;
+    if (!W.bins && W.k > 6000) yield* this.sort(W);
+    const tri = t => {
+      const A = ix[t] * 3, B = ix[t + 1] * 3, E = ix[t + 2] * 3;
+      this.tri(H, N, top, low, (lx + P[A] * s - x0) * K, ly + P[A + 1] * s, (lz + P[A + 2] * s - z0) * K, (lx + P[B] * s - x0) * K, ly + P[B + 1] * s, (lz + P[B + 2] * s - z0) * K, (lx + P[E] * s - x0) * K, ly + P[E + 1] * s, (lz + P[E + 2] * s - z0) * K);
+    };
+    const G_ = W.bins;
+    if (!G_) {
+      for (let t = 0; t < W.k; t += 3) {
+        tri(t);
+        if (t % 768 === 765) yield;
+      }
+      return;
+    }
+    const gx = x0 - W.lo[0] - ox - G_.ax, gz = z0 - W.lo[2] - oz - G_.az,
+      i0 = max(0, floor(gx / C)), i1 = min(G_.w - 1, floor((gx + this.M) / C)), j0 = max(0, floor(gz / C)), j1 = min(G_.d - 1, floor((gz + this.M) / C));
+    let n = 0;
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++)
+        for (let q = G_.from[j * G_.w + i], e = G_.from[j * G_.w + i + 1]; q < e; q++) {
+          tri(G_.list[q] * 3);
+          if (++n % 96 === 0) yield;
+        }
+  },
+  // which triangles of a large mesh lie over each square of two metres: found once, in small steps, and kept with it
+  *sort(W) {
+    const P = W.p, s = W.s, ix = W.ix, C = 2, T = W.k / 3;
+    let ax = 1e9, az = 1e9, bx = -1e9, bz = -1e9;
+    for (let q = 0; q < W.n * 3; q += 3) {
+      const X = P[q] * s, Z = P[q + 2] * s;
+      if (X < ax) ax = X;
+      if (X > bx) bx = X;
+      if (Z < az) az = Z;
+      if (Z > bz) bz = Z;
+      if (q % 12288 === 12285) yield;
+    }
+    const w = max(1, Math.ceil((bx - ax) / C + 1e-6)), d = max(1, Math.ceil((bz - az) / C + 1e-6)), cnt = new Uint32Array(w * d + 1), span = new Uint16Array(T * 4);
+    yield;
+    for (let t = 0, q = 0; t < T; t++, q += 3) {
+      const A = ix[q] * 3, B = ix[q + 1] * 3, E = ix[q + 2] * 3,
+        i0 = floor((min(P[A], P[B], P[E]) * s - ax) / C), i1 = min(w - 1, floor((max(P[A], P[B], P[E]) * s - ax) / C)),
+        j0 = floor((min(P[A + 2], P[B + 2], P[E + 2]) * s - az) / C), j1 = min(d - 1, floor((max(P[A + 2], P[B + 2], P[E + 2]) * s - az) / C));
+      span[t * 4] = i0;
+      span[t * 4 + 1] = i1;
+      span[t * 4 + 2] = j0;
+      span[t * 4 + 3] = j1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cnt[j * w + i + 1]++;
+      if (t % 1024 === 1023) yield;
+    }
+    for (let q = 0; q < w * d; q++) cnt[q + 1] += cnt[q];
+    yield;
+    const list = new Uint32Array(cnt[w * d]), at = cnt.slice(0, w * d);
+    yield;
+    for (let t = 0; t < T; t++) {
+      for (let j = span[t * 4 + 2]; j <= span[t * 4 + 3]; j++) for (let i = span[t * 4]; i <= span[t * 4 + 1]; i++) list[at[j * w + i]++] = t;
+      if (t % 2048 === 2047) yield;
+    }
+    W.bins = { ax, az, w, d, from: cnt, list };
+  },
+  // ground that he comes near is sorted before anything falls on it
+  tidy() {
+    const p = G.player && G.player.pos;
+    if (!p || G.time - (this.tidied || -9) < 1) return null;
+    this.tidied = G.time;
+    const want = s => (s.kind === 'terr' || s.kind === 'plain') && s.mesh && s.mesh.low && !s.mesh.low.bins && s.mesh.low.k > 6000 && (!s.c || hyp(s.c[0] - p[0], s.c[2] - p[2]) - s.rad < 30);
+    for (const s of R.statics) if (want(s)) return this.sort(s.mesh.low);
+    if (R.tiles) for (const t of R.tiles.values()) for (const s of t.statics) if (want(s)) return this.sort(s.mesh.low);
+    return null;
+  },
+  // a triangle, in squares of the look across and metres up: whatever of it lies between low and top is noted where it is the highest
+  tri(H, N, top, low, ax, ay, az, bx, by, bz, cx, cy, cz) {
+    const i0 = max(0, Math.ceil(min(ax, bx, cx) - 0.5)), i1 = min(N - 1, floor(max(ax, bx, cx) - 0.5));
+    if (i0 > i1) return;
+    const j0 = max(0, Math.ceil(min(az, bz, cz) - 0.5)), j1 = min(N - 1, floor(max(az, bz, cz) - 0.5));
+    if (j0 > j1) return;
+    const ux = bx - ax, uz = bz - az, vx = cx - ax, vz = cz - az, d = ux * vz - uz * vx;
+    if (d === 0) return;
+    const k = 1 / d, uy = by - ay, vy = cy - ay;
+    for (let j = j0; j <= j1; j++) {
+      const pz = j + 0.5 - az;
+      for (let i = i0; i <= i1; i++) {
+        const px = i + 0.5 - ax, s = (px * vz - pz * vx) * k, t = (ux * pz - uz * px) * k;
+        if (s < 0 || t < 0 || s + t > 1) continue;
+        const y = ay + uy * s + vy * t;
+        if (y > top || y < low) continue;
+        const o = j * N + i;
+        if (y > H[o]) H[o] = y;
+      }
+    }
   },
 };
 const FLOOR_D = 1.6; // how deep a hole in the floor is still felt (m)

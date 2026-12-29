@@ -44,6 +44,7 @@ const Assets = {
         if (light[n]) yield* Thin.fit(d, light[n], bin);
         if (k.off) return;
         v = new Mesh(d, true);
+        Lying.keep(v, d, n, n === 'terrain');
       } else if (m && m.jpg) {
         const [x, b] = yield pics[n];
         v = yield* x.endsWith('.astc') ? Picture.pressed(b) : Picture.unpack(b, meta[x], R.q > 1 ? meta[x].size : m.size >> 1);
