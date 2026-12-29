@@ -3318,7 +3318,8 @@ const Tissue = {
     if (p.u.uRimD) p.set('uRimD', R.rimD).set('uRimC', R.rimC);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
-    let film = 0;
+    let film = 0,
+      shown;
     for (let i = 0; i < G_.length; i += 5) {
       const a = G_[i],
         lump = a === 0 || a === 1,
