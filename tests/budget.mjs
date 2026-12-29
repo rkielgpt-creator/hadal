@@ -167,6 +167,11 @@ function dearest(tag, P, n, top) {
     return sum;
   };
   walk(P.nodes[0], '', new Set());
+  // the way down from the game's step, merged by name
+  const tree = new Map(), all = x => { let t = ms.get(x.id) || 0; for (const c of x.children || []) t += all(by.get(c)); return t; };
+  const lay = (x, path, d) => { const k = path + '>' + name(x); if (d > 11) return; tree.set(k, (tree.get(k) || 0) + all(x)); for (const c of x.children || []) lay(by.get(c), k, d + 1); };
+  for (const x of P.nodes) if (/^update game\./.test(name(x))) lay(x, '', 0);
+  const down = [...tree].filter(x => x[1] / n > 0.02).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => { const l = k.split('>'); return `  ${(v / n).toFixed(3)} ${' '.repeat(l.length)}${l[l.length - 1]}`; }).join('\n');
   // the long pictures: what was called in each of them, by the heaviest ways down
   const dad = new Map();
   for (const x of P.nodes) for (const c of x.children || []) dad.set(c, x.id);
@@ -188,7 +193,7 @@ function dearest(tag, P, n, top) {
     return `  ${q.t.toFixed(1)} ms #${pics.indexOf(q)}: ` + out.slice(0, 5).join(' | ');
   });
   const L = [...F], row = l => l.slice(0, top).map(([k, v]) => `  ${(v[0] / n).toFixed(3)} ${(v[1] / n).toFixed(3)}  ${k}`).join('\n');
-  return `\n${tag}, by itself / with all it calls, ms a picture\n${row(L.sort((a, b) => b[1][0] - a[1][0]))}\n -- whole\n${row(L.sort((a, b) => b[1][1] - a[1][1]))}\n -- the longest pictures\n${long.join('\n')}`;
+  return `\n${tag}, by itself / with all it calls, ms a picture\n${row(L.sort((a, b) => b[1][0] - a[1][0]))}\n -- whole\n${row(L.sort((a, b) => b[1][1] - a[1][1]))}\n -- the way down\n${down}\n -- the longest pictures\n${long.join('\n')}`;
 }
 function garbage(tag, P, n, top) {
   const F = new Map();
@@ -205,6 +210,8 @@ function garbage(tag, P, n, top) {
 }
 
 async function BUDGET(o) {
+  // to compare two runs number by number (--print) the clock must not have a say: every look at it is a hundredth of a millisecond later than the last
+  if (o.print) { let t = 1000; performance.now = () => (t += 0.01); Date.now = () => 1.7e12 + Math.floor(t); }
   window.FORCE_Q = o.tier;
   Opt.v.q = o.tier;
   Opt.v.shake = 0;
@@ -348,7 +355,7 @@ async function BUDGET(o) {
       if (cost) { if (c - a > 9 && i > 20) long.push([c - a, i, b - a, [...cost].sort((x, y) => y[1] - x[1]).filter(x => x[1] > (c - a) * 0.2).slice(0, 8).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', ')]); cost.clear(); }
       if (i > 20) { js.push(c - a); up.push(b - a); dr.push(c - b); if (h2 >= h) { made += h2 - h; clean++; } }
       if (o.print) { mark(p.pos); if (p.h && p.h.palette) mark(p.h.palette); for (const f of G.foes) { mark(f.pos); one[0] = f.hp; mark(one); const r = f.h || f.rig || f.sk; if (r && r.palette) mark(r.palette); } if (i % 60 === 59) row.print = (row.print || '') + (print >>> 0).toString(36) + ' '; }
-      if (i % 4 === 3) await rest(0);
+      if (o.print) for (let k = 0; k < 40 && (Work.q.length || Work.waiting || World.jobs.size); k++) await rest(1); else if (i % 4 === 3) await rest(0);
       if (i % 30 === 15) paces.push(pace());
     }
     await clockDone();
