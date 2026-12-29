@@ -689,11 +689,11 @@ const FS_GRAIN = `in vec4 vG;flat in vec3 vS;flat in vec2 vK;out vec4 o;void mai
 const VS_CLOTH =
   GLSL_COMMON +
   `
-layout(location=0) in vec3 c_p;layout(location=1) in vec3 c_n;layout(location=2) in vec3 c_t;layout(location=3) in vec2 c_u;uniform mat4 uVP;uniform float uLay;
+layout(location=0) in vec3 c_s;layout(location=1) in vec3 c_l;uniform vec4 uCo;layout(location=2) in vec3 c_t;layout(location=3) in vec2 c_u;uniform mat4 uVP;uniform float uLay;
 #ifndef DEPTH
 uniform vec4 uCl;out vec3 vP;out vec3 vB;out vec3 vN;out vec4 vC;out vec4 vK;flat out vec3 vL;flat out vec4 vF;flat out vec3 vG;out mat3 vR;out vec2 vU;
 #endif
-void main(){
+void main(){vec3 c_p=c_s*uCo.w+uCo.xyz,c_n=c_l*1e-4;
 #ifndef DEPTH
 float deep=length(c_n);vec3 n=c_n/deep,t=normalize(c_t-n*dot(c_t,n));vP=c_p;vR=mat3(t,cross(n,t),n);vN=vec3(0,0,1);vU=c_u;vB=vec3(c_u*uCl.xy*5.,0.);vC=vec4(.4,.1,.1,.9);vK=vec4(deep-2.,0,0,.2);vL=vec3(uLay,5.,0.);vF=vec4(0.,1.,.0,0.);vG=vec3(1.);
 #endif
@@ -923,7 +923,7 @@ void main(){vec2 r=vec2(textureSize(uV,0));vec2 q=uv*r-.5;vec2 b=floor(q),f=q-b;
  o=vec4(c.rgb*s.a+s.rgb,c.a);}`;
 // ─── several pictures into one: each is shaken by less than a pixel, the last ones are carried along with the camera and kept while they agree.
 // Alpha says whose pixel it is: 1 the world; a number over 32 a body, whose own movement is taken off as well; 0 nobody's, keep nothing
-const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform sampler2D uMvT;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
+const FS_TAA = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform highp isampler2D uMvT;uniform vec3 uMvO;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;
 vec3 a_(vec3 c){c=max(c,0.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
 vec3 b_(vec3 y){float t=y.x-y.z;vec3 c=vec3(t+y.y,y.x+y.z,t-y.y);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b)),.015);}
 void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,uv);vec3 m=a_(c.rgb),m1=m,m2=m*m,lo=m,hi=m;float own=c.a,la=c.a;
@@ -938,7 +938,7 @@ void resolveHistory(){vec2 n=vec2(textureSize(uC,0)),px=1./n;vec4 c=texture(uC,u
  int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(texture(uC,uv+uJit).rgb,1.);return;}
  vec4 ndc=vec4((uv+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
  if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}
- else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*3,k/200);vec4 w=uIVP*ndc;w=vec4(w.xyz/w.w,1.);q=uPVP*vec4(dot(texelFetch(uMvT,t,0),w),dot(texelFetch(uMvT,t+ivec2(1,0),0),w),dot(texelFetch(uMvT,t+ivec2(2,0),0),w),1.);}
+ else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*2,k/200);vec4 w=uIVP*ndc,d=vec4(texelFetch(uMvT,t,0))/32767.;vec3 s=vec3(texelFetch(uMvT,t+ivec2(1,0),0).xyz)/8192.,e=w.xyz/w.w-uMvO;q=uPVP*vec4(e+2.*cross(d.xyz,cross(d.xyz,e)+d.w*e)+s+uMvO,1.);}
  else q=uRe*ndc;vec2 v=q.xy/q.w*.5+.5-zo;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(c.rgb,1.);return;}
  vec3 h;
  #ifdef HQ
@@ -955,7 +955,7 @@ void main(){resolveHistory();history=o;}`;
 // has near it, the nearer the more, and keeps the weight of all it has gathered in the history's alpha: a pixel that lost its past
 // starts from the smooth small picture and is sharp again within a few frames. The shake has more places to stand (R.shake), and the
 // history is read where the pixel itself was, not where the shaken sample was
-const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform sampler2D uMvT;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
+const FS_TSR = `in vec2 uv;layout(location=0) out vec4 o;layout(location=1) out vec4 history;uniform sampler2D uC;uniform sampler2D uH;uniform sampler2D uZ;uniform highp isampler2D uMvT;uniform vec3 uMvO;uniform mat4 uRe;uniform mat4 uIVP;uniform mat4 uPVP;uniform mat4 uMv[12];uniform vec2 uJit;uniform float uK;uniform vec4 uUp;uniform vec4 uUq;
 // the smooth small picture, for a pixel with little or no past. Most pixels never ask for it
 // the drawn picture lies in a part of its target (R.scale): n is that part's points, and a place in the picture becomes one in the target
 #define AT(u) min((u)*uPart.xy,uPart.zw)
@@ -978,7 +978,7 @@ void resolveHistory(){vec2 n=uPartN.xy,px=uPartN.zw,nh=vec2(textureSize(uH,0)),p
  int id=int(la*32.+.5);if(own<.01||uK<=0.||(id<32&&id>12)){o=vec4(SOFT,0.);return;}
  vec4 ndc=vec4((su+zo)*2.-1.,z*2.-1.,1.),q;float body=0.;
  if(id<32){body=1.;vec4 w=uIVP*ndc;q=uPVP*(uMv[id-1]*vec4(w.xyz/w.w,1.));}
- else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*3,k/200);vec4 w=uIVP*ndc;w=vec4(w.xyz/w.w,1.);q=uPVP*vec4(dot(texelFetch(uMvT,t,0),w),dot(texelFetch(uMvT,t+ivec2(1,0),0),w),dot(texelFetch(uMvT,t+ivec2(2,0),0),w),1.);}
+ else if(la>1.5){int k=int(la+.5)-${TRACK};ivec2 t=ivec2(k%200*2,k/200);vec4 w=uIVP*ndc,d=vec4(texelFetch(uMvT,t,0))/32767.;vec3 s=vec3(texelFetch(uMvT,t+ivec2(1,0),0).xyz)/8192.,e=w.xyz/w.w-uMvO;q=uPVP*vec4(e+2.*cross(d.xyz,cross(d.xyz,e)+d.w*e)+s+uMvO,1.);}
  else q=uRe*ndc;vec2 v=uv+q.xy/q.w*.5+.5-su-zo+uJit;if(any(lessThan(v,vec2(0.)))||any(greaterThan(v,vec2(1.)))||q.w<=0.){o=vec4(SOFT,0.);return;}
  vec3 h;float W;
  {vec2 p=v*nh-.5,f=fract(p);p=floor(p)+.5;vec2 g=1.-f,w0=uUp.w*f*g*g,w3=uUp.w*f*f*g,w1=1.+f*f*((uUp.w+2.)*f-uUp.w-3.),w2=1.-w0-w1-w3,w=w1+w2,t1=(p+w2/w)*ph,t0=(p-1.)*ph,t3=(p+2.)*ph;vec4 mid=texture(uH,t1);W=mid.a;

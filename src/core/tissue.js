@@ -3128,7 +3128,7 @@ const Tissue = {
         if (h.line < 0 || !h.w || !h.an) continue;
         for (const w of h.w) if (w.on && !w.live && (w.tis !== w.seed || w.tisL !== w.L) && w.kind) this.owe(w, w.kind === 'crush' ? 1.6 : 1.2);
       }
-    if (this.job || this.due.length || this.later.length) this.tend();
+    if (this.job || this.due.length || this.later.length) Perf.mark('tend'), this.tend(), Perf.end();
     let live = 0;
     for (const s of this.sites) {
       if (!s.on) continue;

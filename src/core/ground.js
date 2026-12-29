@@ -42,7 +42,7 @@ const NEAREST = (a, b) => a.mesh._d - b.mesh._d || (a.mesh._no || 0) - (b.mesh._
 // the sea's shadow: within so many metres of the middle of the map a prop is drawn in full detail; and the order of a share of casters
 const SEA_FINE = 17,
   CAST_ORDER = (a, b) => (a.kind === 'terr' || a.kind === 'plain' ? 0 : 1) - (b.kind === 'terr' || b.kind === 'plain' ? 0 : 1) || (a.mesh._no || 0) - (b.mesh._no || 0);
-const GROUND_ORDER = ['plain', 'plainC', 'instS', 'inst', 'instC', 'sway', 'swayC', 'terrS', 'terr', 'terrC'], // (C can throw pixels away, S is stone, wood and metal alone: R.init)
+const GROUND_ORDER = ['plain', 'instS', 'inst', 'sway', 'terrS', 'terr', 'plainC', 'instC', 'swayC', 'terrC'], // what is solid first: a phone then shades nothing that it hides (C can throw pixels away, S is stone, wood and metal alone: R.init)
   NO_LIGHT = new Float32Array(32),
   O_GRAIN = ['plainC', 'grP', 'instC', 'grI', 'swayC', 'grI', 'terrC', 'grT'];
 Object.assign(R, {
@@ -184,7 +184,7 @@ Object.assign(R, {
         if (b.k <= 0) this.cutTile(key);
         continue;
       }
-      b.r += b.speed * dt * (0.55 + 0.45 * smooth(0, 1.2, b.age));
+      b.r += b.speed * dt * (0.55 + 0.45 * smooth(0, 1.2, b.age)) * (1 + 1.6 * smooth(26, 60, b.r)); // far out nobody sees it pass, and until it has, that land costs more
       if (b.sh === 1 && b.r > min(b.end * 0.45, 13)) {
         b.sh = 2;
         this.shadowsChanged(1.4);
@@ -784,7 +784,7 @@ Object.assign(R, {
         else if (s.mesh.patch && !refl) {
           const n1 = Batches.reach(PATCH.off[0], px, Batches.STRAY) * min(1, lk), n2 = Batches.reach(PATCH.off[1], px, Batches.STRAY) * min(1, lk);
           // the front runs from vertex to vertex: near by over the finest ground
-          s.mesh.squares(pl, eye, b ? max(n1, 24) : n1, b ? max(n2, 45) : n2, s.b, split ? side : 0);
+          s.mesh.squares(pl, eye, b ? max(n1, 24) : n1, min(b ? max(n2, 45) : n2, Batches.far), s.b, split ? side : 0);
         }
         else Batches.whole(s, refl, lk);
       }
@@ -802,6 +802,7 @@ Object.assign(R, {
       if (s.two) gl.enable(gl.CULL_FACE);
       J.list = J.first = null;
     }
+    if (pre === '') Undergrowth.airs(eye);
   },
   // what lies about on this ground: {m: layer, s: tiles to the metre, much: how much there is (0..1), drift: how unevenly, hues: four of [colour, roughness]}
   coat(p, c) {
