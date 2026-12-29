@@ -163,6 +163,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       const [a, r, s] = L[k];
       put(q(k), 'left', lx + cos(a * D2R) * r * z, ly + sin(a * D2R) * r * z, s * z);
     }
+    btn.forEach((b, i) => (b.on = !!(Marks.press[i] && Marks.press[i].on))); // a finger stays on its button while the page is laid out again
     Marks.press = btn;
     Marks.stale = 1;
   },
