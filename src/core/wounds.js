@@ -4017,16 +4017,20 @@ const Gore = {
         }
       }
     }
+    Perf.mark('soon');
     Soon.step();
+    Perf.end(), Perf.mark('cuts');
     Cuts.spent = 0;
     Cuts.step();
-    Perf.mark('wounds');
+    Perf.end(), Perf.mark('wounds');
     Wounds.update(dt);
     Passing.step(dt);
     Perf.end(), Perf.mark('blood');
     if (!Perf.off.blood) Spill.step(dt), Stains.step(dt);
     Perf.end(), Perf.mark('pieces');
-    if (!Perf.off.pieces) Debris.step(dt), Tissue.step(dt);
+    if (!Perf.off.pieces) Debris.step(dt);
+    Perf.end(), Perf.mark('tissue');
+    if (!Perf.off.pieces) Tissue.step(dt);
     Perf.end(), Perf.mark('blood');
     if (!Perf.off.blood) BloodWater.step(dt);
     Fire.step(dt);
