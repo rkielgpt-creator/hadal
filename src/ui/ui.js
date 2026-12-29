@@ -62,7 +62,7 @@ const UI = {
     $('#stage').insertAdjacentHTML(
       'beforeend',
       `
-<div id="sheet"><div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
+<div id="plates" aria-hidden="true"></div><div id="sheet"><div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
         .map(a => `<button data-a="${a}" class="${a}" aria-label="${this.NAME[a]}">${ico(a)}</button>`)
         .join('')}</div>
 <div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div id="hp"></div><div id="st"></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div><div id="dare" class="off"></div><span id="frame-rate" hidden></span></div><div id="boss" class="off"><div></div><div class="gauge"></div><em></em></div></div>
@@ -457,7 +457,6 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   // a picture of this moment, for the three descents and the book
   picture(w = 300, h = 200, q = 0.72) {
-    Marks.only = true;
     try {
       R.render(G.focus || G.player.pos);
       const s = App.cv,
@@ -469,9 +468,6 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       return c.toDataURL('image/jpeg', q);
     } catch (e) {
       return null;
-    } finally {
-      Marks.only = false;
-      Marks.draw(); // what the screen shows next has them
     }
   },
   // the names on a pad's buttons

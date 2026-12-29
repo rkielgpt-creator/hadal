@@ -4,7 +4,6 @@
 // darkest tenth, quarter, middle, brightest quarter, tenth and thirtieth are, how much of it is black (under 2.4) and above 60 (lamps, shafts and crests only), how colourful. VARY = { words: () => … } before this file takes every look once for each entry.
 const ID = window.WHERE || 'parish', RG = ID.split('.')[0], SEED = window.SEED || 3, W = World, out = [], LOOKS = (window.ONLY || 'road height cliff far shade foes').split(' ');
 const soon = (q, s = 25) => Promise.race([q, new Promise(r => setTimeout(() => r('late'), s * 1000))]);
-Marks document.head.appenddocument.head.append (Marks.only = true);
 document.head.append(Object.assign(document.createElement('style'), { textContent: 'body>*:not(#stage),#stage>*:not(canvas){display:none!important}' }));
 step(30); UI.start(true, 0, SEED); await W.regrowing; step(520); await App.follow;
 if (ID.includes('.')) Climes.force = ID; else OWN.weight = 1e9;

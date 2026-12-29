@@ -200,7 +200,6 @@ const R = {
     if (this.mips) P.glow = new Program('glow', FSV, FS_GLOW);
     P.grade = new Program('grade', FSV, FS_GRADE, this.mips ? 'GLOWM=1' : '');
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
-    Marks.init();
     if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
     Shared.init();
     this.partF = new Float32Array(16).fill(1);
@@ -1042,8 +1041,8 @@ const R = {
     if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
     else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();
-    Marks.draw(); // in the same pass: the bars, and what the thumbs hold
     this.steady = 0;
+    Marks.draw(); // the bars over the picture, from the eye that drew it
   },
   // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other
   rims(c) {
