@@ -13,6 +13,7 @@
 //   --who                  adds, for every scene, which lines of the source make the calls, the uploads and the passes
 //   --prof [30]            which functions the timed pictures spend their script in: ms a picture by themselves, and with all they call
 //   --heap [30]            the same for garbage: KB a picture, and who called for it. Not together with --prof
+//   --parts                script by part (sys/perf.js): the mean, the 99th of a hundred and the most, in ms. In WebKit too
 //   --print                a number for how the fight went (where everybody was, every bone): the same before and after means it plays the same
 //   made                   KB of garbage a picture (Chrome only)
 import { createRequire } from 'node:module';
@@ -23,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { weigh } from './size.mjs';
 const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.indexOf('--' + k), 1).length > 0,
   opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), print = flag('print'), prof = +opt('prof', 0), heap = +opt('heap', 0), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
+const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), print = flag('print'), parts = flag('parts'), prof = +opt('prof', 0), heap = +opt('heap', 0), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const want = A.length ? A : ['shoal', 'open', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
@@ -73,7 +74,7 @@ const play = async (region, kinds) => {
     Math.random = () => { let x = (s = (s + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
-  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, print, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
+  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, print, parts, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
   for (const c of some[0].combos) seen.add(c);
   delete some[0].combos;
   await page.close();
@@ -98,6 +99,7 @@ const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
 for (const t of told) console.log(t);
+for (const r of rows) if (r.share) console.log(`${r.scene}, by part\n` + r.share.map(l => `  ${l[1].toFixed(2)} / ${l[2].toFixed(1)} / ${l[3].toFixed(1)}  ${l[0]}`).join('\n'));
 for (const r of rows) if (r.print) console.log(`${r.scene} print ${r.print}`);
 console.log(`this machine: ${rows.map(r => (r.pace / PACE).toFixed(1)).join(' ')} times the usual one's time`);
 for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
@@ -337,7 +339,7 @@ async function BUDGET(o) {
       for (const k of 'Player Foe Hide HeroBody HeroCloth Creature Cape'.split(' ')) try { wrap((0, eval)(k).prototype, k); } catch {}
     }
     if (o.spikes) cost = window.COST = new Map();
-    const long = [], one = [0], f1 = new Float32Array(1), u1 = new Uint32Array(f1.buffer);
+    const each = [], long = [], one = [0], f1 = new Float32Array(1), u1 = new Uint32Array(f1.buffer);
     let print = 7;
     const mark = a => { for (let i = 0; i < a.length; i++) { f1[0] = a[i]; print = Math.imul(print ^ u1[0], 16777619); print ^= print >>> 13; } };
     await clockMine();
@@ -348,6 +350,7 @@ async function BUDGET(o) {
     for (let i = 0; i < N; i++) {
       hands();
       const h = heap(), a = performance.now();
+      if (o.parts) { if (i > 21) for (let k = 0; k < Perf.names.length; k++) (each[k] ||= []).push(Perf.ms[k]); if (i === 20) Perf.listen(1); Perf.turn(); }
       G.update(1 / 60);
       const b = performance.now();
       view();
@@ -364,6 +367,7 @@ async function BUDGET(o) {
     window.COST = null;
     if (o.spikes) row.long = long.sort((x, y) => y[0] - x[0]).slice(0, 14).map(l => `${l[0].toFixed(0)} ms #${l[1]} (update ${l[2].toFixed(0)}): ${l[3]}`);
     const at = (l, q) => l.slice().sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * q))];
+    if (o.parts) { row.share = each.map((l, k) => [Perf.names[k], l.reduce((x, y) => x + y, 0) / l.length, at(l, 0.99), at(l, 1)]).sort((x, y) => y[1] - x[1]).slice(0, 22); Perf.listen(0); }
     row.js = [at(js, 0.5), at(js, 0.99), at(js, 1)];
     row.parts = [at(up, 0.5), at(dr, 0.5)];
     row.made = performance.memory && clean ? made / clean : -1;
