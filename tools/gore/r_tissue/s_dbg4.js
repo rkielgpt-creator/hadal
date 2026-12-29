@@ -1,0 +1,4 @@
+const f=await stage('chorister',0,30,{seed:5});stepFrame(60);G.put({p:[6,0,24],yaw:0});stepFrame(1);calmOf(f);stepFrame(60);f.update=()=>{};stepFrame(1);
+const H=Wounds.ready(f),c=f.core();
+for(const h of H){const A=h.an;let lo=[9,9,9],hi=[-9,-9,-9];const m={};for(let v=0;v<A.n;v+=7){const p=h.posed(v);for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}const q=h.matterAt(v);m[q]=(m[q]||0)+1}say('box',lo.map(x=>+x.toFixed(2)),hi.map(x=>+x.toFixed(2)),m)}
+for(const y of [-.6,-.3,0,.2,.4,.6]){const a0=vadd(c,[-.4,y,-1.2]),b0=vadd(c,[-.4,y,.2]),a1=vadd(c,[.4,y,-1.2]),b1=vadd(c,[.4,y,.2]);const r=[];for(const h of H){const k=Wounds.probe(h,a0,b0,a1,b1,20);const o=[];for(let i=0;i<20;i++)if(gHu[i]<=1)o.push(h.matterAt(h.an.tb?h.an.d.ix[gHo[i]*3]||0:0));r.push(k,o.join(' ').slice(0,60))}say(y,r)}

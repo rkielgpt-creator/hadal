@@ -1,0 +1,5 @@
+// a fight as the player sees it, at a phone's shape: whole frames, at the moment of each hit
+import {boot,HELP} from './boot.mjs';const t=+(process.argv[2]||0);const g=await boot({w:852,h:393,q:t});await g.page.evaluate(HELP);
+console.log(process.env.BASE?'main':'new ','tier',t,JSON.stringify(await g.page.evaluate(async()=>{const f=await stage('chorister',0,30,{seed:5});G.cine=null;for(let i=0;i<300&&!(f.hides&&f.hides.length);i++){stepFrame(2);await new Promise(r=>setTimeout(r,3))}stepFrame(30);f.hp=f.maxHp=6000;resetSeed();
+const px=new Uint8Array(4),out=[];for(let k=0;k<6;k++){G.player.hp=9999;const a=F.hp;G.put({p:vadd(F.pos,[0,0,-1.5]),yaw:0});G.player.press(k%3==2?'heavy':'atk');for(let i=0;i<70&&F.hp===a;i++)G.update(1/60);stepFrame(5);const m=[];for(let i=0;i<5;i++){const s=performance.now();R.render(G.player.pos);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);m.push(performance.now()-s)}out.push(Math.round(m.sort((x,y)=>x-y)[2]));stepFrame(50)}
+return{frame_ms:out,mean:Math.round(out.reduce((a,b)=>a+b)/6)}})));await g.close();
