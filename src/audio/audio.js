@@ -657,19 +657,28 @@ const Snd = {
       last = cry && LAST.test(name),
       sung = cry && this.throats.get(by);
     if (cry && !last && (by.dead || (sung && sung.last && this.live.has(sung)))) return null;
-    if (!ui && !this.room(lv, o.keep)) return null;
+    // his own blows and what is about to hit him are the last to give way
+    const rank = lv + (warns || (o.p && o.p === this.his()) ? 8 : 0);
+    if (!ui && !this.room(rank, o.keep)) return null;
     if (!o.layer) this.top = Math.max(this.top, lv);
     this.last[name] = t;
     this.lastAt[name] = { lv, p: o.p && [o.p[0], 0, o.p[2]] };
-    const src = c.createBufferSource(),
-      g = c.createGain();
+    const slow = typeof G !== 'undefined' && G.slowT > 0.05 && !o.flat ? 1 - 0.3 * (1 - G.slowK) : 1,
+      wob = o.r === undefined && !o.flat && !this.UI[name] ? 0.97 + Math.random() * 0.06 : 1,
+      rate = (o.r || 1) * slow * wob,
+      // what lasts goes where its maker goes, and turns as he turns (follow), unless it is told to stay (fix)
+      long = !!o.p && s.b.duration > 0.55 && !o.fix,
+      to = this.UI[name] ? this.ui : o.amb ? this.amb : this.sfx,
+      // the further off, the more of it comes from the place and the less from the thing. On a phone what is faint has no echo: that is the most costly
+      // thing here, and rests when nothing calls
+      wet = to !== this.ui && o.wet !== 0 && !(this.lean && lv < -40),
+      ch = this.chain(to, h.cut < 13000 || long, !!h.pan || long, wet),
+      g = ch.g,
+      src = c.createBufferSource();
     src.buffer = s.b;
     s.used = t;
     if (this.lean) this.asked[s.from] = t;
-    const slow = typeof G !== 'undefined' && G.slowT > 0.05 && !o.flat ? 1 - 0.3 * (1 - G.slowK) : 1,
-      wob = o.r === undefined && !o.flat && !this.UI[name] ? 0.97 + Math.random() * 0.06 : 1;
-    const rate = (o.r || 1) * slow * wob;
-    src.playbackRate.value = rate;
+    if (rate !== 1) src.playbackRate.value = rate;
     g.gain.value = v * s.vol;
     // what whistles past is loudest as it passes: it sets out that much earlier, or, if there is no time for that, begins in the middle. A cry does not
     let at = o.at || 0,
@@ -684,54 +693,24 @@ const Snd = {
     if (skip) {
       g.gain.setValueAtTime(0, Math.max(t, at));
       g.gain.linearRampToValueAtTime(v * s.vol, Math.max(t, at) + 0.014);
+      ch.turned = true;
     }
-    // what lasts goes where its maker goes, and turns as he turns (follow), unless it is told to stay (fix)
-    const long = !!o.p && s.b.duration > 0.55 && !o.fix,
-      me = { lv, src, g, keep: o.keep, name, last, ui, of: o.top !== undefined && (o.of || o.p), due: t + top };
-    let e = src;
-    if (h.cut < 13000 || long) {
-      const f = c.createBiquadFilter();
-      f.type = 'lowpass';
-      f.Q.value = 0.3;
-      f.frequency.value = Math.max(500, h.cut);
-      e.connect(f);
-      me.f = e = f;
-    }
-    e.connect(g);
-    e = g;
-    if ((h.pan || long) && c.createStereoPanner) {
-      const p = c.createStereoPanner();
-      p.pan.value = h.pan;
-      g.connect(p);
-      me.pan = e = p;
-    }
+    const me = { lv, rank, src, g, ch, keep: o.keep, name, last, ui, of: o.top !== undefined && (o.of || o.p), due: t + top };
+    if (ch.f) (me.f = ch.f), (ch.f.frequency.value = Math.max(500, h.cut));
+    if (ch.pan) (me.pan = ch.pan), (ch.pan.pan.value = h.pan);
+    if (ch.w) ch.w.gain.value = (o.wet || 1) * (0.5 + 1.1 * (1 - h.g));
     if (o.p) me.p = long && by ? by.pos : long && o.p === this.his() ? o.p : [o.p[0], o.p[1] || 0, o.p[2]];
     if (long) {
       Object.assign(me, { long, reach, go: o.go, on: o.on, tone: o.tone || 20000, amp: own * s.vol, is: { g: h.g, cut: h.cut, pan: h.pan } });
-      this.coarse(me.f, me.pan);
+      ch.turned = true;
     }
-    const to = this.UI[name] ? this.ui : o.amb ? this.amb : this.sfx;
-    e.connect(to);
-    // the further off, the more of it comes from the place and the less from the thing. On a phone what is faint has no echo: that is the most costly
-    // thing here, and rests when nothing calls
-    let w = null;
-    if (to !== this.ui && o.wet !== 0 && !(this.lean && lv < -40)) {
-      w = c.createGain();
-      w.gain.value = (o.wet || 1) * (0.5 + 1.1 * (1 - h.g));
-      e.connect(w);
-      w.connect(this.send);
-    }
+    src.connect(ch.f || g);
     if (sung) this.cease(sung, 0.03, Math.max(t, at));
     if (MOUTH.has(name) && (!o.p || o.p === this.his())) this.gasps();
     else if (o.breath) this.wind.src = src;
     this.live.add(me);
     if (cry) this.throats.set(by, me), (me.sung = at > t ? sung : null), (me.begins = at);
-    src.onended = () => {
-      this.live.delete(me);
-      me.sung = null;
-      e.disconnect();
-      if (w) w.disconnect();
-    };
+    src.onended = () => this.over(me);
     src.start(at, s.off + skip);
     if (warns) this.way(Math.min(0.8, (at ? at - t : 0) + s.b.duration));
     const D = this.DUCK[name];
@@ -740,6 +719,58 @@ const Snd = {
     if (this.late && !o.late && !o.layer && !o.amb && !ui && Math.random() < 0.5)
       this.past.push({ t: t + 2.5 + Math.random() * 5, name, p: o.p, v: v * 0.5, r: (o.r || 1) * (0.55 + Math.random() * 0.3) });
     return src;
+  },
+  // What a sound goes through on its way: a filter, its level, its side, and how much of it the place gets. All of that is made once and used again and again, for
+  // to make four nodes, join them and part them costs more than all the rest of play_. One that nothing sounds through is not worked out
+  idle: new Map(), // where to, and which of the parts → chains that wait
+  chain(to, f, pan, w) {
+    let l = this.idle.get(to);
+    if (!l) this.idle.set(to, (l = [[], [], [], [], [], [], [], []]));
+    l = l[(f ? 1 : 0) + (pan ? 2 : 0) + (w ? 4 : 0)];
+    if (l.length) return l.pop();
+    const c = this.ctx,
+      ch = { l, g: c.createGain(), f: null, pan: null, w: null, turned: false };
+    let e = ch.g;
+    if (f) {
+      ch.f = c.createBiquadFilter();
+      ch.f.type = 'lowpass';
+      ch.f.Q.value = 0.3;
+      ch.f.connect(e);
+    }
+    if (pan && c.createStereoPanner) {
+      ch.pan = c.createStereoPanner();
+      e.connect(ch.pan);
+      e = ch.pan;
+    }
+    this.coarse(ch.f, ch.pan);
+    e.connect(to);
+    if (w) {
+      ch.w = c.createGain();
+      e.connect(ch.w);
+      ch.w.connect(this.send);
+    }
+    ch.end = e;
+    return ch;
+  },
+  // a sound has come to its end
+  over(me) {
+    const ch = me.ch;
+    this.live.delete(me);
+    me.sung = null;
+    if (!ch) return;
+    me.ch = me.g = me.f = me.pan = null; // (somebody else's now)
+    me.src.onended = null;
+    me.src.disconnect();
+    if (ch.l.length > 7) {
+      ch.end.disconnect();
+      if (ch.w) ch.w.disconnect();
+      return;
+    }
+    if (ch.turned) {
+      ch.turned = false;
+      for (const d of [ch.g.gain, ch.f && ch.f.frequency, ch.pan && ch.pan.pan]) if (d) d.cancelScheduledValues(0);
+    }
+    ch.l.push(ch);
   },
   // For as long as it takes to hear what is coming, the music is held back where it would cover it, and the echo of the last blow. The drums of
   // the music and its air stay as they are
@@ -799,6 +830,8 @@ const Snd = {
     if (!this.live.delete(q)) return;
     // a cry that has not begun yet leaves the one that it was to end still sounding (sung): that one goes too
     for (; q; q = q.begins > t ? q.sung : null) {
+      if (!q.ch) continue;
+      q.ch.turned = true;
       q.g.gain.cancelScheduledValues(t);
       q.g.gain.setTargetAtTime(0, t, k);
       try {
@@ -842,8 +875,8 @@ const Snd = {
   room(lv, keep) {
     if (this.live.size < (this.lean ? 26 : 44)) return true;
     let low = null;
-    for (const q of this.live) if (!q.keep && (!low || q.lv < low.lv)) low = q;
-    if (!low || (!keep && low.lv >= lv)) return false;
+    for (const q of this.live) if (!q.keep && (!low || q.rank < low.rank)) low = q;
+    if (!low || (!keep && low.rank >= lv)) return false;
     this.cease(low);
     return true;
   },

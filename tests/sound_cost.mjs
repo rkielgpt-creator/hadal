@@ -195,13 +195,14 @@ async function COST(o) {
     const calm = async () => { for (let i = 0, q = 0; i < 4000 && q < 3; i++) { await rest(busy() ? 1 : 0); q = busy() ? 0 : q + 1; } };
     say('sounds');
     await Snd.ready;
+    for (const p of ['core', 'more_core', 'moments', 'things', 'rare']) await Snd.need(p);
     say('settle');
     await settle();
     say('calm');
     await calm();
     window.RNG = [77, 77];
     const spent = [0, 0, 0];
-    const names = [...new Set(Object.keys(Snd.buf).map(n => n.replace(/\d+$/, '')))].filter(n => !/^(kit_|wear)/.test(n)).sort();
+    const names = [...new Set(Object.keys(Snd.ix.packs.core.at).map(n => n.replace(/\d+$/, '')))].filter(n => !/^(kit_|wear)/.test(n)).sort();
     if (o.mode === 'said') { G.clearFoes(); G.stop = G.slowT = 0; for (const k of ['around', 'small', 'wears', 'swim', 'stirring', 'suspects', 'sense', 'ahead', 'breathe', 'meadows', 'brushed']) Snd[k] = () => {}; Snd.evs = null; Snd.clock = () => {}; for (const b of Snd.bands) b.stop(0.01); for (const h of [...Snd.held]) h.stop(0.01); }
     let mixing = 0, went = 0, i = 0;
     const N = Math.floor((o.secs + 3) / DT) - 2;
