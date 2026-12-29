@@ -1,0 +1,13 @@
+ok answer 17s
+ok cape 21s
+ok fencer 27s
+ok gait 12s
+ok hero_moves 16s
+ok penitent 14s
+ok meadow 35s
+FAILED rising 15s: ERR Error: shoal: setsStone2 is at its loudest 0.28 s beside anything that closes|
+ok streaming 14s
+ok crossings 101s
+ok words 30s
+ok journey 130s
+FAILED undergrowth 122s: ERR Error: shoal: bare ground on 60 of 60 looks|
