@@ -3319,7 +3319,7 @@ const Tissue = {
       p.set('uTW', 1, film, 0, 0);
       if (p.u.uPic) {
         const pic = !lump && a.mesh && a.mesh.pic;
-        pic ? p.set('uPic', pic).set('uPicOn', 1) : p.set('uPic', R.noPic).set('uPicOn', 0);
+        pic ? p.set('uPic', pic).set('uPicOn', 1) : (Program.bound[p.u.uPic.slot] || p.set('uPic', R.noPic), p.set('uPicOn', 0));
       }
       Mesh.tris += G_[i + 2] / 3;
       gl.drawElements(gl.TRIANGLES, G_[i + 2], gl.UNSIGNED_SHORT, G_[i + 1] * 2);
