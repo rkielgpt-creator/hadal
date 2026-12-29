@@ -11,7 +11,8 @@
 //  · Heat: work done at a high clock warms the phone; warm, it is a little slower; hot, the system halves the card and keeps it so until it has cooled a good deal.
 //  · A fight costs the card half as much again as walking, rising for two seconds from the moment foes notice him, and more script and calls. A great foe comes with a scene,
 //    a few pictures that stall (things drawn for the first time) and costs four fifths more.
-//  · Targets that are made anew cost the next picture `made` ms, unless the renderer can change its size for nothing (`free`: R.scale).
+//  · The renderer draws into a part of its targets (R.scale: free, and a little more of the work stays than when they are made smaller). Targets that are made anew cost the
+//    next picture `made` ms; with free=0 every change of size is such a making, as it was before R.scale.
 // What it tells: what the player would have seen. A hitch is a picture that stayed on the screen longer than the pace says.
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -32,7 +33,7 @@ export const CLOCKS = {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export function phone(o = {}) {
-  const { dir = HOME, need = 11, pipe = 1, clock: kind = 'quick', secs = 300, seed = 5, hold = 0, fps = 1, q = 1, story = DAY, heat = null, made = 30, free = false } = o;
+  const { dir = HOME, need = 11, pipe = 1, clock: kind = 'quick', secs = 300, seed = 5, hold = 0, fps = 1, q = 1, story = DAY, heat = null, made = 30, free = true } = o;
   const { script = 3.6, hand = 1.5, title = 0, store: kept = {}, spikes = 1, setup = null } = o;
   const K = typeof kind === 'string' ? CLOCKS[kind] : kind;
   let now = 0, rnd = seed;
@@ -89,7 +90,7 @@ export function phone(o = {}) {
   // ───── the phone
   let clock = 1, util = 0.6, temp = 0.3, slowed = false, lastDone = 0, mainFree = 0, lastT0 = 0, anew = 0, lastPx = 1, W = world(0);
   const dones = [], pend = [], work = [];
-  let gapMs = 16;
+  let gapMs = 16, tail = -1e9;
   // the fastest the card may run now: warm it is a little slower, hot the system halves it; Low Power Mode holds it down as well
   const top = () => ((slowed ? 0.55 : 1 - 0.15 * clamp((temp - 0.65) / 0.15, 0, 1)) * (W.lpm ? 0.7 : 1)) / W.slow;
   const mk = () => ({ secs: 0, pics: 0, half: 0, px: 0, least: 9, hitch: 0, made: 0, mid: 0, naps: 0, hushes: 0, steps: 0, worst: 0, turns: 0 });
@@ -98,7 +99,7 @@ export function phone(o = {}) {
   const px = () => R.scaleMul * (R.scaleK || 1);
   App.resize = () => { const k = R.scaleMul; if (k !== lastPx) { lastPx = k; anew = made; reg().made++; if (W.fight && now / 1000 - noticed > 1) reg().mid++; } }; // mid: in the middle of a fight, later than a second after they noticed him
   const wake = Governor.wake, set = Governor.set;
-  Governor.wake = function () { reg().naps++; sum.trace.push([+(now / 1000).toFixed(1), 'nap']); return wake.call(this); };
+  Governor.wake = function () { (W.fight || now / 1000 - tail < 3.5 ? sum.fight : sum.rest).naps++; sum.trace.push([+(now / 1000).toFixed(1), 'nap']); return wake.call(this); };
   Governor.set = function (i, why) { const at = this.at, p = this.now.px, e = App.every, r = set.call(this, i, why); if (this.at !== at || this.now.px !== p || App.every !== e) { reg().steps++; sum.trace.push([+(now / 1000).toFixed(1), 'step ' + this.at, 'px ' + this.now.px, '1/' + App.every, why || '']); } return r; };
   App.frame = function () {
     const s = now / 1000, t0 = now, tick = W.lpm ? 2000 / 60 : 1000 / 60;
@@ -107,7 +108,7 @@ export function phone(o = {}) {
     while (stalls.length && stalls[0][0] <= s) S += stalls.shift()[1];
     const t1 = t0 + S, p = px();
     clock = Math.min(clock, top());
-    const C = (need * W.load * (spikes && R01() < 0.0125 ? 1.7 : 1) * (0.36 + 0.64 * p) * (Governor.now.eco ? 0.94 : 1)) / clock;
+    const C = (need * W.load * (spikes && R01() < 0.0125 ? 1.7 : 1) * (free ? 0.45 + 0.55 * p : 0.36 + 0.64 * p) * (Governor.now.eco ? 0.94 : 1)) / clock;
     const sent = t1 + hand * (W.fight ? 1.7 : 1), from = Math.max(sent, lastDone), done = (lastDone = from + C);
     dones.push(done);
     work.push([from, done]);
@@ -116,7 +117,7 @@ export function phone(o = {}) {
     mainFree = Math.max(sent, wait);
     holdMs = mainFree - t1;
     cur = { done };
-    pend.push([done, p]);
+    pend.push([done, p, !!Governor.nap]);
     const asked = Governor.begin();
     now = t1;
     if (asked) Governor.end(asked);
@@ -151,7 +152,7 @@ export function phone(o = {}) {
   if (title) Governor.weigh(title);
   if (setup) setup(ctx.the, ctx);
   // ───── time
-  let t = 0, lastShown = 0, sec = 0, n = 0, pxs = 0, hit = 0, was = 0, hushed = 0, tail = -1e9, shownEvery = 1, noticed = 0;
+  let t = 0, lastShown = 0, sec = 0, n = 0, pxs = 0, hit = 0, was = 0, hushed = 0, shownEvery = 1, noticed = 0;
   const rows = [], perSec = [];
   let row = { n: 0, px: 0, hit: 0, worst: 0 };
   while (t < secs * 1000) {
@@ -170,7 +171,7 @@ export function phone(o = {}) {
       const turns = (t - lastShown) / tick, r = reg();
       if (!quiet && lastShown && turns > shownEvery + 0.5) { hit++; r.hitch++; row.hit++; r.worst = Math.max(r.worst, t - lastShown); row.worst = Math.max(row.worst, t - lastShown); }
       lastShown = t;
-      n++; pxs += got[1]; r.pics++; r.px += got[1]; if (!Governor.nap) r.least = Math.min(r.least, got[1]); row.n++; row.px += got[1];
+      n++; pxs += got[1]; r.pics++; r.px += got[1]; if (!got[2]) r.least = Math.min(r.least, got[1]); row.n++; // (not the small pictures that wake a card) row.px += got[1];
     }
     if (t >= (sec + 1) * 1000) {
       const r = reg();
@@ -192,7 +193,7 @@ export function phone(o = {}) {
     const h = App.hush;
     App.loop(t + (R01() - 0.5) * 0.6);
     shownEvery = App.every;
-    if (App.hush > h) reg().hushes++;
+    if (App.hush > h) (W.fight || s - tail < 3.5 ? sum.fight : sum.rest).hushes++;
     hushed = App.hush ? 3 : hushed - 1;
   }
   sum.asks = asks;

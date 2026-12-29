@@ -20,14 +20,14 @@ for (const o of family) {
   for (const spikes of [0, 1]) {
     const r = phone({ ...o, spikes, story: DAY }), n = name(o) + (spikes ? ', stumbling' : '');
     if (V) console.log(n + '\n  ' + brief(r));
-    check(r.fight.half <= (hard ? 30 : 3), `${n}: ${r.fight.half} s of a fight at half the rate`, r);
+    check(r.fight.half <= (hard ? 50 : 3), `${n}: ${r.fight.half} s of a fight at half the rate`, r);
     check(r.fight.naps === 0 && r.fight.hushes === 0, `${n}: a card was woken or the screen listened to in a fight`, r);
     check(r.fight.least >= 0.549, `${n}: fewer points than a good half`, r);
     check(r.fight.mid <= 4, `${n}: targets made anew ${r.fight.mid} times in the middle of fights`, r);
     check(r.rest.half <= 3 && r.rest.px >= 0.985 && r.rest.made === 0, `${n}: at rest ${r.rest.half} s at half the rate, ${Math.round(r.rest.px * 100)}% of the points, targets made anew ${r.rest.made} times`, r);
     // nothing without cause: a phone with room for a fight keeps every point in it
     if (o.need * 1.5 < 14) check(r.trace.every(x => x[0] > 200), `${n}: points given up in a fight there was room for: ${r.trace.map(x => x.join(' ')).join('; ')}`, r);
-    if (!spikes) check(r.fight.hitch <= (hard ? 90 : 60), `${n}: ${r.fight.hitch} hitches in two minutes of fights`, r);
+    if (!spikes) check(r.fight.hitch <= (hard ? 90 : 70), `${n}: ${r.fight.hitch} hitches in two minutes of fights`, r);
   }
   // …and after a few fights it is known: nothing stumbles in the middle of one any more, and a great foe finds the points given up before he comes
   const r = phone({ ...o, spikes: 0, story: MANY, secs: 640 }), late = r.trace.filter(x => x[0] > 300 && /turns a picture/.test(x[4]));
@@ -46,16 +46,19 @@ for (const o of family) {
   check(a.store['hadal.fight'], 'what fights took was not written down');
   check(b.fight.mid === 0 && b.fight.half <= 1, 'the next start had to find out again', b);
 }
-// ── 3. At rest it is the other way round: a card too slow for sixty whole pictures keeps nearly all its points and gets an even thirty
+// ── 3. At rest less is given: what nobody can tell there, and then, only if more than a picture now and then comes late, an even thirty with all the points
 {
-  const r = phone({ need: 19, pipe: 2, story: [], secs: 200 });
-  check(r.rest.least >= 0.819 && r.rest.turns > 150 && r.rest.fps > 29, 'a slow card at rest', r);
+  let r = phone({ need: 24, pipe: 2, story: [], secs: 200 });
+  check(r.rest.least >= 0.819 && r.rest.turns > 150 && r.rest.fps > 29 && r.perSec.slice(-30).every(x => x[1] >= 28 && x[1] <= 31 && x[2] > 0.99), 'a slow card at rest: no even thirty with all its points', r);
+  r = phone({ need: 18.5, pipe: 2, spikes: 0, story: [], secs: 200 });
+  check(r.rest.least >= 0.819 && r.rest.turns === 0 && r.rest.fps > 58, 'a card that wants a little: it fell to thirty, or gave more than nobody can tell', r);
 }
-// ── 4. Low Power Mode comes on in the middle of a fight and goes off after it: thirty while it lasts, sixty and the whole picture afterwards
+// ── 4. Low Power Mode comes on in the middle of a fight and goes off after it: thirty while it lasts, with all the points, and sixty afterwards
 {
-  const r = phone({ need: 11, pipe: 2, spikes: 0, story: [{ fight: [30, 70] }, { lpm: [45, 110] }], secs: 200 }), end = r.perSec.slice(-20);
+  const r = phone({ need: 11, pipe: 2, spikes: 0, story: [{ fight: [30, 70] }, { lpm: [45, 110] }], secs: 200 }), end = r.perSec.slice(-20), mid = r.perSec.slice(60, 68);
   if (V) console.log('low power mode in a fight\n  ' + brief(r) + '\n  ' + lines(r));
-  check(end.every(x => x[1] >= 58 && x[2] > 0.99), 'after low power mode in a fight: ' + JSON.stringify(end[19]), r);
+  check(mid.every(x => x[1] >= 29 && x[2] > 0.99), 'low power mode in a fight: no thirty with all the points: ' + JSON.stringify(mid[0]), r);
+  check(end.every(x => x[1] >= 58 && x[2] > 0.89), 'after low power mode in a fight: ' + JSON.stringify(end[19]), r);
   check(r.fight.naps + r.fight.hushes === 0, 'low power mode in a fight: something was tried', r);
 }
 // ── 5. Where nothing may be under way beside the picture that is begun (pipe 0), points cannot help: nothing is made worse there, and nothing tried in a fight

@@ -1,11 +1,13 @@
 // ───────────────────────── what gives way when a device cannot keep up, and how it comes back ─────────────────────────
-// A card that cannot follow first does without what nobody sees. Then the picture is drawn with a tenth fewer points, and with a tenth fewer again: adding up the pictures of the
-// last moments (history) hides that. Only then does it get more time for each, an even 40 or 30 in a second, and all its points back with it. (Settings, Hold: with "Picture" the
-// slower turn comes before the points, with "Smoothness" there are two steps more before it.) It goes at once to the first step that will do, by what the card says it takes.
-// Only the card's own time brings that about: by its own clock where the browser has one, and else by how long after the last call of a picture its last point is there.
+// The governor is the last resort: nothing is given up without cause, and what nobody can tell goes first. A card that cannot follow first does without what nobody sees. Then
+// the picture is drawn with a tenth fewer points, and a tenth fewer again: adding up the pictures of the last moments (history) hides that. Only then, and only when more than
+// a picture now and then still comes late, does it get more time for each, an even 40 or 30 in a second, and all its points back with it. (Settings, Hold: with "Picture" the
+// slower turn comes before the points, with "Smoothness" there are two steps more before it.) It goes at once to the first step that will do: by the card's own clock where
+// the browser has one. Where it has none (Safari) a fence stands behind the last call of a picture, and what it says is how long that picture waited behind the ones before it
+// (the browser holds the page until the picture two before is through the card), not what it cost: there the step is as large as the pictures that came through say.
 // What comes late because of script, or because something is loaded or swept up, changes no picture: that has to be mended where it is made.
-// What was given up comes back as soon as the card has had room for some seconds, one step after the other.
-// In a fight it is the other way round (fight, below): the points give way first and far, the rate last.
+// What was given up comes back as soon as the card has had room for some seconds, one step after the other; a try that fails is over within a second, and the next one waits
+// three times as long. In a fight (fight, below) the points give way further, the rate last, nothing is tried, and afterwards all he had is back at once.
 const LEVEL = ['Low', 'Medium', 'High'];
 const Governor = {
   at: 0, // which of the steps holds
@@ -68,15 +70,24 @@ const Governor = {
     return this.clock() - this.hotT > 6e5 ? 0 : max(0, this.list.findIndex(s => s.eco && s.px < 1 && !s.skip));
   },
   lay(i) {
-    const s = (this.now = this.list[(this.at = clamp(i, 0, this.list.length - 1))]),
-      px = R.scaleMul;
+    const s = (this.now = this.list[(this.at = clamp(i, 0, this.list.length - 1))]);
     App.lv = this.at;
-    R.scaleMul = s.px;
-    R.outMul = R.Q && R.Q.up ? max(1, s.px) * R.Q.up[1] : 1; // the picture that is shown keeps its size, and with it what has been added up
     R.lodK = LODK[App.q] * (s.eco ? 0.9 : 1) * (s.px < 0.8 ? 0.45 + 0.55 * s.px : 1);
     R.half = !!s.eco || App.q === 0;
-    if (px !== s.px) App.resize(true);
-    this.fresh(px !== s.px ? 1.2 : 0.6);
+    this.fresh(this.size(s.px) ? 1.2 : 0.6);
+  },
+  // The share of the points that is drawn. Where the renderer can draw into a part of its targets (R.scale), they are made once, as large as the top of the list (the level,
+  // or what a phone with room draws beyond it), and a step only changes the part: nothing is made anew, no picture stumbles, and it may happen in any turn. Elsewhere the
+  // targets themselves are made again. true: they were
+  free: () => !!R.scale && !!R.Q && !!R.Q.up,
+  size(px) {
+    const top = this.free() ? max(1, this.list[0].px) : px,
+      anew = R.scaleMul !== top;
+    R.scaleMul = top;
+    R.outMul = R.Q && R.Q.up ? max(1, top) * R.Q.up[1] : 1; // the picture that is shown keeps its size, and with it what has been added up
+    if (anew) App.resize(true);
+    if (R.scale) R.scale(px / top);
+    return anew;
   },
   // ───── a fight. Motion hides softness and shows every stutter, and a screen of sixty turns knows only sixty and thirty: the fall to thirty is what he feels. So while foes are
   // about him the points give way first and further than at rest, and the rate last. Down to KEEN nobody can tell: the same fight filmed on a phone's screen on its side at
@@ -113,6 +124,7 @@ const Governor = {
       return this.ahead();
     }
     this.learn(t);
+    if (this.less) (this.more = max(1, min(this.more, this.less))), (this.gone = true), (this.less = 0), (this.before = null);
     this.refit(this.before);
     App.pace();
     this.held = 0;
@@ -122,6 +134,7 @@ const Governor = {
   // beforehand, what the last fights had to give. A great foe costs a good deal more than a pack: two steps more, as far as nobody can tell, until one has been fought.
   // (Where the rate has given way already there is twice the time, and it is seen as it comes)
   ahead() {
+    if (this.mem.q !== undefined && this.mem.q !== App.q) this.mem = {}; // what another level took says nothing
     const m = this.mem,
       S = this.FAR,
       w = this.now;
@@ -186,8 +199,7 @@ const Governor = {
     this.dream();
   },
   shrink(k) {
-    R.scaleMul = this.now.px * k;
-    App.resize(true);
+    this.size(this.now.px * k);
   },
   dream() {
     const o = this.nap;
@@ -250,7 +262,7 @@ const Governor = {
   works: [],
   cards: [], // [when, how long the card had with a picture, in ms]
   wait: 3,
-  fails: 0, // how often on end coming back has failed; forgotten after three minutes
+  fails: 0, // how often on end coming back has failed; forgotten after ten minutes
   failT: -1e9,
   triedT: -1e9,
   warm: 0,
@@ -308,42 +320,44 @@ const Governor = {
     else this.calm += this.sec;
     this.slow = this.sec / this.n / P; // how many turns a picture took, one with another
     if (this.fight && late > 0.12) this.badN++;
-    this.heavy = full && this.slow > (this.fight ? 1.12 : 1.06) ? (this.heavy || 0) + 1 : 0; // seconds on end in which more than one picture in sixteen (in a fight: in eight) came late
+    this.heavy = full && this.slow > 1.06 ? (this.heavy || 0) + 1 : 0; // seconds on end in which more than one picture in sixteen came late: the card is never free, and he feels every one
     this.n = this.sec = this.late = this.mine = 0;
     this.works.length = 0;
-    if (t - this.failT > 18e4) this.fails = 0;
+    if (t - this.failT > 6e5) this.fails = 0;
     if (!this.fight) this.roomy(card, late, P);
     if (this.asks && t > this.askT) this.woke(late < 0.1);
-    if (this.tight >= (this.fight ? 2 : trying && late > 0.25 ? 1 : 3)) return this.down(card ? `the card took ${round(card)} ms` : 'the card came late', trying, card);
+    if (this.tight >= (trying ? 1 : this.fight ? 2 : 3)) return this.down(!card ? 'the card came late' : this.x ? `the card took ${round(card)} ms` : `pictures were through the card after ${round(card)} ms`, trying, card);
     if (this.drag > 5) return this.slower(`script took ${round(work * 1000)} ms`);
     if (!this.fight && this.at > this.top() && this.calm >= this.need(card, work)) this.up();
   },
   // what a step costs, as a share of the whole picture: some of it does not depend on the points
-  cost: s => (0.36 + 0.64 * s.px) * (s.eco ? 0.94 : 1),
+  cost: s => (R.scale ? 0.45 + 0.55 * s.px : 0.36 + 0.64 * s.px) * (s.eco ? 0.94 : 1), // (drawn into a part, a little more stays as it was: haze, mirror, shadows, what is as large as the shown picture)
   down(why, trying, card) {
     this.tight = 0;
     // perhaps it only sleeps
     const t = this.clock();
     if (this.asks) this.woke(false);
-    if (!this.fight) {
-      if (t - this.napT < 7e3) this.naps = min(4, this.naps + 1);
-      else if (t - this.napT > 18e4) this.naps = 0;
-      if (card && t - this.napT > 2e4 * 2 ** this.naps) return this.wake();
-    }
     if (this.at + 1 >= this.list.length) return void this.short();
     const L = this.list,
       w = this.now;
     let i = this.at + 1;
+    // perhaps it only sleeps: before the rate goes, never in a fight, and not before what nobody can tell has been given (waking is seen, that is not)
+    if (!this.fight && L[i].skip !== w.skip) {
+      if (t - this.napT < 7e3) this.naps = min(4, this.naps + 1);
+      else if (t - this.napT > 18e4) this.naps = 0;
+      if (card && t - this.napT > 2e4 * 2 ** this.naps) return this.wake();
+    }
     // The rate goes last, and not for want of a little: only when an even thirty is the better picture. (Whoever asked for the picture first has said otherwise)
-    if (L[i].skip !== w.skip && Opt.get('hold') !== 2 && this.heavy < 3) return;
+    if (L[i].skip !== w.skip && Opt.get('hold') !== 2 && this.heavy < (trying ? 1 : 3)) return;
     // what is drawn beyond the level is given up for this session: a picture that grows and shrinks is worse than one that stays
-    if (w.px > 1) {
+    if (w.px > 1 && !(this.fight && this.free())) {
       this.more = L[i].px;
       this.gone = true;
       this.key = '';
       this.refit();
       return this.set(0, why);
     }
+    if (w.px > 1) this.less = min(this.less || 9, L[i].px); // (in a fight nothing is made anew: it is stepped down like anything else, and given up when it is over)
     if (trying) (this.fails = min(4, this.fails + 1)), (this.failT = this.clock());
     // it was held for long and then no more: that is warmth, and does not pass in seconds
     this.warm = !trying && this.held > 40 ? 20 : 0;
@@ -376,7 +390,7 @@ const Governor = {
     if (s.skip < w.skip && work * 1000 > P * 0.75) return 1e9; // script would not be done in time
     // By the card's own word there is room: at once, nearly. It has slowed itself down to the work it has, so when it says no that is not certain either, and it is tried after a while
     const sure = card && (card * this.cost(s)) / this.cost(w) < P * 0.8;
-    return max(this.warm, sure ? 4 : 8 * 2 ** this.fails); // (what failed before was tried without knowing)
+    return max(this.warm, sure ? 4 : 8 * 3 ** this.fails); // (what failed before was tried without knowing: every such try is seen, so ever more seldom)
   },
   up() {
     const skip = this.now.skip;
@@ -454,7 +468,7 @@ const Governor = {
       const w = JSON.parse(localStorage.getItem('hadal.wake') || '{}');
       for (const n in this.WAYS) if (Array.isArray(w[n]) && w[n][0] >= w[n][1]) this.ways[n] = [+w[n][0] || 0, +w[n][1] || 0];
       const f = JSON.parse(localStorage.getItem('hadal.fight') || '{}');
-      if (f.v === this.version() && f.t > Date.now() - 6e8 && f.q === App.q && f.px > 0.5) this.mem = { px: f.px, great: f.great > 0.5 ? f.great : undefined };
+      if (f.v === this.version() && f.t > Date.now() - 6e8 && f.px > 0.5) this.mem = { q: f.q, px: f.px, great: f.great > 0.5 ? f.great : undefined }; // (of which level: ahead)
       localStorage.removeItem('hadal.tier'); // up to 0.10.2 a slow start was taken for a weak card
       k = JSON.parse(localStorage.getItem('hadal.card') || '{}');
       if (!(k.t > Date.now() - 6e8) || ![0, 1, 2].includes(k.q) || k.v !== this.version()) k = {};
@@ -509,7 +523,8 @@ const Governor = {
     if (!this.sync) return;
     gl.flush();
     this.syncT = this.clock();
-    this.syncLow = 0; // how long after its last call it was asked and not yet through: what is heard afterwards may only be a question that came late
+    this.syncK = this.k;
+    this.syncN = 0; // how many pictures had been begun after it when it was last asked and not yet through (what is heard afterwards may only be a question that came late)
     const P = this.period(this.now) * 1000;
     setTimeout(() => this.ask(), max(2, P * 0.36));
     if (this.late || this.tight) setTimeout(() => this.ask(), P * 0.86);
@@ -525,10 +540,10 @@ const Governor = {
     if (!s) return;
     const ms = this.clock() - this.syncT;
     if (ms < 1) return;
-    if (ms < 150 && !document.hidden && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) return void (this.syncLow = ms);
+    if (ms < 150 && !document.hidden && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) return void (this.syncN = this.k - this.syncK);
     gl.deleteSync(s);
     this.sync = null;
-    if (!document.hidden) this.heard(ms, this.syncLow);
+    if (!document.hidden) this.heard(ms, this.syncN);
   },
   // What no clock of ours sees: at the end of every picture Safari holds the page until the other process has written all of it down for the card. A message sent to ourselves just
   // before comes in when that is over
@@ -545,14 +560,15 @@ const Governor = {
     this.overT = this.clock();
     this.line.port2.postMessage(0);
   },
-  heard(ms, low = ms) {
+  heard(ms, behind = 0) {
     if (!(ms > 0.3 && ms < 200)) return;
     // a clock that says more than there was is not one
     if (this.x && this.cards.length > 7 && ms > this.period(this.now) * 4000) return void (this.x = null);
     this.last = ms;
     // In a fight it is not waited for seconds of late pictures: two on end that were not through the card when the picture after the next began, and it has fallen behind
+    // (whatever the pace: a card that fills the time a slower screen gives it is through before that)
     if (this.fight && !(this.wait > 0)) {
-      this.queued = low > this.period(this.now) * 1400 ? (this.queued || 0) + 1 : 0;
+      this.queued = behind > 1 ? (this.queued || 0) + 1 : 0;
       if (this.queued > 1) (this.queued = 0), (this.hurry = `pictures wait ${round(ms)} ms for the card`);
     }
     this.cards.push([this.clock(), ms]);
@@ -566,7 +582,8 @@ const Governor = {
     return (
       `${fps} fps of ${round((App.hz || 60) / App.every)}, screen ${round(App.hz || 60)}\n` +
       `${LEVEL[App.q]} (${App.qmode === 'auto' ? App.how : 'as you set it'}), ${s.px !== 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
-      `script ${work.toFixed(1)} ms, ${this.over ? `handed over in ${this.over.toFixed(1)} ms, ` : ''}card ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
+      `script ${work.toFixed(1)} ms, ${this.over ? `handed over in ${this.over.toFixed(1)} ms, ` : ''}${this.x ? 'card' : 'through the card in'} ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
+      (this.fight ? '\nfoes about' + (this.great ? ', a great one' : '') : '') +
       (this.why ? `\n${ago < 100 ? round(ago) + ' s' : round(ago / 60) + ' min'} ago: ${this.why}` : '') +
       (this.next && this.next.q !== App.q ? `\nfrom the next start on ${LEVEL[this.next.q]}: ${this.next.how}` : '')
     );
