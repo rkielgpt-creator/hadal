@@ -1489,6 +1489,7 @@ class Chorister extends Walker {
   lights(L) {
     const e = this.act.em * (1 - (this.disv || 0)),
       c = this.act.emc;
+    if (!c) return; // just come, and not updated yet
     L.push({ p: this.rig.attach(3, [0, 1.46, 0.26]), c: [0.2 * e * c[0], 0.72 * e * c[1], 0.7 * e * c[2]], r: 3.4, v: 0.5 });
   }
 }
