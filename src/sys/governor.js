@@ -89,6 +89,113 @@ const Governor = {
     if (R.scale) R.scale(px / top);
     return anew;
   },
+  // ───── what the card could do: ms for a whole picture of this level, walking, at its full clock. Play does not show it: a phone's card runs as fast as it must and no
+  // faster, and fills the time it is given. Two moments do. A page that is open over the sea, which stands still behind it: a few pictures on end and a wait for the last
+  // point, as behind the loading page. And a moment in which he stands and nothing is about: two pictures for every turn for half a second; the card falls behind, its clock
+  // comes up, and how many pictures come through says what one costs (the browser holds the page until the picture two before is through). Fewer of them while nothing
+  // moves are not seen, and the first touch ends it.
+  // What is known decides without trying: ROOM of each turn at the most in the steady state, as far as nobody can tell (the rest is what keeps a phone cool, and a card that
+  // is never full never makes a picture wait); what fits comes back at once, and what does not is not tried.
+  ROOM: 0.67,
+  F: 1.5, // so many times a walk a fight costs the card, and a great foe a fifth more (until one has been weighed)
+  known: null, // { ms, t: when, how, most: no more than that, for it could not be filled }
+  blind: false, // twice it said there was room and there was none: on this device it is not believed, and not asked, any more
+  lies: 0,
+  // of its turn the card would fill at step s with a picture k times as dear as a walk; 0: not known
+  duty(s, k = 1) {
+    const w = this.known;
+    return w && !this.blind && this.clock() - w.t < 6e5 ? (w.ms * k * this.cost(s)) / (this.period(s) * 1000) : 0;
+  },
+  // the first step from here down that leaves room for it, among those nobody can tell
+  fit(k = 1) {
+    const L = this.list,
+      least = (this.fight ? this.KEEN : 0.82) - 1e-6;
+    let i = this.at;
+    if (this.known && this.known.most) return i; // (no more than so much: that says what fits, and asks for nothing)
+    // (where it stands it may fill a little more: what was weighed is right to a few parts in a hundred, and a picture that changes for that is worse)
+    while (this.duty(L[i], k) > this.ROOM + (i === this.at ? 0.04 : 0) && i + 1 < L.length && L[i + 1].skip === L[i].skip && L[i + 1].px >= least) i++;
+    return i;
+  },
+  weighed(ms, how, most) {
+    const W = ms / this.cost(this.now),
+      w = this.known;
+    if (!(W > 0.5 && W < 300)) return;
+    // weighed with foes about, it says what a fight costs
+    if (G.combat || this.fight) {
+      if (w && !most && !w.most) (this.F = clamp(W / w.ms, 1, 2.5)), Diary.note(`weighed in a fight (${how}): ${W.toFixed(1)} ms, ${this.F.toFixed(2)} times a walk`);
+      return;
+    }
+    // (weighed twice in the same place: the mean, nearer to the new one. A phone that grows warm is slower each time, and that is followed)
+    this.known = { ms: w && !w.most && !most && this.clock() - w.t < 6e5 && abs(W - w.ms) < w.ms * 0.25 ? W * 0.6 + w.ms * 0.4 : W, t: this.clock(), how, most: !!most };
+    this.due = false;
+    Diary.note(`weighed (${how}): a whole picture takes the card ${most ? 'no more than ' : ''}${W.toFixed(1)} ms`);
+  },
+  // a page holds the game (App.loop, every turn of it): after half a second, four pictures on end and a wait, turn after turn, so that the page above stays alive: until
+  // they come no faster than the four before (the clock is up), eight times at the most
+  restT: 0,
+  resting() {
+    const t = this.clock();
+    if (G.mode !== 'play' || G.cut || document.hidden || Probe.on || this.strong || this.blind || !this.free() || App.err || Perf.off.weigh || Perf.off.governor) return;
+    if (!this.restT) (this.restT = t), (this.restK = 0), (this.restMs = 1e9);
+    if (this.restK > 7 || t - this.restT < 500) return;
+    const one = this.one || (this.one = new Uint8Array(4));
+    for (let i = 0; i < 4; i++) R.render(G.focus || G.player.pos), gl.flush();
+    const sent = this.clock() - t;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+    const ms = (this.clock() - t) / 4;
+    App.undrawn = 0; // (turns that come late because of this say nothing about the screen: App.beat)
+    // (where sending them took most of it, the card kept up with script, and all that is known is that it takes no longer)
+    const was = this.restMs;
+    if (this.restK++ && ms < was) (this.restMs = ms), (this.restMost = sent > ms * 4 * 0.6);
+    if (ms > 45) this.restK = 9; // a card as slow as that is not held up any longer
+    else if (this.restK > 7 || (this.restK > 2 && ms > was * 0.96)) (this.restK = 9), this.weighed(this.restMs, 'a page was open', this.restMost);
+  },
+  // he stands, nothing is about, and it is not known or was known long ago: so many pictures more for this turn (App.frame)
+  sw: null,
+  swT: -1e9,
+  swBad: 0,
+  look: 0,
+  extra() {
+    return this.sw ? 1 : 0;
+  },
+  // true: it is being weighed, and nothing else is judged meanwhile
+  weighs(work) {
+    const t = this.clock(),
+      p = G.player,
+      w = this.sw,
+      c = G.cam || 0,
+      look = (c.yaw || 0) + 7 * (c.pitch || 0), // (the eye stands as well: a picture that turns shows every one that is missing)
+      quiet = !this.fight && !G.combat && t - this.fightT > 8000 && p && !p.dead && p.state === 'move' && !(p.sp > 0.15) && Input.L.id == null && Input.R.id == null && abs(look - this.look) < 0.002;
+    this.look = look;
+    if (this.blind || Perf.off.weigh) return false;
+    this.stillT = quiet ? this.stillT || t : 0;
+    if (!w) {
+      const due = !this.known || this.due || t - this.known.t > 3e5;
+      if (quiet && due && t - this.stillT > 1200 && t - this.swT > (this.due ? 2e4 : 6e4) && !this.strong && this.free() && App.every === 1 && !this.now.skip) (this.sw = { n: 0, t, each: 0, work: 0 }), (this.swT = t);
+      return !!this.sw;
+    }
+    App.rd.length = App.slack = 0; // (nor do these: App.beat)
+    if (!quiet) return (this.sw = null), this.fresh(1), true;
+    // ten turns of ours at a time, until they come no faster than the ten before (the clock is up), six times at the most
+    w.work += work;
+    if (++w.n % 10) return true;
+    const P = this.period(this.now) * 1000,
+      each = (t - w.t) / 10,
+      was = w.each,
+      busy = (w.work / 10) * 1000;
+    w.t = t;
+    w.each = each;
+    w.work = 0;
+    // script alone fills most of a turn with two pictures: then it is script that holds them up, and the card says nothing (three times, and it is not asked again)
+    if (busy > P * 0.6) return (this.sw = null), this.fresh(1), (this.swT = t + (++this.swBad > 2 ? 1e12 : 12e4)), true;
+    if (w.n < 30 || (w.n < 70 && each < was * 0.96)) return true;
+    const full = min(each, was) > P * 1.04; // fewer came through than turns went by: it was full
+    this.sw = null;
+    this.fresh(1.5);
+    this.weighed(full ? min(each, was) / 2 : P / 2, 'he stood still', !full);
+    return true;
+  },
   // ───── a fight. Motion hides softness and shows every stutter, and a screen of sixty turns knows only sixty and thirty: the fall to thirty is what he feels. So while foes are
   // about him the points give way first and further than at rest, and the rate last. Down to KEEN nobody can tell: the same fight filmed on a phone's screen on its side at
   // each size and laid beside the whole one (tests/kit/keen.js, tools/keen.py: at 0.72 a twentieth less fine detail, outlines as they were; at 0.55 a tenth less, and steps
@@ -140,9 +247,12 @@ const Governor = {
       w = this.now;
     if (G.bossF) this.great = true;
     const px = (!this.great ? m.px : m.great || (m.px < 1 ? min(m.px, max(this.KEEN, S[min(S.length - 1, S.findIndex(x => x <= m.px + 1e-6) + 2)])) : 0)) || 9,
-      i = w.skip || px > 1 ? -1 : this.list.findIndex((s, i) => i >= this.at && !s.skip && s.px <= px + 1e-6);
-    if (i > this.at) this.set(i, this.great ? 'a great foe: what the last one took, beforehand' : 'foes about: what the last fights took, beforehand');
-    else Diary.note(this.great ? 'a great foe' : 'foes about');
+      i = w.skip || px > 1 ? -1 : this.list.findIndex((s, i) => i >= this.at && !s.skip && s.px <= px + 1e-6),
+      // …and what is known of the card: a fight is to leave it room as well, as far as nobody can tell
+      j = w.skip ? -1 : this.fit(this.F * (this.great ? 1.2 : 1)),
+      who = this.great ? 'a great foe' : 'foes about';
+    if (max(i, j) > this.at) this.set(max(i, j), who + (i >= j ? ': what the last ' + (this.great ? 'one' : 'fights') + ' took, beforehand' : `: a fight takes the card ${(this.known.ms * this.F * (this.great ? 1.2 : 1)).toFixed(1)} ms, beforehand`));
+    else Diary.note(who);
   },
   // a great foe shows himself: that is a fight, whoever else is about
   boss() {
@@ -271,8 +381,11 @@ const Governor = {
   watching: () => G.mode === 'play' && !G.cut && !Layer.top && !App.paused && !document.hidden && Work.ms <= 16 && !Probe.on,
   // a picture came `gap` seconds after the one before it, whose script had taken `work` seconds
   see(gap, work) {
+    if (Perf.off.governor) return void (this.at && this.again());
     this.mood();
+    this.restT = 0;
     if (!this.watching() || gap > 0.4) {
+      this.sw = null;
       if (this.nap) (this.nap = null), this.shrink(1);
       else if (this.n) this.fresh(1.5);
       if (gap > 0.4) Diary.note(Layer.top || App.paused ? 'a page was open' : `nothing for ${gap.toFixed(1)} s`);
@@ -280,7 +393,9 @@ const Governor = {
       return;
     }
     if (this.nap) return this.dream();
+    if (this.sw) return void this.weighs(work);
     if (this.wait > 0) return void (this.wait -= gap);
+    if (this.weighs(work)) return;
     const P = this.period(this.now);
     this.n++;
     this.sec += gap;
@@ -328,6 +443,9 @@ const Governor = {
     if (this.asks && t > this.askT) this.woke(late < 0.1);
     if (this.tight >= (trying ? 1 : this.fight ? 2 : 3)) return this.down(!card ? 'the card came late' : this.x ? `the card took ${round(card)} ms` : `pictures were through the card after ${round(card)} ms`, trying, card);
     if (this.drag > 5) return this.slower(`script took ${round(work * 1000)} ms`);
+    // by what is known: no more than ROOM of the turn in the steady state, as far as nobody can tell
+    const i = this.fight || trying ? this.at : this.fit();
+    if (i > this.at) return this.set(i, `a whole picture takes the card ${this.known.ms.toFixed(1)} ms: a third of the turn stays free`);
     if (!this.fight && this.at > this.top() && this.calm >= this.need(card, work)) this.up();
   },
   // what a step costs, as a share of the whole picture: some of it does not depend on the points
@@ -359,6 +477,9 @@ const Governor = {
     }
     if (w.px > 1) this.less = min(this.less || 9, L[i].px); // (in a fight nothing is made anew: it is stepped down like anything else, and given up when it is over)
     if (trying) (this.fails = min(4, this.fails + 1)), (this.failT = this.clock());
+    if (trying && this.said && ++this.lies > 1) (this.blind = true), Diary.note('what was weighed is not believed any more');
+    // it came late where there was said to be room: what was known does not hold any more (another place, a warmer phone), and is weighed again
+    if (this.duty(w, this.fight ? this.F : 1) && this.duty(w, this.fight ? this.F : 1) < 0.85) (this.known = null), (this.due = true);
     // it was held for long and then no more: that is warmth, and does not pass in seconds
     this.warm = !trying && this.held > 40 ? 20 : 0;
     if (this.x && !this.fight) {
@@ -388,12 +509,16 @@ const Governor = {
       w = this.now,
       P = this.period(s) * 1000;
     if (s.skip < w.skip && work * 1000 > P * 0.75) return 1e9; // script would not be done in time
+    // what is known is not tried: it fits and comes back, or it does not and stays (and is weighed again when he next stands still)
+    const d = this.duty(s);
+    if (d) return d > (s.skip < w.skip ? 0.92 : this.ROOM) ? ((this.due = this.clock() - this.known.t > 6e4), 1e9) : max(this.warm, 4);
     // By the card's own word there is room: at once, nearly. It has slowed itself down to the work it has, so when it says no that is not certain either, and it is tried after a while
     const sure = card && (card * this.cost(s)) / this.cost(w) < P * 0.8;
     return max(this.warm, sure ? 4 : 8 * 3 ** this.fails); // (what failed before was tried without knowing: every such try is seen, so ever more seldom)
   },
   up() {
     const skip = this.now.skip;
+    this.said = !!this.duty(this.list[this.at - 1]); // (it comes back because it was weighed and fits: if it does not, that was wrong)
     this.triedT = this.clock();
     this.warm = 0;
     this.set(this.at - 1, 'there is room again');
@@ -401,6 +526,7 @@ const Governor = {
   },
   // another place, another judgement
   arrive() {
+    this.known = null;
     this.fails = this.warm = this.naps = 0;
     this.fresh(4);
   },
@@ -508,7 +634,7 @@ const Governor = {
         if (!gl.getParameter(x.GPU_DISJOINT_EXT)) this.heard(ms);
       }
     if (this.sync && this.clock() - this.syncT > this.period(this.now) * 500) this.ask();
-    if (++this.k % (this.late || this.tight || this.fight ? 15 : 30) || !this.watching()) return 0;
+    if (++this.k % (this.late || this.tight || this.fight ? 15 : 30) || !this.watching() || this.sw) return 0;
     if (!x) return 1;
     if (l.length > 3) return 0;
     const q = gl.createQuery();
@@ -583,6 +709,7 @@ const Governor = {
       `${fps} fps of ${round((App.hz || 60) / App.every)}, screen ${round(App.hz || 60)}\n` +
       `${LEVEL[App.q]} (${App.qmode === 'auto' ? App.how : 'as you set it'}), ${s.px !== 1 ? `picture ${round(s.px * 100)}%` : 'whole picture'}${this.at ? `, step ${this.at} of ${this.list.length - 1}` : ''}\n` +
       `script ${work.toFixed(1)} ms, ${this.over ? `handed over in ${this.over.toFixed(1)} ms, ` : ''}${this.x ? 'card' : 'through the card in'} ${card ? card.toFixed(1) + ' ms' : 'not known yet'}` +
+      (this.known && !this.blind ? `\na whole picture takes the card ${this.known.most ? 'no more than ' : ''}${this.known.ms.toFixed(1)} ms (${this.known.how})` : '') +
       (this.fight ? '\nfoes about' + (this.great ? ', a great one' : '') : '') +
       (this.why ? `\n${ago < 100 ? round(ago) + ' s' : round(ago / 60) + ' min'} ago: ${this.why}` : '') +
       (this.next && this.next.q !== App.q ? `\nfrom the next start on ${LEVEL[this.next.q]}: ${this.next.how}` : '')
