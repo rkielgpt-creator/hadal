@@ -1,0 +1,7 @@
+SEAT=glass
+ID=glass-523720320-22568
+LIMIT=28
+APT=''
+GET=''
+TMPS=/tmp/w_
+PY=

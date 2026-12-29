@@ -1,0 +1,3 @@
+#!/bin/bash
+# zoom.sh out scale img:WxH+X+Y ...
+out=$1; sc=$2; shift 2; i=0; fs=""; for a in "$@"; do f=${a%%:*}; g=${a#*:}; convert /tmp/r_impact/o/$f.jpg -crop $g +repage -resize $sc% /tmp/r_impact/o/_z$i.jpg; fs="$fs /tmp/r_impact/o/_z$i.jpg"; i=$((i+1)); done; montage $fs -tile ${COLS:-2}x -geometry +2+2 /tmp/r_impact/o/$out.jpg; rm $fs
