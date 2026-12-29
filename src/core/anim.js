@@ -3,7 +3,13 @@
 // many times a frame. o may be one of the things read from. What is kept anywhere must not be made this way: use the plain helper for that.
 // Each stores for itself and hands its numbers to no other function: taken into a long function, a call left inside it would put every one of them on the heap.
 // (They stand here and not with the plain ones: tests/animation.mjs plays this file against the mathematics of an old release.)
+// A list to write into that does not exist: whoever asked gets one of his own, and where it happened is noted once (App.fault). It must not end the descent; the tests want it loud
+const missing = () => {
+  App.fault('missing list', Error('nothing to write into'));
+  return [0, 0, 0, 1];
+};
 const vset = (o, x, y, z) => {
+  if (!o) o = missing();
   o[0] = x;
   o[1] = y;
   o[2] = z;
@@ -13,6 +19,7 @@ const vaddTo = (o, a, b) => {
     const o0 = a[0] + b[0],
       o1 = a[1] + b[1],
       o2 = a[2] + b[2];
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -22,6 +29,7 @@ const vaddTo = (o, a, b) => {
     const o0 = a[0] - b[0],
       o1 = a[1] - b[1],
       o2 = a[2] - b[2];
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -31,6 +39,7 @@ const vaddTo = (o, a, b) => {
     const o0 = a[0] * s,
       o1 = a[1] * s,
       o2 = a[2] * s;
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -40,6 +49,7 @@ const vaddTo = (o, a, b) => {
     const o0 = a[0] + b[0] * s,
       o1 = a[1] + b[1] * s,
       o2 = a[2] + b[2] * s;
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -49,6 +59,7 @@ const vaddTo = (o, a, b) => {
     const o0 = a[0] + (b[0] - a[0]) * t,
       o1 = a[1] + (b[1] - a[1]) * t,
       o2 = a[2] + (b[2] - a[2]) * t;
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -58,6 +69,7 @@ const vaddTo = (o, a, b) => {
     const o0 = a[1] * b[2] - a[2] * b[1],
       o1 = a[2] * b[0] - a[0] * b[2],
       o2 = a[0] * b[1] - a[1] * b[0];
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -69,6 +81,7 @@ const vnormTo = (o, a) => {
     const o0 = a[0] / l,
       o1 = a[1] / l,
       o2 = a[2] / l;
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -85,12 +98,14 @@ const rotYTo = (o, v, y) => {
   const o0 = c * v[0] + s * v[2],
     o1 = v[1],
     o2 = -s * v[0] + c * v[2];
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
   return o;
 };
 const qset = (o, x, y, z, w) => {
+  if (!o) o = missing();
   o[0] = x;
   o[1] = y;
   o[2] = z;
@@ -103,6 +118,7 @@ const qaxisTo = (o, x, y, z, a) => {
     o1 = y * s,
     o2 = z * s,
     o3 = cos(a / 2);
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -114,6 +130,7 @@ const qmulTo = (o, a, b) => {
     o1 = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
     o2 = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
     o3 = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -149,6 +166,7 @@ const qconjTo = (o, q) => {
     o1 = -q[1],
     o2 = -q[2],
     o3 = q[3];
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -166,6 +184,7 @@ const qrotTo = (o, q, v) => {
   const o0 = v[0] + w * tx + y * tz - z * ty,
     o1 = v[1] + w * ty + z * tx - x * tz,
     o2 = v[2] + w * tz + x * ty - y * tx;
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -197,6 +216,7 @@ const qslerpTo = (o, a, b, t) => {
     o1 = y / l,
     o2 = z / l,
     o3 = w / l;
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -218,6 +238,7 @@ const qfromToTo = (o, a, b) => {
     o1 = y / l,
     o2 = z / l,
     o3 = w / l;
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -233,6 +254,7 @@ const qbasisTo = (o, x, y, z) => {
       o1 = (z[0] - x[2]) / s,
       o2 = (x[1] - y[0]) / s,
       o3 = s / 4;
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -245,6 +267,7 @@ const qbasisTo = (o, x, y, z) => {
       o1 = (y[0] + x[1]) / s,
       o2 = (z[0] + x[2]) / s,
       o3 = (y[2] - z[1]) / s;
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -257,6 +280,7 @@ const qbasisTo = (o, x, y, z) => {
       o1 = s / 4,
       o2 = (z[1] + y[2]) / s,
       o3 = (z[0] - x[2]) / s;
+    if (!o) o = missing();
     o[0] = o0;
     o[1] = o1;
     o[2] = o2;
@@ -268,6 +292,7 @@ const qbasisTo = (o, x, y, z) => {
     o1 = (z[1] + y[2]) / s,
     o2 = s / 4,
     o3 = (x[1] - y[0]) / s;
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -381,6 +406,7 @@ const qeulerTo = (o, p, y, r) => {
     o1 = c3 * d1 - c0 * d2 + c1 * d3 + c2 * d0,
     o2 = c3 * d2 + c0 * d1 - c1 * d0 + c2 * d3,
     o3 = c3 * d3 - c0 * d0 - c1 * d1 - c2 * d2;
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -663,6 +689,7 @@ function boneRideTo(o, P, Rr, J, par, i) {
   const o0 = c[0] + (v0 + w * tx + y * tz - z * ty),
     o1 = c[1] + (v1 + w * ty + z * tx - x * tz),
     o2 = c[2] + (v2 + w * tz + x * ty - y * tx);
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -683,6 +710,7 @@ function boneAt(o, P, q, p, b) {
     o0 = P[0] + (v0 + w * tx + y * tz - z * ty),
     o1 = P[1] + (v1 + w * ty + z * tx - x * tz),
     o2 = P[2] + (v2 + w * tz + x * ty - y * tx);
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -1187,6 +1215,7 @@ const rollTo = (o, v, n, a) => {
   const o0 = v[0] * c + (n[1] * v[2] - n[2] * v[1]) * s,
     o1 = v[1] * c + (n[2] * v[0] - n[0] * v[2]) * s,
     o2 = v[2] * c + (n[0] * v[1] - n[1] * v[0]) * s;
+  if (!o) o = missing();
   o[0] = o0;
   o[1] = o1;
   o[2] = o2;
@@ -1546,6 +1575,7 @@ class Humanoid {
         const o0 = pos[0] + yc * rx + ys * rz,
           o1 = pos[1] + ry,
           o2 = pos[2] - ys * rx + yc * rz;
+        if (!o) o = missing();
         o[0] = o0;
         o[1] = o1;
         o[2] = o2;

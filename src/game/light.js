@@ -40,7 +40,7 @@ Object.assign(G, {
     }
     if (this.fxl.length) this.fxl = this.fxl.filter(f => f.t > 0);
     const shows = f => f.lights && !f.dormant && !f.gone && !f.far && !f.within; // (within: shut up in something, and not once updated yet)
-    for (const f of this.foes) if (f.keeper && shows(f)) f.lights(L);
+    for (const f of this.foes) if (f.keeper && shows(f)) this.shine(f, L);
     for (const q of this.beacons)
       if (q.k > 0.01 && dist2(q.p, p.pos) < 34) {
         const l = q.lit_ || (q.lit_ = { p: [0, 0, 0], c: [0, 0, 0], r: 11, v: 1 });
@@ -51,7 +51,7 @@ Object.assign(G, {
         l.c[2] = 0.8 * q.k;
         L.push(l);
       }
-    for (const f of this.foes) if (!f.keeper && shows(f) && dist2(f.pos, p.pos) < 12) f.lights(L);
+    for (const f of this.foes) if (!f.keeper && shows(f) && dist2(f.pos, p.pos) < 12) this.shine(f, L);
     Wild.lights(L);
     Dark.lights(L);
     if (!this._near || (this._nt -= dt) < 0) {
@@ -79,6 +79,17 @@ Object.assign(G, {
       }
     R.lights = L.slice(0, 8);
     this.halos();
+  },
+  // one creature whose light breaks goes without it; the others keep theirs
+  shine(f, L) {
+    const n = L.length;
+    try {
+      f.lights(L);
+    } catch (e) {
+      L.length = n;
+      f.lights = null;
+      App.fault('light of ' + (f.spot ? f.spot.id : f.name), e);
+    }
   },
   // The water behind whoever is alive is lit a little, so that he and they stand out from what is behind them, in every light. Nobody who lies in wait is given away
   halos() {

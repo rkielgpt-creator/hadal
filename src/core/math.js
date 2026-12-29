@@ -87,6 +87,7 @@ const vlerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 
 const vdist = (a, b) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
   dist2 = (a, b) => hypot2(a[0] - b[0], a[2] - b[2]);
 const vcopy = (o, a) => {
+  if (!o) o = missing(); // (core/anim.js)
   o[0] = a[0];
   o[1] = a[1];
   o[2] = a[2];

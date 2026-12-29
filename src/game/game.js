@@ -185,7 +185,12 @@ const G = {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.disable(gl.CULL_FACE);
-            f.drawExtra(com, c);
+            try {
+              f.drawExtra(com, c);
+            } catch (e) {
+              f.drawExtra = null;
+              App.fault('what ' + (f.spot ? f.spot.id : f.name) + ' draws', e);
+            }
           }
       },
     ];
@@ -216,24 +221,33 @@ const G = {
     const I = Input.read(raw, this.heading()),
       p = this.player;
     World.ref = p.pos[1]; // which floor is meant by whoever does not say (world/levels.js)
-    this.steer(I, p);
+    // Each part stands on its own: what breaks in one is noted (App.fault) and left out, and the rest of the game goes on
+    const part = (name, f) => {
+      if (App.resting(name)) return;
+      try {
+        f();
+      } catch (e) {
+        App.fault(name, e);
+      }
+    };
+    part('steer', () => this.steer(I, p));
     Perf.mark('hero');
-    p.update(dt, I);
+    part('hero', () => p.update(dt, I));
     if (this.token && this.token.dead) this.token = null;
     Perf.end(), Perf.mark('foes');
-    this.stepFoes(dt);
+    part('foes', () => this.stepFoes(dt));
     World.ref = p.pos[1];
     Perf.end(), Perf.mark('hero');
-    p.body.finish();
+    part('body', () => p.body.finish());
     Perf.end(), Perf.mark('fx');
-    FX.step(dt);
+    part('fx', () => FX.step(dt));
     Perf.end();
-    this.flow(dt, raw, I);
-    this.lights(dt);
-    this.camera(raw, dt, I);
-    this.atmos(dt);
+    part('flow', () => this.flow(dt, raw, I));
+    part('lights', () => this.lights(dt));
+    part('camera', () => this.camera(raw, dt, I));
+    part('atmos', () => this.atmos(dt));
     Perf.mark('page');
-    if (!Perf.off.page) UI.update(raw);
+    if (!Perf.off.page) part('page', () => UI.update(raw));
     Perf.end();
     this.tock.dt = dt;
     this.tock.raw = raw;

@@ -550,13 +550,43 @@ const App = {
       Perf.end();
       this.worked = (performance.now() - this.t0) / 1000;
       if (asked) Governor.handed();
+      this.broken = 0;
     } catch (e) {
-      if (!this.err) {
+      // one picture that breaks is noted and the next one tried; only when none comes through for a second and a half is he told
+      this.broken = (this.broken || 0) + 1;
+      try {
+        this.fault('picture', e);
+      } catch (x) {
+        this.broken = 1e3; // (the tests)
+      }
+      if (this.broken > 90 && !this.err) {
         this.err = 1;
         console.error(e.stack || e);
-        this.oops('Something broke below: ' + (e.message || e));
+        this.oops('Something broke below: ' + (e.message || e) + '. Pause, copy the report and send it to us, please.');
       }
     }
+  },
+  // One part of the game has broken in this picture. It is noted with the place it happened, and the part is tried again in the next picture; one that breaks again and again rests
+  // for a second in between. The tests want it loud (STRICT)
+  faults: {},
+  fault(name, e) {
+    if (window.STRICT || window.MANUAL) throw e;
+    const q = (this.faults[name] ||= { n: 0, till: 0 });
+    q.n++;
+    if (q.n > 6) (q.n = 4), (q.till = performance.now() + 1000);
+    const at = String((e && e.stack) || e).split('\n').slice(0, 5).map(l => l.trim().replace(/https?:.*?\/v\/[^/]*\//, '')).join(' < ').slice(0, 420),
+      said = `${name}: ${(e && e.message) || e} | ${at}`;
+    if (q.said === said) return;
+    q.said = said;
+    console.error('[broken part]', said);
+    Diary.note('BROKE ' + said);
+    try {
+      localStorage.setItem('hadal.broke', said);
+    } catch (e) {}
+  },
+  resting(name) {
+    const q = this.faults[name];
+    return !!q && q.till > performance.now();
   },
   oops(t, f) {
     let d = $('#oops');

@@ -199,13 +199,17 @@ Object.assign(G, {
       else if (f.act) act.push(f.act);
       if (f.cloths && !f.dormant) cloth.push(...f.cloths);
       if (f.dead || f.dormant) continue;
-      if (p.lock === f && this.mode === 'play' && !this.cut) {
-        const q = f.lockP();
-        FX.glows.push({ p: q, s: 0.055, c: [2.4, 2.2, 1.8] }, { p: q, s: 0.2, c: [0.35, 0.3, 0.2], t: 6, r: this.time * 0.6 });
-      }
-      if (f.open > 0) {
-        const q = f.core();
-        FX.glows.push({ p: q, s: 0.5 + 0.06 * sin(this.time * 9), c: [0.85, 0.42, 0.12], t: 6, r: this.time * 0.4 });
+      try {
+        if (p.lock === f && this.mode === 'play' && !this.cut) {
+          const q = f.lockP();
+          FX.glows.push({ p: q, s: 0.055, c: [2.4, 2.2, 1.8] }, { p: q, s: 0.2, c: [0.35, 0.3, 0.2], t: 6, r: this.time * 0.6 });
+        }
+        if (f.open > 0) {
+          const q = f.core();
+          FX.glows.push({ p: q, s: 0.5 + 0.06 * sin(this.time * 9), c: [0.85, 0.42, 0.12], t: 6, r: this.time * 0.4 });
+        }
+      } catch (e) {
+        App.fault('mark of ' + (f.spot ? f.spot.id : f.name), e);
       }
     }
     if (gone) for (const f of this.foes.filter(f => f.gone)) this.clearFoe(f);
