@@ -2201,6 +2201,21 @@ function clothCarry(p, q, from, L, ca, sa, kx, ky, kz) {
   }
 }
 const CLOTH_DEEP = 28; // a fold of three and a half centimetres is as dark as folds get (tools/cloth/cloth.c has it too)
+const CLOTH_MM = 4000; // steps to the metre: eight metres to every side
+function clothPack(vd, vs, n, x, y, z) {
+  for (let i = 0, a = 0, b = 0; i < n; i++, a += 11, b += 10) {
+    vs[b] = (vd[a] - x) * CLOTH_MM;
+    vs[b + 1] = (vd[a + 1] - y) * CLOTH_MM;
+    vs[b + 2] = (vd[a + 2] - z) * CLOTH_MM;
+    vs[b + 4] = vd[a + 3] * 10000;
+    vs[b + 5] = vd[a + 4] * 10000;
+    vs[b + 6] = vd[a + 5] * 10000;
+    const u = vd[a + 6], v = vd[a + 7], w = vd[a + 8], k = 32000 / (sqrt(u * u + v * v + w * w) + 1e-9);
+    vs[b + 7] = u * k;
+    vs[b + 8] = v * k;
+    vs[b + 9] = w * k;
+  }
+}
 class Cloth {
   constructor(o) {
     // {nx,ny,w,h, pin(i)->world pos, flare, layer, cl:[w,h,seed,_], colliders()->[[a,b,r]], stiff}
@@ -2272,16 +2287,23 @@ class Cloth {
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferData(gl.ARRAY_BUFFER, this.vd.byteLength, gl.DYNAMIC_DRAW);
-    [
-      [0, 3, 0],
-      [1, 3, 12],
-      [2, 3, 24],
-      [3, 2, 36],
-    ].forEach(([l, n, o]) => {
+    // On the card a corner is twenty bytes: where it is, in quarters of a millimetre from the middle of the cloth (CLOTH_MM), its normal and its thread. Where it lies in the
+    // pattern never changes and is a buffer of its own
+    const N = this.rx * this.ry,
+      at = new Uint16Array(N * 2);
+    for (let i = 0; i < N * 2; i++) at[i] = this.vd[(i >> 1) * 11 + 9 + (i & 1)] * 65535;
+    this.vs = new Int16Array(N * 10);
+    this.o = new Float32Array(4);
+    gl.bufferData(gl.ARRAY_BUFFER, this.vs.byteLength, gl.DYNAMIC_DRAW);
+    for (const [l, norm, o] of [[0, false, 0], [1, false, 8], [2, true, 14]]) {
       gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, n, gl.FLOAT, false, 44, o);
-    });
+      gl.vertexAttribPointer(l, 3, gl.SHORT, norm, 20, o);
+    }
+    this.ub = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.ub);
+    gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 2, gl.UNSIGNED_SHORT, true, 4, 0);
     const ib = (this.ib = gl.createBuffer());
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
@@ -2291,7 +2313,8 @@ class Cloth {
     gl.deleteVertexArray(this.vao);
     gl.deleteBuffer(this.vb);
     gl.deleteBuffer(this.ib);
-    this.vao = this.vb = this.ib = null;
+    gl.deleteBuffer(this.ub);
+    this.vao = this.vb = this.ib = this.ub = null;
   }
   reset() {
     this.la = null;
@@ -2393,8 +2416,16 @@ class Cloth {
   }
   upload() {
     if (typeof Loom === 'undefined' || !Loom.refine(this)) this.refine();
+    const { vd, vs, o } = this,
+      n = this.rx * this.ry,
+      c = (n >> 1) * 11;
+    o[0] = vd[c];
+    o[1] = vd[c + 1];
+    o[2] = vd[c + 2];
+    o[3] = 1 / CLOTH_MM;
+    clothPack(vd, vs, n, o[0], o[1], o[2]);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vd);
+    gl.bufferData(gl.ARRAY_BUFFER, vs, gl.DYNAMIC_DRAW);
   }
   refine() {
     const { p, nx, ny, sub, rx, ry, vd } = this,
@@ -2432,6 +2463,7 @@ class Cloth {
       }
   }
   draw() {
+    Program.cur.set('uCo', this.o);
     gl.bindVertexArray(this.vao);
     gl.drawElements(gl.TRIANGLES, this.ni, gl.UNSIGNED_SHORT, 0);
   }
