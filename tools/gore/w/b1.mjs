@@ -1,0 +1,18 @@
+import {boot,HELP} from './boot.mjs';
+import {execSync} from 'child_process';
+const g=await boot({w:800,h:450});await g.page.evaluate(HELP);
+const ev=(f,a)=>g.page.evaluate(f,a);const names=[];const shot=async n=>{n=(process.argv[2]||'b')+'_'+n;await g.shot(n);names.push(n)};
+console.log(await ev(async()=>{const f=await stage('chorister',0,30,{seed:5});stepFrame(90);on(f,2.6,2.4,1.5,1.15);stepFrame(2);return [f.kindName,f.hp,f.state,!!f.hides,f.pos,G.player.pos]}));
+await shot('0');
+const press=(k,n)=>ev(([k,n])=>{G.player.press(k);let hit=F.hp;for(let i=0;i<60;i++){G.update(1/60);if(F.hp<hit)break}stepFrame(n);return [F.hp,F.state,F.hides&&F.hides[0].w.filter(w=>w.on).map(w=>[w.kind,w.matter,+w.L.toFixed(3),+w.W.toFixed(3),+w.D.toFixed(3)]),Object.keys(F.lost||{})]},[k,n]);
+console.log(JSON.stringify(await press('atk',5)));await shot('1');
+await ev(()=>stepFrame(12));await shot('1b');
+console.log(JSON.stringify(await press('atk',14)));await shot('2');
+await ev(()=>stepFrame(40));await shot('3');
+console.log(JSON.stringify(await press('heavy',10)));await shot('4');
+await ev(()=>stepFrame(40));await shot('5');
+console.log(JSON.stringify(await press('atk',8)));await shot('6');
+await ev(()=>{if(!F.dead)F.hurt(500,10,{p:F.core(),dir:[0,0,1],heavy:true,by:G.player});stepFrame(50)});await shot('7');
+await ev(()=>stepFrame(60));await shot('8');
+execSync(`montage ${names.map(n=>n+'.jpg').join(' ')} -tile 3x -geometry 640x360+3+3 ${process.argv[2]||'b'}.jpg`);
+await g.close();

@@ -1,0 +1,10 @@
+// how far each piece is drawn out beyond its length while the foe fights: largest stretch of a link (now over rest), the length from tie to tip and the most it could be, and how far under the skin a free knot was
+const id=window.ARG||'hermit';const o=window.OPT||{};const f=await stage(id,0,30,{seed:o.seed||5});stepFrame(60);G.put({p:[6,0,24],yaw:0});stepFrame(1);calmOf(f);stepFrame(60);f.update=()=>{};stepFrame(1);f.dormant=true;if(o.what)Tissue.what=o.what;
+const sp=spot(f,{matter:(o.m||'skin').split(','),mesh:0,bones:o.bones,dy:o.dy||0,dir:o.dir||[-.71,.12,-.71],face:.8});const w=cutAt(f,sp,{kind:o.kind||'cut',size:o.size||1.4,dir:o.along||[.7,.12,-.7],matter:o.mat});if(o.ws){w.seed=o.ws;w.tis=-1}
+for(let i=0;i<110;i++){Tissue.eye=f.core().slice();stepFrame(1)}
+delete f.update;f.dormant=false;
+const its=Tissue.items.filter(x=>x.on&&x.p&&x.site);const kn=x=>x.constructor.name.slice(3);
+const len=x=>{const P=x.p,d=(a,b)=>Math.hypot(P[a*3]-P[b*3],P[a*3+1]-P[b*3+1],P[a*3+2]-P[b*3+2]);let s=0;if(x.nv){const i=x.nu>>1;for(let j=2;j<x.nv;j++)s+=d((j-1)*x.nu+i,j*x.nu+i)}else for(let j=1;j<x.n;j++)s+=d(j-1,j);return s};
+const e0=its.map(x=>x.nv?0:+(Math.hypot(x.p[(x.n-1)*3]-x.p[0],x.p[(x.n-1)*3+1]-x.p[1],x.p[(x.n-1)*3+2]-x.p[2])*1000).toFixed(0));say('ends at rest',e0);const l0=its.map(len),mx=its.map(()=>0),at=its.map(()=>0),end=its.map(()=>0);let Xp=null,fast=0,fa=0;
+for(let k=0;k<(o.n||240);k++){Tissue.eye=f.core().slice();stepFrame(1);const X=w.world([0,0,0]);if(Xp){const v=Math.hypot(X[0]-Xp[0],X[1]-Xp[1],X[2]-Xp[2])*60;if(v>fast){fast=v;fa=k}}Xp=X;its.forEach((x,q)=>{if(!x.on){if(!end[q])end[q]=k;return}const r=len(x)/l0[q];if(r>mx[q]){mx[q]=r;at[q]=k;if(!x.nv){const P=x.p,m=x.n-1;x._e=[x.two?1:0,x.cut,x.brk,+(Math.hypot(P[m*3]-P[0],P[m*3+1]-P[1],P[m*3+2]-P[2])*1000).toFixed(0),+(w.gape).toFixed(3)]}}})}
+say('fastest the wound went',fast.toFixed(1),'m/s at frame',fa);its.forEach((x,q)=>say(kn(x),'is',x.is===undefined?'-':x.is,'long',(l0[q]*1000).toFixed(0),'mm, most',mx[q].toFixed(2),'times at',at[q],end[q]?'gone at '+end[q]:'',x._e||''));
