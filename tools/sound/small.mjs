@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node tools/sound/small.mjs [name…]   what does a phone's own speaker leave of each sound? It gives next to nothing below 400 Hz.
-// Lists what loses more than 9 dB there, and how strong the overtones have to be that bring it back (SMALL in src/audio/score.js, Snd.overtones in audio.js).
+// Lists what loses more than 9 dB there, and how strong the overtones have to be that bring it back (SMALL in src/audio/score.js, overtones in opus.js).
 // Give names to see only those, whatever they lose. Needs ffmpeg, and the sounds laid out by python3 tools/prepare.py.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,7 +46,7 @@ const speaker = x => {
     }
     return y;
   },
-  // the same as Snd.overtones
+  // the same as overtones in opus.js
   over = x => {
     const y = D.lp(D.lp(x.slice(), 260, 0.541), 260, 1.307);
     for (let i = 0; i < y.length; i++) {

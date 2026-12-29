@@ -169,6 +169,7 @@ const App = {
     const all = this.need(id),
       quick = Work.ms;
     World.leave();
+    if (Snd.ix && Snd.ctx) Snd.echoes(id); // how its rooms answer
     Assets.only(all);
     Work.ms = 30;
     const slow = setTimeout(() => this.word('Lowering the line'), 1500);
